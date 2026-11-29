@@ -1,20 +1,114 @@
 // SPDX-License-Identifier: MIT
 'use strict';
-// Independent CSS delta: profile, role and persona avatar buttons at 320/390.
-module.exports=async function avatarPaint043(t){const {assert,evaluate,wait,click,fill,capture,check,command,delay,metrics,deviceScaleFactor}=t;
- const act=(type,payload)=>evaluate('Pipi.act('+JSON.stringify(type)+','+JSON.stringify(payload)+')');
- const root=async()=>{for(let i=0;i<6&&await evaluate('!!document.querySelector("#overlay").children.length');i++){await command('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await command('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await delay(130);}for(let i=0;i<20&&!await evaluate('!!document.querySelector(".bottom-tabs")');i++){await click('[data-action=back]');await delay(130);}await click('[data-nav=me]');};
- const oldAvatar=await evaluate('Pipi.getState().profile.avatar');await act('role.save',{name:'AVATAR043 Role',prompt:'Disposable visual fixture'});await act('persona.save',{name:'AVATAR043 Persona',prompt:'Disposable visual fixture'});const roleId=await evaluate('Pipi.getState().roles.find(r=>r.name==="AVATAR043 Role").id'),personaId=await evaluate('Pipi.getState().personas.find(r=>r.name==="AVATAR043 Persona").id');
- const image=await evaluate('(()=>{const c=document.createElement("canvas");c.width=c.height=12;const x=c.getContext("2d");x.fillStyle="#356abb";x.fillRect(0,0,12,12);x.fillStyle="#f2b34a";x.fillRect(3,3,6,6);return c.toDataURL("image/png")})()');
- const upload=()=>evaluate('(()=>{const raw=atob('+JSON.stringify(image.split(',')[1])+'),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0)),dt=new DataTransfer();dt.items.add(new File([bytes],"avatar043.png",{type:"image/png"}));const input=document.querySelector("#avatar-file");input.files=dt.files;input.dispatchEvent(new Event("change",{bubbles:true}));})()');
- const read=type=>evaluate(type==='profile'?'Pipi.getState().profile.avatar':'Pipi.getState().'+(type==='role'?'roles':'personas')+'.find(r=>r.id==='+JSON.stringify(type==='role'?roleId:personaId)+').avatar');
- try{for(const width of [320,390])for(const type of ['profile','role','persona'])await check('avatarpaint043 '+type+' '+width+' upload remove reupload paint and persisted result',async()=>{
-  const label='avatarpaint043-'+type+'-'+width;try{
-   await command('Emulation.setDeviceMetricsOverride',{width,height:width===320?700:844,deviceScaleFactor,mobile:true});await command('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});await act(type+'.save',type==='profile'?{avatar:''}:{id:type==='role'?roleId:personaId,avatar:''});await root();
-   if(type==='profile'){await click('[data-nav=profile]');await click('[data-action=profile-avatar]');}else{await click('[data-action=settings]');if(type==='role'){await click('[data-action=role-manager]');await click('[data-nav=role-config][data-arg="'+roleId+'"]');await click('[data-action=edit-role]');}else{await click('[data-action=personas]');await click('[data-edit-persona="'+personaId+'"]');}}
-   await upload();await wait('!!document.querySelector("#remove-avatar")&&!!document.querySelector("#pick-avatar img")');await evaluate('Promise.all([...document.querySelectorAll(".page-editor")].flatMap(e=>e.getAnimations()).map(a=>a.finished.catch(()=>{})))');
-   const geometry=await evaluate('(()=>{const e=document.querySelector("#remove-avatar"),p=document.querySelector("#pick-avatar"),r=e.getBoundingClientRect(),s=getComputedStyle(e,"::after"),range=document.createRange();range.selectNodeContents(e);const text=range.getBoundingClientRect();return {pseudo:s.content,pickPseudo:getComputedStyle(p,"::after").content,label:e.textContent,width:r.width,height:r.height,textInside:text.x>=r.x-1&&text.right<=r.right+1&&text.y>=r.y-1&&text.bottom<=r.bottom+1,paintColor:getComputedStyle(e).color}})()');await capture(label+'-uploaded');assert.ok(['none','normal'].includes(geometry.pseudo),'remove must not inherit the change-avatar overlay: '+JSON.stringify(geometry));assert.equal(geometry.label,'移除头像');assert.ok(geometry.pickPseudo.includes('更换'));assert.equal(geometry.textInside,true);
-   await click('#remove-avatar');assert.equal(await evaluate('!!document.querySelector("#remove-avatar")||!!document.querySelector("#pick-avatar img")'),false);await capture(label+'-removed');await upload();await wait('!!document.querySelector("#remove-avatar")');await capture(label+'-reuploaded');await click('.page-editor .modal-submit');await wait('!document.querySelector(".page-editor")');assert.equal(await read(type),image);await command('Page.reload');await wait('!!document.querySelector(".bottom-tabs")');assert.equal(await read(type),image);metrics.push({kind:'avatarpaint043',type,width,geometry,actualFileReader:true,removed:true,reuploaded:true,persistedReload:true});
-  }catch(error){await capture(label+'-failure').catch(()=>{});throw error;}finally{await root();}
- });}finally{await act('profile.save',{avatar:oldAvatar||''});await act('role.delete',{id:roleId});await act('persona.delete',{id:personaId});}
+
+module.exports = async function avatarPaint043(t) {
+  const { assert, evaluate, wait, click, fill, capture, check, command, metrics, deviceScaleFactor } = t;
+  const image = await evaluate(`(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 12;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#356abb'; ctx.fillRect(0, 0, 12, 12);
+    ctx.fillStyle = '#f2b34a'; ctx.fillRect(3, 3, 6, 6);
+    return canvas.toDataURL('image/png');
+  })()`);
+  const act = (action, value) => evaluate('Pipi.act('+JSON.stringify(action)+','+JSON.stringify(value)+')');
+  const oldAvatar = await evaluate('Pipi.getState().profile.avatar');
+
+  async function open(route) {
+    await evaluate('Pipi.showView('+JSON.stringify(route)+')');
+    await wait('document.querySelector("#view").dataset.route==='+JSON.stringify(route));
+  }
+  async function upload(input) {
+    await evaluate(`(() => {
+      const bytes = Uint8Array.from(atob(${JSON.stringify(image.split(',')[1])}), c => c.charCodeAt(0));
+      const files = new DataTransfer();
+      files.items.add(new File([bytes], 'avatar.png', {type:'image/png'}));
+      const input = document.querySelector(${JSON.stringify(input)});
+      input.files = files.files;
+      input.dispatchEvent(new Event('change', {bubbles:true}));
+    })()`);
+    await click('[data-crop-confirm]');
+  }
+  async function buttonGeometry(selector) {
+    return evaluate(`(() => {
+      const button = document.querySelector(${JSON.stringify(selector)}), box = button.getBoundingClientRect();
+      const range = document.createRange(); range.selectNodeContents(button);
+      const text = range.getBoundingClientRect();
+      return {label:button.textContent.trim(), pseudo:getComputedStyle(button,'::after').content,
+        inside:text.left >= box.left-1 && text.right <= box.right+1 && text.top >= box.top-1 && text.bottom <= box.bottom+1};
+    })()`);
+  }
+  async function verifyRemoval(selector) {
+    const geometry = await buttonGeometry(selector);
+    assert.equal(geometry.label, '移除头像');
+    assert.ok(['none', 'normal'].includes(geometry.pseudo), JSON.stringify(geometry));
+    assert.ok(geometry.inside, JSON.stringify(geometry));
+  }
+  async function reloadAndFind(expression) {
+    await command('Page.reload');
+    await wait('performance.getEntriesByType("navigation")[0].type==="reload" && !!window.Pipi?.getState()?.profile');
+    await wait(expression);
+  }
+
+  try {
+    for (const width of [320, 390]) {
+      await command('Emulation.setDeviceMetricsOverride', {width, height:width===320?700:844, deviceScaleFactor, mobile:true});
+      await check('avatarpaint043 profile '+width+' crop, remove and persist new avatar', async () => {
+        await act('profile.save', {avatar:''});
+        await open('profile');
+        const edit = async () => { await click('[data-action=profile-avatar]'); await wait('!!document.querySelector("[data-avatar-file]")'); };
+        await edit();
+        await upload('[data-avatar-file]');
+        const saved = 'Pipi.getState().profile.avatar.startsWith("/api/media/")';
+        await wait(saved);
+        await wait('!document.querySelector("[data-avatar-file]")');
+        await edit();
+        await verifyRemoval('[data-avatar-remove]');
+        await capture('profile-'+width+'-uploaded');
+        await click('[data-avatar-remove]');
+        await click('#alert-confirm');
+        await wait('Pipi.getState().profile.avatar==="" && !document.querySelector("#alert-confirm")');
+        if (!await evaluate('!!document.querySelector("[data-avatar-file]")')) await edit();
+        await upload('[data-avatar-file]');
+        await wait(saved);
+        const expected = await evaluate('Pipi.getState().profile.avatar');
+        await reloadAndFind('Pipi.getState().profile.avatar==='+JSON.stringify(expected));
+        metrics.push({type:'profile', width, cropped:true, persisted:expected});
+      });
+      await check('avatarpaint043 new friend '+width+' crop, remove and persist new avatar', async () => {
+        const name = 'AVATAR043 '+width;
+        await open('new-friends');
+        await click('[data-action=add-role]');
+        await fill('[name=name]', name);
+        await upload('#avatar-file');
+        await wait('!!document.querySelector("#pick-avatar img") && !!document.querySelector("#remove-avatar")');
+        await verifyRemoval('#remove-avatar');
+        const indicator = await evaluate('getComputedStyle(document.querySelector("#pick-avatar"),"::after").backgroundImage');
+        assert.notEqual(indicator, 'none', 'Photo picker shows its camera icon');
+        await capture('friend-'+width+'-uploaded');
+        await click('#remove-avatar');
+        assert.equal(await evaluate('!!document.querySelector("#pick-avatar img, #remove-avatar")'), false);
+        await upload('#avatar-file');
+        await wait('!!document.querySelector("#remove-avatar")');
+        const url = await evaluate('document.querySelector("#pick-avatar img").getAttribute("src")');
+        await click('#overlay .modal-submit');
+        const saved = 'Pipi.getState().roles.some(r=>r.name==='+JSON.stringify(name)+' && r.avatar==='+JSON.stringify(url)+')';
+        await wait(saved);
+        await reloadAndFind(saved);
+        metrics.push({type:'friend', width, cropped:true, persisted:url});
+      });
+    }
+    await check('avatarpaint043 personae retain v0.4 avatar in backup after visiting the current text library', async () => {
+      const name = 'AVATAR043 legacy persona';
+      await act('persona.save', {name,prompt:'Local persona fixture',avatar:image});
+      await open('role-personas');
+      await wait('!!document.querySelector(".rp-library")');
+      const archived = await evaluate('(async()=> (await Pipi.api("/api/backup")).state.personas.find(p=>p.name==='+JSON.stringify(name)+'))()');
+      assert.match(archived.avatar, /^\/api\/media\//);
+      const original = await evaluate('(async()=>{const res=await fetch('+JSON.stringify(archived.avatar)+');return await new Promise(resolve=>{const reader=new FileReader();res.blob().then(blob=>reader.readAsDataURL(blob));reader.onload=()=>resolve(reader.result);});})()');
+      assert.equal(original,image);
+    });
+  } finally {
+    await act('profile.save', {avatar:oldAvatar});
+  }
 };

@@ -33,7 +33,7 @@ function measure(row) {
 }
 async function checkRows(page, skin, width) {
   await page.setViewportSize({width,height:820});
-  await page.evaluate(s => { window.PipiSkins.select(s); window.PipiEngine.openSettings('providers'); }, skin);
+  await page.evaluate(async s => { await window.PipiSkins.select(s); window.PipiEngine.openSettings('providers'); }, skin);
   assert.equal(await page.locator('html').getAttribute('data-skin'), skin);
   for (const kind of kinds) {
     await page.locator('[data-model-category="'+kind+'"]').click();
@@ -41,6 +41,7 @@ async function checkRows(page, skin, width) {
     if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
     const provider = page.locator('[data-provider-card="layout-source"]');
     const configured = provider.locator('.inline-model-item').filter({has:page.locator('[role="switch"]')});
+    await configured.waitFor({state:'visible'});
     const m = await configured.evaluate(measure);
     const label = [skin,width,kind].join(' ');
     assert.ok(m.copy.width >= m.row.width - 48 && m.name.width > 0, label+' model name needs a full text row');
@@ -52,6 +53,8 @@ async function checkRows(page, skin, width) {
     }
     await provider.locator('[data-provider-fetch]').click();
     const candidate = provider.locator('.inline-model-item').filter({has:page.locator('.add-candidate')});
+    await candidate.waitFor({state:'visible'});
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     const c = await candidate.evaluate(measure);
     assert.ok(c.copy.right <= c.controls[0].left+1 && c.copy.top < c.controls[0].bottom && c.copy.bottom > c.controls[0].top, label+' available model and plus on same line');
   }
@@ -66,7 +69,7 @@ async function run() {
     for (const engine of [chromium,webkit]) {
       const browser = await engine.launch(engine === chromium && process.env.PIPI_BROWSER_EXECUTABLE ? {executablePath:process.env.PIPI_BROWSER_EXECUTABLE} : {});
       try {
-        const page = await browser.newPage(), request = page.context().request;
+        const page = await browser.newPage({serviceWorkers:'block'}), request = page.context().request;
         const credentials = {displayName:'隔离测试',password:'Local-Model-Layout-Only'};
         const endpoint = engine === chromium ? 'setup' : 'login';
         const auth = await request.post(base+'/api/'+endpoint,{headers:{Origin:base},data:credentials});
@@ -82,10 +85,12 @@ async function run() {
             await route.fulfill({response,body:(await response.text()).replaceAll(':has(',':unsupported-relational-selector(')});
           });
         }
-        await page.route('**/api/engine/models/list',route=>route.fulfill({json:{models:[{model:'可添加的测试型号',capabilities:[]}]}}));
+        let modelRequests=0;
+        await page.route('**/api/engine/models/list',route=>{modelRequests++;return route.fulfill({json:{models:[{model:'可添加的测试型号',capabilities:[]}]}});});
         await page.goto(base);
         await page.waitForFunction(()=>Boolean(window.Pipi?.getState()));
         for (const skin of ['classic','waterdrop']) for (const width of [320,390,1280]) await checkRows(page,skin,width);
+        assert.equal(modelRequests,2*3*kinds.length,'each category uses the isolated model-list response');
         console.log(engine.name()+' · 2 skins × 3 widths × 7 model categories passed');
       } finally { await browser.close(); }
     }

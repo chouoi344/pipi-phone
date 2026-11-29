@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),os=require('node:os');
+const {createApp}=require('../../server.cjs'),S=require('../../lib/state.cjs'),R=require('../../lib/engine/registry.cjs'),Media=require('../../lib/media-store.cjs'),activation=require('./waterdrop-activation.cjs');
+function wave(){const bytes=Buffer.alloc(364);bytes.write('RIFF');bytes.writeUInt32LE(356,4);bytes.write('WAVEfmt ',8);bytes.writeUInt32LE(16,16);bytes.writeUInt16LE(1,20);bytes.writeUInt16LE(1,22);bytes.writeUInt32LE(8000,24);bytes.writeUInt32LE(16000,28);bytes.writeUInt16LE(2,32);bytes.writeUInt16LE(16,34);bytes.write('data',36);bytes.writeUInt32LE(320,40);return bytes;}
+async function createFixture(dataDir,{mode=()=> 'ok',wait=()=>Promise.resolve(),onRequest=()=>{}}={}){
+ if(!path.resolve(dataDir).startsWith(path.resolve(os.tmpdir())+path.sep))throw Error('Use an isolated temporary directory');
+ const model=http.createServer(async(req,res)=>{for await(const chunk of req){}onRequest();if(mode()==='hold')await wait();res.setHeader('Content-Type','application/json');if(mode()==='fail'){res.writeHead(503);res.end(JSON.stringify({error:{message:'本机识别暂不可用，请重试'}}));return;}res.end(JSON.stringify(req.url.includes('/audio/transcriptions')?{text:'这是本机回环识别的文字。'}:{choices:[{message:{content:JSON.stringify({text:'这是本机回环识别的文字。',contentEmotion:'平静',voiceEmotion:'平静'})}}]}));});await new Promise(resolve=>model.listen(0,'127.0.0.1',resolve));
+ const base='http://127.0.0.1:'+model.address().port+'/v1';process.env.ALLOW_PRIVATE_PROVIDERS='1';activation.seedInstallation(dataDir);const image=Media.saveImage(dataDir,fs.readFileSync(path.join(__dirname,'../../scripts/demo-assets/receipt.png'))),audioBytes=wave(),audio=Media.saveAudio(dataDir,audioBytes),pendingBytes=wave();pendingBytes.writeInt16LE(7,44);const pendingAudio=Media.saveAudio(dataDir,pendingBytes),ids={};
+ const app=createApp({dataDir,host:'127.0.0.1',port:0,waterdropPublicKey:activation.publicKey,providerUrlAllowlist:[base],mediaTimers:false,initialState:()=>{
+  const state=S.initial();for(const name of ['审核好友甲','审核好友乙'])S.apply(state,'role.save',{name,voiceMode:'off',outreachEnabled:false,momentsAutoEnabled:false});ids.role=state.roles[0].id;ids.other=state.roles[1].id;
+  for(const module of R.modules)if(module.settings.some(field=>field.key==='enabled'))R.apply(state,module.id,{enabled:false});R.apply(state,'waiting',{mode:'timer'});
+  state.settings.ai={...state.settings.ai,sources:[{id:'local-asr',name:'隔离语音服务',baseUrl:base,key:'LOCAL-ONLY',template:'custom'}],models:[{id:'asr',sourceId:'local-asr',model:'fixture-asr',kind:'stt',protocol:'audio-chat',capabilities:['text'],timeoutSeconds:15}],assign:{...state.settings.ai.assign,chat:'',stt:'asr',voiceUnderstanding:'asr'}};
+  const add=(key,sender,text,type='text',meta={})=>{const row=S.message(state,state.roles[0],sender,text,type,{status:'sent',meta});ids[key]=row.id;};
+  add('text','user','撤回后仍可编辑的原文');add('image','user',image,'image');add('voice','user','语音','voice',{audio,durationMs:1000});add('expiredImage','assistant',image,'image',{expired:{kind:'image',at:Date.now(),reason:'retention'}});add('expiredVoice','assistant','语音','voice',{audio,durationMs:1000,expired:{kind:'voice',at:Date.now(),reason:'retention'}});add('transcribe','assistant','语音','voice',{audio,durationMs:1000});add('pendingTranscribe','assistant','语音','voice',{audio:pendingAudio,durationMs:1000});add('plain','assistant','这是完整的小聊天库。');
+  state.moments.push({id:'friend-post',authorId:ids.role,content:'朋友权限巡检的朋友圈',images:[],visibility:'all',likes:[],comments:[],createdAt:Date.now()},{id:'own-post',authorId:'me',content:'我自己的朋友圈',images:[],visibility:'all',likes:[],comments:[],createdAt:Date.now()});return state;
+ }});await app.listen();const origin='http://127.0.0.1:'+app.server.address().port;
+ return {app,model,origin,ids,audio,audioBytes,pendingAudio,async close(){await app.close();model.closeAllConnections();await new Promise(resolve=>model.close(resolve));}};
+}
+module.exports={createFixture};

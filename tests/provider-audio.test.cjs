@@ -75,6 +75,8 @@ test('voice understanding reads audio and validates independent emotions',async 
   const value={text:'好吧',contentEmotion:'接受',voiceEmotion:'委屈'};
   const f=await fixture(t,(_,res)=>res.end('data: '+JSON.stringify({choices:[{delta:{content:JSON.stringify(value)}}]})+'\n\ndata: [DONE]\n\n'));
   assert.deepEqual(await A.understand({...f.c,model:'qwen3.8-omni-flash'},src),value);assert.equal(f.seen[0].body.messages[0].content[1].input_audio.data,src);
+  const wrapped=await fixture(t,(_,res)=>res.end('data: '+JSON.stringify({choices:[{delta:{content:'结果如下。\n{"text":"收到","voiceEmotion":null}\n以上是转写。'}}]})+'\n\ndata: [DONE]\n\n'));
+  assert.deepEqual(await A.understand({...wrapped.c,model:'qwen3.8-omni-flash'},src),{text:'收到',voiceEmotion:'',contentEmotion:''});
   const invalid=await fixture(t,(_,res)=>res.end('data: '+JSON.stringify({choices:[{delta:{content:'{"text":"x","contentEmotion":7,"voiceEmotion":""}'}}]})+'\n\n'));
   await assert.rejects(A.understand({...invalid.c,model:'qwen3.8-omni-flash'},src),{code:'PROVIDER_RESPONSE'});
 });

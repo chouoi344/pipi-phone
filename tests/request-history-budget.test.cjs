@@ -43,14 +43,14 @@ for(const maxTurns of [-1,1000])test('生产Pipeline在token充足、maxTurns='+
   const f=fixture({large:true,maxTurns,capacity:100000000}),before=hash(f.state);
   assert.equal(await Pipeline.run(f.options),'固定协议的测试回复。');assert.equal(f.requests.length,1);
   const sent=f.requests[0],encodedBytes=Buffer.byteLength(JSON.stringify(sent));
-  assert.equal(sent.at(-1).role,'user');assert.ok(sent.at(-1).content.startsWith('<system_reminder>'));
-  const history=sent.slice(0,-1).filter(message=>message.role==='user'||message.role==='assistant');
+  assert.equal(sent.at(-1).role,'user');assert.ok(sent.at(-1).content.startsWith('<turn_context>'));
+  const history=sent.filter(message=>message.role==='user'||message.role==='assistant').map(message=>({...message,content:message.content.replace(/^<turn_context>[\s\S]*?<\/turn_context>\n/,'')}));
   t.diagnostic(JSON.stringify({maxTurns,encodedBytes,oldLimitBytes:OLD_LIMIT,estimatedTokens:Pipeline.estimate(sent),capacity:f.config.maxContextTokens,retainedHistoryMessages:history.length,originalHistoryMessages:f.state.messages.length,maxMessageCharacters:Math.max(...f.state.messages.map(message=>message.content.length))}));
   assert.equal(hash(f.state),before,'projection must not change authoritative state');assert.equal(f.mutations.length,0);
   assert.ok(Pipeline.estimate(sent)<f.config.maxContextTokens,'fixture must fit the model token capacity');
   assert.equal(hash(history.map(message=>({role:message.role,content:message.content}))),hash(f.state.messages.map(message=>({role:message.sender,content:message.content}))),'旧20MiB预算不得删除或改写任何较早轮次（逐条角色/全文摘要必须完全相同）');
   assert.ok(encodedBytes>OLD_LIMIT,'all >20MiB history must reach the production prepareMessages boundary');
-  assert.ok(sent.some(message=>message.content==='CURRENT_QUESTION_保留当前问题'));
+  assert.equal(history.at(-1).content,'CURRENT_QUESTION_保留当前问题');
 });
 
 test('生产Pipeline仍按真实token容量整轮裁剪，保留最新轮且不改原状态',async t=>{

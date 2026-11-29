@@ -129,6 +129,6 @@ test('聊天送达后的记忆整理由runtime跟踪，暂停和关闭时不会�
     await until(()=>extracting===1&&!f.runtime.isBusy(f.roleId));assert.equal(f.runtime.active,0);assert.equal(f.runtime.backgroundBusy,true);
     extraction.resolve();await until(()=>!f.runtime.backgroundBusy);
     let late=0;ready=false;await runBackground(()=>{late++;});assert.equal(late,0);
-    ready=true;const pending=runBackground(()=>{late++;});await f.runtime.close();await pending;assert.equal(late,0);
+    ready=true;const pending=runBackground(()=>{late++;});const stopped=assert.rejects(pending,{name:'AbortError',code:'BACKGROUND_STOPPED'});await f.runtime.close();await stopped;assert.equal(late,0);
   }finally{extraction.resolve();await f.runtime.close();}
 });

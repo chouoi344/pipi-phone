@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const FixtureState=require('./fixtures/stored-state.cjs');
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path'),{createHash}=require('node:crypto');
 const {createAndroidUpdateService,MAX_APK_BYTES}=require('../lib/android-updates.cjs'),{createApp}=require('../server.cjs');
@@ -167,14 +168,14 @@ async function httpFixture(t,extra={}){
 }
 
 test('HTTP Android update routes require the existing login, ignore external URL input and return binary without redirects',async t=>{
-  const f=await httpFixture(t),before=f.app.db.prepare('SELECT json FROM app WHERE id=1').get().json;
+  const f=await httpFixture(t),before=JSON.stringify(FixtureState.readState(f.app.db));
   for(const route of ['/api/android-updates/latest','/api/android-updates/apk/2'])assert.equal((await f.request(route,true)).status,401);
   assert.equal((await f.request('/api/android-updates/latest',false,{Origin:'https://attacker.example'})).status,403);assert.equal(f.calls.length,0);
   const checked=await f.request('/api/android-updates/latest?url=https://attacker.example');assert.equal(checked.status,200);const meta=await checked.json();assert.equal(meta.release.versionCode,2);assert.equal(JSON.stringify(meta).includes('http'),false);
   const downloaded=await f.request('/api/android-updates/apk/2?url=https://attacker.example');assert.equal(downloaded.status,200);assert.equal(downloaded.headers.get('location'),null);assert.equal(downloaded.headers.get('content-type'),'application/vnd.android.package-archive');assert.equal(downloaded.headers.get('cache-control'),'no-store');assert.deepEqual(Buffer.from(await downloaded.arrayBuffer()),bytes);
   assert.equal((await f.request('/api/android-updates/apk/1')).status,409);assert.equal((await f.request('/api/android-updates/apk/https://attacker.example')).status,400);
   const web=await f.request('/api/updates/check');assert.equal((await web.json()).state,'offline');assert.equal((await f.request('/api/android-updates/latest')).status,200);
-  assert.equal(f.app.db.prepare('SELECT json FROM app WHERE id=1').get().json,before);
+  assert.equal(JSON.stringify(FixtureState.readState(f.app.db)),before);
   assert.equal((await fs.readdir(f.dir)).some(name=>name.includes('apk')||name.includes('android-updates')),false);
 });
 

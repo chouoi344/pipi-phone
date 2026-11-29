@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const FixtureState=require('./fixtures/stored-state.cjs');
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const S=require('../lib/state.cjs'),N=require('../lib/android-notifications.cjs');
@@ -61,6 +62,16 @@ test('global quiet hours use the configured timezone and crossing midnight; bloc
   assert.deepEqual(N.view(value,first.cursor,at).messages,[]);
 });
 
+test('未设置时默认凌晨一点至七点勿扰，恢复后表情显示为表情',()=>{
+  const value=state();delete value.settings.modules.outreach;value.settings.timezone='UTC';
+  for(const [time,muted] of [['01:00',true],['06:59',true],['07:00',false]]){
+    const at=Date.parse('2026-11-29T'+time+':00Z'),baseline=N.view(value,null,at-1);
+    add(value,time,at,{type:'image',meta:{stickerId:'s'}});
+    const result=N.view(value,baseline.cursor,at,{preview:true});
+    assert.equal(result.conversations[0].muted,muted);
+    assert.deepEqual(result.messages.map(m=>m.preview),muted?[]:['[表情]']);
+  }
+});
 test('notification HTTP endpoint authenticates each check, returns metadata only and never mutates the stored state',async t=>{
   const dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-android-notifications-'));
   const app=createApp({dataDir,host:'127.0.0.1',port:0,providerUrlAllowlist:[]});
@@ -74,12 +85,12 @@ test('notification HTTP endpoint authenticates each check, returns metadata only
   assert.equal((await get('/api/android/notifications',false)).status,401);
   const seeded=state();seeded.settings.ai.sources[0]&&(seeded.settings.ai.sources[0].key='never-send-key');
   seeded.revision=42;
-  app.db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(seeded));
+  FixtureState.writeState(app.db,seeded);
   const baseline=await (await get('/api/android/notifications')).json();
   const at=JSON.parse(Buffer.from(baseline.cursor,'base64url').toString()).at;
   add(seeded,'committed',at);seeded.revision++;
-  app.db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(seeded));
-  const before=app.db.prepare('SELECT json FROM app WHERE id=1').get().json;
+  FixtureState.writeState(app.db,seeded);
+  const before=JSON.stringify(FixtureState.readState(app.db));
   const response=await get('/api/android/notifications?cursor='+encodeURIComponent(baseline.cursor));
   assert.equal(response.status,200);
   const result=await response.json();
@@ -87,7 +98,7 @@ test('notification HTTP endpoint authenticates each check, returns metadata only
   assert.deepEqual(Object.keys(result.messages[0]),['id','roleId','createdAt','expiresAt']);
   assert.deepEqual(Object.keys(result).sort(),['conversations','cursor','messages','revision']);
   assert.equal(JSON.stringify(result).includes('正文不应发往通知接口'),false);
-  assert.equal(app.db.prepare('SELECT json FROM app WHERE id=1').get().json,before);
+  assert.equal(JSON.stringify(FixtureState.readState(app.db)),before);
   const logout=await fetch(base+'/api/logout',{method:'POST',headers:{Origin:base,Cookie:cookie,'Content-Type':'application/json','X-CSRF-Token':session.csrfToken},body:'{}'});
   assert.equal(logout.status,200);
   assert.equal((await get('/api/android/notifications?cursor='+encodeURIComponent(result.cursor))).status,401);

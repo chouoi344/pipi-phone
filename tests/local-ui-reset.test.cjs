@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const read=name=>fs.readFileSync(path.join(__dirname,'../public',name),'utf8');
+test('clearing a session discards unsaved role configuration and all old layout keys',()=>{
+  const values=new Map([['pipi.life.layout.old-role','{"category":"photo"}'],['unrelated','keep']]),storage={get length(){return values.size;},key:index=>[...values.keys()][index],getItem:key=>values.get(key)||null,removeItem:key=>values.delete(key)};
+  const scope=vm.createContext({window:{Pipi:{},addEventListener(){}},sessionStorage:storage});
+  vm.runInContext(read('life-ui.js').replace('window.PipiLife={render,bind,reset','window.PipiLife={render,bind,__session:session,__sessions:sessions,reset'),scope);
+  const api=scope.window.PipiLife;api.__session('old-role').draft={'photo.characterPrompt':'PRIVATE_OLD_ROLE'};api.__session('old-role').data={prompt:'PRIVATE_OLD_DATA'};
+  api.reset();assert.equal(api.__sessions.size,0);assert.equal(values.has('pipi.life.layout.old-role'),false);assert.equal(values.get('unrelated'),'keep');assert.deepEqual(Object.keys(api.__session('old-role').draft),[]);assert.equal(api.__session('old-role').data,null);
+});
+test('clearing a session drops a cancelled persona prompt and the previous persona query',()=>{
+  const scope=vm.createContext({window:{Pipi:{}}});
+  vm.runInContext(read('personas.js').replace('window.PipiPersonas=',"window.__seed=()=>{retainedDraft={key:'new:',value:{prompt:'PRIVATE_OLD_PROMPT'}};search='PRIVATE_OLD_SEARCH';};window.__read=()=>({retainedDraft,search});window.PipiPersonas="),scope);
+  scope.window.__seed();scope.window.PipiPersonas.reset();assert.equal(scope.window.__read().retainedDraft,null);assert.equal(scope.window.__read().search,'');
+});
+test('clearing a session removes feature searches, selections and detached private photo inputs',()=>{
+  let removed=0;const scope=vm.createContext({Date,window:{Pipi:{}},document:{querySelector:()=>null,querySelectorAll:()=>[]},clearTimeout(){},clearInterval(){}});
+  vm.runInContext(read('features.js').replace('window.PipiFeatures =',"window.__seed=()=>{ui.favoriteQuery='PRIVATE_OLD_SEARCH';ui.favoriteSelection=new Set(['old-favorite']);savingMomentCovers.add('old-role');momentPhotoInput={remove:()=>globalThis.removed()};};window.__read=()=>({query:ui.favoriteQuery,selection:ui.favoriteSelection,covers:savingMomentCovers.size,input:momentPhotoInput});window.PipiFeatures ="),scope);
+  scope.removed=()=>removed++;scope.window.__seed();scope.window.PipiFeatures.reset();const value=scope.window.__read();assert.equal(value.query,'');assert.equal(value.selection,null);assert.equal(value.covers,0);assert.equal(value.input,null);assert.equal(removed,1);
+});

@@ -30,6 +30,7 @@
 ];
 
   paths.down='<path d="m6 9 6 6 6-6"/>';
+  paths.up='<path d="m6 15 6-6 6 6"/>';
   paths.remove='<path d="M5 7h14M9 7V4h6v3m-8 0 1 13h8l1-13M10 11v5m4-5v5"/>';
   const groups=[{id:'pipi',label:'对话模型 API'},{id:'pipi-voice',label:'语音模型 API'},{id:'pipi-image',label:'画图分组 API'},{id:'pipi-auxiliary',label:'辅助模型 API'}];
   const cat=()=>categories.find(item=>item.id===category);
@@ -133,7 +134,7 @@
     const name=sourceTitle(source,value),address=value.baseUrl.trim();
     const id=esc(source.id),mode=source.builtin?'readonly':'required';
     return `<section class="source-card" data-provider-card="${id}">
-      <div class="source-top"><button type="button" class="source-toggle" data-provider-toggle="${id}" aria-expanded="${open}" aria-controls="provider-body-${id}">${mark(source.builtin?{icon:'site'}:brand(source))}<span class="source-copy"><strong>${esc(name)}</strong><small ${address?'':'hidden'}>${esc(address)}</small></span>${icon('down')}</button><button type="button" class="more-btn" aria-label="${esc(name)}更多操作" data-provider-menu="${id}">···</button></div>
+      <div class="source-top"><button type="button" class="source-toggle" data-provider-toggle="${id}" aria-expanded="${open}" aria-controls="provider-body-${id}">${mark(source.builtin?{icon:'site'}:brand(source))}<span class="source-copy"><strong>${esc(name)}</strong><small ${address?'':'hidden'}>${esc(address)}</small></span>${icon('down')}</button><button type="button" class="more-btn" aria-label="${esc(name)}更多操作" data-provider-menu="${id}">${P().icons.more}</button></div>
       ${open?`<form id="provider-body-${id}" class="inline-provider-form" data-provider-form="${id}" autocomplete="off"><fieldset class="inline-provider-fields" ${draft.saving?'disabled':''}>
         <div class="form-block"><div class="demo-heading"><span>配置</span></div>${input('名称','name',value.name,'','text',mode)}${input('接口地址','baseUrl',value.baseUrl,'填写服务商地址','url',mode)}${input('API Key','key',value.key||'',value.keySet?'已保存，留空保留':'填写 API Key','password')}
         <p class="provider-key-note" data-provider-key-note ${draft.needsKey?'':'hidden'}>要继续保存刷新前输入的密钥，请重新填写 API Key。</p>
@@ -343,8 +344,7 @@
   const modelPreferences={
     chat:{label:'对话模型',kind:'chat'},
     caption:{label:'图片转述模型',kind:'chat',empty:'未选择'},
-    tts:{label:'语音模型',kind:'tts'},
-    compress:{label:'压缩模型',kind:'chat',empty:'跟随对话模型'}
+    tts:{label:'语音模型',kind:'tts'}
   };
   const chatModels=()=>ai().models.filter(model=>model.kind==='chat');
   const modelLabel=id=>{const model=ai().models.find(model=>model.id===id);return model?(sourceFor(model.sourceId)?.name||'')+' · '+model.model+(model.enabled===false?'（已停用）':''):'';};
@@ -388,9 +388,8 @@
       ${modelPreferenceRow('tts')}
       </section><h3 class="section-title settings-group-title" id="model-context-heading">上下文管理</h3><section class="model-preference-group" aria-labelledby="model-context-heading">
       ${preferenceRow('处理方式','strategy',summarize?'总结较早聊天':'按轮次裁剪')}
-      ${summarize?modelPreferenceRow('compress'):''}
       ${preferenceRow('触发比例','triggerRatio',Math.round(settings.triggerRatio*100)+'%','达到上下文容量的这个比例时处理')}
-      ${summarize?preferenceRow('保留最近原话','keepRecentRatio',Math.round(settings.keepRecentRatio*100)+'%','按当前聊天长度计算，保留完整轮次'):''}
+      ${summarize?preferenceRow('保留最近原话','keepRecentRatio',Math.round(settings.keepRecentRatio*100)+'%','整理旧聊天时，至少保留最近 16 轮原话'):''}
       <details class="model-context-details" ${preferencesExpanded?'open':''}><summary>更多参数</summary>
       ${preferenceRow('最多历史轮数','maxTurns',settings.maxTurns===-1?'不限':settings.maxTurns+' 轮')}
       ${preferenceRow('每次裁剪轮数','dropTurns',settings.dropTurns+' 轮')}
@@ -404,19 +403,20 @@
     const models=ai().models.filter(model=>model.kind===kind&&model.enabled!==false&&(purpose!=='caption'||model.capabilities.includes('image')));
     const options=[...(empty?[{value:'',label:empty}]:[]),...models.map(model=>({value:model.id,label:model.model,detail:sourceFor(model.sourceId)?.name||''}))];
     const needed=purpose==='caption'?'支持识图的对话模型':kind==='chat'?'对话模型':label;
-    singleChoiceSheet(label,options,ai().assign[purpose],async (value,form)=>{
+    singleChoiceSheet(label,options,ai().assign[purpose]||'',async (value,form)=>{
       if(value===undefined)throw new Error('请选择模型');
       await updateModels('assign',{assign:{[purpose]:value}});
       if(form.isConnected)P().closePage(false);P().refresh();
     },{name:'preference-model',note:models.length?'':`请先到模型页启用${needed}。`});
   }
   function chooseFallbacks(){
-    let selected=[...ai().assign.chatFallbacks];const models=chatModels().filter(model=>model.enabled!==false||selected.includes(model.id));
+    const initial=[...ai().assign.chatFallbacks];let selected=[...initial];const models=chatModels().filter(model=>model.enabled!==false||selected.includes(model.id));
     sheet('回退模型','<p class="small-note">主模型请求失败时，按已选顺序尝试。</p><div id="model-fallback-choices"></div>',async form=>{await updateModels('assign',{assign:{chatFallbacks:selected}});if(form.isConnected)P().closePage(false);P().refresh();});
     const root=document.querySelector('#model-fallback-choices');
+    root.closest('form').hasUnsavedDraft=()=>selected.length!==initial.length||selected.some((id,index)=>id!==initial[index]);
     const paint=()=>{
       const ordered=[...selected.map(id=>models.find(model=>model.id===id)).filter(Boolean),...models.filter(model=>model.enabled!==false&&!selected.includes(model.id))];
-      root.innerHTML=ordered.map(model=>{const index=selected.indexOf(model.id);return `<div class="fallback-choice"><label class="choice-row assignment-option"><span>${index>=0?`${index+1}. `:''}${esc(model.model)}<small>${esc(sourceFor(model.sourceId)?.name||'')}</small></span><input type="checkbox" data-fallback-choice="${esc(model.id)}" ${index>=0?'checked':''}></label>${index>=0?`<span class="fallback-order"><button type="button" data-fallback-move="${index}" data-direction="-1" aria-label="上移 ${esc(model.model)}" ${index===0?'disabled':''}>↑</button><button type="button" data-fallback-move="${index}" data-direction="1" aria-label="下移 ${esc(model.model)}" ${index===selected.length-1?'disabled':''}>↓</button></span>`:''}</div>`;}).join('')||'<p class="small-note">请先添加对话模型。</p>';
+      root.innerHTML=ordered.map(model=>{const index=selected.indexOf(model.id);return `<div class="fallback-choice"><label class="choice-row assignment-option"><span>${index>=0?`${index+1}. `:''}${esc(model.model)}<small>${esc(sourceFor(model.sourceId)?.name||'')}</small></span><input type="checkbox" data-fallback-choice="${esc(model.id)}" ${index>=0?'checked':''}></label>${index>=0?`<span class="fallback-order"><button type="button" data-fallback-move="${index}" data-direction="-1" aria-label="上移 ${esc(model.model)}" ${index===0?'disabled':''}>${icon('up')}</button><button type="button" data-fallback-move="${index}" data-direction="1" aria-label="下移 ${esc(model.model)}" ${index===selected.length-1?'disabled':''}>${icon('down')}</button></span>`:''}</div>`;}).join('')||'<p class="small-note">请先添加对话模型。</p>';
       root.querySelectorAll('[data-fallback-choice]').forEach(input=>input.onchange=()=>{if(input.checked){if(selected.length===20){input.checked=false;P().toast('最多选择 20 个回退模型');return;}selected.push(input.dataset.fallbackChoice);}else selected=selected.filter(id=>id!==input.dataset.fallbackChoice);paint();});
       root.querySelectorAll('[data-fallback-move]').forEach(control=>control.onclick=()=>{const from=Number(control.dataset.fallbackMove),to=from+Number(control.dataset.direction);[selected[from],selected[to]]=[selected[to],selected[from]];paint();});
     };paint();
@@ -529,6 +529,19 @@
     }
   }
   function restoreCategory(value,id){if(categories.some(item=>item.id===value))category=value;expanded=id||'';}
+  function hasUnsavedDraft(){
+    return [...drafts.values()].some(draft=>{
+      const source=sourceFor(draft.source.id)||draft.source;
+      if(draft.isNew&&(source.name.trim()||source.baseUrl.trim()))return true;
+      if(draft.needsKey)return true;
+      if(Object.entries(draft.fields).some(([key,value])=>key==='key'?Boolean(value.trim()):key==='clearKey'?value===true:value!==(source[key]??'')))return true;
+      if(Object.entries(draft.assign).some(([purpose,id])=>id!==ai().assign[purpose]))return true;
+      return [...draft.updates].some(([id,model])=>{
+        const original=draft.expectedModels.get(id)??ai().models.find(item=>item.id===id)??null;
+        return !model||!original?model!==original:Object.keys({...original,...model}).some(key=>JSON.stringify(model[key])!==JSON.stringify(original[key]));
+      });
+    });
+  }
   function reset(){drafts.clear();testing.clear();expanded='';category='chat';try{sessionStorage.removeItem(captionDraftKey);}catch{}}
-  window.PipiModels={ttsModels,ttsModelRow,chooseTtsModel,render,bind,renderPreferences,bindPreferences,singleChoiceSheet,getCategory:()=>category,getExpanded:()=>expanded,captureDrafts,restoreDrafts,restoreCategory,reset};
+  window.PipiModels={ttsModels,ttsModelRow,chooseTtsModel,render,bind,renderPreferences,bindPreferences,singleChoiceSheet,getCategory:()=>category,getExpanded:()=>expanded,captureDrafts,restoreDrafts,restoreCategory,hasUnsavedDraft,reset};
 })();

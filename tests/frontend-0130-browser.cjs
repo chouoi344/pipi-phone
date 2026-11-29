@@ -9,7 +9,7 @@ const {chromium}=require(process.env.PIPI_PLAYWRIGHT_MODULE||'playwright');
 const S=require('../lib/state.cjs');
 const {createApp}=require('../server.cjs');
 const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jP1sAAAAASUVORK5CYII=';
-const out=path.resolve(__dirname,'../.codex/validation/frontend-0130');
+const out=process.env.PIPI_FRONTEND_OUTPUT||path.resolve(__dirname,'../.codex/validation/frontend-0130');
 const results=[];let browser;
 async function scenario(width,height){
  const temp=await fs.mkdtemp(path.join(os.tmpdir(),'pipi-frontend-0130-'));
@@ -24,16 +24,16 @@ async function scenario(width,height){
  initial.wallet.transactions=[{id:'payment-pending',roleId,type:'transfer',direction:'in',status:'pending',amountCents:123,createdAt:Date.now(),note:'隔离待领取'}];
  const app=createApp({host:'127.0.0.1',port:0,dataDir:path.join(temp,'data'),initialState:()=>initial});await app.listen();
  const base='http://127.0.0.1:'+app.server.address().port;
- const context=await browser.newContext({viewport:{width,height}}),page=await context.newPage(),errors=[],requests=[];
+ const context=await browser.newContext({viewport:{width,height},serviceWorkers:'block'}),page=await context.newPage(),errors=[],requests=[];
  page.on('pageerror',error=>errors.push(error.message));page.on('request',req=>{if(req.url().includes('/api/state'))requests.push(req.url());});
  const check=async(name,fn)=>{await fn();results.push({width,name,passed:true});console.log('PASS '+width+' '+name);};
  try{
- await page.goto(base);await page.locator('[name=displayName]').fill('隔离测试');await page.locator('[name=password]').fill('Only-Isolated-0130');await page.locator('[name=confirmPassword]').fill('Only-Isolated-0130');await page.locator('#auth-form [type=submit]').click();await page.locator('#view[data-route=chats]').waitFor();
+ await page.goto(base);await page.locator('#dismiss-notice').click();await page.locator('.first-notice').waitFor({state:'detached'});await page.locator('[name=displayName]').fill('隔离测试');await page.locator('[name=password]').fill('Only-Isolated-0130');await page.locator('[name=confirmPassword]').fill('Only-Isolated-0130');await page.locator('#auth-form [type=submit]').click();await page.locator('#view[data-route=chats]').waitFor();
  await page.evaluate(id=>window.Pipi.showView('chat',id),roleId);await page.locator('#compose-text').waitFor();await page.waitForTimeout(300);
  if(process.env.PIPI_FRONTEND_VISUAL_ONLY==='1'){
  await page.evaluate(()=>window.PipiFeatures.walletBills());await page.waitForTimeout(450);await page.screenshot({path:path.join(out,'wallet-'+width+'.png')});await page.evaluate(()=>window.Pipi.closeModal());await page.waitForTimeout(200);
  await page.evaluate(id=>window.Pipi.showView('role-reminders',id),roleId);await page.locator('[data-reminder-action=create]').waitFor();await page.locator('[data-reminder-action=create]').click();await page.locator('[name=repeat][value=interval]').check();await page.waitForTimeout(450);await page.screenshot({path:path.join(out,'reminder-'+width+'.png')});await page.evaluate(()=>window.Pipi.closeModal());await page.waitForTimeout(200);
- await page.evaluate(()=>window.Pipi.showView('settings'));await page.waitForTimeout(350);for(const skin of ['classic','waterdrop']){await page.evaluate(skin=>document.documentElement.dataset.skin=skin,skin);await page.waitForTimeout(350);await page.screenshot({path:path.join(out,skin+'-'+width+'.png')});}
+ await page.evaluate(()=>window.Pipi.showView('settings'));await page.waitForTimeout(350);for(const skin of ['classic','waterdrop']){await check(skin+' settings visual without overflow',async()=>{await page.evaluate(async skin=>{PipiSkins.configure({waterdropActivated:true});await PipiSkins.select(skin);},skin);const sizes=await page.evaluate(()=>({viewport:innerWidth,page:document.documentElement.scrollWidth}));assert.ok(sizes.page<=sizes.viewport+1);await page.screenshot({path:path.join(out,skin+'-'+width+'.png')});});}
  assert.deepEqual(errors,[]);return;
  }
  await check('F1 avatars load after inserting short-key nodes',async()=>{await page.waitForFunction(()=>document.querySelectorAll('img[data-avatar-key][src]').length>10);assert.equal(await page.locator('img[data-avatar-key]:not([src])').count(),0);});

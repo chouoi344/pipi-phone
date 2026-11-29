@@ -11,9 +11,9 @@ node_modules/
 *.log
 *.zip
 coverage/
+/build/web-assets/
 test-results/
-/outputs/standalone-batch1/
-/outputs/integrated-optimization/
+/outputs/
 artifacts/
 .codex/
 .pipi-updater/

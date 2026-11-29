@@ -79,7 +79,7 @@ test('显式过期引用不会改用本轮另一张图片，且不开始生图�
   const f=fixture(t),source=f.message('image',{expired:{kind:'image',at:f.now()}},'');source.sender='assistant';f.state().messages.push(source);
   const message=f.message('text',{image:f.original,modelImage:f.copy,quote:{messageId:source.id,sender:'assistant',type:'image',content:'[图片]',expired:{kind:'image',at:f.now()}}},'修改我引用的图');message.status='pending';f.state().messages.push(message);
   t.mock.method(Providers,'generateImage',()=>assert.fail('不能改用另一张图片'));const config={id:'chat',capabilities:['text','image','tool_use'],maxContextTokens:100000};let receipt;
-  const modelApi={resolve:()=>config,call:async(state,request)=>{const last=request.messages.at(-1);if(last.role==='tool')receipt=JSON.parse(last.content);return {message:last.role==='tool'?{role:'assistant',content:'请重新发送图片'}:{role:'assistant',content:null,tool_calls:[{id:'edit',type:'function',function:{name:'generate_image',arguments:'{"prompt":"背景变蓝","mode":"edit","waitingText":"开始修改"}'}}]},model:config,modelId:'chat'};}};
+  const modelApi={resolve:()=>config,call:async(state,request)=>{const last=request.messages.at(-1);if(last.role==='tool')receipt=JSON.parse(last.content);return {message:last.role==='tool'?{role:'assistant',content:'请重新发送图片'}:{role:'assistant',content:null,tool_calls:[{id:'edit',type:'function',function:{name:'send_photo',arguments:'{"description":"背景变蓝","mode":"edit","waitText":"开始修改"}'}}]},model:config,modelId:'chat'};}};
   const runtime=Runtime.create({getState:f.getState,mutate:f.mutate,dataDir:f.dataDir,now:f.now,modelApi});try{runtime.enqueue(f.roleId,message.id);await until(()=>!runtime.isBusy(f.roleId));assert.match(receipt.error,/图片已过期/);assert(!f.state().messages.some(m=>m.content==='开始修改'));}finally{await runtime.close();}
 });
 
@@ -88,13 +88,13 @@ test('改图调整尺寸重试前复查来源，过期后不再次发送缓存�
   const previous=process.env.ALLOW_PRIVATE_PROVIDERS;process.env.ALLOW_PRIVATE_PROVIDERS='1';t.after(()=>{if(previous===undefined)delete process.env.ALLOW_PRIVATE_PROVIDERS;else process.env.ALLOW_PRIVATE_PROVIDERS=previous;});
   const server=http.createServer(async(req,res)=>{for await(const chunk of req){}hits++;f.expire(source.id,'image');res.statusCode=422;res.end('{"error":{"param":"size","code":"invalid_size","message":"invalid size"}}');});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>new Promise(resolve=>{server.closeAllConnections();server.close(resolve);}));
   f.state().settings.ai.sources.find(s=>s.id==='isolated').baseUrl='http://127.0.0.1:'+server.address().port+'/v1';
-  await assert.rejects(Actions.execute('generate_image',{prompt:'背景变蓝',mode:'edit'},{...f.ctx(),imageRequest:{userImage:f.original,userModelImage:f.copy,sourceMessageId:source.id}}),{code:'MEDIA_EXPIRED'});assert.equal(hits,1);assert(Media.resolveImageBytes(f.dataDir,f.original));
+  await assert.rejects(Selfie.tools[0].execute('send_photo',{description:'背景变蓝',mode:'edit'},{...f.ctx(),imageRequest:{userImage:f.original,userModelImage:f.copy,sourceMessageId:source.id}}),{code:'MEDIA_EXPIRED'});assert.equal(hits,1);assert(Media.resolveImageBytes(f.dataDir,f.original));
 });
 
 test('AI不能检索或重发已过期聊天图，相册保存的同文件仍可重发',async t=>{
   const f=fixture(t),source=f.message('image',{expired:{kind:'image',at:f.now()},caption:'旧图片'},f.original);f.state().messages.push(source);f.state().engine.data.actions.roleMedia=[{id:'keep',roleId:f.roleId,image:f.original}];f.state().engine.data.selfie.photos={[f.roleId]:[{id:'album',image:f.original}]};
-  const found=await Actions.execute('select_message_targets',{action:'send_image'},f.ctx());assert.deepEqual(found.messages,[]);await assert.rejects(Actions.execute('send_image',{messageId:source.id},f.ctx()),{code:'MEDIA_EXPIRED'});
-  const image=await Actions.execute('send_image',{mediaId:'keep'},f.ctx());assert.equal(f.state().messages.find(m=>m.id===image.messageId).content,f.original);const photo=await Selfie.tools[0].execute('send_selfie',{action:'resend',sourcePhotoId:'album'},f.ctx());assert.equal(f.state().messages.find(m=>m.id===photo.messageId).content,f.original);
+  const found=await R.executeTool('select_message_targets',{action:'send_photo'},f.ctx());assert.deepEqual(found.messages,[]);await assert.rejects(Selfie.tools[0].execute('send_photo',{mode:'album_reuse',description:'',messageId:source.id},f.ctx()),{code:'MEDIA_EXPIRED'});
+  const image=await Selfie.tools[0].execute('send_photo',{mode:'album_reuse',description:'',sourceMediaId:'keep'},f.ctx());assert.equal(f.state().messages.find(m=>m.id===image.messageId).content,f.original);const photo=await Selfie.tools[0].execute('send_photo',{mode:'album_reuse',description:'',sourceMediaId:'album'},f.ctx());assert.equal(f.state().messages.find(m=>m.id===photo.messageId).content,f.original);
 });
 
 test('判断模型和旧上下文只接收过期文字及转写，不读取附件',async t=>{
@@ -108,5 +108,5 @@ test('判断模型入口忽略携带过期标记的图片对象',async t=>{
   const f=fixture(t);f.state().settings.ai.models.push({id:'decision',sourceId:'isolated',kind:'decision',model:'jev-test',protocol:'system-one'});f.state().settings.ai.assign.decision='decision';
   t.mock.method(Media,'toDataUrl',()=>assert.fail('判断模型不读取已过期图片'));let body;
   t.mock.method(Providers,'request',async(config,route,options)=>{body=options.body;return {answers:{complete:{probability:0.9}}};});
-  await One.evaluateCompleteness(f.state(),{text:'[图片已过期]',images:[{image:f.original,modelImage:f.copy,expired:{kind:'image',at:f.now()}}],dataDir:f.dataDir});assert.equal(body.assets,undefined);assert.equal(body.state.message,'[图片已过期]');
+  await One.evaluateCompleteness(f.state(),{modelId:'decision',text:'[图片已过期]',images:[{image:f.original,modelImage:f.copy,expired:{kind:'image',at:f.now()}}],dataDir:f.dataDir});assert.equal(body.assets,undefined);assert.equal(body.state.message,'[图片已过期]');
 });

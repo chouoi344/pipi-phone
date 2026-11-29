@@ -30,6 +30,22 @@ test('FCM is inert without administrator credentials, and rejects alternate cred
   assert.throws(()=>FCM.create({credentialFile:credentials(t,{token_uri:'https://attacker.invalid/token'})}),/FCM 服务身份 JSON 无效/);
 });
 
+test('committed row changes notify once when a pending reply becomes deliverable',async t=>{
+  const f=fixture(t);f.register();
+  const message=f.incoming({status:'pending'}),pending={...message};
+  f.service.publishChanges(f.state,[{message}]);
+  assert.equal(f.requests.length,0);
+  message.status='sent';
+  f.service.publishChanges(f.state,[{message,previous:pending}]);
+  await f.service.flush();
+  assert.equal(f.requests.length,2);
+  const beforeEdit={...message};
+  message.content='修正正文';
+  f.service.publishChanges(f.state,[{message,previous:beforeEdit}]);
+  await f.service.flush();
+  assert.equal(f.requests.length,2);
+});
+
 test('official OAuth JWT is signed, token is cached, and committed messages produce only private generic notifications',async t=>{
   const f=fixture(t);f.register();const before=f.service.snapshot(f.state);const message=f.incoming();
   f.service.publish(before,f.state);await f.service.flush();

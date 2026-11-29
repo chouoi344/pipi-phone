@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const FixtureState=require('./fixtures/stored-state.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
 const Media=require('../lib/media-store.cjs'),S=require('../lib/state.cjs'),{createApp}=require('../server.cjs');
 const png=fs.readFileSync(path.join(__dirname,'../scripts/demo-assets/receipt.png'));
@@ -30,9 +31,13 @@ test('binary upload retains bytes, requires login/CSRF and serves authenticated 
     const r=await f.request('/api/media/upload',{body:png,binary:true,...options});assert.ok([401,403].includes(r.status));
   }
   const url=await f.upload(png,'image/png');assert.match(url,/^\/api\/media\/[a-f0-9]{64}\.png$/);
-  assert.equal((await f.request(url,{anonymous:true})).status,401);
+  const denied=await f.request(url,{anonymous:true});assert.equal(denied.status,401);assert.equal(denied.headers.get('cache-control'),'no-store');
   const full=await f.request(url);assert.equal(full.headers.get('content-type'),'image/png');assert.equal(full.headers.get('x-content-type-options'),'nosniff');assert.equal(full.headers.get('accept-ranges'),'bytes');assert.deepEqual(Buffer.from(await full.arrayBuffer()),png);
   const etag=full.headers.get('etag'),head=await f.request(url,{method:'HEAD'});assert.equal(head.status,200);assert.equal(head.headers.get('content-length'),String(png.length));assert.equal((await head.arrayBuffer()).byteLength,0);
+  for(const response of [full,head,await f.request(url,{headers:{'If-None-Match':etag}})]){
+    assert.equal(response.headers.get('cache-control'),'private, max-age=31536000, immutable');
+    assert.equal(response.headers.get('vary'),'Cookie');
+  }
   for(const [range,start,end] of [['bytes=0-1',0,1],['bytes=2-',2,png.length-1],['bytes=-2',png.length-2,png.length-1]]){
     const r=await f.request(url,{headers:{Range:range}});assert.equal(r.status,206);assert.equal(r.headers.get('content-range'),`bytes ${start}-${end}/${png.length}`);assert.deepEqual(Buffer.from(await r.arrayBuffer()),png.subarray(start,end+1));
   }
@@ -77,22 +82,22 @@ test('legacy JSON entries externalize image/audio fields while preserving profil
   const uploaded=await f.json('/api/media/upload',{image:inline});assert.match(uploaded.url,/\/api\/media\//);
   let result=await f.json('/api/action',{type:'role.save',payload:{name:'甲',avatar:inline,faceReferences:[inline]}}),id=result.state.roles[0].id;
   assert.equal(result.state.roles[0].avatar,uploaded.url);
-  const state=JSON.parse(f.app.db.prepare('SELECT json FROM app WHERE id=1').get().json);state.profile.avatar=inline;
-  f.app.db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(state));
+  const state=FixtureState.readState(f.app.db);state.profile.avatar=inline;
+  FixtureState.writeState(f.app.db,state);
   await f.json('/api/action',{type:'profile.save',payload:{bio:'普通文字'}});
-  assert.equal(JSON.parse(f.app.db.prepare('SELECT json FROM app WHERE id=1').get().json).profile.avatar,inline);
+  assert.equal(FixtureState.readState(f.app.db).profile.avatar,inline);
   for(const durationMs of [0,600001]){
     const r=await f.request('/api/chat/send',{body:{roleId:id,audio:sound,durationMs,requestId:crypto.randomUUID()}});assert.equal(r.status,400);
   }
   result=await f.json('/api/chat/send',{roleId:id,audio:sound,durationMs:600000,requestId:crypto.randomUUID()});
   const message=result.state.messages.find(m=>m.type==='voice');assert.match(message.meta.audio,/\.wav$/);assert.equal(message.meta.durationMs,600000);
-  const stored=JSON.parse(f.app.db.prepare('SELECT json FROM app WHERE id=1').get().json);assert.equal(stored.messages.some(m=>m.meta?.audio?.startsWith('data:audio/')),false);
+  const stored=FixtureState.readState(f.app.db);assert.equal(stored.messages.some(m=>m.meta?.audio?.startsWith('data:audio/')),false);
   const badUrl=await f.request('/api/chat/send',{body:{roleId:id,audio:uploaded.url,durationMs:2,requestId:crypto.randomUUID()}});assert.equal(badUrl.status,400);
 });
 
 test('audio files survive complete backup/restore and sticker limits count actual stored bytes',async t=>{
   const f=await fixture(t),target=await fixture(t),audio=await f.upload(wav(),'audio/wav');
-  const s=JSON.parse(f.app.db.prepare('SELECT json FROM app WHERE id=1').get().json);S.apply(s,'role.save',{name:'甲'});S.message(s,s.roles[0],'user','','voice',{meta:{audio,durationMs:2}});f.app.db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(s));
+  const s=FixtureState.readState(f.app.db);S.apply(s,'role.save',{name:'甲'});S.message(s,s.roles[0],'user','','voice',{meta:{audio,durationMs:2}});FixtureState.writeState(f.app.db,s);
   const backup=await f.json('/api/backup');assert.ok(backup.media[audio.split('/').at(-1)]);
   await target.json('/api/restore',{backup,confirm:true});assert.deepEqual(Buffer.from(await (await target.request(audio)).arrayBuffer()),wav());
   const large=await f.upload(sizedPng(9*1024*1024),'image/png');
@@ -104,9 +109,9 @@ test('audio files survive complete backup/restore and sticker limits count actua
 });
 
 test('quoting an existing missing image keeps its snapshot, while submitting a new missing media URL fails',async t=>{
-  const f=await fixture(t),s=JSON.parse(f.app.db.prepare('SELECT json FROM app WHERE id=1').get().json);
+  const f=await fixture(t),s=FixtureState.readState(f.app.db);
   S.apply(s,'role.save',{name:'甲'});const roleId=s.roles[0].id,url='/api/media/'+'0'.repeat(64)+'.png';
-  const old=S.message(s,s.roles[0],'user',url,'image');f.app.db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(s));
+  const old=S.message(s,s.roles[0],'user',url,'image');FixtureState.writeState(f.app.db,s);
   const accepted=await f.json('/api/chat/send',{roleId,text:'引用旧图',quoteId:old.id,requestId:crypto.randomUUID()});
   assert.equal(accepted.state.messages.at(-1).meta.quote.image,url);
   const fresh=await f.request('/api/chat/send',{body:{roleId,image:url,requestId:crypto.randomUUID()}});assert.equal(fresh.status,404);

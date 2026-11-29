@@ -14,21 +14,25 @@ async function start(t,publicDir){
   return 'http://127.0.0.1:'+app.server.address().port;
 }
 
-test('the served index fingerprints every local reference, including legacy CSS, while the Android template is unchanged',async t=>{
+test('the production index fingerprints its bundles and icons while the unbundled source template is unchanged',async t=>{
   const root=path.join(__dirname,'../public'),base=await start(t);
   const template=await fs.readFile(path.join(root,'index.html'),'utf8');
   const response=await fetch(base+'/'),page=await response.text();
   assert.equal(response.headers.get('cache-control'),revalidate);
   const urlPattern=/(?:href|src)="(\/[^"]+)"/g;
-  const original=[...template.matchAll(urlPattern)],served=[...page.matchAll(urlPattern)];
-  assert.equal(served.length,original.length);
-  assert.ok(served.length>70);
-  for(const [i,match] of served.entries()){
+  const served=[...page.matchAll(urlPattern)],release=await require('../lib/android-assets.cjs').release();
+  assert.ok(served.length<15);
+  assert.ok([...template.matchAll(urlPattern)].length>70);
+  for(const match of served){
     const url=new URL(match[1],base);
-    assert.equal(url.pathname,new URL(original[i][1],base).pathname);
-    assert.equal(url.searchParams.get('v'),shortHash(await fs.readFile(path.join(root,url.pathname))));
+    assert.equal(url.searchParams.get('v'),shortHash(release.files.get(url.pathname).bytes));
   }
-  assert.match(page,/data-href="\/webview83\.css\?v=[a-f\d]{16}"/);
+  assert.match(page,/"classic":"\/dist\/webview83\.css\?v=[a-f\d]{16}"/);
+  assert.match(page,/"waterdrop":"\/dist\/webview83-waterdrop\.css\?v=[a-f\d]{16}"/);
+  for(const [,script]of page.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)){
+    if(script)assert.ok(response.headers.get('content-security-policy').includes("'sha256-"+createHash('sha256').update(script).digest('base64')+"'"));
+  }
+  assert.match(page,/src="\/dist\/app\.bundle\.js\?v=[a-f\d]{16}"/);
   const oldIconVersion=template.match(/people-filled\.svg\?v=([^"]+)/)[1];
   const icon='/vendor/fake-world/masks/people-filled.svg';
   for(const suffix of ['', '?v=old', '?v='+oldIconVersion]){

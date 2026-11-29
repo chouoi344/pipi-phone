@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const publicDir = path.join(__dirname, '../public');
 const readCss = name => fs.readFileSync(path.join(publicDir, name), 'utf8');
@@ -54,14 +55,16 @@ test('Design System: muted conversation preview clears muted bell icon and both 
   assert.match(polish, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
 });
 
-test('Big-Tech Craft: English WeChat topbar, native 消息 tab, system typography, and 60fps motion engine', () => {
+test('Big-Tech Craft: dynamic Chinese 微信 topbar, native 消息 tab, system typography, and motion engine', () => {
   const socialJs = fs.readFileSync(path.join(publicDir, 'classic-social.js'), 'utf8');
   const appJs = fs.readFileSync(path.join(publicDir, 'app.js'), 'utf8');
   const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
   const motionJs = fs.readFileSync(path.join(publicDir, 'ui-motion.js'), 'utf8');
   const polish = readCss('ui-polish.css');
 
-  assert.match(socialJs, /textContent\s*=\s*'WeChat'/);
+  assert.doesNotMatch(socialJs, /querySelector\(['"]\.topbar h2['"]\)\.textContent\s*=/);
+  const title=vm.runInNewContext('('+appJs.match(/function conversationTitle\(unread\)\{[^\n]+\}/)[0]+')');
+  assert.deepEqual([title(0),title(3),title(100)],['微信','微信 (3)','微信 (99+)']);
   assert.match(appJs, /\['chats','chat','消息'\]/);
   assert.match(indexHtml, /\/ui-motion\.js/);
   assert.match(motionJs, /preparePageTransition/);

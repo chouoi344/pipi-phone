@@ -8,7 +8,7 @@ async function main(){
   const driver=require(old?process.env.PIPI_BROWSER_DRIVER:(process.env.PIPI_PLAYWRIGHT_MODULE||'playwright'));
   const browser=await (old?driver:driver[engine]).launch({headless:true,executablePath:process.env.PIPI_BROWSER_EXECUTABLE||undefined});
   try{
-    for(const [width,skin] of [[390,'classic'],[1280,'waterdrop']]){
+    for(const width of [390,1280]) for(const skin of ['classic','waterdrop']){
       const state=S.initial();S.apply(state,'role.save',{name:'测试好友'});state.wallet.balanceCents=10000;
       for(let i=0;i<30;i++)S.apply(state,'moment.create',{content:'动态 '+i,visibility:'all'});
       const dir=await fs.mkdtemp(path.join(os.tmpdir(),'pipi-nonchat-'));
@@ -18,6 +18,8 @@ async function main(){
         const viewport={width,height:800};if(old)await page.setViewport(viewport);else await page.setViewportSize(viewport);
         page.setDefaultTimeout(9000);
         await page.goto('http://127.0.0.1:'+app.server.address().port);
+        await page.click('#dismiss-notice');
+        if(old)await page.waitForFunction(()=>!document.querySelector('.first-notice'));else await page.locator('.first-notice').waitFor({state:'detached'});
         await page.waitForSelector('#auth-form [name=displayName]');
         await page.evaluate(()=>{
           localStorage.setItem('pipi.first-use-notice.seen','1');document.querySelector('[name=displayName]').value='测试';
@@ -25,8 +27,8 @@ async function main(){
           document.querySelector('#auth-form [type=submit]').click();
         });
         await page.waitForSelector('[data-open-chat]');
-        await page.evaluate(skin=>{
-          document.documentElement.dataset.skin=skin;Pipi.showView('moments');
+        await page.evaluate(async skin=>{
+          PipiSkins.configure({waterdropActivated:true});await PipiSkins.select(skin);Pipi.showView('moments');
           window.backgroundRevision=async()=>{
             const response=await Pipi.api('/api/action',{type:'profile.save',payload:{bio:'后台变化 '+Date.now()}});
             Pipi.receiveState(response.state||await Pipi.api('/api/state'));

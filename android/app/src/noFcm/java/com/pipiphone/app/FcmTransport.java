@@ -14,5 +14,7 @@ public final class FcmTransport {
     public static void setVisible(Context context, boolean visible) {}
     public static void disable(Context context) {}
     public static boolean acceptIntent(Context context, Intent intent) { return !intent.hasExtra("appSessionScope"); }
-    public static void addSettings(Activity activity, LinearLayout form) {}
+    public static void addSettings(Activity activity, LinearLayout form) {
+        NativeDialogStyle.addNotificationStatus(activity,form,"这台设备通过小手机服务器接收后台提醒。");
+    }
 }

@@ -6,38 +6,69 @@ import android.os.Handler;
 import android.os.Looper;
 import org.json.JSONException;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 
 /** Periodic delayed catch-up, including after the real-time service times out. */
 public final class PhoneNotificationsJobService extends JobService {
-    private volatile int runId;
-    private Thread worker;
+    private final Map<Integer,JobRun> runs=new HashMap<>();
+
+    private final class JobRun {
+        final JobParameters params;
+        volatile boolean cancelled;
+        Thread worker;
+        JobRun(JobParameters params){this.params=params;}
+        boolean active(){synchronized(runs){return !cancelled && runs.get(params.getJobId())==this;}}
+        void cancel(){cancelled=true;worker.interrupt();}
+    }
 
     @Override public boolean onStartJob(JobParameters params) {
-        if (!PhoneNotifications.isEnabled(this) || PhoneNotificationsService.running) return false;
-        int current = ++runId;
+        if (!PhoneNotifications.isEnabled(this) || FcmTransport.active(this) || PhoneNotificationsService.running) return false;
+        JobRun run=new JobRun(params);
+        synchronized(runs){if(runs.containsKey(params.getJobId()))return false;runs.put(params.getJobId(),run);}
         String serverOrigin = PhoneNotifications.origin(this);
         long generation = PhoneNotifications.prefs(this).getLong("generation", 0);
         String sessionCookie = PhoneNotifications.cookie(serverOrigin);
-        worker = new Thread(() -> {
+        run.worker = new Thread(() -> {
+            boolean retry=false;
             try {
-                long revision = PhoneNotifications.sync(this, serverOrigin, generation, () -> runId == current);
-                if (revision >= 0 && runId == current && !PhoneNotificationsService.running && PhoneNotifications.active(this, serverOrigin, generation)) PhoneNotifications.connectionStatus(this, "系统延迟检查已完成；下次检查时间由系统决定");
+                long revision = PhoneNotifications.sync(this, serverOrigin, generation, run::active);
+                if (revision >= 0 && run.active() && !PhoneNotificationsService.running && PhoneNotifications.active(this, serverOrigin, generation)) {
+                    PhoneNotifications.connectionStatus(this, "系统延迟检查已完成；下次检查时间由系统决定");
+                    PhoneNotifications.resumeFromJob(this,serverOrigin,generation,sessionCookie);
+                }
             } catch (PhoneNotifications.AuthenticationExpired error) {
-                if (runId == current && PhoneNotifications.active(this, serverOrigin, generation)) PhoneNotifications.authenticationExpired(this, serverOrigin, generation, sessionCookie, "登录已失效，重新登录后恢复后台通知");
+                if (run.active() && PhoneNotifications.active(this, serverOrigin, generation)) PhoneNotifications.authenticationExpired(this, serverOrigin, generation, sessionCookie, "登录已失效，重新登录后恢复后台通知");
             } catch (SecurityException error) {
-                if (runId == current && PhoneNotifications.active(this, serverOrigin, generation)) PhoneNotifications.disable(this, "登录或通知权限已失效，请重新开启");
+                if (run.active() && PhoneNotifications.active(this, serverOrigin, generation)) PhoneNotifications.disable(this, "登录或通知权限已失效，请重新开启");
             } catch (IOException | JSONException error) {
-                if (runId == current && !PhoneNotificationsService.running && PhoneNotifications.active(this, serverOrigin, generation)) PhoneNotifications.connectionStatus(this, "系统延迟检查暂未连接成功，将在系统下次检查时重试");
+                if (run.active() && !PhoneNotificationsService.running && PhoneNotifications.active(this, serverOrigin, generation)) {
+                    PhoneNotifications.connectionStatus(this, "系统延迟检查暂未连接成功，将按系统退避重试");
+                    retry=params.getJobId()==PhoneNotifications.RECONNECT_JOB_ID;
+                }
+            } finally {
+                final boolean retryRequested=retry;
+                new Handler(Looper.getMainLooper()).post(() -> {
+                    synchronized(runs){if(!run.active())return;runs.remove(params.getJobId());}
+                    jobFinished(params,retryRequested&&PhoneNotifications.active(this,serverOrigin,generation));
+                });
             }
-            new Handler(Looper.getMainLooper()).post(() -> { if (current == runId) jobFinished(params, false); });
-        }, "pipi-notification-catch-up");
-        worker.start();
+        }, "pipi-notification-catch-up-"+params.getJobId());
+        run.worker.start();
         return true;
     }
 
     @Override public boolean onStopJob(JobParameters params) {
-        runId++;
-        if (worker != null) worker.interrupt();
-        return PhoneNotifications.isEnabled(this);
+        JobRun run;synchronized(runs){run=runs.remove(params.getJobId());}
+        if(run!=null)run.cancel();
+        return PhoneNotifications.isEnabled(this)&&!FcmTransport.active(this)&&!PhoneNotificationsService.running;
+    }
+
+    @Override public void onDestroy() {
+        ArrayList<JobRun> active;
+        synchronized(runs){active=new ArrayList<>(runs.values());runs.clear();}
+        for(JobRun run:active){run.cancel();jobFinished(run.params,false);}
+        super.onDestroy();
     }
 }

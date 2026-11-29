@@ -2,7 +2,7 @@
 'use strict';
 const fs=require('node:fs'),fsp=require('node:fs/promises'),path=require('node:path'),os=require('node:os'),zlib=require('node:zlib');
 const {createHash}=require('node:crypto'),{spawn,execFileSync}=require('node:child_process');
-const {fingerprint}=require('../lib/android-assets.cjs');
+const {release}=require('../lib/android-assets.cjs');
 const project=path.resolve(__dirname,'..'),applicationId='com.pipiphone.app.standaloneqa';
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 async function filesUnder(directory,prefix=''){
@@ -28,11 +28,11 @@ function zipEntries(file){
   return result;
 }
 async function inspectApk(apk){
-  const entries=zipEntries(apk),publicRoot=path.join(project,'public'),names=await filesUnder(publicRoot),packaged=[...entries.keys()].filter(name=>name.startsWith('assets/phone/')&&name!=='assets/phone/bundle.json').map(name=>name.slice('assets/phone/'.length)).sort();
-  if(JSON.stringify(names)!==JSON.stringify(packaged))throw Error('APK web file list differs from original project public/');
+  const entries=zipEntries(apk),built=await release(),names=[...built.packaged.keys()].map(name=>name.slice(1)).sort(),packaged=[...entries.keys()].filter(name=>name.startsWith('assets/phone/')&&name!=='assets/phone/bundle.json').map(name=>name.slice('assets/phone/'.length)).sort();
+  if(JSON.stringify(names)!==JSON.stringify(packaged))throw Error('APK web file list differs from the production asset build');
   const files=[];
-  for(const name of names){const source=await fsp.readFile(path.join(publicRoot,name)),included=entries.get('assets/phone/'+name);if(!source.equals(included))throw Error('APK web bytes differ: '+name);files.push({path:name,sha256:hash(source),size:source.length});}
-  const bundle=JSON.parse(entries.get('assets/phone/bundle.json').toString('utf8')),current=await fingerprint(publicRoot);
+  for(const name of names){const source=built.packaged.get('/'+name).bytes,included=entries.get('assets/phone/'+name);if(!source.equals(included))throw Error('APK web bytes differ: '+name);files.push({path:name,sha256:hash(source),size:source.length});}
+  const bundle=JSON.parse(entries.get('assets/phone/bundle.json').toString('utf8')),current=built.android;
   if(bundle.sha256!==current.sha256)throw Error('APK bundle identity differs from current server assets');
   return {webBuildId:bundle.sha256,publicFileCount:names.length,exactAssetHashesMatch:true,files};
 }

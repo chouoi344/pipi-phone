@@ -59,7 +59,7 @@ test('主聊天与System One读取图片文件，缺失图片不把相对地址�
   assert.equal(Pipeline.render(s,msg,true,dir,new Set()).content[1].image_url.url,Media.toDataUrl(dir,ref));
   const missing={...msg,content:'/api/media/'+'0'.repeat(64)+'.png'};assert.doesNotMatch(JSON.stringify(Pipeline.render(s,missing,true,dir,new Set())),/\/api\/media\//);
   const f=await fixture(t,(request,res)=>res.end(JSON.stringify({answers:{complete:{probability:0.95}}}))),state=f.state('decision');state.settings.ai.models[0].protocol='system-one';
-  assert.equal((await One.evaluateCompleteness(state,{images:[ref],dataDir:dir})).complete,true);const work=require('../lib/engine/model-images.cjs').cached(dir,ref);assert.equal(Object.values(f.seen[0].body.assets)[0].data_base64,Media.resolveImageBytes(dir,work.url).buffer.toString('base64'));assert.deepEqual(Media.resolveImageBytes(dir,ref).buffer,png);
+  assert.equal((await One.evaluateCompleteness(state,{modelId:state.settings.ai.models[0].id,images:[ref],dataDir:dir})).complete,true);const work=require('../lib/engine/model-images.cjs').cached(dir,ref);assert.equal(Object.values(f.seen[0].body.assets)[0].data_base64,Media.resolveImageBytes(dir,work.url).buffer.toString('base64'));assert.deepEqual(Media.resolveImageBytes(dir,ref).buffer,png);
 });
 
 test('改图读取参考媒体文件，生成结果存文件且保持图片原字节',async t=>{

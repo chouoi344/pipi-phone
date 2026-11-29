@@ -80,7 +80,7 @@ test('native and chat decision calls log success or safe parse failure with dura
   s.settings.ai.sources.push({id:'s',name:'隔离服务',baseUrl:'https://isolated.example',key:'PRIVATE_KEY'});
   s.settings.ai.models.push({id:'d',sourceId:'s',model:'jev-test',kind:'decision',protocol:'system-one',extraBody:{}});s.settings.ai.assign.decision='d';
   let data={answers:{complete:{probability:0.9}}};t.mock.method(P,'request',async()=>data);
-  const records=[],opts={text:'private user content',onUsage:r=>records.push(r)};
+  const records=[],opts={modelId:'d',text:'private user content',onUsage:r=>records.push(r)};
   assert.equal((await Decision.evaluateCompleteness(s,opts)).complete,true);assert.equal(records[0].success,true);
   data={answers:{complete:{probability:'private malformed'}}};await assert.rejects(Decision.evaluateCompleteness(s,opts));assert.equal(records[1].success,false);assert.equal(records[1].error,'模型返回格式无效');
   s.settings.ai.models.at(-1).protocol='chat';data={choices:[{message:{content:'{"probability":0.9}'}}]};

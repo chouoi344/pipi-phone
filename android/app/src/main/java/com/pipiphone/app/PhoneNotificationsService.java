@@ -5,6 +5,10 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -19,12 +23,37 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** User-visible, time-limited real-time SSE connection. Never starts at boot. */
+/** User-visible SSE connection with a separately gated delayed catch-up job. */
 public final class PhoneNotificationsService extends Service {
     static volatile boolean running;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor(task -> new Thread(task, "pipi-notification-connection"));
     private volatile ConnectionRun current;
+    private ConnectivityManager connectivity;
+    private ConnectivityManager.NetworkCallback networkCallback;
+    private Network latestNetwork;
+
+    @Override public void onCreate() {
+        super.onCreate();
+        connectivity=getSystemService(ConnectivityManager.class);
+        networkCallback=new ConnectivityManager.NetworkCallback() {
+            @Override public void onAvailable(Network network) { networkChanged(network,true); }
+            @Override public void onLost(Network network) { networkChanged(network,false); }
+        };
+        try {
+            if(Build.VERSION.SDK_INT>=24)connectivity.registerDefaultNetworkCallback(networkCallback);
+            else connectivity.registerNetworkCallback(new NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(),networkCallback);
+        } catch(RuntimeException error) { android.util.Log.w("PipiNotifications","系统网络回调不可用，保留连接重试",error); }
+    }
+
+    private void networkChanged(Network network,boolean available) {
+        handler.post(() -> {
+            if(available&&network.equals(latestNetwork)||!available&&!network.equals(latestNetwork))return;
+            latestNetwork=available?network:null;
+            ConnectionRun run=current;
+            if(run!=null&&run.active())run.reconnect();
+        });
+    }
 
     private final class ConnectionRun {
         final String origin, cookie;
@@ -33,16 +62,17 @@ public final class PhoneNotificationsService extends Service {
         volatile boolean cancelled;
         volatile boolean finished;
         volatile HttpURLConnection stream;
+        volatile boolean reconnectRequested;
         Thread thread;
         ConnectionRun(String origin, long generation, String cookie, int startId) {
             this.origin=origin; this.generation=generation; this.cookie=cookie; this.startId=startId;
         }
         boolean active() {
             return !cancelled && current == this && PhoneNotifications.active(PhoneNotificationsService.this,origin,generation)
-                    && cookie.equals(PhoneNotifications.cookie(origin));
+                    && CompatNotificationBinding.cookieDigest(cookie).equals(CompatNotificationBinding.cookieDigest(PhoneNotifications.cookie(origin)));
         }
         boolean matches(String origin, long generation, String cookie) {
-            return this.origin.equals(origin) && this.generation == generation && this.cookie.equals(cookie)
+            return this.origin.equals(origin) && this.generation == generation && CompatNotificationBinding.cookieDigest(this.cookie).equals(CompatNotificationBinding.cookieDigest(cookie))
                     && !cancelled && !finished;
         }
         void cancel() {
@@ -54,44 +84,67 @@ public final class PhoneNotificationsService extends Service {
             HttpURLConnection connection=stream;
             if (connection != null) new Thread(connection::disconnect,"pipi-notification-close").start();
         }
+        void reconnect() {
+            synchronized(this) {
+                if(cancelled||finished)return;
+                reconnectRequested=true;notifyAll();
+            }
+            HttpURLConnection connection=stream;
+            if(connection!=null)new Thread(connection::disconnect,"pipi-notification-switch-network").start();
+        }
     }
 
-    private void promoteForeground() {
-        PhoneNotifications.channels(this);
-        Notification notification = connectionNotification();
-        if (Build.VERSION.SDK_INT >= 29) startForeground(PhoneNotifications.CONNECTION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
-        else startForeground(PhoneNotifications.CONNECTION_ID, notification);
+    private boolean promoteForeground() {
+        try {
+            PhoneNotifications.channels(this);
+            Notification notification = connectionNotification();
+            if (Build.VERSION.SDK_INT >= 34) startForeground(PhoneNotifications.CONNECTION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING);
+            else if (Build.VERSION.SDK_INT >= 29) startForeground(PhoneNotifications.CONNECTION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+            else startForeground(PhoneNotifications.CONNECTION_ID, notification);
+            return true;
+        } catch(IllegalStateException | SecurityException error) {
+            android.util.Log.w("PipiNotifications","前台连接未获系统允许，改用延迟检查",error);
+            PhoneNotifications.connectionStatus(this,"实时连接未获系统允许；已启用系统延迟检查");
+            PhoneNotifications.scheduleReconnect(this,30);
+            return false;
+        }
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        // Every foreground start request must be acknowledged before any stop,
+        // including duplicate starts, logout and the healthy-page handover.
+        boolean promoted=Build.VERSION.SDK_INT<26 || promoteForeground();
+        PhoneNotifications.realtimeStarted(intent);
+        if(!promoted){
+            if(current!=null)current.cancel();
+            running=false;stopCurrentStart(startId);return START_NOT_STICKY;
+        }
         if (intent != null && "stop".equals(intent.getAction())) {
-            if (Build.VERSION.SDK_INT >= 26 && !running) promoteForeground();
+            if(current!=null)current.cancel();
             PhoneNotifications.rememberPreference(this, false);
             PhoneNotifications.disable(this, "已关闭");
-            stopSelf();
+            stopCurrentStart(startId);
             return START_NOT_STICKY;
         }
-        if (!PhoneNotifications.isEnabled(this)) {
-            if (Build.VERSION.SDK_INT >= 26 && !running) promoteForeground();
-            stopSelf();
+        if (!PhoneNotifications.realtimeWanted(this)) {
+            if(current!=null)current.cancel();
+            stopCurrentStart(startId);
             return START_NOT_STICKY;
         }
         String serverOrigin = PhoneNotifications.origin(this);
         long generation = PhoneNotifications.prefs(this).getLong("generation", 0);
         String cookie = PhoneNotifications.cookie(serverOrigin);
         if (cookie == null) {
-            if (Build.VERSION.SDK_INT >= 26 && !running) promoteForeground();
             PhoneNotifications.authenticationExpired(this, serverOrigin, generation, null, "登录已失效，重新登录后恢复后台通知");
-            stopSelf();
+            stopCurrentStart(startId);
             return START_NOT_STICKY;
         }
         if (current != null && current.matches(serverOrigin,generation,cookie)) {
-            if (Build.VERSION.SDK_INT >= 26 && !running) promoteForeground();
             current.startId=startId;
             return START_NOT_STICKY;
         }
         if (current != null) current.cancel();
-        promoteForeground();
+        if(Build.VERSION.SDK_INT<26 && !promoteForeground()){stopCurrentStart(startId);return START_NOT_STICKY;}
         running = true;
         ConnectionRun next = new ConnectionRun(serverOrigin,generation,cookie,startId);
         current=next;
@@ -100,7 +153,7 @@ public final class PhoneNotificationsService extends Service {
             try { receive(next); }
             finally {
                 synchronized (next) { next.thread=null; next.finished=true; }
-                handler.post(() -> { if (current == next) stopSelfResult(next.startId); });
+                handler.post(() -> { if (current == next) stopCurrentStart(next.startId); });
             }
         });
         return START_NOT_STICKY;
@@ -119,6 +172,12 @@ public final class PhoneNotificationsService extends Service {
                 .setShowWhen(false).addAction(new Notification.Action.Builder(null, "停止后台通知", stop).build()).build();
     }
 
+    private void stopCurrentStart(int startId) {
+        synchronized(PhoneNotifications.STATE_LOCK) {
+            if(!PhoneNotifications.realtimeStartPending())stopSelfResult(startId);
+        }
+    }
+
     private void updateStatus(ConnectionRun run, String text) {
         synchronized (PhoneNotifications.STATE_LOCK) {
             if (!run.active()) return;
@@ -129,18 +188,21 @@ public final class PhoneNotificationsService extends Service {
     private void receive(ConnectionRun run) {
         int reconnectSeconds = 2;
         while (run.active()) {
+            synchronized(run) { run.reconnectRequested=false; }
             try {
                 long revision = PhoneNotifications.sync(this, run.origin, run.generation, run::active);
                 if (revision < 0 || !run.active()) break;
-                HttpURLConnection connection = PhoneNotifications.connect(run.origin, "/api/events", run.cookie, "text/event-stream");
+                HttpURLConnection connection = PhoneNotifications.connect(run.origin, "/api/events?heartbeat=45", run.cookie, "text/event-stream");
                 run.stream = connection;
                 if (!run.active()) break;
+                if (run.reconnectRequested) continue;
                 int code = connection.getResponseCode();
                 if (code == 401) throw new PhoneNotifications.AuthenticationExpired();
                 if (code != 200) throw new IOException("HTTP " + code);
                 PhoneNotifications.saveSessionCookie(this, connection, run.origin, run.cookie, run.generation);
                 if (!run.active()) break;
                 updateStatus(run, "实时连接中；系统另有延迟补收");
+                PhoneNotifications.cancelReconnect(this);
                 reconnectSeconds = 2;
                 try (BufferedReader input = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
                     String event = "", data = "", line;
@@ -175,15 +237,16 @@ public final class PhoneNotificationsService extends Service {
                 break;
             } catch (IOException | JSONException error) {
                 updateStatus(run, "连接中断，正在重试；系统另有延迟检查");
+                if(run.active())PhoneNotifications.scheduleReconnect(this,reconnectSeconds);
             } finally {
                 HttpURLConnection connection = run.stream;
                 if (connection != null) connection.disconnect();
                 run.stream = null;
             }
             if (!run.active()) break;
-            try { Thread.sleep(reconnectSeconds * 1000L); }
+            try { synchronized(run) { if(!run.reconnectRequested&&run.active())run.wait(reconnectSeconds*1000L); } }
             catch (InterruptedException error) { Thread.currentThread().interrupt(); break; }
-            reconnectSeconds = Math.min(reconnectSeconds * 2, 60);
+            reconnectSeconds = run.reconnectRequested?2:Math.min(reconnectSeconds * 2, 60);
         }
     }
 
@@ -192,13 +255,19 @@ public final class PhoneNotificationsService extends Service {
         if (current != null) current.cancel();
         PhoneNotifications.connectionStatus(this, "系统已结束实时连接；仍会在联网时延迟检查。打开应用可恢复实时连接");
         stopForeground(STOP_FOREGROUND_REMOVE);
-        stopSelf();
+        stopCurrentStart(startId);
     }
 
     @Override public void onDestroy() {
         ConnectionRun previous=current; current=null;
         running = false;
         if (previous != null) previous.cancel();
+        if(networkCallback!=null){
+            try { connectivity.unregisterNetworkCallback(networkCallback); }
+            catch(RuntimeException error){android.util.Log.w("PipiNotifications","系统网络回调已不可用",error);}
+            finally {networkCallback=null;}
+        }
+        if(PhoneNotifications.isEnabled(this)&&!PhoneNotifications.foregroundFeedHealthy(PhoneNotifications.origin(this)))PhoneNotifications.scheduleReconnect(this,30);
         worker.shutdownNow();
         super.onDestroy();
     }

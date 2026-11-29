@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const FixtureState=require('./fixtures/stored-state.cjs');
 // Set PIPI_LEGACY_SERVER_ROOT to the extracted v0.13.28 release, then run with node --test.
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const {fork}=require('node:child_process'),{once}=require('node:events'),{DatabaseSync}=require('node:sqlite');
+const {fork,execFileSync}=require('node:child_process'),{once}=require('node:events'),{DatabaseSync}=require('node:sqlite');
 const current=path.resolve(__dirname,'..'),old=process.env.PIPI_LEGACY_SERVER_ROOT;
 const password='Atomic-test-local-only-2026',requestId='storage-crash-request-01';
 
@@ -43,7 +44,7 @@ function disk(dir){
   try{
     assert.deepEqual(db.prepare('PRAGMA integrity_check').all().map(row=>row.integrity_check),['ok']);
     assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);
-    const state=JSON.parse(db.prepare('SELECT json FROM app WHERE id=1').get().json);
+    const state=FixtureState.readState(db);
     const pending=db.prepare('SELECT COUNT(*) AS n FROM requests WHERE id=?').get(requestId).n;
     return {state,pending};
   }finally{db.close();}
@@ -86,8 +87,9 @@ function register(){
     assert.deepEqual(b.messages,before.messages.filter((_,i)=>i!==2&&i!==9));assert.deepEqual(disk(parallel),disk(first));
   });
   for(const phase of ['write','journal.after'])test('forced process termination at '+phase+' survives reopening on current and old releases',{timeout:30000},async t=>{
-    assert.ok(old,'Set PIPI_LEGACY_SERVER_ROOT to the extracted 0.13.x release');
-    assert.match(require(path.join(old,'package.json')).version,/^0\.13\./);
+    assert.ok(old,'Set PIPI_LEGACY_SERVER_ROOT to the extracted pre-split release');
+    assert.match(require(path.join(old,'package.json')).version,/^0\.(?:13\.|14\.5$)/);
+    assert.equal(fs.existsSync(path.join(old,'lib/message-store.cjs')),false);
     const dir=fixture(t),before=await initialize(dir),initialDisk=disk(dir),roleId=before.roles[0].id;
     const child=fork(__filename,['--crash-writer',dir],{stdio:['ignore','inherit','inherit','ipc']});
     const exited=once(child,'exit');t.after(async()=>{if(child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL');await exited;});
@@ -105,8 +107,14 @@ function register(){
     }
     assert.equal(stored.pending,0);assert.deepEqual(stored.state,expectedRaw);
     for(const version of [current,old]){
+      if(version===old)execFileSync(process.execPath,[path.join(current,'scripts/migrate-messages.cjs'),dir,'--for-old-server']);
       const {app,origin}=await open(version,dir);
-      try{const call=client(origin);await call('/api/login',{password});assert.deepEqual(await call('/api/state'),expected);}
+      try{
+        const call=client(origin);await call('/api/login',{password});
+        const actual=await call('/api/state'),display=structuredClone(expected);
+        if(version===old&&!Object.hasOwn(actual,'imageAvailability'))delete display.imageAvailability;
+        assert.deepEqual(actual,display);
+      }
       finally{await app.close();}
       assert.deepEqual(disk(dir),stored);
     }

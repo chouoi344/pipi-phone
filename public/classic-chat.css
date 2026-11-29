@@ -124,10 +124,34 @@ body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] > .chat-
 }
 body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .system-message,
 body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .message-date {
-  margin: 6px 0 14px;
-  color: #9398a0;
+  margin: 8px auto 14px;
+  padding: 0 16px;
+  max-width: 82%;
+  color: #9a9fa8;
   font-size: 12px;
   line-height: 1.5;
+  font-weight: 400;
+}
+body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .system-message--pat.is-incoming-pat {
+  color: #595d66;
+  font-weight: 600;
+}
+html:not([data-skin="waterdrop"]) body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"].has-custom-wallpaper .system-message,
+html:not([data-skin="waterdrop"]) body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"].has-custom-wallpaper .message-date {
+  width: fit-content;
+  padding: 3px 10px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, .24);
+  color: rgba(255, 255, 255, .94);
+}
+html:not([data-skin="waterdrop"]) body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"].has-custom-wallpaper .system-message--pat.is-incoming-pat {
+  background: rgba(0, 0, 0, .32);
+  color: #fff;
+  font-weight: 600;
+}
+html:not([data-skin="waterdrop"]) body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"].has-custom-wallpaper .recall-edit {
+  color: #d8e7ff;
+  font-weight: 500;
 }
 /* Keep the avatar aligned with the top of single-line and multi-line bubbles. */
 body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .chat-messages .message-row {

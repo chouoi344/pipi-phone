@@ -10,5 +10,6 @@ test('cancelled or expired schedule items never become outreach triggers',()=>{
   assert.equal(Outreach.pickTrigger(s,role,settings,cur,rec,'2026-11-18',now),null);
  }
  s.engine.data.schedule.promises[role.id][0].status='pending';
- assert.equal(Outreach.pickTrigger(s,role,settings,cur,rec,'2026-11-18',now).kind,'promise');
+ assert.equal(Outreach.pickTrigger(s,role,settings,cur,rec,'2026-11-18',now),null);
+ const J=require('../lib/engine/scheduler.cjs');J.syncPromises(s,now);assert.equal(s.engine.jobs.filter(job=>job.promiseIds?.includes('promise')).length,1);
 });

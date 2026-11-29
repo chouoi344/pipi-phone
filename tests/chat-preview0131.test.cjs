@@ -25,7 +25,8 @@ test('thumbnail work is limited to two and disconnected queued photos are skippe
  while(pending.length){pending.shift()();await new Promise(setImmediate);}assert.deepEqual(started,[0,1,3,4]);assert.equal(f.thumbnailWorkers,0);
 });
 test('personal profile avatar starts eagerly while list avatars keep the short key',()=>{
- const profile={name:'我',avatar:original},f=vm.createContext({state:{profile},route:{name:'me'},avatarKey:()=> '1',esc:value=>value,assetIcon:()=>'',Math});
+ const profile={name:'我',avatar:original},f=vm.createContext({mediaThumbnails:false,state:{profile},route:{name:'me'},avatarKey:()=> '1',esc:value=>value,assetIcon:()=>'',Math});
+ vm.runInContext(part('  function imageThumbnail(','  function bindImageThumbnails('),f);
  vm.runInContext(part('  function avatar(entity','  function toast('),f);
  assert.ok(f.avatar(profile,64).includes('src="'+original+'"'));assert.ok(f.avatar(profile,64).includes('loading="eager"'));
  f.route.name='profile';assert.ok(f.avatar(profile,60).includes('src="'+original+'"'));
@@ -43,6 +44,7 @@ test('save-data and slow mobile connections do not schedule background images',(
 });
 test('quoted image prefers its existing thumbnail and still points to the quoted message',()=>{
  const f=vm.createContext({state:{profile:{name:'我'},messages:[{id:'photo',meta:{thumb}}]},safeImage:value=>typeof value==='string'&&value.startsWith('/api/media/'),esc:value=>value,richText:value=>value,roleName:()=> '朋友',renderExpiredImage:()=>''});
+ f.messageById=id=>require('../public/state-sync.js').index(f.state).messagesById.get(id);
  vm.runInContext(part('  function renderMessageQuote(','  function renderVoiceTranscript('),f);
  const markup=f.renderMessageQuote({messageId:'photo',sender:'user',type:'image',content:original},{});assert.ok(markup.includes('src="'+thumb+'"'));assert.ok(!markup.includes(original));assert.ok(markup.includes('data-quote-message="photo"'));
 });

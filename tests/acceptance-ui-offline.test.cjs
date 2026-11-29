@@ -23,7 +23,7 @@ function forms(gender='unset'){
     const profileImageAccept='image/png';function bindProfileImage(){}function bindAvatar(){}function closeModal(){}function refresh(){}function toast(){}function showView(){}
     function safeImage(value){return typeof value==='string'&&value.startsWith('data:image');}const controls={};const overlay={querySelector(selector){return controls[selector]||(controls[selector]={value:''});}};
     const window={PipiEngine:{roleModelField:()=>'<select name="modelId"></select>'}};
-    ${['editRole','editProfileGender','checkWechatId','changedFields'].map(productFunction).join('\n')}
+    ${['formatPatSuffix','editRole','editProfileGender','checkWechatId','changedFields'].map(productFunction).join('\n')}
     globalThis.ui={editRole,editProfileGender,controls};`,scope);
   return {ui:scope.ui,role,calls,pages};
 }

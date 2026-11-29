@@ -30,6 +30,120 @@
   let exitCreatedAt = 0;
   let skipNextBackTransition = false;
   let skipNextOverlayExit = false;
+  const previews = new Map(), previewCounts = {hits:0, misses:0, warmed:0};
+  const motionClasses = new Set(['navigation-entering','ui-nav-push-top','ui-nav-pop-top','ui-nav-animating','ui-nav-auth-out','android-back-moving','ui-swipe-dragging']);
+  let previewView, previewKey = '', previewVersion = 0, previewReady = false, previewObserver, previewRoots = [], previewTimer = 0, previewIdle = 0, lastPreviewUse = null;
+  let previewMutationFrame=0,previewMutationAll=false;
+
+  function changedPreview(record) {
+    if (record.type !== 'attributes') return true;
+    const current = record.target.getAttribute(record.attributeName);
+    if (record.oldValue === current) return false;
+    if (record.target === previewView && record.attributeName === 'class') {
+      const stable = value => (value || '').split(/\s+/).filter(name => name && !motionClasses.has(name)).join(' ');
+      return stable(record.oldValue) !== stable(current);
+    }
+    return true;
+  }
+  function invalidatePreviews(all = false) {
+    previewVersion++;
+    if (all) previews.clear(); else previews.delete(previewKey);
+    schedulePreviewWarm();
+  }
+  function queuePreviewInvalidation(all=false){
+    previewMutationAll=previewMutationAll||all;
+    if(!previewMutationFrame)previewMutationFrame=requestAnimationFrame(()=>{previewMutationFrame=0;const entire=previewMutationAll;previewMutationAll=false;invalidatePreviews(entire);});
+  }
+  function drainPreviewChanges() {
+    let rootsChanged = false;
+    for (const observer of previewRoots) if (observer.takeRecords().some(changedPreview)) rootsChanged = true;
+    const viewChanged = previewObserver?.takeRecords().some(changedPreview);
+    if (rootsChanged || viewChanged || previewMutationFrame){cancelAnimationFrame(previewMutationFrame);previewMutationFrame=0;const entire=rootsChanged||previewMutationAll;previewMutationAll=false;invalidatePreviews(entire);}
+  }
+  function previewViewport() { return window.innerWidth + ':' + window.innerHeight; }
+  function rememberPreview(key, preview, version = -1) {
+    const entry = {preview, version, viewport:previewViewport()};
+    previews.delete(key); previews.set(key, entry);
+    while (previews.size > 2) previews.delete(previews.keys().next().value);
+    for (const image of preview.node.querySelectorAll('img')) if (!image.complete && !image.classList.contains('unavailable-media')) {
+      const expired = () => {
+        if (previews.get(key) !== entry) return;
+        previews.delete(key);
+        if (key === previewKey) invalidatePreviews();
+      };
+      image.addEventListener('load', expired, {once:true}); image.addEventListener('error', expired, {once:true});
+    }
+    return preview;
+  }
+  function takePreview(root, key) {
+    const start = performance.now(); drainPreviewChanges();
+    const entry = previews.get(key);
+    if (entry && entry.viewport !== previewViewport()) invalidatePreviews(true);
+    const hit = root === previewView && key === previewKey && previewReady && entry?.version === previewVersion && entry.preview.matchesLive(root);
+    const preview = hit ? entry.preview : capturePreview(root);
+    if (!hit && previewReady && key === previewKey) rememberPreview(key, preview, previewVersion);
+    const metrics = {...preview.metrics, captureMs:hit ? 0 : preview.metrics.captureMs, warmedCaptureMs:hit ? preview.metrics.captureMs : 0, prepareMs:performance.now() - start, cache:hit ? 'hit' : 'miss'};
+    previewCounts[hit ? 'hits' : 'misses']++; lastPreviewUse = metrics;
+    return {...preview, metrics};
+  }
+  function schedulePreviewWarm(delay = 120) {
+    clearTimeout(previewTimer);
+    if (previewIdle) { window.cancelIdleCallback(previewIdle); previewIdle = 0; }
+    if (!previewView || !previewKey || !previewReady || document.hidden) return;
+    previewTimer = setTimeout(() => {
+      const warm = () => {
+        previewIdle = 0; drainPreviewChanges();
+        if (!previewKey || !previewReady || document.hidden || typeof previewView.getAnimations !== 'function') return;
+        const version = previewVersion, key = previewKey;
+        if (previews.get(key)?.version === version) return;
+        const moving = previewView.getAnimations({subtree:true}).filter(animation => animation.playState === 'running' && Number.isFinite(animation.effect?.getComputedTiming().endTime));
+        if (moving.length) {
+          Promise.all(moving.map(animation => animation.finished.catch(() => {}))).then(() => { if (version === previewVersion && key === previewKey) schedulePreviewWarm(0); });
+          return;
+        }
+        rememberPreview(key, capturePreview(previewView), version); previewCounts.warmed++;
+      };
+      if (window.requestIdleCallback) previewIdle = window.requestIdleCallback(warm); else warm();
+    }, delay);
+  }
+  function previewRendered(root, route) {
+    if (root !== previewView || root.dataset.route === 'auth') return;
+    drainPreviewChanges();
+    const key = JSON.stringify([route.name, route.arg]);
+    if (key !== previewKey) { previewKey = key; previews.delete(key); previewVersion++; }
+    previewReady = true; schedulePreviewWarm();
+  }
+  function clearPreviews() {
+    cancelAnimationFrame(previewMutationFrame);previewMutationFrame=0;previewMutationAll=false;
+    previewReady = false; previewKey = ''; invalidatePreviews(true);
+  }
+  function storedPreview(key) {
+    drainPreviewChanges();const entry = previews.get(key);
+    if (entry && entry.viewport !== previewViewport()) { invalidatePreviews(true); return; }
+    return entry?.preview;
+  }
+  function bindPreviewCache() {
+    previewView = document.getElementById('view');
+    if (!previewView) return;
+    // Batched version invalidation only: no tree walk or layout read on input,
+    // scrolling or mutations. Copying happens after the page has settled.
+    previewObserver = new MutationObserver(records => { if (records.some(changedPreview)) queuePreviewInvalidation(); });
+    previewObserver.observe(previewView, {subtree:true, childList:true, characterData:true, attributes:true, attributeOldValue:true});
+    for (const root of [document.documentElement, document.body]) {
+      const observer = new MutationObserver(records => { if (records.some(changedPreview)) queuePreviewInvalidation(true); });
+      observer.observe(root, {attributes:true, attributeOldValue:true}); previewRoots.push(observer);
+    }
+    const overlayObserver = new MutationObserver(records => { if (records.some(changedPreview)) queuePreviewInvalidation(true); });
+    overlayObserver.observe(document.getElementById('overlay'), {childList:true, attributes:true, attributeOldValue:true}); previewRoots.push(overlayObserver);
+    if (window.ResizeObserver) new ResizeObserver(() => invalidatePreviews(true)).observe(previewView);
+    for (const type of ['scroll','input','change','compositionstart','compositionend']) previewView.addEventListener(type, () => invalidatePreviews(), {capture:true, passive:true});
+    previewView.addEventListener('load', () => invalidatePreviews(), true);
+    for (const type of ['resize','pageshow','pipi:phone-frame','pipi:android-insets']) window.addEventListener(type, () => invalidatePreviews(true));
+    window.visualViewport?.addEventListener('resize', () => invalidatePreviews(true));
+    window.visualViewport?.addEventListener('scroll', () => invalidatePreviews(true));
+    document.fonts?.addEventListener('loadingdone', () => invalidatePreviews(true));
+    document.addEventListener('visibilitychange', () => invalidatePreviews(true));
+  }
 
   const classicArrivals = new Map();
   let incomingPatRole = '';
@@ -94,7 +208,82 @@
     }
   }
 
-  function preparePageTransition(view, route, name, nextArg, fromBack) {
+  // Copy only the viewport and one screen of overscan. The live list keeps all
+  // of its rows; empty spacers preserve the preview's exact scroll geometry.
+  function capturePreview(root) {
+    const started = performance.now(), bounds = root.getBoundingClientRect();
+    const top = bounds.top - bounds.height, bottom = bounds.bottom + bounds.height;
+    const scrolls = [], controls = [];
+    let retainedRows = 0, sourceRows = 0;
+    const pathTo = element => {
+      const path = [];
+      for (let node = element; node !== root; node = node.parentElement) path.unshift(Array.prototype.indexOf.call(node.parentElement.children, node));
+      return path;
+    };
+    const control = element => controls.push({path:pathTo(element), value:element.value, checked:element.checked, html:element.isContentEditable ? element.innerHTML : null});
+    const spacer = height => {
+      const element = document.createElement('div');
+      element.setAttribute('aria-hidden', 'true');
+      element.style.cssText = 'height:' + Math.max(0, height) + 'px;flex:none;grid-column:1 / -1;pointer-events:none';
+      return element;
+    };
+    function copy(source) {
+      if (source.nodeType !== 1) return source.cloneNode(false);
+      if (source.matches('.conversation-wrap,.message-row,.moment-card,.moment-timeline-entry,[data-album-photo],.topbar,.bottom-tabs,.search-bar,.chat-composer') && !(source.matches('.moment-card') && source.querySelector('.moment-comments')?.children.length > 16) && !(source.matches('.chat-composer') && source.querySelector('.emoji-scroll'))) {
+        const clone = source.cloneNode(true);
+        clone.removeAttribute('id'); clone.querySelectorAll('[id]').forEach(element => element.removeAttribute('id'));
+        if (source.classList.contains('conversation-wrap')) {
+          const height = source.getBoundingClientRect().height;
+          if (height > 0) clone.style.height = height + 'px';
+          clone.style.contentVisibility = 'visible'; clone.style.containIntrinsicBlockSize = 'none';
+        }
+        if (source.matches('.topbar,.search-bar,.chat-composer')) source.querySelectorAll('input,textarea,select,[contenteditable="true"]').forEach(control);
+        return clone;
+      }
+      const clone = source.cloneNode(false);
+      clone.removeAttribute('id'); clone.removeAttribute('aria-live');
+      if (source.matches('input,textarea,select')) clone.value = source.value;
+      if (source.matches('input,textarea,select,[contenteditable="true"]')) control(source);
+      if (source.matches('.content,.chat-messages,.emoji-scroll,.modal-body')) scrolls.push({node:clone, path:pathTo(source), top:source.scrollTop, left:source.scrollLeft});
+      if (source.children.length > 16 && source.matches('.conversation-list,.waterdrop-conversation-group,.waterdrop-contact-group,.chat-messages,.moment-list,.moment-comments,.moment-own-timeline,.moment-timeline-items,.moment-media-grid,.contacts-list,.section')) {
+        const rows = source.querySelectorAll(':scope > :not([hidden])'), length = rows.length;
+        sourceRows += length;
+        let low = 0, high = length;
+        while (low < high) { const middle = (low + high) >>> 1; if (rows[middle].getBoundingClientRect().bottom < top) low = middle + 1; else high = middle; }
+        const first = low;
+        low = first; high = length;
+        while (low < high) { const middle = (low + high) >>> 1; if (rows[middle].getBoundingClientRect().top <= bottom) low = middle + 1; else high = middle; }
+        const end = low, rect = source.getBoundingClientRect(), style = getComputedStyle(source);
+        const paddingTop = parseFloat(style.paddingTop) || 0, paddingBottom = parseFloat(style.paddingBottom) || 0;
+        if (first === end) clone.append(spacer(source.scrollHeight - paddingTop - paddingBottom));
+        else {
+          const firstRect = rows[first].getBoundingClientRect(), lastRect = rows[end - 1].getBoundingClientRect();
+          const firstMargin = parseFloat(getComputedStyle(rows[first]).marginTop) || 0, lastMargin = parseFloat(getComputedStyle(rows[end - 1]).marginBottom) || 0;
+          const gap = parseFloat(style.rowGap) || 0;
+          const before = firstRect.top - rect.top + source.scrollTop - paddingTop - firstMargin - (first > 0 ? gap : 0);
+          const after = source.scrollHeight - (lastRect.bottom - rect.top + source.scrollTop) - paddingBottom - lastMargin - (end < length ? gap : 0);
+          if (before > 0) clone.append(spacer(before));
+          for (let index = first; index < end; index++) { clone.append(copy(rows[index])); retainedRows++; }
+          if (after > 0) clone.append(spacer(after));
+        }
+      } else for (const child of source.childNodes) clone.append(copy(child));
+      return clone;
+    }
+    const node = copy(root);
+    node.classList.remove(...motionClasses);
+    node.style.transform = '';
+    node.style.removeProperty('--android-back-shift');
+    node.setAttribute('aria-hidden', 'true'); node.inert = true;
+    // Index paths keep freshness checks constant in list length; the cache must
+    // not retain the old live page through a scroll-container reference.
+    root = null;
+    return {node, restore() { for (const item of scrolls) { item.node.scrollTop = item.top; item.node.scrollLeft = item.left; } }, matchesLive(liveRoot) {
+      const at = path => { let element = liveRoot; for (const index of path) element = element.children[index]; return element; };
+      return scrolls.every(item => { const element = at(item.path); return element.scrollTop === item.top && element.scrollLeft === item.left; }) && controls.every(item => { const element = at(item.path); return element.value === item.value && element.checked === item.checked && (item.html === null || element.innerHTML === item.html); });
+    }, metrics:{captureMs:performance.now() - started, sourceRows, retainedRows}};
+  }
+
+  function preparePageTransition(view, route, name, nextArg, fromBack, preview) {
     cancelPageTransition();
     view.classList.remove('navigation-entering', 'ui-nav-push-top', 'ui-nav-pop-top', 'ui-nav-animating');
     view.style.transform = '';
@@ -130,13 +319,8 @@
 
     // 2. Auth unlock -> home reveal ceremony
     if (view.dataset.route === 'auth' && name !== 'auth') {
-      const snapshot = view.cloneNode(true);
-      snapshot.removeAttribute('id');
-      snapshot.removeAttribute('aria-live');
-      snapshot.setAttribute('aria-hidden', 'true');
-      snapshot.inert = true;
+      const captured = preview || capturePreview(view), snapshot = captured.node;
       snapshot.classList.add('navigation-snapshot', 'ui-nav-animating', 'ui-nav-auth-out');
-      snapshot.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
       view.after(snapshot);
 
       return () => {
@@ -173,43 +357,8 @@
     }
 
     // 3. Native Dual-Layer Parallax Push / Pop (iOS / WeChat Navigation Feel)
-    const scrollSelector = '.content,.chat-messages,.emoji-scroll';
-    const scrolls = [...view.querySelectorAll(scrollSelector)].map(el => ({
-      top: el.scrollTop,
-      left: el.scrollLeft
-    }));
-
-    let conversationHeights;
-    if (view.dataset.route === 'chats' && 'contentVisibility' in view.style && 'containIntrinsicBlockSize' in view.style) {
-      const rows = view.querySelectorAll('.conversation-wrap:not([hidden])');
-      const scroller = view.querySelector('.content');
-      if (rows.length && scroller) {
-        const bounds = scroller.getBoundingClientRect();
-        conversationHeights = [...rows].map(row => {
-          const rect = row.getBoundingClientRect();
-          return rect.height && (rect.bottom < bounds.top - 128 || rect.top > bounds.bottom + 128) ? rect.height : 0;
-        });
-      }
-    }
-
-    const snapshot = view.cloneNode(true);
-    snapshot.removeAttribute('id');
-    snapshot.removeAttribute('aria-live');
-    snapshot.setAttribute('aria-hidden', 'true');
-    snapshot.inert = true;
+    const captured = preview || takePreview(view, JSON.stringify([route.name, route.arg])), snapshot = captured.node;
     snapshot.classList.add('navigation-snapshot', 'ui-nav-animating');
-    snapshot.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
-    const snapshotScrolls = snapshot.querySelectorAll(scrollSelector);
-
-    if (conversationHeights) {
-      snapshot.querySelectorAll('.conversation-wrap:not([hidden])').forEach((row, index) => {
-        const height = conversationHeights[index];
-        if (height) {
-          row.style.contentVisibility = 'hidden';
-          row.style.containIntrinsicBlockSize = height + 'px';
-        }
-      });
-    }
 
     const scrim = document.createElement('div');
     scrim.className = 'ui-nav-scrim';
@@ -226,12 +375,7 @@
     }
 
     return () => {
-      snapshotScrolls.forEach((el, index) => {
-        const pos = scrolls[index];
-        if (!pos) return;
-        if (pos.top) el.scrollTop = pos.top;
-        if (pos.left) el.scrollLeft = pos.left;
-      });
+      captured.restore();
 
       const duration = fromBack ? 235 : 260;
       const scrimOpacity = isWaterdrop() ? 0.08 : 0.13;
@@ -328,14 +472,13 @@
 
     const animEntries = [];
     for (const { child, kind } of items) {
-      const clone = child.cloneNode(true);
-      clone.removeAttribute('id');
-      clone.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+      const captured = capturePreview(child), clone = captured.node;
       stage.append(clone);
-      animEntries.push({ node: clone, kind });
+      animEntries.push({ node: clone, kind, captured });
     }
 
     overlay.after(stage);
+    for (const entry of animEntries) entry.captured.restore();
     exitStage = stage;
     exitCreatedAt = performance.now();
 
@@ -403,9 +546,11 @@
       void button.offsetWidth; // Restart the animation when the same avatar is patted again.
     }
     button.classList.add('avatar-patting');
+    button.addEventListener?.('animationend',()=>button.classList.remove('avatar-patting'),{once:true});
   }
 
   function observeChatState(previous, next, view, candidates = next.messages) {
+    if (!previous || previous.revision !== next.revision) { previewReady = false; invalidatePreviews(true); }
     const now = Date.now();
     for (const [id, item] of classicArrivals) {
       if (item.until < now) classicArrivals.delete(id);
@@ -484,10 +629,10 @@
   function syncScrollElevation(view) {
     if (!view) return;
     const scroller = view.querySelector(':scope > .content, :scope > #chat-messages');
-    const top = scroller ? Math.max(0, scroller.scrollTop) : 0;
-    view.classList.toggle('is-content-scrolled', top > 2);
-    const fade = top > 2 ? Math.min(32, Math.round(top * 0.9)) : 0;
-    view.style.setProperty('--scroll-fade', fade + 'px');
+    const scrolled = Boolean(scroller && scroller.scrollTop > 2);
+    if (view.classList.contains('is-content-scrolled') !== scrolled) {
+      view.classList.toggle('is-content-scrolled', scrolled);
+    }
   }
 
   function decorateView(view, route) {
@@ -600,6 +745,8 @@
           return;
         }
         if (dx > 10 && dx > Math.abs(dy) * 1.35) {
+          cancelPageTransition();
+          cancelOverlayExit();
           swipe.locked = true;
           swipe.target.el.classList.add('ui-swipe-dragging');
           try { shell.setPointerCapture(event.pointerId); } catch {}
@@ -631,7 +778,10 @@
           { transform: 'translate3d(' + current.dx + 'px, 0, 0)' },
           { transform: 'translate3d(100%, 0, 0)' }
         ], { duration: 165, easing: EASE_OUT, fill: 'forwards' });
+        let completed = false;
         const complete = () => {
+          if (completed) return;
+          completed = true;
           el.classList.remove('ui-swipe-dragging');
           el.style.transform = '';
           if (anim) { try { anim.cancel(); } catch {} }
@@ -665,6 +815,7 @@
 
     shell.addEventListener('pointerup', event => { if (swipe && event.pointerId === swipe.id) finishSwipe(false); });
     shell.addEventListener('pointercancel', event => { if (swipe && event.pointerId === swipe.id) finishSwipe(true); });
+    shell.addEventListener('dragstart', event => { if (swipe) event.preventDefault(); });
   }
 
   function bindScrollAndOverlayObservers() {
@@ -700,6 +851,7 @@
   }
 
   function init() {
+    bindPreviewCache();
     bindEdgeSwipeBack();
     bindScrollAndOverlayObservers();
   }
@@ -711,6 +863,15 @@
   }
 
   window.PipiMotion = {
+    capturePreview,
+    takePreview,
+    rememberPreview,
+    storedPreview,
+    invalidatePreviews,
+    clearPreviews,
+    previewRendered,
+    previewCacheState() { return {...previewCounts, size:previews.size, ready:previewReady && previews.get(previewKey)?.version === previewVersion, last:lastPreviewUse}; },
+    finishNativeBack(target) { if (target === 'page') skipNextBackTransition = true; else if (target === 'overlay') skipNextOverlayExit = true; },
     preparePageTransition,
     cancelPageTransition,
     captureOverlayExit,

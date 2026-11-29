@@ -9,11 +9,11 @@ const read=name=>fs.readFileSync(path.join(__dirname,'../public',name),'utf8');
 const app=read('app.js'),features=read('features.js');
 const section=(source,start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function context(code,values={}){const scope=vm.createContext({console,Map,Set,JSON,Number,Math,Date,crypto:require('node:crypto').webcrypto,setTimeout,clearTimeout,...values});vm.runInContext(code,scope);return scope;}
+function context(code,values={}){const scope=vm.createContext({authEpoch:1,sessionConfirmed:true,sessionWritable:()=>true,state:null,composerSelection:{start:0,end:0},composerScroll:{input:0,emoji:0},window:{},console,Map,Set,JSON,Number,Math,Date,crypto:require('node:crypto').webcrypto,setTimeout,clearTimeout,...values});vm.runInContext(code,scope);return scope;}
 const image='data:image/png;base64,aGVsbG8=';
 
 test('F1: repeated photo avatars share one short key and the source map stays bounded',()=>{
- const f=context(section(app,'  function avatarKey','  new MutationObserver')+section(app,'  function avatar(entity','  function toast'),{state:null,avatarKeys:new Map(),avatarSources:new Map(),avatarSequence:0,safeImage:s=>s?.startsWith('data:image/'),esc:escape,assetIcon:()=>'<i></i>'});
+ const f=context(section(app,'  function imageThumbnail(','  function bindImageThumbnails(')+section(app,'  function avatarKey','  new MutationObserver')+section(app,'  function avatar(entity','  function toast'),{state:null,mediaThumbnails:false,avatarKeys:new Map(),avatarSources:new Map(),avatarSequence:0,safeImage:s=>s?.startsWith('data:image/'),esc:escape,assetIcon:()=>'<i></i>'});
  const one=f.avatar({name:'照片好友',avatar:image});assert.match(one,/data-avatar-key="1"/);assert.ok(!one.includes(image));assert.equal(f.avatarKey(image),'1');
  for(let i=0;i<600;i++)f.avatarKey(image+i);assert.equal(f.avatarKeys.size,512);assert.equal(f.avatarSources.size,512);assert.ok(!f.avatarKeys.has(image));
  const key=f.avatarKey(image),node={nodeType:1,dataset:{avatarKey:key},matches:()=>true,hasAttribute:()=>false};f.paintAvatars(node);assert.equal(node.src,image);
@@ -32,13 +32,14 @@ test('F4: JSON and binary network failures both show a Chinese error',async()=>{
  await assert.rejects(f.api('/api/test'),/网络连接失败，请检查网络后重试/);await assert.rejects(f.apiRaw('/api/test','bytes'),/网络连接失败，请检查网络后重试/);
 });
 
-test('F5: session drafts restore only existing friends and survive a disconnected login page',()=>{
- const saved=new Map(),storage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k)};
- const f=context(section(app,'  function persistChatDrafts','  async function restoreBrowserPage'),{state:{},drafts:new Map([['b',{text:'另一个好友',quote:'quote'}]]),route:{name:'chat',arg:'a'},composeText:'当前草稿',quoteId:'q1',chatDraftKey:'pipi.chat-drafts',sessionStorage:storage,roleById:id=>['a','b'].includes(id)});
- f.persistChatDrafts();f.state=null;f.persistChatDrafts();assert.ok(saved.get('pipi.chat-drafts'));f.state={};f.drafts.clear();f.composeText='';f.quoteId='';f.restoreChatDrafts();assert.equal(f.composeText,'当前草稿');assert.equal(f.quoteId,'q1');assert.equal(f.drafts.get('b').text,'另一个好友');
+test('F5: memory drafts survive a disconnected view and old session drafts migrate once',()=>{
+ const saved=new Map([['pipi.chat-drafts',JSON.stringify({a:{text:'旧草稿',quote:'q1'},b:{text:'另一个好友',quote:'quote'},gone:{text:'已删除好友'}})]]),storage={getItem:k=>saved.get(k)??null,removeItem:k=>saved.delete(k)};
+ const f=context(section(app,'  function persistChatDrafts','  async function restoreBrowserPage'),{state:{},drafts:new Map(),route:{name:'chat',arg:'a'},composeText:'',quoteId:'',chatDraftKey:'pipi.chat-drafts',sessionStorage:storage,roleById:id=>['a','b'].includes(id)});
+ f.restoreChatDrafts();assert.equal(f.composeText,'旧草稿');assert.equal(f.quoteId,'q1');assert.equal(f.drafts.has('gone'),false);f.composeText='当前草稿';f.persistChatDrafts();f.state=null;f.persistChatDrafts();assert.equal(f.drafts.get('a').text,'当前草稿');assert.equal(JSON.parse(saved.get('pipi.chat-drafts')).a.text,'旧草稿','input never synchronously serializes storage');
+ f.state={};f.composeText='';f.quoteId='';f.restoreChatDrafts();assert.equal(f.composeText,'当前草稿');assert.equal(f.drafts.get('b').text,'另一个好友');
 });
 
-function sendFixture(api){const ready=section(app,'  function canSendComposerDraft(','  function syncComposerControls(');const f=context(ready+section(app,'  async function sendMessage(','  async function retryMessage('),{sending:false,imageVariants:false,composeImageMeta:null,composeComposing:false,recordingSession:null,composeText:'失败文字',composeImage:'',composeStickerId:'',quoteId:'',composerSelection:{start:0,end:0},panel:'',route:{name:'chat',arg:'a'},roleById:()=>({id:'a'}),quotedMessage:()=>null,pendingSends:new Map(),pendingStickers:new Set(),failedSends:new Map(),drafts:new Map(),composerHistories:new Map(),chatScrolls:new Map(),window:{PipiEngine:{resetActivity(){}}},updateComposer(){},api,receiveState(){},toast(){},refresh(){},persistChatDrafts(){},rememberComposerEdit(){},syncComposerDraft(){},view:{querySelector:()=>null},document:{activeElement:null},uploadImageData:async image=>image});return f;}
+function sendFixture(api){const ready=section(app,'  function canSendComposerDraft(','  function syncComposerControls(');const f=context(ready+section(app,'  async function sendMessage(','  async function retryMessage('),{sending:false,imageVariants:false,composeImageMeta:null,composeComposing:false,recordingSession:null,composeText:'失败文字',composeImage:'',composeStickerId:'',quoteId:'',composerSelection:{start:0,end:0},panel:'',route:{name:'chat',arg:'a'},roleById:()=>({id:'a'}),quotedMessage:()=>null,pendingSends:new Map(),pendingStickers:new Set(),failedSends:new Map(),outboxDrafts:new Map(),refreshOutbox:async()=>{},drafts:new Map(),composerHistories:new Map(),chatScrolls:new Map(),window:{PipiEngine:{resetActivity(){}}},updateComposer(){},api,receiveState(){},toast(){},refresh(){},persistChatDrafts(){},rememberComposerEdit(){},syncComposerDraft(){},view:{querySelector:()=>null},document:{activeElement:null},uploadImageData:async image=>image});return f;}
 
 test('F6: a lost response restores before newer input and retry reuses its request ID',async()=>{
  const calls=[];let reject;const f=sendFixture((route,body)=>{calls.push(body);return calls.length===1?new Promise((_,r)=>reject=r):Promise.resolve({state:{}});});
@@ -66,14 +67,14 @@ test('F13: duplicate pictures consume no additional sticker slots',async()=>{
  await f.uploadStickers(files,route,epoch);assert.equal(sent,1);assert.match(message,/已添加 1 个表情，1 个重复/);await f.uploadStickers([{name:'new2.png',data:'new2'}],route,epoch);assert.equal(sent,1);assert.match(message,/还能添加 0 张/);
 });
 
-function featureFixture(initial={}){let current={roles:[{id:'a',name:'小甲'}],profile:{name:'我'},ledger:[],favorites:[],wallet:{balanceCents:100,transactions:[]},...initial};let timer;
- const document={querySelector:()=>null,querySelectorAll:()=>[]};const P={getState:()=>current,esc:escape,icons:{},avatar:()=>'',api(){throw new Error('wallet watcher must not request the server');}};
+function featureFixture(initial={}){let current={roles:[{id:'a',name:'小甲'}],profile:{name:'我'},ledger:[],favorites:[],wallet:{balanceCents:100,transactions:[]},...initial};const listeners=new Set(),observers=new Set();
+ const document={querySelector:()=>null,querySelectorAll:()=>[],getElementById:()=>({})};const P={getState:()=>current,onStateChange(fn){listeners.add(fn);return()=>listeners.delete(fn);},esc:escape,icons:{},avatar:()=>'',api(){throw new Error('wallet watcher must not request the server');}};
  const exposed='window.__features={ui,syncMomentRole,renderLedger,walletBillRows,watchWallet,favoriteBody};';const code=features.slice(0,features.lastIndexOf('})();'))+exposed+features.slice(features.lastIndexOf('})();'));
- const scope=context(code,{window:{Pipi:P},document,setInterval:fn=>(timer=fn,1),clearInterval(){}});return {f:scope.window.__features,set:next=>current=next,get:()=>current,tick:()=>timer()};}
+ const scope=context(code,{window:{Pipi:P},document,MutationObserver:class{constructor(fn){this.fn=fn;}observe(){observers.add(this);}disconnect(){observers.delete(this);}},setInterval(){throw new Error('wallet watcher must not poll');},clearInterval(){}});return {f:scope.window.__features,set:next=>{current=next;for(const listener of [...listeners])listener(next);},get:()=>current,tick:()=>{for(const observer of [...observers])observer.fn();},subscriptions:()=>listeners.size,observers:()=>observers.size};}
 
 test('F16: deleting the selected moment friend restores the default viewpoint',()=>{const {f}=featureFixture();f.ui.momentRole='deleted';f.syncMomentRole();assert.equal(f.ui.momentRole,'all');});
 test('F19: an obsolete custom ledger category resets to all',()=>{const {f}=featureFixture();f.ui.category='不再存在';const html=f.renderLedger();assert.equal(f.ui.category,'all');assert.match(html,/全部分类/);});
-test('F20: wallet overlays repaint only changed local data, without a network call',()=>{const x=featureFixture();let painted=0;const root={isConnected:true,closest:()=>false};x.f.watchWallet(root,()=>x.get().wallet.balanceCents,()=>painted++);x.tick();assert.equal(painted,0);x.set({...x.get(),wallet:{balanceCents:200}});x.tick();assert.equal(painted,1);x.tick();assert.equal(painted,1);});
+test('F20: wallet overlays subscribe to changed local data without timers or network, and detach immediately on removal',()=>{const x=featureFixture();let painted=0;const root={isConnected:true,closest:()=>false};x.f.watchWallet(root,()=>x.get().wallet.balanceCents,()=>painted++);assert.equal(x.subscriptions(),1);x.tick();assert.equal(painted,0);x.set({...x.get(),wallet:{balanceCents:200}});assert.equal(painted,1,'a state event repaints immediately');x.tick();assert.equal(painted,1);root.isConnected=false;x.tick();assert.equal(x.subscriptions(),0);assert.equal(x.observers(),0);x.set({...x.get(),wallet:{balanceCents:300}});assert.equal(painted,1);});
 test('F21: pending and returned incoming payments have labels and no income color',()=>{const {f}=featureFixture({wallet:{transactions:[{id:'pending',direction:'in',status:'pending',createdAt:1,amountCents:100},{id:'returned',direction:'in',status:'returned',createdAt:2,amountCents:200},{id:'received',direction:'in',status:'received',createdAt:3,amountCents:300}]}});const html=f.walletBillRows();assert.match(html,/待领取/);assert.match(html,/已退还/);assert.equal((html.match(/class="income"/g)||[]).length,1);assert.equal((html.match(/color:var\(--muted\)/g)||[]).length,2);});
 test('F22: a saved text-plus-photo message displays both content and its attachment',()=>{const {f}=featureFixture();const html=f.favoriteBody({type:'text',content:'照片说明',meta:{image}});assert.match(html,/照片说明/);assert.match(html,/favorite-image-button/);assert.ok(html.includes(image));});
 test('F23: a reminder editor uses the configured interval for both default and minimum',()=>{
@@ -95,6 +96,9 @@ test('double submit while the first delivery is pending keeps just one request a
 test('a rejected chat response carrying state restores the draft and reuses its send ID',async()=>{
  const calls=[];const f=sendFixture(async(path,body)=>{calls.push(body);if(calls.length===1)throw Object.assign(new Error('未送达'),{state:{}});return {state:{}};});
  await f.sendMessage();assert.equal(f.composeText,'失败文字');await f.sendMessage();assert.equal(calls[0].requestId,calls[1].requestId);
+});
+test('a send failure from the previous login never restores its draft into the new session',async()=>{
+ let reject;const f=sendFixture(()=>new Promise((resolve,fail)=>reject=fail)),pending=f.sendMessage();f.authEpoch++;f.composeText='新账号的文字';reject(new Error('旧会话已失效'));await pending;assert.equal(f.composeText,'新账号的文字');assert.equal(f.failedSends.size,0);assert.equal(f.drafts.size,0);
 });
 
 test('retry only locks the failed message and leaves the composer and other retries available',async()=>{

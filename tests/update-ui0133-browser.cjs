@@ -104,7 +104,7 @@ async function main() {
             await page.locator('[data-action=about]').click();
             await page.locator('[data-update-entry] > summary').click();
             await page.evaluate(
-              (skin) => (document.documentElement.dataset.skin = skin),
+              async skin => { PipiSkins.configure({waterdropActivated:true}); await PipiSkins.select(skin); },
               skin,
             );
             await status

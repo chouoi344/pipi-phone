@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const FixtureState=require('./fixtures/stored-state.cjs');
 const restoreWhenIdle=require('./fixtures/restore-when-idle.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
 const {createApp}=require('../server.cjs'),S=require('../lib/state.cjs'),Media=require('../lib/media-store.cjs');
@@ -20,7 +21,7 @@ async function launch(dataDir,{space=enough,now=clock}={}){
     const value=await response.json();if(response.headers.has('set-cookie'))cookie=response.headers.get('set-cookie').split(';')[0];if(value.csrfToken)csrf=value.csrfToken;return {status:response.status,value};
   }
   async function json(route,body){const response=await request(route,body);assert.equal(response.status,200,JSON.stringify(response.value));return response.value;}
-  return {app,dataDir,request,json,read:()=>app.db.prepare('SELECT json FROM app WHERE id=1').get().json,write:state=>app.db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(state)),close:()=>app.close()};
+  return {app,dataDir,request,json,read:()=>JSON.stringify(FixtureState.readState(app.db)),write:state=>FixtureState.writeState(app.db,state),close:()=>app.close()};
 }
 async function seed(dataDir,{initialized=false,invalid=false,requestId}={}){
   const f=await launch(dataDir);
@@ -36,12 +37,14 @@ async function seed(dataDir,{initialized=false,invalid=false,requestId}={}){
   const protectedImage=Media.saveImage(dataDir,png);
   state.personas.push({id:'old-persona',name:'原身份',prompt:'保留的文字',avatar:protectedImage});
   S.defaults(state);
-  f.write(state);
+  // Recreate the old on-disk layout, including its absence of a split-storage marker.
+  f.app.db.prepare("DELETE FROM meta WHERE key='messagesStorageVersion'").run();
+  f.app.db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(state));
   if(requestId){
     const signature=crypto.createHash('sha256').update(JSON.stringify({roleId:role.id,text:'',img:inlineImage})).digest('hex');
     f.app.db.prepare('INSERT INTO requests(id,roleId,signature,messageId) VALUES(?,?,?,?)').run(requestId,role.id,signature,image.id);
   }
-  const original=f.read();await f.close();
+  const original=f.app.db.prepare('SELECT json FROM app WHERE id=1').get().json;await f.close();
   return {original,state,roleId:role.id,protectedImage};
 }
 function backupFiles(dataDir){const directory=path.join(dataDir,'backups');return fs.existsSync(directory)?fs.readdirSync(directory).filter(name=>/^before-0\.13\.0-.*\.json$/.test(name)):[];}
@@ -80,7 +83,7 @@ test('insufficient migration space preserves the exact old app JSON and protecte
   const root=rootDirectory(),dataDir=path.join(root,'source'),old=await seed(dataDir,{initialized:true});let f;
   t.after(async()=>{await f?.close();fs.rmSync(root,{recursive:true,force:true});});
   const low=()=>({size:1024**3,available:1,reserve:500*1024**2});
-  f=await launch(dataDir,{space:low});assert.equal(f.read(),old.original);assert.deepEqual(backupFiles(dataDir),[]);
+  f=await launch(dataDir,{space:low});assert.equal(f.app.db.prepare('SELECT json FROM app WHERE id=1').get().json,old.original);assert.deepEqual(backupFiles(dataDir),[]);
   await f.json('/api/login',{password});const skipped=(await f.json('/api/storage')).migration;
   assert.equal(skipped.status,'skipped');assert.match(skipped.detail,/空间/);assert.deepEqual(Media.resolveImageBytes(dataDir,old.protectedImage).buffer,png);
   await f.close();f=undefined;f=await launch(dataDir,{now:clock+60000});await f.json('/api/login',{password});
@@ -90,7 +93,7 @@ test('insufficient migration space preserves the exact old app JSON and protecte
 test('migration failure leaves old SQLite unchanged and retries with a new current backup after user data changes',async t=>{
   const root=rootDirectory(),dataDir=path.join(root,'source'),old=await seed(dataDir,{initialized:true,invalid:true});let f;
   t.after(async()=>{await f?.close();fs.rmSync(root,{recursive:true,force:true});});
-  f=await launch(dataDir);assert.equal(f.read(),old.original);await f.json('/api/login',{password});
+  f=await launch(dataDir);assert.equal(f.app.db.prepare('SELECT json FROM app WHERE id=1').get().json,old.original);await f.json('/api/login',{password});
   const failed=(await f.json('/api/storage')).migration;assert.equal(failed.status,'failed');
   const firstFiles=backupFiles(dataDir);assert.equal(firstFiles.length,1);const first=fs.readFileSync(path.join(dataDir,'backups',firstFiles[0]));
   const latest=JSON.parse(f.read());latest.profile.avatar=inlineImage;latest.profile.name='失败后继续使用的资料';f.write(latest);

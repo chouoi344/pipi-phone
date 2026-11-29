@@ -59,7 +59,7 @@ async function run(){
       await page.waitForFunction(()=>!document.querySelector('.first-notice'));
       await page.evaluate(()=>{document.querySelector('[name=displayName]').value='字体测试';for(const input of document.querySelectorAll('[type=password]'))input.value='Local-Font-2026';document.querySelector('#auth-form [type=submit]').click();});
       await page.waitForSelector('[data-open-chat]');
-      await page.evaluate(s=>{PipiSkins.configure({waterdropActivated:true});PipiSkins.select(s);},skin);
+      await page.evaluate(async s=>{PipiSkins.configure({waterdropActivated:true});await PipiSkins.select(s);},skin);
       await verify(page,mode,skin,'会话列表',['.tab-label','.unread-badge','.conversation-time']);
       await page.click('[data-open-chat="'+role.id+'"]');
       await page.waitForSelector('.payment-transfer');

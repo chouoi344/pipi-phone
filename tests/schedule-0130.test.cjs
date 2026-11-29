@@ -7,6 +7,7 @@ const at=Date.parse('2026-11-20T08:00:00Z');
 function fixture(){return {roles:[{id:'r',name:'角色',prompt:'独居的自由职业者',permissions:{}}],settings:{timezone:'UTC',modules:{}},engine:{data:{}}};}
 function plan(){return {dayType:'work',slots:Array.from({length:12},(_,i)=>({start:String(i*2).padStart(2,'0')+':00',end:i===11?'23:59':String(i*2+2).padStart(2,'0')+':00',activity:i===5?'白天睡觉':'工作安排'+i,restType:i===5?'night_sleep':'none'}))};}
 const routineCases=[
+  ['follow_persona','凌晨5点睡，下午3点起床','15:00','05:00'],
   ['day_normal','7点起11点睡','07:00','23:00'],
   ['day_normal','晚上11点睡',null,'23:00'],
   ['day_normal','12点睡',null,'00:00'],
@@ -21,13 +22,13 @@ for(const [sleepProfile,text,wake,sleep]of routineCases)test('作息解析 '+sle
   const result=Core.computeRoutine({routineWorkday:text},{sleepProfile,jitterMinutes:0,rng:()=>0.5});
   if(wake)assert.equal(result.wakeHm,wake);if(sleep)assert.equal(result.sleepHm,sleep);
 });
-test('旧好友默认正常作息；三模式独立保存并校验备份和非法选项',()=>{
-  const s=fixture();assert.equal(Schedule.view(s,'r',at).settings.sleepProfile,'day_normal');
+test('未配置好友默认跟随人设；四模式独立保存并校验备份和非法选项',()=>{
+  const s=fixture();assert.equal(Schedule.view(s,'r',at).settings.sleepProfile,'follow_persona');
   Schedule.saveSettings(s,'r',{sleepProfile:'night_owl'});assert.equal(Schedule.view(s,'r',at).settings.sleepProfile,'night_owl');
   Schedule.validateRestore(s);assert.throws(()=>Schedule.saveSettings(s,'r',{sleepProfile:'unknown'}));
   Data.data(s).roleSettings.r.sleepProfile='unknown';assert.throws(()=>Schedule.validateRestore(s));
 });
-for(const sleepProfile of ['day_normal','night_owl','free'])test('生成、保存和重新生成保留 '+sleepProfile+' 作息',async()=>{
+for(const sleepProfile of ['follow_persona','day_normal','night_owl','free'])test('生成、保存和重新生成保留 '+sleepProfile+' 作息',async()=>{
   const s=fixture(),mutate=fn=>fn(s);Schedule.saveProfile(s,'r',{routineWorkday:sleepProfile==='night_owl'?'凌晨4点睡，11点起':'10点睡，18点起'});
   Schedule.saveSettings(s,'r',{sleepProfile,weatherEnabled:false,routineJitterMinutes:0,surpriseProbability:0});
   let prompt='';const opts={roleId:'r',scope:'profile-'+sleepProfile,mutate,getState:()=>s,now:()=>at,modelApi:{call:async(state,options)=>{prompt=options.messages[0].content;return {message:{content:JSON.stringify(plan())}};}}};
@@ -37,7 +38,7 @@ for(const sleepProfile of ['day_normal','night_owl','free'])test('生成、保�
   const find=hm=>result.slots.find(slot=>slot.startAt<=Date.parse('2026-11-21T'+hm+':00Z')&&Date.parse('2026-11-21T'+hm+':00Z')<slot.endAt);
   if(sleepProfile==='day_normal')assert.equal(find('03:00').restType,'night_sleep');
   if(sleepProfile==='night_owl'){assert.equal(find('03:00').restType,'none');assert.equal(find('05:00').restType,'night_sleep');}
-  if(sleepProfile==='free'){assert.equal(find('03:00').restType,'none');assert(result.slots.some(slot=>slot.start==='10:00'&&slot.restType==='night_sleep'));}
+  if(['follow_persona','free'].includes(sleepProfile)){assert.equal(find('03:00').restType,'none');assert(result.slots.some(slot=>slot.start==='10:00'&&slot.restType==='night_sleep'));}
 });
 test('夜猫子与自由作息的后续调整不会被正常作息的凌晨锁覆盖',()=>{
   const raw=[{start:'00:00',end:'23:59',activity:'工作',restType:'none'}],key='2026-11-20';

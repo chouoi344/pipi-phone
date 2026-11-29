@@ -80,8 +80,8 @@ test('business memory snapshot preserves all cards and replaces prior side data 
   assert.ok(!restored.memories.some(card=>card.id==='archived'));
 });
 
-test('schedule circadian clamp + night lock + online-only sanitizer + mandatory life_rules',()=>{
-  const routine=ScheduleCore.computeRoutine({routineWorkday:'凌晨5点睡，下午3点起床',routineRestday:'凌晨4点睡，下午4点醒'});
+test('explicit day_normal keeps circadian clamp, night lock, online-only sanitizer and enabled life_rules',()=>{
+  const routine=ScheduleCore.computeRoutine({routineWorkday:'凌晨5点睡，下午3点起床',routineRestday:'凌晨4点睡，下午4点醒'},{sleepProfile:'day_normal'});
   assert.ok(routine.wakeMin>=6*60+30&&routine.wakeMin<=10*60,`wake=${routine.wakeHm}`);
   assert.ok(routine.sleepMin>=22*60&&routine.sleepMin<=25*60+30,`sleep=${routine.sleepHm}`);
 
@@ -102,7 +102,9 @@ test('schedule circadian clamp + night lock + online-only sanitizer + mandatory 
 
   const s=sampleState(),r=s.roles[0];
   R.ensure(s);
-  const ctx={getState:()=>s,role:r,roleId:r.id,messages:[{role:'system',content:'base'}],turnNotes:[]};
+  Schedule.saveSettings(s,r.id,{sleepProfile:'day_normal'});const at=Date.now();
+  Schedule.saveForRole(s,r.id,{slots:[{start:'00:00',end:'23:59',activity:'日常活动'}]},at);
+  const ctx={getState:()=>s,role:r,roleId:r.id,turnNow:at,messages:[{role:'system',content:'base'}],turnNotes:[]};
   Schedule.hooks.afterAssemble(ctx);
   assert.match(ctx.turnNotes.join('\n'),/<life_rules>/);
   assert.match(ctx.turnNotes.join('\n'),/线上聊天/);
@@ -110,7 +112,7 @@ test('schedule circadian clamp + night lock + online-only sanitizer + mandatory 
 });
 
 test('life rules keep persona speech and add character life guidance only with life context',()=>{
-  const plain=ScheduleCore.buildOnlineRules();
+  const plain=ScheduleCore.buildOnlineRules('正常线上聊天',false,'day_normal');
   assert.doesNotMatch(plain,/character_life/);
   assert.match(plain,/正常线上聊天/);
   assert.match(plain,/怎么说话由人设决定，文字怎么打完全按人设/);
@@ -122,15 +124,15 @@ test('life rules keep persona speech and add character life guidance only with l
   const s=sampleState(),r=s.roles[0];R.ensure(s);Schedule.saveSettings(s,r.id,{injectIntoChat:false});
   const ctx={getState:()=>s,role:r,roleId:r.id,messages:[{role:'system',content:'base'}],turnNotes:[]};
   Schedule.hooks.afterAssemble(ctx);
-  assert.deepEqual(ctx.turnNotes,[plain]);assert.equal(ctx.messages[0].content,'base');
+  assert.deepEqual(ctx.turnNotes,[]);assert.equal(ctx.messages[0].content,'base');
 });
 
 test('voice dual-track VOICE_TAGS, strip on text bubbles, 503 history recovery, disk cache, and live failure handoff',async t=>{
   const prepared=Voice.prepareSpeech('[轻笑]（轻轻抱住你）早安呀[停顿][耳语]睡得好吗');
-  assert.equal(prepared.ttsText,'[轻笑]早安呀睡得好吗');
+  assert.equal(prepared.ttsText,'[轻笑]早安呀[停顿][耳语]睡得好吗');
   assert.equal(prepared.displayText,'早安呀睡得好吗');
-  assert.equal(Voice.prepareSpeech('  [轻笑][叹气]我到家了。[耳语]').ttsText,'[轻笑]我到家了。');
-  assert.equal(Voice.prepareSpeech('我到了。[耳语]晚安。[轻笑]').ttsText,'我到了。晚安。');
+  assert.equal(Voice.prepareSpeech('  [轻笑][叹气]我到家了。[耳语]').ttsText,'[轻笑][叹气]我到家了。[耳语]');
+  assert.equal(Voice.prepareSpeech('我到了。[耳语]晚安。[轻笑]').ttsText,'我到了。[耳语]晚安。[轻笑]');
 
   const bubbles=D.split('[轻笑] 真开心\n【语音】[叹气] 有点困');
   assert.equal(bubbles.length,1);
@@ -164,7 +166,7 @@ test('voice dual-track VOICE_TAGS, strip on text bubbles, 503 history recovery, 
 
   const base='http://127.0.0.1:'+mock.address().port+'/v1';
   const s=sampleState();
-  S.apply(s,'role.save',{id:s.roles[0].id,voiceId:'v-sweet'});
+  S.apply(s,'role.save',{id:s.roles[0].id,voiceId:'v-sweet',voiceMode:'only_tool'});
   M.save(s,{
     sources:[...M.sanitize(s.settings.ai).sources,{id:'pp',name:'pipi',baseUrl:base,key:'K',template:'pipi',builtin:false,kinds:['tts']}],
     models:[{id:'tts',sourceId:'pp',model:'breeze-tts-2',kind:'tts',capabilities:[],maxContextTokens:0,temperature:null,maxTokens:null,timeoutSeconds:5,extraBody:{},voice:'v-def'}],
@@ -249,7 +251,7 @@ test('photo-core reference selection, applyFaceLock, multipart /images/edits, 4K
   const mutate=fn=>({value:fn(s),state:s});
 
   // First execute triggers 4K (2448x3264) -> step down to 2K (1536x2048), multipart /images/edits, stored to /api/media/...
-  const genRes=await R.executeTool('send_selfie',{prompt:'微笑比耶',kind:'selfie'},{getState:()=>s,mutate,roleId:r.id,dataDir:dir});
+  const genRes=await R.executeTool('send_photo',{mode:'selfie',description:'微笑比耶'},{getState:()=>s,mutate,roleId:r.id,dataDir:dir});
   assert.equal(sawMultipart,true);
   assert.equal(lastSize,'1536x2048');
   assert.equal(reqCount,2);
@@ -257,7 +259,7 @@ test('photo-core reference selection, applyFaceLock, multipart /images/edits, 4K
   assert.match(storedMsg.content,/^\/api\/media\/[a-f0-9]+\.png$/);
 
   // Resend re-delivers with 0 upstream API calls
-  const resendRes=await R.executeTool('send_selfie',{action:'resend',sourcePhotoId:genRes.photoId,prompt:'重发'},{getState:()=>s,mutate,roleId:r.id,dataDir:dir});
+  const resendRes=await R.executeTool('send_photo',{mode:'album_reuse',description:'重发',sourceMediaId:genRes.photoId},{getState:()=>s,mutate,roleId:r.id,dataDir:dir});
   assert.equal(resendRes.resent,true);
   assert.equal(reqCount,2);
   assert.equal(s.messages.at(-1).content,storedMsg.content);
@@ -418,7 +420,7 @@ test('livingmemory SQLite store, tools, decay immunity, and HTTP 128MB import/ex
   }
 });
 
-test('schedule keeps distinct scenes and outreach completes the record after delivery',async()=>{
+test('schedule keeps distinct scenes, jobs fulfill exact promises and outreach fulfills independent care after delivery',async()=>{
   const s=sampleState(),r=s.roles[0];
   s.settings.timezone='UTC';
   R.ensure(s);
@@ -435,7 +437,7 @@ test('schedule keeps distinct scenes and outreach completes the record after del
     {start:'08:00',end:'14:00',activity:'补大觉',scene:'卧室',restType:'night_sleep'},
     {start:'14:00',end:'16:00',activity:'工作',scene:'公司',phone:'glance',restType:'none',outfitType:'outdoor'},
     {start:'16:00',end:'23:59',activity:'工作',scene:'书房',phone:'free',restType:'none',outfitType:'home'}
-  ],'TA');
+  ],'TA',{sleepProfile:'day_normal'});
   assert.ok(!repaired.some(sl=>sl.start==='08:00'&&sl.end==='14:00'&&sl.restType==='night_sleep'));
   const workSlots=repaired.filter(sl=>sl.activity==='工作');
   assert.equal(workSlots.length,2);
@@ -464,14 +466,14 @@ test('schedule keeps distinct scenes and outreach completes the record after del
     ]
   },nowMs);
   s.engine.data.schedule.promises[r.id]=[{id:'pr-1',type:'tell',content:'给你拍街角那只橘猫',dueHm:'11:55',dueAt:nowMs-5*60000,status:'pending',createdAt:nowMs-3600000}];
+  const Jobs=require('../lib/engine/scheduler.cjs');Jobs.syncPromises(s,nowMs);
   let triggered=null;
-  await Outreach.jobs[0].run({getState:()=>s,mutate,isBusy:()=>false,now:nowMs,initiate:(id,opts)=>{triggered=opts;return true;}});
+  await require('../lib/engine/modules/scheduler.cjs').jobs[0].run({getState:()=>s,mutate,isBusy:()=>false,now:nowMs,initiate:(id,opts)=>{triggered=opts;return true;}});
   assert.ok(triggered);
   assert.match(triggered.instruction,/给你拍街角那只橘猫/);
   assert.doesNotMatch(triggered.instruction,/undefined/);
   assert.equal(s.engine.data.schedule.promises[r.id][0].status,'pending');
-  Outreach.commit(s,r.id,triggered.outreach,{text:'橘猫在街角晒太阳',now:nowMs});
-  Outreach.errorRelease(s,r.id,triggered.outreach,{now:nowMs});
+  Jobs.finish(s,triggered.jobId,{deliveredText:true,now:nowMs});
   assert.equal(s.engine.data.schedule.promises[r.id][0].status,'done');
 
   // Care trigger

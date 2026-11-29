@@ -40,7 +40,7 @@ public final class AssetBundleProtocolTest {
         Assets(String hash){this.hash=hash;}
         public InputStream open(String name) throws IOException {
             String text;
-            if(name.equals("phone/bundle.json"))text="{\"sha256\":\""+hash+"\"}";
+            if(name.equals("phone/bundle.json"))text="{\"sha256\":\""+hash+"\",\"assets\":{\"/app.js\":\"0123456789abcdef\"}}";
             else if(name.equals("phone/index.html"))text="<html><head><script src=\"/app.js\"></script></head><body>local shell</body></html>";
             else if(name.equals("phone/app.js"))text="window.localFixture=true;";
             else throw new IOException("absent fixture asset");
@@ -99,6 +99,22 @@ public final class AssetBundleProtocolTest {
             Preferences prefs=new Preferences();TrustedOrigin origin;try(Peer peer=new Peer(manifest(OTHER,PROTOCOL))){origin=peer.origin;AssetBundle bundle=peer.bundle(HASH,prefs);bundle.verify();}
             AssetBundle offline=new AssetBundle(context(HASH),prefs,origin);offline.verify();expected(offline,"offline",false);check(offline.enabled,"offline shell should remain available");
         });
+        test("a matching native account exposes offline rows only in its top-level page, never a writable receipt",()->{
+            try(Peer peer=new Peer(manifest(OTHER,PROTOCOL))){
+                String[] scope={HASH};AssetBundle bundle=new AssetBundle(context(HASH),new Preferences(),peer.origin,()->scope[0]);
+                peer.status=503;bundle.verify();expected(bundle,"offline-readonly",false);check(!bundle.allowsBusiness(),"offline permission");
+                String url=peer.origin.value+"/";WebResourceResponse page=bundle.intercept(new Request(url,true));
+                String html=new String(page.data.readAllBytes(),StandardCharsets.UTF_8);
+                check(html.contains("pipi-offline-scope\" content=\""+HASH+"\"")&&html.contains("window.__pipiKeepalive=true"),"trusted document scope and capability");
+                check("no-store".equals(page.headers.get("Cache-Control")),"scoped HTML cached");
+                String child=new String(bundle.intercept(new Request(url,false)).data.readAllBytes(),StandardCharsets.UTF_8);
+                check(!child.contains("pipi-offline-scope")&&!child.contains("__pipiKeepalive"),"subframe received scope");
+                scope[0]="";bundle.verify();expected(bundle,"offline",false);
+                check(!bundle.allowsBusiness(),"no account accepted");
+                check(bundle.beginReverification(),"offline retry");check(!bundle.allowsBusiness(),"unverified retry allowed writes");
+                peer.status=200;bundle.verify();check(bundle.allowsBusiness(),"verified network restored");
+            }
+        });
         test("same-page reconnect requests a native handshake after an offline start",()->{
             for(String protocol:new String[]{PROTOCOL,null})try(Peer peer=new Peer(manifest(HASH,protocol))){
                 peer.status=503;AssetBundle bundle=peer.bundle(HASH,new Preferences());bundle.verify();expected(bundle,"offline",false);
@@ -118,6 +134,14 @@ public final class AssetBundleProtocolTest {
         });
         test("same-origin interception preserves CSP, per-document recording token and API bypass",()->{
             try(Peer peer=new Peer(manifest(OTHER,PROTOCOL))){AssetBundle bundle=peer.bundle(HASH,new Preferences());WebResourceResponse page=bundle.intercept(new Request(peer.origin.value+"/",true));check(page!=null,"local page absent");String html=new String(page.data.readAllBytes(),StandardCharsets.UTF_8);check(html.contains("<meta name=\"pipi-client-compat\" content=\"1\">"),"new native bridge capability marker absent");String token=html.split("pipi-recording\" content=\"")[1].split("\"")[0];check(bundle.ownsMicrophoneToken(token),"native token not bound to asset page");check(page.headers.get("Content-Security-Policy").contains("'nonce-"+token+"'"),"nonce policy missing");check(bundle.intercept(new Request(peer.origin.value+"/api/state",false))==null,"API intercepted as local asset");check(bundle.intercept(new Request("https://other.invalid/app.js",false)).status==403,"external origin unblocked");bundle.intercept(new Request(peer.origin.value+"/",true));check(!bundle.ownsMicrophoneToken(token),"old page token survived navigation");}
+        });
+        test("only declared matching asset hashes receive immutable caching while HTML remains private",()->{
+            try(Peer peer=new Peer(manifest(OTHER,PROTOCOL))){
+                AssetBundle bundle=peer.bundle(HASH,new Preferences());
+                check(bundle.intercept(new Request(peer.origin.value+"/app.js?v=0123456789abcdef",false)).headers.get("Cache-Control").equals("public, max-age=31536000, immutable"),"matching bundle hash was not immutable");
+                for(String suffix:new String[]{"","?v=old","?v="})check(bundle.intercept(new Request(peer.origin.value+"/app.js"+suffix,false)).headers.get("Cache-Control").equals("no-cache"),"unverified asset URL was cached forever");
+                check(bundle.intercept(new Request(peer.origin.value+"/",true)).headers.get("Cache-Control").equals("no-store"),"HTML was made immutable");
+            }
         });
         test("legacy receipt requires native-issued token, both page origins and readonly get command",()->{
             try(Peer peer=new Peer(manifest(HASH,null))){

@@ -52,7 +52,7 @@ test('引用和合并转发保持原有文字上下文行为，不额外向模�
 test('完整性判断读取服务端原图绑定副本；runtime保留两个引用',async t=>{
   const f=fixture(t),captured=[];f.state().settings.ai.models.push({id:'decision',sourceId:'isolated',kind:'decision',model:'jev-test',protocol:'system-one'});f.state().settings.ai.assign.decision='decision';
   t.mock.method(Providers,'request',async(config,route,options)=>{captured.push(options.body);return {answers:{complete:{probability:0.9}}};});
-  for(const modelImage of [f.copy,f.missing])await One.evaluateCompleteness(f.state(),{images:[{image:f.original,modelImage}],dataDir:f.dataDir});
+  for(const modelImage of [f.copy,f.missing])await One.evaluateCompleteness(f.state(),{modelId:'decision',images:[{image:f.original,modelImage}],dataDir:f.dataDir});
   const work=Media.resolveImageBytes(f.dataDir,ModelImages.cached(f.dataDir,f.original).url).buffer;assert.equal(Object.values(captured[0].assets)[0].data_base64,work.toString('base64'));assert.equal(Object.values(captured[1].assets)[0].data_base64,work.toString('base64'));assert.deepEqual(Media.resolveImageBytes(f.dataDir,f.original).buffer,f.originalBytes);
   R.apply(f.state(),'waiting',{mode:'cloud',idleSeconds:0.2,maxWaitSeconds:1});let input;
   t.mock.method(One,'evaluateCompleteness',async(state,options)=>{input=options.images;return {complete:true};});
@@ -73,15 +73,15 @@ test('本轮引用改图保留原图标识并把副本传给生图边界',async 
   const message={id:S.id(),roleId:f.roleId,sender:'user',type:'text',content:'改成蓝色背景',status:'pending',createdAt:Date.now(),meta:{quote:{messageId:quoted.id,sender:'assistant',type:'image',content:'[图片]',image:f.original,modelImage:f.copy}}};f.state().messages.push(message);
   R.apply(f.state(),'waiting',{idleSeconds:0,maxWaitSeconds:1});R.apply(f.state(),'segments',{enabled:false});let received;
   t.mock.method(Providers,'generateImage',async(state,prompt,options)=>{received=options;return f.original;});
-  const config={id:'chat',capabilities:['text','image','tool_use'],maxContextTokens:100000},modelApi={resolve:()=>config,call:async(state,request)=>({message:request.messages.at(-1).role==='tool'?{role:'assistant',content:'改好了'}:{role:'assistant',content:null,tool_calls:[{id:'edit',type:'function',function:{name:'generate_image',arguments:JSON.stringify({prompt:'蓝色背景',mode:'edit',sendToChat:true})}}]},model:config,modelId:'chat'})};
+  const config={id:'chat',capabilities:['text','image','tool_use'],maxContextTokens:100000},modelApi={resolve:()=>config,call:async(state,request)=>({message:request.messages.at(-1).role==='tool'?{role:'assistant',content:'改好了'}:{role:'assistant',content:null,tool_calls:[{id:'edit',type:'function',function:{name:'send_photo',arguments:JSON.stringify({description:'蓝色背景',mode:'edit'})}}]},model:config,modelId:'chat'})};
   const runtime=Runtime.create({getState:f.getState,mutate:f.mutate,dataDir:f.dataDir,modelApi});try{runtime.enqueue(f.roleId,message.id);await until(()=>!runtime.isBusy(f.roleId));assert.deepEqual(received.references,[f.original]);assert.equal(received.modelImages[f.original],ModelImages.cached(f.dataDir,f.original).url);}finally{await runtime.close();}
 });
 
 test('AI重发图片和相册照片保留原图、缩略图和模型副本',async t=>{
   const f=fixture(t),message=f.message(f.original,{modelImage:f.copy,thumb:f.copy,caption:'原图说明'},'assistant');f.state().messages.push(message);
   f.state().engine.data.actions.roleMedia=[{id:'media',roleId:f.roleId,image:f.original}];f.state().engine.data.selfie.photos={[f.roleId]:[{id:'photo',image:f.original}]};
-  for(const args of [{messageId:message.id},{mediaId:'media'}]){const result=await Actions.execute('send_image',args,f.ctx());const sent=f.state().messages.find(item=>item.id===result.messageId);assert.equal(sent.content,f.original);assert.equal(sent.meta.modelImage,f.copy);assert.equal(sent.meta.thumb,f.copy);}
-  const result=await Selfie.tools[0].execute('send_selfie',{action:'resend',sourcePhotoId:'photo'},f.ctx()),sent=f.state().messages.find(item=>item.id===result.messageId);assert.equal(sent.content,f.original);assert.equal(sent.meta.modelImage,f.copy);
+  for(const args of [{messageId:message.id},{sourceMediaId:'media'}]){const result=await Selfie.tools[0].execute('send_photo',{mode:'album_reuse',description:'',...args},f.ctx());const sent=f.state().messages.find(item=>item.id===result.messageId);assert.equal(sent.content,f.original);assert.equal(sent.meta.modelImage,f.copy);assert.equal(sent.meta.thumb,f.copy);}
+  const result=await Selfie.tools[0].execute('send_photo',{mode:'album_reuse',description:'',sourceMediaId:'photo'},f.ctx()),sent=f.state().messages.find(item=>item.id===result.messageId);assert.equal(sent.content,f.original);assert.equal(sent.meta.modelImage,f.copy);
 });
 
 test('续拍保留原参考图和并行副本地址，不改身份快照',async t=>{

@@ -3,7 +3,12 @@
   const P = () => window.Pipi;
   const esc = value => P().esc(value ?? '');
   const value = (ui, role, key) => ui.draft['basic.' + key] ?? role[key] ?? '';
-  const fields = [['name','名字','给这位朋友起个名字'],['wechatId','微信号','填写微信号'],['voiceId','音色'],['region'],['outreach'],['bio','个性签名','TA 的一句话介绍'],['patText','拍一拍','填写后缀']];
+  const fields = [['name','名字','给这位朋友起个名字'],['wechatId','微信号','填写微信号'],['voiceId','音色'],['imageMode','允许生图'],['region'],['outreach'],['bio','个性签名','TA 的一句话介绍'],['patText','拍一拍','填写后缀（如：的肩膀 / 并说“好翘”）']];
+  function formatPatSuffix(raw) {
+    const clean = String(raw || '').trim();
+    if (!clean) return '';
+    return /^(?:的|并|说|一下|两下|轻轻|用力|[，,。！!？?：:（(「“"'])/.test(clean) ? clean : '的' + clean;
+  }
 
   function image(ui, role, key, label) {
     const src = value(ui, role, key);
@@ -23,6 +28,12 @@
       return `<label class="life-field life-check lb-voice-toggle"><span>启用语音</span><input type="checkbox" role="switch" data-basic-voice-toggle ${available&&enabled?'checked':''} ${available?'':'disabled'}></label>
         <div class="lb-voice-row"><span id="lb-voice-title">音色</span><button type="button" class="lb-voice" data-basic-voice ${available&&enabled?'':'disabled'} aria-labelledby="lb-voice-title lb-voice-name" aria-haspopup="listbox" aria-expanded="false" aria-controls="lb-voice-menu" popovertarget="lb-voice-menu"><span class="lb-voice-value"><span id="lb-voice-name" data-voice-name>${esc(selected)}</span><i aria-hidden="true"></i></span></button><div id="lb-voice-menu" class="lb-voice-menu" popover="auto" role="listbox" aria-label="选择音色"></div></div>${hint?`<p class="lb-voice-hint">${esc(hint)}</p>`:''}`;
     }
+    if(key==='imageMode'){
+      const avail=ui.data.imageAvailability||P().getState().imageAvailability||{allowImages:true,modelReady:true};
+      const enabled=avail.allowImages&&(ui.draft['basic.imageMode']===undefined?(ui.data.imageAvailability?ui.data.imageAvailability.friendEnabled:role.imageMode!=='off'):ui.draft['basic.imageMode']!=='off');
+      const hint=!avail.allowImages?'请先在「发现 → 功能 → 角色动作」开启生成和发送图片。':!avail.modelReady?'未配置生图模型时，开启也不会消耗生图调用。':'关闭后，该联系人聊天、主动联系与朋友圈均不生成图片。';
+      return `<label class="life-field life-check lb-voice-toggle"><span>允许生图</span><input type="checkbox" role="switch" data-role-image-toggle ${enabled?'checked':''} ${avail.allowImages?'':'disabled'}></label><p class="lb-voice-hint">${esc(hint)}</p>`;
+    }
     const attrs = `data-life-field="${key}" aria-label="${label}" placeholder="${placeholder}"`;
     const content = esc(value(ui,role,key));
     let editor = `<input type="text" ${attrs} value="${content}"${key === 'wechatId' ? ' autocapitalize="none" spellcheck="false"' : ''}>`;
@@ -30,7 +41,8 @@
       editor=`<span class="lb-signature" data-text="${content}"><textarea ${attrs} rows="1">${content}</textarea></span>`;
     }else if(key==='patText'){
       const name=role.remark||value(ui,role,'name')||'朋友';
-      editor=`<span class="lb-pat-line"><span class="lb-pat-start">我拍了拍“<span data-pat-name>${esc(name)}</span>”</span><span>的</span><input type="text" ${attrs} value="${content.replace(/^的/,'')}" maxlength="100"></span>`;
+      const preview='我拍了拍“'+name+'”'+formatPatSuffix(value(ui,role,key));
+      editor=`<input type="text" ${attrs} value="${content}" maxlength="100"><span class="lb-pat-preview" data-pat-preview>${esc(preview)}</span>`;
     }
     const hint=key==='wechatId'?'<small>（不支持中文）</small>':'';
     return `<label class="lb-field"><span class="lb-label">${label}${hint}</span>${editor}</label>`;
@@ -66,7 +78,9 @@
     return ui.voices?.find(voice=>voice.voice_id===voiceId)?.name || (ui.voicesComplete?'当前音色不可用':'已设置音色');
   }
   function render(ui, role, outreachState) {
-    return `<section data-life-scope="basic" class="lb-profile-card"><div class="lb-card-head">${image(ui,role,'cover','朋友圈背景图')}${image(ui,role,'avatar','头像')}</div><div class="lb-card-fields">${fields.map(f=>field(ui,role,f,outreachState)).join('')}</div></section>`;
+    const samples=ui.draft['basic.sampleDialogs']??role.sampleDialogs??[];
+    const examples=`<details class="sample-dialogs-box" data-life-detail="sample-dialogs" ${ui.open.has('sample-dialogs')?'open':''}><summary>说话示例（选填）</summary><p class="small-note">写 1～3 组你希望的聊天语气，每段最多 300 字。</p>${[0,1,2].map(index=>`<div class="sample-dialog-pair"><strong>第 ${index+1} 组</strong>${[['user','你说'],['assistant','TA 说']].map(([side,label])=>`<label class="life-field"><span>${label}</span><textarea rows="2" maxlength="300" data-sample-dialog="${index}" data-sample-side="${side}" aria-label="第 ${index+1} 组${label}">${esc(samples[index]?.[side]??'')}</textarea></label>`).join('')}</div>`).join('')}</details>`;
+    return `<section data-life-scope="basic" class="lb-profile-card"><div class="lb-card-head">${image(ui,role,'cover','朋友圈背景图')}${image(ui,role,'avatar','头像')}</div><div class="lb-card-fields">${fields.map(f=>field(ui,role,f,outreachState)).join('')}</div>${examples}</section>`;
   }
 
   function loadVoices(ui) {
@@ -90,21 +104,25 @@
   }
 
   function bind(root,ui,role) {
-    function acceptSuffix(input){
-      if(input.value.startsWith('的')){
-        const cursor=input.selectionStart;
-        input.value=input.value.slice(1);
-        input.setSelectionRange(Math.max(0,cursor-1),Math.max(0,cursor-1));
-      }
-      ui.draft['basic.patText']=input.value;
-    }
+    const sampleFields=[...root.querySelectorAll('[data-sample-dialog]')];
+    for(const input of sampleFields)input.oninput=()=>{
+      const samples=[{user:'',assistant:''},{user:'',assistant:''},{user:'',assistant:''}];
+      for(const field of sampleFields)samples[Number(field.dataset.sampleDialog)][field.dataset.sampleSide]=field.value;
+      ui.draft['basic.sampleDialogs']=samples;
+    };
+    const updatePatPreview=()=>{
+      const preview=root.querySelector('[data-pat-preview]');
+      if(!preview)return;
+      const name=role.remark||value(ui,role,'name')||'朋友';
+      preview.textContent='我拍了拍“'+name+'”'+formatPatSuffix(value(ui,role,'patText'));
+    };
     const suffix=root.querySelector('[data-life-field="patText"]');
-    suffix.oncompositionend=()=>acceptSuffix(suffix);
+    if(suffix)suffix.oncompositionend=()=>{ui.draft['basic.patText']=suffix.value;updatePatPreview();};
     root.oninput=({target,isComposing})=>{
       switch(target.dataset.lifeField){
         case 'bio': target.parentElement.dataset.text=target.value; break;
-        case 'name': root.querySelector('[data-pat-name]').textContent=role.remark||target.value||'朋友'; break;
-        case 'patText': if(!isComposing)acceptSuffix(target); break;
+        case 'name': updatePatPreview(); break;
+        case 'patText': if(!isComposing){ui.draft['basic.patText']=target.value;updatePatPreview();} break;
       }
     };
     const updateName=()=>{root.querySelector('[data-voice-name]').textContent=voiceName(ui,value(ui,role,'voiceId'));};

@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const source=fs.readFileSync(path.resolve(__dirname,'../public/sw.js'),'utf8');
+const origin='https://pipi.test',alice='a'.repeat(64),bob='b'.repeat(64);
+const media=i=>'/api/media/'+i.toString(16).padStart(64,'0')+'.png';
+function fixture(){
+  const buckets=new Map(),listeners=new Map(),hits=new Map();
+  const caches={async open(name){
+    if(!buckets.has(name))buckets.set(name,new Map());
+    const values=buckets.get(name);
+    return {match:async key=>values.get(key)?.clone(),put:async(key,value)=>values.set(key,value.clone()),delete:async key=>values.delete(key)};
+  },delete:async name=>buckets.delete(name)};
+  let session=alice,status=200,size=8,pauseStatus,mediaDate=new Date().toUTCString(),shell=null,offline=false;
+  async function fetch(input){
+    const url=new URL(typeof input==='string'?input:input.url,origin);
+    hits.set(url.pathname,(hits.get(url.pathname)||0)+1);
+    if(offline)throw new TypeError('Network is offline');
+    if(shell&&url.pathname==='/')return new Response(shell.body,{status:shell.status,headers:shell.headers});
+    if(url.pathname==='/api/status'){
+      const current=session,wait=pauseStatus;pauseStatus=undefined;if(wait)await wait;
+      return Response.json({authenticated:!!current,appSessionScope:current});
+    }
+    if(url.pathname==='/api/logout'){session='';return Response.json({ok:true});}
+    const priv=url.pathname.startsWith('/api/');
+    return new Response(session||'program',{status,headers:{'Date':mediaDate,'Content-Length':String(size),'X-Pipi-Media-Scope':session,'Cache-Control':(priv?'private':'public')+', max-age=31536000, immutable'}});
+  }
+  const self={location:new URL(origin),navigator:{get onLine(){return !offline;}},addEventListener:(type,fn)=>listeners.set(type,fn)};
+  vm.runInNewContext(source,{self,caches,fetch,console,Request,Response,URL});
+  async function request(route,id='tab',options={}){
+    const {navigation,...init}=options,request=new Request(origin+route,init),work=[];
+    if(navigation)Object.defineProperty(request,'mode',{value:'navigate'});
+    let result;listeners.get('fetch')({request,clientId:id,respondWith:p=>{result=p;},waitUntil:p=>work.push(p)});
+    const response=await (result||fetch(request));await Promise.all(work);return response;
+  }
+  async function scopeCommand(type,scope,id='tab'){
+    const work=[];let result;
+    listeners.get('message')({data:{type,scope},source:{url:origin+'/',id},ports:[{postMessage(ok){result=ok;}}],waitUntil:p=>work.push(p)});
+    await Promise.all(work);return result;
+  }
+  async function preload(urls){
+    const work=[];listeners.get('message')({data:{type:'pipi-programs',urls},source:{url:origin+'/',id:'tab'},waitUntil:p=>work.push(p)});
+    await Promise.all(work);
+  }
+  return {buckets,hits,request,bind:(scope,id)=>scopeCommand('pipi-bind',scope,id),clear:(scope,id)=>scopeCommand('pipi-clear',scope,id),preload,shell(value){shell=value;},offline(value){offline=value;},scope(value){session=value;},status(value){status=value;},size(value){size=value;},date(value){mediaDate=value;},pause(promise){pauseStatus=promise;}};
+}
+test('the clearing receipt follows removal of that session’s private files',async()=>{
+  const f=fixture();assert.equal(await f.bind(alice,'one'),true);await f.request(media(1),'one');
+  assert.ok(f.buckets.get('pipi-media-'+alice).size);
+  assert.equal(await f.clear(alice,'unbound-tab'),false);assert.ok(f.buckets.has('pipi-media-'+alice));
+  assert.equal(await f.clear(alice,'one'),true);assert.ok(!f.buckets.has('pipi-media-'+alice));
+});
+test('offline navigation serves only the previously loaded complete public program and discovers updates',async()=>{
+  const f=fixture(),fingerprint='ab'.repeat(8),version2='cd'.repeat(8);
+  const names=['core.css','skin-classic.css','app.bundle.js'];
+  const urls=value=>names.map(name=>origin+'/dist/'+name+'?v='+value);
+  const html=(value,policy='public, max-age=0')=>({
+    status:200,body:'<html>'+urls(value).map(url=>url.replace(origin,'')).join(' ')+'</html>',
+    headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':policy,'X-Pipi-Public-Shell':value,'Content-Security-Policy':"default-src 'self'"}
+  });
+  const navigate=(route='/')=>f.request(route,'tab',{navigation:true});
+  f.shell(html(fingerprint,'private, no-store'));await f.preload(urls(fingerprint));f.offline(true);
+  await assert.rejects(navigate(),/offline/);
+  f.offline(false);f.shell(html(fingerprint));await f.preload(urls(fingerprint));
+  f.offline(true);
+  assert.equal(await (await navigate('/index.html')).text(),html(fingerprint).body);
+  await assert.rejects(navigate('/?private=1'),/offline/);
+  await assert.rejects(navigate('/api/state'),/offline/);
+  f.offline(false);f.shell(html(version2));await navigate();
+  assert.equal(await (await navigate()).text(),html(version2).body);
+  await f.preload(urls(version2));f.offline(true);
+  const updated=await navigate();
+  assert.equal(await updated.text(),html(version2).body);
+  assert.equal(updated.headers.get('Content-Security-Policy'),"default-src 'self'");
+  f.offline(false);
+  const textUpdate=html(version2);
+  textUpdate.headers['X-Pipi-Public-Shell']='ef'.repeat(8);textUpdate.body+=' updated inline entry';
+  f.shell(textUpdate);await navigate();await f.preload(urls(version2));f.offline(true);
+  assert.equal(await(await navigate()).text(),textUpdate.body);
+});
+test('private media is checked with the server again after the promised year',async()=>{
+  const f=fixture(),url=media(9);
+  await f.bind(alice);
+  f.date(new Date(Date.now()-366*86400000).toUTCString());
+  await f.request(url);
+  f.status(410);
+  assert.equal((await f.request(url)).status,410);
+  assert.equal(f.hits.get(url),2);
+  assert.ok(!f.buckets.get('pipi-media-'+alice).has(origin+url));
+});
+test('device media cache binds individual tabs, checks a changed scope, and evicts the old account on logout',async()=>{
+  const f=fixture(),url=media(1);
+  await f.bind(alice);await f.request(url);await f.request(url);
+  assert.equal(f.hits.get(url),1);
+  await f.request(url,'other');assert.equal(f.hits.get(url),2);
+  await f.request(url,'tab',{credentials:'omit'});assert.equal(f.hits.get(url),3);
+  await f.request('/api/logout','tab',{method:'POST'});
+  assert.equal(f.buckets.has('pipi-media-'+alice),false);
+  f.scope(bob);await f.request('/api/status','other');await f.bind(alice,'tab');
+  assert.equal(await (await f.request(url,'other')).text(),bob);
+  assert.equal(await (await f.request(url,'tab')).text(),bob);
+  assert.equal(f.buckets.has('pipi-media-'+alice),false);
+});
+test('a status response started before logout cannot rebind a tab after a new login',async()=>{
+  const f=fixture(),url=media(5);await f.bind(alice);
+  let release;f.pause(new Promise(resolve=>{release=resolve;}));
+  const old=f.request('/api/status','old');await f.request('/api/logout','tab',{method:'POST'});
+  f.scope(bob);await f.request('/api/status','new');await f.request(url,'new');
+  release();await old;await f.request(url,'new');assert.equal(f.hits.get(url),1);
+  await f.request(url,'old');assert.equal(f.hits.get(url),2);
+  assert.ok(!f.buckets.has('pipi-media-'+alice));
+});
+test('LRU eviction enforces both limits, keeps recently used media and handles missing range responses',async()=>{
+  const f=fixture();await f.bind(alice);
+  for(let i=0;i<150;i++)await f.request(media(i));
+  await f.request(media(0));await f.request(media(150));
+  const bucket=f.buckets.get('pipi-media-'+alice);
+  assert.ok(bucket.has(origin+media(0)));assert.ok(!bucket.has(origin+media(1)));
+  f.size(60*1024*1024);await f.request(media(151));await f.request(media(152));
+  assert.ok(!bucket.has(origin+media(151)));assert.ok(bucket.has(origin+media(152)));
+  f.status(410);assert.equal((await f.request(media(152),'tab',{headers:{Range:'bytes=0-3'}})).status,410);
+  assert.ok(!bucket.has(origin+media(152)));
+});
+test('only fingerprinted immutable programs and complete hash-addressed media enter the cache',async()=>{
+  const f=fixture();await f.bind(alice);
+  for(const url of ['/dist/app.1234567812345678.js','/dist/core.css?v=1234567812345678']){
+    await f.request(url);await f.request(url);
+    assert.equal(f.hits.get(url.split('?')[0]),1);
+  }
+  for(const url of ['/dist/app.js','/api/state','/api/media/upload']){
+    await f.request(url);await f.request(url);assert.equal(f.hits.get(url),2);
+  }
+  f.status(206);await f.request(media(100));await f.request(media(100));assert.equal(f.hits.get(media(100)),2);
+});
+
+test('supported thumbnail queries remain private, have separate cache entries, work offline and clear with the account',async()=>{
+  const f=fixture();await f.bind(alice);const original=media(210),urls=[original,original+'?thumb=128',original+'?thumb=320'];
+  for(const url of urls){await f.request(url);await f.request(url);}
+  assert.equal(f.hits.get(original),3);const bucket=f.buckets.get('pipi-media-'+alice);for(const url of urls)assert.ok(bucket.has(origin+url));
+  f.offline(true);for(const url of urls)assert.equal(await (await f.request(url)).text(),alice);
+  assert.equal(f.hits.get(original),3);await f.clear(alice);assert.equal(f.buckets.has('pipi-media-'+alice),false);await assert.rejects(f.request(urls[1]),/offline/);
+});
+
+test('unsupported media queries never enter the private cache',async()=>{
+  const f=fixture();await f.bind(alice);for(const suffix of ['?thumb=999','?thumb=320&other=1','?untrusted=128']){await f.request(media(211)+suffix);await f.request(media(211)+suffix);}
+  assert.equal(f.hits.get(media(211)),6);assert.equal(f.buckets.has('pipi-media-'+alice),false);
+});

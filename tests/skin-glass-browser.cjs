@@ -16,6 +16,7 @@ async function run() {
     if(old)await page.setViewport({width:390,height:844});else await page.setViewportSize({width:390,height:844});
     await page.goto('http://127.0.0.1:'+app.server.address().port);
     await page.click('#dismiss-notice');
+    await page.waitForFunction(()=>!document.querySelector('.first-notice'));
     await page.waitForSelector('#auth-form [name=displayName]');
     await page.evaluate(()=>{document.querySelector('[name=displayName]').value='Browser';for(const node of document.querySelectorAll('[type=password]'))node.value='GlassUiTest2026';document.querySelector('#auth-form [type=submit]').click();});
     await page.waitForSelector('[data-open-chat]');
@@ -28,7 +29,7 @@ async function run() {
       if(old)await page.waitForFunction(closed,{},value);else await page.waitForFunction(closed,value);
     };
     const styles=async skin=>{
-      await page.evaluate(skin=>{PipiSkins.configure({waterdropActivated:true});PipiSkins.select(skin);Pipi.showView('chat',Pipi.getState().roles[0].id);},skin);
+      await page.evaluate(async skin=>{PipiSkins.configure({waterdropActivated:true});await PipiSkins.select(skin);Pipi.showView('chat',Pipi.getState().roles[0].id);},skin);
       await page.waitForSelector('.message-bubble');
       return page.evaluate(()=>{
         const bubble=document.querySelector('.message-bubble'),list=document.querySelector('#chat-messages');
@@ -48,7 +49,7 @@ async function run() {
     assert.equal(lite.header,full.header);assert.notEqual(lite.gradient,full.gradient);
     assert.deepEqual(await styles('classic'),classic);
     if(!old)await page.setViewportSize({width:1024,height:800});
-    await page.reload();await page.waitForFunction(()=>window.Pipi?.getState());
+    await page.reload();await page.waitForFunction(()=>window.Pipi?.getState()&&!Pipi.isReadOnly());
     await openSkins();await page.waitForSelector('[data-action="glass-mode"]');
     assert.equal(await page.$eval('[data-action="glass-mode"]',n=>n.textContent.includes('流畅')),true);
     await choose('auto');

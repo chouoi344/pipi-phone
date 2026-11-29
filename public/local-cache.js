@@ -1,0 +1,470 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+'use strict';
+(() => {
+  const startedAt=typeof module==='object'?0:performance.now();
+  if(typeof module!=='object')performance.mark('pipi:local-cache-start');
+  const version=1,dbVersion=2,maxAge=7*86400000,limit=300,budget=8000;
+  const object=value=>value&&typeof value==='object'&&!Array.isArray(value);
+  const scopeValid=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
+  const text=value=>typeof value==='string'?value:'';
+  function pick(input,fields){const out={};if(!object(input))return out;for(const key of fields)if(['string','number','boolean'].includes(typeof input[key])&&!(typeof input[key]==='number'&&!Number.isFinite(input[key])))out[key]=input[key];return out;}
+  const strings=input=>Array.isArray(input)?input.filter(value=>typeof value==='string'):[];
+  function same(a,b){if(a===b)return true;if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;const keys=Object.keys(a);return keys.length===Object.keys(b).length&&keys.every(key=>Object.prototype.hasOwnProperty.call(b,key)&&same(a[key],b[key]));}
+  const roleFields='id name remark wechatId avatar cover bio description phone starred chatBackground pinned hidden muted unread lastActiveAt patText relationship modelId voiceId voiceMode imageMode momentsPhotoMode personaId rolePersonaId'.split(' ');
+  const permissionFields='blocked onlyChat hideMyMoments hideTheirMoments'.split(' ');
+  const transactionFields='id roleId type direction status amountCents note stickerImage createdAt acceptedAt expiresAt returnedAt updatedAt roleDeleted roleName'.split(' ');
+  function mediaMeta(input,depth=0){
+    if(!object(input)||depth>3)return undefined;
+    const out=pick(input,'kind author target txId transactionId paymentType amountCents note status stickerImage image thumb full width height caption audio durationMs transcript transcriptSource stickerId recalledText recalledType recalledAt senderName messageId roleId type content createdAt unavailable'.split(' '));
+    if(object(input.quote))out.quote=mediaMeta(input.quote,depth+1);
+    if(object(input.expired))out.expired=pick(input.expired,['kind','at','reason']);
+    if(object(input.stickerSemantic)){out.stickerSemantic=pick(input.stickerSemantic,['meaning','usage','description','visibleText']);out.stickerSemantic.tags=strings(input.stickerSemantic.tags);}
+    if(Array.isArray(input.entries))out.entries=input.entries.slice(0,100).map(entry=>{const row=pick(entry,['senderName','type','content']);const meta=mediaMeta(entry.meta,depth+1);if(meta)row.meta=meta;return row;});
+    return out;
+  }
+  function message(input){
+    if(!object(input)||typeof input.id!=='string'||!input.id||typeof input.roleId!=='string'||!input.roleId||typeof input.content!=='string')throw Error('本机缓存消息格式无效');
+    const out=pick(input,['id','roleId','sender','type','content','createdAt','status']);
+    const meta=mediaMeta(input.meta);if(meta)out.meta=meta;
+    return out;
+  }
+  function displayState(input,rows){
+    if(!object(input)||!Array.isArray(input.roles)||!Number.isSafeInteger(input.revision)||input.revision<0)throw Error('本机缓存资料格式无效');
+    const roles=input.roles.map(role=>{
+      if(!object(role)||typeof role.id!=='string'||!role.id)throw Error('本机缓存好友格式无效');
+      const out=pick(role,roleFields);out.tags=strings(role.tags);out.stickers=[];out.permissions=pick(role.permissions,permissionFields);return out;
+    });
+    const profile=pick(input.profile,'name wechatId avatar cover bio region gender patText'.split(' '));
+    profile.status=object(input.profile?.status)?pick(input.profile.status,['preset','description','startedAt','expiresAt']):null;
+    const roleIds=new Set(roles.map(role=>role.id));
+    const transactions=(Array.isArray(input.wallet?.transactions)?input.wallet.transactions:[]).filter(row=>roleIds.has(row.roleId)||row.roleDeleted===true).map(row=>pick(row,transactionFields));
+    const jobs=(Array.isArray(input.engine?.jobs)?input.engine.jobs:[]).map(row=>pick(row,'id roleId type kind status phase targetId createdAt updatedAt'.split(' ')));
+    const identities=key=>(Array.isArray(input[key])?input[key]:[]).map(row=>pick(row,['id','name','avatar','folderId','order','nickname','wechatId','bio']));
+    return {revision:input.revision,profile,roles,messages:rows,personas:identities('personas'),rolePersonas:identities('rolePersonas'),personaFolders:identities('personaFolders'),memories:[],moments:[],ledger:[],favorites:[],stickers:[],emojiRecents:strings(input.emojiRecents),statusHistory:[],momentNotifications:[],
+      wallet:{balanceCents:Number(input.wallet?.balanceCents)||0,roleBalances:{},initializedRoles:{},credits:[],transactions},farm:{coins:0,seeds:0,plots:[],cropConfig:{},visits:[],friends:{}},
+      settings:{timezone:text(input.settings?.timezone),preset:{label:'',baseUrl:'',model:''},providers:{chat:{},vision:{},tts:{},stt:{}},ai:{sources:[],models:[],assign:{}},modules:{outreach:pick(input.settings?.modules?.outreach,['quietHoursEnabled','quietStart','quietEnd']),voice:pick(input.settings?.modules?.voice,['defaultMode'])}},
+      engine:{jobs,data:{},usage:[],usageTotals:{}},voiceAvailability:pick(input.voiceAvailability,['modelReady','enabled']),imageAvailability:pick(input.imageAvailability,['modelReady','allowImages','selfieEnabled','autoMomentsPhoto','enabled','momentsPhotoEnabled'])};
+  }
+  function checkpoint(input,now){
+    if(!object(input)||input.schema!==1||input.paged!==true||!scopeValid(input.scope)||typeof input.epoch!=='string'||!input.epoch||typeof input.cursor!=='string'||!input.cursor||!Number.isSafeInteger(input.revision)||input.revision<0||input.state?.revision!==input.revision||!Array.isArray(input.pages))throw Error('本机同步检查点格式无效');
+    const at=Number.isFinite(input.at)?input.at:now;
+    if(at>now+60000||now-at>maxAge)throw Error('本机同步检查点已过期');
+    const pages=[],rows=[],ids=new Set(),roleIds=new Set(input.state.roles?.map(role=>role.id));let room=Math.max(0,budget-input.pages.filter(page=>page?.head).length);
+    for(const page of input.pages.slice().sort((a,b)=>(b.roleId===input.active)-(a.roleId===input.active)||(b.visited||0)-(a.visited||0))){
+      if(!object(page)||typeof page.roleId!=='string'||!roleIds.has(page.roleId)||!Array.isArray(page.rows))throw Error('本机聊天窗口格式无效');
+      let kept=page.rows.slice(-limit).map(message);const head=page.head?message(page.head):null;
+      if(kept.some(row=>row.roleId!==page.roleId)||head&&head.roleId!==page.roleId)throw Error('本机聊天窗口所属好友不一致');
+      if(kept.length&&kept[kept.length-1].id!==head?.id)throw Error('本机近期聊天窗口缺失会话末尾');
+      const extra=kept.filter(row=>row.id!==head?.id),take=Math.min(room,extra.length);room-=take;const trimmed=take<extra.length;
+      kept=[...(take?extra.slice(-take):[]),...(kept.some(row=>row.id===head?.id)?[head]:[])];
+      const stored=[];for(const row of [...kept,...(head&&!kept.some(row=>row.id===head.id)?[head]:[])]){if(ids.has(row.id))throw Error('本机缓存消息重复');ids.add(row.id);stored.push(row);}
+      rows.push(...stored);pages.push({roleId:page.roleId,ids:kept.map(row=>row.id),headId:head?.id||'',loaded:page.loaded===true&&kept.length>0,hasMore:trimmed||page.hasMore===true||page.rows.length>limit,detached:page.detached===true,visited:Number(page.visited)||0});
+    }
+    const state=displayState(input.state,rows);state.messages=[];
+    if(new Set(state.roles.map(role=>role.id)).size!==state.roles.length)throw Error('本机缓存好友重复');
+    if(state.profile.status?.expiresAt<=now)state.profile.status=null;
+    return {schema:version,scope:input.scope,at,paged:true,epoch:input.epoch,cursor:input.cursor,revision:input.revision,count:Number.isSafeInteger(input.count)?input.count:null,active:roleIds.has(input.active)?input.active:null,state,pages,rows};
+  }
+  function ui(input){
+    const names=['chats','chat','contacts','discover','me'];
+    const page=value=>names.includes(value?.name)?{name:value.name,arg:value.name==='chat'?text(value.arg):null}:{name:'chats',arg:null};
+    const out={route:page(input?.route),stack:[],drafts:[],chats:[],chatsTop:Math.max(0,Number(input?.chatsTop)||0),contactsTop:Math.max(0,Number(input?.contactsTop)||0)};
+    out.stack=(Array.isArray(input?.stack)?input.stack:[]).slice(-12).map(page);
+    out.drafts=(Array.isArray(input?.drafts)?input.drafts:[]).slice(-200).filter(row=>typeof row?.roleId==='string').map(row=>{
+      const draft={roleId:row.roleId,text:text(row.text).slice(0,20000),quote:text(row.quote)};
+      if(typeof row.outboxRequestId==='string'&&/^[-\w]{8,100}$/.test(row.outboxRequestId))draft.outboxRequestId=row.outboxRequestId;
+      if(object(row.selection))draft.selection=pick(row.selection,['start','end']);if(object(row.scroll))draft.scroll=pick(row.scroll,['input','emoji']);return draft;
+    });
+    out.chats=(Array.isArray(input?.chats)?input.chats:[]).slice(-8).filter(row=>typeof row?.roleId==='string').map(row=>pick(row,['roleId','name','top','bottom','anchor','afterAnchor','offset','limit','endId']));
+    if(['classic','waterdrop'].includes(input?.skin?.id))out.skin={id:input.skin.id,waterdropActivated:input.skin.waterdropActivated===true};
+    if(typeof input?.mediaThumbnails==='boolean')out.mediaThumbnails=input.mediaThumbnails;
+    return out;
+  }
+  function outboxMessage(input){
+    if(!object(input)||typeof input.requestId!=='string'||!/^[-\w]{8,100}$/.test(input.requestId)||typeof input.roleId!=='string'||!input.roleId||input.roleId.length>100||typeof input.text!=='string'||input.text.length>16000)throw Error('待发送消息格式无效');
+    const media=value=>!value||typeof value==='string'&&/^\/api\/media\/[a-f0-9]{32,64}\.(?:png|jpe?g|webp|gif)$/i.test(value);
+    if(!media(input.image)||!media(input.imageMeta?.thumb)||!media(input.imageMeta?.modelImage))throw Error('图片需要联网后再发送，文字可先暂存。');
+    if(!input.text.trim()&&!input.image)throw Error('请先输入要暂存的消息');
+    for(const field of ['quote','stickerId'])if(input[field]!==undefined&&(typeof input[field]!=='string'||input[field].length>100))throw Error('待发送消息引用无效');
+    const out={requestId:input.requestId,roleId:input.roleId,text:input.text,image:input.image||'',quote:input.quote||'',stickerId:input.stickerId||''};
+    if(input.imageMeta)out.imageMeta=pick(input.imageMeta,['thumb','modelImage']);return out;
+  }
+  const uiRecordKey=row=>row.kind==='view'?'view':row.kind==='clock'?'clock':row.kind==='outbox'?'outbox:'+row.requestId:row.kind+':'+row.roleId;
+  function create({indexedDB,storage,eventTarget,BroadcastChannel,now=()=>Date.now()}={}){
+    const pointerKey='pipi.local-cache.scope.v1',epochKey='pipi.local-cache.epoch.v1',signalKey='pipi.local-cache.clear.v1',pendingPrefix='pipi.local-cache.pending.',connections=new Map(),transactions=new Set(),pendingClears=new Map();
+    const available=!!indexedDB&&!!storage;
+    let boundScope='',boundTicket='',generation=0,initial,uiScope='',uiTicket='',uiView=null,uiViewVersion=0,uiDrafts=new Map(),uiReadings=new Map(),uiTail=Promise.resolve(),nativeReading=null;
+    const windows=new WeakMap(),applied=new Map(),fingerprints=new Map();let cacheRevision=-1;
+    function invalidate(){initial=null;fingerprints.clear();cacheRevision=-1;}
+    const stale=()=>Object.assign(new Error('本机缓存所属登录已变化'),{stale:true,code:'CACHE_STALE'});
+    const nonce=()=>now().toString(36)+'-'+Math.random().toString(36).slice(2);
+    function ticket(){return available?storage.getItem(epochKey)||'0':'';}
+    function pointer(){if(!available)return null;try{const value=JSON.parse(storage.getItem(pointerKey)||'null');return scopeValid(value?.scope)&&value.ticket===ticket()&&!storage.getItem(pendingPrefix+value.scope)?value:null;}catch(error){if(error instanceof SyntaxError)return null;throw error;}}
+    function peekScope(){return pointer()?.scope||'';}
+    function emit(type,scope,extra={}){eventTarget?.dispatchEvent(new CustomEvent(type,{detail:{scope,...extra}}));}
+    function close(scope){const pending=connections.get(scope);connections.delete(scope);pending?.then(db=>db.close(),()=>{});}
+    function revoke(scope){invalidate();applied.clear();const cancelRead=nativeReading&&(!scope||nativeReading.scope===scope);if(cancelRead)nativeReading.cancelled=true;const current=!scope||scope===boundScope||scope===uiScope;if(current){generation++;boundScope='';boundTicket='';uiScope='';uiTicket='';uiView=null;uiDrafts.clear();uiReadings.clear();}if(current||cancelRead)for(const entry of transactions)if(!scope||entry.scope===scope){try{entry.tx.abort();}catch(error){if(error.name!=='InvalidStateError')throw error;}}if(scope)close(scope);else for(const id of connections.keys())close(id);emit('pipi-cache-cleared',scope);}
+    const channel=available&&BroadcastChannel?new BroadcastChannel('pipi-local-cache-v1'):null;
+    let lastSignal='';
+    function receive(value){if(value?.id===lastSignal)return;if(value?.type==='outbox'&&value.scope===peekScope()){lastSignal=value.id;initial=null;emit('pipi-outbox-changed',value.scope);}else if(value?.type==='clear'){lastSignal=value.id;revoke(value.scope||'');}else if(value?.type==='write'&&value.scope===peekScope()){lastSignal=value.id;invalidate();emit('pipi-cache-updated',value.scope,{revision:value.revision});}}
+    if(channel)channel.onmessage=event=>receive(event.data);
+    eventTarget?.addEventListener('storage',event=>{if(event.key===signalKey&&event.newValue){try{receive(JSON.parse(event.newValue));}catch(error){if(!(error instanceof SyntaxError))throw error;}}});
+    function open(scope){
+      if(!connections.has(scope))connections.set(scope,new Promise((resolve,reject)=>{
+        const request=indexedDB.open('pipi-cache-'+scope,dbVersion);
+        request.onupgradeneeded=event=>{const db=request.result;if(!db.objectStoreNames.contains('meta'))db.createObjectStore('meta');if(event.oldVersion===0)request.transaction.objectStore('meta').put([],'ui');const messages=db.objectStoreNames.contains('messages')?request.transaction.objectStore('messages'):db.createObjectStore('messages',{keyPath:'id'});for(const name of ['roleId','byRole'])if(!messages.indexNames.contains(name))messages.createIndex(name,'roleId');if(!db.objectStoreNames.contains('drafts'))db.createObjectStore('drafts');};
+        request.onerror=()=>{connections.delete(scope);reject(request.error);};request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>{db.close();connections.delete(scope);};resolve(db);};
+      }).catch(error=>{connections.delete(scope);throw error;}));
+      return connections.get(scope);
+    }
+    async function transact(scope,names,mode,work,{write=false,unbound=false}={}){
+      if(!available)return null;const own=generation,stamp=ticket();
+      if(!unbound&&(peekScope()!==scope||write&&(boundScope!==scope||boundTicket!==stamp)))throw stale();
+      const db=await open(scope);
+      if(!unbound&&(own!==generation||stamp!==ticket()||peekScope()!==scope||write&&boundScope!==scope))throw stale();
+      return new Promise((resolve,reject)=>{
+        const tx=db.transaction(names,mode),entry={scope,tx};transactions.add(entry);let result,failure;
+        tx.oncomplete=()=>{transactions.delete(entry);if(!unbound&&(own!==generation||stamp!==ticket()||peekScope()!==scope))reject(stale());else resolve(result);};
+        tx.onabort=()=>{transactions.delete(entry);reject(failure||tx.error||stale());};tx.onerror=()=>{};
+        const fail=error=>{failure=error;try{tx.abort();}catch(abortError){if(abortError.name!=='InvalidStateError')throw abortError;reject(error);}};
+        try{result=work(tx,value=>{result=value;},fail);}catch(error){fail(error);}
+      });
+    }
+    function clearPhysical(scope){
+      if(pendingClears.has(scope))return pendingClears.get(scope);
+      const task=Promise.resolve().then(()=>transact(scope,['meta','messages','drafts'],'readwrite',tx=>{for(const name of ['meta','messages','drafts'])tx.objectStore(name).clear();},{unbound:true})).then(()=>{storage.removeItem(pendingPrefix+scope);close(scope);return true;}).finally(()=>{if(pendingClears.get(scope)===task)pendingClears.delete(scope);});
+      pendingClears.set(scope,task);return task;
+    }
+    function whenCleared(scope){if(scope)return pendingClears.get(scope)||(available&&storage.getItem(pendingPrefix+scope)?clearPhysical(scope):Promise.resolve(true));return Promise.all([...pendingClears.values()]).then(()=>true);}
+    function clear(scope=peekScope()||boundScope||uiScope){
+      if(!available)return Promise.resolve(false);if(scope&&!scopeValid(scope))return Promise.reject(Error('本机缓存登录范围无效'));
+      if(!scope)return whenCleared();if(pendingClears.has(scope))return pendingClears.get(scope);
+      const current=peekScope();
+      storage.setItem(pendingPrefix+scope,nonce());
+      if(!scope||current===scope){storage.setItem(epochKey,nonce());storage.removeItem(pointerKey);}
+      const clearing=clearPhysical(scope);revoke(scope);
+      const signal={type:'clear',scope,id:nonce()};lastSignal=signal.id;storage.setItem(signalKey,JSON.stringify(signal));channel?.postMessage(signal);
+      return clearing;
+    }
+    function collect(store,keys,done,fail){const result=new Map();if(!keys.length){done(result);return;}let left=keys.length;for(const key of keys){const request=store.get(key);request.onsuccess=()=>{try{result.set(key,request.result);if(!--left)done(result);}catch(error){fail(error);}};}}
+    function changed(scope,revision){initial=null;const value={type:'write',scope,revision,id:nonce()};lastSignal=value.id;storage.setItem(signalKey,JSON.stringify(value));channel?.postMessage(value);}
+    const outboxOwner=nonce();
+    const outboxError=(message,code='OUTBOX_CHANGED')=>Object.assign(new Error(message),{code});
+    function freshOutbox(checkpoint){return checkpoint&&checkpoint.at<=now()+60000&&now()-checkpoint.at<=maxAge;}
+    function readOutboxIndex(tx,done,fail){
+      const meta=tx.objectStore('meta'),request=meta.get('outbox');
+      request.onsuccess=()=>{try{
+        if(Array.isArray(request.result)){done(request.result);return;}
+        const rows=[];let clock=0;const scan=tx.objectStore('drafts').openCursor();
+        scan.onsuccess=()=>{try{
+          const cursor=scan.result;if(cursor){const row=cursor.value;if(typeof cursor.key==='string'&&cursor.key.startsWith('outbox:')&&row.kind==='outbox'){clock=Math.max(clock,row.version);if(!row.deleted)rows.push(row);}cursor.continue();return;}
+          rows.push({kind:'clock',version:clock});meta.put(rows,'outbox');
+          const ui=meta.get('ui');ui.onsuccess=()=>{try{if(ui.result?.some(row=>row.kind==='outbox'))meta.put(ui.result.filter(row=>row.kind!=='outbox'),'ui');done(rows);}catch(error){fail(error);}};
+        }catch(error){fail(error);}};
+      }catch(error){fail(error);}};
+    }
+    function outboxRows(records,checkpoint){
+      if(!freshOutbox(checkpoint))return [];
+      const roles=new Set(checkpoint.state.roles.map(role=>role.id));
+      return records.filter(row=>row.kind==='outbox'&&!row.deleted&&roles.has(row.roleId)&&now()-row.value.createdAt<=maxAge).map(row=>({...outboxMessage(row.value),createdAt:row.value.createdAt,order:row.value.order,version:row.version,attempted:row.value.attempted===true,sending:row.value.leaseUntil>now(),error:text(row.value.error)})).sort((a,b)=>a.createdAt-b.createdAt||a.order-b.order||a.requestId.localeCompare(b.requestId));
+    }
+    async function outbox(scope){
+      if(!available||!scopeValid(scope)||peekScope()!==scope)return [];
+      return transact(scope,['meta','drafts'],'readwrite',(tx,done,fail)=>{const checkpoint=tx.objectStore('meta').get('checkpoint');let rows,left=2;const ready=()=>{if(--left)return;try{done(outboxRows(rows,checkpoint.result));}catch(error){fail(error);}};readOutboxIndex(tx,value=>{rows=value;ready();},fail);checkpoint.onsuccess=ready;});
+    }
+    async function outboxStatus(scope,id){return transact(scope,['drafts'],'readonly',(tx,done)=>{const request=tx.objectStore('drafts').get('outbox:'+id);request.onsuccess=()=>done(request.result?{deleted:request.result.deleted,roleId:request.result.roleId}:null);});}
+    async function changeOutbox(scope,action,requestId,input,expectedVersion){
+      if(!available)throw outboxError('本机离线存储不可用，消息没有暂存。','CACHE_UNAVAILABLE');
+      const payload=action==='put'||action==='edit'?outboxMessage(input):null;
+      if(typeof requestId!=='string'||!/^[-\w]{8,100}$/.test(requestId))throw outboxError('待发送消息标识无效');
+      const result=await transact(scope,['meta','drafts'],'readwrite',(tx,done,fail)=>{
+        const meta=tx.objectStore('meta'),store=tx.objectStore('drafts'),checkpoint=meta.get('checkpoint'),item=store.get('outbox:'+requestId);let rows,left=3;
+        const ready=()=>{if(--left)return;try{
+          if(!freshOutbox(checkpoint.result))throw outboxError('本机资料已过期，请联网确认后再操作。','CACHE_STALE');
+          const old=item.result,live=old&&!old.deleted?old.value:null,roleId=payload?.roleId||old?.roleId;
+          const actor=checkpoint.result.state.roles.find(role=>role.id===roleId);if(!actor)throw outboxError('这位好友已不在当前会话中');
+          const active=rows.filter(row=>row.kind==='outbox'&&!row.deleted),at=now();let value;
+          if(action==='put'){
+            if(old){if(old.deleted||JSON.stringify(outboxMessage(live))!==JSON.stringify(payload))throw outboxError('这条待发送消息已经变更，请重新查看');done({...live,version:old.version});return;}
+            if(active.length>=100)throw outboxError('待发送消息已满，请先发送或撤销一些消息。','OUTBOX_FULL');
+            value={...payload,createdAt:at,attempted:input.attempted===true};
+          }else{
+            if(!live)throw outboxError('这条消息已经发送或撤销');
+            if(expectedVersion!==undefined&&old.version!==expectedVersion)throw outboxError('这条消息已在其他窗口变更，请重新查看');
+            if(action==='claim'){
+              if(at-live.createdAt>maxAge||actor.permissions?.blocked)throw outboxError('这条待发送消息需要重新确认，当前不能发送。','OUTBOX_EXPIRED');
+              if(live.leaseUntil>at){done(null);return;}
+              value={...live,attempted:true,leaseOwner:outboxOwner,leaseUntil:at+30000,error:''};
+            }else if(action==='release'){
+              if(live.leaseOwner!==outboxOwner){done(false);return;}
+              value={...live,leaseOwner:'',leaseUntil:0,error:text(input?.error).slice(0,200)};
+            }else if(action==='sent'){
+              if(live.leaseOwner!==outboxOwner)throw outboxError('发送状态已变更，请重新查看');value=null;
+            }else if(action==='cancel'||action==='edit'){
+              if(live.leaseUntil>at)throw outboxError('这条消息正在发送，请稍后再操作。','OUTBOX_BUSY');
+              if(action==='edit'&&payload.roleId!==live.roleId)throw outboxError('不能修改其他好友的待发送消息');value=null;
+            }else throw outboxError('待发送操作无效');
+          }
+          let clock=(rows.find(row=>row.kind==='clock')?.version||0)+1;
+          if(value&&value.order==null)value.order=clock;
+          const record={kind:'outbox',roleId,requestId,version:clock,value,deleted:value===null};store.put(record,'outbox:'+requestId);rows=rows.filter(row=>uiRecordKey(row)!=='outbox:'+requestId&&row.kind!=='clock');if(value)rows.push(record);
+          if(action==='edit'){
+            if(payload.requestId===requestId||rows.some(row=>row.kind==='outbox'&&row.requestId===payload.requestId))throw outboxError('编辑后需要新的消息编号');
+            const replacement={kind:'outbox',roleId,requestId:payload.requestId,version:++clock,value:{...payload,createdAt:live.createdAt,order:live.order,attempted:false},deleted:false};store.put(replacement,'outbox:'+payload.requestId);rows.push(replacement);value=replacement.value;
+          }
+          rows.push({kind:'clock',version:clock});meta.put(rows,'outbox');done(value?{...value,version:clock}:true);
+        }catch(error){fail(error);}};
+        readOutboxIndex(tx,value=>{rows=value;ready();},fail);checkpoint.onsuccess=item.onsuccess=ready;
+      });
+      initial=null;const signal={type:'outbox',scope,id:nonce()};lastSignal=signal.id;storage.setItem(signalKey,JSON.stringify(signal));channel?.postMessage(signal);emit('pipi-outbox-changed',scope);return result;
+    }
+    async function discard(scope){await transact(scope,['meta','messages'],'readwrite',tx=>{const meta=tx.objectStore('meta'),request=meta.get('ui');request.onsuccess=()=>{meta.clear();if(request.result)meta.put(request.result,'ui');};tx.objectStore('messages').clear();});invalidate();applied.clear();}
+    async function load(scope){
+      if(!available||!scopeValid(scope)||peekScope()!==scope)return null;
+      const data=await transact(scope,['meta'],'readonly',(tx,done)=>{const result={},meta=tx.objectStore('meta'),request=meta.get('checkpoint'),ui=meta.get('ui');request.onsuccess=()=>result.checkpoint=request.result;ui.onsuccess=()=>result.uiRecords=ui.result;return result;});
+      if(data.uiRecords===undefined||data.checkpoint&&!Array.isArray(data.checkpoint.heads)){
+        const migrated=await transact(scope,['meta','messages','drafts'],'readwrite',(tx,done,fail)=>{
+          const result={uiRecords:[]},meta=tx.objectStore('meta'),request=meta.get('checkpoint'),drafts=tx.objectStore('drafts').getAll();
+          drafts.onsuccess=()=>{const ids=result.checkpoint?new Set(result.checkpoint.state.roles.map(role=>role.id)):null;result.uiRecords=drafts.result.filter(row=>{if(row.deleted&&row.roleId&&ids&&!ids.has(row.roleId)){tx.objectStore('drafts').delete(uiRecordKey(row));return false;}return true;});meta.put(result.uiRecords,'ui');};
+          request.onsuccess=()=>{try{
+          const record=request.result;result.checkpoint=record;if(!record||Array.isArray(record.heads))return;
+          // v1 used message IDs in meta. Upgrade only its heads by point lookup.
+          collect(tx.objectStore('messages'),(record.pages||[]).map(page=>page.headId).filter(Boolean),heads=>{
+            const clock=(record.storageRevision||0)+1;
+            record.heads=[...heads.values()].filter(Boolean);record.storageRevision=clock;
+            record.pages=record.pages.map(page=>{meta.put({...page,version:clock},'role:'+page.roleId);return {roleId:page.roleId,headId:page.headId,count:page.ids.length,loaded:page.loaded,hasMore:page.hasMore,detached:page.detached,visited:page.visited,version:clock};});
+            meta.put(record,'checkpoint');meta.put(clock,'revision');
+          },fail);
+          }catch(error){fail(error);}};return result;
+        });Object.assign(data,migrated);
+      }
+      let cached=null;
+      if(data.checkpoint){try{
+        const input=data.checkpoint,heads=new Map((input.heads||[]).map(row=>[row.id,message(row)]));
+        if(input.pages.some(page=>page.headId&&!heads.has(page.headId)))throw Error('本机会话预览缺失');
+        const clean=checkpoint({...input,pages:input.pages.map(page=>({...page,rows:[],loaded:false,head:heads.get(page.headId)||null}))},now());
+        cached={...clean,state:{...clean.state,messages:clean.rows},pages:input.pages.map(page=>({...page,rows:[],loaded:false,cached:page.count>0,head:heads.get(page.headId)||null}))};delete cached.rows;
+      }catch(error){await discard(scope);}}
+      const view=data.uiRecords.find(row=>row.kind==='view'),drafts=data.uiRecords.filter(row=>row.kind==='draft'&&!row.deleted).map(row=>row.value),chats=data.uiRecords.filter(row=>row.kind==='reading'&&!row.deleted).map(row=>row.value);
+      const displayUi=data.uiRecords.length?ui({...view?.value,drafts,chats}):null;
+      if(uiScope!==scope){uiScope=scope;uiTicket=ticket();uiView=view?.value||null;uiViewVersion=view?.version||0;uiDrafts=new Map(data.uiRecords.filter(row=>row.kind==='draft').map(row=>[row.roleId,{value:row.deleted?null:row.value,version:row.version}]));uiReadings=new Map(data.uiRecords.filter(row=>row.kind==='reading').map(row=>[row.roleId,{value:row.deleted?null:row.value,version:row.version}]));}
+      return cached||displayUi?{scope,checkpoint:cached,ui:displayUi}:null;
+    }
+    async function loadRole(scope,roleId){
+      if(!available||!scopeValid(scope)||peekScope()!==scope)throw stale();
+      if(typeof roleId!=='string'||!roleId)throw Error('本机缓存好友无效');
+      const value=await transact(scope,['meta','messages'],'readonly',(tx,done)=>{
+        const out={},meta=tx.objectStore('meta'),checkpoint=meta.get('checkpoint'),role=meta.get('role:'+roleId),rows=tx.objectStore('messages').index('byRole').getAll(roleId);
+        checkpoint.onsuccess=()=>out.checkpoint=checkpoint.result;role.onsuccess=()=>out.role=role.result;rows.onsuccess=()=>out.rows=rows.result;return out;
+      });
+      const record=value.checkpoint,page=record?.pages.find(page=>page.roleId===roleId);if(!record||!page||!record.state.roles.some(role=>role.id===roleId))return null;
+      if(now()-record.at>maxAge||record.at>now()+60000){await discard(scope);return null;}
+      const ids=value.role?.ids||[],byId=new Map(value.rows.map(row=>[row.id,row]));
+      if(ids.some(id=>!byId.has(id))||ids.length>limit){await discard(scope);return null;}
+      const rows=ids.map(id=>message(byId.get(id))),head=record.heads.find(row=>row.id===page.headId)||null;
+      if(cacheRevision!==record.storageRevision)fingerprints.clear();
+      for(const row of rows)fingerprints.set(row.id,JSON.stringify(row));cacheRevision=record.storageRevision;
+      return {roleId,rows,head,loaded:page.loaded&&rows.length>0,hasMore:page.hasMore,detached:false,visited:page.visited,epoch:record.epoch,revision:record.revision};
+    }
+    async function bind(scope,expected=ticket()){
+      if(!scopeValid(scope))throw Error('本机缓存登录范围无效');if(!available)return null;
+      if(expected!==ticket())throw stale();
+      await whenCleared(scope);if(expected!==ticket())throw stale();
+      const old=peekScope();if(old&&old!==scope){const clearing=clear(old),next=ticket();await clearing;if(next!==ticket())throw stale();}
+      boundScope=scope;boundTicket=ticket();storage.setItem(pointerKey,JSON.stringify({scope,ticket:boundTicket}));
+      return load(scope);
+    }
+    async function recoverNativeScope(scope){
+      if(!available||!scopeValid(scope)||storage.getItem('pipi.logout-pending')||storage.getItem(pendingPrefix+scope))return null;
+      const own=generation,stamp=ticket();let expectedPointer=storage.getItem(pointerKey);
+      const reading={scope,cancelled:false};
+      const active=()=>{if(reading.cancelled||own!==generation||stamp!==ticket()||boundScope||storage.getItem(pointerKey)!==expectedPointer||storage.getItem('pipi.logout-pending')||storage.getItem(pendingPrefix+scope))throw stale();};
+      active();nativeReading=reading;
+      try{
+      // A killed WebView may retain the newer IDB transaction and restore an
+      // older localStorage pointer. The native HTML scope is already bound to
+      // this origin's current cookie and snapshot; inspect only that database.
+      const record=await transact(scope,['meta'],'readonly',tx=>{
+        const result={},request=tx.objectStore('meta').get('checkpoint');request.onsuccess=()=>result.value=request.result;return result;
+      },{unbound:true});
+      active();if(!record.value)return null;
+      const input=record.value;if(input.scope!==scope||!Array.isArray(input.heads))return null;
+      const heads=new Map(input.heads.map(row=>[row.id,message(row)]));
+      if(input.pages.some(page=>page.headId&&!heads.has(page.headId)))throw Error('本机会话预览缺失');
+      checkpoint({...input,pages:input.pages.map(page=>({...page,rows:[],loaded:false,head:heads.get(page.headId)||null}))},now());
+      active();expectedPointer=JSON.stringify({scope,ticket:stamp});storage.setItem(pointerKey,expectedPointer);
+      const restored=await load(scope);active();return restored;
+      }finally{if(nativeReading===reading)nativeReading=null;}
+    }
+    function preload(nativeScope){if(!initial)initial=Promise.resolve().then(()=>{const scope=peekScope();return scopeValid(nativeScope)&&nativeScope!==scope?recoverNativeScope(nativeScope):scope?load(scope):null;}).catch(error=>{initial=null;throw error;});return initial;}
+    async function saveCheckpoint(scope,input){
+      const clean=checkpoint({...input,scope,pages:[]},now()),prepared=new Map(),roleIds=new Set(clean.state.roles.map(role=>role.id)),checkedIds=new Set(),headIds=new Set();
+      for(const page of input.pages){
+        if(!object(page)||!roleIds.has(page.roleId)||!Array.isArray(page.rows))throw Error('本机聊天窗口格式无效');
+        const cachedWindow=windows.get(page.rows);if(cachedWindow&&cachedWindow.roleId!==page.roleId)throw Error('本机聊天窗口所属好友不一致');let rows=cachedWindow?.rows;
+        // message-pages replaces only a changed role's retained array.
+        if(!rows){rows=page.rows.slice(-limit).map(row=>{const value=message(row);if(value.roleId!==page.roleId)throw Error('本机聊天窗口所属好友不一致');if(checkedIds.has(value.id))throw Error('本机缓存消息重复');checkedIds.add(value.id);return {value,fingerprint:JSON.stringify(value)};});windows.set(page.rows,{roleId:page.roleId,rows});}
+        const head=page.head?message(page.head):null;
+        if(head){if(headIds.has(head.id))throw Error('本机缓存消息重复');headIds.add(head.id);}
+        if(head&&head.roleId!==page.roleId||rows.length&&rows.at(-1).value.id!==head?.id)throw Error('本机近期聊天窗口缺失会话末尾');
+        if(prepared.has(page.roleId))throw Error('本机缓存好友重复');
+        prepared.set(page.roleId,{...page,rows,head,headId:head?.id||'',reference:page.rows});
+      }
+      const changes=input.changes&&Number.isSafeInteger(input.changes.fromRevision)?{fromRevision:input.changes.fromRevision,revision:input.changes.revision,upserts:(input.changes.upsertMessages||[]).map(message),deleted:new Set(input.changes.deleteMessageIds||[])}:null;
+      const result=await transact(scope,['meta','messages','drafts'],'readwrite',(tx,done,fail)=>{
+        const meta=tx.objectStore('meta'),messages=tx.objectStore('messages'),before=meta.get('checkpoint'),revision=meta.get('revision');let read=0;
+        before.onsuccess=revision.onsuccess=()=>{if(++read<2)return;try{
+          const previous=before.result;
+          if(previous&&(previous.epoch===clean.epoch&&previous.revision>clean.revision||previous.at>clean.at)){done(false);return;}
+          const covered=previous?.epoch===clean.epoch&&(previous.revision===clean.revision||changes&&changes.fromRevision<=previous.revision&&changes.revision===clean.revision);
+          const diskRevision=revision.result||previous?.storageRevision||0,clock=diskRevision+1,oldPages=new Map((covered?previous.pages:[]).map(page=>[page.roleId,page])),pages=new Map(),heads=new Map((covered?previous.heads||[]:[]).map(row=>[row.roleId,row])),work=new Set(),updates=new Map();
+          if(cacheRevision!==diskRevision)fingerprints.clear();
+          if(!covered){messages.clear();fingerprints.clear();for(const page of previous?.pages||[])meta.delete('role:'+page.roleId);applied.clear();}
+          for(const [id,page]of oldPages)if(roleIds.has(id))pages.set(id,{...page});else{work.add(id);heads.delete(id);}
+          for(const [id,page]of prepared){
+            const old=oldPages.get(id),seen=applied.get(id);if(page.head)heads.set(id,page.head);else heads.delete(id);
+            const retain=old?.loaded&&(old.count>1||old.hasMore===false)&&old.headId===page.headId&&!page.loaded;
+            pages.set(id,{...old,roleId:id,headId:page.headId,visited:Math.max(page.visited||0,old?.visited||0),hasMore:retain?old.hasMore:page.hasMore===true||page.reference.length>limit,detached:page.detached===true,loaded:retain||page.loaded===true,count:old?.count||0});
+            if(!old||old.headId!==page.headId||page.rows.length&&(seen?.reference!==page.reference||seen.version!==old.version))work.add(id);
+          }
+          for(const row of covered&&changes?changes.upserts:[]){if(roleIds.has(row.roleId)){work.add(row.roleId);updates.set(row.id,row);}}
+          collect(messages,covered&&changes?[...changes.deleted]:[],deleted=>{
+            for(const row of deleted.values())if(row)work.add(row.roleId);
+            collect(meta,[...work].map(id=>'role:'+id),records=>{
+              const roles=new Map();
+              const build=id=>{
+                const incoming=prepared.get(id),old=covered?records.get('role:'+id):null,prior=old?.ids||oldPages.get(id)?.ids||[];
+                if(!roleIds.has(id)){roles.set(id,{prior,ids:[],values:new Map()});return;}
+                const page=pages.get(id)||{roleId:id,headId:'',visited:0,loaded:false,hasMore:false,count:0};pages.set(id,page);
+                const incomingIds=incoming?.rows.map(row=>row.value.id)||[];
+                const preserve=oldPages.get(id)?.loaded&&oldPages.get(id)?.headId===incoming?.headId&&prior.some(key=>key!==incoming?.headId&&!incomingIds.includes(key)&&!changes?.deleted.has(key));
+                const overlap=incomingIds.length&&prior.includes(incomingIds[0])&&incomingIds.includes(oldPages.get(id)?.headId);
+                let ids=overlap?[...prior.slice(0,prior.indexOf(incomingIds[0])),...incomingIds]:incoming&&!preserve?incomingIds:prior.slice();
+                if(covered&&changes)ids=ids.filter(id=>!changes.deleted.has(id));
+                if(page.headId&&!ids.includes(page.headId))ids.push(page.headId);
+                ids=ids.slice(-limit);const values=new Map((incoming?.rows||[]).map(row=>[row.value.id,row]));
+                if(incoming?.head)values.set(incoming.head.id,{value:incoming.head,fingerprint:JSON.stringify(incoming.head)});
+                for(const [key,row]of updates)if(row.roleId===id&&ids.includes(key))values.set(key,{value:row,fingerprint:JSON.stringify(row)});
+                page.count=ids.length;page.loaded=preserve?ids.length>0:page.loaded&&ids.length>0;if(preserve)page.hasMore=oldPages.get(id).hasMore;
+                roles.set(id,{prior,ids,values});
+              };
+              for(const id of work)build(id);
+              let room=Math.max(0,budget-[...pages.values()].filter(page=>page.headId).length);const trim=[];
+              for(const page of [...pages.values()].sort((a,b)=>(b.roleId===clean.active)-(a.roleId===clean.active)||b.visited-a.visited)){
+                const count=Math.min(Math.max(0,page.count-(page.headId?1:0)),limit-(page.headId?1:0),room);room-=count;page.keep=count+(page.headId?1:0);
+                if(page.keep<page.count&&!roles.has(page.roleId))trim.push(page.roleId);
+              }
+              collect(meta,trim.map(id=>'role:'+id),extra=>{
+                for(const [key,value]of extra)records.set(key,value);for(const id of trim)build(id);
+                const saved=[];
+                for(const [id,role]of roles){
+                  const page=pages.get(id);if(!page){for(const key of role.prior){messages.delete(key);fingerprints.delete(key);}const prior=applied.get(id);if(prior)windows.delete(prior.reference);applied.delete(id);meta.delete('role:'+id);continue;}
+                  const count=page.keep??role.ids.length,head=page.headId,take=Math.max(0,count-(head?1:0));let ids=take?role.ids.filter(key=>key!==head).slice(-take):[];if(head)ids.push(head);
+                  if(ids.length<role.ids.length)page.hasMore=true;page.count=ids.length;page.version=clock;delete page.keep;
+                  const kept=new Set(ids);for(const key of role.prior)if(!kept.has(key)){messages.delete(key);fingerprints.delete(key);}
+                  for(const [key,row]of role.values)if(kept.has(key)){
+                    if(fingerprints.get(key)===row.fingerprint)continue;
+                    const request=messages.get(key);request.onsuccess=()=>{try{if(request.result&&request.result.roleId!==row.value.roleId)throw Error('本机缓存消息重复');if(!same(row.value,request.result))messages.put(row.value);}catch(error){fail(error);}};saved.push([key,row.fingerprint]);
+                  }
+                  meta.put({roleId:id,ids,version:clock},'role:'+id);
+                }
+                for(const page of pages.values())delete page.keep;
+                const {rows,...record}=clean;record.pages=[...pages.values()];record.heads=[...heads.values()].filter(row=>roleIds.has(row.roleId));record.storageRevision=clock;
+                // Retain already cached receipt metadata when another role is unloaded.
+                const transactions=new Map((covered?previous.state.wallet?.transactions||[]:[]).filter(row=>roleIds.has(row.roleId)||row.roleDeleted===true).map(row=>[row.id,row]));
+                for(const row of input.state.wallet?.transactions||[])if(roleIds.has(row.roleId)||row.roleDeleted===true)transactions.set(row.id,pick(row,transactionFields));
+                record.state.wallet.transactions=[...transactions.values()];meta.put(record,'checkpoint');meta.put(clock,'revision');
+                const completed={clock,saved,pages:record.pages,removed:[]};
+                if(previous?.state.roles.some(role=>!roleIds.has(role.id))){
+                  const request=meta.get('ui');request.onsuccess=()=>{try{const records=request.result||[],kept=[];for(const row of records){if(row.roleId&&!roleIds.has(row.roleId)){tx.objectStore('drafts').delete(uiRecordKey(row));completed.removed.push(row.roleId);}else kept.push(row);}meta.put(kept,'ui');done(completed);}catch(error){fail(error);}};
+                }else done(completed);
+              },fail);
+            },fail);
+          },fail);
+        }catch(error){fail(error);}};
+      },{write:true});
+      if(result){cacheRevision=result.clock;for(const id of result.removed){uiDrafts.delete(id);uiReadings.delete(id);}for(const [id,value]of result.saved)fingerprints.set(id,value);for(const page of result.pages){const input=prepared.get(page.roleId);if(input)applied.set(page.roleId,{reference:input.reference,version:page.version});}changed(scope,result.clock);emit('pipi-cache-saved',scope,{revision:clean.revision});}return !!result;
+    }
+    function saveUi(scope,input){
+      const clean=ui(input),own=generation,stamp=ticket();
+      const task=uiTail.catch(()=>{}).then(async()=>{
+        if(!available)return false;if(own!==generation||stamp!==ticket()||peekScope()!==scope||uiScope===scope&&uiTicket!==stamp)throw stale();
+        if(uiScope!==scope)await load(scope);
+        const equal=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null),patches=[];
+        const view={route:clean.route,stack:clean.stack,chatsTop:clean.chatsTop,contactsTop:clean.contactsTop,...(clean.skin?{skin:clean.skin}:{}),...(typeof clean.mediaThumbnails==='boolean'?{mediaThumbnails:clean.mediaThumbnails}:{})};
+        if(!equal(uiView,view))patches.push({kind:'view',key:'view',version:uiViewVersion,value:view});
+        for(const [kind,values,base]of [['draft',clean.drafts,uiDrafts],['reading',clean.chats,uiReadings]]){
+          const next=new Map(values.filter(row=>kind!=='draft'||row.text||row.quote).map(row=>[row.roleId,row]));
+          for(const id of new Set([...base.keys(),...next.keys()])){const previous=base.get(id),value=next.get(id)||null;if(!equal(previous?.value,value))patches.push({kind,roleId:id,key:kind+':'+id,version:previous?.version||0,value});}
+        }
+        const result=await transact(scope,['meta','drafts'],'readwrite',(tx,done,fail)=>{
+          const store=tx.objectStore('drafts'),meta=tx.objectStore('meta'),request=meta.get('ui'),checkpoint=meta.get('checkpoint');let read=0;
+          request.onsuccess=checkpoint.onsuccess=()=>{if(++read<2)return;try{
+            const current=new Map((request.result||[]).map(row=>[uiRecordKey(row),row]));let clock=current.get('clock')?.version||0,allSaved=true,writes=0;const accepted=[],removed=[],allowed=checkpoint.result?new Set(checkpoint.result.state.roles.map(role=>role.id)):null;
+            for(const [key,row]of current)if(row.roleId&&allowed&&!allowed.has(row.roleId)){store.delete(key);current.delete(key);removed.push(row.roleId);writes++;}
+            for(const patch of patches){if(patch.roleId&&allowed&&!allowed.has(patch.roleId)){if(patch.value)allSaved=false;removed.push(patch.roleId);continue;}const previous=current.get(patch.key);if(patch.kind!=='view'&&(previous?.version||0)!==patch.version){if(!equal(previous?.deleted?null:previous?.value,patch.value))allSaved=false;else if(previous)accepted.push(previous);continue;}
+              const record={kind:patch.kind,roleId:patch.roleId,version:++clock,value:patch.value,deleted:patch.value===null};store.put(record,patch.key);current.set(patch.key,record);accepted.push(record);
+              writes++;
+            }
+            if(writes){const record={kind:'clock',version:clock};store.put(record,'clock');current.set('clock',record);meta.put([...current.values()],'ui');}done({allSaved,accepted,removed});
+          }catch(error){fail(error);}};
+        });
+        for(const id of result.removed){uiDrafts.delete(id);uiReadings.delete(id);}for(const record of result.accepted){if(record.kind==='view'){uiView=record.value;uiViewVersion=record.version;}else (record.kind==='draft'?uiDrafts:uiReadings).set(record.roleId,{value:record.value,version:record.version});}
+        return result.allSaved;
+      });
+      uiTail=task;return task;
+    }
+    if(available)for(let index=0;index<storage.length;index++){const key=storage.key(index);if(key?.startsWith(pendingPrefix)&&scopeValid(key.slice(pendingPrefix.length)))clearPhysical(key.slice(pendingPrefix.length)).catch(error=>console.warn('本机缓存清理将于下次启动重试',error));}
+    return {available,peekScope,ticket,preload,load,loadRole,bind,outbox,outboxStatus,enqueueOutbox:(scope,input)=>changeOutbox(scope,'put',input.requestId,input),claimOutbox:(scope,id,version)=>changeOutbox(scope,'claim',id,undefined,version),releaseOutbox:(scope,id,error)=>changeOutbox(scope,'release',id,{error}),completeOutbox:(scope,id)=>changeOutbox(scope,'sent',id),cancelOutbox:(scope,id,version)=>changeOutbox(scope,'cancel',id,undefined,version),editOutbox:(scope,id,input,version)=>changeOutbox(scope,'edit',id,input,version),saveCheckpoint,saveUi,clear,whenCleared,get scope(){return boundScope;},get recoveringScope(){return nativeReading&&!nativeReading.cancelled?nativeReading.scope:'';},get generation(){return generation;},close(){channel?.close();for(const scope of connections.keys())close(scope);}};
+  }
+  const api={create,checkpoint,displayState,message,ui,outboxMessage,version,dbVersion,maxAge,limit,budget};
+  if(typeof module==='object')module.exports=api;
+  else{
+    let storage;try{storage=globalThis.localStorage;}catch(error){if(error.name!=='SecurityError')throw error;}
+    globalThis.PipiLocalCache=create({indexedDB:globalThis.indexedDB,storage,eventTarget:globalThis,BroadcastChannel:globalThis.BroadcastChannel});
+    const cache=globalThis.PipiLocalCache,controller=new AbortController(),stamp=cache.ticket();let consumed=false;
+    const cancel=()=>{if(stamp!==cache.ticket())controller.abort();};
+    const assertTicket=()=>{if(stamp!==cache.ticket())throw Object.assign(Error('登录状态已变化'),{stale:true});};
+    const timer=setTimeout(()=>controller.abort(),15000),statusStartedAt=performance.now();
+    const status=fetch('/api/status',{credentials:'same-origin',cache:'no-store',signal:controller.signal}).then(async response=>{
+      const body=await response.text();
+      return {ok:response.ok,status:response.status,headers:response.headers,json:async()=>{assertTicket();return JSON.parse(body);}};
+    }).catch(error=>{assertTicket();throw error;}).finally(()=>{clearTimeout(timer);globalThis.removeEventListener('pipi-cache-cleared',cancel);});
+    status.catch(()=>{});
+    cache.startedAt=startedAt;cache.statusStartedAt=statusStartedAt;globalThis.addEventListener('pipi-cache-cleared',cancel);
+    const nativeScope=/\bPipiPhoneAndroid\/1(?:\.|\b)/.test(navigator.userAgent)?globalThis.document?.querySelector?.('meta[name="pipi-offline-scope"]')?.content:undefined;
+    cache.preload(nativeScope).catch(error=>console.warn('本机聊天缓存读取失败',error));
+    cache.takeStatus=()=>{if(consumed)return null;consumed=true;if(stamp!==cache.ticket()){controller.abort();return null;}return status;};
+    // A fresh browser has no local conversations to paint. Start the same
+    // authenticated first page while its application script is downloading.
+    if(cache.available&&!cache.peekScope()&&!storage.getItem('pipi.logout-pending')&&!/PipiPhoneAndroid\/|; wv\)/.test(navigator.userAgent)){
+      const reading=new AbortController();
+      const invalidate=()=>{if(stamp!==cache.ticket())reading.abort();};
+      globalThis.addEventListener('pipi-cache-cleared',invalidate);
+      const expiresAt=Date.now()+15000;
+      const timeout=setTimeout(()=>{firstPage=null;reading.abort();},15000);
+      let firstPage=status.then(async response=>{
+        if(!response.ok)return null;
+        const info=await response.json();
+        if(!info.scopedStartupSync||!info.authenticated||!scopeValid(info.appSessionScope)||reading.signal.aborted)return null;
+        const headers={'X-Pipi-Message-Coverage':'pages','X-Pipi-For-Session':info.appSessionScope};
+        const next=await fetch('/api/sync',{credentials:'same-origin',cache:'no-store',headers,signal:reading.signal});
+        return next.ok?{scope:info.appSessionScope,value:await next.json()}:null;
+      }).catch(()=>null).finally(()=>{
+        // Failed speculative reads are retried by the normal sync request.
+        globalThis.removeEventListener('pipi-cache-cleared',invalidate);
+      });
+      cache.takeStartupSync=async(scope,signal)=>{
+        const pending=firstPage;firstPage=null;
+        if(!pending)return null;
+        const abort=()=>reading.abort();
+        if(signal?.aborted||Date.now()>=expiresAt)abort();
+        signal?.addEventListener('abort',abort,{once:true});
+        try{
+          const result=await pending;
+          return result&&!reading.signal.aborted&&Date.now()<expiresAt&&result.scope===scope&&stamp===cache.ticket()?result.value:null;
+        }finally{clearTimeout(timeout);signal?.removeEventListener('abort',abort);}
+      };
+    }
+  }
+})();

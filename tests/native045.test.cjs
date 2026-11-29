@@ -119,16 +119,16 @@ test('native045 chat backgrounds retain partial edits, clear explicitly and surv
   ok(await f.action('role.save',{id,chatBackground:PNG}));ok(await f.action('role.save',{id,remark:'背景仍保留'}));const reference=(await f.state()).roles[0].chatBackground;await f.checkMedia(reference,PNG);
   const before=await f.state();for(const chatBackground of [null,{},123,'https://example.invalid/picture.png','data:image/svg+xml;base64,PHN2Zy8+','data:image/png;base64,AQID']){rejected(await f.action('role.save',{id,chatBackground}));assert.deepEqual(await f.state(),before);}
   const backup=await f.backup();ok(await f.action('role.save',{id,chatBackground:''}));assert.equal((await f.state()).roles[0].chatBackground,'');
-  ok(await f.request('/api/restore',{backup,confirm:true}));await f.restart();assert.equal((await f.state()).roles[0].chatBackground,reference);await f.checkMedia(reference,PNG);
-  const bad=structuredClone(backup);bad.state.roles[0].chatBackground='https://example.invalid/';const current=await f.state();rejected(await f.request('/api/restore',{backup:bad,confirm:true}));assert.deepEqual(await f.state(),current);
-  const legacy=structuredClone(backup);for(const role of legacy.state.roles)delete role.chatBackground;ok(await f.request('/api/restore',{backup:legacy,confirm:true}));assert.equal((await f.state()).roles[0].chatBackground,'');
+  ok(await f.restore(backup));await f.restart();assert.equal((await f.state()).roles[0].chatBackground,reference);await f.checkMedia(reference,PNG);
+  const bad=structuredClone(backup);bad.state.roles[0].chatBackground='https://example.invalid/';const current=await f.state();rejected(await f.restore(bad));assert.deepEqual(await f.state(),current);
+  const legacy=structuredClone(backup);for(const role of legacy.state.roles)delete role.chatBackground;ok(await f.restore(legacy));assert.equal((await f.state()).roles[0].chatBackground,'');
   const local=sampleState();assert.equal(S.publicState(local).roles[0].chatBackground,'');assert.equal(local.roles[0].chatBackground,undefined);
 });
 
 test('native045 accepts exactly 100 selected records and rejects the next count',async t=>{
   const f=await fixture(t),backup=await f.backup(),[source,target]=backup.state.roles;
   backup.state.messages=Array.from({length:100},(_,i)=>({id:randomUUID(),roleId:source.id,sender:'user',type:'text',content:'第'+i+'条',createdAt:Date.now(),status:'sent'}));
-  ok(await f.request('/api/restore',{backup,confirm:true}));const ids=backup.state.messages.map(m=>m.id);
+  ok(await f.restore(backup));const ids=backup.state.messages.map(m=>m.id);
   const forwarded=ok(await f.action('message.forward',{ids,targetRoleId:target.id})).state;assert.equal(forwarded.messages.length,200);assert.deepEqual(forwarded.messages.slice(100).map(m=>m.content),backup.state.messages.map(m=>m.content));
   const deleted=ok(await f.action('message.deleteMany',{roleId:source.id,ids})).state;assert.equal(deleted.messages.length,100);assert.ok(deleted.messages.every(m=>m.roleId===target.id));
 });

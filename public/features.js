@@ -8,6 +8,7 @@
   const crops = { carrot: { name: '胡萝卜', emoji: '🥕' }, tomato: { name: '番茄', emoji: '🍅' } };
   const P = () => window.Pipi;
   const state = () => P().getState() || {};
+  const transactionById=id=>window.PipiStateSync?.index?window.PipiStateSync.index(state()).transactionsById.get(id):state().wallet?.transactions?.find(item=>item.id===id);
   const esc = value => P().esc(value == null ? '' : String(value));
   const icon = name => (P().icons && P().icons[name]) || '';
   // Original pencil mark for the custom ledger's writing action.
@@ -77,8 +78,8 @@
     await P().act(type, payload);
     P().refresh();
   }
-  function confirmDelete(title, description, action) {
-    if (P().confirmDialog) return P().confirmDialog(title, description, action, '删除');
+  function confirmDelete(title, description, action, options = {}) {
+    if (P().confirmDialog) return P().confirmDialog(title, description, action, '删除', options);
     P().openModal(title, `<p class="feature-modal-copy">${esc(description)}</p>`, async () => { await action(); P().closeModal(); }, '确认删除');
   }
   async function fileData(file){return P().uploadImage(file);}
@@ -87,6 +88,7 @@
   // MHMomentProfileView.m and MHMomentCommentToolView.m, master 52e0aad5.
   // Reference photographs, avatars and fonts are not bundled.
   const momentImages = item => (item.images || (item.image ? [item.image] : [])).filter(safeImage);
+  const thumbnail=source=>P().imageThumbnail?.(source)||source;
   const momentNotices = () => (state().momentNotifications || []).filter(item => { const permissions = person(item.actorId).permissions || {}; return !permissions.blocked && !permissions.onlyChat && !permissions.hideTheirMoments; });
   function visibleMoment(item, viewer = 'me') {
     if (viewer === 'me') {
@@ -102,14 +104,14 @@
       return `<div class="feature-page moment-media-album moment-status-album">${current ? `<button class="moment-status-current" id="moment-current-status" data-action="open-status"><strong>当前状态</strong><span>${esc(current.description || '查看我的状态')}</span>${icon('chevron')}</button>` : ''}${history.length ? `<button class="moment-status-current" id="moment-status-history" data-action="status-history"><strong>历史状态</strong><span>${history.length}条</span>${icon('chevron')}</button>` : !current ? `<div class="moment-album-empty"><p>暂无状态</p><button type="button" id="moment-set-status" data-action="open-status">设个状态 ${icon('chevron')}</button></div>` : ''}</div>`;
     }
     const photos = [...(state().moments || [])].filter(item => item.authorId === 'me').sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).flatMap(item => momentImages(item).map((image, index) => ({ item, image, index })));
-    return `<div class="feature-page moment-media-album">${photos.length ? `<div class="moment-media-grid">${photos.map(({ item, image, index }) => `<button type="button" data-album-photo="${esc(item.id)}" data-album-index="${index}" aria-label="查看${esc(dateText(item.createdAt))}的第${index + 1}张照片"><img src="${esc(image)}" alt="我的朋友圈照片" loading="lazy"></button>`).join('')}</div><button type="button" class="moment-album-link" id="moment-album-timeline">前往朋友圈 ${icon('chevron')}</button>` : '<div class="moment-album-empty"><p>暂无视频和图片</p><button type="button" id="moment-album-timeline">前往朋友圈 ' + icon('chevron') + '</button></div>'}</div>`;
+    return `<div class="feature-page moment-media-album">${photos.length ? `<div class="moment-media-grid">${photos.map(({ item, image, index }) => `<button type="button" data-album-photo="${esc(item.id)}" data-album-index="${index}" aria-label="查看${esc(dateText(item.createdAt))}的第${index + 1}张照片"><img src="${esc(thumbnail(image))}" data-image-original="${esc(image)}" alt="我的朋友圈照片" loading="lazy" decoding="async"></button>`).join('')}</div><button type="button" class="moment-album-link" id="moment-album-timeline">前往朋友圈 ${icon('chevron')}</button>` : '<div class="moment-album-empty"><p>暂无视频和图片</p><button type="button" id="moment-album-timeline">前往朋友圈 ' + icon('chevron') + '</button></div>'}</div>`;
   }
   function bindMomentAlbum() {
     const title = document.querySelector('.topbar h2');
     title.innerHTML = `<span class="moment-album-tabs" role="tablist" aria-label="我的朋友圈"><button type="button" role="tab" data-album-tab="photos" aria-selected="${ui.albumTab === 'photos'}">朋友圈相册</button><button type="button" role="tab" data-album-tab="status" aria-selected="${ui.albumTab === 'status'}">状态</button></span>`;
     title.classList.add('moment-album-title');
     on('[data-album-tab]', 'click', event => { ui.albumTab = event.currentTarget.dataset.albumTab; P().refresh({resetScroll:true}); });
-    on('#moment-album-timeline', 'click', () => P().showView('moments', { roleId: 'me' }));
+    on('#moment-album-timeline', 'click', () => P().replaceView('moments', { roleId: 'me' }));
     on('[data-album-photo]', 'click', event => {
       const item = state().moments.find(entry => entry.id === event.currentTarget.dataset.albumPhoto), images = momentImages(item), index = Number(event.currentTarget.dataset.albumIndex);
       P().openPhoto(images[index], '我的朋友圈照片', { images, index });
@@ -124,7 +126,7 @@
     const groups = new Map(), todayKey = today();
     groups.set(todayKey, []);
     list.forEach(item => { const date = new Date(item.createdAt), key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(item); });
-    return `<div class="moment-own-timeline">${[...groups].map(([key, items]) => `<section class="moment-timeline-day"><time>${key === todayKey ? '<strong>今天</strong>' : `<strong>${Number(key.slice(8))}</strong><span>${Number(key.slice(5, 7))}月${key.slice(0, 4) === todayKey.slice(0, 4) ? '' : ` ${key.slice(0, 4)}`}</span>`}</time><div class="moment-timeline-items">${key === todayKey ? `<div class="moment-publish-tiles"><button type="button" id="moment-publish-public">${nativeIcon('camera-filled')}<span>发表</span></button><button type="button" id="moment-publish-private">${momentPrivatePublishIcon}<span>私密发表</span></button></div>${list.length ? '' : '<p class="moment-timeline-empty">发一条朋友圈<br>开始记录你的生活</p>'}` : ''}${items.map(item => { const images = momentImages(item); return `<button type="button" class="moment-timeline-entry" data-album-moment="${esc(item.id)}">${images.length ? `<span class="moment-timeline-photo"><img src="${esc(images[0])}" alt="朋友圈照片" loading="lazy">${images.length > 1 ? `<small>共${images.length}张</small>` : ''}</span>` : ''}<span>${esc(item.content || '[图片]')}${Array.isArray(item.visibility) && !item.visibility.length ? `<small class="moment-timeline-private">${momentPrivacyIcon('self')}私密</small>` : ''}</span></button>`; }).join('')}</div></section>`).join('')}</div>`;
+    return `<div class="moment-own-timeline">${[...groups].map(([key, items]) => `<section class="moment-timeline-day"><time>${key === todayKey ? '<strong>今天</strong>' : `<strong>${Number(key.slice(8))}</strong><span>${Number(key.slice(5, 7))}月${key.slice(0, 4) === todayKey.slice(0, 4) ? '' : ` ${key.slice(0, 4)}`}</span>`}</time><div class="moment-timeline-items">${key === todayKey ? `<div class="moment-publish-tiles"><button type="button" id="moment-publish-public">${nativeIcon('camera-filled')}<span>发表</span></button><button type="button" id="moment-publish-private">${momentPrivatePublishIcon}<span>私密发表</span></button></div>${list.length ? '' : '<p class="moment-timeline-empty">发一条朋友圈<br>开始记录你的生活</p>'}` : ''}${items.map(item => { const images = momentImages(item); return `<button type="button" class="moment-timeline-entry" data-album-moment="${esc(item.id)}">${images.length ? `<span class="moment-timeline-photo"><img src="${esc(thumbnail(images[0]))}" data-image-original="${esc(images[0])}" alt="朋友圈照片" loading="lazy" decoding="async">${images.length > 1 ? `<small>共${images.length}张</small>` : ''}</span>` : ''}<span>${esc(item.content || '[图片]')}${Array.isArray(item.visibility) && !item.visibility.length ? `<small class="moment-timeline-private">${momentPrivacyIcon('self')}私密</small>` : ''}</span></button>`; }).join('')}</div></section>`).join('')}</div>`;
   }
   function searchOwnMoments() {
     const own = [...(state().moments || [])].filter(item => item.authorId === 'me').sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
@@ -138,14 +140,20 @@
     on('#moment-own-query', 'input', event => draw(event.currentTarget.value), form); draw('');
   }
   const syncMomentRole=()=>{if(ui.momentRole!=='all'&&!roles().some(role=>role.id===ui.momentRole))ui.momentRole='all';};
+  function momentList(arg){
+    const friend=arg?.roleId&&roles().find(role=>role.id===arg.roleId),ownAlbum=arg?.roleId==='me';
+    return [...(state().moments||[])].sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt)).filter(item=>visibleMoment(item,friend||ownAlbum||ui.momentRole==='all'?'me':ui.momentRole)).filter(item=>ownAlbum?item.authorId==='me':friend?item.authorId===friend.id:true);
+  }
+  const momentCardFrames=new WeakMap();
+  const momentCardFrame=item=>{const author=person(item.authorId);return JSON.stringify([item.id,item.authorId,item.content,item.images,item.image,item.location,item.mentions,item.visibility,item.createdAt,author.name,author.remark,author.avatar]);};
+  const momentPageFrame=(arg,list)=>JSON.stringify([arg?.roleId,ui.momentRole,state().profile.name,state().profile.avatar,state().profile.cover,roles().map(role=>[role.id,role.name,role.remark,role.avatar,role.cover,role.permissions]),list.map(momentCardFrame)]);
   function renderMoments(arg) {
     syncMomentRole();
     ui.momentArg = arg;
     const friend = arg?.roleId && roles().find(role => role.id === arg.roleId);
     const ownAlbum = arg?.roleId === 'me';
     const profile = friend || state().profile || {};
-    const all = [...(state().moments || [])].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-    const list = all.filter(item => visibleMoment(item, friend || ownAlbum || ui.momentRole === 'all' ? 'me' : ui.momentRole)).filter(item => ownAlbum ? item.authorId === 'me' : friend ? item.authorId === friend.id : true);
+    const list=momentList(arg);ui.momentFrame=momentPageFrame(arg,list);
     const cover = safeImage(profile.cover);
     const coverImage = cover ? `<img src="${esc(cover)}" alt="${esc(friend ? label(friend.id) : '我')}的朋友圈封面">` : '';
     const unread = !friend && !ownAlbum ? momentNotices().filter(item => !item.read) : [];
@@ -160,7 +168,33 @@
     const privacyLabel = {some:'部分角色可见',self:'私密',exclude:'不给谁看'}[privacyMode];
     const privacy = item.authorId === 'me' && privacyLabel ? `<span class="moment-privacy" aria-label="${privacyLabel}" title="${privacyLabel}">${privacyMode === 'some' ? nativeIcon('people-outlined') : momentPrivacyIcon(privacyMode)}</span>` : '';
     const photos = momentImages(item);
-    return `<article class="moment-card" data-moment-id="${esc(item.id)}">${avatar(item.authorId, 44)}<div class="moment-main"><strong class="moment-author">${esc(label(item.authorId))}</strong><p class="moment-content${long ? ' is-collapsed' : ''}">${esc(item.content)}</p>${long ? '<button class="moment-expand" aria-expanded="false">全文</button>' : ''}${photos.length ? `<div class="moment-photo-grid${photos.length === 1 ? ' single-photo' : ''}${photos.length === 4 ? ' four-photos' : ''}">${photos.map((image, index) => `<button class="moment-photo-btn" data-photo="${esc(item.id)}" data-photo-index="${index}" aria-label="查看朋友圈第${index + 1}张图片"><img class="moment-photo" src="${esc(image)}" alt="朋友圈配图${index + 1}" loading="lazy"></button>`).join('')}</div>` : ''}${item.location ? `<p class="moment-location-label">${esc(item.location)}</p>` : ''}${item.authorId === 'me' && item.mentions?.length ? `<p class="moment-mentions-label">提醒了 ${item.mentions.map(id => esc(label(id))).join('、')}</p>` : ''}<div class="moment-meta"><span class="moment-time">${esc(momentTime(item.createdAt))}${privacy}</span>${item.authorId === 'me' ? `<button class="moment-delete" data-delete-moment="${esc(item.id)}" aria-label="删除动态">删除</button>` : ''}<details class="moment-actions"><summary aria-label="赞或评论">${nativeIcon('more-filled')}</summary><div class="moment-action-menu"><button data-like="${esc(item.id)}" aria-pressed="${liked}" aria-label="${liked ? '取消赞' : '赞'}">${nativeIcon('like-outlined')}<span>${liked ? '取消' : '赞'}</span></button><button data-comment="${esc(item.id)}" aria-label="评论">${nativeIcon('comment-outlined')}<span>评论</span></button></div></details></div>${likes.length || comments.length ? `<div class="moment-reactions">${likes.length ? `<div class="moment-likes">${nativeIcon('like-outlined')}<span>${likes.map(id => esc(label(id))).join('、')}</span></div>` : ''}${comments.length ? `<div class="moment-comments">${comments.map(comment => `<button class="moment-comment" data-comment="${esc(item.id)}" data-reply-to="${esc(comment.id)}" data-comment-author="${esc(comment.authorId)}" aria-label="回复${esc(label(comment.authorId))}"><strong>${esc(label(comment.authorId))}</strong>${comment.replyToAuthorId ? `回复<strong>${esc(label(comment.replyToAuthorId))}</strong>` : ''}：${esc(comment.content)}</button>`).join('')}</div>` : ''}</div>` : ''}</div></article>`;
+    return `<article class="moment-card" data-moment-id="${esc(item.id)}">${avatar(item.authorId, 44)}<div class="moment-main"><strong class="moment-author">${esc(label(item.authorId))}</strong><p class="moment-content${long ? ' is-collapsed' : ''}">${esc(item.content)}</p>${long ? '<button class="moment-expand" aria-expanded="false">全文</button>' : ''}${photos.length ? `<div class="moment-photo-grid${photos.length === 1 ? ' single-photo' : ''}${photos.length === 4 ? ' four-photos' : ''}">${photos.map((image, index) => `<button class="moment-photo-btn" data-photo="${esc(item.id)}" data-photo-index="${index}" aria-label="查看朋友圈第${index + 1}张图片"><img class="moment-photo" src="${esc(thumbnail(image))}" data-image-original="${esc(image)}" alt="朋友圈配图${index + 1}" loading="lazy" decoding="async"></button>`).join('')}</div>` : ''}${item.location ? `<p class="moment-location-label">${esc(item.location)}</p>` : ''}${item.authorId === 'me' && item.mentions?.length ? `<p class="moment-mentions-label">提醒了 ${item.mentions.map(id => esc(label(id))).join('、')}</p>` : ''}<div class="moment-meta"><span class="moment-time">${esc(momentTime(item.createdAt))}${privacy}</span>${item.authorId === 'me' ? `<button class="moment-delete" data-delete-moment="${esc(item.id)}" aria-label="删除动态">删除</button>` : ''}<details class="moment-actions"><summary aria-label="赞或评论">${nativeIcon('more-filled')}</summary><div class="moment-action-menu"><button data-like="${esc(item.id)}" aria-pressed="${liked}" aria-label="${liked ? '取消赞' : '赞'}">${nativeIcon('like-outlined')}<span>${liked ? '取消' : '赞'}</span></button><button data-comment="${esc(item.id)}" aria-label="评论">${nativeIcon('comment-outlined')}<span>评论</span></button></div></details></div>${renderMomentReactions(item)}</div></article>`;
+  }
+  function renderMomentReactions(item){
+    const likes=item.likes||[],comments=item.comments||[];
+    return likes.length||comments.length?`<div class="moment-reactions">${likes.length?`<div class="moment-likes">${nativeIcon('like-outlined')}<span>${likes.map(id=>esc(label(id))).join('、')}</span></div>`:''}${comments.length?`<div class="moment-comments">${comments.map(comment=>`<button class="moment-comment" data-comment="${esc(item.id)}" data-reply-to="${esc(comment.id)}" data-comment-author="${esc(comment.authorId)}" aria-label="回复${esc(label(comment.authorId))}"><strong>${esc(label(comment.authorId))}</strong>${comment.replyToAuthorId?`回复<strong>${esc(label(comment.replyToAuthorId))}</strong>`:''}：${esc(comment.content)}</button>`).join('')}</div>`:''}</div>`:'';
+  }
+  function patchMomentReactions(card,item){
+    const existing=card.querySelector('.moment-reactions'),html=renderMomentReactions(item);
+    if(existing?.outerHTML!==html){
+      if(!html)existing?.remove();
+      else{const template=document.createElement('template');template.innerHTML=html;const fresh=template.content.firstElementChild;if(existing)existing.replaceWith(fresh);else card.querySelector('.moment-main').append(fresh);bindMomentComments(fresh);}
+    }
+    const button=card.querySelector('[data-like]'),liked=(item.likes||[]).includes('me');
+    if(button.getAttribute('aria-pressed')!==String(liked)){button.setAttribute('aria-pressed',String(liked));button.setAttribute('aria-label',liked?'取消赞':'赞');button.querySelector('span:last-child').textContent=liked?'取消':'赞';}
+    const time=card.querySelector('.moment-time').firstChild,label=momentTime(item.createdAt);if(time.nodeValue!==label)time.nodeValue=label;
+  }
+  function patchMoments(root,arg){
+    if(!root||arg?.roleId==='me')return false;
+    syncMomentRole();const list=momentList(arg);if(ui.momentFrame!==momentPageFrame(arg,list))return false;
+    const byId=new Map(list.map(item=>[item.id,item]));for(const card of root.querySelectorAll('[data-moment-id]'))patchMomentReactions(card,byId.get(card.dataset.momentId));
+    const notices=!arg?.roleId?momentNotices().filter(item=>!item.read):[],old=root.querySelector('.moment-unread-wrap');
+    if(!notices.length)old?.remove();
+    else if(!old||old.querySelector('.moment-unread-pill > span:not(.avatar)').textContent!==notices.length+' 条新消息'||old.dataset.actor!==notices[0].actorId){
+      const template=document.createElement('template');template.innerHTML=`<div class="moment-unread-wrap" data-actor="${esc(notices[0].actorId)}"><button type="button" class="moment-unread-pill" id="moment-unread-pill">${avatar(notices[0].actorId,28)}<span>${notices.length} 条新消息</span>${icon('chevron')}</button></div>`;
+      const fresh=template.content.firstElementChild;if(old)old.replaceWith(fresh);else root.querySelector('.moment-list').before(fresh);fresh.querySelector('button').onclick=momentNotifications;
+    }
+    return true;
   }
 
   function openMomentCamera() {
@@ -309,7 +343,7 @@
     const form = document.querySelector('#overlay > .page-editor .modal-form');
     form.parentElement.classList.add('moment-compose-page');
     const drawImages = () => {
-      form.querySelector('#moment-photo-items').innerHTML = images.map((image, index) => `<div class="compose-photo-item"><button type="button" data-preview-image="${index}" aria-label="预览第${index + 1}张照片"><img src="${esc(image)}" alt="待发布照片${index + 1}"></button><button type="button" data-remove-image="${index}" class="compose-photo-remove" aria-label="移除第${index + 1}张照片">×</button><div class="compose-photo-order"><button type="button" data-move-image="${index}" data-step="-1"${index ? '' : ' disabled'} aria-label="第${index + 1}张照片前移">‹</button><span>${index + 1}</span><button type="button" data-move-image="${index}" data-step="1"${index === images.length - 1 ? ' disabled' : ''} aria-label="第${index + 1}张照片后移">›</button></div></div>`).join('');
+      form.querySelector('#moment-photo-items').innerHTML = images.map((image, index) => `<div class="compose-photo-item"><button type="button" data-preview-image="${index}" aria-label="预览第${index + 1}张照片"><img src="${esc(image)}" alt="待发布照片${index + 1}"></button><button type="button" data-remove-image="${index}" class="compose-photo-remove" aria-label="移除第${index + 1}张照片">${icon('close')}</button><div class="compose-photo-order"><button type="button" data-move-image="${index}" data-step="-1"${index ? '' : ' disabled'} aria-label="第${index + 1}张照片前移">${icon('back')}</button><span>${index + 1}</span><button type="button" data-move-image="${index}" data-step="1"${index === images.length - 1 ? ' disabled' : ''} aria-label="第${index + 1}张照片后移">${icon('chevron')}</button></div></div>`).join('');
       form.querySelector('.moment-add-photo').hidden = images.length === 9;
       on('[data-preview-image]', 'click', e => { const index = Number(e.currentTarget.dataset.previewImage); P().openPhoto(images[index], '待发布照片', { images, index }); }, form);
       on('[data-remove-image]', 'click', e => { images.splice(Number(e.currentTarget.dataset.removeImage), 1); drawImages(); }, form);
@@ -428,6 +462,7 @@
     const detail = document.querySelector('.moment-detail');
     if (!detail || detail.dataset.detailMoment !== id) return;
     const item = state().moments.find(entry => entry.id === id);
+    const card=detail.querySelector('.moment-card');if(item&&card&&momentCardFrames.get(card)===momentCardFrame(item)){patchMomentReactions(card,item);return;}
     const expanded = captureMomentExpansion(detail);
     detail.innerHTML = item ? renderMomentCard(item) : '<p class="feature-empty">这条朋友圈已删除</p>';
     restoreMomentExpansion(detail, expanded);
@@ -449,33 +484,45 @@
     const area = document.querySelector('#overlay > .page-editor .moment-detail') || document.querySelector('#view .moments-page');
     const target = [...(area?.querySelectorAll('[data-moment-id]') || [])].find(el => el.dataset.momentId === id);
     const returnFocus = reply ? [...(target?.querySelectorAll('[data-reply-to]') || [])].find(el => el.dataset.replyTo === reply.id) : target?.querySelector('.moment-actions summary');
+    const shell = document.querySelector('.phone-shell');
     const bar = document.createElement('form');
     bar.className = 'moment-comment-bar';
+    if (shell) bar.classList.add('in-phone-shell');
     bar.setAttribute('aria-label', reply ? `回复${label(reply.authorId)}` : '评论');
     bar.innerHTML = `<textarea name="content" rows="1" maxlength="1000" enterkeyhint="send" placeholder="${esc(reply ? `回复${label(reply.authorId)}：` : '评论')}" aria-label="评论内容" required></textarea><button type="submit" disabled>发送</button>`;
-    (document.querySelector('.phone-shell') || document.body).appendChild(bar);
+    (shell || document.body).appendChild(bar);
+    area?.classList.add('has-comment-bar');
     const input = bar.querySelector('textarea'), send = bar.querySelector('button');
     const controller = new AbortController(), signal = controller.signal;
     const position = () => {
       if (!area?.isConnected) return closeComment();
-      const rect = area.getBoundingClientRect(), viewport = window.visualViewport;
-      const shell = document.querySelector('.phone-shell'), shellRect = shell?.getBoundingClientRect();
-      const shellStyle = shell && getComputedStyle(shell);
+      const viewport = window.visualViewport;
+      const rootEl = document.documentElement;
+      const shellEl = document.querySelector('.phone-shell'), shellRect = shellEl?.getBoundingClientRect();
+      const shellStyle = shellEl && getComputedStyle(shellEl);
       for (const name of ['--safe-bottom', '--safe-left', '--safe-right']) {
         const value = shellStyle?.getPropertyValue(name).trim();
         if (value) bar.style.setProperty(name, value);
       }
-      bar.style.left = `${Math.max(0, rect.left)}px`;
-      bar.style.width = `${Math.min(rect.width, window.innerWidth)}px`;
-      bar.style.bottom = `${Math.max(0, shellRect ? window.innerHeight - shellRect.bottom : 0, window.innerHeight - (viewport ? viewport.height + viewport.offsetTop : window.innerHeight))}px`;
-      bar.classList.toggle('keyboard-open', Boolean(viewport && window.innerHeight - viewport.height > 120));
+      const androidImeOpen = rootEl.dataset.pipiKeyboardOpen === 'true';
+      const viewportReduced = Boolean(viewport && window.innerHeight - viewport.height * (viewport.scale || 1) > 120);
+      if (!shellEl || bar.parentElement !== shellEl) {
+        const rect = area.getBoundingClientRect();
+        bar.style.left = `${Math.max(0, rect.left)}px`;
+        bar.style.width = `${Math.min(rect.width, window.innerWidth)}px`;
+        const maxBottom = Math.max(0, window.innerHeight - 120);
+        const offset = Math.max(0, shellRect ? window.innerHeight - shellRect.bottom : 0, viewport ? window.innerHeight - (viewport.height + viewport.offsetTop) : 0);
+        bar.style.bottom = `${Math.min(maxBottom, offset)}px`;
+      }
+      bar.classList.toggle('keyboard-open', androidImeOpen || viewportReduced);
     };
-    closeComment = () => { controller.abort(); bar.remove(); closeComment = () => {}; Promise.resolve().then(()=>P().flushPendingRender?.()); };
+    closeComment = () => { controller.abort(); area?.classList.remove('has-comment-bar'); bar.remove(); closeComment = () => {}; Promise.resolve().then(()=>P().flushPendingRender?.()); };
     window.visualViewport?.addEventListener('resize', position, { signal });
     window.visualViewport?.addEventListener('scroll', position, { signal });
     window.addEventListener('resize', position, { signal });
     window.addEventListener('pipi:phone-frame', position, { signal });
-    document.addEventListener('pointerdown', event => { if (!bar.contains(event.target) && !event.target.closest('[data-comment]')) closeComment(); }, { signal });
+    window.addEventListener('pipi:android-insets', position, { signal });
+    document.addEventListener('click', event => { if (!bar.contains(event.target) && !event.target.closest('[data-comment]')) closeComment(); }, { signal });
     input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = `${Math.min(100, input.scrollHeight)}px`; send.disabled = !input.value.trim(); }, { signal });
     bar.addEventListener('keydown', event => {
       if (event.key === 'Escape') {
@@ -503,7 +550,7 @@
       });
     }, { signal });
     position(); input.focus();
-    if (target) setTimeout(() => { if (bar.isConnected) target.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 180);
+    if (target) setTimeout(() => { if (bar.isConnected) target.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 180);
   }
   let momentHandlers;
   function bindMoments() {
@@ -539,7 +586,7 @@
       on('#moment-own-more', 'click', () => P().actionSheet('', [
         { label: '更换朋友圈封面', run: () => previewCover('me', true) },
         { label: '消息', run: momentNotifications },
-        { label: '朋友圈相册', run: () => { ui.albumTab = 'photos'; P().showView('moment-album'); } }
+        { label: '朋友圈相册', run: () => { ui.albumTab = 'photos';const view=document.getElementById('view');if(view.dataset.route==='moments'&&ui.momentArg?.roleId==='me')P().replaceView('moment-album');else P().showView('moment-album'); } }
       ]));
       on('#moment-publish-public', 'click', () => composeMoment({ visibility: 'all' }));
       on('#moment-publish-private', 'click', () => composeMoment({ visibility: 'self' }));
@@ -576,8 +623,10 @@
     });
   }
   function bindMomentCards(root) {
+    P().bindImageThumbnails?.(root);P().optimizeListRows?.(root);
     root.querySelectorAll('.moment-card').forEach(card => {
       const item = state().moments.find(entry => entry.id === card.dataset.momentId);
+      momentCardFrames.set(card,momentCardFrame(item));
       [card.querySelector(':scope > .avatar'), card.querySelector('.moment-author')].forEach(node => {
         node.tabIndex = 0; node.setAttribute('role', 'link'); node.setAttribute('aria-label', `查看${label(item.authorId)}的资料`);
         let timer, start, suppress = false;
@@ -595,16 +644,19 @@
     on('.moment-expand', 'click', e => setMomentExpanded(e.currentTarget, e.currentTarget.getAttribute('aria-expanded') !== 'true'), root);
     on('.moment-actions', 'toggle', e => { if (e.currentTarget.open) document.querySelectorAll('.moment-actions[open]').forEach(menu => { if (menu !== e.currentTarget) menu.open = false; }); }, root);
     on('[data-like]', 'click', e => run(async () => { const button = e.currentTarget, id = button.dataset.like; button.disabled = true; button.closest('details').open = false; try { await mutation('moment.like', { id }); refreshMomentDetail(id); } finally { button.disabled = false; } }), root);
+    bindMomentComments(root);
+    on('[data-delete-moment]', 'click', e => { const id = e.currentTarget.dataset.deleteMoment; confirmDelete('删除朋友圈', '删除这条朋友圈？', () => mutation('moment.delete', { id })); }, root);
+    on('[data-photo]', 'click', e => { const item = state().moments.find(m => m.id === e.currentTarget.dataset.photo), images = momentImages(item), index = Number(e.currentTarget.dataset.photoIndex); P().openPhoto(images[index], '朋友圈照片', { images, index }); }, root);
+  }
+  function bindMomentComments(root){
     on('[data-comment]', 'click', e => {
       const button = e.currentTarget; button.closest('details')?.removeAttribute('open');
       if (button.dataset.commentAuthor === 'me') return P().actionSheet('', [
         { label: '回复', run: () => commentMoment(button.dataset.comment, button.dataset.replyTo) },
-        { label: '删除', danger: true, run: () => confirmDelete('删除评论', '删除这条评论？', async isCurrent => { await mutation('moment.comment.delete', { id: button.dataset.comment, commentId: button.dataset.replyTo }); if(isCurrent())P().closeModal();refreshMomentDetail(button.dataset.comment); }) }
+        { label: '删除', danger: true, run: () => confirmDelete('删除评论', '删除这条评论？', async () => { await mutation('moment.comment.delete', { id: button.dataset.comment, commentId: button.dataset.replyTo });refreshMomentDetail(button.dataset.comment); },{keepParent:true}) }
       ]);
       commentMoment(button.dataset.comment, button.dataset.replyTo);
     }, root);
-    on('[data-delete-moment]', 'click', e => { const id = e.currentTarget.dataset.deleteMoment; confirmDelete('删除朋友圈', '删除这条朋友圈？', () => mutation('moment.delete', { id })); }, root);
-    on('[data-photo]', 'click', e => { const item = state().moments.find(m => m.id === e.currentTarget.dataset.photo), images = momentImages(item), index = Number(e.currentTarget.dataset.photoIndex); P().openPhoto(images[index], '朋友圈照片', { images, index }); }, root);
   }
 
   function ledgerRows() {
@@ -696,18 +748,21 @@
   // Wallet pages live in the overlay, which a newer state does not repaint; follow their own data.
   let walletWatch;
   function watchWallet(root, signature, repaint) {
-    clearInterval(walletWatch);
-    let seen = state(), last = signature();
-    const timer = walletWatch = setInterval(() => {
-      if (!root?.isConnected) return clearInterval(timer);
+    walletWatch?.();
+    let last = signature();
+    const update=()=>{
+      if (!root.isConnected) return stop();
       if(root.closest('[inert]'))return;
-      if (state() === seen) return;
-      seen = state();
       const next = signature();
       if (next !== last) { last = next; repaint(); }
-    }, 1000);
+    };
+    const unsubscribe=P().onStateChange(update),observer=new MutationObserver(update);
+    const stop=()=>{unsubscribe();observer.disconnect();if(walletWatch===stop)walletWatch=null;};
+    walletWatch=stop;
+    observer.observe(document.getElementById('overlay'),{childList:true,subtree:true,attributes:true,attributeFilter:['inert']});
+    return stop;
   }
-  const watchPayment = (id, back, options) => watchWallet(document.querySelector('#overlay > .page-editor .wallet-transaction-detail'), () => JSON.stringify(state().wallet?.transactions?.find(entry => entry.id === id)), () => walletTransaction(id, back, options));
+  const watchPayment = (id, back, options) => watchWallet(document.querySelector('#overlay > .page-editor .wallet-transaction-detail'), () => JSON.stringify(transactionById(id)), () => walletTransaction(id, back, options));
   function walletBalance() {
     detailPage('零钱', `<div class="wallet-page wallet-balance-page"><button type="button" id="wallet-details" class="wallet-detail-link">零钱明细</button><div class="wallet-balance-card"><div class="wallet-coin">${nativeIcon('coin-filled')}</div><h2>我的零钱</h2><p class="wallet-balance${money(state().wallet?.balanceCents).length > 10 ? ' wallet-large-amount' : ''}"><span>¥</span>${money(state().wallet?.balanceCents)}</p><p class="wallet-balance-caption">虚拟余额</p><div class="wallet-actions"><button type="button" id="wallet-transfer">转账</button><button type="button" id="wallet-redpacket">发红包</button></div></div><div class="wallet-footer"><span>用于与好友互动 · 不涉及真实资金</span></div></div>`, undefined, 'wallet-overlay-page', 'wallet-flush-body', 'wallet-balance-modal');
     detailHeaderAction('#wallet-details');
@@ -734,14 +789,16 @@
       return `${heading}<button type="button" class="wallet-transaction" data-wallet-transaction="${esc(item.id)}" data-payment-status="${refund?'refund':esc(status)}"><span class="wallet-transaction-icon ${!refund&&item.type === 'redpacket' ? 'redpacket' : ''}">${nativeIcon(!refund&&item.type === 'redpacket' ? 'pay-reward-outlined' : 'transfer2-outlined')}</span><div><strong>${title}${esc(walletRoleLabel(item))}</strong><small>${esc(dateText(at))}<span class="wallet-bill-status">${refund?'已退回零钱':statusText}</span></small></div><strong class="${refund||item.direction==='in'&&status==='received'?'income':''}"${!refund&&status!=='received'?' style="color:var(--muted)"':''}>${amount}</strong></button>`;
     }).join('') : empty('', '暂无零钱明细', '');
   }
-  function walletBills(back) {
+  async function walletBills(back) {
+    if(window.PipiStateSync?.needsMetadata?.()&&!P().isReadOnly?.()&&!await P().ensureMetadata())return;
     detailPage('零钱明细', `<div class="wallet-bills-page"><div class="wallet-transactions">${walletBillRows()}</div><div class="feature-bottom-note">仅记录虚拟钱包收支</div></div>`, back, 'wallet-overlay-page', 'wallet-flush-body', 'wallet-bills-modal');
     const list = document.querySelector('#overlay > .page-editor .wallet-transactions'), bind = () => on('[data-wallet-transaction]', 'click', event => walletTransaction(event.currentTarget.dataset.walletTransaction, () => walletBills(back)), list);
     bind();
     watchWallet(list, () => JSON.stringify(state().wallet?.transactions||[]), () => { list.innerHTML = walletBillRows(); bind(); });
   }
-  function walletTransaction(id, back, options = {}) {
-    const item = state().wallet?.transactions?.find(entry => entry.id === id);
+  async function walletTransaction(id, back, options = {}) {
+    let item=transactionById(id);
+    if(!item&&window.PipiStateSync?.needsMetadata?.()&&!P().isReadOnly?.()){if(!await P().ensureMetadata())return;item=transactionById(id);}
     if(!item){P().closeModal();return P().toast('这笔交易记录不存在');}
     const redpacket = item.type === 'redpacket', incoming = item.direction === 'in';
     const paymentStatus=item.status||'received',statusLabel=paymentStatus==='returned'?'已退还':paymentStatus==='pending'?(incoming?'待领取':'待对方领取'):redpacket?'已领取':incoming?'已收款':'已被接收';
@@ -754,17 +811,22 @@
         : `<div class="payment-detail-symbol" aria-hidden="true">${icon('transfer')}</div><p class="wallet-detail-status">${status}</p><p class="payment-detail-value"><span class="payment-detail-currency">¥</span><span class="wallet-detail-amount${amount.length > 9 ? ' wallet-large-amount' : ''}">${amount}</span></p>${item.note ? `<p class="wallet-detail-note">${esc(item.note)}</p>` : ''}<p class="payment-detail-recipient">${incoming ? '来自' : '转账给'}${esc(walletRoleLabel(item))}</p>`;
       const actions=incoming&&paymentStatus==='pending'?'<div class="payment-handle-actions"><button type="button" class="primary-btn weui-btn weui-btn_primary" data-payment-handle="receive">领取</button><button type="button" class="secondary-btn" data-payment-handle="return">退还</button></div>':'';
       detailPage(redpacket ? '红包详情' : '转账详情', `<div class="wallet-transaction-detail payment-message-detail ${redpacket ? 'is-redpacket-detail' : 'is-transfer-detail'}" data-payment-status="${esc(paymentStatus)}"><div class="payment-detail-summary">${summary}</div>${actions}<div class="payment-detail-record"><span>${incoming ? '收到时间' : '发送时间'}</span><time>${esc(new Date(item.createdAt).toLocaleString('zh-CN'))}</time></div><button type="button" class="payment-detail-bill" id="payment-detail-bill">查看零钱明细${icon('chevron')}</button><p class="feature-bottom-note">虚拟互动记录，不涉及真实支付</p></div>`, back, 'wallet-overlay-page', 'wallet-flush-body', 'wallet-detail-modal', redpacket ? 'redpacket-detail-modal' : 'transfer-detail-modal');
-      on('#payment-detail-bill', 'click', () => walletTransaction(id, () => walletTransaction(id, back, options)));
-      on('[data-payment-handle]','click',event=>run(async()=>{
-        const button=event.currentTarget,chat=document.querySelector('#chat-messages');
+      on('#payment-detail-bill', 'click', () => walletBills(() => walletTransaction(id, back, options)));
+      const handle=async(button,isCurrent=()=>true)=>{
+        const chat=document.querySelector('#chat-messages');
         button.disabled=true;
         try{
           await P().act('wallet.handle',{id,action:button.dataset.paymentHandle});
-          const stillOpen=button.isConnected;
-          if(stillOpen)walletTransaction(id,back,options);
+          const stillOpen=button.isConnected&&isCurrent();
+          if(stillOpen){if(button.dataset.paymentHandle==='return'){P().closeModal(false);await P().afterOverlayBack();}walletTransaction(id,back,options);}
           if(stillOpen||chat?.isConnected)P().preserveChatLayout(()=>P().refresh());
         }finally{if(button.isConnected)button.disabled=false;}
-      }));
+      };
+      on('[data-payment-handle]','click',event=>{
+        const button=event.currentTarget;
+        if(button.dataset.paymentHandle==='return')P().confirmDialog(redpacket?'退还红包？':'退还转账？','金额将退回给好友。',isCurrent=>handle(button,isCurrent),'退还',{destructive:true});
+        else return run(()=>handle(button));
+      });
       watchPayment(id,back,options);
       return;
     }
@@ -792,7 +854,7 @@
     // Youzan cover manual (2021), the accepted Android simulator and the public
     // 2025 transfer-note crop. See docs/PAYMENTS-VISUAL-REVIEW.md.
     const content = isRedpacket
-      ? `<div class="wallet-pay-page is-redpacket" aria-label="发红包给${esc(label(recipient.id))}"><div class="redpacket-form"><div class="redpacket-amount-row" data-pay-focus role="button" tabindex="0" aria-label="输入红包金额"><span>金额</span><div class="pay-amount"><b>¥</b>${amount}</div></div><div class="redpacket-blessing"><input name="note" maxlength="100" placeholder="恭喜发财，大吉大利" aria-label="红包祝福语"><button type="button" id="redpacket-emoji" aria-label="选择红包表情">${nativeIcon('sticker-outlined')}<span aria-hidden="true">＋</span></button><div class="redpacket-selected-sticker" hidden><img alt="红包表情"><button type="button" aria-label="移除红包表情">×</button></div></div><button type="button" class="redpacket-cover-row" id="redpacket-cover"><span>红包封面</span>${icon('chevron')}</button></div><div class="redpacket-total" aria-label="红包金额汇总"><span>¥</span><strong id="redpacket-total">0.00</strong></div><button type="submit" class="wallet-pay-confirm" disabled>塞钱进红包</button>${keypad}<section class="redpacket-sticker-panel" aria-label="红包表情面板" hidden><div class="redpacket-sticker-tabs" role="tablist" aria-label="红包表情分类"><button type="button" role="tab" data-packet-tab="search" aria-selected="false" aria-label="搜索表情">${icon('search')}</button><button type="button" role="tab" data-packet-tab="favorites" aria-selected="true" aria-label="收藏表情">${icon('heart')}</button><button type="button" role="tab" data-packet-tab="selfie" aria-selected="false" aria-label="自拍表情"><img src="/vendor/fake-world/selfie-expression.png" alt=""></button><button type="button" data-packet-collapse aria-label="收起表情面板">${icon('chevron')}</button></div><div class="redpacket-sticker-content"></div><input type="file" data-packet-upload multiple accept="image/*" hidden></section></div>`
+      ? `<div class="wallet-pay-page is-redpacket" aria-label="发红包给${esc(label(recipient.id))}"><div class="redpacket-form"><div class="redpacket-amount-row" data-pay-focus role="button" tabindex="0" aria-label="输入红包金额"><span>金额</span><div class="pay-amount"><b>¥</b>${amount}</div></div><div class="redpacket-blessing"><input name="note" maxlength="100" placeholder="恭喜发财，大吉大利" aria-label="红包祝福语"><button type="button" id="redpacket-emoji" aria-label="选择红包表情">${nativeIcon('sticker-outlined')}<span aria-hidden="true">＋</span></button><div class="redpacket-selected-sticker" hidden><img alt="红包表情"><button type="button" aria-label="移除红包表情">${icon('close')}</button></div></div><button type="button" class="redpacket-cover-row" id="redpacket-cover"><span>红包封面</span>${icon('chevron')}</button></div><div class="redpacket-total" aria-label="红包金额汇总"><span>¥</span><strong id="redpacket-total">0.00</strong></div><button type="submit" class="wallet-pay-confirm" disabled>塞钱进红包</button>${keypad}<section class="redpacket-sticker-panel" aria-label="红包表情面板" hidden><div class="redpacket-sticker-tabs" role="tablist" aria-label="红包表情分类"><button type="button" role="tab" data-packet-tab="search" aria-selected="false" aria-label="搜索表情">${icon('search')}</button><button type="button" role="tab" data-packet-tab="favorites" aria-selected="true" aria-label="收藏表情">${icon('heart')}</button><button type="button" role="tab" data-packet-tab="selfie" aria-selected="false" aria-label="自拍表情"><img src="/vendor/fake-world/selfie-expression.png" alt=""></button><button type="button" data-packet-collapse aria-label="收起表情面板">${icon('chevron')}</button></div><div class="redpacket-sticker-content"></div><input type="file" data-packet-upload multiple accept="image/*" hidden></section></div>`
       : `<div class="wallet-pay-page is-transfer"><div class="transfer-head"><div class="transfer-to"><strong>转账给 ${esc(label(recipient.id))}</strong><span>微信号：${esc(recipient.wechatId || '未设置')}</span></div>${P().avatar(recipient, 44)}</div><div class="transfer-sheet"><span class="transfer-label">转账金额</span><div class="pay-amount"><b>¥</b>${amount}</div>${transferNote}</div>${keypad}</div>`;
     P().openPage(isRedpacket ? '发红包' : '转账', content, async form => {
       if (sending) return;
@@ -878,7 +940,6 @@
     updateAmount();
     on('#redpacket-cover', 'click', () => unavailable('当前使用默认红包封面，自定义封面暂未开放'));
     if (!isRedpacket) return;
-    form.querySelector('.modal-header').insertAdjacentHTML('beforeend', `<span class="redpacket-header-more" aria-hidden="true">${icon('more')}</span>`);
     form.elements.note.addEventListener('focus', () => setInputMode('note'));
     form.addEventListener('keydown', event => {
       if (event.target === form.elements.note && event.key === 'Enter' && !event.isComposing) { event.preventDefault(); setInputMode('none'); }
@@ -910,7 +971,7 @@
         contentBox.querySelector('input').addEventListener('input', event => drawResults(event.target.value.trim())); drawResults('');
       }
     };
-    on('#redpacket-emoji', 'click', () => { drawStickers(); setInputMode('stickers'); }, form);
+    on('#redpacket-emoji', 'click', () => run(async()=>{if(window.PipiStateSync?.needsMetadata?.()&&!P().isReadOnly?.()&&!await P().ensureMetadata())return;if(!form.isConnected)return;drawStickers();setInputMode('stickers');}), form);
     stickerPanel.addEventListener('click', event => {
       const button = event.target.closest('button'); if (!button) return;
       if (button.hasAttribute('data-packet-collapse')) { setInputMode('none'); return; }
@@ -985,19 +1046,19 @@
     const image = item.type === 'image' && safeImage(item.content), voice = item.type === 'voice',attached=item.type!=='note'&&safeImage(item.meta?.image);
     const audio = voice && safeAudio(item.meta?.audio), images = (item.meta?.images || []).filter(safeImage);
     const seconds = Math.max(0, Math.round(item.meta?.durationMs ? Number(item.meta.durationMs) / 1000 : Number(item.meta?.duration || 0)));
-    if (image) return `<button class="favorite-image-button" aria-label="查看收藏图片"><img class="favorite-image" src="${esc(image)}" alt="收藏的图片" loading="lazy"></button>`;
+    if (image) return `<button class="favorite-image-button" aria-label="查看收藏图片"><img class="favorite-image" src="${esc(thumbnail(image))}" data-image-original="${esc(image)}" alt="收藏的图片" loading="lazy" decoding="async"></button>`;
     if (voice) return `<div class="favorite-voice-content">${audio ? `<button class="favorite-voice" data-favorite-audio aria-label="播放收藏语音" aria-pressed="false">${nativeIcon('voice-outlined')}<span>语音</span><small>${seconds ? `${seconds}″` : ''}</small></button><audio class="favorite-audio" preload="none" src="${esc(audio)}"></audio>` : '<p class="favorite-voice-unavailable">语音不可用</p>'}${item.meta?.transcript ? `<p class="favorite-transcript">${esc(item.meta.transcript)}</p>${item.meta.transcriptSource === 'demo' ? '<small class="transcript-demo">演示预设文字，非真实识别结果</small>' : ''}` : ''}</div>`;
-    return `<p class="favorite-content">${esc(item.content)}</p>${attached?`<button class="favorite-image-button" aria-label="查看收藏图片"><img class="favorite-image" src="${esc(attached)}" alt="收藏的图片" loading="lazy"></button>`:''}${item.type === 'note' ? `<div class="favorite-note-images">${images.map((image, index) => `<button class="favorite-image-button" data-note-photo-index="${index}" aria-label="查看笔记第${index + 1}张图片"><img class="favorite-image" src="${esc(image)}" alt="笔记图片" loading="lazy"></button>`).join('')}</div><ul class="favorite-todos">${(item.meta?.todos || []).map(todo => `<li class="${todo.done ? 'is-done' : ''}"><span aria-hidden="true">${todo.done ? '☑' : '☐'}</span><span>${esc(todo.text)}</span></li>`).join('')}</ul>` : ''}`;
+    return `<p class="favorite-content">${esc(item.content)}</p>${attached?`<button class="favorite-image-button" aria-label="查看收藏图片"><img class="favorite-image" src="${esc(thumbnail(attached))}" data-image-original="${esc(attached)}" alt="收藏的图片" loading="lazy" decoding="async"></button>`:''}${item.type === 'note' ? `<div class="favorite-note-images">${images.map((image, index) => `<button class="favorite-image-button" data-note-photo-index="${index}" aria-label="查看笔记第${index + 1}张图片"><img class="favorite-image" src="${esc(thumbnail(image))}" data-image-original="${esc(image)}" alt="笔记图片" loading="lazy" decoding="async"></button>`).join('')}</div><ul class="favorite-todos">${(item.meta?.todos || []).map(todo => `<li class="${todo.done ? 'is-done' : ''}"><span aria-hidden="true">${todo.done ? '☑' : '☐'}</span><span>${esc(todo.text)}</span></li>`).join('')}</ul>` : ''}`;
   }
   function renderFavorites() {
     const items = [...(state().favorites || [])].sort((a, b) => new Date(b.updatedAt || b.createdAt) - new Date(a.updatedAt || a.createdAt));
     return `<div class="feature-page favorites-page${ui.favoriteSelection ? ' is-selecting' : ''}"><div class="favorites-search"><label>${nativeIcon('search-outlined')}<input id="favorite-search" type="search" placeholder="搜索" value="${esc(ui.favoriteQuery)}" aria-label="搜索收藏"></label></div><div class="favorites-tabs" role="group" aria-label="收藏类型">${[['all', '全部'], ['text', '文字'], ['image', '图片'], ['voice', '语音'], ['note', '笔记']].map(([kind, title]) => `<button data-favorite-kind="${kind}" aria-pressed="${ui.favoriteKind === kind}">${title}</button>`).join('')}</div><div class="favorites-heading"><span>全部收藏 · ${items.length} 条</span>${items.length && !ui.favoriteSelection ? '<button id="favorite-select" type="button">多选</button>' : ''}</div>${items.length ? `<div class="favorite-list">${items.map(item => {
-      const message = (state().messages || []).find(m => m.id === item.messageId);
+      const message = (state().messages || []).find(m => m.id === item.messageId),sourceRoleId=item.roleId||message?.roleId;
       const description = item.type === 'image' ? '图片' : item.type === 'voice' ? '语音' : (item.content || '笔记').slice(0,48);
       const selectionAttrs = ui.favoriteSelection
         ? `role="checkbox" aria-checked="${ui.favoriteSelection.has(item.id)}" aria-label="选择收藏，${esc(description)}"`
         : 'role="button" aria-label="查看收藏详情"';
-      return `<article class="favorite-card" data-favorite-id="${esc(item.id)}" data-favorite-type="${esc(item.type)}" tabindex="0" ${selectionAttrs}>${ui.favoriteSelection ? `<input class="favorite-check" type="checkbox" tabindex="-1" aria-hidden="true"${ui.favoriteSelection.has(item.id) ? ' checked' : ''}>` : ''}<div class="favorite-card-body"${ui.favoriteSelection ? ' inert' : ''}>${favoriteBody(item)}<div class="favorite-source">${message ? avatar(message.roleId, 22) : `<span class="favorite-star">${nativeIcon('favorites')}</span>`}<span>${message ? esc(label(message.roleId)) : item.type === 'note' ? '我的笔记' : '我的收藏'}</span><small>${esc(dateText(item.updatedAt || item.createdAt))}</small></div></div></article>`;
+      return `<article class="favorite-card" data-favorite-id="${esc(item.id)}" data-favorite-type="${esc(item.type)}" tabindex="0" ${selectionAttrs}>${ui.favoriteSelection ? `<input class="favorite-check" type="checkbox" tabindex="-1" aria-hidden="true"${ui.favoriteSelection.has(item.id) ? ' checked' : ''}>` : ''}<div class="favorite-card-body"${ui.favoriteSelection ? ' inert' : ''}>${favoriteBody(item)}<div class="favorite-source">${sourceRoleId ? avatar(sourceRoleId, 22) : `<span class="favorite-star">${nativeIcon('favorites')}</span>`}<span>${sourceRoleId ? esc(label(sourceRoleId)) : item.type === 'note' ? '我的笔记' : '我的收藏'}</span><small>${esc(dateText(item.updatedAt || item.createdAt))}</small></div></div></article>`;
     }).join('')}</div><div id="favorite-no-results" class="feature-empty" hidden>没有找到相关收藏</div>` : empty('', '暂无收藏', '')}${ui.favoriteSelection ? `<div class="favorite-selection-bar"><button type="button" id="favorite-select-all">全选</button><span id="favorite-selected-count">已选 ${ui.favoriteSelection.size} 条</span><button type="button" id="favorite-delete-selected"${ui.favoriteSelection.size ? '' : ' disabled'}>删除</button></div>` : ''}</div>`;
   }
 
@@ -1036,7 +1097,8 @@
       audio.addEventListener('ended', () => playing(false));
       audio.addEventListener('error', () => playing(false));
     });
-    on('.favorite-image-button', 'click', e => { const button = e.currentTarget, container = button.closest('.favorite-card, .favorite-detail'), buttons = [...container.querySelectorAll('.favorite-image-button')], images = buttons.map(item => item.querySelector('img').getAttribute('src')), index = buttons.indexOf(button); P().openPhoto(images[index], '收藏的图片', { images, index }); }, root);
+    P().bindImageThumbnails?.(root);
+    on('.favorite-image-button', 'click', e => { const button = e.currentTarget, container = button.closest('.favorite-card, .favorite-detail'), buttons = [...container.querySelectorAll('.favorite-image-button')], images = buttons.map(item => {const image=item.querySelector('img');return image.dataset.imageOriginal||image.getAttribute('src');}), index = buttons.indexOf(button); P().openPhoto(images[index], '收藏的图片', { images, index }); }, root);
   }
   function favoriteDetail(id) {
     const item = state().favorites.find(entry => entry.id === id);
@@ -1051,8 +1113,8 @@
     const detail = document.querySelector(`[data-favorite-detail="${id}"]`), item = state().favorites.find(entry => entry.id === id);
     if (!detail || !item) return;
     stopFavoriteAudio(detail);
-    const message = state().messages.find(entry => entry.id === item.messageId);
-    detail.innerHTML = `${favoriteBody(item)}<div class="favorite-source"><span>${esc(item.type === 'note' ? '我的笔记' : message ? label(message.roleId) : '我的收藏')}</span><small>${esc(dateText(item.updatedAt || item.createdAt))}</small></div>`;
+    const message = state().messages.find(entry => entry.id === item.messageId),sourceRoleId=item.roleId||message?.roleId;
+    detail.innerHTML = `${favoriteBody(item)}<div class="favorite-source"><span>${esc(item.type === 'note' ? '我的笔记' : sourceRoleId ? label(sourceRoleId) : '我的收藏')}</span><small>${esc(dateText(item.updatedAt || item.createdAt))}</small></div>`;
     const header = detail.closest('.page-editor').querySelector('.modal-header');
     const button = document.createElement('button'); button.type = 'button'; button.id = 'favorite-more'; button.className = 'feature-header-action'; button.setAttribute('aria-label', '更多'); button.innerHTML = nativeIcon('more-filled');
     header.lastElementChild.replaceWith(button);
@@ -1060,7 +1122,7 @@
     button.onclick = () => {
       stopFavoriteAudio(detail);
       P().actionSheet('', [
-      ...(item.type === 'note' ? [{ label: '编辑笔记', run: () => editFavorite(id) }] : [{ label: '查看来源', run: () => { if (!message) return P().toast('原消息已删除，收藏内容仍然保留'); closePage(false); P().openChatMessage(message.roleId, message.id); } }]),
+      ...(item.type === 'note' ? [{ label: '编辑笔记', run: () => editFavorite(id) }] : [{ label: '查看来源', run: async () => { if (!sourceRoleId||!item.messageId) return P().toast('原消息已删除，收藏内容仍然保留');closePage(false);await P().afterOverlayBack();P().openChatMessage(sourceRoleId,item.messageId); } }]),
       { label: '删除', danger: true, run: () => confirmDelete('删除收藏', '只删除这条收藏，原始聊天消息会保留。', () => mutation('favorite.delete', { id })) }
       ]);
     };
@@ -1071,7 +1133,7 @@
     const images = [...(item?.meta?.images || [])];
     let imagesLoading = false;
     const open = document.querySelector('.page-editor') ? P().openNestedPage : P().openModal;
-    open(id ? '编辑笔记' : '新建笔记', `<div class="favorite-note-editor"><textarea name="content" maxlength="10000" rows="8" placeholder="记录此刻的想法" aria-label="笔记正文">${esc(item?.content || '')}</textarea><div id="note-images" class="note-image-editor"></div><div class="note-todo-editor" id="note-todos">${(item?.meta?.todos || []).map(todo => `<div data-note-todo="${esc(todo.id)}"><input type="checkbox" aria-label="已完成"${todo.done ? ' checked' : ''}><input type="text" value="${esc(todo.text)}" maxlength="500" aria-label="待办内容"><button type="button" data-remove-todo aria-label="移除待办">×</button></div>`).join('')}</div><div class="note-editor-tools"><label>添加图片<input id="note-image-input" type="file" accept="image/*" multiple></label><button type="button" id="note-add-todo">添加待办</button></div></div>`, async form => {
+    open(id ? '编辑笔记' : '新建笔记', `<div class="favorite-note-editor"><textarea name="content" maxlength="10000" rows="8" placeholder="记录此刻的想法" aria-label="笔记正文">${esc(item?.content || '')}</textarea><div id="note-images" class="note-image-editor"></div><div class="note-todo-editor" id="note-todos">${(item?.meta?.todos || []).map(todo => `<div data-note-todo="${esc(todo.id)}"><input type="checkbox" aria-label="已完成"${todo.done ? ' checked' : ''}><input type="text" value="${esc(todo.text)}" maxlength="500" aria-label="待办内容"><button type="button" data-remove-todo aria-label="移除待办">${icon('close')}</button></div>`).join('')}</div><div class="note-editor-tools"><label>添加图片<input id="note-image-input" type="file" accept="image/*" multiple></label><button type="button" id="note-add-todo">添加待办</button></div></div>`, async form => {
       if (imagesLoading) throw new Error('图片正在处理，请稍候再保存');
       const content = String(new FormData(form).get('content') || '').trim();
       const todos = [...form.querySelectorAll('[data-note-todo]')].map(row => ({ id: row.dataset.noteTodo, text: row.querySelector('input[type=text]').value.trim(), done: row.querySelector('input[type=checkbox]').checked }));
@@ -1082,7 +1144,7 @@
     }, '保存');
     const form = document.querySelector('#overlay > .page-editor .modal-form');
     const drawImages = () => {
-      form.querySelector('#note-images').innerHTML = images.map((image, index) => `<div class="note-image-item"><button type="button" data-note-preview="${index}" aria-label="预览笔记图片${index + 1}"><img src="${esc(image)}" alt="笔记图片${index + 1}"></button><button type="button" data-note-remove="${index}" aria-label="移除笔记图片${index + 1}">×</button></div>`).join('');
+      form.querySelector('#note-images').innerHTML = images.map((image, index) => `<div class="note-image-item"><button type="button" data-note-preview="${index}" aria-label="预览笔记图片${index + 1}"><img src="${esc(image)}" alt="笔记图片${index + 1}"></button><button type="button" data-note-remove="${index}" aria-label="移除笔记图片${index + 1}">${icon('close')}</button></div>`).join('');
       on('[data-note-preview]', 'click', e => { const index = Number(e.currentTarget.dataset.notePreview); P().openPhoto(images[index], '笔记图片', { images, index }); }, form);
       on('[data-note-remove]', 'click', e => { images.splice(Number(e.currentTarget.dataset.noteRemove), 1); drawImages(); }, form);
       form.querySelector('.note-editor-tools > label').hidden = images.length === 9;
@@ -1102,7 +1164,7 @@
         imagesLoading = input.disabled = submit.disabled = false;
       }
     }), form);
-    on('#note-add-todo', 'click', () => { const row = document.createElement('div'); row.dataset.noteTodo = requestId(); row.innerHTML = '<input type="checkbox" aria-label="已完成"><input type="text" maxlength="500" aria-label="待办内容" placeholder="待办事项"><button type="button" data-remove-todo aria-label="移除待办">×</button>'; form.querySelector('#note-todos').append(row); row.querySelector('input[type=text]').focus(); }, form);
+    on('#note-add-todo', 'click', () => { const row = document.createElement('div'); row.dataset.noteTodo = requestId(); row.innerHTML = `<input type="checkbox" aria-label="已完成"><input type="text" maxlength="500" aria-label="待办内容" placeholder="待办事项"><button type="button" data-remove-todo aria-label="移除待办">${icon('close')}</button>`; form.querySelector('#note-todos').append(row); row.querySelector('input[type=text]').focus(); }, form);
     form.querySelector('#note-todos').addEventListener('click', event => { if (event.target.closest('[data-remove-todo]')) event.target.closest('[data-note-todo]').remove(); });
   }
   function selectFavorites(initialId) {
@@ -1208,11 +1270,14 @@
       bindCommon();
       ({ moments: bindMoments, 'moment-album': bindMomentAlbum, ledger: bindLedger, wallet: bindWallet, farm: bindFarm, favorites: bindFavorites })[name]?.(arg);
     },
+    patchMoments,
     transfer: walletTransfer,
     walletTransaction,
     walletBills,
     cleanup() { closeComment(); clearTimeout(ui.albumStatusTimer); ui.albumStatusTimer = null; momentHandlers?.abort(); favoriteHandlers?.abort(); document.querySelector('.favorite-selection-bar')?.remove(); if (ui.farmTimer) { clearInterval(ui.farmTimer); ui.farmTimer = null; } stopFavoriteAudio(); },
-    handleBack: favoriteSelectionBack,
+    reset() { walletWatch?.();this.cleanup(); ui.month=todayMonth();ui.category='all';ui.flow='all';ui.momentRole='all';ui.albumTab='photos';ui.favoriteQuery='';ui.favoriteKind='all';ui.favoriteSelection=null;ui.favoriteSelectionFinished=false;ui.favoriteScroll=0;savingMomentCovers.clear();momentPhotoInput?.remove();momentPhotoInput=null; },
+    closeCommentBar() { if (!document.querySelector('.moment-comment-bar')) return false; closeComment(); return true; },
+    handleBack(source) { if (document.querySelector('.moment-comment-bar')) { closeComment(); return true; } return favoriteSelectionBack(source); },
     captureMomentExpansion,
     restoreMomentExpansion,
     composeMoment,

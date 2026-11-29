@@ -7,7 +7,7 @@ const vm=require('node:vm');
 const source=fs.readFileSync(require('node:path').join(__dirname,'../public/features.js'),'utf8');
 const imgA='data:image/png;base64,AAAA',imgB='data:image/jpeg;base64,BBBB';
 class Node {
-  constructor(){this.children=new Map();this.events=new Map();this.isConnected=true;this.value='';this.hidden=false;this.dataset={};this.scrollTop=0;this.style={};}
+  constructor(){this.children=new Map();this.events=new Map();this.isConnected=true;this.value='';this.hidden=false;this.dataset={};this.classList=new Set();this.scrollTop=0;this.style={};}
   querySelector(selector){if(!this.children.has(selector))this.children.set(selector,new Node());return this.children.get(selector);}
   querySelectorAll(){return [];}
   addEventListener(type,listener){this.events.set(type,listener);}
@@ -18,13 +18,13 @@ function fixture(input={},runtime={}){
   const data={profile:{name:'我'},roles:[{id:'a',name:'阿甲',permissions:{}},{id:'b',name:'阿乙',permissions:{}}],moments:[],messages:[],favorites:[],momentNotifications:[],...input};
   const doc=new Node(),form=new Node(),calls=[],entries=[{route:{name:'favorites'}}];let modal=null,index=0;
   form.parentElement={classList:new Set()};
-  doc.querySelector=selector=>selector==='.page-editor'?null:selector==='#overlay > .page-editor .modal-form'?form:Node.prototype.querySelector.call(doc,selector);
+  doc.querySelector=selector=>(selector==='.page-editor'||selector==='.moment-comment-bar')?null:selector==='#overlay > .page-editor .modal-form'?form:Node.prototype.querySelector.call(doc,selector);
   const history={get state(){return entries[index];},pushState(value){entries.splice(++index);entries.push(value);},back(){index=Math.max(0,index-1);calls.push(['back']);}};
   const P={getState:()=>data,esc:x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),avatar:(p,size)=>`<span class="avatar">${p.name}</span>`,icons:{},refresh:()=>calls.push(['refresh']),toast:message=>calls.push(['toast',message]),act:async(type,payload)=>{calls.push([type,payload]);},closePage:()=>calls.push(['close']),openPhoto:(...args)=>calls.push(['photo',...args]),showView:(...args)=>calls.push(['view',...args])};
   P.openModal=P.openPage=P.openNestedPage=(title,html,submit)=>{modal={title,html,submit};};
   const context=vm.createContext({window:{Pipi:P,PipiMomentVisibility:require('../public/moment-visibility.js')},document:doc,history,FormData:class{constructor(form){this.form=form;}get(key){return this.form.values?.[key]??null;}getAll(key){return this.form.arrays?.[key]||[];}},AbortController,Date,Map,Set,Math,Promise,crypto:{randomUUID:()=> 'todo-id'},setTimeout,clearTimeout,setInterval,clearInterval,...runtime});
-  vm.runInContext(source.replace('  window.PipiFeatures = {','  window.TestFeatures={ui,visibleMoment,momentNotices,renderMomentCard,momentNotifications,selectFavorites,favoriteSelectionBack,editFavorite,bindFarm};\n  window.PipiFeatures = {'),context);
-  return {data,P,doc,form,calls,history,ui:context.window.TestFeatures.ui,api:context.window.PipiFeatures,internals:context.window.TestFeatures,modal:()=>modal};
+  vm.runInContext(source.replace('  window.PipiFeatures = {','  window.TestFeatures={ui,visibleMoment,momentNotices,renderMomentCard,momentNotifications,selectFavorites,favoriteSelectionBack,editFavorite,bindFarm,walletBills};\n  window.PipiFeatures = {'),context);
+  return {data,P,doc,form,calls,history,window:context.window,ui:context.window.TestFeatures.ui,api:context.window.PipiFeatures,internals:context.window.TestFeatures,modal:()=>modal};
 }
 const plain=value=>JSON.parse(JSON.stringify(value));
 test('features046: own feed hides blocked, chat-only and excluded friends but keeps own posts',()=>{
@@ -173,4 +173,9 @@ test('features046: farm interval stops when the farm page is no longer mounted',
   let tick;const cleared=[],f=fixture({farm:{coins:100,seeds:10,plots:[],friends:{}}},{setInterval:callback=>{tick=callback;return 17;},clearInterval:id=>cleared.push(id)});
   f.internals.bindFarm();const query=f.doc.querySelector;f.doc.querySelector=selector=>selector==='.farm-page'?null:query(selector);tick();
   assert.deepEqual(cleared,[17]);assert.equal(f.ui.farmTimer,null);assert.equal(f.calls.length,0);
+});
+
+test('v2.1 favorites keep the contact source even when its message page is not loaded',()=>{const f=fixture({favorites:[{id:'f',messageId:'not-loaded',roleId:'a',type:'text',content:'收藏正文',createdAt:1}]});const html=f.api.render('favorites');assert.match(html,/阿甲/);assert.match(html,/收藏正文/);});
+test('v2.1 wallet entry loads missing metadata before reporting a payment absent or painting bills',async()=>{
+ for(const entry of ['payment','bills']){const f=fixture({wallet:{balanceCents:100,transactions:[]}},{MutationObserver:class{observe(){}disconnect(){}}});let needed=true,reads=0;f.window.PipiStateSync={needsMetadata:()=>needed};f.doc.getElementById=()=>f.doc;f.P.onStateChange=()=>()=>{};f.P.closeModal=()=>f.calls.push(['close']);f.P.isReadOnly=()=>false;f.P.ensureMetadata=async()=>{reads++;needed=false;f.data.wallet.transactions=[{id:'t',roleId:'a',direction:'in',type:'transfer',status:'pending',amountCents:1234,createdAt:1}];return true;};if(entry==='payment')await f.api.walletTransaction('t');else await f.internals.walletBills();assert.equal(reads,1);assert.match(f.modal().html,/12.34/);assert.equal(f.calls.some(call=>call[0]==='toast'),false);}
 });

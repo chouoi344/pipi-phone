@@ -14,7 +14,7 @@ function fixture(name='engine-home',arg=null){
   }
   build();const route={name,arg},view={dataset:{pageKey:JSON.stringify([name,arg])},querySelector:()=>content,contains:()=>false};
   const PipiFeatures={captureMomentExpansion:root=>[...root.expandedMoments],restoreMomentExpansion:(root,ids)=>{root.expandedMoments=[...ids];}};
-  const ctx=vm.createContext({route,view,renderView:build,window:{PipiFeatures},document:{activeElement:null}});
+  const ctx=vm.createContext({route,view,renderView:build,paintConnectionMode(){},window:{PipiFeatures},document:{activeElement:null}});
   vm.runInContext(source.slice(start,end)+'\nglobalThis.run=refresh;',ctx);
   return {route,refresh:ctx.run,get content(){return content;}};
 }

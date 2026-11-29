@@ -24,7 +24,7 @@ test('a proactive sticker leaves room for a genuine photo in the same turn and o
    (s.engine.data.actions??={}).roleMedia=[{id:'pic',roleId:f.roleId,image,createdAt:at}];
    s.settings.modules.outreach={dailyPhotoMax:1};
   });
-  const requests=[['send_sticker',{id:'s1'}],...(withPhoto?[['send_image',{mediaId:'pic'}]]:[])];
+  const requests=[['send_sticker',{mood_or_query:'笑'}],...(withPhoto?[['send_photo',{mode:'album_reuse',sourceMediaId:'pic'}]]:[])];
   let i=0;f.api.call=async()=>{
    const item=requests[i++];return {model:f.config,modelId:'isolated',message:item?
     {role:'assistant',content:null,tool_calls:[{id:'call-'+i,type:'function',function:{name:item[0],arguments:JSON.stringify(item[1])}}]}:

@@ -67,3 +67,4 @@
 
 .lb-voice-hint{grid-column:1/-1;margin:0;padding:7px 0 10px;color:#888;font-size:12px;line-height:1.5}
 .lb-voice:disabled{opacity:.55;cursor:default}
+.lb-pat-preview{display:block;margin-top:6px;color:#737373;font-size:12px;line-height:1.5;overflow-wrap:anywhere}

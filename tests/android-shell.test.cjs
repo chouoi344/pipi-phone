@@ -24,13 +24,15 @@ test('bundle identity survives Git line endings but detects code and binary chan
 
 test('installed page bundle matches server and each authenticated session has its own cache scope',async t=>{
   const dataDir=await fs.mkdtemp(path.join(os.tmpdir(),'pipi-android-shell-'));
-  const app=createApp({dataDir,host:'127.0.0.1',port:0});
+  const publicDir=path.join(dataDir,'public');
+  await fs.cp(path.join(__dirname,'../public'),publicDir,{recursive:true});
+  const app=createApp({dataDir,publicDir,host:'127.0.0.1',port:0});
   t.after(async()=>{await app.close();await fs.rm(dataDir,{recursive:true,force:true});});
   await app.listen();
   const base='http://127.0.0.1:'+app.server.address().port;
   const status=async cookie=>(await fetch(base+'/api/status',{headers:cookie?{Cookie:cookie}:{}})).json();
   const out=path.join(dataDir,'bundle.json');
-  execFileSync(process.execPath,[path.resolve(__dirname,'../android/write-manifest.cjs'),out]);
+  execFileSync(process.execPath,[path.resolve(__dirname,'../android/write-manifest.cjs'),out,publicDir]);
   const bundled=JSON.parse(await fs.readFile(out,'utf8'));
   assert.match(bundled.sha256,/^[0-9a-f]{64}$/);
   const manifest=await (await fetch(base+'/api/android-shell-manifest')).json();

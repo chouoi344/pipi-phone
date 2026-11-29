@@ -62,7 +62,7 @@ public final class FirstConnectionForm extends Dialog {
     private final Button reveal, enter, exit;
     private final Switch notifications;
     private final LinearLayout notificationRow;
-    private boolean busy, passwordVisible;
+    private boolean busy, passwordVisible, cleanupInProgress;
 
     public FirstConnectionForm(Activity activity, String initialAddress, boolean initialNotifications,
                                String cancelLabel, Listener listener) {
@@ -277,6 +277,10 @@ public final class FirstConnectionForm extends Dialog {
         showPassword(false);
         super.dismiss();
     }
+
+    @Override public void cancel() { if(!cleanupInProgress)super.cancel(); }
+    public boolean isCleanupInProgress() { return cleanupInProgress; }
+    public void setCleanupInProgress(boolean value) { cleanupInProgress=value;setCancelable(!value); }
 
     public void setBusy(boolean value) {
         busy = value;

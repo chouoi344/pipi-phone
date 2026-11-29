@@ -57,6 +57,9 @@
         view.querySelector('.waterdrop-waiting')?.remove();
         view.querySelector('.waterdrop-awaiting')?.classList.remove('waterdrop-awaiting');
         view.style.removeProperty('--waterdrop-chat-wallpaper');
+        const list = view.querySelector('#chat-messages');
+        view.classList.toggle('has-custom-wallpaper', Boolean(list?.style.backgroundImage));
+      } else {
         view.classList.remove('has-custom-wallpaper');
       }
       return;

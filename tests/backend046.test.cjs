@@ -7,6 +7,7 @@ const {mkdtemp,rm}=require('node:fs/promises');
 const os=require('node:os'),path=require('node:path');
 const {randomUUID}=require('node:crypto');
 const {createApp}=require('../scripts/sample-data.cjs');
+const restoreWhenIdle=require('./fixtures/restore-when-idle.cjs');
 const PNG='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADUlEQVQImWMwCsj7DwADmAHwphbYCgAAAABJRU5ErkJggg==';
 const WAV=Buffer.from('524946462600000057415645666d74201000000001000100401f0000803e00000200100064617461020000000000','hex');
 const AUDIO='data:audio/wav;base64,'+WAV.toString('base64'),PASSWORD='Backend-046-local-test!';
@@ -32,7 +33,7 @@ async function fixture(t,{demoModel=false}={}){
     assert.equal(response.status,200);
     assert.deepEqual(Buffer.from(await response.arrayBuffer()),imageBytes(expected));
   }
-  const f={request,checkImage,action:(type,payload={})=>request('/api/action',{type,payload}),state:async()=>ok(await request('/api/state')),backup:async()=>ok(await request('/api/backup')),restore:async backup=>ok(await request('/api/restore',{backup,confirm:true})),async restart(){await app.close();await start();ok(await request('/api/login',{password:PASSWORD}));}};
+  const f={request,checkImage,action:(type,payload={})=>request('/api/action',{type,payload}),state:async()=>ok(await request('/api/state')),backup:async()=>ok(await request('/api/backup')),restore:async backup=>ok(await restoreWhenIdle(()=>request('/api/restore',{backup,confirm:true}))),async restart(){await app.close();await start();ok(await request('/api/login',{password:PASSWORD}));}};
   t.after(async()=>{await app.close();await rm(dir,{recursive:true,force:true});});
   ok(await request('/api/setup',{password:PASSWORD}));
   ok(await request('/api/engine/modules',{id:'waiting',values:{idleSeconds:0,maxWaitSeconds:1}}));

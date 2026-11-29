@@ -48,6 +48,8 @@ async function main() {
   const browser=await chromium.launch({headless:true,executablePath:process.env.PIPI_BROWSER_EXECUTABLE});
   try {
     const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:2.75,isMobile:true,hasTouch:true});
+    const requests=[];page.on('request',request=>{const url=new URL(request.url());if(url.pathname.startsWith('/api/messages')||url.pathname==='/api/sync')requests.push(url.pathname+url.search);});
+    const inspect=()=>page.evaluate(()=>{const roleId=document.querySelector('#view').dataset.chatRole,paging=PipiStateSync.client?.paging;return {roleId,visible:[...document.querySelectorAll('#chat-messages [data-message]')].map(row=>row.dataset.message),loaded:paging?.rows(roleId).map(row=>row.id),info:paging?.info(roleId),older:!!document.querySelector('[data-chat-older]'),newer:!!document.querySelector('[data-chat-newer]'),latest:!!document.querySelector('[data-chat-latest]')};});
     const cdp=await page.context().newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
     await page.goto('http://127.0.0.1:'+app.server.address().port);
@@ -55,11 +57,18 @@ async function main() {
     await page.evaluate(()=>{document.querySelector('[name=displayName]').value='Scroll';for(const input of document.querySelectorAll('[type=password]')) input.value='Isolated-Benchmark';document.querySelector('#auth-form [type=submit]').click();});
     await page.waitForSelector('[data-open-chat]');
     await page.evaluate(()=>document.querySelector('[data-open-chat]').click());
-    await page.waitForFunction(()=>document.querySelectorAll('#chat-messages [data-message]').length>1);
+    await page.waitForFunction(()=>{const roleId=document.querySelector('#view').dataset.chatRole;return PipiStateSync.client?.paging?.info(roleId).loaded&&document.querySelectorAll('#chat-messages [data-message]').length>1;});
+    const preparation={initial:await inspect()};
     if(await page.locator('#chat-messages [data-message]').count()<120) {
       await page.locator('[data-chat-older]').click();
+      await page.waitForFunction(()=>{const roleId=document.querySelector('#view').dataset.chatRole;return PipiStateSync.client.paging.rows(roleId).length===120&&!document.querySelector('#chat-messages [aria-busy=true]');});
     }
+    preparation.afterOlder=await inspect();preparation.requests=requests.slice();preparation.expected=state.messages.filter(message=>message.roleId===role.id).map(message=>message.id);
+    const evidence=process.env.PIPI_SCROLL_OUTPUT||dir;await fs.mkdir(evidence,{recursive:true});await fs.writeFile(path.join(evidence,'preparation-'+(process.env.PIPI_SCROLL_LABEL||'current')+'.json'),JSON.stringify(preparation,null,2));
+    console.log('Preparation',JSON.stringify({initial:preparation.initial.visible.length,afterOlder:preparation.afterOlder.visible.length,loaded:preparation.afterOlder.loaded.length,hasMore:preparation.afterOlder.info.hasMore,newer:preparation.afterOlder.newer,requests:preparation.requests}));
     await page.waitForFunction(()=>document.querySelectorAll('#chat-messages [data-message]').length===120);
+    assert.deepEqual((await inspect()).visible,preparation.expected,'all 120 fixture IDs must be rendered once in server order');
+    if(process.env.PIPI_SCROLL_PREPARE_ONLY==='1')return;
     console.log('Browser',browser.version(),'390x844 @2.75x, CPU 4x; 3 x 120 measured frames per scenario');
     const withModes=await page.evaluate(()=>typeof PipiSkins.selectGlass==='function');
     const setups=[['classic',false,'full'],['waterdrop',false,'full'],['waterdrop',true,'full']];
@@ -68,8 +77,8 @@ async function main() {
     for(let round=0;round<3;round++) {
       for(let j=0;j<setups.length;j++) {
         const i=(j+round)%setups.length, [skin,custom,glass]=setups[i];
-        await page.evaluate(({skin,glass,wallpaper})=>{
-          PipiSkins.configure({waterdropActivated:true});PipiSkins.select(skin);
+        await page.evaluate(async({skin,glass,wallpaper})=>{
+          PipiSkins.configure({waterdropActivated:true});await PipiSkins.select(skin);
           if(PipiSkins.selectGlass) PipiSkins.selectGlass(glass);
           const s=Pipi.getState(),id=document.getElementById('view').dataset.chatRole;
           Pipi.receiveState({...s,revision:s.revision+1,roles:s.roles.map(r=>r.id===id?{...r,chatBackground:wallpaper}:r)});

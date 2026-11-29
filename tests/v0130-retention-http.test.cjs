@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const FixtureState=require('./fixtures/stored-state.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
@@ -29,12 +30,12 @@ async function fixture(t){
     return parsed;
   }
   await request('/api/setup',{password:'Retention-Fake-Only!'});
-  const read=()=>JSON.parse(app.db.prepare('SELECT json FROM app WHERE id=1').get().json);
+  const read=()=>FixtureState.readState(app.db);
   return {request,dataDir,read,bump:at=>{now=at;},space:value=>{free=value;},seed(fn){
     const state=read();
     const value=fn(state,state.roles[0]);
     state.revision++;
-    app.db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(state));
+    FixtureState.writeState(app.db,state);
     return value;
   }};
 }

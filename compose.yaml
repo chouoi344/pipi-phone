@@ -17,6 +17,8 @@ services:
       PORT: 8000
       DATA_DIR: /app/data
       NODE_ENV: production
+      NODE_OPTIONS: "${NODE_OPTIONS:---max-old-space-size=768}"
+      MALLOC_ARENA_MAX: "${MALLOC_ARENA_MAX:-2}"
       PIPI_UPDATE_REPOSITORY: "${PIPI_UPDATE_REPOSITORY:-chouoi344/pipi-phone}"
       REQUIRE_SETUP_TOKEN: "${REQUIRE_SETUP_TOKEN:-0}"
       TRUST_PROXY: "${TRUST_PROXY:-}"

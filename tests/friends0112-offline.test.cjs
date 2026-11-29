@@ -28,7 +28,7 @@ function forms(origin='chats'){
     function formValues(form){return form.values;}async function act(type,payload){calls.push({type,payload});if(payload.id)Object.assign(role,payload);else state.roles.push({id:'new',...payload});}
     function toast(message){notices.push(message);}function showView(name,arg){navigations.push({name,arg});}
     const profileImageAccept='image/png';let imageReader=async file=>file.image;async function uploadProfileImage(file){return imageReader(file);}
-    ${productFunction('bindProfileImage')}${productFunction('editRole')}${productFunction('checkWechatId')}${productFunction('changedFields')}
+    ${productFunction('bindProfileImage')}${productFunction('formatPatSuffix')}${productFunction('editRole')}${productFunction('checkWechatId')}${productFunction('changedFields')}
     globalThis.ui={editRole,setReader(fn){imageReader=fn;},state};`,scope);
   return {ui:scope.ui,role,calls,pages,navigations,notices,pick,file,value,submit};
 }
@@ -65,12 +65,12 @@ test('cover reading finishes before save becomes available and a failed read kee
   f.ui.setReader(async()=>{throw new Error('图片读取失败');});await f.file.onchange();
   assert.equal(f.value.value,PNG+'Yg==');assert.equal(f.notices.at(-1),'朋友圈背景图：图片读取失败');assert.equal(f.submit.disabled,false);
 });
-test('new-friends list shows actual saved details and a decorative header mark',()=>{
+test('new-friends list shows saved details and omits the inactive More affordance',()=>{
   const scope=vm.createContext({});vm.runInContext(`const state={roles:[{id:'alice',name:'Alice',bio:'An actual signature'},{id:'bob',name:'Bob',remark:'Bobby',wechatId:'bob_id'}]},icons={search:'search',more:'<svg class="nav-more-mark"></svg>'};
-    function header(title,options){return '<header>'+title+options.right+'</header>';}function esc(v){return String(v??'');}function avatar(role,size){return '<img data-size="'+size+'" alt="'+role.name+'">';}function roleName(role){return role.remark||role.name;}
+    function header(title,options){return '<header>'+title+(options.right||'')+'</header>';}function esc(v){return String(v??'');}function avatar(role,size){return '<img data-size="'+size+'" alt="'+role.name+'">';}function roleName(role){return role.remark||role.name;}
     ${productFunction('renderNewFriends')}globalThis.render=renderNewFriends;`,scope);
   const html=scope.render(),header=html.split('</header>')[0];
-  assert.match(header,/<span class="new-friends-more" aria-hidden="true">/);assert.doesNotMatch(header,/<button|data-action|tabindex/);
+  assert.doesNotMatch(header,/new-friends-more|nav-more-mark/);assert.doesNotMatch(header,/<button|data-action|tabindex/);
   assert.match(html,/Alice/);assert.match(html,/An actual signature/);assert.match(html,/Bobby/);assert.match(html,/微信号：bob_id/);
   assert.equal((html.match(/已添加/g)||[]).length,2);assert.equal((html.match(/data-size="40"/g)||[]).length,2);
   assert.match(html,/data-action="add-role">创建新朋友/);assert.doesNotMatch(html,/请求|申请|昨天|今天|2026/);

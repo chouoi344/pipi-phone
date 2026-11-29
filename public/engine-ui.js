@@ -6,7 +6,7 @@
   const safeMedia = value => (/^\/api\/media\/[a-f\d]{32,64}\.(png|jpg|jpeg|webp|gif)$/i.test(String(value||'').trim()) || /^data:image\/(png|jpeg|webp|gif);base64,/i.test(String(value||'').trim())) ? String(value).trim() : '';
   const ui = {
     config:null, configRevision:null, readOnEntry:false, loading:null, sourceId:'pipi',
-    typing:new Set(), activity:new Map(), events:null, started:false, syncing:false, resync:false,
+    typing:new Set(), activity:new Map(), events:null, started:false, syncing:false, resync:false,connected:false,lastEventAt:0,syncFailed:false,
     memTab:'cards', memStatus:'active', memQuery:'', memCache:new Map(), memLoading:new Map(), memExpanded:new Set(),
     memRecallResults:new Map(), lifeMemoryViews:new Map(), lifeStickerEditing:new Set(), importState:null, scheduleSaving:false, voiceSaving:false, outreachSaving:false
   };
@@ -150,7 +150,7 @@
   function renderModule(id) {
     if(id==='voice'){
       const availability=state().voiceAvailability,{draft,tts,ready}=voiceSelection();
-      return page('发语音',note('开启后，可在好友的「角色配置 → 基础配置」中启用语音并选择音色。')+`<form id="engine-module-form" data-module="voice" class="model-ui schedule-parameters">
+      return page('发语音',note('开启后，可在好友的「好友配置 → 基础配置」中启用语音并选择音色。')+`<form id="engine-module-form" data-module="voice" class="model-ui schedule-parameters">
         <fieldset ${ui.voiceSaving?'disabled':''}><label class="model-preference-row"><span class="preference-copy"><strong>开启发语音功能</strong>${ready?'':'<small id="voice-model-hint">请先在模型设置中添加并选择语音合成模型。</small>'}</span>
         <input type="checkbox" name="enabled" class="switch weui-switch" role="switch" aria-label="开启发语音功能" ${ready&&(draft.enabled??availability.enabled)?'checked':''} ${ready?'':'disabled aria-describedby="voice-model-hint"'}></label>
         ${window.PipiModels.ttsModelRow(ui.config,tts)}</fieldset>
@@ -196,7 +196,7 @@
         ${note('按小手机时区设置，可跨午夜。开启后，所有好友在此时段暂停发送普通主动信息。')}
         <h3 class="section-title settings-group-title">自己配置</h3>
         ${section(defaults+`<div class="form-block caption-preferences-form"><details class="caption-prompt-details"><summary id="outreach-prompt-label">${esc(prompt.label)}<span class="caption-prompt-preview${promptEmpty?' is-empty':''}">${promptEmpty?'未填写':esc(promptText)}</span></summary><textarea name="${prompt.key}" aria-labelledby="outreach-prompt-label" placeholder="填写补充要求（选填）" rows="2" maxlength="${prompt.maxLength}">\n${esc(promptText)}</textarea></details></div>`)}
-        ${note('这里的参数默认适用于所有好友。角色配置里单独改过的参数，只对该好友生效。跟随日程到点可由角色判断是否开口，自己配置按间隔发起联系。')}
+        ${note('这里的参数默认适用于所有好友。好友配置里单独改过的参数，只对该好友生效。跟随日程到点可由角色判断是否开口，自己配置按间隔发起联系。')}
       </fieldset>
       <div class="button-area"><button type="submit" class="primary" ${ui.outreachSaving||!Object.keys(draft).length?'disabled':''}>保存设置</button></div>
     </form>`);
@@ -251,7 +251,7 @@
         :`<span class="schedule-setting-value"><input name="${key}" value="${esc(value)}" ${type==='time'?`type="text" pattern="(?:[01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" autocomplete="off"`:`type="number" min="${percent?0:setting.min}" max="${percent?100:setting.max}" step="1" inputmode="numeric"`} required>${unit?`<span>${unit}</span>`:''}</span>`;
       return `<label class="model-preference-row"><span class="preference-copy"><strong>${label}</strong><small>${hint}</small></span>${input}</label>`;
     }).join('');
-    return page('日程与穿搭',note('这些规则适用于开启日程的好友。城市、天气和衣柜在各自的角色配置里调整。')+`<form id="schedule-parameters-form" class="model-ui schedule-parameters"><fieldset ${ui.scheduleSaving?'disabled':''}>${rows}</fieldset><div class="button-area"><button type="submit" class="primary" ${ui.scheduleSaving||!Object.keys(draft).length?'disabled':''}>保存设置</button></div></form>`);
+    return page('日程与穿搭',note('这些规则适用于开启日程的好友。城市、天气和衣柜在各自的好友配置里调整。')+`<form id="schedule-parameters-form" class="model-ui schedule-parameters"><fieldset ${ui.scheduleSaving?'disabled':''}>${rows}</fieldset><div class="button-area"><button type="submit" class="primary" ${ui.scheduleSaving||!Object.keys(draft).length?'disabled':''}>保存设置</button></div></form>`);
   }
 
   function bindScheduleSettings(){
@@ -311,9 +311,14 @@
     ).join('')+'</div>'+fileInput;
     const faceBlock=`<p class="section-title">三视图（${faceRefs.length}/3）</p>${renderRefSlots(faceRefs,'三视图','faceReferences')}`;
     const bodyBlock=`<p class="section-title">全身图（${bodyRefs.length}/3，选填）</p>${renderRefSlots(bodyRefs,'全身图','bodyReferences')}`;
-    const content=faceBlock+bodyBlock+fileInput;
-    const intro=note('上传清晰的参考图后，TA 发自拍或照片时会自动锁定同一张脸。三视图可放正面、侧面等清晰参考，第一张作为主图；全身图只在拍全身或今日穿搭时启用。');
-    return page(`${r.remark||r.name} · 人物参考图与自拍`,intro+content);
+    const avail=state()?.imageAvailability||{allowImages:true,selfieEnabled:true,autoMomentsPhoto:true};
+    const imgOn=avail.allowImages!==false&&r.imageMode!=='off';
+    const mpDisabled=!imgOn||avail.selfieEnabled===false||avail.autoMomentsPhoto===false;
+    const mpOn=!mpDisabled&&r.momentsPhotoMode!=='off';
+    const permBlock=`<p class="section-title">生图权限</p><section class="section"><label class="cell plain-cell ref-toggle-row"><span class="cell-body cell-title">允许 TA 生成图片</span><input type="checkbox" class="switch" id="ref-image-mode" ${imgOn?'checked':''} ${avail.allowImages===false?'disabled':''}></label><label class="cell plain-cell ref-toggle-row"><span class="cell-body cell-title">发朋友圈时自动配图</span><input type="checkbox" class="switch" id="ref-moments-photo-mode" ${mpOn?'checked':''} ${mpDisabled?'disabled':''}></label></section><p class="section-title">固定外貌特征（辅助锁脸，选填）</p><section class="section"><div class="form-field ref-appearance-box"><textarea id="ref-appearance-prompt" rows="3" maxlength="4000" placeholder="例如：黑短发微卷、冷白皮、单眼皮；配合三视图让自拍与朋友圈更稳锁脸">${esc(r.appearancePrompt||'')}</textarea><button type="button" class="secondary-btn" id="ref-appearance-save">保存外貌特征</button></div></section>`;
+    const content=permBlock+faceBlock+bodyBlock+fileInput;
+    const intro=note('可单独关闭该联系人的生图或朋友圈配图权限。上传清晰的三视图后，TA 发自拍与朋友圈人像照都会自动锁定同一张脸；全身图只在拍全身或今日穿搭时启用。');
+    return page(`${r.remark||r.name} · 人物参考图与生图`,intro+content);
   }
 
   function ensureMemLoaded(roleId){
@@ -500,7 +505,7 @@
     const stickers=role.stickers||[],editing=ui.lifeStickerEditing.has(roleId),canRemove=!inline||editing;
     const thumbs=stickers.map((sticker,index)=>{
       const name=sticker.name||'表情 '+(index+1);
-      return `<button type="button" data-role-sticker="${esc(sticker.id)}" aria-label="${canRemove?'移除':'查看'}表情：${esc(name)}"><img src="${esc(sticker.image)}" alt="" loading="lazy">${canRemove?'<span class="sticker-delete-mark" aria-hidden="true">×</span>':''}</button>`;
+      return `<button type="button" data-role-sticker="${esc(sticker.id)}" aria-label="${canRemove?'移除':'查看'}表情：${esc(name)}"><img src="${esc(sticker.image)}" alt="" loading="lazy">${canRemove?`<span class="sticker-delete-mark" aria-hidden="true">${P().icons.close}</span>`:''}</button>`;
     }).join('');
     if(inline){
       return `<section class="life-library-panel life-stickers sticker-manager">
@@ -742,12 +747,27 @@
       P().toast(remove?'已移除参考图':'已设为主图');
     }
     root.querySelectorAll('[data-ref-primary]').forEach(btn=>btn.onclick=()=>task(()=>updateReference(btn.dataset.refPrimary,false)));
-    root.querySelectorAll('[data-ref-remove]').forEach(btn=>btn.onclick=()=>task(()=>updateReference(btn.dataset.refRemove,true)));
+    const confirmRemove=target=>P().confirmDialog('移除这张参考图？','移除后，生图将不再使用这张参考图。',()=>updateReference(target,true),'移除',{destructive:true});
+    root.querySelectorAll('[data-ref-remove]').forEach(btn=>btn.onclick=()=>confirmRemove(btn.dataset.refRemove));
     root.querySelectorAll('[data-ref-menu]').forEach(btn=>btn.onclick=()=>{
       const target=btn.dataset.refMenu,[key,index]=target.split(':'),actions=[];
       if(Number(index)>0)actions.push({label:'设为主图',run:()=>updateReference(target,false)});
-      actions.push({label:'移除',danger:true,run:()=>updateReference(target,true)});
+      actions.push({label:'移除',danger:true,run:()=>confirmRemove(target)});
       P().actionSheet((key==='faceReferences'?'三视图':'全身图')+' · 第'+(Number(index)+1)+'张',actions);
+    });
+    const imgToggle=root.querySelector('#ref-image-mode'),mpToggle=root.querySelector('#ref-moments-photo-mode');
+    if(imgToggle)imgToggle.onchange=()=>task(async()=>{
+      await P().act('role.save',{id:roleId,imageMode:imgToggle.checked?'on':'off'});
+      P().refresh();P().toast(imgToggle.checked?'已允许该联系人生图':'已关闭该联系人生图权限');
+    });
+    if(mpToggle)mpToggle.onchange=()=>task(async()=>{
+      await P().act('role.save',{id:roleId,momentsPhotoMode:mpToggle.checked?'on':'off'});
+      P().refresh();P().toast(mpToggle.checked?'已开启朋友圈配图':'已关闭朋友圈配图（仅发纯文字）');
+    });
+    const appSave=root.querySelector('#ref-appearance-save'),appInput=root.querySelector('#ref-appearance-prompt');
+    if(appSave&&appInput)appSave.onclick=()=>task(async()=>{
+      await P().act('role.save',{id:roleId,appearancePrompt:appInput.value.trim()});
+      P().refresh();P().toast('固定外貌特征已保存');
     });
   }
 
@@ -945,25 +965,28 @@
     const source=settings.sources.find(item=>item.id===model.sourceId);
     return Boolean(source?.baseUrl&&source.keySet);
   }
-  async function sync() {if(ui.syncing){ui.resync=true;return;}ui.syncing=true;try{do{ui.resync=false;const result=await P().api('/api/state?since='+P().getState().revision);if(!result.unchanged)P().receiveState(result.state||result);}while(ui.resync);}catch(error){if(error.status!==401)console.debug('实时状态更新失败，将通过定时刷新重试');}finally{ui.syncing=false;}}
+  async function sync() {if(ui.syncing){ui.resync=true;return;}ui.syncing=true;try{do{ui.resync=false;const result=await P().api('/api/state?since='+P().getState().revision);if(!result.unchanged)P().receiveState(result.state||result);}while(ui.resync);ui.syncFailed=false;}catch(error){ui.syncFailed=true;if(error.status!==401)console.debug('实时状态更新失败，将通过定时刷新重试');}finally{ui.syncing=false;window.PipiPageState?.setFeedHealthy(connectionHealthy());}}
+  function connectionHealthy(){return Boolean(ui.connected&&ui.events?.readyState===1&&!ui.syncFailed&&Date.now()-ui.lastEventAt<=30000);}
   function setChatProgress(progress){
     const {roleId,typing,slow}=progress;
     if(typing)ui.typing.add(roleId);else ui.typing.delete(roleId);
     P().updateTyping(roleId,slow,progress);
   }
   function start() {
-    if(ui.started||!P()?.getState())return;ui.started=true;
+    if(ui.started||!P()?.getState()||P().isReadOnly?.())return;ui.started=true;
     task(async()=>{const config=await load();if(ui.config===config&&!config.timezone){const result=await P().api('/api/engine/timezone',{timezone:defaultTimezone});if(ui.config===config){P().setState(result.state);config.timezone=defaultTimezone;}}});
     if(!window.EventSource)return;
-    ui.events=new EventSource('/api/events');
-    ui.events.addEventListener('open',()=>{ui.typing.clear();window.WaterdropChat?.setConnected(true);P().updateTyping();P().syncChatProgress?.();sync();});
-    ui.events.addEventListener('error',()=>{ui.typing.clear();window.WaterdropChat?.setConnected(false);P().updateTyping(undefined,false,null);});
-    ui.events.addEventListener('revision',event=>{const data=JSON.parse(event.data);if(data.revision>state().revision)sync();});
-    ui.events.addEventListener('typing',event=>setChatProgress(JSON.parse(event.data)));
+    const events=ui.events=new EventSource('/api/events');
+    events.addEventListener('open',()=>{if(ui.events!==events)return;ui.connected=true;ui.lastEventAt=Date.now();ui.typing.clear();window.PipiPageState?.setFeedHealthy(true);window.WaterdropChat?.setConnected(true);P().updateTyping();P().syncChatProgress?.();sync();});
+    events.addEventListener('error',()=>{if(ui.events!==events)return;ui.connected=false;ui.typing.clear();window.PipiPageState?.setFeedHealthy(false);window.WaterdropChat?.setConnected(false);P().updateTyping(undefined,false,null);});
+    events.addEventListener('heartbeat',()=>{if(ui.events===events){ui.lastEventAt=Date.now();window.PipiPageState?.setFeedHealthy(connectionHealthy());}});
+    events.addEventListener('revision',event=>{if(ui.events!==events)return;ui.lastEventAt=Date.now();const data=JSON.parse(event.data);if(data.revision>state().revision)sync();});
+    events.addEventListener('typing',event=>{if(ui.events!==events)return;ui.lastEventAt=Date.now();setChatProgress(JSON.parse(event.data));});
   }
-  function stop() {ui.events?.close();ui.events=null;ui.started=false;ui.config=null;ui.configRevision=null;ui.readOnEntry=false;ui.loading=null;ui.typing.clear();P()?.updateTyping(undefined,false,null);window.PipiReminders?.reset();ui.memCache.clear();ui.memRecallResults.clear();ui.importState=null;ui.activity.clear();removeSessionKey(scheduleDraftKey);removeSessionKey(voiceDraftKey);removeSessionKey(outreachDraftKey);window.PipiUsage?.reset();window.PipiSchedule?.reset();window.PipiModels?.reset();}
-  function activity(roleId) {const now=Date.now();if(now-(ui.activity.get(roleId)||0)<2000)return;ui.activity.set(roleId,now);P().api('/api/engine/typing',{roleId}).catch(error=>{if(error.status!==401)console.debug('输入状态上报失败');});}
+  function pause(){ui.events?.close();ui.events=null;ui.connected=false;ui.lastEventAt=0;ui.started=false;ui.typing.clear();P()?.updateTyping(undefined,false,null);window.PipiPageState?.setFeedHealthy(false);window.WaterdropChat?.setConnected(false);}
+  function stop() {pause();ui.syncFailed=false;ui.config=null;ui.configRevision=null;ui.readOnEntry=false;ui.loading=null;ui.typing.clear();P()?.updateTyping(undefined,false,null);window.PipiReminders?.reset();ui.memCache.clear();ui.memLoading.clear();ui.memExpanded.clear();ui.memRecallResults.clear();ui.lifeMemoryViews.clear();ui.lifeStickerEditing.clear();ui.memQuery='';ui.importState=null;ui.activity.clear();removeSessionKey(scheduleDraftKey);removeSessionKey(voiceDraftKey);removeSessionKey(outreachDraftKey);window.PipiUsage?.reset();window.PipiSchedule?.reset();window.PipiModels?.reset();}
+  function activity(roleId) {if(P().isReadOnly?.())return;const now=Date.now();if(now-(ui.activity.get(roleId)||0)<2000)return;ui.activity.set(roleId,now);P().api('/api/engine/typing',{roleId}).catch(error=>{if(error.status!==401)console.debug('输入状态上报失败');});}
   function resetActivity(roleId) {ui.activity.delete(roleId);}
-  function stopActivity(roleId) {resetActivity(roleId);P().api('/api/engine/typing',{roleId,active:false}).catch(error=>{if(error.status!==401)console.debug('输入状态解除失败');});}
-  window.PipiEngine={render,bind,openSettings,renderRoleLibrary,bindRoleLibrary,renderRoleReferences,bindReferences,start,stop,activity,resetActivity,stopActivity,saveModels:saveAI,acceptConfig,newModel,editModel,setChatProgress,isTyping:roleId=>ui.typing.has(roleId),serviceReady,refreshConfig:load,invalidateJobs:roleId=>window.PipiReminders.invalidate(roleId)};
+  function stopActivity(roleId) {resetActivity(roleId);if(P().isReadOnly?.())return;P().api('/api/engine/typing',{roleId,active:false}).catch(error=>{if(error.status!==401)console.debug('输入状态解除失败');});}
+  window.PipiEngine={render,bind,openSettings,renderRoleLibrary,bindRoleLibrary,renderRoleReferences,bindReferences,start,stop,pause,connectionHealthy,synced:()=>{ui.syncFailed=false;},activity,resetActivity,stopActivity,saveModels:saveAI,acceptConfig,newModel,editModel,setChatProgress,isTyping:roleId=>ui.typing.has(roleId),serviceReady,refreshConfig:load,invalidateJobs:roleId=>window.PipiReminders.invalidate(roleId)};
 })();

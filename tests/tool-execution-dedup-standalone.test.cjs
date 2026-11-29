@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const FixtureState=require('./fixtures/stored-state.cjs');
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const http=require('node:http'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {randomUUID}=require('node:crypto'),{setTimeout:wait}=require('node:timers/promises');
@@ -8,7 +9,7 @@ const {createApp}=require('../server.cjs');
 const PASSWORD='Synthetic-dedup-only_2026!';
 const first='{"amountYuan":1,"note":"同一收款对象的明确两笔"}';
 const reordered='{"note":"同一收款对象的明确两笔","amountYuan":1}';
-function transfer(id,args=first){return {id,type:'function',function:{name:'send_transfer',arguments:args}};}
+function transfer(id,args=first){return {id,type:'function',function:{name:'wallet_action',arguments:JSON.stringify({operation:'send_transfer',...JSON.parse(args)})}};}
 function tools(...calls){return {role:'assistant',content:null,tool_calls:calls};}
 function answer(){return {role:'assistant',content:'固定协议测试结束。'};}
 async function until(check,label){
@@ -51,7 +52,7 @@ async function fixture(t,respond){
     assert.equal(response.status,200,JSON.stringify(value));return value;
   }
   await request('/api/setup',{password:PASSWORD,displayName:'隔离工具测试'});
-  const state=()=>JSON.parse(app.db.prepare('SELECT json FROM app WHERE id=1').get().json),roleId=state().roles[0].id;
+  const state=()=>FixtureState.readState(app.db),roleId=state().roles[0].id;
   const runFor=id=>Object.values(state().engine.data.execution?.runs||{}).find(run=>run.targetId===id);
   async function send(){return (await request('/api/chat',{roleId,text:'请按固定协议执行虚拟转账',requestId:randomUUID()})).messageId;}
   async function finish(id,status='completed'){return until(()=>{const run=runFor(id);if(run?.status==='failed'&&status!=='failed')throw new Error(run.error);return run?.status===status&&state();},status);}

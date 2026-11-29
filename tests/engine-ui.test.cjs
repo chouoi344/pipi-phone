@@ -210,7 +210,8 @@ test('engine UI models: provider categories and home preferences expose one sett
   assert.match(html,/屁屁自己的站/);assert.match(html,/语音转文字/);assert.match(html,/重排序/);assert.equal((html.match(/data-model-category=/g)||[]).length,7);assert.doesNotMatch(html,/name="temperature"/);
   assert.doesNotMatch(html,/id="engine-model-extras"|id="model-advanced"|name="chat"|name="stt"|name="tts"/);
   const home=f.engine.render('engine-home');
-  for(const key of ['chat','fallbacks','caption','strategy','compress','triggerRatio','keepRecentRatio','maxTurns','dropTurns','prompt'])assert.equal((home.match(new RegExp('data-model-pref="'+key+'"','g'))||[]).length,1,key);
+  for(const key of ['chat','fallbacks','caption','strategy','triggerRatio','keepRecentRatio','maxTurns','dropTurns','prompt'])assert.equal((home.match(new RegExp('data-model-pref="'+key+'"','g'))||[]).length,1,key);
+  assert.doesNotMatch(home,/data-model-pref="(?:compress|background)"|后台辅助模型/);
   assert.doesNotMatch(home,/主动消息|朋友圈|更多设置|NaN/);assert.doesNotMatch(f.engine.render('engine-functions'),/长对话整理/);
 });
 test('图片转述要求在模型选择下方编辑，旧入口显示同一设置页',async()=>{
@@ -282,11 +283,14 @@ test('engine UI models: fallback edits stay local on cancel and save in the chos
   const f=await fixture(),editor=editorHarness(f),control={dataset:{modelPref:'fallbacks'}};
   f.config.ai.models=['one','two','three'].map(id=>modelEntry(id));f.config.ai.assign.chat='one';f.config.ai.assign.chatFallbacks=['two','one'];await f.engine.refreshConfig();
   const before=structuredClone(f.config.ai),checks=f.config.ai.models.map(model=>({checked:false,dataset:{fallbackChoice:model.id}}));
-  const move={dataset:{fallbackMove:'1',direction:'-1'}},root={innerHTML:'',querySelectorAll:selector=>selector==='[data-fallback-choice]'?checks:selector==='[data-fallback-move]'?[move]:[]};
+  const form={isConnected:true},move={dataset:{fallbackMove:'1',direction:'-1'}},root={innerHTML:'',closest:selector=>selector==='form'?form:null,querySelectorAll:selector=>selector==='[data-fallback-choice]'?checks:selector==='[data-fallback-move]'?[move]:[]};
   f.nodes.set('#model-fallback-choices',root);f.groups.set('[data-model-pref]',[control]);f.engine.render('engine-home');f.engine.bind('engine-home');control.onclick();
+  assert.equal(form.hasUnsavedDraft(),false);
   checks[2].checked=true;checks[2].onchange();move.onclick();assert.deepEqual(f.config.ai,before);assert.equal(f.calls.some(call=>call.route==='/api/engine/models'),false);
+  assert.equal(form.hasUnsavedDraft(),true);
   // Closing the sheet discards its local selection; opening it again starts from saved values.
   f.P.closePage();control.onclick();assert.doesNotMatch(root.innerHTML,/3\. three/);
+  assert.equal(form.hasUnsavedDraft(),false);
   checks[2].checked=true;checks[2].onchange();move.onclick();checks[1].checked=false;checks[1].onchange();await editor.current.save({isConnected:true});
   assert.deepEqual(structuredClone(f.config.ai),{...before,assign:{...before.assign,chatFallbacks:['one','three']}});
 });
@@ -406,9 +410,9 @@ test('engine UI: timezone opens directly, saves on selection and leaves the exis
 function productFunction(name){const match=new RegExp('^  (?:async )?function '+name+'\\(','m').exec(app);assert.ok(match,name);const end=/\n  (?:async )?function /.exec(app.slice(match.index+match[0].length));return app.slice(match.index,match.index+match[0].length+end.index);}
 test('engine UI: three sends can be accepted concurrently while the composer keeps the new unsent draft',async()=>{
   const pending=[],requests=[],activityResets=[];
-  const context=vm.createContext({crypto:require('node:crypto').webcrypto,console,pending,requests,window:{PipiEngine:{resetActivity:id=>activityResets.push(id)}}});
+  const context=vm.createContext({authEpoch:1,sessionWritable:()=>true,crypto:require('node:crypto').webcrypto,console,pending,requests,window:{PipiEngine:{resetActivity:id=>activityResets.push(id)}}});
   vm.runInContext(`let imageVariants=false,composeImageMeta=null,composeComposing=false,recordingSession=null,composeText='第一条',composeImage='',composeStickerId='',quoteId='',route={name:'chat',arg:'alice'},panel='',forceBottomRole='',composerSelection={};const state={messages:[]},drafts=new Map(),composerHistories=new Map(),failedSends=new Map(),chatScrolls=new Map();function roleById(id){return {id};}function updateComposer(){}function receiveState(){}function toast(){}function refresh(){}function api(path,body){requests.push({path,body});return new Promise(resolve=>pending.push(()=>resolve({state:{revision:requests.length}})));}
-    const sending=false,pendingSends=new Map(),view={querySelector:()=>null};
+    const sending=false,pendingSends=new Map(),outboxDrafts=new Map(),view={querySelector:()=>null};async function refreshOutbox(){}
     ${productFunction('canSendComposerDraft')}
     ${productFunction('quotedMessage')}
     ${productFunction('sendMessage')}
@@ -418,16 +422,34 @@ test('engine UI: three sends can be accepted concurrently while the composer kee
 });
 test('engine UI: incoming pending payments show receive and return controls and update their status after handling',async()=>{
   const featureSource=fs.readFileSync(path.join(__dirname,'../public/features.js'),'utf8'),transactions=[{id:'tx',roleId:'alice',direction:'in',type:'transfer',status:'pending',amountCents:3200,note:'买杯奶茶',createdAt:Date.now()}],calls=[],controls=[{dataset:{paymentHandle:'receive'},isConnected:true,listeners:{},addEventListener(name,handler){this.listeners[name]=handler;}},{dataset:{paymentHandle:'return'},isConnected:true,listeners:{},addEventListener(name,handler){this.listeners[name]=handler;}}];let html='';
-  const P={getState:()=>({profile:{name:'我'},roles:[{id:'alice',name:'小甲'}],wallet:{transactions}}),esc:escape,icons:{transfer:'',chevron:''},avatar:()=>'',openPage:(title,body)=>html=body,refresh(){},preserveChatLayout(callback){callback();},toast:message=>{throw new Error(message);},act:async(type,payload)=>{calls.push({type,payload});transactions[0].status=payload.action==='receive'?'received':'returned';}};
+  const listeners=new Set();
+  const P={onStateChange(fn){listeners.add(fn);return ()=>listeners.delete(fn);},getState:()=>({profile:{name:'我'},roles:[{id:'alice',name:'小甲'}],wallet:{transactions}}),esc:escape,icons:{transfer:'',chevron:''},avatar:()=>'',openPage:(title,body)=>html=body,refresh(){},preserveChatLayout(callback){callback();},toast:message=>{throw new Error(message);},act:async(type,payload)=>{calls.push({type,payload});transactions[0].status=payload.action==='receive'?'received':'returned';}};
   const pageClasses=new Set(),editor={classList:{add:(...items)=>items.forEach(item=>pageClasses.add(item))}};
-  const window={Pipi:P},document={querySelectorAll:selector=>selector==='[data-payment-handle]'?controls:[],querySelector:selector=>selector==='#overlay > .page-editor'?editor:null};vm.runInNewContext(featureSource,{window,document,console,setTimeout,clearTimeout,setInterval:()=>1,clearInterval(){},Date});
+  const detail={isConnected:true,closest:()=>null},overlay={};
+  const window={Pipi:P},document={getElementById:id=>id==='overlay'?overlay:null,querySelectorAll:selector=>selector==='[data-payment-handle]'?controls:[],querySelector:selector=>selector==='#overlay > .page-editor'?editor:selector.endsWith('.wallet-transaction-detail')?detail:null};
+  class MutationObserver{observe(root){assert.equal(root,overlay);}disconnect(){}}
+  vm.runInNewContext(featureSource,{window,document,console,setTimeout,clearTimeout,MutationObserver,Date});
   window.PipiFeatures.walletTransaction('tx',undefined,{fromChat:true});assert.match(html,/待领取/);assert.match(html,/data-payment-handle="receive"/);assert.match(html,/data-payment-handle="return"/);await controls[0].listeners.click({currentTarget:controls[0]});assert.equal(calls[0].type,'wallet.handle');assert.equal(calls[0].payload.id,'tx');assert.equal(calls[0].payload.action,'receive');assert.match(html,/已收款/);assert.doesNotMatch(html,/data-payment-handle=/);
-  transactions[0].status='returned';window.PipiFeatures.walletTransaction('tx',undefined,{fromChat:true});assert.match(html,/已退还/);assert.doesNotMatch(html,/data-payment-handle=/);
+  transactions[0].status='returned';assert.equal(listeners.size,1);for(const notify of [...listeners])notify();assert.match(html,/已退还/);assert.doesNotMatch(html,/data-payment-handle=/);
 });
 test('engine UI: payment chat cards use persisted transaction state and resolved styling',()=>{
-  const scope=vm.createContext({window:{PipiEngine:{isTyping:()=>false}}});
-  vm.runInContext(`const state={profile:{},roles:[{id:'alice',name:'小甲'}],messages:[{id:'m',roleId:'alice',type:'transfer',sender:'assistant',createdAt:0,content:'转账',meta:{amountCents:1000,transactionId:'tx'}}],wallet:{transactions:[{id:'tx',status:'pending'}]}};const route={arg:'alice'},chatHistoryPageSize=120,chatHistoryWindows=new Map(),chatScrolls=new Map();let focusMessageId='',forceBottomRole='',chatSelection=null,pendingSends=new Map(),renderPendingSend=()=>"",slowReplyRole='';const esc=value=>String(value??''),richText=esc,safeImage=()=>false,header=title=>title,roleName=r=>r.name,roleById=id=>state.roles.find(r=>r.id===id),shortTime=()=>'',avatar=()=>'',icons={},transferCardMark='',redpacketCardMark='',iconButton=()=>'',renderComposer=()=>'';${productFunction('renderChat')}globalThis.ui={renderChat,setStatus:status=>state.wallet.transactions[0].status=status};`,scope);
+  const scope=vm.createContext({Sync:require('../public/state-sync.js'),window:{PipiEngine:{isTyping:()=>false}}});
+  vm.runInContext(`const state={profile:{},roles:[{id:'alice',name:'小甲'}],messages:[{id:'m',roleId:'alice',type:'transfer',sender:'assistant',createdAt:0,content:'转账',meta:{amountCents:1000,transactionId:'tx'}}],wallet:{transactions:[{id:'tx',status:'pending'}]}};const route={arg:'alice'},chatHistoryPageSize=120,chatHistoryWindows=new Map(),chatScrolls=new Map();let focusMessageId='',forceBottomRole='',chatSelection=null,pendingSends=new Map(),renderPendingSend=()=>"",slowReplyRole='';const esc=value=>String(value??''),richText=esc,safeImage=()=>false,header=title=>title,roleName=r=>r.name,roleById=id=>state.roles.find(r=>r.id===id),shortTime=()=>'',avatar=()=>'',icons={},transferCardMark='',redpacketCardMark='',iconButton=()=>'',renderComposer=()=>'';const runtimeIndex=Sync.createIndex(),messagesForRole=id=>runtimeIndex.read(state).messagesByRole.get(id)||[],messageById=id=>runtimeIndex.read(state).messagesById.get(id),transactionById=id=>runtimeIndex.read(state).transactionsById.get(id),chatRowHTML=new Map(),transcriptViews=new Map(),chatImageSizes=new Map(),chatPreviewStatus=new Map(),retryingMessages=new Set();${productFunction('renderChat')}globalThis.ui={renderChat,setStatus:status=>state.wallet.transactions[0].status=status};`,scope);
   assert.match(scope.ui.renderChat(),/请收款/);assert.doesNotMatch(scope.ui.renderChat(),/payment-resolved/);scope.ui.setStatus('received');assert.match(scope.ui.renderChat(),/已收款/);assert.match(scope.ui.renderChat(),/payment-resolved/);scope.ui.setStatus('returned');assert.match(scope.ui.renderChat(),/已退还/);
+});
+
+test('SSE health follows visible heartbeats, 30-second silence, HTTP sync failures, reconnect and logout',async()=>{
+  const f=await fixture();f.engine.start();const events=f.events[0];assert.equal(f.engine.connectionHealthy(),false);
+  events.readyState=1;events.emit('open');await turn();assert.equal(f.engine.connectionHealthy(),true);
+  const reads=()=>f.calls.filter(call=>call.route?.startsWith('/api/state')).length,opened=reads();
+  f.advance(29999);events.emit('heartbeat',{at:Date.now()});assert.equal(reads(),opened);assert.equal(f.engine.connectionHealthy(),true);
+  f.advance(30001);assert.equal(f.engine.connectionHealthy(),false);events.emit('heartbeat',{});assert.equal(f.engine.connectionHealthy(),true);
+  const request=f.P.api;f.P.api=async(route,body)=>{if(route.startsWith('/api/state'))throw Error('isolated sync failure');return request(route,body);};
+  events.emit('revision',{revision:f.state.revision+1});await turn();assert.equal(f.engine.connectionHealthy(),false);
+  f.engine.synced();assert.equal(f.engine.connectionHealthy(),true);
+  events.readyState=0;events.emit('error');assert.equal(f.engine.connectionHealthy(),false);
+  f.P.api=request;events.readyState=1;events.emit('open');await turn();assert.equal(f.engine.connectionHealthy(),true);
+  f.engine.stop();assert.equal(events.closed,true);events.emit('heartbeat',{});assert.equal(f.engine.connectionHealthy(),false);
 });
 test('engine UI metadata: aliases select capabilities while zero stays automatic and existing settings stay intact',async()=>{
   const f=await fixture(),editor=editorHarness(f),inputs=['text','image','audio','tool_use'].map(value=>({value,checked:true})),name={value:''},capacity={value:0};
@@ -561,4 +583,8 @@ test('engine UI models: hidden fields retain saved values for every non-chat cat
  test('engine UI models: new catalog entries keep automatic capacity despite recognized metadata',async()=>{
   const f=await fixture(),entry=f.engine.newModel('custom','model-name',{kind:'chat',maxContextTokens:1000000,capabilities:['text','image']});
   assert.equal(entry.maxContextTokens,0);assert.deepEqual([...entry.capabilities],['text','image']);
+});
+test('v2.1 专用判断模型仍能显示当前使用并改选，后台辅助入口已移除',async()=>{
+ const f=await fixture();f.config.ai.models.push({id:'selected-score',sourceId:'custom',model:'score-a',kind:'decision',capabilities:[],enabled:true},{id:'other-score',sourceId:'custom',model:'score-b',kind:'decision',capabilities:[],enabled:true});f.config.ai.assign.decision='selected-score';f.config.ai.assign.background='retired';
+ await f.engine.refreshConfig();f.models.restoreCategory('decision','custom');const html=f.engine.render('providers');assert.match(html,/当前使用/);assert.match(html,/data-card-model-use="other-score"/);assert.doesNotMatch(html,/data-card-model-use="selected-score"/);assert.doesNotMatch(f.engine.render('engine-home'),/后台辅助模型|data-model-pref="background"/);
 });

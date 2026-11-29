@@ -10,7 +10,10 @@
       }
       // New native shells recheck a previously offline connection in the
       // background. Older APKs do not expose this prompt command.
-      if (nativeBridge) window.prompt('pipi-client-compat:' + token, 'get');
+      if (nativeBridge) {
+        if(window.__pipiSessionEvents && window.PipiAndroidPage?.verifyNativeProtocol)window.PipiAndroidPage.verifyNativeProtocol();
+        else window.prompt('pipi-client-compat:' + token, 'get');
+      }
       return;
     }
     if (!token || !/\bPipiPhoneAndroid\/1(?:\.|\b)/.test(navigator.userAgent)) return;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const FixtureState=require('./fixtures/stored-state.cjs');
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),http=require('node:http');
 const {createApp}=require('../server.cjs'),Proxy=require('../lib/trusted-proxy.cjs');
@@ -113,34 +114,34 @@ test('logging out during a slow TAR restore prevents the old session from replac
   const f=await fixture(t),a=f.device();ok(await a.request('/api/setup',{password:PASSWORD,displayName:'原名称'}));
   const prepared=ok(await a.request('/api/backup/prepare',{includeKeys:false,includeMedia:false}));
   const download=await fetch(f.origin+'/api/backup/download?token='+prepared.token,{headers:{Cookie:a.cookie}});assert.equal(download.status,200);const bytes=Buffer.from(await download.arrayBuffer());
-  ok(await a.request('/api/action',{type:'profile.save',payload:{name:'当前名称'}}));const before=f.app.db.prepare('SELECT json FROM app WHERE id=1').get().json;
+  ok(await a.request('/api/action',{type:'profile.save',payload:{name:'当前名称'}}));const before=JSON.stringify(FixtureState.readState(f.app.db));
   let upload;const result=new Promise((resolve,reject)=>{
     upload=http.request(f.origin+'/api/restore/tar',{method:'POST',headers:{Cookie:a.cookie,Origin:f.origin,'Content-Type':'application/x-tar','Content-Length':bytes.length,'X-CSRF-Token':a.csrf}},res=>{res.resume();res.on('end',()=>resolve(res.statusCode));});upload.on('error',reject);upload.write(bytes.subarray(0,512));
   });
   await new Promise(resolve=>setTimeout(resolve,20));ok(await a.request('/api/logout',{}));upload.end(bytes.subarray(512));assert.equal(await result,401);
-  assert.equal(f.app.db.prepare('SELECT json FROM app WHERE id=1').get().json,before);assert.deepEqual(fs.readdirSync(path.join(f.dataDir,'.streaming-backup')),[]);
+  assert.equal(JSON.stringify(FixtureState.readState(f.app.db)),before);assert.deepEqual(fs.readdirSync(path.join(f.dataDir,'.streaming-backup')),[]);
 });
 
 test('RESET_PASSWORD preserves app JSON, requires a persisted one-time token, and cannot reset again on restart',async t=>{
   const f=await fixture(t),a=f.device(),b=f.device();ok(await a.request('/api/setup',{password:PASSWORD,displayName:'原来的名字'}));
   ok(await a.request('/api/action',{type:'role.save',payload:{name:'保留好友'}}));ok(await b.request('/api/login',{password:PASSWORD}));
-  const before=f.app.db.prepare('SELECT json FROM app WHERE id=1').get().json;
+  const before=JSON.stringify(FixtureState.readState(f.app.db));
   const output=[],original=console.log;console.log=(...args)=>output.push(args.join(' '));
   try{await f.restart({resetPassword:true});}finally{console.log=original;}
-  assert.equal(f.app.db.prepare('SELECT json FROM app WHERE id=1').get().json,before);assert.equal(f.app.db.prepare('SELECT COUNT(*) AS n FROM sessions').get().n,0);
+  assert.equal(JSON.stringify(FixtureState.readState(f.app.db)),before);assert.equal(f.app.db.prepare('SELECT COUNT(*) AS n FROM sessions').get().n,0);
   const token=f.token();assert.match(token,/^[a-f0-9]{48}$/);assert.ok(output.some(line=>line.includes(token)));
   assert.equal((await a.request('/api/state')).status,401);assert.equal(ok(await a.request('/api/status')).setupTokenRequired,true);
   assert.equal((await a.request('/api/setup',{password:NEW_PASSWORD})).status,403);
   await f.restart({resetPassword:true});assert.equal(f.token(),token);
   ok(await a.request('/api/setup',{password:NEW_PASSWORD,setupToken:token,displayName:'不得覆盖原名'}));
-  assert.equal(f.app.db.prepare('SELECT json FROM app WHERE id=1').get().json,before);assert.equal(fs.existsSync(path.join(f.dataDir,'setup-token.txt')),false);
+  assert.equal(JSON.stringify(FixtureState.readState(f.app.db)),before);assert.equal(fs.existsSync(path.join(f.dataDir,'setup-token.txt')),false);
   assert.equal((await b.request('/api/setup',{password:PASSWORD,setupToken:token})).status,409);
   await f.restart({resetPassword:true});assert.equal(ok(await a.request('/api/status')).setupRequired,false);ok(await a.request('/api/login',{password:NEW_PASSWORD}));
   assert.equal((await b.request('/api/login',{password:PASSWORD})).status,401);
   await f.restart({resetPassword:false});
   console.log=()=>{};try{await f.restart({resetPassword:true});}finally{console.log=original;}
   assert.notEqual(f.token(),token);assert.equal(ok(await a.request('/api/status')).setupRequired,true);
-  assert.equal(f.app.db.prepare('SELECT json FROM app WHERE id=1').get().json,before);
+  assert.equal(JSON.stringify(FixtureState.readState(f.app.db)),before);
 });
 
 test('a token-file write failure cannot clear the existing password, sessions or reset latch',async t=>{
@@ -148,11 +149,11 @@ test('a token-file write failure cannot clear the existing password, sessions or
   t.after(async()=>{await app.close();fs.rmSync(dataDir,{recursive:true,force:true});});
   let origin='http://127.0.0.1:'+app.server.address().port;
   const setup=await fetch(origin+'/api/setup',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({password:PASSWORD})});assert.equal(setup.status,200);await setup.arrayBuffer();const cookie=setup.headers.get('set-cookie').split(';')[0];
-  const before=app.db.prepare('SELECT json FROM app WHERE id=1').get().json;await app.close();
+  const before=JSON.stringify(FixtureState.readState(app.db));await app.close();
   const write=fs.writeFileSync;fs.writeFileSync=(file,...args)=>{if(String(file).startsWith(path.join(dataDir,'.setup-token-reset-')))throw Object.assign(new Error('isolated write failure'),{code:'EACCES'});return write(file,...args);};
   try{assert.throws(()=>createApp({dataDir,trustProxy:'',resetPassword:true}),error=>error.code==='EACCES');}finally{fs.writeFileSync=write;}
   app=createApp({dataDir,host:'127.0.0.1',port:0,trustProxy:'',resetPassword:false});await app.listen();origin='http://127.0.0.1:'+app.server.address().port;
-  assert.equal(app.db.prepare('SELECT json FROM app WHERE id=1').get().json,before);assert.equal(app.db.prepare("SELECT value FROM meta WHERE key='resetPasswordConsumed'").get(),undefined);
+  assert.equal(JSON.stringify(FixtureState.readState(app.db)),before);assert.equal(app.db.prepare("SELECT value FROM meta WHERE key='resetPasswordConsumed'").get(),undefined);
   const state=await fetch(origin+'/api/state',{headers:{Cookie:cookie}});assert.equal(state.status,200);await state.arrayBuffer();
   const login=await fetch(origin+'/api/login',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({password:PASSWORD})});assert.equal(login.status,200);await login.arrayBuffer();
   assert.equal(fs.readdirSync(dataDir).some(name=>name.includes('setup-token')),false);

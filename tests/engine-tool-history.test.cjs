@@ -87,6 +87,10 @@ test('不支持工具的模型保留聊天记录，省去历史工具协议及�
 test('总结输入保留双方说过的话，省去协议记录，摘要边界后不重复注入',async()=>{
   const f=fixture();const {target}=await f.act();
   f.state().messages.find(m=>m.id===target.id).content='旧聊天'.repeat(1000);
+  for(let i=0;i<18;i++){
+    f.user('后续问题'+i);
+    S.message(f.state(),S.role(f.state(),f.roleId),'assistant','后续回答'+i);
+  }
   f.config.maxContextTokens=700;
   f.opts.modelApi.resolve=(s,purpose)=>purpose==='compress'?{...f.config,maxContextTokens:128000}:f.config;
   let summaryInput;
@@ -96,6 +100,10 @@ test('总结输入保留双方说过的话，省去协议记录，摘要边界�
   assert.ok(!summaryInput.includes('remember_action'));
   assert.ok(summaryInput.includes('已办好'));assert.ok(!summaryInput.includes('已完成的事'));
   assert.ok(!f.requests.at(-1).some(m=>m.tool_calls||m.role==='tool'));
+  const sent=f.requests.at(-1);
+  assert.deepEqual(sent.filter(m=>m.role==='system').map(m=>m.content.match(/# 之前聊天的整理记录\n(.*)/)?.[1]),['已经办好一件事']);
+  assert.ok(sent.some(m=>m.content==='后续回答17'));
+  assert.equal(JSON.stringify(sent).split('已经办好一件事').length,2);
   assert.ok(f.state().engine.summaries[f.roleId]);
 });
 

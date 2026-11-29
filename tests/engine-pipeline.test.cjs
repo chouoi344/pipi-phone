@@ -6,33 +6,42 @@ function fixture({capacity=100000,capabilities=['text'],messages=[]}={}){
   let state={settings:{timezone:'Asia/Shanghai',modules:{},ai:{sources:[{id:'source',baseUrl:'http://isolated.invalid',key:'isolated'}],models:[{id:'chat',sourceId:'source',kind:'chat',capabilities}],assign:{chat:'chat',caption:''}}},roles:[{id:'r',name:'甲',prompt:'只知道甲',relationship:'朋友',personaId:'p',permissions:{},quietStart:'22:00',quietEnd:'08:00'},{id:'other',name:'乙',prompt:'SECRET_OTHER_ROLE'}],personas:[{id:'p',name:'我的身份',prompt:'本会话人设'},{id:'otherp',name:'SECRET_OTHER_PERSONA',prompt:'SECRET_OTHER_PERSONA'}],profile:{name:'用户'},messages,memories:[{roleId:'r',content:'一起去过公园'},{roleId:'other',content:'SECRET_OTHER_MEMORY'}],moments:[],wallet:{transactions:[]},ledger:[{note:'SECRET_LEDGER'}]};
   R.ensure(state);const requests=[];
   const config={id:'chat',capabilities,maxContextTokens:capacity};
-  const api={resolve:(s,purpose)=>purpose==='compress'?{...config,maxContextTokens:100000}:config,call:async(s,request)=>{requests.push(structuredClone({...request,signal:undefined,onUsage:undefined,prepareMessages:undefined,beforeRequest:undefined}));return {message:{role:'assistant',content:request.purpose==='compress'?'保留的旧事':'你好。\n今天好吗？'},usage:{inputTokens:20,estimated:false,inputEstimated:false},modelId:'chat',model:config};}};
+  const api={resolve:(s,purpose)=>purpose==='compress'?{...config,maxContextTokens:100000}:config,call:async(s,request)=>{const active=api.resolve(s,request.purpose),messages=request.prepareMessages?await request.prepareMessages(active,request.messages):request.messages;request.beforeRequest?.();requests.push(structuredClone({...request,messages,signal:undefined,onUsage:undefined,prepareMessages:undefined,beforeRequest:undefined}));return {message:{role:'assistant',content:request.purpose==='compress'?'保留的旧事':'你好。\n今天好吗？'},usage:{inputTokens:20,estimated:false,inputEstimated:false},modelId:'chat',model:config};}};
   const opts={getState:()=>structuredClone(state),mutate:fn=>{const value=fn(state);return {state:structuredClone(state),value};},roleId:'r',modelApi:api,now:()=>Date.parse('2026-11-15T09:00:00Z')};
   return {opts,requests,api,state:()=>state,config};
 }
 function m(id,sender,content,extra={}){return {id,roleId:'r',sender,content,type:'text',status:'sent',createdAt:Number(id.replace(/\D/g,''))*1000,...extra};}
+const withoutTurnContext=content=>typeof content==='string'?content.replace(/^<turn_context>[\s\S]*?<\/turn_context>\n?/,''):content;
+function protectedRecent(){const rows=[];for(let i=0;i<15;i++)rows.push(m('recent-u'+i,'user','保留问'+i),m('recent-a'+i,'assistant','保留答'+i));return rows;}
+test('限制轮数时保留完整的连续用户消息、工具回复及相邻系统消息',()=>{
+  const rows=['system','user','user','system','assistant','system','user','system','user','user','assistant','system','user','user'].map((sender,i)=>m('m'+i,sender,String(i)));
+  const state={engine:{data:{execution:{history:{m6:{blocks:[{}]}}}}}};
+  const expected=[[0,1,2,3,4,5],[6,7],[8,9,10,11],[12,13]].map(group=>group.map(i=>rows[i]));
+  for(let limit=1;limit<=5;limit++)assert.deepEqual(P.rounds(rows,state,limit),expected.slice(-limit));
+  assert.deepEqual(P.rounds(rows,state),expected);
+});
 test('估算按中文、emoji字素、图片和语音的规定计数',()=>{
   assert.ok(Math.abs(P.estimate('你好abc')-2.1)<.0001);
   assert.equal(P.estimate('👨‍👩‍👧‍👦👍🏽🇨🇳'),6);
   assert.equal(P.estimate({type:'image_url',image_url:{url:'x'}}),765);
   assert.equal(P.estimate({type:'input_audio'}),500);
 });
-test('回复超过150字保留一条，短回复按官方标点拆分且保留标点',()=>{
+test('长短回复都在自然停顿处拆分，标点保留',()=>{
   assert.deepEqual(D.split('你好。\n今天好吗？'),['你好。','今天好吗？']);
-  const text='一'.repeat(76)+'。\n'+'二'.repeat(76)+'。';assert.equal(D.split(text).length,1);
+  const text='一'.repeat(76)+'。\n'+'二'.repeat(76)+'。';assert.deepEqual(D.split(text),['一'.repeat(76)+'。','二'.repeat(76)+'。']);
   assert.equal(D.split('一。二。三。四。五。六。七。').length,7);
   assert.equal(D.split('一。二。三。四。五。六。七。').at(-1),'七。');
 });
-test('官方分段全文匹配保留内部换行，150字边界按Unicode码点计算',()=>{
+test('自然分段保留内部换行，150和151个Unicode码点没有整段切换',()=>{
   assert.deepEqual(D.split('第一行\n第二行。下一句！'),['第一行\n第二行。','下一句！']);
   const atLimit='😀'.repeat(148)+'。！';assert.equal([...atLimit].length,150);assert.deepEqual(D.split(atLimit),['😀'.repeat(148)+'。！']);
   const splitLimit='😀'.repeat(147)+'。好。';assert.equal([...splitLimit].length,150);assert.equal(D.split(splitLimit).length,2);
-  const overLimit='😀'+splitLimit;assert.deepEqual(D.split(overLimit),[overLimit]);
+  const overLimit='😀'+splitLimit;assert.deepEqual(D.split(overLimit),['😀'.repeat(148)+'。','好。']);
 });
-test('分段词模式去掉分隔词，清理规则只处理实际分段的短文本',()=>{
+test('长短回复都遵守分段词与清理规则，关闭后保留原文',()=>{
   assert.deepEqual(D.split('你好。还好吗？！最后一句',{splitMode:'words',splitWords:'。\n？！'}),['你好','还好吗','最后一句']);
   assert.deepEqual(D.split('你好。再见。',{cleanupPattern:'[。]'}),['你好','再见']);
-  const long='一'.repeat(151)+'。';assert.deepEqual(D.split(long,{cleanupPattern:'[。]'}),[long]);
+  const long='一'.repeat(151)+'。';assert.deepEqual(D.split(long,{cleanupPattern:'[。]'}),['一'.repeat(151)]);
   assert.deepEqual(D.split('你好。再见。',{enabled:false,cleanupPattern:'[。]'}),['你好。再见。']);
 });
 test('内容清理直接填写中文标点时逐个删除，按原文断句且丢弃清空的片段',()=>{
@@ -45,7 +54,7 @@ test('内容清理直接填写中文标点时逐个删除，按原文断句且�
   assert.deepEqual(D.split('等一下；我来了！真的？',{cleanupPattern:'；！'}),['等一下我来了','真的？']);
   assert.deepEqual(D.split('「你好」，来了。',{cleanupPattern:'「」，。'}),['你好来了']);
 });
-test('内容清理保留自定义正则、留空、关闭、字数上限与无匹配时的原文语义',()=>{
+test('内容清理兼容自定义正则，长句有软停顿、无匹配或关闭时保留原文',()=>{
   const f=fixture(),text='你好，来了。还好吗？';
   for(const cleanupPattern of ['[，。]','，|。']){
     R.apply(f.state(),'segments',{cleanupPattern});
@@ -57,11 +66,25 @@ test('内容清理保留自定义正则、留空、关闭、字数上限与无�
   assert.deepEqual(D.split(text,{cleanupPattern:'.'}),[]);
   assert.deepEqual(D.split(text,{cleanupPattern:''}),['你好，来了。','还好吗？']);
   assert.deepEqual(D.split(text,{enabled:false,cleanupPattern:'，。'}),[text]);
-  assert.deepEqual(D.split(text,{noSplitAbove:5,cleanupPattern:'，。'}),[text]);
+  assert.deepEqual(D.split(text,{noSplitAbove:5,cleanupPattern:'，。'}),['你好','来了','还好吗？']);
   assert.deepEqual(D.split(text,{sentencePattern:'unmatched',cleanupPattern:'，。'}),[text]);
   assert.deepEqual(D.split('，。',{cleanupPattern:'，。'}),[]);
   assert.throws(()=>R.apply(f.state(),'segments',{cleanupPattern:'['}),/正则表达式无效/);
 });
+test('长回复合并短句，段落、Emoji、分段词和英文词保留完整',()=>{
+  const sentence='带上相机再出发。',paragraph=sentence.repeat(40);
+  const chunks=D.split(paragraph+'\n\n到了给我发消息。');
+  assert.equal(chunks.at(-1),'到了给我发消息。');
+  assert.equal(chunks.slice(0,-1).join(''),paragraph);
+  assert.ok(chunks.length>2 && chunks.length<40);
+  const family='👨‍👩‍👧‍👦'.repeat(30);
+  assert.deepEqual(D.split(family),[family]);
+  const custom='甲'.repeat(180)+'<END>乙<END>丙';
+  assert.deepEqual(D.split(custom,{splitMode:'words',splitWords:'<END>'}),['甲'.repeat(180),'乙','丙']);
+  assert.deepEqual(D.split('a[+]b[+]c',{splitMode:'words',splitWords:'[+]'}),['a','b','c']);
+  assert.deepEqual(D.split('good morning everyone again',{noSplitAbove:9}),['good','morning','everyone','again']);
+});
+
 test('分段间隔和等待上限按声明计算',()=>{
   assert.equal(D.delay('abc',{intervalMode:'random',minSeconds:1.5,maxSeconds:3.5},()=>0),1500);
   assert.equal(D.delay('abc',{intervalMode:'random',minSeconds:1.5,maxSeconds:3.5},()=>1),3500);
@@ -86,8 +109,8 @@ test('停用时间间隔提示后，旧开启设置不会向角色追加间隔�
 });
 
 test('长对话整轮压缩，摘要写独立空间且聊天记录不变',async()=>{
-  const messages=[];for(let i=1;i<=8;i++)messages.push(m(String(i*2-1),'user','甲'.repeat(200)),m(String(i*2),'assistant','乙'.repeat(200)));
-  messages.push(m('17','user','当前问题'));
+  const messages=[];for(let i=1;i<=24;i++)messages.push(m(String(i*2-1),'user','甲'.repeat(200)),m(String(i*2),'assistant','乙'.repeat(200)));
+  messages.push(m('49','user','当前问题'));
   const f=fixture({capacity:900,messages});const before=structuredClone(f.state().messages);
   await P.run(f.opts);assert.equal(f.requests[0].purpose,'compress');assert.equal(f.requests[1].purpose,'chat');
   assert.equal(f.state().engine.summaries.r.text,'保留的旧事');assert.deepEqual(f.state().messages,before);
@@ -95,20 +118,20 @@ test('长对话整轮压缩，摘要写独立空间且聊天记录不变',async(
   assert.ok(f.requests[1].messages.length<messages.length);
 });
 test('保留比例分母是当前请求长度，保留最近整轮并缓存摘要边界',async()=>{
-  const f=fixture({capacity:1500,messages:[m('1','user','旧'.repeat(1000)),m('2','assistant','旧'.repeat(1000)),m('3','user','近'.repeat(20)),m('4','assistant','近答'.repeat(20)),m('5','user','当前问题')]});
+  const f=fixture({capacity:1500,messages:[m('1','user','旧'.repeat(1000)),m('2','assistant','旧'.repeat(1000)),...protectedRecent().slice(0,-2),m('near-u','user','近'.repeat(20)),m('near-a','assistant','近答'.repeat(20)),m('current','user','当前问题')]});
   await P.run(f.opts);const summary=f.state().engine.summaries.r;
   assert.ok(summary);assert.equal(summary.coveredMessageId,'2');
   const second=JSON.stringify(f.requests.at(-1).messages);assert.ok(second.includes('近'.repeat(20)));assert.ok(second.includes('当前问题'));
 });
 test('摘要失败按整轮丢弃，最后一轮原文超限仍完整交给模型',async()=>{
-  const f=fixture({capacity:500,messages:[m('1','user','旧'.repeat(500)),m('2','assistant','旧答'.repeat(500)),m('3','user','最新'.repeat(1500))]});
+  const f=fixture({capacity:500,messages:[m('1','user','旧'.repeat(500)),m('2','assistant','旧答'.repeat(500)),...protectedRecent(),m('3','user','最新'.repeat(1500))]});
   const call=f.api.call;f.api.call=async(s,r)=>{if(r.purpose==='compress')throw new Error('isolated compression failure');return call(s,r);};
   const before=structuredClone(f.state().messages);
   assert.equal(await P.run(f.opts),'你好。\n今天好吗？');
   assert.equal(f.state().engine.summaries.r,undefined);assert.equal(f.requests.length,1);
   const sent=f.requests[0].messages;
   assert.ok(P.estimate(sent)>f.config.maxContextTokens);
-  assert.ok(sent.some(m=>m.content==='最新'.repeat(1500)));
+  assert.ok(sent.some(m=>withoutTurnContext(m.content)==='最新'.repeat(1500)));
   assert.ok(!JSON.stringify(sent).includes('旧答'));
   assert.deepEqual(f.state().messages,before);
   assert.equal(f.state().engine.data.compression.lastError.message,'isolated compression failure');
@@ -158,11 +181,11 @@ test('再次发送相同图片时复用描述并缓存到新消息，角色仍�
   const f=fixture({messages:[m('1','user','SAME_IMAGE',{type:'image',meta:{caption:'同一只白猫'}}),m('2','user','SAME_IMAGE',{type:'image'})]});
   await P.run(f.opts);assert.equal(f.state().messages[1].meta.caption,'同一只白猫');const body=JSON.stringify(f.requests[0].messages);assert.equal(body.split('同一只白猫').length-1,2);assert.ok(!body.includes('你看不到内容'));assert.equal(f.requests.filter(r=>r.purpose==='caption').length,0);
 });
-test('工具结果只回模型，失败原因可见，达到步数后不提供工具',async()=>{
+test('工具结果只回模型，失败原因可见，达到步数后保留schema并显式禁止工具',async()=>{
   const f=fixture({capabilities:['text','tool_use'],messages:[m('1','user','做件事')]});R.apply(f.state(),'actions',{maxSteps:1});let calls=0,executed=0;
-  f.api.call=async(s,r)=>{f.requests.push(structuredClone({messages:r.messages,tools:r.tools}));calls++;return {message:calls===1?{role:'assistant',content:null,tool_calls:[{id:'tool1',type:'function',function:{name:'test_action',arguments:'{}'}}]}:{content:'已说明'},model:f.config,modelId:'chat'};};
+  f.api.call=async(s,r)=>{f.requests.push(structuredClone({messages:r.messages,tools:r.tools,toolChoice:r.toolChoice}));calls++;return {message:calls===1?{role:'assistant',content:null,tool_calls:[{id:'tool1',type:'function',function:{name:'test_action',arguments:'{}'}}]}:{content:'已说明'},model:f.config,modelId:'chat'};};
   const result=await P.run({...f.opts,tools:[{type:'function',function:{name:'test_action',parameters:{type:'object'}}}],executeTool:async()=>{executed++;throw new Error('余额不足');}});
-  assert.equal(result,'已说明');assert.equal(executed,1);assert.equal(f.requests[0].tools.length,1);assert.equal(f.requests[1].tools.length,0);assert.ok(f.requests[1].messages.some(m=>m.role==='tool'&&m.content.includes('余额不足')));assert.equal(f.state().messages.length,1);
+  assert.equal(result,'已说明');assert.equal(executed,1);assert.equal(f.requests[0].tools.length,1);assert.deepEqual(f.requests[1].tools,f.requests[0].tools);assert.equal(f.requests[1].toolChoice,'none');assert.ok(f.requests[1].messages.some(m=>m.role==='tool'&&m.content.includes('余额不足')));assert.equal(f.state().messages.length,1);
 });
 test('每阶段钩子顺序固定，打断后不保存摘要或执行动作',async()=>{
   const events=[],names=['beforeReceive','afterReceive','beforePreprocess','afterPreprocess','beforeAssemble','afterAssemble','beforeCompress','afterCompress','beforeModel','afterModel','beforeDeliver'];
@@ -176,7 +199,7 @@ test('压缩与压缩失败回退保留组装钩子注入的消息和最近原�
   try{for(const failCompression of [false,true]){
     const f=fixture({capacity:500,messages:[m('1','user','旧'.repeat(1000)),m('2','assistant','旧答'.repeat(1000)),m('3','user','当前问题')]}),call=f.api.call;
     if(failCompression)f.api.call=async(s,r)=>{if(r.purpose==='compress')throw new Error('isolated failure');return call(s,r);};
-    await P.run(f.opts);const body=JSON.stringify(f.requests.at(-1).messages);for(const text of ['AFTER_ASSEMBLE_INJECTION','BEFORE_COMPRESS_INJECTION','当前问题|HOOK_EDIT'])assert.ok(body.includes(text),text);
+    await P.run(f.opts);const sent=f.requests.at(-1).messages,body=JSON.stringify(sent);for(const text of ['AFTER_ASSEMBLE_INJECTION','BEFORE_COMPRESS_INJECTION','当前问题|HOOK_EDIT'])assert.ok(body.includes(text),text);assert.equal(sent.filter(message=>message.role==='system').length,1);
   }}finally{R.modules.pop();}
 });
 test('声明新增模块可直接列出、保存，错误类型与范围被拒绝',()=>{
@@ -223,8 +246,8 @@ test('中途垮成推理时只保留前面完整的台词，正常台词不受�
   assert.equal(beforeLeak(leaked),'等着，这次不欠你了。刚才灯闪黑了。\n\n先别急，等会儿再试试？');
   assert.equal(beforeLeak('用户想要一张自拍，但工具失败了。\n抱歉'),'');
   assert.equal(beforeLeak('半句话没说完send_image('),'');
-  for(const text of ['句子设计','检查气泡断句','The user wants a selfie.','下轮她肯定会问','按你自己的人设回应'])assert.equal(leakedReasoning(text),true,text);
-  for(const text of ['不对，是我记错了，今天周四。','不对，他应该是周三走的。','我们产品的用户想要更简单的界面。','你自己的人设别崩哈','下轮你请我吃饭。','The user is always right.','按你说的做，明早八点叫你。']){
+  for(const text of ['句子设计','检查气泡断句','The user wants a selfie.','下轮她肯定会问，按工具返回值组织回答','按你自己的人设回应'])assert.equal(leakedReasoning(text),true,text);
+  for(const text of ['不对，是我记错了，今天周四。','不对，他应该是周三走的。','我们产品的用户想要更简单的界面。','你自己的人设别崩哈','下轮你请我吃饭。','下轮她肯定会问，你准备好了吗？','The user is always right.','按你说的做，明早八点叫你。']){
     assert.equal(leakedReasoning(text),false,text);assert.equal(beforeLeak(text),text,text);
   }
 });
@@ -291,6 +314,7 @@ test('普通回复清理本会话旧标签、改写和裸编号，保留用户�
 function toolCall(id){return {id,type:'function',function:{name:'test_action',arguments:'{}'},extra_content:{google:{thought_signature:'preserved'}}};}
 test('每次请求按备用容量整轮裁剪，工具调用结果和最新连发原文保留',async()=>{
   const f=fixture({capabilities:['text','tool_use'],messages:[m('1','user','旧'.repeat(500)),m('2','assistant','旧答'.repeat(500)),m('3','user','最新甲'),m('4','user','最新乙')]});
+  R.apply(f.state(),'compression',{strategy:'truncate'});
   let count=0,prepared;
   f.api.call=async(s,r)=>{
     const config=count?{...f.config,id:'small',maxContextTokens:650}:f.config;
@@ -317,7 +341,7 @@ test('达到单次回复的八次工具调用上限后，只请求模型完成�
   let requests=0,executed=0;
   f.api.call=async(s,req)=>{
     const first=++requests===1;
-    assert.equal(req.tools.length,first?1:0);
+    assert.equal(req.tools.length,1);assert.equal(req.toolChoice,first?undefined:'none');
     const message=first?{content:'',tool_calls:Array.from({length:8},(_,i)=>toolCall(String(i)))}:{content:'完成'};
     return {message,model:f.config,modelId:'chat'};
   };
@@ -335,7 +359,7 @@ test('仅允许已执行动作的自主活动无正文结束，空推理不能�
 
 
 test('整理模型自身容量不足时记录失败并截断历史，不发送超限摘要请求',async()=>{
-  const f=fixture({capacity:650,messages:[m('1','user','旧'.repeat(1500)),m('2','assistant','旧答'.repeat(1500)),m('3','user','当前问题')]});
+  const f=fixture({capacity:650,messages:[m('1','user','旧'.repeat(1500)),m('2','assistant','旧答'.repeat(1500)),...protectedRecent(),m('3','user','当前问题')]});
   f.api.resolve=()=>f.config;
   await P.run(f.opts);
   assert.equal(f.requests.some(r=>r.purpose==='compress'),false);
@@ -355,7 +379,7 @@ test('自动识别容量在首轮压缩、整理预算和实际聊天请求中�
   t.mock.method(Providers,'request',async(config,path,{body})=>{
     requests.push({config,body});return {choices:[{message:{role:'assistant',content:'已回复'}}]};
   });
-  const f=fixture({messages:[m('1','user','旧'.repeat(1500)),m('2','assistant','旧答'.repeat(1500)),m('3','user','当前问题')]}),state=f.state();
+  const f=fixture({messages:[m('1','user','旧'.repeat(1500)),m('2','assistant','旧答'.repeat(1500)),...protectedRecent(),m('3','user','当前问题')]}),state=f.state();
   state.settings.ai.models=['chat','summary'].map(id=>({id,sourceId:'source',kind:'chat',model:'auto-pipeline-'+id,capabilities:['text'],maxContextTokens:0,extraBody:{}}));
   state.settings.ai.assign.compress='summary';state.settings.ai.assign.chatFallbacks=[];
   const savedModels=structuredClone(state.settings.ai.models);
@@ -387,19 +411,20 @@ test('最新轮超过估算容量时不吞掉模型实际返回的容量错误',
   let requests=0;
   f.api.call=async(s,r)=>{
     const sent=await r.prepareMessages(f.config,r.messages);requests++;
-    assert.ok(sent.some(m=>m.content==='当前原话'.repeat(1000)));
+    assert.ok(sent.some(m=>withoutTurnContext(m.content)==='当前原话'.repeat(1000)));
     throw expected;
   };
   await assert.rejects(P.run(f.opts),error=>error===expected);assert.equal(requests,1);
 });
 
 
-test('跨轮媒体清单只列自己图片标识与描述，模型能看到已修改的当前资料',()=>{
+test('跨轮媒体清单移入本轮背景且只列自己图片标识与描述，模型看到已修改的当前资料',async()=>{
  const f=fixture(),state=f.state(),role=state.roles[0];Object.assign(role,{name:'当前名字',bio:'修改后的签名',patText:'肩膀',avatar:'data:image/png;base64,PRIVATE_AVATAR',cover:'data:image/png;base64,PRIVATE_COVER'});
  state.engine.data.actions.roleMedia=[{id:'OWN_MEDIA',roleId:'r',prompt:'海边日落',image:'data:image/png;base64,PRIVATE_IMAGE'},{id:'OTHER_MEDIA',roleId:'other',prompt:'OTHER_DESCRIPTION',image:'data:image/png;base64,OTHER_IMAGE'}];
- const content=P.system(state,role).content;
+ await P.run(f.opts);const content=JSON.stringify(f.requests[0].messages);
  for(const text of ['当前名字','修改后的签名','肩膀','头像：已设置','封面：已设置','OWN_MEDIA','海边日落'])assert.ok(content.includes(text),text);
  for(const text of ['PRIVATE_AVATAR','PRIVATE_COVER','PRIVATE_IMAGE','OTHER_MEDIA','OTHER_DESCRIPTION','OTHER_IMAGE'])assert.ok(!content.includes(text),text);
+ assert.doesNotMatch(f.requests[0].messages[0].content,/OWN_MEDIA|海边日落/);
 });
 
 
@@ -482,30 +507,32 @@ test('本轮动作之后切换到纯文字模型，只发送一句自然的动�
     return {message:{content:'好啦。'},model:fallback,modelId:'fallback'};
   };
   await P.run({...f.opts,tools:[{type:'function',function:{name:'pat_user'}}],executeTool:async()=>({messageId:'internal-message'})});
-  assert.ok(prepared.some(m=>m.role==='system'&&m.content.includes('本轮已经处理的动作：已拍了拍对方。')));
+  assert.ok(prepared.some(m=>m.role==='user'&&m.content.includes('本轮已经处理的动作：已拍了拍对方。')));
+  assert.doesNotMatch(prepared[0].content,/本轮已经处理的动作/);
   assert.ok(!prepared.some(m=>m.role==='tool'||m.tool_calls));
   assert.doesNotMatch(JSON.stringify(prepared),/pat_user|internal-message/);
 });
 
 
-test('普通回复的本轮提醒使用末尾 user，时间和回复要求不进入 system',async()=>{
+test('普通回复将背景前置到最新原话，只有一个system且不注入语气教条',async()=>{
   const f=fixture({messages:[m('1','user','心情不好')]});
   await P.run({...f.opts,replyGuidance:true});
   const sent=f.requests[0].messages,reminder=sent.at(-1);
-  assert.equal(reminder.role,'user');assert.ok(reminder.content.startsWith('<system_reminder>\n'));
+  assert.equal(sent.length,2);assert.equal(reminder.role,'user');assert.ok(reminder.content.startsWith('<turn_context>\n'));
   assert.ok(reminder.content.includes('当前时间：2026-11-15 星期日 17:00'));
-  assert.ok(reminder.content.includes(P.REPLY_GUIDANCE));assert.ok(reminder.content.endsWith('</system_reminder>'));
-  assert.ok(sent.filter(x=>x.role==='system').every(x=>!x.content.includes('当前时间：')&&!x.content.includes('【回复要求】')));
-  assert.equal(sent.at(-2).content,'心情不好');
+  assert.equal(withoutTurnContext(reminder.content),'心情不好');
+  assert.equal(sent.filter(x=>x.role==='system').length,1);assert.doesNotMatch(sent[0].content,/当前时间：|【回复要求】|虚拟零钱余额/);
+  assert.doesNotMatch(JSON.stringify(sent),/system_reminder|客服式顺从|模板化安慰|干脆收束/);
 });
 
 test('默认及带 instruction 的请求保留本轮背景，但不带普通回复指导',async()=>{
   for(const instruction of ['', '提醒对方今天的约定']){
     const f=fixture({messages:[m('1','user','你好')]});await P.run({...f.opts,instruction});
     const sent=f.requests[0].messages;
-    assert.equal(sent.at(-1).role,'user');assert.ok(sent.at(-1).content.startsWith('<system_reminder>'));
+    assert.equal(sent.at(-1).role,'user');assert.ok(sent.at(-1).content.startsWith('<turn_context>'));
     assert.ok(sent.at(-1).content.includes('当前时间：'));assert.ok(!sent.at(-1).content.includes('【回复要求】'));
-    if(instruction)assert.deepEqual(sent.at(-2),{role:'user',content:instruction});
+    assert.equal(withoutTurnContext(sent.at(-1).content),instruction||'你好');
+    if(instruction)assert.deepEqual(sent.at(-2),{role:'user',content:'你好'});
   }
 });
 
@@ -515,7 +542,7 @@ test('组装钩子的 turnNotes 只进入本轮提醒',async()=>{
   try{
     const f=fixture();await P.run({...f.opts,replyGuidance:true});const sent=f.requests[0].messages;
     assert.ok(sent.at(-1).content.includes('TURN_NOTE_X'));assert.ok(!sent[0].content.includes('TURN_NOTE_X'));
-    assert.ok(sent.at(-1).content.indexOf('TURN_NOTE_X')<sent.at(-1).content.indexOf('【回复要求】'));
+    assert.ok(sent.at(-1).content.indexOf('TURN_NOTE_X')<sent.at(-1).content.indexOf('</turn_context>'));assert.doesNotMatch(JSON.stringify(sent),/【回复要求】/);
   }finally{R.modules.pop();}
 });
 
@@ -524,41 +551,58 @@ test('本轮提醒不会写入聊天、摘要和备份',async()=>{
   const initial=S.initial(),state=f.state();Object.assign(state,{...initial,...state,settings:{...initial.settings,...state.settings},wallet:{...initial.wallet,...state.wallet}});
   const before=structuredClone(state.messages);await P.run({...f.opts,replyGuidance:true});
   assert.deepEqual(f.state().messages,before);
-  for(const value of [f.state().messages,f.state().engine,S.backupState(f.state())])assert.doesNotMatch(JSON.stringify(value),/system_reminder|回复要求/);
+  for(const value of [f.state().messages,f.state().engine,S.backupState(f.state())])assert.doesNotMatch(JSON.stringify(value),/turn_context|system_reminder|回复要求/);
 });
 
 test('工具循环只追加一次本轮提醒，后续工具消息保持在提醒之后',async()=>{
   const f=fixture({capabilities:['text','tool_use'],messages:[m('1','user','做件事')]});let calls=0;
-  f.api.call=async(s,r)=>{f.requests.push(structuredClone({messages:r.messages}));return {message:calls++?{content:'做好了。'}:{role:'assistant',content:null,tool_calls:[toolCall('turn-note-tool')]},model:f.config,modelId:'chat'};};
+  f.api.call=async(s,r)=>{f.requests.push(structuredClone({messages:await r.prepareMessages(f.config,r.messages)}));r.beforeRequest?.();return {message:calls++?{content:'做好了。'}:{role:'assistant',content:null,tool_calls:[toolCall('turn-note-tool')]},model:f.config,modelId:'chat'};};
   await P.run({...f.opts,replyGuidance:true,tools:[toolDefinition],executeTool:async()=>({ok:true})});
   assert.equal(f.requests.length,2);
-  for(const request of f.requests)assert.equal(request.messages.filter(x=>x.role==='user'&&x.content.startsWith('<system_reminder>')).length,1);
-  const sent=f.requests[1].messages,index=sent.findIndex(x=>x.role==='user'&&x.content.startsWith('<system_reminder>'));
+  for(const request of f.requests)assert.equal(request.messages.filter(x=>x.role==='user'&&typeof x.content==='string'&&x.content.startsWith('<turn_context>')).length,1);
+  const sent=f.requests[1].messages,index=sent.findIndex(x=>x.role==='user'&&x.content.startsWith('<turn_context>'));
   assert.ok(index<sent.findIndex(x=>x.tool_calls));assert.ok(index<sent.findIndex(x=>x.role==='tool'));
 });
 
-test('summary 和 truncate 压缩之后仍保留唯一末尾提醒，摘要输入不含临时背景',async()=>{
+test('summary 和 truncate 压缩后背景仍合并最新消息，摘要输入不含临时背景',async()=>{
   for(const strategy of ['summary','truncate']){
-    const messages=[];for(let i=1;i<=8;i++)messages.push(m(String(i*2-1),'user','旧事'.repeat(150)),m(String(i*2),'assistant','旧答'.repeat(150)));
-    messages.push(m('17','user','当前问题'));
+    const messages=[];for(let i=1;i<=24;i++)messages.push(m(String(i*2-1),'user','旧事'.repeat(150)),m(String(i*2),'assistant','旧答'.repeat(150)));
+    messages.push(m('49','user','当前问题'));
     const f=fixture({capacity:900,messages});R.apply(f.state(),'compression',{strategy});
     await P.run({...f.opts,replyGuidance:true});
     const sent=f.requests.at(-1).messages;
-    assert.equal(sent.at(-1).role,'user');assert.ok(sent.at(-1).content.startsWith('<system_reminder>'));
-    assert.equal(sent.filter(x=>x.role==='user'&&x.content.startsWith('<system_reminder>')).length,1);
-    assert.ok(sent.some(x=>x.content==='当前问题'));assert.ok(sent.length<messages.length);
+    assert.equal(sent.at(-1).role,'user');assert.ok(sent.at(-1).content.startsWith('<turn_context>'));
+    assert.equal(sent.filter(x=>x.role==='user'&&x.content.startsWith('<turn_context>')).length,1);
+    assert.equal(withoutTurnContext(sent.at(-1).content),'当前问题');assert.ok(sent.length<messages.length);assert.equal(sent.filter(x=>x.role==='system').length,1);
     if(strategy==='summary'){
-      assert.equal(f.requests[0].purpose,'compress');assert.doesNotMatch(JSON.stringify(f.requests[0].messages),/system_reminder|回复要求/);
-      assert.doesNotMatch(JSON.stringify(f.state().engine.summaries),/system_reminder|回复要求/);
+      assert.equal(f.requests[0].purpose,'compress');assert.doesNotMatch(JSON.stringify(f.requests[0].messages),/turn_context|system_reminder|回复要求/);
+      assert.doesNotMatch(JSON.stringify(f.state().engine.summaries),/turn_context|system_reminder|回复要求/);
     }
   }
 });
 
-test('system 先给背景再给人设和输出规则，最终以人设优先收尾',async()=>{
+test('system 先给完整人设，再给双方关系与最低技术规范，动态背景不污染前缀',async()=>{
   const f=fixture(),system=P.system(f.state(),f.state().roles[0]).content;
-  assert.ok(system.indexOf('你的虚拟零钱余额')<system.indexOf('# 角色设定'));
-  assert.ok(system.indexOf('# 角色设定')<system.indexOf('# 输出要求'));
+  assert.ok(system.startsWith('# 角色设定\n角色设定：只知道甲'));
+  assert.ok(system.indexOf('# 用户与关系')<system.indexOf('# 精简对话规范'));
   assert.ok(system.includes('角色设定：只知道甲'));assert.ok(system.includes(P.OUTPUT_RULES));
   assert.ok(!system.includes('多条之间用换行分开'));
-  await P.run(f.opts);assert.ok(f.requests[0].messages[0].content.endsWith(P.CLOSING));
+  await P.run(f.opts);assert.equal(f.requests[0].messages[0].content,system);assert.doesNotMatch(system,/当前时间|零钱余额|用户画像|纯线上|客服式|日常微信聊天习惯|system_reminder/);
+});
+test('v2.1 不完整示例会跳过，完整示例原文与顺序保持',async()=>{
+ const f=fixture({messages:[m('1','user','这一轮原文')]});f.state().roles[0].sampleDialogs=[null,{}, {user:'缺答复'}, {assistant:'缺提问'}, {user:'   ',assistant:'空问'}, {user:'问',assistant:7}, {user:'  示例用户  ',assistant:'  示例角色  '}];
+ await P.run(f.opts);const sent=f.requests.at(-1).messages;assert.equal(sent[0].role,'system');assert.deepEqual(sent.slice(1,3).map(x=>[x.role,x.content]),[['user','  示例用户  '],['assistant','  示例角色  ']]);assert.doesNotMatch(JSON.stringify(sent),/缺答复|缺提问|空问/);
+});
+test('v2.1 没有末尾用户消息时首轮前固定背景锚点，工具回执之后不再追加背景',async()=>{
+ const f=fixture({capabilities:['text','tool_use'],messages:[m('1','assistant','上一轮已经说完。')]});let calls=0;
+ f.api.call=async(s,r)=>{const sent=await r.prepareMessages(f.config,r.messages);r.beforeRequest?.();f.requests.push({messages:structuredClone(sent)});return {message:calls++?{content:'继续说。'}:{role:'assistant',content:null,tool_calls:[toolCall('missing-anchor')]},model:f.config,modelId:'chat'};};
+ await P.run({...f.opts,tools:[toolDefinition],executeTool:async()=>({ok:true})});assert.equal(f.requests.length,2);
+ const first=f.requests[0].messages,next=f.requests[1].messages,at=next.findIndex(m=>typeof m.content==='string'&&m.content.startsWith('<turn_context>'));
+ assert.ok(at>=0);assert.equal(first.filter(m=>typeof m.content==='string'&&m.content.startsWith('<turn_context>')).length,1);assert.equal(next.filter(m=>typeof m.content==='string'&&m.content.startsWith('<turn_context>')).length,1);assert.ok(at<next.findIndex(m=>m.tool_calls?.length));assert.equal(next.at(-1).role,'tool');
+});
+test('v2.1 payment-notice明确归为系统记录并区分收款/退还/到期主语',async()=>{
+ const notices=[['a','assistant','receive','redpacket','角色已领取用户发出的红包'],['b','assistant','return','transfer','角色已退还用户发出的转账'],['c','user','return','redpacket','用户已退还角色发出的红包'],['d','system','expire','transfer','角色发出的转账已到期，系统已自动退还给角色']];
+ const rows=notices.map(([id,actor,action,paymentType])=>m(id,'system','你已退还',{meta:{kind:'payment-notice',transactionId:'tx-'+id,paymentType,amountCents:1234,actor,action}}));rows.push(m('5','user','继续说'));
+ const f=fixture({messages:rows});for(const [id]of notices)f.state().wallet.transactions.push({id:'tx-'+id,direction:id==='d'?'in':'out'});await P.run(f.opts);const sent=f.requests.at(-1).messages;
+ for(const [,actor,action,paymentType,phrase]of notices){const record=sent.find(message=>String(message.content).includes(phrase));assert.ok(record,phrase);assert.equal(record.role,'user');assert.ok(record.content.startsWith('[系统记录]'));assert.ok(record.content.includes('12.34元'));}assert.doesNotMatch(JSON.stringify(sent),/角色：你已退还/);
 });

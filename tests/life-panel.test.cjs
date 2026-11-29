@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const FixtureState=require('./fixtures/stored-state.cjs');
 const {sampleState}=require('../scripts/sample-data.cjs');
 const test=require('node:test'),assert=require('node:assert/strict');
 const Panel=require('../lib/engine/life-panel.cjs'),S=require('../lib/state.cjs'),Photo=require('../lib/engine/modules/selfie.cjs');
@@ -58,6 +59,7 @@ test('private references are omitted and a failed friend does not stop the Momen
  const [first,second]=ctx.getState().roles.map(role=>role.id);
  ctx.mutate(s=>{
   s.moments=[];s.settings.timezone='UTC';s.settings.ai.assign.chat='isolated-mock';
+  s.settings.ai.sources.push({id:'local-mock',name:'合成模型',baseUrl:'https://isolated.invalid',key:'TEST_ONLY'});s.settings.ai.models.push({id:'isolated-mock',sourceId:'local-mock',kind:'chat',model:'synthetic',capabilities:['text'],maxContextTokens:128000});
   s.messages=[
    {id:'private-input',roleId:second,sender:'user',type:'text',content:'验证码是 123456'},
    {id:'public-input',roleId:second,sender:'user',type:'text',content:'楼下的花开了'},
@@ -79,7 +81,7 @@ test('private references are omitted and a failed friend does not stop the Momen
 test('ordinary and preview friends share one moments scheduler with global and friend controls',async()=>{
  const M=require('../lib/engine/modules/life-moments.cjs'),R=require('../lib/engine/registry.cjs'),at=Date.parse('2026-11-17T10:00:00Z');
  for(const [preview,enabled,hasModel,globalEnabled,expected]of [[true,undefined,true,true,1],[true,undefined,false,true,0],[true,false,true,true,0],[false,undefined,true,true,1],[false,true,true,true,1],[false,true,true,false,0]]){
-  const base=setup(),id=base.roleId;base.mutate(s=>{s.roles=[s.roles[0]];s.moments=[];s.settings.timezone='UTC';s.settings.ai.assign.chat=hasModel?'isolated-mock':'';s.settings.modules.actions={allowMoments:globalEnabled};if(enabled!==undefined)M.saveRoleSettings(s,id,{enabled});});
+  const base=setup(),id=base.roleId;base.mutate(s=>{s.roles=[s.roles[0]];s.moments=[];s.settings.timezone='UTC';s.settings.ai.sources.push({id:'local-mock',name:'合成模型',baseUrl:'https://isolated.invalid',key:'TEST_ONLY'});s.settings.ai.models.push({id:'isolated-mock',sourceId:'local-mock',kind:'chat',model:'synthetic',capabilities:['text'],maxContextTokens:128000});s.settings.ai.assign.chat=hasModel?'isolated-mock':'';s.settings.modules.actions={allowMoments:globalEnabled};if(enabled!==undefined)M.saveRoleSettings(s,id,{enabled});});
   const getState=()=>{const s=base.getState();if(preview)Object.defineProperty(s,Symbol.for('pipi.lifePreview'),{value:true,configurable:true});return s;};
   assert.equal(R.isEnabled(getState(),'life-moments'),true);assert.equal(M.ownsRole(getState(),id),true);
   let calls=0;const ctx={...base,getState,now:at,clock:()=>at,isBusy:()=>false,scheduleSnapshot:()=>({day:'2026-11-17',version:'fixed',phone:'free',currentSlot:{activity:'看花',restType:'none',endAt:at+60000}}),modelApi:{call:async()=>{calls++;return {message:{content:JSON.stringify({skip:false,text:'花开了'})}};}},executeAction:async(_name,args,options)=>options.mutate(s=>{s.moments.push({id:'new',authorId:id,content:args.text,createdAt:at,visibility:'all',comments:[]});return {momentId:'new'};}).value};
@@ -106,23 +108,23 @@ test('revoking image permission during generation prevents draft storage',async 
 test('朋友圈关闭配图仍发文字，生成、写文案和正式发布中途关闭也不写入相册',async()=>{
  const M=require('../lib/engine/modules/life-moments.cjs'),R=require('../lib/engine/registry.cjs'),A=require('../lib/engine/actions.cjs');
  const at=Date.parse('2026-11-17T10:00:00Z'),image='data:image/png;base64,aW1hZ2U=';
- for(const [stage,setting] of [['allowed',''],['before','autoMomentsPhoto'],['before','enabled'],['before','allowImages'],['photo','autoMomentsPhoto'],['caption','enabled'],['publish','allowImages']]){
-  const ctx=setup(),id=ctx.roleId;ctx.mutate(s=>{s.moments=[];});
+ for(const [stage,setting] of [['allowed',''],['without-caption',''],['caption-unavailable',''],['before','autoMomentsPhoto'],['before','enabled'],['before','allowImages'],['photo','autoMomentsPhoto'],['caption','enabled'],['publish','allowImages']]){
+  const ctx=setup(),id=ctx.roleId;ctx.mutate(s=>{s.moments=[];s.settings.ai.assign.caption=stage==='without-caption'?'':'test-caption';});
   const disable=()=>ctx.mutate(s=>R.apply(s,setting==='allowImages'?'actions':'selfie',{[setting]:false}));
   if(stage==='before')disable();
   let photos=0,captions=0;
   const options={...ctx,now:at,clock:()=>at,scheduleSnapshot:()=>({day:'2026-11-17',version:'one',phone:'free',currentSlot:{startAt:at-60000,endAt:at+600000,activity:'散步',restType:'none'}}),
    generateRolePhoto:async()=>{photos++;if(stage==='photo')disable();return [{id:'shot',image,prompt:'完整拍摄提示',createdAt:at+777}];},
    modelApi:{call:async(_s,q)=>{
-    if(q.purpose==='caption'){captions++;if(stage==='caption')disable();}
+    if(q.purpose==='caption'){captions++;if(stage==='caption-unavailable')throw Object.assign(Error('未配置转述模型'),{code:'PROVIDER_UNCONFIGURED'});if(stage==='caption')disable();}
     return {message:{content:JSON.stringify(q.purpose==='caption'?{skip:false,text:'图片文案'}:{skip:false,text:'文字发圈',imagePrompt:'拍一朵花'})}};
    }},
    executeAction:(name,args,c)=>{if(stage==='publish'&&args.images.length)disable();return A.execute(name,args,c);}
   };
   await M.runNow(options);await M.runNow(options);
-  const s=ctx.getState(),withPhoto=stage==='allowed';
-  assert.equal(photos,stage==='before'?0:1);assert.equal(captions,['allowed','caption','publish'].includes(stage)?1:0);
-  assert.equal(s.moments.length,1);assert.equal(s.moments[0].content,withPhoto?'图片文案':'文字发圈');
+  const s=ctx.getState(),withPhoto=['allowed','without-caption','caption-unavailable'].includes(stage);
+  assert.equal(photos,stage==='before'?0:1);assert.equal(captions,['allowed','caption-unavailable','caption','publish'].includes(stage)?1:0);
+  assert.equal(s.moments.length,1);assert.equal(s.moments[0].content,stage==='allowed'?'图片文案':'文字发圈');
   assert.deepEqual(s.moments[0].images,withPhoto?[image]:[]);assert.equal(Panel.album(s,id).total,withPhoto?1:0);
   assert.equal(s.engine.data.actions.roleMedia?.length||0,withPhoto?1:0);
   assert.equal(Object.values(s.engine.data.lifeMoments.records[id])[0].pendingPhoto,undefined);
@@ -131,7 +133,7 @@ test('朋友圈关闭配图仍发文字，生成、写文案和正式发布中�
 test('朋友圈写文案失败重试，只生图一次；旧双记录用拍摄身份去重，相同图片可独立拍摄',async()=>{
  const M=require('../lib/engine/modules/life-moments.cjs'),ctx=setup(),id=ctx.roleId,at=Date.parse('2026-11-17T10:00:00Z'),image='data:image/png;base64,aW1hZ2U=';
  let clock=at,photos=0,captions=0;
- ctx.mutate(s=>{s.moments=[];});
+ ctx.mutate(s=>{s.moments=[];s.settings.ai.assign.caption='test-caption';});
  const options={...ctx,clock:()=>clock,scheduleSnapshot:()=>({day:'2026-11-17',version:'one',phone:'free',currentSlot:{startAt:at,endAt:at+3600000,activity:'散步',restType:'none'}}),
   generateRolePhoto:async()=>{photos++;return [{id:'shot',image,prompt:'拍摄细节',createdAt:at+655}];},
   modelApi:{call:async(_s,q)=>{if(q.purpose==='caption'&&++captions===1)throw Error('识图暂时失败');return {message:{content:JSON.stringify({skip:false,text:'散步',imagePrompt:'公园'})}};}}
@@ -153,11 +155,11 @@ test('发圈起草、生图、配文和发布期间撤销引用的记忆，后�
  const at=Date.parse('2026-11-17T10:00:00Z'),secret='微光绿豆花',image='data:image/png;base64,aW1hZ2U=';
  for(const change of ['archive','disable'])for(const stop of ['起草','生图','配文','发布','重试']){
   const ctx=setup(),id=ctx.roleId,called=[];let clock=at;
-  ctx.mutate(s=>{s.moments=[];s.memories=[{id:'used',roleId:id,content:'公开日常分享 '+secret,createdAt:at}];});
+  ctx.mutate(s=>{s.moments=[];s.settings.ai.assign.caption='test-caption';s.memories=[{id:'used',roleId:id,content:'公开日常分享 '+secret,createdAt:at}];});
   const revoke=()=>ctx.mutate(s=>change==='archive'?Mem.setCardStatus(null,s,id,'used',{status:'archived'}):R.apply(s,'memory',{enabled:false}));
   const options={...ctx,clock:()=>clock,scheduleSnapshot:()=>({day:'one',version:'one',phone:'free',currentSlot:{startAt:at,endAt:at+3600000,activity:'散步',restType:'none'}}),
    modelApi:{call:async(_s,q)=>{
-    const point=q.purpose==='chat'?'起草':'配文';called.push(point);
+    const point=q.messages[0].content.includes('自主判断是否在公开朋友圈')?'起草':'配文';called.push(point);
     assert.ok(JSON.stringify(q.messages).includes(secret));q.beforeRequest();
     if(stop===point){revoke();assert.throws(q.beforeRequest,{code:'MOMENT_MEMORY_CHANGED'});}
     if(stop==='重试'&&point==='配文')throw Error('模型暂不可用');
@@ -184,7 +186,7 @@ test('旧未完成发圈草稿无法核实记忆时取消；禁用参考记忆�
  const at=Date.parse('2026-11-17T10:00:00Z'),image='data:image/png;base64,aW1hZ2U=';
  for(const mode of ['legacy-memory','legacy-no-memory','new-unused']){
   const ctx=setup(),id=ctx.roleId;let clock=at,captions=0;
-  ctx.mutate(s=>{s.moments=[];s.memories=[{id:'public',roleId:id,content:'早起看花',createdAt:at},{id:'private',roleId:id,content:'验证码是保密的',createdAt:at}];M.saveRoleSettings(s,id,{useMemory:mode!=='legacy-no-memory'});});
+  ctx.mutate(s=>{s.moments=[];s.settings.ai.assign.caption='test-caption';s.memories=[{id:'public',roleId:id,content:'早起看花',createdAt:at},{id:'private',roleId:id,content:'验证码是保密的',createdAt:at}];M.saveRoleSettings(s,id,{useMemory:mode!=='legacy-no-memory'});});
   const options={...ctx,clock:()=>clock,scheduleSnapshot:()=>({day:'one',version:'one',phone:'free',currentSlot:{startAt:at,endAt:at+3600000,activity:'散步',restType:'none'}}),
    modelApi:{call:async(_s,q)=>{if(q.purpose==='caption'&&++captions===1)throw Error('暂时失败');return {message:{content:JSON.stringify({skip:false,text:'花开了',imagePrompt:'春天'})}};}},
    generateRolePhoto:async()=>[{id:'shot',image,prompt:'春天',createdAt:at}]
@@ -230,13 +232,13 @@ test('ordinary startup serves the requested role and a limited moments page, and
  assert.equal((await request(endpoint+'?roleId=missing')).status,401);
  const {result:logged}=await request('/api/setup',{password:'Life-formal-local-test_2026!'});
  const [first,second]=logged.state.roles;
- const state=JSON.parse(app.db.prepare('SELECT json FROM app WHERE id=1').get().json);
+ const state=FixtureState.readState(app.db);
  const post=(id,roleId,createdAt)=>({id,authorId:roleId,visibility:'all',content:id,createdAt,images:[],likes:[],comments:[]});
  const newest=Date.parse('2026-11-17T12:00:00Z'),older=Date.parse('2026-10-17T12:00:00Z');
  state.settings.timezone='Asia/Shanghai';
  state.moments=Array.from({length:100},(_,i)=>post('first-'+i,first.id,newest+i*60000));
  state.moments.push(post('old',first.id,older),post('second',second.id,newest));
- app.db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(state));
+ FixtureState.writeState(app.db,state);
 
  const {status,result:panel}=await request(endpoint+'?roleId='+encodeURIComponent(second.id));
  assert.equal(status,200);

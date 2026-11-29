@@ -21,8 +21,11 @@ test('interface uses device fonts without font downloads; private state stays un
   const f=await fixture(t),page=await f.request('/');
   assert.equal(page.status,200);
   assert.doesNotMatch(page.text,/as="font"|\/fonts\/|\.woff2?\b/i);
-  const styles=[...page.text.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g)].map(match=>match[1]);
-  assert.ok(styles.length>0);
+  const document=page.text.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
+  assert.match(document,/<link\b[^>]*rel="stylesheet"[^>]*href="\/dist\/core\.css\?v=[a-f\d]{16}"/);
+  const release=await require('../lib/android-assets.cjs').release();
+  const styles=[...release.packaged.keys()].filter(name=>name.endsWith('.css'));
+  assert.equal(styles.length,5,'both skin bundles and their legacy fallback sheets must also stay font-free');
   for(const href of styles){
     const sheet=await f.request(href);
     assert.equal(sheet.status,200,href);
@@ -132,7 +135,8 @@ async function fixture(t,{privateProviders=true,setup=true,password=PASSWORD,req
   t.after(async()=>{await app.close();await rm(dir,{recursive:true,force:true});if(old===undefined)delete process.env.ALLOW_PRIVATE_PROVIDERS;else process.env.ALLOW_PRIVATE_PROVIDERS=old;});
   if(setup){
     const r=await request('/api/setup',{password,displayName:'Test only'});ok(r);
-    ok(await request('/api/engine/modules',{id:'waiting',values:{idleSeconds:0,maxWaitSeconds:1}}));
+    // These routes exercise chat requests, not the separate cloud completeness classifier.
+    ok(await request('/api/engine/modules',{id:'waiting',values:{mode:'timer',idleSeconds:0,maxWaitSeconds:1}}));
     ok(await request('/api/engine/modules',{id:'segments',values:{intervalMode:'random',minSeconds:0,maxSeconds:0}}));
     f.initial=await f.state();
   }
@@ -158,13 +162,14 @@ async function settled(f,messageId,status='sent',timeout=5000){
   assert.fail(`message ${messageId} did not become ${status}`);
 }
 async function chat(f,route,payload){const result=await f.request(route,payload);ok(result);assert.equal(result.json.accepted,true);await settled(f,result.json.messageId);return result;}
-async function mock(t){
+async function mock(t,{beforeReply}={}){
   const requests=[];let mode='normal',reply='MOCK_ASSISTANT_OK',release=null,enteredResolve;
   let entered=new Promise(r=>enteredResolve=r);
   const server=http.createServer(async(req,res)=>{
     let raw='';for await(const chunk of req)raw+=chunk;
     let body;try{body=JSON.parse(raw);}catch{body=raw;}
-    requests.push({url:req.url,headers:req.headers,body});enteredResolve();
+    const record={url:req.url,headers:req.headers,body};requests.push(record);enteredResolve();
+    const pending=beforeReply?.(record);if(pending)await pending;
     if(mode==='delay')await new Promise(r=>release=r);
     if(mode==='http-error'){res.writeHead(502,{'Content-Type':'application/json'});res.end(JSON.stringify({error:{message:'Mock upstream failure '+SECRET}}));return;}
     if(mode==='bad-json'){res.writeHead(200,{'Content-Type':'application/json'});res.end('{"broken":');return;}
@@ -275,7 +280,9 @@ test('chat idempotency, conflicting replay and in-flight edits survive async mod
   try{ok(await chat(f,'/api/chat',{roleId,text:'OTHER_IN_FLIGHT',requestId:randomUUID()}));}finally{m.release();}
   ok(await f.request('/api/chat',{roleId,text:'IDEMPOTENT_CHAT',requestId}));
   rejected(await f.request('/api/chat',{roleId,text:'CONFLICTING_REPLAY',requestId}));
-  const s=await f.state();assert.equal(s.messages.filter(x=>x.content==='IDEMPOTENT_CHAT').length,1);assert.equal(s.messages.filter(x=>x.content==='OTHER_IN_FLIGHT').length,1);assert.equal(m.requests.length,2);
+  const s=await f.state();assert.equal(s.messages.filter(x=>x.content==='IDEMPOTENT_CHAT').length,1);assert.equal(s.messages.filter(x=>x.content==='OTHER_IN_FLIGHT').length,1);
+  const calls=m.requests.map(({url,body})=>({url,tools:body.tools?.length,task:body.messages?.[0]?.content?.slice(0,120),last:body.messages?.at(-1)?.content?.slice(-100)}));
+  assert.equal(calls.length,2,JSON.stringify(calls));
   assert.ok(JSON.stringify(m.requests[1].body).includes('IDEMPOTENT_CHAT'));assert.ok(JSON.stringify(m.requests[1].body).includes('OTHER_IN_FLIGHT'));
   assert.equal(s.profile.bio,'DURING_ASYNC_CHAT_BIO');assert.ok(s.memories.some(x=>x.content==='DURING_ASYNC_CHAT_MEMORY'));
 });
@@ -319,7 +326,8 @@ test('vision bill recognition returns drafts and never creates ledger entries',a
 });
 
 test('backup: invalid schema and dangling references leave state intact; restore across instances retains local credentials and keys',async t=>{
-  const a=await fixture(t),m=await mock(t);await configure(a,m);ok(await a.action('profile.save',{name:'MIGRATION_MARKER',avatar:PNG}));
+  let interleave;
+  const a=await fixture(t),m=await mock(t,{beforeReply:request=>interleave?.(request)});await configure(a,m);ok(await a.action('profile.save',{name:'MIGRATION_MARKER',avatar:PNG}));
   const sourceRole=a.initial.roles[0].id;
   ok(await a.action('memory.save',{roleId:sourceRole,content:'MIGRATION_MEMORY'}));
   ok(await a.action('ledger.save',{amountCents:4567,type:'expense',category:'migration',merchant:'MIGRATION_SHOP',date:'2026-11-14',note:'MIGRATION_NOTE'}));
@@ -347,7 +355,20 @@ test('backup: invalid schema and dangling references leave state intact; restore
   for(const key of ['profile','personas','messages','memories','moments','ledger','wallet','farm','favorites'])assert.deepEqual(restored[key],exported.state[key],key+' migration');
   assert.deepEqual(restored.roles,withPersonaRevisions(exported.state.roles),'roles migration');
   assert.equal(restored.settings.providers.chat.keySet,true);
-  ok(await b.request('/api/providers/test',{capability:'chat'}));assert.equal(m.requests.at(-1).headers.authorization,'Bearer '+localSecret);
+  const start=m.requests.length,marker='SOURCE_INSTANCE_DURING_DESTINATION_PROBE';
+  interleave=request=>{
+    if(request.body.messages?.length!==1||request.body.messages[0].content!=='Reply with OK.')return;
+    interleave=null;
+    return chat(a,'/api/chat',{roleId:sourceRole,text:marker,requestId:randomUUID()});
+  };
+  ok(await b.request('/api/providers/test',{capability:'chat'}));
+  const observed=m.requests.slice(start),probes=observed.filter(request=>request.url.endsWith('/chat/completions')&&request.body.messages?.length===1&&request.body.messages[0].content==='Reply with OK.');
+  const sourceRequests=observed.filter(request=>JSON.stringify(request.body).includes(marker));
+  t.diagnostic(JSON.stringify({providerCalls:observed.map(request=>({probe:probes.includes(request),sourceChat:sourceRequests.includes(request),sourceKey:request.headers.authorization==='Bearer '+SECRET,destinationKey:request.headers.authorization==='Bearer '+localSecret}))}));
+  assert.equal(probes.length,1,'identify the destination probe by its actual request body, never by the expected key');
+  assert.equal(probes[0].headers.authorization,'Bearer '+localSecret,'restore must retain the destination instance key');
+  assert.ok(sourceRequests.length>0,'a real source-instance chat overlaps the destination probe');
+  for(const request of sourceRequests){assert.equal(request.headers.authorization,'Bearer '+SECRET);assert.ok(observed.indexOf(request)>observed.indexOf(probes[0]));}
   ok(await b.request('/api/logout',{}));rejected(await b.request('/api/login',{password:PASSWORD}));ok(await b.request('/api/login',{password:localPassword}));
 });
 
@@ -379,12 +400,12 @@ test('provider redirect is rejected instead of forwarding Authorization to redir
 test('restoring old backups with changed provider destination clears local keys, including inherited preset URL',async t=>{
   const f=await fixture(t),m=await mock(t),other=await mock(t);
   for(const capability of ['chat','vision','tts','stt'])await configure(f,m,capability);
-  const changed=await backup(f);delete changed.state.settings.ai;changed.state.settings.providers.chat.baseUrl=other.url;
+  const changed=await backup(f);delete changed.state.settings.ai;delete changed.state.pipiCompatibility;changed.state.settings.providers.chat.baseUrl=other.url;
   ok(await f.request('/api/restore',{backup:changed,confirm:true}));
   let s=await f.state();assert.equal(s.settings.providers.chat.keySet,false);for(const capability of ['vision','tts','stt'])assert.equal(s.settings.providers[capability].keySet,true);
   rejected(await f.request('/api/providers/test',{capability:'chat'}));assert.equal(other.requests.length,0,'new destination cannot receive old bearer key');
   ok(await f.action('settings.save',{preset:{baseUrl:m.url,model:'mock-chat'},providers:Object.fromEntries(['chat','vision','tts','stt'].map(k=>[k,{mode:'preset',key:SECRET}]))}));
-  const changedPreset=await backup(f);delete changedPreset.state.settings.ai;changedPreset.state.settings.preset.baseUrl=other.url;
+  const changedPreset=await backup(f);delete changedPreset.state.settings.ai;delete changedPreset.state.pipiCompatibility;changedPreset.state.settings.preset.baseUrl=other.url;
   ok(await f.request('/api/restore',{backup:changedPreset,confirm:true}));s=await f.state();
   for(const capability of ['chat','vision','tts','stt'])assert.equal(s.settings.providers[capability].keySet,false,capability);
   rejected(await f.request('/api/providers/test',{capability:'chat'}));assert.equal(other.requests.length,0);

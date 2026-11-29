@@ -17,12 +17,15 @@ async function measure(browser,label,app){
       requests.length=0;
       await page.goto(base+'/');
       await page.waitForSelector('#auth-form');
+      if(page.waitForLoadState)await page.waitForLoadState('networkidle');
+      else await page.waitForNetworkIdle();
       assert.ok(requests.includes('/')&&requests.includes('/api/status'));
-      const css=requests.filter(url=>url.endsWith('.css')),js=requests.filter(url=>url.endsWith('.js'));
+      const css=requests.filter(url=>url.endsWith('.css')),js=requests.filter(url=>url.startsWith('/dist/')&&url.endsWith('.js'));
       console.log(label,visit,{css:css.length,js:js.length,html:requests.filter(url=>url==='/').length});
       if(visit==='cold'){
-        assert.ok(css.length>=40&&js.length>=35);
-        if(label==='Chromium 83')assert.ok(css.includes('/webview83.css'));
+        assert.equal(css.length,label==='Chromium 83'?3:2);assert.deepEqual(js,['/dist/app.bundle.js']);
+        assert.ok(css.includes('/dist/core.css')&&css.includes('/dist/skin-classic.css'));
+        if(label==='Chromium 83')assert.ok(css.includes('/dist/webview83.css'));
       }else{
         assert.deepEqual(css,[]);assert.deepEqual(js,[]);
       }

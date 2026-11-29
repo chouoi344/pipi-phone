@@ -121,7 +121,7 @@ test('malformed engine, model, reminder and money backups reject without mutatin
   for(const corrupt of corruptions){const input=wrap(s);corrupt(input.state);assert.throws(()=>S.validateBackup(input,s));assert.equal(JSON.stringify(s),before);}
 });
 test('old backup without model/engine markers migrates once and ignores backup keys',()=>{
-  const s=sampleState(),input=wrap(s),roleId=s.roles[0].id;delete input.state.settings.ai;delete input.state.settings.modules;delete input.state.engine;delete input.state.wallet.initializedRoles;delete input.state.wallet.credits;
+  const s=sampleState(),input=wrap(s),roleId=s.roles[0].id;delete input.state.settings.ai;delete input.state.settings.modules;delete input.state.engine;delete input.state.pipiCompatibility;delete input.state.wallet.initializedRoles;delete input.state.wallet.credits;
   input.state.wallet.roleBalances[roleId]=100;input.state.settings.providers.chat={mode:'custom',baseUrl:'https://legacy.example/v1',model:'old-model',key:'NEVER_IMPORT'};
   const restored=S.validateBackup(input,s);assert.equal(restored.wallet.roleBalances[roleId],100100);assert.equal(restored.settings.ai.models[0].model,'old-model');assert.equal(restored.settings.ai.sources[1].key,'');const money=restored.wallet.roleBalances[roleId];S.defaults(restored);assert.equal(restored.wallet.roleBalances[roleId],money);
 });
@@ -223,4 +223,30 @@ test('retired friend model IDs survive profile save and backup with global chat 
   const restored=S.validateBackup(wrap(s),s);
   assert.equal(role.modelId,'retired-model');assert.equal(restored.roles[0].modelId,'retired-model');assert.equal(restored.roles[0].bio,'资料更新');
   assert.equal(M.resolve(restored,'chat',{role:restored.roles[0]}).id,'chat-model');
+});
+
+function assertLegacyFields(actual,expected,location='state'){
+  if(location.endsWith('.keyRevision')){assert.equal(typeof actual,'string',location);assert.ok(actual.length>0,location);return;}
+  if(Array.isArray(expected)){assert.ok(Array.isArray(actual),location);assert.equal(actual.length,expected.length,location+' length');for(let index=0;index<expected.length;index++)assertLegacyFields(actual[index],expected[index],location+'['+index+']');return;}
+  if(expected&&typeof expected==='object'){assert.ok(actual&&typeof actual==='object',location);for(const [key,value]of Object.entries(expected))assertLegacyFields(actual[key],value,location+'.'+key);return;}
+  assert.equal(actual,expected,location);
+}
+test('real v0.14.5 backup imports every original field, explicit sleep profile and untouched TXT whitespace',()=>{
+  const legacy=require('./fixtures/v0145-e1-backup.json'),restored=S.validateBackup(structuredClone(legacy),S.initial());
+  assert.equal(M.restoreBackupKeys(restored.settings.ai,legacy.modelKeys).restoredModelKeys,1);assertLegacyFields(S.backupState(restored),legacy.state);
+  assert.deepEqual(restored.roles.map(role=>role.sampleDialogs),[[],[]]);assert.equal(restored.rolePersonas[0].prompt,'  人设原文第一行\n第二行保留末尾空格  ');
+  const [first,second]=restored.roles;assert.equal(restored.engine.data.schedule.roleSettings[first.id].sleepProfile,'night_owl');assert.equal(restored.engine.data.schedule.roleSettings[second.id].sleepProfile,'free');
+  assert.equal(M.resolve(restored,'chat',{role:first}).id,'legacy-chat');assert.equal(first.modelId,'retired-legacy-choice');
+});
+test('complete new backup roundtrip restores follow_persona, sample dialogs, ratio 0.5, payment metadata and all retained records',()=>{
+  const legacy=require('./fixtures/v0145-e1-backup.json'),state=S.validateBackup(structuredClone(legacy),S.initial()),[role,other]=state.roles;
+  M.restoreBackupKeys(state.settings.ai,legacy.modelKeys);
+  const examples=[{user:'  你好。\n',assistant:'嗯，我在。  '},{user:'夜里一起去港口？',assistant:'走吧，外套拿上。'}];S.apply(state,'role.save',{id:role.id,sampleDialogs:examples});
+  require('../lib/engine/modules/schedule.cjs').saveSettings(state,role.id,{sleepProfile:'follow_persona'});R.apply(state,'compression',{keepRecentRatio:.5});
+  const payment=A.transfer(state,role.id,{type:'transfer',amountCents:200,note:'兼容通知'},'assistant',R.values(state,'actions'));S.apply(state,'wallet.handle',{id:payment.id,action:'return'});
+  const backup=wrap(state),restored=S.validateBackup(structuredClone(backup),state);
+  assert.deepEqual(S.backupState(restored),backup.state);assert.deepEqual(restored.roles[0].sampleDialogs,examples);assert.equal(restored.settings.modules.compression.keepRecentRatio,.5);
+  assert.equal(restored.engine.data.schedule.roleSettings[role.id].sleepProfile,'follow_persona');assert.equal(restored.engine.data.schedule.roleSettings[other.id].sleepProfile,'free');
+  assert.deepEqual(restored.messages.find(message=>message.meta?.kind==='payment-notice'),state.messages.find(message=>message.meta?.kind==='payment-notice'));
+  assert.equal(M.resolve(restored,'chat',{role:restored.roles[0]}).id,'legacy-chat');assert.equal(restored.roles[0].modelId,'retired-legacy-choice');
 });

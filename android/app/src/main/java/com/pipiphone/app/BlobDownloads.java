@@ -11,6 +11,7 @@ import org.json.JSONObject;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.RejectedExecutionException;
 
 /** Saves only a page-owned Blob to a destination explicitly chosen in Android. */
 final class BlobDownloads {
@@ -25,7 +26,7 @@ final class BlobDownloads {
     private final ExecutorService io;
     private final Handler handler;
     private final Host host;
-    private Download current;
+    private volatile Download current;
     private boolean preparing;
     private int generation;
 
@@ -34,6 +35,7 @@ final class BlobDownloads {
         final long size;
         long offset;
         OutputStream stream;
+        boolean closed;
         Download(String token,long size){this.token=token;this.size=size;}
     }
 
@@ -43,7 +45,10 @@ final class BlobDownloads {
 
     void install() {
         if(!host.trusted())return;
-        web.evaluateJavascript("(function(){if(window.__pipiAndroidCaptureDownload)return;window.__pipiAndroidDownloads=Object.create(null);"
+        web.evaluateJavascript(installationScript(),null);
+    }
+    String installationScript() {
+        return "(function(){if(window.__pipiAndroidCaptureDownload)return;window.__pipiAndroidDownloads=Object.create(null);"
                 +"var blobs=new Map(),create=URL.createObjectURL.bind(URL),revoke=URL.revokeObjectURL.bind(URL);"
                 +"URL.createObjectURL=function(blob){var url=create(blob);if(blob instanceof Blob)blobs.set(url,blob);return url};"
                 +"URL.revokeObjectURL=function(url){blobs.delete(url);revoke(url)};"
@@ -53,7 +58,7 @@ final class BlobDownloads {
                 +"document.addEventListener('click',function(event){var a=event.target.closest&&event.target.closest('a[download]');"
                 +"if(!a)return;if(a.href.startsWith('blob:'+location.origin+'/')){event.preventDefault();window.__pipiAndroidCaptureDownload(a.href,a.download)}"
                 +"else{var url=new URL(a.href,location.href);if(url.origin===location.origin&&(url.protocol==='http:'||url.protocol==='https:')){"
-                +"event.preventDefault();location.href='/__android/network-download?url='+encodeURIComponent(url.href)+'&name='+encodeURIComponent(a.download)}}},true)})()",null);
+                +"event.preventDefault();location.href='/__android/network-download?url='+encodeURIComponent(url.href)+'&name='+encodeURIComponent(a.download)}}},true)})()";
     }
 
     void capture(String url,String name) {
@@ -88,11 +93,11 @@ final class BlobDownloads {
         Download download=current;
         if(download==null)return;
         if(destination==null){cancel();return;}
-        io.execute(()->{
+        submit(download,()->{
             try {
                 OutputStream output=activity.getContentResolver().openOutputStream(destination,"w");
                 if(output==null)throw new IOException("无法写入选择的位置");
-                download.stream=output;
+                synchronized(download){if(download.closed){output.close();return;}download.stream=output;}
                 handler.post(()->{
                     if(current==download)read(download);
                 });
@@ -132,8 +137,8 @@ final class BlobDownloads {
                 if(encoded.length()>CHUNK*2)throw new IOException("导出数据块无效");
                 byte[] bytes=Base64.decode(encoded,Base64.DEFAULT);
                 if(bytes.length!=Math.min(CHUNK,download.size-download.offset))throw new IOException("导出数据不完整");
-                io.execute(()->{
-                    try {download.stream.write(bytes);handler.post(()->{if(current==download){download.offset+=bytes.length;read(download);}});}
+                submit(download,()->{
+                    try {synchronized(download){if(download.closed)return;download.stream.write(bytes);}handler.post(()->{if(current==download){download.offset+=bytes.length;read(download);}});}
                     catch(IOException error){handler.post(()->fail(download,error.getMessage()));}
                 });
             } catch(Exception error){fail(download,error.getMessage());}
@@ -141,7 +146,7 @@ final class BlobDownloads {
     }
 
     private void finish(Download download) {
-        io.execute(()->{
+        submit(download,()->{
             try{closeStream(download);handler.post(()->{if(current==download){current=null;discard(download.token);host.notice("文件已保存");}});}
             catch(IOException error){handler.post(()->fail(download,error.getMessage()));}
         });
@@ -164,15 +169,21 @@ final class BlobDownloads {
         generation++;preparing=false;Download download=current;current=null;
         if(download==null)return;
         if(discardPageBlob)discard(download.token);
-        io.execute(()->{
-            try{closeStream(download);}
-            catch(IOException error){android.util.Log.e("PipiPhone","关闭导出文件失败",error);}
-        });
+        synchronized(download){download.closed=true;}
+        Runnable close=()->{try{closeStream(download);}catch(IOException error){android.util.Log.e("PipiPhone","关闭导出文件失败",error);}};
+        try{io.execute(close);}catch(RejectedExecutionException error){close.run();}
     }
 
     private void closeStream(Download download) throws IOException {
-        OutputStream output=download.stream;download.stream=null;
-        if(output!=null)output.close();
+        synchronized(download){
+            download.closed=true;OutputStream output=download.stream;download.stream=null;
+            if(output!=null)output.close();
+        }
+    }
+
+    private void submit(Download download,Runnable task) {
+        try{io.execute(task);}
+        catch(RejectedExecutionException error){fail(download,"保存任务已结束，请重新导出");}
     }
 
     private void discard(String token) {

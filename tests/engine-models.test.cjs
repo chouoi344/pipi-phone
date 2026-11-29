@@ -551,15 +551,15 @@ test('未选对话主模型时，已设好的回退模型等待手选主模型',
   assert.deepEqual(upstream.requests.map(req=>req.body.model),['main']);
 });
 
-test('friends with different legacy models use global chat and dedicated assignments remain effective',async t=>{
+test('friends with different legacy models use global chat, the legacy compression override and separate vision assignment',async t=>{
   const m=await server(t,(_,res)=>answer(res)),s=configured(m.url);
   s.roles=[{id:'one',modelId:'main'},{id:'two',modelId:'backup'}];
   const legacy=structuredClone(s.roles);
   for(const role of s.roles){assert.equal(M.resolve(s,'chat',{role}).id,'main');assert.equal((await M.call(s,{role,messages:[]})).modelId,'main');}
   assert.deepEqual(m.requests.map(x=>x.body.model),['main','main']);
-  s.settings.ai.assign.compress='backup';s.settings.ai.assign.caption='backup';s.settings.ai.models[1].capabilities.push('image');
+  M.saveAssignments(s,{background:'backup'});assert.equal(M.resolve(s,'compress').id,'main');M.saveAssignments(s,{compress:'backup'});s.settings.ai.assign.caption='backup';s.settings.ai.models[1].capabilities.push('image');
   for(const purpose of ['compress','caption']){assert.equal(M.resolve(s,purpose,{role:s.roles[0]}).id,'backup');assert.equal((await M.call(s,{purpose,role:s.roles[0],messages:[]})).modelId,'backup');}
-  const input=M.sanitize(s.settings.ai);input.models=input.models.filter(x=>x.id!=='backup');input.assign.compress='';input.assign.caption='';input.assign.chatFallbacks=[];
+  const input=M.sanitize(s.settings.ai);input.models=input.models.filter(x=>x.id!=='backup');input.assign.background='';input.assign.compress='';input.assign.caption='';input.assign.chatFallbacks=[];
   M.save(s,input);assert.deepEqual(s.roles,legacy);assert.equal(M.resolve(s,'chat',{role:s.roles[1]}).id,'main');
 });
 
@@ -617,4 +617,21 @@ test('中转把工具放进正文时不执行，并在真实请求日志里标�
   text='pat_user({})';
   const toolOnly=await M.call(s,{...options,allowEmptyResponse:true});
   assert.equal(require('../lib/engine/response.cjs').dialogueText(toolOnly.message),'');
+});
+test('v2.1 JSON中转兼容null工具字段，保留签名且不启用流式',async t=>{
+  const cases=[['null',{id:null,type:null,function:{name:'pat_user',arguments:null}}],['empty',{id:'',type:'',function:{name:'pat_user',arguments:''}}],['missing',{function:{name:'pat_user'}}],['object',{id:'stable-call',type:'function',function:{name:'pat_user',arguments:{}}}]];
+  const ids=new Set();
+  for(const [label,call]of cases)await t.test(label,async t=>{
+    const sig={google:{thought_signature:'QA_GOOGLE_SIGNATURE'}},upstream=await server(t,(_,res)=>res.end(JSON.stringify({choices:[{message:{content:null,tool_calls:[{...call,extra_content:sig}]},finish_reason:'tool_calls'}]}))),s=configured(upstream.url,[model('main','custom',{capabilities:['text','tool_use'],extraBody:{stream:true,stream_options:{include_usage:true}}})]);
+    let events=0;const result=await M.call(s,{messages:[{role:'user',content:'拍一下'}],tools:[{type:'function',function:{name:'pat_user',description:'拍一拍'}}],retry:false,onStreamEvent:()=>events++});
+    const received=result.message.tool_calls[0];assert.equal(received.type,'function');assert.equal(received.function.arguments,'{}');assert.deepEqual(received.extra_content,sig);assert.equal(events,0);
+    if(label==='object')assert.equal(received.id,'stable-call');else{assert.match(received.id,/^call_[a-f0-9-]{36}$/);assert.ok(!ids.has(received.id));ids.add(received.id);}
+    assert.equal(upstream.requests.length,1);assert.equal(upstream.requests[0].body.stream,false);assert.equal(upstream.requests[0].body.stream_options,undefined);assert.notEqual(upstream.requests[0].headers.accept,'text/event-stream');
+  });
+});
+test('v2.1 空工具兼容不会接纳错误类型或缺失函数名',async t=>{
+  for(const invalid of [{id:'x',type:'computer',function:{name:'pat_user',arguments:null}},{id:{bad:true},type:'function',function:{name:'pat_user',arguments:'{}'}},{id:'x',function:null},{id:'x',function:{name:null,arguments:'{}'}}])await t.test(JSON.stringify(invalid),async t=>{
+    const upstream=await server(t,(_,res)=>res.end(JSON.stringify({choices:[{message:{content:null,tool_calls:[invalid]}}]}))),s=configured(upstream.url,[model('main')]);
+    await assert.rejects(M.call(s,{messages:[{role:'user',content:'测试'}],retry:false}),{code:'PROVIDER_RESPONSE'});assert.equal(upstream.requests.length,1);
+  });
 });

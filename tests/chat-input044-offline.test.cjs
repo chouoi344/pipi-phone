@@ -34,17 +34,17 @@ function fixture(initialBubbles=[]){
   }
   const view={querySelector(selector){return {'#compose-form':nodes.form,'#compose-text':nodes.input,'.chat-composer':nodes.footer,'.emoji-scroll':nodes.emoji,'#chat-messages':nodes.list}[selector]||null;},querySelectorAll(selector){return selector==='[data-bubble]'?(nodes.bubbles||[]):[];}};
   document.getElementById=id=>view.querySelector('#'+id);
-  const context=vm.createContext({window,history,document,view,Event,AbortController,console,getSelection:()=>null,setTimeout:callback=>{jobs.push(callback);return callback;},clearTimeout:callback=>{const i=jobs.indexOf(callback);if(i>=0)jobs.splice(i,1);},requestAnimationFrame:callback=>{jobs.push(callback);return jobs.length;},cancelAnimationFrame(){},compiledEmoji:()=>({expression:null,map:new Map()}),overlay:{classList:{remove(){}},replaceChildren(){}},buildComposer,
+  const context=vm.createContext({window,history,CustomEvent,document,view,Event,AbortController,console,getSelection:()=>null,setTimeout:callback=>{jobs.push(callback);return callback;},clearTimeout:callback=>{const i=jobs.indexOf(callback);if(i>=0)jobs.splice(i,1);},requestAnimationFrame:callback=>{jobs.push(callback);return jobs.length;},cancelAnimationFrame(){},compiledEmoji:()=>({expression:null,map:new Map()}),overlay:{classList:{remove(){}},replaceChildren(){}},buildComposer,
     patchFields(model){updates++;nodes.input.text=model.text;nodes.input.hidden=model.panel==='voice';nodes.input.inputMode=model.panel==='emoji'?'none':'text';nodes.emoji=model.panel==='emoji'?(nodes.emoji||node()):null;},
     buildScreen(name,model){if(name==='chat'){nodes.list=node({scrollHeight:3000,clientHeight:600,querySelectorAll:()=>[]});nodes.bubbles=initialBubbles;if(model.selecting){if(nodes.footer){nodes.footer.isConnected=false;for(const child of nodes.footer.children)child.isConnected=false;}Object.assign(nodes,{form:null,input:null,emoji:null,footer:null});}else buildComposer(model);}else{if(nodes.footer?.contains(document.activeElement))document.activeElement?.blur();nodes={};}},
     showMenu(){menus++;},showPayment(){payments++;}});
   vm.runInContext(`let imageVariants=false,composeImageMeta=null;
     let route={name:'chat',arg:'alice'},modalOpen=false,modalCloseCallback=null,modalSaveInProgress=false,modalReturnFocus=null,overlayBackPending=false,overlayCloseQueued=false,childDialog=null,childDialogSequence=0,queuedView=null,queuedBack=false;
-    const navStack=[],drafts=new Map(),chatScrolls=new Map(),overlayBackWaiters=[],composerHistories=new Map(),pressTimers=new Set();
+    const navStack=[],drafts=new Map(),chatScrolls=new Map(),rootTabScrolls=new Map(),overlayBackWaiters=[],composerHistories=new Map(),pressTimers=new Set(),outboxDrafts=new Map();
     const chatDraftKey='pipi.chat-drafts',storage=new Map(),sessionStorage={setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)};
     let bootStale=false,chatPageTask=null;
     ${roleRoutesSource}
-    function scheduleRender(){}function flushRender(){}
+    function scheduleRender(){}function flushRender(){}async function refreshOutbox(){}function scheduleOutboxPaint(){}
     const newChatMessageIds=new Set();let speechSession=null,slowReplyRole='',chatProgressSequence=0,composerPanelFrom=null,chatsReturn=0,contactsReturn=null;
     function stopSpeech(){}function activateChatPages(){}function syncChatProgress(){}function startPageTransition(){}function animateComposerPanel(){}
     let composeText='',composeImage='',composeStickerId='',quoteId='',panel='',composerSelection={start:0,end:0},composerScroll={input:0,emoji:0},morePage=0,emojiPage=0,emojiTab='all',emojiSearch='',emojiExpandedHeight=0;

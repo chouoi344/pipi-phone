@@ -8,6 +8,7 @@ final class WebViewRequirements {
     // evaluateJavascript runs this directly; no eval()/Function() is needed,
     // so the page's Content Security Policy does not produce a false failure.
     static final String SYNTAX = "(function(){let value={n:1};let n=value?.n??0;return n===1;})()";
+    static final String COMBINED = "({features:"+FEATURES+",syntax:"+SYNTAX+"})";
     // Called only after onPageFinished: parsing/runtime failure is distinct from
     // a slow API response, which must be allowed to finish inside the page.
     static final String PAGE_STARTED = "(function(){var view=document.getElementById('view');return !!(view&&view.getAttribute('data-route')||window.Pipi&&typeof window.Pipi.getState==='function'&&window.PipiAndroidPage&&typeof window.PipiAndroidPage.connect==='function');})()";

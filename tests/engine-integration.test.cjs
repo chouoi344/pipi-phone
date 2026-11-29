@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const FixtureState=require('./fixtures/stored-state.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {randomUUID}=require('node:crypto'),{setTimeout:wait}=require('node:timers/promises');
 const {createApp}=require('../scripts/sample-data.cjs');
-const {BOUNDARY}=require('../lib/engine/pipeline.cjs');
 const KEY='ENGINE_ISOLATED_HTTP_KEY',PASSWORD='Engine-isolated-password_2026!';
 async function fixture(t,respond,{disableAutomaticSchedules=false}={}){
   const old=process.env.ALLOW_PRIVATE_PROVIDERS;process.env.ALLOW_PRIVATE_PROVIDERS='1';
@@ -37,7 +37,8 @@ async function fixture(t,respond,{disableAutomaticSchedules=false}={}){
   }
   const ai={...state.settings.ai,sources:[...state.settings.ai.sources,{id:'test',name:'隔离模拟',baseUrl:source,key:KEY,builtin:false}],models:[{id:'main',sourceId:'test',model:'isolated-chat',kind:'chat',capabilities:['text','tool_use'],maxContextTokens:0,temperature:null,maxTokens:null,timeoutSeconds:5,extraBody:{},voice:'alloy'}],assign:{chat:'main',chatFallbacks:[],compress:'',caption:'',stt:'',tts:'',image:'',embedding:''}};
   assert.equal((await request('/api/engine/models',{ai})).status,200);
-  assert.equal((await request('/api/engine/modules',{id:'waiting',values:{idleSeconds:0.05,maxWaitSeconds:1}})).status,200);
+  // Dedicated cloud tests cover the extra classifier; these fixtures script business chat steps.
+  assert.equal((await request('/api/engine/modules',{id:'waiting',values:{mode:'timer',idleSeconds:0.05,maxWaitSeconds:1}})).status,200);
   assert.equal((await request('/api/engine/modules',{id:'segments',values:{intervalMode:'random',minSeconds:0,maxSeconds:0}})).status,200);
   const read=async()=>(await request('/api/state')).body;
   const f={request,read,requests,source,dataDir:dir,roleId:state.roles[0].id,get app(){return app;},get base(){return base;},get cookie(){return cookie;},async restart(){await app.close();app=createApp({dataDir:dir,host:'127.0.0.1',port:0});await app.listen();base='http://127.0.0.1:'+app.server.address().port;await request('/api/login',{password:PASSWORD});}};
@@ -106,7 +107,7 @@ test('聊天HTTP按需选择引用和撤回，下一轮舍弃候选；只查询�
     const sent=await f.request('/api/chat',{roleId:f.roleId,text,requestId:randomUUID()});
     assert.equal(sent.status,200);
     await until(()=>{
-      const state=JSON.parse(f.app.db.prepare('SELECT json FROM app WHERE id=1').get().json);
+      const state=FixtureState.readState(f.app.db);
       const run=Object.values(state.engine.data.execution.runs).find(r=>r.targetId===sent.body.messageId);
       if(run?.status==='failed')throw Error(run.error);
       return run?.status==='completed';
@@ -139,15 +140,43 @@ test('聊天HTTP按需选择引用和撤回，下一轮舍弃候选；只查询�
   assert.equal(lookup.state.messages.at(-1).content,'找到了。');
 });
 
+test('真实聊天遇到两条同名短句，模型拿到两个候选后只引用选中的一条',async t=>{
+  let step=0,receipt,unexpected='';
+  const tool=(id,args)=>({role:'assistant',content:null,tool_calls:[{id,type:'function',function:{name:'reply_quote',arguments:JSON.stringify(args)}}]});
+  const f=await fixture(t,(body,res)=>{
+    step++;
+    let message;
+    if(step===1)message=tool('ambiguous',{targetSnippet:'下雨',text:'候选阶段不会发这句。'});
+    else if(step===2){
+      const last=body.messages.at(-1);
+      try{receipt=JSON.parse(last.content);}catch{unexpected=last.content;}
+      const chosen=receipt?.candidates?.find(m=>m.preview==='下雨去书店');
+      message=chosen?tool('resolved',{messageId:chosen.messageId,text:'那就书店见。'}):{role:'assistant',content:'没有拿到候选。'};
+    }else message={role:'assistant',content:''};
+    res.end(JSON.stringify({choices:[{message}]}));
+  },{disableAutomaticSchedules:true});
+  assert.equal((await f.request('/api/engine/modules',{id:'actions',values:{maxSteps:1}})).status,200);
+  const stored=FixtureState.readState(f.app.db),role=stored.roles.find(r=>r.id===f.roleId),S=require('../lib/state.cjs');
+  for(const text of ['下雨去书店','下雨去学校'])S.message(stored,role,'user',text);
+  FixtureState.writeState(f.app.db,stored);
+  const sent=await f.request('/api/chat',{roleId:f.roleId,text:'引用之前关于书店的约定',requestId:randomUUID()});
+  await until(()=>Object.values(FixtureState.readState(f.app.db).engine.data.execution.runs).some(r=>r.targetId===sent.body.messageId&&['failed','completed'].includes(r.status)),'候选纠偏');
+  assert.equal(unexpected,'');assert.deepEqual(receipt?.candidates?.map(x=>x.preview),['下雨去学校','下雨去书店']);
+  const messages=(await f.read()).messages;
+  assert.equal(messages.filter(m=>m.content==='候选阶段不会发这句。').length,0);
+  const quote=messages.filter(m=>m.content==='那就书店见。');assert.equal(quote.length,1);assert.equal(quote[0].meta.quote.content,'下雨去书店');
+  const schemas=f.requests.map(row=>JSON.stringify(row.body.tools));assert.equal(new Set(schemas).size,1);
+});
+
 test('聊天HTTP重启后重试旧分段只续发未送达正文，原来的消息关联保留',async t=>{
   const f=await fixture(t),S=require('../lib/state.cjs'),E=require('../lib/engine/execution.cjs');
-  const isolated=JSON.parse(f.app.db.prepare('SELECT json FROM app WHERE id=1').get().json);
+  const isolated=FixtureState.readState(f.app.db);
   const friend=S.role(isolated,f.roleId);
   const user=S.message(isolated,friend,'user','继续刚才的话。','text',{status:'pending'});
   const first=S.message(isolated,friend,'assistant','我在。');
   const run=E.start(isolated,{id:'previous-build',roleId:f.roleId});
   Object.assign(run,{targetId:user.id,memoryRead:null,answer:'我在。\n'+user.id+' 慢慢说。',segments:['我在。',user.id+' 慢慢说。'],delivered:1});
-  f.app.db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(isolated));
+  FixtureState.writeState(f.app.db,isolated);
   await f.restart();
   assert.equal((await f.read()).messages.find(m=>m.id===user.id).status,'error');
   const response=await f.request('/api/chat/retry',{messageId:user.id});
@@ -183,7 +212,7 @@ test('image HTTP modes: plain drawing, exact quoted edits and wardrobe portraits
   ai.models.push({id:'test-image',sourceId:'test',model:'isolated-image',kind:'image',capabilities:[],extraBody:{image:'预设图片',reference_images:['预设参考图'],mask:'预设蒙版',quality:'standard'}});
   ai.assign.image='test-image';
   assert.equal((await f.request('/api/engine/models',{ai})).status,200);
-  const state=JSON.parse(f.app.db.prepare('SELECT json FROM app WHERE id=1').get().json),role=S.role(state,f.roleId);
+  const state=FixtureState.readState(f.app.db),role=S.role(state,f.roleId);
   const identityImages=[faceImage,quoteImage,latestImage];
   role.faceReferences=identityImages;
   state.settings.timezone='UTC';
@@ -193,7 +222,7 @@ test('image HTTP modes: plain drawing, exact quoted edits and wardrobe portraits
   const quoted=S.message(state,role,'assistant',quoteImage,'image');
   S.message(state,role,'user',latestImage,'image');
   const unavailable=S.message(state,role,'assistant','/api/media/'+'d'.repeat(64)+'.png','image');
-  f.app.db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(state));
+  FixtureState.writeState(f.app.db,state);
   assert.equal((await f.request('/api/engine/config')).body.settings.selfie.stylePrompt,SELFIE_STYLE);
 
   async function send(text,name,args,media={}){
@@ -202,7 +231,7 @@ test('image HTTP modes: plain drawing, exact quoted edits and wardrobe portraits
     const result=await f.request('/api/chat',{roleId:role.id,requestId:randomUUID(),text,...media});
     assert.equal(result.status,200);
     await until(()=>{
-      const latest=JSON.parse(f.app.db.prepare('SELECT json FROM app WHERE id=1').get().json);
+      const latest=FixtureState.readState(f.app.db);
       const run=Object.values(latest.engine.data.execution.runs).find(row=>row.targetId===result.body.messageId);
       if(run?.status==='failed')throw new Error(run.error);
       return run?.status==='completed';
@@ -228,7 +257,7 @@ test('image HTTP modes: plain drawing, exact quoted edits and wardrobe portraits
   }
   const drawText='给我画个排风井，不要人物。';
   function workImages(originals){const Media=require('../lib/media-store.cjs'),Images=require('../lib/engine/model-images.cjs');return originals.map(original=>{const ref=Media.saveImage(f.dataDir,original),prepared=Images.cached(f.dataDir,original)||Images.cached(f.dataDir,ref);assert(prepared,'Each actually used reference has a server model copy');assert.deepEqual(Media.resolveImageBytes(f.dataDir,ref).buffer,Buffer.from(original.split(',')[1],'base64'));return Media.toDataUrl(f.dataDir,prepared.url);});}
-  const [draw]=await send(drawText,'generate_image',{prompt:'通风设施的线稿',mode:'text',sendToChat:true},{quoteId:quoted.id});
+  const [draw]=await send(drawText,'send_photo',{description:'通风设施的线稿',mode:'scene'},{quoteId:quoted.id});
   assert.equal(draw.url,'/v1/images/generations');
   assert.ok(draw.body.prompt.includes(drawText));
   assert.doesNotMatch(draw.body.prompt,/验收窗边|验收灰外套/);
@@ -237,22 +266,22 @@ test('image HTTP modes: plain drawing, exact quoted edits and wardrobe portraits
   assert.equal(draw.body.quality,'standard');
 
   const editText='把这张自拍的背景改蓝，只改背景。';
-  const [quotedEdit]=await send(editText,'generate_image',{prompt:'换蓝色背景',mode:'edit',sendToChat:true},{quoteId:quoted.id,image:latestImage});
+  const [quotedEdit]=await send(editText,'send_photo',{description:'换蓝色背景',mode:'edit'},{quoteId:quoted.id,image:latestImage});
   const edited=await editParts(quotedEdit);
   assert.deepEqual(edited.images,workImages([quoteImage]));
   assert.ok(edited.prompt.includes(editText));
   assert.doesNotMatch(edited.prompt,/验收窗边|验收灰外套/);
-  const [uploadEdit]=await send('把这张刚发的图改成黑白。','generate_image',{prompt:'黑白',mode:'edit',sendToChat:true},{image:latestImage});
+  const [uploadEdit]=await send('把这张刚发的图改成黑白。','send_photo',{description:'黑白',mode:'edit'},{image:latestImage});
   assert.deepEqual((await editParts(uploadEdit)).images,workImages([latestImage]));
-  assert.deepEqual(await send('改一下图片','generate_image',{prompt:'背景改红',mode:'edit',sendToChat:true}),[]);
-  assert.match(toolReply.error,/发送或引用/);
+  assert.deepEqual(await send('改一下图片','send_photo',{description:'背景改红',mode:'edit'}),[]);
+  assert(Array.isArray(toolReply.candidates));assert(toolReply.candidates.length<=5);
   const missingWaiting='我先找一下那张原图。';
-  assert.deepEqual(await send('把这张图换背景','generate_image',{prompt:'背景改红',mode:'edit',sendToChat:true,waitingText:missingWaiting},{quoteId:unavailable.id}),[]);
+  assert.deepEqual(await send('把这张图换背景','send_photo',{description:'背景改红',mode:'edit',waitText:missingWaiting},{quoteId:unavailable.id}),[]);
   assert.match(toolReply.error,/原文件暂时无法读取.*重新发送或引用/);
   assert.ok(!(await f.read()).messages.some(m=>m.content===missingWaiting));
 
   const selfieText='拍一张今天的穿搭，别露牙。';
-  const [portrait]=await send(selfieText,'send_selfie',{prompt:'在窗边拍，露齿大笑',kind:'outfit',shotPlan:[{angle:'侧面',expression:'露齿大笑'}]});
+  const [portrait]=await send(selfieText,'send_photo',{description:'在窗边拍，露齿大笑',mode:'outfit',shotPlan:[{angle:'侧面',expression:'露齿大笑'}]});
   const selfie=await editParts(portrait);
   assert.deepEqual(selfie.images,workImages([...identityImages,outfitImage]));
   assert.ok(selfie.prompt.includes(selfieText));
@@ -261,7 +290,7 @@ test('image HTTP modes: plain drawing, exact quoted edits and wardrobe portraits
   assert.doesNotMatch(selfie.prompt,/露齿大笑/);
 
   const singleText='拍一张你在窗边的自拍，随手拍就好。';
-  const [single]=await send(singleText,'send_selfie',{kind:'selfie',prompt:'坐在窗边，棚拍柔光，磨皮拉满，电影感光效',shotPlan:[{angle:'眼平，固定45度机位',action:'整理袖口，每张都回眸'}]});
+  const [single]=await send(singleText,'send_photo',{mode:'selfie',description:'坐在窗边，棚拍柔光，磨皮拉满，电影感光效',shotPlan:[{angle:'眼平，固定45度机位',action:'整理袖口，每张都回眸'}]});
   const singleParts=await editParts(single);
   assertSnapshotPrompt(singleParts.prompt);
   assert.ok(singleParts.prompt.includes(singleText));
@@ -271,7 +300,7 @@ test('image HTTP modes: plain drawing, exact quoted edits and wardrobe portraits
 
   const groupText='就现在随手拍两张自拍。';
   const checkGroup=async args=>{
-    const sent=await send(groupText,'send_selfie',{kind:'selfie',count:2,...args});
+    const sent=await send(groupText,'send_photo',{mode:'selfie',count:2,...args});
     assert.equal(sent.length,2);
     const group=await Promise.all(sent.map(editParts));
     for(const {prompt} of group){
@@ -283,21 +312,21 @@ test('image HTTP modes: plain drawing, exact quoted edits and wardrobe portraits
     assert.deepEqual(group[1].images,workImages([...identityImages,outfitImage,'data:image/png;base64,'+png]));
     return group;
   };
-  await checkGroup({prompt:'坐在窗边随手拍'});
-  const planned=await checkGroup({prompt:'坐在窗边，电影感光效',shotPlan:[{angle:'眼平，固定机位',action:'合上书，固定45°回眸'},{action:'看向窗外，棚拍柔光，固定姿势',expression:'神情放松，磨皮拉满'}]});
+  await checkGroup({description:'坐在窗边随手拍'});
+  const planned=await checkGroup({description:'坐在窗边，电影感光效',shotPlan:[{angle:'眼平，固定机位',action:'合上书，固定45°回眸'},{action:'看向窗外，棚拍柔光，固定姿势',expression:'神情放松，磨皮拉满'}]});
   assert.match(planned[0].prompt,/合上书/);
   assert.match(planned[1].prompt,/看向窗外/);
 
-  const scenery=await send('给我两张你窗外现在的风景。','send_selfie',{prompt:'拍给我看，窗外实景',kind:'scene',count:2});
+  const scenery=await send('给我两张你窗外现在的风景。','send_photo',{description:'拍给我看，窗外实景',mode:'scene',count:2});
   assert.deepEqual(scenery.map(request=>request.url),['/v1/images/generations','/v1/images/generations']);
   assert.ok(scenery.every(request=>request.body.prompt.includes('验收窗边')));
-  const [vertical]=await send('拍一张 9:16 的窗外风景，不要人物。','send_selfie',{prompt:'窗外实景',kind:'scene'});
+  const [vertical]=await send('拍一张 9:16 的窗外风景，不要人物。','send_photo',{description:'窗外实景',mode:'scene'});
   assert.equal(vertical.body.size,'1152x2048');
 });
 
 test('旧自主活动接口停用，日程、主动信息、自动发圈和提醒仍在功能配置中',async t=>{
   const f=await fixture(t);
-  const before=f.app.db.prepare('SELECT json FROM app WHERE id=1').get().json;
+  const before=JSON.stringify(FixtureState.readState(f.app.db));
   for(const path of ['autonomy','autonomy/preview','autonomy/policy']){
     assert.equal((await f.request('/api/engine/'+path,{roleId:f.roleId,routine:'午后休息',enabled:true})).status,404);
   }
@@ -308,16 +337,16 @@ test('旧自主活动接口停用，日程、主动信息、自动发圈和提�
   assert.ok(!Object.hasOwn(config.body,'autonomy'));
   for(const moduleId of ['schedule','outreach','life-moments','scheduler'])assert.ok(modules.includes(moduleId));
   assert.equal(f.requests.length,0);
-  assert.equal(f.app.db.prepare('SELECT json FROM app WHERE id=1').get().json,before);
+  assert.equal(JSON.stringify(FixtureState.readState(f.app.db)),before);
 });
 
 test('engine API: unsaved model discovery does not persist credentials; config/backup redact keys and modules validate',async t=>{
-  const f=await fixture(t),before=f.app.db.prepare('SELECT json FROM app WHERE id=1').get().json;
+  const f=await fixture(t),before=JSON.stringify(FixtureState.readState(f.app.db));
   const listed=await f.request('/api/engine/models/list',{baseUrl:f.source,key:'TEMP_LOOKUP_ONLY'});assert.equal(listed.status,200);assert.equal(listed.body.models[0].id,'isolated-chat');
-  assert.equal(f.app.db.prepare('SELECT json FROM app WHERE id=1').get().json,before);
+  assert.equal(JSON.stringify(FixtureState.readState(f.app.db)),before);
   for(const route of ['/api/engine/config','/api/state','/api/backup']){const response=await f.request(route);assert.equal(response.status,200);assert.ok(!JSON.stringify(response.body).includes(KEY));}
   assert.equal((await f.request('/api/engine/modules',{id:'waiting',values:{idleSeconds:31,maxWaitSeconds:2}})).status,400);
-  assert.equal(f.app.db.prepare('SELECT json FROM app WHERE id=1').get().json,before);
+  assert.equal(JSON.stringify(FixtureState.readState(f.app.db)),before);
   const config=(await f.request('/api/engine/config')).body;assert.equal(config.timezone,'');assert.equal(config.settings.waiting.idleSeconds,0.05);assert.ok(config.catalog['gpt-4o']);
   assert.equal((await f.request('/api/engine/timezone',{timezone:'Asia/Shanghai'})).status,200);
   assert.equal((await f.request('/api/engine/config')).body.timezone,'Asia/Shanghai');
@@ -333,22 +362,32 @@ test('engine HTTP: send returns before generation, burst combines, usage and bac
   const sent=await until(async()=>{const s=await f.read();return ids.every(id=>s.messages.find(m=>m.id===id).status==='sent')&&s.messages.some(m=>m.content==='第二句！')&&s;},'三条合并回复');
   assert.equal(f.requests.length-before,1);assert.equal(sent.messages.filter(m=>m.sender==='assistant'&&m.status==='sent').length,2);
   const payload=JSON.stringify(f.requests.at(-1).body);for(const text of ['一','二','三'])assert.ok(payload.includes(text));
-  const reminder=f.requests.at(-1).body.messages.at(-1);assert.equal(reminder.role,'user');assert.match(reminder.content,/^<system_reminder>/);assert.match(reminder.content,/【回复要求】/);
-  assert.doesNotMatch(JSON.stringify(sent.messages),/system_reminder|【回复要求】/);
-  assert.doesNotMatch(JSON.stringify((await f.request('/api/backup')).body.state.messages),/system_reminder|【回复要求】/);
+  const projected=f.requests.at(-1).body.messages,latest=projected.at(-1);assert.equal(latest.role,'user');assert.match(latest.content,/^<turn_context>[\s\S]*<\/turn_context>\n三$/);assert.equal(projected.filter(message=>message.role==='system').length,1);
+  assert.doesNotMatch(JSON.stringify(projected),/system_reminder|【回复要求】/);assert.doesNotMatch(projected[0].content,/当前时间：|<turn_context>/);
+  assert.doesNotMatch(JSON.stringify(sent.messages),/turn_context|system_reminder|【回复要求】/);
+  assert.doesNotMatch(JSON.stringify((await f.request('/api/backup')).body.state.messages),/turn_context|system_reminder|【回复要求】/);
   const usage=(await f.request('/api/engine/config')).body.usage;assert.equal(usage.length,1);assert.equal(usage[0].count,1);assert.equal(usage[0].inputTokens,10);
   await f.restart();assert.equal((await f.read()).messages.filter(m=>ids.includes(m.id)).length,3);assert.deepEqual((await f.request('/api/engine/config')).body.usage,usage);
 });
 
-test('engine HTTP: instruction reminders keep moment instructions before temporary notes without reply guidance',async t=>{
-  const f=await fixture(t,undefined,{disableAutomaticSchedules:true});
-  const before=(await f.read()).moments.length;
+test('engine HTTP: moments generation isolates private chats and removes voice tags without chat reminders',async t=>{
+  const f=await fixture(t,(_body,res)=>res.end(JSON.stringify({choices:[{message:{role:'assistant',content:'[轻笑]【语音】花开了。[耳语]阳光正好。'}}]})),{disableAutomaticSchedules:true});
+  const sent=await f.request('/api/chat',{roleId:f.roleId,text:'PRIVATE_CHAT_TOPIC',requestId:randomUUID()});
+  assert.equal(sent.status,200);
+  await until(async()=>(await f.read()).messages.find(m=>m.id===sent.body.messageId)?.status==='sent','私聊结束');
+  assert.equal((await f.request('/api/engine/memory',{roleId:f.roleId,action:'add',content:'PRIVATE_CHAT_TOPIC PRIVATE_MEMORY_DETAIL'})).status,200);
+  assert.equal((await f.request('/api/engine/memory',{roleId:f.roleId,action:'saveProfile',profile:{basic:{姓名:'PRIVATE_PROFILE_DETAIL'}}})).status,200);
+  const before=(await f.read()).moments.length,requestCount=f.requests.length;
   assert.equal((await f.request('/api/moments/generate',{roleId:f.roleId})).status,200);
-  await until(async()=>(await f.read()).moments.length>before,'朋友圈指令生成');
-  const messages=f.requests.find(request=>request.body.messages)?.body.messages;
-  assert.ok(messages);assert.match(messages.at(-2).content,/^以你的角色身份写一条简短自然的朋友圈动态/);
-  assert.equal(messages.at(-1).role,'user');assert.match(messages.at(-1).content,/^<system_reminder>/);
-  assert.match(messages.at(-1).content,/当前时间：/);assert.doesNotMatch(messages.at(-1).content,/【回复要求】/);
+  const state=await until(async()=>{const state=await f.read();return state.moments.length>before&&state;},'朋友圈指令生成');
+  const requests=f.requests.slice(requestCount).filter(request=>request.body.messages);
+  assert.equal(requests.length,1);
+  const messages=requests[0].body.messages;
+  assert.equal(messages.length,2);assert.equal(messages[0].role,'system');
+  assert.match(messages[0].content,/公开的生活动态/);assert.match(messages[0].content,/当前时间：/);
+  assert.equal(messages[1].role,'user');assert.match(messages[1].content,/^沿用角色原文的身份、世界观和说话方式，写一条简短自然的公开朋友圈动态/);
+  assert.doesNotMatch(JSON.stringify(messages),/PRIVATE_|system_reminder|【回复要求】|【前情衔接】|用户画像/);
+  assert.equal(state.moments.at(-1).content,'花开了。阳光正好。');
 });
 
 test('engine events: login required, revisions and typing delivered, logout closes the stream',async t=>{
@@ -366,7 +405,7 @@ test('engine events: login required, revisions and typing delivered, logout clos
 
 test('engine tools HTTP: received redpacket, pat and final reply persist without exposing intermediate calls',async t=>{
   const f=await fixture(t,(body,res)=>{
-    const message=body.messages.some(m=>m.role==='tool')?{role:'assistant',content:'已经收到了，谢谢你！'}:{role:'assistant',content:null,tool_calls:[{id:'pay',type:'function',function:{name:'handle_payment',arguments:JSON.stringify({id:transactionId,action:'receive'})}},{id:'pat',type:'function',function:{name:'pat_user',arguments:'{}'}}]};
+    const message=body.messages.some(m=>m.role==='tool')?{role:'assistant',content:'已经收到了，谢谢你！'}:{role:'assistant',content:null,tool_calls:[{id:'pay',type:'function',function:{name:'wallet_action',arguments:JSON.stringify({operation:'handle_payment',id:transactionId,action:'receive'})}},{id:'pat',type:'function',function:{name:'pat_user',arguments:'{}'}}]};
     res.end(JSON.stringify({choices:[{message}]}));
   });
   let transactionId;
@@ -381,40 +420,46 @@ test('engine tools HTTP: permission gates reach provider, yuan payment executes,
   let phase='enabled';
   const f=await fixture(t,(body,res)=>{
     const message=phase==='enabled'&&!body.messages.some(m=>m.role==='tool')
-      ?{role:'assistant',content:null,tool_calls:[{id:'yuan-payment',type:'function',function:{name:'send_redpacket',arguments:JSON.stringify({amountYuan:8.88,note:'八块八毛八'})}},{id:'permission-pat',type:'function',function:{name:'pat_user',arguments:'{}'}}]}
+      ?{role:'assistant',content:null,tool_calls:[{id:'yuan-payment',type:'function',function:{name:'wallet_action',arguments:JSON.stringify({operation:'send_redpacket',amountYuan:8.88,note:'八块八毛八'})}},{id:'permission-pat',type:'function',function:{name:'pat_user',arguments:'{}'}}]}
       :{role:'assistant',content:phase==='enabled'?'权限开启完成。':phase==='disabled'?'权限关闭完成。':'无工具能力完成。'};
     res.end(JSON.stringify({choices:[{message}]}));
   });
   // Only this fixture's temporary database is prepared; no production state or external providers.
-  const edit=fn=>{const state=JSON.parse(f.app.db.prepare('SELECT json FROM app WHERE id=1').get().json);fn(state);f.app.db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(state));};
+  const edit=fn=>{const state=FixtureState.readState(f.app.db);fn(state);FixtureState.writeState(f.app.db,state);};
   edit(state=>{
-    const role=state.roles.find(r=>r.id===f.roleId);role.permissions.onlyChat=false;role.voiceMode='emotional';
+    const role=state.roles.find(r=>r.id===f.roleId);role.permissions.onlyChat=false;role.voiceMode='only_tool';
     role.stickers=[{id:'isolated-sticker',name:'隔离表情',image:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0ZkAAAAASUVORK5CYII='}];
+    const stickers=require('../lib/engine/stickers.cjs');
+    stickers.ensure(state)[stickers.key(role.stickers[0].image)].status='ready';
     const template=state.settings.ai.models.find(m=>m.id==='main');
     state.settings.ai.models.push({...template,id:'isolated-tts',kind:'tts',capabilities:[]},{...template,id:'isolated-image',kind:'image',capabilities:[]});
     state.settings.ai.assign.tts='isolated-tts';state.settings.ai.assign.image='isolated-image';
     state.settings.modules.voice={...state.settings.modules.voice,enabled:true};state.settings.modules.selfie={...state.settings.modules.selfie,enabled:true};
   });
   const gates=['allowImages','allowStickers','allowQuote','allowRecall','allowPat','allowMoments','allowProfile','allowPayments','allowReminders'];
-  const expected=['send_voice','generate_image','send_image','send_selfie','search_stickers','send_sticker','reply_quote','recall_message','pat_user','post_moment','like_moment','comment_moment','update_own_profile','send_redpacket','send_transfer','handle_payment','future_task'];
+  const expected=['send_voice','send_photo','send_sticker','reply_quote','recall_message','pat_user','select_message_targets','wallet_action'];
+  const lifeOps=body=>body.tools?.find(t=>t.function.name==='life_action')?.function.parameters.properties.operation.enum||[];
   const names=body=>(body.tools||[]).map(tool=>tool.function.name);
   const send=async(text,answer)=>{const result=await f.request('/api/chat',{roleId:f.roleId,text,requestId:randomUUID()});assert.equal(result.status,200);return until(async()=>{const state=await f.read();return state.messages.some(m=>m.sender==='assistant'&&m.content===answer)&&state;},answer);};
   assert.equal((await f.request('/api/engine/modules',{id:'actions',values:Object.fromEntries(gates.map(key=>[key,true]))})).status,200);
   const initial=f.requests.length,state=await send('请给我8.88元红包并拍一拍','权限开启完成。');
-  const enabled=f.requests.slice(initial);assert.equal(enabled.length,2);for(const name of expected)assert.ok(names(enabled[0].body).includes(name),name);
+  const enabled=f.requests.slice(initial);assert.equal(enabled.length,2);assert.equal(JSON.stringify(enabled[0].body.tools),JSON.stringify(enabled[1].body.tools));
+  for(const op of ['post_moment','like_moment','comment_moment','update_own_profile','future_task'])assert.ok(lifeOps(enabled[0].body).includes(op),op);
+  for(const name of expected)assert.ok(names(enabled[0].body).includes(name),name);
   const payment=state.wallet.transactions.find(row=>row.note==='八块八毛八');assert.ok(payment,JSON.stringify(enabled[1].body.messages.filter(m=>m.role==='tool')));assert.equal(payment.amountCents,888);assert.equal(payment.direction,'in');
   const bubble=state.messages.find(m=>m.meta?.transactionId===payment.id);assert.equal(bubble.sender,'assistant');assert.equal(bubble.meta.amountCents,888);
   assert.ok(state.messages.some(m=>m.meta?.kind==='pat'&&m.meta.author===f.roleId));
   const paymentReply=enabled[1].body.messages.find(m=>m.role==='tool'&&m.tool_call_id==='yuan-payment');assert.ok(paymentReply);assert.equal(JSON.parse(paymentReply.content).amountYuan,8.88);
   phase='disabled';assert.equal((await f.request('/api/engine/modules',{id:'actions',values:Object.fromEntries(gates.map(key=>[key,false]))})).status,200);
-  edit(s=>{s.settings.modules.actions.allowVoice=false;});
+  assert.equal((await f.request('/api/engine/modules',{id:'voice',values:{enabled:false}})).status,200);
   const disabledStart=f.requests.length;await send('只用文字回应','权限关闭完成。');for(const name of expected)assert.ok(!names(f.requests[disabledStart].body).includes(name),name);
+  assert.ok(lifeOps(f.requests[disabledStart].body).every(op=>op==='query_life_schedule'));
   phase='unsupported';assert.equal((await f.request('/api/engine/modules',{id:'actions',values:Object.fromEntries(gates.map(key=>[key,true]))})).status,200);
   edit(s=>{s.settings.ai.models.find(m=>m.id==='main').capabilities=['text'];});
   const unsupportedStart=f.requests.length;await send('没有工具能力也请回应','无工具能力完成。');assert.equal(f.requests[unsupportedStart].body.tools,undefined);
 });
 
-test('voice tool uses the friend voice, ends on success and requests a text reply on failure',async t=>{
+test('voice tool keeps distinct companion text before speech, honors tag model capabilities and requests natural text on failure',async t=>{
   const say='今天下午三点（北京时间）再聊。';
   const middle='听我说。我今天想早点睡。';
   const long='这段约定要完整发出去。'.repeat(90)+'\n最后一句也保留。';
@@ -474,7 +519,7 @@ test('voice tool uses the friend voice, ends on success and requests a text repl
   assert.equal(switched.body.state.settings.ai.sources.find(source=>source.id==='voice-provider').keySet,true);
   const syntheses=()=>f.requests.filter(r=>r.url.includes('/text-to-speech/'));
   const waitCompleted=targetId=>until(()=>{
-    const data=JSON.parse(f.app.db.prepare('SELECT json FROM app WHERE id=1').get().json);
+    const data=FixtureState.readState(f.app.db);
     return Object.values(data.engine.data.execution.runs).some(run=>run.targetId===targetId&&run.status==='completed');
   },'语音测试回合完成');
   const assertModelRecovery=(requestFrom,message)=>{
@@ -493,9 +538,9 @@ test('voice tool uses the friend voice, ends on success and requests a text repl
     assert.equal(sent.status,200);
     await waitCompleted(sent.body.messageId);
     const answer=(await f.read()).messages.filter(m=>m.sender==='assistant'&&m.status==='sent').slice(before);
-    assert.equal(answer.length,1);
-    assert.equal(answer[0].content,expected);
-    return answer[0];
+    const contents=Array.isArray(expected)?expected:[expected];
+    assert.deepEqual(answer.map(message=>message.content),contents);
+    return Array.isArray(expected)?answer:answer[0];
   };
   assert.equal((await send('text','普通的文字回复。')).type,'text');
   assert.equal(syntheses().length,0);
@@ -504,21 +549,26 @@ test('voice tool uses the friend voice, ends on success and requests a text repl
   assert.equal(voice.meta.transcript,say);
   assert.match(syntheses()[0].url,/friend-voice/);
   assert.equal(syntheses()[0].body.model_id,'isolated-speech-alternative');
-  assert.equal(syntheses()[0].body.text,'[轻笑]'+say);
+  assert.equal(syntheses()[0].body.text,say);
   assert.equal((await send('middle',middle)).type,'voice');
   assert.equal(syntheses()[1].body.text,middle);
+  assert.equal((await saveVoice('voice-model',true)).status,200);
+  assert.equal((await send('middle',middle)).type,'voice');
+  assert.equal(syntheses()[2].body.model_id,'breeze-tts-2');
+  assert.equal(syntheses()[2].body.text,'听我说。[耳语]我今天想早点睡。[轻笑]');
   let requestFrom=f.requests.length;
   assertModelRecovery(requestFrom,await send('long',recovery.long));
-  assert.equal(syntheses().length,2);
+  assert.equal(syntheses().length,3);
   requestFrom=f.requests.length;
   assertModelRecovery(requestFrom,await send('failure',recovery.failure));
-  assert.ok(syntheses().length>2);
+  assert.ok(syntheses().length>3);
   requestFrom=f.requests.length;
-  assert.equal((await send('singleWithText','周六我在书店等你。')).type,'voice');
-  const singleVoiceRequests=f.requests.slice(requestFrom).filter(r=>r.body.messages?.[0]?.content?.startsWith(BOUNDARY));
+  const distinct=await send('singleWithText',['周日我在车站等你。','周六我在书店等你。']);
+  assert.deepEqual(distinct.map(message=>message.type),['text','voice']);
+  const singleVoiceRequests=f.requests.slice(requestFrom).filter(r=>r.body.messages?.[0]?.content?.startsWith('# 角色设定'));
   assert.equal(singleVoiceRequests.length,1);
   assert.equal(singleVoiceRequests[0].body.messages.at(-1).role,'user');
-  assert.match(singleVoiceRequests[0].body.messages.at(-1).content,/^<system_reminder>/);
+  assert.match(singleVoiceRequests[0].body.messages.at(-1).content,/^<turn_context>[\s\S]*<\/turn_context>\n/);
   assert.ok(!singleVoiceRequests.some(r=>r.body.messages.at(-1).role==='tool'&&r.body.messages.at(-1).tool_call_id==='voice'));
   for(const phase of [...queuedVoiceCases,'offDuringTts']){
     mode=phase;releaseReply=undefined;
@@ -527,14 +577,24 @@ test('voice tool uses the friend voice, ends on success and requests a text repl
     const sent=await f.request('/api/chat',{roleId:f.roleId,text:'在途关闭 '+phase,requestId:randomUUID()});
     assert.equal(sent.status,200);
     await until(()=>releaseReply,'等待关闭语音的时机 '+phase);
+    const beforeToggle=(await f.read()).messages.slice(previous).filter(m=>m.sender==='assistant');
+    t.diagnostic('关闭语音前 '+phase+': '+JSON.stringify(beforeToggle.map(m=>({id:m.id,type:m.type,hasAudio:Boolean(m.meta?.audio)}))));
+    if(phase==='offDuringTts')assert.deepEqual(beforeToggle,[],'synthesis is still blocked before the switch');
+    else{assert.deepEqual(beforeToggle.map(m=>m.type),['voice']);assert.ok(beforeToggle[0].meta?.audio,'voice really arrived before the switch');}
     assert.equal((await setGlobal(false)).status,200);
     releaseReply();
     await waitCompleted(sent.body.messageId);
     const received=(await f.read()).messages.slice(previous).filter(m=>m.sender==='assistant');
     const texts=phase==='offDifferent'?['我想念你（今天尤其想）。','我明天再问你。']:phase==='offDuringTts'?[recovery.offDuringTts]:['我想念你（今天尤其想）。'];
-    assert.deepEqual(received.map(m=>m.content).sort(),texts.sort(),phase);
-    assert.ok(received.every(m=>m.type==='text'&&!m.meta?.audio));
-    if(phase==='offDuringTts')assertModelRecovery(requestFrom,received[0]);
+    assert.deepEqual(received.map(m=>m.content),texts,phase);
+    if(phase==='offDuringTts'){
+      assert.ok(received.every(m=>m.type==='text'&&!m.meta?.audio));
+      assertModelRecovery(requestFrom,received[0]);
+    }else{
+      assert.deepEqual(received.find(m=>m.id===beforeToggle[0].id),beforeToggle[0],'delivered audio is never rewritten after switching off');
+      assert.equal(received.filter(m=>m.type==='voice').length,1);
+      assert.ok(received.every(m=>m.id===beforeToggle[0].id||m.type==='text'&&!m.meta?.audio));
+    }
     assert.equal((await setGlobal(true)).status,200);
   }
   assert.equal((await f.request('/api/action',{type:'role.save',payload:{id:f.roleId,voiceMode:'off'}})).status,200);
@@ -548,11 +608,11 @@ test('voice tool uses the friend voice, ends on success and requests a text repl
   assert.equal(oldRole.voiceMode,'off');
 
   const db=f.app.db;
-  const saved=JSON.parse(db.prepare('SELECT json FROM app WHERE id=1').get().json);
+  const saved=FixtureState.readState(db);
   saved.settings.modules.voice={enabled:false,defaultMode:'often',stripBrackets:true};
   saved.settings.modules.actions={...saved.settings.modules.actions,allowVoice:false};
   saved.roles.find(r=>r.id===f.roleId).voiceMode='often';
-  db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(saved));
+  FixtureState.writeState(db,saved);
   assert.deepEqual((await panel()).voiceAvailability,{...available,enabled:false});
   const S=require('../lib/state.cjs');
   const backup={format:'pipi-phone',version:1,state:S.backupState(saved)};

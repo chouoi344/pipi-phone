@@ -2,6 +2,7 @@
 'use strict';
 (()=>{
   const P=()=>window.Pipi,esc=v=>P().esc(v??''),sessions=new Map();
+  const thumbnail=source=>P().imageThumbnail?.(source)||source;
   const layoutKey=id=>'pipi.life.layout.'+id;
   const categories = [
     {key:'basic', label:'基础配置', icon:'me', render:(ui,d)=>window.PipiLifeBasic.render(ui,d.role,outreachView(ui,d))},
@@ -22,10 +23,29 @@
   }
   const safeImage=v=>/^\/api\/media\/[a-f\d]{32,64}\.(png|jpg|jpeg|webp|gif)$/i.test(v||'')||/^data:image\/(png|jpeg|webp|gif);base64,/i.test(v||'');
   const fold=(ui,key,title,body)=>`<details data-life-detail="${key}" ${ui.open.has(key)?'open':''}><summary>${esc(title)}</summary><div class="life-fold-body">${body}</div></details>`;
+  function configurationValues(data){
+    return {
+      basic:{...data.role,voiceMode:data.voiceAvailability?.friendEnabled??data.role.voiceMode!=='off',imageMode:data.imageAvailability?.friendEnabled??data.role.imageMode!=='off',momentsPhotoMode:data.role.momentsPhotoMode!=='off'},
+      schedule:{...data.schedule.settings,city:data.schedule.city},profile:{...data.schedule.profile},interaction:{...data.interaction.settings},moments:{...data.moments.settings}
+    };
+  }
+  function draftChanged(ui,path,draft){
+    const [scope,key]=path.split('.');
+    if(scope==='basic'&&key==='sampleDialogs'){
+      const filled=pairs=>(pairs||[]).filter(pair=>pair.user.trim()||pair.assistant.trim());
+      return JSON.stringify(filled(draft))!==JSON.stringify(filled(ui.baseline.basic.sampleDialogs));
+    }
+    if(scope==='basic'&&['voiceMode','imageMode','momentsPhotoMode'].includes(key))draft=draft!=='off';
+    return draft!==(ui.baseline[scope]?.[key]??'');
+  }
+  function hasUnsavedDraft(roleId){
+    const ui=sessions.get(roleId);
+    return Boolean(ui&&(ui.readingImages.size||ui.baseline&&Object.entries(ui.draft).some(([path,draft])=>draftChanged(ui,path,draft))));
+  }
   function value(ui,scope,key,original){return Object.hasOwn(ui.draft,scope+'.'+key)?ui.draft[scope+'.'+key]:original;}
   function feedImages(moment){
     const images=(moment.images?.length?moment.images:[moment.image]).filter(safeImage);
-    return images.length?`<div class="life-feed-images">${images.map((src,index)=>`<button type="button" class="life-feed-image" data-life-image="${esc(src)}" aria-label="查看第 ${index+1} 张朋友圈图片"><img src="${esc(src)}" alt="" loading="lazy"></button>`).join('')}</div>`:'';
+    return images.length?`<div class="life-feed-images">${images.map((src,index)=>`<button type="button" class="life-feed-image" data-life-image="${esc(src)}" aria-label="查看第 ${index+1} 张朋友圈图片"><img src="${esc(thumbnail(src))}" data-image-original="${esc(src)}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div>`:'';
   }
   const outfitLabel=kind=>({home:'居家服',outdoor:'外出服',sleepwear:'睡衣',sports:'运动服'})[kind]||'待确认';
   const phoneLabel=state=>({free:'能及时看手机',glance:'偶尔看手机',offline:'暂时不看手机'})[state]||'待确认';
@@ -92,7 +112,7 @@
       ${visible.length?`<div class="life-wardrobe-grid">${visible.map(item=>`
         <article class="life-wardrobe-item">
           <button type="button" class="life-wardrobe-outfit" data-life-action="wardrobeEdit" data-outfit-id="${esc(item.id)}" aria-label="编辑穿搭：${esc(item.description)}">
-            <span class="life-wardrobe-image">${safeImage(item.image)?`<img src="${esc(item.image)}" alt="" loading="lazy">`:P().icons.image}</span>
+            <span class="life-wardrobe-image">${safeImage(item.image)?`<img src="${esc(item.image)}" alt="" loading="lazy" decoding="async">`:P().icons.image}</span>
             <span class="life-wardrobe-name">${esc(item.description)}</span>
           </button>
           <div class="life-wardrobe-meta">
@@ -107,7 +127,6 @@
     const overlay=document.querySelector('#overlay');
     const dialog=overlay.querySelector('[role="dialog"]');
     dialog.classList.add('life-view-dialog');
-    dialog.querySelector('.modal-close').remove();
     const mask=document.createElement('div');
     mask.className='overlay-mask';
     mask.setAttribute('aria-hidden','true');
@@ -224,15 +243,36 @@
       onSelect(month);
     };
   }
+  function imagePermissionsView(ui,d){
+    const avail=d.imageAvailability||P().getState()?.imageAvailability||{allowImages:true,selfieEnabled:true,autoMomentsPhoto:true,modelReady:true};
+    const imageAllowed=avail.allowImages!==false;
+    const imageEnabled=imageAllowed&&(ui.draft['basic.imageMode']===undefined?(d.imageAvailability?d.imageAvailability.friendEnabled:d.role.imageMode!=='off'):ui.draft['basic.imageMode']!=='off');
+    const momentsGlobalAllowed=Boolean(imageAllowed&&avail.selfieEnabled!==false&&avail.autoMomentsPhoto!==false);
+    const momentsPhotoDisabled=!imageEnabled||!momentsGlobalAllowed;
+    const momentsPhotoEnabled=!momentsPhotoDisabled&&(ui.draft['basic.momentsPhotoMode']===undefined?d.role.momentsPhotoMode!=='off':ui.draft['basic.momentsPhotoMode']!=='off');
+    const note=!imageAllowed?'全局已关闭「生成和发送图片」，可在「发现 → 功能 → 角色动作」开启。':!imageEnabled?'已关闭该联系人生图权限，聊天、主动联系和朋友圈均只发文字。':!momentsGlobalAllowed?'全局已关闭朋友圈配图，当前朋友圈仅发纯文字。':!momentsPhotoEnabled?'已关闭该联系人朋友圈配图，TA 发朋友圈时仅发纯文字动态。':'开启后支持聊天生图/自拍与朋友圈配图，已上传三视图时自动锁脸。';
+    return {avail,imageAllowed,imageEnabled,momentsPhotoDisabled,momentsPhotoEnabled,note};
+  }
   function photoCard(ui,d){
     const album=ui.album,months=album?.months||[];
+    const imgPerm=imagePermissionsView(ui,d);
+    const appearance=value(ui,'basic','appearancePrompt',d.role.appearancePrompt||'');
     const stacks=album?.total?`<div class="life-album-stacks">${album.items.map(({date,count,covers})=>`
       <button type="button" class="life-album-day" data-life-action="albumDay" data-day="${date}" data-count="${count}" aria-haspopup="dialog">
-        <span class="life-album-deck">${covers.filter(safeImage).map(image=>`<img src="${esc(image)}" alt="" loading="lazy">`).join('')}</span>
+        <span class="life-album-deck">${covers.filter(safeImage).map(image=>`<img src="${esc(thumbnail(image))}" data-image-original="${esc(image)}" alt="" loading="lazy" decoding="async">`).join('')}</span>
         <span class="life-album-day-label"><span>${albumDate(date)}</span><small>${count} 张</small></span>
       </button>`).join('')}</div>`:album?'<p class="life-photo-empty">还没有照片</p>':'';
-    return `<section class="life-card life-photo-references" id="life-photo-references">
-        <h3>人物参考图</h3>${window.PipiEngine.renderRoleReferences(d.role.id,true)}
+    return `<section class="life-card life-photo-permissions" data-life-scope="basic">
+        <h3>生图权限</h3>
+        <label class="life-field life-check"><span>允许 TA 生成图片</span><input type="checkbox" role="switch" data-role-image-toggle ${imgPerm.imageEnabled?'checked':''} ${imgPerm.imageAllowed?'':'disabled'}></label>
+        <label class="life-field life-check"><span>发朋友圈时自动配图</span><input type="checkbox" role="switch" data-role-moments-photo-toggle ${imgPerm.momentsPhotoEnabled?'checked':''} ${imgPerm.momentsPhotoDisabled?'disabled':''}></label>
+        <p class="life-muted" data-image-perm-note>${esc(imgPerm.note)}</p>
+      </section>
+      <section class="life-card life-photo-references" id="life-photo-references">
+        <h3>人物参考图与锁脸</h3>${window.PipiEngine.renderRoleReferences(d.role.id,true)}
+        <div class="life-appearance-field" data-life-scope="basic">
+          <label class="life-field"><span>固定外貌特征（辅助锁脸，选填）</span><textarea data-life-field="appearancePrompt" rows="2" maxlength="4000" placeholder="例如：黑短发微卷、冷白皮、单眼皮、右耳银耳钉；配合三视图让自拍与朋友圈更稳锁脸">${esc(appearance)}</textarea></label>
+        </div>
       </section>
       <section class="life-card life-album">
         <div class="life-photo-heading"><h3>相册${album?` <small>${album.total} 张</small>`:''}</h3>
@@ -278,7 +318,8 @@
         if(!dialog.isConnected||request!==pending)return;
         result=data;
         body.innerHTML=albumPager(data,'data-day-page')+`<div class="life-photo-grid">${data.items.filter(photo=>safeImage(photo.image)).map((photo,i)=>`
-          <button type="button" data-preview-photo="${esc(photo.id)}" aria-label="查看第 ${(data.page-1)*6+i+1} 张照片"><img src="${esc(photo.image)}" alt=""></button>`).join('')||'还没有照片'}</div>`;
+          <button type="button" data-preview-photo="${esc(photo.id)}" aria-label="查看第 ${(data.page-1)*6+i+1} 张照片"><img src="${esc(thumbnail(photo.image))}" data-image-original="${esc(photo.image)}" alt="" loading="lazy" decoding="async"></button>`).join('')||'还没有照片'}</div>`;
+        P().bindImageThumbnails?.(body);P().optimizeListRows?.(body);
       }catch(error){
         if(dialog.isConnected&&request===pending)body.innerHTML=`<p role="alert">${esc(error.message)} <button type="button" data-day-page="${page}">重试</button></p>`;
       }
@@ -292,10 +333,10 @@
       const ext=format==='jpeg'?'jpg':format;
       preview.innerHTML=`<div class="life-album-photo-content"><div class="life-album-photo-body"><img class="life-album-preview" src="${esc(photo.image)}" alt="照片">
         ${photo.brief?`<p class="life-album-caption">${esc(photo.brief)}</p>`:''}</div>
-        <div class="life-album-actions"><a class="primary-btn" href="${esc(photo.image)}" download="生活照-${esc(photo.id)}.${ext}">下载</a></div></div>`;
+        <div class="life-album-actions"><button type="button" class="modal-close secondary-btn" data-life-photo-close aria-label="关闭照片预览">${P().icons.close}</button><a class="primary-btn" href="${esc(photo.image)}" download="生活照-${esc(photo.id)}.${ext}">下载</a></div></div>`;
       P().openChildDialog(preview);
     };
-    preview.onclick=event=>{if(event.target===preview)P().closeChildDialog();};
+    preview.onclick=event=>{if(event.target===preview||event.target.closest('[data-life-photo-close],.life-album-preview'))P().closeChildDialog();};
     loadPage(1);
   }
   async function loadMoments(id,month='',page=1){
@@ -330,6 +371,7 @@
       if(!groups.has(day))groups.set(day,{dayCount,posts:[]});
       groups.get(day).posts.push(post);
     }
+    const imgPerm=imagePermissionsView(ui,d);
     return `<section class="life-card life-moment-settings" data-life-scope="moments">
       <div class="life-field life-check life-card-heading">
         <h3>自动发圈</h3>
@@ -341,6 +383,7 @@
         </label>
         ${toggle('useChat','参考近期聊天')}
         ${toggle('useMemory','参考共同记忆')}
+        <label class="life-field life-check"><span>发圈时自动配图</span><input type="checkbox" role="switch" data-role-moments-photo-toggle ${imgPerm.momentsPhotoEnabled?'checked':''} ${imgPerm.momentsPhotoDisabled?'disabled':''}></label>
       </div>
     </section>
     <section class="life-card life-moment-feed">
@@ -386,7 +429,7 @@
   function render(roleId,preview=false){
     const roles=P().getState()?.roles||[];
     const role=roleId?roles.find(friend=>friend.id===roleId):preview?roles[0]:null;
-    if(!role)return '<header class="topbar"><button class="back-btn" data-action="back" aria-label="返回">'+P().icons.back+'</button><h2>角色配置</h2></header><div class="content page-content">找不到好友。</div>';
+    if(!role)return '<header class="topbar"><button class="back-btn" data-action="back" aria-label="返回">'+P().icons.back+'</button><h2>好友配置</h2></header><div class="content page-content">找不到好友。</div>';
     const id=role.id;
     const ui=session(id),d=ui.data;
     if(d&&!ui.loading&&!ui.loadError&&P().getState().revision>d.revision)load(id);
@@ -399,13 +442,13 @@
       return `<button type="button" class="category-tab ${selected?'active':''}" aria-pressed="${selected}" aria-controls="life-panel-${key}" data-life-category="${key}">${mark}<span>${label}</span></button>`;
     };
     const categoryPair = start => '<div class="life-category-pair">'+categories.slice(start,start+2).map(categoryButton).join('')+'</div>';
-    const navigation = '<nav class="model-ui life-navigation" aria-label="角色配置分类"><div class="category-tabs"><div class="main-categories">'+
+    const navigation = '<nav class="model-ui life-navigation" aria-label="好友配置分类"><div class="category-tabs"><div class="main-categories">'+
       categoryPair(0)+categoryPair(2)+'</div><div class="aux-categories">'+
       categoryPair(4)+categoryPair(6)+'</div></div></nav>';
     const body = d ? categories.map(({key,render}) =>
       `<div id="life-panel-${key}" data-life-panel="${key}" ${ui.category===key?'':'hidden'}>${render?render(ui,d):''}</div>`
     ).join('') : ui.loadError?'':'<p class="life-muted">正在读取…</p>';
-    return '<header class="topbar"><div class="header-leading"><button class="back-btn" data-action="back" aria-label="返回">'+P().icons.back+'</button></div><h2 class="title-centered">角色配置</h2>'+
+    return '<header class="topbar"><div class="header-leading"><button class="back-btn" data-action="back" aria-label="返回">'+P().icons.back+'</button></div><h2 class="title-centered">好友配置</h2>'+
       '<div class="header-actions"><button class="life-save" data-life-action="saveAll" '+(!d||ui.saving||ui.readingImages.size?'disabled':'')+'>'+(ui.saving?'保存中':'保存')+'</button></div></header>'+
       '<div class="life-content content page-content" data-life-root="'+esc(id)+'">'+
       navigation+(ui.error?'<p class="life-error" role="alert">'+esc(ui.error)+'</p>':'')+
@@ -421,7 +464,7 @@
     ui.loading=request;
     try{
       const data=await request;
-      if(ui.loading===request){ui.data=data;ui.loadError='';}
+      if(ui.loading===request){if(!ui.baseline||!hasUnsavedDraft(id)){ui.draft={};ui.baseline=configurationValues(data);}ui.data=data;ui.loadError='';}
     }catch(error){
       if(ui.loading===request)ui.loadError=error.message;
     }finally{
@@ -435,10 +478,13 @@
     const result=await P().api('/api/engine/schedule',{roleId:id,action,...payload});
     const {profile,profileMeta}=result.view;
     Object.assign(session(id).data.schedule,{profile,profileMeta});
+    session(id).baseline.profile={...profile};
     P().setState(result.state);
   }
   async function saveAll(id){
-    const ui=session(id),snapshot={...ui.draft};ui.saving=true;
+    const ui=session(id);
+    for(const [path,draft] of Object.entries(ui.draft))if(!draftChanged(ui,path,draft))delete ui.draft[path];
+    const snapshot={...ui.draft};ui.saving=true;
     try{
       const sections={};
       for(const scope of ['basic','schedule','profile','interaction','moments']){
@@ -447,7 +493,7 @@
       }
       if(Object.keys(sections).length){
         const {view,state}=await P().api('/api/engine/life',{roleId:id,action:'saveConfiguration',sections});
-        ui.loading=null;ui.loadError='';ui.data=view;
+        ui.loading=null;ui.loadError='';ui.data=view;ui.baseline=configurationValues(view);
         P().setState(state);
         for(const [scope,fields] of Object.entries(sections))for(const [field,draft] of Object.entries(fields)){
           const key=scope+'.'+field;
@@ -479,7 +525,7 @@
           P().toast(restore?'生活档案已恢复':'生活档案已生成');
         }finally{ui.saving=false;}
         if(!isCurrent()&&document.querySelector('[data-life-root]')?.dataset.lifeRoot===id)P().refresh();
-      },restore?'恢复':'生成');
+      },restore?'恢复':'生成',{destructive:restore});
       return;
     }
     if(action==='outfitDetails'){
@@ -568,7 +614,7 @@
         if(document.querySelector('[data-life-root]')?.dataset.lifeRoot===id)P().refresh();
       }
       if(ui.notice)P().toast(ui.notice);
-    }catch(error){ui.error=error.message;P().refresh();}finally{el.disabled=false;}
+    }catch(error){ui.error=error.message;P().toast(error.message);P().refresh();}finally{el.disabled=false;}
   }
   function bind(){const root=document.querySelector('[data-life-root]');if(!root)return;const id=root.dataset.lifeRoot,ui=session(id);
     if(!ui.data&&!ui.loading&&!ui.loadError)load(id);
@@ -594,11 +640,13 @@
       }
       for(const panel of root.querySelectorAll('[data-life-panel]'))panel.hidden=panel.dataset.lifePanel!==ui.category;
       showLibrary();
+      P().optimizeListRows?.(root);
       if((ui.category==='schedule'||ui.category==='interaction')&&ui.data&&!ui.loading&&!ui.loadError)load(id);
     };
     showLibrary();
     const ready=ui.data&&(ui.category!=='photo'||ui.album||ui.albumError)&&(ui.category!=='moments'||ui.momentFeed||ui.momentError);
     if(ready){root.scrollTop=ui.scroll;root.onscroll=()=>{ui.scroll=root.scrollTop;};}
+    P().bindImageThumbnails?.(root);P().optimizeListRows?.(root);
     const references=root.querySelector('#life-photo-references');
     if(references)window.PipiEngine.bindReferences(id,references);
     root.querySelectorAll('[data-album-page]').forEach(el=>el.onclick=()=>{capture(id);loadAlbum(id,ui.album.month,Number(el.dataset.albumPage));});
@@ -631,6 +679,21 @@
         }
       };
     }
+    const syncImagePermissions=()=>{
+      if(!ui.data)return;
+      const perm=imagePermissionsView(ui,ui.data);
+      for(const el of root.querySelectorAll('[data-role-image-toggle]')){el.checked=perm.imageEnabled;el.disabled=!perm.imageAllowed;}
+      for(const el of root.querySelectorAll('[data-role-moments-photo-toggle]')){el.checked=perm.momentsPhotoEnabled;el.disabled=perm.momentsPhotoDisabled;}
+      for(const el of root.querySelectorAll('[data-image-perm-note]'))el.textContent=perm.note;
+    };
+    for(const el of root.querySelectorAll('[data-role-image-toggle]'))el.onchange=({target})=>{
+      ui.draft['basic.imageMode']=target.checked?'on':'off';
+      syncImagePermissions();
+    };
+    for(const el of root.querySelectorAll('[data-role-moments-photo-toggle]'))el.onchange=({target})=>{
+      ui.draft['basic.momentsPhotoMode']=target.checked?'on':'off';
+      syncImagePermissions();
+    };
     const syncOutreach=()=>{
       const {enabled,mode,note,showCustom}=outreachView(ui,ui.data);
       for(const toggle of root.querySelectorAll('[data-life-scope="interaction"] [data-life-field="enabled"]'))toggle.checked=enabled;
@@ -678,5 +741,5 @@
     const wardrobe={category:wardrobeBrowse.category,season:wardrobeBrowse.season,page:wardrobeBrowse.page};
     try{sessionStorage.setItem(layoutKey(id),JSON.stringify({category,scroll,open:[...open],moments:momentBrowse,album:albumBrowse,wardrobe}));}catch{}
   });
-  window.PipiLife={render,bind};
+  window.PipiLife={render,bind,reset(){sessions.clear();for(let index=sessionStorage.length-1;index>=0;index--){const key=sessionStorage.key(index);if(key.startsWith('pipi.life.layout.'))sessionStorage.removeItem(key);}},hasUnsavedDraft};
 })();

@@ -68,7 +68,7 @@
   list-style: decimal outside;
 }
 .notice-intro span { display: inline-block; max-width: 100%; }
-.notice-conditions li { padding-inline-start: 3px; }
+.notice-conditions li { padding-left: 3px; }
 .notice-conditions li + li { margin-top: 3px; }
 .notice-conditions li::marker { color: #427256; font-weight: 600; font-variant-numeric: tabular-nums; }
 .notice-letter p { color: #48534c; }

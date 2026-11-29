@@ -22,15 +22,23 @@ import java.util.UUID;
 final class AssetBundle {
     private final Context context;
     private final TrustedOrigin origin;
+    interface ScopeForReading { String current(); }
+    private final ScopeForReading scopeForReading;
     private final String hash;
+    private final JSONObject assetVersions;
     volatile boolean enabled;
     private volatile String microphoneToken;
     private volatile String compatibilityState = "checking";
 
     AssetBundle(Context context, SharedPreferences prefs, TrustedOrigin origin) throws Exception {
-        this.context = context; this.origin = origin;
+        this(context,prefs,origin,()->"");
+    }
+    AssetBundle(Context context,SharedPreferences prefs,TrustedOrigin origin,ScopeForReading scopeForReading) throws Exception {
+        this.context = context; this.origin = origin; this.scopeForReading=scopeForReading;
         try (InputStream stream = context.getAssets().open("phone/bundle.json")) {
-            hash = new JSONObject(readUtf8(stream, 4096)).getString("sha256");
+            JSONObject manifest = new JSONObject(readUtf8(stream, 256 * 1024));
+            hash = manifest.getString("sha256");
+            assetVersions = manifest.optJSONObject("assets");
         }
         if (!hash.matches("[a-f0-9]{64}")) throw new IOException("APK 内置页面清单无效");
         // An old verified hash must never authorize a new protocol or an offline
@@ -39,6 +47,7 @@ final class AssetBundle {
     }
 
     boolean requiresServerPage() { return "server-page".equals(compatibilityState); }
+    String hash() { return hash; }
     void useServerMode() { enabled = false; microphoneToken = null; }
     boolean allowsBusiness() {
         String state = compatibilityState;
@@ -59,8 +68,9 @@ final class AssetBundle {
         if (retryVerification != null && beginReverification()) retryVerification.run();
         return compatibilityJson();
     }
+    private String offlineState() { return scopeForReading.current().isEmpty() ? "offline" : "offline-readonly"; }
     synchronized boolean beginReverification() {
-        if (!"offline".equals(compatibilityState) && !"unsupported".equals(compatibilityState)) return false;
+        if (!"offline".equals(compatibilityState) && !"offline-readonly".equals(compatibilityState) && !"unsupported".equals(compatibilityState)) return false;
         compatibilityState = "checking";
         return true;
     }
@@ -79,7 +89,7 @@ final class AssetBundle {
                 return "旧服务器未提供协议清单，使用其服务器页面";
             }
             if (status != 200) {
-                compatibilityState = status >= 500 ? "offline" : "unsupported";
+                compatibilityState = status >= 500 ? offlineState() : "unsupported";
                 return "暂时无法核对服务器协议，请重试连接";
             }
             JSONObject manifest;
@@ -111,7 +121,7 @@ final class AssetBundle {
             compatibilityState = "unsupported";
             return "服务器协议清单无效，请更新服务器或重试";
         } catch (IOException offline) {
-            compatibilityState = "offline";
+            compatibilityState = offlineState();
             return "离线：页面可启动，服务器业务暂不可用";
         } finally { if (connection != null) connection.disconnect(); }
     }
@@ -136,15 +146,18 @@ final class AssetBundle {
                 String token = UUID.randomUUID().toString();
                 String html;
                 try (InputStream source = stream) { html = readUtf8(source, 256 * 1024); }
-                html = html.replace("<head>", "<head><meta name=\"pipi-client-compat\" content=\"1\"><meta name=\"pipi-recording\" content=\"" + token + "\">")
-                        .replace("<script ", "<script nonce=\"" + token + "\" ");
+                String scope=scopeForReading.current();
+                html = html.replace("<script ", "<script nonce=\"" + token + "\" ").replace("<head>", "<head><script nonce=\"" + token + "\">window.__pipiKeepalive=true;window.__pipiSessionResume=true;window.__pipiSessionEvents=true;</script><meta name=\"pipi-offline-scope\" content=\"" + scope + "\"><meta name=\"pipi-client-compat\" content=\"1\"><meta name=\"pipi-recording\" content=\"" + token + "\">");
                 stream = new ByteArrayInputStream(html.getBytes(StandardCharsets.UTF_8));
                 microphoneToken = token;
                 scriptPolicy = "'nonce-" + token + "'";
             }
             String type = mime(path);
             Map<String,String> headers = new HashMap<>();
-            headers.put("Cache-Control", localDocument ? "no-store" : "no-cache"); headers.put("X-Content-Type-Options", "nosniff");
+            String version = assetVersions == null ? "" : assetVersions.optString(path);
+            boolean immutable = !path.endsWith(".html") && !version.isEmpty()
+                    && version.equals(uri.getQueryParameter("v"));
+            headers.put("Cache-Control", localDocument ? "no-store" : immutable ? "public, max-age=31536000, immutable" : "no-cache"); headers.put("X-Content-Type-Options", "nosniff");
             headers.put("Content-Security-Policy", "default-src 'self'; script-src " + scriptPolicy + "; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; frame-ancestors 'none'");
             return new WebResourceResponse(type, isText(type) ? "UTF-8" : null, 200, "OK", headers, stream);
         } catch (IOException absent) {
@@ -153,6 +166,7 @@ final class AssetBundle {
         }
     }
 
+    String currentDocumentToken() { return enabled ? microphoneToken : null; }
     boolean ownsMicrophoneToken(String token) {
         return enabled && token.equals(microphoneToken);
     }

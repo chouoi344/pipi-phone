@@ -21,7 +21,7 @@
 #overlay .is-redpacket .redpacket-total>span{font-size:34px;font-weight:600}
 #overlay .is-redpacket .redpacket-total>strong{font-size:50px;font-weight:600;line-height:1.25}
 #overlay .is-redpacket>.wallet-pay-confirm{width:184px;min-height:47px;margin:24px auto;background:#ef6b4c;color:#fff;font-size:18px;font-weight:600;flex:none}
-#overlay .is-redpacket>.wallet-pay-confirm:disabled{background:#ef6b4c;color:#fff;cursor:default}
+#overlay .is-redpacket>.wallet-pay-confirm:disabled{background:#f5b3a3;color:rgba(255,255,255,.88);opacity:1;cursor:default}
 #overlay .is-redpacket .pay-key-action{background:#ef6b4c}
 #overlay .is-redpacket .pay-key-action:active{background:#df5b3e}
 #overlay .is-redpacket .pay-keypad{flex:none;margin:auto -16px 0}
@@ -50,3 +50,12 @@
 @media(max-height:700px){#overlay .is-redpacket .redpacket-total{margin-top:20px}#overlay .is-redpacket>.wallet-pay-confirm{margin-top:12px;margin-bottom:16px}#overlay .is-redpacket .pay-keypad{grid-template-rows:repeat(4,42px)}#overlay .keypad-open .is-redpacket .redpacket-form{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none}#overlay .keypad-open .is-redpacket .redpacket-form>*{flex-shrink:0}#overlay .keypad-open .is-redpacket .redpacket-total{margin-top:12px}}
 
 .redpacket-sticker-content .add-sticker>span{font-size:42px;line-height:1;font-weight:300}
+html[data-skin="waterdrop"] #overlay .is-redpacket .redpacket-amount-row,
+html[data-skin="waterdrop"] #overlay .is-redpacket .redpacket-blessing,
+html[data-skin="waterdrop"] #overlay .is-redpacket .redpacket-cover-row{border-radius:16px}
+html[data-skin="waterdrop"] #overlay .is-redpacket>.wallet-pay-confirm{border-radius:999px}
+html[data-skin="waterdrop"] .redpacket-sticker-panel{border-radius:24px 24px 0 0;background:#f4f7fb;border-top:1px solid rgba(255,255,255,.92);box-shadow:0 -12px 32px rgba(18,36,66,.12);overflow:hidden}
+html[data-skin="waterdrop"] .redpacket-sticker-tabs{background:rgba(255,255,255,.88);border-bottom-color:rgba(20,40,72,.08)}
+html[data-skin="waterdrop"] .redpacket-sticker-tabs>button{border-radius:12px}
+html[data-skin="waterdrop"] .redpacket-sticker-tabs>button[aria-selected=true]{background:#eef4fc}
+html[data-skin="waterdrop"] .redpacket-emoji-search input{border-radius:999px;padding:9px 14px;border:1px solid rgba(20,40,72,.08)}

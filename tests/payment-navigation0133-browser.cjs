@@ -9,7 +9,7 @@ const { chromium } = require(
 );
 const S = require('../lib/state.cjs'),
   { createApp } = require('../server.cjs');
-const out = path.resolve(
+const out = process.env.PIPI_PAYMENT_UI_OUTPUT || path.resolve(
   __dirname,
   '../../.codex/validation/full-0133/redpacket',
 );
@@ -55,8 +55,10 @@ fs.mkdirSync(out, { recursive: true });
         await app.listen();
         const page = await browser.newPage({
             viewport: { width, height: 900 },
+            serviceWorkers: 'block',
           }),
           errors = [];
+        page.setDefaultTimeout(15000);
         page.on('pageerror', (e) => errors.push(e.message));
         const metric = async (name) =>
           results.push({
@@ -104,7 +106,7 @@ fs.mkdirSync(out, { recursive: true });
           await page.goto(origin);
           await page.locator('[data-open-chat]').click();
           await page.evaluate(
-            (skin) => (document.documentElement.dataset.skin = skin),
+            async skin => { PipiSkins.configure({waterdropActivated:true}); await PipiSkins.select(skin); },
             skin,
           );
           for (const type of ['redpacket', 'transfer']) {
@@ -210,7 +212,8 @@ fs.mkdirSync(out, { recursive: true });
             await page.locator('#overlay > .page-editor .modal-back').click();
             await settled();
             await metric(type + ' incoming receive back');
-            // Commit the real HTTP request, then lose its response before the browser sees it.
+            for (const failure of ['abort', 'proxy502']) {
+            // A lost connection enters read-only mode; a proxy error keeps the retryable form online.
             await open(type);
             await amount(type);
             const paymentBefore = await page.evaluate(() => ({
@@ -235,7 +238,8 @@ fs.mkdirSync(out, { recursive: true });
                 const snapshot=await page.request.get(origin+'/api/state');
                 assert.equal(snapshot.status(),200);
                 committed=await snapshot.json();
-                await route.abort('failed');
+                if (failure === 'abort') await route.abort('failed');
+                else await route.fulfill({status:502,contentType:'application/json',body:JSON.stringify({error:'隔离代理丢失已提交响应'})});
               } else await route.continue();
             });
             await page.locator('.wallet-pay-confirm').click();
@@ -251,11 +255,24 @@ fs.mkdirSync(out, { recursive: true });
               committed.wallet.balanceCents,
               paymentBefore.balance - 100,
             );
-            await page.locator('.wallet-pay-confirm').click();
-            await settled();
+            if (failure === 'abort') {
+              assert.equal(await page.evaluate(() => Pipi.isReadOnly()), true);
+              await page.locator('.wallet-pay-confirm').click();
+              assert.equal(requestIds.length, 1, 'offline retry must not issue a write');
+              await page.locator('#overlay > .page-editor .modal-back').click();
+              await settled();
+              await page.evaluate(() => Pipi.reconnect());
+              await page.waitForFunction(() => !Pipi.isReadOnly());
+              await page.evaluate(async ({skin,roleId}) => { PipiSkins.configure({waterdropActivated:true});await PipiSkins.select(skin);if(document.getElementById('view').dataset.chatRole!==roleId)Pipi.showView('chat',roleId); }, {skin,roleId:role.id});
+              await page.locator('#compose-text').waitFor();
+            } else {
+              assert.equal(await page.evaluate(() => Pipi.isReadOnly()), false);
+              await page.locator('.wallet-pay-confirm').click();
+              await settled();
+            }
             await page.unroute('**/api/action');
-            assert.equal(requestIds.length, 2);
-            assert.equal(requestIds[0], requestIds[1]);
+            assert.equal(requestIds.length, failure === 'abort' ? 1 : 2);
+            if (failure === 'proxy502') assert.equal(requestIds[0], requestIds[1]);
             const retried = await page.evaluate(() => ({
               balance: Pipi.getState().wallet.balanceCents,
               transactions: Pipi.getState().wallet.transactions.length,
@@ -273,8 +290,9 @@ fs.mkdirSync(out, { recursive: true });
               cardsBefore + 1,
             );
             await metric(
-              type + ' committed response lost then same-request retry',
+              type + (failure === 'abort' ? ' aborted committed response blocks offline retry and reconnects once' : ' proxy502 committed response retries the same request once'),
             );
+            }
           }
           await page.screenshot({
             path: path.join(out, skin + '-' + width + '.png'),
@@ -306,6 +324,10 @@ fs.mkdirSync(out, { recursive: true });
           );
           assert.equal(await page.locator('#wallet-balance').count(), 1);
           assert.deepEqual(errors, []);
+        } catch (error) {
+          await page.screenshot({path:path.join(out,skin+'-'+width+'-failure.png')});
+          fs.writeFileSync(path.join(out,skin+'-'+width+'-failure.json'),JSON.stringify({error:error.message,errors,body:await page.locator('body').innerText(),completed:results.filter(result=>result.width===width&&result.skin===skin)},null,2));
+          throw error;
         } finally {
           await page.close();
           await app.close();

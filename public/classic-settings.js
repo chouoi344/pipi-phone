@@ -12,6 +12,7 @@
   ]);
   let resizeObserver;
   let contentObserver;
+  let contentFrame=0;
   let categoryObserver;
   let outsideTarget;
   let placeVoice;
@@ -148,7 +149,7 @@
     }
     const title = document.createElement('h3');
     title.className = 'pt-group-title';
-    title.textContent = '角色配置';
+    title.textContent = '好友配置';
     navigation.prepend(title);
     const reflect = () => {
       root.dataset.ptCategory = navigation.querySelector('[aria-pressed="true"]').dataset.lifeCategory;
@@ -194,7 +195,9 @@
     const grid = document.createElement('div');
     grid.className = 'pt-field-grid';
     grid.append(name.closest('.lb-field'), id.closest('.lb-field'));
-    basics.append(head, grid);
+    const imageSwitch = fields.querySelector('[data-role-image-toggle]').closest('label');
+    const imageHint = imageSwitch.nextElementSibling;
+    basics.append(head, grid, imageSwitch, imageHint);
     const voice = section('2. 发语音', 'pt-friend-voice');
     voice.append(fields.querySelector('[data-basic-voice-toggle]').closest('label'), fields.querySelector('.lb-voice-row'));
     const hint = fields.querySelector('.lb-voice-hint');
@@ -268,6 +271,7 @@
   function decorate(view, route) {
     resizeObserver?.disconnect();
     contentObserver?.disconnect();
+    cancelAnimationFrame(contentFrame);contentFrame=0;
     categoryObserver?.disconnect();
     placeVoice = null;
     updateFrame = null;
@@ -304,7 +308,7 @@
         input.setAttribute('role', 'switch');
       }
       reflectEmpty(view);
-      contentObserver = new MutationObserver(() => reflectEmpty(view));
+      contentObserver = new MutationObserver(() => {if(!contentFrame)contentFrame=requestAnimationFrame(()=>{contentFrame=0;reflectEmpty(view);});});
       contentObserver.observe(view, { childList: true, subtree: true, characterData: true });
     }
     decorateSheets();

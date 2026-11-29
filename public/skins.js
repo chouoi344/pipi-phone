@@ -11,6 +11,9 @@
   const root = document.documentElement;
   let active = installed[0];
   let appearance = null;
+  let configured = false;
+  let cachedVisual = null;
+  let selectedId = '';
 
   const glassChoices = [
     {value:'auto', label:'自动'}, {value:'full', label:'完整'}, {value:'lite', label:'流畅'}
@@ -82,21 +85,26 @@
     requestAnimationFrame(frame);
   }, {capture:true, passive:true});
 
-  function apply(id) {
-    if (id === 'waterdrop' && !appearance?.waterdropActivated) id = 'classic';
-    active = installed.find(skin => skin.id === id) || installed[0];
-    root.dataset.skin = active.id;
-    for (const name of document.querySelectorAll('[data-skin-wallpaper-name]')) {
-      name.textContent = active.wallpaper || '经典浅灰';
-    }
-    for (const radio of document.querySelectorAll('#view input[name="appearance-skin"]')) {
-      radio.checked = radio.value === root.dataset.skin;
-    }
+  function apply(id, cached = false) {
+    if (id === 'waterdrop' && !cached && (configured || !window.PipiSkinAssets) && !appearance?.waterdropActivated) id = 'classic';
+    const next = installed.find(skin => skin.id === id) || installed[0];
+    const paint = () => {
+      active = next;
+      root.dataset.skin = next.id;
+      for (const name of document.querySelectorAll('[data-skin-wallpaper-name]')) {
+        name.textContent = active.wallpaper || '经典浅灰';
+      }
+      for (const radio of document.querySelectorAll('#view input[name="appearance-skin"]')) {
+        radio.checked = radio.value === root.dataset.skin;
+      }
+    };
+    if (window.PipiSkinAssets) return window.PipiSkinAssets.use(next.id,paint);
+    paint();
   }
 
   function restore() {
     try {
-      apply((()=>{try{return localStorage.getItem(key);}catch{return null;}})());
+      return apply((()=>{try{return localStorage.getItem(key);}catch{return null;}})());
     } catch (error) {
       if (error.name !== 'SecurityError') throw error;
       apply('classic');
@@ -104,26 +112,38 @@
   }
 
   function configure(next) {
+    const first = !configured;
     const activationChanged = Boolean(appearance?.waterdropActivated) !== Boolean(next?.waterdropActivated);
+    const preferred = selectedId || cachedVisual?.id;
     appearance = next;
-    if (activationChanged) restore();
+    cachedVisual = null;
+    configured = true;
+    if (first || activationChanged) (preferred ? apply(preferred) : restore())?.catch(error=>console.error(error));
     return activationChanged;
   }
+  function restoreCached(value) {
+    if(configured||selectedId||!value||!installed.some(skin=>skin.id===value.id)||value.id==='waterdrop'&&value.waterdropActivated!==true)return;
+    cachedVisual={id:value.id,waterdropActivated:value.waterdropActivated===true};
+    return apply(value.id,true);
+  }
+  function checkpoint(){return configured&&appearance?{id:root.dataset.skin,waterdropActivated:appearance.waterdropActivated===true}:cachedVisual;}
 
   function select(id) {
     if (id === 'waterdrop' && !appearance?.waterdropActivated) return;
-    apply(id);
+    selectedId = id;
+    const loaded = apply(id);
     try { localStorage.setItem(key, id); } catch {}
+    return loaded;
   }
 
   restore();
   restoreGlass();
   window.addEventListener('storage', event => {
-    if (event.key === key || event.key === null) restore();
+    if (event.key === key || event.key === null) { selectedId = ''; restore(); }
     if (event.key === glassKey || event.key === slowKey || event.key === null) restoreGlass();
   });
   window.PipiSkins = {
-    installed, configure, select, glassChoices, selectGlass,
+    installed, configure, select, restoreCached, checkpoint, glassChoices, selectGlass,
     get glassChoice() { return glassChoice; },
     get appearance() { return appearance; },
     get wallpaperName() { return active.wallpaper || '经典浅灰'; }

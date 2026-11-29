@@ -16,7 +16,8 @@ test('local demo uses real app HTTP, isolated persistence and protocol failures'
   });
   const demo=await createDemo({host:'127.0.0.1',appPort:0,providerPort:0});let stopped=false;t.after(()=>stopped?undefined:demo.close());
   const state=async()=>ok(await demo.request('/api/state'));
-  ok(await demo.request('/api/engine/modules',{id:'waiting',values:{idleSeconds:0}}));
+  // Keep protocol/retry scenarios independent of the cloud completeness request.
+  ok(await demo.request('/api/engine/modules',{id:'waiting',values:{mode:'timer',idleSeconds:0}}));
   ok(await demo.request('/api/engine/modules',{id:'segments',values:{enabled:false}}));
   const mode=async value=>{const response=await fetch(demo.controlUrl+'/demo/mode',{method:'POST',headers:{Origin:demo.controlUrl,'Content-Type':'application/json'},body:JSON.stringify({mode:value})});assert.equal(response.status,200);};
   const initial=await state(),roleId=initial.roles[0].id;

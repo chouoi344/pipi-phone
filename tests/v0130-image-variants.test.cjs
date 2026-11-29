@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const FixtureState=require('./fixtures/stored-state.cjs');
+const restoreWhenIdle=require('./fixtures/restore-when-idle.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto'),zlib=require('node:zlib');
 const S=require('../lib/state.cjs'),Media=require('../lib/media-store.cjs'),ModelImages=require('../lib/engine/model-images.cjs'),{createApp}=require('../server.cjs');
 function png(color){
@@ -19,7 +21,7 @@ async function fixture(t){
   await json('/api/setup',{password:'Image-Variants-Isolated!'});
   const role=(await json('/api/action',{type:'role.save',payload:{name:'甲'}})).state.roles[0];
   const images=[1,2,3,4].map(value=>Media.saveImage(dataDir,png(value)));
-  return {dataDir,app,request,json,roleId:role.id,images,read:()=>JSON.parse(app.db.prepare('SELECT json FROM app WHERE id=1').get().json),write:state=>app.db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(state)),async send(fields={}){return json('/api/chat/send',{roleId:role.id,requestId:crypto.randomUUID(),...fields});}};
+  return {dataDir,app,request,json,roleId:role.id,images,read:()=>FixtureState.readState(app.db),write:state=>FixtureState.writeState(app.db,state),async send(fields={}){return json('/api/chat/send',{roleId:role.id,requestId:crypto.randomUUID(),...fields});}};
 }
 
 test('chat variants are stored on pure image and image/text messages; original content and requestId replay remain intact',async t=>{
@@ -89,5 +91,11 @@ test('derived files survive quotes, forwards, favorites and backup/restore with 
   assert.equal(restored.messages.find(row=>row.id===quoted.messageId).meta.quote.modelImage,modelImage);
   assert.deepEqual(Media.readImageFile(target.dataDir,thumb.split('/').at(-1)).buffer,png(2));
   const malformed=structuredClone(backup);const plain=malformed.state.messages.find(row=>row.id===quoted.messageId);plain.meta.modelImage=modelImage;
-  assert.equal((await target.request('/api/restore',{backup:malformed,confirm:true})).status,400);
+  assert.equal((await restoreWhenIdle(()=>target.request('/api/restore',{backup:malformed,confirm:true}))).status,400);
+});
+
+test('v2.1 GIF thumbnail backfill keeps the original animation and never stores a static preview',async t=>{
+ const f=await fixture(t),one=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64'),gif=Buffer.concat([one.subarray(0,-1),one.subarray(19,-1),Buffer.from([0x3b])]),image=Media.saveImage(f.dataDir,gif);
+ assert.equal((await require('sharp')(gif,{animated:true}).metadata()).pages,2);
+ const sent=await f.send({image}),message=sent.state.messages.find(row=>row.id===sent.messageId);assert.ok(message);const result=await f.json('/api/chat/media/thumbnail',{messageId:message.id,thumb:f.images[1],originalImage:image});assert.equal(result.state.messages.find(row=>row.id===message.id).meta?.thumb,undefined);assert.deepEqual(Media.resolveImageBytes(f.dataDir,image).buffer,gif);assert.equal(Media.sniffImage(gif),'gif');
 });

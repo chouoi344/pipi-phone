@@ -39,22 +39,23 @@ test('a scheduled promise gets a five-minute delay and at most two delivery atte
   Schedule.addPromise(state,roleId,{type:'tell',content:'告诉你包裹到了',dueAt:now},now-60000);
   const attempt=async at=>{
     let ticket;
-    await Outreach.jobs[0].run({
-      getState:()=>state,mutate:fn=>fn(state),isBusy:()=>false,now:at,
-      initiate:(_,entry)=>{ticket=entry.outreach;return true;}
+    await require('../lib/engine/modules/scheduler.cjs').jobs[0].run({
+      getState:()=>state,mutate:fn=>({value:fn(state)}),isBusy:()=>false,now:at,
+      initiate:(_,entry)=>{ticket=entry;return true;}
     });
     return ticket;
   };
   const first=await attempt(now);
-  assert.equal(first.kind,'promise');
-  assert.equal(Outreach.errorRelease(state,roleId,first,{now,error:'模拟失败'}),true);
+  assert.equal(first.kind,'reminder');
+  Jobs.finish(state,first.jobId,{now,error:'模拟失败',deliveredText:false});
   const retry=now+5*60000;
-  assert.equal(state.engine.data.outreach.records[roleId].retryAt,retry);
+  assert.equal(state.engine.jobs.find(job=>job.id===first.jobId).nextAt,retry);
   assert.equal(await attempt(retry-1),undefined);
   const second=await attempt(retry);
-  assert.equal(second.key,first.key);
-  assert.equal(Outreach.errorRelease(state,roleId,second,{now:retry,error:'模拟再次失败'}),true);
-  assert.notEqual((await attempt(retry+5*60000))?.key,first.key);
+  assert.equal(second.jobId,first.jobId);
+  Jobs.finish(state,second.jobId,{now:retry,error:'模拟再次失败',deliveredText:false});
+  assert.equal(await attempt(retry+5*60000),undefined);
+  assert.equal(state.engine.data.schedule.promises[roleId][0].status,'missed');
 });
 
 test('memory extraction counts new turns after the conversation history is cleared',async()=>{

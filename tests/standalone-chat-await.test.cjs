@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const FixtureState=require('./fixtures/stored-state.cjs');
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),net=require('node:net'),zlib=require('node:zlib'),{randomUUID}=require('node:crypto'),{setTimeout:wait}=require('node:timers/promises');
 const {createApp}=require('../server.cjs'),S=require('../lib/state.cjs'),Registry=require('../lib/engine/registry.cjs'),Images=require('../lib/engine/model-images.cjs');
@@ -9,7 +10,7 @@ test.after(()=>{net.Socket.prototype.connect=originalConnect;});
 function png(){const chunk=(type,data)=>{const name=Buffer.from(type),out=Buffer.alloc(data.length+12);out.writeUInt32BE(data.length);name.copy(out,4);data.copy(out,8);out.writeUInt32BE(zlib.crc32(Buffer.concat([name,data])),out.length-4);return out;};const header=Buffer.alloc(13);header.writeUInt32BE(1);header.writeUInt32BE(1,4);header[8]=8;header[9]=6;return 'data:image/png;base64,'+Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',header),chunk('IDAT',zlib.deflateSync(Buffer.from([0,60,20,90,255]))),chunk('IEND',Buffer.alloc(0))]).toString('base64');}
 async function until(check){const end=Date.now()+5000;while(Date.now()<end){if(check())return;await wait(5);}throw Error('Image preparation gate was not entered');}
 async function fixture(t){
-  const root=path.resolve(__dirname,'../outputs/standalone-batch1');fs.mkdirSync(root,{recursive:true});const dataDir=fs.mkdtempSync(path.join(root,'chat-await-fixture-'));
+  const dataDir=fs.mkdtempSync(path.join(process.env.PIPI_TEST_OUTPUT_ROOT||require('node:os').tmpdir(),'pipi-chat-await-'));
   function initialState(){const state=S.initial();for(const module of Registry.modules)if(module.settings.some(field=>field.key==='enabled'))state.settings.modules[module.id]={...Registry.values(state,module.id),enabled:false};return state;}
   const app=createApp({dataDir,host:'127.0.0.1',port:0,trustProxy:'',initialState,providerUrlAllowlist:[],mediaTimers:false,resetPassword:false,updates:{updateDir:''},fcm:{credentialFile:''}});
   const prepare=Images.prepare;let release;const held={entered:0,promise:new Promise(resolve=>{release=resolve;})};
@@ -19,7 +20,7 @@ async function fixture(t){
   function device(){let cookie='',csrf='';return async(route,body)=>{const response=await fetch(origin+route,{method:body===undefined?'GET':'POST',headers:{Cookie:cookie,Connection:'close',...(body===undefined?{}:{Origin:origin,'Content-Type':'application/json','X-CSRF-Token':csrf})},...(body===undefined?{}:{body:JSON.stringify(body)})});const value=await response.json();if(response.headers.has('set-cookie'))cookie=response.headers.get('set-cookie').split(';')[0];if(value.csrfToken)csrf=value.csrfToken;return {status:response.status,value};};}
   const owner=device(),other=device(),password='Chat-await-synthetic-only-2026!';assert.equal((await owner('/api/setup',{password})).status,200);assert.equal((await other('/api/login',{password})).status,200);
   const role=await owner('/api/action',{type:'role.save',payload:{name:'Image preparation fixture'}});assert.equal(role.status,200);const roleId=role.value.state.roles[0].id;
-  const raw=()=>JSON.parse(app.db.prepare('SELECT json FROM app WHERE id=1').get().json),requestRows=id=>app.db.prepare('SELECT count(*) AS n FROM requests WHERE id=?').get(id).n,userMessages=()=>raw().messages.filter(message=>message.roleId===roleId&&message.sender==='user');
+  const raw=()=>FixtureState.readState(app.db),requestRows=id=>app.db.prepare('SELECT count(*) AS n FROM requests WHERE id=?').get(id).n,userMessages=()=>raw().messages.filter(message=>message.roleId===roleId&&message.sender==='user');
   return {app,owner,other,roleId,release,held,requestRows,userMessages,body:()=>({roleId,text:'A synthetic image awaits preparation',image:png(),requestId:randomUUID()})};
 }
 test('revoking a session while real image preparation is held prevents its message and request receipt from committing',async t=>{

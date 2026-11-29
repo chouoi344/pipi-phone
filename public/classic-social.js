@@ -25,19 +25,14 @@
         describe: n => n > 0 ? '置顶，' + (n > 99 ? '99 个以上' : n + ' 个') + '未读置顶会话' : '置顶'
       }
     ];
-    view.querySelector('.topbar h2').textContent = 'WeChat';
-    const bar = document.createElement('nav');
-    bar.className = 'classic-chat-filters';
-    bar.setAttribute('aria-label', '筛选聊天');
-    list.parentElement.before(bar);
-    const empty = document.createElement('p');
-    empty.className = 'classic-filter-empty';
-    empty.setAttribute('role', 'status');
-    list.append(empty);
+    let bar=view.querySelector('.classic-chat-filters');
+    if(!bar){bar=document.createElement('nav');bar.className='classic-chat-filters';bar.setAttribute('aria-label','筛选聊天');list.parentElement.before(bar);}
+    let empty=list.querySelector('.classic-filter-empty');
+    if(!empty){empty=document.createElement('p');empty.className='classic-filter-empty';empty.setAttribute('role','status');list.append(empty);}
     const visibleRows = rows.map(row => {
       const conv = row.querySelector('[data-open-chat]');
       const friend = friends.get(conv.dataset.openChat);
-      if (friend?.muted || row.querySelector('.conversation-muted')) conv.classList.add('is-muted');
+      conv.classList.toggle('is-muted',Boolean(friend?.muted||row.querySelector('.conversation-muted')));
       return {row, friend};
     });
     function selectFilter(filter) {
@@ -51,28 +46,19 @@
       empty.hidden = !rows.length || visibleRows.some(({row}) => !row.hidden);
     }
     for (const filter of filters) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.dataset.filter = filter.key;
-      const label = document.createElement('span');
-      label.className = 'filter-label';
-      label.textContent = filter.label;
+      let button=bar.querySelector('[data-filter="'+filter.key+'"]');
+      if(!button){button=document.createElement('button');button.type='button';button.dataset.filter=filter.key;const label=document.createElement('span');label.className='filter-label';label.textContent=filter.label;const count=document.createElement('small');count.className='filter-badge';count.setAttribute('aria-hidden','true');label.append(count);button.append(label);bar.append(button);}
       const badgeCount = filter.badge(visibleRows);
       const description = filter.describe(badgeCount);
       button.setAttribute('aria-label', description);
       button.title = description;
-      const count = document.createElement('small');
-      count.className = 'filter-badge';
-      count.setAttribute('aria-hidden', 'true');
+      const count=button.querySelector('.filter-badge');count.hidden=badgeCount<=0;
       if (badgeCount > 0) {
         count.textContent = badgeCount > 99 ? '99+' : String(badgeCount);
       } else {
         count.hidden = true;
       }
-      label.append(count);
-      button.append(label);
       button.onclick = () => { selectFilter(filter); list.parentElement.scrollTop = 0; };
-      bar.append(button);
     }
     selectFilter(filters.find(filter => filter.key === chatFilter));
   }
@@ -115,7 +101,7 @@
       title.after(value);
     }
   }
-  window.ClassicSocial = { decorate(view, route, state) {
+  window.ClassicSocial = {updateChats(view,state){conversations(view,state);window.WaterdropShell?.decorate(view,{name:'chats'});},conversationFilter:()=>chatFilter,decorate(view, route, state) {
     if (route.name === 'chats') conversations(view, state);
     if (['role','friend-profile','contact-settings','contact-more','chat-info'].includes(route.name)) contact(view, route, state);
     window.WaterdropShell?.decorate(view, route);

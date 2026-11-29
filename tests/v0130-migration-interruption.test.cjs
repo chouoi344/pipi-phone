@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const FixtureState=require('./fixtures/stored-state.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {spawnSync}=require('node:child_process');
@@ -42,7 +43,7 @@ test('process exit during migration retains the old database and complete snapsh
   assert.equal(storedBackup.state.messages.find(item=>item.id===message.id).content,png);
 
   app=createApp({dataDir});
-  const after=JSON.parse(app.db.prepare('SELECT json FROM app WHERE id=1').get().json);
+  const after=FixtureState.readState(app.db);
   const recovered=after.messages.find(item=>item.id===message.id);
   assert.equal(Media.toDataUrl(dataDir,recovered.content),png);
   assert.deepEqual(fs.readdirSync(backups),[originalBackup]);

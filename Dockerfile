@@ -8,6 +8,12 @@ COPY --chown=node:node . .
 USER node
 CMD ["node", "--test", "tests/*.test.cjs"]
 
+FROM dependencies AS web-build
+COPY lib/android-assets.cjs ./lib/android-assets.cjs
+COPY scripts/build-assets.cjs scripts/build-webview83-css.cjs ./scripts/
+COPY public ./public
+RUN node scripts/build-assets.cjs --prebuild
+
 FROM caddy:2.11.9-alpine AS gateway
 
 FROM dependencies AS install-bundle
@@ -30,9 +36,12 @@ COPY --from=install-bundle /usr/local/bin/caddy /usr/bin/caddy
 COPY --from=install-bundle /opt/pipi-install /opt/pipi-install
 COPY --chown=node:node server.cjs LICENSE LICENSE-MIT.txt THIRD_PARTY_NOTICES.md ./
 COPY --chown=node:node lib ./lib
+COPY --chown=node:node scripts/migrate-messages.cjs scripts/build-assets.cjs scripts/build-webview83-css.cjs ./scripts/
 COPY --chown=node:node public ./public
+COPY --from=web-build --chown=node:node /app/build/web-assets ./build/web-assets
 RUN install -d /etc/caddy && install -d -o node -g node /app/data /data /data/caddy
 USER node
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8000 DATA_DIR=/app/data
+ENV NODE_OPTIONS="--max-old-space-size=768" MALLOC_ARENA_MAX=2
 EXPOSE 8000
 CMD ["node", "server.cjs"]

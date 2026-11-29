@@ -20,7 +20,7 @@ async function main() {
       if (engine === 'chromium83') await page.setViewport(viewport);
       else await page.setViewportSize(viewport);
       for (const skin of ['waterdrop','classic']) for (const wallpaper of [false,true]) {
-        await page.setContent('<html data-skin="'+skin+'"><head><style>'+css+'</style></head><body class="wechat-classic"><main class="phone-shell"><div id="view" data-route="chat" data-chat-role="alice" class="'+(wallpaper?'has-custom-wallpaper':'')+'"><div class="chat-messages" id="chat-messages"><div class="message-date">14:20</div><div class="message-row"><div class="message-bubble">你好</div></div><div class="message-row mine"><button data-chat-avatar="self"><span class="avatar"></span></button><div class="message-bubble">好久不见</div></div><div class="system-message">小林拍了拍我</div></div></div></main></body></html>');
+        await page.setContent('<html data-skin="'+skin+'"><head><style>'+css+'</style></head><body class="wechat-classic"><main class="phone-shell"><div id="view" data-route="chat" data-chat-role="alice" class="'+(wallpaper?'has-custom-wallpaper':'')+'"><div class="chat-messages" id="chat-messages"><div class="message-date">14:20</div><div class="message-row"><div class="message-bubble">你好</div></div><div class="message-row mine"><button data-chat-avatar="self"><span class="avatar"></span></button><div class="message-bubble">好久不见</div></div><div class="system-message">小林拍了拍我</div></div></div><div id="overlay" class="overlay-root"></div></main></body></html>');
         const styles = await page.evaluate(() => {
           const style = selector => getComputedStyle(document.querySelector(selector));
           return ['.message-bubble','.mine .message-bubble'].map(s => style(s).backgroundImage);
@@ -29,6 +29,15 @@ async function main() {
           assert.match(styles[0], /linear-gradient/);
           assert.equal(styles[0], styles[1], 'incoming/outgoing waterdrop glass');
         }
+        const swipeColors = await page.evaluate(() => {
+          const samples = document.createElement('div');
+          samples.innerHTML = '<div class="conversation-actions"><button class="unread-action">标为未读</button><button class="delete-action">删除</button></div><button class="chat-swipe-action is-unread">标为未读</button><button class="chat-swipe-action" data-swipe-action="unread">标为未读</button>';
+          document.getElementById('view').appendChild(samples);
+          const colors = [...samples.querySelectorAll('button')].map(node => getComputedStyle(node).backgroundColor);
+          samples.remove();
+          return colors;
+        });
+        assert.deepEqual(swipeColors, ['rgb(250, 157, 59)', 'rgb(250, 81, 81)', 'rgb(250, 157, 59)', 'rgb(250, 157, 59)'], 'actual and documented swipe actions distinguish unread amber from delete red');
         await page.addScriptTag({path:path.join(root,'ui-motion.js')});
         const feedback = await page.evaluate(() => {
           const date = getComputedStyle(document.querySelector('.message-date'));

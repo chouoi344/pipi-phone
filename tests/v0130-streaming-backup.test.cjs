@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const FixtureState=require('./fixtures/stored-state.cjs');
 const restoreWhenIdle=require('./fixtures/restore-when-idle.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto'),http=require('node:http');
 const {Readable}=require('node:stream'),{createApp}=require('../server.cjs'),Tar=require('../lib/tar-stream.cjs'),Media=require('../lib/media-store.cjs'),S=require('../lib/state.cjs');
@@ -16,11 +17,11 @@ async function fixture(t,options={}){
     assert.equal(r.status,200,JSON.stringify(r.value));return r.value;
   }
   await json('/api/setup',{password,displayName:'备份前的名称'});
-  const state=JSON.parse(app.db.prepare('SELECT json FROM app WHERE id=1').get().json);S.apply(state,'role.save',{name:'旧好友'});
+  const state=FixtureState.readState(app.db);S.apply(state,'role.save',{name:'旧好友'});
   const image=Media.saveImage(dataDir,png),sound=Media.saveAudio(dataDir,wav());
   S.message(state,state.roles[0],'user',image,'image',{meta:{caption:'图片说明'}});S.message(state,state.roles[0],'user','语音正文','voice',{meta:{audio:sound,durationMs:30,transcript:'原语音转写'}});
-  app.db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(state));
-  return {dataDir,app,base,raw,request,json,restore,image,sound,get cookie(){return cookie;},get csrf(){return csrf;},advance(ms){now+=ms;},read:()=>app.db.prepare('SELECT json FROM app WHERE id=1').get().json,write:s=>app.db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(s)),async close(){await app.close();app=null;},async archive(includeKeys=true,includeMedia=true){const prepared=await json('/api/backup/prepare',{includeKeys,includeMedia}),response=await raw('/api/backup/download?token='+prepared.token);assert.equal(response.status,200);const bytes=Buffer.from(await response.arrayBuffer());assert.equal(bytes.length,prepared.estimatedBytes);assert.equal(response.headers.get('content-length'),String(bytes.length));return {prepared,bytes};}};
+  FixtureState.writeState(app.db,state);
+  return {dataDir,app,base,raw,request,json,restore,image,sound,get cookie(){return cookie;},get csrf(){return csrf;},advance(ms){now+=ms;},read:()=>JSON.stringify(FixtureState.readState(app.db)),write:s=>FixtureState.writeState(app.db,s),async close(){await app.close();app=null;},async archive(includeKeys=true,includeMedia=true){const prepared=await json('/api/backup/prepare',{includeKeys,includeMedia}),response=await raw('/api/backup/download?token='+prepared.token);assert.equal(response.status,200);const bytes=Buffer.from(await response.arrayBuffer());assert.equal(bytes.length,prepared.estimatedBytes);assert.equal(response.headers.get('content-length'),String(bytes.length));return {prepared,bytes};}};
 }
 async function entries(bytes){const result=[];await Tar.unpack(Readable.from([bytes]),async(entry,contents)=>{const chunks=[];for await(const chunk of contents)chunks.push(chunk);result.push({...entry,bytes:Buffer.concat(chunks)});});return result;}
 async function pack(list){const chunks=[];for await(const chunk of Tar.pack(list.map(entry=>({name:entry.name,size:entry.bytes.length,open:()=>Readable.from([entry.bytes])}))))chunks.push(chunk);return Buffer.concat(chunks);}

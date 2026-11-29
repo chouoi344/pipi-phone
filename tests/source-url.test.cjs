@@ -39,15 +39,20 @@ function productFunction(name){
   return uiSource.slice(from,end+4);
 }
 async function renderFromStatus(status){
-  const calls=[],scope=vm.createContext({status,calls});
+  const calls=[],scope=vm.createContext({status,calls,performance,localStorage:{getItem(){return null;},removeItem(){}}});
   vm.runInContext(`let sourceUrl='',state=null,binaryMedia=false,imageVariants=false,storageMaintenance=false,streamingBackup=false,accountSecurity=false,setupTokenRequired=false,momentExclusions=false,rolePanelAvailable=false;
     const window={PipiSkins:{configure(){}},PipiHistorySearch:{configure(){}}};async function restoreBrowserPage(){}
+    let authEpoch=0,lastStatus=null,sessionScope='',sessionConfirmed=false,localMode='checking',localUiRestored=false;
+    const logoutPendingKey='logout';function paintConnectionMode(){}
     const icons={chat:'',chevron:''};
     const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     function header(){return '';}
     async function api(route){calls.push(route);return route==='/api/status'?status:{revision:0};}
     function setState(next){state=next;}function refresh(){}function renderAuth(setup,error){if(error)throw new Error(error);}
     ${productFunction('configureMediaLimits')}
+    ${productFunction('configurePublicStatus')}
+    ${productFunction('restoreLocalSession')}
+    ${productFunction('reconcilePendingLogout')}
     ${productFunction('renderAbout')}
     ${productFunction('boot')}
     globalThis.ui={boot,renderAbout};`,scope);

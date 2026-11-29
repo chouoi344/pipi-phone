@@ -13,8 +13,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Build;
+import android.os.PowerManager;
 import android.service.notification.StatusBarNotification;
 import android.webkit.CookieManager;
 import android.widget.Toast;
@@ -28,7 +30,6 @@ import java.net.HttpURLConnection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.List;
-import java.util.Objects;
 
 /** Explicitly enabled self-hosted notification transport; no push vendor SDK. */
 public final class PhoneNotifications {
@@ -37,9 +38,14 @@ public final class PhoneNotifications {
     static final String MESSAGE_CHANNEL = "pipi_chat_messages_v2";
     static final int CONNECTION_ID = 2001;
     static final int JOB_ID = 2002;
+    static final int RECONNECT_JOB_ID = 2003;
     static final Object SYNC_LOCK = new Object();
     static final Object STATE_LOCK = new Object();
     private static volatile boolean visible;
+    private static volatile String feedOrigin="", feedCookie="", feedScope="";
+    private static volatile long feedUntil;
+    static final String FOREGROUND_START = "pipi.foreground-start";
+    private static int pendingForegroundStarts;
     interface RunningCheck { boolean isRunning(); }
 
     private PhoneNotifications() {}
@@ -80,6 +86,21 @@ public final class PhoneNotifications {
         return prefs(context).getString("status", "已关闭");
     }
 
+    public static boolean previewEnabled(Context context) {
+        return prefs(context).getBoolean("preview_enabled", false);
+    }
+
+    public static void setPreviewEnabled(Context context, boolean enabled) {
+        synchronized (STATE_LOCK) {
+            SharedPreferences settings=prefs(context);
+            if (previewEnabled(context)==enabled) return;
+            settings.edit().putBoolean("preview_enabled",enabled)
+                    .putLong("generation",settings.getLong("generation",0)+1).apply();
+            clearMessages(context);
+        }
+        if (isEnabled(context)) { schedule(context);startRealtime(context); }
+    }
+
     public static boolean setEnabled(Activity activity, boolean enabled) {
         rememberPreference(activity, enabled);
         if (!enabled) {
@@ -118,6 +139,7 @@ public final class PhoneNotifications {
     public static void setVisible(Context context, boolean isVisible) {
         synchronized (STATE_LOCK) {
             visible = isVisible;
+            if (!isVisible) feedUntil=0;
             if (isVisible) clearMessages(context);
             if (isVisible && isEnabled(context)) prepareClickBinding(context);
         }
@@ -129,7 +151,26 @@ public final class PhoneNotifications {
                     startRealtime(context);
                 }
             }
+        } else if (isEnabled(context)) {
+            schedule(context);startRealtime(context);
         }
+    }
+
+    static boolean foregroundFeedHealthy(String server) {
+        return visible && feedUntil != 0 && System.nanoTime() < feedUntil && server.equals(feedOrigin)
+                && !feedScope.isEmpty() && feedCookie.equals(CompatNotificationBinding.cookieDigest(cookie(server)));
+    }
+    static void setForegroundFeed(Context context,String server,String scope,boolean connected) {
+        if (!server.equals(origin(context))) return;
+        feedOrigin=server;feedScope=scope;feedCookie=CompatNotificationBinding.cookieDigest(cookie(server));
+        feedUntil=connected && visible ? System.nanoTime()+45000000000L : 0;
+        if (foregroundFeedHealthy(server)) {
+            stopRealtime(context);
+            if (isEnabled(context)) connectionStatus(context,"前台页面实时连接中；离开 App 后恢复后台连接");
+        } else resumeForegroundFallback(context);
+    }
+    static void resumeForegroundFallback(Context context) {
+        if (isEnabled(context) && !foregroundFeedHealthy(origin(context)) && !PhoneNotificationsService.running) startRealtime(context);
     }
 
     public static void onServerChanged(Context context) {
@@ -147,7 +188,7 @@ public final class PhoneNotifications {
             SharedPreferences settings = prefs(context);
             if (!isEnabled(context) || settings.getLong("generation", 0) != generation
                     || !serverOrigin.equals(origin(context)) || !serverOrigin.equals(settings.getString("enabled_origin", ""))
-                    || !Objects.equals(sentCookie, cookie(serverOrigin))) return;
+                    || !CompatNotificationBinding.cookieDigest(sentCookie).equals(CompatNotificationBinding.cookieDigest(cookie(serverOrigin)))) return;
             boolean resume = isEnabled(context) && preference(context);
             String previousOrigin = prefs(context).getString("enabled_origin", origin(context));
             disable(context, reason);
@@ -175,7 +216,8 @@ public final class PhoneNotifications {
                     .putLong("generation", settings.getLong("generation", 0) + 1)
                     .remove("cursor").remove("enabled_origin").remove("click_key").remove("click_instance").remove("click_cookie_digest").apply();
             context.getSystemService(JobScheduler.class).cancel(JOB_ID);
-            context.stopService(new Intent(context, PhoneNotificationsService.class));
+            context.getSystemService(JobScheduler.class).cancel(RECONNECT_JOB_ID);
+            stopRealtime(context);
             clearMessages(context);
         }
         FcmTransport.disable(context);
@@ -209,16 +251,59 @@ public final class PhoneNotifications {
         }
     }
 
+    static void scheduleReconnect(Context context, int seconds) {
+        synchronized (STATE_LOCK) {
+            if (!isEnabled(context)||FcmTransport.active(context)||foregroundFeedHealthy(origin(context))) return;
+            JobInfo job=new JobInfo.Builder(RECONNECT_JOB_ID,new ComponentName(context,PhoneNotificationsJobService.class))
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setMinimumLatency(seconds*1000L)
+                    .setBackoffCriteria(30000L,JobInfo.BACKOFF_POLICY_EXPONENTIAL).build();
+            if(context.getSystemService(JobScheduler.class).schedule(job)!=JobScheduler.RESULT_SUCCESS)
+                connectionStatus(context,"系统暂未接受重连检查；打开应用可恢复连接");
+        }
+    }
+
+    static void cancelReconnect(Context context) {
+        context.getSystemService(JobScheduler.class).cancel(RECONNECT_JOB_ID);
+    }
+
+    static void resumeFromJob(Context context,String server,long generation,String sentCookie) {
+        synchronized(STATE_LOCK) {
+            if(!active(context,server,generation)||!CompatNotificationBinding.cookieDigest(sentCookie).equals(CompatNotificationBinding.cookieDigest(cookie(server)))||foregroundFeedHealthy(server))return;
+            // An ordinary job is not itself an Android 12+ FGS exemption.
+            // Only the user's explicit battery exemption permits this recovery.
+            if(Build.VERSION.SDK_INT>=31&&!context.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(context.getPackageName()))return;
+            startRealtime(context);
+        }
+    }
+
     private static void startRealtime(Context context) {
-        if(FcmTransport.active(context))return;
+        synchronized(STATE_LOCK) {
+        if(!isEnabled(context)||FcmTransport.active(context)||foregroundFeedHealthy(origin(context))||pendingForegroundStarts>0)return;
+        boolean foreground=Build.VERSION.SDK_INT>=26;
+        if(foreground)pendingForegroundStarts++;
         try {
             Intent intent = new Intent(context, PhoneNotificationsService.class);
-            if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent);
+            if (foreground) context.startForegroundService(intent.putExtra(FOREGROUND_START,true));
             else context.startService(intent);
         } catch (IllegalStateException | SecurityException error) {
+            if(foreground)pendingForegroundStarts--;
             // Background-start restrictions are recoverable: the persisted job
             // remains enabled, and the actual mode is visible in native settings.
             connectionStatus(context, "实时连接未获系统允许；已启用系统延迟检查");
+        }
+        }
+    }
+
+    static boolean realtimeStartPending() { synchronized(STATE_LOCK) { return pendingForegroundStarts>0; } }
+    static void realtimeStarted(Intent intent) { synchronized(STATE_LOCK) { if(intent!=null && intent.getBooleanExtra(FOREGROUND_START,false) && pendingForegroundStarts>0)pendingForegroundStarts--; } }
+    static boolean realtimeWanted(Context context) {
+        return isEnabled(context)&&!FcmTransport.active(context)&&!foregroundFeedHealthy(origin(context));
+    }
+    private static void stopRealtime(Context context) {
+        synchronized(STATE_LOCK) {
+            // Stopping a startForegroundService request before its promotion can
+            // crash the process. onStartCommand promotes, then checks live state.
+            if(pendingForegroundStarts==0)context.stopService(new Intent(context,PhoneNotificationsService.class));
         }
     }
 
@@ -229,7 +314,7 @@ public final class PhoneNotifications {
         connection.setDescription("显示用户主动开启的后台连接，可随时停止");
         connection.setShowBadge(false);
         NotificationChannel messages = new NotificationChannel(MESSAGE_CHANNEL, "好友新消息", NotificationManager.IMPORTANCE_HIGH);
-        messages.setDescription("只提示新消息数量，不显示聊天正文");
+        messages.setDescription("默认只显示数量；可选预览，锁定时隐藏内容");
         messages.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
         manager.createNotificationChannel(connection);
         manager.createNotificationChannel(messages);
@@ -241,7 +326,8 @@ public final class PhoneNotifications {
             settings.edit().putString("cursor",cursor).putString("status","FCM 系统推送已注册")
                     .putLong("generation",settings.getLong("generation",0)+1).apply();
             context.getSystemService(JobScheduler.class).cancel(JOB_ID);
-            context.stopService(new Intent(context,PhoneNotificationsService.class));
+            context.getSystemService(JobScheduler.class).cancel(RECONNECT_JOB_ID);
+            stopRealtime(context);
         }
     }
 
@@ -312,7 +398,7 @@ public final class PhoneNotifications {
     static HttpURLConnection connect(String serverOrigin, String path, String sessionCookie, String accept) throws IOException {
         HttpURLConnection connection = TrustedOrigin.parse(serverOrigin).open(path);
         connection.setConnectTimeout(10000);
-        connection.setReadTimeout(40000);
+        connection.setReadTimeout(75000);
         connection.setRequestProperty("Cookie", sessionCookie);
         connection.setRequestProperty("Accept", accept);
         return connection;
@@ -322,7 +408,7 @@ public final class PhoneNotifications {
 
     static void saveSessionCookie(Context context, HttpURLConnection connection, String serverOrigin, String sentCookie, long generation) {
         synchronized (STATE_LOCK) {
-            if (!active(context, serverOrigin, generation) || !sentCookie.equals(cookie(serverOrigin))) return;
+            if (!active(context, serverOrigin, generation) || !CompatNotificationBinding.cookieDigest(sentCookie).equals(CompatNotificationBinding.cookieDigest(cookie(serverOrigin)))) return;
             for (Map.Entry<String,List<String>> entry : connection.getHeaderFields().entrySet()) {
                 if (!"Set-Cookie".equalsIgnoreCase(entry.getKey())) continue;
                 for (String value : entry.getValue()) if (ServerLogin.validSessionCookie(value) && new ServerLogin.Session(value).installed(sentCookie)) {
@@ -338,11 +424,13 @@ public final class PhoneNotifications {
     static long sync(Context context, String serverOrigin, long generation, RunningCheck stillRunning) throws IOException, JSONException {
         synchronized (SYNC_LOCK) {
             if (!stillRunning.isRunning() || !active(context, serverOrigin, generation)) return -1;
+            if (foregroundFeedHealthy(serverOrigin)) return -1;
             if (!canNotify(context)) throw new SecurityException("通知权限未开启");
             String sessionCookie = cookie(serverOrigin);
             if (sessionCookie == null) throw new AuthenticationExpired();
             String cursor = prefs(context).getString("cursor", "");
-            String path = "/api/android/notifications" + (cursor.isEmpty() ? "" : "?cursor=" + Uri.encode(cursor));
+            boolean preview=previewEnabled(context);
+            String path = "/api/android/notifications" + (preview?"?preview=1":"") + (cursor.isEmpty()?"":(preview?"&":"?")+"cursor="+Uri.encode(cursor));
             HttpURLConnection connection = connect(serverOrigin, path, sessionCookie, "application/json");
             connection.setReadTimeout(10000);
             JSONObject result;
@@ -373,15 +461,24 @@ public final class PhoneNotifications {
                 conversations.put(role.getString("id"), role);
             }
             Map<String, Long> incoming = new HashMap<>();
+            Map<String,JSONObject> latest=new HashMap<>();
             for (int i = 0; i < messages.length(); i++) {
                 JSONObject message = messages.getJSONObject(i);
                 message.getString("id"); message.getLong("createdAt");
                 String roleId = message.getString("roleId");
                 Long previous = incoming.get(roleId);
                 incoming.put(roleId, Math.max(previous == null ? 0L : previous, message.getLong("expiresAt")));
+                JSONObject prior=latest.get(roleId);if(prior==null||prior.getLong("createdAt")<=message.getLong("createdAt"))latest.put(roleId,message);
+            }
+            Map<String,Bitmap> avatars=new HashMap<>();
+            if(preview)for(String id:incoming.keySet()){
+                JSONObject role=conversations.get(id);if(role==null||role.getBoolean("muted"))continue;
+                try{Bitmap avatar=PhoneNotificationAvatar.read(context,serverOrigin,sessionCookie,role.optString("avatar",""));if(avatar!=null)avatars.put(id,avatar);}
+                catch(IOException error){android.util.Log.w("PipiNotifications","本地通知头像暂不可用",error);}
             }
             synchronized (STATE_LOCK) {
-            if (!stillRunning.isRunning() || !active(context, serverOrigin, generation)) return -1;
+            if (!stillRunning.isRunning() || !active(context, serverOrigin, generation)||!CompatNotificationBinding.cookieDigest(sessionCookie).equals(CompatNotificationBinding.cookieDigest(cookie(serverOrigin)))) return -1;
+            if (foregroundFeedHealthy(serverOrigin)) return -1;
             NotificationManager manager = context.getSystemService(NotificationManager.class);
             for (StatusBarNotification existing : manager.getActiveNotifications()) {
                 String tag = existing.getTag();
@@ -403,8 +500,10 @@ public final class PhoneNotifications {
                             .setContentText("有 " + role.getInt("unread") + " 条未读消息")
                             .setNumber(role.getInt("unread")).setCategory(Notification.CATEGORY_MESSAGE)
                             .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(publicVersion)
-                            .setContentIntent(openApp(context, entry.getKey())).setAutoCancel(true)
-                            .setOnlyAlertOnce(true);
+                            .setContentIntent(openApp(context, entry.getKey())).setAutoCancel(true);
+                    JSONObject message=latest.get(entry.getKey());Object value=message.opt("preview");
+                    String text=preview&&value instanceof String&&((String)value).length()<=160?(String)value:null;
+                    PhoneNotificationStyle.apply(notification,publicVersion,role.getString("name"),role.getInt("unread"),text,message.getLong("createdAt"),preview?avatars.get(entry.getKey()):null);
                     if (Build.VERSION.SDK_INT >= 26) notification.setTimeoutAfter(remaining);
                     else notification.setDefaults(Notification.DEFAULT_ALL).setPriority(Notification.PRIORITY_HIGH);
                     manager.notify("chat:" + entry.getKey(), 1, notification.build());

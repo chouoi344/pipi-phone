@@ -19,7 +19,7 @@ function fixture(t){
 }
 test('真实Runtime/Pipeline/转账路径发布等待、模型、工具、投递阶段，正文及余额照常',async t=>{
   const f=fixture(t);let round=0;
-  f.api.call=async()=>({model:f.config,modelId:'fixture',message:++round===1?{content:null,tool_calls:[call('real-transfer','send_transfer',{amountYuan:1,note:'固定工具协议'})]}:{content:'原来的完整回复。'}});
+  f.api.call=async()=>({model:f.config,modelId:'fixture',message:++round===1?{content:null,tool_calls:[call('real-transfer','wallet_action',{operation:'send_transfer',amountYuan:1,note:'固定工具协议'})]}:{content:'原来的完整回复。'}});
   f.send('验证转账进度');await until(()=>!f.runtime.isBusy(f.roleId));
   const phases=f.events.filter(row=>row.event==='typing').map(row=>row.phase);t.diagnostic(JSON.stringify({phases,events:f.events.filter(row=>row.event==='typing')}));
   for(const phase of ['queued','preparing','model','tool','delivering'])assert.ok(phases.includes(phase),'缺少实际阶段：'+phase);
@@ -27,7 +27,7 @@ test('真实Runtime/Pipeline/转账路径发布等待、模型、工具、投递
   assert.deepEqual(f.getState().messages.filter(row=>row.sender==='assistant'&&row.type==='text').map(row=>row.content),['原来的完整回复。']);
 });
 test('真实语音工具等待合成时报告media；无假typing，结束清进度',async t=>{
-  const f=fixture(t);f.mutate(s=>{s.settings.ai.models.push({id:'tts',sourceId:'fixture',kind:'tts',model:'tts'});s.settings.ai.assign.tts='tts';R.apply(s,'voice',{enabled:true});});
+  const f=fixture(t);f.mutate(s=>{s.settings.ai.models.push({id:'tts',sourceId:'fixture',kind:'tts',model:'tts'});s.settings.ai.assign.tts='tts';s.roles[0].voiceMode='only_tool';R.apply(s,'voice',{enabled:true});});
   let release,round=0;t.mock.method(require('../lib/providers.cjs'),'speak',()=>new Promise(resolve=>{release=resolve;}));
   f.api.call=async()=>({model:f.config,modelId:'fixture',message:++round===1?{content:null,tool_calls:[call('voice-media','send_voice',{text:'原来的语音正文。'})]}:{content:'原来的语音正文。'}});
   try{
@@ -37,14 +37,14 @@ test('真实语音工具等待合成时报告media；无假typing，结束清进
   }finally{release?.('data:audio/wav;base64,UklGRg==');}
 });
 test('跨轮工具回执缓存复用不再报告一次实际执行',async t=>{
-  const f=fixture(t);let round=0;f.api.call=async()=>({model:f.config,modelId:'fixture',message:++round<=2?{content:null,tool_calls:[call('repeat-'+round,'send_transfer',{amountYuan:1,note:'同一动作重放'})]}:{content:'结束。'}});
+  const f=fixture(t);let round=0;f.api.call=async()=>({model:f.config,modelId:'fixture',message:++round<=2?{content:null,tool_calls:[call('repeat-'+round,'wallet_action',{operation:'send_transfer',amountYuan:1,note:'同一动作重放'})]}:{content:'结束。'}});
   f.send('验证缓存回执');await until(()=>!f.runtime.isBusy(f.roleId));assert.equal(f.getState().wallet.transactions.length,1);assert.equal(f.events.filter(row=>row.phase==='tool').length,1);
 });
 test('真实图片工具：原等待气泡与图片各一次，生成等待阶段media不改投递节奏',async t=>{
   const f=fixture(t),image='data:image/png;base64,'+(await require('sharp')({create:{width:2,height:2,channels:3,background:'#ff0000'}}).png().toBuffer()).toString('base64');
   f.mutate(s=>{s.settings.ai.models.push({id:'image',sourceId:'fixture',kind:'image',model:'image'});s.settings.ai.assign.image='image';});
   let release;t.mock.method(require('../lib/providers.cjs'),'generateImage',()=>new Promise(resolve=>{release=resolve;}));
-  f.api.call=async()=>({model:f.config,modelId:'fixture',message:{content:null,tool_calls:[call('image-media','generate_image',{prompt:'红色方块',mode:'text',waitingText:'等一下，我画给你。',sendToChat:true})]}});
+  f.api.call=async()=>({model:f.config,modelId:'fixture',message:{content:null,tool_calls:[call('image-media','send_photo',{description:'红色方块',mode:'scene',waitText:'等一下，我画给你。'})]}});
   try{
     f.send('画个红色方块');await until(()=>release);const status=f.runtime.chatProgress(f.roleId);
     assert.equal(status.phase,'media');assert.equal(status.operation,'image');assert.equal(status.typing,false);

@@ -180,7 +180,7 @@
           recentCheck = queued;
           checkedAt = Date.now();
           render(queued);
-        }, '立即更新');
+        }, '立即更新', {destructive:false});
     };
     const entry = panel.closest('details');
     entry.ontoggle = () => { if (entry.open) void refresh(false); };

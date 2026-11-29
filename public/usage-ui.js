@@ -3,7 +3,7 @@
 (() => {
   const P=()=>window.Pipi,esc=value=>P().esc(value),$=selector=>document.querySelector(selector);
   const ranges=[['all','总用量'],['1','今天'],['7','7天'],['15','15天'],['30','一个月']];
-  const purposes={chat:'对话回复',caption:'图片转述',compress:'上下文整理',stt:'语音转文字',voiceUnderstanding:'语音条理解',tts:'语音生成',image:'图片生成',embedding:'嵌入检索',rerank:'重排序',decision:'判断',test:'连接测试',memory:'记忆整理',schedule:'日程生成',autonomy:'自主活动'};
+  const purposes={chat:'对话回复',background:'后台辅助',caption:'图片转述',compress:'上下文整理',stt:'语音转文字',voiceUnderstanding:'语音条理解',tts:'语音生成',image:'图片生成',embedding:'嵌入检索',rerank:'重排序',decision:'判断',test:'连接测试',memory:'记忆整理',schedule:'日程生成',autonomy:'自主活动'};
   const glyphs={refresh:'<path d="M20 7v5h-5M4 17v-5h5M6.2 6.2a8 8 0 0 1 13 2L20 12M4 12l.8 3.8a8 8 0 0 0 13 2"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-11v2"/>',down:'<path d="m5 8 7 7 7-7"/>',search:'<circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/>',success:'<path d="m5 12 4 4 10-10"/>',error:'<path d="m7 7 10 10M17 7 7 17"/>'};
   const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyphs[name]}</svg>`;
   const fresh=()=>({tab:'usage',range:'all',data:null,logs:null,logTimezone:null,requests:new Map(),errors:new Map(),query:'',status:'all',purpose:'all',expanded:false,focus:null});
@@ -56,7 +56,7 @@
   }
   function chart(){
     const items=ui.data.trend,max=Math.max(...items.map(x=>x.totalTokens),1),bar=23;
-    return `<svg class="usage-chart" viewBox="0 0 332 136" role="img" aria-label="最近一周每日输入和输出用量"><path class="grid-line" d="M12 12h308M12 59h308M12 106h308"/>${items.map((item,index)=>{const x=26+index*43,ih=item.inputTokens/max*84,oh=item.outputTokens/max*84;return `<rect x="${x}" y="${106-ih}" width="${bar}" height="${ih}" fill="#07c160" rx="2"/><rect x="${x}" y="${106-ih-oh}" width="${bar}" height="${oh}" fill="#aadfc0" rx="2"/><text x="${x+bar/2}" y="128" text-anchor="middle">${esc(item.date.slice(5).replace('-','.'))}</text>`;}).join('')}</svg>`;
+    return `<svg class="usage-chart" viewBox="0 0 332 136" role="img" aria-label="最近一周每日输入和输出用量"><path class="grid-line" d="M12 12h308M12 59h308M12 106h308"/>${items.map((item,index)=>{const x=26+index*43,ih=item.inputTokens/max*84,oh=item.outputTokens/max*84;return `<rect x="${x}" y="${106-ih}" width="${bar}" height="${ih}" class="usage-bar-primary" rx="2"/><rect x="${x}" y="${106-ih-oh}" width="${bar}" height="${oh}" class="usage-bar-secondary" rx="2"/><text x="${x+bar/2}" y="128" text-anchor="middle">${esc(item.date.slice(5).replace('-','.'))}</text>`;}).join('')}</svg>`;
   }
   function modelRows(models){
     const max=Math.max(...ui.data.models.map(item=>item.totalTokens),1);
@@ -93,7 +93,7 @@
     P().openModal(title,html,null);
     const dialog=$('#overlay > .page-editor');dialog.classList.add('usage-sheet');
     const close=dialog.querySelector('.modal-close');
-    if(close){close.textContent='×';close.setAttribute('aria-label','关闭');}
+    if(close){close.innerHTML=P().icons.close;close.setAttribute('aria-label','关闭');}
   }
   function info(){sheet('统计说明',`<div class="usage-info"><p>Token 是模型处理输入、生成回复时使用的计量单位，这里的用量不代表账单金额。</p><p>总用量从已有记录累计，之后持续累加。旧版已经清理的历史记录无法补回。</p><p>今天、7天、15天和一个月分别统计对应范围；一个月按近30天计算。趋势固定显示最近7天，按设置中的时区划分。</p><p>服务商未返回用量时沿用程序的估算，并单独标注。详细调用记录保留90天；较早的日志清理不会减少累计总用量。</p></div>`);}
   function showRecord(index){

@@ -53,7 +53,7 @@ test('registry: isolated module faults degrade gracefully and toggle disables ho
   }finally{R.modules.pop();}
 });
 
-test('system-one & cloud debounce: evaluates OpenRouter/TypeSafe Jev, holds incomplete sentences, merges burst, and supports stopActivity unlock',async t=>{
+test('the dedicated System One decision model holds incomplete sentences, merges bursts and supports stopActivity unlock',async t=>{
   const oldAllow=process.env.ALLOW_PRIVATE_PROVIDERS;process.env.ALLOW_PRIVATE_PROVIDERS='1';
   const requests=[];
   let stallDecision=false;
@@ -88,13 +88,16 @@ test('system-one & cloud debounce: evaluates OpenRouter/TypeSafe Jev, holds inco
     assign:{chat:'chat-m',chatSelections:['chat-m'],chatFallbacks:[],compress:'',caption:'',stt:'',tts:'',image:'',embedding:'',decision:'jev-m',rerank:''}
   });
   const orState=structuredClone(state);
-  orState.settings.ai.sources[1].key='OR_KEY';
-  orState.settings.ai.sources[1].baseUrl=base;
-  const resNative=await SystemOne.evaluateCompleteness(state,{text:'明天去吃火锅',images:[PNG]});
+  Object.assign(orState.settings.ai.sources.find(source=>source.id==='jev-src'),{key:'OR_KEY',baseUrl:base,template:'openrouter-system-one'});
+  const resNative=await SystemOne.evaluateCompleteness(state,{modelId:'jev-m',text:'明天去吃火锅',images:[PNG]});
   assert.equal(resNative.complete,true);assert.equal(resNative.probability,0.94);
   assert.equal(requests.at(-1).url,'/v1/systemone');
   assert.equal(requests.at(-1).headers['typesafe-danger-zone-images'],'true');
   assert.equal(Object.keys(requests.at(-1).body.assets).length,1);
+  assert.equal((await SystemOne.evaluateCompleteness(orState,{modelId:'jev-m',text:'明天去吃火锅'})).complete,true);assert.equal(requests.at(-1).url,'/v1/systemone');assert.equal(requests.at(-1).headers.authorization,'Bearer OR_KEY');
+  for(const role of state.roles){Schedule.saveSettings(state,role.id,{autoGenerate:false,chatChangeEnabled:false,weatherEnabled:false});role.momentsAutoEnabled=false;}
+  R.apply(state,'memory',{autoExtract:false});
+  const chatReplies=()=>requests.filter(r=>r.body.model==='mock-chat'&&r.url.endsWith('/chat/completions'));
 
   R.apply(state,'waiting',{enabled:true,mode:'cloud',sendThreshold:0.8,idleSeconds:0.03,draftHoldSeconds:0.25,incompleteWaitSeconds:2,maxWaitSeconds:4});
   R.apply(state,'segments',{intervalMode:'random',minSeconds:0,maxSeconds:0});
@@ -104,16 +107,16 @@ test('system-one & cloud debounce: evaluates OpenRouter/TypeSafe Jev, holds inco
   try{
     const m1=mutate(s=>S.message(s,S.role(s,roleId),'user','如果明天不下雨','text',{status:'pending'})).value;
     runtime.enqueue(roleId,m1.id);
-    await until(()=>requests.some(r=>r.url==='/v1/systemone'));
+    await until(()=>requests.some(r=>r.url==='/v1/systemone'&&r.body.model==='jev-1.14'&&r.body.state.message==='如果明天不下雨'));
     await sleep(60);
-    assert.equal(requests.filter(r=>r.url.endsWith('/chat/completions')).length,0);
+    assert.equal(chatReplies().length,0);
     runtime.userTyping(roleId);
     const m2=mutate(s=>S.message(s,S.role(s,roleId),'user','我们去爬山吧','text',{status:'pending'})).value;
     runtime.enqueue(roleId,m2.id);
     runtime.userTyping(roleId);
     runtime.userStoppedTyping(roleId);
     await until(()=>!runtime.isBusy(roleId));
-    assert.equal(requests.filter(r=>r.url.endsWith('/chat/completions')).length,1);
+    assert.equal(chatReplies().length,1);
     const promptStr=JSON.stringify(requests.at(-1).body.messages);
     assert.ok(promptStr.includes('如果明天不下雨'));
     assert.ok(promptStr.includes('我们去爬山吧'));
@@ -125,7 +128,7 @@ test('system-one & cloud debounce: evaluates OpenRouter/TypeSafe Jev, holds inco
     runtime.enqueue(roleId,m3.id);
     await until(()=>!runtime.isBusy(roleId));
     assert.match(state.engine.data.waiting.lastError.message,/超时/);
-    assert.equal(requests.filter(r=>r.url.endsWith('/chat/completions')).length,2);
+    assert.equal(chatReplies().length,2);
 
     // The round cap cancels a slow judge before that model's own timeout.
     delete state.engine.data.waiting.lastError;
@@ -136,14 +139,14 @@ test('system-one & cloud debounce: evaluates OpenRouter/TypeSafe Jev, holds inco
     await until(()=>!runtime.isBusy(roleId));
     assert.ok(Date.now()-cappedAt>=950&&Date.now()-cappedAt<2500);
     assert.equal(state.engine.data.waiting.lastError,undefined);
-    assert.equal(requests.filter(r=>r.url.endsWith('/chat/completions')).length,3);
+    assert.equal(chatReplies().length,3);
     assert.equal(S.find(state.messages,m4.id).status,'sent');
     state.settings.ai.models.find(m=>m.id==='jev-m').timeoutSeconds=1;
     await assert.rejects(SystemOne.testConnection(state,{modelId:'jev-m'}),{code:'PROVIDER_TIMEOUT'});
   }finally{await runtime.close();}
 });
 
-test('chat delivery order: text segments deliver before assistant actions (redpacket & pat)',async()=>{
+test('chat delivery order follows generated steps: redpacket and pat, then both text segments',async()=>{
   let state=sampleState();state.messages=[];state.settings.timezone='UTC';
   state.settings.ai.sources.push({id:'iso',name:'iso',baseUrl:'http://isolated.invalid',key:'k',builtin:false});
   state.settings.ai.models.push({id:'iso',sourceId:'iso',model:'iso',kind:'chat',capabilities:['text','tool_use'],maxContextTokens:128000});
@@ -155,7 +158,7 @@ test('chat delivery order: text segments deliver before assistant actions (redpa
   const api={resolve:()=>({id:'iso',capabilities:['text','tool_use'],maxContextTokens:128000}),call:async()=>{
     calls++;
     if(calls===1)return {message:{role:'assistant',content:null,tool_calls:[
-      {id:'rp',type:'function',function:{name:'send_redpacket',arguments:JSON.stringify({amountCents:100,note:'恭喜'})}},
+      {id:'rp',type:'function',function:{name:'wallet_action',arguments:JSON.stringify({operation:'send_redpacket',amountYuan:1,note:'恭喜'})}},
       {id:'pt',type:'function',function:{name:'pat_user',arguments:'{}'}}
     ]},model:{capabilities:['text','tool_use']},modelId:'iso'};
     return {message:{content:'先说第一句。\n再说第二句！'},model:{capabilities:['text','tool_use']},modelId:'iso'};
@@ -167,7 +170,7 @@ test('chat delivery order: text segments deliver before assistant actions (redpa
     runtime.enqueue(roleId,m.id);
     await until(()=>!runtime.isBusy(roleId));
     const ordered=state.messages.slice(1).map(x=>x.meta?.kind==='pat'?'pat':x.type==='redpacket'?'redpacket':x.content);
-    assert.deepEqual(ordered,['先说第一句。','再说第二句！','redpacket','pat'],JSON.stringify(state.messages));
+    assert.deepEqual(ordered,['redpacket','pat','先说第一句。','再说第二句！'],JSON.stringify(state.messages));
   }finally{await runtime.close();}
 });
 
@@ -226,7 +229,7 @@ test('schedule + voice + selfie + outreach + memory components collaborate clean
   assert.equal(reqs.find(x=>x.url.endsWith('/audio/speech')).body.input,'早安');
 
   // 3. Selfie stitched prompt (appearance + outfit + scene + raw prompt)
-  await R.executeTool('send_selfie',{kind:'selfie',prompt:'对着镜头比耶'},{getState:()=>s,mutate,roleId:r.id,now:()=>nowMs});
+  await R.executeTool('send_photo',{mode:'selfie',description:'对着镜头比耶'},{getState:()=>s,mutate,roleId:r.id,now:()=>nowMs});
   const imgPrompt=reqs.find(x=>x.url.endsWith('/images/generations')).body.prompt;
   assert.ok(imgPrompt.includes('黑长直'));assert.ok(imgPrompt.includes('米白色针织开衫'));assert.ok(imgPrompt.includes('靠窗木桌'));assert.ok(imgPrompt.includes('比耶'));
 

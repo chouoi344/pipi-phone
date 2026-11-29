@@ -2,6 +2,7 @@
 'use strict';
 const {sampleState}=require('../scripts/sample-data.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+const {setTimeout:wait}=require('node:timers/promises');
 const S=require('../lib/state.cjs'),AI=require('../lib/providers.cjs'),P=require('../lib/engine/pipeline.cjs'),R=require('../lib/engine/registry.cjs'),Runtime=require('../lib/engine/runtime.cjs');
 const {createApp}=require('../scripts/sample-data.cjs');
 const audio='data:audio/wav;base64,'+require('node:fs').readFileSync(path.join(__dirname,'../lib/engine/assets/model-test.wav')).toString('base64'),understanding={text:'好吧',contentEmotion:'接受',voiceEmotion:'委屈'};
@@ -18,7 +19,18 @@ test('saved voice route uses understanding while input dictation and cached mess
   AI.transcribe=async()=>{calls.push('transcribe');return '输入框原话';};AI.understandVoice=async()=>{calls.push('understand');return understanding;};t.after(()=>Object.assign(AI,original));
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'pipi-voice-understanding-')),app=createApp({dataDir:dir,host:'127.0.0.1',port:0});await app.listen();t.after(async()=>{await app.close();await fs.rm(dir,{recursive:true,force:true});});
   const base='http://127.0.0.1:'+app.server.address().port;let cookie='',csrf='';
-  async function request(route,body){const response=await fetch(base+route,{method:body===undefined?'GET':'POST',headers:{Cookie:cookie,...(body===undefined?{}:{Origin:base,'X-CSRF-Token':csrf,'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body)});const value=await response.json();if(response.headers.get('set-cookie'))cookie=response.headers.get('set-cookie').split(';')[0];if(value.csrfToken)csrf=value.csrfToken;assert.equal(response.status,200,JSON.stringify(value));return value;}
+  async function request(route,body){
+    const payload=body===undefined?undefined:JSON.stringify(body),deadline=Date.now()+10000;
+    for(;;){
+      const response=await fetch(base+route,{method:body===undefined?'GET':'POST',headers:{Cookie:cookie,...(body===undefined?{}:{Origin:base,'X-CSRF-Token':csrf,'Content-Type':'application/json'})},body:payload});
+      const value=await response.json();
+      if(response.headers.get('set-cookie'))cookie=response.headers.get('set-cookie').split(';')[0];
+      if(value.csrfToken)csrf=value.csrfToken;
+      // Only restore can replay this same JSON while an idle background tick finishes.
+      if(route==='/api/restore'&&response.status===409&&value.code==='BUSY'&&Date.now()<deadline){await wait(25);continue;}
+      assert.equal(response.status,200,JSON.stringify(value));return value;
+    }
+  }
   await request('/api/setup',{password:'Voice-Isolated-Test-123!'});const s=(await request('/api/backup')).state,m=voice(s);await request('/api/restore',{backup:{format:'pipi-phone',version:1,state:s},confirm:true});
   assert.equal((await request('/api/voice/transcribe',{audio})).text,'输入框原话');assert.deepEqual(calls,['transcribe']);
   const result=await request('/api/voice/transcribe',{messageId:m.id}),saved=result.state.messages.find(x=>x.id===m.id);assert.equal(saved.meta.transcript,'好吧');assert.equal(saved.meta.contentEmotion,'接受');assert.equal(saved.meta.voiceEmotion,'委屈');

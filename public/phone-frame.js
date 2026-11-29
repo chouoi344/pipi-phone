@@ -102,17 +102,18 @@
   function schedule() {
     if (!scheduled) { scheduled = true; requestAnimationFrame(refresh); }
   }
-  // Only the page edges determine system-area colors. Changes inside message
-  // bubbles, form values and list rows do not require another layout read.
-  const pageEdges = records => {
-    if (records.some(({target, type}) => target === view ||
-      type === 'attributes' && target.parentElement === view && target.matches('.topbar,.status-picker-surface,.status-editor-surface'))) schedule();
-  };
-  const overlayEdges = records => {
-    if (records.some(({target, type}) => target === overlay || type === 'attributes' && target.parentElement === overlay)) schedule();
-  };
-  new MutationObserver(pageEdges).observe(view, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-route', 'class'] });
-  new MutationObserver(overlayEdges).observe(overlay, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  // Route changes replace the page edges. Only the header's scroll threshold
+  // changes their colors afterward; message and list subtrees are unobserved.
+  const headerObserver = new MutationObserver(schedule);
+  function pageChanged() {
+    headerObserver.disconnect();
+    const header = view.querySelector(':scope > .topbar, .status-picker-surface, .status-editor-surface');
+    if (header) headerObserver.observe(header, {attributes:true, attributeFilter:['class']});
+    schedule();
+  }
+  window.addEventListener('pipi:route-change', pageChanged);
+  new MutationObserver(pageChanged).observe(view, { childList:true, attributes:true, attributeFilter:['data-route'] });
+  new MutationObserver(schedule).observe(overlay, { childList:true, attributes:true, attributeFilter:['class'] });
   new MutationObserver(schedule).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-skin'] });
   if (window.ResizeObserver) new ResizeObserver(schedule).observe(probe, { box: 'border-box' });
   window.addEventListener('resize', schedule);

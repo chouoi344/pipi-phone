@@ -15,7 +15,9 @@ function productFunction(name){
   return source.slice(start,end)+"\n";
 }
 const popLine=source.match(/window\.addEventListener\('popstate',.*$/m)?.[0];
-const navigationContext="const state=null;let bootStale=false,composeImageMeta=null;function persistChatDrafts(){}";
+// These fixtures have no local cache/account; outbox painting is outside the
+// History model, just like rendering. Keep all real navigation handlers below.
+const navigationContext="const state=null;let bootStale=false,composeImageMeta=null;function persistChatDrafts(){}async function refreshOutbox(){}"+source.match(/^  const afterOverlayBack=.*$/m)[0];
 assert.ok(popLine,'product popstate registration exists');
 class Dialog extends EventTarget{
   isConnected=true;open=false;shows=0;closes=0;
@@ -35,10 +37,10 @@ function fixture(){
     go(delta){jobs.push(()=>{index=Math.max(0,Math.min(entries.length-1,index+delta));const event=new Event('popstate');event.state=history.state;window.dispatchEvent(event);});}};
   const handlers=new Map(),sheet={parentElement:null};
   const overlay={classList:overlayClasses(),addEventListener:(name,callback)=>handlers.set(name,callback),querySelector:()=>sheet.parentElement?sheet:null,replaceChildren(){sheet.parentElement=null;}};
-  const context=vm.createContext({window,history,AbortController,EventTarget,Event,events:[],overlay});
+  const context=vm.createContext({window,history,AbortController,EventTarget,Event,CustomEvent,events:[],overlay});
   vm.runInContext(`let modalOpen=true,modalCloseCallback=null,modalSaveInProgress=false,modalReturnFocus=null,overlayBackPending=false,overlayCloseQueued=false,childDialog=null,childDialogSequence=0,queuedView=null,queuedBack=false;const overlayBackWaiters=[],navStack=[];let route={name:'chat',arg:'qa'};
     let chatSelection=null,globalSearchTerm='';function activateChatPages(){}function syncVisibleChatRead(){}const restoredRolePage=null;let composeComposing=false,searchComposing=false,recordHeld=false,recordingSession=null,recording=false,composeText='',composeImage='',composeStickerId='',quoteId='',forceBottomRole=null,composerSelection={},composerScroll={input:0,emoji:0},panel='',searchOpen=false,searchTerm='',morePage=0,emojiPage=0,emojiTab='all',emojiSearch='',emojiExpandedHeight=0;
-    const drafts=new Map(),chatScrolls=new Map(),view={querySelector:()=>null};
+    const drafts=new Map(),chatScrolls=new Map(),rootTabScrolls=new Map(),view={querySelector:()=>null};
     let composerPanelFrom=null,slowReplyRole="",chatProgressSequence=0,contactsReturn=null,chatsReturn=0;const newChatMessageIds=new Set();function stopSpeech(){}function syncChatProgress(){}function startPageTransition(){}function resetComposerPointerState(){}function roleById(){return null;}function refresh(){events.push({...route});}
     ${navigationContext}
     ${['trackModalHistory','openChildDialog','closeChildDialog','closeModal','bindSheetBackdrop','showView','goBack'].map(productFunction).join('\n')}
@@ -133,17 +135,17 @@ function htmlFixture(){
   },querySelectorAll(){return [find(this.childNodes,'mask'),find(this.childNodes.filter(n=>n.kind==='alert'),'cancel')].filter(Boolean);}};
   Object.defineProperty(overlay,'innerHTML',{set(){overlay.replaceChildren(node('mask'),node('alert',[node('cancel'),node('confirm'),node('error')]));}});
   document.createElement=()=>node('underlay');
-  const context=vm.createContext({window,document,history,overlay,events,AbortController,parentInput});
+  const context=vm.createContext({window,document,history,overlay,events,AbortController,CustomEvent,parentInput});
   vm.runInContext(`let modalOpen=false,modalCloseCallback=null,modalSaveInProgress=false,modalReturnFocus=null,overlayBackPending=false,overlayCloseQueued=false,childDialog=null,childDialogSequence=0,queuedView=null,queuedBack=false,chatSelection=null,globalSearchTerm='';const overlayBackWaiters=[],navStack=[];let route={name:'me'};
     const restoredRolePage=null;let composeComposing=false,searchComposing=false,recordHeld=false,recordingSession=null,recording=false,composeText='',composeImage='',composeStickerId='',quoteId='',forceBottomRole=null,composerSelection={},composerScroll={input:0,emoji:0},panel='',searchOpen=false,searchTerm='',morePage=0,emojiPage=0,emojiTab='all',emojiSearch='',emojiExpandedHeight=0,deleted=0;
-    const drafts=new Map(),chatScrolls=new Map(),view={querySelector:()=>null};let composerPanelFrom=null,slowReplyRole="",chatProgressSequence=0,contactsReturn=null,chatsReturn=0;const newChatMessageIds=new Set();function stopSpeech(){}function syncChatProgress(){}function startPageTransition(){}function resetComposerPointerState(){}function roleById(){return null;}function activateChatPages(){}function syncVisibleChatRead(){}function refresh(){events.push(route.name);}function esc(value){return value;}function toast(value){events.push(value);}
+    const drafts=new Map(),chatScrolls=new Map(),rootTabScrolls=new Map(),view={querySelector:()=>null};let composerPanelFrom=null,slowReplyRole="",chatProgressSequence=0,contactsReturn=null,chatsReturn=0;const newChatMessageIds=new Set();function stopSpeech(){}function syncChatProgress(){}function startPageTransition(){}function resetComposerPointerState(){}function roleById(){return null;}function activateChatPages(){}function syncVisibleChatRead(){}function refresh(){events.push(route.name);}function esc(value){return value;}function toast(value){events.push(value);}
     ${navigationContext}
     ${['trackModalHistory','openChildDialog','closeChildDialog','closeModal','captureModalParent','mountModalParent','restoreModalParent','confirmDialog','showView','goBack'].map(productFunction).join('\n')}
     ${popLine}
     showView('favorites');events.length=0;
-    globalThis.api={closeModal,openChildDialog,goBack,showView,
+    globalThis.api={closeModal,openChildDialog,goBack,showView,confirmDialog,
       openParent(){modalOpen=true;modalCloseCallback=()=>events.push('parent-closed');modalReturnFocus=parentInput;trackModalHistory();},
-      confirm(fail=false){confirmDialog('删除收藏','删除选中的1条收藏',async()=>{if(fail)throw new Error('delete failed');deleted++;});},
+      confirm(fail=false,options){confirmDialog('删除收藏','删除选中的1条收藏',async()=>{if(fail)throw new Error('delete failed');deleted++;},'删除',options);},
       inspect:()=>({route:route.name,modalOpen,overlayBackPending,depth:history.state?.overlayDepth,deleted}),waiter:()=>overlayBackWaiters.push(()=>events.push('history-settled'))};`,context);
   overlay.replaceChildren(parent);document.activeElement=parentInput;context.api.openParent();
   const flush=()=>{let count=0;while(jobs.length){assert.ok(++count<30,'HTML history settles');jobs.shift()();}};
@@ -163,6 +165,20 @@ test('navigation045 HTML: failed confirmation keeps both layers and can be cance
   const f=htmlFixture();f.api.confirm(true);await f.confirm().click();assert.equal(f.index(),3);assert.equal(f.confirm().disabled,false);assert.equal(f.overlay.querySelector(':scope > .alert-dialog .modal-error').textContent,'delete failed');assert.equal(f.api.inspect().deleted,0);
   f.cancel().click();f.flush();assert.equal(f.index(),2);assert.equal(f.overlay.querySelector('.modal-sheet'),f.parent);assert.equal(f.parentInput.checked,true);
 });
+test('confirm locks cancel, backdrop, double submission and browser back until the action settles',async()=>{
+  const f=htmlFixture();let reject,submitted=0;
+  f.api.confirmDialog('撤回这条消息？','',()=>{submitted++;return new Promise((_,fail)=>{reject=fail;});},'撤回',{destructive:false});
+  const confirm=f.confirm(),submission=confirm.click();assert.ok(confirm.disabled);assert.ok(f.cancel().disabled);
+  f.overlay.childNodes.find(n=>n.kind==='mask').click();f.cancel().click();confirm.click();
+  f.history.back();f.flush();assert.equal(f.confirm(),confirm);assert.equal(f.history.state.overlayDepth,2);assert.equal(submitted,1);
+  reject(new Error('稍后重试'));await submission;
+  assert.equal(confirm.disabled,false);assert.equal(f.cancel().disabled,false);f.cancel().click();f.flush();assert.equal(f.index(),2);
+});
+test('queued destination from a confirmed action opens once and Back returns to the originating screen',async()=>{
+  const f=htmlFixture();f.api.confirmDialog('继续？','',()=>f.api.showView('settings'),'继续',{destructive:false});
+  await f.confirm().click();f.flush();assert.equal(f.api.inspect().route,'settings');
+  f.history.back();f.flush();assert.equal(f.api.inspect().route,'favorites');assert.equal(f.history.state.overlay,undefined);
+});
 test('navigation045 HTML: repeated nested confirms retain accurate depth and successful discard clears every HTML layer',async()=>{
   const f=htmlFixture();f.api.confirm();f.api.confirm();assert.equal(f.history.state.overlayDepth,3);await f.confirm().click();f.flush();assert.equal(f.index(),1);assert.equal(f.api.inspect().modalOpen,false);f.api.goBack();f.flush();assert.equal(f.api.inspect().route,'me');
 });
@@ -175,4 +191,8 @@ test('navigation045 HTML: discard during pending cancel consumes remaining paren
 });
 test('navigation045 HTML: queued Back during pending parent discard reaches Me without another overlay entry',()=>{
   const f=htmlFixture();f.api.confirm();f.cancel().click();f.api.closeModal(false);f.api.goBack();f.flush();assert.equal(f.index(),0);assert.equal(f.api.inspect().route,'me');assert.equal(f.api.inspect().modalOpen,false);assert.equal(f.history.state.overlay,undefined);
+});
+
+test('v2.1 keepParent: successful confirmation preserves the same parent and exactly one overlay entry',async()=>{
+ const f=htmlFixture();f.api.confirm(false,{keepParent:true});const done=f.confirm().click();await new Promise(resolve=>setImmediate(resolve));f.flush();await done;assert.equal(f.index(),2);assert.equal(f.api.inspect().depth,1);assert.equal(f.api.inspect().modalOpen,true);assert.equal(f.overlay.querySelector('.modal-sheet'),f.parent);assert.equal(f.parentInput.checked,true);f.api.goBack();f.flush();assert.equal(f.index(),1);assert.equal(f.api.inspect().route,'favorites');
 });

@@ -99,6 +99,7 @@ test('识别语音和生成回答时保持好友名，只在分段送达期间�
 });
 test('语音工具等待合成时不显示输入中，纯语音答复实际送达才切换',async t=>{
   const f=fixture({capabilities:['text','tool_use']});
+  S.role(f.state(),f.roleId).voiceMode='on';
   const ai=f.state().settings.ai;
   ai.models.push({id:'test-tts',sourceId:'isolated',kind:'tts',model:'test-tts'});ai.assign.tts='test-tts';
   let finishSpeech,calls=0;
@@ -153,7 +154,7 @@ test('AI 自己安排的提醒到点走模型工具循环，可以发红包和�
   f.state().roles[0].outreachEnabled=true;
   R.apply(f.state(),'outreach',{quietHoursEnabled:false});
   J.add(f.state(),f.roleId,{note:'提醒并发红包',userRequested:false,schedule:{type:'once',at:at+1}},at);let count=0;
-  f.api.call=async(s,req)=>{f.requests.push(req);return {message:++count===1?{role:'assistant',content:null,tool_calls:[{id:'payment-tool',type:'function',function:{name:'send_redpacket',arguments:JSON.stringify({amountCents:100,note:'提醒你'})}}]}:{content:'记得喝水'},model:f.config,modelId:'isolated'};};
+  f.api.call=async(s,req)=>{f.requests.push(req);return {message:++count===1?{role:'assistant',content:null,tool_calls:[{id:'payment-tool',type:'function',function:{name:'wallet_action',arguments:JSON.stringify({operation:'send_redpacket',amountCents:100,note:'提醒你'})}}]}:{content:'记得喝水'},model:f.config,modelId:'isolated'};};
   try{f.setClock(at+1);await f.runtime.tick();await until(()=>!f.runtime.isBusy(f.roleId));assert.equal(f.state().wallet.transactions.length,1);assert.equal(f.state().wallet.transactions[0].status,'pending');assert.equal(f.state().wallet.roleBalances[f.roleId],99900);assert.ok(f.state().messages.some(m=>m.type==='redpacket'));assert.ok(f.state().messages.some(m=>m.content==='记得喝水'));assert.equal(f.state().engine.jobs[0].status,'completed');}finally{await f.runtime.close();}
 });
 test('停用主动消息后，旧总开关与好友开关都不会触发聊天',async()=>{
@@ -266,7 +267,7 @@ test('声明登记的动作和定时工作会被runtime自动加载执行',async
 test('单独发送转账也能走工具循环由角色领取，不需要附加文字',async()=>{
   const f=fixture({capabilities:['text','tool_use']}),before=f.state().wallet.roleBalances[f.roleId];
   const tx=f.mutate(s=>A.transfer(s,f.roleId,{amountCents:2345,type:'transfer'},'user',R.values(s,'actions'))).value,message=f.state().messages.at(-1);let count=0;
-  f.api.call=async(s,req)=>{f.requests.push(req);return {message:++count===1?{role:'assistant',content:null,tool_calls:[{id:'receive',type:'function',function:{name:'handle_payment',arguments:JSON.stringify({id:tx.id,action:'receive'})}}]}:{content:'收到你的转账了'},model:f.config,modelId:'isolated'};};
+  f.api.call=async(s,req)=>{f.requests.push(req);return {message:++count===1?{role:'assistant',content:null,tool_calls:[{id:'receive',type:'function',function:{name:'wallet_action',arguments:JSON.stringify({operation:'handle_payment',id:tx.id,action:'receive'})}}]}:{content:'收到你的转账了'},model:f.config,modelId:'isolated'};};
   try{f.runtime.enqueue(f.roleId,message.id);await until(()=>!f.runtime.isBusy(f.roleId));assert.equal(f.state().wallet.transactions[0].status,'received');assert.equal(f.state().wallet.roleBalances[f.roleId],before+2345);assert.equal(f.state().messages[0].status,'sent');assert.ok(JSON.stringify(f.requests[0].messages).includes(tx.id));}finally{await f.runtime.close();}
 });
 test('连发两笔财务事件合成一轮请求，失败保留卡片并记录错误',async()=>{
@@ -277,7 +278,7 @@ test('财务动作已领取后追加文字，中断重组会记得已领取且�
   const f=fixture({capabilities:['text','tool_use']}),before=f.state().wallet.roleBalances[f.roleId],tx=f.mutate(s=>A.transfer(s,f.roleId,{amountCents:100,type:'transfer'},'user',R.values(s,'actions'))).value;let count=0,waiting=false;
   f.api.call=async(s,req)=>{
     f.requests.push(req);count++;
-    if(count===1)return {message:{role:'assistant',content:null,tool_calls:[{id:'receive',type:'function',function:{name:'handle_payment',arguments:JSON.stringify({id:tx.id,action:'receive'})}}]},model:f.config,modelId:'isolated'};
+    if(count===1)return {message:{role:'assistant',content:null,tool_calls:[{id:'receive',type:'function',function:{name:'wallet_action',arguments:JSON.stringify({operation:'handle_payment',id:tx.id,action:'receive'})}}]},model:f.config,modelId:'isolated'};
     if(count===2){waiting=true;return new Promise((resolve,reject)=>req.signal.addEventListener('abort',()=>reject(new DOMException('interrupted','AbortError')),{once:true}));}
     return {message:{content:'也看到了你的新消息'},model:f.config,modelId:'isolated'};
   };
@@ -305,11 +306,11 @@ test('追加消息重组回复时，本轮已完成的待发动作保留并只�
   }finally{await f.runtime.close();}
 });
 
-test('角色允许跳过发消息时，检索表情后仍可不发消息',async()=>{
+test('角色允许跳过发消息时，没有匹配表情的回执仍可不发消息',async()=>{
   const f=fixture({capabilities:['text','tool_use']}),s=f.state(),r=S.role(s,f.roleId),K=require('../lib/engine/stickers.cjs');
   r.stickers=[{id:'s',image:'IMG'}];s.stickerSemantics={[K.key('IMG')]:{status:'ready',meaning:'开心',tags:[],usage:''}};
   let count=0;
-  f.api.call=async(state,request)=>{f.requests.push(request);assert.ok(request.tools.some(t=>t.function.name==='search_stickers'));return {message:++count===1?{tool_calls:[{id:'find',type:'function',function:{name:'search_stickers',arguments:'{"query":"开心"}'}}]}:{content:'[NO_ACTION]'},model:f.config,modelId:'isolated'};};
+  f.api.call=async(state,request)=>{f.requests.push(request);assert.ok(request.tools.some(t=>t.function.name==='send_sticker'));return {message:++count===1?{tool_calls:[{id:'find',type:'function',function:{name:'send_sticker',arguments:'{"mood_or_query":"没有匹配的情绪"}'}}]}:{content:'[NO_ACTION]'},model:f.config,modelId:'isolated'};};
   try{f.runtime.initiate(r.id,{instruction:'按需聊天',allowNoAction:true});await until(()=>!f.runtime.isBusy(r.id));assert.equal(f.state().messages.length,0);assert.equal(count,2);}finally{await f.runtime.close();}
 });
 
@@ -378,3 +379,20 @@ for(const action of ['reply_quote','recall_message']){
     }finally{await f.runtime.close();}
   });
 }
+test('v2.1 已sent的红包没有pending文字时直接生成，不等云端8秒上限或调用判断',async t=>{
+ const f=fixture({capabilities:['text','tool_use']});t.after(()=>f.runtime.close());R.apply(f.state(),'waiting',{mode:'cloud',maxWaitSeconds:8});f.state().settings.ai.assign.decision='must-not-run';
+ let judged=0;t.mock.method(require('../lib/engine/system-one.cjs'),'evaluateCompleteness',async()=>{judged++;throw Error('财务卡片不应判完整度');});
+ f.mutate(s=>A.transfer(s,f.roleId,{amountCents:100,type:'redpacket'},'user',R.values(s,'actions')));const card=f.state().messages.at(-1);assert.equal(card.status,'sent');
+ f.runtime.enqueue(f.roleId,card.id);await until(()=>f.requests.length===1);assert.equal(judged,0);await until(()=>!f.runtime.isBusy(f.roleId));assert.equal(f.state().messages.find(m=>m.id===card.id).status,'sent');
+});
+test('v2.1 文字回复忙碌时收到的sent转账会补发下一轮，实际领取且只入账一次',async t=>{
+ const f=fixture({capabilities:['text','tool_use']});t.after(()=>f.runtime.close());R.apply(f.state(),'waiting',{cancelOnNewMessage:false});let release,calls=0,tx;
+ const before=f.state().wallet.roleBalances[f.roleId];
+ f.api.call=async(s,req)=>{const sent=await req.prepareMessages(f.config,req.messages);req.beforeRequest?.();f.requests.push({messages:sent});calls++;
+  if(calls===1)return new Promise(resolve=>{release=()=>resolve({message:{content:'先回答前一句。'},model:f.config,modelId:'isolated'});});
+  if(calls===2){assert.match(JSON.stringify(sent),new RegExp(tx.id));return {message:{content:null,tool_calls:[{id:'followup-receive',type:'function',function:{name:'wallet_action',arguments:JSON.stringify({operation:'handle_payment',id:tx.id,action:'receive'})}}]},model:f.config,modelId:'isolated'};}
+  return {message:{content:'转账收到了。'},model:f.config,modelId:'isolated'};
+ };
+ f.send('先聊一句');await until(()=>release);tx=f.mutate(s=>A.transfer(s,f.roleId,{amountCents:777,type:'transfer'},'user',R.values(s,'actions'))).value;const card=f.state().messages.at(-1);assert.equal(card.status,'sent');f.runtime.enqueue(f.roleId,card.id);release();
+ await until(()=>calls===3&&!f.runtime.isBusy(f.roleId));assert.equal(f.state().wallet.transactions.find(t=>t.id===tx.id).status,'received');assert.equal(f.state().wallet.roleBalances[f.roleId],before+777);assert.equal(f.state().messages.filter(m=>m.meta?.kind==='payment-notice'&&m.meta.transactionId===tx.id).length,1);assert.equal(f.state().messages.filter(m=>m.content==='转账收到了。').length,1);
+});

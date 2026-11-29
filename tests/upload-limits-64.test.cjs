@@ -2,7 +2,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http'),zlib=require('node:zlib'),crypto=require('node:crypto');
 const S=require('../lib/state.cjs'),Media=require('../lib/media-store.cjs'),R=require('../lib/engine/registry.cjs'),Images=require('../lib/engine/model-images.cjs'),Wardrobe=require('../lib/engine/schedule-wardrobe.cjs'),Models=require('../lib/engine/models.cjs'),{createApp}=require('../server.cjs');
-const MB=1024*1024,out=path.resolve(__dirname,'../outputs/integrated-optimization/followup-limits/upload');
+const MB=1024*1024,out=fs.mkdtempSync(path.join(process.env.PIPI_TEST_OUTPUT_ROOT||require('node:os').tmpdir(),'pipi-upload-limits-'));
 const digest=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 function chunk(name,data){const type=Buffer.from(name),result=Buffer.alloc(data.length+12);result.writeUInt32BE(data.length);type.copy(result,4);data.copy(result,8);result.writeUInt32BE(zlib.crc32(data,zlib.crc32(type)),result.length-4);return result;}
 function png64(){const width=4096,height=4094,raw=Buffer.alloc((width*4+1)*height,255);for(let y=0;y<height;y++)raw[y*(width*4+1)]=0;const header=Buffer.alloc(13);header.writeUInt32BE(width);header.writeUInt32BE(height,4);header[8]=8;header[9]=6;const parts=[Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',header),chunk('IDAT',zlib.deflateSync(raw,{level:0}))],end=chunk('IEND',Buffer.alloc(0)),padding=64*MB-parts.reduce((n,b)=>n+b.length,0)-end.length-12;assert.ok(padding>8);const text=Buffer.alloc(padding,32);text.write('padding\0');return Buffer.concat([...parts,chunk('tEXt',text),end]);}

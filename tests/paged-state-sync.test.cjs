@@ -39,16 +39,16 @@ function fixture(length=130,options={}){
 }
 
 test('head-only bootstrap negotiates without a cursor, loads just the visited role and paginates v0.13.28 by-id targets',async()=>{
-  const {client,rows,calls}=fixture(130,{old:true}),p=client.paging;
+  const {client,rows,calls}=fixture(210,{old:true}),p=client.paging;
   assert.deepEqual(client.headers(),{'X-Pipi-Message-Coverage':'pages','X-Pipi-State-Mode':'delta'});
   const {state}=await client.refresh();assert.deepEqual(state.messages, [rows.a.at(-1),rows.b.at(-1)]);
   assert.deepEqual(calls,['/api/sync']);assert.equal(p.totalCount(),null);assert.equal(p.delta(state).history,true);
-  p.setActive('a');const recent=await p.enter('a');assert.equal(recent.messages.length,61);assert.deepEqual(p.rows('a'),rows.a.slice(-60));
-  const old=await p.older('a');assert.equal(p.info('a').firstId,'a11');assert.equal(p.delta(old).history,true);
+  p.setActive('a');const recent=await p.enter('a');assert.equal(recent.messages.length,81);assert.deepEqual(p.rows('a'),rows.a.slice(-80));
+  const old=await p.older('a');assert.equal(p.info('a').firstId,'a51');assert.equal(p.delta(old).history,true);
   const jumped=await p.around('a','a3');assert.equal(p.info('a').endId,'a3');assert.deepEqual(p.rows('a'),rows.a.slice(0,3));
-  assert.deepEqual(jumped.messages.filter(m=>m.roleId==='a').map(m=>m.id),['a1','a2','a3','a130']);
+  assert.deepEqual(jumped.messages.filter(m=>m.roleId==='a').map(m=>m.id),['a1','a2','a3','a210']);
   await assert.rejects(p.around('a','deleted'),{code:'MESSAGE_NOT_FOUND'});
-  await p.latest('a');assert.deepEqual(p.rows('a'),rows.a.slice(-60));
+  await p.latest('a');assert.deepEqual(p.rows('a'),rows.a.slice(-80));
   assert.ok(!calls.includes('/api/state'));
 });
 
@@ -69,24 +69,25 @@ test('loaded delta retains contiguous pages and exact new IDs across a burst; ep
   const inserted=Array.from({length:130},(_,i)=>msg('a',131+i));
   change([{...rows.a[1],content:'older edit'},...inserted],['a11']);
   let result=(await client.refresh()).state;
-  assert.deepEqual(p.delta(result).fresh.map(m=>m.id),inserted.map(m=>m.id));assert.deepEqual(p.rows('a'),rows.a.slice(10));
+  assert.deepEqual(p.delta(result).fresh.map(m=>m.id),inserted.map(m=>m.id));assert.deepEqual(p.rows('a'),rows.a);
   reboot();result=(await client.refresh()).state;
   assert.equal(client.replaces(result),true);assert.equal(p.delta(result).reset,true);
-  assert.equal(p.info('b').loaded,false);assert.deepEqual(p.rows('a'),rows.a.slice(-60));
-  assert.equal(result.messages.length,61);assert.ok(!calls.includes('/api/state'));
+  assert.equal(p.info('b').loaded,false);assert.deepEqual(p.rows('a'),rows.a.slice(-80));
+  assert.equal(result.messages.length,81);assert.ok(!calls.includes('/api/state'));
 });
 
-test('scrolling through 4200 records never drops the preceding viewport or joins separate ranges, while loaded state stays below 3000',async()=>{
-  const {client}=fixture(4200),p=client.paging;await client.refresh();await p.enter('b');p.setActive('a');await p.enter('a');
-  let first=4201-60;
+test('scrolling through 8400 records never drops the preceding viewport or joins separate ranges, while loaded state stays below 8000',async()=>{
+  const {client}=fixture(8400,{scope:'a'.repeat(64)}),p=client.paging;await client.refresh();await p.enter('b');p.setActive('a');await p.enter('a');
+  let first=8401-80;
   while(p.info('a').hasMore){
     const anchor=p.rows('a')[0].id,state=await p.older('a'),window=p.rows('a'),ids=window.map(m=>Number(m.id.slice(1)));
     assert.ok(window.some(m=>m.id===anchor));
-    first=Math.max(1,first-60);assert.equal(ids[0],first);
-    assert.equal(ids.at(-1)-ids[0]+1,ids.length);assert.ok(state.messages.length<=3000);
+    first=Math.max(1,first-80);assert.equal(ids[0],first);
+    assert.equal(ids.at(-1)-ids[0]+1,ids.length);assert.ok(state.messages.length<=8000);
+    const cached=client.checkpoint().pages.flatMap(page=>page.rows);assert.ok(new Set([...state.messages,...cached].map(row=>row.id)).size<=8000);
   }
   assert.equal(first,1);assert.ok(p.info('a').endId);assert.equal(p.info('b').loaded,false);
-  const current=await p.latest('a');assert.equal(p.info('a').endId,'');assert.equal(current.messages.filter(m=>m.roleId==='a').at(-1).id,'a4200');
+  const current=await p.latest('a');assert.equal(p.info('a').endId,'');assert.equal(current.messages.filter(m=>m.roleId==='a').at(-1).id,'a8400');
 });
 
 test('old account page result cannot repopulate a reset client; failed reads leave the current window usable',async()=>{
@@ -94,6 +95,11 @@ test('old account page result cannot repopulate a reset client; failed reads lea
   const hold=f.hold(),pending=p.enter('a');await hold.started;f.client.reset();hold.release();
   await assert.rejects(pending,{stale:true});assert.equal(p.info('a').loaded,false);assert.equal(p.totalCount(),null);
   await f.client.refresh();await p.enter('a');const old=p.rows('a');await assert.rejects(p.around('a','missing'),{code:'MESSAGE_NOT_FOUND'});assert.deepEqual(p.rows('a'),old);
+});
+
+test('a completely cached conversation under 300 records keeps its real oldest-page boundary',async()=>{
+  const {client,rows}=fixture(130,{scope:'a'.repeat(64)});await client.refresh();await client.paging.enter('a');await client.paging.older('a');
+  const saved=client.checkpoint().pages.find(page=>page.roleId==='a');assert.deepEqual(saved.rows,rows.a);assert.equal(saved.hasMore,false);
 });
 
 test('paging requires both features, a full reply from an older login becomes heads without a second full read',async()=>{

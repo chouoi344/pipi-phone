@@ -3,20 +3,21 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const R=require('../lib/engine/registry.cjs'),S=require('../lib/state.cjs'),P=require('../lib/engine/pipeline.cjs');
 const E=require('../lib/engine/execution.cjs'),H=require('../lib/engine/tool-history.cjs');
-const {filterDialogue,dialogueText,internalIds}=require('../lib/engine/response.cjs');
+const {filterDialogue,dialogueText,dialogueNames,internalIds}=require('../lib/engine/response.cjs');
 const {toolResultForModel}=require('../lib/engine/tool-receipt.cjs');
 const {sampleState}=require('../scripts/sample-data.cjs');
 const id='a4c97c51-6109-4d94-9235-d290f1751d17';
 test('完整保留泄漏行前后的正常对白，每个实际工具的文字调用都被识别',()=>{
-  const refs=R.modules.flatMap(m=>m.tools.flatMap(g=>g.definitions?g.definitions(null,null,null,true):[g])).map(d=>d.function.name);
-  assert.ok(refs.length>=22);
+  const legacy=R.modules.flatMap(m=>m.tools.flatMap(g=>g.definitions?g.definitions(null,null,null,true):[g])).map(d=>d.function.name);
+  const refs=new Set([...R.toolOrder,...legacy,'generate_image','send_selfie','send_image','search_stickers']);
+  assert.equal(R.toolOrder.length,10);assert.ok(refs.size>22);
   const lines=['你发出转账：1.00元；说明：最后的全部家当了；当前状态：已领取；款项编号：'+id,
     '[系统事实] 已收款','[系统记录] 已发出','[工具执行记录]','（注：该条仅以普通文字发出，未发送语音）','[合并转发]','（图片）','（表情包）','（语音）',
     '用户拍了拍你','用户拍了拍自己的头','你拍了拍用户','内容情绪：快乐','声音情绪：平静',
     '{"tool_calls":[{}]}','{"name":"anything","arguments":{}}',
     '<tool_call>\n{"arguments":{}}\n</tool_call>','<function_call>{}</function_call>','<tool_result>已发送</tool_result>',
     '<invoke name="send_voice">abc</invoke>','\x60\x60\x60json\n{"name":"pat_user","arguments":{}}\n\x60\x60\x60',
-    ...refs.flatMap(name=>[name+'(',name+' {}','调用 '+name,'{"name":"'+name+'"}'])];
+    ...Array.from(refs).flatMap(name=>[name+'(',name+' {}','调用 '+name,'{"name":"'+name+'"}'])];
   for(const raw of lines){
     assert.equal(dialogueText('今晚吃面\n'+raw+'\n明天出门'), '今晚吃面\n明天出门',raw);
   }
@@ -25,6 +26,40 @@ test('完整保留泄漏行前后的正常对白，每个实际工具的文字�
   }
   assert.equal(filterDialogue('pat_user()').toolEcho,true);
   assert.equal(filterDialogue('红包记得收').toolEcho,false);
+});
+
+test('拍一拍和撤回旁白含姓名及句末标点时剔除，真实对白完整保留',()=>{
+  const state=sampleState(),role=state.roles[0];
+  Object.assign(role,{name:'桃狸',remark:'老秦'});state.profile.name='小林';
+  const context={names:dialogueNames(state,role.id)};
+  for(const text of ['你拍了拍桃狸的屁股说“好翘”','“老秦”拍了拍我','“老秦”拍了拍我。','“老秦”撤回了一条消息','老秦撤回了一条消息。','我撤回了一条消息']){
+    assert.equal(dialogueText('先吃饭\n'+text+'\n晚点聊',undefined,context),'先吃饭\n晚点聊',text);
+  }
+  for(const text of ['你拍了拍我是想干嘛','你拍了拍我的头干嘛','刚才你拍了拍我的肩膀，吓我一跳','你拍了拍我的肩膀，吓我一跳。']){
+    assert.equal(dialogueText(text,undefined,context),text);
+  }
+  const old=S.message(state,role,'assistant','先吃饭\n“老秦”拍了拍我。\n晚点聊');
+  assert.equal(P.renderHistory(state,[old],false)[0].content,'先吃饭\n晚点聊');
+  assert.match(old.content,/“老秦”拍了拍我。/);
+});
+
+test('拍一拍后缀在用户动作、角色动作和历史记录中一致且没有重复的',async()=>{
+  const A=require('../lib/engine/actions.cjs');
+  for(const [raw,suffix] of [['肩膀','的肩膀'],['的肩膀','的肩膀'],['的屁股说“好翘”','的屁股说“好翘”'],['并说“好翘”','并说“好翘”'],['','']]){
+    assert.equal(S.formatPatSuffix(raw),suffix);
+    const state=sampleState(),role=state.roles[0];state.messages=[];role.name='桃狸';
+    state.profile.patText=raw;role.patText=raw;
+    S.apply(state,'message.pat',{roleId:role.id});
+    assert.equal(state.messages.at(-1).content,'我拍了拍“桃狸”'+suffix);
+    assert.equal(P.render(state,state.messages.at(-1),false).content,'[系统记录] 用户拍了拍角色'+suffix);
+    S.apply(state,'message.pat',{roleId:role.id,target:'self'});
+    assert.equal(state.messages.at(-1).content,'我拍了拍自己'+suffix);
+    const ctx={roleId:role.id,getState:()=>state,mutate:fn=>({value:fn(state)})};
+    await A.execute('pat_user',{},ctx);
+    const message=state.messages.at(-1);
+    assert.equal(message.content,'“桃狸”拍了拍我'+suffix);
+    assert.equal(P.render(state,message,false).content,'[系统记录] 角色拍了拍用户'+suffix);
+  }
 });
 test('自有交易、媒体、动态、任务和表情的编号及其标签一同剔除',()=>{
   const state=sampleState(),role=state.roles[0];R.ensure(state);

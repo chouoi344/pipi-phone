@@ -5,21 +5,21 @@
   let currentPage, previousTab = 0;
   const rootTabs = ['chats', 'contacts', 'discover', 'me'];
 
-  function groupConversations(view) {
+  function groupConversations(view,orderedRows) {
     const list = view.querySelector('.conversation-list');
-    if (list.dataset.waterdropGrouped) return;
     list.dataset.waterdropGrouped = 'true';
-    const rows = [...list.querySelectorAll('.conversation-wrap')];
+    const rows = orderedRows||[...list.querySelectorAll('.conversation-wrap')];
+    const groups=[];
     for (const pinned of [true, false]) {
       const selected = rows.filter(row => row.querySelector('.conversation').classList.contains('pinned') === pinned);
-      if (!selected.length) continue;
-      const group = document.createElement('section');
-      group.className = 'waterdrop-conversation-group';
-      group.setAttribute('aria-label', pinned ? '置顶聊天' : '其他聊天');
-      list.insertBefore(group, list.querySelector('.classic-filter-empty'));
-      group.append(...selected);
+      const label=pinned?'置顶聊天':'其他聊天';let group=list.querySelector('.waterdrop-conversation-group[aria-label="'+label+'"]');
+      if (!selected.length){group?.remove();continue;}
+      if(!group){group=document.createElement('section');group.className='waterdrop-conversation-group';group.setAttribute('aria-label',label);list.insertBefore(group,list.querySelector('.classic-filter-empty'));}
+      let cursor=group.firstElementChild;for(const row of selected){if(row!==cursor)group.insertBefore(row,cursor);cursor=row.nextElementSibling;}
       group.hidden = !group.querySelector('.conversation-wrap:not([hidden])');
+      groups.push(group);
     }
+    let position=list.firstElementChild;for(const group of groups){if(group!==position)list.insertBefore(group,position);position=group.nextElementSibling;}
   }
 
   function groupContacts(view) {
@@ -80,5 +80,5 @@
     decorate(currentPage.view, currentPage.route);
     if (currentPage.route.name === 'chat') window.WaterdropChat?.decorate(currentPage.view);
   }).observe(document.documentElement, {attributes: true, attributeFilter: ['data-skin']});
-  window.WaterdropShell = {decorate};
+  window.WaterdropShell = {decorate,updateConversations(view,rows){if(document.documentElement.dataset.skin!=='waterdrop')return false;groupConversations(view,rows);return true;}};
 })();

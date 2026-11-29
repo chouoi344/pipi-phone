@@ -142,7 +142,7 @@ test('multiple sequential and parallel signed tool calls are replayed verbatim',
 });
 test('GPT Image omits legacy response_format, compatible overrides survive, oversized image is explicit',async t=>{
   let large=false;const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWVQAAAAASUVORK5CYII=';
-  const f=await fixture(t,(_,res)=>res.end(JSON.stringify({data:[{b64_json:large?Buffer.alloc(6*1024*1024+1).toString('base64'):png}]})));
+  const f=await fixture(t,(_,res)=>res.end(JSON.stringify({data:[{b64_json:large?Buffer.alloc(24*1024*1024+1).toString('base64'):png}]})));
   for(const name of ['gpt-image-1.5','chatgpt-image-latest','dall-e-3','custom-image']){
     const state=f.state('image'),model=state.settings.ai.models[0];model.model=name;model.extraBody={response_format:'url',size:'1024x1024'};
     await P.generateImage(state,'云');const body=f.seen.at(-1).body;
@@ -151,4 +151,44 @@ test('GPT Image omits legacy response_format, compatible overrides survive, over
   const state=f.state('image');state.settings.ai.models[0].extraBody={response_format:null};await P.generateImage(state,'云');assert.equal('response_format' in f.seen.at(-1).body,false);
   state.settings.ai.models[0].model='gpt-image-1.5';large=true;
   await assert.rejects(P.generateImage(state,'云'),e=>e.status===502&&e.code==='PROVIDER_RESPONSE_LIMIT');
+});
+
+test('生成图片只在明确拒绝尺寸时回退到标准比例或省略尺寸',async t=>{
+  const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWVQAAAAASUVORK5CYII=';
+  let accepted,field='size';
+  const f=await fixture(t,(req,res)=>{
+    if(req.body.size!==accepted){res.statusCode=400;return res.end(JSON.stringify({error:{param:field,code:'invalid_value'}}));}
+    res.end(JSON.stringify({data:[{b64_json:png}]}));
+  });
+  for(const [size,standard] of [['576x1024','1024x1536'],['1024x576','1536x1024'],['768x768','1024x1024']]){
+    const state=f.state('image');state.settings.ai.models[0].extraBody.size=size;
+    for(accepted of [standard,undefined]){
+      const start=f.seen.length;
+      await P.generateImage(state,'测试',{allowSizeStepDown:true});
+      const sizes=f.seen.slice(start).map(req=>req.body.size);
+      assert.deepEqual(sizes,accepted?[size,standard]:[size,standard,undefined]);
+    }
+  }
+  field='prompt';const start=f.seen.length;
+  await assert.rejects(P.generateImage(f.state('image'),'测试',{size:'576x1024',allowSizeStepDown:true}),{upstreamStatus:400});
+  assert.equal(f.seen.length,start+1);
+});
+test('下载型生成图按真实字节验图，可保存整整 24 MiB，伪装成二进制的文字会失败',async t=>{
+  const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+  const dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-image-limit-'));
+  t.after(()=>fs.rmSync(dataDir,{recursive:true,force:true}));
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWVQAAAAASUVORK5CYII=','base64');
+  const ancillary=Buffer.alloc(24*1024*1024-png.length);
+  ancillary.writeUInt32BE(ancillary.length-12);ancillary.write('tEXt',4);ancillary.write('Comment',8);
+  ancillary.fill(32,16,ancillary.length-4);
+  ancillary.writeUInt32BE(require('node:zlib').crc32(ancillary.subarray(4,-4)),ancillary.length-4);
+  let binary=Buffer.concat([png.subarray(0,-12),ancillary,png.subarray(-12)]);
+  const f=await fixture(t,(req,res)=>{
+    if(req.url!=='/asset')return res.end(JSON.stringify({data:[{url:f.base+'/asset'}]}));
+    assert.equal(req.headers.authorization,undefined);res.setHeader('content-type','application/octet-stream');res.end(binary);
+  });
+  const state=f.state('image'),ref=await P.generateImage(state,'云',{dataDir});
+  assert.match(ref,/\.png$/);assert.equal(fs.statSync(path.join(dataDir,'media',path.basename(ref))).size,binary.length);
+  binary=Buffer.from('<html>access denied</html>');
+  await assert.rejects(P.generateImage(state,'云',{dataDir}),{code:'PROVIDER_RESPONSE'});
 });

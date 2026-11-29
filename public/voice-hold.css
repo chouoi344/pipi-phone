@@ -24,7 +24,7 @@
 .vg-surface * { box-sizing: border-box; }
 .vg-stage {
   --vg-unit: 1vw;
-  --vg-safe: env(safe-area-inset-bottom, 0px);
+  --vg-safe: var(--safe-bottom, env(safe-area-inset-bottom, 0px));
   position: absolute;
   inset: auto 0 0;
   height: min(calc(100% - 12px), calc(clamp(318px, 115 * var(--vg-unit), 480px) + var(--vg-safe)));
@@ -145,6 +145,64 @@ html[data-pipi-android=true] .vg-stage {
   font-size: 13px;
   line-height: 18px;
   color: #f2f2f2;
+}
+html[data-skin="waterdrop"] .vg-surface {
+  background: rgba(18, 28, 44, .76);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+html[data-skin="waterdrop"][data-glass="lite"] .vg-surface {
+  background: rgba(18, 28, 44, .86);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-skin="waterdrop"] .vg-bubble {
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, .52);
+  background: linear-gradient(155deg, rgba(162, 236, 152, .94), rgba(124, 220, 128, .88));
+  box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, .72), 0 12px 30px rgba(10, 22, 38, .26);
+}
+html[data-skin="waterdrop"] .vg-bubble::after {
+  background: rgba(132, 224, 134, .92);
+}
+html[data-skin="waterdrop"] .vg-surface[data-mode="cancel"] .vg-bubble {
+  background: linear-gradient(155deg, rgba(246, 146, 148, .95), rgba(232, 114, 118, .88));
+  border-color: rgba(255, 232, 232, .56);
+}
+html[data-skin="waterdrop"] .vg-surface[data-mode="cancel"] .vg-bubble::after {
+  background: rgba(236, 124, 128, .92);
+}
+html[data-skin="waterdrop"] .vg-surface[data-mode="text"] .vg-bubble {
+  background: linear-gradient(155deg, rgba(255, 255, 255, .94), rgba(238, 244, 252, .88));
+  border-color: rgba(255, 255, 255, .92);
+  color: #202833;
+}
+html[data-skin="waterdrop"] .vg-surface[data-mode="text"] .vg-bubble::after {
+  background: rgba(242, 247, 253, .92);
+}
+html[data-skin="waterdrop"] .vg-target i {
+  background: rgba(255, 255, 255, .18);
+  border: 1px solid rgba(255, 255, 255, .36);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .32), 0 6px 18px rgba(10, 20, 36, .24);
+  color: #f4f7fb;
+}
+html[data-skin="waterdrop"] .vg-surface[data-mode="cancel"] [data-mode="cancel"] i {
+  background: linear-gradient(150deg, #f39092, #df6d71);
+  border-color: rgba(255, 230, 230, .65);
+  color: #3d181a;
+}
+html[data-skin="waterdrop"] .vg-surface[data-mode="text"] [data-mode="text"] i {
+  background: linear-gradient(150deg, #fff, #e8f0fb);
+  border-color: rgba(255, 255, 255, .95);
+  color: #1c2430;
+}
+html[data-skin="waterdrop"] .vg-send-area {
+  color: #1f2836;
+}
+html[data-skin="waterdrop"] .vg-send-area::before {
+  border-top: 1px solid rgba(255, 255, 255, .86);
+  background: linear-gradient(180deg, rgba(240, 246, 254, .92), rgba(214, 224, 238, .96));
+  box-shadow: 0 -8px 28px rgba(10, 20, 36, .22);
 }
 @media (prefers-reduced-motion: reduce) {
   .vg-wave i { animation: none; }

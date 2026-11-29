@@ -4,6 +4,11 @@
   const labels = {voice: '松开 发送', cancel: '松开 取消', text: '松开 转文字'};
   const barHeights = [3, 4, 7, 11, 5, 15, 10, 6, 18, 12, 5, 9, 4, 3, 2];
 
+  function haptic() {
+    if(typeof globalThis.navigator?.vibrate!=='function')return;
+    try{navigator.vibrate(12);}catch(error){if(!['NotAllowedError','SecurityError','NotSupportedError'].includes(error.name))throw error;}
+  }
+
   function buildSurface(host) {
     const surface = document.createElement('div');
     surface.className = 'vg-surface';
@@ -47,6 +52,7 @@
       session.mode = mode;
       session.surface.dataset.mode = mode;
       session.hint.textContent = labels[mode];
+      if(mode==='cancel'&&session.recorder&&!session.cancelHaptic){session.cancelHaptic=true;haptic();}
     }
 
     function modeAt(session, x, y) {
@@ -89,7 +95,7 @@
       if (active || finishing || button.disabled) return;
       const surface = buildSurface(host);
       const session = {
-        id, startY: y, mode: 'voice', surface, abort: new AbortController(), events: new AbortController(), frame: 0,
+        id, startY: y, mode: 'voice', surface, cancelHaptic: false, abort: new AbortController(), events: new AbortController(), frame: 0,
         targets: surface.querySelector('.vg-targets'), hint: surface.querySelector('.vg-release-hint'),
       };
       active = session;
@@ -138,6 +144,7 @@
         clearTimeout(session.permissionHint);
         session.hint.textContent = labels[session.mode];
         session.recorder = recorder;
+        haptic();
         if (recorder.level) {
           const wave = surface.querySelector('.vg-wave');
           wave.classList.add('vg-wave-live');

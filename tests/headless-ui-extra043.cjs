@@ -10,13 +10,16 @@ const os = require('node:os');
 const path = require('node:path');
 const {spawn} = require('node:child_process');
 const {createHash} = require('node:crypto');
-const {createApp} = require('../scripts/sample-data.cjs');
+const {sampleState} = require('../scripts/sample-data.cjs');
+const {createApp} = require('../server.cjs');
+const Registry = require('../lib/engine/registry.cjs');
 const delay = ms => new Promise(r => setTimeout(r, ms));
 const deviceScaleFactor=Number(process.env.UI_DPR||3);
 const widths = [[320,700],[375,812],[390,844],[430,932],[1440,1000]];
 const out = process.env.UI_ARTIFACT_DIR || process.argv.find(a=>a.startsWith('--out='))?.slice(6) || path.join(os.tmpdir(), 'pipi-ui-v043-extra');
 const chromePath = process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const checks = [], failures = [], errors = [];
+const startedAt=new Date().toISOString(),started=process.hrtime.bigint();
 let app, chrome, ws, temp, serial = 0, session, browserVersion;
 const sourceHashes = {};
 const snapshotFiles=['server.cjs','lib/state.cjs','lib/providers.cjs','public/app.js','public/styles.css','public/status.css','public/features.js','public/features.css','public/index.html','public/emoji.js','public/vendor/fake-world/emoji-sprite.png','public/vendor/fake-world/selfie-expression.png','tests/native-scenarios.cjs','tests/ios8080-scenarios.cjs','tests/responsive-scenarios.cjs','tests/headless-ui.cjs','tests/deep043-scenarios.cjs','tests/frame043-scenarios.cjs','public/phone-frame.js','public/phone-frame.css'];
@@ -69,10 +72,11 @@ async function noOverflow(label) {
 }
 (async()=>{
   snapshotFiles.push('package.json','tests/headless-ui-extra043.cjs','tests/core043-extra-scenarios.cjs','tests/features043-extra-scenarios.cjs');
+  snapshotFiles.push('public/state-sync.js','public/message-pages.js','public/local-cache.js','public/life-ui.js','public/life-basic.js','public/life-crop.js','public/classic-entries.js','public/ui-polish.css','public/webview83.css','scripts/build-assets.cjs');
   for(const entry of await fs.readdir(path.join(__dirname,'../public/vendor/native-icons'),{withFileTypes:true}))if(entry.isFile()&&entry.name.endsWith('.svg'))snapshotFiles.push('public/vendor/native-icons/'+entry.name);
   for(const name of snapshotFiles)sourceHashes[name]=createHash('sha256').update(await fs.readFile(path.join(__dirname,'..',name))).digest('hex');
   await fs.mkdir(out,{recursive:true}); temp=await fs.mkdtemp(path.join(os.tmpdir(),'pipi-headless-'));
-  app=createApp({dataDir:path.join(temp,'data'),host:'127.0.0.1',port:0});await app.listen();
+  app=createApp({dataDir:path.join(temp,'data'),host:'127.0.0.1',port:0,initialState(){const state=sampleState();for(const module of Registry.modules)if(module.settings.some(field=>field.key==='enabled'))state.settings.modules[module.id]={...Registry.values(state,module.id),enabled:false};return state;}});await app.listen();
   const base='http://127.0.0.1:'+app.server.address().port;
   chrome=spawn(chromePath,['--headless=new','--remote-debugging-port=0','--user-data-dir='+path.join(temp,'chrome'),'--no-first-run','--no-default-browser-check','--disable-background-networking','--disable-component-update','--disable-sync','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--disable-gpu','about:blank'],{windowsHide:true,stdio:'ignore'});
   chrome.on('error',e=>errors.push('Chrome launch: '+e.message));
@@ -101,7 +105,7 @@ async function noOverflow(label) {
 })().catch(error=>{failures.push({name:'harness',error:String(error.stack||error)});console.error(error);}).finally(async()=>{
   try{if(ws?.readyState===1)await command('Browser.close',{},null);}catch{}ws?.close();chrome?.kill();
   if(app)await app.close();
-  await fs.mkdir(out,{recursive:true});await fs.writeFile(path.join(out,'results.json'),JSON.stringify({date:new Date().toISOString(),deviceScaleFactor,browserVersion,sourceHashes,metrics,fonts,checks,failures,errors,screenshots:out},null,2));
+  await fs.mkdir(out,{recursive:true});await fs.writeFile(path.join(out,'results.json'),JSON.stringify({startedAt,date:new Date().toISOString(),elapsedMs:Number(process.hrtime.bigint()-started)/1e6,deviceScaleFactor,browserVersion,sourceHashes,metrics,fonts,checks,failures,errors,screenshots:out},null,2));
   if(temp)await fs.rm(temp,{recursive:true,force:true,maxRetries:6,retryDelay:100}).catch(()=>{});
   console.log(JSON.stringify({passed:checks.length,failed:failures.length,artifacts:out}));process.exitCode=failures.length?1:0;
 });

@@ -1,0 +1,64 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),Sync=require('../public/state-sync.js');
+const source=fs.readFileSync(require.resolve('../public/app.js'),'utf8').replace(/\r\n/g,'\n'),scope='a'.repeat(64);
+function section(start,end){const at=source.indexOf(start),to=source.indexOf(end,at);assert.ok(at>=0&&to>at);return source.slice(at,to);}
+const pageCode=section('  function requestChatPage(','  function jumpToMessage(')+section('  function chatPageNeedsLoad(','  function showOlderChatMessages(')+section('  async function resumeStateSync(','  window.addEventListener(\'online\'');
+const bootCode=section('      if(localUiRestored){\n','      paintConnectionMode();');
+const receiveCode=section('  function receiveState(','  // A revision gap');
+const rows=[1,2,3].map(n=>({id:'a'+n,roleId:'a',sender:n===2?'user':'assistant',type:'text',status:'sent',content:'actual message '+n,createdAt:n}));
+function fixture({confirmed=false,hold=false}={}){
+  const calls=[],toasts=[];let entered,release,first=true;const started=new Promise(resolve=>entered=resolve);
+  const env={window:{PipiNetwork:{abortSync(){}},PipiPageState:{ready(){}}},document:{hidden:false},route:{name:'chat',arg:'a'},view:{dataset:{chatRole:'a'}},state:{revision:1,roles:[{id:'a'}],messages:[rows[2]]},authEpoch:0,writable:confirmed,localUiRestored:true,chatPageTask:null,chatJump:null,deferredReadings:new Map(),androidReadings:new Map(),chatHistoryWindows:new Map(),chatScrolls:new Map(),newChatMessageIds:new Set(),forceBottomRole:'',chatHistoryPageSize:120,sessionWritable:()=>env.writable,refresh(){},setState:value=>env.state=value,receiveState:value=>env.state=value,flushRender(){},toast:value=>toasts.push(value),shiftPagedWindow(){},restoreAndroidAnchor(){},restoreBrowserPage(){throw Error('Cached path must not restart browser navigation');},focusChatMessage(){},console};
+  const client=Sync.create({paged:true,scope,getEpoch:()=>env.authEpoch,cache:{available:true,loadRole:async()=>({roleId:'a',rows:[],head:rows[2],loaded:false,hasMore:false,epoch:'E',revision:1}),saveCheckpoint:async()=>true},request:async(path,{signal}={})=>{
+    calls.push(path);
+    if(path.startsWith('/api/sync'))return {schema:1,mode:'delta',epoch:'E',revision:1,fromRevision:1,cursor:'C1',messageCount:3,changes:{upsertMessages:[],deleteMessageIds:[],replace:{}}};
+    assert.match(path,/^\/api\/messages\?roleId=a&limit=80$/);
+    if(hold&&first){first=false;entered();await new Promise((resolve,reject)=>{release=resolve;signal.addEventListener('abort',()=>reject(new DOMException('interrupted by foreground sync','AbortError')),{once:true});});}
+    return {schema:1,roleId:'a',epoch:'E',revision:1,messages:rows,hasMore:false};
+  }});
+  client.restore({schema:1,scope,paged:true,epoch:'E',cursor:'C1',revision:1,count:3,active:'a',state:env.state,pages:[{roleId:'a',rows:[],head:rows[2],loaded:false,hasMore:false,visited:0}]});if(confirmed)client.confirm(scope);
+  env.pendingRender=false;env.window.PipiStateSync={client,replaces:state=>env.window.PipiStateSync.client.replaces?.(state)===true,isCurrent:state=>env.window.PipiStateSync.client.isCurrent?.(state)===true};vm.createContext(env);vm.runInContext(receiveCode+pageCode+'\nasync function finishCachedBoot(){'+bootCode+'}',env);
+  return {env,client,calls,toasts,started,release:()=>release?.()};
+}
+
+test('notification opens cached heads before online confirmation, then loads every small-chat row after confirmation',async()=>{
+  const f=fixture();await f.env.activateChatPages();assert.equal(f.client.paging.info('a').loaded,false);assert.equal(f.calls.length,0);assert.equal(f.env.state.messages.length,1);
+  f.client.confirm(scope);f.env.writable=true;await f.client.refresh();await f.env.finishCachedBoot();
+  assert.equal(f.client.paging.info('a').loaded,true);assert.deepEqual(f.client.paging.rows('a').map(row=>row.id),['a1','a2','a3']);assert.deepEqual(f.env.state.messages.map(row=>row.id),['a1','a2','a3']);assert.equal(f.env.chatPageTask,null);assert.equal(f.calls.filter(path=>path.startsWith('/api/messages')).length,1);
+});
+
+test('foreground resume interrupts an old enter and automatically replaces it with a complete fresh page',async()=>{
+  const f=fixture({confirmed:true,hold:true}),old=f.env.requestChatPage('enter','a');await f.started;
+  await f.env.resumeStateSync();await old;f.release();
+  assert.equal(f.calls.filter(path=>path.startsWith('/api/messages')).length,2);assert.equal(f.client.paging.info('a').loaded,true);assert.equal(f.env.chatPageTask,null);assert.deepEqual(f.env.state.messages.map(row=>row.id),['a1','a2','a3']);assert.deepEqual(f.toasts,[]);
+});
+
+test('an interrupted page task is released so a same-role entry can actually retry',async()=>{
+  const f=fixture({confirmed:true});let attempt=0;f.client.paging.enter=async()=>{if(!attempt++)throw Object.assign(Error('old client interrupted'),{stale:true});return {revision:2,roles:[{id:'a'}],messages:rows};};
+  await f.env.requestChatPage('enter','a');assert.equal(f.env.chatPageTask,null);
+  await f.env.requestChatPage('enter','a');assert.equal(attempt,2);assert.equal(f.env.state.messages.length,3);assert.deepEqual(f.toasts,[]);
+});
+
+test('late page completion after account or client replacement cannot overwrite its new chat or task',async()=>{
+  const f=fixture({confirmed:true});let release;f.client.paging.enter=()=>new Promise(resolve=>release=resolve);const old=f.env.requestChatPage('enter','a');
+  f.env.authEpoch++;const replacement={paging:{enter:async()=>({revision:1,roles:[{id:'a'}],messages:[{id:'new-account',roleId:'a'}]})}};f.env.window.PipiStateSync.client=replacement;
+  await f.env.requestChatPage('enter','a');release({revision:999,messages:[{id:'old-account'}]});await old;
+  assert.equal(f.env.state.messages[0].id,'new-account');assert.equal(f.env.chatPageTask,null);assert.deepEqual(f.toasts,[]);
+});
+
+test('ordinary read errors remain visible and retryable while an already loaded foreground chat adds no page read',async()=>{
+  const f=fixture({confirmed:true});let attempts=0;f.client.paging.enter=async()=>{if(!attempts++)throw Error('network read failed');return {revision:1,messages:rows};};await f.env.requestChatPage('enter','a');assert.equal(f.env.chatPageTask.error,true);assert.deepEqual(f.toasts,['network read failed']);await f.env.requestChatPage('enter','a');assert.equal(attempts,2);assert.equal(f.env.chatPageTask,null);
+  const ready=fixture({confirmed:true});await ready.env.requestChatPage('enter','a');const before=ready.calls.length;await ready.env.resumeStateSync();assert.equal(ready.calls.slice(before).filter(path=>path.startsWith('/api/messages')).length,0);
+});
+
+test('same-revision foreground resume commits the current three-row history projection without another page request',async()=>{
+  const f=fixture({confirmed:true}),old=f.env.state;
+  await f.client.paging.enter('a');assert.equal(f.client.checkpoint().state.messages.length,3);assert.equal(f.env.state.messages.length,1,'Simulate interruption after the client committed but before the App received its page');
+  const before=f.calls.length;await f.env.resumeStateSync();assert.deepEqual(f.env.state.messages.map(row=>row.id),['a1','a2','a3']);assert.equal(f.env.state.revision,old.revision);assert.equal(f.calls.slice(before).filter(path=>path.startsWith('/api/messages')).length,0);
+  const accepted=f.env.state;f.env.receiveState({...accepted,messages:[{id:'late-same-revision'}]});assert.equal(f.env.state,accepted,'Same revision alone cannot authorize a stale result');
+});
+
+test('a previous account current-state object is not accepted after client replacement at the same revision',async()=>{
+  const f=fixture({confirmed:true});await f.client.paging.enter('a');const old=f.client.checkpoint().state;
+  const replacement={revision:1,roles:[{id:'a'}],messages:[{id:'replacement'}]};f.env.state=replacement;f.env.window.PipiStateSync.client={isCurrent:state=>state===replacement};f.env.receiveState(old);assert.equal(f.env.state,replacement);
+});

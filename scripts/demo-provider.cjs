@@ -99,7 +99,7 @@ function createDemoProvider({host='127.0.0.1',port=0,appUrl='',password=''}={}){
         event.inputChars=body.input.length;res.writeHead(200,{'Content-Type':'audio/mpeg'});res.end(tone);return;
       }
       json(res,404,{error:'该模型能力尚未实现，本地演示不补造接口'});
-    }catch(error){json(res,error.status||400,{error:error.message});}
+    }catch(error){json(res,error.status||400,{error:error.message,...(error.code?{code:error.code}:{})});}
   });
   return {server,get mode(){return mode;},requests,setScenario,enqueueResponses,setAppUrl(value){appUrl=value;},setPrepareSamples(callback){prepareSamples=callback;},listen:()=>new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,host,()=>{server.removeListener('error',reject);resolve(server.address());});}),async close(){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}};
 }

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 (()=>{
-  function create({pageSize=60,budget=3000}={}){
+  function create({pageSize=80,budget=8000}={}){
+    const recentLimit=300;
     const roles=new Map();
     let active=null,clock=0;
     function role(id){
-      if(!roles.has(id))roles.set(id,{rows:[],head:null,loaded:false,hasMore:false,detached:false,visited:0});
+      if(!roles.has(id))roles.set(id,{rows:[],head:null,loaded:false,hasMore:false,detached:false,visited:0,recent:[],recentMore:false,recentLoaded:false});
       return roles.get(id);
     }
     function clear(){roles.clear();}
@@ -18,6 +19,7 @@
       return page;
     }
     function read(fetch,id,before='',limit=pageSize){
+      limit=Math.min(100,limit);
       const url='/api/messages?roleId='+encodeURIComponent(id)+'&limit='+limit+(before?'&beforeId='+encodeURIComponent(before):'');
       return fetch(url).then(page=>{
         valid(page,id);
@@ -25,19 +27,32 @@
         return page;
       });
     }
-    function latest(id,page){
-      const r=role(id);r.rows=page.messages;r.head=r.rows[r.rows.length-1]||null;
-      r.loaded=true;r.hasMore=page.hasMore;r.detached=false;r.visited=++clock;
+    function retainRecent(r,rows,hasMore){
+      const incoming=new Set(rows.map(row=>row.id)),overlap=r.recent.some(row=>incoming.has(row.id));
+      const joined=overlap?r.recent.filter(row=>!incoming.has(row.id)).concat(rows):rows;
+      const coversStart=overlap&&incoming.has(r.recent[0].id);
+      r.recent=joined.slice(-recentLimit);r.recentMore=joined.length>recentLimit||(overlap&&!coversStart?r.recentMore:hasMore);
+    }
+    function latest(id,page,retain=false){
+      const r=role(id),incoming=new Set(page.messages.map(row=>row.id)),overlap=retain&&r.rows.some(row=>incoming.has(row.id));
+      r.rows=overlap?r.rows.filter(row=>!incoming.has(row.id)).concat(page.messages):page.messages;
+      r.head=page.messages[page.messages.length-1]||null;
+      r.loaded=true;r.hasMore=overlap?r.hasMore:page.hasMore;r.detached=false;r.visited=++clock;
+      r.recentLoaded=true;
+      retainRecent(r,r.rows,r.hasMore);
     }
     function prepend(id,page){
       const r=role(id),ids=new Set(r.rows.map(m=>m.id));
       r.rows=page.messages.filter(m=>!ids.has(m.id)).concat(r.rows);r.hasMore=page.hasMore;r.visited=++clock;
+      if(!r.detached)retainRecent(r,r.rows,r.hasMore);
     }
     function around(id,page,target){
       const r=role(id);r.rows=page.messages.concat(target);r.loaded=true;r.hasMore=page.hasMore;
       r.detached=r.head?.id!==target.id;r.visited=++clock;
     }
-    function count(r){return r.rows.length+(r.head&&!r.rows.some(m=>m.id===r.head.id)?1:0);}
+    function count(r){
+      const ids=new Set(r.rows.map(row=>row.id));for(const row of r.recent)ids.add(row.id);if(r.head)ids.add(r.head.id);return ids.size;
+    }
     function flatten(focus,direction){
       const keep=active||focus;
       let total=0;for(const row of roles.values())total+=count(row);
@@ -46,14 +61,15 @@
         for(const [id,r] of [...roles].sort((a,b)=>a[1].visited-b[1].visited)){
           if(total<=budget)break;
           if(id===keep||!r.loaded)continue;
-          total-=count(r)-(r.head?1:0);r.rows=[];r.loaded=false;r.hasMore=false;r.detached=false;
+          total-=count(r)-(r.head?1:0);r.rows=[];r.recent=[];r.recentMore=true;r.loaded=false;r.hasMore=false;r.detached=false;
         }
         const r=roles.get(keep);
         if(total>budget&&r?.loaded){
           const size=Math.max(1,r.rows.length-(total-budget));
           if(focus===keep&&direction==='older'||r.detached){
             // Keep the cursor and old reading anchor together. The head stays available for chat previews.
-            r.rows=r.rows.slice(0,Math.max(1,size-(r.detached?0:1)));
+            const room=budget-(total-count(r))-r.recent.length-(r.head?1:0);
+            r.rows=r.rows.slice(0,Math.max(1,Math.min(size,room)));
             r.detached=r.head?.id!==r.rows[r.rows.length-1]?.id;
           }else{r.rows=r.rows.slice(-size);r.hasMore=true;}
         }
@@ -61,7 +77,7 @@
       const messages=[];
       for(const r of roles.values()){
         messages.push(...r.rows);
-        if(r.head&&(!r.loaded||r.detached))messages.push(r.head);
+        if(r.head&&(!r.loaded||r.detached)&&!r.rows.some(message=>message.id===r.head.id))messages.push(r.head);
       }
       return messages; // Retain each conversation's server order, including equal or imported timestamps.
     }
@@ -109,10 +125,16 @@
       for(const id of tails.keys())role(id);
       for(const [id,r] of roles){
         const oldHead=r.head;
-        r.rows=r.rows.filter(m=>!removed.has(m.id)).map(m=>updates.get(m.id)||m);
+        const affected=removed.size||changes.upsertMessages.some(message=>message.roleId===id);
+        if(affected){
+          const update=rows=>{let next=null;for(let index=0;index<rows.length;index++){const row=rows[index],value=removed.has(row.id)?null:updates.get(row.id)||row;if(value!==row&&!next)next=rows.slice(0,index);if(next&&value)next.push(value);}return next||rows;};
+          r.rows=update(r.rows);r.recent=update(r.recent);
+        }
         if(oldHead)r.head=removed.has(oldHead.id)?null:updates.get(oldHead.id)||oldHead;
         const tail=tails.get(id);if(!tail)continue;
         const rows=tail.messages,head=rows[rows.length-1]||null;
+        if(r.detached&&!r.recent.some(previous=>rows.some(row=>row.id===previous.id)))r.recentLoaded=false;
+        retainRecent(r,rows,tail.hasMore);
         let cut=oldHead?rows.findIndex(m=>m.id===oldHead.id):-1;
         if(cut<0&&r.loaded&&!r.detached){
           const previous=new Set(r.rows.map(m=>m.id));
@@ -135,7 +157,18 @@
       }
       return fresh;
     }
-    return {clear,heads,read,valid,latest,prepend,around,flatten,needed,readTail,merge,info,setActive,get active(){return active;},rows:id=>roles.get(id)?.rows||[]};
+    function checkpoint(){
+      return [...roles].map(([roleId,r])=>({roleId,rows:r.recent,head:r.head,loaded:r.recentLoaded&&r.recent.length>0,hasMore:r.recentMore,detached:false,visited:r.visited}));
+    }
+    function hydrate(record){
+      const r=role(record.roleId);r.rows=record.rows;r.head=record.head;r.loaded=record.loaded;r.hasMore=record.hasMore;r.detached=false;r.visited=record.visited||0;r.recent=r.rows.length>recentLimit?r.rows.slice(-recentLimit):r.rows;r.recentMore=r.hasMore||r.rows.length>recentLimit;r.recentLoaded=record.loaded===true;clock=Math.max(clock,r.visited);
+    }
+    function restore(records,focus){
+      clear();clock=0;
+      for(const record of records)hydrate(record);
+      active=roles.has(focus)?focus:null;return flatten(active);
+    }
+    return {clear,heads,read,valid,latest,prepend,around,flatten,needed,readTail,merge,info,setActive,checkpoint,restore,hydrate,get active(){return active;},rows:id=>roles.get(id)?.rows||[]};
   }
   const api={create};if(typeof module==='object')module.exports=api;else globalThis.PipiMessagePages=api;
 })();

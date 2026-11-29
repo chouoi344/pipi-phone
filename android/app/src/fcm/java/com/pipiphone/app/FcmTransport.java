@@ -161,6 +161,7 @@ public final class FcmTransport {
         catch(Exception error){android.util.Log.w("PipiFCM","旧通知的会话核对失败。",error);return false;}
     }
     public static void addSettings(Activity activity,LinearLayout form) {
+        NativeDialogStyle.addNotificationStatus(activity,form,"可在连接设置中查看系统推送的注册状态。");
         TextView info=new TextView(activity);info.setTextSize(13);
         info.setText("FCM 系统推送：安装包已配置管理员的 Firebase 项目。设备需有 Google Play 服务，服务器也需单独配置；注册成功才切换通知方式。");form.addView(info);
         Switch toggle=new Switch(activity);toggle.setText("使用可选 FCM 系统推送");toggle.setChecked(requested(activity));form.addView(toggle);

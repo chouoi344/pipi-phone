@@ -3,9 +3,17 @@
 // Isolated headless acceptance only. All tested exits use actual pointer/key or
 // browser-history input; reads of Pipi state are the no-accidental-save oracle.
 module.exports = async function navigation044(t) {
-  const {assert,command,evaluate,wait,click,fill,capture,check,metrics}=t;
+  const {assert,command,evaluate,wait,click,fill,capture,check,metrics,delay}=t;
   const key=async name=>{await command('Input.dispatchKeyEvent',{type:'keyDown',key:name,code:name});await command('Input.dispatchKeyEvent',{type:'keyUp',key:name,code:name});};
   const state=()=>evaluate('JSON.stringify({wallet:Pipi.getState().wallet,messages:Pipi.getState().messages,moments:Pipi.getState().moments,ledger:Pipi.getState().ledger})');
+  const openTextMoment=async()=>{
+    await wait('document.querySelector("#view").getAnimations().every(animation=>animation.playState!=="running")');
+    const point=await evaluate('(()=>{const r=document.querySelector("[data-action=compose-moment]").getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()');
+    await command('Input.dispatchMouseEvent',{type:'mousePressed',...point,button:'left',clickCount:1});
+    await delay(650);
+    await command('Input.dispatchMouseEvent',{type:'mouseReleased',...point,button:'left',clickCount:1});
+    await wait('!!document.querySelector(".moment-compose [name=content]")');
+  };
   const pageBack=async()=>{
     const {mode,label,text,width,height}=await evaluate(`(()=>{const p=document.querySelector('.page-editor'),b=p.querySelector('.modal-close'),r=b.getBoundingClientRect();return {mode:p.dataset.navigation,label:b.getAttribute('aria-label'),text:b.textContent.trim(),width:r.width,height:r.height};})()`);
     assert.deepEqual({mode,label,text},{mode:'back',label:'返回',text:''});
@@ -72,7 +80,7 @@ module.exports = async function navigation044(t) {
   await check('navigation044 composition and management child keyboard and browser cancellation preserve their parents',async()=>{
     for(const exit of ['Escape','history']){
       await evaluate("Pipi.showView('moments')");await wait('!!document.querySelector("[data-action=compose-moment]")');const before=await state();
-      await click('[data-action=compose-moment]');await fill('[name=content]','NAV044 unsaved '+exit);
+      await openTextMoment();await fill('[name=content]','NAV044 unsaved '+exit);
       await evaluate('globalThis.nav044Form=document.querySelector(".modal-form");Pipi.confirmDialog("NAV044 nested history","Test-only confirmation",()=>{throw Error("must never confirm")})');
       if(exit==='Escape')await key('Escape');else await evaluate('history.back()');
       await wait('!!document.querySelector(".moment-compose") && !document.querySelector(".alert-dialog")');
@@ -89,7 +97,7 @@ module.exports = async function navigation044(t) {
   });
   await check('navigation044 nested menus and photo layers cancel back to the exact composition draft',async()=>{
     await evaluate("Pipi.showView('moments')");await wait('!!document.querySelector("[data-action=compose-moment]")');const before=await state();
-    await click('[data-action=compose-moment]');await fill('[name=content]','NAV044 overlay draft');
+    await openTextMoment();await fill('[name=content]','NAV044 overlay draft');
     await evaluate('globalThis.nav044Form=document.querySelector(".modal-form")');
     for(const layer of ['menu','photo'])for(const exit of ['button','Escape','history']){
       if(layer==='menu')await evaluate('Pipi.actionSheet("NAV044",[{label:"Do not execute",run:()=>{throw Error("must never execute")}}])');
@@ -102,7 +110,7 @@ module.exports = async function navigation044(t) {
     await click('.modal-close');await wait('!document.querySelector(".page-editor")');
   });
   await check('navigation044 composition Cancel remains explicit and nested confirmation restores its exact draft',async()=>{
-    await evaluate("Pipi.showView('moments')");await wait('!!document.querySelector("[data-action=compose-moment]")');const before=await state();await click('[data-action=compose-moment]');
+    await evaluate("Pipi.showView('moments')");await wait('!!document.querySelector("[data-action=compose-moment]")');const before=await state();await openTextMoment();
     assert.equal(await evaluate('document.querySelector(".modal-close").textContent'),'取消');assert.equal(await evaluate('document.querySelector(".page-editor").dataset.navigation'),'cancel');await fill('[name=content]','NAV044 unsaved moment');
     await evaluate('globalThis.nav044Form=document.querySelector(".modal-form");Pipi.confirmDialog("NAV044 cancel test","Test-only confirmation",()=>{throw Error("must never confirm")})');
     await click('.alert-dialog [data-close]');await wait('!!document.querySelector(".moment-compose")');assert.equal(await evaluate('nav044Form===document.querySelector(".modal-form")'),true);assert.equal(await evaluate('document.querySelector("[name=content]").value'),'NAV044 unsaved moment');

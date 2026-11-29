@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const FixtureState=require('./fixtures/stored-state.cjs');
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {createApp}=require('../scripts/sample-data.cjs');
@@ -45,12 +46,12 @@ test('complete backup restores images and the full memory history to an independ
   const literal='/api/media/'+'0'.repeat(64)+'.png';
   await source.json('/api/action',{type:'role.save',payload:{id:source.roleId,avatar:url,cover:url,bio:literal,faceReferences:[url]}});
   await source.json('/api/engine/schedule',{roleId:source.roleId,action:'addWardrobe',item:{description:'测试外套',category:'外出',seasons:['春'],image:url}});
-  const untouched=JSON.parse(source.app.db.prepare('SELECT json FROM app WHERE id=1').get().json);
+  const untouched=FixtureState.readState(source.app.db);
   untouched.settings.providers.tts.key='DUMMY_BACKUP_SECRET_SHOULD_NOT_EXPORT';
   for(let i=0;i<52;i++)MemoryStore.upsertCard(source.dataDir,untouched,source.roleId,{id:'only-side-'+i,content:'展览测试记忆'+i},{skipMirrorSync:i!==51});
   MemoryStore.upsertCard(source.dataDir,untouched,source.roleId,{id:'archived',content:'展览归档记忆',status:'archived'},{vector:[0.25,0.75]});
   MemoryStore.saveProfile(source.dataDir,untouched,source.roleId,{basic:{所在地:'苏州'}},Date.now());
-  source.app.db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(untouched));
+  FixtureState.writeState(source.app.db,untouched);
 
   const backup=await source.json('/api/backup'),filename=url.split('/').at(-1);
   assert.equal(backup.version,1);

@@ -143,7 +143,9 @@
 .moment-management-cell>span:not(.icon){min-width:0;flex:1}
 .moment-management-cell>svg{width:14px;height:14px;color:var(--icon-muted)}
 .moment-comment-bar{position:fixed;z-index:80;display:flex;align-items:flex-end;gap:10px;padding:10px 12px max(10px,var(--safe-bottom,env(safe-area-inset-bottom)));margin:0;background:#f7f7f7;border-top:1px solid #d9d9d9;box-sizing:border-box}
+.moment-comment-bar.in-phone-shell{position:absolute;left:var(--safe-left,0px);right:var(--safe-right,0px);bottom:0;width:auto}
 .moment-comment-bar.keyboard-open{padding-bottom:10px}
+.moments-page.has-comment-bar,.moment-detail.has-comment-bar{padding-bottom:96px}
 .moment-comment-bar>textarea{display:block;flex:1;min-width:0;resize:none;min-height:38px;max-height:100px;padding:8px 10px;border:0;outline:none;border-radius:5px;background:#fff;font:inherit;font-size:16px;line-height:22px;color:#191919}
 .moment-comment-bar>button{border:0;background:var(--green);color:#fff;font:inherit;font-weight:500;font-size:15px;min-height:36px;min-width:56px;padding:6px 10px;border-radius:4px;margin-bottom:1px}
 .moment-comment-bar>button:disabled{color:#b2b2b2;background:#e8e8e8}
@@ -305,7 +307,7 @@ button.wallet-transaction{display:flex;width:100%;background:#fff;color:#191919;
 .wallet-pay-note input::placeholder{color:#576b95}
 .wallet-pay-note#transfer-note-editor{display:block;width:100%;min-height:44px;padding:11px 0;text-align:left;background:none;border:0;font:inherit;font-size:14px;line-height:1.55;color:#576b95;overflow-wrap:anywhere;cursor:pointer}
 .wallet-pay-note#transfer-note-editor.has-note{color:#191919}
-.transfer-note-dialog{position:fixed;inset:auto;top:calc(var(--viewport-top,0px) + (var(--app-height,100dvh) + var(--safe-top) - var(--safe-bottom)) / 2);left:calc(50% + (var(--safe-left) - var(--safe-right)) / 2);transform:translate(-50%,-50%);margin:0;width:calc(100% - var(--safe-left) - var(--safe-right) - 64px);max-width:320px;max-height:calc(var(--app-height,100dvh) - var(--safe-top) - var(--safe-bottom) - 48px);overflow-y:auto;border:0;border-radius:12px;padding:27px 24px 0;color:#191919;background:#fff;box-shadow:none}
+.transfer-note-dialog{position:fixed;inset:0;margin:auto;width:calc(100% - var(--safe-left) - var(--safe-right) - 64px);max-width:320px;height:fit-content;max-height:calc(var(--app-height,100dvh) - var(--safe-top) - var(--safe-bottom) - 32px);overflow-y:auto;border:0;border-radius:12px;padding:27px 24px 0;color:#191919;background:#fff;box-shadow:none}
 .transfer-note-dialog::backdrop{background:rgba(0,0,0,.45)}
 .transfer-note-dialog>h3{font-size:17px;font-weight:600;line-height:1.45;text-align:center;margin:0 0 23px}
 .transfer-note-dialog>input{display:block;width:100%;border:0;border-bottom:1px solid var(--green);border-radius:0;background:none;padding:7px 0;font:inherit;font-size:16px;line-height:1.45;color:#191919;outline:none;caret-color:var(--green)}

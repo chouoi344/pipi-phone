@@ -13,6 +13,13 @@ test('本地时间转换处理夏令时跳时与重叠',()=>{
   assert.equal(T.resolveLocal('2026-11-01','01:30','America/Los_Angeles'),stamp('2026-11-01T08:30:00Z'));
   assert.equal(T.resolveLocal('2026-11-15','10:00','Asia/Shanghai'),stamp('2026-11-15T02:00:00Z'));
 });
+test('一次性提醒用好友时区解析空格、T 和可选秒数',()=>{
+  for(const sep of [' ','T'])for(const suffix of ['',':37']){
+    assert.equal(J.schedule({type:'once',at:'2026-11-29'+sep+'11:30'+suffix},{},'Asia/Shanghai').at,
+      stamp('2026-11-29T03:30'+(suffix||':00')+'Z'));
+  }
+  assert.throws(()=>J.schedule({type:'once',at:'2026-11-29 11:30:60'},{},'Asia/Shanghai'));
+});
 test('一次性提醒持久保存、到期只领取一次、完成后不再触发',()=>{
   const s=state(),now=stamp('2026-11-15T01:00:00Z'),job=J.add(s,'r',once(now+1000),now),restored=JSON.parse(JSON.stringify(s));
   assert.equal(J.due(restored,now).length,0);assert.equal(J.due(restored,now+1000)[0].id,job.id);assert.equal(J.due(restored,now+1000).length,0);J.finish(restored,job.id,{now:now+2000});assert.equal(J.list(restored,'r').length,0);assert.equal(J.due(restored,now+3000).length,0);

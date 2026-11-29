@@ -8,9 +8,10 @@ const output=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-notification-service-'))
 fs.mkdirSync(classes);
 const stubs={
  'android/app/Service.java':`package android.app; public class Service {
- public static final int START_NOT_STICKY=2,STOP_FOREGROUND_REMOVE=1; public volatile int stops,foregroundStarts; public volatile int stoppedId=-1;
+ public static final int START_NOT_STICKY=2,STOP_FOREGROUND_REMOVE=1; public volatile int stops,foregroundStarts; public volatile int stoppedId=-1,foregroundType;public RuntimeException foregroundError;
+ public void onCreate(){} public <T>T getSystemService(Class<T> type){return type.cast(android.net.ConnectivityManager.instance);}
  public int onStartCommand(android.content.Intent intent,int flags,int startId){return START_NOT_STICKY;}
- public void startForeground(int id,Notification value){foregroundStarts++;} public void startForeground(int id,Notification value,int type){foregroundStarts++;}
+ public void startForeground(int id,Notification value){if(foregroundError!=null)throw foregroundError;foregroundStarts++;} public void startForeground(int id,Notification value,int type){if(foregroundError!=null)throw foregroundError;foregroundStarts++;foregroundType=type;}
  public void stopForeground(int mode){} public void stopSelf(){stops++;} public boolean stopSelfResult(int id){stoppedId=id;stops++;return true;}
  public void onTimeout(int startId,int type){} public void onDestroy(){} public android.os.IBinder onBind(android.content.Intent intent){return null;} }`,
  'android/app/Notification.java':`package android.app; public class Notification { public static final int PRIORITY_LOW=-1;
@@ -20,9 +21,21 @@ const stubs={
  public Builder setOngoing(boolean v){return this;} public Builder setShowWhen(boolean v){return this;} public Builder addAction(Action v){return this;} public Notification build(){return new Notification();} }
  public static class Action { public static class Builder { public Builder(Object icon,String title,PendingIntent action){} public Action build(){return new Action();} } } }`,
  'android/app/PendingIntent.java':'package android.app; public class PendingIntent { public static final int FLAG_UPDATE_CURRENT=1,FLAG_IMMUTABLE=2; public static PendingIntent getService(Object context,int id,android.content.Intent intent,int flags){return new PendingIntent();} }',
- 'android/content/Intent.java':'package android.content; public class Intent { private String action; public Intent(){} public Intent(Object source,Class<?> target){} public Intent setAction(String value){action=value;return this;} public String getAction(){return action;} }',
- 'android/content/pm/ServiceInfo.java':'package android.content.pm; public class ServiceInfo { public static final int FOREGROUND_SERVICE_TYPE_DATA_SYNC=1; }',
- 'android/os/Build.java':'package android.os; public class Build { public static class VERSION { public static final int SDK_INT=35; } }',
+ 'android/app/job/JobParameters.java':'package android.app.job;public class JobParameters {private final int id;public JobParameters(int value){id=value;}public int getJobId(){return id;}}',
+ 'android/app/job/JobService.java':'package android.app.job;public class JobService extends android.app.Service {public int finishes;public boolean lastRetry;public final java.util.List<Integer> finishedIds=new java.util.ArrayList<>();public boolean onStartJob(JobParameters value){return false;}public boolean onStopJob(JobParameters value){return false;}public void jobFinished(JobParameters value,boolean retry){finishes++;lastRetry=retry;finishedIds.add(value.getJobId());}}',
+ 'android/content/Intent.java':'package android.content; public class Intent { private String action;private final java.util.Map<String,Boolean> extras=new java.util.HashMap<>();public Intent putExtra(String key,boolean value){extras.put(key,value);return this;}public boolean getBooleanExtra(String key,boolean fallback){return extras.getOrDefault(key,fallback);} public Intent(){} public Intent(Object source,Class<?> target){} public Intent setAction(String value){action=value;return this;} public String getAction(){return action;} }',
+ 'android/content/pm/ServiceInfo.java':'package android.content.pm; public class ServiceInfo { public static final int FOREGROUND_SERVICE_TYPE_DATA_SYNC=1,FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING=512; }',
+ 'android/os/Build.java':'package android.os; public class Build { public static class VERSION { public static int SDK_INT=35; } }',
+ 'android/net/Network.java':'package android.net; public class Network {}',
+ 'android/net/NetworkCapabilities.java':'package android.net; public class NetworkCapabilities {public static final int NET_CAPABILITY_INTERNET=12;}',
+ 'android/net/NetworkRequest.java':'package android.net; public class NetworkRequest {public static class Builder {public Builder addCapability(int value){return this;}public NetworkRequest build(){return new NetworkRequest();}}}',
+ 'android/net/ConnectivityManager.java':`package android.net; public class ConnectivityManager {
+ public static final ConnectivityManager instance=new ConnectivityManager();public final java.util.List<NetworkCallback> callbacks=new java.util.concurrent.CopyOnWriteArrayList<>();public int defaults,requests,unregisters;public RuntimeException registerError,unregisterError;
+ public static class NetworkCallback {public void onAvailable(Network value){}public void onLost(Network value){}}
+ public void registerDefaultNetworkCallback(NetworkCallback callback){defaults++;if(registerError!=null)throw registerError;callbacks.add(callback);}public void registerNetworkCallback(NetworkRequest request,NetworkCallback callback){requests++;if(registerError!=null)throw registerError;callbacks.add(callback);}
+ public void unregisterNetworkCallback(NetworkCallback callback){unregisters++;if(unregisterError!=null)throw unregisterError;callbacks.remove(callback);}public void available(Network value){for(NetworkCallback callback:callbacks)callback.onAvailable(value);}public void lost(Network value){for(NetworkCallback callback:callbacks)callback.onLost(value);}
+ public void reset(){callbacks.clear();defaults=requests=unregisters=0;registerError=unregisterError=null;}}
+ `,
  'android/os/IBinder.java':'package android.os; public interface IBinder {}',
  'android/os/Looper.java':'package android.os; public class Looper { public static Looper getMainLooper(){return new Looper();} }',
  'android/os/Handler.java':`package android.os; public class Handler { private static final java.util.Queue<Runnable> pending=new java.util.concurrent.ConcurrentLinkedQueue<>();
@@ -34,23 +47,27 @@ const stubs={
 import java.net.*;import java.io.*;import java.util.*;import java.util.concurrent.*;import java.util.concurrent.atomic.*;
 final class PhoneNotifications {
  static final Object STATE_LOCK=new Object(); static final int CONNECTION_ID=1; static final String CONNECTION_CHANNEL="test";
- static volatile boolean enabled=true; static volatile long generation=1; static volatile String origin="http://203.0.113.23:18766",cookie="login-a",status="";
- static final AtomicInteger syncs=new AtomicInteger(),disables=new AtomicInteger(),connections=new AtomicInteger(),open=new AtomicInteger(),maxOpen=new AtomicInteger();
+ static volatile boolean enabled=true,fcm,pending,healthy; static volatile long generation=1; static volatile String origin="http://203.0.113.23:18766",cookie="pipi_session="+"a".repeat(64),status="";
+ static final int RECONNECT_JOB_ID=2003;static final String FOREGROUND_START="pipi.foreground-start";
+ static final AtomicInteger syncs=new AtomicInteger(),disables=new AtomicInteger(),connections=new AtomicInteger(),open=new AtomicInteger(),maxOpen=new AtomicInteger(),reconnectJobs=new AtomicInteger(),resumes=new AtomicInteger();
  static final List<Long> synced=new CopyOnWriteArrayList<>(); static volatile CountDownLatch closing,closeGate;
  interface RunningCheck { boolean isRunning(); } interface Sync { long run(long generation,RunningCheck check) throws IOException; }
  static volatile Sync synchronization=(generation,check)->42;
  static class Settings { long getLong(String key,long fallback){return generation;} } static Settings prefs(Object context){return new Settings();}
  static boolean isEnabled(Object context){return enabled;} static String origin(Object context){return origin;} static String cookie(String server){return cookie;}
- static boolean active(Object context,String server,long version){return enabled&&server.equals(origin)&&version==generation;}
+ static boolean active(Object context,String server,long version){return enabled&&!fcm&&server.equals(origin)&&version==generation;}
  static void channels(Object context){} static android.app.PendingIntent openApp(Object context,String role){return new android.app.PendingIntent();}
  static android.app.Notification.Builder builder(Object context,String channel){return new android.app.Notification.Builder();}
  static void rememberPreference(Object context,boolean value){}
  static void authenticationExpired(Object context,String server,long version,String sentCookie,String text){if(active(context,server,version)&&java.util.Objects.equals(cookie,sentCookie))disable(context,text);}
  static void saveSessionCookie(Object context,HttpURLConnection connection,String server,String sentCookie,long version){}
- static void connectionStatus(Object context,String text){status=text;} static void disable(Object context,String text){disables.incrementAndGet();enabled=false;generation++;status=text;}
+ static void connectionStatus(Object context,String text){status=text;} static void disable(Object context,String text){disables.incrementAndGet();enabled=false;generation++;status=text;reconnectJobs.set(0);}
+ static boolean foregroundFeedHealthy(String origin){return healthy;}static void cancelReconnect(Object context){reconnectJobs.set(0);}static void scheduleReconnect(Object context,int seconds){if(enabled)reconnectJobs.set(1);}
+ static boolean realtimeStartPending(){return pending;}static void realtimeStarted(android.content.Intent intent){if(intent!=null&&intent.getBooleanExtra(FOREGROUND_START,false))pending=false;}static boolean realtimeWanted(Object context){return enabled&&!fcm&&!healthy;}
+ static void resumeFromJob(Object context,String server,long version,String sentCookie){if(active(context,server,version)&&cookie.equals(sentCookie))resumes.incrementAndGet();}
  static class AuthenticationExpired extends IOException {}
  static long sync(Object context,String server,long version,RunningCheck check) throws IOException,org.json.JSONException {syncs.incrementAndGet();synced.add(version);return synchronization.run(version,check);}
- static HttpURLConnection connect(String server,String path,String cookie,String type) throws IOException {connections.incrementAndGet();return new StreamConnection();}
+ static HttpURLConnection connect(String server,String path,String cookie,String type) throws IOException {if(!path.equals("/api/events?heartbeat=45"))throw new AssertionError("background heartbeat must be 45 seconds");connections.incrementAndGet();return new StreamConnection();}
  static void await(CountDownLatch gate){if(gate==null)return;boolean interrupted=false;for(;;){try{gate.await();break;}catch(InterruptedException e){interrupted=true;}}if(interrupted)Thread.currentThread().interrupt();}
  static final class StreamConnection extends HttpURLConnection {
   boolean started,closed; StreamConnection() throws MalformedURLException {super(new URL(origin+"/api/events"));}
@@ -59,11 +76,14 @@ final class PhoneNotifications {
   public void disconnect(){CountDownLatch entered=closing,gate=closeGate;if(entered!=null)entered.countDown();await(gate);synchronized(this){if(!closed){closed=true;if(started)open.decrementAndGet();notifyAll();}}}
   public void connect(){} public boolean usingProxy(){return false;}
  }
- static void reset(){enabled=true;generation=1;origin="http://203.0.113.23:18766";cookie="login-a";status="";syncs.set(0);disables.set(0);connections.set(0);open.set(0);maxOpen.set(0);synced.clear();closing=null;closeGate=null;synchronization=(generation,check)->42;}
+ static void reset(){enabled=true;fcm=false;pending=false;healthy=false;generation=1;origin="http://203.0.113.23:18766";cookie="pipi_session="+"a".repeat(64);status="";syncs.set(0);disables.set(0);connections.set(0);open.set(0);maxOpen.set(0);reconnectJobs.set(0);resumes.set(0);synced.clear();closing=null;closeGate=null;synchronization=(generation,check)->42;android.os.Build.VERSION.SDK_INT=35;android.net.ConnectivityManager.instance.reset();}
 }`
 };
+stubs['android/util/Log.java']='package android.util;public class Log {public static int w(String tag,String text,Throwable error){return 0;}}';
+stubs['com/pipiphone/app/FcmTransport.java']='package com.pipiphone.app;final class FcmTransport {static boolean active(Object context){return PhoneNotifications.fcm;}}';
 for(const [name,source] of Object.entries(stubs)){const file=path.join(output,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,source);}
 const production=process.env.PIPI_ANDROID_SERVICE_SOURCE||path.resolve(__dirname,'../android/app/src/main/java/com/pipiphone/app/PhoneNotificationsService.java');
-execFileSync(path.join(jdk,'bin','javac'),['-encoding','UTF-8','-cp',path.resolve(jar),'-d',classes,...Object.keys(stubs).map(name=>path.join(output,name)),production,path.resolve(__dirname,'../android/tests/PhoneNotificationsServiceTest.java')],{stdio:'inherit'});
+execFileSync(path.join(jdk,'bin','javac'),['-encoding','UTF-8','-cp',path.resolve(jar),'-d',classes,...Object.keys(stubs).map(name=>path.join(output,name)),production,path.resolve(__dirname,'../android/app/src/main/java/com/pipiphone/app/CompatNotificationBinding.java'),path.resolve(__dirname,'../android/app/src/main/java/com/pipiphone/app/PhoneNotificationsJobService.java'),path.resolve(__dirname,'../android/tests/PhoneNotificationsServiceTest.java'),path.resolve(__dirname,'../android/tests/PhoneNotificationsJobServiceTest.java')],{stdio:'inherit'});
 process.stdout.write(execFileSync(path.join(jdk,'bin','java'),['-cp',classes+path.delimiter+path.resolve(jar),'com.pipiphone.app.PhoneNotificationsServiceTest'],{encoding:'utf8'}));
+process.stdout.write(execFileSync(path.join(jdk,'bin','java'),['-cp',classes+path.delimiter+path.resolve(jar),'com.pipiphone.app.PhoneNotificationsJobServiceTest'],{encoding:'utf8'}));
 console.log('Isolated service compilation: '+output);

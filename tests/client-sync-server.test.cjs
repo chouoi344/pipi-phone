@@ -2,7 +2,8 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),net=require('node:net'),http=require('node:http'),{randomUUID}=require('node:crypto');
 const {createApp}=require('../server.cjs'),S=require('../lib/state.cjs'),Registry=require('../lib/engine/registry.cjs'),Sync=require('../lib/client-sync.cjs');
-const output=path.resolve(__dirname,'../outputs/integrated-optimization/batch-b/server');
+const restoreWhenIdle=require('./fixtures/restore-when-idle.cjs');
+const output=fs.mkdtempSync(path.join(process.env.PIPI_TEST_OUTPUT_ROOT||require('node:os').tmpdir(),'pipi-sync-server-'));
 const connect=net.Socket.prototype.connect;
 net.Socket.prototype.connect=function(...args){let value=args[0];if(Array.isArray(value))value=value[0];if(typeof value==='number')value={port:value,host:typeof args[1]==='string'?args[1]:'localhost'};if(value&&typeof value==='object'&&value.port!==undefined)assert.ok(['127.0.0.1','localhost','::1','::ffff:127.0.0.1'].includes(String(value.host||value.hostname||'localhost')),'Sync tests only allow loopback');return connect.apply(this,args);};
 test.after(()=>{net.Socket.prototype.connect=connect;});
@@ -21,12 +22,18 @@ async function fixture(t,extra={}){
   let closed=false;const close=async()=>{if(!closed){closed=true;await app.close();}};t.after(close);await app.listen();const origin='http://127.0.0.1:'+app.server.address().port;let cookie='',csrf='';
   function request(route,body,headers={},anonymous=false){return new Promise((resolve,reject)=>{const payload=body===undefined?undefined:Buffer.isBuffer(body)?body:Buffer.from(JSON.stringify(body)),req=http.request(origin+route,{method:payload?'POST':'GET',headers:{Connection:'close',...(!anonymous?{Cookie:cookie}:{}),...(payload?{Origin:origin,'Content-Type':'application/json','Content-Length':payload.length,'X-CSRF-Token':csrf}:{}),...headers}},response=>{const chunks=[];response.on('data',chunk=>chunks.push(chunk));response.once('error',reject);response.once('end',()=>{try{const bytes=Buffer.concat(chunks),value=String(response.headers['content-type']).includes('application/json')?JSON.parse(bytes):bytes;if(response.headers['set-cookie'])cookie=response.headers['set-cookie'][0].split(';')[0];if(value.csrfToken)csrf=value.csrfToken;resolve({status:response.statusCode,value});}catch(error){reject(error);}});});req.once('error',reject);req.end(payload);});}
   const password='Synthetic-sync-only-2026!';const status=await request('/api/status');assert.equal((await request(status.value.setupRequired?'/api/setup':'/api/login',{password})).status,200);
-  const raw=()=>JSON.parse(app.db.prepare('SELECT json FROM app WHERE id=1').get().json);
+  const raw=()=>require('../lib/message-store.cjs').readState(app.db);
   return {app,close,origin,request,dataDir,seeded,raw,action:(type,payload,headers)=>request('/api/action',{type,payload},headers),sync:cursor=>request('/api/sync'+(cursor?'?cursor='+encodeURIComponent(cursor):''))};
 }
 test('sync bootstrap is authenticated, advertises capabilities and contains only role heads with normal redaction',async t=>{
   const f=await fixture(t);assert.equal((await f.request('/api/sync',undefined,{},true)).status,401);
   const status=(await f.request('/api/status')).value,manifest=(await f.request('/api/android-shell-manifest')).value;
+  const startup={'X-Pipi-For-Session':status.appSessionScope,'X-Pipi-Message-Coverage':'pages'};
+  assert.equal(status.scopedStartupSync,true);
+  assert.equal((await f.request('/api/sync',undefined,startup,true)).status,401);
+  const changed=await f.request('/api/sync',undefined,{...startup,'X-Pipi-For-Session':'another-session'});
+  assert.equal(changed.status,409);assert.equal(changed.value.code,'SESSION_CHANGED');assert.equal(changed.value.state,undefined);
+  assert.equal((await f.request('/api/sync',undefined,startup)).value.messageCount,13);
   assert.deepEqual(status.clientProtocol,{name:'pipi-phone',version:1,features:['state-v1','chat-progress-v1','sync-v1','messages-v1','messages-global-search-v1']});assert.deepEqual(manifest.clientProtocol,status.clientProtocol);
   const response=await f.sync();assert.equal(response.status,200);const value=response.value;assert.equal(value.mode,'reset');assert.equal(value.schema,1);assert.equal(value.messageCoverage,'heads');assert.equal(value.state.messages.length,2);
   assert.deepEqual(value.state.messages.map(m=>m.id),f.raw().messages.filter((m,i,all)=>all.findLastIndex(x=>x.roleId===m.roleId)===i).map(m=>m.id));
@@ -107,7 +114,7 @@ test('bounded history resets expired cursors, failed/CSRF writes do not advance 
 test('successful JSON restore rotates epoch and exposes no old deleted records',async t=>{
   const f=await fixture(t),backup=await f.request('/api/backup');assert.equal(backup.status,200);
   await f.action('message.pat',{roleId:f.raw().roles[0].id,target:'contact'});await f.action('profile.save',{name:'after backup'});const before=(await f.sync()).value,extra=f.raw().messages.at(-1).id;
-  const restored=await f.request('/api/restore',{confirm:true,backup:backup.value});assert.equal(restored.status,200,JSON.stringify(restored.value));
+  const restored=await restoreWhenIdle(()=>f.request('/api/restore',{confirm:true,backup:backup.value}));assert.equal(restored.status,200,JSON.stringify(restored.value));
   const reset=(await f.sync(before.cursor)).value;assert.equal(reset.mode,'reset');assert.equal(reset.reason,'epoch');assert.notEqual(reset.epoch,before.epoch);assert.ok(!reset.state.messages.some(m=>m.id===extra));assert.equal(reset.state.profile.name,backup.value.state.profile.name);
 });
 test('delta applied to a complete state converges with the legacy state through append, recall, delete, clear and role deletion',async t=>{
@@ -135,10 +142,24 @@ test('successful streaming TAR restore also rotates the epoch',async t=>{
   const f=await fixture(t),prepared=await f.request('/api/backup/prepare',{includeKeys:false,includeMedia:true});assert.equal(prepared.status,200);
   const archive=await f.request('/api/backup/download?token='+prepared.value.token);assert.equal(archive.status,200);assert.ok(Buffer.isBuffer(archive.value));
   await f.action('profile.save',{name:'after TAR backup'});const before=(await f.sync()).value;
-  const restored=await f.request('/api/restore/tar',archive.value,{'Content-Type':'application/x-tar'});assert.equal(restored.status,200,JSON.stringify(restored.value));const reset=(await f.sync(before.cursor)).value;assert.equal(reset.mode,'reset');assert.equal(reset.reason,'epoch');assert.notEqual(reset.epoch,before.epoch);
+  const restored=await restoreWhenIdle(()=>f.request('/api/restore/tar',archive.value,{'Content-Type':'application/x-tar'}));
+  assert.equal(restored.status,200,JSON.stringify(restored.value));const reset=(await f.sync(before.cursor)).value;assert.equal(reset.mode,'reset');assert.equal(reset.reason,'epoch');assert.notEqual(reset.epoch,before.epoch);
 });
 test('journal descriptor buffer bytes and entry count remain bounded without storing message bodies',()=>{
   const maxBytes=1024,journal=Sync.createJournal({maxBytes,maxEntries:8}),state={revision:0,messages:Array.from({length:10},()=>({id:randomUUID(),content:'SYNTHETIC_BODY_'.repeat(1000)})),profile:{name:'A'}},cursor=journal.describe(undefined,0).cursor;
   for(let i=0;i<100;i++){const before=journal.capture(state);state.messages.forEach(message=>{message.content+='.';});state.revision++;journal.commit(before,state);const stats=journal.stats();assert.ok(stats.descriptorBytes<=maxBytes);assert.ok(stats.entries<=8);assert.ok(stats.descriptorBytes<Buffer.byteLength(JSON.stringify(state.messages))/100);}
   assert.equal(journal.describe(cursor,state.revision).reason,'expired');fs.writeFileSync(path.join(output,'journal-bound.json'),JSON.stringify({configuredDefault:Sync.createJournal().stats(),stress:journal.stats(),messageBodyBytes:Buffer.byteLength(JSON.stringify(state.messages)),note:'Bound applies to retained Buffer descriptor content plus at most 256 small entry wrappers; per-request parsed state, hashes, SQLite and process RSS are separate.'},null,2));
+});
+
+test('external same-revision commits reset old sync cursors while uncommitted or rolled-back changes stay hidden',async t=>{
+  const f=await fixture(t),{DatabaseSync}=require('node:sqlite'),MessageStore=require('../lib/message-store.cjs');
+  const other=new DatabaseSync(path.join(f.dataDir,'pipi.sqlite'));t.after(()=>other.close());const store=MessageStore.create({db:other}),before=(await f.sync()).value;
+  const next=MessageStore.readState(other),head=next.messages.at(-1);head.content='external same-revision content';
+  other.exec('BEGIN IMMEDIATE');store.replace(next);
+  const during=(await f.sync(before.cursor)).value;assert.equal(during.mode,'delta');assert.deepEqual(during.changes,{upsertMessages:[],deleteMessageIds:[],replace:{}});
+  other.exec('ROLLBACK');const rolledBack=(await f.sync(before.cursor)).value;assert.equal(rolledBack.epoch,before.epoch);assert.deepEqual(rolledBack.changes,{upsertMessages:[],deleteMessageIds:[],replace:{}});
+  other.exec('BEGIN IMMEDIATE');store.replace(next);other.exec('COMMIT');
+  const reset=(await f.sync(before.cursor)).value;assert.equal(reset.mode,'reset');assert.equal(reset.reason,'epoch');assert.equal(reset.revision,before.revision);assert.notEqual(reset.epoch,before.epoch);assert.equal(reset.state.messages.find(message=>message.id===head.id).content,head.content);
+  const found=(await f.request('/api/messages/search?roleId='+head.roleId+'&q=external%20same-revision')).value;assert.deepEqual(found.messages.map(message=>message.id),[head.id]);
+  assert.equal((await f.request('/api/state')).value.messages.find(message=>message.id===head.id).content,head.content);
 });

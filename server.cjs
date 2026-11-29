@@ -7,6 +7,7 @@ const {
   DatabaseSync
 } =require('node:sqlite');
 const S=require('./lib/state.cjs'),AI=require('./lib/providers.cjs'),Media=require('./lib/media-store.cjs');
+const MediaThumbnails=require('./lib/media-thumbnails.cjs');
 const Models=require('./lib/engine/models.cjs'),Registry=require('./lib/engine/registry.cjs'),Jobs=require('./lib/engine/scheduler.cjs'),Time=require('./lib/engine/time.cjs'),Runtime=require('./lib/engine/runtime.cjs');
 const Stickers=require('./lib/engine/stickers.cjs');
 const ModelImages=require('./lib/engine/model-images.cjs');
@@ -17,6 +18,7 @@ const {createAndroidUpdateService}=require('./lib/android-updates.cjs');
 const JsonResponse=require('./lib/json-response.cjs');
 const RequestLimits=require('./lib/request-limits.cjs');
 const ClientSync=require('./lib/client-sync.cjs');
+const MessageStore=require('./lib/message-store.cjs');
 const AndroidAssets=require('./lib/android-assets.cjs');
 const Waterdrop=require('./lib/waterdrop-activation.cjs');
 const scrypt=promisify(crypto.scrypt),VERSION=require('./package.json').version;
@@ -26,8 +28,7 @@ const MAX_BACKUP_BYTES=88*1024*1024;
 const zlib=require('node:zlib');
 const compressibleStatic=new Set(['.html','.js','.css','.svg','.webmanifest']);
 const brotliAsync=promisify(zlib.brotliCompress),gzipAsync=promisify(zlib.gzip);
-// Static files never change while running, so spend more CPU once (quality 9) and serve the cached bytes afterwards.
-const staticCompress=(bytes,encoding)=>encoding==='br'?brotliAsync(bytes,{params:{[zlib.constants.BROTLI_PARAM_QUALITY]:9,[zlib.constants.BROTLI_PARAM_SIZE_HINT]:bytes.length}}):gzipAsync(bytes,{level:9});
+const staticCompress=(bytes,encoding)=>encoding==='br'?brotliAsync(bytes,{params:{[zlib.constants.BROTLI_PARAM_QUALITY]:4,[zlib.constants.BROTLI_PARAM_SIZE_HINT]:bytes.length}}):gzipAsync(bytes,{level:6});
 // Actions listed here only change metadata. New actions compare message contents by default.
 const metadataActions=new Set([
   'profile.save','settings.save','status.save','status.end','emoji.use',
@@ -70,6 +71,8 @@ function createApp(options={}){
   });
   const androidUpdates=createAndroidUpdateService(options.androidUpdates);
   let publicRelease;
+  const compressedFiles=new Map(),compressionInFlight=new Map();
+  let compressedFileBytes=0;
   const updateMaintenance=()=>updateDir
     ? updates.status().then(status=>UPDATE_MAINTENANCE_PHASES.has(status.job?.phase),()=>false)
     : false;
@@ -85,7 +88,7 @@ function createApp(options={}){
     recursive:true,mode:0o700
   });
   const db=new DatabaseSync(path.join(dataDir,'pipi.sqlite'));
-  db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS app (id INTEGER PRIMARY KEY CHECK(id=1), json TEXT NOT NULL); CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY,csrf TEXT NOT NULL,expires INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, roleId TEXT NOT NULL, signature TEXT NOT NULL, messageId TEXT NOT NULL);');
+  db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA temp_store=MEMORY; PRAGMA cache_size=-16384; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS app (id INTEGER PRIMARY KEY CHECK(id=1), json TEXT NOT NULL); CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY,csrf TEXT NOT NULL,expires INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, roleId TEXT NOT NULL, signature TEXT NOT NULL, messageId TEXT NOT NULL);');
   const getMeta=k=>db.prepare('SELECT value FROM meta WHERE key=?').get(k)?.value;
   const setMeta=(k,v)=>db.prepare('INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(k,v);
   db.prepare('INSERT OR IGNORE INTO meta(key,value) VALUES(?,?)').run('installationId',crypto.randomUUID());
@@ -106,6 +109,16 @@ function createApp(options={}){
   const probe=options.storageProbe;
   const tick=()=>probe?performance.now():0;
   const note=(name,start,kind)=>{if(probe)probe(name,performance.now()-start,kind);};
+  const oldMessages=db.prepare("SELECT json_array_length(json,'$.messages') AS n,instr(json,'data:image/') OR instr(json,'data:audio/') AS inlineMedia FROM app WHERE id=1").get();
+  if(oldMessages.n>=1000&&!oldMessages.inlineMedia){
+    const started=performance.now(),child=require('node:child_process').spawnSync(process.execPath,[path.join(__dirname,'scripts','migrate-messages.cjs'),dataDir],{encoding:'utf8',windowsHide:true,maxBuffer:1024*1024});
+    if(child.error){db.close();throw child.error;}
+    if(child.status!==0){db.close();throw new Error('消息存储迁移失败：'+(child.stderr||'子进程退出 '+child.status));}
+    const result=JSON.parse(child.stdout);
+    if(result.migrated)probe?.('messages.migrate',result.milliseconds);
+    probe?.('messages.migrate.total',performance.now()-started);
+  }
+  const messageStore=MessageStore.create({db});
   const parse=(json,beforeDefaults)=>{
     const started=tick(),state=JSON.parse(json);
     note('parse',started);
@@ -140,23 +153,143 @@ function createApp(options={}){
     const start=tick(),json=db.prepare('SELECT json FROM app WHERE id=1').get().json;
     note('select',start);return json;
   };
-  const read=()=>{
-    const start=tick(),state=parse(storedJson());
-    note('read.total',start);return state;
+  const storageStamp=db.prepare('SELECT total_changes() AS local,data_version AS external FROM pragma_data_version');
+  let cachedState,cachedStamp,cachedMessages,cacheExpires=0;
+  const getRevision=()=>{const stamp=storageStamp.get();return stamp.local+':'+stamp.external;};
+  const messageMembership=db.prepare('SELECT 1 FROM messages WHERE role_id=? AND lower(id)=?');
+  const imageReferences=db.prepare(`SELECT json FROM messages
+    WHERE role_id=? AND coalesce(nullif(json_extract(json,'$.image'),''),
+      CASE WHEN type='image' THEN json_extract(json,'$.content') ELSE json_extract(json,'$.meta.image') END)
+      IN (SELECT value FROM json_each(?)) ORDER BY seq`);
+  function withMessageIds(state){
+    if(messageStore.normalized())Object.defineProperty(state,Symbol.for('pipi.imageReferences'),{configurable:true,value:(roleId,images)=>
+      imageReferences.iterate(roleId,JSON.stringify(images)).map(row=>JSON.parse(row.json)).toArray()});
+    if(messageStore.normalized())Object.defineProperty(state,Symbol.for('pipi.messageIds'),{configurable:true,value:roleId=>{
+      const extra=new Set(state.messages.filter(message=>message.roleId===roleId).map(message=>message.id.toLowerCase()));
+      return {add(id){extra.add(id);return this;},has:id=>extra.has(id)||Boolean(messageMembership.get(roleId,id)),[Symbol.iterator]:()=>extra.values()};
+    }});
+    return state;
+  }
+  function isolated(state,messages=[]){
+    const copy=structuredClone(MessageStore.metadata(state));copy.messages=messages;
+    Object.defineProperty(copy,Symbol.for('pipi.mediaDir'),{value:dataDir});
+    if(options.lifePreview)Object.defineProperty(copy,Symbol.for('pipi.lifePreview'),{value:true});
+    return copy;
+  }
+  function cache(state,stamp=storageStamp.get(),messages=messageStore.peekMessages()){
+    cachedState=parse(JSON.stringify(MessageStore.metadata(state)));cachedMessages=messages;cachedStamp=stamp;cacheExpires=cachedState.profile.status?.expiresAt??Infinity;
+  }
+  const read=(includeMessages=true)=>{
+    const start=tick(),stamp=storageStamp.get();
+    if(db.isTransaction){
+      const state=parse(db.prepare("SELECT json_set(json,'$.messages',json('[]')) AS json FROM app WHERE id=1").get().json);let messages;
+      state.messages=includeMessages?(messageStore.normalized()?Object.freeze(db.prepare('SELECT json FROM messages ORDER BY seq').iterate().map(row=>MessageStore.freeze(JSON.parse(row.json))).toArray()):Object.freeze(MessageStore.readState(db).messages.map(MessageStore.freeze))):[];
+      note('read.total',start);return withMessageIds(state);
+    }
+    if(!cachedState||stamp.local!==cachedStamp.local||stamp.external!==cachedStamp.external||Date.now()>=cacheExpires){
+      messageStore.invalidate();const state=parse(db.prepare("SELECT json_set(json,'$.messages',json('[]')) AS json FROM app WHERE id=1").get().json);cache(state,stamp);
+    }
+    if(includeMessages&&!cachedMessages){
+      db.exec('BEGIN');
+      try{
+        const snapshotStamp=storageStamp.get(),state=parse(db.prepare("SELECT json_set(json,'$.messages',json('[]')) AS json FROM app WHERE id=1").get().json);
+        if(snapshotStamp.local!==cachedStamp.local||snapshotStamp.external!==cachedStamp.external)messageStore.invalidate();
+        const messages=messageStore.messages();db.exec('COMMIT');cache(state,snapshotStamp,messages);
+      }catch(error){db.exec('ROLLBACK');throw error;}
+    }
+    const state=isolated(cachedState,includeMessages?cachedMessages:[]);note('read.total',start);return withMessageIds(state);
   };
-  const syncJournal=ClientSync.createJournal({revision:read().revision,...options.clientSync});
-  const clientSync=ClientSync.createReader({db,parse,state:S,journal:syncJournal});
+  const readMeta=()=>read(false);
+  const chatSnapshots=new Map();let chatSnapshotStamp;
+  function roleSnapshot(roleId,select){
+    const own=!db.isTransaction;if(own)db.exec('BEGIN');
+    try{
+      const state=readMeta();S.role(state,roleId);state.messages=Object.freeze(select(state).map(MessageStore.freeze));
+      if(own)db.exec('COMMIT');return state;
+    }catch(error){if(own)db.exec('ROLLBACK');throw error;}
+  }
+  function readRoleState(roleId){
+    if(!messageStore.normalized()){const state=read();state.messages=Object.freeze(state.messages.filter(message=>message.roleId===roleId));return state;}
+    return roleSnapshot(roleId,()=>db.prepare('SELECT json FROM messages WHERE role_id=? ORDER BY seq').iterate(roleId).map(row=>JSON.parse(row.json)).toArray());
+  }
+  db.function('pipi_memory_nonempty',{deterministic:true},(type,content,transcript)=>(type==='voice'?(transcript||content||''):(content||'')).trim()?1:0);
+  function readMemoryContext(roleId){
+    return roleSnapshot(roleId,meta=>{
+      const lastAt=meta.engine.data.memory?.lastExtractedAt?.[roleId],lastCount=meta.engine.data.memory?.lastExtracted?.[roleId]||0;
+      const eligible="role_id=? AND status='sent' AND type IN ('text','voice') AND sender IN ('user','assistant') AND pipi_memory_nonempty(type,json_extract(json,'$.content'),json_extract(json,'$.meta.transcript'))";
+      const stats=db.prepare(`SELECT count(*) AS count,coalesce(sum(created_at>?),0) AS afterCount,max(created_at) AS maxCreatedAt FROM messages WHERE ${eligible}`).get(Number.isFinite(lastAt)?lastAt:0,roleId);
+      Object.defineProperty(meta,Symbol.for('pipi.memoryStats'),{value:{count:stats.count,fresh:Number.isFinite(lastAt)?stats.afterCount:stats.count-lastCount,maxCreatedAt:Math.max(lastAt||0,stats.maxCreatedAt||0)}});
+      return db.prepare(`SELECT json FROM messages WHERE ${eligible} ORDER BY seq DESC LIMIT 24`).all(roleId).reverse().map(row=>JSON.parse(row.json));
+    });
+  }
+  function readChatContext(roleId,targetId){
+    if(!messageStore.normalized())return readRoleState(roleId);
+    const transactional=db.isTransaction,stamp=getRevision(),key=roleId+'\n'+(targetId||'');
+    if(!transactional&&stamp!==chatSnapshotStamp){chatSnapshots.clear();chatSnapshotStamp=stamp;}
+    const previous=chatSnapshots.get(key);
+    if(!db.isTransaction&&previous?.stamp===stamp&&Date.now()<previous.expires)return withMessageIds(isolated(previous.state,previous.state.messages));
+    const state=roleSnapshot(roleId,meta=>{
+      const compression=Registry.values(meta,'compression'),history=meta.engine.data.execution?.history||{},toolIds=Object.keys(history).filter(id=>history[id].blocks.length),toolSet=new Set(toolIds),historyJson=JSON.stringify(toolIds);
+      const anchor=targetId?db.prepare('SELECT seq,json FROM messages WHERE id=? AND role_id=?').get(targetId,roleId):null;
+      if(targetId&&!anchor)S.fail('消息不存在',404,'NOT_FOUND');
+      const upper=anchor?.seq??Number.MAX_SAFE_INTEGER;
+      const eligible="(status='sent' OR sender='user' AND (status='pending' OR status='error' AND id IN (SELECT value FROM json_each(?))))";
+      const clauses=['role_id=?','seq<=?',eligible],params=[roleId,upper,historyJson];let marker;
+      const summary=compression.strategy==='summary'&&meta.engine.summaries[roleId];
+      if(summary){
+        const covered=summary.coveredMessageId&&db.prepare('SELECT seq,json,status,sender FROM messages WHERE id=? AND role_id=?').get(summary.coveredMessageId,roleId);
+        if(covered&&covered.seq<=upper&&(covered.status==='sent'||covered.sender==='user'&&(covered.status==='pending'||covered.status==='error'&&toolSet.has(summary.coveredMessageId)))){
+          marker=JSON.parse(covered.json);clauses.push('seq>?');params.push(covered.seq);
+        }else{clauses.push('created_at>?');params.push(summary.coveredUntil);}
+      }
+      let start=0;
+      if(compression.maxTurns!==-1){
+        let cursor=upper+1,newer,boundaries=0;
+        const events=db.prepare(`SELECT seq,id,sender FROM messages WHERE ${clauses.join(' AND ')} AND seq<? AND sender IN ('user','assistant') ORDER BY seq DESC LIMIT 256`);
+        outer:for(;;){
+          const rows=events.all(...params,cursor);if(!rows.length)break;
+          for(const row of rows){
+            if(newer?.sender==='user'&&(row.sender==='assistant'||toolSet.has(row.id))&&++boundaries===compression.maxTurns){start=newer.seq;break outer;}
+            newer=row;
+          }
+          cursor=rows.at(-1).seq;
+        }
+      }
+      const rows=db.prepare(`SELECT json FROM messages WHERE ${clauses.join(' AND ')} AND seq>=? ORDER BY seq`).iterate(...params,start).map(row=>JSON.parse(row.json)).toArray();
+      if(marker)rows.unshift(marker);
+      // records() resolves the target before filtering summarized or ineligible history.
+      if(anchor&&rows.at(-1)?.id!==targetId)rows.push(JSON.parse(anchor.json));
+      return rows;
+    });
+    if(!transactional){
+      for(const old of chatSnapshots.keys())if(old.startsWith(roleId+'\n'))chatSnapshots.delete(old);
+      chatSnapshots.set(key,{stamp,state,expires:state.profile.status?.expiresAt??Infinity});
+      if(chatSnapshots.size>16)chatSnapshots.delete(chatSnapshots.keys().next().value);
+    }
+    return withMessageIds(isolated(state,state.messages));
+  }
+  const getPendingMessages=roleId=>db.prepare("SELECT json FROM messages WHERE role_id=? AND sender='user' AND status='pending' ORDER BY seq").all(roleId).map(row=>MessageStore.freeze(JSON.parse(row.json)));
+  const getRoleMessage=(roleId,id)=>{const row=db.prepare('SELECT json FROM messages WHERE role_id=? AND id=?').get(roleId,id);return row?MessageStore.freeze(JSON.parse(row.json)):undefined;};
+  function getRecentRoleMessages(roleId){
+    if(!messageStore.normalized())return readRoleState(roleId).messages.slice(-30);
+    return db.prepare('SELECT json FROM messages WHERE role_id=? ORDER BY seq DESC LIMIT 30').all(roleId).reverse().map(row=>MessageStore.freeze(JSON.parse(row.json)));
+  }
+  const getLastMessage=roleId=>{const row=db.prepare('SELECT json FROM messages WHERE role_id=? ORDER BY seq DESC LIMIT 1').get(roleId);return row?MessageStore.freeze(JSON.parse(row.json)):undefined;};
+  const syncJournal=ClientSync.createJournal({revision:db.prepare("SELECT json_extract(json,'$.revision') AS revision FROM app WHERE id=1").get().revision,...options.clientSync});
+  let clientSync;
   function syncResponse(req,cursor){
     const sync=clientSync.view(cursor);
     if(req.headers['x-pipi-message-coverage']==='pages')sync.messageCount=clientSync.messageCount(sync.revision);
     return sync;
   }
   const stateResponse=(req,state,extra={})=>req.headers['x-pipi-state-mode']==='delta'?{...extra,sync:syncResponse(req,req.headers['x-pipi-sync-cursor'])}:{...extra,state:S.publicState(typeof state==='function'?state():state)};
-  const androidFcm=require('./lib/android-fcm.cjs').create({
+  const pushDispatcher=require('./lib/push-dispatcher.cjs').create({transports:{...options.pushTransports,fcm:require('./lib/android-fcm.cjs').create({
     credentialFile:process.env.PIPI_FCM_SERVICE_ACCOUNT_FILE,...options.fcm,getMeta,setMeta,getState:read,
+    getMessage:id=>messageStore.byId(id),
     sessionValid:hash=>Boolean(db.prepare('SELECT hash FROM sessions WHERE hash=? AND expires>?').get(hash,Date.now())),
     sessionScope:androidSessionScope
-  });
+  })}});
+  const androidFcm=pushDispatcher.get('fcm');
   const clients=new Set();let runtime,stickerQueue;
   const providerUrls=options.providerUrlAllowlist&&new Set(options.providerUrlAllowlist);
   function checkProviderUrls(state){
@@ -167,7 +300,7 @@ function createApp(options={}){
       if(url&&(!provider.builtin||provider.key)&&!providerUrls.has(url))S.fail('本地演示仅允许连接当前本机模拟服务',422,'PROVIDER_LOCAL_ONLY');
     }
   }
-  try{checkProviderUrls(read());}catch(error){db.close();throw error;}
+  try{if(providerUrls)checkProviderUrls(readMeta());}catch(error){db.close();throw error;}
   // The chat model a background reply would use, in the same order as Models.resolveChat but without its network capacity lookup.
   function chatModel(state,role){
     const ai=Models.migrate(state),ids=ai.assign.chat?[...new Set([ai.assign.chat,...(ai.assign.chatFallbacks||[])])].filter(Boolean):[undefined];
@@ -193,40 +326,51 @@ function createApp(options={}){
   function mutate(fn,{messages=true}={}){
     const started=tick();
     if(probe)probe('mutate.start',0);
-    let notificationSnapshot,syncBefore,appendKind;
+    let change,beforeFields,appendKind,fromRevision;
     const result=transaction(()=>{
-      const json=storedJson(),state=parse(json,stored=>{
-        const start=tick();syncBefore=syncJournal.capture(stored,{messages});note('journal.before',start);
-      });
+      const stamp=storageStamp.get();let before;
+      if(cachedState&&stamp.local===cachedStamp.local&&stamp.external===cachedStamp.external&&Date.now()<cacheExpires)before=isolated(cachedState,messages===false||typeof messages==='object'?[]:cachedMessages??messageStore.messages());
+      else{messageStore.invalidate();before=parse(db.prepare("SELECT json_set(json,'$.messages',json('[]')) AS json FROM app WHERE id=1").get().json);if(messages!==false&&typeof messages!=='object')before.messages=messageStore.messages();}
+      fromRevision=before.revision;
+      const draft=messageStore.draft(before,messages),state=draft.state;
+      Object.defineProperty(state,Symbol.for('pipi.messageCount'),{value:draft.count});
+      const stored=JSON.parse(db.prepare("SELECT json_set(json,'$.messages',json('[]')) AS json FROM app WHERE id=1").get().json);
+      beforeFields=new Map(Object.keys(stored).filter(key=>!['messages','revision'].includes(key)).map(key=>[key,JSON.stringify(stored[key])]));
       let start=tick();
-      S.limitBaseline(state,Buffer.byteLength(json));note('limit.baseline',start);
-      notificationSnapshot=androidFcm.snapshot(state);
-      start=tick();const previous=Media.mediaSnapshot(state);note('media.snapshot',start);
-      const count=probe&&state.messages.length;
+      S.limitBaseline(state,messageStore.size(state));note('limit.baseline',start);
+      Object.defineProperty(state,Symbol.for('pipi.limitBytes'),{value:()=>messageStore.size(state,messageStore.changes(draft))});
+      const scoped=messages===false?[]:draft.scoped;
+      start=tick();const previous=Media.mediaSnapshot({...MessageStore.metadata(state),messages:scoped});note('media.snapshot',start);
+      const count=probe&&messages!==false&&state.messages.length;
       start=tick();const value=fn(state);note('modify',start);
-      if(probe&&state.messages.length===count+1)appendKind=state.messages.at(-1).sender;
-      start=tick();Media.externalize(dataDir,state,{previous});note('media.externalize',start);
+      if(probe&&messages!==false&&state.messages.length===count+1)appendKind=state.messages.at(-1).sender;
+      change=messageStore.changes(draft);
+      start=tick();Media.externalize(dataDir,{...MessageStore.metadata(state),messages:change.upsert.map(row=>row.message)},{previous});note('media.externalize',start);
       checkProviderUrls(state);
+      change=messageStore.changes(draft);
       start=tick();S.limit(state);note('limit',start);
       state.revision++;
-      const write=db.prepare('UPDATE app SET json=? WHERE id=1');
-      start=tick();const serialized=JSON.stringify(state);note('serialize',start);
-      start=tick();write.run(serialized);note('write',start);
+      start=tick();messageStore.apply(change);note('write',start);
       return {
         state,value
       };
     });
-    const journalAt=tick();syncJournal.commit(syncBefore,result.state);note('journal.after',journalAt);
+    messageStore.accept(change);cache(result.state);
+    const fields=[...new Set([...beforeFields.keys(),...Object.keys(result.state)])].filter(key=>!['messages','revision'].includes(key)&&beforeFields.get(key)!==JSON.stringify(result.state[key]));
+    const journalAt=tick();syncJournal.commitChanges({fromRevision,revision:result.state.revision,upsert:change.upsert.map(row=>row.message.id),deleted:change.deleted,fields,reordered:change.reordered,removedFields:[...beforeFields.keys()].some(key=>!Object.hasOwn(result.state,key))});note('journal.after',journalAt);
     publish('revision',{revision:result.state.revision});
-    androidFcm.publish(notificationSnapshot,result.state);
+    pushDispatcher.publishChanges(result.state,change.upsert);
+    if(messages===false||change.sparse)Object.defineProperty(result.state,'messages',{enumerable:true,configurable:true,get:()=>messageStore.messages()});
     note('mutate.total',started,appendKind);
     return result;
   }
   const {migrateLegacy,diskSpace,prepareLargeLegacyBackup}=require('./lib/media-migration.cjs');
   const migrationKey='mediaMigration',retentionStartKey='mediaRetentionStartedAt';
   const readMigration=()=>JSON.parse(getMeta(migrationKey)||'null');
-  migrateLegacy({
-    dataDir,state:read(),previous:readMigration(),readSpace:options.mediaMigrationSpace,
+  const inlineMedia=db.prepare("SELECT instr(json,'data:image/') OR instr(json,'data:audio/') AS present FROM app WHERE id=1").get().present||messageStore.normalized()&&db.prepare("SELECT 1 FROM messages WHERE instr(json,'data:image/') OR instr(json,'data:audio/') LIMIT 1").get();
+  const migrationState=inlineMedia?structuredClone(read()):parse(db.prepare("SELECT json_set(json,'$.messages',json('[]')) AS json FROM app WHERE id=1").get().json);
+  const mediaMigration=migrateLegacy({
+    dataDir,state:migrationState,previous:readMigration(),readSpace:options.mediaMigrationSpace,
     now:options.mediaMigrationClock,saveImage:Media.saveImage,saveAudio:Media.saveAudio,
     makeLargeBackup:state=>prepareLargeLegacyBackup(dataDir,backupPayload(state,true),VERSION),
     makeBackup(state){
@@ -241,16 +385,26 @@ function createApp(options={}){
       transaction(()=>{
         if(changed){
           state.revision++;
-          db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(state));
+          messageStore.replace(state);
         }
         setMeta(migrationKey,JSON.stringify(result));
         if(!getMeta(retentionStartKey))setMeta(retentionStartKey,String(result.completedAt));
       });
     }
   });
-  const migrated=read();Jobs.recover(migrated);
-  const migratedJson=JSON.stringify(migrated);
-  if(migratedJson!==storedJson())db.prepare('UPDATE app SET json=? WHERE id=1').run(migratedJson);
+  if(mediaMigration.status==='complete')messageStore.migrate(milliseconds=>probe?.('messages.migrate',milliseconds));
+  clientSync=ClientSync.createReader({db,parse,state:S,journal:syncJournal});
+  if(mediaMigration.status==='complete'){
+    const migrated=messageStore.normalized()?readMeta():read();
+    for(const favorite of migrated.favorites){
+      if(favorite.messageId&&!favorite.roleId){
+        const source=messageStore.byId(favorite.messageId);
+        if(source)favorite.roleId=source.roleId;
+      }
+    }
+    const migratedJson=JSON.stringify(messageStore.normalized()?MessageStore.metadata(migrated):migrated);
+    if(migratedJson!==storedJson())db.prepare('UPDATE app SET json=? WHERE id=1').run(migratedJson);
+  }
   const Retention=require('./lib/media-retention.cjs'),mediaClock=options.mediaClock||Date.now;
   const mediaSpace=options.mediaDiskSpace||diskSpace;
   const cleanupKey='lastMediaCleanup',pressureKey='lastEarlyMediaCleanup';
@@ -265,7 +419,10 @@ function createApp(options={}){
     if(measuring||(storageUsage&&mediaClock()-usageAt<30000))return;
     measuring=Retention.mediaUsage(dataDir).then(mediaBytes=>{
       if(closed)return;
-      const space=disk(),textBytes=db.prepare('SELECT length(CAST(json AS BLOB)) AS size FROM app WHERE id=1').get().size;
+      const space=disk(),textBytes=db.prepare(`SELECT length(CAST(json AS BLOB)) + CASE
+        WHEN json_array_length(json,'$.messages') > 0 THEN 0
+        ELSE (SELECT coalesce(sum(length(CAST(json AS BLOB))),0) + max(count(*)-1,0) FROM messages)
+        END AS size FROM app WHERE id=1`).get().size;
       storageUsage={mediaBytes,textBytes,diskFreeBytes:space.available,diskTotalBytes:space.size};
       usageAt=mediaClock();
     }).catch(error=>console.error('读取存储空间失败',error)).finally(()=>{measuring=null;});
@@ -327,7 +484,7 @@ function createApp(options={}){
     if(storageOperation==='restore')S.fail('资料正在恢复，请稍后重试',409,'BUSY');
   }
   function restoreBusy(){
-    return inFlight||activeUploads||runtime.active||runtime.backgroundBusy||runtime.typingState().length||Object.values(read().stickerSemantics||{}).some(item=>['queued','analyzing'].includes(item.status));
+    return inFlight||activeUploads||runtime.active||runtime.backgroundBusy||runtime.typingState().length||Object.values(readMeta().stickerSemantics||{}).some(item=>['queued','analyzing'].includes(item.status));
   }
   async function transfer(req,res,operation,{idle=false}={}){
     const controller=new AbortController(),item={controller};transfers.add(item);
@@ -360,12 +517,31 @@ function createApp(options={}){
   // An interrupted upstream call is recoverable rather than left permanently pending.
   // A failure here (for example a full data store) is logged and must not stop the service from starting.
   try{
-    if(read().messages.some(m=>m.status==='pending'))mutate(s=>{
-      for(const m of s.messages)if(m.status==='pending'){
-        m.status='error';
-        m.error='服务重启中断了请求，请重试';
-      }
-    });
+    if(messageStore.normalized()){
+      transaction(()=>{
+        const raw=db.prepare('SELECT json FROM app WHERE id=1').get().json,state=parse(raw);
+        const targets=Object.values(state.engine.data.execution?.runs||{}).filter(run=>run.status==='running'&&run.targetId).map(run=>run.targetId);
+        const rows=db.prepare("SELECT json FROM messages WHERE status='pending' OR id IN (SELECT value FROM json_each(?)) ORDER BY seq").all(JSON.stringify(targets));
+        const original=new Map(rows.map(row=>{const message=JSON.parse(row.json);return [message.id,JSON.stringify(message)];}));
+        state.messages=rows.map(row=>JSON.parse(row.json));const stats=messageStore.statistics();
+        Object.defineProperty(state,Symbol.for('pipi.messageCount'),{value:()=>stats.count});
+        S.limitBaseline(state,Buffer.byteLength(raw)+stats.bytes+Math.max(0,stats.count-1));
+        Jobs.recover(state);
+        for(const message of state.messages)if(message.status==='pending'){message.status='error';message.error='服务重启中断了请求，请重试';}
+        const changed=state.messages.filter(message=>JSON.stringify(message)!==original.get(message.id));
+        if(!changed.length&&JSON.stringify(MessageStore.metadata(state))===raw)return;
+        const bytes=stats.bytes+changed.reduce((sum,message)=>sum+Buffer.byteLength(JSON.stringify(message))-Buffer.byteLength(original.get(message.id)),0);
+        Object.defineProperty(state,Symbol.for('pipi.limitBytes'),{value:()=>Buffer.byteLength(JSON.stringify(MessageStore.metadata(state)))+bytes+Math.max(0,stats.count-1)});
+        S.limit(state);if(changed.length)state.revision++;
+        messageStore.updateRows(changed);db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(MessageStore.metadata(state)));
+        syncJournal.reset(state.revision);
+      });
+    }else{
+      const state=readMeta(),execution=state.engine.data.execution,autonomy=state.engine.data.autonomy;
+      const pending=db.prepare("SELECT 1 FROM json_each((SELECT json FROM app WHERE id=1),'$.messages') WHERE json_extract(value,'$.status')='pending' LIMIT 1").get();
+      const running=state.engine.jobs.some(job=>job.status==='running')||Object.values(execution?.runs||{}).some(run=>run.status==='running')||execution?.actions.some(action=>action.status==='running')||Object.values(autonomy?.attempts||{}).some(attempt=>attempt.status==='running')||Object.values(autonomy?.plans||{}).some(plan=>plan.entries.some(entry=>entry.status==='running'))||autonomy?.history.some(item=>item.status==='running');
+      if(pending||running)mutate(current=>{Jobs.recover(current);for(const message of current.messages)if(message.status==='pending'){message.status='error';message.error='服务重启中断了请求，请重试';}});
+    }
   }catch(error){console.error('Unable to mark interrupted messages as failed during startup:',error?.stack||String(error));}
   let setupAllowed=!getMeta('password');
   const requireSetupToken=options.requireSetupToken??process.env.REQUIRE_SETUP_TOKEN==='1';
@@ -381,7 +557,7 @@ function createApp(options={}){
   const configuredHosts=String(options.allowedHosts??process.env.ALLOWED_HOSTS??'').split(',').map(name=>name.trim().toLowerCase()).filter(Boolean);
   const allowedHosts=new Set(['localhost','127.0.0.1','[::1]',host,...configuredHosts]);
   const limits=RequestLimits.create(),rate=limits.consume;
-  let inFlight=0,activeUploads=0,closed=false;
+  let inFlight=0,backgroundInFlight=0,activeUploads=0,closed=false;
   function session(req,res){
     const cookie=String(req.headers.cookie||'');
     const match=cookie.match(/(?:^|;\s*)pipi_session=([a-f0-9]{64})(?:;|$)/);
@@ -417,7 +593,7 @@ function createApp(options={}){
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','no-referrer');
     res.setHeader('X-Frame-Options','DENY');
-    res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+    res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'"+(publicRelease?.scriptHashes.length?' '+publicRelease.scriptHashes.join(' '):'')+"; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
     res.setHeader('Cache-Control',cacheControl(String(req.url||'').split('?')[0],req.method));
     const raw=req.headers.host;
     if(typeof raw!=='string'||/[\s/@\\]/.test(raw))S.fail('无效 Host',400,'HOST');
@@ -472,18 +648,47 @@ function createApp(options={}){
     payload.media=Media.backupImages(dataDir,payload.state,remaining);
     return payload;
   }
-  function downloadBackup(res,includeModelKeys=false){
-    if(storageOperation)S.fail('资料正在备份或恢复，请稍后重试',409,'BUSY');
-    const operation=Symbol('backup');
-    storageOperation=operation;
-    const unlock=()=>{if(storageOperation===operation)storageOperation=null;};
+  async function withBackupSnapshot(includeKeys,send){
+    // A separate WAL reader pins one revision across asynchronous compression and network writes.
+    const reader=new DatabaseSync(path.join(dataDir,'pipi.sqlite'),{readOnly:true});
     try{
-      const payload=buildLegacyBackup(read(),includeModelKeys);
-      res.once('finish',unlock);
-      res.once('close',unlock);
+      reader.exec('PRAGMA cache_size=-4096; BEGIN');
+      const current=parse(reader.prepare('SELECT json FROM app WHERE id=1').get().json);
+      const legacy=current.messages;
+      current.messages=[];
+      const version=reader.prepare("SELECT value FROM meta WHERE key='messagesStorageVersion'").get()?.value;
+      const rows=version===MessageStore.VERSION?reader.prepare('SELECT json FROM messages ORDER BY seq'):null;
+      function* messageRows(){
+        if(rows){for(const row of rows.iterate())yield S.backupMessageJson(row.json);}
+        else{for(const row of legacy)yield S.backupMessageJson(JSON.stringify(row));}
+      }
+      return await send(backupPayload(current,includeKeys),messageRows);
+    }finally{reader.close();}
+  }
+  async function downloadBackup(res,includeModelKeys=false){
+    const unlock=storageLock('backup');
+    try{return await withBackupSnapshot(includeModelKeys,async(payload,messageRows)=>{
+      const refs=Media.backupReferences(payload.state);
+      let messageBytes=0,count=0;
+      for(const json of messageRows()){
+        messageBytes+=Buffer.byteLength(json);
+        count++;
+        // JSON escapes may encode a media URL in an older imported record.
+        if(/\/api\/media\/|\\/i.test(json))for(const name of Media.backupReferences(JSON.parse(json)))refs.add(name);
+      }
+      const remaining=MAX_BACKUP_BYTES-Buffer.byteLength(JSON.stringify({backup:payload,confirm:true}))-10-messageBytes-Math.max(0,count-1);
+      if(remaining<2)S.fail('备份资料超过大小限制',413);
+      payload.media=Media.backupImages(dataDir,payload.state,remaining,refs);
+      const accepted=JsonResponse.negotiate(res.req.headers['accept-encoding']);
+      res.setHeader('Vary',JsonResponse.vary(res.getHeader('Vary')));
+      if(!accepted.encoding&&!accepted.identityAllowed){res.writeHead(406);res.end();return;}
       res.setHeader('Content-Disposition',`attachment; filename="pipi-backup-${payload.exportedAt.slice(0,10)}.json"`);
-      return json(res,200,payload);
-    }catch(error){unlock();throw error;}
+      res.writeHead(200,{'Content-Type':'application/json; charset=utf-8',...(accepted.encoding?{'Content-Encoding':accepted.encoding}:{})});
+      const source=Readable.from(require('./lib/streaming-backup.cjs').jsonBytes(payload,messageRows));
+      const compressor=accepted.encoding==='br'?zlib.createBrotliCompress({params:{[zlib.constants.BROTLI_PARAM_QUALITY]:3}}):accepted.encoding==='gzip'?zlib.createGzip({level:3}):null;
+      try{await pipeline(...(compressor?[source,compressor,res]:[source,res]));}
+      catch(error){if(error.code!=='ERR_STREAM_PREMATURE_CLOSE')throw error;}
+    });}finally{unlock();}
   }
   async function rawBody(req,max=128*1024*1024){
     const ct=String(req.headers['content-type']||'').split(';')[0].trim().toLowerCase();
@@ -553,7 +758,7 @@ function createApp(options={}){
   }
   function revokeOthers(auth){
     db.prepare('DELETE FROM sessions WHERE hash<>?').run(auth.hash);
-    androidFcm.prune();
+    pushDispatcher.prune();
     for(const client of clients)if(client.hash!==auth.hash){client.res.end();clients.delete(client);}
   }
   function publish(event,data){
@@ -564,9 +769,11 @@ function createApp(options={}){
       client.res.write(frame);
     }
   }
-  function eventStream(req,res,auth){
+  function eventStream(req,res,auth,heartbeatValue=null){
+    if(heartbeatValue!==null&&(!/^\d+$/.test(heartbeatValue)||Number(heartbeatValue)<15||Number(heartbeatValue)>60))S.fail('实时心跳间隔应为15到60秒');
+    const heartbeatMs=heartbeatValue===null?15000:Number(heartbeatValue)*1000;
     if(clients.size>=32)S.fail('实时连接过多，请关闭多余页面',429,'RATE_LIMIT');
-    res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-cache','Connection':'keep-alive','X-Accel-Buffering':'no'});
+    res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-cache','Connection':'keep-alive','X-Accel-Buffering':'no','X-Pipi-Heartbeat-Seconds':String(heartbeatMs/1000)});
     const client={res,hash:auth.hash,expires:auth.expires};clients.add(client);
     res.write(`event: revision\ndata: ${JSON.stringify({revision:clientSync.currentRevision()})}\n\n`);
     for(const value of runtime.typingState())res.write(`event: typing\ndata: ${JSON.stringify(value)}\n\n`);
@@ -574,8 +781,8 @@ function createApp(options={}){
       const current=db.prepare('SELECT expires FROM sessions WHERE hash=? AND expires>?').get(auth.hash,Date.now());
       if(!current){res.end();return;}
       client.expires=current.expires;
-      res.write(': heartbeat\n\n');
-    },15000);heartbeat.unref();
+      res.write(': heartbeat\n\nevent: heartbeat\ndata: '+JSON.stringify({at:Date.now()})+'\n\n');
+    },heartbeatMs);heartbeat.unref();
     res.on('close',()=>{clearInterval(heartbeat);clients.delete(client);});
   }
   async function route(req,res){
@@ -595,8 +802,8 @@ function createApp(options={}){
       const auth=session(req,res);
       return json(res,200,{
         setupRequired:!getMeta('password'),authenticated:!!auth,...(auth?{
-          csrfToken:auth.csrf,appSessionScope:androidSessionScope(auth.hash),appearance:appearance()
-        }:{}),version:VERSION,clientProtocol:ClientSync.protocol,sourceUrl,rolePanel:true,softwareUpdates:true,binaryMedia:true,mediaLimits:{imageBytes:Media.MAX_IMAGE_BYTES,animatedImageBytes:Media.MAX_ANIMATED_BYTES,audioBytes:Media.MAX_AUDIO_BYTES,profileImageBytes:20*1024*1024},imageVariants:true,storageMaintenance:true,streamingBackup:true,accountSecurity:true,setupTokenRequired:setupTokenRequired(),messageLimit:50000,momentExclusions:true
+          csrfToken:auth.csrf,appSessionScope:androidSessionScope(auth.hash),appearance:appearance(),scopedStartupSync:true
+        }:{}),version:VERSION,clientProtocol:ClientSync.protocol,sourceUrl,rolePanel:true,softwareUpdates:true,binaryMedia:true,mediaLimits:{imageBytes:Media.MAX_IMAGE_BYTES,animatedImageBytes:Media.MAX_ANIMATED_BYTES,audioBytes:Media.MAX_AUDIO_BYTES,profileImageBytes:20*1024*1024},imageVariants:true,mediaThumbnails:MediaThumbnails.available,storageMaintenance:true,streamingBackup:true,accountSecurity:true,setupTokenRequired:setupTokenRequired(),messageLimit:50000,momentExclusions:true
       });
     }
     if(req.method==='POST'&&(p==='/api/setup'||p==='/api/login')){
@@ -619,8 +826,8 @@ function createApp(options={}){
           }));
           setMeta('setupToken','');
           if(getMeta('passwordResetPending')!=='1'){
-            const s=read();s.profile.name=S.text(b.displayName,80,'我');s.revision++;
-            db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(s));
+            const s=readMeta();s.profile.name=S.text(b.displayName,80,'我');s.revision++;
+            db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(MessageStore.metadata(s)));
           }
           db.prepare("DELETE FROM meta WHERE key='passwordResetPending'").run();
         });
@@ -733,7 +940,7 @@ function createApp(options={}){
           if(closed||storageOperation!=='restore')S.fail('恢复已中断，原资料已保留',503,'SERVER_CLOSING');
           authorized(req,true);
           if(restoreBusy())S.fail('后台任务进行中，请完成后再恢复',409,'BUSY');
-          const commit=()=>{transaction(()=>{if(living)MemoryStore.restoreAttached(db,living,restored);restored.revision=current.revision+1;db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(restored));db.exec('DELETE FROM requests');});rollback=null;};
+          const commit=()=>{transaction(()=>{if(living)MemoryStore.restoreAttached(db,living,restored);restored.revision=current.revision+1;messageStore.replace(restored);db.exec('DELETE FROM requests');});rollback=null;};
           if(living)MemoryStore.withRestoreJournal(db,dataDir,commit);else commit();
           syncJournal.reset(restored.revision);
           publish('revision',{revision:restored.revision});
@@ -749,7 +956,7 @@ function createApp(options={}){
       return json(res,200,storageView());
     }
     if(req.method==='GET'&&p==='/api/android/notifications'){
-      return json(res,200,require('./lib/android-notifications.cjs').view(read(),u.searchParams.get('cursor')));
+      return json(res,200,require('./lib/android-notifications.cjs').read(db,u.searchParams.get('cursor'),Date.now(),{preview:u.searchParams.get('preview')==='1'}));
     }
     if(req.method==='GET'&&p==='/api/android/fcm'){
       return json(res,200,{...androidFcm.status(auth),appSessionScope:androidSessionScope(auth.hash),csrfToken:auth.csrf});
@@ -763,7 +970,11 @@ function createApp(options={}){
       }
       return json(res,200,S.publicState(read()));
     }
-    if(req.method==='GET'&&p==='/api/sync')return json(res,200,syncResponse(req,u.searchParams.get('cursor')));
+    if(req.method==='GET'&&p==='/api/sync'){
+      const expectedScope=req.headers['x-pipi-for-session'];
+      if(expectedScope!==undefined&&expectedScope!==androidSessionScope(auth.hash))S.fail('登录状态已变化，请刷新重试',409,'SESSION_CHANGED');
+      return json(res,200,syncResponse(req,u.searchParams.get('cursor')));
+    }
     if(req.method==='GET'&&p==='/api/messages/global-search'){
       const query=S.text(u.searchParams.get('query'),1000).trim(),limit=S.integer(Number(u.searchParams.get('limit')??50),1,100),beforeId=S.text(u.searchParams.get('beforeId')??undefined,100);
       if(!query)S.fail('请输入搜索内容');
@@ -781,7 +992,7 @@ function createApp(options={}){
       return json(res,200,clientSync.page({roleId,limit,beforeId,...(p==='/api/messages/search'?{query,type,from,to}:{})}));
     }
     if(req.method==='GET'&&p==='/api/engine/chat-progress'){
-      const role=S.role(read(),S.text(u.searchParams.get('roleId'),100));
+      const role=S.role(readMeta(),S.text(u.searchParams.get('roleId'),100));
       return json(res,200,runtime.chatProgress(role.id));
     }
     if(req.method==='GET'&&p==='/api/engine/life'){
@@ -794,8 +1005,8 @@ function createApp(options={}){
       const panel=require('./lib/engine/life-panel.cjs'),s=read();
       return json(res,200,p.endsWith('/album')?panel.album(s,roleId,{month,day,page}):panel.momentPage(s,roleId,{month,page}));
     }
-    if(req.method==='GET'&&p==='/api/events')return eventStream(req,res,auth);
-    if(req.method==='GET'&&p==='/api/engine/usage')return json(res,200,require('./lib/engine/usage.cjs').report(read(),{range:u.searchParams.get('range')||'all'}));
+    if(req.method==='GET'&&p==='/api/events')return eventStream(req,res,auth,u.searchParams.get('heartbeat'));
+    if(req.method==='GET'&&p==='/api/engine/usage')return json(res,200,require('./lib/engine/usage.cjs').report(readMeta(),{range:u.searchParams.get('range')||'all'}));
     if(req.method==='GET'&&p==='/api/engine/schedule'){
       const s=read(),roleId=S.role(s,S.text(u.searchParams.get('roleId'),100)).id;
       const day=u.searchParams.get('day')||'';
@@ -803,17 +1014,22 @@ function createApp(options={}){
       return json(res,200,{view:require('./lib/engine/modules/schedule.cjs').view(s,roleId,Date.now(),{day})});
     }
     if(req.method==='GET'&&p==='/api/engine/config'){
-      const s=read(),ai=Models.sanitize(s.settings.ai);return json(res,200,{ai,builtinModels:require('./lib/engine/builtin-source.cjs').builtinModels(ai.sources),catalog:require('./lib/engine/model-catalog.cjs').catalog,modules:Registry.list(),settings:Object.fromEntries(Registry.modules.map(m=>[m.id,Registry.values(s,m.id)])),moduleErrors:Object.fromEntries(Registry.modules.map(m=>[m.id,s.engine.data[m.data]?.lastError||null])),schedule:s.engine.data.schedule||{days:{}},timezone:s.settings.timezone,usage:Runtime.usage(s)});
+      const s=readMeta(),ai=Models.sanitize(s.settings.ai);return json(res,200,{ai,builtinModels:require('./lib/engine/builtin-source.cjs').builtinModels(ai.sources),catalog:require('./lib/engine/model-catalog.cjs').catalog,modules:Registry.list(),settings:Object.fromEntries(Registry.modules.map(m=>[m.id,Registry.values(s,m.id)])),moduleErrors:Object.fromEntries(Registry.modules.map(m=>[m.id,s.engine.data[m.data]?.lastError||null])),schedule:s.engine.data.schedule||{days:{}},timezone:s.settings.timezone,usage:Runtime.usage(s)});
     }
     if(req.method==='GET'&&p==='/api/engine/jobs'){
-      const s=read(),roleId=S.role(s,S.text(u.searchParams.get('roleId'),100)).id;
+      const s=readMeta(),roleId=S.role(s,S.text(u.searchParams.get('roleId'),100)).id;
       return json(res,200,{jobs:Jobs.list(s,roleId,{includeHistory:u.searchParams.get('includeHistory')==='1'})});
     }
-    if(req.method==='GET'&&p==='/api/engine/jobs/overview')return json(res,200,{friends:Jobs.overview(read())});
+    if(req.method==='GET'&&p==='/api/engine/jobs/overview')return json(res,200,{friends:Jobs.overview(readMeta())});
     if(['GET','HEAD'].includes(req.method)&&p.startsWith('/api/media/')){
-      const file=Media.describeMediaFile(dataDir,p.slice('/api/media/'.length));
+      let file=Media.describeMediaFile(dataDir,p.slice('/api/media/'.length));
       if(!file)S.fail('媒体文件不存在',404,'NOT_FOUND');
-      const headers={'Content-Type':file.mime,'Cache-Control':'private, max-age=604800, immutable','X-Content-Type-Options':'nosniff','ETag':file.etag,'Accept-Ranges':'bytes'};
+      if(u.searchParams.has('thumb')){
+        const size=Number(S.enumOf(u.searchParams.get('thumb'),['128','320']));
+        file=await MediaThumbnails.get(dataDir,p,size)||file;
+        if(!Media.describeMediaFile(dataDir,p.slice('/api/media/'.length)))S.fail('媒体文件不存在',404,'NOT_FOUND');
+      }
+      const headers={'Content-Type':file.mime,'Cache-Control':'private, max-age=31536000, immutable','Vary':'Cookie','X-Pipi-Media-Scope':androidSessionScope(auth.hash),'X-Content-Type-Options':'nosniff','ETag':file.etag,'Accept-Ranges':'bytes'};
       if(req.headers['if-none-match']===file.etag){res.writeHead(304,headers);res.end();return;}
       let start=0,end=file.size-1,status=200;
       const range=req.headers.range;
@@ -824,7 +1040,7 @@ function createApp(options={}){
           else start=Math.max(0,file.size-Number(match[2]));
         }
         if(!match||!match[1]&&!match[2]||!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start>end||start>=file.size||!match[1]&&Number(match[2])===0){
-          res.writeHead(416,{...headers,'Content-Range':`bytes */${file.size}`,'Content-Length':0});res.end();return;
+          res.writeHead(416,{...headers,'Cache-Control':'no-store','Content-Range':`bytes */${file.size}`,'Content-Length':0});res.end();return;
         }
         status=206;headers['Content-Range']=`bytes ${start}-${end}/${file.size}`;
       }
@@ -834,7 +1050,7 @@ function createApp(options={}){
       res.on('close',()=>stream.destroy());stream.on('error',()=>res.destroy());stream.pipe(res);return;
     }
     if(req.method==='GET'&&p==='/api/engine/memory/state'){
-      const s=read(),roleId=S.role(s,S.text(u.searchParams.get('roleId'),100)).id;
+      const s=readMeta(),roleId=S.role(s,S.text(u.searchParams.get('roleId'),100)).id;
       const MS=require('./lib/engine/memory-store.cjs'),Mem=require('./lib/engine/modules/memory.cjs');
       const status=S.enumOf(u.searchParams.get('status')||'active',['active','archived','all']);
       const query=S.text(u.searchParams.get('q')||'',200);
@@ -870,7 +1086,7 @@ function createApp(options={}){
       return json(res,200,{cards:page,profile,total,nextOffset});
     }
     if(req.method==='GET'&&p==='/api/engine/memory/export'){
-      const s=read(),r=S.role(s,S.text(u.searchParams.get('roleId'),100));
+      const s=readMeta(),r=S.role(s,S.text(u.searchParams.get('roleId'),100));
       const payload=require('./lib/engine/memory-store.cjs').exportLivingMemoryJson(dataDir,s,r.id,r.name);
       res.setHeader('Content-Disposition',`attachment; filename="livingmemory-${r.id.slice(0,8)}-${new Date().toISOString().slice(0,10)}.json"`);
       return json(res,200,payload);
@@ -895,7 +1111,7 @@ function createApp(options={}){
       if(rawScopes.trim()){
         try{selectedScopes=JSON.parse(rawScopes);}catch{selectedScopes=rawScopes.split(',').map(x=>decodeURIComponent(x)).filter(Boolean);}
       }
-      const resImport=mutate(s=>MS.executeImport(dataDir,s,{roleId,rawInput:rawText,format,selectedScopes,includeArchived,duplicateStrategy}));
+      const resImport=mutate(s=>MS.executeImport(dataDir,s,{roleId,rawInput:rawText,format,selectedScopes,includeArchived,duplicateStrategy}),{messages:false});
       return json(res,200,stateResponse(req,resImport.state,{result:resImport.value}));
     }
     if(req.method!=='POST')S.fail('接口不存在',404,'NOT_FOUND');
@@ -966,7 +1182,7 @@ function createApp(options={}){
       case '/api/backup/prepare':{
         if(typeof b.includeKeys!=='boolean'||typeof b.includeMedia!=='boolean')S.fail('请明确选择是否包含密钥和媒体');
         const unlock=storageLock('prepare');
-        try{return await transfer(req,res,async signal=>json(res,200,await streamingBackup.prepare(backupPayload(read(),b.includeKeys),{session:auth.hash,includeKeys:b.includeKeys,includeMedia:b.includeMedia,signal})));}
+        try{return await transfer(req,res,signal=>withBackupSnapshot(b.includeKeys,async(payload,messageRows)=>json(res,200,await streamingBackup.prepare(payload,{session:auth.hash,includeKeys:b.includeKeys,includeMedia:b.includeMedia,signal,messageRows}))));}
         finally{unlock();}
       }
       case '/api/backup':{
@@ -978,7 +1194,7 @@ function createApp(options={}){
         return json(res,200,stateResponse(req,read));
       }
       case '/api/logout':db.prepare('DELETE FROM sessions WHERE hash=?').run(auth.hash);
-      androidFcm.removeSession(auth.hash);
+      pushDispatcher.removeSession(auth.hash);
       for(const client of clients)if(client.hash===auth.hash){client.res.end();clients.delete(client);}
       res.setHeader('Set-Cookie',`pipi_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${proxy.context(req).secure||process.env.COOKIE_SECURE==='1'?'; Secure':''}`);
       return json(res,200,{
@@ -997,16 +1213,18 @@ function createApp(options={}){
         const targetRole=type==='role.delete'?b.payload?.id:b.payload?.roleId;
         if(['role.delete','conversation.clear','conversation.delete'].includes(type))runtime.cancel(targetRole);
         if(['message.delete','message.deleteMany','message.recall'].includes(type)){
-          const roleId=type==='message.deleteMany'?b.payload?.roleId:read().messages.find(m=>m.id===b.payload?.id)?.roleId;
-          if(roleId&&runtime.isBusy(roleId))S.fail('正在生成中，请稍后删除消息',409,'CHAT_BUSY');
+          const roleId=type==='message.deleteMany'?b.payload?.roleId:messageStore.byId(b.payload?.id)?.roleId;
+          if(roleId&&runtime.isBusy(roleId))S.fail(type==='message.recall'?'正在生成中，请稍后撤回消息':'正在生成中，请稍后删除消息',409,'CHAT_BUSY');
         }
         const result=mutate(s=>{
           if(type==='memory.delete'){
             const memory=S.find(s.memories,S.text(b.payload?.id,100),'记忆');
             return require('./lib/engine/memory-store.cjs').deleteCard(dataDir,s,memory.roleId,memory.id);
           }
-          return S.apply(s,type,b.payload===undefined?{}:b.payload);
-        },{messages:!metadataActions.has(type)});
+          const roleCount=s.roles.length,value=S.apply(s,type,b.payload===undefined?{}:b.payload);
+          if(type==='role.save'&&s.roles.length>roleCount){const r=s.roles.at(-1);S.message(s,r,'system',`你已添加了“${r.remark||r.name}”，现在可以开始聊天了。`);}
+          return value;
+        },{messages:type==='role.save'&&!b.payload?.id?{append:true}:['message.delete','message.deleteMany','message.recall','message.favorite'].includes(type)?{ids:type==='message.deleteMany'?(Array.isArray(b.payload?.ids)?b.payload.ids:[]):[b.payload?.id],sparse:true,references:type!=='message.favorite'}:!metadataActions.has(type)});
         if(['rolePersona.bind','rolePersona.save','rolePersona.delete','role.save'].includes(type))runtime.checkChatPersonas(result.state);
         if(type==='role.delete')require('./lib/engine/memory-store.cjs').removeRole(dataDir,null,b.payload?.id);
         if(type==='role.save'&&result.state.roles.find(r=>r.id===b.payload?.id)?.permissions.blocked)runtime.cancel(b.payload.id);
@@ -1025,13 +1243,15 @@ function createApp(options={}){
         const target=state=>{
           const message=S.find(state.messages,messageId,'消息');
           const original=message.type==='image'?message.content:message.type==='text'?message.meta?.image:'';
-          if(!original||!Media.resolveImageBytes(dataDir,original))S.fail('原图已不可用，未补充缩略图',409,'IMAGE_UNAVAILABLE');
+          const source=original&&Media.resolveImageBytes(dataDir,original);
+          if(!source)S.fail('原图已不可用，未补充缩略图',409,'IMAGE_UNAVAILABLE');
           if(expected!==undefined&&expected!==original)S.fail('原图已变更，未补充缩略图',409,'IMAGE_CHANGED');
-          return message;
+          return {message,animated:Media.sniffImage(source.buffer)==='gif'};
         };
         const current=read();
-        if(target(current).meta?.thumb)return json(res,200,stateResponse(req,current));
-        const result=mutate(state=>{const message=target(state);message.meta??={};if(!message.meta.thumb)message.meta.thumb=thumb;});
+        const preview=target(current);
+        if(preview.animated||preview.message.meta?.thumb)return json(res,200,stateResponse(req,current));
+        const result=mutate(state=>{const {message,animated}=target(state);if(animated)return;message.meta??={};if(!message.meta.thumb)message.meta.thumb=thumb;},{messages:{ids:[messageId],append:true}});
         return json(res,200,stateResponse(req,result.state));
       }
       case '/api/chat/send':
@@ -1039,7 +1259,7 @@ function createApp(options={}){
         rate('ai:'+clientAddress,40);
         const roleId=S.text(b.roleId,100),text=S.text(b.text,16000),img=S.image(b.image);
         const variants=S.imageVariants(b,Boolean(img));
-        S.chatAllowed(S.role(read(),roleId));
+        S.chatAllowed(S.role(readMeta(),roleId));
         const audio=b.audio===undefined?'':S.audio(b.audio);
         if(audio&&(text||img))S.fail('语音不能与文字或图片同时发送');
         if(!audio&&b.durationMs!==undefined)S.fail('录音时长仅用于语音消息');
@@ -1100,7 +1320,7 @@ function createApp(options={}){
           });
           messageId=m.id;
           db.prepare('INSERT INTO requests(id,roleId,signature,messageId) VALUES(?,?,?,?)').run(requestId,roleId,signature,m.id);
-        });
+        },{messages:{roleId,ids:quoteId?[quoteId]:[],append:true}});
         runtime.enqueue(roleId,messageId);
         return json(res,200,stateResponse(req,read,{accepted:true,messageId}));
       }
@@ -1115,15 +1335,15 @@ function createApp(options={}){
           m.status='pending';
           delete m.error;
           if(s.engine.summaries[m.roleId]?.coveredUntil>=m.createdAt)delete s.engine.summaries[m.roleId];
-        });
+        },{messages:{ids:[b.messageId],append:true}});
         runtime.enqueue(m.roleId,m.id);
         return json(res,200,stateResponse(req,read,{accepted:true,messageId:m.id}));
       }
       case '/api/moments/generate':{
-        rate('ai:'+clientAddress,40);const s=read(),r=S.role(s,S.text(b.roleId,100));S.momentAllowed(r);
+        rate('ai:'+clientAddress,40);const s=readMeta(),r=S.role(s,S.text(b.roleId,100));S.momentAllowed(r);
         // Reject here what the background run would reject, so the page is never told an impossible post was accepted.
-        require('./lib/engine/modules/life-moments.cjs').eligible(s,r.id);chatModel(s,r);
-        if(!runtime.initiate(r.id,{kind:'moment',instruction:'以你的角色身份写一条简短自然的朋友圈动态。只输出正文。'}))S.fail('该好友正在回复，请稍后再试',409,'CHAT_BUSY');
+        require('./lib/engine/modules/life-moments.cjs').eligible(s,r.id);await Models.resolveChat(s,'chat');
+        if(!runtime.initiate(r.id,{kind:'moment',instruction:'沿用角色原文的身份、世界观和说话方式，写一条简短自然的公开朋友圈动态（不是私聊回复，不要对着“你”对话，不要使用 [轻笑]/[耳语] 等语音或动作标签）。只输出正文，不用文字假装调用应用工具。'}))S.fail('该好友正在回复，请稍后再试',409,'CHAT_BUSY');
         return json(res,200,stateResponse(req,read,{accepted:true}));
       }
       case '/api/engine/models':{
@@ -1179,7 +1399,7 @@ function createApp(options={}){
         const result=mutate(s=>{
           if(id==='voice'&&b.tts!==undefined)Models.saveAssignments(s,{tts:S.text(b.tts,100)});
           Registry.apply(s,id,b.values);
-        });
+        },{messages:false});
         return json(res,200,stateResponse(req,result.state));
       }
       case '/api/engine/voices':{
@@ -1192,10 +1412,11 @@ function createApp(options={}){
         const panel=require('./lib/engine/life-panel.cjs'),ctx={getState:read,mutate,runtime,dataDir,preview:options.lifePreview};
         if(!options.lifePreview||['saveInteraction','saveMoments'].includes(b.action))return json(res,200,await panel.act(b,ctx));
         rate('ai:'+clientAddress,40);
-        if(inFlight+runtime.active>=8)S.fail('模型服务正忙，请稍后再试',429,'PROVIDER_BUSY');
-        inFlight++;
+        const background=b.action==='evaluateMoments';
+        if(!background&&inFlight-backgroundInFlight+runtime.active>=8)S.fail('模型服务正忙，请稍后再试',429,'PROVIDER_BUSY');
+        inFlight++;if(background)backgroundInFlight++;
         try{return json(res,200,await panel.act(b,ctx));}
-        finally{inFlight--;}
+        finally{inFlight--;if(background)backgroundInFlight--;}
       }
       case '/api/engine/schedule':{
         const roleId=S.role(read(),S.text(b.roleId,100)).id;
@@ -1234,23 +1455,30 @@ function createApp(options={}){
                 return sched.saveEvent(s,roleId,{...event,status:action==='completeEvent'?'done':'cancelled'});
               }
             }
-          });
+          },{messages:false});
           return json(res,200,stateResponse(req,result.state,{result:result.value,view:sched.view(result.state,roleId)}));
         }
         rate('ai:'+clientAddress,40);S.chatAllowed(S.role(read(),roleId));
-        if(inFlight+runtime.active>=8)S.fail('模型服务正忙，请稍后再试',429,'PROVIDER_BUSY');
-        inFlight++;
+        const background=['generate','generateProfile','refreshWeather'].includes(action);
+        if(!background&&inFlight-backgroundInFlight+runtime.active>=8)S.fail('模型服务正忙，请稍后再试',429,'PROVIDER_BUSY');
+        inFlight++;if(background)backgroundInFlight++;
         try{
           const opts={mutate,getState:read,roleId,onUsage:runtime.onUsage,scope:dataDir};
           let value;
-          if(action==='generate')value=await sched.generateForRole(read(),{...opts,force:true,extra:S.text(b.extra||'',2000),outfitId:S.text(b.outfitId||'',100)});
-          if(action==='generateProfile')value=await sched.generateProfile(read(),opts);
-          if(action==='refreshWeather')value=await sched.refreshWeather(read(),opts);
+          if(background){
+            const request=action==='generate'?{force:true,extra:S.text(b.extra||'',2000),outfitId:S.text(b.outfitId||'',100)}:{};
+            value=await runtime.runBackground(child=>{
+              const current=read(),options={...opts,...request,...child};
+              if(action==='generate')return sched.generateForRole(current,options);
+              if(action==='generateProfile')return sched.generateProfile(current,options);
+              return sched.refreshWeather(current,options);
+            },{key:'manual-schedule:'+JSON.stringify([roleId,action,request]),roleId,requireRole:true});
+          }
           if(action==='describeOutfit')value=await require('./lib/engine/schedule-wardrobe.cjs').identifyImage(read(),{...opts,dataUri:b.image,dataDir});
           if(action==='identifyWardrobe')value=await require('./lib/engine/schedule-wardrobe.cjs').identifyImage(read(),{...opts,dataUri:b.image,dataDir,persistImage:false});
           const current=read();
           return json(res,200,stateResponse(req,current,{[['describeOutfit','identifyWardrobe'].includes(action)?'item':'result']:value,view:sched.view(current,roleId)}));
-        }finally{inFlight--;}
+        }finally{inFlight--;if(background)backgroundInFlight--;}
       }
       case '/api/engine/memory':{
         const roleId=S.role(read(),S.text(b.roleId,100)).id;
@@ -1258,7 +1486,7 @@ function createApp(options={}){
         const MS=require('./lib/engine/memory-store.cjs'),Mem=require('./lib/engine/modules/memory.cjs');
         if(action==='add'){
           const content=S.text(b.content,2000).trim();if(!content)S.fail('记忆内容不能为空');
-          const result=mutate(s=>MS.upsertCard(dataDir,s,roleId,{content,memoryType:S.text(b.memoryType||'FACT',40),importance:MS.clampImportance(b.importance,0.7),locked:Boolean(b.locked),origin:'manual'}));
+          const result=mutate(s=>MS.upsertCard(dataDir,s,roleId,{content,memoryType:S.text(b.memoryType||'FACT',40),importance:MS.clampImportance(b.importance,0.7),locked:Boolean(b.locked),origin:'manual'}),{messages:false});
           return json(res,200,stateResponse(req,result.state,{card:result.value}));
         }
         if(action==='update'){
@@ -1266,27 +1494,27 @@ function createApp(options={}){
           const result=mutate(s=>{
             const card=MS.getCard(dataDir,s,roleId,id);if(!card)S.fail('记忆不存在',404,'NOT_FOUND');
             return MS.upsertCard(dataDir,s,roleId,{...card,content,summary:content,memoryType:b.memoryType??card.memoryType,updatedAt:Date.now()});
-          });
+          },{messages:false});
           return json(res,200,stateResponse(req,result.state,{card:result.value}));
         }
         if(action==='restore'){
           const id=S.text(b.id,100);
-          const result=mutate(s=>{const card=MS.setCardStatus(dataDir,s,roleId,id,{status:'active'});if(!card)S.fail('记忆不存在',404,'NOT_FOUND');return card;});
+          const result=mutate(s=>{const card=MS.setCardStatus(dataDir,s,roleId,id,{status:'active'});if(!card)S.fail('记忆不存在',404,'NOT_FOUND');return card;},{messages:false});
           return json(res,200,stateResponse(req,result.state,{card:result.value}));
         }
         if(action==='toggleLock'){
           const id=S.text(b.id,100);
           const cur=MS.getCard(dataDir,read(),roleId,id);
-          const result=mutate(s=>MS.setCardStatus(dataDir,s,roleId,id,{locked:cur?!cur.locked:Boolean(b.locked)}));
+          const result=mutate(s=>MS.setCardStatus(dataDir,s,roleId,id,{locked:cur?!cur.locked:Boolean(b.locked)}),{messages:false});
           return json(res,200,stateResponse(req,result.state,{card:result.value}));
         }
         if(action==='delete'){
           const id=S.text(b.id,100);
-          const result=mutate(s=>b.archive?MS.setCardStatus(dataDir,s,roleId,id,{status:'archived'}):MS.deleteCard(dataDir,s,roleId,id));
+          const result=mutate(s=>b.archive?MS.setCardStatus(dataDir,s,roleId,id,{status:'archived'}):MS.deleteCard(dataDir,s,roleId,id),{messages:false});
           return json(res,200,stateResponse(req,result.state,{deleted:result.value}));
         }
         if(action==='saveProfile'){
-          const result=mutate(s=>MS.saveProfile(dataDir,s,roleId,b.profile));
+          const result=mutate(s=>MS.saveProfile(dataDir,s,roleId,b.profile),{messages:false});
           return json(res,200,stateResponse(req,result.state,{profile:result.value}));
         }
         if(action==='recall'){
@@ -1294,22 +1522,21 @@ function createApp(options={}){
           return json(res,200,{cards:out.cards,profile:out.profile});
         }
         if(action==='consolidate'){
-          const result=mutate(s=>Mem.consolidateAndDecay(s,roleId,{dataDir}));
+          const result=mutate(s=>Mem.consolidateAndDecay(s,roleId,{dataDir}),{messages:false});
           return json(res,200,stateResponse(req,result.state,{archivedCount:result.value}));
         }
       }
       case '/api/engine/memory/extract':{
         rate('ai:'+clientAddress,40);
         const roleId=S.text(b.roleId,100);S.chatAllowed(S.role(read(),roleId));
-        if(inFlight+runtime.active>=8)S.fail('模型服务正忙，请稍后再试',429,'PROVIDER_BUSY');
-        inFlight++;
+        inFlight++;backgroundInFlight++;
         try{
-          const added=await require('./lib/engine/modules/memory.cjs').extractForRole({getState:read,mutate,roleId,dataDir,onUsage:runtime.onUsage,manual:true});
+          const added=await runtime.runBackground(child=>require('./lib/engine/modules/memory.cjs').extractForRole({getState:readMeta,initialState:readMemoryContext(roleId),getRoleMessage,roleId,dataDir,onUsage:runtime.onUsage,manual:true,...child}),{key:'manual-memory:'+roleId,roleId,requireRole:true});
           return json(res,200,stateResponse(req,read,{added}));
-        }finally{inFlight--;}
+        }finally{inFlight--;backgroundInFlight--;}
       }
       case '/api/engine/timezone':{
-        const timezone=Time.validateTimezone(b.timezone),result=mutate(s=>{s.settings.timezone=timezone;Jobs.rescheduleTimezone(s);});
+        const timezone=Time.validateTimezone(b.timezone),result=mutate(s=>{s.settings.timezone=timezone;Jobs.rescheduleTimezone(s);},{messages:false});
         return json(res,200,stateResponse(req,result.state));
       }
       case '/api/engine/jobs/save':{
@@ -1318,15 +1545,15 @@ function createApp(options={}){
           S.chatAllowed(S.role(s,roleId));
           const reminder={note:b.note,schedule:b.schedule};
           return id===null?Jobs.add(s,roleId,{...reminder,userRequested:true}):Jobs.edit(s,roleId,id,reminder);
-        });
+        },{messages:false});
         return json(res,200,stateResponse(req,result.state,{job:result.value}));
       }
       case '/api/engine/jobs/delete':{
-        const roleId=S.text(b.roleId,100),id=S.text(b.id,100),result=mutate(s=>Jobs.remove(s,roleId,id));runtime.cancelJob(id);
+        const roleId=S.text(b.roleId,100),id=S.text(b.id,100),result=mutate(s=>Jobs.remove(s,roleId,id),{messages:false});runtime.cancelJob(id);
         return json(res,200,stateResponse(req,read));
       }
       case '/api/engine/typing':{
-        const r=S.role(read(),S.text(b.roleId,100));S.chatAllowed(r);
+        const r=S.role(readMeta(),S.text(b.roleId,100));S.chatAllowed(r);
         if(b.active===false)runtime.userStoppedTyping(r.id);else runtime.userTyping(r.id);
         return json(res,200,{ok:true});
       }
@@ -1347,7 +1574,7 @@ function createApp(options={}){
       });
       case '/api/voice/transcribe':{
         rate('ai:'+clientAddress,40);
-        if(inFlight+runtime.active>=8)S.fail('模型服务正忙，请稍后再试',429,'PROVIDER_BUSY');
+        if(inFlight-backgroundInFlight+runtime.active>=8)S.fail('模型服务正忙，请稍后再试',429,'PROVIDER_BUSY');
         inFlight++;
         try{
         const s=read();
@@ -1370,13 +1597,13 @@ function createApp(options={}){
           if(current.type!=='voice'||current.meta?.audio!==m.meta.audio)S.fail('语音消息已更改，请重试',409,'CONFLICT');
           Object.assign(current.meta,{transcript,contentEmotion:understanding.contentEmotion,voiceEmotion:understanding.voiceEmotion});
           current.meta.transcriptSource=options.demoModel?'demo':'provider';
-        });
+        },{messages:{ids:[m.id],append:true}});
         return json(res,200,stateResponse(req,result.state,{text:transcript,...(options.demoModel?{demo:true}:{})}));
         }finally{inFlight--;}
       }
       case '/api/voice/speak':{
         rate('ai:'+clientAddress,40);
-        if(inFlight+runtime.active>=8)S.fail('模型服务正忙，请稍后再试',429,'PROVIDER_BUSY');
+        if(inFlight-backgroundInFlight+runtime.active>=8)S.fail('模型服务正忙，请稍后再试',429,'PROVIDER_BUSY');
         inFlight++;
         try{
         const s=read(),m=S.find(s.messages,b.messageId),r=S.role(s,m.roleId);
@@ -1397,7 +1624,7 @@ function createApp(options={}){
               ...(message.meta||{}),audio
             };
           }
-        });
+        },{messages:{ids:[m.id],append:true}});
         return json(res,200,stateResponse(req,result.state,{audio}));
         }finally{inFlight--;}
       }
@@ -1419,7 +1646,7 @@ function createApp(options={}){
         const commit=()=>transaction(()=>{
           if(living)MemoryStore.restoreAttached(db,living,restored);
           restored.revision=current.revision+1;
-          db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(restored));
+          messageStore.replace(restored);
           db.exec('DELETE FROM requests');
         });
         if(living)MemoryStore.withRestoreJournal(db,dataDir,commit);else commit();
@@ -1457,16 +1684,18 @@ function createApp(options={}){
     const contentType=types[path.extname(file)];
     if(!contentType)S.fail('文件类型不允许',404);
     const ext=path.extname(file),version=searchParams.get('v');
+    if(file==='/index.html'&&publicRelease.bundled)res.setHeader('X-Pipi-Public-Shell',asset.version);
     const encoding=compressibleStatic.has(ext)&&asset.bytes.length>1024?JsonResponse.negotiate(req.headers['accept-encoding']).encoding:null;
     if(compressibleStatic.has(ext))res.setHeader('Vary','Accept-Encoding');
-    const etag=`"${asset.version}${encoding?'-'+encoding:''}"`;
+    const representation=asset.encodings?.[encoding];
+    const etag=`"${asset.version}${encoding?'-'+encoding:''}${representation?'-'+representation.version:''}"`;
     let cache='public, max-age=0, must-revalidate';
     if(ext!=='.html'&&version===asset.version)cache='public, max-age=31536000, immutable';
     else if(version===ICON_VERSION&&/^\/vendor\/(?:fake-world\/(?:icons|masks)|native-icons)\/[^/]+\.svg$/.test(file))cache='public, max-age=604800, immutable';
     res.setHeader('Cache-Control',cache);
     res.setHeader('ETag',etag);
     if(req.headers['if-none-match']===etag){res.writeHead(304);res.end();return;}
-    if(encoding)return compressedStatic(asset,encoding).then(payload=>{
+    if(encoding)return compressedStatic(file,asset,encoding).then(payload=>{
       if(res.destroyed||res.writableEnded)return;
       res.writeHead(200,{'Content-Type':contentType,'Content-Length':payload.length,'Content-Encoding':encoding});
       res.end(req.method==='HEAD'?undefined:payload);
@@ -1474,14 +1703,30 @@ function createApp(options={}){
     res.writeHead(200,{'Content-Type':contentType,'Content-Length':asset.bytes.length});
     res.end(req.method==='HEAD'?undefined:asset.bytes);
   }
-  function compressedStatic(asset,encoding){
-    const variants=asset.encoded??=new Map();
-    if(!variants.has(encoding)){
-      const payload=staticCompress(asset.bytes,encoding);
-      variants.set(encoding,payload);
-      payload.catch(()=>variants.delete(encoding));
+  async function compressedStatic(file,asset,encoding){
+    if(asset.encodings?.[encoding])return asset.encodings[encoding].bytes;
+    const key=asset.version+'-'+encoding,cached=compressedFiles.get(key);
+    if(cached){
+      compressedFiles.delete(key);
+      compressedFiles.set(key,cached);
+      return cached;
     }
-    return variants.get(encoding);
+    if(compressionInFlight.has(key))return compressionInFlight.get(key);
+    const pending=staticCompress(asset.bytes,encoding);
+    compressionInFlight.set(key,pending);
+    try{
+      const payload=await pending;
+      if((file==='/index.html'||file==='/app.js'||file==='/webview83.css'||file.startsWith('/dist/'))&&payload.length<=1024*1024){
+        compressedFiles.set(key,payload);
+        compressedFileBytes+=payload.length;
+        while(compressedFileBytes>1024*1024||compressedFiles.size>12){
+          const oldest=compressedFiles.keys().next().value;
+          compressedFileBytes-=compressedFiles.get(oldest).length;
+          compressedFiles.delete(oldest);
+        }
+      }
+      return payload;
+    }finally{compressionInFlight.delete(key);}
   }
   const server=http.createServer((req,res)=>{
     let deadline;
@@ -1507,13 +1752,28 @@ function createApp(options={}){
   server.requestTimeout=0;
   server.headersTimeout=15000;
   server.keepAliveTimeout=5000;
-  const revisionQuery=db.prepare('SELECT total_changes() AS revision');
-  runtime=Runtime.create({getState:read,getRevision:()=>revisionQuery.get().revision,mutate,publish,isInitialized:async()=>Boolean(getMeta('password'))&&storageOperation!=='restore'&&!await updateMaintenance()&&storageOperation!=='restore',externalBusy:()=>inFlight,demoModel:options.demoModel,dataDir});
-  stickerQueue=Stickers.create({getState:read,mutate,dataDir,onUsage:runtime.onUsage});
+  runtime=Runtime.create({getState:read,getMetadata:readMeta,getRevision,readChatContext,readRoleState,readMemoryContext,getPendingMessages,getRoleMessage,getRecentRoleMessages,getLastMessage,getActiveChatRoles:at=>db.prepare("SELECT DISTINCT role_id FROM messages WHERE sender='user' AND status<>'demo' AND created_at>? AND created_at<=?").all(at-72*3600000,at).map(row=>row.role_id),getLastUserMessage:roleId=>db.prepare("SELECT id,created_at AS createdAt FROM messages WHERE role_id=? AND sender='user' ORDER BY seq DESC LIMIT 1").get(roleId)||null,mutate,publish,isInitialized:async()=>Boolean(getMeta('password'))&&storageOperation!=='restore'&&!await updateMaintenance()&&storageOperation!=='restore',externalBusy:()=>inFlight-backgroundInFlight,demoModel:options.demoModel,dataDir});
+  stickerQueue=Stickers.create({getState:readMeta,mutate:fn=>mutate(fn,{messages:false}),dataDir,onUsage:runtime.onUsage});
   try{stickerQueue.recover();}catch(error){console.error('Unable to resume sticker analysis during startup:',error?.stack||String(error));}
+  // The local demo may append its fixed samples through the ordinary write path.
+  // This constructor callback is never exposed by production instances or HTTP.
+  if(options.demoModel===true&&options.onDemoSamplesReady)options.onDemoSamplesReady((ids,build)=>{
+    if(closed)S.fail('服务器正在关闭，请稍后重试',503,'SERVER_CLOSING');
+    if(storageOperation)S.fail('资料正在备份或恢复，请稍后重试',409,'BUSY');
+    if(restoreBusy())S.fail('后台任务进行中，请完成后再准备样本',409,'BUSY');
+    if(ids.length!==9||new Set(ids).size!==9||ids.some(id=>typeof id!=='string'||!id.startsWith('demo046-')))throw new Error('演示样本编号无效');
+    const role=readMeta().roles[0];if(!role)S.fail('请先添加一个演示角色');
+    if(ids.some(id=>messageStore.byId(id)))return {roleName:role.remark||role.name,alreadyPrepared:true};
+    return mutate(state=>{
+      const current=S.role(state,role.id),roleName=current.remark||current.name;
+      const rows=build(Object.freeze({roleId:current.id,roleName,profileName:state.profile.name}));
+      if(rows.length!==ids.length||rows.some((row,index)=>row.id!==ids[index]||row.roleId!==current.id))throw new Error('演示样本内容无效');
+      state.messages.push(...rows);return {roleName,alreadyPrepared:false};
+    },{messages:{ids,append:true}}).value;
+  });
   return {
     server,db,dataDir,async listen(listenPort=port,listenHost=host){
-      publicRelease=await AndroidAssets.release(options.publicDir);
+      publicRelease=await AndroidAssets.release(options.publicDir,{buildDir:options.assetBuildDir});
       return new Promise((resolve,reject)=>{
         server.once('error',reject);
         server.listen(listenPort,listenHost,()=>{
@@ -1531,13 +1791,14 @@ function createApp(options={}){
       await stickerQueue.close();
       for(const client of clients)client.res.end();clients.clear();
       await runtime.close();
-      await androidFcm.close();
+      await pushDispatcher.close();
       await androidUpdates.close();
       if(server.listening)await new Promise(resolve=>{
         server.close(resolve);
         server.closeIdleConnections();
       });
       require('./lib/engine/memory-store.cjs').close(dataDir);
+      await MediaThumbnails.close(dataDir);
       db.close();
     }
   };

@@ -1,5 +1,5 @@
 /* Shared touch controls for the classic theme. The glyphs keep their native sizes. */
-body.wechat-classic :is(#view,.navigation-snapshot) > .topbar:has(.back-btn),
+body.wechat-classic :is(#view,.navigation-snapshot) > .topbar:not(.moments-topbar):has(.back-btn),
 body.wechat-classic #overlay .page-editor .modal-header:has(.modal-back) {padding-inline:8px;}
 body.wechat-classic :is(#view,.navigation-snapshot) > .topbar :is(.back-btn,.icon-btn,.nav-text),
 body.wechat-classic #overlay .page-editor .modal-header > :is(.modal-close,.feature-header-action) {

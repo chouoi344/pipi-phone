@@ -6,7 +6,7 @@ const code=app.slice(app.indexOf('  function chatProgressLabel('),app.indexOf(' 
 function fixture(){
   let typing=false,at=100000,timer=0;const timers=new Map(),title={textContent:''},text={textContent:''},cancel={hidden:true},status={hidden:true,querySelector:selector=>selector==='[data-chat-progress-text]'?text:cancel};
   const view={querySelector:selector=>selector==='[data-chat-title]'?title:selector==='.chat-retry-status'?status:{classList:{toggle(){}}}};
-  const scope=vm.createContext({Date:{now:()=>at},view,document:{hidden:false},window:{PipiEngine:{isTyping:()=>typing}},roleById:()=>({name:'保留好友名字'}),roleName:role=>role.name,setInterval:fn=>{const id=++timer;timers.set(id,fn);return id;},clearInterval:id=>timers.delete(id)});
+  const scope=vm.createContext({sessionWritable:()=>true,Date:{now:()=>at},view,document:{hidden:false},window:{PipiEngine:{isTyping:()=>typing}},roleById:()=>({name:'保留好友名字'}),roleName:role=>role.name,setInterval:fn=>{const id=++timer;timers.set(id,fn);return id;},clearInterval:id=>timers.delete(id)});
   vm.runInContext(`let route={name:'chat',arg:'alice'},slowReplyRole='',chatProgressSequence=0,activeChatProgress=null,chatProgressTimer=0;${code}globalThis.ui={updateTyping,label:chatProgressLabel,leave:()=>route={name:'chats'},role:id=>route={name:'chat',arg:id}};`,scope);
   return {scope,ui:scope.ui,title,text,cancel,status,timers,setTyping:value=>{typing=value;},tick:()=>{at+=1000;for(const fn of [...timers.values()])fn();}};
 }
@@ -43,11 +43,14 @@ test('真实SSE error/stop清除未知阶段，open查询后才恢复服务器�
   class Events{constructor(){this.listeners=new Map();streams.push(this);}addEventListener(name,callback){this.listeners.set(name,callback);}emit(name,status){this.listeners.get(name)?.({data:JSON.stringify(status)});}close(){this.closed=true;}}
   f.scope.EventSource=Events;f.scope.window.EventSource=Events;
   const engine=fs.readFileSync(path.join(__dirname,'../public/engine-ui.js'),'utf8'),start=engine.indexOf('  function setChatProgress('),end=engine.indexOf('  function activity(',start);
-  vm.runInContext(`const ui={typing:new Set(),started:false,memCache:new Map(),memRecallResults:new Map(),activity:new Map()};let progressQueries=0;const scheduleDraftKey='',voiceDraftKey='',outreachDraftKey='';const P=()=>({getState:()=>({}),updateTyping:globalThis.ui.updateTyping,syncChatProgress(){progressQueries++;setChatProgress({roleId:'alice',typing:false,slow:false,phase:'tool',startedAt:95000});}});function task(work){work();}async function load(){return {timezone:'UTC'};}function sync(){}function removeSessionKey(){}window.PipiEngine={isTyping:id=>ui.typing.has(id)};${engine.slice(start,end)}globalThis.engine={start,stop,setChatProgress,queries:()=>progressQueries};`,f.scope);
+  vm.runInContext(`const ui={typing:new Set(),started:false,memCache:new Map(),memLoading:new Map(),memExpanded:new Set(),memRecallResults:new Map(),lifeMemoryViews:new Map(),lifeStickerEditing:new Set(),activity:new Map()};let progressQueries=0;const scheduleDraftKey='',voiceDraftKey='',outreachDraftKey='';const P=()=>({getState:()=>({}),updateTyping:globalThis.ui.updateTyping,syncChatProgress(){progressQueries++;setChatProgress({roleId:'alice',typing:false,slow:false,phase:'tool',startedAt:95000});}});function task(work){work();}async function load(){return {timezone:'UTC'};}function sync(){}function removeSessionKey(){}window.PipiEngine={isTyping:id=>ui.typing.has(id)};${engine.slice(start,end)}globalThis.engine={start,stop,pause,setChatProgress,queries:()=>progressQueries};`,f.scope);
   f.scope.engine.start();const stream=streams[0];stream.emit('typing',{roleId:'alice',typing:false,slow:false,phase:'model',startedAt:90000});assert.equal(f.status.hidden,false);assert.equal(f.timers.size,1);
   stream.emit('error');assert.equal(f.status.hidden,true);assert.equal(f.timers.size,0);
   stream.emit('open');assert.equal(f.scope.engine.queries(),1);assert.equal(f.text.textContent,'正在处理操作 · 5秒');assert.equal(f.status.hidden,false);
-  f.scope.engine.stop();assert.equal(f.status.hidden,true);assert.equal(f.timers.size,0);assert.equal(stream.closed,true);
+  f.scope.engine.pause();assert.equal(f.status.hidden,true);assert.equal(f.timers.size,0);assert.equal(stream.closed,true);
+  stream.emit('typing',{roleId:'alice',typing:true,phase:'model',startedAt:90000});assert.equal(f.status.hidden,true);
+  f.scope.engine.start();streams[1].emit('open');assert.equal(f.scope.engine.queries(),2);assert.equal(f.status.hidden,false);
+  f.scope.engine.stop();assert.equal(f.status.hidden,true);assert.equal(f.timers.size,0);assert.equal(streams[1].closed,true);
 });
 test('断线前已发出的GET进度晚到不复活旧阶段，重连新查询能恢复',async()=>{
   const f=fixture();let release;
@@ -57,4 +60,16 @@ test('断线前已发出的GET进度晚到不复活旧阶段，重连新查询�
   f.ui.updateTyping('alice',false,{phase:'model',startedAt:90000});const pending=f.scope.pollProgress();f.ui.updateTyping(undefined,false,null);
   release({phase:'model',startedAt:90000,typing:false,slow:false});await pending;assert.equal(f.status.hidden,true);assert.equal(f.timers.size,0);
   f.scope.api=async()=>({phase:'media',operation:'image',startedAt:99000,typing:false,slow:false});await f.scope.pollProgress();assert.equal(f.text.textContent,'正在生成图片 · 1秒');assert.equal(f.status.hidden,false);
+});
+test('离线本机副本不查询或编造实时进度，确认联网后才读取',async()=>{
+  const f=fixture();let queries=0;f.scope.sessionWritable=()=>false;f.scope.api=async()=>{queries++;return {phase:'model',startedAt:99000};};f.scope.window.PipiEngine.setChatProgress=progress=>f.ui.updateTyping(progress.roleId,progress.slow,progress);
+  const start=app.indexOf('  async function syncChatProgress('),end=app.indexOf('  async function cancelChatReply(',start);vm.runInContext(app.slice(start,end)+'globalThis.pollProgress=syncChatProgress;',f.scope);
+  await f.scope.pollProgress();assert.equal(queries,0);assert.equal(f.status.hidden,true);f.scope.sessionWritable=()=>true;await f.scope.pollProgress();assert.equal(queries,1);assert.equal(f.status.hidden,false);
+});
+test('流式思考复用现有状态栏，正文首字到达后显示输入提示，结束恢复好友名字',()=>{
+  const f=fixture();
+  f.ui.updateTyping('alice',false,{phase:'reasoning',startedAt:99000});assert.equal(f.text.textContent,'正在整理回复 · 1秒');assert.equal(f.status.hidden,false);
+  f.setTyping(true);f.ui.updateTyping('alice',false,{phase:'writing',startedAt:99000});
+  assert.equal(f.title.textContent,'对方正在输入');assert.equal(f.status.hidden,true);assert.equal(f.timers.size,0);
+  f.setTyping(false);f.ui.updateTyping('alice',false,{phase:null});assert.equal(f.title.textContent,'保留好友名字');
 });

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
-// Run with PIPI_LEGACY_SERVER_ROOT pointing to the extracted v0.13.x source release.
+// Point PIPI_LEGACY_SERVER_ROOT to an extracted, pre-split source release.
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
@@ -70,19 +70,43 @@ function portable(state){
   return copy;
 }
 
+// The handoff adds two inheritable image preferences and a computed availability field.
+function compareOldState(current,legacy){
+  const copy=structuredClone(current);
+  if(copy.imageAvailability&&!legacy.imageAvailability){
+    assert.equal(copy.imageAvailability.modelReady,false);
+    assert.equal(copy.imageAvailability.enabled,false);
+    delete copy.imageAvailability;
+  }
+  for(const role of copy.roles){
+    const oldRole=legacy.roles.find(item=>item.id===role.id);
+    if(!oldRole)continue;
+    for(const key of ['imageMode','momentsPhotoMode'])if(key in role&&!(key in oldRole)){
+      assert.equal(role[key],'global');delete role[key];
+    }
+  }
+  assert.deepEqual(copy,legacy);
+}
+
 test('old data reopens unchanged and JSON and TAR restore in both directions',async t=>{
   assert.ok(old,'Set PIPI_LEGACY_SERVER_ROOT to the extracted old version');
-  assert.match(require(path.join(old,'package.json')).version,/^0\.13\./);
+  assert.match(require(path.join(old,'package.json')).version,/^0\.(?:13\.|14\.5$)/);
+  assert.equal(fs.existsSync(path.join(old,'lib/message-store.cjs')),false,'The control release must use inline messages');
   const temp=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-s4-roundtrip-')),dir=path.join(temp,'original');
   fs.mkdirSync(dir);t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
   let server=await open(old,dir,()=>syntheticState(old,dir));let original,oldBundle,newBundle;
   try{original=await server.ok('/api/state');oldBundle=await bundle(server);}finally{await server.close();}
   server=await open(current,dir);
-  try{assert.deepEqual(await server.ok('/api/state'),original);newBundle=await bundle(server);}finally{await server.close();}
+  try{compareOldState(await server.ok('/api/state'),original);newBundle=await bundle(server);}finally{await server.close();}
   const {exportedAt:oldTime,...oldPayload}=oldBundle.json;
   const {exportedAt:newTime,...newPayload}=newBundle.json;
-  assert.deepEqual(newPayload,oldPayload);
-  assert.deepEqual(await tarContents(newBundle.tar),await tarContents(oldBundle.tar));
+  compareOldState(newPayload.state,oldPayload.state);
+  assert.deepEqual({...newPayload,state:undefined},{...oldPayload,state:undefined});
+  const nextTar=await tarContents(newBundle.tar),prevTar=await tarContents(oldBundle.tar);
+  compareOldState(nextTar.payload.state,prevTar.payload.state);
+  assert.deepEqual({...nextTar.payload,state:undefined},{...prevTar.payload,state:undefined});
+  assert.deepEqual(nextTar.media,prevTar.media);
+  assert.deepEqual(new Map(nextTar.mediaManifest.map(file=>[file.name,file])),new Map(prevTar.mediaManifest.map(file=>[file.name,file])));
   const expected=new Map();
   for(const [name,root,data] of [['old-control',old,oldBundle],['old-to-new',current,oldBundle],['new-to-old',old,newBundle]]){
     for(const format of ['json','tar']){
@@ -92,7 +116,7 @@ test('old data reopens unchanged and JSON and TAR restore in both directions',as
         const state=await dest.ok('/api/state');
         assert.deepEqual(state.messages.map(m=>[m.id,m.type,m.content]),original.messages.map(m=>[m.id,m.type,m.content]));
         if(name==='old-control')expected.set(format,portable(state));
-        else assert.deepEqual(portable(state),expected.get(format));
+        else compareOldState(portable(state),expected.get(format));
         for(const url of [state.messages.find(m=>m.type==='image').content,state.messages.find(m=>m.type==='voice').meta.audio]){
           const bytes=await dest.ok(url);assert.ok(bytes.length>100);
         }

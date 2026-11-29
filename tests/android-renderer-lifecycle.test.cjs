@@ -11,9 +11,10 @@ test('renderer loss detaches the broken view and restarts the trusted connection
   assert.match(handler,/blobDownloads\.rendererGone\(\)/);
   assert.match(java('BlobDownloads'),/void rendererGone\(\)\s*\{\s*cancel\(false\)/);
 });
-test('photo decoding has its own executor and the shell declares haptic feedback',()=>{
+test('photo decoding is serialized on the bounded worker pool and the shell declares haptic feedback',()=>{
   const activity=java('MainActivity');
-  assert.match(activity,/pickedImages\.execute\([\s\S]*normalizePickedImageUri/);
-  assert.match(activity,/pickedImages\.shutdown\(\)/);
+  assert.match(activity,/runWork\(\(\) -> \{[\s\S]*synchronized\(pickedImageLock\)\{[\s\S]*normalizePickedImageUri/);
+  assert.match(activity,/ThreadPoolExecutor\(3,\s*3,[\s\S]*ArrayBlockingQueue<>\(32\)/);
+  assert.match(activity,/network\.shutdown(Now)?\(\)/);
   assert.match(fs.readFileSync(path.join(src,'AndroidManifest.xml'),'utf8'),/android\.permission\.VIBRATE/);
 });

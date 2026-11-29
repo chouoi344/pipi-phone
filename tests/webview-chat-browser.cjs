@@ -308,9 +308,9 @@ async function run() {
     assert.equal(await page.evaluate(probe('PAGE_STARTED')), true, 'native page-ready check');
     for (const skin of ['classic', 'waterdrop']) {
       // Exercise both renderers with a test-only entitlement in this page.
-      await page.evaluate(id => {
+      await page.evaluate(async id => {
         PipiSkins.configure({waterdropActivated: true});
-        PipiSkins.select(id);
+        await PipiSkins.select(id);
       }, skin);
       await exerciseAlbum(page, friend.id, tap);
       await tap('[data-open-chat]');

@@ -1,4 +1,5 @@
 'use strict';
+const FixtureState=require('./fixtures/stored-state.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {createApp}=require('../scripts/sample-data.cjs'),Schedule=require('../lib/engine/modules/schedule.cjs'),D=require('../lib/engine/schedule-data.cjs');
 test('schedule panel API saves isolated friend data, generates through fallback, and preserves it on failure and restart',async t=>{
@@ -36,6 +37,6 @@ test('schedule panel API saves isolated friend data, generates through fallback,
  const generated=await action(r1,'generate');assert.deepEqual(calls,['primary','backup']);assert.equal(generated.view.generation.status,'ready');assert.ok(generated.view.plan.originalSlots.length);assert.ok(generated.view.history.length);assert.equal(generated.view.promises[0].status,'cancelled');
  assert.deepEqual((await ok(request(endpoint+'?roleId='+r2))).view.wardrobe,[]);
  const before=structuredClone(generated.view.plan);failAll=true;const failed=await request(endpoint,{roleId:r1,action:'generate'});assert.equal(failed.status,502);const after=await ok(request(endpoint+'?roleId='+r1));assert.deepEqual(after.view.plan,before);assert.equal(after.view.generation.status,'failed');
- const stored=JSON.parse(app.db.prepare('SELECT json FROM app WHERE id=1').get().json);assert.equal(stored.settings.ai.sources.find(s=>s.id==='isolated').key,'ISOLATED_SCHEDULE_KEY');assert.equal(stored.messages.length,setup.state.messages.length);Schedule.validateRestore(stored);
+ const stored=FixtureState.readState(app.db);assert.equal(stored.settings.ai.sources.find(s=>s.id==='isolated').key,'ISOLATED_SCHEDULE_KEY');assert.equal(stored.messages.length,setup.state.messages.length);Schedule.validateRestore(stored);
  await app.close();await start();await ok(request('/api/login',{password:'Schedule-isolated-test_2026!'}));const restored=await ok(request(endpoint+'?roleId='+r1));assert.deepEqual(restored.view.plan,before);assert.deepEqual(restored.view.profile,profile);assert.equal(restored.view.events[0].status,'done');
 });

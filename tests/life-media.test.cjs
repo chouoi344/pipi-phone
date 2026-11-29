@@ -45,10 +45,10 @@ test('tool persists first shot after second fails and resends without model',asy
   const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWVQAAAAASUVORK5CYII=';
   P.generateImage=async()=>{if(++calls===2)throw new Error('isolated failure');return image;};t.after(()=>{P.generateImage=previous;});
   const ctx={roleId,getState:()=>structuredClone(state),mutate:fn=>{const next=structuredClone(state),value=fn(next);state=next;return {value,state};}};
-  await assert.rejects(Photo.tools[0].execute('send_selfie',{prompt:'拍两张',count:2},ctx),/isolated failure/);
+  await assert.rejects(Photo.tools[0].execute('send_photo',{mode:'selfie',description:'拍两张',count:2},ctx),/isolated failure/);
   assert.equal(state.engine.data.selfie.photos[roleId].length,1);assert.equal(state.messages.length,1);
   state.settings.ai.assign.image='';
-  await Photo.tools[0].execute('send_selfie',{action:'resend',prompt:''},ctx);
+  await Photo.tools[0].execute('send_photo',{mode:'album_reuse',description:''},ctx);
   assert.equal(calls,2);assert.equal(state.messages.length,2);assert.equal(state.messages[1].content,image);
 });
 test('continuation keeps original identity snapshot and generic edits use user photo',()=>{

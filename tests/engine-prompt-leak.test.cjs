@@ -13,8 +13,8 @@ test('实际泄漏样本截断到最早指纹，截断内容只是上一轮的�
 });
 
 test('新增思考指纹均能识别，正常台词保持原样',()=>{
-  for(const text of ['现在你要回复她','注意当前上下文','规则里说了“线上聊天”','规则里写「线上聊天」','今天(2026-11-28)星期六','18:23，小香菜发来了消息：图片','system_reminder','CHARACTER_LIFE','life_rules'])assert.equal(R.leakedReasoning(text),true,text);
-  for(const text of ['怎么突然不开心了？','今天无锡挺冷的，多穿点。','等等，你刚说什么？','不想吃就先不吃，饿了再说。','我妈刚发来消息：“早点睡”','你是一个喜欢吃苹果的外星旅行家']){
+  for(const text of ['现在你要回复她','注意当前上下文','规则里说了“线上聊天”','规则里写「线上聊天」','turn_context','system_reminder','CHARACTER_LIFE','life_rules'])assert.equal(R.leakedReasoning(text),true,text);
+  for(const text of ['今天(2026-11-28)星期六','18:23，小香菜发来了消息：图片','1. 买牛奶\n2. 给你留一份','不对，她肯定想要明早的车票。','我还记得，规则里写「每人轮流」。','怎么突然不开心了？','今天无锡挺冷的，多穿点。','等等，你刚说什么？','不想吃就先不吃，饿了再说。','我妈刚发来消息：“早点睡”','你是一个喜欢吃苹果的外星旅行家']){
     assert.equal(R.leakedReasoning(text),false,text);assert.equal(R.beforeLeak(text),text,text);
   }
 });
@@ -29,6 +29,8 @@ test('固定规则原文连续12字才算回显，空白不拼接，截断取全
 test('本轮提醒完整块和未闭合块都不出现在对话里',()=>{
   assert.equal(R.filterDialogue('你好。<system_reminder>当前时间：18:23\n内部背景</system_reminder>我在。').text,'你好。我在。');
   assert.equal(R.filterDialogue('你好。\n<system_reminder>当前时间：18:23\n内部背景').text,'你好。');
+  assert.equal(R.filterDialogue('你好。<turn_context>私密记忆\n资料</turn_context>再聊。').text,'你好。再聊。');
+  assert.equal(R.filterDialogue('你好。\n<turn_context>私密记忆').text,'你好。');
 });
 
 test('近期重复只比较最后6条助手文字，所有片段都重复才成立',()=>{

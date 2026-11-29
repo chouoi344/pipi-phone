@@ -102,10 +102,18 @@ test('防抖：显式2.5秒及小于8秒的已生效上限保留，新配置使�
   assert.equal(R.get('waiting').settings.find(field=>field.key==='maxWaitSeconds').max,8);
 });
 
-test('防抖：持续连发期间判断零调用，稳定后的判断仅一次且包含整批消息',async()=>{
+test('防抖：持续连发期间判断零调用，稳定后的判断仅一次且包含整批消息',async t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date'],now:Date.now()});
   const calls=[];
   await withDecision(async(s,req)=>{calls.push(req.text);return {complete:true,probability:1};},async()=>{
-    const f=fixture();try{f.send('甲');await sleep(30);f.send('乙');await sleep(30);f.send('丙');assert.equal(calls.length,0);await until(()=>!f.runtime.isBusy(f.roleId));assert.deepEqual(calls,['甲\n乙\n丙']);assert.equal(f.requests.length,1);}finally{await f.runtime.close();}
+    const f=fixture();R.apply(f.state(),'segments',{enabled:false});
+    try{
+      f.send('甲');t.mock.timers.tick(30);await new Promise(setImmediate);assert.equal(calls.length,0);
+      f.send('乙');t.mock.timers.tick(30);await new Promise(setImmediate);assert.equal(calls.length,0);
+      f.send('丙');t.mock.timers.tick(49);await new Promise(setImmediate);assert.equal(calls.length,0);
+      t.mock.timers.tick(1);await new Promise(setImmediate);
+      assert.equal(f.runtime.isBusy(f.roleId),false);assert.deepEqual(calls,['甲\n乙\n丙']);assert.equal(f.requests.length,1);
+    }finally{await f.runtime.close();}
   });
 });
 

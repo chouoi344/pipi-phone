@@ -10,14 +10,14 @@ function fixture(){
 }
 test('发现页的全局开关统一限制角色工具可见性与执行，重新开启保留能力',async()=>{
   const f=fixture();
-  const toggles={allowPat:'pat_user',allowQuote:'reply_quote',allowRecall:'recall_message',allowStickers:'search_stickers'};
-  f.mutate(s=>{s.roles[0].stickers=[{id:'one',name:'微笑',image:'data:image/png;base64,AA=='}];});
+  const toggles={allowPat:'pat_user',allowQuote:'reply_quote',allowRecall:'recall_message',allowStickers:'send_sticker'};
+  f.mutate(s=>{s.roles[0].stickers=[{id:'one',name:'微笑',image:'data:image/png;base64,AA=='}];const K=require('../lib/engine/stickers.cjs');K.ensure(s)[K.key(s.roles[0].stickers[0].image)].status='ready';});
   const names=()=>R.tools(f.state(),f.state().roles[0]).map(tool=>tool.function.name);
   for(const name of Object.values(toggles))assert.ok(names().includes(name),name);
   f.mutate(s=>R.apply(s,'actions',Object.fromEntries(Object.keys(toggles).map(key=>[key,false]))));
   for(const name of Object.values(toggles)){
     assert.ok(!names().includes(name),name);
-    await assert.rejects(A.execute(name,{},f.ctx(f.a)),/当前不可用/);
+    await assert.rejects(R.executeTool(name,{},f.ctx(f.a)),/当前不可用/);
   }
   assert.equal(f.state().roles[0].stickers[0].id,'one');
   assert.equal(f.state().messages.length,0);
@@ -133,11 +133,11 @@ test('选图只返回说明和标识，允许重发当前图片，查找随对�
   R.apply(s,'actions',{allowQuote:false,allowRecall:false,allowStickers:false});
   const ctx={...f.ctx(f.a),targetId:image.id};
   const select=R.tools(s,r,{}).find(t=>t.function.name==='select_message_targets');
-  assert.deepEqual(select.function.parameters.properties.action.enum,['send_image']);
+  assert.deepEqual(select.function.parameters.properties.action.enum,['send_photo']);
   await assert.rejects(R.executeTool('select_message_targets',{action:'reply_quote'},ctx),/选项无效/);
-  const selected=await R.executeTool('select_message_targets',{action:'send_image'},ctx);
+  const selected=await R.executeTool('select_message_targets',{action:'send_photo'},ctx);
   assert.deepEqual(selected.messages.map(m=>m.preview),['窗外的山']);assert.ok(!JSON.stringify(selected).includes('base64'));
-  const result=await R.executeTool('send_image',{messageId:selected.messages[0].messageId},ctx);
+  const result=await R.executeTool('send_photo',{mode:'album_reuse',sourceMediaId:selected.messages[0].messageId},ctx);
   assert.equal(S.find(f.state().messages,result.messageId).content,testImage);
   R.apply(f.state(),'actions',{allowImages:false});
   assert.ok(!R.tools(f.state(),S.role(f.state(),f.a),{}).some(t=>t.function.name==='select_message_targets'));
@@ -161,7 +161,7 @@ test('表情库按好友隔离，语音工具仅在配置后出现',async()=>{
   s.settings.ai.assign.tts='missing-tts';assert.ok(!A.definitions(s,s.roles[0]).some(t=>t.function.name==='send_voice'));
   addVoiceModel(s);
   assert.ok(A.definitions(s,s.roles[0]).some(t=>t.function.name==='send_voice'));
-  await assert.rejects(A.execute('send_sticker',{id:'b-sticker'},f.ctx(f.a)),/不存在/);const result=await A.execute('send_sticker',{id:'a-sticker'},f.ctx(f.a));assert.equal(S.find(f.state().messages,result.messageId).content,'ISOLATED_IMAGE');
+  assert.equal((await R.executeTool('send_sticker',{mood_or_query:'秘密'},f.ctx(f.a))).sent,false);const result=await R.executeTool('send_sticker',{mood_or_query:'庆祝'},f.ctx(f.a));assert.equal(S.find(f.state().messages,result.messageId).content,'ISOLATED_IMAGE');
 });
 test('未来事项只列出和修改自己的提醒，已取消动作不落盘',async()=>{
   const f=fixture(),job=await A.execute('future_task',{action:'create',note:'将来喝水',userRequested:true,schedule:{type:'once',at:Date.now()+60000}},f.ctx(f.a));
@@ -171,6 +171,7 @@ test('未来事项只列出和修改自己的提醒，已取消动作不落盘',
 
 const testImage='data:image/png;base64,'+Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),Buffer.alloc(4),Buffer.from('IHDR'),Buffer.alloc(8)]).toString('base64');
 function addVoiceModel(s){
+  s.roles[0].voiceMode='only_tool';
   const ai=s.settings.ai;
   ai.sources.push({id:'tts-test-provider',baseUrl:'https://isolated.example/v1',key:'test'});
   ai.models.push({id:'test-tts',sourceId:'tts-test-provider',kind:'tts',model:'test-tts'});
@@ -238,23 +239,36 @@ test('工具展示文字清除思考内容，正常提及 think 的文字保留'
   await assert.rejects(A.execute('post_moment',{text:'<think>只有推理</think>'},f.ctx(f.a)),/不能为空/);
 });
 
-test('语义检索仅本角色已标注候选，限6项且无匹配不随机发送',async()=>{
+test('表情一步按语义发送，跳过未标注、其他好友和最近用过的同分表情',async()=>{
   const f=fixture(),s=f.state(),r=s.roles[0],K=require('../lib/engine/stickers.cjs');
   r.stickers=Array.from({length:8},(_,i)=>({id:'s'+i,name:'文件名',image:'IMAGE'+i}));
-  s.stickerSemantics={};for(const [i,sticker]of r.stickers.entries())s.stickerSemantics[K.key(sticker.image)]={status:i===7?'pending':'ready',meaning:'开心庆祝',tags:['喜悦'],usage:'收到好消息',description:'猫举手',visibleText:'好耶'};
+  s.stickerSemantics={};
+  for(const [i,sticker] of r.stickers.entries())s.stickerSemantics[K.key(sticker.image)]={status:i===7?'pending':'ready',meaning:'开心庆祝',tags:['喜悦'],usage:'收到好消息',description:'猫举手',visibleText:'好耶'};
   s.roles[1].stickers=[{id:'secret',image:'SECRET'}];s.stickerSemantics[K.key('SECRET')]={status:'ready',meaning:'开心',tags:[],usage:''};
   s.messages.push({roleId:r.id,sender:'assistant',meta:{stickerId:'s0'},createdAt:123});
-  const found=await A.execute('search_stickers',{query:'开心'},f.ctx(r.id));assert.equal(found.length,6);assert.equal(found.some(x=>['s7','secret'].includes(x.id)),false);assert.ok(found.every(x=>x.meaning==='开心庆祝'));assert.ok(found.every(x=>'recentUsed' in x));
-  assert.deepEqual(await A.execute('search_stickers',{query:'生气愤怒'},f.ctx(r.id)),[]);
-  await assert.rejects(A.execute('send_sticker',{id:'s7'},f.ctx(r.id)),/没有可用语义/);
-  const sent=await A.execute('send_sticker',{id:'s1'},f.ctx(r.id));const message=S.find(f.state().messages,sent.messageId);assert.equal(message.meta.stickerSemantic.visibleText,'好耶');assert.match(message.meta.caption,/开心庆祝/);
-  f.state().stickerSemantics={};assert.equal(message.meta.stickerSemantic.meaning,'开心庆祝');
+  const send=mood_or_query=>R.executeTool('send_sticker',{mood_or_query},f.ctx(r.id));
+  assert.equal((await send('生气愤怒')).sent,false);
+  assert.equal(f.state().messages.length,1);
+  const ids=[];
+  for(let i=0;i<7;i++){
+    const sent=await send('开心'),message=S.find(f.state().messages,sent.messageId);
+    ids.push(message.meta.stickerId);assert.equal(message.meta.stickerSemantic.visibleText,'好耶');assert.match(message.meta.caption,/开心庆祝/);
+  }
+  assert.equal(new Set(ids).size,7);assert.ok(ids.every(id=>/^s[0-6]$/.test(id)));assert.equal(ids.at(-1),'s0');
+  f.state().stickerSemantics={};assert.equal(f.state().messages.at(-1).meta.stickerSemantic.meaning,'开心庆祝');
 });
-
-test('默认registry可检索表情且工具说明遵守不发图与最近重复约束',async()=>{
-  const f=fixture(),s=f.state(),r=s.roles[0],K=require('../lib/engine/stickers.cjs');r.stickers=[{id:'s',image:'IMG'}];s.stickerSemantics={[K.key('IMG')]:{status:'ready',meaning:'开心',tags:[],usage:''}};
-  const definitions=R.tools(s,r,{});for(const name of ['search_stickers','send_sticker']){const description=definitions.find(t=>t.function.name===name).function.description;assert.match(description,/不要图片/);assert.match(description,/最近重复/);}
-  const found=await R.executeTool('search_stickers',{query:'开心'},f.ctx(r.id));assert.equal(found[0].id,'s');
+test('公开表情工具只有一个，关闭后旧入口和已经拿到的工具都不能调用',async()=>{
+  const f=fixture(),s=f.state(),r=s.roles[0];r.stickers=[{id:'s',image:'IMG'}];
+  const K=require('../lib/engine/stickers.cjs');K.ensure(s);
+  assert.ok(!R.tools(s,r,{}).some(t=>t.function.name==='send_sticker'));
+  K.get(s,'IMG').status='ready';
+  const definitions=R.tools(s,r,{}),sticker=definitions.find(t=>t.function.name==='send_sticker').function;
+  assert.match(sticker.description,/不要图片/);assert.match(sticker.description,/最近重复/);
+  assert.deepEqual(sticker.parameters.required,['mood_or_query']);
+  assert.ok(!definitions.some(t=>t.function.name==='search_stickers'));
+  await assert.rejects(R.executeTool('search_stickers',{query:'开心'},f.ctx(r.id)),/不可用/);
+  R.apply(s,'actions',{allowStickers:false});
+  await assert.rejects(R.executeTool('send_sticker',{mood_or_query:'开心'},f.ctx(r.id)),/不可用/);
 });
 
 test('普通画图不带自拍素材，编辑只用可信本轮素材且保留用户原话',async()=>{

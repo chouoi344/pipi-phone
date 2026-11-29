@@ -15,8 +15,8 @@ async function verify(browser,mode,skin,provider){
     await page.waitForSelector('#dismiss-notice');await page.click('#dismiss-notice');await page.waitForFunction(()=>!document.querySelector('.first-notice'));
     await page.evaluate(()=>{document.querySelector('[name=displayName]').value='分页验证';for(const f of document.querySelectorAll('[type=password]'))f.value='Page-Events-2026';document.querySelector('#auth-form [type=submit]').click();});
     await page.waitForSelector('[data-open-chat]');
-    await page.evaluate(s=>{
-      PipiSkins.configure({waterdropActivated:true});PipiSkins.select(s);
+    await page.evaluate(async s=>{
+      PipiSkins.configure({waterdropActivated:true});await PipiSkins.select(s);
       window.probe={animations:[],oldRequests:0,visibleNotices:[],counts:[]};
       const animate=Element.prototype.animate;
       Element.prototype.animate=function(...args){if(this.matches('.message-row[data-message]'))probe.animations.push(this.dataset.message);return animate.apply(this,args);};

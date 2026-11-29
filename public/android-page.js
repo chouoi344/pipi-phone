@@ -40,8 +40,20 @@
     if (notification?.isConnected && notification.classList.contains('android-notice-dragging')) return;
     notification?.remove(); clearTimeout(noticeTimer);
     const button = document.createElement('button'); button.type = 'button'; button.className = 'android-chat-notice'; button.dataset.roleId = role.id;
-    const title = document.createElement('strong'), preview = document.createElement('span');
-    title.textContent = role.remark || role.name; preview.textContent = message.type === 'text' ? message.content.slice(0, 120) : message.type === 'image' && message.meta?.stickerId ? '[表情]' : ({voice:'[语音]', image:'[图片]', transfer:'[转账]', redpacket:'[红包]', forward:'[聊天记录]'})[message.type] || '收到新消息';
+    const title = document.createElement('strong'), preview = document.createElement('span'), body = document.createElement('span'), portrait = document.createElement('span');
+    title.textContent = role.remark || role.name;
+    let copy = message.content;
+    if(message.sender==='system'&&message.meta?.kind==='pat'){
+      const prefix=[role.remark,role.name].filter(Boolean).flatMap(name=>['“'+name+'”',name]).find(name=>copy.startsWith(name+'拍了拍'));
+      if(prefix)copy=copy.slice(prefix.length);
+    }
+    preview.textContent = message.type === 'text' ? copy.slice(0, 120) : message.type === 'image' && message.meta?.stickerId ? '[表情]' : ({voice:'[语音]', image:'[图片]', transfer:'[转账]', redpacket:'[红包]', forward:'[聊天记录]'})[message.type] || '收到新消息';
+    portrait.className='android-notice-avatar';portrait.setAttribute('aria-hidden','true');
+    if(window.Pipi?.avatar){
+      portrait.innerHTML=window.Pipi.avatar(role,36,true);
+      portrait.querySelector('img')?.addEventListener('error',()=>{portrait.innerHTML=window.Pipi.avatar({...role,avatar:''},36,true);},{once:true});
+    }else portrait.textContent=Array.from(role.remark||role.name)[0];
+    body.className='android-notice-body';body.append(title,preview);
     const previousFocus = document.activeElement;
     let pointer = null, moved = false, suppressClick = false;
     const dismissButton = () => {
@@ -76,7 +88,7 @@
       else noticeTimer = setTimeout(dismissButton, 5000);
     };
     button.onpointerup = finish; button.onpointercancel = finish; button.onlostpointercapture = finish;
-    button.append(title, preview); button.setAttribute('aria-label', `打开${title.textContent}的聊天`);
+    button.append(portrait, body); button.setAttribute('aria-label', `打开${title.textContent}的聊天`);
     button.onclick = event => { if (suppressClick && event?.detail !== 0) { event.preventDefault(); event.stopPropagation(); return; } if (adapter.openChat(role.id)) dismissButton(); };
     button.onkeydown = event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); if (previousFocus?.isConnected) previousFocus.focus({preventScroll:true}); dismissButton(); } };
     document.querySelector('.phone-shell').append(button); notification = button;
@@ -87,13 +99,13 @@
   window.PipiChatNotice = Object.freeze({observeState, navigated, clear, rebase, dismiss, connect(value) { adapter = value; }});
 })();
 (() => {
-  if (!/\bPipiPhoneAndroid\/1(?:\.|\b)/.test(navigator.userAgent)) return;
-  document.documentElement.dataset.pipiAndroid = 'true';
+  const native = /\bPipiPhoneAndroid\/1(?:\.|\b)/.test(navigator.userAgent);
+  if (native) document.documentElement.dataset.pipiAndroid = 'true';
   const storageKey = 'pipi.android-page.v1', maxAge = 7 * 86400000;
   const pageNames = new Set(['chats', 'chat', 'contacts', 'discover', 'me']);
-  const snapshots = new Map();
   let adapter, scope = '', saved = null, restored = false, gesture = null, saveTimer, storageWarned = false;
-  let pendingChat = '', offlineRole = '', offline = false, pickedPhoto = null;
+  let pendingChat = '', pickedPhoto = null, idleSave = 0, generation = 0, feedHealthy = false, legacyRead = false, uiSaved = false;
+  let clearing=Promise.resolve(true);
   const view = () => document.getElementById('view');
   const pageKey = page => JSON.stringify([page.name, page.arg]);
   const text = (value, limit) => typeof value === 'string' ? value.slice(0, limit) : '';
@@ -107,14 +119,21 @@
   // model drafts, attachments, auth tokens or arbitrary route arguments here.
   function cleanCheckpoint(input) {
     const output = {route:cleanPage(input?.route), stack:[], drafts:[], chats:[], contacts:[], chatsTop:number(input?.chatsTop), contactsTop:number(input?.contactsTop)};
+    if(['classic','waterdrop'].includes(input?.skin?.id))output.skin={id:input.skin.id,waterdropActivated:input.skin.waterdropActivated===true};
+    if(input?.mediaThumbnails===true)output.mediaThumbnails=true;
     output.contacts = (Array.isArray(input?.contacts) ? input.contacts : []).slice(0, 200)
       .filter(contact => typeof contact?.roleId === 'string' && contact.roleId.length <= 200)
       .map(contact => ({roleId:contact.roleId, name:text(contact.name, 120)}));
-    output.stack = (Array.isArray(input?.stack) ? input.stack : []).slice(-12).filter(page => pageNames.has(page?.name)).map(cleanPage);
+    const stack = (Array.isArray(input?.stack) ? input.stack : []).slice(-12).filter(page => pageNames.has(page?.name)).map(cleanPage);
+    for(const page of stack){const previous=output.stack[output.stack.length-1];if(!previous||pageKey(previous)!==pageKey(page))output.stack.push(page);}
+    while(output.stack.length&&pageKey(output.stack[output.stack.length-1])===pageKey(output.route))output.stack.pop();
     for (const draft of (Array.isArray(input?.drafts) ? input.drafts : []).slice(-200)) {
       if (typeof draft?.roleId !== 'string' || draft.roleId.length > 200) continue;
       const value = text(draft.text, 20000);
-      if (value) output.drafts.push({roleId:draft.roleId, text:value});
+      const quote = text(draft.quote, 200);
+      if (value || quote) output.drafts.push({roleId:draft.roleId, text:value, quote,...(typeof draft.outboxRequestId==='string'&&/^[-\w]{8,100}$/.test(draft.outboxRequestId)?{outboxRequestId:draft.outboxRequestId}:{}),
+        selection:{start:Math.min(value.length,number(draft.selection?.start)),end:Math.min(value.length,number(draft.selection?.end))},
+        scroll:{input:number(draft.scroll?.input),emoji:number(draft.scroll?.emoji)}});
     }
     let messageBudget = 600000;
     for (const chat of (Array.isArray(input?.chats) ? input.chats : []).slice(-8)) {
@@ -148,39 +167,129 @@
       localStorage.removeItem(storageKey); return null;
     }
   }
-  function forgetDeviceCache() {
-    clearTimeout(saveTimer); endGesture(); window.PipiChatNotice.clear();
-    localStorage.removeItem(storageKey); snapshots.clear(); pickedPhoto = null; saved = null; scope = ''; restored = false; pendingChat = ''; offline = false;
+  function forgetDeviceCache({preserveCache=false}={}) {
+    const previousScope = scope;
+    generation++; clearTimeout(saveTimer); if(idleSave){if(window.cancelIdleCallback)window.cancelIdleCallback(idleSave);else clearTimeout(idleSave);idleSave=0;} endGesture(); window.PipiChatNotice.clear();
+    window.PipiMotion?.clearPreviews(); pickedPhoto = null; saved = null; scope = ''; restored = false; pendingChat = '';
+    if(!preserveCache){
+      localStorage.removeItem(storageKey);nativeCommand({action:'clear',...(previousScope?{scope:previousScope}:{})});
+      const operation=window.PipiLocalCache?.clear(previousScope || undefined);
+      clearing=Promise.all([clearing,operation]).then(()=>true);
+      clearing.catch(error=>{console.error('本机副本尚未清理完成',error);adapter?.warn('本机副本已锁定，缓存清理尚未完成；重新打开后会继续清理。');});
+    }
     adapter?.clear();
+    return clearing;
+  }
+  let sessionPort=null, sessionReady=false, sessionFallback=0, sessionSequence=0, sessionGeneration=0;
+  const pendingSessionEvents=new Map();
+  function sessionAccepted(value) { return value==='ok'||value==='queued'; }
+  function settleSessionEvent(id,result) {
+    if(!sessionAccepted(result))return;
+    for(const [action,pending] of pendingSessionEvents)if(pending.id===id){pendingSessionEvents.delete(action);break;}
+    if(!pendingSessionEvents.size){clearTimeout(sessionFallback);sessionFallback=0;}
+  }
+  function scheduleSessionFallback(token) {
+    if(sessionFallback||!pendingSessionEvents.size)return;
+    const generation=sessionGeneration;
+    sessionFallback=setTimeout(()=>{
+      sessionFallback=0;
+      for(const pending of [...pendingSessionEvents.values()]){
+        if(generation!==sessionGeneration)return;
+        const result=window.prompt('pipi-session:'+token,pending.value);
+        if(generation!==sessionGeneration)return;
+        settleSessionEvent(pending.id,result);
+        if(!sessionAccepted(result))console.error('本机离线身份握手未被确认',result);
+      }
+    },500);
+  }
+  window.addEventListener('message',event=>{
+    const token=document.querySelector('meta[name="pipi-recording"]')?.content;
+    if(!native||!window.__pipiSessionEvents||!token||event.data!=='pipi-session-port:'+token||!event.ports?.[0])return;
+    if(sessionPort)sessionPort.close();
+    const port=sessionPort=event.ports[0],readyId='s'+(++sessionSequence),generation=sessionGeneration;
+    sessionReady=false;
+    port.onmessage=reply=>{
+      if(sessionPort!==port||generation!==sessionGeneration)return;
+      let receipt;try{receipt=JSON.parse(reply.data);}catch(error){console.error('本机会话回执格式错误',error);return;}
+      if(receipt.requestId===readyId&&sessionAccepted(receipt.result)){
+        if(sessionReady)return;
+        sessionReady=true;
+        for(const pending of [...pendingSessionEvents.values()])port.postMessage(pending.value);
+      }else settleSessionEvent(receipt.requestId,receipt.result);
+    };
+    port.onmessageerror=()=>{if(sessionPort!==port)return;port.close();sessionPort=null;sessionReady=false;scheduleSessionFallback(token);};
+    port.start?.();
+    port.postMessage(JSON.stringify({action:'ready',requestId:readyId}));
+    scheduleSessionFallback(token);
+  });
+  function nativeCommand(command) {
+    if (!native || !window.__pipiSessionResume) return;
+    const token = document.querySelector('meta[name="pipi-recording"]')?.content;
+    if(!token)return;
+    const value=JSON.stringify(command);
+    if(command.action==='clear'){
+      sessionGeneration++;sessionReady=false;clearTimeout(sessionFallback);sessionFallback=0;pendingSessionEvents.clear();
+      if(sessionPort){sessionPort.close();sessionPort=null;}
+    }else if(window.__pipiSessionEvents){
+      const id='s'+(++sessionSequence),pending={id,value:JSON.stringify({...command,requestId:id})};
+      pendingSessionEvents.set(command.action,pending);
+      if(sessionPort&&sessionReady)sessionPort.postMessage(pending.value);
+      scheduleSessionFallback(token);
+      return;
+    }
+    window.prompt('pipi-session:' + token,value);
+  }
+  function hydrate(value, ui) {
+    if (typeof value !== 'string' || !/^[a-f0-9]{64}$/.test(value)) return false;
+    if (scope && scope !== value) { generation++; saved = null; restored = false; adapter?.clear(); }
+    scope = value; saved = ui ? cleanCheckpoint(ui) : null; uiSaved = Boolean(ui);
     return true;
   }
-  function beginSession(value) {
+  function beginSession(value, {cached=false}={}) {
     if (typeof value !== 'string' || !/^[a-f0-9]{64}$/.test(value)) { forgetDeviceCache(); return; }
-    const cache = readCache();
-    if (scope && scope !== value || cache && cache.scope !== value) clearSession();
-    scope = value; saved = cache?.scope === value ? cache : null; offline = false;
-    if (window.__pipiSessionResume) {
-      const token = document.querySelector('meta[name="pipi-recording"]')?.content;
-      if (token) window.prompt('pipi-session:' + token, 'begin');
-    }
+    const cache = legacyRead ? null : readCache(); legacyRead = true;
+    if (scope && scope !== value) clearSession();
+    if(cache&&cache.scope!==value)localStorage.removeItem(storageKey);
+    scope = value; if (!saved && cache?.scope === value) saved = cache;
+    if(!cached)nativeCommand({action:'begin', scope});
   }
-  function clearSession() {
-    const requestedChat = pendingChat; forgetDeviceCache(); pendingChat = requestedChat;
+  function clearSession(options) {
+    const requestedChat = pendingChat,completion=forgetDeviceCache(options); pendingChat = requestedChat;return completion;
   }
   function checkpoint() {
     clearTimeout(saveTimer);
-    if (!scope || !adapter?.ready() || offline) return;
+    if (!scope || !adapter?.ready()) return;
     saved = {version:1, scope, at:Date.now(), ...cleanCheckpoint(adapter.capture(saved))};
-    persistSaved();
+    if(!idleSave)idleSave=window.requestIdleCallback?window.requestIdleCallback(()=>{idleSave=0;void persistSaved();},{timeout:1500}):setTimeout(()=>{idleSave=0;void persistSaved();},0);
   }
-  function persistSaved() {
-    try { localStorage.setItem(storageKey, JSON.stringify(saved)); }
+  async function persistSaved() {
+    const captured = saved, originalScope = scope, originalGeneration = generation;
+    if(!captured || !originalScope || !window.PipiLocalCache) return false;
+    // Message pages and cursor are stored together by StateSync. UI storage only
+    // contains drafts and reading positions; it never duplicates message bodies.
+    const ui = {...captured, chats:captured.chats.map(({messages,...chat})=>chat)};
+    delete ui.contacts; delete ui.version; delete ui.scope; delete ui.at;
+    try {
+      if(await window.PipiLocalCache.saveUi(originalScope,ui)===false)throw new Error('当前浏览器未启用本机离线存储');
+      if(originalGeneration!==generation||originalScope!==scope)return false;
+      localStorage.removeItem(storageKey);
+      if(captured===saved){uiSaved=true;window.dispatchEvent(new CustomEvent('pipi-ui-saved',{detail:{scope}}));}
+      return true;
+    }
     catch (error) {
-      console.error('App 文字草稿保存失败', error);
-      if (!storageWarned) { storageWarned = true; adapter.warn('本机空间不足，文字草稿暂时只能保留到关闭 App 前。'); }
+      console.error('本机草稿保存失败', error);
+      if (!storageWarned) { storageWarned = true; adapter.warn('本机草稿未能保存，关闭页面前请保留文字。'); }
+      return false;
     }
   }
+  async function flush() { checkpoint(); return persistSaved(); }
+  function setFeedHealthy(connected) {
+    feedHealthy = connected === true;
+    if(scope)nativeCommand({action:'health',scope,connected:feedHealthy&&!document.hidden});
+  }
   function scheduleCheckpoint() {
+    const wasSaved=uiSaved;uiSaved=false;
+    if(wasSaved)window.dispatchEvent(new CustomEvent('pipi-ui-dirty',{detail:{scope}}));
     clearTimeout(saveTimer); saveTimer = setTimeout(checkpoint, 220);
   }
   function updateReadings(readings,delta){
@@ -204,24 +313,22 @@
     if (restored || !scope) return null;
     restored = true; return saved ? cleanCheckpoint(saved) : null;
   }
-  function clonePage(root) {
-    const clone = root.cloneNode(true);
-    clone.removeAttribute('id'); clone.removeAttribute('aria-live'); clone.setAttribute('aria-hidden', 'true'); clone.inert = true;
-    clone.querySelectorAll('[id]').forEach(element => element.removeAttribute('id'));
-    const selector = '.content,.chat-messages,.emoji-scroll', scrolls = [...root.querySelectorAll(selector)].map(element => [element.scrollTop, element.scrollLeft]);
-    return {node:clone, scrolls, selector};
+  function clonePage(root, key) {
+    return key ? window.PipiMotion?.takePreview(root, key) : window.PipiMotion?.capturePreview(root);
   }
   function mountSnapshot(snapshot) {
-    const clone = snapshot.node.cloneNode(true); clone.classList.add('android-back-preview');
+    const clone = snapshot.node;
+    clone.classList.remove('ui-nav-animating', 'ui-nav-pop-top', 'ui-nav-push-top', 'ui-nav-auth-out');
+    clone.classList.add('android-back-preview', 'navigation-snapshot'); clone.style.display = 'flex';
     view().before(clone);
-    clone.querySelectorAll(snapshot.selector).forEach((element, index) => { element.scrollTop = snapshot.scrolls[index][0]; element.scrollLeft = snapshot.scrolls[index][1]; });
+    snapshot.restore();
     return clone;
   }
   function leaving(page) {
-    if (!adapter?.ready() || offline || !view().dataset.route || view().dataset.route !== page.name) return;
-    snapshots.set(pageKey(page), clonePage(view()));
-    if (snapshots.size > 12) snapshots.delete(snapshots.keys().next().value);
+    if (!adapter?.ready() || !view().dataset.route || view().dataset.route !== page.name) return;
+    const snapshot = clonePage(view(), pageKey(page));
     checkpoint();
+    return snapshot;
   }
   function endGesture() {
     if (!gesture) return;
@@ -232,18 +339,27 @@
     if (!['start','progress','cancel','commit'].includes(stage)) return false;
     if (stage === 'cancel') { endGesture(); return true; }
     if (stage === 'commit') {
-      const consumed = offline ? offlineRole !== '' : adapter?.canBack() === true;
+      const consumed = adapter?.canBack() === true;
+      const nativeGesture = gesture;
       endGesture();
       if (!consumed) return false;
-      if (offline) { offlineRole = ''; showOffline(); } else adapter.back();
+      if (nativeGesture) window.PipiMotion?.finishNativeBack(nativeGesture.target === view() ? 'page' : nativeGesture.target === document.getElementById('overlay') ? 'overlay' : null);
+      adapter.back();
       return true;
     }
     if (stage === 'start') {
       endGesture();
-      if (offline || !adapter?.canBack()) return false;
+      if (!adapter?.canBack()) return false;
+      window.PipiMotion?.cancelPageTransition();
       const target = adapter.previewTarget(), previous = adapter.previous();
-      let snapshot = previous && snapshots.get(pageKey(previous));
-      if (!snapshot && target === view()) { const preview = adapter.previewPage(previous); if (preview) snapshot = clonePage(preview); }
+      let snapshot = previous && window.PipiMotion?.storedPreview(pageKey(previous));
+      if (!snapshot && target === view()) {
+        const preview = adapter.previewPage(previous);
+        if (preview) {
+          snapshot = preview.node ? preview : clonePage(preview);
+          if (snapshot) window.PipiMotion?.rememberPreview(pageKey(previous), snapshot);
+        }
+      }
       gesture = {target, preview:target === view() && snapshot ? mountSnapshot(snapshot) : null, direction:edge === 'right' ? -1 : 1};
       target.classList.add('android-back-moving');
     }
@@ -253,10 +369,6 @@
   }
   function openChat(roleId) {
     if (typeof roleId !== 'string' || !roleId || roleId.length > 200) return false;
-    if (offline) {
-      if (saved?.contacts.some(contact => contact.roleId === roleId) || saved?.chats.some(chat => chat.roleId === roleId) || saved?.drafts.some(draft => draft.roleId === roleId)) { offlineRole = roleId; showOffline(); return true; }
-      pendingChat = roleId; return false;
-    }
     if (!adapter?.ready()) { pendingChat = roleId; return false; }
     const opened = adapter.openChat(roleId);
     if (opened) window.PipiChatNotice.dismiss();
@@ -269,7 +381,7 @@
     return {scope,roleId};
   }
   async function finishPickedPhoto() {
-    if (!pickedPhoto || !restored || offline || !adapter?.ready()) return;
+    if (!pickedPhoto || !restored || adapter?.isReadOnly?.() || !adapter?.ready()) return;
     const photo = pickedPhoto;
     pickedPhoto = null;
     const stillHere = () => scope === photo.scope && adapter.visibleChat(photo.roleId);
@@ -300,45 +412,15 @@
     scheduleCheckpoint();
   }
   function showOffline(reason = '', connecting = false) {
-    const cache = saved || readCache();
-    if (!cache || (!cache.chats.length && !cache.drafts.length && !cache.contacts.length)) return false;
-    saved = cache; offline = true; restored = false;
-    const root = view(); root.replaceChildren(); root.dataset.route = 'android-offline';
-    const page = document.createElement('section'); page.className = 'android-offline-page';
-    const heading = document.createElement('h2'); heading.textContent = connecting ? '正在连接' : '离线聊天';
-    const note = document.createElement('p'); note.className = 'android-offline-note'; note.textContent = '正在显示本机保存的联系人和文字。可以继续写草稿，联网后由你点击发送；这里不会自动发送。';
-    const retry = document.createElement('button'); retry.className = 'primary-btn'; retry.textContent = '重新连接'; retry.onclick = () => adapter.retry();
-    const settings = document.createElement('button'); settings.className = 'secondary-btn'; settings.textContent = 'App 连接设置'; settings.onclick = () => { location.href = '/__android/settings'; };
-    page.append(heading, note, retry, settings);
-    if (reason) { const error = document.createElement('p'); error.className = 'android-offline-note'; error.textContent = reason; page.append(error); }
-    const roles = new Map(cache.chats.map(chat => [chat.roleId, chat]));
-    for (const contact of cache.contacts) if (!roles.has(contact.roleId)) roles.set(contact.roleId, {...contact, messages:[]});
-    for (const draft of cache.drafts) if (!roles.has(draft.roleId)) roles.set(draft.roleId, {roleId:draft.roleId, name:'聊天草稿', messages:[]});
-    if (offlineRole && roles.has(offlineRole)) {
-      const chat = roles.get(offlineRole), title = document.createElement('h3'); title.textContent = chat.name; page.append(title);
-      const backButton = document.createElement('button'); backButton.className = 'secondary-btn'; backButton.textContent = '返回离线列表'; backButton.onclick = () => { offlineRole = ''; showOffline(); }; page.append(backButton);
-      for (const message of chat.messages) { const line = document.createElement('p'); line.className = `android-offline-message ${message.sender}`; line.textContent = message.content; page.append(line); }
-      const draft = cache.drafts.find(draft => draft.roleId === offlineRole);
-      const label = document.createElement('h3'); label.textContent = '尚未发送的草稿';
-      const value = document.createElement('textarea'); value.value = draft?.text || ''; value.maxLength = 20000; value.setAttribute('aria-label', '尚未发送的文字草稿');
-      value.oninput = () => {
-        const roleId = offlineRole;
-        cache.drafts = cache.drafts.filter(item => item.roleId !== roleId);
-        if (value.value) cache.drafts.push({roleId, text:value.value});
-        saved = {...cleanCheckpoint(cache), version:1, scope:cache.scope, at:cache.at};
-        cache.drafts = saved.drafts;
-        persistSaved();
-      };
-      page.append(label, value);
-    } else {
-      for (const chat of roles.values()) { const button = document.createElement('button'); button.className = 'android-offline-chat'; button.textContent = chat.name || '聊天'; button.onclick = () => { offlineRole = chat.roleId; showOffline(); }; page.append(button); }
-    }
-    root.append(page); return true;
+    return adapter?.showOffline?.(reason,connecting) === true;
   }
   document.addEventListener('input', scheduleCheckpoint, true);
   document.addEventListener('scroll', scheduleCheckpoint, true);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { checkpoint(); endGesture(); } });
-  window.addEventListener('pagehide', checkpoint);
-  window.addEventListener('online', () => { if (offline) adapter.retry(); });
-  window.PipiAndroidPage = Object.freeze({back, checkpoint, updateReadings, pickerTarget, receivePickedPhoto, openChat, forgetDeviceCache, clearSession, beginSession, restore, leaving, ready, navigated, observeState:window.PipiChatNotice.observeState, showOffline, connect(value) { adapter = value; window.PipiChatNotice.connect(value); }});
+  document.addEventListener('visibilitychange', () => { setFeedHealthy(feedHealthy); if (document.hidden) { void flush(); endGesture(); } });
+  window.addEventListener('pagehide', () => { setFeedHealthy(false); void flush(); });
+  window.addEventListener('online', () => { if (adapter?.isReadOnly?.()) adapter.retry(); });
+  window.addEventListener('pipi-cache-saved', event => { if(scope&&event.detail?.scope===scope)nativeCommand({action:'snapshot',scope}); });
+  const pageState = Object.freeze({back, checkpoint, flush, verifyNativeProtocol:()=>nativeCommand({action:'verify'}), clearPending:()=>Promise.all([clearing,window.PipiLocalCache?.whenCleared?.()]).then(()=>true), schedule:scheduleCheckpoint, uiSaved:()=>uiSaved, hydrate, setFeedHealthy, updateReadings, pickerTarget, receivePickedPhoto, openChat, forgetDeviceCache, clearSession, beginSession, restore, leaving, ready, navigated, observeState:window.PipiChatNotice.observeState, showOffline, connect(value) { adapter = value; window.PipiChatNotice.connect(value); }});
+  window.PipiPageState = pageState;
+  if(native)window.PipiAndroidPage = pageState;
 })();

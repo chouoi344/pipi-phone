@@ -1,0 +1,687 @@
+{
+  "format": "pipi-phone",
+  "version": 1,
+  "exportedAt": "2026-11-20T10:00:00.000Z",
+  "state": {
+    "revision": 0,
+    "profile": {
+      "name": "旧版兼容验收",
+      "wechatId": "legacy-user",
+      "avatar": "",
+      "cover": "",
+      "bio": "保留个人资料",
+      "region": "",
+      "gender": "unset",
+      "patText": "",
+      "status": null
+    },
+    "personas": [
+      {
+        "id": "legacy-0001",
+        "name": "星港医生",
+        "prompt": "你是星港医生，负责夜间巡诊。",
+        "avatar": ""
+      }
+    ],
+    "rolePersonas": [
+      {
+        "id": "legacy-0002",
+        "name": "原始 TXT 人设",
+        "prompt": "  人设原文第一行\n第二行保留末尾空格  ",
+        "folderId": "",
+        "createdAt": 1795168800000
+      }
+    ],
+    "personaFolders": [],
+    "roles": [
+      {
+        "rolePersonaId": "legacy-0002",
+        "patText": "",
+        "modelId": "retired-legacy-choice",
+        "stickers": [],
+        "cover": "",
+        "voiceId": "",
+        "voiceMode": "on",
+        "appearancePrompt": "",
+        "faceReferences": [],
+        "bodyReferences": [],
+        "schedulePrompt": "",
+        "city": "虚构星港",
+        "outreachEnabled": false,
+        "momentsAutoEnabled": false,
+        "permissions": {
+          "blocked": false,
+          "onlyChat": false,
+          "hideMyMoments": false,
+          "hideTheirMoments": false
+        },
+        "tags": [],
+        "description": "",
+        "phone": "",
+        "starred": false,
+        "chatBackground": "",
+        "id": "legacy-0003",
+        "name": "旧朋友甲",
+        "remark": "甲备注",
+        "wechatId": "",
+        "avatar": "",
+        "bio": "保留好友签名",
+        "prompt": "未绑定时的原设定",
+        "personaId": "legacy-0001",
+        "relationship": "共同旅行的搭档",
+        "pinned": false,
+        "hidden": false,
+        "muted": false,
+        "unread": 1,
+        "proactive": false,
+        "proactiveMinutes": 60,
+        "quietStart": "22:00",
+        "quietEnd": "08:00",
+        "lastActiveAt": 1795168800000
+      },
+      {
+        "rolePersonaId": "",
+        "patText": "",
+        "modelId": "",
+        "stickers": [],
+        "cover": "",
+        "voiceId": "",
+        "voiceMode": "on",
+        "appearancePrompt": "",
+        "faceReferences": [],
+        "bodyReferences": [],
+        "schedulePrompt": "",
+        "city": "",
+        "outreachEnabled": false,
+        "momentsAutoEnabled": false,
+        "permissions": {
+          "blocked": false,
+          "onlyChat": false,
+          "hideMyMoments": false,
+          "hideTheirMoments": false
+        },
+        "tags": [],
+        "description": "",
+        "phone": "",
+        "starred": false,
+        "chatBackground": "",
+        "id": "legacy-0004",
+        "name": "旧朋友乙",
+        "remark": "",
+        "wechatId": "",
+        "avatar": "",
+        "bio": "",
+        "prompt": "夜间工作，白天睡觉。",
+        "personaId": "",
+        "relationship": "邻居",
+        "pinned": false,
+        "hidden": false,
+        "muted": false,
+        "unread": 0,
+        "proactive": false,
+        "proactiveMinutes": 60,
+        "quietStart": "22:00",
+        "quietEnd": "08:00",
+        "lastActiveAt": 1795168800000
+      }
+    ],
+    "messages": [
+      {
+        "id": "legacy-0005",
+        "roleId": "legacy-0003",
+        "sender": "user",
+        "type": "text",
+        "content": "用户旧记录：保留口癖与标点。",
+        "createdAt": 1795168800000,
+        "status": "sent"
+      },
+      {
+        "id": "legacy-0006",
+        "roleId": "legacy-0003",
+        "sender": "assistant",
+        "type": "text",
+        "content": "旧回复，原文保留。",
+        "createdAt": 1795168800000,
+        "status": "sent"
+      },
+      {
+        "id": "legacy-0007",
+        "roleId": "legacy-0003",
+        "sender": "assistant",
+        "type": "redpacket",
+        "content": "发出虚拟红包",
+        "createdAt": 1795168800000,
+        "status": "sent",
+        "meta": {
+          "transactionId": "legacy-0008",
+          "amountCents": 123,
+          "note": "旧红包"
+        }
+      },
+      {
+        "id": "legacy-0009",
+        "roleId": "legacy-0003",
+        "sender": "system",
+        "type": "text",
+        "content": "你已领取甲备注发来的红包 ¥1.23",
+        "createdAt": 1795168800000,
+        "status": "sent",
+        "meta": {
+          "kind": "payment-receipt",
+          "transactionId": "legacy-0008",
+          "paymentType": "redpacket",
+          "amountCents": 123,
+          "actor": "user",
+          "action": "receive"
+        }
+      }
+    ],
+    "memories": [],
+    "moments": [
+      {
+        "id": "legacy-0010",
+        "authorId": "me",
+        "content": "旧朋友圈原文",
+        "image": "",
+        "images": [],
+        "location": "",
+        "mentions": [],
+        "visibility": "all",
+        "likes": [],
+        "comments": [
+          {
+            "id": "legacy-0011",
+            "authorId": "me",
+            "content": "旧评论",
+            "createdAt": 1795168800000
+          }
+        ],
+        "createdAt": 1795168800000
+      }
+    ],
+    "ledger": [
+      {
+        "id": "legacy-0012",
+        "amountCents": 456,
+        "type": "expense",
+        "category": "餐饮",
+        "merchant": "验收咖啡",
+        "date": "2026-11-20",
+        "note": "旧账本"
+      }
+    ],
+    "wallet": {
+      "balanceCents": 100123,
+      "roleBalances": {
+        "legacy-0003": 99877,
+        "legacy-0004": 100000
+      },
+      "transactions": [
+        {
+          "id": "legacy-0008",
+          "roleId": "legacy-0003",
+          "type": "redpacket",
+          "amountCents": 123,
+          "note": "旧红包",
+          "direction": "in",
+          "status": "received",
+          "createdAt": 1795168800000,
+          "requestId": "old-once",
+          "updatedAt": 1795168800000,
+          "receiptMessageId": "legacy-0009"
+        }
+      ],
+      "initializedRoles": {
+        "legacy-0003": true,
+        "legacy-0004": true
+      },
+      "credits": [
+        {
+          "id": "legacy-0013",
+          "roleId": "legacy-0003",
+          "amountCents": 100000,
+          "source": "initial",
+          "createdAt": 1795168800000
+        },
+        {
+          "id": "legacy-0014",
+          "roleId": "legacy-0004",
+          "amountCents": 100000,
+          "source": "initial",
+          "createdAt": 1795168800000
+        }
+      ]
+    },
+    "farm": {
+      "coins": 100,
+      "seeds": 10,
+      "cropConfig": {
+        "carrot": {
+          "seedCost": 1,
+          "durationMs": 300000,
+          "reward": 20
+        },
+        "tomato": {
+          "seedCost": 1,
+          "durationMs": 600000,
+          "reward": 35
+        }
+      },
+      "plots": [
+        {
+          "id": "1",
+          "crop": null,
+          "plantedAt": null,
+          "readyAt": null
+        },
+        {
+          "id": "2",
+          "crop": null,
+          "plantedAt": null,
+          "readyAt": null
+        },
+        {
+          "id": "3",
+          "crop": null,
+          "plantedAt": null,
+          "readyAt": null
+        },
+        {
+          "id": "4",
+          "crop": null,
+          "plantedAt": null,
+          "readyAt": null
+        },
+        {
+          "id": "5",
+          "crop": null,
+          "plantedAt": null,
+          "readyAt": null
+        },
+        {
+          "id": "6",
+          "crop": null,
+          "plantedAt": null,
+          "readyAt": null
+        }
+      ],
+      "visits": [],
+      "friends": {
+        "legacy-0003": {
+          "coins": 100,
+          "seeds": 10,
+          "plots": [
+            {
+              "id": "1",
+              "crop": null,
+              "plantedAt": null,
+              "readyAt": null
+            },
+            {
+              "id": "2",
+              "crop": null,
+              "plantedAt": null,
+              "readyAt": null
+            },
+            {
+              "id": "3",
+              "crop": null,
+              "plantedAt": null,
+              "readyAt": null
+            },
+            {
+              "id": "4",
+              "crop": null,
+              "plantedAt": null,
+              "readyAt": null
+            },
+            {
+              "id": "5",
+              "crop": null,
+              "plantedAt": null,
+              "readyAt": null
+            },
+            {
+              "id": "6",
+              "crop": null,
+              "plantedAt": null,
+              "readyAt": null
+            }
+          ]
+        },
+        "legacy-0004": {
+          "coins": 100,
+          "seeds": 10,
+          "plots": [
+            {
+              "id": "1",
+              "crop": null,
+              "plantedAt": null,
+              "readyAt": null
+            },
+            {
+              "id": "2",
+              "crop": null,
+              "plantedAt": null,
+              "readyAt": null
+            },
+            {
+              "id": "3",
+              "crop": null,
+              "plantedAt": null,
+              "readyAt": null
+            },
+            {
+              "id": "4",
+              "crop": null,
+              "plantedAt": null,
+              "readyAt": null
+            },
+            {
+              "id": "5",
+              "crop": null,
+              "plantedAt": null,
+              "readyAt": null
+            },
+            {
+              "id": "6",
+              "crop": null,
+              "plantedAt": null,
+              "readyAt": null
+            }
+          ]
+        }
+      }
+    },
+    "favorites": [
+      {
+        "id": "legacy-0015",
+        "type": "note",
+        "content": "旧收藏原文",
+        "meta": {
+          "images": [],
+          "todos": []
+        },
+        "createdAt": 1795168800000,
+        "updatedAt": 1795168800000
+      }
+    ],
+    "stickers": [],
+    "emojiRecents": [],
+    "settings": {
+      "preset": {
+        "label": "我的模型服务商",
+        "baseUrl": "",
+        "model": ""
+      },
+      "providers": {
+        "chat": {
+          "mode": "preset",
+          "baseUrl": "",
+          "model": "",
+          "voice": "alloy",
+          "keySet": false
+        },
+        "vision": {
+          "mode": "preset",
+          "baseUrl": "",
+          "model": "",
+          "voice": "alloy",
+          "keySet": false
+        },
+        "tts": {
+          "mode": "preset",
+          "baseUrl": "",
+          "model": "",
+          "voice": "alloy",
+          "keySet": false
+        },
+        "stt": {
+          "mode": "preset",
+          "baseUrl": "",
+          "model": "",
+          "voice": "alloy",
+          "keySet": false
+        }
+      },
+      "momentsAuto": false,
+      "momentsMinutes": 360,
+      "momentsLastAttemptAt": 1795168800000,
+      "mediaRetentionDays": 30,
+      "ai": {
+        "sources": [
+          {
+            "id": "pipi",
+            "name": "屁屁自己的站",
+            "baseUrl": "https://choupi.tech/v1",
+            "builtin": true,
+            "template": "pipi",
+            "kinds": [
+              "chat"
+            ],
+            "keyRevision": "initial",
+            "keySet": false
+          },
+          {
+            "id": "legacy-custom",
+            "name": "旧服务商",
+            "baseUrl": "https://example.invalid/v1",
+            "builtin": false,
+            "keyRevision": "legacy-0016",
+            "keySet": true
+          },
+          {
+            "id": "pipi-voice",
+            "name": "屁屁自己的站 · 语音",
+            "baseUrl": "https://choupi.tech/v1",
+            "builtin": true,
+            "template": "pipi",
+            "kinds": [
+              "tts"
+            ],
+            "keyRevision": "initial",
+            "keySet": false
+          },
+          {
+            "id": "pipi-image",
+            "name": "屁屁自己的站 · 图片",
+            "baseUrl": "https://choupi.tech/v1",
+            "builtin": true,
+            "template": "pipi",
+            "kinds": [
+              "image"
+            ],
+            "keyRevision": "initial",
+            "keySet": false
+          },
+          {
+            "id": "pipi-auxiliary",
+            "name": "屁屁自己的站 · 辅助",
+            "baseUrl": "https://choupi.tech/v1",
+            "builtin": true,
+            "template": "pipi",
+            "kinds": [
+              "stt",
+              "embedding",
+              "decision",
+              "rerank"
+            ],
+            "keyRevision": "initial",
+            "keySet": false
+          }
+        ],
+        "models": [
+          {
+            "id": "legacy-chat",
+            "sourceId": "legacy-custom",
+            "model": "offline-fixture-model",
+            "kind": "chat",
+            "enabled": true,
+            "protocol": "auto",
+            "capabilities": [
+              "text",
+              "image",
+              "tool_use"
+            ],
+            "maxContextTokens": 32000,
+            "temperature": 0.6,
+            "maxTokens": 2000,
+            "timeoutSeconds": 45,
+            "extraBody": {},
+            "voice": ""
+          }
+        ],
+        "assign": {
+          "chat": "legacy-chat",
+          "chatFallbacks": [],
+          "compress": "",
+          "caption": "",
+          "stt": "",
+          "voiceUnderstanding": "",
+          "tts": "",
+          "image": "",
+          "embedding": "",
+          "decision": "",
+          "rerank": "",
+          "chatSelections": [
+            "legacy-chat"
+          ]
+        },
+        "imageTimeoutDefault": 120
+      },
+      "modules": {},
+      "timezone": "Pacific/Auckland"
+    },
+    "statusHistory": [],
+    "momentNotifications": [],
+    "engine": {
+      "jobs": [],
+      "data": {
+        "waiting": {},
+        "schedule": {
+          "days": {
+            "legacy-0003": {
+              "day": "2026-11-20",
+              "daySummary": "手工保存的旧日程",
+              "customField": "保留自定义字段",
+              "slots": [
+                {
+                  "start": "00:00",
+                  "end": "08:00",
+                  "activity": "与搭档线下夜间巡诊",
+                  "scene": "星港",
+                  "phone": "glance",
+                  "mood": "平静",
+                  "outfitType": "outdoor"
+                }
+              ]
+            }
+          },
+          "profiles": {
+            "legacy-0003": {
+              "identity": "手工身份档案\n原文不丢失",
+              "living": "住在港口，与搭档合住。",
+              "routineWorkday": "",
+              "routineRestday": "",
+              "hobbiesPlaces": "",
+              "phoneHabits": "",
+              "weeklyFixed": "",
+              "periodic": "",
+              "vacations": "",
+              "socialCircle": ""
+            }
+          },
+          "profileMeta": {
+            "legacy-0003": {
+              "source": "manual",
+              "personaSnapshot": "  人设原文第一行\n第二行保留末尾空格  ",
+              "updatedAt": 1795168800000
+            }
+          },
+          "wardrobes": {},
+          "promises": {},
+          "userEvents": {},
+          "weatherCache": {},
+          "history": {
+            "legacy-0003": [
+              {
+                "day": "2026-11-19",
+                "daySummary": "历史手工日程",
+                "customField": "保留自定义字段",
+                "slots": [
+                  {
+                    "start": "00:00",
+                    "end": "08:00",
+                    "activity": "与搭档线下夜间巡诊",
+                    "scene": "星港",
+                    "phone": "glance",
+                    "mood": "平静",
+                    "outfitType": "outdoor"
+                  }
+                ]
+              }
+            ]
+          },
+          "events": {},
+          "generation": {},
+          "roleSettings": {
+            "legacy-0003": {
+              "enabled": false,
+              "weatherEnabled": false,
+              "sleepProfile": "night_owl"
+            },
+            "legacy-0004": {
+              "enabled": false,
+              "weatherEnabled": false,
+              "sleepProfile": "free"
+            }
+          }
+        },
+        "voice": {},
+        "selfie": {},
+        "outreach": {},
+        "lifeMoments": {},
+        "memory": {},
+        "segments": {},
+        "actions": {},
+        "compression": {},
+        "caption": {},
+        "scheduler": {},
+        "execution": {
+          "runs": {},
+          "actions": []
+        }
+      },
+      "usage": [],
+      "usageTotals": {
+        "summary": {
+          "count": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "totalTokens": 0,
+          "failures": 0,
+          "estimatedCount": 0
+        },
+        "models": [],
+        "source": "retained-records-baseline",
+        "since": null
+      },
+      "summaries": {
+        "legacy-0003": {
+          "text": "旧长对话摘要",
+          "coveredUntil": 1795168800000,
+          "coveredMessageId": "legacy-0006",
+          "updatedAt": 1795168800000
+        }
+      }
+    },
+    "stickerSemantics": {}
+  },
+  "modelKeys": [
+    {
+      "sourceId": "legacy-custom",
+      "baseUrl": "https://example.invalid/v1",
+      "key": "TEST_ONLY_NO_REAL_KEY"
+    }
+  ]
+}

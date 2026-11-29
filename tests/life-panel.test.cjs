@@ -105,20 +105,21 @@ test('revoking image permission during generation prevents draft storage',async 
  assert.equal(Panel.view(ctx.getState(),ctx.roleId,{preview:true}).photos.length,0);
 });
 
-test('朋友圈关闭配图仍发文字，生成、写文案和正式发布中途关闭也不写入相册',async()=>{
+test('朋友圈关闭配图仍发文字，生成、写文案和正式发布中途关闭也不写入相册',async t=>{
  const M=require('../lib/engine/modules/life-moments.cjs'),R=require('../lib/engine/registry.cjs'),A=require('../lib/engine/actions.cjs');
+ const modelCall=t.mock.method(require('../lib/engine/models.cjs'),'call');
  const at=Date.parse('2026-11-17T10:00:00Z'),image='data:image/png;base64,aW1hZ2U=';
  for(const [stage,setting] of [['allowed',''],['without-caption',''],['caption-unavailable',''],['before','autoMomentsPhoto'],['before','enabled'],['before','allowImages'],['photo','autoMomentsPhoto'],['caption','enabled'],['publish','allowImages']]){
   const ctx=setup(),id=ctx.roleId;ctx.mutate(s=>{s.moments=[];s.settings.ai.assign.caption=stage==='without-caption'?'':'test-caption';});
   const disable=()=>ctx.mutate(s=>R.apply(s,setting==='allowImages'?'actions':'selfie',{[setting]:false}));
   if(stage==='before')disable();
   let photos=0,captions=0;
-  const options={...ctx,now:at,clock:()=>at,scheduleSnapshot:()=>({day:'2026-11-17',version:'one',phone:'free',currentSlot:{startAt:at-60000,endAt:at+600000,activity:'散步',restType:'none'}}),
-   generateRolePhoto:async()=>{photos++;if(stage==='photo')disable();return [{id:'shot',image,prompt:'完整拍摄提示',createdAt:at+777}];},
-   modelApi:{call:async(_s,q)=>{
+  modelCall.mock.mockImplementation(async(_s,q)=>{
     if(q.purpose==='caption'){captions++;if(stage==='caption-unavailable')throw Object.assign(Error('未配置转述模型'),{code:'PROVIDER_UNCONFIGURED'});if(stage==='caption')disable();}
     return {message:{content:JSON.stringify(q.purpose==='caption'?{skip:false,text:'图片文案'}:{skip:false,text:'文字发圈',imagePrompt:'拍一朵花'})}};
-   }},
+  });
+  const options={...ctx,now:at,clock:()=>at,scheduleSnapshot:()=>({day:'2026-11-17',version:'one',phone:'free',currentSlot:{startAt:at-60000,endAt:at+600000,activity:'散步',restType:'none'}}),
+   generateRolePhoto:async()=>{photos++;if(stage==='photo')disable();return [{id:'shot',image,prompt:'完整拍摄提示',createdAt:at+777}];},
    executeAction:(name,args,c)=>{if(stage==='publish'&&args.images.length)disable();return A.execute(name,args,c);}
   };
   await M.runNow(options);await M.runNow(options);

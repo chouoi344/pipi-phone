@@ -61,8 +61,14 @@ public final class MediaDiskCacheTest {
         @Override public void unauthorized(String origin,String cookie) { unauthorized.incrementAndGet(); }
         @Override public void receivedCookies(HttpURLConnection connection,String origin,String cookie) {}
         @Override public void failed(IOException error) { errors.add(error); }
-        File cached(int n) throws IOException { try (var files=Files.walk(root.toPath())) { return files.filter(file -> file.getFileName().toString().equals(path(n).substring(11))).findFirst().map(java.nio.file.Path::toFile).orElse(null); } }
-        File cached(String key) throws IOException { String name=key.substring(11).replace("?thumb=",".thumb-");try(var files=Files.walk(root.toPath())){return files.filter(file->file.getFileName().toString().equals(name)).findFirst().map(java.nio.file.Path::toFile).orElse(null);} }
+        File cached(int n) throws IOException { return cached(path(n)); }
+        File cached(String key) throws IOException {
+            if (Files.notExists(root.toPath())) return null;
+            String name=key.substring(11).replace("?thumb=",".thumb-");
+            try(var files=Files.walk(root.toPath())) {
+                return files.filter(file->file.getFileName().toString().equals(name)).findFirst().map(java.nio.file.Path::toFile).orElse(null);
+            }
+        }
         @Override public void close() { server.stop(0); }
     }
     static void run(String label,Checked test) throws Exception { test.run();cases++;System.out.println("PASS "+label); }

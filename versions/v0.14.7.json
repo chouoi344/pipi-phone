@@ -1,0 +1,1 @@
+{"version":"0.14.7","image":"ghcr.io/chouoi344/pipi-phone@sha256:80a1f2626367d01c1e6dd95de0e3cd566c6ae226d40fc10ce620823eb3b85765","publishedAt":"2026-12-01T02:22:30Z","notes":"- 改进连接状态显示和恢复。\n- 调整聊天详情、图片选择及语音交互。\n- 安卓 App 0.1.23（安装编号 25）沿用官方签名和应用编号，可从官方旧版覆盖安装。\n"}

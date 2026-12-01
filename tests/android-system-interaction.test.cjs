@@ -13,7 +13,9 @@ test('real native handlers preserve status icons, free root right-edge touches, 
     '    private String handleNativeAction(', '    private void installInsets()', '    private void setSafeInsets(',
     '    @Override public boolean dispatchTouchEvent('].map(method).join('\n');
   const output=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-native-system-interaction-'));
+  const resize=main.match(/        private void resize\(WindowInsets insets\) \{[\s\S]*?\n        \}/)[0];
   const sources={
+    'android/graphics/Insets.java':'package android.graphics; public class Insets { public int top,right,bottom,left;public Insets(int bottom){this.bottom=bottom;} }',
     'android/view/WindowInsetsController.java':`package android.view;
 public final class WindowInsetsController {
  public static final int APPEARANCE_LIGHT_STATUS_BARS=8,APPEARANCE_LIGHT_NAVIGATION_BARS=16;
@@ -51,6 +53,8 @@ public final class AndroidSystemInteractionProbe extends TouchReceiver {
  }
  static class WindowInsets {
   int top=24,right,bottom,left;WindowInsets(int value){bottom=value;}
+  static class Type{static int systemBars(){return 1;}static int displayCutout(){return 2;}}
+  int ime;boolean visible;boolean isVisible(int type){return visible;}android.graphics.Insets getInsets(int type){return new android.graphics.Insets(type==4?ime:bottom);}
   int getSystemWindowInsetTop(){return top;}int getSystemWindowInsetRight(){return right;}int getSystemWindowInsetBottom(){return bottom;}int getSystemWindowInsetLeft(){return left;}
  }
  static class Window {
@@ -69,7 +73,9 @@ public final class AndroidSystemInteractionProbe extends TouchReceiver {
  static class Handler {void removeCallbacks(Runnable value){}}
  static class VoicePlayer {void stop(){}}
  static class WebMessagePort {boolean closed;void close(){closed=true;}}
- static class Api30Insets {static int installs;static void install(AndroidSystemInteractionProbe activity){installs++;}}
+ static class Api30Insets {static final int IME=4;static int installs;AndroidSystemInteractionProbe activity;static void install(AndroidSystemInteractionProbe activity){installs++;}
+`+resize+String.raw`
+ }
  final Window window=new Window();final FrameLayout surface=new FrameLayout();final View web=new View();
  final Handler handler=new Handler();final VoicePlayer voicePlayer=new VoicePlayer();final Runnable backDeadline=()->{};
  final List<JSONObject> events=new ArrayList<>();final List<String> stages=new ArrayList<>();
@@ -160,6 +166,11 @@ public final class AndroidSystemInteractionProbe extends TouchReceiver {
    WindowInsets keyboard=new WindowInsets(300);p.surface.listener.apply(p.surface,keyboard);check(p.imeOpen&&p.bottomInset==0,"IME open uses no keyboard safe padding");
    p.surface.listener.apply(p.surface,closed);check(!p.imeOpen&&p.bottomInset==48,"IME closed restores safe padding");
   });
+  run("API30 keyboard animation retains the uncovered navigation bar and handles floating keyboards",()->{
+   var p=new AndroidSystemInteractionProbe();var handler=new Api30Insets();handler.activity=p;var insets=new WindowInsets(34);
+   for(int ime:new int[]{0,12,260,12,0}){insets.visible=true;insets.ime=ime;handler.resize(insets);check(p.imeOpen&&p.bottomInset==Math.max(0,34-ime)&&((FrameLayout.LayoutParams)p.web.params).bottomMargin==ime,"keyboard frame "+ime);}
+   insets.visible=false;handler.resize(insets);check(!p.imeOpen&&p.bottomInset==34,"keyboard closed");
+  });
   run("visible root hint follows changing safe bottom and hidden hint is not relaid out",()->{
    var p=new AndroidSystemInteractionProbe();p.rootBackHint=new TextView();p.setSafeInsets(24,0,48,0,false);
    check(((FrameLayout.LayoutParams)p.rootBackHint.params).bottomMargin==126&&p.rootBackHint.layoutChanges==1,"visible hint follows navbar");
@@ -173,7 +184,7 @@ public final class AndroidSystemInteractionProbe extends TouchReceiver {
   for(const [relative,source] of Object.entries(sources)){const file=path.join(output,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,source);}
   execFileSync(binary('javac'),['-encoding','UTF-8','-cp',jar,'-d',output,path.join(javaDir,'NativeHostBridge.java'),...Object.keys(sources).map(file=>path.join(output,file))],{stdio:'pipe',windowsHide:true});
   const result=execFileSync(binary('java'),['-cp',output+path.delimiter+jar,'com.pipiphone.app.AndroidSystemInteractionProbe'],{encoding:'utf8',windowsHide:true});
-  assert.match(result,/PASS native system interaction: 20 controlled JVM cases/);console.log(result.trim());
+  assert.match(result,/PASS native system interaction: 21 controlled JVM cases/);console.log(result.trim());
   assert.match(main,/onResume\(\)[\s\S]*?applyStatusBarAppearance\(\)/);
   assert.match(main,/onConfigurationChanged\(Configuration config\).*configureWindow\(\)/);
   assert.match(main,/onPageStarted\([^]*?closeSessionPort\(\)/);

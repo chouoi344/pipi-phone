@@ -60,6 +60,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.json.JSONArray;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -588,8 +589,12 @@ public final class MainActivity extends Activity {
                 // JS retains each command until this current-source receipt.
                 if(source!=sessionPort)return;
                 if(command!=null&&command.length()<=512)try {
-                    String requestId=new JSONObject(command).optString("requestId");
-                    if(requestId.matches("[sn][1-9][0-9]{0,14}"))source.postMessage(new WebMessage(new JSONObject().put("requestId",requestId).put("result",reply).toString()));
+                    JSONObject request=new JSONObject(command);String requestId=request.optString("requestId");
+                    if(requestId.matches("[sn][1-9][0-9]{0,14}")){
+                        JSONObject receipt=new JSONObject().put("requestId",requestId).put("result",reply);
+                        if("ready".equals(request.optString("action")))receipt.put("notificationCursor",true);
+                        source.postMessage(new WebMessage(receipt.toString()));
+                    }
                 } catch(JSONException invalid) { /* malformed commands were already denied above */ }
             }
         });
@@ -617,6 +622,15 @@ public final class MainActivity extends Activity {
                 closeSessionPort();revokeMediaSession();return "ok";
             }
             if (!scope.matches("[a-f0-9]{64}")) return "denied";
+            if("notification-cursor".equals(action)){
+                if(!trusted||!mediaNetworkReady||!scope.equals(mediaScope)
+                        ||!mediaCookieDigest.equals(CompatNotificationBinding.cookieDigest(PhoneNotifications.cookie(origin.value))))return "denied";
+                Object rawAt=value.opt("at");JSONArray ids=value.optJSONArray("ids");
+                if(!(rawAt instanceof Number)||ids==null||ids.length()>6)return "denied";
+                long at=((Number)rawAt).longValue();if(at<0||at>9007199254740991L||((Number)rawAt).doubleValue()!=at)return "denied";
+                for(int i=0;i<ids.length();i++)if(!(ids.opt(i) instanceof String)||ids.getString(i).length()>100)return "denied";
+                PhoneNotifications.updateCursor(this,origin.value,at,ids);return "ok";
+            }
             if ("begin".equals(action)) { if (!mediaScope.isEmpty() && !mediaScope.equals(scope)) revokeMediaSession();pendingMediaScope=scope;if (trusted) {
                     // Return the synchronous WebView prompt before asking its cookie manager for credentials.
                     int connection=connectionGeneration;
@@ -647,10 +661,17 @@ public final class MainActivity extends Activity {
         if (cookie == null) { expireVerifiedSession();return; }
         final String identity=CompatNotificationBinding.cookieDigest(cookie);
         final int generation=++mediaGeneration,connection=connectionGeneration;final AssetBundle local=assets;
+        verifyMediaSession(expectedScope,destination,cookie,identity,generation,connection,local,0);
+    }
+
+    private void verifyMediaSession(String expectedScope,TrustedOrigin destination,String cookie,String identity,
+            int generation,int connection,AssetBundle local,int retry) {
         runWork(() -> {
+            if (isDestroyed() || generation != mediaGeneration || connection != connectionGeneration || local != assets || !destination.value.equals(origin.value)
+                    || !identity.equals(CompatNotificationBinding.cookieDigest(PhoneNotifications.cookie(destination.value)))) return;
             HttpURLConnection request=null;
             try {
-                request=destination.open("/api/status");request.setConnectTimeout(3000);request.setReadTimeout(5000);
+                request=destination.open("/api/status");request.setConnectTimeout(8000);request.setReadTimeout(10000);
                 request.setUseCaches(false);
                 request.setRequestProperty("Cookie",cookie);request.setRequestProperty("Accept","application/json");
                 int code=request.getResponseCode();JSONObject status;
@@ -673,11 +694,21 @@ public final class MainActivity extends Activity {
                         PhoneNotifications.setForegroundFeed(MainActivity.this,destination.value,scope,healthy);
                         handler.removeCallbacks(expireForegroundFeed);if (healthy) handler.postDelayed(expireForegroundFeed,45001);
                     }
-                    PhoneNotifications.resumeAfterLogin(MainActivity.this);updateSettingsStatus();
+                    PhoneNotifications.resumeAfterLogin(MainActivity.this);requestNotificationCursor();updateSettingsStatus();
                 });
-            } catch (IOException | JSONException error) { android.util.Log.w("PipiSession","本机媒体登录范围尚未重新核对",error); }
+            } catch (IOException error) {
+                android.util.Log.w("PipiSession","本机媒体登录范围尚未重新核对",error);
+                if (retry < 3) handler.postDelayed(
+                        () -> verifyMediaSession(expectedScope,destination,cookie,identity,generation,connection,local,retry+1),
+                        retry == 0 ? 2000 : retry == 1 ? 5000 : 10000);
+            } catch (JSONException error) { android.util.Log.w("PipiSession","本机媒体登录范围尚未重新核对",error); }
             finally { if (request != null) request.disconnect(); }
         },()->android.util.Log.w("PipiSession","本机媒体身份核对等待下次重连"));
+    }
+
+    private void requestNotificationCursor(){
+        if(sessionPort!=null&&mediaNetworkReady&&assets!=null&&assets.allowsBusiness()&&origin.isAppPage(web.getUrl()))
+            sessionPort.postMessage(new WebMessage("{\"event\":\"notification-cursor-ready\"}"));
     }
 
     private final class PhoneWebClient extends WebViewClient {
@@ -1084,12 +1115,13 @@ public final class MainActivity extends Activity {
         }
         private void resize(WindowInsets insets) {
             android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
-            int height=insets.getInsets(IME).bottom;
-            boolean open=insets.isVisible(IME)||height>bars.bottom;
-            int margin=open?height:0;
+            int imeBottom=insets.getInsets(IME).bottom;
+            boolean open=insets.isVisible(IME)||imeBottom>bars.bottom;
+            int margin=open?Math.max(0,imeBottom):0;
+            int safeBottom=Math.max(0,bars.bottom-margin);
             FrameLayout.LayoutParams frame=(FrameLayout.LayoutParams)activity.web.getLayoutParams();
             if(frame.bottomMargin!=margin){frame.bottomMargin=margin;activity.web.setLayoutParams(frame);}
-            activity.setSafeInsets(bars.top,bars.right,open?0:bars.bottom,bars.left,open);
+            activity.setSafeInsets(bars.top,bars.right,safeBottom,bars.left,open);
         }
     }
 
@@ -1558,7 +1590,7 @@ public final class MainActivity extends Activity {
             if (notificationPermissionOrigin != null) return;
             notificationPermissionOrigin = origin.value;
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},NOTIFICATIONS);
-        } else PhoneNotifications.setEnabled(this,true);
+        } else {PhoneNotifications.setEnabled(this,true);requestNotificationCursor();}
         updateSettingsStatus();
     }
 
@@ -1715,7 +1747,7 @@ public final class MainActivity extends Activity {
         } else if(request==NOTIFICATIONS) {
             boolean sameServer=origin.value.equals(notificationPermissionOrigin);
             notificationPermissionOrigin=null;
-            if(allowed&&sameServer&&PhoneNotifications.preference(this))PhoneNotifications.setEnabled(this,true);
+            if(allowed&&sameServer&&PhoneNotifications.preference(this)){PhoneNotifications.setEnabled(this,true);requestNotificationCursor();}
             else if(!allowed&&sameServer)toast("新消息提醒还没开启，之后可在「App 连接设置」中打开。");
             updateSettingsStatus();
         }

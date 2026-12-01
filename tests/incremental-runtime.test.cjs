@@ -39,7 +39,7 @@ test('background timer shares the sync gate and never translates HTTP business e
  vm.runInContext(`let healthy=true,state={revision:7},recordingSession=null,composeComposing=false,searchComposing=false;const document={hidden:false},window={PipiEngine:{recoverStaleFeed:()=>streamChecks++,connectionHealthy:()=>healthy}};async function resumeStateSync(){requests.push('shared sync');}${app.slice(start,end)}globalThis.ui={healthy:value=>healthy=value,hidden:value=>document.hidden=value};`,context);
  assert.equal(timers.length,1);assert.equal(timers[0].ms,15000);
  for(let i=0;i<10;i++)await timers[0].callback();assert.equal(requests.length,0);
- context.ui.healthy(false);await timers[0].callback();assert.deepEqual(requests,['shared sync']);assert.ok(context.streamChecks>0);
+ context.bootProblem='服务器异常';context.ui.healthy(false);await timers[0].callback();assert.deepEqual(requests,['shared sync']);assert.ok(context.streamChecks>0);
  const checks=context.streamChecks;context.ui.hidden(true);await timers[0].callback();assert.equal(requests.length,1);assert.equal(context.streamChecks,checks);
  assert.doesNotMatch(app.slice(start,end),/connection\.probe|api\('/);
 });

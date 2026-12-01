@@ -120,3 +120,13 @@ for(const stage of ['headers','body'])test('an abort-aware '+stage+' preserves t
  const f=fixture((_url,{signal})=>{const hang=()=>new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(Object.assign(Error('aborted'),{name:'AbortError'})),{once:true}));return stage==='headers'?hang():Promise.resolve({status:200,json:hang});},{Controller:OldController});
  f.controller.setOnline();const pending=f.controller.probe();await flush();await f.c.advance(20000);const result=await pending;assert.equal(result.reachable,false);assert.equal(result.error.code,'PROBE_TIMEOUT');assert.equal(f.controller.getState().reason,'probe-timeout');f.controller.stop();
 });
+
+test('real HTTP and wake probes override a false platform online hint',async()=>{
+  const f=fixture(async()=>response(503),{navigator:{onLine:false}});
+  f.controller.setOnline();assert.equal(f.controller.getState().state,'online');
+  await f.controller.hint('offline');assert.equal(f.calls.length,0);
+  await f.controller.hint('visible');assert.equal(f.controller.getState().state,'online');
+  await f.controller.hint('write');assert.equal(f.calls.length,2);
+  await f.controller.hint('offline');assert.equal(f.controller.response('/api/state',200),true);
+  assert.equal(f.controller.getState().state,'online');f.controller.stop();
+});

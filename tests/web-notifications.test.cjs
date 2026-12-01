@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const all=fs.readFileSync(path.join(__dirname,'../public/android-page.js'),'utf8'),source=all.slice(0,all.indexOf('\n(() => {',all.indexOf('(() => {')+1));
+const preferenceKey='pipi.web-notify.v1',lastKey='pipi.web-notify.last';
+function emitter(){const callbacks=new Map();return {addEventListener(name,fn){if(!callbacks.has(name))callbacks.set(name,[]);callbacks.get(name).push(fn);},emit(name){for(const fn of callbacks.get(name)||[])fn();}};}
+function element(){return {dataset:{},children:[],style:{setProperty(){},removeProperty(){}},classList:{contains:()=>false},append(...children){this.children.push(...children);},setAttribute(){},remove(){this.removed=true;},querySelector:()=>null,addEventListener(){}};}
+function fixture(options={}){
+  const storage=options.storage||new Map(),writes=[],desktop=[],sw=[],warnings=[],errors=[],opens=[],shell=element(),window=emitter(),document=Object.assign(emitter(),{hidden:options.hidden!==false,title:'屁屁机',createElement:element,querySelector:()=>shell});
+  let focused=options.focused===true,current='one',permissionCalls=0,now=1;
+  if(!options.legacyFocus)document.hasFocus=()=>focused;
+  class Notification {static permission=options.permission||'granted';static requestPermission(){permissionCalls++;if(options.requestPermission)return options.requestPermission(Notification);Notification.permission=options.permissionResult||'granted';return Promise.resolve(Notification.permission);}constructor(title,opts){options.construct?.();this.title=title;this.options=opts;desktop.push(this);}close(){this.closed=true;}}
+  window.isSecureContext=options.secure!==false;
+  if(options.notification!==false)window.Notification=Notification;
+  window.focus=()=>{focused=true;window.emit('focus');};
+  const navigator={userAgent:options.native?'Chrome PipiPhoneAndroid/1.0':'Chrome'};
+  if(options.serviceWorker)navigator.serviceWorker=options.serviceWorker;if(options.locks)navigator.locks=options.locks;
+  const context={window,document,navigator,indexedDB:options.indexedDB,localStorage:{getItem:key=>storage.get(key)||null,setItem(key,value){if(options.quota)throw Error('quota');writes.push({key,value});storage.set(key,value);},removeItem:key=>storage.delete(key)},console:{warn:(...args)=>warnings.push(args),error:(...args)=>errors.push(args)},setTimeout:()=>1,clearTimeout(){}};
+  vm.runInNewContext(source,context);const api=window.PipiChatNotice;api.connect({visibleChat:roleId=>current===roleId,openChat:roleId=>{opens.push(roleId);return true;}});
+  function state(unread=1,roles=[{id:'one',name:'好友一',remark:'备注一',unread}]){return {messages:[],roles,settings:{modules:{outreach:{quietHoursEnabled:true,quietStart:'00:00',quietEnd:'23:59'}}}};}
+  function deliver(id='new',changes={}){const base=state(changes.unread??1,changes.roles);const next={...base,messages:[{id,roleId:changes.roleId||'one',sender:'assistant',status:'sent',createdAt:now++,type:'text',content:'消息正文',...changes.message}]};api.observeState(base,next);return next;}
+  return {api,window,document,storage,writes,desktop,sw,warnings,errors,opens,shell,Notification,deliver,state,focus:value=>{focused=value;},current:value=>{current=value;},get permissionCalls(){return permissionCalls;}};
+}
+const tick=async()=>{for(let i=0;i<60;i++)await Promise.resolve();};
+function atomicDatabase(){
+  const rows=new Map();let tail=Promise.resolve(),opens=0,created=false;
+  const indexedDB={open(){
+    opens++;const request={},database={createObjectStore(){created=true;},close(){},transaction(){
+      const transaction={error:null,objectStore:()=>({get(key){const reading={};reads.push({key,reading});return reading;},put(value,key){rows.set(key,structuredClone(value));}}),abort(){transaction.error=Error('aborted');transaction.onabort?.();}},reads=[];
+      tail=tail.then(async()=>{await Promise.resolve();for(const {key,reading}of reads){reading.result=structuredClone(rows.get(key));reading.onsuccess();}transaction.oncomplete();});return transaction;
+    }};
+    queueMicrotask(()=>{request.result=database;if(!created)request.onupgradeneeded();request.onsuccess();});return request;
+  }};
+  return {indexedDB,rows,get opens(){return opens;}};
+}
+
+test('web notifications stay private by default and never write storage before the user enables them',async()=>{
+  const f=fixture();assert.equal(f.api.webPreferences().enabled,false);assert.equal(f.api.webPreferences().preview,false);f.api.setWebPreview(true);await f.api.setWebEnabled(false);f.deliver();assert.equal(f.document.title,'【1条新消息】屁屁机');assert.equal(f.desktop.length,0);assert.equal(f.storage.size,0);assert.equal(f.writes.length,0);
+});
+
+test('web permission is requested synchronously inside the enabling click and preference changes round-trip',async()=>{
+  const f=fixture({permission:'default'}),result=f.api.setWebEnabled(true);assert.equal(f.permissionCalls,1);assert.equal(f.storage.size,0);assert.equal((await result).enabled,true);assert.equal(f.api.webPreferences().preview,false);
+  assert.equal(f.api.setWebPreview(true).preview,true);assert.equal((await f.api.setWebEnabled(false)).enabled,false);assert.equal(f.api.setWebPreview(false).preview,true);assert.equal(f.permissionCalls,1);
+});
+
+test('web hidden delivery includes the current chat, defaults to a private body and focuses the existing opener',async()=>{
+  const f=fixture();await f.api.setWebEnabled(true);f.deliver();await tick();assert.equal(f.desktop.length,1);assert.equal(f.desktop[0].title,'备注一');assert.equal(f.desktop[0].options.body,'收到一条新消息');assert.equal(f.desktop[0].options.tag,'pipi-chat-one');assert.equal(f.desktop[0].options.renotify,true);assert.equal(f.desktop[0].options.data.roleId,'one');f.document.hidden=false;f.desktop[0].onclick();assert.deepEqual(f.opens,['one']);assert.equal(f.document.title,'屁屁机');assert.equal(f.desktop[0].closed,true);
+});
+
+test('web blurred current conversation notifies even after its server unread count was already cleared',async()=>{
+  const f=fixture({hidden:false});await f.api.setWebEnabled(true);f.deliver('first',{unread:0});assert.equal(f.document.title,'【1条新消息】屁屁机');f.deliver('second',{unread:0});assert.equal(f.document.title,'【2条新消息】屁屁机');await tick();assert.equal(f.desktop.length,2);
+  f.deliver('server-counted',{unread:3});assert.equal(f.document.title,'【3条新消息】屁屁机');f.focus(true);f.window.emit('focus');assert.equal(f.document.title,'屁屁机');
+});
+
+test('web foreground focus uses the existing banner and suppresses desktop notifications for both current and other chats',async()=>{
+  const f=fixture({hidden:false,focused:true});await f.api.setWebEnabled(true);f.deliver('current');assert.equal(f.desktop.length,0);assert.equal(f.shell.children.length,0);
+  f.current('other');f.deliver('other');assert.equal(f.desktop.length,0);assert.equal(f.shell.children.length,1);assert.equal(f.shell.children[0].className,'android-chat-notice');f.focus(false);f.window.emit('blur');assert.equal(f.shell.children[0].removed,true);
+});
+
+test('web notifications share a synchronous message receipt across tabs while each tab keeps its unread title',async()=>{
+  const storage=new Map([[preferenceKey,JSON.stringify({enabled:true,preview:false})]]),a=fixture({storage}),b=fixture({storage});a.deliver('same-message');b.deliver('same-message');await tick();assert.equal(a.desktop.length+b.desktop.length,1);assert.equal(storage.get(lastKey),'same-message');assert.equal(a.document.title,'【1条新消息】屁屁机');assert.equal(b.document.title,'【1条新消息】屁屁机');
+});
+test('an atomic IndexedDB receipt deduplicates concurrent tabs without Web Locks, including interleaved different messages',async()=>{
+  const db=atomicDatabase(),storage=new Map([[preferenceKey,JSON.stringify({enabled:true,preview:false})]]),a=fixture({storage,indexedDB:db.indexedDB}),b=fixture({storage,indexedDB:db.indexedDB});
+  a.deliver('same');b.deliver('different');b.deliver('same');await tick();assert.equal(a.desktop.length+b.desktop.length,2);assert.deepEqual(db.rows.get('recent'),['same','different']);
+  const disabledDb=atomicDatabase(),disabled=fixture({indexedDB:disabledDb.indexedDB});disabled.deliver();await tick();assert.equal(disabledDb.opens,0);assert.equal(disabled.storage.size,0);
+});
+test('web notifications use one atomic transaction without a second Web Locks dependency',async()=>{
+  const locks={request(){assert.fail('The atomic IndexedDB claim must not acquire a second lock');}},db=atomicDatabase(),storage=new Map([[preferenceKey,JSON.stringify({enabled:true,preview:false})]]),a=fixture({storage,indexedDB:db.indexedDB,locks}),b=fixture({storage,indexedDB:db.indexedDB,locks});a.deliver('same');b.deliver('same');await tick();assert.equal(a.desktop.length+b.desktop.length,1);assert.equal(db.rows.get('recent').length,1);
+});
+
+test('temporary receipt-storage and last-marker failures do not silence an otherwise available desktop notification',async()=>{
+  const db=atomicDatabase();let first=true;const indexedDB={open(...args){if(first){first=false;throw Error('temporary storage failure');}return db.indexedDB.open(...args);}},f=fixture({indexedDB});await f.api.setWebEnabled(true);f.deliver('first');await tick();assert.equal(f.desktop.length,1);assert.equal(f.warnings.length,1);f.deliver('second');await tick();assert.equal(f.desktop.length,2);
+  const storage=new Map([[preferenceKey,JSON.stringify({enabled:true,preview:false})]]),full=fixture({storage,indexedDB:db.indexedDB,quota:true});full.deliver('full-storage');await tick();assert.equal(full.desktop.length,1);assert.equal(full.warnings.length,1);
+});
+test('failed desktop construction releases its receipt so another tab can deliver that same message later',async()=>{
+  const db=atomicDatabase(),storage=new Map([[preferenceKey,JSON.stringify({enabled:true,preview:false})]]),a=fixture({storage,indexedDB:db.indexedDB,construct(){throw Error('desktop temporarily unavailable');}}),b=fixture({storage,indexedDB:db.indexedDB});a.deliver('retryable');await tick();assert.equal(a.desktop.length,0);assert.equal(a.errors.length,1);assert.equal(storage.has(lastKey),false);assert.deepEqual(db.rows.get('recent'),[]);
+  b.deliver('retryable');await tick();assert.equal(b.desktop.length,1);assert.equal(storage.get(lastKey),'retryable');
+});
+test('a preview preference changed in another tab is re-read immediately before delayed worker delivery',async()=>{
+  let ready;const shown=[],db=atomicDatabase(),storage=new Map([[preferenceKey,JSON.stringify({enabled:true,preview:true})]]),a=fixture({storage,indexedDB:db.indexedDB,serviceWorker:{controller:{},ready:new Promise(resolve=>{ready=resolve;})}}),b=fixture({storage,indexedDB:db.indexedDB});a.deliver('private',{message:{content:'正文不能在关闭预览后泄漏'}});await tick();b.api.setWebPreview(false);ready({showNotification:async(title,options)=>shown.push({title,options})});await tick();assert.equal(shown.length,1);assert.equal(shown[0].options.body,'收到一条新消息');assert.doesNotMatch(JSON.stringify(shown),/正文不能/);
+});
+
+test('web notifications prefer a controlled service worker with stable role routing and respect preview privacy',async()=>{
+  const shown=[],serviceWorker={controller:{},ready:Promise.resolve({showNotification:async(title,options)=>shown.push({title,options})})},f=fixture({serviceWorker});await f.api.setWebEnabled(true);f.api.setWebPreview(true);f.deliver('with-preview',{message:{content:'实际正文'}});await tick();assert.equal(shown.length,1);assert.equal(shown[0].options.body,'实际正文');assert.equal(shown[0].options.icon,'/icons/pipi-192.png');assert.equal(shown[0].options.badge,'/icons/pipi-192.png');assert.equal(shown[0].options.data.roleId,'one');assert.equal(f.desktop.length,0);
+  f.api.setWebPreview(false);f.deliver('without-preview',{message:{type:'voice',content:'内部音频地址'}});await tick();assert.equal(shown[1].options.body,'收到一条新消息');
+});
+
+test('web notifications fall back to the constructor without a controller and expose failed worker delivery',async()=>{
+  for(const controller of [null,{}]){const serviceWorker={controller,ready:controller?Promise.reject(Error('worker unavailable')):new Promise(()=>{})},f=fixture({serviceWorker});await f.api.setWebEnabled(true);f.deliver();await tick();assert.equal(f.desktop.length,1);assert.equal(f.warnings.length,controller?1:0);}
+});
+
+test('web denied, unsupported and insecure permission paths keep a real title reminder without requesting permission',async()=>{
+  for(const options of [{permission:'denied'},{notification:false},{secure:false,permission:'default'}]){const f=fixture(options);await f.api.setWebEnabled(true);f.deliver();assert.equal(f.api.webPreferences().enabled,true);assert.equal(f.permissionCalls,0);assert.equal(f.desktop.length,0);assert.equal(f.document.title,'【1条新消息】屁屁机');assert.equal(f.storage.has(lastKey),false);}
+});
+
+test('native notifications never call browser APIs, write web preferences or modify the document title',async()=>{
+  const f=fixture({native:true});Object.defineProperty(f.window,'Notification',{get(){assert.fail('native touched Notification API');}});await f.api.setWebEnabled(true);f.api.setWebPreview(true);f.deliver();assert.equal(f.document.title,'屁屁机');assert.equal(f.writes.length,0);f.document.hidden=false;f.focus(true);f.window.emit('focus');f.document.emit('visibilitychange');assert.equal(f.writes.length,0);
+});
+
+test('web notification exclusion keeps muted, blocked, deleted, seen, initial and older messages silent',async()=>{
+  for(const extra of [{muted:true},{deleted:true},{permissions:{blocked:true}}]){const f=fixture();await f.api.setWebEnabled(true);f.deliver('restricted',{roles:[{id:'one',name:'一',unread:1,...extra}]});assert.equal(f.desktop.length,0);assert.equal(f.document.title,'屁屁机');}
+  const f=fixture();await f.api.setWebEnabled(true);const imported=f.deliver('live');await tick();f.api.observeState(null,imported);f.api.observeState(imported,imported);assert.equal(f.desktop.length,1);f.deliver('older',{message:{createdAt:0}});assert.equal(f.desktop.length,1);
+});
+
+test('web focusing, disabling or hiding previews cancels pending worker permission without leaking late content',async()=>{
+  for(const change of ['focus','disable','preview']){let ready;const serviceWorker={controller:{},ready:new Promise(resolve=>{ready=resolve;})},shown=[],f=fixture({serviceWorker,hidden:false});await f.api.setWebEnabled(true);f.api.setWebPreview(true);f.deliver();if(change==='focus'){f.focus(true);f.window.emit('focus');}if(change==='disable')await f.api.setWebEnabled(false);if(change==='preview')f.api.setWebPreview(false);ready({showNotification:async(...args)=>shown.push(args)});await tick();assert.equal(shown.length,0,change);assert.equal(f.desktop.length,0,change);}
+});
+
+test('web sandbox accepts missing focus and Notification APIs and storage write failures stay visible',async()=>{
+  const legacy=fixture({legacyFocus:true,notification:false,hidden:false});legacy.current('other');legacy.deliver();assert.equal(legacy.shell.children.length,1);assert.equal(legacy.storage.size,0);
+  const full=fixture({quota:true});await assert.rejects(full.api.setWebEnabled(true),/quota/);assert.equal(full.desktop.length,0);
+});

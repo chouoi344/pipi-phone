@@ -169,7 +169,7 @@ test('global search includes older hidden-conversation text and preserves contac
 });
 
 function readFixture(hidden=false,name='chat'){
-  const calls=[],pending=[],toasts=[],document={hidden},scope=vm.createContext({document,calls,pending,toasts});
+  const calls=[],pending=[],toasts=[],document={hidden},scope=vm.createContext({window:{},document,calls,pending,toasts});
   vm.runInContext(`const sessionConfirmed=true,sessionWritable=()=>true;let state=null,route={name:${JSON.stringify(name)},arg:'alice'},modalOpen=false,childDialog=null,pendingRender=false,refreshes=0;const pendingSends=new Map(),readRequests=new Set();function trackNewChatMessages(){}function roleById(id){return state?.roles.find(r=>r.id===id);}function refresh(){refreshes++;}
     function toast(text){toasts.push(text);}function act(type,payload){calls.push({type,...payload});return new Promise((resolve,reject)=>pending.push({resolve:()=>{state.roles.find(r=>r.id===payload.roleId).unread=0;resolve();},reject}));}
     let composeComposing=false,searchComposing=false,recordingSession=null;
@@ -199,4 +199,11 @@ test('failed read sync exposes the error, keeps unread counts and permits the ne
 test('a delayed read updates root badges after leaving chat without repainting an active editor',async()=>{
   const f=readFixture();f.deliver();vm.runInContext("route={name:'chats'}",f.scope);await f.settle();assert.equal(f.api.refreshes(),1);assert.deepEqual(f.toasts,[]);
   const editing=readFixture();editing.deliver();vm.runInContext("route={name:'chats'}",editing.scope);editing.document.activeElement={tagName:'INPUT'};await editing.settle();assert.equal(editing.api.refreshes(),0);assert.equal(editing.api.pending(),true);assert.deepEqual(editing.toasts,[]);
+});
+
+test('an unfocused web chat preserves unread until the window regains focus',async()=>{
+  const f=readFixture();let focused=false;f.document.hasFocus=()=>focused;
+  f.deliver();assert.equal(f.calls.length,0);assert.equal(f.api.state().roles[0].unread,2);
+  focused=true;f.api.syncVisibleChatRead();assert.equal(f.calls.length,1);await f.settle();
+  assert.equal(f.api.state().roles[0].unread,0);
 });

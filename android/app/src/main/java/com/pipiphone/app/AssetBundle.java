@@ -94,7 +94,7 @@ final class AssetBundle {
                 return "旧服务器未提供协议清单，使用其服务器页面";
             }
             if (status != 200) {
-                compatibilityState = status >= 500 ? offlineState() : "unsupported";
+                compatibilityState = status == 408 || status == 429 || status >= 500 ? offlineState() : "unsupported";
                 return "暂时无法核对服务器协议，请重试连接";
             }
             JSONObject manifest;

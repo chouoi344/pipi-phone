@@ -78,7 +78,7 @@ test('official OAuth JWT is signed, token is cached, and committed messages prod
   assert.equal(f.errors.length,0);
 });
 
-test('unchanged, pending, outgoing, read, muted and quiet messages do not trigger Firebase requests',async t=>{
+test('read and muted arrivals stay silent while global quiet hours allow notifications',async t=>{
   const f=fixture(t);f.register();
   let before=f.service.snapshot(f.state);f.incoming({sender:'user'});f.incoming({status:'pending'});
   f.service.publish(before,f.state);await f.service.flush();assert.equal(f.requests.length,0);
@@ -87,7 +87,8 @@ test('unchanged, pending, outgoing, read, muted and quiet messages do not trigge
     f.state.settings.modules.outreach.quietHoursEnabled=setting==='quiet';
     if(setting==='quiet')f.at=Date.parse('2026-11-22T23:00:00Z');
     before=f.service.snapshot(f.state);f.incoming();f.service.publish(before,f.state);await f.service.flush();
-    assert.equal(f.requests.length,0,setting);
+    if(setting==='quiet')assert.equal(f.requests.filter(request=>request.url.includes('messages:send')).length,1);
+    else assert.equal(f.requests.length,0,setting);
   }
 });
 

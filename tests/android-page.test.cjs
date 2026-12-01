@@ -27,19 +27,54 @@ function fixture(options={}){
   if(options.token)document.querySelector=selector=>selector==='meta[name="pipi-recording"]'?{content:options.token}:shell;
   if(options.pipi)window.Pipi=options.pipi;
   if(options.nativeHost)window.PipiNativeHost=options.nativeHost;
-  let route={name:'chat',arg:'one'},ready=true,clears=0,backs=0,retries=0,canBack=true,covered=false,openAllowed=true;
+  let route={name:'chat',arg:'one'},ready=true,clears=0,backs=0,retries=0,canBack=true,covered=false,openAllowed=true,confirmed=options.confirmed===true;
   let checkpoint={route,stack:[{name:'chats'}],drafts:[{roleId:'one',text:'未发送草稿'}],chats:[{roleId:'one',name:'好友一',top:144,bottom:false,anchor:'old-message',offset:-12,limit:240,messages:[{id:'old-message',sender:'assistant',content:'已经读过的文字'}]}]};
   const timers=new Map();let sequence=0;
   const Clock=options.now?class extends Date {static now(){return options.now;}}:Date;
-  const context={CustomEvent:class {constructor(type,init){this.type=type;this.detail=init.detail;}},window,document,fetch:options.fetch,navigator:{userAgent:options.web?'Chrome/120':'Chrome/120 PipiPhoneAndroid/1.0'},location:{href:'http://isolated.test'},localStorage:{getItem:key=>storage.get(key)||null,removeItem:key=>storage.delete(key),setItem:(key,value)=>{if(options.full)throw Error('quota');storage.set(key,value);}},console:{warn(){},error(){}},setTimeout:fn=>{timers.set(++sequence,fn);return sequence;},requestAnimationFrame:fn=>{timers.set(++sequence,fn);return sequence;},clearTimeout:id=>timers.delete(id),Intl,Date:Clock,Map,Set};
+  const context={TextEncoder,CustomEvent:class {constructor(type,init){this.type=type;this.detail=init.detail;}},window,document,fetch:options.fetch,navigator:{userAgent:options.web?'Chrome/120':'Chrome/120 PipiPhoneAndroid/1.0'},location:{href:'http://isolated.test'},localStorage:{getItem:key=>storage.get(key)||null,removeItem:key=>storage.delete(key),setItem:(key,value)=>{if(options.full)throw Error('quota');storage.set(key,value);}},console:{warn(){},error(){}},setTimeout:fn=>{timers.set(++sequence,fn);return sequence;},requestAnimationFrame:fn=>{timers.set(++sequence,fn);return sequence;},clearTimeout:id=>timers.delete(id),Intl,Date:Clock,Map,Set};
   vm.runInNewContext(source,context);const api=window.PipiAndroidPage;
-  const adapter={isReadOnly:()=>options.readOnly===true,showOffline:options.showOffline,restorePickedFile:options.restorePickedFile,ready:()=>ready,clear:()=>clears++,capture:()=>checkpoint,warn:message=>warnings.push(message),retry:()=>retries++,route:()=>route,
+  const adapter={isSessionConfirmed:()=>confirmed,isReadOnly:()=>options.readOnly===true,showOffline:options.showOffline,restorePickedFile:options.restorePickedFile,ready:()=>ready,clear:()=>clears++,capture:()=>checkpoint,warn:message=>warnings.push(message),retry:()=>retries++,route:()=>route,
     visibleChat:roleId=>!covered&&route.name==='chat'&&route.arg===roleId,canBack:()=>canBack,back:()=>backs++,previous:()=>({name:'chats',arg:null}),previewTarget:()=>view,previewPage:()=>{previewRequests++;return new Element();},
     openChat:roleId=>{if(!openAllowed)return false;messages.push(roleId);route={name:'chat',arg:roleId};return true;}};window.PipiPageState.connect(adapter);
-  return {api,bridgeCalls,pageState:window.PipiPageState,cache,saves,hydrate:id=>window.PipiPageState.hydrate(id,cache.get(id)),prompts,captureNodes,get previewRequests(){return previewRequests;},notices:window.PipiChatNotice,covered:value=>covered=value,openAllowed:value=>openAllowed=value,storage,document,view,shell,messages,warnings,events,get backs(){return backs;},get clears(){return clears;},get retries(){return retries;},
+  return {api,bridgeCalls,pageState:window.PipiPageState,cache,saves,hydrate:id=>window.PipiPageState.hydrate(id,cache.get(id)),prompts,captureNodes,get previewRequests(){return previewRequests;},notices:window.PipiChatNotice,confirmed:value=>{confirmed=value;},covered:value=>covered=value,openAllowed:value=>openAllowed=value,storage,document,view,shell,messages,warnings,events,get backs(){return backs;},get clears(){return clears;},get retries(){return retries;},
     route:value=>route=value,canBack:value=>canBack=value,setReady:value=>ready=value,setCheckpoint:value=>checkpoint=value,flush:()=>{const work=[...timers.values()];timers.clear();work.forEach(fn=>fn());}};
 }
 const parsed=f=>f.cache.get(scope);
+
+function cursorPort(f,supported=true){
+  const sent=[],port={postMessage(raw){const value=JSON.parse(raw);sent.push(value);this.onmessage({data:JSON.stringify({requestId:value.requestId,result:'ok',...(value.action==='ready'&&supported?{notificationCursor:true}:{})})});},close(){this.closed=true;}};
+  f.events.message({data:'pipi-session-port:cursor-document',ports:[port]});
+  return {sent,port,cursors:()=>sent.filter(row=>row.action==='notification-cursor')};
+}
+const cursorState=messages=>({messages,roles:[],settings:{}});
+test('confirmed native state replays its initial zero cursor after port and native identity readiness',()=>{
+  const f=fixture({sessionResume:true,sessionEvents:true,token:'cursor-document',confirmed:true});f.api.beginSession(scope);f.notices.rebase(cursorState([]));const peer=cursorPort(f);
+  assert.deepEqual(peer.cursors().map(({scope,at,ids})=>({scope,at,ids})),[{scope,at:0,ids:[]}]);peer.port.onmessage({data:JSON.stringify({event:'notification-cursor-ready'})});assert.equal(peer.cursors().length,2,'identity/permission readiness resends the initial cursor without requiring another incoming message');f.flush();assert.deepEqual(f.prompts,[]);
+});
+
+test('native notification cursor waits for server-confirmed state and includes same-millisecond IDs once',()=>{
+  const f=fixture({sessionResume:true,sessionEvents:true,token:'cursor-document'});f.api.beginSession(scope,{cached:true});const peer=cursorPort(f),messages=Array.from({length:7},(_,i)=>({id:'same-'+i,roleId:'one',sender:'assistant',status:'sent',createdAt:100,type:'text',content:'cached'}));
+  f.notices.rebase(cursorState(messages));peer.port.onmessage({data:JSON.stringify({event:'notification-cursor-ready'})});assert.equal(peer.cursors().length,0,'offline cache must not advance a native cursor');
+  f.confirmed(true);f.api.beginSession(scope);f.notices.rebase(cursorState(messages));assert.deepEqual(peer.cursors()[0].ids,['same-1','same-2','same-3','same-4','same-5','same-6']);f.notices.observeState(cursorState(messages),cursorState(messages));assert.equal(peer.cursors().length,1,'unchanged timestamp and IDs were re-sent');
+  const next=[...messages,{...messages[0],id:'same-7'}];f.notices.observeState(cursorState(messages),cursorState(next));assert.equal(peer.cursors().length,2);assert.equal(peer.cursors()[1].ids.at(-1),'same-7');assert.deepEqual(f.prompts,[]);
+});
+
+test('native notification cursor stays within 512 UTF-8 bytes including requestId and never prompts on older shells',()=>{
+  const f=fixture({sessionResume:true,sessionEvents:true,token:'cursor-document',confirmed:true});f.api.beginSession(scope);const peer=cursorPort(f);f.notices.rebase(cursorState(Array.from({length:6},(_,i)=>({id:String(i)+'字'.repeat(99),sender:'assistant',status:'sent',createdAt:10}))));const cursor=peer.cursors()[0];assert.ok(cursor.ids.length>0&&cursor.ids.length<=6);assert.ok(new TextEncoder().encode(JSON.stringify(cursor)).length<=512);
+  const old=fixture({sessionResume:true,sessionEvents:true,token:'cursor-document',confirmed:true});old.api.beginSession(scope);const legacy=cursorPort(old,false);old.notices.rebase(cursorState([]));old.flush();assert.equal(legacy.cursors().length,0);assert.deepEqual(old.prompts,[]);
+  const oldest=fixture({sessionResume:true,token:'cursor-document',confirmed:true});oldest.api.beginSession(scope);oldest.notices.rebase(cursorState([]));assert.deepEqual(oldest.prompts.map(row=>JSON.parse(row[1]).action),['begin']);
+});
+
+test('native cursor replay cannot cross a logout, replacement account or revoked port',()=>{
+  const f=fixture({sessionResume:true,sessionEvents:true,token:'cursor-document',confirmed:true});f.api.beginSession(scope);const peer=cursorPort(f);f.notices.rebase(cursorState([]));assert.equal(peer.cursors().length,1);f.api.clearSession();f.confirmed(false);f.api.beginSession('b'.repeat(64),{cached:true});peer.port.onmessage({data:JSON.stringify({event:'notification-cursor-ready'})});assert.equal(peer.cursors().length,1);assert.equal(peer.port.closed,true);
+  f.confirmed(true);f.api.beginSession('b'.repeat(64));const next=cursorPort(f);assert.equal(next.cursors().length,0,'old cursor leaked into a replacement account');f.notices.rebase(cursorState([]));assert.equal(next.cursors()[0].scope,'b'.repeat(64));
+});
+
+test('a hidden native SSE update never advances the foreground cursor used to recover its pending notification',()=>{
+  const f=fixture({sessionResume:true,sessionEvents:true,token:'cursor-document',confirmed:true});f.api.beginSession(scope);const peer=cursorPort(f),a={id:'foreground-A',sender:'assistant',status:'sent',createdAt:100},b={...a,id:'background-B',createdAt:200};
+  f.notices.rebase(cursorState([a]));assert.equal(peer.cursors().at(-1).at,100);f.document.hidden=true;f.notices.observeState(cursorState([a]),cursorState([a,b]));assert.equal(peer.cursors().length,1,'hidden SSE marked B as already observed');peer.port.onmessage({data:JSON.stringify({event:'notification-cursor-ready'})});assert.equal(peer.cursors().at(-1).at,100);assert.deepEqual(peer.cursors().at(-1).ids,['foreground-A']);
+  f.document.hidden=false;f.notices.observeState(cursorState([a,b]),cursorState([a,b]));assert.equal(peer.cursors().at(-1).at,200,'visible confirmed state did not catch up');
+});
 test('normal browser uses common async page state and keeps the native interface private',()=>{const f=fixture({web:true});assert.equal(f.api,undefined);assert.ok(f.pageState);assert.ok(f.notices);assert.equal(f.document.documentElement.dataset.pipiAndroid,undefined);assert.ok(f.events.input);assert.equal(f.storage.size,0);});
 test('cold restart restores draft and reading anchor from async UI storage once',async()=>{
   const first=fixture();first.api.beginSession(scope);await first.api.flush();assert.equal(first.storage.has(key),false);
@@ -121,9 +156,9 @@ test('foreground banner ignores the current friend, muted/blocked friends and ba
   const next={...base,messages:roles.map(role=>({id:role.id,roleId:role.id,sender:'assistant',status:'sent',createdAt:Date.now(),type:'text',content:'message'}))};f.api.observeState(base,next);let notice=f.shell.children.find(node=>node.className==='android-chat-notice');assert.equal(notice.dataset.roleId,'four');notice.onclick();assert.deepEqual(f.messages,['four']);
   f.api.observeState(next,next);assert.equal(f.shell.children.some(node=>node.className==='android-chat-notice'),false);f.document.hidden=true;f.api.observeState(base,next);assert.equal(f.shell.children.some(node=>node.className==='android-chat-notice'),false);
 });
-test('global quiet hours cover a midnight range and suppress the foreground banner',()=>{
+test('quiet hours keep foreground banners for messages that have already arrived',()=>{
   const f=fixture({now:Date.parse('2026-11-22T23:30:00Z')});f.route({name:'chats'});const start='22:00',end='07:00';
-  const base={messages:[],roles:[{id:'one',name:'一',unread:1}],settings:{timezone:'UTC',modules:{outreach:{quietHoursEnabled:true,quietStart:start,quietEnd:end}}}},next={...base,messages:[{id:'new',roleId:'one',sender:'assistant',status:'sent',createdAt:Date.parse('2026-11-22T23:30:00Z'),type:'text',content:'message'}]};f.api.observeState(base,next);assert.equal(f.shell.children.length,1);
+  const base={messages:[],roles:[{id:'one',name:'一',unread:1}],settings:{timezone:'UTC',modules:{outreach:{quietHoursEnabled:true,quietStart:start,quietEnd:end}}}},next={...base,messages:[{id:'new',roleId:'one',sender:'assistant',status:'sent',createdAt:Date.parse('2026-11-22T23:30:00Z'),type:'text',content:'message'}]};f.api.observeState(base,next);assert.equal(f.shell.children.length,2);
   next.settings.modules.outreach.quietHoursEnabled=false;next.messages[0]={...next.messages[0],id:'new-after-quiet'};f.api.observeState(base,next);assert.equal(f.shell.children.length,2);
 });
 test('foreground notice has a decorative portrait and grouped copy without requiring window.Pipi',()=>{
@@ -187,7 +222,7 @@ test('a web conversation behind an editor stays eligible and a blocked click kee
   f.openAllowed(true);notice.onclick({detail:1});assert.equal(notice.isConnected,false);assert.deepEqual(f.messages,['one']);
 });
 
-test('web notices include friend pats and media, and respect unread, deleted and quiet states',()=>{
+test('web notices include friend pats and media, and respect unread, deleted and muted states',()=>{
   const at=Date.parse('2026-11-22T12:00:00Z'),f=fixture({web:true,now:at});f.route({name:'chats'});
   let previous={messages:[],roles:[{id:'one',name:'好友一',unread:1}],settings:{}};
   for(const [id,type,sender,meta,label]of [['photo','image','assistant',{},'[图片]'],['voice','voice','assistant',{},'[语音]'],['transfer','transfer','assistant',{},'[转账]'],['gift','redpacket','assistant',{},'[红包]'],['pat','text','system',{kind:'pat',author:'one'},'拍了拍我']]){

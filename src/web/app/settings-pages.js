@@ -147,21 +147,43 @@
     const raw=window.prompt('pipi-keepalive:'+token,JSON.stringify(command)),result=JSON.parse(raw||'null');
     if(!result?.ok)throw new Error(result?.error||'暂时读不到App设置，请重新打开。');
     if(command.action!=='open'&&(typeof result.brand!=='string'||typeof result.previewEnabled!=='boolean'||typeof result.batteryExempt!=='boolean'||!Array.isArray(result.steps)||result.steps.length!==3||result.steps.some(step=>!['battery','autostart','background'].includes(step.id)||typeof step.title!=='string'||typeof step.detail!=='string')))throw new Error('App设置返回不完整，请更新App后再试。');
+    if(command.action!=='open'&&['channelReady','notificationChannelSupported'].some(key=>result[key]!==undefined&&typeof result[key]!=='boolean'))throw new Error('App通知设置返回不完整，请更新App后再试。');
     if(command.action==='open'&&(result.opened!==true||typeof result.route!=='string'))throw new Error('系统设置没有打开，请在手机设置中搜索屁屁机。');return result;
   }
   function renderAndroidKeepalive(){
     let settings;try{settings=keepaliveCommand({action:'get'});}catch(error){return header('后台通知与保活',{back:true})+`<div class="content page-content"><section class="android-keepalive-card"><p role="alert">${esc(error.message)}</p><button type="button" class="keepalive-action-btn" data-keepalive-refresh>重试</button></section></div>`;}
-    return header('后台通知与保活',{back:true})+`<div class="content page-content"><section class="android-keepalive-card"><h3>${esc(settings.brand)} · 后台提醒</h3><p class="small-note">按下面三步设置，能减少系统清理造成的提醒中断。不同系统的选项名称可能略有不同。</p>${settings.steps.map(step=>`<div class="keepalive-step"><div><strong>${esc(step.title)}</strong><p class="small-note">${esc(step.detail)}</p></div><button type="button" class="keepalive-action-btn" data-keepalive-step="${esc(step.id)}">${step.id==='battery'&&settings.batteryExempt?'查看设置':'去设置'}</button></div>`).join('')}</section><section class="android-keepalive-card"><h3>通知隐私</h3><label class="cell plain-cell"><span class="cell-body cell-title">锁屏显示消息内容与头像</span><input type="checkbox" class="switch" role="switch" data-keepalive-preview ${settings.previewEnabled?'checked':''}></label><p class="small-note">默认关闭。开启后，本机通知可显示消息内容和头像；未解锁时仍使用系统的隐私占位。</p></section></div>`;
+    const channel=typeof settings.channelReady==='boolean'&&typeof settings.notificationChannelSupported==='boolean'?`<section class="android-keepalive-card" data-keepalive-channel><h3>4. 开启顶部横幅与锁屏弹窗</h3><p class="small-note">${settings.notificationChannelSupported?(settings.channelReady?'已允许提醒，仍可检查顶部横幅和锁屏显示。':'请打开通知，并允许顶部横幅和锁屏显示。'):'当前系统使用应用通知设置，请允许顶部横幅和锁屏显示。'}小米、OPPO 等系统可能需要单独开启这些选项。</p><button type="button" class="keepalive-action-btn" data-keepalive-step="notification_channel">${settings.channelReady?'检查设置':'去设置'}</button></section>`:'';
+    return header('后台通知与保活',{back:true})+`<div class="content page-content"><section class="android-keepalive-card"><h3>${esc(settings.brand)} · 后台提醒</h3><p class="small-note">按下面三步设置，能减少系统清理造成的提醒中断。不同系统的选项名称可能略有不同。</p>${settings.steps.map(step=>`<div class="keepalive-step"><div><strong>${esc(step.title)}</strong><p class="small-note">${esc(step.detail)}</p></div><button type="button" class="keepalive-action-btn" data-keepalive-step="${esc(step.id)}">${step.id==='battery'&&settings.batteryExempt?'查看设置':'去设置'}</button></div>`).join('')}</section>${channel}<section class="android-keepalive-card"><h3>通知隐私</h3><label class="cell plain-cell"><span class="cell-body cell-title">锁屏显示消息内容与头像</span><input type="checkbox" class="switch" role="switch" data-keepalive-preview ${settings.previewEnabled?'checked':''}></label><p class="small-note">默认关闭。开启后，本机通知可显示消息内容和头像；未解锁时仍使用系统的隐私占位。</p></section></div>`;
   }
   function bindAndroidKeepalive(){
     deps.view.querySelector('[data-keepalive-refresh]')?.addEventListener('click',()=>refresh());
     for(const button of deps.view.querySelectorAll('[data-keepalive-step]'))button.onclick=()=>{try{const result=keepaliveCommand({action:'open',step:button.dataset.keepaliveStep});toast('已打开'+result.route+'，请按这一步的说明设置。');}catch(error){toast(error.message);}};
     const preview=deps.view.querySelector('[data-keepalive-preview]');if(preview)preview.onchange=()=>{const previous=!preview.checked;try{preview.checked=keepaliveCommand({action:'preview',enabled:preview.checked}).previewEnabled;}catch(error){preview.checked=previous;toast(error.message);}};
   }
+  function renderWebNotifications(){
+    if(window.PipiAndroidPage)return renderSettings();
+    const settings=window.PipiChatNotice.webPreferences();
+    const note=!settings.secure?'当前地址使用普通 HTTP，浏览器不支持桌面弹窗。后台来消息时会在网页标题提醒；使用 HTTPS 地址后可允许桌面弹窗。':!settings.supported?'当前浏览器不支持桌面弹窗。后台来消息时会在网页标题提醒。':settings.permission==='denied'?'浏览器已阻止桌面通知。请在地址栏的网站设置中允许通知；当前仍会通过网页标题提醒新消息。':settings.permission==='default'?'开启时，浏览器会询问是否允许通知。允许后，切到其他窗口或后台也能收到消息弹窗。':'切到其他窗口或后台时，允许通知的浏览器会显示新消息弹窗。';
+    const previewDisabled=!settings.enabled||!settings.secure||!settings.supported||settings.permission!=='granted';
+    return header('消息提醒',{back:true})+`<div class="content page-content"><section class="section"><label class="cell plain-cell"><span class="cell-body cell-title">桌面消息弹窗</span><input type="checkbox" class="switch" role="switch" data-web-notify-enabled aria-describedby="web-notify-note" ${settings.enabled?'checked':''}></label></section><p class="page-note" id="web-notify-note" role="status">${esc(note)}</p><section class="section"><label class="cell plain-cell"><span class="cell-body cell-title">弹窗显示消息内容</span><input type="checkbox" class="switch" role="switch" data-web-notify-preview ${settings.preview?'checked':''} ${previewDisabled?'disabled':''}></label></section><p class="page-note">默认关闭，桌面弹窗只提示收到新消息。开启后会在弹窗中显示消息内容。</p></div>`;
+  }
+  function bindWebNotifications(){
+    if(window.PipiAndroidPage)return;
+    const enabled=deps.view.querySelector('[data-web-notify-enabled]'),preview=deps.view.querySelector('[data-web-notify-preview]');
+    enabled.onchange=async()=>{
+      const opened=deps.route;
+      enabled.disabled=true;
+      try{await window.PipiChatNotice.setWebEnabled(enabled.checked);if(deps.route===opened)refresh();}
+      catch(error){enabled.checked=window.PipiChatNotice.webPreferences().enabled;toast(error.message);}
+      finally{if(enabled.isConnected)enabled.disabled=false;}
+    };
+    preview.onchange=()=>{try{preview.checked=window.PipiChatNotice.setWebPreview(preview.checked).preview;}catch(error){preview.checked=window.PipiChatNotice.webPreferences().preview;toast(error.message);}};
+  }
   function renderSettings() {
     const group=(title,rows)=>`<p class="section-title settings-group-title">${title}</p><section class="section">${rows}</section>`;
-    return header('设置',{back:true})+`<div class="content page-content settings-content">${group('账号',plainCell('个人资料','edit-profile')+(deps.accountSecurity?plainCell('账号与安全','account-security'):''))}${group('小手机',plainCell('小手机','engine-home',deps.state.settings?.ai?.assign?.chat?'已选择模型':'未选择模型')+plainCell('用量与日志','engine-usage'))}${group('通用',(window.PipiAndroidPage?plainCell('App 连接设置','android-settings')+(keepaliveAvailable()?plainCell('后台通知与保活','android-keepalive'):''):'')+plainCell('朋友权限','friend-permissions')+plainCell('聊天记录管理','backup')+(deps.storageMaintenance?plainCell('存储空间','storage'):''))}${group('关于',plainCell('关于屁屁机','about'))}<section class="section"><button class="cell centered-cell" data-action="logout">退出登录</button></section></div>`;
+    return header('设置',{back:true})+`<div class="content page-content settings-content">${group('账号',plainCell('个人资料','edit-profile')+(deps.accountSecurity?plainCell('账号与安全','account-security'):''))}${group('小手机',plainCell('小手机','engine-home',deps.state.settings?.ai?.assign?.chat?'已选择模型':'未选择模型')+plainCell('用量与日志','engine-usage'))}${group('通用',(window.PipiAndroidPage?plainCell('App 连接设置','android-settings')+(keepaliveAvailable()?plainCell('后台通知与保活','android-keepalive'):''):'<button class="cell plain-cell" data-nav="web-notifications"><span class="cell-body cell-title">消息提醒</span>'+icons.chevron+'</button>')+plainCell('朋友权限','friend-permissions')+plainCell('聊天记录管理','backup')+(deps.storageMaintenance?plainCell('存储空间','storage'):''))}${group('关于',plainCell('关于屁屁机','about'))}<section class="section"><button class="cell centered-cell" data-action="logout">退出登录</button></section></div>`;
   }
+  routes.set('web-notifications',renderWebNotifications);
   routes.set('storage',()=>header('存储空间',{back:true})+window.PipiStorage.render());
   routes.set('account-security',()=>header('账号与安全',{back:true})+window.PipiAccount.render());
   routes.set('friend-permissions',()=>header('朋友权限',{back:true})+`<div class="content page-content"><section class="section">${plainCell('通讯录黑名单','blacklist')}</section></div>`);
@@ -568,7 +590,7 @@
   return {
     leaveStatusFlow, renderSkins, refreshSkinActivation, selectSkin, activateWaterdrop,
     statusChoice, activeStatus, renderStatus, renderStatusHistory, renderStatusEditor,
-    renderStatusPicker, bindStatusEditor, keepaliveAvailable, renderAndroidKeepalive, bindAndroidKeepalive,
+    renderStatusPicker, bindStatusEditor, keepaliveAvailable, renderAndroidKeepalive, bindAndroidKeepalive, bindWebNotifications,
     renderSettings, renderContactMore, editContactRemark, plainCell, toggleCell,
     friendConfigSection, renderRoleConfig, renderContactSettings, renderContactPermissions, renderBlacklist,
     renderProfile, renderProfileMore, previewProfileAvatar, editProfileField, openConnectionDiagnostics,

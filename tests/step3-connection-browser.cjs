@@ -47,11 +47,24 @@ async function run(browser,width,skin){
     await page.waitForFunction(()=>Number.isFinite(window.quietReplyVisibleAt),{},{timeout:4000});
     const replyDelay=await page.evaluate(()=>window.quietReplyVisibleAt)-deliveredAt;
     assert.ok(replyDelay<=3000,'The persisted reply appeared after '+replyDelay+'ms');
-    const beforeWake=syncs;await page.evaluate(()=>{window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));window.dispatchEvent(new Event('pipi:native-resume'));window.dispatchEvent(new Event('online'));document.dispatchEvent(new Event('visibilitychange'));});
-    await page.waitForTimeout(300);assert.equal(syncs,beforeWake+1,'simultaneous wake signals share one fresh incremental sync');
+    // The reply can independently produce a read receipt and a follow-up sync.
+    // Drain that work before counting this burst's explicit fresh sync entry.
+    await page.waitForFunction(()=>Pipi.getState().roles.every(role=>!role.unread)&&Pipi.getState().messages.every(message=>message.status!=='pending'));
+    await page.evaluate(()=>PipiEngine.syncState());
+    await page.evaluate(()=>{
+      window.wakeFreshCalls=0;window.wakeOriginalSync=PipiEngine.syncState;
+      PipiEngine.syncState=function(options){const pending=window.wakeOriginalSync.call(this,options);if(options?.fresh){window.wakeFreshCalls++;window.wakeFreshSync=pending;}return pending;};
+    });
+    const beforeWake=syncs,actualWakeRequest=page.waitForRequest(request=>new URL(request.url()).pathname==='/api/sync');
+    await page.evaluate(()=>{window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));window.dispatchEvent(new Event('pipi:native-resume'));window.dispatchEvent(new Event('online'));document.dispatchEvent(new Event('visibilitychange'));});
+    await actualWakeRequest;await page.evaluate(()=>window.wakeFreshSync);await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(()=>window.wakeFreshCalls),1,'simultaneous wake signals share one fresh incremental sync');
+    assert.ok(syncs>=beforeWake+1,'the coalesced wake performs a real incremental state request');
+    await page.evaluate(()=>{PipiEngine.syncState=window.wakeOriginalSync;});
     await context.setOffline(true);await page.locator('.offline-banner').waitFor();assert.match(await page.locator('.offline-banner').innerText(),/当前无网络连接，已缓存的记录仍可查看/);assert.equal(await page.locator('[data-outbox-role],.outbox-strip').count(),0);
-    const geometry=await page.locator('.offline-banner').evaluate(banner=>{const header=banner.previousElementSibling.getBoundingClientRect(),box=banner.getBoundingClientRect(),list=banner.nextElementSibling.getBoundingClientRect(),style=getComputedStyle(banner),button=getComputedStyle(banner.querySelector('button'));return {headerBottom:header.bottom,top:box.top,bottom:box.bottom,listTop:list.top,minHeight:style.minHeight,background:style.backgroundColor,fontSize:style.fontSize,buttonHeight:button.height};});
-    assert.ok(Math.abs(geometry.headerBottom-geometry.top)<1);assert.ok(geometry.listTop>=geometry.bottom-1);assert.equal(geometry.minHeight,'38px');assert.equal(geometry.background,'rgb(255, 245, 245)');assert.equal(geometry.fontSize,'13px');assert.equal(geometry.buttonHeight,'26px');
+    const geometry=await page.locator('.offline-banner').evaluate(banner=>{const header=banner.previousElementSibling.getBoundingClientRect(),box=banner.getBoundingClientRect(),list=banner.nextElementSibling.getBoundingClientRect(),style=getComputedStyle(banner),button=getComputedStyle(banner.querySelector('button'));return {headerBottom:header.bottom,top:box.top,bottom:box.bottom,listTop:list.top,marginTop:parseFloat(style.marginTop),marginBottom:parseFloat(style.marginBottom),minHeight:style.minHeight,background:style.backgroundColor,fontSize:style.fontSize,buttonHeight:button.height};});
+    assert.ok(Math.abs(geometry.headerBottom+geometry.marginTop-geometry.top)<1);assert.ok(geometry.listTop>=geometry.bottom+geometry.marginBottom-1);assert.equal(geometry.minHeight,'38px');assert.equal(geometry.background,skin==='waterdrop'?'rgba(255, 250, 236, 0.9)':'rgb(255, 245, 245)');assert.equal(geometry.fontSize,'13px');assert.equal(geometry.buttonHeight,'26px');
+    assert.equal(geometry.marginTop,skin==='waterdrop'?6:0);assert.equal(geometry.marginBottom,skin==='waterdrop'?4:0);
     await page.screenshot({path:path.join(output,`offline-${skin}-${width}.png`)});await context.setOffline(false);await page.waitForFunction(()=>!Pipi.isReadOnly());await page.locator('.offline-banner').waitFor({state:'detached'});
     // HTTP response errors stay local to their request after connectivity recovery too.
     await page.evaluate(()=>Pipi.api('/api/engine/models/test',{}).catch(()=>{}));assert.equal(await page.locator('.offline-banner').count(),0);assert.deepEqual(errors,[]);

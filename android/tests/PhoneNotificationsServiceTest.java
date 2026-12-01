@@ -61,6 +61,29 @@ public final class PhoneNotificationsServiceTest {
                 finally {destroy(service);check(android.net.ConnectivityManager.instance.callbacks.isEmpty(),"network callback leaked");}
             }
         });
+        test("an I/O failure enables catch-up and a successful reconnect restores stream health",()->{
+            PhoneNotifications.synchronization=(generation,check)->{throw new java.io.IOException("offline");};
+            PhoneNotificationsService service=new PhoneNotificationsService();service.onCreate();
+            try{
+                service.onStartCommand(new Intent(),0,1);until(()->PhoneNotificationsService.streamStale);
+                check(!PhoneNotificationsService.isStreamHealthy(),"failed stream suppressed fallback");
+                PhoneNotifications.synchronization=(generation,check)->42;
+                PhoneNotificationsService.nudgeReconnect();
+                until(()->PhoneNotifications.open.get()==1&&PhoneNotificationsService.isStreamHealthy());
+            }finally{destroy(service);}
+        });
+        test("screen wakes a stale stream once and destruction releases the receiver",()->{
+            PhoneNotificationsService service=start();
+            try{
+                check(PhoneNotificationsService.isStreamHealthy(),"new stream is healthy");
+                int opened=PhoneNotifications.connections.get();service.screenOn();
+                check(PhoneNotifications.connections.get()==opened,"recent heartbeat is preserved");
+                PhoneNotificationsService.lastHealthyNano=System.nanoTime()-91_000_000_000L;
+                check(!PhoneNotificationsService.isStreamHealthy(),"expired heartbeat");
+                service.screenOn();until(()->PhoneNotifications.connections.get()>opened&&PhoneNotificationsService.isStreamHealthy());
+            }finally{destroy(service);}
+            check(((android.app.Service)service).screenReceiver==null,"receiver released");
+        });
         test("network changes wake a held stream immediately, stay single-flight, and cannot restart after stop",()->{
             PhoneNotificationsService service=start();android.net.ConnectivityManager manager=android.net.ConnectivityManager.instance;
             try {

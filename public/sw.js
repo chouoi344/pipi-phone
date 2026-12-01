@@ -78,20 +78,33 @@ async function rememberShell(urls,programs){
 async function openShell(event){
   const cache=await caches.open(shellCache),saved=await cache.match(shellURL);
   if(!saved)return fetch(event.request);
-  if(self.navigator?.onLine===false)return saved;
   if(['reload','no-cache','no-store'].includes(event.request.cache)||await cache.match(updateKey)){
     return fetch(event.request).catch(()=>saved);
   }
+  if(self.navigator?.onLine===false)return saved;
   event.waitUntil(optional((async()=>{
     const latest=await fetch(shellURL,{method:'HEAD',cache:'no-cache',credentials:'omit',redirect:'error'});
     if(latest.ok&&latest.headers.get('X-Pipi-Public-Shell')!==saved.headers.get('X-Pipi-Public-Shell')){
       await cache.put(updateKey,new Response('1'));
+      for(const client of await self.clients?.matchAll?.({type:'window'})||[])client.postMessage({type:'pipi-shell-update-ready'});
     }
   })()));
   return saved;
 }
 self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
-self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
+self.addEventListener('activate',event=>event.waitUntil(self.clients?.claim?.()));
+self.addEventListener('notificationclick',event=>{
+  event.notification.close();
+  const roleId=event.notification.data?.roleId;
+  if(typeof roleId!=='string'||!roleId||roleId.length>200)return;
+  event.waitUntil((async()=>{
+    const windows=await self.clients?.matchAll?.({type:'window',includeUncontrolled:true})||[];
+    const appWindows=windows.filter(client=>{const url=new URL(client.url);return url.origin===origin&&['/','/index.html'].includes(url.pathname);});
+    const client=appWindows.find(item=>item.focused)||appWindows.find(item=>item.visibilityState==='visible')||appWindows[0];
+    if(client){await client.focus();client.postMessage({type:'pipi-open-chat',roleId});}
+    else await self.clients?.openWindow?.('/#'+new URLSearchParams({pipiOpenChat:roleId}));
+  })());
+});
 self.addEventListener('message',event=>{
   if(!event.source||new URL(event.source.url).origin!==origin)return;
   const {type,scope}=event.data||{},id=event.source.id;

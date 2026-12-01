@@ -4,10 +4,32 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=r
 const {chromium}=require(process.env.PIPI_PLAYWRIGHT_MODULE||'playwright');
 const {createApp}=require('../server.cjs'),S=require('../lib/state.cjs'),activation=require('./fixtures/waterdrop-activation.cjs');
 const output=path.resolve(__dirname,'../test-results/view-stack');
+async function checkKeyboardScroll(page){
+  const list=page.locator('#view #chat-messages');
+  await page.waitForFunction(()=>document.querySelector('#view #chat-messages')?._vp?.height>200);
+  const original=await list.evaluate(el=>{el.scrollTop=el.scrollHeight;return el.clientHeight;});
+  await page.waitForFunction(()=>document.querySelector('#chat-messages').dataset.pinned==='true');
+  const viewport=page.viewportSize(),shrink=()=>page.setViewportSize({...viewport,height:viewport.height-180}),restore=()=>page.setViewportSize(viewport);
+  const sized=smaller=>page.waitForFunction(({original,smaller})=>{
+    const el=document.querySelector('#chat-messages');
+    return el._vp.height===el.clientHeight&&(smaller?el.clientHeight<original-40:Math.abs(el.clientHeight-original)<=1);
+  },{original,smaller},{timeout:4000});
+  await shrink();await sized(true);
+  assert.ok(await list.evaluate(el=>el.scrollHeight-el.scrollTop-el.clientHeight<=1),'latest message stays pinned as the keyboard rises');
+  await restore();await sized(false);
+  await list.evaluate(el=>{el.scrollTop=270;});
+  await page.waitForFunction(()=>document.querySelector('#chat-messages').dataset.pinned==='false');
+  const before=await list.evaluate(el=>el.scrollTop);
+  await shrink();await sized(true);
+  const difference=await list.evaluate((el,original)=>original-el.clientHeight,original);
+  assert.ok(Math.abs(await list.evaluate(el=>el.scrollTop)-before-difference)<=1,'history keeps its visible bottom edge');
+  await restore();await sized(false);assert.ok(Math.abs(await list.evaluate(el=>el.scrollTop)-before)<=1,'closing returns to the same reading position');
+}
 async function run(browser,width,skin){
   const dataDir=await fs.mkdtemp(path.join(output,'data-')),initial=S.initial();activation.seedInstallation(dataDir);
   for(let i=0;i<28;i++)S.apply(initial,'role.save',{name:'视图好友'+i});
   for(const role of initial.roles)S.message(initial,role,'assistant','隔离历史','text');
+  for(let i=0;i<45;i++)S.message(initial,initial.roles[0],'assistant','键盘滚动验收 '+i,'text');
   const [one,two]=initial.roles.map(role=>role.id),errors=[];
   const app=createApp({dataDir,host:'127.0.0.1',port:0,initialState:()=>initial,mediaTimers:false,providerUrlAllowlist:[],waterdropPublicKey:activation.publicKey});await app.listen();
   const origin='http://127.0.0.1:'+app.server.address().port,options={viewport:{width,height:844},userAgent:width===390?'Mozilla/5.0 Chrome/140.0 PipiPhoneAndroid/1.0':'Mozilla/5.0 Chrome/140.0',reducedMotion:'reduce'};
@@ -49,10 +71,10 @@ async function run(browser,width,skin){
     await page.evaluate(()=>{document.querySelector('#compose-text').focus();Pipi.openPhoto('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=');});await page.locator('#overlay .lightbox').waitFor();
     await page.evaluate(id=>PipiPageState.openChat(id),two);await page.waitForFunction(id=>document.querySelector('#view').dataset.chatRole===id,two);assert.equal(await page.locator('#overlay').evaluate(node=>node.childElementCount),0);assert.equal(await page.evaluate(()=>document.activeElement?.isContentEditable),false);
     await page.evaluate(()=>Pipi.goBack());await page.locator('#view[data-route=settings]').waitFor();
-    await page.evaluate(id=>{Pipi.showView('chats');Pipi.showView('chat',id);},one);await page.locator('#compose-text').waitFor();await page.evaluate(async()=>{await PipiPageState.flush();await PipiStateSync.client.persist();});
+    await page.evaluate(id=>{Pipi.showView('chats');Pipi.showView('chat',id);},one);await page.locator('#compose-text').waitFor();await checkKeyboardScroll(page);await page.evaluate(async()=>{await PipiPageState.flush();await PipiStateSync.client.persist();});
     const storageState=await context.storageState({indexedDB:true});await context.close();context=await browser.newContext({...options,storageState});page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));await page.addInitScript(id=>document.addEventListener('DOMContentLoaded',()=>PipiPageState.openChat(id)),two);await page.goto(origin);await page.waitForFunction(id=>document.querySelector('#view')?.dataset.chatRole===id,two);await page.evaluate(()=>Pipi.goBack());await page.locator('#view[data-route=chats]').waitFor();
     await page.evaluate(id=>Pipi.showView('chat',id),one);await page.locator('#view[data-route=chat]').waitFor();const cdp=await context.newCDPSession(page),shell=await page.locator('.phone-shell').boundingBox(),startX=shell.x+4,y=shell.y+130,distance=shell.width*.4,beforeLeft=await page.locator('#view').evaluate(node=>node.getBoundingClientRect().left);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:startX,y}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:startX+distance,y}]});const shift=await page.locator('#view').evaluate(node=>node.getBoundingClientRect().left);assert.ok(Math.abs(shift-beforeLeft-distance)<=1,'real edge touch tracks each horizontal pixel '+JSON.stringify({shift,beforeLeft,shell,distance,style:await page.locator('#view').getAttribute('style')}));await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.locator('#view[data-route=chats]').waitFor();await cdp.detach();
-    await page.screenshot({path:path.join(output,skin+'-'+width+'.png')});assert.deepEqual(errors,[]);console.log('PASS actual view stack',JSON.stringify({width,skin,tabsRetained:true,originalPageAndScroll:true,chatDeduped:true,draft:true,overlayAndKeyboardDismissed:true,coldBackToChats:true}));
+    await page.screenshot({path:path.join(output,skin+'-'+width+'.png')});assert.deepEqual(errors,[]);console.log('PASS actual view stack',JSON.stringify({width,skin,tabsRetained:true,originalPageAndScroll:true,chatDeduped:true,draft:true,keyboardHistoryCompensated:true,overlayAndKeyboardDismissed:true,coldBackToChats:true}));
   }finally{await context.close();await app.close();}
 }
 (async()=>{await fs.mkdir(output,{recursive:true});const browser=await chromium.launch({channel:'chrome'});try{for(const width of [390,1280])for(const skin of ['classic','waterdrop'])await run(browser,width,skin);}finally{await browser.close();}})().catch(error=>{console.error(error);process.exitCode=1;});

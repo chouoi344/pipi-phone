@@ -492,6 +492,7 @@
     if (!moment) return;
     const reply = replyTo && (moment.comments || []).find(item => item.id === replyTo);
     const area = document.querySelector('#overlay > .page-editor .moment-detail') || document.querySelector('#view .moments-page');
+    const scrollArea = area?.closest('.modal-body, .content');
     const target = [...(area?.querySelectorAll('[data-moment-id]') || [])].find(el => el.dataset.momentId === id);
     const returnFocus = reply ? [...(target?.querySelectorAll('[data-reply-to]') || [])].find(el => el.dataset.replyTo === reply.id) : target?.querySelector('.moment-actions summary');
     const shell = document.querySelector('.phone-shell');
@@ -504,6 +505,7 @@
     area?.classList.add('has-comment-bar');
     const input = bar.querySelector('textarea'), send = bar.querySelector('button');
     const controller = new AbortController(), signal = controller.signal;
+    let positionFrame = 0;
     const position = () => {
       if (!area?.isConnected) return closeComment();
       const viewport = window.visualViewport;
@@ -524,16 +526,29 @@
         const offset = Math.max(0, shellRect ? window.innerHeight - shellRect.bottom : 0, viewport ? window.innerHeight - (viewport.height + viewport.offsetTop) : 0);
         bar.style.bottom = `${Math.min(maxBottom, offset)}px`;
       }
-      bar.classList.toggle('keyboard-open', androidImeOpen || viewportReduced);
+      const keyboardOpen = androidImeOpen || viewportReduced || rootEl.dataset.pipiSoftKeyboard === 'true';
+      bar.classList.toggle('keyboard-open', keyboardOpen);
+      cancelAnimationFrame(positionFrame);
+      if (keyboardOpen && target) {
+        let previousTop = bar.getBoundingClientRect().top;
+        const reveal = () => {
+          if (!bar.isConnected || !target.isConnected) return;
+          const barRect = bar.getBoundingClientRect();
+          if (Math.abs(barRect.top - previousTop) > 1) { previousTop = barRect.top; positionFrame = requestAnimationFrame(reveal); return; }
+          const overflow = target.getBoundingClientRect().bottom - barRect.top + 12;
+          if (overflow > 2) scrollArea.scrollTop = Math.min(scrollArea.scrollHeight - scrollArea.clientHeight, scrollArea.scrollTop + overflow);
+        };
+        positionFrame = requestAnimationFrame(reveal);
+      }
     };
-    closeComment = () => { controller.abort(); area?.classList.remove('has-comment-bar'); bar.remove(); closeComment = () => {}; Promise.resolve().then(()=>P().flushPendingRender?.()); };
+    closeComment = () => { controller.abort(); cancelAnimationFrame(positionFrame); area?.classList.remove('has-comment-bar'); bar.remove(); closeComment = () => {}; Promise.resolve().then(()=>P().flushPendingRender?.()); };
     window.visualViewport?.addEventListener('resize', position, { signal });
     window.visualViewport?.addEventListener('scroll', position, { signal });
     window.addEventListener('resize', position, { signal });
     window.addEventListener('pipi:phone-frame', position, { signal });
     window.addEventListener('pipi:android-insets', position, { signal });
     document.addEventListener('click', event => { if (!bar.contains(event.target) && !event.target.closest('[data-comment]')) closeComment(); }, { signal });
-    input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = `${Math.min(100, input.scrollHeight)}px`; send.disabled = !input.value.trim(); }, { signal });
+    input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = `${Math.min(100, input.scrollHeight)}px`; send.disabled = !input.value.trim(); position(); }, { signal });
     bar.addEventListener('keydown', event => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -560,7 +575,6 @@
       });
     }, { signal });
     position(); input.focus();
-    if (target) setTimeout(() => { if (bar.isConnected) target.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 180);
   }
   let momentHandlers;
   function bindMoments() {

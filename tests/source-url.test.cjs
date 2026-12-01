@@ -46,7 +46,7 @@ async function renderFromStatus(status){
   linkAppDependencies(scope);
   vm.runInContext(`let lastBackupAt=null,sourceUrl='',state=null,binaryMedia=false,imageVariants=false,storageMaintenance=false,streamingBackup=false,accountSecurity=false,setupTokenRequired=false,momentExclusions=false,rolePanelAvailable=false;
     const window={PipiSkins:{configure(){}},PipiHistorySearch:{configure(){}}};async function restoreBrowserPage(){}
-    let authEpoch=0,lastStatus=null,sessionScope='',sessionConfirmed=false,localMode='checking',localUiRestored=false;
+    let authEpoch=0,bootAttemptId=0,lastStatus=null,sessionScope='',sessionConfirmed=false,localMode='checking',localUiRestored=false;
     let bootRetryTimer,bootBlocked=false,bootProblem='';const connection={resume(){},setOnline(){}};
     const logoutPendingKey='logout';function paintConnectionMode(){}
     const icons={chat:'',chevron:''};

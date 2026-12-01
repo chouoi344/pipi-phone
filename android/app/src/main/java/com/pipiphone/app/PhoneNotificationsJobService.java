@@ -24,9 +24,10 @@ public final class PhoneNotificationsJobService extends JobService {
     }
 
     @Override public boolean onStartJob(JobParameters params) {
-        if (!PhoneNotifications.isEnabled(this) || FcmTransport.active(this) || PhoneNotificationsService.running) return false;
+        if (!PhoneNotifications.isEnabled(this) || FcmTransport.active(this) || PhoneNotificationsService.isStreamHealthy()) return false;
         JobRun run=new JobRun(params);
         synchronized(runs){if(runs.containsKey(params.getJobId()))return false;runs.put(params.getJobId(),run);}
+        if(PhoneNotificationsService.running)PhoneNotificationsService.nudgeReconnect();
         String serverOrigin = PhoneNotifications.origin(this);
         long generation = PhoneNotifications.prefs(this).getLong("generation", 0);
         String sessionCookie = PhoneNotifications.cookie(serverOrigin);

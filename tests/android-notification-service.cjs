@@ -7,7 +7,14 @@ if(!jar||!jdk)throw Error('Usage: node tests/android-notification-service.cjs <o
 const output=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-notification-service-')),classes=path.join(output,'classes');
 fs.mkdirSync(classes);
 const stubs={
- 'android/app/Service.java':`package android.app; public class Service {
+ 'android/content/Context.java':'package android.content;public class Context {}',
+ 'android/content/BroadcastReceiver.java':'package android.content;public abstract class BroadcastReceiver {public abstract void onReceive(Context context,Intent intent);}',
+ 'android/content/IntentFilter.java':'package android.content;public class IntentFilter {public final String action;public IntentFilter(String action){this.action=action;}}',
+ 'android/app/Service.java':`package android.app; public class Service extends android.content.Context {
+ public android.content.BroadcastReceiver screenReceiver;
+ public void registerReceiver(android.content.BroadcastReceiver r,android.content.IntentFilter filter){if(!android.content.Intent.ACTION_SCREEN_ON.equals(filter.action))throw new AssertionError(filter.action);screenReceiver=r;}
+ public void unregisterReceiver(android.content.BroadcastReceiver r){if(screenReceiver!=r)throw new AssertionError();screenReceiver=null;}
+ public void screenOn(){if(screenReceiver!=null)screenReceiver.onReceive(this,new android.content.Intent().setAction(android.content.Intent.ACTION_SCREEN_ON));}
  public static final int START_NOT_STICKY=2,STOP_FOREGROUND_REMOVE=1; public volatile int stops,foregroundStarts; public volatile int stoppedId=-1,foregroundType;public RuntimeException foregroundError;
  public void onCreate(){} public <T>T getSystemService(Class<T> type){return type.cast(android.net.ConnectivityManager.instance);}
  public int onStartCommand(android.content.Intent intent,int flags,int startId){return START_NOT_STICKY;}
@@ -23,7 +30,7 @@ const stubs={
  'android/app/PendingIntent.java':'package android.app; public class PendingIntent { public static final int FLAG_UPDATE_CURRENT=1,FLAG_IMMUTABLE=2; public static PendingIntent getService(Object context,int id,android.content.Intent intent,int flags){return new PendingIntent();} }',
  'android/app/job/JobParameters.java':'package android.app.job;public class JobParameters {private final int id;public JobParameters(int value){id=value;}public int getJobId(){return id;}}',
  'android/app/job/JobService.java':'package android.app.job;public class JobService extends android.app.Service {public int finishes;public boolean lastRetry;public final java.util.List<Integer> finishedIds=new java.util.ArrayList<>();public boolean onStartJob(JobParameters value){return false;}public boolean onStopJob(JobParameters value){return false;}public void jobFinished(JobParameters value,boolean retry){finishes++;lastRetry=retry;finishedIds.add(value.getJobId());}}',
- 'android/content/Intent.java':'package android.content; public class Intent { private String action;private final java.util.Map<String,Boolean> extras=new java.util.HashMap<>();public Intent putExtra(String key,boolean value){extras.put(key,value);return this;}public boolean getBooleanExtra(String key,boolean fallback){return extras.getOrDefault(key,fallback);} public Intent(){} public Intent(Object source,Class<?> target){} public Intent setAction(String value){action=value;return this;} public String getAction(){return action;} }',
+ 'android/content/Intent.java':'package android.content; public class Intent { public static final String ACTION_SCREEN_ON="android.intent.action.SCREEN_ON";private String action;private final java.util.Map<String,Boolean> extras=new java.util.HashMap<>();public Intent putExtra(String key,boolean value){extras.put(key,value);return this;}public boolean getBooleanExtra(String key,boolean fallback){return extras.getOrDefault(key,fallback);} public Intent(){} public Intent(Object source,Class<?> target){} public Intent setAction(String value){action=value;return this;} public String getAction(){return action;} }',
  'android/content/pm/ServiceInfo.java':'package android.content.pm; public class ServiceInfo { public static final int FOREGROUND_SERVICE_TYPE_DATA_SYNC=1,FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING=512; }',
  'android/os/Build.java':'package android.os; public class Build { public static class VERSION { public static int SDK_INT=35; } }',
  'android/net/Network.java':'package android.net; public class Network {}',

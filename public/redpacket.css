@@ -34,6 +34,7 @@
 .redpacket-selected-sticker>img{width:64px;height:64px;object-fit:contain}
 .redpacket-selected-sticker>button{position:absolute;left:52px;top:0;width:22px;height:22px;border-radius:50%;background:#eee;color:#777;font-size:18px;padding:0}
 .redpacket-sticker-panel{position:absolute;z-index:2;left:0;right:0;bottom:0;height:min(386px,65%);display:flex;flex-direction:column;background:#ededed}
+html[data-pipi-keyboard-compact="true"] .redpacket-sticker-panel{height:min(150px,calc(var(--app-height,100vh)*.32))}
 .redpacket-sticker-tabs{display:flex;align-items:center;flex:none;height:60px;padding:8px 12px;background:#f7f7f7;border-bottom:.5px solid #ddd}
 .redpacket-sticker-tabs>:not([hidden])~:not([hidden]):not([data-packet-collapse]){margin-left:8px}
 .redpacket-sticker-tabs>button{display:grid;place-items:center;width:44px;height:44px;padding:10px;border-radius:9px;background:none;color:#191919}

@@ -10,7 +10,7 @@
     receiveState, api, apiRaw, act, trackModalHistory,
     closeModal, openNestedPage, captureModalParent, mountModalParent, restoreModalParent,
     formValues, reduceMotion, refresh, persistChatDrafts, paintImagePreview,
-    updateComposer, forwardMessages, chatNearBottom, showPendingSend, removePendingSend,
+    updateComposer, forwardMessages, chatNearBottom, syncChatViewportHeight, showPendingSend, removePendingSend,
     sendMessage, stopSpeech, hintOfflineWrite, scheduleViewport
   } = deps;
   let thumbnailWorkers=0;
@@ -196,11 +196,12 @@
         if(img.hasAttribute('data-photo-sized')){if(deps.imageVariants)queueChatThumbnail(img);return;}
         const {width,height}=fitChatImage(img.naturalWidth,img.naturalHeight);
         chatImageSizes.delete(source);chatImageSizes.set(source,{width,height});if(chatImageSizes.size>256)chatImageSizes.delete(chatImageSizes.keys().next().value);
-        const list=img.closest('#chat-messages'),bottom=list.dataset.scrollReady==='true'&&list.dataset.pinned!=='false'&&chatNearBottom(list),top=list.getBoundingClientRect().top;
+        const list=img.closest('#chat-messages');syncChatViewportHeight(list);
+        const ready=list.dataset.scrollReady==='true'&&list.isConnected&&list.clientHeight>=40&&!list.closest('.view-stack-underlay, [aria-hidden="true"]'),bottom=ready&&list.dataset.pinned==='true',top=list.getBoundingClientRect().top;
         let low=0,high=list.children.length;while(low<high){const middle=(low+high)>>1;if(list.children[middle].getBoundingClientRect().bottom<=top)low=middle+1;else high=middle;}
         const anchor=list.children[low],before=anchor?.getBoundingClientRect().top;
         img.style.width=width+'px';img.style.height=height+'px';img.width=width;img.height=height;
-        if(list.dataset.scrollReady==='true'){if(bottom)list.scrollTop=list.scrollHeight;else if(anchor)list.scrollTop+=anchor.getBoundingClientRect().top-before;}
+        if(ready){if(bottom)list.scrollTop=list.scrollHeight;else if(anchor)list.scrollTop+=anchor.getBoundingClientRect().top-before;if(list._vp)list._vp.top=list.scrollTop;}
         if(deps.imageVariants)queueChatThumbnail(img);
       };
       img.addEventListener('load',loaded);

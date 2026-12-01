@@ -2,7 +2,7 @@
 .phone-safe-probe{position:fixed;left:0;top:0;width:0;height:0;box-sizing:content-box;padding:var(--safe-top,0px) var(--safe-right,0px) var(--safe-bottom,0px) var(--safe-left,0px);visibility:hidden;pointer-events:none}
 .view{background:var(--frame-top-bg,var(--bg))}
 /* Android already resizes the WebView during its keyboard animation. Follow that viewport directly. */
-html[data-pipi-ime-resized="true"] .phone-shell{--app-height:100vh;--viewport-top:0px}
+html[data-pipi-ime-resized="true"]:not([data-pipi-ime-fallback="true"]) .phone-shell{--app-height:100vh;--viewport-top:0px}
 .view[data-route=moments]{padding-top:0}
 .moments-topbar{left:0;right:0}
 .view.phone-frame-leaf{padding-bottom:var(--safe-bottom)}

@@ -27,11 +27,15 @@ async function scenario(browser,out,skin,width){
     await page.evaluate(id=>Pipi.showView('role-config',id),roleId);await page.waitForSelector('[data-life-action=saveAll]:enabled');await page.evaluate(()=>Pipi.showView('chats'));
     if(skin==='waterdrop')await page.evaluate(async code=>{const appearance=await Pipi.api('/api/appearance/waterdrop',{code});PipiSkins.configure(appearance);},activation.code);
     await page.evaluate(value=>PipiSkins.select(value),skin);await turn(page);
+    async function openOlder(){
+      await page.$eval('#chat-messages',list=>{list.scrollTop=0;});
+      await page.locator('#view [data-chat-older]').click();
+    }
     async function cacheRole(id){
       await page.evaluate(value=>Pipi.showView('chat',value),id);await page.waitForFunction(value=>PipiStateSync.client.paging.rows(value).length===80,{},id);
       for(let index=0;index<10&&await page.evaluate(value=>PipiStateSync.client.paging.rows(value).length<300,id);index++){
         const count=await page.evaluate(value=>PipiStateSync.client.paging.rows(value).length,id),first=await page.$eval('#chat-messages [data-message]',node=>node.dataset.message);
-        await page.click('[data-chat-older]');await page.waitForFunction((value,before,messageId)=>PipiStateSync.client.paging.rows(value).length>before||document.querySelector('#chat-messages [data-message]')?.dataset.message!==messageId,{},id,count,first);await turn(page);
+        await openOlder();await page.waitForFunction((value,before,messageId)=>PipiStateSync.client.paging.rows(value).length>before||document.querySelector('#chat-messages [data-message]')?.dataset.message!==messageId,{},id,count,first);await turn(page);
       }
       await page.evaluate(value=>{Pipi.scrollChatToBottom(value);Pipi.refresh();},id);await turn(page);await page.evaluate(()=>PipiStateSync.client.persist());
       assert.equal(await page.evaluate(value=>PipiStateSync.client.checkpoint().pages.find(row=>row.roleId===value).rows.length,id),300);
@@ -67,22 +71,24 @@ async function scenario(browser,out,skin,width){
     await page.waitForFunction(()=>performance.getEntriesByName('pipi:cached-view-ready').length>0);
     const cached=await page.evaluate(()=>({role:document.querySelector('#view').dataset.chatRole,route:document.querySelector('#view').dataset.route,draft:document.querySelector('#compose-text')?.innerText,readOnly:Pipi.isReadOnly(),skin:document.documentElement.dataset.skin,count:document.querySelectorAll('#chat-messages [data-message]').length,image:document.querySelector('#chat-messages img.message-image')?.complete,start:performance.getEntriesByName('pipi:local-cache-start')[0].startTime,ready:performance.getEntriesByName('pipi:cached-view-ready')[0].startTime,statusStart:performance.getEntriesByType('resource').find(entry=>entry.name.endsWith('/api/status'))?.startTime}));
     console.log('CACHED',JSON.stringify(cached));assert.equal(cached.route,'chat');assert.equal(cached.role,roleId);assert.equal(cached.draft,'断网也保留的草稿');assert.equal(cached.readOnly,true);assert.equal(cached.skin,skin);assert.equal(cached.count,120);assert.equal(await page.evaluate(id=>PipiStateSync.client.paging.rows(id).length,roleId),300);assert.deepEqual(await page.evaluate(()=>cacheHistoryReads),[{index:'byRole',roleId}]);await page.waitForFunction(()=>document.querySelector('#chat-messages img.message-image')?.complete);assert.ok(heldStatus);
+    const beforeWriteProbes=requests.filter(request=>request.path==='/api/status').length;
     await page.click('#compose-form [type=submit]');await turn(page);assert.equal(requests.some(request=>request.path==='/api/chat'),false);assert.equal(await page.$eval('#compose-text',input=>input.innerText),'断网也保留的草稿');
     await page.screenshot({path:path.join(out,tag+'-cached.png')});
     releaseStatus();await page.waitForFunction(()=>!Pipi.isReadOnly());await turn(page);
-    const sync=requests.filter(request=>request.path==='/api/sync');assert.ok(sync.some(request=>new URLSearchParams(request.query).get('cursor')===before.checkpoint.cursor));assert.equal(sync.some(request=>!new URLSearchParams(request.query).get('cursor')),false,JSON.stringify(sync));assert.equal(requests.filter(request=>request.path==='/api/status').length,1);
+    const sync=requests.filter(request=>request.path==='/api/sync');assert.ok(sync.some(request=>new URLSearchParams(request.query).get('cursor')===before.checkpoint.cursor));assert.equal(sync.some(request=>!new URLSearchParams(request.query).get('cursor')),false,JSON.stringify(sync));assert.equal(requests.filter(request=>request.path==='/api/status').length,beforeWriteProbes+1,'one explicit write probe while startup confirmation is pending');
     assert.equal(await page.evaluate(()=>Pipi.rolePanelAvailable()),true,'logged-in reopen receives the same capabilities');
     await page.evaluate(id=>Pipi.showView('role-config',id),roleId);await page.waitForSelector('[data-life-action=saveAll]:enabled');await page.evaluate(id=>Pipi.showView('chat',id),roleId);await turn(page);
     await page.setOfflineMode(true);await page.waitForFunction(()=>Pipi.isReadOnly());await page.focus('#compose-text');await page.evaluate(()=>{const range=document.createRange();range.selectNodeContents(document.querySelector('#compose-text'));range.collapse(false);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);});await page.type('#compose-text','，离线继续写');
-    const pendingNote=await page.evaluate(()=>{const input=document.querySelector('#compose-text');input.value+='!';input.dispatchEvent(new Event('input',{bubbles:true}));return document.querySelector('[data-local-status]')?.textContent;});assert.ok(pendingNote?.includes('离线只读模式'));assert.ok(!pendingNote.includes('草稿已保存'));await page.evaluate(()=>PipiPageState.flush());
-    await page.waitForFunction(()=>document.querySelector('[data-local-status]')?.textContent.includes('草稿已保存'));
-    const offlineUi=await page.evaluate(async()=>({text:(await PipiLocalCache.load(PipiLocalCache.peekScope())).ui.drafts.find(draft=>draft.roleId===document.querySelector('#view').dataset.chatRole).text,note:document.querySelector('[data-local-status]')?.textContent}));assert.equal(offlineUi.text,'断网也保留的草稿，离线继续写!');assert.ok(offlineUi.note.includes('草稿已保存'));
+    await page.type('#compose-text','!');await page.waitForSelector('.offline-banner');
+    assert.match(await page.$eval('.offline-banner',node=>node.textContent),/已缓存的记录仍可查看/);
+    await page.evaluate(()=>PipiPageState.flush());
+    const offlineUi=await page.evaluate(async()=>({text:(await PipiLocalCache.load(PipiLocalCache.peekScope())).ui.drafts.find(draft=>draft.roleId===document.querySelector('#view').dataset.chatRole).text,note:document.querySelector('.offline-banner').textContent}));assert.equal(offlineUi.text,'断网也保留的草稿，离线继续写!');assert.match(offlineUi.note,/已缓存的记录仍可查看/);
     await page.screenshot({path:path.join(out,tag+'-offline.png')});
     await page.setOfflineMode(false);await page.waitForFunction(()=>!Pipi.isReadOnly());await turn(page);
     assert.equal(await page.$eval('#compose-text',input=>input.innerText),offlineUi.text);
     let deep;
     for(let step=0;step<6;step++){
-      const first=await page.$eval('#chat-messages [data-message]',node=>node.dataset.message);await page.click('[data-chat-older]');await page.waitForFunction(id=>document.querySelector('#chat-messages [data-message]')?.dataset.message!==id,{},first);await page.waitForFunction(()=>document.querySelectorAll('#chat-messages [data-message]').length===120);await page.evaluate(()=>{document.querySelector('#chat-messages').scrollTop=330;});await turn(page);
+      const first=await page.$eval('#chat-messages [data-message]',node=>node.dataset.message);await openOlder();await page.waitForFunction(id=>document.querySelector('#chat-messages [data-message]')?.dataset.message!==id,{},first);await page.waitForFunction(()=>document.querySelectorAll('#chat-messages [data-message]').length===120);await page.evaluate(()=>{document.querySelector('#chat-messages').scrollTop=330;});await turn(page);
       await page.evaluate(async()=>{await PipiPageState.flush();await PipiStateSync.client.persist();});
       deep=await page.evaluate(async()=>{const scope=PipiLocalCache.peekScope(),cached=await PipiLocalCache.load(scope),roleId=document.querySelector('#view').dataset.chatRole,reading=cached.ui.chats.find(chat=>chat.roleId===roleId),local=await PipiLocalCache.loadRole(scope,roleId);return {reading,inRecent:local.rows.some(message=>message.id===reading.anchor),localRows:local.rows.length};});if(!deep.inRecent)break;
     }

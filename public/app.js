@@ -96,6 +96,8 @@
   const logoutPendingKey='pipi.logout-pending';
   const sessionWritable=()=>sessionConfirmed&&(localMode==='online'||localMode==='suspect');
   let bootRetryTimer,retryPaintTimer,retryUntil=0,bootProblem='',bootBlocked=false;
+  let bootAttemptId=0,lastWakeAt=0,reconnectStep=0,reconnectWake=false,reconnectScheduling=false;
+  let shellUpdateReady=false,shellUpdateHinted=false,shellUpdateTimer;
   const connection=window.PipiConnection.create({
     getSseReadyState:()=>window.PipiEngine?.sseReadyState?.()??null,
     onChange:info=>setConnectionMode(info.state,info.reason),
@@ -224,6 +226,13 @@
     toastEl.classList.add('visible');
     toastTimer = setTimeout(() => toastEl.classList.remove('visible'), subtle ? 1800 : 3200);
   }
+  function showShellUpdateHint(){
+    clearTimeout(shellUpdateTimer);
+    if(!shellUpdateReady||shellUpdateHinted||document.hidden)return;
+    const busy=!state||!sessionWritable()||modalOpen||childDialog||recordingSession||dictationBusy||composeComposing||searchComposing||composeText||composeImage||composeStickerId||quoteId||processingImage||pendingSends.size||view.querySelector('form:not(#compose-form)')||document.activeElement?.matches('input,textarea,[contenteditable="true"]')||state.messages.some(message=>message.sender==='user'&&message.status==='pending')||state.roles.some(role=>window.PipiEngine?.isTyping(role.id));
+    if(busy||toastEl.classList.contains('visible')){shellUpdateTimer=setTimeout(showShellUpdateHint,1500);return;}
+    shellUpdateHinted=true;toast('有新版界面，刷新后生效',true);
+  }
   function setState(next) { if (next && typeof next === 'object') {if(state&&next.revision<state.revision&&!globalThis.window?.PipiStateSync?.replaces(next))return;const foreign=state&&next.revision>state.revision+1;const sync=globalThis.window?.PipiStateSync,live=sync?.newMessages?.(next);
     if(sessionConfirmed&&(!sync?.isHistory?.(next)||live?.length)){
       const candidates=live??next.messages;
@@ -326,7 +335,7 @@
     finally{button.disabled=false;}
   }
   function syncVisibleChatRead(){
-    if(!sessionWritable())return;
+    if(!sessionWritable()||typeof document.hasFocus==='function'&&!document.hasFocus()&&!window.PipiAndroidPage)return;
     const roleId=route.name==='chat'&&!document.hidden&&!modalOpen&&!childDialog?route.arg:null;
     if(!roleId||!roleById(roleId)?.unread||readRequests.has(roleId))return;
     const friend=roleById(roleId),unread=friend.unread;
@@ -344,7 +353,7 @@
     const requestStamp=window.PipiLocalCache?.ticket?.(),networkRequest=()=>window.PipiNetwork.request(path,{method:verb,credentials:'same-origin',headers,...(body===undefined?{}:{body:JSON.stringify(body)}),...requestOptions});
     const earlyStatus=path==='/api/status'&&verb==='GET'?window.PipiLocalCache?.takeStatus?.():null;
     let response,statusRetried=false;
-    const retryClearedStatus=error=>earlyStatus&&!statusRetried&&requestStamp!==window.PipiLocalCache?.ticket?.()&&(error.name==='AbortError'||error.stale);
+    const retryClearedStatus=error=>earlyStatus&&!statusRetried&&!requestOptions.signal?.aborted&&requestEpoch===authEpoch&&(error.code==='NETWORK_TIMEOUT'||error.name==='AbortError'||requestStamp!==window.PipiLocalCache?.ticket?.()&&error.stale);
     try{
       try{response=await(earlyStatus||networkRequest());}
       catch(error){if(!retryClearedStatus(error))throw error;statusRetried=true;response=await networkRequest();}
@@ -716,7 +725,7 @@
   function showView(name, arg, fromBack=false, replace=false) {
     if(modalSaveInProgress)return;
     nativePickedImage=null;
-    if(state&&window.PipiStateSync?.needsMetadata?.()&&!['chat','chats','contacts','discover','me','global-search','chat-search','android-keepalive'].includes(name)&&(sessionWritable()||!['settings','about'].includes(name))){
+    if(state&&window.PipiStateSync?.needsMetadata?.()&&!['chat','chats','contacts','discover','me','global-search','chat-search','android-keepalive','web-notifications'].includes(name)&&(sessionWritable()||!['settings','about'].includes(name))){
       if(!sessionWritable()){toast('这项资料需要联网后查看；已保存的聊天和草稿仍可使用。');return;}
       const epoch=authEpoch;void window.PipiStateSync.ensureMetadata().then(result=>{if(epoch!==authEpoch)return;setState(result.state);showView(name,arg,fromBack,replace);}).catch(error=>{if(!error.stale)toast(error.message);});return;
     }
@@ -742,7 +751,7 @@
       if(input){composeText=readComposerText(input);composerSelection=readComposerSelection(input);composerScroll.input=input.scrollTop;}
       if(emoji)composerScroll.emoji=emoji.scrollTop;
       drafts.set(route.arg,{text:composeText,image:composeImage,imageMeta:composeImageMeta,stickerId:composeStickerId,quote:quoteId,panel,selection:{...composerSelection},scroll:{...composerScroll},morePage,emojiPage,emojiTab,emojiSearch,emojiExpandedHeight});
-      const list=view.querySelector('#chat-messages');if(list?.dataset.scrollReady==='true'){if(list.dataset.pinned==='true'&&chatNearBottom(list))chatScrolls.delete(route.arg);else chatScrolls.set(route.arg,list.scrollTop);}
+      const list=view.querySelector('#chat-messages');if(list?.dataset.scrollReady==='true'){if(list.dataset.pinned==='true')chatScrolls.delete(route.arg);else chatScrolls.set(route.arg,list.scrollTop);}
     }
     persistChatDrafts();
     if(['chats','contacts','discover','me'].includes(route.name))rootTabScrolls.set(route.name,view.querySelector('.content')?.scrollTop||0);
@@ -778,6 +787,7 @@
     route = {name,arg:nextArg,...(name==='settings'&&fromBack?{scrollTop:history.state?.route?.scrollTop||0}:{})};
     const transition=viewStack.activate(route,navStack,fromBack);
     view=transition.element;reuseViewLayer=transition.reused&&!view.dataset.keepAliveDirty;
+    if(name==='chat'&&transition.reused){const list=view.querySelector('#chat-messages');if(list?.dataset.scrollReady==='true')resetChatViewportBaseline(list);}
     delete view.dataset.keepAliveDirty;
     if(!fromBack&&['chats','contacts','discover','me'].includes(name))globalSearchTerm='';
     if(!fromBack)history[replace||samePage?'replaceState':'pushState']({pipi:true,route:{...route},stack:[...navStack]},'');
@@ -945,7 +955,7 @@
   }
   function restoreAndroidAnchor(reading){
     if(!reading||reading.bottom)return;
-    requestAnimationFrame(()=>{const list=view.querySelector('#chat-messages');if(route.name!=='chat'||route.arg!==reading.roleId||!list)return;const anchor=[...list.querySelectorAll('[data-message]')].find(row=>row.dataset.message===reading.anchor);list.dataset.pinned='false';list.dataset.scrollReady='true';if(anchor)list.scrollTop+=anchor.getBoundingClientRect().top-list.getBoundingClientRect().top-reading.offset;chatScrolls.set(reading.roleId,list.scrollTop);});
+    requestAnimationFrame(()=>{const list=view.querySelector('#chat-messages');if(route.name!=='chat'||route.arg!==reading.roleId||!list)return;const anchor=[...list.querySelectorAll('[data-message]')].find(row=>row.dataset.message===reading.anchor);list.dataset.pinned='false';list.dataset.scrollReady='true';if(anchor)list.scrollTop+=anchor.getBoundingClientRect().top-list.getBoundingClientRect().top-reading.offset;chatScrolls.set(reading.roleId,list.scrollTop);resetChatViewportBaseline(list);});
   }
   async function restoreBrowserPage(){
     const androidReading=restoreAndroidPage();
@@ -988,7 +998,7 @@
   function renderView() {
     if (!state) return;
     const retained=reuseViewLayer;reuseViewLayer=false;
-    if(retained&&!['chats','chat'].includes(route.name)){pendingRender=false;return;}
+    if(retained&&!['chats','chat','web-notifications'].includes(route.name)){pendingRender=false;return;}
     if(route.name==='chats'&&view.dataset.route==='chats'&&view.querySelector('.conversation-list')){pendingRender=false;patchChats(view.querySelector('.conversation-list'));return;}
     if(route.name==='moments'&&view.dataset.route==='moments'&&view.dataset.pageKey===JSON.stringify([route.name,route.arg])&&window.PipiFeatures?.patchMoments(view.querySelector('.moments-page'),route.arg)){pendingRender=false;return;}
     const list=view.querySelector('#chat-messages');
@@ -1008,7 +1018,7 @@
     const previousChat=view.querySelector('#chat-messages');
     for(const list of view.querySelectorAll('.content,#chat-messages')){list.rowVisibility?.disconnect();list.readingObserver?.disconnect();}
     previousChat?.rowObserver?.disconnect();previousChat?.rowMutations?.disconnect();
-    if(previousChat?.dataset.scrollReady==='true'&&view.dataset.chatRole===route.arg&&route.name==='chat'&&forceBottomRole!==route.arg){if(!chatHistoryWindows.get(route.arg)?.endId&&chatNearBottom(previousChat))chatScrolls.delete(route.arg);else chatScrolls.set(route.arg,previousChat.scrollTop);}
+    if(previousChat?.dataset.scrollReady==='true'&&view.dataset.chatRole===route.arg&&route.name==='chat'&&forceBottomRole!==route.arg){if(!chatHistoryWindows.get(route.arg)?.endId&&previousChat.dataset.pinned==='true')chatScrolls.delete(route.arg);else chatScrolls.set(route.arg,previousChat.scrollTop);}
     pendingRender = false;
     const name = route.name;
     view.dataset.route = name;
@@ -1462,6 +1472,7 @@
     return header(chatSelection?`已选 ${chatSelection.ids.size} 条`:window.PipiEngine?.isTyping(r.id)?'对方正在输入…':roleName(r),{back:true,right:chatSelection?'':iconButton('more','chat-details','聊天信息')})+`<div class="chat-messages ${chatSelection?'chat-selecting':''}" id="chat-messages" ${safeImage(r.chatBackground)?`style="background-image:url('${esc(r.chatBackground)}')"`:''}>${entries.map(entry=>entry[1]).join('')}</div>${chatSelection?'':'<div class="chat-notice-slot"><button type="button" class="chat-new-messages" hidden></button></div>'}${chatSelection?renderMessageSelection():renderComposer()}`;
   }
   function patchChatRows(list){
+    syncChatViewportHeight(list);
     const entries=renderChat(true),previous=renderChat.entries||new Map();
     const nodes=new Map([...list.children].map(row=>[row.dataset.chatKey||'pending:'+row.dataset.pendingId,row]));
     const reading=chatHistoryWindows.get(route.arg)?.endId||list.dataset.pinned==='false';
@@ -1493,6 +1504,7 @@
     if(forceBottomRole===route.arg){list.dataset.pinned='true';forceBottomRole='';}
     if(!reading||list.dataset.pinned==='true')list.scrollTop=list.scrollHeight;
     else if(changed&&anchor){const next=list.querySelector('[data-message="'+CSS.escape(anchor.dataset.message)+'"]');if(next)list.scrollTop+=next.getBoundingClientRect().top-top;}
+    if(list._vp)list._vp.top=list.scrollTop;
     paintNewChatNotice();syncReeditButtons();
   }
   function renderPaymentReceipt(message,role){
@@ -1540,8 +1552,43 @@
   }
   function composeTrailingMode(){return 'send';}
   function renderComposeTrailing(){return '<button type="submit" class="classic-chat-send" title="发送" aria-label="发送消息"><svg class="icon classic-send-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 10 14"/><path d="m21 3-7 18-4-7-7-4 18-7Z"/></svg></button>';}
-  function captureChatLayout(){const list=view.querySelector('#chat-messages');return route.name==='chat'&&list?.dataset.scrollReady==='true'?{list,roleId:route.arg,top:list.scrollTop,bottom:list.dataset.pinned!=='false'&&chatNearBottom(list)}:null;}
-  function restoreChatLayout(snapshot){if(!snapshot||!snapshot.list.isConnected||route.name!=='chat'||route.arg!==snapshot.roleId)return;const list=snapshot.list;if(snapshot.bottom){list.scrollTop=list.scrollHeight;chatScrolls.delete(snapshot.roleId);}else{list.scrollTop=snapshot.top;chatScrolls.set(snapshot.roleId,list.scrollTop);}}
+  function resetChatViewportBaseline(list){
+    if(!list?.isConnected||list.clientHeight<40||list.closest('.view-stack-underlay, [aria-hidden="true"]'))return;
+    list._vp={height:list.clientHeight,top:list.scrollTop,kbShift:0,quoteTargetId:''};
+  }
+  function syncChatViewportHeight(list){
+    if(!list?.isConnected||list.clientHeight<40||list.dataset.scrollReady!=='true'||list.closest('.view-stack-underlay, [aria-hidden="true"]'))return;
+    if(!list._vp){resetChatViewportBaseline(list);return false;}
+    const vp=list._vp,nextHeight=list.clientHeight,deltaH=vp.height-nextHeight,prevTop=vp.top;
+    if(!deltaH){vp.top=list.scrollTop;return false;}
+    if(list.dataset.pinned==='true'&&!chatHistoryWindows.get(route.arg)?.endId){
+      list.scrollTop=list.scrollHeight;vp.kbShift=0;
+    }else if(deltaH>0){
+      const maxScroll=Math.max(0,list.scrollHeight-nextHeight);
+      let shift=Math.min(deltaH,Math.max(0,maxScroll-prevTop));
+      const target=vp.quoteTargetId&&list.querySelector('[data-message="'+CSS.escape(vp.quoteTargetId)+'"]');
+      if(target){const bubble=target.querySelector('[data-bubble]')||target;shift=Math.min(shift,Math.max(0,bubble.getBoundingClientRect().top-list.getBoundingClientRect().top-12));}
+      list.scrollTop=prevTop+shift;vp.kbShift+=shift;
+    }else if(vp.kbShift>0){
+      const back=Math.min(-deltaH,vp.kbShift);list.scrollTop=Math.max(0,prevTop-back);vp.kbShift-=back;
+    }else list.scrollTop=Math.max(0,prevTop+deltaH);
+    vp.height=nextHeight;vp.top=list.scrollTop;
+    return true;
+  }
+  function captureChatLayout(){
+    const list=view.querySelector('#chat-messages');
+    if(route.name!=='chat'||list?.dataset.scrollReady!=='true')return null;
+    syncChatViewportHeight(list);
+    return {list,roleId:route.arg,top:list.scrollTop,height:list.clientHeight,bottom:list.dataset.pinned==='true'&&!chatHistoryWindows.get(route.arg)?.endId};
+  }
+  function restoreChatLayout(snapshot){
+    if(!snapshot||!snapshot.list.isConnected||route.name!=='chat'||route.arg!==snapshot.roleId)return;
+    const list=snapshot.list,resized=syncChatViewportHeight(list);
+    if(resized===undefined)return;
+    if(snapshot.bottom){list.scrollTop=list.scrollHeight;chatScrolls.delete(snapshot.roleId);}
+    else{if(!resized&&snapshot.height===list.clientHeight)list.scrollTop=snapshot.top;chatScrolls.set(snapshot.roleId,list.scrollTop);}
+    list._vp.top=list.scrollTop;
+  }
   function resizeComposeInput(input){
     if(!input)return;const anchor=captureChatLayout(),scroll=input.scrollTop;
     input.style.height='40px';
@@ -1634,7 +1681,7 @@
     }
     for(const selector of ['.composer-quote','.compose-image-preview','.composer-extras','[data-record]']){
       const old=footer.querySelector(selector),fresh=next.querySelector(selector);
-      if(!fresh){if(old)old.remove();continue;}
+      if(!fresh){if(old&&old!==pendingKeyboardPanel?.extras)old.remove();continue;}
       const html=fresh.outerHTML;if(old&&(old.pipiMarkup||old.outerHTML)===html)continue;
       fresh.pipiMarkup=html;
       if(old)old.replaceWith(fresh);
@@ -1682,7 +1729,29 @@
     };
     requestAnimationFrame(pin);
   }
+  let pendingKeyboardPanel=null;
+  function useComposerKeyboard(input,afterInput=false){
+    if(panel!=='emoji'&&panel!=='more')return;
+    const touch=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0;
+    const extras=view.querySelector('.composer-extras');
+    panel='';input.inputMode='text';syncComposerControls();
+    if(touch&&extras){
+      const viewport=window.visualViewport,startHeight=Math.min(innerHeight,viewport?.height||innerHeight);
+      let timer,frame=0;
+      const finish=()=>{
+        clearTimeout(timer);cancelAnimationFrame(frame);
+        viewport?.removeEventListener('resize',resized);window.removeEventListener('resize',resized);
+        extras.remove();if(pendingKeyboardPanel?.extras===extras)pendingKeyboardPanel=null;
+      };
+      const resized=()=>{if(Math.min(innerHeight,viewport?.height||innerHeight)<startHeight-1&&!frame)frame=requestAnimationFrame(finish);};
+      pendingKeyboardPanel={extras,finish};
+      viewport?.addEventListener('resize',resized);window.addEventListener('resize',resized);
+      timer=setTimeout(finish,140);
+    }else extras?.remove();
+    if(afterInput)requestAnimationFrame(()=>{if(input.isConnected)updateComposer();});else updateComposer();
+  }
   function changeComposerMode(next,focusInput=false){
+    pendingKeyboardPanel?.finish();
     composerPanelFrom=next==='more'||next==='emoji'?(view.querySelector('.composer-extras')?.getBoundingClientRect().height||0):null;
     const input=view.querySelector('#compose-text');if(input)composerSelection=readComposerSelection(input);
     document.activeElement?.blur();panel=next;updateComposer();
@@ -1696,7 +1765,7 @@
     if(start===end&&start>0){const before=composeText.slice(0,start),token=emojiEntries().map(e=>e.token).find(t=>before.endsWith(t));if(token)start-=token.length;else {const segments=typeof Intl.Segmenter==='function'?[...new Intl.Segmenter('zh',{granularity:'grapheme'}).segment(before)]:Array.from(before).map(segment=>({segment}));start-=segments.at(-1)?.segment.length||1;}}
     composeText=composeText.slice(0,start)+composeText.slice(end);composerSelection={start,end:start};syncComposerDraft();
   }
-  function scrollChat(messageId='') { const list=document.getElementById('chat-messages'); if(list) requestAnimationFrame(()=>{if(chatPageTask?.kind==='restore'&&chatPageTask.roleId===route.arg)return;if(messageId){const target=[...list.querySelectorAll('[data-message]')].find(el=>el.dataset.message===messageId);if(target){target.scrollIntoView({block:'center'});target.classList.add('message-found');setTimeout(()=>target.classList.remove('message-found'),1800);}focusMessageId='';}else if(forceBottomRole===route.arg){list.scrollTop=list.scrollHeight;chatScrolls.delete(route.arg);forceBottomRole='';}else list.scrollTop=chatScrolls.has(route.arg)?chatScrolls.get(route.arg):list.scrollHeight;list.dataset.scrollReady='true';list.dataset.pinned=String(!messageId&&!chatScrolls.has(route.arg));paintNewChatNotice();}); }
+  function scrollChat(messageId='') { const list=document.getElementById('chat-messages'); if(list) requestAnimationFrame(()=>{if(!list.isConnected||list!==view.querySelector('#chat-messages'))return;if(chatPageTask?.kind==='restore'&&chatPageTask.roleId===route.arg)return;if(messageId){const target=[...list.querySelectorAll('[data-message]')].find(el=>el.dataset.message===messageId);if(target){target.scrollIntoView({block:'center'});target.classList.add('message-found');setTimeout(()=>target.classList.remove('message-found'),1800);}focusMessageId='';}else if(forceBottomRole===route.arg){list.scrollTop=list.scrollHeight;chatScrolls.delete(route.arg);forceBottomRole='';}else list.scrollTop=chatScrolls.has(route.arg)?chatScrolls.get(route.arg):list.scrollHeight;list.dataset.scrollReady='true';list.dataset.pinned=String(!messageId&&!chatScrolls.has(route.arg));resetChatViewportBaseline(list);paintNewChatNotice();}); }
   function bindFilterInput(input,setValue,render=refresh){
     let composing=false,scheduled=false;
     const update=()=>{if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;if(composing||!input.isConnected)return;const cursor=input.selectionStart,id=input.id;setValue(input.value);render();const next=view.querySelector('#'+id);next?.focus({preventScroll:true});try{next?.setSelectionRange(cursor,cursor);}catch{}});};
@@ -1717,6 +1786,7 @@
   }
   function bindMain() {
     if(route.name==='android-keepalive')bindAndroidKeepalive();
+    if(route.name==='web-notifications')bindWebNotifications();
     bindViewPresentation();
     if(route.name==='chats')bindChatFilters();
     window.WaterdropChat?.decorate(view);
@@ -1865,7 +1935,7 @@
   function trackNewChatMessages(previous,next,candidates=next.messages){
     const list=view.querySelector('#chat-messages');
     if(!previous||route.name!=='chat'||list?.dataset.scrollReady!=='true')return;
-    if(!chatHistoryWindows.get(route.arg)?.endId&&chatNearBottom(list))return;
+    if(!chatHistoryWindows.get(route.arg)?.endId&&list.dataset.pinned==='true')return;
     const previousIds=new Set(previous.messages.map(message=>message.id));
     for(const message of candidates){
       if(message.roleId===route.arg&&message.sender!=='user'&&message.meta?.author!=='me'&&!previousIds.has(message.id))newChatMessageIds.add(message.id);
@@ -1933,7 +2003,7 @@
       if(composeText)resizeComposeInput(input);
       if(composerScroll.input)input.scrollTop=composerScroll.input;
       const rememberSelection=()=>{composerSelection=readComposerSelection(input);};
-      const useKeyboard=(afterInput=false)=>{if(panel==='emoji'||panel==='more'){panel='';input.inputMode='text';if(afterInput)requestAnimationFrame(()=>{if(input.isConnected)updateComposer();});else updateComposer();}};
+      const useKeyboard=(afterInput=false)=>useComposerKeyboard(input,afterInput);
       input.onpointerdown=()=>useKeyboard();
       input.onselect=rememberSelection;input.onkeyup=rememberSelection;input.onclick=()=>{rememberSelection();useKeyboard();};input.onblur=()=>{rememberSelection();if(composeComposing){composeComposing=false;composeText=readComposerText(input);syncComposerControls();persistChatDrafts();}};
       const acceptInput=()=>{composeText=readComposerText(input);rememberSelection();if(!composeComposing){
@@ -2108,30 +2178,46 @@
       {label:'删除联系人',danger:true,run:()=>confirmDialog('删除这位联系人？',`将删除与 ${roleName(r)} 的聊天记录、共同记忆、TA 的朋友圈和点赞评论、农场记录及提醒。转账和红包记录保留在零钱明细里，未领取的款项会自动退回，收藏保留快照。`,async isCurrent=>{await act('role.delete',{id:r.id});if(isCurrent()){closeModal(false);await afterOverlayBack();showView('contacts');}},'删除联系人')}
     ]);
   }
-  function hintOfflineWrite(){if(localMode==='offline'&&!bootBlocked)void connection.hint('write');}
+  function hintOfflineWrite(){if(!sessionWritable()&&!bootBlocked)void connection.probe('write');}
   function retryConnection(){
     clearTimeout(bootRetryTimer);clearTimeout(retryPaintTimer);
     bootBlocked=false;retryUntil=Date.now()+400;connection.resume();
     paintConnectionMode();
     retryPaintTimer=setTimeout(()=>{retryUntil=0;paintConnectionMode();},400);
+    if(!state&&window.PipiLocalCache?.peekScope?.())return boot();
     return connection.probe('retry',{restart:true});
   }
   function paintConnectionMode(){
-    const retrying=retryUntil>Date.now(),show=localMode==='offline'||navigator.onLine===false;
+    const retrying=retryUntil>Date.now(),show=Boolean(state)&&!sessionWritable()&&!bootBlocked&&(localMode==='offline'||Boolean(bootProblem));
     const description=navigator.onLine===false?'当前无网络连接，已缓存的记录仍可查看':'暂时连不上你的小手机服务器，请检查服务器状态（已缓存的记录仍可查看）';
     const buttonText=retrying?'正在重试…':'重试';
     const authRetry=view.querySelector('#retry-boot');if(authRetry)authRetry.textContent=retrying?buttonText:'重新连接';
     let banner=view.querySelector('.offline-banner');
-    if(state&&show){
+    if(show){
       if(!banner){banner=document.createElement('div');banner.className='offline-banner';banner.setAttribute('role','status');view.querySelector(':scope > .topbar')?.after(banner);}
       banner.innerHTML='<span data-local-status>'+esc(description)+'</span><button type="button" data-offline-retry>'+buttonText+'</button>';
       banner.querySelector('button').onclick=retryConnection;
     }else banner?.remove();
   }
+  function scheduleConnectionRecovery({reset=false}={}){
+    if(reconnectScheduling)return;
+    if(sessionWritable()){reconnectStep=0;return;}
+    if(!state&&!bootProblem)return;
+    const info=connection.getState();
+    if(bootBlocked||document.hidden){if(info.retryAt!==null)connection.pause();return;}
+    if(boot.running||info.probing||info.retryAt!==null&&!reset)return;
+    if(reset)reconnectStep=0;
+    if(!reconnectStep)reconnectWake=lastWakeAt>0&&Date.now()-lastWakeAt<=3000;
+    const delays=[5000,10000,20000,30000],base=reconnectWake&&!reconnectStep?1500:delays[Math.min(reconnectStep-(reconnectWake?1:0),delays.length-1)];
+    const delay=base===1500?base:Math.round(base*(1+Math.random()*.2));
+    reconnectStep++;reconnectScheduling=true;
+    try{connection.resume();connection.retryLater('retry',delay);}finally{reconnectScheduling=false;}
+  }
   function setConnectionMode(mode,reason=''){
     localMode=mode;connectionReason=reason;
     if(mode==='offline'){window.PipiEngine?.pause?.();window.PipiPageState?.setFeedHealthy(false);}
     paintConnectionMode();
+    scheduleConnectionRecovery();
   }
   async function bindSessionCache(scope,ticket){
     try{return await window.PipiLocalCache?.bind(scope,ticket);}
@@ -2155,6 +2241,7 @@
     }
     Promise.resolve().then(async()=>{
       if(epoch!==authEpoch||boot.running||bootBlocked)return;
+      const reconnecting=!sessionConfirmed;
       if(!sessionConfirmed){
         if(!data||data.appSessionScope!==sessionScope)return;
         await window.PipiClientProtocol?.validate(data);
@@ -2165,7 +2252,8 @@
         window.PipiPageState?.beginSession(scope);window.PipiSkins.configure(data.appearance);
       }
       if(data?.csrfToken)csrf=data.csrfToken;
-      bootProblem='';window.PipiEngine?.start();
+      if(reconnecting){const result=await api('/api/state');if(epoch!==authEpoch)return;receiveState(result.state||result);}
+      bootProblem='';reconnectStep=0;connection.setOnline('session-confirmed');window.PipiEngine?.start();
       window.PipiPageState?.verifyNativeProtocol?.();paintConnectionMode();
       await resumeStateSync();
     }).catch(error=>{if(epoch===authEpoch&&!error.stale&&error.name!=='AbortError')showBootError(error);});
@@ -2177,14 +2265,15 @@
     const message=bootBlocked?'版本需要更新':status===429?'请求过多，'+seconds+' 秒后自动重试':status>=500?'服务器异常（HTTP '+status+'）':network?(navigator.onLine===false?'手机无网络':'服务器无响应'):'连接未完成，请重试';
     if(!state)renderAuth(false,message);else window.PipiPageState?.ready();
     bootProblem=message;bootBlocked=error.code==='CLIENT_PROTOCOL';
+    if(state)sessionConfirmed=false;
     recordConnectionIssue('boot-error',error);
     if(bootBlocked)connection.pause();
-    else if(status===429){connection.resume();connection.retryLater('rate-limit',seconds*1000);}
+    else{connection.resume();if(status===429)connection.retryLater('rate-limit',seconds*1000);else scheduleConnectionRecovery();}
     paintConnectionMode();
   }
   function clearSessionMemory({preserveCache=false}={}){
     nativePickedImage=null;lastBackupAt=null;
-    connection.stop();clearTimeout(bootRetryTimer);bootBlocked=false;bootProblem='';
+    bootBlocked=false;bootProblem='';reconnectStep=0;connection.stop();clearTimeout(bootRetryTimer);
     sessionConfirmed=false;sessionScope='';localUiRestored=false;localMode='checking';
     window.PipiStateSync?.reset();viewStack.reset();
     window.PipiPageState?.clearSession({preserveCache});if(!preserveCache)void clearMedia();
@@ -2306,17 +2395,17 @@
     const scope=cache.peekScope?.(),nativeScope=document.querySelector('meta[name="pipi-offline-scope"]'),media=scope&&(!nativeScope||nativeScope.content===scope)?Promise.resolve(bindMedia(scope)):Promise.resolve();
     const stored=await cache.preload();
     performance.mark?.('pipi:checkpoint-read');
-    if(!stored?.checkpoint||epoch!==authEpoch||state||localStorage.getItem(logoutPendingKey)||gate.scope&&gate.scope!==stored.scope)return false;
+    if(!stored?.checkpoint||epoch!==authEpoch||gate.cancelled||state||localStorage.getItem(logoutPendingKey)||gate.scope&&gate.scope!==stored.scope)return false;
     if(nativeScope&&nativeScope.content!==stored.scope)return false;
     await media;
-    if(epoch!==authEpoch||state||gate.scope&&gate.scope!==stored.scope)return false;
+    if(epoch!==authEpoch||gate.cancelled||state||gate.scope&&gate.scope!==stored.scope)return false;
     if(scope!==stored.scope)await bindMedia(stored.scope);
     const restored=window.PipiStateSync?.restoreCached(stored.checkpoint,syncOptions());
     if(!restored)return false;
     sessionScope=stored.scope;sessionConfirmed=false;localMode='checking';
     window.PipiPageState?.hydrate(stored.scope,stored.ui);window.PipiPageState?.beginSession(stored.scope,{cached:true});
     await window.PipiSkins.restoreCached?.(stored.ui?.skin);
-    if(epoch!==authEpoch)return false;
+    if(epoch!==authEpoch||gate.cancelled)return false;
     performance.mark?.('pipi:cached-skin-ready');
     setState(restored);await restoreBrowserPage();localUiRestored=true;paintConnectionMode();
     performance.mark?.('pipi:cached-view-ready');
@@ -2324,19 +2413,19 @@
   }
   async function boot() {
     if(boot.running)return boot.running;
-    const epoch=authEpoch,gate={scope:'',controller:new AbortController(),cancelled:false};
+    const epoch=authEpoch,attemptId=++bootAttemptId,gate={scope:'',controller:new AbortController(),cancelled:false};
     connection.resume();clearTimeout(bootRetryTimer);bootBlocked=false;
     let timer;
     const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{
-      if(epoch!==authEpoch){reject(Object.assign(Error('会话已变化'),{stale:true}));return;}
-      gate.cancelled=true;gate.controller.abort();authEpoch++;window.PipiNetwork?.abortSync?.();
+      if(epoch!==authEpoch||attemptId!==bootAttemptId){reject(Object.assign(Error('会话已变化'),{stale:true}));return;}
+      gate.cancelled=true;gate.controller.abort();window.PipiNetwork?.abortSync?.();
       reject(Object.assign(Error('启动连接超时'),{code:'BOOT_TIMEOUT'}));
     },30000);});
     const task=Promise.race([startSession(epoch,gate),deadline]).catch(error=>{
       if(!gate.cancelled&&epoch!==authEpoch)return;
       if(error.stale){renderAuth(false);return;}
       showBootError(error);
-    }).finally(()=>{clearTimeout(timer);if(boot.running===task)boot.running=null;});
+    }).finally(()=>{clearTimeout(timer);if(boot.running===task){boot.running=null;if(bootProblem)scheduleConnectionRecovery();}});
     boot.running=task;return task;
   }
   async function startSession(epoch,gate){
@@ -2371,7 +2460,9 @@
         }
       }
       window.PipiPageState?.beginSession(sessionScope);window.PipiSkins.configure(status.appearance);
-      const result=await api('/api/state');if(epoch!==authEpoch||gate.cancelled)return;setState(result.state||result);
+      let result;
+      try{result=await api('/api/state');}catch(error){if(epoch===authEpoch&&!gate.cancelled&&state)sessionConfirmed=false;throw error;}
+      if(epoch!==authEpoch||gate.cancelled)return;setState(result.state||result);
       if(localUiRestored){
         refresh();
         if(route.name==='chat'&&deferredReadings.has(route.arg)){const reading=deferredReadings.get(route.arg);await requestChatPage('restore',route.arg,reading.anchor,reading);}
@@ -2447,7 +2538,7 @@
     receiveState, api, apiRaw, act, trackModalHistory,
     closeModal, openNestedPage, captureModalParent, mountModalParent, restoreModalParent,
     formValues, reduceMotion, refresh, persistChatDrafts, paintImagePreview,
-    updateComposer, forwardMessages: (...args) => forwardMessages(...args), chatNearBottom, showPendingSend, removePendingSend,
+    updateComposer, forwardMessages: (...args) => forwardMessages(...args), chatNearBottom, syncChatViewportHeight, showPendingSend, removePendingSend,
     sendMessage, stopSpeech: (...args) => stopSpeech(...args), hintOfflineWrite, scheduleViewport,
     get view() { return view; },
     get state() { return state; },
@@ -2507,7 +2598,7 @@
   const {
     leaveStatusFlow, renderSkins, refreshSkinActivation, selectSkin, activateWaterdrop,
     statusChoice, activeStatus, renderStatus, renderStatusHistory, renderStatusEditor,
-    renderStatusPicker, bindStatusEditor, keepaliveAvailable, renderAndroidKeepalive, bindAndroidKeepalive,
+    renderStatusPicker, bindStatusEditor, keepaliveAvailable, renderAndroidKeepalive, bindAndroidKeepalive, bindWebNotifications,
     renderSettings, renderContactMore, editContactRemark, plainCell, toggleCell,
     friendConfigSection, renderRoleConfig, renderContactSettings, renderContactPermissions, renderBlacklist,
     renderProfile, renderProfileMore, previewProfileAvatar, editProfileField, openConnectionDiagnostics,
@@ -2556,7 +2647,7 @@
     header, showView, holdMenuUntilRelease, refresh, rememberChatReading,
     observeChatReading, restoreAndroidAnchor, pressTimer, shortTime, preview,
     conversationStates, conversationSignature, syncComposerDraft, updateComposer, changeComposerMode,
-    scrollChat, handleAction, chatNearBottom, paintNewChatNotice, bindComposer,
+    scrollChat, handleAction, chatNearBottom, syncChatViewportHeight, resetChatViewportBaseline, paintNewChatNotice, bindComposer,
     retryMessage, bindChatThumbnails, lightbox, transcribeMessage, paintSpeech,
     stopSpeech, startSpeechAudio, speakMessage, playAudio, copyText,
     get view() { return view; },
@@ -2617,6 +2708,7 @@
     new MutationObserver(syncNativeChrome).observe(overlay,{childList:true,subtree:true,attributes:true,attributeFilter:['class','open']});
   }
   window.PipiPageState?.connect({
+    isSessionConfirmed:()=>sessionConfirmed,
     isReadOnly:()=>!sessionWritable(),
     restorePickedFile:file=>useChatImage([file],route,authEpoch),
     ready:()=>Boolean(state)&&view.dataset.route!=='auth',route:()=>route,capture:captureAndroidPage,warn:toast,retry:retryConnection,visibleChat:roleId=>route.name==='chat'&&route.arg===roleId&&!modalOpen&&!childDialog,
@@ -2668,6 +2760,20 @@
   });
   for(const type of ['input','compositionstart'])document.addEventListener(type,event=>{if(event.target.closest('.chat-composer'))cancelAvatarTaps();},true);
   history.replaceState({pipi:true,route:{...route},stack:[...navStack]},'');window.addEventListener('popstate',event=>{if(overlayBackPending){settleOverlayBack();return;}if(bootStale){if(event.state?.overlay||event.state?.chatSelection||event.state?.childDialog||event.state?.featureSelection){history.back();return;}bootStale=false;}if(childDialog){closeChildDialog(true);return;}if(modalOpen){closeModal(true,true);return;}if(window.PipiLifeBasic?.closeVoiceMenu?.()){history.pushState({pipi:true,route:{...route},stack:[...navStack]},'');return;}if(window.PipiFeatures?.handleBack?.('history'))return;if(chatSelection&&!event.state?.chatSelection){finishMessageSelection(true);return;}if(event.state?.overlay||event.state?.chatSelection||event.state?.childDialog||event.state?.featureSelection){history.back();return;}const previous=event.state?.route||{name:'chats',arg:null};navStack.splice(0,navStack.length,...(event.state?.stack||[]));showView(previous.name,previous.arg,true);});
+  function ensureFocusedControlVisible(){
+    if(document.documentElement.dataset.pipiSoftKeyboard!=='true')return;
+    const field=document.activeElement;
+    if(!field?.matches('input, textarea, [contenteditable="true"]')||field.matches('#compose-text, #emoji-search')||field.closest('.chat-composer, .moment-comment-bar, .search-bar, .topbar, .emoji-board, .redpacket-sticker-panel'))return;
+    const container=field.closest('.modal-body, .life-content, .content');
+    if(!container||container.scrollHeight<=container.clientHeight+1||!/(auto|scroll)/.test(getComputedStyle(container).overflowY))return;
+    for(let node=field;node&&node!==container;node=node.parentElement)if(/^(sticky|fixed)$/.test(getComputedStyle(node).position))return;
+    const fieldRect=field.getBoundingClientRect(),containerRect=container.getBoundingClientRect();
+    const bottomOverflow=fieldRect.bottom-(containerRect.bottom-16);
+    if(bottomOverflow<=2)return;
+    const maxUp=Math.max(0,fieldRect.top-(containerRect.top+12));
+    const delta=Math.min(bottomOverflow,maxUp,container.scrollHeight-container.clientHeight-container.scrollTop);
+    if(delta>0)container.scrollTop+=delta;
+  }
   const viewport=window.visualViewport;
   let viewportFrame=0,lastViewportSize='',androidBaseHeight=innerHeight;
   function sizeViewport(){
@@ -2684,15 +2790,21 @@
     // Older Android APK builds shrink WebView bottomMargin without consuming IME insets;
     // avoid subtracting keyboard height a second time when innerHeight has already shrunk.
     const doubleShrunk=androidApp&&!zoomed&&androidBaseHeight-innerHeight>120&&innerHeight-viewportHeight>120;
-    const height=Math.round(androidResized&&!zoomed||doubleShrunk?innerHeight:Math.min(innerHeight,viewportHeight));
+    const fallback=androidApp&&!zoomed&&androidResized&&androidBaseHeight-innerHeight<40&&innerHeight-viewportHeight>120;
+    if(fallback)root.dataset.pipiImeFallback='true';else delete root.dataset.pipiImeFallback;
+    const height=Math.round(androidResized&&!fallback&&!zoomed||doubleShrunk?innerHeight:Math.min(innerHeight,viewportHeight));
+    const keyboardOpen=root.dataset.pipiKeyboardOpen==='true'||innerHeight-viewportHeight>120;
+    if(keyboardOpen)root.dataset.pipiSoftKeyboard='true';else delete root.dataset.pipiSoftKeyboard;
+    if(keyboardOpen&&height<520)root.dataset.pipiKeyboardCompact='true';else delete root.dataset.pipiKeyboardCompact;
     const top=Math.round(viewport&&!zoomed&&!androidResized&&!doubleShrunk?viewport.offsetTop:0),size=height+':'+top;
-    if(size===lastViewportSize)return;
+    if(size===lastViewportSize){if(typeof ensureFocusedControlVisible==='function')ensureFocusedControlVisible();return;}
     const anchor=captureChatLayout();
     root.style.setProperty('--app-height',height+'px');
     root.style.setProperty('--viewport-top',top+'px');
     lastViewportSize=size;
     const rail=view.querySelector('.contact-index-rail');if(rail)syncContactIndex(rail);
     restoreChatLayout(anchor);
+    if(typeof ensureFocusedControlVisible==='function')ensureFocusedControlVisible();
   }
   function scheduleViewport(){if(!viewportFrame)viewportFrame=requestAnimationFrame(sizeViewport);}
   viewport?.addEventListener('resize',scheduleViewport);viewport?.addEventListener('scroll',scheduleViewport);
@@ -2711,13 +2823,21 @@
   async function resumeStateSync({fresh=false}={}){
     if(document.hidden)return;
     if(!state||!sessionWritable())return;
-    try{await window.PipiEngine.syncState({fresh});flushRender();const client=window.PipiStateSync?.client;if(route.name==='chat'&&client?.paging&&chatPageNeedsLoad(client.paging,route.arg))await activateChatPages();}
+    try{
+      await window.PipiEngine.syncState({fresh});bootProblem='';reconnectStep=0;paintConnectionMode();flushRender();
+      const client=window.PipiStateSync?.client;
+      if(route.name==='chat'&&deferredReadings.has(route.arg)){const reading=deferredReadings.get(route.arg);await requestChatPage('restore',route.arg,reading.anchor,reading);}
+      else if(route.name==='chat'&&client?.paging&&chatPageNeedsLoad(client.paging,route.arg))await activateChatPages();
+    }
     catch(error){if(error.status!==401&&!error.stale&&error.name!=='AbortError')console.debug('恢复联网后的同步失败，将自动重试');}
   }
   function wakeStateSync(reason){
-    if(bootBlocked||document.hidden||!state)return Promise.resolve();
+    lastWakeAt=Date.now();reconnectStep=0;
+    if(bootBlocked||document.hidden||!state&&!bootProblem)return Promise.resolve();
     if(waking)return waking;
-    waking=(async()=>{try{if(sessionWritable()){window.PipiEngine.start();await resumeStateSync({fresh:true});}else await connection.hint(reason);}finally{setTimeout(()=>{waking=null;},0);}})();
+    reconnectScheduling=true;
+    try{connection.resume();}finally{reconnectScheduling=false;}
+    waking=(async()=>{try{if(sessionWritable()){window.PipiEngine.start();await resumeStateSync({fresh:true});}else await connection.hint(reason);}finally{scheduleConnectionRecovery();setTimeout(()=>{waking=null;},0);}})();
     return waking;
   }
   window.addEventListener('online',()=>{void wakeStateSync('online');});
@@ -2726,15 +2846,24 @@
   window.addEventListener('pipi-ui-saved',paintConnectionMode);
   window.addEventListener('pipi-ui-dirty',paintConnectionMode);
   window.addEventListener('pipi-cache-cleared',event=>{if(sessionScope&&(!event.detail?.scope||event.detail.scope===sessionScope))renderAuth(false);});
-  window.addEventListener('pipi:route-change',()=>window.PipiEngine?.watchPending());
-  document.addEventListener('visibilitychange',()=>{window.PipiEngine?.watchPending();if(!document.hidden)void wakeStateSync('visible');});
+  window.addEventListener('pipi:route-change',()=>{window.PipiEngine?.watchPending();scheduleConnectionRecovery({reset:true});});
+  document.addEventListener('visibilitychange',()=>{window.PipiEngine?.watchPending();if(document.hidden)scheduleConnectionRecovery();else{void wakeStateSync('visible');showShellUpdateHint();}});
   setInterval(async()=>{
-    if(!state||document.hidden||!sessionWritable()||bootBlocked||bootProblem)return;
+    if(!state||document.hidden||!sessionWritable()||bootBlocked)return;
     window.PipiEngine?.recoverStaleFeed?.();
     if(recordingSession||composeComposing||searchComposing||window.PipiEngine?.connectionHealthy?.())return;
     await resumeStateSync();
   },15000);
   window.Pipi.rolePanelAvailable=()=>rolePanelAvailable;
+  window.addEventListener('focus',syncVisibleChatRead);
+  navigator.serviceWorker?.addEventListener?.('message',event=>{
+    if(event.data?.type==='pipi-shell-update-ready'){shellUpdateReady=true;showShellUpdateHint();}
+    if(event.data?.type==='pipi-open-chat'&&!window.PipiAndroidPage)window.PipiPageState.openChat(event.data.roleId);
+  });
+  if(!window.PipiAndroidPage&&location.hash.startsWith('#pipiOpenChat=')){
+    window.PipiPageState.openChat(new URLSearchParams(location.hash.slice(1)).get('pipiOpenChat'));
+    history.replaceState(history.state,'',location.pathname+location.search);
+  }
   bindSheetBackdrop();
   window.addEventListener('error',event=>connection.record('window-error',{error:event.error,message:event.message,source:event.filename}));
   window.addEventListener('unhandledrejection',event=>connection.record('unhandledrejection',{error:event.reason}));

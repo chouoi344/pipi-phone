@@ -11,20 +11,20 @@ function appFunction(name){
 const turn=()=>new Promise(resolve=>setImmediate(resolve));
 test('a 30 second stalled boot unlocks retry and its late status cannot overwrite the next session',async()=>{
   const slow=Promise.withResolvers(),calls=[],timers=new Map();let attempt=0;
-  const ctx=vm.createContext({performance,AbortController,authEpoch:0,bootRetryTimer:null,bootBlocked:false,bootProblem:'',state:null,sessionScope:'',localUiRestored:false,lastStatus:null,
+  const ctx=vm.createContext({performance,AbortController,authEpoch:0,bootAttemptId:0,scheduleConnectionRecovery(){},bootRetryTimer:null,bootBlocked:false,bootProblem:'',state:null,sessionScope:'',localUiRestored:false,lastStatus:null,
     window:{PipiNetwork:{abortSync(){calls.push('abort');}}},connection:{resume(){}},localStorage:{getItem(){},removeItem(){}},logoutPendingKey:'logout',
     setTimeout(fn,ms){assert.equal(ms,30000);timers.set(fn,ms);return fn;},clearTimeout(fn){timers.delete(fn);},restoreLocalSession:async()=>false,
     api:async()=>++attempt===1?slow.promise:{authenticated:false,setupRequired:true},configurePublicStatus(){},
     showBootError:e=>calls.push(e.code),renderAuth:(setup)=>calls.push(setup?'setup':'login')});
   vm.runInContext(appFunction('boot')+'\n'+appFunction('startSession'),ctx);
   const first=ctx.boot();assert.ok(ctx.boot.running);const expire=[...timers.keys()][0];expire();await first;
-  assert.equal(ctx.boot.running,null);assert.deepEqual(calls,['abort','BOOT_TIMEOUT']);
+  assert.equal(ctx.boot.running,null);assert.equal(ctx.authEpoch,0);assert.deepEqual(calls,['abort','BOOT_TIMEOUT']);
   await ctx.boot();slow.resolve({authenticated:false});await turn();
   assert.deepEqual(calls,['abort','BOOT_TIMEOUT','setup']);assert.equal(timers.size,0);
 });
 test('rate limiting and incompatible versions have distinct messages and retry policies',()=>{
  const notices=[],actions=[];
- const ctx=vm.createContext({state:null,bootFailures:0,bootBlocked:false,bootProblem:'',navigator:{onLine:true},renderAuth:(_setup,text)=>notices.push(text),paintConnectionMode(){},recordConnectionIssue(){},
+ const ctx=vm.createContext({state:null,bootFailures:0,bootBlocked:false,bootProblem:'',navigator:{onLine:true},renderAuth:(_setup,text)=>notices.push(text),paintConnectionMode(){},scheduleConnectionRecovery(){},recordConnectionIssue(){},
    connection:{pause(){actions.push('pause');},resume(){},retryLater:(_why,delay)=>actions.push(delay)}});
  vm.runInContext(appFunction('showBootError'),ctx);
  ctx.showBootError({status:429,retryAfter:7});assert.match(notices[0],/7 秒后自动重试/);assert.doesNotMatch(notices[0],/离线/);assert.equal(actions[0],7000);

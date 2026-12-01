@@ -1,5 +1,7 @@
 package com.pipiphone.app;
 
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Context;
@@ -62,7 +64,7 @@ final class KeepaliveSettings {
             }
             if(action.equals("open")&&command.length()==2){
                 String step=command.optString("step","");
-                if(!step.equals("battery")&&!step.equals("autostart")&&!step.equals("background"))return failure("设置步骤无效");
+                if(!step.equals("battery")&&!step.equals("autostart")&&!step.equals("background")&&!step.equals("notification_channel"))return failure("设置步骤无效");
                 String route=open(activity,step);
                 return new JSONObject().put("ok",route!=null).put("opened",route!=null).put("route",route==null?"":route)
                         .put("error",route==null?"未能打开系统设置，请在手机设置中搜索屁屁机。":"").toString();
@@ -76,14 +78,25 @@ final class KeepaliveSettings {
         String manufacturer=Build.MANUFACTURER;String[] details=instructions(manufacturer);
         JSONArray steps=new JSONArray();String[] ids={"battery","autostart","background"},titles={"1. 允许后台运行","2. 允许自动启动","3. 清理时保留屁屁机"};
         for(int index=0;index<ids.length;index++)steps.put(new JSONObject().put("id",ids[index]).put("title",titles[index]).put("detail",details[index]));
+        boolean channelSupported=Build.VERSION.SDK_INT>=26,channelReady=false;
+        if(channelSupported){
+            NotificationManager manager=(NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
+            NotificationChannel channel=manager==null?null:manager.getNotificationChannel(PhoneNotifications.MESSAGE_CHANNEL);
+            channelReady=manager!=null&&manager.areNotificationsEnabled()&&channel!=null&&channel.getImportance()>=NotificationManager.IMPORTANCE_HIGH;
+        }
         return new JSONObject().put("ok",true).put("manufacturer",manufacturer).put("brand",brandName(manufacturer))
                 .put("batteryExempt",power!=null&&power.isIgnoringBatteryOptimizations(context.getPackageName()))
-                .put("previewEnabled",PhoneNotifications.previewEnabled(context)).put("steps",steps);
+                .put("previewEnabled",PhoneNotifications.previewEnabled(context)).put("steps",steps)
+                .put("channelReady",channelReady).put("notificationChannelSupported",channelSupported);
     }
 
     private static String open(MainActivity activity,String step) {
         String pkg=activity.getPackageName(),brand=brandName(Build.MANUFACTURER);
-        if(step.equals("battery")){
+        if(step.equals("notification_channel")){
+            if(Build.VERSION.SDK_INT>=26&&start(activity,new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE,pkg).putExtra(Settings.EXTRA_CHANNEL_ID,PhoneNotifications.MESSAGE_CHANNEL)))return "好友消息通知设置";
+            if(start(activity,new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,pkg)))return "应用通知设置";
+        } else if(step.equals("battery")){
             PowerManager power=(PowerManager)activity.getSystemService(Context.POWER_SERVICE);
             if((power==null || !power.isIgnoringBatteryOptimizations(pkg)) && start(activity,new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,Uri.parse("package:"+pkg))))return "电池优化设置";
             if(start(activity,new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)))return "电池优化列表";

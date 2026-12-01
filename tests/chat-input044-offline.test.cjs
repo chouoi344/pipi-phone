@@ -37,7 +37,8 @@ function fixture(initialBubbles=[]){
     Object.defineProperty(footer,'outerHTML',{set(value){updates++;buildComposer(value);}});
     Object.assign(nodes,{form,input,emoji,footer});
   }
-  const view=node({querySelector(selector){return {'#compose-form':nodes.form,'#compose-text':nodes.input,'.chat-composer':nodes.footer,'.emoji-scroll':nodes.emoji,'#chat-messages':nodes.list}[selector]||null;},querySelectorAll(selector){return selector==='[data-bubble]'?(nodes.bubbles||[]):[];}});
+  const notice=node();
+  const view=node({querySelector(selector){return {'#compose-form':nodes.form,'#compose-text':nodes.input,'.chat-composer':nodes.footer,'.emoji-scroll':nodes.emoji,'#chat-messages':nodes.list,'.chat-new-messages':notice}[selector]||null;},querySelectorAll(selector){return selector==='[data-bubble]'?(nodes.bubbles||[]):[];}});
   document.getElementById=id=>view.querySelector('#'+id);
   const context=vm.createContext({window,history,CustomEvent,document,view,Event,AbortController,console,recordConnectionIssue:()=>assert.fail("Normal fixture history must settle before the watchdog"),getSelection:()=>null,setTimeout:(callback,ms)=>{if(ms===1000)watchdogTimers.add(callback);else jobs.push(callback);return callback;},clearTimeout:callback=>{watchdogTimers.delete(callback);const i=jobs.indexOf(callback);if(i>=0)jobs.splice(i,1);},requestAnimationFrame:callback=>{jobs.push(callback);return jobs.length;},cancelAnimationFrame(){},compiledEmoji:()=>({expression:null,map:new Map()}),overlay:{classList:{remove(){}},replaceChildren(){}},buildComposer,
     patchFields(model){updates++;nodes.input.text=model.text;nodes.input.hidden=model.panel==='voice';nodes.input.inputMode=model.panel==='emoji'?'none':'text';nodes.emoji=model.panel==='emoji'?(nodes.emoji||node()):null;},
@@ -45,9 +46,11 @@ function fixture(initialBubbles=[]){
     showMenu(){menus++;},showPayment(){payments++;}});
   linkAppDependencies(context);
   vm.runInContext(overlaySource,context);
-  vm.runInContext(`let imageVariants=false,composeImageMeta=null;
+  context.matchMedia=()=>({matches:false});context.navigator={maxTouchPoints:0};
+  vm.runInContext(`let imageVariants=false,composeImageMeta=null,pendingKeyboardPanel=null;
     let route={name:'chat',arg:'alice'},modalOpen=false,modalCloseCallback=null,modalSaveInProgress=false,modalReturnFocus=null,overlayBackPending=false,overlayBackTimer=0,overlayBackTargetDepth=0,queuedNestedDepth=0,overlayCloseQueued=false,childDialog=null,childDialogSequence=0,queuedView=null,queuedBack=false;
-    const navStack=[],drafts=new Map(),chatScrolls=new Map(),rootTabScrolls=new Map(),overlayBackWaiters=[],composerHistories=new Map(),pressTimers=new Set(),outboxDrafts=new Map();
+    const navStack=[],drafts=new Map(),chatScrolls=new Map(),chatHistoryWindows=new Map(),rootTabScrolls=new Map(),overlayBackWaiters=[],composerHistories=new Map(),pressTimers=new Set(),outboxDrafts=new Map();
+    function observeChatReading(){}function rememberChatReading(){}
     const chatDraftKey='pipi.chat-drafts',storage=new Map(),sessionStorage={setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)};
     let bootStale=false,chatPageTask=null;
     ${roleRoutesSource}
@@ -65,7 +68,7 @@ function fixture(initialBubbles=[]){
     function renderComposer(){return {text:composeText,panel,selecting:!!chatSelection};}
     function refresh(){buildScreen(route.name,renderComposer());if(route.name==='chat'){bindChat();scrollChat();}}
     window.PipiFeatures={walletTransaction:showPayment};
-    ${['beginOverlayBack','settleOverlayBack','trackModalHistory','openChildDialog','closeChildDialog','closeModal','showView','goBack','chatNearBottom','captureChatLayout','restoreChatLayout','persistChatDrafts','pressTimer','resizeComposeInput','paintComposer','syncComposerDraft','updateComposer','changeComposerMode','insertComposerText','scrollChat','startMessageSelection','finishMessageSelection','toggleSelectedMessage','handleAction','bindChatThumbnails','bindChat','bindComposer'].map(productFunction).join('\n')}
+    ${['beginOverlayBack','settleOverlayBack','trackModalHistory','openChildDialog','closeChildDialog','closeModal','showView','goBack','chatNearBottom','resetChatViewportBaseline','syncChatViewportHeight','captureChatLayout','restoreChatLayout','persistChatDrafts','pressTimer','resizeComposeInput','paintComposer','syncComposerDraft','updateComposer','useComposerKeyboard','changeComposerMode','insertComposerText','scrollChat','startMessageSelection','finishMessageSelection','toggleSelectedMessage','handleAction','bindChatThumbnails','bindChat','bindComposer'].map(productFunction).join('\n')}
     ${overlayDeclaration}
     ${popLine}
     refresh();
@@ -74,6 +77,7 @@ function fixture(initialBubbles=[]){
         if('panel'in value)panel=value.panel;if('morePage'in value)morePage=value.morePage;if('emojiPage'in value)emojiPage=value.emojiPage;if('emojiTab'in value)emojiTab=value.emojiTab;if('emojiSearch'in value)emojiSearch=value.emojiSearch;if('emojiExpandedHeight'in value)emojiExpandedHeight=value.emojiExpandedHeight;},
       inspect:()=>({route:{...route},text:composeText,image:composeImage,quote:quoteId,panel,selection:{...composerSelection},scroll:{...composerScroll},morePage,emojiPage,emojiTab,emojiSearch,emojiExpandedHeight,forceBottomRole}),
       openWallet(mode){showView('wallet',{roleId:route.arg,mode});modalOpen=true;modalCloseCallback=()=>goBack();trackModalHistory();},
+      userScroll(top){const list=view.querySelector('#chat-messages');list.scrollTop=top;list.listeners.get('scroll')();},
       cancel:()=>closeModal(),draft:id=>drafts.get(id),addMessage:message=>state.messages.push(message)};
   `,context);
   const flush=()=>{let count=0;while(jobs.length){assert.ok(++count<100,'queued work settles');jobs.shift()();}};flush();
@@ -83,7 +87,7 @@ function fixture(initialBubbles=[]){
 
 for(const mode of ['redpacket','transfer'])for(const exit of ['cancel','top-back','browser-back'])test(`chat input: ${mode} ${exit} keeps the plus panel and restores the draft without keyboard focus`,()=>{
   const f=fixture();f.api.edit({text:'甲[色]乙\n草稿',selection:{start:1,end:4},image:'draft-image',quote:'quoted',panel:'more',morePage:1});
-  f.nodes.input.scrollTop=64;f.nodes.list.scrollTop=277;
+  f.nodes.input.scrollTop=64;f.api.userScroll(277);
   f.api.openWallet(mode);if(exit==='browser-back')f.history.back();else f.api.cancel();f.flush();
   assert.deepEqual(f.result(f.api.inspect()),{route:{name:'chat',arg:'alice'},text:'甲[色]乙\n草稿',image:'draft-image',quote:'quoted',panel:'more',selection:{start:1,end:4},scroll:{input:64,emoji:0},morePage:1,emojiPage:0,emojiTab:'all',emojiSearch:'',emojiExpandedHeight:0,forceBottomRole:''});
   assert.equal(f.nodes.input.value,'甲[色]乙\n草稿');assert.equal(f.nodes.input.scrollTop,64);assert.equal(f.nodes.list.scrollTop,277);assert.equal(f.document.activeElement,null);assert.equal(f.focuses,0);
@@ -91,16 +95,16 @@ for(const mode of ['redpacket','transfer'])for(const exit of ['cancel','top-back
 
 test('chat input: same-role details/search return restores the draft with the panel closed',()=>{
   const f=fixture();f.api.edit({text:'A[微笑]B',selection:{start:1,end:5},panel:'emoji',emojiTab:'search',emojiSearch:'微笑',emojiPage:1,emojiExpandedHeight:320});
-  f.api.changeComposerMode('emoji');f.nodes.emoji.scrollTop=91;f.nodes.list.scrollTop=410;
+  f.api.changeComposerMode('emoji');f.nodes.emoji.scrollTop=91;f.api.userScroll(410);
   f.api.showView('chat-info','alice');f.history.back();f.flush();
   const restored=f.result(f.api.inspect());assert.equal(restored.text,'A[微笑]B');assert.equal(restored.panel,'');assert.deepEqual(restored.selection,{start:1,end:5});assert.equal(restored.emojiTab,'search');assert.equal(restored.emojiSearch,'微笑');assert.equal(restored.emojiPage,1);assert.equal(restored.emojiExpandedHeight,320);assert.equal(restored.scroll.emoji,91);assert.equal(f.nodes.list.scrollTop,410);assert.equal(f.focuses,0);
   f.api.showView('chat-search','alice');f.api.showView('chat','alice');f.flush();assert.equal(f.api.inspect().text,'A[微笑]B');assert.equal(f.api.inspect().panel,'');
 });
 
 test('chat input: two conversations isolate drafts, caret, panels and panel scroll',()=>{
-  const f=fixture();f.api.edit({text:'Alice',selection:{start:2,end:3},panel:'more',morePage:1});f.nodes.list.scrollTop=123;
+  const f=fixture();f.api.edit({text:'Alice',selection:{start:2,end:3},panel:'more',morePage:1});f.api.userScroll(123);
   f.api.showView('chat','bob');f.flush();assert.equal(f.api.inspect().panel,'');assert.equal(f.api.inspect().text,'');assert.equal(f.api.inspect().morePage,0);
-  f.api.edit({text:'Bob',selection:{start:1,end:1},panel:'emoji',emojiTab:'favorites'});f.api.changeComposerMode('emoji');f.nodes.emoji.scrollTop=47;f.nodes.list.scrollTop=456;
+  f.api.edit({text:'Bob',selection:{start:1,end:1},panel:'emoji',emojiTab:'favorites'});f.api.changeComposerMode('emoji');f.nodes.emoji.scrollTop=47;f.api.userScroll(456);
   f.api.showView('chat','alice');f.flush();assert.equal(f.api.inspect().text,'Alice');assert.equal(f.api.inspect().panel,'');assert.equal(f.api.inspect().morePage,1);assert.deepEqual(f.result(f.api.inspect().selection),{start:2,end:3});assert.equal(f.nodes.list.scrollTop,123);
   f.api.showView('chat','bob');f.flush();assert.equal(f.api.inspect().text,'Bob');assert.equal(f.api.inspect().panel,'');assert.equal(f.api.inspect().emojiTab,'favorites');assert.equal(f.api.inspect().scroll.emoji,47);assert.equal(f.nodes.list.scrollTop,456);assert.equal(f.focuses,0);
 });
@@ -168,7 +172,7 @@ test('chat input: payment card still opens once; long press suppresses its follo
 });
 
 test('chat input: composer re-render preserves editor scroll and message scroll while changing mode',()=>{
-  const f=fixture();f.api.edit({text:'line\n'.repeat(20),selection:{start:2,end:2}});f.nodes.input.scrollTop=73;f.nodes.list.scrollTop=305;
+  const f=fixture();f.api.edit({text:'line\n'.repeat(20),selection:{start:2,end:2}});f.nodes.input.scrollTop=73;f.api.userScroll(305);
   f.api.changeComposerMode('more');assert.equal(f.nodes.input.scrollTop,73);assert.equal(f.nodes.list.scrollTop,305);
   f.api.changeComposerMode('emoji');f.nodes.emoji.scrollTop=88;f.api.changeComposerMode('emoji');assert.equal(f.nodes.emoji.scrollTop,88);assert.equal(f.nodes.input.scrollTop,73);assert.equal(f.nodes.list.scrollTop,305);
 });

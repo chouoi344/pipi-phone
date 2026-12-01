@@ -68,7 +68,7 @@
     }
     function setOnline(why='confirmed'){
       if(!active)return false;
-      cancelPending();failures=0;transition(navigator?.onLine===false?'offline':'online',why);return true;
+      cancelPending();failures=0;transition('online',why);return true;
     }
     function schedule(why,delay){
       clearRetry();if(!active)return false;
@@ -106,7 +106,7 @@
         if(!current())return {reachable:false,stale:true};
         const result={reachable:true,status,data,retryAfter:retryAfterSeconds(response,data),passive:false};
         record('probe',{reason:why,path:'/api/status',status});notify(onReachable,result,'connection-state.js');
-        if(current()){clearRetry();transition(navigator?.onLine===false?'offline':'online',why,{path:'/api/status',status});}
+        if(current()){clearRetry();transition('online',why,{path:'/api/status',status});}
         return result;
       }catch(error){
         if(!current())return {reachable:false,stale:true};
@@ -128,7 +128,7 @@
       if(state!=='suspect'&&state!=='offline')return false;
       cancelPending();const version=generation;record('response',{path,status,reason:'request'});
       notify(onReachable,{reachable:true,status,data:undefined,passive:true,path:pathOnly(path)},'connection-state.js');
-      if(active&&generation===version)transition(navigator?.onLine===false?'offline':'online','request',{path,status});return true;
+      if(active&&generation===version)transition('online','request',{path,status});return true;
     }
     function failure(path,error){
       if(!active||error?.name==='AbortError'||error?.status)return false;
@@ -140,9 +140,9 @@
       if(!attempt&&retryTimer===null)void probe('probe');return true;
     }
     function hint(type){
-      if(!active||type==='write'&&state!=='offline')return Promise.resolve({reachable:false,skipped:true});
+      if(!active)return Promise.resolve({reachable:false,skipped:true});
       record('hint',{reason:type});
-      if(navigator?.onLine===false){cancelPending();transition('offline','offline');return Promise.resolve({reachable:false,offline:true});}
+      if(type==='offline'&&navigator?.onLine===false){cancelPending();transition('offline','offline');return Promise.resolve({reachable:false,offline:true});}
       return probe(type,{restart:type!=='write'});
     }
     function retryLater(why,delay){

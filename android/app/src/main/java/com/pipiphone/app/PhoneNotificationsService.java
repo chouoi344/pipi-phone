@@ -3,7 +3,10 @@ package com.pipiphone.app;
 import android.app.Notification;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -28,13 +31,31 @@ public final class PhoneNotificationsService extends Service {
     static volatile boolean running;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor(task -> new Thread(task, "pipi-notification-connection"));
-    private volatile ConnectionRun current;
+    private static volatile ConnectionRun current;
+    static volatile long lastHealthyNano;
+    static volatile boolean streamStale;
+    private BroadcastReceiver screenReceiver;
+
+    static boolean isStreamHealthy() {
+        return running && !streamStale && (current == null || System.nanoTime()-lastHealthyNano < 90_000_000_000L);
+    }
+
+    static void nudgeReconnect() {
+        ConnectionRun run=current;
+        if(run!=null && run.active())run.reconnect();
+    }
     private ConnectivityManager connectivity;
     private ConnectivityManager.NetworkCallback networkCallback;
     private Network latestNetwork;
 
     @Override public void onCreate() {
         super.onCreate();
+        screenReceiver=new BroadcastReceiver() {
+            @Override public void onReceive(Context context,Intent intent) {
+                if(Intent.ACTION_SCREEN_ON.equals(intent.getAction()) && System.nanoTime()-lastHealthyNano > 45_000_000_000L)nudgeReconnect();
+            }
+        };
+        registerReceiver(screenReceiver,new IntentFilter(Intent.ACTION_SCREEN_ON));
         connectivity=getSystemService(ConnectivityManager.class);
         networkCallback=new ConnectivityManager.NetworkCallback() {
             @Override public void onAvailable(Network network) { networkChanged(network,true); }
@@ -147,7 +168,7 @@ public final class PhoneNotificationsService extends Service {
         if(Build.VERSION.SDK_INT<26 && !promoteForeground()){stopCurrentStart(startId);return START_NOT_STICKY;}
         running = true;
         ConnectionRun next = new ConnectionRun(serverOrigin,generation,cookie,startId);
-        current=next;
+        lastHealthyNano=System.nanoTime();streamStale=false;current=next;
         worker.execute(() -> {
             synchronized (next) { next.thread=Thread.currentThread(); }
             try { receive(next); }
@@ -201,12 +222,15 @@ public final class PhoneNotificationsService extends Service {
                 if (code != 200) throw new IOException("HTTP " + code);
                 PhoneNotifications.saveSessionCookie(this, connection, run.origin, run.cookie, run.generation);
                 if (!run.active()) break;
+                lastHealthyNano=System.nanoTime();streamStale=false;
                 updateStatus(run, "实时连接中；系统另有延迟补收");
                 PhoneNotifications.cancelReconnect(this);
                 reconnectSeconds = 2;
                 try (BufferedReader input = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
                     String event = "", data = "", line;
                     while (run.active() && (line = input.readLine()) != null) {
+                        if(!run.active())break;
+                        lastHealthyNano=System.nanoTime();streamStale=false;
                         if (line.length() > 8192) throw new IOException("通知事件过大");
                         if (line.startsWith("event:")) event = line.substring(6).trim();
                         else if (line.startsWith("data:")) {
@@ -221,6 +245,7 @@ public final class PhoneNotificationsService extends Service {
                             event = ""; data = "";
                         }
                     }
+                    if(run.active())streamStale=true;
                 } finally {
                     connection.disconnect();
                     run.stream = null;
@@ -236,6 +261,7 @@ public final class PhoneNotificationsService extends Service {
                 }
                 break;
             } catch (IOException | JSONException error) {
+                if(run.active())streamStale=true;
                 updateStatus(run, "连接中断，正在重试；系统另有延迟检查");
                 if(run.active())PhoneNotifications.scheduleReconnect(this,reconnectSeconds);
             } finally {
@@ -260,7 +286,8 @@ public final class PhoneNotificationsService extends Service {
 
     @Override public void onDestroy() {
         ConnectionRun previous=current; current=null;
-        running = false;
+        running = false;streamStale=false;
+        if(screenReceiver!=null){unregisterReceiver(screenReceiver);screenReceiver=null;}
         if (previous != null) previous.cancel();
         if(networkCallback!=null){
             try { connectivity.unregisterNetworkCallback(networkCallback); }

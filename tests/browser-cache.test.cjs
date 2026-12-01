@@ -27,7 +27,7 @@ function fixture(){
     return new Response(session||'program',{status,headers:{'Date':mediaDate,'Content-Length':String(size),'X-Pipi-Media-Scope':session,'Cache-Control':(priv?'private':'public')+', max-age=31536000, immutable'}});
   }
   const self={location:new URL(origin),navigator:{get onLine(){return !offline;}},addEventListener:(type,fn)=>listeners.set(type,fn)};
-  vm.runInNewContext(source,{self,caches,fetch,console,Request,Response,URL});
+  vm.runInNewContext(source,{self,caches,fetch,console,Request,Response,URL,URLSearchParams});
   async function request(route,id='tab',options={}){
     const {navigation,...init}=options,request=new Request(origin+route,init),work=[];
     if(navigation)Object.defineProperty(request,'mode',{value:'navigate'});
@@ -43,7 +43,7 @@ function fixture(){
     const work=[];listeners.get('message')({data:{type:'pipi-programs',urls},source:{url:origin+'/',id:'tab'},waitUntil:p=>work.push(p)});
     await Promise.all(work);
   }
-  return {buckets,hits,request,bind:(scope,id)=>scopeCommand('pipi-bind',scope,id),clear:(scope,id)=>scopeCommand('pipi-clear',scope,id),preload,shell(value){shell=value;},offline(value){offline=value;},scope(value){session=value;},status(value){status=value;},size(value){size=value;},date(value){mediaDate=value;},pause(promise){pauseStatus=promise;}};
+  return {self,buckets,hits,request,async notificationClick(roleId){let task,closed=false;listeners.get('notificationclick')({notification:{data:{roleId},close(){closed=true;}},waitUntil(value){task=value;}});await task;assert.ok(closed);},bind:(scope,id)=>scopeCommand('pipi-bind',scope,id),clear:(scope,id)=>scopeCommand('pipi-clear',scope,id),preload,shell(value){shell=value;},offline(value){offline=value;},scope(value){session=value;},status(value){status=value;},size(value){size=value;},date(value){mediaDate=value;},pause(promise){pauseStatus=promise;}};
 }
 test('the clearing receipt follows removal of that session’s private files',async()=>{
   const f=fixture();assert.equal(await f.bind(alice,'one'),true);await f.request(media(1),'one');
@@ -67,7 +67,12 @@ test('offline navigation serves only the previously loaded complete public progr
   assert.equal(await (await navigate('/index.html')).text(),html(fingerprint).body);
   await assert.rejects(navigate('/?private=1'),/offline/);
   await assert.rejects(navigate('/api/state'),/offline/);
-  f.offline(false);f.shell(html(version2));await navigate();
+  f.offline(false);f.shell(html(version2));
+  Object.defineProperty(f.self.navigator,'onLine',{configurable:true,value:false});
+  const reload=await f.request('/','tab',{navigation:true,cache:'reload'});assert.equal(await reload.text(),html(version2).body);
+  Object.defineProperty(f.self.navigator,'onLine',{configurable:true,value:true});
+  const notices=[];f.self.clients={matchAll:async()=>[{postMessage:notice=>notices.push(notice.type)}]};
+  await navigate();assert.deepEqual(notices,['pipi-shell-update-ready']);
   assert.equal(await (await navigate()).text(),html(version2).body);
   await f.preload(urls(version2));f.offline(true);
   const updated=await navigate();
@@ -145,4 +150,13 @@ test('supported thumbnail queries remain private, have separate cache entries, w
 test('unsupported media queries never enter the private cache',async()=>{
   const f=fixture();await f.bind(alice);for(const suffix of ['?thumb=999','?thumb=320&other=1','?untrusted=128']){await f.request(media(211)+suffix);await f.request(media(211)+suffix);}
   assert.equal(f.hits.get(media(211)),6);assert.equal(f.buckets.has('pipi-media-'+alice),false);
+});
+
+test('notification click focuses the same-origin app or opens a cold chat link, including a worker without clients',async()=>{
+  const f=fixture(),events=[],id='a/b&c';
+  await f.notificationClick(id);
+  const app={url:origin+'/',focus:async()=>events.push('focus'),postMessage:message=>events.push(message.roleId)};
+  f.self.clients={matchAll:async()=>[{url:'https://elsewhere.invalid/',focused:true},app],openWindow:async url=>events.push(url)};
+  await f.notificationClick(id);assert.deepEqual(events,['focus',id]);
+  f.self.clients.matchAll=async()=>[];await f.notificationClick(id);assert.equal(new URLSearchParams(events[2].split('#')[1]).get('pipiOpenChat'),id);
 });

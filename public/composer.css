@@ -5,3 +5,5 @@
 .compose-input [data-compose-token]{user-select:all;-webkit-user-select:all;white-space:nowrap;cursor:default}
 .compose-input[aria-disabled="true"]{opacity:.65;cursor:default}
 .composer-extras{overflow:hidden}
+html[data-pipi-keyboard-compact="true"] body #view[data-route="chat"] .emoji-board,
+html[data-pipi-keyboard-compact="true"] body .view-stack-layer[data-route="chat"] .emoji-board{max-height:min(150px,calc(var(--app-height,100vh)*.32))}

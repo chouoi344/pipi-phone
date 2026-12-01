@@ -30,11 +30,20 @@ test('a fallback first page keeps its expected login and checks status again if 
   assert.equal(guarded['X-Pipi-For-Session'],'old-session');assert.equal(guarded['X-Pipi-Message-Coverage'],'pages');
   assert.equal(clears,1);assert.equal(restarts,1);
 });
-test('ordinary network errors and cancellation without a changed cache ticket remain visible',async()=>{
-  const aborted=Object.assign(Error('aborted'),{name:'AbortError'});let calls=0;
-  const scope=vm.createContext({authEpoch:1,connection:{response(){},failure(){}},csrf:'',state:null,window:{PipiLocalCache:{ticket:()=>1,takeStatus:()=>Promise.reject(aborted)},PipiNetwork:{request:()=>calls++}}});
-  vm.runInContext(product('api')+'globalThis.api=api;',scope);await assert.rejects(scope.api('/api/status',undefined,'GET',true),{name:'AbortError'});assert.equal(calls,0);
+test('a stalled or aborted early status retries once; caller cancellation and ordinary network failures remain visible',async()=>{
+  for(const code of ['NETWORK_TIMEOUT','AbortError']){
+    const early=Object.assign(Error('early status interrupted'),code==='AbortError'?{name:code}:{code});let calls=0;
+    const scope=vm.createContext({authEpoch:1,connection:{response(){},failure(){}},csrf:'',state:null,window:{PipiLocalCache:{ticket:()=>1,takeStatus:()=>Promise.reject(early)},PipiNetwork:{request:async()=>{calls++;return {ok:true,status:200,json:async()=>({authenticated:false})};}}}});
+    vm.runInContext(product('api')+'globalThis.api=api;',scope);assert.equal((await scope.api('/api/status',undefined,'GET',true)).authenticated,false);assert.equal(calls,1);
+  }
+  for(const canceled of [false,true]){
+    const controller=new AbortController();if(canceled)controller.abort();let calls=0;
+    const error=canceled?Object.assign(Error('canceled'),{name:'AbortError'}):new TypeError('Failed to fetch');
+    const scope=vm.createContext({authEpoch:1,connection:{response(){},failure(){}},csrf:'',state:null,window:{PipiLocalCache:{ticket:()=>1,takeStatus:()=>Promise.reject(error)},PipiNetwork:{request:()=>calls++}}});
+    vm.runInContext(product('api')+'globalThis.api=api;',scope);await assert.rejects(scope.api('/api/status',undefined,'GET',true,{signal:controller.signal}),canceled?{name:'AbortError'}:{code:'NETWORK_ERROR'});assert.equal(calls,0);
+  }
 });
+
 test('scroll readings use observer coordinates and preserve an unavailable deep anchor until it is restored',()=>{
   const list={dataset:{readingRole:'one',scrollReady:'true',pinned:'false'},scrollTop:120,readingHeight:400,readingRows:new Map([['near',{id:'near',top:20,bottom:90,scroll:100}]]),getBoundingClientRect(){throw Error('synchronous layout');}};
   const scope=vm.createContext({androidReadings:new Map(),deferredReadings:new Map(),chatHistoryWindows:new Map(),chatHistoryPageSize:120,roleById:()=>({name:'好友'}),roleName:role=>role.name});

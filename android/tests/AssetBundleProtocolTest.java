@@ -135,6 +135,21 @@ public final class AssetBundleProtocolTest {
         test("a protocol response slower than the old three-second budget remains accepted",()->{
             try(Peer peer=new Peer(manifest(OTHER,PROTOCOL))){peer.delayMs=3400;AssetBundle bundle=peer.bundle(HASH,new Preferences());bundle.verify();expected(bundle,"protocol-v1",false);check(bundle.allowsBusiness(),"slow compatible server rejected");}
         });
+        test("HTTP 408, 429 and server errors remain retryable with and without a cached account",()->{
+            try(Peer peer=new Peer(manifest(OTHER,PROTOCOL))){
+                for(String scope:new String[]{"",HASH})for(int status:new int[]{408,429,500,502,503,504}){
+                    AssetBundle bundle=new AssetBundle(context(HASH),new Preferences(),peer.origin,()->scope);
+                    peer.status=status;bundle.verify();expected(bundle,scope.isEmpty()?"offline":"offline-readonly",false);
+                    check(!bundle.allowsBusiness(),"transient HTTP "+status+" authorized business");
+                    check(bundle.beginNetworkRetry(),"HTTP "+status+" could not retry");
+                    peer.status=200;bundle.verify();expected(bundle,"protocol-v1",false);
+                }
+                for(int status:new int[]{400,401,403}){
+                    peer.status=status;AssetBundle bundle=peer.bundle(HASH,new Preferences());bundle.verify();expected(bundle,"unsupported",false);
+                    check(!bundle.beginNetworkRetry(),"HTTP "+status+" was treated as a transient failure");
+                }
+            }
+        });
         test("only transient offline states can reserve one checking retry",()->{
             try(Peer peer=new Peer(manifest(OTHER,PROTOCOL))){AssetBundle bundle=peer.bundle(HASH,new Preferences());peer.status=503;bundle.verify();check(bundle.beginNetworkRetry(),"transient failure not reserved");expected(bundle,"checking",false);check(!bundle.beginNetworkRetry()&&!bundle.beginReverification(),"checking request duplicated");peer.status=200;bundle.verify();expected(bundle,"protocol-v1",false);check(!bundle.beginNetworkRetry(),"healthy protocol retried");peer.response=manifest(HASH,PROTOCOL.replace("\"version\":1","\"version\":2"));bundle.verify();expected(bundle,"unsupported",false);check(!bundle.beginNetworkRetry(),"incompatible protocol retried");}
         });

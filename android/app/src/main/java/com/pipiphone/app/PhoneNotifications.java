@@ -27,7 +27,10 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
+import java.nio.charset.StandardCharsets;
+import android.util.Base64;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.List;
 
@@ -71,6 +74,43 @@ public final class PhoneNotifications {
 
     public static boolean isEnabled(Context context) {
         return prefs(context).getBoolean("enabled", false);
+    }
+
+    private static JSONObject decodeCursor(String encoded) throws JSONException {
+        return new JSONObject(new String(Base64.decode(encoded,Base64.URL_SAFE|Base64.NO_WRAP),StandardCharsets.UTF_8));
+    }
+
+    private static String mergeCursor(String previous,long at,JSONArray ids) throws JSONException {
+        LinkedHashSet<String> merged=new LinkedHashSet<>();
+        if(!previous.isEmpty()){
+            JSONObject old=decodeCursor(previous);long oldAt=old.getLong("at");
+            if(oldAt>at)return previous;
+            if(oldAt==at){JSONArray oldIds=old.getJSONArray("ids");for(int i=0;i<oldIds.length();i++)merged.add(oldIds.getString(i));}
+        }
+        for(int i=0;i<ids.length();i++)merged.add(ids.getString(i));
+        String value=new JSONObject().put("at",at).put("ids",new JSONArray(merged)).toString();
+        return Base64.encodeToString(value.getBytes(StandardCharsets.UTF_8),Base64.URL_SAFE|Base64.NO_WRAP|Base64.NO_PADDING);
+    }
+
+    static void updateCursor(Context context,String serverOrigin,long at,JSONArray ids) throws JSONException {
+        synchronized(STATE_LOCK){
+            SharedPreferences settings=prefs(context);
+            if(!isEnabled(context)||!serverOrigin.equals(origin(context))||!serverOrigin.equals(settings.getString("enabled_origin","")))return;
+            settings.edit().putString("cursor",mergeCursor(settings.getString("cursor",""),at,ids)).apply();
+        }
+    }
+
+    private static Map<String,JSONObject> latestMessages(JSONArray messages,JSONObject cursor) throws JSONException {
+        LinkedHashSet<String> seen=new LinkedHashSet<>();
+        if(cursor!=null){JSONArray ids=cursor.getJSONArray("ids");for(int i=0;i<ids.length();i++)seen.add(ids.getString(i));}
+        Map<String,JSONObject> latest=new HashMap<>();
+        for(int i=0;i<messages.length();i++){
+            JSONObject message=messages.getJSONObject(i);long at=message.getLong("createdAt");String id=message.getString("id");
+            if(cursor!=null&&(at<cursor.getLong("at")||at==cursor.getLong("at")&&seen.contains(id)))continue;
+            String roleId=message.getString("roleId");JSONObject prior=latest.get(roleId);
+            if(prior==null||prior.getLong("createdAt")<=at)latest.put(roleId,message);
+        }
+        return latest;
     }
 
     public static boolean preference(Context context) {
@@ -460,18 +500,9 @@ public final class PhoneNotifications {
                 role.getString("name"); role.getBoolean("muted"); role.getInt("unread");
                 conversations.put(role.getString("id"), role);
             }
-            Map<String, Long> incoming = new HashMap<>();
-            Map<String,JSONObject> latest=new HashMap<>();
-            for (int i = 0; i < messages.length(); i++) {
-                JSONObject message = messages.getJSONObject(i);
-                message.getString("id"); message.getLong("createdAt");
-                String roleId = message.getString("roleId");
-                Long previous = incoming.get(roleId);
-                incoming.put(roleId, Math.max(previous == null ? 0L : previous, message.getLong("expiresAt")));
-                JSONObject prior=latest.get(roleId);if(prior==null||prior.getLong("createdAt")<=message.getLong("createdAt"))latest.put(roleId,message);
-            }
+            Map<String,JSONObject> latest=latestMessages(messages,null);
             Map<String,Bitmap> avatars=new HashMap<>();
-            if(preview)for(String id:incoming.keySet()){
+            if(preview)for(String id:latest.keySet()){
                 JSONObject role=conversations.get(id);if(role==null||role.getBoolean("muted"))continue;
                 try{Bitmap avatar=PhoneNotificationAvatar.read(context,serverOrigin,sessionCookie,role.optString("avatar",""));if(avatar!=null)avatars.put(id,avatar);}
                 catch(IOException error){android.util.Log.w("PipiNotifications","本地通知头像暂不可用",error);}
@@ -479,6 +510,8 @@ public final class PhoneNotifications {
             synchronized (STATE_LOCK) {
             if (!stillRunning.isRunning() || !active(context, serverOrigin, generation)||!CompatNotificationBinding.cookieDigest(sessionCookie).equals(CompatNotificationBinding.cookieDigest(cookie(serverOrigin)))) return -1;
             if (foregroundFeedHealthy(serverOrigin)) return -1;
+            String currentCursor=prefs(context).getString("cursor","");
+            if(!currentCursor.equals(cursor))latest=latestMessages(messages,currentCursor.isEmpty()?null:decodeCursor(currentCursor));
             NotificationManager manager = context.getSystemService(NotificationManager.class);
             for (StatusBarNotification existing : manager.getActiveNotifications()) {
                 String tag = existing.getTag();
@@ -487,10 +520,9 @@ public final class PhoneNotifications {
                 if (visible || role == null || role.getBoolean("muted") || role.getInt("unread") == 0) manager.cancel(tag, existing.getId());
             }
             if (!visible) {
-                for (Map.Entry<String, Long> entry : incoming.entrySet()) {
+                for (Map.Entry<String, JSONObject> entry : latest.entrySet()) {
                     JSONObject role = conversations.get(entry.getKey());
-                    long remaining = entry.getValue() - System.currentTimeMillis();
-                    if (role == null || role.getBoolean("muted") || role.getInt("unread") == 0 || remaining <= 0) continue;
+                    if (role == null || role.getBoolean("muted") || role.getInt("unread") == 0) continue;
                     Notification publicVersion = builder(context, MESSAGE_CHANNEL)
                             .setSmallIcon(android.R.drawable.sym_action_chat).setContentTitle("小手机")
                             .setContentText("收到好友新消息").build();
@@ -500,16 +532,17 @@ public final class PhoneNotifications {
                             .setContentText("有 " + role.getInt("unread") + " 条未读消息")
                             .setNumber(role.getInt("unread")).setCategory(Notification.CATEGORY_MESSAGE)
                             .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(publicVersion)
-                            .setContentIntent(openApp(context, entry.getKey())).setAutoCancel(true);
-                    JSONObject message=latest.get(entry.getKey());Object value=message.opt("preview");
+                            .setContentIntent(openApp(context, entry.getKey())).setAutoCancel(true)
+                            .setWhen(entry.getValue().getLong("createdAt")).setShowWhen(true);
+                    JSONObject message=entry.getValue();Object value=message.opt("preview");
                     String text=preview&&value instanceof String&&((String)value).length()<=160?(String)value:null;
                     PhoneNotificationStyle.apply(notification,publicVersion,role.getString("name"),role.getInt("unread"),text,message.getLong("createdAt"),preview?avatars.get(entry.getKey()):null);
-                    if (Build.VERSION.SDK_INT >= 26) notification.setTimeoutAfter(remaining);
-                    else notification.setDefaults(Notification.DEFAULT_ALL).setPriority(Notification.PRIORITY_HIGH);
+                    if (Build.VERSION.SDK_INT < 26) notification.setDefaults(Notification.DEFAULT_ALL).setPriority(Notification.PRIORITY_HIGH);
                     manager.notify("chat:" + entry.getKey(), 1, notification.build());
                 }
             }
-            prefs(context).edit().putString("cursor", nextCursor).apply();
+            JSONObject next=decodeCursor(nextCursor);
+            prefs(context).edit().putString("cursor",mergeCursor(currentCursor,next.getLong("at"),next.getJSONArray("ids"))).apply();
             return revision;
             }
         }

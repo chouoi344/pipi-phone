@@ -25,3 +25,14 @@ test('viewport batches keyboard resize events, skips unchanged sizes and preserv
   viewport.scale=1;viewport.height=844;viewport.offsetTop=0;events['document:focusout']();frames.shift()();
   assert.deepEqual(writes.slice(-2),[['--app-height','844px'],['--viewport-top','0px']]);assert.equal(captures,5);assert.equal(restores,5);
 });
+
+test('Android follows native resizing and falls back only when the visual viewport alone shrinks',()=>{
+  const events={},viewport={height:844,offsetTop:0,scale:1,addEventListener(name,fn){events[name]=fn;}};
+  const styles={},dataset={pipiAndroid:'true',pipiImeResized:'true'};
+  const context={window:{visualViewport:viewport,addEventListener(){}},document:{documentElement:{dataset,style:{setProperty:(k,v)=>styles[k]=v}},addEventListener(){}},view:{querySelector:()=>null},innerHeight:844,requestAnimationFrame(){},captureChatLayout(){},restoreChatLayout(){}};
+  const start=source.indexOf('  const viewport=window.visualViewport;');
+  vm.runInNewContext(source.slice(start,source.indexOf('sizeViewport();',start)+15),context);
+  viewport.height=460;context.sizeViewport();assert.equal(dataset.pipiImeFallback,'true');assert.equal(styles['--app-height'],'460px');assert.equal(dataset.pipiKeyboardCompact,'true');
+  context.innerHeight=480;viewport.height=340;dataset.pipiKeyboardOpen='true';context.sizeViewport();assert.equal(dataset.pipiImeFallback,undefined);assert.equal(styles['--app-height'],'480px');
+  context.innerHeight=viewport.height=844;dataset.pipiKeyboardOpen='false';context.sizeViewport();assert.equal(dataset.pipiKeyboardCompact,undefined);assert.equal(dataset.pipiSoftKeyboard,undefined);
+});

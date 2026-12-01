@@ -2,29 +2,126 @@
 'use strict';
 // Foreground notices share the existing authenticated state feed in web and App.
 (() => {
+  const isNativeAndroid=/\bPipiPhoneAndroid\/1(?:\.|\b)/.test(navigator.userAgent);
+  const preferenceKey='pipi.web-notify.v1',lastNotificationKey='pipi.web-notify.last';
   let adapter, notification, noticeTimer, latestAt = 0, seeded = false;
-  const seen = new Set();
-  const incoming = message => message.status === 'sent' && (message.sender === 'assistant' || message.sender === 'system' && message.meta?.kind === 'pat' && message.meta.author === message.roleId);
-  function remember(state) { for (const message of state.messages) { latestAt = Math.max(latestAt, message.createdAt); if (incoming(message)) seen.add(message.id); } seeded = true; }
-  function dismiss() { notification?.remove(); notification = null; clearTimeout(noticeTimer); }
-  function clear() { dismiss(); seen.clear(); latestAt = 0; seeded = false; }
-  function rebase(state) { clear(); remember(state); }
-  function quiet(state, at = Date.now()) {
-    const settings = state.settings?.modules?.outreach;
-    if (!settings?.quietHoursEnabled) return false;
-    const values = [settings.quietStart, settings.quietEnd];
-    if (!values.every(value => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value))) return false;
-    const parts = new Intl.DateTimeFormat('en-GB', {timeZone:state.settings.timezone || 'UTC', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).formatToParts(at);
-    const minute = Number(parts.find(part => part.type === 'hour').value) * 60 + Number(parts.find(part => part.type === 'minute').value);
-    const [start, end] = values.map(value => Number(value.slice(0, 2)) * 60 + Number(value.slice(3)));
-    return start < end ? minute >= start && minute < end : start > end && (minute >= start || minute < end);
+  let webGeneration=0;
+  const seen = new Set(),backgroundCurrentMessages=new Map();
+  const backgrounded=()=>Boolean(document.hidden||(typeof document.hasFocus==='function'&&!document.hasFocus()));
+  function webPreferences(){
+    if(isNativeAndroid)return {enabled:false,preview:false,permission:'unavailable',supported:false,secure:false};
+    const supported=typeof window.Notification==='function',secure=window.isSecureContext===true;
+    let saved;
+    try{const value=localStorage.getItem(preferenceKey);saved=value?JSON.parse(value):null;}
+    catch(error){console.warn('网页通知偏好无法读取',error);}
+    return {enabled:saved===true||saved?.enabled===true,preview:saved?.preview===true,permission:supported?window.Notification.permission:'unavailable',supported,secure};
   }
+  function setWebEnabled(enabled){
+    if(isNativeAndroid)return Promise.resolve(webPreferences());
+    const current=webPreferences();
+    // Call while the settings click still owns the browser's permission gesture.
+    const permission=enabled&&current.supported&&current.secure&&current.permission==='default'?window.Notification.requestPermission():Promise.resolve(current.permission);
+    return Promise.resolve(permission).then(()=>{
+      if(enabled||current.enabled){localStorage.setItem(preferenceKey,JSON.stringify({enabled:enabled===true,preview:current.preview}));webGeneration++;}
+      return webPreferences();
+    });
+  }
+  function setWebPreview(enabled){
+    const current=webPreferences();if(!current.enabled)return current;
+    localStorage.setItem(preferenceKey,JSON.stringify({enabled:true,preview:enabled===true}));webGeneration++;return webPreferences();
+  }
+  function restoreWebTitle(){
+    if(isNativeAndroid)return;
+    webGeneration++;backgroundCurrentMessages.clear();document.title='屁屁机';
+  }
+  function messagePreview(message,role){
+    let copy=message.content;
+    if(message.sender==='system'&&message.meta?.kind==='pat'){
+      const prefix=[role.remark,role.name].filter(Boolean).flatMap(name=>['“'+name+'”',name]).find(name=>copy.startsWith(name+'拍了拍'));
+      if(prefix)copy=copy.slice(prefix.length);
+    }
+    return message.type==='text'?copy.slice(0,120):message.type==='image'&&message.meta?.stickerId?'[表情]':({voice:'[语音]',image:'[图片]',transfer:'[转账]',redpacket:'[红包]',forward:'[聊天记录]'})[message.type]||'收到新消息';
+  }
+  function claimWebNotification(id,release=false){
+    if(!globalThis.indexedDB?.open)return Promise.resolve(true);
+    return new Promise((resolve,reject)=>{
+      let database,transaction,done=false;
+      const finish=(error,claimed)=>{if(done)return;done=true;clearTimeout(timer);database?.close();if(error)reject(error);else resolve(claimed);};
+      const timer=setTimeout(()=>{transaction?.abort();finish(Error('网页通知去重存储超时'));},2000);
+      let request;
+      try{request=indexedDB.open('pipi-web-notifications',1);}catch(error){finish(error);return;}
+      request.onupgradeneeded=()=>request.result.createObjectStore('claims');
+      request.onerror=()=>finish(request.error);
+      request.onblocked=()=>finish(Error('网页通知去重存储暂时不可用'));
+      request.onsuccess=()=>{
+        database=request.result;if(done){database.close();return;}
+        transaction=database.transaction('claims','readwrite');
+        const store=transaction.objectStore('claims'),reading=store.get('recent');let claimed=false;
+        reading.onsuccess=()=>{
+          const recent=reading.result||[];
+          if(release)store.put(recent.filter(value=>value!==id),'recent');
+          else if(!recent.includes(id)){claimed=true;store.put([...recent,id].slice(-50),'recent');}
+        };
+        transaction.oncomplete=()=>finish(null,claimed);
+        transaction.onabort=transaction.onerror=()=>finish(transaction.error||Error('网页通知去重记录失败'));
+      };
+    });
+  }
+  function notifyWeb(message,role,state){
+    for(const [id,roleId]of backgroundCurrentMessages)if(state.roles.some(item=>item.id===roleId&&item.unread>0))backgroundCurrentMessages.delete(id);
+    const unread=state.roles.reduce((count,item)=>count+(item.deleted||item.muted||item.permissions?.blocked?0:Number(item.unread)||0),0);
+    document.title='【'+Math.max(1,unread+backgroundCurrentMessages.size)+'条新消息】屁屁机';
+    const preferences=webPreferences();
+    if(!preferences.enabled||!preferences.supported||!preferences.secure||preferences.permission!=='granted')return;
+    const generation=webGeneration;
+    const current=()=>{const value=webPreferences();return generation===webGeneration&&backgrounded()&&value.enabled&&value.supported&&value.secure&&value.permission==='granted'?value:null;};
+    const options=value=>({body:value.preview?messagePreview(message,role):'收到一条新消息',icon:'/icons/pipi-192.png',badge:'/icons/pipi-192.png',tag:'pipi-chat-'+role.id,renotify:true,data:{roleId:role.id}});
+    const deliver=async()=>{
+      let claimed=false,delivered=false,marked=false,previous;
+      try{
+        if(!current())return;
+        try{claimed=await claimWebNotification(message.id);if(!claimed)return;}
+        catch(error){console.warn('网页通知去重存储不可用，继续尝试桌面弹窗',error);}
+        if(!current())return;
+        try{
+          previous=localStorage.getItem(lastNotificationKey);
+          if(previous===message.id){delivered=true;return;}
+          localStorage.setItem(lastNotificationKey,message.id);marked=true;
+        }catch(error){console.warn('网页通知最后记录未能保存，继续尝试桌面弹窗',error);}
+        if(navigator.serviceWorker?.controller&&navigator.serviceWorker.ready){
+          try{
+            const registration=await navigator.serviceWorker.ready,value=current();
+            if(!value)return;
+            await registration.showNotification(role.remark||role.name,options(value));delivered=true;return;
+          }catch(error){console.warn('浏览器后台通知失败，尝试桌面弹窗',error);}
+        }
+        const value=current();if(!value)return;
+        const desktop=new window.Notification(role.remark||role.name,options(value));delivered=true;
+        desktop.onclick=()=>{window.focus();adapter.openChat(role.id);desktop.close();};
+      }finally{
+        if(!delivered){
+          try{if(marked&&localStorage.getItem(lastNotificationKey)===message.id){if(previous===null)localStorage.removeItem(lastNotificationKey);else localStorage.setItem(lastNotificationKey,previous);}}
+          catch(error){console.error('网页通知最后记录未能释放',error);}
+          if(claimed)await claimWebNotification(message.id,true).catch(error=>console.error('网页通知去重记录未能释放',error));
+        }
+      }
+    };
+    void deliver().catch(error=>console.error('网页消息弹窗发送失败',error));
+  }
+  const incoming = message => message.status === 'sent' && (message.sender === 'assistant' || message.sender === 'system' && message.meta?.kind === 'pat' && message.meta.author === message.roleId);
+  function publishNotificationCursor(state){
+    if(isNativeAndroid&&!backgrounded()&&adapter?.isSessionConfirmed?.()===true)window.PipiPageState?.updateNotificationCursor(latestAt,state.messages.filter(message=>message.createdAt===latestAt&&incoming(message)).map(message=>message.id).slice(-6));
+  }
+  function remember(state) { for (const message of state.messages) { latestAt = Math.max(latestAt, message.createdAt); if (incoming(message)) seen.add(message.id); } seeded = true;publishNotificationCursor(state); }
+  function dismiss() { notification?.remove(); notification = null; clearTimeout(noticeTimer); }
+  function clear() { dismiss(); seen.clear(); latestAt = 0; seeded = false; restoreWebTitle(); }
+  function rebase(state) { clear(); remember(state); }
   function observeState(previous, next, candidates = next.messages) {
     if (!previous) { rebase(next); return; }
     if (!seeded) remember(previous);
     const after = latestAt;
     const roles = new Map(next.roles.map(role => [role.id, role]));
-    const silent = document.hidden || quiet(next), showing = notification && roles.get(notification.dataset.roleId);
+    const silent = backgrounded(), showing = notification && roles.get(notification.dataset.roleId);
     if (notification && (silent || !showing || !(showing.unread > 0) || showing.muted || showing.deleted || showing.permissions?.blocked || adapter.visibleChat(showing.id))) dismiss();
     let message;
     for (const candidate of candidates) {
@@ -32,22 +129,23 @@
       if (!incoming(candidate) || seen.has(candidate.id)) continue;
       seen.add(candidate.id);
       const role = roles.get(candidate.roleId);
-      if (candidate.createdAt < after || !role || !(role.unread > 0) || role.muted || role.deleted || role.permissions?.blocked || adapter.visibleChat(candidate.roleId)) continue;
+      if (candidate.createdAt < after || !role || role.muted || role.deleted || role.permissions?.blocked) continue;
+      if(silent){
+        if(isNativeAndroid||!(role.unread>0||!document.hidden&&adapter.visibleChat(candidate.roleId)))continue;
+        if(!(role.unread>0))backgroundCurrentMessages.set(candidate.id,candidate.roleId);
+      }else if(!(role.unread>0)||adapter.visibleChat(candidate.roleId))continue;
       message = candidate;
     }
-    if (!message || silent) return;
+    publishNotificationCursor(next);
+    if (!message) return;
     const role = roles.get(message.roleId);
+    if(silent){notifyWeb(message,role,next);return;}
     if (notification?.isConnected && notification.classList.contains('android-notice-dragging')) return;
     notification?.remove(); clearTimeout(noticeTimer);
     const button = document.createElement('button'); button.type = 'button'; button.className = 'android-chat-notice'; button.dataset.roleId = role.id;
     const title = document.createElement('strong'), preview = document.createElement('span'), body = document.createElement('span'), portrait = document.createElement('span'), time = document.createElement('small');
     title.textContent = role.remark || role.name;
-    let copy = message.content;
-    if(message.sender==='system'&&message.meta?.kind==='pat'){
-      const prefix=[role.remark,role.name].filter(Boolean).flatMap(name=>['“'+name+'”',name]).find(name=>copy.startsWith(name+'拍了拍'));
-      if(prefix)copy=copy.slice(prefix.length);
-    }
-    preview.textContent = message.type === 'text' ? copy.slice(0, 120) : message.type === 'image' && message.meta?.stickerId ? '[表情]' : ({voice:'[语音]', image:'[图片]', transfer:'[转账]', redpacket:'[红包]', forward:'[聊天记录]'})[message.type] || '收到新消息';
+    preview.textContent = messagePreview(message,role);
     portrait.className='android-notice-avatar';portrait.setAttribute('aria-hidden','true');
     if(window.Pipi?.avatar){
       portrait.innerHTML=window.Pipi.avatar(role,40,true);
@@ -96,8 +194,10 @@
     noticeTimer = setTimeout(dismissButton, 5000);
   }
   function navigated() { if (notification && adapter.visibleChat(notification.dataset.roleId)) dismiss(); }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) dismiss(); });
-  window.PipiChatNotice = Object.freeze({observeState, navigated, clear, rebase, dismiss, connect(value) { adapter = value; }});
+  document.addEventListener('visibilitychange', () => { if (backgrounded()) dismiss();else restoreWebTitle(); });
+  window.addEventListener('blur',dismiss);
+  window.addEventListener('focus',()=>{if(!backgrounded())restoreWebTitle();});
+  window.PipiChatNotice = Object.freeze({observeState, navigated, clear, rebase, dismiss, webPreferences, setWebEnabled, setWebPreview, connect(value) { adapter = value; }});
 })();
 (() => {
   const native = /\bPipiPhoneAndroid\/1(?:\.|\b)/.test(navigator.userAgent);
@@ -171,7 +271,7 @@
   function forgetDeviceCache({preserveCache=false}={}) {
     const previousScope = scope;
     generation++; clearTimeout(saveTimer); if(idleSave){if(window.cancelIdleCallback)window.cancelIdleCallback(idleSave);else clearTimeout(idleSave);idleSave=0;} endGesture(); window.PipiChatNotice.clear();
-    window.PipiViewStack?.active()?.reset(); pickedPhoto = null; saved = null; scope = ''; restored = false; pendingChat = '';
+    window.PipiViewStack?.active()?.reset(); pickedPhoto = null; saved = null; scope = ''; restored = false; pendingChat = '';notificationCursor=null;lastCursorSent='';
     if(!preserveCache){
       localStorage.removeItem(storageKey);nativeCommand({action:'clear',...(previousScope?{scope:previousScope}:{})});
       const operation=window.PipiLocalCache?.clear(previousScope || undefined);
@@ -182,7 +282,20 @@
     return clearing;
   }
   let sessionPort=null, sessionReady=false, sessionFallback=0, sessionSequence=0, sessionGeneration=0;
+  let notificationCursor=null,lastCursorSent='',notificationCursorSupported=false;
   const pendingSessionEvents=new Map();
+  function updateNotificationCursor(at,ids){
+    if(!native||adapter?.isSessionConfirmed?.()!==true||!scope||!window.__pipiSessionEvents)return;
+    notificationCursor={scope,at,ids};flushNotificationCursor();
+  }
+  function flushNotificationCursor(force=false){
+    if(!notificationCursor||notificationCursor.scope!==scope||adapter?.isSessionConfirmed?.()!==true||!sessionPort||!sessionReady||!notificationCursorSupported)return;
+    const signature=JSON.stringify(notificationCursor);if(!force&&signature===lastCursorSent)return;
+    const command={action:'notification-cursor',...notificationCursor,ids:notificationCursor.ids.slice(-6),requestId:'s'+(++sessionSequence)};
+    let value=JSON.stringify(command);
+    while(new TextEncoder().encode(value).length>512&&command.ids.length){command.ids.shift();value=JSON.stringify(command);}
+    sessionPort.postMessage(value);lastCursorSent=signature;
+  }
   function sessionAccepted(value) { return value==='ok'||value==='queued'; }
   function settleSessionEvent(id,result) {
     if(!sessionAccepted(result))return;
@@ -209,19 +322,21 @@
     window.PipiNativeHost?.disconnectAndroidSession();
     if(sessionPort)sessionPort.close();
     const port=sessionPort=event.ports[0],readyId='s'+(++sessionSequence),generation=sessionGeneration;
-    sessionReady=false;
+    sessionReady=false;notificationCursorSupported=false;lastCursorSent='';
     port.onmessage=reply=>{
       if(sessionPort!==port||generation!==sessionGeneration)return;
       let receipt;try{receipt=JSON.parse(reply.data);}catch(error){console.error('本机会话回执格式错误',error);return;}
+      if(receipt?.event==='notification-cursor-ready'){flushNotificationCursor(true);return;}
       if(receipt?.event||String(receipt?.requestId||'').startsWith('n')){window.PipiNativeHost?.receiveAndroidEvent(receipt);return;}
       if(receipt.requestId===readyId&&sessionAccepted(receipt.result)){
         if(sessionReady)return;
-        sessionReady=true;
+        sessionReady=true;notificationCursorSupported=receipt.notificationCursor===true;
         window.PipiNativeHost?.connectAndroidSession(command=>{if(sessionPort!==port||!sessionReady)return false;port.postMessage(JSON.stringify(command));return true;});
         for(const pending of [...pendingSessionEvents.values()])port.postMessage(pending.value);
+        flushNotificationCursor(true);
       }else settleSessionEvent(receipt.requestId,receipt.result);
     };
-    port.onmessageerror=()=>{if(sessionPort!==port)return;port.close();sessionPort=null;sessionReady=false;window.PipiNativeHost?.disconnectAndroidSession();scheduleSessionFallback(token);};
+    port.onmessageerror=()=>{if(sessionPort!==port)return;port.close();sessionPort=null;sessionReady=false;notificationCursorSupported=false;window.PipiNativeHost?.disconnectAndroidSession();scheduleSessionFallback(token);};
     port.start?.();
     port.postMessage(JSON.stringify({action:'ready',requestId:readyId}));
     scheduleSessionFallback(token);
@@ -233,7 +348,7 @@
     const value=JSON.stringify(command);
     if(command.action==='clear'){
       window.PipiNativeHost?.disconnectAndroidSession();
-      sessionGeneration++;sessionReady=false;clearTimeout(sessionFallback);sessionFallback=0;pendingSessionEvents.clear();
+      sessionGeneration++;sessionReady=false;notificationCursorSupported=false;clearTimeout(sessionFallback);sessionFallback=0;pendingSessionEvents.clear();
       if(sessionPort){sessionPort.close();sessionPort=null;}
     }else if(window.__pipiSessionEvents){
       const id='s'+(++sessionSequence),pending={id,value:JSON.stringify({...command,requestId:id})};
@@ -375,7 +490,7 @@
   document.addEventListener('visibilitychange', () => { setFeedHealthy(feedHealthy); if (document.hidden) { void flush(); endGesture(); } });
   window.addEventListener('pagehide', () => { setFeedHealthy(false); void flush(); });
   window.addEventListener('pipi-cache-saved', event => { if(scope&&event.detail?.scope===scope)nativeCommand({action:'snapshot',scope}); });
-  const pageState = Object.freeze({back, checkpoint, flush, verifyNativeProtocol:()=>nativeCommand({action:'verify'}), clearPending:()=>Promise.all([clearing,window.PipiLocalCache?.whenCleared?.()]).then(()=>true), schedule:scheduleCheckpoint, uiSaved:()=>uiSaved, hydrate, setFeedHealthy, updateReadings, pickerTarget, receivePickedPhoto, openChat, forgetDeviceCache, clearSession, beginSession, restore, leaving, ready, navigated, observeState:window.PipiChatNotice.observeState, showOffline, connect(value) { adapter = value; window.PipiChatNotice.connect(value); }});
+  const pageState = Object.freeze({back, checkpoint, flush, updateNotificationCursor, verifyNativeProtocol:()=>nativeCommand({action:'verify'}), clearPending:()=>Promise.all([clearing,window.PipiLocalCache?.whenCleared?.()]).then(()=>true), schedule:scheduleCheckpoint, uiSaved:()=>uiSaved, hydrate, setFeedHealthy, updateReadings, pickerTarget, receivePickedPhoto, openChat, forgetDeviceCache, clearSession, beginSession, restore, leaving, ready, navigated, observeState:window.PipiChatNotice.observeState, showOffline, connect(value) { adapter = value; window.PipiChatNotice.connect(value); }});
   window.PipiPageState = pageState;
   if(native)window.PipiAndroidPage = pageState;
 })();

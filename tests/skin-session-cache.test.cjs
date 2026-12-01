@@ -28,7 +28,7 @@ test('a cleared login cannot inherit the previous login activation through a lat
  const f=open('classic');f.skins.configure({waterdropActivated:true});await f.skins.select('waterdrop');f.skins.configure(null);assert.equal(f.root.dataset.skin,'classic');assert.equal(f.skins.checkpoint(),null);f.skins.configure({waterdropActivated:false});await f.skins.restoreCached({id:'waterdrop',waterdropActivated:true});await f.skins.select('waterdrop');assert.equal(f.root.dataset.skin,'classic');assert.equal(f.skins.appearance.waterdropActivated,false);assert.equal(f.skins.checkpoint().waterdropActivated,false);
 });
 test('the actual online bind path restores only a fresh checkpoint of its verified scope before configuring the skin',async()=>{
- const app=fs.readFileSync(require.resolve('../public/app.js'),'utf8'),begin=app.indexOf('      const ui=await bindSessionCache(status.appSessionScope,ticket);'),end=app.indexOf("      const result=await api('/api/state');",begin);assert.ok(begin>=0&&end>begin);
+ const app=fs.readFileSync(require.resolve('../public/app.js'),'utf8'),begin=app.indexOf('      const ui=await bindSessionCache(status.appSessionScope,ticket);'),end=app.indexOf("      try{result=await api('/api/state');",begin);assert.ok(begin>=0&&end>begin);
  for(const mode of ['fresh-classic','fresh-waterdrop','expired','different-scope','revoked','new-selection','stale']){
   const id=mode==='fresh-waterdrop'||mode==='revoked'?'waterdrop':'classic',scope='a'.repeat(64),f=open(id==='classic'?'waterdrop':'classic'),calls=[];
   if(mode==='new-selection')await f.skins.select('classic');

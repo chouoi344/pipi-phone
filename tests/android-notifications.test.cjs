@@ -49,27 +49,27 @@ test('invalid notification cursors fail at the request boundary',()=>{
   }
 });
 
-test('global quiet hours use the configured timezone and crossing midnight; blocked friends stay silent',()=>{
+test('arrivals remain eligible in global quiet hours across timezones; blocked friends stay silent',()=>{
   const value=state(),at=Date.parse('2026-11-22T15:30:00Z');
   value.settings.timezone='Asia/Shanghai';
   value.settings.modules.outreach.quietHoursEnabled=true;
   const first=N.view(value,null,at-1);add(value,'night',at);
-  assert.deepEqual(N.view(value,first.cursor,at).messages,[]);
-  assert.equal(N.view(value,first.cursor,at).conversations[0].muted,true);
+  assert.deepEqual(N.view(value,first.cursor,at).messages.map(m=>m.id),['night']);
+  assert.equal(N.view(value,first.cursor,at).conversations[0].muted,false);
   value.settings.timezone='UTC';
   assert.equal(N.view(value,first.cursor,at).messages.length,1);
   value.roles[0].permissions.blocked=true;
   assert.deepEqual(N.view(value,first.cursor,at).messages,[]);
 });
 
-test('未设置时默认凌晨一点至七点勿扰，恢复后表情显示为表情',()=>{
+test('默认免打扰时段内外，已到达的表情均正常提醒',()=>{
   const value=state();delete value.settings.modules.outreach;value.settings.timezone='UTC';
-  for(const [time,muted] of [['01:00',true],['06:59',true],['07:00',false]]){
+  for(const time of ['01:00','06:59','07:00']){
     const at=Date.parse('2026-11-29T'+time+':00Z'),baseline=N.view(value,null,at-1);
     add(value,time,at,{type:'image',meta:{stickerId:'s'}});
     const result=N.view(value,baseline.cursor,at,{preview:true});
-    assert.equal(result.conversations[0].muted,muted);
-    assert.deepEqual(result.messages.map(m=>m.preview),muted?[]:['[表情]']);
+    assert.equal(result.conversations[0].muted,false);
+    assert.deepEqual(result.messages.map(m=>m.preview),['[表情]']);
   }
 });
 test('notification HTTP endpoint authenticates each check, returns metadata only and never mutates the stored state',async t=>{

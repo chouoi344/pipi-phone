@@ -14,14 +14,29 @@ test('native offline scope blocks a different or missing saved identity before b
  }
 });
 
-function bridgeFixture(){
- const calls=[],toasts=[],steps=['battery','autostart','background'].map((id,index)=>({id,title:(index+1)+'. 实际设置',detail:'系统路径说明'})),settings={ok:true,brand:'小米 / HyperOS',batteryExempt:false,previewEnabled:false,steps};let failure=false;
- const input={checked:false},buttons=steps.map(step=>({dataset:{keepaliveStep:step.id}})),window={PipiAndroidPage:{},__pipiKeepalive:true,prompt(message,raw){calls.push({message,command:JSON.parse(raw)});if(failure)return JSON.stringify({ok:false,error:'真实偏好写入失败'});const command=JSON.parse(raw);if(command.action==='preview')settings.previewEnabled=command.enabled;if(command.action==='open')return JSON.stringify({ok:true,opened:true,route:'系统设置'});return JSON.stringify(settings);}};
+function bridgeFixture(extra={}){
+ const calls=[],toasts=[],steps=['battery','autostart','background'].map((id,index)=>({id,title:(index+1)+'. 实际设置',detail:'系统路径说明'})),settings={ok:true,brand:'小米 / HyperOS',batteryExempt:false,previewEnabled:false,steps,...extra};let failure=false;
+ const input={checked:false},buttons=[...steps.map(step=>({dataset:{keepaliveStep:step.id}})),...(typeof settings.channelReady==='boolean'&&typeof settings.notificationChannelSupported==='boolean'?[{dataset:{keepaliveStep:'notification_channel'}}]:[])],window={PipiAndroidPage:{},__pipiKeepalive:true,prompt(message,raw){calls.push({message,command:JSON.parse(raw)});if(failure)return JSON.stringify({ok:false,error:'真实偏好写入失败'});const command=JSON.parse(raw);if(command.action==='preview')settings.previewEnabled=command.enabled;if(command.action==='open')return JSON.stringify({ok:true,opened:true,route:'系统设置'});return JSON.stringify(settings);}};
  const scope=vm.createContext({window,document:{querySelector:()=>({content:'test-document-token'})},view:{querySelector:selector=>selector==='[data-keepalive-preview]'?input:null,querySelectorAll:()=>buttons},JSON,Boolean,Array,Error,esc:value=>String(value).replaceAll('<','&lt;'),header:title=>'<h2>'+title+'</h2>',refresh(){},toast:message=>toasts.push(message)});linkAppDependencies(scope);vm.runInContext("const keepaliveAvailable=()=>Boolean(window.PipiAndroidPage&&window.__pipiKeepalive===true);"+['keepaliveCommand','renderAndroidKeepalive','bindAndroidKeepalive'].map(part).join('\n'),scope);return {scope,window,input,buttons,calls,toasts,settings,fail:()=>failure=true};
 }
 test('keepalive UI uses only the declared native bridge, keeps previews off by default and writes the actual native preference',()=>{
  const f=bridgeFixture(),html=f.scope.renderAndroidKeepalive();assert.equal((html.match(/class="keepalive-step"/g)||[]).length,3);assert.match(html,/android-keepalive-card/);assert.doesNotMatch(html,/data-keepalive-preview checked/);f.scope.bindAndroidKeepalive();f.input.checked=true;f.input.onchange();assert.equal(f.settings.previewEnabled,true);assert.equal(f.input.checked,true);f.buttons[0].onclick();assert.equal(f.calls.at(-1).command.step,'battery');assert.match(f.toasts.at(-1),/已打开系统设置/);assert.ok(f.calls.every(call=>call.message==='pipi-keepalive:test-document-token'));f.fail();f.input.checked=false;f.input.onchange();assert.equal(f.input.checked,true);assert.equal(f.settings.previewEnabled,true);assert.match(f.toasts.at(-1),/写入失败/);
 });
+test('the independent notification channel card preserves three original steps and opens the declared channel command',()=>{
+ for(const ready of [false,true]){
+  const f=bridgeFixture({channelReady:ready,notificationChannelSupported:true}),html=f.scope.renderAndroidKeepalive();
+  assert.equal((html.match(/class="keepalive-step"/g)||[]).length,3);assert.equal(f.settings.steps.length,3);assert.match(html,/data-keepalive-channel/);assert.match(html,/4. 开启顶部横幅与锁屏弹窗/);assert.match(html,ready?/已允许提醒.*检查设置/:/请打开通知.*去设置/);
+  f.scope.bindAndroidKeepalive();f.buttons.find(button=>button.dataset.keepaliveStep==='notification_channel').onclick();assert.equal(f.calls.at(-1).command.step,'notification_channel');assert.equal(f.calls.at(-1).message,'pipi-keepalive:test-document-token');
+ }
+ const legacy=bridgeFixture();assert.doesNotMatch(legacy.scope.renderAndroidKeepalive(),/data-keepalive-channel|notification_channel/);
+ const oldAndroid=bridgeFixture({channelReady:false,notificationChannelSupported:false});assert.match(oldAndroid.scope.renderAndroidKeepalive(),/当前系统使用应用通知设置/);
+});
+test('optional channel flags accept older native payloads and reject invalid values at the bridge boundary',()=>{
+ for(const key of ['channelReady','notificationChannelSupported']){
+  const f=bridgeFixture({[key]:'false'});assert.match(f.scope.renderAndroidKeepalive(),/App通知设置返回不完整/);assert.equal(f.calls.length,1);assert.equal(f.settings.previewEnabled,false);
+ }
+});
+
 test('older APKs and normal browsers do not open an unknown native prompt',()=>{const f=bridgeFixture();f.window.__pipiKeepalive=false;assert.match(f.scope.renderAndroidKeepalive(),/更新App/);assert.equal(f.calls.length,0);});
 
 test('cached drafts retain only editor content and the latest 50 reading positions',()=>{

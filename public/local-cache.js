@@ -111,7 +111,11 @@
         try{request=indexedDB.open('pipi-cache-'+scope,dbVersion);}catch{failOpen();return;}
         request.onblocked=failOpen;
         request.onupgradeneeded=event=>{if(expired){request.transaction.abort();return;}const db=request.result;if(!db.objectStoreNames.contains('meta'))db.createObjectStore('meta');if(event.oldVersion===0)request.transaction.objectStore('meta').put([],'ui');const messages=db.objectStoreNames.contains('messages')?request.transaction.objectStore('messages'):db.createObjectStore('messages',{keyPath:'id'});for(const name of ['roleId','byRole'])if(!messages.indexNames.contains(name))messages.createIndex(name,'roleId');if(!db.objectStoreNames.contains('drafts'))db.createObjectStore('drafts');};
-        request.onerror=failOpen;request.onsuccess=()=>{clearTimer(timer);const db=request.result;if(expired){db.close();return;}db.onversionchange=()=>{db.close();connections.delete(scope);};resolve(db);};
+        request.onerror=()=>{
+          if(request.error?.name!=='UnknownError'){failOpen();return;}
+          clearTimer(timer);reject(request.error);
+        };
+        request.onsuccess=()=>{clearTimer(timer);const db=request.result;if(expired){db.close();return;}db.onversionchange=()=>{db.close();connections.delete(scope);};resolve(db);};
       }).catch(error=>{connections.delete(scope);throw error;}));
       return connections.get(scope);
     }
@@ -354,11 +358,12 @@
     const cache=globalThis.PipiLocalCache,controller=new AbortController(),stamp=cache.ticket();let consumed=false;
     const cancel=()=>{if(stamp!==cache.ticket())controller.abort();};
     const assertTicket=()=>{if(stamp!==cache.ticket())throw Object.assign(Error('登录状态已变化'),{stale:true});};
-    const timer=setTimeout(()=>controller.abort(),15000),statusStartedAt=performance.now();
+    let statusTimedOut=false;
+    const timer=setTimeout(()=>{statusTimedOut=true;controller.abort();},20000),statusStartedAt=performance.now();
     const status=fetch('/api/status',{credentials:'same-origin',cache:'no-store',signal:controller.signal}).then(async response=>{
       const body=await response.text();
       return {ok:response.ok,status:response.status,headers:response.headers,json:async()=>{assertTicket();return JSON.parse(body);}};
-    }).catch(error=>{assertTicket();throw error;}).finally(()=>{clearTimeout(timer);globalThis.removeEventListener('pipi-cache-cleared',cancel);});
+    }).catch(error=>{assertTicket();if(statusTimedOut)throw Object.assign(Error('网络超时，请重试'),{code:'NETWORK_TIMEOUT'});throw error;}).finally(()=>{clearTimeout(timer);globalThis.removeEventListener('pipi-cache-cleared',cancel);});
     status.catch(()=>{});
     cache.startedAt=startedAt;cache.statusStartedAt=statusStartedAt;globalThis.addEventListener('pipi-cache-cleared',cancel);
     const nativeScope=/\bPipiPhoneAndroid\/1(?:\.|\b)/.test(navigator.userAgent)?globalThis.document?.querySelector?.('meta[name="pipi-offline-scope"]')?.content:undefined;

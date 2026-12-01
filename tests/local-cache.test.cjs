@@ -8,11 +8,11 @@ test('the early status deadline covers its response body even when IndexedDB is 
   let expire,cleared=false,started;
   const reading=new Promise(resolve=>{started=resolve;});
   const context={performance,AbortController,console,navigator:{userAgent:'Chrome'},localStorage:{getItem:()=>null,length:0},
-    addEventListener(){},removeEventListener(){},setTimeout:fn=>{expire=fn;return 1;},clearTimeout:()=>{cleared=true;},
+    addEventListener(){},removeEventListener(){},setTimeout:(fn,ms)=>{assert.equal(ms,20000);expire=fn;return 1;},clearTimeout:()=>{cleared=true;},
     fetch:async(url,{signal})=>({ok:true,status:200,text:()=>new Promise((_,reject)=>{started();signal.addEventListener('abort',()=>reject(signal.reason),{once:true});})})};
   require('node:vm').runInNewContext(source,context);
   const status=context.PipiLocalCache.takeStatus();assert.ok(status);
-  await reading;assert.equal(cleared,false);expire();await assert.rejects(status,{name:'AbortError'});assert.equal(cleared,true);
+  await reading;assert.equal(cleared,false);expire();await assert.rejects(status,{code:'NETWORK_TIMEOUT'});assert.equal(cleared,true);
 });
 test('a fresh browser reuses the first authenticated sync only for its original session and cache ticket',async()=>{
   const source=require('node:fs').readFileSync(require.resolve('../public/local-cache.js'),'utf8');

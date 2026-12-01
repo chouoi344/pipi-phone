@@ -107,6 +107,7 @@ jobs:
           const net = require('node:net');
           const {appendFileSync} = require('node:fs');
           const connect = net.Socket.prototype.connect;
+          const pinnedFixtures = new Set(['pinned-test.invalid','multi-ip.invalid','stale-socket.invalid']);
           const isLoopback = host => ['127.0.0.1','localhost','::1','::ffff:127.0.0.1'].includes(host);
           net.Socket.prototype.connect = function (...args) {
             let options = args[0];
@@ -114,7 +115,7 @@ jobs:
             if (typeof options === 'number') options = {port:options, host:typeof args[1] === 'string' ? args[1] : 'localhost'};
             if (options && typeof options === 'object' && options.port != null) {
               const host = String(options.host || options.hostname || 'localhost').toLowerCase().replace(/^\[|\]$/g,'');
-              if (host === 'pinned-test.invalid' && typeof options.lookup === 'function') {
+              if (pinnedFixtures.has(host) && typeof options.lookup === 'function') {
                 // The pinned-address test supplies a fake lookup that connects to its local HTTP fixture.
                 const lookup = options.lookup;
                 options.lookup = function (hostname, settings, callback) {

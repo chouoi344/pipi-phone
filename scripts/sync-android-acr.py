@@ -145,6 +145,10 @@ def main():
         print("No official Android APK attached; nothing to sync")
         return
     fixed = "android-image-" + str(record["versionCode"])
+    raw_rollback = os.environ.get("ANDROID_ROLLBACK_FROM_VERSION_CODE", "")
+    if raw_rollback and not re.fullmatch(r"[1-9][0-9]{0,9}", raw_rollback):
+        raise ValueError("Expected the currently advertised Android version code for rollback")
+    rollback_from = int(raw_rollback) if raw_rollback else None
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
         public, writer = folder / "public.json", folder / "writer.json"
@@ -159,6 +163,10 @@ def main():
             raise ValueError("Refusing to replace a published APK versionCode")
         if fixed in tags and manifest_record(read(fixed)) != record:
             raise ValueError("Fixed domestic APK differs from GitHub")
+        if rollback_from is not None:
+            if (not record["versionCode"] < rollback_from <= 2147483647 or fixed not in tags
+                    or latest is None or (latest != record and latest["versionCode"] != rollback_from)):
+                raise ValueError("Rollback requires the expected current APK and an older verified fixed APK")
         user, password = os.environ.pop("ACR_USERNAME"), os.environ.pop("ACR_PASSWORD")
         if not (user and password):
             raise ValueError("Set ACR_USERNAME and ACR_PASSWORD in GitHub Actions secrets")
@@ -179,11 +187,15 @@ def main():
         received = folder / "received"
         acr["copy"](immutable, "oci:" + str(received) + ":apk", public)
         verify_download(received, manifest, record)
-        if latest is None or latest["versionCode"] < record["versionCode"]:
+        promote = latest is None or latest["versionCode"] < record["versionCode"]
+        rolling_back = rollback_from is not None and latest["versionCode"] == rollback_from
+        if promote or rolling_back:
             acr["copy"](immutable, "docker://" + MIRROR + ":" + LATEST, writer)
             if acr["inspect"](MIRROR + ":" + LATEST, public) != raw:
                 raise ValueError("Public Android channel readback failed")
         print(f"Verified public APK {record['name']}: {record['size']} bytes, SHA-256 {record['sha256']}")
+        if rollback_from is not None:
+            print(f"Android latest has been verified at {record['versionName']} (code {record['versionCode']})")
 
 
 if __name__ == "__main__":

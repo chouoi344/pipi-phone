@@ -85,5 +85,39 @@ class AndroidPublication(unittest.TestCase):
             sync.main()
 
 
+    def test_explicit_rollback_rewrites_only_the_latest_pointer(self):
+        layout, manifest = self.layout("rollback")
+        raw = sync.acr["json_bytes"](manifest)
+        current = dict(manifest, annotations={sync.ANNOTATION: json.dumps(dict(self.record, versionCode=18))})
+        latest = sync.acr["json_bytes"](current)
+        writes = []
+
+        def inspect(ref, _auth):
+            return latest if ref.endswith(sync.LATEST) else raw
+
+        def copy(source, destination, auth):
+            nonlocal latest
+            self.assertEqual(source, "docker://" + sync.MIRROR + "@" + sync.acr["sha256"](raw))
+            if auth.name == "public.json":
+                shutil.copytree(layout, destination.removeprefix("oci:").removesuffix(":apk"))
+            else:
+                self.assertEqual(destination, "docker://" + sync.MIRROR + ":" + sync.LATEST)
+                writes.append(destination)
+                latest = raw
+
+        with (patch.dict(os.environ, {"RELEASE_TAG": "android-v0.1.15", "ACR_USERNAME": "user", "ACR_PASSWORD": "pass"}),
+              patch.object(sync, "github", return_value=("android-v0.1.15", self.record)),
+              patch.dict(sync.acr, {"inspect": inspect, "copy": copy,
+                                    "registry": lambda *a, **kw: b'{"Tags":["android-image-latest","android-image-17"]}'})):
+            os.environ["ANDROID_ROLLBACK_FROM_VERSION_CODE"] = "19"
+            with self.assertRaisesRegex(ValueError, "expected current APK"):
+                sync.main()
+            self.assertEqual(writes, [])
+            os.environ["ANDROID_ROLLBACK_FROM_VERSION_CODE"] = "18"
+            sync.main()
+            self.assertEqual(len(writes), 1)
+            self.assertEqual(latest, raw)
+
+
 if __name__ == "__main__":
     unittest.main()

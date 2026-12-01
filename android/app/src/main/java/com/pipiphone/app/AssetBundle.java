@@ -75,13 +75,18 @@ final class AssetBundle {
         return true;
     }
 
+    synchronized boolean beginNetworkRetry() {
+        if(!"offline".equals(compatibilityState) && !"offline-readonly".equals(compatibilityState))return false;
+        compatibilityState="checking";return true;
+    }
+
     /** Only the native HTTP result can grant the readonly legacy permission. */
     String verify() {
         compatibilityState = "checking";
         HttpURLConnection connection = null;
         try {
             connection = origin.open("/api/android-shell-manifest");
-            connection.setConnectTimeout(2000); connection.setReadTimeout(3000);
+            connection.setConnectTimeout(8000); connection.setReadTimeout(8000);
             connection.setRequestProperty("Accept", "application/json");
             int status = connection.getResponseCode();
             if (status == 404 || status == 405) {

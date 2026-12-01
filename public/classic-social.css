@@ -1,267 +1,269 @@
 /* Classic WeChat. The wide layout frames the app; touch screens keep their full usable area. */
-body.wechat-classic, .wechat-classic .phone-shell {
-  --ink:#191a1d; --muted:#646b74; --line:#e7e7e7; --bg:#ededed; --green:#07c160; --green-dark:#078544; --unread-badge-bg:#d93630;
-  --icon-primary:var(--ink); --icon-secondary:#4c4c4c; --icon-muted:#b2b2b2; --icon-inverse:#fff; --icon-active:var(--green-dark);
-  font-family:var(--ui-font); font-synthesis:weight style; -webkit-font-smoothing:antialiased;
+body,
+.phone-shell{--ink:var(--ink-primary);--muted:var(--ink-tertiary);--line:var(--border-hairline);--bg:var(--bg-canvas);--green:var(--accent);--green-dark:var(--accent-dark);--unread-badge-bg:#d93630;--icon-primary:var(--ink);--icon-secondary:#4c4c4c;--icon-muted:#b2b2b2;--icon-inverse:#fff;--icon-active:var(--green-dark);font-family:var(--ui-font);font-synthesis:weight style;-webkit-font-smoothing:antialiased}
+body{background:var(--bg);color:var(--ink)}
+.phone-shell{width:100%;max-width:100%;outline:0;height:var(--app-height,100vh)}
+@media (min-width:650px){
+body{background:#e9eef5;align-items:center}
+.phone-shell.phone-desktop-preview{max-width:376px;height:min(768px,calc(var(--app-height,100vh) - 28px));border:8px solid #fff;border-radius:48px;box-shadow:0 24px 60px #0f192a30,0 2px 10px #0f192a14}
 }
-body.wechat-classic {background:var(--bg); color:var(--ink);}
-.wechat-classic .phone-shell {width:100%; max-width:100%; outline:0; height:var(--app-height,100dvh);}
-@media (min-width:650px) {
-  body.wechat-classic {background:#e9eef5; align-items:center;}
-  .wechat-classic .phone-shell.phone-desktop-preview {max-width:376px; height:min(768px,calc(var(--app-height,100dvh) - 28px)); border:8px solid #fff; border-radius:48px; box-shadow:0 24px 60px #0f192a30,0 2px 10px #0f192a14;}
-}
-.wechat-classic :is(#view,.navigation-snapshot) > .topbar:not(.moments-topbar) {
-  min-height:44px; height:auto; padding:4px 12px; background:var(--bg); border-bottom:1px solid #0000000c;
-}
-.wechat-classic :is(#view,.navigation-snapshot) > .topbar h2 {font-size:17px; line-height:1.412; font-weight:600; letter-spacing:0;}
-.wechat-classic :is(#view,.navigation-snapshot) > .topbar .back-btn {padding-left:0;}
-.wechat-classic :is(#view,.navigation-snapshot) > .topbar .nav-text {font-size:15px;}
-.wechat-classic :is(#view,.navigation-snapshot) > .bottom-tabs {
-  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); align-items:center; flex:none;
-  position:relative; z-index:2; height:auto; min-height:calc(56px + var(--safe-bottom));
-  margin:0; padding:5px 5px calc(5px + var(--safe-bottom)); border:0; border-top:.5px solid #dcdcdc; background:#f7f7f7;
-}
-.wechat-classic :is(#view,.navigation-snapshot) > .bottom-tabs .tab {display:grid; grid-template-columns:auto auto; justify-content:center; align-content:center; min-height:44px; gap:2px 0; color:var(--icon-primary);}
-.wechat-classic :is(#view,.navigation-snapshot) > .bottom-tabs .tab > .icon {grid-column:1; grid-row:1; justify-self:center;}
-.wechat-classic :is(#view,.navigation-snapshot) > .bottom-tabs .tab.active {color:var(--icon-active);}
-.wechat-classic :is(#view,.navigation-snapshot) > .bottom-tabs .tab-label {grid-column:1/-1; grid-row:2; justify-self:center; font-size:10.5px; font-weight:500; white-space:nowrap; line-height:1.35;}
-.wechat-classic :is(#view,.navigation-snapshot) > .search-bar {padding:3px 12px 8px; background:var(--bg);}
-.wechat-classic :is(#view,.navigation-snapshot) .search-input-wrap {border:0; border-radius:7px; box-shadow:none; background:#fff;}
-.wechat-classic :is(#view,.navigation-snapshot) > .search-bar .search-input-wrap {min-height:44px; height:auto; padding:6px 10px;}
-.wechat-classic :is(#view,.navigation-snapshot) > .search-bar .search-input-wrap input {height:auto; min-height:32px; font-size:14px; line-height:1.5;}
-.wechat-classic :is(#view,.navigation-snapshot) > .search-bar .search-input-wrap input::placeholder {color:var(--muted); opacity:1;}
-.wechat-classic :is(#view,.navigation-snapshot) > .search-bar .search-input-wrap > span:last-child {font-size:13px; color:var(--muted);}
-.wechat-classic :is(#view,.navigation-snapshot) .section {box-shadow:none; border-radius:0;}
-.wechat-classic :is(#view,.navigation-snapshot) .cell {min-height:52px; font-size:15px; line-height:1.47;}
-.wechat-classic :is(#view,.navigation-snapshot) .cell-title {font-size:15px; line-height:1.47; font-weight:400; color:var(--ink);}
-.wechat-classic :is(#view,.navigation-snapshot) .cell-value {font-size:13px; line-height:1.54; color:var(--ink); max-width:48%;}
-.wechat-classic :is(#view,.navigation-snapshot) .cell-desc {font-size:12px; line-height:1.5; color:var(--muted);}
-.wechat-classic :is(#view,.navigation-snapshot) .cell .chevron,.wechat-classic :is(#view,.navigation-snapshot) .me-content .profile-card > .chevron {width:14px; height:14px; margin-left:0; color:var(--icon-muted);}
-.wechat-classic :is(#view,.navigation-snapshot) .section-title,
-.wechat-classic :is(#view,.navigation-snapshot) .page-note {font-size:12px; line-height:1.58; color:var(--muted);}
-.wechat-classic :is(#view,.navigation-snapshot) .cell-value.classic-empty-value {color:#9298a1;}
-.wechat-classic :is(#view,.navigation-snapshot) .centered-cell {font-size:15px; font-weight:500;}
-.wechat-classic :is(#view,.navigation-snapshot) .centered-cell.danger {color:#ed514d;}
-.wechat-classic :is(#view,.navigation-snapshot) .native-switch {width:42px; min-width:42px; height:26px; border:0; background:#dcdedf; box-shadow:none;}
-.wechat-classic :is(#view,.navigation-snapshot) .native-switch::after {width:22px; height:22px; top:2px; left:2px; box-shadow:0 1px 2px #0002;}
-.wechat-classic :is(#view,.navigation-snapshot) .native-switch.on {background:var(--green);}
-.wechat-classic :is(#view,.navigation-snapshot) .native-switch.on::after {transform:translateX(16px);}
+#view > .topbar:not(.moments-topbar),
+.view-stack-layer > .topbar:not(.moments-topbar){min-height:44px;height:auto;padding:4px 12px;background:var(--bg);border-bottom:1px solid #0000000c}
+#view > .topbar h2,
+.view-stack-layer > .topbar h2{font-size:17px;line-height:1.412;font-weight:600;letter-spacing:0}
+#view > .topbar .back-btn,
+.view-stack-layer > .topbar .back-btn{padding-left:0}
+#view > .topbar .nav-text,
+.view-stack-layer > .topbar .nav-text{font-size:15px}
+#view > .bottom-tabs,
+.view-stack-layer > .bottom-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;flex:none;position:relative;z-index:2;height:auto;min-height:calc(56px + var(--safe-bottom));margin:0;padding:5px 5px calc(5px + var(--safe-bottom));border:0;border-top:.5px solid #dcdcdc;background:#f7f7f7}
+#view > .bottom-tabs .tab,
+.view-stack-layer > .bottom-tabs .tab{display:grid;grid-template-columns:auto auto;justify-content:center;align-content:center;min-height:44px;color:var(--icon-primary)}
+#view > .bottom-tabs .tab{grid-gap:2px 0}
+.view-stack-layer > .bottom-tabs .tab{grid-gap:2px 0}
+#view > .bottom-tabs .tab > .icon,
+.view-stack-layer > .bottom-tabs .tab > .icon{grid-column:1;grid-row:1;justify-self:center}
+#view > .bottom-tabs .tab.active,
+.view-stack-layer > .bottom-tabs .tab.active{color:var(--icon-active)}
+#view > .bottom-tabs .tab-label,
+.view-stack-layer > .bottom-tabs .tab-label{grid-column:1/-1;grid-row:2;justify-self:center;font-size:10.5px;font-weight:500;white-space:nowrap;line-height:1.35}
+#view > .search-bar,
+.view-stack-layer > .search-bar{padding:3px 12px 8px;background:var(--bg)}
+#view .search-input-wrap,
+.view-stack-layer .search-input-wrap{border:0;border-radius:7px;box-shadow:none;background:#fff}
+#view > .search-bar .search-input-wrap,
+.view-stack-layer > .search-bar .search-input-wrap{min-height:44px;height:auto;padding:6px 10px}
+#view > .search-bar .search-input-wrap input,
+.view-stack-layer > .search-bar .search-input-wrap input{height:auto;min-height:32px;font-size:14px;line-height:1.5}
+#view > .search-bar .search-input-wrap input::placeholder,
+.view-stack-layer > .search-bar .search-input-wrap input::placeholder{color:var(--muted);opacity:1}
+#view > .search-bar .search-input-wrap > span:last-child,
+.view-stack-layer > .search-bar .search-input-wrap > span:last-child{font-size:13px;color:var(--muted)}
+#view .section,
+.view-stack-layer .section{box-shadow:none;border-radius:0}
+#view .cell,
+.view-stack-layer .cell{min-height:52px;font-size:15px;line-height:1.47}
+#view .cell-title,
+.view-stack-layer .cell-title{font-size:15px;line-height:1.47;font-weight:400;color:var(--ink)}
+#view .cell-value,
+.view-stack-layer .cell-value{font-size:13px;line-height:1.54;color:var(--ink);max-width:48%}
+#view .cell-desc,
+.view-stack-layer .cell-desc{font-size:12px;line-height:1.5;color:var(--muted)}
+#view .cell .chevron,
+.view-stack-layer .cell .chevron,
+#view .me-content .profile-card > .chevron,
+.view-stack-layer .me-content .profile-card > .chevron{width:14px;height:14px;margin-left:0;color:var(--icon-muted)}
+#view .section-title,
+.view-stack-layer .section-title,
+#view .page-note,
+.view-stack-layer .page-note{font-size:12px;line-height:1.58;color:var(--muted)}
+#view .cell-value.classic-empty-value,
+.view-stack-layer .cell-value.classic-empty-value{color:#9298a1}
+#view .centered-cell,
+.view-stack-layer .centered-cell{font-size:15px;font-weight:500}
+#view .centered-cell.danger,
+.view-stack-layer .centered-cell.danger{color:#ed514d}
+#view[data-route=chats] > .topbar,
+#view[data-route=contacts] > .topbar,
+#view[data-route=discover] > .topbar,
+.view-stack-layer[data-route=chats] > .topbar,
+.view-stack-layer[data-route=contacts] > .topbar,
+.view-stack-layer[data-route=discover] > .topbar{border:0}
+.classic-chat-filters{display:flex;align-items:center;justify-content:center;flex:none;padding:0 6px 2px;background:var(--bg)}
+.classic-chat-filters>:not([hidden])~:not([hidden]){margin-left:0}
+.classic-chat-filters button{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:1 1 auto;max-width:112px;padding:8px 2px;min-width:44px;min-height:44px;border:0;color:#5a616c;background:none;font-size:14px;line-height:1.43;font-weight:500;transition:color .16s ease}
+.classic-chat-filters button[aria-pressed=true]{color:var(--green-dark);font-weight:600}
+.classic-chat-filters button[aria-pressed=true]::after{content:"";position:absolute;left:50%;bottom:2px;width:24px;height:2.5px;transform:translateX(-50%);border-radius:999px;background:var(--green)}
+.classic-chat-filters .filter-label{display:inline-flex;align-items:center;justify-content:center;flex-wrap:wrap;max-width:100%;line-height:1.4;white-space:nowrap}
+.classic-chat-filters .filter-badge{position:relative;top:-.3em;margin-left:2px;min-width:16px;min-height:16px;padding:0 4.5px;border-radius:999px;background:var(--unread-badge-bg);color:#fff;font-size:10px;font-weight:600;line-height:1.5;text-align:center;box-shadow:0 1px 3px rgba(217,54,48,.28);pointer-events:none}
+.classic-chat-filters .filter-badge[hidden]{display:none}
+.classic-filter-empty{padding:36px 16px;text-align:center;font-size:13px;color:var(--muted)}
+#view .conversation,
+.view-stack-layer .conversation{height:auto;min-height:68px;padding:10px 16px;align-items:center;background:var(--bg-surface)}
+#view .conversation>:not([hidden])~:not([hidden]){margin-left:12px}
+.view-stack-layer .conversation>:not([hidden])~:not([hidden]){margin-left:12px}
+#view .conversation .avatar,
+.view-stack-layer .conversation .avatar{width:48px;height:48px;border-radius:var(--radius-avatar-md)}
+#view .conversation-avatar,
+.view-stack-layer .conversation-avatar{margin:0}
+#view .conversation-copy,
+.view-stack-layer .conversation-copy{align-self:center;padding:0}
+#view .conversation-copy>:not([hidden])~:not([hidden]){margin-top:2px}
+.view-stack-layer .conversation-copy>:not([hidden])~:not([hidden]){margin-top:2px}
+#view .conversation-line,
+.view-stack-layer .conversation-line{align-items:center}
+#view .conversation-name,
+.view-stack-layer .conversation-name{font-size:16px;line-height:1.42;font-weight:500;color:var(--ink-primary)}
+#view .conversation-time,
+.view-stack-layer .conversation-time{font-size:11.5px;line-height:1.35;margin:0;color:#b2b2b2}
+#view .conversation-preview,
+.view-stack-layer .conversation-preview{font-size:13.5px;line-height:1.45;height:auto;color:#888}
+#view .conversation::after,
+.view-stack-layer .conversation::after{left:74px;right:0;background:var(--border-hairline)}
+#view .unread-badge,
+.view-stack-layer .unread-badge{top:-4px;right:-5px;min-width:16px;min-height:16px;height:auto;padding:0 4px;border:1px solid #fff;border-radius:999px;font-size:10px;line-height:1.4;white-space:nowrap;background:var(--unread-badge-bg)}
+#view > .bottom-tabs .tab-dot,
+.view-stack-layer > .bottom-tabs .tab-dot{position:relative;grid-column:2;grid-row:1;align-self:start;top:-2px;margin-left:-3px;padding:0 3px;height:auto;min-height:18px;line-height:1.2;border-radius:999px;white-space:nowrap;background:var(--unread-badge-bg)}
+#view .conversation-wrap[hidden],
+.view-stack-layer .conversation-wrap[hidden]{display:none}
+.contacts .cell{padding-left:16px;padding-right:24px}
+.contacts .cell>:not([hidden])~:not([hidden]){margin-left:12px}
+.contacts-index{padding:4px 16px;font-size:12px;color:#747b86}
+.contacts-count,
+.new-friend-status{font-size:12px;color:var(--muted)}
+.contacts .avatar,
+.new-friend-row .avatar{border-radius:5px}
+#view > .contact-index-rail,
+.view-stack-layer > .contact-index-rail{align-self:center;width:44px;height:auto;right:0;padding:0;overflow-y:auto}
+.contact-index-rail button{width:100%;height:auto;min-height:24px;flex:0 0 auto;font-size:11px;font-weight:600}
+body #view .contacts.contacts-has-index .cell,
+body .view-stack-layer .contacts.contacts-has-index .cell{padding-right:44px}
+#view[data-route=role] .role-hero,
+.view-stack-layer[data-route=role] .role-hero{min-height:132px;padding:21px 20px 24px;margin-bottom:10px;align-items:flex-start;background:#fff}
+#view[data-route=role] .role-hero>:not([hidden])~:not([hidden]){margin-left:16px}
+.view-stack-layer[data-route=role] .role-hero>:not([hidden])~:not([hidden]){margin-left:16px}
+#view[data-route=role] .role-hero > .avatar,
+.view-stack-layer[data-route=role] .role-hero > .avatar{width:64px;height:64px;border-radius:5px}
+#view .role-hero h3,
+.view-stack-layer .role-hero h3,
+#view .me-content .profile-card h3,
+.view-stack-layer .me-content .profile-card h3{margin:0 0 5px;color:#18191b;font-size:19px;line-height:1.42;font-weight:600}
+#view .role-hero p,
+.view-stack-layer .role-hero p,
+#view .me-content .profile-card p,
+.view-stack-layer .me-content .profile-card p{margin:0;color:var(--muted);font-size:12px;line-height:1.67}
+#view .role-hero .classic-friend-bio,
+.view-stack-layer .role-hero .classic-friend-bio{margin-top:6px;color:#6e737d;white-space:pre-wrap;overflow-wrap:anywhere}
+#view[data-route=role] > .page-content,
+#view[data-route=friend-profile] > .page-content,
+#view[data-route=contact-settings] > .page-content,
+#view[data-route=contact-more] > .page-content,
+#view[data-route=chat-info] > .page-content,
+.view-stack-layer[data-route=role] > .page-content,
+.view-stack-layer[data-route=friend-profile] > .page-content,
+.view-stack-layer[data-route=contact-settings] > .page-content,
+.view-stack-layer[data-route=contact-more] > .page-content,
+.view-stack-layer[data-route=chat-info] > .page-content{padding:0 0 24px}
+#view[data-route=role] .section,
+#view[data-route=contact-settings] .section,
+#view[data-route=friend-profile] .section,
+#view[data-route=chat-info] .section,
+.view-stack-layer[data-route=role] .section,
+.view-stack-layer[data-route=contact-settings] .section,
+.view-stack-layer[data-route=friend-profile] .section,
+.view-stack-layer[data-route=chat-info] .section{margin:0 0 10px;background:#fff}
+#view .plain-cell,
+.view-stack-layer .plain-cell{padding:14px 16px}
+#view .plain-cell>:not([hidden])~:not([hidden]){margin-left:10px}
+.view-stack-layer .plain-cell>:not([hidden])~:not([hidden]){margin-left:10px}
+#view .chat-members,
+.view-stack-layer .chat-members{padding:20px 16px;margin:0 0 10px;background:#fff}
+#view .chat-members{grid-gap:24px}
+.view-stack-layer .chat-members{grid-gap:24px}
+.chat-members .avatar,
+.chat-members .member-add{border-radius:5px}
+.chat-members button > span:last-child{font-size:12px;color:var(--muted)}
+.info-line p{font-size:14px;line-height:1.57}
+#view .contact-more-info .classic-empty-value,
+.view-stack-layer .contact-more-info .classic-empty-value{color:#9298a1}
+.me-content .profile-card .avatar{border-radius:5px}
+.global-search-results h3,
+.chat-search-filters h3,
+.chat-search-caption{font-size:13px;font-weight:500;color:#777f89}
+.search-result b{font-size:15px;font-weight:500}
+.search-result p{font-size:13px;line-height:1.46}
+.moments-profile > strong{font-size:19px;line-height:1.37}
+.moment-card{padding:15px 16px 16px}
+.moment-card>:not([hidden])~:not([hidden]){margin-left:12px}
+.moment-author{font-size:15.5px;line-height:1.42;font-weight:600}
+.moment-content{font-size:15px;line-height:1.48}
+.moment-compose-text{font-size:15px;line-height:1.48}
+.favorite-card{border-color:var(--line);box-shadow:none}
+.favorite-content{font-size:15px;line-height:1.48}
+.favorites-search label{border-radius:7px}
+.favorite-source,
+.farm-owner small{color:var(--muted);font-size:12px}
+.farm-owner strong{font-size:17px;font-weight:600}
+.farm-info{padding:20px 16px 16px;color:var(--muted);font-size:12px}
+.farm-info b{font-size:24px;font-weight:500;font-variant-numeric:tabular-nums}
+.farm-plot{border-radius:8px;background:#f8f9f8;border-color:#e6e8e6}
+.farm-plot.is-ready{background:#eef8ef;border-color:#aedab8}
+.farm-friend strong,
+.farm-seed-options strong{font-size:15px;font-weight:500}
+.ledger-summary{background:#f7f7f7;padding:20px 16px}
+.ledger-total{font-weight:600;font-size:30px;line-height:1.4}
+.ledger-day,
+.ledger-filter > span{font-size:12px;color:var(--muted)}
+.ledger-category-icon{border-radius:6px}
+.ledger-entry-amount{font-size:16px;font-weight:600}
+.status-current h3,
+.status-picker-header h2{font-size:19px;font-weight:600}
+.status-tile > span:last-child{font-size:13px}
+.status-description{font-size:15px;line-height:1.48}
+.feature-empty,
+.empty > p{font-size:13px;line-height:1.55}
+.empty h3{font-size:17px;font-weight:600}
+.auth-content h1{font-size:23px;line-height:1.4}
+.auth-content .auth-subtitle{font-size:13px;line-height:1.54;color:#777e87}
+#overlay .modal-sheet:not(.page-editor):not(.confirm-dialog){border-radius:22px 22px 0 0}
+#overlay .page-editor:not(.confirm-dialog) .modal-header{height:auto;min-height:52px;padding:0 12px;grid-template-columns:minmax(max-content,1fr) minmax(0,auto) minmax(max-content,1fr);background:#f5f6f7;border-bottom:.5px solid #e2e4e8}
+#overlay .page-editor:not(.confirm-dialog) .modal-header>:not([hidden])~:not([hidden]){margin-left:4px}
+#overlay .page-editor:not(.confirm-dialog) .modal-close{font-size:14.5px;font-weight:400;color:#555d68;justify-self:start;white-space:nowrap}
+#overlay .modal-header h3{white-space:normal;overflow-wrap:break-word;font-size:16.5px;line-height:1.45;font-weight:600;color:#191a1d;letter-spacing:0}
+#overlay .page-editor .avatar-picker{padding:16px 0 18px}
+#overlay .page-editor .avatar-picker>:not([hidden])~:not([hidden]){margin-top:10px}
+#overlay .page-editor .avatar-picker #pick-avatar{position:relative;border-radius:16px;overflow:visible;padding:0;background:transparent}
+#overlay .page-editor .avatar-picker #pick-avatar > .avatar{width:78px;height:78px;border-radius:16px;border:2px solid #fff;box-shadow:0 4px 14px rgba(15,25,40,.10);background:linear-gradient(155deg,#edf0f4,#dde3eb)}
+#overlay .page-editor .avatar-picker #pick-avatar::after{content:"";position:absolute;top:auto;left:auto;right:-4px;bottom:-4px;width:26px;height:26px;border-radius:50%;border:2.5px solid #fff;background-color:var(--green);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z'/%3E%3Ccircle cx='12' cy='13' r='4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:center;background-size:13px 13px;box-shadow:0 2px 6px rgba(7,193,96,.30)}
+#overlay .page-editor .avatar-picker small{font-size:12.5px;color:#656e7a;font-weight:500}
+#overlay .page-editor .avatar-picker #remove-avatar{font-size:12.5px;color:#c83b36;padding:4px 10px;border-radius:999px}
+#overlay .page-editor .form-field{padding:8px 0;border-bottom:0}
+#overlay .page-editor .form-field>:not([hidden])~:not([hidden]){margin-top:7px}
+#overlay .page-editor .form-field > .field-label{font-size:13.5px;font-weight:600;color:#2b3038;line-height:1.48;padding-left:2px}
+#overlay .page-editor .switch-row,
+#overlay .page-editor .form-field.check-row{display:flex;flex-direction:row;align-items:center;justify-content:space-between;margin:4px 0 10px;padding:13px 14px;border-radius:11px;background:#f5f6f8;border:0}
+#overlay .page-editor .switch-row>:not([hidden])~:not([hidden]){margin-top:0;margin-left:12px}
+#overlay .page-editor .form-field.check-row>:not([hidden])~:not([hidden]){margin-top:0;margin-left:12px}
+#overlay .page-editor .switch-row > .field-label,
+#overlay .page-editor .form-field.check-row > .field-label{margin:0;padding-left:0;flex:1;min-width:0}
+#overlay .page-editor .switch-row > input:focus{outline:2px solid var(--green-dark);outline-offset:3px}
+#overlay .page-editor .switch-row > input:focus:not(:focus-visible){outline:none}
+#overlay .page-editor .form-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+#overlay .page-editor .form-field textarea,
+#overlay .page-editor .form-field select{min-height:44px;padding:10px 13px;border:1px solid #e2e6ec;border-radius:10px;background:#f5f6f8;color:#191a1d;font-size:15.5px;line-height:1.42;caret-color:var(--green);transition:background-color .16s ease, border-color .16s ease, box-shadow .16s ease}
+#overlay .page-editor .form-field textarea{min-height:92px;padding:11px 13px;line-height:1.55}
+#overlay .page-editor .form-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+#overlay .page-editor .form-field textarea:focus,
+#overlay .page-editor .form-field select:focus{background:#fff;border-color:var(--green);box-shadow:0 0 0 3px rgba(7,193,96,.12)}
+#overlay .form-field input::placeholder,
+#overlay .form-field textarea::placeholder{color:#67707c;font-size:14.5px;font-weight:400;opacity:1}
+#overlay .page-editor .form-field .field-help{font-size:12px;color:#656e7a;line-height:1.5;padding-left:2px}
+#overlay .rp-pat-preview{display:inline-flex;align-items:center;margin:2px 0 12px;padding:6px 12px;border-radius:999px;background:#eff5f1;color:#485b50;font-size:12.5px;line-height:1.45}
+#overlay .role-cover-picker #pick-role-cover{height:124px;border-radius:12px;border:1.5px dashed #cbd2dc;background:#f7f8fa;color:#606975;font-size:13.5px;font-weight:500;transition:border-color .15s ease, background-color .15s ease}
+#overlay .role-cover-picker #pick-role-cover:active{border-color:var(--green);background:#f0f9f4}
+#overlay .contact-remark-editor .field-label{font-size:13px;color:#545c67}
+#overlay.has-contact-remark,
+#overlay.has-chat-background{pointer-events:auto;background:#10182052}
+#overlay > .contact-remark-editor,
+#overlay > .chat-background-editor{height:auto;max-height:86%;min-height:0;padding:0 0 var(--safe-bottom);border-radius:22px 22px 0 0;background:#ededed;box-shadow:0 -8px 30px #192b3414;animation:slide-up .18s ease-out}
+#overlay .contact-remark-editor .modal-header,
+#overlay .chat-background-editor .modal-header{height:auto;min-height:56px;background:#ededed}
+#overlay .contact-remark-editor .modal-form,
+#overlay .chat-background-editor .modal-form{height:auto;max-height:100%}
+#overlay .contact-remark-editor .modal-body,
+#overlay .chat-background-editor .modal-body{padding:4px 16px 16px;background:#ededed}
+#overlay .contact-remark-editor .form-field{margin-top:8px;padding:0;border:0}
+#overlay .contact-remark-editor .field-label{padding:2px 0}
+#overlay .contact-remark-editor input,
+#overlay .contact-remark-editor textarea{background:#fff;border:1px solid #e4e7ec;border-radius:10px;padding:11px 13px;min-height:44px}
+#overlay .chat-background-preview{width:min(176px,46vw);height:auto;max-height:42vh;margin:0 auto 14px;border:1px solid #d7dbdc;border-radius:14px;font-size:13px}
+#overlay .chat-background-editor .block-btn{background:#fff;color:var(--ink);border:0;border-radius:10px;font-size:15px}
+#overlay .sheet-actions button{font-size:15px}
+#overlay .alert-dialog{border-radius:16px}
+#overlay .alert-dialog h3{font-size:17px;line-height:1.412}
+#overlay .alert-dialog p{font-size:14px;line-height:1.5}
 
-/* Conversation index. Centered filter strip with single-source spacing and WCAG badges. */
-.wechat-classic :is(#view,.navigation-snapshot):is([data-route=chats],[data-route=contacts],[data-route=discover]) > .topbar {border:0;}
-.wechat-classic .classic-chat-filters {
-  display:flex; align-items:center; justify-content:center; flex:none; gap:0;
-  padding:0 6px 2px; background:var(--bg);
-}
-.wechat-classic .classic-chat-filters button {
-  position:relative; display:inline-flex; align-items:center; justify-content:center;
-  flex:1 1 auto; max-width:112px; padding:8px 2px; min-width:44px; min-height:44px;
-  border:0; color:#5a616c; background:none; font-size:14px; line-height:1.43; font-weight:500;
-  transition:color .16s ease;
-}
-.wechat-classic .classic-chat-filters button[aria-pressed=true] {color:var(--green-dark); font-weight:600;}
-.wechat-classic .classic-chat-filters button[aria-pressed=true]::after {
-  content:""; position:absolute; left:50%; bottom:2px; width:24px; height:2.5px;
-  transform:translateX(-50%); border-radius:999px; background:var(--green);
-}
-.wechat-classic .classic-chat-filters .filter-label {
-  display:inline-flex; align-items:center; justify-content:center; flex-wrap:wrap; max-width:100%; line-height:1.4; white-space:nowrap;
-}
-.wechat-classic .classic-chat-filters .filter-badge {
-  position:relative; top:-.3em; margin-left:2px; min-width:16px; min-height:16px;
-  padding:0 4.5px; border-radius:999px; background:var(--unread-badge-bg); color:#fff;
-  font-size:10px; font-weight:600; line-height:1.5; text-align:center;
-  box-shadow:0 1px 3px rgba(217,54,48,.28); pointer-events:none;
-}
-.wechat-classic .classic-chat-filters .filter-badge[hidden] {display:none;}
-.wechat-classic .classic-filter-empty {padding:36px 16px; text-align:center; font-size:13px; color:var(--muted);}
-.wechat-classic :is(#view,.navigation-snapshot) .conversation {height:auto; min-height:64px; padding:10px 16px; align-items:center; gap:12px; background:#fff;}
-.wechat-classic :is(#view,.navigation-snapshot) .conversation .avatar {width:44px; height:44px; border-radius:5px;}
-.wechat-classic :is(#view,.navigation-snapshot) .conversation-avatar {margin:0;}
-.wechat-classic :is(#view,.navigation-snapshot) .conversation-copy {align-self:center; padding:0; gap:2px;}
-.wechat-classic :is(#view,.navigation-snapshot) .conversation-line {align-items:center;}
-.wechat-classic :is(#view,.navigation-snapshot) .conversation-name {font-size:15.5px; line-height:1.42; font-weight:500; color:#1b1d1f;}
-.wechat-classic :is(#view,.navigation-snapshot) .conversation-time {font-size:11.5px; line-height:1.56; margin:0; color:var(--muted);}
-.wechat-classic :is(#view,.navigation-snapshot) .conversation-preview {font-size:13px; line-height:1.45; height:auto; color:var(--muted);}
-.wechat-classic :is(#view,.navigation-snapshot) .conversation::after {left:72px; right:0; background:#e7e7e7;}
-.wechat-classic :is(#view,.navigation-snapshot) .unread-badge {top:-4px; right:-5px; min-width:16px; min-height:16px; height:auto; padding:0 4px; border:1px solid #fff; border-radius:999px; font-size:10px; line-height:1.4; white-space:nowrap; background:var(--unread-badge-bg);}
-.wechat-classic :is(#view,.navigation-snapshot) > .bottom-tabs .tab-dot {position:relative; grid-column:2; grid-row:1; align-self:start; top:-2px; margin-left:-3px; padding:0 3px; height:auto; min-height:18px; line-height:1.2; border-radius:999px; white-space:nowrap; background:var(--unread-badge-bg);}
-.wechat-classic :is(#view,.navigation-snapshot) .conversation-wrap[hidden] {display:none;}
-.wechat-classic .contacts .cell {gap:12px; padding-inline:16px 24px;}
-.wechat-classic .contacts-index {padding:4px 16px; font-size:12px; color:#747b86;}
-.wechat-classic .contacts-count, .wechat-classic .new-friend-status {font-size:12px; color:var(--muted);}
-.wechat-classic .contacts .avatar, .wechat-classic .new-friend-row .avatar {border-radius:5px;}
-.wechat-classic :is(#view,.navigation-snapshot) > .contact-index-rail {
-  align-self:center; width:44px; height:auto; right:0; padding:0; overflow-y:auto;
-}
-.wechat-classic .contact-index-rail button {width:100%; height:auto; min-height:24px; flex:0 0 auto; font-size:11px; font-weight:600;}
-body.wechat-classic :is(#view,.navigation-snapshot) .contacts.contacts-has-index .cell {padding-right:44px;}
+html[data-skin="classic"] .waterdrop-dock-slider{display:none}
+.chat-background-preview{height:min(293.333px,76.667vw)}
 
-/* Contact, chat information and personal profile. */
-.wechat-classic :is(#view,.navigation-snapshot)[data-route=role] .role-hero {
-  min-height:132px; padding:21px 20px 24px; margin-bottom:10px; gap:16px; align-items:flex-start; background:#fff;
-}
-.wechat-classic :is(#view,.navigation-snapshot)[data-route=role] .role-hero > .avatar {width:64px; height:64px; border-radius:5px;}
-.wechat-classic :is(#view,.navigation-snapshot) .role-hero h3, .wechat-classic :is(#view,.navigation-snapshot) .me-content .profile-card h3 {
-  margin:0 0 5px; color:#18191b; font-size:19px; line-height:1.42; font-weight:600;
-}
-.wechat-classic :is(#view,.navigation-snapshot) .role-hero p, .wechat-classic :is(#view,.navigation-snapshot) .me-content .profile-card p {margin:0; color:var(--muted); font-size:12px; line-height:1.67;}
-.wechat-classic :is(#view,.navigation-snapshot) .role-hero .classic-friend-bio {margin-top:6px; color:#6e737d; white-space:pre-wrap; overflow-wrap:anywhere;}
-.wechat-classic :is(#view,.navigation-snapshot):is([data-route=role],[data-route=friend-profile],[data-route=contact-settings],[data-route=contact-more],[data-route=chat-info]) > .page-content {padding:0 0 24px;}
-.wechat-classic :is(#view,.navigation-snapshot):is([data-route=role],[data-route=contact-settings],[data-route=friend-profile],[data-route=chat-info]) .section {margin:0 0 10px; background:#fff;}
-.wechat-classic :is(#view,.navigation-snapshot) .plain-cell {padding:14px 16px; gap:10px;}
-.wechat-classic :is(#view,.navigation-snapshot) .chat-members {padding:20px 16px; gap:24px; margin:0 0 10px; background:#fff;}
-.wechat-classic .chat-members :is(.avatar,.member-add) {border-radius:5px;}
-.wechat-classic .chat-members button > span:last-child {font-size:12px; color:var(--muted);}
-.wechat-classic .info-line p {font-size:14px; line-height:1.57;}
-.wechat-classic :is(#view,.navigation-snapshot) .contact-more-info .classic-empty-value {color:#9298a1;}
-.wechat-classic .me-content .profile-card .avatar {border-radius:5px;}
-.wechat-classic :is(.global-search-results,.chat-search-filters) h3,
-.wechat-classic .chat-search-caption {font-size:13px; font-weight:500; color:#777f89;}
-.wechat-classic .search-result b {font-size:15px; font-weight:500;}
-.wechat-classic .search-result p {font-size:13px; line-height:1.46;}
-
-/* Secondary screens retain their media layouts and use the same reading scale. */
-.wechat-classic .moments-profile > strong {font-size:19px; line-height:1.37;}
-.wechat-classic .moment-card {padding:15px 16px 16px; gap:12px;}
-.wechat-classic .moment-author {font-size:15.5px; line-height:1.42; font-weight:600;}
-.wechat-classic .moment-content {font-size:15px; line-height:1.48;}
-.wechat-classic .moment-compose-text {font-size:15px; line-height:1.48;}
-.wechat-classic .favorite-card {border-color:var(--line); box-shadow:none;}
-.wechat-classic .favorite-content {font-size:15px; line-height:1.48;}
-.wechat-classic .favorites-search label {border-radius:7px;}
-.wechat-classic .favorite-source, .wechat-classic .farm-owner small {color:var(--muted); font-size:12px;}
-.wechat-classic .farm-owner strong {font-size:17px; font-weight:600;}
-.wechat-classic .farm-info {padding:20px 16px 16px; color:var(--muted); font-size:12px;}
-.wechat-classic .farm-info b {font-size:24px; font-weight:500; font-variant-numeric:tabular-nums;}
-.wechat-classic .farm-plot {border-radius:8px; background:#f8f9f8; border-color:#e6e8e6;}
-.wechat-classic .farm-plot.is-ready {background:#eef8ef; border-color:#aedab8;}
-.wechat-classic .farm-friend strong, .wechat-classic .farm-seed-options strong {font-size:15px; font-weight:500;}
-.wechat-classic .ledger-summary {background:#f7f7f7; padding:20px 16px;}
-.wechat-classic .ledger-total {font-weight:600; font-size:30px; line-height:1.4;}
-.wechat-classic .ledger-day, .wechat-classic .ledger-filter > span {font-size:12px; color:var(--muted);}
-.wechat-classic .ledger-category-icon {border-radius:6px;}
-.wechat-classic .ledger-entry-amount {font-size:16px; font-weight:600;}
-.wechat-classic .status-current h3, .wechat-classic .status-picker-header h2 {font-size:19px; font-weight:600;}
-.wechat-classic .status-tile > span:last-child {font-size:13px;}
-.wechat-classic .status-description {font-size:15px; line-height:1.48;}
-.wechat-classic .feature-empty, .wechat-classic .empty > p {font-size:13px; line-height:1.55;}
-.wechat-classic .empty h3 {font-size:17px; font-weight:600;}
-.wechat-classic :is(.primary-btn,.modal-submit) {font-weight:500;}
-.wechat-classic .auth-content h1 {font-size:23px; line-height:1.4;}
-.wechat-classic .auth-content .auth-subtitle {font-size:13px; line-height:1.54; color:#777e87;}
-.wechat-classic #overlay .modal-sheet:not(.page-editor):not(.confirm-dialog) {border-radius:22px 22px 0 0;}
-.wechat-classic #overlay .page-editor:not(.confirm-dialog) .modal-header {
-  height:auto; min-height:52px; padding:0 12px;
-  grid-template-columns:minmax(max-content,1fr) minmax(0,auto) minmax(max-content,1fr); gap:4px;
-  background:#f5f6f7; border-bottom:.5px solid #e2e4e8;
-}
-.wechat-classic #overlay .page-editor:not(.confirm-dialog) .modal-close {font-size:14.5px; font-weight:400; color:#555d68; justify-self:start; white-space:nowrap;}
-.wechat-classic #overlay .modal-header h3 {white-space:normal; overflow-wrap:break-word; font-size:16.5px; line-height:1.45; font-weight:600; color:#191a1d; letter-spacing:0;}
-
-/* Global refined form controls for Classic editors (Add Friend, Profile, Voice, Outreach, Memory). */
-.wechat-classic #overlay .page-editor .avatar-picker {padding:16px 0 18px; gap:10px;}
-.wechat-classic #overlay .page-editor .avatar-picker #pick-avatar {
-  position:relative; border-radius:16px; overflow:visible; padding:0; background:transparent;
-}
-.wechat-classic #overlay .page-editor .avatar-picker #pick-avatar > .avatar {
-  width:78px; height:78px; border-radius:16px; border:2px solid #fff;
-  box-shadow:0 4px 14px rgba(15,25,40,.10);
-  background:linear-gradient(155deg,#edf0f4,#dde3eb);
-}
-.wechat-classic #overlay .page-editor .avatar-picker #pick-avatar::after {
-  content:""; position:absolute; top:auto; left:auto; right:-4px; bottom:-4px;
-  width:26px; height:26px; border-radius:50%; border:2.5px solid #fff;
-  background-color:var(--green);
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z'/%3E%3Ccircle cx='12' cy='13' r='4'/%3E%3C/svg%3E");
-  background-repeat:no-repeat; background-position:center; background-size:13px 13px;
-  box-shadow:0 2px 6px rgba(7,193,96,.30);
-}
-.wechat-classic #overlay .page-editor .avatar-picker small {font-size:12.5px; color:#656e7a; font-weight:500;}
-.wechat-classic #overlay .page-editor .avatar-picker #remove-avatar {font-size:12.5px; color:#c83b36; padding:4px 10px; border-radius:999px;}
-.wechat-classic #overlay .page-editor .form-field {padding:8px 0; gap:7px; border-bottom:0;}
-.wechat-classic #overlay .page-editor .form-field > .field-label {
-  font-size:13.5px; font-weight:600; color:#2b3038; line-height:1.48; padding-left:2px;
-}
-.wechat-classic #overlay .page-editor .switch-row,
-.wechat-classic #overlay .page-editor .form-field.check-row {
-  display:flex; flex-direction:row; align-items:center; justify-content:space-between; gap:12px;
-  margin:4px 0 10px; padding:13px 14px; border-radius:11px; background:#f5f6f8; border:0;
-}
-.wechat-classic #overlay .page-editor .switch-row > .field-label,
-.wechat-classic #overlay .page-editor .form-field.check-row > .field-label {
-  margin:0; padding-left:0; flex:1; min-width:0;
-}
-.wechat-classic #overlay .page-editor .check-row input[type="checkbox"],
-.wechat-classic #overlay .page-editor .form-field > input[type="checkbox"] {
-  -webkit-appearance:none; appearance:none; position:relative; flex:none;
-  width:46px; min-width:46px; height:28px; min-height:28px; margin:0; padding:0; border:0; border-radius:999px;
-  background:#cfd4dc; box-shadow:inset 0 1px 2px rgba(15,25,40,.10); cursor:pointer;
-  transition:background-color .2s ease;
-}
-.wechat-classic #overlay .page-editor .check-row input[type="checkbox"]::after,
-.wechat-classic #overlay .page-editor .form-field > input[type="checkbox"]::after {
-  content:""; position:absolute; top:2px; left:2px; width:24px; height:24px; border-radius:50%;
-  background:#fff; box-shadow:0 1.5px 4px rgba(15,25,40,.20);
-  transition:transform .22s cubic-bezier(.34,1.3,.64,1);
-}
-.wechat-classic #overlay .page-editor .check-row input[type="checkbox"]:checked,
-.wechat-classic #overlay .page-editor .form-field > input[type="checkbox"]:checked {background:var(--green);}
-.wechat-classic #overlay .page-editor .check-row input[type="checkbox"]:checked::after,
-.wechat-classic #overlay .page-editor .form-field > input[type="checkbox"]:checked::after {transform:translateX(18px);}
-.wechat-classic #overlay .page-editor .check-row input[type="checkbox"]:disabled,
-.wechat-classic #overlay .page-editor .form-field > input[type="checkbox"]:disabled {opacity:.42; cursor:default;}
-.wechat-classic #overlay .page-editor .switch-row > input:focus {
-  outline:2px solid var(--green-dark); outline-offset:3px;
-}
-.wechat-classic #overlay .page-editor .switch-row > input:focus:not(:focus-visible) {outline:none;}
-.wechat-classic #overlay .page-editor .engine-capabilities .check-row input[type="checkbox"] {
-  flex:none; width:38px; min-width:38px; height:22px; min-height:22px;
-}
-.wechat-classic #overlay .page-editor .engine-capabilities .check-row input[type="checkbox"]::after {
-  width:18px; height:18px;
-}
-.wechat-classic #overlay .page-editor .engine-capabilities .check-row input[type="checkbox"]:checked::after {
-  transform:translateX(16px);
-}
-.wechat-classic #overlay .page-editor .form-field :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),textarea,select) {
-  min-height:44px; padding:10px 13px; border:1px solid #e2e6ec; border-radius:10px;
-  background:#f5f6f8; color:#191a1d; font-size:15.5px; line-height:1.42; caret-color:var(--green);
-  transition:background-color .16s ease, border-color .16s ease, box-shadow .16s ease;
-}
-.wechat-classic #overlay .page-editor .form-field textarea {min-height:92px; padding:11px 13px; line-height:1.55;}
-.wechat-classic #overlay .page-editor .form-field :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),textarea,select):focus {
-  background:#fff; border-color:var(--green); box-shadow:0 0 0 3px rgba(7,193,96,.12);
-}
-.wechat-classic #overlay .form-field input::placeholder,
-.wechat-classic #overlay .form-field textarea::placeholder {color:#67707c; font-size:14.5px; font-weight:400; opacity:1;}
-.wechat-classic #overlay .page-editor .form-field .field-help {font-size:12px; color:#656e7a; line-height:1.5; padding-left:2px;}
-.wechat-classic #overlay .rp-pat-preview {
-  display:inline-flex; align-items:center; margin:2px 0 12px; padding:6px 12px;
-  border-radius:999px; background:#eff5f1; color:#485b50; font-size:12.5px; line-height:1.45;
-}
-.wechat-classic #overlay .role-cover-picker #pick-role-cover {
-  height:124px; border-radius:12px; border:1.5px dashed #cbd2dc; background:#f7f8fa;
-  color:#606975; font-size:13.5px; font-weight:500;
-  transition:border-color .15s ease, background-color .15s ease;
-}
-.wechat-classic #overlay .role-cover-picker #pick-role-cover:active {border-color:var(--green); background:#f0f9f4;}
-.wechat-classic #overlay .contact-remark-editor .field-label {font-size:13px; color:#545c67;}
-.wechat-classic #overlay.has-contact-remark,
-.wechat-classic #overlay.has-chat-background {pointer-events:auto; background:#10182052;}
-.wechat-classic #overlay > :is(.contact-remark-editor,.chat-background-editor) {
-  height:auto; max-height:86%; min-height:0; padding:0 0 var(--safe-bottom); border-radius:22px 22px 0 0;
-  background:#ededed; box-shadow:0 -8px 30px #192b3414; animation:slide-up .18s ease-out;
-}
-.wechat-classic #overlay :is(.contact-remark-editor,.chat-background-editor) .modal-header {height:auto; min-height:56px; background:#ededed;}
-.wechat-classic #overlay :is(.contact-remark-editor,.chat-background-editor) .modal-form {height:auto; max-height:100%;}
-.wechat-classic #overlay :is(.contact-remark-editor,.chat-background-editor) .modal-body {padding:4px 16px 16px; background:#ededed;}
-.wechat-classic #overlay .contact-remark-editor .form-field {margin-top:8px; padding:0; border:0;}
-.wechat-classic #overlay .contact-remark-editor .field-label {padding:2px 0;}
-.wechat-classic #overlay .contact-remark-editor :is(input,textarea) {background:#fff; border:1px solid #e4e7ec; border-radius:10px; padding:11px 13px; min-height:44px;}
-.wechat-classic #overlay .chat-background-preview {width:min(176px,46vw); aspect-ratio:9 / 15; height:auto; max-height:42dvh; margin:0 auto 14px; border:1px solid #d7dbdc; border-radius:14px; font-size:13px;}
-.wechat-classic #overlay .chat-background-editor .block-btn {background:#fff; color:var(--ink); border:0; border-radius:10px; font-size:15px;}
-.wechat-classic #overlay .sheet-actions button {font-size:15px;}
-.wechat-classic #overlay .alert-dialog {border-radius:16px;}
-.wechat-classic #overlay .alert-dialog h3 {font-size:17px; line-height:1.412;}
-.wechat-classic #overlay .alert-dialog p {font-size:14px; line-height:1.5;}
+.conversation.is-muted .conversation-preview{padding-right:24px}

@@ -77,7 +77,7 @@ test('local demo uses real app HTTP, isolated persistence and protocol failures'
     const beforeFailure=retryDelays.length;
     const result=await completed({text:'只应有一份的失败消息'}),failed=result.messages.at(-1);
     assert.equal(failed.status,'error');assert.match(failed.error,/503/);
-    assert.deepEqual(retryDelays.slice(beforeFailure),[1000,2000,4000,8000]);
+    assert.deepEqual(retryDelays.slice(beforeFailure),[1000,2000,4000]);
     await mode('success');
     const accepted=ok(await demo.request('/api/chat/retry',{messageId:failed.id})),recovered=await reply(state,accepted);
     assert.equal(recovered.messages.find(item=>item.id===failed.id).status,'sent');assert.equal(recovered.messages.filter(item=>item.content==='只应有一份的失败消息').length,1);assert.equal(recovered.messages.at(-1).sender,'assistant');
@@ -89,7 +89,7 @@ test('local demo uses real app HTTP, isolated persistence and protocol failures'
     assert.ok(delayed.some(item=>item.status==='HTTP 200'&&item.elapsedMs>=2900));
   });
   await t.test('HTTP error, invalid JSON, empty result and disconnect never fabricate assistant success',async()=>{
-    for(const [scenario,error]of [['http',/503/],['json',/JSON/],['empty',/没有返回文本内容/],['disconnect',/连接|中断|网络/]]){await mode(scenario);const before=assistantCount(await state()),result=await completed({text:'异常场景 '+scenario}),failed=result.messages.at(-1);assert.equal(failed.status,'error');assert.match(failed.error,error);assert.equal(assistantCount(result),before);}
+    for(const [scenario,error]of [['http',/503/],['json',/格式无效/],['empty',/模型返回为空/],['disconnect',/连接|中断|网络/]]){await mode(scenario);const before=assistantCount(await state()),result=await completed({text:'异常场景 '+scenario}),failed=result.messages.at(-1);assert.equal(failed.status,'error');assert.match(failed.error,error);assert.equal(assistantCount(result),before);}
   });
   await t.test('configured request timeout occurs for every attempt and failed message can recover',async timeoutTest=>{
     const {ai}=ok(await demo.request('/api/engine/config'));
@@ -108,10 +108,10 @@ test('local demo uses real app HTTP, isolated persistence and protocol failures'
     timeoutTest.after(()=>demo.provider.server.off('request',observeAttempt));
     const before=retryDelays.length;
     const result=await completed({text:'真实超时演示'},10000),failed=result.messages.at(-1);
-    await until(async()=>attempts,items=>items.length>=5&&items.every(item=>item.elapsedMs!==undefined));
-    assert.equal(attempts.length,5);
+    await until(async()=>attempts,items=>items.length>=4&&items.every(item=>item.elapsedMs!==undefined));
+    assert.equal(attempts.length,4);
     for(const {elapsedMs} of attempts)assert.ok(elapsedMs>=900,`Request closed after ${elapsedMs} ms`);
-    assert.deepEqual(retryDelays.slice(before),[1000,2000,4000,8000]);
+    assert.deepEqual(retryDelays.slice(before),[1000,2000,4000]);
     assert.equal(failed.status,'error');assert.match(failed.error,/超时/);
     await mode('success');
     chatModel.timeoutSeconds=45;ok(await demo.request('/api/engine/models',{ai}));

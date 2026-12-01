@@ -2,20 +2,27 @@
 'use strict';
 // Optional real Chromium geometry/Selection check; no application data is used.
 const fs=require('node:fs'),assert=require('node:assert/strict'),path=require('node:path');
+const {appFunction}=require('./fixtures/app-source.cjs');
 const {chromium}=require(process.env.PIPI_PLAYWRIGHT_MODULE||'playwright');
 const root=path.join(__dirname,'..'),source=fs.readFileSync(path.join(root,'public/app.js'),'utf8');
 const index=fs.readFileSync(path.join(root,'public/index.html'),'utf8');
-const css=[...index.matchAll(/href="\/([^"?]+\.css)[^"]*"/g)].map(m=>fs.readFileSync(path.join(root,'public',m[1]),'utf8')).join('\n');
-const functions=source.slice(source.indexOf('  function richText('),source.indexOf('  function rememberComposerEdit('));
+const css=[...index.matchAll(/href="\/([^"?]+\.css)[^"]*"/g)].map(m=>fs.readFileSync(path.join(root,m[1]==='tokens.css'?'src/web/styles/tokens.css':'public/'+m[1]),'utf8')).join('\n');
+const functions=appFunction('richText','chat-actions')+appFunction('linkedMessageText','chat-actions')+
+  source.slice(source.indexOf('  function composerDOM('),source.indexOf('  function rememberComposerEdit('));
 const resize=source.slice(source.indexOf('  function resizeComposeInput('),source.indexOf('  let stopComposerDeleteHold='));
 const deleteText=source.slice(source.indexOf('  function deleteComposerText('),source.indexOf('  function scrollChat('));
+const renderComposer=source.slice(source.indexOf('  function renderComposer('),source.indexOf('  function composerPointerBusy('));
+const productFunction=name=>{const start=source.indexOf('  function '+name+'('),end=source.indexOf('\n  function ',start+1);assert.ok(start>=0&&end>start,name);return source.slice(start,end);};
+const social=['renderChatFilters','renderConversationGroup','renderConversationGroups','bindChatFilters'].map(productFunction).join('\n');
+const trailing=source.match(/^  function renderComposeTrailing[^\n]+/m)[0];
 const hold=source.slice(source.indexOf('    const removeEmoji=view.querySelector'),source.indexOf('    const emojiScroll=view.querySelector',source.indexOf('    const removeEmoji=view.querySelector')));
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.PIPI_BROWSER_EXECUTABLE||undefined,headless:true});
  try{for(const width of [390,1280])for(const skin of ['classic','waterdrop']){
   const page=await browser.newPage({viewport:{width,height:844}});
-  await page.setContent(`<html data-skin="${skin}"><style>${css}</style><body class="wechat-classic"><div class="phone-shell"><div id="view" class="view" data-route="chat"><div class="chat-composer"><div class="compose-row classic-compose-row"><div class="compose-field"><div id="compose-text" class="compose-input" contenteditable="true"></div><button class="classic-inline-more">＋</button></div></div></div></div></div></body></html>`);
+  await page.setContent(`<html data-skin="${skin}"><style>${css}</style><body ><div class="phone-shell"><div id="view" class="view" data-route="chat"><div class="chat-composer"><div class="compose-row classic-compose-row"><div class="compose-field"><div id="compose-text" class="compose-input" contenteditable="true"></div><button class="classic-inline-more">＋</button></div></div></div></div></div></body></html>`);
   await page.addScriptTag({content:`let composeText='',composerSelection={start:0,end:0};const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;'),compiledEmoji=()=>({map:new Map([['[笑]',{}]]),expression:/(\\[笑\\])/g}),emojiSprite=()=>'<span class="wechat-emoji inline-emoji"></span>',captureChatLayout=()=>null,restoreChatLayout=()=>{};${functions}\n${resize}\nwindow.editTest={composerDOM,setComposerSelection,readComposerSelection,richText,resizeComposeInput};`});
+  await page.addScriptTag({content:`(()=>{let panel='',morePage=0;const quoteId='',icons=new Proxy({},{get:()=>''}),micMark='',iconButton=(icon,action,label)=>'<button type="button" class="icon-btn" data-action="'+action+'" aria-label="'+label+'"></button>',quotedMessage=()=>null,composeImagePreview=()=>'',composeTrailingMode=()=> 'send',renderEmojiBoard=()=>'';${trailing}\n${renderComposer}document.querySelector('#view').innerHTML=renderComposer();const form=document.querySelector('#compose-form');if(form.children.length!==4||!form.querySelector('.compose-field > .classic-inline-more')||!form.querySelector('.compose-trailing > [type="submit"]'))throw Error('direct composer structure changed');panel='more';let tools=0;for(morePage=0;morePage<2;morePage++){const template=document.createElement('template');template.innerHTML=renderComposer();tools+=template.content.querySelectorAll('.compose-panel > button').length;}if(tools!==13)throw Error('chat tools missing');})();`});
   const result=await page.evaluate(()=>{
    const input=document.querySelector('#compose-text'),button=document.querySelector('.classic-inline-more'),t=window.editTest,checks=[];input.focus();
    for(const value of ['[笑]'.repeat(6),'[笑]'.repeat(80),'中文长文'.repeat(100),'第一行\n第二行[笑]']){
@@ -36,6 +43,8 @@ const hold=source.slice(source.indexOf('    const removeEmoji=view.querySelector
   const released=await page.evaluate(()=>holdTest.read());assert.ok(released.length<29*3&&released.length>0,'hold deletes repeatedly, not all');await page.waitForTimeout(200);assert.equal(await page.evaluate(()=>holdTest.read()),released,'release stops');
   await page.evaluate(()=>holdTest.reset());await remove.hover();await page.mouse.down();await page.mouse.move(0,0);await page.waitForTimeout(600);await page.mouse.up();assert.equal((await page.evaluate(()=>holdTest.read())).length,29*3,'leaving stops repeat');
   await page.evaluate(()=>holdTest.reset());await remove.dispatchEvent('pointerdown',{button:0});await remove.dispatchEvent('pointercancel');await page.waitForTimeout(500);assert.equal((await page.evaluate(()=>holdTest.read())).length,29*3,'cancel stops repeat');
-  console.log('PASS short/held/released/leave/cancel delete',width,skin);await page.close();
+  console.log('PASS short/held/released/leave/cancel delete',width,skin);
+  await page.addScriptTag({content:`(()=>{let chatFilter='all';const view=document.querySelector('#view'),roles=[{id:'a',pinned:true,unread:0},{id:'b',pinned:false,unread:2,muted:true},{id:'c',pinned:false,unread:0}],roleById=id=>roles.find(role=>role.id===id),chatFilterMatches=role=>chatFilter==='all'||chatFilter==='unread'&&role.unread>0||chatFilter==='pinned'&&role.pinned;${social}view.innerHTML=renderChatFilters(roles)+'<div class="content"><div class="conversation-list">'+renderConversationGroups(roles,role=>'<div class="conversation-wrap"><button class="conversation" data-open-chat="'+role.id+'"></button></div>')+'<p class="classic-filter-empty" hidden></p></div></div>';bindChatFilters();const visible=()=>[...view.querySelectorAll('.conversation-wrap:not([hidden])')].map(row=>row.firstElementChild.dataset.openChat).join(',');if(visible()!=='a,b,c')throw Error('initial chat order changed');if(document.documentElement.dataset.skin==='waterdrop'&&view.querySelectorAll('.waterdrop-conversation-group').length!==2)throw Error('waterdrop groups missing from render');view.querySelector('[data-filter="unread"]').click();if(visible()!=='b')throw Error('unread filtering changed');view.querySelector('[data-filter="pinned"]').click();if(visible()!=='a')throw Error('pinned filtering changed');view.querySelector('[data-filter="all"]').click();if(visible()!=='a,b,c'||!view.querySelector('[data-open-chat="b"]').classList.contains('is-muted'))throw Error('muted/default state changed');})();`});
+  console.log('PASS direct conversation groups/filter actions',width,skin);await page.close();
  }}finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

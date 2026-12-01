@@ -5,6 +5,8 @@
   const choices=[{value:'7',label:'7 天'},{value:'30',label:'30 天'},{value:'90',label:'90 天'},{value:'forever',label:'永久'}];
   const labels=new Map(choices.map(item=>[item.value,item.label]));
   let storage=null,draft,loading=false,saving=false,error='',sequence=0,timer;
+  let nativeCache=null,nativeClearing=false,nativeError='';
+  const nativeAvailable=()=>window.PipiNativeHost?.platform==='android'&&window.PipiNativeHost.capabilities.mediaCompress&&typeof window.PipiNativeHost.requestMediaCache==='function'&&typeof window.PipiNativeHost.clearMediaCache==='function';
   const active=()=>document.querySelector('#view')?.dataset.route==='storage';
   const bytes=value=>{if(value===0)return '0 MB';const units=['B','KB','MB','GB','TB'],unit=Math.min(units.length-1,Math.floor(Math.log(value)/Math.log(1024)));return (value/1024**unit).toLocaleString('zh-CN',{maximumFractionDigits:2})+' '+units[unit];};
   const date=value=>new Date(value).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
@@ -16,7 +18,8 @@
     catch(cause){if(token===sequence)error=cause.message;}
     finally{if(token===sequence){loading=false;redraw();schedule();}}
   }
-  function enter(){clearTimeout(timer);sequence++;loading=saving=false;error='';void load();}
+  function requestNativeCache(){if(nativeAvailable()&&!window.PipiNativeHost.requestMediaCache()){nativeError='暂时无法读取本机缓存，请稍后重试';redraw();}}
+  function enter(){clearTimeout(timer);sequence++;loading=saving=false;error='';void load();requestNativeCache();}
   const row=(title,value)=>`<div class="storage-stat"><span>${title}</span><strong>${esc(value)}</strong></div>`;
   function cleanup(value,empty){if(!value)return `<p class="storage-note">${empty}</p>`;const count=value.images!==undefined?`${value.images} 张图片、${value.voices} 条语音`:value.files!==undefined?`${value.files} 个文件`:'';return `<p class="storage-note">${esc(date(value.at))}${count?' · '+esc(count):''}${value.bytes!==undefined?' · 约涉及 '+esc(bytes(value.bytes)):''}</p>`;}
   function render(){
@@ -26,6 +29,7 @@
       <p class="storage-note" role="status">当前生效：${esc(labels.get(String(storage.retention)))}。点击「保存时长」可修改，修改后需保存。</p>
       <section class="pt-settings-group storage-group"><h3 class="pt-group-title">聊天图片和语音</h3><button type="button" class="cell plain-cell storage-retention" data-storage-choose${saving?' disabled':''}><span class="cell-body cell-title">保存时长</span><span class="cell-value">${esc(labels.get(String(draft)))}</span>${P().icons.chevron}</button><p class="storage-note">从消息发送时间起计算。升级前的旧消息从完成整理时起计算。</p><p class="storage-note">选择永久后，硬盘空间不足时仍会从最旧的聊天图片和语音开始清理。收藏、头像、表情、朋友圈、衣柜和参考图不受影响。</p><button type="button" class="primary-btn weui-btn weui-btn_primary storage-save" data-storage-save${loading||error||saving||draft===storage.retention?' disabled':''}>${saving?'正在保存…':'保存'}</button>${loading?'<p class="storage-note">正在更新存储空间…</p>':''}${error?`<p class="storage-error" role="alert">${esc(error)}</p><button type="button" class="secondary-btn" data-storage-retry>重新读取</button>`:''}</section>
       <section class="pt-settings-group storage-group"><h3 class="pt-group-title">已用空间</h3>${usage?row('图片和语音',bytes(usage.mediaBytes))+row('文字数据',bytes(usage.textBytes))+row('服务器硬盘剩余',bytes(usage.diskFreeBytes)):`<p class="storage-note">${storage.calculating?'正在计算空间大小…':'暂时无法读取空间大小'}</p>`}${storage.calculating&&usage?'<p class="storage-note">正在更新空间大小…</p>':''}</section>
+      ${nativeAvailable()?`<section class="pt-settings-group storage-group storage-native-cache"><h3 class="pt-group-title">这台手机的缓存</h3>${nativeCache?row('图片和语音',bytes(nativeCache.bytes))+row('自动清理上限',bytes(nativeCache.limit)):'<p class="storage-note">正在读取本机缓存…</p>'}<p class="storage-note">仅清理这台手机保存的图片和语音副本。服务器资料、聊天文字和草稿会保留。</p>${nativeError?`<p class="storage-error" role="alert">${esc(nativeError)}</p><button type="button" class="secondary-btn" data-native-cache-retry>重新读取</button>`:''}<button type="button" class="secondary-btn storage-native-clear" data-native-cache-clear${nativeClearing||!nativeCache||nativeCache.bytes===0?' disabled':''}>${nativeClearing?'正在清理…':'清理本机缓存'}</button></section>`:''}
       <section class="pt-settings-group storage-group"><h3 class="pt-group-title">清理记录</h3><h4>最近一次清理</h4>${cleanup(storage.lastCleanup,'还没有清理记录')}<h4>空间不足时提前清理</h4>${cleanup(storage.lastEarlyCleanup,'还没有提前清理记录')}</section>
       <section class="pt-settings-group storage-group"><h3 class="pt-group-title">旧图片和语音整理</h3>${row('整理状态',status)}${migration.detail?`<p class="storage-note">${esc(migration.detail)}</p>`:''}${migration.beforeBytes!==undefined?`<p class="storage-note">文字资料大小：${esc(bytes(migration.beforeBytes))} → ${esc(bytes(migration.afterBytes))}</p>`:''}${migration.backupName?`<p class="storage-note storage-backup-name">整理前备份：${esc(migration.backupName)}</p>`:''}</section>
     </div>`;
@@ -48,7 +52,14 @@
     catch(cause){if(token===sequence)error=cause.message;}
     finally{if(token===sequence){saving=false;redraw();}}
   }
-  function bind(){document.querySelector('[data-storage-choose]')?.addEventListener('click',choose);document.querySelector('[data-storage-save]')?.addEventListener('click',save);document.querySelector('[data-storage-retry]')?.addEventListener('click',()=>void load());schedule();}
-  function reset(){clearTimeout(timer);sequence++;storage=null;draft=undefined;loading=saving=false;error='';}
+  function clearNativeCache(){P().confirmDialog('清理本机缓存？','已缓存的图片和语音下次需要联网读取。聊天文字和草稿会保留。',()=>{nativeClearing=true;nativeError='';redraw();if(!window.PipiNativeHost.clearMediaCache()){nativeClearing=false;nativeError='暂时无法清理本机缓存，请稍后重试';redraw();}},'清理');}
+  window.PipiNativeHost?.on?.('capabilities',()=>{if(!nativeAvailable()){nativeCache=null;nativeClearing=false;nativeError='';}else if(active())requestNativeCache();redraw();});
+  window.PipiNativeHost?.on?.('media-cache',info=>{
+    if(!nativeAvailable())return;
+    if(!Number.isSafeInteger(info.bytes)||!Number.isSafeInteger(info.limit)||info.bytes<0||info.limit<=0){nativeError='本机缓存大小读取失败，请重试';nativeClearing=false;redraw();return;}
+    nativeCache={bytes:info.bytes,limit:info.limit};nativeClearing=false;nativeError=info.error||'';redraw();
+  });
+  function bind(){document.querySelector('[data-storage-choose]')?.addEventListener('click',choose);document.querySelector('[data-storage-save]')?.addEventListener('click',save);document.querySelector('[data-storage-retry]')?.addEventListener('click',()=>void load());document.querySelector('[data-native-cache-clear]')?.addEventListener('click',clearNativeCache);document.querySelector('[data-native-cache-retry]')?.addEventListener('click',requestNativeCache);schedule();}
+  function reset(){clearTimeout(timer);sequence++;storage=null;draft=undefined;loading=saving=false;error='';nativeCache=null;nativeClearing=false;nativeError='';}
   window.PipiStorage={enter,render,bind,reset};
 })();

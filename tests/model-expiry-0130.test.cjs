@@ -83,10 +83,10 @@ test('显式过期引用不会改用本轮另一张图片，且不开始生图�
   const runtime=Runtime.create({getState:f.getState,mutate:f.mutate,dataDir:f.dataDir,now:f.now,modelApi});try{runtime.enqueue(f.roleId,message.id);await until(()=>!runtime.isBusy(f.roleId));assert.match(receipt.error,/图片已过期/);assert(!f.state().messages.some(m=>m.content==='开始修改'));}finally{await runtime.close();}
 });
 
-test('改图调整尺寸重试前复查来源，过期后不再次发送缓存图片',async t=>{
+test('改图临时故障重试前复查来源，过期后不再次发送缓存图片',async t=>{
   const f=fixture(t),source=f.message();f.state().messages.push(source);let hits=0;
   const previous=process.env.ALLOW_PRIVATE_PROVIDERS;process.env.ALLOW_PRIVATE_PROVIDERS='1';t.after(()=>{if(previous===undefined)delete process.env.ALLOW_PRIVATE_PROVIDERS;else process.env.ALLOW_PRIVATE_PROVIDERS=previous;});
-  const server=http.createServer(async(req,res)=>{for await(const chunk of req){}hits++;f.expire(source.id,'image');res.statusCode=422;res.end('{"error":{"param":"size","code":"invalid_size","message":"invalid size"}}');});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>new Promise(resolve=>{server.closeAllConnections();server.close(resolve);}));
+  const server=http.createServer(async(req,res)=>{for await(const chunk of req){}hits++;f.expire(source.id,'image');res.statusCode=503;res.end('{"error":{"message":"temporary failure"}}');});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>new Promise(resolve=>{server.closeAllConnections();server.close(resolve);}));
   f.state().settings.ai.sources.find(s=>s.id==='isolated').baseUrl='http://127.0.0.1:'+server.address().port+'/v1';
   await assert.rejects(Selfie.tools[0].execute('send_photo',{description:'背景变蓝',mode:'edit'},{...f.ctx(),imageRequest:{userImage:f.original,userModelImage:f.copy,sourceMessageId:source.id}}),{code:'MEDIA_EXPIRED'});assert.equal(hits,1);assert(Media.resolveImageBytes(f.dataDir,f.original));
 });

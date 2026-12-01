@@ -1,101 +1,92 @@
 /* Shared touch controls for the classic theme. The glyphs keep their native sizes. */
-body.wechat-classic :is(#view,.navigation-snapshot) > .topbar:not(.moments-topbar):has(.back-btn),
-body.wechat-classic #overlay .page-editor .modal-header:has(.modal-back) {padding-inline:8px;}
-body.wechat-classic :is(#view,.navigation-snapshot) > .topbar :is(.back-btn,.icon-btn,.nav-text),
-body.wechat-classic #overlay .page-editor .modal-header > :is(.modal-close,.feature-header-action) {
-  min-width:44px; min-height:44px;
-}
-/* Lightweight soft-emerald header submit button with a full 44pt invisible hit halo. */
-body.wechat-classic .topbar .header-actions > .header-primary,
-body.wechat-classic #overlay .page-editor:not(.confirm-dialog) .modal-header > .modal-submit {
-  position:relative; display:inline-flex; align-items:center; justify-content:center;
-  min-width:52px; height:auto; min-height:30px; padding:4px 11px; border:0; border-radius:7px;
-  background:#e8f8ef; color:var(--green-dark); box-shadow:none;
-  font-size:13.5px; line-height:1.4; font-weight:600; white-space:nowrap;
-  transition:transform .12s ease, background-color .15s ease;
-}
-body.wechat-classic .topbar .header-actions > .header-primary::after,
-body.wechat-classic #overlay .page-editor:not(.confirm-dialog) .modal-header > .modal-submit::after {
-  content:""; position:absolute; inset:-7px -4px;
-}
-body.wechat-classic .topbar .header-actions > .header-primary:active:not(:disabled),
-body.wechat-classic #overlay .page-editor:not(.confirm-dialog) .modal-header > .modal-submit:active:not(:disabled) {
-  background:#d6f2e2; transform:scale(.96);
-}
-body.wechat-classic .topbar .header-actions > .header-primary:disabled,
-body.wechat-classic #overlay .page-editor:not(.confirm-dialog) .modal-header > .modal-submit:disabled {
-  background:#f0f2f4; color:#8b939e; opacity:1; box-shadow:none;
-}
-body.wechat-classic :is(#view,.navigation-snapshot) > .topbar .header-leading > .back-btn,
-body.wechat-classic #overlay .page-editor .modal-header > .modal-back {
-  display:inline-flex; align-items:center; justify-content:flex-start;
-  padding-inline:12px 8px; width:auto;
-}
-body.wechat-classic .back-btn > span:empty:not(.icon) {display:none;}
-body.wechat-classic :is(#view,.navigation-snapshot,#overlay) :is(.primary-btn,.button-area > .primary,.classic-entry-primary):not(.modal-submit) {min-height:48px;}
-body.wechat-classic :is(#view,.navigation-snapshot) .global-search-bar > .nav-text,
-body.wechat-classic :is(#view,.navigation-snapshot) .search-input-wrap .search-clear {min-width:44px; min-height:44px;}
-body.wechat-classic :is(#view,.navigation-snapshot) .search-input-wrap .search-clear {
-  background:radial-gradient(circle closest-side,#68717a 0 9px,transparent 9.5px); color:#fff;
-}
-
-/* The small gray mark stays centered in the larger Moments action. */
-.wechat-classic .moment-actions {flex-basis:44px;}
-.wechat-classic .moment-actions > summary {
-  width:44px; height:44px; background:transparent; position:relative; isolation:isolate;
-}
-.wechat-classic .moment-actions > summary::before {
-  content:""; position:absolute; z-index:-1; width:30px; height:21px; border-radius:4px; background:#f4f4f5;
-}
-.wechat-classic .moment-action-menu {right:100%; top:0; height:auto; min-height:44px;}
-.wechat-classic :is(.moment-delete,.moment-expand,.moment-comment) {min-height:44px; min-width:44px;}
-
-.wechat-classic :is(#view,.navigation-snapshot) .my-wechat-id button,
-.wechat-classic .favorites-tabs button,
-.wechat-classic #overlay .note-todo-editor button {min-height:44px; min-width:44px;}
-.wechat-classic #overlay .note-editor-tools > :is(label,button) {display:grid; place-content:center; min-height:44px;}
-.wechat-classic :is(.moment-unread-pill,.farm-friend button,.ledger-filter select,.favorites-heading button) {min-height:44px; min-width:44px;}
-.wechat-classic .ledger-filter {padding-block:3px;}
-.wechat-classic :is(#overlay,.lightbox) :is(.lightbox-close,.image-more) {min-height:44px; min-width:44px;}
-
-body.wechat-classic :is(#view,.navigation-snapshot) .me-status-row {gap:4px; padding-block:0 24px;}
-body.wechat-classic :is(#view,.navigation-snapshot) .me-status-button {
-  min-height:44px; padding:10px 12px; border:0; position:relative; isolation:isolate; color:#545b65;
-}
-body.wechat-classic :is(#view,.navigation-snapshot) .me-status-button::before {
-  content:""; position:absolute; inset:8px 0; z-index:-1; border:1px solid #d6d8da; border-radius:20px;
-}
-.wechat-classic .me-status-friends {width:44px; height:44px; border:none; background:transparent;}
-.wechat-classic .me-status-friends::before, .wechat-classic .me-status-friends::after {
-  content:""; position:absolute; inset:9px; border:1px solid #d6d8da; border-radius:50%;
-}
-.wechat-classic .me-status-friends::after {inset:16px; border-color:#747b80;}
-
-/* A separate column keeps the menu clear of the persona card's opening action. */
-body.wechat-classic :is(#view,.navigation-snapshot) .rp-card {
-  display:grid; grid-template-columns:minmax(0,1fr) 44px; align-content:start;
-}
-body.wechat-classic :is(#view,.navigation-snapshot) .rp-card-open {grid-column:1; grid-row:1;}
-body.wechat-classic :is(#view,.navigation-snapshot) .rp-card-open h3 {padding-right:0;}
-body.wechat-classic :is(#view,.navigation-snapshot) .rp-card-menu {grid-column:2; grid-row:1; position:static; width:44px; height:44px;}
-body.wechat-classic :is(#view,.navigation-snapshot) .rp-bound {grid-column:1 / -1; min-height:44px;}
-body.wechat-classic :is(#view,.navigation-snapshot) .rp-folder-menu {width:44px; height:44px;}
-
-/* Keep the thumbnail, description and removal targets separate, including on narrow phones. */
-body.wechat-classic :is(#view,.navigation-snapshot) .semantic-library .sticker-grid {
-  grid-template-columns:repeat(auto-fill,minmax(min(104px,100%),1fr)); gap:16px 10px;
-}
-.wechat-classic .sticker-library-item {display:grid; grid-template-columns:minmax(0,1fr) 44px;}
-.wechat-classic .sticker-library-image {grid-column:1 / -1;}
-.wechat-classic .sticker-library-item .sticker-library-meaning {
-  grid-row:2; grid-column:1; align-self:center; margin:0; min-height:44px; line-height:20px;
-  display:flex; align-items:center; text-align:left;
-}
-.wechat-classic .sticker-library-item .sticker-library-meaning span {
-  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
-}
-.wechat-classic .sticker-library-item .sticker-delete-mark {
-  position:static; grid-row:2; grid-column:2; width:44px; height:44px;
-  color:#a44744; background:transparent; font-size:22px;
-}
-.wechat-classic .sticker-library-tools button {min-height:44px;}
+body #view > .topbar:not(.moments-topbar),
+body .view-stack-layer > .topbar:not(.moments-topbar),
+body #overlay .page-editor .modal-header{padding-left:8px;padding-right:8px}
+body #view > .topbar .back-btn,
+body #view > .topbar .icon-btn,
+body #view > .topbar .nav-text,
+body .view-stack-layer > .topbar .back-btn,
+body .view-stack-layer > .topbar .icon-btn,
+body .view-stack-layer > .topbar .nav-text,
+body #overlay .page-editor .modal-header > .modal-close,
+body #overlay .page-editor .modal-header > .feature-header-action{min-width:44px;min-height:44px}
+body .topbar .header-actions > .header-primary,
+body #overlay .page-editor:not(.confirm-dialog) .modal-header > .modal-submit{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:auto;min-height:32px;padding:4px 12px;border:0;border-radius:var(--header-control-radius);background:var(--accent-soft);color:var(--accent-dark);box-shadow:none;font-size:14px;line-height:1.35;font-weight:600;white-space:nowrap;transition:transform 120ms var(--ease-tap),background 120ms}
+body .topbar .header-actions > .header-primary::after,
+body #overlay .page-editor:not(.confirm-dialog) .modal-header > .modal-submit::after{content:"";position:absolute;top:-6px;right:0;bottom:-6px;left:0}
+body .topbar .header-actions > .header-primary:active:not(:disabled),
+body #overlay .page-editor:not(.confirm-dialog) .modal-header > .modal-submit:active:not(:disabled){background:var(--accent-soft-pressed);transform:scale(.96)}
+body .topbar .header-actions > .header-primary:disabled,
+body #overlay .page-editor:not(.confirm-dialog) .modal-header > .modal-submit:disabled{background:var(--primary-disabled-bg);color:var(--primary-disabled-ink);opacity:1;box-shadow:none}
+body #view > .topbar .header-leading > .back-btn,
+body .view-stack-layer > .topbar .header-leading > .back-btn,
+body #overlay .page-editor .modal-header > .modal-back{display:inline-flex;align-items:center;justify-content:flex-start;padding-left:12px;padding-right:8px;width:auto}
+body .back-btn > span:empty:not(.icon){display:none}
+body #view .primary-btn:not(.modal-submit),
+body #view .button-area > .primary:not(.modal-submit),
+body #view .classic-entry-primary:not(.modal-submit),
+body .view-stack-layer .primary-btn:not(.modal-submit),
+body .view-stack-layer .button-area > .primary:not(.modal-submit),
+body .view-stack-layer .classic-entry-primary:not(.modal-submit),
+body #overlay .primary-btn:not(.modal-submit),
+body #overlay .button-area > .primary:not(.modal-submit),
+body #overlay .classic-entry-primary:not(.modal-submit){min-height:48px}
+body #view .global-search-bar > .nav-text,
+body .view-stack-layer .global-search-bar > .nav-text,
+body #view .search-input-wrap .search-clear,
+body .view-stack-layer .search-input-wrap .search-clear{min-width:44px;min-height:44px}
+body #view .search-input-wrap .search-clear,
+body .view-stack-layer .search-input-wrap .search-clear{background:radial-gradient(circle closest-side,#68717a 0 9px,transparent 9.5px);color:#fff}
+.moment-actions{flex-basis:44px}
+.moment-actions > summary{width:44px;height:44px;background:transparent;position:relative;isolation:isolate}
+.moment-actions > summary::before{content:"";position:absolute;z-index:-1;width:30px;height:21px;border-radius:4px;background:#f4f4f5}
+.moment-action-menu{right:100%;top:0;height:auto;min-height:44px}
+.moment-delete,
+.moment-expand,
+.moment-comment{min-height:44px;min-width:44px}
+#view .my-wechat-id button,
+.view-stack-layer .my-wechat-id button,
+.favorites-tabs button,
+#overlay .note-todo-editor button{min-height:44px;min-width:44px}
+#overlay .note-editor-tools > label,
+#overlay .note-editor-tools > button{display:grid;place-content:center;min-height:44px}
+.moment-unread-pill,
+.farm-friend button,
+.ledger-filter .pipi-picker-trigger,
+.favorites-heading button{min-height:44px;min-width:44px}
+.ledger-filter{padding-top:3px;padding-bottom:3px}
+#overlay .lightbox-close,
+.lightbox .lightbox-close{min-height:44px;min-width:44px}
+body #view .me-status-row,
+body .view-stack-layer .me-status-row{padding-top:0;padding-bottom:24px}
+body #view .me-status-row>:not([hidden])~:not([hidden]){margin-left:4px}
+body .view-stack-layer .me-status-row>:not([hidden])~:not([hidden]){margin-left:4px}
+body #view .me-status-button,
+body .view-stack-layer .me-status-button{min-height:44px;padding:10px 12px;border:0;position:relative;isolation:isolate;color:#545b65}
+body #view .me-status-button::before,
+body .view-stack-layer .me-status-button::before{content:"";position:absolute;top:8px;right:0;bottom:8px;left:0;z-index:-1;border:1px solid #d6d8da;border-radius:20px}
+.me-status-friends{width:44px;height:44px;border:none;background:transparent}
+.me-status-friends::before{content:"";position:absolute;top:9px;right:9px;bottom:9px;left:9px;border:1px solid #d6d8da;border-radius:50%}
+.me-status-friends::after{content:"···";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#747b80;font-size:13px;font-weight:700;letter-spacing:1px;line-height:1}
+body #view .rp-card,
+body .view-stack-layer .rp-card{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-content:start}
+body #view .rp-card-open,
+body .view-stack-layer .rp-card-open{grid-column:1;grid-row:1}
+body #view .rp-card-open h3,
+body .view-stack-layer .rp-card-open h3{padding-right:0}
+body #view .rp-card-menu,
+body .view-stack-layer .rp-card-menu{grid-column:2;grid-row:1;position:static;width:44px;height:44px}
+body #view .rp-bound,
+body .view-stack-layer .rp-bound{grid-column:1 / -1;min-height:44px}
+body #view .rp-folder-menu,
+body .view-stack-layer .rp-folder-menu{width:44px;height:44px}
+body #view .semantic-library .sticker-grid,
+body .view-stack-layer .semantic-library .sticker-grid{grid-template-columns:repeat(auto-fill,minmax(min(104px,100%),1fr))}
+body #view .semantic-library .sticker-grid{grid-gap:16px 10px}
+body .view-stack-layer .semantic-library .sticker-grid{grid-gap:16px 10px}
+.sticker-library-item{display:grid;grid-template-columns:minmax(0,1fr) 44px}
+.sticker-library-image{grid-column:1 / -1}
+.sticker-library-item .sticker-library-meaning{grid-row:2;grid-column:1;align-self:center;margin:0;min-height:44px;line-height:20px;display:flex;align-items:center;text-align:left}
+.sticker-library-item .sticker-library-meaning span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sticker-library-item .sticker-delete-mark{position:static;grid-row:2;grid-column:2;width:44px;height:44px;color:#a44744;background:transparent;font-size:22px}
+.sticker-library-tools button{min-height:44px}

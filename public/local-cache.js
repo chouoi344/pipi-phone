@@ -72,25 +72,16 @@
     out.stack=(Array.isArray(input?.stack)?input.stack:[]).slice(-12).map(page);
     out.drafts=(Array.isArray(input?.drafts)?input.drafts:[]).slice(-200).filter(row=>typeof row?.roleId==='string').map(row=>{
       const draft={roleId:row.roleId,text:text(row.text).slice(0,20000),quote:text(row.quote)};
-      if(typeof row.outboxRequestId==='string'&&/^[-\w]{8,100}$/.test(row.outboxRequestId))draft.outboxRequestId=row.outboxRequestId;
       if(object(row.selection))draft.selection=pick(row.selection,['start','end']);if(object(row.scroll))draft.scroll=pick(row.scroll,['input','emoji']);return draft;
     });
-    out.chats=(Array.isArray(input?.chats)?input.chats:[]).slice(-8).filter(row=>typeof row?.roleId==='string').map(row=>pick(row,['roleId','name','top','bottom','anchor','afterAnchor','offset','limit','endId']));
+    out.chats=(Array.isArray(input?.chats)?input.chats:[]).slice(-50).filter(row=>typeof row?.roleId==='string').map(row=>pick(row,['roleId','name','top','bottom','anchor','afterAnchor','offset','limit','endId']));
     if(['classic','waterdrop'].includes(input?.skin?.id))out.skin={id:input.skin.id,waterdropActivated:input.skin.waterdropActivated===true};
     if(typeof input?.mediaThumbnails==='boolean')out.mediaThumbnails=input.mediaThumbnails;
     return out;
   }
-  function outboxMessage(input){
-    if(!object(input)||typeof input.requestId!=='string'||!/^[-\w]{8,100}$/.test(input.requestId)||typeof input.roleId!=='string'||!input.roleId||input.roleId.length>100||typeof input.text!=='string'||input.text.length>16000)throw Error('待发送消息格式无效');
-    const media=value=>!value||typeof value==='string'&&/^\/api\/media\/[a-f0-9]{32,64}\.(?:png|jpe?g|webp|gif)$/i.test(value);
-    if(!media(input.image)||!media(input.imageMeta?.thumb)||!media(input.imageMeta?.modelImage))throw Error('图片需要联网后再发送，文字可先暂存。');
-    if(!input.text.trim()&&!input.image)throw Error('请先输入要暂存的消息');
-    for(const field of ['quote','stickerId'])if(input[field]!==undefined&&(typeof input[field]!=='string'||input[field].length>100))throw Error('待发送消息引用无效');
-    const out={requestId:input.requestId,roleId:input.roleId,text:input.text,image:input.image||'',quote:input.quote||'',stickerId:input.stickerId||''};
-    if(input.imageMeta)out.imageMeta=pick(input.imageMeta,['thumb','modelImage']);return out;
-  }
-  const uiRecordKey=row=>row.kind==='view'?'view':row.kind==='clock'?'clock':row.kind==='outbox'?'outbox:'+row.requestId:row.kind+':'+row.roleId;
-  function create({indexedDB,storage,eventTarget,BroadcastChannel,now=()=>Date.now()}={}){
+  const uiRecord=row=>['view','clock','draft','reading'].includes(row.kind);
+  const uiRecordKey=row=>row.kind==='view'||row.kind==='clock'?row.kind:row.kind+':'+row.roleId;
+  function create({indexedDB,storage,eventTarget,BroadcastChannel,now=()=>Date.now(),setTimer=setTimeout,clearTimer=clearTimeout}={}){
     const pointerKey='pipi.local-cache.scope.v1',epochKey='pipi.local-cache.epoch.v1',signalKey='pipi.local-cache.clear.v1',pendingPrefix='pipi.local-cache.pending.',connections=new Map(),transactions=new Set(),pendingClears=new Map();
     const available=!!indexedDB&&!!storage;
     let boundScope='',boundTicket='',generation=0,initial,uiScope='',uiTicket='',uiView=null,uiViewVersion=0,uiDrafts=new Map(),uiReadings=new Map(),uiTail=Promise.resolve(),nativeReading=null;
@@ -106,14 +97,21 @@
     function revoke(scope){invalidate();applied.clear();const cancelRead=nativeReading&&(!scope||nativeReading.scope===scope);if(cancelRead)nativeReading.cancelled=true;const current=!scope||scope===boundScope||scope===uiScope;if(current){generation++;boundScope='';boundTicket='';uiScope='';uiTicket='';uiView=null;uiDrafts.clear();uiReadings.clear();}if(current||cancelRead)for(const entry of transactions)if(!scope||entry.scope===scope){try{entry.tx.abort();}catch(error){if(error.name!=='InvalidStateError')throw error;}}if(scope)close(scope);else for(const id of connections.keys())close(id);emit('pipi-cache-cleared',scope);}
     const channel=available&&BroadcastChannel?new BroadcastChannel('pipi-local-cache-v1'):null;
     let lastSignal='';
-    function receive(value){if(value?.id===lastSignal)return;if(value?.type==='outbox'&&value.scope===peekScope()){lastSignal=value.id;initial=null;emit('pipi-outbox-changed',value.scope);}else if(value?.type==='clear'){lastSignal=value.id;revoke(value.scope||'');}else if(value?.type==='write'&&value.scope===peekScope()){lastSignal=value.id;invalidate();emit('pipi-cache-updated',value.scope,{revision:value.revision});}}
+    function receive(value){if(value?.id===lastSignal)return;if(value?.type==='clear'){lastSignal=value.id;revoke(value.scope||'');}else if(value?.type==='write'&&value.scope===peekScope()){lastSignal=value.id;invalidate();emit('pipi-cache-updated',value.scope,{revision:value.revision});}}
     if(channel)channel.onmessage=event=>receive(event.data);
     eventTarget?.addEventListener('storage',event=>{if(event.key===signalKey&&event.newValue){try{receive(JSON.parse(event.newValue));}catch(error){if(!(error instanceof SyntaxError))throw error;}}});
+    let unavailable;
     function open(scope){
+      if(unavailable)return Promise.reject(unavailable);
       if(!connections.has(scope))connections.set(scope,new Promise((resolve,reject)=>{
-        const request=indexedDB.open('pipi-cache-'+scope,dbVersion);
-        request.onupgradeneeded=event=>{const db=request.result;if(!db.objectStoreNames.contains('meta'))db.createObjectStore('meta');if(event.oldVersion===0)request.transaction.objectStore('meta').put([],'ui');const messages=db.objectStoreNames.contains('messages')?request.transaction.objectStore('messages'):db.createObjectStore('messages',{keyPath:'id'});for(const name of ['roleId','byRole'])if(!messages.indexNames.contains(name))messages.createIndex(name,'roleId');if(!db.objectStoreNames.contains('drafts'))db.createObjectStore('drafts');};
-        request.onerror=()=>{connections.delete(scope);reject(request.error);};request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>{db.close();connections.delete(scope);};resolve(db);};
+        let expired=false;
+        const failOpen=()=>{expired=true;clearTimer(timer);unavailable=Object.assign(Error('本机缓存暂时无法打开'),{code:'CACHE_UNAVAILABLE'});reject(unavailable);};
+        const timer=setTimer(failOpen,3000);
+        let request;
+        try{request=indexedDB.open('pipi-cache-'+scope,dbVersion);}catch{failOpen();return;}
+        request.onblocked=failOpen;
+        request.onupgradeneeded=event=>{if(expired){request.transaction.abort();return;}const db=request.result;if(!db.objectStoreNames.contains('meta'))db.createObjectStore('meta');if(event.oldVersion===0)request.transaction.objectStore('meta').put([],'ui');const messages=db.objectStoreNames.contains('messages')?request.transaction.objectStore('messages'):db.createObjectStore('messages',{keyPath:'id'});for(const name of ['roleId','byRole'])if(!messages.indexNames.contains(name))messages.createIndex(name,'roleId');if(!db.objectStoreNames.contains('drafts'))db.createObjectStore('drafts');};
+        request.onerror=failOpen;request.onsuccess=()=>{clearTimer(timer);const db=request.result;if(expired){db.close();return;}db.onversionchange=()=>{db.close();connections.delete(scope);};resolve(db);};
       }).catch(error=>{connections.delete(scope);throw error;}));
       return connections.get(scope);
     }
@@ -148,76 +146,6 @@
     }
     function collect(store,keys,done,fail){const result=new Map();if(!keys.length){done(result);return;}let left=keys.length;for(const key of keys){const request=store.get(key);request.onsuccess=()=>{try{result.set(key,request.result);if(!--left)done(result);}catch(error){fail(error);}};}}
     function changed(scope,revision){initial=null;const value={type:'write',scope,revision,id:nonce()};lastSignal=value.id;storage.setItem(signalKey,JSON.stringify(value));channel?.postMessage(value);}
-    const outboxOwner=nonce();
-    const outboxError=(message,code='OUTBOX_CHANGED')=>Object.assign(new Error(message),{code});
-    function freshOutbox(checkpoint){return checkpoint&&checkpoint.at<=now()+60000&&now()-checkpoint.at<=maxAge;}
-    function readOutboxIndex(tx,done,fail){
-      const meta=tx.objectStore('meta'),request=meta.get('outbox');
-      request.onsuccess=()=>{try{
-        if(Array.isArray(request.result)){done(request.result);return;}
-        const rows=[];let clock=0;const scan=tx.objectStore('drafts').openCursor();
-        scan.onsuccess=()=>{try{
-          const cursor=scan.result;if(cursor){const row=cursor.value;if(typeof cursor.key==='string'&&cursor.key.startsWith('outbox:')&&row.kind==='outbox'){clock=Math.max(clock,row.version);if(!row.deleted)rows.push(row);}cursor.continue();return;}
-          rows.push({kind:'clock',version:clock});meta.put(rows,'outbox');
-          const ui=meta.get('ui');ui.onsuccess=()=>{try{if(ui.result?.some(row=>row.kind==='outbox'))meta.put(ui.result.filter(row=>row.kind!=='outbox'),'ui');done(rows);}catch(error){fail(error);}};
-        }catch(error){fail(error);}};
-      }catch(error){fail(error);}};
-    }
-    function outboxRows(records,checkpoint){
-      if(!freshOutbox(checkpoint))return [];
-      const roles=new Set(checkpoint.state.roles.map(role=>role.id));
-      return records.filter(row=>row.kind==='outbox'&&!row.deleted&&roles.has(row.roleId)&&now()-row.value.createdAt<=maxAge).map(row=>({...outboxMessage(row.value),createdAt:row.value.createdAt,order:row.value.order,version:row.version,attempted:row.value.attempted===true,sending:row.value.leaseUntil>now(),error:text(row.value.error)})).sort((a,b)=>a.createdAt-b.createdAt||a.order-b.order||a.requestId.localeCompare(b.requestId));
-    }
-    async function outbox(scope){
-      if(!available||!scopeValid(scope)||peekScope()!==scope)return [];
-      return transact(scope,['meta','drafts'],'readwrite',(tx,done,fail)=>{const checkpoint=tx.objectStore('meta').get('checkpoint');let rows,left=2;const ready=()=>{if(--left)return;try{done(outboxRows(rows,checkpoint.result));}catch(error){fail(error);}};readOutboxIndex(tx,value=>{rows=value;ready();},fail);checkpoint.onsuccess=ready;});
-    }
-    async function outboxStatus(scope,id){return transact(scope,['drafts'],'readonly',(tx,done)=>{const request=tx.objectStore('drafts').get('outbox:'+id);request.onsuccess=()=>done(request.result?{deleted:request.result.deleted,roleId:request.result.roleId}:null);});}
-    async function changeOutbox(scope,action,requestId,input,expectedVersion){
-      if(!available)throw outboxError('本机离线存储不可用，消息没有暂存。','CACHE_UNAVAILABLE');
-      const payload=action==='put'||action==='edit'?outboxMessage(input):null;
-      if(typeof requestId!=='string'||!/^[-\w]{8,100}$/.test(requestId))throw outboxError('待发送消息标识无效');
-      const result=await transact(scope,['meta','drafts'],'readwrite',(tx,done,fail)=>{
-        const meta=tx.objectStore('meta'),store=tx.objectStore('drafts'),checkpoint=meta.get('checkpoint'),item=store.get('outbox:'+requestId);let rows,left=3;
-        const ready=()=>{if(--left)return;try{
-          if(!freshOutbox(checkpoint.result))throw outboxError('本机资料已过期，请联网确认后再操作。','CACHE_STALE');
-          const old=item.result,live=old&&!old.deleted?old.value:null,roleId=payload?.roleId||old?.roleId;
-          const actor=checkpoint.result.state.roles.find(role=>role.id===roleId);if(!actor)throw outboxError('这位好友已不在当前会话中');
-          const active=rows.filter(row=>row.kind==='outbox'&&!row.deleted),at=now();let value;
-          if(action==='put'){
-            if(old){if(old.deleted||JSON.stringify(outboxMessage(live))!==JSON.stringify(payload))throw outboxError('这条待发送消息已经变更，请重新查看');done({...live,version:old.version});return;}
-            if(active.length>=100)throw outboxError('待发送消息已满，请先发送或撤销一些消息。','OUTBOX_FULL');
-            value={...payload,createdAt:at,attempted:input.attempted===true};
-          }else{
-            if(!live)throw outboxError('这条消息已经发送或撤销');
-            if(expectedVersion!==undefined&&old.version!==expectedVersion)throw outboxError('这条消息已在其他窗口变更，请重新查看');
-            if(action==='claim'){
-              if(at-live.createdAt>maxAge||actor.permissions?.blocked)throw outboxError('这条待发送消息需要重新确认，当前不能发送。','OUTBOX_EXPIRED');
-              if(live.leaseUntil>at){done(null);return;}
-              value={...live,attempted:true,leaseOwner:outboxOwner,leaseUntil:at+30000,error:''};
-            }else if(action==='release'){
-              if(live.leaseOwner!==outboxOwner){done(false);return;}
-              value={...live,leaseOwner:'',leaseUntil:0,error:text(input?.error).slice(0,200)};
-            }else if(action==='sent'){
-              if(live.leaseOwner!==outboxOwner)throw outboxError('发送状态已变更，请重新查看');value=null;
-            }else if(action==='cancel'||action==='edit'){
-              if(live.leaseUntil>at)throw outboxError('这条消息正在发送，请稍后再操作。','OUTBOX_BUSY');
-              if(action==='edit'&&payload.roleId!==live.roleId)throw outboxError('不能修改其他好友的待发送消息');value=null;
-            }else throw outboxError('待发送操作无效');
-          }
-          let clock=(rows.find(row=>row.kind==='clock')?.version||0)+1;
-          if(value&&value.order==null)value.order=clock;
-          const record={kind:'outbox',roleId,requestId,version:clock,value,deleted:value===null};store.put(record,'outbox:'+requestId);rows=rows.filter(row=>uiRecordKey(row)!=='outbox:'+requestId&&row.kind!=='clock');if(value)rows.push(record);
-          if(action==='edit'){
-            if(payload.requestId===requestId||rows.some(row=>row.kind==='outbox'&&row.requestId===payload.requestId))throw outboxError('编辑后需要新的消息编号');
-            const replacement={kind:'outbox',roleId,requestId:payload.requestId,version:++clock,value:{...payload,createdAt:live.createdAt,order:live.order,attempted:false},deleted:false};store.put(replacement,'outbox:'+payload.requestId);rows.push(replacement);value=replacement.value;
-          }
-          rows.push({kind:'clock',version:clock});meta.put(rows,'outbox');done(value?{...value,version:clock}:true);
-        }catch(error){fail(error);}};
-        readOutboxIndex(tx,value=>{rows=value;ready();},fail);checkpoint.onsuccess=item.onsuccess=ready;
-      });
-      initial=null;const signal={type:'outbox',scope,id:nonce()};lastSignal=signal.id;storage.setItem(signalKey,JSON.stringify(signal));channel?.postMessage(signal);emit('pipi-outbox-changed',scope);return result;
-    }
     async function discard(scope){await transact(scope,['meta','messages'],'readwrite',tx=>{const meta=tx.objectStore('meta'),request=meta.get('ui');request.onsuccess=()=>{meta.clear();if(request.result)meta.put(request.result,'ui');};tx.objectStore('messages').clear();});invalidate();applied.clear();}
     async function load(scope){
       if(!available||!scopeValid(scope)||peekScope()!==scope)return null;
@@ -225,7 +153,7 @@
       if(data.uiRecords===undefined||data.checkpoint&&!Array.isArray(data.checkpoint.heads)){
         const migrated=await transact(scope,['meta','messages','drafts'],'readwrite',(tx,done,fail)=>{
           const result={uiRecords:[]},meta=tx.objectStore('meta'),request=meta.get('checkpoint'),drafts=tx.objectStore('drafts').getAll();
-          drafts.onsuccess=()=>{const ids=result.checkpoint?new Set(result.checkpoint.state.roles.map(role=>role.id)):null;result.uiRecords=drafts.result.filter(row=>{if(row.deleted&&row.roleId&&ids&&!ids.has(row.roleId)){tx.objectStore('drafts').delete(uiRecordKey(row));return false;}return true;});meta.put(result.uiRecords,'ui');};
+          drafts.onsuccess=()=>{const ids=result.checkpoint?new Set(result.checkpoint.state.roles.map(role=>role.id)):null;result.uiRecords=drafts.result.filter(row=>{if(!uiRecord(row))return false;if(row.deleted&&row.roleId&&ids&&!ids.has(row.roleId)){tx.objectStore('drafts').delete(uiRecordKey(row));return false;}return true;});meta.put(result.uiRecords,'ui');};
           request.onsuccess=()=>{try{
           const record=request.result;result.checkpoint=record;if(!record||Array.isArray(record.heads))return;
           // v1 used message IDs in meta. Upgrade only its heads by point lookup.
@@ -245,8 +173,9 @@
         const clean=checkpoint({...input,pages:input.pages.map(page=>({...page,rows:[],loaded:false,head:heads.get(page.headId)||null}))},now());
         cached={...clean,state:{...clean.state,messages:clean.rows},pages:input.pages.map(page=>({...page,rows:[],loaded:false,cached:page.count>0,head:heads.get(page.headId)||null}))};delete cached.rows;
       }catch(error){await discard(scope);}}
-      const view=data.uiRecords.find(row=>row.kind==='view'),drafts=data.uiRecords.filter(row=>row.kind==='draft'&&!row.deleted).map(row=>row.value),chats=data.uiRecords.filter(row=>row.kind==='reading'&&!row.deleted).map(row=>row.value);
-      const displayUi=data.uiRecords.length?ui({...view?.value,drafts,chats}):null;
+      const records=data.uiRecords.filter(uiRecord);
+      const view=records.find(row=>row.kind==='view'),drafts=records.filter(row=>row.kind==='draft'&&!row.deleted).map(row=>row.value),chats=records.filter(row=>row.kind==='reading'&&!row.deleted).map(row=>row.value);
+      const displayUi=records.length?ui({...view?.value,drafts,chats}):null;
       if(uiScope!==scope){uiScope=scope;uiTicket=ticket();uiView=view?.value||null;uiViewVersion=view?.version||0;uiDrafts=new Map(data.uiRecords.filter(row=>row.kind==='draft').map(row=>[row.roleId,{value:row.deleted?null:row.value,version:row.version}]));uiReadings=new Map(data.uiRecords.filter(row=>row.kind==='reading').map(row=>[row.roleId,{value:row.deleted?null:row.value,version:row.version}]));}
       return cached||displayUi?{scope,checkpoint:cached,ui:displayUi}:null;
     }
@@ -376,7 +305,7 @@
                 record.state.wallet.transactions=[...transactions.values()];meta.put(record,'checkpoint');meta.put(clock,'revision');
                 const completed={clock,saved,pages:record.pages,removed:[]};
                 if(previous?.state.roles.some(role=>!roleIds.has(role.id))){
-                  const request=meta.get('ui');request.onsuccess=()=>{try{const records=request.result||[],kept=[];for(const row of records){if(row.roleId&&!roleIds.has(row.roleId)){tx.objectStore('drafts').delete(uiRecordKey(row));completed.removed.push(row.roleId);}else kept.push(row);}meta.put(kept,'ui');done(completed);}catch(error){fail(error);}};
+                  const request=meta.get('ui');request.onsuccess=()=>{try{const records=(request.result||[]).filter(uiRecord),kept=[];for(const row of records){if(row.roleId&&!roleIds.has(row.roleId)){tx.objectStore('drafts').delete(uiRecordKey(row));completed.removed.push(row.roleId);}else kept.push(row);}meta.put(kept,'ui');done(completed);}catch(error){fail(error);}};
                 }else done(completed);
               },fail);
             },fail);
@@ -400,7 +329,7 @@
         const result=await transact(scope,['meta','drafts'],'readwrite',(tx,done,fail)=>{
           const store=tx.objectStore('drafts'),meta=tx.objectStore('meta'),request=meta.get('ui'),checkpoint=meta.get('checkpoint');let read=0;
           request.onsuccess=checkpoint.onsuccess=()=>{if(++read<2)return;try{
-            const current=new Map((request.result||[]).map(row=>[uiRecordKey(row),row]));let clock=current.get('clock')?.version||0,allSaved=true,writes=0;const accepted=[],removed=[],allowed=checkpoint.result?new Set(checkpoint.result.state.roles.map(role=>role.id)):null;
+            const current=new Map((request.result||[]).filter(uiRecord).map(row=>[uiRecordKey(row),row]));let clock=current.get('clock')?.version||0,allSaved=true,writes=0;const accepted=[],removed=[],allowed=checkpoint.result?new Set(checkpoint.result.state.roles.map(role=>role.id)):null;
             for(const [key,row]of current)if(row.roleId&&allowed&&!allowed.has(row.roleId)){store.delete(key);current.delete(key);removed.push(row.roleId);writes++;}
             for(const patch of patches){if(patch.roleId&&allowed&&!allowed.has(patch.roleId)){if(patch.value)allSaved=false;removed.push(patch.roleId);continue;}const previous=current.get(patch.key);if(patch.kind!=='view'&&(previous?.version||0)!==patch.version){if(!equal(previous?.deleted?null:previous?.value,patch.value))allSaved=false;else if(previous)accepted.push(previous);continue;}
               const record={kind:patch.kind,roleId:patch.roleId,version:++clock,value:patch.value,deleted:patch.value===null};store.put(record,patch.key);current.set(patch.key,record);accepted.push(record);
@@ -415,9 +344,9 @@
       uiTail=task;return task;
     }
     if(available)for(let index=0;index<storage.length;index++){const key=storage.key(index);if(key?.startsWith(pendingPrefix)&&scopeValid(key.slice(pendingPrefix.length)))clearPhysical(key.slice(pendingPrefix.length)).catch(error=>console.warn('本机缓存清理将于下次启动重试',error));}
-    return {available,peekScope,ticket,preload,load,loadRole,bind,outbox,outboxStatus,enqueueOutbox:(scope,input)=>changeOutbox(scope,'put',input.requestId,input),claimOutbox:(scope,id,version)=>changeOutbox(scope,'claim',id,undefined,version),releaseOutbox:(scope,id,error)=>changeOutbox(scope,'release',id,{error}),completeOutbox:(scope,id)=>changeOutbox(scope,'sent',id),cancelOutbox:(scope,id,version)=>changeOutbox(scope,'cancel',id,undefined,version),editOutbox:(scope,id,input,version)=>changeOutbox(scope,'edit',id,input,version),saveCheckpoint,saveUi,clear,whenCleared,get scope(){return boundScope;},get recoveringScope(){return nativeReading&&!nativeReading.cancelled?nativeReading.scope:'';},get generation(){return generation;},close(){channel?.close();for(const scope of connections.keys())close(scope);}};
+    return {get available(){return available&&!unavailable;},peekScope,ticket,preload,load,loadRole,bind,saveCheckpoint,saveUi,clear,whenCleared,get scope(){return boundScope;},get recoveringScope(){return nativeReading&&!nativeReading.cancelled?nativeReading.scope:'';},get generation(){return generation;},close(){channel?.close();for(const scope of connections.keys())close(scope);}};
   }
-  const api={create,checkpoint,displayState,message,ui,outboxMessage,version,dbVersion,maxAge,limit,budget};
+  const api={create,checkpoint,displayState,message,ui,version,dbVersion,maxAge,limit,budget};
   if(typeof module==='object')module.exports=api;
   else{
     let storage;try{storage=globalThis.localStorage;}catch(error){if(error.name!=='SecurityError')throw error;}

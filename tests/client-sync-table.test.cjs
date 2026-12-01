@@ -31,6 +31,19 @@ function fixture(t,{state=seed(),normalized=true,file=':memory:'}={}){
 }
 const ids=messages=>messages.map(message=>message.id);
 
+test('search badges count all 80 matches before the 50-row page in normalized and legacy storage',t=>{
+ const state=seed(),[a,b]=state.roles;state.messages=[];
+ for(let i=0;i<80;i++)state.messages.push({id:randomUUID(),roleId:a.id,sender:'user',type:'text',content:'badge needle '+i,status:'sent',createdAt:1000+i});
+ for(let i=0;i<3;i++)state.messages.push({id:randomUUID(),roleId:b.id,sender:'assistant',type:'text',content:'badge needle beta '+i,status:'sent',createdAt:2000+i});
+ for(const normalized of [false,true]){
+  const {reader}=fixture(t,{state,normalized}),chat=reader.page({roleId:a.id,query:'needle',limit:50}),global=reader.globalSearch({query:'needle',limit:50});
+  assert.equal(chat.messages.length,50);assert.equal(chat.total,80);assert.equal(chat.hasMore,true);
+  assert.deepEqual(global.roleCounts,{[a.id]:80,[b.id]:3});assert.equal(global.messages.length,50);
+  const older=reader.page({roleId:a.id,query:'needle',limit:50,beforeId:chat.nextBeforeId});assert.equal(older.messages.length,30);assert.equal(older.total,undefined);
+  assert.equal(reader.page({roleId:a.id,limit:50}).total,undefined,'ordinary conversation paging does not count its whole history');
+ }
+});
+
 test('table and standalone JSON readers preserve heads, array order, filters, Unicode and by-id role boundaries',t=>{
  const state=seed(),expected=S.publicState(state),[a,b]=state.roles;
  for(const normalized of [false,true]){

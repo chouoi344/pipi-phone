@@ -30,11 +30,13 @@ async function run(width,height,skin,legacy=false){
     await manager.click();
     assert.equal(await page.locator('#moment-generate').textContent(), '邀请角色发动态');
     await shot(page, 'moments-'+skin+'-'+width+'.png');
-    await filter.selectOption(roleId);
+    await filter.locator('..').locator('.pipi-picker-trigger').click();
+    await page.locator('.pipi-picker-option').filter({hasText:'原有隔离好友的可见动态'}).click();
     await filter.waitFor({state:'detached'});
     await manager.click();
     assert.equal(await filter.inputValue(), roleId);
-    await filter.selectOption('all');
+    await filter.locator('..').locator('.pipi-picker-trigger').click();
+    await page.locator('.pipi-picker-option').filter({hasText:'我的朋友圈'}).click();
     await filter.waitFor({state:'detached'});
     await page.locator('#view .topbar [data-action=back]').click();
     await page.locator('#view[data-route=discover]').waitFor();

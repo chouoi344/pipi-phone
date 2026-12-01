@@ -5,7 +5,7 @@ const mediaPrefix='pipi-media-',mediaLimit=100*1024*1024;
 const origin=self.location.origin,registryKey=origin+'/.pipi-browser-scope';
 const shellCache='pipi-public-shell-v1',shellURL=origin+'/',updateKey=origin+'/.pipi-shell-update';
 const mediaPath=/^\/api\/media\/[a-f0-9]{64}\.(?:png|jpe?g|gif|webp|mp3|ogg|webm|m4a|mp4|wav|aac|flac)$/;
-const programs=/^\/dist\/[a-z0-9.-]+\.(?:js|css)$/;
+const programs=/^\/(?:dist\/[a-z0-9.-]+\.(?:js|css)|local-cache\.js)$/;
 const fingerprint=/(?:[.-][a-f0-9]{16,64})\.(?:js|css)$/;
 function immutableProgram(url){
   return url.origin===origin&&programs.test(url.pathname)&&(fingerprint.test(url.pathname)||/^\?v=[a-f0-9]{16,64}$/.test(url.search));
@@ -59,8 +59,7 @@ function publicShell(response){
 }
 async function rememberShell(urls,programs){
   const paths=urls.map(url=>url.pathname);
-  if(!paths.includes('/dist/app.bundle.js')||!paths.includes('/dist/core.css')||
-    !paths.some(path=>/^\/dist\/skin-(classic|waterdrop)\.css$/.test(path)))return;
+  if(!paths.includes('/dist/app.bundle.js')||!paths.includes('/dist/app.css')||!paths.includes('/local-cache.js'))return;
   for(const url of urls)if(!await programs.match(url.href))return;
   const cache=await caches.open(shellCache);
   const matches=async response=>{

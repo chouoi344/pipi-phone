@@ -54,13 +54,13 @@ module.exports = async function features043Extra(t) {
 
   await check('feature043 moment generation reports missing configuration and renders explicit local mock',async()=>fixtureCase('moment-generation',async original=>{
     const b=structuredClone(original);b.state.settings.providers.chat={...b.state.settings.providers.chat,mode:'custom',baseUrl:'',model:'',key:''};await restore(b);
-    await manage();await click('#moment-generate');await wait('!!document.querySelector("select[name=roleId]")');const roleId=await evaluate('document.querySelector("select[name=roleId]").value');
+    await manage();await click('#moment-generate');await wait('!!document.querySelector("input[name=roleId]")');const roleId=await evaluate('document.querySelector("input[name=roleId]").value');
     const count=await evaluate('Pipi.getState().moments.length');await click('.modal-submit');await wait('!!document.querySelector(".modal-error").textContent');assert.match(await evaluate('document.querySelector(".modal-error").textContent'),/配置|模型|地址|Key/i);assert.equal(await evaluate('Pipi.getState().moments.length'),count);await capture('feature043-generation-unconfigured');await close();
     await manage();await click('#moment-generate');let request;const unsubscribe=onCDP('Fetch.requestPaused',p=>{request=p;});await command('Fetch.enable',{patterns:[{urlPattern:'*/api/moments/generate',requestStage:'Request'}]});
     try{
       await click('.modal-submit');for(let i=0;i<80&&!request;i++)await delay(25);assert.ok(request,'UI must issue the generate request');assert.equal(JSON.parse(request.request.postData).roleId,roleId);
       const result=await generationResult({id:'fextra-generated-mock',authorId:roleId,content:'FEATURE043 EXPLICIT LOCAL MOCK RESPONSE',image:'',visibility:'all',likes:[],comments:[],createdAt:Date.now()});
-      await fulfill(request.requestId,200,result);await wait('!document.querySelector("select[name=roleId]")&&Pipi.getState().moments.some(m=>m.id==="fextra-generated-mock")');
+      await fulfill(request.requestId,200,result);await wait('!document.querySelector("input[name=roleId]")&&Pipi.getState().moments.some(m=>m.id==="fextra-generated-mock")');
       await root('discover');await click('[data-action=moments]');await wait('!!document.querySelector("[data-moment-id=fextra-generated-mock]")');assert.ok(await evaluate('document.querySelector(".moment-list").textContent.includes("FEATURE043 EXPLICIT LOCAL MOCK RESPONSE")'));await capture('feature043-generation-mock-result');
       await manage();await click('#moment-generate');request=null;await click('.modal-submit');for(let i=0;i<80&&!request;i++)await delay(25);assert.ok(request,'second generation must reach the held local mock');
       await close();await root();await click('[data-nav=profile]');await click('[data-action=profile-name]');await fill('[name=name]','FEATURE043_UNSAVED_NAME_DRAFT');const newTitle=await evaluate('document.querySelector(".modal-header h3").textContent'),savedName=await evaluate('Pipi.getState().profile.name');

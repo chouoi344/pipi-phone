@@ -23,9 +23,10 @@ class Element {
 function fixture(options={}){
   const cache=options.cache||new Map(),saves=[],storage=options.storage||new Map(),events={},shell=new Element(),view=new Element(),messages=[],warnings=[];const listen=(name,fn)=>{const old=events[name];events[name]=old?()=>{old();fn();}:fn;};
   shell.append(view);view.dataset.route='chat';const document={documentElement:{dataset:{}},hidden:false,createElement:tag=>{const node=new Element(tag);if(options.avatarImage&&tag==='span')node.querySelector=selector=>selector==='img'?options.avatarImage:null;return node;},getElementById:()=>view,querySelector:()=>shell,addEventListener:listen};
-  const prompts=[],captureNodes=[],previews=new Map();let previewRequests=0;const window={dispatchEvent:event=>events[event.type]?.(event),PipiLocalCache:{saveUi:async(id,value)=>{if(options.full)throw Error('quota');cache.set(id,JSON.parse(JSON.stringify(value)));saves.push(id);return true;},clear:async id=>{if(id)cache.delete(id);else cache.clear();}},PipiMotion:{capturePreview:root=>{const node=root.cloneNode();captureNodes.push(node);return {node,restore(){}};},takePreview(root,key){const preview=this.capturePreview(root);this.rememberPreview(key,preview);return preview;},rememberPreview(key,preview){previews.delete(key);previews.set(key,preview);if(previews.size>2)previews.delete(previews.keys().next().value);},storedPreview:key=>previews.get(key),clearPreviews:()=>previews.clear(),cancelPageTransition(){},finishNativeBack(){}},addEventListener:listen,__pipiSessionResume:options.sessionResume,__pipiSessionEvents:options.sessionEvents,prompt:(...args)=>{prompts.push(args);return "ok";}};
+  const prompts=[],captureNodes=[],previews=new Map(),bridgeCalls=[];let previewRequests=0;const window={dispatchEvent:event=>events[event.type]?.(event),PipiLocalCache:{saveUi:async(id,value)=>{if(options.full)throw Error('quota');cache.set(id,JSON.parse(JSON.stringify(value)));saves.push(id);return true;},clear:async id=>{if(id)cache.delete(id);else cache.clear();}},PipiViewStack:{active:()=>({reset(){},back(stage,progress,edge){bridgeCalls.push({stage,progress,edge});if(stage==='commit'){if(!canBack)return false;backs++;}return stage==='cancel'||canBack;}})},addEventListener:listen,__pipiSessionResume:options.sessionResume,__pipiSessionEvents:options.sessionEvents,prompt:(...args)=>{prompts.push(args);return "ok";}};
   if(options.token)document.querySelector=selector=>selector==='meta[name="pipi-recording"]'?{content:options.token}:shell;
   if(options.pipi)window.Pipi=options.pipi;
+  if(options.nativeHost)window.PipiNativeHost=options.nativeHost;
   let route={name:'chat',arg:'one'},ready=true,clears=0,backs=0,retries=0,canBack=true,covered=false,openAllowed=true;
   let checkpoint={route,stack:[{name:'chats'}],drafts:[{roleId:'one',text:'未发送草稿'}],chats:[{roleId:'one',name:'好友一',top:144,bottom:false,anchor:'old-message',offset:-12,limit:240,messages:[{id:'old-message',sender:'assistant',content:'已经读过的文字'}]}]};
   const timers=new Map();let sequence=0;
@@ -35,7 +36,7 @@ function fixture(options={}){
   const adapter={isReadOnly:()=>options.readOnly===true,showOffline:options.showOffline,restorePickedFile:options.restorePickedFile,ready:()=>ready,clear:()=>clears++,capture:()=>checkpoint,warn:message=>warnings.push(message),retry:()=>retries++,route:()=>route,
     visibleChat:roleId=>!covered&&route.name==='chat'&&route.arg===roleId,canBack:()=>canBack,back:()=>backs++,previous:()=>({name:'chats',arg:null}),previewTarget:()=>view,previewPage:()=>{previewRequests++;return new Element();},
     openChat:roleId=>{if(!openAllowed)return false;messages.push(roleId);route={name:'chat',arg:roleId};return true;}};window.PipiPageState.connect(adapter);
-  return {api,pageState:window.PipiPageState,cache,saves,hydrate:id=>window.PipiPageState.hydrate(id,cache.get(id)),prompts,captureNodes,get previewRequests(){return previewRequests;},notices:window.PipiChatNotice,covered:value=>covered=value,openAllowed:value=>openAllowed=value,storage,document,view,shell,messages,warnings,events,get backs(){return backs;},get clears(){return clears;},get retries(){return retries;},
+  return {api,bridgeCalls,pageState:window.PipiPageState,cache,saves,hydrate:id=>window.PipiPageState.hydrate(id,cache.get(id)),prompts,captureNodes,get previewRequests(){return previewRequests;},notices:window.PipiChatNotice,covered:value=>covered=value,openAllowed:value=>openAllowed=value,storage,document,view,shell,messages,warnings,events,get backs(){return backs;},get clears(){return clears;},get retries(){return retries;},
     route:value=>route=value,canBack:value=>canBack=value,setReady:value=>ready=value,setCheckpoint:value=>checkpoint=value,flush:()=>{const work=[...timers.values()];timers.clear();work.forEach(fn=>fn());}};
 }
 const parsed=f=>f.cache.get(scope);
@@ -58,6 +59,11 @@ test('persistent UI boundary strips secrets, attachments, routes and message bod
   const f=fixture();f.api.beginSession(scope);f.setCheckpoint({route:{name:'providers',arg:{key:'secret'}},csrf:'secret',state:{models:['secret']},drafts:[{roleId:'one',text:'x'.repeat(25000),image:'secret',quote:'quote-id'}],chats:[{roleId:'one',name:'safe',messages:[{id:'safe',sender:'assistant',content:'old secret',meta:{key:'secret'}}]}]});await f.api.flush();
   const value=parsed(f);assert.equal(value.route.name,'chats');assert.equal(value.drafts[0].text.length,20000);assert.equal(value.drafts[0].image,undefined);assert.equal(value.drafts[0].quote,'quote-id');assert.equal(value.chats[0].messages,undefined);assert.doesNotMatch(JSON.stringify(value),/secret|csrf|models|image/);
 });
+test('page checkpoint preserves the latest 50 distinct conversation reading positions',async()=>{
+  const f=fixture();f.api.beginSession(scope);f.setCheckpoint({route:{name:'chats'},chats:Array.from({length:60},(_,id)=>({roleId:'friend-'+id,anchor:'message-'+id}))});await f.api.flush();
+  assert.equal(parsed(f).chats.length,50);assert.equal(parsed(f).chats[0].roleId,'friend-10');assert.equal(parsed(f).chats.at(-1).roleId,'friend-59');
+});
+
 test('writing another draft never evicts earlier unsent drafts as ordinary cache',async()=>{
   const f=fixture();f.api.beginSession(scope);f.setCheckpoint({drafts:[0,1,2,3,4].map(id=>({roleId:String(id),text:String(id).repeat(20000)}))});await f.api.flush();assert.equal(parsed(f).drafts.at(-1).roleId,'4');assert.equal(parsed(f).drafts.length,5);assert.equal(parsed(f).drafts.reduce((size,draft)=>size+draft.text.length,0),100000);
 });
@@ -76,27 +82,34 @@ test('input and scroll do no synchronous storage or geometry work; lifecycle awa
 test('a temporary connection error clears live UI memory and retains durable drafts for a later retry',async()=>{
   const f=fixture();f.api.beginSession(scope);await f.api.flush();await f.api.clearSession({preserveCache:true});assert.equal(f.clears,1);assert.equal(f.api.restore(),null);assert.equal(f.cache.get(scope).drafts[0].text,'未发送草稿');f.hydrate(scope);f.api.beginSession(scope);assert.equal(f.api.restore().drafts[0].text,'未发送草稿');
 });
-test('gesture start and cancel preserve the current page; commit uses the ordinary return action',()=>{
-  const f=fixture();assert.equal(f.api.back('start',0,'left'),true);assert.equal(f.backs,0);assert.equal(f.api.back('progress',.4,'left'),true);assert.ok(Math.abs(parseFloat(f.view.properties.get('--android-back-shift'))-36.8)<.1);assert.equal(f.shell.children.length,2);
-  f.api.back('cancel');assert.equal(f.backs,0);assert.equal(f.view.properties.has('--android-back-shift'),false);assert.equal(f.shell.children.length,1);
-  f.api.back('start');f.api.back('commit');assert.equal(f.backs,1);f.canBack(false);assert.equal(f.api.back('commit'),false);assert.equal(f.backs,1);
+test('native gesture frames delegate to the shared real view stack and commit once',()=>{
+  const f=fixture();assert.equal(f.api.back('start',0,'left'),true);assert.equal(f.backs,0);
+  assert.equal(f.api.back('progress',.4,'left'),true);f.api.back('cancel');assert.equal(f.backs,0);
+  assert.deepEqual(f.bridgeCalls.map(call=>call.stage),['start','progress','cancel']);
+  assert.equal(f.bridgeCalls[1].progress,.4);assert.equal(f.shell.children.length,1);
+  f.api.back('commit');assert.equal(f.backs,1);f.canBack(false);assert.equal(f.api.back('commit'),false);assert.equal(f.backs,1);
+});
+test('四个一级页均向安卓桥接返回未处理，由系统退到后台',()=>{
+  const f=fixture();
+  for(const name of ['chats','contacts','discover','me']){
+    f.route({name});f.canBack(false);
+    assert.equal(f.api.back('start',0,'right'),false);
+    assert.equal(f.api.back('commit',0,'right'),false);
+  }
+  assert.equal(f.backs,0);
+});
+test('leaving checkpoints the live page without cloning it',()=>{
+  const f=fixture();f.api.beginSession(scope);f.api.leaving({name:'chat',arg:'one'});
+  assert.equal(f.captureNodes.length,0);assert.equal(f.shell.children.length,1);
 });
 
-test('return gestures reuse one light preview node and evict pages beyond the latest two',()=>{
-  const f=fixture();f.view.dataset.route='chats';
-  const home=f.api.leaving({name:'chats',arg:null});assert.equal(f.captureNodes.length,1);
-  f.view.dataset.route='chat';f.api.back('start');assert.equal(f.shell.children[0],home.node);f.api.back('cancel');
-  f.api.back('start');assert.equal(f.shell.children[0],home.node);assert.equal(f.captureNodes.length,1);f.api.back('cancel');
-  f.api.leaving({name:'chat',arg:'one'});f.view.dataset.route='me';f.api.leaving({name:'me',arg:null});
-  f.view.dataset.route='chat';f.api.back('start');assert.equal(f.previewRequests,1,'an evicted home uses the bounded cold preview renderer');
-});
 test('native chat-open queues until login and current chat is handled by the existing opener',()=>{
   const f=fixture();f.setReady(false);assert.equal(f.api.openChat('two'),false);assert.deepEqual(f.messages,[]);f.api.clearSession();f.api.beginSession(scope);f.setReady(true);f.api.ready();assert.deepEqual(f.messages,['two']);assert.equal(f.api.openChat({id:'one'}),false);
 });
 test('legacy v1 drafts migrate to async storage without automatic sends on reconnect',async()=>{
   const old={version:1,scope,at:Date.now(),route:{name:'chat',arg:'one'},drafts:[{roleId:'one',text:'未发送草稿'}],chats:[{roleId:'one',name:'好友一',anchor:'old-message',messages:[{id:'old-message',content:'旧的正文副本'}]}]};
   const f=fixture({readOnly:true,storage:new Map([[key,JSON.stringify(old)]])});f.api.beginSession(scope);const restored=f.api.restore();assert.equal(restored.drafts[0].text,'未发送草稿');assert.equal(restored.chats[0].anchor,'old-message');
-  f.setCheckpoint({...restored,drafts:[{roleId:'one',text:'断网继续写的新草稿'}]});await f.api.flush();assert.equal(parsed(f).drafts[0].text,'断网继续写的新草稿');assert.equal(parsed(f).chats[0].messages,undefined);assert.deepEqual(f.messages,[]);f.events.online();assert.equal(f.retries,1);assert.deepEqual(f.messages,[]);
+  f.setCheckpoint({...restored,drafts:[{roleId:'one',text:'断网继续写的新草稿'}]});await f.api.flush();assert.equal(parsed(f).drafts[0].text,'断网继续写的新草稿');assert.equal(parsed(f).chats[0].messages,undefined);assert.deepEqual(f.messages,[]);f.events.online?.();assert.equal(f.retries,0,'the app connection controller owns reconnect');assert.deepEqual(f.messages,[]);
 });
 test('offline display delegates to the existing normal app UI without replacing its DOM',()=>{
   const calls=[],f=fixture({showOffline:(reason,connecting)=>{calls.push({reason,connecting});return true;}}),child=new Element();f.view.append(child);
@@ -122,7 +135,7 @@ test('foreground portrait reuses the existing safe avatar renderer and falls bac
   const calls=[],image=new Element('img'),pipi={avatar(role,size,eager){calls.push({avatar:role.avatar,size,eager});return role.avatar?'<img src="/api/media/'+ 'a'.repeat(64)+'.png">':'<span>默认头像</span>';}};
   const f=fixture({pipi,avatarImage:image});f.route({name:'chats'});const role={id:'one',name:'好友一',avatar:'/api/media/'+'a'.repeat(64)+'.png',unread:1},base={messages:[],roles:[role],settings:{}};
   f.notices.observeState(base,{...base,messages:[{id:'avatar',roleId:'one',sender:'assistant',status:'sent',type:'text',content:'图片头像',createdAt:1}]});const portrait=f.shell.children.at(-1).children[0];
-  assert.equal(calls[0].avatar,role.avatar);assert.equal(calls[0].size,36);assert.equal(calls[0].eager,true);assert.match(portrait.innerHTML,/<img/);image.onerror();assert.equal(calls[1].avatar,'');assert.equal(portrait.innerHTML,'<span>默认头像</span>');assert.equal(portrait.attributes['aria-hidden'],'true');
+  assert.equal(calls[0].avatar,role.avatar);assert.equal(calls[0].size,40);assert.equal(calls[0].eager,true);assert.match(portrait.innerHTML,/<img/);image.onerror();assert.equal(calls[1].avatar,'');assert.equal(portrait.innerHTML,'<span>默认头像</span>');assert.equal(portrait.attributes['aria-hidden'],'true');
 });
 test('foreground pat removes only its known sender prefix and keeps the custom action suffix',()=>{
   const f=fixture({web:true});f.route({name:'chats'});const base={messages:[],roles:[{id:'one',name:'老秦',remark:'秦先生',unread:1}],settings:{}};let previous=base;
@@ -241,6 +254,19 @@ test('port handshake retains startup commands until ready and confirms each acce
   const acknowledge=(row,result)=>port.onmessage({data:JSON.stringify({requestId:row.requestId,result})});
   acknowledge(sent[0],'ok');assert.deepEqual(sent.map(row=>row.action),['ready','begin','snapshot']);
   acknowledge(sent[1],'queued');acknowledge(sent[2],'queued');f.flush();assert.deepEqual(f.prompts,[],'Healthy acknowledged port stays off the synchronous renderer bridge');
+});
+
+test('the common native host attaches only after the current token-bound port acknowledges ready',()=>{
+  const connections=[],received=[];let disconnected=0;
+  const nativeHost={connectAndroidSession:send=>connections.push(send),disconnectAndroidSession:()=>disconnected++,receiveAndroidEvent:event=>received.push(event)};
+  const f=fixture({sessionResume:true,sessionEvents:true,token:'current-document',nativeHost}),sent=[];
+  const port={postMessage:raw=>sent.push(JSON.parse(raw)),close(){}};
+  f.events.message({data:'pipi-session-port:wrong-document',ports:[port]});assert.equal(sent.length,0);assert.equal(connections.length,0);
+  f.events.message({data:'pipi-session-port:current-document',ports:[port]});assert.equal(connections.length,0);
+  port.onmessage({data:JSON.stringify({requestId:sent[0].requestId,result:'denied'})});assert.equal(connections.length,0);
+  port.onmessage({data:JSON.stringify({requestId:sent[0].requestId,result:'ok'})});assert.equal(connections.length,1);
+  port.onmessage({data:JSON.stringify({event:'resume'})});assert.equal(received[0].event,'resume');
+  f.api.clearSession();assert.ok(disconnected>=2);assert.equal(connections[0]({action:'verify'}),false,'revoked peers cannot send commands through the common host');
 });
 
 test('ready alone cannot consume an unacknowledged snapshot and old APK ports safely fall back',()=>{

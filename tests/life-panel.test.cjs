@@ -4,7 +4,7 @@ const FixtureState=require('./fixtures/stored-state.cjs');
 const {sampleState}=require('../scripts/sample-data.cjs');
 const test=require('node:test'),assert=require('node:assert/strict');
 const Panel=require('../lib/engine/life-panel.cjs'),S=require('../lib/state.cjs'),Photo=require('../lib/engine/modules/selfie.cjs');
-function setup(){let state=sampleState();state.messages=[];return {roleId:state.roles[0].id,preview:true,getState:()=>state,mutate:fn=>{const next=structuredClone(state),value=fn(next);state=next;return {state,value};},runtime:{onUsage:()=>{}}};}
+function setup(){let state=sampleState();state.messages=[];state.settings.ai.sources.push({id:'moment-fixture',name:'隔离测试',baseUrl:'https://isolated.invalid',key:'fixture'});for(const id of ['test-caption','synthetic-caption'])state.settings.ai.models.push({id,sourceId:'moment-fixture',model:id,kind:'chat',capabilities:['text','image']});return {roleId:state.roles[0].id,preview:true,getState:()=>state,mutate:fn=>{const next=structuredClone(state),value=fn(next);state=next;return {state,value};},runtime:{onUsage:()=>{}}};}
 
 test('role panel uses the friend switch and reports the outreach source and current schedule',()=>{
  const ctx=setup(),s=ctx.getState(),id=ctx.roleId;
@@ -105,21 +105,20 @@ test('revoking image permission during generation prevents draft storage',async 
  assert.equal(Panel.view(ctx.getState(),ctx.roleId,{preview:true}).photos.length,0);
 });
 
-test('朋友圈关闭配图仍发文字，生成、写文案和正式发布中途关闭也不写入相册',async t=>{
+test('朋友圈关闭配图仍发文字，生成、写文案和正式发布中途关闭也不写入相册',async()=>{
  const M=require('../lib/engine/modules/life-moments.cjs'),R=require('../lib/engine/registry.cjs'),A=require('../lib/engine/actions.cjs');
- const modelCall=t.mock.method(require('../lib/engine/models.cjs'),'call');
  const at=Date.parse('2026-11-17T10:00:00Z'),image='data:image/png;base64,aW1hZ2U=';
  for(const [stage,setting] of [['allowed',''],['without-caption',''],['caption-unavailable',''],['before','autoMomentsPhoto'],['before','enabled'],['before','allowImages'],['photo','autoMomentsPhoto'],['caption','enabled'],['publish','allowImages']]){
   const ctx=setup(),id=ctx.roleId;ctx.mutate(s=>{s.moments=[];s.settings.ai.assign.caption=stage==='without-caption'?'':'test-caption';});
   const disable=()=>ctx.mutate(s=>R.apply(s,setting==='allowImages'?'actions':'selfie',{[setting]:false}));
   if(stage==='before')disable();
   let photos=0,captions=0;
-  modelCall.mock.mockImplementation(async(_s,q)=>{
-    if(q.purpose==='caption'){captions++;if(stage==='caption-unavailable')throw Object.assign(Error('未配置转述模型'),{code:'PROVIDER_UNCONFIGURED'});if(stage==='caption')disable();}
-    return {message:{content:JSON.stringify(q.purpose==='caption'?{skip:false,text:'图片文案'}:{skip:false,text:'文字发圈',imagePrompt:'拍一朵花'})}};
-  });
   const options={...ctx,now:at,clock:()=>at,scheduleSnapshot:()=>({day:'2026-11-17',version:'one',phone:'free',currentSlot:{startAt:at-60000,endAt:at+600000,activity:'散步',restType:'none'}}),
    generateRolePhoto:async()=>{photos++;if(stage==='photo')disable();return [{id:'shot',image,prompt:'完整拍摄提示',createdAt:at+777}];},
+   modelApi:{call:async(_s,q)=>{
+    if(q.purpose==='caption'){captions++;if(stage==='caption-unavailable')throw Object.assign(Error('未配置转述模型'),{code:'PROVIDER_UNCONFIGURED'});if(stage==='caption')disable();}
+    return {message:{content:JSON.stringify(q.purpose==='caption'?{skip:false,text:'图片文案'}:{skip:false,text:'文字发圈',imagePrompt:'拍一朵花'})}};
+   }},
    executeAction:(name,args,c)=>{if(stage==='publish'&&args.images.length)disable();return A.execute(name,args,c);}
   };
   await M.runNow(options);await M.runNow(options);
@@ -131,6 +130,19 @@ test('朋友圈关闭配图仍发文字，生成、写文案和正式发布中�
   assert.equal(Object.values(s.engine.data.lifeMoments.records[id])[0].pendingPhoto,undefined);
  }
 });
+test('朋友圈默认无转述模型直接发布；模型适配器注入不隐式启用配文',async t=>{
+ const M=require('../lib/engine/modules/life-moments.cjs'),Models=require('../lib/engine/models.cjs');
+ const at=Date.parse('2026-11-17T10:00:00Z'),image='data:image/png;base64,aW1hZ2U=';
+ for(const mode of ['production-default','injected-default','injected-caption','borrowed-chat']){
+  const ctx=setup(),calls=[];let photos=0;ctx.mutate(s=>{s.moments=[];s.settings.ai.assign.caption=mode==='injected-caption'?'synthetic-caption':'';if(mode==='borrowed-chat')s.settings.ai.assign.chat='test-caption';});
+  const call=async(_s,q)=>{calls.push(q.purpose);if(q.purpose==='caption')assert.equal(q.modelId,mode==='borrowed-chat'?'test-caption':undefined);q.beforeRequest?.();return {message:{content:JSON.stringify(q.purpose==='caption'?{skip:false,text:'真实配文'}:{skip:false,text:'原始文案',imagePrompt:'公园花朵'})}};};
+  const mock=mode==='production-default'?t.mock.method(Models,'call',call):null;
+  const options={...ctx,now:at,clock:()=>at,scheduleSnapshot:()=>({day:'2026-11-17',version:'stable',phone:'free',currentSlot:{startAt:at-100,endAt:at+600000,activity:'看花',restType:'none'}}),generateRolePhoto:async()=>{photos++;return [{id:'photo',image,prompt:'花朵',createdAt:at}];},...(mode==='production-default'?{}:{modelApi:{call}})};
+  const caption=mode==='injected-caption'||mode==='borrowed-chat';
+  try{await M.runNow(options);await M.runNow(options);assert.deepEqual(calls,caption?['chat','caption']:['chat'],mode);assert.equal(photos,1,mode);assert.equal(ctx.getState().moments.length,1,mode);assert.equal(ctx.getState().moments[0].content,caption?'真实配文':'原始文案',mode);assert.deepEqual(ctx.getState().moments[0].images,[image],mode);}finally{mock?.mock.restore();}
+ }
+});
+
 test('朋友圈写文案失败重试，只生图一次；旧双记录用拍摄身份去重，相同图片可独立拍摄',async()=>{
  const M=require('../lib/engine/modules/life-moments.cjs'),ctx=setup(),id=ctx.roleId,at=Date.parse('2026-11-17T10:00:00Z'),image='data:image/png;base64,aW1hZ2U=';
  let clock=at,photos=0,captions=0;

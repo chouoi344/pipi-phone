@@ -39,9 +39,9 @@ function mount(html,parent){
 }
 function fixture(type='redpacket'){
   const data={profile:{name:'我'},roles:[{id:'friend',name:'朋友',wechatId:'friend_id'}],wallet:{balanceCents:100000,transactions:[]},stickers:[{id:'saved',image:PNG}]};
-  const calls=[],notices=[],reads=[],env={pending:[],document:null};let form,actError='';
+  const calls=[],notices=[],reads=[],env={pending:[],document:null};let form,actError='',closes=0;
   const document={activeElement:null,querySelector:selector=>selector==='#overlay > .page-editor .modal-form'?form:form?.querySelector(selector),querySelectorAll:selector=>form?.querySelectorAll(selector)||[]};env.document=document;
-  const P={getState:()=>data,icons:{},esc:value=>String(value??''),avatar:()=>'',toast:message=>notices.push(message),refresh(){},closePage(){form.connected=false;},goBack(){},
+  const P={getState:()=>data,icons:{},esc:value=>String(value??''),avatar:()=>'',toast:message=>notices.push(message),refresh(){},closePage(){form.connected=false;},closeModal(){closes++;},goBack(){},
     openPage(_title,html,submit){form=new Element('form',{},env);form.innerHTML='<div class="modal-header"></div>'+html;form.addEventListener('submit',async event=>{event.preventDefault();await submit(form);});},
     uploadImageData:async image=>image,
     uploadImage:async file=>{reads.push(file.name);if(file.error)throw new Error(file.error);return file.image;},
@@ -49,7 +49,7 @@ function fixture(type='redpacket'){
   const context=vm.createContext({window:{Pipi:P},document,crypto:{randomUUID:()=> 'isolated-ui-request'},Event:UIEvent,FormData:class{constructor(form){this.form=form;}get(key){return this.form.elements[key]?.value??null;}},setTimeout,clearTimeout,setInterval,clearInterval,AbortController});
   vm.runInContext(source,context);context.window.PipiFeatures.transfer(type,'friend');
   const find=selector=>{const node=form.querySelector(selector);assert.ok(node,'missing '+selector);return node;};
-  return {data,calls,notices,reads,form,find,setError:value=>actError=value,
+  return {data,calls,notices,reads,form,find,setError:value=>actError=value,features:context.window.PipiFeatures,get closes(){return closes;},
     mode:()=>form.dataset.payInput,click:selector=>find(selector).click(),key:value=>find('[data-pay-key="'+value+'"]').click(),
     async flush(){while(env.pending.length)await Promise.all(env.pending.splice(0));},
     keydown(node,key){const event=new UIEvent('keydown',{key,bubbles:true,isComposing:false});node.dispatchEvent(event);if(key==='Enter'&&!event.defaultPrevented&&node.tagName==='INPUT')form.dispatchEvent(new UIEvent('submit',{bubbles:true}));return event;},
@@ -83,6 +83,24 @@ test('transfer retains its initially open keypad and sends without a redpacket a
   const f=fixture('transfer');assert.equal(f.mode(),'amount');assert.equal(f.find('.pay-keypad').hidden,false);assert.equal(f.form.querySelector('#redpacket-emoji'),null);
   for(const key of ['2','5','.','5','0'])f.key(key);f.click('.wallet-pay-confirm');await f.flush();
   assert.equal(f.calls.length,1);assert.equal(f.calls[0].payload.type,'transfer');assert.equal(f.calls[0].payload.amountCents,2550);assert.equal(Object.hasOwn(f.calls[0].payload,'stickerImage'),false);
+});
+test('转账支持实体键盘输入，并按 7、9 字符调整金额字号',()=>{
+  const f=fixture('transfer'),amount=f.find('.pay-amount-text');
+  for(const key of ['9','9','9','9','9','9','.','9']){
+    assert.equal(f.keydown(f.form,key).defaultPrevented,true);
+  }
+  assert.equal(f.form.elements.amount.value,'999999.9');
+  assert.ok(amount.classList.contains('pay-amount-long'));assert.ok(!amount.classList.contains('pay-amount-xlong'));
+  f.keydown(f.form,'9');assert.ok(amount.classList.contains('pay-amount-xlong'));
+  f.keydown(f.form,'Backspace');assert.ok(!amount.classList.contains('pay-amount-xlong'));
+  assert.equal(f.form.elements.amount.value,'999999.9');assert.equal(f.calls.length,0);
+});
+test('零钱明细中的交易记录已不存在时，提示并保留父页',async()=>{
+  const f=fixture('transfer');
+  await f.features.walletTransaction('missing',undefined,{nested:true});
+  assert.equal(f.notices.at(-1),'这笔交易记录不存在');assert.equal(f.closes,0);
+  await f.features.walletTransaction('missing');
+  assert.equal(f.closes,1);
 });
 test('multiple sticker files submit one complete request and failures leave the panel, amount and blessing unchanged',async()=>{
   const f=fixture();f.click('[data-pay-focus]');f.key('6');f.focusNote('保留祝福');f.click('#redpacket-emoji');const upload=f.find('[data-packet-upload]');assert.equal(upload.hasAttribute('multiple'),true);

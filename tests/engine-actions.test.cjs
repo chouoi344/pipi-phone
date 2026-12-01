@@ -8,6 +8,19 @@ function fixture(){
   const ctx=roleId=>({getState,mutate,roleId,settings:R.values(state,'actions'),scheduler:J});
   return {getState,mutate,ctx,a,b,state:()=>state};
 }
+test('引用回复的首段被角色名过滤时，第一条可见气泡保留引用',async()=>{
+  const f=fixture(),target=f.mutate(s=>{
+    R.apply(s,'segments',{enabled:true});
+    return S.message(s,S.role(s,f.a),'user','原消息');
+  }).value;
+  const role=S.role(f.state(),f.a);
+  const result=await A.execute('reply_quote',{messageId:target.id,text:role.name+'拍了拍我。\n\n这句才是回复。\n\n这是后续。'},f.ctx(f.a));
+  const replies=f.state().messages.filter(m=>m.sender==='assistant');
+  assert.deepEqual(replies.map(m=>m.content),['这句才是回复。','这是后续。']);
+  assert.equal(replies[0].id,result.messageId);
+  assert.equal(replies[0].meta.quote.messageId,target.id);
+  assert.equal(replies[1].meta?.quote,undefined);
+});
 test('发现页的全局开关统一限制角色工具可见性与执行，重新开启保留能力',async()=>{
   const f=fixture();
   const toggles={allowPat:'pat_user',allowQuote:'reply_quote',allowRecall:'recall_message',allowStickers:'send_sticker'};

@@ -28,7 +28,10 @@
   function paintWaiting(view, typing) {
     const current = view.querySelector('.waterdrop-waiting');
     const rows = typing || !connected || !waiting.size ? [] : [...view.querySelectorAll('.message-row[data-message]')];
-    const row = rows.findLast(item => waiting.get(item.dataset.message) === view.dataset.chatRole);
+    let row;
+    for(let index=rows.length-1;index>=0;index--){
+      if(waiting.get(rows[index].dataset.message)===view.dataset.chatRole){row=rows[index];break;}
+    }
     const body = row?.querySelector('.message-body');
     if (current && current.parentElement === body) return;
     if (current) current.remove();

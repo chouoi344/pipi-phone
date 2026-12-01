@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const {appFunction,linkAppDependencies}=require('./fixtures/app-source.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -32,6 +33,8 @@ async function fixture(t,sourceUrl){
   }};
 }
 function productFunction(name){
+  if(name==='configureMediaLimits')return appFunction(name,'media-upload');
+  if(name==='renderAbout')return appFunction(name,'settings-pages');
   const start=new RegExp('^  (?:async )?function '+name+'\\(','m').exec(uiSource);
   assert.ok(start,name);
   const from=start.index,end=uiSource.indexOf('\n  }',from);
@@ -39,10 +42,12 @@ function productFunction(name){
   return uiSource.slice(from,end+4);
 }
 async function renderFromStatus(status){
-  const calls=[],scope=vm.createContext({status,calls,performance,localStorage:{getItem(){return null;},removeItem(){}}});
-  vm.runInContext(`let sourceUrl='',state=null,binaryMedia=false,imageVariants=false,storageMaintenance=false,streamingBackup=false,accountSecurity=false,setupTokenRequired=false,momentExclusions=false,rolePanelAvailable=false;
+  const calls=[],scope=vm.createContext({status,calls,performance,AbortController,setTimeout,clearTimeout,localStorage:{getItem(){return null;},removeItem(){}}});
+  linkAppDependencies(scope);
+  vm.runInContext(`let lastBackupAt=null,sourceUrl='',state=null,binaryMedia=false,imageVariants=false,storageMaintenance=false,streamingBackup=false,accountSecurity=false,setupTokenRequired=false,momentExclusions=false,rolePanelAvailable=false;
     const window={PipiSkins:{configure(){}},PipiHistorySearch:{configure(){}}};async function restoreBrowserPage(){}
     let authEpoch=0,lastStatus=null,sessionScope='',sessionConfirmed=false,localMode='checking',localUiRestored=false;
+    let bootRetryTimer,bootBlocked=false,bootProblem='';const connection={resume(){},setOnline(){}};
     const logoutPendingKey='logout';function paintConnectionMode(){}
     const icons={chat:'',chevron:''};
     const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -54,6 +59,8 @@ async function renderFromStatus(status){
     ${productFunction('restoreLocalSession')}
     ${productFunction('reconcilePendingLogout')}
     ${productFunction('renderAbout')}
+    ${productFunction('bindSessionCache')}
+    ${productFunction('startSession')}
     ${productFunction('boot')}
     globalThis.ui={boot,renderAbout};`,scope);
   await scope.ui.boot();

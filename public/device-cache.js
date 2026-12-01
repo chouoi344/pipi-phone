@@ -27,7 +27,10 @@
     if(!target)return;
     const urls=[...document.querySelectorAll('script[src],link[rel="stylesheet"][href]')]
       .filter(node=>!node.disabled&&(!node.media||matchMedia(node.media).matches))
-      .map(node=>node.src||node.href).filter(url=>new URL(url).pathname.startsWith('/dist/'));
+      .map(node=>node.src||node.href).filter(url=>{
+        const path=new URL(url).pathname;
+        return path.startsWith('/dist/')||path==='/local-cache.js';
+      });
     if(urls.length)target.postMessage({type:'pipi-programs',urls});
   }
   window.PipiDeviceCache={

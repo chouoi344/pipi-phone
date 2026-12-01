@@ -9,6 +9,7 @@ import android.media.AudioRecord;
 import android.media.MediaRecorder;
 import android.os.Build;
 import android.os.Handler;
+import android.os.SystemClock;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -19,6 +20,7 @@ import java.nio.ByteOrder;
  * Avoids MediaRecorder short-stop (-1007) crashes, OEM AAC bitrate overshoot, and WebView AAC decode gaps.
  */
 final class VoiceCapture {
+    interface LevelListener { void level(float value); }
     private static final int SAMPLE_RATE = 16000;
     private static final int CHANNEL_CONFIG = AudioFormat.CHANNEL_IN_MONO;
     private static final int AUDIO_FORMAT = AudioFormat.ENCODING_PCM_16BIT;
@@ -28,6 +30,7 @@ final class VoiceCapture {
     private final Context context;
     private final Handler handler;
     private final Runnable timeout;
+    private LevelListener levels;
     private final Object lock = new Object();
     private AudioRecord recorder;
     private Thread readerThread;
@@ -35,16 +38,19 @@ final class VoiceCapture {
     private volatile boolean capturing;
     private AudioManager audioManager;
     private Object focusRequest;
+    private final AudioManager.OnAudioFocusChangeListener focusListener;
 
     VoiceCapture(Context context, Handler handler, Runnable interrupted) {
         this.context = context.getApplicationContext();
         this.handler = handler;
         timeout = () -> { cancel(); interrupted.run(); };
+        focusListener=change->{if(change<0&&isRecording())handler.post(timeout);};
     }
 
     boolean isRecording() {
         synchronized (lock) { return capturing && recorder != null; }
     }
+    void setLevelListener(LevelListener listener) { levels=listener; }
 
     void start() throws IOException {
         // Defensively clear any stale session so a prior focus glitch can never lock the mic for 65s.
@@ -58,8 +64,8 @@ final class VoiceCapture {
             throw new IOException("无法初始化麦克风，请检查系统录音权限");
         }
         ByteArrayOutputStream out = new ByteArrayOutputStream(64 * 1024);
-        requestAudioFocus();
         try {
+            requestAudioFocus();
             created.startRecording();
             if (created.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
                 throw new IOException("麦克风启动失败，请确认未被其他应用占用");
@@ -69,7 +75,7 @@ final class VoiceCapture {
             abandonAudioFocus();
             throw failure;
         }
-        Thread worker = new Thread(() -> readLoop(created, out, Math.max(2048, minBuf)), "pipi-voice-capture");
+        Thread worker = new Thread(() -> readLoop(created, out, 1024), "pipi-voice-capture");
         synchronized (lock) {
             recorder = created;
             pcmBuffer = out;
@@ -96,6 +102,7 @@ final class VoiceCapture {
 
     private void readLoop(AudioRecord activeRecorder, ByteArrayOutputStream out, int chunkSize) {
         byte[] chunk = new byte[chunkSize];
+        long lastLevel=0;
         while (capturing) {
             int read;
             try {
@@ -109,10 +116,18 @@ final class VoiceCapture {
                     if (remaining <= 0) break;
                     out.write(chunk, 0, Math.min(read, remaining));
                 }
+                long at=SystemClock.uptimeMillis();
+                if(at-lastLevel>=33){lastLevel=at;float level=normalizedLevel(chunk,read);handler.post(()->{if(capturing&&recorder==activeRecorder&&levels!=null)levels.level(level);});}
             } else if (read < 0) {
                 break;
             }
         }
+        handler.post(()->{if(capturing&&recorder==activeRecorder)timeout.run();});
+    }
+    static float normalizedLevel(byte[] pcm,int length) {
+        double sum=0;int samples=length/2;
+        for(int at=0;at+1<length;at+=2){int value=(short)((pcm[at]&255)|(pcm[at+1]<<8));sum+=(double)value*value;}
+        return samples==0?0:(float)Math.min(1,Math.sqrt(sum/samples)/32768d*6);
     }
 
     byte[] finishWav() throws IOException {
@@ -142,6 +157,7 @@ final class VoiceCapture {
         } finally {
             try { activeRecorder.release(); } catch (RuntimeException ignored) {}
             abandonAudioFocus();
+            if(levels!=null)levels.level(0);
         }
     }
 
@@ -165,6 +181,7 @@ final class VoiceCapture {
             try { activeRecorder.release(); } catch (RuntimeException ignored) {}
         }
         abandonAudioFocus();
+        if(levels!=null)levels.level(0);
     }
 
     private static byte[] buildWav(byte[] pcm) {
@@ -188,24 +205,25 @@ final class VoiceCapture {
     }
 
     @SuppressWarnings("deprecation")
-    private void requestAudioFocus() {
-        try {
+    private void requestAudioFocus() throws IOException {
             AudioManager mgr = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
-            if (mgr == null) return;
+            if (mgr == null) throw new IOException("无法取得录音音频服务");
             audioManager = mgr;
+            int granted;
             if (Build.VERSION.SDK_INT >= 26) {
                 AudioFocusRequest req = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
                         .setAudioAttributes(new AudioAttributes.Builder()
                                 .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
                                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                                 .build())
+                        .setOnAudioFocusChangeListener(focusListener,handler)
                         .build();
                 focusRequest = req;
-                mgr.requestAudioFocus(req);
+                granted=mgr.requestAudioFocus(req);
             } else {
-                mgr.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT);
+                granted=mgr.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE);
             }
-        } catch (RuntimeException ignored) {}
+            if(granted!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED)throw new IOException("麦克风暂时被其他应用占用，请稍后再试");
     }
 
     @SuppressWarnings("deprecation")
@@ -219,7 +237,7 @@ final class VoiceCapture {
             if (Build.VERSION.SDK_INT >= 26 && req instanceof AudioFocusRequest) {
                 mgr.abandonAudioFocusRequest((AudioFocusRequest) req);
             } else {
-                mgr.abandonAudioFocus(null);
+                mgr.abandonAudioFocus(focusListener);
             }
         } catch (RuntimeException ignored) {}
     }

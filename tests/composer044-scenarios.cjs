@@ -45,10 +45,11 @@ module.exports=async function composer044(t){
 if(require.main===module&&process.argv.includes('--offline')){
   (async()=>{
   const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+  const {appSource,appFunction}=require('./fixtures/app-source.cjs');
   const source=fs.readFileSync(require('node:path').join(__dirname,'../public/app.js'),'utf8');
   const take=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
   const scope=vm.createContext({Node:{TEXT_NODE:3,ELEMENT_NODE:1},Intl,console,window:{PipiEmoji:[{token:'[色]'},{token:'[微笑]'}]}});
-  vm.runInContext(`let composeText='',composerSelection={start:0,end:0},composeComposing=false,sending=false;const route={name:'chat',arg:'isolated'},composerHistories=new Map();const emojiEntries=()=>window.PipiEmoji;const syncComposerDraft=()=>{};`+take('  let emojiSource,emojiLookup;','  function richText(')+take('  function composerDOM(input){','  function readComposerSelection')+take('  function rememberComposerEdit(','  const roleById')+take('  function insertComposerText(','  function scrollChat('),scope);
+  vm.runInContext(`let composeText='',composerSelection={start:0,end:0},composeComposing=false,sending=false;const route={name:'chat',arg:'isolated'},composerHistories=new Map();const emojiEntries=()=>window.PipiEmoji;const syncComposerDraft=()=>{};`+appSource('chat-actions').match(/^  let emojiSource,emojiLookup;$/m)[0]+'\n'+appFunction('compiledEmoji','chat-actions')+take('  function composerDOM(input){','  function readComposerSelection')+take('  function rememberComposerEdit(','  const roleById')+take('  function insertComposerText(','  function scrollChat('),scope);
   const run=(name,code,expected)=>{assert.deepEqual(JSON.parse(JSON.stringify(vm.runInContext(code,scope))),expected);console.log('PASS offline '+name);};
   run('middle insert and selection replace',`composeText='甲乙丙';composerSelection={start:1,end:2};insertComposerText('[色]');({text:composeText,cursor:composerSelection.start})`,{text:'甲[色]丙',cursor:4});
   run('atomic token deletion',`deleteComposerText();composeText`,'甲丙');

@@ -3,16 +3,22 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 
-FROM dependencies AS tests
+FROM node:24-bookworm-slim AS build-deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+
+FROM build-deps AS tests
 COPY --chown=node:node . .
 USER node
 CMD ["node", "--test", "tests/*.test.cjs"]
 
-FROM dependencies AS web-build
+FROM build-deps AS web-build
 COPY lib/android-assets.cjs ./lib/android-assets.cjs
-COPY scripts/build-assets.cjs scripts/build-webview83-css.cjs ./scripts/
+COPY scripts/build-assets.cjs ./scripts/
 COPY public ./public
-RUN node scripts/build-assets.cjs --prebuild
+COPY src/web ./src/web
+RUN npm run build:web
 
 FROM caddy:2.11.9-alpine AS gateway
 
@@ -36,8 +42,9 @@ COPY --from=install-bundle /usr/local/bin/caddy /usr/bin/caddy
 COPY --from=install-bundle /opt/pipi-install /opt/pipi-install
 COPY --chown=node:node server.cjs LICENSE LICENSE-MIT.txt THIRD_PARTY_NOTICES.md ./
 COPY --chown=node:node lib ./lib
-COPY --chown=node:node scripts/migrate-messages.cjs scripts/build-assets.cjs scripts/build-webview83-css.cjs ./scripts/
+COPY --chown=node:node scripts/migrate-messages.cjs scripts/build-assets.cjs ./scripts/
 COPY --chown=node:node public ./public
+COPY --chown=node:node src/web ./src/web
 COPY --from=web-build --chown=node:node /app/build/web-assets ./build/web-assets
 RUN install -d /etc/caddy && install -d -o node -g node /app/data /data /data/caddy
 USER node

@@ -15,17 +15,13 @@ async function measure(browser,label,app){
     for(const visit of ['cold','warm']){
       await page.goto('about:blank');
       requests.length=0;
-      await page.goto(base+'/');
+      await page.goto(base+'/',{waitUntil:page.waitForLoadState?'networkidle':'networkidle0'});
       await page.waitForSelector('#auth-form');
-      if(page.waitForLoadState)await page.waitForLoadState('networkidle');
-      else await page.waitForNetworkIdle();
       assert.ok(requests.includes('/')&&requests.includes('/api/status'));
-      const css=requests.filter(url=>url.endsWith('.css')),js=requests.filter(url=>url.startsWith('/dist/')&&url.endsWith('.js'));
+      const css=requests.filter(url=>url.endsWith('.css')),js=requests.filter(url=>url==='/local-cache.js'||url.startsWith('/dist/')&&url.endsWith('.js'));
       console.log(label,visit,{css:css.length,js:js.length,html:requests.filter(url=>url==='/').length});
       if(visit==='cold'){
-        assert.equal(css.length,label==='Chromium 83'?3:2);assert.deepEqual(js,['/dist/app.bundle.js']);
-        assert.ok(css.includes('/dist/core.css')&&css.includes('/dist/skin-classic.css'));
-        if(label==='Chromium 83')assert.ok(css.includes('/dist/webview83.css'));
+        assert.deepEqual(css,['/dist/app.css']);assert.deepEqual(js,['/local-cache.js','/dist/app.bundle.js']);
       }else{
         assert.deepEqual(css,[]);assert.deepEqual(js,[]);
       }
@@ -34,13 +30,16 @@ async function measure(browser,label,app){
 }
 
 (async()=>{
+  const selected=new Set(process.argv.slice(2)),wants=name=>!selected.size||selected.has(name);
   const dataDir=await fs.mkdtemp(path.join(os.tmpdir(),'pipi-cache-browser-'));
   const app=createApp({dataDir,host:'127.0.0.1',port:0,mediaTimers:false});
   try{
     await app.listen();
-    await measure(await chromium.launch({executablePath:process.env.PIPI_CHROME,headless:true}),'Chromium',app);
-    await measure(await webkit.launch(),'WebKit',app);
-    const puppeteer=require(process.env.PIPI_LEGACY_PUPPETEER||'puppeteer-core');
-    await measure(await puppeteer.launch({executablePath:process.env.PIPI_CHROMIUM83,headless:true,args:['--no-sandbox']}),'Chromium 83',app);
+    if(wants('chromium'))await measure(await chromium.launch({executablePath:process.env.PIPI_CHROME,headless:true}),'Chromium',app);
+    if(wants('webkit'))await measure(await webkit.launch(),'WebKit',app);
+    if(wants('83')){
+      const puppeteer=require(process.env.PIPI_LEGACY_PUPPETEER||'puppeteer-core');
+      await measure(await puppeteer.launch({executablePath:process.env.PIPI_CHROMIUM83,headless:true,args:['--no-sandbox']}),'Chromium 83',app);
+    }
   }finally{await app.close();await fs.rm(dataDir,{recursive:true,force:true});}
 })().catch(error=>{console.error(error);process.exitCode=1;});

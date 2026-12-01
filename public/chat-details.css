@@ -1,0 +1,14 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+.conversation-preview .preview-draft{color:var(--danger);font-weight:500;margin-right:4px}
+.conversation-preview .preview-typing{color:var(--accent-dark);font-weight:500}
+.search-hl{background:var(--search-highlight-bg);color:var(--search-highlight-ink);font-weight:600;padding:0 2px;border-radius:3px}
+.search-result .search-result-heading{display:flex;align-items:center;justify-content:space-between;min-width:0}
+.search-result-heading>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.search-count{font-size:11.5px;font-weight:500;color:var(--accent-dark);background:var(--accent-soft);padding:2px 8px;border-radius:var(--radius-pill);white-space:nowrap;flex-shrink:0;margin-left:8px}
+.phone-shell .chat-new-messages{height:36px;min-height:36px;right:14px;bottom:14px;padding:0 14px;border-radius:var(--radius-pill);background:var(--bg-surface);color:var(--accent-dark);border:1px solid var(--border-floating);box-shadow:var(--shadow-float);font-size:13px;font-weight:600}
+html[data-skin] body #view[data-route=chat] .system-message--recalled .recall-edit{color:var(--ink-link);font-size:12.5px;font-weight:400;margin-left:6px;padding:4px 2px}
+.phone-shell .conversation{transition:transform 240ms var(--ease-ios)}
+.phone-shell .conversation.swiped{transform:translate3d(calc(-1 * var(--conversation-action-width,216px)),0,0)}
+.phone-shell .conversation-wrap.conversation-dragging .conversation{transition:none;will-change:transform}
+.phone-shell .waterdrop-conversation-group .conversation-wrap.conversation-dragging .conversation-actions{opacity:1;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.phone-shell .conversation{transition:none}}

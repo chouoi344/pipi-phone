@@ -7,9 +7,12 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
+const {appFunction,linkAppDependencies}=require('./fixtures/app-source.cjs');
 const source=fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8');
-const motionSource=fs.readFileSync(path.join(__dirname,'../public/ui-motion.js'),'utf8');
+const motionSource=fs.readFileSync(path.join(__dirname,'../src/web/core/view-stack.js'),'utf8');
 function productFunction(name,script=source){
+  if(script===source&&name==='bindChatThumbnails')return appFunction(name,'media-upload');
+  if(script===source&&['patChat','readTextMessage','cancelAvatarTaps','bindChat','loadedSearchMessages','highlightSearchText','bindHistorySearch','renderGlobalSearch'].includes(name))return appFunction(name,'chat-actions');
   const match=new RegExp('^  (?:async )?function '+name+'\\(','m').exec(script);assert.ok(match,name);
   const rest=script.slice(match.index+match[0].length),end=/\n  (?:async )?function /.exec(rest);assert.ok(end,name+' boundary');
   return script.slice(match.index,match.index+match[0].length+end.index);
@@ -17,7 +20,7 @@ function productFunction(name,script=source){
 function fixture(messages=[]){
   let now=1000,sequence=0,refreshes=0,menus=0,payments=0;const jobs=new Map(),calls=[],requests=[],navigation=[],readers=[],toasts=[];
   const tokenList=()=>({tokens:new Set(),add(value){this.tokens.add(value);},remove(value){this.tokens.delete(value);},contains(value){return this.tokens.has(value);}});
-  const node=dataset=>({dataset,isConnected:true,classList:tokenList(),closest(){return null;}});
+  const node=dataset=>({dataset,isConnected:true,classList:tokenList(),addEventListener(){},closest(){return null;}});
   const avatars=['self','contact'].map((target,i)=>{const el=node({chatAvatar:target}),row=node({message:'message-'+i});row.querySelector=()=>el;el.closest=()=>row;el.row=row;return el;});
   const bubbles=messages.map(m=>{const el=node({bubble:m.id});if(m.imageBubble)el.classList.add('image-bubble');return el;});
   const list={},reader=node({}),sheet=node({});
@@ -27,18 +30,19 @@ function fixture(messages=[]){
     sendAction(type,payload){calls.push({type,payload:JSON.parse(JSON.stringify(payload))});return new Promise((resolve,reject)=>requests.push({resolve,reject}));},
     changeView(name,arg){navigation.push({name,arg});for(const el of avatars)el.isConnected=false;},countRefresh(){refreshes++;},countMenu(){menus++;},countPayment(){payments++;},
     captureReader(title,html){readers.push({title,html});},captureToast:text=>toasts.push(text)});
+  linkAppDependencies(scope);
   vm.runInContext(`let imageVariants=false,composeImageMeta=null;let route={name:'chat',arg:'alice'},modalOpen=false,panel='',chatSelection=null,speechSession=null;const patRequests=new Set(),avatarTaps=new Map(),pressTimers=new Set(),state={messages:${JSON.stringify(messages)}};
-    function bindComposer(){}function refresh(){countRefresh();}function showView(name,arg){route={name,arg};changeView(name,arg);}
+    function bindComposer(){}function syncReeditButtons(){}function refresh(){countRefresh();}function showView(name,arg){route={name,arg};changeView(name,arg);}
     function act(type,payload){return sendAction(type,payload);}function toast(text){captureToast(text);}function messageMenu(){modalOpen=true;countMenu();}
     function safeImage(){return false;}function lightbox(){}function playAudio(){}function speakMessage(){}function changeComposerMode(){}
     function richText(text){return text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
     function openPage(title,html){modalOpen=true;captureReader(title,html);}function closeModal(){modalOpen=false;}
-    const reduceMotion={matches:false}; ${productFunction("patAvatar",motionSource)}
-    const window={navigator:{vibrate:ms=>globalThis.vibration=ms},PipiMotion:{patAvatar},PipiFeatures:{walletTransaction(){countPayment();}}};
+    const reduced={matches:false}; ${productFunction("patAvatar",motionSource)}
+    const window={navigator:{vibrate:ms=>globalThis.vibration=ms},PipiViewStack:{patAvatar},PipiFeatures:{walletTransaction(){countPayment();}}};
     ${['patChat','readTextMessage','cancelAvatarTaps','pressTimer','bindChatThumbnails','bindChat'].map(name=>productFunction(name)).join('\n')}
     bindChat();globalThis.api={patChat,bindChat,cancelAvatarTaps,route:()=>route,modal:()=>modalOpen,closeModal};`,scope);
   const advance=ms=>{now+=ms;for(const [id,job]of [...jobs])if(job.at<=now){jobs.delete(id);job.callback();}};
-  const event=(extra={})=>({button:0,clientX:20,clientY:20,detail:1,preventDefault(){this.prevented=true;},...extra});
+  const event=(extra={})=>({target:{closest:()=>null},button:0,clientX:20,clientY:20,detail:1,preventDefault(){this.prevented=true;},...extra});
   const tap=(el,detail=1)=>{el.onpointerdown(event());advance(40);el.onpointerup(event());el.onclick(event({detail}));};
   const settle=async(index=0,error)=>{if(error)requests[index].reject(new Error(error));else requests[index].resolve({});await Promise.resolve();await Promise.resolve();await Promise.resolve();};
   return {scope,api:scope.api,avatars,bubbles,list,reader,sheet,calls,requests,navigation,readers,toasts,advance,event,tap,settle,get refreshes(){return refreshes;},get menus(){return menus;},get payments(){return payments;}};
@@ -126,6 +130,7 @@ test('dragging and cancelling payment cards cannot open a transaction',()=>{
 function offlineSearchScope(inputs) {
   const area={isConnected:true,innerHTML:''};
   const scope=vm.createContext({...inputs,addEventListener(){},area,view:{querySelector:()=>area},navigator:{onLine:true},URLSearchParams,clearTimeout});
+  linkAppDependencies(scope);
   vm.runInContext('globalThis.window=globalThis',scope);
   vm.runInContext(require('node:fs').readFileSync(require('node:path').join(__dirname,'../public/history-search.js'),'utf8'),scope);
   return scope;
@@ -141,7 +146,7 @@ function searchFixture(){
   const scope=offlineSearchScope({messages});
   vm.runInContext(`const state={messages,profile:{name:'me'}},route={arg:'alice'},icons={search:''};let chatSearch='',chatSearchFilter='all',chatSearchDate='';
     function roleById(id){return {id,name:'Alice'};}function roleName(r){return r.name;}function header(){return '';}function avatar(){return '';}function esc(value){return String(value);}function richText(value){return value;}function preview(m){return m.content;}function shortTime(){return '';}function safeImage(value){return value==='safe';}
-    ${productFunction('loadedSearchMessages')}${productFunction('bindHistorySearch')}
+    ${productFunction('loadedSearchMessages')}${productFunction('highlightSearchText')}${productFunction('bindHistorySearch')}
     globalThis.render=(term,filter,date)=>{chatSearch=term;chatSearchFilter=filter;chatSearchDate=date;bindHistorySearch();return area.innerHTML;};`,scope);
   return (...values)=>[...scope.render(...values).matchAll(/data-search-message="([^"]+)"/g)].map(m=>m[1]);
 }
@@ -158,7 +163,7 @@ test('chat search payment category includes both transaction types and date alon
 test('global search includes older hidden-conversation text and preserves contact matching separately',()=>{
   const scope=offlineSearchScope({});vm.runInContext(`const route={name:'global-search'},state={profile:{name:'me'},roles:[{id:'alice',name:'Alice',hidden:true}],messages:[{id:'old',roleId:'alice',sender:'assistant',type:'text',content:'old needle',createdAt:1},{id:'latest',roleId:'alice',sender:'user',type:'text',content:'new message',createdAt:2}]};let globalSearchTerm='needle';
     const icons={search:''};function roleById(id){return state.roles.find(r=>r.id===id);}function roleName(r){return r.name;}function avatar(){return '';}function shortTime(){return '';}function richText(x){return x;}function esc(x){return String(x);}function preview(m){return m.content;}function header(){return '';}function iconButton(){return '';}function tabbar(){return '';}
-    ${productFunction('renderGlobalSearch')}${productFunction('loadedSearchMessages')}${productFunction('bindHistorySearch')}
+    ${productFunction('renderGlobalSearch')}${productFunction('loadedSearchMessages')}${productFunction('highlightSearchText')}${productFunction('bindHistorySearch')}
     globalThis.render=()=>{bindHistorySearch();return renderGlobalSearch()+area.innerHTML;};`,scope);
   const html=scope.render();assert.match(html,/data-global-message="old"/);assert.doesNotMatch(html,/data-global-message="latest"/);assert.match(html,/联系人/);assert.match(html,/聊天记录/);assert.match(html,/cancel-global-search/);assert.doesNotMatch(html,/bottom-tabs|nav-title|new-menu/);
 });

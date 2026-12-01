@@ -3,8 +3,6 @@
 // Keep the bundled UI usable on Android System WebView 83. Native implementations
 // are left intact on current browsers; this file must load before the UI scripts.
 (() => {
-  const legacyLayout = document.getElementById('legacy-layout');
-  if (legacyLayout && !CSS.supports('selector(:is(*))')) legacyLayout.href = legacyLayout.dataset.href;
   if (!Array.prototype.at) Object.defineProperty(Array.prototype, 'at', {
     configurable: true, writable: true, value: function at(index) {
       const offset = Math.trunc(Number(index)) || 0;

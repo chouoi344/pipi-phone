@@ -32,7 +32,7 @@
   paths.down='<path d="m6 9 6 6 6-6"/>';
   paths.up='<path d="m6 15 6-6 6 6"/>';
   paths.remove='<path d="M5 7h14M9 7V4h6v3m-8 0 1 13h8l1-13M10 11v5m4-5v5"/>';
-  const groups=[{id:'pipi',label:'对话模型 API'},{id:'pipi-voice',label:'语音模型 API'},{id:'pipi-image',label:'画图分组 API'},{id:'pipi-auxiliary',label:'辅助模型 API'}];
+  const groups=[{id:'pipi',label:'Gemini按次调用'},{id:'pipi-voice',label:'语音模型'},{id:'pipi-image',label:'GPT画图模型'},{id:'pipi-auxiliary',label:'辅助模型'}];
   const cat=()=>categories.find(item=>item.id===category);
   const sourceFor=id=>ai().sources.find(item=>item.id===id);
   const brand=source=>templates.find(item=>item.id===source.template)||templates.find(item=>item.base===source.baseUrl)||templates[0];
@@ -57,13 +57,14 @@
   }
   function singleChoiceSheet(title,choices,current,onChoose,{name='choice',note='',selectImmediately=false}={}){
     const selector=`[name="${name}"]`;
-    const markup=(options,message)=>options.map(({value,label,detail})=>`<label class="choice-row assignment-option"><span>${esc(label)}${detail?`<small>${esc(detail)}</small>`:''}</span><input type="radio" name="${name}" value="${esc(value)}" ${current===value?'checked':''}></label>`).join('')+(message?`<p class="small-note" role="status">${esc(message)}</p>`:'');
+    const markup=(options,message)=>(name==='voice-model'?'<div class="pt-model-grid">':'')+options.map(({value,label,detail})=>`<label class="choice-row assignment-option${name==='voice-model'?' pt-model-option':''}${current===value?' is-selected':''}"><span>${name==='voice-model'?`<strong>${esc(label)}</strong>`:esc(label)}${detail?`<small>${esc(detail)}</small>`:''}</span><input type="radio" name="${name}" value="${esc(value)}" ${current===value?'checked':''}></label>`).join('')+(name==='voice-model'?'</div>':'')+(message?`<p class="small-note" role="status">${esc(message)}</p>`:'');
     const bindImmediate=body=>body.querySelectorAll(selector).forEach(input=>input.onclick=()=>{
       onChoose(input.value);
       P().closePage();
     });
     if(typeof choices==='function'){
       sheet(title,markup([],note));
+      if(name==='voice-model')document.querySelector('#overlay > .model-sheet').classList.add('pt-voice-model-sheet');
       const body=document.querySelector('#overlay > .model-sheet .modal-body');
       return choices().then(result=>{
         if(!body.isConnected)return;
@@ -73,6 +74,7 @@
     }
     const submit=!selectImmediately&&choices.length?form=>onChoose(form.querySelector(selector+':checked')?.value,form):undefined;
     sheet(title,markup(choices,note),submit);
+    if(name==='voice-model')document.querySelector('#overlay > .model-sheet').classList.add('pt-voice-model-sheet');
     if(selectImmediately)bindImmediate(document.querySelector('#overlay > .model-sheet'));
   }
   let expanded='';
@@ -358,7 +360,7 @@
   function ttsModels(current){return current.ai.models.filter(model=>model.kind==='tts'&&model.enabled!==false&&model.model&&current.ai.sources.some(source=>source.id===model.sourceId&&source.enabled!==false&&source.baseUrl&&source.keySet));}
   function ttsModelRow(current,id){
     const model=current.ai.models.find(item=>item.id===id),source=model&&current.ai.sources.find(item=>item.id===model.sourceId);
-    return preferenceRow('语音模型','voice-model',model?`${source?.name||''} · ${model.model}${model.enabled===false?'（已停用）':''}`:'未选择');
+    return `<button type="button" class="model-preference-row pt-current-model${model?' has-model':''}" data-model-pref="voice-model"><span class="preference-copy"><strong>${model?'当前模型':'选择语音合成模型'}</strong></span><span class="pt-model-identity"><span class="preference-value${model?'':' is-empty'}" title="${esc(model?model.model:'未选择')}">${esc(model?model.model+(model.enabled===false?'（已停用）':''):'未选择')}</span>${model?`<small>${esc(source?.name||'')}</small>`:''}</span>${P().icons.chevron}</button>`;
   }
   function chooseTtsModel(current,id,onChoose){
     const models=ttsModels(current);
@@ -451,6 +453,7 @@
       const changed=input.value!==config.settings.caption.prompt;
       try{if(changed)sessionStorage.setItem(captionDraftKey,input.value);else sessionStorage.removeItem(captionDraftKey);}catch{}
       preview.textContent=input.value||emptyCaptionPrompt;
+      preview.classList.toggle('is-empty',!input.value);
       button.disabled=!changed;
     };
     form.onsubmit=event=>{
@@ -477,17 +480,31 @@
     };
   }
   function editRelay(){
-    let expectedKeyRevisions=Object.fromEntries(groups.map(({id})=>[id,sourceFor(id)?.keyRevision]));
+    let expectedKeyRevisions=Object.fromEntries(groups.map(({id})=>[id,sourceFor(id)?.keyRevision])),allowUnverified=false;
+    const paintProbe=results=>{
+      for(const {id} of groups){
+        const result=results.find(item=>item.id===id),status=root.querySelector(`[data-relay-probe="${id}"]`);
+        status.hidden=!result;
+        status.dataset.status=result?.status||'';
+        status.textContent=result?(result.status==='ok'?'✓ ':'')+result.message:'';
+      }
+    };
     const fields=groups.map(group=>{
       const source=sourceFor(group.id)||{};
-      return input(group.label,group.id,'',source.keySet?'已保存，留空保留':'填写该分组 API Key','password');
+      return `<div class="relay-key-group"><span class="relay-group-badge">${esc(group.label)}</span>${input('API Key',group.id,'',source.keySet?'已保存，留空保留':'填写该分组 API Key','password')}<p class="relay-probe-status" data-relay-probe="${group.id}" role="status" hidden></p></div>`;
     }).join('');
-    sheet('屁屁自己的站',`<p class="relay-intro">填写要配置的分组密钥。对话模型接入后手动获取，其他已填写的分组自动添加默认模型。</p><div class="form-block">${fields}</div><div class="button-area relay-submit"></div>`,async form=>{
+    sheet('屁屁自己的站',`<p class="relay-intro">请填写 choupi.tech 对应分组的密钥。仅免费读取模型列表验证，不会产生模型调用费用。对话与备用模型仍由你自行选择。</p><div class="form-block">${fields}</div><div class="button-area relay-submit"><button type="button" class="primary relay-save-unverified" data-relay-save-unverified hidden>仍要保存</button></div>`,async form=>{
       const keys=Object.fromEntries(groups.map(({id})=>[id,form.elements[id].value.trim()]));
       for(const {id} of groups)if(keys[id])checkKeySavingAvailable(sourceFor(id));
       let result;
-      try{result=await updateModels('station',{keys,expectedKeyRevisions});}
+      try{result=await updateModels('station',{keys,expectedKeyRevisions,probe:true,allowUnverified});}
       catch(error){
+        allowUnverified=false;
+        if(['STATION_PROBE_FAILED','STATION_PROBE_WARNING'].includes(error.code)&&form.isConnected){
+          paintProbe(error.probeResults);
+          warningButton.hidden=error.code!=='STATION_PROBE_WARNING';
+          return;
+        }
         if(error.code!=='PROVIDER_KEY_CHANGED'||!form.isConnected)throw error;
         const names=groups.filter(({id})=>Object.hasOwn(error.keyRevisions,id)).map(group=>group.label);
         confirmKeyChange(names,'确认使用本次密钥',()=>{
@@ -503,6 +520,9 @@
       P().toast(missing.length?`密钥已保存。${missing.join('、')}有模型需要手动配置。`:'一键配置完成');
     },'一键配置');
     const root=document.querySelector('#overlay > .page-editor'),button=root.querySelector('.modal-submit');
+    const warningButton=root.querySelector('[data-relay-save-unverified]');
+    warningButton.onclick=()=>{allowUnverified=true;root.querySelector('form').requestSubmit();};
+    root.oninput=()=>{allowUnverified=false;warningButton.hidden=true;paintProbe([]);};
     button.id='relay-auto';button.classList.add('primary');
     root.querySelector('.relay-submit').append(button);
     root.querySelector('.modal-header').append(document.createElement('span'));

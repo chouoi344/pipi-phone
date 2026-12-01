@@ -8,7 +8,7 @@ function lifeFixture(){
   const calls=[],confirmations=[],P={setState(){},refresh(){},toast:message=>calls.push({toast:message}),confirmDialog:(title,description,callback,label,options)=>confirmations.push({title,description,callback,label,options}),api:async(url,payload)=>{calls.push({url,payload});return handler(url,payload);}};
   let handler=()=>clone(view);
   const scope={window:{Pipi:P,addEventListener(){}},document:{querySelector:()=>null},sessionStorage:{getItem:()=>null,get length(){return 0;}},Object,Map,Set};
-  const source=read('life-ui.js').replace('window.PipiLife={render,bind,reset','window.PipiLife={__session:session,__baseline:configurationValues,__load:load,__save:saveAll,__perform:perform,render,bind,reset');
+  const source=read('life-ui.js').replace('window.PipiLife={','window.PipiLife={__session:session,__baseline:configurationValues,__load:load,__save:saveAll,__perform:perform,');
   vm.runInNewContext(source,scope);
   const api=scope.window.PipiLife,ui=api.__session('r');ui.data=clone(view);ui.baseline=api.__baseline(ui.data);
   return {api,ui,view,calls,confirmations,reply:fn=>handler=fn,dirty:()=>api.hasUnsavedDraft('r')};

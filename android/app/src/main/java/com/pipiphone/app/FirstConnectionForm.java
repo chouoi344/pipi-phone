@@ -44,8 +44,8 @@ public final class FirstConnectionForm extends Dialog {
         default void notificationsChanged(boolean enabled) {}
     }
 
-    private static final int TEXT = Color.rgb(24, 25, 28);
-    private static final int SECONDARY = Color.rgb(87, 94, 105);
+    private static final int TEXT = Color.rgb(25, 25, 25);
+    private static final int SECONDARY = Color.rgb(42, 48, 58);
     private static final int HINT = Color.rgb(122, 130, 142);
     private static final int GREEN = Color.rgb(7, 193, 96);
     private static final int GREEN_DARK = Color.rgb(7, 133, 68);
@@ -75,7 +75,7 @@ public final class FirstConnectionForm extends Dialog {
         root = new FrameLayout(getContext());
         root.setBackground(new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.rgb(244, 250, 247), Color.rgb(247, 249, 252), Color.rgb(243, 246, 251)}));
+                new int[]{Color.rgb(244, 250, 247), Color.rgb(247, 249, 252)}));
         root.setFocusableInTouchMode(true);
         if (Build.VERSION.SDK_INT >= 26)
             root.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
@@ -124,8 +124,8 @@ public final class FirstConnectionForm extends Dialog {
 
         card = new LinearLayout(getContext());
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(20), dp(22), dp(20), dp(20));
-        GradientDrawable cardBg = rounded(Color.WHITE, 22);
+        card.setPadding(dp(22), dp(22), dp(22), dp(22));
+        GradientDrawable cardBg = rounded(Color.WHITE, 20);
         cardBg.setStroke(dp(1), CARD_BORDER);
         card.setBackground(cardBg);
         card.setElevation(dp(2));
@@ -189,13 +189,13 @@ public final class FirstConnectionForm extends Dialog {
         notifications = new Switch(getContext());
         notifications.setId(View.generateViewId());
         notifications.setShowText(false);
-        notifications.setSwitchMinWidth(dp(46));
+        notifications.setSwitchMinWidth(dp(50));
         notifications.setMinimumHeight(dp(48));
         notifications.setPadding(0, 0, 0, 0);
         notifications.setThumbTintList(ColorStateList.valueOf(Color.WHITE));
         notifications.setTrackTintList(new ColorStateList(
                 new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
-                new int[]{GREEN, Color.rgb(203, 210, 218)}));
+                new int[]{GREEN, Color.rgb(229, 229, 229)}));
         notifications.setContentDescription("新消息提醒。登录后，去用别的 App 也能收到提醒。有时会晚一点。");
         notifications.setChecked(initialNotifications);
         notifications.setOnCheckedChangeListener((view, enabled) -> listener.notificationsChanged(enabled));
@@ -206,10 +206,7 @@ public final class FirstConnectionForm extends Dialog {
         notice.addView(notificationRow, new LinearLayout.LayoutParams(-1, -2));
         notice.addView(divider(), new LinearLayout.LayoutParams(-1, Math.max(1, dp(1))));
 
-        enter = button("进入小手机", Color.WHITE, GREEN, 14);
-        enter.setMinimumHeight(dp(50));
-        enter.setMinHeight(dp(50));
-        enter.setElevation(dp(2));
+        enter = button("进入小手机", Color.WHITE, GREEN, 12);
         enter.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         enter.setOnClickListener(view -> submit());
         card.addView(enter, new LinearLayout.LayoutParams(-1, -2));
@@ -220,7 +217,7 @@ public final class FirstConnectionForm extends Dialog {
         formErrorParams.topMargin = dp(10);
         card.addView(formError, formErrorParams);
 
-        exit = button(cancelLabel, SECONDARY, Color.TRANSPARENT, 14);
+        exit = button(cancelLabel, SECONDARY, Color.rgb(238, 242, 247), 12);
         exit.setOnClickListener(view -> cancel());
         LinearLayout.LayoutParams exitParams = new LinearLayout.LayoutParams(-1, -2);
         exitParams.topMargin = dp(10);
@@ -434,7 +431,7 @@ public final class FirstConnectionForm extends Dialog {
         view.setMinimumWidth(0);
         view.setPadding(dp(12), dp(10), dp(12), dp(10));
         view.setStateListAnimator(null);
-        int ripple = background == GREEN ? Color.argb(48, 0, 0, 0) : Color.argb(26, 7, 133, 68);
+        int ripple = background == GREEN ? Color.argb(41, 0, 0, 0) : Color.argb(26, 0, 0, 0);
         view.setBackground(new RippleDrawable(ColorStateList.valueOf(ripple),
                 rounded(background, radius), rounded(Color.WHITE, radius)));
         return view;
@@ -443,10 +440,10 @@ public final class FirstConnectionForm extends Dialog {
     private Drawable inputBackground(boolean invalid) {
         StateListDrawable states = new StateListDrawable();
         GradientDrawable focused = rounded(Color.WHITE, 12);
-        focused.setStroke(dp(2), invalid ? ERROR : GREEN);
+        focused.setStroke(dp(1.5f), invalid ? ERROR : GREEN);
         states.addState(new int[]{android.R.attr.state_focused}, focused);
         GradientDrawable normal = rounded(invalid ? Color.rgb(255, 246, 246) : INPUT_FILL, 12);
-        normal.setStroke(dp(1), invalid ? ERROR : Color.rgb(224, 230, 238));
+        normal.setStroke(dp(1), invalid ? ERROR : INPUT_FILL);
         states.addState(new int[]{}, normal);
         return states;
     }
@@ -481,7 +478,7 @@ public final class FirstConnectionForm extends Dialog {
         });
     }
 
-    private int dp(int value) {
+    private int dp(float value) {
         return Math.round(value * getContext().getResources().getDisplayMetrics().density);
     }
 

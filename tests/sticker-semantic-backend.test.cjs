@@ -45,13 +45,37 @@ test('animation frame requirements and single-frame GIF detection',async()=>{
   const f=fixture();assert.throws(()=>f.queue.enqueue({...f.input(),frames:{[f.state.stickers[0].id]:Array(6).fill(PNG)}}),/1至5/);
   f.queue.enqueue({...f.input(),frames:{[f.state.stickers[0].id]:[PNG]}});await f.queue.idle();assert.equal(f.calls,1);await f.queue.close();
 });
-test('animated GIF needs multiple frames and failed jobs accept explicit retry',async()=>{
+test('animated GIF is analyzed through two extracted frames and manual frames remain compatible',async()=>{
   const single=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64');
   const frame=single.subarray(27,single.length-1),animation=Buffer.concat([single.subarray(0,single.length-1),frame,Buffer.from([0x3b])]);
   assert.equal(T.animated(animation),true);
   const f=fixture();f.state.stickers[0].image='data:image/gif;base64,'+animation.toString('base64');T.ensure(f.state);
-  f.queue.enqueue(f.input());await f.queue.idle();assert.equal(T.get(f.state,f.state.stickers[0].image).status,'failed');assert.equal(f.calls,0);
-  f.queue.enqueue({...f.input(),frames:{[f.state.stickers[0].id]:[PNG,PNG]}});await f.queue.idle();assert.equal(f.calls,1);assert.equal(T.get(f.state,f.state.stickers[0].image).status,'ready');await f.queue.close();
+  f.queue.enqueue(f.input());await f.queue.idle();assert.equal(T.get(f.state,f.state.stickers[0].image).status,'ready');assert.equal(f.calls,1);
+  T.get(f.state,f.state.stickers[0].image).status='failed';
+  f.queue.enqueue({...f.input(),frames:{[f.state.stickers[0].id]:[PNG,PNG]}});await f.queue.idle();assert.equal(f.calls,2);assert.equal(T.get(f.state,f.state.stickers[0].image).status,'ready');await f.queue.close();
+});
+
+for(const format of ['gif','webp'])test(`server extracts distinct first/middle ${format} frames without changing caption assignment`,async()=>{
+  const sharp=require('sharp'),seen=[];
+  const pixels=Buffer.from([255,0,0,0,255,0,0,0,255,255,255,255]);
+  const buffer=await sharp(pixels,{raw:{width:1,height:4,channels:3,pageHeight:1}})[format]({delay:[100,100,100,100],loop:0}).toBuffer();
+  const f=fixture(true,async(_state,request)=>{seen.push(request);return {message:{content:JSON.stringify(meaning)}};});
+  f.state.stickers[0].image=`data:image/${format};base64,`+buffer.toString('base64');T.ensure(f.state);
+  f.queue.enqueue(f.input());await f.queue.idle();assert.equal(f.calls,1);
+  const frames=seen[0].messages[1].content.map(part=>Buffer.from(part.image_url.url.split(',')[1],'base64'));
+  assert.equal(frames.length,2);
+  const colors=await Promise.all(frames.map(frame=>sharp(frame).removeAlpha().raw().toBuffer()));
+  assert.ok(colors[0][0]>200&&colors[0][2]<30);assert.ok(colors[1][2]>200&&colors[1][0]<30);
+  assert.equal(f.state.settings.ai.assign.caption,'vision');await f.queue.close();
+});
+
+test('image-capable primary chat is borrowed only by sticker analysis when caption is unassigned',async()=>{
+  const Models=require('../lib/engine/models.cjs'),seen=[];
+  const f=fixture(true,async(_state,request)=>{seen.push(request);return {message:{content:JSON.stringify(meaning)}};});
+  f.state.settings.ai.assign.caption='';f.state.settings.ai.assign.chat='vision';
+  assert.throws(()=>Models.resolve(f.state,'caption'),{code:'PROVIDER_UNCONFIGURED'});
+  f.queue.enqueue(f.input());await f.queue.idle();assert.equal(f.calls,1);assert.equal(seen[0].purpose,'caption');assert.equal(seen[0].modelId,'vision');
+  assert.equal(f.state.settings.ai.assign.caption,'');assert.throws(()=>Models.resolve(f.state,'caption'),{code:'PROVIDER_UNCONFIGURED'});await f.queue.close();
 });
 test('persisted analysis frames use media references and survive queue restart',async t=>{
   const fs=require('node:fs'),os=require('node:os'),path=require('node:path');

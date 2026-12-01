@@ -153,8 +153,8 @@ async function main(){
       const isolated=await browser.newContext({userAgent:'Mozilla/5.0 (Linux; Android 15; wv) Chrome/124.0 PipiPhoneAndroid/1.0'});
       await isolated.addInitScript(()=>{globalThis.nativeTransactions=[];globalThis.nativeWrites=[];const transaction=IDBDatabase.prototype.transaction;IDBDatabase.prototype.transaction=function(stores,mode,...rest){nativeTransactions.push({database:this.name,stores:Array.from(typeof stores==='string'?[stores]:stores),mode:mode||'readonly'});return transaction.call(this,stores,mode,...rest);};for(const method of ['put','delete','clear']){const original=IDBObjectStore.prototype[method];IDBObjectStore.prototype[method]=function(...args){nativeWrites.push({database:this.transaction.db.name,store:this.name,method});return Reflect.apply(original,this,args);};}});
       const tab=await isolated.newPage();tab.on('pageerror',error=>errors.push(error.message));await tab.goto(origin);
-      const second='b'.repeat(64),value=fixture(),requestId='native-pointer-fixture-1';
-      await tab.evaluate(async({scope,second,value,requestId})=>{
+      const second='b'.repeat(64),value=fixture();
+      await tab.evaluate(async({scope,second,value})=>{
         await cache.bind(scope);await cache.saveCheckpoint(scope,value);cache.close();
         // Preserve A's physical data while simulating the earlier cold-login
         // boundary. The test's only rollback is localStorage's pointer.
@@ -163,15 +163,15 @@ async function main(){
         const next={...value,scope:second,state:{...value.state,profile:{name:'native current identity'}},epoch:'native-epoch',cursor:'native-cursor'};
         await writer.bind(second);await writer.saveCheckpoint(second,next);
         await writer.saveUi(second,{route:{name:'chat',arg:'a'},drafts:[{roleId:'a',text:'new scope draft'}],skin:{id:'waterdrop',waterdropActivated:true}});
-        await writer.enqueueOutbox(second,{requestId,roleId:'a',text:'new scope outbox'});writer.close();
+        writer.close();
         localStorage.setItem('pipi.local-cache.scope.v1',JSON.stringify({scope,ticket:localStorage.getItem('pipi.local-cache.epoch.v1')||'0'}));
-      },{scope,second,value,requestId});
+      },{scope,second,value});
       await tab.goto(origin+'/early-native');
       const recovered=await tab.evaluate(async()=>{const loaded=await PipiLocalCache.preload();return {scope:PipiLocalCache.peekScope(),authorized:document.querySelector('meta[name=pipi-offline-scope]').content,profile:loaded.checkpoint.state.profile.name,draft:loaded.ui.drafts[0].text,skin:loaded.ui.skin,transactions:nativeTransactions.slice(),writes:nativeWrites.slice(),confirmedScope:PipiLocalCache.scope};});
       assert.equal(recovered.scope,second);assert.equal(recovered.authorized,second);assert.equal(recovered.profile,'native current identity');assert.equal(recovered.draft,'new scope draft');assert.equal(recovered.skin.id,'waterdrop');assert.equal(recovered.confirmedScope,'');
       assert.equal(recovered.writes.length,0);assert.ok(recovered.transactions.length>=2);assert.ok(recovered.transactions.every(tx=>tx.database==='pipi-cache-'+second&&tx.mode==='readonly'&&tx.stores.length===1&&tx.stores[0]==='meta'));
-      const retained=await tab.evaluate(async({scope,second,requestId})=>{const local=await PipiLocalCache.loadRole(second,'a'),outbox=await PipiLocalCache.outbox(second);const db=await new Promise(resolve=>{const request=indexedDB.open('pipi-cache-'+scope);request.onsuccess=()=>resolve(request.result);});const count=await new Promise(resolve=>{const request=db.transaction('messages').objectStore('messages').count();request.onsuccess=()=>resolve(request.result);});db.close();await PipiLocalCache.takeStatus();return {oldAccountRows:count,currentRoleRows:local.rows.length,outboxRetained:outbox.some(row=>row.requestId===requestId)};},{scope,second,requestId});
-      assert.equal(retained.oldAccountRows,600);assert.equal(retained.currentRoleRows,300);assert.equal(retained.outboxRetained,true);await isolated.close();return {stalePointerRepaired:true,readonlyAuthorizedDatabase:true,...retained};
+      const retained=await tab.evaluate(async({scope,second})=>{const local=await PipiLocalCache.loadRole(second,'a'),saved=await PipiLocalCache.load(second);const db=await new Promise(resolve=>{const request=indexedDB.open('pipi-cache-'+scope);request.onsuccess=()=>resolve(request.result);});const count=await new Promise(resolve=>{const request=db.transaction('messages').objectStore('messages').count();request.onsuccess=()=>resolve(request.result);});db.close();await PipiLocalCache.takeStatus();return {oldAccountRows:count,currentRoleRows:local.rows.length,draftRetained:saved.ui.drafts.some(row=>row.text==='new scope draft')};},{scope,second});
+      assert.equal(retained.oldAccountRows,600);assert.equal(retained.currentRoleRows,300);assert.equal(retained.draftRetained,true);await isolated.close();return {stalePointerRepaired:true,readonlyAuthorizedDatabase:true,...retained};
     });
     await run('head starts IDB and one status request before blocking CSS completes at phone and desktop widths',async()=>{
       const measured=[];for(const width of [390,1280]){const isolated=await browser.newContext({viewport:{width,height:844}}),tab=await isolated.newPage();tab.on('pageerror',error=>errors.push(error.message));await tab.goto(origin);await tab.evaluate(async({scope,value})=>{await cache.bind(scope,cache.ticket());await cache.saveCheckpoint(scope,value);},{scope,value:fixture()});const before=statusRequests;await tab.goto(origin+'/early');

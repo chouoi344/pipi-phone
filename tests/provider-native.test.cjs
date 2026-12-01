@@ -153,25 +153,15 @@ test('GPT Image omits legacy response_format, compatible overrides survive, over
   await assert.rejects(P.generateImage(state,'云'),e=>e.status===502&&e.code==='PROVIDER_RESPONSE_LIMIT');
 });
 
-test('生成图片只在明确拒绝尺寸时回退到标准比例或省略尺寸',async t=>{
-  const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWVQAAAAASUVORK5CYII=';
-  let accepted,field='size';
+test('支持高分辨率的模型保留 2K 和 4K；尺寸被拒绝时明确失败，不偷偷降质',async t=>{
   const f=await fixture(t,(req,res)=>{
-    if(req.body.size!==accepted){res.statusCode=400;return res.end(JSON.stringify({error:{param:field,code:'invalid_value'}}));}
-    res.end(JSON.stringify({data:[{b64_json:png}]}));
+    res.statusCode=400;res.end(JSON.stringify({error:{param:'size',code:'invalid_value'}}));
   });
-  for(const [size,standard] of [['576x1024','1024x1536'],['1024x576','1536x1024'],['768x768','1024x1024']]){
-    const state=f.state('image');state.settings.ai.models[0].extraBody.size=size;
-    for(accepted of [standard,undefined]){
-      const start=f.seen.length;
-      await P.generateImage(state,'测试',{allowSizeStepDown:true});
-      const sizes=f.seen.slice(start).map(req=>req.body.size);
-      assert.deepEqual(sizes,accepted?[size,standard]:[size,standard,undefined]);
-    }
+  for(const size of ['1536x2048','2448x3264']){
+    const start=f.seen.length;
+    await assert.rejects(P.generateImage(f.state('image'),'测试',{size,allowSizeStepDown:true}),{upstreamStatus:400});
+    assert.deepEqual(f.seen.slice(start).map(req=>req.body.size),[size]);
   }
-  field='prompt';const start=f.seen.length;
-  await assert.rejects(P.generateImage(f.state('image'),'测试',{size:'576x1024',allowSizeStepDown:true}),{upstreamStatus:400});
-  assert.equal(f.seen.length,start+1);
 });
 test('下载型生成图按真实字节验图，可保存整整 24 MiB，伪装成二进制的文字会失败',async t=>{
   const fs=require('node:fs'),os=require('node:os'),path=require('node:path');

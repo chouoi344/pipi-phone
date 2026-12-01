@@ -645,7 +645,7 @@ test('engine error: upstream failure is reported on the accepted message and ret
   let fail=true;const f=await fixture(t,(_,res)=>{if(fail){res.statusCode=503;res.end('{}');}else res.end(JSON.stringify({choices:[{message:{role:'assistant',content:'重试成功'}}]}));});
   const r=await f.request('/api/chat',{roleId:f.roleId,text:'失败后重试',requestId:randomUUID()});assert.equal(r.status,200);
   const failed=await until(async()=>{const m=(await f.read()).messages.find(x=>x.id===r.body.messageId);return m.status==='error'&&m;},'错误状态');assert.match(failed.error,/503/);
-  assert.deepEqual(waits,[1000,2000,4000,8000]);
+  assert.deepEqual(waits,[1000,2000,4000]);
   fail=false;assert.equal((await f.request('/api/chat/retry',{messageId:failed.id})).status,200);
   await until(async()=>(await f.read()).messages.some(m=>m.content==='重试成功'),'重试送达');
 });

@@ -7,10 +7,10 @@ function openBrowser(device={}, store=new Map()) {
   const root = {dataset:{}}, events = {}, list = {id:'chat-messages', isConnected:true};
   let raf, now = 50;
   const env={
-    navigator:{deviceMemory:8,hardwareConcurrency:8,userAgent:'Chrome/158.0',...device},
-    localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},
+    Event,navigator:{deviceMemory:8,hardwareConcurrency:8,userAgent:'Chrome/158.0',...device},
+    localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},
     document:{documentElement:root,querySelectorAll:()=>[],addEventListener:(e,f)=>events[e]=f},
-    window:{addEventListener:(e,f)=>events[e]=f},
+    window:{dispatchEvent:e=>events[e.type]?.(e),addEventListener:(e,f)=>events[e]=f},
     performance:{now:()=>now},requestAnimationFrame:f=>{raf=f;}
   };
   vm.runInNewContext(source,env);
@@ -24,22 +24,25 @@ function openBrowser(device={}, store=new Map()) {
   }};
 }
 
-test('auto uses each low-end signal independently; desktop Chrome 83 alone keeps full glass',()=>{
-  for(const device of [{deviceMemory:4},{hardwareConcurrency:4},{userAgent:'Android; wv) Chrome/83.0'},{userAgent:'Android Chrome/99.0 PipiPhoneAndroid/1.0'}])
-    assert.equal(openBrowser(device).root.dataset.glass,'lite');
-  assert.equal(openBrowser({userAgent:'Android Chrome/99.0'}).root.dataset.glass,'full');
-  assert.equal(openBrowser({userAgent:'Android; wv) Chrome/100.0'}).root.dataset.glass,'full');
-  assert.equal(openBrowser({deviceMemory:undefined,hardwareConcurrency:undefined}).root.dataset.glass,'full');
+test('waterdrop always defaults to full glass across all devices and clears legacy glass preferences',()=>{
+ for(const stored of [null,'auto','balanced','lite','full']){
+  for(const device of [{deviceMemory:4},{hardwareConcurrency:4},{userAgent:'Android; wv) Chrome/83.0'},{userAgent:'Android Chrome/99.0 PipiPhoneAndroid/1.0'},{deviceMemory:undefined,hardwareConcurrency:undefined}]){
+   const store=new Map();
+   if(stored)store.set('pipi.appearance.glass',stored);
+   store.set('pipi.appearance.slowGlass','1');
+   const b=openBrowser(device,store);
+   assert.equal(b.root.dataset.glass,'full');
+   assert.equal(b.skins.glassChoice,'full');
+   assert.equal(b.store.has('pipi.appearance.glass'),false);
+   assert.equal(b.store.has('pipi.appearance.slowGlass'),false);
+  }
+ }
 });
-test('only sustained slow automatic waterdrop scrolling persists; manual choices override and survive reload',()=>{
-  const b=openBrowser();
-  b.move(17,38);assert.equal(b.root.dataset.glass,'full');
-  b.move(40,17);b.move(17,17);assert.equal(b.root.dataset.glass,'full');
-  b.move(40,52);assert.equal(b.root.dataset.glass,'lite');
-  assert.equal(openBrowser({},b.store).root.dataset.glass,'lite');
-  b.skins.selectGlass('full');b.move(40,90);assert.equal(b.root.dataset.glass,'full');
-  assert.equal(openBrowser({},b.store).skins.glassChoice,'full');
-  b.skins.selectGlass('auto');assert.equal(b.root.dataset.glass,'lite');
-  const classic=openBrowser();classic.skins.select('classic');classic.move(42,70);
-  assert.equal(classic.root.dataset.glass,'full');
+test('waterdrop attaches no scroll downgrade sampler and classic stays unaffected',()=>{
+ const b=openBrowser();
+ assert.equal(b.events.scroll,undefined);
+ assert.equal(b.root.dataset.glass,'full');
+ assert.equal(b.skins.glassChoice,'full');
+ assert.equal(b.store.has('pipi.appearance.slowGlass'),false);
+ b.skins.select('classic');assert.equal(b.root.dataset.glass,'full');
 });

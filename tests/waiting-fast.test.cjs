@@ -94,10 +94,11 @@ test('防抖：旧备份长等待和旧判断超时原样兼容，当前生效�
   assert.equal(R.apply(state,'waiting',{sendThreshold:.85}).maxWaitSeconds,8);
 });
 
-test('防抖：显式2.5秒及小于8秒的已生效上限保留，新配置使用2.5秒',()=>{
-  const state=sampleState();state.settings.modules.waiting={idleSeconds:2.5,incompleteWaitSeconds:5,maxWaitSeconds:6};
+test('防抖：备份中的显式2.5秒和6秒上限保留，新配置默认停顿1.5秒上限5秒',()=>{
+  const state=sampleState();state.settings.modules.waiting=R.validate('waiting',{idleSeconds:2.5,incompleteWaitSeconds:5,maxWaitSeconds:6},{},true);
   assert.deepEqual([R.values(state,'waiting').idleSeconds,R.values(state,'waiting').incompleteWaitSeconds,R.values(state,'waiting').maxWaitSeconds],[2.5,5,6]);
-  delete state.settings.modules.waiting;assert.equal(R.values(state,'waiting').idleSeconds,2.5);
+  const saved=R.apply(state,'waiting',{sendThreshold:.85});assert.deepEqual([saved.idleSeconds,saved.incompleteWaitSeconds,saved.maxWaitSeconds],[2.5,5,6]);
+  delete state.settings.modules.waiting;assert.deepEqual([R.values(state,'waiting').idleSeconds,R.values(state,'waiting').maxWaitSeconds],[1.5,5]);
   assert.throws(()=>R.apply(state,'waiting',{maxWaitSeconds:30}),/范围/);
   assert.equal(R.get('waiting').settings.find(field=>field.key==='maxWaitSeconds').max,8);
 });

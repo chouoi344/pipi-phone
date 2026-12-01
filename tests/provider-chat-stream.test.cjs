@@ -149,3 +149,18 @@ test('streaming keeps redirect rejection and private destination checks ahead of
   await assert.rejects(f.request(),{code:'PROVIDER_REDIRECT'});assert.equal(f.requests.length,1);
   delete process.env.ALLOW_PRIVATE_PROVIDERS;await assert.rejects(f.request(),{code:'PROVIDER_SSRF'});assert.equal(f.requests.length,1);
 });
+
+test('streaming normalizes relay thinking/reasoning_details and multipart thought parts without leaking into visible content',()=>{
+  const events=[],parser=Parser.create({onStreamEvent:e=>events.push(e)});
+  const frames=[
+    frame({thinking:'中转思考1'}),
+    frame({reasoning_details:[{type:'reasoning.text',text:'中转思考2'}]}),
+    frame({content:[{type:'text',thought:true,text:'分段草稿'},{type:'text',text:'真正回复。'}]}),
+    frame({},'stop')
+  ];
+  parser.feed(Buffer.from(frames.map(v=>wire(v)).join('')+wire('[DONE]')));
+  const result=parser.finish();
+  assert.equal(result.choices[0].message.reasoning_content,'中转思考1中转思考2分段草稿');
+  assert.deepEqual(result.choices[0].message.content,[{type:'text',text:'真正回复。'}]);
+  assert.deepEqual(events.map(e=>e.type),['reasoning','reasoning','reasoning','text']);
+});

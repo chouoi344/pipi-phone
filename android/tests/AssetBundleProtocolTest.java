@@ -52,10 +52,10 @@ public final class AssetBundleProtocolTest {
         public Uri getUrl(){return Uri.parse(url);}public String getMethod(){return "GET";}public boolean isForMainFrame(){return main;}
     }
     private static final class Peer implements AutoCloseable {
-        final HttpServer server;final TrustedOrigin origin;volatile String response;volatile int status=200;
+        final HttpServer server;final TrustedOrigin origin;volatile String response;volatile int status=200;volatile int delayMs;
         Peer(String response) throws Exception {
             this.response=response;server=HttpServer.create(new InetSocketAddress(InetAddress.getByName("127.0.0.1"),0),0);
-            server.createContext("/api/android-shell-manifest",exchange->{byte[] bytes=this.response.getBytes(StandardCharsets.UTF_8);exchange.sendResponseHeaders(status,bytes.length);exchange.getResponseBody().write(bytes);exchange.close();});
+            server.createContext("/api/android-shell-manifest",exchange->{if(delayMs>0)try{Thread.sleep(delayMs);}catch(InterruptedException error){Thread.currentThread().interrupt();exchange.close();return;}byte[] bytes=this.response.getBytes(StandardCharsets.UTF_8);exchange.sendResponseHeaders(status,bytes.length);exchange.getResponseBody().write(bytes);exchange.close();});
             server.start();origin=TrustedOrigin.parse("http://127.0.0.1:"+server.getAddress().getPort());
         }
         AssetBundle bundle(String hash,Preferences prefs)throws Exception{return new AssetBundle(context(hash),prefs,origin);}
@@ -131,6 +131,12 @@ public final class AssetBundleProtocolTest {
                 check(bundle.ownsMicrophoneToken(token),"reconnect invalidated the current document token");
                 bundle.queryCompatibility(token,"get",page,page,null,retry);check(scheduled[0]==1,"healthy connection was reverified on every readonly get");
             }
+        });
+        test("a protocol response slower than the old three-second budget remains accepted",()->{
+            try(Peer peer=new Peer(manifest(OTHER,PROTOCOL))){peer.delayMs=3400;AssetBundle bundle=peer.bundle(HASH,new Preferences());bundle.verify();expected(bundle,"protocol-v1",false);check(bundle.allowsBusiness(),"slow compatible server rejected");}
+        });
+        test("only transient offline states can reserve one checking retry",()->{
+            try(Peer peer=new Peer(manifest(OTHER,PROTOCOL))){AssetBundle bundle=peer.bundle(HASH,new Preferences());peer.status=503;bundle.verify();check(bundle.beginNetworkRetry(),"transient failure not reserved");expected(bundle,"checking",false);check(!bundle.beginNetworkRetry()&&!bundle.beginReverification(),"checking request duplicated");peer.status=200;bundle.verify();expected(bundle,"protocol-v1",false);check(!bundle.beginNetworkRetry(),"healthy protocol retried");peer.response=manifest(HASH,PROTOCOL.replace("\"version\":1","\"version\":2"));bundle.verify();expected(bundle,"unsupported",false);check(!bundle.beginNetworkRetry(),"incompatible protocol retried");}
         });
         test("same-origin interception preserves CSP, per-document recording token and API bypass",()->{
             try(Peer peer=new Peer(manifest(OTHER,PROTOCOL))){AssetBundle bundle=peer.bundle(HASH,new Preferences());WebResourceResponse page=bundle.intercept(new Request(peer.origin.value+"/",true));check(page!=null,"local page absent");String html=new String(page.data.readAllBytes(),StandardCharsets.UTF_8);check(html.contains("<meta name=\"pipi-client-compat\" content=\"1\">"),"new native bridge capability marker absent");String token=html.split("pipi-recording\" content=\"")[1].split("\"")[0];check(bundle.ownsMicrophoneToken(token),"native token not bound to asset page");check(page.headers.get("Content-Security-Policy").contains("'nonce-"+token+"'"),"nonce policy missing");check(bundle.intercept(new Request(peer.origin.value+"/api/state",false))==null,"API intercepted as local asset");check(bundle.intercept(new Request("https://other.invalid/app.js",false)).status==403,"external origin unblocked");bundle.intercept(new Request(peer.origin.value+"/",true));check(!bundle.ownsMicrophoneToken(token),"old page token survived navigation");}

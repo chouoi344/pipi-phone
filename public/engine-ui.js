@@ -51,10 +51,9 @@
   const heading = (title,right='') => `<header class="topbar"><div class="header-leading"><button class="back-btn" data-action="back" aria-label="返回">${P().icons.back}</button></div><h2 class="title-centered">${esc(title)}</h2><div class="header-actions">${right}</div></header>`;
   const row = (title,action,value='',attrs='') => `<button type="button" class="cell plain-cell" data-engine-action="${esc(action)}" ${attrs}><span class="cell-body cell-title">${esc(title)}</span>${value?`<span class="cell-value">${esc(value)}</span>`:''}${P().icons.chevron}</button>`;
   const section = rows => `<section class="section">${rows}</section>`;
-  const page = (title,body,right='') => heading(title,right)+`<div class="content page-content engine-content">${body}</div>`;
+  const page = (title,body,right='') => heading(title,right)+`<div class="content page-content engine-content pt-config-content${title==='发语音'?' pt-voice-content':''}">${body}</div>`;
   const note = text => `<p class="page-note">${esc(text)}</p>`;
-  const options = (items,value) => items.map(item=>`<option value="${esc(item.value)}" ${String(item.value)===String(value)?'selected':''}>${esc(item.label)}</option>`).join('');
-  const select = (label,name,value,items) => `<label class="form-field"><span class="field-label">${esc(label)}</span><select name="${esc(name)}">${options(items,value)}</select></label>`;
+  const select = (label,name,value,items) => window.PipiPicker.select(items.map(item=>[item.value,item.label]),value,{name,label});
   const field = (label,name,value='',type='text',hint='') => `<label class="form-field"><span class="field-label">${esc(label)}</span>${type==='textarea'?`<textarea name="${esc(name)}" maxlength="20000">${esc(value)}</textarea>`:`<input name="${esc(name)}" type="${type}" value="${esc(value)}" ${type==='password'?'autocomplete="new-password"':'autocomplete="off"'} ${type==='number'?'step="any"':''}>`}${hint?`<span class="field-help">${esc(hint)}</span>`:''}</label>`;
   const button = (title,action,primary=false,attrs='') => `<button type="button" class="${primary?'primary-btn weui-btn weui-btn_primary':'secondary-btn'}" data-engine-action="${action}" ${attrs}>${title}</button>`;
   const modelOptions = (kind='chat',empty='跟随聊天模型',capability='') => [{value:'',label:empty},...ai().models.filter(model=>model.kind===kind&&(!capability||model.capabilities.includes(capability))).map(model=>({value:model.id,label:modelName(model)}))];
@@ -128,7 +127,7 @@
   function renderModels() { return window.PipiModels.render(ui.config); }
   function renderSetting(setting,value) {
     const type=setting.type;
-    if(type==='boolean')return `<label class="check-row"><input type="checkbox" name="${esc(setting.key)}" ${value?'checked':''}>${esc(setting.label)}</label>${setting.hint?note(setting.hint):''}`;
+    if(type==='boolean')return `<label class="check-row"><input type="checkbox" class="switch" role="switch" name="${esc(setting.key)}" ${value?'checked':''}>${esc(setting.label)}</label>${setting.hint?note(setting.hint):''}`;
     if(type==='select'||setting.options)return select(setting.label,setting.key,value,setting.options.map(option=>typeof option==='object'?option:{value:option,label:String(option)}))+(setting.hint?note(setting.hint):'');
     if(type==='number'||type==='integer'){
       const yuan=setting.unit==='yuan',scale=yuan?100:1;
@@ -150,10 +149,10 @@
   function renderModule(id) {
     if(id==='voice'){
       const availability=state().voiceAvailability,{draft,tts,ready}=voiceSelection();
-      return page('发语音',note('开启后，可在好友的「好友配置 → 基础配置」中启用语音并选择音色。')+`<form id="engine-module-form" data-module="voice" class="model-ui schedule-parameters">
-        <fieldset ${ui.voiceSaving?'disabled':''}><label class="model-preference-row"><span class="preference-copy"><strong>开启发语音功能</strong>${ready?'':'<small id="voice-model-hint">请先在模型设置中添加并选择语音合成模型。</small>'}</span>
+      return page('发语音',note('开启后，可在好友的「好友配置 → 基础配置」中启用语音并选择音色。')+`<form id="engine-module-form" data-module="voice" class="model-ui schedule-parameters pt-voice-form">
+        <fieldset ${ui.voiceSaving?'disabled':''}><section class="pt-settings-group"><h3 class="pt-group-title">1. 功能开关</h3><label class="model-preference-row pt-voice-toggle"><span class="preference-copy"><strong>开启发语音功能</strong>${ready?'':'<small id="voice-model-hint">请先在模型设置中添加并选择语音合成模型。</small>'}</span>
         <input type="checkbox" name="enabled" class="switch weui-switch" role="switch" aria-label="开启发语音功能" ${ready&&(draft.enabled??availability.enabled)?'checked':''} ${ready?'':'disabled aria-describedby="voice-model-hint"'}></label>
-        ${window.PipiModels.ttsModelRow(ui.config,tts)}</fieldset>
+        </section><section class="pt-settings-group"><h3 class="pt-group-title">2. 语音模型</h3>${window.PipiModels.ttsModelRow(ui.config,tts)}</section></fieldset>
         <div class="button-area"><button type="submit" class="primary" ${ready&&!ui.voiceSaving?'':'disabled'}>保存设置</button></div></form>`);
     }
     if(id==='schedule')return renderScheduleSettings();
@@ -965,28 +964,93 @@
     const source=settings.sources.find(item=>item.id===model.sourceId);
     return Boolean(source?.baseUrl&&source.keySet);
   }
-  async function sync() {if(ui.syncing){ui.resync=true;return;}ui.syncing=true;try{do{ui.resync=false;const result=await P().api('/api/state?since='+P().getState().revision);if(!result.unchanged)P().receiveState(result.state||result);}while(ui.resync);ui.syncFailed=false;}catch(error){ui.syncFailed=true;if(error.status!==401)console.debug('实时状态更新失败，将通过定时刷新重试');}finally{ui.syncing=false;window.PipiPageState?.setFeedHealthy(connectionHealthy());}}
-  function connectionHealthy(){return Boolean(ui.connected&&ui.events?.readyState===1&&!ui.syncFailed&&Date.now()-ui.lastEventAt<=30000);}
+  let feedWanted=false,feedGeneration=0,reconnectTimer=null,reconnectAttempt=0,syncRun=null,pendingWatch=null;
+  function sync({fresh=false}={}) {
+    if(syncRun&&!fresh)return syncRun.promise;
+    if(fresh)window.PipiNetwork?.abortSync();
+    const run=syncRun={generation:feedGeneration};ui.syncing=true;
+    const current=()=>feedWanted&&syncRun===run&&feedGeneration===run.generation;
+    run.promise=(async()=>{
+      try{
+        do{
+          ui.resync=false;const snapshot=P().getState();if(!current()||!snapshot)return;
+          const client=window.PipiStateSync?.client;
+          const result=await(fresh&&client?client.resume(snapshot.revision):P().api('/api/state?since='+snapshot.revision));fresh=false;
+          if(!current())return;
+          if(result.state||!result.unchanged)P().receiveState(result.state||result);
+          watchPending();
+        }while(ui.resync);
+        ui.syncFailed=false;
+      }catch(error){if(current()){ui.syncFailed=true;if(error.status!==401&&error.name!=='AbortError'&&!error.stale)console.debug('实时状态更新失败，将通过定时刷新重试');}}
+      finally{if(syncRun===run){syncRun=null;ui.syncing=false;window.PipiPageState?.setFeedHealthy(connectionHealthy());}}
+    })();
+    return run.promise;
+  }
+  function connectionHealthy(){return Boolean(ui.connected&&ui.events?.readyState===1&&!ui.syncFailed&&Date.now()-ui.lastEventAt<=25000);}
+  function stopPendingWatch(){clearTimeout(pendingWatch?.timer);pendingWatch=null;}
+  function watchPending(){
+    const view=document.querySelector('#view'),snapshot=P()?.getState();
+    const roleId=view?.dataset.route==='chat'?view.dataset.chatRole:null;
+    const message=roleId&&!document.hidden&&!P().isReadOnly?.()&&snapshot?.messages.find(item=>item.roleId===roleId&&item.sender==='user'&&item.status==='pending');
+    if(!feedWanted||!message){stopPendingWatch();return;}
+    if(pendingWatch?.roleId===roleId&&pendingWatch.messageId===message.id)return;
+    stopPendingWatch();
+    const watch=pendingWatch={roleId,messageId:message.id,startedAt:Date.now(),timer:null};
+    const tick=async()=>{
+      if(pendingWatch!==watch)return;
+      watch.timer=null;watchPending();
+      if(pendingWatch!==watch||Date.now()-watch.startedAt>=90000)return;
+      const silence=Date.now()-Math.max(watch.startedAt,ui.lastEventAt);
+      if(silence>=3000)await sync();
+      if(pendingWatch===watch)watch.timer=setTimeout(tick,Math.min(Math.max(2500,3000-(Date.now()-ui.lastEventAt)),Math.max(0,90000-(Date.now()-watch.startedAt))));
+    };
+    watch.timer=setTimeout(tick,3000);
+  }
+  function recoverStaleFeed(){
+    if(!feedWanted||document.hidden||!P()?.getState()||P().isReadOnly?.()||ui.events?.readyState!==1||Date.now()-ui.lastEventAt<=25000)return false;
+    const events=ui.events;ui.events=null;feedGeneration++;syncRun=null;ui.syncing=false;ui.resync=false;
+    events.close();ui.started=false;ui.connected=false;ui.lastEventAt=0;ui.typing.clear();P().updateTyping(undefined,false,null);
+    window.PipiPageState?.setFeedHealthy(false);window.WaterdropChat?.setConnected(false);connectFeed();return true;
+  }
   function setChatProgress(progress){
     const {roleId,typing,slow}=progress;
     if(typing)ui.typing.add(roleId);else ui.typing.delete(roleId);
     P().updateTyping(roleId,slow,progress);
   }
-  function start() {
-    if(ui.started||!P()?.getState()||P().isReadOnly?.())return;ui.started=true;
-    task(async()=>{const config=await load();if(ui.config===config&&!config.timezone){const result=await P().api('/api/engine/timezone',{timezone:defaultTimezone});if(ui.config===config){P().setState(result.state);config.timezone=defaultTimezone;}}});
+  function reconnect(events) {
+    if(!feedWanted||ui.events!==events||reconnectTimer!==null)return;
+    ui.started=false;const generation=feedGeneration;
+    const delay=[1000,2000,4000,8000,16000,30000][Math.min(reconnectAttempt++,5)];
+    reconnectTimer=setTimeout(()=>{
+      reconnectTimer=null;
+      if(!feedWanted||generation!==feedGeneration||ui.events!==events)return;
+      ui.events=null;if(!P()?.getState()||P().isReadOnly?.())return;connectFeed();
+    },delay);
+    events.close();
+  }
+  function connectFeed() {
+    if(!feedWanted||ui.events||!P()?.getState()||P().isReadOnly?.())return;
+    ui.started=true;
     if(!window.EventSource)return;
     const events=ui.events=new EventSource('/api/events');
-    events.addEventListener('open',()=>{if(ui.events!==events)return;ui.connected=true;ui.lastEventAt=Date.now();ui.typing.clear();window.PipiPageState?.setFeedHealthy(true);window.WaterdropChat?.setConnected(true);P().updateTyping();P().syncChatProgress?.();sync();});
-    events.addEventListener('error',()=>{if(ui.events!==events)return;ui.connected=false;ui.typing.clear();window.PipiPageState?.setFeedHealthy(false);window.WaterdropChat?.setConnected(false);P().updateTyping(undefined,false,null);});
-    events.addEventListener('heartbeat',()=>{if(ui.events===events){ui.lastEventAt=Date.now();window.PipiPageState?.setFeedHealthy(connectionHealthy());}});
-    events.addEventListener('revision',event=>{if(ui.events!==events)return;ui.lastEventAt=Date.now();const data=JSON.parse(event.data);if(data.revision>state().revision)sync();});
-    events.addEventListener('typing',event=>{if(ui.events!==events)return;ui.lastEventAt=Date.now();setChatProgress(JSON.parse(event.data));});
+    const current=()=>ui.events===events&&feedWanted&&events.readyState!==2;
+    events.addEventListener('open',()=>{if(!current())return;reconnectAttempt=0;ui.connected=true;ui.lastEventAt=Date.now();ui.typing.clear();window.PipiPageState?.setFeedHealthy(true);window.WaterdropChat?.setConnected(true);P().updateTyping();P().syncChatProgress?.();sync();});
+    events.addEventListener('error',()=>{if(ui.events!==events||!feedWanted)return;ui.connected=false;ui.typing.clear();window.PipiPageState?.setFeedHealthy(false);window.WaterdropChat?.setConnected(false);P().updateTyping(undefined,false,null);if(events.readyState===2)reconnect(events);});
+    events.addEventListener('heartbeat',()=>{if(current()){ui.lastEventAt=Date.now();window.PipiPageState?.setFeedHealthy(connectionHealthy());}});
+    events.addEventListener('revision',event=>{if(!current())return;ui.lastEventAt=Date.now();const data=JSON.parse(event.data);if(data.revision>state().revision){if(syncRun)ui.resync=true;else sync();}});
+    events.addEventListener('typing',event=>{if(!current())return;ui.lastEventAt=Date.now();setChatProgress(JSON.parse(event.data));});
   }
-  function pause(){ui.events?.close();ui.events=null;ui.connected=false;ui.lastEventAt=0;ui.started=false;ui.typing.clear();P()?.updateTyping(undefined,false,null);window.PipiPageState?.setFeedHealthy(false);window.WaterdropChat?.setConnected(false);}
+  function start() {
+    if(ui.started){recoverStaleFeed();watchPending();return;}
+    if(reconnectTimer!==null||!P()?.getState()||P().isReadOnly?.())return;
+    feedWanted=true;const generation=++feedGeneration;
+    task(async()=>{const config=await load();if(!feedWanted||generation!==feedGeneration)return;if(ui.config===config&&!config.timezone){const result=await P().api('/api/engine/timezone',{timezone:defaultTimezone});if(feedWanted&&generation===feedGeneration&&ui.config===config){P().setState(result.state);config.timezone=defaultTimezone;}}});
+    connectFeed();watchPending();
+  }
+  function pause(){feedWanted=false;feedGeneration++;stopPendingWatch();clearTimeout(reconnectTimer);reconnectTimer=null;reconnectAttempt=0;syncRun=null;ui.syncing=false;ui.resync=false;ui.events?.close();ui.events=null;ui.connected=false;ui.lastEventAt=0;ui.started=false;ui.typing.clear();P()?.updateTyping(undefined,false,null);window.PipiPageState?.setFeedHealthy(false);window.WaterdropChat?.setConnected(false);}
   function stop() {pause();ui.syncFailed=false;ui.config=null;ui.configRevision=null;ui.readOnEntry=false;ui.loading=null;ui.typing.clear();P()?.updateTyping(undefined,false,null);window.PipiReminders?.reset();ui.memCache.clear();ui.memLoading.clear();ui.memExpanded.clear();ui.memRecallResults.clear();ui.lifeMemoryViews.clear();ui.lifeStickerEditing.clear();ui.memQuery='';ui.importState=null;ui.activity.clear();removeSessionKey(scheduleDraftKey);removeSessionKey(voiceDraftKey);removeSessionKey(outreachDraftKey);window.PipiUsage?.reset();window.PipiSchedule?.reset();window.PipiModels?.reset();}
   function activity(roleId) {if(P().isReadOnly?.())return;const now=Date.now();if(now-(ui.activity.get(roleId)||0)<2000)return;ui.activity.set(roleId,now);P().api('/api/engine/typing',{roleId}).catch(error=>{if(error.status!==401)console.debug('输入状态上报失败');});}
   function resetActivity(roleId) {ui.activity.delete(roleId);}
   function stopActivity(roleId) {resetActivity(roleId);if(P().isReadOnly?.())return;P().api('/api/engine/typing',{roleId,active:false}).catch(error=>{if(error.status!==401)console.debug('输入状态解除失败');});}
-  window.PipiEngine={render,bind,openSettings,renderRoleLibrary,bindRoleLibrary,renderRoleReferences,bindReferences,start,stop,pause,connectionHealthy,synced:()=>{ui.syncFailed=false;},activity,resetActivity,stopActivity,saveModels:saveAI,acceptConfig,newModel,editModel,setChatProgress,isTyping:roleId=>ui.typing.has(roleId),serviceReady,refreshConfig:load,invalidateJobs:roleId=>window.PipiReminders.invalidate(roleId)};
+  window.PipiEngine={render,bind,openSettings,renderRoleLibrary,bindRoleLibrary,renderRoleReferences,bindReferences,start,stop,pause,connectionHealthy,recoverStaleFeed,syncState:sync,watchPending,sseReadyState:()=>[0,1,2].includes(ui.events?.readyState)?ui.events.readyState:null,synced:()=>{ui.syncFailed=false;},activity,resetActivity,stopActivity,saveModels:saveAI,acceptConfig,newModel,editModel,setChatProgress,isTyping:roleId=>ui.typing.has(roleId),serviceReady,refreshConfig:load,invalidateJobs:roleId=>window.PipiReminders.invalidate(roleId)};
 })();

@@ -7,7 +7,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const window = {};
-vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/ui-motion.js'), 'utf8'), {
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/web/core/view-stack.js'), 'utf8'), {
   window,
   document: {readyState: 'loading', addEventListener() {}},
   matchMedia: () => ({matches: false})
@@ -26,7 +26,7 @@ function decorate(scrollTop, hasShadow) {
       }
     }
   };
-  window.PipiMotion.decorateView(view, {name: 'chats'});
+  window.PipiViewStack.decorateView(view, {name: 'chats'});
   return {hasShadow, updates};
 }
 

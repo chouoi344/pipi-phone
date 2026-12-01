@@ -34,16 +34,15 @@ test('retention removes detail without decreasing persisted total or model total
 test('new records retain elapsed time and classify failure without raw message or payload',()=>{
   const error=Object.assign(new Error('PRIVATE_KEY user secret content'),{code:'PROVIDER_HTTP',upstreamStatus:401,rawBody:'private body'});
   const usage=M.usageRecord({id:'m',model:'x',sourceName:'隔离服务'},'chat','private prompt',null,{success:false,error,durationMs:25});
-  assert.equal(usage.durationMs,25);assert.equal(usage.error,'模型服务请求失败（HTTP 401）');assert.ok(!JSON.stringify(usage).includes('PRIVATE_KEY'));assert.ok(!JSON.stringify(usage).includes('private prompt'));
+  assert.equal(usage.durationMs,25);assert.equal(usage.error,'令牌无效或已过期，请重新填写 API Key（HTTP 401）');assert.ok(!JSON.stringify(usage).includes('PRIVATE_KEY'));assert.ok(!JSON.stringify(usage).includes('private prompt'));
   assert.equal(U.safeError(Object.assign(new Error('secret'),{name:'AbortError'})),'请求已取消');
 });
-test('usage exposes bounded redacted upstream error details only',()=>{
+test('usage translates upstream reasons without copying arbitrary upstream payload',()=>{
   const upstream='颜色参数不支持 key-for-test；Authorization: Bearer short-token; '+ '字'.repeat(150);
   const error={upstreamStatus:400,rawBody:JSON.stringify({error:{message:upstream},metadata:'private-metadata'})};
   const record=M.usageRecord({id:'m',model:'x',key:'key-for-test'},'chat','private prompt',null,{success:false,error,durationMs:20});
-  assert.match(record.error,/HTTP 400.*颜色参数不支持/);
+  assert.equal(record.error,'模型服务不支持本次请求参数，请检查模型配置（HTTP 400）');
   assert.doesNotMatch(record.error,/key-for-test|short-token|private-metadata/);
-  assert.equal(Array.from(record.error.split(' · ')[1]).length,120);
   assert.equal(U.displayError(record.error),record.error);
 });
 test('provider output validation reports failure once after HTTP success, success remains true',async t=>{
@@ -87,4 +86,55 @@ test('native and chat decision calls log success or safe parse failure with dura
   await Decision.evaluateCompleteness(s,opts);assert.equal(records[2].success,true);
   data={choices:[{message:{content:'private malformed'}}]};await assert.rejects(Decision.evaluateCompleteness(s,opts));assert.equal(records[3].success,false);
   assert.equal(records.length,4);assert.ok(records.every(row=>row.durationMs>=0));assert.ok(!JSON.stringify(records).includes('private'));assert.ok(!JSON.stringify(records).includes('PRIVATE_KEY'));
+});
+test('体检单按字段脱敏，全量和离线入口使用同一个剪贴板',async()=>{
+  const fs=require('node:fs'),vm=require('node:vm');
+  const s=state([
+    row('2026-11-17T12:00:00Z',{model:'gpt-4o-mini',sourceName:'https://private.example',durationMs:1250,success:false,error:'模型配置不完整：PRIVATE_KEY'}),
+    row('2026-11-17T12:00:01Z',{model:'sk-secret-KEY',sourceName:'A_COOKIE',success:false,error:'私聊正文在这里'}),
+    row('2026-11-17T12:00:02Z',{model:'claude-sonnet-5-5',sourceName:'好友姓名'})
+  ]);
+  U.recordRound(s,{id:'run-private-role',roleId:'private-role',kind:'chat',acceptedAt:1000,modelCompletedAt:3500,deliveredAt:3900});
+  const data=U.report(s,{now:Date.parse('2026-11-17T13:00:00Z')}),copied=[],requests=[];
+  const environment={platform:'Android App',skin:'classic',glass:'lite',online:true,state:'online',sseReadyState:1,disconnected:1,reconnected:1,timedOut:2,version:'0.14.6'};
+  const Pipi={checkupEnvironment:()=>environment,getState:()=>({profile:{name:'claude-sonnet-5-5'}}),
+    copyText:(value,message)=>copied.push({value,message}),api:async url=>{requests.push(url);return url==='/api/status'?{version:'0.14.6'}:data;}};
+  const window={Pipi};
+  vm.runInNewContext(fs.readFileSync(require.resolve('../public/usage-ui.js'),'utf8'),{window});
+  await window.PipiUsage.copyCheckup(true);
+  assert.deepEqual(requests,['/api/engine/usage?range=all','/api/status']);
+  assert.match(copied[0].value,/第 1 轮 · 聊天 · 服务端接收 → 模型完成 2\.5 秒 \/ 模型完成 → 下发完成 0\.4 秒/);
+  assert.match(copied[0].value,/对话回复 · gpt-4o-mini · 1\.3 秒 · 模型配置不完整/);
+  assert.doesNotMatch(copied[0].value,/private|PRIVATE_KEY|A_COOKIE|sk-secret|好友姓名|claude-sonnet|私聊正文/);
+  assert.equal(copied[0].message,'体检单已复制（不含隐私与密钥）');
+  environment.online=false;
+  await window.PipiUsage.copyCheckup(true);
+  assert.equal(requests.length,2);
+  assert.match(copied[1].value,/设备联网 离线.*\n.*\n.*断联 1 次 · 重连 1 次 · 超时 2 次/);
+  assert.match(copied[1].value,/服务端记录暂不可用/);
+  assert.doesNotMatch(copied[1].value,/gpt-4o-mini/);
+});
+test('体检单保留内置公开模型名称并将大量记录压缩在易发送行数内',async()=>{
+  const fs=require('node:fs'),vm=require('node:vm');
+  const Builtin=require('../lib/engine/builtin-source.cjs');
+  const builtinNames=[...Object.keys(Builtin.CHAT_PRESETS),...Object.values(Builtin.builtinModels())];
+  const baseAt=Date.parse('2026-11-17T12:00:00Z');
+  const rows=[
+    ...builtinNames.map((model,i)=>row(new Date(baseAt+i*1000).toISOString(),{model,durationMs:400,success:i%2===0,error:i%2===0?'':'请求超时'})),
+    ...Array.from({length:80},(_,i)=>row(new Date(baseAt-1000*(i+1)).toISOString(),{model:'gpt-4o-mini',durationMs:300,success:true}))
+  ];
+  const s=state(rows);
+  for(let i=0;i<25;i++)U.recordRound(s,{id:`r-${i}`,roleId:'role-secret',kind:'chat',acceptedAt:1000,modelCompletedAt:2500,deliveredAt:2800});
+  const data=U.report(s,{now:Date.parse('2026-11-17T13:00:00Z')}),copied=[];
+  const environment={platform:'Android App',skin:'waterdrop',glass:'balanced',online:true,state:'online',sseReadyState:1,disconnected:0,reconnected:0,timedOut:0,version:'0.14.6'};
+  const Pipi={checkupEnvironment:()=>environment,getState:()=>({profile:{name:'我'},roles:[]}),copyText:(value)=>copied.push(value),api:async url=>url==='/api/status'?{version:'0.14.6'}:data};
+  const window={Pipi};
+  vm.runInNewContext(fs.readFileSync(require.resolve('../public/usage-ui.js'),'utf8'),{window});
+  await window.PipiUsage.copyCheckup(true);
+  const text=copied[0],lines=text.split('\n');
+  for(const model of builtinNames)assert.ok(text.includes(model),`missing builtin model ${model}`);
+  assert.match(text,/最近 10 轮，共 25 轮/);
+  assert.match(text,/近 90 天共 92 条记录/);
+  assert.ok(lines.length<=40,`expected concise checkup <=40 lines, got ${lines.length}`);
+  assert.doesNotMatch(text,/role-secret|未公开模型名称/);
 });

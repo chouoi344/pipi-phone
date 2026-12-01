@@ -101,3 +101,66 @@ test('朋友圈正文、发圈动作、评论动作和拍照等待文案剥离�
   await assert.rejects(A.execute('post_moment',{text:'[轻笑]【语音】[耳语]'},f),/朋友圈不能为空/);
   assert.equal(f.getState().moments.length,0);
 });
+test('手动朋友圈一次起草，使用日程和锁脸配图，生图失败仍发布正文',async t=>{
+  const selfie=R.get('selfie'),at=Date.parse('2026-11-17T10:00:00Z');
+  const image='data:image/png;base64,aW1hZ2U=';
+  let failPhoto=false;
+  const generate=t.mock.method(selfie,'generateRolePhoto',async(state,role,options)=>{
+    assert.equal(options.kind,'outfit');
+    assert.deepEqual(role.faceReferences,[image]);
+    assert.equal(R.get('schedule').currentState(state,role.id,at).outfit,'蓝色衬衫');
+    options.beforeRequest();
+    if(failPhoto)throw Error('测试图像请求失败');
+    return [{id:'round2-photo',image,createdAt:at}];
+  });
+  for(failPhoto of [false,true]){
+    const f=fixture({capabilities:['text','image']});
+    f.mutate(s=>{
+      R.apply(s,'schedule',{enabled:true});
+      R.get('schedule').saveForRole(s,f.roleId,{outfit:'蓝色衬衫',weather:{summary:'晴'},slots:[{start:'09:00',end:'18:00',activity:'读书',scene:'咖啡厅',phone:'free'}]},at);
+      const plan=s.engine.data.schedule.days[f.roleId];
+      plan.changes=['早期调整','','改到室内','窗边座位','新增休息'].map(description=>({description}));
+      plan.surprises=[{triggered:true,description:'遇到了熟人'},{triggered:false,description:'未来变化'}];
+      s.moments=[{authorId:f.roleId,content:'以前的动态'},{authorId:f.roleId,content:'密码是私密'}];
+      S.role(s,f.roleId).faceReferences=[image];
+      s.settings.ai.models.push({id:'test-image',sourceId:'isolated',model:'test-image',kind:'image',capabilities:[]});
+      s.settings.ai.assign.image='test-image';
+    });
+    const calls=[];
+    f.modelApi.call=async(_s,q)=>{
+      q.beforeRequest();
+      calls.push(q.purpose);
+      if(q.purpose==='caption'){assert.equal(q.modelId,'isolated');return {message:{content:'{"skip":false,"text":"蓝衬衫和好天气。"}'}};}
+      const life=JSON.parse(q.messages[1].content);
+      assert.equal(life.activity,'读书');assert.equal(life.weather,'晴');assert.equal(life.outfit,'蓝色衬衫');
+      assert.deepEqual(life.changes,['改到室内','窗边座位','新增休息']);
+      assert.deepEqual(life.surprises,['遇到了熟人']);assert.deepEqual(life.recentOwn,['以前的动态']);
+      return {message:{content:'{"skip":false,"text":"读书很开心。","imagePrompt":"全身穿搭","kind":"outfit"}'}};
+    };
+    const runtime=Runtime.create({...f,now:()=>at});
+    try{
+      assert.equal(runtime.initiate(f.roleId,{kind:'moment',instruction:'写一条公开朋友圈。'}),true);
+      const deadline=Date.now()+3000;
+      while(runtime.isBusy(f.roleId)){if(Date.now()>deadline)throw Error('朋友圈运行超时');await wait(5);}
+      const state=f.getState(),moment=state.moments.at(-1),run=Object.values(state.engine.data.execution.runs).at(-1);
+      assert.deepEqual(calls,failPhoto?['chat']:['chat','caption']);
+      assert.equal(moment.content,failPhoto?'读书很开心。':'蓝衬衫和好天气。');
+      assert.deepEqual(moment.images,failPhoto?[]:[image]);
+      assert.equal(state.engine.data.selfie?.photos?.[f.roleId]?.length||0,failPhoto?0:1);
+      assert.equal(state.engine.data.actions?.roleMedia?.length||0,failPhoto?0:1);
+      assert.equal(run.modelCompletedAt,at);assert.equal(run.delivered,1);assert.equal(run.status,'completed');
+    }finally{await runtime.close();}
+  }
+  assert.equal(generate.mock.callCount(),2);
+});
+
+test('拍照记账借用支持图片的聊天模型识别小票',async t=>{
+  const f=fixture({capabilities:['text','image']}),Models=require('../lib/engine/models.cjs');
+  const call=t.mock.method(Models,'call',async(_s,options)=>{
+    assert.equal(options.purpose,'caption');assert.equal(options.modelId,'isolated');
+    assert.equal(options.messages[1].content[1].type,'image_url');
+    return {parsed:options.validateResponse({content:'[{"amountCents":1500,"type":"expense","category":"其他","merchant":"商店","date":"2026-11-17","note":""}]'})};
+  });
+  const result=await require('../lib/providers.cjs').recognize(f.getState(),'data:image/png;base64,aW1hZ2U=');
+  assert.equal(result[0].amountCents,1500);assert.equal(call.mock.callCount(),1);
+});

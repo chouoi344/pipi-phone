@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { rules } = require('../scripts/build-webview83-css.cjs');
+const { rules } = require('./helpers/css-rules.cjs');
 
 const publicDir = path.join(__dirname, '../public');
 const readCss = name => fs.readFileSync(path.join(publicDir, name), 'utf8');

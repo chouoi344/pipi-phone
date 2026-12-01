@@ -275,7 +275,7 @@ async function run() {
     await page.evaluateOnNewDocument(() => {
       Object.defineProperty(window, 'MediaRecorder', {value: undefined, configurable: true});
       // PCM capture can record without MediaRecorder; disable microphone access too.
-      if (navigator.mediaDevices) Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {value: undefined, configurable: true});
+      Object.defineProperty(navigator, 'mediaDevices', {value: undefined, configurable: true});
     });
     const httpOnly = process.env.PIPI_TEST_HTTP === '1';
     const origin = 'http://' + (httpOnly ? 'pipi-webview.test' : '127.0.0.1') + ':' + app.server.address().port;
@@ -283,16 +283,26 @@ async function run() {
     assert.equal(await page.evaluate(() => window.isSecureContext), !httpOnly);
     const visible = selector => page.waitForSelector(selector, {visible: true});
     const tap = async selector => {
-      await page.waitForFunction(() => !document.querySelector('.navigation-snapshot'));
+      await page.waitForFunction(() => !document.querySelector('.view-stack-underlay'));
       await visible(selector);
-      await page.$eval(selector, button => button.scrollIntoView({block: 'nearest'}));
+      await page.evaluate(() => { window.pipiBrowserTapSample = null; });
       const hit = await page.waitForFunction(query => {
         const button = document.querySelector(query);
         if (!button) return false;
         const box = button.getBoundingClientRect();
+        const previous = window.pipiBrowserTapSample;
+        const stable = previous?.button === button &&
+          ['left', 'top', 'width', 'height'].every(key => Math.abs(box[key] - previous.box[key]) <= .5);
+        const frames = stable ? previous.frames + 1 : 0;
+        window.pipiBrowserTapSample = {button, box, frames};
+        if (frames < 2) return false;
+        if (box.top < 0 || box.bottom > innerHeight) {
+          button.scrollIntoView({block: 'nearest'});
+          return false;
+        }
         const x = box.left + box.width / 2, y = box.top + box.height / 2;
         return button.contains(document.elementFromPoint(x, y)) && {x, y};
-      }, {}, selector);
+      }, {polling: 'raf'}, selector);
       const {x, y} = await hit.jsonValue();
       await hit.dispose();
       await page.mouse.click(x, y);
@@ -315,17 +325,21 @@ async function run() {
       await exerciseAlbum(page, friend.id, tap);
       await tap('[data-open-chat]');
       await visible('#chat-messages[data-scroll-ready=true]');
-      await page.waitForFunction(() => !document.querySelector('.navigation-snapshot') &&
+      await page.waitForFunction(() => !document.querySelector('.view-stack-underlay') &&
         document.querySelector('#view .chat-photo')?.naturalWidth > 0);
       assert.equal(await page.evaluate(() => document.documentElement.dataset.skin), skin);
       const layout = await page.evaluate(() => {
         const shell = document.querySelector('.phone-shell').getBoundingClientRect();
         const input = document.querySelector('#compose-text').getBoundingClientRect();
         return {inputVisible: input.width > 40 && input.height > 15 && input.top > shell.top && input.bottom <= shell.bottom + 1,
-          needsLegacy: !CSS.supports('selector(:is(*))'), loadedLegacy: !!document.querySelector('#legacy-layout').sheet};
+          loadedApp: !!document.querySelector('link[rel="stylesheet"][href*="/dist/app.css"]').sheet,
+          stylesheets: document.querySelectorAll('link[rel="stylesheet"]').length,
+          loadedLegacy: !!document.querySelector('#legacy-layout')};
       });
       assert.equal(layout.inputVisible, true, 'chat input stays within the phone');
-      assert.equal(layout.loadedLegacy, layout.needsLegacy, 'load legacy layout only for engines that need it');
+      assert.equal(layout.loadedApp,true,'the unified stylesheet is loaded on every supported engine');
+      assert.equal(layout.stylesheets,1,'both skins use the same standard stylesheet');
+      assert.equal(layout.loadedLegacy,false,'the separate legacy layout is retired');
       const capture = async suffix => {
         if (!process.env.PIPI_SCREENSHOTS) return;
         await fs.mkdir(process.env.PIPI_SCREENSHOTS, {recursive: true});

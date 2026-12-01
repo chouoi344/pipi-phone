@@ -20,13 +20,9 @@ async function run() {
     await page.waitForSelector('#auth-form [name=displayName]');
     await page.evaluate(()=>{document.querySelector('[name=displayName]').value='Browser';for(const node of document.querySelectorAll('[type=password]'))node.value='GlassUiTest2026';document.querySelector('#auth-form [type=submit]').click();});
     await page.waitForSelector('[data-open-chat]');
-    const openSkins=()=>page.evaluate(()=>Pipi.showView('skins'));
-    const choose=async value=>{
-      await openSkins();
+    const openSkins=async()=>{
+      await page.evaluate(()=>Pipi.showView('skins'));
       await page.waitForFunction(()=>!document.querySelector('.navigation-snapshot'));
-      await page.click('[data-action="glass-mode"]');await page.click('.assignment-option input[value="'+value+'"]');
-      const closed=v=>PipiSkins.glassChoice===v&&!document.querySelector('#overlay .model-sheet');
-      if(old)await page.waitForFunction(closed,{},value);else await page.waitForFunction(closed,value);
     };
     const styles=async skin=>{
       await page.evaluate(async skin=>{PipiSkins.configure({waterdropActivated:true});await PipiSkins.select(skin);Pipi.showView('chat',Pipi.getState().roles[0].id);},skin);
@@ -40,20 +36,23 @@ async function run() {
         return {bubble:computed(bubble),gradient:getComputedStyle(bubble).backgroundImage,header:computed(document.querySelector('.topbar h2')),samples};
       });
     };
-    await choose('full');
+    await openSkins();
+    assert.equal(await page.$('[data-action="glass-mode"]'),null,'skins page must not render a glass-mode picker');
     const classic=await styles('classic'),full=await styles('waterdrop');
     assert.match(full.bubble,/blur/);assert.match(full.header,/blur/);assert.ok(full.samples.every(v=>v.includes('blur')));
-    await choose('lite');
-    const lite=await styles('waterdrop');
-    assert.equal(lite.bubble,'none');assert.deepEqual(lite.samples,['none','none','none','none']);
-    assert.equal(lite.header,full.header);assert.notEqual(lite.gradient,full.gradient);
     assert.deepEqual(await styles('classic'),classic);
     if(!old)await page.setViewportSize({width:1024,height:800});
+    await page.evaluate(()=>{localStorage.setItem('pipi.appearance.glass','lite');localStorage.setItem('pipi.appearance.slowGlass','1');});
     await page.reload();await page.waitForFunction(()=>window.Pipi?.getState()&&!Pipi.isReadOnly());
-    await openSkins();await page.waitForSelector('[data-action="glass-mode"]');
-    assert.equal(await page.$eval('[data-action="glass-mode"]',n=>n.textContent.includes('流畅')),true);
-    await choose('auto');
-    console.log('PASS',engine,'classic unchanged, full/lite bubbles and all cards, fixed bar, setting selection and persistence');
+    assert.equal(await page.evaluate(()=>PipiSkins.glassChoice),'full');
+    assert.equal(await page.evaluate(()=>document.documentElement.dataset.glass),'full');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('pipi.appearance.glass')),null);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('pipi.appearance.slowGlass')),null);
+    const afterReload=await styles('waterdrop');
+    assert.match(afterReload.bubble,/blur/);assert.match(afterReload.header,/blur/);assert.ok(afterReload.samples.every(v=>v.includes('blur')));
+    await openSkins();
+    assert.equal(await page.$('[data-action="glass-mode"]'),null);
+    console.log('PASS',engine,'classic unchanged, waterdrop defaults to top-tier full glass with no extra picker and clears legacy storage');
   } finally {await browser.close();await app.close();}
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

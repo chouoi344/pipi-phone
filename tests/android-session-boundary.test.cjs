@@ -7,10 +7,11 @@ const available=jdk&&jar&&fs.existsSync(path.join(jdk,'bin','javac'+(process.pla
 test('native session ports reject stale documents and scoped expiry cannot clear a replacement account',{skip:available?false:'Set JAVA_HOME and PIPI_ANDROID_TEST_JSON_JAR for the real Java boundary methods'},()=>{
   const main=fs.readFileSync(path.join(root,'android/app/src/main/java/com/pipiphone/app/MainActivity.java'),'utf8');
   function section(begin,end){const first=main.indexOf(begin),last=main.indexOf(end,first);assert.ok(first>=0&&last>first);return main.slice(first,last);}
+  function method(signature){return section('    private '+signature,'\n    }')+'\n    }\n';}
   // Run the shipped methods. Android UI/scheduler/network boundaries are controlled here;
   // actual HTTP cookie recovery and AssetBundle protocol checks have separate JVM suites.
   const methods=section('    private void expireVerifiedSession() {','    private final Runnable expireForegroundFeed =')+
-    section('    private void closeSessionPort() {','    private void verifyMediaSession(String expectedScope) {');
+    ['void closeSessionPort()','boolean postNativeEvent(','void offerSessionPort(','String handleSessionCommand('].map(method).join('\n');
   const output=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-native-session-boundary-'));
   const java=String.raw`package com.pipiphone.app;
 import org.json.*;import java.util.*;
@@ -32,6 +33,14 @@ public final class NativeSessionBoundaryTest {
  static final class SystemClock {static long elapsedRealtime(){return 1000;}}
  static final class PhoneNotifications {static String currentCookie;static int healthyWrites,resumes;static boolean healthy;static void reset(){currentCookie=COOKIE;healthyWrites=0;resumes=0;healthy=false;}static String cookie(String origin){return currentCookie;}static void setForegroundFeed(Object context,String origin,String scope,boolean value){healthyWrites++;healthy=value;}static void resumeAfterLogin(Object context){resumes++;}}
  final WebView web=new WebView();AssetBundle assets=new AssetBundle();final TrustedOrigin origin=new TrustedOrigin();final Handler handler=new Handler();final Preferences prefs=new Preferences();final MediaCache mediaCache=new MediaCache();WebMessagePort sessionPort;
+ static final class VoicePlayer { int stops; void stop(){stops++;} }
+ final VoicePlayer voicePlayer=new VoicePlayer();
+ int voiceCommands;boolean backInFlight,lightStatusBarIcons,webCanBack;final Runnable backDeadline=()->{};
+ void applyStatusBarAppearance(){}
+ final NativeHostBridge nativeHost=new NativeHostBridge(new NativeHostBridge.Host(){
+   public void emit(JSONObject value){postNativeEvent(value);}
+   public String invoke(JSONObject value,boolean trusted){if(!trusted||!value.optString("action").equals("voice-play"))return "denied";voiceCommands++;return "ok";}
+ });
  String mediaScope=A,mediaCookieDigest=CompatNotificationBinding.cookieDigest(COOKIE),snapshotClaim="",pendingMediaScope="",pendingFeedScope="",verifiedScope="",nativeRecordingToken;
  boolean pendingFeedConnected,warmBoot=true,mediaNetworkReady=true,paused,destroyed;long pendingFeedAt;int mediaGeneration,connectionGeneration,verifyCalls,compatibilityChecks,errors,settingsUpdates;final Runnable expireForegroundFeed=()->{};
  boolean isDestroyed(){return destroyed;}void showError(String text){errors++;}void updateSettingsStatus(){settingsUpdates++;}
@@ -45,6 +54,15 @@ public final class NativeSessionBoundaryTest {
   run("port transfers once to the exact configured origin",()->{var a=new NativeSessionBoundaryTest();a.offer();check(a.web.offers==1&&a.sessionPort!=null,"issued once");check(a.web.target.value.equals(a.origin.value),"target is exact origin");check(a.web.offered.ports.length==1&&a.web.offered.data.equals("pipi-session-port:document-one"),"nonce accompanies transferred port");a.offer();check(a.web.offers==1,"no duplicate transfer");});
   run("foreign views, old bundles, invalid tokens and non-app pages receive no port",()->{var a=new NativeSessionBoundaryTest();a.offerSessionPort(new WebView(),a.assets,a.assets.token);a.offerSessionPort(a.web,new AssetBundle(),a.assets.token);a.offerSessionPort(a.web,a.assets,"old-token");a.web.url="https://other.example/";a.offer();check(a.sessionPort==null&&a.web.offers==0,"no port escaped");});
   run("current port defers real identity verification until after the callback",()->{var a=new NativeSessionBoundaryTest();a.offer();a.sessionPort.deliver(a.command("begin",A));check(a.verifyCalls==0&&a.pendingMediaScope.equals(A),"no synchronous cookie work");a.handler.flush();check(a.verifyCalls==1&&a.verifiedScope.equals(A),"verify requested scope");});
+  run("only the negotiated live document can invoke a native operation",()->{
+   var a=new NativeSessionBoundaryTest();a.offer();var p=a.sessionPort;
+   p.deliver("{\"action\":\"voice-play\",\"requestId\":\"n1\"}");check(a.voiceCommands==0,"negotiation required");
+   p.deliver("{\"action\":\"native-info\"}");check(new JSONObject(p.replies.get(1).data).getString("event").equals("host-capabilities"),"capabilities use same port");
+   a.assets.allowed=false;p.deliver("{\"action\":\"voice-play\",\"requestId\":\"n2\"}");check(a.voiceCommands==0,"readonly page denied");
+   a.assets.allowed=true;p.deliver("{\"action\":\"voice-play\",\"requestId\":\"n3\"}");check(a.voiceCommands==1&&new JSONObject(p.replies.get(3).data).getString("result").equals("ok"),"acknowledged verified native command");
+   a.closeSessionPort();a.offer();p.deliver("{\"action\":\"voice-play\",\"requestId\":\"n4\"}");check(a.voiceCommands==1,"stale peer has no side effects");
+   a.sessionPort.deliver("{\"action\":\"voice-play\",\"requestId\":\"n5\"}");check(a.voiceCommands==1,"new peer negotiates separately");
+  });
   run("ready and accepted commands acknowledge only the live document port",()->{var a=new NativeSessionBoundaryTest();a.offer();var port=a.sessionPort;port.deliver(new JSONObject().put("action","ready").put("requestId","s1").toString());check(port.replies.size()==1,"ready receipt");var ready=new JSONObject(port.replies.get(0).data);check(ready.getString("requestId").equals("s1")&&ready.getString("result").equals("ok"),"exact ready id acknowledged");check(a.verifyCalls==0&&a.pendingMediaScope.isEmpty(),"ready cannot authorize a new identity");port.deliver(new JSONObject().put("action","begin").put("scope",A).put("requestId","s2").toString());var begin=new JSONObject(port.replies.get(1).data);check(begin.getString("requestId").equals("s2")&&begin.getString("result").equals("queued"),"begin remains deferred and acknowledged");a.handler.flush();check(a.verifyCalls==1,"one accepted verification");a.closeSessionPort();a.offer();port.deliver(new JSONObject().put("action","snapshot").put("scope",A).put("requestId","s3").toString());check(port.replies.size()==2&&a.snapshotClaim.isEmpty(),"revoked peer cannot reply or mutate snapshot");});
   run("clear revokes before any port receipt and denied actions never look accepted",()->{var a=new NativeSessionBoundaryTest();a.offer();var port=a.sessionPort;port.deliver(new JSONObject().put("action","unknown").put("scope",A).put("requestId","s1").toString());check(new JSONObject(port.replies.get(0).data).getString("result").equals("denied"),"denial is explicit");port.deliver(new JSONObject().put("action","clear").put("scope",A).put("requestId","s2").toString());check(port.closed&&a.sessionPort==null&&a.mediaScope.isEmpty(),"clear immediately revoked identity and port");check(port.replies.size()==1,"closed clear source receives no false live receipt");});
   run("closed old port callbacks cannot mutate a replacement session",()->{var a=new NativeSessionBoundaryTest();a.offer();var old=a.sessionPort;a.closeSessionPort();a.offer();old.deliver(a.command("clear",A));check(old.closed&&a.mediaCache.clears==0&&a.sessionPort!=null,"old source rejected");});
@@ -63,9 +81,9 @@ public final class NativeSessionBoundaryTest {
 }`;
   const file=path.join(output,'NativeSessionBoundaryTest.java');fs.writeFileSync(file,java);
   const production=path.join(root,'android/app/src/main/java/com/pipiphone/app');
-  execFileSync(path.join(jdk,'bin','javac'),['-encoding','UTF-8','-cp',jar,'-d',output,path.join(production,'CompatNotificationBinding.java'),file],{stdio:'pipe',windowsHide:true});
+  execFileSync(path.join(jdk,'bin','javac'),['-encoding','UTF-8','-cp',jar,'-d',output,path.join(production,'CompatNotificationBinding.java'),path.join(production,'NativeHostBridge.java'),file],{stdio:'pipe',windowsHide:true});
   const result=execFileSync(path.join(jdk,'bin','java'),['-cp',output+path.delimiter+jar,'com.pipiphone.app.NativeSessionBoundaryTest'],{encoding:'utf8',windowsHide:true});
-  assert.match(result,/PASS native session boundary: 16 controlled cases/);
+  assert.match(result,/PASS native session boundary: 17 controlled cases/);
   const script=Buffer.from(result.match(/^CLEAR_SCRIPT=(.+)$/m)[1],'base64').toString(),first='a'.repeat(64),second='b'.repeat(64);
   const inspect=({scope=second,recovering='',native='',origin='http://127.0.0.1:12345',nonce='document-one',cachePresent=true}={})=>{
     const cleared=[],meta={content:native},cache={peekScope:()=>scope,recoveringScope:recovering,clear(value){cleared.push(value);if(scope===value)scope='';if(recovering===value)recovering='';}};

@@ -1,5 +1,6 @@
 package com.pipiphone.app;
 
+import android.util.LruCache;
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -22,12 +23,14 @@ import java.util.UUID;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.Executor;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.regex.Pattern;
 import java.util.regex.Matcher;
 
 /** Private, bounded streaming cache. Its host supplies the real current identity. */
 final class MediaDiskCache {
-    static final long MAX_BYTES = 200L * 1024 * 1024, MAX_RESPONSE = 20L * 1024 * 1024;
+    static final long MAX_BYTES = 500L * 1024 * 1024, MAX_RESPONSE = 20L * 1024 * 1024;
+    static final int HOT_BYTES=8*1024*1024, HOT_ENTRY=512*1024;
     static final long MAX_AGE = 365L * 86400000;
     private static final Pattern MEDIA = Pattern.compile("/api/media/[a-f0-9]{32,64}\\.(?:png|jpg|jpeg|webp|gif|webm|ogg|mp3|m4a|mp4|wav|aac|flac)(?:\\?thumb=(?:128|320))?");
     private static final Pattern RANGE = Pattern.compile("bytes=([0-9]*)-([0-9]*)",Pattern.CASE_INSENSITIVE);
@@ -60,11 +63,20 @@ final class MediaDiskCache {
             this.directory=new File(root,digest(origin+"\n"+scope));this.generation=generation;this.network=network;
         }
     }
+    private static final class Hot {
+        final Session owner;
+        final byte[] data;
+        final String mime;
+        final long created;
+        Hot(Session owner,byte[] data,String mime,long created){this.owner=owner;this.data=data;this.mime=mime;this.created=created;}
+    }
     private final File root;
     private final Host host;
     private final Executor cleanup;
     private final Clock clock;
     private final long maximum, responseLimit, lifetime;
+    private final ReentrantReadWriteLock diskLock=new ReentrantReadWriteLock();
+    private final LruCache<String,Hot> hot=new LruCache<String,Hot>(HOT_BYTES){@Override protected int sizeOf(String key,Hot entry){return entry.data.length;}};
     private volatile Session session;
     private volatile long generation, bytes;
     private volatile boolean resetting;
@@ -107,7 +119,8 @@ final class MediaDiskCache {
         return String.format(java.util.Locale.ROOT,"%.1f MiB",bytes/(1024d*1024d));
     }
     long size() { return bytes; }
-    synchronized void close() { closed=true;generation++;session=null; }
+    int hotSize() { return hot.size(); }
+    synchronized void close() { closed=true;generation++;session=null;hot.evictAll(); }
 
     synchronized void bind(String origin,String scope,String cookie,boolean verified) {
         if (closed) return;
@@ -119,16 +132,16 @@ final class MediaDiskCache {
             if(promoted)cleanup.execute(()->{synchronized(MediaDiskCache.this){if(current(previous))try{saveIdentity(previous);}catch(IOException error){host.failed(error);}}});
             return;
         }
-        Session next=new Session(root,origin,scope,cookie,++generation,verified);session=next;indexed=false;
+        Session next=new Session(root,origin,scope,cookie,++generation,verified);session=next;indexed=false;hot.evictAll();bytes=0;
         cleanup.execute(() -> {
             synchronized (MediaDiskCache.this) {
                 if (session != next) return;
-                try {
+                diskLock.writeLock().lock();try {
                     File[] directories=root.listFiles();
                     if (directories != null) for (File directory:directories) if (!directory.equals(next.directory)) removeTree(directory);
                     if (next.network && current(next)) saveIdentity(next);
                     trim();indexed=true;
-                } catch (IOException error) { host.failed(error); }
+                } catch (IOException error) { host.failed(error); }finally{diskLock.writeLock().unlock();}
             }
         });
     }
@@ -136,21 +149,22 @@ final class MediaDiskCache {
     synchronized void clear(boolean revoke,Cleared completed) {
         if (closed) return;
         Session previous=session;
-        long reset=++generation;resetting=true;clearing++;
+        long reset=++generation;resetting=true;clearing++;hot.evictAll();
         session=revoke || previous == null ? null : new Session(root,previous.origin,previous.scope,host.cookie(),reset,previous.network);
         if(session!=null && session.cookieDigest.isEmpty())session=null;
         cleanup.execute(() -> {
             IOException failure=null;
             synchronized (MediaDiskCache.this) {
-                try { removeTree(root);bytes=0;indexed=true; }
+                diskLock.writeLock().lock();try { removeTree(root);bytes=0;indexed=true; }
                 catch (IOException error) { failure=error;host.failed(error); }
-                finally { resetting=--clearing!=0; }
+                finally { resetting=--clearing!=0;diskLock.writeLock().unlock(); }
             }
             completed.done(failure);
         });
     }
     synchronized void remove(String path) {
         if (closed || !accepts(path)) return;
+        hot.remove(path);
         final Session expected=session;
         cleanup.execute(() -> {
             synchronized (MediaDiskCache.this) {
@@ -166,12 +180,14 @@ final class MediaDiskCache {
     }
 
     private void saveIdentity(Session expected) throws IOException {
+        diskLock.writeLock().lock();try{
         if (!expected.directory.isDirectory() && !expected.directory.mkdirs()) throw new IOException("无法创建媒体缓存目录");
         if (identityMatches(expected.directory,expected.origin,expected.scope,expected.cookieDigest))return;
         File temporary=new File(expected.directory,".identity.tmp"),identity=new File(expected.directory,".identity");
         try (DataOutputStream output=new DataOutputStream(new FileOutputStream(temporary))) { output.writeUTF(expected.origin);output.writeUTF(expected.scope);output.writeUTF(expected.cookieDigest); }
         erase(identity);
         if (!temporary.renameTo(identity)) { erase(temporary);throw new IOException("无法提交媒体缓存身份"); }
+        }finally{diskLock.writeLock().unlock();}
     }
     private static boolean identityMatches(File directory,String origin,String scope,String cookieDigest) throws IOException {
         File file=new File(directory,".identity");if (!file.isFile())return false;
@@ -205,21 +221,7 @@ final class MediaDiskCache {
         if (expected == null || !current(expected)) return null;
         File file=new File(expected.directory,name(path));
         try {
-            synchronized (this) {
-                if (!current(expected)) return null;
-                if (file.isFile()) {
-                    DataInputStream input=new DataInputStream(new FileInputStream(file));
-                    long created;String type;long offset;
-                    try { long stamp=input.readLong();created=stamp<0 ? -stamp : stamp;type=stamp<0 ? input.readUTF() : mime(path);long length=stamp<0 ? input.readLong() : input.available();offset=file.length()-input.available();if (!validMime(type) || length!=file.length()-offset)throw new IOException("媒体缓存头或长度无效"); }
-                    catch (IOException error) { input.close();eraseCounted(file);throw error; }
-                    long remaining=created+lifetime-clock.now();
-                    if (created > 0 && created <= clock.now() && remaining > 0 && file.length() >= offset) {
-                        if (!file.setLastModified(clock.now())) host.failed(new IOException("无法更新媒体缓存访问时间"));
-                        return cachedResponse(input,file.length()-offset,type,remaining/1000,range,expected,webView);
-                    }
-                    input.close();eraseCounted(file);
-                }
-            }
+            Response cached=readCached(path,file,range,expected,webView);if(cached!=null)return cached;
             if (!expected.network || !allowNetwork) return null;
             String cookie=host.cookie();
             if (!current(expected) || !expected.cookieDigest.equals(CompatNotificationBinding.cookieDigest(cookie))) return null;
@@ -272,6 +274,44 @@ final class MediaDiskCache {
                 return new Response(status,reason.isEmpty() ? "HTTP response" : reason,type,responseHeaders,body);
             } finally { if (!handedOff) connection.disconnect(); }
         } catch (IOException error) { host.failed(error);return null; }
+    }
+    private Response readCached(String path,File file,String range,Session expected,boolean webView) throws IOException {
+        if(!current(expected))return null;
+        Hot entry=hot.get(path);
+        if(entry!=null){
+            long remaining=entry.created+lifetime-clock.now();
+            if(entry.owner==expected&&entry.created>0&&entry.created<=clock.now()&&remaining>0){
+                diskLock.readLock().lock();try{if(file.isFile())file.setLastModified(clock.now());}finally{diskLock.readLock().unlock();}
+                return cachedResponse(new DataInputStream(new ByteArrayInputStream(entry.data)),entry.data.length,entry.mime,remaining/1000,range,expected,webView);
+            }
+            hot.remove(path);
+        }
+        IOException invalid=null;boolean stale=false;
+        diskLock.readLock().lock();try{
+            if(!current(expected)||!file.isFile())return null;
+            DataInputStream input=new DataInputStream(new FileInputStream(file));
+            try{
+                long stamp=input.readLong(),created=stamp<0?-stamp:stamp;String type=stamp<0?input.readUTF():mime(path);
+                long length=stamp<0?input.readLong():input.available(),offset=file.length()-input.available();
+                if(!validMime(type)||length!=file.length()-offset)throw new IOException("媒体缓存头或长度无效");
+                long remaining=created+lifetime-clock.now();
+                if(created>0&&created<=clock.now()&&remaining>0){
+                    if(!file.setLastModified(clock.now()))host.failed(new IOException("无法更新媒体缓存访问时间"));
+                    // Avatar and gallery thumbnail URLs are explicit. Large originals
+                    // and audio always stay streaming, outside the small Java heap.
+                    if(path.contains("?thumb=")&&type.startsWith("image/")&&length<=HOT_ENTRY){
+                        byte[] bytes=new byte[(int)length];input.readFully(bytes);input.close();
+                        hot.put(path,new Hot(expected,bytes,type,created));
+                        return cachedResponse(new DataInputStream(new ByteArrayInputStream(bytes)),length,type,remaining/1000,range,expected,webView);
+                    }
+                    return cachedResponse(input,length,type,remaining/1000,range,expected,webView);
+                }
+                input.close();stale=true;
+            }catch(IOException failure){input.close();invalid=failure;}
+        }finally{diskLock.readLock().unlock();}
+        if(stale||invalid!=null)synchronized(this){if(current(expected))eraseCounted(file);}
+        if(invalid!=null)throw invalid;
+        return null;
     }
     private Response cachedResponse(DataInputStream input,long total,String type,long seconds,String range,Session expected,boolean webView) throws IOException {
         Span wanted=span(range,total);Map<String,String> result=headers(total,seconds);result.put("Content-Type",type);
@@ -327,6 +367,7 @@ final class MediaDiskCache {
                 try {
                     output.close();
                     synchronized (MediaDiskCache.this) {
+                        diskLock.writeLock().lock();try{
                         if (complete && current(expected) && (length < 0 || count == length)) {
                             try (java.io.RandomAccessFile completeFile=new java.io.RandomAccessFile(temporary,"rw")) { completeFile.seek(lengthOffset);completeFile.writeLong(count); }
                             long before=destination.length(),written=temporary.length();
@@ -335,6 +376,7 @@ final class MediaDiskCache {
                                 erase(temporary);
                             } else { committed=true;bytes+=written-before;if (!destination.setLastModified(clock.now())) host.failed(new IOException("无法更新媒体缓存访问时间")); }
                         } else erase(temporary);
+                        }finally{diskLock.writeLock().unlock();}
                     }
                 } catch (IOException error) { host.failed(error); }
                 finally {
@@ -374,25 +416,28 @@ final class MediaDiskCache {
         };
     }
     private void trim() throws IOException {
+        diskLock.writeLock().lock();try{
         File[] directories=root.listFiles();List<File> entries=new ArrayList<>();long total=0;
         if (directories != null) for (File directory:directories) {
             File[] files=directory.listFiles();
             if (files != null) for (File file:files) if (file.getName().equals(".identity")) continue;else if (!file.getName().endsWith(".tmp")) {
                 long born;
                 try (DataInputStream input=new DataInputStream(new FileInputStream(file))) { born=input.readLong();if(born<0)born=-born; }
-                catch (IOException error) { erase(file);continue; }
-                if (born <= 0 || born > clock.now() || born+lifetime <= clock.now()) { erase(file);continue; }
+                catch (IOException error) { eraseCached(file);continue; }
+                if (born <= 0 || born > clock.now() || born+lifetime <= clock.now()) { eraseCached(file);continue; }
                 entries.add(file);total+=file.length();
             } else if (!temporaryFiles.contains(file)) erase(file);
         }
         Collections.sort(entries,(left,right) -> Long.compare(left.lastModified(),right.lastModified()));
         for (File file:entries) {
             if (total+reservations <= maximum) break;
-            long length=file.length();erase(file);total-=length;
+            long length=file.length();eraseCached(file);total-=length;
         }
         bytes=total;
+        }finally{diskLock.writeLock().unlock();}
     }
-    private void eraseCounted(File file) throws IOException { long length=file.length();erase(file);bytes=Math.max(0,bytes-length); }
+    private void eraseCached(File file) throws IOException {for(String path:hot.snapshot().keySet())if(name(path).equals(file.getName()))hot.remove(path);erase(file);}
+    private void eraseCounted(File file) throws IOException {diskLock.writeLock().lock();try{long length=file.length();eraseCached(file);bytes=Math.max(0,bytes-length);}finally{diskLock.writeLock().unlock();}}
     private static void erase(File file) throws IOException { if (file.exists() && !file.delete()) throw new IOException("无法清理媒体缓存"); }
     private static void removeTree(File file) throws IOException {
         File[] children=file.listFiles();if (children != null) for (File child:children) removeTree(child);erase(file);

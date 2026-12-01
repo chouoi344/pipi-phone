@@ -2,7 +2,7 @@
 'use strict';
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),net=require('node:net');
 const {
-  promisify
+  promisify,isDeepStrictEqual
 } =require('node:util'),{
   DatabaseSync
 } =require('node:sqlite');
@@ -36,7 +36,7 @@ const metadataActions=new Set([
   'persona.save','persona.delete','personaFolder.save','personaFolder.delete','role.save',
   'rolePersona.save','rolePersona.delete','rolePersona.bind','rolePersona.move',
   'sticker.add','sticker.delete','sticker.semantic.save','role.stickers.add',
-  'message.favorite','favorite.save','favorite.delete','favorite.deleteMany','memory.save','memory.delete',
+  'message.favorite','image.favorite','favorite.save','favorite.delete','favorite.deleteMany','memory.save','memory.delete',
   'moment.create','moment.like','moment.comment','moment.comment.delete','moment.delete','moment.notifications.read',
   'ledger.save','ledger.delete','farm.plant','farm.harvest','farm.water'
 ]);
@@ -91,6 +91,14 @@ function createApp(options={}){
   db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA temp_store=MEMORY; PRAGMA cache_size=-16384; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS app (id INTEGER PRIMARY KEY CHECK(id=1), json TEXT NOT NULL); CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY,csrf TEXT NOT NULL,expires INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, roleId TEXT NOT NULL, signature TEXT NOT NULL, messageId TEXT NOT NULL);');
   const getMeta=k=>db.prepare('SELECT value FROM meta WHERE key=?').get(k)?.value;
   const setMeta=(k,v)=>db.prepare('INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(k,v);
+  const nowBackup=options.backupClock||Date.now;
+  function getLastBackupAt(){
+    const value=Number(getMeta('lastBackupAt'));
+    return Number.isSafeInteger(value)&&value>0?value:null;
+  }
+  function recordBackup(){
+    try{setMeta('lastBackupAt',String(nowBackup()));}catch{/* The completed export is usable even if the timestamp could not be saved. */}
+  }
   db.prepare('INSERT OR IGNORE INTO meta(key,value) VALUES(?,?)').run('installationId',crypto.randomUUID());
   const installationId=getMeta('installationId');
   const publicKeyInput=options.waterdropPublicKey||fs.readFileSync(path.join(__dirname,'lib','waterdrop-public.pem'));
@@ -119,11 +127,7 @@ function createApp(options={}){
     probe?.('messages.migrate.total',performance.now()-started);
   }
   const messageStore=MessageStore.create({db});
-  const parse=(json,beforeDefaults)=>{
-    const started=tick(),state=JSON.parse(json);
-    note('parse',started);
-    // Capture stored values before time-dependent defaults (for example status expiry) change them.
-    beforeDefaults?.(state);
+  const normalizeState=state=>{
     const defaultsAt=tick();
     state.profile.cover??='';
     state.stickers??=[];
@@ -149,12 +153,20 @@ function createApp(options={}){
     note('defaults',defaultsAt);
     return defaults;
   };
+  const parse=(json,beforeDefaults)=>{
+    const started=tick(),state=JSON.parse(json);
+    note('parse',started);
+    // Capture stored values before time-dependent defaults (for example status expiry) change them.
+    beforeDefaults?.(state);
+    return normalizeState(state);
+  };
   const storedJson=()=>{
     const start=tick(),json=db.prepare('SELECT json FROM app WHERE id=1').get().json;
     note('select',start);return json;
   };
   const storageStamp=db.prepare('SELECT total_changes() AS local,data_version AS external FROM pragma_data_version');
-  let cachedState,cachedStamp,cachedMessages,cacheExpires=0;
+  let cachedState,cachedFields,cachedMetaBytes,cachedStamp,cachedMessages,cacheExpires=0;
+  const readMetadata = db.prepare("SELECT json_set(json,'$.messages',json('[]')) AS json FROM app WHERE id=1");
   const getRevision=()=>{const stamp=storageStamp.get();return stamp.local+':'+stamp.external;};
   const messageMembership=db.prepare('SELECT 1 FROM messages WHERE role_id=? AND lower(id)=?');
   const imageReferences=db.prepare(`SELECT json FROM messages
@@ -162,9 +174,10 @@ function createApp(options={}){
       CASE WHEN type='image' THEN json_extract(json,'$.content') ELSE json_extract(json,'$.meta.image') END)
       IN (SELECT value FROM json_each(?)) ORDER BY seq`);
   function withMessageIds(state){
-    if(messageStore.normalized())Object.defineProperty(state,Symbol.for('pipi.imageReferences'),{configurable:true,value:(roleId,images)=>
+    if(!messageStore.normalized())return state;
+    Object.defineProperty(state,Symbol.for('pipi.imageReferences'),{configurable:true,value:(roleId,images)=>
       imageReferences.iterate(roleId,JSON.stringify(images)).map(row=>JSON.parse(row.json)).toArray()});
-    if(messageStore.normalized())Object.defineProperty(state,Symbol.for('pipi.messageIds'),{configurable:true,value:roleId=>{
+    Object.defineProperty(state,Symbol.for('pipi.messageIds'),{configurable:true,value:roleId=>{
       const extra=new Set(state.messages.filter(message=>message.roleId===roleId).map(message=>message.id.toLowerCase()));
       return {add(id){extra.add(id);return this;},has:id=>extra.has(id)||Boolean(messageMembership.get(roleId,id)),[Symbol.iterator]:()=>extra.values()};
     }});
@@ -176,25 +189,53 @@ function createApp(options={}){
     if(options.lifePreview)Object.defineProperty(copy,Symbol.for('pipi.lifePreview'),{value:true});
     return copy;
   }
-  function cache(state,stamp=storageStamp.get(),messages=messageStore.peekMessages()){
-    cachedState=parse(JSON.stringify(MessageStore.metadata(state)));cachedMessages=messages;cachedStamp=stamp;cacheExpires=cachedState.profile.status?.expiresAt??Infinity;
+  function encodeFields(state,previous){
+    const fields=new Map();let bytes=2;
+    for(const [key,value] of Object.entries(state)){
+      const old=previous?.get(key);
+      let field=old;
+      if(!old||!isDeepStrictEqual(old.value,value)){
+        const json=JSON.stringify(value);
+        if(json===undefined)continue;
+        const entry=JSON.stringify(key)+':'+json;
+        field={value,json,entry,bytes:Buffer.byteLength(entry)};
+      }
+      bytes+=field.bytes+(fields.size?1:0);
+      fields.set(key,field);
+    }
+    return {fields,bytes};
+  }
+  function readMetadataSnapshot(){
+    const started=tick(),json=readMetadata.get().json;
+    note('select.metadata',started);
+    let fields;
+    const state=parse(json,stored=>{fields=encodeFields(structuredClone(stored)).fields;});
+    return {state,fields,bytes:encodeFields(state,fields).bytes};
+  }
+  function cache({state,fields,bytes},stamp,messages=messageStore.peekMessages()){
+    cachedState=state;cachedFields=fields;cachedMetaBytes=bytes;cachedMessages=messages;cachedStamp=stamp;
+    cacheExpires=cachedState.profile.status?.expiresAt??Infinity;
+  }
+  function fresh(stamp){
+    return cachedState&&stamp.local===cachedStamp.local&&stamp.external===cachedStamp.external&&Date.now()<cacheExpires;
   }
   const read=(includeMessages=true)=>{
     const start=tick(),stamp=storageStamp.get();
     if(db.isTransaction){
-      const state=parse(db.prepare("SELECT json_set(json,'$.messages',json('[]')) AS json FROM app WHERE id=1").get().json);let messages;
+      const state=parse(readMetadata.get().json);
       state.messages=includeMessages?(messageStore.normalized()?Object.freeze(db.prepare('SELECT json FROM messages ORDER BY seq').iterate().map(row=>MessageStore.freeze(JSON.parse(row.json))).toArray()):Object.freeze(MessageStore.readState(db).messages.map(MessageStore.freeze))):[];
       note('read.total',start);return withMessageIds(state);
     }
-    if(!cachedState||stamp.local!==cachedStamp.local||stamp.external!==cachedStamp.external||Date.now()>=cacheExpires){
-      messageStore.invalidate();const state=parse(db.prepare("SELECT json_set(json,'$.messages',json('[]')) AS json FROM app WHERE id=1").get().json);cache(state,stamp);
+    if(!fresh(stamp)){
+      messageStore.invalidate();cache(readMetadataSnapshot(),stamp);
     }
     if(includeMessages&&!cachedMessages){
       db.exec('BEGIN');
       try{
-        const snapshotStamp=storageStamp.get(),state=parse(db.prepare("SELECT json_set(json,'$.messages',json('[]')) AS json FROM app WHERE id=1").get().json);
+        const snapshotStamp=storageStamp.get();
         if(snapshotStamp.local!==cachedStamp.local||snapshotStamp.external!==cachedStamp.external)messageStore.invalidate();
-        const messages=messageStore.messages();db.exec('COMMIT');cache(state,snapshotStamp,messages);
+        const snapshot=fresh(snapshotStamp)?{state:cachedState,fields:cachedFields,bytes:cachedMetaBytes}:readMetadataSnapshot();
+        const messages=messageStore.messages();db.exec('COMMIT');cache(snapshot,snapshotStamp,messages);
       }catch(error){db.exec('ROLLBACK');throw error;}
     }
     const state=isolated(cachedState,includeMessages?cachedMessages:[]);note('read.total',start);return withMessageIds(state);
@@ -326,19 +367,22 @@ function createApp(options={}){
   function mutate(fn,{messages=true}={}){
     const started=tick();
     if(probe)probe('mutate.start',0);
-    let change,beforeFields,appendKind,fromRevision;
+    let change,snapshot,committedStamp,beforeFields,appendKind,fromRevision;
     const result=transaction(()=>{
-      const stamp=storageStamp.get();let before;
-      if(cachedState&&stamp.local===cachedStamp.local&&stamp.external===cachedStamp.external&&Date.now()<cacheExpires)before=isolated(cachedState,messages===false||typeof messages==='object'?[]:cachedMessages??messageStore.messages());
-      else{messageStore.invalidate();before=parse(db.prepare("SELECT json_set(json,'$.messages',json('[]')) AS json FROM app WHERE id=1").get().json);if(messages!==false&&typeof messages!=='object')before.messages=messageStore.messages();}
+      const stamp=storageStamp.get();
+      const current=fresh(stamp)?{state:cachedState,fields:cachedFields,bytes:cachedMetaBytes}:readMetadataSnapshot();
+      if(current.state!==cachedState)messageStore.invalidate();
+      const before=isolated(current.state);
+      beforeFields=current.fields;
       fromRevision=before.revision;
-      const draft=messageStore.draft(before,messages),state=draft.state;
+      const draftAt=tick();
+      const draft=messageStore.draft(before,messages),state=withMessageIds(draft.state);
+      note('mutate.draft',draftAt);
+      note('mutate.prepare',started);
       Object.defineProperty(state,Symbol.for('pipi.messageCount'),{value:draft.count});
-      const stored=JSON.parse(db.prepare("SELECT json_set(json,'$.messages',json('[]')) AS json FROM app WHERE id=1").get().json);
-      beforeFields=new Map(Object.keys(stored).filter(key=>!['messages','revision'].includes(key)).map(key=>[key,JSON.stringify(stored[key])]));
       let start=tick();
-      S.limitBaseline(state,messageStore.size(state));note('limit.baseline',start);
-      Object.defineProperty(state,Symbol.for('pipi.limitBytes'),{value:()=>messageStore.size(state,messageStore.changes(draft))});
+      S.limitBaseline(state,messageStore.size(state,undefined,current.bytes));note('limit.baseline',start);
+      Object.defineProperty(state,Symbol.for('pipi.limitBytes'),{value:()=>snapshot?messageStore.size(state,change,snapshot.bytes):messageStore.size(state,messageStore.changes(draft))});
       const scoped=messages===false?[]:draft.scoped;
       start=tick();const previous=Media.mediaSnapshot({...MessageStore.metadata(state),messages:scoped});note('media.snapshot',start);
       const count=probe&&messages!==false&&state.messages.length;
@@ -348,16 +392,25 @@ function createApp(options={}){
       start=tick();Media.externalize(dataDir,{...MessageStore.metadata(state),messages:change.upsert.map(row=>row.message)},{previous});note('media.externalize',start);
       checkProviderUrls(state);
       change=messageStore.changes(draft);
-      start=tick();S.limit(state);note('limit',start);
       state.revision++;
-      start=tick();messageStore.apply(change);note('write',start);
+      const persisted=isolated(state);
+      snapshot={state:persisted,...encodeFields(persisted,beforeFields)};
+      start=tick();S.limit(state);note('limit',start);
+      const json='{'+[...snapshot.fields.values()].map(field=>field.entry).join(',')+'}';
+      start=tick();messageStore.apply(change,json);committedStamp=storageStamp.get();note('write',start);
       return {
         state,value
       };
     });
-    messageStore.accept(change);cache(result.state);
-    const fields=[...new Set([...beforeFields.keys(),...Object.keys(result.state)])].filter(key=>!['messages','revision'].includes(key)&&beforeFields.get(key)!==JSON.stringify(result.state[key]));
-    const journalAt=tick();syncJournal.commitChanges({fromRevision,revision:result.state.revision,upsert:change.upsert.map(row=>row.message.id),deleted:change.deleted,fields,reordered:change.reordered,removedFields:[...beforeFields.keys()].some(key=>!Object.hasOwn(result.state,key))});note('journal.after',journalAt);
+    const cacheAt=tick();
+    messageStore.accept(change);
+    const current=normalizeState(structuredClone(snapshot.state));
+    // The search index can flush on COMMIT. Keep the transaction's external version.
+    committedStamp.local=storageStamp.get().local;
+    cache({state:current,fields:snapshot.fields,bytes:encodeFields(current,snapshot.fields).bytes},committedStamp);
+    note('mutate.cache',cacheAt);
+    const fields=[...snapshot.fields].filter(([key,field])=>key!=='messages'&&key!=='revision'&&beforeFields.get(key)?.json!==field.json).map(([key])=>key);
+    const journalAt=tick();syncJournal.commitChanges({fromRevision,revision:result.state.revision,upsert:change.upsert.map(row=>row.message.id),deleted:change.deleted,fields,reordered:change.reordered,removedFields:[...beforeFields.keys()].some(key=>!snapshot.fields.has(key))});note('journal.after',journalAt);
     publish('revision',{revision:result.state.revision});
     pushDispatcher.publishChanges(result.state,change.upsert);
     if(messages===false||change.sparse)Object.defineProperty(result.state,'messages',{enumerable:true,configurable:true,get:()=>messageStore.messages()});
@@ -415,6 +468,11 @@ function createApp(options={}){
   const memoryMedia=state=>require('./lib/engine/memory-store.cjs').exportBackup(dataDir,state);
   const mediaFile=ref=>{const name=Retention.storedFilename(ref);return name?Media.describeMediaFile(dataDir,name):null;};
   const mediaBytes=ref=>mediaFile(ref)?.size||0;
+  function inspectImage(ref,checkBlack){
+    const file=mediaFile(ref);
+    if(!file)S.fail('图片原文件不可用，请重新上传',409,'MEDIA_UNAVAILABLE');
+    return Media.imageInfo(file.path,{checkBlack});
+  }
   function measureStorage(){
     if(measuring||(storageUsage&&mediaClock()-usageAt<30000))return;
     measuring=Retention.mediaUsage(dataDir).then(mediaBytes=>{
@@ -472,7 +530,7 @@ function createApp(options={}){
     S.fail('服务器硬盘空间不足，请清理服务器上的其他文件，或在设置里缩短图片保存时长',507,'DISK_SPACE');
   }
   const removeSpaceCheck=Media.installSpaceCheck(dataDir,requireMediaSpace);
-  const streamingBackup=require('./lib/streaming-backup.cjs').create({dataDir,version:VERSION,now:options.backupClock||Date.now,checkSpace:requireMediaSpace});
+  const streamingBackup=require('./lib/streaming-backup.cjs').create({dataDir,version:VERSION,now:nowBackup,checkSpace:requireMediaSpace});
   const transfers=new Set();
   function storageLock(kind){
     if(storageOperation)S.fail('资料正在备份或恢复，请稍后重试',409,'BUSY');
@@ -509,7 +567,10 @@ function createApp(options={}){
       const items=Retention.candidates(state,{days,startedAt:retentionStartedAt(),now:at});
       const oldRoleMedia=days!=='forever'&&retentionStartedAt()<=at-days*Retention.day&&state.engine.data.actions?.roleMedia?.some(item=>item.createdAt<=at-days*Retention.day);
       const next=items.length||oldRoleMedia?mutate(s=>expireMedia(s,items,days,at,false)).state:state;
-      if(items.length||oldRoleMedia||at-(lastCleanup(cleanupKey)?.at||0)>=Retention.day)recordCleanup(cleanupKey,items,next,at);
+      if(items.length||oldRoleMedia||at-(lastCleanup(cleanupKey)?.at||0)>=Retention.day){
+        recordCleanup(cleanupKey,items,next,at);
+        Media.cleanupAudioCache(dataDir);
+      }
     }catch(error){console.error('清理聊天媒体失败',error);}
     finally{if(!closed){mediaTimer=setTimeout(periodicMediaCleanup,3600000);mediaTimer.unref();}}
   }
@@ -686,7 +747,7 @@ function createApp(options={}){
       res.writeHead(200,{'Content-Type':'application/json; charset=utf-8',...(accepted.encoding?{'Content-Encoding':accepted.encoding}:{})});
       const source=Readable.from(require('./lib/streaming-backup.cjs').jsonBytes(payload,messageRows));
       const compressor=accepted.encoding==='br'?zlib.createBrotliCompress({params:{[zlib.constants.BROTLI_PARAM_QUALITY]:3}}):accepted.encoding==='gzip'?zlib.createGzip({level:3}):null;
-      try{await pipeline(...(compressor?[source,compressor,res]:[source,res]));}
+      try{await pipeline(...(compressor?[source,compressor,res]:[source,res]));recordBackup();}
       catch(error){if(error.code!=='ERR_STREAM_PREMATURE_CLOSE')throw error;}
     });}finally{unlock();}
   }
@@ -778,10 +839,12 @@ function createApp(options={}){
     res.write(`event: revision\ndata: ${JSON.stringify({revision:clientSync.currentRevision()})}\n\n`);
     for(const value of runtime.typingState())res.write(`event: typing\ndata: ${JSON.stringify(value)}\n\n`);
     const heartbeat=setInterval(()=>{
-      const current=db.prepare('SELECT expires FROM sessions WHERE hash=? AND expires>?').get(auth.hash,Date.now());
-      if(!current){res.end();return;}
-      client.expires=current.expires;
-      res.write(': heartbeat\n\nevent: heartbeat\ndata: '+JSON.stringify({at:Date.now()})+'\n\n');
+      try{
+        const current=db.prepare('SELECT expires FROM sessions WHERE hash=? AND expires>?').get(auth.hash,Date.now());
+        if(!current){res.end();return;}
+        client.expires=current.expires;
+        res.write(': heartbeat\n\nevent: heartbeat\ndata: '+JSON.stringify({at:Date.now()})+'\n\n');
+      }catch(error){console.error('SSE heartbeat failed:',error?.stack||String(error));res.end();}
     },heartbeatMs);heartbeat.unref();
     res.on('close',()=>{clearInterval(heartbeat);clients.delete(client);});
   }
@@ -802,7 +865,7 @@ function createApp(options={}){
       const auth=session(req,res);
       return json(res,200,{
         setupRequired:!getMeta('password'),authenticated:!!auth,...(auth?{
-          csrfToken:auth.csrf,appSessionScope:androidSessionScope(auth.hash),appearance:appearance(),scopedStartupSync:true
+          csrfToken:auth.csrf,appSessionScope:androidSessionScope(auth.hash),appearance:appearance(),scopedStartupSync:true,lastBackupAt:getLastBackupAt()
         }:{}),version:VERSION,clientProtocol:ClientSync.protocol,sourceUrl,rolePanel:true,softwareUpdates:true,binaryMedia:true,mediaLimits:{imageBytes:Media.MAX_IMAGE_BYTES,animatedImageBytes:Media.MAX_ANIMATED_BYTES,audioBytes:Media.MAX_AUDIO_BYTES,profileImageBytes:20*1024*1024},imageVariants:true,mediaThumbnails:MediaThumbnails.available,storageMaintenance:true,streamingBackup:true,accountSecurity:true,setupTokenRequired:setupTokenRequired(),messageLimit:50000,momentExclusions:true
       });
     }
@@ -910,6 +973,7 @@ function createApp(options={}){
           // Hold the final TAR padding until cleanup finishes: clients can complete a
           // Content-Length response before pipeline's finally has otherwise run.
           await dispose();unlock();
+          if(!signal.aborted&&!res.destroyed)recordBackup();
           yield last;
         })();
         try{
@@ -1118,7 +1182,7 @@ function createApp(options={}){
     if(p==='/api/media/upload'&&!String(req.headers['content-type']||'').toLowerCase().startsWith('application/json')){
       rate('api:'+clientAddress,180,60000);
       activeUploads++;
-      try{const url=await Media.receiveUpload(dataDir,req);authorized(req,true);assertWritable();return json(res,200,{url});}finally{activeUploads--;}
+      try{const media=await Media.receiveUpload(dataDir,req);authorized(req,true);assertWritable();return json(res,200,media);}finally{activeUploads--;}
     }
     const b=await body(req,p==='/api/restore'?MAX_BACKUP_BYTES:(p==='/api/action'?64:32)*1024*1024);
     authorized(req,true);
@@ -1201,10 +1265,9 @@ function createApp(options={}){
         ok:true
       });
       case '/api/media/upload':{
-        const validated=S.image(b.image,false);
-        if(!validated)S.fail('图片不能为空');
-        const url=validated;
-        return json(res,200,{url});
+        const url=S.image(b.image,false),dimensions=await inspectImage(url,true);
+        authorized(req,true);assertWritable();
+        return json(res,200,{url,...dimensions});
       }
       case '/api/action':{
         const type=S.text(b.type,100);
@@ -1275,8 +1338,9 @@ function createApp(options={}){
           roleId,text,img,...(stickerId===undefined?{}:{stickerId}),...(audio?{audio,durationMs}:{}),...(quoteId?{quoteId}:{}),...variants
         },signature=digest(JSON.stringify(signatureBody));
         let existing=db.prepare('SELECT * FROM requests WHERE id=?').get(requestId);
-        let modelImage;
+        let modelImage,dimensions;
         if(img&&!existing){
+          dimensions=await inspectImage(img,/^data:image\//.test(originalChatMedia.image));
           modelImage=await ModelImages.prepare(dataDir,img);
           authorized(req,true);assertWritable();
           existing=db.prepare('SELECT * FROM requests WHERE id=?').get(requestId);
@@ -1293,7 +1357,7 @@ function createApp(options={}){
         }
         let messageId;
         mutate(s=>{
-          const r=S.role(s,roleId),meta={...variants};
+          const r=S.role(s,roleId),meta={...variants,...dimensions};
           S.chatAllowed(r);
           if(modelImage)meta.modelImage=modelImage.url;
           if(stickerId!==undefined){
@@ -1357,8 +1421,21 @@ function createApp(options={}){
         const result=mutate(s=>Models.saveAssignments(s,b.assign),{messages:false});return json(res,200,stateResponse(req,result.state));
       }
       case '/api/engine/models/station':{
-        const unconfiguredGroups=[];
-        const result=mutate(s=>Models.configureStation(s,b.keys,{unconfiguredGroups,expectedKeyRevisions:b.expectedKeyRevisions??{}}),{messages:false});return json(res,200,stateResponse(req,result.state,{unconfiguredGroups}));
+        const unconfiguredGroups=[],expectedKeyRevisions=b.expectedKeyRevisions??{};
+        let probeResults;
+        if(b.probe===true){
+          rate('ai:'+clientAddress,40);
+          const candidate=readMeta();
+          Models.configureStation(candidate,b.keys,{expectedKeyRevisions});
+          checkProviderUrls(candidate);
+          const sources=Models.effectiveSources(candidate.settings.ai).filter(source=>source.builtin&&b.keys[source.id]?.trim());
+          probeResults=await require('./lib/engine/station-probe.cjs').probeStation(sources,{request:options.stationProbeRequest});
+          authorized(req,true);assertWritable();
+          if(probeResults.some(item=>item.status==='error'))return json(res,422,{code:'STATION_PROBE_FAILED',error:'请检查标红的分组密钥',probeResults});
+          if(b.allowUnverified!==true&&probeResults.some(item=>item.status==='warning'))return json(res,409,{code:'STATION_PROBE_WARNING',error:'有分组暂时无法验证',probeResults});
+        }
+        const result=mutate(s=>Models.configureStation(s,b.keys,{unconfiguredGroups,expectedKeyRevisions}),{messages:false});
+        return json(res,200,stateResponse(req,result.state,{unconfiguredGroups,...(probeResults?{probeResults}:{})}));
       }
       case '/api/engine/models/source/delete':{
         const result=mutate(s=>Models.removeSource(s,b.sourceId,{expectedKeyRevisions:{[b.sourceId]:b.expectedKeyRevision}}),{messages:false});return json(res,200,stateResponse(req,result.state));
@@ -1716,7 +1793,7 @@ function createApp(options={}){
     compressionInFlight.set(key,pending);
     try{
       const payload=await pending;
-      if((file==='/index.html'||file==='/app.js'||file==='/webview83.css'||file.startsWith('/dist/'))&&payload.length<=1024*1024){
+      if((file==='/index.html'||file==='/app.js'||file==='/local-cache.js'||file.startsWith('/dist/'))&&payload.length<=1024*1024){
         compressedFiles.set(key,payload);
         compressedFileBytes+=payload.length;
         while(compressedFileBytes>1024*1024||compressedFiles.size>12){
@@ -1752,7 +1829,7 @@ function createApp(options={}){
   server.requestTimeout=0;
   server.headersTimeout=15000;
   server.keepAliveTimeout=5000;
-  runtime=Runtime.create({getState:read,getMetadata:readMeta,getRevision,readChatContext,readRoleState,readMemoryContext,getPendingMessages,getRoleMessage,getRecentRoleMessages,getLastMessage,getActiveChatRoles:at=>db.prepare("SELECT DISTINCT role_id FROM messages WHERE sender='user' AND status<>'demo' AND created_at>? AND created_at<=?").all(at-72*3600000,at).map(row=>row.role_id),getLastUserMessage:roleId=>db.prepare("SELECT id,created_at AS createdAt FROM messages WHERE role_id=? AND sender='user' ORDER BY seq DESC LIMIT 1").get(roleId)||null,mutate,publish,isInitialized:async()=>Boolean(getMeta('password'))&&storageOperation!=='restore'&&!await updateMaintenance()&&storageOperation!=='restore',externalBusy:()=>inFlight-backgroundInFlight,demoModel:options.demoModel,dataDir});
+  runtime=Runtime.create({getState:read,getMetadata:readMeta,getRevision,readChatContext,readRoleState,readMemoryContext,getPendingMessages,getRoleMessage,getRecentRoleMessages,getLastMessage,getActiveChatRoles:at=>db.prepare("SELECT DISTINCT role_id FROM messages WHERE sender='user' AND status<>'demo' AND created_at>? AND created_at<=?").all(at-72*3600000,at).map(row=>row.role_id),getLastUserMessage:roleId=>db.prepare("SELECT id,created_at AS createdAt FROM messages WHERE role_id=? AND sender='user' ORDER BY seq DESC LIMIT 1").get(roleId)||null,mutate,publish,isInitialized:async()=>Boolean(getMeta('password'))&&storageOperation!=='restore'&&!await updateMaintenance()&&storageOperation!=='restore',externalBusy:()=>inFlight-backgroundInFlight,maxConcurrentChats:options.maxConcurrentChats,demoModel:options.demoModel,dataDir});
   stickerQueue=Stickers.create({getState:readMeta,mutate:fn=>mutate(fn,{messages:false}),dataDir,onUsage:runtime.onUsage});
   try{stickerQueue.recover();}catch(error){console.error('Unable to resume sticker analysis during startup:',error?.stack||String(error));}
   // The local demo may append its fixed samples through the ordinary write path.
@@ -1797,6 +1874,7 @@ function createApp(options={}){
         server.close(resolve);
         server.closeIdleConnections();
       });
+      AI.destroyAgents();
       require('./lib/engine/memory-store.cjs').close(dataDir);
       await MediaThumbnails.close(dataDir);
       db.close();
@@ -1809,13 +1887,21 @@ module.exports={
 if(require.main===module){
   // A failed background task is logged; it must not take the whole service down.
   process.on('unhandledRejection',error=>console.error('Unhandled background error:',error?.stack||String(error)));
-  const app=createApp();
+  let app,closing=false,exitCode=0;
+  function shutdown(code){
+    exitCode=Math.max(exitCode,code);if(closing)return;closing=true;process.exitCode=exitCode;
+    const deadline=setTimeout(()=>{console.error('Shutdown timed out; exiting.');process.exit(1);},10000);deadline.unref();
+    Promise.resolve().then(()=>app?.close()).catch(error=>{exitCode=1;console.error('Unable to close Pipi Phone:',error?.stack||String(error));})
+      .finally(()=>{clearTimeout(deadline);process.exit(exitCode);});
+  }
+  process.on('uncaughtException',error=>{console.error('Fatal server error:',error?.stack||String(error));shutdown(1);});
+  app=createApp();
   app.listen().then(address=>console.log(`Pipi Phone ${VERSION} listening on ${address.address}:${address.port}`)).catch(error=>{
     if(error?.code==='EADDRINUSE')console.error(`Port ${error.port??''} is already in use by another program.`);
     else{console.error('Unable to start Pipi Phone. Check port and data directory.');if(error)console.error(String(error.message||error));}
-    process.exitCode=1;
+    shutdown(1);
   });
   for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{
-    app.close().then(()=>process.exit(0));
+    shutdown(0);
   });
 }

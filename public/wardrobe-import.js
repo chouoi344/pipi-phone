@@ -115,7 +115,7 @@
         <div class="wardrobe-import-row-main">
           <div class="wardrobe-import-row-heading"><span title="${P().esc(file.name)}">${P().esc(file.name)}</span><button type="button" data-wardrobe-remove aria-label="移除 ${P().esc(file.name)}">移除</button></div>
           <fieldset disabled><label class="wardrobe-import-description"><span class="wardrobe-import-label">穿搭描述</span><textarea data-wardrobe-description rows="2" maxlength="2000" placeholder="识别后可修改，也可自行填写" aria-label="穿搭描述"></textarea></label>
-          <div class="wardrobe-import-classification"><label><span class="wardrobe-import-label">类型</span><select data-wardrobe-category aria-label="穿搭类型">${categories.map(value=>`<option>${value}</option>`).join('')}</select></label>
+          <div class="wardrobe-import-classification"><label><span class="wardrobe-import-label">类型</span>${window.PipiPicker.select(categories.map(value=>[value,value]),row.category,{label:'穿搭类型',variant:'filter',attrs:{'data-wardrobe-category':'','aria-label':'穿搭类型'}})}</label>
           <div class="wardrobe-import-seasons" role="group" aria-label="适用季节">${seasons.map(value=>`<label><input type="checkbox" data-wardrobe-season value="${value}"><span>${value}</span></label>`).join('')}</div></div></fieldset>
           <div class="wardrobe-import-row-footer"><span data-wardrobe-status role="status"></span><button type="button" data-wardrobe-retry hidden>重试</button><span data-wardrobe-size></span></div>
         </div>`;
@@ -124,7 +124,7 @@
         rows.splice(rows.indexOf(row),1);node.remove();updateSummary();
       };
       node.querySelector('[data-wardrobe-retry]').onclick=()=>{row.status='queued';row.error='';updateRow(row);runQueue();};
-      node.querySelector('fieldset').oninput=()=>{
+      node.querySelector('fieldset').oninput=node.querySelector('fieldset').onchange=()=>{
         row.description=node.querySelector('[data-wardrobe-description]').value;
         row.category=node.querySelector('[data-wardrobe-category]').value;
         row.seasons=[...node.querySelectorAll('[data-wardrobe-season]:checked')].map(input=>input.value);
@@ -145,7 +145,7 @@
         if(!active||!root.isConnected||!rows.includes(row))return;
         Object.assign(row,result.item,{status:'done',error:''});
         row.node.querySelector('[data-wardrobe-description]').value=row.description;
-        row.node.querySelector('[data-wardrobe-category]').value=row.category;
+        window.PipiPicker.set(row.node.querySelector('[data-wardrobe-category]'),row.category);
         row.node.querySelectorAll('[data-wardrobe-season]').forEach(input=>{input.checked=row.seasons.includes(input.value);});
       }catch(error){row.status='failed';row.error=error.message;}
       if(active&&root.isConnected&&rows.includes(row))updateRow(row);

@@ -67,7 +67,7 @@ test('L1: over-limit message counts allow shrink and error updates but reject fu
   assert.doesNotThrow(()=>S.limit(s));
   s.messages.pop();assert.doesNotThrow(()=>S.limit(s));
   s.messages.push({},{ });
-  assert.throws(()=>S.limit(s),error=>error.status===413&&error.code==='LIMIT'&&error.message==='消息已达数量上限');
+  assert.throws(()=>S.limit(s),error=>error.status===413&&error.code==='LIMIT'&&error.message==='消息已达数量上限（50,000条），请在聊天信息中清空不需要的聊天记录后再试');
   assert.equal(JSON.stringify(s).includes('pipi.limitBaseline'),false);
   assert.throws(()=>S.limit({...s}),/消息已达数量上限/);
 });
@@ -234,10 +234,10 @@ test('S9: unexpected route failures leave method, path and stack in logs while t
 });
 
 test('S12/S13: command-line startup registers a background rejection logger and reports occupied ports in one line',async()=>{
-  const logs=[],handlers={},proc={on(name,handler){handlers[name]=handler;},exitCode:0};
+  const logs=[],handlers={},proc={on(name,handler){handlers[name]=handler;},exitCode:0,exit(code){this.exitCode=code;}};
   const main=serverSource.slice(serverSource.indexOf('if(require.main===module){'));
   const module={};
-  vm.runInNewContext(main,{require:{main:module},module,process:proc,console:{error:(...args)=>logs.push(args.join(' ')),log(){}},VERSION:'isolated',createApp:()=>({listen:()=>Promise.reject(Object.assign(new Error('stack must stay hidden'),{code:'EADDRINUSE',port:18766})),close:async()=>{}})});
+  vm.runInNewContext(main,{require:{main:module},module,process:proc,console:{error:(...args)=>logs.push(args.join(' ')),log(){}},VERSION:'isolated',setTimeout,clearTimeout,createApp:()=>({listen:()=>Promise.reject(Object.assign(new Error('stack must stay hidden'),{code:'EADDRINUSE',port:18766})),close:async()=>{}})});
   await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(logs,['Port 18766 is already in use by another program.']);assert.equal(proc.exitCode,1);
   assert.equal(typeof handlers.unhandledRejection,'function');assert.equal(typeof handlers.SIGTERM,'function');

@@ -6,6 +6,7 @@
   function todayMonth() { const date = new Date(); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`; }
   const categories = ['餐饮', '购物', '交通', '居家', '娱乐', '医疗', '学习', '工资', '其他'];
   const crops = { carrot: { name: '胡萝卜', emoji: '🥕' }, tomato: { name: '番茄', emoji: '🍅' } };
+  const paymentDrafts=new Map(),paymentDraftLifetime=10*60000;
   const P = () => window.Pipi;
   const state = () => P().getState() || {};
   const transactionById=id=>window.PipiStateSync?.index?window.PipiStateSync.index(state()).transactionsById.get(id):state().wallet?.transactions?.find(item=>item.id===id);
@@ -33,7 +34,6 @@
   const dateText = raw => { const date = new Date(raw); return Number.isNaN(date.getTime()) ? '' : date.toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }); };
   const empty = (emoji, title, sub) => `<div class="feature-empty"><strong>${esc(title)}</strong>${sub ? `<p>${esc(sub)}</p>` : ''}</div>`;
   const field = (name, title, input) => `<label class="feature-field"><span>${esc(title)}</span>${input}</label>`;
-  const selected = (a, b) => a === b ? ' selected' : '';
   const requestId = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const safeImage = value => (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[a-z\d+/=\r\n]+$/i.test(String(value || '').trim()) || /^\/api\/media\/[a-f\d]{32,64}\.(png|jpg|jpeg|webp|gif)$/i.test(String(value || '').trim())) ? String(value).trim() : '';
   const safeAudio = value => { const s = String(value || '').trim(); return /^\/api\/media\/[a-f\d]{32,64}\.(webm|ogg|mp3|m4a|mp4|wav|aac|flac)$/i.test(s) ? s : /^data:audio\/(mpeg|mp3|wav|x-wav|ogg|webm|mp4|m4a|x-m4a|aac|flac|x-flac)(?:\s*;\s*codecs=[^;]+)?;base64,[a-z\d+/=\s]+$/i.test(s) ? s : ''; };
@@ -41,11 +41,15 @@
   const closePage = notify => P().closePage(notify);
   // Navigation is declared by the page API, never patched into a Cancel button.
   function detailPage(title, html, back, ...classes) {
-    P().openPage(title, html, null, undefined, back);
+    let options;
+    if (classes.length && typeof classes[classes.length - 1] === 'object') options = classes.pop();
+    const open = options?.nested && document.querySelector('#overlay > .page-editor') ? P().openNestedPage : P().openPage;
+    open(title, html, null, undefined, back, options?.animate === false ? { animate: false } : undefined);
     if (classes.length) document.querySelector('#overlay > .page-editor').classList.add(...classes);
   }
   function detailHeaderAction(selector) {
-    const button = document.querySelector(selector), header = document.querySelector('.page-editor .modal-header');
+    const editor = document.querySelector('#overlay > .page-editor');
+    const button = editor?.querySelector(selector), header = editor?.querySelector('.modal-header');
     if (!button || !header) return;
     const wrapper = button.parentElement;
     button.classList.add('feature-header-action');
@@ -122,11 +126,11 @@
       P().setState(result.state || result); if (album?.isConnected) P().refresh();
     }), current.expiresAt - Date.now() + 30);
   }
-  function renderOwnTimeline(list) {
+  function renderOwnTimeline(list, append = false) {
     const groups = new Map(), todayKey = today();
-    groups.set(todayKey, []);
+    if (!append) groups.set(todayKey, []);
     list.forEach(item => { const date = new Date(item.createdAt), key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(item); });
-    return `<div class="moment-own-timeline">${[...groups].map(([key, items]) => `<section class="moment-timeline-day"><time>${key === todayKey ? '<strong>今天</strong>' : `<strong>${Number(key.slice(8))}</strong><span>${Number(key.slice(5, 7))}月${key.slice(0, 4) === todayKey.slice(0, 4) ? '' : ` ${key.slice(0, 4)}`}</span>`}</time><div class="moment-timeline-items">${key === todayKey ? `<div class="moment-publish-tiles"><button type="button" id="moment-publish-public">${nativeIcon('camera-filled')}<span>发表</span></button><button type="button" id="moment-publish-private">${momentPrivatePublishIcon}<span>私密发表</span></button></div>${list.length ? '' : '<p class="moment-timeline-empty">发一条朋友圈<br>开始记录你的生活</p>'}` : ''}${items.map(item => { const images = momentImages(item); return `<button type="button" class="moment-timeline-entry" data-album-moment="${esc(item.id)}">${images.length ? `<span class="moment-timeline-photo"><img src="${esc(thumbnail(images[0]))}" data-image-original="${esc(images[0])}" alt="朋友圈照片" loading="lazy" decoding="async">${images.length > 1 ? `<small>共${images.length}张</small>` : ''}</span>` : ''}<span>${esc(item.content || '[图片]')}${Array.isArray(item.visibility) && !item.visibility.length ? `<small class="moment-timeline-private">${momentPrivacyIcon('self')}私密</small>` : ''}</span></button>`; }).join('')}</div></section>`).join('')}</div>`;
+    return `<div class="moment-own-timeline">${[...groups].map(([key, items]) => `<section class="moment-timeline-day" data-moment-day="${key}"><time>${key === todayKey ? '<strong>今天</strong>' : `<strong>${Number(key.slice(8))}</strong><span>${Number(key.slice(5, 7))}月${key.slice(0, 4) === todayKey.slice(0, 4) ? '' : ` ${key.slice(0, 4)}`}</span>`}</time><div class="moment-timeline-items">${key === todayKey && !append ? `<div class="moment-publish-tiles"><button type="button" id="moment-publish-public">${nativeIcon('camera-filled')}<span>发表</span></button><button type="button" id="moment-publish-private">${momentPrivatePublishIcon}<span>私密发表</span></button></div>${list.length ? '' : '<p class="moment-timeline-empty">发一条朋友圈<br>开始记录你的生活</p>'}` : ''}${items.map(item => { const images = momentImages(item); return `<button type="button" class="moment-timeline-entry" data-album-moment="${esc(item.id)}">${images.length ? `<span class="moment-timeline-photo"><img src="${esc(thumbnail(images[0]))}" data-image-original="${esc(images[0])}" alt="朋友圈照片" loading="lazy" decoding="async">${images.length > 1 ? `<small>共${images.length}张</small>` : ''}</span>` : ''}<span>${esc(item.content || '[图片]')}${Array.isArray(item.visibility) && !item.visibility.length ? `<small class="moment-timeline-private">${momentPrivacyIcon('self')}私密</small>` : ''}</span></button>`; }).join('')}</div></section>`).join('')}</div>`;
   }
   function searchOwnMoments() {
     const own = [...(state().moments || [])].filter(item => item.authorId === 'me').sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
@@ -145,6 +149,10 @@
     return [...(state().moments||[])].sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt)).filter(item=>visibleMoment(item,friend||ownAlbum||ui.momentRole==='all'?'me':ui.momentRole)).filter(item=>ownAlbum?item.authorId==='me':friend?item.authorId===friend.id:true);
   }
   const momentCardFrames=new WeakMap();
+  const momentPages=new Map(),momentLikeDrafts=new Map();
+  const momentPageKey=arg=>JSON.stringify([arg?.roleId||'',ui.momentRole]);
+  const momentPageLimit=(arg,list)=>list.length>150?Math.min(list.length,momentPages.get(momentPageKey(arg))||150):list.length;
+  const momentLikes=item=>momentLikeDrafts.has(item.id)?(momentLikeDrafts.get(item.id)?[...(item.likes||[]).filter(id=>id!=='me'),'me']:(item.likes||[]).filter(id=>id!=='me')):(item.likes||[]);
   const momentCardFrame=item=>{const author=person(item.authorId);return JSON.stringify([item.id,item.authorId,item.content,item.images,item.image,item.location,item.mentions,item.visibility,item.createdAt,author.name,author.remark,author.avatar]);};
   const momentPageFrame=(arg,list)=>JSON.stringify([arg?.roleId,ui.momentRole,state().profile.name,state().profile.avatar,state().profile.cover,roles().map(role=>[role.id,role.name,role.remark,role.avatar,role.cover,role.permissions]),list.map(momentCardFrame)]);
   function renderMoments(arg) {
@@ -158,11 +166,13 @@
     const coverImage = cover ? `<img src="${esc(cover)}" alt="${esc(friend ? label(friend.id) : '我')}的朋友圈封面">` : '';
     const unread = !friend && !ownAlbum ? momentNotices().filter(item => !item.read) : [];
     const noticeBanner = unread.length ? `<div class="moment-unread-wrap"><button type="button" class="moment-unread-pill" id="moment-unread-pill">${avatar(unread[0].actorId, 28)}<span>${unread.length} 条新消息</span>${icon('chevron')}</button></div>` : '';
-    const album = ownAlbum ? renderOwnTimeline(list) : `<div class="moment-list">${list.length ? list.map(renderMomentCard).join('') : empty('', friend ? '朋友还没有发表动态' : '暂无动态', '')}</div>`;
-    return `<div class="feature-page moments-page${friend ? ' friend-moments-page' : ''}${ownAlbum ? ' own-album-page' : ''}"><div class="moments-cover${cover ? ' has-photo' : ''}"><button class="moments-cover-photo" id="moment-cover" aria-label="查看朋友圈封面" data-cover-owner="${friend ? esc(friend.id) : 'me'}">${coverImage}</button><div class="moments-profile"><strong>${esc(friend ? label(friend.id) : profile.name || '我')}</strong>${P().avatar(profile, 72)}</div></div>${noticeBanner}${album}</div>`;
+    const limit=momentPageLimit(arg,list),visible=list.slice(0,limit);
+    const album = ownAlbum ? renderOwnTimeline(visible) : `<div class="moment-list">${visible.length ? visible.map(renderMomentCard).join('') : empty('', friend ? '朋友还没有发表动态' : '暂无动态', '')}</div>`;
+    const more=limit<list.length?'<button type="button" class="moment-album-link" data-moment-more>加载更多动态</button>':'';
+    return `<div class="feature-page moments-page${friend ? ' friend-moments-page' : ''}${ownAlbum ? ' own-album-page' : ''}" data-moment-limit="${limit}"><div class="moments-cover${cover ? ' has-photo' : ''}"><button class="moments-cover-photo" id="moment-cover" aria-label="查看朋友圈封面" data-cover-owner="${friend ? esc(friend.id) : 'me'}">${coverImage}</button><div class="moments-profile"><strong>${esc(friend ? label(friend.id) : profile.name || '我')}</strong>${P().avatar(profile, 72)}</div></div>${noticeBanner}${album}${more}</div>`;
   }
   function renderMomentCard(item) {
-    const likes = item.likes || [], comments = item.comments || [], liked = likes.includes('me');
+    const likes = momentLikes(item), comments = item.comments || [], liked = likes.includes('me');
     const long = String(item.content || '').length > 180;
     const scope = item.visibility, privacyMode = Array.isArray(scope) ? (scope.length ? 'some' : 'self') : scope?.exclude ? 'exclude' : '';
     const privacyLabel = {some:'部分角色可见',self:'私密',exclude:'不给谁看'}[privacyMode];
@@ -171,7 +181,7 @@
     return `<article class="moment-card" data-moment-id="${esc(item.id)}">${avatar(item.authorId, 44)}<div class="moment-main"><strong class="moment-author">${esc(label(item.authorId))}</strong><p class="moment-content${long ? ' is-collapsed' : ''}">${esc(item.content)}</p>${long ? '<button class="moment-expand" aria-expanded="false">全文</button>' : ''}${photos.length ? `<div class="moment-photo-grid${photos.length === 1 ? ' single-photo' : ''}${photos.length === 4 ? ' four-photos' : ''}">${photos.map((image, index) => `<button class="moment-photo-btn" data-photo="${esc(item.id)}" data-photo-index="${index}" aria-label="查看朋友圈第${index + 1}张图片"><img class="moment-photo" src="${esc(thumbnail(image))}" data-image-original="${esc(image)}" alt="朋友圈配图${index + 1}" loading="lazy" decoding="async"></button>`).join('')}</div>` : ''}${item.location ? `<p class="moment-location-label">${esc(item.location)}</p>` : ''}${item.authorId === 'me' && item.mentions?.length ? `<p class="moment-mentions-label">提醒了 ${item.mentions.map(id => esc(label(id))).join('、')}</p>` : ''}<div class="moment-meta"><span class="moment-time">${esc(momentTime(item.createdAt))}${privacy}</span>${item.authorId === 'me' ? `<button class="moment-delete" data-delete-moment="${esc(item.id)}" aria-label="删除动态">删除</button>` : ''}<details class="moment-actions"><summary aria-label="赞或评论">${nativeIcon('more-filled')}</summary><div class="moment-action-menu"><button data-like="${esc(item.id)}" aria-pressed="${liked}" aria-label="${liked ? '取消赞' : '赞'}">${nativeIcon('like-outlined')}<span>${liked ? '取消' : '赞'}</span></button><button data-comment="${esc(item.id)}" aria-label="评论">${nativeIcon('comment-outlined')}<span>评论</span></button></div></details></div>${renderMomentReactions(item)}</div></article>`;
   }
   function renderMomentReactions(item){
-    const likes=item.likes||[],comments=item.comments||[];
+    const likes=momentLikes(item),comments=item.comments||[];
     return likes.length||comments.length?`<div class="moment-reactions">${likes.length?`<div class="moment-likes">${nativeIcon('like-outlined')}<span>${likes.map(id=>esc(label(id))).join('、')}</span></div>`:''}${comments.length?`<div class="moment-comments">${comments.map(comment=>`<button class="moment-comment" data-comment="${esc(item.id)}" data-reply-to="${esc(comment.id)}" data-comment-author="${esc(comment.authorId)}" aria-label="回复${esc(label(comment.authorId))}"><strong>${esc(label(comment.authorId))}</strong>${comment.replyToAuthorId?`回复<strong>${esc(label(comment.replyToAuthorId))}</strong>`:''}：${esc(comment.content)}</button>`).join('')}</div>`:''}</div>`:'';
   }
   function patchMomentReactions(card,item){
@@ -180,7 +190,7 @@
       if(!html)existing?.remove();
       else{const template=document.createElement('template');template.innerHTML=html;const fresh=template.content.firstElementChild;if(existing)existing.replaceWith(fresh);else card.querySelector('.moment-main').append(fresh);bindMomentComments(fresh);}
     }
-    const button=card.querySelector('[data-like]'),liked=(item.likes||[]).includes('me');
+    const button=card.querySelector('[data-like]'),liked=momentLikes(item).includes('me');
     if(button.getAttribute('aria-pressed')!==String(liked)){button.setAttribute('aria-pressed',String(liked));button.setAttribute('aria-label',liked?'取消赞':'赞');button.querySelector('span:last-child').textContent=liked?'取消':'赞';}
     const time=card.querySelector('.moment-time').firstChild,label=momentTime(item.createdAt);if(time.nodeValue!==label)time.nodeValue=label;
   }
@@ -389,7 +399,7 @@
   }
   function generateMoment() {
     if (!roles().length) return P().toast('请先在“通讯录 → 新的朋友”添加朋友');
-    P().openModal('邀请角色发动态', `${field('roleId', '选择角色', `<select name="roleId">${roles().map(r => `<option value="${esc(r.id)}">${esc(r.remark || r.name)}</option>`).join('')}</select>`)}<div class="feature-callout">将真实调用当前配置的聊天模型，可能产生模型用量。未配置模型时无法生成。</div><p class="feature-note">使用该角色的人设和独立会话上下文，不读取现实账本。</p>`, async form => {
+    P().openModal('邀请角色发动态', `${window.PipiPicker.select(roles().map(role=>[role.id,role.remark||role.name]),roles()[0].id,{name:'roleId',label:'选择角色'})}<div class="feature-callout">将真实调用当前配置的聊天模型，可能产生模型用量。未配置模型时无法生成。</div><p class="feature-note">使用该角色的人设和独立会话上下文，不读取现实账本。</p>`, async form => {
       const result = await P().api('/api/moments/generate', { roleId: new FormData(form).get('roleId') });
       if (result.state) P().setState(result.state);
       if (form.isConnected) P().closeModal(); P().refresh();
@@ -399,7 +409,7 @@
   }
   function manageMoments() {
     syncMomentRole();
-    detailPage('朋友圈管理', `<div class="moment-management"><label class="feature-field"><span>查看动态</span><select id="moment-role-filter" aria-label="朋友圈视角"><option value="all">我的朋友圈</option>${roles().map(r => `<option value="${esc(r.id)}"${selected(r.id, ui.momentRole)}>${esc(r.remark || r.name)}的可见动态</option>`).join('')}</select></label><button type="button" class="moment-management-cell" id="moment-generate"><span>邀请角色发动态</span>${icon('chevron')}</button></div>`, undefined, 'moment-management-modal');
+    detailPage('朋友圈管理', `<div class="moment-management">${window.PipiPicker.select([['all','我的朋友圈'],...roles().map(role=>[role.id,(role.remark||role.name)+'的可见动态'])],ui.momentRole,{id:'moment-role-filter',label:'查看动态'})}<button type="button" class="moment-management-cell" id="moment-generate"><span>邀请角色发动态</span>${icon('chevron')}</button></div>`, undefined, 'moment-management-modal');
     on('#moment-role-filter', 'change', e => {
       const origin = history.state?.route;
       ui.momentRole = e.target.value;
@@ -576,7 +586,13 @@
       momentHandlers.signal.addEventListener('abort', stop, { once: true });
     }
     const content = document.querySelector('.moments-content'), topbar = document.querySelector('.moments-topbar');
-    const updateHeader = () => topbar?.classList.toggle('is-scrolled', (content?.scrollTop || 0) > Math.max(80, (document.querySelector('.moments-cover')?.offsetHeight || 250) - (topbar?.offsetHeight || 88)));
+    const updateHeader = () => {
+      const scrolled=(content?.scrollTop || 0) > Math.max(80, (document.querySelector('.moments-cover')?.offsetHeight || 250) - (topbar?.offsetHeight || 88));
+      if(topbar && topbar.classList.contains('is-scrolled')!==scrolled){
+        topbar.classList.toggle('is-scrolled',scrolled);
+        P().syncNativeChrome?.();
+      }
+    };
     content?.addEventListener('scroll', updateHeader, { passive: true, signal: momentHandlers.signal });
     updateHeader();
     if (ui.momentArg?.roleId === 'me') {
@@ -606,6 +622,32 @@
     }
     on('[data-album-moment]', 'click', e => momentDetail(e.currentTarget.dataset.albumMoment));
     bindMomentCards(document.querySelector('.moments-page'));
+    bindMomentPaging(document.querySelector('.moments-page'),content);
+  }
+  function bindMomentPaging(root,content){
+    const button=root.querySelector('[data-moment-more]');if(!button)return;
+    const arg=ui.momentArg,key=momentPageKey(arg);
+    function append(){
+      if(!button.isConnected)return;
+      const list=momentList(arg),start=Number(root.dataset.momentLimit),end=Math.min(start+50,list.length),template=document.createElement('template');
+      const next=list.slice(start,end);
+      if(arg?.roleId==='me'){
+        template.innerHTML=renderOwnTimeline(next,true);
+        on('[data-album-moment]','click',event=>momentDetail(event.currentTarget.dataset.albumMoment),template.content);
+        const timeline=root.querySelector('.moment-own-timeline');
+        for(const section of template.content.querySelectorAll('[data-moment-day]')){
+          const day=timeline.querySelector(`[data-moment-day="${section.dataset.momentDay}"]`);
+          if(day)day.querySelector('.moment-timeline-items').append(...section.querySelector('.moment-timeline-items').childNodes);else timeline.append(section);
+        }
+      }else{
+        template.innerHTML=next.map(renderMomentCard).join('');bindMomentCards(template.content);
+        root.querySelector('.moment-list').append(template.content);
+      }
+      root.dataset.momentLimit=String(end);momentPages.set(key,end);P().optimizeListRows?.(root);
+      if(end===list.length)button.remove();
+    }
+    button.addEventListener('click',append,{signal:momentHandlers.signal});
+    content?.addEventListener('scroll',()=>{if(content.scrollHeight-content.clientHeight-content.scrollTop<240)append();},{passive:true,signal:momentHandlers.signal});
   }
   function setMomentExpanded(button, expanded) {
     button.previousElementSibling.classList.toggle('is-collapsed', !expanded);
@@ -643,7 +685,14 @@
     });
     on('.moment-expand', 'click', e => setMomentExpanded(e.currentTarget, e.currentTarget.getAttribute('aria-expanded') !== 'true'), root);
     on('.moment-actions', 'toggle', e => { if (e.currentTarget.open) document.querySelectorAll('.moment-actions[open]').forEach(menu => { if (menu !== e.currentTarget) menu.open = false; }); }, root);
-    on('[data-like]', 'click', e => run(async () => { const button = e.currentTarget, id = button.dataset.like; button.disabled = true; button.closest('details').open = false; try { await mutation('moment.like', { id }); refreshMomentDetail(id); } finally { button.disabled = false; } }), root);
+    on('[data-like]', 'click', e => run(async () => {
+      const button=e.currentTarget,id=button.dataset.like;if(momentLikeDrafts.has(id))return;
+      const item=state().moments.find(entry=>entry.id===id),card=button.closest('.moment-card');
+      button.disabled=true;button.closest('details').open=false;
+      momentLikeDrafts.set(id,!momentLikes(item).includes('me'));patchMomentReactions(card,item);
+      try{await mutation('moment.like',{id});}
+      finally{momentLikeDrafts.delete(id);const current=state().moments.find(entry=>entry.id===id);if(current&&card.isConnected)patchMomentReactions(card,current);refreshMomentDetail(id);button.disabled=false;}
+    }), root);
     bindMomentComments(root);
     on('[data-delete-moment]', 'click', e => { const id = e.currentTarget.dataset.deleteMoment; confirmDelete('删除朋友圈', '删除这条朋友圈？', () => mutation('moment.delete', { id })); }, root);
     on('[data-photo]', 'click', e => { const item = state().moments.find(m => m.id === e.currentTarget.dataset.photo), images = momentImages(item), index = Number(e.currentTarget.dataset.photoIndex); P().openPhoto(images[index], '朋友圈照片', { images, index }); }, root);
@@ -670,11 +719,11 @@
     if(ui.category!=='all'&&!categoryOptions.includes(ui.category))ui.category='all';
     const entries = ledgerRows();
     let previous = '';
-    return `<div class="feature-page ledger-page"><div class="ledger-summary"><label class="month-picker"><input id="ledger-month" type="month" value="${esc(ui.month)}" aria-label="账本月份"></label><p>本月支出</p><div class="ledger-total"><small>¥</small>${money(expense)}</div><div class="ledger-subtotals"><span>收入 <strong>¥ ${money(income)}</strong></span><span>结余 <strong>¥ ${money(income - expense)}</strong></span></div></div><div class="ledger-quick-actions"><button id="ledger-add">${ledgerWriteIcon} 记一笔</button><button id="ledger-recognize">${icon('camera')} 拍照记账</button></div><div class="ledger-filter"><select id="ledger-flow" aria-label="收支筛选"><option value="all"${selected(ui.flow, 'all')}>全部收支</option><option value="expense"${selected(ui.flow, 'expense')}>支出</option><option value="income"${selected(ui.flow, 'income')}>收入</option></select><select id="ledger-category" aria-label="分类筛选"><option value="all">全部分类</option>${categoryOptions.map(c => `<option${selected(c, ui.category)} value="${esc(c)}">${esc(c)}</option>`).join('')}</select><span>${entries.length} 笔</span></div><div class="ledger-entries">${entries.length ? entries.map(item => { const day = item.date !== previous ? `<div class="ledger-day">${esc(item.date)}</div>` : ''; previous = item.date; return `${day}<button class="ledger-entry" data-ledger="${esc(item.id)}"><span class="ledger-category-icon">${icon('book')}</span><span class="ledger-entry-text"><strong>${esc(item.merchant || item.category || '未分类')}</strong><small>${esc(item.category)}${item.note ? ` · ${esc(item.note)}` : ''}</small></span><strong class="ledger-entry-amount ${item.type === 'income' ? 'income' : ''}">${item.type === 'income' ? '+' : '−'}${money(item.amountCents)}</strong></button>`; }).join('') : empty('', '暂无账单', '')}</div><div class="feature-bottom-note">现实账本仅你可见 · 与虚拟钱包独立</div></div>`;
+    return `<div class="feature-page ledger-page"><div class="ledger-summary"><div class="month-picker">${window.PipiPicker.date('month',ui.month,{id:'ledger-month',label:'账本月份',variant:'filter'})}</div><p>本月支出</p><div class="ledger-total"><small>¥</small>${money(expense)}</div><div class="ledger-subtotals"><span>收入 <strong>¥ ${money(income)}</strong></span><span>结余 <strong>¥ ${money(income - expense)}</strong></span></div></div><div class="ledger-quick-actions"><button id="ledger-add">${ledgerWriteIcon} 记一笔</button><button id="ledger-recognize">${icon('camera')} 拍照记账</button></div><div class="ledger-filter">${window.PipiPicker.select([['all','全部收支'],['expense','支出'],['income','收入']],ui.flow,{id:'ledger-flow',label:'收支筛选',variant:'filter'})}${window.PipiPicker.select([['all','全部分类'],...categoryOptions.map(category=>[category,category])],ui.category,{id:'ledger-category',label:'分类筛选',variant:'filter'})}<span>${entries.length} 笔</span></div><div class="ledger-entries">${entries.length ? entries.map(item => { const day = item.date !== previous ? `<div class="ledger-day">${esc(item.date)}</div>` : ''; previous = item.date; return `${day}<button class="ledger-entry" data-ledger="${esc(item.id)}"><span class="ledger-category-icon">${icon('book')}</span><span class="ledger-entry-text"><strong>${esc(item.merchant || item.category || '未分类')}</strong><small>${esc(item.category)}${item.note ? ` · ${esc(item.note)}` : ''}</small></span><strong class="ledger-entry-amount ${item.type === 'income' ? 'income' : ''}">${item.type === 'income' ? '+' : '−'}${money(item.amountCents)}</strong></button>`; }).join('') : empty('', '暂无账单', '')}</div><div class="feature-bottom-note">现实账本仅你可见 · 与虚拟钱包独立</div></div>`;
   }
   function ledgerFields(item = {}, suffix = '') {
     const category = item.category || '餐饮';
-    return `<div class="ledger-edit-fields">${field('type', '收支', `<select name="type${suffix}"><option value="expense"${selected(item.type || 'expense', 'expense')}>支出</option><option value="income"${selected(item.type, 'income')}>收入</option></select>`)}${field('amount', '金额（元）', `<input name="amount${suffix}" type="text" inputmode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" value="${item.amountCents ? esc((item.amountCents / 100).toFixed(2)) : ''}" placeholder="0.00" required maxlength="12">`)}${field('category', '分类', `<select name="category${suffix}">${[...new Set([...categories, category])].map(c => `<option value="${esc(c)}"${selected(c, category)}>${esc(c)}</option>`).join('')}</select>`)}${field('merchant', '商户 / 名称', `<input name="merchant${suffix}" value="${esc(item.merchant || '')}" placeholder="例如：街角早餐店" maxlength="100">`)}${field('date', '日期', `<input type="date" name="date${suffix}" value="${esc(item.date || today())}" required>`)}${field('note', '备注', `<input name="note${suffix}" value="${esc(item.note || '')}" placeholder="可选" maxlength="500">`)}</div>`;
+    return `<div class="ledger-edit-fields">${window.PipiPicker.select([['expense','支出'],['income','收入']],item.type||'expense',{name:'type'+suffix,label:'收支'})}${field('amount', '金额（元）', `<input name="amount${suffix}" type="text" inputmode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" value="${item.amountCents ? esc((item.amountCents / 100).toFixed(2)) : ''}" placeholder="0.00" required maxlength="12">`)}${window.PipiPicker.select([...new Set([...categories,category])].map(value=>[value,value]),category,{name:'category'+suffix,label:'分类'})}${field('merchant', '商户 / 名称', `<input name="merchant${suffix}" value="${esc(item.merchant || '')}" placeholder="例如：街角早餐店" maxlength="100">`)}${window.PipiPicker.date('date',item.date||today(),{name:'date'+suffix,label:'日期'})}${field('note', '备注', `<input name="note${suffix}" value="${esc(item.note || '')}" placeholder="可选" maxlength="500">`)}</div>`;
   }
   function ledgerPayload(data, suffix = '') {
     const date = String(data.get(`date${suffix}`) || '');
@@ -706,7 +755,7 @@
           await P().act('ledger.save', payload);
           drafts[index]._saved = true;
           const card = form.querySelector(`[data-draft-index="${index}"]`);
-          if (card) { card.querySelectorAll('input,select').forEach(el => { el.disabled = true; }); card.insertAdjacentHTML('beforeend', '<p class="receipt-saved">已入账</p>'); }
+          if (card) { card.querySelectorAll('input,button').forEach(el => { el.disabled = true; }); card.insertAdjacentHTML('beforeend', '<p class="receipt-saved">已入账</p>'); }
         }
         if (form.isConnected) P().closeModal(); P().refresh(); P().toast(`已确认 ${drafts.filter(item => item._saved).length} 笔账目`);
       } finally { saving = false; if (fileInput) fileInput.disabled = false; }
@@ -746,9 +795,11 @@
     return `<div class="feature-page wallet-index-page"><div class="wallet-index-group">${row('coin-outlined', '零钱', 'id="wallet-balance"', `¥${money(wallet.balanceCents)}`, '#ffc300')}${row('pay-mini-fund-outlined', '零钱通', 'data-coming="零钱通暂未开放"', '', '#ffc300')}${row('pay-cards-outlined', '银行卡', 'data-coming="银行卡暂未开放，不支持绑定真实银行卡"', '', '#2a7fcb')}${row('pay-relative-cards', '亲属卡', 'data-coming="亲属卡暂未开放"', '', '#fa9d3b')}</div><div class="wallet-footer"><span>虚拟钱包 · 无充值、提现或真实支付</span></div></div>`;
   }
   // Wallet pages live in the overlay, which a newer state does not repaint; follow their own data.
-  let walletWatch;
+  const walletWatches = new Map();
+  function clearWalletWatches() { for (const stop of [...walletWatches.values()]) stop(); walletWatches.clear(); }
   function watchWallet(root, signature, repaint) {
-    walletWatch?.();
+    if (!root) return () => {};
+    for (const [node, stop] of [...walletWatches.entries()]) if (!node.isConnected || node === root) stop();
     let last = signature();
     const update=()=>{
       if (!root.isConnected) return stop();
@@ -757,16 +808,16 @@
       if (next !== last) { last = next; repaint(); }
     };
     const unsubscribe=P().onStateChange(update),observer=new MutationObserver(update);
-    const stop=()=>{unsubscribe();observer.disconnect();if(walletWatch===stop)walletWatch=null;};
-    walletWatch=stop;
+    const stop=()=>{unsubscribe();observer.disconnect();if(walletWatches.get(root)===stop)walletWatches.delete(root);};
+    walletWatches.set(root,stop);
     observer.observe(document.getElementById('overlay'),{childList:true,subtree:true,attributes:true,attributeFilter:['inert']});
     return stop;
   }
   const watchPayment = (id, back, options) => watchWallet(document.querySelector('#overlay > .page-editor .wallet-transaction-detail'), () => JSON.stringify(transactionById(id)), () => walletTransaction(id, back, options));
-  function walletBalance() {
-    detailPage('零钱', `<div class="wallet-page wallet-balance-page"><button type="button" id="wallet-details" class="wallet-detail-link">零钱明细</button><div class="wallet-balance-card"><div class="wallet-coin">${nativeIcon('coin-filled')}</div><h2>我的零钱</h2><p class="wallet-balance${money(state().wallet?.balanceCents).length > 10 ? ' wallet-large-amount' : ''}"><span>¥</span>${money(state().wallet?.balanceCents)}</p><p class="wallet-balance-caption">虚拟余额</p><div class="wallet-actions"><button type="button" id="wallet-transfer">转账</button><button type="button" id="wallet-redpacket">发红包</button></div></div><div class="wallet-footer"><span>用于与好友互动 · 不涉及真实资金</span></div></div>`, undefined, 'wallet-overlay-page', 'wallet-flush-body', 'wallet-balance-modal');
+  function walletBalance(returning = false) {
+    detailPage('零钱', `<div class="wallet-page wallet-balance-page"><button type="button" id="wallet-details" class="wallet-detail-link">零钱明细</button><div class="wallet-balance-card"><div class="wallet-coin">${nativeIcon('coin-filled')}</div><h2>我的零钱</h2><p class="wallet-balance${money(state().wallet?.balanceCents).length > 10 ? ' wallet-large-amount' : ''}"><span>¥</span>${money(state().wallet?.balanceCents)}</p><p class="wallet-balance-caption">虚拟余额</p><div class="wallet-actions"><button type="button" id="wallet-transfer">转账</button><button type="button" id="wallet-redpacket">发红包</button></div></div><div class="wallet-footer"><span>用于与好友互动 · 不涉及真实资金</span></div></div>`, undefined, 'wallet-overlay-page', 'wallet-flush-body', 'wallet-balance-modal', { animate: !returning });
     detailHeaderAction('#wallet-details');
-    on('#wallet-details', 'click', () => walletBills(walletBalance));
+    on('#wallet-details', 'click', () => walletBills(undefined, { nested: true }));
     on('#wallet-transfer', 'click', () => walletTransfer('transfer', undefined, { returnTo: walletBalance }));
     on('#wallet-redpacket', 'click', () => walletTransfer('redpacket', undefined, { returnTo: walletBalance }));
     const balance=document.querySelector('#overlay > .page-editor .wallet-balance');
@@ -786,66 +837,86 @@
       const status = item.status || 'received', statusText = status === 'returned' ? '已退还' : status === 'pending' ? (item.direction === 'in' ? '待领取' : '待对方领取') : item.type === 'redpacket' ? '已领取' : item.direction === 'in' ? '已收款' : '已被接收';
       const title = refund ? '退款 - 来自 ' : (item.type === 'redpacket' ? '红包' : '转账')+(item.direction === 'in' ? ' - 来自' : ' - 给');
       const amount = (refund ? '+¥' : item.direction === 'in' ? '+' : '−')+money(item.amountCents);
-      return `${heading}<button type="button" class="wallet-transaction" data-wallet-transaction="${esc(item.id)}" data-payment-status="${refund?'refund':esc(status)}"><span class="wallet-transaction-icon ${!refund&&item.type === 'redpacket' ? 'redpacket' : ''}">${nativeIcon(!refund&&item.type === 'redpacket' ? 'pay-reward-outlined' : 'transfer2-outlined')}</span><div><strong>${title}${esc(walletRoleLabel(item))}</strong><small>${esc(dateText(at))}<span class="wallet-bill-status">${refund?'已退回零钱':statusText}</span></small></div><strong class="${refund||item.direction==='in'&&status==='received'?'income':''}"${!refund&&status!=='received'?' style="color:var(--muted)"':''}>${amount}</strong></button>`;
+      return `${heading}<button type="button" class="wallet-transaction" data-wallet-transaction="${esc(item.id)}" data-payment-status="${refund?'refund':esc(status)}"><span class="wallet-transaction-icon ${!refund&&item.type === 'redpacket' ? 'redpacket' : ''}">${nativeIcon(!refund&&item.type === 'redpacket' ? 'pay-reward-outlined' : 'transfer2-outlined')}</span><div><strong>${title}${esc(walletRoleLabel(item))}</strong><small><span>${esc(dateText(at))}</span><span class="wallet-bill-status">${refund?'已退回零钱':statusText}</span></small></div><strong class="${refund||item.direction==='in'&&status==='received'?'income':''}"${!refund&&status!=='received'?' style="color:var(--muted)"':''}>${amount}</strong></button>`;
     }).join('') : empty('', '暂无零钱明细', '');
   }
-  async function walletBills(back) {
+  async function walletBills(back, options = {}) {
     if(window.PipiStateSync?.needsMetadata?.()&&!P().isReadOnly?.()&&!await P().ensureMetadata())return;
-    detailPage('零钱明细', `<div class="wallet-bills-page"><div class="wallet-transactions">${walletBillRows()}</div><div class="feature-bottom-note">仅记录虚拟钱包收支</div></div>`, back, 'wallet-overlay-page', 'wallet-flush-body', 'wallet-bills-modal');
-    const list = document.querySelector('#overlay > .page-editor .wallet-transactions'), bind = () => on('[data-wallet-transaction]', 'click', event => walletTransaction(event.currentTarget.dataset.walletTransaction, () => walletBills(back)), list);
+    detailPage('零钱明细', `<div class="wallet-bills-page"><div class="wallet-transactions">${walletBillRows()}</div><div class="feature-bottom-note">仅记录虚拟钱包收支</div></div>`, back, 'wallet-overlay-page', 'wallet-flush-body', 'wallet-bills-modal', { nested: Boolean(options.nested) });
+    const list = document.querySelector('#overlay > .page-editor .wallet-transactions'), bind = () => on('[data-wallet-transaction]', 'click', event => walletTransaction(event.currentTarget.dataset.walletTransaction, undefined, { nested: true }), list);
     bind();
     watchWallet(list, () => JSON.stringify(state().wallet?.transactions||[]), () => { list.innerHTML = walletBillRows(); bind(); });
+  }
+  function walletTransactionInnerHtml(item, options = {}) {
+    const redpacket = item.type === 'redpacket', incoming = item.direction === 'in';
+    const paymentStatus=item.status||'received',statusLabel=paymentStatus==='returned'?'已退还':paymentStatus==='pending'?(incoming?'待领取':'待对方领取'):redpacket?'已领取':incoming?'已收款':'已被接收';
+    if (options.fromChat) {
+      const amount = money(item.amountCents), sender = incoming ? item.roleId : 'me';
+      const summary = redpacket
+        ? `<div class="payment-detail-cover" aria-hidden="true"></div><div class="wallet-detail-person">${avatar(sender, 22)}<span>${esc(label(sender))}的红包</span></div><p class="wallet-detail-note">${esc(item.note || '恭喜发财，大吉大利')}</p>${item.stickerImage ? `<img class="redpacket-detail-sticker" src="${esc(item.stickerImage)}" alt="红包表情">` : ''}<p class="payment-detail-value"><span class="wallet-detail-amount${amount.length > 9 ? ' wallet-large-amount' : ''}">${amount}</span><span class="payment-detail-unit">元</span></p><p class="wallet-detail-status">${statusLabel}</p>`
+        : `<div class="payment-detail-symbol" aria-hidden="true">${icon('transfer')}</div><p class="wallet-detail-status">${statusLabel}</p><p class="payment-detail-value"><span class="payment-detail-currency">¥</span><span class="wallet-detail-amount${amount.length > 9 ? ' wallet-large-amount' : ''}">${amount}</span></p>${item.note ? `<p class="wallet-detail-note">${esc(item.note)}</p>` : ''}<p class="payment-detail-recipient">${incoming ? '来自' : '转账给'}${esc(walletRoleLabel(item))}</p>`;
+      const actions=incoming&&paymentStatus==='pending'?'<div class="payment-handle-actions"><button type="button" class="primary-btn weui-btn weui-btn_primary" data-payment-handle="receive">领取</button><button type="button" class="secondary-btn" data-payment-handle="return">退还</button></div>':'';
+      return `<div class="payment-detail-summary">${summary}</div>${actions}<div class="payment-detail-record"><span>${incoming ? '收到时间' : '发送时间'}</span><time>${esc(new Date(item.createdAt).toLocaleString('zh-CN'))}</time></div><button type="button" class="payment-detail-bill" id="payment-detail-bill">查看零钱明细${icon('chevron')}</button><p class="feature-bottom-note">虚拟互动记录，不涉及真实支付</p>`;
+    }
+    const row = (title, value) => `<div class="wallet-detail-row"><span>${title}</span><strong>${esc(value)}</strong></div>`;
+    const name = walletRoleLabel(item), settledAt = paymentStatus === 'returned' ? walletReturnTime(item) : item.updatedAt;
+    return `<div class="wallet-detail-summary"><div class="wallet-detail-person">${avatar(item.roleId, 42)}<span>${esc(name)}</span></div><p class="wallet-detail-kind">${redpacket ? '红包' : '转账'}${incoming ? '收入' : '支出'}</p><p class="wallet-detail-amount${money(item.amountCents).length > 9 ? ' wallet-large-amount' : ''}">${incoming ? '+' : '−'}${money(item.amountCents)}</p><p class="wallet-detail-status">${statusLabel}</p>${item.note ? `<p class="wallet-detail-note">${esc(item.note)}</p>` : ''}${item.stickerImage ? `<img class="redpacket-detail-sticker" src="${esc(item.stickerImage)}" alt="红包表情">` : ''}</div><div class="wallet-detail-fields">${row(incoming ? '付款方' : '收款方', name)}${row('交易时间', new Date(item.createdAt).toLocaleString('zh-CN'))}${settledAt!==undefined ? row(paymentStatus === 'returned' ? '退还时间' : '领取时间', new Date(settledAt).toLocaleString('zh-CN')) : ''}${row('支付方式', '虚拟零钱')}${row('交易单号', item.id)}</div><p class="feature-bottom-note">虚拟互动记录，不涉及真实支付</p>`;
+  }
+  function bindWalletTransaction(detail, id, back, options = {}) {
+    if (!detail || !options.fromChat) return;
+    const scope = typeof detail.querySelectorAll === 'function' ? detail : document;
+    const item = transactionById(id), redpacket = item?.type === 'redpacket';
+    on('#payment-detail-bill', 'click', () => walletBills(undefined, { nested: true }), scope);
+    const handle=async(button,isCurrent=()=>true)=>{
+      const chat=document.querySelector('#chat-messages');
+      button.disabled=true;
+      try{
+        await P().act('wallet.handle',{id,action:button.dataset.paymentHandle});
+        const stillOpen=button.isConnected&&isCurrent();
+        if(stillOpen&&button.dataset.paymentHandle!=='return')walletTransaction(id,back,options);
+        if(stillOpen||chat?.isConnected)P().preserveChatLayout(()=>P().refresh());
+      }finally{if(button.isConnected)button.disabled=false;}
+    };
+    on('[data-payment-handle]','click',event=>{
+      const button=event.currentTarget;
+      if(button.dataset.paymentHandle==='return')P().confirmDialog(redpacket?'退还红包？':'退还转账？','金额将退回给好友。',isCurrent=>handle(button,isCurrent),'退还',{destructive:true,keepParent:true});
+      else return run(()=>handle(button));
+    },scope);
   }
   async function walletTransaction(id, back, options = {}) {
     let item=transactionById(id);
     if(!item&&window.PipiStateSync?.needsMetadata?.()&&!P().isReadOnly?.()){if(!await P().ensureMetadata())return;item=transactionById(id);}
-    if(!item){P().closeModal();return P().toast('这笔交易记录不存在');}
-    const redpacket = item.type === 'redpacket', incoming = item.direction === 'in';
-    const paymentStatus=item.status||'received',statusLabel=paymentStatus==='returned'?'已退还':paymentStatus==='pending'?(incoming?'待领取':'待对方领取'):redpacket?'已领取':incoming?'已收款':'已被接收';
-    if (options.fromChat) {
-      const status = statusLabel;
-      const amount = money(item.amountCents);
-      const sender = incoming ? item.roleId : 'me';
-      const summary = redpacket
-        ? `<div class="payment-detail-cover" aria-hidden="true"></div><div class="wallet-detail-person">${avatar(sender, 22)}<span>${esc(label(sender))}的红包</span></div><p class="wallet-detail-note">${esc(item.note || '恭喜发财，大吉大利')}</p>${item.stickerImage ? `<img class="redpacket-detail-sticker" src="${esc(item.stickerImage)}" alt="红包表情">` : ''}<p class="payment-detail-value"><span class="wallet-detail-amount">${amount}</span><span class="payment-detail-unit">元</span></p><p class="wallet-detail-status">${status}</p>`
-        : `<div class="payment-detail-symbol" aria-hidden="true">${icon('transfer')}</div><p class="wallet-detail-status">${status}</p><p class="payment-detail-value"><span class="payment-detail-currency">¥</span><span class="wallet-detail-amount${amount.length > 9 ? ' wallet-large-amount' : ''}">${amount}</span></p>${item.note ? `<p class="wallet-detail-note">${esc(item.note)}</p>` : ''}<p class="payment-detail-recipient">${incoming ? '来自' : '转账给'}${esc(walletRoleLabel(item))}</p>`;
-      const actions=incoming&&paymentStatus==='pending'?'<div class="payment-handle-actions"><button type="button" class="primary-btn weui-btn weui-btn_primary" data-payment-handle="receive">领取</button><button type="button" class="secondary-btn" data-payment-handle="return">退还</button></div>':'';
-      detailPage(redpacket ? '红包详情' : '转账详情', `<div class="wallet-transaction-detail payment-message-detail ${redpacket ? 'is-redpacket-detail' : 'is-transfer-detail'}" data-payment-status="${esc(paymentStatus)}"><div class="payment-detail-summary">${summary}</div>${actions}<div class="payment-detail-record"><span>${incoming ? '收到时间' : '发送时间'}</span><time>${esc(new Date(item.createdAt).toLocaleString('zh-CN'))}</time></div><button type="button" class="payment-detail-bill" id="payment-detail-bill">查看零钱明细${icon('chevron')}</button><p class="feature-bottom-note">虚拟互动记录，不涉及真实支付</p></div>`, back, 'wallet-overlay-page', 'wallet-flush-body', 'wallet-detail-modal', redpacket ? 'redpacket-detail-modal' : 'transfer-detail-modal');
-      on('#payment-detail-bill', 'click', () => walletBills(() => walletTransaction(id, back, options)));
-      const handle=async(button,isCurrent=()=>true)=>{
-        const chat=document.querySelector('#chat-messages');
-        button.disabled=true;
-        try{
-          await P().act('wallet.handle',{id,action:button.dataset.paymentHandle});
-          const stillOpen=button.isConnected&&isCurrent();
-          if(stillOpen){if(button.dataset.paymentHandle==='return'){P().closeModal(false);await P().afterOverlayBack();}walletTransaction(id,back,options);}
-          if(stillOpen||chat?.isConnected)P().preserveChatLayout(()=>P().refresh());
-        }finally{if(button.isConnected)button.disabled=false;}
-      };
-      on('[data-payment-handle]','click',event=>{
-        const button=event.currentTarget;
-        if(button.dataset.paymentHandle==='return')P().confirmDialog(redpacket?'退还红包？':'退还转账？','金额将退回给好友。',isCurrent=>handle(button,isCurrent),'退还',{destructive:true});
-        else return run(()=>handle(button));
-      });
-      watchPayment(id,back,options);
+    if(!item){if(!options.nested)P().closeModal();return P().toast('这笔交易记录不存在');}
+    const redpacket = item.type === 'redpacket', paymentStatus = item.status || 'received';
+    const existing = document.querySelector('#overlay > .page-editor .wallet-transaction-detail');
+    if (existing?.dataset?.paymentId === id && existing.dataset.paymentFromChat === (options.fromChat ? '1' : '0')) {
+      existing.dataset.paymentStatus = paymentStatus;
+      existing.innerHTML = walletTransactionInnerHtml(item, options);
+      bindWalletTransaction(existing, id, back, options);
       return;
     }
-    const row = (title, value) => `<div class="wallet-detail-row"><span>${title}</span><strong>${esc(value)}</strong></div>`;
-    const name = walletRoleLabel(item), settledAt = paymentStatus === 'returned' ? walletReturnTime(item) : item.updatedAt;
-    detailPage(redpacket ? '红包详情' : '转账详情', `<div class="wallet-transaction-detail${redpacket ? ' is-redpacket-detail' : ' is-transfer-detail'}" data-payment-status="${esc(paymentStatus)}"><div class="wallet-detail-summary"><div class="wallet-detail-person">${avatar(item.roleId, 42)}<span>${esc(name)}</span></div><p class="wallet-detail-kind">${redpacket ? '红包' : '转账'}${incoming ? '收入' : '支出'}</p><p class="wallet-detail-amount${money(item.amountCents).length > 9 ? ' wallet-large-amount' : ''}">${incoming ? '+' : '−'}${money(item.amountCents)}</p><p class="wallet-detail-status">${statusLabel}</p>${item.note ? `<p class="wallet-detail-note">${esc(item.note)}</p>` : ''}${item.stickerImage ? `<img class="redpacket-detail-sticker" src="${esc(item.stickerImage)}" alt="红包表情">` : ''}</div><div class="wallet-detail-fields">${row(incoming ? '付款方' : '收款方', name)}${row('交易时间', new Date(item.createdAt).toLocaleString('zh-CN'))}${settledAt!==undefined ? row(paymentStatus === 'returned' ? '退还时间' : '领取时间', new Date(settledAt).toLocaleString('zh-CN')) : ''}${row('支付方式', '虚拟零钱')}${row('交易单号', item.id)}</div><p class="feature-bottom-note">虚拟互动记录，不涉及真实支付</p></div>`, back, 'wallet-overlay-page', 'wallet-flush-body', 'wallet-detail-modal');
-    watchPayment(id,back,options);
+    const classes = options.fromChat
+      ? ['wallet-overlay-page', 'wallet-flush-body', 'wallet-detail-modal', redpacket ? 'redpacket-detail-modal' : 'transfer-detail-modal', { nested: Boolean(options.nested) }]
+      : ['wallet-overlay-page', 'wallet-flush-body', 'wallet-detail-modal', { nested: Boolean(options.nested) }];
+    detailPage(redpacket ? '红包详情' : '转账详情', `<div class="wallet-transaction-detail${options.fromChat ? ' payment-message-detail' : ''} ${redpacket ? 'is-redpacket-detail' : 'is-transfer-detail'}" data-payment-id="${esc(id)}" data-payment-from-chat="${options.fromChat ? '1' : '0'}" data-payment-status="${esc(paymentStatus)}">${walletTransactionInnerHtml(item, options)}</div>`, back, ...classes);
+    const detail = document.querySelector('#overlay > .page-editor .wallet-transaction-detail');
+    bindWalletTransaction(detail, id, back, options);
+    watchPayment(id, back, options);
   }
   function walletTransfer(type, initialRoleId, options = {}) {
     if (!roles().length) return P().toast('先去通讯录添加一个角色');
     const recipient = roles().find(role => role.id === initialRoleId);
     if (!recipient) {
-      detailPage('选择朋友', `<div class="wallet-recipients">${roles().map(role => `<button type="button" class="wallet-recipient" data-wallet-person="${esc(role.id)}">${P().avatar(role, 44)}<span>${esc(role.remark || role.name)}</span>${icon('chevron')}</button>`).join('')}</div>`, options.returnTo, 'wallet-overlay-page');
-      on('[data-wallet-person]', 'click', event => walletTransfer(type, event.currentTarget.dataset.walletPerson, { ...options, chooseRecipient: true }));
+      const returnBack = options.returnTo ? () => options.returnTo(true) : undefined;
+      detailPage('选择朋友', `<div class="wallet-recipients">${roles().map(role => `<button type="button" class="wallet-recipient" data-wallet-person="${esc(role.id)}">${P().avatar(role, 44)}<span>${esc(role.remark || role.name)}</span>${icon('chevron')}</button>`).join('')}</div>`, returnBack, 'wallet-overlay-page', { animate: !options.returning });
+      on('[data-wallet-person]', 'click', event => walletTransfer(type, event.currentTarget.dataset.walletPerson, { ...options, chooseRecipient: true, returning: false }));
       return;
     }
-    const id = requestId(), isRedpacket = type === 'redpacket';
+    const id = requestId(), isRedpacket = type === 'redpacket', draftKey=type+':'+recipient.id;
+    const saved=paymentDrafts.get(draftKey),draft=saved&&Date.now()-saved.at<paymentDraftLifetime?saved:null;
+    if(saved&&!draft)paymentDrafts.delete(draftKey);
     let sending = false, stickerImage = '';
-    const onClose = options.chooseRecipient ? () => walletTransfer(type, undefined, { ...options, chooseRecipient: false }) : options.returnTo;
+    const onClose = options.chooseRecipient ? () => walletTransfer(type, undefined, { ...options, chooseRecipient: false, returning: true }) : (options.returnTo ? () => options.returnTo(true) : undefined);
     const amount = `<span class="pay-amount-text" aria-live="polite"></span><i class="pay-caret" aria-hidden="true"></i><input type="hidden" name="amount" aria-label="${isRedpacket ? '红包金额' : '转账金额'}">`;
     const key = (value, label = value, cls = '') => `<button type="button" class="pay-key ${cls}" data-pay-key="${value}" aria-label="${label}">${value === 'back' ? '<svg viewBox="0 0 28 20" width="28" height="20" aria-hidden="true"><path d="M9.300 1h15.700a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H9.300a2 2 0 0 1-1.500-.700L1 10l6.800-8.300A2 2 0 0 1 9.300 1Z" fill="#1a1a1a"/><path d="m13.500 6.500 7 7m0-7-7 7" stroke="#fff" stroke-width="1.800" stroke-linecap="round"/></svg>' : value}</button>`;
     const keypad = `<div class="pay-keypad" role="group" aria-label="数字键盘">${key('1')}${key('2')}${key('3')}${key('back', '删除')}${key('4')}${key('5')}${key('6')}${isRedpacket ? '<button type="button" class="pay-key pay-key-action" data-pay-key="done">确定</button>' : '<button type="submit" class="pay-key pay-key-action wallet-pay-confirm" disabled>转账</button>'}${key('7')}${key('8')}${key('9')}${key('0', '0', 'pay-key-zero')}${key('.', '小数点')}</div>`;
@@ -866,10 +937,11 @@
       button.disabled = true; button.textContent = '发送中…';
       try {
         await P().act('wallet.transfer', { roleId: recipient.id, amountCents, type: isRedpacket ? 'redpacket' : 'transfer', requestId: id, note, ...(stickerImage ? { stickerImage:await P().uploadImageData(stickerImage) } : {}) });
+        paymentDrafts.delete(draftKey);
         if (options.fromChat) P().scrollChatToBottom?.(recipient.id);
         if (form.isConnected) {
           closePage(false);
-          options.returnTo?.();
+          options.returnTo?.(true);
         }
         P().refresh();
 
@@ -879,11 +951,14 @@
       }
     }, null, onClose);
     const form = document.querySelector('#overlay > .page-editor .modal-form');
-    form.dataset.paymentForm = type;
+    form.dataset.paymentForm = type;form.dataset.leavePolicy='discard';
+    form.elements.amount.value=draft?.amount||'';form.elements.note.value=draft?.note||'';
+    form.savePaymentDraft=()=>{if(!sending)paymentDrafts.set(draftKey,{at:Date.now(),amount:form.elements.amount.value,note:noteDialog?.open?noteDialog.querySelector('#transfer-note-draft').value:form.elements.note.value,stickerImage});};
     const noteDialog = form.querySelector('.transfer-note-dialog');
     if (noteDialog) {
       const draft = noteDialog.querySelector('#transfer-note-draft');
       const editor = form.querySelector('#transfer-note-editor');
+      editor.textContent=form.elements.note.value||'添加转账说明';editor.classList.toggle('has-note',!!form.elements.note.value);
       on('#transfer-note-editor', 'click', () => {
         draft.value = form.elements.note.value;
         if(!P().openChildDialog(noteDialog))return;
@@ -909,9 +984,15 @@
       try { cents = centsFromInput(form.elements.amount.value); } catch { /* incomplete amount */ }
       form.querySelector('.wallet-pay-confirm').disabled = sending || !cents;
       const total = form.querySelector('#redpacket-total'); if (total) total.textContent = money(cents);
-      const shown = form.querySelector('.pay-amount-text');
-      if (shown) { shown.textContent = isRedpacket && !form.elements.amount.value ? '0.00' : form.elements.amount.value; shown.classList.toggle('pay-amount-long', form.elements.amount.value.length > 8); }
-      form.querySelector('.pay-amount')?.classList.toggle('is-empty', !form.elements.amount.value);
+      const value = form.elements.amount.value, shown = form.querySelector('.pay-amount-text');
+      if (shown) {
+        shown.textContent = isRedpacket && !value ? '0.00' : value;
+        shown.classList.toggle('pay-amount-long', value.length >= 7);
+        shown.classList.toggle('pay-amount-xlong', value.length >= 9);
+      }
+      const amountRow=form.querySelector('.pay-amount');
+      amountRow?.classList.toggle('is-empty', !value);
+      if(!isRedpacket&&amountRow)amountRow.scrollLeft=amountRow.scrollWidth;
     };
     form?.elements.amount.addEventListener('input', updateAmount);
     const pad = form.querySelector('.pay-keypad');
@@ -939,22 +1020,24 @@
     on('[data-pay-focus]', 'click', () => setInputMode('amount'), form);
     updateAmount();
     on('#redpacket-cover', 'click', () => unavailable('当前使用默认红包封面，自定义封面暂未开放'));
-    if (!isRedpacket) return;
-    form.elements.note.addEventListener('focus', () => setInputMode('note'));
     form.addEventListener('keydown', event => {
-      if (event.target === form.elements.note && event.key === 'Enter' && !event.isComposing) { event.preventDefault(); setInputMode('none'); }
+      if (isRedpacket && event.target === form.elements.note && event.key === 'Enter' && !event.isComposing) { event.preventDefault(); setInputMode('none'); }
       if (event.target.matches('[data-pay-focus]') && ['Enter', ' '].includes(event.key)) { event.preventDefault(); setInputMode('amount'); }
       if (form.dataset.payInput === 'amount' && (/^[0-9.]$/.test(event.key) || event.key === 'Backspace')) { event.preventDefault(); pad.querySelector(`[data-pay-key="${event.key === 'Backspace' ? 'back' : event.key}"]`).click(); }
     });
+    if (!isRedpacket) return;
+    form.elements.note.addEventListener('focus', () => setInputMode('note'));
     form.querySelector('.wallet-pay-page').addEventListener('click', event => {
       if (!event.target.closest('button,input,[data-pay-focus],.redpacket-sticker-panel')) setInputMode('none');
     });
     const preview = form.querySelector('.redpacket-selected-sticker');
     const selectSticker = value => {
       stickerImage = value; preview.hidden = !value;
+      form.querySelector('.is-redpacket').classList.toggle('has-selected-sticker',Boolean(value));
       if (value) preview.querySelector('img').src = value;
       setInputMode('none');
     };
+    if(draft?.stickerImage)selectSticker(draft.stickerImage);
     preview.querySelector('button').addEventListener('click', () => selectSticker(''));
     const contentBox = stickerPanel.querySelector('.redpacket-sticker-content');
     let stickerTab = 'favorites';
@@ -1275,7 +1358,7 @@
     walletTransaction,
     walletBills,
     cleanup() { closeComment(); clearTimeout(ui.albumStatusTimer); ui.albumStatusTimer = null; momentHandlers?.abort(); favoriteHandlers?.abort(); document.querySelector('.favorite-selection-bar')?.remove(); if (ui.farmTimer) { clearInterval(ui.farmTimer); ui.farmTimer = null; } stopFavoriteAudio(); },
-    reset() { walletWatch?.();this.cleanup(); ui.month=todayMonth();ui.category='all';ui.flow='all';ui.momentRole='all';ui.albumTab='photos';ui.favoriteQuery='';ui.favoriteKind='all';ui.favoriteSelection=null;ui.favoriteSelectionFinished=false;ui.favoriteScroll=0;savingMomentCovers.clear();momentPhotoInput?.remove();momentPhotoInput=null; },
+    reset() { paymentDrafts.clear();momentPages.clear();momentLikeDrafts.clear();clearWalletWatches();this.cleanup(); ui.month=todayMonth();ui.category='all';ui.flow='all';ui.momentRole='all';ui.albumTab='photos';ui.favoriteQuery='';ui.favoriteKind='all';ui.favoriteSelection=null;ui.favoriteSelectionFinished=false;ui.favoriteScroll=0;savingMomentCovers.clear();momentPhotoInput?.remove();momentPhotoInput=null; },
     closeCommentBar() { if (!document.querySelector('.moment-comment-bar')) return false; closeComment(); return true; },
     handleBack(source) { if (document.querySelector('.moment-comment-bar')) { closeComment(); return true; } return favoriteSelectionBack(source); },
     captureMomentExpansion,

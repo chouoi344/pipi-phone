@@ -3,6 +3,20 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const W=require('../lib/engine/schedule-weather.cjs'),D=require('../lib/engine/schedule-wardrobe.cjs');
 const day='2026-11-17',now=Date.parse(day+'T09:00:00Z');
 function request(log,{rain=20,temp=18}={}){return async url=>{log.push(url);if(url.includes('geocoding'))return {results:[{name:'北京',latitude:39.9,longitude:116.4}]};return {current:{time:day+'T09:00',temperature_2m:temp,weather_code:0},daily:{time:[day,'2026-11-18'],temperature_2m_min:[8,7],temperature_2m_max:[20,18],precipitation_probability_max:[rain,20],weather_code:[0,1]},hourly:{time:[day+'T09:00',day+'T13:00','2026-11-18T09:00'],temperature_2m:[temp,20,18],weather_code:[0,1,1],precipitation_probability:[rain,10,20]}};};}
+
+test('中国城市坐标覆盖350多个城市并支持省市全名，命中后直接查询预报',async()=>{
+  const table=require('../lib/engine/china-city-coordinates.json');assert.ok(table.cities.length>=350);assert.equal(table.sources[0].license,'MIT');
+  for(const city of table.cities){assert.equal(W.localCoordinates(city.name).latitude,city.latitude);assert.ok(Number.isFinite(city.longitude)&&Number.isFinite(city.latitude));}
+  assert.equal(W.localCoordinates('广东省广州市').city,'广州');assert.equal(W.localCoordinates('浙江杭州').city,'杭州');assert.equal(W.localCoordinates('吉林省延边朝鲜族自治州').city,'延边');
+  const calls=[],weather=await W.resolveCityWeather('广东省广州市',day,{},'',{now,requestJson:request(calls)});
+  assert.equal(weather.city,'广州');assert.equal(calls.length,1);assert.ok(calls[0].startsWith('https://api.open-meteo.com/v1/forecast?'));
+});
+
+test('海外城市搜索只请求一次，搜索失败直接温和降级',async()=>{
+  const calls=[];
+  const weather=await W.resolveCityWeather('Unknown City',day,{},'',{now,requestJson:async url=>{calls.push(url);throw Error('临时网络故障');}});
+  assert.equal(calls.length,1);assert.ok(calls[0].includes('geocoding-api.open-meteo.com'));assert.equal(weather.source,'unavailable');assert.equal(weather.temp,null);
+});
 test('天气缓存返回当前小时，不修改输入缓存；强制刷新使用坐标并报告显著变化',async()=>{
   const log=[],cache={};let value=await W.resolveCityWeather('北京',day,cache,'',{now,requestJson:request(log)});
   assert.equal(value.hourly.length,3);assert.equal(value.source,'open-meteo');assert.deepEqual(cache,{});
@@ -10,7 +24,7 @@ test('天气缓存返回当前小时，不修改输入缓存；强制刷新使�
   value=await W.resolveCityWeather('北京',day,cache,'',{now:now+1000,requestJson:()=>{throw Error('不应请求');},localTime:day+'T13:00'});
   assert.equal(value.source,'cache');assert.equal(value.temp,20);assert.equal(value.cacheEntry,null);
   value=await W.resolveCityWeather('北京',day,cache,'',{now:now+2000,force:true,requestJson:request(log,{rain:80,temp:10})});
-  assert.equal(value.significantChange,true);assert.equal(log.filter(x=>x.includes('geocoding')).length,1);
+  assert.equal(value.significantChange,true);assert.equal(log.filter(x=>x.includes('geocoding')).length,0);
 });
 test('同城失败保留旧天气并冷却；换城市失败不借用旧城市',async()=>{
   const old=await W.resolveCityWeather('北京',day,{},'',{now,requestJson:request([])}),cache={北京:old.cacheEntry.entry};
@@ -75,13 +89,17 @@ test('已有衣柜媒体图片重新识别发送dataURI并保留原媒体URL',as
   const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jZ1kAAAAASUVORK5CYII=',image=Media.saveImage(dataDir,png);
   const s={settings:{},roles:[]};M.migrate(s);
   s.settings.ai.sources.push({id:'isolated',name:'隔离',baseUrl:'https://example.invalid/v1',key:'ISOLATED_TEST_ONLY'});
-  s.settings.ai.models=[{id:'vision',sourceId:'isolated',model:'vision',kind:'chat',capabilities:['text','image']}];s.settings.ai.assign.chat='vision';
+  s.settings.ai.models=[{id:'vision',sourceId:'isolated',model:'vision',kind:'chat',capabilities:['text']}];s.settings.ai.assign.chat='vision';
   await assert.rejects(D.identifyImage(s,{dataUri:image,dataDir,call:()=>assert.fail('未选择图片转述时不能调用模型')}),{code:'PROVIDER_UNCONFIGURED'});
-  s.settings.ai.assign.caption='vision';
-  const before=JSON.stringify(s),draft=await D.identifyImage(s,{dataUri:image,dataDir,call:async(state,options)=>{
+  s.settings.ai.models[0].capabilities.push('image');
+  const call=async(state,options)=>{
+    assert.equal(options.modelId,state.settings.ai.assign.caption?undefined:'vision');
     assert.equal(options.messages[1].content[0].image_url.url,png);
     const message={content:JSON.stringify({description:'白色衬衫',category:'外出',seasons:['春']})};return {message,parsed:options.validateResponse(message)};
-  }});
+  };
+  assert.equal((await D.identifyImage(s,{dataUri:image,dataDir,call})).description,'白色衬衫');
+  s.settings.ai.assign.caption='vision';
+  const before=JSON.stringify(s),draft=await D.identifyImage(s,{dataUri:image,dataDir,call});
   assert.equal(draft.image,image);assert.equal(JSON.stringify(s),before);
   await assert.rejects(D.identifyImage(s,{dataUri:'/api/media/'+'b'.repeat(64)+'.png',dataDir}),{code:'VALIDATION'});
   await assert.rejects(D.identifyImage(s,{dataUri:'https://example.invalid/image.png',dataDir}),{code:'VALIDATION'});

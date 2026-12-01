@@ -1,14 +1,17 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),Sync=require('../public/state-sync.js');
+const {appFunction,linkAppDependencies}=require('./fixtures/app-source.cjs');
+const engineSource=fs.readFileSync(require.resolve('../public/engine-ui.js'),'utf8');
+const engineSync=engineSource.slice(engineSource.indexOf('  function sync('),engineSource.indexOf('  function connectionHealthy('));
 const source=fs.readFileSync(require.resolve('../public/app.js'),'utf8').replace(/\r\n/g,'\n'),scope='a'.repeat(64);
 function section(start,end){const at=source.indexOf(start),to=source.indexOf(end,at);assert.ok(at>=0&&to>at);return source.slice(at,to);}
-const pageCode=section('  function requestChatPage(','  function jumpToMessage(')+section('  function chatPageNeedsLoad(','  function showOlderChatMessages(')+section('  async function resumeStateSync(','  window.addEventListener(\'online\'');
+const pageCode=['requestChatPage','chatPageNeedsLoad','activateChatPages'].map(name=>appFunction(name,'chat-actions')).join('')+section('  async function resumeStateSync(','  window.addEventListener(\'online\'');
 const bootCode=section('      if(localUiRestored){\n','      paintConnectionMode();');
 const receiveCode=section('  function receiveState(','  // A revision gap');
 const rows=[1,2,3].map(n=>({id:'a'+n,roleId:'a',sender:n===2?'user':'assistant',type:'text',status:'sent',content:'actual message '+n,createdAt:n}));
 function fixture({confirmed=false,hold=false}={}){
   const calls=[],toasts=[];let entered,release,first=true;const started=new Promise(resolve=>entered=resolve);
-  const env={window:{PipiNetwork:{abortSync(){}},PipiPageState:{ready(){}}},document:{hidden:false},route:{name:'chat',arg:'a'},view:{dataset:{chatRole:'a'}},state:{revision:1,roles:[{id:'a'}],messages:[rows[2]]},authEpoch:0,writable:confirmed,localUiRestored:true,chatPageTask:null,chatJump:null,deferredReadings:new Map(),androidReadings:new Map(),chatHistoryWindows:new Map(),chatScrolls:new Map(),newChatMessageIds:new Set(),forceBottomRole:'',chatHistoryPageSize:120,sessionWritable:()=>env.writable,refresh(){},setState:value=>env.state=value,receiveState:value=>env.state=value,flushRender(){},toast:value=>toasts.push(value),shiftPagedWindow(){},restoreAndroidAnchor(){},restoreBrowserPage(){throw Error('Cached path must not restart browser navigation');},focusChatMessage(){},console};
+  const env={window:{PipiNetwork:{abortSync(){env.networkAborts++;}},PipiPageState:{ready(){},setFeedHealthy(){}}},networkAborts:0,document:{hidden:false},route:{name:'chat',arg:'a'},view:{dataset:{chatRole:'a'}},state:{revision:1,roles:[{id:'a'}],messages:[rows[2]]},authEpoch:0,writable:confirmed,localUiRestored:true,chatPageTask:null,chatJump:null,deferredReadings:new Map(),androidReadings:new Map(),chatHistoryWindows:new Map(),chatScrolls:new Map(),newChatMessageIds:new Set(),forceBottomRole:'',chatHistoryPageSize:120,sessionWritable:()=>env.writable,refresh(){},setState:value=>env.state=value,receiveState:value=>env.state=value,flushRender(){},toast:value=>toasts.push(value),shiftPagedWindow(){},restoreAndroidAnchor(){},restoreBrowserPage(){throw Error('Cached path must not restart browser navigation');},focusChatMessage(){},console};
   const client=Sync.create({paged:true,scope,getEpoch:()=>env.authEpoch,cache:{available:true,loadRole:async()=>({roleId:'a',rows:[],head:rows[2],loaded:false,hasMore:false,epoch:'E',revision:1}),saveCheckpoint:async()=>true},request:async(path,{signal}={})=>{
     calls.push(path);
     if(path.startsWith('/api/sync'))return {schema:1,mode:'delta',epoch:'E',revision:1,fromRevision:1,cursor:'C1',messageCount:3,changes:{upsertMessages:[],deleteMessageIds:[],replace:{}}};
@@ -17,7 +20,7 @@ function fixture({confirmed=false,hold=false}={}){
     return {schema:1,roleId:'a',epoch:'E',revision:1,messages:rows,hasMore:false};
   }});
   client.restore({schema:1,scope,paged:true,epoch:'E',cursor:'C1',revision:1,count:3,active:'a',state:env.state,pages:[{roleId:'a',rows:[],head:rows[2],loaded:false,hasMore:false,visited:0}]});if(confirmed)client.confirm(scope);
-  env.pendingRender=false;env.window.PipiStateSync={client,replaces:state=>env.window.PipiStateSync.client.replaces?.(state)===true,isCurrent:state=>env.window.PipiStateSync.client.isCurrent?.(state)===true};vm.createContext(env);vm.runInContext(receiveCode+pageCode+'\nasync function finishCachedBoot(){'+bootCode+'}',env);
+  env.pendingRender=false;env.window.PipiStateSync={client,replaces:state=>env.window.PipiStateSync.client.replaces?.(state)===true,isCurrent:state=>env.window.PipiStateSync.client.isCurrent?.(state)===true};env.P=()=>({getState:()=>env.state,receiveState:next=>env.receiveState(next),api:()=>client.refresh(env.state.revision)});linkAppDependencies(vm.createContext(env));vm.runInContext("let feedWanted=true,feedGeneration=0,syncRun=null;const ui={};function watchPending(){}function connectionHealthy(){return true;}"+engineSync+"window.PipiEngine={syncState:sync};"+receiveCode+pageCode+'\nasync function finishCachedBoot(){'+bootCode+'}',env);
   return {env,client,calls,toasts,started,release:()=>release?.()};
 }
 
@@ -29,7 +32,7 @@ test('notification opens cached heads before online confirmation, then loads eve
 
 test('foreground resume interrupts an old enter and automatically replaces it with a complete fresh page',async()=>{
   const f=fixture({confirmed:true,hold:true}),old=f.env.requestChatPage('enter','a');await f.started;
-  await f.env.resumeStateSync();await old;f.release();
+  await f.env.resumeStateSync({fresh:true});await old;f.release();assert.equal(f.env.networkAborts,1);
   assert.equal(f.calls.filter(path=>path.startsWith('/api/messages')).length,2);assert.equal(f.client.paging.info('a').loaded,true);assert.equal(f.env.chatPageTask,null);assert.deepEqual(f.env.state.messages.map(row=>row.id),['a1','a2','a3']);assert.deepEqual(f.toasts,[]);
 });
 

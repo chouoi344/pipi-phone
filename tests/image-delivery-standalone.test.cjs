@@ -85,7 +85,7 @@ const screenshotAnswer='胆子越来越大了，刚才还在喊绝交，一转�
 const screenshotNew='胆子越来越大了。\n要求提得挺顺口。\n看够了没有，小流氓？\n刚才原谅我的利息，现在可全被你讨回去了。';
 for(const segments of [true,false])test('screenshot exact waiting sentences and photo marker do not repeat after real image delivery, split='+segments,async t=>{
   const f=await fixture(t,{waitingText:screenshotWaiting,answer:screenshotAnswer,withPat:true,segments});
-  assert.deepEqual(f.replies,[...(segments?screenshotNew.split('\n'):[screenshotNew]),screenshotWaiting,'image']);
+  assert.deepEqual(f.replies,[...(segments?screenshotNew.split('\n'):[screenshotNew]),...(segments?['刚才还在喊绝交，一转头就理直气壮点上菜了？','等着。']:[screenshotWaiting]),'image']);
   assert.equal(f.requests.filter(r=>r.url.endsWith('/chat/completions')).length,1);assert.equal(f.requests.filter(r=>r.url.endsWith('/images/generations')).length,1);
 });
 test('exact waiting sentences quoted or explicitly discussed during a photo turn remain ordinary dialogue',async t=>{

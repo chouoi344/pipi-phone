@@ -4,14 +4,26 @@
   <!-- pipi:bundle -->
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-  <script src="/local-cache.js?v=1"></script>
   <meta name="theme-color" content="#ededed">
   <meta name="color-scheme" content="light">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="屁屁机">
+  <script data-pipi-skin>
+    try { document.documentElement.dataset.skin = localStorage.getItem('pipi.appearance.skin') === 'waterdrop' ? 'waterdrop' : 'classic'; }
+    catch (error) { if (error.name !== 'SecurityError') throw error; }
+    document.documentElement.style.backgroundColor = document.documentElement.dataset.skin === 'waterdrop' ? '#f2f4f7' : '#ededed';
+    document.querySelector('meta[name="theme-color"]').content = document.documentElement.style.backgroundColor;
+  </script>
+  <script src="/local-cache.js?v=1"></script>
   <title>屁屁机</title>
   <link rel="prefetch" href="/vendor/fake-world/masks/address-book-filled.svg?v=0.13.13" as="image" type="image/svg+xml" crossorigin>
   <link rel="prefetch" href="/vendor/fake-world/masks/discover-filled.svg?v=0.13.13" as="image" type="image/svg+xml" crossorigin>
   <link rel="preload" href="/vendor/fake-world/masks/people-filled.svg?v=0.13.13" as="image" type="image/svg+xml" crossorigin>
-  <link rel="icon" href="/vendor/fake-world/masks/wechat.svg?v=0.12.0" type="image/svg+xml">
+  <link rel="icon" href="/icons/pipi.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" sizes="180x180">
+  <link rel="stylesheet" href="/tokens.css">
   <link rel="stylesheet" href="/vendor/weui.min.css?v=0.12.0">
   <link rel="stylesheet" href="/styles.css?v=0.13.30">
   <link rel="stylesheet" href="/features.css?v=0.13.14">
@@ -50,15 +62,23 @@
   <link rel="stylesheet" href="/storage-ui.css?v=0.13.0-storage">
   <link rel="stylesheet" href="/android-page.css?v=1">
   <link rel="stylesheet" href="/first-use-notice.css?v=1">
-  <link rel="stylesheet" href="/ui-polish.css?v=0.13.30">
   <link rel="stylesheet" href="/interaction-compat.css?v=1">
-  <link rel="stylesheet" id="legacy-layout" data-href="/webview83.css?v=13">
+  <link rel="stylesheet" href="/picker-sheet.css?v=1">
+  <link rel="stylesheet" href="/chat-details.css?v=1">
   <script src="/browser-compat.js?v=webview83-1"></script>
   <script src="/skins.js?v=glass-1"></script>
 </head>
-<body class="wechat-classic">
+<body>
   <main class="phone-shell" aria-label="私人小手机">
-    <div id="view" class="view" aria-live="polite"><div class="boot-screen"><div class="boot-logo" aria-hidden="true"><svg viewBox="0 0 29 28" width="28" height="28" fill="currentColor"><path fill-rule="evenodd" clip-rule="evenodd" d="M14.875 23.3333C21.3184 23.3333 26.5417 18.8935 26.5417 13.4167C26.5417 7.93984 21.3184 3.5 14.875 3.5C8.43172 3.5 3.20837 7.93984 3.20837 13.4167C3.20837 16.3758 4.73321 19.0322 7.15142 20.8492L6.79898 23.8812C6.76178 24.2012 6.99104 24.4908 7.31105 24.528C7.42049 24.5407 7.53129 24.5222 7.63063 24.4746L11.1107 22.8058C12.2917 23.1478 13.5579 23.3333 14.875 23.3333Z"/></svg></div><p class="boot-caption">正在载入</p></div></div>
+    <div id="view" class="view" aria-live="polite">
+      <div class="boot-screen" role="status" aria-label="正在载入">
+        <div class="pipi-skeleton pipi-skeleton-conversation" aria-hidden="true"></div>
+        <div class="pipi-skeleton pipi-skeleton-conversation" aria-hidden="true"></div>
+        <div class="pipi-skeleton pipi-skeleton-conversation" aria-hidden="true"></div>
+        <div class="pipi-skeleton pipi-skeleton-conversation" aria-hidden="true"></div>
+        <div class="pipi-skeleton pipi-skeleton-conversation" aria-hidden="true"></div>
+      </div>
+    </div>
     <div id="overlay" class="overlay-root"></div>
     <div id="toast" class="toast" role="status"></div>
   </main>
@@ -79,25 +99,29 @@
   <script defer src="/life-basic.js?v=mobile-media-1"></script>
   <script defer src="/wardrobe-import.js?v=mobile-media-1"></script>
   <script defer src="/life-ui.js?v=mobile-media-1"></script>
-  <script defer src="/classic-social.js?v=waterdrop-4"></script>
-  <script defer src="/waterdrop-shell.js?v=0.13.2"></script>
-  <script defer src="/classic-settings.js?v=webview83-3"></script>
-  <script defer src="/classic-chat.js?v=classic-4"></script>
   <script defer src="/classic-entries.js?v=classic-1"></script>
   <script defer src="/waterdrop-chat.js?v=0.14.0"></script>
   <script defer src="/updates.js?v=3"></script>
-  <script defer src="/storage-ui.js?v=0.13.2"></script>
   <script defer src="/account-ui.js?v=0.13.2"></script>
   <script defer src="/message-limit.js?v=0.14.0"></script>
+  <script defer src="/core/native-bridge.js?v=1"></script>
+  <script defer src="/storage-ui.js?v=0.13.2"></script>
+  <script defer src="/core/view-stack.js?v=1"></script>
+  <script defer src="/core/overlay-stack.js?v=1"></script>
   <script defer src="/android-page.js?v=0.14.0"></script>
   <script defer src="/client-protocol.js?v=1"></script>
   <script defer src="/first-use-notice.js?v=webview83-1"></script>
-  <script defer src="/ui-motion.js?v=0.14.0"></script>
   <script defer src="/network-request.js?v=send-2"></script>
+  <script defer src="/connection-state.js"></script>
   <script defer src="/message-pages.js?v=1"></script>
   <script defer src="/history-search.js?v=1"></script>
   <script defer src="/device-cache.js"></script>
   <script defer src="/state-sync.js?v=0.14.0"></script>
+  <script defer src="/picker-sheet.js?v=1"></script>
+  <script defer src="/app/media-upload.js"></script>
+  <script defer src="/app/voice-session.js"></script>
+  <script defer src="/app/settings-pages.js"></script>
+  <script defer src="/app/chat-actions.js"></script>
   <script defer src="/app.js?v=0.14.0"></script>
 </body>
 </html>

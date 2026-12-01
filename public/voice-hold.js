@@ -5,6 +5,7 @@
   const barHeights = [3, 4, 7, 11, 5, 15, 10, 6, 18, 12, 5, 9, 4, 3, 2];
 
   function haptic() {
+    if(window.PipiNativeHost?.haptic('selection'))return;
     if(typeof globalThis.navigator?.vibrate!=='function')return;
     try{navigator.vibrate(12);}catch(error){if(!['NotAllowedError','SecurityError','NotSupportedError'].includes(error.name))throw error;}
   }
@@ -15,10 +16,10 @@
     surface.dataset.mode = 'voice';
     surface.innerHTML = `
       <div class="vg-stage">
-        <div class="vg-bubble" aria-hidden="true"><div class="vg-wave"></div></div>
+        <div class="vg-bubble" aria-hidden="true"><span class="vg-time">00:00</span><div class="vg-wave"></div></div>
         <div class="vg-targets" aria-hidden="true">
           <div class="vg-target" data-mode="cancel"><span>取消</span><i class="vg-cancel-icon"></i></div>
-          <div class="vg-target" data-mode="text"><span>转文字 发送</span><i>文</i></div>
+          <div class="vg-target" data-mode="text"><span>转文字</span><i>文</i></div>
         </div>
         <div class="vg-send-area">
           <span class="vg-release-hint" role="status" aria-live="polite">松开 发送</span>
@@ -71,6 +72,7 @@
       if (active !== session) return;
       active = null;
       clearTimeout(session.permissionHint);
+      clearInterval(session.clock);
       cancelAnimationFrame(session.frame);
       session.surface.remove();
       session.events.abort();
@@ -137,13 +139,17 @@
         const recorder = await begin({
           signal: session.abort.signal,
           dismiss: () => dismiss(session),
-          capped: () => { if (active === session) session.hint.textContent = '已录满 60 秒，松手选择发送'; }
+          capped: () => { if (active === session) { session.capped=true;session.hint.textContent = '已录满 60 秒，松手选择发送';session.paintTime?.();clearInterval(session.clock); } }
         });
         if (active !== session) return;
         if (!recorder) { cancel(); return; }
         clearTimeout(session.permissionHint);
         session.hint.textContent = labels[session.mode];
         session.recorder = recorder;
+        const timer=surface.querySelector('.vg-time'),target=surface.querySelector('[data-mode="text"]');session.startedAt=Date.now();
+        if(recorder.canTranscribe===false)target.classList.add('vg-unavailable');
+        session.paintTime=()=>{const seconds=Math.floor(Math.min(60000,session.capped?60000:recorder.elapsed?recorder.elapsed():Date.now()-session.startedAt)/1000);timer.textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');timer.classList.toggle('is-ending',seconds>=50);};
+        session.paintTime();session.clock=setInterval(session.paintTime,250);
         haptic();
         if (recorder.level) {
           const wave = surface.querySelector('.vg-wave');

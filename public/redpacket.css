@@ -3,13 +3,15 @@
 .redpacket-header-more{position:absolute;right:16px;top:0;display:grid;place-items:center;width:24px;height:44px;pointer-events:none}
 .redpacket-header-more .icon{width:18px;height:18px;color:var(--icon-primary)}
 #overlay .wallet-pay-page.is-redpacket{position:relative;padding:12px 16px 0;overflow:hidden}
-#overlay .is-redpacket .redpacket-form{gap:12px;flex:none}
+#overlay .is-redpacket .redpacket-form{flex:none}
+#overlay .is-redpacket .redpacket-form>:not([hidden])~:not([hidden]){margin-top:12px}
 #overlay .is-redpacket .redpacket-amount-row{height:auto;min-height:56px;padding:12px 16px;cursor:text}
 #overlay .is-redpacket .redpacket-amount-row>span{font-size:17px}
 #overlay .is-redpacket .redpacket-amount-row b{color:inherit;font-size:17px}
 #overlay .is-redpacket .pay-amount.is-empty{color:#bfbfbf}
-#overlay .is-redpacket .pay-caret{background:var(--green);margin-left:0}
-#overlay .is-redpacket .redpacket-blessing{position:relative;min-height:64px;padding:14px 16px;gap:12px;flex-wrap:wrap}
+#overlay .is-redpacket .pay-caret{background:var(--green);margin-left:2px}
+#overlay .is-redpacket .redpacket-blessing{position:relative;min-height:64px;padding:14px 16px;flex-wrap:wrap}
+#overlay .is-redpacket .redpacket-blessing>:not([hidden])~:not([hidden]):not(.redpacket-selected-sticker){margin-left:12px}
 #overlay .is-redpacket .redpacket-blessing>input{font-size:17px;--editable-font-size:17px;caret-color:var(--green)}
 #overlay .is-redpacket #redpacket-emoji{position:relative;flex:0 0 26px;width:26px;height:28px;color:var(--icon-secondary)}
 #redpacket-emoji>.fw-feature-icon{width:22px;height:22px}
@@ -17,7 +19,7 @@
 #overlay .is-redpacket .redpacket-cover-row{height:auto;min-height:64px;padding:14px 16px;font-size:17px}
 #overlay .is-redpacket .redpacket-cover-row>.icon{width:24px;height:24px;color:var(--icon-muted)}
 #overlay .is-redpacket .redpacket-total{margin:78px 0 0;flex:none}
-#overlay .keypad-open .is-redpacket:has(.redpacket-selected-sticker:not([hidden])) .redpacket-total{margin-top:16px}
+#overlay .keypad-open .is-redpacket.has-selected-sticker .redpacket-total{margin-top:16px}
 #overlay .is-redpacket .redpacket-total>span{font-size:34px;font-weight:600}
 #overlay .is-redpacket .redpacket-total>strong{font-size:50px;font-weight:600;line-height:1.25}
 #overlay .is-redpacket>.wallet-pay-confirm{width:184px;min-height:47px;margin:24px auto;background:#ef6b4c;color:#fff;font-size:18px;font-weight:600;flex:none}
@@ -25,21 +27,25 @@
 #overlay .is-redpacket .pay-key-action{background:#ef6b4c}
 #overlay .is-redpacket .pay-key-action:active{background:#df5b3e}
 #overlay .is-redpacket .pay-keypad{flex:none;margin:auto -16px 0}
-.redpacket-selected-sticker{position:relative;flex:0 0 100%;padding:4px 0 0}
-.redpacket-selected-sticker[hidden],.redpacket-sticker-panel[hidden]{display:none}
+.redpacket-selected-sticker{position:relative;flex:0 0 100%;padding:4px 0 0;margin-left:0}
+#overlay .is-redpacket .redpacket-blessing>.redpacket-selected-sticker{margin-left:0}
+.redpacket-selected-sticker[hidden],
+.redpacket-sticker-panel[hidden]{display:none}
 .redpacket-selected-sticker>img{width:64px;height:64px;object-fit:contain}
 .redpacket-selected-sticker>button{position:absolute;left:52px;top:0;width:22px;height:22px;border-radius:50%;background:#eee;color:#777;font-size:18px;padding:0}
 .redpacket-sticker-panel{position:absolute;z-index:2;left:0;right:0;bottom:0;height:min(386px,65%);display:flex;flex-direction:column;background:#ededed}
-.redpacket-sticker-tabs{display:flex;gap:8px;align-items:center;flex:none;height:60px;padding:8px 12px;background:#f7f7f7;border-bottom:.5px solid #ddd}
+.redpacket-sticker-tabs{display:flex;align-items:center;flex:none;height:60px;padding:8px 12px;background:#f7f7f7;border-bottom:.5px solid #ddd}
+.redpacket-sticker-tabs>:not([hidden])~:not([hidden]):not([data-packet-collapse]){margin-left:8px}
 .redpacket-sticker-tabs>button{display:grid;place-items:center;width:44px;height:44px;padding:10px;border-radius:9px;background:none;color:#191919}
 .redpacket-sticker-tabs>button[aria-selected=true]{background:#fff}
-.redpacket-sticker-tabs>button .icon,.redpacket-sticker-tabs>button>img{width:24px;height:24px;object-fit:contain}
+.redpacket-sticker-tabs>button .icon,
+.redpacket-sticker-tabs>button>img{width:24px;height:24px;object-fit:contain}
 .redpacket-sticker-tabs>[data-packet-collapse]{margin-left:auto;border-radius:50%;background:#eee;width:26px;height:26px;padding:5px}
 .redpacket-sticker-tabs>[data-packet-collapse] .icon{width:24px;height:24px;transform:rotate(90deg)}
 .redpacket-sticker-content{flex:1;min-height:0;overflow-y:auto;padding:12px 16px 20px;overscroll-behavior:contain}
 .redpacket-panel-handle{width:44px;height:4px;border-radius:3px;background:#d4d4d4;margin:0 auto 12px}
 .redpacket-sticker-content>h3{font-size:15px;color:#777;font-weight:400;margin:0 0 16px}
-.redpacket-sticker-content .sticker-grid{gap:20px 22px}
+.redpacket-sticker-content .sticker-grid{grid-gap:20px 22px}
 .redpacket-sticker-content .sticker-grid>button{background:none;border-radius:0}
 .redpacket-sticker-content .sticker-grid>.add-sticker{border:1px dashed #444;border-radius:8px;color:#191919}
 .redpacket-sticker-content .add-sticker .icon{width:36px;height:36px}
@@ -47,8 +53,14 @@
 .redpacket-sticker-content .emoji-grid>button{display:grid;place-items:center;padding:9px;background:none}
 .redpacket-card-sticker{width:46px;height:46px;object-fit:contain;flex:none}
 .redpacket-detail-sticker{display:block;width:72px;height:72px;object-fit:contain;margin:12px auto}
-@media(max-height:700px){#overlay .is-redpacket .redpacket-total{margin-top:20px}#overlay .is-redpacket>.wallet-pay-confirm{margin-top:12px;margin-bottom:16px}#overlay .is-redpacket .pay-keypad{grid-template-rows:repeat(4,42px)}#overlay .keypad-open .is-redpacket .redpacket-form{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none}#overlay .keypad-open .is-redpacket .redpacket-form>*{flex-shrink:0}#overlay .keypad-open .is-redpacket .redpacket-total{margin-top:12px}}
-
+@media(max-height:700px){
+#overlay .is-redpacket .redpacket-total{margin-top:20px}
+#overlay .is-redpacket>.wallet-pay-confirm{margin-top:12px;margin-bottom:16px}
+#overlay .is-redpacket .pay-keypad{grid-template-rows:repeat(4,42px)}
+#overlay .keypad-open .is-redpacket .redpacket-form{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none}
+#overlay .keypad-open .is-redpacket .redpacket-form>*{flex-shrink:0}
+#overlay .keypad-open .is-redpacket .redpacket-total{margin-top:12px}
+}
 .redpacket-sticker-content .add-sticker>span{font-size:42px;line-height:1;font-weight:300}
 html[data-skin="waterdrop"] #overlay .is-redpacket .redpacket-amount-row,
 html[data-skin="waterdrop"] #overlay .is-redpacket .redpacket-blessing,

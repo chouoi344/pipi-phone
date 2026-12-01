@@ -6,7 +6,9 @@ const avatar='/api/media/'+'a'.repeat(64)+'.png';
 function initial(){const state=S.initial();S.apply(state,'role.save',{name:'仅解锁后显示的好友',avatar,outreachEnabled:false,momentsAutoEnabled:false});for(const id of Object.keys(state.settings.modules))state.settings.modules[id].enabled=false;return state;}
 function incoming(state,id,at,extra={}){state.roles[0].unread++;state.messages.push({id,roleId:state.roles[0].id,sender:'assistant',status:'sent',type:'text',content:'[轻笑]自然消息。\n[耳语]明天见。',createdAt:at,...extra});}
 async function fixture(t){
-  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-stage4-push-')),app=createApp({dataDir:dir,host:'127.0.0.1',port:0,initialState:initial,providerUrlAllowlist:[],fcm:{credentialFile:''},mediaTimers:false});await app.listen();
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-stage4-push-')),app=createApp({dataDir:dir,host:'127.0.0.1',port:0,initialState:()=>{
+    const state=initial();state.settings.modules.outreach={...state.settings.modules.outreach,quietHoursEnabled:false};return state;
+  },providerUrlAllowlist:[],fcm:{credentialFile:''},mediaTimers:false});await app.listen();
   t.after(async()=>{await app.close();fs.rmSync(dir,{recursive:true,force:true});});
   const base='http://127.0.0.1:'+app.server.address().port,setup=await fetch(base+'/api/setup',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({password:'Stage4-isolated-push-only!'} )});assert.equal(setup.status,200);const cookie=setup.headers.get('set-cookie').split(';')[0];return {app,base,cookie,get:route=>fetch(base+route,{headers:{Cookie:cookie}})};
 }

@@ -3,14 +3,45 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const source=fs.readFileSync(path.join(__dirname,'../public/storage-ui.js'),'utf8'),turn=()=>new Promise(resolve=>setImmediate(resolve));
 const report=(retention='forever',usage=null)=>({retention,usage,calculating:usage===null,lastCleanup:null,lastEarlyCleanup:null,migration:{status:'complete'}});
-function fixture(api){
- const events={},calls=[],toasts=[],received=[],modals=[];let route='storage',choice,closed=0;
+function fixture(api,{nativeHost}={}){
+ const events={},calls=[],toasts=[],received=[],modals=[],confirms=[];let route='storage',choice,closed=0;
  const buttons=new Map(['choose','save','retry'].map(name=>['[data-storage-'+name+']',{addEventListener:(event,fn)=>{events[name]=fn;},focus(){}}]));
- const P={api:async(url,body)=>{calls.push({url,body});return api(url,body);},refresh(){},esc:value=>String(value).replace(/[<&]/g,char=>char==='<'?'&lt;':'&amp;'),icons:{chevron:'>'},receiveState:state=>received.push(state),toast:value=>toasts.push(value),closeModal:()=>closed++,openModal:(...args)=>modals.push(args)};
+ for(const name of ['clear','retry'])buttons.set('[data-native-cache-'+name+']',{addEventListener:(type,callback)=>{events['native-'+name]=callback;}});
+ const P={api:async(url,body)=>{calls.push({url,body});return api(url,body);},refresh(){},esc:value=>String(value).replace(/[<&]/g,char=>char==='<'?'&lt;':'&amp;'),icons:{chevron:'>'},receiveState:state=>received.push(state),toast:value=>toasts.push(value),closeModal:()=>closed++,openModal:(...args)=>modals.push(args),confirmDialog:(...args)=>confirms.push(args)};
  const document={querySelector:selector=>selector==='#view'?{dataset:{route}}:selector==='#overlay > .page-editor'?{classList:{add(){}}}:buttons.get(selector)};
- const scope=vm.createContext({window:{Pipi:P,PipiModels:{singleChoiceSheet:(...args)=>{choice=args;}}},document,requestAnimationFrame:fn=>fn(),setTimeout:()=>1,clearTimeout(){},Map,Number,Math,Date});vm.runInContext(source,scope);
- return {ui:scope.window.PipiStorage,calls,toasts,received,modals,events,route:value=>route=value,closed:()=>closed,async load(){scope.window.PipiStorage.enter();await turn();scope.window.PipiStorage.bind();},choose(value){events.choose();choice[3](String(value),{isConnected:true});},save:()=>events.save()};
+ const scope=vm.createContext({window:{Pipi:P,PipiNativeHost:nativeHost,PipiModels:{singleChoiceSheet:(...args)=>{choice=args;}}},document,requestAnimationFrame:fn=>fn(),setTimeout:()=>1,clearTimeout(){},Map,Number,Math,Date});vm.runInContext(source,scope);
+ return {ui:scope.window.PipiStorage,calls,toasts,received,modals,confirms,events,route:value=>route=value,closed:()=>closed,async load(){scope.window.PipiStorage.enter();await turn();scope.window.PipiStorage.bind();},choose(value){events.choose();choice[3](String(value),{isConnected:true});},save:()=>events.save()};
 }
+
+test('native cache controls appear only after capability negotiation and actual usage arrives',async()=>{
+ const listeners={};let requested=0,cleared=0;
+ const nativeHost={platform:'android',capabilities:{mediaCompress:false},on:(event,callback)=>{listeners[event]=callback;},requestMediaCache:()=>{requested++;return true;},clearMediaCache:()=>{cleared++;return true;}};
+ const f=fixture(async()=>report(),{nativeHost});await f.load();assert.doesNotMatch(f.ui.render(),/这台手机的缓存/);assert.equal(requested,0);
+ nativeHost.capabilities.mediaCompress=true;listeners.capabilities();assert.equal(requested,1);assert.match(f.ui.render(),/正在读取本机缓存/);
+ listeners['media-cache']({bytes:1024*1024,limit:500*1024*1024});assert.match(f.ui.render(),/1 MB/);assert.match(f.ui.render(),/500 MB/);
+ f.events['native-clear']();assert.equal(cleared,0);assert.equal(f.confirms.length,1);f.confirms[0][2]();assert.equal(cleared,1);assert.match(f.ui.render(),/正在清理/);
+ listeners['media-cache']({bytes:0,limit:500*1024*1024});assert.match(f.ui.render(),/data-native-cache-clear disabled/);assert.doesNotMatch(f.ui.render(),/正在清理/);
+ nativeHost.capabilities.mediaCompress=false;listeners.capabilities();assert.doesNotMatch(f.ui.render(),/这台手机的缓存/);
+});
+
+test('a web host cannot expose or clear an Android private cache',async()=>{
+ let requests=0;const f=fixture(async()=>report(),{nativeHost:{platform:'web',capabilities:{mediaCompress:true},on(){},requestMediaCache(){requests++;},clearMediaCache(){requests++;}}});await f.load();assert.doesNotMatch(f.ui.render(),/这台手机的缓存/);assert.equal(requests,0);
+});
+
+test('native cache above its automatic limit keeps actual usage visible and cleanup available',async()=>{
+ const listeners={};let cleared=0;
+ const nativeHost={platform:'android',capabilities:{mediaCompress:true},on:(event,callback)=>{listeners[event]=callback;},requestMediaCache:()=>true,clearMediaCache:()=>{cleared++;return true;}};
+ const f=fixture(async()=>report(),{nativeHost});await f.load();
+ const limit=1024;listeners['media-cache']({bytes:limit+1024,limit});
+ const html=f.ui.render();assert.match(html,/图片和语音<\/span><strong>2 KB/);assert.match(html,/自动清理上限<\/span><strong>1 KB/);assert.doesNotMatch(html,/本机缓存大小读取失败|data-native-cache-clear disabled/);
+ f.events['native-clear']();assert.equal(f.confirms.length,1);f.confirms[0][2]();assert.equal(cleared,1);assert.match(f.ui.render(),/正在清理/);
+});
+
+test('native cache failures remain visible and never claim a successful clear',async()=>{
+ const listeners={},nativeHost={platform:'android',capabilities:{mediaCompress:true},on:(type,callback)=>{listeners[type]=callback;},requestMediaCache:()=>true,clearMediaCache:()=>false};
+ const f=fixture(async()=>report(),{nativeHost});await f.load();listeners['media-cache']({bytes:1024,limit:500*1024*1024});f.events['native-clear']();f.confirms[0][2]();assert.match(f.ui.render(),/暂时无法清理本机缓存/);assert.match(f.ui.render(),/1 KB/);
+ listeners['media-cache']({bytes:-1,limit:500*1024*1024});assert.match(f.ui.render(),/本机缓存大小读取失败/);
+});
 test('storage shows pending statistics without inventing zero usage',async()=>{const f=fixture(async()=>report());await f.load();assert.match(f.ui.render(),/正在计算空间大小/);assert.doesNotMatch(f.ui.render(),/>0 MB</);});
 test('storage chooser edits only its draft and apply uses the preview token',async()=>{const f=fixture(async(url,body)=>!body?report():body.preview?{requiresConfirmation:false,confirmationToken:'preview-token'}:{storage:report(30,{mediaBytes:1024,textBytes:2048,diskFreeBytes:4096,diskTotalBytes:8192}),state:{revision:2}});await f.load();f.choose(30);assert.equal(f.calls.length,1);assert.match(f.ui.render(),/30 天/);await f.save();assert.deepEqual(JSON.parse(JSON.stringify(f.calls.slice(1))),[{url:'/api/storage/retention',body:{retention:30,preview:true}},{url:'/api/storage/retention',body:{retention:30,confirmationToken:'preview-token'}}]);assert.equal(f.received[0].revision,2);assert.deepEqual(f.toasts,['保存时长已更新']);assert.match(f.ui.render(),/1 KB/);});
 test('storage failed save keeps its selected duration and exposes the error',async()=>{const f=fixture(async(url,body)=>{if(body)throw new Error('隔离保存失败');return report();});await f.load();f.choose(7);await f.save();assert.match(f.ui.render(),/7 天/);assert.match(f.ui.render(),/隔离保存失败/);assert.equal(f.toasts.length,0);assert.equal(f.modals.length,0);});

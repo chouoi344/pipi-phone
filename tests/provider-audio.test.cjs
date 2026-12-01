@@ -51,6 +51,7 @@ test('stored codec parameters and M4A keep their original data and obey each pro
   assert.equal(f.seen.at(-1).body.messages[0].content[0].input_audio.data,src);
 });
 test('recognition failures identify each purpose, model and upstream HTTP status without leaking the upstream body',async t=>{
+  t.mock.method(require('node:timers/promises'),'setTimeout',async()=>{});
   const f=await fixture(t,(_entry,res)=>{res.writeHead(503);res.end(JSON.stringify({error:{message:'private-transcript '+src+' ISOLATED'}}));});
   const source={id:'custom',name:'自接服务',baseUrl:f.c.baseUrl,key:f.c.key,template:'compatible'};
   const models=['voice-1','dictation-1'].map(model=>({id:model,model,kind:'stt',sourceId:'custom',protocol:'audio-chat',extraBody:{}}));
@@ -58,18 +59,18 @@ test('recognition failures identify each purpose, model and upstream HTTP status
   for(const [run,id,step,purpose] of [[P.transcribe,'dictation-1','录音转文字','stt'],[P.understandVoice,'voice-1','语音条理解','voiceUnderstanding']]){
     await assert.rejects(run(state,src,{onUsage:row=>logs.push(row)}),error=>{
       assert.equal(error.code,'PROVIDER_ERROR');assert.equal(error.status,502);assert.equal(error.upstreamStatus,503);
-      assert.equal(error.message,step+'失败，模型「'+id+'」的服务商返回 HTTP 503。');
-      assert.equal(error.rawBody,undefined);return true;
+      assert.equal(error.message,step+'失败：模型服务暂时故障，请稍后重试（HTTP 503）');
+      assert.match(error.rawBody,/private-transcript/);assert.equal(Object.keys(error).includes('rawBody'),false);return true;
     });
-    const row=logs.at(-1);assert.equal(row.success,false);assert.equal(row.model,id);assert.equal(row.purpose,purpose);assert.equal(row.error,'模型服务请求失败（HTTP 503）');
+    const row=logs.at(-1);assert.equal(row.success,false);assert.equal(row.model,id);assert.equal(row.purpose,purpose);assert.equal(row.error,'模型服务暂时故障，请稍后重试（HTTP 503）');
     assert.doesNotMatch(JSON.stringify(row),/private-transcript|ISOLATED|base64/);
   }
-  assert.equal(f.seen.length,2);
+  assert.equal(f.seen.length,6);assert.equal(logs.length,6);
 });
 test('Omni SSE collects visible content and final usage, keeps transcription plain',async t=>{
   const f=await fixture(t,(_,res)=>{res.setHeader('content-type','text/event-stream');res.write('data: '+JSON.stringify({choices:[{delta:{reasoning_content:'隐藏推理',content:'原'}}]})+'\n\n');res.end('data: '+JSON.stringify({choices:[{delta:{content:'话'}}]})+'\r\n\r\ndata: '+JSON.stringify({choices:[],usage:{prompt_tokens:12,completion_tokens:2,total_tokens:14}})+'\n\ndata: [DONE]\n\n');});
   const c={...f.c,model:'qwen3.8-omni-flash'},responses=[];
-  assert.equal(await A.transcribe(c,src,{send:async(...args)=>{const data=await P.request(...args);responses.push(data);return data;}}),'原话');assert.equal(f.seen[0].body.stream,true);assert.equal(f.seen[0].body.messages[0].content[1].input_audio.format,'wav');assert.equal(responses[0].usage.total_tokens,14);assert.equal(JSON.stringify(responses).includes('隐藏推理'),false);
+  assert.equal(await A.transcribe(c,src,{send:async(...args)=>{const data=await P.request(...args);responses.push(data);return data;}}),'原话');assert.equal(f.seen[0].body.stream,true);assert.equal(f.seen[0].body.modalities,undefined);assert.equal(f.seen[0].body.messages[0].content[1].input_audio.format,'wav');assert.equal(responses[0].usage.total_tokens,14);assert.equal(JSON.stringify(responses).includes('隐藏推理'),false);
 });
 test('voice understanding reads audio and validates independent emotions',async t=>{
   const value={text:'好吧',contentEmotion:'接受',voiceEmotion:'委屈'};

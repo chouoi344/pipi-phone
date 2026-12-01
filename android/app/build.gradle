@@ -4,8 +4,8 @@ def phoneRoot = rootProject.projectDir.parentFile
 def packagedWeb = new File(projectDir, 'src/main/assets')
 def packagedInfo = layout.buildDirectory.dir('generated/phoneInfo')
 def pipiFcm = providers.gradleProperty('pipiFcm').orElse('false').get().toBoolean()
-def pipiAndroidVersionName = providers.gradleProperty('pipiAndroidVersionName').orElse('0.1.22').get()
-def pipiAndroidVersionCode = providers.gradleProperty('pipiAndroidVersionCode').orElse('24').get().toInteger()
+def pipiAndroidVersionName = providers.gradleProperty('pipiAndroidVersionName').orElse('0.1.23').get()
+def pipiAndroidVersionCode = providers.gradleProperty('pipiAndroidVersionCode').orElse('25').get().toInteger()
 if (!(pipiAndroidVersionName ==~ /[0-9]+(\.[0-9]+){1,3}/) || pipiAndroidVersionCode <= 0) {
     throw new GradleException('Android version must use a numeric versionName and positive versionCode')
 }
@@ -59,7 +59,8 @@ if (pipiFcm) apply from: 'fcm.gradle'
 
 def webAssets = tasks.register('syncPhoneWeb', Exec) {
     inputs.dir new File(phoneRoot, 'public')
-    inputs.files new File(phoneRoot, 'lib/android-assets.cjs'), new File(phoneRoot, 'scripts/build-assets.cjs'), new File(phoneRoot, 'scripts/build-webview83-css.cjs')
+    inputs.dir new File(phoneRoot, 'src/web')
+    inputs.files new File(phoneRoot, 'lib/android-assets.cjs'), new File(phoneRoot, 'scripts/build-assets.cjs'), new File(phoneRoot, 'package-lock.json')
     inputs.property 'unbundled', providers.environmentVariable('PIPI_DEV_UNBUNDLED').orElse('0')
     outputs.dir new File(packagedWeb, 'phone')
     commandLine 'node', new File(phoneRoot, 'scripts/build-assets.cjs'), '--out', new File(packagedWeb, 'phone')

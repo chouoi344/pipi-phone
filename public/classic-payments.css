@@ -1,334 +1,329 @@
-/* Classic payment surfaces. The transfer card follows the accepted v3 crystal
- * sample; real transaction states and all existing payment actions are retained. */
-body.wechat-classic {
-  --classic-pay-ink: #49332c;
-  --classic-pay-muted: #8b766c;
-  --classic-pay-peach: linear-gradient(145deg,rgba(255,196,168,.46),rgba(255,150,128,.28));
-  --classic-pay-coral: #ba5c4c;
-  --classic-pay-gold: #8b6133;
-  --classic-pay-rim: 1px solid rgba(255,255,255,.8);
-  --classic-pay-shadow: inset 0 1.5px 2px rgba(255,255,255,.92),inset 0 -2px 5px rgba(255,230,220,.65),0 8px 20px rgba(120,50,40,.1);
-}
+/* Classic WeChat payment surfaces (default) + Waterdrop crystal payment surfaces.
+ * Real transaction states and all existing payment actions are retained. */
 
-/* Both sides use the same peach crystal. The original direction, note, sticker
- * and transaction status remain readable inside it. */
-body.wechat-classic :is(#view,.navigation-snapshot)[data-route="chat"] .chat-messages .payment-card.message-transfer {
-  position:relative;display:block;width:214px;max-width:100%;min-width:0;height:auto;
-  padding:12px 15px!important;overflow:hidden;border:var(--classic-pay-rim)!important;
-  border-radius:22px;background:var(--classic-payment-card-bg,var(--classic-pay-peach))!important;
-  -webkit-backdrop-filter:blur(8px) saturate(150%);backdrop-filter:blur(8px) saturate(150%);
-  box-shadow:var(--classic-payment-card-shadow,var(--classic-pay-shadow));color:#2b1916;text-shadow:none;
-}
-body.wechat-classic :is(#view,.navigation-snapshot)[data-route="chat"] .payment-card.message-transfer::before { display:none; }
-body.wechat-classic :is(#view,.navigation-snapshot)[data-route="chat"] .chat-messages[style*="background-image"] .payment-card.message-transfer {
-  background-color:rgba(255,250,242,.7)!important;
-}
-body.wechat-classic :is(#view,.navigation-snapshot)[data-route="chat"] .payment-card .payment-main {
-  display:flex;align-items:center;gap:10px;height:auto;min-height:36px;padding:0;
-}
-body.wechat-classic :is(#view,.navigation-snapshot)[data-route="chat"] .payment-card .payment-main>.payment-mark {
-  flex:none;width:36px;height:36px;margin:0;border-radius:50%;background:rgba(255,255,255,.65);
-}
-body.wechat-classic :is(#view,.navigation-snapshot)[data-route="chat"] .payment-card .payment-main>.payment-mark { display:none; }
-body.wechat-classic :is(#view,.navigation-snapshot)[data-route="chat"] :is(.payment-crystal-mark,.payment-packet-mark) {
-  position:relative;display:block;flex:none;width:36px;height:36px;border-radius:50%;background:#ffffffa6;
-}
-body.wechat-classic .payment-crystal-mark>i {
-  position:absolute;border:1px solid #ffffffb3;border-radius:50%;
-  background:radial-gradient(circle at 29% 23%,#fffffff5 0 9%,#ffece9a6 21%,#df9dbe70 48%,#bd819746 70%,#fff4e8d9 100%);
-  box-shadow:inset 0 1px 2px #fff,inset 0 -1px 2px #ba8ca380,0 1px 3px #9168751a;
-}
-body.wechat-classic .payment-crystal-mark>i:nth-child(1) { left:6px;top:6px;width:17px;height:17px; }
-body.wechat-classic .payment-crystal-mark>i:nth-child(2) {
-  left:18px;top:18px;width:13px;height:13px;
-  background:radial-gradient(circle at 29% 23%,#fff 0 9%,#fff6d9ba 23%,#edcb977a 55%,#c4ac7752 76%,#fff7e8db 100%);
-}
-body.wechat-classic .payment-crystal-mark>i:nth-child(3) {
-  left:24px;top:8px;width:8px;height:8px;
-  background:radial-gradient(circle at 29% 23%,#fff 0 9%,#f0eaffd1 23%,#bdafda88 55%,#a595bc59 76%,#fcf6ffdb 100%);
-}
-body.wechat-classic .payment-packet-mark>i {
-  position:absolute;left:10px;top:6px;width:17px;height:24px;border:1px solid #c77d69;border-radius:4px;
-  background:linear-gradient(145deg,#efb29a,#dc8d77);box-shadow:inset 0 1px 2px #ffdfc8,0 2px 4px #a56c481a;
-}
-body.wechat-classic .payment-packet-mark>i::before {
-  content:'';position:absolute;left:-1px;right:-1px;top:0;height:10px;border-bottom:1px solid #c77968;border-radius:3px 3px 50% 50%;background:#f4c1a4;
-}
-body.wechat-classic .payment-packet-mark>i::after {
-  content:'';position:absolute;left:5px;top:7px;width:5px;height:5px;border:1px solid #ffecc6;border-radius:50%;background:linear-gradient(145deg,#fff4cf,#dca961);
-}
-body.wechat-classic :is(#view,.navigation-snapshot)[data-route="chat"] .payment-copy { gap:0;min-width:0; }
-body.wechat-classic :is(#view,.navigation-snapshot)[data-route="chat"] .payment-card .payment-title {
-  color:#2b1916;font-size:15px;font-weight:700;line-height:1.5;
-}
-body.wechat-classic :is(#view,.navigation-snapshot)[data-route="chat"] .payment-card .payment-note {
-  display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#2b1916;
-  opacity:.8;font-size:11.5px;line-height:1.5;
-}
-body.wechat-classic :is(#view,.navigation-snapshot)[data-route="chat"] .payment-card .payment-footer {
-  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 8px;margin:8px 0 0;
-  padding:6px 0 0;border-top:1px solid rgba(255,255,255,.45);color:#2b1916;
-  font-size:10.5px;line-height:1.5;opacity:.75;
-}
-body.wechat-classic :is(#view,.navigation-snapshot)[data-route="chat"] .payment-footer-term { display:inline-block; }
-body.wechat-classic :is(#view,.navigation-snapshot)[data-route="chat"] .payment-footer-state { margin-left:auto;overflow:hidden;white-space:nowrap;text-overflow:ellipsis; }
-body.wechat-classic :is(#view,.navigation-snapshot)[data-route="chat"] .payment-card.payment-redpacket {
-  --classic-payment-card-bg:linear-gradient(145deg,rgba(243,159,140,.86),rgba(211,106,92,.72));
-  --classic-payment-card-shadow:inset 0 1.5px 2px #fff4e9,inset 0 -2px 5px #f6b7a680,0 8px 20px #7832281f;
-}
-body.wechat-classic :is(#view,.navigation-snapshot)[data-route="chat"] .payment-redpacket .payment-main>.payment-mark {
-  width:32px;height:39px;padding:3px 4px;border-radius:11px;background:#fff0da99;
-}
-body.wechat-classic :is(#view,.navigation-snapshot)[data-route="chat"] .payment-redpacket .payment-title { color:#5b2c23; }
-body.wechat-classic :is(#view,.navigation-snapshot)[data-route="chat"] .payment-redpacket :is(.payment-note,.payment-footer) { color:#673b2c; }
-body.wechat-classic :is(#view,.navigation-snapshot)[data-route="chat"] .payment-card.payment-state-received { opacity:.9; }
-body.wechat-classic :is(#view,.navigation-snapshot)[data-route="chat"] .payment-card.payment-state-returned {
-  --classic-payment-card-bg:linear-gradient(145deg,rgba(232,219,207,.74),rgba(211,193,178,.54));
-  --classic-payment-card-shadow:inset 0 1.5px 2px #fffffff0,inset 0 -2px 5px #ffffff66,0 5px 15px #65504412;
-}
-body.wechat-classic :is(#view,.navigation-snapshot)[data-route="chat"] .payment-state-returned :is(.payment-title,.payment-note,.payment-footer) { color:#756357; }
-body.wechat-classic :is(#view,.navigation-snapshot)[data-route="chat"] .redpacket-card-sticker {
-  width:34px;height:34px;flex:none;object-fit:contain;filter:drop-shadow(0 2px 2px #603b2417);
-}
-body.wechat-classic :is(#view,.navigation-snapshot)[data-route="chat"] .message-selected .payment-card {
-  box-shadow:var(--classic-pay-shadow),0 0 0 2px #4b9f6d88;
-}
+/* === 1. Classic Skin (Authentic WeChat Orange Transfer, Coral Redpacket, Emerald Wallet) === */
+body #view[data-route="chat"] .chat-messages .payment-card.message-transfer,
+body .view-stack-layer[data-route="chat"] .chat-messages .payment-card.message-transfer{position:relative;display:block;width:232px;max-width:100%;min-width:0;height:auto;padding:0!important;overflow:visible;border:0!important;border-radius:6px;background:#fa9d3b!important;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 1.5px 4px rgba(0,0,0,.08);color:#fff;text-shadow:none}
+body #view[data-route="chat"] .payment-card.message-transfer::before,
+body .view-stack-layer[data-route="chat"] .payment-card.message-transfer::before{display:block;top:14px;width:9px;height:9px;border-radius:1.5px;background:#fa9d3b}
+body #view[data-route="chat"] .message-row:not(.mine) .payment-card.message-transfer::before,
+body .view-stack-layer[data-route="chat"] .message-row:not(.mine) .payment-card.message-transfer::before{left:-4px}
+body #view[data-route="chat"] .message-row.mine .payment-card.message-transfer::before,
+body .view-stack-layer[data-route="chat"] .message-row.mine .payment-card.message-transfer::before{right:-4px}
+body #view[data-route="chat"] .payment-card .payment-main,
+body .view-stack-layer[data-route="chat"] .payment-card .payment-main{display:flex;align-items:center;height:auto;min-height:60px;padding:12px 14px 10px}
+body #view[data-route="chat"] .payment-card .payment-main>:not([hidden])~:not([hidden]){margin-left:11px}
+body .view-stack-layer[data-route="chat"] .payment-card .payment-main>:not([hidden])~:not([hidden]){margin-left:11px}
+body #view[data-route="chat"] .payment-card .payment-main>.payment-mark,
+body .view-stack-layer[data-route="chat"] .payment-card .payment-main>.payment-mark{display:block;flex:none;width:38px;height:38px;margin:0;border-radius:0;background:transparent;color:#fff}
+body #view[data-route="chat"] .payment-crystal-mark,
+body #view[data-route="chat"] .payment-packet-mark,
+body .view-stack-layer[data-route="chat"] .payment-crystal-mark,
+body .view-stack-layer[data-route="chat"] .payment-packet-mark{display:none}
+body #view[data-route="chat"] .payment-copy,
+body .view-stack-layer[data-route="chat"] .payment-copy{min-width:0}
+body #view[data-route="chat"] .payment-copy>:not([hidden])~:not([hidden]){margin-top:0}
+body .view-stack-layer[data-route="chat"] .payment-copy>:not([hidden])~:not([hidden]){margin-top:0}
+body #view[data-route="chat"] .payment-card .payment-title,
+body .view-stack-layer[data-route="chat"] .payment-card .payment-title{color:#fff;font-size:16px;font-weight:600;line-height:1.38;font-variant-numeric:tabular-nums}
+body #view[data-route="chat"] .payment-card .payment-note,
+body .view-stack-layer[data-route="chat"] .payment-card .payment-note{display:block;margin-top:1px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:rgba(255,255,255,.92);opacity:1;font-size:12px;line-height:1.45}
+body #view[data-route="chat"] .payment-card .payment-footer,
+body .view-stack-layer[data-route="chat"] .payment-card .payment-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;margin:0;padding:5px 14px 6px;border-top:.5px solid rgba(255,255,255,.24);border-radius:0 0 6px 6px;background:rgba(255,255,255,.08);color:rgba(255,255,255,.92);font-size:11px;line-height:1.4;opacity:1}
+body #view[data-route="chat"] .payment-card .payment-footer>:not([hidden])~:not([hidden]):not(.payment-footer-state){margin-left:8px}
+body .view-stack-layer[data-route="chat"] .payment-card .payment-footer>:not([hidden])~:not([hidden]):not(.payment-footer-state){margin-left:8px}
+body #view[data-route="chat"] .payment-footer-term,
+body .view-stack-layer[data-route="chat"] .payment-footer-term{display:inline-block}
+body #view[data-route="chat"] .payment-footer-term:first-child,
+body .view-stack-layer[data-route="chat"] .payment-footer-term:first-child{display:none}
+body #view[data-route="chat"] .payment-footer-state,
+body .view-stack-layer[data-route="chat"] .payment-footer-state{margin-left:auto;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+body #view[data-route="chat"] .payment-card.payment-state-received,
+body .view-stack-layer[data-route="chat"] .payment-card.payment-state-received{background:#f8cfa0!important;opacity:1}
+body #view[data-route="chat"] .payment-card.payment-state-received::before,
+body .view-stack-layer[data-route="chat"] .payment-card.payment-state-received::before{background:#f8cfa0}
+body #view[data-route="chat"] .payment-card.payment-state-returned,
+body .view-stack-layer[data-route="chat"] .payment-card.payment-state-returned{background:#d8d4ce!important;color:#5f5a54}
+body #view[data-route="chat"] .payment-card.payment-state-returned::before,
+body .view-stack-layer[data-route="chat"] .payment-card.payment-state-returned::before{background:#d8d4ce}
+body #view[data-route="chat"] .payment-state-returned .payment-title,
+body #view[data-route="chat"] .payment-state-returned .payment-note,
+body #view[data-route="chat"] .payment-state-returned .payment-footer,
+body .view-stack-layer[data-route="chat"] .payment-state-returned .payment-title,
+body .view-stack-layer[data-route="chat"] .payment-state-returned .payment-note,
+body .view-stack-layer[data-route="chat"] .payment-state-returned .payment-footer{color:#5f5a54}
+body #view[data-route="chat"] .chat-messages .payment-card.payment-redpacket,
+body .view-stack-layer[data-route="chat"] .chat-messages .payment-card.payment-redpacket{background:linear-gradient(155deg,#f37d4b 0%,#e95f3c 100%)!important}
+body #view[data-route="chat"] .chat-messages .payment-card.payment-redpacket::before,
+body .view-stack-layer[data-route="chat"] .chat-messages .payment-card.payment-redpacket::before{background:#ee6f44}
+body #view[data-route="chat"] .payment-redpacket .payment-main>.payment-mark,
+body .view-stack-layer[data-route="chat"] .payment-redpacket .payment-main>.payment-mark{width:34px;height:40px;padding:0;border-radius:0;background:transparent}
+body #view[data-route="chat"] .payment-redpacket .payment-title,
+body .view-stack-layer[data-route="chat"] .payment-redpacket .payment-title{color:#fff}
+body #view[data-route="chat"] .payment-redpacket .payment-note,
+body .view-stack-layer[data-route="chat"] .payment-redpacket .payment-note{color:rgba(255,245,235,.94)}
+body #view[data-route="chat"] .payment-redpacket .payment-footer,
+body .view-stack-layer[data-route="chat"] .payment-redpacket .payment-footer{background:#fff;border-top:0;color:var(--muted)}
+body #view[data-route="chat"] .payment-redpacket.payment-state-received,
+body .view-stack-layer[data-route="chat"] .payment-redpacket.payment-state-received{background:#f6c4aa!important}
+body #view[data-route="chat"] .payment-redpacket.payment-state-received::before,
+body .view-stack-layer[data-route="chat"] .payment-redpacket.payment-state-received::before{background:#f6c4aa}
+body #view[data-route="chat"] .redpacket-card-sticker,
+body .view-stack-layer[data-route="chat"] .redpacket-card-sticker{width:34px;height:34px;flex:none;object-fit:contain;filter:drop-shadow(0 2px 2px #603b2417)}
+body #view[data-route="chat"] .message-selected .payment-card,
+body .view-stack-layer[data-route="chat"] .message-selected .payment-card{box-shadow:0 1.5px 4px rgba(0,0,0,.08),0 0 0 2px #07c16088}
 
-/* Wallet index, balance and bills keep their original hierarchy. */
-body.wechat-classic .services-page:has(.services-wallet) { background:linear-gradient(170deg,#faf7f2,#f4ede5); }
-body.wechat-classic .services-wallet {
-  border:var(--classic-pay-rim);border-radius:22px;background:var(--classic-pay-peach);
-  box-shadow:var(--classic-pay-shadow);color:var(--classic-pay-ink);
-}
-body.wechat-classic .services-wallet>button { color:var(--classic-pay-ink); }
-body.wechat-classic .services-wallet small { color:#9b7a65; }
-body.wechat-classic .wallet-index-page { background:transparent; }
-body.wechat-classic :is(#view,.navigation-snapshot)[data-route="wallet"] .feature-content { background:linear-gradient(170deg,#faf7f2,#f4ede5); }
-body.wechat-classic .wallet-index-group { margin:6px 14px;border:var(--classic-pay-rim);border-radius:20px;overflow:hidden;background:#ffffff9e;box-shadow:0 4px 16px #604b3910; }
-body.wechat-classic .wallet-index-row { background:transparent;color:var(--classic-pay-ink); }
-body.wechat-classic .wallet-index-row+.wallet-index-row::before { background:#cbbbad66; }
-body.wechat-classic .wallet-index-row>.fw-feature-icon { color:#ac8356; }
-body.wechat-classic .wallet-index-row>small { color:#79665e; }
-body.wechat-classic .wallet-footer { color:var(--classic-pay-muted); }
-body.wechat-classic #overlay .page-editor.wallet-overlay-page .modal-body {
-  background:linear-gradient(170deg,#faf7f2,#f4ede5);
-}
-body.wechat-classic #overlay .page-editor.wallet-flush-body .modal-body {
-  padding:0;
-}
-body.wechat-classic #overlay .page-editor.wallet-overlay-page .modal-header {
-  background:#f8f4ee;border-bottom-color:#d8cbc066;
-}
-body.wechat-classic .wallet-balance-page { background:transparent; }
-body.wechat-classic .wallet-balance-page .wallet-balance-card {
-  margin:22px 20px 0;padding-top:30px;border:var(--classic-pay-rim);border-radius:26px;
-  background:linear-gradient(150deg,#ffffffcc,#ffefe19c);box-shadow:var(--classic-pay-shadow);
-}
-body.wechat-classic .wallet-balance-card :is(h2,.wallet-balance) { color:var(--classic-pay-ink); }
-body.wechat-classic .wallet-balance.wallet-large-amount { font-size:30px;white-space:nowrap; }
-body.wechat-classic .wallet-balance.wallet-large-amount>span { font-size:24px; }
-body.wechat-classic .wallet-coin { color:#b28a54;background:linear-gradient(145deg,#fff1c8,#e8c38b);border:1px solid #fff1cb;border-radius:50%;box-shadow:inset 0 2px 3px #fff,0 5px 13px #94704120; }
-body.wechat-classic .wallet-balance-caption { color:var(--classic-pay-muted); }
-body.wechat-classic .wallet-balance-page .wallet-actions { margin-top:68px; }
-body.wechat-classic .wallet-actions>button {
-  border:var(--classic-pay-rim);border-radius:14px;background:var(--classic-pay-peach);color:#734b3e;box-shadow:var(--classic-pay-shadow);
-}
-body.wechat-classic .wallet-actions>button+button { background:linear-gradient(145deg,#e8ad9c,#dc8a7b);color:#683d31; }
-body.wechat-classic #overlay .feature-header-action.wallet-detail-link { color:#7e6150; }
-body.wechat-classic .wallet-bills-page { background:transparent; }
-body.wechat-classic .wallet-transactions { padding:0 14px 14px;border:0;background:none; }
-body.wechat-classic .wallet-bill-month { padding:18px 5px 12px;background:none;color:#776253;font-size:14px; }
-body.wechat-classic button.wallet-transaction {
-  align-items:center;gap:12px;padding:15px 12px;border:var(--classic-pay-rim);border-radius:16px;
-  margin-bottom:8px;background:#ffffffad;box-shadow:0 3px 10px #604b3909;color:var(--classic-pay-ink);
-}
-body.wechat-classic .wallet-transaction>div { flex:1;min-width:0; }
-body.wechat-classic .wallet-transaction>div>strong { display:block;font-weight:500;font-size:14px;line-height:1.5;overflow-wrap:anywhere; }
-body.wechat-classic .wallet-transaction>div>small { display:flex;flex-wrap:wrap;gap:4px 8px;line-height:1.6;color:var(--classic-pay-muted);font-size:11px; }
-body.wechat-classic .wallet-transaction>strong { flex:none;font-size:16px;font-weight:500;font-variant-numeric:tabular-nums; }
-body.wechat-classic .wallet-transaction-icon { background:var(--classic-pay-peach);border:var(--classic-pay-rim);border-radius:12px;color:#a27163;box-shadow:inset 0 1px 2px #fff; }
-body.wechat-classic .wallet-transaction-icon.redpacket { background:linear-gradient(145deg,#f1b09b,#de8a78);color:#75502d; }
-body.wechat-classic .wallet-transaction>strong.income { color:#4c8666; }
-body.wechat-classic .wallet-bill-status { color:#967b54; }
-body.wechat-classic .wallet-transaction[data-payment-status="returned"] .wallet-bill-status { color:#8c8881; }
+/* Classic Services, Wallet, Bills, Details & Pay Overlays */
+body .services-page,
+body #view[data-route="wallet"] .feature-content,
+body .view-stack-layer[data-route="wallet"] .feature-content{background:#ededed}
+body .services-wallet{border:0;border-radius:10px;background:linear-gradient(145deg,#09c664 0%,var(--green) 55%,#06ad56 100%);box-shadow:0 4px 14px rgba(7,193,96,.22);color:#fff}
+body .services-wallet>button,
+body .services-wallet .services-pay-icon{color:#fff}
+body .services-wallet small{color:rgba(255,255,255,.88)}
+body .wallet-index-page{background:transparent}
+body .wallet-index-group{margin:6px 12px;border:0;border-radius:10px;overflow:hidden;background:#fff;box-shadow:none}
+body .wallet-index-row{background:#fff;color:var(--ink)}
+body .wallet-index-row+.wallet-index-row::before{background:var(--line)}
+body .wallet-index-row>.fw-feature-icon{color:#fa9d3b}
+body .wallet-index-row>small{color:var(--muted)}
+body .wallet-footer{color:var(--muted)}
+body #overlay .page-editor.wallet-overlay-page .modal-header,
+body #overlay .page-editor.wallet-overlay-page .modal-body,
+body #overlay .page-editor.wallet-overlay-page .modal-error,
+body #overlay .page-editor [data-payment-form] .modal-header,
+body #overlay .page-editor [data-payment-form] .modal-body,
+body #overlay .page-editor [data-payment-form] .modal-error,
+body #overlay .wallet-pay-page{background:#ededed;border-color:rgba(0,0,0,.08);color:var(--ink)}
+body #overlay .page-editor.wallet-flush-body .modal-body{padding:0}
+body #overlay .page-editor.wallet-balance-modal .modal-header,
+body #overlay .page-editor.wallet-balance-modal .modal-body,
+body #overlay .page-editor.wallet-detail-modal .modal-header,
+body #overlay .page-editor.wallet-detail-modal .modal-body,
+body #overlay .page-editor.transfer-detail-modal .modal-header,
+body #overlay .page-editor.transfer-detail-modal .modal-body{background:#fff;color:var(--ink)}
+html:not([data-skin="waterdrop"]) body #overlay .page-editor.redpacket-detail-modal{background-color:#d85c4d}
+html:not([data-skin="waterdrop"]) body #overlay .page-editor.redpacket-detail-modal .modal-header,
+html:not([data-skin="waterdrop"]) body #overlay .page-editor.redpacket-detail-modal .modal-header h3,
+html:not([data-skin="waterdrop"]) body #overlay .page-editor.redpacket-detail-modal .modal-header .modal-close{background:#d85c4d;color:#fce5b2;border-bottom-color:transparent}
+html:not([data-skin="waterdrop"]) body #overlay .page-editor.redpacket-detail-modal .modal-header .nav-back-mark{color:#fce5b2}
+body #overlay .page-editor.redpacket-detail-modal .modal-body{background:#fff}
+body .wallet-balance-page{background:transparent}
+body .wallet-balance-page .wallet-balance-card{margin:16px 16px 0;padding-top:28px;border:0;border-radius:12px;background:#fff;box-shadow:none}
+body .wallet-balance-card h2,
+body .wallet-balance-card .wallet-balance,
+body .wallet-detail-person,
+body .wallet-detail-amount,
+body .payment-message-detail .wallet-detail-amount,
+body .payment-detail-currency,
+body .wallet-detail-row>strong{color:var(--ink)}
+body .wallet-balance.wallet-large-amount{font-size:30px;white-space:nowrap}
+body .wallet-balance.wallet-large-amount>span{font-size:24px}
+body .wallet-coin{color:#fff;background:#fa9d3b;border:0;border-radius:50%;box-shadow:0 3px 10px rgba(250,157,59,.25)}
+body .wallet-balance-caption,
+body .wallet-bill-month,
+body .wallet-detail-kind,
+body .wallet-detail-row>span,
+body .wallet-transaction>div>small,
+body .payment-detail-recipient,
+body .payment-detail-record,
+body .wallet-transaction-detail .feature-bottom-note{color:var(--muted)}
+body .wallet-balance-page .wallet-actions{margin-top:68px}
+body .wallet-actions>button{min-height:46px;border:0;border-radius:8px;background:var(--green);color:#fff;font-weight:600;box-shadow:none}
+body .wallet-actions>button+button{background:#f2f3f5;color:var(--ink);border:.5px solid rgba(0,0,0,.08)}
+body #overlay .feature-header-action.wallet-detail-link{color:var(--ink);font-weight:500;white-space:nowrap}
+body .wallet-bills-page{background:transparent}
+body .wallet-transactions{padding:0;border:0;background:none}
+body .wallet-bill-month{padding:12px 16px 8px;background:none;color:var(--ink-secondary);font-size:13px;font-weight:500}
+body button.wallet-transaction{align-items:center;padding:14px 16px;border:0;border-bottom:.5px solid var(--line);border-radius:0;margin-bottom:0;background:#fff;box-shadow:none;color:var(--ink)}
+body button.wallet-transaction:active{background:#f2f3f5}
+body button.wallet-transaction>:not([hidden])~:not([hidden]){margin-left:12px}
+body .wallet-transaction>div{flex:1;min-width:0}
+body .wallet-transaction>div>strong{display:block;font-weight:500;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+body .wallet-transaction>div>small{display:flex;flex-wrap:wrap;line-height:1.6;font-size:11px;margin:-4px 0 0 -8px}
+body .wallet-transaction>div>small>:not([hidden]){margin:4px 0 0 8px;max-width:calc(100% - 8px);overflow-wrap:anywhere}
+body .wallet-transaction>strong{flex:none;font-size:16px;font-weight:500;font-variant-numeric:tabular-nums}
+body .wallet-transaction-icon{background:#fff4e5;border:0;border-radius:8px;color:#fa9d3b;box-shadow:none}
+body .wallet-transaction-icon.redpacket{background:#fff0ee;color:#e95f3c}
+body .wallet-transaction>strong.income{color:var(--green-dark)}
+body .wallet-bill-status{color:#b7791f}
+body .wallet-transaction[data-payment-status="returned"] .wallet-bill-status{color:var(--muted)}
+body .wallet-transaction-detail{background:transparent;color:var(--ink)}
+body .wallet-detail-summary,
+body .payment-message-detail:not(.is-redpacket-detail) .payment-detail-summary{margin:0 20px;padding:32px 0 28px;border:0;border-bottom:.5px solid var(--line);border-radius:0;background:#fff;box-shadow:none}
+body .wallet-detail-status{display:table;margin:12px auto 0;padding:4px 12px;border:0;border-radius:999px;background:#f4f5f7;color:var(--ink-secondary);font-size:13px}
+body [data-payment-status="received"] .wallet-detail-status{color:var(--green-dark);background:var(--accent-soft)}
+body [data-payment-status="returned"] .wallet-detail-status{color:var(--muted);background:#f2f3f5}
+body .wallet-detail-note,
+body .payment-message-detail .wallet-detail-note,
+body .payment-detail-record time{color:var(--ink-secondary)}
+body .wallet-detail-fields{margin:0;padding:16px 20px;border:0;border-radius:0;background:#fff}
+body .payment-detail-symbol{display:grid;place-items:center;width:56px;height:56px;border:0;border-radius:50%;background:#fff4e5;box-shadow:none;color:#fa9d3b}
+body .payment-detail-symbol>.icon{width:32px;height:32px}
+body .payment-message-detail .wallet-detail-status{margin:0 auto 16px;font-size:14px}
+body .payment-message-detail .wallet-detail-amount{font-size:46px}
+body .wallet-transaction-detail .wallet-detail-amount.wallet-large-amount{font-size:30px;white-space:nowrap}
+html:not([data-skin="waterdrop"]) body .is-redpacket-detail .wallet-detail-amount.wallet-large-amount{font-size:26px}
+body .payment-detail-record{border-color:var(--line)}
+body .payment-detail-bill{width:100%;margin:0;padding:14px 20px;border:0;border-top:8px solid #ededed;border-radius:0;background:#fff;color:var(--ink-link);box-shadow:none}
+body .payment-handle-actions{margin:16px 20px 22px}
+body .payment-handle-actions>button{min-height:46px;border:0;border-radius:8px;background:var(--green);box-shadow:none;color:#fff;font-weight:600}
+body .payment-handle-actions>button+button{background:#f2f3f5;border:.5px solid rgba(0,0,0,.08);box-shadow:none;color:var(--ink)}
+body .wallet-transaction-detail.is-redpacket-detail .wallet-detail-summary,
+body .payment-message-detail.is-redpacket-detail .payment-detail-summary{margin:0;padding:68px 20px 28px;min-height:0;border-radius:0;background:#fff;box-shadow:none}
+body .payment-detail-cover{top:-54px;height:77px;background:#d85c4d;box-shadow:none}
+body .payment-message-detail.is-redpacket-detail .wallet-detail-person{color:var(--ink);font-size:17px}
+body .payment-message-detail.is-redpacket-detail .wallet-detail-note{margin:14px 0 24px;color:var(--muted);font-size:13px}
+body .payment-message-detail.is-redpacket-detail .wallet-detail-amount,
+body .payment-detail-unit{color:#ceac75}
+body .payment-message-detail.is-redpacket-detail .wallet-detail-status{margin:8px auto 0;color:#b7791f}
+body .transfer-head{background:transparent}
+body .transfer-to strong{color:#191919}
+body .transfer-to span{color:#777}
+body .transfer-head>.avatar{border:0;box-shadow:none}
+body .transfer-sheet{border:0;border-radius:12px 12px 0 0;background:#fff;box-shadow:none}
+body .transfer-label{color:#191919}
+body .transfer-sheet .pay-amount{border-color:#ddd}
+body .transfer-sheet .pay-amount b,
+body .transfer-sheet .pay-amount .pay-amount-text{color:#191919}
+html:not([data-skin="waterdrop"]) body .transfer-sheet .pay-amount-text.pay-amount-long{font-size:34px}
+html:not([data-skin="waterdrop"]) body .transfer-sheet .pay-amount-text.pay-amount-xlong{font-size:26px}
+body .pay-caret{background:var(--green)}
+body #overlay .wallet-pay-note#transfer-note-editor{color:#576b95;min-height:44px;margin-top:10px;padding:12px 0}
+body #overlay .wallet-pay-note#transfer-note-editor.has-note{color:#191919}
+body #overlay .page-editor [data-payment-form="transfer"] .modal-header,
+body #overlay .page-editor [data-payment-form="transfer"] .modal-body,
+body #overlay .page-editor [data-payment-form="transfer"] .modal-error,
+body #overlay .wallet-pay-page.is-transfer{background:#ededed;border-color:#ddd;color:#191919}
+body .pay-keypad{background:#f2f2f2;border-color:#ddd;box-shadow:none}
+body #overlay .pay-key{border:0;border-radius:5px;background:#fff;color:#191919;box-shadow:none}
+body #overlay .pay-key:active{background:#e5e5e5}
+body .pay-key>svg>path:first-child{fill:#191919}
+body #overlay .pay-key-action,
+body #overlay .wallet-pay-confirm{border:0;border-radius:5px;background:var(--green);color:#fff;box-shadow:none}
+body #overlay .pay-key-action:disabled,
+body #overlay .wallet-pay-confirm:disabled{background:#d5eadf;color:#52685a;box-shadow:none;opacity:1}
+body #overlay .wallet-pay-page.is-redpacket .wallet-pay-confirm,
+body #overlay .wallet-pay-page.is-redpacket .pay-key-action{border-radius:8px;background:#ef6b4c;color:#fff;font-weight:600;box-shadow:none}
+body #overlay .wallet-pay-page.is-redpacket .wallet-pay-confirm:disabled,
+body #overlay .wallet-pay-page.is-redpacket .pay-key-action:disabled{background:#f5b3a3;color:rgba(255,255,255,.9)}
+body .redpacket-amount-row,
+body .redpacket-blessing,
+body .redpacket-cover-row{border:.5px solid rgba(0,0,0,.06);border-radius:8px;background:#fff;box-shadow:none;color:var(--ink)}
+body .redpacket-blessing>input{color:var(--ink)}
+body .redpacket-blessing>input::placeholder{color:#a8aeb8}
+body .redpacket-blessing>button{color:var(--icon-secondary)}
+body #overlay .is-redpacket .redpacket-blessing{padding-top:10px;padding-bottom:10px}
+body #overlay .is-redpacket #redpacket-emoji{flex-basis:44px;width:44px;height:44px}
+body #overlay #redpacket-emoji>span:last-child{right:4px;bottom:4px}
+body .redpacket-amount-row .pay-amount{color:var(--ink)}
+body .redpacket-amount-row .pay-amount.is-empty .pay-amount-text{color:#a8aeb8}
+body .redpacket-amount-row .pay-caret{background:#ef6b4c}
+body .redpacket-cover-row>.icon{color:var(--muted)}
+body .redpacket-total{color:var(--ink)}
+body .redpacket-selected-sticker>button{display:grid;place-items:center;isolation:isolate;left:42px;top:-10px;width:44px;height:44px;border:0;background:transparent;color:var(--ink-secondary)}
+body .redpacket-selected-sticker>button::before{content:'';position:absolute;z-index:-1;width:22px;height:22px;border:1px solid #fff9;border-radius:50%;background:#e6e8ec}
+body .wallet-recipients{margin:0;padding:12px;background:transparent}
+body .wallet-recipient{border:0;border-radius:10px;padding:12px;background:#fff;color:var(--ink);box-shadow:none}
+body .wallet-recipient+.wallet-recipient{margin-top:8px;border-top:0}
+body .transfer-note-dialog{border:0;border-radius:12px;background:#fff;box-shadow:none;color:#191919}
+body .transfer-note-dialog::backdrop{background:#0006}
+body .transfer-note-dialog>input{border-color:var(--green);color:#191919;caret-color:var(--green)}
+body .transfer-note-dialog>input::placeholder{color:#aaa}
+body .transfer-note-actions{border-color:#e5e5e5}
+body .transfer-note-actions>button{color:#576b95}
+body .transfer-note-actions>button+button{border-color:#e5e5e5;color:var(--green-dark)}
+body .redpacket-sticker-panel{border-top:.5px solid rgba(0,0,0,.08);border-bottom:0;border-radius:12px 12px 0 0;overflow:hidden;background:#ededed;box-shadow:0 -6px 20px rgba(0,0,0,.08)}
+body .redpacket-sticker-tabs{background:#f7f7f7;border-color:rgba(0,0,0,.08)}
+body .redpacket-sticker-tabs>button{color:var(--ink-secondary)}
+body .redpacket-sticker-tabs>button[aria-selected="true"]{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+body .redpacket-sticker-tabs>[data-packet-collapse]{width:44px;height:44px;padding:10px;background:#e6e8ec;color:var(--icon-secondary)}
+body .redpacket-sticker-content>h3{color:var(--muted)}
+body .redpacket-sticker-content .sticker-grid>.add-sticker{border-color:#cfd4dc;border-radius:10px;color:var(--muted)}
+body .redpacket-emoji-search{background:#fff;border:.5px solid rgba(0,0,0,.08);border-radius:8px}
+body .redpacket-emoji-search>input{color:var(--ink)}
+body .redpacket-emoji-search>input::placeholder{color:#a8aeb8}
 
-/* Chat payment details and the corresponding bill share the crystal palette. */
-body.wechat-classic .wallet-transaction-detail { background:transparent;color:var(--classic-pay-ink); }
-body.wechat-classic .wallet-detail-summary {
-  margin:22px 18px 0;padding:30px 20px;border:var(--classic-pay-rim);border-radius:24px;
-  background:var(--classic-pay-peach);box-shadow:var(--classic-pay-shadow);
-}
-body.wechat-classic .wallet-detail-person { color:var(--classic-pay-ink); }
-body.wechat-classic .wallet-detail-kind { color:var(--classic-pay-muted); }
-body.wechat-classic .wallet-detail-amount { color:var(--classic-pay-ink); }
-body.wechat-classic .wallet-detail-status {
-  display:table;margin:12px auto 0;padding:4px 12px;border:1px solid #ffffffa6;border-radius:999px;
-  background:#fff9ed99;color:#8e7044;font-size:13px;
-}
-body.wechat-classic [data-payment-status="received"] .wallet-detail-status { color:#50755e;background:#edf7ecb3; }
-body.wechat-classic [data-payment-status="returned"] .wallet-detail-status { color:#797166;background:#ede8e1c9; }
-body.wechat-classic .wallet-detail-note { color:#78604e; }
-body.wechat-classic .wallet-detail-fields { margin:18px;padding:14px 18px;border:var(--classic-pay-rim);border-radius:20px;background:#ffffffa3; }
-body.wechat-classic .wallet-detail-row>span { color:var(--classic-pay-muted); }
-body.wechat-classic .wallet-detail-row>strong { color:var(--classic-pay-ink); }
-body.wechat-classic .payment-message-detail .payment-detail-summary {
-  margin:20px 18px 18px;padding:32px 20px;border:var(--classic-pay-rim);border-radius:26px;
-  background:var(--classic-pay-peach);box-shadow:var(--classic-pay-shadow);
-}
-body.wechat-classic .payment-detail-symbol {
-  display:grid;place-items:center;width:56px;height:56px;border:var(--classic-pay-rim);border-radius:50%;
-  background:#fff9edaa;box-shadow:inset 0 2px 3px #fff;color:#a27163;
-}
-body.wechat-classic .payment-detail-symbol>.icon { width:32px;height:32px; }
-body.wechat-classic .payment-message-detail .wallet-detail-status { margin:0 auto 16px;color:#8e7044;font-size:14px; }
-body.wechat-classic .payment-message-detail[data-payment-status="received"] .wallet-detail-status { color:#50755e; }
-body.wechat-classic .payment-message-detail[data-payment-status="returned"] .wallet-detail-status { color:#797166; }
-body.wechat-classic .payment-message-detail .wallet-detail-amount { color:var(--classic-pay-ink);font-size:46px; }
-body.wechat-classic .wallet-transaction-detail .wallet-detail-amount.wallet-large-amount { font-size:30px;white-space:nowrap; }
-body.wechat-classic .payment-detail-currency { color:var(--classic-pay-ink); }
-body.wechat-classic .payment-message-detail .wallet-detail-note { color:#78604e; }
-body.wechat-classic .payment-detail-recipient { color:#8c7363; }
-body.wechat-classic .payment-detail-record { color:var(--classic-pay-muted);border-color:#d8c7b766; }
-body.wechat-classic .payment-detail-record time { color:#78604e; }
-body.wechat-classic .payment-detail-bill {
-  width:auto;margin:0 18px;padding:15px 16px;border:var(--classic-pay-rim);border-radius:17px;
-  background:#ffffffa3;color:#85614e;box-shadow:0 3px 12px #75564709;
-}
-body.wechat-classic .payment-handle-actions { margin:0 18px 22px; }
-body.wechat-classic .payment-handle-actions>button {
-  min-height:44px;border:var(--classic-pay-rim);border-radius:14px;background:var(--classic-pay-peach);
-  box-shadow:var(--classic-pay-shadow);color:#794e3e;
-}
-body.wechat-classic .payment-handle-actions>button+button { background:#ffffff99;box-shadow:inset 0 1px 2px #fff;color:#8c7a6b; }
-body.wechat-classic .wallet-transaction-detail.is-redpacket-detail .wallet-detail-summary,
-body.wechat-classic .payment-message-detail.is-redpacket-detail .payment-detail-summary {
-  padding-top:42px;min-height:0;background:linear-gradient(150deg,#fff4dfdd,#f5e5cbbf);
-  box-shadow:inset 0 1.5px 2px #fff8e8,0 8px 20px #88502a12;
-}
-body.wechat-classic .payment-detail-cover { top:-54px;height:77px;background:linear-gradient(135deg,#eda58f,#cd7263);box-shadow:0 2px 8px #a85c4420; }
-body.wechat-classic .payment-message-detail.is-redpacket-detail .wallet-detail-person { color:#765332;font-size:17px; }
-body.wechat-classic .payment-message-detail.is-redpacket-detail .wallet-detail-note { margin:14px 0 24px;color:#987753;font-size:13px; }
-body.wechat-classic .payment-message-detail.is-redpacket-detail .wallet-detail-amount { color:var(--classic-pay-gold); }
-body.wechat-classic .payment-detail-unit { color:var(--classic-pay-gold); }
-body.wechat-classic .payment-message-detail.is-redpacket-detail .wallet-detail-status { margin:8px auto 0;color:#916a3e; }
-body.wechat-classic .wallet-transaction-detail .feature-bottom-note { color:#9c8e80; }
+/* === 2. Waterdrop Skin (Crystal Transfer & Redpacket Cards in Chat — Zero Scroll Blur by Default) === */
+html[data-skin="waterdrop"] body{--classic-pay-ink:#49332c;--classic-pay-muted:#8b766c;--classic-pay-peach:linear-gradient(145deg,rgba(255,196,168,.46),rgba(255,150,128,.28));--classic-pay-coral:#ba5c4c;--classic-pay-gold:#8b6133;--classic-pay-rim:1px solid rgba(255,255,255,.8);--classic-pay-shadow:inset 0 1.5px 2px rgba(255,255,255,.92),inset 0 -2px 5px rgba(255,230,220,.65),0 8px 20px rgba(120,50,40,.1)}
+html[data-skin="waterdrop"] body #view[data-route="chat"] .chat-messages .payment-card.message-transfer,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .chat-messages .payment-card.message-transfer{width:214px;padding:12px 15px!important;overflow:hidden;border:var(--classic-pay-rim)!important;border-radius:22px;background:var(--classic-payment-card-bg,var(--classic-pay-peach))!important;-webkit-backdrop-filter:var(--glass-scroll-filter);backdrop-filter:var(--glass-scroll-filter);box-shadow:var(--classic-payment-card-shadow,var(--classic-pay-shadow));color:#2b1916}
+html[data-skin="waterdrop"] body #view[data-route="chat"] .payment-card.message-transfer::before,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .payment-card.message-transfer::before{display:none}
+html[data-skin="waterdrop"] body #view[data-route="chat"] .payment-card .payment-main,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .payment-card .payment-main{min-height:36px;padding:0}
+html[data-skin="waterdrop"] body #view[data-route="chat"] .payment-card .payment-main>:not([hidden])~:not([hidden]){margin-left:10px}
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .payment-card .payment-main>:not([hidden])~:not([hidden]){margin-left:10px}
+html[data-skin="waterdrop"] body #view[data-route="chat"] .payment-card .payment-main>.payment-mark,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .payment-card .payment-main>.payment-mark{display:none}
+html[data-skin="waterdrop"] body #view[data-route="chat"] .payment-crystal-mark,
+html[data-skin="waterdrop"] body #view[data-route="chat"] .payment-packet-mark,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .payment-crystal-mark,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .payment-packet-mark{position:relative;display:block;flex:none;width:36px;height:36px;border-radius:50%;background:#ffffffa6}
+html[data-skin="waterdrop"] body .payment-crystal-mark>i{position:absolute;border:1px solid #ffffffb3;border-radius:50%;background:radial-gradient(circle at 29% 23%,#fffffff5 0 9%,#ffece9a6 21%,#df9dbe70 48%,#bd819746 70%,#fff4e8d9 100%);box-shadow:inset 0 1px 2px #fff,inset 0 -1px 2px #ba8ca380,0 1px 3px #9168751a}
+html[data-skin="waterdrop"] body .payment-crystal-mark>i:nth-child(1){left:6px;top:6px;width:17px;height:17px}
+html[data-skin="waterdrop"] body .payment-crystal-mark>i:nth-child(2){left:18px;top:18px;width:13px;height:13px;background:radial-gradient(circle at 29% 23%,#fff 0 9%,#fff6d9ba 23%,#edcb977a 55%,#c4ac7752 76%,#fff7e8db 100%)}
+html[data-skin="waterdrop"] body .payment-crystal-mark>i:nth-child(3){left:24px;top:8px;width:8px;height:8px;background:radial-gradient(circle at 29% 23%,#fff 0 9%,#f0eaffd1 23%,#bdafda88 55%,#a595bc59 76%,#fcf6ffdb 100%)}
+html[data-skin="waterdrop"] body .payment-packet-mark>i{position:absolute;left:10px;top:6px;width:17px;height:24px;border:1px solid #c77d69;border-radius:4px;background:linear-gradient(145deg,#efb29a,#dc8d77);box-shadow:inset 0 1px 2px #ffdfc8,0 2px 4px #a56c481a}
+html[data-skin="waterdrop"] body .payment-packet-mark>i::before{content:'';position:absolute;left:-1px;right:-1px;top:0;height:10px;border-bottom:1px solid #c77968;border-radius:3px 3px 50% 50%;background:#f4c1a4}
+html[data-skin="waterdrop"] body .payment-packet-mark>i::after{content:'';position:absolute;left:5px;top:7px;width:5px;height:5px;border:1px solid #ffecc6;border-radius:50%;background:linear-gradient(145deg,#fff4cf,#dca961)}
+html[data-skin="waterdrop"] body #view[data-route="chat"] .payment-card .payment-title,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .payment-card .payment-title{color:#2b1916;font-size:15px;font-weight:700;line-height:1.5}
+html[data-skin="waterdrop"] body #view[data-route="chat"] .payment-card .payment-note,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .payment-card .payment-note{margin-top:0;color:#2b1916;opacity:.8;font-size:11.5px;line-height:1.5}
+html[data-skin="waterdrop"] body #view[data-route="chat"] .payment-card .payment-footer,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .payment-card .payment-footer{margin:8px 0 0;padding:6px 0 0;border-top:1px solid rgba(255,255,255,.45);border-radius:0;background:transparent;color:#2b1916;font-size:10.5px;line-height:1.5;opacity:.75}
+html[data-skin="waterdrop"] body #view[data-route="chat"] .payment-footer-term:first-child,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .payment-footer-term:first-child{display:inline-block}
+html[data-skin="waterdrop"] body #view[data-route="chat"] .chat-messages .payment-card.payment-redpacket,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .chat-messages .payment-card.payment-redpacket{--classic-payment-card-bg:linear-gradient(145deg,rgba(243,159,140,.82),rgba(211,106,92,.66));--classic-payment-card-shadow:inset 0 1.5px 2px #fff4e9,inset 0 -2px 5px #f6b7a680,0 8px 20px #7832281f;background:var(--classic-payment-card-bg)!important}
+html[data-skin="waterdrop"] body #view[data-route="chat"] .payment-redpacket .payment-title,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .payment-redpacket .payment-title{color:#5b2c23}
+html[data-skin="waterdrop"] body #view[data-route="chat"] .payment-redpacket .payment-note,
+html[data-skin="waterdrop"] body #view[data-route="chat"] .payment-redpacket .payment-footer,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .payment-redpacket .payment-note,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .payment-redpacket .payment-footer{background:transparent;color:#673b2c}
+html[data-skin="waterdrop"] body #view[data-route="chat"] .payment-card.payment-state-received,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .payment-card.payment-state-received{background:var(--classic-payment-card-bg,var(--classic-pay-peach))!important;opacity:.9}
+html[data-skin="waterdrop"] body #view[data-route="chat"] .payment-card.payment-state-returned,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .payment-card.payment-state-returned{--classic-payment-card-bg:linear-gradient(145deg,rgba(232,219,207,.74),rgba(211,193,178,.54));--classic-payment-card-shadow:inset 0 1.5px 2px #fffffff0,inset 0 -2px 5px #ffffff66,0 5px 15px #65504412;background:var(--classic-payment-card-bg)!important}
+html[data-skin="waterdrop"] body #view[data-route="chat"] .payment-state-returned .payment-title,
+html[data-skin="waterdrop"] body #view[data-route="chat"] .payment-state-returned .payment-note,
+html[data-skin="waterdrop"] body #view[data-route="chat"] .payment-state-returned .payment-footer,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .payment-state-returned .payment-title,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .payment-state-returned .payment-note,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .payment-state-returned .payment-footer{color:#756357}
+html[data-skin="waterdrop"] body #view[data-route="chat"] .message-selected .payment-card,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .message-selected .payment-card{box-shadow:var(--classic-pay-shadow),0 0 0 2px #4b9f6d88}
+html[data-skin="waterdrop"] body .wallet-index-group{margin:6px 12px;border:var(--wd-rim);border-radius:20px;background:var(--wd-panel);box-shadow:var(--pt-group-shadow)}
+html[data-skin="waterdrop"] body .wallet-index-row{background:transparent;color:var(--wd-ink)}
+html[data-skin="waterdrop"] body .wallet-index-row+.wallet-index-row::before{background:var(--wd-line)}
+html[data-skin="waterdrop"] body .wallet-index-row>.fw-feature-icon{color:#d99038}
+html[data-skin="waterdrop"] body .wallet-index-row>small{color:var(--wd-muted)}
 
-/* Payment composition, recipient selection and numeric input. */
-body.wechat-classic #overlay .page-editor [data-payment-form] :is(.modal-header,.modal-body,.modal-error) { background:#f6f0e9;border-color:#e2d4c8; }
-body.wechat-classic #overlay .wallet-pay-page { background:linear-gradient(165deg,#f8f3ed,#f2e9df);color:var(--classic-pay-ink); }
-body.wechat-classic .transfer-head { background:transparent; }
-body.wechat-classic .transfer-to strong { color:#191919; }
-body.wechat-classic .transfer-to span { color:#777; }
-body.wechat-classic .transfer-head>.avatar { border:0;box-shadow:none; }
-body.wechat-classic .transfer-sheet {
-  border:0;border-radius:12px 12px 0 0;
-  background:#fff;box-shadow:none;
+@media(max-width:350px){
+body .wallet-balance-page .wallet-balance-card{margin-left:14px;margin-right:14px}
+body .wallet-transaction{padding-left:10px;padding-right:10px}
+body .wallet-transaction>:not([hidden])~:not([hidden]){margin-left:8px}
+body .wallet-transaction>strong{font-size:14px}
+body .payment-detail-record>:not([hidden])~:not([hidden]){margin-left:10px}
 }
-body.wechat-classic .transfer-label { color:#191919; }
-body.wechat-classic .transfer-sheet .pay-amount { border-color:#ddd; }
-body.wechat-classic .transfer-sheet .pay-amount :is(b,.pay-amount-text) { color:#191919; }
-body.wechat-classic .transfer-sheet .pay-amount-text.pay-amount-long { font-size:36px; }
-body.wechat-classic .pay-caret { background:var(--green); }
-body.wechat-classic #overlay .wallet-pay-note#transfer-note-editor { color:#576b95;min-height:44px;margin-top:10px;padding:12px 0; }
-body.wechat-classic #overlay .wallet-pay-note#transfer-note-editor.has-note { color:#191919; }
-body.wechat-classic #overlay .page-editor [data-payment-form="transfer"] :is(.modal-header,.modal-body,.modal-error),
-body.wechat-classic #overlay .wallet-pay-page.is-transfer { background:#ededed;border-color:#ddd;color:#191919; }
-body.wechat-classic .pay-keypad {
-  background:#f2f2f2;border-color:#ddd;box-shadow:none;
+@media(max-height:700px){
+body #overlay .is-redpacket .pay-keypad{grid-template-rows:repeat(4,44px)}
 }
-body.wechat-classic #overlay .pay-key { border:0;border-radius:5px;background:#fff;color:#191919;box-shadow:none; }
-body.wechat-classic #overlay .pay-key:active { background:#e5e5e5; }
-body.wechat-classic .pay-key>svg>path:first-child { fill:#191919; }
-body.wechat-classic #overlay .pay-key-action,
-body.wechat-classic #overlay .wallet-pay-confirm {
-  border:0;border-radius:5px;background:var(--green);
-  color:#fff;box-shadow:none;
+@media(prefers-reduced-motion:reduce){
+body .pay-caret{animation:none}
 }
-body.wechat-classic #overlay .pay-key-action:disabled,
-body.wechat-classic #overlay .wallet-pay-confirm:disabled { background:#d5eadf;color:#52685a;box-shadow:none;opacity:1; }
-body.wechat-classic #overlay .wallet-pay-page.is-redpacket .wallet-pay-confirm { background:linear-gradient(145deg,#e9a18e,#ce7464);color:#fff3df; }
-body.wechat-classic #overlay .wallet-pay-page.is-redpacket .wallet-pay-confirm:disabled { background:#e8c4b7;color:#805c4e; }
-body.wechat-classic #overlay .wallet-pay-page.is-redpacket .pay-key-action { background:linear-gradient(145deg,#e9a18e,#ce7464);color:#fff3df; }
-body.wechat-classic .redpacket-amount-row,
-body.wechat-classic .redpacket-blessing,
-body.wechat-classic .redpacket-cover-row {
-  border:var(--classic-pay-rim);border-radius:15px;background:#fffaf1c9;box-shadow:inset 0 1px 2px #fff,0 3px 12px #704f3209;color:#72533e;
-}
-body.wechat-classic .redpacket-blessing>input { color:var(--classic-pay-ink); }
-body.wechat-classic .redpacket-blessing>input::placeholder { color:#b0a091; }
-body.wechat-classic .redpacket-blessing>button { color:#ad8460; }
-body.wechat-classic #overlay .is-redpacket .redpacket-blessing { padding-block:10px; }
-body.wechat-classic #overlay .is-redpacket #redpacket-emoji { flex-basis:44px;width:44px;height:44px; }
-body.wechat-classic #overlay #redpacket-emoji>span:last-child { right:4px;bottom:4px; }
-body.wechat-classic .redpacket-amount-row .pay-amount { color:var(--classic-pay-ink); }
-body.wechat-classic .redpacket-amount-row .pay-amount.is-empty .pay-amount-text { color:#b2a18f; }
-body.wechat-classic .redpacket-amount-row .pay-caret { background:#c47a64; }
-body.wechat-classic .redpacket-cover-row>.icon { color:#b1a08e; }
-body.wechat-classic .redpacket-total { color:#795739; }
-body.wechat-classic .redpacket-selected-sticker>button {
-  display:grid;place-items:center;isolation:isolate;left:42px;top:-10px;width:44px;height:44px;border:0;background:transparent;color:#795e47;
-}
-body.wechat-classic .redpacket-selected-sticker>button::before {
-  content:'';position:absolute;z-index:-1;width:22px;height:22px;border:1px solid #fff9;border-radius:50%;background:#eadacb;
-}
-body.wechat-classic .wallet-recipients { margin:0;padding:14px;background:transparent; }
-body.wechat-classic .wallet-recipient { border:var(--classic-pay-rim);border-radius:16px;padding:12px;background:#ffffffac;color:var(--classic-pay-ink);box-shadow:0 3px 12px #704f3209; }
-body.wechat-classic .wallet-recipient+.wallet-recipient { margin-top:9px;border-top:var(--classic-pay-rim); }
-
-/* Note dialog and sticker drawer preserve the existing cancel/back behavior. */
-body.wechat-classic .transfer-note-dialog {
-  border:0;border-radius:12px;background:#fff;
-  box-shadow:none;color:#191919;
-}
-body.wechat-classic .transfer-note-dialog::backdrop { background:#0006; }
-body.wechat-classic .transfer-note-dialog>input { border-color:var(--green);color:#191919;caret-color:var(--green); }
-body.wechat-classic .transfer-note-dialog>input::placeholder { color:#aaa; }
-body.wechat-classic .transfer-note-actions { border-color:#e5e5e5; }
-body.wechat-classic .transfer-note-actions>button { color:#576b95; }
-body.wechat-classic .transfer-note-actions>button+button { border-color:#e5e5e5;color:var(--green-dark); }
-body.wechat-classic .redpacket-sticker-panel {
-  border:var(--classic-pay-rim);border-bottom:0;border-radius:22px 22px 0 0;overflow:hidden;
-  background:#f8f0e5;box-shadow:0 -8px 24px #75533b16;
-}
-body.wechat-classic .redpacket-sticker-tabs { background:#f4eadf;border-color:#ddcebf; }
-body.wechat-classic .redpacket-sticker-tabs>button { color:#94795e; }
-body.wechat-classic .redpacket-sticker-tabs>button[aria-selected="true"] { background:#fffaf1;box-shadow:inset 0 1px 2px #fff,0 2px 5px #7052390d; }
-body.wechat-classic .redpacket-sticker-tabs>[data-packet-collapse] { width:44px;height:44px;padding:10px;background:#e8dbcc; }
-body.wechat-classic .redpacket-sticker-content>h3 { color:#9c856c; }
-body.wechat-classic .redpacket-sticker-content .sticker-grid>.add-sticker { border-color:#b39b81;border-radius:13px;color:#9a8064; }
-body.wechat-classic .redpacket-emoji-search { background:#fffaf2;border:1px solid #fff;border-radius:12px; }
-body.wechat-classic .redpacket-emoji-search>input { color:var(--classic-pay-ink); }
-body.wechat-classic .redpacket-emoji-search>input::placeholder { color:#ab9b89; }
-
-@media(max-width:350px) {
-  body.wechat-classic .wallet-balance-page .wallet-balance-card { margin-left:14px;margin-right:14px; }
-  body.wechat-classic .wallet-transaction { gap:8px;padding-left:10px;padding-right:10px; }
-  body.wechat-classic .wallet-transaction>strong { font-size:14px; }
-  body.wechat-classic .payment-detail-record { gap:10px; }
-}
-@media(max-height:700px) {
-  body.wechat-classic #overlay .is-redpacket .pay-keypad { grid-template-rows:repeat(4,44px); }
-}
-@media(prefers-reduced-motion:reduce) {
-  body.wechat-classic .pay-caret { animation:none; }
-}
-.payment-receipt-row { display:flex; justify-content:center; margin:8px 0 14px; }
-.payment-receipt {
-  display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center;
-  gap:10px; width:244px; max-width:100%; min-height:56px; padding:9px 12px;
-  border:1px solid #ead9cc; border-radius:10px; background:#fff5eb;
-  color:#402d23; text-align:left; font-size:14px;
-}
-.payment-receipt-icon {
-  display:grid; place-items:center; width:28px; height:28px; border-radius:50%;
-  color:#725035; background:#f5e2cf;
-}
-.payment-receipt-icon .icon { width:16px; height:16px; }
-.payment-receipt-copy { display:grid; gap:2px; min-width:0; }
-.payment-receipt-copy > span { font-size:11px; color:#725c4f; overflow-wrap:anywhere; }
-.payment-receipt-amount { font-variant-numeric:tabular-nums; }
-button.payment-receipt:focus-visible { outline:2px solid #8b593b; outline-offset:2px; }
-html[data-skin="waterdrop"] .payment-receipt {
-  background:rgba(255,250,245,.84); border-color:#fff; border-radius:16px;
-  box-shadow:inset 0 1px 2px #fff,0 4px 12px #71504415;
-}
+.payment-receipt-row{display:flex;justify-content:center;margin:8px 0 14px}
+.payment-receipt{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;width:auto;max-width:100%;min-height:36px;padding:6px 12px;border:.5px solid rgba(0,0,0,.07);border-radius:8px;background:rgba(255,255,255,.88);color:var(--ink-secondary);text-align:left;font-size:12.5px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.payment-receipt{grid-gap:8px}
+.payment-receipt-icon{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fa9d3b;background:#fff4e5}
+.payment-receipt-icon .icon{width:13px;height:13px}
+.payment-receipt-copy{display:grid;min-width:0}
+.payment-receipt-copy{grid-gap:2px}
+.payment-receipt-copy > span{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.payment-receipt-amount{font-variant-numeric:tabular-nums}
+button.payment-receipt:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+html[data-skin="waterdrop"] .payment-receipt{width:244px;min-height:52px;padding:9px 12px;background:rgba(255,255,255,.88);border:1px solid #fff;border-radius:16px;color:var(--wd-ink);font-size:13.5px;box-shadow:inset 0 1px 2px #fff,0 4px 12px rgba(15,25,40,.08)}
+html[data-skin="waterdrop"] .payment-receipt-icon{width:28px;height:28px;background:#fff4e5;color:#e0882f}
+html[data-skin="waterdrop"] .payment-receipt-icon .icon{width:16px;height:16px}

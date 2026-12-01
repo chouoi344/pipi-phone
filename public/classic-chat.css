@@ -3,558 +3,358 @@
  * Clean #ededed canvas, native SVG chrome, crisp bubble tails, clean white
  * rectangular composer. Waterdrop overrides sit cleanly in waterdrop-chat.css.
  */
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] {
-  font-family: var(--ui-font);
-  font-synthesis: weight style;
-  color: #191a1d;
+body #view[data-route="chat"],
+body .view-stack-layer[data-route="chat"]{font-family:var(--ui-font);font-synthesis:weight style;color:#191a1d}
+body #view[data-route="chat"] > .topbar,
+body .view-stack-layer[data-route="chat"] > .topbar{height:auto;min-height:48px;padding:4px 10px;display:grid;grid-template-columns:76px minmax(0, 1fr) 76px;align-items:center;line-height:1.4;border-bottom:.5px solid #d9d9d9;box-shadow:none;background:#ededed}
+body #view[data-route="chat"] .topbar h2,
+body .view-stack-layer[data-route="chat"] .topbar h2{display:flex;flex-direction:column;justify-self:center;align-items:center;justify-content:center;width:100%;min-width:0;max-width:100%;min-height:36px;height:auto;margin:0;padding:0 8px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border-radius:999px;font-size:17px;line-height:1.412;font-weight:600;letter-spacing:0;color:#191919}
+body #view[data-route="chat"] .topbar .back-btn,
+body #view[data-route="chat"] .topbar .icon-btn,
+body .view-stack-layer[data-route="chat"] .topbar .back-btn,
+body .view-stack-layer[data-route="chat"] .topbar .icon-btn{display:inline-flex;align-items:center;justify-content:center;height:auto;min-height:44px;min-width:44px;font-size:15px;font-weight:500;line-height:1.45;padding:0 8px;border:0;border-radius:999px;background:transparent;box-shadow:none;color:var(--icon-primary)}
+body #view[data-route="chat"] .topbar .back-btn>:not([hidden])~:not([hidden]){margin-left:5px}
+body #view[data-route="chat"] .topbar .icon-btn>:not([hidden])~:not([hidden]){margin-left:5px}
+body .view-stack-layer[data-route="chat"] .topbar .back-btn>:not([hidden])~:not([hidden]){margin-left:5px}
+body .view-stack-layer[data-route="chat"] .topbar .icon-btn>:not([hidden])~:not([hidden]){margin-left:5px}
+body #view[data-route="chat"] .topbar .back-btn,
+body .view-stack-layer[data-route="chat"] .topbar .back-btn{justify-content:flex-start;padding-left:6px}
+body #view[data-route="chat"] .topbar .icon-btn,
+body .view-stack-layer[data-route="chat"] .topbar .icon-btn{width:44px;padding:0;justify-self:end}
+body #view[data-route="chat"] .topbar .icon,
+body .view-stack-layer[data-route="chat"] .topbar .icon{width:20px;height:20px}
+body #view[data-route="chat"] .topbar .nav-back-mark,
+body .view-stack-layer[data-route="chat"] .topbar .nav-back-mark{width:10px;height:18px}
+body #view[data-route="chat"] .topbar .nav-more-mark,
+body .view-stack-layer[data-route="chat"] .topbar .nav-more-mark{width:18px;height:18px}
+body #view[data-route="chat"] .topbar [data-chat-title],
+body .view-stack-layer[data-route="chat"] .topbar [data-chat-title]{width:100%;text-align:center}
+body #view[data-route="chat"] > .chat-selection-head,
+body .view-stack-layer[data-route="chat"] > .chat-selection-head{grid-template-columns:minmax(44px, max-content) minmax(0, 1fr) 44px;height:auto}
+body #view[data-route="chat"] .chat-selection-head h2,
+body .view-stack-layer[data-route="chat"] .chat-selection-head h2{white-space:normal;line-height:1.35;text-align:center}
+body #view[data-route="chat"] .chat-retry-status,
+body .view-stack-layer[data-route="chat"] .chat-retry-status{max-width:100%;font-size:11px;line-height:1.45}
+body #view[data-route="chat"] .chat-retry-status > span,
+body .view-stack-layer[data-route="chat"] .chat-retry-status > span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+body #view[data-route="chat"] .chat-retry-status button,
+body .view-stack-layer[data-route="chat"] .chat-retry-status button{flex:none}
+body #view[data-route="chat"] .chat-back-count,
+body .view-stack-layer[data-route="chat"] .chat-back-count{min-width:20px;min-height:21px;margin-left:0;padding:0 6px;border-radius:999px;background:#d5d7da;color:#191919;font-size:12px;line-height:1.5;font-weight:600}
+body #view[data-route="chat"] > .chat-messages,
+body .view-stack-layer[data-route="chat"] > .chat-messages{padding:12px 12px 16px;background-color:#ededed}
+body #view[data-route="chat"] .system-message,
+body .view-stack-layer[data-route="chat"] .system-message,
+body #view[data-route="chat"] .message-date,
+body .view-stack-layer[data-route="chat"] .message-date{margin:8px auto 14px;padding:0 16px;max-width:82%;color:#9a9fa8;font-size:12px;line-height:1.5;font-weight:400}
+body #view[data-route="chat"] .system-message--pat.is-incoming-pat,
+body .view-stack-layer[data-route="chat"] .system-message--pat.is-incoming-pat{color:#595d66;font-weight:600}
+html[data-skin="classic"] body #view[data-route="chat"].has-custom-wallpaper .system-message,
+html[data-skin="classic"] body .view-stack-layer[data-route="chat"].has-custom-wallpaper .system-message,
+html[data-skin="classic"] body #view[data-route="chat"].has-custom-wallpaper .message-date,
+html[data-skin="classic"] body .view-stack-layer[data-route="chat"].has-custom-wallpaper .message-date{width:fit-content;padding:3px 10px;border-radius:5px;background:rgba(0, 0, 0, .24);color:rgba(255, 255, 255, .94)}
+html[data-skin="classic"] body #view[data-route="chat"].has-custom-wallpaper .system-message--pat.is-incoming-pat,
+html[data-skin="classic"] body .view-stack-layer[data-route="chat"].has-custom-wallpaper .system-message--pat.is-incoming-pat{background:rgba(0, 0, 0, .32);color:#fff;font-weight:600}
+html[data-skin="classic"] body #view[data-route="chat"].has-custom-wallpaper .recall-edit,
+html[data-skin="classic"] body .view-stack-layer[data-route="chat"].has-custom-wallpaper .recall-edit{color:#d8e7ff;font-weight:500}
+body #view[data-route="chat"] .chat-messages .message-row,
+body .view-stack-layer[data-route="chat"] .chat-messages .message-row{align-items:flex-start;margin-bottom:14px}
+body #view[data-route="chat"] .chat-messages .message-row>:not([hidden])~:not([hidden]){margin-left:11px}
+body #view[data-route="chat"] .chat-messages .message-row.mine>:not([hidden])~:not([hidden]){margin-left:0;margin-right:11px}
+body .view-stack-layer[data-route="chat"] .chat-messages .message-row>:not([hidden])~:not([hidden]){margin-left:11px}
+body .view-stack-layer[data-route="chat"] .chat-messages .message-row.mine>:not([hidden])~:not([hidden]){margin-left:0;margin-right:11px}
+body #view[data-route="chat"] .chat-messages .message-row > .message-avatar,
+body #view[data-route="chat"] .chat-messages .message-row > span:first-child,
+body .view-stack-layer[data-route="chat"] .chat-messages .message-row > .message-avatar,
+body .view-stack-layer[data-route="chat"] .chat-messages .message-row > span:first-child{flex:0 0 auto;align-self:flex-start;margin-top:0}
+body #view[data-route="chat"] .chat-messages .message-row > .message-select,
+body .view-stack-layer[data-route="chat"] .chat-messages .message-row > .message-select{align-self:center}
+body #view[data-route="chat"] .chat-messages .message-row:last-child,
+body .view-stack-layer[data-route="chat"] .chat-messages .message-row:last-child{margin-bottom:0}
+.chat-history-more{display:block;min-height:40px;margin:0 auto 10px;padding:0 16px;border-radius:999px;background:#fff;color:#52617b;font-size:13px;box-shadow:0 1px 3px rgba(0, 0, 0, .06)}
+html[data-skin="waterdrop"] .chat-history-more{background:rgba(255, 255, 255, .78);border:1px solid rgba(255, 255, 255, .9);-webkit-backdrop-filter:var(--glass-scroll-filter);backdrop-filter:var(--glass-scroll-filter)}
+body #view[data-route="chat"] .message-row > .message-avatar,
+body .view-stack-layer[data-route="chat"] .message-row > .message-avatar{align-self:flex-start;margin-top:0}
+body #view[data-route="chat"] .message-row .avatar,
+body .view-stack-layer[data-route="chat"] .message-row .avatar{--avatar-size:40px;width:40px;height:40px;border-radius:5px;border:0;box-shadow:none;font-size:16px}
+body #view[data-route="chat"] .chat-messages .message-body,
+body .view-stack-layer[data-route="chat"] .chat-messages .message-body{max-width:72%;min-width:0}
+body #view[data-route="chat"] .chat-messages .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card),
+body .view-stack-layer[data-route="chat"] .chat-messages .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card){display:block;width:fit-content;max-width:100%;min-height:40px;padding:9px 13px;border:0;border-radius:5px;background:#fff;box-shadow:0 .5px 1.5px rgba(0, 0, 0, .04);color:#191919;font-size:16px;font-weight:400;line-height:1.46;letter-spacing:normal;word-break:break-word;overflow-wrap:break-word;text-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+body #view[data-route="chat"] .chat-messages .mine .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card),
+body .view-stack-layer[data-route="chat"] .chat-messages .mine .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card){background:#95ec69}
+body #view[data-route="chat"] .chat-messages .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card)::before,
+body .view-stack-layer[data-route="chat"] .chat-messages .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card)::before{display:block;top:15px;width:9px;height:9px;border-radius:1.5px;background:inherit}
+body #view[data-route="chat"] .chat-messages .message-row:not(.mine) .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card)::before,
+body .view-stack-layer[data-route="chat"] .chat-messages .message-row:not(.mine) .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card)::before{left:-4px}
+body #view[data-route="chat"] .chat-messages .mine .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card)::before,
+body .view-stack-layer[data-route="chat"] .chat-messages .mine .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card)::before{right:-4px}
+body #view[data-route="chat"] .chat-messages .voice-body > .message-bubble,
+body .view-stack-layer[data-route="chat"] .chat-messages .voice-body > .message-bubble{width:max(96px, var(--voice-width));min-width:96px}
+body #view[data-route="chat"] .voice-message,
+body .view-stack-layer[data-route="chat"] .voice-message{display:flex;align-items:center;justify-content:flex-start;width:100%;min-width:0;font-size:15px;line-height:1.47;font-variant-numeric:tabular-nums}
+body #view[data-route="chat"] .voice-message>:not([hidden])~:not([hidden]){margin-left:8px}
+body #view[data-route="chat"] .voice-message.voice-mine>:not([hidden])~:not([hidden]){margin-left:0;margin-right:8px}
+body .view-stack-layer[data-route="chat"] .voice-message>:not([hidden])~:not([hidden]){margin-left:8px}
+body .view-stack-layer[data-route="chat"] .voice-message.voice-mine>:not([hidden])~:not([hidden]){margin-left:0;margin-right:8px}
+body #view[data-route="chat"] .voice-mine,
+body .view-stack-layer[data-route="chat"] .voice-mine{flex-direction:row-reverse;justify-content:flex-start}
+body #view[data-route="chat"] .voice-body .voice-signal,
+body .view-stack-layer[data-route="chat"] .voice-body .voice-signal{width:17px;height:20px;color:var(--icon-primary)}
+body #view[data-route="chat"] .mine .message-failure,
+body .view-stack-layer[data-route="chat"] .mine .message-failure{left:-44px;top:-2px;width:44px;height:44px;min-width:44px;min-height:44px;border-radius:50%;background:transparent;color:#fff;font-size:12px;font-weight:700;isolation:isolate}
+body #view[data-route="chat"] .mine .message-failure::before,
+body .view-stack-layer[data-route="chat"] .mine .message-failure::before{content:'';position:absolute;top:13px;right:13px;bottom:13px;left:13px;z-index:-1;border-radius:50%;background:#d93630}
+body #view[data-route="chat"] > .chat-composer,
+body .view-stack-layer[data-route="chat"] > .chat-composer{padding:0 0 var(--safe-bottom, 0px);background:#f6f6f6;border-top:.5px solid #dcdcdc;box-shadow:none}
+body #view[data-route="chat"] > .chat-composer.emoji-open,
+body .view-stack-layer[data-route="chat"] > .chat-composer.emoji-open{padding-bottom:0}
+body #view[data-route="chat"] .composer-quote [data-action="clear-quote"],
+body #view[data-route="chat"] .compose-image-preview [data-action="clear-image"],
+body .view-stack-layer[data-route="chat"] .composer-quote [data-action="clear-quote"],
+body .view-stack-layer[data-route="chat"] .compose-image-preview [data-action="clear-image"]{min-width:44px;min-height:44px}
+body #view[data-route="chat"] .compose-row.classic-compose-row,
+body .view-stack-layer[data-route="chat"] .compose-row.classic-compose-row{display:flex;align-items:flex-end;min-height:58px;padding:6px 8px}
+body #view[data-route="chat"] .compose-row.classic-compose-row>:not([hidden])~:not([hidden]){margin-left:0}
+body .view-stack-layer[data-route="chat"] .compose-row.classic-compose-row>:not([hidden])~:not([hidden]){margin-left:0}
+body #view[data-route="chat"] .classic-compose-row > :not([hidden]) ~ :not([hidden]),
+body .view-stack-layer[data-route="chat"] .classic-compose-row > :not([hidden]) ~ :not([hidden]){margin-left:4px}
+body #view[data-route="chat"] .classic-compose-row > .icon-btn,
+body .view-stack-layer[data-route="chat"] .classic-compose-row > .icon-btn,
+body #view[data-route="chat"] .classic-chat-send,
+body .view-stack-layer[data-route="chat"] .classic-chat-send{position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;flex:none;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:10px;background:transparent;box-shadow:none;color:var(--icon-primary);font-size:14px;font-weight:600;transition:transform .14s ease, color .16s ease}
+body #view[data-route="chat"] .classic-compose-row > .icon-btn > .icon,
+body .view-stack-layer[data-route="chat"] .classic-compose-row > .icon-btn > .icon{width:27px;height:27px;margin:0}
+body #view[data-route="chat"] .classic-chat-send,
+body .view-stack-layer[data-route="chat"] .classic-chat-send{color:var(--icon-secondary)}
+body #view[data-route="chat"] .classic-chat-send::before,
+body .view-stack-layer[data-route="chat"] .classic-chat-send::before{content:'';position:absolute;top:2px;right:2px;bottom:2px;left:2px;z-index:-1;border-radius:8px;background:#e6e9ed;transition:background-color .16s ease, box-shadow .16s ease}
+body #view[data-route="chat"] .classic-chat-send.has-draft,
+body .view-stack-layer[data-route="chat"] .classic-chat-send.has-draft{color:var(--icon-inverse)}
+body #view[data-route="chat"] .classic-chat-send.has-draft::before,
+body .view-stack-layer[data-route="chat"] .classic-chat-send.has-draft::before{background:var(--green);box-shadow:0 2px 6px rgba(7, 193, 96, .22)}
+body #view[data-route="chat"] .classic-chat-send .icon,
+body .view-stack-layer[data-route="chat"] .classic-chat-send .icon{width:19px;height:19px}
+body #view[data-route="chat"] .classic-chat-send:disabled,
+body .view-stack-layer[data-route="chat"] .classic-chat-send:disabled{opacity:.42}
+body #view[data-route="chat"] .compose-row .compose-trailing,
+body .view-stack-layer[data-route="chat"] .compose-row .compose-trailing{margin:0;height:auto;min-height:44px}
+body #view[data-route="chat"] .compose-row .compose-trailing[hidden],
+body .view-stack-layer[data-route="chat"] .compose-row .compose-trailing[hidden],
+body #view[data-route="chat"] .classic-chat-send[hidden],
+body .view-stack-layer[data-route="chat"] .classic-chat-send[hidden]{display:none}
+body #view[data-route="chat"] .compose-field,
+body #view[data-route="chat"] .classic-voice-field,
+body .view-stack-layer[data-route="chat"] .compose-field,
+body .view-stack-layer[data-route="chat"] .classic-voice-field{position:relative;display:flex;align-items:center;flex:1;min-width:0;min-height:42px;margin-bottom:1px;border:.5px solid #e2e4e8;border-radius:6px;background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;transition:border-color .16s ease}
+body #view[data-route="chat"] .compose-field .compose-input,
+body .view-stack-layer[data-route="chat"] .compose-field .compose-input{display:block;width:100%;min-width:0;min-height:max(40px, calc(1.375em + 18px));max-height:112px;padding:9px 2px 9px 11px;border:0;border-radius:0;background:transparent;color:#191919;font-size:16px;--editable-font-size:16px;line-height:1.375;font-weight:400;letter-spacing:normal;outline:none;box-shadow:none;overflow-wrap:anywhere;white-space:pre-wrap;overflow:auto;align-self:stretch}
+body #view[data-route="chat"] .compose-field.compose-multiline,
+body .view-stack-layer[data-route="chat"] .compose-field.compose-multiline{border-radius:8px}
+body #view[data-route="chat"] .compose-input:empty::before,
+body .view-stack-layer[data-route="chat"] .compose-input:empty::before{content:attr(data-placeholder);color:#67707c;pointer-events:none}
+body #view[data-route="chat"] .compose-row .classic-inline-more,
+body .view-stack-layer[data-route="chat"] .compose-row .classic-inline-more{position:relative;flex:0 0 44px;align-self:flex-end;display:inline-flex;align-items:center;justify-content:center;width:44px;min-width:44px;height:44px;min-height:44px;margin:-1px 0;padding:0;border:0;border-radius:50%;color:var(--icon-primary);background:transparent}
+body #view[data-route="chat"] .compose-row .classic-inline-more > .icon,
+body .view-stack-layer[data-route="chat"] .compose-row .classic-inline-more > .icon{width:21px;height:21px;margin:0}
+body #view[data-route="chat"] .compose-field > .voice-record,
+body #view[data-route="chat"] .classic-voice-field > .voice-record,
+body .view-stack-layer[data-route="chat"] .compose-field > .voice-record,
+body .view-stack-layer[data-route="chat"] .classic-voice-field > .voice-record{align-self:stretch;height:auto;min-height:40px;padding:0 2px;line-height:1.35;white-space:nowrap;border:0;border-radius:inherit;background:transparent;color:#191919;font-size:16px;font-weight:500}
+body #view[data-route="chat"] .compose-field > .voice-record.recording,
+body #view[data-route="chat"] .classic-voice-field > .voice-record.recording,
+body .view-stack-layer[data-route="chat"] .compose-field > .voice-record.recording,
+body .view-stack-layer[data-route="chat"] .classic-voice-field > .voice-record.recording{color:#c53d3d;background:rgba(197, 61, 61, .07)}
+body #view[data-route="chat"] .compose-panel .compose-dictation,
+body .view-stack-layer[data-route="chat"] .compose-panel .compose-dictation{position:static;color:var(--icon-secondary);border-radius:0;background:transparent}
+body #view[data-route="chat"] .compose-panel .compose-dictation .icon,
+body .view-stack-layer[data-route="chat"] .compose-panel .compose-dictation .icon{width:30px;height:32px}
+body #view[data-route="chat"] .compose-panel .compose-dictation.recording .panel-icon,
+body .view-stack-layer[data-route="chat"] .compose-panel .compose-dictation.recording .panel-icon{color:var(--icon-active)}
+body #view[data-route="chat"] .panel-dots,
+body .view-stack-layer[data-route="chat"] .panel-dots{height:44px;padding:0;align-items:center}
+body #view[data-route="chat"] .panel-dots>:not([hidden])~:not([hidden]){margin-left:0}
+body .view-stack-layer[data-route="chat"] .panel-dots>:not([hidden])~:not([hidden]){margin-left:0}
+body #view[data-route="chat"] .panel-dots button,
+body .view-stack-layer[data-route="chat"] .panel-dots button{display:grid;place-items:center;width:44px;height:44px;border-radius:0;background:transparent}
+body #view[data-route="chat"] .panel-dots button::after,
+body .view-stack-layer[data-route="chat"] .panel-dots button::after{content:'';width:7px;height:7px;border-radius:50%;background:#ddd}
+body #view[data-route="chat"] .panel-dots button.active::after,
+body .view-stack-layer[data-route="chat"] .panel-dots button.active::after{background:#7b7b7b}
+body #view[data-route="chat"] .dictation-status,
+body .view-stack-layer[data-route="chat"] .dictation-status{min-height:48px;padding:3px 12px;line-height:1.5;color:#555b66}
+body #view[data-route="chat"] .dictation-status>:not([hidden])~:not([hidden]){margin-left:6px}
+body .view-stack-layer[data-route="chat"] .dictation-status>:not([hidden])~:not([hidden]){margin-left:6px}
+body #view[data-route="chat"] .dictation-status > span,
+body .view-stack-layer[data-route="chat"] .dictation-status > span{flex:1;min-width:0}
+body #view[data-route="chat"] .dictation-actions,
+body .view-stack-layer[data-route="chat"] .dictation-actions{display:flex;flex:none}
+body #view[data-route="chat"] .dictation-actions>:not([hidden])~:not([hidden]){margin-left:4px}
+body .view-stack-layer[data-route="chat"] .dictation-actions>:not([hidden])~:not([hidden]){margin-left:4px}
+body #view[data-route="chat"] .dictation-actions button,
+body .view-stack-layer[data-route="chat"] .dictation-actions button{min-width:44px;min-height:44px;padding:0 6px;color:#555b66}
+body #view[data-route="chat"] .dictation-actions [data-action="finish-dictation"],
+body .view-stack-layer[data-route="chat"] .dictation-actions [data-action="finish-dictation"]{color:var(--green-dark);font-weight:500}
+body #view[data-route="chat"] .dictation-actions button:disabled,
+body .view-stack-layer[data-route="chat"] .dictation-actions button:disabled{color:#999}
+body #view[data-route="chat"] .compose-field:focus-within,
+body .view-stack-layer[data-route="chat"] .compose-field:focus-within{border-color:#c9cfd6;box-shadow:none}
+body #view[data-route="chat"] .classic-chat-send:focus-visible,
+body #view[data-route="chat"] .classic-inline-more:focus-visible,
+body .view-stack-layer[data-route="chat"] .classic-chat-send:focus-visible,
+body .view-stack-layer[data-route="chat"] .classic-inline-more:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+body #view[data-route="chat"] .emoji-toolbar,
+body .view-stack-layer[data-route="chat"] .emoji-toolbar{height:48px;min-height:48px;padding:2px 14px;border-top:.5px solid #e2e2e2;background:#f6f6f6}
+body #view[data-route="chat"] .emoji-toolbar>:not([hidden])~:not([hidden]){margin-left:12px}
+body .view-stack-layer[data-route="chat"] .emoji-toolbar>:not([hidden])~:not([hidden]){margin-left:12px}
+body #view[data-route="chat"] .emoji-toolbar button,
+body .view-stack-layer[data-route="chat"] .emoji-toolbar button{width:44px;height:44px;padding:5px;border-radius:8px;background:transparent}
+body #view[data-route="chat"] .emoji-toolbar button.active,
+body .view-stack-layer[data-route="chat"] .emoji-toolbar button.active{background:#fff;box-shadow:0 1px 2px rgba(0, 0, 0, .06)}
+body #view[data-route="chat"] .emoji-toolbar .icon,
+body #view[data-route="chat"] .emoji-toolbar [data-emoji-tab] .icon,
+body .view-stack-layer[data-route="chat"] .emoji-toolbar .icon,
+body .view-stack-layer[data-route="chat"] .emoji-toolbar [data-emoji-tab] .icon{width:22px;height:22px}
+body #view[data-route="chat"] .emoji-board,
+body .view-stack-layer[data-route="chat"] .emoji-board{height:calc(228px + var(--safe-bottom, 0px));max-height:calc(var(--app-height, 100vh) - 180px);background:#ececec}
+body #view[data-route="chat"] .emoji-drag-handle,
+body .view-stack-layer[data-route="chat"] .emoji-drag-handle{height:14px}
+body #view[data-route="chat"] .emoji-drag-handle > span,
+body .view-stack-layer[data-route="chat"] .emoji-drag-handle > span{width:36px;height:3.5px;background:#c9ccd1}
+body #view[data-route="chat"] .emoji-scroll,
+body .view-stack-layer[data-route="chat"] .emoji-scroll{padding:2px 14px calc(60px + var(--safe-bottom, 0px))}
+body #view[data-route="chat"] .emoji-scroll h3,
+body .view-stack-layer[data-route="chat"] .emoji-scroll h3,
+body #view[data-route="chat"] .emoji-scroll h3:not(.recent-emoji-heading),
+body .view-stack-layer[data-route="chat"] .emoji-scroll h3:not(.recent-emoji-heading){margin:0 0 6px;transform:none;color:#6b7280;font-size:12px;font-weight:500;line-height:1.5}
+body #view[data-route="chat"] .emoji-grid,
+body .view-stack-layer[data-route="chat"] .emoji-grid{grid-template-columns:repeat(7, minmax(0, 1fr));justify-content:stretch;margin:0 0 10px;transform:none}
+body #view[data-route="chat"] .emoji-grid{grid-gap:8px 0}
+body .view-stack-layer[data-route="chat"] .emoji-grid{grid-gap:8px 0}
+body #view[data-route="chat"] .emoji-grid button,
+body .view-stack-layer[data-route="chat"] .emoji-grid button{width:100%;height:34px;padding:0;border-radius:8px}
+body #view[data-route="chat"] .emoji-grid .wechat-emoji,
+body .view-stack-layer[data-route="chat"] .emoji-grid .wechat-emoji{transform:scale(1.04)}
+body #view[data-route="chat"] .emoji-action-backdrop,
+body .view-stack-layer[data-route="chat"] .emoji-action-backdrop{left:auto;right:0;width:126px;height:calc(52px + var(--safe-bottom, 0px));border-radius:18px 0 0 0;background:linear-gradient(90deg, transparent, #ececec 22%)}
+body #view[data-route="chat"] .emoji-floating,
+body .view-stack-layer[data-route="chat"] .emoji-floating{right:12px;bottom:calc(6px + var(--safe-bottom, 0px))}
+body #view[data-route="chat"] .emoji-floating>:not([hidden])~:not([hidden]){margin-left:8px}
+body .view-stack-layer[data-route="chat"] .emoji-floating>:not([hidden])~:not([hidden]){margin-left:8px}
+body #view[data-route="chat"] .emoji-floating button,
+body .view-stack-layer[data-route="chat"] .emoji-floating button{min-width:50px;width:auto;height:auto;min-height:44px;padding:0 10px;border-radius:8px;font-size:14px;font-weight:500}
+body #view[data-route="chat"] .emoji-floating [data-action="emoji-delete"] .icon,
+body .view-stack-layer[data-route="chat"] .emoji-floating [data-action="emoji-delete"] .icon{width:21px;height:21px;transform:none}
+body #view[data-route="chat"] .classic-chat-send:active:not(:disabled),
+body #view[data-route="chat"] .classic-compose-row > .icon-btn:active:not(:disabled),
+body .view-stack-layer[data-route="chat"] .classic-chat-send:active:not(:disabled),
+body .view-stack-layer[data-route="chat"] .classic-compose-row > .icon-btn:active:not(:disabled){transform:scale(.95)}
+@media (hover: hover){
+body #view[data-route="chat"] .classic-inline-more:hover,
+body .view-stack-layer[data-route="chat"] .classic-inline-more:hover{background:#f2f3f5}
 }
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] > .topbar {
-  height: auto;
-  min-height: 48px;
-  padding: 4px 10px;
-  display: grid;
-  grid-template-columns: 76px minmax(0, 1fr) 76px;
-  align-items: center;
-  line-height: 1.4;
-  border-bottom: .5px solid #d9d9d9;
-  box-shadow: none;
-  background: #ededed;
+@media (prefers-reduced-motion: reduce){
+body #view[data-route="chat"] .classic-chat-send,
+body #view[data-route="chat"] .classic-compose-row > .icon-btn,
+body #view[data-route="chat"] .compose-field,
+body #view[data-route="chat"] .classic-voice-field,
+body .view-stack-layer[data-route="chat"] .classic-chat-send,
+body .view-stack-layer[data-route="chat"] .classic-compose-row > .icon-btn,
+body .view-stack-layer[data-route="chat"] .compose-field,
+body .view-stack-layer[data-route="chat"] .classic-voice-field{transition:none}
 }
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .topbar h2 {
-  display: flex;
-  flex-direction: column;
-  justify-self: center;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  min-height: 36px;
-  height: auto;
-  margin: 0;
-  padding: 0 8px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  border-radius: 999px;
-  font-size: 17px;
-  line-height: 1.412;
-  font-weight: 600;
-  letter-spacing: 0;
-  color: #191919;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .topbar :is(.back-btn, .icon-btn) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: auto;
-  min-height: 44px;
-  min-width: 44px;
-  gap: 5px;
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 1.45;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  box-shadow: none;
-  color: var(--icon-primary);
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .topbar .back-btn {
-  justify-content: flex-start;
-  padding-left: 6px;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .topbar .icon-btn {
-  width: 44px;
-  padding: 0;
-  justify-self: end;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .topbar .icon {
-  width: 20px;
-  height: 20px;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .topbar .nav-back-mark {
-  width: 10px;
-  height: 18px;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .topbar .nav-more-mark {
-  width: 18px;
-  height: 18px;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .topbar [data-chat-title] {
-  width: 100%;
-  text-align: center;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] > .chat-selection-head {
-  grid-template-columns: minmax(44px, max-content) minmax(0, 1fr) 44px;
-  height: auto;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .chat-selection-head h2 {
-  white-space: normal;
-  line-height: 1.35;
-  text-align: center;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .chat-retry-status {
-  max-width: 100%;
-  font-size: 11px;
-  line-height: 1.45;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .chat-retry-status > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .chat-retry-status button { flex: none; }
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .chat-back-count {
-  min-width: 20px;
-  min-height: 21px;
-  margin-left: 0;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: #d5d7da;
-  color: #191919;
-  font-size: 12px;
-  line-height: 1.5;
-  font-weight: 600;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] > .chat-messages {
-  padding: 12px 12px 16px;
-  background-color: #ededed;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .system-message,
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .message-date {
-  margin: 8px auto 14px;
-  padding: 0 16px;
-  max-width: 82%;
-  color: #9a9fa8;
-  font-size: 12px;
-  line-height: 1.5;
-  font-weight: 400;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .system-message--pat.is-incoming-pat {
-  color: #595d66;
-  font-weight: 600;
-}
-html:not([data-skin="waterdrop"]) body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"].has-custom-wallpaper .system-message,
-html:not([data-skin="waterdrop"]) body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"].has-custom-wallpaper .message-date {
-  width: fit-content;
-  padding: 3px 10px;
-  border-radius: 5px;
-  background: rgba(0, 0, 0, .24);
-  color: rgba(255, 255, 255, .94);
-}
-html:not([data-skin="waterdrop"]) body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"].has-custom-wallpaper .system-message--pat.is-incoming-pat {
-  background: rgba(0, 0, 0, .32);
-  color: #fff;
-  font-weight: 600;
-}
-html:not([data-skin="waterdrop"]) body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"].has-custom-wallpaper .recall-edit {
-  color: #d8e7ff;
-  font-weight: 500;
-}
-/* Keep the avatar aligned with the top of single-line and multi-line bubbles. */
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .chat-messages .message-row {
-  align-items: flex-start;
-  gap: 11px;
-  margin-bottom: 14px;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .chat-messages .message-row > :is(.message-avatar, span:first-child) {
-  flex: 0 0 auto;
-  align-self: flex-start;
-  margin-top: 0;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .chat-messages .message-row > .message-select { align-self: center; }
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .chat-messages .message-row:last-child { margin-bottom: 0; }
-.chat-history-more {
-  display: block;
-  min-height: 40px;
-  margin: 0 auto 10px;
-  padding: 0 16px;
-  border-radius: 999px;
-  background: #fff;
-  color: #52617b;
-  font-size: 13px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, .06);
-}
-html[data-skin="waterdrop"] .chat-history-more {
-  background: rgba(255, 255, 255, .78);
-  border: 1px solid rgba(255, 255, 255, .9);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .message-row:has(> .voice-body > .voice-transcript) > .message-avatar {
-  align-self: flex-start;
-  margin-top: 0;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .message-row .avatar {
-  --avatar-size: 40px;
-  width: 40px;
-  height: 40px;
-  border-radius: 5px;
-  border: 0;
-  box-shadow: none;
-  font-size: 16px;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .chat-messages .message-body {
-  max-width: 72%;
-  min-width: 0;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .chat-messages .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card) {
-  display: block;
-  width: fit-content;
-  max-width: 100%;
-  min-height: 40px;
-  padding: 9px 13px;
-  border: 0;
-  border-radius: 5px;
-  background: #fff;
-  box-shadow: 0 .5px 1.5px rgba(0, 0, 0, .04);
-  color: #191919;
-  font-size: 16px;
-  font-weight: 400;
-  line-height: 1.46;
-  letter-spacing: normal;
-  word-break: break-word;
-  overflow-wrap: break-word;
-  text-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .chat-messages .mine .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card) {
-  background: #95ec69;
-}
-/* Authentic Classic WeChat bubble tails. Hidden in Waterdrop by waterdrop-chat.css. */
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .chat-messages .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card)::before {
-  display: block;
-  top: 15px;
-  width: 9px;
-  height: 9px;
-  border-radius: 1.5px;
-  background: inherit;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .chat-messages .message-row:not(.mine) .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card)::before {
-  left: -4px;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .chat-messages .mine .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card)::before {
-  right: -4px;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .chat-messages .voice-body > .message-bubble {
-  width: max(96px, var(--voice-width));
-  min-width: 96px;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .voice-message {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  width: 100%;
-  min-width: 0;
-  gap: 8px;
-  font-size: 15px;
-  line-height: 1.47;
-  font-variant-numeric: tabular-nums;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .voice-mine {
-  flex-direction: row-reverse;
-  justify-content: flex-start;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .voice-body .voice-signal {
-  width: 17px;
-  height: 20px;
-  color: var(--icon-primary);
+.compose-panel .compose-dictation .panel-icon svg rect{fill:currentColor;stroke:currentColor;stroke-width:1.5}
+.compose-panel .compose-dictation .panel-icon svg path{stroke-width:2.15}
+body #view[data-route="chat"] .panel-dots,
+body .view-stack-layer[data-route="chat"] .panel-dots{height:auto;min-height:36px;padding:0 0 4px;align-items:center}
+body #view[data-route="chat"] .panel-dots>:not([hidden])~:not([hidden]){margin-left:0}
+body .view-stack-layer[data-route="chat"] .panel-dots>:not([hidden])~:not([hidden]){margin-left:0}
+body #view[data-route="chat"] .panel-dots button::after,
+body .view-stack-layer[data-route="chat"] .panel-dots button::after{width:6px;height:6px;border-radius:999px;background:rgba(0, 0, 0, 0.18);transition:width 0.22s var(--ease-out), background-color 0.22s ease}
+body #view[data-route="chat"] .panel-dots button.active::after,
+body .view-stack-layer[data-route="chat"] .panel-dots button.active::after{width:16px;background:var(--ink-secondary)}
+body .primary-btn,
+body .secondary-btn,
+body .danger-btn,
+body .classic-chat-send,
+body .classic-compose-row > .icon-btn,
+body .compose-row .classic-inline-more{transition:transform 0.14s var(--ease-out), background-color 0.16s ease, color 0.16s ease, opacity 0.16s ease}
+body .primary-btn:active:not(:disabled),
+body .secondary-btn:active:not(:disabled),
+body .classic-chat-send:active:not(:disabled),
+body .classic-compose-row > .icon-btn:active:not(:disabled),
+body .compose-row .classic-inline-more:active:not(:disabled){transform:scale(0.95)}
+body .compose-row > .icon-btn,
+body .compose-row .classic-inline-more,
+body .compose-row .classic-chat-send{min-width:44px;min-height:44px}
+html[data-skin="classic"] body #view[data-route="chat"] .chat-messages .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card),
+html[data-skin="classic"] body .view-stack-layer[data-route="chat"] .chat-messages .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card){border-radius:6px;padding:9.5px 13px;border:0.5px solid rgba(0, 0, 0, 0.04);box-shadow:0 1px 2px rgba(0, 0, 0, 0.03);line-height:1.48}
+html[data-skin="classic"] body #view[data-route="chat"] .chat-messages .mine .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card),
+html[data-skin="classic"] body .view-stack-layer[data-route="chat"] .chat-messages .mine .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card){background:#95ec69;border-color:rgba(0, 0, 0, 0.03)}
+html[data-skin="classic"] body #view[data-route="chat"] .chat-messages .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card)::before,
+html[data-skin="classic"] body .view-stack-layer[data-route="chat"] .chat-messages .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card)::before{top:14px}
+html[data-skin="classic"] body #view[data-route="chat"] .chat-messages .message-row:not(.mine) .payment-card.message-transfer::before,
+html[data-skin="classic"] body .view-stack-layer[data-route="chat"] .chat-messages .message-row:not(.mine) .payment-card.message-transfer::before{left:-4px}
+html[data-skin="classic"] body #view[data-route="chat"] > .chat-composer,
+html[data-skin="classic"] body .view-stack-layer[data-route="chat"] > .chat-composer{background:#f7f7f7;border-top:0.5px solid rgba(0, 0, 0, 0.08)}
+html[data-skin="classic"] body #view[data-route="chat"] .compose-field,
+html[data-skin="classic"] body #view[data-route="chat"] .classic-voice-field,
+html[data-skin="classic"] body .view-stack-layer[data-route="chat"] .compose-field,
+html[data-skin="classic"] body .view-stack-layer[data-route="chat"] .classic-voice-field{border:0.5px solid rgba(0, 0, 0, 0.08);border-radius:8px}
+html[data-skin="classic"] body #view[data-route="chat"] .compose-panel,
+html[data-skin="classic"] body .view-stack-layer[data-route="chat"] .compose-panel{background:#f7f7f7}
+html[data-skin="classic"] body #view[data-route="chat"] .compose-panel .panel-icon,
+html[data-skin="classic"] body .view-stack-layer[data-route="chat"] .compose-panel .panel-icon{border-radius:14px;background:#ffffff;box-shadow:0 1px 3px rgba(0, 0, 0, 0.04);color:#2f343c;transition:transform 0.14s var(--ease-out), background-color 0.14s ease}
+html[data-skin="classic"] body #view[data-route="chat"] .compose-panel button:active .panel-icon,
+html[data-skin="classic"] body .view-stack-layer[data-route="chat"] .compose-panel button:active .panel-icon{transform:scale(0.93);background:#eceef1}
+body .message-bubble,
+body .moment-content,
+body .cell-desc,
+body .alert-dialog p{line-break:strict}
+body #view[data-route="chat"] .classic-compose-row > .icon-btn > .icon,
+body .view-stack-layer[data-route="chat"] .classic-compose-row > .icon-btn > .icon{width:24px;height:24px}
+body #view[data-route="chat"] .compose-row .classic-inline-more > .icon,
+body .view-stack-layer[data-route="chat"] .compose-row .classic-inline-more > .icon{width:22px;height:22px}
+body #view[data-route="chat"] .message-bubble,
+body .view-stack-layer[data-route="chat"] .message-bubble{transition:transform 0.14s var(--ease-out)}
+body #view[data-route="chat"] .message-bubble:active,
+body .view-stack-layer[data-route="chat"] .message-bubble:active{transform:scale(0.982)}
+body #view[data-route="chat"] .emoji-scroll,
+body .view-stack-layer[data-route="chat"] .emoji-scroll{padding-bottom:calc(96px + var(--safe-bottom, 0px))}
+body #view[data-route="chat"] .emoji-action-backdrop,
+body .view-stack-layer[data-route="chat"] .emoji-action-backdrop{background:linear-gradient(90deg, rgba(236, 236, 236, 0) 0%, rgba(236, 236, 236, 0.92) 28%, #ececec 48%)}
+body #view .chat-members,
+body .view-stack-layer .chat-members{grid-template-columns:repeat(4, minmax(0, 1fr));padding:18px 16px}
+body #view .chat-members{grid-gap:14px 8px}
+body .view-stack-layer .chat-members{grid-gap:14px 8px}
+body #view .chat-members > button > span:last-child,
+body .view-stack-layer .chat-members > button > span:last-child{font-size:12px;line-height:1.38;color:var(--ink-secondary);white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;text-align:center;overflow-wrap:anywhere}
+@media (prefers-reduced-motion: reduce){
+body .primary-btn,
+body .secondary-btn,
+body .classic-chat-send,
+body .classic-compose-row > .icon-btn,
+body .compose-row .classic-inline-more,
+body .compose-panel .panel-icon,
+body #view > .bottom-tabs .tab > .icon,
+body .view-stack-layer > .bottom-tabs .tab > .icon,
+body #view > .topbar:not(.moments-topbar)::before,
+body .view-stack-layer > .topbar:not(.moments-topbar)::before,
+body #view > .topbar .icon-btn,
+body .view-stack-layer > .topbar .icon-btn,
+body #view > .topbar .back-btn,
+body .view-stack-layer > .topbar .back-btn,
+body #view[data-route="chat"] .message-bubble,
+body .view-stack-layer[data-route="chat"] .message-bubble,
+body #view .conversation,
+body .view-stack-layer .conversation,
+.switch,
+.switch::after,
+body #view .native-switch,
+body .view-stack-layer .native-switch,
+body #view .native-switch::after,
+body .view-stack-layer .native-switch::after,
+.toast,
+.panel-dots button::after{transition:none}
 }
 
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .mine .message-failure {
-  left: -44px;
-  top: -2px;
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  min-height: 44px;
-  border-radius: 50%;
-  background: transparent;
-  color: #fff;
-  font-size: 12px;
-  font-weight: 700;
-  isolation: isolate;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .mine .message-failure::before {
-  content: '';
-  position: absolute;
-  inset: 13px;
-  z-index: -1;
-  border-radius: 50%;
-  background: #d93630;
-}
-
-/* Classic WeChat composer: crisp white rectangular input + native monochrome SVG icons. */
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] > .chat-composer {
-  padding: 0 0 var(--safe-bottom, 0px);
-  background: #f6f6f6;
-  border-top: .5px solid #dcdcdc;
-  box-shadow: none;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] > .chat-composer.emoji-open {
-  padding-bottom: 0;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] :is(.composer-quote [data-action="clear-quote"], .compose-image-preview [data-action="clear-image"]) {
-  min-width: 44px;
-  min-height: 44px;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .compose-row.classic-compose-row {
-  display: flex;
-  align-items: flex-end;
-  gap: 0;
-  min-height: 58px;
-  padding: 6px 8px;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .classic-compose-row > :not([hidden]) ~ :not([hidden]) {
-  margin-left: 4px;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .classic-compose-row > .icon-btn,
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .classic-chat-send {
-  position: relative;
-  isolation: isolate;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  box-shadow: none;
-  color: var(--icon-primary);
-  font-size: 14px;
-  font-weight: 600;
-  transition: transform .14s ease, color .16s ease;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .classic-compose-row > .icon-btn > .icon {
-  width: 27px;
-  height: 27px;
-  margin: 0;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .classic-chat-send {
-  color: var(--icon-secondary);
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .classic-chat-send::before {
-  content: '';
-  position: absolute;
-  inset: 2px;
-  z-index: -1;
-  border-radius: 8px;
-  background: #e6e9ed;
-  transition: background-color .16s ease, box-shadow .16s ease;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .classic-chat-send.has-draft {
-  color: var(--icon-inverse);
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .classic-chat-send.has-draft::before {
-  background: var(--green);
-  box-shadow: 0 2px 6px rgba(7, 193, 96, .22);
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .classic-chat-send .icon {
-  width: 19px;
-  height: 19px;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .classic-chat-send:disabled {
-  opacity: .42;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .compose-row .compose-trailing {
-  margin: 0;
-  height: auto;
-  min-height: 44px;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .compose-row .compose-trailing[hidden],
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .classic-chat-send[hidden] {
-  display: none;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] :is(.compose-field, .classic-voice-field) {
-  position: relative;
-  display: flex;
-  align-items: center;
-  flex: 1;
-  min-width: 0;
-  min-height: 42px;
-  margin-bottom: 1px;
-  border: .5px solid #e2e4e8;
-  border-radius: 6px;
-  background: #fff;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  box-shadow: none;
-  transition: border-color .16s ease;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .compose-field .compose-input {
-  display: block;
-  width: 100%;
-  min-width: 0;
-  min-height: max(40px, calc(1.375em + 18px));
-  max-height: 112px;
-  padding: 9px 2px 9px 11px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: #191919;
-  font-size: 16px;
-  --editable-font-size: 16px;
-  line-height: 1.375;
-  font-weight: 400;
-  letter-spacing: normal;
-  outline: none;
-  box-shadow: none;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-  overflow: auto;
-  align-self: stretch;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .compose-field.compose-multiline {
-  border-radius: 8px;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .compose-input:empty::before {
-  content: attr(data-placeholder);
-  color: #67707c;
-  pointer-events: none;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .compose-row .classic-inline-more {
-  position: relative;
-  flex: 0 0 44px;
-  align-self: flex-end;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
-  min-height: 44px;
-  margin: -1px 0;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  color: var(--icon-primary);
-  background: transparent;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .compose-row .classic-inline-more > .icon {
-  width: 21px;
-  height: 21px;
-  margin: 0;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] :is(.compose-field, .classic-voice-field) > .voice-record {
-  align-self: stretch;
-  height: auto;
-  min-height: 40px;
-  padding: 0 2px;
-  line-height: 1.35;
-  white-space: nowrap;
-  border: 0;
-  border-radius: inherit;
-  background: transparent;
-  color: #191919;
-  font-size: 16px;
-  font-weight: 500;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] :is(.compose-field, .classic-voice-field) > .voice-record.recording {
-  color: #c53d3d;
-  background: rgba(197, 61, 61, .07);
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .compose-panel .compose-dictation {
-  position: static;
-  color: var(--icon-secondary);
-  border-radius: 0;
-  background: transparent;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .compose-panel .compose-dictation .icon { width: 30px; height: 32px; }
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .compose-panel .compose-dictation.recording .panel-icon { color: var(--icon-active); }
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .panel-dots { height: 44px; gap: 0; padding: 0; align-items: center; }
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .panel-dots button {
-  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 0; background: transparent;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .panel-dots button::after {
-  content: ''; width: 7px; height: 7px; border-radius: 50%; background: #ddd;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .panel-dots button.active::after { background: #7b7b7b; }
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .dictation-status { min-height: 48px; padding: 3px 12px; gap: 6px; line-height: 1.5; color: #555b66; }
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .dictation-status > span { flex: 1; min-width: 0; }
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .dictation-actions { display: flex; flex: none; gap: 4px; }
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .dictation-actions button { min-width: 44px; min-height: 44px; padding: 0 6px; color: #555b66; }
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .dictation-actions [data-action="finish-dictation"] { color: var(--green-dark); font-weight: 500; }
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .dictation-actions button:disabled { color: #999; }
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .compose-field:focus-within {
-  border-color: #c9cfd6;
-  box-shadow: none;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] :is(.classic-chat-send, .classic-inline-more):focus-visible {
-  outline: 2px solid var(--green);
-  outline-offset: 2px;
-}
-
-/* Classic emoji & tool drawers stay cleanly opaque and well-proportioned. */
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .emoji-toolbar {
-  height: 48px;
-  min-height: 48px;
-  padding: 2px 14px;
-  gap: 12px;
-  border-top: .5px solid #e2e2e2;
-  background: #f6f6f6;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .emoji-toolbar button {
-  width: 44px;
-  height: 44px;
-  padding: 5px;
-  border-radius: 8px;
-  background: transparent;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .emoji-toolbar button.active {
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .06);
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .emoji-toolbar :is(.icon, [data-emoji-tab] .icon) { width: 22px; height: 22px; }
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .emoji-board {
-  height: calc(228px + var(--safe-bottom, 0px));
-  max-height: calc(var(--app-height, 100dvh) - 180px);
-  background: #ececec;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .emoji-drag-handle { height: 14px; }
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .emoji-drag-handle > span { width: 36px; height: 3.5px; background: #c9ccd1; }
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .emoji-scroll { padding: 2px 14px calc(60px + var(--safe-bottom, 0px)); }
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .emoji-scroll h3,
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .emoji-scroll h3:not(.recent-emoji-heading) {
-  margin: 0 0 6px;
-  transform: none;
-  color: #6b7280;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.5;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .emoji-grid {
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  justify-content: stretch;
-  gap: 8px 0;
-  margin: 0 0 10px;
-  transform: none;
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .emoji-grid button { width: 100%; height: 34px; padding: 0; border-radius: 8px; }
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .emoji-grid .wechat-emoji { transform: scale(1.04); }
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .emoji-action-backdrop {
-  left: auto;
-  right: 0;
-  width: 126px;
-  height: calc(52px + var(--safe-bottom, 0px));
-  border-radius: 18px 0 0 0;
-  background: linear-gradient(90deg, transparent, #ececec 22%);
-}
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .emoji-floating { right: 12px; bottom: calc(6px + var(--safe-bottom, 0px)); gap: 8px; }
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .emoji-floating button { min-width: 50px; width: auto; height: auto; min-height: 44px; padding: 0 10px; border-radius: 8px; font-size: 14px; font-weight: 500; }
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .emoji-floating [data-action="emoji-delete"] .icon { width: 21px; height: 21px; transform: none; }
-
-body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] :is(.classic-chat-send, .classic-compose-row > .icon-btn):active:not(:disabled) { transform: scale(.95); }
-@media (hover: hover) {
-  body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] .classic-inline-more:hover { background: #f2f3f5; }
-}
-@media (prefers-reduced-motion: reduce) {
-  body.wechat-classic :is(#view, .navigation-snapshot)[data-route="chat"] :is(.classic-chat-send, .classic-compose-row > .icon-btn, .compose-field, .classic-voice-field) { transition: none; }
-}

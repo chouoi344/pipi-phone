@@ -12,11 +12,11 @@ import java.io.File;
 import java.io.FileNotFoundException;
 
 /**
- * Private read-only provider exposing JPEG files transcoded from Android HEIC/HEIF gallery picks
- * so Chromium WebView can read them seamlessly. Restricted strictly to cache/picked-images/<uuid>.jpg.
+ * Private read-only provider exposing normalized JPEG/PNG gallery picks.
+ * Restricted strictly to cache/picked-images/<uuid>.jpg or .png.
  */
 public final class PickedImageProvider extends ContentProvider {
-    private static final String NAME_PATTERN = "^[a-f0-9-]{36}\\.jpg$";
+    private static final String NAME_PATTERN = "^[a-f0-9-]{36}\\.(?:jpg|png)$";
 
     static File directory(Context context) {
         File dir = new File(context.getCacheDir(), "picked-images");
@@ -49,7 +49,7 @@ public final class PickedImageProvider extends ContentProvider {
     }
 
     @Override public boolean onCreate() { return true; }
-    @Override public String getType(Uri uri) { return "image/jpeg"; }
+    @Override public String getType(Uri uri) { return uri.getPath()!=null&&uri.getPath().endsWith(".png")?"image/png":"image/jpeg"; }
 
     @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
         if (!"r".equals(mode)) throw new FileNotFoundException("Picked image is read-only");

@@ -62,7 +62,6 @@
 
   window.ClassicEntries = {
     open(action, { route, state, trigger }) {
-      if (!document.body.classList.contains('wechat-classic')) return false;
       const title = trigger?.getAttribute('aria-label') || trigger?.querySelector('.cell-title')?.textContent.trim() || trigger?.textContent.trim() || titles[action] || '功能说明';
       const friend = state.roles.find(item => item.id === route.arg);
       if (action === 'coming-contact-card') {

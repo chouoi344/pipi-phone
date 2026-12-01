@@ -46,6 +46,13 @@ test('committed row changes notify once when a pending reply becomes deliverable
   assert.equal(f.requests.length,2);
 });
 
+test('registration reserves ios-apns without enabling or persisting an alternate transport',t=>{
+  const f=fixture(t);
+  for(const platform of ['ios-apns','web','unknown',null])assert.throws(()=>f.service.register(f.auth,{...f.registration,platform},'https://isolated.example'),error=>error.code==='PUSH_PLATFORM_UNSUPPORTED');
+  assert.equal(f.meta.has('androidFcmDevices'),false);assert.equal(f.requests.length,0);
+  f.register();assert.equal(JSON.parse(f.meta.get('androidFcmDevices'))[0].platform,'android-fcm');
+});
+
 test('official OAuth JWT is signed, token is cached, and committed messages produce only private generic notifications',async t=>{
   const f=fixture(t);f.register();const before=f.service.snapshot(f.state);const message=f.incoming();
   f.service.publish(before,f.state);await f.service.flush();

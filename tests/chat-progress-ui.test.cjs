@@ -6,7 +6,7 @@ const code=app.slice(app.indexOf('  function chatProgressLabel('),app.indexOf(' 
 function fixture(){
   let typing=false,at=100000,timer=0;const timers=new Map(),title={textContent:''},text={textContent:''},cancel={hidden:true},status={hidden:true,querySelector:selector=>selector==='[data-chat-progress-text]'?text:cancel};
   const view={querySelector:selector=>selector==='[data-chat-title]'?title:selector==='.chat-retry-status'?status:{classList:{toggle(){}}}};
-  const scope=vm.createContext({sessionWritable:()=>true,Date:{now:()=>at},view,document:{hidden:false},window:{PipiEngine:{isTyping:()=>typing}},roleById:()=>({name:'保留好友名字'}),roleName:role=>role.name,setInterval:fn=>{const id=++timer;timers.set(id,fn);return id;},clearInterval:id=>timers.delete(id)});
+  const scope=vm.createContext({patchChats(){},sessionWritable:()=>true,Date:{now:()=>at},view,document:{hidden:false},window:{PipiEngine:{isTyping:()=>typing}},roleById:()=>({name:'保留好友名字'}),roleName:role=>role.name,setInterval:fn=>{const id=++timer;timers.set(id,fn);return id;},clearInterval:id=>timers.delete(id)});
   vm.runInContext(`let route={name:'chat',arg:'alice'},slowReplyRole='',chatProgressSequence=0,activeChatProgress=null,chatProgressTimer=0;${code}globalThis.ui={updateTyping,label:chatProgressLabel,leave:()=>route={name:'chats'},role:id=>route={name:'chat',arg:id}};`,scope);
   return {scope,ui:scope.ui,title,text,cancel,status,timers,setTyping:value=>{typing=value;},tick:()=>{at+=1000;for(const fn of [...timers.values()])fn();}};
 }
@@ -17,7 +17,7 @@ test('真实顶部函数显示业务阶段和真实耗时，模型/工具等待�
 });
 test('媒体语音阶段不冒充输入中，投递保留原typing，失败/取消后状态和本地计时都清空',()=>{
   const f=fixture();f.ui.updateTyping('alice',false,{phase:'media',operation:'voice',startedAt:80000});assert.equal(f.text.textContent,'正在生成语音 · 20秒');assert.equal(f.title.textContent,'保留好友名字');
-  f.setTyping(true);f.ui.updateTyping('alice',false,{phase:'delivering',startedAt:80000});assert.equal(f.title.textContent,'对方正在输入');
+  f.setTyping(true);f.ui.updateTyping('alice',false,{phase:'delivering',startedAt:80000});assert.equal(f.title.textContent,'对方正在输入…');
   f.setTyping(false);f.ui.updateTyping('alice',false,{phase:null});assert.equal(f.title.textContent,'保留好友名字');assert.equal(f.status.hidden,true);assert.equal(f.timers.size,0);
 });
 test('旧slow重试文案与取消权限保留，无slow的业务进度不添加取消按钮',()=>{
@@ -42,8 +42,9 @@ test('真实SSE error/stop清除未知阶段，open查询后才恢复服务器�
   const f=fixture(),streams=[];
   class Events{constructor(){this.listeners=new Map();streams.push(this);}addEventListener(name,callback){this.listeners.set(name,callback);}emit(name,status){this.listeners.get(name)?.({data:JSON.stringify(status)});}close(){this.closed=true;}}
   f.scope.EventSource=Events;f.scope.window.EventSource=Events;
-  const engine=fs.readFileSync(path.join(__dirname,'../public/engine-ui.js'),'utf8'),start=engine.indexOf('  function setChatProgress('),end=engine.indexOf('  function activity(',start);
-  vm.runInContext(`const ui={typing:new Set(),started:false,memCache:new Map(),memLoading:new Map(),memExpanded:new Set(),memRecallResults:new Map(),lifeMemoryViews:new Map(),lifeStickerEditing:new Set(),activity:new Map()};let progressQueries=0;const scheduleDraftKey='',voiceDraftKey='',outreachDraftKey='';const P=()=>({getState:()=>({}),updateTyping:globalThis.ui.updateTyping,syncChatProgress(){progressQueries++;setChatProgress({roleId:'alice',typing:false,slow:false,phase:'tool',startedAt:95000});}});function task(work){work();}async function load(){return {timezone:'UTC'};}function sync(){}function removeSessionKey(){}window.PipiEngine={isTyping:id=>ui.typing.has(id)};${engine.slice(start,end)}globalThis.engine={start,stop,pause,setChatProgress,queries:()=>progressQueries};`,f.scope);
+  const engine=fs.readFileSync(path.join(__dirname,'../public/engine-ui.js'),'utf8'),start=engine.indexOf('  function setChatProgress('),end=engine.indexOf('  function activity(',start),shared=engine.slice(engine.indexOf('  let feedWanted='),engine.indexOf('  function sync('));
+  f.scope.setTimeout=setTimeout;f.scope.clearTimeout=clearTimeout;
+  vm.runInContext(`const ui={typing:new Set(),started:false,memCache:new Map(),memLoading:new Map(),memExpanded:new Set(),memRecallResults:new Map(),lifeMemoryViews:new Map(),lifeStickerEditing:new Set(),activity:new Map()};let progressQueries=0;const scheduleDraftKey='',voiceDraftKey='',outreachDraftKey='';const P=()=>({getState:()=>({}),updateTyping:globalThis.ui.updateTyping,syncChatProgress(){progressQueries++;setChatProgress({roleId:'alice',typing:false,slow:false,phase:'tool',startedAt:95000});}});function task(work){work();}async function load(){return {timezone:'UTC'};}function sync(){}function watchPending(){}function stopPendingWatch(){}function removeSessionKey(){}window.PipiEngine={isTyping:id=>ui.typing.has(id)};${shared}${engine.slice(start,end)}globalThis.engine={start,stop,pause,setChatProgress,queries:()=>progressQueries};`,f.scope);
   f.scope.engine.start();const stream=streams[0];stream.emit('typing',{roleId:'alice',typing:false,slow:false,phase:'model',startedAt:90000});assert.equal(f.status.hidden,false);assert.equal(f.timers.size,1);
   stream.emit('error');assert.equal(f.status.hidden,true);assert.equal(f.timers.size,0);
   stream.emit('open');assert.equal(f.scope.engine.queries(),1);assert.equal(f.text.textContent,'正在处理操作 · 5秒');assert.equal(f.status.hidden,false);
@@ -70,6 +71,6 @@ test('流式思考复用现有状态栏，正文首字到达后显示输入提�
   const f=fixture();
   f.ui.updateTyping('alice',false,{phase:'reasoning',startedAt:99000});assert.equal(f.text.textContent,'正在整理回复 · 1秒');assert.equal(f.status.hidden,false);
   f.setTyping(true);f.ui.updateTyping('alice',false,{phase:'writing',startedAt:99000});
-  assert.equal(f.title.textContent,'对方正在输入');assert.equal(f.status.hidden,true);assert.equal(f.timers.size,0);
+  assert.equal(f.title.textContent,'对方正在输入…');assert.equal(f.status.hidden,true);assert.equal(f.timers.size,0);
   f.setTyping(false);f.ui.updateTyping('alice',false,{phase:null});assert.equal(f.title.textContent,'保留好友名字');
 });

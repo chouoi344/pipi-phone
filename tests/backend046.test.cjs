@@ -55,6 +55,24 @@ async function mock(t){
   t.after(async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));if(before===undefined)delete process.env.ALLOW_PRIVATE_PROVIDERS;else process.env.ALLOW_PRIVATE_PROVIDERS=before;});
   return {requests,url:'http://127.0.0.1:'+server.address().port+'/v1',setMode(value){mode=value;}};
 }
+
+test('standalone image actions retain original media, deduplicate favorites and forward without an AI reply',async t=>{
+  const f=await fixture(t);ok(await f.action('role.save',{name:'图片接收朋友'}));const target=(await f.state()).roles.at(-1);
+  ok(await f.action('image.favorite',{image:PNG}));let state=await f.state(),favorite=state.favorites.at(-1);
+  assert.equal(favorite.type,'image');await f.checkImage(favorite.content,PNG);
+  ok(await f.action('image.favorite',{image:favorite.content}));assert.equal((await f.state()).favorites.length,state.favorites.length);
+  const before=state.messages.length;ok(await f.action('image.forward',{image:favorite.content,targetRoleId:target.id}));state=await f.state();
+  assert.equal(state.messages.length,before+1);const forwarded=state.messages.at(-1);assert.equal(forwarded.roleId,target.id);assert.equal(forwarded.sender,'user');assert.equal(forwarded.type,'image');assert.equal(forwarded.status,'sent');assert.equal(forwarded.content,favorite.content);
+  await f.restart();await f.checkImage((await f.state()).favorites.at(-1).content,PNG);
+});
+
+test('standalone image actions reject unsafe sources and blocked recipients without changing saved state',async t=>{
+  const f=await fixture(t);ok(await f.action('role.save',{name:'已屏蔽图片接收朋友',permissions:{blocked:true}}));const target=(await f.state()).roles.at(-1);
+  for(const image of ['https://attacker.invalid/image.png','javascript:alert(1)','data:image/svg+xml;base64,PHN2Zy8+','']){
+    await unchanged(f,()=>f.action('image.favorite',{image}));await unchanged(f,()=>f.action('image.forward',{image,targetRoleId:target.id}));
+  }
+  await unchanged(f,()=>f.action('image.forward',{image:PNG,targetRoleId:target.id}));
+});
 async function configure(f,m,capabilities=['chat']){ok(await f.action('settings.save',{providers:Object.fromEntries(capabilities.map(key=>[key,{mode:'custom',baseUrl:m.url,model:'local-test',key:'NOT_A_REAL_KEY'}]))}));}
 async function unchanged(f,operation){const before=await f.state();reject(await operation());assert.deepEqual(await f.state(),before);}
 async function chat(f,route,payload){

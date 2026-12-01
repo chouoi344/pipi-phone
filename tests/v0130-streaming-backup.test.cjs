@@ -27,6 +27,24 @@ async function entries(bytes){const result=[];await Tar.unpack(Readable.from([by
 async function pack(list){const chunks=[];for await(const chunk of Tar.pack(list.map(entry=>({name:entry.name,size:entry.bytes.length,open:()=>Readable.from([entry.bytes])}))))chunks.push(chunk);return Buffer.concat(chunks);}
 function pendingFiles(f){return fs.readdirSync(path.join(f.dataDir,'.streaming-backup'));}
 
+test('只有完整导出后更新备份时间，且不用修改业务状态',async t=>{
+  const now=1_800_000_000_000,f=await fixture(t,{backupClock:()=>now}),before=f.read();
+  assert.equal((await f.json('/api/status')).lastBackupAt,null);
+  const prepared=await f.json('/api/backup/prepare',{includeKeys:false,includeMedia:false});
+  assert.equal((await f.json('/api/status')).lastBackupAt,null);
+  const tar=await f.raw('/api/backup/download?token='+prepared.token);
+  assert.equal(tar.status,200);await tar.arrayBuffer();
+  assert.equal((await f.json('/api/status')).lastBackupAt,now);
+  assert.equal(Object.hasOwn((await f.request('/api/status',undefined,{anonymous:true})).value,'lastBackupAt'),false);
+  assert.equal(f.read(),before);
+  for(const body of [undefined,{includeModelKeys:false}]){
+    f.app.db.prepare("DELETE FROM meta WHERE key='lastBackupAt'").run();
+    const json=await f.raw('/api/backup',body);assert.equal(json.status,200);await json.arrayBuffer();
+    assert.equal((await f.json('/api/status')).lastBackupAt,now);
+    assert.equal(f.read(),before);
+  }
+});
+
 test('streaming TAR includes manifest first, exact Content-Length and valid file checksums, and restores full media independently',async t=>{
   const source=await fixture(t),target=await fixture(t),{bytes}=await source.archive(),files=await entries(bytes),manifest=JSON.parse(files[0].bytes);
   assert.equal((await source.json('/api/status')).streamingBackup,true);assert.equal(files[0].name,'manifest.json');assert.equal(files[1].name,'state.json.gz');assert.equal(manifest.includeKeys,true);assert.equal(manifest.includeMedia,true);

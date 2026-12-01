@@ -70,3 +70,31 @@ test('保留泄漏前的新台词，普通重复台词不触发新的重试条�
   assert.equal((await M.call(f.state,{messages:previous})).message.content,'我在呢。');
   assert.equal(f.requests.length,2);assert.deepEqual(f.waits,[]);
 });
+
+test('中转站 Gemini 常见思考外壳、分段 thought 标记与掐头保尾均能干净处理且不误伤正常引用',()=>{
+  assert.equal(R.visibleText({content:[{type:'text',thought:true,text:'先分析一下用户意图'},{type:'text',text:'刚忙完，找我干嘛？'}]}),'刚忙完，找我干嘛？');
+  assert.equal(R.visibleText('<reasoning>内部推理</reasoning>我在呢。'),'我在呢。');
+  assert.equal(R.visibleText('[thought]内部草稿[/thought]晚安。'),'晚安。');
+  assert.equal(R.visibleText('<|thought|>草稿<|/thought|>早呀。'),'早呀。');
+  assert.equal(R.visibleText('```thinking\n1. check persona\n```\n怎么还没睡？'),'怎么还没睡？');
+  assert.equal(R.visibleText('> **Thinking Process**\n> 1. Analyze input\n\n刚到家。'),'刚到家。');
+  assert.equal(R.visibleText('> 你昨天说过早点睡\n好的我知道了。'),'> 你昨天说过早点睡\n好的我知道了。');
+  assert.equal(R.visibleText('Thinking Process:\n1. **Analyze the Request:** User asked why I am awake.\n2. **Persona Check:** Casual tone.\n\nFinal Response:\n刚洗完澡准备睡呢。'),'刚洗完澡准备睡呢。');
+  assert.equal(R.leakedThought('Thinking Process:\n1. **Analyze the Request:** User said hi.'),true);
+  assert.equal(R.visibleText('Thinking Process:\n1. **Analyze the Request:** User said hi.'),'');
+  assert.equal(R.leakedReasoning('1. **Analyze the Request:** User wants a selfie.'),true);
+  assert.equal(R.leakedReasoning("Okay, let's respond in character warmly."),true);
+  assert.equal(R.leakedReasoning('I think we should go out for dinner tonight.'),false);
+});
+
+test('纯思考泄漏触发静默重试时仅在重试请求首条 system 附临时防漏提醒，不污染原历史',async t=>{
+  const f=fixture(t,n=>n===1?'Thinking Process:\n1. **Analyze the Request:** User greeted me.':'早呀，刚醒。');
+  const original=[{role:'system',content:'你是好友角色。'},{role:'user',content:'早上好'}];
+  const snapshot=structuredClone(original);
+  const res=await M.call(f.state,{messages:original});
+  assert.equal(res.message.content,'早呀，刚醒。');
+  assert.equal(f.requests.length,2);
+  assert.equal(f.requests[0].messages[0].content,'你是好友角色。');
+  assert.match(f.requests[1].messages[0].content,/绝对不要在正文中输出任何思考过程/);
+  assert.deepEqual(original,snapshot);
+});

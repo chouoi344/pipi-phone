@@ -6,7 +6,7 @@
   const purposes={chat:'对话回复',background:'后台辅助',caption:'图片转述',compress:'上下文整理',stt:'语音转文字',voiceUnderstanding:'语音条理解',tts:'语音生成',image:'图片生成',embedding:'嵌入检索',rerank:'重排序',decision:'判断',test:'连接测试',memory:'记忆整理',schedule:'日程生成',autonomy:'自主活动'};
   const glyphs={refresh:'<path d="M20 7v5h-5M4 17v-5h5M6.2 6.2a8 8 0 0 1 13 2L20 12M4 12l.8 3.8a8 8 0 0 0 13 2"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-11v2"/>',down:'<path d="m5 8 7 7 7-7"/>',search:'<circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/>',success:'<path d="m5 12 4 4 10-10"/>',error:'<path d="m7 7 10 10M17 7 7 17"/>'};
   const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyphs[name]}</svg>`;
-  const fresh=()=>({tab:'usage',range:'all',data:null,logs:null,logTimezone:null,requests:new Map(),errors:new Map(),query:'',status:'all',purpose:'all',expanded:false,focus:null});
+  const fresh=()=>({tab:'usage',range:'all',data:null,logs:null,rounds:[],logTimezone:null,requests:new Map(),errors:new Map(),query:'',status:'all',purpose:'all',expanded:false,focus:null});
   let ui=fresh(),cache=new Map(),epoch=0;
   const activeRange=(page=ui)=>page.tab==='logs'?'all':page.range;
   const busy=()=>ui.requests.has(activeRange());
@@ -26,7 +26,7 @@
       if(session!==epoch||page!==ui)return;
       cache.set(range,data);
       if(page.range===range)page.data=data;
-      if(range==='all'){page.logs=data.logs;page.logTimezone=data.timezone;}
+      if(range==='all'){page.logs=data.logs;page.rounds=data.rounds||[];page.logTimezone=data.timezone;}
     }).catch(error=>{
       if(session!==epoch||page!==ui)return;
       page.errors.set(range,error.message);
@@ -38,13 +38,13 @@
     page.requests.set(range,request);
     return request;
   }
-  function open(){ui={...fresh(),data:cache.get('all')||null,logs:cache.get('all')?.logs||null,logTimezone:cache.get('all')?.timezone||null};P().showView('engine-usage');void reload();}
+  function open(){ui={...fresh(),data:cache.get('all')||null,logs:cache.get('all')?.logs||null,rounds:cache.get('all')?.rounds||[],logTimezone:cache.get('all')?.timezone||null};P().showView('engine-usage');void reload();}
   function getView(){
     const {tab,range,query,status,purpose,expanded}=ui;
     return {tab,range,query,status,purpose,expanded};
   }
   async function restoreView(view){
-    const page=ui={...fresh(),...view,data:cache.get(view?.range||'all')||null,logs:cache.get('all')?.logs||null,logTimezone:cache.get('all')?.timezone||null};
+    const page=ui={...fresh(),...view,data:cache.get(view?.range||'all')||null,logs:cache.get('all')?.logs||null,rounds:cache.get('all')?.rounds||[],logTimezone:cache.get('all')?.timezone||null};
     await load(page,activeRange(page),false);
   }
   function reload(range=ui.range){
@@ -64,6 +64,61 @@
   }
   function usageToolbar(){
     return `<div class="usage-toolbar"><button class="usage-period" data-usage-action="period" ${busy()?'disabled':''}>${ranges.find(([value])=>value===ui.range)[1]}${icon('down')}</button><span>${busy()?'正在刷新…':ui.range==='all'?'累计已记录用量':ui.range==='1'?'今天':`最近 ${ui.range} 天`}</span></div>`;
+  }
+  function checkupText(environment,data,version,privateNames){
+    const label=(choices,key)=>Object.prototype.hasOwnProperty.call(choices,key)?choices[key]:'未知';
+    const seconds=ms=>Number.isFinite(ms)&&ms>=0?`${(ms/1000).toFixed(1)} 秒`:'未记录';
+    const between=(end,start)=>Number.isFinite(end)&&Number.isFinite(start)?end-start:null;
+    // Model aliases can be user-entered. Include only recognizable public model names.
+    const publicModel=/^(?:gpt-[345](?:\.\d{1,2})?(?:o|-turbo|-mini|-nano)?(?:-mini|-preview)?|gpt-image-\d+(?:\.\d+)?(?:-[a-z0-9]+){0,2}|o[134](?:-mini|-preview)?|whisper-\d+(?:-[a-z0-9]+){0,2}|text-embedding-\d+(?:-[a-z0-9]+){0,2}|gemini-\d{1,2}(?:\.\d{1,2})?-(?:flash(?:-lite)?|pro|hydrogen)(?:-image)?(?:-preview|-按次)?|claude-(?:opus|sonnet|haiku)-\d{1,2}(?:-\d{1,2})?|claude-\d{1,2}(?:-\d{1,2})?-(?:opus|sonnet|haiku)|deepseek-(?:chat|reasoner|v\d(?:\.\d)?|r1)|(?:qwen\/)?qwen[\d.]*-(?:max|plus|turbo|omni-flash|vl-(?:max|plus|embedding|reranker)(?:-\d+b)?)|breeze-tts-\d+(?:\.\d+)?|speech-\d(?:\.\d)?-(?:hd|turbo)|mimo-v\d+(?:\.\d+)?(?:-[a-z0-9]+){0,2}|jev-latest|glm-\d+(?:\.\d+)?(?:-[a-z0-9]+){0,2}|doubao-(?:seed|pro|lite|1\.\d)(?:-[a-z0-9.]+){0,3}|bge-(?:m3|large|base)(?:-[a-z0-9]+){0,2})(?:-\d{4}-\d{2}-\d{2})?$/i;
+    const modelName=value=>publicModel.test(value)&&!privateNames.includes(value.toLowerCase())?value:'未公开模型名称';
+    const roundKinds={chat:'聊天',moment:'朋友圈',reminder:'提醒',outreach:'主动信息',job:'提醒'};
+    const lines=['小手机体检单',
+      '版本 '+(/^\d+\.\d+\.\d+$/.test(version)?version:'未知'),
+      '设备 '+label({'Android App':'Android App','iOS Standalone':'iOS Standalone',Web:'Web'},environment.platform),
+      '皮肤 '+label({classic:'微信经典版',waterdrop:'原图纯净水滴'},environment.skin),
+      '设备联网 '+(environment.online?'在线':'离线')+' · 服务器连接 '+label({online:'在线',offline:'离线',suspect:'不稳定',checking:'检查中'},environment.state),
+      '实时通道 '+label({0:'连接中',1:'已连接',2:'已关闭'},environment.sseReadyState),
+      `近 50 条连接记录 · 断联 ${environment.disconnected} 次 · 重连 ${environment.reconnected} 次 · 超时 ${environment.timedOut} 次`];
+    if(!data)return [...lines,'','服务端记录暂不可用'].join('\n');
+    const allRounds=data.rounds||[],recentRounds=allRounds.slice(-10);
+    lines.push('','回复耗时'+(allRounds.length>recentRounds.length?`（最近 ${recentRounds.length} 轮，共 ${allRounds.length} 轮）`:''));
+    for(const [index,round] of recentRounds.entries()){
+      lines.push(`第 ${index+1} 轮 · ${label(roundKinds,round.kind)} · 服务端接收 → 模型完成 ${seconds(between(round.modelCompletedAt,round.acceptedAt))} / 模型完成 → 下发完成 ${seconds(between(round.deliveredAt,round.modelCompletedAt))}`);
+    }
+    const allLogs=data.logs?.items||[],failedLogs=allLogs.filter(row=>row.success===false);
+    const pickedLogs=[],seenLogs=new Set();
+    for(const row of [...failedLogs.slice(0,10),...allLogs.slice(0,10)]){
+      if(seenLogs.has(row)||pickedLogs.length>=15)continue;
+      seenLogs.add(row);pickedLogs.push(row);
+    }
+    lines.push('','模型调用');
+    if(allLogs.length)lines.push(`近 90 天共 ${allLogs.length} 条记录，失败 ${failedLogs.length} 条`);
+    // usage.cjs returns only displayError() labels, never the original provider response.
+    for(const row of pickedLogs){
+      lines.push([label(purposes,row.purpose),modelName(row.model),seconds(row.durationMs),row.error].filter(Boolean).join(' · '));
+    }
+    return lines.join('\n');
+  }
+  async function copyCheckup(full=false){
+    const page=P(),currentEpoch=epoch,environment=page.checkupEnvironment();
+    let data=null,version=environment.version;
+    if(environment.online&&environment.state!=='offline'){
+      try{
+        if(full){
+          const [usage,status]=await Promise.all([page.api('/api/engine/usage?range=all'),page.api('/api/status')]);
+          data=usage;version=status.version;
+        }else{
+          if(!ui.logs)await load(ui,'all',false);
+          if(ui.logs)data={rounds:ui.rounds,logs:ui.logs};
+        }
+      }catch{/* Local connection counts are available without a server response. */}
+    }
+    if(currentEpoch!==epoch)return;
+    const state=page.getState();
+    const privateNames=[state?.profile?.name,...(state?.roles||[]).flatMap(role=>[role.name,role.remark])]
+      .filter(Boolean).map(name=>name.trim().toLowerCase());
+    await page.copyText(checkupText(environment,data,version,privateNames),'体检单已复制（不含隐私与密钥）');
   }
   function usageBody(){
     const {summary:s,models}=ui.data,rangeLabel=ranges.find(([value])=>value===ui.range)[1];
@@ -87,7 +142,7 @@
     const search=$('#usage-search');ui.focus=search&&document.activeElement===search?{start:search.selectionStart,end:search.selectionEnd}:null;
     const page=ui;
     if(!hasData()&&!busy()&&!failure())queueMicrotask(()=>{if(page===ui&&$('#usage-page')&&!hasData()&&!busy()&&!failure())void reload();});
-    return `<header class="topbar"><div class="header-leading"><button class="back-btn" data-action="back" aria-label="返回">${P().icons.back}</button></div><h2 class="title-centered">用量与日志</h2><div class="header-actions"><button class="icon-btn usage-refresh" data-usage-action="refresh" aria-label="刷新用量与日志" ${busy()?'disabled':''}>${icon('refresh')}</button></div></header><nav class="usage-tabs" aria-label="用量与日志" role="tablist"><button id="usage-summary-tab" role="tab" aria-controls="usage-page" aria-selected="${ui.tab==='usage'}" data-usage-tab="usage">用量</button><button id="usage-log-tab" role="tab" aria-controls="usage-page" aria-selected="${ui.tab==='logs'}" data-usage-tab="logs">日志</button></nav><div class="content page-content usage-content" id="usage-page" role="tabpanel" aria-labelledby="${ui.tab==='usage'?'usage-summary-tab':'usage-log-tab'}">${hasData()&&failure()?`<p class="usage-empty" role="alert">更新失败：${esc(failure())}，当前显示上次成功结果。</p>`:''}${hasData()?(ui.tab==='usage'?usageBody():logsBody()):`${ui.tab==='usage'?usageToolbar():''}<p class="usage-empty">${esc(failure()||(ui.tab==='logs'?'正在读取日志…':'正在读取用量…'))}</p>`}</div>`;
+    return `<header class="topbar"><div class="header-leading"><button class="back-btn" data-action="back" aria-label="返回">${P().icons.back}</button></div><h2 class="title-centered">用量与日志</h2><div class="header-actions"><button class="icon-btn usage-refresh" data-usage-action="refresh" aria-label="刷新用量与日志" ${busy()?'disabled':''}>${icon('refresh')}</button></div></header><nav class="usage-tabs" aria-label="用量与日志" role="tablist"><button id="usage-summary-tab" role="tab" aria-controls="usage-page" aria-selected="${ui.tab==='usage'}" data-usage-tab="usage">用量</button><button id="usage-log-tab" role="tab" aria-controls="usage-page" aria-selected="${ui.tab==='logs'}" data-usage-tab="logs">日志</button></nav><div class="content page-content usage-content" id="usage-page" role="tabpanel" aria-labelledby="${ui.tab==='usage'?'usage-summary-tab':'usage-log-tab'}"><button type="button" class="secondary-btn" data-usage-action="copy-checkup">复制体检单</button>${hasData()&&failure()?`<p class="usage-empty" role="alert">更新失败：${esc(failure())}，当前显示上次成功结果。</p>`:''}${hasData()?(ui.tab==='usage'?usageBody():logsBody()):`${ui.tab==='usage'?usageToolbar():''}<p class="usage-empty">${esc(failure()||(ui.tab==='logs'?'正在读取日志…':'正在读取用量…'))}</p>`}</div>`;
   }
   function sheet(title,html){
     P().openModal(title,html,null);
@@ -111,6 +166,7 @@
     document.querySelectorAll('[data-usage-tab]').forEach(button=>button.onclick=()=>{if(ui.tab===button.dataset.usageTab)return;ui.tab=button.dataset.usageTab;if(!hasData()&&!failure())void load(ui,activeRange());P().refresh({resetScroll:true});});
     document.querySelectorAll('[data-usage-action]').forEach(button=>button.onclick=()=>{
       if(button.dataset.usageAction==='refresh')void reload();
+      if(button.dataset.usageAction==='copy-checkup')void copyCheckup();
       if(button.dataset.usageAction==='info')info();
       if(button.dataset.usageAction==='period')P().actionSheet('统计时间',ranges.map(([value,label])=>({label:value==='30'?label+'（近30天）':label,icon:value===ui.range?P().icons.check:'',run:()=>reload(value)})));
       if(button.dataset.usageAction==='status')pickStatus();
@@ -120,5 +176,5 @@
     const search=$('#usage-search');if(search){search.oninput=()=>{ui.query=search.value;updateLogs();};if(ui.focus){search.focus({preventScroll:true});search.setSelectionRange(ui.focus.start,ui.focus.end);ui.focus=null;}}
     bindRecords();
   }
-  window.PipiUsage={open,render,bind,getView,restoreView,reset:()=>{epoch++;cache.clear();ui=fresh();}};
+  window.PipiUsage={open,render,bind,getView,restoreView,copyCheckup,reset:()=>{epoch++;cache.clear();ui=fresh();}};
 })();

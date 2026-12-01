@@ -37,7 +37,7 @@ final class NativeDialogStyle {
     }
     private static void style(Button button,int textColor,int fill) {
         Context context=button.getContext();
-        button.setTextSize(15.5f);
+        button.setTextSize(16);
         button.setTextColor(textColor);
         button.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         button.setAllCaps(false);
@@ -47,7 +47,7 @@ final class NativeDialogStyle {
         button.setMinimumWidth(0);
         button.setPadding(dp(context,12),dp(context,8),dp(context,12),dp(context,8));
         button.setStateListAnimator(null);
-        int ripple=fill==GREEN?Color.argb(46,0,0,0):Color.argb(24,0,0,0);
+        int ripple=fill==GREEN?Color.argb(41,0,0,0):Color.argb(24,0,0,0);
         button.setBackground(new RippleDrawable(ColorStateList.valueOf(ripple),rounded(context,fill,12),rounded(context,Color.WHITE,12)));
     }
     static void decorate(AlertDialog dialog) {

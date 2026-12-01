@@ -267,7 +267,7 @@ test('fallback takes over 503, 429 and empty replies while recording each attemp
   for(const failure of [503,429,'empty']){
     const m=await server(t,(req,res)=>{if(req.body.model==='main'){if(failure==='empty')return answer(res,'');res.statusCode=failure;return res.end('{}');}answer(res,'备用已接管',{prompt_tokens:17,completion_tokens:9});}),s=configured(m.url),usage=[];
     const result=await M.call(s,{messages:[{role:'user',content:'你好'}],onUsage:x=>usage.push(x)});
-    assert.equal(result.modelId,'backup');assert.equal(result.message.content,'备用已接管');const attempts=failure==='empty'?3:5;assert.deepEqual(m.requests.map(x=>x.body.model),[...Array(attempts).fill('main'),'backup']);assert.equal(usage.length,attempts+1);assert.equal(usage[0].success,false);assert.equal(usage.at(-1).inputTokens,17);assert.equal(usage.at(-1).outputTokens,9);assert.equal(usage.at(-1).inputEstimated,false);
+    assert.equal(result.modelId,'backup');assert.equal(result.message.content,'备用已接管');const attempts=2;assert.deepEqual(m.requests.map(x=>x.body.model),[...Array(attempts).fill('main'),'backup']);assert.equal(usage.length,attempts+1);assert.equal(usage[0].success,false);assert.equal(usage.at(-1).inputTokens,17);assert.equal(usage.at(-1).outputTokens,9);assert.equal(usage.at(-1).inputEstimated,false);
   }
 });
 test('authentication and other client errors do not invoke backup and retain HTTP classification',async t=>{
@@ -283,7 +283,7 @@ test('AbortSignal cancels an active request without fallback',async t=>{
 });
 test('per-model timeout cancels stalled HTTP and retries backup',async t=>{
   const m=await server(t,(req,res)=>{if(req.body.model==='backup')answer(res);}),s=configured(m.url);s.settings.ai.models[0].timeoutSeconds=.05;
-  const result=await M.call(s,{messages:[]});assert.equal(result.modelId,'backup');assert.equal(m.requests.length,6);
+  const result=await M.call(s,{messages:[]});assert.equal(result.modelId,'backup');assert.equal(m.requests.length,3);
 });
 test('request parameters and tool support follow selected model, including explicit connection selection',async t=>{
   const m=await server(t,(_,res)=>answer(res)),s=configured(m.url),tools=[{type:'function',function:{name:'tap',parameters:{type:'object'}}}];
@@ -361,7 +361,7 @@ test('automatic capacity reaches the first request and each fallback budget befo
   await assert.rejects(M.call(s,{messages:[{role:'user',content:'字'.repeat(1500)}],prepareMessages:(config,messages)=>{
     capacities.push(config.maxContextTokens);if(M.estimate(messages)>config.maxContextTokens)throw Object.assign(new Error('capacity exceeded'),{code:'CONTEXT_LIMIT'});return messages;
   }}),{code:'CONTEXT_LIMIT'});
-  assert.deepEqual(capacities,[1500,700]);assert.equal(m.requests.length,5);assert.equal(m.requests[0].body.model,'auto-capacity-main');
+  assert.deepEqual(capacities,[1500,700]);assert.equal(m.requests.length,2);assert.equal(m.requests[0].body.model,'auto-capacity-main');
 });
 test('SSRF protection remains active unless the isolated test explicitly opts in',async()=>{
   const before=process.env.ALLOW_PRIVATE_PROVIDERS;delete process.env.ALLOW_PRIVATE_PROVIDERS;

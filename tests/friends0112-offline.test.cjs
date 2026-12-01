@@ -5,9 +5,12 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
+const {appSource,appFunction,linkAppDependencies}=require('./fixtures/app-source.cjs');
 const source=fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8');
 const PNG='data:image/png;base64,aGVsbG8=';
 function productFunction(name){
+  if(name==='uploadStickers')return appFunction(name,'media-upload');
+  if(['bindProfileImage','formatPatSuffix','editRole','checkWechatId','renderSettings'].includes(name))return appFunction(name,'settings-pages');
   const match=new RegExp('^  (?:async )?function '+name+'\\(','m').exec(source);assert.ok(match,name);
   const rest=source.slice(match.index+match[0].length),end=/\n  (?:async )?function /.exec(rest);assert.ok(end,name+' boundary');
   return source.slice(match.index,match.index+match[0].length+end.index);
@@ -21,6 +24,7 @@ function forms(origin='chats'){
   const overlay={querySelector:selector=>controls[selector]};
   file.form={querySelector:selector=>selector==='input[type=file]:disabled'&&file.disabled?file:controls[selector]};
   const scope=vm.createContext({role,calls,pages,navigations,notices,overlay});
+  linkAppDependencies(scope);
   vm.runInContext(`const state={roles:[role],personas:[]},route={name:'${origin}'};let avatarDraft='${PNG}';
     function roleById(id){return state.roles.find(r=>r.id===id);}function esc(v){return String(v??'');}function safeImage(v){return typeof v==='string'&&v.startsWith('data:image/');}
     function avatarForm(){return '<div>头像</div>';}function field(label,name,value){return '<label>'+label+'<input name="'+name+'" value="'+(value||'')+'"></label>';}
@@ -76,16 +80,16 @@ test('new-friends list shows saved details and omits the inactive More affordanc
   assert.match(html,/data-action="add-role">创建新朋友/);assert.doesNotMatch(html,/请求|申请|昨天|今天|2026/);
 });
 test('settings offer a direct usage route and both duplicate moments management entries are absent',async()=>{
-  const navigations=[],scope=vm.createContext({navigations,storageMaintenance:false,accountSecurity:false});vm.runInContext(`const state={settings:{}},routes=new Map(),route={};const window={PipiUsage:{open:async()=>showView('engine-usage')}};
+  const navigations=[],scope=vm.createContext({navigations,storageMaintenance:false,accountSecurity:false});linkAppDependencies(scope);vm.runInContext(`const state={settings:{}},routes=new Map(),route={};const window={PipiUsage:{open:async()=>showView('engine-usage')}};
     function header(){return '';}function plainCell(title,action){return '<button data-action="'+action+'">'+title+'</button>';}function roleById(){}function showView(name){navigations.push(name);}
     ${productFunction('renderSettings')}${productFunction('handleAction')}globalThis.ui={renderSettings,handleAction};`,scope);
   const html=scope.ui.renderSettings();assert.match(html,/data-action="engine-usage">用量/);assert.doesNotMatch(html,/朋友圈管理|moments-settings/);
   await scope.ui.handleAction('engine-usage');assert.deepEqual(navigations,['engine-usage']);
-  const permissions=source.split(/\r?\n/).find(line=>line.includes("routes.set('friend-permissions'"));assert.doesNotMatch(permissions,/moments-settings/);
+  const permissions=appSource('settings-pages').split(/\r?\n/).find(line=>line.includes("routes.set('friend-permissions'"));assert.doesNotMatch(permissions,/moments-settings/);
 });
 function stickers(routeName='stickers'){
   const calls=[],notices=[],renders=[],file={files:[],disabled:false,isConnected:true,value:'selected'};
-  const scope=vm.createContext({calls,notices,renders});vm.runInContext(`const state={stickers:[]};let authEpoch=1,stickerUploadEpoch=-1,route={name:'${routeName}'},composeText='unfinished draft',composeImage='draft-image',quoteId='quote';
+  const scope=vm.createContext({calls,notices,renders});linkAppDependencies(scope);vm.runInContext(`const state={stickers:[]};let authEpoch=1,stickerUploadEpoch=-1,route={name:'${routeName}'},composeText='unfinished draft',composeImage='draft-image',quoteId='quote';
     let read=async file=>{if(file.error)throw new Error(file.error);return file.image;};async function uploadImage(file){return read(file);}
     let save=async(type,payload)=>{calls.push({type,payload});};async function act(type,payload){await save(type,payload);for(const image of payload.images)if(!state.stickers.some(sticker=>sticker.image===image))state.stickers.push({id:'sticker-'+state.stickers.length,image});}
     function toast(message){notices.push(message);}function refresh(){renders.push('page');}function updateComposer(){renders.push('composer');}

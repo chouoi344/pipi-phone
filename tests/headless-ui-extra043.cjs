@@ -72,7 +72,7 @@ async function noOverflow(label) {
 }
 (async()=>{
   snapshotFiles.push('package.json','tests/headless-ui-extra043.cjs','tests/core043-extra-scenarios.cjs','tests/features043-extra-scenarios.cjs');
-  snapshotFiles.push('public/state-sync.js','public/message-pages.js','public/local-cache.js','public/life-ui.js','public/life-basic.js','public/life-crop.js','public/classic-entries.js','public/ui-polish.css','public/webview83.css','scripts/build-assets.cjs');
+  snapshotFiles.push('public/state-sync.js','public/message-pages.js','public/local-cache.js','public/life-ui.js','public/life-basic.js','public/life-crop.js','public/classic-entries.js','src/web/styles/tokens.css','scripts/build-assets.cjs');
   for(const entry of await fs.readdir(path.join(__dirname,'../public/vendor/native-icons'),{withFileTypes:true}))if(entry.isFile()&&entry.name.endsWith('.svg'))snapshotFiles.push('public/vendor/native-icons/'+entry.name);
   for(const name of snapshotFiles)sourceHashes[name]=createHash('sha256').update(await fs.readFile(path.join(__dirname,'..',name))).digest('hex');
   await fs.mkdir(out,{recursive:true}); temp=await fs.mkdtemp(path.join(os.tmpdir(),'pipi-headless-'));

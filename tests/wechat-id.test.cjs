@@ -3,6 +3,7 @@
 const {sampleState}=require('../scripts/sample-data.cjs');
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),vm=require('node:vm');
 const S=require('../lib/state.cjs'),{createApp}=require('../scripts/sample-data.cjs');
+const {appFunction,linkAppDependencies}=require('./fixtures/app-source.cjs');
 test('only changing a WeChat ID rejects Han characters while existing IDs and Chinese names are preserved',()=>{
   const s=sampleState(),r=s.roles[0];s.profile.wechatId='旧微信号';r.wechatId='旧朋友号';
   S.apply(s,'profile.save',{name:'中文昵称',wechatId:'旧微信号'});S.apply(s,'role.save',{id:r.id,name:'中文名字',remark:'中文备注',wechatId:'旧朋友号'});
@@ -22,8 +23,8 @@ test('old backups retain their original Chinese IDs and remain editable in unrel
 });
 test('WeChat ID fields show their restriction and client validation permits unchanged old IDs',()=>{
   const source=fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8');
-  function productFunction(name){const start=source.indexOf('  function '+name+'('),end=source.indexOf('\n  function ',start+1);assert.ok(start>=0&&end>start);return source.slice(start,end);}
-  const scope=vm.createContext({});vm.runInContext(`const esc=value=>String(value??'');${productFunction('field')}${productFunction('checkWechatId')}globalThis.ui={field,checkWechatId};`,scope);
+  function productFunction(name){if(name==='checkWechatId')return appFunction(name,'settings-pages');const start=source.indexOf('  function '+name+'('),end=source.indexOf('\n  function ',start+1);assert.ok(start>=0&&end>start);return source.slice(start,end);}
+  const scope=vm.createContext({});linkAppDependencies(scope);vm.runInContext(`const esc=value=>String(value??'');${productFunction('field')}${productFunction('checkWechatId')}globalThis.ui={field,checkWechatId};`,scope);
   assert.match(scope.ui.field('微信号','wechatId','abc'),/不支持中文/);assert.match(scope.ui.field('微信号','wechatId','abc'),/autocapitalize="none" spellcheck="false"/);
   assert.doesNotMatch(scope.ui.field('名字','name','中文名字'),/不支持中文/);
   assert.throws(()=>scope.ui.checkWechatId('中文新号','old'),/微信号不能包含中文/);scope.ui.checkWechatId('原中文号','原中文号');scope.ui.checkWechatId('wx_123-name','old');

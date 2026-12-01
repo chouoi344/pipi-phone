@@ -15,6 +15,15 @@ function setup(){
     click:name=>area.onclick({target:{closest:()=>({hasAttribute:key=>key===name})}})};
 }
 const flush=()=>new Promise(r=>setImmediate(r));
+
+test('search render keeps truthful first-page totals through pagination and marks old partial responses incomplete',async()=>{
+ const t=setup(),seen=[];
+ t.search.bind({...t.options,render:(rows,loading,meta)=>{seen.push({...meta,size:rows.length});return rows.map(row=>row.id).join(',');}});t.launch();
+ t.requests[0].resolve({messages:[{id:'first'}],hasMore:true,nextBeforeId:'first',total:80,roleCounts:{alice:80}});await flush();
+ assert.equal(seen.at(-1).total,80);assert.equal(seen.at(-1).roleCounts.alice,80);assert.equal(seen.at(-1).complete,false);
+ t.click('data-history-more');t.requests[1].resolve({messages:[{id:'last'}],hasMore:false});await flush();assert.equal(seen.at(-1).total,80);assert.equal(seen.at(-1).complete,true);
+ t.search.bind({...t.options,term:'legacy',render:(rows,loading,meta)=>{seen.push(meta);return '';}});t.launch();t.requests[2].resolve({messages:[{id:'partial'}],hasMore:true,nextBeforeId:'partial'});await flush();assert.equal(seen.at(-1).total,undefined);assert.equal(seen.at(-1).complete,false);
+});
 test('new query, leaving the page and account changes discard old responses',async()=>{
   const t=setup();
   t.search.bind(t.options);t.launch();t.search.bind({...t.options,term:'b'});t.launch();

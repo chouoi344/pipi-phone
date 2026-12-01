@@ -43,7 +43,7 @@
       const retry=current.error?'<button type="button" class="search-result" data-history-retry>重新搜索</button>':'';
       const progress=current.loading?'<p class="search-empty" role="status">正在查找…</p>':'';
       const more=current.cursor&&!current.loading&&!current.error?'<button type="button" class="search-result" data-history-more>查看更多结果</button>':'';
-      area.innerHTML=scope+render(messages,Boolean(current.loading))+progress+retry+more;
+      area.innerHTML=scope+render(messages,Boolean(current.loading),{total:useLocal?undefined:current.total,roleCounts:useLocal?undefined:current.roleCounts,complete:useLocal||current.loaded&&!current.cursor})+progress+retry+more;
       if(current.error){const notice=document.createElement('p');notice.className='search-empty';notice.textContent=current.error;area.insertBefore(notice,area.querySelector('[data-history-retry]'));}
     };
     current.options=options;
@@ -66,6 +66,7 @@
       const result=await current.request(current.path+
         (current.cursor?'&beforeId='+encodeURIComponent(current.cursor):''),controller.signal);
       if(active!==current)return;
+      if(!current.loaded){current.total=result.total;current.roleCounts=result.roleCounts;}
       // Global search returns newest first; a role-specific page comes in chronological order.
       if(current.roleId)current.items.unshift(...result.messages);
       else current.items.push(...result.messages);

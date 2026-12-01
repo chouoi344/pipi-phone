@@ -31,6 +31,16 @@ test('every shipped source script and compiled HTML/bootstrap/bundle parses with
     const filename=path.join(entry.parentPath,entry.name),name=path.relative(directory,filename).replaceAll('\\','/'),code=await fs.readFile(filename,'utf8');
     scripts.push(...(name.endsWith('.js')?[{name:'source /'+name,code}]:inline(code,'source /'+name)));
   }
+  const webDirectory=path.resolve(__dirname,'../src/web'),webEntries=await fs.readdir(webDirectory,{recursive:true,withFileTypes:true});
+  for(const entry of webEntries){
+    if(!entry.isFile())continue;
+    const filename=path.join(entry.parentPath,entry.name),name=path.relative(webDirectory,filename).replaceAll('\\','/');
+    if(!/^(?:core|app)\/[\w-]+\.js$/.test(name))continue;
+    const code=await fs.readFile(filename,'utf8');
+    scripts.push({name:'source /'+name,code});
+    assert.doesNotMatch(code,/\.findLast\s*\(/,name+' avoids the findLast runtime API');
+    assert.doesNotMatch(code,/\binset\s*:/,name+' avoids unsupported inline inset shorthand');
+  }
   const built=await compile(undefined,{dev:false});
   for(const [name,item]of built.packaged){
     if(name.endsWith('.js'))scripts.push({name:'compiled '+name,code:item.bytes.toString()});
@@ -40,5 +50,23 @@ test('every shipped source script and compiled HTML/bootstrap/bundle parses with
   assert.ok(scripts.some(item=>item.name.startsWith('compiled /index.html inline')));
   assert.ok(scripts.some(item=>item.name==='compiled /dist/app.bundle.js'));
   for(const script of scripts)parse(script.code,script.name);
+  const app=parse(built.packaged.get('/dist/app.bundle.js').bytes.toString(),'classic application entry');
+  assert.equal(app.body.length,1);
+  assert.equal(app.body[0].type,'ExpressionStatement');
+  assert.equal(app.body[0].expression.type,'CallExpression');
+  assert.ok(['ArrowFunctionExpression','FunctionExpression'].includes(app.body[0].expression.callee.type),'the entry is a self-running classic IIFE');
+  function visit(node){
+    if(!node||typeof node!=='object')return;
+    assert.notEqual(node.type,'ImportExpression','dynamic import is blocked by the Android nonce-only script policy');
+    assert.ok(!(node.type==='CallExpression'&&node.callee.type==='Identifier'&&node.callee.name==='require'),'browser IIFE must not depend on the Node CommonJS loader');
+    for(const value of Object.values(node))if(Array.isArray(value))value.forEach(visit);else if(value&&typeof value==='object')visit(value);
+  }
+  visit(app);
   console.log('PASS WebView 83 / ES2020 source and compiled scripts: '+scripts.length);
+});
+
+test('the chat renderer avoids the findLast runtime API and unsupported inline inset shorthand',async()=>{
+  const root=path.resolve(__dirname,'../public');
+  assert.doesNotMatch(await fs.readFile(path.join(root,'waterdrop-chat.js'),'utf8'),/\.findLast\s*\(/);
+  assert.doesNotMatch(await fs.readFile(path.join(root,'app.js'),'utf8'),/\binset\s*:/);
 });

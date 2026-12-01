@@ -22,23 +22,23 @@ const {createApp}=require('../server.cjs');
 process.env.ALLOW_PRIVATE_PROVIDERS='1';
 
 const PNG_BYTES=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jBHoAAAAASUVORK5CYII=','base64');
-// Minimal valid JPEG SOI + APP0 + EOI
-const MIN_JPEG=Buffer.from([0xff,0xd8,0xff,0xe0,0x00,0x10,0x4a,0x46,0x49,0x46,0x00,0x01,0x01,0x00,0x00,0x01,0x00,0x01,0x00,0x00,0xff,0xd9]);
-const MOTION_JPEG=Buffer.concat([MIN_JPEG,Buffer.from('00000018667479706d703432000000006d703432','hex')]);
+const jpegFixture=require('sharp')({create:{width:10,height:8,channels:3,background:'#80a0c0'}}).jpeg().toBuffer();
+const motionTrailer=Buffer.from('00000018667479706d703432000000006d703432','hex');
 
-test('media & state: Motion Photo JPEG trailing bytes and MIME aliases are accepted and trimmed cleanly',()=>{
-  assert.equal(Media.sniffImage(MOTION_JPEG),'jpeg');
-  const fromBuf=Media.decodeImageInput(MOTION_JPEG);
+test('media & state: Motion Photo JPEG trailing bytes and MIME aliases are accepted and trimmed cleanly',async()=>{
+  const jpeg=await jpegFixture,motion=Buffer.concat([jpeg,motionTrailer]);
+  assert.equal(Media.sniffImage(motion),'jpeg');
+  const fromBuf=Media.decodeImageInput(motion);
   assert.equal(fromBuf.mime,'jpeg');
-  assert.deepEqual(fromBuf.buffer,MIN_JPEG);
+  assert.deepEqual(fromBuf.buffer,jpeg);
 
-  const aliasData='data:image/jpg;base64,'+MOTION_JPEG.toString('base64');
+  const aliasData='data:image/jpg;base64,'+motion.toString('base64');
   const fromData=Media.decodeImageInput(aliasData);
   assert.equal(fromData.mime,'jpeg');
-  assert.deepEqual(fromData.buffer,MIN_JPEG);
+  assert.deepEqual(fromData.buffer,jpeg);
 
   const normalized=S.image(aliasData,false);
-  assert.equal(normalized,'data:image/jpeg;base64,'+MIN_JPEG.toString('base64'));
+  assert.equal(normalized,'data:image/jpeg;base64,'+jpeg.toString('base64'));
 
   // Spoofed HTML claiming to be PNG is still strictly rejected.
   assert.throws(()=>S.image('data:image/png;base64,'+Buffer.from('<html></html>').toString('base64'),false),/图片内容与格式不符/);
@@ -58,12 +58,13 @@ test('media HTTP upload: empty Content-Type, image/jpg alias, Motion Photo JPEG,
   const headers={Connection:'close','Cookie':cookie,'Origin':base,'X-CSRF-Token':csrfToken};
 
   // 1. Motion Photo JPEG with image/jpg header
-  const r1=await fetch(base+'/api/media/upload',{method:'POST',headers:{...headers,'Content-Type':'image/jpg'},body:MOTION_JPEG});
+  const jpeg=await jpegFixture,motion=Buffer.concat([jpeg,motionTrailer]);
+  const r1=await fetch(base+'/api/media/upload',{method:'POST',headers:{...headers,'Content-Type':'image/jpg'},body:motion});
   assert.equal(r1.status,200);
   const u1=(await r1.json()).url;
   assert.match(u1,/^\/api\/media\/[a-f0-9]{64}\.jpg$/);
   const stored=Buffer.from(await (await fetch(base+u1,{headers:{Connection:'close',Cookie:cookie}})).arrayBuffer());
-  assert.deepEqual(stored,MIN_JPEG);
+  assert.deepEqual(stored,jpeg);
 
   // 2. Empty Content-Type with PNG bytes via raw http.request
   const r2=await new Promise((resolve,reject)=>{
@@ -172,14 +173,14 @@ test('models & providers: tool_calls null, reasoning params, length-exhausted th
     }
   });
 
-  // 1. tool_calls: null + input_tokens/output_tokens usage parsing + User-Agent
+  // 1. tool_calls: null + input_tokens/output_tokens usage parsing, no custom User-Agent
   const s=makeState();
   const res1=await Models.call(s,{messages:[{role:'user',content:'hi'}]});
   assert.equal(res1.message.content,'OK');
   assert.equal(res1.usage.inputTokens,12);
   assert.equal(res1.usage.outputTokens,4);
   assert.equal(res1.usage.inputEstimated,false);
-  assert.equal(seen[0].headers['user-agent'],'pipi-phone');
+  assert.equal(seen[0].headers['user-agent'],undefined);
 
   // 2. tool call missing type + object arguments normalized to JSON string
   mode='object_args';
@@ -234,9 +235,9 @@ test('provider-audio parseSSE & usage safeError & RFC 7239 Forwarded proto=https
   // SSE with whitespace around [DONE]
   const sse=ProviderAudio.parseSSE('data: {"choices":[{"delta":{"content":"你"}}]}\n\ndata: {"choices":[{"delta":{"content":"好"}}]}\n\ndata: [DONE]  \n\n');
   assert.equal(sse.choices[0].message.content,'你好');
-  // usage.safeError extracts non-standard upstream error fields while redacting secret
+  // usage.safeError translates non-standard upstream reasons without copying secrets
   const msg=Usage.safeError({code:'PROVIDER_ERROR',upstreamStatus:402,rawBody:JSON.stringify({detail:'余额不足 sk-secret-123'})},'sk-secret-123');
-  assert.match(msg,/HTTP 402.*余额不足/);
+  assert.match(msg,/余额或额度不足.*HTTP 402/);
   assert.doesNotMatch(msg,/sk-secret-123/);
   // RFC 7239 Forwarded proto=https
   const proxy=TrustedProxy.create('loopback');

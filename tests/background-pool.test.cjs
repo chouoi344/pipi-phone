@@ -55,3 +55,11 @@ test('shutdown rejects queued work deterministically and waits for running clean
   hold.resolve();await Promise.all([cancelled,second,closing]);assert.equal(closed,true);
   await assert.rejects(pool.run(()=>{}),{code:'BACKGROUND_STOPPED'});
 });
+
+test('foreground work pauses dispatch until an explicit pump resumes the queue',async()=>{
+  let foreground=true,calls=0;
+  const pool=Pool.create({canDispatch:()=>!foreground});
+  const job=pool.run(()=>{calls++;return 42;});
+  await turn();assert.equal(calls,0);assert.equal(pool.queued,1);assert.equal(pool.active,0);
+  foreground=false;pool.pump();assert.equal(await job,42);assert.equal(calls,1);await pool.close();
+});

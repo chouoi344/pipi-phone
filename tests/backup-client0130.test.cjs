@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
-const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const app=fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8'),source=app.slice(app.indexOf('  function downloadBackup()'),app.indexOf('  function renderAuth('));
+const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm');
+const {appFunction,linkAppDependencies}=require('./fixtures/app-source.cjs');
+const source=appFunction('downloadBackup','settings-pages')+appFunction('pickBackup','settings-pages');
 function fixture({streaming=true,api=async()=>({token:'one/token',filename:'isolated.tar',estimatedBytes:2048}),raw=async()=>({state:{revision:2}})}={}){
  const modals=[],calls=[],rawCalls=[],toasts=[],received=[],links=[],blobs=[];let input,closed=0,shown;
  const scope=vm.createContext({streamingBackup:streaming,Blob,JSON,Date,Array,SyntaxError,Error,encodeURIComponent,setTimeout(){},window:{},URL:{createObjectURL:blob=>{blobs.push(blob);return 'blob:isolated';},revokeObjectURL(){}},document:{body:{append(){}},createElement:tag=>{if(tag==='input'){input={type:'',accept:'',files:[],click(){}};return input;}const link={click(){links.push({href:this.href,download:this.download});},remove(){}};return link;}},openModal:(...args)=>modals.push(args),overlay:{querySelector:()=>({classList:{add(){}}})},api:async(url,body)=>{calls.push({url,body});return api(url,body);},apiRaw:async(url,body)=>{rawCalls.push({url,body});return raw(url,body);},esc:value=>String(value),closeModal:()=>closed++,toast:(message)=>toasts.push(message),setState:value=>received.push(value),afterOverlayBack:async()=>{},showView:value=>shown=value});
- vm.runInContext(source,scope);return {scope,modals,calls,rawCalls,toasts,received,links,blobs,closed:()=>closed,shown:()=>shown,async pick(file){scope.pickBackup();input.files=[file];await input.onchange();return input;}};
+ linkAppDependencies(scope);vm.runInContext(source,scope);return {scope,modals,calls,rawCalls,toasts,received,links,blobs,closed:()=>closed,shown:()=>shown,async pick(file){scope.pickBackup();input.files=[file];await input.onchange();return input;}};
 }
 const form=(keys=true,media=true,confirmed=true)=>({isConnected:true,elements:{includeModelKeys:{checked:keys},includeMedia:{checked:media},confirmed:{checked:confirmed}}});
 test('streaming backup keeps both choices checked and starts a native token download',async()=>{const f=fixture();f.scope.downloadBackup();assert.match(f.modals[0][1],/name="includeModelKeys" checked/);assert.match(f.modals[0][1],/name="includeMedia" checked/);assert.match(f.modals[0][1],/包含密钥的备份不要发给别人或传到公开的地方/);await f.modals[0][2](form(false,false));assert.equal(f.calls[0].url,'/api/backup/prepare');assert.deepEqual(JSON.parse(JSON.stringify(f.calls[0].body)),{includeKeys:false,includeMedia:false});assert.deepEqual(f.links,[{href:'/api/backup/download?token=one%2Ftoken',download:'isolated.tar'}]);assert.equal(f.blobs.length,0);assert.match(f.toasts[0],/浏览器下载列表/);});

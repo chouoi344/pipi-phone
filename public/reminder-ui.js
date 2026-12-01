@@ -185,8 +185,8 @@
     const fields=`<div class="reminder-editor">
       <label class="form-field"><span class="field-label">提醒内容</span><textarea name="note" rows="3" maxlength="4000" placeholder="例如：别忘了收衣服" required>${esc(job?.note||'')}</textarea></label>
       <fieldset class="reminder-repeat"><legend>重复方式</legend><div class="reminder-repeat-options">${Object.entries(scheduleTypes).map(([value,label])=>`<label><input type="radio" name="repeat" value="${value}" ${value===plan.type?'checked':''}><span>${label}</span></label>`).join('')}</div></fieldset>
-      <label class="form-field" data-repeat-field="once"><span class="field-label">日期</span><input name="date" type="date" value="${esc(date)}" required></label>
-      <label class="form-field" data-repeat-field="once daily weekly"><span class="field-label">时间</span><input name="time" type="time" value="${esc(time)}" required></label>
+      <div data-repeat-field="once">${window.PipiPicker.date('date',date,{name:'date',label:'日期',required:true})}</div>
+      <div data-repeat-field="once daily weekly">${window.PipiPicker.date('time',time,{name:'time',label:'时间',required:true})}</div>
       <fieldset class="reminder-repeat" data-repeat-field="weekly"><legend>星期</legend><div class="reminder-repeat-options reminder-weekdays">${weekdays.map((label,day)=>`<label><input type="checkbox" name="weekday" value="${day}" ${selectedDays.includes(day)?'checked':''}><span>${label}</span></label>`).join('')}</div></fieldset>
       <label class="form-field" data-repeat-field="interval"><span class="field-label">每隔多少小时</span><input name="hours" type="number" value="${esc(hours)}" min="${esc(minHours)}" max="8784" step="any" required inputmode="decimal"></label>
       <p class="small-note">按小手机时区 ${esc(timezone())} 执行。${job&&!job.userRequested?'AI 安排的提醒遵守全局免打扰。':'到点直接在这位好友的聊天里发送。'}</p>

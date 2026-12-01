@@ -9,6 +9,8 @@ const path=require('node:path');
 const vm=require('node:vm');
 const {getEventListeners}=require('node:events');
 const source=fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8');
+const overlaySource=fs.readFileSync(path.join(__dirname,'../src/web/core/overlay-stack.js'),'utf8');
+const overlayDeclaration=source.slice(source.indexOf('  const overlayStack='),source.indexOf('  function goBack('));
 function productFunction(name){
   const start=source.indexOf('  function '+name+'(');assert.ok(start>=0,name+' exists');
   const end=start+1+source.slice(start+1).search(/\n  (?=(?:async )?function |(?:let|const) |document\.|window\.)/);assert.ok(end>start,name+' boundary exists');
@@ -17,8 +19,9 @@ function productFunction(name){
 const popLine=source.match(/window\.addEventListener\('popstate',.*$/m)?.[0];
 // These fixtures have no local cache/account; outbox painting is outside the
 // History model, just like rendering. Keep all real navigation handlers below.
-const navigationContext="const state=null;let bootStale=false,composeImageMeta=null;function persistChatDrafts(){}async function refreshOutbox(){}"+source.match(/^  const afterOverlayBack=.*$/m)[0];
+const navigationContext="const state=null;let bootStale=false,composeImageMeta=null,overlayBackTimer=0,overlayBackTargetDepth=0,queuedNestedDepth=0;function syncOverlayState(){}function persistChatDrafts(){}async function refreshOutbox(){}"+source.match(/^  const afterOverlayBack=.*$/m)[0];
 assert.ok(popLine,'product popstate registration exists');
+function makeClock(){let now=0,id=0;const tasks=new Map();return {setTimeout(fn,ms){const token=++id;tasks.set(token,{fn,at:now+ms});return token;},clearTimeout(token){tasks.delete(token);},advance(ms){const end=now+ms;for(;;){const next=[...tasks].filter(([,task])=>task.at<=end).sort((a,b)=>a[1].at-b[1].at)[0];if(!next)break;now=next[1].at;tasks.delete(next[0]);next[1].fn();}now=end;}};}
 class Dialog extends EventTarget{
   isConnected=true;open=false;shows=0;closes=0;
   showModal(){assert.equal(this.open,false);this.open=true;this.shows++;}
@@ -29,21 +32,24 @@ function overlayClasses(){
   const names=new Set();
   return {add(...items){for(const item of items)names.add(item);},remove(...items){for(const item of items)names.delete(item);},contains(item){return names.has(item);}};
 }
-function fixture(){
+function fixture(options={}){
   const window=new EventTarget(),entries=[{pipi:true,route:{name:'chat',arg:'qa'},stack:[]}],jobs=[];let index=0;
   const history={get state(){return entries[index];},get length(){return entries.length;},
     pushState(state){entries.splice(++index);entries.push(structuredClone(state));},
     replaceState(state){entries[index]=structuredClone(state);},back(){this.go(-1);},
-    go(delta){jobs.push(()=>{index=Math.max(0,Math.min(entries.length-1,index+delta));const event=new Event('popstate');event.state=history.state;window.dispatchEvent(event);});}};
-  const handlers=new Map(),sheet={parentElement:null};
-  const overlay={classList:overlayClasses(),addEventListener:(name,callback)=>handlers.set(name,callback),querySelector:()=>sheet.parentElement?sheet:null,replaceChildren(){sheet.parentElement=null;}};
-  const context=vm.createContext({window,history,AbortController,EventTarget,Event,CustomEvent,events:[],overlay});
+    go(delta){if(options.lostHistory)return;jobs.push(()=>{index=Math.max(0,Math.min(entries.length-1,index+delta));const event=new Event('popstate');event.state=history.state;window.dispatchEvent(event);});}};
+  const handlers=new Map(),sheet={parentElement:null,matches:()=>false};
+  const overlay={classList:overlayClasses(),matches:()=>false,addEventListener:(name,callback)=>handlers.set(name,callback),querySelector:()=>sheet.parentElement?sheet:null,replaceChildren(){sheet.parentElement=null;}};
+  const clock=makeClock(),issues=[];
+  const context=vm.createContext({window,history,AbortController,EventTarget,Event,CustomEvent,events:[],overlay,setTimeout:clock.setTimeout,clearTimeout:clock.clearTimeout,recordConnectionIssue:code=>issues.push(code)});
+  vm.runInContext(overlaySource,context);
   vm.runInContext(`let modalOpen=true,modalCloseCallback=null,modalSaveInProgress=false,modalReturnFocus=null,overlayBackPending=false,overlayCloseQueued=false,childDialog=null,childDialogSequence=0,queuedView=null,queuedBack=false;const overlayBackWaiters=[],navStack=[];let route={name:'chat',arg:'qa'};
     let chatSelection=null,globalSearchTerm='';function activateChatPages(){}function syncVisibleChatRead(){}const restoredRolePage=null;let composeComposing=false,searchComposing=false,recordHeld=false,recordingSession=null,recording=false,composeText='',composeImage='',composeStickerId='',quoteId='',forceBottomRole=null,composerSelection={},composerScroll={input:0,emoji:0},panel='',searchOpen=false,searchTerm='',morePage=0,emojiPage=0,emojiTab='all',emojiSearch='',emojiExpandedHeight=0;
-    const drafts=new Map(),chatScrolls=new Map(),rootTabScrolls=new Map(),view={querySelector:()=>null};
+    const drafts=new Map(),chatScrolls=new Map(),rootTabScrolls=new Map();let view={dataset:{},querySelector:()=>null},reuseViewLayer=false;const viewStack={activate:()=>({element:view,reused:false,play(){}})};
     let composerPanelFrom=null,slowReplyRole="",chatProgressSequence=0,contactsReturn=null,chatsReturn=0;const newChatMessageIds=new Set();function stopSpeech(){}function syncChatProgress(){}function startPageTransition(){}function resetComposerPointerState(){}function roleById(){return null;}function refresh(){events.push({...route});}
     ${navigationContext}
-    ${['trackModalHistory','openChildDialog','closeChildDialog','closeModal','bindSheetBackdrop','showView','goBack'].map(productFunction).join('\n')}
+    ${['beginOverlayBack','settleOverlayBack','trackModalHistory','openChildDialog','closeChildDialog','closeModal','bindSheetBackdrop','showView','goBack'].map(productFunction).join('\n')}
+    ${overlayDeclaration}
     ${popLine}
     trackModalHistory();
     bindSheetBackdrop();
@@ -54,7 +60,7 @@ function fixture(){
       setSaving:value=>{modalSaveInProgress=value;},
       queueBack:()=>{queuedBack=true}};`,context);
   const flush=()=>{let count=0;while(jobs.length){assert.ok(++count<20,'history settles');jobs.shift()();}};
-  return {api:context.api,history,events:context.events,dialog:new Dialog(),flush,index:()=>index,jobs,
+  return {api:context.api,history,events:context.events,dialog:new Dialog(),flush,index:()=>index,jobs,clock,issues,
     bottomSheet:()=>{sheet.parentElement=overlay;},point:(name,inside=false)=>handlers.get(name)({target:inside?sheet:overlay})};
 }
 test('bottom-sheet backdrop dismisses only an outside tap and honors the active save lock',()=>{
@@ -67,6 +73,17 @@ test('bottom-sheet backdrop dismisses only an outside tap and honors the active 
   f.api.setSaving(false);f.point('pointerdown');f.point('click');f.flush();
   assert.equal(f.api.inspect().modalOpen,false);assert.equal(f.index(),0);
   assert.deepEqual([...f.events],['parent-closed']);
+});
+test('返回键在四个一级页原地返回，只有孤立二级页回到消息页',()=>{
+  const f=fixture();f.api.closeModal();f.flush();
+  for(const name of ['chats','contacts','discover','me']){
+    f.api.showView(name);const index=f.index(),count=f.events.length;
+    f.api.goBack();f.flush();
+    assert.equal(f.index(),index);assert.equal(f.events.length,count);assert.equal(f.history.state.route.name,name);
+  }
+  f.api.showView('settings',undefined,false,true);
+  f.api.goBack();f.flush();
+  assert.equal(f.events.at(-1).name,'chats');
 });
 test('navigation044 offline: browser Back closes child, next Back closes parent',()=>{
   const f=fixture();f.api.callback();assert.equal(f.api.openChildDialog(f.dialog),true);assert.equal(f.index(),2);
@@ -116,12 +133,24 @@ test('navigation044 offline: parent close plus queued view waits for both traver
 test('navigation044 offline: invalid dialog never adds a history entry',()=>{
   const f=fixture();f.dialog.isConnected=false;assert.equal(f.api.openChildDialog(f.dialog),false);assert.equal(f.index(),1);assert.equal(f.dialog.shows,0);
 });
+test('好友配置页面打开衣柜对话框后，页面返回、浏览器返回和 Escape 只关闭对话框',()=>{
+  for(const exit of ['page','history','escape']){
+    const f=fixture();f.api.closeModal();f.flush();f.api.showView('role-config','qa');
+    const before=f.index();
+    assert.equal(f.api.openChildDialog(f.dialog),true);
+    assert.equal(f.index(),before+1);assert.ok(f.history.state.childDialog);
+    if(exit==='page')f.api.goBack();else if(exit==='history')f.history.back();else f.dialog.escape();
+    f.flush();
+    assert.equal(f.dialog.open,false);assert.equal(f.index(),before);
+    assert.equal(f.history.state.route.name,'role-config');assert.equal(f.history.state.childDialog,undefined);
+  }
+});
 
 // Exercise the shipped HTML confirmation handler and preserved parent DOM, not
 // only <dialog>: Me -> Favorites -> selection page -> delete confirmation.
-function htmlFixture(){
+function htmlFixture(options={}){
   const window=new EventTarget(),document={activeElement:null},jobs=[],events=[],entries=[{pipi:true,route:{name:'me'},stack:[]}];let index=0;
-  const history={get state(){return entries[index];},pushState(value){entries.splice(++index);entries.push(structuredClone(value));},replaceState(value){entries[index]=structuredClone(value);},back(){this.go(-1);},go(delta){jobs.push(()=>{index=Math.max(0,Math.min(entries.length-1,index+delta));const event=new Event('popstate');event.state=history.state;window.dispatchEvent(event);});}};
+  const history={get state(){return entries[index];},pushState(value){entries.splice(++index);entries.push(structuredClone(value));},replaceState(value){entries[index]=structuredClone(value);},back(){this.go(-1);},go(delta){if(options.lostHistory)return;jobs.push(()=>{index=Math.max(0,Math.min(entries.length-1,index+delta));const event=new Event('popstate');event.state=history.state;window.dispatchEvent(event);});}};
   const connect=(node,value)=>{node.isConnected=value;for(const child of node.childNodes||[])connect(child,value);};
   const node=(kind,children=[])=>({kind,childNodes:children,isConnected:false,disabled:false,style:{},setAttribute(){},append(...items){this.childNodes.push(...items);for(const item of items)connect(item,this.isConnected);},focus(){document.activeElement=this;},click(){if(!this.disabled)return this.onclick?.({});}});
   const parentInput=node('input');parentInput.checked=true;const parent=node('sheet',[parentInput]);
@@ -135,22 +164,38 @@ function htmlFixture(){
   },querySelectorAll(){return [find(this.childNodes,'mask'),find(this.childNodes.filter(n=>n.kind==='alert'),'cancel')].filter(Boolean);}};
   Object.defineProperty(overlay,'innerHTML',{set(){overlay.replaceChildren(node('mask'),node('alert',[node('cancel'),node('confirm'),node('error')]));}});
   document.createElement=()=>node('underlay');
-  const context=vm.createContext({window,document,history,overlay,events,AbortController,CustomEvent,parentInput});
+  const clock=makeClock(),issues=[];
+  const context=vm.createContext({window,document,history,overlay,events,AbortController,CustomEvent,parentInput,makeSheet:()=>node('sheet',[node('input')]),setTimeout:clock.setTimeout,clearTimeout:clock.clearTimeout,recordConnectionIssue:code=>issues.push(code)});
+  vm.runInContext(overlaySource,context);
   vm.runInContext(`let modalOpen=false,modalCloseCallback=null,modalSaveInProgress=false,modalReturnFocus=null,overlayBackPending=false,overlayCloseQueued=false,childDialog=null,childDialogSequence=0,queuedView=null,queuedBack=false,chatSelection=null,globalSearchTerm='';const overlayBackWaiters=[],navStack=[];let route={name:'me'};
     const restoredRolePage=null;let composeComposing=false,searchComposing=false,recordHeld=false,recordingSession=null,recording=false,composeText='',composeImage='',composeStickerId='',quoteId='',forceBottomRole=null,composerSelection={},composerScroll={input:0,emoji:0},panel='',searchOpen=false,searchTerm='',morePage=0,emojiPage=0,emojiTab='all',emojiSearch='',emojiExpandedHeight=0,deleted=0;
-    const drafts=new Map(),chatScrolls=new Map(),rootTabScrolls=new Map(),view={querySelector:()=>null};let composerPanelFrom=null,slowReplyRole="",chatProgressSequence=0,contactsReturn=null,chatsReturn=0;const newChatMessageIds=new Set();function stopSpeech(){}function syncChatProgress(){}function startPageTransition(){}function resetComposerPointerState(){}function roleById(){return null;}function activateChatPages(){}function syncVisibleChatRead(){}function refresh(){events.push(route.name);}function esc(value){return value;}function toast(value){events.push(value);}
+    const drafts=new Map(),chatScrolls=new Map(),rootTabScrolls=new Map();let view={dataset:{},querySelector:()=>null},reuseViewLayer=false;const viewStack={activate:()=>({element:view,reused:false,play(){}})};let composerPanelFrom=null,slowReplyRole="",chatProgressSequence=0,contactsReturn=null,chatsReturn=0;const newChatMessageIds=new Set();function stopSpeech(){}function syncChatProgress(){}function startPageTransition(){}function resetComposerPointerState(){}function roleById(){return null;}function activateChatPages(){}function syncVisibleChatRead(){}function refresh(){events.push(route.name);}function esc(value){return value;}function toast(value){events.push(value);}
     ${navigationContext}
-    ${['trackModalHistory','openChildDialog','closeChildDialog','closeModal','captureModalParent','mountModalParent','restoreModalParent','confirmDialog','showView','goBack'].map(productFunction).join('\n')}
+    function openPage(_title,_html,_submit,_label,onClose){modalOpen=true;modalCloseCallback=onClose;overlay.replaceChildren(makeSheet());trackModalHistory();}
+    ${['beginOverlayBack','settleOverlayBack','trackModalHistory','openChildDialog','closeChildDialog','closeModal','openNestedPage','captureModalParent','mountModalParent','restoreModalParent','confirmDialog','showView','goBack'].map(productFunction).join('\n')}
+    ${overlayDeclaration}
     ${popLine}
     showView('favorites');events.length=0;
-    globalThis.api={closeModal,openChildDialog,goBack,showView,confirmDialog,
+    globalThis.api={closeModal,openChildDialog,goBack,showView,confirmDialog,openNestedPage,
       openParent(){modalOpen=true;modalCloseCallback=()=>events.push('parent-closed');modalReturnFocus=parentInput;trackModalHistory();},
       confirm(fail=false,options){confirmDialog('删除收藏','删除选中的1条收藏',async()=>{if(fail)throw new Error('delete failed');deleted++;},'删除',options);},
       inspect:()=>({route:route.name,modalOpen,overlayBackPending,depth:history.state?.overlayDepth,deleted}),waiter:()=>overlayBackWaiters.push(()=>events.push('history-settled'))};`,context);
   overlay.replaceChildren(parent);document.activeElement=parentInput;context.api.openParent();
   const flush=()=>{let count=0;while(jobs.length){assert.ok(++count<30,'HTML history settles');jobs.shift()();}};
-  return {api:context.api,history,overlay,parent,parentInput,jobs,events,flush,index:()=>index,confirm:()=>overlay.querySelector(':scope > .alert-dialog #alert-confirm'),cancel:()=>overlay.querySelector('.alert-actions [data-close]')};
+  return {api:context.api,history,overlay,parent,parentInput,jobs,events,flush,clock,issues,index:()=>index,confirm:()=>overlay.querySelector(':scope > .alert-dialog #alert-confirm'),cancel:()=>overlay.querySelector('.alert-actions [data-close]')};
 }
+
+test('正在处理返回时连续打开的嵌套页都补齐各自的历史层级',()=>{
+  const f=htmlFixture();
+  f.api.openNestedPage('旧子页');assert.equal(f.history.state.overlayDepth,2);
+  f.api.goBack();assert.equal(f.api.inspect().overlayBackPending,true);
+  f.api.openNestedPage('新子页');f.api.openNestedPage('新孙页');
+  f.flush();assert.equal(f.history.state.overlayDepth,3);
+  f.api.goBack();f.flush();assert.equal(f.history.state.overlayDepth,2);
+  f.history.back();f.flush();assert.equal(f.history.state.overlayDepth,1);
+  assert.equal(f.overlay.querySelector('.modal-sheet'),f.parent);
+  f.api.goBack();f.flush();assert.equal(f.api.inspect().route,'favorites');
+});
 
 test('navigation045 HTML: successful nested confirmation discards selection and next Back returns to Me once',async()=>{
   const f=htmlFixture();f.api.confirm();assert.equal(f.index(),3);assert.equal(f.history.state.overlayDepth,2);await f.confirm().click();f.flush();
@@ -195,4 +240,21 @@ test('navigation045 HTML: queued Back during pending parent discard reaches Me w
 
 test('v2.1 keepParent: successful confirmation preserves the same parent and exactly one overlay entry',async()=>{
  const f=htmlFixture();f.api.confirm(false,{keepParent:true});const done=f.confirm().click();await new Promise(resolve=>setImmediate(resolve));f.flush();await done;assert.equal(f.index(),2);assert.equal(f.api.inspect().depth,1);assert.equal(f.api.inspect().modalOpen,true);assert.equal(f.overlay.querySelector('.modal-sheet'),f.parent);assert.equal(f.parentInput.checked,true);f.api.goBack();f.flush();assert.equal(f.index(),1);assert.equal(f.api.inspect().route,'favorites');
+});
+
+
+test('overlay watchdog: a missing popstate releases the queued destination and waiters after one second',()=>{
+ const f=fixture({lostHistory:true});f.api.closeModal(false);f.api.waiter();f.api.showView('settings','qa');f.clock.advance(999);assert.equal(f.api.inspect().overlayBackPending,true);assert.equal(f.events.length,0);f.clock.advance(1);assert.equal(f.api.inspect().overlayBackPending,false);assert.equal(f.api.inspect().queuedView,null);assert.equal(f.events[0].name,'settings');assert.equal(f.events[1],'history-settled');assert.deepEqual(f.issues,['overlay-back-timeout']);assert.equal(f.history.state.overlay,undefined);f.clock.advance(5000);assert.equal(f.events.length,2);
+});
+
+test('overlay watchdog: a healthy popstate cancels the timeout and leaves normal history unchanged',()=>{
+ const f=fixture();f.api.closeModal(false);f.api.showView('settings','qa');f.flush();f.clock.advance(2000);assert.equal(f.api.inspect().overlayBackPending,false);assert.deepEqual(f.issues,[]);assert.equal(f.events.length,1);assert.equal(f.events[0].name,'settings');
+});
+
+test('overlay watchdog: a canceled confirmation with lost popstate preserves the actual edited parent',()=>{
+ const f=htmlFixture({lostHistory:true});f.api.confirm();f.cancel().click();f.clock.advance(1000);assert.equal(f.api.inspect().modalOpen,true);assert.equal(f.api.inspect().depth,1);assert.equal(f.overlay.querySelector('.modal-sheet'),f.parent);assert.equal(f.parentInput.checked,true);assert.equal(f.api.inspect().overlayBackPending,false);assert.deepEqual(f.issues,['overlay-back-timeout']);
+});
+
+test('overlay watchdog: a queued Back after child dismissal closes the parent despite a lost history event',()=>{
+ const f=fixture({lostHistory:true});f.api.callback();f.api.openChildDialog(f.dialog);f.api.closeChildDialog();f.api.goBack();f.clock.advance(1000);assert.equal(f.api.inspect().modalOpen,false);assert.equal(f.api.inspect().queuedBack,false);assert.equal(f.api.inspect().overlayBackPending,false);assert.deepEqual([...f.events],['parent-closed']);assert.deepEqual(f.issues,['overlay-back-timeout']);
 });

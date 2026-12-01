@@ -56,8 +56,10 @@ jobs:
         with:
           node-version: '24.22.3'
           package-manager-cache: false
-      - name: Install locked server dependencies
-        run: npm ci --omit=dev --no-audit --no-fund
+      - name: Install locked dependencies and build Web assets
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build:web
       - name: Require a matching stable version and public repository
         id: version
         env:
@@ -105,13 +107,27 @@ jobs:
           const net = require('node:net');
           const {appendFileSync} = require('node:fs');
           const connect = net.Socket.prototype.connect;
+          const isLoopback = host => ['127.0.0.1','localhost','::1','::ffff:127.0.0.1'].includes(host);
           net.Socket.prototype.connect = function (...args) {
             let options = args[0];
             if (Array.isArray(options)) options = options[0];
             if (typeof options === 'number') options = {port:options, host:typeof args[1] === 'string' ? args[1] : 'localhost'};
             if (options && typeof options === 'object' && options.port != null) {
               const host = String(options.host || options.hostname || 'localhost').toLowerCase().replace(/^\[|\]$/g,'');
-              if (!['127.0.0.1','localhost','::1','::ffff:127.0.0.1'].includes(host)) {
+              if (host === 'pinned-test.invalid' && typeof options.lookup === 'function') {
+                // The pinned-address test supplies a fake lookup that connects to its local HTTP fixture.
+                const lookup = options.lookup;
+                options.lookup = function (hostname, settings, callback) {
+                  return lookup.call(this, hostname, settings, (error, address, family) => {
+                    if (error) return callback(error);
+                    const addresses = Array.isArray(address) ? address.map(item => item.address) : [address];
+                    if (!addresses.length || !addresses.every(isLoopback)) {
+                      return callback(new Error('pinned-address fixture must resolve only to loopback'));
+                    }
+                    callback(null, address, family);
+                  });
+                };
+              } else if (!isLoopback(host)) {
                 appendFileSync(process.env.PHONE_AUDIT_BLOCK_LOG, 'blocked '+host+':'+Number(options.port)+'\n');
                 throw new Error('isolated test only permits local fixture servers');
               }

@@ -14,6 +14,16 @@
     {key:'wardrobe', label:'衣柜', icon:'wardrobe', render:wardrobeCard},
     {key:'moments', label:'朋友圈', icon:'moments', render:momentsCard}
   ];
+  const categoryMarks = {
+      basic: '<circle cx="12" cy="7.5" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/>',
+      schedule: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M7.5 3v4m9-4v4m-13 3.5h17M8 15h4"/>',
+      interaction: '<path d="M20.5 11.5a8.5 8.5 0 0 1-8.5 8.5 9.7 9.7 0 0 1-3.8-.8L3.5 21l1.4-4.4a8.5 8.5 0 1 1 15.6-5.1Z"/><path d="M8 11.5h.01m4 0h.01m4 0h.01"/>',
+      memory: '<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M3 7h4M3 12h4M3 17h4m3-10h6m-6 5h6m-6 5h4"/>',
+      stickers: '<circle cx="12" cy="12" r="9"/><path d="M8 14.5a4.5 4.5 0 0 0 8 0M8.5 9h.01m7 0h.01"/>',
+      photo: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m3 17 5-4 4 3 4-5 5 6"/>',
+      wardrobe: '<path d="M10 6a2 2 0 1 1 3.2 1.6c-.8.5-1.2.9-1.2 1.9v.5L3 16a1.5 1.5 0 0 0 .8 2.8h16.4A1.5 1.5 0 0 0 21 16l-9-6"/>',
+      moments: '<circle cx="12" cy="12" r="9"/><path d="m14.3 8 5.7 9.9M9.7 8h11.4M7.4 12l5.7-9.9M9.7 16 4 6.1M14.3 16H2.9M16.6 12l-5.7 9.9"/>'
+    };
   function session(id){
     if(!sessions.has(id)){
       const saved=(()=>{try{return JSON.parse(sessionStorage.getItem(layoutKey(id))||'{}')||{};}catch{return {};}})();
@@ -74,7 +84,7 @@
     return `<section class="life-card">
       <div class="life-field life-check life-card-heading" data-life-scope="schedule">
         <h3>日程与穿搭</h3>
-        <input type="checkbox" role="switch" aria-label="开启日程" data-life-field="enabled" ${enabled?'checked':''}>
+        <label class="pt-switch-target"><input type="checkbox" role="switch" aria-label="开启日程" data-life-field="enabled" ${enabled?'checked':''}></label>
       </div>
       ${d.schedule.settings.sleepProfile===undefined?'':window.PipiSchedule.renderSleepProfile(value(ui,'schedule','sleepProfile',d.schedule.settings.sleepProfile))}
       <div class="life-schedule-overview"><h4>此刻的生活</h4>${currentLife(d.schedule)}</div>
@@ -127,6 +137,7 @@
     const overlay=document.querySelector('#overlay');
     const dialog=overlay.querySelector('[role="dialog"]');
     dialog.classList.add('life-view-dialog');
+    if(dialog.querySelector('.life-timeline'))dialog.classList.add('life-timeline-dialog');
     const mask=document.createElement('div');
     mask.className='overlay-mask';
     mask.setAttribute('aria-hidden','true');
@@ -203,7 +214,7 @@
     return `<section class="life-card" data-life-scope="interaction">
       <div class="life-field life-check life-card-heading">
         <h3>主动信息</h3>
-        <input type="checkbox" role="switch" aria-label="开启主动信息" data-life-field="enabled" ${enabled?'checked':''}>
+        <label class="pt-switch-target"><input type="checkbox" role="switch" aria-label="开启主动信息" data-life-field="enabled" ${enabled?'checked':''}></label>
       </div>
       <fieldset class="life-outreach-modes" data-outreach-modes aria-label="联系方式" ${enabled?'':'disabled'}>
         <h4 class="life-outreach-title">跟随日程</h4>
@@ -375,7 +386,7 @@
     return `<section class="life-card life-moment-settings" data-life-scope="moments">
       <div class="life-field life-check life-card-heading">
         <h3>自动发圈</h3>
-        <input type="checkbox" role="switch" aria-label="开启自动发圈" data-life-field="enabled" ${enabled?'checked':''}>
+        <label class="pt-switch-target"><input type="checkbox" role="switch" aria-label="开启自动发圈" data-life-field="enabled" ${enabled?'checked':''}></label>
       </div>
       <div class="life-moment-fields">
         <label class="life-moment-limit"><span>每天最多发圈</span>
@@ -435,24 +446,21 @@
     if(d&&!ui.loading&&!ui.loadError&&P().getState().revision>d.revision)load(id);
     const categoryButton = ({key,label,icon}) => {
       const selected = ui.category === key;
-      const mark=icon==='calendar'
-        ? '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M7.5 3v4m9-4v4m-13 3.5h17M8 15h4"/></svg>'
-        : icon==='moments'?'<span class="icon life-moments-mark" aria-hidden="true"></span>'
-          :icon==='wardrobe'?'<span class="icon life-wardrobe-mark" aria-hidden="true"></span>':P().icons[icon];
+      const mark='<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+categoryMarks[key]+'</svg>';
       return `<button type="button" class="category-tab ${selected?'active':''}" aria-pressed="${selected}" aria-controls="life-panel-${key}" data-life-category="${key}">${mark}<span>${label}</span></button>`;
     };
     const categoryPair = start => '<div class="life-category-pair">'+categories.slice(start,start+2).map(categoryButton).join('')+'</div>';
-    const navigation = '<nav class="model-ui life-navigation" aria-label="好友配置分类"><div class="category-tabs"><div class="main-categories">'+
+    const navigation = '<nav class="model-ui life-navigation pt-category-group" aria-label="好友配置分类"><h3 class="pt-group-title">好友配置</h3><div class="category-tabs"><div class="main-categories">'+
       categoryPair(0)+categoryPair(2)+'</div><div class="aux-categories">'+
       categoryPair(4)+categoryPair(6)+'</div></div></nav>';
     const body = d ? categories.map(({key,render}) =>
       `<div id="life-panel-${key}" data-life-panel="${key}" ${ui.category===key?'':'hidden'}>${render?render(ui,d):''}</div>`
     ).join('') : ui.loadError?'':'<p class="life-muted">正在读取…</p>';
     return '<header class="topbar"><div class="header-leading"><button class="back-btn" data-action="back" aria-label="返回">'+P().icons.back+'</button></div><h2 class="title-centered">好友配置</h2>'+
-      '<div class="header-actions"><button class="life-save" data-life-action="saveAll" '+(!d||ui.saving||ui.readingImages.size?'disabled':'')+'>'+(ui.saving?'保存中':'保存')+'</button></div></header>'+
-      '<div class="life-content content page-content" data-life-root="'+esc(id)+'">'+
+      '<div class="header-actions"></div></header>'+
+      '<div class="life-content content page-content pt-basic-root" data-pt-category="'+ui.category+'" data-life-root="'+esc(id)+'">'+
       navigation+(ui.error?'<p class="life-error" role="alert">'+esc(ui.error)+'</p>':'')+
-      (ui.loadError?`<p class="life-error" role="alert">${esc(ui.loadError)} <button type="button" class="text-btn" data-life-action="retryLoad">重试</button></p>`:'')+body+'</div>';
+      (ui.loadError?`<p class="life-error" role="alert">${esc(ui.loadError)} <button type="button" class="text-btn" data-life-action="retryLoad">重试</button></p>`:'')+body+'</div><footer class="pt-settings-save"><button type="button" class="life-save primary-btn" data-life-action="saveAll" '+(!d||ui.saving||ui.readingImages.size?'disabled':'')+'>'+(ui.saving?'保存中…':'保存好友配置')+'</button></footer>';
   }
   function capture(id){
     const root=document.querySelector('[data-life-root]');
@@ -632,6 +640,7 @@
     for(const button of categoryButtons)button.onclick=()=>{
       if(ui.category===button.dataset.lifeCategory)return;
       ui.category=button.dataset.lifeCategory;
+      root.dataset.ptCategory=ui.category;
       ui.scroll=0;root.scrollTop=0;
       for(const item of categoryButtons){
         const selected=item===button;
@@ -716,7 +725,7 @@
       const draft=el.type==='checkbox'?el.checked:el.type==='number'?el.valueAsNumber:el.value;
       ui.draft[scope+'.'+field]=Number.isNaN(draft)?null:draft;
       if((scope==='interaction'||scope==='schedule')&&field==='enabled')syncOutreach();
-      if(scope==='profile')el.closest('details').querySelector('.life-archive-preview').textContent=el.value.trim()||'待补充';
+      if(scope==='profile'){const preview=el.closest('details').querySelector('.life-archive-preview');preview.textContent=el.value.trim()||'待补充';preview.classList.toggle('is-empty',!el.value.trim());}
     });
     window.PipiSchedule.bindSleepProfile(root);
     root.querySelectorAll('[data-comment]').forEach(el=>el.oninput=()=>{ui.draft['comment.'+el.dataset.comment]=el.value;});
@@ -741,5 +750,5 @@
     const wardrobe={category:wardrobeBrowse.category,season:wardrobeBrowse.season,page:wardrobeBrowse.page};
     try{sessionStorage.setItem(layoutKey(id),JSON.stringify({category,scroll,open:[...open],moments:momentBrowse,album:albumBrowse,wardrobe}));}catch{}
   });
-  window.PipiLife={render,bind,reset(){sessions.clear();for(let index=sessionStorage.length-1;index>=0;index--){const key=sessionStorage.key(index);if(key.startsWith('pipi.life.layout.'))sessionStorage.removeItem(key);}},hasUnsavedDraft};
+  window.PipiLife={render,bind,discardDraft(roleId){sessions.delete(roleId);},reset(){sessions.clear();for(let index=sessionStorage.length-1;index>=0;index--){const key=sessionStorage.key(index);if(key.startsWith('pipi.life.layout.'))sessionStorage.removeItem(key);}},hasUnsavedDraft};
 })();

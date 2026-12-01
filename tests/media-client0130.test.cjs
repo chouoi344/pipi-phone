@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const {appSource,appFunction,linkAppDependencies}=require('./fixtures/app-source.cjs');
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const app=fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8'),features=fs.readFileSync(path.join(__dirname,'../public/features.js'),'utf8');
-const section=(start,end)=>app.slice(app.indexOf(start),app.indexOf(end,app.indexOf(start)));
+const mediaSource=appSource('media-upload'),section=(start,end)=>mediaSource.slice(mediaSource.indexOf(start),mediaSource.indexOf(end,mediaSource.indexOf(start)));
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jP1sAAAAASUVORK5CYII=','base64');
 const media='/api/media/'+'a'.repeat(64)+'.png';
 function fixture(binaryMedia=true){const raw=[],json=[];class Reader{readAsDataURL(blob){blob.arrayBuffer().then(bytes=>{this.result='data:'+blob.type+';base64,'+Buffer.from(bytes).toString('base64');this.onload();});}}
  const scope=vm.createContext({window:{},authEpoch:1,binaryMedia,Blob,File,Uint8Array,DataView,atob,URL,FileReader:Reader,Image:class{async decode(){}},safeImage:value=>/^data:image\/(?:png|jpeg|webp|gif);base64,/.test(value),apiRaw:async(path,blob)=>{raw.push({path,blob});return {url:media};},api:async(path,body)=>{json.push({path,body});return {url:media};}});
- vm.runInContext(section('  function readBlobData','  async function act(')+section('  async function readImage(','  async function uploadStickers('),scope);return {scope,raw,json};}
+ linkAppDependencies(scope);
+ vm.runInContext(section('  function readBlobData','  async function imageVariant(')+section('  async function readImage(','  async function uploadStickers('),scope);return {scope,raw,json};}
 
 test('media client: a new backend receives the original File as binary, without a base64 round trip',async()=>{const f=fixture(),file=new File([png],'original.png',{type:'image/png'});assert.equal(await f.scope.uploadImage(file),media);assert.equal(f.raw.length,1);assert.equal(f.raw[0].path,'/api/media/upload');assert.equal(f.raw[0].blob,file);assert.deepEqual(Buffer.from(await f.raw[0].blob.arrayBuffer()),png);assert.equal(f.json.length,0);});
 test('media client: an old backend keeps its original data URL business flow',async()=>{const f=fixture(false),file=new File([png],'original.png',{type:'image/png'});assert.equal(await f.scope.uploadImage(file),'data:image/png;base64,'+png.toString('base64'));assert.equal(f.raw.length,0);assert.equal(f.json.length,0);});

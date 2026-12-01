@@ -61,14 +61,8 @@ public final class MediaDiskCacheTest {
         @Override public void unauthorized(String origin,String cookie) { unauthorized.incrementAndGet(); }
         @Override public void receivedCookies(HttpURLConnection connection,String origin,String cookie) {}
         @Override public void failed(IOException error) { errors.add(error); }
-        File cached(int n) throws IOException { return cached(path(n)); }
-        File cached(String key) throws IOException {
-            if (Files.notExists(root.toPath())) return null;
-            String name=key.substring(11).replace("?thumb=",".thumb-");
-            try(var files=Files.walk(root.toPath())) {
-                return files.filter(file->file.getFileName().toString().equals(name)).findFirst().map(java.nio.file.Path::toFile).orElse(null);
-            }
-        }
+        File cached(int n) throws IOException { try (var files=Files.walk(root.toPath())) { return files.filter(file -> file.getFileName().toString().equals(path(n).substring(11))).findFirst().map(java.nio.file.Path::toFile).orElse(null); } }
+        File cached(String key) throws IOException { String name=key.substring(11).replace("?thumb=",".thumb-");try(var files=Files.walk(root.toPath())){return files.filter(file->file.getFileName().toString().equals(name)).findFirst().map(java.nio.file.Path::toFile).orElse(null);} }
         @Override public void close() { server.stop(0); }
     }
     static void run(String label,Checked test) throws Exception { test.run();cases++;System.out.println("PASS "+label); }
@@ -211,7 +205,7 @@ public final class MediaDiskCacheTest {
         run("cache sizes distinguish a stored tiny avatar from an empty cache",() -> {
             check(MediaDiskCache.formatSize(0).equals("0 B"),"empty cache");check(MediaDiskCache.formatSize(582).equals("582 B"),"tiny avatar");
             check(MediaDiskCache.formatSize(1024).equals("1.0 KiB"),"KiB boundary");check(MediaDiskCache.formatSize(1024L*1024).equals("1.0 MiB"),"MiB boundary");
-            check(MediaDiskCache.formatSize(MediaDiskCache.MAX_BYTES).equals("200.0 MiB"),"quota");
+            check(MediaDiskCache.formatSize(MediaDiskCache.MAX_BYTES).equals("500.0 MiB"),"quota");
             try (Fixture f=new Fixture(8192,2048,100000)) { consume(f.cache.intercept(path(1),true));boolean[] cleared={false};f.cache.clear(false,error -> {check(error==null,"clear succeeded");check(MediaDiskCache.formatSize(f.cache.size()).equals("0 B"),"clear callback observes zero");cleared[0]=true;});check(cleared[0],"completion callback ran"); }
         });
         run("canonical media keys reject encoded aliases, LF and every query except exact thumbnail variants",()->{
@@ -326,6 +320,27 @@ public final class MediaDiskCacheTest {
         });
         run("upstream reason failures cannot strand a media writer or temporary",()->{
             try(Fixture f=new Fixture(8192,2048,100000)){FakeConnection connection=new FakeConnection(200,"OK",new java.io.ByteArrayInputStream(f.body),256);connection.reasonFailure=true;f.fake=connection;check(f.cache.intercept(path(10),true)==null,"failed response exposed");check(connection.bodyRequests==0&&counter(f.cache,"writers")==0&&counter(f.cache,"reservations")==0&&temporaryCount(f.root)==0,"header error leaked writer");}
+        });
+        run("thumbnail hot bytes survive a disk miss but cannot cross clear or account scope",()->{
+            try(Fixture f=new Fixture(8192,2048,100000)){
+                String key=path(1)+"?thumb=128";consume(f.cache.intercept(key,true));consume(f.cache.intercept(key,false));check(f.cache.hotSize()==256,"thumbnail entered hot cache");
+                check(f.cached(key).delete(),"simulate OS reclaiming a disk cache file");check(Arrays.equals(consume(f.cache.intercept(key,false)),f.body),"hot hit does not reopen disk");check(f.requests.get()==1,"no network on hot hit");
+                f.cache.clear(false);check(f.cache.hotSize()==0&&f.cache.intercept(key,false)==null,"explicit clear evicts hot and disk");
+                consume(f.cache.intercept(key,true));consume(f.cache.intercept(key,false));f.cache.bind(f.serverOrigin,"d".repeat(64),COOKIE,true);check(f.cache.hotSize()==0&&f.cache.intercept(key,false)==null,"replacement account cannot inherit hot pixels");
+            }
+        });
+        run("hot thumbnails retain the original absolute expiry deadline",()->{
+            try(Fixture f=new Fixture(8192,2048,1000)){String key=path(1)+"?thumb=320";consume(f.cache.intercept(key,true));consume(f.cache.intercept(key,false));f.now+=1001;check(f.cache.intercept(key,false)==null&&f.cache.hotSize()==0,"hot entry cannot renew an expired image");}
+        });
+        run("the native thumbnail LRU stays inside its small heap budget",()->{
+            try(Fixture f=new Fixture(24L*1024*1024,1024*1024,100000)){f.body=new byte[MediaDiskCache.HOT_ENTRY];Arrays.fill(f.body,(byte)42);for(int i=1;i<=18;i++){String key=path(i)+"?thumb=320";consume(f.cache.intercept(key,true));consume(f.cache.intercept(key,false));}check(f.cache.hotSize()==MediaDiskCache.HOT_BYTES,"only sixteen half-MiB hot entries survive");f.cache.close();check(f.cache.hotSize()==0,"shutdown drops private heap data");}
+        });
+        run("disk readers share the read lock and cleanup waits for their file access",()->{
+            try(Fixture f=new Fixture(8192,2048,100000)){
+                consume(f.cache.intercept(path(1),true));var field=MediaDiskCache.class.getDeclaredField("diskLock");field.setAccessible(true);var lock=(java.util.concurrent.locks.ReentrantReadWriteLock)field.get(f.cache);var pool=java.util.concurrent.Executors.newFixedThreadPool(2);
+                lock.readLock().lock();try{var reader=pool.submit(()->consume(f.cache.intercept(path(1),false)));check(Arrays.equals(reader.get(1,java.util.concurrent.TimeUnit.SECONDS),f.body),"parallel read does not need an exclusive lock");var clearing=pool.submit(()->f.cache.clear(false));Thread.sleep(40);check(!clearing.isDone(),"cleanup cannot delete an in-use file");}finally{lock.readLock().unlock();pool.shutdown();check(pool.awaitTermination(2,java.util.concurrent.TimeUnit.SECONDS),"cleanup did not resume");}
+                check(f.cache.size()==0,"cleanup completed after the readers released");
+            }
         });
         System.out.println("PASS media disk cache: "+cases+" real HTTP/JVM cases");
     }

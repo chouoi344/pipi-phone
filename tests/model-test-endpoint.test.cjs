@@ -7,7 +7,7 @@ const Probe=require('../lib/engine/model-test.cjs'),Models=require('../lib/engin
 const kinds=['chat','stt','tts','decision','embedding','rerank'];
 const sample=fs.readFileSync(path.join(__dirname,'../lib/engine/assets/model-test.wav'));
 
-async function fixture(t){
+async function fixture(t,options={}){
   const previous=process.env.ALLOW_PRIVATE_PROVIDERS;process.env.ALLOW_PRIVATE_PROVIDERS='1';
   t.mock.method(require('../lib/engine/model-catalog.cjs'),'resolveCapacity',async()=>({value:128000,source:'manual',recognized:true}));
   const seen=[];
@@ -26,7 +26,11 @@ async function fixture(t){
   await new Promise(resolve=>mock.listen(0,'127.0.0.1',resolve));
   const directory=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-model-test-'));
   const providerUrl='http://127.0.0.1:'+mock.address().port+'/v1';
-  const app=createApp({dataDir:directory,host:'127.0.0.1',port:0,providerUrlAllowlist:[providerUrl,providerUrl+'-alternate']});await app.listen();
+  if(options.stationProbeRequest)for(const name of ['PIPI_SOURCE_URL','PIPI_VOICE_SOURCE_URL','PIPI_IMAGE_SOURCE_URL','PIPI_AUXILIARY_SOURCE_URL']){
+    const old=process.env[name];process.env[name]=providerUrl;
+    t.after(()=>{if(old===undefined)delete process.env[name];else process.env[name]=old;});
+  }
+  const app=createApp({dataDir:directory,host:'127.0.0.1',port:0,providerUrlAllowlist:[providerUrl,providerUrl+'-alternate'],...options});await app.listen();
   const base='http://127.0.0.1:'+app.server.address().port;
   let cookie='',csrf='';
   async function request(route,body,headers={}){
@@ -387,4 +391,41 @@ test('custom native TTS connection tests temporarily use an available voice when
     const before=structuredClone(state),result=await Probe.testConnection(state,model.id);
     assert.match(result.audio,/^data:audio\/(?:mpeg|wav);base64,/);assert.deepEqual(state,before);
   }
+});
+
+
+test('station probe endpoint uses only free read-only requests and saves verified groups',async t=>{
+  const calls=[],catalog={pipi:'gemini-3.8-flash-按次','pipi-voice':'breeze-tts-2','pipi-image':'gpt-image-2.5-sunburst','pipi-auxiliary':'mimo-v2.5-asr'};
+  const f=await fixture(t,{stationProbeRequest:async(config,path,options)=>{calls.push({config,path,options});return {data:[{id:catalog[config.id]}]};}});
+  const expectedKeyRevisions=Object.fromEntries(Models.sanitize(f.state().settings.ai).sources.map(source=>[source.id,source.keyRevision]));
+  const keys=Object.fromEntries(Object.keys(catalog).map(id=>[id,'FIXTURE-'+id]));
+  const result=await f.request('/api/engine/models/station',{keys,expectedKeyRevisions,probe:true});
+  assert.equal(result.status,200,JSON.stringify(result.body));assert.equal(calls.length,4);assert.ok(result.body.probeResults.every(item=>item.status==='ok'));
+  for(const call of calls){assert.equal(call.path,'/models');assert.equal(call.options.method,'GET');assert.equal(call.options.body,undefined);}
+  assert.ok(result.body.state.settings.ai.sources.filter(source=>source.builtin).every(source=>source.keySet));
+  assert.equal(f.seen.length,0);assert.doesNotMatch(JSON.stringify(result.body),/FIXTURE-/);
+});
+
+test('station probe endpoint refuses bad keys and wrong groups without changing saved settings',async t=>{
+  const f=await fixture(t,{stationProbeRequest:async config=>{
+    if(config.id==='pipi')throw Object.assign(Error(config.key),{upstreamStatus:401});
+    if(config.id==='pipi-voice')throw Object.assign(Error(config.key),{upstreamStatus:403});
+    return {data:[{id:'gemini-chat'}]};
+  }}),before=f.state().settings.ai;
+  const expectedKeyRevisions=Object.fromEntries(Models.sanitize(before).sources.map(source=>[source.id,source.keyRevision]));
+  const keys=Object.fromEntries(['pipi','pipi-voice','pipi-image'].map(id=>[id,'WRONG-'+id]));
+  for(const allowUnverified of [false,true]){
+    const result=await f.request('/api/engine/models/station',{keys,expectedKeyRevisions,probe:true,allowUnverified});
+    assert.equal(result.status,422);assert.equal(result.body.code,'STATION_PROBE_FAILED');assert.deepEqual(result.body.probeResults.map(item=>item.code),['INVALID_KEY','GROUP_FORBIDDEN','WRONG_GROUP']);
+    assert.deepEqual(f.state().settings.ai,before);assert.doesNotMatch(JSON.stringify(result.body),/WRONG-pipi/);
+  }
+});
+
+test('station probe endpoint requires explicit acknowledgement for temporary failure',async t=>{
+  const f=await fixture(t,{stationProbeRequest:async config=>{throw Object.assign(Error(config.key),{upstreamStatus:503});}}),before=f.state().settings.ai;
+  const expectedKeyRevisions=Object.fromEntries(Models.sanitize(before).sources.map(source=>[source.id,source.keyRevision]));
+  const body={keys:{pipi:'UNVERIFIED_FIXTURE'},expectedKeyRevisions,probe:true};
+  const warning=await f.request('/api/engine/models/station',body);
+  assert.equal(warning.status,409);assert.equal(warning.body.code,'STATION_PROBE_WARNING');assert.equal(warning.body.probeResults[0].status,'warning');assert.deepEqual(f.state().settings.ai,before);
+  const saved=await f.request('/api/engine/models/station',{...body,allowUnverified:true});assert.equal(saved.status,200);assert.equal(saved.body.state.settings.ai.sources.find(source=>source.id==='pipi').keySet,true);assert.doesNotMatch(JSON.stringify(saved.body),/UNVERIFIED_FIXTURE/);
 });

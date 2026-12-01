@@ -3,21 +3,19 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os'),vm=require('node:vm');
 const appSource=require('node:fs').readFileSync(path.join(__dirname,'../public/app.js'),'utf8');
 function product(name){const start=new RegExp('^  (?:async )?function '+name+'\\(','m').exec(appSource);assert.ok(start,name);const end=/\n  (?:async )?function /.exec(appSource.slice(start.index+start[0].length));return appSource.slice(start.index,start.index+start[0].length+end.index)+'\n';}
-test('offline JSON writes, uploads and sending are stopped before any network call and keep the draft',async()=>{
-  let network=0,flushes=0,queued=0;const warnings=[];
-  // Offline Send now tries the real local outbox. A failed disk write must keep
-  // the original draft and must not bypass the network write gates.
-  const scope=vm.createContext({authEpoch:1,sessionScope:'a'.repeat(64),sessionWritable:()=>false,route:{name:'chat',arg:'alice'},roleById:()=>({id:'alice'}),
-    composeText:'离线新草稿',composeImage:'',composeImageMeta:null,composeStickerId:'',quoteId:'',panel:'',recordingSession:null,outboxDrafts:new Map(),outboxSaving:new Set(),crypto:require('node:crypto').webcrypto,
-    window:{PipiNetwork:{request:()=>network++},PipiPageState:{flush:()=>flushes++},PipiLocalCache:{outbox:async()=>[],enqueueOutbox:async()=>{queued++;throw Error('disk write failed');}}},
-    persistChatDrafts(){},scheduleOutboxPaint(){},toast:value=>warnings.push(value)});
-  vm.runInContext(['api','apiRaw','canSendComposerDraft','outboxPayload','sameOutbox','queueOfflineDraft','sendMessage'].map(product).join('\n')+'globalThis.ui={api,apiRaw,sendMessage};',scope);
-  await assert.rejects(scope.ui.api('/api/chat',{text:'离线新草稿'}),{code:'OFFLINE_READ_ONLY'});await assert.rejects(scope.ui.apiRaw('/api/media/upload','bytes'),{code:'OFFLINE_READ_ONLY'});await scope.ui.sendMessage();
-  assert.equal(network,0);assert.equal(flushes,1);assert.equal(scope.composeText,'离线新草稿');assert.equal(queued,1);assert.match(warnings[0],/消息没有暂存：disk write failed/);assert.equal(scope.outboxSaving.size,0);
+test('offline JSON writes, uploads and sending keep the draft without a network write',async()=>{
+  let network=0,saved=0,checks=0;
+  const scope=vm.createContext({authEpoch:1,hintOfflineWrite:()=>checks++,sessionWritable:()=>false,route:{name:'chat',arg:'alice'},
+    composeText:'离线新草稿',window:{PipiNetwork:{request:()=>network++}},persistChatDrafts:()=>saved++});
+  vm.runInContext(['api','apiRaw','sendMessage'].map(product).join('\n')+'globalThis.ui={api,apiRaw,sendMessage};',scope);
+  await assert.rejects(scope.ui.api('/api/chat',{text:'离线新草稿'}),{code:'OFFLINE_READ_ONLY'});
+  await assert.rejects(scope.ui.apiRaw('/api/media/upload','bytes'),{code:'OFFLINE_READ_ONLY'});
+  await scope.ui.sendMessage();
+  assert.equal(network,0);assert.equal(checks,3);assert.equal(saved,1);assert.equal(scope.composeText,'离线新草稿');
 });
 test('the head status response is consumed once; cache revocation retries an aborted response body once',async()=>{
   let stamp='old',calls=0,takes=0;const aborted=Object.assign(Error('aborted'),{name:'AbortError'}),status={authenticated:false};
-  const scope=vm.createContext({authEpoch:1,csrf:'',state:null,window:{PipiLocalCache:{ticket:()=>stamp,takeStatus:()=>{takes++;return Promise.resolve({json:async()=>{stamp='new';throw aborted;}});}},PipiNetwork:{request:async()=>{calls++;return {ok:true,status:200,json:async()=>status};}}}});
+  const scope=vm.createContext({authEpoch:1,connection:{response(){},failure(){}},csrf:'',state:null,window:{PipiLocalCache:{ticket:()=>stamp,takeStatus:()=>{takes++;return Promise.resolve({json:async()=>{stamp='new';throw aborted;}});}},PipiNetwork:{request:async()=>{calls++;return {ok:true,status:200,json:async()=>status};}}}});
   vm.runInContext(product('api')+'globalThis.api=api;',scope);assert.equal((await scope.api('/api/status',undefined,'GET',true)).authenticated,false);assert.equal(takes,1);assert.equal(calls,1);
 });
 test('a fallback first page keeps its expected login and checks status again if the Cookie changed',async()=>{
@@ -34,7 +32,7 @@ test('a fallback first page keeps its expected login and checks status again if 
 });
 test('ordinary network errors and cancellation without a changed cache ticket remain visible',async()=>{
   const aborted=Object.assign(Error('aborted'),{name:'AbortError'});let calls=0;
-  const scope=vm.createContext({authEpoch:1,csrf:'',state:null,window:{PipiLocalCache:{ticket:()=>1,takeStatus:()=>Promise.reject(aborted)},PipiNetwork:{request:()=>calls++}}});
+  const scope=vm.createContext({authEpoch:1,connection:{response(){},failure(){}},csrf:'',state:null,window:{PipiLocalCache:{ticket:()=>1,takeStatus:()=>Promise.reject(aborted)},PipiNetwork:{request:()=>calls++}}});
   vm.runInContext(product('api')+'globalThis.api=api;',scope);await assert.rejects(scope.api('/api/status',undefined,'GET',true),{name:'AbortError'});assert.equal(calls,0);
 });
 test('scroll readings use observer coordinates and preserve an unavailable deep anchor until it is restored',()=>{

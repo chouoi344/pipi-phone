@@ -11,11 +11,10 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
-import android.graphics.Bitmap;
 import android.graphics.Color;
-import android.graphics.ImageDecoder;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.graphics.drawable.StateListDrawable;
@@ -59,7 +58,6 @@ import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
-import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import java.io.ByteArrayInputStream;
@@ -101,6 +99,10 @@ public final class MainActivity extends Activity {
     private MediaDiskCache mediaCache;
     private int documentGeneration, initializingDocument=-1;
     private WebMessagePort sessionPort;
+    private final NativeHostBridge nativeHost = new NativeHostBridge(new NativeHostBridge.Host() {
+        @Override public void emit(JSONObject event) { postNativeEvent(event); applyInsets(); }
+        @Override public String invoke(JSONObject command,boolean trusted) { return handleNativeAction(command,trusted); }
+    });
     private volatile String mediaScope = "", mediaCookieDigest = "";
     private String snapshotClaim = "", pendingMediaScope = "", pendingFeedScope = "";
     private boolean pendingFeedConnected;
@@ -111,7 +113,8 @@ public final class MainActivity extends Activity {
     private WebView web;
     private FrameLayout surface;
     private LinearLayout errorPanel;
-    private View loading, connectionLine;
+    private View connectionLine;
+    private int pageBackground = Color.rgb(237,237,237);
     private AlertDialog settingsDialog;
     private FirstConnectionForm connectionForm;
     private ServerSwitchCleanup serverSwitchCleanup;
@@ -125,6 +128,7 @@ public final class MainActivity extends Activity {
     private WebView recoveredPhotoPage;
     private PermissionRequest recordingRequest;
     private VoiceCapture voiceCapture;
+    private VoicePlayer voicePlayer;
     private long recordGestureDeadline;
     private boolean recordTouchDown, microphonePermissionOnRelease;
     private BlobDownloads blobDownloads;
@@ -137,7 +141,17 @@ public final class MainActivity extends Activity {
     private boolean recoveringRenderer;
     private String notificationPermissionOrigin;
     private int topInset, bottomInset, leftInset, rightInset, connectionGeneration, loginGeneration;
-    private boolean imeOpen;
+    private boolean imeOpen, lightStatusBarIcons, webCanBack;
+    private static final long ROOT_BACK_WINDOW_MS = 2000L;
+    private long backRequest;
+    private long lastRootBackAt;
+    private TextView rootBackHint;
+    private final Runnable hideRootBackHint = this::fadeOutRootBackHint;
+    private final Runnable backDeadline = () -> {
+        if (!backInFlight) return;
+        backInFlight=false;
+        toast("页面返回仍在等待，请稍后再试");
+    };
     private float edgeDownX, edgeDownY, edgeProgress;
     private boolean edgePossible, edgeTracking;
     private String edgeSide = "left";
@@ -154,12 +168,18 @@ public final class MainActivity extends Activity {
         if(BuildConfig.DEBUG)android.util.Log.d("PipiStartup",phase+" "+(SystemClock.elapsedRealtime()-startupAt)+"ms");
     }
     @Override public void onCreate(Bundle state) {
-        super.onCreate(state);
         prefs = getSharedPreferences("pipi_phone_android", MODE_PRIVATE);
+        boolean waterdrop="waterdrop".equals(prefs.getString("native_skin","classic"));
+        int theme=waterdrop?R.style.AppThemeWaterdrop:R.style.AppTheme;
+        pageBackground=waterdrop?Color.rgb(242,244,247):Color.rgb(237,237,237);
+        setTheme(theme);
+        super.onCreate(state);
+        getWindow().setBackgroundDrawable(new ColorDrawable(pageBackground));
+        if(Build.VERSION.SDK_INT>=31)getSplashScreen().setSplashScreenTheme(theme);
         origin = TrustedOrigin.parse(prefs.getString("server_origin", TrustedOrigin.isEmulator()
                 ? TrustedOrigin.DEVELOPMENT : "https://phone.example.com"));
         configureWindow();
-        surface = new FrameLayout(this); surface.setBackgroundColor(Color.rgb(244,246,249));
+        surface = new FrameLayout(this); surface.setBackgroundColor(pageBackground);
         setContentView(surface);
         startupMark("surface");
         mediaCache = new MediaDiskCache(new File(getCacheDir(),"pipi_media"),new MediaDiskCache.Host() {
@@ -206,6 +226,8 @@ public final class MainActivity extends Activity {
                 web.evaluateJavascript("window.dispatchEvent(new Event('pipi-recording-interrupted'))", null);
             }
         });
+        voiceCapture.setLevelListener(level->postNativeEvent(NativeHostBridge.event("recording-level","level",level)));
+        voicePlayer=new VoicePlayer(this,handler,(id,phase)->postNativeEvent(NativeHostBridge.event("voice-playback","id",id,"phase",phase)));
         installInsets();
         if (Build.VERSION.SDK_INT >= 25) {
             surface.getViewTreeObserver().addOnDrawListener(new android.view.ViewTreeObserver.OnDrawListener() {
@@ -234,13 +256,25 @@ public final class MainActivity extends Activity {
         appUpdater.restore(state);
     }
 
+    private void saveNativeSkin(String skin) {
+        if(!"classic".equals(skin)&&!"waterdrop".equals(skin))throw new IllegalArgumentException("未知皮肤");
+        prefs.edit().putString("native_skin",skin).apply();
+        boolean waterdrop="waterdrop".equals(skin);
+        pageBackground=waterdrop?Color.rgb(242,244,247):Color.rgb(237,237,237);
+        getWindow().setBackgroundDrawable(new ColorDrawable(pageBackground));
+        surface.setBackgroundColor(pageBackground);
+        web.setBackgroundColor(pageBackground);
+        if(Build.VERSION.SDK_INT>=31)getSplashScreen().setSplashScreenTheme(waterdrop?R.style.AppThemeWaterdrop:R.style.AppTheme);
+    }
+
     private void configureWindow() {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
         getWindow().setStatusBarColor(Color.TRANSPARENT);
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+        if (!lightStatusBarIcons) flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
         if (Build.VERSION.SDK_INT >= 26) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
         getWindow().getDecorView().setSystemUiVisibility(flags);
         if (Build.VERSION.SDK_INT >= 28) {
@@ -253,6 +287,21 @@ public final class MainActivity extends Activity {
             getWindow().setStatusBarContrastEnforced(false);
         }
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
+        applyStatusBarAppearance();
+    }
+
+    private void applyStatusBarAppearance() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.view.WindowInsetsController controller=getWindow().getInsetsController();
+            if(controller!=null)controller.setSystemBarsAppearance(lightStatusBarIcons?0:
+                    android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
+                    android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS);
+        } else {
+            View decor=getWindow().getDecorView();
+            int flags=decor.getSystemUiVisibility();
+            decor.setSystemUiVisibility(lightStatusBarIcons?flags&~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR:
+                    flags|View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        }
     }
 
     @SuppressWarnings("deprecation") private void createWebView() {
@@ -265,7 +314,9 @@ public final class MainActivity extends Activity {
                 return super.onKeyPreIme(key,event);
             }
         };
-        web.setBackgroundColor(Color.rgb(244,246,249));
+        if (Build.VERSION.SDK_INT>=26) web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT,true);
+        web.setBackgroundColor(pageBackground);
+        web.setAlpha(0f);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true);
@@ -311,27 +362,6 @@ public final class MainActivity extends Activity {
         });
         web.setDownloadListener((url, ua, disposition, mime, length) -> beginDownload(url, disposition, mime));
         surface.addView(web, new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout loadingCard = new LinearLayout(this);
-        loadingCard.setOrientation(LinearLayout.VERTICAL);
-        loadingCard.setGravity(Gravity.CENTER);
-        loadingCard.setPadding(dp(22), dp(18), dp(22), dp(16));
-        GradientDrawable loadingBg = roundedRect(Color.argb(245, 255, 255, 255), 18);
-        loadingBg.setStroke(dp(1), Color.rgb(230, 236, 242));
-        loadingCard.setBackground(loadingBg);
-        loadingCard.setElevation(dp(6));
-        ProgressBar spinner = new ProgressBar(this);
-        spinner.setIndeterminateTintList(ColorStateList.valueOf(Color.rgb(7, 193, 96)));
-        loadingCard.addView(spinner, new LinearLayout.LayoutParams(dp(34), dp(34)));
-        TextView loadingCaption = new TextView(this);
-        loadingCaption.setText("正在连接…");
-        loadingCaption.setTextSize(13);
-        loadingCaption.setTextColor(Color.rgb(112, 120, 132));
-        LinearLayout.LayoutParams capParams = new LinearLayout.LayoutParams(-2, -2);
-        capParams.topMargin = dp(10);
-        loadingCard.addView(loadingCaption, capParams);
-        loading = loadingCard;
-        surface.addView(loading, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
-        loading.setVisibility(View.GONE);
         ProgressBar connectionProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         connectionProgress.setIndeterminate(true);connectionProgress.setIndeterminateTintList(ColorStateList.valueOf(Color.rgb(7,193,96)));
         connectionLine=connectionProgress;
@@ -359,10 +389,21 @@ public final class MainActivity extends Activity {
         catch(RejectedExecutionException full){ if(!isDestroyed())busy.run(); }
     }
     private void verifyCompatibility(AssetBundle nextAssets,TrustedOrigin destination,int generation,boolean enterChats,boolean allowServerNavigation) {
+        verifyCompatibility(nextAssets,destination,generation,enterChats,allowServerNavigation,true);
+    }
+    private void verifyCompatibility(AssetBundle nextAssets,TrustedOrigin destination,int generation,boolean enterChats,boolean allowServerNavigation,boolean retryNetworkFailure) {
         runWork(() -> {
             String result = nextAssets.verify();
             handler.post(() -> {
-                if (isDestroyed() || generation != connectionGeneration) return;
+                if (isDestroyed() || generation != connectionGeneration || assets!=nextAssets || !origin.value.equals(destination.value)) return;
+                if(retryNetworkFailure && nextAssets.beginNetworkRetry()){
+                    bundleStatus="正在重新核对服务器协议";updateSettingsStatus();
+                    handler.postDelayed(()->{
+                        if(!isDestroyed() && generation==connectionGeneration && assets==nextAssets && origin.value.equals(destination.value))
+                            verifyCompatibility(nextAssets,destination,generation,enterChats,allowServerNavigation,false);
+                    },2000);
+                    return;
+                }
                 bundleStatus = nextAssets.requiresServerPage() && !allowServerNavigation
                         ? "旧服务器需要其自带页面，请在 App 设置中重新连接" : result;
                 if (nextAssets.allowsBusiness()) {
@@ -429,8 +470,7 @@ public final class MainActivity extends Activity {
                 && mediaCookieDigest.equals(CompatNotificationBinding.cookieDigest(PhoneNotifications.cookie(origin.value)));
     }
     private void showConnecting() {
-        loading.setVisibility(warmBoot ? View.GONE : View.VISIBLE);
-        connectionLine.setVisibility(warmBoot ? View.VISIBLE : View.GONE);
+        connectionLine.setVisibility(warmBoot ? View.GONE : View.VISIBLE);
     }
     private void expireVerifiedSession() {
         String expired=mediaScope.isEmpty()?pendingMediaScope:mediaScope;
@@ -446,6 +486,7 @@ public final class MainActivity extends Activity {
                 + "if(claimed)meta.content='';if(cache&&(claimed||cache.peekScope()===id||cache.recoveringScope===id))cache.clear(id);})()",null);
     }
     private void revokeMediaSession() {
+        if(voicePlayer!=null)voicePlayer.stop();
         mediaGeneration++;mediaScope="";mediaCookieDigest="";snapshotClaim="";pendingMediaScope="";pendingFeedScope="";pendingFeedConnected=false;warmBoot=false;mediaNetworkReady=false;
         handler.removeCallbacks(expireForegroundFeed);mediaCache.clear(true);
         web.clearCache(true);
@@ -460,7 +501,76 @@ public final class MainActivity extends Activity {
     private final Runnable expireForegroundFeed = () -> PhoneNotifications.resumeForegroundFallback(this);
 
     private void closeSessionPort() {
+        if(voicePlayer!=null)voicePlayer.stop();
+        nativeHost.disconnect();
+        lightStatusBarIcons=false;webCanBack=false;
+        applyStatusBarAppearance();
+        handler.removeCallbacks(backDeadline);
+        backInFlight=false;
         if(sessionPort!=null){sessionPort.close();sessionPort=null;}
+    }
+
+    private boolean screenLockedForVoice(){
+        android.os.PowerManager power=(android.os.PowerManager)getSystemService(POWER_SERVICE);
+        android.app.KeyguardManager guard=(android.app.KeyguardManager)getSystemService(KEYGUARD_SERVICE);
+        return power!=null&&!power.isInteractive()||guard!=null&&guard.isKeyguardLocked();
+    }
+    private String handleVoiceHost(JSONObject value){
+        String action=value.optString("action");
+        if(!action.equals("voice-play")&&!action.equals("voice-pause")&&!action.equals("voice-resume")&&!action.equals("voice-stop")&&!action.equals("audioRoute"))return null;
+        if(voicePlayer==null||assets==null||!assets.allowsBusiness()||!origin.isAppPage(web.getUrl())||mediaScope.isEmpty()
+                ||!mediaCookieDigest.equals(CompatNotificationBinding.cookieDigest(PhoneNotifications.cookie(origin.value))))return "denied";
+        String id=value.optString("id");
+        if(action.equals("voice-play")){
+            if(paused&&(!screenLockedForVoice()||!voicePlayer.canContinueLocked()))return "denied";
+            return voicePlayer.play(origin,PhoneNotifications.cookie(origin.value),value.optString("path"),id)?"ok":"denied";
+        }
+        if(action.equals("voice-pause"))return voicePlayer.pause(id)?"ok":"denied";
+        if(action.equals("voice-resume"))return voicePlayer.resume(id)?"ok":"denied";
+        if(action.equals("voice-stop"))return voicePlayer.stop(id)?"ok":"denied";
+        return voicePlayer.setRoute(value.optString("route"))?"ok":"denied";
+    }
+
+    private boolean postNativeEvent(JSONObject event) {
+        WebMessagePort port=sessionPort;
+        if(port==null||!nativeHost.connected()||!origin.isAppPage(web.getUrl()))return false;
+        port.postMessage(new WebMessage(event.toString()));
+        return true;
+    }
+
+    private String handleNativeAction(JSONObject command, boolean trusted) {
+        switch(command.optString("action")) {
+            case "back-result":
+                if(command.optLong("id")!=backRequest)return "denied";
+                finishBack(command.optBoolean("handled") ? "handled" : "root");
+                return "ok";
+            case "skin":
+                String skin=command.optString("skin");
+                if(!trusted||(!"classic".equals(skin)&&!"waterdrop".equals(skin)))return "denied";
+                saveNativeSkin(skin);
+                return "ok";
+            case "status-bar":
+                Object lightIcons=command.opt("lightIcons");
+                if(!trusted||!(lightIcons instanceof Boolean))return "denied";
+                lightStatusBarIcons=(Boolean)lightIcons;
+                applyStatusBarAppearance();
+                return "ok";
+            case "can-back":
+                Object canBack=command.opt("canBack");
+                if(!trusted||!(canBack instanceof Boolean))return "denied";
+                webCanBack=(Boolean)canBack;
+                return "ok";
+            case "haptic":
+                if(!trusted||paused)return "denied";
+                String style=command.optString("style");
+                if(!style.equals("long-press")&&!style.equals("selection"))return "denied";
+                web.performHapticFeedback(style.equals("long-press")
+                        ? android.view.HapticFeedbackConstants.LONG_PRESS : android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+                return "ok";
+        }
+        if(!trusted)return null;
+        String voice=handleVoiceHost(command);
+        return voice==null ? handleMediaHost(command) : voice;
     }
 
     private void offerSessionPort(WebView view,AssetBundle document,String token) {
@@ -472,13 +582,14 @@ public final class MainActivity extends Activity {
             @Override public void onMessage(WebMessagePort source,WebMessage message) {
                 if(source!=sessionPort || view!=web || document!=assets || !document.ownsMicrophoneToken(token)
                         || !origin.isAppPage(view.getUrl()))return;
-                String command=message.getData(),reply=handleSessionCommand(command,document.allowsBusiness(),true);
+                String command=message.getData(),reply=nativeHost.receive(command,document.allowsBusiness());
+                if(reply==null)reply=handleSessionCommand(command,document.allowsBusiness(),true);
                 // A transferred port can arrive after its peer was revoked.
                 // JS retains each command until this current-source receipt.
                 if(source!=sessionPort)return;
                 if(command!=null&&command.length()<=512)try {
                     String requestId=new JSONObject(command).optString("requestId");
-                    if(requestId.matches("s[1-9][0-9]{0,14}"))source.postMessage(new WebMessage(new JSONObject().put("requestId",requestId).put("result",reply).toString()));
+                    if(requestId.matches("[sn][1-9][0-9]{0,14}"))source.postMessage(new WebMessage(new JSONObject().put("requestId",requestId).put("result",reply).toString()));
                 } catch(JSONException invalid) { /* malformed commands were already denied above */ }
             }
         });
@@ -583,7 +694,6 @@ public final class MainActivity extends Activity {
             pendingRecordings.clear();
             nativeRecordingToken = null;
             surface.removeView(view);
-            surface.removeView(loading);
             surface.removeView(connectionLine);
             closeSessionPort();
             view.destroy();
@@ -647,12 +757,12 @@ public final class MainActivity extends Activity {
         }
         @Override public void onPageCommitVisible(WebView view,String url) {
             startupMark("page_commit");
+            if(view==web){view.animate().alpha(1f).setDuration(150).start();connectionLine.setVisibility(View.GONE);}
             applyInsets();
             installNativeRecordingToken(view, url);
         }
         @Override public void onPageFinished(WebView view,String url) {
             startupMark("page_finished");
-            loading.setVisibility(View.GONE);
             connectionLine.setVisibility(View.GONE);
             if (!origin.isAppPage(url)) return;
             final int generation=connectionGeneration, document=documentGeneration;
@@ -753,6 +863,14 @@ public final class MainActivity extends Activity {
 
     private final class PhoneChromeClient extends WebChromeClient {
         @Override public boolean onJsPrompt(WebView view, String url, String message, String command, JsPromptResult result) {
+            if (message.startsWith("pipi-native-back:")) {
+                String token=message.substring("pipi-native-back:".length());
+                String marker=backRequest+":";
+                if(view==web&&origin.isAppPage(url)&&origin.isAppPage(view.getUrl())&&ownsRecordingToken(token)
+                        &&command!=null&&command.startsWith(marker))finishBack(command.substring(marker.length()));
+                result.confirm("");
+                return true;
+            }
             if (message.startsWith("pipi-keepalive:")) {
                 String token=message.substring("pipi-keepalive:".length());
                 boolean local=assets!=null && assets.ownsMicrophoneToken(token) && origin.isAppPage(url) && origin.isAppPage(view.getUrl());
@@ -830,7 +948,7 @@ public final class MainActivity extends Activity {
             return true;
         }
         @Override public void onProgressChanged(WebView view,int progress) {
-            if (progress == 100) { loading.setVisibility(View.GONE);connectionLine.setVisibility(View.GONE); }
+            if (progress == 100) connectionLine.setVisibility(View.GONE);
         }
         @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> callback,FileChooserParams params) {
             if (!origin.isAppPage(view.getUrl())) return false;
@@ -905,35 +1023,81 @@ public final class MainActivity extends Activity {
     }
 
     private void installInsets() {
+        if(Build.VERSION.SDK_INT>=30) {
+            Api30Insets.install(this);
+            return;
+        }
         surface.setOnApplyWindowInsetsListener((view,insets) -> {
-            if (Build.VERSION.SDK_INT >= 30) {
-                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-                android.graphics.Insets ime = insets.getInsets(WindowInsets.Type.ime());
-                imeOpen = insets.isVisible(WindowInsets.Type.ime());
-                topInset=bars.top; bottomInset=imeOpen ? 0 : bars.bottom;
-                leftInset=bars.left; rightInset=bars.right;
-                FrameLayout.LayoutParams params=(FrameLayout.LayoutParams)web.getLayoutParams();
-                int keyboard=imeOpen ? ime.bottom : 0;
-                if (params.bottomMargin != keyboard) { params.bottomMargin=keyboard; web.setLayoutParams(params); }
-                applyInsets();
-                // Consume IME insets after shrinking the WebView container so Chromium does not subtract keyboard height a second time.
-                return new WindowInsets.Builder(insets)
-                        .setInsets(WindowInsets.Type.ime(), android.graphics.Insets.NONE)
-                        .setVisible(WindowInsets.Type.ime(), false)
-                        .build();
-            } else {
-                imeOpen = false;
-                topInset=insets.getSystemWindowInsetTop(); bottomInset=insets.getSystemWindowInsetBottom();
-                leftInset=insets.getSystemWindowInsetLeft(); rightInset=insets.getSystemWindowInsetRight();
-            }
-            applyInsets(); return insets;
+            int bottom=insets.getSystemWindowInsetBottom();
+            boolean open=bottom>dp(120);
+            setSafeInsets(insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),
+                    open?0:bottom,insets.getSystemWindowInsetLeft(),open);
+            return insets;
         });
         surface.requestApplyInsets();
     }
 
+    private void setSafeInsets(int top,int right,int bottom,int left,boolean open) {
+        if(topInset==top&&rightInset==right&&bottomInset==bottom&&leftInset==left&&imeOpen==open)return;
+        topInset=top;rightInset=right;bottomInset=bottom;leftInset=left;imeOpen=open;
+        if(rootBackHint!=null&&rootBackHint.getVisibility()==View.VISIBLE) {
+            FrameLayout.LayoutParams params=(FrameLayout.LayoutParams)rootBackHint.getLayoutParams();
+            params.bottomMargin=bottomInset+dp(78);
+            rootBackHint.setLayoutParams(params);
+        }
+        applyInsets();
+    }
+
+    @android.annotation.TargetApi(30)
+    private static final class Api30Insets extends android.view.WindowInsetsAnimation.Callback {
+        private final MainActivity activity;
+        private WindowInsets targetInsets;
+        private boolean animatingIme;
+        private static final int IME=WindowInsets.Type.ime();
+
+        private Api30Insets(MainActivity activity) { super(DISPATCH_MODE_STOP);this.activity=activity; }
+
+        static void install(MainActivity activity) {
+            Api30Insets state=new Api30Insets(activity);
+            activity.surface.setWindowInsetsAnimationCallback(state);
+            activity.surface.setOnApplyWindowInsetsListener((view,insets) -> {
+                state.targetInsets=insets;
+                if(!state.animatingIme)state.resize(insets);
+                // The native container already accounts for IME; WebView must not shrink it twice.
+                return new WindowInsets.Builder(insets).setInsets(IME,android.graphics.Insets.NONE)
+                        .setVisible(IME,false).build();
+            });
+            activity.surface.requestApplyInsets();
+        }
+
+        @Override public void onPrepare(android.view.WindowInsetsAnimation animation) {
+            if((animation.getTypeMask()&IME)!=0)animatingIme=true;
+        }
+        @Override public WindowInsets onProgress(WindowInsets insets,java.util.List<android.view.WindowInsetsAnimation> running) {
+            if(animatingIme)resize(insets);
+            return insets;
+        }
+        @Override public void onEnd(android.view.WindowInsetsAnimation animation) {
+            if((animation.getTypeMask()&IME)==0)return;
+            animatingIme=false;
+            if(targetInsets!=null)resize(targetInsets);
+        }
+        private void resize(WindowInsets insets) {
+            android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+            int height=insets.getInsets(IME).bottom;
+            boolean open=insets.isVisible(IME)||height>bars.bottom;
+            int margin=open?height:0;
+            FrameLayout.LayoutParams frame=(FrameLayout.LayoutParams)activity.web.getLayoutParams();
+            if(frame.bottomMargin!=margin){frame.bottomMargin=margin;activity.web.setLayoutParams(frame);}
+            activity.setSafeInsets(bars.top,bars.right,open?0:bars.bottom,bars.left,open);
+        }
+    }
+
     private void applyInsets() {
         if (!origin.isAppPage(web.getUrl())) return;
-        web.evaluateJavascript(insetsScript(),null);
+        float density=getResources().getDisplayMetrics().density;
+        if(!postNativeEvent(NativeHostBridge.event("insets","top",topInset/density,"right",rightInset/density,
+                "bottom",bottomInset/density,"left",leftInset/density,"open",imeOpen)))web.evaluateJavascript(insetsScript(),null);
     }
     private String insetsScript() {
         float density=getResources().getDisplayMetrics().density;
@@ -955,46 +1119,108 @@ public final class MainActivity extends Activity {
     }
 
     private void backStage(String stage,float progress,String edge) {
-        if (!origin.isAppPage(web.getUrl())) return;
-        web.evaluateJavascript("window.PipiAndroidPage&&window.PipiAndroidPage.back("
-                +JSONObject.quote(stage)+","+Math.max(0,Math.min(1,progress))+","+JSONObject.quote(edge)+")",null);
+        postNativeEvent(NativeHostBridge.event("back","stage",stage,"progress",Math.max(0,Math.min(1,progress)),"edge",edge));
     }
 
     private void commitBack() {
         if (backInFlight) return;
-        if (appUpdater.dismiss()) return;
-        if (connectionForm != null && connectionForm.isShowing()) { cancelFirstConnection(); return; }
-        if (settingsDialog != null && settingsDialog.isShowing()) { settingsDialog.dismiss(); return; }
+        if (appUpdater.dismiss()) { clearRootBackHint(); return; }
+        if (connectionForm != null && connectionForm.isShowing()) { clearRootBackHint(); cancelFirstConnection(); return; }
+        if (settingsDialog != null && settingsDialog.isShowing()) { clearRootBackHint(); settingsDialog.dismiss(); return; }
         if (!origin.isAppPage(web.getUrl())) { fallbackBack(); return; }
         backInFlight=true;
-        String call="(function(){var p=window.PipiAndroidPage;if(!p||!p.back)return 'missing';"
-                + "window.__pipiAndroidBackResult='pending';Promise.resolve(p.back('commit',1,"
-                +JSONObject.quote(edgeSide)+")).then(function(v){window.__pipiAndroidBackResult=v?'handled':'root'},"
-                + "function(e){window.__pipiAndroidBackResult='error:'+String(e&&e.message||e)});return 'pending';})()";
-        web.evaluateJavascript(call,result -> {
-            String value=jsonString(result);
-            if (value.equals("missing")) { backInFlight=false; fallbackBack(); }
-            else pollBack(0);
-        });
+        long request=++backRequest;
+        handler.postDelayed(backDeadline,5000);
+        if(postNativeEvent(NativeHostBridge.event("back","stage","commit","progress",1,"edge",edgeSide,"id",request)))return;
+        // Previous bundles lack the negotiation message. Receive their result once via the issued document token.
+        String token=assets==null?null:assets.currentDocumentToken();
+        if(token==null){finishBack("missing");return;}
+        String prompt=JSONObject.quote("pipi-native-back:"+token),prefix=JSONObject.quote(request+":");
+        String call="(function(){var p=window.PipiAndroidPage;if(!p||!p.back)return false;"
+                +"Promise.resolve().then(function(){return p.back('commit',1,"+JSONObject.quote(edgeSide)+");})"
+                +".then(function(v){window.prompt("+prompt+","+prefix+"+(v?'handled':'root'));},"
+                +"function(){window.prompt("+prompt+","+prefix+"+'error');});return true;})()";
+        web.evaluateJavascript(call,value->{if(!"true".equals(value)&&request==backRequest)finishBack("missing");});
     }
 
-    private void pollBack(int attempt) {
-        if (!backInFlight || isDestroyed()) return;
-        if (!origin.isAppPage(web.getUrl())) { backInFlight=false; return; }
-        web.evaluateJavascript("window.__pipiAndroidBackResult",result -> {
-            String value=jsonString(result);
-            if (value.equals("pending") && attempt < 250) handler.postDelayed(() -> pollBack(attempt+1),20);
-            else {
-                backInFlight=false;
-                if (value.equals("root")) { checkpoint(); moveTaskToBack(true); }
-                else if (value.startsWith("error:")) toast("页面返回失败："+value.substring(6));
-                else if (value.equals("pending")) toast("页面返回仍在等待，请稍后再试");
-            }
-        });
+    private void finishBack(String result) {
+        if(!backInFlight)return;
+        backInFlight=false;handler.removeCallbacks(backDeadline);
+        if("root".equals(result))handleRootBack(true);
+        else if("missing".equals(result))fallbackBack();
+        else if("error".equals(result)){clearRootBackHint();toast("页面返回失败，请稍后再试");}
+        else clearRootBackHint();
     }
 
     private void fallbackBack() {
-        if (web.canGoBack()) web.goBack(); else moveTaskToBack(true);
+        if (web.canGoBack()) { clearRootBackHint(); web.goBack(); }
+        else handleRootBack(false);
+    }
+
+    private void handleRootBack(boolean shouldCheckpoint) {
+        long now = SystemClock.uptimeMillis();
+        if (lastRootBackAt > 0 && now - lastRootBackAt <= ROOT_BACK_WINDOW_MS) {
+            clearRootBackHint();
+            if (shouldCheckpoint) checkpoint();
+            moveTaskToBack(true);
+            return;
+        }
+        lastRootBackAt = now;
+        showRootBackHint();
+    }
+
+    private void showRootBackHint() {
+        handler.removeCallbacks(hideRootBackHint);
+        int targetBottom = bottomInset + dp(78);
+        if (rootBackHint == null) {
+            TextView pill = new TextView(this);
+            pill.setText("再按一次返回桌面");
+            pill.setTextSize(14f);
+            pill.setTextColor(Color.WHITE);
+            pill.setGravity(Gravity.CENTER);
+            pill.setPadding(dp(18), dp(10), dp(18), dp(10));
+            pill.setBackground(roundedRect(Color.argb(228, 28, 30, 34), 999));
+            pill.setElevation(dp(6));
+            pill.setClickable(false);
+            pill.setFocusable(false);
+            pill.setAlpha(0f);
+            pill.setVisibility(View.GONE);
+            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            params.bottomMargin = targetBottom;
+            surface.addView(pill, params);
+            rootBackHint = pill;
+        } else {
+            FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) rootBackHint.getLayoutParams();
+            if (params.bottomMargin != targetBottom) {
+                params.bottomMargin = targetBottom;
+                rootBackHint.setLayoutParams(params);
+            }
+        }
+        rootBackHint.animate().cancel();
+        rootBackHint.setVisibility(View.VISIBLE);
+        rootBackHint.bringToFront();
+        rootBackHint.animate().alpha(1f).setDuration(150).withEndAction(null).start();
+        rootBackHint.announceForAccessibility("再按一次返回桌面");
+        handler.postDelayed(hideRootBackHint, ROOT_BACK_WINDOW_MS);
+    }
+
+    private void fadeOutRootBackHint() {
+        lastRootBackAt = 0;
+        if (rootBackHint == null || rootBackHint.getVisibility() != View.VISIBLE) return;
+        rootBackHint.animate().cancel();
+        rootBackHint.animate().alpha(0f).setDuration(200).withEndAction(() -> {
+            if (rootBackHint != null && lastRootBackAt == 0) rootBackHint.setVisibility(View.GONE);
+        }).start();
+    }
+
+    private void clearRootBackHint() {
+        lastRootBackAt = 0;
+        handler.removeCallbacks(hideRootBackHint);
+        if (rootBackHint != null) {
+            rootBackHint.animate().cancel();
+            rootBackHint.setAlpha(0f);
+            rootBackHint.setVisibility(View.GONE);
+        }
     }
 
     @android.annotation.TargetApi(30)
@@ -1019,7 +1245,7 @@ public final class MainActivity extends Activity {
         switch(event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 edgeDownX=x; edgeDownY=y; edgeProgress=0; edgeTracking=false;
-                edgePossible=(x<dp(24)||x>width-dp(24)) && y>topInset && y<surface.getHeight()-bottomInset;
+                edgePossible=(x<dp(24)||(webCanBack&&x>width-dp(24))) && y>topInset && y<surface.getHeight()-bottomInset;
                 edgeSide=x<width/2 ? "left":"right"; break;
             case MotionEvent.ACTION_MOVE:
                 if (!edgePossible) break;
@@ -1107,10 +1333,10 @@ public final class MainActivity extends Activity {
         TextView label=new TextView(this); label.setText("服务器地址"); label.setTextSize(14.5f); label.setTextColor(Color.rgb(24,25,28));
         label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL)); form.addView(label);
         EditText address=new EditText(this); address.setSingleLine(true); address.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
-        address.setHint("HTTPS 网址或 IP:端口");
+        address.setHint("粘贴小手机的网址");
         address.setText(origin.value);
-        address.setTextSize(15.5f); address.setTextColor(Color.rgb(24,25,28)); address.setHintTextColor(Color.rgb(148,156,168));
-        address.setMinimumHeight(dp(46)); address.setPadding(dp(13),dp(10),dp(13),dp(10));
+        address.setTextSize(16); address.setTextColor(Color.rgb(25,25,25)); address.setHintTextColor(Color.rgb(148,156,168));
+        address.setMinimumHeight(dp(48)); address.setPadding(dp(14),dp(12),dp(14),dp(12));
         address.setBackground(settingsInputBackground());
         address.setSelectAllOnFocus(true);
         LinearLayout.LayoutParams addrParams=new LinearLayout.LayoutParams(-1,-2); addrParams.topMargin=dp(8);
@@ -1128,13 +1354,14 @@ public final class MainActivity extends Activity {
         form.addView(statusCard,cardParams);
 
         notificationsSwitch=new Switch(this); notificationsSwitch.setText("新消息提醒");
+        notificationsSwitch.setSwitchMinWidth(dp(50));notificationsSwitch.setMinimumHeight(dp(48));
         notificationsSwitch.setTextSize(15); notificationsSwitch.setTextColor(Color.rgb(24,25,28));
         notificationsSwitch.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         notificationsSwitch.setPadding(0,dp(4),0,dp(6)); notificationsSwitch.setChecked(PhoneNotifications.isEnabled(this));
         notificationsSwitch.setThumbTintList(ColorStateList.valueOf(Color.WHITE));
         notificationsSwitch.setTrackTintList(new ColorStateList(
                 new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},
-                new int[]{Color.rgb(7,193,96),Color.rgb(203,210,218)}));
+                new int[]{Color.rgb(7,193,96),Color.rgb(229,229,229)}));
         statusCard.addView(notificationsSwitch,new LinearLayout.LayoutParams(-1,-2));
         TextView notificationInfo=text("离开 App 也能收到提醒。有时会晚一点。",12.5f);
         notificationInfo.setTextColor(Color.rgb(122,130,142)); notificationInfo.setPadding(0,dp(2),0,dp(4));
@@ -1284,7 +1511,7 @@ public final class MainActivity extends Activity {
                 if(fileCallback!=null){fileCallback.onReceiveValue(null);fileCallback=null;}
                 if(recordingRequest!=null){recordingRequest.deny();recordingRequest=null;}
                 WebView old=web;old.stopLoading();old.setWebViewClient(null);old.setWebChromeClient(null);
-                surface.removeView(old);old.destroy();surface.removeView(loading);surface.removeView(connectionLine);
+                surface.removeView(old);old.destroy();surface.removeView(connectionLine);
                 createWebView();surface.requestApplyInsets();
             }
             @Override public void completed(boolean success){
@@ -1340,6 +1567,24 @@ public final class MainActivity extends Activity {
         changingNotificationSwitch=true;notificationsSwitch.setChecked(enabled);changingNotificationSwitch=false;
     }
 
+    private String handleMediaHost(JSONObject command) {
+        String action=command.optString("action");
+        if(!"media-cache-info".equals(action)&&!"media-cache-clear".equals(action))return null;
+        if(mediaCache==null)return "denied";
+        if("media-cache-info".equals(action)){
+            postNativeEvent(NativeHostBridge.event("media-cache","bytes",mediaCache.size(),"limit",MediaDiskCache.MAX_BYTES));return "ok";
+        }
+        final int generation=connectionGeneration,document=documentGeneration;
+        final String scope=mediaScope;final WebView page=web;
+        mediaCache.clear(false,failure->handler.post(()->{
+            if(isDestroyed()||generation!=connectionGeneration||document!=documentGeneration||page!=web||!scope.equals(mediaScope))return;
+            if(failure==null)web.clearCache(true);
+            updateSettingsStatus();
+            postNativeEvent(NativeHostBridge.event("media-cache","bytes",mediaCache.size(),"limit",MediaDiskCache.MAX_BYTES,"error",failure==null?"":"清理本机缓存失败，请重试"));
+        }));
+        return "ok";
+    }
+
     private void updateSettingsStatus() {
         if(mediaStatus!=null)mediaStatus.setText("本机媒体缓存："+MediaDiskCache.formatSize(mediaCache.size())+" / "+MediaDiskCache.formatSize(MediaDiskCache.MAX_BYTES));
         String currentStatus=PhoneNotifications.status(this);
@@ -1392,20 +1637,24 @@ public final class MainActivity extends Activity {
         web.evaluateJavascript(open,null);
     }
 
-    @Override public void onNewIntent(Intent intent) { super.onNewIntent(intent);setIntent(intent);takeIntent(intent);openPendingChat(); }
+    @Override public void onNewIntent(Intent intent) { super.onNewIntent(intent);clearRootBackHint();setIntent(intent);takeIntent(intent);openPendingChat(); }
     @Override protected void onResume() {
-        super.onResume();paused=false;appUpdater.setVisible(true);web.onResume();
+        super.onResume();paused=false;clearRootBackHint();appUpdater.setVisible(true);web.onResume();
+        applyStatusBarAppearance();
+        if(voicePlayer!=null)voicePlayer.onForeground();
         PhoneNotifications.setVisible(this,true);FcmTransport.setVisible(this,true);
         if (assets != null && assets.beginReverification()) verifyCompatibility(assets,origin,connectionGeneration,false,false);
         openPendingChat();enableLoginNotifications();
         if (pageReady && origin.isAppPage(web.getUrl()) && assets != null && assets.allowsBusiness()) { PhoneNotifications.resumeAfterLogin(this); updateSettingsStatus(); }
     }
     @Override protected void onPause() {
+        clearRootBackHint();
         pendingFeedConnected=false;
         handler.removeCallbacks(expireForegroundFeed);
         recordGestureDeadline = 0;
         recordTouchDown = microphonePermissionOnRelease = false;
         voiceCapture.cancel();
+        if(voicePlayer!=null)voicePlayer.onBackground(screenLockedForVoice());
         paused=true;appUpdater.setVisible(false);
         if(origin.isAppPage(web.getUrl())) {
             web.evaluateJavascript("window.PipiAndroidPage&&window.PipiAndroidPage.checkpoint()",null);
@@ -1421,9 +1670,11 @@ public final class MainActivity extends Activity {
     @Override public void onConfigurationChanged(Configuration config) {super.onConfigurationChanged(config);configureWindow();surface.requestApplyInsets();}
     @Override public boolean onKeyUp(int key,KeyEvent event) {if(key==KeyEvent.KEYCODE_MENU){showSettings();return true;}return super.onKeyUp(key,event);}
     @Override protected void onDestroy() {
+        clearRootBackHint();
         if(serverSwitchCleanup!=null)serverSwitchCleanup.cancel();
         closeSessionPort();
         voiceCapture.cancel();
+        if(voicePlayer!=null)voicePlayer.close();
         pendingRecordings.clear();
         appUpdater.close();
         connectionGeneration++;loginGeneration++;mediaGeneration++;blobDownloads.cancel();network.shutdown();downloads.shutdown();mediaCache.close();mediaCleanup.shutdown();handler.removeCallbacksAndMessages(null);
@@ -1494,7 +1745,7 @@ public final class MainActivity extends Activity {
                     try {
                         final RecoveredChatPhoto photo;
                         synchronized(pickedImageLock){
-                            Uri uri = Build.VERSION.SDK_INT >= 28 ? normalizePickedImageUri(selectedPhoto) : selectedPhoto;
+                            Uri uri = normalizePickedImageUri(selectedPhoto);
                             photo = RecoveredChatPhoto.copy(this,uri);
                         }
                         handler.post(() -> {
@@ -1507,22 +1758,24 @@ public final class MainActivity extends Activity {
                 },()->toast("图片处理任务较多，请稍后重选"));
             } else if (selected.isEmpty()) {
                 callback.onReceiveValue(null);
-            } else if (Build.VERSION.SDK_INT >= 28) {
+            } else {
                 final WebView pickingPage = web;
                 final int generation = connectionGeneration;
                 runWork(() -> {
-                    Uri[] resolved = new Uri[selected.size()];
-                    synchronized(pickedImageLock){
-                        PickedImageProvider.clearCache(this);
-                        for (int i=0;i<selected.size();i++) resolved[i]=normalizePickedImageUri(selected.get(i));
+                    try {
+                        Uri[] resolved = new Uri[selected.size()];
+                        synchronized(pickedImageLock){
+                            PickedImageProvider.clearCache(this);
+                            for (int i=0;i<selected.size();i++) resolved[i]=normalizePickedImageUri(selected.get(i));
+                        }
+                        handler.post(() -> {
+                            if (!isDestroyed() && pickingPage == web)
+                                callback.onReceiveValue(generation == connectionGeneration ? resolved : null);
+                        });
+                    } catch (IOException | RuntimeException failure) {
+                        handler.post(() -> {if(!isDestroyed()&&pickingPage==web){callback.onReceiveValue(null);toast("处理图片失败："+failure.getMessage());}});
                     }
-                    handler.post(() -> {
-                        if (!isDestroyed() && pickingPage == web)
-                            callback.onReceiveValue(generation == connectionGeneration ? resolved : null);
-                    });
                 },()->{callback.onReceiveValue(null);toast("图片处理任务较多，请稍后重选");});
-            } else {
-                callback.onReceiveValue(selected.toArray(new Uri[0]));
             }
         } else if(request==SAVE_FILE) {
             Uri destination=result==RESULT_OK&&data!=null?data.getData():null;
@@ -1549,62 +1802,15 @@ public final class MainActivity extends Activity {
         if(selected!=null && "content".equals(selected.getScheme()) && !getPackageName().equals(selected.getAuthority())) files.add(selected);
     }
 
-    private boolean isHeicUri(Uri uri) {
-        String mime = getContentResolver().getType(uri);
-        if (mime != null) {
-            String lower = mime.toLowerCase(Locale.ROOT);
-            if (lower.contains("heic") || lower.contains("heif")) return true;
-        }
-        try (InputStream in = getContentResolver().openInputStream(uri)) {
-            if (in == null) return false;
-            byte[] head = new byte[64];
-            int len = 0;
-            while (len < head.length) {
-                int r = in.read(head, len, head.length - len);
-                if (r <= 0) break;
-                len += r;
-            }
-            if (len < 12) return false;
-            if (head[4] != 'f' || head[5] != 't' || head[6] != 'y' || head[7] != 'p') return false;
-            String brands = new String(head, 8, len - 8, StandardCharsets.US_ASCII).toLowerCase(Locale.ROOT);
-            if (brands.contains("avif") || brands.contains("avis")) return false;
-            return brands.contains("heic") || brands.contains("heix") || brands.contains("hevc")
-                    || brands.contains("hevx") || brands.contains("mif1") || brands.contains("msf1")
-                    || brands.contains("heim") || brands.contains("heis");
-        } catch (IOException | RuntimeException ignored) {
-            return false;
-        }
-    }
-
-    @android.annotation.TargetApi(28)
-    private Uri normalizePickedImageUri(Uri uri) {
-        if (!isHeicUri(uri)) return uri;
+    private Uri normalizePickedImageUri(Uri uri) throws IOException {
+        NativeImageCompressor.Result result=NativeImageCompressor.compress(this,uri);
+        final int generation=connectionGeneration;final WebView page=web;
         try {
-            ImageDecoder.Source source = ImageDecoder.createSource(getContentResolver(), uri);
-            Bitmap bitmap = ImageDecoder.decodeBitmap(source, (decoder, info, src) -> {
-                decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
-                int w = info.getSize().getWidth(), h = info.getSize().getHeight();
-                int max = Math.max(w, h);
-                if (max > 2560) {
-                    float scale = 2560f / max;
-                    decoder.setTargetSize(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)));
-                }
-            });
-            String fileName = UUID.randomUUID().toString() + ".jpg";
-            File outFile = new File(PickedImageProvider.directory(this), fileName);
-            try (FileOutputStream fos = new FileOutputStream(outFile)) {
-                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 92, fos)) {
-                    outFile.delete();
-                    return uri;
-                }
-            } finally {
-                bitmap.recycle();
-            }
-            return PickedImageProvider.uriFor(this, fileName);
-        } catch (IOException | RuntimeException failure) {
-            android.util.Log.w("PipiImage", "HEIC transcode fallback to original URI", failure);
-            return uri;
-        }
+            JSONObject event=new JSONObject().put("event","media-compressed").put("name",result.uri.getLastPathSegment())
+                    .put("width",result.width).put("height",result.height).put("mime",result.mime).put("animated",result.animated);
+            handler.post(()->{if(!isDestroyed()&&generation==connectionGeneration&&page==web)postNativeEvent(event);});
+        } catch(JSONException failure) { throw new IllegalStateException(failure); }
+        return result.uri;
     }
 
     private void beginDownload(String url,String disposition,String mime) {
@@ -1647,7 +1853,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showError(String message) {
-        loading.setVisibility(View.GONE);connectionLine.setVisibility(View.GONE);hideError();
+        connectionLine.setVisibility(View.GONE);hideError();
         errorPanel=new LinearLayout(this);errorPanel.setOrientation(LinearLayout.VERTICAL);errorPanel.setGravity(Gravity.CENTER);
         errorPanel.setBackground(new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
@@ -1690,9 +1896,9 @@ public final class MainActivity extends Activity {
     }
     private Drawable settingsInputBackground(){
         StateListDrawable states=new StateListDrawable();
-        GradientDrawable focused=roundedRect(Color.WHITE,12);focused.setStroke(dp(2),Color.rgb(7,193,96));
+        GradientDrawable focused=roundedRect(Color.WHITE,12);focused.setStroke(dp(1.5f),Color.rgb(7,193,96));
         states.addState(new int[]{android.R.attr.state_focused},focused);
-        GradientDrawable normal=roundedRect(Color.rgb(244,246,249),12);normal.setStroke(dp(1),Color.rgb(224,230,238));
+        GradientDrawable normal=roundedRect(Color.rgb(244,246,249),12);
         states.addState(new int[]{},normal);
         return states;
     }
@@ -1700,7 +1906,6 @@ public final class MainActivity extends Activity {
         GradientDrawable drawable=new GradientDrawable();drawable.setColor(color);drawable.setCornerRadius(dp(radiusDp));return drawable;
     }
     private TextView text(String value,float size){TextView label=new TextView(this);label.setText(value);label.setTextSize(size);label.setTextColor(Color.rgb(55,55,55));label.setLineSpacing(0,1.25f);label.setPadding(0,dp(6),0,dp(6));return label;}
-    private int dp(int amount){return Math.round(amount*getResources().getDisplayMetrics().density);}
+    private int dp(float amount){return Math.round(amount*getResources().getDisplayMetrics().density);}
     private void toast(String message){Toast.makeText(this,message,Toast.LENGTH_LONG).show();}
-    private static String jsonString(String result){try{return new JSONArray("["+result+"]").getString(0);}catch(JSONException invalid){return "";}}
 }

@@ -14,7 +14,8 @@ async function fixture(t){
   t.after(async()=>{await app.close();fs.rmSync(dataDir,{recursive:true,force:true});});await app.listen();
   const base='http://127.0.0.1:'+app.server.address().port;let cookie='',csrf='';
   async function request(route,body,{anonymous=false,headers={}}={}){
-    const response=await fetch(base+route,{method:body===undefined?'GET':'POST',headers:{Connection:'close',...(anonymous?{}:{Cookie:cookie}),...(body===undefined?{}:{Origin:base,'Content-Type':'application/json','X-CSRF-Token':csrf}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});
+    const binary=Buffer.isBuffer(body);
+    const response=await fetch(base+route,{method:body===undefined?'GET':'POST',headers:{Connection:'close',...(anonymous?{}:{Cookie:cookie}),...(body===undefined?{}:{Origin:base,'Content-Type':binary?'image/png':'application/json','X-CSRF-Token':csrf}),...headers},...(body===undefined?{}:{body:binary?body:JSON.stringify(body)})});
     const value=await response.json();if(response.headers.has('set-cookie'))cookie=response.headers.get('set-cookie').split(';')[0];if(value.csrfToken)csrf=value.csrfToken;return {status:response.status,value};
   }
   async function json(route,body){const r=await request(route,body);assert.equal(r.status,200,JSON.stringify(r.value));return r.value;}
@@ -98,4 +99,20 @@ test('v2.1 GIF thumbnail backfill keeps the original animation and never stores 
  const f=await fixture(t),one=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64'),gif=Buffer.concat([one.subarray(0,-1),one.subarray(19,-1),Buffer.from([0x3b])]),image=Media.saveImage(f.dataDir,gif);
  assert.equal((await require('sharp')(gif,{animated:true}).metadata()).pages,2);
  const sent=await f.send({image}),message=sent.state.messages.find(row=>row.id===sent.messageId);assert.ok(message);const result=await f.json('/api/chat/media/thumbnail',{messageId:message.id,thumb:f.images[1],originalImage:image});assert.equal(result.state.messages.find(row=>row.id===message.id).meta?.thumb,undefined);assert.deepEqual(Media.resolveImageBytes(f.dataDir,image).buffer,gif);assert.equal(Media.sniffImage(gif),'gif');
+});
+
+test('uploaded images use real dimensions through chat and backup, while an opaque black image is rejected before saving',async t=>{
+  const f=await fixture(t),target=await fixture(t),sharp=require('sharp');
+  const encode=background=>sharp({create:{width:160,height:96,channels:3,background}}).png().toBuffer();
+  const black=await f.request('/api/media/upload',await encode('#000000'));
+  assert.equal(black.status,422);
+  assert.equal(black.value.code,'IMAGE_BLACK');
+  const uploaded=await f.json('/api/media/upload',await encode('#efd4aa'));
+  assert.equal(uploaded.width,160);
+  assert.equal(uploaded.height,96);
+  const sent=await f.send({image:uploaded.url,width:1,height:1});
+  const data=await f.json('/api/backup');
+  const restored=(await target.json('/api/restore',{backup:data,confirm:true})).state.messages.find(message=>message.id===sent.messageId);
+  assert.equal(restored.meta.width,160);
+  assert.equal(restored.meta.height,96);
 });

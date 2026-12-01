@@ -4,6 +4,21 @@ const O=require('../lib/engine/modules/outreach.cjs'),Schedule=require('../lib/e
 const NOW=Date.parse('2026-11-17T10:00:00Z'),MIN=60000;
 function fixture(){const s={roles:[{id:'r',name:'测试角色',prompt:'职员',outreachEnabled:true,permissions:{}}],messages:[],settings:{timezone:'UTC',modules:{}},engine:{data:{}}};Schedule.saveForRole(s,'r',{slots:[{start:'00:00',end:'08:00',activity:'夜间熟睡',restType:'night_sleep'},{start:'08:00',end:'23:59',activity:'自由阅读',phone:'free',restType:'none'}]},NOW);s.engine.data.outreach={records:{r:{day:'2026-11-17',count:0,photos:0,unanswered:0,nextDueAt:NOW-1,firedKeys:[]}}};return s;}
 async function start(s,now=NOW){let entry;await O.jobs[0].run({getState:()=>s,mutate:fn=>fn(s),isBusy:()=>false,initiate:(id,e)=>{entry=e;return true;},now});return entry;}
+test('同一时刻满足条件的好友轮流获得联系机会，最近发送或报错的好友排后',async()=>{
+ const s=fixture(),records=s.engine.data.outreach.records,seen=[];
+ for(const id of ['second','third']){
+  s.roles.push({...s.roles[0],id});
+  records[id]=structuredClone(records.r);
+ }
+ for(const role of s.roles){O.saveRoleSettings(s,role.id,{mode:'custom'},NOW);records[role.id].nextDueAt=NOW-1;}
+ const tick=()=>O.jobs[0].run({getState:()=>s,mutate:fn=>fn(s),isBusy:()=>false,initiate,now:NOW});
+ function initiate(id){seen.push(id);delete records[id].pending;return true;}
+ for(let n=0;n<3;n++)await tick();
+ assert.deepEqual(seen,['r','second','third']);
+ records.r.lastAt=NOW-1000;records.second.lastError={at:NOW-2000};
+ await tick();
+ assert.deepEqual(seen,['r','second','third','third']);
+});
 test('changing global intervals updates an inherited active wait and holds, preserving friend overrides and counters',async()=>{
  const R=require('../lib/engine/registry.cjs'),s=fixture(),saved=s.engine.data.outreach;
  s.roles.push({...s.roles[0],id:'mine'});

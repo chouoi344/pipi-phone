@@ -7,8 +7,13 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
+const {appFunction,linkAppDependencies}=require('./fixtures/app-source.cjs');
 const source=fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8');
+const overlaySource=fs.readFileSync(path.join(__dirname,'../src/web/core/overlay-stack.js'),'utf8');
+const overlayDeclaration=source.slice(source.indexOf('  const overlayStack='),source.indexOf('  function goBack('));
 function productFunction(name){
+  if(name==='bindChatThumbnails')return appFunction(name,'media-upload');
+  if(['startMessageSelection','finishMessageSelection','toggleSelectedMessage','bindChat'].includes(name))return appFunction(name,'chat-actions');
   const pattern=new RegExp('^  (?:async )?function '+name+'\\(','m'),match=pattern.exec(source);
   assert.ok(match,name+' exists');
   const rest=source.slice(match.index+match[0].length),end=/\n  (?:async )?function /.exec(rest);
@@ -18,7 +23,7 @@ function productFunction(name){
 const popLine=source.split(/\r?\n/).find(line=>line.includes("window.addEventListener('popstate',"));
 const roleRoutesSource=source.match(/^  const roleRoutes=.*$/m)[0];
 function fixture(initialBubbles=[]){
-  const jobs=[],window=new EventTarget(),document=Object.assign(new EventTarget(),{activeElement:null});
+  const jobs=[],watchdogTimers=new Set(),window=new EventTarget(),document=Object.assign(new EventTarget(),{activeElement:null});
   const entries=[{pipi:true,route:{name:'chat',arg:'alice'},stack:[]}];let index=0,nodes={},focuses=0,updates=0,menus=0,payments=0;
   const history={get state(){return entries[index];},pushState(value){entries.splice(++index);entries.push(structuredClone(value));},replaceState(value){entries[index]=structuredClone(value);},back(){this.go(-1);},go(delta){jobs.push(()=>{index=Math.max(0,Math.min(entries.length-1,index+delta));const event=new Event('popstate');event.state=history.state;window.dispatchEvent(event);});}};
   function node(properties={}){return {isConnected:true,scrollTop:0,style:{},dataset:{},listeners:new Map(),querySelector:()=>null,querySelectorAll:()=>[],addEventListener(name,callback){this.listeners.set(name,callback);},closest:()=>null,focus(){focuses++;document.activeElement?.blur();document.activeElement=this;},blur(){if(document.activeElement===this)document.activeElement=null;this.onblur?.();},...properties};}
@@ -32,32 +37,36 @@ function fixture(initialBubbles=[]){
     Object.defineProperty(footer,'outerHTML',{set(value){updates++;buildComposer(value);}});
     Object.assign(nodes,{form,input,emoji,footer});
   }
-  const view={querySelector(selector){return {'#compose-form':nodes.form,'#compose-text':nodes.input,'.chat-composer':nodes.footer,'.emoji-scroll':nodes.emoji,'#chat-messages':nodes.list}[selector]||null;},querySelectorAll(selector){return selector==='[data-bubble]'?(nodes.bubbles||[]):[];}};
+  const view=node({querySelector(selector){return {'#compose-form':nodes.form,'#compose-text':nodes.input,'.chat-composer':nodes.footer,'.emoji-scroll':nodes.emoji,'#chat-messages':nodes.list}[selector]||null;},querySelectorAll(selector){return selector==='[data-bubble]'?(nodes.bubbles||[]):[];}});
   document.getElementById=id=>view.querySelector('#'+id);
-  const context=vm.createContext({window,history,CustomEvent,document,view,Event,AbortController,console,getSelection:()=>null,setTimeout:callback=>{jobs.push(callback);return callback;},clearTimeout:callback=>{const i=jobs.indexOf(callback);if(i>=0)jobs.splice(i,1);},requestAnimationFrame:callback=>{jobs.push(callback);return jobs.length;},cancelAnimationFrame(){},compiledEmoji:()=>({expression:null,map:new Map()}),overlay:{classList:{remove(){}},replaceChildren(){}},buildComposer,
+  const context=vm.createContext({window,history,CustomEvent,document,view,Event,AbortController,console,recordConnectionIssue:()=>assert.fail("Normal fixture history must settle before the watchdog"),getSelection:()=>null,setTimeout:(callback,ms)=>{if(ms===1000)watchdogTimers.add(callback);else jobs.push(callback);return callback;},clearTimeout:callback=>{watchdogTimers.delete(callback);const i=jobs.indexOf(callback);if(i>=0)jobs.splice(i,1);},requestAnimationFrame:callback=>{jobs.push(callback);return jobs.length;},cancelAnimationFrame(){},compiledEmoji:()=>({expression:null,map:new Map()}),overlay:{classList:{remove(){}},replaceChildren(){}},buildComposer,
     patchFields(model){updates++;nodes.input.text=model.text;nodes.input.hidden=model.panel==='voice';nodes.input.inputMode=model.panel==='emoji'?'none':'text';nodes.emoji=model.panel==='emoji'?(nodes.emoji||node()):null;},
     buildScreen(name,model){if(name==='chat'){nodes.list=node({scrollHeight:3000,clientHeight:600,querySelectorAll:()=>[]});nodes.bubbles=initialBubbles;if(model.selecting){if(nodes.footer){nodes.footer.isConnected=false;for(const child of nodes.footer.children)child.isConnected=false;}Object.assign(nodes,{form:null,input:null,emoji:null,footer:null});}else buildComposer(model);}else{if(nodes.footer?.contains(document.activeElement))document.activeElement?.blur();nodes={};}},
     showMenu(){menus++;},showPayment(){payments++;}});
+  linkAppDependencies(context);
+  vm.runInContext(overlaySource,context);
   vm.runInContext(`let imageVariants=false,composeImageMeta=null;
-    let route={name:'chat',arg:'alice'},modalOpen=false,modalCloseCallback=null,modalSaveInProgress=false,modalReturnFocus=null,overlayBackPending=false,overlayCloseQueued=false,childDialog=null,childDialogSequence=0,queuedView=null,queuedBack=false;
+    let route={name:'chat',arg:'alice'},modalOpen=false,modalCloseCallback=null,modalSaveInProgress=false,modalReturnFocus=null,overlayBackPending=false,overlayBackTimer=0,overlayBackTargetDepth=0,queuedNestedDepth=0,overlayCloseQueued=false,childDialog=null,childDialogSequence=0,queuedView=null,queuedBack=false;
     const navStack=[],drafts=new Map(),chatScrolls=new Map(),rootTabScrolls=new Map(),overlayBackWaiters=[],composerHistories=new Map(),pressTimers=new Set(),outboxDrafts=new Map();
     const chatDraftKey='pipi.chat-drafts',storage=new Map(),sessionStorage={setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)};
     let bootStale=false,chatPageTask=null;
     ${roleRoutesSource}
-    function scheduleRender(){}function flushRender(){}async function refreshOutbox(){}function scheduleOutboxPaint(){}
+    function syncOverlayState(){}function scheduleRender(){}function flushRender(){}async function refreshOutbox(){}function scheduleOutboxPaint(){}
     const newChatMessageIds=new Set();let speechSession=null,slowReplyRole='',chatProgressSequence=0,composerPanelFrom=null,chatsReturn=0,contactsReturn=null;
     function stopSpeech(){}function activateChatPages(){}function syncChatProgress(){}function startPageTransition(){}function animateComposerPanel(){}
     let composeText='',composeImage='',composeStickerId='',quoteId='',panel='',composerSelection={start:0,end:0},composerScroll={input:0,emoji:0},morePage=0,emojiPage=0,emojiTab='all',emojiSearch='',emojiExpandedHeight=0;
     let chatSelection=null,globalSearchTerm='';function syncVisibleChatRead(){}let composeComposing=false,searchComposing=false,deferredComposerUpdate=false,pointerComposerUpdatePending=false,recordHeld=false,recordingSession=null,recording=false,sending=false,dictationBusy=false,forceBottomRole='',focusMessageId='',searchOpen=false,searchTerm='';
+    let reuseViewLayer=false;const viewStack={activate:()=>({element:view,reused:false,play(){}})};
     const state={messages:[],settings:{}};const afterOverlayBack=()=>overlayBackPending?new Promise(resolve=>overlayBackWaiters.push(resolve)):Promise.resolve();
-    function resetComposerPointerState(){}function composerPointerBusy(){return false;}function roleById(id){return {id};}function bindActionButtons(){}function syncComposerControls(){}function stopRecording(){}
+    function resetComposerPointerState(){}function composerPointerBusy(){return false;}function roleById(id){return {id};}function bindActionButtons(){}function syncComposerControls(){}function stopRecording(){}function syncReeditButtons(){}function paintNewChatNotice(){}
     function readComposerText(input){return input.text;}function readComposerSelection(input){return input.hasSelection?{...input.caret}:{...composerSelection};}
     function setComposerSelection(input,start,end=start){composerSelection={start,end};input.caret={start,end};input.hasSelection=true;}
     function patchComposer(){patchFields(renderComposer());}function richText(text){return text;}function rememberComposerEdit(){}function sendMessage(){}function messageMenu(){showMenu();}function safeImage(){return false;}function toast(){}
     function renderComposer(){return {text:composeText,panel,selecting:!!chatSelection};}
     function refresh(){buildScreen(route.name,renderComposer());if(route.name==='chat'){bindChat();scrollChat();}}
     window.PipiFeatures={walletTransaction:showPayment};
-    ${['trackModalHistory','openChildDialog','closeChildDialog','closeModal','showView','goBack','chatNearBottom','captureChatLayout','restoreChatLayout','persistChatDrafts','pressTimer','resizeComposeInput','paintComposer','syncComposerDraft','updateComposer','changeComposerMode','insertComposerText','scrollChat','startMessageSelection','finishMessageSelection','toggleSelectedMessage','handleAction','bindChatThumbnails','bindChat','bindComposer'].map(productFunction).join('\n')}
+    ${['beginOverlayBack','settleOverlayBack','trackModalHistory','openChildDialog','closeChildDialog','closeModal','showView','goBack','chatNearBottom','captureChatLayout','restoreChatLayout','persistChatDrafts','pressTimer','resizeComposeInput','paintComposer','syncComposerDraft','updateComposer','changeComposerMode','insertComposerText','scrollChat','startMessageSelection','finishMessageSelection','toggleSelectedMessage','handleAction','bindChatThumbnails','bindChat','bindComposer'].map(productFunction).join('\n')}
+    ${overlayDeclaration}
     ${popLine}
     refresh();
     globalThis.api={showView,goBack,handleAction,changeComposerMode,bindChat,startMessageSelection,finishMessageSelection,toggleSelectedMessage,selected:()=>chatSelection?[...chatSelection.ids]:null,setGlobalSearch:value=>{globalSearchTerm=value;},globalSearch:()=>globalSearchTerm,
@@ -152,10 +161,10 @@ test('chat input: card/avatar controls, dragged blank and cancelled gestures do 
 });
 
 test('chat input: payment card still opens once; long press suppresses its following click',()=>{
-  const card={dataset:{bubble:'payment'},classList:{contains:()=>true},closest:()=>card},f=fixture([card]);
+  const card={dataset:{bubble:'payment'},classList:{contains:()=>true},closest:selector=>selector.includes('[data-bubble]')?card:null},f=fixture([card]);
   f.api.addMessage({id:'payment',type:'transfer',meta:{transactionId:'tx'}});f.api.changeComposerMode('more');
   card.onclick();f.nodes.list.onclick({target:card});assert.equal(f.payments,1);assert.equal(f.api.inspect().panel,'more');
-  card.onpointerdown({button:0,clientX:10,clientY:10});f.flush();card.onpointerup();card.onclick();f.nodes.list.onclick({target:card});assert.equal(f.menus,1);assert.equal(f.payments,1);assert.equal(f.api.inspect().panel,'more');
+  card.onpointerdown({button:0,clientX:10,clientY:10,target:card});f.flush();card.onpointerup();card.onclick();f.nodes.list.onclick({target:card});assert.equal(f.menus,1);assert.equal(f.payments,1);assert.equal(f.api.inspect().panel,'more');
 });
 
 test('chat input: composer re-render preserves editor scroll and message scroll while changing mode',()=>{

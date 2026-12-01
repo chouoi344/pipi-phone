@@ -27,8 +27,8 @@ test('the production index fingerprints its bundles and icons while the unbundle
     const url=new URL(match[1],base);
     assert.equal(url.searchParams.get('v'),shortHash(release.files.get(url.pathname).bytes));
   }
-  assert.match(page,/"classic":"\/dist\/webview83\.css\?v=[a-f\d]{16}"/);
-  assert.match(page,/"waterdrop":"\/dist\/webview83-waterdrop\.css\?v=[a-f\d]{16}"/);
+  assert.match(page,/href="\/dist\/app\.css\?v=[a-f\d]{16}"/);
+  assert.doesNotMatch(page,/webview83|PipiSkinAssets|document\.write/);
   for(const [,script]of page.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)){
     if(script)assert.ok(response.headers.get('content-security-policy').includes("'sha256-"+createHash('sha256').update(script).digest('base64')+"'"));
   }

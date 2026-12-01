@@ -5,7 +5,7 @@ const read=name=>fs.readFileSync(path.join(__dirname,'../public',name),'utf8');
 test('clearing a session discards unsaved role configuration and all old layout keys',()=>{
   const values=new Map([['pipi.life.layout.old-role','{"category":"photo"}'],['unrelated','keep']]),storage={get length(){return values.size;},key:index=>[...values.keys()][index],getItem:key=>values.get(key)||null,removeItem:key=>values.delete(key)};
   const scope=vm.createContext({window:{Pipi:{},addEventListener(){}},sessionStorage:storage});
-  vm.runInContext(read('life-ui.js').replace('window.PipiLife={render,bind,reset','window.PipiLife={render,bind,__session:session,__sessions:sessions,reset'),scope);
+  vm.runInContext(read('life-ui.js').replace('window.PipiLife={','window.PipiLife={__session:session,__sessions:sessions,'),scope);
   const api=scope.window.PipiLife;api.__session('old-role').draft={'photo.characterPrompt':'PRIVATE_OLD_ROLE'};api.__session('old-role').data={prompt:'PRIVATE_OLD_DATA'};
   api.reset();assert.equal(api.__sessions.size,0);assert.equal(values.has('pipi.life.layout.old-role'),false);assert.equal(values.get('unrelated'),'keep');assert.deepEqual(Object.keys(api.__session('old-role').draft),[]);assert.equal(api.__session('old-role').data,null);
 });
@@ -18,4 +18,10 @@ test('clearing a session removes feature searches, selections and detached priva
   let removed=0;const scope=vm.createContext({Date,window:{Pipi:{}},document:{querySelector:()=>null,querySelectorAll:()=>[]},clearTimeout(){},clearInterval(){}});
   vm.runInContext(read('features.js').replace('window.PipiFeatures =',"window.__seed=()=>{ui.favoriteQuery='PRIVATE_OLD_SEARCH';ui.favoriteSelection=new Set(['old-favorite']);savingMomentCovers.add('old-role');momentPhotoInput={remove:()=>globalThis.removed()};};window.__read=()=>({query:ui.favoriteQuery,selection:ui.favoriteSelection,covers:savingMomentCovers.size,input:momentPhotoInput});window.PipiFeatures ="),scope);
   scope.removed=()=>removed++;scope.window.__seed();scope.window.PipiFeatures.reset();const value=scope.window.__read();assert.equal(value.query,'');assert.equal(value.selection,null);assert.equal(value.covers,0);assert.equal(value.input,null);assert.equal(removed,1);
+});
+
+
+test('discarding the current friend edit keeps other friend drafts and all saved layout preferences',()=>{
+ const values=new Map([['pipi.life.layout.one','{"category":"photo"}'],['pipi.life.layout.two','{"category":"schedule"}']]),storage={get length(){return values.size;},key:index=>[...values.keys()][index],getItem:key=>values.get(key)||null,removeItem:key=>values.delete(key)},scope=vm.createContext({window:{Pipi:{},addEventListener(){}},sessionStorage:storage});
+ vm.runInContext(read('life-ui.js').replace('window.PipiLife={','window.PipiLife={__session:session,__sessions:sessions,'),scope);const api=scope.window.PipiLife,one=api.__session('one'),two=api.__session('two');one.readingImages.add('one');two.readingImages.add('two');assert.equal(api.hasUnsavedDraft('one'),true);api.discardDraft('one');assert.equal(api.hasUnsavedDraft('one'),false);assert.equal(api.hasUnsavedDraft('two'),true);assert.equal(api.__sessions.get('two'),two);assert.equal(values.size,2);
 });

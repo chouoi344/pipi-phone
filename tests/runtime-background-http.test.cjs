@@ -30,7 +30,7 @@ test('two real background HTTP requests do not consume any of the eight private-
   S.message(initial,S.role(initial,memoryId),'user','I prefer tea','text',{status:'sent'});S.message(initial,S.role(initial,memoryId),'assistant','Remembered.','text',{status:'sent'});
   Models.save(initial,{...initial.settings.ai,sources:[...initial.settings.ai.sources,{id:'fixture',name:'Loopback synthetic',baseUrl:source,key:'SYNTHETIC_ONLY',builtin:false}],models:[{id:'fixture',sourceId:'fixture',model:'fixture',kind:'chat',capabilities:['text'],timeoutSeconds:8,maxContextTokens:128000}],assign:{...initial.settings.ai.assign,chat:'fixture',background:''}});
   const directory=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-e3-background-http-'));
-  const app=require('../server.cjs').createApp({dataDir:directory,host:'127.0.0.1',port:0,initialState:()=>initial});
+  const app=require('../server.cjs').createApp({dataDir:directory,host:'127.0.0.1',port:0,maxConcurrentChats:8,initialState:()=>initial});
   t.after(async()=>{background.resolve();foreground.resolve();if(!appClosed)await app.close();provider.closeAllConnections();await new Promise(resolve=>provider.close(resolve));if(old===undefined)delete process.env.ALLOW_PRIVATE_PROVIDERS;else process.env.ALLOW_PRIVATE_PROVIDERS=old;});
   await app.listen();const base='http://127.0.0.1:'+app.server.address().port;let cookie='',csrf='';
   async function request(route,body){

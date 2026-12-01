@@ -119,3 +119,14 @@ test('new queue restore validates owner, unique message IDs, cursor and deferred
     const broken=structuredClone(s);breakQueue(E.data(broken).runs[run.id]);assert.throws(()=>E.validateRestore(broken),/有序交付/);
   }
 });
+
+test('multi-sentence reply_quote splits into sequential bubbles with quote attached only to the first bubble',async t=>{
+  const f=fixture(t);
+  const old=f.mutate(s=>S.message(s,S.role(s,f.roleId),'user','你又不睡觉。')).value;
+  f.responses([{content:'',tool_calls:[tool('reply_quote',{messageId:old.id,text:'谁说AI不休眠？找我有事直说。'})]},{content:''}]);
+  f.send('回我一下');await until(()=>!f.runtime.isBusy(f.roleId));
+  const replies=shown(f);
+  assert.deepEqual(replies.map(m=>m.content),['谁说AI不休眠？','找我有事直说。']);
+  assert.equal(replies[0].meta?.quote?.messageId,old.id);
+  assert.equal(replies[1].meta?.quote,undefined);
+});

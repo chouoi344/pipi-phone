@@ -36,45 +36,41 @@ test('C4: brand greens across stylesheets are unified into --green and --green-d
 });
 
 test('C8: chat composer interactive controls enforce >= 44px touch targets in both skins', () => {
-  const polish = readCss('ui-polish.css');
-  assert.match(polish, /\.compose-row\s*>\s*\.icon-btn[\s\S]*?min-width:\s*44px[\s\S]*?min-height:\s*44px/);
   const classicChat = readCss('classic-chat.css');
   assert.match(classicChat, /\.classic-inline-more[\s\S]*?min-width:\s*44px[\s\S]*?min-height:\s*44px/);
   const wdChat = readCss('waterdrop-chat.css');
-  assert.match(wdChat, /\.classic-compose-row\s*>\s*\.icon-btn[\s\S]*?min-width:\s*44px[\s\S]*?min-height:\s*44px/);
+  assert.match(wdChat, /\.classic-chat-send\s*\{[^}]*min-width:\s*44px[^}]*min-height:\s*44px/);
 });
 
-test('Design System: muted conversation preview clears muted bell icon and both skins stay distinct', () => {
-  const socialJs = fs.readFileSync(path.join(publicDir, 'classic-social.js'), 'utf8');
-  assert.match(socialJs, /is-muted/, 'classic-social.js should tag muted conversation rows for WebView 83 safe clearance');
-  const polish = readCss('ui-polish.css');
-  assert.match(polish, /\.conversation\.is-muted\s+\.conversation-preview\s*\{[^}]*padding-right:\s*24px/);
-  assert.match(polish, /html\[data-skin="classic"\][\s\S]*\.payment-card\.message-transfer/);
-  assert.match(polish, /html\[data-skin="waterdrop"\][\s\S]*--wd-backdrop:/);
-  assert.match(polish, /\.view\[data-route="auth"\]\s*\{[^}]*padding-top:\s*0/);
-  assert.match(polish, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+test('Design System: current renderer marks muted rows and skin styles retain their own payment surfaces', () => {
+  const appJs=fs.readFileSync(path.join(publicDir,'app.js'),'utf8');
+  assert.match(appJs,/classList.toggle\('is-muted'/);
+  assert.match(readCss('classic-social.css'),/\.conversation\.is-muted\s+\.conversation-preview\s*\{[^}]*padding-right:\s*24px/);
+  assert.match(readCss('classic-chat.css'),/html\[data-skin="classic"\][\s\S]*\.payment-card\.message-transfer/);
+  assert.match(readCss('waterdrop-chat.css'),/html\[data-skin="waterdrop"\][\s\S]*\.payment-card\.message-transfer/);
+  assert.match(readCss('classic-chat.css'),/@media\s*\(prefers-reduced-motion:\s*reduce\)/);
 });
 
-test('Big-Tech Craft: dynamic Chinese 微信 topbar, native 消息 tab, system typography, and motion engine', () => {
-  const socialJs = fs.readFileSync(path.join(publicDir, 'classic-social.js'), 'utf8');
-  const appJs = fs.readFileSync(path.join(publicDir, 'app.js'), 'utf8');
-  const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
-  const motionJs = fs.readFileSync(path.join(publicDir, 'ui-motion.js'), 'utf8');
-  const polish = readCss('ui-polish.css');
-
-  assert.doesNotMatch(socialJs, /querySelector\(['"]\.topbar h2['"]\)\.textContent\s*=/);
+test('direct renderer keeps the chat identity, native composition, settings groups and single navigation engine', () => {
+  const appJs=fs.readFileSync(path.join(publicDir,'app.js'),'utf8');
+  const indexHtml=fs.readFileSync(path.join(publicDir,'index.html'),'utf8');
+  const motionJs=fs.readFileSync(path.join(publicDir,'../src/web/core/view-stack.js'),'utf8');
+  const tokens=fs.readFileSync(path.join(publicDir,'../src/web/styles/tokens.css'),'utf8');
+  const life=fs.readFileSync(path.join(publicDir,'life-basic.js'),'utf8');
   const title=vm.runInNewContext('('+appJs.match(/function conversationTitle\(unread\)\{[^\n]+\}/)[0]+')');
   assert.deepEqual([title(0),title(3),title(100)],['微信','微信 (3)','微信 (99+)']);
-  assert.match(appJs, /\['chats','chat','消息'\]/);
-  assert.match(indexHtml, /\/ui-motion\.js/);
-  assert.match(motionJs, /preparePageTransition/);
-  assert.match(motionJs, /captureOverlayExit/);
-  assert.match(motionJs, /bindEdgeSwipeBack/);
-  assert.match(readCss('styles.css'),/--ui-font:\s*-apple-system,[^;]+sans-serif/);
-  assert.match(polish,/font-family:\s*var\(--ui-font\)/);
+  assert.match(appJs,/\['chats','chat','消息'\]/);
+  assert.match(appJs,/class="compose-row classic-compose-row"/);
+  assert.match(appJs,/id="compose-text"[\s\S]*?contenteditable="true"/);
+  assert.match(appJs,/classic-inline-more/);
+  assert.doesNotMatch(appJs,/window\.(?:ClassicChat|ClassicSettings|ClassicSocial|WaterdropShell)/);
+  assert.doesNotMatch(indexHtml,/classic-(?:chat|settings|social)\.js|waterdrop-shell\.js|wechat-classic/);
+  for(const title of ['1. 基础资料','2. 发语音','3. 生活地点','4. 联系与互动'])assert.ok(life.includes(title));
+  for(const name of ['function activate','function back','touchstart'])assert.ok(motionJs.includes(name));
+  assert.doesNotMatch(motionJs,/cloneNode|capturePreview|MutationObserver/);
+  assert.doesNotMatch(indexHtml,/ui-motion\.js/);
+  assert.match(tokens,/--font-sans:\s*-apple-system,[^;]+sans-serif/);
+  assert.match(readCss('styles.css'),/font-family:\s*var\(--ui-font\)/);
+  assert.match(readCss('styles.css'),/font-synthesis:\s*none/);
   assert.doesNotMatch(indexHtml,/as="font"|\/fonts\//);
-  assert.match(polish, /font-synthesis:\s*none/);
-  assert.match(polish, /\.ui-nav-scrim/);
-  assert.match(polish, /\.ui-exit-stage/);
-  assert.match(polish, /\.ui-swipe-indicator/);
 });

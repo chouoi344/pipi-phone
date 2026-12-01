@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
-const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const app=fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8');
-const part=(start,end)=>app.slice(app.indexOf(start),app.indexOf(end,app.indexOf(start)));
+const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm');
+const {appFunction,linkAppDependencies}=require('./fixtures/app-source.cjs');
+const mediaFunction=name=>appFunction(name,'media-upload');
 const original='/api/media/original.png',thumb='/api/media/thumb.jpg';
-function fixture(){const scope=vm.createContext({chatImageSizes:new Map(),chatPreviewStatus:new Map(),thumbnailQueue:[],thumbnailWorkers:0,safeImage:value=>typeof value==='string'&&value.startsWith('/api/media/'),esc:value=>value});vm.runInContext(part('  function queueChatThumbnail(','  async function act('),scope);return scope;}
+function fixture(){const scope=vm.createContext({chatImageSizes:new Map(),chatPreviewStatus:new Map(),thumbnailQueue:[],thumbnailWorkers:0,safeImage:value=>typeof value==='string'&&value.startsWith('/api/media/'),esc:value=>value});linkAppDependencies(scope);vm.runInContext(['queueChatThumbnail','drainChatThumbnails','fitChatImage','chatImageMarkup','scheduleChatPreviewWarmup'].map(mediaFunction).join('\n'),scope);return scope;}
 test('chat preview uses the thumbnail without embedding the original and keeps sticker animation source',()=>{
  const f=fixture(),message={meta:{thumb}};
  const markup=f.chatImageMarkup(message,original,'聊天图片');
@@ -26,8 +26,9 @@ test('thumbnail work is limited to two and disconnected queued photos are skippe
 });
 test('personal profile avatar starts eagerly while list avatars keep the short key',()=>{
  const profile={name:'我',avatar:original},f=vm.createContext({mediaThumbnails:false,state:{profile},route:{name:'me'},avatarKey:()=> '1',esc:value=>value,assetIcon:()=>'',Math});
- vm.runInContext(part('  function imageThumbnail(','  function bindImageThumbnails('),f);
- vm.runInContext(part('  function avatar(entity','  function toast('),f);
+ linkAppDependencies(f);
+ vm.runInContext(mediaFunction('imageThumbnail'),f);
+ vm.runInContext(appFunction('avatar','app'),f);
  assert.ok(f.avatar(profile,64).includes('src="'+original+'"'));assert.ok(f.avatar(profile,64).includes('loading="eager"'));
  f.route.name='profile';assert.ok(f.avatar(profile,60).includes('src="'+original+'"'));
  f.route.name='contacts';const markup=f.avatar(profile,40);assert.ok(!markup.includes('src='));assert.ok(markup.includes('data-avatar-key="1"'));assert.ok(markup.includes('loading="lazy"'));
@@ -45,6 +46,7 @@ test('save-data and slow mobile connections do not schedule background images',(
 test('quoted image prefers its existing thumbnail and still points to the quoted message',()=>{
  const f=vm.createContext({state:{profile:{name:'我'},messages:[{id:'photo',meta:{thumb}}]},safeImage:value=>typeof value==='string'&&value.startsWith('/api/media/'),esc:value=>value,richText:value=>value,roleName:()=> '朋友',renderExpiredImage:()=>''});
  f.messageById=id=>require('../public/state-sync.js').index(f.state).messagesById.get(id);
- vm.runInContext(part('  function renderMessageQuote(','  function renderVoiceTranscript('),f);
+ linkAppDependencies(f);
+ vm.runInContext(appFunction('renderMessageQuote','chat-actions'),f);
  const markup=f.renderMessageQuote({messageId:'photo',sender:'user',type:'image',content:original},{});assert.ok(markup.includes('src="'+thumb+'"'));assert.ok(!markup.includes(original));assert.ok(markup.includes('data-quote-message="photo"'));
 });

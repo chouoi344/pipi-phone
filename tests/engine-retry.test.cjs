@@ -5,15 +5,15 @@ const answer=()=>({choices:[{message:{role:'assistant',content:'好'}}]});
 const failure=(code,upstreamStatus)=>Object.assign(new Error(code),{code,upstreamStatus});
 function setup(t,request){t.mock.method(C,'resolveCapacity',async()=>({value:10000}));t.mock.method(P,'request',request);const waits=[];t.mock.method(timers,'setTimeout',async ms=>{waits.push(ms);});return waits;}
 test('bounded retry recovers on same model with exponential waits and unchanged configuration',async t=>{
- const calls=[],waits=setup(t,async c=>{calls.push(c.id);if(calls.length<5)throw failure('PROVIDER_NETWORK');return answer();}),s=state(),before=JSON.stringify(s.settings.ai.models);
- assert.equal((await M.call(s,{messages:[]})).modelId,'main');assert.deepEqual(calls,Array(5).fill('main'));assert.deepEqual(waits,[1000,2000,4000,8000]);assert.equal(JSON.stringify(s.settings.ai.models),before);
+ const calls=[],waits=setup(t,async c=>{calls.push(c.id);if(calls.length<4)throw failure('PROVIDER_NETWORK');return answer();}),s=state(),before=JSON.stringify(s.settings.ai.models);s.settings.ai.assign.chatFallbacks=[];
+ assert.equal((await M.call(s,{messages:[]})).modelId,'main');assert.deepEqual(calls,Array(4).fill('main'));assert.deepEqual(waits,[1000,2000,4000]);assert.equal(JSON.stringify(s.settings.ai.models),before);
 });
 test('network timeout 429 5xx and empty responses exhaust each configured candidate in order',async t=>{
- const calls=[];setup(t,async c=>{calls.push(c.id);const n=calls.length;if(n<=5)throw failure(n%2?'PROVIDER_TIMEOUT':'PROVIDER_ERROR',n%2?undefined:429);if(n<=8)return {choices:[{message:{content:''}}]};return answer();});
- assert.equal((await M.call(state(),{messages:[]})).modelId,'third');assert.deepEqual(calls,[...Array(5).fill('main'),...Array(3).fill('backup'),'third']);
+ const calls=[];setup(t,async c=>{calls.push(c.id);const n=calls.length;if(n<=2)throw failure(n%2?'PROVIDER_TIMEOUT':'PROVIDER_ERROR',n%2?undefined:429);if(n<=4)return {choices:[{message:{content:''}}]};return answer();});
+ assert.equal((await M.call(state(),{messages:[]})).modelId,'third');assert.deepEqual(calls,['main','main','backup','backup','third']);
 });
 test('all exhausted returns final upstream error, not an invented success',async t=>{
- const last=failure('PROVIDER_ERROR',503);let calls=0;setup(t,async()=>{calls++;throw last;});await assert.rejects(M.call(state(),{messages:[]}),e=>e===last);assert.equal(calls,15);
+ const last=failure('PROVIDER_ERROR',503);let calls=0;setup(t,async()=>{calls++;throw last;});await assert.rejects(M.call(state(),{messages:[]}),e=>e===last);assert.equal(calls,6);
 });
 test('auth and parameter failures stop after one attempt',async t=>{
  for(const status of [400,401,403,422]){let calls=0;setup(t,async()=>{calls++;throw failure('PROVIDER_ERROR',status);});await assert.rejects(M.call(state(),{messages:[]}),e=>e.upstreamStatus===status);assert.equal(calls,1);t.mock.restoreAll();}
@@ -36,17 +36,17 @@ test('initial chat configuration skips unavailable primary but explicit selectio
  s.settings.ai.models=s.settings.ai.models.slice(0,1);await assert.rejects(M.resolveChat(s),{code:'PROVIDER_UNCONFIGURED'});
 });
 
-test('mixed transient and empty errors share five total requests with at most three empty results',async t=>{
+test('mixed transient and empty errors switch to the configured fallback after two requests',async t=>{
  const calls=[];setup(t,async c=>{calls.push(c.id);if(c.id!=='main')return answer();if(calls.length%2)throw failure('PROVIDER_NETWORK');return {choices:[{message:{content:''}}]};});
- assert.equal((await M.call(state(),{messages:[]})).modelId,'backup');assert.deepEqual(calls,[...Array(5).fill('main'),'backup']);
+ assert.equal((await M.call(state(),{messages:[]})).modelId,'backup');assert.deepEqual(calls,['main','main','backup']);
 });
 
 test('missing primary reports configuration without using configured fallback models',async t=>{
  const calls=[];setup(t,async c=>{calls.push(c.id);throw failure('PROVIDER_NETWORK');});const s=state();s.settings.ai.assign.chat='';
  await assert.rejects(M.call(s,{messages:[]}),{code:'PROVIDER_UNCONFIGURED'});assert.deepEqual(calls,[]);
  s.settings.ai.assign.chat='main';s.settings.ai.models[0].sourceId='missing';
- await assert.rejects(M.call(s,{messages:[]}),{code:'PROVIDER_NETWORK'});assert.deepEqual(calls,[...Array(5).fill('backup'),...Array(5).fill('third')]);
- s.settings.ai.assign.chatFallbacks=[];await assert.rejects(M.call(s,{messages:[]}),{code:'PROVIDER_UNCONFIGURED'});assert.equal(calls.length,10);
+ await assert.rejects(M.call(s,{messages:[]}),{code:'PROVIDER_NETWORK'});assert.deepEqual(calls,['backup','backup','third','third']);
+ s.settings.ai.assign.chatFallbacks=[];await assert.rejects(M.call(s,{messages:[]}),{code:'PROVIDER_UNCONFIGURED'});assert.equal(calls.length,4);
 });
 
 test('summary failure makes one request without retry delay or chat fallbacks',async t=>{

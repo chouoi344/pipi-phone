@@ -53,8 +53,8 @@ test('the clearing receipt follows removal of that session’s private files',as
 });
 test('offline navigation serves only the previously loaded complete public program and discovers updates',async()=>{
   const f=fixture(),fingerprint='ab'.repeat(8),version2='cd'.repeat(8);
-  const names=['core.css','skin-classic.css','app.bundle.js'];
-  const urls=value=>names.map(name=>origin+'/dist/'+name+'?v='+value);
+  const names=['/dist/app.css','/local-cache.js','/dist/app.bundle.js'];
+  const urls=value=>names.map(name=>origin+name+'?v='+value);
   const html=(value,policy='public, max-age=0')=>({
     status:200,body:'<html>'+urls(value).map(url=>url.replace(origin,'')).join(' ')+'</html>',
     headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':policy,'X-Pipi-Public-Shell':value,'Content-Security-Policy':"default-src 'self'"}
@@ -124,7 +124,7 @@ test('LRU eviction enforces both limits, keeps recently used media and handles m
 });
 test('only fingerprinted immutable programs and complete hash-addressed media enter the cache',async()=>{
   const f=fixture();await f.bind(alice);
-  for(const url of ['/dist/app.1234567812345678.js','/dist/core.css?v=1234567812345678']){
+  for(const url of ['/dist/app.1234567812345678.js','/dist/app.css?v=1234567812345678']){
     await f.request(url);await f.request(url);
     assert.equal(f.hits.get(url.split('?')[0]),1);
   }

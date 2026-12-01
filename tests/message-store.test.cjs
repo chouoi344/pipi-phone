@@ -65,6 +65,31 @@ test('large startup migration commits in the isolated worker and keeps the serve
   assert.deepEqual(Store.readState(app.db).messages,state.messages);
 });
 
+test('warm metadata writes reuse the committed snapshot and reload after an external commit',async t=>{
+  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-metadata-write-')),events=[];
+  const app=require('../server.cjs').createApp({dataDir:directory,mediaTimers:false,storageProbe:name=>events.push(name)});
+  t.after(async()=>{await app.close();fs.rmSync(directory,{recursive:true,force:true});});
+  const address=await app.listen(0,'127.0.0.1'),origin='http://127.0.0.1:'+address.port;
+  const headers={Origin:origin,'Content-Type':'application/json','X-Pipi-State-Mode':'delta'};
+  const post=(pathname,body)=>fetch(origin+pathname,{method:'POST',headers,body:JSON.stringify(body)});
+  const setup=await post('/api/setup',{name:'样本',password:'Only-local-metadata-test'});
+  assert.equal(setup.status,200);
+  headers.Cookie=setup.headers.get('set-cookie').split(';')[0];
+  headers['X-CSRF-Token']=(await setup.json()).csrfToken;
+  const save=name=>post('/api/action',{type:'profile.save',payload:{name}});
+  assert.equal((await save('预热')).status,200);
+  events.length=0;
+  assert.equal((await save('缓存修改')).status,200);
+  assert.ok(events.includes('mutate.total'));
+  assert.equal(events.slice(events.indexOf('mutate.start'),events.indexOf('mutate.total')).includes('select.metadata'),false);
+  const external=new DatabaseSync(path.join(directory,'pipi.sqlite'));
+  try{external.prepare("UPDATE app SET json=json_set(json,'$.profile.bio',?) WHERE id=1").run('外部提交');}finally{external.close();}
+  assert.equal((await save('外部提交后的修改')).status,200);
+  const state=Store.readState(app.db);
+  assert.equal(state.profile.bio,'外部提交');
+  assert.equal(state.profile.name,'外部提交后的修改');
+});
+
 test('startup recovers a partially delivered reply whose target was already sent, without changing delivered bubbles',async t=>{
   const directory=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-message-resume-')),state=sampleState(),role=state.roles[0];
   state.messages=[];

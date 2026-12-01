@@ -8,7 +8,7 @@ async function waitFor(check,label){
   while(Date.now()<end){if(check())return;await new Promise(r=>setTimeout(r,25));}
   throw Error(label);
 }
-test('真实 HTTP：两份后台档案占满后，八位好友仍可同时回复；下一份档案与第九位好友分别排队',async t=>{
+test('真实 HTTP：四位好友可同时回复，其余好友依次补位，后台档案等待聊天全部交付',async t=>{
   const old=process.env.ALLOW_PRIVATE_PROVIDERS;process.env.ALLOW_PRIVATE_PROVIDERS='1';
   const pending={foreground:[],background:[]},profile=JSON.stringify(Object.fromEntries(PROFILE_FIELDS.map(key=>[key,'合成生活资料'])));
   const model=http.createServer(async(req,res)=>{
@@ -50,12 +50,23 @@ test('真实 HTTP：两份后台档案占满后，八位好友仍可同时回复
   }
   await waitFor(()=>pending.background.length===2,'后台未同时收到两份生活档案');
   await Promise.all(roles.slice(3).map(roleId=>post('/api/chat',{roleId,text:'到哪了？',requestId:'slot-'+roleId})));
-  await waitFor(()=>pending.foreground.length>=8,'八位好友未能在后台占满时同时回复');
-  assert.equal(pending.foreground.length,8);assert.equal(pending.background.length,2);
-  pending.foreground[0]();await waitFor(()=>pending.foreground.length===9,'交付第一条后仍未轮到第九位好友');
+  await waitFor(()=>pending.foreground.length>=4,'四位好友未能在后台占满时同时回复');
+  assert.equal(pending.foreground.length,4);assert.equal(pending.background.length,2);
+  pending.foreground[0]();await waitFor(()=>pending.foreground.length>=5,'交付第一条后仍未轮到第五位好友');
+  assert.equal(pending.foreground.length,5);
   assert.equal(pending.background.length,2);
-  pending.background[0]();await waitFor(()=>pending.background.length===3,'后台名额释放后第三份档案仍未开始');
-  for(const reply of pending.foreground.slice(1))reply();for(const finish of pending.background.slice(1))finish();
+  pending.background[0]();await profiles[0];
+  assert.equal(pending.background.length,2,'前台聊天忙碌时，空出的后台名额应暂缓派发');
+  for(let index=1;index<5;index++){
+    pending.foreground[index]();
+    await waitFor(()=>pending.foreground.length===index+5,'下一位好友未能补位');
+  }
+  for(const reply of pending.foreground.slice(5,8))reply();
+  await waitFor(()=>app.db.prepare("SELECT count(*) AS n FROM messages WHERE sender='assistant'").get().n===8,'前八条回复没有完整落库');
+  assert.equal(pending.background.length,2,'只剩最后一位好友回复时，后台仍应排队');
+  pending.foreground[8]();
+  await waitFor(()=>pending.background.length===3,'前台聊天全部结束后第三份后台档案未自动恢复');
+  for(const finish of pending.background.slice(1))finish();
   const completed=await Promise.all(profiles);assert.ok(completed.every(result=>result.view.profile.identity==='合成生活资料'));
   await waitFor(()=>app.db.prepare("SELECT count(*) AS n FROM messages WHERE sender='assistant'").get().n===9,'九条回复没有完整落库');
 });

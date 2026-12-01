@@ -22,10 +22,10 @@ test('interface uses device fonts without font downloads; private state stays un
   assert.equal(page.status,200);
   assert.doesNotMatch(page.text,/as="font"|\/fonts\/|\.woff2?\b/i);
   const document=page.text.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
-  assert.match(document,/<link\b[^>]*rel="stylesheet"[^>]*href="\/dist\/core\.css\?v=[a-f\d]{16}"/);
+  assert.match(document,/<link\b[^>]*rel="stylesheet"[^>]*href="\/dist\/app\.css\?v=[a-f\d]{16}"/);
   const release=await require('../lib/android-assets.cjs').release();
   const styles=[...release.packaged.keys()].filter(name=>name.endsWith('.css'));
-  assert.equal(styles.length,5,'both skin bundles and their legacy fallback sheets must also stay font-free');
+  assert.deepEqual(styles,['/dist/app.css'],'the unified stylesheet for both skins must stay font-free');
   for(const href of styles){
     const sheet=await f.request(href);
     assert.equal(sheet.status,200,href);

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const app=fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8');
-const start=app.indexOf('  function editRoleOutreach('),end=app.indexOf('  function editMemory(',start);
+const vm=require('node:vm');
+const {appFunction,linkAppDependencies}=require('./fixtures/app-source.cjs');
+const source=appFunction('editRoleOutreach','settings-pages');
+const start=source.indexOf('  function editRoleOutreach('),end=source.length;
 assert.ok(start>=0&&end>start,'current legacy outreach editor must exist');
-const source=app.slice(start,end);
 function editor({imageMode='global',momentsPhotoMode='global',availability={}}={}){
  const nodes=new Map(),calls=[];let submit;
  const role={id:'synthetic-role',imageMode,momentsPhotoMode,outreachEnabled:true,momentsAutoEnabled:true};
@@ -14,7 +14,7 @@ function editor({imageMode='global',momentsPhotoMode='global',availability={}}={
   openModal:(_title,html,save)=>{submit=save;for(const name of ['outreachEnabled','momentsAutoEnabled','imageEnabled','momentsPhotoEnabled']){
    const input=html.match(new RegExp('<input[^>]*name="'+name+'"[^>]*>'))[0];nodes.set(name,{checked:/\schecked(?:\s|>)/.test(input),disabled:/\sdisabled(?:\s|>)/.test(input)});
   }},overlay:{querySelector:selector=>nodes.get(selector.match(/\[name=(.*?)\]/)[1])},act:async(type,payload)=>calls.push({type,payload:structuredClone(payload)}),toast:()=>{}});
- vm.runInContext(source+'\neditRoleOutreach(role);',scope);
+ linkAppDependencies(scope);vm.runInContext(source+'\neditRoleOutreach(role);',scope);
  return {nodes,calls,save:()=>submit({elements:Object.fromEntries(nodes),isConnected:false})};
 }
 

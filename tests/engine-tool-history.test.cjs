@@ -142,3 +142,29 @@ test('工具历史随备份恢复，删除和清空聊天后不再保留关联�
   S.apply(f.state(),'conversation.clear',{roleId:f.roleId});
   assert.equal(Object.keys(f.state().engine.data.execution.history).length,0);
 });
+
+test('工具历史剥离旧轮 reasoning_content 等长思考文本但完整保留 Gemini thought_signature，历史漏出思考不回传',async()=>{
+  const f=fixture();
+  const target=f.user('帮我记一件事'),run=E.start(f.state(),{id:S.id(),roleId:f.roleId});run.targetId=target.id;
+  let step=0;const origCall=f.opts.modelApi.call;
+  f.opts.modelApi.call=async(s,r)=>{
+    const messages=await r.prepareMessages(f.config,r.messages);f.requests.push(structuredClone(messages));
+    if(step++===0)return {message:{content:[{type:'text',thought:true,text:'秘密草稿'},{type:'text',text:'好嘞'}],reasoning_content:'超长历史思考内容不应该被存下来',reasoning:'旧推理字段',tool_calls:[call]},model:f.config,modelId:f.config.id};
+    return {message:{content:'办妥了'},model:f.config,modelId:f.config.id};
+  };
+  await P.run({...f.opts,targetId:target.id,executionId:run.id,tools:[tool],executeTool:(n,a,ctx)=>E.execute(n,a,{...ctx,executionId:run.id},()=>({done:'ok'}))});
+  f.opts.modelApi.call=origCall;
+  S.message(f.state(),S.role(f.state(),f.roleId),'assistant','Thinking Process:\n1. **Analyze the Request:** Leaked old turn');
+  S.message(f.state(),S.role(f.state(),f.roleId),'assistant','办妥了');
+  const savedAssistant=f.state().engine.data.execution.history[target.id].blocks[0].assistant;
+  assert.equal(savedAssistant.content,'好嘞');
+  assert.equal(savedAssistant.reasoning_content,undefined);
+  assert.equal(savedAssistant.reasoning,undefined);
+  assert.equal(savedAssistant.tool_calls[0].extra_content.google.thought_signature,'test-signature');
+  await P.run({...f.opts,targetId:f.user('下一轮继续聊').id});
+  const nextSent=f.requests.at(-1);
+  assert.doesNotMatch(JSON.stringify(nextSent),/超长历史思考内容|秘密草稿|Analyze the Request/);
+  const histToolMsg=nextSent.find(m=>m.tool_calls);
+  assert.equal(histToolMsg.reasoning_content,undefined);
+  assert.equal(histToolMsg.tool_calls[0].extra_content.google.thought_signature,'test-signature');
+});

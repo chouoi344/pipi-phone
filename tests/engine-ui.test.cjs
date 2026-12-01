@@ -12,14 +12,14 @@ const compression=require('../lib/engine/modules/compression.cjs');
 const app=fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8');
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const turn=()=>new Promise(resolve=>setImmediate(resolve));
-async function fixture(overrides={}) {
+async function fixture(overrides={},timers={}) {
   const calls=[],nodes=new Map(),groups=new Map(),events=[],toasts=[];
   const ai={sources:[{id:'pipi',name:'屁屁自己的站',baseUrl:'',builtin:true,keySet:false},{id:'custom',name:'我的服务',baseUrl:'https://saved.invalid/v1',keySet:true}],models:[],assign:{chat:'',chatFallbacks:[],compress:'',caption:'',stt:'',tts:'',image:'',embedding:''}};
   const config={ai,builtinModels:{},catalog:{},modules:[caption,compression],settings:{caption:{prompt:caption.settings[0].default},compression:Object.fromEntries(compression.settings.map(setting=>[setting.key,setting.default]))},timezone:'Asia/Shanghai',usage:[],...overrides};
-  let state={revision:1,settings:{ai:config.ai,timezone:config.timezone},roles:[{id:'alice',name:'小甲',stickers:[]}]},refreshes=0;
+  let state={revision:1,settings:{ai:config.ai,timezone:config.timezone},roles:[{id:'alice',name:'小甲',stickers:[]}],messages:[]},refreshes=0;
   const document={querySelector:selector=>nodes.get(selector)||null,querySelectorAll:selector=>groups.get(selector)||[]};
   nodes.set('#view',{dataset:{route:'providers'},querySelector:document.querySelector,querySelectorAll:document.querySelectorAll});
-  class Events {constructor(url){this.url=url;this.listeners=new Map();events.push(this);}addEventListener(name,callback){this.listeners.set(name,callback);}close(){this.closed=true;}emit(name,data){this.listeners.get(name)?.({data:JSON.stringify(data)});}}
+  class Events {constructor(url){this.url=url;this.readyState=0;this.listeners=new Map();events.push(this);}addEventListener(name,callback){this.listeners.set(name,callback);}close(){this.closed=true;this.readyState=2;}emit(name,data){if(name==='open')this.readyState=1;this.listeners.get(name)?.({data:JSON.stringify(data)});}}
   const P={esc:escape,getState:()=>state,icons:{back:'←',chevron:'›',add:'+'},toast:text=>toasts.push(text),refresh:()=>refreshes++,setState:next=>{state=next;},receiveState:next=>{state=next;},updateTyping:id=>calls.push({typing:id}),showView:(name,arg)=>calls.push({view:name,arg}),
     api:async(route,body)=>{calls.push({route,body});if(route==='/api/engine/config')return structuredClone(config);if(route==='/api/engine/models/metadata'){const info=config.catalog?.[body.model]||{known:false,capabilities:['text','image','audio','tool_use'],maxContextTokens:0};return {timeoutSeconds:120,...info,capacity:{value:body.maxContextTokens||info.maxContextTokens||128000,source:body.maxContextTokens?'manual':info.maxContextTokens?'metadata':'fallback',recognized:!body.maxContextTokens&&!!info.maxContextTokens}};}if(route==='/api/engine/models/list')return {models:[{id:'unknown-chat',model:'unknown-chat',capabilities:['text'],maxContextTokens:0},{id:'gpt-4.1',model:'gpt-4.1',capabilities:['text','image','tool_use'],maxContextTokens:1047576,recommended:true}]};if(route==='/api/engine/models')config.ai=structuredClone(body.ai);
       if(route==='/api/engine/models/card'){
@@ -34,9 +34,10 @@ async function fixture(overrides={}) {
       if(route==='/api/engine/modules')config.settings[body.id]={...config.settings[body.id],...structuredClone(body.values)};return {state};}};
   let clock=10000;class Clock extends Date {static now(){return clock;}}
   const session=new Map(),sessionStorage={getItem:key=>session.get(key)??null,setItem:(key,value)=>session.set(key,value),removeItem:key=>session.delete(key)};
-  const window={Pipi:P,EventSource:Events},context=vm.createContext({window,document,sessionStorage,EventSource:Events,console,Intl,Date:Clock,performance:{now:()=>clock},CSS:{escape:value=>value},crypto:require('node:crypto').webcrypto,setTimeout,clearTimeout,FormData:class{constructor(form){this.entries=Object.entries(form.values||{});}*[Symbol.iterator](){yield* this.entries;}getAll(key){return this.entries.filter(([name])=>name===key).flatMap(([,value])=>value);}}});
+  const window={Pipi:P,EventSource:Events},context=vm.createContext({window,document,sessionStorage,EventSource:Events,console,Intl,Date:Clock,performance:{now:()=>clock},CSS:{escape:value=>value},crypto:require('node:crypto').webcrypto,setTimeout,clearTimeout,...timers,FormData:class{constructor(form){this.entries=Object.entries(form.values||{});}*[Symbol.iterator](){yield* this.entries;}getAll(key){return this.entries.filter(([name])=>name===key).flatMap(([,value])=>value);}}});
+  require('./fixtures/picker-runtime.cjs').install(context);
   vm.runInContext(modelSettings,context);vm.runInContext(source,context);await window.PipiEngine.refreshConfig();
-  return {engine:window.PipiEngine,models:window.PipiModels,P,config,calls,nodes,groups,events,toasts,document,advance:ms=>clock+=ms,get state(){return state;},get refreshes(){return refreshes;}};
+  return {engine:window.PipiEngine,models:window.PipiModels,P,config,calls,nodes,groups,events,toasts,document,window,advance:ms=>clock+=ms,get state(){return state;},get refreshes(){return refreshes;}};
 }
 function editorHarness(f){
   const nodes=new Map([['#model-capacity-status',{}],['[name="model"]',{value:''}],['[name="timeoutSeconds"]',{}]]),groups=new Map();
@@ -177,6 +178,8 @@ function providerCardHarness(f,kind='chat',sourceId='custom'){
 function stationEditor(f){
   const editor=editorHarness(f);
   editor.nodes.set('.modal-submit',{classList:{add(){}}});
+  editor.nodes.set('[data-relay-save-unverified]',{hidden:true});
+  for(const id of ['pipi','pipi-voice','pipi-image','pipi-auxiliary'])editor.nodes.set(`[data-relay-probe="${id}"]`,{hidden:true,dataset:{}});
   editor.nodes.set('.relay-submit',{append(){}});editor.nodes.set('.modal-header',{append(){}});
   f.document.createElement=()=>({});providerControls(f);f.engine.render('providers');f.engine.bind('providers');
   editor.open=()=>f.nodes.get('#model-relay').onclick();return editor;
@@ -219,13 +222,13 @@ test('图片转述要求在模型选择下方编辑，旧入口显示同一设�
   assert.match(home,/data-model-pref="caption"[\s\S]*?<\/button>\s*<form id="caption-preferences-form"/);
   assert.equal(f.engine.render('engine-module','caption'),home);
   assert.doesNotMatch(f.engine.render('engine-functions'),/data-module="caption"/);
-  const prompt={value:'只转述图片文字',focus(){}},button={disabled:true},details={open:false},summary={},preview={};
+  const prompt={value:'只转述图片文字',focus(){}},button={disabled:true},details={open:false},summary={},preview={classList:{toggle(name,active){preview.empty=active;}}};
   const form={elements:{prompt},querySelector:selector=>({'[type="submit"]':button,details,summary,'.caption-prompt-preview':preview})[selector]};
   f.nodes.set('#caption-preferences-form details[open]',details);
   f.nodes.set('#caption-preferences-form',form);
   f.engine.bind('engine-home');summary.onclick({preventDefault(){}});prompt.oninput();
   assert.equal(details.open,true);
-  assert.equal(preview.textContent,prompt.value);
+  assert.equal(preview.textContent,prompt.value);assert.equal(preview.empty,false);
   assert.equal(button.disabled,false);
   await form.onsubmit({preventDefault(){}});
   assert.equal(details.open,false);
@@ -352,6 +355,7 @@ test('engine UI models: ownstation submits four key groups once and accepts the 
   const form={isConnected:true,elements:Object.fromEntries(Object.keys(kindGroups).map((id,index)=>[id,{value:' ISOLATED_GROUP_'+index+' '}]))};
   await editor.current.save(form);
   const request=f.calls.find(c=>c.route==='/api/engine/models/station').body;
+  assert.equal(request.probe,true);assert.equal(request.allowUnverified,false);
   for(const [index,id]of Object.keys(kindGroups).entries()){assert.equal(request.keys[id],'ISOLATED_GROUP_'+index);assert.equal(request.expectedKeyRevisions[id],'revision-'+id);}
   assert.deepEqual(f.config.ai.models,[old]);assert.equal(f.config.ai.assign.chat,old.id);assert.deepEqual(f.config.ai.assign.chatFallbacks,[old.id]);
   assert.equal(f.calls.filter(c=>c.route==='/api/engine/models/list').length,0);assert.equal(f.calls.filter(c=>c.route==='/api/engine/models/station').length,1);assert.equal(editor.closed,1);
@@ -412,7 +416,7 @@ test('engine UI: three sends can be accepted concurrently while the composer kee
   const pending=[],requests=[],activityResets=[];
   const context=vm.createContext({authEpoch:1,sessionWritable:()=>true,crypto:require('node:crypto').webcrypto,console,pending,requests,window:{PipiEngine:{resetActivity:id=>activityResets.push(id)}}});
   vm.runInContext(`let imageVariants=false,composeImageMeta=null,composeComposing=false,recordingSession=null,composeText='第一条',composeImage='',composeStickerId='',quoteId='',route={name:'chat',arg:'alice'},panel='',forceBottomRole='',composerSelection={};const state={messages:[]},drafts=new Map(),composerHistories=new Map(),failedSends=new Map(),chatScrolls=new Map();function roleById(id){return {id};}function updateComposer(){}function receiveState(){}function toast(){}function refresh(){}function api(path,body){requests.push({path,body});return new Promise(resolve=>pending.push(()=>resolve({state:{revision:requests.length}})));}
-    const sending=false,pendingSends=new Map(),outboxDrafts=new Map(),view={querySelector:()=>null};async function refreshOutbox(){}
+    const sending=false,pendingSends=new Map(),view={querySelector:()=>null};function showPendingSend(){}function removePendingSend(){}
     ${productFunction('canSendComposerDraft')}
     ${productFunction('quotedMessage')}
     ${productFunction('sendMessage')}
@@ -434,16 +438,16 @@ test('engine UI: incoming pending payments show receive and return controls and 
 });
 test('engine UI: payment chat cards use persisted transaction state and resolved styling',()=>{
   const scope=vm.createContext({Sync:require('../public/state-sync.js'),window:{PipiEngine:{isTyping:()=>false}}});
-  vm.runInContext(`const state={profile:{},roles:[{id:'alice',name:'小甲'}],messages:[{id:'m',roleId:'alice',type:'transfer',sender:'assistant',createdAt:0,content:'转账',meta:{amountCents:1000,transactionId:'tx'}}],wallet:{transactions:[{id:'tx',status:'pending'}]}};const route={arg:'alice'},chatHistoryPageSize=120,chatHistoryWindows=new Map(),chatScrolls=new Map();let focusMessageId='',forceBottomRole='',chatSelection=null,pendingSends=new Map(),renderPendingSend=()=>"",slowReplyRole='';const esc=value=>String(value??''),richText=esc,safeImage=()=>false,header=title=>title,roleName=r=>r.name,roleById=id=>state.roles.find(r=>r.id===id),shortTime=()=>'',avatar=()=>'',icons={},transferCardMark='',redpacketCardMark='',iconButton=()=>'',renderComposer=()=>'';const runtimeIndex=Sync.createIndex(),messagesForRole=id=>runtimeIndex.read(state).messagesByRole.get(id)||[],messageById=id=>runtimeIndex.read(state).messagesById.get(id),transactionById=id=>runtimeIndex.read(state).transactionsById.get(id),chatRowHTML=new Map(),transcriptViews=new Map(),chatImageSizes=new Map(),chatPreviewStatus=new Map(),retryingMessages=new Set();${productFunction('renderChat')}globalThis.ui={renderChat,setStatus:status=>state.wallet.transactions[0].status=status};`,scope);
+  vm.runInContext(`const state={profile:{},roles:[{id:'alice',name:'小甲'}],messages:[{id:'m',roleId:'alice',type:'transfer',sender:'assistant',createdAt:0,content:'转账',meta:{amountCents:1000,transactionId:'tx'}}],wallet:{transactions:[{id:'tx',status:'pending'}]}};const route={arg:'alice'},chatHistoryPageSize=120,chatHistoryWindows=new Map(),chatScrolls=new Map();let focusMessageId='',forceBottomRole='',chatSelection=null,pendingSends=new Map(),renderPendingSend=()=>"",slowReplyRole='';const esc=value=>String(value??''),richText=esc,safeImage=()=>false,header=title=>title,roleName=r=>r.name,roleById=id=>state.roles.find(r=>r.id===id),shortTime=()=>'',avatar=()=>'',icons={},transferCardMark='',redpacketCardMark='',iconButton=()=>'',renderComposer=()=>'';const displayMessages=rows=>rows;const runtimeIndex=Sync.createIndex(),messagesForRole=id=>runtimeIndex.read(state).messagesByRole.get(id)||[],messageById=id=>runtimeIndex.read(state).messagesById.get(id),transactionById=id=>runtimeIndex.read(state).transactionsById.get(id),chatRowHTML=new Map(),transcriptViews=new Map(),chatImageSizes=new Map(),chatPreviewStatus=new Map(),retryingMessages=new Set();${productFunction('renderChat')}globalThis.ui={renderChat,setStatus:status=>state.wallet.transactions[0].status=status};`,scope);
   assert.match(scope.ui.renderChat(),/请收款/);assert.doesNotMatch(scope.ui.renderChat(),/payment-resolved/);scope.ui.setStatus('received');assert.match(scope.ui.renderChat(),/已收款/);assert.match(scope.ui.renderChat(),/payment-resolved/);scope.ui.setStatus('returned');assert.match(scope.ui.renderChat(),/已退还/);
 });
 
-test('SSE health follows visible heartbeats, 30-second silence, HTTP sync failures, reconnect and logout',async()=>{
+test('SSE health follows visible heartbeats, 25-second silence, HTTP sync failures, reconnect and logout',async()=>{
   const f=await fixture();f.engine.start();const events=f.events[0];assert.equal(f.engine.connectionHealthy(),false);
   events.readyState=1;events.emit('open');await turn();assert.equal(f.engine.connectionHealthy(),true);
   const reads=()=>f.calls.filter(call=>call.route?.startsWith('/api/state')).length,opened=reads();
-  f.advance(29999);events.emit('heartbeat',{at:Date.now()});assert.equal(reads(),opened);assert.equal(f.engine.connectionHealthy(),true);
-  f.advance(30001);assert.equal(f.engine.connectionHealthy(),false);events.emit('heartbeat',{});assert.equal(f.engine.connectionHealthy(),true);
+  f.advance(24999);events.emit('heartbeat',{at:Date.now()});assert.equal(reads(),opened);assert.equal(f.engine.connectionHealthy(),true);
+  f.advance(25001);assert.equal(f.engine.connectionHealthy(),false);events.emit('heartbeat',{});assert.equal(f.engine.connectionHealthy(),true);
   const request=f.P.api;f.P.api=async(route,body)=>{if(route.startsWith('/api/state'))throw Error('isolated sync failure');return request(route,body);};
   events.emit('revision',{revision:f.state.revision+1});await turn();assert.equal(f.engine.connectionHealthy(),false);
   f.engine.synced();assert.equal(f.engine.connectionHealthy(),true);
@@ -549,7 +553,7 @@ test('engine UI models: model editor offers saved protocol overrides and new mod
   editor.nodes.set('[name="capabilities"][value="tool_use"]',{});
   editor.nodes.set('[name="model"]',{value:'speech'});
   editor.nodes.set('[name="maxContextTokens"]',{});
-  f.engine.editModel('speech');assert.match(editor.current.html,/调用方式/);assert.match(editor.current.html,/value="mimo-asr" selected/);assert.match(editor.current.html,/value="qwen-omni"/);
+  f.engine.editModel('speech');assert.match(editor.current.html,/调用方式/);assert.match(editor.current.html,/name="protocol"[^>]*value="mimo-asr"/);assert.match(editor.current.html,/qwen-omni/);
   assert.equal(f.engine.newModel('custom','mimo-v2.5-asr',{kind:'stt'}).protocol,'auto');
 });
 
@@ -563,7 +567,7 @@ test('engine UI models: ownstation keeps blank groups blank and accepts missing-
   editor.open();await editor.current.save({isConnected:true,elements:Object.fromEntries(groups.map(id=>[id,{value:id==='pipi-auxiliary'?'NEW_AUX_KEY':''}]))});
   const request=f.calls.find(c=>c.route==='/api/engine/models/station').body;
   assert.deepEqual(structuredClone(request.keys),{pipi:'','pipi-voice':'','pipi-image':'','pipi-auxiliary':'NEW_AUX_KEY'});
-  assert.deepEqual(f.config.ai,before);assert.match(f.toasts.at(-1),/辅助模型 API有模型需要手动配置/);assert.equal(f.calls.filter(c=>c.route==='/api/engine/models/list').length,0);
+  assert.deepEqual(f.config.ai,before);assert.match(f.toasts.at(-1),/辅助模型有模型需要手动配置/);assert.equal(f.calls.filter(c=>c.route==='/api/engine/models/list').length,0);
 });
 
 test('engine UI models: hidden fields retain saved values for every non-chat category',async()=>{
@@ -587,4 +591,122 @@ test('engine UI models: hidden fields retain saved values for every non-chat cat
 test('v2.1 专用判断模型仍能显示当前使用并改选，后台辅助入口已移除',async()=>{
  const f=await fixture();f.config.ai.models.push({id:'selected-score',sourceId:'custom',model:'score-a',kind:'decision',capabilities:[],enabled:true},{id:'other-score',sourceId:'custom',model:'score-b',kind:'decision',capabilities:[],enabled:true});f.config.ai.assign.decision='selected-score';f.config.ai.assign.background='retired';
  await f.engine.refreshConfig();f.models.restoreCategory('decision','custom');const html=f.engine.render('providers');assert.match(html,/当前使用/);assert.match(html,/data-card-model-use="other-score"/);assert.doesNotMatch(html,/data-card-model-use="selected-score"/);assert.doesNotMatch(f.engine.render('engine-home'),/后台辅助模型|data-model-pref="background"/);
+});
+function reconnectTimers(){
+ let next=0;const pending=new Map();return {setTimeout:(fn,delay)=>{const id=++next;pending.set(id,{fn,delay});return id;},clearTimeout:id=>pending.delete(id),pending,
+  fire(){const item=pending.entries().next().value;assert.ok(item,'expected a reconnect timer');pending.delete(item[0]);item[1].fn();return item[1].delay;}};
+}
+test('CLOSED SSE reconnects at 1/2/4/8/16/30s while CONNECTING keeps native recovery and start cannot bypass backoff',async()=>{
+ const timers=reconnectTimers(),f=await fixture({},timers);f.engine.start();await turn();assert.equal(f.engine.sseReadyState(),0);const first=f.events[0];first.emit('error');assert.equal(timers.pending.size,0);assert.equal(f.events.length,1);const configReads=f.calls.filter(c=>c.route==='/api/engine/config').length;
+ for(const delay of [1000,2000,4000,8000,16000,30000,30000]){const peer=f.events.at(-1);peer.readyState=2;peer.emit('error');assert.equal(f.engine.sseReadyState(),2);assert.equal(timers.pending.size,1);f.engine.start();const count=f.events.length;peer.emit('typing',{roleId:'alice',typing:true});assert.equal(f.engine.isTyping('alice'),false);assert.equal(timers.fire(),delay);assert.equal(f.events.length,count+1);assert.equal(f.engine.sseReadyState(),0);}
+ assert.equal(f.calls.filter(c=>c.route==='/api/engine/config').length,configReads);f.events.at(-1).emit('open');await turn();assert.equal(f.engine.connectionHealthy(),true);f.events.at(-1).readyState=2;f.events.at(-1).emit('error');assert.equal(timers.pending.values().next().value.delay,1000);f.engine.stop();assert.equal(timers.pending.size,0);
+});
+for(const method of ['pause','stop'])test('SSE '+method+' cancels queued reconstruction and rejects old peer events',async()=>{
+ const timers=reconnectTimers(),f=await fixture({},timers);f.engine.start();await turn();const peer=f.events[0];peer.readyState=2;peer.emit('error');const cancelled=timers.pending.values().next().value.fn;f.engine[method]();assert.equal(timers.pending.size,0);assert.equal(f.engine.sseReadyState(),null);cancelled();assert.equal(f.events.length,1);peer.emit('open');peer.emit('typing',{roleId:'alice',typing:true});assert.equal(f.engine.isTyping('alice'),false);assert.equal(f.engine.connectionHealthy(),false);
+ f.engine.start();await turn();assert.equal(f.events.length,2);f.events[1].emit('open');await turn();assert.equal(f.engine.connectionHealthy(),true);peer.emit('error');assert.equal(timers.pending.size,0);f.engine.stop();
+});
+test('a closed SSE retry cannot reopen while read-only and can start cleanly after confirmation',async()=>{
+ const timers=reconnectTimers(),f=await fixture({},timers);let readOnly=false;f.P.isReadOnly=()=>readOnly;f.engine.start();await turn();f.events[0].readyState=2;f.events[0].emit('error');readOnly=true;timers.fire();assert.equal(f.events.length,1);assert.equal(f.engine.sseReadyState(),null);readOnly=false;f.engine.start();await turn();assert.equal(f.events.length,2);f.engine.stop();
+});
+test('old SSE sync completion after logout cannot overwrite a new session or its healthy feed',async()=>{
+ const timers=reconnectTimers(),f=await fixture({},timers),request=f.P.api;let release,first=true;
+ f.P.api=(route,body)=>{if(route.startsWith('/api/state')&&first){first=false;return new Promise(resolve=>{release=resolve;});}return request(route,body);};
+ f.engine.start();f.events[0].emit('open');await turn();assert.equal(typeof release,'function');f.engine.stop();f.P.setState({...f.state,revision:50,roles:[{id:'new-account',name:'新会话'}]});f.engine.start();await turn();f.events[1].emit('open');await turn();assert.equal(f.engine.connectionHealthy(),true);
+ release({state:{revision:999,roles:[{id:'old-account',name:'旧会话'}]}});await turn();assert.equal(f.state.revision,50);assert.equal(f.state.roles[0].id,'new-account');assert.equal(f.engine.connectionHealthy(),true);f.engine.stop();assert.equal(timers.pending.size,0);
+});
+test('foreground health checks replace one silent OPEN feed after 25s and reject every old peer frame',async()=>{
+ const timers=reconnectTimers(),f=await fixture({},timers);f.engine.start();await turn();const old=f.events[0];old.emit('open');await turn();
+ const configReads=f.calls.filter(call=>call.route==='/api/engine/config').length;
+ f.advance(15000);assert.equal(f.engine.recoverStaleFeed(),false);old.emit('heartbeat',{});
+ f.advance(25000);assert.equal(f.engine.recoverStaleFeed(),false);assert.equal(f.engine.connectionHealthy(),true);
+ f.advance(1);old.emit('typing',{roleId:'alice',typing:true});f.advance(25001);
+ assert.equal(f.engine.recoverStaleFeed(),true);assert.equal(old.closed,true);assert.equal(f.events.length,2);assert.equal(f.engine.sseReadyState(),0);assert.equal(f.engine.isTyping('alice'),false);assert.equal(f.engine.connectionHealthy(),false);
+ assert.equal(timers.pending.size,0);assert.equal(f.engine.recoverStaleFeed(),false);f.engine.start();assert.equal(f.events.length,2);
+ const calls=f.calls.length;old.emit('open');old.emit('heartbeat',{});old.emit('revision',{revision:999});old.emit('typing',{roleId:'old-account',typing:true});old.emit('error');await turn();
+ assert.equal(f.calls.length,calls);assert.equal(f.engine.isTyping('old-account'),false);assert.equal(f.engine.connectionHealthy(),false);assert.equal(timers.pending.size,0);
+ const next=f.events[1];next.emit('open');next.emit('typing',{roleId:'alice',typing:true});await turn();assert.equal(f.engine.connectionHealthy(),true);assert.equal(f.engine.isTyping('alice'),true);assert.equal(f.engine.recoverStaleFeed(),false);
+ assert.equal(f.calls.filter(call=>call.route==='/api/engine/config').length,configReads);f.engine.stop();
+});
+test('light foreground start recovers a silent OPEN feed without reloading configuration',async()=>{
+ const timers=reconnectTimers(),f=await fixture({},timers);f.engine.start();await turn();f.events[0].emit('open');await turn();const reads=f.calls.filter(call=>call.route==='/api/engine/config').length;
+ f.engine.start();assert.equal(f.events.length,1);f.advance(25001);f.document.hidden=true;f.engine.start();assert.equal(f.events.length,1);
+ f.document.hidden=false;f.engine.start();assert.equal(f.events.length,2);assert.equal(f.events[0].closed,true);assert.equal(f.calls.filter(call=>call.route==='/api/engine/config').length,reads);f.engine.stop();assert.equal(timers.pending.size,0);
+});
+test('silent feed recovery respects hidden, read-only, pause, stop and CLOSED backoff',async()=>{
+ const timers=reconnectTimers(),f=await fixture({},timers);let readOnly=false;f.P.isReadOnly=()=>readOnly;f.engine.start();await turn();f.events[0].emit('open');await turn();f.advance(25001);
+ f.document.hidden=true;assert.equal(f.engine.recoverStaleFeed(),false);f.document.hidden=false;readOnly=true;assert.equal(f.engine.recoverStaleFeed(),false);readOnly=false;
+ f.events[0].readyState=2;f.events[0].emit('error');assert.equal(f.engine.recoverStaleFeed(),false);assert.equal(timers.pending.size,1);assert.equal(timers.pending.values().next().value.delay,1000);
+ f.engine.pause();assert.equal(f.engine.recoverStaleFeed(),false);assert.equal(timers.pending.size,0);assert.equal(f.events.length,1);
+ f.engine.start();await turn();f.events[1].emit('open');await turn();f.advance(25001);f.engine.stop();assert.equal(f.engine.recoverStaleFeed(),false);assert.equal(f.events.length,2);assert.equal(timers.pending.size,0);
+});
+test('a silent feed replacement abandons its old in-flight sync before querying the new subscription',async()=>{
+ const timers=reconnectTimers(),f=await fixture({},timers),request=f.P.api;let release,reads=0;
+ f.P.api=(route,body)=>{if(route.startsWith('/api/state')){reads++;if(reads===1)return new Promise(resolve=>{release=resolve;});return Promise.resolve({state:{...f.state,revision:2}});}return request(route,body);};
+ f.engine.start();f.events[0].emit('open');await turn();f.advance(25001);assert.equal(f.engine.recoverStaleFeed(),true);f.events[1].emit('open');await turn();assert.equal(reads,2);assert.equal(f.state.revision,2);
+ release({state:{revision:999,roles:[{id:'stale-peer'}]}});await turn();assert.equal(f.state.revision,2);assert.equal(f.state.roles[0].id,'alice');assert.equal(f.engine.connectionHealthy(),true);f.engine.stop();
+});
+
+
+test('station editor labels real groups and keeps a rejected key visible without saving',async()=>{
+  const f=await fixture(),ids=['pipi','pipi-voice','pipi-image','pipi-auxiliary'];
+  f.config.ai.sources=ids.map(id=>({id,name:id,builtin:true,keySet:false,keyRevision:'initial'}));await f.engine.refreshConfig();
+  const editor=stationEditor(f);editor.open();
+  for(const label of ['Gemini按次调用','语音模型','GPT画图模型','辅助模型'])assert.match(editor.current.html,new RegExp(label));
+  const form={isConnected:true,elements:Object.fromEntries(ids.map(id=>[id,{value:'KEY-'+id}]))};
+  f.P.api=async()=>{throw Object.assign(Error('请检查标红的分组密钥'),{code:'STATION_PROBE_FAILED',probeResults:[{id:'pipi',status:'ok',message:'分组验证通过'},{id:'pipi-voice',status:'error',message:'请复制语音模型分组密钥'}]});};
+  await editor.current.save(form);
+  const voice=editor.nodes.get('[data-relay-probe="pipi-voice"]');assert.equal(voice.hidden,false);assert.equal(voice.dataset.status,'error');assert.match(voice.textContent,/语音模型/);
+  assert.equal(editor.nodes.get('[data-relay-probe="pipi"]').textContent,'✓ 分组验证通过');
+  assert.equal(editor.nodes.get('[data-relay-save-unverified]').hidden,true);assert.equal(editor.closed,0);assert.equal(form.elements['pipi-voice'].value,'KEY-pipi-voice');
+});
+
+test('station editor saves unverified groups only after an explicit click and clears acknowledgement on input',async()=>{
+  const f=await fixture(),ids=['pipi','pipi-voice','pipi-image','pipi-auxiliary'];
+  f.config.ai.sources=ids.map(id=>({id,name:id,builtin:true,keySet:false,keyRevision:'initial'}));await f.engine.refreshConfig();
+  const editor=stationEditor(f);editor.open();const requests=[],api=f.P.api;
+  f.P.api=async(route,body)=>{requests.push(body);if(body.allowUnverified)return api(route,body);throw Object.assign(Error('有分组暂时无法验证'),{code:'STATION_PROBE_WARNING',probeResults:[{id:'pipi',status:'warning',message:'暂时无法验证，可以仍要保存'}]});};
+  let saving;const form={isConnected:true,elements:Object.fromEntries(ids.map(id=>[id,{value:id==='pipi'?'FIXTURE_KEY':''}])),requestSubmit:()=>{saving=editor.current.save(form);}};
+  editor.nodes.set('form',form);
+  await editor.current.save(form);
+  const warning=editor.nodes.get('[data-relay-save-unverified]');assert.equal(warning.hidden,false);assert.equal(editor.closed,0);assert.equal(editor.nodes.get('[data-relay-probe="pipi"]').dataset.status,'warning');
+  editor.root.oninput();assert.equal(warning.hidden,true);assert.equal(editor.nodes.get('[data-relay-probe="pipi"]').hidden,true);
+  await editor.current.save(form);assert.equal(requests.at(-1).allowUnverified,false);
+  warning.onclick();await saving;assert.equal(requests.at(-1).allowUnverified,true);assert.equal(requests.at(-1).probe,true);assert.equal(editor.closed,1);
+});
+
+
+test('pending chat watchdog starts at 3s, shares an in-flight sync, and repeats at 2.5s until the reply lands',async()=>{
+ const timers=reconnectTimers(),f=await fixture({},timers),view=f.nodes.get('#view');view.dataset={route:'chat',chatRole:'alice'};
+ f.P.setState({...f.state,messages:[{id:'waiting',roleId:'alice',sender:'user',status:'pending'}]});f.engine.start();f.events[0].emit('open');await turn();
+ const reads=()=>f.calls.filter(call=>call.route?.startsWith('/api/state')).length,initial=reads();assert.equal(timers.pending.size,1);assert.equal(timers.pending.values().next().value.delay,3000);
+ f.advance(3000);timers.fire();await turn();assert.equal(reads(),initial+1);assert.equal(timers.pending.values().next().value.delay,2500);
+ let release;const api=f.P.api;f.P.api=(route,body)=>route.startsWith('/api/state')?new Promise(resolve=>{f.calls.push({route,body});release=resolve;}):api(route,body);
+ const active=f.engine.syncState();f.advance(2500);timers.fire();await turn();assert.equal(reads(),initial+2);assert.equal(timers.pending.size,0);
+ assert.equal(f.engine.syncState(),active);release({state:{...f.state,messages:[{...f.state.messages[0],status:'sent'},{id:'answer',roleId:'alice',sender:'assistant',status:'sent'}]}});await active;await turn();assert.equal(timers.pending.size,0);f.engine.stop();
+});
+
+test('pending fast checks stop at 90 seconds without restarting for the same pending message',async()=>{
+ const timers=reconnectTimers(),f=await fixture({},timers);f.nodes.get('#view').dataset={route:'chat',chatRole:'alice'};f.P.setState({...f.state,messages:[{id:'long-wait',roleId:'alice',sender:'user',status:'pending'}]});
+ f.engine.start();f.events[0].emit('open');await turn();let elapsed=0;
+ while(timers.pending.size){const delay=timers.pending.values().next().value.delay;elapsed+=delay;f.advance(delay);timers.fire();await turn();assert.ok(elapsed<=90000);}
+ assert.equal(elapsed,90000);const reads=f.calls.filter(call=>call.route?.startsWith('/api/state')).length;assert.equal(reads,36);f.engine.watchPending();assert.equal(timers.pending.size,0);f.engine.stop();
+});
+
+for(const leave of ['hidden','route','readonly','pause'])test('pending fast checks cancel immediately on '+leave,async()=>{
+ const timers=reconnectTimers(),f=await fixture({},timers);f.nodes.get('#view').dataset={route:'chat',chatRole:'alice'};f.P.setState({...f.state,messages:[{id:'wait',roleId:'alice',sender:'user',status:'pending'}]});f.engine.start();await turn();assert.equal(timers.pending.size,1);
+ if(leave==='hidden')f.document.hidden=true;else if(leave==='route')f.nodes.get('#view').dataset={route:'chat',chatRole:'bob'};else if(leave==='readonly')f.P.isReadOnly=()=>true;else f.engine.pause();
+ f.engine.watchPending();assert.equal(timers.pending.size,0);f.engine.stop();
+});
+
+test('pending watchdog waits for 3 seconds of SSE silence before its next fast check',async()=>{
+ const timers=reconnectTimers(),f=await fixture({},timers);f.nodes.get('#view').dataset={route:'chat',chatRole:'alice'};f.P.setState({...f.state,messages:[{id:'wait',roleId:'alice',sender:'user',status:'pending'}]});f.engine.start();f.events[0].emit('open');await turn();
+ const reads=()=>f.calls.filter(call=>call.route?.startsWith('/api/state')).length,initial=reads();f.advance(2000);f.events[0].emit('heartbeat',{});f.advance(1000);timers.fire();await turn();assert.equal(reads(),initial);
+ f.advance(2500);timers.fire();await turn();assert.equal(reads(),initial+1);f.engine.stop();
+});
+
+test('fresh foreground sync interrupts old network work and rejects its late result',async()=>{
+ const f=await fixture(),api=f.P.api;let release;f.P.api=(route,body)=>route.startsWith('/api/state')?new Promise(resolve=>{release=resolve;}):api(route,body);
+ f.engine.start();f.events[0].emit('open');await turn();let aborts=0,resumes=0;
+ f.window.PipiNetwork={abortSync:()=>aborts++};f.window.PipiStateSync={client:{resume:async revision=>{resumes++;assert.equal(revision,f.state.revision);return {state:{...f.state,revision:5}};}}};
+ const fresh=f.engine.syncState({fresh:true});await fresh;assert.equal(aborts,1);assert.equal(resumes,1);assert.equal(f.state.revision,5);release({state:{...f.state,revision:999}});await turn();assert.equal(f.state.revision,5);f.engine.stop();
 });

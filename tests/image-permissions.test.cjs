@@ -14,7 +14,7 @@ const image='data:image/png;base64,'+imageBytes.toString('base64');
 const faces=[1,2,3].map(v=>'data:image/png;base64,'+Buffer.concat([imageBytes,Buffer.from([v])]).toString('base64'));
 function fixture(){
  let state=sampleState();state.messages=[];state.moments=[];state.settings.timezone='UTC';
- state.settings.ai.assign.image='synthetic-image';state.engine.data.selfie={photos:{}};
+ state.settings.ai.assign.image='synthetic-image';state.settings.ai.sources.push({id:'moment-fixture',name:'隔离测试',baseUrl:'https://isolated.invalid',key:'fixture'});state.settings.ai.models.push({id:'synthetic-caption',sourceId:'moment-fixture',model:'synthetic-caption',kind:'chat',capabilities:['text','image']});state.engine.data.selfie={photos:{}};
  const roleId=state.roles[0].id;
  return {roleId,preview:true,getState:()=>state,mutate:fn=>{const next=structuredClone(state),value=fn(next);state=next;return {state,value};},runtime:{onUsage:()=>{}},settings:R.values(state,'actions')};
 }
@@ -27,7 +27,7 @@ test('全局图片、自拍、配图、模型和联系人三态组合的144种�
  let combinations=0;
  for(const allowImages of [false,true])for(const enabled of [false,true])for(const autoMomentsPhoto of [false,true])for(const modelReady of [false,true])for(const imageMode of modes)for(const momentsPhotoMode of modes){
   const ctx=fixture(),s=ctx.getState(),r=s.roles[0];Object.assign(r,{imageMode,momentsPhotoMode});
-  s.settings.modules.actions={allowImages};s.settings.modules.selfie={enabled,autoMomentsPhoto};s.settings.ai.assign.image=modelReady?'synthetic-image':'';
+  s.settings.ai.assign.caption='synthetic-caption';s.settings.modules.actions={allowImages};s.settings.modules.selfie={enabled,autoMomentsPhoto};s.settings.ai.assign.image=modelReady?'synthetic-image':'';
   const label=JSON.stringify({allowImages,enabled,autoMomentsPhoto,modelReady,imageMode,momentsPhotoMode});
   const imageAllowed=allowImages&&imageMode!=='off',momentAllowed=imageAllowed&&enabled&&autoMomentsPhoto&&momentsPhotoMode!=='off';
   assert.equal(Photo.canGenerateImages(s,r),imageAllowed,label);
@@ -111,7 +111,7 @@ test('发圈自动配图按全局和联系人开关执行，关闭时自动发�
  let requests=0;t.mock.method(Providers,'generateImage',async(_s,_p,opts)=>{opts.beforeRequest?.();requests++;assert.deepEqual(opts.references,faces);return image;});
  for(const allowImages of [false,true])for(const enabled of [false,true])for(const autoMomentsPhoto of [false,true])for(const imageMode of modes)for(const momentsPhotoMode of modes){
   const ctx=fixture(),s=ctx.getState();Object.assign(s.roles[0],{imageMode,momentsPhotoMode,faceReferences:faces});
-  s.settings.modules.actions={allowImages};s.settings.modules.selfie={enabled,autoMomentsPhoto};
+  s.settings.ai.assign.caption='synthetic-caption';s.settings.modules.actions={allowImages};s.settings.modules.selfie={enabled,autoMomentsPhoto};
   const allowed=allowImages&&enabled&&autoMomentsPhoto&&imageMode!=='off'&&momentsPhotoMode!=='off',before=requests;
   const result=await Moments.runNow(momentContext(ctx));assert.equal(result.status,'published');
   assert.equal(requests-before,allowed?1:0);assert.deepEqual(ctx.getState().moments[0].images,allowed?[image]:[]);
@@ -160,6 +160,7 @@ test('主动联系实际运行时隐藏图片工具，模型强行调用也不�
 test('发圈起草、请求、生图、配文或发布中途关闭联系人图片权限，均回退纯文字',async t=>{
  for(const field of ['imageMode','momentsPhotoMode'])for(const stage of ['decision','request','image','caption','publish']){
   const ctx=fixture();Object.assign(ctx.getState().roles[0],{imageMode:'on',momentsPhotoMode:'on',faceReferences:faces});
+  ctx.getState().settings.ai.assign.caption='synthetic-caption';
   const disable=()=>ctx.mutate(s=>{s.roles[0][field]='off';});let requests=0,captions=0;
   const mock=t.mock.method(Providers,'generateImage',async(_s,_p,opts)=>{if(stage==='request')disable();opts.beforeRequest?.();requests++;if(stage==='image')disable();return image;});
   try{

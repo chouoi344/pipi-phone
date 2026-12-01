@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const {appSource,appFunction,linkAppDependencies}=require('./fixtures/app-source.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -9,11 +10,11 @@ const read=name=>fs.readFileSync(path.join(__dirname,'../public',name),'utf8');
 const app=read('app.js'),features=read('features.js');
 const section=(source,start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function context(code,values={}){const scope=vm.createContext({authEpoch:1,sessionConfirmed:true,sessionWritable:()=>true,state:null,composerSelection:{start:0,end:0},composerScroll:{input:0,emoji:0},window:{},console,Map,Set,JSON,Number,Math,Date,crypto:require('node:crypto').webcrypto,setTimeout,clearTimeout,...values});vm.runInContext(code,scope);return scope;}
+function context(code,values={}){const scope=vm.createContext({connection:{response(){},failure(){}},authEpoch:1,sessionConfirmed:true,sessionWritable:()=>true,state:null,composerSelection:{start:0,end:0},composerScroll:{input:0,emoji:0},window:{},console,Map,Set,JSON,Number,Math,Date,crypto:require('node:crypto').webcrypto,setTimeout,clearTimeout,...values});require('./fixtures/picker-runtime.cjs').install(scope);linkAppDependencies(scope);vm.runInContext(code,scope);return scope;}
 const image='data:image/png;base64,aGVsbG8=';
 
 test('F1: repeated photo avatars share one short key and the source map stays bounded',()=>{
- const f=context(section(app,'  function imageThumbnail(','  function bindImageThumbnails(')+section(app,'  function avatarKey','  new MutationObserver')+section(app,'  function avatar(entity','  function toast'),{state:null,mediaThumbnails:false,avatarKeys:new Map(),avatarSources:new Map(),avatarSequence:0,safeImage:s=>s?.startsWith('data:image/'),esc:escape,assetIcon:()=>'<i></i>'});
+ const f=context(appFunction('imageThumbnail','media-upload')+section(app,'  function avatarKey','  new MutationObserver')+section(app,'  function avatar(entity','  function toast'),{state:null,mediaThumbnails:false,avatarKeys:new Map(),avatarSources:new Map(),avatarSequence:0,safeImage:s=>s?.startsWith('data:image/'),esc:escape,assetIcon:()=>'<i></i>'});
  const one=f.avatar({name:'照片好友',avatar:image});assert.match(one,/data-avatar-key="1"/);assert.ok(!one.includes(image));assert.equal(f.avatarKey(image),'1');
  for(let i=0;i<600;i++)f.avatarKey(image+i);assert.equal(f.avatarKeys.size,512);assert.equal(f.avatarSources.size,512);assert.ok(!f.avatarKeys.has(image));
  const key=f.avatarKey(image),node={nodeType:1,dataset:{avatarKey:key},matches:()=>true,hasAttribute:()=>false};f.paintAvatars(node);assert.equal(node.src,image);
@@ -27,7 +28,7 @@ test('F2: queued chat redraw preserves a nonempty draft, selection and focus; IM
 });
 
 test('F4: JSON and binary network failures both show a Chinese error',async()=>{
- const code=section(app,'  async function api(path','  async function act(');
+ const code=appFunction('api','app')+appFunction('apiRaw','app');
  const f=context(code,{authEpoch:1,csrf:'',window:{PipiNetwork:{request:async()=>{throw new TypeError('Failed to fetch');}}}});
  await assert.rejects(f.api('/api/test'),/网络连接失败，请检查网络后重试/);await assert.rejects(f.apiRaw('/api/test','bytes'),/网络连接失败，请检查网络后重试/);
 });
@@ -39,7 +40,7 @@ test('F5: memory drafts survive a disconnected view and old session drafts migra
  f.state={};f.composeText='';f.quoteId='';f.restoreChatDrafts();assert.equal(f.composeText,'当前草稿');assert.equal(f.drafts.get('b').text,'另一个好友');
 });
 
-function sendFixture(api){const ready=section(app,'  function canSendComposerDraft(','  function syncComposerControls(');const f=context(ready+section(app,'  async function sendMessage(','  async function retryMessage('),{sending:false,imageVariants:false,composeImageMeta:null,composeComposing:false,recordingSession:null,composeText:'失败文字',composeImage:'',composeStickerId:'',quoteId:'',composerSelection:{start:0,end:0},panel:'',route:{name:'chat',arg:'a'},roleById:()=>({id:'a'}),quotedMessage:()=>null,pendingSends:new Map(),pendingStickers:new Set(),failedSends:new Map(),outboxDrafts:new Map(),refreshOutbox:async()=>{},drafts:new Map(),composerHistories:new Map(),chatScrolls:new Map(),window:{PipiEngine:{resetActivity(){}}},updateComposer(){},api,receiveState(){},toast(){},refresh(){},persistChatDrafts(){},rememberComposerEdit(){},syncComposerDraft(){},view:{querySelector:()=>null},document:{activeElement:null},uploadImageData:async image=>image});return f;}
+function sendFixture(api){const ready=section(app,'  function canSendComposerDraft(','  function syncComposerControls(');const f=context(ready+section(app,'  function showPendingSend(','  async function retryMessage('),{sending:false,imageVariants:false,composeImageMeta:null,composeComposing:false,recordingSession:null,composeText:'失败文字',composeImage:'',composeStickerId:'',quoteId:'',composerSelection:{start:0,end:0},panel:'',route:{name:'chat',arg:'a'},roleById:()=>({id:'a'}),quotedMessage:()=>null,pendingSends:new Map(),pendingStickers:new Set(),failedSends:new Map(),drafts:new Map(),composerHistories:new Map(),chatScrolls:new Map(),window:{PipiEngine:{resetActivity(){}}},updateComposer(){},api,receiveState(){},toast(){},refresh(){},persistChatDrafts(){},rememberComposerEdit(){},syncComposerDraft(){},view:{querySelector:()=>null},document:{activeElement:null},uploadImageData:async image=>image});return f;}
 
 test('F6: a lost response restores before newer input and retry reuses its request ID',async()=>{
  const calls=[];let reject;const f=sendFixture((route,body)=>{calls.push(body);return calls.length===1?new Promise((_,r)=>reject=r):Promise.resolve({state:{}});});
@@ -55,6 +56,21 @@ test('F7: tapping a sticker sends no draft text and preserves the draft image an
  let body;const f=sendFixture(async(_,next)=>{body=next;return {state:{}};});f.composeText='还没发送';f.composeImage=image;f.quoteId='draft-quote';await f.sendSticker({id:'s1',image});assert.equal(body.text,'');assert.equal(body.stickerId,'s1');assert.equal(f.composeText,'还没发送');assert.equal(f.composeImage,image);assert.equal(f.quoteId,'draft-quote');
 });
 
+test('pending visible changes can be rolled back without discarding another confirmed update',async()=>{
+ const server={roles:[{id:'a',pinned:false,muted:false,unread:2}],messages:[{id:'m',sender:'user',type:'text',content:'旧消息'}],favorites:[]};
+ const pending=[],renders=[];
+ const f=context(section(app,'  function displayRole(','  async function act(')+section(app,'  async function act(','\n  function '),{
+   state:server,optimisticEdits:new Map(),sessionWritable:()=>true,api:()=>new Promise((resolve,reject)=>pending.push({resolve,reject})),
+   refresh(){renders.push(f.displayState());},setState(value){f.state=value;}
+ });
+ const pin=f.act('conversation.pin',{roleId:'a',pinned:true});
+ const remove=f.act('message.delete',{id:'m'});
+ assert.equal(f.displayState().roles[0].pinned,true);assert.equal(f.displayState().messages.length,0);
+ pending[0].resolve({state:{...server,roles:[{...server.roles[0],pinned:true}]}});await pin;
+ pending[1].reject(Error('连接中断'));await assert.rejects(remove,/连接中断/);
+ assert.equal(f.displayState().roles[0].pinned,true);assert.equal(f.displayState().messages[0].id,'m');assert.ok(renders.length>=3);
+});
+
 test('F8: deleted, recalled and other-conversation quotes are rejected',()=>{
  const f=context(section(app,'  function quotedMessage','  function renderComposer'),{route:{arg:'a'},state:{messages:[{id:'ok',roleId:'a'},{id:'recalled',roleId:'a',meta:{kind:'recalled'}},{id:'other',roleId:'b'}]}});
  assert.equal(f.quotedMessage('ok').id,'ok');for(const id of ['gone','recalled','other'])assert.equal(f.quotedMessage(id),null);
@@ -63,7 +79,7 @@ test('F8: deleted, recalled and other-conversation quotes are rejected',()=>{
 test('F13: duplicate pictures consume no additional sticker slots',async()=>{
  let sent=0,message='';const state={stickers:Array.from({length:199},(_,i)=>({id:'s'+i,image:'img'+i}))};const files=[{name:'old.png',data:'img1'},{name:'new.png',data:'new'}];
  const route={name:'other'},epoch=1;
- const f=context(section(app,'  async function uploadStickers','  function paintSpeech'),{state,route,authEpoch:epoch,stickerUploadEpoch:-1,uploadImage:async file=>file.data,act:async(_,payload)=>{sent++;assert.equal(payload.images.length,2);state.stickers.push({id:'new',image:'new'});},toast:text=>message=text,refresh(){},updateComposer(){}});
+ const f=context(appFunction('uploadStickers','media-upload'),{state,route,authEpoch:epoch,stickerUploadEpoch:-1,uploadImage:async file=>file.data,act:async(_,payload)=>{sent++;assert.equal(payload.images.length,2);state.stickers.push({id:'new',image:'new'});},toast:text=>message=text,refresh(){},updateComposer(){}});
  await f.uploadStickers(files,route,epoch);assert.equal(sent,1);assert.match(message,/已添加 1 个表情，1 个重复/);await f.uploadStickers([{name:'new2.png',data:'new2'}],route,epoch);assert.equal(sent,1);assert.match(message,/还能添加 0 张/);
 });
 
@@ -103,7 +119,7 @@ test('a send failure from the previous login never restores its draft into the n
 
 test('retry only locks the failed message and leaves the composer and other retries available',async()=>{
  const pending=[],calls=[],buttons=new Map(['first','second'].map(id=>[id,{setAttribute(){}}]));
- const f=context(section(app,'  async function retryMessage(','  function measureSafeInsets('),{
+ const f=context(appFunction('retryMessage','app'),{
    state:{messages:[{id:'first',type:'text'},{id:'second',type:'text'}]},CSS:{escape:id=>id},retryingMessages:new Set(),
    view:{querySelector:selector=>buttons.get(selector.split('"')[1])},api:async(_,body)=>{calls.push(body.messageId);return new Promise(r=>pending.push(()=>r({state:{}})));},receiveState(){}
  });

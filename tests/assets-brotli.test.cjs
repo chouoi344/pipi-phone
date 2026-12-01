@@ -7,7 +7,7 @@ async function fixture(t){
   const root=await fs.mkdtemp(path.join(os.tmpdir(),'pipi-prebuilt-br-')),publicDir=path.join(root,'public'),buildDir=path.join(root,'web'),apps=[];await fs.mkdir(publicDir);
   t.after(async()=>{for(const app of apps)await app.close();await fs.rm(root,{recursive:true,force:true});});
   const script=Array.from({length:1400},(_,i)=>'window.fixture'+i+'={title:"聊天记录 '+i+'",enabled:'+(i%2===0)+',words:["消息与草稿","相同的静态资源"]};').join('\n');
-  for(const [name,value]of Object.entries({'index.html':'<!doctype html><head><!-- pipi:bundle --><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/theme.css"></head><body><script defer src="/one.js"></script></body>',
+  for(const [name,value]of Object.entries({'index.html':'<!doctype html><!-- '+('synthetic application fixture '.repeat(60))+' --><head><!-- pipi:bundle --><script>window.fixtureBoot=1;</script><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/theme.css"></head><body><script defer src="/one.js"></script></body>',
     'base.css':Array.from({length:400},(_,i)=>'.row'+i+'{color:#123456;padding:'+(i%9)+'px;content:"聊天消息"}').join(''),
     'theme.css':'html[data-skin=classic] .a{color:blue}html[data-skin=waterdrop] .a{color:tan}', 'webview83.css':'@supports not selector(:is(*)){.a{color:red}}','one.js':script}))await fs.writeFile(path.join(publicDir,name),value);
   const release=await builder.writePrebuilt(buildDir,{source:publicDir}),manifest=JSON.parse(await fs.readFile(path.join(buildDir,'release.json'),'utf8'));

@@ -203,7 +203,7 @@ test('voice dual-track VOICE_TAGS, strip on text bubbles, 503 history recovery, 
   assert.match(s.engine.data.voice.lastError.message,/HTTP 500/);
 });
 
-test('photo-core reference selection, applyFaceLock, multipart /images/edits, 4K->2K step-down, resend & media URL',async t=>{
+test('photo-core reference selection, applyFaceLock, GPT native highest quality edits, resend & media URL',async t=>{
   const s=sampleState(),r=s.roles[0];
   R.ensure(s);
   S.apply(s,'role.save',{id:r.id,appearancePrompt:'黑长直，杏眼',faceReferences:[PNG],bodyReferences:[PNG_BODY]});
@@ -220,7 +220,7 @@ test('photo-core reference selection, applyFaceLock, multipart /images/edits, 4K
 
   const oldAllow=process.env.ALLOW_PRIVATE_PROVIDERS;process.env.ALLOW_PRIVATE_PROVIDERS='1';
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-photo-test-'));
-  let reqCount=0,lastSize='',sawMultipart=false;
+  let reqCount=0,lastSize='',sawMultipart=false,highQuality=false;
   const mock=http.createServer(async(req,res)=>{
     const chunks=[];for await(const c of req)chunks.push(c);
     const raw=Buffer.concat(chunks);
@@ -229,6 +229,7 @@ test('photo-core reference selection, applyFaceLock, multipart /images/edits, 4K
       sawMultipart=String(req.headers['content-type']||'').startsWith('multipart/form-data')&&raw.includes('name="image[]"');
       const m=raw.toString('utf8').match(/name="size"\r\n\r\n(\d+x\d+)/);
       lastSize=m?.[1]||'';
+      highQuality=/name="quality"\r\n\r\nhigh/.test(raw.toString('utf8'));
       res.setHeader('Content-Type','application/json');
       if(lastSize==='2448x3264'){res.statusCode=400;return res.end(JSON.stringify({error:{param:'size',code:'invalid_size',message:'4K size unsupported'}}));}
       return res.end(JSON.stringify({data:[{b64_json:PNG_B64}]}));
@@ -250,18 +251,20 @@ test('photo-core reference selection, applyFaceLock, multipart /images/edits, 4K
   R.apply(s,'selfie',{defaultSize:'3:4 4K'});
   const mutate=fn=>({value:fn(s),state:s});
 
-  // First execute triggers 4K (2448x3264) -> step down to 2K (1536x2048), multipart /images/edits, stored to /api/media/...
+  // GPT Image receives its highest native portrait size and high quality immediately.
   const genRes=await R.executeTool('send_photo',{mode:'selfie',description:'微笑比耶'},{getState:()=>s,mutate,roleId:r.id,dataDir:dir});
   assert.equal(sawMultipart,true);
-  assert.equal(lastSize,'1536x2048');
-  assert.equal(reqCount,2);
+  assert.equal(lastSize,'1024x1536');
+  assert.equal(highQuality,true);
+  assert.equal(reqCount,1);
   const storedMsg=s.messages.at(-1);
   assert.match(storedMsg.content,/^\/api\/media\/[a-f0-9]+\.png$/);
+  assert.equal(storedMsg.meta.width,1);assert.equal(storedMsg.meta.height,1);
 
   // Resend re-delivers with 0 upstream API calls
   const resendRes=await R.executeTool('send_photo',{mode:'album_reuse',description:'重发',sourceMediaId:genRes.photoId},{getState:()=>s,mutate,roleId:r.id,dataDir:dir});
   assert.equal(resendRes.resent,true);
-  assert.equal(reqCount,2);
+  assert.equal(reqCount,1);
   assert.equal(s.messages.at(-1).content,storedMsg.content);
 });
 

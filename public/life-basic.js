@@ -144,8 +144,11 @@
       trigger.disabled=!target.checked;
     };
     const menu=root.querySelector('.lb-voice-menu');
-    if(typeof menu.showPopover!=='function'||!window.ResizeObserver){
-      menu.hidden=true;
+    if(!supportsPopoverMenu(menu)){
+      if(menu){
+        menu.hidden=true;
+        menu.removeAttribute('popover');
+      }
       trigger.removeAttribute('popovertarget');
       trigger.removeAttribute('aria-controls');
       trigger.removeAttribute('aria-expanded');
@@ -165,11 +168,12 @@
       return;
     }
     const scroller=root.closest('[data-life-root]');
+    const safeHide=()=>{try{menu.hidePopover();}catch(_error){}};
     function positionMenu(){
       const frame=document.querySelector('.phone-shell'),box=frame.getBoundingClientRect(),left=box.left+frame.clientLeft,top=box.top+frame.clientTop;
       for(const [key,value]of Object.entries({left,top,right:innerWidth-left-frame.clientWidth,bottom:innerHeight-top-frame.clientHeight,width:frame.clientWidth,height:frame.clientHeight*.7}))menu.style.setProperty('--pt-sheet-'+key,value+'px');
       const anchor=trigger.getBoundingClientRect(), viewport=scroller.getBoundingClientRect();
-      if(anchor.bottom<=viewport.top || anchor.top>=viewport.bottom){menu.hidePopover();return;}
+      if(anchor.bottom<=viewport.top || anchor.top>=viewport.bottom){safeHide();return;}
       menu.style.minWidth=Math.max(104,anchor.width)+'px';
       menu.style.maxWidth=Math.min(240,scroller.clientWidth-32)+'px';
       const below=viewport.bottom-anchor.bottom-6, above=anchor.top-viewport.top-6;
@@ -180,11 +184,11 @@
       menu.style.top=(up ? anchor.top-4-menu.offsetHeight : anchor.bottom+4)+'px';
     }
     async function present(){
-      if(trigger.disabled){menu.hidePopover();return;}
+      if(trigger.disabled){safeHide();return;}
       menu.innerHTML='<p role="status">正在读取音色…</p>';
       positionMenu();
       await loadVoices(ui);
-      if(!menu.matches(':popover-open'))return;
+      if(!isPopoverOpen(menu))return;
       const selected=value(ui,role,'voiceId');
       const voiceExists=ui.voices?.some(v=>v.voice_id===selected);
       const warning=selected&&ui.voicesComplete&&!voiceExists?'<p role="status">已选音色不在当前模型列表，请重新选择</p>':'';
@@ -195,8 +199,8 @@
       if(active)menu.scrollTop=active.offsetTop-(menu.clientHeight-active.offsetHeight)/2;
     }
     const sizeObserver=new ResizeObserver(positionMenu);
-    menu.ontoggle=()=>{
-      const open=menu.matches(':popover-open');
+    menu.ontoggle=event=>{
+      const open=event&&typeof event.newState==='string'?event.newState==='open':isPopoverOpen(menu);
       trigger.setAttribute('aria-expanded',String(open));
       if(open){sizeObserver.observe(scroller);present();}
       else sizeObserver.disconnect();
@@ -206,29 +210,40 @@
       if(!option)return;
       ui.draft['basic.voiceId']=option.dataset.voiceId;
       updateName();
-      menu.hidePopover();
+      safeHide();
       trigger.focus({preventScroll:true});
     };
     trigger.onkeydown=menu.onkeydown=e=>{
       if(trigger.disabled)return;
       if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key))return;
       e.preventDefault();
-      if(!menu.matches(':popover-open')){menu.showPopover();return;}
+      if(!isPopoverOpen(menu)){try{menu.showPopover();}catch(_error){}return;}
       const options=Array.from(menu.querySelectorAll('[role="option"]'));
       const current=options.indexOf(document.activeElement);
       const index=e.key==='Home'?0:e.key==='End'?options.length-1:Math.max(0,Math.min(options.length-1,current+(e.key==='ArrowDown'?1:-1)));
       options[index]?.focus({preventScroll:true});
       options[index]?.scrollIntoView({block:'nearest'});
     };
-    scroller.addEventListener('scroll',()=>{if(menu.matches(':popover-open'))positionMenu();});
+    scroller.addEventListener('scroll',()=>{if(isPopoverOpen(menu))positionMenu();});
+  }
+  function supportsPopoverMenu(menu){
+    if(!menu||typeof menu.showPopover!=='function'||typeof menu.hidePopover!=='function'||!window.ResizeObserver)return false;
+    try{menu.matches(':popover-open');return true;}
+    catch(_error){return false;}
+  }
+  function isPopoverOpen(menu){
+    if(!menu)return false;
+    try{return menu.matches(':popover-open');}
+    catch(_error){return false;}
   }
   function activeVoiceMenu(){
     const menu=document.querySelector('#view .lb-voice-menu');
-    return menu?.hidePopover&&menu.matches(':popover-open')?menu:null;
+    return supportsPopoverMenu(menu)&&isPopoverOpen(menu)?menu:null;
   }
   function closeVoiceMenu(){
     const menu=activeVoiceMenu();if(!menu)return false;
-    menu.hidePopover();return true;
+    try{menu.hidePopover();return true;}
+    catch(_error){return false;}
   }
   window.PipiLifeBasic={render,bind,activeVoiceMenu,closeVoiceMenu};
 })();

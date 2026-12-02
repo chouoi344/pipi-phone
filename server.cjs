@@ -850,10 +850,14 @@ function createApp(options={}){
     res.on('close',()=>{clearInterval(heartbeat);clients.delete(client);});
   }
   const routeContext={
-    VERSION,account,androidFcm,androidSessionScope,androidUpdates,appearance,assertWritable,authorized,
-    body,clients,dataDir,db,getLastBackupAt,getMeta,installationId,json,limits,makeSession,passwordHash,
-    pipeline,proxy,pushDispatcher,rate,read,readMeta,revokeOthers,safeEqual,session,setMeta,
-    setupTokenRequired,stateResponse,transaction,updates,waterdropPublicKey,
+    Retention,VERSION,account,androidFcm,androidSessionScope,androidUpdates,appearance,assertWritable,
+    authorized,body,cleanupKey,clients,dataDir,db,digest,expireMedia,getLastBackupAt,getMeta,
+    inspectImage,installationId,json,limits,makeSession,mediaBytes,mediaClock,mutate,passwordHash,
+    pipeline,proxy,pushDispatcher,rate,read,readMeta,recordCleanup,retentionStartedAt,revokeOthers,
+    safeEqual,session,setMeta,setupTokenRequired,stateResponse,storageView,transaction,updates,
+    waterdropPublicKey,
+    get activeUploads(){return activeUploads;},
+    set activeUploads(value){activeUploads=value;},
     get closed(){return closed;},
     get publicRelease(){return publicRelease;},
     get setupAllowed(){return setupAllowed;},
@@ -861,10 +865,13 @@ function createApp(options={}){
     get setupToken(){return setupToken;},
     set setupToken(value){setupToken=value;},
     get sourceUrl(){return sourceUrl;},
+    get stickerQueue(){return stickerQueue;},
+    get storageOperation(){return storageOperation;},
   };
   const accountRoutes=require('./lib/routes/account.cjs').create(routeContext);
   const updatesRoutes=require('./lib/routes/updates.cjs').create(routeContext);
   const androidRoutes=require('./lib/routes/android.cjs').create(routeContext);
+  const mediaRoutes=require('./lib/routes/media.cjs').create(routeContext);
   async function route(req,res){
     security(req,res);
     const clientAddress=proxy.context(req).client;
@@ -949,9 +956,7 @@ function createApp(options={}){
       },{idle:true});
     }
 
-    if(req.method==='GET'&&p==='/api/storage'){
-      return json(res,200,storageView());
-    }
+    if(req.method==='GET'&&p==='/api/storage')return mediaRoutes.getStorage(res);
     if(req.method==='GET'&&p==='/api/android/notifications')return androidRoutes.getAndroidNotifications(res,u);
     if(req.method==='GET'&&p==='/api/android/fcm')return androidRoutes.getAndroidFcm(res,auth);
     if(req.method==='GET'&&p==='/api/state'){
@@ -1014,34 +1019,7 @@ function createApp(options={}){
       return json(res,200,{jobs:Jobs.list(s,roleId,{includeHistory:u.searchParams.get('includeHistory')==='1'})});
     }
     if(req.method==='GET'&&p==='/api/engine/jobs/overview')return json(res,200,{friends:Jobs.overview(readMeta())});
-    if(['GET','HEAD'].includes(req.method)&&p.startsWith('/api/media/')){
-      let file=Media.describeMediaFile(dataDir,p.slice('/api/media/'.length));
-      if(!file)S.fail('媒体文件不存在',404,'NOT_FOUND');
-      if(u.searchParams.has('thumb')){
-        const size=Number(S.enumOf(u.searchParams.get('thumb'),['128','320']));
-        file=await MediaThumbnails.get(dataDir,p,size)||file;
-        if(!Media.describeMediaFile(dataDir,p.slice('/api/media/'.length)))S.fail('媒体文件不存在',404,'NOT_FOUND');
-      }
-      const headers={'Content-Type':file.mime,'Cache-Control':'private, max-age=31536000, immutable','Vary':'Cookie','X-Pipi-Media-Scope':androidSessionScope(auth.hash),'X-Content-Type-Options':'nosniff','ETag':file.etag,'Accept-Ranges':'bytes'};
-      if(req.headers['if-none-match']===file.etag){res.writeHead(304,headers);res.end();return;}
-      let start=0,end=file.size-1,status=200;
-      const range=req.headers.range;
-      if(range&&(!req.headers['if-range']||req.headers['if-range']===file.etag)){
-        const match=range.match(/^bytes=(\d*)-(\d*)$/);
-        if(match&&(match[1]||match[2])){
-          if(match[1]){start=Number(match[1]);if(match[2])end=Math.min(end,Number(match[2]));}
-          else start=Math.max(0,file.size-Number(match[2]));
-        }
-        if(!match||!match[1]&&!match[2]||!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start>end||start>=file.size||!match[1]&&Number(match[2])===0){
-          res.writeHead(416,{...headers,'Cache-Control':'no-store','Content-Range':`bytes */${file.size}`,'Content-Length':0});res.end();return;
-        }
-        status=206;headers['Content-Range']=`bytes ${start}-${end}/${file.size}`;
-      }
-      res.writeHead(status,{...headers,'Content-Length':end-start+1});
-      if(req.method==='HEAD'){res.end();return;}
-      const stream=fs.createReadStream(file.path,{start,end});
-      res.on('close',()=>stream.destroy());stream.on('error',()=>res.destroy());stream.pipe(res);return;
-    }
+    if(['GET','HEAD'].includes(req.method)&&p.startsWith('/api/media/'))return mediaRoutes.getMedia(req,res,u,p,auth);
     if(req.method==='GET'&&p==='/api/engine/memory/state'){
       const s=readMeta(),roleId=S.role(s,S.text(u.searchParams.get('roleId'),100)).id;
       const MS=require('./lib/engine/memory-store.cjs'),Mem=require('./lib/engine/modules/memory.cjs');
@@ -1108,11 +1086,7 @@ function createApp(options={}){
       return json(res,200,stateResponse(req,resImport.state,{result:resImport.value}));
     }
     if(req.method!=='POST')S.fail('接口不存在',404,'NOT_FOUND');
-    if(p==='/api/media/upload'&&!String(req.headers['content-type']||'').toLowerCase().startsWith('application/json')){
-      rate('api:'+clientAddress,180,60000);
-      activeUploads++;
-      try{const media=await Media.receiveUpload(dataDir,req);authorized(req,true);assertWritable();return json(res,200,media);}finally{activeUploads--;}
-    }
+    if(p==='/api/media/upload'&&!String(req.headers['content-type']||'').toLowerCase().startsWith('application/json'))return mediaRoutes.uploadMediaUpload(req,res,clientAddress);
     const b=await body(req,p==='/api/restore'?MAX_BACKUP_BYTES:(p==='/api/action'?64:32)*1024*1024);
     authorized(req,true);
     if(p!=='/api/logout')assertWritable();
@@ -1135,24 +1109,7 @@ function createApp(options={}){
       case '/api/account/password':return accountRoutes.postAccountPassword(req,res,clientAddress,auth,b);
       case '/api/account/sessions/revoke':
         return accountRoutes.postAccountSessionsRevoke(res,auth);
-      case '/api/storage/retention':{
-        const retention=b.retention;
-        if(!Retention.retentionChoices.includes(retention))S.fail('请选择有效的保存时长');
-        if(storageOperation)S.fail('资料正在备份或恢复，请稍后重试',409,'BUSY');
-        const current=read(),before=current.settings.mediaRetentionDays,at=mediaClock();
-        const shorter=retention!=='forever'&&(before==='forever'||retention<before);
-        const items=shorter?Retention.candidates(current,{days:retention,startedAt:retentionStartedAt(),now:at}):[];
-        const confirmationToken=shorter?digest(JSON.stringify([auth.hash,before,retention,items.map(item=>item.id)])):undefined;
-        if(b.preview===true||shorter&&b.confirmationToken!==confirmationToken){
-          return json(res,200,{requiresConfirmation:shorter,affected:Retention.affected(items,mediaBytes),confirmationToken});
-        }
-        const next=before===retention?current:mutate(state=>{
-          state.settings.mediaRetentionDays=retention;
-          if(shorter)expireMedia(state,items,retention,at,false);
-        }).state;
-        if(shorter)recordCleanup(cleanupKey,items,next,at);
-        return json(res,200,stateResponse(req,next,{storage:storageView(next)}));
-      }
+      case '/api/storage/retention':return mediaRoutes.postStorageRetention(req,res,auth,b);
       case '/api/backup/prepare':{
         if(typeof b.includeKeys!=='boolean'||typeof b.includeMedia!=='boolean')S.fail('请明确选择是否包含密钥和媒体');
         const unlock=storageLock('prepare');
@@ -1163,16 +1120,9 @@ function createApp(options={}){
         if(typeof b.includeModelKeys!=='boolean')S.fail('是否包含模型密钥必须明确指定');
         return downloadBackup(res,b.includeModelKeys);
       }
-      case '/api/stickers/analyze':{
-        stickerQueue.enqueue(b);
-        return json(res,200,stateResponse(req,read));
-      }
+      case '/api/stickers/analyze':return mediaRoutes.postStickersAnalyze(req,res,b);
       case '/api/logout':return accountRoutes.postLogout(req,res,auth);
-      case '/api/media/upload':{
-        const url=S.image(b.image,false),dimensions=await inspectImage(url,true);
-        authorized(req,true);assertWritable();
-        return json(res,200,{url,...dimensions});
-      }
+      case '/api/media/upload':return mediaRoutes.postMediaUpload(req,res,b);
       case '/api/action':{
         const type=S.text(b.type,100);
         if(type==='settings.save'&&req.headers['sec-fetch-site']&&(b.payload?.providers!==undefined||b.payload?.preset!==undefined))S.fail('模型页面已更新，请刷新后到模型页面保存服务商',409,'PROVIDER_CONFIG_CHANGED');

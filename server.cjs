@@ -852,15 +852,18 @@ function createApp(options={}){
   const routeContext={
     Readable,Retention,VERSION,account,androidFcm,androidSessionScope,androidUpdates,appearance,
     assertWritable,authorized,body,checkProviderUrls,cleanupKey,clients,dataDir,db,digest,
-    downloadBackup,expireMedia,getLastBackupAt,getMeta,inspectImage,installationId,json,limits,logger,
-    makeSession,mediaBytes,mediaClock,messageStore,mutate,passwordHash,pipeline,proxy,publish,
-    pushDispatcher,rate,read,readMeta,recordBackup,recordCleanup,restoreBusy,retentionStartedAt,
-    revokeOthers,safeEqual,session,setMeta,setupTokenRequired,stateResponse,storageLock,storageView,
-    streamingBackup,syncJournal,transaction,transfer,updates,waterdropPublicKey,withBackupSnapshot,
+    downloadBackup,eventStream,expireMedia,getLastBackupAt,getMeta,inspectImage,installationId,json,
+    limits,logger,makeSession,mediaBytes,mediaClock,messageStore,metadataActions,mutate,passwordHash,
+    pipeline,proxy,publish,pushDispatcher,rate,read,readMeta,recordBackup,recordCleanup,restoreBusy,
+    retentionStartedAt,revokeOthers,safeEqual,session,setMeta,setupTokenRequired,stateResponse,
+    storageLock,storageView,streamingBackup,syncJournal,syncResponse,transaction,transfer,updates,
+    waterdropPublicKey,withBackupSnapshot,
     get activeUploads(){return activeUploads;},
     set activeUploads(value){activeUploads=value;},
+    get clientSync(){return clientSync;},
     get closed(){return closed;},
     get publicRelease(){return publicRelease;},
+    get runtime(){return runtime;},
     get setupAllowed(){return setupAllowed;},
     set setupAllowed(value){setupAllowed=value;},
     get setupToken(){return setupToken;},
@@ -875,6 +878,7 @@ function createApp(options={}){
   const androidRoutes=require('./lib/routes/android.cjs').create(routeContext);
   const mediaRoutes=require('./lib/routes/media.cjs').create(routeContext);
   const backupRoutes=require('./lib/routes/backup.cjs').create(routeContext);
+  const stateRoutes=require('./lib/routes/state.cjs').create(routeContext);
   async function route(req,res){
     security(req,res);
     const clientAddress=proxy.context(req).client;
@@ -909,20 +913,8 @@ function createApp(options={}){
     if(req.method==='GET'&&p==='/api/storage')return mediaRoutes.getStorage(res);
     if(req.method==='GET'&&p==='/api/android/notifications')return androidRoutes.getAndroidNotifications(res,u);
     if(req.method==='GET'&&p==='/api/android/fcm')return androidRoutes.getAndroidFcm(res,auth);
-    if(req.method==='GET'&&p==='/api/state'){
-      // Background refresh sends the revision it already has; an unchanged revision skips re-sending the whole state.
-      const since=u.searchParams.get('since');
-      if(since!==null){
-        const revision=clientSync.currentRevision();
-        if(revision!==null&&revision!==undefined&&String(revision)===since)return json(res,200,{revision,unchanged:true});
-      }
-      return json(res,200,S.publicState(read()));
-    }
-    if(req.method==='GET'&&p==='/api/sync'){
-      const expectedScope=req.headers['x-pipi-for-session'];
-      if(expectedScope!==undefined&&expectedScope!==androidSessionScope(auth.hash))S.fail('登录状态已变化，请刷新重试',409,'SESSION_CHANGED');
-      return json(res,200,syncResponse(req,u.searchParams.get('cursor')));
-    }
+    if(req.method==='GET'&&p==='/api/state')return stateRoutes.getState(res,u);
+    if(req.method==='GET'&&p==='/api/sync')return stateRoutes.getSync(req,res,u,auth);
     if(req.method==='GET'&&p==='/api/messages/global-search'){
       const query=S.text(u.searchParams.get('query'),1000).trim(),limit=S.integer(Number(u.searchParams.get('limit')??50),1,100),beforeId=S.text(u.searchParams.get('beforeId')??undefined,100);
       if(!query)S.fail('请输入搜索内容');
@@ -953,7 +945,7 @@ function createApp(options={}){
       const panel=require('./lib/engine/life-panel.cjs'),s=read();
       return json(res,200,p.endsWith('/album')?panel.album(s,roleId,{month,day,page}):panel.momentPage(s,roleId,{month,page}));
     }
-    if(req.method==='GET'&&p==='/api/events')return eventStream(req,res,auth,u.searchParams.get('heartbeat'));
+    if(req.method==='GET'&&p==='/api/events')return stateRoutes.getEvents(req,res,u,auth);
     if(req.method==='GET'&&p==='/api/engine/usage')return json(res,200,require('./lib/engine/usage.cjs').report(readMeta(),{range:u.searchParams.get('range')||'all'}));
     if(req.method==='GET'&&p==='/api/engine/schedule'){
       const s=read(),roleId=S.role(s,S.text(u.searchParams.get('roleId'),100)).id;
@@ -1065,37 +1057,7 @@ function createApp(options={}){
       case '/api/stickers/analyze':return mediaRoutes.postStickersAnalyze(req,res,b);
       case '/api/logout':return accountRoutes.postLogout(req,res,auth);
       case '/api/media/upload':return mediaRoutes.postMediaUpload(req,res,b);
-      case '/api/action':{
-        const type=S.text(b.type,100);
-        if(type==='settings.save'&&req.headers['sec-fetch-site']&&(b.payload?.providers!==undefined||b.payload?.preset!==undefined))S.fail('模型页面已更新，请刷新后到模型页面保存服务商',409,'PROVIDER_CONFIG_CHANGED');
-        const paymentReplay=type==='wallet.transfer'&&read().wallet.transactions.some(t=>t.requestId===b.payload?.requestId);
-        const targetRole=type==='role.delete'?b.payload?.id:b.payload?.roleId;
-        if(['role.delete','conversation.clear','conversation.delete'].includes(type))runtime.cancel(targetRole);
-        if(['message.delete','message.deleteMany','message.recall'].includes(type)){
-          const roleId=type==='message.deleteMany'?b.payload?.roleId:messageStore.byId(b.payload?.id)?.roleId;
-          if(roleId&&runtime.isBusy(roleId))S.fail(type==='message.recall'?'正在生成中，请稍后撤回消息':'正在生成中，请稍后删除消息',409,'CHAT_BUSY');
-        }
-        const result=mutate(s=>{
-          if(type==='memory.delete'){
-            const memory=S.find(s.memories,S.text(b.payload?.id,100),'记忆');
-            return require('./lib/engine/memory-store.cjs').deleteCard(dataDir,s,memory.roleId,memory.id);
-          }
-          const roleCount=s.roles.length,value=S.apply(s,type,b.payload===undefined?{}:b.payload);
-          if(type==='role.save'&&s.roles.length>roleCount){const r=s.roles.at(-1);S.message(s,r,'system',`你已添加了“${r.remark||r.name}”，现在可以开始聊天了。`);}
-          return value;
-        },{messages:type==='role.save'&&!b.payload?.id?{append:true}:['message.delete','message.deleteMany','message.recall','message.favorite'].includes(type)?{ids:type==='message.deleteMany'?(Array.isArray(b.payload?.ids)?b.payload.ids:[]):[b.payload?.id],sparse:true,references:type!=='message.favorite'}:!metadataActions.has(type)});
-        if(['rolePersona.bind','rolePersona.save','rolePersona.delete','role.save'].includes(type))runtime.checkChatPersonas(result.state);
-        if(type==='role.delete')require('./lib/engine/memory-store.cjs').removeRole(dataDir,null,b.payload?.id);
-        if(type==='role.save'&&result.state.roles.find(r=>r.id===b.payload?.id)?.permissions.blocked)runtime.cancel(b.payload.id);
-        if(type==='wallet.transfer'&&!paymentReplay){
-          const s=result.state,r=S.role(s,b.payload.roleId);
-          if(Models.hasReadyChatModel(s)){
-            const payment=s.wallet.transactions.find(t=>t.requestId===b.payload.requestId),message=s.messages.find(m=>m.meta?.transactionId===payment.id);
-            runtime.enqueue(r.id,message.id);
-          }
-        }
-        return json(res,200,stateResponse(req,read));
-      }
+      case '/api/action':return stateRoutes.postAction(req,res,b);
       case '/api/chat/media/thumbnail':{
         const messageId=S.text(b.messageId,100),thumb=S.image(b.thumb,false);
         const expected=b.originalImage===undefined?undefined:S.image(b.originalImage,false);

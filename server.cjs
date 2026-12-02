@@ -850,12 +850,13 @@ function createApp(options={}){
     res.on('close',()=>{clearInterval(heartbeat);clients.delete(client);});
   }
   const routeContext={
-    Retention,VERSION,account,androidFcm,androidSessionScope,androidUpdates,appearance,assertWritable,
-    authorized,body,cleanupKey,clients,dataDir,db,digest,expireMedia,getLastBackupAt,getMeta,
-    inspectImage,installationId,json,limits,makeSession,mediaBytes,mediaClock,mutate,passwordHash,
-    pipeline,proxy,pushDispatcher,rate,read,readMeta,recordCleanup,retentionStartedAt,revokeOthers,
-    safeEqual,session,setMeta,setupTokenRequired,stateResponse,storageView,transaction,updates,
-    waterdropPublicKey,
+    Readable,Retention,VERSION,account,androidFcm,androidSessionScope,androidUpdates,appearance,
+    assertWritable,authorized,body,checkProviderUrls,cleanupKey,clients,dataDir,db,digest,
+    downloadBackup,expireMedia,getLastBackupAt,getMeta,inspectImage,installationId,json,limits,logger,
+    makeSession,mediaBytes,mediaClock,messageStore,mutate,passwordHash,pipeline,proxy,publish,
+    pushDispatcher,rate,read,readMeta,recordBackup,recordCleanup,restoreBusy,retentionStartedAt,
+    revokeOthers,safeEqual,session,setMeta,setupTokenRequired,stateResponse,storageLock,storageView,
+    streamingBackup,syncJournal,transaction,transfer,updates,waterdropPublicKey,withBackupSnapshot,
     get activeUploads(){return activeUploads;},
     set activeUploads(value){activeUploads=value;},
     get closed(){return closed;},
@@ -867,11 +868,13 @@ function createApp(options={}){
     get sourceUrl(){return sourceUrl;},
     get stickerQueue(){return stickerQueue;},
     get storageOperation(){return storageOperation;},
+    set storageOperation(value){storageOperation=value;},
   };
   const accountRoutes=require('./lib/routes/account.cjs').create(routeContext);
   const updatesRoutes=require('./lib/routes/updates.cjs').create(routeContext);
   const androidRoutes=require('./lib/routes/android.cjs').create(routeContext);
   const mediaRoutes=require('./lib/routes/media.cjs').create(routeContext);
+  const backupRoutes=require('./lib/routes/backup.cjs').create(routeContext);
   async function route(req,res){
     security(req,res);
     const clientAddress=proxy.context(req).client;
@@ -900,61 +903,8 @@ function createApp(options={}){
     if(req.method==='POST'&&['/api/android/fcm/register','/api/android/fcm/unregister'].includes(p))return androidRoutes.postAndroidFcmRegister(req,res,p,auth);
     if(req.method==='GET'&&p==='/api/appearance')return accountRoutes.getAppearance(res);
     if(req.method==='POST'&&p==='/api/appearance/waterdrop')return accountRoutes.postAppearanceWaterdrop(req,res);
-    if(req.method==='GET'&&p==='/api/backup/download'){
-      const unlock=storageLock('download');
-      let snapshot;
-      try{snapshot=streamingBackup.take(S.text(u.searchParams.get('token'),100),auth.hash);}catch(error){unlock();throw error;}
-      return await transfer(req,res,async signal=>{
-        let disposing;
-        const dispose=()=>disposing??=snapshot.dispose();
-        const archive=(async function*(){
-          let last;
-          for await(const chunk of streamingBackup.pack(snapshot.entries)){if(last)yield last;last=chunk;}
-          // Hold the final TAR padding until cleanup finishes: clients can complete a
-          // Content-Length response before pipeline's finally has otherwise run.
-          await dispose();unlock();
-          if(!signal.aborted&&!res.destroyed)recordBackup();
-          yield last;
-        })();
-        try{
-          res.writeHead(200,{'Content-Type':'application/x-tar','Content-Disposition':`attachment; filename="${snapshot.filename}"`,'Content-Length':snapshot.estimatedBytes});
-          await pipeline(Readable.from(archive),res,{signal});
-        }finally{try{await dispose();}finally{unlock();}}
-      },{idle:true});
-    }
-    if(req.method==='POST'&&p==='/api/restore/tar'){
-      const type=String(req.headers['content-type']||'').split(';')[0].trim().toLowerCase();
-      if(!['application/x-tar','application/octet-stream'].includes(type))S.fail('请选择 TAR 备份文件',415);
-      if(restoreBusy())S.fail('后台任务进行中，请完成后再恢复',409,'BUSY');
-      const unlock=storageLock('restore');
-      return await transfer(req,res,async signal=>{
-        let received,rollback;
-        try{
-          received=await streamingBackup.receive({readable:req.iterator({destroyOnReturn:false}),signal});
-          authorized(req,true);
-          if(restoreBusy())S.fail('后台任务进行中，请完成后再恢复',409,'BUSY');
-          const current=read(),payload=received.payload,restored=S.validateBackup(payload,current);
-          const modelKeyCounts=Models.restoreBackupKeys(restored.settings.ai,payload.modelKeys);checkProviderUrls(restored);
-          const MemoryStore=require('./lib/engine/memory-store.cjs'),living=MemoryStore.validateBackup(payload.livingMemory,restored);
-          const available=ref=>{if(!Media.isMediaUrl(ref)&&!Media.isAudioMediaUrl(ref))return false;const name=ref.slice('/api/media/'.length);return received.files.has(name)||Boolean(Media.describeMediaFile(dataDir,name));};
-          if(!received.manifest.includeMedia)streamingBackup.missingMedia(restored,available,mediaClock());
-          else for(const name of Media.backupReferences(restored))if(!received.files.has(name)&&!Media.describeMediaFile(dataDir,name))S.fail('完整备份缺少已引用的媒体',400,'BACKUP_MEDIA');
-          rollback=await streamingBackup.merge(received,{state:restored,livingMemory:payload.livingMemory});
-          Object.defineProperty(restored,Symbol.for('pipi.mediaDir'),{value:dataDir});S.limit(restored);signal.throwIfAborted();
-          if(closed||storageOperation!=='restore')S.fail('恢复已中断，原资料已保留',503,'SERVER_CLOSING');
-          authorized(req,true);
-          if(restoreBusy())S.fail('后台任务进行中，请完成后再恢复',409,'BUSY');
-          const commit=()=>{transaction(()=>{if(living)MemoryStore.restoreAttached(db,living,restored);restored.revision=current.revision+1;messageStore.replace(restored);db.exec('DELETE FROM requests');});rollback=null;};
-          if(living)MemoryStore.withRestoreJournal(db,dataDir,commit);else commit();
-          syncJournal.reset(restored.revision);
-          publish('revision',{revision:restored.revision});
-          try{stickerQueue.recover();stickerQueue.idle().catch(error=>logger.error('恢复后表情识别失败',error));}catch(error){logger.error('恢复后无法继续表情识别',error);}
-          const previousAI=Models.sanitize(current.settings.ai),state=S.publicState(restored),clearedModelKeys=state.settings.ai.sources.some(source=>!source.keySet&&previousAI.sources.some(previous=>previous.id===source.id&&previous.keySet));
-          await received.dispose();received=null;
-          return json(res,200,{state,clearedModelKeys,...modelKeyCounts});
-        }finally{try{if(rollback)await rollback();}finally{unlock();if(received)await received.dispose();}}
-      },{idle:true});
-    }
+    if(req.method==='GET'&&p==='/api/backup/download')return backupRoutes.getBackupDownload(req,res,u,auth);
+    if(req.method==='POST'&&p==='/api/restore/tar')return backupRoutes.postRestoreTar(req,res);
 
     if(req.method==='GET'&&p==='/api/storage')return mediaRoutes.getStorage(res);
     if(req.method==='GET'&&p==='/api/android/notifications')return androidRoutes.getAndroidNotifications(res,u);
@@ -1062,7 +1012,7 @@ function createApp(options={}){
       res.setHeader('Content-Disposition',`attachment; filename="livingmemory-${r.id.slice(0,8)}-${new Date().toISOString().slice(0,10)}.json"`);
       return json(res,200,payload);
     }
-    if(req.method==='GET'&&p==='/api/backup')return downloadBackup(res);
+    if(req.method==='GET'&&p==='/api/backup')return backupRoutes.getBackup(res);
     if(req.method==='POST'&&p==='/api/engine/memory/import'){
       rate('api:'+clientAddress,30,60000);
       const raw=await rawBody(req,128*1024*1024);
@@ -1110,16 +1060,8 @@ function createApp(options={}){
       case '/api/account/sessions/revoke':
         return accountRoutes.postAccountSessionsRevoke(res,auth);
       case '/api/storage/retention':return mediaRoutes.postStorageRetention(req,res,auth,b);
-      case '/api/backup/prepare':{
-        if(typeof b.includeKeys!=='boolean'||typeof b.includeMedia!=='boolean')S.fail('请明确选择是否包含密钥和媒体');
-        const unlock=storageLock('prepare');
-        try{return await transfer(req,res,signal=>withBackupSnapshot(b.includeKeys,async(payload,messageRows)=>json(res,200,await streamingBackup.prepare(payload,{session:auth.hash,includeKeys:b.includeKeys,includeMedia:b.includeMedia,signal,messageRows}))));}
-        finally{unlock();}
-      }
-      case '/api/backup':{
-        if(typeof b.includeModelKeys!=='boolean')S.fail('是否包含模型密钥必须明确指定');
-        return downloadBackup(res,b.includeModelKeys);
-      }
+      case '/api/backup/prepare':return backupRoutes.postBackupPrepare(req,res,auth,b);
+      case '/api/backup':return backupRoutes.postBackup(res,b);
       case '/api/stickers/analyze':return mediaRoutes.postStickersAnalyze(req,res,b);
       case '/api/logout':return accountRoutes.postLogout(req,res,auth);
       case '/api/media/upload':return mediaRoutes.postMediaUpload(req,res,b);
@@ -1559,39 +1501,7 @@ function createApp(options={}){
         return json(res,200,stateResponse(req,result.state,{audio}));
         }finally{inFlight--;}
       }
-      case '/api/restore':{
-        if(b.confirm!==true)S.fail('恢复需要 confirm: true');
-        if(storageOperation)S.fail('资料正在备份或恢复，请稍后重试',409,'BUSY');
-        if(restoreBusy())S.fail('后台任务进行中，请完成后再恢复',409,'BUSY');
-        storageOperation='restore';
-        try{
-        const current=read(),restored=S.validateBackup(b.backup,current);
-        const modelKeyCounts=Models.restoreBackupKeys(restored.settings.ai,b.backup.modelKeys);
-        checkProviderUrls(restored);
-        const MemoryStore=require('./lib/engine/memory-store.cjs');
-        const living=MemoryStore.validateBackup(b.backup.livingMemory,restored);
-        if(b.backup.media!==undefined)require('./lib/media-store.cjs').restoreImages(dataDir,restored,b.backup.media);
-        Media.externalize(dataDir,restored);
-        Object.defineProperty(restored,Symbol.for('pipi.mediaDir'),{value:dataDir});
-        S.limit(restored);
-        const commit=()=>transaction(()=>{
-          if(living)MemoryStore.restoreAttached(db,living,restored);
-          restored.revision=current.revision+1;
-          messageStore.replace(restored);
-          db.exec('DELETE FROM requests');
-        });
-        if(living)MemoryStore.withRestoreJournal(db,dataDir,commit);else commit();
-        syncJournal.reset(restored.revision);
-        publish('revision',{revision:restored.revision});
-        // Restored stickers still waiting for analysis continue without a restart; the restore itself has already succeeded.
-        try{stickerQueue.recover();stickerQueue.idle().catch(error=>logger.error('Sticker analysis failed after restore:',error?.stack||String(error)));}
-        catch(error){logger.error('Unable to resume sticker analysis after restore:',error?.stack||String(error));}
-        const previousAI=Models.sanitize(current.settings.ai),state=S.publicState(restored);
-        const clearedModelKeys=state.settings.ai.sources.some(source=>
-          !source.keySet&&previousAI.sources.some(previous=>previous.id===source.id&&previous.keySet));
-        return json(res,200,{state,clearedModelKeys,...modelKeyCounts});
-        }finally{storageOperation=null;}
-      }
+      case '/api/restore':return backupRoutes.postRestore(res,b);
       default:S.fail('接口不存在',404,'NOT_FOUND');
     }
   }

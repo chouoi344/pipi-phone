@@ -849,6 +849,19 @@ function createApp(options={}){
     },heartbeatMs);heartbeat.unref();
     res.on('close',()=>{clearInterval(heartbeat);clients.delete(client);});
   }
+  const routeContext={
+    VERSION,account,androidSessionScope,appearance,assertWritable,authorized,body,clients,dataDir,db,
+    getLastBackupAt,getMeta,installationId,json,limits,makeSession,passwordHash,proxy,pushDispatcher,
+    rate,read,readMeta,revokeOthers,safeEqual,session,setMeta,setupTokenRequired,stateResponse,
+    transaction,waterdropPublicKey,
+    get closed(){return closed;},
+    get setupAllowed(){return setupAllowed;},
+    set setupAllowed(value){setupAllowed=value;},
+    get setupToken(){return setupToken;},
+    set setupToken(value){setupToken=value;},
+    get sourceUrl(){return sourceUrl;},
+  };
+  const accountRoutes=require('./lib/routes/account.cjs').create(routeContext);
   async function route(req,res){
     security(req,res);
     const clientAddress=proxy.context(req).client;
@@ -862,59 +875,10 @@ function createApp(options={}){
     const p=u.pathname;
     if(!p.startsWith('/api/'))return staticFile(req,res,p,u.searchParams);
     if(req.method==='GET'&&p==='/api/android-shell-manifest')return json(res,200,{...publicRelease.android,clientProtocol:ClientSync.protocol});
-    if(req.method==='GET'&&p==='/api/status'){
-      const auth=session(req,res);
-      return json(res,200,{
-        setupRequired:!getMeta('password'),authenticated:!!auth,...(auth?{
-          csrfToken:auth.csrf,appSessionScope:androidSessionScope(auth.hash),appearance:appearance(),scopedStartupSync:true,lastBackupAt:getLastBackupAt()
-        }:{}),version:VERSION,clientProtocol:ClientSync.protocol,sourceUrl,rolePanel:true,softwareUpdates:true,binaryMedia:true,mediaLimits:{imageBytes:Media.MAX_IMAGE_BYTES,animatedImageBytes:Media.MAX_ANIMATED_BYTES,audioBytes:Media.MAX_AUDIO_BYTES,profileImageBytes:20*1024*1024},imageVariants:true,mediaThumbnails:MediaThumbnails.available,storageMaintenance:true,streamingBackup:true,accountSecurity:true,setupTokenRequired:setupTokenRequired(),messageLimit:50000,momentExclusions:true
-      });
-    }
-    if(req.method==='POST'&&(p==='/api/setup'||p==='/api/login')){
-      const address=RequestLimits.clientKey(clientAddress),failureKey='password:'+address;
-      if(p==='/api/setup')rate('setup:'+address,10,15*60000);
-      else rate('login:'+address,60,60000);
-      const b=await body(req,65536);
-      const password=S.text(b.password,256);
-      if(p==='/api/setup'){
-        if(getMeta('password'))S.fail('已完成初始化',409,'SETUP_DONE');
-        if(!setupAllowed)S.fail('账号状态已变化，请由服务器管理员重置密码',403,'SETUP_TOKEN');
-        if(setupTokenRequired()&&(!setupToken||!safeEqual(b.setupToken,setupToken)))S.fail('请输入服务器提供的设置令牌',403,'SETUP_TOKEN');
-        if(password.length<8)S.fail('密码至少需要 8 个字符');
-        const salt=crypto.randomBytes(24).toString('hex'),hash=await passwordHash(password,salt);
-        assertWritable();
-        transaction(()=>{
-          if(getMeta('password'))S.fail('已完成初始化',409);
-          setMeta('password',JSON.stringify({
-            salt,hash
-          }));
-          setMeta('setupToken','');
-          if(getMeta('passwordResetPending')!=='1'){
-            const s=readMeta();s.profile.name=S.text(b.displayName,80,'我');s.revision++;
-            db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(MessageStore.metadata(s)));
-          }
-          db.prepare("DELETE FROM meta WHERE key='passwordResetPending'").run();
-        });
-        setupAllowed=false;setupToken='';
-        try{
-          fs.unlinkSync(path.join(dataDir,'setup-token.txt'));
-        }
-        catch{}
-        return json(res,200,stateResponse(req,read,{...makeSession(req,res),appearance:appearance()}));
-      }
-      return limits.attempt(failureKey,10,async()=>{
-        const stored=getMeta('password');
-        if(!stored)S.fail('请先初始化',409,'SETUP_REQUIRED');
-        const {salt,hash}=JSON.parse(stored);
-        if(!safeEqual(await passwordHash(password,salt),hash)){limits.record(failureKey,15*60000);S.fail('密码错误',401,'INVALID_PASSWORD');}
-        if(closed)S.fail('服务器正在关闭',503,'CLOSING');
-        if(getMeta('password')!==stored)S.fail('密码已更新，请重新登录',401,'INVALID_PASSWORD');
-        limits.clear(failureKey);
-        return json(res,200,stateResponse(req,read,{...makeSession(req,res),appearance:appearance()}));
-      });
-    }
+    if(req.method==='GET'&&p==='/api/status')return accountRoutes.getStatus(req,res);
+    if(req.method==='POST'&&(p==='/api/setup'||p==='/api/login'))return accountRoutes.postSetup(req,res,clientAddress,p);
     const mutating=!['GET','HEAD'].includes(req.method),auth=authorized(req,mutating,res);
-    if(req.method==='GET'&&p==='/api/account')return json(res,200,account(auth));
+    if(req.method==='GET'&&p==='/api/account')return accountRoutes.getAccount(res,auth);
     if(mutating&&p!=='/api/logout')assertWritable();
     if(req.method==='GET'&&p==='/api/android-updates/latest'){
       rate('android-update-check:'+clientAddress,15);
@@ -951,16 +915,8 @@ function createApp(options={}){
       const origin=new URL(req.headers.origin||`${proxy.context(req).secure?'https':'http'}://${req.headers.host}`).origin;
       return json(res,200,p.endsWith('/register')?androidFcm.register(currentAuth,input,origin):androidFcm.unregister(currentAuth,input));
     }
-    if(req.method==='GET'&&p==='/api/appearance')return json(res,200,appearance());
-    if(req.method==='POST'&&p==='/api/appearance/waterdrop'){
-      const input=await body(req,4096);authorized(req,true);assertWritable();
-      if(typeof input.code!=='string'||!input.code.trim())S.fail('请填写水滴激活码',400,'WATERDROP_CODE_REQUIRED');
-      const code=input.code.trim();
-      if(!/^PIPI-W1-[A-Za-z0-9_-]{86}$/.test(code))S.fail('水滴激活码格式无效，请检查是否完整复制',400,'WATERDROP_CODE_INVALID');
-      if(!Waterdrop.verifyCode(installationId,code,waterdropPublicKey))S.fail('水滴激活码与当前安装不匹配，请核对安装编号',400,'WATERDROP_CODE_MISMATCH');
-      setMeta('waterdropCode',code);
-      return json(res,200,appearance());
-    }
+    if(req.method==='GET'&&p==='/api/appearance')return accountRoutes.getAppearance(res);
+    if(req.method==='POST'&&p==='/api/appearance/waterdrop')return accountRoutes.postAppearanceWaterdrop(req,res);
     if(req.method==='GET'&&p==='/api/backup/download'){
       const unlock=storageLock('download');
       let snapshot;
@@ -1204,28 +1160,9 @@ function createApp(options={}){
     if(p!=='/api/restore')Media.externalize(dataDir,b,{image:(value,field)=>S.image(value,false,field==='avatar'?'头像':field==='cover'?'朋友圈背景图':'')});
     rate('api:'+clientAddress,180,60000);
     switch(p){
-      case '/api/account/password':{
-        const address=RequestLimits.clientKey(clientAddress),failureKey='password:'+address;
-        rate('login:'+address,60,60000);
-        const currentPassword=S.text(b.currentPassword,256),newPassword=S.text(b.newPassword,256),confirmPassword=S.text(b.confirmPassword,256);
-        if(newPassword.length<8)S.fail('新密码至少需要 8 个字符');
-        if(newPassword!==confirmPassword)S.fail('两次输入的新密码不一致');
-        return limits.attempt(failureKey,10,async()=>{
-          const stored=getMeta('password'),current=JSON.parse(stored);
-          if(!safeEqual(await passwordHash(currentPassword,current.salt),current.hash)){limits.record(failureKey,15*60000);S.fail('当前密码错误',401,'INVALID_PASSWORD');}
-          const salt=crypto.randomBytes(24).toString('hex'),hash=await passwordHash(newPassword,salt);
-          authorized(req,true);assertWritable();
-          transaction(()=>{
-            if(getMeta('password')!==stored)S.fail('密码已更新，请重新输入当前密码',409,'PASSWORD_CHANGED');
-            setMeta('password',JSON.stringify({salt,hash}));revokeOthers(auth);
-          });
-          limits.clear(failureKey);
-          return json(res,200,{ok:true,...account(auth),message:'密码已修改，其他设备需要重新登录'});
-        });
-      }
+      case '/api/account/password':return accountRoutes.postAccountPassword(req,res,clientAddress,auth,b);
       case '/api/account/sessions/revoke':
-        revokeOthers(auth);
-        return json(res,200,{ok:true,...account(auth),message:'已退出其他设备'});
+        return accountRoutes.postAccountSessionsRevoke(res,auth);
       case '/api/storage/retention':{
         const retention=b.retention;
         if(!Retention.retentionChoices.includes(retention))S.fail('请选择有效的保存时长');
@@ -1258,13 +1195,7 @@ function createApp(options={}){
         stickerQueue.enqueue(b);
         return json(res,200,stateResponse(req,read));
       }
-      case '/api/logout':db.prepare('DELETE FROM sessions WHERE hash=?').run(auth.hash);
-      pushDispatcher.removeSession(auth.hash);
-      for(const client of clients)if(client.hash===auth.hash){client.res.end();clients.delete(client);}
-      res.setHeader('Set-Cookie',`pipi_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${proxy.context(req).secure||process.env.COOKIE_SECURE==='1'?'; Secure':''}`);
-      return json(res,200,{
-        ok:true
-      });
+      case '/api/logout':return accountRoutes.postLogout(req,res,auth);
       case '/api/media/upload':{
         const url=S.image(b.image,false),dimensions=await inspectImage(url,true);
         authorized(req,true);assertWritable();

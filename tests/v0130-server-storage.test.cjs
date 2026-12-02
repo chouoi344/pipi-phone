@@ -55,7 +55,7 @@ async function fixture(t,options={}){
 }
 function captureErrors(t){
   const errors=[],original=console.error;
-  console.error=(...args)=>errors.push(args);
+  console.error=(...args)=>errors.push(JSON.parse(args[0]));
   t.after(()=>{console.error=original;});
   return errors;
 }
@@ -198,8 +198,8 @@ test('S2/S11: failed recovery writes are logged and do not prevent startup',asyn
   const f=await fixture(t,{initialState:()=>initial});
   S.limit=originalLimit;Stickers.create=originalCreate;
   assert.equal((await f.request('/api/status')).status,200);
-  assert.ok(errors.some(args=>String(args[0]).includes('Unable to mark interrupted messages')));
-  assert.ok(errors.some(args=>String(args[0]).includes('Unable to resume sticker analysis during startup')));
+  assert.ok(errors.some(args=>args.message.includes('Unable to mark interrupted messages')));
+  assert.ok(errors.some(args=>args.message.includes('Unable to resume sticker analysis during startup')));
 });
 
 test('S8: restoring a backup resumes sticker analysis after the successful restore',async t=>{
@@ -212,10 +212,10 @@ test('S8: restoring a backup resumes sticker analysis after the successful resto
   assert.equal(restored.status,200);assert.equal(recover,2);assert.equal(idle,1);
   failRecover=true;
   assert.equal((await f.request('/api/restore',{confirm:true,backup:backup.value})).status,200);
-  assert.ok(errors.some(args=>String(args[0]).includes('Unable to resume sticker analysis after restore')));
+  assert.ok(errors.some(args=>args.message.includes('Unable to resume sticker analysis after restore')));
   failRecover=false;failIdle=true;
   assert.equal((await f.request('/api/restore',{confirm:true,backup:backup.value})).status,200);
-  assert.ok(errors.some(args=>String(args[0]).includes('Sticker analysis failed after restore')));
+  assert.ok(errors.some(args=>args.message.includes('Sticker analysis failed after restore')));
 });
 
 test('S9: unexpected route failures leave method, path and stack in logs while the response stays readable',async t=>{
@@ -225,19 +225,19 @@ test('S9: unexpected route failures leave method, path and stack in logs while t
   const response=await f.request('/api/state?private=never-log-this');
   S.publicState=original;
   assert.deepEqual(response,{status:500,value:{error:'服务器处理失败',code:'SERVER_ERROR'}});
-  const log=errors.find(args=>args[0]==='Unexpected server error:');
-  assert.equal(log[1],'GET');assert.equal(log[2],'/api/state');assert.match(log[3].stack,/isolated route bug/);
+  const log=errors.find(args=>args.message==='Unexpected server error:');
+  assert.equal(log.fields[0],'GET');assert.equal(log.fields[1],'/api/state');assert.match(log.fields[2].stack,/isolated route bug/);
   S.publicState=()=>{throw null;};
   assert.deepEqual(await f.request('/api/state'),{status:500,value:{error:'服务器处理失败',code:'SERVER_ERROR'}});
   S.publicState=original;
-  assert.equal(errors.at(-1)[3],null);
+  assert.equal(errors.at(-1).fields[2],null);
 });
 
 test('S12/S13: command-line startup registers a background rejection logger and reports occupied ports in one line',async()=>{
   const logs=[],handlers={},proc={on(name,handler){handlers[name]=handler;},exitCode:0,exit(code){this.exitCode=code;}};
   const main=serverSource.slice(serverSource.indexOf('if(require.main===module){'));
   const module={};
-  vm.runInNewContext(main,{require:{main:module},module,process:proc,console:{error:(...args)=>logs.push(args.join(' ')),log(){}},VERSION:'isolated',setTimeout,clearTimeout,createApp:()=>({listen:()=>Promise.reject(Object.assign(new Error('stack must stay hidden'),{code:'EADDRINUSE',port:18766})),close:async()=>{}})});
+  vm.runInNewContext(main,{require:{main:module},module,process:proc,logger:{error:(...args)=>logs.push(args.join(' ')),info(){}},VERSION:'isolated',setTimeout,clearTimeout,createApp:()=>({listen:()=>Promise.reject(Object.assign(new Error('stack must stay hidden'),{code:'EADDRINUSE',port:18766})),close:async()=>{}})});
   await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(logs,['Port 18766 is already in use by another program.']);assert.equal(proc.exitCode,1);
   assert.equal(typeof handlers.unhandledRejection,'function');assert.equal(typeof handlers.SIGTERM,'function');

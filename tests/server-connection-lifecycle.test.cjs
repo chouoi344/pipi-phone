@@ -5,7 +5,7 @@ const source=fs.readFileSync(path.join(__dirname,'../server.cjs'),'utf8'),entry=
 const turn=()=>new Promise(resolve=>setImmediate(resolve));
 function cli({close=async()=>{},listen=async()=>({address:'127.0.0.1',port:0}),constructionError}={}){
   const handlers={},logs=[],exits=[],timers=[],module={},proc={exitCode:0,on(name,fn){handlers[name]=fn;},exit(code){exits.push(code);}};let closes=0,thrown;
-  try{vm.runInNewContext(entry,{require:{main:module},module,process:proc,console:{error:(...values)=>logs.push(values.join(' ')),log(){}},VERSION:'synthetic',setTimeout(fn,ms){const timer={fn,ms,cleared:false,unref(){}};timers.push(timer);return timer;},clearTimeout(timer){timer.cleared=true;},createApp(){if(constructionError)throw constructionError;return {listen,close(){closes++;return close();}};}});}catch(error){thrown=error;}
+  try{vm.runInNewContext(entry,{require:{main:module},module,process:proc,logger:{error:(...values)=>logs.push(values.join(' ')),info(){}},VERSION:'synthetic',setTimeout(fn,ms){const timer={fn,ms,cleared:false,unref(){}};timers.push(timer);return timer;},clearTimeout(timer){timer.cleared=true;},createApp(){if(constructionError)throw constructionError;return {listen,close(){closes++;return close();}};}});}catch(error){thrown=error;}
   return {handlers,logs,exits,timers,proc,thrown,get closes(){return closes;}};
 }
 test('fatal exceptions log and await one orderly shutdown before nonzero exit',async()=>{
@@ -33,6 +33,6 @@ test('a heartbeat database exception closes only its SSE connection and HTTP rem
   const beats=timers.filter(timer=>timer.ms===15000);assert.equal(beats.length,2);const prepare=app.db.prepare;
   app.db.prepare=function(sql,...args){if(sql==='SELECT expires FROM sessions WHERE hash=? AND expires>?')throw Error('synthetic heartbeat database fault');return prepare.call(this,sql,...args);};
   try{assert.doesNotThrow(()=>beats[0].fn());}finally{app.db.prepare=prepare;}
-  assert.equal((await feeds[0].read()).done,true);assert.equal(logs.length,1);assert.equal(logs[0][0],'SSE heartbeat failed:');
+  assert.equal((await feeds[0].read()).done,true);assert.equal(logs.length,1);assert.equal(JSON.parse(logs[0][0]).message,'SSE heartbeat failed:');
   beats[1].fn();const next=await feeds[1].read();assert.equal(next.done,false);assert.match(Buffer.from(next.value).toString(),/event: heartbeat/);assert.equal((await fetch(base+'/api/status',{headers:{Cookie:cookie}})).status,200);
 });

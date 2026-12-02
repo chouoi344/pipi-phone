@@ -126,10 +126,10 @@ test('RESET_PASSWORD preserves app JSON, requires a persisted one-time token, an
   const f=await fixture(t),a=f.device(),b=f.device();ok(await a.request('/api/setup',{password:PASSWORD,displayName:'原来的名字'}));
   ok(await a.request('/api/action',{type:'role.save',payload:{name:'保留好友'}}));ok(await b.request('/api/login',{password:PASSWORD}));
   const before=JSON.stringify(FixtureState.readState(f.app.db));
-  const output=[],original=console.log;console.log=(...args)=>output.push(args.join(' '));
-  try{await f.restart({resetPassword:true});}finally{console.log=original;}
+  const output=[],original=console.info;console.info=(...args)=>output.push(args.join(' '));
+  try{await f.restart({resetPassword:true});}finally{console.info=original;}
   assert.equal(JSON.stringify(FixtureState.readState(f.app.db)),before);assert.equal(f.app.db.prepare('SELECT COUNT(*) AS n FROM sessions').get().n,0);
-  const token=f.token();assert.match(token,/^[a-f0-9]{48}$/);assert.ok(output.some(line=>line.includes(token)));
+  const token=f.token();assert.match(token,/^[a-f0-9]{48}$/);assert.ok(output.some(line=>JSON.parse(line).message.includes('setup-token.txt')&&JSON.parse(line).fields.setupToken==='[已脱敏]'));assert.ok(output.every(line=>!line.includes(token)));
   assert.equal((await a.request('/api/state')).status,401);assert.equal(ok(await a.request('/api/status')).setupTokenRequired,true);
   assert.equal((await a.request('/api/setup',{password:NEW_PASSWORD})).status,403);
   await f.restart({resetPassword:true});assert.equal(f.token(),token);
@@ -139,7 +139,7 @@ test('RESET_PASSWORD preserves app JSON, requires a persisted one-time token, an
   await f.restart({resetPassword:true});assert.equal(ok(await a.request('/api/status')).setupRequired,false);ok(await a.request('/api/login',{password:NEW_PASSWORD}));
   assert.equal((await b.request('/api/login',{password:PASSWORD})).status,401);
   await f.restart({resetPassword:false});
-  console.log=()=>{};try{await f.restart({resetPassword:true});}finally{console.log=original;}
+  console.info=()=>{};try{await f.restart({resetPassword:true});}finally{console.info=original;}
   assert.notEqual(f.token(),token);assert.equal(ok(await a.request('/api/status')).setupRequired,true);
   assert.equal(JSON.stringify(FixtureState.readState(f.app.db)),before);
 });

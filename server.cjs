@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 'use strict';
+const logger=require('./lib/log.cjs').forModule('server');
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),net=require('node:net');
 const {
   promisify,isDeepStrictEqual
@@ -483,7 +484,7 @@ function createApp(options={}){
         END AS size FROM app WHERE id=1`).get().size;
       storageUsage={mediaBytes,textBytes,diskFreeBytes:space.available,diskTotalBytes:space.size};
       usageAt=mediaClock();
-    }).catch(error=>console.error('读取存储空间失败',error)).finally(()=>{measuring=null;});
+    }).catch(error=>logger.error('读取存储空间失败',error)).finally(()=>{measuring=null;});
   }
   function storageView(state=read()){
     measureStorage();
@@ -571,7 +572,7 @@ function createApp(options={}){
         recordCleanup(cleanupKey,items,next,at);
         Media.cleanupAudioCache(dataDir);
       }
-    }catch(error){console.error('清理聊天媒体失败',error);}
+    }catch(error){logger.error('清理聊天媒体失败',error);}
     finally{if(!closed){mediaTimer=setTimeout(periodicMediaCleanup,3600000);mediaTimer.unref();}}
   }
   if(options.mediaTimers!==false){mediaTimer=setTimeout(periodicMediaCleanup,120000);mediaTimer.unref();}
@@ -603,7 +604,7 @@ function createApp(options={}){
       const running=state.engine.jobs.some(job=>job.status==='running')||Object.values(execution?.runs||{}).some(run=>run.status==='running')||execution?.actions.some(action=>action.status==='running')||Object.values(autonomy?.attempts||{}).some(attempt=>attempt.status==='running')||Object.values(autonomy?.plans||{}).some(plan=>plan.entries.some(entry=>entry.status==='running'))||autonomy?.history.some(item=>item.status==='running');
       if(pending||running)mutate(current=>{Jobs.recover(current);for(const message of current.messages)if(message.status==='pending'){message.status='error';message.error='服务重启中断了请求，请重试';}});
     }
-  }catch(error){console.error('Unable to mark interrupted messages as failed during startup:',error?.stack||String(error));}
+  }catch(error){logger.error('Unable to mark interrupted messages as failed during startup:',error?.stack||String(error));}
   let setupAllowed=!getMeta('password');
   const requireSetupToken=options.requireSetupToken??process.env.REQUIRE_SETUP_TOKEN==='1';
   const setupTokenRequired=()=>getMeta('passwordResetPending')==='1'||requireSetupToken;
@@ -844,7 +845,7 @@ function createApp(options={}){
         if(!current){res.end();return;}
         client.expires=current.expires;
         res.write(': heartbeat\n\nevent: heartbeat\ndata: '+JSON.stringify({at:Date.now()})+'\n\n');
-      }catch(error){console.error('SSE heartbeat failed:',error?.stack||String(error));res.end();}
+      }catch(error){logger.error('SSE heartbeat failed:',error?.stack||String(error));res.end();}
     },heartbeatMs);heartbeat.unref();
     res.on('close',()=>{clearInterval(heartbeat);clients.delete(client);});
   }
@@ -1008,7 +1009,7 @@ function createApp(options={}){
           if(living)MemoryStore.withRestoreJournal(db,dataDir,commit);else commit();
           syncJournal.reset(restored.revision);
           publish('revision',{revision:restored.revision});
-          try{stickerQueue.recover();stickerQueue.idle().catch(error=>console.error('恢复后表情识别失败',error));}catch(error){console.error('恢复后无法继续表情识别',error);}
+          try{stickerQueue.recover();stickerQueue.idle().catch(error=>logger.error('恢复后表情识别失败',error));}catch(error){logger.error('恢复后无法继续表情识别',error);}
           const previousAI=Models.sanitize(current.settings.ai),state=S.publicState(restored),clearedModelKeys=state.settings.ai.sources.some(source=>!source.keySet&&previousAI.sources.some(previous=>previous.id===source.id&&previous.keySet));
           await received.dispose();received=null;
           return json(res,200,{state,clearedModelKeys,...modelKeyCounts});
@@ -1730,8 +1731,8 @@ function createApp(options={}){
         syncJournal.reset(restored.revision);
         publish('revision',{revision:restored.revision});
         // Restored stickers still waiting for analysis continue without a restart; the restore itself has already succeeded.
-        try{stickerQueue.recover();stickerQueue.idle().catch(error=>console.error('Sticker analysis failed after restore:',error?.stack||String(error)));}
-        catch(error){console.error('Unable to resume sticker analysis after restore:',error?.stack||String(error));}
+        try{stickerQueue.recover();stickerQueue.idle().catch(error=>logger.error('Sticker analysis failed after restore:',error?.stack||String(error)));}
+        catch(error){logger.error('Unable to resume sticker analysis after restore:',error?.stack||String(error));}
         const previousAI=Models.sanitize(current.settings.ai),state=S.publicState(restored);
         const clearedModelKeys=state.settings.ai.sources.some(source=>
           !source.keySet&&previousAI.sources.some(previous=>previous.id===source.id&&previous.keySet));
@@ -1810,10 +1811,11 @@ function createApp(options={}){
     const clearDeadline=()=>clearTimeout(deadline);
     req[requestDeadline]=mode=>{clearDeadline();if(mode!=='streaming'&&!req.readableEnded){deadline=setTimeout(()=>req.destroy(Object.assign(new Error('请求上传超时'),{status:408})),mode==='authenticated'?15*60*1000:60000);deadline.unref();}};
     req[requestDeadline]('anonymous');req.once('end',clearDeadline);req.once('close',clearDeadline);
-    route(req,res).catch(e=>{
+    const requestId=crypto.randomUUID();res.setHeader('X-Request-Id',requestId);
+    require('./lib/log.cjs').withRequest(requestId,()=>route(req,res).catch(e=>{
       if(e?.retryAfter)res.setHeader('Retry-After',String(e.retryAfter));
       // Expected failures carry a status; anything else is a server bug that must leave a trace in the log.
-      if(!e?.status)console.error('Unexpected server error:',req.method,String(req.url||'').split('?')[0],e);
+      if(!e?.status)logger.error('Unexpected server error:',req.method,String(req.url||'').split('?')[0],e);
       if(['HOST','ORIGIN'].includes(e?.code)&&!String(req.url).startsWith('/api/')){
         res.writeHead(e.status,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
         return res.end('<!doctype html><meta charset=utf-8><title>访问被拒绝</title><h1>访问被拒绝</h1><p>请核对服务器允许的域名，并确认反向代理透传 Host 头。</p>');
@@ -1823,7 +1825,7 @@ function createApp(options={}){
           state:S.publicState(read())
         }:{})
       });
-    });
+    }));
   });
   // Large backups and memory imports can take minutes to upload; headersTimeout still limits slow request headers.
   server.requestTimeout=0;
@@ -1831,7 +1833,7 @@ function createApp(options={}){
   server.keepAliveTimeout=5000;
   runtime=Runtime.create({getState:read,getMetadata:readMeta,getRevision,readChatContext,readRoleState,readMemoryContext,getPendingMessages,getRoleMessage,getRecentRoleMessages,getLastMessage,getActiveChatRoles:at=>db.prepare("SELECT DISTINCT role_id FROM messages WHERE sender='user' AND status<>'demo' AND created_at>? AND created_at<=?").all(at-72*3600000,at).map(row=>row.role_id),getLastUserMessage:roleId=>db.prepare("SELECT id,created_at AS createdAt FROM messages WHERE role_id=? AND sender='user' ORDER BY seq DESC LIMIT 1").get(roleId)||null,mutate,publish,isInitialized:async()=>Boolean(getMeta('password'))&&storageOperation!=='restore'&&!await updateMaintenance()&&storageOperation!=='restore',externalBusy:()=>inFlight-backgroundInFlight,maxConcurrentChats:options.maxConcurrentChats,demoModel:options.demoModel,dataDir});
   stickerQueue=Stickers.create({getState:readMeta,mutate:fn=>mutate(fn,{messages:false}),dataDir,onUsage:runtime.onUsage});
-  try{stickerQueue.recover();}catch(error){console.error('Unable to resume sticker analysis during startup:',error?.stack||String(error));}
+  try{stickerQueue.recover();}catch(error){logger.error('Unable to resume sticker analysis during startup:',error?.stack||String(error));}
   // The local demo may append its fixed samples through the ordinary write path.
   // This constructor callback is never exposed by production instances or HTTP.
   if(options.demoModel===true&&options.onDemoSamplesReady)options.onDemoSamplesReady((ids,build)=>{
@@ -1886,19 +1888,19 @@ module.exports={
 };
 if(require.main===module){
   // A failed background task is logged; it must not take the whole service down.
-  process.on('unhandledRejection',error=>console.error('Unhandled background error:',error?.stack||String(error)));
+  process.on('unhandledRejection',error=>logger.error('Unhandled background error:',error?.stack||String(error)));
   let app,closing=false,exitCode=0;
   function shutdown(code){
     exitCode=Math.max(exitCode,code);if(closing)return;closing=true;process.exitCode=exitCode;
-    const deadline=setTimeout(()=>{console.error('Shutdown timed out; exiting.');process.exit(1);},10000);deadline.unref();
-    Promise.resolve().then(()=>app?.close()).catch(error=>{exitCode=1;console.error('Unable to close Pipi Phone:',error?.stack||String(error));})
+    const deadline=setTimeout(()=>{logger.error('Shutdown timed out; exiting.');process.exit(1);},10000);deadline.unref();
+    Promise.resolve().then(()=>app?.close()).catch(error=>{exitCode=1;logger.error('Unable to close Pipi Phone:',error?.stack||String(error));})
       .finally(()=>{clearTimeout(deadline);process.exit(exitCode);});
   }
-  process.on('uncaughtException',error=>{console.error('Fatal server error:',error?.stack||String(error));shutdown(1);});
+  process.on('uncaughtException',error=>{logger.error('Fatal server error:',error?.stack||String(error));shutdown(1);});
   app=createApp();
-  app.listen().then(address=>console.log(`Pipi Phone ${VERSION} listening on ${address.address}:${address.port}`)).catch(error=>{
-    if(error?.code==='EADDRINUSE')console.error(`Port ${error.port??''} is already in use by another program.`);
-    else{console.error('Unable to start Pipi Phone. Check port and data directory.');if(error)console.error(String(error.message||error));}
+  app.listen().then(address=>logger.info(`Pipi Phone ${VERSION} listening on ${address.address}:${address.port}`)).catch(error=>{
+    if(error?.code==='EADDRINUSE')logger.error(`Port ${error.port??''} is already in use by another program.`);
+    else{logger.error('Unable to start Pipi Phone. Check port and data directory.');if(error)logger.error(String(error.message||error));}
     shutdown(1);
   });
   for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{

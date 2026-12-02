@@ -57,7 +57,7 @@ test('Android ACR latest and immutable tag agree, signed blob streams only after
   assert.deepEqual(await app.latest(),{release:apk});
   assert.deepEqual(await contents(await app.open('16')),bytes);
   assert.deepEqual(await contents(await app.open('16')),bytes);
-  assert.deepEqual(log.mock.calls.map(call=>call.arguments),[[`安卓安装包已下载并校验 来源=阿里云杭州 文件=${apk.name} 字节数=${bytes.length}`]]);
+  assert.deepEqual(log.mock.calls.map(call=>[JSON.parse(call.arguments[0]).message]),[[`安卓安装包已下载并校验 来源=阿里云杭州 文件=${apk.name} 字节数=${bytes.length}`]]);
   assert.deepEqual(urls.map(u=>u.startsWith(auth)?auth:u),[latest,auth,latest,fixed,blob,storage]);
 });
 test('ACR APK rejects altered fixed version, layer digest, size, name or duplicate layers without switching to GitHub',async t=>{
@@ -115,5 +115,5 @@ test('unavailable ACR APK may use the verified GitHub attachment only if it matc
     if(changed){await assert.rejects(app.open('16'),{code:'ANDROID_UPDATE_CHANGED'});assert.ok(!calls.includes(githubApk));}
     else assert.deepEqual(await contents(await app.open('16')),bytes);
   }
-  assert.deepEqual(log.mock.calls.map(call=>call.arguments),[[`安卓安装包已下载并校验 来源=GitHub 文件=${apk.name} 字节数=${bytes.length}`]]);
+  assert.deepEqual(log.mock.calls.map(call=>[JSON.parse(call.arguments[0]).message]),[[`安卓安装包已下载并校验 来源=GitHub 文件=${apk.name} 字节数=${bytes.length}`]]);
 });

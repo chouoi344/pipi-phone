@@ -853,15 +853,18 @@ function createApp(options={}){
     Readable,Retention,VERSION,account,androidFcm,androidSessionScope,androidUpdates,appearance,
     assertWritable,authorized,body,checkProviderUrls,cleanupKey,clients,dataDir,db,digest,
     downloadBackup,eventStream,expireMedia,getLastBackupAt,getMeta,inspectImage,installationId,json,
-    limits,logger,makeSession,mediaBytes,mediaClock,messageStore,metadataActions,mutate,passwordHash,
-    pipeline,proxy,publish,pushDispatcher,rate,read,readMeta,recordBackup,recordCleanup,restoreBusy,
-    retentionStartedAt,revokeOthers,safeEqual,session,setMeta,setupTokenRequired,stateResponse,
-    storageLock,storageView,streamingBackup,syncJournal,syncResponse,transaction,transfer,updates,
-    waterdropPublicKey,withBackupSnapshot,
+    limits,logger,makeSession,mediaBytes,mediaClock,messageStore,metadataActions,mutate,options,
+    passwordHash,pipeline,proxy,publish,pushDispatcher,rate,read,readMeta,recordBackup,recordCleanup,
+    restoreBusy,retentionStartedAt,revokeOthers,safeEqual,session,setMeta,setupTokenRequired,
+    stateResponse,storageLock,storageView,streamingBackup,syncJournal,syncResponse,transaction,transfer,
+    updates,waterdropPublicKey,withBackupSnapshot,
     get activeUploads(){return activeUploads;},
     set activeUploads(value){activeUploads=value;},
+    get backgroundInFlight(){return backgroundInFlight;},
     get clientSync(){return clientSync;},
     get closed(){return closed;},
+    get inFlight(){return inFlight;},
+    set inFlight(value){inFlight=value;},
     get publicRelease(){return publicRelease;},
     get runtime(){return runtime;},
     get setupAllowed(){return setupAllowed;},
@@ -879,6 +882,7 @@ function createApp(options={}){
   const mediaRoutes=require('./lib/routes/media.cjs').create(routeContext);
   const backupRoutes=require('./lib/routes/backup.cjs').create(routeContext);
   const stateRoutes=require('./lib/routes/state.cjs').create(routeContext);
+  const chatRoutes=require('./lib/routes/chat.cjs').create(routeContext);
   async function route(req,res){
     security(req,res);
     const clientAddress=proxy.context(req).client;
@@ -915,22 +919,8 @@ function createApp(options={}){
     if(req.method==='GET'&&p==='/api/android/fcm')return androidRoutes.getAndroidFcm(res,auth);
     if(req.method==='GET'&&p==='/api/state')return stateRoutes.getState(res,u);
     if(req.method==='GET'&&p==='/api/sync')return stateRoutes.getSync(req,res,u,auth);
-    if(req.method==='GET'&&p==='/api/messages/global-search'){
-      const query=S.text(u.searchParams.get('query'),1000).trim(),limit=S.integer(Number(u.searchParams.get('limit')??50),1,100),beforeId=S.text(u.searchParams.get('beforeId')??undefined,100);
-      if(!query)S.fail('请输入搜索内容');
-      return json(res,200,clientSync.globalSearch({query,limit,beforeId}));
-    }
-    if(req.method==='GET'&&['/api/messages','/api/messages/search','/api/messages/by-id'].includes(p)){
-      const roleId=S.text(u.searchParams.get('roleId'),100);if(!roleId)S.fail('请选择会话');
-      if(p==='/api/messages/by-id'){
-        const ids=(u.searchParams.get('ids')||'').split(',');
-        if(ids.length>100||!ids.every(id=>id&&id.length<=100)||new Set(ids).size!==ids.length)S.fail('请选择 1 到 100 条不同的消息');
-        return json(res,200,clientSync.byIds(roleId,ids));
-      }
-      const limit=S.integer(Number(u.searchParams.get('limit')??50),1,100),beforeId=S.text(u.searchParams.get('beforeId')??undefined,100),query=S.text(u.searchParams.get('q')??undefined,1000).trim(),type=S.enumOf(u.searchParams.get('type')??'all',['all','image','payment','voice','forward','link']);
-      const timestamp=key=>{const value=u.searchParams.get(key);if(value===null)return undefined;return S.integer(Number(value),0,8640000000000000);},from=timestamp('from'),to=timestamp('to');if(from!==undefined&&to!==undefined&&from>=to)S.fail('筛选时间范围无效');
-      return json(res,200,clientSync.page({roleId,limit,beforeId,...(p==='/api/messages/search'?{query,type,from,to}:{})}));
-    }
+    if(req.method==='GET'&&p==='/api/messages/global-search')return chatRoutes.getMessagesGlobalSearch(res,u);
+    if(req.method==='GET'&&['/api/messages','/api/messages/search','/api/messages/by-id'].includes(p))return chatRoutes.getMessages(res,u,p);
     if(req.method==='GET'&&p==='/api/engine/chat-progress'){
       const role=S.role(readMeta(),S.text(u.searchParams.get('roleId'),100));
       return json(res,200,runtime.chatProgress(role.id));
@@ -1058,116 +1048,11 @@ function createApp(options={}){
       case '/api/logout':return accountRoutes.postLogout(req,res,auth);
       case '/api/media/upload':return mediaRoutes.postMediaUpload(req,res,b);
       case '/api/action':return stateRoutes.postAction(req,res,b);
-      case '/api/chat/media/thumbnail':{
-        const messageId=S.text(b.messageId,100),thumb=S.image(b.thumb,false);
-        const expected=b.originalImage===undefined?undefined:S.image(b.originalImage,false);
-        const target=state=>{
-          const message=S.find(state.messages,messageId,'消息');
-          const original=message.type==='image'?message.content:message.type==='text'?message.meta?.image:'';
-          const source=original&&Media.resolveImageBytes(dataDir,original);
-          if(!source)S.fail('原图已不可用，未补充缩略图',409,'IMAGE_UNAVAILABLE');
-          if(expected!==undefined&&expected!==original)S.fail('原图已变更，未补充缩略图',409,'IMAGE_CHANGED');
-          return {message,animated:Media.sniffImage(source.buffer)==='gif'};
-        };
-        const current=read();
-        const preview=target(current);
-        if(preview.animated||preview.message.meta?.thumb)return json(res,200,stateResponse(req,current));
-        const result=mutate(state=>{const {message,animated}=target(state);if(animated)return;message.meta??={};if(!message.meta.thumb)message.meta.thumb=thumb;},{messages:{ids:[messageId],append:true}});
-        return json(res,200,stateResponse(req,result.state));
-      }
+      case '/api/chat/media/thumbnail':return chatRoutes.postChatMediaThumbnail(req,res,b);
       case '/api/chat/send':
-      case '/api/chat':{
-        rate('ai:'+clientAddress,40);
-        const roleId=S.text(b.roleId,100),text=S.text(b.text,16000),img=S.image(b.image);
-        const variants=S.imageVariants(b,Boolean(img));
-        S.chatAllowed(S.role(readMeta(),roleId));
-        const audio=b.audio===undefined?'':S.audio(b.audio);
-        if(audio&&(text||img))S.fail('语音不能与文字或图片同时发送');
-        if(!audio&&b.durationMs!==undefined)S.fail('录音时长仅用于语音消息');
-        const durationMs=audio?S.integer(b.durationMs,1,600000):undefined;
-        if(!text.trim()&&!img&&!audio)S.fail('请输入文字、图片或语音');
-        const quoteId=b.quoteId===undefined?'':S.text(b.quoteId,100);
-        if(b.quoteId!==undefined&&!quoteId)S.fail('引用消息标识无效');
-        const requestId=S.text(b.requestId,100);
-        if(!/^[\w-]{8,100}$/.test(requestId))S.fail('请提供有效 requestId');
-        const stickerId=b.stickerId===undefined?undefined:S.text(b.stickerId,100);
-        if(stickerId!==undefined&&(!stickerId||!img||audio))S.fail('表情消息须提供有效表情和图片');
-        const signatureBody={
-          roleId,text,img,...(stickerId===undefined?{}:{stickerId}),...(audio?{audio,durationMs}:{}),...(quoteId?{quoteId}:{}),...variants
-        },signature=digest(JSON.stringify(signatureBody));
-        let existing=db.prepare('SELECT * FROM requests WHERE id=?').get(requestId);
-        let modelImage,dimensions;
-        if(img&&!existing){
-          dimensions=await inspectImage(img,/^data:image\//.test(originalChatMedia.image));
-          modelImage=await ModelImages.prepare(dataDir,img);
-          authorized(req,true);assertWritable();
-          existing=db.prepare('SELECT * FROM requests WHERE id=?').get(requestId);
-        }
-        if(existing){
-          // Older clients signed the media text before it was moved to a file.
-          let matches=existing.signature===signature;
-          if(!matches&&(originalChatMedia.image!==b.image||originalChatMedia.audio!==b.audio)){
-            const original={...signatureBody,img:S.image(originalChatMedia.image),...(audio?{audio:S.audio(originalChatMedia.audio)}:{})};
-            matches=existing.signature===digest(JSON.stringify(original));
-          }
-          if(existing.roleId!==roleId||!matches)S.fail('requestId 已用于其他消息',409,'REQUEST_REUSED');
-          return json(res,200,stateResponse(req,read));
-        }
-        let messageId;
-        mutate(s=>{
-          const r=S.role(s,roleId),meta={...variants,...dimensions};
-          S.chatAllowed(r);
-          if(modelImage)meta.modelImage=modelImage.url;
-          if(stickerId!==undefined){
-            const sticker=S.find(s.stickers,stickerId,'收藏表情');
-            const media=require('./lib/media-store.cjs');
-            if(sticker.image!==img){
-              const source=media.resolveImageBytes(dataDir,sticker.image),sent=media.resolveImageBytes(dataDir,img);
-              if(!source||!sent||!source.buffer.equals(sent.buffer))S.fail('发送图片与收藏表情不一致');
-            }
-            meta.stickerId=stickerId;
-            const semantic=Stickers.get(s,sticker.image);
-            if(semantic?.status==='ready'){
-              const {meaning,tags,usage}=semantic;
-              meta.stickerSemantic={meaning,tags:[...tags],usage};
-              for(const field of ['description','visibleText'])if(semantic[field]!==undefined)meta.stickerSemantic[field]=semantic[field];
-              meta.caption=Stickers.describe(s,sticker.image);
-            }
-          }
-          if(audio)Object.assign(meta,{audio,durationMs});
-          if(img&&text)meta.image=img;
-          if(quoteId)meta.quote=S.quote(s,roleId,quoteId);
-          const m=S.message(s,r,'user',audio?'':img&&!text?img:text,audio?'voice':img&&!text?'image':'text',{
-            status:'pending',...(Object.keys(meta).length?{meta}:{})
-          });
-          messageId=m.id;
-          db.prepare('INSERT INTO requests(id,roleId,signature,messageId) VALUES(?,?,?,?)').run(requestId,roleId,signature,m.id);
-        },{messages:{roleId,ids:quoteId?[quoteId]:[],append:true}});
-        runtime.enqueue(roleId,messageId);
-        return json(res,200,stateResponse(req,read,{accepted:true,messageId}));
-      }
-      case '/api/chat/retry':{
-        rate('ai:'+clientAddress,40);
-        const m=S.find(read().messages,b.messageId,'消息');
-        if(m.meta?.expired)S.fail('聊天媒体已过期，请重新发送',409,'MEDIA_EXPIRED');
-        S.chatAllowed(S.role(read(),m.roleId));
-        if(m.sender!=='user'||m.status!=='error')S.fail('只有失败的用户消息可以重试');
-        mutate(s=>{
-          const m=S.find(s.messages,b.messageId);
-          m.status='pending';
-          delete m.error;
-          if(s.engine.summaries[m.roleId]?.coveredUntil>=m.createdAt)delete s.engine.summaries[m.roleId];
-        },{messages:{ids:[b.messageId],append:true}});
-        runtime.enqueue(m.roleId,m.id);
-        return json(res,200,stateResponse(req,read,{accepted:true,messageId:m.id}));
-      }
-      case '/api/moments/generate':{
-        rate('ai:'+clientAddress,40);const s=readMeta(),r=S.role(s,S.text(b.roleId,100));S.momentAllowed(r);
-        // Reject here what the background run would reject, so the page is never told an impossible post was accepted.
-        require('./lib/engine/modules/life-moments.cjs').eligible(s,r.id);await Models.resolveChat(s,'chat');
-        if(!runtime.initiate(r.id,{kind:'moment',instruction:'沿用角色原文的身份、世界观和说话方式，写一条简短自然的公开朋友圈动态（不是私聊回复，不要对着“你”对话，不要使用 [轻笑]/[耳语] 等语音或动作标签）。只输出正文，不用文字假装调用应用工具。'}))S.fail('该好友正在回复，请稍后再试',409,'CHAT_BUSY');
-        return json(res,200,stateResponse(req,read,{accepted:true}));
-      }
+      case '/api/chat':return chatRoutes.postChat(req,res,clientAddress,b,originalChatMedia);
+      case '/api/chat/retry':return chatRoutes.postChatRetry(req,res,clientAddress,b);
+      case '/api/moments/generate':return chatRoutes.postMomentsGenerate(req,res,clientAddress,b);
       case '/api/engine/models':{
         if(req.headers['sec-fetch-site']&&req.headers['x-pipi-model-page']!=='card-save')S.fail('模型页面已更新，请刷新页面后再保存',409,'PROVIDER_CONFIG_CHANGED');
         const result=mutate(s=>Models.save(s,b.ai,{stationPreset:b.stationPreset===true,checkSubmittedKeys:true}),{messages:false});return json(res,200,stateResponse(req,result.state));
@@ -1407,62 +1292,8 @@ function createApp(options={}){
       return json(res,200,{
         drafts:await AI.recognize(read(),S.image(b.image,false),{onUsage:runtime.onUsage,dataDir})
       });
-      case '/api/voice/transcribe':{
-        rate('ai:'+clientAddress,40);
-        if(inFlight-backgroundInFlight+runtime.active>=8)S.fail('模型服务正忙，请稍后再试',429,'PROVIDER_BUSY');
-        inFlight++;
-        try{
-        const s=read();
-        if(b.messageId===undefined){
-          if(b.roleId!==undefined)S.chatAllowed(S.role(s,S.text(b.roleId,100)));
-          return json(res,200,{text:await AI.transcribe(s,S.audio(b.audio),{onUsage:runtime.onUsage,dataDir}),...(options.demoModel?{demo:true}:{})});
-        }
-        if(b.audio!==undefined)S.fail('消息转文字不能另传音频');
-        const m=S.find(s.messages,S.text(b.messageId,100),'语音消息');
-        S.chatAllowed(S.role(s,m.roleId));
-        if(m.meta?.expired)S.fail('语音已过期，无法转文字',409,'MEDIA_EXPIRED');
-        if(m.type!=='voice'||!m.meta?.audio)S.fail('只有语音消息可以转文字');
-        if(m.meta.transcript?.trim())return json(res,200,stateResponse(req,s,{text:m.meta.transcript,...(m.meta.transcriptSource==='demo'?{demo:true}:{})}));
-        const understanding=await AI.understandVoice(s,m.meta.audio,{onUsage:runtime.onUsage,dataDir});
-        const transcript=understanding.text.trim();
-        if(!transcript)S.fail('语音未识别出文字，请重试',502,'PROVIDER_RESPONSE');
-        const result=mutate(latest=>{
-          S.chatAllowed(S.role(latest,m.roleId));
-          const current=S.find(latest.messages,m.id,'语音消息');
-          if(current.type!=='voice'||current.meta?.audio!==m.meta.audio)S.fail('语音消息已更改，请重试',409,'CONFLICT');
-          Object.assign(current.meta,{transcript,contentEmotion:understanding.contentEmotion,voiceEmotion:understanding.voiceEmotion});
-          current.meta.transcriptSource=options.demoModel?'demo':'provider';
-        },{messages:{ids:[m.id],append:true}});
-        return json(res,200,stateResponse(req,result.state,{text:transcript,...(options.demoModel?{demo:true}:{})}));
-        }finally{inFlight--;}
-      }
-      case '/api/voice/speak':{
-        rate('ai:'+clientAddress,40);
-        if(inFlight-backgroundInFlight+runtime.active>=8)S.fail('模型服务正忙，请稍后再试',429,'PROVIDER_BUSY');
-        inFlight++;
-        try{
-        const s=read(),m=S.find(s.messages,b.messageId),r=S.role(s,m.roleId);
-        S.chatAllowed(r);
-        if(m.meta?.expired?.kind==='voice')S.fail('语音已过期，无法播放',409,'MEDIA_EXPIRED');
-        if(m.sender==='system')S.fail('系统提示不能朗读');
-        if(m.type!=='text'||!m.content.trim())S.fail('只有文本消息可朗读');
-        const voiceMod=require('./lib/engine/modules/voice.cjs');
-        const spokenText=voiceMod.cleanSpeechText(m.content);
-        const audio=await AI.speak(s,spokenText,{onUsage:runtime.onUsage,voice:m.sender==='assistant'?voiceMod.resolveVoice(s,r):undefined,demoModel:options.demoModel,dataDir});
-        const result=mutate(latest=>{
-          S.chatAllowed(S.role(latest,m.roleId));
-          const message=latest.messages.find(x=>x.id===m.id);
-          if(message){
-            if(message.content!==m.content||message.type!==m.type)S.fail('消息在朗读期间已更改，请重试',409,'CONFLICT');
-            if(message.meta?.expired?.kind==='voice')S.fail('语音已过期，无法播放',409,'MEDIA_EXPIRED');
-            message.meta={
-              ...(message.meta||{}),audio
-            };
-          }
-        },{messages:{ids:[m.id],append:true}});
-        return json(res,200,stateResponse(req,result.state,{audio}));
-        }finally{inFlight--;}
-      }
+      case '/api/voice/transcribe':return chatRoutes.postVoiceTranscribe(req,res,clientAddress,b);
+      case '/api/voice/speak':return chatRoutes.postVoiceSpeak(req,res,clientAddress,b);
       case '/api/restore':return backupRoutes.postRestore(res,b);
       default:S.fail('接口不存在',404,'NOT_FOUND');
     }

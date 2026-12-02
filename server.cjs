@@ -852,15 +852,16 @@ function createApp(options={}){
   const routeContext={
     Readable,Retention,VERSION,account,androidFcm,androidSessionScope,androidUpdates,appearance,
     assertWritable,authorized,body,checkProviderUrls,cleanupKey,clients,dataDir,db,digest,
-    downloadBackup,eventStream,expireMedia,getLastBackupAt,getMeta,inspectImage,installationId,json,
-    limits,logger,makeSession,mediaBytes,mediaClock,messageStore,metadataActions,mutate,options,
-    passwordHash,pipeline,proxy,publish,pushDispatcher,rate,read,readMeta,recordBackup,recordCleanup,
-    restoreBusy,retentionStartedAt,revokeOthers,safeEqual,session,setMeta,setupTokenRequired,
-    stateResponse,storageLock,storageView,streamingBackup,syncJournal,syncResponse,transaction,transfer,
-    updates,waterdropPublicKey,withBackupSnapshot,
+    downloadBackup,eventStream,expireMedia,getLastBackupAt,getMeta,getRoleMessage,inspectImage,
+    installationId,json,limits,logger,makeSession,mediaBytes,mediaClock,messageStore,metadataActions,
+    mutate,options,passwordHash,pipeline,providerUrls,proxy,publish,pushDispatcher,rate,rawBody,read,
+    readMemoryContext,readMeta,recordBackup,recordCleanup,restoreBusy,retentionStartedAt,revokeOthers,
+    safeEqual,session,setMeta,setupTokenRequired,stateResponse,storageLock,storageView,streamingBackup,
+    syncJournal,syncResponse,transaction,transfer,updates,waterdropPublicKey,withBackupSnapshot,
     get activeUploads(){return activeUploads;},
     set activeUploads(value){activeUploads=value;},
     get backgroundInFlight(){return backgroundInFlight;},
+    set backgroundInFlight(value){backgroundInFlight=value;},
     get clientSync(){return clientSync;},
     get closed(){return closed;},
     get inFlight(){return inFlight;},
@@ -883,6 +884,7 @@ function createApp(options={}){
   const backupRoutes=require('./lib/routes/backup.cjs').create(routeContext);
   const stateRoutes=require('./lib/routes/state.cjs').create(routeContext);
   const chatRoutes=require('./lib/routes/chat.cjs').create(routeContext);
+  const engineRoutes=require('./lib/routes/engine.cjs').create(routeContext);
   async function route(req,res){
     security(req,res);
     const clientAddress=proxy.context(req).client;
@@ -921,102 +923,20 @@ function createApp(options={}){
     if(req.method==='GET'&&p==='/api/sync')return stateRoutes.getSync(req,res,u,auth);
     if(req.method==='GET'&&p==='/api/messages/global-search')return chatRoutes.getMessagesGlobalSearch(res,u);
     if(req.method==='GET'&&['/api/messages','/api/messages/search','/api/messages/by-id'].includes(p))return chatRoutes.getMessages(res,u,p);
-    if(req.method==='GET'&&p==='/api/engine/chat-progress'){
-      const role=S.role(readMeta(),S.text(u.searchParams.get('roleId'),100));
-      return json(res,200,runtime.chatProgress(role.id));
-    }
-    if(req.method==='GET'&&p==='/api/engine/life'){
-      return json(res,200,require('./lib/engine/life-panel.cjs').view(read(),S.text(u.searchParams.get('roleId'),100),{preview:options.lifePreview}));
-    }
-    if(req.method==='GET'&&['/api/engine/life/album','/api/engine/life/moments'].includes(p)){
-      const roleId=S.text(u.searchParams.get('roleId'),100),month=u.searchParams.get('month')||'',day=u.searchParams.get('day')||'';
-      const page=S.integer(Number(u.searchParams.get('page')??1),1,Number.MAX_SAFE_INTEGER);
-      if(month&&!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||day&&!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(day))S.fail('日期无效');
-      const panel=require('./lib/engine/life-panel.cjs'),s=read();
-      return json(res,200,p.endsWith('/album')?panel.album(s,roleId,{month,day,page}):panel.momentPage(s,roleId,{month,page}));
-    }
+    if(req.method==='GET'&&p==='/api/engine/chat-progress')return engineRoutes.getEngineChatProgress(res,u);
+    if(req.method==='GET'&&p==='/api/engine/life')return engineRoutes.getEngineLife(res,u);
+    if(req.method==='GET'&&['/api/engine/life/album','/api/engine/life/moments'].includes(p))return engineRoutes.getEngineLifeAlbum(res,u,p);
     if(req.method==='GET'&&p==='/api/events')return stateRoutes.getEvents(req,res,u,auth);
-    if(req.method==='GET'&&p==='/api/engine/usage')return json(res,200,require('./lib/engine/usage.cjs').report(readMeta(),{range:u.searchParams.get('range')||'all'}));
-    if(req.method==='GET'&&p==='/api/engine/schedule'){
-      const s=read(),roleId=S.role(s,S.text(u.searchParams.get('roleId'),100)).id;
-      const day=u.searchParams.get('day')||'';
-      if(day&&!/^\d{4}-\d{2}-\d{2}$/.test(day))S.fail('查看日期无效');
-      return json(res,200,{view:require('./lib/engine/modules/schedule.cjs').view(s,roleId,Date.now(),{day})});
-    }
-    if(req.method==='GET'&&p==='/api/engine/config'){
-      const s=readMeta(),ai=Models.sanitize(s.settings.ai);return json(res,200,{ai,builtinModels:require('./lib/engine/builtin-source.cjs').builtinModels(ai.sources),catalog:require('./lib/engine/model-catalog.cjs').catalog,modules:Registry.list(),settings:Object.fromEntries(Registry.modules.map(m=>[m.id,Registry.values(s,m.id)])),moduleErrors:Object.fromEntries(Registry.modules.map(m=>[m.id,s.engine.data[m.data]?.lastError||null])),schedule:s.engine.data.schedule||{days:{}},timezone:s.settings.timezone,usage:Runtime.usage(s)});
-    }
-    if(req.method==='GET'&&p==='/api/engine/jobs'){
-      const s=readMeta(),roleId=S.role(s,S.text(u.searchParams.get('roleId'),100)).id;
-      return json(res,200,{jobs:Jobs.list(s,roleId,{includeHistory:u.searchParams.get('includeHistory')==='1'})});
-    }
-    if(req.method==='GET'&&p==='/api/engine/jobs/overview')return json(res,200,{friends:Jobs.overview(readMeta())});
+    if(req.method==='GET'&&p==='/api/engine/usage')return engineRoutes.getEngineUsage(res,u);
+    if(req.method==='GET'&&p==='/api/engine/schedule')return engineRoutes.getEngineSchedule(res,u);
+    if(req.method==='GET'&&p==='/api/engine/config')return engineRoutes.getEngineConfig(res);
+    if(req.method==='GET'&&p==='/api/engine/jobs')return engineRoutes.getEngineJobs(res,u);
+    if(req.method==='GET'&&p==='/api/engine/jobs/overview')return engineRoutes.getEngineJobsOverview(res);
     if(['GET','HEAD'].includes(req.method)&&p.startsWith('/api/media/'))return mediaRoutes.getMedia(req,res,u,p,auth);
-    if(req.method==='GET'&&p==='/api/engine/memory/state'){
-      const s=readMeta(),roleId=S.role(s,S.text(u.searchParams.get('roleId'),100)).id;
-      const MS=require('./lib/engine/memory-store.cjs'),Mem=require('./lib/engine/modules/memory.cjs');
-      const status=S.enumOf(u.searchParams.get('status')||'active',['active','archived','all']);
-      const query=S.text(u.searchParams.get('q')||'',200);
-      const grouped=u.searchParams.has('group')&&S.enumOf(u.searchParams.get('group'),['month'])==='month';
-      const requestedMonth=grouped?S.text(u.searchParams.get('month')||'',7):'';
-      const limit=u.searchParams.has('limit')?S.integer(Number(u.searchParams.get('limit')),1,100):null;
-      const offset=u.searchParams.has('offset')?S.integer(Number(u.searchParams.get('offset')),0,Number.MAX_SAFE_INTEGER):0;
-      let cards=Mem.listMergedCards(s,roleId,{dataDir,status});
-      const byRecent=(a,b)=>(b.lastMentionedAt||0)-(a.lastMentionedAt||0)||b.createdAt-a.createdAt||a.id.localeCompare(b.id);
-      if(status==='archived')cards.sort(byRecent);
-      if(!grouped&&query.trim()){
-        const q=query.trim().toLowerCase();
-        cards=cards.filter(c=>[c.content,...c.topics,...c.keyFacts].some(value=>value.toLowerCase().includes(q)));
-      }
-      const profile=MS.getProfile(dataDir,s,roleId);
-      if(grouped){
-        const timezone=s.settings.timezone||'UTC',time=require('./lib/engine/time.cjs');
-        const monthById=new Map(),counts=new Map();
-        for(const card of cards){
-          const month=status==='archived'&&card.lastMentionedAt>0?'recent':card.createdAt>0&&card.createdAt<=8.64e15?time.dayKey(card.createdAt,timezone).slice(0,7):'unknown';
-          monthById.set(card.id,month);
-          counts.set(month,(counts.get(month)||0)+1);
-        }
-        const months=[...counts].sort(([a],[b])=>a==='recent'?-1:b==='recent'?1:a==='unknown'?1:b==='unknown'?-1:b.localeCompare(a)).map(([month,count])=>({month,count,...(month==='recent'?{label:'最近聊到过'}:{})}));
-        const q=query.trim().toLowerCase(),month=q?null:counts.has(requestedMonth)?requestedMonth:months[0]?.month||null;
-        cards=cards.filter(card=>q?(card.content.toLowerCase().includes(q)||card.topics.some(t=>t.toLowerCase().includes(q))||card.keyFacts.some(f=>f.toLowerCase().includes(q))):monthById.get(card.id)===month);
-        cards.sort(status==='archived'?byRecent:(a,b)=>b.createdAt-a.createdAt||a.id.localeCompare(b.id));
-        const total=cards.length,page=cards.slice(offset,offset+(limit??300)),nextOffset=offset+page.length<total?offset+page.length:null;
-        return json(res,200,{cards:page,profile,total,nextOffset,months,month});
-      }
-      if(limit===null)return json(res,200,{cards:cards.slice(0,300),profile});
-      const total=cards.length,page=cards.slice(offset,offset+limit),nextOffset=offset+page.length<total?offset+page.length:null;
-      return json(res,200,{cards:page,profile,total,nextOffset});
-    }
-    if(req.method==='GET'&&p==='/api/engine/memory/export'){
-      const s=readMeta(),r=S.role(s,S.text(u.searchParams.get('roleId'),100));
-      const payload=require('./lib/engine/memory-store.cjs').exportLivingMemoryJson(dataDir,s,r.id,r.name);
-      res.setHeader('Content-Disposition',`attachment; filename="livingmemory-${r.id.slice(0,8)}-${new Date().toISOString().slice(0,10)}.json"`);
-      return json(res,200,payload);
-    }
+    if(req.method==='GET'&&p==='/api/engine/memory/state')return engineRoutes.getEngineMemoryState(res,u);
+    if(req.method==='GET'&&p==='/api/engine/memory/export')return engineRoutes.getEngineMemoryExport(res,u);
     if(req.method==='GET'&&p==='/api/backup')return backupRoutes.getBackup(res);
-    if(req.method==='POST'&&p==='/api/engine/memory/import'){
-      rate('api:'+clientAddress,30,60000);
-      const raw=await rawBody(req,128*1024*1024);
-      authorized(req,true);assertWritable();
-      const mode=S.enumOf(u.searchParams.get('mode')||'preview',['preview','execute']);
-      const format=S.enumOf(u.searchParams.get('format')||'json',['json','csv']);
-      const MS=require('./lib/engine/memory-store.cjs');
-      const rawText=raw.toString('utf8');
-      if(mode==='preview'){
-        return json(res,200,{preview:MS.previewImport(rawText,format)});
-      }
-      const roleId=S.role(read(),S.text(u.searchParams.get('roleId'),100)).id;
-      const includeArchived=u.searchParams.get('includeArchived')==='1';
-      const duplicateStrategy=S.enumOf(u.searchParams.get('duplicateStrategy')||'skip',['skip','keep']);
-      const rawScopes=u.searchParams.get('scopes')||'';
-      let selectedScopes=null;
-      if(rawScopes.trim()){
-        try{selectedScopes=JSON.parse(rawScopes);}catch{selectedScopes=rawScopes.split(',').map(x=>decodeURIComponent(x)).filter(Boolean);}
-      }
-      const resImport=mutate(s=>MS.executeImport(dataDir,s,{roleId,rawInput:rawText,format,selectedScopes,includeArchived,duplicateStrategy}),{messages:false});
-      return json(res,200,stateResponse(req,resImport.state,{result:resImport.value}));
-    }
+    if(req.method==='POST'&&p==='/api/engine/memory/import')return engineRoutes.postEngineMemoryImport(req,res,clientAddress,u);
     if(req.method!=='POST')S.fail('接口不存在',404,'NOT_FOUND');
     if(p==='/api/media/upload'&&!String(req.headers['content-type']||'').toLowerCase().startsWith('application/json'))return mediaRoutes.uploadMediaUpload(req,res,clientAddress);
     const b=await body(req,p==='/api/restore'?MAX_BACKUP_BYTES:(p==='/api/action'?64:32)*1024*1024);
@@ -1053,245 +973,28 @@ function createApp(options={}){
       case '/api/chat':return chatRoutes.postChat(req,res,clientAddress,b,originalChatMedia);
       case '/api/chat/retry':return chatRoutes.postChatRetry(req,res,clientAddress,b);
       case '/api/moments/generate':return chatRoutes.postMomentsGenerate(req,res,clientAddress,b);
-      case '/api/engine/models':{
-        if(req.headers['sec-fetch-site']&&req.headers['x-pipi-model-page']!=='card-save')S.fail('模型页面已更新，请刷新页面后再保存',409,'PROVIDER_CONFIG_CHANGED');
-        const result=mutate(s=>Models.save(s,b.ai,{stationPreset:b.stationPreset===true,checkSubmittedKeys:true}),{messages:false});return json(res,200,stateResponse(req,result.state));
-      }
-      case '/api/engine/models/card':{
-        const result=mutate(s=>Models.saveCard(s,b),{messages:false});return json(res,200,stateResponse(req,result.state));
-      }
-      case '/api/engine/models/assign':{
-        const result=mutate(s=>Models.saveAssignments(s,b.assign),{messages:false});return json(res,200,stateResponse(req,result.state));
-      }
-      case '/api/engine/models/station':{
-        const unconfiguredGroups=[],expectedKeyRevisions=b.expectedKeyRevisions??{};
-        let probeResults;
-        if(b.probe===true){
-          rate('ai:'+clientAddress,40);
-          const candidate=readMeta();
-          Models.configureStation(candidate,b.keys,{expectedKeyRevisions});
-          checkProviderUrls(candidate);
-          const sources=Models.effectiveSources(candidate.settings.ai).filter(source=>source.builtin&&b.keys[source.id]?.trim());
-          probeResults=await require('./lib/engine/station-probe.cjs').probeStation(sources,{request:options.stationProbeRequest});
-          authorized(req,true);assertWritable();
-          if(probeResults.some(item=>item.status==='error'))return json(res,422,{code:'STATION_PROBE_FAILED',error:'请检查标红的分组密钥',probeResults});
-          if(b.allowUnverified!==true&&probeResults.some(item=>item.status==='warning'))return json(res,409,{code:'STATION_PROBE_WARNING',error:'有分组暂时无法验证',probeResults});
-        }
-        const result=mutate(s=>Models.configureStation(s,b.keys,{unconfiguredGroups,expectedKeyRevisions}),{messages:false});
-        return json(res,200,stateResponse(req,result.state,{unconfiguredGroups,...(probeResults?{probeResults}:{})}));
-      }
-      case '/api/engine/models/source/delete':{
-        const result=mutate(s=>Models.removeSource(s,b.sourceId,{expectedKeyRevisions:{[b.sourceId]:b.expectedKeyRevision}}),{messages:false});return json(res,200,stateResponse(req,result.state));
-      }
-      case '/api/engine/models/list':{
-        rate('ai:'+clientAddress,40);
-        return json(res,200,{models:await Models.list(read(),b,providerUrls)});
-      }
-      case '/api/engine/models/metadata':{
-        const name=S.text(b.model,200),sourceId=S.text(b.sourceId,100),source=Models.effectiveSources(read().settings.ai).find(source=>source.id===sourceId);
-        if(!source&&b.baseUrl===undefined)S.fail('找不到服务商',404,'NOT_FOUND');
-        const baseUrl=source?.builtin||b.baseUrl===undefined?source.baseUrl:Models.providerBaseUrl(b.baseUrl);
-        const kind=b.kind??'chat';
-        const template=source?.builtin?source.template:b.template??source?.template;
-        const timeoutSeconds=Models.defaultTimeoutSeconds({kind,model:name,protocol:b.protocol},{template});
-        if(kind!=='chat'||!name.trim())return json(res,200,{timeoutSeconds});
-        const maxContextTokens=b.maxContextTokens??0;
-        if(!Number.isSafeInteger(maxContextTokens)||maxContextTokens<0||maxContextTokens>100000000)S.fail('对话容量超出允许范围');
-        const info=await require('./lib/engine/model-catalog.cjs').metadata(name,{baseUrl,maxContextTokens});
-        return json(res,200,{...info,timeoutSeconds});
-      }
-      case '/api/engine/models/test':{
-        rate('ai:'+clientAddress,40);
-        const draft=read();
-        if(b.source!==undefined||b.model!==undefined){
-          const {source,model}=b;
-          if(!S.obj(source)||!S.obj(model)||model.sourceId!==source.id||model.id!==b.modelId)S.fail('待测试的模型和服务商不匹配');
-          const ai=Models.sanitize(draft.settings.ai);
-          const sources=[...ai.sources.filter(item=>item.id!==source.id),source];
-          const models=[...ai.models.filter(item=>item.id!==model.id),model];
-          Models.save(draft,{...ai,sources,models});
-          checkProviderUrls(draft);
-        }
-        return json(res,200,await require('./lib/engine/model-test.cjs').testConnection(draft,b.modelId,{onUsage:runtime.onUsage}));
-      }
-      case '/api/engine/modules':{
-        const id=S.text(b.id,100);
-        const result=mutate(s=>{
-          if(id==='voice'&&b.tts!==undefined)Models.saveAssignments(s,{tts:S.text(b.tts,100)});
-          Registry.apply(s,id,b.values);
-        },{messages:false});
-        return json(res,200,stateResponse(req,result.state));
-      }
-      case '/api/engine/voices':{
-        rate('ai:'+clientAddress,40);
-        const voiceType=S.enumOf(b.voiceType||'all',['all','personal','default']);
-        const search=S.text(b.search||'',100);
-        return json(res,200,await AI.listSpeechVoices(read(),{voiceType,search}));
-      }
-      case '/api/engine/life':{
-        const panel=require('./lib/engine/life-panel.cjs'),ctx={getState:read,mutate,runtime,dataDir,preview:options.lifePreview};
-        if(!options.lifePreview||['saveInteraction','saveMoments'].includes(b.action))return json(res,200,await panel.act(b,ctx));
-        rate('ai:'+clientAddress,40);
-        const background=b.action==='evaluateMoments';
-        if(!background&&inFlight-backgroundInFlight+runtime.active>=8)S.fail('模型服务正忙，请稍后再试',429,'PROVIDER_BUSY');
-        inFlight++;if(background)backgroundInFlight++;
-        try{return json(res,200,await panel.act(b,ctx));}
-        finally{inFlight--;if(background)backgroundInFlight--;}
-      }
-      case '/api/engine/schedule':{
-        const roleId=S.role(read(),S.text(b.roleId,100)).id;
-        const action=S.enumOf(b.action||'generate',['generate','generateProfile','describeOutfit','identifyWardrobe','refreshWeather','save','saveProfile','restoreProfileBackup','saveSettings','addWardrobe','updateWardrobe','importWardrobe','removeWardrobe','collectOutfit','savePromise','completePromise','cancelPromise','saveUserEvent','completeUserEvent','removeUserEvent','saveEvent','completeEvent','cancelEvent']);
-        const sched=require('./lib/engine/modules/schedule.cjs');
-        if(!['generate','generateProfile','describeOutfit','identifyWardrobe','refreshWeather'].includes(action)){
-          const result=mutate(s=>{
-            switch(action){
-              case 'save':{
-                if(!Array.isArray(b.slots)||!b.slots.every(S.obj))S.fail('日程时段列表无效');
-                const slots=b.slots.map(({startAt,endAt,outfitSnapshot,...slot})=>slot);
-                return sched.saveForRole(s,roleId,{outfit:b.outfit,mood:b.mood,slots});
-              }
-              case 'saveProfile':return sched.saveProfile(s,roleId,b.profile);
-              case 'restoreProfileBackup':return sched.restoreProfileBackup(s,roleId,S.integer(b.index,0,10000));
-              case 'saveSettings':{
-                if(!S.obj(b.settings))S.fail('日程设置格式无效');
-                return sched.saveSettings(s,roleId,b.settings);
-              }
-              case 'addWardrobe':case 'updateWardrobe':{
-                if(!S.obj(b.item))S.fail('穿搭资料格式无效');
-                return sched.addWardrobeItem(s,roleId,{...b.item,...(action==='updateWardrobe'?{id:S.text(b.itemId,100)}:{})},{dataDir});
-              }
-              case 'importWardrobe':return sched.importWardrobe(s,roleId,b.items,{dataDir});
-              case 'removeWardrobe':return sched.removeWardrobeItem(s,roleId,S.text(b.itemId,100));
-              case 'collectOutfit':return sched.collectTodayOutfit(s,roleId,S.enumOf(b.kind||'outdoor',['outdoor','home','sleepwear']));
-              case 'savePromise':if(!S.obj(b.promise))S.fail('约定格式无效');return sched.savePromise(s,roleId,b.promise);
-              case 'completePromise':case 'cancelPromise':return sched.markPromiseStatus(s,roleId,S.text(b.id,100),action==='completePromise'?'done':'cancelled');
-              case 'saveUserEvent':if(!S.obj(b.event))S.fail('事项格式无效');return sched.saveUserEvent(s,roleId,b.event);
-              case 'completeUserEvent':return sched.markUserEventStatus(s,roleId,S.text(b.id,100),'done');
-              case 'removeUserEvent':return sched.removeUserEvent(s,roleId,S.text(b.id,100));
-              case 'saveEvent':if(!S.obj(b.event))S.fail('事件格式无效');return sched.saveEvent(s,roleId,b.event);
-              case 'completeEvent':case 'cancelEvent':{
-                const event=s.engine.data.schedule.events?.[roleId]?.find(x=>x.id===S.text(b.id,100));
-                if(!event)S.fail('事件不存在',404,'NOT_FOUND');
-                return sched.saveEvent(s,roleId,{...event,status:action==='completeEvent'?'done':'cancelled'});
-              }
-            }
-          },{messages:false});
-          return json(res,200,stateResponse(req,result.state,{result:result.value,view:sched.view(result.state,roleId)}));
-        }
-        rate('ai:'+clientAddress,40);S.chatAllowed(S.role(read(),roleId));
-        const background=['generate','generateProfile','refreshWeather'].includes(action);
-        if(!background&&inFlight-backgroundInFlight+runtime.active>=8)S.fail('模型服务正忙，请稍后再试',429,'PROVIDER_BUSY');
-        inFlight++;if(background)backgroundInFlight++;
-        try{
-          const opts={mutate,getState:read,roleId,onUsage:runtime.onUsage,scope:dataDir};
-          let value;
-          if(background){
-            const request=action==='generate'?{force:true,extra:S.text(b.extra||'',2000),outfitId:S.text(b.outfitId||'',100)}:{};
-            value=await runtime.runBackground(child=>{
-              const current=read(),options={...opts,...request,...child};
-              if(action==='generate')return sched.generateForRole(current,options);
-              if(action==='generateProfile')return sched.generateProfile(current,options);
-              return sched.refreshWeather(current,options);
-            },{key:'manual-schedule:'+JSON.stringify([roleId,action,request]),roleId,requireRole:true});
-          }
-          if(action==='describeOutfit')value=await require('./lib/engine/schedule-wardrobe.cjs').identifyImage(read(),{...opts,dataUri:b.image,dataDir});
-          if(action==='identifyWardrobe')value=await require('./lib/engine/schedule-wardrobe.cjs').identifyImage(read(),{...opts,dataUri:b.image,dataDir,persistImage:false});
-          const current=read();
-          return json(res,200,stateResponse(req,current,{[['describeOutfit','identifyWardrobe'].includes(action)?'item':'result']:value,view:sched.view(current,roleId)}));
-        }finally{inFlight--;if(background)backgroundInFlight--;}
-      }
-      case '/api/engine/memory':{
-        const roleId=S.role(read(),S.text(b.roleId,100)).id;
-        const action=S.enumOf(b.action||'recall',['add','update','toggleLock','restore','delete','saveProfile','recall','consolidate']);
-        const MS=require('./lib/engine/memory-store.cjs'),Mem=require('./lib/engine/modules/memory.cjs');
-        if(action==='add'){
-          const content=S.text(b.content,2000).trim();if(!content)S.fail('记忆内容不能为空');
-          const result=mutate(s=>MS.upsertCard(dataDir,s,roleId,{content,memoryType:S.text(b.memoryType||'FACT',40),importance:MS.clampImportance(b.importance,0.7),locked:Boolean(b.locked),origin:'manual'}),{messages:false});
-          return json(res,200,stateResponse(req,result.state,{card:result.value}));
-        }
-        if(action==='update'){
-          const id=S.text(b.id,100),content=S.text(b.content,2000).trim();if(!content)S.fail('记忆内容不能为空');
-          const result=mutate(s=>{
-            const card=MS.getCard(dataDir,s,roleId,id);if(!card)S.fail('记忆不存在',404,'NOT_FOUND');
-            return MS.upsertCard(dataDir,s,roleId,{...card,content,summary:content,memoryType:b.memoryType??card.memoryType,updatedAt:Date.now()});
-          },{messages:false});
-          return json(res,200,stateResponse(req,result.state,{card:result.value}));
-        }
-        if(action==='restore'){
-          const id=S.text(b.id,100);
-          const result=mutate(s=>{const card=MS.setCardStatus(dataDir,s,roleId,id,{status:'active'});if(!card)S.fail('记忆不存在',404,'NOT_FOUND');return card;},{messages:false});
-          return json(res,200,stateResponse(req,result.state,{card:result.value}));
-        }
-        if(action==='toggleLock'){
-          const id=S.text(b.id,100);
-          const cur=MS.getCard(dataDir,read(),roleId,id);
-          const result=mutate(s=>MS.setCardStatus(dataDir,s,roleId,id,{locked:cur?!cur.locked:Boolean(b.locked)}),{messages:false});
-          return json(res,200,stateResponse(req,result.state,{card:result.value}));
-        }
-        if(action==='delete'){
-          const id=S.text(b.id,100);
-          const result=mutate(s=>b.archive?MS.setCardStatus(dataDir,s,roleId,id,{status:'archived'}):MS.deleteCard(dataDir,s,roleId,id),{messages:false});
-          return json(res,200,stateResponse(req,result.state,{deleted:result.value}));
-        }
-        if(action==='saveProfile'){
-          const result=mutate(s=>MS.saveProfile(dataDir,s,roleId,b.profile),{messages:false});
-          return json(res,200,stateResponse(req,result.state,{profile:result.value}));
-        }
-        if(action==='recall'){
-          const out=await Mem.recallForPrompt(read(),roleId,S.text(b.query||'',300),{dataDir,getState:read,onUsage:runtime.onUsage});
-          return json(res,200,{cards:out.cards,profile:out.profile});
-        }
-        if(action==='consolidate'){
-          const result=mutate(s=>Mem.consolidateAndDecay(s,roleId,{dataDir}),{messages:false});
-          return json(res,200,stateResponse(req,result.state,{archivedCount:result.value}));
-        }
-      }
-      case '/api/engine/memory/extract':{
-        rate('ai:'+clientAddress,40);
-        const roleId=S.text(b.roleId,100);S.chatAllowed(S.role(read(),roleId));
-        inFlight++;backgroundInFlight++;
-        try{
-          const added=await runtime.runBackground(child=>require('./lib/engine/modules/memory.cjs').extractForRole({getState:readMeta,initialState:readMemoryContext(roleId),getRoleMessage,roleId,dataDir,onUsage:runtime.onUsage,manual:true,...child}),{key:'manual-memory:'+roleId,roleId,requireRole:true});
-          return json(res,200,stateResponse(req,read,{added}));
-        }finally{inFlight--;backgroundInFlight--;}
-      }
-      case '/api/engine/timezone':{
-        const timezone=Time.validateTimezone(b.timezone),result=mutate(s=>{s.settings.timezone=timezone;Jobs.rescheduleTimezone(s);},{messages:false});
-        return json(res,200,stateResponse(req,result.state));
-      }
-      case '/api/engine/jobs/save':{
-        const roleId=S.text(b.roleId,100),id=b.id===undefined?null:S.text(b.id,100);
-        const result=mutate(s=>{
-          S.chatAllowed(S.role(s,roleId));
-          const reminder={note:b.note,schedule:b.schedule};
-          return id===null?Jobs.add(s,roleId,{...reminder,userRequested:true}):Jobs.edit(s,roleId,id,reminder);
-        },{messages:false});
-        return json(res,200,stateResponse(req,result.state,{job:result.value}));
-      }
-      case '/api/engine/jobs/delete':{
-        const roleId=S.text(b.roleId,100),id=S.text(b.id,100),result=mutate(s=>Jobs.remove(s,roleId,id),{messages:false});runtime.cancelJob(id);
-        return json(res,200,stateResponse(req,read));
-      }
-      case '/api/engine/typing':{
-        const r=S.role(readMeta(),S.text(b.roleId,100));S.chatAllowed(r);
-        if(b.active===false)runtime.userStoppedTyping(r.id);else runtime.userTyping(r.id);
-        return json(res,200,{ok:true});
-      }
-      case '/api/engine/chat-cancel':{
-        const role=S.role(read(),S.text(b.roleId,100));
-        const cancelled=runtime.cancelSlowChat(role.id);
-        return json(res,200,stateResponse(req,read,{cancelled}));
-      }
-      case '/api/providers/test':rate('ai:'+clientAddress,40);
-      return json(res,200,await AI.test(read(),b.capability,{onUsage:runtime.onUsage}));
-      case '/api/providers/models':rate('ai:'+clientAddress,40);
-      return json(res,200,{
-        models:await AI.models(read(),b.capability)
-      });
-      case '/api/ledger/recognize':rate('ai:'+clientAddress,40);
-      return json(res,200,{
-        drafts:await AI.recognize(read(),S.image(b.image,false),{onUsage:runtime.onUsage,dataDir})
-      });
+      case '/api/engine/models':return engineRoutes.postEngineModels(req,res,b);
+      case '/api/engine/models/card':return engineRoutes.postEngineModelsCard(req,res,b);
+      case '/api/engine/models/assign':return engineRoutes.postEngineModelsAssign(req,res,b);
+      case '/api/engine/models/station':return engineRoutes.postEngineModelsStation(req,res,clientAddress,b);
+      case '/api/engine/models/source/delete':return engineRoutes.postEngineModelsSourceDelete(req,res,b);
+      case '/api/engine/models/list':return engineRoutes.postEngineModelsList(res,clientAddress,b);
+      case '/api/engine/models/metadata':return engineRoutes.postEngineModelsMetadata(res,b);
+      case '/api/engine/models/test':return engineRoutes.postEngineModelsTest(res,clientAddress,b);
+      case '/api/engine/modules':return engineRoutes.postEngineModules(req,res,b);
+      case '/api/engine/voices':return engineRoutes.postEngineVoices(res,clientAddress,b);
+      case '/api/engine/life':return engineRoutes.postEngineLife(res,clientAddress,b);
+      case '/api/engine/schedule':return engineRoutes.postEngineSchedule(req,res,clientAddress,b);
+      case '/api/engine/memory':return engineRoutes.postEngineMemory(req,res,b);
+      case '/api/engine/memory/extract':return engineRoutes.postEngineMemoryExtract(req,res,clientAddress,b);
+      case '/api/engine/timezone':return engineRoutes.postEngineTimezone(req,res,b);
+      case '/api/engine/jobs/save':return engineRoutes.postEngineJobsSave(req,res,b);
+      case '/api/engine/jobs/delete':return engineRoutes.postEngineJobsDelete(req,res,b);
+      case '/api/engine/typing':return engineRoutes.postEngineTyping(res,b);
+      case '/api/engine/chat-cancel':return engineRoutes.postEngineChatCancel(req,res,b);
+      case '/api/providers/test':return engineRoutes.postProvidersTest(res,clientAddress,b);
+      case '/api/providers/models':return engineRoutes.postProvidersModels(res,clientAddress,b);
+      case '/api/ledger/recognize':return engineRoutes.postLedgerRecognize(res,clientAddress,b);
       case '/api/voice/transcribe':return chatRoutes.postVoiceTranscribe(req,res,clientAddress,b);
       case '/api/voice/speak':return chatRoutes.postVoiceSpeak(req,res,clientAddress,b);
       case '/api/restore':return backupRoutes.postRestore(res,b);

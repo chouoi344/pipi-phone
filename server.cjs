@@ -850,11 +850,12 @@ function createApp(options={}){
     res.on('close',()=>{clearInterval(heartbeat);clients.delete(client);});
   }
   const routeContext={
-    VERSION,account,androidSessionScope,appearance,assertWritable,authorized,body,clients,dataDir,db,
-    getLastBackupAt,getMeta,installationId,json,limits,makeSession,passwordHash,proxy,pushDispatcher,
-    rate,read,readMeta,revokeOthers,safeEqual,session,setMeta,setupTokenRequired,stateResponse,
-    transaction,updates,waterdropPublicKey,
+    VERSION,account,androidFcm,androidSessionScope,androidUpdates,appearance,assertWritable,authorized,
+    body,clients,dataDir,db,getLastBackupAt,getMeta,installationId,json,limits,makeSession,passwordHash,
+    pipeline,proxy,pushDispatcher,rate,read,readMeta,revokeOthers,safeEqual,session,setMeta,
+    setupTokenRequired,stateResponse,transaction,updates,waterdropPublicKey,
     get closed(){return closed;},
+    get publicRelease(){return publicRelease;},
     get setupAllowed(){return setupAllowed;},
     set setupAllowed(value){setupAllowed=value;},
     get setupToken(){return setupToken;},
@@ -863,6 +864,7 @@ function createApp(options={}){
   };
   const accountRoutes=require('./lib/routes/account.cjs').create(routeContext);
   const updatesRoutes=require('./lib/routes/updates.cjs').create(routeContext);
+  const androidRoutes=require('./lib/routes/android.cjs').create(routeContext);
   async function route(req,res){
     security(req,res);
     const clientAddress=proxy.context(req).client;
@@ -875,40 +877,20 @@ function createApp(options={}){
     }
     const p=u.pathname;
     if(!p.startsWith('/api/'))return staticFile(req,res,p,u.searchParams);
-    if(req.method==='GET'&&p==='/api/android-shell-manifest')return json(res,200,{...publicRelease.android,clientProtocol:ClientSync.protocol});
+    if(req.method==='GET'&&p==='/api/android-shell-manifest')return androidRoutes.getAndroidShellManifest(res);
     if(req.method==='GET'&&p==='/api/status')return accountRoutes.getStatus(req,res);
     if(req.method==='POST'&&(p==='/api/setup'||p==='/api/login'))return accountRoutes.postSetup(req,res,clientAddress,p);
     const mutating=!['GET','HEAD'].includes(req.method),auth=authorized(req,mutating,res);
     if(req.method==='GET'&&p==='/api/account')return accountRoutes.getAccount(res,auth);
     if(mutating&&p!=='/api/logout')assertWritable();
-    if(req.method==='GET'&&p==='/api/android-updates/latest'){
-      rate('android-update-check:'+clientAddress,15);
-      const release=await androidUpdates.latest();authorized(req);
-      return json(res,200,release);
-    }
-    if(req.method==='GET'&&p.startsWith('/api/android-updates/apk/')){
-      rate('android-update-download:'+clientAddress,6);
-      const asset=await androidUpdates.open(p.slice('/api/android-updates/apk/'.length));
-      try{
-        authorized(req);
-        if(res.destroyed)return;
-        res.writeHead(200,{'Content-Type':'application/vnd.android.package-archive','Content-Length':asset.release.size,'Content-Disposition':'attachment; filename="'+asset.release.name+'"'});
-        try{await pipeline(asset.stream,res);}
-        catch(error){if(error.code==='ERR_STREAM_PREMATURE_CLOSE'&&(res.destroyed||closed))return;throw error;}
-      }finally{asset.stream.destroy();}
-      return;
-    }
+    if(req.method==='GET'&&p==='/api/android-updates/latest')return androidRoutes.getAndroidUpdatesLatest(req,res,clientAddress);
+    if(req.method==='GET'&&p.startsWith('/api/android-updates/apk/'))return androidRoutes.getAndroidUpdatesApk(req,res,clientAddress,p);
     if(req.method==='GET'&&p==='/api/updates/status')return updatesRoutes.getUpdatesStatus(res);
     if(req.method==='GET'&&p==='/api/updates/check')return updatesRoutes.getUpdatesCheck(res,clientAddress,u);
     if(req.method==='POST'&&p==='/api/updates/install')return updatesRoutes.postUpdatesInstall(req,res,clientAddress);
     if(mutating&&p!=='/api/logout'&&await updateMaintenance())S.fail('小手机正在更新，请稍后再试',503,'UPDATE_IN_PROGRESS');
     if(mutating&&p!=='/api/logout'&&storageOperation==='restore')S.fail('资料正在恢复，请稍后重试',409,'BUSY');
-    if(req.method==='POST'&&['/api/android/fcm/register','/api/android/fcm/unregister'].includes(p)){
-      rate('android-fcm:'+auth.hash,60,60000);
-      const input=await body(req,8192),currentAuth=authorized(req,true);assertWritable();
-      const origin=new URL(req.headers.origin||`${proxy.context(req).secure?'https':'http'}://${req.headers.host}`).origin;
-      return json(res,200,p.endsWith('/register')?androidFcm.register(currentAuth,input,origin):androidFcm.unregister(currentAuth,input));
-    }
+    if(req.method==='POST'&&['/api/android/fcm/register','/api/android/fcm/unregister'].includes(p))return androidRoutes.postAndroidFcmRegister(req,res,p,auth);
     if(req.method==='GET'&&p==='/api/appearance')return accountRoutes.getAppearance(res);
     if(req.method==='POST'&&p==='/api/appearance/waterdrop')return accountRoutes.postAppearanceWaterdrop(req,res);
     if(req.method==='GET'&&p==='/api/backup/download'){
@@ -970,12 +952,8 @@ function createApp(options={}){
     if(req.method==='GET'&&p==='/api/storage'){
       return json(res,200,storageView());
     }
-    if(req.method==='GET'&&p==='/api/android/notifications'){
-      return json(res,200,require('./lib/android-notifications.cjs').read(db,u.searchParams.get('cursor'),Date.now(),{preview:u.searchParams.get('preview')==='1'}));
-    }
-    if(req.method==='GET'&&p==='/api/android/fcm'){
-      return json(res,200,{...androidFcm.status(auth),appSessionScope:androidSessionScope(auth.hash),csrfToken:auth.csrf});
-    }
+    if(req.method==='GET'&&p==='/api/android/notifications')return androidRoutes.getAndroidNotifications(res,u);
+    if(req.method==='GET'&&p==='/api/android/fcm')return androidRoutes.getAndroidFcm(res,auth);
     if(req.method==='GET'&&p==='/api/state'){
       // Background refresh sends the revision it already has; an unchanged revision skips re-sending the whole state.
       const since=u.searchParams.get('since');

@@ -853,7 +853,7 @@ function createApp(options={}){
     VERSION,account,androidSessionScope,appearance,assertWritable,authorized,body,clients,dataDir,db,
     getLastBackupAt,getMeta,installationId,json,limits,makeSession,passwordHash,proxy,pushDispatcher,
     rate,read,readMeta,revokeOthers,safeEqual,session,setMeta,setupTokenRequired,stateResponse,
-    transaction,waterdropPublicKey,
+    transaction,updates,waterdropPublicKey,
     get closed(){return closed;},
     get setupAllowed(){return setupAllowed;},
     set setupAllowed(value){setupAllowed=value;},
@@ -862,6 +862,7 @@ function createApp(options={}){
     get sourceUrl(){return sourceUrl;},
   };
   const accountRoutes=require('./lib/routes/account.cjs').create(routeContext);
+  const updatesRoutes=require('./lib/routes/updates.cjs').create(routeContext);
   async function route(req,res){
     security(req,res);
     const clientAddress=proxy.context(req).client;
@@ -897,16 +898,9 @@ function createApp(options={}){
       }finally{asset.stream.destroy();}
       return;
     }
-    if(req.method==='GET'&&p==='/api/updates/status')return json(res,200,await updates.status());
-    if(req.method==='GET'&&p==='/api/updates/check'){
-      rate('update-check:'+clientAddress,15);
-      return json(res,200,await updates.check({force:u.searchParams.get('refresh')==='1'}));
-    }
-    if(req.method==='POST'&&p==='/api/updates/install'){
-      rate('update-install:'+clientAddress,6);
-      const input=await body(req,4096);authorized(req,true);assertWritable();
-      return json(res,202,await updates.request(input));
-    }
+    if(req.method==='GET'&&p==='/api/updates/status')return updatesRoutes.getUpdatesStatus(res);
+    if(req.method==='GET'&&p==='/api/updates/check')return updatesRoutes.getUpdatesCheck(res,clientAddress,u);
+    if(req.method==='POST'&&p==='/api/updates/install')return updatesRoutes.postUpdatesInstall(req,res,clientAddress);
     if(mutating&&p!=='/api/logout'&&await updateMaintenance())S.fail('小手机正在更新，请稍后再试',503,'UPDATE_IN_PROGRESS');
     if(mutating&&p!=='/api/logout'&&storageOperation==='restore')S.fail('资料正在恢复，请稍后重试',409,'BUSY');
     if(req.method==='POST'&&['/api/android/fcm/register','/api/android/fcm/unregister'].includes(p)){

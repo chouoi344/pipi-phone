@@ -32,7 +32,7 @@
   const label = id => person(id).remark || person(id).name || '未命名';
   const avatar = (id, size) => P().avatar(person(id), size || 40);
   const dateText = raw => { const date = new Date(raw); return Number.isNaN(date.getTime()) ? '' : date.toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }); };
-  const empty = (emoji, title, sub) => `<div class="feature-empty"><strong>${esc(title)}</strong>${sub ? `<p>${esc(sub)}</p>` : ''}</div>`;
+  const empty = (emoji, title, sub) => `<div class="feature-empty ui-empty"><strong>${esc(title)}</strong>${sub ? `<p>${esc(sub)}</p>` : ''}</div>`;
   const field = (name, title, input) => `<label class="feature-field"><span>${esc(title)}</span>${input}</label>`;
   const requestId = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const safeImage = value => (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[a-z\d+/=\r\n]+$/i.test(String(value || '').trim()) || /^\/api\/media\/[a-f\d]{32,64}\.(png|jpg|jpeg|webp|gif)$/i.test(String(value || '').trim())) ? String(value).trim() : '';

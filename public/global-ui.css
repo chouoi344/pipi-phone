@@ -175,3 +175,6 @@ html[data-skin="waterdrop"] #overlay .page-editor[data-navigation="cancel"] {lef
 
 #view .new-friend-row {min-height:72px;} #view .new-friend-row .cell-title {font-size:17px;} #view .new-friend-row .cell-desc {margin-top:3px;font-size:13.5px;color:var(--ui-secondary);} #view .new-friend-create {margin-top:8px;} #view .new-friends-search .search-input-wrap {height:36px;min-height:36px;font-size:16px;}
 html[data-skin="waterdrop"] #view .content.new-friends {flex:0 1 auto;margin:0 14px;border-radius:22px;background:var(--ui-group);}
+
+#view .ui-empty::before,#view .empty-state::before,#view[data-route="contact-tags"] .empty::before,#view[data-route="status-history"] .empty::before {content:'';display:block;width:50px;height:40px;margin:0 auto 16px;border:2px solid #c8ccd3;border-radius:8px; background:linear-gradient(#c8ccd3,#c8ccd3) 50% 38% / 24px 2px no-repeat,linear-gradient(#c8ccd3,#c8ccd3) 40% 60% / 14px 2px no-repeat;}
+#view .ui-empty strong {font-weight:400;font-size:16px;} #view[data-route="blacklist"] .cell {min-height:72px;}

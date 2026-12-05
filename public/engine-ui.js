@@ -447,7 +447,7 @@
         </nav>`:''}
         <div class="life-memory-list">
           ${cards.length?cards.map(card=>renderLifeMemoryCard(roleId,card,dateFormat)).join(''):
-            `<div class="life-memory-empty">${query?'没有找到相关记忆':response.status==='archived'?'暂无已归档的记忆':'还没有共同记忆'}</div>`}
+            `<div class="life-memory-empty ui-empty">${query?'没有找到相关记忆':response.status==='archived'?'暂无已归档的记忆':'还没有共同记忆'}</div>`}
         </div>
       </section>`;
     }

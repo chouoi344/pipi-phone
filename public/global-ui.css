@@ -162,3 +162,6 @@ html[data-skin="waterdrop"] #view .role-hero .avatar {border:1px solid white;bor
 #view .life-content .pt-group-title {font-size:13px;color:var(--ui-secondary);font-weight:400;} #view .lb-image-avatar {align-self:center;margin:auto;} #view .lb-image-avatar .lb-image-picture {width:72px;height:72px;}
 #view .lb-image-cover .lb-image-picture {width:56px;height:40px;} #view .lb-outreach-modes {display:grid;grid-template-columns:1fr;}
 html[data-skin="waterdrop"] #view .life-content .category-tab.active {background:#fff;color:var(--ui-link);}
+
+#view .contact-more-info .info-line p {font-size:17px;color:var(--ink);} #view .contact-more-info .info-line .classic-empty-value {color:var(--ui-secondary);}
+html[data-skin="waterdrop"] #view .page-note,html[data-skin="waterdrop"] #view .section-title {padding-left:28px;color:var(--wd-muted);}

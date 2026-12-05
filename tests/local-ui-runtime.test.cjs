@@ -5,7 +5,7 @@ const appSource=require('node:fs').readFileSync(path.join(__dirname,'../public/a
 function product(name){const start=new RegExp('^  (?:async )?function '+name+'\\(','m').exec(appSource);assert.ok(start,name);const end=/\n  (?:async )?function /.exec(appSource.slice(start.index+start[0].length));return appSource.slice(start.index,start.index+start[0].length+end.index)+'\n';}
 test('offline JSON writes, uploads and sending keep the draft without a network write',async()=>{
   let network=0,saved=0,checks=0;
-  const scope=vm.createContext({authEpoch:1,hintOfflineWrite:()=>checks++,sessionWritable:()=>false,route:{name:'chat',arg:'alice'},
+  const scope=vm.createContext({authEpoch:1,toast:message=>assert.equal(message,'消息未发送，联网后请再点发送。'),hintOfflineWrite:()=>checks++,sessionWritable:()=>false,route:{name:'chat',arg:'alice'},
     composeText:'离线新草稿',window:{PipiNetwork:{request:()=>network++}},persistChatDrafts:()=>saved++});
   vm.runInContext(['api','apiRaw','sendMessage'].map(product).join('\n')+'globalThis.ui={api,apiRaw,sendMessage};',scope);
   await assert.rejects(scope.ui.api('/api/chat',{text:'离线新草稿'}),{code:'OFFLINE_READ_ONLY'});

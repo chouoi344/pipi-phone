@@ -2136,7 +2136,7 @@
     view.querySelector('[data-pending-id="'+requestId+'"]')?.remove();
   }
   async function sendMessage(keepEmoji=false,explicit=false) {
-    if(!sessionWritable()){persistChatDrafts();hintOfflineWrite();return;}
+    if(!sessionWritable()||globalThis.navigator?.onLine===false){persistChatDrafts();hintOfflineWrite();toast('消息未发送，联网后请再点发送。');return;}
     if(composeComposing){
       if(!explicit)return;
       const editor=view.querySelector('#compose-text');if(!editor)return;

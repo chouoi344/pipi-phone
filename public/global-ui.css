@@ -190,3 +190,5 @@ html[data-skin="waterdrop"] #view .moment-album-tabs {background:var(--ui-group)
 
 #view .services-wallet button {display:flex;flex-direction:column;align-items:center;} #view .services-wallet small {position:static;text-align:center;} #view .wallet-index-group {margin:0 var(--ui-side) var(--ui-spacing);border-radius:var(--ui-radius);background:var(--ui-group);}
 #view .wallet-index-row>.icon {width:22px;height:22px;} html[data-skin="waterdrop"] #view .services-wallet {background:linear-gradient(125deg,#c6ceea,#decfe7);color:var(--wd-ink);border-radius:22px;} html[data-skin="waterdrop"] #view .services-group {background:var(--ui-group);border-radius:22px;}
+
+#view .ledger-summary {position:relative;margin:12px 14px;border-radius:22px;padding:20px;} #view .ledger-summary .month-picker {float:right;} #view .ledger-total {clear:both;font-size:38px;} #view .ledger-quick-actions button {border-radius:99px;background:var(--ui-group);} #view .ledger-quick-actions button:first-child {background:var(--ui-primary);color:#fff;} #view .ledger-quick-actions .icon {margin-right:6px;} #view .ledger-filter button {border-radius:99px;}

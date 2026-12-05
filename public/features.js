@@ -1353,6 +1353,7 @@
     on('[data-coming]', 'click', e => unavailable(e.currentTarget.dataset.coming));
   }
   window.PipiFeatures = {
+    visibleMoment,
     render(name, arg) {
       clearTimeout(ui.albumStatusTimer); ui.albumStatusTimer = null;
       if (name !== 'favorites') { ui.favoriteSelection = null; ui.favoriteSelectionFinished = false; }

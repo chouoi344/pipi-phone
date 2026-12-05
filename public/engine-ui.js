@@ -419,7 +419,7 @@
     const years=new Set(response.months.filter(item=>!['unknown','recent'].includes(item.month)).map(item=>item.month.slice(0,4)));
     return `<div class="life-memory-months" aria-label="查看月份">${displayed.map(item=>
       `<button type="button" data-lm-month="${esc(item.month)}" aria-pressed="${response.month===item.month}">
-        <span>${esc(item.label||memoryMonthLabel(item.month,years.size>1))}</span><small>${memoryNumber.format(item.count)} 条</small>
+        <span>${esc(item.label||memoryMonthLabel(item.month,years.size>1))}</span><small> · ${memoryNumber.format(item.count)}</small>
       </button>`).join('')}</div>`;
   }
 
@@ -453,7 +453,7 @@
     }
     return `<section class="engine-content life-library-panel life-memory-panel">
       <div class="life-memory-toolbar">
-        <div class="life-memory-heading"><h3>共同记忆</h3><button type="button" class="life-memory-add" data-engine-action="lm-add-memory">添加记忆</button></div>
+        <div class="life-memory-heading"><h3>共同记忆</h3><button type="button" class="life-memory-add" data-engine-action="lm-add-memory">+ 添加记忆</button></div>
         <form id="lm-search-form" class="lm-toolbar"><input type="search" id="lm-search-input" maxlength="200" value="${esc(view.query)}" placeholder="搜索记忆" aria-label="搜索记忆" enterkeyhint="search"><button type="submit">搜索</button></form>
         <div class="life-memory-tools"><div class="lm-filters" aria-label="记忆状态">${filters}</div><button type="button" data-lm-manage>管理</button></div>
       </div>

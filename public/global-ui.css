@@ -203,3 +203,6 @@ html[data-skin="waterdrop"] #view .farm-board {background:var(--ui-group);border
 
 #view .status-picker {padding-left:12px;padding-right:12px;} #view .status-grid {display:flex;flex-wrap:wrap;justify-content:center;grid-gap:0;max-width:360px;margin:auto;} #view .status-tile {width:calc(25% - 8px);max-width:78px;height:78px;min-height:78px;margin:4px;padding:4px;}
 html[data-skin="waterdrop"] #view .status-picker-surface {background:var(--wd-canvas);color:var(--wd-ink);} html[data-skin="waterdrop"] #view .status-tile {background:var(--ui-group);color:var(--ui-primary);} html[data-skin="waterdrop"] #view .status-group h3 {color:var(--wd-ink);}
+
+html[data-skin="waterdrop"] body #view .status-editor-surface {background:var(--wd-canvas);color:var(--wd-ink);}
+#view .status-editor-header {padding-top:max(16px,env(safe-area-inset-top));} #view .status-selected {border-radius:99px;padding:0 14px;background:rgba(255,255,255,.22);} #view .status-editor {padding-left:16px;padding-right:16px;} #view .status-length {align-self:flex-end;} html[data-skin="waterdrop"] #view .status-editor-surface {background:linear-gradient(135deg,#7984a6,#9a85a9);} html[data-skin="waterdrop"] #view .status-save {background:var(--ui-primary);border-radius:99px;}

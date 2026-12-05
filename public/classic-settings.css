@@ -639,3 +639,5 @@ body .usage-content .usage-period,
 body .usage-content .usage-filters > button,
 body .usage-content [data-usage-action="info"]{min-width:44px;min-height:44px}
 body .usage-content .usage-eyebrow > button{display:inline-grid;place-items:center}
+
+html[data-skin="classic"] #view .settings-content [data-action="logout"]{color:var(--danger)}

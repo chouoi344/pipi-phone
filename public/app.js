@@ -227,7 +227,10 @@
     } else toastEl.style.removeProperty('--toast-lift');
     if (changedPosition) void toastEl.offsetWidth;
     toastEl.classList.add('visible');
-    toastTimer = setTimeout(() => toastEl.classList.remove('visible'), subtle ? 1800 : 3200);
+    const dismiss = () => { clearTimeout(toastTimer); toastEl.classList.remove('visible'); };
+    toastEl.onclick = dismiss;
+    const duration = Array.from(String(text).trim()).length > 30 ? 3000 : subtle ? 1200 : 2000;
+    toastTimer = setTimeout(dismiss, duration);
   }
   function showShellUpdateHint(){
     clearTimeout(shellUpdateTimer);

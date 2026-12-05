@@ -334,7 +334,7 @@ input[type="checkbox"].switch.weui-switch::before{display:none}
 .sheet-action:last-child{margin-top:7px;border:0}
 .sheet-action .icon{width:20px;height:20px}
 .toast{position:absolute;z-index:80;left:50%;top:44%;transform:translate(-50%,-50%);background:#000c;color:#fff;border-radius:9px;padding:14px 20px;font-size:13px;line-height:1.7;text-align:center;max-width:85%;width:max-content;pointer-events:none;opacity:0;transition:opacity .15s;white-space:pre-wrap;overflow-wrap:anywhere}
-.toast.visible{opacity:1}
+.toast.visible{opacity:1;pointer-events:auto}
 .lightbox{position:absolute;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,var(--lb-alpha,1));pointer-events:auto;display:flex;align-items:center;justify-content:center}
 .lightbox img{width:100%;height:100%;object-fit:contain}
 .lightbox button{position:absolute;top:20px;right:17px;color:#fff;background:#3338;border-radius:50%;padding:8px}

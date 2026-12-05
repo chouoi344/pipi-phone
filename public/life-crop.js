@@ -303,9 +303,10 @@
         outCtx.imageSmoothingQuality = 'high';
         outCtx.drawImage(img, centerX - w / 2, centerY - h / 2, w, h, 0, 0, outW, outH);
         const alpha = blob.type === 'image/png' || blob.type === 'image/webp';
+        const quality = key === 'chatBackground' ? 0.8 : 0.92;
         const encoded = app.encodeCanvas
-          ? await app.encodeCanvas(out, { quality: 0.92, preferWebp: true, alpha })
-          : await new Promise(res => out.toBlob(res, 'image/jpeg', 0.92));
+          ? await app.encodeCanvas(out, { quality, preferWebp: true, alpha })
+          : await new Promise(res => out.toBlob(res, 'image/jpeg', quality));
         if (!encoded) throw new Error('裁切图片保存失败，请重试');
         return app.readBlobData(encoded);
       }

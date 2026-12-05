@@ -172,3 +172,6 @@ html[data-skin="waterdrop"] #view .page-note,html[data-skin="waterdrop"] #view .
 #overlay .page-editor[aria-label="添加新的朋友"] .form-field,#overlay .page-editor[aria-label="设置备注和标签"] .form-field {display:flex;align-items:center;min-height:56px;justify-content:space-between;flex-wrap:wrap;}
 #overlay .page-editor .form-field textarea {width:100%;} #overlay .rp-pat-preview {font-size:13px;color:var(--ui-secondary);}
 html[data-skin="waterdrop"] #overlay .page-editor[data-navigation="cancel"] {left:8px;right:8px;bottom:8px;max-height:calc(100% - 16px);border-radius:26px;overflow:hidden;}
+
+#view .new-friend-row {min-height:72px;} #view .new-friend-row .cell-title {font-size:17px;} #view .new-friend-row .cell-desc {margin-top:3px;font-size:13.5px;color:var(--ui-secondary);} #view .new-friend-create {margin-top:8px;} #view .new-friends-search .search-input-wrap {height:36px;min-height:36px;font-size:16px;}
+html[data-skin="waterdrop"] #view .content.new-friends {flex:0 1 auto;margin:0 14px;border-radius:22px;background:var(--ui-group);}

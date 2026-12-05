@@ -70,14 +70,14 @@ test('cover reading finishes before save becomes available and a failed read kee
   assert.equal(f.value.value,PNG+'Yg==');assert.equal(f.notices.at(-1),'朋友圈背景图：图片读取失败');assert.equal(f.submit.disabled,false);
 });
 test('new-friends list shows saved details and omits the inactive More affordance',()=>{
-  const scope=vm.createContext({});vm.runInContext(`const state={roles:[{id:'alice',name:'Alice',bio:'An actual signature'},{id:'bob',name:'Bob',remark:'Bobby',wechatId:'bob_id'}]},icons={search:'search',more:'<svg class="nav-more-mark"></svg>'};
+  const scope=vm.createContext({});vm.runInContext(`const state={roles:[{id:'alice',name:'Alice',bio:'An actual signature'},{id:'bob',name:'Bob',remark:'Bobby',wechatId:'bob_id'}]},icons={search:'search',addFriend:'<svg></svg>',more:'<svg class="nav-more-mark"></svg>'};
     function header(title,options){return '<header>'+title+(options.right||'')+'</header>';}function esc(v){return String(v??'');}function avatar(role,size){return '<img data-size="'+size+'" alt="'+role.name+'">';}function roleName(role){return role.remark||role.name;}
     ${productFunction('renderNewFriends')}globalThis.render=renderNewFriends;`,scope);
   const html=scope.render(),header=html.split('</header>')[0];
   assert.doesNotMatch(header,/new-friends-more|nav-more-mark/);assert.doesNotMatch(header,/<button|data-action|tabindex/);
   assert.match(html,/Alice/);assert.match(html,/An actual signature/);assert.match(html,/Bobby/);assert.match(html,/微信号：bob_id/);
-  assert.equal((html.match(/已添加/g)||[]).length,2);assert.equal((html.match(/data-size="40"/g)||[]).length,2);
-  assert.match(html,/data-action="add-role">创建新朋友/);assert.doesNotMatch(html,/请求|申请|昨天|今天|2026/);
+  assert.equal((html.match(/已添加/g)||[]).length,2);assert.equal((html.match(/data-size="44"/g)||[]).length,2);
+  assert.match(html,/data-action="add-role"><svg><\/svg> 创建新朋友/);assert.doesNotMatch(html,/请求|申请|昨天|今天|2026/);
 });
 test('settings offer a direct usage route and both duplicate moments management entries are absent',async()=>{
   const navigations=[],scope=vm.createContext({navigations,storageMaintenance:false,accountSecurity:false});linkAppDependencies(scope);vm.runInContext(`const state={settings:{}},routes=new Map(),route={},icons={chevron:''};const window={PipiUsage:{open:async()=>showView('engine-usage')}};

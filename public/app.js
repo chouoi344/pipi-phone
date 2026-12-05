@@ -1183,7 +1183,7 @@
     if (age===0) return clock;
     if (age===1) return '昨天 '+clock;
     if (age<7) return inChat ? weekday+' '+clock : weekday;
-    if (date.getFullYear()===today.getFullYear() && document.documentElement.dataset.skin!=='waterdrop') return inChat ? `${date.getMonth()+1}月${date.getDate()}日 ${clock}` : `${date.getMonth()+1}/${date.getDate()}`;
+    if (date.getFullYear()===today.getFullYear()) return inChat ? `${date.getMonth()+1}月${date.getDate()}日 ${clock}` : `${date.getMonth()+1}/${date.getDate()}`;
     return inChat ? `${date.getFullYear()}年${date.getMonth()+1}月${date.getDate()}日 ${clock}` : `${date.getFullYear()}/${date.getMonth()+1}/${date.getDate()}`;
   }
   function preview(message) {
@@ -1212,9 +1212,9 @@
   const chatFilterMatches=role=>chatFilter==='all'||chatFilter==='unread'&&role.unread>0||chatFilter==='pinned'&&role.pinned;
   function renderChatFilters(roles){
     return `<nav class="classic-chat-filters" aria-label="筛选聊天">${[
-      ['all','全部',roles.reduce((sum,role)=>sum+(!role.muted?Number(role.unread)||0:0),0),'条未读消息'],
+      ['all','全部',0,'条未读消息'],
       ['unread','未读',roles.filter(role=>role.unread>0).length,'个未读会话'],
-      ['pinned','置顶',roles.filter(role=>role.pinned&&role.unread>0).length,'个未读置顶会话']
+      ['pinned','置顶',roles.filter(role=>role.pinned).length,'个置顶会话']
     ].map(([key,label,count,unit])=>{const description=label+(count?'，'+(count>99?'99 以上':count)+unit:'');return `<button type="button" data-filter="${key}" aria-pressed="${key===chatFilter}" aria-label="${description}" title="${description}"><span class="filter-label">${label}<small class="filter-badge" aria-hidden="true"${count?'':' hidden'}>${count>99?'99+':count||''}</small></span></button>`;}).join('')}</nav>`;
   }
   function renderConversationGroup(pinned,rows){return `<section class="waterdrop-conversation-group" data-pinned="${pinned}" aria-label="${pinned?'置顶聊天':'其他聊天'}">${rows}</section>`;}
@@ -1271,7 +1271,7 @@
       const html=spacer(before)+rows+spacer(after);position+=(metrics?.groupExtra||0)/groups.filter(group=>group.length).length;
       return skin==='waterdrop'?`<section class="waterdrop-conversation-group" aria-label="${group[0].pinned?'置顶聊天':'其他聊天'}">${html}</section>`:html;
     }).join('');
-    const filters=[['all','全部',visible.reduce((sum,role)=>sum+(!role.muted?Number(role.unread)||0:0),0)],['unread','未读',visible.filter(role=>role.unread>0).length],['pinned','置顶',visible.filter(role=>role.pinned&&role.unread>0).length]];
+    const filters=[['all','全部',0],['unread','未读',visible.filter(role=>role.unread>0).length],['pinned','置顶',visible.filter(role=>role.pinned).length]];
     const bar=`<nav class="classic-chat-filters" aria-label="筛选聊天">${filters.map(([key,label,count])=>`<button type="button" data-filter="${key}" aria-pressed="${key===filter}" aria-label="${label}"><span class="filter-label">${label}<small class="filter-badge" aria-hidden="true"${count?'':' hidden'}>${count>99?'99+':count||''}</small></span></button>`).join('')}</nav>`;
     const previewTitle=conversationTitle(filters[0][2]);
     const chrome=metrics?.chrome?metrics.chrome.replace(/(<h2[^>]*>)[^<]*(<\/h2>)/,'$1'+previewTitle+'$2').replace(/<nav class="classic-chat-filters"[\s\S]*?<\/nav>/,bar):header(previewTitle,{right:iconButton('plus','new-menu','添加')})+`<div class="search-bar"><button class="search-input-wrap search-entry" data-action="global-search" aria-label="搜索联系人与消息">${icons.search}<span>搜索</span></button></div>`+bar;

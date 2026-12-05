@@ -56,3 +56,10 @@ html[data-skin="waterdrop"] #view[data-route="chat"] { --waterdrop-glass:rgba(25
 html[data-skin="waterdrop"] #view[data-route="chat"].has-custom-wallpaper[data-wallpaper-tone="light"] { --waterdrop-glass:rgba(255,255,255,.34); }
 html[data-skin="waterdrop"] #view[data-route="chat"].has-custom-wallpaper[data-wallpaper-tone="busy"] { --waterdrop-glass:rgba(255,255,255,.62); --waterdrop-glass-self:linear-gradient(135deg,rgba(225,232,250,.68),rgba(240,225,245,.68)); --chat-float:rgba(255,255,255,.55); --wd-muted:#4c525c; }
 html[data-skin="waterdrop"] #view[data-route="chat"].has-custom-wallpaper[data-wallpaper-tone="dark"] { --waterdrop-glass:rgba(36,40,58,.42); --waterdrop-glass-self:linear-gradient(135deg,rgba(90,104,150,.5),rgba(120,96,140,.48)); --chat-float:rgba(30,34,50,.42); --chat-ink:#f2f3f7; --icon-primary:#f2f3f7; }
+
+#view .classic-chat-filters .filter-label .filter-badge { color:#858894; background:none; box-shadow:none; font-size:12px; padding:0 2px; }
+#view[data-route="chats"] .search-input-wrap,#view[data-route="contacts"] .search-input-wrap { height:36px; min-height:36px; border-radius:8px; }
+html[data-skin="waterdrop"] #view .classic-chat-filters { margin:4px 14px 12px; padding:3px; background:rgba(255,255,255,.28); border-radius:99px; }
+html[data-skin="waterdrop"] #view .classic-chat-filters button { border-radius:99px; }
+html[data-skin="waterdrop"] #view .classic-chat-filters [aria-pressed="true"] { background:rgba(255,255,255,.72); color:var(--ui-link); }
+html[data-skin="waterdrop"] #view .classic-chat-filters button::after { display:none; }

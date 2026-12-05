@@ -787,3 +787,7 @@ html[data-skin="classic"] .moments-cover{height:0;padding-top:83.333333%}
 .moment-publish-tiles>button{min-height:88px}
 #view.has-own-album>.feature-content,#view[data-route="moment-album"]>.feature-content{background:var(--bg-surface)}
 
+
+#view .favorites-tabs button[aria-pressed="true"] {background:#e3f6ea;color:var(--ui-primary);}
+html[data-skin="waterdrop"] #view .favorites-tabs button[aria-pressed="true"] {background:white;color:var(--ui-link);}
+#view .favorites-search #favorite-search {text-align:center;}

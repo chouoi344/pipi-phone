@@ -1145,6 +1145,7 @@
     if (age===0) return clock;
     if (age===1) return '昨天 '+clock;
     if (age<7) return inChat ? weekday+' '+clock : weekday;
+    if (date.getFullYear()===today.getFullYear() && document.documentElement.dataset.skin!=='waterdrop') return inChat ? `${date.getMonth()+1}月${date.getDate()}日 ${clock}` : `${date.getMonth()+1}/${date.getDate()}`;
     return inChat ? `${date.getFullYear()}年${date.getMonth()+1}月${date.getDate()}日 ${clock}` : `${date.getFullYear()}/${date.getMonth()+1}/${date.getDate()}`;
   }
   function preview(message) {

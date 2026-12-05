@@ -267,3 +267,6 @@ html[data-skin="classic"] .waterdrop-dock-slider{display:none}
 .chat-background-preview{height:min(293.333px,76.667vw)}
 
 .conversation.is-muted .conversation-preview{padding-right:24px}
+
+html[data-skin="classic"] .conversation-time,
+html[data-skin="classic"] .unread-badge{font-variant-numeric:tabular-nums}

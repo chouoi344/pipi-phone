@@ -63,3 +63,12 @@ html[data-skin="waterdrop"] #view .classic-chat-filters { margin:4px 14px 12px; 
 html[data-skin="waterdrop"] #view .classic-chat-filters button { border-radius:99px; }
 html[data-skin="waterdrop"] #view .classic-chat-filters [aria-pressed="true"] { background:rgba(255,255,255,.72); color:var(--ui-link); }
 html[data-skin="waterdrop"] #view .classic-chat-filters button::after { display:none; }
+
+html[data-skin="waterdrop"] body #view .contacts .contacts-index {background:transparent;min-height:32px;padding-left:28px;}
+html[data-skin="waterdrop"] body #view .contacts .contact-tool {opacity:.83;filter:saturate(.5);border-radius:12px;}
+html[data-skin="classic"] body #view .contacts .cell {height:56px;min-height:56px;}
+#view .contacts .cell { min-height:56px; } #view .contacts .contact-tool { width:40px;height:40px; }
+#view .contacts-index { min-height:32px;font-size:14px; }
+html[data-skin="waterdrop"] #view .contacts-index { background:transparent;padding:6px 28px; }
+html[data-skin="waterdrop"] #view .contact-index-rail button { color:var(--ui-link); }
+html[data-skin="waterdrop"] #view .contact-tool { border-radius:12px; filter:saturate(.55); }

@@ -1,0 +1,22 @@
+/* Form labels share the same row on the login page and editing sheets. */
+#auth-form .form-field, #overlay .page-editor .form-field { flex-direction:row; }
+#overlay .page-editor .modal-header { padding:0 16px; }
+#overlay .page-editor .modal-header .modal-submit { background:var(--ui-primary); color:#fff; padding:6px 14px; }
+#view .topbar .title-centered {font-weight:400;}
+/* Shared page and sheet geometry. Route-specific rules preserve native screens. */
+:root { --ui-primary:var(--green); --ui-link:#576b95; --ui-secondary:#888; --ui-group:#fff; --ui-side:0px; --ui-radius:0px; --ui-spacing:8px; --ui-type:17px; }
+html[data-skin="waterdrop"] { --ui-primary:#565c9c; --ui-link:#565c9c; --ui-secondary:#7d838e; --ui-group:rgba(255,255,255,.30); --ui-side:14px; --ui-radius:22px; --ui-spacing:12px; --ui-type:16px; }
+#view .ui-group { margin:0 var(--ui-side) var(--ui-spacing); background:var(--ui-group); border-radius:var(--ui-radius); overflow:hidden; }
+#view .ui-row { min-height:56px; font-size:var(--ui-type); }
+#view .ui-value { color:var(--ui-secondary); font-weight:400; }
+#view .ui-group-title { margin:12px calc(16px + var(--ui-side)) 6px; color:var(--ui-secondary); font-size:13px; font-weight:400; }
+#view .topbar h2 { font-weight:400; }
+#overlay .overlay-mask,.notice-shade { position:fixed; top:0; right:0; bottom:0; left:0; }
+#overlay .modal-header { padding-left:16px; padding-right:16px; }
+#overlay .modal-header .modal-submit { padding:6px 14px; background:var(--ui-primary); color:white; border-radius:7px; }
+html[data-skin="waterdrop"] #overlay .modal-header .modal-submit { border-radius:99px; }
+#overlay textarea,#view textarea { resize:none; }
+#view .ui-empty { text-align:center; padding:clamp(48px,12vh,112px) 20px 28px; color:var(--ui-secondary); }
+#view .ui-empty>.icon { width:56px; height:56px; opacity:.4; }
+#view .ui-empty h3 { font-size:16px; font-weight:400; }
+#view .ui-empty p { font-size:13.5px; }

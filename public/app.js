@@ -213,7 +213,7 @@
   function avatar(entity = {}, size = 48, eager = false) {
     eager = eager || entity===state?.profile&&['me','profile'].includes(route.name);
     const name = String(entity.name || entity.remark || '我'), key = avatarKey(entity.avatar);
-    return `<span class="avatar ${key?'':'avatar-empty'}" style="--avatar-size:${Math.max(20,Math.min(100,Number(size)||48))}px">${key ? `<img data-avatar-key="${key}"${eager?` src="${esc(imageThumbnail(entity.avatar,Number(size)>64?320:128))}" fetchpriority="high"`:''} alt="${esc(name)}的头像" width="${size}" height="${size}" loading="${eager?'eager':'lazy'}" decoding="async">` : assetIcon('people-filled')}</span>`;
+    return `<span class="avatar ${key?'':'avatar-empty'}" style="--avatar-size:${Math.max(20,Math.min(100,Number(size)||48))}px">${key ? `<img data-avatar-key="${key}"${eager||!entity.avatar.startsWith('data:')?` src="${esc(imageThumbnail(entity.avatar,Number(size)>64?320:128))}"`:''}${eager?' fetchpriority="high"':''} alt="${esc(name)}的头像" width="${size}" height="${size}" loading="${eager?'eager':'lazy'}" decoding="async">` : assetIcon('people-filled')}</span>`;
   }
   function toast(text, subtle = false) {
     clearTimeout(toastTimer);
@@ -1610,17 +1610,23 @@
     list._vp.top=list.scrollTop;
   }
   function resizeComposeInput(input){
-    if(!input)return;const anchor=captureChatLayout(),scroll=input.scrollTop;
-    input.style.height='40px';
-    const height=Math.min(112,input.scrollHeight);
-    input.style.height=height+'px';input.scrollTop=scroll;
-    input.parentElement.classList.toggle('compose-multiline',height>44);
-    const selection=getSelection();
-    if(document.activeElement===input&&selection?.rangeCount&&selection.isCollapsed&&input.contains(selection.anchorNode)){
-      const caret=selection.getRangeAt(0).getBoundingClientRect(),box=input.getBoundingClientRect();
-      if(caret.height){if(caret.bottom>box.bottom-8)input.scrollTop+=caret.bottom-box.bottom+8;else if(caret.top<box.top+8)input.scrollTop-=box.top+8-caret.top;}
-    }
-    restoreChatLayout(anchor);
+    if(!input||input.pipiResizePending)return;
+    input.pipiResizePending=true;
+    requestAnimationFrame(()=>{
+      input.pipiResizePending=false;
+      if(!input.isConnected)return;
+      const anchor=captureChatLayout(),scroll=input.scrollTop;
+      input.style.height='40px';
+      const height=Math.min(112,input.scrollHeight);
+      input.style.height=height+'px';input.scrollTop=scroll;
+      input.parentElement.classList.toggle('compose-multiline',height>44);
+      const selection=getSelection();
+      if(document.activeElement===input&&selection?.rangeCount&&selection.isCollapsed&&input.contains(selection.anchorNode)){
+        const caret=selection.getRangeAt(0).getBoundingClientRect(),box=input.getBoundingClientRect();
+        if(caret.height){if(caret.bottom>box.bottom-8)input.scrollTop+=caret.bottom-box.bottom+8;else if(caret.top<box.top+8)input.scrollTop-=box.top+8-caret.top;}
+      }
+      restoreChatLayout(anchor);
+    });
   }
   let stopComposerDeleteHold=()=>{};
   function canSendComposerDraft(){return panel!=='voice'&&!recordingSession&&Boolean(composeText.trim()||composeImage);}

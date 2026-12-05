@@ -31,7 +31,7 @@ test('personal profile avatar starts eagerly while list avatars keep the short k
  vm.runInContext(appFunction('avatar','app'),f);
  assert.ok(f.avatar(profile,64).includes('src="'+original+'"'));assert.ok(f.avatar(profile,64).includes('loading="eager"'));
  f.route.name='profile';assert.ok(f.avatar(profile,60).includes('src="'+original+'"'));
- f.route.name='contacts';const markup=f.avatar(profile,40);assert.ok(!markup.includes('src='));assert.ok(markup.includes('data-avatar-key="1"'));assert.ok(markup.includes('loading="lazy"'));
+ f.route.name='contacts';const markup=f.avatar(profile,40);assert.ok(markup.includes('src="'+original+'"'));assert.ok(markup.includes('data-avatar-key="1"'));assert.ok(markup.includes('loading="lazy"'));
 });
 test('idle warmup is thumbnail-only, limited to two conversations and four URLs for the page',async()=>{
  const f=fixture(),scheduled=[],requested=[];Object.assign(f,{previewWarmups:new Map(),previewWarmupTimer:0,navigator:{connection:{effectiveType:'4g'}},route:{name:'chats'},document:{hidden:false},window:{},state:{messages:[]},setTimeout:fn=>{scheduled.push(fn);return scheduled.length;},Image:class{constructor(){this.naturalWidth=320;this.naturalHeight=200;}set src(value){requested.push(value);}decode(){return Promise.resolve();}}});

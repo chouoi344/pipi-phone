@@ -303,7 +303,7 @@
     view.querySelector(':scope > .topbar h2')?.classList.toggle('is-typing',typing);
     if(status){
       status.hidden=!slow&&(!progress?.phase||progress.phase==='writing');
-      const text=status.querySelector('[data-chat-progress-text]');if(text)text.textContent=slow?'网络较慢，正在重试…':chatProgressLabel(progress);
+      const text=status.querySelector('[data-chat-progress-text]');if(text)text.textContent=slow?'对方回复较慢，正在重试…':chatProgressLabel(progress);
       const cancel=status.querySelector('[data-chat-cancel]');if(cancel)cancel.hidden=!slow;
     }
     window.WaterdropChat?.updateTyping(view);
@@ -729,7 +729,7 @@
     const otherUnread=route.name==='chat'?visibleUnreadCount(route.arg):0;
     const chatProgress=route.name==='chat'&&!chatSelection;
     const progress=activeChatProgress?.roleId===route.arg?activeChatProgress:null,slow=slowReplyRole===route.arg;
-    const heading=chatProgress?`<span data-chat-title>${esc(title)}</span><span class="chat-retry-status" ${slow||progress?.phase?'':'hidden'}><span data-chat-progress-text>${esc(slow?'网络较慢，正在重试…':chatProgressLabel(progress))}</span><button type="button" data-chat-cancel ${slow?'':'hidden'}>取消</button></span>`:esc(title);
+    const heading=chatProgress?`<span data-chat-title>${esc(title)}</span><span class="chat-retry-status" ${slow||progress?.phase?'':'hidden'}><span data-chat-progress-text>${esc(slow?'对方回复较慢，正在重试…':chatProgressLabel(progress))}</span><button type="button" data-chat-cancel ${slow?'':'hidden'}>取消</button></span>`:esc(title);
     const barClass=route.name==='moments'?'moments-topbar':route.name==='chat'&&chatSelection?'chat-selection-head':'';
     return `<header class="topbar ${barClass}"><div class="header-leading">${route.name==='chat'&&chatSelection?'<button class="nav-text" data-action="back" aria-label="取消多选">取消</button>':back ? `<button class="back-btn" data-action="back" aria-label="返回">${icons.back}${otherUnread?`<span class="chat-back-count">${otherUnread>99?'99+':otherUnread}</span>`:`<span>${back === true ? '' : esc(back)}</span>`}</button>` : ''}</div><h2 class="${centered?'title-centered':''}">${heading}</h2><div class="header-actions">${right}</div></header>`;
   }

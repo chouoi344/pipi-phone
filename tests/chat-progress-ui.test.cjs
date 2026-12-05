@@ -21,9 +21,9 @@ test('媒体语音阶段不冒充输入中，投递保留原typing，失败/取�
   f.setTyping(false);f.ui.updateTyping('alice',false,{phase:null});assert.equal(f.title.textContent,'保留好友名字');assert.equal(f.status.hidden,true);assert.equal(f.timers.size,0);
 });
 test('旧slow重试文案与取消权限保留，无slow的业务进度不添加取消按钮',()=>{
-  const f=fixture();f.ui.updateTyping('alice',true,{phase:'model',startedAt:90000});assert.equal(f.text.textContent,'网络较慢，正在重试…');assert.equal(f.cancel.hidden,false);
+  const f=fixture();f.ui.updateTyping('alice',true,{phase:'model',startedAt:90000});assert.equal(f.text.textContent,'对方回复较慢，正在重试…');assert.equal(f.cancel.hidden,false);
   f.ui.updateTyping('alice',false,{phase:'model',startedAt:90000});assert.equal(f.cancel.hidden,true);
-  f.ui.updateTyping('alice',true,{typing:false,slow:true});assert.equal(f.text.textContent,'网络较慢，正在重试…');assert.equal(f.cancel.hidden,false);
+  f.ui.updateTyping('alice',true,{typing:false,slow:true});assert.equal(f.text.textContent,'对方回复较慢，正在重试…');assert.equal(f.cancel.hidden,false);
 });
 test('排队耗时来自enqueuedAt；离开聊天停止本地计时，不新发网络请求',()=>{
   const f=fixture();f.ui.updateTyping('alice',false,{phase:'queued',enqueuedAt:95000,startedAt:null});assert.equal(f.text.textContent,'正在等待回复 · 5秒');

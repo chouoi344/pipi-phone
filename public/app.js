@@ -453,20 +453,31 @@
       }
     }
   }
-  async function act(type,payload={}){
+  async function act(type,payload={},paint=refresh){
     const key=type+':'+(payload.id||payload.roleId||''),running=optimisticEdits.get(key);
     if(running)return running.request;
     const edit=sessionWritable()?optimisticEdit(type,payload):null;
     const request=api('/api/action',{type,payload});
-    if(edit){optimisticEdits.set(key,{...edit,request});refresh();}
+    if(edit){optimisticEdits.set(key,{...edit,request});paint();}
     try{
       const result=await request;
       if(result.state)setState(result.state);
       if(type==='sticker.add'){const images=payload.images||[payload.image];window.PipiStickers?.analyze(state.stickers.filter(s=>images.includes(s.image))).catch(error=>toast(error.message));}
       return result;
     }finally{
-      if(edit&&optimisticEdits.get(key)?.request===request){optimisticEdits.delete(key);if(state)refresh();}
+      if(edit&&optimisticEdits.get(key)?.request===request){optimisticEdits.delete(key);if(state)paint();}
     }
+  }
+  async function setRoleSwitch(button,role,type,payload,checked){
+    const paint=()=>{
+      const current=roleById(role.id);
+      if(!current||!button.isConnected)return;
+      const on=Boolean(checked(current));
+      button.setAttribute('aria-checked',String(on));
+      button.querySelector('.native-switch').classList.toggle('on',on);
+    };
+    button.disabled=true;
+    try{await act(type,payload,paint);}finally{paint();button.disabled=false;}
   }
   function beginOverlayBack(delta=-1){
     overlayBackPending=true;overlayBackTargetDepth=Math.max(0,(history.state?.overlayDepth||0)+(history.state?.childDialog?1:0)+delta);
@@ -1062,6 +1073,22 @@
     if(route.name==='about'&&globalThis.__pipiUpdatesEnabled)window.PipiUpdates?.bindAbout(view);
   }
   function paintMainView(html) {
+    if(['chat-info','contact-settings','contact-permissions'].includes(route.name)){
+      const withoutSwitches=html.replace(/aria-checked="(?:true|false)"/g,'aria-checked').replace(/class="native-switch (?:on)?"/g,'class="native-switch"');
+      if(view.switchPageMarkup===withoutSwitches){
+        const friend=roleById(route.arg);
+        for(const button of view.querySelectorAll('[role="switch"][data-action]')){
+          const action=button.dataset.action;
+          const on=Boolean(action.startsWith('permission-')?friend.permissions?.[action.slice(11)]:{
+            'toggle-block':friend.permissions?.blocked,'toggle-pin':friend.pinned,'toggle-star':friend.starred,'toggle-mute':friend.muted
+          }[action]);
+          button.setAttribute('aria-checked',String(on));
+          button.querySelector('.native-switch').classList.toggle('on',on);
+        }
+        return;
+      }
+      view.switchPageMarkup=withoutSwitches;
+    }else delete view.switchPageMarkup;
     const tabs=view.querySelector(':scope > .bottom-tabs');
     view.innerHTML=html;
     const nextTabs=view.querySelector(':scope > .bottom-tabs');
@@ -1851,7 +1878,7 @@
       const epoch=authEpoch,result=await window.PipiStateSync.ensureMetadata();if(epoch!==authEpoch)return;setState(result.state);
     }
     const r=roleById(route.arg);
-    if(action.startsWith('permission-')&&r){const key=action.slice('permission-'.length);await act('role.save',{id:r.id,permissions:{[key]:!r.permissions?.[key]}});refresh();return;}
+    if(action.startsWith('permission-')&&r){const key=action.slice('permission-'.length);await setRoleSwitch(trigger,r,'role.save',{id:r.id,permissions:{[key]:!r.permissions?.[key]}},role=>role.permissions?.[key]);return;}
     if(action==='engine-usage'){await window.PipiUsage.open();return;}
     if(action==='engine-home'||action==='engine-functions'){window.PipiEngine.openSettings(action);return;}
     if(action==='role-stickers'||action==='role-reminders'){if(r){if(action==='role-reminders')window.PipiEngine?.invalidateJobs(r.id);showView(action,r.id);}return;}
@@ -1884,7 +1911,7 @@
       case 'android-keepalive': showView('android-keepalive');break;
       case 'back': goBack(); break;
       case 'search': searchOpen=!searchOpen; searchTerm=''; refresh(); view.querySelector('#list-search')?.focus(); break;
-      case 'global-search':globalSearchTerm='';showView('global-search');view.querySelector('#list-search').focus();break;
+      case 'global-search':globalSearchTerm='';showView('global-search');break;
       case 'cancel-global-search':globalSearchTerm='';goBack();break;
       case 'clear-list-search': if(route.name==='global-search')globalSearchTerm='';else searchTerm='';refresh();view.querySelector('#list-search')?.focus();break;
       case 'clear-chat-search': chatSearch='';refresh();view.querySelector('#chat-search')?.focus();break;
@@ -1900,13 +1927,13 @@
       case 'contact-more': if(r)showView('contact-more',r.id);break;
       case 'contact-permissions':if(r)showView('contact-permissions',r.id);break;
       case 'blacklist':showView('blacklist');break;
-      case 'toggle-block':if(r){if(r.permissions?.blocked){await act('role.save',{id:r.id,permissions:{blocked:false}});refresh();}else confirmDialog('加入黑名单？','加入后停止与这位朋友收发消息及主动活动。',async()=>{await act('role.save',{id:r.id,permissions:{blocked:true}});refresh();},'加入黑名单');}break;
-      case 'toggle-pin': if(r){await act('conversation.pin',{roleId:r.id,pinned:!r.pinned});refresh();}break;
-      case 'toggle-mute': if(r){await act('conversation.mute',{roleId:r.id,muted:!r.muted});refresh();}break;
-      case 'toggle-star':if(r){await act('role.save',{id:r.id,starred:!r.starred});refresh();}break;
+      case 'toggle-block':if(r){if(r.permissions?.blocked){await setRoleSwitch(trigger,r,'role.save',{id:r.id,permissions:{blocked:false}},role=>role.permissions?.blocked);}else confirmDialog('加入黑名单？','加入后停止与这位朋友收发消息及主动活动。',async()=>{await setRoleSwitch(trigger,r,'role.save',{id:r.id,permissions:{blocked:true}},role=>role.permissions?.blocked);},'加入黑名单');}break;
+      case 'toggle-pin': if(r){await setRoleSwitch(trigger,r,'conversation.pin',{roleId:r.id,pinned:!r.pinned},role=>role.pinned);}break;
+      case 'toggle-mute': if(r){await setRoleSwitch(trigger,r,'conversation.mute',{roleId:r.id,muted:!r.muted},role=>role.muted);}break;
+      case 'toggle-star':if(r){await setRoleSwitch(trigger,r,'role.save',{id:r.id,starred:!r.starred},role=>role.starred);}break;
       case 'clear-conversation': if(r)confirmDialog('清空聊天记录？',`将删除与 ${roleName(r)} 的全部消息，保留联系人和共同记忆。未领取的红包和转账会自动退回，款项记录保留在零钱明细里。`,()=>act('conversation.clear',{roleId:r.id}),'清空');break;
       case 'delete-role': if(r)confirmDialog('删除这位联系人？','将删除聊天记录、共同记忆、TA 的朋友圈和点赞评论、农场记录及提醒。转账和红包记录保留在零钱明细里，未领取的款项会自动退回，收藏保留快照。',async isCurrent=>{await act('role.delete',{id:r.id});if(isCurrent()){closeModal(false);await afterOverlayBack();showView('contacts');}},'删除');break;
-      case 'chat-search': chatSearch='';chatSearchFilter='all';chatSearchDate='';showView('chat-search',r?.id);view.querySelector('#chat-search')?.focus();break;
+      case 'chat-search': chatSearch='';chatSearchFilter='all';chatSearchDate='';showView('chat-search',r?.id);break;
       case 'compose-moment': window.PipiFeatures?.openMomentCamera?.(); break;
       case 'add-role': editRole(); break;
       case 'edit-role': editRole(r?.id); break;

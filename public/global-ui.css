@@ -104,3 +104,11 @@ html[data-skin="waterdrop"] #view .composer-extras {background:rgba(236,234,246,
 html[data-skin="waterdrop"] #view .compose-panel .panel-icon,html[data-skin="waterdrop"] #view .emoji-toolbar {background:rgba(255,255,255,.54);color:var(--ui-link);border-radius:14px;}
 html[data-skin="waterdrop"] #view .panel-dots button {padding:0;min-width:0;min-height:0;height:5px;}
 html[data-skin="waterdrop"] #view .panel-dots .active {width:14px;border-radius:4px;background:var(--ui-link);}
+
+html[data-skin="waterdrop"] #view .chat-info .cell {min-height:56px;background:transparent;}
+html[data-skin="waterdrop"] #view .chat-info .cell+.cell::after {left:16px;right:16px;}
+html[data-skin="waterdrop"] #view .chat-info [data-action="clear-conversation"] .cell-title {color:#d94850;text-align:center;}
+html[data-skin="waterdrop"] #view .chat-info .cell-value {font-size:13.5px;}
+html[data-skin="waterdrop"] #view .chat-info [data-action="clear-conversation"] {color:#d94850;text-align:center;justify-content:center;}
+html[data-skin="waterdrop"] #view .chat-info [data-action="clear-conversation"]>.icon {display:none;}
+html[data-skin="waterdrop"] #view [aria-checked="true"] .switch {background:var(--ui-primary);}

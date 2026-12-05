@@ -47,7 +47,7 @@
       notice.close();
       shade.remove();
       notice.remove();
-      heading.focus({ preventScroll: true });
+      heading?.focus({ preventScroll: true });
     }
 
     function dismiss() {

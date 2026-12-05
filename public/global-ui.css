@@ -129,3 +129,12 @@ html[data-skin="waterdrop"] .wallpaper-phone {background:var(--waterdrop-sakura-
 #overlay .wallpaper-phone img {position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;}
 .wallpaper-phone i {position:relative;display:block;width:62%;height:13px;background:white;border-radius:5px;margin-bottom:9px;} .wallpaper-phone i+i {margin-left:auto;background:#95ec69;}
 #overlay .chat-background-editor .block-btn {width:100%;margin:0;text-align:left;border-radius:0;min-height:56px;}
+
+html[data-skin="waterdrop"] body #view[data-route="role"] .section.role-actions {background:none;box-shadow:none;border:0;display:flex;flex-direction:row;padding:0;-webkit-backdrop-filter:none;backdrop-filter:none;}
+html[data-skin="waterdrop"] body #view[data-route="role"] .role-actions button.cell {width:auto;min-width:0;border-radius:99px;background:var(--ui-group);}
+html[data-skin="waterdrop"] body #view[data-route="role"] .role-actions button.cell:first-child {background:var(--ui-primary);color:#fff;}
+#view .role-actions .icon {margin-right:6px;} #view[data-route="role"] .cell>.icon:last-child {color:#b2b2b2;}
+html[data-skin="waterdrop"] #view .role-actions {display:flex; background:transparent;padding:6px;}
+html[data-skin="waterdrop"] #view .role-actions .cell {flex:1;border-radius:99px;color:var(--ui-link);background:var(--ui-group);}
+html[data-skin="waterdrop"] #view .role-actions .cell:first-child {margin-right:8px;background:var(--ui-primary);color:white;}
+html[data-skin="waterdrop"] #view .role-hero .avatar {border:1px solid white;border-radius:50%;}

@@ -246,3 +246,12 @@ html[data-skin="waterdrop"] #overlay .bubble-menu button.danger{color:#ff7c7c}
 html[data-skin="waterdrop"] .message-selection-toolbar{border-top:1px solid rgba(255,255,255,.94);background:rgba(255,255,255,.88);-webkit-backdrop-filter:var(--glass-fixed-filter);backdrop-filter:var(--glass-fixed-filter);box-shadow:0 -6px 20px rgba(15,25,40,.08)}
 html[data-skin="waterdrop"] .message-selection-toolbar button{border-radius:999px;padding:6px 14px}
 html[data-skin="waterdrop"] .message-selection-toolbar button:active:not(:disabled){background:rgba(216,232,252,.52)}
+
+/* Keep the same payment tint for each transaction state and glass level. */
+html[data-skin="waterdrop"][data-glass] #view[data-route="chat"] .chat-messages .payment-card.message-transfer:not(.payment-redpacket) {
+  background:linear-gradient(125deg,rgba(250,237,211,.82),rgba(226,208,186,.7))!important;
+}
+html[data-skin="waterdrop"][data-glass] #view[data-route="chat"] .chat-messages .payment-card.message-transfer.payment-redpacket {
+  background:linear-gradient(125deg,rgba(249,229,237,.86),rgba(231,200,212,.76))!important;
+}
+html[data-skin="waterdrop"] #view[data-route="chat"] .chat-messages .payment-card::before {display:none;}

@@ -165,3 +165,10 @@ html[data-skin="waterdrop"] #view .life-content .category-tab.active {background
 
 #view .contact-more-info .info-line p {font-size:17px;color:var(--ink);} #view .contact-more-info .info-line .classic-empty-value {color:var(--ui-secondary);}
 html[data-skin="waterdrop"] #view .page-note,html[data-skin="waterdrop"] #view .section-title {padding-left:28px;color:var(--wd-muted);}
+
+#overlay .modal-sheet.page-editor .modal-body label.form-field {display:flex;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;}
+#overlay .modal-sheet.page-editor .modal-body label.form-field input:not([type="checkbox"]):not([type="radio"]) {flex:1;min-width:0;width:auto;text-align:right;background:transparent;border:0;box-shadow:none;}
+#overlay .modal-sheet.page-editor .modal-body label.form-field textarea {flex-basis:100%;}
+#overlay .page-editor[aria-label="添加新的朋友"] .form-field,#overlay .page-editor[aria-label="设置备注和标签"] .form-field {display:flex;align-items:center;min-height:56px;justify-content:space-between;flex-wrap:wrap;}
+#overlay .page-editor .form-field textarea {width:100%;} #overlay .rp-pat-preview {font-size:13px;color:var(--ui-secondary);}
+html[data-skin="waterdrop"] #overlay .page-editor[data-navigation="cancel"] {left:8px;right:8px;bottom:8px;max-height:calc(100% - 16px);border-radius:26px;overflow:hidden;}

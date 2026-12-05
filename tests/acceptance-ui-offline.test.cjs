@@ -65,5 +65,5 @@ test('settings and role manager no longer expose removed search or proactive con
 });
 
 test('friend pat field previews actual wording and saves with normal profile details',async()=>{
-  const f=forms();f.ui.editRole('alice');const controls=f.ui.controls,pat=controls['[name=patText]'];assert.equal(pat.maxLength,100);controls['[name=name]'].value='小甲';controls['[name=remark]'].value='阿甲';pat.value='肩膀';pat.oninput();assert.equal(controls['#role-pat-preview'].textContent,'我拍了拍“阿甲”的肩膀');await f.pages[0].submit({isConnected:true,values:{name:'小甲',patText:'肩膀'}});assert.equal(f.role.patText,'肩膀');assert.equal(f.role.prompt,'Existing story');
+  const f=forms();f.ui.editRole('alice');const controls=f.ui.controls,pat=controls['[name=patText]'];assert.equal(pat.maxLength,100);controls['[name=name]'].value='小甲';controls['[name=remark]'].value='阿甲';pat.value='肩膀';pat.oninput();assert.equal(controls['#role-pat-preview'].textContent,'预览：我拍了拍“阿甲”的肩膀');await f.pages[0].submit({isConnected:true,values:{name:'小甲',patText:'肩膀'}});assert.equal(f.role.patText,'肩膀');assert.equal(f.role.prompt,'Existing story');
 });

@@ -65,7 +65,7 @@ test('direct renderer keeps the chat identity, native composition, settings grou
   assert.match(appJs,/classic-inline-more/);
   assert.doesNotMatch(appJs,/window\.(?:ClassicChat|ClassicSettings|ClassicSocial|WaterdropShell)/);
   assert.doesNotMatch(indexHtml,/classic-(?:chat|settings|social)\.js|waterdrop-shell\.js|wechat-classic/);
-  for(const title of ['1. 基础资料','2. 发语音','3. 生活地点','4. 联系与互动'])assert.ok(life.includes(title));
+  for(const title of ['基础资料','发语音','生活地点','联系与互动'])assert.ok(life.includes(title));
   for(const name of ['function activate','function back','touchstart'])assert.ok(motionJs.includes(name));
   assert.doesNotMatch(motionJs,/cloneNode|capturePreview|MutationObserver/);
   assert.doesNotMatch(indexHtml,/ui-motion\.js/);

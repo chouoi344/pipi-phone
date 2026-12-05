@@ -87,3 +87,7 @@
 .sample-dialogs-box{margin-top:10px;padding:12px;border-radius:10px;background:#f7f8fa;border:.5px solid var(--line)}
 .sample-dialogs-box .sample-dialog-pair{display:grid;grid-gap:8px;padding:10px 0;border-bottom:.5px solid var(--line)}
 .sample-dialogs-box .sample-dialog-pair:last-child{border-bottom:0;padding-bottom:0}
+
+#view .lb-image-avatar .lb-image-picture {position:relative;}
+#view .lb-image-avatar .lb-avatar-camera {position:absolute;right:0;bottom:0;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--ui-primary);color:white;}
+#view .lb-avatar-camera svg {width:14px;height:14px;fill:none;}

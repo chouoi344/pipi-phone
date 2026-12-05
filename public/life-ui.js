@@ -450,7 +450,7 @@
       return `<button type="button" class="category-tab ${selected?'active':''}" aria-pressed="${selected}" aria-controls="life-panel-${key}" data-life-category="${key}">${mark}<span>${label}</span></button>`;
     };
     const categoryPair = start => '<div class="life-category-pair">'+categories.slice(start,start+2).map(categoryButton).join('')+'</div>';
-    const navigation = '<nav class="model-ui life-navigation pt-category-group" aria-label="好友配置分类"><h3 class="pt-group-title">好友配置</h3><div class="category-tabs"><div class="main-categories">'+
+    const navigation = '<nav class="model-ui life-navigation pt-category-group" aria-label="好友配置分类"><div class="category-tabs"><div class="main-categories">'+
       categoryPair(0)+categoryPair(2)+'</div><div class="aux-categories">'+
       categoryPair(4)+categoryPair(6)+'</div></div></nav>';
     const body = d ? categories.map(({key,render}) =>

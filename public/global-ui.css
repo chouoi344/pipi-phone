@@ -138,3 +138,27 @@ html[data-skin="waterdrop"] #view .role-actions {display:flex; background:transp
 html[data-skin="waterdrop"] #view .role-actions .cell {flex:1;border-radius:99px;color:var(--ui-link);background:var(--ui-group);}
 html[data-skin="waterdrop"] #view .role-actions .cell:first-child {margin-right:8px;background:var(--ui-primary);color:white;}
 html[data-skin="waterdrop"] #view .role-hero .avatar {border:1px solid white;border-radius:50%;}
+
+#view[data-route="role-config"] .life-content .lb-card-head {display:flex;flex-direction:column;align-items:stretch;background:transparent;height:auto;padding:12px 16px;}
+#view[data-route="role-config"] .lb-card-head .lb-image-avatar {position:relative;left:auto;bottom:auto;order:-2;display:flex;align-items:center;flex-direction:column;padding:0;}
+#view[data-route="role-config"] .lb-image-avatar .lb-image-picture {width:72px;height:72px;position:relative;}
+#view[data-route="role-config"] .lb-image-avatar .lb-image-action {position:static;margin:2px 0 0;}
+#view[data-route="role-config"] .lb-card-head .pt-identity {position:static;order:-1;text-align:center;}
+#view[data-route="role-config"] .lb-card-head .lb-image-cover {display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:center;height:56px;min-height:56px;background:none;border-radius:0;}
+#view[data-route="role-config"] .lb-image-cover .lb-image-action {position:static;background:none;color:inherit;}
+#view[data-route="role-config"] .lb-image-cover .lb-image-picture {position:static;width:54px;height:36px;background:#edf0f3;border-radius:5px;}
+#view[data-route="role-config"] .pt-field-grid .lb-field {display:flex;flex-direction:row;align-items:center;justify-content:space-between;min-height:56px;padding:8px 16px;background:none;border:0;border-radius:0;border-bottom:.5px solid var(--line);box-shadow:none;}
+#view[data-route="role-config"] .pt-field-grid .lb-field input {width:60%;background:none;text-align:right;border:0;}
+#view[data-route="role-config"] .lb-field .lb-label {font-size:16px;font-weight:400;margin:0;}
+#view[data-route="role-config"] .lb-outreach-modes {display:block;width:100%;border:0;background:none;}
+#view[data-route="role-config"] .lb-outreach-modes label {display:block;text-align:left;}
+#view[data-route="role-config"] .lb-outreach-modes input+span {padding:10px 16px;background:none;box-shadow:none;}
+#view[data-route="role-config"] .lb-outreach-modes input:checked+span::after {content:'✓';position:absolute;right:16px;top:12px;color:var(--ui-primary);}
+#view[data-route="role-config"] .category-tabs .main-categories,#view[data-route="role-config"] .category-tabs .aux-categories {display:grid;grid-template-columns:1fr 1fr;}
+#view[data-route="role-config"] .life-category-pair {display:grid;grid-template-columns:1fr 1fr;}
+#view .category-tabs .category-tab {border:0;border-radius:10px;background:#f1f2f3;} #view .category-tabs .category-tab.active,#view .category-tabs [aria-selected="true"] {background:#e3f6ea;color:var(--ui-primary);}
+#view .life-content .pt-field-grid {display:block;} #view .life-content .life-field {display:flex;align-items:center;justify-content:space-between;min-height:56px;padding:8px 16px;border-bottom:1px solid var(--line);}
+#view .life-field input:not([type="checkbox"]):not([type="radio"]),#view .life-field select {width:58%;border:0;text-align:right;background:transparent;}
+#view .life-content .pt-group-title {font-size:13px;color:var(--ui-secondary);font-weight:400;} #view .lb-image-avatar {align-self:center;margin:auto;} #view .lb-image-avatar .lb-image-picture {width:72px;height:72px;}
+#view .lb-image-cover .lb-image-picture {width:56px;height:40px;} #view .lb-outreach-modes {display:grid;grid-template-columns:1fr;}
+html[data-skin="waterdrop"] #view .life-content .category-tab.active {background:#fff;color:var(--ui-link);}

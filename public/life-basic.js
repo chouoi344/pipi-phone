@@ -14,7 +14,7 @@
     const src = value(ui, role, key);
     const safe = /^\/api\/media\/[a-f\d]{32,64}\.(png|jpg|jpeg|webp|gif)$/i.test(src) || /^data:image\/(png|jpeg|webp|gif);base64,/i.test(src);
     const fallback = key === 'avatar' ? '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="17" r="9"/><path d="M8 43c0-11 7-17 16-17s16 6 16 17"/></svg>' : '';
-    return `<div class="lb-image lb-image-${key}${safe?'':' is-empty'}"><span class="lb-image-picture">${safe ? `<img src="${esc(src)}" alt="${label}预览">` : fallback}</span><button type="button" class="lb-image-action" data-pick-image="${key}">${safe?'更换':'选择'}${label==='头像'?'头像':'背景图'}</button><input type="file" data-basic-image="${key}" accept="image/*" hidden></div>`;
+    return `<div class="lb-image lb-image-${key}${safe?'':' is-empty'}"><span class="lb-image-picture">${safe ? `<img src="${esc(src)}" alt="${label}预览">` : fallback}${key==='avatar'?'<span class="lb-avatar-camera" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3"/></svg></span>':''}</span><button type="button" class="lb-image-action" data-pick-image="${key}">${key==='avatar'?'选择头像':(safe?'更换':'选择')+'背景图'}</button><input type="file" data-basic-image="${key}" accept="image/*" hidden></div>`;
   }
 
   function field(ui, role, [key, label, placeholder], outreachState) {
@@ -82,10 +82,10 @@
     const examples=`<details class="sample-dialogs-box" data-life-detail="sample-dialogs" ${ui.open.has('sample-dialogs')?'open':''}><summary>说话示例（选填）</summary><p class="small-note">写 1～3 组你希望的聊天语气，每段最多 300 字。</p>${[0,1,2].map(index=>`<div class="sample-dialog-pair"><strong>第 ${index+1} 组</strong>${[['user','你说'],['assistant','TA 说']].map(([side,label])=>`<label class="life-field"><span>${label}</span><textarea rows="2" maxlength="300" data-sample-dialog="${index}" data-sample-side="${side}" aria-label="第 ${index+1} 组${label}">${esc(samples[index]?.[side]??'')}</textarea></label>`).join('')}</div>`).join('')}</details>`;
     const rendered=Object.fromEntries(fields.map(f=>[f[0],field(ui,role,f,outreachState)])),name=value(ui,role,'name'),wechatId=value(ui,role,'wechatId');
     return `<section data-life-scope="basic" class="lb-profile-card pt-profile"><div class="lb-card-fields">
-      <section class="pt-settings-group pt-basics"><h3 class="pt-group-title">1. 基础资料</h3><div class="lb-card-head">${image(ui,role,'cover','朋友圈背景图')}${image(ui,role,'avatar','头像')}<div class="pt-identity"><strong class="${name?'':'is-empty'}">${esc(name||'未填写名字')}</strong><span class="${wechatId?'':'is-empty'}">${esc(wechatId?'微信号：'+wechatId:'微信号未填写')}</span></div></div><div class="pt-field-grid">${rendered.name}${rendered.wechatId}</div>${rendered.imageMode}</section>
-      <section class="pt-settings-group pt-friend-voice"><h3 class="pt-group-title">2. 发语音</h3>${rendered.voiceId}</section>
-      <section class="pt-settings-group"><h3 class="pt-group-title">3. 生活地点</h3>${rendered.region}</section>
-      <section class="pt-settings-group"><h3 class="pt-group-title">4. 联系与互动</h3>${rendered.outreach}<div class="pt-habits">${rendered.bio}${rendered.patText}</div></section>
+      <section class="pt-settings-group pt-basics"><h3 class="pt-group-title">基础资料</h3><div class="lb-card-head">${image(ui,role,'cover','朋友圈背景图')}${image(ui,role,'avatar','头像')}<div class="pt-identity"><strong class="${name?'':'is-empty'}">${esc(name||'未填写名字')}</strong><span class="${wechatId?'':'is-empty'}">${esc(wechatId?'微信号：'+wechatId:'微信号未填写')}</span></div></div><div class="pt-field-grid">${rendered.name}${rendered.wechatId}</div>${rendered.imageMode}</section>
+      <section class="pt-settings-group pt-friend-voice"><h3 class="pt-group-title">发语音</h3>${rendered.voiceId}</section>
+      <section class="pt-settings-group"><h3 class="pt-group-title">生活地点</h3>${rendered.region}</section>
+      <section class="pt-settings-group"><h3 class="pt-group-title">联系与互动</h3>${rendered.outreach}<div class="pt-habits">${rendered.bio}${rendered.patText}</div></section>
       </div>${examples}</section>`;
   }
 

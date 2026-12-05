@@ -187,3 +187,6 @@ html[data-skin="waterdrop"] #view .moment-reactions,html[data-skin="waterdrop"] 
 
 #view .favorites-search {height:36px;min-height:36px;text-align:center;} #view .favorites-tabs button {height:32px;padding:0 14px;border:0;border-radius:99px;} #view .favorites-tabs .active {color:var(--ui-primary);background:#e5f5eb;}
 html[data-skin="waterdrop"] #view .moment-album-tabs {background:var(--ui-group);border-radius:99px;} html[data-skin="waterdrop"] #view .moment-media-grid {grid-gap:6px;} html[data-skin="waterdrop"] #view .moment-media-grid img {border-radius:12px;}
+
+#view .services-wallet button {display:flex;flex-direction:column;align-items:center;} #view .services-wallet small {position:static;text-align:center;} #view .wallet-index-group {margin:0 var(--ui-side) var(--ui-spacing);border-radius:var(--ui-radius);background:var(--ui-group);}
+#view .wallet-index-row>.icon {width:22px;height:22px;} html[data-skin="waterdrop"] #view .services-wallet {background:linear-gradient(125deg,#c6ceea,#decfe7);color:var(--wd-ink);border-radius:22px;} html[data-skin="waterdrop"] #view .services-group {background:var(--ui-group);border-radius:22px;}

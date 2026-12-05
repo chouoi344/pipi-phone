@@ -84,3 +84,5 @@
 html[data-skin="waterdrop"] .skin-option{border-radius:24px;border:1.5px solid rgba(255, 255, 255, 0.96);background:var(--wd-panel);box-shadow:var(--wd-card-shadow)}
 html[data-skin="waterdrop"] .skin-option.is-selected{border-color:var(--green);box-shadow:0 8px 24px rgba(30, 201, 107, 0.16)}
 html[data-skin="waterdrop"] .skin-sample{border-radius:18px}
+
+#view .skin-option.is-selected {border-color:var(--ui-primary);}

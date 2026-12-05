@@ -215,3 +215,5 @@ html[data-skin="waterdrop"] body #view .status-editor-surface {background:var(--
 #view .rp-search {height:36px;text-align:center;} #view .rp-empty button {width:150px;}
 
 #view .settings-content .cell-value {color:var(--ui-secondary);font-weight:400;} #view .settings-content [data-action="logout"] {justify-content:center;text-align:center;color:var(--danger,#dc464e);}
+
+#view[data-route="account-security"] .section,#view[data-route="account-security"] .pt-settings-group {margin:0 var(--ui-side) var(--ui-spacing);border-radius:var(--ui-radius);background:var(--ui-group);} #view[data-route="account-security"] .cell-value,#view[data-route="account-security"] .cell strong {color:var(--ui-secondary);font-weight:400;} #view[data-route="account-security"] .page-note {padding-left:16px;}

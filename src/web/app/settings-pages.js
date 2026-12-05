@@ -303,8 +303,8 @@
         <p>聊天、日常与共同记忆，都留在你的服务器。</p>
         <p>数据完全独立属于自己。</p>
       </div>
-      ${globalThis.__pipiUpdatesEnabled?(globalThis.PipiUpdates?.markup()||''):''}
-      <section class="section"><button type="button" class="cell plain-cell" data-action="connection-diagnostics"><span class="cell-body">连接诊断</span></button></section>
+      <section class="section about-updates">${globalThis.__pipiUpdatesEnabled?(globalThis.PipiUpdates?.markup()||''):''}
+      <button type="button" class="cell plain-cell" data-action="connection-diagnostics"><span class="cell-body">连接诊断</span>${icons.chevron}</button></section>
       <section class="section">
         <div class="about-copy">
           <h3>使用说明</h3>

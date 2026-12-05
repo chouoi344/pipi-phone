@@ -678,7 +678,7 @@
     const parent=captureModalParent();modalCloseCallback=parent?()=>restoreModalParent(parent):null;
     modalReturnFocus=document.activeElement;modalOpen=true;
     trackModalHistory(!!parent);
-    overlay.innerHTML=`<div class="overlay-mask" data-close></div><section class="alert-dialog" role="alertdialog" aria-modal="true" aria-labelledby="alert-title" aria-describedby="alert-description"><h3 id="alert-title">${esc(title)}</h3><p id="alert-description">${esc(description)}</p><div class="modal-error" role="alert"></div><div class="alert-actions"><button data-close>${esc(cancelLabel)}</button><button class="${destructive?'danger ':''}modal-submit" id="alert-confirm">${esc(label)}</button></div></section>`;syncOverlayState();
+    overlay.innerHTML=`<div class="overlay-mask" data-close></div><section class="alert-dialog" role="alertdialog" aria-modal="true" aria-labelledby="alert-title" aria-describedby="alert-description"><h3 id="alert-title">${esc(title.replace(/\?/g,'？'))}</h3><p id="alert-description">${esc(description)}</p><div class="modal-error" role="alert"></div><div class="alert-actions"><button data-close>${esc(cancelLabel)}</button><button class="${destructive?'danger ':''}modal-submit" id="alert-confirm">${esc(label)}</button></div></section>`;syncOverlayState();
     mountModalParent(parent);
     const button=overlay.querySelector(':scope > .alert-dialog #alert-confirm');
     const cancel=overlay.querySelector(':scope > .alert-dialog .alert-actions [data-close]');

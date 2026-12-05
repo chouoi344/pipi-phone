@@ -371,3 +371,5 @@ html[data-skin="waterdrop"] body #overlay .alert-dialog{animation:none}
 html[data-skin="waterdrop"] body #overlay .page-editor .modal-header > .modal-close,
 html[data-skin="waterdrop"] body #overlay .page-editor .modal-header > .modal-submit{transition:none}
 }
+
+html[data-skin="waterdrop"] body #overlay .alert-actions #alert-confirm {--danger:white;color:white;}

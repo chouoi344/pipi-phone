@@ -210,3 +210,6 @@ html[data-skin="waterdrop"] body #view .status-editor-surface {background:var(--
 #view .life-memory-months {display:flex;overflow-x:auto;}
 #view .life-memory-months [data-lm-month] {display:inline-flex;align-items:center;white-space:nowrap;min-height:32px;padding:0 12px;}
 #view .life-memory-heading,#view .life-memory-tools {display:flex;align-items:center;justify-content:space-between;} #view .life-memory-add {background:none;border:0;color:var(--ui-link);} #view #lm-search-form {display:flex;align-items:center;background:var(--ui-group);padding:4px;border-radius:12px;} #view #lm-search-input {flex:1;width:0;background:transparent;border:0;} #view #lm-search-form button {border:0;background:white;border-radius:8px;} #view .lm-filters {display:inline-flex;padding:3px;border-radius:99px;background:rgba(128,128,150,.12);} #view .lm-filters button,#view [data-lm-month] {border-radius:99px;}
+
+#overlay #rp-upload {padding:4px;background:transparent;border:0;color:var(--ui-link);font-size:14px;} #overlay .rp-editor-foot {display:flex;justify-content:space-between;} #view .rp-library .empty .primary-btn {width:150px;}
+#view .rp-search {height:36px;text-align:center;} #view .rp-empty button {width:150px;}

@@ -36,7 +36,7 @@ function fixture({reduced = false, skin = 'waterdrop'} = {}) {
     createElement: () => ({setAttribute() {}, remove() {this.parent.children.splice(this.parent.children.indexOf(this), 1);}})
   };
   const window = {PipiEngine: {isTyping: () => typing}, addEventListener: (name, handler) => events.set(name, handler)};
-  vm.runInNewContext(source, {window, document, matchMedia: () => motion, Date: {now: () => clock}});
+  vm.runInNewContext(source, {window, document, Image:class {set src(value){this.onerror();}}, matchMedia: () => motion, Date: {now: () => clock}});
   const engine = window.WaterdropChat;
   function render(messages, roleId = 'alice') {
     view.dataset.chatRole = roleId;

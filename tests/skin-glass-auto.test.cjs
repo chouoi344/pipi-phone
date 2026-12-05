@@ -10,7 +10,7 @@ function openBrowser(device={}, store=new Map()) {
     Event,navigator:{deviceMemory:8,hardwareConcurrency:8,userAgent:'Chrome/158.0',...device},
     localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},
     document:{documentElement:root,querySelectorAll:()=>[],addEventListener:(e,f)=>events[e]=f},
-    window:{dispatchEvent:e=>events[e.type]?.(e),addEventListener:(e,f)=>events[e]=f},
+    window:{navigator:{deviceMemory:8,hardwareConcurrency:8,...device},dispatchEvent:e=>events[e.type]?.(e),addEventListener:(e,f)=>events[e]=f},
     performance:{now:()=>now},requestAnimationFrame:f=>{raf=f;}
   };
   vm.runInNewContext(source,env);
@@ -24,25 +24,13 @@ function openBrowser(device={}, store=new Map()) {
   }};
 }
 
-test('waterdrop always defaults to full glass across all devices and clears legacy glass preferences',()=>{
- for(const stored of [null,'auto','balanced','lite','full']){
-  for(const device of [{deviceMemory:4},{hardwareConcurrency:4},{userAgent:'Android; wv) Chrome/83.0'},{userAgent:'Android Chrome/99.0 PipiPhoneAndroid/1.0'},{deviceMemory:undefined,hardwareConcurrency:undefined}]){
-   const store=new Map();
-   if(stored)store.set('pipi.appearance.glass',stored);
-   store.set('pipi.appearance.slowGlass','1');
-   const b=openBrowser(device,store);
-   assert.equal(b.root.dataset.glass,'full');
-   assert.equal(b.skins.glassChoice,'full');
-   assert.equal(b.store.has('pipi.appearance.glass'),false);
-   assert.equal(b.store.has('pipi.appearance.slowGlass'),false);
-  }
+test('auto resolves for the device and explicit glass choices persist across visits',()=>{
+ const store=new Map();const b=openBrowser({deviceMemory:4},store);
+ assert.equal(b.skins.glassChoice,'auto'); assert.equal(b.root.dataset.glass,'lite');
+ for(const choice of ['full','lite']){
+   b.skins.selectGlass(choice);assert.equal(b.root.dataset.glass,choice);
+   assert.equal(openBrowser({},store).skins.glassChoice,choice);
  }
-});
-test('waterdrop attaches no scroll downgrade sampler and classic stays unaffected',()=>{
- const b=openBrowser();
+ b.skins.selectGlass('auto');assert.equal(openBrowser({},store).root.dataset.glass,'full');
  assert.equal(b.events.scroll,undefined);
- assert.equal(b.root.dataset.glass,'full');
- assert.equal(b.skins.glassChoice,'full');
- assert.equal(b.store.has('pipi.appearance.slowGlass'),false);
- b.skins.select('classic');assert.equal(b.root.dataset.glass,'full');
 });

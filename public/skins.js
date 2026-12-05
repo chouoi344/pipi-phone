@@ -15,26 +15,23 @@
   let cachedVisual = null;
   let selectedId = '';
 
-  const glassChoices = [{ value: 'full', label: '完整' }];
-  const glassKey = 'pipi.appearance.glass', slowKey = 'pipi.appearance.slowGlass';
-  let glassChoice = 'full';
-
-  function restoreGlass() {
-    glassChoice = 'full';
-    root.dataset.glass = 'full';
-    try {
-      if (typeof localStorage.removeItem === 'function') {
-        localStorage.removeItem(glassKey);
-        localStorage.removeItem(slowKey);
-      }
-    } catch (error) {
-      if (error.name !== 'SecurityError') throw error;
-    }
+  const glassChoices = [{value:'auto', label:'自动'}, {value:'full', label:'完整'}, {value:'lite', label:'流畅'}];
+  const glassKey = 'pipi.appearance.glass';
+  let glassChoice;
+  function applyGlass(choice) {
+    glassChoice = glassChoices.some(option => option.value === choice) ? choice : 'auto';
+    const device = window.navigator || {};
+    const limited = device.deviceMemory <= 4 || device.hardwareConcurrency <= 4;
+    root.dataset.glass = glassChoice === 'auto' ? (limited ? 'lite' : 'full') : glassChoice;
   }
-
-  function selectGlass() {
-    glassChoice = 'full';
-    root.dataset.glass = 'full';
+  function restoreGlass() {
+    try { applyGlass(localStorage.getItem(glassKey)); }
+    catch (error) { if (error.name !== 'SecurityError') throw error; applyGlass('auto'); }
+  }
+  function selectGlass(choice) {
+    applyGlass(choice);
+    try { localStorage.setItem(glassKey, glassChoice); }
+    catch (error) { if (error.name !== 'SecurityError') throw error; }
   }
 
   function apply(id, cached = false) {
@@ -91,6 +88,7 @@
   restore();
   restoreGlass();
   window.addEventListener('storage', event => {
+    if (event.key === glassKey || event.key === null) restoreGlass();
     if (event.key === key || event.key === null) { selectedId = ''; restore(); }
   });
   window.PipiSkins = {

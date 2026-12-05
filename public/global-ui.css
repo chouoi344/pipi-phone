@@ -20,3 +20,39 @@ html[data-skin="waterdrop"] #overlay .modal-header .modal-submit { border-radius
 #view .ui-empty>.icon { width:56px; height:56px; opacity:.4; }
 #view .ui-empty h3 { font-size:16px; font-weight:400; }
 #view .ui-empty p { font-size:13.5px; }
+
+html[data-skin="waterdrop"] body #view:not([data-route="chat"]) .section,
+html[data-skin="waterdrop"] body #view .pt-settings-group,
+html[data-skin="waterdrop"] body #view .chat-members,
+html[data-skin="waterdrop"] body #view .waterdrop-contact-group,
+html[data-skin="waterdrop"] body #view .waterdrop-conversation-group {
+  margin:0 14px 12px; border-radius:22px; background:var(--ui-group); box-shadow:var(--wd-card-shadow);
+  -webkit-backdrop-filter:var(--ui-card-filter); backdrop-filter:var(--ui-card-filter);
+}
+html[data-skin="waterdrop"] body #view:not([data-route="chat"]) .section .cell,
+html[data-skin="waterdrop"] body #view .waterdrop-contact-group .cell,
+html[data-skin="waterdrop"] body #view .waterdrop-conversation-group .conversation { background:transparent; }
+html[data-skin="waterdrop"] body #view .page-content.pt-config-content,
+html[data-skin="waterdrop"] body #view .lb-profile-card,
+html[data-skin="waterdrop"] body #view .pt-category-group { background:transparent; }
+html[data-skin="waterdrop"] #view[data-route="chat"].has-custom-wallpaper[data-wallpaper-tone] .topbar h2,
+html[data-skin="waterdrop"] #view[data-route="chat"].has-custom-wallpaper[data-wallpaper-tone] .compose-row {background:var(--chat-float);color:var(--chat-ink);}
+html[data-skin="waterdrop"] #view[data-route="chat"].has-custom-wallpaper[data-wallpaper-tone="dark"] .chat-messages .message-date,
+html[data-skin="waterdrop"] #view[data-route="chat"].has-custom-wallpaper[data-wallpaper-tone="dark"] .chat-messages .system-message {background:rgba(30,34,50,.55);color:#f2f3f7;}
+html[data-skin="waterdrop"][data-glass="full"] #view.has-custom-wallpaper[data-wallpaper-tone="busy"] {--glass-scroll-filter:blur(18px) saturate(160%) brightness(1.04);--glass-fixed-filter:blur(22px) saturate(160%) brightness(1.04);}
+html[data-skin="waterdrop"][data-glass="full"] #view.has-custom-wallpaper[data-wallpaper-tone="light"] {--glass-scroll-filter:blur(10px) saturate(160%) brightness(1.04);}
+@media (prefers-reduced-transparency:reduce) {
+ html[data-skin="waterdrop"] .phone-shell *,html[data-skin="waterdrop"] .phone-shell *::before,html[data-skin="waterdrop"] .phone-shell *::after { -webkit-backdrop-filter:none!important; backdrop-filter:none!important; }
+}
+html[data-skin="waterdrop"] body { --wd-canvas:radial-gradient(at 5% 8%,#c8d5ee,transparent 55%),radial-gradient(at 88% 24%,#e2d3ea,transparent 53%),radial-gradient(at 16% 85%,#ecdde6,transparent 56%),radial-gradient(at 95% 98%,#d3e0ec,transparent 50%),#eef0f6; --wd-ink:#1d1f24; --wd-muted:#7d838e; --wd-line:rgba(30,30,60,.08); --accent:#565c9c; --accent-dark:#484e87; --wd-paper:rgba(255,255,255,.3); --wd-card-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -12px 18px -14px rgba(255,255,255,.7),0 6px 20px rgba(40,40,80,.07); --waterdrop-sakura-wallpaper:radial-gradient(at 12% 8%,#bccbea,transparent 58%),radial-gradient(at 91% 40%,#dccbe6,transparent 58%),radial-gradient(at 10% 96%,#ebd3df,transparent 55%),linear-gradient(#e3e8f4,#efe6f0); }
+html[data-skin="waterdrop"] { --glass-fixed-filter:blur(16px) saturate(160%) brightness(1.04); --glass-scroll-filter:blur(8px) saturate(160%) brightness(1.04); --ui-card-filter:blur(20px) saturate(160%) brightness(1.04); }
+html[data-skin="waterdrop"][data-glass="lite"] { --ui-card-filter:none; --glass-fixed-filter:none; --glass-scroll-filter:none; }
+@media (prefers-reduced-transparency:reduce) { html[data-skin="waterdrop"][data-glass],html[data-skin="waterdrop"] { --ui-card-filter:none; --glass-fixed-filter:none; --glass-scroll-filter:none; } }
+html[data-skin="waterdrop"] #view .section,html[data-skin="waterdrop"] #view .ui-group,html[data-skin="waterdrop"] #view .waterdrop-contact-group,html[data-skin="waterdrop"] #view .waterdrop-conversation-group { background:var(--ui-group); margin:0 14px 12px; border-radius:22px; border:1px solid rgba(255,255,255,.55); box-shadow:var(--wd-card-shadow); -webkit-backdrop-filter:var(--ui-card-filter); backdrop-filter:var(--ui-card-filter); }
+html[data-skin="waterdrop"] #view .bottom-tabs { left:14px; right:14px; bottom:calc(18px + var(--safe-bottom,0px)); height:62px; background:rgba(255,255,255,.26); }
+html[data-skin="waterdrop"] #view .search-input-wrap { background:var(--ui-group); -webkit-backdrop-filter:var(--ui-card-filter); backdrop-filter:var(--ui-card-filter); }
+
+html[data-skin="waterdrop"] #view[data-route="chat"] { --waterdrop-glass:rgba(255,255,255,.24); --waterdrop-glass-self:linear-gradient(135deg,rgba(175,192,232,.42),rgba(212,188,224,.42)); --chat-float:rgba(255,255,255,.26); --chat-ink:#1d1f24; }
+html[data-skin="waterdrop"] #view[data-route="chat"].has-custom-wallpaper[data-wallpaper-tone="light"] { --waterdrop-glass:rgba(255,255,255,.34); }
+html[data-skin="waterdrop"] #view[data-route="chat"].has-custom-wallpaper[data-wallpaper-tone="busy"] { --waterdrop-glass:rgba(255,255,255,.62); --waterdrop-glass-self:linear-gradient(135deg,rgba(225,232,250,.68),rgba(240,225,245,.68)); --chat-float:rgba(255,255,255,.55); --wd-muted:#4c525c; }
+html[data-skin="waterdrop"] #view[data-route="chat"].has-custom-wallpaper[data-wallpaper-tone="dark"] { --waterdrop-glass:rgba(36,40,58,.42); --waterdrop-glass-self:linear-gradient(135deg,rgba(90,104,150,.5),rgba(120,96,140,.48)); --chat-float:rgba(30,34,50,.42); --chat-ink:#f2f3f7; --icon-primary:#f2f3f7; }

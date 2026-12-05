@@ -44,15 +44,14 @@ async function run() {
     if(!old)await page.setViewportSize({width:1024,height:800});
     await page.evaluate(()=>{localStorage.setItem('pipi.appearance.glass','lite');localStorage.setItem('pipi.appearance.slowGlass','1');});
     await page.reload();await page.waitForFunction(()=>window.Pipi?.getState()&&!Pipi.isReadOnly());
-    assert.equal(await page.evaluate(()=>PipiSkins.glassChoice),'full');
-    assert.equal(await page.evaluate(()=>document.documentElement.dataset.glass),'full');
-    assert.equal(await page.evaluate(()=>localStorage.getItem('pipi.appearance.glass')),null);
-    assert.equal(await page.evaluate(()=>localStorage.getItem('pipi.appearance.slowGlass')),null);
+    assert.equal(await page.evaluate(()=>PipiSkins.glassChoice),'lite');
+    assert.equal(await page.evaluate(()=>document.documentElement.dataset.glass),'lite');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('pipi.appearance.glass')),'lite');
     const afterReload=await styles('waterdrop');
-    assert.match(afterReload.bubble,/blur/);assert.match(afterReload.header,/blur/);assert.ok(afterReload.samples.every(v=>v.includes('blur')));
+    assert.equal(afterReload.bubble,'none');
     await openSkins();
     assert.equal(await page.$('[data-action="glass-mode"]'),null);
-    console.log('PASS',engine,'classic unchanged, waterdrop defaults to top-tier full glass with no extra picker and clears legacy storage');
+    console.log('PASS',engine,'classic unchanged, full glass blurs chat bubbles and saved lite glass disables their blur');
   } finally {await browser.close();await app.close();}
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

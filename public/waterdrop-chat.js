@@ -10,6 +10,34 @@
   let connected = true;
   const enabled = view => document.documentElement.dataset.skin === 'waterdrop' && view.dataset.route === 'chat';
 
+  const wallpaperTones = new Map();
+  function adaptWallpaper(view, url) {
+    if (!url) { delete view.dataset.wallpaperTone; return; }
+    if (!wallpaperTones.has(url)) {
+      const sample = new Promise(resolve => {
+        const image = new Image();
+        image.onload = () => {
+          const canvas = document.createElement('canvas'); canvas.width = canvas.height = 16;
+          const ctx = canvas.getContext('2d'); ctx.drawImage(image, 0, 0, 16, 16);
+          let pixels;
+          try { pixels = ctx.getImageData(0, 0, 16, 16).data; }
+          catch (error) { if (error.name === 'SecurityError') { resolve('busy'); return; } throw error; }
+          let sum = 0, squares = 0;
+          for (let i = 0; i < pixels.length; i += 4) {
+            const light = .2126*pixels[i] + .7152*pixels[i+1] + .0722*pixels[i+2];
+            sum += light; squares += light*light;
+          }
+          const mean = sum/256;
+          resolve(mean < 85 ? 'dark' : squares/256 - mean*mean > 1600 ? 'busy' : 'light');
+        };
+        image.onerror = () => resolve('busy'); image.src = url.slice(4,-1).replace(/^"|"$/g,'');
+      });
+      wallpaperTones.set(url, sample);
+    }
+    wallpaperTones.get(url).then(tone => {
+      if (view.querySelector('#chat-messages')?.style.backgroundImage === url) view.dataset.wallpaperTone = tone;
+    });
+  }
   function observeState(previous, next, view, candidates = next.messages) {
     for (const [id, arrival] of arrivals) if (arrival.until < Date.now()) arrivals.delete(id);
     for (const id of waiting.keys()) if (!next.messages.some(message => message.id === id && message.status === 'pending')) waiting.delete(id);
@@ -73,6 +101,7 @@
     if (!list) return;
     // app.js has already validated this image at the rendering boundary. A
     // single wallpaper behind the entire chat keeps the glass areas continuous.
+    adaptWallpaper(view, list.style.backgroundImage);
     const hasCustomWallpaper = Boolean(list.style.backgroundImage);
     view.classList.toggle('has-custom-wallpaper', hasCustomWallpaper);
     if (hasCustomWallpaper) view.style.setProperty('--waterdrop-chat-wallpaper', list.style.backgroundImage);

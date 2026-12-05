@@ -215,11 +215,13 @@
     const name = String(entity.name || entity.remark || '我'), key = avatarKey(entity.avatar);
     return `<span class="avatar ${key?'':'avatar-empty'}" style="--avatar-size:${Math.max(20,Math.min(100,Number(size)||48))}px">${key ? `<img data-avatar-key="${key}"${eager||!entity.avatar.startsWith('data:')?` src="${esc(imageThumbnail(entity.avatar,Number(size)>64?320:128))}"`:''}${eager?' fetchpriority="high"':''} alt="${esc(name)}的头像" width="${size}" height="${size}" loading="${eager?'eager':'lazy'}" decoding="async">` : assetIcon('people-filled')}</span>`;
   }
-  function toast(text, subtle = false) {
+  function toast(text, subtle = false, icon = '') {
     clearTimeout(toastTimer);
     const changedPosition = toastEl.classList.contains('visible') && toastEl.classList.contains('toast-subtle') !== subtle;
     if (changedPosition) toastEl.classList.remove('visible');
     toastEl.textContent = String(text);
+    toastEl.classList.toggle('toast-success', icon === 'success');
+    toastEl.classList.toggle('toast-error', icon === 'error');
     toastEl.classList.toggle('toast-subtle', subtle);
     if (subtle) {
       const toolbar = modalOpen ? null : view.querySelector(':scope > .bottom-tabs, :scope > .chat-composer');
@@ -650,7 +652,7 @@
     mountModalParent(parent);syncOverlayState();
     overlay.querySelectorAll(':scope > [data-close], :scope > .sheet-actions [data-close]').forEach(el => el.onclick = closeModal);
     queueMicrotask(()=>overlay.querySelector(':scope > .sheet-actions .sheet-action')?.focus({preventScroll:true}));
-    overlay.querySelectorAll(':scope > .sheet-actions [data-sheet]').forEach(el => el.onclick = async () => { const action = actions[Number(el.dataset.sheet)]; closeModal(); await afterOverlayBack(); try { await action.run(); } catch (err) { toast(err.message); } });
+    overlay.querySelectorAll(':scope > .sheet-actions [data-sheet]').forEach(el => el.onclick = async () => { const action = actions[Number(el.dataset.sheet)]; closeModal(); await afterOverlayBack(); try { await action.run(); } catch (err) { toast(err.message,false,'error'); } });
   }
   function openPickerSheet(title,content,bind){
     const focus=document.activeElement,markup=`<div class="pipi-picker-handle" aria-hidden="true"></div><h3 class="pipi-picker-title">${esc(title)}</h3>${content}`;

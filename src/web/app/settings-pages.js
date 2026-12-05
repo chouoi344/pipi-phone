@@ -446,7 +446,7 @@
       const changes=changedFields(original,{...values,avatar:deps.avatarDraft});
       if(Object.keys(changes).length)await act('profile.save',changes);
       if(form.isConnected){closeModal();refresh();}
-      toast('个人资料已保存');
+      toast('个人资料已保存',false,'success');
     });
     const original={...formValues(overlay.querySelector('.modal-form')),avatar:deps.avatarDraft};
     bindAvatar(profile);
@@ -471,8 +471,8 @@
         const changes=changedFields(original,draft);
         if(Object.keys(changes).length)await act('role.save',{id,...changes});
       }else await act('role.save',{...draft,momentsAutoEnabled:form.elements.momentsAutoEnabled.checked});
-      if(!form.isConnected){toast('角色资料已保存');return;}closeModal();
-      if(!id&&deps.route.name!=='new-friends')showView('new-friends');else refresh();toast('角色资料已保存');
+      if(!form.isConnected){toast('角色资料已保存',false,'success');return;}closeModal();
+      if(!id&&deps.route.name!=='new-friends')showView('new-friends');else refresh();toast('角色资料已保存',false,'success');
     },'保存');
     const original={...formValues(overlay.querySelector('.modal-form')),avatar:deps.avatarDraft};
     bindAvatar(r);
@@ -496,7 +496,7 @@
     openModal('TA 的声音',html,async form=>{
       if(!available){closeModal();return;}
       await act('role.save',{id:r.id,voiceId:form.elements.voiceId.value,voiceMode:form.elements.voiceEnabled.checked?'on':'off'});
-      if(form.isConnected){closeModal();refresh();}toast('语音设置已保存');
+      if(form.isConnected){closeModal();refresh();}toast('语音设置已保存',false,'success');
     });
     const picker=overlay.querySelector('#role-voice-picker'),idInput=overlay.querySelector('[name=voiceId]'),btn=overlay.querySelector('#role-voice-refresh');
     overlay.querySelector('[name=voiceEnabled]').onchange=({target})=>{overlay.querySelector('#role-voice-controls').disabled=!target.checked;};
@@ -531,7 +531,7 @@
       const v=formValues(form),mins=Number(v.proactiveMinutes||60);
       if(!Number.isInteger(mins)||mins<5||mins>10080)throw new Error('等待时长须为 5 到 10080 之间的整数');
       await act('role.save',{id:r.id,outreachEnabled:!!form.elements.outreachEnabled.checked,momentsAutoEnabled:!!form.elements.momentsAutoEnabled.checked,...(imageMode!==r.imageMode?{imageMode}:{}),...(momentsPhotoMode!==r.momentsPhotoMode?{momentsPhotoMode}:{}),proactiveMinutes:mins,quietStart:v.quietStart,quietEnd:v.quietEnd});
-      if(form.isConnected){closeModal();refresh();}toast('日常联系设置已保存');
+      if(form.isConnected){closeModal();refresh();}toast('日常联系设置已保存',false,'success');
     });
     const imgBox=overlay.querySelector('[name=imageEnabled]'),mpBox=overlay.querySelector('[name=momentsPhotoEnabled]');
     imgBox.onchange=()=>{

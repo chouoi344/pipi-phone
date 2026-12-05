@@ -373,3 +373,5 @@ html[data-skin="waterdrop"] body #overlay .page-editor .modal-header > .modal-su
 }
 
 html[data-skin="waterdrop"] body #overlay .alert-actions #alert-confirm {--danger:white;color:white;}
+
+html[data-skin="waterdrop"] body #overlay .sheet-actions .sheet-action[data-sheet] {min-height:56px;font-size:17px;background:rgba(250,248,255,.86);}

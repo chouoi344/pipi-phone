@@ -112,3 +112,13 @@ html[data-skin="waterdrop"] #view .chat-info .cell-value {font-size:13.5px;}
 html[data-skin="waterdrop"] #view .chat-info [data-action="clear-conversation"] {color:#d94850;text-align:center;justify-content:center;}
 html[data-skin="waterdrop"] #view .chat-info [data-action="clear-conversation"]>.icon {display:none;}
 html[data-skin="waterdrop"] #view [aria-checked="true"] .switch {background:var(--ui-primary);}
+
+#view .chat-search-grid .pipi-picker-arrow {display:none;}
+#view .chat-search-grid .pipi-picker-trigger {display:flex;align-items:center;justify-content:center;padding:0;width:100%;height:48px;color:var(--ui-link);border:0;background:none;}
+#view .chat-search-grid { display:grid;grid-template-columns:repeat(3,minmax(0,1fr)); }
+#view .chat-search-grid>button {position:relative;display:flex;justify-content:center;align-items:center;width:100%;padding:0;height:48px;color:var(--ui-link);font-size:15px;border:0;}
+#view .chat-search-grid>button::after {display:none;} #view .chat-search-grid>button:not(:nth-child(3n+1))::before {content:'';position:absolute;left:0;top:16px;height:16px;border-left:1px solid #dadada;}
+#view .chat-search-grid .icon {display:none;}
+html[data-skin="waterdrop"] #view .chat-search-grid .pipi-picker-arrow {display:none;}
+#view .chat-search-grid .pipi-picker-trigger {display:flex;align-items:center;justify-content:center;padding:0;width:100%;height:48px;color:var(--ui-link);border:0;background:none;}
+#view .chat-search-grid {margin:0 14px;background:var(--ui-group);border-radius:22px;}

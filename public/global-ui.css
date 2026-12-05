@@ -200,3 +200,6 @@ html[data-skin="waterdrop"] #view .farm-board {background:var(--ui-group);border
 #view .sticker-manager .sticker-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-gap:8px;} #view .sticker-manager .add-sticker {border:1px dashed #bfc2ca;} #view .sticker-library-tools {padding-left:16px;color:var(--ui-secondary);}
 
 #view[data-route="profile"] .cell {min-height:56px;} #view[data-route="profile"] .cell-value {font-size:16px;color:var(--ui-secondary);} #view .profile-avatar-row .avatar {width:60px;height:60px;border-radius:8px;} #view [data-action="coming-address"] {border-top:.5px solid var(--line);} html[data-skin="waterdrop"] #view .profile-avatar-row .avatar {border-radius:50%;border:1px solid white;}
+
+#view .status-picker {padding-left:12px;padding-right:12px;} #view .status-grid {display:flex;flex-wrap:wrap;justify-content:center;grid-gap:0;max-width:360px;margin:auto;} #view .status-tile {width:calc(25% - 8px);max-width:78px;height:78px;min-height:78px;margin:4px;padding:4px;}
+html[data-skin="waterdrop"] #view .status-picker-surface {background:var(--wd-canvas);color:var(--wd-ink);} html[data-skin="waterdrop"] #view .status-tile {background:var(--ui-group);color:var(--ui-primary);} html[data-skin="waterdrop"] #view .status-group h3 {color:var(--wd-ink);}

@@ -217,12 +217,15 @@
   }
   function toast(text, subtle = false) {
     clearTimeout(toastTimer);
+    const changedPosition = toastEl.classList.contains('visible') && toastEl.classList.contains('toast-subtle') !== subtle;
+    if (changedPosition) toastEl.classList.remove('visible');
     toastEl.textContent = String(text);
     toastEl.classList.toggle('toast-subtle', subtle);
     if (subtle) {
       const toolbar = modalOpen ? null : view.querySelector(':scope > .bottom-tabs, :scope > .chat-composer');
       toastEl.style.setProperty('--toast-lift', `${toolbar ? toolbar.offsetHeight + 12 : 0}px`);
-    }
+    } else toastEl.style.removeProperty('--toast-lift');
+    if (changedPosition) void toastEl.offsetWidth;
     toastEl.classList.add('visible');
     toastTimer = setTimeout(() => toastEl.classList.remove('visible'), subtle ? 1800 : 3200);
   }

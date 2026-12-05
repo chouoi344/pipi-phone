@@ -56,3 +56,6 @@
 @media(prefers-reduced-motion:reduce){
 .toast.toast-subtle{transition:none}
 }
+
+.toast.toast-subtle.visible{transition:opacity .18s ease-out,transform .18s ease-out}
+@media(prefers-reduced-motion:reduce){.toast,.toast.visible,.toast.toast-subtle.visible{transition:none}}

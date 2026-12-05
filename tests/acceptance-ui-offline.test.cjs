@@ -9,7 +9,7 @@ const {appFunction,linkAppDependencies}=require('./fixtures/app-source.cjs');
 const source=fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8');
 function productFunction(name){
   if(['formatPatSuffix','editRole','editProfileGender','checkWechatId','renderSettings','renderRoleConfig'].includes(name))return appFunction(name,'settings-pages');
-  if(['highlightSearchText','renderGlobalSearch','loadedSearchMessages','bindExtraSearch','bindHistorySearch'].includes(name))return appFunction(name,'chat-actions');
+  if(['highlightSearchText','renderGlobalSearch','loadedSearchMessages','syncSearchGroups','bindExtraSearch','bindHistorySearch'].includes(name))return appFunction(name,'chat-actions');
   const match=new RegExp('^  (?:async )?function '+name+'\\(','m').exec(source);assert.ok(match,name);
   const rest=source.slice(match.index+match[0].length),end=/\n  (?:async )?function /.exec(rest);assert.ok(end,name+' boundary');
   return source.slice(match.index,match.index+match[0].length+end.index);
@@ -54,7 +54,7 @@ test('search results have cancel and drill-down links without a main-tab frame',
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/history-search.js'),'utf8'),scope);
   vm.runInContext(`const route={name:'global-search'};let globalSearchTerm='Alice';const state={roles:[{id:'alice',name:'Alice',hidden:true}],messages:[{id:'old',roleId:'alice',content:'Alice hello',createdAt:1}]},icons={search:''};
     function roleById(id){return state.roles.find(r=>r.id===id);}function roleName(r){return r.name;}function esc(x){return x;}function avatar(){return '';}function richText(x){return x;}function preview(m){return m.content;}function shortTime(){return '';}
-    ${productFunction('highlightSearchText')}${productFunction('renderGlobalSearch')}${productFunction('loadedSearchMessages')}${productFunction('bindExtraSearch')}${productFunction('bindHistorySearch')}
+    ${productFunction('highlightSearchText')}${productFunction('renderGlobalSearch')}${productFunction('loadedSearchMessages')}${productFunction('syncSearchGroups')}${productFunction('bindExtraSearch')}${productFunction('bindHistorySearch')}
     globalThis.render=()=>{bindHistorySearch();return renderGlobalSearch()+area.innerHTML;};`,scope);
   const html=scope.render();for(const title of ['朋友圈','收藏','记忆'])assert.ok(html.includes('<h3>'+title+'</h3>'));assert.match(html,/data-action="cancel-global-search"/);assert.match(html,/data-nav="role" data-arg="alice"/);assert.match(html,/data-global-message="old"/);assert.doesNotMatch(html,/bottom-tabs|top-nav|new-menu/);
 });

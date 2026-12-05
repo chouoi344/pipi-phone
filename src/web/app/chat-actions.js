@@ -80,6 +80,7 @@
     }
     if(global&&term)bindExtraSearch(term);
     window.PipiHistorySearch.bind({roleId,term,type,date,area,
+      afterPaint:global?()=>syncSearchGroups(area):undefined,
       local:()=>{
         const matches=loadedSearchMessages(roleId,term,type,date);
         return global?matches.reverse():matches;
@@ -90,25 +91,43 @@
         const visible=messages.filter(m=>roleById(m.roleId)),counts=new Map();
         for(const message of visible)counts.set(message.roleId,(counts.get(message.roleId)||0)+1);
         const badge=id=>{const known=global?roleCounts?.[id]:total,count=Number.isSafeInteger(known)?known:(global?counts.get(id):messages.length);return '<span class="search-count">'+(Number.isSafeInteger(known)||complete?'':'已找到 ')+count+' 条相关</span>';};
-        if(global)return visible.map(m=>{const r=roleById(m.roleId);return `<button class="search-result" data-global-message="${esc(m.id)}" data-search-role="${esc(r.id)}">${avatar(m.sender==='user'?deps.state.profile:r,40)}<span><b class="search-result-heading"><span>${highlightSearchText(roleName(r),term)}</span>${badge(r.id)}</b><p>${highlightSearchText(preview(m),term)}</p><time>${esc(shortTime(m.createdAt))}</time></span></button>`;}).join('')||(loading?'':'<p class="search-empty">没有找到聊天记录</p>');
+        if(global){
+          const shown=new Set();
+          return visible.filter(m=>!shown.has(m.roleId)&&shown.add(m.roleId)).map(m=>{
+            const r=roleById(m.roleId),count=roleCounts?.[r.id]||counts.get(r.id);
+            return `<button class="search-result" data-global-message="${esc(m.id)}" data-search-role="${esc(r.id)}">${avatar(r,40)}<span><b class="search-result-heading"><span>${highlightSearchText(roleName(r),term)}</span><time>${esc(shortTime(m.createdAt))}</time></b><p>${count>1?count+' 条相关聊天记录':highlightSearchText(preview(m),term)}</p></span></button>`;
+          }).join('');
+        }
         return messages.map(m=>`<button class="search-result" data-search-message="${esc(m.id)}" aria-label="查看这条消息">${avatar(m.sender==='system'?{}:m.sender==='user'?deps.state.profile:r,40)}<span><b class="search-result-heading"><span>${highlightSearchText(m.sender==='system'?'系统消息':m.sender==='user'?deps.state.profile?.name:roleName(r),term)}</span>${badge(roleId)}</b><p>${highlightSearchText(m.type==='voice'&&m.meta?.transcript?m.meta.transcript:preview(m),term)}</p><time>${esc(shortTime(m.createdAt))}</time></span></button>`).join('')||(loading?'':'<div class="empty">没有找到相关聊天记录</div>');
       }
     });
   }
+  function syncSearchGroups(area){
+    const results=area.closest?.('.global-search-results');
+    if(!results)return;
+    let empty=true;
+    for(const section of results.querySelectorAll('section')){
+      section.hidden=!section.firstElementChild;
+      section.previousElementSibling.hidden=section.hidden;
+      if(!section.hidden)empty=false;
+    }
+    results.querySelector('[data-no-results]').hidden=!empty || results.querySelector('[data-extra-search]').dataset.loading==='true';
+  }
   function bindExtraSearch(term){
     const panel=deps.view.querySelector('[data-extra-search]');
     if(!panel||panel.dataset.bound===term)return;
-    panel.dataset.bound=term;
+    panel.dataset.bound=term; panel.dataset.loading='true';
     panel.querySelectorAll('section').forEach(section=>section.replaceChildren());
     const active=()=>deps.view.contains(panel)&&deps.route.name==='global-search'&&deps.globalSearchTerm.trim().toLowerCase()===term;
     const show=(section,rows)=>{
-      section.innerHTML=rows.length?rows.map(text=>'<p class="cell">'+highlightSearchText(text,term)+'</p>').join(''):'<p class="search-empty">没有找到相关内容</p>';
+      section.innerHTML=rows.length?rows.map(text=>'<p class="cell">'+highlightSearchText(text,term)+'</p>').join(''):'';
+      syncSearchGroups(panel);
     };
     const matches=text=>text&&text.toLowerCase().includes(term);
     setTimeout(async()=>{
       if(!active())return;
       const [moments,favorites,memory]=panel.querySelectorAll('section');
-      if(!await window.Pipi.ensureMetadata()||!active())return;
+      if(!await window.Pipi.ensureMetadata()||!active()){if(active()){panel.dataset.loading='false';syncSearchGroups(panel);}return;}
       const state=deps.state;
       show(moments,(state.moments||[]).filter(item=>window.PipiFeatures.visibleMoment(item)).map(item=>item.content).filter(matches));
       show(favorites,(state.favorites||[]).flatMap(item=>item.type==='voice'?[item.meta?.transcript]:item.type==='image'?[]:[item.content,...(item.meta?.todos||[]).map(todo=>todo.text)]).filter(matches));
@@ -122,12 +141,13 @@
         }
         if(active())show(memory,rows);
       }catch(error){if(active())memory.textContent=error.message;}
+      finally{if(active()){panel.dataset.loading='false';syncSearchGroups(panel);}}
     },250);
   }
   function renderGlobalSearch() {
     const term=deps.globalSearchTerm.trim().toLowerCase();
     const contacts=term?(deps.state.roles||[]).filter(r=>`${roleName(r)} ${r.name} ${r.wechatId||''}`.toLowerCase().includes(term)):[];
-    return `<div class="search-bar global-search-bar"><label class="search-input-wrap">${icons.search}<input id="list-search" type="search" placeholder="搜索" value="${esc(deps.globalSearchTerm)}" aria-label="搜索联系人、聊天记录、朋友圈、收藏和记忆">${deps.globalSearchTerm?'<button type="button" class="search-clear" data-action="clear-list-search" aria-label="清除搜索">'+icons.close+'</button>':''}</label><button class="nav-text" data-action="cancel-global-search">取消</button></div><div class="content global-search-results">${term?`<h3>联系人</h3><section class="section">${contacts.map(r=>`<button class="cell" data-nav="role" data-arg="${esc(r.id)}">${avatar(r,40)}<span class="cell-body cell-title">${highlightSearchText(roleName(r),term)}</span></button>`).join('')||'<p class="search-empty">没有找到联系人</p>'}</section><h3>聊天记录</h3><section class="section" data-history-results></section><div data-extra-search>${['朋友圈','收藏','记忆'].map(title=>'<h3>'+title+'</h3><section class="section" aria-label="'+title+'"></section>').join('')}</div>`:'<p class="search-empty">搜索联系人、聊天记录、朋友圈、收藏和记忆</p>'}</div>`;
+    return `<div class="search-bar global-search-bar"><label class="search-input-wrap">${icons.search}<input id="list-search" type="search" placeholder="搜索" value="${esc(deps.globalSearchTerm)}" aria-label="搜索联系人、聊天记录、朋友圈、收藏和记忆">${deps.globalSearchTerm?'<button type="button" class="search-clear" data-action="clear-list-search" aria-label="清除搜索">'+icons.close+'</button>':''}</label><button class="nav-text" data-action="cancel-global-search">取消</button></div><div class="content global-search-results">${term?`<h3>联系人</h3><section class="section">${contacts.map(r=>`<button class="cell" data-nav="role" data-arg="${esc(r.id)}">${avatar(r,40)}<span class="cell-body cell-title">${highlightSearchText(roleName(r),term)}</span></button>`).join('')}</section><h3>聊天记录</h3><section class="section" data-history-results></section><div data-extra-search>${['朋友圈','收藏','记忆'].map(title=>'<h3>'+title+'</h3><section class="section" aria-label="'+title+'"></section>').join('')}</div><p data-no-results hidden class="search-empty">没有找到</p>`:'<p class="search-empty">搜索联系人、聊天记录、朋友圈、收藏和记忆</p>'}</div>`;
   }
   function renderChatSearch(){
     const r=roleById(deps.route.arg),term=deps.chatSearch.trim().toLowerCase(),searching=!!(term||deps.chatSearchDate||deps.chatSearchFilter!=='all');

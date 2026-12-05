@@ -45,6 +45,7 @@
       const more=current.cursor&&!current.loading&&!current.error?'<button type="button" class="search-result" data-history-more>查看更多结果</button>':'';
       area.innerHTML=scope+render(messages,Boolean(current.loading),{total:useLocal?undefined:current.total,roleCounts:useLocal?undefined:current.roleCounts,complete:useLocal||current.loaded&&!current.cursor})+progress+retry+more;
       if(current.error){const notice=document.createElement('p');notice.className='search-empty';notice.textContent=current.error;area.insertBefore(notice,area.querySelector('[data-history-retry]'));}
+      options.afterPaint?.();
     };
     current.options=options;
     current.request=options.request;

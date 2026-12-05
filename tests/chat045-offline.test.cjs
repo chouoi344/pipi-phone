@@ -12,7 +12,7 @@ const source=fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8');
 const motionSource=fs.readFileSync(path.join(__dirname,'../src/web/core/view-stack.js'),'utf8');
 function productFunction(name,script=source){
   if(script===source&&name==='bindChatThumbnails')return appFunction(name,'media-upload');
-  if(script===source&&['patChat','readTextMessage','cancelAvatarTaps','bindChat','loadedSearchMessages','highlightSearchText','bindExtraSearch','bindHistorySearch','renderGlobalSearch'].includes(name))return appFunction(name,'chat-actions');
+  if(script===source&&['patChat','readTextMessage','cancelAvatarTaps','bindChat','loadedSearchMessages','highlightSearchText','syncSearchGroups','bindExtraSearch','bindHistorySearch','renderGlobalSearch'].includes(name))return appFunction(name,'chat-actions');
   const match=new RegExp('^  (?:async )?function '+name+'\\(','m').exec(script);assert.ok(match,name);
   const rest=script.slice(match.index+match[0].length),end=/\n  (?:async )?function /.exec(rest);assert.ok(end,name+' boundary');
   return script.slice(match.index,match.index+match[0].length+end.index);
@@ -163,7 +163,7 @@ test('chat search payment category includes both transaction types and date alon
 test('global search includes older hidden-conversation text and preserves contact matching separately',()=>{
   const scope=offlineSearchScope({});vm.runInContext(`const route={name:'global-search'},state={profile:{name:'me'},roles:[{id:'alice',name:'Alice',hidden:true}],messages:[{id:'old',roleId:'alice',sender:'assistant',type:'text',content:'old needle',createdAt:1},{id:'latest',roleId:'alice',sender:'user',type:'text',content:'new message',createdAt:2}]};let globalSearchTerm='needle';
     const icons={search:''};function roleById(id){return state.roles.find(r=>r.id===id);}function roleName(r){return r.name;}function avatar(){return '';}function shortTime(){return '';}function richText(x){return x;}function esc(x){return String(x);}function preview(m){return m.content;}function header(){return '';}function iconButton(){return '';}function tabbar(){return '';}
-    ${productFunction('renderGlobalSearch')}${productFunction('bindExtraSearch')}${productFunction('loadedSearchMessages')}${productFunction('highlightSearchText')}${productFunction('bindHistorySearch')}
+    ${productFunction('renderGlobalSearch')}${productFunction('syncSearchGroups')}${productFunction('bindExtraSearch')}${productFunction('loadedSearchMessages')}${productFunction('highlightSearchText')}${productFunction('bindHistorySearch')}
     globalThis.render=()=>{bindHistorySearch();return renderGlobalSearch()+area.innerHTML;};`,scope);
   const html=scope.render();assert.match(html,/data-global-message="old"/);assert.doesNotMatch(html,/data-global-message="latest"/);assert.match(html,/联系人/);assert.match(html,/聊天记录/);assert.match(html,/cancel-global-search/);assert.doesNotMatch(html,/bottom-tabs|nav-title|new-menu/);
 });

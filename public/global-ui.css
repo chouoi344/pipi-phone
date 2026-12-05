@@ -81,3 +81,7 @@ html[data-skin="waterdrop"] #view .discover { padding-bottom:96px; -webkit-mask-
 html[data-skin="waterdrop"] #view .me-profile-block { margin:18px 14px 12px; border:1px solid rgba(255,255,255,.65); border-radius:22px; background:var(--ui-group); box-shadow:var(--wd-card-shadow); }
 html[data-skin="waterdrop"] #view .me-profile-block .profile-card { align-items:center; background:transparent; }
 html[data-skin="waterdrop"] #view .me-status-row { margin:0 16px; padding:8px 0; border-top:1px solid var(--wd-line); }
+
+#view .global-search-results h3 { padding:8px 16px; margin:0; font-size:13px; font-weight:400; color:var(--ui-secondary); }
+#view .global-search-results .search-hl { color:var(--ui-link); background:transparent; }
+#view .search-result-heading time { margin-left:auto;font-weight:400; }

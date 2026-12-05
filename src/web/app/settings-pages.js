@@ -367,8 +367,7 @@
     function paint() {
       const custom = safeImage(draft);
       preview.toggleAttribute('data-skin-wallpaper', !custom);
-      preview.innerHTML = custom ? `<img src="${esc(draft)}" alt="聊天背景预览">` :
-        `<p data-skin-wallpaper-name>${esc(window.PipiSkins?.wallpaperName || '默认聊天背景')}</p>`;
+      preview.innerHTML = `<div class="wallpaper-phone">${custom?`<img src="${esc(draft)}" alt="聊天背景预览">`:''}<i></i><i></i></div><p data-skin-wallpaper-name>${esc(custom?'自选图片':window.PipiSkins?.wallpaperName || '默认聊天背景')}</p>`;
     }
     paint();
     const pick=overlay.querySelector('#pick-chat-background'),submit=overlay.querySelector('.modal-submit');

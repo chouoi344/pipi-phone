@@ -363,3 +363,5 @@ html[data-skin="classic"] body .view-stack-layer[data-route="chat"] .chat-messag
 html[data-skin="classic"] body #view .chat-messages .message-selected .payment-card{box-shadow:0 0 0 2px #07c16088}
 html[data-skin="classic"] #view .message-date{font-weight:400;font-variant-numeric:tabular-nums}
 html[data-skin="classic"] #view .chat-messages .payment-card:active{filter:brightness(.96)}
+
+html[data-skin="classic"] #view .composer-quote{padding:8px 10px;border-radius:6px;background:#ececec;color:#7f838a;font-size:13px;line-height:1.45}

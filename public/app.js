@@ -832,8 +832,13 @@
     {close:()=>{if(!modalOpen)return false;closeModal();return true;}},
     {close:()=>window.PipiLifeBasic?.closeVoiceMenu?.()},
     {close:()=>window.PipiFeatures?.handleBack?.('button')},
-    {close:()=>{if(!chatSelection)return false;finishMessageSelection();return true;}}
+    {close:()=>{if(!chatSelection)return false;finishMessageSelection();return true;}},
+    {close:closeChatPanel}
   ]);
+  function closeChatPanel(){
+    if(route.name!=='chat'||!['more','emoji'].includes(panel))return false;
+    changeComposerMode('');return true;
+  }
   function goBack(){if(overlayBackPending){queuedBack=true;return;}if(overlayStack.back())return;if(navStack.length){history.back();}else if(!['chats','contacts','discover','me'].includes(route.name))showView('chats',undefined,true);}
   function refresh({resetScroll=false}={}) {
     const pageKey=JSON.stringify([route.name,route.arg]);
@@ -1557,8 +1562,16 @@
     if(emojiTab==='selfie')content='<div class="emoji-unavailable">'+icons.camera+'<p>自拍表情暂未开放</p></div>';
     return toolbar+'<section class="emoji-board"'+(emojiExpandedHeight?' style="height:'+emojiExpandedHeight+'px"':'')+' aria-label="表情面板"><div class="emoji-drag-handle" role="separator" aria-label="调整表情面板高度" aria-orientation="horizontal" tabindex="0"><span></span></div><div class="emoji-scroll">'+content+'</div>'+(['all','search'].includes(emojiTab)?'<div class="emoji-action-backdrop" aria-hidden="true"></div><div class="emoji-floating"><button type="button" data-action="emoji-delete" aria-label="删除上一个表情或文字" '+(!composeText?'disabled':'')+'>'+assetIcon('backspace')+'</button><button type="button" data-action="emoji-send" '+(!canSendComposerDraft()?'disabled':'')+'>发送</button></div>':'')+'</section>';
   }
-  function composeTrailingMode(){return 'send';}
-  function renderComposeTrailing(){return '<button type="submit" class="classic-chat-send" title="发送" aria-label="发送消息"><svg class="icon classic-send-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 10 14"/><path d="m21 3-7 18-4-7-7-4 18-7Z"/></svg></button>';}
+  function renderComposeMore(){return '<button type="button" class="icon-btn classic-inline-more" data-action="toggle-panel" title="更多功能" aria-label="展开更多功能">'+icons.add+'</button>';}
+  function composeTrailingMode(){
+    if(document.documentElement.dataset.skin==='waterdrop')return 'waterdrop';
+    return canSendComposerDraft()?'send':'more';
+  }
+  function renderComposeTrailing(){
+    const mode=composeTrailingMode();
+    if(mode==='more')return renderComposeMore();
+    if(mode==='send')return '<button type="submit" class="classic-chat-send has-draft" aria-label="发送消息">发送</button>';
+    return '<button type="submit" class="classic-chat-send" title="发送" aria-label="发送消息"><svg class="icon classic-send-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 10 14"/><path d="m21 3-7 18-4-7-7-4 18-7Z"/></svg></button>';}
   function resetChatViewportBaseline(list){
     if(!list?.isConnected||list.clientHeight<40||list.closest('.view-stack-underlay, [aria-hidden="true"]'))return;
     list._vp={height:list.clientHeight,top:list.scrollTop,kbShift:0,quoteTargetId:''};
@@ -1616,7 +1629,7 @@
     const trailing=view.querySelector('.compose-trailing'),mode=composeTrailingMode();
     const canSend=canSendComposerDraft();
     const remove=view.querySelector('[data-action=emoji-delete]'),emojiSend=view.querySelector('[data-action=emoji-send]');
-    const emojiOwnsSend=Boolean(panel==='emoji'&&emojiSend);
+    const emojiOwnsSend=mode==='waterdrop'&&panel==='emoji'&&Boolean(emojiSend);
     if(trailing){
       if(trailing.dataset.mode!==mode){trailing.innerHTML=renderComposeTrailing();trailing.dataset.mode=mode;bindActionButtons(trailing);changed=true;}
       const send=trailing.querySelector('[type=submit]');
@@ -1648,7 +1661,7 @@
     const quote=quotedMessage(quoteId);
     const tools=[['toolImage','upload-chat-image','照片'],['toolCamera','coming-camera','拍摄'],['toolVideo','coming-video',['视频','通话']],['toolLocation','coming-location','位置'],['toolRedpacket','chat-redpacket','红包'],['mic','dictation',['语音','转文字']],['toolTransfer','chat-transfer','转账'],['toolFavorites','favorites','收藏'],['toolGift','coming-gift','礼物'],['toolContact','coming-contact-card',['个人','名片']],['toolFile','coming-file','文件'],['toolCards','coming-cards','卡券'],['toolMusic','coming-music','音乐']];
     const more=panel==='more'?'<div class="more-pages"><div class="compose-panel">'+tools.slice(morePage*8,morePage*8+8).map(([icon,action,label])=>'<button type="button" data-action="'+action+'"'+(action==='dictation'?' class="compose-dictation" aria-label="语音转文字" aria-pressed="false"':'')+'><span class="panel-icon">'+(action==='dictation'?micMark:icons[icon]||'')+'</span><span>'+(Array.isArray(label)?label.map(word=>'<span class="tool-word">'+word+'</span>').join('<wbr>'):label)+'</span></button>').join('')+'</div></div><div class="panel-dots">'+[0,1].map(i=>'<button type="button" class="'+(morePage===i?'active':'')+'" data-action="more-'+(i?'next':'prev')+'" aria-label="第'+(i+1)+'页" aria-current="'+(morePage===i?'page':'false')+'"></button>').join('')+'</div>':'';
-    const textField='<div class="compose-field"><div id="compose-text" class="compose-input" '+(panel==='voice'?'hidden':'')+' contenteditable="true" role="textbox" enterkeyhint="send" aria-multiline="true" aria-disabled="false" inputmode="'+(panel==='emoji'?'none':'text')+'" aria-label="输入消息" data-placeholder="发消息…" aria-placeholder="发消息…" spellcheck="false">'+richText(composeText,true)+'</div>'+(panel==='voice'?'<button type="button" class="voice-record" data-record aria-label="按住说话；左上滑取消，右上滑转文字">按住 说话</button>':'')+'<button type="button" class="icon-btn classic-inline-more" data-action="toggle-panel" title="更多功能" aria-label="展开更多功能">'+icons.add+'</button></div>';
+    const textField='<div class="compose-field"><div id="compose-text" class="compose-input" '+(panel==='voice'?'hidden':'')+' contenteditable="true" role="textbox" enterkeyhint="send" aria-multiline="true" aria-disabled="false" inputmode="'+(panel==='emoji'?'none':'text')+'" aria-label="输入消息" data-placeholder="发消息…" aria-placeholder="发消息…" spellcheck="false">'+richText(composeText,true)+'</div>'+(panel==='voice'?'<button type="button" class="voice-record" data-record aria-label="按住说话；左上滑取消，右上滑转文字">按住 说话</button>':'')+''+(document.documentElement.dataset.skin==='waterdrop'?renderComposeMore():'')+'</div>';
     return '<footer class="chat-composer '+(panel==='emoji'?'emoji-open':'')+'">'+(quote?'<div class="composer-quote"><span>引用 '+esc(quote.sender==='user'?state.profile?.name:roleName(roleById(route.arg)))+'：'+esc(preview(quote))+'</span><button type="button" data-action="clear-quote" aria-label="取消引用">'+icons.close+'</button></div>':'')+composeImagePreview()+'<div class="dictation-status" role="status" aria-live="polite" hidden><span></span><div class="dictation-actions"><button type="button" data-action="finish-dictation">完成</button><button type="button" data-action="cancel-dictation">取消</button></div></div><form id="compose-form" class="compose-row classic-compose-row">'+iconButton(panel==='voice'?'keyboard':'voice','toggle-voice',panel==='voice'?'切换到键盘输入':'切换到按住说话')+textField+iconButton(panel==='emoji'?'keyboard':'smile','toggle-emoji',panel==='emoji'?'切换到键盘输入':'选择表情')+'<span class="compose-trailing" data-mode="'+composeTrailingMode()+'">'+renderComposeTrailing()+'</span></form>'+(panel==='emoji'||panel==='more'?'<div class="composer-extras">'+(panel==='emoji'?renderEmojiBoard():more)+'</div>':'')+'<input type="file" id="chat-image-file" accept="image/*" hidden><input type="file" id="sticker-file" multiple accept="image/*" hidden></footer>';
   }
   function composerPointerBusy(){return composerPointers.size>0||composerPointerSettling;}
@@ -2766,7 +2779,7 @@
     }
   });
   for(const type of ['input','compositionstart'])document.addEventListener(type,event=>{if(event.target.closest('.chat-composer'))cancelAvatarTaps();},true);
-  history.replaceState({pipi:true,route:{...route},stack:[...navStack]},'');window.addEventListener('popstate',event=>{if(overlayBackPending){settleOverlayBack();return;}if(bootStale){if(event.state?.overlay||event.state?.chatSelection||event.state?.childDialog||event.state?.featureSelection){history.back();return;}bootStale=false;}if(childDialog){closeChildDialog(true);return;}if(modalOpen){closeModal(true,true);return;}if(window.PipiLifeBasic?.closeVoiceMenu?.()){history.pushState({pipi:true,route:{...route},stack:[...navStack]},'');return;}if(window.PipiFeatures?.handleBack?.('history'))return;if(chatSelection&&!event.state?.chatSelection){finishMessageSelection(true);return;}if(event.state?.overlay||event.state?.chatSelection||event.state?.childDialog||event.state?.featureSelection){history.back();return;}const previous=event.state?.route||{name:'chats',arg:null};navStack.splice(0,navStack.length,...(event.state?.stack||[]));showView(previous.name,previous.arg,true);});
+  history.replaceState({pipi:true,route:{...route},stack:[...navStack]},'');window.addEventListener('popstate',event=>{if(overlayBackPending){settleOverlayBack();return;}if(bootStale){if(event.state?.overlay||event.state?.chatSelection||event.state?.childDialog||event.state?.featureSelection){history.back();return;}bootStale=false;}if(childDialog){closeChildDialog(true);return;}if(modalOpen){closeModal(true,true);return;}if(window.PipiLifeBasic?.closeVoiceMenu?.()){history.pushState({pipi:true,route:{...route},stack:[...navStack]},'');return;}if(window.PipiFeatures?.handleBack?.('history'))return;if(chatSelection&&!event.state?.chatSelection){finishMessageSelection(true);return;}if(event.state?.overlay||event.state?.chatSelection||event.state?.childDialog||event.state?.featureSelection){history.back();return;}if(closeChatPanel()){history.pushState({pipi:true,route:{...route},stack:[...navStack]},'');return;}const previous=event.state?.route||{name:'chats',arg:null};navStack.splice(0,navStack.length,...(event.state?.stack||[]));showView(previous.name,previous.arg,true);});
   function ensureFocusedControlVisible(){
     if(document.documentElement.dataset.pipiSoftKeyboard!=='true')return;
     const field=document.activeElement;

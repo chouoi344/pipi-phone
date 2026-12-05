@@ -365,3 +365,6 @@ html[data-skin="classic"] #view .message-date{font-weight:400;font-variant-numer
 html[data-skin="classic"] #view .chat-messages .payment-card:active{filter:brightness(.96)}
 
 html[data-skin="classic"] #view .composer-quote{padding:8px 10px;border-radius:6px;background:#ececec;color:#7f838a;font-size:13px;line-height:1.45}
+
+html[data-skin="classic"] #view .compose-row .compose-trailing{display:flex;align-items:center}
+html[data-skin="classic"] #view .classic-chat-send.has-draft{width:auto;padding:0 10px;white-space:nowrap}

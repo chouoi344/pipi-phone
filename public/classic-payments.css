@@ -335,3 +335,8 @@ html[data-skin="classic"] body #view .chat-messages .payment-card[class*="paymen
 html[data-skin="classic"] body .view-stack-layer[data-route="chat"] .chat-messages .payment-card[class*="payment-state-"]:not(.payment-state-pending),
 html[data-skin="classic"] body #view .chat-messages .payment-card[class*="payment-state-"]:not(.payment-state-pending)::before,
 html[data-skin="classic"] body .view-stack-layer[data-route="chat"] .chat-messages .payment-card[class*="payment-state-"]:not(.payment-state-pending)::before{background:var(--settled-card)!important}
+
+html[data-skin="classic"] body #view[data-route="chat"] .chat-messages .payment-card,
+html[data-skin="classic"] body .view-stack-layer[data-route="chat"] .chat-messages .payment-card{box-shadow:none}
+html[data-skin="classic"] body #view[data-route="chat"] .chat-messages .message-selected .payment-card,
+html[data-skin="classic"] body .view-stack-layer[data-route="chat"] .message-selected .payment-card{box-shadow:0 0 0 2px #07c16088}

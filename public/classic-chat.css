@@ -288,7 +288,7 @@ body .compose-row > .icon-btn,
 body .compose-row .classic-inline-more,
 body .compose-row .classic-chat-send{min-width:44px;min-height:44px}
 html[data-skin="classic"] body #view[data-route="chat"] .chat-messages .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card),
-html[data-skin="classic"] body .view-stack-layer[data-route="chat"] .chat-messages .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card){border-radius:6px;padding:9.5px 13px;border:0.5px solid rgba(0, 0, 0, 0.04);box-shadow:0 1px 2px rgba(0, 0, 0, 0.03);line-height:1.48}
+html[data-skin="classic"] body .view-stack-layer[data-route="chat"] .chat-messages .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card){border-radius:5px;padding:9.5px 13px;border:0;box-shadow:none;line-height:1.48}
 html[data-skin="classic"] body #view[data-route="chat"] .chat-messages .mine .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card),
 html[data-skin="classic"] body .view-stack-layer[data-route="chat"] .chat-messages .mine .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card){background:#95ec69;border-color:rgba(0, 0, 0, 0.03)}
 html[data-skin="classic"] body #view[data-route="chat"] .chat-messages .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card)::before,
@@ -358,3 +358,8 @@ body .view-stack-layer .native-switch::after,
 .panel-dots button::after{transition:none}
 }
 
+html[data-skin="classic"] body #view[data-route="chat"] .chat-messages .message-bubble:not(.image-bubble):not(.forward-card),
+html[data-skin="classic"] body .view-stack-layer[data-route="chat"] .chat-messages .message-bubble:not(.image-bubble):not(.forward-card){box-shadow:none}
+html[data-skin="classic"] body #view .chat-messages .message-selected .payment-card{box-shadow:0 0 0 2px #07c16088}
+html[data-skin="classic"] #view .message-date{font-weight:400;font-variant-numeric:tabular-nums}
+html[data-skin="classic"] #view .chat-messages .payment-card:active{filter:brightness(.96)}

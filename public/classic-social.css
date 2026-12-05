@@ -270,3 +270,12 @@ html[data-skin="classic"] .waterdrop-dock-slider{display:none}
 
 html[data-skin="classic"] .conversation-time,
 html[data-skin="classic"] .unread-badge{font-variant-numeric:tabular-nums}
+
+html[data-skin="classic"] #view > .topbar h2{font-weight:500;letter-spacing:normal}
+html[data-skin="classic"] #view .conversation-name{font-weight:400}
+html[data-skin="classic"] #view .conversation-preview{color:#8c8c8c}
+html[data-skin="classic"] #view .conversation::after{height:1px;transform:scaleY(.5);transform-origin:bottom}
+html[data-skin="classic"] #view .conversation:active,
+html[data-skin="classic"] #view .cell:active:not(:disabled),
+html[data-skin="classic"] #overlay .sheet-actions button:active:not(:disabled){background-color:var(--bg-pressed)}
+html[data-skin="classic"] #view > .topbar button:active{opacity:.55}

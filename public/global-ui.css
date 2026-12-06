@@ -605,3 +605,5 @@ html[data-skin="waterdrop"] body #view .first-notice,
 html[data-skin="waterdrop"] body #view .notice-conditions {color:#565c9c;}
 html[data-skin="waterdrop"] body #view .wallpaper-phone i+i,
 html[data-skin="waterdrop"] body #overlay .wallpaper-phone i+i {background:rgba(86,92,156,.10);}
+
+html body #view.pt-settings-view .life-content .life-stickers .life-sticker-heading {padding-left:16px;padding-right:16px;box-sizing:border-box;}

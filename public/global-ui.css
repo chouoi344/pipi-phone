@@ -553,7 +553,7 @@ body #view .sticker-manager .sticker-delete-mark .ui-symbol {width:12px;height:1
 body #view .sticker-manager .sticker-delete-mark::after {content:"";position:absolute;top:-12px;right:-12px;width:44px;height:44px;}
 html[data-skin="waterdrop"] body #view .add-friend-content > .search-bar + .section {margin-top:4px;}
 html[data-skin="waterdrop"] body #view .life-wardrobe-actions button + button {margin-left:8px;}
-html[data-skin="waterdrop"] body #view .life-wardrobe-actions [data-life-action="wardrobeImport"] {background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.85);color:#565c9c;box-shadow:none;}
+html[data-skin="waterdrop"] body #view .life-wardrobe-actions [data-life-action="wardrobeImport"] {height:32px;min-height:32px;padding:0 14px;border:0;border-radius:16px;background:rgba(86,92,156,.10);color:#565c9c;font-size:14px;font-weight:500;box-shadow:none;}
 
 body #view.pt-settings-view .life-content > [id="life-panel-stickers"] {margin-left:-12px;margin-right:-12px;}
 body #view.pt-settings-view .life-content .life-stickers.sticker-manager {padding-left:0;padding-right:0;}

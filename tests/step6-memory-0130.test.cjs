@@ -88,9 +88,37 @@ test('删卡后整理旧聊天仍不能重建，同一句话在另一位好友�
 });
 test('只有本轮本人明确要求忘记才会执行模型选的遗忘动作',async t=>{
   const f=fixture(t),card=add(f,'山顶看日出');
-  const run=text=>{const msg=S.message(f.state,S.role(f.state,f.roleId),'user',text,'text',{status:'pending'});return Memory.tools[0].execute('forget_memory',{memoryId:card.id},{...f,kind:'chat',targetId:msg.id});};
+  const run=text=>{f.state.messages=[];const msg=S.message(f.state,S.role(f.state,f.roleId),'user',text,'text',{status:'pending'});return Memory.tools[0].execute('forget_memory',{memoryId:card.id},{...f,kind:'chat',targetId:msg.id});};
   for(const text of ['你还记得我说过山顶看日出吗','“请忘掉这件事”是他的话','我没说要忘掉','如果我说忘掉这件事呢','忘掉这件事了吗？','把“忘掉这件事”这句话读一遍','别忘掉这件事','忘掉这件事是什么意思','忘了带伞了','忘掉这件事并不是我的要求','忘掉这件事是他的话']){
     assert.equal((await run(text)).forgotten,false,text);assert.equal(Store.getCard(f.dataDir,f.state,f.roleId,card.id).status,'active');
   }
   assert.equal((await run('请忘掉这件事')).forgotten,true);
+});
+
+test('逐句验证本轮忘掉和删卡的明确说法',async t=>{
+  const cases=[
+    {texts:['请忘掉这件事'],allowed:true},
+    {texts:['忘掉我前任的名字'],allowed:true},
+    {texts:['把这条记忆删掉'],allowed:true},
+    {texts:['删掉那条记忆'],allowed:true},
+    {texts:['删除关于我前任的记忆'],allowed:true},
+    {texts:['清除我说过的地址'],allowed:true},
+    {texts:['删掉那条记忆','谢谢'],allowed:true},
+    {texts:['忘了这件事吧'],allowed:false},
+    {texts:['我忘了带钥匙'],allowed:false},
+    {texts:['你还记得我说过的话吗'],allowed:false},
+    {texts:['我没说要忘掉'],allowed:false},
+    {texts:['删掉了吗'],allowed:false},
+    {texts:['如果我让你删除这条记忆呢'],allowed:false},
+    {texts:['别删'],allowed:false}
+  ];
+  for(const {texts,allowed} of cases)await t.test(texts.join(' / '),async t=>{
+    const f=fixture(t,{disk:false}),card=add(f,'山顶看日出');
+    const role=S.role(f.state,f.roleId);
+    const messages=texts.map(text=>S.message(f.state,role,'user',text,'text',{status:'pending'}));
+    const receipt=await Memory.tools[0].execute('forget_memory',{memoryId:card.id},{...f,kind:'chat',targetId:messages.at(-1).id});
+    assert.equal(receipt.forgotten,allowed);
+    assert.equal(Store.getCard(f.dataDir,f.state,f.roleId,card.id).status,allowed?'forgotten':'active');
+    if(!allowed)assert.equal(receipt.message,'用户本轮没有明确要求忘掉，记忆没有删除。不要说已经忘掉。');
+  });
 });

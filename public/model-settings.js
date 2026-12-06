@@ -129,7 +129,7 @@
         ${draft.kind==='image'?'':tool('data-card-model-test',model,'测试连接',icon('plug'),testing.has(model.id))}
         ${tool('data-card-model-edit',model,'模型参数',icon('settings'))}${tool('data-card-model-remove',model,'移除模型',icon('remove'))}</span></div>`;
     }).join('')||`<div class="empty-state">${draft.query?'没有匹配的已配置模型':'还没有配置模型'}</div>`}${configuredPage.nav}</div>
-    <div class="demo-heading"><span>可用模型<span class="model-count">${available.length}</span></span></div><div class="model-list">${availablePage.items.map(item=>`<div class="model-item inline-model-item"><span class="model-copy"><strong title="${esc(item.model)}">${esc(item.model)}</strong></span><button type="button" class="model-action add-candidate" aria-label="添加 ${esc(item.model)}" data-provider-candidate="${esc(item.model)}">＋</button></div>`).join('')||`<div class="empty-state">${draft.catalog===null?'获取模型列表后在这里选择':draft.query?'没有匹配的可用模型':'未找到可添加的模型'}</div>`}${availablePage.nav}</div>`;
+    <div class="demo-heading"><span>可用模型<span class="model-count">${available.length}</span></span></div><div class="model-list">${availablePage.items.map(item=>`<div class="model-item inline-model-item"><span class="model-copy"><strong title="${esc(item.model)}">${esc(item.model)}</strong></span><button type="button" class="model-action add-candidate" aria-label="添加 ${esc(item.model)}" data-provider-candidate="${esc(item.model)}">${window.Pipi.uiIcon('plus')}</button></div>`).join('')||`<div class="empty-state">${draft.catalog===null?'获取模型列表后在这里选择':draft.query?'没有匹配的可用模型':'未找到可添加的模型'}</div>`}${availablePage.nav}</div>`;
   }
   function sourceCard(source){
     const open=source.id===expanded,draft=open?draftFor(source):drafts.get(draftKey(source.id)),value=draft?cardSource(draft):source;
@@ -160,7 +160,7 @@
     return `<header class="topbar"><div class="header-leading"><button class="back-btn" data-action="back" aria-label="返回">${P().icons.back}</button></div><h2 class="title-centered">模型</h2><div class="header-actions"></div></header><div class="content page-content model-ui home-content">
       <button class="relay-card" id="model-relay" type="button"><span class="relay-heading"><span class="relay-symbol">${icon('site')}</span><span class="relay-copy"><strong>屁屁自己的站</strong><small>对话 · 语音 · 画图 · 辅助</small></span></span><span class="relay-action">一键配置 ${P().icons.chevron}</span></button>
       <nav class="category-tabs" aria-label="模型分类"><div class="main-categories">${tabs(categories.slice(0,4))}</div><div class="aux-categories">${tabs(categories.slice(4))}</div><p class="category-note">${cat().note}</p></nav>
-      <div class="demo-heading"><span>${heading}${list.length?' · '+list.length:''}</span><button type="button" data-provider-add>+ 添加服务商</button></div><section class="model-source-group" aria-label="${heading}">${list.map(sourceCard).join('')||`<div class="empty-state">还没有添加${heading}</div>`}</section></div>`;
+      <div class="demo-heading"><span>${heading}${list.length?' · '+list.length:''}</span><button type="button" data-provider-add>${window.Pipi.uiIcon('plus')} 添加服务商</button></div><section class="model-source-group" aria-label="${heading}">${list.map(sourceCard).join('')||`<div class="empty-state">还没有添加${heading}</div>`}</section></div>`;
   }
   function showSource(id,reveal=false){
     expanded=id;P().refresh();
@@ -486,7 +486,8 @@
         const result=results.find(item=>item.id===id),status=root.querySelector(`[data-relay-probe="${id}"]`);
         status.hidden=!result;
         status.dataset.status=result?.status||'';
-        status.textContent=result?(result.status==='ok'?'✓ ':'')+result.message:'';
+        status.textContent=result?result.message:'';
+        if(result?.status==='ok')status.insertAdjacentHTML('afterbegin',window.Pipi.uiIcon('check')+' ');
       }
     };
     const fields=groups.map(group=>{

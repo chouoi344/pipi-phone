@@ -20,7 +20,7 @@ async function fixture(overrides={},timers={}) {
   const document={querySelector:selector=>nodes.get(selector)||null,querySelectorAll:selector=>groups.get(selector)||[]};
   nodes.set('#view',{dataset:{route:'providers'},querySelector:document.querySelector,querySelectorAll:document.querySelectorAll});
   class Events {constructor(url){this.url=url;this.readyState=0;this.listeners=new Map();events.push(this);}addEventListener(name,callback){this.listeners.set(name,callback);}close(){this.closed=true;this.readyState=2;}emit(name,data){if(name==='open')this.readyState=1;this.listeners.get(name)?.({data:JSON.stringify(data)});}}
-  const P={esc:escape,getState:()=>state,icons:{back:'←',chevron:'›',add:'+'},toast:text=>toasts.push(text),refresh:()=>refreshes++,setState:next=>{state=next;},receiveState:next=>{state=next;},updateTyping:id=>calls.push({typing:id}),showView:(name,arg)=>calls.push({view:name,arg}),
+  const P={uiIcon:name=>`<span data-test-icon="${name}"></span>`,esc:escape,getState:()=>state,icons:{back:'←',chevron:'›',add:'+'},toast:text=>toasts.push(text),refresh:()=>refreshes++,setState:next=>{state=next;},receiveState:next=>{state=next;},updateTyping:id=>calls.push({typing:id}),showView:(name,arg)=>calls.push({view:name,arg}),
     api:async(route,body)=>{calls.push({route,body});if(route==='/api/engine/config')return structuredClone(config);if(route==='/api/engine/models/metadata'){const info=config.catalog?.[body.model]||{known:false,capabilities:['text','image','audio','tool_use'],maxContextTokens:0};return {timeoutSeconds:120,...info,capacity:{value:body.maxContextTokens||info.maxContextTokens||128000,source:body.maxContextTokens?'manual':info.maxContextTokens?'metadata':'fallback',recognized:!body.maxContextTokens&&!!info.maxContextTokens}};}if(route==='/api/engine/models/list')return {models:[{id:'unknown-chat',model:'unknown-chat',capabilities:['text'],maxContextTokens:0},{id:'gpt-4.1',model:'gpt-4.1',capabilities:['text','image','tool_use'],maxContextTokens:1047576,recommended:true}]};if(route==='/api/engine/models')config.ai=structuredClone(body.ai);
       if(route==='/api/engine/models/card'){
         const next=structuredClone(config.ai),index=next.sources.findIndex(source=>source.id===body.source.id);
@@ -179,7 +179,7 @@ function stationEditor(f){
   const editor=editorHarness(f);
   editor.nodes.set('.modal-submit',{classList:{add(){}}});
   editor.nodes.set('[data-relay-save-unverified]',{hidden:true});
-  for(const id of ['pipi','pipi-voice','pipi-image','pipi-auxiliary'])editor.nodes.set(`[data-relay-probe="${id}"]`,{hidden:true,dataset:{}});
+  for(const id of ['pipi','pipi-voice','pipi-image','pipi-auxiliary'])editor.nodes.set(`[data-relay-probe="${id}"]`,{hidden:true,dataset:{},insertAdjacentHTML(_position,markup){this.icon=markup;}});
   editor.nodes.set('.relay-submit',{append(){}});editor.nodes.set('.modal-header',{append(){}});
   f.document.createElement=()=>({});providerControls(f);f.engine.render('providers');f.engine.bind('providers');
   editor.open=()=>f.nodes.get('#model-relay').onclick();return editor;
@@ -656,7 +656,7 @@ test('station editor labels real groups and keeps a rejected key visible without
   f.P.api=async()=>{throw Object.assign(Error('请检查标红的分组密钥'),{code:'STATION_PROBE_FAILED',probeResults:[{id:'pipi',status:'ok',message:'分组验证通过'},{id:'pipi-voice',status:'error',message:'请复制语音模型分组密钥'}]});};
   await editor.current.save(form);
   const voice=editor.nodes.get('[data-relay-probe="pipi-voice"]');assert.equal(voice.hidden,false);assert.equal(voice.dataset.status,'error');assert.match(voice.textContent,/语音模型/);
-  assert.equal(editor.nodes.get('[data-relay-probe="pipi"]').textContent,'✓ 分组验证通过');
+  const success=editor.nodes.get('[data-relay-probe="pipi"]');assert.equal(success.textContent,'分组验证通过');assert.match(success.icon,/data-test-icon="check"/);
   assert.equal(editor.nodes.get('[data-relay-save-unverified]').hidden,true);assert.equal(editor.closed,0);assert.equal(form.elements['pipi-voice'].value,'KEY-pipi-voice');
 });
 

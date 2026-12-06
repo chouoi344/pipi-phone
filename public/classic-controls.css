@@ -67,7 +67,7 @@ body #view .me-status-button::before,
 body .view-stack-layer .me-status-button::before{content:"";position:absolute;top:8px;right:0;bottom:8px;left:0;z-index:-1;border:1px solid #d6d8da;border-radius:20px}
 .me-status-friends{width:44px;height:44px;border:none;background:transparent}
 .me-status-friends::before{content:"";position:absolute;top:9px;right:9px;bottom:9px;left:9px;border:1px solid #d6d8da;border-radius:50%}
-.me-status-friends::after{content:"···";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#747b80;font-size:13px;font-weight:700;letter-spacing:1px;line-height:1}
+.me-status-friends::after{content:"";display:inline-block;width:max(14px,1.15em);height:max(14px,1.15em);background-color:currentColor;-webkit-mask:url("/icons/ui/dots.svg") center/contain no-repeat;mask:url("/icons/ui/dots.svg") center/contain no-repeat;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#747b80;font-size:13px;font-weight:700;letter-spacing:1px;line-height:1}
 body #view .rp-card,
 body .view-stack-layer .rp-card{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-content:start}
 body #view .rp-card-open,

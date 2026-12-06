@@ -41,7 +41,7 @@ function fixture(type='redpacket'){
   const data={profile:{name:'我'},roles:[{id:'friend',name:'朋友',wechatId:'friend_id'}],wallet:{balanceCents:100000,transactions:[]},stickers:[{id:'saved',image:PNG}]};
   const calls=[],notices=[],reads=[],env={pending:[],document:null};let form,actError='',closes=0;
   const document={activeElement:null,querySelector:selector=>selector==='#overlay > .page-editor .modal-form'?form:form?.querySelector(selector),querySelectorAll:selector=>form?.querySelectorAll(selector)||[]};env.document=document;
-  const P={getState:()=>data,icons:{},esc:value=>String(value??''),avatar:()=>'',toast:message=>notices.push(message),refresh(){},closePage(){form.connected=false;},closeModal(){closes++;},goBack(){},
+  const P={uiIcon:name=>`<span data-test-icon="${name}"></span>`,getState:()=>data,icons:{},esc:value=>String(value??''),avatar:()=>'',toast:message=>notices.push(message),refresh(){},closePage(){form.connected=false;},closeModal(){closes++;},goBack(){},
     openPage(_title,html,submit){form=new Element('form',{},env);form.innerHTML='<div class="modal-header"></div>'+html;form.addEventListener('submit',async event=>{event.preventDefault();await submit(form);});},
     uploadImageData:async image=>image,
     uploadImage:async file=>{reads.push(file.name);if(file.error)throw new Error(file.error);return file.image;},

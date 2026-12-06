@@ -295,7 +295,7 @@
       if(url){
         return `<div class="ref-slot has-img"><img src="${esc(url)}" alt="${esc(kindLabel)}${idx+1}">${idx===0&&fieldKey==='faceReferences'?'<span class="ref-badge">主脸锚点</span>':''}<div class="ref-actions">${idx>0?`<button type="button" data-ref-primary="${fieldKey}:${idx}">设为主图</button>`:''}<button type="button" class="danger" data-ref-remove="${fieldKey}:${idx}">删除</button></div></div>`;
       }
-      return `<div class="ref-slot"><button type="button" class="ref-slot-add" data-ref-upload="${fieldKey}:${idx}"><span>＋</span><span>上传<span class="ref-kind">${esc(kindLabel)}</span></span></button></div>`;
+      return `<div class="ref-slot"><button type="button" class="ref-slot-add" data-ref-upload="${fieldKey}:${idx}"><span>${window.Pipi.uiIcon('plus')}</span><span>上传<span class="ref-kind">${esc(kindLabel)}</span></span></button></div>`;
     }).join('');
     return `<div class="ref-grid">${slots}</div>`;
   }
@@ -306,7 +306,7 @@
     const faceRefs=(r.faceReferences||[]).filter(safeMedia),bodyRefs=(r.bodyReferences||[]).filter(safeMedia);
     const fileInput='<input type="file" id="ref-image-input" accept="image/*" hidden>';
     if(inline)return '<div class="ref-inline">'+[['三视图',faceRefs,'faceReferences'],['全身图',bodyRefs,'bodyReferences']].map(([label,list,key])=>
-      `<div class="ref-inline-row"><div class="ref-inline-label">${label}<span>${list.length}/3${key==='bodyReferences'?' · 选填':''}</span></div><div class="ref-inline-images">${list.map((url,idx)=>`<button type="button" class="ref-inline-thumb" data-ref-menu="${key}:${idx}" aria-label="${label}${idx+1}${idx===0?'，主图':''}，管理"><img src="${esc(url)}" alt="${label}${idx+1}">${idx===0?'<span>主图</span>':''}</button>`).join('')}${list.length<3?`<button type="button" class="ref-inline-add" data-ref-upload="${key}:${list.length}" aria-label="上传${label}">＋</button>`:''}</div></div>`
+      `<div class="ref-inline-row"><div class="ref-inline-label">${label}<span>${list.length}/3${key==='bodyReferences'?' · 选填':''}</span></div><div class="ref-inline-images">${list.map((url,idx)=>`<button type="button" class="ref-inline-thumb" data-ref-menu="${key}:${idx}" aria-label="${label}${idx+1}${idx===0?'，主图':''}，管理"><img src="${esc(url)}" alt="${label}${idx+1}">${idx===0?'<span>主图</span>':''}</button>`).join('')}${list.length<3?`<button type="button" class="ref-inline-add" data-ref-upload="${key}:${list.length}" aria-label="上传${label}">${window.Pipi.uiIcon('plus')}</button>`:''}</div></div>`
     ).join('')+'</div>'+fileInput;
     const faceBlock=`<p class="section-title">三视图（${faceRefs.length}/3）</p>${renderRefSlots(faceRefs,'三视图','faceReferences')}`;
     const bodyBlock=`<p class="section-title">全身图（${bodyRefs.length}/3，选填）</p>${renderRefSlots(bodyRefs,'全身图','bodyReferences')}`;
@@ -453,7 +453,7 @@
     }
     return `<section class="engine-content life-library-panel life-memory-panel">
       <div class="life-memory-toolbar">
-        <div class="life-memory-heading"><h3>共同记忆</h3><button type="button" class="life-memory-add" data-engine-action="lm-add-memory">+ 添加记忆</button></div>
+        <div class="life-memory-heading"><h3>共同记忆</h3><button type="button" class="life-memory-add" data-engine-action="lm-add-memory">${window.Pipi.uiIcon('plus')} 添加记忆</button></div>
         <form id="lm-search-form" class="lm-toolbar"><input type="search" id="lm-search-input" maxlength="200" value="${esc(view.query)}" placeholder="搜索记忆" aria-label="搜索记忆" enterkeyhint="search"><button type="submit">搜索</button></form>
         <div class="life-memory-tools"><div class="lm-filters" aria-label="记忆状态">${filters}</div><button type="button" data-lm-manage>管理</button></div>
       </div>

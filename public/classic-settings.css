@@ -336,7 +336,7 @@ body .pt-profile .lb-voice-menu:popover-open::before{content:'选择音色';disp
 body .pt-profile .lb-voice-menu::backdrop{background:#0005;clip-path:inset(var(--pt-sheet-top) var(--pt-sheet-right) var(--pt-sheet-bottom) var(--pt-sheet-left) round var(--pt-frame-radius,0px))}
 body .pt-profile .lb-voice-menu button{position:relative;min-height:46px;margin-bottom:8px;padding:11px 32px 11px 11px;border:1px solid var(--pt-line);border-radius:12px;background:#fff;color:var(--pt-ink);font-size:13px;line-height:20px;box-shadow:none}
 body .pt-profile .lb-voice-menu button[aria-selected="true"]{padding:10px 31px 10px 10px;border:2px solid var(--pt-accent);background:var(--pt-selected);color:var(--pt-ink);font-weight:600}
-body .pt-profile .lb-voice-menu button[aria-selected="true"]::after{content:'✓';position:absolute;top:50%;right:11px;transform:translateY(-50%);color:var(--green);font-weight:700}
+body .pt-profile .lb-voice-menu button[aria-selected="true"]::after{content:"";display:inline-block;width:max(14px,1.15em);height:max(14px,1.15em);background-color:currentColor;-webkit-mask:url("/icons/ui/check.svg") center/contain no-repeat;mask:url("/icons/ui/check.svg") center/contain no-repeat;position:absolute;top:50%;right:11px;transform:translateY(-50%);color:var(--green);font-weight:700}
 body .pt-profile .lb-voice-menu p{padding:10px 0;color:var(--pt-secondary);font-size:12px;line-height:18px}
 @media (min-width: 761px){
 body .pt-profile .lb-voice-menu{--pt-frame-radius:34px}

@@ -57,7 +57,7 @@
       function paint(){
         const yearMonth=year+'-'+pad(month+1),previous=kind==='month'?String(year-1)+'-12':localDate(new Date(year,month,0)),next=kind==='month'?String(year+1)+'-01':localDate(new Date(year,month+1,1));
         const heading=kind==='month'?year+' 年':year+'年'+(month+1)+'月';
-        const header=`<div class="pipi-picker-period"><button type="button" data-picker-prev aria-label="${kind==='month'?'上一年':'上个月'}" ${min&&previous<min?'disabled':''}>‹</button><strong>${heading}</strong><button type="button" data-picker-next aria-label="${kind==='month'?'下一年':'下个月'}" ${max&&next>max?'disabled':''}>›</button></div>`;
+        const header=`<div class="pipi-picker-period"><button type="button" data-picker-prev aria-label="${kind==='month'?'上一年':'上个月'}" ${min&&previous<min?'disabled':''}>${window.Pipi.uiIcon('chevron-left')}</button><strong>${heading}</strong><button type="button" data-picker-next aria-label="${kind==='month'?'下一年':'下个月'}" ${max&&next>max?'disabled':''}>${window.Pipi.uiIcon('chevron-right')}</button></div>`;
         let grid;
         if(kind==='month')grid=`<div class="pipi-picker-month-grid">${Array.from({length:12},(_,index)=>{const value=year+'-'+pad(index+1);return `<button type="button" data-picker-value="${value}" aria-pressed="${value===input.value}" ${allowed(value)?'':'disabled'}>${index+1}月</button>`;}).join('')}</div>`;
         else{

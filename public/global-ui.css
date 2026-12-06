@@ -252,3 +252,27 @@ html[data-skin="waterdrop"] body #overlay .sheet-actions .sheet-action:nth-last-
 #auth-form .form-field {display:flex;align-items:center;justify-content:space-between;min-height:56px;border-bottom:1px solid var(--line);}
 #auth-form .form-field input {width:64%;border:0;background:transparent;} #auth-form .primary-btn {background:var(--ui-primary);} .auth-content:not(.is-setup) #auth-form:not(.has-password) .primary-btn {opacity:.45;}
 html[data-skin="waterdrop"] #view .auth-content {background:var(--wd-canvas);} html[data-skin="waterdrop"] #auth-form .form-field {padding:0 16px;border-radius:99px;background:var(--ui-group);}
+
+html[data-skin="waterdrop"] body #view.pt-settings-view,
+html[data-skin="waterdrop"] body .view-stack-layer.pt-settings-view,
+html[data-skin="waterdrop"] body #overlay > .page-editor,
+html[data-skin="waterdrop"] body #overlay > .wallet-overlay-page,
+html[data-skin="waterdrop"] body #overlay .wallet-transaction-detail,
+html[data-skin="waterdrop"] body #overlay .payment-message-detail,
+html[data-skin="waterdrop"] body .android-offline-page {
+  background:var(--wd-canvas);
+}
+html[data-skin="waterdrop"] body #view .life-content,
+html[data-skin="waterdrop"] body #view .me-content,
+html[data-skin="waterdrop"] body #view .content.skin-picker,
+html[data-skin="waterdrop"] body #view .content.page-content.feature-content,
+html[data-skin="waterdrop"] body #view .feature-content.has-own-album,
+html[data-skin="waterdrop"] body #view .feature-content.has-media-album,
+html[data-skin="waterdrop"] body #overlay .transfer-head {
+  background:transparent;
+}
+html[data-skin="waterdrop"] body #view .add-friend-content > .search-bar,
+html[data-skin="waterdrop"] body #view[data-route="new-friends"] > .new-friends-search,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="new-friends"] > .new-friends-search {
+  background:transparent; padding:8px 14px;
+}

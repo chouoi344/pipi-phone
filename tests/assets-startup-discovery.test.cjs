@@ -26,7 +26,7 @@ for(const [name,userAgent]of nativeSamples)for(const skin of ['classic','waterdr
  const built=await production(),html=built.files.get('/index.html').bytes.toString(),withoutScripts=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'');
  const staticSheets=[...withoutScripts.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g)];assert.equal(staticSheets.length,1);assert.equal(pathname(staticSheets[0][1]),'/dist/app.css');
  const f=head(html,{skin,userAgent});assert.deepEqual(f.active,['/dist/app.css']);assert.equal(f.context.document.documentElement.dataset.skin,skin);
- assert.equal(f.context.document.documentElement.style.backgroundColor,skin==='waterdrop'?'#f2f4f7':'#ededed');
+ assert.equal(f.context.document.documentElement.style.backgroundColor,skin==='waterdrop'?'#eef0f6':'#ededed');
  const parsed=new URL(f.requests[0],'http://local.test');assert.equal(parsed.searchParams.get('v'),hash(built.files.get(parsed.pathname).bytes).slice(0,16));
  assert.ok(html.indexOf('data-pipi-skin')<html.indexOf(staticSheets[0][0]),'the stored skin is applied before the CSS can paint');
  assert.doesNotMatch(html,/document\.write\s*\(|PipiSkinAssets|webview83/);

@@ -111,7 +111,7 @@ test('停用时间间隔提示后，旧开启设置不会向角色追加间隔�
 test('长对话整轮压缩，摘要写独立空间且聊天记录不变',async()=>{
   const messages=[];for(let i=1;i<=24;i++)messages.push(m(String(i*2-1),'user','甲'.repeat(200)),m(String(i*2),'assistant','乙'.repeat(200)));
   messages.push(m('49','user','当前问题'));
-  const f=fixture({capacity:900,messages});const before=structuredClone(f.state().messages);
+  const f=fixture({capacity:5600,messages});const before=structuredClone(f.state().messages);
   await P.run(f.opts);assert.equal(f.requests[0].purpose,'compress');assert.equal(f.requests[1].purpose,'chat');
   assert.equal(f.state().engine.summaries.r.text,'保留的旧事');assert.deepEqual(f.state().messages,before);
   assert.ok(JSON.stringify(f.requests[1].messages).includes('当前问题'));
@@ -123,16 +123,12 @@ test('保留比例分母是当前请求长度，保留最近整轮并缓存摘�
   assert.ok(summary);assert.equal(summary.coveredMessageId,'2');
   const second=JSON.stringify(f.requests.at(-1).messages);assert.ok(second.includes('近'.repeat(20)));assert.ok(second.includes('当前问题'));
 });
-test('摘要失败按整轮丢弃，最后一轮原文超限仍完整交给模型',async()=>{
+test('摘要失败按整轮丢弃，保留轮次仍超容量就不发送',async()=>{
   const f=fixture({capacity:500,messages:[m('1','user','旧'.repeat(500)),m('2','assistant','旧答'.repeat(500)),...protectedRecent(),m('3','user','最新'.repeat(1500))]});
   const call=f.api.call;f.api.call=async(s,r)=>{if(r.purpose==='compress')throw new Error('isolated compression failure');return call(s,r);};
   const before=structuredClone(f.state().messages);
-  assert.equal(await P.run(f.opts),'你好。\n今天好吗？');
-  assert.equal(f.state().engine.summaries.r,undefined);assert.equal(f.requests.length,1);
-  const sent=f.requests[0].messages;
-  assert.ok(P.estimate(sent)>f.config.maxContextTokens);
-  assert.ok(sent.some(m=>withoutTurnContext(m.content)==='最新'.repeat(1500)));
-  assert.ok(!JSON.stringify(sent).includes('旧答'));
+  await assert.rejects(P.run(f.opts),{code:'CONTEXT_LIMIT'});
+  assert.equal(f.state().engine.summaries.r,undefined);assert.equal(f.requests.length,0);
   assert.deepEqual(f.state().messages,before);
   assert.equal(f.state().engine.data.compression.lastError.message,'isolated compression failure');
 });
@@ -197,7 +193,7 @@ test('每阶段钩子顺序固定，打断后不保存摘要或执行动作',asy
 test('压缩与压缩失败回退保留组装钩子注入的消息和最近原话修改',async()=>{
   const module={id:'compression-hooks-test',name:'隔离钩子',description:'',settings:[],hooks:{afterAssemble(ctx){ctx.messages.push({role:'system',content:'AFTER_ASSEMBLE_INJECTION'});const current=ctx.messages.find(m=>typeof m.content==='string'&&m.content.includes('当前问题'));current.content+='|HOOK_EDIT';},beforeCompress(ctx){ctx.messages.push({role:'system',content:'BEFORE_COMPRESS_INJECTION'});}},tools:[],jobs:[],data:'compression-hooks-test',page:null};R.modules.push(module);
   try{for(const failCompression of [false,true]){
-    const f=fixture({capacity:500,messages:[m('1','user','旧'.repeat(1000)),m('2','assistant','旧答'.repeat(1000)),m('3','user','当前问题')]}),call=f.api.call;
+    const f=fixture({capacity:1700,messages:[m('1','user','旧'.repeat(1000)),m('2','assistant','旧答'.repeat(1000)),...protectedRecent(),m('3','user','当前问题')]}),call=f.api.call;
     if(failCompression)f.api.call=async(s,r)=>{if(r.purpose==='compress')throw new Error('isolated failure');return call(s,r);};
     await P.run(f.opts);const sent=f.requests.at(-1).messages,body=JSON.stringify(sent);for(const text of ['AFTER_ASSEMBLE_INJECTION','BEFORE_COMPRESS_INJECTION','当前问题|HOOK_EDIT'])assert.ok(body.includes(text),text);assert.equal(sent.filter(message=>message.role==='system').length,1);
   }}finally{R.modules.pop();}
@@ -391,22 +387,22 @@ test('自动识别容量在首轮压缩、整理预算和实际聊天请求中�
   assert.deepEqual(state.settings.ai.models,savedModels);
 });
 
-test('工具结果超出估算容量仍保留当前轮的完整调用与结果',async()=>{
-  const f=fixture({capacity:650,capabilities:['text','tool_use'],messages:[m('1','user','做件事')]});let requests=0;
+test('工具结果超过真实容量时保留完整动作且不发第二次请求',async()=>{
+  const f=fixture({capacity:1200,capabilities:['text','tool_use'],messages:[m('1','user','做件事')]});let requests=0;
   let prepared,executed=0;
   f.api.call=async(s,r)=>{
-    prepared=await r.prepareMessages(f.config,r.messages);
+    prepared=r.messages;await r.prepareMessages(f.config,prepared);
     return {message:requests++?{content:'完成'}:{content:'',tool_calls:[toolCall('1')]},model:f.config,modelId:'chat'};
   };
-  assert.equal(await P.run({...f.opts,tools:[toolDefinition],executeTool:async()=>{executed++;return '结果'.repeat(1000);}}),'完成');
-  assert.equal(requests,2);assert.equal(executed,1);assert.ok(P.estimate(prepared)>f.config.maxContextTokens);
+  await assert.rejects(P.run({...f.opts,tools:[toolDefinition],executeTool:async()=>{executed++;return '结果'.repeat(1000);}}),{code:'CONTEXT_LIMIT'});
+  assert.equal(requests,1);assert.equal(executed,1);
   assert.equal(prepared.find(m=>m.tool_calls).tool_calls[0].id,'1');
   assert.equal(prepared.find(m=>m.role==='tool').tool_call_id,'1');
   assert.equal(prepared.find(m=>m.role==='tool').content,'结果'.repeat(1000));
 });
 
-test('最新轮超过估算容量时不吞掉模型实际返回的容量错误',async()=>{
-  const f=fixture({capacity:500,messages:[m('1','user','当前原话'.repeat(1000))]});
+test('最新轮估算放得下时不吞掉上游实际返回的容量错误',async()=>{
+  const f=fixture({capacity:8000,messages:[m('1','user','当前原话'.repeat(1000))]});
   const expected=Object.assign(new Error('上游模型拒绝超出容量的请求'),{code:'PROVIDER_ERROR',upstreamStatus:400});
   let requests=0;
   f.api.call=async(s,r)=>{
@@ -568,7 +564,7 @@ test('summary 和 truncate 压缩后背景仍合并最新消息，摘要输入�
   for(const strategy of ['summary','truncate']){
     const messages=[];for(let i=1;i<=24;i++)messages.push(m(String(i*2-1),'user','旧事'.repeat(150)),m(String(i*2),'assistant','旧答'.repeat(150)));
     messages.push(m('49','user','当前问题'));
-    const f=fixture({capacity:900,messages});R.apply(f.state(),'compression',{strategy});
+    const f=fixture({capacity:7500,messages});R.apply(f.state(),'compression',{strategy});
     await P.run({...f.opts,replyGuidance:true});
     const sent=f.requests.at(-1).messages;
     assert.equal(sent.at(-1).role,'user');assert.ok(sent.at(-1).content.startsWith('<turn_context>'));

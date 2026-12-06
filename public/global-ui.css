@@ -628,8 +628,6 @@ html[data-skin="waterdrop"] body .skin-option-state,
 html[data-skin="waterdrop"] body .skin-option-unlocked,
 html[data-skin="waterdrop"] body .skin-sample-row.outgoing .skin-sample-avatar {background:rgba(86,92,156,.10);color:#565c9c;}
 html[data-skin="waterdrop"] body #view .skin-option.is-selected {box-shadow:0 8px 24px rgba(86,92,156,.16);}
-html[data-skin="waterdrop"] body #view .skin-sample[data-preview-skin="classic"] {background:rgba(255,255,255,.40);}
-html[data-skin="waterdrop"] body #view .skin-sample[data-preview-skin="classic"] .skin-sample-row.outgoing .skin-sample-bubble {background:rgba(86,92,156,.10);}
 html[data-skin="waterdrop"] body .auth-logo {box-shadow:inset 0 1.5px 2px #ffffffa6,inset 0 -2px 4px #ffffff40,0 6px 18px rgba(86,92,156,.125);}
 
 html[data-skin="waterdrop"] body #view .usage-metric-label .output,
@@ -655,3 +653,17 @@ html[data-skin="waterdrop"] body #overlay .wallet-pay-page.is-transfer .transfer
 html[data-skin="waterdrop"] body #overlay .farm-seed-options label {background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.75);border-radius:12px;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;}
 html[data-skin="waterdrop"] body #overlay .farm-seed-options label:focus-within {box-shadow:0 0 0 3px rgba(86,92,156,.14);}
 html[data-skin="waterdrop"] body #overlay .farm-seed-options label.is-selected {background:rgba(86,92,156,.10);border-color:rgba(86,92,156,.45);}
+
+/* h-3 补：首次使用须知在登录页、初次设置页也去掉绿色（这些页面不在 #view 规则覆盖内） */
+html[data-skin="waterdrop"] body .notice-shade {background:rgba(24,26,44,.39);}
+html[data-skin="waterdrop"] body .first-notice h2,
+html[data-skin="waterdrop"] body .first-notice .notice-intro span,
+html[data-skin="waterdrop"] body .first-notice .notice-conditions,
+html[data-skin="waterdrop"] body .first-notice .notice-conditions li,
+html[data-skin="waterdrop"] body .first-notice .notice-wish {color:#565c9c;}
+html[data-skin="waterdrop"] body .first-notice .notice-conditions {background:rgba(128,128,150,.09);}
+html[data-skin="waterdrop"] body .first-notice .notice-conditions li::marker {color:#565c9c;}
+html[data-skin="waterdrop"] body .first-notice .notice-letter p {color:#4a4f5c;}
+html[data-skin="waterdrop"] body .first-notice #dismiss-notice {background:#565c9c;color:#fff;}
+html[data-skin="waterdrop"] body .first-notice #dismiss-notice:active {background:#484e87;}
+html[data-skin="waterdrop"] body .first-notice .notice-reading:focus-visible {outline:2px solid rgba(86,92,156,.55);}

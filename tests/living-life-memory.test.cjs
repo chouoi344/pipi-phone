@@ -409,6 +409,7 @@ test('livingmemory SQLite store, tools, decay immunity, and HTTP 128MB import/ex
 
     // Tools: forget_memory refuses locked card, allows unlocked card
     const toolCtx={getState:()=>dummyState,mutate:fn=>({value:fn(dummyState),state:dummyState}),roleId:dRoleId,dataDir:testDir};
+    toolCtx.kind='chat';toolCtx.targetId='forget-now';dummyState.messages.push({id:toolCtx.targetId,roleId:dRoleId,sender:'user',type:'text',status:'pending',content:'请忘掉这件事'});
     const rLocked=await Memory.tools[0].execute('forget_memory',{memoryId:lockedCard.id},toolCtx);
     assert.equal(rLocked.forgotten,false);
     assert.equal(rLocked.locked,true);

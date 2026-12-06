@@ -280,7 +280,7 @@ test('v2.1 合并记忆工具召回后主动忘记，旧回执脱敏且保留ope
   if(calls===2){assert.match(JSON.stringify(sent),new RegExp(secret));return {message:{content:null,tool_calls:[{id:'forget-recalled-card',type:'function',function:{name:'memory_action',arguments:JSON.stringify({operation:'forget_memory',memoryId:card.id})}}]},model:f.config,modelId:'isolated'};}
   assert.doesNotMatch(JSON.stringify(sent),new RegExp(secret));const ops=sent.flatMap(m=>m.tool_calls||[]).map(call=>JSON.parse(call.function.arguments));assert.deepEqual(ops,[{operation:'recall_memory'},{operation:'forget_memory'}]);return {message:{content:'好，已经忘掉。'},model:f.config,modelId:'isolated'};
  };
- f.send('常用称呼是什么');await until(()=>!f.runtime.isBusy(f.roleId));assert.equal(calls,3);assert.equal(f.state().messages.at(-1).content,'好，已经忘掉。');assert.doesNotMatch(JSON.stringify(f.state().messages.filter(m=>m.sender==='assistant')),new RegExp(secret));
+ f.send('请忘掉这件事');await until(()=>!f.runtime.isBusy(f.roleId));assert.equal(calls,3);assert.equal(f.state().messages.at(-1).content,'好，已经忘掉。');assert.doesNotMatch(JSON.stringify(f.state().messages.filter(m=>m.sender==='assistant')),new RegExp(secret));
 });
 test('v2.1 recall_memory聚合调用回退纯文本时不把私密查询结果写成动作事实',async t=>{
  const {f,secret}=toolOnlyMemoryFixture(t);let calls=0;

@@ -524,3 +524,45 @@ html[data-skin="waterdrop"] { --message-highlight-ring:rgba(86,92,156,.4); }
 .model-parameters > summary::-webkit-details-marker {display:none;}
 .model-parameters > summary::after {content:"";display:inline-block;width:max(14px,1.15em);height:max(14px,1.15em);background-color:currentColor;-webkit-mask:url("/icons/ui/chevron-right.svg") center/contain no-repeat;mask:url("/icons/ui/chevron-right.svg") center/contain no-repeat;float:right;}
 .model-parameters[open] > summary::after {transform:rotate(90deg);}
+
+/* Status, conversation filters and the two sticker libraries. */
+#view .me-status-friends::after {width:18px;height:18px;border:0;border-radius:0;right:auto;bottom:auto;color:#7f7f7f;}
+html[data-skin="waterdrop"] body #view .me-status-friends::after {color:#68707c;}
+html[data-skin="waterdrop"] body #view [data-action="coming-scan"] .cell-icon {display:flex;width:36px;height:36px;align-items:center;justify-content:center;opacity:1;filter:none;}
+html[data-skin="waterdrop"] body #view [data-action="coming-scan"] .cell-icon .icon {display:none;}
+html[data-skin="waterdrop"] body #view [data-action="coming-scan"] .cell-icon::after {content:"";width:22px;height:22px;background:currentColor;-webkit-mask:url('/icons/ui/scan.svg') center/contain no-repeat;mask:url('/icons/ui/scan.svg') center/contain no-repeat;}
+#view .classic-chat-filters .filter-label {display:inline-flex;align-items:center;}
+#view .classic-chat-filters .filter-label .filter-badge {position:static;box-sizing:border-box;min-width:16px;height:16px;min-height:16px;margin:0 0 0 4px;padding:0 4.5px;border-radius:8px;background:#fa5151;color:#fff;font-size:11px;line-height:16px;font-weight:600;text-align:center;}
+html[data-skin="waterdrop"] #view .classic-chat-filters .filter-label .filter-badge {background:#f0565a;}
+#view .classic-chat-filters .filter-badge[hidden] {display:none;}
+#view .sticker-manager {--tile-bg:#fff;--add-bg:#fff;--add-line:#c8c8c8;--add-color:#b2b2b2;}
+html[data-skin="waterdrop"] #view .sticker-manager {--tile-bg:rgba(255,255,255,.45);--add-bg:rgba(255,255,255,.35);--add-line:rgba(86,92,156,.35);--add-color:#565c9c;}
+html body #view.pt-settings-view[data-route="stickers"] .pt-config-content.sticker-manager.semantic-library {padding-left:0;padding-right:0;}
+body #view .sticker-manager .sticker-grid {display:block;font-size:0;box-sizing:border-box;margin:0 16px 24px;padding:0;}
+body #view .sticker-manager .sticker-grid > button, body #view .sticker-manager .sticker-grid > article {position:relative;box-sizing:border-box;display:inline-block;vertical-align:top;width:calc((100% - 30px)/4);margin:0 0 10px;height:auto;min-height:0;padding:0;border:0;border-radius:12px;overflow:hidden;background:var(--tile-bg);}
+body #view .sticker-manager .sticker-grid > :not(:nth-child(4n+1)) {margin-left:10px;}
+body #view .sticker-manager .sticker-grid > button::before,body #view .sticker-manager .sticker-grid > article::before {content:"";display:block;padding-top:100%;}
+body #view[data-route] .sticker-manager .sticker-grid > .add-sticker {width:calc((100% - 30px)/4);min-height:0;border:0;background:var(--add-bg);color:var(--add-color);box-shadow:none;}
+body #view .sticker-manager .sticker-grid > .add-sticker::after {content:"";position:absolute;top:0;left:0;right:0;bottom:0;border:1px dashed var(--add-line);border-radius:12px;}
+body #view .sticker-manager .add-sticker .ui-symbol {position:absolute;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%);}
+html[data-skin="waterdrop"] #view .sticker-manager .add-sticker .ui-symbol {opacity:.7;}
+body #view .sticker-manager .sticker-grid img,body #view .sticker-manager .sticker-library-image {position:absolute;top:0;left:0;width:100%;height:100%;padding:0;border:0;object-fit:cover;}
+body #view .sticker-manager .sticker-library-meaning {position:absolute;bottom:4px;left:4px;width:auto;margin:0;padding:0 6px;height:18px;min-height:18px;border:0;border-radius:9px;background:rgba(0,0,0,.45);color:white;font-size:11px;line-height:18px;}
+body #view .sticker-manager .sticker-delete-mark {position:absolute;top:4px;right:4px;left:auto;bottom:auto;width:20px;height:20px;min-width:0;min-height:0;margin:0;padding:0;border:0;border-radius:50%;background:rgba(0,0,0,.45);color:white;display:flex;align-items:center;justify-content:center;}
+body #view .sticker-manager .sticker-delete-mark .ui-symbol {width:12px;height:12px;}
+body #view .sticker-manager .sticker-delete-mark::after {content:"";position:absolute;top:-12px;right:-12px;width:44px;height:44px;}
+html[data-skin="waterdrop"] body #view .add-friend-content > .search-bar + .section {margin-top:4px;}
+html[data-skin="waterdrop"] body #view .life-wardrobe-actions button + button {margin-left:8px;}
+html[data-skin="waterdrop"] body #view .life-wardrobe-actions [data-life-action="wardrobeImport"] {background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.85);color:#565c9c;box-shadow:none;}
+
+body #view.pt-settings-view .life-content > [id="life-panel-stickers"] {margin-left:-12px;margin-right:-12px;}
+body #view.pt-settings-view .life-content .life-stickers.sticker-manager {padding-left:0;padding-right:0;}
+body #view.pt-settings-view .life-content .life-stickers .sticker-grid {margin-left:15px;margin-right:15px;}
+html[data-skin="waterdrop"] body #view .pt-basic-root .life-wardrobe-heading button,
+html[data-skin="waterdrop"] body #view .pt-basic-root .life-photo-heading button,
+html[data-skin="waterdrop"] body #view .pt-basic-root .life-sticker-heading button,
+html[data-skin="waterdrop"] body #view .pt-basic-root .life-memory-add,
+html[data-skin="waterdrop"] body #view .pt-basic-root .life-memory-tool-heading button {height:32px;min-height:32px;padding:0 14px;font-size:14px;font-weight:500;border-radius:16px;}
+
+body #view .sticker-manager .sticker-grid > article {overflow:visible;}
+body #view .sticker-manager .sticker-library-image {border-radius:12px;overflow:hidden;}

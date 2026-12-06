@@ -58,7 +58,6 @@
   function uiIcon(name) {
     return `<span class="icon mask-icon ui-symbol" aria-hidden="true" style="--icon-url:url('/icons/ui/${name}.svg')"></span>`;
   }
-  icons.scan='<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5V6a2 2 0 0 1 2-2h2.500M15.500 4H18a2 2 0 0 1 2 2v2.500M20 15.500V18a2 2 0 0 1-2 2h-2.500M8.500 20H6a2 2 0 0 1-2-2v-2.500M2.500 12h19"/></svg>';
   icons.games=assetIcon('games',true);
   icons.farm='<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#07c160" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21v-9M12 14.500C12 10 9 7.500 4 7.500c0 4.500 3 7 8 7ZM12 12c0-4.500 2.800-7.500 8-8 .3 5-2.800 8-8 8ZM6 21h12"/></svg>';
   icons.miniProgram=assetIcon('mini-program-2-outlined');
@@ -1219,7 +1218,7 @@
     return `<nav class="classic-chat-filters" aria-label="筛选聊天">${[
       ['all','全部',0,'条未读消息'],
       ['unread','未读',roles.filter(role=>role.unread>0).length,'个未读会话'],
-      ['pinned','置顶',roles.filter(role=>role.pinned).length,'个置顶会话']
+      ['pinned','置顶',0,'个置顶会话']
     ].map(([key,label,count,unit])=>{const description=label+(count?'，'+(count>99?'99 以上':count)+unit:'');return `<button type="button" data-filter="${key}" aria-pressed="${key===chatFilter}" aria-label="${description}" title="${description}"><span class="filter-label">${label}<small class="filter-badge" aria-hidden="true"${count?'':' hidden'}>${count>99?'99+':count||''}</small></span></button>`;}).join('')}</nav>`;
   }
   function renderConversationGroup(pinned,rows){return `<section class="waterdrop-conversation-group" data-pinned="${pinned}" aria-label="${pinned?'置顶聊天':'其他聊天'}">${rows}</section>`;}
@@ -1276,7 +1275,7 @@
       const html=spacer(before)+rows+spacer(after);position+=(metrics?.groupExtra||0)/groups.filter(group=>group.length).length;
       return skin==='waterdrop'?`<section class="waterdrop-conversation-group" aria-label="${group[0].pinned?'置顶聊天':'其他聊天'}">${html}</section>`:html;
     }).join('');
-    const filters=[['all','全部',0],['unread','未读',visible.filter(role=>role.unread>0).length],['pinned','置顶',visible.filter(role=>role.pinned).length]];
+    const filters=[['all','全部',0],['unread','未读',visible.filter(role=>role.unread>0).length],['pinned','置顶',0]];
     const bar=`<nav class="classic-chat-filters" aria-label="筛选聊天">${filters.map(([key,label,count])=>`<button type="button" data-filter="${key}" aria-pressed="${key===filter}" aria-label="${label}"><span class="filter-label">${label}<small class="filter-badge" aria-hidden="true"${count?'':' hidden'}>${count>99?'99+':count||''}</small></span></button>`).join('')}</nav>`;
     const previewTitle=conversationTitle(filters[0][2]);
     const chrome=metrics?.chrome?metrics.chrome.replace(/(<h2[^>]*>)[^<]*(<\/h2>)/,'$1'+previewTitle+'$2').replace(/<nav class="classic-chat-filters"[\s\S]*?<\/nav>/,bar):header(previewTitle,{right:iconButton('plus','new-menu','添加')})+`<div class="search-bar"><button class="search-input-wrap search-entry" data-action="global-search" aria-label="搜索联系人与消息">${icons.search}<span>搜索</span></button></div>`+bar;

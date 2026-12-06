@@ -362,7 +362,7 @@ test('engine HTTP: send returns before generation, burst combines, usage and bac
   const sent=await until(async()=>{const s=await f.read();return ids.every(id=>s.messages.find(m=>m.id===id).status==='sent')&&s.messages.some(m=>m.content==='第二句！')&&s;},'三条合并回复');
   assert.equal(f.requests.length-before,1);assert.equal(sent.messages.filter(m=>m.sender==='assistant'&&m.status==='sent').length,2);
   const payload=JSON.stringify(f.requests.at(-1).body);for(const text of ['一','二','三'])assert.ok(payload.includes(text));
-  const projected=f.requests.at(-1).body.messages,latest=projected.at(-1);assert.equal(latest.role,'user');assert.match(latest.content,/^<turn_context>[\s\S]*<\/turn_context>\n三$/);assert.equal(projected.filter(message=>message.role==='system').length,1);
+  const projected=f.requests.at(-1).body.messages,latest=projected.at(-1);assert.equal(latest.role,'user');assert.match(latest.content,/^一\n二\n三\n<turn_context>[\s\S]*<\/turn_context>$/);assert.equal(projected.filter(message=>message.role==='system').length,1);
   assert.doesNotMatch(JSON.stringify(projected),/system_reminder|【回复要求】/);assert.doesNotMatch(projected[0].content,/当前时间：|<turn_context>/);
   assert.doesNotMatch(JSON.stringify(sent.messages),/turn_context|system_reminder|【回复要求】/);
   assert.doesNotMatch(JSON.stringify((await f.request('/api/backup')).body.state.messages),/turn_context|system_reminder|【回复要求】/);

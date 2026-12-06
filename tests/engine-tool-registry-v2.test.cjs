@@ -22,7 +22,7 @@ test('固定十个公开工具按字典顺序排列，聊天、余额与相册�
   assert.deepEqual(schema().map(t=>t.function.name),R.toolOrder.toSorted());
   assert.equal(schema().length,10);
   const before=JSON.stringify(schema());
-  send('user','今天一起去海边吧');state.wallet.balanceCents++;state.engine.data.actions.roleMedia=[{id:'test-media',roleId:role.id}];
+  ctx.targetId=send('user','今天一起去海边吧').id;state.wallet.balanceCents++;state.engine.data.actions.roleMedia=[{id:'test-media',roleId:role.id}];
   assert.equal(JSON.stringify(schema()),before);
   const tx=await R.executeTool('wallet_action',{operation:'send_transfer',amountYuan:1.23,note:'车票'},ctx);
   assert.equal(tx.amountYuan,1.23);

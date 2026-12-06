@@ -606,3 +606,33 @@ test('v2.1 payment-notice明确归为系统记录并区分收款/退还/到期�
  const f=fixture({messages:rows});for(const [id]of notices)f.state().wallet.transactions.push({id:'tx-'+id,direction:id==='d'?'in':'out'});await P.run(f.opts);const sent=f.requests.at(-1).messages;
  for(const [,actor,action,paymentType,phrase]of notices){const record=sent.find(message=>String(message.content).includes(phrase));assert.ok(record,phrase);assert.equal(record.role,'user');assert.ok(record.content.startsWith('[系统记录]'));assert.ok(record.content.includes('12.34元'));}assert.doesNotMatch(JSON.stringify(sent),/角色：你已退还/);
 });
+
+test('聊天请求只引用本好友仍有效的来源，手写和导入卡仍可用',async t=>{
+  const store=require('../lib/engine/memory-store.cjs'),fs=require('node:fs');
+  const dataDir=fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'pipi-chat-source-'));
+  t.after(()=>{store.close(dataDir);fs.rmSync(dataDir,{recursive:true,force:true});});
+  const f=fixture({messages:[m('turn','user','聊聊吧',{status:'pending'})]});
+  f.state().memories=[];
+  const rows=[m('old','user','较早的聊天'),m('withdrawn','system','你撤回了一条消息',{meta:{kind:'recalled'}}),m('foreign','user','B 的聊天',{roleId:'other'})];
+  const add=(roleId,content,origin,id)=>store.upsertCard(dataDir,f.state(),roleId,{content,origin},{sourceMessages:id?[{id}]:[]});
+  add('r','有效来源卡','auto','old');add('r','撤回来源卡','auto','withdrawn');add('r','错属来源卡','auto','foreign');
+  add('r','无来源自动卡','auto');add('other','另一好友卡','manual');add('r','亲手填写卡','manual');add('r','外部导入卡','livingmemory_import');
+  add('r','工具无来源卡','tool');
+  store.applyProfileUpdates(dataDir,f.state(),'r',[
+    {section:'basic',field:'兴趣',value:'较早有效的爱好',messageIds:['old']},
+    {section:'preferences',field:'爱好',value:'已撤回的爱好',messageIds:['withdrawn']}
+  ]);
+  await P.run({...f.opts,targetId:'turn',dataDir,getRoleMessage:(roleId,id)=>rows.find(m=>m.roleId===roleId&&m.id===id)});
+  const sent=JSON.stringify(f.requests.at(-1).messages);
+  for(const value of ['有效来源卡','亲手填写卡','外部导入卡','较早有效的爱好'])assert.ok(sent.includes(value),value);
+  for(const value of ['撤回来源卡','错属来源卡','另一好友卡','无来源自动卡','已撤回的爱好','工具无来源卡'])assert.ok(!sent.includes(value),value);
+});
+test('每轮记忆数量服从默认 8 张和用户设置的 30 张',async()=>{
+  for(const limit of [8,30]){
+    const f=fixture({messages:[m('turn','user','你好',{status:'pending'})]}),s=f.state();s.memories=[];
+    for(let i=0;i<35;i++)require('../lib/engine/memory-store.cjs').upsertCard(null,s,'r',{content:`样本卡_${i}_`,origin:'manual'});
+    if(limit===30)R.apply(s,'memory',{maxInjectCount:30});
+    await P.run({...f.opts,targetId:'turn'});
+    assert.equal(new Set(JSON.stringify(f.requests.at(-1).messages).match(/样本卡_\d+_/g)).size,limit);
+  }
+});

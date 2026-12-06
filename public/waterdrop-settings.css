@@ -64,7 +64,7 @@ html[data-skin="waterdrop"] body .pt-basic-root .life-wardrobe-outfit,
 html[data-skin="waterdrop"] body .pt-voice-form .pt-current-model{border-color:#e4ebef;border-radius:18px;background:linear-gradient(155deg,#fff,#f7fafc);box-shadow:inset 0 1px 1px #fff}
 html[data-skin="waterdrop"] body .pt-profile .lb-outreach-modes input:checked + span,
 html[data-skin="waterdrop"] body .pt-profile .lb-voice[aria-expanded="true"],
-html[data-skin="waterdrop"] body .pt-voice-form .pt-current-model.has-model{border-color:rgba(86,92,156,0.6);background:linear-gradient(145deg,#fcfffd,#ebf9f1);box-shadow:inset 0 1px 2px #fff,0 3px 9px rgba(86,92,156,0.03922)}
+html[data-skin="waterdrop"] body .pt-voice-form .pt-current-model.has-model{border-color:rgba(86,92,156,0.6);background:linear-gradient(145deg,#ffffff,#eeeff9);box-shadow:inset 0 1px 2px #fff,0 3px 9px rgba(86,92,156,0.03922)}
 html[data-skin="waterdrop"] body .pt-profile .lb-voice[aria-expanded="true"]{box-shadow:inset 0 0 0 1px rgba(86,92,156,0.32157)}
 html[data-skin="waterdrop"] body .pt-profile .lb-field input,
 html[data-skin="waterdrop"] body .pt-profile .lb-field textarea,
@@ -233,7 +233,7 @@ html[data-skin="waterdrop"] body #overlay .page-editor .small-note,
 html[data-skin="waterdrop"] body #overlay .page-editor .schedule-note{color:#606975}
 html[data-skin="waterdrop"] body #overlay .rp-pat-preview{display:inline-flex;align-items:center;margin:0 0 12px 2px;padding:6px 14px;border-radius:999px;background:rgba(86,92,156,.10);color:#565c9c;font-size:12.5px;font-weight:500}
 html[data-skin="waterdrop"] body #overlay .role-cover-picker #pick-role-cover{height:126px;border-radius:15px;border:1.5px dashed #c6d0de;background:#f6f8fb;color:#606975}
-html[data-skin="waterdrop"] body #overlay .role-cover-picker #pick-role-cover:active{border-color:var(--green);background:#eefaf3}
+html[data-skin="waterdrop"] body #overlay .role-cover-picker #pick-role-cover:active{border-color:rgba(86,92,156,.45);background:rgba(86,92,156,.10)}
 html[data-skin="waterdrop"] body #overlay .pt-settings-sheet .search-wrap{background:transparent}
 html[data-skin="waterdrop"] body #overlay .choice-row,
 html[data-skin="waterdrop"] body #overlay .provider-choice,

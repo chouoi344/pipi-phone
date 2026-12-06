@@ -566,3 +566,22 @@ html[data-skin="waterdrop"] body #view .pt-basic-root .life-memory-tool-heading 
 
 body #view .sticker-manager .sticker-grid > article {overflow:visible;}
 body #view .sticker-manager .sticker-library-image {border-radius:12px;overflow:hidden;}
+
+html[data-skin="waterdrop"] body #view .category-tabs .category-tab.active,
+html[data-skin="waterdrop"] body #view .category-tabs [aria-selected="true"],
+html[data-skin="waterdrop"] body #view .favorites-tabs button[aria-pressed="true"],
+html[data-skin="waterdrop"] body #view .favorites-tabs .active,
+html[data-skin="waterdrop"] body #view .chat-search-filters button[aria-pressed="true"],
+html[data-skin="waterdrop"] body #view .model-ui .relay-symbol,
+html[data-skin="waterdrop"] body .pt-settings-view .reminder-item[data-reminder-status="completed"] .reminder-status,
+html[data-skin="waterdrop"] body .reminder-item[data-reminder-status="completed"] .reminder-status,
+html[data-skin="waterdrop"] body .sched-slot-badge.free,
+html[data-skin="waterdrop"] body .lm-filters button[aria-pressed="true"],
+html[data-skin="waterdrop"] body #view .life-memory-tools .lm-filters button[aria-pressed="true"],
+html[data-skin="waterdrop"] body .life-album-month-options button[aria-pressed="true"] {background-color:rgba(86,92,156,.10);color:#565c9c;}
+html[data-skin="waterdrop"] body #overlay .pt-settings-sheet .reminder-repeat-options input:checked + span,
+html[data-skin="waterdrop"] body .reminder-repeat-options input:checked + span {background:rgba(86,92,156,.10);color:#565c9c;border:2px solid rgba(86,92,156,.45);}
+html[data-skin="waterdrop"] body .life-timeline-row[aria-current="time"] {background:rgba(86,92,156,.08);}
+html[data-skin="waterdrop"] body #overlay .wardrobe-import-seasons input:checked + span {background:rgba(86,92,156,.10);color:#565c9c;border-color:rgba(86,92,156,.30);}
+html[data-skin="waterdrop"] body #overlay .pt-settings-sheet select:focus,
+html[data-skin="waterdrop"] body #overlay .page-editor .form-field select:focus {border-color:rgba(86,92,156,.45);box-shadow:0 0 0 3px rgba(86,92,156,.14);}

@@ -614,18 +614,38 @@ test('聊天请求只引用本好友仍有效的来源，手写和导入卡仍�
   const f=fixture({messages:[m('turn','user','聊聊吧',{status:'pending'})]});
   f.state().memories=[];
   const rows=[m('old','user','较早的聊天'),m('withdrawn','system','你撤回了一条消息',{meta:{kind:'recalled'}}),m('foreign','user','B 的聊天',{roleId:'other'})];
-  const add=(roleId,content,origin,id)=>store.upsertCard(dataDir,f.state(),roleId,{content,origin},{sourceMessages:id?[{id}]:[]});
+  rows.push(m('forwarded','user','转来的聊天',{meta:{forwardedFromRole:'other'}}));
+  const add=(roleId,content,origin,...ids)=>store.upsertCard(dataDir,f.state(),roleId,{content,origin},{sourceMessages:ids.map(id=>({id}))});
   add('r','有效来源卡','auto','old');add('r','撤回来源卡','auto','withdrawn');add('r','错属来源卡','auto','foreign');
   add('r','无来源自动卡','auto');add('other','另一好友卡','manual');add('r','亲手填写卡','manual');add('r','外部导入卡','livingmemory_import');
   add('r','工具无来源卡','tool');
+  add('r','已删来源卡','auto','old','deleted');
+  add('r','转发来源卡','auto','forwarded');
+  add('r','混合来源卡','auto','old','foreign','deleted');
   store.applyProfileUpdates(dataDir,f.state(),'r',[
     {section:'basic',field:'兴趣',value:'较早有效的爱好',messageIds:['old']},
-    {section:'preferences',field:'爱好',value:'已撤回的爱好',messageIds:['withdrawn']}
+    {section:'preferences',field:'爱好',value:'已撤回的爱好',messageIds:['withdrawn']},
+    {section:'preferences',field:'住址',value:'消息删过的住址',messageIds:['deleted']},
+    {section:'preferences',field:'音乐',value:'错属会话的音乐',messageIds:['foreign']},
+    {section:'preferences',field:'书籍',value:'记忆卡删过的书名',memoryIds:['deleted-card'] }
   ]);
-  await P.run({...f.opts,targetId:'turn',dataDir,getRoleMessage:(roleId,id)=>rows.find(m=>m.roleId===roleId&&m.id===id)});
+  await P.run({...f.opts,targetId:'turn',dataDir,getRoleMessage:(roleId,id)=>rows.find(m=>m.roleId===roleId&&m.id===id),getMessageRole:id=>rows.find(m=>m.id===id)?.roleId});
   const sent=JSON.stringify(f.requests.at(-1).messages);
-  for(const value of ['有效来源卡','亲手填写卡','外部导入卡','较早有效的爱好'])assert.ok(sent.includes(value),value);
-  for(const value of ['撤回来源卡','错属来源卡','另一好友卡','无来源自动卡','已撤回的爱好','工具无来源卡'])assert.ok(!sent.includes(value),value);
+  for(const value of ['有效来源卡','亲手填写卡','外部导入卡','无来源自动卡','工具无来源卡','已删来源卡','较早有效的爱好','消息删过的住址'])assert.ok(sent.includes(value),value);
+  for(const value of ['撤回来源卡','错属来源卡','另一好友卡','转发来源卡','混合来源卡','已撤回的爱好','错属会话的音乐','记忆卡删过的书名'])assert.ok(!sent.includes(value),value);
+});
+test('清空聊天后，下次模型请求继续使用自动记忆',async()=>{
+  const S=require('../lib/state.cjs'),store=require('../lib/engine/memory-store.cjs');
+  const f=fixture(),s=f.state();Object.assign(s,S.initial());
+  S.apply(s,'role.save',{name:'甲'});
+  s.roles[0].id='r';
+  const {ai}=fixture().state().settings;s.settings.ai=ai;
+  const role=s.roles[0],source=S.message(s,role,'user','上次聊天原文');
+  store.upsertCard(null,s,role.id,{content:'整理出的共同记忆',origin:'auto'},{sourceMessages:[{id:source.id}]});
+  S.apply(s,'conversation.clear',{roleId:role.id});assert.equal(s.messages.length,0);
+  const newMessage=S.message(s,role,'user','新的聊天','text',{status:'pending'});
+  await P.run({...f.opts,targetId:newMessage.id});
+  assert.match(JSON.stringify(f.requests.at(-1).messages),/整理出的共同记忆/);
 });
 test('每轮记忆数量服从默认 8 张和用户设置的 30 张',async()=>{
   for(const limit of [8,30]){

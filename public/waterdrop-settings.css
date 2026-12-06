@@ -99,7 +99,7 @@ html[data-skin="waterdrop"] body .pt-config-content .rp-search input:focus,
 html[data-skin="waterdrop"] body .pt-config-content .search-wrap input:focus,
 html[data-skin="waterdrop"] body .pt-config-content > .engine-search:focus{background:#fff;border-color:var(--accent);box-shadow:0 0 0 3px rgba(86,92,156,.14)}
 html[data-skin="waterdrop"] body .pt-profile .pt-field-grid input{border:0;background:transparent;box-shadow:none}
-html[data-skin="waterdrop"] body .pt-settings-save{border-top:1px solid rgba(255,255,255,.6);background:var(--wd-save-fill);box-shadow:0 -4px 18px #263e5005;-webkit-backdrop-filter:var(--wd-save-filter);backdrop-filter:var(--wd-save-filter)}
+html[data-skin="waterdrop"] body .pt-settings-view > .pt-settings-save{border-top:1px solid rgba(255,255,255,.6);background:var(--wd-save-fill);box-shadow:0 -4px 18px #263e5005;-webkit-backdrop-filter:var(--wd-save-filter);backdrop-filter:var(--wd-save-filter)}
 html[data-skin="waterdrop"] body .pt-basic-root .life-wardrobe-heading > button,
 html[data-skin="waterdrop"] body .pt-basic-root .life-photo-heading > button,
 html[data-skin="waterdrop"] body .pt-basic-root .life-sticker-heading > button{height:32px;min-height:32px;padding:0 14px;border:0;border-radius:16px;background:#565c9c;color:#fff;font-size:14px;font-weight:500;box-shadow:0 3px 8px rgba(86,92,156,.22)}
@@ -344,7 +344,7 @@ html[data-skin="waterdrop"] body #overlay .page-editor .wallet-pay-page.is-redpa
 html[data-skin="waterdrop"] body #overlay .transfer-head > .avatar,
 html[data-skin="waterdrop"] body #overlay .wallet-recipient > .avatar{border:2px solid #fff;border-radius:50%;box-shadow:0 3px 10px #354c5f0a}
 html[data-skin="waterdrop"] body #overlay .wallet-pay-confirm{font-size:16px;font-weight:500}
-html[data-skin="waterdrop"] body .redpacket-sticker-panel{border:var(--wd-rim);border-radius:26px 26px 0 0;background:#fbf7f1;box-shadow:0 -5px 20px #75533b12}
+html[data-skin="waterdrop"] body .redpacket-sticker-panel{border:var(--wd-rim);border-radius:26px 26px 0 0;box-shadow:0 -5px 20px #75533b12}
 html[data-skin="waterdrop"] body .redpacket-sticker-tabs{background:#f1e9e2;border-color:#ffffffb3}
 html[data-skin="waterdrop"] body .redpacket-sticker-tabs > button[aria-selected="true"]{border-radius:999px;background:#fff9f1;box-shadow:var(--wd-shadow)}
 html[data-skin="waterdrop"] body .redpacket-emoji-search{border:var(--wd-rim);border-radius:999px;background:#fffdf9}

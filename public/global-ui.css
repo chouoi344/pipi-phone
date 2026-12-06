@@ -591,7 +591,15 @@ html[data-skin="waterdrop"] body section.redpacket-sticker-panel {background:var
 html[data-skin="waterdrop"] body #overlay .profile-avatar-preview,
 html[data-skin="waterdrop"] body #view .profile-avatar-preview,
 html[data-skin="waterdrop"] body #view .favorites-tabs {background:transparent;}
-html[data-skin="waterdrop"] body #view .favorite-card {margin:0 14px 10px;background:rgba(255,255,255,.30);border:1px solid rgba(255,255,255,.55);border-radius:22px;box-shadow:var(--wd-card-shadow);-webkit-backdrop-filter:var(--ui-card-filter);backdrop-filter:var(--ui-card-filter);}
+html[data-skin="waterdrop"] body #view .favorite-card {margin:0 14px 10px;}
+html[data-skin="waterdrop"] body #view .favorite-card,
+html[data-skin="waterdrop"] body #view .pt-basic-root .life-wardrobe-item,
+html[data-skin="waterdrop"] body #overlay .forward-mode,
+html[data-skin="waterdrop"] body #overlay .forward-mode ~ .section,
+html[data-skin="waterdrop"] body #view .pt-config-content > .category-tabs {background:rgba(255,255,255,.30);border:1px solid rgba(255,255,255,.55);border-radius:22px;box-shadow:var(--wd-card-shadow);-webkit-backdrop-filter:var(--ui-card-filter);backdrop-filter:var(--ui-card-filter);}
+html[data-skin="waterdrop"] body #view .pt-profile .sample-dialogs-box,
+html[data-skin="waterdrop"] body #overlay .forward-mode .cell,
+html[data-skin="waterdrop"] body #overlay .forward-mode ~ .section .forward-recipient {background:rgba(255,255,255,.40);border:0;border-radius:12px;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;}
 
 html[data-skin="waterdrop"] body #view .first-notice,
 html[data-skin="waterdrop"] body #view .notice-conditions {color:#565c9c;}

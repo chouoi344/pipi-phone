@@ -171,7 +171,7 @@ html[data-skin="waterdrop"] #view .page-note,html[data-skin="waterdrop"] #view .
 #overlay .modal-sheet.page-editor .modal-body label.form-field textarea {flex-basis:100%;}
 #overlay .page-editor[aria-label="添加新的朋友"] .form-field,#overlay .page-editor[aria-label="设置备注和标签"] .form-field {display:flex;align-items:center;min-height:56px;justify-content:space-between;flex-wrap:wrap;}
 #overlay .page-editor .form-field textarea {width:100%;} #overlay .rp-pat-preview {font-size:13px;color:var(--ui-secondary);}
-html[data-skin="waterdrop"] #overlay .page-editor[data-navigation="cancel"] {left:8px;right:8px;bottom:8px;max-height:calc(100% - 16px);border-radius:26px;overflow:hidden;}
+html[data-skin="waterdrop"] #overlay .page-editor[data-navigation="cancel"] {left:0;right:0;bottom:0;overflow:hidden;}
 
 #view .new-friend-row {min-height:72px;} #view .new-friend-row .cell-title {font-size:17px;} #view .new-friend-row .cell-desc {margin-top:3px;font-size:13.5px;color:var(--ui-secondary);} #view .new-friend-create {margin-top:8px;} #view .new-friends-search .search-input-wrap {height:36px;min-height:36px;font-size:16px;}
 html[data-skin="waterdrop"] #view .content.new-friends {flex:0 1 auto;margin:0 14px;border-radius:22px;background:var(--ui-group);}
@@ -424,4 +424,61 @@ html[data-skin="waterdrop"] body .schedule-wardrobe-dialog input:not([type="chec
 html[data-skin="waterdrop"] body .schedule-wardrobe-dialog textarea:focus,
 html[data-skin="waterdrop"] body .schedule-wardrobe-dialog select:focus {
   box-shadow:0 0 0 3px rgba(86,92,156,.14);
+}
+
+html[data-skin="waterdrop"] {
+  --wd-sheet-fill:rgba(248,247,253,.88); --wd-sheet-filter:blur(24px) saturate(160%);
+}
+html[data-skin="waterdrop"][data-glass="lite"] {
+  --wd-sheet-fill:rgba(248,247,253,.97); --wd-sheet-filter:none;
+}
+@media (prefers-reduced-transparency:reduce) {
+  html[data-skin="waterdrop"] { --wd-sheet-fill:rgba(248,247,253,.97); --wd-sheet-filter:none; }
+}
+html[data-skin="waterdrop"] body #overlay > .page-editor {
+  position:absolute; bottom:0; left:0; right:0; width:100%; max-width:none; margin-left:0; box-sizing:border-box;
+}
+html[data-skin="waterdrop"] body #overlay > .modal-sheet:not(.page-editor):not(.alert-dialog),
+html[data-skin="waterdrop"] body #overlay > .pt-settings-sheet.page-editor,
+html[data-skin="waterdrop"] body #overlay > .model-sheet,
+html[data-skin="waterdrop"] body #overlay > .usage-sheet,
+html[data-skin="waterdrop"] body #overlay > .contact-remark-editor,
+html[data-skin="waterdrop"] body #overlay > .chat-background-editor,
+html[data-skin="waterdrop"] body #overlay > .classic-entry-sheet,
+html[data-skin="waterdrop"] body #overlay > .skin-activation-sheet,
+html[data-skin="waterdrop"] body #overlay > .pipi-picker-sheet,
+html[data-skin="waterdrop"] body #overlay > section.modal-sheet.voice-confirm-card[role="dialog"],
+html[data-skin="waterdrop"] body #overlay .wardrobe-import-dialog,
+html[data-skin="waterdrop"] body .schedule-wardrobe-dialog,
+html[data-skin="waterdrop"] body .life-album-photo-dialog {
+  left:0; right:0; bottom:0; width:100%; max-width:none; box-sizing:border-box; margin:0;
+  border:1px solid rgba(255,255,255,.8); border-bottom:0; border-radius:26px 26px 0 0; background:var(--wd-sheet-fill);
+  box-shadow:0 -8px 30px rgba(38,58,81,.15); -webkit-backdrop-filter:var(--wd-sheet-filter); backdrop-filter:var(--wd-sheet-filter);
+}
+html[data-skin="waterdrop"] body #overlay .wardrobe-import-dialog,
+html[data-skin="waterdrop"] body .schedule-wardrobe-dialog,
+html[data-skin="waterdrop"] body .life-album-photo-dialog {
+  top:auto; transform:none;
+}
+html[data-skin="waterdrop"] body #overlay .page-editor .modal-form,
+html[data-skin="waterdrop"] body #overlay .page-editor .modal-body,
+html[data-skin="waterdrop"] body #overlay .page-editor .modal-header,
+html[data-skin="waterdrop"] body #overlay .modal-sheet .modal-body,
+html[data-skin="waterdrop"] body #overlay .modal-sheet .modal-form,
+html[data-skin="waterdrop"] body #overlay .modal-sheet .modal-header,
+html[data-skin="waterdrop"] body #overlay .page-editor .modal-error {
+  background:transparent !important;
+}
+html[data-skin="waterdrop"] body #overlay .provider-model-actions {
+  background:rgba(248,247,253,.92); border-top:1px solid rgba(30,30,60,.06);
+}
+html[data-skin="waterdrop"] body #overlay .moment-compose,
+html[data-skin="waterdrop"] body #overlay .wallet-pay-fields,
+html[data-skin="waterdrop"] body #overlay .transcript-content,
+html[data-skin="waterdrop"] body #overlay .forward-detail {
+  background:var(--wd-card-fill); border:1px solid rgba(255,255,255,.55); border-radius:22px;
+  box-shadow:var(--wd-card-shadow); -webkit-backdrop-filter:var(--ui-card-filter); backdrop-filter:var(--ui-card-filter);
+}
+html[data-skin="waterdrop"] body #overlay > .sheet-actions {
+  position:absolute; left:8px; right:8px; width:auto; max-width:none; box-sizing:border-box;
 }

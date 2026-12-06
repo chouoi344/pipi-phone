@@ -427,13 +427,13 @@ html[data-skin="waterdrop"] body .schedule-wardrobe-dialog select:focus {
 }
 
 html[data-skin="waterdrop"] {
-  --wd-sheet-fill:rgba(248,247,253,.88); --wd-sheet-filter:blur(24px) saturate(160%);
+  --wd-save-fill:rgba(248,247,253,.72); --wd-save-filter:blur(20px) saturate(160%); --wd-sheet-fill:rgba(248,247,253,.88); --wd-sheet-filter:blur(24px) saturate(160%);
 }
 html[data-skin="waterdrop"][data-glass="lite"] {
-  --wd-sheet-fill:rgba(248,247,253,.97); --wd-sheet-filter:none;
+  --wd-save-fill:rgba(248,247,253,.97); --wd-save-filter:none; --wd-sheet-fill:rgba(248,247,253,.97); --wd-sheet-filter:none;
 }
 @media (prefers-reduced-transparency:reduce) {
-  html[data-skin="waterdrop"] { --wd-sheet-fill:rgba(248,247,253,.97); --wd-sheet-filter:none; }
+  html[data-skin="waterdrop"] { --wd-save-fill:rgba(248,247,253,.97); --wd-save-filter:none; --wd-sheet-fill:rgba(248,247,253,.97); --wd-sheet-filter:none; }
 }
 html[data-skin="waterdrop"] body #overlay > .page-editor {
   position:absolute; bottom:0; left:0; right:0; width:100%; max-width:none; margin-left:0; box-sizing:border-box;
@@ -585,3 +585,9 @@ html[data-skin="waterdrop"] body .life-timeline-row[aria-current="time"] {backgr
 html[data-skin="waterdrop"] body #overlay .wardrobe-import-seasons input:checked + span {background:rgba(86,92,156,.10);color:#565c9c;border-color:rgba(86,92,156,.30);}
 html[data-skin="waterdrop"] body #overlay .pt-settings-sheet select:focus,
 html[data-skin="waterdrop"] body #overlay .page-editor .form-field select:focus {border-color:rgba(86,92,156,.45);box-shadow:0 0 0 3px rgba(86,92,156,.14);}
+
+html[data-skin="waterdrop"] body section.redpacket-sticker-panel {background:var(--wd-sheet-fill);border-top:1px solid rgba(255,255,255,.8);-webkit-backdrop-filter:var(--wd-sheet-filter);backdrop-filter:var(--wd-sheet-filter);}
+html[data-skin="waterdrop"] body #overlay .profile-avatar-preview,
+html[data-skin="waterdrop"] body #view .profile-avatar-preview,
+html[data-skin="waterdrop"] body #view .favorites-tabs {background:transparent;}
+html[data-skin="waterdrop"] body #view .favorite-card {margin:0 14px 10px;background:rgba(255,255,255,.30);border:1px solid rgba(255,255,255,.55);border-radius:22px;box-shadow:var(--wd-card-shadow);-webkit-backdrop-filter:var(--ui-card-filter);backdrop-filter:var(--ui-card-filter);}

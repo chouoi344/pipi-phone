@@ -84,16 +84,22 @@ html[data-skin="waterdrop"] .view-stack-layer[data-route="discover"] > .content,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="me"] > .content{padding-bottom:calc(94px + var(--safe-bottom,0px));background:var(--wd-canvas)}
 html[data-skin="waterdrop"] #view > .search-bar,
 html[data-skin="waterdrop"] .view-stack-layer > .search-bar{padding:4px 12px 10px;background:transparent}
+html[data-skin="waterdrop"] #view .add-friend-content > .search-bar .search-input-wrap,
 html[data-skin="waterdrop"] #view > .search-bar .search-input-wrap,
 html[data-skin="waterdrop"] .view-stack-layer > .search-bar .search-input-wrap{min-height:44px;height:auto;padding-top:6px;padding-bottom:6px;border:0;border-radius:999px;isolation:isolate;background:transparent;box-shadow:none}
+html[data-skin="waterdrop"] #view .add-friend-content > .search-bar .search-input-wrap::before,
 html[data-skin="waterdrop"] #view > .search-bar .search-input-wrap::before,
 html[data-skin="waterdrop"] .view-stack-layer > .search-bar .search-input-wrap::before{content:"";position:absolute;z-index:-1;top:3px;right:0;bottom:3px;left:0;pointer-events:none;border:1px solid rgba(255,255,255,.96);border-radius:inherit;background:rgba(255,255,255,.86);box-shadow:0 2px 8px rgba(15,25,40,.04)}
+html[data-skin="waterdrop"] #view .add-friend-content > .search-bar .search-input-wrap input,
 html[data-skin="waterdrop"] #view > .search-bar .search-input-wrap input,
 html[data-skin="waterdrop"] .view-stack-layer > .search-bar .search-input-wrap input{height:auto;min-height:32px;font-size:14px;line-height:1.45}
+html[data-skin="waterdrop"] #view .add-friend-content > .search-bar .search-input-wrap input::placeholder,
 html[data-skin="waterdrop"] #view > .search-bar .search-input-wrap input::placeholder,
 html[data-skin="waterdrop"] .view-stack-layer > .search-bar .search-input-wrap input::placeholder,
+html[data-skin="waterdrop"] #view .add-friend-content > .search-bar .search-input-wrap > span:last-child,
 html[data-skin="waterdrop"] #view > .search-bar .search-input-wrap > span:last-child,
 html[data-skin="waterdrop"] .view-stack-layer > .search-bar .search-input-wrap > span:last-child{font-size:13.5px;color:#8e96a3}
+html[data-skin="waterdrop"] #view .add-friend-content > .search-bar .search-input-wrap .icon,
 html[data-skin="waterdrop"] #view > .search-bar .search-input-wrap .icon,
 html[data-skin="waterdrop"] .view-stack-layer > .search-bar .search-input-wrap .icon{width:17px;height:17px;color:var(--icon-muted)}
 html[data-skin="waterdrop"] .classic-chat-filters{justify-content:center;margin:0 12px 10px;padding:0 4px;min-height:44px;border:1px solid rgba(255,255,255,.96);border-radius:999px;background:rgba(255,255,255,.88);-webkit-backdrop-filter:var(--glass-scroll-filter);backdrop-filter:var(--glass-scroll-filter);box-shadow:0 2px 10px rgba(15,25,42,.04),inset 0 1px 1px #fff}

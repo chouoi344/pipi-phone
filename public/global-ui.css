@@ -276,3 +276,152 @@ html[data-skin="waterdrop"] body #view[data-route="new-friends"] > .new-friends-
 html[data-skin="waterdrop"] body .view-stack-layer[data-route="new-friends"] > .new-friends-search {
   background:transparent; padding:8px 14px;
 }
+
+html[data-skin="waterdrop"] {
+  --wd-card-fill:rgba(255,255,255,.30);
+}
+html[data-skin="waterdrop"] body #overlay,
+html[data-skin="waterdrop"] body dialog {
+  --wd-card-fill:rgba(255,255,255,.55);
+}
+html[data-skin="waterdrop"] body #view .ref-grid,
+html[data-skin="waterdrop"] body #view .sched-weather-banner,
+html[data-skin="waterdrop"] body #view .sched-outfit-card,
+html[data-skin="waterdrop"] body #view .lm-toolbar,
+html[data-skin="waterdrop"] body #view .lm-controls,
+html[data-skin="waterdrop"] body #view .life-library-panel.sticker-manager,
+html[data-skin="waterdrop"] body #view .farm-owner,
+html[data-skin="waterdrop"] body #view .model-ui .form-block,
+html[data-skin="waterdrop"] body #view .model-ui .kind-line,
+html[data-skin="waterdrop"] body #view .model-ui .provider-grid,
+html[data-skin="waterdrop"] body #view .model-preference-row,
+html[data-skin="waterdrop"] body #view .model-parameter-page .model-edit-group,
+html[data-skin="waterdrop"] body #view .role-bio,
+html[data-skin="waterdrop"] body #view .memory-card,
+html[data-skin="waterdrop"] body #view .usage-detail-card,
+html[data-skin="waterdrop"] body #view .wallet-detail-summary,
+html[data-skin="waterdrop"] body #view .engine-subtabs,
+html[data-skin="waterdrop"] body #view .provider-tabs,
+html[data-skin="waterdrop"] body #view .chat-search-filters,
+html[data-skin="waterdrop"] body #view .model-parameter-page .model-parameters>summary {
+  background:var(--wd-card-fill); border:1px solid rgba(255,255,255,.55); border-radius:22px;
+  box-shadow:var(--wd-card-shadow); -webkit-backdrop-filter:var(--ui-card-filter); backdrop-filter:var(--ui-card-filter);
+}
+html[data-skin="waterdrop"] body #view .engine-subtabs,
+html[data-skin="waterdrop"] body #view .provider-tabs,
+html[data-skin="waterdrop"] body #view .chat-search-filters,
+html[data-skin="waterdrop"] body #view .model-parameter-page .model-parameters>summary {
+  border-radius:18px;
+}
+html[data-skin="waterdrop"] body #view .ledger-day,
+html[data-skin="waterdrop"] body #view .wallet-page .feature-section-label,
+html[data-skin="waterdrop"] body #view .notification-content,
+html[data-skin="waterdrop"] body #view .life-moment-feed .life-comment,
+html[data-skin="waterdrop"] body #view .inline-note,
+html[data-skin="waterdrop"] body #view .notice,
+html[data-skin="waterdrop"] body #view .models-list,
+html[data-skin="waterdrop"] body #view .setting-result,
+html[data-skin="waterdrop"] body #view #lm-search-form button {
+  background:rgba(255,255,255,.40); border:0; border-radius:12px; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none;
+}
+html[data-skin="waterdrop"] body #view .schedule-wardrobe-dialog input,
+html[data-skin="waterdrop"] body #view .schedule-wardrobe-dialog textarea,
+html[data-skin="waterdrop"] body #view .schedule-wardrobe-dialog select,
+html[data-skin="waterdrop"] body #view .lb-voice-value,
+html[data-skin="waterdrop"] body #view .lb-city-editor input,
+html[data-skin="waterdrop"] body #view .model-ui .search-wrap input,
+html[data-skin="waterdrop"] body #view .rp-textarea,
+html[data-skin="waterdrop"] body #view .rp-prompt,
+html[data-skin="waterdrop"] body #view .usage-search,
+html[data-skin="waterdrop"] body #view .moment-compose-text {
+  background:rgba(255,255,255,.55); border:1px solid rgba(255,255,255,.75); border-radius:12px; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none;
+}
+html[data-skin="waterdrop"] body #view .schedule-wardrobe-dialog input:focus,
+html[data-skin="waterdrop"] body #view .schedule-wardrobe-dialog textarea:focus,
+html[data-skin="waterdrop"] body #view .schedule-wardrobe-dialog select:focus,
+html[data-skin="waterdrop"] body #view .lb-voice-value:focus,
+html[data-skin="waterdrop"] body #view .lb-city-editor input:focus,
+html[data-skin="waterdrop"] body #view .model-ui .search-wrap input:focus,
+html[data-skin="waterdrop"] body #view .rp-textarea:focus,
+html[data-skin="waterdrop"] body #view .rp-prompt:focus,
+html[data-skin="waterdrop"] body #view .usage-search:focus,
+html[data-skin="waterdrop"] body #view .moment-compose-text:focus,
+html[data-skin="waterdrop"] body #view .usage-search:focus-within {
+  box-shadow:0 0 0 3px rgba(86,92,156,.14);
+}
+html[data-skin="waterdrop"] body #overlay .ref-grid,
+html[data-skin="waterdrop"] body #overlay .sched-weather-banner,
+html[data-skin="waterdrop"] body #overlay .sched-outfit-card,
+html[data-skin="waterdrop"] body #overlay .lm-toolbar,
+html[data-skin="waterdrop"] body #overlay .lm-controls,
+html[data-skin="waterdrop"] body #overlay .life-library-panel.sticker-manager,
+html[data-skin="waterdrop"] body #overlay .farm-owner,
+html[data-skin="waterdrop"] body #overlay .model-ui .form-block,
+html[data-skin="waterdrop"] body #overlay .model-ui .kind-line,
+html[data-skin="waterdrop"] body #overlay .model-ui .provider-grid,
+html[data-skin="waterdrop"] body #overlay .model-preference-row,
+html[data-skin="waterdrop"] body #overlay .model-parameter-page .model-edit-group,
+html[data-skin="waterdrop"] body #overlay .role-bio,
+html[data-skin="waterdrop"] body #overlay .memory-card,
+html[data-skin="waterdrop"] body #overlay .usage-detail-card,
+html[data-skin="waterdrop"] body #overlay .wallet-detail-summary,
+html[data-skin="waterdrop"] body #overlay .engine-subtabs,
+html[data-skin="waterdrop"] body #overlay .provider-tabs,
+html[data-skin="waterdrop"] body #overlay .chat-search-filters,
+html[data-skin="waterdrop"] body #overlay .model-parameter-page .model-parameters>summary {
+  background:var(--wd-card-fill); border:1px solid rgba(255,255,255,.55); border-radius:22px;
+  box-shadow:var(--wd-card-shadow); -webkit-backdrop-filter:var(--ui-card-filter); backdrop-filter:var(--ui-card-filter);
+}
+html[data-skin="waterdrop"] body #overlay .engine-subtabs,
+html[data-skin="waterdrop"] body #overlay .provider-tabs,
+html[data-skin="waterdrop"] body #overlay .chat-search-filters,
+html[data-skin="waterdrop"] body #overlay .model-parameter-page .model-parameters>summary {
+  border-radius:18px;
+}
+html[data-skin="waterdrop"] body #overlay .ledger-day,
+html[data-skin="waterdrop"] body #overlay .wallet-page .feature-section-label,
+html[data-skin="waterdrop"] body #overlay .notification-content,
+html[data-skin="waterdrop"] body #overlay .life-moment-feed .life-comment,
+html[data-skin="waterdrop"] body #overlay .inline-note,
+html[data-skin="waterdrop"] body #overlay .notice,
+html[data-skin="waterdrop"] body #overlay .models-list,
+html[data-skin="waterdrop"] body #overlay .setting-result,
+html[data-skin="waterdrop"] body #overlay #lm-search-form button {
+  background:rgba(255,255,255,.40); border:0; border-radius:12px; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none;
+}
+html[data-skin="waterdrop"] body #overlay .schedule-wardrobe-dialog input,
+html[data-skin="waterdrop"] body #overlay .schedule-wardrobe-dialog textarea,
+html[data-skin="waterdrop"] body #overlay .schedule-wardrobe-dialog select,
+html[data-skin="waterdrop"] body #overlay .lb-voice-value,
+html[data-skin="waterdrop"] body #overlay .lb-city-editor input,
+html[data-skin="waterdrop"] body #overlay .model-ui .search-wrap input,
+html[data-skin="waterdrop"] body #overlay .rp-textarea,
+html[data-skin="waterdrop"] body #overlay .rp-prompt,
+html[data-skin="waterdrop"] body #overlay .usage-search,
+html[data-skin="waterdrop"] body #overlay .moment-compose-text {
+  background:rgba(255,255,255,.55); border:1px solid rgba(255,255,255,.75); border-radius:12px; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none;
+}
+html[data-skin="waterdrop"] body #overlay .schedule-wardrobe-dialog input:focus,
+html[data-skin="waterdrop"] body #overlay .schedule-wardrobe-dialog textarea:focus,
+html[data-skin="waterdrop"] body #overlay .schedule-wardrobe-dialog select:focus,
+html[data-skin="waterdrop"] body #overlay .lb-voice-value:focus,
+html[data-skin="waterdrop"] body #overlay .lb-city-editor input:focus,
+html[data-skin="waterdrop"] body #overlay .model-ui .search-wrap input:focus,
+html[data-skin="waterdrop"] body #overlay .rp-textarea:focus,
+html[data-skin="waterdrop"] body #overlay .rp-prompt:focus,
+html[data-skin="waterdrop"] body #overlay .usage-search:focus,
+html[data-skin="waterdrop"] body #overlay .moment-compose-text:focus,
+html[data-skin="waterdrop"] body #overlay .usage-search:focus-within {
+  box-shadow:0 0 0 3px rgba(86,92,156,.14);
+}
+
+html[data-skin="waterdrop"] body .schedule-wardrobe-dialog input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+html[data-skin="waterdrop"] body .schedule-wardrobe-dialog textarea,
+html[data-skin="waterdrop"] body .schedule-wardrobe-dialog select {
+  background:rgba(255,255,255,.55); border:1px solid rgba(255,255,255,.75); border-radius:12px; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none;
+}
+html[data-skin="waterdrop"] body .schedule-wardrobe-dialog input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+html[data-skin="waterdrop"] body .schedule-wardrobe-dialog textarea:focus,
+html[data-skin="waterdrop"] body .schedule-wardrobe-dialog select:focus {
+  box-shadow:0 0 0 3px rgba(86,92,156,.14);
+}

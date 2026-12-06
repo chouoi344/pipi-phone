@@ -51,10 +51,29 @@ test('legacy count gates, timestamp gates and the highest timestamp retain their
   assert.equal(f.store.peekMessages(),undefined);
 });
 
-test('108 条同好友消息跨时段按顺序分五次整理，同一时间也不漏不重',async t=>{
-  const f=fixture(t,(s,id)=>{for(let i=0;i<108;i++)S.message(s,S.role(s,id),'user','资料'+i,'text',{createdAt:1700000000000+Math.floor(i/4)*5*3600000});});
-  const memory=require('../lib/engine/modules/memory.cjs'),batches=[];
-  const modelApi={call:async(_s,req)=>{batches.push([...req.messages[1].content.split('近期对话：').at(-1).matchAll(/\[消息ID：([^\]]+)\]/g)].map(m=>m[1]));return {message:{content:'{"memories":[]}'}};}};
-  for(let i=0;i<6;i++)await memory.extractForRole({...f.readers,roleId:f.roleId,initialState:f.readers.readMemoryContext(f.roleId),modelApi});
-  assert.deepEqual(batches.map(b=>b.length),[24,24,24,24,12]);assert.deepEqual(batches.flat(),f.state.messages.map(m=>m.id));
-});
+for(const [total,skipped,batchSizes] of [[108,0,[24,24,24,24,12]],[300,180,[24,24,24,24,24]]]){
+  for(const disk of [true,false])test(`${disk?'数据库':'内存'} ${total} 条积压消息从第 ${skipped+1} 条起按顺序补整理，每条只读一次`,async t=>{
+    const seed=(s,id)=>{
+      s.messages=[];
+      for(let i=0;i<total;i++)S.message(s,S.role(s,id),'user','资料'+i,'text',{createdAt:1700000000000+Math.floor(i/4)*5*3600000});
+    };
+    const f=disk?fixture(t,seed):{state:sampleState()};
+    if(!disk){f.roleId=f.state.roles[0].id;seed(f.state,f.roleId);}
+    const opts=f.readers||{getState:()=>f.state,mutate:fn=>fn(f.state)};
+    const memory=require('../lib/engine/modules/memory.cjs'),batches=[],progress=[];
+    const modelApi={call:async(_s,req)=>{
+      const dialogue=req.messages[1].content.split('近期对话：').at(-1);
+      batches.push([...dialogue.matchAll(/\[消息ID：([^\]]+)\]/g)].map(m=>m[1]));
+      return {message:{content:'{"memories":[]}'}};
+    }};
+    for(let i=0;i<6;i++){
+      await memory.extractForRole({...opts,roleId:f.roleId,initialState:opts.readMemoryContext?.(f.roleId),modelApi});
+      const state=(opts.getMetadata||opts.getState)();
+      progress.push(state.engine.data.memory.lastExtracted[f.roleId]);
+    }
+    assert.deepEqual(batches.map(b=>b.length),batchSizes);
+    assert.deepEqual(batches.flat(),f.state.messages.slice(skipped).map(m=>m.id));
+    assert.equal(progress[0],skipped+24);
+    assert.deepEqual(progress.slice(-2),[total,total]);
+  });
+}

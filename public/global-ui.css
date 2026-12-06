@@ -528,9 +528,9 @@ html[data-skin="waterdrop"] { --message-highlight-ring:rgba(86,92,156,.4); }
 /* Status, conversation filters and the two sticker libraries. */
 #view .me-status-friends::after {width:18px;height:18px;border:0;border-radius:0;right:auto;bottom:auto;color:#7f7f7f;}
 html[data-skin="waterdrop"] body #view .me-status-friends::after {color:#68707c;}
-html[data-skin="waterdrop"] body #view [data-action="coming-scan"] .cell-icon {display:flex;width:36px;height:36px;align-items:center;justify-content:center;opacity:1;filter:none;}
-html[data-skin="waterdrop"] body #view [data-action="coming-scan"] .cell-icon .icon {display:none;}
-html[data-skin="waterdrop"] body #view [data-action="coming-scan"] .cell-icon::after {content:"";width:22px;height:22px;background:currentColor;-webkit-mask:url('/icons/ui/scan.svg') center/contain no-repeat;mask:url('/icons/ui/scan.svg') center/contain no-repeat;}
+html[data-skin="waterdrop"] body #view .discover [data-action="coming-scan"] .cell-icon {display:flex;align-items:center;justify-content:center;}
+html[data-skin="waterdrop"] body #view .discover [data-action="coming-scan"] .cell-icon .icon {display:none;}
+html[data-skin="waterdrop"] body #view .discover [data-action="coming-scan"] .cell-icon::after {content:"";width:22px;height:22px;background:currentColor;-webkit-mask:url('/icons/ui/scan.svg') center/contain no-repeat;mask:url('/icons/ui/scan.svg') center/contain no-repeat;}
 #view .classic-chat-filters .filter-label {display:inline-flex;align-items:center;}
 #view .classic-chat-filters .filter-label .filter-badge {position:static;box-sizing:border-box;min-width:16px;height:16px;min-height:16px;margin:0 0 0 4px;padding:0 4.5px;border-radius:8px;background:#fa5151;color:#fff;font-size:11px;line-height:16px;font-weight:600;text-align:center;}
 html[data-skin="waterdrop"] #view .classic-chat-filters .filter-label .filter-badge {background:#f0565a;}

@@ -294,7 +294,7 @@ html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .payment-s
 html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .payment-state-returned .payment-note,
 html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .payment-state-returned .payment-footer{color:#756357}
 html[data-skin="waterdrop"] body #view[data-route="chat"] .message-selected .payment-card,
-html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .message-selected .payment-card{box-shadow:var(--classic-pay-shadow),0 0 0 2px #4b9f6d88}
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .message-selected .payment-card{box-shadow:var(--classic-pay-shadow),0 0 0 2px rgba(86,92,156,.5)}
 html[data-skin="waterdrop"] body .wallet-index-group{margin:6px 12px;border:var(--wd-rim);border-radius:20px;background:var(--wd-panel);box-shadow:var(--pt-group-shadow)}
 html[data-skin="waterdrop"] body .wallet-index-row{background:transparent;color:var(--wd-ink)}
 html[data-skin="waterdrop"] body .wallet-index-row+.wallet-index-row::before{background:var(--wd-line)}

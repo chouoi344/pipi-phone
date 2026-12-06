@@ -712,7 +712,7 @@ body{background:var(--bg)}
 .search-result>span:not(.avatar){min-width:0;flex:1}
 .search-result p{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .message-found .message-bubble{animation:message-highlight 1.8s ease-out}
-@keyframes message-highlight{0%,35%{box-shadow:0 0 0 3px #07c16066}100%{box-shadow:none}}
+@keyframes message-highlight{0%,35%{box-shadow:0 0 0 3px var(--message-highlight-ring,#07c16066)}100%{box-shadow:none}}
 .view[data-route=role]>.topbar{background:#fff;border-bottom:0}
 .view[data-route=role] .role-hero{padding-top:16px;padding-bottom:20px}
 .contact-more-info .info-line{margin:0 16px;border-bottom:.5px solid #e5e5e5}

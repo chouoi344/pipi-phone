@@ -152,7 +152,7 @@ html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .classic-chat-s
 html[data-skin="waterdrop"] #view[data-route="chat"] .classic-chat-send.has-draft,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .classic-chat-send.has-draft{color:var(--icon-inverse)}
 html[data-skin="waterdrop"] #view[data-route="chat"] .classic-chat-send.has-draft::before,
-html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .classic-chat-send.has-draft::before{border-color:rgba(255,255,255,.55);background:linear-gradient(145deg,var(--green),var(--green-dark));box-shadow:inset 0 1.5px 1.5px rgba(255,255,255,.5),0 4px 12px rgba(18,176,92,.28)}
+html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .classic-chat-send.has-draft::before{border-color:rgba(255,255,255,.55);background:linear-gradient(145deg,var(--green),var(--green-dark));box-shadow:inset 0 1.5px 1.5px rgba(255,255,255,.5),0 4px 12px rgba(86,92,156,.28)}
 html[data-skin="waterdrop"] #view[data-route="chat"] .compose-panel,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .compose-panel{border-top:.5px solid rgba(255,255,255,.55);background:rgba(255,255,255,.44);-webkit-backdrop-filter:var(--glass-scroll-filter);backdrop-filter:var(--glass-scroll-filter)}
 html[data-skin="waterdrop"] #view[data-route="chat"].has-custom-wallpaper .compose-panel,

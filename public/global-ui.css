@@ -482,3 +482,38 @@ html[data-skin="waterdrop"] body #overlay .forward-detail {
 html[data-skin="waterdrop"] body #overlay > .sheet-actions {
   position:absolute; left:8px; right:8px; width:auto; max-width:none; box-sizing:border-box;
 }
+
+html[data-skin="waterdrop"] body .reminder-item[data-reminder-status=completed] .reminder-status,
+html[data-skin="waterdrop"] body .sched-slot-badge.free,
+html[data-skin="waterdrop"] body .lm-lock-btn.locked,
+html[data-skin="waterdrop"] body .receipt-saved,
+html[data-skin="waterdrop"] body .favorite-voice[aria-pressed=true],
+html[data-skin="waterdrop"] body .lm-filters button[aria-pressed="true"],
+html[data-skin="waterdrop"] body .life-timeline-now,
+html[data-skin="waterdrop"] body .life-wardrobe-filters button[aria-pressed=true],
+html[data-skin="waterdrop"] body .life-wardrobe-jump button,
+html[data-skin="waterdrop"] body .model-ui .model-number,
+html[data-skin="waterdrop"] body .model-ui .model-action.test-ok,
+html[data-skin="waterdrop"] body .model-ui .inline-provider-models .model-action.add-candidate,
+html[data-skin="waterdrop"] body .schedule-panel .schedule-tabs button.active,
+html[data-skin="waterdrop"] body .schedule-panel .current .schedule-badge,
+html[data-skin="waterdrop"] body .schedule-wardrobe-form>header [type=submit],
+html[data-skin="waterdrop"] body .chat-search-filters button[aria-pressed=true],
+html[data-skin="waterdrop"] body .update-badge {
+  color:#565c9c;
+}
+html[data-skin="waterdrop"] body .reminder-repeat-options input:focus-visible+span,
+html[data-skin="waterdrop"] body .moment-picker-row input:focus-visible,
+html[data-skin="waterdrop"] body .favorite-card:focus-visible,
+html[data-skin="waterdrop"] body .feature-page button:focus-visible,
+html[data-skin="waterdrop"] body .moment-actions>summary:focus-visible,
+html[data-skin="waterdrop"] body .notice-reading:focus-visible {
+  outline:2px solid rgba(86,92,156,.55);
+}
+html[data-skin="waterdrop"] body .ref-badge {
+  background:#565c9c;
+}
+html[data-skin="waterdrop"] body .software-update-download progress {
+  accent-color:#565c9c;
+}
+html[data-skin="waterdrop"] { --message-highlight-ring:rgba(86,92,156,.4); }

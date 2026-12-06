@@ -259,9 +259,15 @@ function createApp(options={}){
     return roleSnapshot(roleId,meta=>{
       const lastAt=meta.engine.data.memory?.lastExtractedAt?.[roleId],lastCount=meta.engine.data.memory?.lastExtracted?.[roleId]||0;
       const eligible="role_id=? AND status='sent' AND type IN ('text','voice') AND sender IN ('user','assistant') AND pipi_memory_nonempty(type,json_extract(json,'$.content'),json_extract(json,'$.meta.transcript'))";
-      const stats=db.prepare(`SELECT count(*) AS count,coalesce(sum(created_at>?),0) AS afterCount,max(created_at) AS maxCreatedAt FROM messages WHERE ${eligible}`).get(Number.isFinite(lastAt)?lastAt:0,roleId);
-      Object.defineProperty(meta,Symbol.for('pipi.memoryStats'),{value:{count:stats.count,fresh:Number.isFinite(lastAt)?stats.afterCount:stats.count-lastCount,maxCreatedAt:Math.max(lastAt||0,stats.maxCreatedAt||0)}});
-      return db.prepare(`SELECT json FROM messages WHERE ${eligible} ORDER BY seq DESC LIMIT 24`).all(roleId).reverse().map(row=>JSON.parse(row.json));
+      const cursor=meta.engine.data.memory?.cursors?.[roleId];
+      const seq=cursor?.messageId?(db.prepare('SELECT seq FROM messages WHERE role_id=? AND id=?').get(roleId,cursor.messageId)?.seq??cursor.seq):undefined;
+      const condition=seq!=null?'seq>?':Number.isFinite(lastAt)?'created_at>?':'1';
+      const args=seq!=null?[seq]:Number.isFinite(lastAt)?[lastAt]:[],offset=args.length?0:lastCount;
+      const stats=db.prepare(`SELECT count(*) AS count,sum(${condition}) AS pending,max(created_at) AS maxAt FROM messages WHERE ${eligible}`).get(...args,roleId);
+      const rows=db.prepare(`SELECT seq,json FROM messages WHERE ${eligible} AND ${condition} ORDER BY seq LIMIT 24 OFFSET ?`).all(roleId,...args,offset);
+      Object.defineProperty(meta,Symbol.for('pipi.memoryStats'),{value:{count:stats.count,fresh:Math.max(0,stats.pending-offset),maxCreatedAt:Math.max(lastAt||0,stats.maxAt||0)}});
+      Object.defineProperty(meta,Symbol.for('pipi.memoryBatchSeq'),{value:rows.at(-1)?.seq});
+      return rows.map(row=>JSON.parse(row.json));
     });
   }
   function readChatContext(roleId,targetId){

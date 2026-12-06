@@ -33,8 +33,8 @@ test('SQL memory counts match text/voice, senders, statuses and JavaScript Unico
     state.engine.data.memory.lastExtractedAt={[id]:35};
   });
   const wanted=expected(f.state,f.roleId),snapshot=f.readers.readMemoryContext(f.roleId);
-  assert.deepEqual(snapshot[Symbol.for('pipi.memoryStats')],wanted.stats);assert.deepEqual(snapshot.messages.map(m=>m.id),wanted.rows.slice(-24).map(m=>m.id));
-  assert.equal(snapshot.messages.length,24);assert.ok(Object.isFrozen(snapshot.messages));assert.ok(Object.isFrozen(snapshot.messages[0]));
+  assert.deepEqual(snapshot[Symbol.for('pipi.memoryStats')],wanted.stats);assert.deepEqual(snapshot.messages.map(m=>m.id),wanted.rows.filter(m=>m.createdAt>35).slice(0,24).map(m=>m.id));
+  assert.equal(snapshot.messages.length,Math.min(wanted.stats.fresh,24));assert.ok(Object.isFrozen(snapshot.messages));assert.ok(Object.isFrozen(snapshot.messages[0]));
   assert.equal(f.store.peekMessages(),undefined);
 });
 
@@ -49,4 +49,12 @@ test('legacy count gates, timestamp gates and the highest timestamp retain their
   f.state.engine.data.memory.lastExtractedAt={[f.roleId]:25};wanted=expected(f.state,f.roleId);snapshot=f.readers.readMemoryContext(f.roleId);
   assert.deepEqual(snapshot[Symbol.for('pipi.memoryStats')],wanted.stats);assert.equal(wanted.stats.fresh,5);assert.equal(snapshot.messages.at(-1).createdAt,29);
   assert.equal(f.store.peekMessages(),undefined);
+});
+
+test('108 条同好友消息跨时段按顺序分五次整理，同一时间也不漏不重',async t=>{
+  const f=fixture(t,(s,id)=>{for(let i=0;i<108;i++)S.message(s,S.role(s,id),'user','资料'+i,'text',{createdAt:1700000000000+Math.floor(i/4)*5*3600000});});
+  const memory=require('../lib/engine/modules/memory.cjs'),batches=[];
+  const modelApi={call:async(_s,req)=>{batches.push([...req.messages[1].content.split('近期对话：').at(-1).matchAll(/\[消息ID：([^\]]+)\]/g)].map(m=>m[1]));return {message:{content:'{"memories":[]}'}};}};
+  for(let i=0;i<6;i++)await memory.extractForRole({...f.readers,roleId:f.roleId,initialState:f.readers.readMemoryContext(f.roleId),modelApi});
+  assert.deepEqual(batches.map(b=>b.length),[24,24,24,24,12]);assert.deepEqual(batches.flat(),f.state.messages.map(m=>m.id));
 });

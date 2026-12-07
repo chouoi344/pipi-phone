@@ -430,6 +430,8 @@ function createApp(options={}){
     note('mutate.total',started,appendKind);
     return result;
   }
+  const farmState=readMeta(),farmCutoff=Time.addDays(Time.dayKey(Date.now(),farmState.settings.timezone||'UTC'),-29);
+  if(farmState.farm.visits.some(visit=>visit.date<farmCutoff))mutate(state=>{state.farm.visits=state.farm.visits.filter(visit=>visit.date>=farmCutoff);},{messages:false});
   const {migrateLegacy,diskSpace,prepareLargeLegacyBackup}=require('./lib/media-migration.cjs');
   const migrationKey='mediaMigration',retentionStartKey='mediaRetentionStartedAt';
   const readMigration=()=>JSON.parse(getMeta(migrationKey)||'null');

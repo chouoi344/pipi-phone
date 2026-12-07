@@ -234,7 +234,7 @@ test('image HTTP modes: plain drawing, exact quoted edits and wardrobe portraits
       const latest=FixtureState.readState(f.app.db);
       const run=Object.values(latest.engine.data.execution.runs).find(row=>row.targetId===result.body.messageId);
       if(run?.status==='failed')throw new Error(run.error);
-      return run?.status==='completed';
+      return run?.status==='completed'&&!(run.photoJobs||[]).some(photo=>photo.status==='pending');
     },text);
     return f.requests.slice(initial).filter(request=>request.url.includes('/images/'));
   }
@@ -423,7 +423,7 @@ test('engine tools HTTP: permission gates reach provider, yuan payment executes,
       ?{role:'assistant',content:null,tool_calls:[{id:'yuan-payment',type:'function',function:{name:'wallet_action',arguments:JSON.stringify({operation:'send_redpacket',amountYuan:8.88,note:'八块八毛八'})}},{id:'permission-pat',type:'function',function:{name:'pat_user',arguments:'{}'}}]}
       :{role:'assistant',content:phase==='enabled'?'权限开启完成。':phase==='disabled'?'权限关闭完成。':'无工具能力完成。'};
     res.end(JSON.stringify({choices:[{message}]}));
-  });
+  },{disableAutomaticSchedules:true});
   // Only this fixture's temporary database is prepared; no production state or external providers.
   const edit=fn=>{const state=FixtureState.readState(f.app.db);fn(state);FixtureState.writeState(f.app.db,state);};
   edit(state=>{
@@ -442,8 +442,12 @@ test('engine tools HTTP: permission gates reach provider, yuan payment executes,
   const names=body=>(body.tools||[]).map(tool=>tool.function.name);
   const send=async(text,answer)=>{const result=await f.request('/api/chat',{roleId:f.roleId,text,requestId:randomUUID()});assert.equal(result.status,200);return until(async()=>{const state=await f.read();return state.messages.some(m=>m.sender==='assistant'&&m.content===answer)&&state;},answer);};
   assert.equal((await f.request('/api/engine/modules',{id:'actions',values:Object.fromEntries(gates.map(key=>[key,true]))})).status,200);
-  const initial=f.requests.length,state=await send('请给我8.88元红包并拍一拍','权限开启完成。');
-  const enabled=f.requests.slice(initial);assert.equal(enabled.length,2);assert.equal(JSON.stringify(enabled[0].body.tools),JSON.stringify(enabled[1].body.tools));
+  const initial=f.requests.length;
+  // Include an unrelated background request so the tool checks cannot depend on job timing.
+  f.requests.push({url:'/v1/chat/completions',body:{messages:[{role:'user',content:'生成今天的日程'}]}});
+  const state=await send('请给我8.88元红包并拍一拍','权限开启完成。');
+  const enabled=f.requests.slice(initial).filter(({body})=>names(body).includes('wallet_action'));
+  assert.equal(enabled.length,2);assert.equal(JSON.stringify(enabled[0].body.tools),JSON.stringify(enabled[1].body.tools));
   for(const op of ['post_moment','like_moment','comment_moment','update_own_profile','future_task'])assert.ok(lifeOps(enabled[0].body).includes(op),op);
   for(const name of expected)assert.ok(names(enabled[0].body).includes(name),name);
   const payment=state.wallet.transactions.find(row=>row.note==='八块八毛八');assert.ok(payment,JSON.stringify(enabled[1].body.messages.filter(m=>m.role==='tool')));assert.equal(payment.amountCents,888);assert.equal(payment.direction,'in');

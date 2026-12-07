@@ -9,3 +9,14 @@ test('短句、单条列表、小数、未闭合引号和数字范围仍按原�
   for(const parts of [['一。','二。','三。','四。','五。','六。','七。'],['第一行\n第二行。','下一句！'],['1. 先这样。','然后再说。'],['她说：“第一句。','第二句还没说完'],['气温10~','20度。']])assert.deepEqual(split(parts.join('')),parts);
   for(const text of ['1.5公斤够吗？\n2.5公斤吧。','1. 西湖。\n\n2. 灵隐寺。','过去：权杖。\n现在：月亮？\n未来：太阳！'])assert.deepEqual(split(text),text.split(/\n+/));
 });
+
+test('超长列表项在可读边界切分，且网址不被切开',()=>{
+  const prose='这一条写得很长，'.repeat(22)+'结束。';
+  const parts=split('推荐：\n1. '+prose+'\n2. 第二条。');
+  assert.ok(parts.every(part=>!part.startsWith('，')));
+  assert.ok(parts.some(part=>part.includes('2. 第二条。')));
+  const url='1. 看 https://example.com/'+ 'a'.repeat(160)+'\n2. 第二条。';
+  const urlParts=split(url);
+  assert.equal(urlParts.filter(part=>part.includes('https://example.com/')).length,1);
+  assert.ok(urlParts.some(part=>part.includes('a'.repeat(160))));
+});

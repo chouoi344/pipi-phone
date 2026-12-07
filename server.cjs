@@ -615,7 +615,11 @@ function createApp(options={}){
         syncJournal.reset(state.revision);
       });
     }else{
-      mutate(current=>{Jobs.recover(current);for(const message of current.messages)if(message.status==='pending'){message.status='error';message.error='服务重启中断了请求，请重试';}require('./lib/engine/execution.cjs').pruneHistory(current);});
+      const state=readMeta(),execution=state.engine.data.execution,autonomy=state.engine.data.autonomy;
+      const pending=db.prepare("SELECT 1 FROM json_each((SELECT json FROM app WHERE id=1),'$.messages') WHERE json_extract(value,'$.status')='pending' LIMIT 1").get();
+      const running=state.engine.jobs.some(job=>job.status==='running')||Object.values(execution?.runs||{}).some(run=>run.status==='running'||run.photoJobs?.some(photo=>photo.status==='pending'))||execution?.actions.some(action=>action.status==='running')||Object.values(autonomy?.attempts||{}).some(attempt=>attempt.status==='running')||Object.values(autonomy?.plans||{}).some(plan=>plan.entries.some(entry=>entry.status==='running'))||autonomy?.history.some(item=>item.status==='running');
+      const prunable=require('./lib/engine/execution.cjs').pruneHistory(structuredClone(state),Date.now(),getRoleMessage);
+      if(pending||running||prunable)mutate(current=>{Jobs.recover(current);for(const message of current.messages)if(message.status==='pending'){message.status='error';message.error='服务重启中断了请求，请重试';}require('./lib/engine/execution.cjs').pruneHistory(current);});
     }
   }catch(error){logger.error('Unable to mark interrupted messages as failed during startup:',error?.stack||String(error));}
   let setupAllowed=!getMeta('password');

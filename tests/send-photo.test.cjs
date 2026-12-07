@@ -131,3 +131,11 @@ test('本人入镜统一带脸、身材和穿搭，自拍和全身照参考图�
     assert.equal(shot.referenceRoles.length,4);
   }
 });
+
+test('旧自拍入口通过异步照片队列立即返回',async t=>{
+  const f=fixture();
+  let queued;
+  const result=await Photo.tools[0].execute('send_selfie',{kind:'selfie',prompt:'窗边自拍'},{...f,startPhoto:(operation,options)=>{queued={operation,options};return {pending:true};}});
+  assert.deepEqual(result,{pending:true});assert.equal(queued.options.kind,'selfie');
+  assert.equal(f.getState().messages.length,0);
+});

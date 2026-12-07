@@ -173,3 +173,12 @@ test('拍一拍、语音和表情的动作收据按同一轮的调用次序复�
     assert.equal(E.data(s).actions.filter(a=>a.name===name).length,1);
   }
 });
+
+test('同轮未知拍照按动作名拦截，改参数也不再生图',async()=>{
+  const state=S.initial();R.ensure(state);S.apply(state,'role.save',{name:'甲'});
+  const roleId=state.roles[0].id,executionId='unknown-photo';E.start(state,{id:executionId,roleId});
+  E.data(state).actions.push({id:'old',runId:executionId,roleId,name:'send_photo',status:'unknown',at:Date.now()});
+  let count=0;
+  await assert.rejects(E.execute('send_photo',{description:'完全不同的描述'},{getState:()=>state,mutate:fn=>({value:fn(state)}),roleId,executionId,opSeq:{send_photo:2}},async()=>{count++;}),{code:'ACTION_UNCERTAIN'});
+  assert.equal(count,0);
+});

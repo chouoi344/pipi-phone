@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),Schedule=require('../lib/engine/modules/schedule.cjs'),Data=require('../lib/engine/schedule-data.cjs'),{sampleState}=require('../scripts/sample-data.cjs');
-const at=Date.parse('2026-12-06T12:00:00Z');
+const at=Date.now();
 function fixture(){const s=sampleState();s.settings.timezone='UTC';s.settings.modules.schedule={...s.settings.modules.schedule,enabled:true,chatChangeEnabled:true};const roleId=s.roles[0].id;Schedule.saveForRole(s,roleId,{slots:[{start:'00:00',end:'23:59',activity:'日常活动'}]},at);Data.data(s).promises[roleId]=[{id:'missed-1',content:'昨天的约定',type:'do',status:'missed',note:'当时临时有事',createdAt:at-86400000}];return {s,roleId};}
 async function judge(s,roleId,replyText,update){let userPrompt='';await Schedule.applyScheduleChange({getState:()=>s,mutate:fn=>fn(s),roleId,reason:'普通聊天',fromChat:true,replyText,now:()=>at,modelApi:{call:async(_state,{messages})=>{userPrompt=messages[1].content;return {message:{content:JSON.stringify({promiseUpdates:[update]})}};}}});return userPrompt;}
 test('missed promise is shown once and only explained with an exact sentence from role reply',async()=>{
@@ -17,5 +17,5 @@ test('missed promise explanation not present verbatim in reply is ignored',async
 
 test('afterDeliver judges an unexplained missed promise even without a change trigger',async t=>{
  const {s,roleId}=fixture();s.messages=[{roleId,sender:'user',status:'sent',createdAt:Date.now(),content:'你好'}];s.settings.ai.sources=[{id:'fixture',name:'fixture',baseUrl:'https://fixture.invalid/v1',key:'fixture-key',builtin:false}];s.settings.ai.models=[{id:'fixture-model',sourceId:'fixture',model:'fixture',kind:'chat',capabilities:['text'],maxContextTokens:128000}];s.settings.ai.assign.chat='fixture-model';let judged=0;t.mock.method(global,'setTimeout',(fn)=>{queueMicrotask(fn);return {unref(){}};});
- const getState=()=>s;Schedule.hooks.afterDeliver({kind:'chat',text:'我今天还不错。',roleId,getState,mutate:fn=>fn(s),runBackground:async work=>work({}),modelApi:{call:async()=>{judged++;return {message:{content:'{}'}};}}});await new Promise(resolve=>setImmediate(resolve));await Schedule.close(getState);assert.equal(judged,1);
+ const getState=()=>s;Schedule.hooks.afterDeliver({kind:'chat',text:'我今天还不错。',roleId,getState,now:()=>at,mutate:fn=>fn(s),runBackground:async work=>work({}),modelApi:{call:async()=>{judged++;return {message:{content:'{}'}};}}});await new Promise(resolve=>setImmediate(resolve));await Schedule.close(getState);assert.equal(judged,1);
 });

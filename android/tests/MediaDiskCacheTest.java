@@ -61,7 +61,7 @@ public final class MediaDiskCacheTest {
         @Override public void unauthorized(String origin,String cookie) { unauthorized.incrementAndGet(); }
         @Override public void receivedCookies(HttpURLConnection connection,String origin,String cookie) {}
         @Override public void failed(IOException error) { errors.add(error); }
-        File cached(int n) throws IOException { try (var files=Files.walk(root.toPath())) { return files.filter(file -> file.getFileName().toString().equals(path(n).substring(11))).findFirst().map(java.nio.file.Path::toFile).orElse(null); } }
+        File cached(int n) throws IOException { if (Files.notExists(root.toPath())) return null; try (var files=Files.walk(root.toPath())) { return files.filter(file -> file.getFileName().toString().equals(path(n).substring(11))).findFirst().map(java.nio.file.Path::toFile).orElse(null); } }
         File cached(String key) throws IOException { String name=key.substring(11).replace("?thumb=",".thumb-");try(var files=Files.walk(root.toPath())){return files.filter(file->file.getFileName().toString().equals(name)).findFirst().map(java.nio.file.Path::toFile).orElse(null);} }
         @Override public void close() { server.stop(0); }
     }
@@ -340,6 +340,13 @@ public final class MediaDiskCacheTest {
                 consume(f.cache.intercept(path(1),true));var field=MediaDiskCache.class.getDeclaredField("diskLock");field.setAccessible(true);var lock=(java.util.concurrent.locks.ReentrantReadWriteLock)field.get(f.cache);var pool=java.util.concurrent.Executors.newFixedThreadPool(2);
                 lock.readLock().lock();try{var reader=pool.submit(()->consume(f.cache.intercept(path(1),false)));check(Arrays.equals(reader.get(1,java.util.concurrent.TimeUnit.SECONDS),f.body),"parallel read does not need an exclusive lock");var clearing=pool.submit(()->f.cache.clear(false));Thread.sleep(40);check(!clearing.isDone(),"cleanup cannot delete an in-use file");}finally{lock.readLock().unlock();pool.shutdown();check(pool.awaitTermination(2,java.util.concurrent.TimeUnit.SECONDS),"cleanup did not resume");}
                 check(f.cache.size()==0,"cleanup completed after the readers released");
+            }
+        });
+        run("missing cache directory reads as an empty cache",() -> {
+            try (Fixture f=new Fixture(8192,2048,100000)) {
+                f.cache.clear(false);
+                Files.deleteIfExists(f.root.toPath());
+                check(f.cached(1)==null,"cleared directory has no cached file");
             }
         });
         System.out.println("PASS media disk cache: "+cases+" real HTTP/JVM cases");

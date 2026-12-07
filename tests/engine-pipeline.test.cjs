@@ -581,9 +581,9 @@ test('system 先给完整人设，再给双方关系与最低技术规范，动�
   const f=fixture(),system=P.system(f.state(),f.state().roles[0]).content;
   assert.ok(system.startsWith('# 角色设定\n角色设定：只知道甲'));
   assert.ok(system.indexOf('# 用户与关系')<system.indexOf('# 精简对话规范'));
-  assert.ok(system.includes('角色设定：只知道甲'));assert.ok(system.includes(P.OUTPUT_RULES));
+  assert.ok(system.includes('角色设定：只知道甲'));assert.ok(system.includes(P.CHAT_STYLE));assert.ok(system.includes(P.OUTPUT_RULES));
   assert.ok(!system.includes('多条之间用换行分开'));
-  await P.run(f.opts);assert.equal(f.requests[0].messages[0].content,system);assert.doesNotMatch(system,/当前时间|零钱余额|用户画像|纯线上|客服式|日常微信聊天习惯|system_reminder/);
+  await P.run(f.opts);assert.equal(f.requests[0].messages[0].content,system);assert.doesNotMatch(system,/当前时间|零钱余额|用户画像|未填写|未设置|system_reminder/);
 });
 test('v2.1 不完整示例会跳过，完整示例原文与顺序保持',async()=>{
  const f=fixture({messages:[m('1','user','这一轮原文')]});f.state().roles[0].sampleDialogs=[null,{}, {user:'缺答复'}, {assistant:'缺提问'}, {user:'   ',assistant:'空问'}, {user:'问',assistant:7}, {user:'  示例用户  ',assistant:'  示例角色  '}];

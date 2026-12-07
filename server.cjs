@@ -322,6 +322,8 @@ function createApp(options={}){
   const getPendingMessages=roleId=>db.prepare("SELECT json FROM messages WHERE role_id=? AND sender='user' AND status='pending' ORDER BY seq").all(roleId).map(row=>MessageStore.freeze(JSON.parse(row.json)));
   const getRoleMessage=(roleId,id)=>{const row=db.prepare('SELECT json FROM messages WHERE role_id=? AND id=?').get(roleId,id);return row?MessageStore.freeze(JSON.parse(row.json)):undefined;};
   const getMessageRole=id=>db.prepare('SELECT role_id FROM messages WHERE id=?').get(id)?.role_id;
+  const getMessageSourceStmt=db.prepare("SELECT role_id, json_extract(json,'$.meta.kind') kind, json_extract(json,'$.meta.forwardedFromRole') fwd FROM messages WHERE id=?");
+  const getMessageSource=id=>getMessageSourceStmt.get(id);
   function getRecentRoleMessages(roleId){
     if(!messageStore.normalized())return readRoleState(roleId).messages.slice(-30);
     return db.prepare('SELECT json FROM messages WHERE role_id=? ORDER BY seq DESC LIMIT 30').all(roleId).reverse().map(row=>MessageStore.freeze(JSON.parse(row.json)));
@@ -862,7 +864,7 @@ function createApp(options={}){
   const routeContext={
     Readable,Retention,VERSION,account,androidFcm,androidSessionScope,androidUpdates,appearance,
     assertWritable,authorized,body,checkProviderUrls,cleanupKey,clients,dataDir,db,digest,
-    downloadBackup,eventStream,expireMedia,getLastBackupAt,getMeta,getRoleMessage,getMessageRole,inspectImage,
+    downloadBackup,eventStream,expireMedia,getLastBackupAt,getMeta,getRoleMessage,getMessageRole,getMessageSource,inspectImage,
     installationId,json,limits,logger,makeSession,mediaBytes,mediaClock,messageStore,metadataActions,
     mutate,options,passwordHash,pipeline,providerUrls,proxy,publish,pushDispatcher,rate,rawBody,read,
     readMemoryContext,readMeta,recordBackup,recordCleanup,restoreBusy,retentionStartedAt,revokeOthers,
@@ -1100,7 +1102,7 @@ function createApp(options={}){
   server.requestTimeout=0;
   server.headersTimeout=15000;
   server.keepAliveTimeout=5000;
-  runtime=Runtime.create({getState:read,getMetadata:readMeta,getRevision,readChatContext,readRoleState,readMemoryContext,getPendingMessages,getRoleMessage,getMessageRole,getRecentRoleMessages,getLastMessage,getActiveChatRoles:at=>db.prepare("SELECT DISTINCT role_id FROM messages WHERE sender='user' AND status<>'demo' AND created_at>? AND created_at<=?").all(at-72*3600000,at).map(row=>row.role_id),getLastUserMessage:roleId=>db.prepare("SELECT id,created_at AS createdAt FROM messages WHERE role_id=? AND sender='user' ORDER BY seq DESC LIMIT 1").get(roleId)||null,mutate,publish,isInitialized:async()=>Boolean(getMeta('password'))&&storageOperation!=='restore'&&!await updateMaintenance()&&storageOperation!=='restore',externalBusy:()=>inFlight-backgroundInFlight,maxConcurrentChats:options.maxConcurrentChats,demoModel:options.demoModel,dataDir});
+  runtime=Runtime.create({getState:read,getMetadata:readMeta,getRevision,readChatContext,readRoleState,readMemoryContext,getPendingMessages,getRoleMessage,getMessageRole,getMessageSource,getRecentRoleMessages,getLastMessage,getActiveChatRoles:at=>db.prepare("SELECT DISTINCT role_id FROM messages WHERE sender='user' AND status<>'demo' AND created_at>? AND created_at<=?").all(at-72*3600000,at).map(row=>row.role_id),getLastUserMessage:roleId=>db.prepare("SELECT id,created_at AS createdAt FROM messages WHERE role_id=? AND sender='user' ORDER BY seq DESC LIMIT 1").get(roleId)||null,mutate,publish,isInitialized:async()=>Boolean(getMeta('password'))&&storageOperation!=='restore'&&!await updateMaintenance()&&storageOperation!=='restore',externalBusy:()=>inFlight-backgroundInFlight,maxConcurrentChats:options.maxConcurrentChats,demoModel:options.demoModel,dataDir});
   stickerQueue=Stickers.create({getState:readMeta,mutate:fn=>mutate(fn,{messages:false}),dataDir,onUsage:runtime.onUsage});
   try{stickerQueue.recover();}catch(error){logger.error('Unable to resume sticker analysis during startup:',error?.stack||String(error));}
   // The local demo may append its fixed samples through the ordinary write path.

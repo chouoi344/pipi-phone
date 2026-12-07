@@ -30,7 +30,7 @@ async function fixture(t,{answer,waitingText='我拍一下给你看。',segments
   runtime=Runtime.create({getState,mutate,dataDir:directory});
   t.after(async()=>{try{await runtime.close();}finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));require('../lib/engine/memory-store.cjs').close(directory);fs.writeFileSync(path.join(directory,'result.json'),JSON.stringify({test:t.name,requests,messages:state.messages.map(({roleId,sender,type,content,meta})=>({roleId,sender,type,content,meta})),runs:Object.values(E.data(state).runs).map(({status,answer,segments,delivered})=>({status,answer,segments,delivered}))},null,2));}});
   const message=mutate(s=>S.message(s,S.role(s,roleId),'user',photo?'请画一张小图发给我':'请解释页面上的文字','text',{status:'pending'})).value;
-  runtime.enqueue(roleId,message.id);await until(()=>!runtime.isBusy(roleId),'original runtime finishes');assert.equal(state.messages.find(m=>m.id===message.id).status,'sent',state.messages.find(m=>m.id===message.id).error);
+  runtime.enqueue(roleId,message.id);await until(()=>!runtime.isBusy(roleId)&&!runtime.backgroundBusy,'original runtime and photo finish');assert.equal(state.messages.find(m=>m.id===message.id).status,'sent',state.messages.find(m=>m.id===message.id).error);
   if(photo)assert.equal(requests.filter(request=>request.url.endsWith('/chat/completions')).length,1,'A photo turn must not request an additional LLM response');
   return {get state(){return state;},requests,get replies(){return state.messages.filter(m=>m.sender==='assistant'&&m.roleId===roleId).map(m=>m.type==='image'?'image':m.content);},async nextTextTurn(nextAnswer){
     photo=false;answer=nextAnswer;chatCalls=0;

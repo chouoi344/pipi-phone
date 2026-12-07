@@ -92,7 +92,10 @@ test('体检单按字段脱敏，全量和离线入口使用同一个剪贴板',
   const s=state([
     row('2026-11-17T12:00:00Z',{model:'gpt-4o-mini',sourceName:'https://private.example',durationMs:1250,success:false,error:'模型配置不完整：PRIVATE_KEY'}),
     row('2026-11-17T12:00:01Z',{model:'sk-secret-KEY',sourceName:'A_COOKIE',success:false,error:'私聊正文在这里'}),
-    row('2026-11-17T12:00:02Z',{model:'claude-sonnet-5-5',sourceName:'好友姓名'})
+    row('2026-11-17T12:00:02Z',{model:'claude-sonnet-5-5',sourceName:'好友姓名'}),
+    row('2026-11-17T12:00:03Z',{model:'doubao-seed-ep-20240101-abc'}),
+    row('2026-11-17T12:00:04Z',{model:'gpt-4o'}),
+    row('2026-11-17T12:00:05Z',{model:'deepseek-chat'})
   ]);
   U.recordRound(s,{id:'run-private-role',roleId:'private-role',kind:'chat',acceptedAt:1000,modelCompletedAt:3500,deliveredAt:3900});
   const data=U.report(s,{now:Date.parse('2026-11-17T13:00:00Z')}),copied=[],requests=[];
@@ -106,6 +109,10 @@ test('体检单按字段脱敏，全量和离线入口使用同一个剪贴板',
   assert.match(copied[0].value,/第 1 轮 · 聊天 · 服务端接收 → 模型完成 2\.5 秒 \/ 模型完成 → 下发完成 0\.4 秒/);
   assert.match(copied[0].value,/对话回复 · gpt-4o-mini · 1\.3 秒 · 模型配置不完整/);
   assert.doesNotMatch(copied[0].value,/private|PRIVATE_KEY|A_COOKIE|sk-secret|好友姓名|claude-sonnet|私聊正文/);
+  assert.doesNotMatch(copied[0].value,/doubao-seed-ep-20240101-abc/);
+  assert.match(copied[0].value,/对话回复 · 未公开模型名称/);
+  assert.match(copied[0].value,/对话回复 · gpt-4o ·/);
+  assert.match(copied[0].value,/对话回复 · deepseek-chat ·/);
   assert.equal(copied[0].message,'体检单已复制（不含隐私与密钥）');
   environment.online=false;
   await window.PipiUsage.copyCheckup(true);

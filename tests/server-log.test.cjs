@@ -35,3 +35,16 @@ test('independent HTTP requests get distinct IDs and errors retain the matching 
   await Promise.all([id,b.headers.get('x-request-id')].map(value=>Log.withRequest(value,async()=>{await new Promise(resolve=>setImmediate(resolve));log.warn('request '+value);})));
   for(const entry of Log.recent().slice(-2))assert.equal(entry.message,'request '+entry.requestId);
 });
+
+test('structured logs hide synthetic cloud tokens and credential fields',t=>{
+  const log=Log.forModule('redaction'),lines=[];
+  t.mock.method(console,'warn',line=>lines.push(JSON.parse(line)));
+  const tokens=['AKIA'+'Z'.repeat(16),'AIza'+'Z'.repeat(35),'ghp_'+'Z'.repeat(36),
+    'github_pat_'+'Z'.repeat(30),'hf_'+'Z'.repeat(30),'glpat-'+'Z'.repeat(20),'xoxb-'+'Z'.repeat(20),'sk_live_'+'Z'.repeat(20)];
+  for(const token of tokens)log.warn('upstream returned '+token);
+  assert.deepEqual(lines.map(line=>line.message),tokens.map(()=>'[已脱敏]'));
+  for(const field of ['credential','private_key','access_key_id','signature']){
+    log.warn('details',{[field]:'synthetic value',note:field+': synthetic value'});
+    assert.deepEqual(lines.at(-1).fields,{[field]:'[已脱敏]',note:'[已脱敏]'});
+  }
+});

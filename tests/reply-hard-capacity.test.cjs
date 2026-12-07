@@ -8,3 +8,12 @@ for(const backup of [false,true])test('最新一轮超过真实容量，主模�
   assert.deepEqual(f.requests.map(b=>b.model),backup?['large']:[]);assert.equal(f.role.prompt,persona);assert.equal(user.content,'在吗');
 });
 for(const value of [0,undefined])test('容量未确定时不拦正常聊天：'+value,async t=>{const f=chat(t);require('../lib/engine/model-catalog.cjs').resolveCapacity.mock.mockImplementation(async()=>({value}));f.add('user','在吗');assert.equal(await f.run(),'收到了。');assert.equal(f.requests.length,1);});
+
+test('容量本身不够时继续删旧轮次，不把短人设误报成超容量',async t=>{
+  const f=chat(t),model=f.s.settings.ai.models[0];model.maxContextTokens=3000;f.role.prompt='短人设';
+  for(let i=0;i<20;i++){f.add('user','第'+i+'轮用户原话'.repeat(100));f.add('assistant','第'+i+'轮角色回复'.repeat(100));}
+  f.add('user','最新一轮');
+  assert.equal(await f.run(),'收到了。');
+  assert.equal(f.requests.length,1);
+  const body=JSON.stringify(f.requests[0]);assert.ok(body.includes('最新一轮'));assert.ok(!body.includes('第0轮用户原话'));assert.ok(body.includes('第19轮角色回复'));
+});

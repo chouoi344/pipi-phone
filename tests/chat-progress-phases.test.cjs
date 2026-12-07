@@ -40,16 +40,16 @@ test('跨轮工具回执缓存复用不再报告一次实际执行',async t=>{
   const f=fixture(t);let round=0;f.api.call=async()=>({model:f.config,modelId:'fixture',message:++round<=2?{content:null,tool_calls:[call('repeat-'+round,'wallet_action',{operation:'send_transfer',amountYuan:1,note:'同一动作重放'})]}:{content:'结束。'}});
   f.send('验证缓存回执');await until(()=>!f.runtime.isBusy(f.roleId));assert.equal(f.getState().wallet.transactions.length,1);assert.equal(f.events.filter(row=>row.phase==='tool').length,1);
 });
-test('真实图片工具：原等待气泡与图片各一次，生成等待阶段media不改投递节奏',async t=>{
+test('真实图片工具：文字结束后保留后台照片进度，照片和等待气泡各到一次',async t=>{
   const f=fixture(t),image='data:image/png;base64,'+(await require('sharp')({create:{width:2,height:2,channels:3,background:'#ff0000'}}).png().toBuffer()).toString('base64');
   f.mutate(s=>{s.settings.ai.models.push({id:'image',sourceId:'fixture',kind:'image',model:'image'});s.settings.ai.assign.image='image';});
   let release;t.mock.method(require('../lib/providers.cjs'),'generateImage',()=>new Promise(resolve=>{release=resolve;}));
   f.api.call=async()=>({model:f.config,modelId:'fixture',message:{content:null,tool_calls:[call('image-media','send_photo',{description:'红色方块',mode:'scene',waitText:'等一下，我画给你。'})]}});
   try{
-    f.send('画个红色方块');await until(()=>release);const status=f.runtime.chatProgress(f.roleId);
-    assert.equal(status.phase,'media');assert.equal(status.operation,'image');assert.equal(status.typing,false);
+    f.send('画个红色方块');await until(()=>release&&!f.runtime.isBusy(f.roleId));const status=f.runtime.chatProgress(f.roleId);
+    assert.equal(status.phase,'media');assert.equal(status.operation,'image');assert.ok(status.startedAt>0);assert.equal(status.typing,false);
     assert.deepEqual(f.getState().messages.filter(row=>row.sender==='assistant').map(row=>row.content),['等一下，我画给你。']);
-    release(image);await until(()=>!f.runtime.isBusy(f.roleId));const sent=f.getState().messages.filter(row=>row.sender==='assistant');
+    release(image);await until(()=>!f.runtime.isBusy(f.roleId)&&f.getState().messages.some(row=>row.type==='image'));const sent=f.getState().messages.filter(row=>row.sender==='assistant');
     assert.equal(sent.filter(row=>row.type==='image').length,1);assert.equal(sent.filter(row=>row.type==='text').length,1);assert.equal(sent.at(-1).content,image);assert.equal(f.runtime.chatProgress(f.roleId).phase,null);
   }finally{release?.(image);}
 });

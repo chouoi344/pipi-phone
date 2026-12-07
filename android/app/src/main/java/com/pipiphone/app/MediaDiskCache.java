@@ -32,7 +32,7 @@ final class MediaDiskCache {
     static final long MAX_BYTES = 500L * 1024 * 1024, MAX_RESPONSE = 20L * 1024 * 1024;
     static final int HOT_BYTES=8*1024*1024, HOT_ENTRY=512*1024;
     static final long MAX_AGE = 365L * 86400000;
-    private static final Pattern MEDIA = Pattern.compile("/api/media/[a-f0-9]{32,64}\\.(?:png|jpg|jpeg|webp|gif|webm|ogg|mp3|m4a|mp4|wav|aac|flac)(?:\\?thumb=(?:128|320))?");
+    private static final Pattern MEDIA = Pattern.compile("/api/media/[a-f0-9]{32,64}\\.(?:png|jpg|jpeg|webp|gif|webm|ogg|mp3|m4a|mp4|wav|aac|flac)(?:\\?thumb=(?:128|320|640))?");
     private static final Pattern RANGE = Pattern.compile("bytes=([0-9]*)-([0-9]*)",Pattern.CASE_INSENSITIVE);
     interface Host {
         String origin();

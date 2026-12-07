@@ -30,7 +30,7 @@ function readConfig(env=process.env){
   if(env.PIPI_UPDATE_COMPOSE_SERVICE&&env.PIPI_UPDATE_COMPOSE_SERVICE!=='pipi-phone')throw new Error('更新器只允许操作 pipi-phone 服务');
   const origin=URL.parse(env.PIPI_UPDATE_HEALTH_ORIGIN||'http://127.0.0.1:18766');
   if(!origin||origin.protocol!=='http:'||!['127.0.0.1','localhost','[::1]'].includes(origin.hostname)||origin.username||origin.password||origin.pathname!=='/'||origin.search||origin.hash)throw new Error('PIPI_UPDATE_HEALTH_ORIGIN 必须是本机 HTTP 地址，例如 http://127.0.0.1:18766');
-  return {updateDir,stateDir,composeFile,featureFile:absolute('PIPI_UPDATE_COMPOSE_FEATURE_FILE',env.PIPI_UPDATE_COMPOSE_FEATURE_FILE?.trim()||path.join(path.dirname(composeFile),'compose.updates.yaml')),repository,project,service:'pipi-phone',healthOrigin:origin.origin,pollMs:number('PIPI_UPDATE_POLL_MS',2000,100,60000),healthTimeoutMs:number('PIPI_UPDATE_HEALTH_TIMEOUT_MS',90000,1000,600000),healthPollMs:1000};
+  return {updateDir,stateDir,composeFile,featureFile:absolute('PIPI_UPDATE_COMPOSE_FEATURE_FILE',env.PIPI_UPDATE_COMPOSE_FEATURE_FILE?.trim()||path.join(path.dirname(composeFile),'compose.updates.yaml')),repository,project,service:'pipi-phone',healthOrigin:origin.origin,pollMs:number('PIPI_UPDATE_POLL_MS',2000,100,60000),healthTimeoutMs:number('PIPI_UPDATE_HEALTH_TIMEOUT_MS',180000,1000,600000),healthPollMs:1000};
 }
 
 function validateRequest(value){
@@ -188,7 +188,7 @@ async function pullDockerImage(image,report){
   await dockerCommand(['pull',image]);
 }
 
-function createUpdater(config,{docker=dockerCommand,pullImage=docker===dockerCommand?pullDockerImage:(image=>docker(['pull',image])),getRelease=(options)=>require('../lib/updates.cjs').getRelease(options),fetchImpl=global.fetch,now=Date.now,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms)),log=console.error}={}){
+function createUpdater(config,{docker=dockerCommand,pullImage=docker===dockerCommand?pullDockerImage:(image=>docker(['pull',image])),getRelease=(options)=>require('../lib/updates.cjs').getRelease(options),fetchImpl=global.fetch,statfs=fs.statfs,now=Date.now,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms)),log=console.error}={}){
   const currentFile=path.join(config.stateDir,'current.json'),activeFile=path.join(config.stateDir,'active-compose.json');
   const lockFile=path.join(config.stateDir,'worker.lock'),startLockFile=path.join(config.stateDir,'worker-start.lock'),jobsDir=path.join(config.stateDir,'jobs');
   let lockToken=null,heartbeat=null,heartbeatWrite=Promise.resolve(),busy=false,stopping=false;
@@ -258,17 +258,61 @@ function createUpdater(config,{docker=dockerCommand,pullImage=docker===dockerCom
     return status.version;
   }
   async function waitHealthy(version){
-    const deadline=now()+config.healthTimeoutMs;let lastError;
+    const deadline=now()+config.healthTimeoutMs;let lastError,previous;
     while(now()<deadline){
       const current=await container();
       if(!current.State?.Running)throw publicError('小手机容器未能保持运行');
       if(current.State.Health?.Status==='unhealthy')throw publicError('小手机容器健康检查未通过');
       let actual;
       try{actual=await statusVersion();}catch(error){lastError=error;}
-      if(actual){if(actual!==version)throw publicError(`启动后的版本为 ${actual}，预期 ${version}`);if(!current.State.Health||current.State.Health.Status==='healthy')return;}
-      await sleep(config.healthPollMs);
+      if(actual&&actual!==version)throw publicError(`启动后的版本为 ${actual}，预期 ${version}`);
+      let delay=config.healthPollMs;
+      if(actual&&!current.State.Restarting&&(!current.State.Health||current.State.Health.Status==='healthy')){
+        if(previous&&current.Id===previous.Id&&current.RestartCount===previous.RestartCount)return;
+        previous=current;
+        delay=10000;
+      }else previous=undefined;
+      await sleep(Math.min(delay,Math.max(0,deadline-now())));
     }
     throw publicError(`小手机启动检查超时${lastError?'：'+publicMessage(lastError):''}`);
+  }
+  async function checkBackupSpace(job){
+    const directory=(await docker(['info','--format','{{.DockerRootDir}}'])).trim();
+    if(!path.isAbsolute(directory))throw publicError('无法确定 Docker 数据目录');
+    const size=(await docker(['run','--rm','--network','none','--user','0','--read-only',
+      '--mount',`type=volume,src=${job.originalVolume},dst=/source,readonly`,
+      '--entrypoint','du',job.oldImage,'-sb','/source'])).trim().split(/\s+/)[0];
+    if(!/^\d+$/.test(size))throw publicError('无法读取小手机资料卷大小');
+    const {bavail,bsize}=await statfs(directory,{bigint:true});
+    const gigabyte=1024n**3n,needed=2n*BigInt(size)+gigabyte,free=bavail*bsize;
+    if(free<needed){
+      const gb=bytes=>(Number(bytes)/Number(gigabyte)).toFixed(1);
+      throw publicError(`服务器硬盘剩余空间不足（需要约 ${gb(needed)} GB，当前 ${gb(free)} GB），已取消更新，小手机未受影响`);
+    }
+  }
+  async function pruneOlderVolumes(job){
+    const keep=new Set([job.originalVolume,job.snapshotVolume,job.rollbackVolume]);
+    const startedAt=Date.parse(job.status.startedAt);
+    let removed=false;
+    try{
+      const names=(await docker(['volume','ls','--quiet','--filter',`label=${LABEL}.project=${config.project}`])).split(/\s+/).filter(Boolean);
+      for(const name of names){
+        if(keep.has(name))continue;
+        try{
+          const [volume]=await jsonDocker(['volume','inspect',name]),labels=volume.Labels;
+          const id=labels?.[`${LABEL}.job`],role=labels?.[`${LABEL}.role`];
+          if(volume.Name!==name||labels?.[`${LABEL}.project`]!==config.project||!id||id===job.status.id||
+            !/^[A-Za-z0-9_-]{1,100}$/.test(id)||!['snapshot','rollback'].includes(role))continue;
+          const older=await readJson(jobFile(id),{optional:true});
+          if(!older)continue;
+          validateJournal(older);
+          if(older.status.id!==id||older.stage!=='done'||!TERMINAL.has(older.status.phase)||
+            !(Date.parse(older.status.startedAt)<startedAt)||older[role+'Volume']!==name)continue;
+          await docker(['volume','rm',name]);removed=true;
+        }catch(error){log(error);}
+      }
+    }catch(error){log(error);}
+    return removed;
   }
   async function createVolume(job,role){
     const volume=role==='snapshot'?job.snapshotVolume:job.rollbackVolume;
@@ -357,6 +401,7 @@ function createUpdater(config,{docker=dockerCommand,pullImage=docker===dockerCom
       await pullReleaseImage(job,release);
       const imageVersion=(await docker(['run','--rm','--network','none','--read-only','--entrypoint','node',job.targetImage,'-p',"require('./package.json').version"])).trim();
       if(imageVersion!==request.version)throw publicError('下载镜像的程序版本与发布清单不一致');
+      await checkBackupSpace(job);
       await useImage(job.oldImage,job.originalVolume);
       await save(job,'backing-up','正在停止小手机并备份全部资料','stopping');
       await runCompose(true,'stop',config.service);
@@ -373,6 +418,7 @@ function createUpdater(config,{docker=dockerCommand,pullImage=docker===dockerCom
       await save(job,'verifying','正在确认新版可以正常访问','verifying');
       await waitHealthy(request.version);
       await save(job,'succeeded',`已更新到 ${request.version}，原资料继续保留`,'done');
+      if(await pruneOlderVolumes(job))await save(job,'succeeded',`已更新到 ${request.version}，已清理更早的更新备份`,'done');
     }catch(error){
       log(error);
       if(TERMINAL.has(job.status.phase))throw error;

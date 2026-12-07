@@ -164,3 +164,25 @@ test('拍照记账借用支持图片的聊天模型识别小票',async t=>{
   const result=await require('../lib/providers.cjs').recognize(f.getState(),'data:image/png;base64,aW1hZ2U=');
   assert.equal(result[0].amountCents,1500);assert.equal(call.mock.callCount(),1);
 });
+
+for(const failure of ['skip','error'])test('手动朋友圈配图检查不通过只留文字：'+failure,async t=>{
+  const f=fixture({capabilities:['text','image']}),at=Date.UTC(2026,10,15,12);
+  const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWVQAAAAASUVORK5CYII=';
+  f.mutate(s=>{s.settings.ai.assign.image='image';});
+  t.mock.method(Moments,'canAttachPhoto',()=>true);
+  t.mock.method(require('../lib/engine/modules/selfie.cjs'),'generateRolePhoto',async()=>[{id:'photo',image,createdAt:at}]);
+  t.mock.method(require('../lib/engine/models.cjs'),'resolveCaptionOrImageChat',()=>({modelId:'isolated'}));
+  f.modelApi.call=async(_s,q)=>{
+    if(q.purpose==='caption'){
+      if(failure==='error')throw Object.assign(Error('假识图失败'),{upstreamStatus:500});
+      return {message:{content:'{"skip":true}'}};
+    }
+    return {message:{content:'{"skip":false,"text":"今天阳光真好。","imagePrompt":"窗边自拍","kind":"selfie"}'}};
+  };
+  await Moments.publishManualMoment({...f,signal:new AbortController().signal,clock:()=>at,complete:()=>{}});
+  const state=f.getState(),moment=state.moments.at(-1);
+  assert.deepEqual(moment.images,[]);
+  assert.equal(moment.content,'今天阳光真好。');
+  assert.equal(state.engine.data.selfie?.photos?.[f.roleId]?.length||0,0);
+  assert.equal(state.engine.data.actions.roleMedia?.length||0,0);
+});

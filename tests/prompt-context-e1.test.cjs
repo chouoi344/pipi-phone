@@ -48,7 +48,7 @@ test('both prompt entrances preserve exact bound persona, user identity and rela
 });
 
 test('sample pairs follow the sole system; 24-turn summary preserves the latest 16 full rounds, pairs and authoritative history',async()=>{
-  const f=fixture({capacity:1100});f.role.sampleDialogs=[{user:'例问原文',assistant:'例答原文'}];
+  const f=fixture({capacity:3500});f.role.sampleDialogs=[{user:'例问原文',assistant:'例答原文'}];
   for(let i=0;i<24;i++){f.add('user','问'+i+'甲'.repeat(130));f.add('assistant','答'+i+'乙'.repeat(130));}f.add('user','最新问题');
   const before=structuredClone(f.state.messages),recent=before.slice(-31);
   await P.run(f.options);assert.equal(f.requests[0].purpose,'compress');

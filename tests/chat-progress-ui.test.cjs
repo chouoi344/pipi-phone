@@ -74,3 +74,14 @@ test('流式思考复用现有状态栏，正文首字到达后显示输入提�
   assert.equal(f.title.textContent,'对方正在输入…');assert.equal(f.status.hidden,true);assert.equal(f.timers.size,0);
   f.setTyping(false);f.ui.updateTyping('alice',false,{phase:null});assert.equal(f.title.textContent,'保留好友名字');
 });
+
+
+test('both chat skins show an image count from one to three seconds without a cancel button, then clear it',()=>{
+ for(const skin of ['classic','waterdrop']){
+  const f=fixture();let painted=0;f.scope.view.dataset={skin};f.scope.window.WaterdropChat={updateTyping(){painted++;}};
+  f.ui.updateTyping('alice',false,{phase:'media',operation:'image',startedAt:99000,typing:false});
+  assert.equal(f.text.textContent,'正在生成图片 · 1秒');assert.equal(f.status.hidden,false);assert.equal(f.cancel.hidden,true);assert.equal(f.title.textContent,'保留好友名字');
+  f.tick();assert.equal(f.text.textContent,'正在生成图片 · 2秒');f.tick();assert.equal(f.text.textContent,'正在生成图片 · 3秒');assert.ok(painted>=3,skin);
+  f.ui.updateTyping('alice',false,{phase:null,typing:false});assert.equal(f.status.hidden,true);assert.equal(f.timers.size,0);
+ }
+});

@@ -47,17 +47,22 @@ async function fixture(t,options={}){
   t.after(async()=>{assert.ok(path.resolve(dir).startsWith(path.resolve(os.tmpdir())+path.sep));assert.ok(path.basename(dir).startsWith('pipi-compose-updater-'));await fs.rm(dir,{recursive:true,force:true});});
   const composeFile=path.join(dir,'compose.yaml'),featureFile=path.join(dir,'compose.updates.yaml');
   await fs.writeFile(composeFile,'services: {}\n');await fs.writeFile(featureFile,'services: {}\n');
-  const config=readConfig({PIPI_UPDATE_DIR:path.join(dir,'shared'),PIPI_UPDATE_COMPOSE_FILE:composeFile,PIPI_UPDATE_REPOSITORY:options.repository||'example/pipi-phone',PIPI_UPDATE_COMPOSE_PROJECT:'pipi-isolated-updater-test',PIPI_UPDATE_HEALTH_TIMEOUT_MS:'1000'});
+  const config=readConfig({PIPI_UPDATE_DIR:path.join(dir,'shared'),PIPI_UPDATE_COMPOSE_FILE:composeFile,PIPI_UPDATE_REPOSITORY:options.repository||'example/pipi-phone',PIPI_UPDATE_COMPOSE_PROJECT:'pipi-isolated-updater-test',PIPI_UPDATE_HEALTH_TIMEOUT_MS:'31000'});
   const releaseImage='ghcr.io/'+config.repository+'@sha256:'+'b'.repeat(64);
   const request={id:'test-update-job',version:'0.12.1',previousVersion:'0.12.0',...(options.pinned?{expectedImage:releaseImage}:{})};
   const volumes=new Map([['existing-real-data',{Name:'existing-real-data',Labels:{},data:structuredClone(BEFORE)}]]),helpers=new Map(),commands=[],logs=[];
   let clock=Date.now(),helperIndex=1;
+  const dockerRoot=path.join(dir,'docker-root');
   const running={Id:CID,Image:OLD,State:{Running:true},Mounts:[{Type:'volume',Name:'existing-real-data',Destination:'/app/data'}],Config:{Labels:{'com.docker.compose.project':config.project,'com.docker.compose.service':'pipi-phone'}}};
   const valueAfter=(args,key)=>args[args.indexOf(key)+1];
   const labels=args=>Object.fromEntries(args.flatMap((value,i)=>value==='--label'?[args[i+1].split('=')]:[]));
   async function docker(args){
     commands.push([...args]);
     if(options.onCommand)await options.onCommand(args);
+    if(args[0]==='info'){
+      assert.deepEqual(args,['info','--format','{{.DockerRootDir}}']);
+      return dockerRoot;
+    }
     if(args[0]==='version'){
       assert.deepEqual(args,['version','--format','{{.Server.Arch}}']);
       return options.architecture;
@@ -72,7 +77,7 @@ async function fixture(t,options={}){
         assert.ok(args.includes('--no-build'));assert.ok(args.includes('--no-deps'));
         const override=JSON.parse(await fs.readFile(path.join(config.stateDir,'active-compose.json'),'utf8'));
         const image=override.services['pipi-phone'].image,volume=override.volumes['pipi-update-data'].name;
-        running.Image=image;running.Mounts[0].Name=volume;running.State={Running:true};
+        running.Image=image;running.Mounts[0].Name=volume;running.State={Running:true};running.RestartCount=0;
         if(image===NEW){volumes.get(volume).data.sqlite='new version migration';if(options.unhealthy)running.State.Health={Status:'unhealthy'};}
         if(options.onUp)await options.onUp({image,volume,running,volumes});
         return '';
@@ -87,12 +92,25 @@ async function fixture(t,options={}){
     if(args[0]==='volume'&&args[1]==='create'){
       const name=args.at(-1);if(!volumes.has(name))volumes.set(name,{Name:name,Labels:labels(args),data:{}});return name;
     }
+    if(args[0]==='volume'&&args[1]==='ls'){
+      assert.ok(args.includes('label=io.pipi.updater.project='+config.project));
+      return [...volumes.values()].filter(v=>v.Labels['io.pipi.updater.project']===config.project).map(v=>v.Name).join('\n');
+    }
+    if(args[0]==='volume'&&args[1]==='rm'){
+      assert.equal(args.length,3);assert.ok(volumes.delete(args[2]));return args[2];
+    }
     if(args[0]==='volume'&&args[1]==='inspect')return JSON.stringify([volumes.get(args.at(-1))]);
     if(args[0]==='ps'){
       const name=valueAfter(args,'--filter').slice('name=^/'.length,-1);
       return helpers.get(name)?.Id||'';
     }
-    if(args[0]==='run'&&args.includes('--rm'))return options.imageVersion||request.version;
+    if(args[0]==='run'&&args.includes('--rm')){
+      if(valueAfter(args,'--entrypoint')!=='du')return options.imageVersion||request.version;
+      assert.equal(valueAfter(args,'--mount'),'type=volume,src='+running.Mounts[0].Name+',dst=/source,readonly');
+      assert.equal(valueAfter(args,'--network'),'none');assert.ok(args.includes('--read-only'));
+      assert.deepEqual(args.slice(-3),[OLD,'-sb','/source']);
+      return '1073741824\t/source';
+    }
     if(args[0]==='run'){
       assert.equal(valueAfter(args,'--entrypoint'),'/bin/sh');assert.ok(args.includes('--read-only'));assert.equal(valueAfter(args,'--network'),'none');assert.ok(args.includes(OLD));
       const mounts=args.flatMap((value,i)=>value==='--mount'?[args[i+1]]:[]),source=/src=([^,]+)/.exec(mounts[0])[1],target=/src=([^,]+)/.exec(mounts[1])[1];
@@ -109,9 +127,17 @@ async function fixture(t,options={}){
   async function fetchImpl(url,init){
     assert.equal(url,'http://127.0.0.1:18766/api/status');assert.equal(init.redirect,'error');
     if(!running.State.Running)throw new Error('connection refused');
-    return {status:200,json:async()=>({version:running.Image===OLD?'0.12.0':options.runtimeVersion||'0.12.1'})};
+    const version=running.Image===OLD?'0.12.0':options.runtimeVersion||'0.12.1';
+    return {status:200,json:async()=>{
+      if(running.Image===NEW)options.onNewStatus?.(running,clock);
+      return {version};
+    }};
   }
-  const deps={docker,fetchImpl,getRelease:async input=>{assert.deepEqual(input,{repository:config.repository,version:request.version,...(request.expectedImage?{expectedImage:request.expectedImage}:{})});if(options.releaseFetch)return require('../lib/updates.cjs').getRelease({...input,fetchImpl:options.releaseFetch});return options.releaseMissing?null:{version:request.version,image:releaseImage,platformDigests:options.platformDigests};},now:()=>clock,sleep:async ms=>{clock+=ms;},log:error=>logs.push(error)};
+  const statfs=async(root,optionsPassed)=>{
+    assert.equal(root,dockerRoot);assert.deepEqual(optionsPassed,{bigint:true});
+    return {bsize:4096n,bavail:options.freeBlocks??2097152n};
+  };
+  const deps={docker,fetchImpl,statfs,getRelease:async input=>{assert.deepEqual(input,{repository:config.repository,version:request.version,...(request.expectedImage?{expectedImage:request.expectedImage}:{})});if(options.releaseFetch)return require('../lib/updates.cjs').getRelease({...input,fetchImpl:options.releaseFetch});return options.releaseMissing?null:{version:request.version,image:releaseImage,platformDigests:options.platformDigests};},now:()=>clock,sleep:async ms=>{clock+=ms;},log:error=>logs.push(error)};
   const make=()=>createUpdater(config,{...deps,...(options.pullImage?{pullImage:options.pullImage}:{})});
   async function submit(value=request){await fs.mkdir(config.updateDir,{recursive:true});await fs.writeFile(path.join(config.updateDir,'request.json'),JSON.stringify(value));}
   async function journal(){return JSON.parse(await fs.readFile(path.join(config.stateDir,'current.json'),'utf8'));}
@@ -128,14 +154,59 @@ async function fixture(t,options={}){
 }
 
 test('Compose updater: healthy update retains the original named data volume and a stopped consistent snapshot',async t=>{
-  const f=await fixture(t);await f.submit();await f.make().run({once:true});
+  const checks=[],f=await fixture(t,{onNewStatus:(_running,clock)=>checks.push(clock)});
+  await f.submit();await f.make().run({once:true});
   const status=await f.status(),job=await f.journal();
-  assert.equal(status.phase,'succeeded');assert.equal(status.id,f.request.id);assert.ok(Number.isFinite(Date.parse(status.startedAt)));assert.ok(Number.isFinite(Date.parse(status.updatedAt)));
+  assert.equal(status.phase,'succeeded');
+  assert.equal(checks.length,2);assert.equal(checks[1]-checks[0],10000);
+  assert.equal(status.id,f.request.id);assert.ok(Number.isFinite(Date.parse(status.startedAt)));assert.ok(Number.isFinite(Date.parse(status.updatedAt)));
   assert.equal(f.running.Image,NEW);assert.equal(f.running.Mounts[0].Name,'existing-real-data');
   assert.deepEqual(f.volumes.get(job.snapshotVolume).data,BEFORE);assert.equal(f.volumes.get('existing-real-data').data.sqlite,'new version migration');
   const stop=f.commands.findIndex(args=>args[0]==='compose'&&args.includes('stop')),copy=f.commands.findIndex(args=>args[0]==='run'&&args.includes('/bin/sh')),start=f.commands.findIndex(args=>args[0]==='compose'&&args.includes('up'));
   assert.ok(stop<copy&&copy<start);assert.equal(f.helpers.size,0);
   assert.ok(!f.commands.some(args=>args.includes('down')||args.includes('prune')));
+});
+
+for(const [name,onNewStatus] of [
+  ['exits after its first successful status',running=>{running.State.Running=false;}],
+  ['keeps restarting between successful statuses',running=>{running.RestartCount++;}]
+])test('Compose updater rolls back and preserves data when the new version '+name,async t=>{
+  const f=await fixture(t,{onNewStatus});await f.submit();await f.make().run({once:true});
+  const status=await f.status(),job=await f.journal();
+  assert.equal(status.phase,'rolled-back',status.message);
+  assert.equal(f.running.Image,OLD);assert.equal(f.running.Mounts[0].Name,job.rollbackVolume);
+  assert.deepEqual(f.volumes.get(job.rollbackVolume).data,BEFORE);
+});
+
+test('Compose updater cancels before stopping the old version when disk space is insufficient',async t=>{
+  const f=await fixture(t,{freeBlocks:131072n});await f.submit();await f.make().run({once:true});
+  assert.equal((await f.status()).phase,'failed');
+  assert.equal((await f.status()).message,'服务器硬盘剩余空间不足（需要约 3.0 GB，当前 0.5 GB），已取消更新，小手机未受影响');
+  assert.ok(!f.commands.some(args=>args[0]==='compose'&&(args.includes('stop')||args.includes('up'))));
+  assert.deepEqual(f.volumes.get('existing-real-data').data,BEFORE);
+  assert.equal(f.running.Image,OLD);assert.equal(f.running.State.Running,true);
+});
+
+test('Compose updater clears only older finished backups after saving success',async t=>{
+  const f=await fixture(t);
+  const jobsDir=path.join(f.config.stateDir,'jobs');await fs.mkdir(jobsDir,{recursive:true});
+  async function older(id,stage,project=f.config.project){
+    const saved={schema:1,stage,status:{...f.request,id,phase:stage==='done'?'rolled-back':'failed',startedAt:'2000-01-01T00:00:00.000Z'}};
+    for(const [key,role] of [['snapshotVolume','snapshot'],['rollbackVolume','rollback']]){
+      const name=id+'-'+role;saved[key]=name;
+      f.volumes.set(name,{Name:name,Labels:{'io.pipi.updater.project':project,'io.pipi.updater.job':id,'io.pipi.updater.role':role},data:structuredClone(BEFORE)});
+    }
+    await fs.writeFile(path.join(jobsDir,id+'.json'),JSON.stringify(saved));
+  }
+  await older('previous','done');await older('needs-help','recovery-needed');await older('foreign','done','another-project');
+  f.volumes.set('unknown-snapshot',{Name:'unknown-snapshot',Labels:{'io.pipi.updater.project':f.config.project,'io.pipi.updater.job':'unknown','io.pipi.updater.role':'snapshot'},data:structuredClone(BEFORE)});
+  f.options.onCommand=async args=>{if(args[0]==='volume'&&args[1]==='rm')assert.equal((await f.journal()).status.phase,'succeeded');};
+  await f.submit();await f.make().run({once:true});
+  assert.equal((await f.status()).message,'已更新到 0.12.1，已清理更早的更新备份');
+  assert.deepEqual(f.commands.filter(args=>args[0]==='volume'&&args[1]==='rm').map(args=>args[2]).sort(),['previous-rollback','previous-snapshot']);
+  const job=await f.journal();
+  for(const volume of [job.snapshotVolume,job.originalVolume,'needs-help-snapshot','needs-help-rollback','foreign-snapshot','foreign-rollback','unknown-snapshot'])assert.ok(f.volumes.has(volume),volume);
+  assert.ok(!f.commands.some(args=>args[0]==='image'&&args[1]==='rm'));
 });
 
 test('download progress is published live and reset between registries and phases',async t=>{

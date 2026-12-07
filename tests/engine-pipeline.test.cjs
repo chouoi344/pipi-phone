@@ -111,7 +111,7 @@ test('停用时间间隔提示后，旧开启设置不会向角色追加间隔�
 test('长对话整轮压缩，摘要写独立空间且聊天记录不变',async()=>{
   const messages=[];for(let i=1;i<=24;i++)messages.push(m(String(i*2-1),'user','甲'.repeat(200)),m(String(i*2),'assistant','乙'.repeat(200)));
   messages.push(m('49','user','当前问题'));
-  const f=fixture({capacity:900,messages});const before=structuredClone(f.state().messages);
+  const f=fixture({capacity:5600,messages});const before=structuredClone(f.state().messages);
   await P.run(f.opts);assert.equal(f.requests[0].purpose,'compress');assert.equal(f.requests[1].purpose,'chat');
   assert.equal(f.state().engine.summaries.r.text,'保留的旧事');assert.deepEqual(f.state().messages,before);
   assert.ok(JSON.stringify(f.requests[1].messages).includes('当前问题'));
@@ -123,16 +123,12 @@ test('保留比例分母是当前请求长度，保留最近整轮并缓存摘�
   assert.ok(summary);assert.equal(summary.coveredMessageId,'2');
   const second=JSON.stringify(f.requests.at(-1).messages);assert.ok(second.includes('近'.repeat(20)));assert.ok(second.includes('当前问题'));
 });
-test('摘要失败按整轮丢弃，最后一轮原文超限仍完整交给模型',async()=>{
+test('摘要失败按整轮丢弃，保留轮次仍超容量就不发送',async()=>{
   const f=fixture({capacity:500,messages:[m('1','user','旧'.repeat(500)),m('2','assistant','旧答'.repeat(500)),...protectedRecent(),m('3','user','最新'.repeat(1500))]});
   const call=f.api.call;f.api.call=async(s,r)=>{if(r.purpose==='compress')throw new Error('isolated compression failure');return call(s,r);};
   const before=structuredClone(f.state().messages);
-  assert.equal(await P.run(f.opts),'你好。\n今天好吗？');
-  assert.equal(f.state().engine.summaries.r,undefined);assert.equal(f.requests.length,1);
-  const sent=f.requests[0].messages;
-  assert.ok(P.estimate(sent)>f.config.maxContextTokens);
-  assert.ok(sent.some(m=>withoutTurnContext(m.content)==='最新'.repeat(1500)));
-  assert.ok(!JSON.stringify(sent).includes('旧答'));
+  await assert.rejects(P.run(f.opts),{code:'CONTEXT_LIMIT'});
+  assert.equal(f.state().engine.summaries.r,undefined);assert.equal(f.requests.length,0);
   assert.deepEqual(f.state().messages,before);
   assert.equal(f.state().engine.data.compression.lastError.message,'isolated compression failure');
 });
@@ -197,7 +193,7 @@ test('每阶段钩子顺序固定，打断后不保存摘要或执行动作',asy
 test('压缩与压缩失败回退保留组装钩子注入的消息和最近原话修改',async()=>{
   const module={id:'compression-hooks-test',name:'隔离钩子',description:'',settings:[],hooks:{afterAssemble(ctx){ctx.messages.push({role:'system',content:'AFTER_ASSEMBLE_INJECTION'});const current=ctx.messages.find(m=>typeof m.content==='string'&&m.content.includes('当前问题'));current.content+='|HOOK_EDIT';},beforeCompress(ctx){ctx.messages.push({role:'system',content:'BEFORE_COMPRESS_INJECTION'});}},tools:[],jobs:[],data:'compression-hooks-test',page:null};R.modules.push(module);
   try{for(const failCompression of [false,true]){
-    const f=fixture({capacity:500,messages:[m('1','user','旧'.repeat(1000)),m('2','assistant','旧答'.repeat(1000)),m('3','user','当前问题')]}),call=f.api.call;
+    const f=fixture({capacity:1700,messages:[m('1','user','旧'.repeat(1000)),m('2','assistant','旧答'.repeat(1000)),...protectedRecent(),m('3','user','当前问题')]}),call=f.api.call;
     if(failCompression)f.api.call=async(s,r)=>{if(r.purpose==='compress')throw new Error('isolated failure');return call(s,r);};
     await P.run(f.opts);const sent=f.requests.at(-1).messages,body=JSON.stringify(sent);for(const text of ['AFTER_ASSEMBLE_INJECTION','BEFORE_COMPRESS_INJECTION','当前问题|HOOK_EDIT'])assert.ok(body.includes(text),text);assert.equal(sent.filter(message=>message.role==='system').length,1);
   }}finally{R.modules.pop();}
@@ -391,22 +387,22 @@ test('自动识别容量在首轮压缩、整理预算和实际聊天请求中�
   assert.deepEqual(state.settings.ai.models,savedModels);
 });
 
-test('工具结果超出估算容量仍保留当前轮的完整调用与结果',async()=>{
-  const f=fixture({capacity:650,capabilities:['text','tool_use'],messages:[m('1','user','做件事')]});let requests=0;
+test('工具结果超过真实容量时保留完整动作且不发第二次请求',async()=>{
+  const f=fixture({capacity:1200,capabilities:['text','tool_use'],messages:[m('1','user','做件事')]});let requests=0;
   let prepared,executed=0;
   f.api.call=async(s,r)=>{
-    prepared=await r.prepareMessages(f.config,r.messages);
+    prepared=r.messages;await r.prepareMessages(f.config,prepared);
     return {message:requests++?{content:'完成'}:{content:'',tool_calls:[toolCall('1')]},model:f.config,modelId:'chat'};
   };
-  assert.equal(await P.run({...f.opts,tools:[toolDefinition],executeTool:async()=>{executed++;return '结果'.repeat(1000);}}),'完成');
-  assert.equal(requests,2);assert.equal(executed,1);assert.ok(P.estimate(prepared)>f.config.maxContextTokens);
+  await assert.rejects(P.run({...f.opts,tools:[toolDefinition],executeTool:async()=>{executed++;return '结果'.repeat(1000);}}),{code:'CONTEXT_LIMIT'});
+  assert.equal(requests,1);assert.equal(executed,1);
   assert.equal(prepared.find(m=>m.tool_calls).tool_calls[0].id,'1');
   assert.equal(prepared.find(m=>m.role==='tool').tool_call_id,'1');
   assert.equal(prepared.find(m=>m.role==='tool').content,'结果'.repeat(1000));
 });
 
-test('最新轮超过估算容量时不吞掉模型实际返回的容量错误',async()=>{
-  const f=fixture({capacity:500,messages:[m('1','user','当前原话'.repeat(1000))]});
+test('最新轮估算放得下时不吞掉上游实际返回的容量错误',async()=>{
+  const f=fixture({capacity:8000,messages:[m('1','user','当前原话'.repeat(1000))]});
   const expected=Object.assign(new Error('上游模型拒绝超出容量的请求'),{code:'PROVIDER_ERROR',upstreamStatus:400});
   let requests=0;
   f.api.call=async(s,r)=>{
@@ -568,7 +564,7 @@ test('summary 和 truncate 压缩后背景仍合并最新消息，摘要输入�
   for(const strategy of ['summary','truncate']){
     const messages=[];for(let i=1;i<=24;i++)messages.push(m(String(i*2-1),'user','旧事'.repeat(150)),m(String(i*2),'assistant','旧答'.repeat(150)));
     messages.push(m('49','user','当前问题'));
-    const f=fixture({capacity:900,messages});R.apply(f.state(),'compression',{strategy});
+    const f=fixture({capacity:7500,messages});R.apply(f.state(),'compression',{strategy});
     await P.run({...f.opts,replyGuidance:true});
     const sent=f.requests.at(-1).messages;
     assert.equal(sent.at(-1).role,'user');assert.ok(sent.at(-1).content.startsWith('<turn_context>'));
@@ -605,4 +601,87 @@ test('v2.1 payment-notice明确归为系统记录并区分收款/退还/到期�
  const rows=notices.map(([id,actor,action,paymentType])=>m(id,'system','你已退还',{meta:{kind:'payment-notice',transactionId:'tx-'+id,paymentType,amountCents:1234,actor,action}}));rows.push(m('5','user','继续说'));
  const f=fixture({messages:rows});for(const [id]of notices)f.state().wallet.transactions.push({id:'tx-'+id,direction:id==='d'?'in':'out'});await P.run(f.opts);const sent=f.requests.at(-1).messages;
  for(const [,actor,action,paymentType,phrase]of notices){const record=sent.find(message=>String(message.content).includes(phrase));assert.ok(record,phrase);assert.equal(record.role,'user');assert.ok(record.content.startsWith('[系统记录]'));assert.ok(record.content.includes('12.34元'));}assert.doesNotMatch(JSON.stringify(sent),/角色：你已退还/);
+});
+
+test('聊天请求只引用本好友仍有效的来源，手写和导入卡仍可用',async t=>{
+  const store=require('../lib/engine/memory-store.cjs'),fs=require('node:fs');
+  const dataDir=fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'pipi-chat-source-'));
+  t.after(()=>{store.close(dataDir);fs.rmSync(dataDir,{recursive:true,force:true});});
+  const f=fixture({messages:[m('turn','user','聊聊吧',{status:'pending'})]});
+  f.state().memories=[];
+  const rows=[m('old','user','较早的聊天'),m('withdrawn','system','你撤回了一条消息',{meta:{kind:'recalled'}}),m('foreign','user','B 的聊天',{roleId:'other'})];
+  rows.push(m('forwarded','user','转来的聊天',{meta:{forwardedFromRole:'other'}}));
+  const add=(roleId,content,origin,...ids)=>store.upsertCard(dataDir,f.state(),roleId,{content,origin},{sourceMessages:ids.map(id=>({id}))});
+  add('r','有效来源卡','auto','old');add('r','撤回来源卡','auto','withdrawn');add('r','错属来源卡','auto','foreign');
+  add('r','无来源自动卡','auto');add('other','另一好友卡','manual');add('r','亲手填写卡','manual');add('r','外部导入卡','livingmemory_import');
+  add('r','工具无来源卡','tool');
+  add('r','已删来源卡','auto','old','deleted');
+  add('r','转发来源卡','auto','forwarded');
+  add('r','混合来源卡','auto','old','foreign','deleted');
+  store.applyProfileUpdates(dataDir,f.state(),'r',[
+    {section:'basic',field:'兴趣',value:'较早有效的爱好',messageIds:['old']},
+    {section:'preferences',field:'爱好',value:'已撤回的爱好',messageIds:['withdrawn']},
+    {section:'preferences',field:'住址',value:'消息删过的住址',messageIds:['deleted']},
+    {section:'preferences',field:'音乐',value:'错属会话的音乐',messageIds:['foreign']},
+    {section:'preferences',field:'书籍',value:'记忆卡删过的书名',memoryIds:['deleted-card'] }
+  ]);
+  await P.run({...f.opts,targetId:'turn',dataDir,getRoleMessage:(roleId,id)=>rows.find(m=>m.roleId===roleId&&m.id===id),getMessageRole:id=>rows.find(m=>m.id===id)?.roleId});
+  const sent=JSON.stringify(f.requests.at(-1).messages);
+  for(const value of ['有效来源卡','亲手填写卡','外部导入卡','无来源自动卡','工具无来源卡','已删来源卡','较早有效的爱好','消息删过的住址'])assert.ok(sent.includes(value),value);
+  for(const value of ['撤回来源卡','错属来源卡','另一好友卡','转发来源卡','混合来源卡','已撤回的爱好','错属会话的音乐','记忆卡删过的书名'])assert.ok(!sent.includes(value),value);
+});
+test('清空聊天后，下次模型请求继续使用自动记忆',async()=>{
+  const S=require('../lib/state.cjs'),store=require('../lib/engine/memory-store.cjs');
+  const f=fixture(),s=f.state();Object.assign(s,S.initial());
+  S.apply(s,'role.save',{name:'甲'});
+  s.roles[0].id='r';
+  const {ai}=fixture().state().settings;s.settings.ai=ai;
+  const role=s.roles[0],source=S.message(s,role,'user','上次聊天原文');
+  store.upsertCard(null,s,role.id,{content:'整理出的共同记忆',origin:'auto'},{sourceMessages:[{id:source.id}]});
+  S.apply(s,'conversation.clear',{roleId:role.id});assert.equal(s.messages.length,0);
+  const newMessage=S.message(s,role,'user','新的聊天','text',{status:'pending'});
+  await P.run({...f.opts,targetId:newMessage.id});
+  assert.match(JSON.stringify(f.requests.at(-1).messages),/整理出的共同记忆/);
+});
+test('每轮记忆数量服从默认 8 张和用户设置的 30 张',async()=>{
+  for(const limit of [8,30]){
+    const f=fixture({messages:[m('turn','user','你好',{status:'pending'})]}),s=f.state();s.memories=[];
+    for(let i=0;i<35;i++)require('../lib/engine/memory-store.cjs').upsertCard(null,s,'r',{content:`样本卡_${i}_`,origin:'manual'});
+    if(limit===30)R.apply(s,'memory',{maxInjectCount:30});
+    await P.run({...f.opts,targetId:'turn'});
+    assert.equal(new Set(JSON.stringify(f.requests.at(-1).messages).match(/样本卡_\d+_/g)).size,limit);
+  }
+});
+
+test('只在回复前识别最新一轮，后台分批处理没转述的旧图',async()=>{
+  const messages=[];
+  for(let i=0;i<5;i++)messages.push(m('old-'+i,'user','OLD_IMAGE_'+i,{type:'image'}),m('reply-'+i,'assistant','旧回复'+i));
+  messages.push(m('new','user','NEW_IMAGE',{type:'image'}));
+  const f=fixture({messages});
+  f.state().settings.ai.models.push({id:'vision',sourceId:'source',kind:'chat',capabilities:['text','image']});
+  f.state().settings.ai.assign.caption='vision';
+  const order=[],jobs=[],call=f.api.call;
+  f.api.call=async(s,r)=>{
+    if(r.purpose==='caption'){
+      const image=r.messages[1].content.find(p=>p.type==='image_url').image_url.url;
+      order.push(image);
+      return {message:{content:'转述'+image}};
+    }
+    order.push(r.purpose);
+    return call(s,r);
+  };
+  const runBackground=(job,opts)=>jobs.push({job,opts});
+  await P.run({...f.opts,runBackground});
+  assert.deepEqual(order,['NEW_IMAGE','chat']);
+  assert.match(JSON.stringify(f.requests.at(-1).messages),/你看不到内容/);
+  assert.equal(jobs.length,1);
+  assert.equal(jobs[0].opts.key,'history-captions:r');
+  await jobs.shift().job({mutate:f.opts.mutate});
+  assert.equal(order.filter(x=>x.startsWith('OLD_IMAGE_')).length,3);
+  assert.equal(f.state().messages.filter(x=>x.id.startsWith('old-')&&x.meta?.caption).length,3);
+  await P.run({...f.opts,runBackground});
+  await jobs.shift().job({mutate:f.opts.mutate});
+  assert.equal(order.filter(x=>x==='NEW_IMAGE').length,1);
+  assert.equal(order.filter(x=>x.startsWith('OLD_IMAGE_')).length,5);
+  assert.equal(new Set(order.filter(x=>x.startsWith('OLD_IMAGE_'))).size,5);
 });

@@ -88,15 +88,15 @@ test('emotional synthesis chooses real caring context, honors text-only requests
   finally{P.speak=speak;}
   const controller=new AbortController();controller.abort();await assert.rejects(Voice.emotionalReply(s,r,{text:'抱抱你。',signal:controller.signal,demoModel:true}),{name:'AbortError'});
 });
-test('display copies and manual moments remove only exact voice controls while raw user text and backups remain exact',()=>{
+test('display copies, manual moments and backups preserve user-written tags; assistant voice controls are cleaned',()=>{
   const s=S.initial();S.apply(s,'role.save',{name:'纯文本边界'});const r=s.roles[0],raw='【语音】是个按钮[轻笑]今晚吃（花甲）[照片]，表情[开心]也保留。（以上是你发的一条语音）[叹气]';
-  const message=S.message(s,r,'user',raw),clean='【语音】是个按钮今晚吃（花甲）[照片]，表情[开心]也保留。（以上是你发的一条语音）';
-  assert.equal(S.publicMessages([message],new Map([[r.id,new Set()]]))[0].content,clean);assert.equal(S.publicState(s).messages[0].content,clean);assert.equal(message.content,raw);assert.equal(S.backupState(s).messages[0].content,raw);assert.equal(S.quote(s,r.id,message.id).content,raw);
+  const message=S.message(s,r,'user',raw);
+  assert.equal(S.publicMessages([message],new Map([[r.id,new Set()]]))[0].content,raw);assert.equal(S.publicState(s).messages[0].content,raw);assert.equal(message.content,raw);assert.equal(S.backupState(s).messages[0].content,raw);assert.equal(S.quote(s,r.id,message.id).content,raw);
   assert.equal(S.message(s,r,'assistant',raw).content,Voice.stripVoiceTags(raw));
-  S.apply(s,'moment.create',{content:raw});S.apply(s,'moment.comment',{id:s.moments[0].id,content:raw});assert.equal(s.moments[0].content,clean);assert.equal(s.moments[0].comments[0].content,clean);
-  s.moments[0].content=raw;assert.equal(S.publicState(s).moments[0].content,clean);assert.equal(S.backupState(s).moments[0].content,raw);
+  S.apply(s,'moment.create',{content:raw});S.apply(s,'moment.comment',{id:s.moments[0].id,content:raw});assert.equal(s.moments[0].content,raw);assert.equal(s.moments[0].comments[0].content,raw);
+  s.moments[0].content=raw;assert.equal(S.publicState(s).moments[0].content,raw);assert.equal(S.backupState(s).moments[0].content,raw);
 });
-test('real HTTP preserves a manually typed voice-button description for the model and backup while clearing only its control tag on display',async t=>{
+test('real HTTP preserves a manually typed voice-button description for the model and backup and keeps its typed control tag on display',async t=>{
   const f=await fixture(t),s=state(f.base,'openai','gpt-4o-mini-tts'),r=s.roles[0],R=require('../lib/engine/registry.cjs');
   for(const module of R.modules)if(module.settings.some(field=>field.key==='enabled'))R.apply(s,module.id,{enabled:false});
   r.voiceMode='off';s.settings.ai.models.push({id:'chat',sourceId:'local',model:'chat-local',kind:'chat',capabilities:['text'],maxContextTokens:128000,temperature:null,maxTokens:null,timeoutSeconds:2,extraBody:{}});s.settings.ai.assign.chat='chat';
@@ -105,12 +105,12 @@ test('real HTTP preserves a manually typed voice-button description for the mode
   const origin='http://127.0.0.1:'+app.server.address().port;let cookie='',csrf='';
   async function request(route,body){const response=await fetch(origin+route,{method:body===undefined?'GET':'POST',headers:{Cookie:cookie,Connection:'close',...(body===undefined?{}:{Origin:origin,'Content-Type':'application/json','X-CSRF-Token':csrf})},body:body===undefined?undefined:JSON.stringify(body)});const result=await response.json();if(response.headers.get('set-cookie'))cookie=response.headers.get('set-cookie').split(';')[0];if(result.csrfToken)csrf=result.csrfToken;assert.equal(response.status,200,JSON.stringify(result));return result;}
   await request('/api/setup',{password:'E2-local-boundary-only!'});
-  const raw='【语音】是个按钮[轻笑]，今晚吃（花甲）[照片]。',clean='【语音】是个按钮，今晚吃（花甲）[照片]。';
+  const raw='【语音】是个按钮[轻笑]，今晚吃（花甲）[照片]。';
   const sent=await request('/api/chat',{roleId:r.id,text:raw,requestId:require('node:crypto').randomUUID()});
   let visible;
   for(let i=0;i<150;i++){visible=await request('/api/state');if(visible.messages.some(message=>message.sender==='assistant'))break;await new Promise(resolve=>setTimeout(resolve,10));}
-  assert.equal(visible.messages.find(message=>message.id===sent.messageId).content,clean);assert.ok(visible.messages.some(message=>message.sender==='assistant'));
+  assert.equal(visible.messages.find(message=>message.id===sent.messageId).content,raw);assert.ok(visible.messages.some(message=>message.sender==='assistant'));
   assert.ok(f.seen.some(({body})=>body.messages?.some(message=>message.role==='user'&&typeof message.content==='string'&&message.content.includes(raw))));
   const stored=require('./fixtures/stored-state.cjs').readState(app.db),message=stored.messages.find(message=>message.id===sent.messageId);assert.equal(message.content,raw);assert.equal(S.quote(stored,r.id,message.id).content,raw);assert.equal((await request('/api/backup')).state.messages.find(message=>message.id===sent.messageId).content,raw);
-  await request('/api/action',{type:'moment.create',payload:{content:raw}});visible=await request('/api/state');assert.equal(visible.moments[0].content,clean);
+  await request('/api/action',{type:'moment.create',payload:{content:raw}});visible=await request('/api/state');assert.equal(visible.moments[0].content,raw);
 });

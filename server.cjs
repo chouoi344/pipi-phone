@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 'use strict';
+const logger=require('./lib/log.cjs').forModule('server');
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),net=require('node:net');
 const {
   promisify,isDeepStrictEqual
@@ -19,6 +20,7 @@ const JsonResponse=require('./lib/json-response.cjs');
 const RequestLimits=require('./lib/request-limits.cjs');
 const ClientSync=require('./lib/client-sync.cjs');
 const MessageStore=require('./lib/message-store.cjs');
+const {MAX_MEMORY_BACKLOG}=require('./lib/engine/modules/memory.cjs');
 const AndroidAssets=require('./lib/android-assets.cjs');
 const Waterdrop=require('./lib/waterdrop-activation.cjs');
 const scrypt=promisify(crypto.scrypt),VERSION=require('./package.json').version;
@@ -59,6 +61,7 @@ function releaseScryptSlot(){
   const next=scryptSemaphore.queue.shift();
   if(next){scryptSemaphore.count++;next();}
 }
+function isDiskFull(e){return e?.code==='ENOSPC'||(e?.errcode&255)===13;}
 function createApp(options={}){
   const sessionLifetime=30*86400000,sessionRenewAfter=86400000;
   const proxy=require('./lib/trusted-proxy.cjs').create(options.trustProxy??process.env.TRUST_PROXY??'');
@@ -236,7 +239,7 @@ function createApp(options={}){
         if(snapshotStamp.local!==cachedStamp.local||snapshotStamp.external!==cachedStamp.external)messageStore.invalidate();
         const snapshot=fresh(snapshotStamp)?{state:cachedState,fields:cachedFields,bytes:cachedMetaBytes}:readMetadataSnapshot();
         const messages=messageStore.messages();db.exec('COMMIT');cache(snapshot,snapshotStamp,messages);
-      }catch(error){db.exec('ROLLBACK');throw error;}
+      }catch(error){if(db.isTransaction)db.exec('ROLLBACK');throw error;}
     }
     const state=isolated(cachedState,includeMessages?cachedMessages:[]);note('read.total',start);return withMessageIds(state);
   };
@@ -258,9 +261,17 @@ function createApp(options={}){
     return roleSnapshot(roleId,meta=>{
       const lastAt=meta.engine.data.memory?.lastExtractedAt?.[roleId],lastCount=meta.engine.data.memory?.lastExtracted?.[roleId]||0;
       const eligible="role_id=? AND status='sent' AND type IN ('text','voice') AND sender IN ('user','assistant') AND pipi_memory_nonempty(type,json_extract(json,'$.content'),json_extract(json,'$.meta.transcript'))";
-      const stats=db.prepare(`SELECT count(*) AS count,coalesce(sum(created_at>?),0) AS afterCount,max(created_at) AS maxCreatedAt FROM messages WHERE ${eligible}`).get(Number.isFinite(lastAt)?lastAt:0,roleId);
-      Object.defineProperty(meta,Symbol.for('pipi.memoryStats'),{value:{count:stats.count,fresh:Number.isFinite(lastAt)?stats.afterCount:stats.count-lastCount,maxCreatedAt:Math.max(lastAt||0,stats.maxCreatedAt||0)}});
-      return db.prepare(`SELECT json FROM messages WHERE ${eligible} ORDER BY seq DESC LIMIT 24`).all(roleId).reverse().map(row=>JSON.parse(row.json));
+      const cursor=meta.engine.data.memory?.cursors?.[roleId];
+      const seq=cursor?.messageId?(db.prepare('SELECT seq FROM messages WHERE role_id=? AND id=?').get(roleId,cursor.messageId)?.seq??cursor.seq):undefined;
+      const condition=seq!=null?'seq>?':Number.isFinite(lastAt)?'created_at>?':'1';
+      const args=seq!=null?[seq]:Number.isFinite(lastAt)?[lastAt]:[],offset=args.length?0:lastCount;
+      const stats=db.prepare(`SELECT count(*) AS count,sum(${condition}) AS pending,max(created_at) AS maxAt FROM messages WHERE ${eligible}`).get(...args,roleId);
+      const pending=Math.max(0,stats.pending-offset);
+      const skip=Math.max(0,pending-MAX_MEMORY_BACKLOG);
+      const rows=db.prepare(`SELECT seq,json FROM messages WHERE ${eligible} AND ${condition} ORDER BY seq LIMIT 24 OFFSET ?`).all(roleId,...args,offset+skip);
+      Object.defineProperty(meta,Symbol.for('pipi.memoryStats'),{value:{count:stats.count,fresh:pending-skip,maxCreatedAt:Math.max(lastAt||0,stats.maxAt||0)}});
+      Object.defineProperty(meta,Symbol.for('pipi.memoryBatchSeq'),{value:rows.at(-1)?.seq});
+      return rows.map(row=>JSON.parse(row.json));
     });
   }
   function readChatContext(roleId,targetId){
@@ -311,6 +322,9 @@ function createApp(options={}){
   }
   const getPendingMessages=roleId=>db.prepare("SELECT json FROM messages WHERE role_id=? AND sender='user' AND status='pending' ORDER BY seq").all(roleId).map(row=>MessageStore.freeze(JSON.parse(row.json)));
   const getRoleMessage=(roleId,id)=>{const row=db.prepare('SELECT json FROM messages WHERE role_id=? AND id=?').get(roleId,id);return row?MessageStore.freeze(JSON.parse(row.json)):undefined;};
+  const getMessageRole=id=>db.prepare('SELECT role_id FROM messages WHERE id=?').get(id)?.role_id;
+  const getMessageSourceStmt=db.prepare("SELECT role_id, json_extract(json,'$.meta.kind') kind, json_extract(json,'$.meta.forwardedFromRole') fwd FROM messages WHERE id=?");
+  const getMessageSource=id=>getMessageSourceStmt.get(id);
   function getRecentRoleMessages(roleId){
     if(!messageStore.normalized())return readRoleState(roleId).messages.slice(-30);
     return db.prepare('SELECT json FROM messages WHERE role_id=? ORDER BY seq DESC LIMIT 30').all(roleId).reverse().map(row=>MessageStore.freeze(JSON.parse(row.json)));
@@ -360,7 +374,7 @@ function createApp(options={}){
       return result;
     }
     catch(e){
-      db.exec('ROLLBACK');
+      if(db.isTransaction)db.exec('ROLLBACK');
       throw e;
     }
   }
@@ -417,6 +431,8 @@ function createApp(options={}){
     note('mutate.total',started,appendKind);
     return result;
   }
+  const farmState=readMeta(),farmCutoff=Time.addDays(Time.dayKey(Date.now(),farmState.settings.timezone||'UTC'),-29);
+  if(farmState.farm.visits.some(visit=>visit.date<farmCutoff))mutate(state=>{state.farm.visits=state.farm.visits.filter(visit=>visit.date>=farmCutoff);},{messages:false});
   const {migrateLegacy,diskSpace,prepareLargeLegacyBackup}=require('./lib/media-migration.cjs');
   const migrationKey='mediaMigration',retentionStartKey='mediaRetentionStartedAt';
   const readMigration=()=>JSON.parse(getMeta(migrationKey)||'null');
@@ -483,7 +499,7 @@ function createApp(options={}){
         END AS size FROM app WHERE id=1`).get().size;
       storageUsage={mediaBytes,textBytes,diskFreeBytes:space.available,diskTotalBytes:space.size};
       usageAt=mediaClock();
-    }).catch(error=>console.error('读取存储空间失败',error)).finally(()=>{measuring=null;});
+    }).catch(error=>logger.error('读取存储空间失败',error)).finally(()=>{measuring=null;});
   }
   function storageView(state=read()){
     measureStorage();
@@ -571,7 +587,7 @@ function createApp(options={}){
         recordCleanup(cleanupKey,items,next,at);
         Media.cleanupAudioCache(dataDir);
       }
-    }catch(error){console.error('清理聊天媒体失败',error);}
+    }catch(error){logger.error('清理聊天媒体失败',error);}
     finally{if(!closed){mediaTimer=setTimeout(periodicMediaCleanup,3600000);mediaTimer.unref();}}
   }
   if(options.mediaTimers!==false){mediaTimer=setTimeout(periodicMediaCleanup,120000);mediaTimer.unref();}
@@ -588,6 +604,7 @@ function createApp(options={}){
         Object.defineProperty(state,Symbol.for('pipi.messageCount'),{value:()=>stats.count});
         S.limitBaseline(state,Buffer.byteLength(raw)+stats.bytes+Math.max(0,stats.count-1));
         Jobs.recover(state);
+        require('./lib/engine/execution.cjs').pruneHistory(state,Date.now(),getRoleMessage);
         for(const message of state.messages)if(message.status==='pending'){message.status='error';message.error='服务重启中断了请求，请重试';}
         const changed=state.messages.filter(message=>JSON.stringify(message)!==original.get(message.id));
         if(!changed.length&&JSON.stringify(MessageStore.metadata(state))===raw)return;
@@ -600,10 +617,11 @@ function createApp(options={}){
     }else{
       const state=readMeta(),execution=state.engine.data.execution,autonomy=state.engine.data.autonomy;
       const pending=db.prepare("SELECT 1 FROM json_each((SELECT json FROM app WHERE id=1),'$.messages') WHERE json_extract(value,'$.status')='pending' LIMIT 1").get();
-      const running=state.engine.jobs.some(job=>job.status==='running')||Object.values(execution?.runs||{}).some(run=>run.status==='running')||execution?.actions.some(action=>action.status==='running')||Object.values(autonomy?.attempts||{}).some(attempt=>attempt.status==='running')||Object.values(autonomy?.plans||{}).some(plan=>plan.entries.some(entry=>entry.status==='running'))||autonomy?.history.some(item=>item.status==='running');
-      if(pending||running)mutate(current=>{Jobs.recover(current);for(const message of current.messages)if(message.status==='pending'){message.status='error';message.error='服务重启中断了请求，请重试';}});
+      const running=state.engine.jobs.some(job=>job.status==='running')||Object.values(execution?.runs||{}).some(run=>run.status==='running'||run.photoJobs?.some(photo=>photo.status==='pending'))||execution?.actions.some(action=>action.status==='running')||Object.values(autonomy?.attempts||{}).some(attempt=>attempt.status==='running')||Object.values(autonomy?.plans||{}).some(plan=>plan.entries.some(entry=>entry.status==='running'))||autonomy?.history.some(item=>item.status==='running');
+      const prunable=require('./lib/engine/execution.cjs').pruneHistory(structuredClone(state),Date.now(),getRoleMessage);
+      if(pending||running||prunable)mutate(current=>{Jobs.recover(current);for(const message of current.messages)if(message.status==='pending'){message.status='error';message.error='服务重启中断了请求，请重试';}require('./lib/engine/execution.cjs').pruneHistory(current);});
     }
-  }catch(error){console.error('Unable to mark interrupted messages as failed during startup:',error?.stack||String(error));}
+  }catch(error){logger.error('Unable to mark interrupted messages as failed during startup:',error?.stack||String(error));}
   let setupAllowed=!getMeta('password');
   const requireSetupToken=options.requireSetupToken??process.env.REQUIRE_SETUP_TOKEN==='1';
   const setupTokenRequired=()=>getMeta('passwordResetPending')==='1'||requireSetupToken;
@@ -844,10 +862,46 @@ function createApp(options={}){
         if(!current){res.end();return;}
         client.expires=current.expires;
         res.write(': heartbeat\n\nevent: heartbeat\ndata: '+JSON.stringify({at:Date.now()})+'\n\n');
-      }catch(error){console.error('SSE heartbeat failed:',error?.stack||String(error));res.end();}
+      }catch(error){logger.error('SSE heartbeat failed:',error?.stack||String(error));res.end();}
     },heartbeatMs);heartbeat.unref();
     res.on('close',()=>{clearInterval(heartbeat);clients.delete(client);});
   }
+  const routeContext={
+    Readable,Retention,VERSION,account,androidFcm,androidSessionScope,androidUpdates,appearance,
+    assertWritable,authorized,body,checkProviderUrls,cleanupKey,clients,dataDir,db,digest,
+    downloadBackup,eventStream,expireMedia,getLastBackupAt,getMeta,getRoleMessage,getMessageRole,getMessageSource,inspectImage,
+    installationId,json,limits,logger,makeSession,mediaBytes,mediaClock,messageStore,metadataActions,
+    mutate,options,passwordHash,pipeline,providerUrls,proxy,publish,pushDispatcher,rate,rawBody,read,
+    readMemoryContext,readMeta,recordBackup,recordCleanup,restoreBusy,retentionStartedAt,revokeOthers,
+    safeEqual,session,setMeta,setupTokenRequired,stateResponse,storageLock,storageView,streamingBackup,
+    syncJournal,syncResponse,transaction,transfer,updates,waterdropPublicKey,withBackupSnapshot,
+    get activeUploads(){return activeUploads;},
+    set activeUploads(value){activeUploads=value;},
+    get backgroundInFlight(){return backgroundInFlight;},
+    set backgroundInFlight(value){backgroundInFlight=value;},
+    get clientSync(){return clientSync;},
+    get closed(){return closed;},
+    get inFlight(){return inFlight;},
+    set inFlight(value){inFlight=value;},
+    get publicRelease(){return publicRelease;},
+    get runtime(){return runtime;},
+    get setupAllowed(){return setupAllowed;},
+    set setupAllowed(value){setupAllowed=value;},
+    get setupToken(){return setupToken;},
+    set setupToken(value){setupToken=value;},
+    get sourceUrl(){return sourceUrl;},
+    get stickerQueue(){return stickerQueue;},
+    get storageOperation(){return storageOperation;},
+    set storageOperation(value){storageOperation=value;},
+  };
+  const accountRoutes=require('./lib/routes/account.cjs').create(routeContext);
+  const updatesRoutes=require('./lib/routes/updates.cjs').create(routeContext);
+  const androidRoutes=require('./lib/routes/android.cjs').create(routeContext);
+  const mediaRoutes=require('./lib/routes/media.cjs').create(routeContext);
+  const backupRoutes=require('./lib/routes/backup.cjs').create(routeContext);
+  const stateRoutes=require('./lib/routes/state.cjs').create(routeContext);
+  const chatRoutes=require('./lib/routes/chat.cjs').create(routeContext);
+  const engineRoutes=require('./lib/routes/engine.cjs').create(routeContext);
   async function route(req,res){
     security(req,res);
     const clientAddress=proxy.context(req).client;
@@ -860,330 +914,48 @@ function createApp(options={}){
     }
     const p=u.pathname;
     if(!p.startsWith('/api/'))return staticFile(req,res,p,u.searchParams);
-    if(req.method==='GET'&&p==='/api/android-shell-manifest')return json(res,200,{...publicRelease.android,clientProtocol:ClientSync.protocol});
-    if(req.method==='GET'&&p==='/api/status'){
-      const auth=session(req,res);
-      return json(res,200,{
-        setupRequired:!getMeta('password'),authenticated:!!auth,...(auth?{
-          csrfToken:auth.csrf,appSessionScope:androidSessionScope(auth.hash),appearance:appearance(),scopedStartupSync:true,lastBackupAt:getLastBackupAt()
-        }:{}),version:VERSION,clientProtocol:ClientSync.protocol,sourceUrl,rolePanel:true,softwareUpdates:true,binaryMedia:true,mediaLimits:{imageBytes:Media.MAX_IMAGE_BYTES,animatedImageBytes:Media.MAX_ANIMATED_BYTES,audioBytes:Media.MAX_AUDIO_BYTES,profileImageBytes:20*1024*1024},imageVariants:true,mediaThumbnails:MediaThumbnails.available,storageMaintenance:true,streamingBackup:true,accountSecurity:true,setupTokenRequired:setupTokenRequired(),messageLimit:50000,momentExclusions:true
-      });
-    }
-    if(req.method==='POST'&&(p==='/api/setup'||p==='/api/login')){
-      const address=RequestLimits.clientKey(clientAddress),failureKey='password:'+address;
-      if(p==='/api/setup')rate('setup:'+address,10,15*60000);
-      else rate('login:'+address,60,60000);
-      const b=await body(req,65536);
-      const password=S.text(b.password,256);
-      if(p==='/api/setup'){
-        if(getMeta('password'))S.fail('已完成初始化',409,'SETUP_DONE');
-        if(!setupAllowed)S.fail('账号状态已变化，请由服务器管理员重置密码',403,'SETUP_TOKEN');
-        if(setupTokenRequired()&&(!setupToken||!safeEqual(b.setupToken,setupToken)))S.fail('请输入服务器提供的设置令牌',403,'SETUP_TOKEN');
-        if(password.length<8)S.fail('密码至少需要 8 个字符');
-        const salt=crypto.randomBytes(24).toString('hex'),hash=await passwordHash(password,salt);
-        assertWritable();
-        transaction(()=>{
-          if(getMeta('password'))S.fail('已完成初始化',409);
-          setMeta('password',JSON.stringify({
-            salt,hash
-          }));
-          setMeta('setupToken','');
-          if(getMeta('passwordResetPending')!=='1'){
-            const s=readMeta();s.profile.name=S.text(b.displayName,80,'我');s.revision++;
-            db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(MessageStore.metadata(s)));
-          }
-          db.prepare("DELETE FROM meta WHERE key='passwordResetPending'").run();
-        });
-        setupAllowed=false;setupToken='';
-        try{
-          fs.unlinkSync(path.join(dataDir,'setup-token.txt'));
-        }
-        catch{}
-        return json(res,200,stateResponse(req,read,{...makeSession(req,res),appearance:appearance()}));
-      }
-      return limits.attempt(failureKey,10,async()=>{
-        const stored=getMeta('password');
-        if(!stored)S.fail('请先初始化',409,'SETUP_REQUIRED');
-        const {salt,hash}=JSON.parse(stored);
-        if(!safeEqual(await passwordHash(password,salt),hash)){limits.record(failureKey,15*60000);S.fail('密码错误',401,'INVALID_PASSWORD');}
-        if(closed)S.fail('服务器正在关闭',503,'CLOSING');
-        if(getMeta('password')!==stored)S.fail('密码已更新，请重新登录',401,'INVALID_PASSWORD');
-        limits.clear(failureKey);
-        return json(res,200,stateResponse(req,read,{...makeSession(req,res),appearance:appearance()}));
-      });
-    }
+    if(req.method==='GET'&&p==='/api/android-shell-manifest')return androidRoutes.getAndroidShellManifest(res);
+    if(req.method==='GET'&&p==='/api/status')return accountRoutes.getStatus(req,res);
+    if(req.method==='POST'&&(p==='/api/setup'||p==='/api/login'))return accountRoutes.postSetup(req,res,clientAddress,p);
     const mutating=!['GET','HEAD'].includes(req.method),auth=authorized(req,mutating,res);
-    if(req.method==='GET'&&p==='/api/account')return json(res,200,account(auth));
+    if(req.method==='GET'&&p==='/api/account')return accountRoutes.getAccount(res,auth);
     if(mutating&&p!=='/api/logout')assertWritable();
-    if(req.method==='GET'&&p==='/api/android-updates/latest'){
-      rate('android-update-check:'+clientAddress,15);
-      const release=await androidUpdates.latest();authorized(req);
-      return json(res,200,release);
-    }
-    if(req.method==='GET'&&p.startsWith('/api/android-updates/apk/')){
-      rate('android-update-download:'+clientAddress,6);
-      const asset=await androidUpdates.open(p.slice('/api/android-updates/apk/'.length));
-      try{
-        authorized(req);
-        if(res.destroyed)return;
-        res.writeHead(200,{'Content-Type':'application/vnd.android.package-archive','Content-Length':asset.release.size,'Content-Disposition':'attachment; filename="'+asset.release.name+'"'});
-        try{await pipeline(asset.stream,res);}
-        catch(error){if(error.code==='ERR_STREAM_PREMATURE_CLOSE'&&(res.destroyed||closed))return;throw error;}
-      }finally{asset.stream.destroy();}
-      return;
-    }
-    if(req.method==='GET'&&p==='/api/updates/status')return json(res,200,await updates.status());
-    if(req.method==='GET'&&p==='/api/updates/check'){
-      rate('update-check:'+clientAddress,15);
-      return json(res,200,await updates.check({force:u.searchParams.get('refresh')==='1'}));
-    }
-    if(req.method==='POST'&&p==='/api/updates/install'){
-      rate('update-install:'+clientAddress,6);
-      const input=await body(req,4096);authorized(req,true);assertWritable();
-      return json(res,202,await updates.request(input));
-    }
+    if(req.method==='GET'&&p==='/api/android-updates/latest')return androidRoutes.getAndroidUpdatesLatest(req,res,clientAddress);
+    if(req.method==='GET'&&p.startsWith('/api/android-updates/apk/'))return androidRoutes.getAndroidUpdatesApk(req,res,clientAddress,p);
+    if(req.method==='GET'&&p==='/api/updates/status')return updatesRoutes.getUpdatesStatus(res);
+    if(req.method==='GET'&&p==='/api/updates/check')return updatesRoutes.getUpdatesCheck(res,clientAddress,u);
+    if(req.method==='POST'&&p==='/api/updates/install')return updatesRoutes.postUpdatesInstall(req,res,clientAddress);
     if(mutating&&p!=='/api/logout'&&await updateMaintenance())S.fail('小手机正在更新，请稍后再试',503,'UPDATE_IN_PROGRESS');
     if(mutating&&p!=='/api/logout'&&storageOperation==='restore')S.fail('资料正在恢复，请稍后重试',409,'BUSY');
-    if(req.method==='POST'&&['/api/android/fcm/register','/api/android/fcm/unregister'].includes(p)){
-      rate('android-fcm:'+auth.hash,60,60000);
-      const input=await body(req,8192),currentAuth=authorized(req,true);assertWritable();
-      const origin=new URL(req.headers.origin||`${proxy.context(req).secure?'https':'http'}://${req.headers.host}`).origin;
-      return json(res,200,p.endsWith('/register')?androidFcm.register(currentAuth,input,origin):androidFcm.unregister(currentAuth,input));
-    }
-    if(req.method==='GET'&&p==='/api/appearance')return json(res,200,appearance());
-    if(req.method==='POST'&&p==='/api/appearance/waterdrop'){
-      const input=await body(req,4096);authorized(req,true);assertWritable();
-      if(typeof input.code!=='string'||!input.code.trim())S.fail('请填写水滴激活码',400,'WATERDROP_CODE_REQUIRED');
-      const code=input.code.trim();
-      if(!/^PIPI-W1-[A-Za-z0-9_-]{86}$/.test(code))S.fail('水滴激活码格式无效，请检查是否完整复制',400,'WATERDROP_CODE_INVALID');
-      if(!Waterdrop.verifyCode(installationId,code,waterdropPublicKey))S.fail('水滴激活码与当前安装不匹配，请核对安装编号',400,'WATERDROP_CODE_MISMATCH');
-      setMeta('waterdropCode',code);
-      return json(res,200,appearance());
-    }
-    if(req.method==='GET'&&p==='/api/backup/download'){
-      const unlock=storageLock('download');
-      let snapshot;
-      try{snapshot=streamingBackup.take(S.text(u.searchParams.get('token'),100),auth.hash);}catch(error){unlock();throw error;}
-      return await transfer(req,res,async signal=>{
-        let disposing;
-        const dispose=()=>disposing??=snapshot.dispose();
-        const archive=(async function*(){
-          let last;
-          for await(const chunk of streamingBackup.pack(snapshot.entries)){if(last)yield last;last=chunk;}
-          // Hold the final TAR padding until cleanup finishes: clients can complete a
-          // Content-Length response before pipeline's finally has otherwise run.
-          await dispose();unlock();
-          if(!signal.aborted&&!res.destroyed)recordBackup();
-          yield last;
-        })();
-        try{
-          res.writeHead(200,{'Content-Type':'application/x-tar','Content-Disposition':`attachment; filename="${snapshot.filename}"`,'Content-Length':snapshot.estimatedBytes});
-          await pipeline(Readable.from(archive),res,{signal});
-        }finally{try{await dispose();}finally{unlock();}}
-      },{idle:true});
-    }
-    if(req.method==='POST'&&p==='/api/restore/tar'){
-      const type=String(req.headers['content-type']||'').split(';')[0].trim().toLowerCase();
-      if(!['application/x-tar','application/octet-stream'].includes(type))S.fail('请选择 TAR 备份文件',415);
-      if(restoreBusy())S.fail('后台任务进行中，请完成后再恢复',409,'BUSY');
-      const unlock=storageLock('restore');
-      return await transfer(req,res,async signal=>{
-        let received,rollback;
-        try{
-          received=await streamingBackup.receive({readable:req.iterator({destroyOnReturn:false}),signal});
-          authorized(req,true);
-          if(restoreBusy())S.fail('后台任务进行中，请完成后再恢复',409,'BUSY');
-          const current=read(),payload=received.payload,restored=S.validateBackup(payload,current);
-          const modelKeyCounts=Models.restoreBackupKeys(restored.settings.ai,payload.modelKeys);checkProviderUrls(restored);
-          const MemoryStore=require('./lib/engine/memory-store.cjs'),living=MemoryStore.validateBackup(payload.livingMemory,restored);
-          const available=ref=>{if(!Media.isMediaUrl(ref)&&!Media.isAudioMediaUrl(ref))return false;const name=ref.slice('/api/media/'.length);return received.files.has(name)||Boolean(Media.describeMediaFile(dataDir,name));};
-          if(!received.manifest.includeMedia)streamingBackup.missingMedia(restored,available,mediaClock());
-          else for(const name of Media.backupReferences(restored))if(!received.files.has(name)&&!Media.describeMediaFile(dataDir,name))S.fail('完整备份缺少已引用的媒体',400,'BACKUP_MEDIA');
-          rollback=await streamingBackup.merge(received,{state:restored,livingMemory:payload.livingMemory});
-          Object.defineProperty(restored,Symbol.for('pipi.mediaDir'),{value:dataDir});S.limit(restored);signal.throwIfAborted();
-          if(closed||storageOperation!=='restore')S.fail('恢复已中断，原资料已保留',503,'SERVER_CLOSING');
-          authorized(req,true);
-          if(restoreBusy())S.fail('后台任务进行中，请完成后再恢复',409,'BUSY');
-          const commit=()=>{transaction(()=>{if(living)MemoryStore.restoreAttached(db,living,restored);restored.revision=current.revision+1;messageStore.replace(restored);db.exec('DELETE FROM requests');});rollback=null;};
-          if(living)MemoryStore.withRestoreJournal(db,dataDir,commit);else commit();
-          syncJournal.reset(restored.revision);
-          publish('revision',{revision:restored.revision});
-          try{stickerQueue.recover();stickerQueue.idle().catch(error=>console.error('恢复后表情识别失败',error));}catch(error){console.error('恢复后无法继续表情识别',error);}
-          const previousAI=Models.sanitize(current.settings.ai),state=S.publicState(restored),clearedModelKeys=state.settings.ai.sources.some(source=>!source.keySet&&previousAI.sources.some(previous=>previous.id===source.id&&previous.keySet));
-          await received.dispose();received=null;
-          return json(res,200,{state,clearedModelKeys,...modelKeyCounts});
-        }finally{try{if(rollback)await rollback();}finally{unlock();if(received)await received.dispose();}}
-      },{idle:true});
-    }
+    if(req.method==='POST'&&['/api/android/fcm/register','/api/android/fcm/unregister'].includes(p))return androidRoutes.postAndroidFcmRegister(req,res,p,auth);
+    if(req.method==='GET'&&p==='/api/appearance')return accountRoutes.getAppearance(res);
+    if(req.method==='POST'&&p==='/api/appearance/waterdrop')return accountRoutes.postAppearanceWaterdrop(req,res);
+    if(req.method==='GET'&&p==='/api/backup/download')return backupRoutes.getBackupDownload(req,res,u,auth);
+    if(req.method==='POST'&&p==='/api/restore/tar')return backupRoutes.postRestoreTar(req,res);
 
-    if(req.method==='GET'&&p==='/api/storage'){
-      return json(res,200,storageView());
-    }
-    if(req.method==='GET'&&p==='/api/android/notifications'){
-      return json(res,200,require('./lib/android-notifications.cjs').read(db,u.searchParams.get('cursor'),Date.now(),{preview:u.searchParams.get('preview')==='1'}));
-    }
-    if(req.method==='GET'&&p==='/api/android/fcm'){
-      return json(res,200,{...androidFcm.status(auth),appSessionScope:androidSessionScope(auth.hash),csrfToken:auth.csrf});
-    }
-    if(req.method==='GET'&&p==='/api/state'){
-      // Background refresh sends the revision it already has; an unchanged revision skips re-sending the whole state.
-      const since=u.searchParams.get('since');
-      if(since!==null){
-        const revision=clientSync.currentRevision();
-        if(revision!==null&&revision!==undefined&&String(revision)===since)return json(res,200,{revision,unchanged:true});
-      }
-      return json(res,200,S.publicState(read()));
-    }
-    if(req.method==='GET'&&p==='/api/sync'){
-      const expectedScope=req.headers['x-pipi-for-session'];
-      if(expectedScope!==undefined&&expectedScope!==androidSessionScope(auth.hash))S.fail('登录状态已变化，请刷新重试',409,'SESSION_CHANGED');
-      return json(res,200,syncResponse(req,u.searchParams.get('cursor')));
-    }
-    if(req.method==='GET'&&p==='/api/messages/global-search'){
-      const query=S.text(u.searchParams.get('query'),1000).trim(),limit=S.integer(Number(u.searchParams.get('limit')??50),1,100),beforeId=S.text(u.searchParams.get('beforeId')??undefined,100);
-      if(!query)S.fail('请输入搜索内容');
-      return json(res,200,clientSync.globalSearch({query,limit,beforeId}));
-    }
-    if(req.method==='GET'&&['/api/messages','/api/messages/search','/api/messages/by-id'].includes(p)){
-      const roleId=S.text(u.searchParams.get('roleId'),100);if(!roleId)S.fail('请选择会话');
-      if(p==='/api/messages/by-id'){
-        const ids=(u.searchParams.get('ids')||'').split(',');
-        if(ids.length>100||!ids.every(id=>id&&id.length<=100)||new Set(ids).size!==ids.length)S.fail('请选择 1 到 100 条不同的消息');
-        return json(res,200,clientSync.byIds(roleId,ids));
-      }
-      const limit=S.integer(Number(u.searchParams.get('limit')??50),1,100),beforeId=S.text(u.searchParams.get('beforeId')??undefined,100),query=S.text(u.searchParams.get('q')??undefined,1000).trim(),type=S.enumOf(u.searchParams.get('type')??'all',['all','image','payment','voice','forward','link']);
-      const timestamp=key=>{const value=u.searchParams.get(key);if(value===null)return undefined;return S.integer(Number(value),0,8640000000000000);},from=timestamp('from'),to=timestamp('to');if(from!==undefined&&to!==undefined&&from>=to)S.fail('筛选时间范围无效');
-      return json(res,200,clientSync.page({roleId,limit,beforeId,...(p==='/api/messages/search'?{query,type,from,to}:{})}));
-    }
-    if(req.method==='GET'&&p==='/api/engine/chat-progress'){
-      const role=S.role(readMeta(),S.text(u.searchParams.get('roleId'),100));
-      return json(res,200,runtime.chatProgress(role.id));
-    }
-    if(req.method==='GET'&&p==='/api/engine/life'){
-      return json(res,200,require('./lib/engine/life-panel.cjs').view(read(),S.text(u.searchParams.get('roleId'),100),{preview:options.lifePreview}));
-    }
-    if(req.method==='GET'&&['/api/engine/life/album','/api/engine/life/moments'].includes(p)){
-      const roleId=S.text(u.searchParams.get('roleId'),100),month=u.searchParams.get('month')||'',day=u.searchParams.get('day')||'';
-      const page=S.integer(Number(u.searchParams.get('page')??1),1,Number.MAX_SAFE_INTEGER);
-      if(month&&!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||day&&!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(day))S.fail('日期无效');
-      const panel=require('./lib/engine/life-panel.cjs'),s=read();
-      return json(res,200,p.endsWith('/album')?panel.album(s,roleId,{month,day,page}):panel.momentPage(s,roleId,{month,page}));
-    }
-    if(req.method==='GET'&&p==='/api/events')return eventStream(req,res,auth,u.searchParams.get('heartbeat'));
-    if(req.method==='GET'&&p==='/api/engine/usage')return json(res,200,require('./lib/engine/usage.cjs').report(readMeta(),{range:u.searchParams.get('range')||'all'}));
-    if(req.method==='GET'&&p==='/api/engine/schedule'){
-      const s=read(),roleId=S.role(s,S.text(u.searchParams.get('roleId'),100)).id;
-      const day=u.searchParams.get('day')||'';
-      if(day&&!/^\d{4}-\d{2}-\d{2}$/.test(day))S.fail('查看日期无效');
-      return json(res,200,{view:require('./lib/engine/modules/schedule.cjs').view(s,roleId,Date.now(),{day})});
-    }
-    if(req.method==='GET'&&p==='/api/engine/config'){
-      const s=readMeta(),ai=Models.sanitize(s.settings.ai);return json(res,200,{ai,builtinModels:require('./lib/engine/builtin-source.cjs').builtinModels(ai.sources),catalog:require('./lib/engine/model-catalog.cjs').catalog,modules:Registry.list(),settings:Object.fromEntries(Registry.modules.map(m=>[m.id,Registry.values(s,m.id)])),moduleErrors:Object.fromEntries(Registry.modules.map(m=>[m.id,s.engine.data[m.data]?.lastError||null])),schedule:s.engine.data.schedule||{days:{}},timezone:s.settings.timezone,usage:Runtime.usage(s)});
-    }
-    if(req.method==='GET'&&p==='/api/engine/jobs'){
-      const s=readMeta(),roleId=S.role(s,S.text(u.searchParams.get('roleId'),100)).id;
-      return json(res,200,{jobs:Jobs.list(s,roleId,{includeHistory:u.searchParams.get('includeHistory')==='1'})});
-    }
-    if(req.method==='GET'&&p==='/api/engine/jobs/overview')return json(res,200,{friends:Jobs.overview(readMeta())});
-    if(['GET','HEAD'].includes(req.method)&&p.startsWith('/api/media/')){
-      let file=Media.describeMediaFile(dataDir,p.slice('/api/media/'.length));
-      if(!file)S.fail('媒体文件不存在',404,'NOT_FOUND');
-      if(u.searchParams.has('thumb')){
-        const size=Number(S.enumOf(u.searchParams.get('thumb'),['128','320']));
-        file=await MediaThumbnails.get(dataDir,p,size)||file;
-        if(!Media.describeMediaFile(dataDir,p.slice('/api/media/'.length)))S.fail('媒体文件不存在',404,'NOT_FOUND');
-      }
-      const headers={'Content-Type':file.mime,'Cache-Control':'private, max-age=31536000, immutable','Vary':'Cookie','X-Pipi-Media-Scope':androidSessionScope(auth.hash),'X-Content-Type-Options':'nosniff','ETag':file.etag,'Accept-Ranges':'bytes'};
-      if(req.headers['if-none-match']===file.etag){res.writeHead(304,headers);res.end();return;}
-      let start=0,end=file.size-1,status=200;
-      const range=req.headers.range;
-      if(range&&(!req.headers['if-range']||req.headers['if-range']===file.etag)){
-        const match=range.match(/^bytes=(\d*)-(\d*)$/);
-        if(match&&(match[1]||match[2])){
-          if(match[1]){start=Number(match[1]);if(match[2])end=Math.min(end,Number(match[2]));}
-          else start=Math.max(0,file.size-Number(match[2]));
-        }
-        if(!match||!match[1]&&!match[2]||!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start>end||start>=file.size||!match[1]&&Number(match[2])===0){
-          res.writeHead(416,{...headers,'Cache-Control':'no-store','Content-Range':`bytes */${file.size}`,'Content-Length':0});res.end();return;
-        }
-        status=206;headers['Content-Range']=`bytes ${start}-${end}/${file.size}`;
-      }
-      res.writeHead(status,{...headers,'Content-Length':end-start+1});
-      if(req.method==='HEAD'){res.end();return;}
-      const stream=fs.createReadStream(file.path,{start,end});
-      res.on('close',()=>stream.destroy());stream.on('error',()=>res.destroy());stream.pipe(res);return;
-    }
-    if(req.method==='GET'&&p==='/api/engine/memory/state'){
-      const s=readMeta(),roleId=S.role(s,S.text(u.searchParams.get('roleId'),100)).id;
-      const MS=require('./lib/engine/memory-store.cjs'),Mem=require('./lib/engine/modules/memory.cjs');
-      const status=S.enumOf(u.searchParams.get('status')||'active',['active','archived','all']);
-      const query=S.text(u.searchParams.get('q')||'',200);
-      const grouped=u.searchParams.has('group')&&S.enumOf(u.searchParams.get('group'),['month'])==='month';
-      const requestedMonth=grouped?S.text(u.searchParams.get('month')||'',7):'';
-      const limit=u.searchParams.has('limit')?S.integer(Number(u.searchParams.get('limit')),1,100):null;
-      const offset=u.searchParams.has('offset')?S.integer(Number(u.searchParams.get('offset')),0,Number.MAX_SAFE_INTEGER):0;
-      let cards=Mem.listMergedCards(s,roleId,{dataDir,status});
-      const byRecent=(a,b)=>(b.lastMentionedAt||0)-(a.lastMentionedAt||0)||b.createdAt-a.createdAt||a.id.localeCompare(b.id);
-      if(status==='archived')cards.sort(byRecent);
-      if(!grouped&&query.trim()){
-        const q=query.trim().toLowerCase();
-        cards=cards.filter(c=>[c.content,...c.topics,...c.keyFacts].some(value=>value.toLowerCase().includes(q)));
-      }
-      const profile=MS.getProfile(dataDir,s,roleId);
-      if(grouped){
-        const timezone=s.settings.timezone||'UTC',time=require('./lib/engine/time.cjs');
-        const monthById=new Map(),counts=new Map();
-        for(const card of cards){
-          const month=status==='archived'&&card.lastMentionedAt>0?'recent':card.createdAt>0&&card.createdAt<=8.64e15?time.dayKey(card.createdAt,timezone).slice(0,7):'unknown';
-          monthById.set(card.id,month);
-          counts.set(month,(counts.get(month)||0)+1);
-        }
-        const months=[...counts].sort(([a],[b])=>a==='recent'?-1:b==='recent'?1:a==='unknown'?1:b==='unknown'?-1:b.localeCompare(a)).map(([month,count])=>({month,count,...(month==='recent'?{label:'最近聊到过'}:{})}));
-        const q=query.trim().toLowerCase(),month=q?null:counts.has(requestedMonth)?requestedMonth:months[0]?.month||null;
-        cards=cards.filter(card=>q?(card.content.toLowerCase().includes(q)||card.topics.some(t=>t.toLowerCase().includes(q))||card.keyFacts.some(f=>f.toLowerCase().includes(q))):monthById.get(card.id)===month);
-        cards.sort(status==='archived'?byRecent:(a,b)=>b.createdAt-a.createdAt||a.id.localeCompare(b.id));
-        const total=cards.length,page=cards.slice(offset,offset+(limit??300)),nextOffset=offset+page.length<total?offset+page.length:null;
-        return json(res,200,{cards:page,profile,total,nextOffset,months,month});
-      }
-      if(limit===null)return json(res,200,{cards:cards.slice(0,300),profile});
-      const total=cards.length,page=cards.slice(offset,offset+limit),nextOffset=offset+page.length<total?offset+page.length:null;
-      return json(res,200,{cards:page,profile,total,nextOffset});
-    }
-    if(req.method==='GET'&&p==='/api/engine/memory/export'){
-      const s=readMeta(),r=S.role(s,S.text(u.searchParams.get('roleId'),100));
-      const payload=require('./lib/engine/memory-store.cjs').exportLivingMemoryJson(dataDir,s,r.id,r.name);
-      res.setHeader('Content-Disposition',`attachment; filename="livingmemory-${r.id.slice(0,8)}-${new Date().toISOString().slice(0,10)}.json"`);
-      return json(res,200,payload);
-    }
-    if(req.method==='GET'&&p==='/api/backup')return downloadBackup(res);
-    if(req.method==='POST'&&p==='/api/engine/memory/import'){
-      rate('api:'+clientAddress,30,60000);
-      const raw=await rawBody(req,128*1024*1024);
-      authorized(req,true);assertWritable();
-      const mode=S.enumOf(u.searchParams.get('mode')||'preview',['preview','execute']);
-      const format=S.enumOf(u.searchParams.get('format')||'json',['json','csv']);
-      const MS=require('./lib/engine/memory-store.cjs');
-      const rawText=raw.toString('utf8');
-      if(mode==='preview'){
-        return json(res,200,{preview:MS.previewImport(rawText,format)});
-      }
-      const roleId=S.role(read(),S.text(u.searchParams.get('roleId'),100)).id;
-      const includeArchived=u.searchParams.get('includeArchived')==='1';
-      const duplicateStrategy=S.enumOf(u.searchParams.get('duplicateStrategy')||'skip',['skip','keep']);
-      const rawScopes=u.searchParams.get('scopes')||'';
-      let selectedScopes=null;
-      if(rawScopes.trim()){
-        try{selectedScopes=JSON.parse(rawScopes);}catch{selectedScopes=rawScopes.split(',').map(x=>decodeURIComponent(x)).filter(Boolean);}
-      }
-      const resImport=mutate(s=>MS.executeImport(dataDir,s,{roleId,rawInput:rawText,format,selectedScopes,includeArchived,duplicateStrategy}),{messages:false});
-      return json(res,200,stateResponse(req,resImport.state,{result:resImport.value}));
-    }
+    if(req.method==='GET'&&p==='/api/storage')return mediaRoutes.getStorage(res);
+    if(req.method==='GET'&&p==='/api/android/notifications')return androidRoutes.getAndroidNotifications(res,u);
+    if(req.method==='GET'&&p==='/api/android/fcm')return androidRoutes.getAndroidFcm(res,auth);
+    if(req.method==='GET'&&p==='/api/state')return stateRoutes.getState(res,u);
+    if(req.method==='GET'&&p==='/api/sync')return stateRoutes.getSync(req,res,u,auth);
+    if(req.method==='GET'&&p==='/api/messages/global-search')return chatRoutes.getMessagesGlobalSearch(res,u);
+    if(req.method==='GET'&&['/api/messages','/api/messages/search','/api/messages/by-id'].includes(p))return chatRoutes.getMessages(res,u,p);
+    if(req.method==='GET'&&p==='/api/engine/chat-progress')return engineRoutes.getEngineChatProgress(res,u);
+    if(req.method==='GET'&&p==='/api/engine/life')return engineRoutes.getEngineLife(res,u);
+    if(req.method==='GET'&&['/api/engine/life/album','/api/engine/life/moments'].includes(p))return engineRoutes.getEngineLifeAlbum(res,u,p);
+    if(req.method==='GET'&&p==='/api/events')return stateRoutes.getEvents(req,res,u,auth);
+    if(req.method==='GET'&&p==='/api/engine/usage')return engineRoutes.getEngineUsage(res,u);
+    if(req.method==='GET'&&p==='/api/engine/schedule')return engineRoutes.getEngineSchedule(res,u);
+    if(req.method==='GET'&&p==='/api/engine/config')return engineRoutes.getEngineConfig(res);
+    if(req.method==='GET'&&p==='/api/engine/jobs')return engineRoutes.getEngineJobs(res,u);
+    if(req.method==='GET'&&p==='/api/engine/jobs/overview')return engineRoutes.getEngineJobsOverview(res);
+    if(['GET','HEAD'].includes(req.method)&&p.startsWith('/api/media/'))return mediaRoutes.getMedia(req,res,u,p,auth);
+    if(req.method==='GET'&&p==='/api/engine/memory/state')return engineRoutes.getEngineMemoryState(res,u);
+    if(req.method==='GET'&&p==='/api/engine/memory/export')return engineRoutes.getEngineMemoryExport(res,u);
+    if(req.method==='GET'&&p==='/api/backup')return backupRoutes.getBackup(res);
+    if(req.method==='POST'&&p==='/api/engine/memory/import')return engineRoutes.postEngineMemoryImport(req,res,clientAddress,u);
     if(req.method!=='POST')S.fail('接口不存在',404,'NOT_FOUND');
-    if(p==='/api/media/upload'&&!String(req.headers['content-type']||'').toLowerCase().startsWith('application/json')){
-      rate('api:'+clientAddress,180,60000);
-      activeUploads++;
-      try{const media=await Media.receiveUpload(dataDir,req);authorized(req,true);assertWritable();return json(res,200,media);}finally{activeUploads--;}
-    }
+    if(p==='/api/media/upload'&&!String(req.headers['content-type']||'').toLowerCase().startsWith('application/json'))return mediaRoutes.uploadMediaUpload(req,res,clientAddress);
     const b=await body(req,p==='/api/restore'?MAX_BACKUP_BYTES:(p==='/api/action'?64:32)*1024*1024);
     authorized(req,true);
     if(p!=='/api/logout')assertWritable();
@@ -1203,541 +975,46 @@ function createApp(options={}){
     if(p!=='/api/restore')Media.externalize(dataDir,b,{image:(value,field)=>S.image(value,false,field==='avatar'?'头像':field==='cover'?'朋友圈背景图':'')});
     rate('api:'+clientAddress,180,60000);
     switch(p){
-      case '/api/account/password':{
-        const address=RequestLimits.clientKey(clientAddress),failureKey='password:'+address;
-        rate('login:'+address,60,60000);
-        const currentPassword=S.text(b.currentPassword,256),newPassword=S.text(b.newPassword,256),confirmPassword=S.text(b.confirmPassword,256);
-        if(newPassword.length<8)S.fail('新密码至少需要 8 个字符');
-        if(newPassword!==confirmPassword)S.fail('两次输入的新密码不一致');
-        return limits.attempt(failureKey,10,async()=>{
-          const stored=getMeta('password'),current=JSON.parse(stored);
-          if(!safeEqual(await passwordHash(currentPassword,current.salt),current.hash)){limits.record(failureKey,15*60000);S.fail('当前密码错误',401,'INVALID_PASSWORD');}
-          const salt=crypto.randomBytes(24).toString('hex'),hash=await passwordHash(newPassword,salt);
-          authorized(req,true);assertWritable();
-          transaction(()=>{
-            if(getMeta('password')!==stored)S.fail('密码已更新，请重新输入当前密码',409,'PASSWORD_CHANGED');
-            setMeta('password',JSON.stringify({salt,hash}));revokeOthers(auth);
-          });
-          limits.clear(failureKey);
-          return json(res,200,{ok:true,...account(auth),message:'密码已修改，其他设备需要重新登录'});
-        });
-      }
+      case '/api/account/password':return accountRoutes.postAccountPassword(req,res,clientAddress,auth,b);
       case '/api/account/sessions/revoke':
-        revokeOthers(auth);
-        return json(res,200,{ok:true,...account(auth),message:'已退出其他设备'});
-      case '/api/storage/retention':{
-        const retention=b.retention;
-        if(!Retention.retentionChoices.includes(retention))S.fail('请选择有效的保存时长');
-        if(storageOperation)S.fail('资料正在备份或恢复，请稍后重试',409,'BUSY');
-        const current=read(),before=current.settings.mediaRetentionDays,at=mediaClock();
-        const shorter=retention!=='forever'&&(before==='forever'||retention<before);
-        const items=shorter?Retention.candidates(current,{days:retention,startedAt:retentionStartedAt(),now:at}):[];
-        const confirmationToken=shorter?digest(JSON.stringify([auth.hash,before,retention,items.map(item=>item.id)])):undefined;
-        if(b.preview===true||shorter&&b.confirmationToken!==confirmationToken){
-          return json(res,200,{requiresConfirmation:shorter,affected:Retention.affected(items,mediaBytes),confirmationToken});
-        }
-        const next=before===retention?current:mutate(state=>{
-          state.settings.mediaRetentionDays=retention;
-          if(shorter)expireMedia(state,items,retention,at,false);
-        }).state;
-        if(shorter)recordCleanup(cleanupKey,items,next,at);
-        return json(res,200,stateResponse(req,next,{storage:storageView(next)}));
-      }
-      case '/api/backup/prepare':{
-        if(typeof b.includeKeys!=='boolean'||typeof b.includeMedia!=='boolean')S.fail('请明确选择是否包含密钥和媒体');
-        const unlock=storageLock('prepare');
-        try{return await transfer(req,res,signal=>withBackupSnapshot(b.includeKeys,async(payload,messageRows)=>json(res,200,await streamingBackup.prepare(payload,{session:auth.hash,includeKeys:b.includeKeys,includeMedia:b.includeMedia,signal,messageRows}))));}
-        finally{unlock();}
-      }
-      case '/api/backup':{
-        if(typeof b.includeModelKeys!=='boolean')S.fail('是否包含模型密钥必须明确指定');
-        return downloadBackup(res,b.includeModelKeys);
-      }
-      case '/api/stickers/analyze':{
-        stickerQueue.enqueue(b);
-        return json(res,200,stateResponse(req,read));
-      }
-      case '/api/logout':db.prepare('DELETE FROM sessions WHERE hash=?').run(auth.hash);
-      pushDispatcher.removeSession(auth.hash);
-      for(const client of clients)if(client.hash===auth.hash){client.res.end();clients.delete(client);}
-      res.setHeader('Set-Cookie',`pipi_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${proxy.context(req).secure||process.env.COOKIE_SECURE==='1'?'; Secure':''}`);
-      return json(res,200,{
-        ok:true
-      });
-      case '/api/media/upload':{
-        const url=S.image(b.image,false),dimensions=await inspectImage(url,true);
-        authorized(req,true);assertWritable();
-        return json(res,200,{url,...dimensions});
-      }
-      case '/api/action':{
-        const type=S.text(b.type,100);
-        if(type==='settings.save'&&req.headers['sec-fetch-site']&&(b.payload?.providers!==undefined||b.payload?.preset!==undefined))S.fail('模型页面已更新，请刷新后到模型页面保存服务商',409,'PROVIDER_CONFIG_CHANGED');
-        const paymentReplay=type==='wallet.transfer'&&read().wallet.transactions.some(t=>t.requestId===b.payload?.requestId);
-        const targetRole=type==='role.delete'?b.payload?.id:b.payload?.roleId;
-        if(['role.delete','conversation.clear','conversation.delete'].includes(type))runtime.cancel(targetRole);
-        if(['message.delete','message.deleteMany','message.recall'].includes(type)){
-          const roleId=type==='message.deleteMany'?b.payload?.roleId:messageStore.byId(b.payload?.id)?.roleId;
-          if(roleId&&runtime.isBusy(roleId))S.fail(type==='message.recall'?'正在生成中，请稍后撤回消息':'正在生成中，请稍后删除消息',409,'CHAT_BUSY');
-        }
-        const result=mutate(s=>{
-          if(type==='memory.delete'){
-            const memory=S.find(s.memories,S.text(b.payload?.id,100),'记忆');
-            return require('./lib/engine/memory-store.cjs').deleteCard(dataDir,s,memory.roleId,memory.id);
-          }
-          const roleCount=s.roles.length,value=S.apply(s,type,b.payload===undefined?{}:b.payload);
-          if(type==='role.save'&&s.roles.length>roleCount){const r=s.roles.at(-1);S.message(s,r,'system',`你已添加了“${r.remark||r.name}”，现在可以开始聊天了。`);}
-          return value;
-        },{messages:type==='role.save'&&!b.payload?.id?{append:true}:['message.delete','message.deleteMany','message.recall','message.favorite'].includes(type)?{ids:type==='message.deleteMany'?(Array.isArray(b.payload?.ids)?b.payload.ids:[]):[b.payload?.id],sparse:true,references:type!=='message.favorite'}:!metadataActions.has(type)});
-        if(['rolePersona.bind','rolePersona.save','rolePersona.delete','role.save'].includes(type))runtime.checkChatPersonas(result.state);
-        if(type==='role.delete')require('./lib/engine/memory-store.cjs').removeRole(dataDir,null,b.payload?.id);
-        if(type==='role.save'&&result.state.roles.find(r=>r.id===b.payload?.id)?.permissions.blocked)runtime.cancel(b.payload.id);
-        if(type==='wallet.transfer'&&!paymentReplay){
-          const s=result.state,r=S.role(s,b.payload.roleId);
-          if(Models.hasReadyChatModel(s)){
-            const payment=s.wallet.transactions.find(t=>t.requestId===b.payload.requestId),message=s.messages.find(m=>m.meta?.transactionId===payment.id);
-            runtime.enqueue(r.id,message.id);
-          }
-        }
-        return json(res,200,stateResponse(req,read));
-      }
-      case '/api/chat/media/thumbnail':{
-        const messageId=S.text(b.messageId,100),thumb=S.image(b.thumb,false);
-        const expected=b.originalImage===undefined?undefined:S.image(b.originalImage,false);
-        const target=state=>{
-          const message=S.find(state.messages,messageId,'消息');
-          const original=message.type==='image'?message.content:message.type==='text'?message.meta?.image:'';
-          const source=original&&Media.resolveImageBytes(dataDir,original);
-          if(!source)S.fail('原图已不可用，未补充缩略图',409,'IMAGE_UNAVAILABLE');
-          if(expected!==undefined&&expected!==original)S.fail('原图已变更，未补充缩略图',409,'IMAGE_CHANGED');
-          return {message,animated:Media.sniffImage(source.buffer)==='gif'};
-        };
-        const current=read();
-        const preview=target(current);
-        if(preview.animated||preview.message.meta?.thumb)return json(res,200,stateResponse(req,current));
-        const result=mutate(state=>{const {message,animated}=target(state);if(animated)return;message.meta??={};if(!message.meta.thumb)message.meta.thumb=thumb;},{messages:{ids:[messageId],append:true}});
-        return json(res,200,stateResponse(req,result.state));
-      }
+        return accountRoutes.postAccountSessionsRevoke(res,auth);
+      case '/api/storage/retention':return mediaRoutes.postStorageRetention(req,res,auth,b);
+      case '/api/backup/prepare':return backupRoutes.postBackupPrepare(req,res,auth,b);
+      case '/api/backup':return backupRoutes.postBackup(res,b);
+      case '/api/stickers/analyze':return mediaRoutes.postStickersAnalyze(req,res,b);
+      case '/api/logout':return accountRoutes.postLogout(req,res,auth);
+      case '/api/media/upload':return mediaRoutes.postMediaUpload(req,res,b);
+      case '/api/action':return stateRoutes.postAction(req,res,b);
+      case '/api/chat/media/thumbnail':return chatRoutes.postChatMediaThumbnail(req,res,b);
       case '/api/chat/send':
-      case '/api/chat':{
-        rate('ai:'+clientAddress,40);
-        const roleId=S.text(b.roleId,100),text=S.text(b.text,16000),img=S.image(b.image);
-        const variants=S.imageVariants(b,Boolean(img));
-        S.chatAllowed(S.role(readMeta(),roleId));
-        const audio=b.audio===undefined?'':S.audio(b.audio);
-        if(audio&&(text||img))S.fail('语音不能与文字或图片同时发送');
-        if(!audio&&b.durationMs!==undefined)S.fail('录音时长仅用于语音消息');
-        const durationMs=audio?S.integer(b.durationMs,1,600000):undefined;
-        if(!text.trim()&&!img&&!audio)S.fail('请输入文字、图片或语音');
-        const quoteId=b.quoteId===undefined?'':S.text(b.quoteId,100);
-        if(b.quoteId!==undefined&&!quoteId)S.fail('引用消息标识无效');
-        const requestId=S.text(b.requestId,100);
-        if(!/^[\w-]{8,100}$/.test(requestId))S.fail('请提供有效 requestId');
-        const stickerId=b.stickerId===undefined?undefined:S.text(b.stickerId,100);
-        if(stickerId!==undefined&&(!stickerId||!img||audio))S.fail('表情消息须提供有效表情和图片');
-        const signatureBody={
-          roleId,text,img,...(stickerId===undefined?{}:{stickerId}),...(audio?{audio,durationMs}:{}),...(quoteId?{quoteId}:{}),...variants
-        },signature=digest(JSON.stringify(signatureBody));
-        let existing=db.prepare('SELECT * FROM requests WHERE id=?').get(requestId);
-        let modelImage,dimensions;
-        if(img&&!existing){
-          dimensions=await inspectImage(img,/^data:image\//.test(originalChatMedia.image));
-          modelImage=await ModelImages.prepare(dataDir,img);
-          authorized(req,true);assertWritable();
-          existing=db.prepare('SELECT * FROM requests WHERE id=?').get(requestId);
-        }
-        if(existing){
-          // Older clients signed the media text before it was moved to a file.
-          let matches=existing.signature===signature;
-          if(!matches&&(originalChatMedia.image!==b.image||originalChatMedia.audio!==b.audio)){
-            const original={...signatureBody,img:S.image(originalChatMedia.image),...(audio?{audio:S.audio(originalChatMedia.audio)}:{})};
-            matches=existing.signature===digest(JSON.stringify(original));
-          }
-          if(existing.roleId!==roleId||!matches)S.fail('requestId 已用于其他消息',409,'REQUEST_REUSED');
-          return json(res,200,stateResponse(req,read));
-        }
-        let messageId;
-        mutate(s=>{
-          const r=S.role(s,roleId),meta={...variants,...dimensions};
-          S.chatAllowed(r);
-          if(modelImage)meta.modelImage=modelImage.url;
-          if(stickerId!==undefined){
-            const sticker=S.find(s.stickers,stickerId,'收藏表情');
-            const media=require('./lib/media-store.cjs');
-            if(sticker.image!==img){
-              const source=media.resolveImageBytes(dataDir,sticker.image),sent=media.resolveImageBytes(dataDir,img);
-              if(!source||!sent||!source.buffer.equals(sent.buffer))S.fail('发送图片与收藏表情不一致');
-            }
-            meta.stickerId=stickerId;
-            const semantic=Stickers.get(s,sticker.image);
-            if(semantic?.status==='ready'){
-              const {meaning,tags,usage}=semantic;
-              meta.stickerSemantic={meaning,tags:[...tags],usage};
-              for(const field of ['description','visibleText'])if(semantic[field]!==undefined)meta.stickerSemantic[field]=semantic[field];
-              meta.caption=Stickers.describe(s,sticker.image);
-            }
-          }
-          if(audio)Object.assign(meta,{audio,durationMs});
-          if(img&&text)meta.image=img;
-          if(quoteId)meta.quote=S.quote(s,roleId,quoteId);
-          const m=S.message(s,r,'user',audio?'':img&&!text?img:text,audio?'voice':img&&!text?'image':'text',{
-            status:'pending',...(Object.keys(meta).length?{meta}:{})
-          });
-          messageId=m.id;
-          db.prepare('INSERT INTO requests(id,roleId,signature,messageId) VALUES(?,?,?,?)').run(requestId,roleId,signature,m.id);
-        },{messages:{roleId,ids:quoteId?[quoteId]:[],append:true}});
-        runtime.enqueue(roleId,messageId);
-        return json(res,200,stateResponse(req,read,{accepted:true,messageId}));
-      }
-      case '/api/chat/retry':{
-        rate('ai:'+clientAddress,40);
-        const m=S.find(read().messages,b.messageId,'消息');
-        if(m.meta?.expired)S.fail('聊天媒体已过期，请重新发送',409,'MEDIA_EXPIRED');
-        S.chatAllowed(S.role(read(),m.roleId));
-        if(m.sender!=='user'||m.status!=='error')S.fail('只有失败的用户消息可以重试');
-        mutate(s=>{
-          const m=S.find(s.messages,b.messageId);
-          m.status='pending';
-          delete m.error;
-          if(s.engine.summaries[m.roleId]?.coveredUntil>=m.createdAt)delete s.engine.summaries[m.roleId];
-        },{messages:{ids:[b.messageId],append:true}});
-        runtime.enqueue(m.roleId,m.id);
-        return json(res,200,stateResponse(req,read,{accepted:true,messageId:m.id}));
-      }
-      case '/api/moments/generate':{
-        rate('ai:'+clientAddress,40);const s=readMeta(),r=S.role(s,S.text(b.roleId,100));S.momentAllowed(r);
-        // Reject here what the background run would reject, so the page is never told an impossible post was accepted.
-        require('./lib/engine/modules/life-moments.cjs').eligible(s,r.id);await Models.resolveChat(s,'chat');
-        if(!runtime.initiate(r.id,{kind:'moment',instruction:'沿用角色原文的身份、世界观和说话方式，写一条简短自然的公开朋友圈动态（不是私聊回复，不要对着“你”对话，不要使用 [轻笑]/[耳语] 等语音或动作标签）。只输出正文，不用文字假装调用应用工具。'}))S.fail('该好友正在回复，请稍后再试',409,'CHAT_BUSY');
-        return json(res,200,stateResponse(req,read,{accepted:true}));
-      }
-      case '/api/engine/models':{
-        if(req.headers['sec-fetch-site']&&req.headers['x-pipi-model-page']!=='card-save')S.fail('模型页面已更新，请刷新页面后再保存',409,'PROVIDER_CONFIG_CHANGED');
-        const result=mutate(s=>Models.save(s,b.ai,{stationPreset:b.stationPreset===true,checkSubmittedKeys:true}),{messages:false});return json(res,200,stateResponse(req,result.state));
-      }
-      case '/api/engine/models/card':{
-        const result=mutate(s=>Models.saveCard(s,b),{messages:false});return json(res,200,stateResponse(req,result.state));
-      }
-      case '/api/engine/models/assign':{
-        const result=mutate(s=>Models.saveAssignments(s,b.assign),{messages:false});return json(res,200,stateResponse(req,result.state));
-      }
-      case '/api/engine/models/station':{
-        const unconfiguredGroups=[],expectedKeyRevisions=b.expectedKeyRevisions??{};
-        let probeResults;
-        if(b.probe===true){
-          rate('ai:'+clientAddress,40);
-          const candidate=readMeta();
-          Models.configureStation(candidate,b.keys,{expectedKeyRevisions});
-          checkProviderUrls(candidate);
-          const sources=Models.effectiveSources(candidate.settings.ai).filter(source=>source.builtin&&b.keys[source.id]?.trim());
-          probeResults=await require('./lib/engine/station-probe.cjs').probeStation(sources,{request:options.stationProbeRequest});
-          authorized(req,true);assertWritable();
-          if(probeResults.some(item=>item.status==='error'))return json(res,422,{code:'STATION_PROBE_FAILED',error:'请检查标红的分组密钥',probeResults});
-          if(b.allowUnverified!==true&&probeResults.some(item=>item.status==='warning'))return json(res,409,{code:'STATION_PROBE_WARNING',error:'有分组暂时无法验证',probeResults});
-        }
-        const result=mutate(s=>Models.configureStation(s,b.keys,{unconfiguredGroups,expectedKeyRevisions}),{messages:false});
-        return json(res,200,stateResponse(req,result.state,{unconfiguredGroups,...(probeResults?{probeResults}:{})}));
-      }
-      case '/api/engine/models/source/delete':{
-        const result=mutate(s=>Models.removeSource(s,b.sourceId,{expectedKeyRevisions:{[b.sourceId]:b.expectedKeyRevision}}),{messages:false});return json(res,200,stateResponse(req,result.state));
-      }
-      case '/api/engine/models/list':{
-        rate('ai:'+clientAddress,40);
-        return json(res,200,{models:await Models.list(read(),b,providerUrls)});
-      }
-      case '/api/engine/models/metadata':{
-        const name=S.text(b.model,200),sourceId=S.text(b.sourceId,100),source=Models.effectiveSources(read().settings.ai).find(source=>source.id===sourceId);
-        if(!source&&b.baseUrl===undefined)S.fail('找不到服务商',404,'NOT_FOUND');
-        const baseUrl=source?.builtin||b.baseUrl===undefined?source.baseUrl:Models.providerBaseUrl(b.baseUrl);
-        const kind=b.kind??'chat';
-        const template=source?.builtin?source.template:b.template??source?.template;
-        const timeoutSeconds=Models.defaultTimeoutSeconds({kind,model:name,protocol:b.protocol},{template});
-        if(kind!=='chat'||!name.trim())return json(res,200,{timeoutSeconds});
-        const maxContextTokens=b.maxContextTokens??0;
-        if(!Number.isSafeInteger(maxContextTokens)||maxContextTokens<0||maxContextTokens>100000000)S.fail('对话容量超出允许范围');
-        const info=await require('./lib/engine/model-catalog.cjs').metadata(name,{baseUrl,maxContextTokens});
-        return json(res,200,{...info,timeoutSeconds});
-      }
-      case '/api/engine/models/test':{
-        rate('ai:'+clientAddress,40);
-        const draft=read();
-        if(b.source!==undefined||b.model!==undefined){
-          const {source,model}=b;
-          if(!S.obj(source)||!S.obj(model)||model.sourceId!==source.id||model.id!==b.modelId)S.fail('待测试的模型和服务商不匹配');
-          const ai=Models.sanitize(draft.settings.ai);
-          const sources=[...ai.sources.filter(item=>item.id!==source.id),source];
-          const models=[...ai.models.filter(item=>item.id!==model.id),model];
-          Models.save(draft,{...ai,sources,models});
-          checkProviderUrls(draft);
-        }
-        return json(res,200,await require('./lib/engine/model-test.cjs').testConnection(draft,b.modelId,{onUsage:runtime.onUsage}));
-      }
-      case '/api/engine/modules':{
-        const id=S.text(b.id,100);
-        const result=mutate(s=>{
-          if(id==='voice'&&b.tts!==undefined)Models.saveAssignments(s,{tts:S.text(b.tts,100)});
-          Registry.apply(s,id,b.values);
-        },{messages:false});
-        return json(res,200,stateResponse(req,result.state));
-      }
-      case '/api/engine/voices':{
-        rate('ai:'+clientAddress,40);
-        const voiceType=S.enumOf(b.voiceType||'all',['all','personal','default']);
-        const search=S.text(b.search||'',100);
-        return json(res,200,await AI.listSpeechVoices(read(),{voiceType,search}));
-      }
-      case '/api/engine/life':{
-        const panel=require('./lib/engine/life-panel.cjs'),ctx={getState:read,mutate,runtime,dataDir,preview:options.lifePreview};
-        if(!options.lifePreview||['saveInteraction','saveMoments'].includes(b.action))return json(res,200,await panel.act(b,ctx));
-        rate('ai:'+clientAddress,40);
-        const background=b.action==='evaluateMoments';
-        if(!background&&inFlight-backgroundInFlight+runtime.active>=8)S.fail('模型服务正忙，请稍后再试',429,'PROVIDER_BUSY');
-        inFlight++;if(background)backgroundInFlight++;
-        try{return json(res,200,await panel.act(b,ctx));}
-        finally{inFlight--;if(background)backgroundInFlight--;}
-      }
-      case '/api/engine/schedule':{
-        const roleId=S.role(read(),S.text(b.roleId,100)).id;
-        const action=S.enumOf(b.action||'generate',['generate','generateProfile','describeOutfit','identifyWardrobe','refreshWeather','save','saveProfile','restoreProfileBackup','saveSettings','addWardrobe','updateWardrobe','importWardrobe','removeWardrobe','collectOutfit','savePromise','completePromise','cancelPromise','saveUserEvent','completeUserEvent','removeUserEvent','saveEvent','completeEvent','cancelEvent']);
-        const sched=require('./lib/engine/modules/schedule.cjs');
-        if(!['generate','generateProfile','describeOutfit','identifyWardrobe','refreshWeather'].includes(action)){
-          const result=mutate(s=>{
-            switch(action){
-              case 'save':{
-                if(!Array.isArray(b.slots)||!b.slots.every(S.obj))S.fail('日程时段列表无效');
-                const slots=b.slots.map(({startAt,endAt,outfitSnapshot,...slot})=>slot);
-                return sched.saveForRole(s,roleId,{outfit:b.outfit,mood:b.mood,slots});
-              }
-              case 'saveProfile':return sched.saveProfile(s,roleId,b.profile);
-              case 'restoreProfileBackup':return sched.restoreProfileBackup(s,roleId,S.integer(b.index,0,10000));
-              case 'saveSettings':{
-                if(!S.obj(b.settings))S.fail('日程设置格式无效');
-                return sched.saveSettings(s,roleId,b.settings);
-              }
-              case 'addWardrobe':case 'updateWardrobe':{
-                if(!S.obj(b.item))S.fail('穿搭资料格式无效');
-                return sched.addWardrobeItem(s,roleId,{...b.item,...(action==='updateWardrobe'?{id:S.text(b.itemId,100)}:{})},{dataDir});
-              }
-              case 'importWardrobe':return sched.importWardrobe(s,roleId,b.items,{dataDir});
-              case 'removeWardrobe':return sched.removeWardrobeItem(s,roleId,S.text(b.itemId,100));
-              case 'collectOutfit':return sched.collectTodayOutfit(s,roleId,S.enumOf(b.kind||'outdoor',['outdoor','home','sleepwear']));
-              case 'savePromise':if(!S.obj(b.promise))S.fail('约定格式无效');return sched.savePromise(s,roleId,b.promise);
-              case 'completePromise':case 'cancelPromise':return sched.markPromiseStatus(s,roleId,S.text(b.id,100),action==='completePromise'?'done':'cancelled');
-              case 'saveUserEvent':if(!S.obj(b.event))S.fail('事项格式无效');return sched.saveUserEvent(s,roleId,b.event);
-              case 'completeUserEvent':return sched.markUserEventStatus(s,roleId,S.text(b.id,100),'done');
-              case 'removeUserEvent':return sched.removeUserEvent(s,roleId,S.text(b.id,100));
-              case 'saveEvent':if(!S.obj(b.event))S.fail('事件格式无效');return sched.saveEvent(s,roleId,b.event);
-              case 'completeEvent':case 'cancelEvent':{
-                const event=s.engine.data.schedule.events?.[roleId]?.find(x=>x.id===S.text(b.id,100));
-                if(!event)S.fail('事件不存在',404,'NOT_FOUND');
-                return sched.saveEvent(s,roleId,{...event,status:action==='completeEvent'?'done':'cancelled'});
-              }
-            }
-          },{messages:false});
-          return json(res,200,stateResponse(req,result.state,{result:result.value,view:sched.view(result.state,roleId)}));
-        }
-        rate('ai:'+clientAddress,40);S.chatAllowed(S.role(read(),roleId));
-        const background=['generate','generateProfile','refreshWeather'].includes(action);
-        if(!background&&inFlight-backgroundInFlight+runtime.active>=8)S.fail('模型服务正忙，请稍后再试',429,'PROVIDER_BUSY');
-        inFlight++;if(background)backgroundInFlight++;
-        try{
-          const opts={mutate,getState:read,roleId,onUsage:runtime.onUsage,scope:dataDir};
-          let value;
-          if(background){
-            const request=action==='generate'?{force:true,extra:S.text(b.extra||'',2000),outfitId:S.text(b.outfitId||'',100)}:{};
-            value=await runtime.runBackground(child=>{
-              const current=read(),options={...opts,...request,...child};
-              if(action==='generate')return sched.generateForRole(current,options);
-              if(action==='generateProfile')return sched.generateProfile(current,options);
-              return sched.refreshWeather(current,options);
-            },{key:'manual-schedule:'+JSON.stringify([roleId,action,request]),roleId,requireRole:true});
-          }
-          if(action==='describeOutfit')value=await require('./lib/engine/schedule-wardrobe.cjs').identifyImage(read(),{...opts,dataUri:b.image,dataDir});
-          if(action==='identifyWardrobe')value=await require('./lib/engine/schedule-wardrobe.cjs').identifyImage(read(),{...opts,dataUri:b.image,dataDir,persistImage:false});
-          const current=read();
-          return json(res,200,stateResponse(req,current,{[['describeOutfit','identifyWardrobe'].includes(action)?'item':'result']:value,view:sched.view(current,roleId)}));
-        }finally{inFlight--;if(background)backgroundInFlight--;}
-      }
-      case '/api/engine/memory':{
-        const roleId=S.role(read(),S.text(b.roleId,100)).id;
-        const action=S.enumOf(b.action||'recall',['add','update','toggleLock','restore','delete','saveProfile','recall','consolidate']);
-        const MS=require('./lib/engine/memory-store.cjs'),Mem=require('./lib/engine/modules/memory.cjs');
-        if(action==='add'){
-          const content=S.text(b.content,2000).trim();if(!content)S.fail('记忆内容不能为空');
-          const result=mutate(s=>MS.upsertCard(dataDir,s,roleId,{content,memoryType:S.text(b.memoryType||'FACT',40),importance:MS.clampImportance(b.importance,0.7),locked:Boolean(b.locked),origin:'manual'}),{messages:false});
-          return json(res,200,stateResponse(req,result.state,{card:result.value}));
-        }
-        if(action==='update'){
-          const id=S.text(b.id,100),content=S.text(b.content,2000).trim();if(!content)S.fail('记忆内容不能为空');
-          const result=mutate(s=>{
-            const card=MS.getCard(dataDir,s,roleId,id);if(!card)S.fail('记忆不存在',404,'NOT_FOUND');
-            return MS.upsertCard(dataDir,s,roleId,{...card,content,summary:content,memoryType:b.memoryType??card.memoryType,updatedAt:Date.now()});
-          },{messages:false});
-          return json(res,200,stateResponse(req,result.state,{card:result.value}));
-        }
-        if(action==='restore'){
-          const id=S.text(b.id,100);
-          const result=mutate(s=>{const card=MS.setCardStatus(dataDir,s,roleId,id,{status:'active'});if(!card)S.fail('记忆不存在',404,'NOT_FOUND');return card;},{messages:false});
-          return json(res,200,stateResponse(req,result.state,{card:result.value}));
-        }
-        if(action==='toggleLock'){
-          const id=S.text(b.id,100);
-          const cur=MS.getCard(dataDir,read(),roleId,id);
-          const result=mutate(s=>MS.setCardStatus(dataDir,s,roleId,id,{locked:cur?!cur.locked:Boolean(b.locked)}),{messages:false});
-          return json(res,200,stateResponse(req,result.state,{card:result.value}));
-        }
-        if(action==='delete'){
-          const id=S.text(b.id,100);
-          const result=mutate(s=>b.archive?MS.setCardStatus(dataDir,s,roleId,id,{status:'archived'}):MS.deleteCard(dataDir,s,roleId,id),{messages:false});
-          return json(res,200,stateResponse(req,result.state,{deleted:result.value}));
-        }
-        if(action==='saveProfile'){
-          const result=mutate(s=>MS.saveProfile(dataDir,s,roleId,b.profile),{messages:false});
-          return json(res,200,stateResponse(req,result.state,{profile:result.value}));
-        }
-        if(action==='recall'){
-          const out=await Mem.recallForPrompt(read(),roleId,S.text(b.query||'',300),{dataDir,getState:read,onUsage:runtime.onUsage});
-          return json(res,200,{cards:out.cards,profile:out.profile});
-        }
-        if(action==='consolidate'){
-          const result=mutate(s=>Mem.consolidateAndDecay(s,roleId,{dataDir}),{messages:false});
-          return json(res,200,stateResponse(req,result.state,{archivedCount:result.value}));
-        }
-      }
-      case '/api/engine/memory/extract':{
-        rate('ai:'+clientAddress,40);
-        const roleId=S.text(b.roleId,100);S.chatAllowed(S.role(read(),roleId));
-        inFlight++;backgroundInFlight++;
-        try{
-          const added=await runtime.runBackground(child=>require('./lib/engine/modules/memory.cjs').extractForRole({getState:readMeta,initialState:readMemoryContext(roleId),getRoleMessage,roleId,dataDir,onUsage:runtime.onUsage,manual:true,...child}),{key:'manual-memory:'+roleId,roleId,requireRole:true});
-          return json(res,200,stateResponse(req,read,{added}));
-        }finally{inFlight--;backgroundInFlight--;}
-      }
-      case '/api/engine/timezone':{
-        const timezone=Time.validateTimezone(b.timezone),result=mutate(s=>{s.settings.timezone=timezone;Jobs.rescheduleTimezone(s);},{messages:false});
-        return json(res,200,stateResponse(req,result.state));
-      }
-      case '/api/engine/jobs/save':{
-        const roleId=S.text(b.roleId,100),id=b.id===undefined?null:S.text(b.id,100);
-        const result=mutate(s=>{
-          S.chatAllowed(S.role(s,roleId));
-          const reminder={note:b.note,schedule:b.schedule};
-          return id===null?Jobs.add(s,roleId,{...reminder,userRequested:true}):Jobs.edit(s,roleId,id,reminder);
-        },{messages:false});
-        return json(res,200,stateResponse(req,result.state,{job:result.value}));
-      }
-      case '/api/engine/jobs/delete':{
-        const roleId=S.text(b.roleId,100),id=S.text(b.id,100),result=mutate(s=>Jobs.remove(s,roleId,id),{messages:false});runtime.cancelJob(id);
-        return json(res,200,stateResponse(req,read));
-      }
-      case '/api/engine/typing':{
-        const r=S.role(readMeta(),S.text(b.roleId,100));S.chatAllowed(r);
-        if(b.active===false)runtime.userStoppedTyping(r.id);else runtime.userTyping(r.id);
-        return json(res,200,{ok:true});
-      }
-      case '/api/engine/chat-cancel':{
-        const role=S.role(read(),S.text(b.roleId,100));
-        const cancelled=runtime.cancelSlowChat(role.id);
-        return json(res,200,stateResponse(req,read,{cancelled}));
-      }
-      case '/api/providers/test':rate('ai:'+clientAddress,40);
-      return json(res,200,await AI.test(read(),b.capability,{onUsage:runtime.onUsage}));
-      case '/api/providers/models':rate('ai:'+clientAddress,40);
-      return json(res,200,{
-        models:await AI.models(read(),b.capability)
-      });
-      case '/api/ledger/recognize':rate('ai:'+clientAddress,40);
-      return json(res,200,{
-        drafts:await AI.recognize(read(),S.image(b.image,false),{onUsage:runtime.onUsage,dataDir})
-      });
-      case '/api/voice/transcribe':{
-        rate('ai:'+clientAddress,40);
-        if(inFlight-backgroundInFlight+runtime.active>=8)S.fail('模型服务正忙，请稍后再试',429,'PROVIDER_BUSY');
-        inFlight++;
-        try{
-        const s=read();
-        if(b.messageId===undefined){
-          if(b.roleId!==undefined)S.chatAllowed(S.role(s,S.text(b.roleId,100)));
-          return json(res,200,{text:await AI.transcribe(s,S.audio(b.audio),{onUsage:runtime.onUsage,dataDir}),...(options.demoModel?{demo:true}:{})});
-        }
-        if(b.audio!==undefined)S.fail('消息转文字不能另传音频');
-        const m=S.find(s.messages,S.text(b.messageId,100),'语音消息');
-        S.chatAllowed(S.role(s,m.roleId));
-        if(m.meta?.expired)S.fail('语音已过期，无法转文字',409,'MEDIA_EXPIRED');
-        if(m.type!=='voice'||!m.meta?.audio)S.fail('只有语音消息可以转文字');
-        if(m.meta.transcript?.trim())return json(res,200,stateResponse(req,s,{text:m.meta.transcript,...(m.meta.transcriptSource==='demo'?{demo:true}:{})}));
-        const understanding=await AI.understandVoice(s,m.meta.audio,{onUsage:runtime.onUsage,dataDir});
-        const transcript=understanding.text.trim();
-        if(!transcript)S.fail('语音未识别出文字，请重试',502,'PROVIDER_RESPONSE');
-        const result=mutate(latest=>{
-          S.chatAllowed(S.role(latest,m.roleId));
-          const current=S.find(latest.messages,m.id,'语音消息');
-          if(current.type!=='voice'||current.meta?.audio!==m.meta.audio)S.fail('语音消息已更改，请重试',409,'CONFLICT');
-          Object.assign(current.meta,{transcript,contentEmotion:understanding.contentEmotion,voiceEmotion:understanding.voiceEmotion});
-          current.meta.transcriptSource=options.demoModel?'demo':'provider';
-        },{messages:{ids:[m.id],append:true}});
-        return json(res,200,stateResponse(req,result.state,{text:transcript,...(options.demoModel?{demo:true}:{})}));
-        }finally{inFlight--;}
-      }
-      case '/api/voice/speak':{
-        rate('ai:'+clientAddress,40);
-        if(inFlight-backgroundInFlight+runtime.active>=8)S.fail('模型服务正忙，请稍后再试',429,'PROVIDER_BUSY');
-        inFlight++;
-        try{
-        const s=read(),m=S.find(s.messages,b.messageId),r=S.role(s,m.roleId);
-        S.chatAllowed(r);
-        if(m.meta?.expired?.kind==='voice')S.fail('语音已过期，无法播放',409,'MEDIA_EXPIRED');
-        if(m.sender==='system')S.fail('系统提示不能朗读');
-        if(m.type!=='text'||!m.content.trim())S.fail('只有文本消息可朗读');
-        const voiceMod=require('./lib/engine/modules/voice.cjs');
-        const spokenText=voiceMod.cleanSpeechText(m.content);
-        const audio=await AI.speak(s,spokenText,{onUsage:runtime.onUsage,voice:m.sender==='assistant'?voiceMod.resolveVoice(s,r):undefined,demoModel:options.demoModel,dataDir});
-        const result=mutate(latest=>{
-          S.chatAllowed(S.role(latest,m.roleId));
-          const message=latest.messages.find(x=>x.id===m.id);
-          if(message){
-            if(message.content!==m.content||message.type!==m.type)S.fail('消息在朗读期间已更改，请重试',409,'CONFLICT');
-            if(message.meta?.expired?.kind==='voice')S.fail('语音已过期，无法播放',409,'MEDIA_EXPIRED');
-            message.meta={
-              ...(message.meta||{}),audio
-            };
-          }
-        },{messages:{ids:[m.id],append:true}});
-        return json(res,200,stateResponse(req,result.state,{audio}));
-        }finally{inFlight--;}
-      }
-      case '/api/restore':{
-        if(b.confirm!==true)S.fail('恢复需要 confirm: true');
-        if(storageOperation)S.fail('资料正在备份或恢复，请稍后重试',409,'BUSY');
-        if(restoreBusy())S.fail('后台任务进行中，请完成后再恢复',409,'BUSY');
-        storageOperation='restore';
-        try{
-        const current=read(),restored=S.validateBackup(b.backup,current);
-        const modelKeyCounts=Models.restoreBackupKeys(restored.settings.ai,b.backup.modelKeys);
-        checkProviderUrls(restored);
-        const MemoryStore=require('./lib/engine/memory-store.cjs');
-        const living=MemoryStore.validateBackup(b.backup.livingMemory,restored);
-        if(b.backup.media!==undefined)require('./lib/media-store.cjs').restoreImages(dataDir,restored,b.backup.media);
-        Media.externalize(dataDir,restored);
-        Object.defineProperty(restored,Symbol.for('pipi.mediaDir'),{value:dataDir});
-        S.limit(restored);
-        const commit=()=>transaction(()=>{
-          if(living)MemoryStore.restoreAttached(db,living,restored);
-          restored.revision=current.revision+1;
-          messageStore.replace(restored);
-          db.exec('DELETE FROM requests');
-        });
-        if(living)MemoryStore.withRestoreJournal(db,dataDir,commit);else commit();
-        syncJournal.reset(restored.revision);
-        publish('revision',{revision:restored.revision});
-        // Restored stickers still waiting for analysis continue without a restart; the restore itself has already succeeded.
-        try{stickerQueue.recover();stickerQueue.idle().catch(error=>console.error('Sticker analysis failed after restore:',error?.stack||String(error)));}
-        catch(error){console.error('Unable to resume sticker analysis after restore:',error?.stack||String(error));}
-        const previousAI=Models.sanitize(current.settings.ai),state=S.publicState(restored);
-        const clearedModelKeys=state.settings.ai.sources.some(source=>
-          !source.keySet&&previousAI.sources.some(previous=>previous.id===source.id&&previous.keySet));
-        return json(res,200,{state,clearedModelKeys,...modelKeyCounts});
-        }finally{storageOperation=null;}
-      }
+      case '/api/chat':return chatRoutes.postChat(req,res,clientAddress,b,originalChatMedia);
+      case '/api/chat/retry':return chatRoutes.postChatRetry(req,res,clientAddress,b);
+      case '/api/moments/generate':return chatRoutes.postMomentsGenerate(req,res,clientAddress,b);
+      case '/api/engine/models':return engineRoutes.postEngineModels(req,res,b);
+      case '/api/engine/models/card':return engineRoutes.postEngineModelsCard(req,res,b);
+      case '/api/engine/models/assign':return engineRoutes.postEngineModelsAssign(req,res,b);
+      case '/api/engine/models/station':return engineRoutes.postEngineModelsStation(req,res,clientAddress,b);
+      case '/api/engine/models/source/delete':return engineRoutes.postEngineModelsSourceDelete(req,res,b);
+      case '/api/engine/models/list':return engineRoutes.postEngineModelsList(res,clientAddress,b);
+      case '/api/engine/models/metadata':return engineRoutes.postEngineModelsMetadata(res,b);
+      case '/api/engine/models/test':return engineRoutes.postEngineModelsTest(res,clientAddress,b);
+      case '/api/engine/modules':return engineRoutes.postEngineModules(req,res,b);
+      case '/api/engine/voices':return engineRoutes.postEngineVoices(res,clientAddress,b);
+      case '/api/engine/life':return engineRoutes.postEngineLife(res,clientAddress,b);
+      case '/api/engine/schedule':return engineRoutes.postEngineSchedule(req,res,clientAddress,b);
+      case '/api/engine/memory':return engineRoutes.postEngineMemory(req,res,b);
+      case '/api/engine/memory/extract':return engineRoutes.postEngineMemoryExtract(req,res,clientAddress,b);
+      case '/api/engine/timezone':return engineRoutes.postEngineTimezone(req,res,b);
+      case '/api/engine/jobs/save':return engineRoutes.postEngineJobsSave(req,res,b);
+      case '/api/engine/jobs/delete':return engineRoutes.postEngineJobsDelete(req,res,b);
+      case '/api/engine/typing':return engineRoutes.postEngineTyping(res,b);
+      case '/api/engine/chat-cancel':return engineRoutes.postEngineChatCancel(req,res,b);
+      case '/api/providers/test':return engineRoutes.postProvidersTest(res,clientAddress,b);
+      case '/api/providers/models':return engineRoutes.postProvidersModels(res,clientAddress,b);
+      case '/api/ledger/recognize':return engineRoutes.postLedgerRecognize(res,clientAddress,b);
+      case '/api/voice/transcribe':return chatRoutes.postVoiceTranscribe(req,res,clientAddress,b);
+      case '/api/voice/speak':return chatRoutes.postVoiceSpeak(req,res,clientAddress,b);
+      case '/api/restore':return backupRoutes.postRestore(res,b);
       default:S.fail('接口不存在',404,'NOT_FOUND');
     }
   }
@@ -1810,10 +1087,15 @@ function createApp(options={}){
     const clearDeadline=()=>clearTimeout(deadline);
     req[requestDeadline]=mode=>{clearDeadline();if(mode!=='streaming'&&!req.readableEnded){deadline=setTimeout(()=>req.destroy(Object.assign(new Error('请求上传超时'),{status:408})),mode==='authenticated'?15*60*1000:60000);deadline.unref();}};
     req[requestDeadline]('anonymous');req.once('end',clearDeadline);req.once('close',clearDeadline);
-    route(req,res).catch(e=>{
+    const requestId=crypto.randomUUID();res.setHeader('X-Request-Id',requestId);
+    require('./lib/log.cjs').withRequest(requestId,()=>route(req,res).catch(e=>{
       if(e?.retryAfter)res.setHeader('Retry-After',String(e.retryAfter));
       // Expected failures carry a status; anything else is a server bug that must leave a trace in the log.
-      if(!e?.status)console.error('Unexpected server error:',req.method,String(req.url||'').split('?')[0],e);
+      if(isDiskFull(e)){
+        logger.error('服务器磁盘空间不足，写入失败');
+        return json(res,507,{error:'服务器硬盘已满，请清理服务器空间后重试',code:'STORAGE_FULL'});
+      }
+      if(!e?.status)logger.error('Unexpected server error:',req.method,String(req.url||'').split('?')[0],e);
       if(['HOST','ORIGIN'].includes(e?.code)&&!String(req.url).startsWith('/api/')){
         res.writeHead(e.status,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
         return res.end('<!doctype html><meta charset=utf-8><title>访问被拒绝</title><h1>访问被拒绝</h1><p>请核对服务器允许的域名，并确认反向代理透传 Host 头。</p>');
@@ -1823,15 +1105,15 @@ function createApp(options={}){
           state:S.publicState(read())
         }:{})
       });
-    });
+    }));
   });
   // Large backups and memory imports can take minutes to upload; headersTimeout still limits slow request headers.
   server.requestTimeout=0;
   server.headersTimeout=15000;
   server.keepAliveTimeout=5000;
-  runtime=Runtime.create({getState:read,getMetadata:readMeta,getRevision,readChatContext,readRoleState,readMemoryContext,getPendingMessages,getRoleMessage,getRecentRoleMessages,getLastMessage,getActiveChatRoles:at=>db.prepare("SELECT DISTINCT role_id FROM messages WHERE sender='user' AND status<>'demo' AND created_at>? AND created_at<=?").all(at-72*3600000,at).map(row=>row.role_id),getLastUserMessage:roleId=>db.prepare("SELECT id,created_at AS createdAt FROM messages WHERE role_id=? AND sender='user' ORDER BY seq DESC LIMIT 1").get(roleId)||null,mutate,publish,isInitialized:async()=>Boolean(getMeta('password'))&&storageOperation!=='restore'&&!await updateMaintenance()&&storageOperation!=='restore',externalBusy:()=>inFlight-backgroundInFlight,maxConcurrentChats:options.maxConcurrentChats,demoModel:options.demoModel,dataDir});
+  runtime=Runtime.create({getState:read,getMetadata:readMeta,getRevision,readChatContext,readRoleState,readMemoryContext,getPendingMessages,getRoleMessage,getMessageRole,getMessageSource,getRecentRoleMessages,getLastMessage,getActiveChatRoles:at=>db.prepare("SELECT DISTINCT role_id FROM messages WHERE sender='user' AND status<>'demo' AND created_at>? AND created_at<=?").all(at-72*3600000,at).map(row=>row.role_id),getLastUserMessage:roleId=>db.prepare("SELECT id,created_at AS createdAt FROM messages WHERE role_id=? AND sender='user' ORDER BY seq DESC LIMIT 1").get(roleId)||null,mutate,publish,isInitialized:async()=>Boolean(getMeta('password'))&&storageOperation!=='restore'&&!await updateMaintenance()&&storageOperation!=='restore',externalBusy:()=>inFlight-backgroundInFlight,maxConcurrentChats:options.maxConcurrentChats,demoModel:options.demoModel,dataDir});
   stickerQueue=Stickers.create({getState:readMeta,mutate:fn=>mutate(fn,{messages:false}),dataDir,onUsage:runtime.onUsage});
-  try{stickerQueue.recover();}catch(error){console.error('Unable to resume sticker analysis during startup:',error?.stack||String(error));}
+  try{stickerQueue.recover();}catch(error){logger.error('Unable to resume sticker analysis during startup:',error?.stack||String(error));}
   // The local demo may append its fixed samples through the ordinary write path.
   // This constructor callback is never exposed by production instances or HTTP.
   if(options.demoModel===true&&options.onDemoSamplesReady)options.onDemoSamplesReady((ids,build)=>{
@@ -1886,19 +1168,24 @@ module.exports={
 };
 if(require.main===module){
   // A failed background task is logged; it must not take the whole service down.
-  process.on('unhandledRejection',error=>console.error('Unhandled background error:',error?.stack||String(error)));
+  process.on('unhandledRejection',error=>logger.error('Unhandled background error:',error?.stack||String(error)));
   let app,closing=false,exitCode=0;
   function shutdown(code){
     exitCode=Math.max(exitCode,code);if(closing)return;closing=true;process.exitCode=exitCode;
-    const deadline=setTimeout(()=>{console.error('Shutdown timed out; exiting.');process.exit(1);},10000);deadline.unref();
-    Promise.resolve().then(()=>app?.close()).catch(error=>{exitCode=1;console.error('Unable to close Pipi Phone:',error?.stack||String(error));})
+    const deadline=setTimeout(()=>{logger.error('Shutdown timed out; exiting.');process.exit(1);},10000);deadline.unref();
+    Promise.resolve().then(()=>app?.close()).catch(error=>{exitCode=1;logger.error('Unable to close Pipi Phone:',error?.stack||String(error));})
       .finally(()=>{clearTimeout(deadline);process.exit(exitCode);});
   }
-  process.on('uncaughtException',error=>{console.error('Fatal server error:',error?.stack||String(error));shutdown(1);});
-  app=createApp();
-  app.listen().then(address=>console.log(`Pipi Phone ${VERSION} listening on ${address.address}:${address.port}`)).catch(error=>{
-    if(error?.code==='EADDRINUSE')console.error(`Port ${error.port??''} is already in use by another program.`);
-    else{console.error('Unable to start Pipi Phone. Check port and data directory.');if(error)console.error(String(error.message||error));}
+  process.on('uncaughtException',error=>{logger.error('Fatal server error:',error?.stack||String(error));shutdown(1);});
+  try{app=createApp();}
+  catch(error){
+    const corrupt=[11,26].includes(error.errcode&255)||/file is not a database|malformed/i.test(error.message);
+    logger.error(corrupt?'资料库文件已损坏或不是有效的资料库（pipi.sqlite），请从备份恢复':'无法打开资料库，请检查数据目录权限与磁盘空间');
+    process.exit(1);
+  }
+  app.listen().then(address=>logger.info(`Pipi Phone ${VERSION} listening on ${address.address}:${address.port}`)).catch(error=>{
+    if(error?.code==='EADDRINUSE')logger.error(`Port ${error.port??''} is already in use by another program.`);
+    else{logger.error('Unable to start Pipi Phone. Check port and data directory.');if(error)logger.error(String(error.message||error));}
     shutdown(1);
   });
   for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{

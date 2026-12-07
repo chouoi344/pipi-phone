@@ -30,7 +30,7 @@ async function fixture(t,{answer,waitingText='我拍一下给你看。',segments
   runtime=Runtime.create({getState,mutate,dataDir:directory});
   t.after(async()=>{try{await runtime.close();}finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));require('../lib/engine/memory-store.cjs').close(directory);fs.writeFileSync(path.join(directory,'result.json'),JSON.stringify({test:t.name,requests,messages:state.messages.map(({roleId,sender,type,content,meta})=>({roleId,sender,type,content,meta})),runs:Object.values(E.data(state).runs).map(({status,answer,segments,delivered})=>({status,answer,segments,delivered}))},null,2));}});
   const message=mutate(s=>S.message(s,S.role(s,roleId),'user',photo?'请画一张小图发给我':'请解释页面上的文字','text',{status:'pending'})).value;
-  runtime.enqueue(roleId,message.id);await until(()=>!runtime.isBusy(roleId),'original runtime finishes');assert.equal(state.messages.find(m=>m.id===message.id).status,'sent',state.messages.find(m=>m.id===message.id).error);
+  runtime.enqueue(roleId,message.id);await until(()=>!runtime.isBusy(roleId)&&!runtime.backgroundBusy,'original runtime and photo finish');assert.equal(state.messages.find(m=>m.id===message.id).status,'sent',state.messages.find(m=>m.id===message.id).error);
   if(photo)assert.equal(requests.filter(request=>request.url.endsWith('/chat/completions')).length,1,'A photo turn must not request an additional LLM response');
   return {get state(){return state;},requests,get replies(){return state.messages.filter(m=>m.sender==='assistant'&&m.roleId===roleId).map(m=>m.type==='image'?'image':m.content);},async nextTextTurn(nextAnswer){
     photo=false;answer=nextAnswer;chatCalls=0;
@@ -53,7 +53,7 @@ test('ordinary discussion of the image label survives even when an image was del
   const f=await fixture(t,{answer:'（图片）这个词是界面上的提示。\n你提到的（图片）标记可以保留。'});assert.deepEqual(f.replies,['（图片）这个词是界面上的提示。','你提到的（图片）标记可以保留。','我拍一下给你看。','image']);
 });
 test('quoted waiting words and a similar new sentence are not fuzzy duplicates',async t=>{
-  const f=await fixture(t,{answer:'“我拍一下给你看。”这句是你刚刚说的。\n我拍一下给你看看。'});assert.deepEqual(f.replies,['“我拍一下给你看。','”这句是你刚刚说的。','我拍一下给你看看。','我拍一下给你看。','image']);
+  const f=await fixture(t,{answer:'“我拍一下给你看。”这句是你刚刚说的。\n我拍一下给你看看。'});assert.deepEqual(f.replies,['“我拍一下给你看。”这句是你刚刚说的。','我拍一下给你看看。','我拍一下给你看。','image']);
 });
 test('plain text mentioning the image label is unchanged without an image action',async t=>{
   const f=await fixture(t,{photo:false,answer:'（图片）发你看看，是一句举例。\n这个标签叫（图片）。'});assert.deepEqual(f.replies,['（图片）发你看看，是一句举例。','这个标签叫（图片）。']);assert.equal(f.requests.length,1);
@@ -111,7 +111,7 @@ test('waiting text belonging to another role does not erase this role’s new wo
 });
 test('quoted photo labels and waiting words spanning split bubbles stay quoted dialogue',async t=>{
   const answer='“前一句。（图片）我拍一下给你看。”这句是引用。';
-  const f=await fixture(t,{answer,withPat:true});assert.deepEqual(f.replies,['“前一句。','（图片）我拍一下给你看。','”这句是引用。','我拍一下给你看。','image']);
+  const f=await fixture(t,{answer,withPat:true});assert.deepEqual(f.replies,['“前一句。（图片）我拍一下给你看。”这句是引用。','我拍一下给你看。','image']);
 });
 test('label definitions and punctuation-only references are preserved rather than treated as media frames',async t=>{
   const answer='（图片）是什么意思？\n（图片）两个字别删。\n“（图片）”\n（图片）是一个占位符。';

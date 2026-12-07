@@ -4,9 +4,10 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {createApp}=require('../server.cjs');
 const password='Isolated-first-run-password';
-async function fixture(t,options={}){
+async function fixture(t,options={},seed){
   const dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-first-run-'));let app,origin,cookie='';
   async function start(){app=createApp({dataDir,host:'127.0.0.1',port:0,resetPassword:false,requireSetupToken:false,...options});await app.listen();origin='http://127.0.0.1:'+app.server.address().port;}
+  if(seed)seed(dataDir);
   await start();t.after(async()=>{await app.close();fs.rmSync(dataDir,{recursive:true,force:true});});
   return {dataDir,get app(){return app;},async restart(){await app.close();await start();},async request(route,body,headers={}){
     const response=await fetch(origin+route,{method:body===undefined?'GET':'POST',headers:{Connection:'close',Cookie:cookie,...(body===undefined?{}:{Origin:origin,'Content-Type':'application/json'}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});
@@ -47,4 +48,20 @@ test('explicit token protection rejects missing and wrong tokens and consumes th
   for(const setupToken of [undefined,'wrong']){const result=await f.request('/api/setup',{password,setupToken});assert.equal(result.status,403);assert.equal(result.value.code,'SETUP_TOKEN');}
   assert.equal((await f.request('/api/setup',{password,setupToken:token})).status,200);assert.equal(fs.existsSync(tokenFile),false);
   assert.equal((await f.request('/api/setup',{password,setupToken:token})).status,409);
+});
+
+for(const storage of ['inline','table','empty'])test('first password preserves '+storage+' chats',async t=>{
+  const S=require('../lib/state.cjs'),{DatabaseSync}=require('node:sqlite');
+  const state=S.initial();S.apply(state,'role.save',{name:'旧友'});
+  if(storage!=='empty')for(const text of ['旧消息一','旧消息二','旧消息三'])S.message(state,state.roles[0],'user',text);
+  if(storage==='inline')Object.assign(state.messages[0],{type:'image',content:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWS8AAAAASUVORK5CYII='});
+  const f=await fixture(t,{initialState:()=>state,mediaTimers:false,mediaMigrationSpace:()=>({available:0,reserve:1024})},storage==='inline'?dir=>{
+    const db=new DatabaseSync(path.join(dir,'pipi.sqlite'));db.exec('CREATE TABLE app(id INTEGER PRIMARY KEY,json TEXT NOT NULL)');
+    db.prepare('INSERT INTO app VALUES(1,?)').run(JSON.stringify(state));db.close();
+  }:undefined);
+  const store=require('../lib/message-store.cjs'),db=f.app.db;
+  assert.equal(db.prepare("SELECT value FROM meta WHERE key='messagesStorageVersion'").get()?.value,storage==='inline'?undefined:'table-v1');
+  const before=store.readState(db).messages;assert.equal(before.length,storage==='empty'?0:3);
+  assert.equal((await f.request('/api/setup',{displayName:'旧资料',password})).status,200);
+  assert.deepEqual(store.readState(db).messages,before);
 });

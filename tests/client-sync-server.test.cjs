@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),net=require('node:net'),http=require('node:http'),{randomUUID}=require('node:crypto');
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),net=require('node:net'),http=require('node:http'),{setTimeout:delay}=require('node:timers/promises'),{randomUUID}=require('node:crypto');
 const {createApp}=require('../server.cjs'),S=require('../lib/state.cjs'),Registry=require('../lib/engine/registry.cjs'),Sync=require('../lib/client-sync.cjs');
 const restoreWhenIdle=require('./fixtures/restore-when-idle.cjs');
 const output=fs.mkdtempSync(path.join(process.env.PIPI_TEST_OUTPUT_ROOT||require('node:os').tmpdir(),'pipi-sync-server-'));
@@ -123,6 +123,43 @@ test('delta applied to a complete state converges with the legacy state through 
   const roleId=f.raw().roles[0].id;
   for(const [type,payload] of [['message.pat',{roleId,target:'contact'}],['message.recall',{id:f.raw().messages[1].id}],['message.delete',{id:f.raw().messages[2].id}],['memory.save',{roleId,content:'A synthetic memory'}],['moment.create',{content:'A synthetic moment'}],['conversation.clear',{roleId}],['role.delete',{id:roleId}]]){assert.equal((await f.action(type,payload)).status,200);await apply();}
 });
+test('comment reply is saved in SQLite, appears in the immediate sync delta, and survives backup restore',async t=>{
+  const requests=[],Models=require('../lib/engine/models.cjs'),originalCall=Models.call;
+  Models.call=async(_state,request)=>{requests.push(request);return {message:{content:'{"skip":false,"text":"今天很好"}'}};};
+  t.after(()=>{Models.call=originalCall;});
+  const baseUrl='http://127.0.0.1:1/v1',at=Date.now(),momentId=randomUUID();
+  const f=await fixture(t,{providerUrlAllowlist:['http://127.0.0.1:1/v1',baseUrl],seed(s){
+    const role=s.roles[0],roleId=role.id;role.momentsAutoEnabled=true;s.settings.timezone='UTC';
+    Registry.apply(s,'schedule',{enabled:true});Registry.get('schedule').saveForRole(s,roleId,{slots:[{start:'00:00',end:'23:59',activity:'在家休息',scene:'家里',phone:'free'}]},at);
+    s.engine.data.lifeMoments={roles:{[roleId]:{enabled:true,dailyMax:0,useChat:true,useMemory:false}},records:{},comments:{},idleRounds:{}};
+    s.moments=[{id:momentId,authorId:roleId,content:'自己的动态',image:'',images:[],location:'',mentions:[],visibility:'all',likes:[],comments:[{id:'c1',authorId:'me',content:'第一条评论',createdAt:at-2},{id:'c2',authorId:'me',content:'第二条评论',createdAt:at-1}],createdAt:at-10}];
+    const Models=require('../lib/engine/models.cjs'),ai=Models.sanitize(s.settings.ai),source={id:'synthetic-comment',name:'本地假模型',baseUrl,key:'SYNTHETIC_ONLY',template:'compatible',builtin:false,kinds:['chat']};
+    ai.sources.push(source);ai.models.push({id:'synthetic-comment-model',sourceId:source.id,model:'synthetic-chat',kind:'chat',capabilities:['text'],maxContextTokens:128000,temperature:null,maxTokens:null,timeoutSeconds:10,extraBody:{},voice:''});
+    ai.assign.chat='synthetic-comment-model';ai.assign.chatSelections=[];ai.assign.chatFallbacks=[];Models.save(s,ai);
+  }});
+  const roleId=f.raw().roles[0].id,before=(await f.sync()).value;
+  let saved;
+  const deadline=Date.now()+10000;
+  while(Date.now()<deadline){
+    saved=f.raw().moments.find(moment=>moment.id===momentId);
+    if(saved?.comments.some(comment=>comment.authorId===roleId))break;
+    await delay(40);
+  }
+  const reply=saved.comments.find(comment=>comment.authorId===roleId);
+  assert.ok(reply,'background comment reply was not saved');assert.ok(requests.length>0,'local synthetic model was not called');
+  assert.equal(reply.replyTo,'c1');assert.equal(reply.replyToAuthorId,'me');
+  const persisted=f.raw(),notice=persisted.momentNotifications.find(item=>item.id==='comment:'+momentId+':'+reply.id);
+  assert.ok(notice);assert.equal(notice.read,false);
+  const delta=(await f.sync(before.cursor)).value;assert.equal(delta.mode,'delta');assert.ok(delta.changes.replace.momentNotifications.some(item=>item.id===notice.id&&!item.read));
+  assert.equal((await f.action('role.save',{id:roleId,momentsAutoEnabled:false})).status,200);
+  const backup=await f.request('/api/backup');assert.equal(backup.status,200);
+  assert.equal(backup.value.state.moments.find(moment=>moment.id===momentId).comments.find(comment=>comment.id===reply.id).replyTo,'c1');
+  await f.action('profile.save',{name:'restore probe'});
+  const restored=await restoreWhenIdle(()=>f.request('/api/restore',{confirm:true,backup:backup.value}));assert.equal(restored.status,200,JSON.stringify(restored.value));
+  const after=f.raw().moments.find(moment=>moment.id===momentId).comments.find(comment=>comment.id===reply.id);
+  assert.equal(after.replyTo,'c1');assert.equal(after.replyToAuthorId,'me');
+});
+
 test('paged and bootstrap bytes stay small for long history and Unicode search retains frontend matching',async t=>{
   const f=await fixture(t,{seed(s){s.messages=[];for(let i=0;i<3000;i++)S.message(s,s.roles[i%2],'user','ÉCOLE fixture '+i+' '+'.'.repeat(500),'text',{createdAt:1700000000000,status:'sent'});}}),full=(await f.request('/api/state')).value,reset=(await f.sync()).value;
   const page=(await f.request('/api/messages?roleId='+full.roles[0].id+'&limit=20')).value,search=(await f.request('/api/messages/search?roleId='+full.roles[0].id+'&q=%C3%A9cole&limit=2')).value;

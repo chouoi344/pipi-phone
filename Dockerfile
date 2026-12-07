@@ -51,4 +51,5 @@ USER node
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8000 DATA_DIR=/app/data
 ENV NODE_OPTIONS="--max-old-space-size=768" MALLOC_ARENA_MAX=2
 EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=3 CMD ["node", "-e", "require('node:http').get('http://127.0.0.1:' + process.env.PORT + '/api/status', res => { res.resume(); process.exitCode = res.statusCode === 200 ? 0 : 1; }).on('error', () => { process.exitCode = 1; });"]
 CMD ["node", "server.cjs"]

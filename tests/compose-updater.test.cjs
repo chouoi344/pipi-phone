@@ -47,7 +47,7 @@ async function fixture(t,options={}){
   t.after(async()=>{assert.ok(path.resolve(dir).startsWith(path.resolve(os.tmpdir())+path.sep));assert.ok(path.basename(dir).startsWith('pipi-compose-updater-'));await fs.rm(dir,{recursive:true,force:true});});
   const composeFile=path.join(dir,'compose.yaml'),featureFile=path.join(dir,'compose.updates.yaml');
   await fs.writeFile(composeFile,'services: {}\n');await fs.writeFile(featureFile,'services: {}\n');
-  const config=readConfig({PIPI_UPDATE_DIR:path.join(dir,'shared'),PIPI_UPDATE_COMPOSE_FILE:composeFile,PIPI_UPDATE_REPOSITORY:options.repository||'example/pipi-phone',PIPI_UPDATE_COMPOSE_PROJECT:'pipi-isolated-updater-test',PIPI_UPDATE_HEALTH_TIMEOUT_MS:'1000'});
+  const config=readConfig({PIPI_UPDATE_DIR:path.join(dir,'shared'),PIPI_UPDATE_COMPOSE_FILE:composeFile,PIPI_UPDATE_REPOSITORY:options.repository||'example/pipi-phone',PIPI_UPDATE_COMPOSE_PROJECT:'pipi-isolated-updater-test',PIPI_UPDATE_HEALTH_TIMEOUT_MS:'31000'});
   const releaseImage='ghcr.io/'+config.repository+'@sha256:'+'b'.repeat(64);
   const request={id:'test-update-job',version:'0.12.1',previousVersion:'0.12.0',...(options.pinned?{expectedImage:releaseImage}:{})};
   const volumes=new Map([['existing-real-data',{Name:'existing-real-data',Labels:{},data:structuredClone(BEFORE)}]]),helpers=new Map(),commands=[],logs=[];
@@ -72,7 +72,7 @@ async function fixture(t,options={}){
         assert.ok(args.includes('--no-build'));assert.ok(args.includes('--no-deps'));
         const override=JSON.parse(await fs.readFile(path.join(config.stateDir,'active-compose.json'),'utf8'));
         const image=override.services['pipi-phone'].image,volume=override.volumes['pipi-update-data'].name;
-        running.Image=image;running.Mounts[0].Name=volume;running.State={Running:true};
+        running.Image=image;running.Mounts[0].Name=volume;running.State={Running:true};running.RestartCount=0;
         if(image===NEW){volumes.get(volume).data.sqlite='new version migration';if(options.unhealthy)running.State.Health={Status:'unhealthy'};}
         if(options.onUp)await options.onUp({image,volume,running,volumes});
         return '';
@@ -109,7 +109,11 @@ async function fixture(t,options={}){
   async function fetchImpl(url,init){
     assert.equal(url,'http://127.0.0.1:18766/api/status');assert.equal(init.redirect,'error');
     if(!running.State.Running)throw new Error('connection refused');
-    return {status:200,json:async()=>({version:running.Image===OLD?'0.12.0':options.runtimeVersion||'0.12.1'})};
+    const version=running.Image===OLD?'0.12.0':options.runtimeVersion||'0.12.1';
+    return {status:200,json:async()=>{
+      if(running.Image===NEW)options.onNewStatus?.(running,clock);
+      return {version};
+    }};
   }
   const deps={docker,fetchImpl,getRelease:async input=>{assert.deepEqual(input,{repository:config.repository,version:request.version,...(request.expectedImage?{expectedImage:request.expectedImage}:{})});if(options.releaseFetch)return require('../lib/updates.cjs').getRelease({...input,fetchImpl:options.releaseFetch});return options.releaseMissing?null:{version:request.version,image:releaseImage,platformDigests:options.platformDigests};},now:()=>clock,sleep:async ms=>{clock+=ms;},log:error=>logs.push(error)};
   const make=()=>createUpdater(config,{...deps,...(options.pullImage?{pullImage:options.pullImage}:{})});
@@ -128,14 +132,28 @@ async function fixture(t,options={}){
 }
 
 test('Compose updater: healthy update retains the original named data volume and a stopped consistent snapshot',async t=>{
-  const f=await fixture(t);await f.submit();await f.make().run({once:true});
+  const checks=[],f=await fixture(t,{onNewStatus:(_running,clock)=>checks.push(clock)});
+  await f.submit();await f.make().run({once:true});
   const status=await f.status(),job=await f.journal();
-  assert.equal(status.phase,'succeeded');assert.equal(status.id,f.request.id);assert.ok(Number.isFinite(Date.parse(status.startedAt)));assert.ok(Number.isFinite(Date.parse(status.updatedAt)));
+  assert.equal(status.phase,'succeeded');
+  assert.equal(checks.length,2);assert.equal(checks[1]-checks[0],10000);
+  assert.equal(status.id,f.request.id);assert.ok(Number.isFinite(Date.parse(status.startedAt)));assert.ok(Number.isFinite(Date.parse(status.updatedAt)));
   assert.equal(f.running.Image,NEW);assert.equal(f.running.Mounts[0].Name,'existing-real-data');
   assert.deepEqual(f.volumes.get(job.snapshotVolume).data,BEFORE);assert.equal(f.volumes.get('existing-real-data').data.sqlite,'new version migration');
   const stop=f.commands.findIndex(args=>args[0]==='compose'&&args.includes('stop')),copy=f.commands.findIndex(args=>args[0]==='run'&&args.includes('/bin/sh')),start=f.commands.findIndex(args=>args[0]==='compose'&&args.includes('up'));
   assert.ok(stop<copy&&copy<start);assert.equal(f.helpers.size,0);
   assert.ok(!f.commands.some(args=>args.includes('down')||args.includes('prune')));
+});
+
+for(const [name,onNewStatus] of [
+  ['exits after its first successful status',running=>{running.State.Running=false;}],
+  ['keeps restarting between successful statuses',running=>{running.RestartCount++;}]
+])test('Compose updater rolls back and preserves data when the new version '+name,async t=>{
+  const f=await fixture(t,{onNewStatus});await f.submit();await f.make().run({once:true});
+  const status=await f.status(),job=await f.journal();
+  assert.equal(status.phase,'rolled-back',status.message);
+  assert.equal(f.running.Image,OLD);assert.equal(f.running.Mounts[0].Name,job.rollbackVolume);
+  assert.deepEqual(f.volumes.get(job.rollbackVolume).data,BEFORE);
 });
 
 test('download progress is published live and reset between registries and phases',async t=>{

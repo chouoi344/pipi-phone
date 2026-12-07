@@ -30,7 +30,7 @@ function readConfig(env=process.env){
   if(env.PIPI_UPDATE_COMPOSE_SERVICE&&env.PIPI_UPDATE_COMPOSE_SERVICE!=='pipi-phone')throw new Error('更新器只允许操作 pipi-phone 服务');
   const origin=URL.parse(env.PIPI_UPDATE_HEALTH_ORIGIN||'http://127.0.0.1:18766');
   if(!origin||origin.protocol!=='http:'||!['127.0.0.1','localhost','[::1]'].includes(origin.hostname)||origin.username||origin.password||origin.pathname!=='/'||origin.search||origin.hash)throw new Error('PIPI_UPDATE_HEALTH_ORIGIN 必须是本机 HTTP 地址，例如 http://127.0.0.1:18766');
-  return {updateDir,stateDir,composeFile,featureFile:absolute('PIPI_UPDATE_COMPOSE_FEATURE_FILE',env.PIPI_UPDATE_COMPOSE_FEATURE_FILE?.trim()||path.join(path.dirname(composeFile),'compose.updates.yaml')),repository,project,service:'pipi-phone',healthOrigin:origin.origin,pollMs:number('PIPI_UPDATE_POLL_MS',2000,100,60000),healthTimeoutMs:number('PIPI_UPDATE_HEALTH_TIMEOUT_MS',90000,1000,600000),healthPollMs:1000};
+  return {updateDir,stateDir,composeFile,featureFile:absolute('PIPI_UPDATE_COMPOSE_FEATURE_FILE',env.PIPI_UPDATE_COMPOSE_FEATURE_FILE?.trim()||path.join(path.dirname(composeFile),'compose.updates.yaml')),repository,project,service:'pipi-phone',healthOrigin:origin.origin,pollMs:number('PIPI_UPDATE_POLL_MS',2000,100,60000),healthTimeoutMs:number('PIPI_UPDATE_HEALTH_TIMEOUT_MS',180000,1000,600000),healthPollMs:1000};
 }
 
 function validateRequest(value){
@@ -258,15 +258,21 @@ function createUpdater(config,{docker=dockerCommand,pullImage=docker===dockerCom
     return status.version;
   }
   async function waitHealthy(version){
-    const deadline=now()+config.healthTimeoutMs;let lastError;
+    const deadline=now()+config.healthTimeoutMs;let lastError,previous;
     while(now()<deadline){
       const current=await container();
       if(!current.State?.Running)throw publicError('小手机容器未能保持运行');
       if(current.State.Health?.Status==='unhealthy')throw publicError('小手机容器健康检查未通过');
       let actual;
       try{actual=await statusVersion();}catch(error){lastError=error;}
-      if(actual){if(actual!==version)throw publicError(`启动后的版本为 ${actual}，预期 ${version}`);if(!current.State.Health||current.State.Health.Status==='healthy')return;}
-      await sleep(config.healthPollMs);
+      if(actual&&actual!==version)throw publicError(`启动后的版本为 ${actual}，预期 ${version}`);
+      let delay=config.healthPollMs;
+      if(actual&&!current.State.Restarting&&(!current.State.Health||current.State.Health.Status==='healthy')){
+        if(previous&&current.Id===previous.Id&&current.RestartCount===previous.RestartCount)return;
+        previous=current;
+        delay=10000;
+      }else previous=undefined;
+      await sleep(Math.min(delay,Math.max(0,deadline-now())));
     }
     throw publicError(`小手机启动检查超时${lastError?'：'+publicMessage(lastError):''}`);
   }

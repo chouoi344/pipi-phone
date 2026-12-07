@@ -179,11 +179,6 @@ jobs:
           package-manager-cache: false
       - name: Verify real image replacement, retained data and failure recovery
         run: |
-          # Supply the bundled-Web build inputs to the isolated fixture of older tags.
-          # This edit lives only in the Compose test job's checkout.
-          if grep -q '^COPY src/web ' Dockerfile; then
-            sed -i "s|'scripts/compose-updater.cjs'])await fs.cp|'scripts/compose-updater.cjs','scripts/build-assets.cjs','scripts/migrate-messages.cjs','src/web'])await fs.cp|" tests/compose-updater-docker.cjs
-          fi
           node tests/compose-updater-docker.cjs
       - name: Verify the public Ubuntu installer enables updates on a fresh server
         run: |

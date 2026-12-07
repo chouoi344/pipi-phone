@@ -56,3 +56,38 @@ test('draft variants: failed send restores its image metadata and unchanged retr
 test('draft variants: newer selected image keeps its own derivatives when an older send fails',async()=>{let reject;const f=sendFixture(()=>new Promise((_,r)=>reject=r));const task=f.sendMessage();await turn();f.composeImage=model;f.composeImageMeta={thumb:original};f.composeText='新图片说明';reject(new Error('offline'));await task;assert.equal(f.composeImage,model);assert.equal(f.composeImageMeta.thumb,original);assert.equal(f.composeImageMeta.modelImage,undefined);assert.equal(f.composeText,'照片说明\n新图片说明');});
 
 test('v2.1 GIF upload keeps the original blob and never creates a frozen derivative',async()=>{const f=fixture({mime:'image/gif'}),result=await f.scope.prepareChatImage({});assert.equal(result.image,original);assert.equal(result.thumb,undefined);assert.equal(result.modelImage,undefined);assert.equal(f.writes.length,1);assert.equal(f.writes[0],f.source);assert.deepEqual(f.variants,[]);assert.equal(f.closed(),0);});
+
+test('chat thumbnails offer 640px at 2x without changing their source, size or loading attributes',()=>{
+ const scope=vm.createContext({chatImageSizes:new Map(),chatPreviewStatus:new Map(),safeImage:value=>typeof value==='string'&&value.startsWith('/api/media/'),esc:String});
+ vm.runInContext(mediaPart('  function fitChatImage(','  function scheduleChatPreviewWarmup('),scope);
+ for(const prioritize of [false,true]){
+  const output=scope.chatImageMarkup({meta:{thumb,width:500,height:300}},original,'照片',false,prioritize);
+  assert.ok(output.includes('srcset="'+thumb+' 1x,'+original+'?thumb=640 2x"'));
+  assert.ok(output.includes('src="'+thumb+'"'));assert.match(output,/data-media-preview="thumbnail"/);assert.match(output,/data-photo-sized/);
+  assert.match(output,/width="150" height="90" style="width:150px;height:90px"/);assert.match(output,/decoding="async"/);
+  assert.ok(output.includes(prioritize?'loading="eager" fetchpriority="high"':'loading="lazy"'));assert.doesNotMatch(output,/\bsizes=/);
+ }
+ for(const extension of ['jpg','jpeg','webp','PNG']){
+  const image=original.replace('.png','.'+extension),output=scope.chatImageMarkup({meta:{thumb}},image,'照片');
+  assert.ok(output.includes(image+'?thumb=640 2x'));
+ }
+});
+test('stickers, GIFs, originals and signed or external URLs never get a thumbnail srcset',()=>{
+ const scope=vm.createContext({chatImageSizes:new Map(),chatPreviewStatus:new Map(),safeImage:value=>typeof value==='string'&&value.startsWith('/api/media/'),esc:String});
+ vm.runInContext(mediaPart('  function fitChatImage(','  function scheduleChatPreviewWarmup('),scope);
+ for(const [image,meta,sticker] of [
+  [original,{thumb},true],[original.replace('.png','.gif'),{thumb}],[original.replace('.png','.GIF')+'?sig=1',{thumb}],
+  ['data:image/gif;base64,AAAA',{thumb}],[original.replace('.png','.webp'),{}],[original,{thumb:original}],
+  [original+'?sig=1',{thumb}],['https://images.example/photo.png',{thumb}]
+ ])assert.doesNotMatch(scope.chatImageMarkup({meta},image,'照片',sticker),/\bsrcset=/,image);
+ scope.chatPreviewStatus.set(thumb,false);
+ const fallback=scope.chatImageMarkup({meta:{thumb}},original,'照片');assert.doesNotMatch(fallback,/\bsrcset=/);assert.ok(fallback.includes('src="'+original+'"'));
+});
+test('a failed 640px candidate removes srcset before falling back to the original image',()=>{
+ const attrs=new Map([['src',thumb],['srcset',thumb+' 1x,'+original+'?thumb=640 2x']]),listeners={};
+ const img={isConnected:true,dataset:{mediaPreview:'thumbnail'},complete:false,closest:()=>({dataset:{bubble:'image-1'}}),getAttribute:name=>attrs.get(name),removeAttribute:name=>attrs.delete(name),addEventListener:(event,handler)=>listeners[event]=handler,set src(value){attrs.set('src',value);}};
+ const scope=vm.createContext({deps:{state:{messages:[{id:'image-1',type:'image',content:original,meta:{thumb}}]}},safeImage:()=>true,rememberChatPreview(){}});
+ vm.runInContext(mediaPart('  function bindChatThumbnails(','  function chooseComposerFiles('),scope);
+ scope.bindChatThumbnails({querySelectorAll:()=>[img]});listeners.error();
+ assert.equal(attrs.get('src'),original);assert.equal(attrs.has('srcset'),false);assert.equal(img.dataset.mediaPreview,'original');
+});

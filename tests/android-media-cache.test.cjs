@@ -6,5 +6,5 @@ test('native private media cache streams real HTTP, enforces quota and revokes s
   const output=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-media-jvm-')),source=path.resolve(__dirname,'../android/app/src/main/java/com/pipiphone/app');
   execFileSync(binary('javac'),['-encoding','UTF-8','-d',output,path.resolve(__dirname,'../android/tests/stubs/android/util/LruCache.java'),path.join(source,'CompatNotificationBinding.java'),path.join(source,'MediaDiskCache.java'),path.resolve(__dirname,'../android/tests/MediaDiskCacheTest.java')],{stdio:'pipe',windowsHide:true});
   const result=execFileSync(binary('java'),['--add-modules','jdk.httpserver','-cp',output,'com.pipiphone.app.MediaDiskCacheTest'],{encoding:'utf8',windowsHide:true});
-  assert.match(result,/PASS media disk cache: 60 real HTTP\/JVM cases/);console.log(result.trim());console.log('Isolated JVM outputs: '+output);
+  assert.match(result,/PASS media disk cache: 61 real HTTP\/JVM cases/);console.log(result.trim());console.log('Isolated JVM outputs: '+output);
 });

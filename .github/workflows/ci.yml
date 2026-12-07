@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Build Web assets
+        run: npm run build:web
+      - name: Check JavaScript syntax
+        run: git ls-files -z -- '*.cjs' '*.js' ':!node_modules/**' | xargs -0 -r -n 1 node --check
+      - name: Check changed file line endings
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          node <<'NODE'
+          const fs=require('node:fs'),{execFileSync}=require('node:child_process');
+          const git=(...args)=>execFileSync('git',args);
+          const base=/^0+$/.test(process.env.BASE_SHA||'')
+            ?git('hash-object','-t','tree','--stdin').toString().trim()
+            :process.env.BASE_SHA;
+          const parts=git('diff','--name-status','-z',base,'HEAD').toString('utf8').split('\0');
+          for(let i=0;i<parts.length-1;){
+            const status=parts[i++],oldPath=parts[i++];
+            const name=/^[RC]/.test(status)?parts[i++]:oldPath;
+            if(status==='D')continue;
+            const current=fs.readFileSync(name);
+            const original=status==='A'?Buffer.alloc(0):git('show',base+':'+oldPath);
+            if(!original.includes(Buffer.from('\r\n'))&&current.includes(Buffer.from('\r\n'))){
+              console.error('New CRLF line endings in '+name);process.exitCode=1;
+            }
+          }
+          NODE
+      - name: Run main tests
+        run: node --test --test-concurrency=2 --test-timeout=120000 tests/*.test.cjs
+      - name: Run additional tests
+        run: node --test test/*.test.cjs
+      - name: Audit production dependencies
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high

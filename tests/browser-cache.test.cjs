@@ -140,11 +140,11 @@ test('only fingerprinted immutable programs and complete hash-addressed media en
 });
 
 test('supported thumbnail queries remain private, have separate cache entries, work offline and clear with the account',async()=>{
-  const f=fixture();await f.bind(alice);const original=media(210),urls=[original,original+'?thumb=128',original+'?thumb=320'];
+  const f=fixture();await f.bind(alice);const original=media(210),urls=[original,original+'?thumb=128',original+'?thumb=320',original+'?thumb=640'];
   for(const url of urls){await f.request(url);await f.request(url);}
-  assert.equal(f.hits.get(original),3);const bucket=f.buckets.get('pipi-media-'+alice);for(const url of urls)assert.ok(bucket.has(origin+url));
+  assert.equal(f.hits.get(original),4);const bucket=f.buckets.get('pipi-media-'+alice);for(const url of urls)assert.ok(bucket.has(origin+url));
   f.offline(true);for(const url of urls)assert.equal(await (await f.request(url)).text(),alice);
-  assert.equal(f.hits.get(original),3);await f.clear(alice);assert.equal(f.buckets.has('pipi-media-'+alice),false);await assert.rejects(f.request(urls[1]),/offline/);
+  assert.equal(f.hits.get(original),4);await f.clear(alice);assert.equal(f.buckets.has('pipi-media-'+alice),false);await assert.rejects(f.request(urls[1]),/offline/);
 });
 
 test('unsupported media queries never enter the private cache',async()=>{

@@ -8,7 +8,7 @@ function chunk(name,data){const type=Buffer.from(name),result=Buffer.alloc(data.
 function png64(){const width=4096,height=4094,raw=Buffer.alloc((width*4+1)*height,255);for(let y=0;y<height;y++)raw[y*(width*4+1)]=0;const header=Buffer.alloc(13);header.writeUInt32BE(width);header.writeUInt32BE(height,4);header[8]=8;header[9]=6;const parts=[Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',header),chunk('IDAT',zlib.deflateSync(raw,{level:0}))],end=chunk('IEND',Buffer.alloc(0)),padding=64*MB-parts.reduce((n,b)=>n+b.length,0)-end.length-12;assert.ok(padding>8);const text=Buffer.alloc(padding,32);text.write('padding\0');return Buffer.concat([...parts,chunk('tEXt',text),end]);}
 async function fixture(t){fs.mkdirSync(out,{recursive:true});const dataDir=fs.mkdtempSync(path.join(out,'fixture-')),initialState=()=>{const state=S.initial();for(const m of R.modules)if(m.settings.some(f=>f.key==='enabled'))state.settings.modules[m.id]={...R.values(state,m.id),enabled:false};return state;},app=createApp({dataDir,initialState,host:'127.0.0.1',port:0,mediaTimers:false,providerUrlAllowlist:[],updates:{updateDir:''},fcm:{credentialFile:''}});t.after(()=>app.close());await app.listen();const base='http://127.0.0.1:'+app.server.address().port;let cookie='',csrf='';
   function request(route,body,mime,{hash=false,raw=false}={}){return new Promise((resolve,reject)=>{const payload=body===undefined?undefined:Buffer.isBuffer(body)?body:Buffer.from(JSON.stringify(body)),req=http.request(base+route,{method:payload?'POST':'GET',headers:{Cookie:cookie,Connection:'close',...(payload?{Origin:base,'X-CSRF-Token':csrf,'Content-Type':mime||'application/json','Content-Length':payload.length}:{})}},res=>{const parts=[],sha=crypto.createHash('sha256');let bytes=0;res.on('data',part=>{bytes+=part.length;if(hash)sha.update(part);else parts.push(part);});res.once('error',reject);res.once('end',()=>{const value=hash?null:raw?Buffer.concat(parts):JSON.parse(Buffer.concat(parts));if(res.headers['set-cookie'])cookie=res.headers['set-cookie'][0].split(';')[0];if(value?.csrfToken)csrf=value.csrfToken;resolve({status:res.statusCode,value,bytes,sha256:hash?sha.digest('hex'):null});});});req.once('error',reject);req.end(payload);});}
-  assert.equal((await request('/api/setup',{password:'Synthetic-large-upload-only-2026!'})).status,200);return {app,dataDir,request};
+  assert.equal((await request('/api/setup',{password:'Synthetic-large-upload-only-2026!'})).status,200);return {app,dataDir,request,uploadHeaders:()=>({Cookie:cookie,Origin:base,'X-CSRF-Token':csrf,'Content-Type':'audio/wav',Connection:'close'}),base};
 }
 test('64 MiB static original uploads/downloads unchanged, creates bounded model view, and wardrobe imports its URL without replacing the original',async t=>{
   const f=await fixture(t),image=png64();assert.equal(image.length,64*MB);const hash=digest(image),upload=await f.request('/api/media/upload',image,'image/png');assert.equal(upload.status,200,JSON.stringify(upload.value));
@@ -32,4 +32,22 @@ test('64 MiB static original uploads/downloads unchanged, creates bounded model 
 test('64 MiB plus one static byte, 10 MiB plus one GIF byte and 8 MiB plus one audio byte are rejected without upload residue',async t=>{
   const f=await fixture(t);for(const [bytes,mime]of[[64*MB+1,'image/png'],[10*MB+1,'image/gif'],[8*MB+1,'audio/wav']]){const response=await f.request('/api/media/upload',Buffer.alloc(bytes),mime);assert.equal(response.status,413);}
   assert.equal(fs.existsSync(path.join(f.dataDir,'media'))&&fs.readdirSync(path.join(f.dataDir,'media')).some(name=>name.endsWith('.tmp')),false);
+});
+
+for(const declared of [true,false])test('未传完的超限上传在 3 秒内收到 413：'+declared,async t=>{
+  const f=await fixture(t),bytes=8*MB+2,headers=f.uploadHeaders();
+  if(declared)headers['Content-Length']=bytes;
+  else headers['Transfer-Encoding']='chunked';
+  const status=await new Promise((resolve,reject)=>{
+    const req=http.request(f.base+'/api/media/upload',{method:'POST',headers},res=>{
+      res.resume();res.once('error',reject);res.once('end',()=>{clearTimeout(timer);resolve(res.statusCode);req.destroy();});
+    });
+    const timer=setTimeout(()=>req.destroy(new Error('客户端暂停上传后未及时收到 413')),2800);
+    req.once('error',error=>{clearTimeout(timer);reject(error);});
+    if(declared)req.flushHeaders();
+    else req.write(Buffer.alloc(bytes));
+  });
+  assert.equal(status,413);
+  const dir=path.join(f.dataDir,'media');
+  assert.ok(!fs.existsSync(dir)||!fs.readdirSync(dir).some(name=>name.endsWith('.tmp')));
 });

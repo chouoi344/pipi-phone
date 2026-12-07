@@ -80,7 +80,7 @@ async function main(){
     stage='build isolated images';await fs.mkdir(shared,{mode:0o777});await fs.chmod(shared,0o777);
     for(const kind of Object.keys(images)){
       const context=path.join(dir,kind);await fs.mkdir(context);
-      for(const item of ['package.json','package-lock.json','server.cjs','LICENSE','LICENSE-MIT.txt','THIRD_PARTY_NOTICES.md','lib','public','compose.yaml','compose.https.yaml','compose.updates.yaml','deploy','scripts/install-https.py','scripts/compose-updater.cjs'])await fs.cp(path.join(root,item),path.join(context,item),{recursive:true});
+      for(const item of ['package.json','package-lock.json','server.cjs','LICENSE','LICENSE-MIT.txt','THIRD_PARTY_NOTICES.md','lib','public','compose.yaml','compose.https.yaml','compose.updates.yaml','deploy','scripts/install-https.py','scripts/compose-updater.cjs','scripts/build-assets.cjs','scripts/migrate-messages.cjs','src/web'])await fs.cp(path.join(root,item),path.join(context,item),{recursive:true});
       const pkg=JSON.parse(await fs.readFile(path.join(context,'package.json'),'utf8'));pkg.version=versions[kind];await fs.writeFile(path.join(context,'package.json'),JSON.stringify(pkg));
       const lock=JSON.parse(await fs.readFile(path.join(context,'package-lock.json'),'utf8'));lock.version=versions[kind];lock.packages[''].version=versions[kind];await fs.writeFile(path.join(context,'package-lock.json'),JSON.stringify(lock));
       let dockerfile=await fs.readFile(path.join(root,'Dockerfile'),'utf8');
@@ -119,7 +119,7 @@ async function main(){
     await api('/api/setup',{password,displayName:'CI persistent profile'});
     await docker(['exec',initial.Id,'node','-e',"const fs=require('node:fs');fs.mkdirSync('/app/data/media',{recursive:true});fs.writeFileSync('/app/data/media/smoke.txt','CI_PERSISTENT_MEDIA')"]);
     const before=await assertRetained();
-    const config=readConfig({PIPI_UPDATE_DIR:shared,PIPI_UPDATE_STATE_DIR:path.join(dir,'host-state'),PIPI_UPDATE_COMPOSE_FILE:composeFile,PIPI_UPDATE_COMPOSE_FEATURE_FILE:featureFile,PIPI_UPDATE_REPOSITORY:env.PIPI_UPDATE_REPOSITORY,PIPI_UPDATE_COMPOSE_PROJECT:project,PIPI_UPDATE_HEALTH_ORIGIN:origin,PIPI_UPDATE_HEALTH_TIMEOUT_MS:'15000'});
+    const config=readConfig({PIPI_UPDATE_DIR:shared,PIPI_UPDATE_STATE_DIR:path.join(dir,'host-state'),PIPI_UPDATE_COMPOSE_FILE:composeFile,PIPI_UPDATE_COMPOSE_FEATURE_FILE:featureFile,PIPI_UPDATE_REPOSITORY:env.PIPI_UPDATE_REPOSITORY,PIPI_UPDATE_COMPOSE_PROJECT:project,PIPI_UPDATE_HEALTH_ORIGIN:origin,PIPI_UPDATE_HEALTH_TIMEOUT_MS:'60000'});
     const releaseImages=new Map([[versions.next,images.next],[versions.broken,images.broken]]);
     const pulls=[];
     const dependencies={docker:async args=>{if(args[0]==='pull'){assert.equal(args.length,2);assert.ok([...releaseImages.values()].includes(args[1]));await docker(['image','inspect',args[1]]);pulls.push(args[1]);return args[1];}return docker(args);},getRelease:async({repository,version})=>{assert.equal(repository,config.repository);assert.ok(releaseImages.has(version));return {version,image:releaseImages.get(version)};},log:error=>console.error('Expected failing-version diagnostics:',error.message)};

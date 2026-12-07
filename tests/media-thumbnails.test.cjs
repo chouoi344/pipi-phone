@@ -14,10 +14,10 @@ test('derived images retain aspect and alpha, reduce actual bytes, deduplicate a
 });
 
 test('same-image work is coalesced and a batch performs at most two decodes at a time',async t=>{
- const {dir}=sandbox(t),photos=await Promise.all([1,2,3,4].map(seed=>photo(dir,seed)));let active=0,peak=0,calls=0,release,started;const gate=new Promise(resolve=>release=resolve),two=new Promise(resolve=>started=resolve);
+ const {dir}=sandbox(t),photos=await Promise.all([1,2,3,4,5,6].map(seed=>photo(dir,seed)));let active=0,peak=0,calls=0,release,started;const gate=new Promise(resolve=>release=resolve),two=new Promise(resolve=>started=resolve);
  const processor=(...args)=>{const image=sharp(...args);active++;peak=Math.max(peak,active);calls++;if(calls===2)started();const wrap={metadata:()=>image.metadata(),rotate(){image.rotate();return wrap;},resize(options){image.resize(options);return wrap;},webp(options){image.webp(options);return wrap;},async toBuffer(){await gate;try{return await image.toBuffer();}finally{active--;}}};return wrap;};
- const store=Thumb.create(dir,processor),first=store.get(photos[0].url,320);assert.equal(store.get(photos[0].url,320),first);
- const rest=photos.slice(1).map(item=>store.get(item.url,320));await two;assert.equal(calls,2);release();await Promise.all([first,...rest]);assert.equal(calls,4);assert.equal(peak,2);await store.close();
+ const store=Thumb.create(dir,processor),first=store.get(photos[0].url,640);assert.equal(store.get(photos[0].url,640),first);
+ const rest=photos.slice(1).map(item=>store.get(item.url,640));await two;assert.equal(calls,2);release();await Promise.all([first,...rest]);assert.equal(calls,6);await store.get(photos[0].url,640);assert.equal(calls,6);assert.equal(peak,2);await store.close();
 });
 
 test('no image decoder and animated GIF keep the original; a deleted original cannot expose a cached derivative',async t=>{
@@ -40,6 +40,7 @@ test('real authenticated HTTP serves separate bounded thumbnail representations 
  const origin='http://127.0.0.1:'+box.app.server.address().port,setup=await fetch(origin+'/api/setup',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',Connection:'close'},body:JSON.stringify({password:'SyntheticMediaOnly_2026!'})});assert.equal(setup.status,200);const cookie=setup.headers.get('set-cookie').split(';')[0];await setup.json();
  const request=(url,headers={})=>fetch(origin+url,{headers:{Cookie:cookie,Connection:'close',...headers}}),status=await (await request('/api/status')).json();assert.equal(status.mediaThumbnails,true);
  const all=await request(original.url),full=Buffer.from(await all.arrayBuffer()),preview=await request(original.url+'?thumb=320'),small=Buffer.from(await preview.arrayBuffer());assert.deepEqual(full,original.bytes);assert.ok(small.length<full.length/10);assert.equal((await sharp(small).metadata()).width,320);assert.equal(preview.headers.get('content-type'),'image/webp');assert.match(preview.headers.get('cache-control'),/^private,/);assert.equal(preview.headers.get('vary'),'Cookie');assert.equal(preview.headers.get('x-pipi-media-scope'),status.appSessionScope);assert.notEqual(all.headers.get('etag'),preview.headers.get('etag'));
+ const high=await request(original.url+'?thumb=640');assert.equal(high.status,200);assert.equal(high.headers.get('content-type'),'image/webp');assert.ok((await sharp(Buffer.from(await high.arrayBuffer())).metadata()).width<=640);assert.notEqual(high.headers.get('etag'),preview.headers.get('etag'));
  const etag=preview.headers.get('etag'),notModified=await request(original.url+'?thumb=320',{'If-None-Match':etag});assert.equal(notModified.status,304);await notModified.arrayBuffer();
  const head=await fetch(origin+original.url+'?thumb=128',{method:'HEAD',headers:{Cookie:cookie,Connection:'close'}});assert.equal(head.status,200);assert.notEqual(head.headers.get('etag'),etag);assert.equal((await head.arrayBuffer()).byteLength,0);
  const range=await request(original.url+'?thumb=320',{Range:'bytes=0-7'});assert.equal(range.status,206);assert.deepEqual(Buffer.from(await range.arrayBuffer()),small.subarray(0,8));

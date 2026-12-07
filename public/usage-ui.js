@@ -6,6 +6,13 @@
   const purposes={chat:'对话回复',background:'后台辅助',caption:'图片转述',compress:'上下文整理',stt:'语音转文字',voiceUnderstanding:'语音条理解',tts:'语音生成',image:'图片生成',embedding:'嵌入检索',rerank:'重排序',decision:'判断',test:'连接测试',memory:'记忆整理',schedule:'日程生成',autonomy:'自主活动'};
   const glyphs={refresh:'<path d="M20 7v5h-5M4 17v-5h5M6.2 6.2a8 8 0 0 1 13 2L20 12M4 12l.8 3.8a8 8 0 0 0 13 2"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-11v2"/>',down:'<path d="m5 8 7 7 7-7"/>',search:'<circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/>',success:'<path d="m5 12 4 4 10-10"/>',error:'<path d="m7 7 10 10M17 7 7 17"/>'};
   const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyphs[name]}</svg>`;
+  // Export only exact names for known models, since aliases can contain private endpoints.
+  const publicModels=new Set((
+    'gpt-4 gpt-4-turbo gpt-4.1 gpt-4.1-mini gpt-4o gpt-4o-mini gpt-5 gpt-5-mini gpt-5-nano o1 o3 o3-mini o4-mini whisper-1 '+
+    'gemini-2.5-pro gemini-2.5-flash gemini-3.8-flash-按次 gemini-4-hydrogen-按次 gemini-3.5-flash-按次 gemini-3.1-flash-按次 '+
+    'claude-fable-5-2 claude-opus-5-5 claude-sonnet-5-5 claude-haiku-5-5 deepseek-chat deepseek-reasoner deepseek-flash deepseek-v4-pro '+
+    'gpt-image-1 gpt-image-2.5-sunburst text-embedding-3-small text-embedding-3-large breeze-tts-2 mimo-v2.5-asr qwen3.8-omni-flash '+
+    'jev-latest Qwen/Qwen3-VL-Embedding-8B Qwen/Qwen3-VL-Reranker-8B').split(' '));
   const fresh=()=>({tab:'usage',range:'all',data:null,logs:null,rounds:[],logTimezone:null,requests:new Map(),errors:new Map(),query:'',status:'all',purpose:'all',expanded:false,focus:null});
   let ui=fresh(),cache=new Map(),epoch=0;
   const activeRange=(page=ui)=>page.tab==='logs'?'all':page.range;
@@ -69,9 +76,7 @@
     const label=(choices,key)=>Object.prototype.hasOwnProperty.call(choices,key)?choices[key]:'未知';
     const seconds=ms=>Number.isFinite(ms)&&ms>=0?`${(ms/1000).toFixed(1)} 秒`:'未记录';
     const between=(end,start)=>Number.isFinite(end)&&Number.isFinite(start)?end-start:null;
-    // Model aliases can be user-entered. Include only recognizable public model names.
-    const publicModel=/^(?:gpt-[345](?:\.\d{1,2})?(?:o|-turbo|-mini|-nano)?(?:-mini|-preview)?|gpt-image-\d+(?:\.\d+)?(?:-[a-z0-9]+){0,2}|o[134](?:-mini|-preview)?|whisper-\d+(?:-[a-z0-9]+){0,2}|text-embedding-\d+(?:-[a-z0-9]+){0,2}|gemini-\d{1,2}(?:\.\d{1,2})?-(?:flash(?:-lite)?|pro|hydrogen)(?:-image)?(?:-preview|-按次)?|claude-(?:opus|sonnet|haiku)-\d{1,2}(?:-\d{1,2})?|claude-\d{1,2}(?:-\d{1,2})?-(?:opus|sonnet|haiku)|deepseek-(?:chat|reasoner|v\d(?:\.\d)?|r1)|(?:qwen\/)?qwen[\d.]*-(?:max|plus|turbo|omni-flash|vl-(?:max|plus|embedding|reranker)(?:-\d+b)?)|breeze-tts-\d+(?:\.\d+)?|speech-\d(?:\.\d)?-(?:hd|turbo)|mimo-v\d+(?:\.\d+)?(?:-[a-z0-9]+){0,2}|jev-latest|glm-\d+(?:\.\d+)?(?:-[a-z0-9]+){0,2}|doubao-(?:seed|pro|lite|1\.\d)(?:-[a-z0-9.]+){0,3}|bge-(?:m3|large|base)(?:-[a-z0-9]+){0,2})(?:-\d{4}-\d{2}-\d{2})?$/i;
-    const modelName=value=>publicModel.test(value)&&!privateNames.includes(value.toLowerCase())?value:'未公开模型名称';
+    const modelName=value=>publicModels.has(value)&&!privateNames.includes(value.toLowerCase())?value:'未公开模型名称';
     const roundKinds={chat:'聊天',moment:'朋友圈',reminder:'提醒',outreach:'主动信息',job:'提醒'};
     const lines=['小手机体检单',
       '版本 '+(/^\d+\.\d+\.\d+$/.test(version)?version:'未知'),

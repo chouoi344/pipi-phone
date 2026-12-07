@@ -93,12 +93,17 @@ test('changing unknown usage metadata and empty content parts cannot act as idle
 for(const [label,content]of [
   ['missing terminal',wire(frame({content:'不能提交的半句'}))],
   ['empty stream',': hello\n\n'+wire('[DONE]')],
-  ['unfinished tool arguments',wire(frame({tool_calls:[{index:0,id:'c',function:{name:'pat_user',arguments:'{"n":'}}]}))+wire(frame({},'tool_calls'))+wire('[DONE]')],
   ['broken data between valid events',wire(frame({content:'前半句'}))+'data: {broken\n\n'+wire(frame({},'stop'))+wire('[DONE]')]
   ,['explicit SSE error event',wire(frame({content:'前半句'}))+'event: error\ndata: {"message":"failed"}\n\n'+wire('[DONE]')]
 ])test('no partial result escapes on '+label,async t=>{
   const f=await upstream(t,async(_req,res)=>{res.writeHead(200,{'Content-Type':'text/event-stream'});res.end(content);});
   await assert.rejects(f.request(),{code:'PROVIDER_RESPONSE'});
+});
+test('streaming discards unfinished malformed tool arguments without exposing the tool',async t=>{
+  const content=wire(frame({tool_calls:[{index:0,id:'c',function:{name:'pat_user',arguments:'{"n":'}}]}))+wire(frame({},'tool_calls'))+wire('[DONE]');
+  const f=await upstream(t,async(_req,res)=>{res.writeHead(200,{'Content-Type':'text/event-stream'});res.end(content);});
+  const result=await f.request(),message=result.choices[0].message;
+  assert.equal(message.content,null);assert.deepEqual(message.tool_calls,[]);
 });
 
 test('incomplete UTF-8 at EOF rejects instead of silently replacing a missing character',async t=>{

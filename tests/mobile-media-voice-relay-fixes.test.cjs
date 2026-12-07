@@ -192,7 +192,7 @@ test('models & providers: tool_calls null, reasoning params, length-exhausted th
   mode='null_tools';
   await Models.call(s,{modelId:'r1',messages:[{role:'user',content:'hi'}]});
   const rReq=seen.at(-1).body;
-  assert.equal(rReq.max_completion_tokens,300);
+  assert.equal(rReq.max_completion_tokens,1500); // 思考也占回复额度，过小的上限只在请求中提高。
   assert.equal(rReq.max_tokens,undefined);
   assert.equal(rReq.temperature,undefined);
 

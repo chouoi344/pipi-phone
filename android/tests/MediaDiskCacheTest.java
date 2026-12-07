@@ -61,7 +61,7 @@ public final class MediaDiskCacheTest {
         @Override public void unauthorized(String origin,String cookie) { unauthorized.incrementAndGet(); }
         @Override public void receivedCookies(HttpURLConnection connection,String origin,String cookie) {}
         @Override public void failed(IOException error) { errors.add(error); }
-        File cached(int n) throws IOException { try (var files=Files.walk(root.toPath())) { return files.filter(file -> file.getFileName().toString().equals(path(n).substring(11))).findFirst().map(java.nio.file.Path::toFile).orElse(null); } }
+        File cached(int n) throws IOException { if (Files.notExists(root.toPath())) return null; try (var files=Files.walk(root.toPath())) { return files.filter(file -> file.getFileName().toString().equals(path(n).substring(11))).findFirst().map(java.nio.file.Path::toFile).orElse(null); } }
         File cached(String key) throws IOException { String name=key.substring(11).replace("?thumb=",".thumb-");try(var files=Files.walk(root.toPath())){return files.filter(file->file.getFileName().toString().equals(name)).findFirst().map(java.nio.file.Path::toFile).orElse(null);} }
         @Override public void close() { server.stop(0); }
     }
@@ -209,8 +209,8 @@ public final class MediaDiskCacheTest {
             try (Fixture f=new Fixture(8192,2048,100000)) { consume(f.cache.intercept(path(1),true));boolean[] cleared={false};f.cache.clear(false,error -> {check(error==null,"clear succeeded");check(MediaDiskCache.formatSize(f.cache.size()).equals("0 B"),"clear callback observes zero");cleared[0]=true;});check(cleared[0],"completion callback ran"); }
         });
         run("canonical media keys reject encoded aliases, LF and every query except exact thumbnail variants",()->{
-            String p=path(1);for(String query:new String[]{null,"thumb=128","thumb=320"})check(MediaDiskCache.requestKey(p,p,query,null)!=null,"accepted canonical query");
-            for(String query:new String[]{"","thumb=0","thumb=256","thumb=128&x=1","thumb=128&thumb=320","thumb=%31%32%38","%74humb=128","thumb=128\n"})check(MediaDiskCache.requestKey(p,p,query,null)==null,"query rejected: "+query);
+            String p=path(1);for(String query:new String[]{null,"thumb=128","thumb=320","thumb=640"})check(MediaDiskCache.requestKey(p,p,query,null)!=null,"accepted canonical query");
+            for(String query:new String[]{"","thumb=0","thumb=256","thumb=999","thumb=128&x=1","thumb=128&thumb=320","thumb=%31%32%38","%74humb=128","thumb=128\n"})check(MediaDiskCache.requestKey(p,p,query,null)==null,"query rejected: "+query);
             check(MediaDiskCache.requestKey(p,p.replace("/api/","/%61pi/"),null,null)==null,"encoded alias rejected");check(MediaDiskCache.requestKey(p,p,null,"")==null,"empty fragment rejected");check(!MediaDiskCache.accepts(p+"\r\n"),"LF path rejected");
         });
         run("cached closed, open and suffix ranges have exact bytes, lengths and Content-Range",()->{
@@ -246,12 +246,12 @@ public final class MediaDiskCacheTest {
         run("403 bodies never enter disk and remove only their exact media key",()->{
             try(Fixture f=new Fixture(8192,2048,100000)){f.status=403;var r=f.cache.intercept(path(1),"bytes=0-",true);check(r.status==403,"forbidden retained");check(r.headers.get("Cache-Control").equals("no-store"),"forbidden no-store");consume(r);check(f.cached(1)==null&&f.cache.size()==0,"no forbidden disk entry");}
         });
-        run("original and 128/320 thumbnail keys retain distinct bytes and the real thumbnail MIME",()->{
-            try(Fixture f=new Fixture(8192,2048,100000)){f.body=new byte[]{1,2};consume(f.cache.intercept(path(1),true));f.contentType="image/webp";f.body=new byte[]{3,4};consume(f.cache.intercept(path(1)+"?thumb=128",true));f.body=new byte[]{5,6,7};consume(f.cache.intercept(path(1)+"?thumb=320",true));
-                check(Arrays.equals(consume(f.cache.intercept(path(1),false)),new byte[]{1,2}),"original isolated");var small=f.cache.intercept(path(1)+"?thumb=128",false);check(small.mime.equals("image/webp"),"query MIME not inferred from png URI");check(Arrays.equals(consume(small),new byte[]{3,4}),"small thumb isolated");check(Arrays.equals(consume(f.cache.intercept(path(1)+"?thumb=320",false)),new byte[]{5,6,7}),"large thumb isolated");check(f.requests.get()==3,"each representation fetched once");}
+        run("original and 128/320/640 thumbnail keys retain distinct bytes and the real thumbnail MIME",()->{
+            try(Fixture f=new Fixture(8192,2048,100000)){f.body=new byte[]{1,2};consume(f.cache.intercept(path(1),true));f.contentType="image/webp";f.body=new byte[]{3,4};consume(f.cache.intercept(path(1)+"?thumb=128",true));f.body=new byte[]{5,6,7};consume(f.cache.intercept(path(1)+"?thumb=320",true));f.body=new byte[]{8,9,10,11};consume(f.cache.intercept(path(1)+"?thumb=640",true));
+                check(Arrays.equals(consume(f.cache.intercept(path(1),false)),new byte[]{1,2}),"original isolated");var small=f.cache.intercept(path(1)+"?thumb=128",false);check(small.mime.equals("image/webp"),"query MIME not inferred from png URI");check(Arrays.equals(consume(small),new byte[]{3,4}),"small thumb isolated");check(Arrays.equals(consume(f.cache.intercept(path(1)+"?thumb=320",false)),new byte[]{5,6,7}),"large thumb isolated");check(Arrays.equals(consume(f.cache.intercept(path(1)+"?thumb=640",false)),new byte[]{8,9,10,11}),"640 thumb isolated");check(f.cached(path(1)+"?thumb=640").getName().equals(path(1).substring(11)+".thumb-640"),"640 cache filename");check(f.requests.get()==4,"each representation fetched once");}
         });
         run("thumbnail deletion cannot evict or reuse the original or the other thumbnail",()->{
-            try(Fixture f=new Fixture(8192,2048,100000)){for(String key:List.of(path(1),path(1)+"?thumb=128",path(1)+"?thumb=320"))consume(f.cache.intercept(key,true));f.cache.remove(path(1)+"?thumb=128");check(f.cached(path(1)+"?thumb=128")==null,"only requested thumbnail removed");check(f.cached(1)!=null&&f.cached(path(1)+"?thumb=320")!=null,"siblings preserved");}
+            try(Fixture f=new Fixture(8192,2048,100000)){for(String key:List.of(path(1),path(1)+"?thumb=128",path(1)+"?thumb=320",path(1)+"?thumb=640"))consume(f.cache.intercept(key,true));f.cache.remove(path(1)+"?thumb=128");check(f.cached(path(1)+"?thumb=128")==null,"only requested thumbnail removed");check(f.cached(1)!=null&&f.cached(path(1)+"?thumb=320")!=null&&f.cached(path(1)+"?thumb=640")!=null,"siblings preserved");}
         });
         run("cookie changes revoke already-open cached Range readers even before a new bind",()->{
             try(Fixture f=new Fixture(8192,2048,100000)){consume(f.cache.intercept(path(1),true));var r=f.cache.intercept(path(1),"bytes=5-8",false);f.cookie="pipi_session="+"f".repeat(64);boolean denied=false;try{consume(r);}catch(IOException expected){denied=true;}check(denied,"open reader cannot leak after cookie changes");}
@@ -340,6 +340,13 @@ public final class MediaDiskCacheTest {
                 consume(f.cache.intercept(path(1),true));var field=MediaDiskCache.class.getDeclaredField("diskLock");field.setAccessible(true);var lock=(java.util.concurrent.locks.ReentrantReadWriteLock)field.get(f.cache);var pool=java.util.concurrent.Executors.newFixedThreadPool(2);
                 lock.readLock().lock();try{var reader=pool.submit(()->consume(f.cache.intercept(path(1),false)));check(Arrays.equals(reader.get(1,java.util.concurrent.TimeUnit.SECONDS),f.body),"parallel read does not need an exclusive lock");var clearing=pool.submit(()->f.cache.clear(false));Thread.sleep(40);check(!clearing.isDone(),"cleanup cannot delete an in-use file");}finally{lock.readLock().unlock();pool.shutdown();check(pool.awaitTermination(2,java.util.concurrent.TimeUnit.SECONDS),"cleanup did not resume");}
                 check(f.cache.size()==0,"cleanup completed after the readers released");
+            }
+        });
+        run("missing cache directory reads as an empty cache",() -> {
+            try (Fixture f=new Fixture(8192,2048,100000)) {
+                f.cache.clear(false);
+                Files.deleteIfExists(f.root.toPath());
+                check(f.cached(1)==null,"cleared directory has no cached file");
             }
         });
         System.out.println("PASS media disk cache: "+cases+" real HTTP/JVM cases");

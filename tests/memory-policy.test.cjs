@@ -26,6 +26,7 @@ test('old records are searchable beyond 400; stale mirror, tool result and profi
   assert.ok(result.memories.some(m=>m.id===card.id));
   assert.ok(memory.selectForPrompt(state,roleId,secret,{dataDir}).some(m=>m.id===card.id));
   assert.ok((await memory.recallForPrompt(state,roleId,secret,f)).cards.some(m=>m.id===card.id));
+  f.kind='chat';f.targetId='explicit-forget';state.messages.push({id:f.targetId,roleId,sender:'user',type:'text',status:'pending',content:'请忘掉这件事'});
   assert.equal((await run('forget_memory',{memoryId:card.id})).forgotten,true);
   state.memories.push({id:card.id,roleId,content:secret});
   assert.ok(memory.listMergedCards(state,roleId,{dataDir,status:'archived'}).some(c=>c.id===card.id));

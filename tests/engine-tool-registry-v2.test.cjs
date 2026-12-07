@@ -22,7 +22,7 @@ test('固定十个公开工具按字典顺序排列，聊天、余额与相册�
   assert.deepEqual(schema().map(t=>t.function.name),R.toolOrder.toSorted());
   assert.equal(schema().length,10);
   const before=JSON.stringify(schema());
-  send('user','今天一起去海边吧');state.wallet.balanceCents++;state.engine.data.actions.roleMedia=[{id:'test-media',roleId:role.id}];
+  ctx.targetId=send('user','今天一起去海边吧').id;state.wallet.balanceCents++;state.engine.data.actions.roleMedia=[{id:'test-media',roleId:role.id}];
   assert.equal(JSON.stringify(schema()),before);
   const tx=await R.executeTool('wallet_action',{operation:'send_transfer',amountYuan:1.23,note:'车票'},ctx);
   assert.equal(tx.amountYuan,1.23);
@@ -115,13 +115,13 @@ test('隔离模块提交成功后才加入上下文；故障可查，后续模�
   await assert.rejects(R.hooks('afterAssemble',{...ctx,slots,signal:cancel.signal}),{name:'AbortError'});
 });
 
-test('引用和合并转发只在展示副本去掉语音控制标签，原话仍能按原句定位',()=>{
+test('用户原话在引用和合并转发里保留手打表情，也能按原句定位',()=>{
   const {state,role,send}=fixture(),original=send('user','[轻笑]想吃（鱼片）🐟');
   const reply=send('assistant','今天去吧','text',{meta:{quote:S.quote(state,role.id,original.id)}});
   const nested={id:S.id(),roleId:role.id,type:'forward',meta:{entries:[{type:'text',content:original.content,meta:{quote:reply.meta.quote}}]}};
   const [display,forward]=S.publicMessages([reply,nested],new Map([[role.id,new Set()]]));
-  assert.equal(display.meta.quote.content,'想吃（鱼片）🐟');assert.equal(forward.meta.entries[0].content,'想吃（鱼片）🐟');
-  assert.equal(forward.meta.entries[0].meta.quote.content,'想吃（鱼片）🐟');
+  assert.equal(display.meta.quote.content,original.content);assert.equal(forward.meta.entries[0].content,original.content);
+  assert.equal(forward.meta.entries[0].meta.quote.content,original.content);
   assert.equal(original.content,'[轻笑]想吃（鱼片）🐟');assert.equal(reply.meta.quote.content,original.content);
   assert.equal(A.resolveMessageTarget(state,role.id,{targetSnippet:'[轻笑]想吃'},{action:'reply_quote'}).message.id,original.id);
 });

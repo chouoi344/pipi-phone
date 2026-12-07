@@ -5,10 +5,10 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const S=require('../lib/state.cjs'),Photo=require('../lib/engine/modules/selfie.cjs'),Core=require('../lib/engine/photo-core.cjs');
 const {createSynthesisQueue}=require('../lib/synthesis-queue.cjs');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-test('group photos vary framing and bind body reference only to full-body shots',()=>{
+test('group photos vary framing and keep the role body reference consistent',()=>{
   assert.deepEqual(Photo.validateShotPlan([{angle:'侧面'},{}],2),[{angle:'侧面'},{}]);
   const shots=Core.buildShotPrompts({role:{faceReferences:['face'],bodyReferences:['body']},rawPrompt:'轻轻笑一点',count:2,scheduleState:{mood:'高兴',outfit:'白衬衣',scene:'家里'},shotPlan:[{framing:'近景',expression:'闭嘴轻笑'},{framing:'全身',angle:'侧面'}]});
-  assert.deepEqual(shots[0].references,['face']);assert.deepEqual(shots[1].references,['face','body']);
+  assert.deepEqual(shots[0].references,['face','body']);assert.deepEqual(shots[1].references,['face','body']);
   assert.match(shots[0].prompt,/当前心情底色：高兴/);assert.match(shots[0].prompt,/不夸张咧嘴或露齿/);assert.match(shots[1].prompt,/本组第2\/2张/);
 });
 test('continuation inherits visible scene instead of current schedule and updates mood',()=>{
@@ -74,8 +74,8 @@ test('user framing, capture, ratio and closed-mouth smile win over conflicting A
   assert.equal(shot.userRatio,'9:16');
   assert.equal(shot.roleInFrame,true);
   assert.equal(shot.size,'1152x2048');
-  assert.deepEqual(shot.references,['face','clothes']);
-  assert.match(shot.referenceRoles[1],/只参考衣服/);
+  assert.deepEqual(shot.references,['face','body','clothes']);
+  assert.match(shot.referenceRoles[2],/只参考衣服/);
   assert.ok(shot.prompt.includes('用户原话：'+userText));
   assert.match(shot.prompt,/具体画面（模型补充）：窗边自然光/);
   assert.doesNotMatch(shot.prompt,/露出牙齿灿烂大笑|横图 16:9/);
@@ -88,7 +88,7 @@ test('numbered user requests select body references per shot and preserve delibe
     role,userText,count:2,rawPrompt:'窗边自然光。',
     shotPlan:[{framing:'全身',expression:'嘴角上扬'},{framing:'半身',expression:'不要微笑'}]
   });
-  assert.deepEqual(shots.map(shot=>shot.references),[['face'],['face','body']]);
+  assert.deepEqual(shots.map(shot=>shot.references),[['face','body'],['face','body']]);
   assert.deepEqual(shots.map(shot=>shot.spec.framing),['近景','从头到脚']);
   assert.deepEqual(shots.map(shot=>shot.spec.expression),['不微笑。','微笑']);
   assert.ok(shots.every(shot=>shot.prompt.includes('用户原话：'+userText)));
@@ -174,7 +174,7 @@ test('portrait series drop fixed fallback poses while a continuation keeps sourc
   assert.deepEqual(outfits.map(shot=>shot.spec),[{framing:'全身，头到脚完整入画'},{framing:'全身，头到脚完整入画'}]);
   assert.ok(outfits.every(shot=>shot.references.includes('body')));
   const [continued]=Core.buildShotPrompts({role,rawPrompt:'喝一口水',mode:'edit',sourceImage:'original'});
-  assert.deepEqual(continued.references,['original','face']);
+  assert.deepEqual(continued.references,['original','face','body']);
   assert.ok(continued.prompt.includes(Core.SELFIE_STYLE));
   assert.match(continued.prompt,/以原图实际可见的衣服、环境与光线为准/);
   const [food]=Core.buildShotPrompts({role,rawPrompt:'台灯下的小碗',kind:'food',stylePrompt:Core.LEGACY_SELFIE_STYLE});

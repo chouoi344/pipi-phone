@@ -140,9 +140,6 @@ jobs:
       - name: Run the application test suite
         run: |
           set -euo pipefail
-          # An emptied Android cache may remove its directory on Linux. The test
-          # fixture reads it as empty; production cache code is untouched.
-          sed -i 's/File cached(int n) throws IOException { try/File cached(int n) throws IOException { if (Files.notExists(root.toPath())) return null; try/' android/tests/MediaDiskCacheTest.java
           export PHONE_AUDIT_BLOCK_LOG="$RUNNER_TEMP/pipi-blocked-sockets.log"
           node --require "$RUNNER_TEMP/pipi-loopback.cjs" --test --test-concurrency=2 --test-timeout=120000 tests/*.test.cjs &
           suite_pid=$!
@@ -179,11 +176,6 @@ jobs:
           package-manager-cache: false
       - name: Verify real image replacement, retained data and failure recovery
         run: |
-          # Supply the bundled-Web build inputs to the isolated fixture of older tags.
-          # This edit lives only in the Compose test job's checkout.
-          if grep -q '^COPY src/web ' Dockerfile; then
-            sed -i "s|'scripts/compose-updater.cjs'])await fs.cp|'scripts/compose-updater.cjs','scripts/build-assets.cjs','scripts/migrate-messages.cjs','src/web'])await fs.cp|" tests/compose-updater-docker.cjs
-          fi
           node tests/compose-updater-docker.cjs
       - name: Verify the public Ubuntu installer enables updates on a fresh server
         run: |

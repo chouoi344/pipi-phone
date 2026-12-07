@@ -208,7 +208,7 @@ self.addEventListener('fetch',event=>{
       return result;
     }));return;
   }
-  const media=mediaPath.test(url.pathname)&&(!url.search||/^\?thumb=(?:128|320)$/.test(url.search));
+  const media=mediaPath.test(url.pathname)&&(!url.search||/^\?thumb=(?:128|320|640)$/.test(url.search));
   if(media&&request.credentials==='omit')return;
   if(media||immutableProgram(url)){
     event.respondWith(serveAsset(event,media).catch(()=>fetch(request)));

@@ -203,15 +203,66 @@ test('voice dual-track VOICE_TAGS, strip on text bubbles, 503 history recovery, 
   assert.match(s.engine.data.voice.lastError.message,/HTTP 500/);
 });
 
+test('selfie, send_photo and both moment paths send the same ordered portrait references',async t=>{
+  const at=Date.parse('2026-12-07T10:00:00Z'),state=sampleState(),role=state.roles[0],roleId=role.id;
+  const refs=['openai','minimax','siliconflow'].map(name=>'data:image/png;base64,'+fs.readFileSync(path.join(__dirname,'../public/vendor/model-brands',name+'.png')).toString('base64')),requests=[],dir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-photo-entrypoints-'));
+  const oldAllow=process.env.ALLOW_PRIVATE_PROVIDERS;process.env.ALLOW_PRIVATE_PROVIDERS='1';
+  const mock=http.createServer(async(req,res)=>{
+    const chunks=[];for await(const chunk of req)chunks.push(chunk);
+    requests.push({url:req.url,contentType:req.headers['content-type'],body:Buffer.concat(chunks)});
+    res.setHeader('Content-Type','application/json');res.end(JSON.stringify({data:[{b64_json:PNG_B64}]}));
+  });
+  await new Promise(resolve=>mock.listen(0,'127.0.0.1',resolve));
+  t.after(async()=>{
+    mock.closeAllConnections();await new Promise(resolve=>mock.close(resolve));fs.rmSync(dir,{recursive:true,force:true});
+    if(oldAllow===undefined)delete process.env.ALLOW_PRIVATE_PROVIDERS;else process.env.ALLOW_PRIVATE_PROVIDERS=oldAllow;
+  });
+  R.ensure(state);S.apply(state,'role.save',{id:roleId,faceReferences:[refs[0]],bodyReferences:[refs[1]]});
+  role.momentsAutoEnabled=true;state.settings.timezone='UTC';
+  R.apply(state,'actions',{allowImages:true,allowMoments:true});R.apply(state,'selfie',{enabled:true,defaultSize:'3:4 2K'});R.apply(state,'schedule',{enabled:true});
+  Schedule.saveForRole(state,roleId,{outfit:'蓝色衬衫',outfits:{outdoor:{description:'蓝色衬衫',image:refs[2]}},slots:[{start:'09:00',end:'17:00',activity:'窗边休息',scene:'家里窗边',phone:'free',outfitType:'outdoor'}]},at);
+  const source={id:'photo-source',name:'Local synthetic image service',baseUrl:'http://127.0.0.1:'+mock.address().port+'/v1',key:'SYNTHETIC_KEY',template:'compatible',builtin:false,kinds:['chat','image']};
+  M.save(state,{sources:[...M.sanitize(state.settings.ai).sources,source],models:[
+    {id:'imgm',sourceId:source.id,model:'gpt-image-edit',kind:'image',capabilities:[],maxContextTokens:0,temperature:null,maxTokens:null,timeoutSeconds:10,extraBody:{},voice:''},
+    {id:'chatm',sourceId:source.id,model:'fake-chat',kind:'chat',capabilities:['text','image'],maxContextTokens:128000,temperature:null,maxTokens:null,timeoutSeconds:10,extraBody:{},voice:''}
+  ],assign:{chat:'chatm',chatSelections:[],chatFallbacks:[],compress:'',caption:'chatm',stt:'',tts:'',image:'imgm',embedding:'',decision:'',rerank:''}});
+  const mutate=fn=>{const value=fn(state);return {state,value};};
+  const modelApi={resolve:()=>({id:'chatm',capabilities:['text','image'],maxContextTokens:128000}),call:async(_s,request)=>{
+    request.beforeRequest?.();
+    return {message:{content:request.purpose==='caption'?'{"skip":false,"text":"窗边光线很好。"}':'{"skip":false,"text":"今天在窗边休息。","imagePrompt":"角色本人在窗边自拍","kind":"selfie"}'},modelId:'chatm'};
+  }};
+  const ctx={getState:()=>state,mutate,roleId,dataDir:dir,now:at,modelApi};
+  await Selfie.tools[0].execute('send_selfie',{kind:'selfie',prompt:'窗边自拍'},ctx);
+  await require('../lib/engine/photo-actions.cjs').execute({mode:'selfie',description:'角色本人自拍'},ctx);
+  const moments=require('../lib/engine/modules/life-moments.cjs');
+  await moments.jobs[0].run({...ctx,getMetadata:()=>state,clock:()=>at});
+  await moments.publishManualMoment({...ctx,signal:new AbortController().signal,clock:()=>at,complete:()=>{}});
+  assert.equal(requests.length,4,JSON.stringify(requests.map(request=>request.url)));
+  function imageParts(request){
+    const boundary=request.contentType.match(/boundary=([^;]+)/)?.[1];assert.ok(boundary);
+    return request.body.toString('latin1').split('--'+boundary).filter(part=>part.includes('name=\"image[]\"')).map(part=>{
+      const filename=part.match(/filename=\"([^\"]+)\"/)?.[1],start=part.indexOf('\r\n\r\n')+4,end=part.lastIndexOf('\r\n');
+      return {filename,bytes:Buffer.from(part.slice(start,end),'latin1').toString('base64')};
+    });
+  }
+  const expected=imageParts(requests[0]);assert.deepEqual(expected.map(part=>part.filename),['reference_1.png','reference_2.png','reference_3.png']);assert.equal(new Set(expected.map(part=>part.bytes)).size,3);
+  for(const [index,request]of requests.entries()){
+    assert.ok(request.url.endsWith('/images/edits'),`entry ${index} did not use image edit payload: ${request.url}`);
+    assert.deepEqual(imageParts(request),expected,`entry ${index} changed or reordered the face/body/outfit request images`);
+  }
+  await require('../lib/engine/photo-actions.cjs').execute({mode:'scene',description:'不要人物，只拍窗外雨景'},ctx);
+  assert.equal(requests.length,5);assert.ok(requests[4].url.endsWith('/images/generations'));
+});
+
 test('photo-core reference selection, applyFaceLock, GPT native highest quality edits, resend & media URL',async t=>{
   const s=sampleState(),r=s.roles[0];
   R.ensure(s);
   S.apply(s,'role.save',{id:r.id,appearancePrompt:'黑长直，杏眼',faceReferences:[PNG],bodyReferences:[PNG_BODY]});
   const role=S.role(s,r.id);
 
-  // Close-up excludes bodyReferences; full-body includes both
+  // Any portrait with the role in frame uses face and body identity references.
   const closePlan=Selfie.buildPhotoPlan(s,role,{prompt:'近距离开心眨眼自拍',kind:'selfie'});
-  assert.equal(closePlan.references.length,1);
+  assert.equal(closePlan.references.length,2);
   assert.match(closePlan.prompt,/^严格保持参考图1/);
   assert.match(closePlan.prompt,/再次强调：人物的脸必须与参考图1/);
 

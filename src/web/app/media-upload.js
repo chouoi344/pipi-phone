@@ -154,8 +154,9 @@
   function chatImageMarkup(message,original,alt,sticker=false,prioritize=false){
     const {thumb,width,height}=message.meta||{},source=!sticker&&!/\.gif(?:[?#]|$)|^data:image\/gif;/i.test(original)&&safeImage(thumb)&&chatPreviewStatus.get(thumb)!==false?thumb:original;
     const knownSize=width>0&&height>0,size=knownSize?fitChatImage(width,height):chatImageSizes.get(source);
+    const srcset=!sticker&&source!==original&&/^\/api\/media\/[a-f0-9]{32,64}\.(?:png|jpe?g|webp)$/i.test(original)?` srcset="${esc(source)} 1x,${esc(original)}?thumb=640 2x"`:'';
     const loading=prioritize&&source!==original?'loading="eager" fetchpriority="high"':'loading="lazy"';
-    return `<img class="message-image${sticker?'':' chat-photo'}" data-media-preview="${source===original?'original':'thumbnail'}" ${knownSize?'data-photo-sized ':''}src="${esc(source)}" alt="${alt}" ${loading} decoding="async"${sticker?' width="112" height="112" style="object-fit:contain"':` width="${size?.width||120}" height="${size?.height||120}" style="width:${size?.width||120}px;height:${size?.height||120}px"`}>`;
+    return `<img class="message-image${sticker?'':' chat-photo'}" data-media-preview="${source===original?'original':'thumbnail'}" ${knownSize?'data-photo-sized ':''}src="${esc(source)}"${srcset} alt="${alt}" ${loading} decoding="async"${sticker?' width="112" height="112" style="object-fit:contain"':` width="${size?.width||120}" height="${size?.height||120}" style="width:${size?.width||120}px;height:${size?.height||120}px"`}>`;
   }
   function scheduleChatPreviewWarmup(roleIds){
     const connection=navigator.connection;
@@ -184,7 +185,7 @@
         const original=message?.type==='image'?message.content:message?.meta?.image;
         if(message?.meta?.expired||!safeImage(original)||img.getAttribute('src')!==message?.meta?.thumb)return;
         rememberChatPreview(message.meta.thumb,false);
-        img.dataset.mediaPreview='original';img.src=original;
+        img.dataset.mediaPreview='original';img.removeAttribute('srcset');img.src=original;
       };
       const loaded=()=>{
         if(!img.isConnected||!img.naturalWidth)return;

@@ -109,3 +109,39 @@ test('执行账本：重启留下unknown的动作阻止重放，且不假报成�
   assert.equal(repeated,0);assert.equal(E.data(state).actions[0].status,'unknown');
   release({ok:true});await pending;
 });
+
+for(const restored of [false,true])test('重试转账时改备注或旧金额格式仍只扣一次：'+restored,async t=>{
+  const f=await fixture(t,(_,round,res)=>{
+    if(round===1)return tools(transfer('first-payment',restored?'{"amountCents":500,"note":"第一次"}':'{"amountYuan":5,"note":"第一次"}'));
+    if(round===2){res.writeHead(400);res.end('{}');return;}
+    if(round===3||round===5)return tools(transfer('after-retry','{"amountYuan":5,"note":"第一次呀"}'));
+    return answer();
+  });
+  const messageId=await f.send(),failed=await f.finish(messageId,'failed');
+  assert.equal(failed.wallet.transactions.length,1);
+  if(restored){
+    const backup=await f.request('/api/backup',{includeModelKeys:true});
+    await f.request('/api/restore',{backup,confirm:true});
+  }
+  await f.request('/api/chat/retry',{messageId});
+  const retried=await f.finish(messageId);
+  assert.equal(retried.wallet.transactions.length,1);
+  assert.equal(retried.wallet.roleBalances[f.roleId],99500);
+  const next=await f.finish(await f.send());
+  assert.equal(next.wallet.transactions.length,2);
+  assert.equal(next.wallet.roleBalances[f.roleId],99000);
+});
+
+test('余额不足的同一笔转账可以在充值后执行',async()=>{
+  const s=S.initial();R.ensure(s);S.apply(s,'role.save',{name:'甲'});
+  const roleId=s.roles[0].id,executionId='retry-wallet',args={amountYuan:5,note:'同一笔'};
+  E.start(s,{id:executionId,roleId});
+  s.wallet.roleBalances[roleId]=0;
+  const A=require('../lib/engine/actions.cjs');
+  const ctx={getState:()=>s,mutate:fn=>({value:fn(s),state:s}),roleId,executionId,settings:R.values(s,'actions'),opSeq:{send_transfer:1}};
+  await assert.rejects(E.execute('send_transfer',args,ctx,A.execute),/余额不足/);
+  A.creditRole(s,roleId,1000,'received_payment');
+  await E.execute('send_transfer',args,ctx,A.execute);
+  assert.equal(s.wallet.transactions.length,1);
+  assert.equal(s.wallet.roleBalances[roleId],500);
+});

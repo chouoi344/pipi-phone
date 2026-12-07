@@ -652,3 +652,36 @@ test('每轮记忆数量服从默认 8 张和用户设置的 30 张',async()=>{
     assert.equal(new Set(JSON.stringify(f.requests.at(-1).messages).match(/样本卡_\d+_/g)).size,limit);
   }
 });
+
+test('只在回复前识别最新一轮，后台分批处理没转述的旧图',async()=>{
+  const messages=[];
+  for(let i=0;i<5;i++)messages.push(m('old-'+i,'user','OLD_IMAGE_'+i,{type:'image'}),m('reply-'+i,'assistant','旧回复'+i));
+  messages.push(m('new','user','NEW_IMAGE',{type:'image'}));
+  const f=fixture({messages});
+  f.state().settings.ai.models.push({id:'vision',sourceId:'source',kind:'chat',capabilities:['text','image']});
+  f.state().settings.ai.assign.caption='vision';
+  const order=[],jobs=[],call=f.api.call;
+  f.api.call=async(s,r)=>{
+    if(r.purpose==='caption'){
+      const image=r.messages[1].content.find(p=>p.type==='image_url').image_url.url;
+      order.push(image);
+      return {message:{content:'转述'+image}};
+    }
+    order.push(r.purpose);
+    return call(s,r);
+  };
+  const runBackground=(job,opts)=>jobs.push({job,opts});
+  await P.run({...f.opts,runBackground});
+  assert.deepEqual(order,['NEW_IMAGE','chat']);
+  assert.match(JSON.stringify(f.requests.at(-1).messages),/你看不到内容/);
+  assert.equal(jobs.length,1);
+  assert.equal(jobs[0].opts.key,'history-captions:r');
+  await jobs.shift().job({mutate:f.opts.mutate});
+  assert.equal(order.filter(x=>x.startsWith('OLD_IMAGE_')).length,3);
+  assert.equal(f.state().messages.filter(x=>x.id.startsWith('old-')&&x.meta?.caption).length,3);
+  await P.run({...f.opts,runBackground});
+  await jobs.shift().job({mutate:f.opts.mutate});
+  assert.equal(order.filter(x=>x==='NEW_IMAGE').length,1);
+  assert.equal(order.filter(x=>x.startsWith('OLD_IMAGE_')).length,5);
+  assert.equal(new Set(order.filter(x=>x.startsWith('OLD_IMAGE_'))).size,5);
+});

@@ -61,6 +61,7 @@ function releaseScryptSlot(){
   const next=scryptSemaphore.queue.shift();
   if(next){scryptSemaphore.count++;next();}
 }
+function isDiskFull(e){return e?.code==='ENOSPC'||(e?.errcode&255)===13;}
 function createApp(options={}){
   const sessionLifetime=30*86400000,sessionRenewAfter=86400000;
   const proxy=require('./lib/trusted-proxy.cjs').create(options.trustProxy??process.env.TRUST_PROXY??'');
@@ -238,7 +239,7 @@ function createApp(options={}){
         if(snapshotStamp.local!==cachedStamp.local||snapshotStamp.external!==cachedStamp.external)messageStore.invalidate();
         const snapshot=fresh(snapshotStamp)?{state:cachedState,fields:cachedFields,bytes:cachedMetaBytes}:readMetadataSnapshot();
         const messages=messageStore.messages();db.exec('COMMIT');cache(snapshot,snapshotStamp,messages);
-      }catch(error){db.exec('ROLLBACK');throw error;}
+      }catch(error){if(db.isTransaction)db.exec('ROLLBACK');throw error;}
     }
     const state=isolated(cachedState,includeMessages?cachedMessages:[]);note('read.total',start);return withMessageIds(state);
   };
@@ -373,7 +374,7 @@ function createApp(options={}){
       return result;
     }
     catch(e){
-      db.exec('ROLLBACK');
+      if(db.isTransaction)db.exec('ROLLBACK');
       throw e;
     }
   }
@@ -1086,6 +1087,10 @@ function createApp(options={}){
     require('./lib/log.cjs').withRequest(requestId,()=>route(req,res).catch(e=>{
       if(e?.retryAfter)res.setHeader('Retry-After',String(e.retryAfter));
       // Expected failures carry a status; anything else is a server bug that must leave a trace in the log.
+      if(isDiskFull(e)){
+        logger.error('服务器磁盘空间不足，写入失败');
+        return json(res,507,{error:'服务器硬盘已满，请清理服务器空间后重试',code:'STORAGE_FULL'});
+      }
       if(!e?.status)logger.error('Unexpected server error:',req.method,String(req.url||'').split('?')[0],e);
       if(['HOST','ORIGIN'].includes(e?.code)&&!String(req.url).startsWith('/api/')){
         res.writeHead(e.status,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
@@ -1168,7 +1173,12 @@ if(require.main===module){
       .finally(()=>{clearTimeout(deadline);process.exit(exitCode);});
   }
   process.on('uncaughtException',error=>{logger.error('Fatal server error:',error?.stack||String(error));shutdown(1);});
-  app=createApp();
+  try{app=createApp();}
+  catch(error){
+    const corrupt=[11,26].includes(error.errcode&255)||/file is not a database|malformed/i.test(error.message);
+    logger.error(corrupt?'资料库文件已损坏或不是有效的资料库（pipi.sqlite），请从备份恢复':'无法打开资料库，请检查数据目录权限与磁盘空间');
+    process.exit(1);
+  }
   app.listen().then(address=>logger.info(`Pipi Phone ${VERSION} listening on ${address.address}:${address.port}`)).catch(error=>{
     if(error?.code==='EADDRINUSE')logger.error(`Port ${error.port??''} is already in use by another program.`);
     else{logger.error('Unable to start Pipi Phone. Check port and data directory.');if(error)logger.error(String(error.message||error));}

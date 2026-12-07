@@ -36,7 +36,8 @@ test('both prompt entrances preserve exact bound persona, user identity and rela
   const initial=P.system(s,f.role).content;assert.equal(Providers.context(s,f.role)[0].content,initial);
   assert.ok(initial.startsWith('# 角色设定\n角色设定：'+s.rolePersonas[0].prompt));
   assert.match(initial,/用户身份：用户身份甲\n独立用户资料\n关系：约定关系/);
-  assert.doesNotMatch(initial,/PRIVATE_OTHER|<turn_context>|当前时间|线上关系|客服式|不发生也不约/);
+  assert.match(initial,/纯线上关系/);assert.match(initial,/严禁输出任何括号、星号或第三人称动作/);
+  assert.doesNotMatch(initial,/PRIVATE_OTHER|<turn_context>|当前时间|未填写|未设置/);
   f.add('user','初次消息');await P.run(f.options);
   s.wallet.roleBalances[f.roleId]=98765;s.engine.data.actions.roleMedia=[{id:'MEDIA_NEW',roleId:f.roleId,prompt:'新图片'}];
   f.add('assistant','先前回复');f.add('user','下一条消息');await P.run({...f.options,now:()=>AT+3600000});
@@ -154,4 +155,37 @@ test('real legacy HTTP completion sends the shared stable system, bound identity
     assert.match(block(body.messages),/OWN_MEDIA/);assert.equal(plain(body.messages.at(-1).content),'最新用户内容');assert.doesNotMatch(JSON.stringify(body),/cache_control|system_reminder/);
   }
   assert.equal(bodies.length,2);
+});
+
+test('time gap appears only after 30+ minutes, disabled payments/moments stay out of turn_context, and pure-online plus memory date cues hold',async()=>{
+  const ScheduleCore=require('../lib/engine/schedule-core.cjs'),Memory=require('../lib/engine/modules/memory.cjs');
+  const tz='Asia/Shanghai',t0=Date.parse('2026-12-07T01:00:00Z'); // 09:00 CST
+  assert.equal(P.formatTimeGap(t0,t0+29*60000,tz),'');
+  assert.match(P.formatTimeGap(t0,t0+45*60000,tz),/约 45 分钟.*今天 09:00/);
+  assert.match(P.formatTimeGap(t0,t0+14*3600000,tz),/约 14 小时.*今天 09:00/);
+  assert.match(P.formatTimeGap(t0,t0+25*3600000,tz),/约 1 天.*昨天 09:00/);
+
+  const f=fixture();f.state.settings.timezone=tz;
+  R.apply(f.state,'actions',{allowMoments:false,allowPayments:false});
+  f.state.moments.push({id:'m1',authorId:f.roleId,visibility:'all',content:'隐藏动态',comments:[],images:[]});
+  f.state.engine.data.actions.roleMedia=[{id:'med1',roleId:f.roleId,prompt:'自拍'}];
+  f.add('assistant','上午好',{createdAt:t0});
+  f.add('user','刚忙完',{createdAt:t0+5*3600000});
+  f.add('user','累死啦',{createdAt:t0+5*3600000+10000});
+  await P.run({...f.options,now:()=>t0+5*3600000+12000});
+  const ctx=block(f.requests[0].messages);
+  assert.match(ctx,/距离上次聊天已过去约 5 小时（上次在今天 09:00）。/);
+  assert.doesNotMatch(ctx,/隐藏动态|零钱余额|或朋友圈/);
+  assert.match(ctx,/头像或封面的图片媒体/);
+
+  assert.match(ScheduleCore.buildOnlineRules('正常线上聊天',false,'follow_persona'),/纯线上网恋\/好友关系/);
+
+  R.apply(f.state,'memory',{enabled:true});
+  let memReq;
+  await Memory.extractForRole({
+    getState:()=>f.state,mutate:fn=>fn(f.state),roleId:f.roleId,manual:true,now:()=>t0+5*3600000,
+    modelApi:{call:async(_s,req)=>{memReq=req.messages;return {message:{content:'{"memories":[],"profileUpdates":[]}'}};}}
+  });
+  assert.match(memReq[0].content,/换算成具体日期|玩笑\/反话\/玩梗/);
+  assert.match(memReq[1].content,/参考当前时间：2026-12-07 星期一 14:00/);
 });

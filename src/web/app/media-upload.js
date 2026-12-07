@@ -47,7 +47,7 @@
   }
   function imageThumbnail(source,size=320){return deps.mediaThumbnails&&/^\/api\/media\/[a-f0-9]{32,64}\.(?:png|jpe?g|webp)$/i.test(source)?source+'?thumb='+size:source;}
   function bindImageThumbnails(root){
-    for(const img of root.querySelectorAll('img[data-image-original]'))if(!img.dataset.thumbnailBound){img.dataset.thumbnailBound='true';img.addEventListener('error',()=>{img.src=img.dataset.imageOriginal;},{once:true});}
+    for(const img of root.querySelectorAll('img[data-image-original]'))if(!img.dataset.thumbnailBound){img.dataset.thumbnailBound='true';img.addEventListener('error',()=>{img.removeAttribute('srcset');img.src=img.dataset.imageOriginal;},{once:true});}
   }
   function thumbnailFormat(context,width,height){
     const pixels=context.getImageData(0,0,width,height).data;

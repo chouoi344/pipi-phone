@@ -191,6 +191,14 @@ html[data-skin="waterdrop"] #view .discover .section:first-child .cell,
 html[data-skin="waterdrop"] .view-stack-layer .discover .section:first-child .cell{min-height:66px}
 html[data-skin="waterdrop"] #view .me-topspace,
 html[data-skin="waterdrop"] .view-stack-layer .me-topspace{height:16px;background:transparent}
+/* 「我」页：顶部空白收小；头像不再顶出卡片上沿，卡片内上下留白对称 */
+html[data-skin="waterdrop"] body #view .me-content > .me-topspace{min-height:0;height:6px}
+html[data-skin="waterdrop"] body #view .me-content > .me-profile-block{margin-top:10px;padding:24px 0 6px}
+/* 「我」页头像卡：头像和分割线之间留出呼吸空间，状态按钮上下也松一点，不再挤 */
+html[data-skin="waterdrop"] body #view .me-content > .me-profile-block .me-status-row{margin:20px 20px 0;padding:12px 0 10px}
+html[data-skin="waterdrop"] body #view .me-content .me-profile-block .profile-card{align-items:center}
+html[data-skin="waterdrop"] body #view .me-content .me-profile-block .profile-qr,
+html[data-skin="waterdrop"] body #view .me-content .me-profile-block .profile-card > .chevron{margin-top:0}
 html[data-skin="waterdrop"] #view .me-profile-block,
 html[data-skin="waterdrop"] .view-stack-layer .me-profile-block{margin-bottom:11px;background:transparent}
 html[data-skin="waterdrop"] #view .me-content .profile-card,
@@ -354,3 +362,41 @@ html[data-skin="waterdrop"] .phone-shell.phone-desktop-preview{max-width:376px;h
 }
 
 html[data-skin="waterdrop"]{--wd-glass-card:var(--bg-surface-panel);--wd-glass-strong:rgba(255,255,255,.92);--wd-glass-pill:var(--bg-surface-panel);--wd-rim:1px solid var(--border-card);--wd-pill-shadow:var(--shadow-float);--wd-secondary:var(--ink-secondary);--wd-link:var(--ink-link);--wd-link-soft:var(--accent-soft);--wd-cta-bg:var(--accent);--wd-cta-shadow:var(--shadow-card);--wd-danger:var(--danger);--wd-danger-soft:var(--danger-soft)}
+
+/* iOS 主屏幕桌面版：水滴底层同步铺同款渐变，杜绝启动或回弹时露出纯色横带（容器 100vh 已在 global-ui.css 为两套皮肤共用设置） */
+@media (display-mode: standalone), (display-mode: fullscreen){
+html[data-skin="waterdrop"],
+html[data-skin="waterdrop"] body{background:var(--wd-canvas)}
+}
+
+/* 电脑网页端：水滴顶栏保留轻微呼吸边距（窄窗 8px / 宽屏圆角手机框 14px），底栏由胶囊自身 12px 留白贴合 */
+html[data-skin="waterdrop"] .phone-shell.phone-desktop-preview{--safe-top:8px!important;--safe-bottom:0px!important}
+@media (min-width:650px){
+html[data-skin="waterdrop"] .phone-shell.phone-desktop-preview{--safe-top:14px!important;--safe-bottom:0px!important}
+}
+
+/* 顶栏保留自然呼吸感；底栏胶囊按端适配：iOS/网页贴合小黑条（全面屏距底 24px、离小黑条约 11px；无横条/网页 12px），安卓 App 完整保留系统导航键高度绝不减扣 */
+html[data-skin="waterdrop"] body #view:not([data-route="chat"]) > .topbar:not(.moments-topbar),
+html[data-skin="waterdrop"] body .view-stack-layer:not([data-route="chat"]) > .topbar:not(.moments-topbar){min-height:48px;padding:4px 14px}
+html[data-skin="waterdrop"]:not([data-pipi-android="true"]) body #view > .bottom-tabs,
+html[data-skin="waterdrop"]:not([data-pipi-android="true"]) body .view-stack-layer > .bottom-tabs{bottom:max(12px,calc(var(--safe-bottom,0px) - 10px))}
+html[data-skin="waterdrop"][data-pipi-android="true"] body #view > .bottom-tabs,
+html[data-skin="waterdrop"][data-pipi-android="true"] body .view-stack-layer > .bottom-tabs{bottom:calc(12px + var(--safe-bottom,0px))}
+html[data-skin="waterdrop"]:not([data-pipi-android="true"]) body #view[data-route="chats"] > .content,
+html[data-skin="waterdrop"]:not([data-pipi-android="true"]) body #view[data-route="contacts"] > .content,
+html[data-skin="waterdrop"]:not([data-pipi-android="true"]) body #view[data-route="discover"] > .content,
+html[data-skin="waterdrop"]:not([data-pipi-android="true"]) body #view[data-route="me"] > .content,
+html[data-skin="waterdrop"]:not([data-pipi-android="true"]) body .view-stack-layer[data-route="chats"] > .content,
+html[data-skin="waterdrop"]:not([data-pipi-android="true"]) body .view-stack-layer[data-route="contacts"] > .content,
+html[data-skin="waterdrop"]:not([data-pipi-android="true"]) body .view-stack-layer[data-route="discover"] > .content,
+html[data-skin="waterdrop"]:not([data-pipi-android="true"]) body .view-stack-layer[data-route="me"] > .content{padding-bottom:max(94px,calc(74px + var(--safe-bottom,0px)))}
+html[data-skin="waterdrop"]:not([data-pipi-android="true"]) body #view > .contact-index-rail,
+html[data-skin="waterdrop"]:not([data-pipi-android="true"]) body .view-stack-layer > .contact-index-rail{padding:0 0 max(84px,calc(64px + var(--safe-bottom,0px)))}
+
+/* 「新的朋友」页：统一为水滴半透明毛玻璃卡片（与设置页一致），去掉行内实心白底和中间多余断层 */
+html[data-skin="waterdrop"] body #view[data-route="new-friends"] > .content.new-friends,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="new-friends"] > .content.new-friends{flex:0 1 auto;margin:0 14px 12px;border:1px solid rgba(255,255,255,.55);border-radius:22px;background:var(--ui-group);box-shadow:var(--wd-card-shadow);-webkit-backdrop-filter:var(--ui-card-filter);backdrop-filter:var(--ui-card-filter)}
+html[data-skin="waterdrop"] body #view[data-route="new-friends"] .new-friends .cell,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="new-friends"] .new-friends .cell{background:transparent}
+html[data-skin="waterdrop"] body #view[data-route="new-friends"] .new-friends .new-friend-create,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="new-friends"] .new-friends .new-friend-create{margin-top:0;color:var(--ui-link)}

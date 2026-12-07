@@ -188,9 +188,9 @@ html[data-skin="waterdrop"] body #overlay .page-editor .avatar-picker #pick-avat
 html[data-skin="waterdrop"] body #overlay .form-field,
 html[data-skin="waterdrop"] body #overlay .engine-field,
 html[data-skin="waterdrop"] body #overlay .edit-field{color:var(--pt-ink)}
-html[data-skin="waterdrop"] body #overlay .page-editor:not(.pt-settings-sheet):not(.contact-remark-editor):not(.skin-activation-sheet):not(.model-sheet) .form-field{margin:0 0 10px;padding:13px 15px;border-radius:18px;background:#fff;border:1px solid rgba(255,255,255,.96);box-shadow:0 2px 10px rgba(15,25,40,.035)}
-html[data-skin="waterdrop"] body #overlay .page-editor:not(.pt-settings-sheet) .switch-row,
-html[data-skin="waterdrop"] body #overlay .page-editor:not(.pt-settings-sheet) .form-field.check-row{display:flex;flex-direction:row;align-items:center;justify-content:space-between;margin:0 0 12px;padding:14px 16px;border-radius:18px;background:#fff;border:1px solid rgba(255,255,255,.96);box-shadow:0 2px 10px rgba(15,25,40,.04)}
+html[data-skin="waterdrop"] body #overlay .page-editor:not(.pt-settings-sheet):not(.contact-remark-editor):not(.skin-activation-sheet):not(.model-sheet):not([aria-label="添加新的朋友"]):not([aria-label="编辑角色资料"]) .form-field{margin:0 0 10px;padding:13px 15px;border-radius:18px;background:#fff;border:1px solid rgba(255,255,255,.96);box-shadow:0 2px 10px rgba(15,25,40,.035)}
+html[data-skin="waterdrop"] body #overlay .page-editor:not(.pt-settings-sheet):not([aria-label="添加新的朋友"]):not([aria-label="编辑角色资料"]) .switch-row,
+html[data-skin="waterdrop"] body #overlay .page-editor:not(.pt-settings-sheet):not([aria-label="添加新的朋友"]):not([aria-label="编辑角色资料"]) .form-field.check-row{display:flex;flex-direction:row;align-items:center;justify-content:space-between;margin:0 0 12px;padding:14px 16px;border-radius:18px;background:#fff;border:1px solid rgba(255,255,255,.96);box-shadow:0 2px 10px rgba(15,25,40,.04)}
 html[data-skin="waterdrop"] body #overlay .page-editor:not(.pt-settings-sheet) .switch-row>:not([hidden])~:not([hidden]){margin-top:0;margin-left:12px}
 html[data-skin="waterdrop"] body #overlay .page-editor:not(.pt-settings-sheet) .form-field.check-row>:not([hidden])~:not([hidden]){margin-top:0;margin-left:12px}
 html[data-skin="waterdrop"] body #overlay .form-field > span:first-child,
@@ -375,3 +375,109 @@ html[data-skin="waterdrop"] body #overlay .page-editor .modal-header > .modal-su
 html[data-skin="waterdrop"] body #overlay .alert-actions #alert-confirm {--danger:white;color:white;}
 
 html[data-skin="waterdrop"] body #overlay .sheet-actions .sheet-action[data-sheet] {min-height:56px;font-size:17px;background:rgba(250,248,255,.86);}
+
+/* 添加新的朋友 / 编辑角色资料：五行资料合成一整组白色列表，标题等宽，提示放在输入框下面 */
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="添加新的朋友"] .modal-form .modal-body > label.form-field:not(.check-row),
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="编辑角色资料"] .modal-form .modal-body > label.form-field:not(.check-row){position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;margin:0;padding:6px 16px;min-height:54px;border:0;border-radius:0;background:rgba(255,255,255,.94);box-shadow:none}
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="添加新的朋友"] .modal-form .modal-body > label.form-field:not(.check-row):nth-of-type(1),
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="编辑角色资料"] .modal-form .modal-body > label.form-field:not(.check-row):nth-of-type(1){border-radius:18px 18px 0 0;padding-top:8px}
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="添加新的朋友"] .modal-form .modal-body > label.form-field:not(.check-row):nth-of-type(5),
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="编辑角色资料"] .modal-form .modal-body > label.form-field:not(.check-row):nth-of-type(5){margin-bottom:10px;padding-bottom:8px;border-radius:0 0 18px 18px;box-shadow:0 2px 10px rgba(15,25,40,.035)}
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="添加新的朋友"] .modal-form .modal-body > label.form-field:not(.check-row):nth-of-type(-n+4)::after,
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="编辑角色资料"] .modal-form .modal-body > label.form-field:not(.check-row):nth-of-type(-n+4)::after{content:"";position:absolute;left:88px;right:16px;bottom:0;height:1px;background:rgba(45,52,62,.08);pointer-events:none}
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="添加新的朋友"] .modal-form .modal-body > label.form-field:not(.check-row) > .field-label,
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="编辑角色资料"] .modal-form .modal-body > label.form-field:not(.check-row) > .field-label{flex:0 0 72px;width:72px;margin:0;font-size:15px;font-weight:600;color:#2d343e;white-space:nowrap}
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="添加新的朋友"] .modal-form .modal-body > label.form-field:not(.check-row) > input,
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="编辑角色资料"] .modal-form .modal-body > label.form-field:not(.check-row) > input,
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="添加新的朋友"] .modal-form .modal-body > label.form-field:not(.check-row) > textarea,
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="编辑角色资料"] .modal-form .modal-body > label.form-field:not(.check-row) > textarea{flex:1 1 0;min-width:0;width:auto;min-height:42px;margin:0;padding:10px 0;border:0;border-radius:0;background:transparent;box-shadow:none;text-align:left;font-size:15px}
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="添加新的朋友"] .modal-form .modal-body > label.form-field:not(.check-row) > textarea,
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="编辑角色资料"] .modal-form .modal-body > label.form-field:not(.check-row) > textarea{flex-basis:0;min-height:64px;resize:none;line-height:1.5}
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="添加新的朋友"] .modal-form .modal-body > label.form-field:not(.check-row) > input:focus,
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="编辑角色资料"] .modal-form .modal-body > label.form-field:not(.check-row) > input:focus,
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="添加新的朋友"] .modal-form .modal-body > label.form-field:not(.check-row) > textarea:focus,
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="编辑角色资料"] .modal-form .modal-body > label.form-field:not(.check-row) > textarea:focus{border:0;background:transparent;box-shadow:none}
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="添加新的朋友"] .modal-form .modal-body > label.form-field:not(.check-row) > .field-help,
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="编辑角色资料"] .modal-form .modal-body > label.form-field:not(.check-row) > .field-help{flex:0 0 100%;margin:-6px 0 4px 72px;font-size:12px;line-height:1.4;color:#8a92a0;white-space:normal}
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="添加新的朋友"] .modal-form .modal-body > .rp-pat-preview,
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="编辑角色资料"] .modal-form .modal-body > .rp-pat-preview{margin:0 0 12px 4px}
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="添加新的朋友"] .modal-form .modal-body > label.form-field.form-field-textarea:not(.check-row),
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="编辑角色资料"] .modal-form .modal-body > label.form-field.form-field-textarea:not(.check-row){align-items:flex-start}
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="添加新的朋友"] .modal-form .modal-body > label.form-field.form-field-textarea:not(.check-row) > .field-label,
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="编辑角色资料"] .modal-form .modal-body > label.form-field.form-field-textarea:not(.check-row) > .field-label{padding-top:11px;line-height:1.5}
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="添加新的朋友"] .modal-form .modal-body > .role-cover-picker,
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="编辑角色资料"] .modal-form .modal-body > .role-cover-picker{margin:0 0 10px}
+
+/* 好友配置 · 基础资料：去掉卡片里再套的一层框；背景图改成和下面一样的一行（左文字、右缩略图） */
+html[data-skin="waterdrop"] body #view[data-route="role-config"] .pt-basics .lb-card-head{margin:0;padding:4px 0 0;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible}
+/* 头像下面重复的「名字 / 微信号未填写」去掉（下面的表格里已经有了）；「说话示例」也不显示 */
+html[data-skin="waterdrop"] body #view[data-route="role-config"] .pt-basics .pt-identity,
+html[data-skin="waterdrop"] body #view[data-route="role-config"] .sample-dialogs-box{display:none}
+html[data-skin="waterdrop"] body #view[data-route="role-config"] .pt-basics .lb-image-avatar{padding-bottom:12px}
+html[data-skin="waterdrop"] body #view[data-route="role-config"] .pt-basics .lb-image-cover,
+html[data-skin="waterdrop"] body #view[data-route="role-config"] .pt-basics .lb-image-cover.is-empty{box-sizing:border-box;width:100%;height:56px;min-height:56px;padding:0 16px;border-top:1px solid rgba(24,44,67,.08);border-bottom:1px solid rgba(24,44,67,.08);background:transparent}
+html[data-skin="waterdrop"] body #view[data-route="role-config"] .pt-basics .lb-image-cover .lb-image-action{flex:1 1 auto;min-height:56px;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;color:#1b1d1f;font-size:16px;font-weight:400;text-align:left}
+html[data-skin="waterdrop"] body #view[data-route="role-config"] .pt-basics .lb-image-cover .lb-image-picture{flex:0 0 auto;box-sizing:border-box;width:64px;height:40px;margin-left:12px;border-radius:8px;overflow:hidden;background:#edf0f3;box-shadow:0 1px 4px rgba(40,40,80,.1)}
+html[data-skin="waterdrop"] body #view[data-route="role-config"] .pt-basics .lb-image-cover .lb-image-picture img{width:100%;height:100%;object-fit:cover}
+/* 没设置背景图时：虚线小框 + 图片图标，一眼看出这里放图 */
+html[data-skin="waterdrop"] body #view[data-route="role-config"] .pt-basics .lb-image-cover.is-empty .lb-image-picture{border:1px dashed rgba(86,92,156,.32);background:rgba(86,92,156,.05) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23565c9c' stroke-opacity='.55' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='2.5'/%3E%3Ccircle cx='9' cy='10' r='1.6'/%3E%3Cpath d='m21 16-5-5-8 8'/%3E%3C/svg%3E") center/20px no-repeat;box-shadow:none}
+/* 右侧小箭头，整行都能点 */
+html[data-skin="waterdrop"] body #view[data-route="role-config"] .pt-basics .lb-image-cover::after{content:"";order:-1;flex:0 0 auto;width:7px;height:7px;margin:0 2px 0 10px;border-top:1.5px solid #b6bac4;border-right:1.5px solid #b6bac4;transform:rotate(45deg)}
+html[data-skin="waterdrop"] body #view[data-route="role-config"] .pt-basics .lb-image-cover .lb-image-action::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0}
+/* 头像：相机角标不再被圆框切掉，白描边 + 轻阴影 */
+html[data-skin="waterdrop"] body #view[data-route="role-config"] .pt-basics .lb-image-avatar .lb-image-picture{overflow:visible;box-sizing:border-box;width:76px;height:76px;border:3px solid #fff;box-shadow:0 4px 14px rgba(40,40,80,.12)}
+html[data-skin="waterdrop"] body #view[data-route="role-config"] .pt-basics .lb-image-avatar .lb-image-picture>img,
+html[data-skin="waterdrop"] body #view[data-route="role-config"] .pt-basics .lb-image-avatar .lb-image-picture>svg{width:100%;height:100%;border-radius:50%;object-fit:cover}
+html[data-skin="waterdrop"] body #view[data-route="role-config"] .pt-basics .lb-image-avatar .lb-avatar-camera{right:-3px;bottom:-3px;box-sizing:border-box;width:26px;height:26px;border:2px solid #fff;box-shadow:0 2px 6px rgba(40,40,80,.2)}
+html[data-skin="waterdrop"] body #view[data-route="role-config"] .pt-basics .lb-image-avatar .lb-avatar-camera svg{width:13px;height:13px}
+html[data-skin="waterdrop"] body #view[data-route="role-config"] .pt-basics .lb-image-avatar .lb-image-action{min-height:32px;margin-top:6px;font-size:13px;color:#565c9c}
+
+/* 设置页底部保存：不要整条白底栏，只留一个悬浮的胶囊按钮（和底部导航栏一样浮在内容上） */
+html[data-skin="waterdrop"] body .view-stack-layer.pt-settings-view.pt-basic-view{padding-bottom:0}
+html[data-skin="waterdrop"] body .pt-settings-view > .pt-settings-save{position:absolute;left:0;right:0;bottom:0;padding:0 26px calc(12px + var(--safe-bottom,0px));border:0;background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:none}
+html[data-skin="waterdrop"] body .pt-settings-view > .pt-settings-save .life-save{pointer-events:auto;height:52px;border:1px solid rgba(255,255,255,.28);border-radius:26px;font-size:16px;letter-spacing:.5px;box-shadow:0 10px 24px rgba(86,92,156,.32),0 2px 6px rgba(40,40,80,.1),inset 0 1px 0 rgba(255,255,255,.22)}
+/* 内容底部留出按钮的位置，最后一张卡片能滑到按钮上方 */
+html[data-skin="waterdrop"] body #view.pt-settings-view.pt-basic-view > .life-content,
+html[data-skin="waterdrop"] body .view-stack-layer.pt-settings-view.pt-basic-view > .life-content{padding-bottom:calc(84px + var(--safe-bottom,0px))!important}
+
+/* 小手机页：「对话设置」「上下文管理」两组和顶部「模型/时区」卡片同一种毛玻璃、同样宽度，组内各行不再各自成卡 */
+html[data-skin="waterdrop"] body #view .pt-config-content .model-preferences > .model-preference-group{margin:0 14px 12px;border:1px solid rgba(255,255,255,.93);border-radius:22px;background:var(--wd-card-fill);box-shadow:var(--wd-card-shadow);-webkit-backdrop-filter:var(--ui-card-filter);backdrop-filter:var(--ui-card-filter)}
+html[data-skin="waterdrop"] body #view .pt-config-content .model-preferences > .settings-group-title{padding-left:30px}
+html[data-skin="waterdrop"] body #view .pt-config-content .model-preference-group .model-preference-row,
+html[data-skin="waterdrop"] body #view .pt-config-content .model-preference-group .caption-preferences-form{border:0;border-radius:0;background:linear-gradient(rgba(0,0,0,.04),rgba(0,0,0,.04)) 16px 100%/calc(100% - 16px) 1px no-repeat;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-skin="waterdrop"] body #view .pt-config-content .model-preference-group > .model-preference-row:last-child,
+html[data-skin="waterdrop"] body #view .pt-config-content .model-preference-group .model-context-details > .model-preference-row:last-child{background:transparent}
+html[data-skin="waterdrop"] body #view .pt-config-content .model-preference-group .model-context-details > summary{border-top:0}
+html[data-skin="waterdrop"] body #view .pt-config-content .model-preference-group .model-context-details[open] > summary{background:linear-gradient(rgba(0,0,0,.04),rgba(0,0,0,.04)) 16px 100%/calc(100% - 16px) 1px no-repeat}
+
+/* 好友配置各分页（日程、主动信息、记忆、表情包、照片、衣柜、朋友圈）和顶部分类按钮框：和「基础配置」同一种毛玻璃、同样宽度，不再是实心白 */
+html[data-skin="waterdrop"] body #view .pt-basic-root .pt-category-group,
+html[data-skin="waterdrop"] body #view .pt-basic-root .life-card,
+html[data-skin="waterdrop"] body #view .pt-basic-root .life-memory-toolbar,
+html[data-skin="waterdrop"] body #view .pt-basic-root .life-memory-browse,
+html[data-skin="waterdrop"] body #view .pt-basic-root .life-stickers{margin:0 14px 12px;border:1px solid rgba(255,255,255,.93);border-radius:22px;background:var(--wd-card-fill);box-shadow:var(--wd-card-shadow);-webkit-backdrop-filter:var(--ui-card-filter);backdrop-filter:var(--ui-card-filter)}
+/* 表情包外层没有左右留白，单独多收 12px，和其他分页一样宽 */
+html[data-skin="waterdrop"] body #view .pt-basic-root .life-library-panel.life-stickers{margin:0 26px 12px}
+
+/* 关于屁屁机页：「网页程序更新」和安卓端注入的「安卓 App 更新」不再在毛玻璃卡片里再套一层白卡 */
+html[data-skin="waterdrop"] body #view[data-route="about"] .about-updates > details.section,
+html[data-skin="waterdrop"] body #view[data-route="about"] .about-updates > section.section,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="about"] .about-updates > details.section,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="about"] .about-updates > section.section{margin:0;border:0;border-radius:0;background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="about"] .about-updates .cell{background:transparent}
+html[data-skin="waterdrop"] body #view[data-route="about"] .about-updates > details.section[open],
+html[data-skin="waterdrop"] body #view[data-route="about"] .about-updates > section.section,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="about"] .about-updates > details.section[open],
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="about"] .about-updates > section.section{background:linear-gradient(rgba(0,0,0,.04),rgba(0,0,0,.04)) 16px 100%/calc(100% - 16px) 1px no-repeat}
+html[data-skin="waterdrop"] body #view[data-route="about"] .about-updates [data-action="connection-diagnostics"] .cell-body,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="about"] .about-updates [data-action="connection-diagnostics"] .cell-body{font-size:15px;line-height:1.47;font-weight:500;color:var(--wd-ink)}
+
+/* 朋友详细资料页：「发消息」与「音视频通话」并排时清除竖排残留的 margin-top，保证两按钮等宽等高对齐 */
+html[data-skin="waterdrop"] body #view[data-route="role"] .page-content .section.role-actions,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="role"] .page-content .section.role-actions{display:flex;flex-direction:row;align-items:stretch;overflow:visible;margin:0 14px 12px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-skin="waterdrop"] body #view[data-route="role"] .page-content .section.role-actions > button.cell,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="role"] .page-content .section.role-actions > button.cell{box-sizing:border-box;flex:1 1 0;width:auto;min-width:0;min-height:52px;height:auto;margin-top:0;padding:12px 14px;border:1px solid rgba(255,255,255,.72);border-radius:999px;background:var(--ui-group);color:var(--ui-link);box-shadow:var(--wd-card-shadow);-webkit-backdrop-filter:var(--ui-card-filter);backdrop-filter:var(--ui-card-filter)}
+html[data-skin="waterdrop"] body #view[data-route="role"] .page-content .section.role-actions > button.cell::after,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="role"] .page-content .section.role-actions > button.cell::after{display:none}
+html[data-skin="waterdrop"] body #view[data-route="role"] .page-content .section.role-actions > button.cell:first-child,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="role"] .page-content .section.role-actions > button.cell:first-child{margin-right:10px;border-color:transparent;background:var(--ui-primary);color:#fff;box-shadow:0 6px 18px rgba(86,92,156,.22);-webkit-backdrop-filter:none;backdrop-filter:none}

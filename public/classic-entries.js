@@ -52,7 +52,7 @@
   }
 
   const titles = {
-    'coming-report':'投诉', 'coming-contact-card':'个人名片', 'coming-call':'音视频通话',
+    'coming-contact-card':'个人名片', 'coming-call':'音视频通话',
     'coming-video':'视频通话', 'coming-group':'群聊', 'coming-camera':'拍摄',
     'coming-location':'位置', 'coming-file':'文件', 'coming-cards':'卡券',
     'coming-music':'音乐', 'coming-gift':'礼物', 'coming-scan':'扫一扫',
@@ -70,18 +70,14 @@
         return true;
       }
       let content;
-      if (action === 'coming-report') {
-        content = (friend ? identity(friend) : '') + '<p class="classic-entry-note">投诉受理服务尚未接入。' + (friend ? '你可以在朋友权限里设置仅聊天或加入黑名单。' : '') + '</p>' + (friend ? '<button type="button" class="classic-entry-primary" data-entry-permissions>朋友权限</button>' : '');
-      } else if (action === 'coming-call' || action === 'coming-video') {
+      if (action === 'coming-call' || action === 'coming-video') {
         content = (friend ? identity(friend) : '') + '<p class="classic-entry-note">当前尚未接入音视频通话服务。</p>';
       } else if (action === 'coming-camera') {
         content = '<p class="classic-entry-note">拍摄暂未开放。你可以使用聊天更多里的“照片”选择已有图片。</p>';
       } else {
         content = '<p class="classic-entry-note">' + esc(title) + '暂未开放。</p>';
       }
-      const root = sheet(title, content);
-      const permissions = root.querySelector('[data-entry-permissions]');
-      if (permissions) permissions.onclick = () => { P().closeModal(); P().showView('contact-permissions', friend.id); };
+      sheet(title, content);
       return true;
     }
   };

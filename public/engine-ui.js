@@ -314,7 +314,7 @@
     const imgOn=avail.allowImages!==false&&r.imageMode!=='off';
     const mpDisabled=!imgOn||avail.selfieEnabled===false||avail.autoMomentsPhoto===false;
     const mpOn=!mpDisabled&&r.momentsPhotoMode!=='off';
-    const permBlock=`<p class="section-title">生图权限</p><section class="section"><label class="cell plain-cell ref-toggle-row"><span class="cell-body cell-title">允许 TA 生成图片</span><input type="checkbox" class="switch" id="ref-image-mode" ${imgOn?'checked':''} ${avail.allowImages===false?'disabled':''}></label><label class="cell plain-cell ref-toggle-row"><span class="cell-body cell-title">发朋友圈时自动配图</span><input type="checkbox" class="switch" id="ref-moments-photo-mode" ${mpOn?'checked':''} ${mpDisabled?'disabled':''}></label></section><p class="section-title">固定外貌特征（辅助锁脸，选填）</p><section class="section"><div class="form-field ref-appearance-box"><textarea id="ref-appearance-prompt" rows="3" maxlength="4000" placeholder="例如：黑短发微卷、冷白皮、单眼皮；配合三视图让自拍与朋友圈更稳锁脸">${esc(r.appearancePrompt||'')}</textarea><button type="button" class="secondary-btn" id="ref-appearance-save">保存外貌特征</button></div></section>`;
+    const permBlock=`<p class="section-title">生图权限</p><section class="section"><label class="cell plain-cell ref-toggle-row"><span class="cell-body cell-title">允许 TA 生成图片</span><input type="checkbox" class="switch" id="ref-image-mode" ${imgOn?'checked':''} ${avail.allowImages===false?'disabled':''}></label><label class="cell plain-cell ref-toggle-row"><span class="cell-body cell-title">发朋友圈时自动配图</span><input type="checkbox" class="switch" id="ref-moments-photo-mode" ${mpOn?'checked':''} ${mpDisabled?'disabled':''}></label></section>`;
     const content=permBlock+faceBlock+bodyBlock+fileInput;
     const intro=note('可单独关闭该联系人的生图或朋友圈配图权限。上传清晰的三视图后，TA 发自拍与朋友圈人像照都会自动锁定同一张脸；全身图只在拍全身或今日穿搭时启用。');
     return page(`${r.remark||r.name} · 人物参考图与生图`,intro+content);
@@ -763,11 +763,6 @@
     if(mpToggle)mpToggle.onchange=()=>task(async()=>{
       await P().act('role.save',{id:roleId,momentsPhotoMode:mpToggle.checked?'on':'off'});
       P().refresh();P().toast(mpToggle.checked?'已开启朋友圈配图':'已关闭朋友圈配图（仅发纯文字）');
-    });
-    const appSave=root.querySelector('#ref-appearance-save'),appInput=root.querySelector('#ref-appearance-prompt');
-    if(appSave&&appInput)appSave.onclick=()=>task(async()=>{
-      await P().act('role.save',{id:roleId,appearancePrompt:appInput.value.trim()});
-      P().refresh();P().toast('固定外貌特征已保存');
     });
   }
 

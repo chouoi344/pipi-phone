@@ -255,3 +255,33 @@ html[data-skin="waterdrop"][data-glass] #view[data-route="chat"] .chat-messages 
   background:linear-gradient(125deg,rgba(249,229,237,.86),rgba(231,200,212,.76))!important;
 }
 html[data-skin="waterdrop"] #view[data-route="chat"] .chat-messages .payment-card::before {display:none;}
+
+/* 表情面板：分类按钮收进一条玻璃胶囊；删除/发送做成浮在表情上的玻璃小块，下面垫一块毛玻璃底 */
+html[data-skin="waterdrop"] #view[data-route="chat"] .emoji-toolbar,
+html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .emoji-toolbar{display:flex;align-items:center;width:max-content;max-width:calc(100% - 28px);min-height:0;height:auto;margin:8px 14px 0;padding:4px;border:1px solid rgba(255,255,255,.9);border-radius:20px;background:rgba(255,255,255,.35);-webkit-backdrop-filter:blur(12px) saturate(160%);backdrop-filter:blur(12px) saturate(160%);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -12px 18px -14px rgba(255,255,255,.7),0 6px 20px rgba(40,40,80,.07)}
+html[data-skin="waterdrop"] #view[data-route="chat"] .emoji-toolbar button,
+html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .emoji-toolbar button{width:46px;min-width:46px;height:32px;min-height:32px;margin:0;padding:0;border:0;border-radius:16px;background:transparent;color:#5d6370;box-shadow:none}
+html[data-skin="waterdrop"] #view[data-route="chat"] .emoji-toolbar button svg,
+html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .emoji-toolbar button svg{width:20px;height:20px}
+html[data-skin="waterdrop"] #view[data-route="chat"] .emoji-toolbar button.active,
+html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .emoji-toolbar button.active{background:rgba(255,255,255,.88);color:var(--green);box-shadow:0 2px 6px rgba(40,40,80,.08)}
+html[data-skin="waterdrop"] #view[data-route="chat"] .emoji-floating,
+html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .emoji-floating{right:16px;z-index:2}
+html[data-skin="waterdrop"] #view[data-route="chat"] .emoji-floating button,
+html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .emoji-floating button{height:40px;min-height:40px;min-width:54px;width:auto;padding:0 14px;border:1px solid rgba(255,255,255,.9);border-radius:20px;background:rgba(255,255,255,.62);-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);color:#5d6370;font-size:15px;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 6px 20px rgba(40,40,80,.07)}
+html[data-skin="waterdrop"] #view[data-route="chat"] .emoji-floating button svg,
+html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .emoji-floating button svg{width:22px;height:22px}
+html[data-skin="waterdrop"] #view[data-route="chat"] .emoji-floating [data-action="emoji-send"]:not(:disabled),
+html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .emoji-floating [data-action="emoji-send"]:not(:disabled){border-color:transparent;background:var(--green);color:#fff;font-weight:600;box-shadow:0 4px 12px rgba(86,92,156,.24)}
+html[data-skin="waterdrop"] #view[data-route="chat"] .emoji-floating [data-action="emoji-send"]:disabled,
+html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .emoji-floating [data-action="emoji-send"]:disabled{opacity:1;color:#a3a8b2}
+html[data-skin="waterdrop"] body #view[data-route="chat"] .emoji-action-backdrop,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .emoji-action-backdrop{border:1px solid rgba(255,255,255,.8);border-right:0;border-bottom:0;border-radius:22px 0 0 0;background:rgba(255,255,255,.42);-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6)}html[data-skin="waterdrop"] body #view[data-route="chat"] .emoji-board,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .emoji-board{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;margin-top:6px}
+html[data-skin="waterdrop"] body #view[data-route="chat"] .emoji-action-backdrop,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .emoji-action-backdrop{width:162px;right:0}html[data-skin="waterdrop"] #view[data-route="chat"] .emoji-floating>:not([hidden])~:not([hidden]),
+html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .emoji-floating>:not([hidden])~:not([hidden]){margin-left:8px}
+html[data-skin="waterdrop"] #view[data-route="chat"] .emoji-floating button:disabled,
+html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .emoji-floating button:disabled{background:rgba(255,255,255,.62)}
+html[data-skin="waterdrop"] #view[data-route="chat"] .emoji-toolbar>:not([hidden])~:not([hidden]),
+html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .emoji-toolbar>:not([hidden])~:not([hidden]){margin-left:4px}

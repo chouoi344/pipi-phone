@@ -60,7 +60,7 @@ async function scenario(browser,out,skin,width,height){
   await page.evaluate(value=>PipiSkins.select(value),skin);
   const roles=await page.evaluate(()=>Pipi.getState().roles.map(({id,momentsPhotoMode})=>({id,momentsPhotoMode})));
   for(const [index,role]of roles.entries()){
-   const preferred=role.momentsPhotoMode!=='off',appearance=`固定外貌 ${tag} ${role.momentsPhotoMode}：黑短发，右耳银耳钉`;
+   const preferred=role.momentsPhotoMode!=='off';
    await open(role.id);
    assert.equal(await page.evaluate(()=>!!document.querySelector('[data-life-panel=basic] [data-role-image-toggle]')),true,'基础配置保留允许生图开关');
    await assertPermissions(true,preferred);
@@ -76,15 +76,14 @@ async function scenario(browser,out,skin,width,height){
    await tap('[data-life-panel=photo] [data-role-image-toggle]');await assertPermissions(false,!preferred);
    if(index===0)await page.screenshot({path:path.join(out,tag+'-parent-off.png')});
    await tap('[data-life-panel=photo] [data-role-image-toggle]');await assertPermissions(true,!preferred);
-   const appearanceSelector='[data-life-panel=photo] [data-life-field=appearancePrompt]';
-   await tap(appearanceSelector);await page.keyboard.down('Control');await page.keyboard.press('KeyA');await page.keyboard.up('Control');await page.keyboard.press('Backspace');await page.type(appearanceSelector,appearance);
-   const saved=await save();assert.equal(saved.view.role.appearancePrompt,appearance);assert.equal(saved.view.role.momentsPhotoMode,preferred?'off':'on');
+   assert.equal(await page.evaluate(()=>!!document.querySelector('[data-life-field=appearancePrompt]')),false,'固定外貌特征输入框已移除');
+   const saved=await save();assert.equal(saved.view.role.momentsPhotoMode,preferred?'off':'on');
    await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.Pipi?.getState());await open(role.id);await assertPermissions(true,!preferred);
-   await category('photo');assert.equal(await page.$eval(appearanceSelector,el=>el.value),appearance);
+   await category('photo');
    if(index===0)await page.screenshot({path:path.join(out,tag+'-photo-saved.png')});
    await category('moments');await assertPermissions(true,!preferred);
    if(index===0)await page.screenshot({path:path.join(out,tag+'-moments-saved.png')});
-   results.push({skin,width,height,preference:role.momentsPhotoMode,preservedOnParentToggle:true,savedPreference:preferred?'off':'on',appearanceSaved:true});
+   results.push({skin,width,height,preference:role.momentsPhotoMode,preservedOnParentToggle:true,savedPreference:preferred?'off':'on'});
    console.log('PASS',tag,'child='+role.momentsPhotoMode,'entry sync, parent cycle, save and reload');
   }
   assert.deepEqual(errors,[],'browser page errors');

@@ -122,3 +122,12 @@ test('a requested group photo uses this turn\'s user image and rejects its remov
   f.mutate(s=>{s.messages=s.messages.filter(m=>m.id!==original.id);});await assert.rejects(perform({...f,...extra}),{code:'MEDIA_EXPIRED'});
 });
 function modesForTest(){return Tools.definition.function.parameters.properties.mode.enum;}
+
+test('本人入镜统一带脸、身材和穿搭，自拍和全身照参考图顺序相同',()=>{
+  const core=require('../lib/engine/photo-core.cjs'),role={name:'角色',faceReferences:['face'],bodyReferences:['body']};
+  for(const kind of ['selfie','outfit']){
+    const [shot]=core.buildShotPrompts({role,kind,rawPrompt:'窗边照片',userText:'照片',count:1,stitchSchedule:true,outfitImage:'outfit',userImage:'user'});
+    assert.deepEqual(shot.references,['face','body','outfit','user']);
+    assert.equal(shot.referenceRoles.length,4);
+  }
+});

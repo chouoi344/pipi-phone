@@ -4,7 +4,7 @@ const {createApp}=require('../server.cjs');
 const source=fs.readFileSync(path.join(__dirname,'../server.cjs'),'utf8'),entry=source.slice(source.indexOf('if(require.main===module){'));
 const turn=()=>new Promise(resolve=>setImmediate(resolve));
 function cli({close=async()=>{},listen=async()=>({address:'127.0.0.1',port:0}),constructionError}={}){
-  const handlers={},logs=[],exits=[],timers=[],module={},proc={exitCode:0,on(name,fn){handlers[name]=fn;},exit(code){exits.push(code);}};let closes=0,thrown;
+  const handlers={},logs=[],exits=[],timers=[],module={},proc={exitCode:0,on(name,fn){handlers[name]=fn;},exit(code){exits.push(code);if(constructionError)throw Object.assign(Error('synthetic process exit'),{exitCode:code});}};let closes=0,thrown;
   try{vm.runInNewContext(entry,{require:{main:module},module,process:proc,logger:{error:(...values)=>logs.push(values.join(' ')),info(){}},VERSION:'synthetic',setTimeout(fn,ms){const timer={fn,ms,cleared:false,unref(){}};timers.push(timer);return timer;},clearTimeout(timer){timer.cleared=true;},createApp(){if(constructionError)throw constructionError;return {listen,close(){closes++;return close();}};}});}catch(error){thrown=error;}
   return {handlers,logs,exits,timers,proc,thrown,get closes(){return closes;}};
 }
@@ -17,7 +17,8 @@ test('manual shutdown stays normal while cleanup failures are reported as failur
 });
 test('a hung shutdown has a bounded fatal exit and constructor failures have no TDZ',async()=>{
   const hung=cli({close:()=>new Promise(()=>{})});hung.handlers.uncaughtException(Error('fatal'));await turn();assert.equal(hung.timers[0].ms,10000);hung.timers[0].fn();assert.deepEqual(hung.exits,[1]);
-  const failed=cli({constructionError:Error('synthetic constructor')});assert.match(failed.thrown.message,/synthetic constructor/);failed.handlers.uncaughtException(failed.thrown);await turn();assert.deepEqual(failed.exits,[1]);assert.equal(failed.closes,0);
+  const failed=cli({constructionError:Error('synthetic constructor')});assert.equal(failed.thrown.exitCode,1);assert.deepEqual(failed.logs,['无法打开资料库，请检查数据目录权限与磁盘空间']);assert.deepEqual(failed.exits,[1]);assert.equal(failed.closes,0);
+  const corrupt=cli({constructionError:Object.assign(Error('file is not a database'),{errcode:26})});assert.equal(corrupt.thrown.exitCode,1);assert.deepEqual(corrupt.logs,['资料库文件已损坏或不是有效的资料库（pipi.sqlite），请从备份恢复']);assert.deepEqual(corrupt.exits,[1]);assert.equal(corrupt.closes,0);
 });
 test('background rejections retain logging and occupied ports retain their concise message',async()=>{
   const rejected=cli();rejected.handlers.unhandledRejection(Error('synthetic background'));await turn();assert.equal(rejected.closes,0);assert.deepEqual(rejected.exits,[]);assert.match(rejected.logs[0],/Unhandled background error:.*synthetic background/s);

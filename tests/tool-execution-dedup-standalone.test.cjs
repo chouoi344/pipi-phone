@@ -145,3 +145,31 @@ test('余额不足的同一笔转账可以在充值后执行',async()=>{
   assert.equal(s.wallet.transactions.length,1);
   assert.equal(s.wallet.roleBalances[roleId],500);
 });
+
+test('朋友圈改字重试不会重复发布，新消息仍然能发布',async t=>{
+  const post=(id,text)=>({id,type:'function',function:{name:'life_action',arguments:JSON.stringify({operation:'post_moment',text})}});
+  const f=await fixture(t,(_,round,res)=>{
+    if(round===1)return tools(post('post-first','晒晒今天的好天气'));
+    if(round===2){res.writeHead(400);res.end('{}');return;}
+    if(round===3||round===5)return tools(post('post-next','晒晒今天的好天气呀'));
+    return answer();
+  });
+  const id=await f.send();
+  assert.equal((await f.finish(id,'failed')).moments.length,1);
+  await f.request('/api/chat/retry',{messageId:id});
+  assert.equal((await f.finish(id)).moments.length,1);
+  assert.equal((await f.finish(await f.send())).moments.length,2);
+});
+
+test('拍一拍、语音和表情的动作收据按同一轮的调用次序复用',async()=>{
+  const s=S.initial();R.ensure(s);S.apply(s,'role.save',{name:'甲'});
+  const roleId=s.roles[0].id,executionId='retry-action';
+  E.start(s,{id:executionId,roleId});
+  const ctx={getState:()=>s,mutate:fn=>({value:fn(s),state:s}),roleId,executionId};
+  for(const name of ['pat_user','send_voice','send_sticker']){
+    const perform=async(_name,args)=>args;
+    await E.execute(name,{text:'原来这一句'},{...ctx,opSeq:{[name]:1}},perform);
+    assert.deepEqual(await E.execute(name,{text:'新的一句'},{...ctx,opSeq:{[name]:1}},perform),{text:'原来这一句'});
+    assert.equal(E.data(s).actions.filter(a=>a.name===name).length,1);
+  }
+});

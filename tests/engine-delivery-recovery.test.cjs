@@ -290,3 +290,23 @@ test('v2.1 recall_memory聚合调用回退纯文本时不把私密查询结果�
  };
  f.send('常用称呼是什么');await until(()=>!f.runtime.isBusy(f.roleId));assert.equal(calls,2);assert.equal(f.state().messages.at(-1).content,'老友，我在。');
 });
+
+test('先前目标已处理，新消息有自己的执行记录',async t=>{
+  const f=fixture({capabilities:['text','tool_use']});t.after(()=>f.runtime.close());
+  let release,entered=false,calls=0;
+  f.api.call=async(s,req)=>{
+    await req.prepareMessages(f.config,req.messages);
+    if(++calls===1)await new Promise(resolve=>{release=resolve;entered=true;});
+    return {message:{content:'新消息回复。'},model:f.config,modelId:'isolated'};
+  };
+  const old=f.send('已经处理的消息');
+  await until(()=>entered);
+  const previous=Object.values(E.data(f.state()).runs)[0];
+  f.mutate(s=>{S.find(s.messages,old.id).status='sent';});
+  const fresh=f.send('一条新消息');
+  release();
+  await until(()=>!f.runtime.isBusy(f.roleId));
+  const runs=E.data(f.state()).runs;
+  assert.equal(runs[previous.id].targetId,old.id);
+  assert.equal(runs['chat:'+f.roleId+':'+fresh.id].status,'completed');
+});

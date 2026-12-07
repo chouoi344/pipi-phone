@@ -267,7 +267,6 @@
   function photoCard(ui,d){
     const album=ui.album,months=album?.months||[];
     const imgPerm=imagePermissionsView(ui,d);
-    const appearance=value(ui,'basic','appearancePrompt',d.role.appearancePrompt||'');
     const stacks=album?.total?`<div class="life-album-stacks">${album.items.map(({date,count,covers})=>`
       <button type="button" class="life-album-day" data-life-action="albumDay" data-day="${date}" data-count="${count}" aria-haspopup="dialog">
         <span class="life-album-deck">${covers.filter(safeImage).map(image=>`<img src="${esc(thumbnail(image))}" data-image-original="${esc(image)}" alt="" loading="lazy" decoding="async">`).join('')}</span>
@@ -281,9 +280,6 @@
       </section>
       <section class="life-card life-photo-references" id="life-photo-references">
         <h3>人物参考图与锁脸</h3>${window.PipiEngine.renderRoleReferences(d.role.id,true)}
-        <div class="life-appearance-field" data-life-scope="basic">
-          <label class="life-field"><span>固定外貌特征（辅助锁脸，选填）</span><textarea data-life-field="appearancePrompt" rows="2" maxlength="4000" placeholder="例如：黑短发微卷、冷白皮、单眼皮、右耳银耳钉；配合三视图让自拍与朋友圈更稳锁脸">${esc(appearance)}</textarea></label>
-        </div>
       </section>
       <section class="life-card life-album">
         <div class="life-photo-heading"><h3>相册${album?` <small>${album.total} 张</small>`:''}</h3>

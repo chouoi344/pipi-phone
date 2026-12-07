@@ -139,9 +139,14 @@
     };
     const updateName=()=>{const label=root.querySelector('[data-voice-name]'),name=voiceName(ui,value(ui,role,'voiceId'));label.textContent=name;label.classList.toggle('is-empty',name==='选择音色');};
     const trigger=root.querySelector('[data-basic-voice]');
+    // Fetch the voice list as soon as the page opens, so tapping 音色 shows
+    // the finished list at once instead of a loading line that then jumps.
+    const voicesReady=()=>ui.voices&&ui.voiceModel===P().getState().settings.ai.assign.tts;
+    if(!trigger.disabled&&!voicesReady())loadVoices(ui).then(()=>{if(root.isConnected)updateName();});
     root.querySelector('[data-basic-voice-toggle]').onchange=({target})=>{
       ui.draft['basic.voiceMode']=target.checked ? 'on' : 'off';
       trigger.disabled=!target.checked;
+      if(target.checked&&!voicesReady())loadVoices(ui);
     };
     const menu=root.querySelector('.lb-voice-menu');
     if(!supportsPopoverMenu(menu)){
@@ -155,15 +160,17 @@
       trigger.setAttribute('aria-haspopup','dialog');
       trigger.onclick=()=>{
         const selected=value(ui,role,'voiceId');
-        return window.PipiModels.singleChoiceSheet('选择音色',async()=>{
-          await loadVoices(ui);
+        const build=()=>{
           const choices=(ui.voices||[]).map(v=>({value:v.voice_id,label:v.name}));
           const missing=selected&&ui.voicesComplete&&!choices.some(v=>v.value===selected);
           return {choices,note:missing?'已选音色不在当前模型列表，请重新选择':choices.length?'':ui.voiceError||'音色库暂无音色'};
-        },selected,voiceId=>{
-          ui.draft['basic.voiceId']=voiceId;
-          updateName();
-        },{name:'friend-voice',note:'正在读取音色…',selectImmediately:true});
+        };
+        const pick=voiceId=>{ui.draft['basic.voiceId']=voiceId;updateName();};
+        if(voicesReady()){const ready=build();return window.PipiModels.singleChoiceSheet('选择音色',ready.choices,selected,pick,{name:'friend-voice',note:ready.note,selectImmediately:true});}
+        return window.PipiModels.singleChoiceSheet('选择音色',async()=>{
+          await loadVoices(ui);
+          return build();
+        },selected,pick,{name:'friend-voice',note:'正在读取音色…',selectImmediately:true});
       };
       return;
     }
@@ -185,10 +192,12 @@
     }
     async function present(){
       if(trigger.disabled){safeHide();return;}
-      menu.innerHTML='<p role="status">正在读取音色…</p>';
-      positionMenu();
-      await loadVoices(ui);
-      if(!isPopoverOpen(menu))return;
+      if(!voicesReady()){
+        menu.innerHTML='<p role="status" class="lb-voice-loading">正在读取音色…</p>';
+        positionMenu();
+        await loadVoices(ui);
+        if(!isPopoverOpen(menu))return;
+      }
       const selected=value(ui,role,'voiceId');
       const voiceExists=ui.voices?.some(v=>v.voice_id===selected);
       const warning=selected&&ui.voicesComplete&&!voiceExists?'<p role="status">已选音色不在当前模型列表，请重新选择</p>':'';

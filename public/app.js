@@ -197,10 +197,24 @@
   const transactionById = id => window.PipiStateSync.index(state).transactionsById.get(id);
   const roleName = r => r?.remark || r?.name || '联系人';
   function avatarKey(src){if(typeof src!=='string'||!src)return '';let key=avatarKeys.get(src);if(key===undefined){if(!safeImage(src))return '';key=String(++avatarSequence);}else avatarKeys.delete(src);avatarKeys.set(src,key);avatarSources.set(key,src);if(avatarKeys.size>512){const [oldSrc,oldKey]=avatarKeys.entries().next().value;avatarKeys.delete(oldSrc);avatarSources.delete(oldKey);}return key;}
+  // A redrawn page reuses the avatar pictures it already showed, so going
+  // back to a refreshed page never blanks and re-decodes them.
+  let avatarDonors=null;
+  function keepAvatarDonors(root){
+    const donors=new Map();
+    for(const img of root?.querySelectorAll?.('img[data-avatar-key]')||[]){
+      if(!img.complete||!img.naturalWidth)continue;
+      const list=donors.get(img.dataset.avatarKey);if(list)list.push(img);else donors.set(img.dataset.avatarKey,[img]);
+    }
+    avatarDonors=donors.size?donors:null;
+    if(avatarDonors){const held=avatarDonors;setTimeout(()=>{if(avatarDonors===held)avatarDonors=null;},1500);}
+  }
   function paintAvatars(root){
     if(root?.nodeType!==1)return;
-    for(const img of root.matches('img[data-avatar-key]')?[root]:root.querySelectorAll('img[data-avatar-key]')){
+    for(let img of root.matches('img[data-avatar-key]')?[root]:root.querySelectorAll('img[data-avatar-key]')){
       const key=img.dataset.avatarKey,src=avatarSources.get(key);if(!src)continue;
+      const donors=avatarDonors?.get(key),donorIndex=donors?donors.findIndex(old=>!old.isConnected&&old.width===img.width&&old.height===img.height):-1;
+      if(donorIndex>=0){const donor=donors.splice(donorIndex,1)[0];donor.alt=img.alt;donor.loading=img.loading;img.replaceWith(donor);img=donor;}
       if(img.loading==='eager'&&!img.closest('.view-stack-underlay')){
         const previous=profileAvatarImages.get(key);
         if(previous&&previous!==img&&!previous.isConnected){previous.width=img.width;previous.height=img.height;previous.alt=img.alt;img.replaceWith(previous);}
@@ -713,7 +727,7 @@
   function field(label, name, value = '', placeholder = '', type = 'text', help = '') {
     const attrs = `name="${esc(name)}" ${type==='password'?'autocomplete="new-password"':'autocomplete="off"'} placeholder="${esc(placeholder)}"${name==='wechatId'?' autocapitalize="none" spellcheck="false"':''}`;
     if(name==='wechatId')help='不支持中文';
-    return `<label class="form-field"><span class="field-label">${esc(label)}</span>${type === 'textarea' ? `<textarea ${attrs} maxlength="20000">${esc(value)}</textarea>` : `<input type="${esc(type)}" ${attrs} value="${esc(value)}" ${type === 'number'?'step="1"':''}>`}${help ? `<span class="field-help">${esc(help)}</span>` : ''}</label>`;
+    return `<label class="form-field${type === 'textarea' ? ' form-field-textarea' : ''}"><span class="field-label">${esc(label)}</span>${type === 'textarea' ? `<textarea ${attrs} maxlength="20000">${esc(value)}</textarea>` : `<input type="${esc(type)}" ${attrs} value="${esc(value)}" ${type === 'number'?'step="1"':''}>`}${help ? `<span class="field-help">${esc(help)}</span>` : ''}</label>`;
   }
   function selectField(label, name, selected, options, help = '') {
     return `<div class="form-field">${window.PipiPicker.select(options.map(option=>[option.value,option.label]),selected,{name,label})}${help ? `<span class="field-help">${esc(help)}</span>` : ''}</div>`;
@@ -830,7 +844,59 @@
   // A long-press menu opens while the finger is still down. The release must not
   // count as a tap on the backdrop, otherwise the menu closes the moment it appears.
   let pressActive=false;
-  document.addEventListener('touchstart',()=>{},{passive:true});
+  // Lock root viewport rubber-banding on iOS when dragging short non-scrollable
+  // pages (e.g. a 1-chat inbox) or fixed chrome (headers, search bar, bottom tabs),
+  // while preserving inner scrolling, horizontal swipes, pinch-zoom and text editing.
+  let rootTouch=null;
+  function scrollableAncestor(target){
+    let y=null,x=null;
+    for(let node=target?.nodeType===1?target:target?.parentElement;node&&node!==document.body&&node!==document.documentElement;node=node.parentElement){
+      if(node.classList?.contains('phone-shell'))break;
+      const style=typeof getComputedStyle==='function'?getComputedStyle(node):null;
+      if(!style)break;
+      if(!y&&/(auto|scroll|overlay)/.test(style.overflowY)&&node.scrollHeight>node.clientHeight+1)y=node;
+      if(!x&&/(auto|scroll|overlay)/.test(style.overflowX)&&node.scrollWidth>node.clientWidth+1)x=node;
+      if(y&&x)break;
+    }
+    return {y,x};
+  }
+  function skipRootTouchLock(target){
+    const el=target?.nodeType===1?target:target?.parentElement;
+    return Boolean(el?.closest?.('input,textarea,select,[contenteditable="true"],[contenteditable=""],.image-viewer,.life-crop-dialog,.vg-surface,.contact-index-rail,.emoji-drag-handle,.android-chat-notice'));
+  }
+  document.addEventListener('touchstart',event=>{
+    if(event.touches.length!==1||skipRootTouchLock(event.target)){rootTouch=null;return;}
+    const finger=event.touches[0],found=scrollableAncestor(event.target);
+    rootTouch={x:finger.clientX,y:finger.clientY,lastY:finger.clientY,axis:'',scrollerY:found.y,scrollerX:found.x};
+  },{passive:true});
+  document.addEventListener('touchmove',event=>{
+    if(!rootTouch||event.defaultPrevented||event.touches.length!==1)return;
+    const finger=event.touches[0],dx=finger.clientX-rootTouch.x,dy=finger.clientY-rootTouch.y,stepY=finger.clientY-rootTouch.lastY;
+    rootTouch.lastY=finger.clientY;
+    if(Math.abs(dx)<1&&Math.abs(dy)<1)return;
+    if(!rootTouch.axis&&(Math.abs(dx)>4||Math.abs(dy)>4))rootTouch.axis=Math.abs(dx)>Math.abs(dy)?'x':'y';
+    if(rootTouch.axis==='x'||(!rootTouch.axis&&Math.abs(dx)>Math.abs(dy)))return;
+    const scroller=rootTouch.scrollerY;
+    if(!scroller){event.preventDefault();return;}
+    const atTop=scroller.scrollTop<=0,atBottom=scroller.scrollTop+scroller.clientHeight>=scroller.scrollHeight-1;
+    if((atTop&&stepY>0)||(atBottom&&stepY<0))event.preventDefault();
+  },{passive:false});
+  for(const name of ['touchend','touchcancel'])document.addEventListener(name,()=>{rootTouch=null;},{passive:true});
+  // iOS standalone PWA can leave the outer document scrolled or keep a stale
+  // viewport height after dismissing the keyboard, exposing a bottom blank bar.
+  function settleViewportAfterKeyboard(){
+    const el=document.activeElement;
+    if(el&&(el.isContentEditable||el.tagName==='INPUT'||el.tagName==='TEXTAREA'||el.tagName==='SELECT'))return;
+    if(typeof sizeViewport==='function')sizeViewport();
+    if(document.documentElement.dataset.pipiSoftKeyboard==='true')return;
+    if(typeof window.scrollTo==='function'&&(window.scrollY||window.scrollX))window.scrollTo(0,0);
+    if(document.documentElement.style.getPropertyValue('--viewport-top')!=='0px')document.documentElement.style.setProperty('--viewport-top','0px');
+    window.PipiPhoneFrame?.refresh?.();
+  }
+  document.addEventListener('focusout',event=>{
+    if(!skipRootTouchLock(event.target))return;
+    for(const delay of [80,260,500])setTimeout(settleViewportAfterKeyboard,delay);
+  });
   window.addEventListener('pointerdown',()=>{pressActive=true;},true);
   for(const name of ['pointerup','pointercancel'])window.addEventListener(name,()=>{pressActive=false;},true);
   function holdMenuUntilRelease(){
@@ -1047,6 +1113,7 @@
     previousChat?.rowObserver?.disconnect();previousChat?.rowMutations?.disconnect();
     if(previousChat?.dataset.scrollReady==='true'&&view.dataset.chatRole===route.arg&&route.name==='chat'&&forceBottomRole!==route.arg){if(!chatHistoryWindows.get(route.arg)?.endId&&previousChat.dataset.pinned==='true')chatScrolls.delete(route.arg);else chatScrolls.set(route.arg,previousChat.scrollTop);}
     pendingRender = false;
+    keepAvatarDonors(view);
     const name = route.name;
     view.dataset.route = name;
     view.dataset.contactsTerm=name==='contacts'?searchTerm:'';
@@ -1375,7 +1442,7 @@
     const r=roleById(route.arg); if(!r)return header('详细资料',{back:true})+'<div class="empty">联系人不存在</div>';
     return header('',{back:true,right:iconButton('more','role-menu','资料设置')})+`<div class="content page-content"><div class="role-hero">${avatar(r,66)}<div><h3>${esc(roleName(r))}</h3>${r.remark?`<p>昵称：${esc(r.name)}</p>`:''}<p>微信号：${esc(r.wechatId||'未设置')}</p>${r.region?`<p>地区：${esc(r.region)}</p>`:''}${r.bio?`<p class="classic-friend-bio">${esc(r.bio)}</p>`:''}</div></div>${friendConfigSection()}<section class="section"><button class="cell plain-cell friend-profile-cell" data-action="friend-profile"><span class="cell-body"><span class="cell-title">朋友资料</span><span class="cell-desc">${esc([r.remark&&'备注：'+r.remark,(r.tags||[]).length&&'标签：'+r.tags.join('、')].filter(Boolean).join('　')||'未填写')}</span></span>${icons.chevron}</button></section><section class="section">${plainCell('朋友圈','contact-moments')}${plainCell('更多信息','contact-more')}</section><section class="section role-actions"><button class="cell centered-cell link-cell" data-nav="chat" data-arg="${esc(r.id)}">${icons.chat} 发消息</button><button class="cell centered-cell link-cell role-call" data-action="coming-call"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4"/></svg> 音视频通话</button></section></div>`;
   }
-  function renderChatInfo(){const r=roleById(route.arg);if(!r)return header('聊天信息',{back:true});return header('聊天信息',{back:true})+`<div class="content page-content chat-info"><div class="chat-members"><button data-nav="role" data-arg="${esc(r.id)}">${avatar(r,54)}<span>${esc(roleName(r))}</span></button><button data-action="coming-group" aria-label="添加聊天成员"><span class="member-add">${assetIcon('add-outlined')}</span><span>&nbsp;</span></button></div>${friendConfigSection()}<section class="section">${plainCell('查找聊天内容','chat-search')}</section><section class="section">${toggleCell('消息免打扰','toggle-mute',!!r.muted)}${toggleCell('置顶聊天','toggle-pin',!!r.pinned)}${toggleCell('强提醒','coming-strong-alert',false)}</section><section class="section">${plainCell('设置当前聊天背景','chat-background',r.chatBackground?'自选图片':window.PipiSkins?.wallpaperName||'经典浅灰')}</section><section class="section">${plainCell('清空聊天记录','clear-conversation')}</section><section class="section">${plainCell('投诉','coming-report')}</section></div>`;}
+  function renderChatInfo(){const r=roleById(route.arg);if(!r)return header('聊天信息',{back:true});return header('聊天信息',{back:true})+`<div class="content page-content chat-info"><div class="chat-members"><button data-nav="role" data-arg="${esc(r.id)}">${avatar(r,54)}<span>${esc(roleName(r))}</span></button><button data-action="coming-group" aria-label="添加聊天成员"><span class="member-add">${assetIcon('add-outlined')}</span><span>&nbsp;</span></button></div>${friendConfigSection()}<section class="section">${plainCell('查找聊天内容','chat-search')}</section><section class="section">${toggleCell('消息免打扰','toggle-mute',!!r.muted)}${toggleCell('置顶聊天','toggle-pin',!!r.pinned)}${toggleCell('强提醒','coming-strong-alert',false)}</section><section class="section">${plainCell('设置当前聊天背景','chat-background',r.chatBackground?'自选图片':window.PipiSkins?.wallpaperName||'经典浅灰')}</section><section class="section">${plainCell('清空聊天记录','clear-conversation')}</section></div>`;}
   function renderNewFriends(){
     const rows=(state.roles||[]).map(r=>`<button class="cell new-friend-row" data-nav="role" data-arg="${esc(r.id)}">${avatar(r,44)}<span class="cell-body"><span class="cell-title">${esc(roleName(r))}</span><span class="cell-desc">${esc(r.bio||(r.wechatId?'微信号：'+r.wechatId:''))}</span></span><span class="new-friend-status">已添加</span></button>`).join('');
     return header('新的朋友',{back:true})+`<button class="search-bar new-friends-search" data-action="add-friend" aria-label="搜索微信号或手机号"><span class="search-input-wrap">${icons.search}<span>微信号/手机号</span></span></button><div class="content new-friends">${rows}<button class="cell centered-cell link-cell new-friend-create" data-action="add-role">${icons.addFriend} 创建新朋友</button></div>`;

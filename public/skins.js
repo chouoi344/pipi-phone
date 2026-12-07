@@ -15,24 +15,23 @@
   let cachedVisual = null;
   let selectedId = '';
 
-  const glassChoices = [{value:'auto', label:'自动'}, {value:'full', label:'完整'}, {value:'lite', label:'流畅'}];
+  // Full glass is the only mode. The old automatic "lite" choice turned the
+  // blur off on every iPhone (Safari always reports 4 cores), which left
+  // the 30% white cards see-through. Saved choices from older versions are
+  // ignored and cleared.
+  const glassChoices = [{value:'full', label:'完整'}];
   const glassKey = 'pipi.appearance.glass';
-  let glassChoice;
-  function applyGlass(choice) {
-    glassChoice = glassChoices.some(option => option.value === choice) ? choice : 'auto';
-    const device = window.navigator || {};
-    const limited = device.deviceMemory <= 4 || device.hardwareConcurrency <= 4;
-    root.dataset.glass = glassChoice === 'auto' ? (limited ? 'lite' : 'full') : glassChoice;
+  let glassChoice = 'full';
+  function applyGlass() {
+    glassChoice = 'full';
+    root.dataset.glass = 'full';
   }
   function restoreGlass() {
-    try { applyGlass(localStorage.getItem(glassKey)); }
-    catch (error) { if (error.name !== 'SecurityError') throw error; applyGlass('auto'); }
+    applyGlass();
+    // Clearing the obsolete saved choice is best effort only.
+    try { localStorage.removeItem(glassKey); } catch {}
   }
-  function selectGlass(choice) {
-    applyGlass(choice);
-    try { localStorage.setItem(glassKey, glassChoice); }
-    catch (error) { if (error.name !== 'SecurityError') throw error; }
-  }
+  function selectGlass() { restoreGlass(); }
 
   function apply(id, cached = false) {
     if (id === 'waterdrop' && !cached && configured && !appearance?.waterdropActivated) id = 'classic';

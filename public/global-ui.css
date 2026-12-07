@@ -667,3 +667,24 @@ html[data-skin="waterdrop"] body .first-notice .notice-letter p {color:#4a4f5c;}
 html[data-skin="waterdrop"] body .first-notice #dismiss-notice {background:#565c9c;color:#fff;}
 html[data-skin="waterdrop"] body .first-notice #dismiss-notice:active {background:#484e87;}
 html[data-skin="waterdrop"] body .first-notice .notice-reading:focus-visible {outline:2px solid rgba(86,92,156,.55);}
+
+/* 两套皮肤共用：锁死最外层文档视口，禁止 iOS 将滚动穿透到整页导致露白和顶/底栏移位 */
+html, body {overflow:hidden;overscroll-behavior:none;}
+.phone-shell {overscroll-behavior:none;}
+
+/* 两套皮肤共用：iOS 主屏幕桌面版无软键盘时铺满完整物理屏高，消除底部 34px 断层横带；键盘弹起时仍交回 --app-height 跟随收缩 */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html, body {height:100vh;}
+}
+@media (max-width:480px) and (display-mode: standalone), (max-width:480px) and (display-mode: fullscreen) {
+  html:not([data-pipi-android="true"]):not([data-pipi-soft-keyboard="true"]) .phone-shell {height:100vh;}
+}
+
+/* 两套皮肤共用：电脑网页端去掉假 iPhone 47/34 安全区大空白，让顶栏和底栏自然贴合网页窗口 */
+.phone-shell.phone-desktop-preview {--safe-top:0px!important;--safe-bottom:0px!important;}
+
+/* 经典皮肤：保留原生微信顶栏呼吸感；全面屏 iOS 底栏贴合小黑条（总高约 84px，离小黑条约 15px）；安卓 App 完整保留系统导航键高度绝不减扣 */
+html[data-skin="classic"]:not([data-pipi-android="true"]) body #view > .bottom-tabs,
+html[data-skin="classic"]:not([data-pipi-android="true"]) body .view-stack-layer > .bottom-tabs {min-height:max(58px,calc(50px + var(--safe-bottom,0px)));padding:6px 0 max(6px,calc(var(--safe-bottom,0px) - 6px));}
+html[data-skin="classic"][data-pipi-android="true"] body #view > .bottom-tabs,
+html[data-skin="classic"][data-pipi-android="true"] body .view-stack-layer > .bottom-tabs {min-height:calc(58px + var(--safe-bottom,0px));padding:6px 0 calc(6px + var(--safe-bottom,0px));}

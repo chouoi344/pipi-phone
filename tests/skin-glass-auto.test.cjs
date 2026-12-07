@@ -24,13 +24,14 @@ function openBrowser(device={}, store=new Map()) {
   }};
 }
 
-test('auto resolves for the device and explicit glass choices persist across visits',()=>{
- const store=new Map();const b=openBrowser({deviceMemory:4},store);
- assert.equal(b.skins.glassChoice,'auto'); assert.equal(b.root.dataset.glass,'lite');
- for(const choice of ['full','lite']){
-   b.skins.selectGlass(choice);assert.equal(b.root.dataset.glass,choice);
-   assert.equal(openBrowser({},store).skins.glassChoice,choice);
+test('glass is always full, on weak-looking devices too, and an old saved lite choice is cleared',()=>{
+ const store=new Map([['pipi.appearance.glass','lite']]);
+ for(const device of [{deviceMemory:4},{hardwareConcurrency:4,deviceMemory:undefined},{}]){
+   const b=openBrowser(device,store);
+   assert.equal(b.skins.glassChoice,'full'); assert.equal(b.root.dataset.glass,'full');
+   assert.equal(store.has('pipi.appearance.glass'),false);
+   b.skins.selectGlass('lite');assert.equal(b.root.dataset.glass,'full');
+   assert.equal(b.events.scroll,undefined);
  }
- b.skins.selectGlass('auto');assert.equal(openBrowser({},store).root.dataset.glass,'full');
- assert.equal(b.events.scroll,undefined);
+ assert.deepEqual(Array.from(openBrowser().skins.glassChoices,choice=>choice.value),['full']);
 });

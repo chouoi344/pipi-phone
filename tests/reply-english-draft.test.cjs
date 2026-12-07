@@ -12,3 +12,19 @@ test('真正请求：普通中文聊天的草稿触发重试，人设、旧用�
     const n=requests.length;content=heading;const r=await call({role:{prompt},messages:users.map(content=>({role:'user',content}))});assert.equal(requests.length-n,expected);assert.equal(r.message.content,expected===2?'早啊。':heading);
   }
 });
+
+for(const twice of [false,true])test('带工具的思考草稿不能成为回复或执行付款：'+twice,async t=>{
+  const {chat}=require('./reply-chat-fixture.cjs');
+  const f=chat(t,(_body,n)=>n===1||twice?{message:{content:heading,tool_calls:[
+    {id:'call_transfer',type:'function',function:{name:'wallet_action',arguments:'{"operation":"send_transfer","amountYuan":5}'}}
+  ]}}:{message:{content:'早啊。'}});
+  f.s.wallet.roleBalances[f.role.id]=1000;f.add('user','早上好');
+  const executeTool=t.mock.fn(async()=>({ok:true}));
+  const options={tools:[{type:'function',function:{name:'wallet_action'}}],executeTool};
+  if(twice)await assert.rejects(f.run(options),{message:'模型把思考过程当成了回复'});
+  else assert.equal(await f.run(options),'早啊。');
+  assert.equal(f.requests.length,2);
+  assert.equal(f.s.wallet.roleBalances[f.role.id],1000);
+  assert.deepEqual(f.s.wallet.transactions,[]);
+  assert.equal(executeTool.mock.callCount(),0);
+});

@@ -3,6 +3,7 @@ services:
     build: .
     restart: unless-stopped
     init: true
+    stop_grace_period: 15s
     logging:
       driver: json-file
       options:
@@ -19,6 +20,7 @@ services:
       NODE_ENV: production
       NODE_OPTIONS: "${NODE_OPTIONS:---max-old-space-size=768}"
       MALLOC_ARENA_MAX: "${MALLOC_ARENA_MAX:-2}"
+      MALLOC_TRIM_THRESHOLD_: "${MALLOC_TRIM_THRESHOLD_:-131072}"
       PIPI_UPDATE_REPOSITORY: "${PIPI_UPDATE_REPOSITORY:-chouoi344/pipi-phone}"
       REQUIRE_SETUP_TOKEN: "${REQUIRE_SETUP_TOKEN:-0}"
       TRUST_PROXY: "${TRUST_PROXY:-}"

@@ -96,6 +96,7 @@ function createApp(options={}){
   const db=new DatabaseSync(path.join(dataDir,'pipi.sqlite'));
   db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA temp_store=MEMORY; PRAGMA cache_size=-16384; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA journal_size_limit=67108864; CREATE TABLE IF NOT EXISTS app (id INTEGER PRIMARY KEY CHECK(id=1), json TEXT NOT NULL); CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY,csrf TEXT NOT NULL,expires INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, roleId TEXT NOT NULL, signature TEXT NOT NULL, messageId TEXT NOT NULL);');
   const requestsRetentionLimit=Math.max(100,Number.isInteger(options.requestsRetentionLimit)?options.requestsRetentionLimit:5000);
+  const defaultDbPrepare=db.prepare;
   const sessionExpiryStmt=db.prepare('SELECT expires FROM sessions WHERE hash=? AND expires>?');
   const overflowRequestStmt=db.prepare('SELECT rowid FROM requests ORDER BY rowid DESC LIMIT 1 OFFSET ?');
   const pruneRequestsStmt=db.prepare('DELETE FROM requests WHERE rowid<=?');
@@ -967,7 +968,7 @@ function createApp(options={}){
       try{
         if(res.destroyed||res.writableEnded){res.end();return;}
         if((res.writableLength||0)>64*1024){res.destroy();return;}
-        const current=sessionExpiryStmt.get(auth.hash,Date.now());
+        const current=(db.prepare===defaultDbPrepare?sessionExpiryStmt:db.prepare('SELECT expires FROM sessions WHERE hash=? AND expires>?')).get(auth.hash,Date.now());
         if(!current){res.end();return;}
         client.expires=current.expires;
         res.write(': heartbeat\n\nevent: heartbeat\ndata: '+JSON.stringify({at:Date.now()})+'\n\n');

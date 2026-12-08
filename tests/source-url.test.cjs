@@ -48,7 +48,7 @@ async function renderFromStatus(status){
     const window={PipiSkins:{configure(){}},PipiHistorySearch:{configure(){}}};async function restoreBrowserPage(){}
     let authEpoch=0,bootAttemptId=0,lastStatus=null,sessionScope='',sessionConfirmed=false,localMode='checking',localUiRestored=false;
     let bootRetryTimer,bootBlocked=false,bootProblem='';const connection={resume(){},setOnline(){}};
-    const logoutPendingKey='logout';function paintConnectionMode(){}
+    const logoutPendingKey='logout';function paintConnectionMode(){}function restoreLocalModeNavigation(){}function showBootError(error){throw error;}
     const icons={chat:'',chevron:''};
     const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     function header(){return '';}

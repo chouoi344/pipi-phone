@@ -28,7 +28,7 @@ test('personal profile avatar starts eagerly while list avatars keep the short k
  const profile={name:'我',avatar:original},f=vm.createContext({mediaThumbnails:false,state:{profile},route:{name:'me'},avatarKey:()=> '1',esc:value=>value,assetIcon:()=>'',Math});
  linkAppDependencies(f);
  vm.runInContext(mediaFunction('imageThumbnail'),f);
- vm.runInContext(appFunction('avatar','app'),f);
+ vm.runInContext(['avatarThumbSizes','avatarSrcset','avatar'].map(name=>appFunction(name,'app')).join('\n'),f);
  assert.ok(f.avatar(profile,64).includes('src="'+original+'"'));assert.ok(f.avatar(profile,64).includes('loading="eager"'));
  f.route.name='profile';assert.ok(f.avatar(profile,60).includes('src="'+original+'"'));
  f.route.name='contacts';const markup=f.avatar(profile,40);assert.ok(markup.includes('src="'+original+'"'));assert.ok(markup.includes('data-avatar-key="1"'));assert.ok(markup.includes('loading="lazy"'));

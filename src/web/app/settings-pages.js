@@ -12,7 +12,7 @@
     cell, header, showView, refresh, uploadImageData,
     uploadImage, uploadProfileImage, profileImageAccept, readProfileImage
   } = deps;
-  overlay.addEventListener('click',event=>{
+  overlay?.addEventListener?.('click',event=>{
     if(!window.Pipi.isLocalMode?.())return;
     const input=event.target.closest('input[type=checkbox][name]')||event.target.closest('label')?.querySelector('input[type=checkbox][name]');
     if(!input||!['momentsAutoEnabled','outreachEnabled','momentsPhotoEnabled'].includes(input.name)||!input.closest('.modal-form'))return;

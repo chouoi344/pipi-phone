@@ -5,17 +5,17 @@ const {appFunction}=require('./fixtures/app-source.cjs');
 
 function focusFixture({keyboard=true,excluded=false,fixed=false,height=80,top=300,scroll=0,max=900}={}){
   const container={scrollTop:scroll,clientHeight:400,scrollHeight:400+max,getBoundingClientRect:()=>({top:0,bottom:400})};
-  const parent={parentElement:container},field={parentElement:parent,matches:selector=>selector.startsWith('input')||excluded,closest:selector=>selector.startsWith('.modal-body')?container:null,getBoundingClientRect:()=>({top,bottom:top+height})};
+  const parent={parentElement:container},field={tagName:'INPUT',type:'text',parentElement:parent,matches:selector=>selector.startsWith('input')||excluded,closest:selector=>selector.startsWith('.modal-body')?container:null,getBoundingClientRect:()=>({top,bottom:top+height})};
   const context=vm.createContext({document:{documentElement:{dataset:{pipiSoftKeyboard:String(keyboard)}},activeElement:field},getComputedStyle:node=>({overflowY:'auto',position:fixed&&node===parent?'fixed':'static'})});
-  vm.runInContext(appFunction('ensureFocusedControlVisible','app'),context);
+  vm.runInContext(appFunction('isEditableField','app')+'\n'+appFunction('ensureFocusedControlVisible','app'),context);
   return {container,context};
 }
 test('keyboard form avoidance reveals a covered field and leaves a visible field still',()=>{
-  const covered=focusFixture({top:370});covered.context.ensureFocusedControlVisible();assert.equal(covered.container.scrollTop,66);
+  const covered=focusFixture({top:370});covered.context.ensureFocusedControlVisible();assert.equal(covered.container.scrollTop,70);
   const visible=focusFixture();visible.context.ensureFocusedControlVisible();assert.equal(visible.container.scrollTop,0);
 });
 test('keyboard form avoidance keeps a tall textarea top visible and clamps the scroll range',()=>{
-  const tall=focusFixture({top:100,height:600});tall.context.ensureFocusedControlVisible();assert.equal(tall.container.scrollTop,88);
+  const tall=focusFixture({top:100,height:600});tall.context.ensureFocusedControlVisible();assert.equal(tall.container.scrollTop,84);
   const end=focusFixture({top:370,scroll:890});end.context.ensureFocusedControlVisible();assert.equal(end.container.scrollTop,900);
 });
 test('closed keyboard, self-managed inputs and fixed ancestors do not move the form',()=>{

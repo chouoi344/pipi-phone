@@ -14,7 +14,7 @@ test('a 30 second stalled boot unlocks retry and its late status cannot overwrit
   const ctx=vm.createContext({performance,AbortController,authEpoch:0,bootAttemptId:0,scheduleConnectionRecovery(){},bootRetryTimer:null,bootBlocked:false,bootProblem:'',state:null,sessionScope:'',localUiRestored:false,lastStatus:null,
     window:{PipiNetwork:{abortSync(){calls.push('abort');}}},connection:{resume(){}},localStorage:{getItem(){},removeItem(){}},logoutPendingKey:'logout',
     setTimeout(fn,ms){assert.equal(ms,30000);timers.set(fn,ms);return fn;},clearTimeout(fn){timers.delete(fn);},restoreLocalSession:async()=>false,
-    api:async()=>++attempt===1?slow.promise:{authenticated:false,setupRequired:true},configurePublicStatus(){},
+    api:async()=>++attempt===1?slow.promise:{authenticated:false,setupRequired:true},configurePublicStatus(){},restoreLocalModeNavigation(){},
     showBootError:e=>calls.push(e.code),renderAuth:(setup)=>calls.push(setup?'setup':'login')});
   vm.runInContext(appFunction('boot')+'\n'+appFunction('startSession'),ctx);
   const first=ctx.boot();assert.ok(ctx.boot.running);const expire=[...timers.keys()][0];expire();await first;

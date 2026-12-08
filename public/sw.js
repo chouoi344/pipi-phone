@@ -78,12 +78,18 @@ async function rememberShell(urls,programs){
 async function openShell(event){
   const cache=await caches.open(shellCache),saved=await cache.match(shellURL);
   if(!saved)return fetch(event.request);
+  if(['reload','no-cache','no-store'].includes(event.request.cache)||await cache.match(updateKey)){
+    return fetch(event.request).catch(()=>saved);
+  }
   if(self.navigator?.onLine===false)return saved;
   // Prefer the live document when online so authenticated CSP connect-src stays current;
   // fall back to the cached shell immediately if the network is unreachable.
   return fetch(event.request).then(response=>{
     if(response.ok&&response.headers.get('X-Pipi-Public-Shell')&&response.headers.get('X-Pipi-Public-Shell')!==saved.headers.get('X-Pipi-Public-Shell')){
-      event.waitUntil(optional(cache.put(updateKey,new Response('1'))));
+      event.waitUntil(optional((async()=>{
+        await cache.put(updateKey,new Response('1'));
+        for(const client of await self.clients?.matchAll?.({type:'window'})||[])client.postMessage({type:'pipi-shell-update-ready'});
+      })()));
     }
     return response;
   }).catch(()=>saved);

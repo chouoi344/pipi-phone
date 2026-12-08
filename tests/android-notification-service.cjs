@@ -54,7 +54,7 @@ const stubs={
 import java.net.*;import java.io.*;import java.util.*;import java.util.concurrent.*;import java.util.concurrent.atomic.*;
 final class PhoneNotifications {
  static final Object STATE_LOCK=new Object(); static final int CONNECTION_ID=1; static final String CONNECTION_CHANNEL="test";
- static volatile boolean enabled=true,fcm,pending,healthy; static volatile long generation=1; static volatile String origin="http://203.0.113.23:18766",cookie="pipi_session="+"a".repeat(64),status="";
+ static volatile boolean enabled=true,fcm,pending,healthy,local; static volatile long generation=1; static volatile String origin="http://203.0.113.23:18766",cookie="pipi_session="+"a".repeat(64),status="";
  static final int RECONNECT_JOB_ID=2003;static final String FOREGROUND_START="pipi.foreground-start";
  static final AtomicInteger syncs=new AtomicInteger(),disables=new AtomicInteger(),connections=new AtomicInteger(),open=new AtomicInteger(),maxOpen=new AtomicInteger(),reconnectJobs=new AtomicInteger(),resumes=new AtomicInteger();
  static final List<Long> synced=new CopyOnWriteArrayList<>(); static volatile CountDownLatch closing,closeGate;
@@ -83,9 +83,10 @@ final class PhoneNotifications {
   public void disconnect(){CountDownLatch entered=closing,gate=closeGate;if(entered!=null)entered.countDown();await(gate);synchronized(this){if(!closed){closed=true;if(started)open.decrementAndGet();notifyAll();}}}
   public void connect(){} public boolean usingProxy(){return false;}
  }
- static void reset(){enabled=true;fcm=false;pending=false;healthy=false;generation=1;origin="http://203.0.113.23:18766";cookie="pipi_session="+"a".repeat(64);status="";syncs.set(0);disables.set(0);connections.set(0);open.set(0);maxOpen.set(0);reconnectJobs.set(0);resumes.set(0);synced.clear();closing=null;closeGate=null;synchronization=(generation,check)->42;android.os.Build.VERSION.SDK_INT=35;android.net.ConnectivityManager.instance.reset();}
+ static void reset(){enabled=true;fcm=false;pending=false;healthy=false;local=false;generation=1;origin="http://203.0.113.23:18766";cookie="pipi_session="+"a".repeat(64);status="";syncs.set(0);disables.set(0);connections.set(0);open.set(0);maxOpen.set(0);reconnectJobs.set(0);resumes.set(0);synced.clear();closing=null;closeGate=null;synchronization=(generation,check)->42;android.os.Build.VERSION.SDK_INT=35;android.net.ConnectivityManager.instance.reset();}
 }`
 };
+stubs['com/pipiphone/app/AppMode.java']='package com.pipiphone.app;final class AppMode {static boolean local;static boolean isLocal(Object context){return local;}}';
 stubs['android/util/Log.java']='package android.util;public class Log {public static int w(String tag,String text,Throwable error){return 0;}}';
 stubs['com/pipiphone/app/FcmTransport.java']='package com.pipiphone.app;final class FcmTransport {static boolean active(Object context){return PhoneNotifications.fcm;}}';
 for(const [name,source] of Object.entries(stubs)){const file=path.join(output,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,source);}

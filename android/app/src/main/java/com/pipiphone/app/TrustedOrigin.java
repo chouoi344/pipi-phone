@@ -5,6 +5,7 @@ import android.net.Uri;
 import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.InetAddress;
+import java.net.Proxy;
 import java.net.URI;
 import java.util.Locale;
 
@@ -59,9 +60,11 @@ final class TrustedOrigin {
     HttpURLConnection open(String path) throws IOException {
         URI target = uri.resolve(path);
         if (!owns(target)) throw new IOException("请求已离开当前服务器，已停止连接");
-        HttpURLConnection connection = (HttpURLConnection)target.toURL().openConnection();
-        connection.setInstanceFollowRedirects(false);
         String localGate = LocalNodeServer.gate(value);
+        HttpURLConnection connection = (HttpURLConnection)(localGate != null
+                ? target.toURL().openConnection(Proxy.NO_PROXY)
+                : target.toURL().openConnection());
+        connection.setInstanceFollowRedirects(false);
         if (localGate != null) connection.setRequestProperty("X-Pipi-Local-Gate", localGate);
         return connection;
     }

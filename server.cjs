@@ -914,8 +914,12 @@ function createApp(options={}){
   const engineRoutes=require('./lib/routes/engine.cjs').create(routeContext);
   async function route(req,res){
     if(localMode&&localGateSecret){
-      const cookie=String(req.headers.cookie||'').match(/(?:^|;\s*)pipi_local_gate=([^;]+)/)?.[1];
-      if(!safeEqual(req.headers['x-pipi-local-gate'],localGateSecret)&&!safeEqual(cookie,localGateSecret)){
+      const gateHeader=safeEqual(req.headers['x-pipi-local-gate'],localGateSecret);
+      const gateCookie=!gateHeader&&String(req.headers.cookie||'').split(';').some(part=>{
+        const trimmed=part.trim();
+        return trimmed.startsWith('pipi_local_gate=')&&safeEqual(trimmed.slice('pipi_local_gate='.length).trim(),localGateSecret);
+      });
+      if(!gateHeader&&!gateCookie){
         res.setHeader('Cache-Control','no-store');return json(res,403,{error:'本机访问凭证无效',code:'LOCAL_GATE'});
       }
     }

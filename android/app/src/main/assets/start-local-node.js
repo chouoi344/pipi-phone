@@ -1,4 +1,5 @@
 // Runs on the owning NodeRuntime thread before application modules are loaded.
+process.on('unhandledRejection',error=>console.error('Unhandled local rejection:',error?.stack||String(error)));
 (async function start(config) {
   process.env.TMPDIR=config.cache;
   process.env.TZ=config.zone;

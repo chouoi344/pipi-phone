@@ -4,6 +4,7 @@ local.properties
 build/
 app/build/
 app/build-fcm/
+app/src/main/assets/phone/
 *.apk
 *.jks
 *.keystore

@@ -135,6 +135,7 @@ public final class MainActivity extends Activity {
     private PermissionRequest recordingRequest;
     private VoiceCapture voiceCapture;
     private VoicePlayer voicePlayer;
+    private final DirectRelayClient directRelay = new DirectRelayClient();
     private long recordGestureDeadline;
     private boolean recordTouchDown, microphonePermissionOnRelease;
     private BlobDownloads blobDownloads;
@@ -443,6 +444,7 @@ public final class MainActivity extends Activity {
         mediaNetworkReady = false;
         assets = null;
         nativeRecordingToken = null;
+        directRelay.cancelAll();
         voiceCapture.cancel();
         pendingRecordings.clear();
         blobDownloads.cancel();
@@ -933,6 +935,7 @@ public final class MainActivity extends Activity {
             fileCallback = null;
             recordingRequest = null;
             blobDownloads.rendererGone();
+            directRelay.cancelAll();
             voiceCapture.cancel();
             pendingRecordings.clear();
             nativeRecordingToken = null;
@@ -1100,9 +1103,41 @@ public final class MainActivity extends Activity {
             token = UUID.randomUUID().toString();
             nativeRecordingToken = token;
         }
-        return "(function(){window.__pipiSessionResume=true;if(!document.head||document.querySelector('meta[name=\"pipi-recording\"]'))return;"
+        return "(function(){window.__pipiSessionResume=true;window.__pipiAndroidDirectRelay="
+                + (!AppMode.isLocal(this) ? "true" : "false")
+                + ";if(!document.head||document.querySelector('meta[name=\"pipi-recording\"]'))return;"
                 + "var m=document.createElement('meta');m.name='pipi-recording';m.content="
                 + JSONObject.quote(token) + ";document.head.appendChild(m);})()";
+    }
+
+    private String handleDirectRelayCommand(WebView view, String command) {
+        if (command == null || command.length() > 2 * 1024 * 1024) return "{\"ok\":false}";
+        try {
+            JSONObject request = new JSONObject(command);
+            String action = request.optString("action");
+            if ("cancel".equals(action)) {
+                directRelay.cancel(request.optString("id"));
+                return "{\"ok\":true}";
+            }
+            if ("start".equals(action)) {
+                String id = request.optString("id");
+                String url = request.optString("url");
+                JSONObject headers = request.optJSONObject("headers");
+                String body = request.optString("body", null);
+                int timeoutMs = request.optInt("timeoutMs", 45_000);
+                final int generation = connectionGeneration;
+                boolean started = directRelay.start(id, url, headers, body, timeoutMs, payload -> handler.post(() -> {
+                    if (isDestroyed() || generation != connectionGeneration || view != web || AppMode.isLocal(MainActivity.this)) return;
+                    if (!origin.isAppPage(view.getUrl())) return;
+                    view.evaluateJavascript(
+                            "window.PipiDirectRelay&&window.PipiDirectRelay.onNativeResult(" + JSONObject.quote(payload) + ")",
+                            null
+                    );
+                }));
+                return started ? "{\"ok\":true}" : "{\"ok\":false}";
+            }
+        } catch (JSONException ignored) {}
+        return "{\"ok\":false}";
     }
 
     private final class PhoneChromeClient extends WebChromeClient {
@@ -1119,6 +1154,13 @@ public final class MainActivity extends Activity {
                 String token=message.substring("pipi-keepalive:".length());
                 boolean local=assets!=null && assets.ownsMicrophoneToken(token) && origin.isAppPage(url) && origin.isAppPage(view.getUrl());
                 result.confirm(local ? KeepaliveSettings.handle(MainActivity.this,command) : "{\"error\":\"当前页面无权打开设备设置\"}");
+                return true;
+            }
+            if (message.startsWith("pipi-direct-relay:")) {
+                String token = message.substring("pipi-direct-relay:".length());
+                boolean allowed = !AppMode.isLocal(MainActivity.this) && view == web && assets != null && assets.allowsBusiness()
+                        && origin.isAppPage(url) && origin.isAppPage(view.getUrl()) && ownsRecordingToken(token);
+                result.confirm(allowed ? handleDirectRelayCommand(view, command) : "{\"ok\":false}");
                 return true;
             }
             if (message.startsWith("pipi-session:")) {
@@ -1926,8 +1968,12 @@ public final class MainActivity extends Activity {
         if(voicePlayer!=null)voicePlayer.onBackground(screenLockedForVoice());
         paused=true;appUpdater.setVisible(false);
         if(origin.isAppPage(web.getUrl())) {
+            if (!AppMode.isLocal(this) && directRelay.hasActive()) {
+                web.evaluateJavascript("window.PipiDirectRelay&&window.PipiDirectRelay.handoffAll()", null);
+            }
             web.evaluateJavascript("window.PipiAndroidPage&&window.PipiAndroidPage.checkpoint()",null);
         }
+        directRelay.cancelAll();
         if (AppMode.isLocal(this)) {
             if (origin != null) ModeSessionCookies.saveLocalSession(this, origin.value);
             LocalNodeServer.checkpoint(getApplicationContext());
@@ -1955,6 +2001,7 @@ public final class MainActivity extends Activity {
         clearRootBackHint();
         if(serverSwitchCleanup!=null)serverSwitchCleanup.cancel();
         closeSessionPort();
+        directRelay.close();
         voiceCapture.cancel();
         if(voicePlayer!=null)voicePlayer.close();
         pendingRecordings.clear();

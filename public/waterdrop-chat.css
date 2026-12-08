@@ -5,13 +5,13 @@
  * legibility, 44x44px hit boxes on composer controls, and full-bleed wallpaper.
  */
 html[data-skin="waterdrop"] #view[data-route="chat"],
-html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"]{--waterdrop-glass:var(--glass-bubble);--waterdrop-glass-self:var(--waterdrop-glass);--waterdrop-glass-shadow:var(--glass-bubble-shadow);font-family:var(--ui-font);color:#191c22;background-image:var(--waterdrop-chat-wallpaper,var(--waterdrop-sakura-wallpaper));background-size:cover;background-position:center}
+html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"]{--waterdrop-glass:var(--glass-bubble);--waterdrop-glass-self:var(--waterdrop-glass);--waterdrop-glass-shadow:var(--glass-bubble-shadow);font-family:var(--ui-font);color:#191c22;background-color:#e8ebf4;background-image:var(--waterdrop-chat-wallpaper,var(--waterdrop-sakura-wallpaper));background-size:cover;background-position:center;background-repeat:no-repeat}
 html[data-skin="waterdrop"] #view[data-route="chat"].has-custom-wallpaper,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"].has-custom-wallpaper{--waterdrop-glass:var(--glass-bubble-custom);--waterdrop-glass-self:var(--waterdrop-glass)}
 html[data-skin="waterdrop"] #view[data-route="chat"] > .topbar,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] > .topbar{position:relative;z-index:2;height:auto;min-height:50px;padding:4px 12px;background:transparent;border:0;box-shadow:none}
 html[data-skin="waterdrop"] #view[data-route="chat"] .topbar h2,
-html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .topbar h2{width:auto;min-width:78px;max-width:100%;min-height:36px;padding:2px 16px;border:1px solid rgba(255,255,255,.84);border-radius:999px;background:linear-gradient(160deg,rgba(255,255,255,.68),rgba(246,248,252,.42));-webkit-backdrop-filter:var(--glass-fixed-filter);backdrop-filter:var(--glass-fixed-filter);box-shadow:inset 0 1.5px 1.5px rgba(255,255,255,.95),inset 0 -1.5px 3px rgba(255,255,255,.48),0 5px 14px rgba(15,25,40,.08);font-size:15.5px;line-height:1.42;font-weight:600;color:#14171c}
+html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .topbar h2{width:auto;min-width:78px;max-width:100%;min-height:36px;padding:2px 16px;border:1px solid rgba(255,255,255,.88);border-radius:999px;background:linear-gradient(160deg,rgba(255,255,255,.82),rgba(246,248,252,.66));box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 4px 12px rgba(15,25,40,.08);font-size:15.5px;line-height:1.42;font-weight:600;color:#14171c}
 html[data-skin="waterdrop"] #view[data-route="chat"].has-custom-wallpaper .topbar h2,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"].has-custom-wallpaper .topbar h2{background:linear-gradient(160deg,rgba(255,255,255,.84),rgba(246,248,252,.72))}
 html[data-skin="waterdrop"] #view[data-route="chat"] .topbar .icon-btn,
@@ -25,11 +25,17 @@ html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .topbar .icon-b
 html[data-skin="waterdrop"] #view[data-route="chat"] .topbar .back-btn::before,
 html[data-skin="waterdrop"] #view[data-route="chat"] .topbar .icon-btn::before,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .topbar .back-btn::before,
-html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .topbar .icon-btn::before{content:'';position:absolute;top:4px;right:4px;bottom:4px;left:4px;z-index:-1;border:1px solid rgba(255,255,255,.84);border-radius:inherit;background:linear-gradient(160deg,rgba(255,255,255,.68),rgba(246,248,252,.42));-webkit-backdrop-filter:var(--glass-fixed-filter);backdrop-filter:var(--glass-fixed-filter);box-shadow:inset 0 1.5px 1.5px rgba(255,255,255,.95),inset 0 -1.5px 3px rgba(255,255,255,.48),0 5px 14px rgba(15,25,40,.08)}
+html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .topbar .icon-btn::before{content:'';position:absolute;top:4px;right:4px;bottom:4px;left:4px;z-index:-1;border:1px solid rgba(255,255,255,.88);border-radius:inherit;background:linear-gradient(160deg,rgba(255,255,255,.82),rgba(246,248,252,.66));box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 4px 12px rgba(15,25,40,.08)}
 html[data-skin="waterdrop"] #view[data-route="chat"].has-custom-wallpaper .topbar .back-btn::before,
 html[data-skin="waterdrop"] #view[data-route="chat"].has-custom-wallpaper .topbar .icon-btn::before,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"].has-custom-wallpaper .topbar .back-btn::before,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"].has-custom-wallpaper .topbar .icon-btn::before{background:linear-gradient(160deg,rgba(255,255,255,.84),rgba(246,248,252,.72))}
+html[data-skin="waterdrop"] #view[data-route="chat"].has-custom-wallpaper[data-wallpaper-tone="dark"] .topbar .back-btn::before,
+html[data-skin="waterdrop"] #view[data-route="chat"].has-custom-wallpaper[data-wallpaper-tone="dark"] .topbar .icon-btn::before,
+html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"].has-custom-wallpaper[data-wallpaper-tone="dark"] .topbar .back-btn::before,
+html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"].has-custom-wallpaper[data-wallpaper-tone="dark"] .topbar .icon-btn::before{background:var(--chat-float);border-color:rgba(255,255,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 2px 6px rgba(0,0,0,.18)}
+html[data-skin="waterdrop"] #view[data-route="chat"].has-custom-wallpaper[data-wallpaper-tone="dark"] .chat-back-count,
+html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"].has-custom-wallpaper[data-wallpaper-tone="dark"] .chat-back-count{background:rgba(255,255,255,.16);color:#f2f3f7}
 html[data-skin="waterdrop"] #view[data-route="chat"] .topbar .back-btn:active,
 html[data-skin="waterdrop"] #view[data-route="chat"] .topbar .icon-btn:active,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .topbar .back-btn:active,
@@ -81,8 +87,6 @@ html[data-skin="waterdrop"] body #view[data-route="chat"] .chat-messages .messag
 html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .chat-messages .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card)::before,
 html[data-skin="waterdrop"] #view[data-route="chat"] .chat-messages .message-bubble::before,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .chat-messages .message-bubble::before{display:none}
-html[data-skin="waterdrop"] #view[data-route="chat"] .message-bubble:not(.image-bubble):not(.payment-card)::after,
-html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .message-bubble:not(.image-bubble):not(.payment-card)::after{content:'';position:absolute;top:0;right:0;bottom:0;left:0;border-radius:inherit;padding:1.1px;background:linear-gradient(136deg,rgba(255,255,255,.96) 0%,rgba(255,255,255,.36) 34%,rgba(255,255,255,.10) 56%,rgba(255,255,255,.44) 82%,rgba(255,255,255,.90) 100%);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
 html[data-skin="waterdrop"] #view[data-route="chat"] .chat-messages .voice-body > .message-bubble,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .chat-messages .voice-body > .message-bubble{width:max(104px,var(--voice-width));min-width:104px}
 html[data-skin="waterdrop"] #view[data-route="chat"] .message-bubble.image-bubble:not(.sticker-bubble),
@@ -143,6 +147,16 @@ html[data-skin="waterdrop"] #view[data-route="chat"].has-custom-wallpaper .class
 html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"].has-custom-wallpaper .classic-compose-row > .icon-btn::before,
 html[data-skin="waterdrop"] #view[data-route="chat"].has-custom-wallpaper .classic-chat-send::before,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"].has-custom-wallpaper .classic-chat-send::before{background:linear-gradient(160deg,rgba(255,255,255,.86),rgba(246,248,252,.74))}
+html[data-skin="waterdrop"] #view[data-route="chat"].has-custom-wallpaper[data-wallpaper-tone="dark"] .classic-compose-row > .icon-btn::before,
+html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"].has-custom-wallpaper[data-wallpaper-tone="dark"] .classic-compose-row > .icon-btn::before,
+html[data-skin="waterdrop"] #view[data-route="chat"].has-custom-wallpaper[data-wallpaper-tone="dark"] .classic-chat-send::before,
+html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"].has-custom-wallpaper[data-wallpaper-tone="dark"] .classic-chat-send::before{background:rgba(38,44,66,.86);border-color:rgba(255,255,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 2px 6px rgba(0,0,0,.18)}
+html[data-skin="waterdrop"] #view[data-route="chat"].has-custom-wallpaper[data-wallpaper-tone="dark"] .compose-field,
+html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"].has-custom-wallpaper[data-wallpaper-tone="dark"] .compose-field,
+html[data-skin="waterdrop"] #view[data-route="chat"].has-custom-wallpaper[data-wallpaper-tone="dark"] .classic-voice-field,
+html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"].has-custom-wallpaper[data-wallpaper-tone="dark"] .classic-voice-field{background:rgba(38,44,66,.86);color:#f2f3f7;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+html[data-skin="waterdrop"] #view[data-route="chat"].has-custom-wallpaper[data-wallpaper-tone="dark"] .compose-input:empty::before,
+html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"].has-custom-wallpaper[data-wallpaper-tone="dark"] .compose-input:empty::before{color:rgba(242,243,247,.62)}
 html[data-skin="waterdrop"] #view[data-route="chat"] .classic-compose-row > .icon-btn > .icon,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .classic-compose-row > .icon-btn > .icon{width:22px;height:22px}
 html[data-skin="waterdrop"] #view[data-route="chat"] .classic-chat-send:disabled,
@@ -177,7 +191,7 @@ html[data-skin="waterdrop"] #view[data-route="chat"] .emoji-search,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .emoji-search{background:rgba(255,255,255,.82);border:1px solid rgba(255,255,255,.92)}
 html[data-skin="waterdrop"] #view[data-route="chat"] .message-bubble:active,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .message-bubble:active{transform:scale(.975)}
-html[data-skin="waterdrop"] #overlay .chat-background-preview[data-skin-wallpaper]{background-image:var(--waterdrop-sakura-wallpaper);color:#4c5663}
+html[data-skin="waterdrop"] #overlay .chat-background-preview[data-skin-wallpaper]{background-color:#e8ebf4;background-image:var(--waterdrop-sakura-wallpaper);background-size:cover;background-position:center;background-repeat:no-repeat;color:#4c5663}
 html[data-skin="waterdrop"][data-glass="lite"] .chat-messages{--waterdrop-glass:var(--glass-bubble);--waterdrop-glass-self:var(--waterdrop-glass)}
 html[data-skin="waterdrop"][data-glass="lite"] .has-custom-wallpaper .chat-messages{--waterdrop-glass:var(--glass-bubble-custom)}
 html[data-skin="waterdrop"][data-glass="lite"] .chat-messages .message-bubble,
@@ -256,19 +270,19 @@ html[data-skin="waterdrop"][data-glass] #view[data-route="chat"] .chat-messages 
 }
 html[data-skin="waterdrop"] #view[data-route="chat"] .chat-messages .payment-card::before {display:none;}
 
-/* 表情面板：分类按钮收进一条玻璃胶囊；删除/发送做成浮在表情上的玻璃小块，下面垫一块毛玻璃底 */
+/* 表情面板：分类按钮收进一条玻璃胶囊；删除/发送做成浮在表情上的玻璃小块，采用纯 GPU 快路径通透质感 */
 html[data-skin="waterdrop"] #view[data-route="chat"] .emoji-toolbar,
-html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .emoji-toolbar{display:flex;align-items:center;width:max-content;max-width:calc(100% - 28px);min-height:0;height:auto;margin:8px 14px 0;padding:4px;border:1px solid rgba(255,255,255,.9);border-radius:20px;background:rgba(255,255,255,.35);-webkit-backdrop-filter:blur(12px) saturate(160%);backdrop-filter:blur(12px) saturate(160%);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -12px 18px -14px rgba(255,255,255,.7),0 6px 20px rgba(40,40,80,.07)}
+html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .emoji-toolbar{display:flex;align-items:center;width:max-content;max-width:calc(100% - 28px);min-height:0;height:auto;margin:8px 14px 0;padding:4px;border:1px solid rgba(255,255,255,.9);border-radius:20px;background:rgba(255,255,255,.72);box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 4px 12px rgba(40,40,80,.06)}
 html[data-skin="waterdrop"] #view[data-route="chat"] .emoji-toolbar button,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .emoji-toolbar button{width:46px;min-width:46px;height:32px;min-height:32px;margin:0;padding:0;border:0;border-radius:16px;background:transparent;color:#5d6370;box-shadow:none}
 html[data-skin="waterdrop"] #view[data-route="chat"] .emoji-toolbar button svg,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .emoji-toolbar button svg{width:20px;height:20px}
 html[data-skin="waterdrop"] #view[data-route="chat"] .emoji-toolbar button.active,
-html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .emoji-toolbar button.active{background:rgba(255,255,255,.88);color:var(--green);box-shadow:0 2px 6px rgba(40,40,80,.08)}
+html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .emoji-toolbar button.active{background:rgba(255,255,255,.92);color:var(--green);box-shadow:0 2px 6px rgba(40,40,80,.08)}
 html[data-skin="waterdrop"] #view[data-route="chat"] .emoji-floating,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .emoji-floating{right:16px;z-index:2}
 html[data-skin="waterdrop"] #view[data-route="chat"] .emoji-floating button,
-html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .emoji-floating button{height:40px;min-height:40px;min-width:54px;width:auto;padding:0 14px;border:1px solid rgba(255,255,255,.9);border-radius:20px;background:rgba(255,255,255,.62);-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);color:#5d6370;font-size:15px;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 6px 20px rgba(40,40,80,.07)}
+html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .emoji-floating button{height:40px;min-height:40px;min-width:54px;width:auto;padding:0 14px;border:1px solid rgba(255,255,255,.9);border-radius:20px;background:rgba(255,255,255,.86);color:#5d6370;font-size:15px;box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 4px 12px rgba(40,40,80,.07)}
 html[data-skin="waterdrop"] #view[data-route="chat"] .emoji-floating button svg,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .emoji-floating button svg{width:22px;height:22px}
 html[data-skin="waterdrop"] #view[data-route="chat"] .emoji-floating [data-action="emoji-send"]:not(:disabled),
@@ -276,7 +290,7 @@ html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .emoji-floating
 html[data-skin="waterdrop"] #view[data-route="chat"] .emoji-floating [data-action="emoji-send"]:disabled,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="chat"] .emoji-floating [data-action="emoji-send"]:disabled{opacity:1;color:#a3a8b2}
 html[data-skin="waterdrop"] body #view[data-route="chat"] .emoji-action-backdrop,
-html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .emoji-action-backdrop{border:1px solid rgba(255,255,255,.8);border-right:0;border-bottom:0;border-radius:22px 0 0 0;background:rgba(255,255,255,.42);-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6)}html[data-skin="waterdrop"] body #view[data-route="chat"] .emoji-board,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .emoji-action-backdrop{border:1px solid rgba(255,255,255,.84);border-right:0;border-bottom:0;border-radius:22px 0 0 0;background:rgba(248,248,254,.84);box-shadow:inset 0 1px 0 rgba(255,255,255,.8)}html[data-skin="waterdrop"] body #view[data-route="chat"] .emoji-board,
 html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .emoji-board{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;margin-top:6px}
 html[data-skin="waterdrop"] body #view[data-route="chat"] .emoji-action-backdrop,
 html[data-skin="waterdrop"] body .view-stack-layer[data-route="chat"] .emoji-action-backdrop{width:162px;right:0}html[data-skin="waterdrop"] #view[data-route="chat"] .emoji-floating>:not([hidden])~:not([hidden]),

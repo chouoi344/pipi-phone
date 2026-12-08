@@ -413,7 +413,7 @@
   function forgetDeviceCache({preserveCache=false}={}) {
     const previousScope = scope;
     generation++; clearTimeout(saveTimer); if(idleSave){if(window.cancelIdleCallback)window.cancelIdleCallback(idleSave);else clearTimeout(idleSave);idleSave=0;} endGesture(); window.PipiChatNotice.clear();
-    window.PipiViewStack?.active()?.reset(); pickedPhoto = null; saved = null; scope = ''; restored = false; pendingChat = '';notificationCursor=null;lastCursorSent='';
+    window.PipiViewStack?.active()?.reset(); pickedPhoto = null; saved = null; scope = ''; restored = false; pendingChat = '';notificationCursor=null;lastCursorSent='';lastSavedUiJson='';lastSavedUiScope='';
     if(!preserveCache){
       localStorage.removeItem(storageKey);nativeCommand({action:'clear',...(previousScope?{scope:previousScope}:{})});
       const operation=window.PipiLocalCache?.clear(previousScope || undefined);
@@ -501,10 +501,16 @@
     }
     window.prompt('pipi-session:' + token,value);
   }
+  let lastSavedUiJson = '', lastSavedUiScope = '', uiWritesInFlight = 0;
   function hydrate(value, ui) {
     if (typeof value !== 'string' || !/^[a-f0-9]{64}$/.test(value)) return false;
-    if (scope && scope !== value) { generation++; saved = null; restored = false; adapter?.clear(); }
+    if (scope && scope !== value) { generation++; saved = null; restored = false; lastSavedUiJson = ''; lastSavedUiScope = ''; adapter?.clear(); }
     scope = value; saved = ui ? cleanCheckpoint(ui) : null; uiSaved = Boolean(ui);
+    if (saved) {
+      const normalized = {...saved, chats:saved.chats.map(({messages,...chat})=>chat)};
+      delete normalized.contacts; delete normalized.version; delete normalized.scope; delete normalized.at;
+      lastSavedUiJson = JSON.stringify(normalized); lastSavedUiScope = value;
+    } else { lastSavedUiJson = ''; lastSavedUiScope = ''; }
     return true;
   }
   function beginSession(value, {cached=false}={}) {
@@ -518,11 +524,11 @@
   function clearSession(options) {
     const requestedChat = pendingChat,completion=forgetDeviceCache(options); pendingChat = requestedChat;return completion;
   }
-  function checkpoint() {
+  function checkpoint(scheduleIdle = true) {
     clearTimeout(saveTimer);
     if (!scope || !adapter?.ready()) return;
     saved = {version:1, scope, at:Date.now(), ...cleanCheckpoint(adapter.capture(saved))};
-    if(!idleSave)idleSave=window.requestIdleCallback?window.requestIdleCallback(()=>{idleSave=0;void persistSaved();},{timeout:1500}):setTimeout(()=>{idleSave=0;void persistSaved();},0);
+    if(scheduleIdle&&!idleSave)idleSave=window.requestIdleCallback?window.requestIdleCallback(()=>{idleSave=0;void persistSaved();},{timeout:1500}):setTimeout(()=>{idleSave=0;void persistSaved();},0);
   }
   async function persistSaved() {
     const captured = saved, originalScope = scope, originalGeneration = generation;
@@ -531,9 +537,16 @@
     // contains drafts and reading positions; it never duplicates message bodies.
     const ui = {...captured, chats:captured.chats.map(({messages,...chat})=>chat)};
     delete ui.contacts; delete ui.version; delete ui.scope; delete ui.at;
+    const signature = JSON.stringify(ui);
+    if (uiWritesInFlight === 0 && signature === lastSavedUiJson && originalScope === lastSavedUiScope) {
+      if (captured === saved) { uiSaved = true; window.dispatchEvent(new CustomEvent('pipi-ui-saved', {detail:{scope}})); }
+      return true;
+    }
+    uiWritesInFlight++;
     try {
       if(await window.PipiLocalCache.saveUi(originalScope,ui)===false)throw new Error('当前浏览器未启用本机离线存储');
       if(originalGeneration!==generation||originalScope!==scope)return false;
+      lastSavedUiJson = signature; lastSavedUiScope = originalScope;
       localStorage.removeItem(storageKey);
       if(captured===saved){uiSaved=true;window.dispatchEvent(new CustomEvent('pipi-ui-saved',{detail:{scope}}));}
       return true;
@@ -543,8 +556,15 @@
       if (!storageWarned) { storageWarned = true; adapter.warn('本机草稿未能保存，关闭页面前请保留文字。'); }
       return false;
     }
+    finally {
+      uiWritesInFlight = Math.max(0, uiWritesInFlight - 1);
+    }
   }
-  async function flush() { checkpoint(); return persistSaved(); }
+  async function flush() {
+    if (idleSave) { if (window.cancelIdleCallback) window.cancelIdleCallback(idleSave); else clearTimeout(idleSave); idleSave = 0; }
+    checkpoint(false);
+    return persistSaved();
+  }
   function setFeedHealthy(connected) {
     feedHealthy = connected === true;
     if(scope)nativeCommand({action:'health',scope,connected:feedHealthy&&!document.hidden});
@@ -628,7 +648,7 @@
     return adapter?.showOffline?.(reason,connecting) === true;
   }
   document.addEventListener('input', scheduleCheckpoint, true);
-  document.addEventListener('scroll', scheduleCheckpoint, true);
+  document.addEventListener('scroll', scheduleCheckpoint, {capture:true, passive:true});
   document.addEventListener('visibilitychange', () => { setFeedHealthy(feedHealthy); if (document.hidden) { void flush(); endGesture(); } });
   window.addEventListener('pagehide', () => { setFeedHealthy(false); void flush(); });
   window.addEventListener('pipi-cache-saved', event => { if(scope&&event.detail?.scope===scope)nativeCommand({action:'snapshot',scope}); });

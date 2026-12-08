@@ -9,9 +9,10 @@
 
   function create(initial) {
     const shell = initial.parentElement, pages = new Map();
-    let current = initial, currentPage, animations = [], finishing, gesture, pendingSwipe, adapter;
+    let current = initial, currentPage, animations = [], finishing, playFrame = 0, gesture, pendingSwipe, adapter;
     initial.classList.add('view-stack-layer');
     function finish() {
+      if (playFrame) { cancelAnimationFrame(playFrame); playFrame = 0; }
       const cleanup = finishing; finishing = null;
       for (const animation of animations) animation.cancel();
       animations = [];
@@ -79,11 +80,25 @@
         top.classList.add('view-stack-sliding'); under.classList.add('view-stack-sliding');
         const {progress = 0, direction = 1} = swipe || {};
         const duration = Math.max(90, Math.round(240 * (1 - progress)));
-        const slide = percent => 'translateX(' + percent + '%)';
-        const motion = animate(top, [{transform:slide(fromBack ? progress * direction * 100 : 100)}, {transform:slide(fromBack ? direction * 100 : 0)}], duration);
-        animate(under, [{transform:slide(fromBack ? -25 + progress * 25 : 0)}, {transform:slide(fromBack ? 0 : -25)}], duration);
-        if (motion) motion.onfinish = finish;
-        else finish();
+        const slide = percent => 'translate3d(' + percent + '%,0,0)';
+        const topStart = slide(fromBack ? progress * direction * 100 : 100);
+        const topEnd = slide(fromBack ? direction * 100 : 0);
+        const underStart = slide(fromBack ? -25 + progress * 25 : 0);
+        const underEnd = slide(fromBack ? 0 : -25);
+        top.style.transform = topStart;
+        under.style.transform = underStart;
+        const startMotion = () => {
+          playFrame = 0;
+          if (!finishing) return;
+          const motion = animate(top, [{transform:topStart}, {transform:topEnd}], duration);
+          animate(under, [{transform:underStart}, {transform:underEnd}], duration);
+          top.style.removeProperty('transform');
+          under.style.removeProperty('transform');
+          if (motion) motion.onfinish = finish;
+          else finish();
+        };
+        if (typeof requestAnimationFrame === 'function') playFrame = requestAnimationFrame(startMotion);
+        else startMotion();
       }};
     }
     function cancelGesture() {
@@ -115,8 +130,8 @@
       if (!gesture) return false;
       const value = Math.max(0, Math.min(1, progress));
       gesture.progress = value;
-      gesture.target.style.transform = 'translateX(' + value * gesture.direction * 100 + '%)';
-      if (gesture.under) gesture.under.style.transform = 'translateX(' + (-25 + value * 25) + '%)';
+      gesture.target.style.transform = 'translate3d(' + value * gesture.direction * 100 + '%,0,0)';
+      if (gesture.under) gesture.under.style.transform = 'translate3d(' + (-25 + value * 25) + '%,0,0)';
       return true;
     }
     function reset() {

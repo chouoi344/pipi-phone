@@ -11,17 +11,32 @@
   const enabled = view => document.documentElement.dataset.skin === 'waterdrop' && view.dataset.route === 'chat';
 
   const wallpaperTones = new Map();
+  const MAX_WALLPAPER_TONES = 16;
   function adaptWallpaper(view, url) {
     if (!url) { delete view.dataset.wallpaperTone; return; }
-    if (!wallpaperTones.has(url)) {
-      const sample = new Promise(resolve => {
+    let sample = wallpaperTones.get(url);
+    if (sample) {
+      wallpaperTones.delete(url);
+      wallpaperTones.set(url, sample);
+    } else {
+      sample = new Promise(resolve => {
         const image = new Image();
         image.onload = () => {
           const canvas = document.createElement('canvas'); canvas.width = canvas.height = 16;
-          const ctx = canvas.getContext('2d'); ctx.drawImage(image, 0, 0, 16, 16);
+          const ctx = canvas.getContext('2d');
+          if (!ctx) { canvas.width = canvas.height = 0; resolve('busy'); return; }
           let pixels;
-          try { pixels = ctx.getImageData(0, 0, 16, 16).data; }
-          catch (error) { if (error.name === 'SecurityError') { resolve('busy'); return; } throw error; }
+          try {
+            ctx.drawImage(image, 0, 0, 16, 16);
+            pixels = ctx.getImageData(0, 0, 16, 16).data;
+          }
+          catch (error) {
+            if (error.name === 'SecurityError') { resolve('busy'); return; }
+            throw error;
+          }
+          finally {
+            canvas.width = 0; canvas.height = 0;
+          }
           let sum = 0, squares = 0;
           for (let i = 0; i < pixels.length; i += 4) {
             const light = .2126*pixels[i] + .7152*pixels[i+1] + .0722*pixels[i+2];
@@ -30,11 +45,15 @@
           const mean = sum/256;
           resolve(mean < 85 ? 'dark' : squares/256 - mean*mean > 1600 ? 'busy' : 'light');
         };
-        image.onerror = () => resolve('busy'); image.src = url.slice(4,-1).replace(/^"|"$/g,'');
+        image.onerror = () => { wallpaperTones.delete(url); resolve('busy'); }; image.src = url.slice(4,-1).replace(/^"|"$/g,'');
       });
+      if (wallpaperTones.size >= MAX_WALLPAPER_TONES) {
+        const oldestKey = wallpaperTones.keys().next().value;
+        if (oldestKey !== undefined) wallpaperTones.delete(oldestKey);
+      }
       wallpaperTones.set(url, sample);
     }
-    wallpaperTones.get(url).then(tone => {
+    sample.then(tone => {
       if (view.querySelector('#chat-messages')?.style.backgroundImage === url) view.dataset.wallpaperTone = tone;
     });
   }
@@ -88,6 +107,7 @@
         view.querySelector('.waterdrop-waiting')?.remove();
         view.querySelector('.waterdrop-awaiting')?.classList.remove('waterdrop-awaiting');
         view.style.removeProperty('--waterdrop-chat-wallpaper');
+        delete view.dataset.wallpaperTone;
         const list = view.querySelector('#chat-messages');
         view.classList.toggle('has-custom-wallpaper', Boolean(list?.style.backgroundImage));
       } else {

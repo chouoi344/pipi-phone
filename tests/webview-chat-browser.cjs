@@ -296,12 +296,13 @@ async function run() {
         const frames = stable ? previous.frames + 1 : 0;
         window.pipiBrowserTapSample = {button, box, frames};
         if (frames < 2) return false;
-        if (box.top < 0 || box.bottom > innerHeight) {
-          button.scrollIntoView({block: 'nearest'});
+        const x = box.left + box.width / 2, y = box.top + box.height / 2;
+        const target = document.elementFromPoint(x, y);
+        if (box.top < 0 || box.bottom > innerHeight || (target && !button.contains(target))) {
+          button.scrollIntoView({block: 'center'});
           return false;
         }
-        const x = box.left + box.width / 2, y = box.top + box.height / 2;
-        return button.contains(document.elementFromPoint(x, y)) && {x, y};
+        return button.contains(target) && {x, y};
       }, {polling: 'raf'}, selector);
       const {x, y} = await hit.jsonValue();
       await hit.dispose();

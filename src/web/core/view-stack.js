@@ -5,11 +5,17 @@
   const key = page => JSON.stringify([page.name, page.arg ?? null]);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const ease = 'cubic-bezier(0.28, 0.78, 0.12, 1)';
+  const isIosTouch = (() => {
+    if (typeof navigator === 'undefined') return false;
+    const ua = String(navigator.userAgent || '');
+    return /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints || 0) > 1);
+  })();
   let activeStack;
 
   function create(initial) {
     const shell = initial.parentElement, pages = new Map();
     let current = initial, currentPage, animations = [], finishing, playFrame = 0, gesture, pendingSwipe, adapter;
+    let iosEdgeTouch = null, iosEdgeGestureAt = 0;
     initial.classList.add('view-stack-layer');
     function finish() {
       if (playFrame) { cancelAnimationFrame(playFrame); playFrame = 0; }
@@ -53,6 +59,8 @@
       finish(); cancelGesture();
       const swipe = fromBack ? pendingSwipe : null;
       pendingSwipe = null;
+      const skipIosNativeBack = Boolean(fromBack && isIosTouch && !swipe && iosEdgeGestureAt > 0 && (performance.now() - iosEdgeGestureAt) < 3000);
+      if (skipIosNativeBack) iosEdgeGestureAt = 0;
       if (currentPage && key(currentPage) === key(page)) return {element:current, reused:true, play() {}};
       const outgoing = current, outgoingPage = currentPage;
       if (outgoingPage) pages.set(key(outgoingPage), outgoing);
@@ -74,7 +82,7 @@
         for (const [id, node] of pages) if (!tabs.has(node.dataset.route) && !keep.has(id)) { if (node !== current) hidden(node); pages.delete(id); }
       };
       return {element:current, reused, play() {
-        if (!outgoingPage || (!fromBack && tabs.has(page.name)) || (fromBack && tabs.has(outgoingPage.name)) || reduced.matches) { finish(); return; }
+        if (!outgoingPage || (!fromBack && tabs.has(page.name)) || (fromBack && tabs.has(outgoingPage.name)) || reduced.matches || skipIosNativeBack) { finish(); return; }
         const top = fromBack ? outgoing : current, under = fromBack ? current : outgoing;
         top.classList.remove('view-stack-underlay'); under.classList.add('view-stack-underlay');
         top.classList.add('view-stack-sliding'); under.classList.add('view-stack-sliding');
@@ -137,32 +145,64 @@
     function reset() {
       finish(); cancelGesture();
       pendingSwipe = null;
+      iosEdgeTouch = null;
+      iosEdgeGestureAt = 0;
       for (const node of pages.values()) if (node !== current) hidden(node);
       pages.clear(); currentPage = null;
     }
     let touch;
-    shell.addEventListener('touchstart', event => {
-      if (window.PipiNativeHost?.capabilities.edgeSwipe || event.touches.length !== 1) return;
-      const point = event.touches[0], bounds = shell.getBoundingClientRect();
-      if (point.clientX - bounds.left > 24 || !adapter?.canBack()) return;
-      touch = {x:point.clientX, y:point.clientY, width:adapter.target().getBoundingClientRect().width, started:false, distance:0, at:performance.now()};
-    }, {passive:true});
-    shell.addEventListener('touchmove', event => {
-      if (!touch) return;
-      const point = event.touches[0], dx = point.clientX - touch.x, dy = point.clientY - touch.y;
-      if (!touch.started) {
-        if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) { touch = null; return; }
-        if (dx < 8) return;
-        touch.started = back('start');
-      }
-      if (touch.started) { event.preventDefault(); touch.distance = Math.max(0, dx); back('progress', touch.distance / touch.width); }
-    }, {passive:false});
-    shell.addEventListener('touchend', () => {
-      if (!touch) return;
-      const entry = touch; touch = null;
-      if (entry.started) back(entry.distance > entry.width * .32 || entry.distance > 50 && entry.distance / (performance.now() - entry.at) > .4 ? 'commit' : 'cancel');
-    });
-    shell.addEventListener('touchcancel', () => { touch = null; cancelGesture(); });
+    if (isIosTouch) {
+      // iOS Safari and iOS standalone PWAs provide native interactive edge-swipe
+      // navigation. Running a second JS edge-swipe handler here races with WKWebView
+      // and causes double history.back() pops plus duplicate slide animations.
+      shell.addEventListener('touchstart', event => {
+        if (event.touches.length !== 1) { iosEdgeTouch = null; return; }
+        const point = event.touches[0], bounds = shell.getBoundingClientRect();
+        const fromLeft = point.clientX - bounds.left <= 36;
+        const fromRight = bounds.right - point.clientX <= 36;
+        iosEdgeTouch = fromLeft || fromRight ? {x:point.clientX, y:point.clientY, moved:false} : null;
+      }, {passive:true});
+      shell.addEventListener('touchmove', event => {
+        if (!iosEdgeTouch || event.touches.length !== 1) return;
+        const point = event.touches[0], dx = point.clientX - iosEdgeTouch.x, dy = point.clientY - iosEdgeTouch.y;
+        if (Math.abs(dx) >= 14 && Math.abs(dx) > Math.abs(dy)) {
+          iosEdgeTouch.moved = true;
+          iosEdgeGestureAt = performance.now();
+        }
+      }, {passive:true});
+      shell.addEventListener('touchend', () => {
+        if (iosEdgeTouch?.moved) iosEdgeGestureAt = performance.now();
+        iosEdgeTouch = null;
+      }, {passive:true});
+      shell.addEventListener('touchcancel', () => {
+        if (iosEdgeTouch) iosEdgeGestureAt = performance.now();
+        iosEdgeTouch = null;
+      }, {passive:true});
+      shell.addEventListener('click', () => { iosEdgeGestureAt = 0; }, true);
+    } else {
+      shell.addEventListener('touchstart', event => {
+        if (window.PipiNativeHost?.capabilities.edgeSwipe || event.touches.length !== 1) return;
+        const point = event.touches[0], bounds = shell.getBoundingClientRect();
+        if (point.clientX - bounds.left > 24 || !adapter?.canBack()) return;
+        touch = {x:point.clientX, y:point.clientY, width:adapter.target().getBoundingClientRect().width, started:false, distance:0, at:performance.now()};
+      }, {passive:true});
+      shell.addEventListener('touchmove', event => {
+        if (!touch) return;
+        const point = event.touches[0], dx = point.clientX - touch.x, dy = point.clientY - touch.y;
+        if (!touch.started) {
+          if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) { touch = null; return; }
+          if (dx < 8) return;
+          touch.started = back('start');
+        }
+        if (touch.started) { event.preventDefault(); touch.distance = Math.max(0, dx); back('progress', touch.distance / touch.width); }
+      }, {passive:false});
+      shell.addEventListener('touchend', () => {
+        if (!touch) return;
+        const entry = touch; touch = null;
+        if (entry.started) back(entry.distance > entry.width * .32 || entry.distance > 50 && entry.distance / (performance.now() - entry.at) > .4 ? 'commit' : 'cancel');
+      });
+      shell.addEventListener('touchcancel', () => { touch = null; cancelGesture(); });
+    }
     const api = {activate, back, reset, cancelGesture, invalidate() { for (const node of pages.values()) if (node !== current) node.dataset.keepAliveDirty = 'true'; }, rendered:page => { currentPage = {...page}; pages.set(key(page), current); }, connect:value => { adapter = value; }, get element() { return current; }};
     activeStack = api; return api;
   }

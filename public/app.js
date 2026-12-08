@@ -850,8 +850,9 @@
       slowReplyRole='';chatProgressSequence++;
     }
     const samePage=route.name===name&&(route.arg??null)===(nextArg??null);
+    const isRootTab=['chats','contacts','discover','me'].includes(name);
     if(name==='chat'&&!fromBack&&arg?.scroll==='bottom')forceBottomRole=nextArg;
-    if(!fromBack&&!replace){if(['chats','contacts','discover','me'].includes(name))navStack.length=0;else if(route.name!==name||route.arg!==nextArg)navStack.push({...route});}
+    if(!fromBack&&!replace){if(isRootTab)navStack.length=0;else if(route.name!==name||route.arg!==nextArg)navStack.push({...route});}
     if(name!=='chat'||route.name!=='chat'||route.arg!==nextArg){
       const draft=name==='chat'?drafts.get(nextArg):null;
       composeText=draft?.text||'';composeImage=draft?.image||'';composeImageMeta=draft?.imageMeta||null;composeStickerId=draft?.stickerId||'';quoteId=draft?.quote||'';
@@ -864,8 +865,8 @@
     view=transition.element;reuseViewLayer=transition.reused&&!view.dataset.keepAliveDirty;
     if(name==='chat'&&transition.reused){const list=view.querySelector('#chat-messages');if(list?.dataset.scrollReady==='true')resetChatViewportBaseline(list);}
     delete view.dataset.keepAliveDirty;
-    if(!fromBack&&['chats','contacts','discover','me'].includes(name))globalSearchTerm='';
-    if(!fromBack)history[replace||samePage?'replaceState':'pushState']({pipi:true,route:{...route},stack:[...navStack]},'');
+    if(!fromBack&&isRootTab)globalSearchTerm='';
+    if(!fromBack)history[replace||samePage||isRootTab?'replaceState':'pushState']({pipi:true,route:{...route},stack:[...navStack]},'');
     searchOpen = false; searchTerm = name==='contacts'&&fromBack?contactsReturn?.term||'':'';if(name==='contacts'&&!fromBack&&contactsReturn?.term)contactsReturn=null;
     const momentsPosition=name==='moments'&&fromBack?history.state?.route?.momentsPosition:null;
     const farmPosition=name==='farm'&&fromBack?history.state?.route?.farmPosition:null;
@@ -905,7 +906,10 @@
   }
   document.addEventListener('touchstart',event=>{
     if(event.touches.length!==1||skipRootTouchLock(event.target)){rootTouch=null;return;}
-    const finger=event.touches[0],found=scrollableAncestor(event.target);
+    const finger=event.touches[0];
+    // Preserve native iOS/mobile edge-swipe back/forward gestures.
+    if(finger.clientX<=28||(window.innerWidth>0&&finger.clientX>=window.innerWidth-28)){rootTouch=null;return;}
+    const found=scrollableAncestor(event.target);
     rootTouch={x:finger.clientX,y:finger.clientY,lastY:finger.clientY,axis:'',scrollerY:found.y,scrollerX:found.x};
   },{passive:true});
   document.addEventListener('touchmove',event=>{

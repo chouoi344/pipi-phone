@@ -19,6 +19,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -29,6 +33,7 @@ final class DirectRelayClient {
     static final int MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
     static final int MIN_TIMEOUT_MS = 5_000;
     static final int MAX_TIMEOUT_MS = 600_000;
+    static final int MAX_CONCURRENT = 8;
     private static final Set<String> FORBIDDEN_HEADERS = Set.of(
             "cookie", "x-pipi-local-gate", "x-csrf-token", "host", "connection", "content-length"
     );
@@ -37,7 +42,7 @@ final class DirectRelayClient {
         void onResult(String jsonPayload);
     }
 
-    private static final class ActiveCall {
+    private final class ActiveCall {
         final AtomicBoolean cancelled = new AtomicBoolean(false);
         volatile HttpURLConnection connection;
         volatile Future<?> future;
@@ -45,17 +50,24 @@ final class DirectRelayClient {
         void cancel() {
             cancelled.set(true);
             HttpURLConnection conn = connection;
-            if (conn != null) {
-                try { conn.disconnect(); } catch (RuntimeException ignored) {}
-            }
+            if (conn != null) disconnectAsync(conn);
             Future<?> task = future;
             if (task != null) task.cancel(true);
         }
     }
 
     private final boolean allowLoopbackForTest;
-    private final ExecutorService executor = Executors.newCachedThreadPool(runnable -> {
-        Thread thread = new Thread(runnable, "pipi-direct-relay");
+    private final AtomicBoolean closed = new AtomicBoolean(false);
+    private final ExecutorService executor = new ThreadPoolExecutor(
+            0, MAX_CONCURRENT, 30L, TimeUnit.SECONDS, new SynchronousQueue<>(),
+            runnable -> {
+                Thread thread = new Thread(runnable, "pipi-direct-relay");
+                thread.setDaemon(true);
+                return thread;
+            }
+    );
+    private final ExecutorService disconnectExecutor = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "pipi-direct-relay-close");
         thread.setDaemon(true);
         return thread;
     });
@@ -71,6 +83,25 @@ final class DirectRelayClient {
 
     boolean hasActive() {
         return !active.isEmpty();
+    }
+
+    String[] activeIds() {
+        return active.keySet().toArray(new String[0]);
+    }
+
+    private void disconnectAsync(HttpURLConnection conn) {
+        if (conn == null) return;
+        try {
+            disconnectExecutor.execute(() -> {
+                try { conn.disconnect(); } catch (RuntimeException ignored) {}
+            });
+        } catch (RejectedExecutionException ignored) {
+            Thread fallback = new Thread(() -> {
+                try { conn.disconnect(); } catch (RuntimeException ignored2) {}
+            }, "pipi-direct-relay-close-fallback");
+            fallback.setDaemon(true);
+            fallback.start();
+        }
     }
 
     static boolean isAllowedTarget(String rawUrl, boolean allowLoopbackForTest) {
@@ -101,12 +132,22 @@ final class DirectRelayClient {
     }
 
     boolean start(String id, String rawUrl, JSONObject headers, String bodyJson, int timeoutMs, Callback callback) {
-        if (id == null || !id.matches("[a-f0-9]{16,64}") || callback == null || bodyJson == null) return false;
+        if (closed.get() || id == null || !id.matches("[a-f0-9]{16,64}") || callback == null || bodyJson == null) return false;
+        if (active.size() >= MAX_CONCURRENT) return false;
         int clampedTimeout = Math.max(MIN_TIMEOUT_MS, Math.min(MAX_TIMEOUT_MS, timeoutMs > 0 ? timeoutMs : 45_000));
         ActiveCall call = new ActiveCall();
         if (active.putIfAbsent(id, call) != null) return false;
-        call.future = executor.submit(() -> execute(id, rawUrl, headers, bodyJson, clampedTimeout, call, callback));
-        return true;
+        try {
+            call.future = executor.submit(() -> execute(id, rawUrl, headers, bodyJson, clampedTimeout, call, callback));
+            if (closed.get()) {
+                cancel(id);
+                return false;
+            }
+            return true;
+        } catch (RejectedExecutionException rejected) {
+            active.remove(id, call);
+            return false;
+        }
     }
 
     void cancel(String id) {
@@ -122,8 +163,10 @@ final class DirectRelayClient {
     }
 
     void close() {
+        closed.set(true);
         cancelAll();
         executor.shutdownNow();
+        disconnectExecutor.shutdown();
     }
 
     private void execute(String id, String rawUrl, JSONObject headers, String bodyJson,
@@ -139,6 +182,10 @@ final class DirectRelayClient {
             URL url = new URL(rawUrl);
             conn = (HttpURLConnection) url.openConnection();
             call.connection = conn;
+            if (call.cancelled.get()) {
+                conn.disconnect();
+                return;
+            }
             conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(Math.min(15_000, timeoutMs));
             conn.setReadTimeout(timeoutMs);
@@ -169,7 +216,7 @@ final class DirectRelayClient {
                 finishError(id, call, "network", callback);
                 return;
             }
-            if (call.cancelled.get() || active.remove(id, call) == false) return;
+            if (call.cancelled.get() || !active.remove(id, call)) return;
             JSONObject result = new JSONObject();
             result.put("id", id);
             result.put("status", status);
@@ -178,7 +225,7 @@ final class DirectRelayClient {
             callback.onResult(result.toString());
         } catch (SocketTimeoutException timeout) {
             finishError(id, call, "timeout", callback);
-        } catch (IOException | JSONException | RuntimeException error) {
+        } catch (Exception error) {
             finishError(id, call, "network", callback);
         } finally {
             active.remove(id, call);

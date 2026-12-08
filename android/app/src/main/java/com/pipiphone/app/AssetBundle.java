@@ -159,7 +159,7 @@ final class AssetBundle {
                 String html;
                 try (InputStream source = stream) { html = readUtf8(source, 256 * 1024); }
                 String scope=scopeForReading.current();
-                html = html.replace("<script ", "<script nonce=\"" + token + "\" ").replace("<head>", "<head><script nonce=\"" + token + "\">window.__pipiLocalMode=" + localMode + ";window.__pipiKeepalive=" + !localMode + ";window.__pipiSessionResume=true;window.__pipiSessionEvents=true;</script><meta name=\"pipi-offline-scope\" content=\"" + scope + "\"><meta name=\"pipi-client-compat\" content=\"1\"><meta name=\"pipi-recording\" content=\"" + token + "\">");
+                html = html.replace("<script ", "<script nonce=\"" + token + "\" ").replace("<head>", "<head><script nonce=\"" + token + "\">window.__pipiLocalMode=" + localMode + ";window.__pipiAndroidDirectRelay=" + !localMode + ";window.__pipiKeepalive=" + !localMode + ";window.__pipiSessionResume=true;window.__pipiSessionEvents=true;</script><meta name=\"pipi-offline-scope\" content=\"" + scope + "\"><meta name=\"pipi-client-compat\" content=\"1\"><meta name=\"pipi-recording\" content=\"" + token + "\">");
                 stream = new ByteArrayInputStream(html.getBytes(StandardCharsets.UTF_8));
                 microphoneToken = token;
                 scriptPolicy = "'nonce-" + token + "'";

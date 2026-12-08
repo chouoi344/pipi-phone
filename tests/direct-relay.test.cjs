@@ -98,11 +98,17 @@ test('DirectRelay transport: success, ack timeout fallback, alive extension + ti
   relay.handleResult('sess-1',{id:sseEvents[6].data.id,status:413,text:'too large'});
   await assert.rejects(p7,err=>err.code==='PROVIDER_REQUEST_TOO_LARGE'&&err.upstreamStatus===413);
 
+  // 6b. 3xx redirect maps to PROVIDER_REDIRECT
+  const p7b=transport(cfg,'/chat/completions',{body:{model:cfg.model,messages:[{role:'user',content:'redir'}]}});
+  await new Promise(r=>setTimeout(r,15));
+  relay.handleResult('sess-1',{id:sseEvents[7].data.id,status:302,text:''});
+  await assert.rejects(p7b,err=>err.code==='PROVIDER_REDIRECT'&&err.upstreamStatus===302);
+
   // 7. Signal abort emits direct-cancel and rejects with AbortError
   const ac=new AbortController();
   const p8=transport(cfg,'/chat/completions',{body:{model:cfg.model,messages:[{role:'user',content:'cancel'}]},signal:ac.signal});
   await new Promise(r=>setTimeout(r,15));
-  const cancelId=sseEvents[7].data.id;
+  const cancelId=sseEvents[8].data.id;
   ac.abort();
   await assert.rejects(p8,err=>err.name==='AbortError');
   assert.equal(sseEvents.at(-1).event,'direct-cancel');
@@ -188,7 +194,11 @@ test('Server direct-relay routes, dynamic CSP connect-src, and localMode blockin
   });
   assert.equal(saveWaiting.status,200);
 
-  // Dynamic CSP connect-src now includes the configured chat model origin
+  // Dynamic CSP connect-src: unauthenticated gets strictly 'self'; authenticated includes configured chat relay origin
+  const unauthStatus=await fetch(base+'/api/status');
+  const unauthCsp=unauthStatus.headers.get('content-security-policy');
+  assert.ok(unauthCsp.includes("connect-src 'self';"),unauthCsp);
+  assert.ok(!unauthCsp.includes(`http://127.0.0.1:${relayPort}`),unauthCsp);
   const statusRes=await fetch(base+'/api/status',{headers:{Cookie:cookie}});
   const csp=statusRes.headers.get('content-security-policy');
   assert.ok(csp.includes(`connect-src 'self'`),csp);

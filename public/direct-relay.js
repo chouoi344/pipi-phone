@@ -39,7 +39,7 @@
     const body=JSON.stringify(payload);
     try{
       if(typeof navigator.sendBeacon==='function'){
-        if(navigator.sendBeacon(url,new Blob([body],{type:'application/json'})))return;
+        if(navigator.sendBeacon(url,new Blob([body],{type:'text/plain;charset=UTF-8'})))return;
       }
       fetch(url,{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body}).catch(()=>{});
     }catch{}
@@ -49,7 +49,10 @@
   }
   function sendResult(payload){
     const body=JSON.stringify(payload);
-    fetch('/api/direct/result',{method:'POST',credentials:'same-origin',keepalive:body.length<60000,headers:{'Content-Type':'application/json'},body}).catch(()=>{});
+    fetch('/api/direct/result',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body}).catch(()=>{});
+  }
+  function clearProbeCache(){
+    try{localStorage.removeItem(PROBE_CACHE_KEY);}catch{}
   }
   function readProbeCache(){
     try{const raw=localStorage.getItem(PROBE_CACHE_KEY);return raw?JSON.parse(raw):null;}
@@ -87,19 +90,22 @@
         }
         const controller=new AbortController();
         const timer=setTimeout(()=>controller.abort(),8000);
-        let ok=false;
+        let ok=false,cspBlocked=false;
+        const onCsp=event=>{if(event.effectiveDirective==='connect-src'||event.violatedDirective?.startsWith('connect-src'))cspBlocked=true;};
+        document.addEventListener('securitypolicyviolation',onCsp);
         try{
           const resp=await fetch(target.url,{
             method:'GET',
             headers:target.headers||{},
             mode:'cors',
             credentials:'omit',
+            redirect:'error',
             signal:controller.signal,
           });
           ok=resp.ok;
         }catch{ok=false;}
-        finally{clearTimeout(timer);}
-        writeProbeCache({key,ok,checkedAt:Date.now()});
+        finally{clearTimeout(timer);document.removeEventListener('securitypolicyviolation',onCsp);}
+        if(ok||!cspBlocked)writeProbeCache({key,ok,checkedAt:Date.now()});
         if(ok)await sayHello('ios');
       }catch{}
     })().finally(()=>{probePending=null;});
@@ -134,18 +140,25 @@
     return entry;
   }
   function startAndroidRequest(req){
-    const id=req.id;
+    const id=req.id,timeoutMs=Math.max(1000,Number(req.timeoutMs)||45000);
     const entry={id,kind:'android',startedAt:Date.now(),aliveTimer:null,timeoutTimer:null,cancelled:false};
     inflight.set(id,entry);
     sendAlive(id);
     entry.aliveTimer=setInterval(()=>{if(inflight.has(id))sendAlive(id);},5000);
+    entry.timeoutTimer=setTimeout(()=>{
+      const stale=cleanupEntry(id);
+      if(!stale||stale.cancelled)return;
+      stale.cancelled=true;
+      nativeCommand({action:'cancel',id});
+      sendResult({id,networkError:'timeout'});
+    },timeoutMs+5000);
     const ack=nativeCommand({
       action:'start',
       id,
       url:req.url,
       headers:req.headers||{},
       body:JSON.stringify(req.body),
-      timeoutMs:Number(req.timeoutMs)||45000,
+      timeoutMs,
     });
     if(!ack||ack.ok!==true){
       cleanupEntry(id);
@@ -185,6 +198,7 @@
         body:JSON.stringify(req.body),
         mode:'cors',
         credentials:'omit',
+        redirect:'error',
         signal:controller.signal,
       });
       const text=await resp.text();
@@ -199,6 +213,7 @@
       if(!inflight.has(id)||entry.cancelled)return;
       cleanupEntry(id);
       const kind=entry.timedOut?'timeout':error?.name==='TypeError'?'cors':'network';
+      if(kind==='cors')clearProbeCache();
       sendResult({id,networkError:kind});
     }
   }
@@ -235,16 +250,17 @@
     if(!kind)return;
     if(document.hidden){
       handoffAll();
-      postBeacon('/api/direct/visibility',{deviceId:deviceId(),hidden:true});
+      if(kind==='android')postBeacon('/api/direct/visibility',{deviceId:deviceId(),hidden:true});
     }else{
-      postBeacon('/api/direct/visibility',{deviceId:deviceId(),hidden:false});
+      if(kind==='android')postBeacon('/api/direct/visibility',{deviceId:deviceId(),hidden:false});
       if(kind==='ios')void probeIosAndRegister(false);
     }
   });
   window.addEventListener('pagehide',()=>{
-    if(!clientKind())return;
+    const kind=clientKind();
+    if(!kind)return;
     handoffAll();
-    postBeacon('/api/direct/visibility',{deviceId:deviceId(),hidden:true});
+    if(kind==='android')postBeacon('/api/direct/visibility',{deviceId:deviceId(),hidden:true});
   });
   window.addEventListener('pipi:state-change',onStateChange);
   window.PipiDirectRelay=Object.freeze({

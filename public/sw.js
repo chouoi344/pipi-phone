@@ -78,18 +78,15 @@ async function rememberShell(urls,programs){
 async function openShell(event){
   const cache=await caches.open(shellCache),saved=await cache.match(shellURL);
   if(!saved)return fetch(event.request);
-  if(['reload','no-cache','no-store'].includes(event.request.cache)||await cache.match(updateKey)){
-    return fetch(event.request).catch(()=>saved);
-  }
   if(self.navigator?.onLine===false)return saved;
-  event.waitUntil(optional((async()=>{
-    const latest=await fetch(shellURL,{method:'HEAD',cache:'no-cache',credentials:'omit',redirect:'error'});
-    if(latest.ok&&latest.headers.get('X-Pipi-Public-Shell')!==saved.headers.get('X-Pipi-Public-Shell')){
-      await cache.put(updateKey,new Response('1'));
-      for(const client of await self.clients?.matchAll?.({type:'window'})||[])client.postMessage({type:'pipi-shell-update-ready'});
+  // Prefer the live document when online so authenticated CSP connect-src stays current;
+  // fall back to the cached shell immediately if the network is unreachable.
+  return fetch(event.request).then(response=>{
+    if(response.ok&&response.headers.get('X-Pipi-Public-Shell')&&response.headers.get('X-Pipi-Public-Shell')!==saved.headers.get('X-Pipi-Public-Shell')){
+      event.waitUntil(optional(cache.put(updateKey,new Response('1'))));
     }
-  })()));
-  return saved;
+    return response;
+  }).catch(()=>saved);
 }
 self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate',event=>event.waitUntil(self.clients?.claim?.()));
@@ -110,14 +107,18 @@ self.addEventListener('push',event=>{
 });
 self.addEventListener('notificationclick',event=>{
   event.notification.close();
-  const roleId=event.notification.data?.roleId;
-  if(typeof roleId!=='string'||!roleId||roleId.length>200)return;
+  const rawRoleId=event.notification.data?.roleId;
+  const roleId=typeof rawRoleId==='string'&&rawRoleId&&rawRoleId.length<=200?rawRoleId:'';
   event.waitUntil((async()=>{
     const windows=await self.clients?.matchAll?.({type:'window',includeUncontrolled:true})||[];
     const appWindows=windows.filter(client=>{const url=new URL(client.url);return url.origin===origin&&['/','/index.html'].includes(url.pathname);});
     const client=appWindows.find(item=>item.focused)||appWindows.find(item=>item.visibilityState==='visible')||appWindows[0];
-    if(client){await client.focus();client.postMessage({type:'pipi-open-chat',roleId});}
-    else await self.clients?.openWindow?.('/#'+new URLSearchParams({pipiOpenChat:roleId}));
+    if(client){
+      await client.focus().catch(()=>{});
+      if(roleId)client.postMessage({type:'pipi-open-chat',roleId});
+    }else{
+      await self.clients?.openWindow?.(roleId?'/#'+new URLSearchParams({pipiOpenChat:roleId}):'/');
+    }
   })());
 });
 self.addEventListener('message',event=>{

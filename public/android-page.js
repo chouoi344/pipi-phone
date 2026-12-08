@@ -53,12 +53,15 @@
       showSection:iosStandalone||supported,
     };
   }
+  function sessionReadyForPush(){
+    return Boolean(!adapter?.isLocalMode?.()&&(adapter?.isSessionWritable?adapter.isSessionWritable():adapter?.isSessionConfirmed?.()));
+  }
   function reportVisibility(hidden){
-    if(isNativeAndroid||adapter?.isLocalMode?.()||!adapter?.isSessionConfirmed?.())return;
+    if(isNativeAndroid||!sessionReadyForPush())return;
     const payload=JSON.stringify({deviceId:ensureDeviceId(),hidden:Boolean(hidden)});
     try{
       if(hidden&&typeof navigator.sendBeacon==='function'){
-        if(navigator.sendBeacon('/api/direct/visibility',new Blob([payload],{type:'application/json'})))return;
+        if(navigator.sendBeacon('/api/direct/visibility',new Blob([payload],{type:'text/plain;charset=UTF-8'})))return;
       }
       fetch('/api/direct/visibility',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:payload}).catch(()=>{});
     }catch{}
@@ -122,7 +125,7 @@
     }
   }
   async function syncWebPush({force=false}={}){
-    if(isNativeAndroid||adapter?.isLocalMode?.()||!adapter?.isSessionConfirmed?.())return;
+    if(isNativeAndroid||!sessionReadyForPush())return;
     const push=webPushPreferences();
     if(!push.wanted||!push.supported||push.permission!=='granted')return;
     const preview=webPreferences().preview;
@@ -206,11 +209,11 @@
     const unread=state.roles.reduce((count,item)=>count+(item.deleted||item.muted||item.permissions?.blocked?0:Number(item.unread)||0),0);
     document.title='【'+Math.max(1,unread+backgroundCurrentMessages.size)+'条新消息】屁屁机';
     const preferences=webPreferences(),push=webPushPreferences();
-    if(push.iosStandalone&&push.enabled)return;
+    if(push.enabled)return;
     if(!preferences.enabled||!preferences.supported||!preferences.secure||preferences.permission!=='granted')return;
     const generation=webGeneration;
     const current=()=>{const value=webPreferences();return generation===webGeneration&&backgrounded()&&value.enabled&&value.supported&&value.secure&&value.permission==='granted'?value:null;};
-    const options=value=>({body:value.preview?messagePreview(message,role):'收到一条新消息',icon:'/icons/pipi-192.png',badge:'/icons/pipi-192.png',tag:'pipi-chat-'+role.id,renotify:true,data:{roleId:role.id}});
+    const options=value=>({body:value.preview?messagePreview(message,role):'收到一条新消息',icon:'/icons/pipi-192.png',badge:'/icons/pipi-192.png',tag:'pipi-role-'+role.id,renotify:true,data:{roleId:role.id}});
     const deliver=async()=>{
       let claimed=false,delivered=false,marked=false,previous;
       try{
@@ -249,7 +252,7 @@
   }
   function remember(state) { for (const message of state.messages) { latestAt = Math.max(latestAt, message.createdAt); if (incoming(message)) seen.add(message.id); } seeded = true;publishNotificationCursor(state); }
   function dismiss() { notification?.remove(); notification = null; clearTimeout(noticeTimer); }
-  function clear() { dismiss(); seen.clear(); latestAt = 0; seeded = false; restoreWebTitle(); }
+  function clear() { dismiss(); seen.clear(); latestAt = 0; seeded = false; lastSyncedWebPushKey = ''; restoreWebTitle(); }
   function rebase(state) { clear(); remember(state); }
   function observeState(previous, next, candidates = next.messages) {
     if (!previous) { rebase(next); return; }
@@ -336,7 +339,7 @@
   window.addEventListener('pagehide', () => reportVisibility(true));
   window.addEventListener('blur',dismiss);
   window.addEventListener('focus',()=>{if(!backgrounded())restoreWebTitle();});
-  window.PipiChatNotice = Object.freeze({observeState, navigated, clear, rebase, dismiss, webPreferences, setWebEnabled, setWebPreview, webPushPreferences, setWebPushEnabled, syncWebPush, reportVisibility, deviceId: ensureDeviceId, connect(value) { adapter = value; }});
+  window.PipiChatNotice = Object.freeze({observeState, navigated, clear, rebase, dismiss, webPreferences, setWebEnabled, setWebPreview, webPushPreferences, setWebPushEnabled, syncWebPush, reportVisibility, deviceId: ensureDeviceId, connect(value) { adapter = Object.assign({}, adapter, value); }});
 })();
 (() => {
   const native = /\bPipiPhoneAndroid\/1(?:\.|\b)/.test(navigator.userAgent);

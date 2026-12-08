@@ -437,8 +437,9 @@
     const roles=P().getState()?.roles||[];
     const role=roleId?roles.find(friend=>friend.id===roleId):preview?roles[0]:null;
     if(!role)return '<header class="topbar"><button class="back-btn" data-action="back" aria-label="返回">'+P().icons.back+'</button><h2>好友配置</h2></header><div class="content page-content">找不到好友。</div>';
-    const id=role.id;
-    const ui=session(id),d=ui.data;
+    const id=role.id,ui=session(id);
+    if(P().isLocalMode?.()&&['interaction','moments'].includes(ui.category))ui.category='basic';
+    const d=ui.data;
     if(d&&!ui.loading&&!ui.loadError&&P().getState().revision>d.revision)load(id);
     const categoryButton = ({key,label,icon}) => {
       const selected = ui.category === key;
@@ -633,7 +634,8 @@
       panel.innerHTML=window.PipiEngine.renderRoleLibrary(key,id);
       window.PipiEngine.bindRoleLibrary(key,id,panel,image=>openLifeView('表情预览',`<img class="life-sticker-preview" src="${esc(image)}" alt="表情">`));
     }
-    for(const button of categoryButtons)button.onclick=()=>{
+    for(const button of categoryButtons)button.onclick=event=>{
+      if(P().isLocalMode?.()&&['interaction','moments'].includes(button.dataset.lifeCategory)){P().blockServerOnly(event);return;}
       if(ui.category===button.dataset.lifeCategory)return;
       ui.category=button.dataset.lifeCategory;
       root.dataset.ptCategory=ui.category;
@@ -660,6 +662,11 @@
       loadMoments(id,ui.momentFeed.month,Number(el.dataset.momentPage));
     });
     document.querySelectorAll('[data-life-action]').forEach(el=>el.onclick=()=>perform(id,el.dataset.lifeAction,el));
+    root.addEventListener('click',event=>{
+      if(!P().isLocalMode?.())return;
+      const photoToggle=event.target.closest('[data-role-moments-photo-toggle]')||event.target.closest('label')?.querySelector('[data-role-moments-photo-toggle]');
+      if(photoToggle)P().blockServerOnly(event);
+    },true);
     for(const input of root.querySelectorAll('[data-basic-image]')){
       const key=input.dataset.basicImage;
       const pick=root.querySelector('[data-pick-image="'+key+'"]');

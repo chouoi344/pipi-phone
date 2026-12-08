@@ -69,6 +69,7 @@
   }
 
   function bindOverview(){
+    if(P().isLocalMode?.()){P().blockServerOnly();return;}
     const region=document.querySelector('#view [data-reminder-overview]');
     const content=region.closest('.content');
     const form=content.querySelector('#engine-module-form');
@@ -219,6 +220,7 @@
   }
 
   function bind(roleId){
+    if(P().isLocalMode?.()){P().blockServerOnly();return;}
     for(const button of document.querySelectorAll('#view [data-reminder-action]'))button.onclick=()=>{
       const view=entry(roleId);
       switch(button.dataset.reminderAction){

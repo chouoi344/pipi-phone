@@ -124,6 +124,10 @@
     };
     const suffix=root.querySelector('[data-life-field="patText"]');
     if(suffix)suffix.oncompositionend=()=>{ui.draft['basic.patText']=suffix.value;updatePatPreview();};
+    root.addEventListener('click',event=>{
+      if(!P().isLocalMode?.()||!event.target.closest('[data-life-scope="interaction"]'))return;
+      P().blockServerOnly(event);
+    },true);
     root.oninput=({target,isComposing})=>{
       switch(target.dataset.lifeField){
         case 'bio': target.parentElement.dataset.text=target.value; break;

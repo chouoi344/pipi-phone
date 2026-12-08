@@ -661,6 +661,12 @@
     if(name==='engine-module'&&arg==='scheduler')window.PipiReminders.bindOverview();
     bindEngineActions(document,arg);
     const moduleForm=document.querySelector('#engine-module-form');
+    moduleForm?.addEventListener?.('click',event=>{
+      if(!P().isLocalMode?.())return;
+      const input=event.target.closest('input[type=checkbox][name]')||event.target.closest('label')?.querySelector('input[type=checkbox][name]'),id=moduleForm.dataset.module;
+      if(!input||!(id==='actions'&&['allowMoments','allowReminders'].includes(input.name)||id==='selfie'&&input.name==='autoMomentsPhoto'))return;
+      event.preventDefault();event.stopPropagation();P().blockServerOnly();
+    },true);
     if(moduleForm?.dataset.module==='voice')bindVoiceSettings(moduleForm);
     else if(moduleForm?.dataset.module==='outreach')bindOutreachSettings(moduleForm);
     else if(moduleForm)moduleForm.onsubmit=event=>{
@@ -756,6 +762,7 @@
       P().actionSheet((key==='faceReferences'?'三视图':'全身图')+' · 第'+(Number(index)+1)+'张',actions);
     });
     const imgToggle=root.querySelector('#ref-image-mode'),mpToggle=root.querySelector('#ref-moments-photo-mode');
+    if(mpToggle)mpToggle.onclick=event=>{if(!P().isLocalMode?.())return;P().blockServerOnly(event);};
     if(imgToggle)imgToggle.onchange=()=>task(async()=>{
       await P().act('role.save',{id:roleId,imageMode:imgToggle.checked?'on':'off'});
       P().refresh();P().toast(imgToggle.checked?'已允许该联系人生图':'已关闭该联系人生图权限');
@@ -897,6 +904,7 @@
     }
   }
   async function action(action,control,arg) {
+    if(P().isLocalMode?.()&&(action==='moments-settings'||action==='module'&&['outreach','scheduler'].includes(control.dataset.module))){P().blockServerOnly();return;}
     if(action==='usage'){await window.PipiUsage.open();return;}
     const routes={models:'providers',functions:'engine-functions'};
     if(routes[action]){openSettings(routes[action]);return;}

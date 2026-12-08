@@ -36,7 +36,10 @@
   function applyInsets(value) {
     const root = document.documentElement;
     root.dataset.pipiKeyboardOpen = String(value.open === true);
+    const ime = Math.max(0, Number(value.ime) || 0);
+    root.dataset.pipiImeHeight = String(Math.round(ime));
     root.style.setProperty('--pipi-keyboard-open', value.open ? '1' : '0');
+    root.style.setProperty('--pipi-ime-height', ime + 'px');
     for (const side of ['top','right','bottom','left']) root.style.setProperty('--pipi-system-' + side, value[side] + 'px');
     window.dispatchEvent(new Event('pipi:android-insets'));
   }

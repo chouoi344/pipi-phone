@@ -32,9 +32,9 @@ test('019 keyboard layout: phone-frame avoids 100vh trap and MainActivity avoids
   assert.match(appJs, /function isEditableField\(/);
 });
 
-test('019 smoothness: scrolling cards/bubbles avoid per-item backdrop blur while fixed chrome keeps glass blur', () => {
+test('019/020 smoothness: zero-blur GPU pipeline avoids per-frame backdrop blur while keeping glass luminance', () => {
   const tokensCss = read('src/web/styles/tokens.css');
-  assert.match(tokensCss, /--glass-fixed-filter:\s*blur\(/);
+  assert.match(tokensCss, /--glass-fixed-filter:\s*none;/);
   assert.match(tokensCss, /--glass-scroll-filter:\s*none;/);
 
   const globalCss = read('public/global-ui.css');

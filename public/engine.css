@@ -111,7 +111,7 @@
 .ref-slot-add .ref-kind{display:inline-block}
 .ref-slot-add>span:first-child{font-size:26px;line-height:1;color:var(--green)}
 .ref-badge{position:absolute;left:5px;top:5px;background:rgba(7,193,96,.92);color:#fff;font-size:10px;padding:2px 6px;border-radius:4px}
-.ref-actions{position:absolute;left:0;right:0;bottom:0;display:flex;background:rgba(0,0,0,.62);backdrop-filter:blur(4px)}
+.ref-actions{position:absolute;left:0;right:0;bottom:0;display:flex;background:rgba(0,0,0,.70)}
 .ref-actions button{flex:1;color:#fff;font-size:11px;padding:5px 2px;text-align:center}
 .ref-actions button.danger{color:#ff8a8a}
 .ref-inline-row{display:flex;align-items:center;justify-content:space-between;min-height:64px;padding:10px 0;border-bottom:.5px solid #eee}

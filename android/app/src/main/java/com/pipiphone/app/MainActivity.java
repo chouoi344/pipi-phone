@@ -147,8 +147,9 @@ public final class MainActivity extends Activity {
     private boolean pageReady, backInFlight, changingNotificationSwitch, initialConnect, paused, notificationsAfterLogin;
     private boolean recoveringRenderer;
     private String notificationPermissionOrigin;
-    private int topInset, bottomInset, leftInset, rightInset, connectionGeneration, loginGeneration;
+    private int topInset, bottomInset, leftInset, rightInset, imeHeight, connectionGeneration, loginGeneration;
     private boolean imeOpen, lightStatusBarIcons, webCanBack;
+    private android.view.ViewTreeObserver.OnGlobalLayoutListener imeLayoutListener;
     private static final long ROOT_BACK_WINDOW_MS = 2000L;
     private long backRequest;
     private long lastRootBackAt;
@@ -470,11 +471,6 @@ public final class MainActivity extends Activity {
         getWindow().setStatusBarColor(Color.TRANSPARENT);
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
-        if (!lightStatusBarIcons) flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-        if (Build.VERSION.SDK_INT >= 26) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-        getWindow().getDecorView().setSystemUiVisibility(flags);
         if (Build.VERSION.SDK_INT >= 28) {
             WindowManager.LayoutParams params = getWindow().getAttributes();
             params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
@@ -484,16 +480,33 @@ public final class MainActivity extends Activity {
             getWindow().setNavigationBarContrastEnforced(false);
             getWindow().setStatusBarContrastEnforced(false);
         }
-        if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
+        if (Build.VERSION.SDK_INT >= 30) {
+            // Avoid mixing deprecated setSystemUiVisibility flags with API 30+ edge-to-edge,
+            // which breaks IME WindowInsets dispatch on Xiaomi HyperOS / OEM Android 14-15 ROMs.
+            getWindow().getDecorView();
+            getWindow().setDecorFitsSystemWindows(false);
+        } else {
+            int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+            if (!lightStatusBarIcons) flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            if (Build.VERSION.SDK_INT >= 26) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            getWindow().getDecorView().setSystemUiVisibility(flags);
+        }
         applyStatusBarAppearance();
     }
 
     private void applyStatusBarAppearance() {
         if (Build.VERSION.SDK_INT >= 30) {
-            android.view.WindowInsetsController controller=getWindow().getInsetsController();
-            if(controller!=null)controller.setSystemBarsAppearance(lightStatusBarIcons?0:
-                    android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
-                    android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS);
+            View decor = getWindow().getDecorView();
+            android.view.WindowInsetsController controller = decor != null ? decor.getWindowInsetsController() : null;
+            if (controller == null && decor != null) controller = getWindow().getInsetsController();
+            if (controller != null) {
+                int mask = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                int value = (lightStatusBarIcons ? 0 : android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS)
+                        | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                controller.setSystemBarsAppearance(value, mask);
+            }
         } else {
             View decor=getWindow().getDecorView();
             int flags=decor.getSystemUiVisibility();
@@ -1345,15 +1358,15 @@ public final class MainActivity extends Activity {
             int bottom=insets.getSystemWindowInsetBottom();
             boolean open=bottom>dp(120);
             setSafeInsets(insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),
-                    open?0:bottom,insets.getSystemWindowInsetLeft(),open);
+                    open?0:bottom,insets.getSystemWindowInsetLeft(),open,open?bottom:0);
             return insets;
         });
         surface.requestApplyInsets();
     }
 
-    private void setSafeInsets(int top,int right,int bottom,int left,boolean open) {
-        if(topInset==top&&rightInset==right&&bottomInset==bottom&&leftInset==left&&imeOpen==open)return;
-        topInset=top;rightInset=right;bottomInset=bottom;leftInset=left;imeOpen=open;
+    private void setSafeInsets(int top,int right,int bottom,int left,boolean open,int imePx) {
+        if(topInset==top&&rightInset==right&&bottomInset==bottom&&leftInset==left&&imeOpen==open&&imeHeight==imePx)return;
+        topInset=top;rightInset=right;bottomInset=bottom;leftInset=left;imeOpen=open;imeHeight=imePx;
         if(rootBackHint!=null&&rootBackHint.getVisibility()==View.VISIBLE) {
             FrameLayout.LayoutParams params=(FrameLayout.LayoutParams)rootBackHint.getLayoutParams();
             params.bottomMargin=bottomInset+dp(78);
@@ -1366,26 +1379,44 @@ public final class MainActivity extends Activity {
     private static final class Api30Insets extends android.view.WindowInsetsAnimation.Callback {
         private final MainActivity activity;
         private WindowInsets targetInsets;
+        private final android.graphics.Rect visibleRect = new android.graphics.Rect();
+        private final int[] decorLocation = new int[2];
         private static final int IME=WindowInsets.Type.ime();
 
-        private Api30Insets(MainActivity activity) { super(DISPATCH_MODE_STOP);this.activity=activity; }
+        private Api30Insets(MainActivity activity) { super(DISPATCH_MODE_CONTINUE_ON_SUBTREE);this.activity=activity; }
 
         static void install(MainActivity activity) {
             Api30Insets state=new Api30Insets(activity);
             activity.surface.setWindowInsetsAnimationCallback(state);
             activity.surface.setOnApplyWindowInsetsListener((view,insets) -> {
                 state.targetInsets=insets;
-                // Apply target IME height once per transition instead of resizing WebView on every
-                // animation frame (which causes 60-120Hz layout thrashing and OEM ROM desyncs).
-                state.resize(insets);
-                // The native container already accounts for IME; WebView must not shrink it twice.
-                return new WindowInsets.Builder(insets).setInsets(IME,android.graphics.Insets.NONE)
-                        .setVisible(IME,false).build();
+                int applied=state.resize(insets);
+                // Only strip IME insets from WebView when the native container actually shrunk for IME.
+                // When applied == 0, forward unmodified insets so Chromium's visualViewport stays unblinded.
+                if(applied>0) {
+                    return new WindowInsets.Builder(insets).setInsets(IME,android.graphics.Insets.NONE)
+                            .setVisible(IME,false).build();
+                }
+                return insets;
             });
+            // Ground-truth global layout detector: catches Xiaomi HyperOS / MIUI / Security Keyboard
+            // cases where WindowInsets.Type.ime() reports 0 or drops dispatch on child containers.
+            View decor=activity.getWindow().getDecorView();
+            activity.imeLayoutListener=() -> {
+                if(activity.isDestroyed()||activity.surface==null||activity.web==null)return;
+                WindowInsets latest=activity.surface.getRootWindowInsets();
+                if(latest==null)latest=state.targetInsets;
+                if(latest!=null)state.resize(latest);
+            };
+            decor.getViewTreeObserver().addOnGlobalLayoutListener(activity.imeLayoutListener);
             activity.surface.requestApplyInsets();
         }
 
         @Override public WindowInsets onProgress(WindowInsets insets,java.util.List<android.view.WindowInsetsAnimation> running) {
+            if(activity.web!=null&&((FrameLayout.LayoutParams)activity.web.getLayoutParams()).bottomMargin>0) {
+                return new WindowInsets.Builder(insets).setInsets(IME,android.graphics.Insets.NONE)
+                        .setVisible(IME,false).build();
+            }
             return insets;
         }
         @Override public void onEnd(android.view.WindowInsetsAnimation animation) {
@@ -1394,15 +1425,50 @@ public final class MainActivity extends Activity {
             if(latest!=null)resize(latest);
             else if(targetInsets!=null)resize(targetInsets);
         }
-        private void resize(WindowInsets insets) {
+        private int resize(WindowInsets insets) {
             android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
-            int imeBottom=insets.getInsets(IME).bottom;
-            boolean open=insets.isVisible(IME)||imeBottom>bars.bottom;
-            int margin=open?Math.max(0,imeBottom):0;
+            int imeFromInsets=insets.getInsets(IME).bottom;
+            boolean insetsOpen=insets.isVisible(IME)||imeFromInsets>bars.bottom;
+            int frameGap=0;
+            View decor=activity.getWindow().getDecorView();
+            if(decor!=null&&decor.getHeight()>0) {
+                decor.getLocationOnScreen(decorLocation);
+                decor.getWindowVisibleDisplayFrame(visibleRect);
+                int windowTop=decorLocation[1];
+                int windowBottom=windowTop+decor.getHeight();
+                if(visibleRect.bottom>windowTop&&visibleRect.bottom<windowBottom) {
+                    frameGap=windowBottom-visibleRect.bottom;
+                }
+            }
+            int threshold=Math.max(activity.dp(120),bars.bottom+activity.dp(60));
+            int margin;
+            boolean open;
+            if(insetsOpen&&imeFromInsets>0) {
+                margin=Math.max(imeFromInsets,frameGap>threshold?frameGap:0);
+                open=true;
+            } else if(frameGap>threshold) {
+                margin=frameGap;
+                open=true;
+            } else {
+                margin=0;
+                open=false;
+            }
             int safeBottom=Math.max(0,bars.bottom-margin);
             FrameLayout.LayoutParams frame=(FrameLayout.LayoutParams)activity.web.getLayoutParams();
-            if(frame.bottomMargin!=margin){frame.bottomMargin=margin;activity.web.setLayoutParams(frame);}
-            activity.setSafeInsets(bars.top,bars.right,safeBottom,bars.left,open);
+            if(frame.bottomMargin!=margin) {
+                frame.bottomMargin=margin;
+                activity.web.setLayoutParams(frame);
+                if(activity.surface.isInLayout()||activity.web.isInLayout()) {
+                    activity.surface.post(() -> {
+                        if(!activity.isDestroyed()&&activity.web!=null&&activity.surface!=null) {
+                            activity.web.requestLayout();
+                            activity.surface.requestLayout();
+                        }
+                    });
+                }
+            }
+            activity.setSafeInsets(bars.top,bars.right,safeBottom,bars.left,open,margin);
+            return margin;
         }
     }
 
@@ -1410,7 +1476,7 @@ public final class MainActivity extends Activity {
         if (!origin.isAppPage(web.getUrl())) return;
         float density=getResources().getDisplayMetrics().density;
         if(!postNativeEvent(NativeHostBridge.event("insets","top",topInset/density,"right",rightInset/density,
-                "bottom",bottomInset/density,"left",leftInset/density,"open",imeOpen)))web.evaluateJavascript(insetsScript(),null);
+                "bottom",bottomInset/density,"left",leftInset/density,"open",imeOpen,"ime",imeHeight/density)))web.evaluateJavascript(insetsScript(),null);
     }
     private String insetsScript() {
         float density=getResources().getDisplayMetrics().density;
@@ -1419,7 +1485,9 @@ public final class MainActivity extends Activity {
                 + "r.dataset.pipiAndroidVersionCode='"+BuildConfig.VERSION_CODE+"';"
                 + "r.dataset.pipiImeResized='"+(Build.VERSION.SDK_INT >= 30 ? "true" : "false")+"';"
                 + "r.dataset.pipiKeyboardOpen='"+(imeOpen ? "true" : "false")+"';"
+                + "r.dataset.pipiImeHeight='"+Math.round(imeHeight/density)+"';"
                 + "r.style.setProperty('--pipi-keyboard-open','"+(imeOpen ? "1" : "0")+"');"
+                + "r.style.setProperty('--pipi-ime-height','"+(imeHeight/density)+"px');"
                 + "r.style.setProperty('--pipi-system-top','"+(topInset/density)+"px');"
                 + "r.style.setProperty('--pipi-system-bottom','"+(bottomInset/density)+"px');"
                 + "r.style.setProperty('--pipi-system-left','"+(leftInset/density)+"px');"
@@ -1542,7 +1610,8 @@ public final class MainActivity extends Activity {
             web.evaluateJavascript("(function(){var input=document.querySelector('.moment-comment-bar textarea');"
                     + "if(input&&document.activeElement===input&&window.PipiFeatures&&window.PipiFeatures.closeCommentBar)window.PipiFeatures.closeCommentBar();})()",null);
         }
-        getWindow().getInsetsController().hide(WindowInsets.Type.ime());
+        android.view.WindowInsetsController controller = getWindow().getInsetsController();
+        if (controller != null) controller.hide(WindowInsets.Type.ime());
     }
 
     private void systemBack() {
@@ -2039,7 +2108,21 @@ public final class MainActivity extends Activity {
     }
     @Override public void onConfigurationChanged(Configuration config) {super.onConfigurationChanged(config);configureWindow();surface.requestApplyInsets();}
     @Override public boolean onKeyUp(int key,KeyEvent event) {if(key==KeyEvent.KEYCODE_MENU){showSettings();return true;}return super.onKeyUp(key,event);}
+    @Override public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (!isDestroyed() && web != null && (level >= TRIM_MEMORY_UI_HIDDEN || level == TRIM_MEMORY_RUNNING_CRITICAL)) {
+            // Release RAM-only WebView caches under memory pressure while keeping disk cache intact.
+            web.clearCache(false);
+        }
+    }
     @Override protected void onDestroy() {
+        if (imeLayoutListener != null) {
+            View decor = getWindow() != null ? getWindow().getDecorView() : null;
+            if (decor != null && decor.getViewTreeObserver().isAlive()) {
+                decor.getViewTreeObserver().removeOnGlobalLayoutListener(imeLayoutListener);
+            }
+            imeLayoutListener = null;
+        }
         clearRootBackHint();
         if(serverSwitchCleanup!=null)serverSwitchCleanup.cancel();
         closeSessionPort();

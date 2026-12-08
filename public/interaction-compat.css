@@ -4,7 +4,7 @@
 #overlay.has-usage-sheet{background:rgba(0,0,0,.4);pointer-events:auto}
 body #overlay.pt-settings-overlay.has-settings-editor{background:#0006;pointer-events:auto}
 body #overlay.pt-settings-overlay.has-overlay-mask{background:transparent}
-html[data-skin=waterdrop] body #overlay.pt-settings-overlay.has-settings-editor{background:#1b283c59;-webkit-backdrop-filter:var(--glass-fixed-filter);backdrop-filter:var(--glass-fixed-filter)}
+html[data-skin=waterdrop] body #overlay.pt-settings-overlay.has-settings-editor{background:rgba(22,30,48,.34);-webkit-backdrop-filter:none;backdrop-filter:none}
 html[data-skin=waterdrop] body #overlay.pt-settings-overlay.has-overlay-mask{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
 html[data-skin=waterdrop] .waterdrop-conversation-group .conversation-wrap.conversation-swiped .conversation-actions,
 html[data-skin=waterdrop] .waterdrop-conversation-group .conversation-wrap.conversation-dragging .conversation-actions{opacity:1}

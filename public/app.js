@@ -1020,8 +1020,14 @@
     try{sessionStorage.setItem(browserPositionKey,JSON.stringify({route:[route.name,route.arg],position,modelDrafts:window.PipiModels?.captureDrafts()}));}catch{}
   }
   function persistChatDrafts(){
-    if(!state)return;
-    if(route.name==='chat')drafts.set(route.arg,{...drafts.get(route.arg),text:composeText,quote:quoteId,selection:{...composerSelection},scroll:{...composerScroll}});
+    if(!state||route.name!=='chat')return;
+    const prev=drafts.get(route.arg);
+    if(!prev&&!composeText&&!quoteId)return;
+    const same=prev&&prev.text===composeText&&prev.quote===quoteId
+      &&(prev.selection?.start??0)===composerSelection.start&&(prev.selection?.end??0)===composerSelection.end
+      &&(prev.scroll?.input??0)===composerScroll.input&&(prev.scroll?.emoji??0)===composerScroll.emoji;
+    if(same)return;
+    drafts.set(route.arg,{...prev,text:composeText,quote:quoteId,selection:{...composerSelection},scroll:{...composerScroll}});
     window.PipiPageState?.schedule();
   }
   let legacyDraftsLoaded=false;
@@ -2269,7 +2275,7 @@
     if(input){input.textContent='';if(document.activeElement===input)setComposerSelection(input,0);}
     const restoreEmoji=keepEmoji&&panel==='emoji';
     window.PipiEngine?.resetActivity(r.id);
-    composeText='';composeImage='';composeImageMeta=null;composeStickerId='';quoteId='';composerSelection={start:0,end:0};drafts.delete(r.id);composerHistories.delete(r.id);
+    composeText='';composeImage='';composeImageMeta=null;composeStickerId='';quoteId='';composerSelection={start:0,end:0};drafts.delete(r.id);composerHistories.delete(r.id);window.PipiPageState?.schedule();
     panel=restoreEmoji?'emoji':'';if(image&&view.querySelector('.compose-image-preview'))paintImagePreview();forceBottomRole=r.id;chatScrolls.delete(r.id);updateComposer();
     showPendingSend(pending);
     try {
@@ -2289,7 +2295,7 @@
   function mergeDraft(current={},failed){const text=failed.text?(current.text?failed.text+'\n'+current.text:failed.text):current.text||'',shift=text.length-(current.text||'').length;return {...current,text,image:current.image||failed.image||'',imageMeta:current.image?current.imageMeta:failed.imageMeta,stickerId:current.image?current.stickerId:failed.stickerId||'',quote:current.quote||failed.quote||'',selection:current.selection?{start:current.selection.start+shift,end:current.selection.end+shift}:undefined};}
   function restoreFailedDraft(roleId,draft,epoch=authEpoch){
     if(epoch!==authEpoch)return;
-    if(route.name!=='chat'||route.arg!==roleId){drafts.set(roleId,drafts.has(roleId)?mergeDraft(drafts.get(roleId),draft):draft);persistChatDrafts();return;}
+    if(route.name!=='chat'||route.arg!==roleId){drafts.set(roleId,drafts.has(roleId)?mergeDraft(drafts.get(roleId),draft):draft);window.PipiPageState?.schedule();return;}
     if(composeComposing){setTimeout(()=>restoreFailedDraft(roleId,draft,epoch),300);return;}
     if(!composeText&&!composeImage){composeText=draft.text;composeImage=draft.image;composeImageMeta=draft.imageMeta||null;composeStickerId=draft.stickerId;quoteId=draft.quote;composerSelection={start:draft.text.length,end:draft.text.length};updateComposer();return;}
     const input=view.querySelector('#compose-text');if(input&&document.activeElement===input)composerSelection=readComposerSelection(input);
@@ -2965,7 +2971,7 @@
     if(topOverflow>2&&container.scrollTop>0)container.scrollTop=Math.max(0,container.scrollTop-topOverflow);
   }
   const viewport=window.visualViewport;
-  let viewportFrame=0,lastViewportSize='',androidBaseHeight=innerHeight,androidBaseWidth=innerWidth;
+  let viewportFrame=0,lastViewportSize='',androidBaseHeight=innerHeight,androidBaseWidth=innerWidth,wasKeyboardOpen=false,iosRestoreTimer=0,iosRestoreTimer2=0;
   function sizeViewport(){
     viewportFrame=0;
     // Convert the visible height back to layout pixels: a pinch changes the
@@ -2973,22 +2979,39 @@
     // Keep updating after blur even if Safari retains its focus magnification.
     const root=document.documentElement;
     const zoomed=viewport&&Math.abs(viewport.scale-1)>.01;
-    if(Math.abs(innerWidth-androidBaseWidth)>40){androidBaseWidth=innerWidth;androidBaseHeight=innerHeight;}
-    else if(innerHeight>androidBaseHeight)androidBaseHeight=innerHeight;
     const androidApp=root.dataset.pipiAndroid==='true';
     const androidResized=root.dataset.pipiImeResized==='true';
+    const nativeIme=Math.max(0,parseFloat(root.dataset.pipiImeHeight)||0);
     const viewportHeight=viewport?viewport.height*viewport.scale:innerHeight;
+    const noKeyboardSignal=!zoomed&&Math.abs(innerHeight-viewportHeight)<40&&(androidApp?root.dataset.pipiKeyboardOpen!=='true'&&nativeIme<=40:!isEditableField(document.activeElement));
+    if(Math.abs(innerWidth-androidBaseWidth)>40||noKeyboardSignal){androidBaseWidth=innerWidth;androidBaseHeight=innerHeight;}
+    else if(innerHeight>androidBaseHeight)androidBaseHeight=innerHeight;
     // Older Android APK builds shrink WebView bottomMargin without consuming IME insets;
     // avoid subtracting keyboard height a second time when innerHeight has already shrunk.
     const doubleShrunk=androidApp&&!zoomed&&androidBaseHeight-innerHeight>120&&innerHeight-viewportHeight>120;
-    const fallback=androidApp&&!zoomed&&androidResized&&androidBaseHeight-innerHeight<40&&innerHeight-viewportHeight>120;
+    const nativeUnshrunk=androidApp&&!zoomed&&androidBaseHeight-innerHeight<40&&(innerHeight-viewportHeight>120||nativeIme>120);
+    const fallback=nativeUnshrunk;
     if(fallback)root.dataset.pipiImeFallback='true';else delete root.dataset.pipiImeFallback;
-    const height=Math.round(androidResized&&!fallback&&!zoomed||doubleShrunk?innerHeight:Math.min(innerHeight,viewportHeight));
+    let height;
+    if(fallback&&nativeIme>120&&innerHeight-viewportHeight<=120){
+      height=Math.round(Math.max(240,androidBaseHeight-nativeIme));
+    }else{
+      height=Math.round(androidResized&&!fallback&&!zoomed||doubleShrunk?innerHeight:Math.min(innerHeight,viewportHeight));
+    }
     // Android Chrome PWA with interactive-widget=resizes-content shrinks innerHeight and visualViewport together.
     const resizedKeyboard=!androidApp&&!zoomed&&androidBaseHeight-innerHeight>120&&isEditableField(document.activeElement);
-    const keyboardOpen=root.dataset.pipiKeyboardOpen==='true'||innerHeight-viewportHeight>120||resizedKeyboard;
+    const keyboardOpen=root.dataset.pipiKeyboardOpen==='true'||nativeIme>120||innerHeight-viewportHeight>120||resizedKeyboard;
     if(keyboardOpen)root.dataset.pipiSoftKeyboard='true';else delete root.dataset.pipiSoftKeyboard;
     if(keyboardOpen&&height<520)root.dataset.pipiKeyboardCompact='true';else delete root.dataset.pipiKeyboardCompact;
+    // Cure iOS Standalone PWA stuck viewport/scroll-offset after keyboard dismiss.
+    if(wasKeyboardOpen&&!keyboardOpen&&!androidApp){
+      clearTimeout(iosRestoreTimer);clearTimeout(iosRestoreTimer2);
+      const resetScroll=()=>{if(document.documentElement.dataset.pipiSoftKeyboard!=='true'){window.scrollTo(0,0);document.documentElement.scrollTop=0;document.body.scrollTop=0;window.PipiPhoneFrame?.refresh?.();}};
+      requestAnimationFrame(resetScroll);
+      iosRestoreTimer=setTimeout(resetScroll,140);
+      iosRestoreTimer2=setTimeout(resetScroll,320);
+    }
+    wasKeyboardOpen=keyboardOpen;
     const top=Math.round(viewport&&!zoomed&&!androidResized&&!doubleShrunk?viewport.offsetTop:0),size=height+':'+top;
     if(size===lastViewportSize)return;
     const anchor=captureChatLayout();

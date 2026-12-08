@@ -46,7 +46,7 @@ html[data-skin="classic"] {
 }
 
 html[data-skin="waterdrop"] {
-  --wd-canvas: radial-gradient(at 5% 8%,#c8d5ee,transparent 55%),radial-gradient(at 88% 24%,#e2d3ea,transparent 53%),radial-gradient(at 16% 85%,#ecdde6,transparent 56%),radial-gradient(at 95% 98%,#d3e0ec,transparent 50%),#eef0f6;
+  --wd-canvas: linear-gradient(142deg, #d6e1f6 0%, #e9e8f5 48%, #f4e2ec 100%);
   --search-highlight-bg: rgba(86,92,156,.16);
   --search-highlight-ink: #484e87;
   --bg-canvas: #eef0f6;
@@ -56,10 +56,10 @@ html[data-skin="waterdrop"] {
   --secondary-control-border: 1px solid rgba(255,255,255,.8);
   --switch-track: #dde3ea;
   --header-control-radius: 999px;
-  --bg-surface-panel: linear-gradient(158deg, rgba(255,255,255,0.56), rgba(255,255,255,0.36));
+  --bg-surface-panel: linear-gradient(158deg, rgba(255,255,255,0.62), rgba(255,255,255,0.44));
   --bg-subtle: rgba(255,255,255,.40);
   --bg-pressed: rgba(86,92,156,.08);
-  --bg-pinned: rgba(255,255,255,.48);
+  --bg-pinned: rgba(255,255,255,.52);
   --ink-primary: #1b1d1f;
   --ink-secondary: #646b74;
   --ink-tertiary: #8c94a0;
@@ -71,7 +71,7 @@ html[data-skin="waterdrop"] {
   --danger: #f04b4b;
   --danger-soft: #fff1f1;
   --border-hairline: rgba(24, 44, 67, 0.08);
-  --border-card: rgba(255, 255, 255, 0.72);
+  --border-card: rgba(255, 255, 255, 0.78);
   --radius-section: 22px;
   --radius-card: 20px;
   --radius-control: 14px;
@@ -80,23 +80,23 @@ html[data-skin="waterdrop"] {
   --radius-avatar-sm: 50%;
   --radius-avatar-md: 50%;
   --radius-avatar-lg: 50%;
-  --shadow-card: inset 0 1px 0 rgba(255,255,255,0.82), inset 0 -10px 16px -12px rgba(255,255,255,0.56), 0 6px 20px rgba(40, 40, 80, 0.065);
-  --shadow-sheet: inset 0 1.5px 2px #ffffff, 0 -10px 32px rgba(15, 25, 42, 0.14);
-  --shadow-float: inset 0 1.5px 1.5px rgba(255,255,255,0.95), 0 8px 24px rgba(15, 25, 42, 0.12);
-  --glass-fixed-filter: blur(14px) saturate(150%);
+  --shadow-card: inset 0 1px 0 rgba(255,255,255,0.92), 0 2px 0 rgba(48, 54, 96, 0.045);
+  --shadow-sheet: inset 0 1px 0 #ffffff, 0 -4px 16px rgba(15, 25, 42, 0.10);
+  --shadow-float: inset 0 1px 0 rgba(255,255,255,0.95), 0 3px 10px rgba(15, 25, 42, 0.08);
+  --glass-fixed-filter: none;
   --glass-scroll-filter: none;
-  --glass-bubble: linear-gradient(165deg, rgba(255,255,255,0.72) 0%, rgba(255,255,255,0.46) 46%, rgba(255,255,255,0.40) 74%, rgba(255,255,255,0.68) 100%);
-  --glass-bubble-custom: linear-gradient(165deg, rgba(255,255,255,0.86) 0%, rgba(255,255,255,0.80) 46%, rgba(255,255,255,0.78) 74%, rgba(255,255,255,0.86) 100%);
-  --glass-bubble-border: 1px solid rgba(255,255,255,0.86);
-  --glass-bubble-shadow: inset 0 1.5px 1.5px rgba(255,255,255,0.96), inset 0 -2px 4px rgba(255,255,255,0.58), 0 4px 12px rgba(15,25,40,0.08);
+  --glass-bubble: linear-gradient(165deg, rgba(255,255,255,0.78) 0%, rgba(255,255,255,0.58) 55%, rgba(255,255,255,0.72) 100%);
+  --glass-bubble-custom: linear-gradient(165deg, rgba(255,255,255,0.88) 0%, rgba(255,255,255,0.82) 55%, rgba(255,255,255,0.88) 100%);
+  --glass-bubble-border: 1px solid rgba(255,255,255,0.88);
+  --glass-bubble-shadow: inset 0 1px 0 rgba(255,255,255,0.94), 0 2px 0 rgba(48, 54, 96, 0.045);
 }
 
 html[data-glass="balanced"] {
-  --glass-fixed-filter: blur(14px) saturate(150%);
+  --glass-fixed-filter: none;
   --glass-scroll-filter: none;
 }
 html[data-glass="full"] {
-  --glass-fixed-filter: blur(14px) saturate(150%);
+  --glass-fixed-filter: none;
   --glass-scroll-filter: none;
 }
 html[data-glass="lite"] {

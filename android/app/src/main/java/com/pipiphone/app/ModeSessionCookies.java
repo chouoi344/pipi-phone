@@ -35,7 +35,7 @@ final class ModeSessionCookies {
         });
     }
 
-    private static String sessionCookie(String cookies) {
+    static String sessionCookie(String cookies) {
         if (cookies == null) return null;
         for (String part : cookies.split(";")) {
             String value = part.trim();

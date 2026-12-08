@@ -1969,7 +1969,7 @@
   }
   function bindActionButtons(root) { root?.querySelectorAll('[data-action]').forEach(el=>{if(el.pipiActionBound)return;el.pipiActionBound=true;el.addEventListener('click',event=>{event.preventDefault(); Promise.resolve(handleAction(el.dataset.action,el)).catch(err=>toast(err.message));});}); }
   async function handleAction(action,trigger) {
-    if(window.Pipi?.isLocalMode?.()&&(['moments','my-moments','contact-moments','moments-settings','role-reminders','android-keepalive','edit-role-outreach'].includes(action)||['permission-hideMyMoments','permission-hideTheirMoments'].includes(action))){window.Pipi.blockServerOnly();return;}
+    if(window.Pipi?.isLocalMode?.()&&(['moments','my-moments','contact-moments','moments-settings','role-reminders','android-keepalive','edit-role-outreach'].includes(action)||['permission-onlyChat','permission-hideMyMoments','permission-hideTheirMoments'].includes(action))){window.Pipi.blockServerOnly();return;}
     if(window.PipiStateSync?.needsMetadata?.()&&/^(?:edit-|add-role|new-role|open-status|choose-status|engine-|permission-|delete-role|restore-role)/.test(action)){
       if(!sessionWritable()){hintOfflineWrite();toast('当前为离线只读模式，联网后可编辑资料。');return;}
       const epoch=authEpoch,result=await window.PipiStateSync.ensureMetadata();if(epoch!==authEpoch)return;setState(result.state);

@@ -128,6 +128,7 @@ public final class MainActivity extends Activity {
     private View localStartupPanel;
     private boolean localStartPending;
     private int localStartGeneration;
+    private boolean needsLocalSessionRestore;
     private volatile String pickerOrigin;
     private volatile RecoveredChatPhoto recoveredPhoto;
     private WebView recoveredPhotoPage;
@@ -276,13 +277,13 @@ public final class MainActivity extends Activity {
             if (mode == AppMode.Value.LOCAL) {
                 AppMode.setLocal(this);
                 initialConnect = false;
+                needsLocalSessionRestore = true;
                 PhoneNotifications.disable(getApplicationContext(), "本机单机模式不使用后台通知");
                 resetDocumentForModeSwitch();
                 mediaScope="";mediaCookieDigest="";mediaNetworkReady=false;mediaGeneration++;
                 origin = TrustedOrigin.parse(TrustedOrigin.DEVELOPMENT);
                 startLocalNode(true);
             } else {
-                AppMode.setServer(this);
                 initialConnect = true;
                 showFirstConnection(origin, true);
             }
@@ -344,10 +345,18 @@ public final class MainActivity extends Activity {
                         "pipi_local_gate=" + gate + "; Path=/; HttpOnly; SameSite=Strict", accepted -> {
                     if (isDestroyed() || generation != localStartGeneration || !AppMode.isLocal(MainActivity.this)) return;
                     if (!Boolean.TRUE.equals(accepted)) { failLocalStart("本机安全凭据没有写入 WebView Cookie"); return; }
+                    boolean restoreSession = !keepCurrentPage
+                            && (needsLocalSessionRestore || ModeSessionCookies.sessionCookie(currentCookies) == null);
+                    if (!restoreSession) {
+                        needsLocalSessionRestore = false;
+                        finishLocalNodeReady(cookies, keepCurrentPage);
+                        return;
+                    }
                     ModeSessionCookies.activateLocalSession(MainActivity.this, readyOrigin, restored -> {
                         if (isDestroyed() || generation != localStartGeneration || !AppMode.isLocal(MainActivity.this)) return;
                         if (!Boolean.TRUE.equals(restored)) { failLocalStart("本机登录状态没有恢复成功"); return; }
-                        finishLocalNodeReady(cookies, keepCurrentPage);
+                        needsLocalSessionRestore = false;
+                        finishLocalNodeReady(cookies, false);
                     });
                 });
             }
@@ -414,6 +423,7 @@ public final class MainActivity extends Activity {
                     settingsDialog.dismiss();
                     AppMode.setLocal(this);
                     initialConnect = false;
+                    needsLocalSessionRestore = true;
                     PhoneNotifications.disable(getApplicationContext(), "本机单机模式不使用后台通知");
                     resetDocumentForModeSwitch();
                     mediaScope="";mediaCookieDigest="";mediaNetworkReady=false;mediaGeneration++;
@@ -678,7 +688,13 @@ public final class MainActivity extends Activity {
     private void revokeMediaSession() {
         if(voicePlayer!=null)voicePlayer.stop();
         mediaGeneration++;mediaScope="";mediaCookieDigest="";snapshotClaim="";pendingMediaScope="";pendingFeedScope="";pendingFeedConnected=false;warmBoot=false;mediaNetworkReady=false;
-        handler.removeCallbacks(expireForegroundFeed);mediaCache.clear(true);
+        handler.removeCallbacks(expireForegroundFeed);
+        if (AppMode.isLocal(this)) {
+            ModeSessionCookies.clearLocalSession(this);
+            web.clearCache(true);
+            return;
+        }
+        mediaCache.clear(true);
         web.clearCache(true);
         if (!prefs.edit().remove("media_origin").remove("media_scope").remove("media_cookie_digest")
                 .remove("media_snapshot_scope").remove("media_snapshot_at").commit()) showError("本机缓存身份清理失败，请在系统设置中清除 App 存储后重新登录");
@@ -1669,8 +1685,11 @@ public final class MainActivity extends Activity {
 
     private void showFirstConnection(TrustedOrigin suggested, boolean first) {
         if (connectionForm != null && connectionForm.isShowing()) return;
-        String address = AppMode.isLocal(this) || first && !TrustedOrigin.isEmulator() ? "" : suggested.value;
-        connectionForm = new FirstConnectionForm(this,address,PhoneNotifications.preference(this),first?"退出":"返回",new FirstConnectionForm.Listener() {
+        boolean fromChooser = AppMode.current(this) == AppMode.Value.UNSET;
+        boolean hasSavedServer = !prefs.getString("server_origin", "").isEmpty();
+        String address = (first && !TrustedOrigin.isEmulator())
+                || (AppMode.isLocal(this) && !hasSavedServer) ? "" : suggested.value;
+        connectionForm = new FirstConnectionForm(this,address,PhoneNotifications.preference(this),(first && !fromChooser)?"退出":"返回",new FirstConnectionForm.Listener() {
             @Override public void submit(String address, String password, boolean notifications) {
                 loginConnection(address,password,notifications);
             }
@@ -1685,7 +1704,8 @@ public final class MainActivity extends Activity {
         if(serverSwitchCleanup!=null){serverSwitchCleanup.cancel();serverSwitchCleanup=null;}
         loginGeneration++;
         if (connectionForm != null) { connectionForm.dismiss(); connectionForm = null; }
-        if (initialConnect) finish();
+        if (AppMode.current(this) == AppMode.Value.UNSET) showFirstLaunchMode();
+        else if (initialConnect) finish();
     }
 
     private void loginConnection(String address,String password,boolean notifications) {
@@ -1760,16 +1780,24 @@ public final class MainActivity extends Activity {
 
     private void finishLoginConnection(TrustedOrigin next,boolean notifications) {
         boolean wasLocal=AppMode.isLocal(this);
+        String previousServer=prefs.getString("server_origin","");
         boolean changed = !origin.value.equals(next.value);
+        boolean serverChanged = !previousServer.isEmpty() && !previousServer.equals(next.value);
         if (changed && !wasLocal) {
             revokeMediaSession();
             blobDownloads.cancel(); PhoneNotifications.onServerChanged(this); clearPendingNotification();
             prefs.edit().remove("verified_origin").remove("verified_bundle").apply();
+        } else if (wasLocal && serverChanged) {
+            mediaCache.clear(true);
+            blobDownloads.cancel(); PhoneNotifications.onServerChanged(this); clearPendingNotification();
+            prefs.edit().remove("media_origin").remove("media_scope").remove("media_cookie_digest")
+                    .remove("media_snapshot_scope").remove("media_snapshot_at")
+                    .remove("verified_origin").remove("verified_bundle").apply();
         }
         prefs.edit().putString("server_origin",next.value).apply();
         AppMode.setServer(this);
         if (wasLocal) {
-            localStartGeneration++;localStartPending=false;removeLocalStartup();
+            localStartGeneration++;localStartPending=false;needsLocalSessionRestore=false;removeLocalStartup();
             LocalNodeServer.stop(getApplicationContext());
             resetDocumentForModeSwitch();
             origin=next;
@@ -1900,13 +1928,19 @@ public final class MainActivity extends Activity {
         if(origin.isAppPage(web.getUrl())) {
             web.evaluateJavascript("window.PipiAndroidPage&&window.PipiAndroidPage.checkpoint()",null);
         }
-        if (AppMode.isLocal(this)) LocalNodeServer.checkpoint(getApplicationContext());
+        if (AppMode.isLocal(this)) {
+            if (origin != null) ModeSessionCookies.saveLocalSession(this, origin.value);
+            LocalNodeServer.checkpoint(getApplicationContext());
+        }
         web.onPause();
         CookieManager.getInstance().flush();
         PhoneNotifications.setVisible(this,false);FcmTransport.setVisible(this,false);super.onPause();
     }
     @Override protected void onStop() {
-        if (AppMode.isLocal(this)) LocalNodeServer.checkpoint(getApplicationContext());
+        if (AppMode.isLocal(this)) {
+            if (origin != null) ModeSessionCookies.saveLocalSession(this, origin.value);
+            LocalNodeServer.checkpoint(getApplicationContext());
+        }
         super.onStop();
     }
     @Override protected void onSaveInstanceState(Bundle out) {

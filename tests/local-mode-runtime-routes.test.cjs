@@ -123,6 +123,10 @@ test('混合表单只守卫被裁剪字段，正常动作/自拍设置可以保�
   assert.notEqual(f.read().roles[0].name,oldName);
   assert.equal(f.read().roles[0].name,'正常修改角色名');
   await assertLocalModeDenied(()=>stateRoute.postAction({headers:{}},{},{type:'role.save',payload:{id:role.id,momentsAutoEnabled:!role.momentsAutoEnabled}}));
+  await assertLocalModeDenied(()=>stateRoute.postAction({headers:{}},{},{type:'role.save',payload:{id:role.id,outreachEnabled:!role.outreachEnabled}}));
+  await assertLocalModeDenied(()=>stateRoute.postAction({headers:{}},{},{type:'role.save',payload:{id:role.id,permissions:{onlyChat:!role.permissions?.onlyChat}}}));
+  await stateRoute.postAction({headers:{}},{},{type:'role.save',payload:{id:role.id,permissions:{blocked:!role.permissions?.blocked}}});
+  await stateRoute.postAction({headers:{}},{},{type:'role.save',payload:{id:role.id,permissions:{blocked:Boolean(role.permissions?.blocked)}}});
 
   const life=await engine.postEngineLife({},'127.0.0.1',{roleId:role.id,action:'saveConfiguration',sections:{basic:{name:'配置页正常改名',momentsPhotoMode:role.momentsPhotoMode}}});
   assert.equal(life.view.role.name,'配置页正常改名');
@@ -174,7 +178,7 @@ test('单机 tick 保留日程、记忆和红包过期的定时唤醒',async t=>
   });
 });
 
-test('日程页/发消息可按需异步补生，复用 inFlight 且遵守失败次数上限',async()=>{
+test('日程页/发消息可按需异步补生，复用 inFlight 且遵守失败次数上限与模型就绪守卫',async()=>{
   const initial=makeState(),at=Date.parse('2026-12-08T12:00:00Z'),role=initial.roles[0],id=role.id;
   initial.engine.data.schedule.generation[id]={status:'failed',day:Schedule.view(initial,id,at).today,attempts:2,retryAt:at-1};
   const f=runtimeFixture({at,initial});
@@ -182,7 +186,22 @@ test('日程页/发消息可按需异步补生，复用 inFlight 且遵守失败
   let calls=0,options;
   Schedule.generateForRole=async(state,opts)=>{calls++;options=opts;opts.mutate(s=>{s.engine.data.schedule.days[id]={day:Schedule.view(s,id,at).today,timelineVersion:2};});return {day:Schedule.view(state,id,at).today};};
   try{
-    assert.equal(f.runtime.ensureLocalSchedule(id),true);
+    // 未配置模型时不触发，防止白白耗尽 3 次重试上限
+    assert.equal(f.runtime.ensureLocalSchedule(id),false);
+    // 配置好聊天模型后即可按需补生
+    f.mutate(state=>{
+      state.settings.ai.sources=[{id:'src-1',name:'测试',baseUrl:'https://api.example.com/v1',key:'sk-test',kinds:['chat']}];
+      state.settings.ai.models=[{id:'mod-1',sourceId:'src-1',name:'测试模型',model:'gpt-test',kind:'chat',capabilities:['text']}];
+      state.settings.ai.assign={...state.settings.ai.assign,chat:'mod-1'};
+    });
+    // 关闭 autoGenerate 时不自动补生
+    f.mutate(state=>{state.engine.data.schedule.roleSettings[id]={...(state.engine.data.schedule.roleSettings[id]||{}),autoGenerate:false};});
+    assert.equal(f.runtime.ensureLocalSchedule(id),false);
+    f.mutate(state=>{state.engine.data.schedule.roleSettings[id]={...(state.engine.data.schedule.roleSettings[id]||{}),autoGenerate:true};});
+
+    // 通过好友配置页 GET /api/engine/life 也能触发按需补生
+    const lifeEngine=EngineRoutes.create({localMode:true,read:f.read,readMeta:f.read,mutate:f.mutate,runtime:f.runtime,options:{},json:(res,status,body)=>({status,body})});
+    await lifeEngine.getEngineLife({},new URL(`http://127.0.0.1/api/engine/life?roleId=${encodeURIComponent(id)}`));
     assert.equal(f.runtime.ensureLocalSchedule(id),true);
     await until(()=>calls===1);
     assert.equal(calls,1);

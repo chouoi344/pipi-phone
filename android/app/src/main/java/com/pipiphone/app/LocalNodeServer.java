@@ -97,10 +97,24 @@ final class LocalNodeServer {
     }
     static synchronized void stop(Context context){
         if(current==null||current.stopping)return;
-        current.stopping=true;pending.clear();if(current.origin!=null)shutdown(current);
+        current.stopping=true;
+        ArrayList<Callback> dropped=new ArrayList<>(pending);pending.clear();
+        for(Callback callback:dropped)main.post(()->callback.failed("本机服务已停止"));
+        if(current.origin!=null)shutdown(current);
     }
     private static void shutdown(Instance instance){
-        control.execute(()->{try{request(instance,"/__local/shutdown","POST");}catch(IOException error){Log.w(TAG,"Shutdown request failed",error);}});
+        control.execute(()->{
+            try{request(instance,"/__local/shutdown","POST");}
+            catch(IOException error){
+                Log.w(TAG,"Shutdown request failed",error);
+                synchronized(LocalNodeServer.class){
+                    if(current==instance&&!pending.isEmpty()){
+                        ArrayList<Callback> waiters=new ArrayList<>(pending);pending.clear();
+                        for(Callback callback:waiters)main.post(()->callback.failed("本机服务无响应，请重新打开应用"));
+                    }
+                }
+            }
+        });
     }
     static synchronized void checkpoint(Context context){
         Instance instance=current;

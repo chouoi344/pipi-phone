@@ -98,20 +98,18 @@ public final class LocalImageProcessor {
             return frames.toString();
         }
         Bitmap first = decodeBitmap(bytes, MAX_EDGE);
-        Bitmap middle = gifMiddleFrame(bytes, info, MAX_EDGE);
+        Bitmap middle = null;
         try {
+            middle = gifMiddleFrame(bytes, info, MAX_EDGE);
             frames.put(new JSONObject().put("base64", encode(first, Bitmap.CompressFormat.PNG, 100)));
             if (middle != null) {
-                try {
-                    ByteArrayOutputStream output = new ByteArrayOutputStream();
-                    if (!middle.compress(Bitmap.CompressFormat.PNG, 100, output)) throw new IOException("表情帧编码失败");
-                    frames.put(new JSONObject().put("base64", Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)));
-                } finally {
-                    middle.recycle();
-                }
+                ByteArrayOutputStream output = new ByteArrayOutputStream();
+                if (!middle.compress(Bitmap.CompressFormat.PNG, 100, output)) throw new IOException("表情帧编码失败");
+                frames.put(new JSONObject().put("base64", Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)));
             }
             return frames.toString();
         } finally {
+            if (middle != null) middle.recycle();
             first.recycle();
         }
     }
@@ -137,8 +135,7 @@ public final class LocalImageProcessor {
         } catch (IllegalArgumentException invalid) {
             throw new IOException("图片 Base64 编码无效", invalid);
         }
-        if (bytes.length == 0 || bytes.length > MAX_INPUT_BYTES
-                || !Base64.encodeToString(bytes, Base64.NO_WRAP).equals(value)) {
+        if (bytes.length == 0 || bytes.length > MAX_INPUT_BYTES) {
             throw new IOException("图片 Base64 编码无效或超过 64 MB");
         }
         return bytes;
@@ -161,10 +158,14 @@ public final class LocalImageProcessor {
         return new ImageInfo(width, height, frames > 1, Math.max(1, frames));
     }
 
-    private static int orientation(byte[] bytes) throws IOException {
+    private static int orientation(byte[] bytes) {
         if (!isJpeg(bytes)) return ExifInterface.ORIENTATION_NORMAL;
-        return new ExifInterface(new ByteArrayInputStream(bytes)).getAttributeInt(
-                ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
+        try {
+            return new ExifInterface(new ByteArrayInputStream(bytes)).getAttributeInt(
+                    ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
+        } catch (IOException ignored) {
+            return ExifInterface.ORIENTATION_NORMAL;
+        }
     }
 
     private static Bitmap decodeBitmap(byte[] bytes, int maxEdge) throws IOException {
@@ -271,24 +272,32 @@ public final class LocalImageProcessor {
         int height = Math.max(1, Math.round(movie.height() * scale));
         int count = Math.min(MAX_MONTAGE_FRAMES, info.pages);
         Bitmap montage = Bitmap.createBitmap(width * 3, height * 3, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(montage);
-        canvas.drawColor(Color.WHITE);
-        Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
-        int duration = Math.max(0, movie.duration());
-        for (int index = 0; index < count; index++) {
-            int frame = count == 1 ? 0 : Math.round(index * (info.pages - 1f) / (count - 1));
-            int time = duration <= 1 ? 0 : Math.min(duration - 1, Math.round(frame * (duration - 1f) / Math.max(1, info.pages - 1)));
-            movie.setTime(time);
-            Bitmap cell = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-            Canvas cellCanvas = new Canvas(cell);
-            cellCanvas.drawColor(Color.TRANSPARENT);
-            cellCanvas.scale((float) width / movie.width(), (float) height / movie.height());
-            movie.draw(cellCanvas, 0, 0);
-            canvas.drawBitmap(cell, index % 3 * width, index / 3 * height, paint);
-            cell.recycle();
+        try {
+            Canvas canvas = new Canvas(montage);
+            canvas.drawColor(Color.WHITE);
+            Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+            int duration = Math.max(0, movie.duration());
+            for (int index = 0; index < count; index++) {
+                int frame = count == 1 ? 0 : Math.round(index * (info.pages - 1f) / (count - 1));
+                int time = duration <= 1 ? 0 : Math.min(duration - 1, Math.round(frame * (duration - 1f) / Math.max(1, info.pages - 1)));
+                movie.setTime(time);
+                Bitmap cell = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+                try {
+                    Canvas cellCanvas = new Canvas(cell);
+                    cellCanvas.drawColor(Color.TRANSPARENT);
+                    cellCanvas.scale((float) width / movie.width(), (float) height / movie.height());
+                    movie.draw(cellCanvas, 0, 0);
+                    canvas.drawBitmap(cell, index % 3 * width, index / 3 * height, paint);
+                } finally {
+                    cell.recycle();
+                }
+            }
+            montage.setHasAlpha(false);
+            return montage;
+        } catch (RuntimeException error) {
+            montage.recycle();
+            throw error;
         }
-        montage.setHasAlpha(false);
-        return montage;
     }
 
     private static Bitmap gifMiddleFrame(byte[] bytes, ImageInfo info, int maxEdge) {
@@ -327,6 +336,7 @@ public final class LocalImageProcessor {
                 if (at >= bytes.length) break;
                 at++;
                 at = skipGifBlocks(bytes, at);
+                if (at < 0) break;
             } else if (marker == 0x2C) {
                 if (at + 9 > bytes.length) break;
                 int descriptorFlags = bytes[at + 8] & 255;
@@ -334,6 +344,7 @@ public final class LocalImageProcessor {
                 if ((descriptorFlags & 0x80) != 0) at += 3 * (1 << ((descriptorFlags & 7) + 1));
                 if (at >= bytes.length) break;
                 at = skipGifBlocks(bytes, at + 1);
+                if (at < 0) break;
                 frames++;
             } else {
                 break;

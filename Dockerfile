@@ -49,7 +49,7 @@ COPY --from=web-build --chown=node:node /app/build/web-assets ./build/web-assets
 RUN install -d /etc/caddy && install -d -o node -g node /app/data /data /data/caddy
 USER node
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8000 DATA_DIR=/app/data
-ENV NODE_OPTIONS="--max-old-space-size=768" MALLOC_ARENA_MAX=2
+ENV NODE_OPTIONS="--max-old-space-size=768" MALLOC_ARENA_MAX=2 MALLOC_TRIM_THRESHOLD_=131072
 EXPOSE 8000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=3 CMD ["node", "-e", "require('node:http').get('http://127.0.0.1:' + process.env.PORT + '/api/status', res => { res.resume(); process.exitCode = res.statusCode === 200 ? 0 : 1; }).on('error', () => { process.exitCode = 1; });"]
+HEALTHCHECK --interval=60s --timeout=5s --start-period=120s --retries=3 CMD ["/bin/bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/${PORT:-8000} && printf 'GET /api/status HTTP/1.0\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n' >&3 && IFS= read -r status <&3 && exec 3<&- 3>&- && case \"$status\" in 'HTTP/1.'[01]' 200'*) exit 0;; *) exit 1;; esac"]
 CMD ["node", "server.cjs"]

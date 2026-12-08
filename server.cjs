@@ -94,7 +94,12 @@ function createApp(options={}){
     recursive:true,mode:0o700
   });
   const db=new DatabaseSync(path.join(dataDir,'pipi.sqlite'));
-  db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA temp_store=MEMORY; PRAGMA cache_size=-16384; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS app (id INTEGER PRIMARY KEY CHECK(id=1), json TEXT NOT NULL); CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY,csrf TEXT NOT NULL,expires INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, roleId TEXT NOT NULL, signature TEXT NOT NULL, messageId TEXT NOT NULL);');
+  db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA temp_store=MEMORY; PRAGMA cache_size=-16384; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA journal_size_limit=67108864; CREATE TABLE IF NOT EXISTS app (id INTEGER PRIMARY KEY CHECK(id=1), json TEXT NOT NULL); CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY,csrf TEXT NOT NULL,expires INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, roleId TEXT NOT NULL, signature TEXT NOT NULL, messageId TEXT NOT NULL);');
+  const requestsRetentionLimit=Math.max(100,Number.isInteger(options.requestsRetentionLimit)?options.requestsRetentionLimit:5000);
+  const sessionExpiryStmt=db.prepare('SELECT expires FROM sessions WHERE hash=? AND expires>?');
+  const overflowRequestStmt=db.prepare('SELECT rowid FROM requests ORDER BY rowid DESC LIMIT 1 OFFSET ?');
+  const pruneRequestsStmt=db.prepare('DELETE FROM requests WHERE rowid<=?');
+  const pruneSessionsStmt=db.prepare('DELETE FROM sessions WHERE expires<?');
   const getMeta=k=>db.prepare('SELECT value FROM meta WHERE key=?').get(k)?.value;
   const setMeta=(k,v)=>db.prepare('INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(k,v);
   const nowBackup=options.backupClock||Date.now;
@@ -585,6 +590,19 @@ function createApp(options={}){
     return item.done;
   }
 
+  function runHousekeeping(at=Date.now()){
+    if(closed||storageOperation||db.isTransaction)return {prunedRequests:0,prunedSessions:0};
+    let prunedRequests=0,prunedSessions=0;
+    try{
+      const overflow=overflowRequestStmt.get(requestsRetentionLimit);
+      if(overflow)prunedRequests=Number(pruneRequestsStmt.run(overflow.rowid).changes||0);
+      prunedSessions=Number(pruneSessionsStmt.run(at).changes||0);
+      pushDispatcher.prune();
+      db.prepare('PRAGMA wal_checkpoint(PASSIVE)').get();
+      require('./lib/engine/memory-store.cjs').checkpointIfOpen(dataDir,'PASSIVE');
+    }catch(error){logger.warn('定期资料库维护跳过：',error?.message||String(error));}
+    return {prunedRequests,prunedSessions};
+  }
   async function periodicMediaCleanup(){
     try{
       if(closed||storageOperation||await updateMaintenance()||closed||storageOperation)return;
@@ -596,6 +614,7 @@ function createApp(options={}){
         recordCleanup(cleanupKey,items,next,at);
         Media.cleanupAudioCache(dataDir);
       }
+      runHousekeeping(at);
     }catch(error){logger.error('清理聊天媒体失败',error);}
     finally{if(!closed){mediaTimer=setTimeout(periodicMediaCleanup,3600000);mediaTimer.unref();}}
   }
@@ -646,6 +665,7 @@ function createApp(options={}){
   const allowedHosts=new Set(['localhost','127.0.0.1','[::1]',host,...configuredHosts]);
   const limits=RequestLimits.create(),rate=limits.consume;
   let inFlight=0,backgroundInFlight=0,activeUploads=0,closed=false;
+  runHousekeeping();
   function session(req,res){
     const cookie=String(req.headers.cookie||'');
     const match=cookie.match(/(?:^|;\s*)pipi_session=([a-f0-9]{64})(?:;|$)/);
@@ -853,7 +873,7 @@ function createApp(options={}){
     const frame=`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
     for(const client of clients){
       if(client.expires<=Date.now()||client.res.destroyed||client.res.writableEnded){client.res.end();clients.delete(client);continue;}
-      if((client.res.writableLength||0)>256*1024){client.res.end();clients.delete(client);continue;}
+      if((client.res.writableLength||0)>64*1024){client.res.end();clients.delete(client);continue;}
       client.res.write(frame);
     }
   }
@@ -861,13 +881,15 @@ function createApp(options={}){
     if(heartbeatValue!==null&&(!/^\d+$/.test(heartbeatValue)||Number(heartbeatValue)<15||Number(heartbeatValue)>60))S.fail('实时心跳间隔应为15到60秒');
     const heartbeatMs=heartbeatValue===null?15000:Number(heartbeatValue)*1000;
     if(clients.size>=32)S.fail('实时连接过多，请关闭多余页面',429,'RATE_LIMIT');
+    req.socket?.setKeepAlive?.(true,30000);
     res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-cache','Connection':'keep-alive','X-Accel-Buffering':'no','X-Pipi-Heartbeat-Seconds':String(heartbeatMs/1000)});
     const client={res,hash:auth.hash,expires:auth.expires};clients.add(client);
     res.write(`event: revision\ndata: ${JSON.stringify({revision:clientSync.currentRevision()})}\n\n`);
     for(const value of runtime.typingState())res.write(`event: typing\ndata: ${JSON.stringify(value)}\n\n`);
     const heartbeat=setInterval(()=>{
       try{
-        const current=db.prepare('SELECT expires FROM sessions WHERE hash=? AND expires>?').get(auth.hash,Date.now());
+        if(res.destroyed||res.writableEnded||(res.writableLength||0)>64*1024){res.end();return;}
+        const current=sessionExpiryStmt.get(auth.hash,Date.now());
         if(!current){res.end();return;}
         client.expires=current.expires;
         res.write(': heartbeat\n\nevent: heartbeat\ndata: '+JSON.stringify({at:Date.now()})+'\n\n');
@@ -1158,7 +1180,7 @@ function createApp(options={}){
     },{messages:{ids,append:true}}).value;
   });
   const app={
-    server,db,dataDir,async listen(listenPort=port,listenHost=host){
+    server,db,dataDir,runHousekeeping,async listen(listenPort=port,listenHost=host){
       publicRelease??=localMode?await AndroidAssets.localRelease(options.publicDir||path.join(__dirname,'phone')):await AndroidAssets.release(options.publicDir,{buildDir:options.assetBuildDir});
       return new Promise((resolve,reject)=>{
         server.once('error',reject);
@@ -1186,6 +1208,7 @@ function createApp(options={}){
       AI.destroyAgents();
       require('./lib/engine/memory-store.cjs').close(dataDir);
       await MediaThumbnails.close(dataDir);
+      try{db.exec('PRAGMA wal_checkpoint(TRUNCATE)');}catch{}
       db.close();
     }
   };

@@ -33,7 +33,7 @@ test('four primary tabs retain the same live nodes, handlers and reading positio
 test('edge progress reveals the actual previous page and follows the finger 1:1',()=>{
   const f=fixture();const chat=f.navigate({name:'chat',arg:'one'}).element;chat.input='正在写';
   assert.equal(f.api.back('start'),true);assert.equal(f.shell.children[1],f.view);assert.equal(f.shell.children[1].classes.has('view-stack-underlay'),true);
-  f.api.back('progress',.4);assert.equal(chat.style.transform,'translateX(40%)');assert.equal(f.view.style.transform,'translateX(-15%)');
+  f.api.back('progress',.4);assert.equal(chat.style.transform,'translate3d(40%,0,0)');assert.equal(f.view.style.transform,'translate3d(-15%,0,0)');
   f.api.back('cancel');assert.equal(f.shell.children.length,1);assert.equal(f.api.element,chat);assert.equal(chat.input,'正在写');
 });
 test('the ordinary return action activates the preserved previous page and reset forgets old accounts',()=>{

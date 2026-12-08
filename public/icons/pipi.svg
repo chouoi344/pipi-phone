@@ -1,2 +1,30 @@
-<!-- SPDX-License-Identifier: AGPL-3.0-only; same artwork as Android res/drawable/ic_launcher.xml. -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108"><path fill="#07c160" d="M0 0h108v108H0z"/><path fill="#fff" d="M28 30h52a9 9 0 0 1 9 9v26a9 9 0 0 1-9 9H53L36 86V74h-8a9 9 0 0 1-9-9V39a9 9 0 0 1 9-9z"/><path fill="#07c160" d="M37 47a5 5 0 1 0 .01 0M61 47a5 5 0 1 0 .01 0"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#bac9eb"/>
+      <stop offset="100%" stop-color="#d8bfdf"/>
+    </linearGradient>
+    <linearGradient id="rimTop" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72"/>
+      <stop offset="18%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rimBot" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.30"/>
+      <stop offset="22%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="dropShadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="24" stdDeviation="30" flood-color="#565c9c" flood-opacity="0.16"/>
+    </filter>
+    <clipPath id="clip">
+      <rect x="64" y="64" width="896" height="896" rx="352" ry="352"/>
+    </clipPath>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="352" ry="352" fill="url(#bg)" filter="url(#dropShadow)"/>
+  <g clip-path="url(#clip)">
+    <rect x="64" y="64" width="896" height="896" rx="352" ry="352" fill="none" stroke="url(#rimTop)" stroke-width="26"/>
+    <rect x="64" y="64" width="896" height="896" rx="352" ry="352" fill="none" stroke="url(#rimBot)" stroke-width="34"/>
+  </g>
+  <svg x="224" y="224" width="576" height="576" viewBox="0 0 29 28">
+    <path fill="#ffffff" fill-rule="evenodd" clip-rule="evenodd" d="M14.875 23.3333C21.3184 23.3333 26.5417 18.8935 26.5417 13.4167C26.5417 7.93984 21.3184 3.5 14.875 3.5C8.43172 3.5 3.20837 7.93984 3.20837 13.4167C3.20837 16.3758 4.73321 19.0322 7.15142 20.8492L6.79898 23.8812C6.76178 24.2012 6.99104 24.4908 7.31105 24.528C7.42049 24.5407 7.53129 24.5222 7.63063 24.4746L11.1107 22.8058C12.2917 23.1478 13.5579 23.3333 14.875 23.3333Z"/>
+  </svg>
+</svg>

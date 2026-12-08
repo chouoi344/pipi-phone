@@ -63,6 +63,9 @@ function releaseScryptSlot(){
 }
 function isDiskFull(e){return e?.code==='ENOSPC'||(e?.errcode&255)===13;}
 function createApp(options={}){
+  const localMode=options.localMode??process.env.PIPI_LOCAL_MODE==='1';
+  const ProviderAddressContext=require('./lib/local-provider-address-context.cjs');
+  const localGateSecret=options.localGateSecret;
   const sessionLifetime=30*86400000,sessionRenewAfter=86400000;
   const proxy=require('./lib/trusted-proxy.cjs').create(options.trustProxy??process.env.TRUST_PROXY??'');
   const updateDir=options.updates?.updateDir??process.env.PIPI_UPDATE_DIR;
@@ -122,10 +125,16 @@ function createApp(options={}){
   const note=(name,start,kind)=>{if(probe)probe(name,performance.now()-start,kind);};
   const oldMessages=db.prepare("SELECT json_array_length(json,'$.messages') AS n,instr(json,'data:image/') OR instr(json,'data:audio/') AS inlineMedia FROM app WHERE id=1").get();
   if(oldMessages.n>=1000&&!oldMessages.inlineMedia){
-    const started=performance.now(),child=require('node:child_process').spawnSync(process.execPath,[path.join(__dirname,'scripts','migrate-messages.cjs'),dataDir],{encoding:'utf8',windowsHide:true,maxBuffer:1024*1024});
-    if(child.error){db.close();throw child.error;}
-    if(child.status!==0){db.close();throw new Error('消息存储迁移失败：'+(child.stderr||'子进程退出 '+child.status));}
-    const result=JSON.parse(child.stdout);
+    const started=performance.now();
+    let result;
+    if(localMode){
+      try{result=require('./scripts/migrate-messages.cjs').migrate(dataDir);}catch(error){db.close();throw error;}
+    }else{
+      const child=require('node:child_process').spawnSync(process.execPath,[path.join(__dirname,'scripts','migrate-messages.cjs'),dataDir],{encoding:'utf8',windowsHide:true,maxBuffer:1024*1024});
+      if(child.error){db.close();throw child.error;}
+      if(child.status!==0){db.close();throw new Error('消息存储迁移失败：'+(child.stderr||'子进程退出 '+child.status));}
+      result=JSON.parse(child.stdout);
+    }
     if(result.migrated)probe?.('messages.migrate',result.milliseconds);
     probe?.('messages.migrate.total',performance.now()-started);
   }
@@ -867,6 +876,7 @@ function createApp(options={}){
     res.on('close',()=>{clearInterval(heartbeat);clients.delete(client);});
   }
   const routeContext={
+    localMode,
     Readable,Retention,VERSION,account,androidFcm,androidSessionScope,androidUpdates,appearance,
     assertWritable,authorized,body,checkProviderUrls,cleanupKey,clients,dataDir,db,digest,
     downloadBackup,eventStream,expireMedia,getLastBackupAt,getMeta,getRoleMessage,getMessageRole,getMessageSource,inspectImage,
@@ -903,6 +913,12 @@ function createApp(options={}){
   const chatRoutes=require('./lib/routes/chat.cjs').create(routeContext);
   const engineRoutes=require('./lib/routes/engine.cjs').create(routeContext);
   async function route(req,res){
+    if(localMode&&localGateSecret){
+      const cookie=String(req.headers.cookie||'').match(/(?:^|;\s*)pipi_local_gate=([^;]+)/)?.[1];
+      if(!safeEqual(req.headers['x-pipi-local-gate'],localGateSecret)&&!safeEqual(cookie,localGateSecret)){
+        res.setHeader('Cache-Control','no-store');return json(res,403,{error:'本机访问凭证无效',code:'LOCAL_GATE'});
+      }
+    }
     security(req,res);
     const clientAddress=proxy.context(req).client;
     let u;
@@ -913,6 +929,13 @@ function createApp(options={}){
       S.fail('URL 无效');
     }
     const p=u.pathname;
+    if(localMode&&localGateSecret&&req.method==='POST'){
+      if(p==='/__local/checkpoint')return json(res,200,{main:db.prepare('PRAGMA wal_checkpoint(PASSIVE)').get(),memory:require('./lib/engine/memory-store.cjs').checkpoint(dataDir)});
+      if(p==='/__local/shutdown'){
+        res.setHeader('Connection','close');res.once('finish',()=>setImmediate(()=>app.close().catch(error=>logger.error('Local shutdown failed:',error))));
+        return json(res,200,{stopping:true});
+      }
+    }
     if(!p.startsWith('/api/'))return staticFile(req,res,p,u.searchParams);
     if(req.method==='GET'&&p==='/api/android-shell-manifest')return androidRoutes.getAndroidShellManifest(res);
     if(req.method==='GET'&&p==='/api/status')return accountRoutes.getStatus(req,res);
@@ -1082,7 +1105,7 @@ function createApp(options={}){
       return payload;
     }finally{compressionInFlight.delete(key);}
   }
-  const server=http.createServer((req,res)=>{
+  const server=http.createServer((req,res)=>ProviderAddressContext.run(localMode,()=>{
     let deadline;
     const clearDeadline=()=>clearTimeout(deadline);
     req[requestDeadline]=mode=>{clearDeadline();if(mode!=='streaming'&&!req.readableEnded){deadline=setTimeout(()=>req.destroy(Object.assign(new Error('请求上传超时'),{status:408})),mode==='authenticated'?15*60*1000:60000);deadline.unref();}};
@@ -1106,14 +1129,14 @@ function createApp(options={}){
         }:{})
       });
     }));
-  });
+  }));
   // Large backups and memory imports can take minutes to upload; headersTimeout still limits slow request headers.
   server.requestTimeout=0;
   server.headersTimeout=15000;
   server.keepAliveTimeout=5000;
-  runtime=Runtime.create({getState:read,getMetadata:readMeta,getRevision,readChatContext,readRoleState,readMemoryContext,getPendingMessages,getRoleMessage,getMessageRole,getMessageSource,getRecentRoleMessages,getLastMessage,getActiveChatRoles:at=>db.prepare("SELECT DISTINCT role_id FROM messages WHERE sender='user' AND status<>'demo' AND created_at>? AND created_at<=?").all(at-72*3600000,at).map(row=>row.role_id),getLastUserMessage:roleId=>db.prepare("SELECT id,created_at AS createdAt FROM messages WHERE role_id=? AND sender='user' ORDER BY seq DESC LIMIT 1").get(roleId)||null,mutate,publish,isInitialized:async()=>Boolean(getMeta('password'))&&storageOperation!=='restore'&&!await updateMaintenance()&&storageOperation!=='restore',externalBusy:()=>inFlight-backgroundInFlight,maxConcurrentChats:options.maxConcurrentChats,demoModel:options.demoModel,dataDir});
-  stickerQueue=Stickers.create({getState:readMeta,mutate:fn=>mutate(fn,{messages:false}),dataDir,onUsage:runtime.onUsage});
-  try{stickerQueue.recover();}catch(error){logger.error('Unable to resume sticker analysis during startup:',error?.stack||String(error));}
+  runtime=ProviderAddressContext.run(localMode,()=>Runtime.create({localMode,getState:read,getMetadata:readMeta,getRevision,readChatContext,readRoleState,readMemoryContext,getPendingMessages,getRoleMessage,getMessageRole,getMessageSource,getRecentRoleMessages,getLastMessage,getActiveChatRoles:at=>db.prepare("SELECT DISTINCT role_id FROM messages WHERE sender='user' AND status<>'demo' AND created_at>? AND created_at<=?").all(at-72*3600000,at).map(row=>row.role_id),getLastUserMessage:roleId=>db.prepare("SELECT id,created_at AS createdAt FROM messages WHERE role_id=? AND sender='user' ORDER BY seq DESC LIMIT 1").get(roleId)||null,mutate,publish,isInitialized:async()=>Boolean(getMeta('password'))&&storageOperation!=='restore'&&!await updateMaintenance()&&storageOperation!=='restore',externalBusy:()=>inFlight-backgroundInFlight,maxConcurrentChats:options.maxConcurrentChats,demoModel:options.demoModel,dataDir}));
+  stickerQueue=ProviderAddressContext.run(localMode,()=>Stickers.create({getState:readMeta,mutate:fn=>mutate(fn,{messages:false}),dataDir,onUsage:runtime.onUsage}));
+  try{ProviderAddressContext.run(localMode,()=>stickerQueue.recover());}catch(error){logger.error('Unable to resume sticker analysis during startup:',error?.stack||String(error));}
   // The local demo may append its fixed samples through the ordinary write path.
   // This constructor callback is never exposed by production instances or HTTP.
   if(options.demoModel===true&&options.onDemoSamplesReady)options.onDemoSamplesReady((ids,build)=>{
@@ -1130,9 +1153,9 @@ function createApp(options={}){
       state.messages.push(...rows);return {roleName,alreadyPrepared:false};
     },{messages:{ids,append:true}}).value;
   });
-  return {
+  const app={
     server,db,dataDir,async listen(listenPort=port,listenHost=host){
-      publicRelease=await AndroidAssets.release(options.publicDir,{buildDir:options.assetBuildDir});
+      publicRelease??=localMode?await AndroidAssets.localRelease(options.publicDir||path.join(__dirname,'phone')):await AndroidAssets.release(options.publicDir,{buildDir:options.assetBuildDir});
       return new Promise((resolve,reject)=>{
         server.once('error',reject);
         server.listen(listenPort,listenHost,()=>{
@@ -1162,6 +1185,7 @@ function createApp(options={}){
       db.close();
     }
   };
+  return app;
 }
 module.exports={
   createApp

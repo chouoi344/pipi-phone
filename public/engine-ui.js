@@ -969,6 +969,7 @@
     return Boolean(source?.baseUrl&&source.keySet);
   }
   let feedWanted=false,feedGeneration=0,reconnectTimer=null,reconnectAttempt=0,syncRun=null,pendingWatch=null;
+  const roleProgress=new Map();
   function sync({fresh=false}={}) {
     if(syncRun&&!fresh)return syncRun.promise;
     if(fresh)window.PipiNetwork?.abortSync();
@@ -995,31 +996,39 @@
   function watchPending(){
     const view=document.querySelector('#view'),snapshot=P()?.getState();
     const roleId=view?.dataset.route==='chat'?view.dataset.chatRole:null;
-    const message=roleId&&!document.hidden&&!P().isReadOnly?.()&&snapshot?.messages.find(item=>item.roleId===roleId&&item.sender==='user'&&item.status==='pending');
-    if(!feedWanted||!message){stopPendingWatch();return;}
-    if(pendingWatch?.roleId===roleId&&pendingWatch.messageId===message.id)return;
+    const active=!document.hidden&&!P().isReadOnly?.();
+    const message=roleId&&active&&snapshot?.messages.find(item=>item.roleId===roleId&&item.sender==='user'&&item.status==='pending');
+    const progress=roleId&&active?roleProgress.get(roleId):null;
+    const watchKey=message?'msg:'+message.id:progress?.phase?'phase:'+progress.phase+':'+(progress.startedAt||0):'';
+    if(!feedWanted||!watchKey){stopPendingWatch();return;}
+    if(pendingWatch?.roleId===roleId&&pendingWatch.watchKey===watchKey)return;
     stopPendingWatch();
-    const watch=pendingWatch={roleId,messageId:message.id,startedAt:Date.now(),timer:null};
+    const maxWatchMs=progress?.phase==='media'?150000:90000;
+    const watch=pendingWatch={roleId,watchKey,startedAt:Date.now(),timer:null};
     const tick=async()=>{
       if(pendingWatch!==watch)return;
       watch.timer=null;watchPending();
-      if(pendingWatch!==watch||Date.now()-watch.startedAt>=90000)return;
+      if(pendingWatch!==watch||Date.now()-watch.startedAt>=maxWatchMs)return;
       const silence=Date.now()-Math.max(watch.startedAt,ui.lastEventAt);
       if(silence>=3000)await sync();
-      if(pendingWatch===watch)watch.timer=setTimeout(tick,Math.min(Math.max(2500,3000-(Date.now()-ui.lastEventAt)),Math.max(0,90000-(Date.now()-watch.startedAt))));
+      if(pendingWatch===watch)watch.timer=setTimeout(tick,Math.min(Math.max(2500,3000-(Date.now()-ui.lastEventAt)),Math.max(0,maxWatchMs-(Date.now()-watch.startedAt))));
     };
     watch.timer=setTimeout(tick,3000);
   }
   function recoverStaleFeed(){
     if(!feedWanted||document.hidden||!P()?.getState()||P().isReadOnly?.()||ui.events?.readyState!==1||Date.now()-ui.lastEventAt<=25000)return false;
     const events=ui.events;ui.events=null;feedGeneration++;syncRun=null;ui.syncing=false;ui.resync=false;
-    events.close();ui.started=false;ui.connected=false;ui.lastEventAt=0;ui.typing.clear();P().updateTyping(undefined,false,null);
+    events.close();ui.started=false;ui.connected=false;ui.lastEventAt=0;ui.typing.clear();roleProgress.clear();P().updateTyping(undefined,false,null);
     window.PipiPageState?.setFeedHealthy(false);window.WaterdropChat?.setConnected(false);connectFeed();return true;
   }
   function setChatProgress(progress){
     const {roleId,typing,slow}=progress;
+    const prev=roleProgress.get(roleId);
+    if(progress?.phase)roleProgress.set(roleId,progress);else roleProgress.delete(roleId);
     if(typing)ui.typing.add(roleId);else ui.typing.delete(roleId);
     P().updateTyping(roleId,slow,progress);
+    if(prev?.phase==='media'&&!progress?.phase){if(syncRun)ui.resync=true;else sync();}
+    watchPending();
   }
   function reconnect(events) {
     if(!feedWanted||ui.events!==events||reconnectTimer!==null)return;
@@ -1038,8 +1047,8 @@
     if(!window.EventSource)return;
     const events=ui.events=new EventSource('/api/events');
     const current=()=>ui.events===events&&feedWanted&&events.readyState!==2;
-    events.addEventListener('open',()=>{if(!current())return;reconnectAttempt=0;ui.connected=true;ui.lastEventAt=Date.now();ui.typing.clear();window.PipiPageState?.setFeedHealthy(true);window.WaterdropChat?.setConnected(true);P().updateTyping();P().syncChatProgress?.();sync();window.PipiDirectRelay?.onSseOpen?.();});
-    events.addEventListener('error',()=>{if(ui.events!==events||!feedWanted)return;ui.connected=false;ui.typing.clear();window.PipiPageState?.setFeedHealthy(false);window.WaterdropChat?.setConnected(false);P().updateTyping(undefined,false,null);if(events.readyState===2)reconnect(events);});
+    events.addEventListener('open',()=>{if(!current())return;reconnectAttempt=0;ui.connected=true;ui.lastEventAt=Date.now();ui.typing.clear();roleProgress.clear();window.PipiPageState?.setFeedHealthy(true);window.WaterdropChat?.setConnected(true);P().updateTyping();P().syncChatProgress?.();sync();window.PipiDirectRelay?.onSseOpen?.();});
+    events.addEventListener('error',()=>{if(ui.events!==events||!feedWanted)return;ui.connected=false;ui.typing.clear();roleProgress.clear();window.PipiPageState?.setFeedHealthy(false);window.WaterdropChat?.setConnected(false);P().updateTyping(undefined,false,null);if(events.readyState===2)reconnect(events);});
     events.addEventListener('heartbeat',()=>{if(current()){ui.lastEventAt=Date.now();window.PipiPageState?.setFeedHealthy(connectionHealthy());}});
     events.addEventListener('revision',event=>{if(!current())return;ui.lastEventAt=Date.now();const data=JSON.parse(event.data);if(data.revision>state().revision){if(syncRun)ui.resync=true;else sync();}});
     events.addEventListener('typing',event=>{if(!current())return;ui.lastEventAt=Date.now();setChatProgress(JSON.parse(event.data));});
@@ -1053,7 +1062,7 @@
     task(async()=>{const config=await load();if(!feedWanted||generation!==feedGeneration)return;if(ui.config===config&&!config.timezone){const result=await P().api('/api/engine/timezone',{timezone:defaultTimezone});if(feedWanted&&generation===feedGeneration&&ui.config===config){P().setState(result.state);config.timezone=defaultTimezone;}}});
     connectFeed();watchPending();
   }
-  function pause(){feedWanted=false;feedGeneration++;stopPendingWatch();clearTimeout(reconnectTimer);reconnectTimer=null;reconnectAttempt=0;syncRun=null;ui.syncing=false;ui.resync=false;ui.events?.close();ui.events=null;ui.connected=false;ui.lastEventAt=0;ui.started=false;ui.typing.clear();P()?.updateTyping(undefined,false,null);window.PipiPageState?.setFeedHealthy(false);window.WaterdropChat?.setConnected(false);}
+  function pause(){feedWanted=false;feedGeneration++;stopPendingWatch();clearTimeout(reconnectTimer);reconnectTimer=null;reconnectAttempt=0;syncRun=null;ui.syncing=false;ui.resync=false;ui.events?.close();ui.events=null;ui.connected=false;ui.lastEventAt=0;ui.started=false;ui.typing.clear();roleProgress.clear();P()?.updateTyping(undefined,false,null);window.PipiPageState?.setFeedHealthy(false);window.WaterdropChat?.setConnected(false);}
   function stop() {pause();ui.syncFailed=false;ui.config=null;ui.configRevision=null;ui.readOnEntry=false;ui.loading=null;ui.typing.clear();P()?.updateTyping(undefined,false,null);window.PipiReminders?.reset();ui.memCache.clear();ui.memLoading.clear();ui.memExpanded.clear();ui.memRecallResults.clear();ui.lifeMemoryViews.clear();ui.lifeStickerEditing.clear();ui.memQuery='';ui.importState=null;ui.activity.clear();removeSessionKey(scheduleDraftKey);removeSessionKey(voiceDraftKey);removeSessionKey(outreachDraftKey);window.PipiUsage?.reset();window.PipiSchedule?.reset();window.PipiModels?.reset();}
   function activity(roleId) {if(P().isReadOnly?.())return;const now=Date.now();if(now-(ui.activity.get(roleId)||0)<2000)return;ui.activity.set(roleId,now);P().api('/api/engine/typing',{roleId}).catch(error=>{if(error.status!==401)console.debug('输入状态上报失败');});}
   function resetActivity(roleId) {ui.activity.delete(roleId);}

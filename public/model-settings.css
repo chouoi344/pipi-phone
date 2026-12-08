@@ -102,19 +102,28 @@
 .model-ui .choice-row small{display:block;margin-top:4px;color:#757575;font-size:12px}
 .model-ui .choice-row>span{min-width:0;overflow-wrap:anywhere}
 .model-ui .assignment-option{cursor:pointer}
-.model-ui .relay-intro{margin:12px var(--model-inset);color:#757575;font-size:13px}
-.relay-key-group{padding:12px 0;border-bottom:.5px solid var(--border-hairline)}
-.relay-key-group:last-child{border-bottom:0}
-.relay-group-badge{display:inline-block;margin-bottom:8px;padding:4px 10px;border-radius:var(--radius-pill);background:var(--accent-soft);color:var(--accent-dark);font-size:13px}
-.relay-probe-status{margin:6px 0 0;padding:10px 12px;border-radius:var(--radius-control);font-size:13px;line-height:1.5}
+.model-ui .relay-intro{margin:14px var(--model-inset) 12px;color:#666;font-size:13px;line-height:1.65}
+.model-ui .relay-form-block{background:transparent;padding:0 var(--model-inset)}
+.relay-key-group{margin-bottom:10px;padding:14px 14px 12px;border-radius:14px;background:#fff;border:.5px solid var(--border-hairline)}
+.relay-key-group:last-child{margin-bottom:0}
+.relay-group-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.relay-group-badge{display:inline-flex;align-items:center;margin-bottom:0;padding:3px 10px;border-radius:var(--radius-pill);background:var(--accent-soft);color:var(--accent-dark);font-size:12.5px;font-weight:600;line-height:1.45;letter-spacing:.01em}
+.relay-group-state{flex:none;font-size:12px;line-height:1.4;color:#68707e;font-weight:500}
+.relay-group-state.is-set{color:var(--accent-dark)}
+.relay-key-group .edit-field{padding:0;border-bottom:0}
+.relay-key-group .edit-field>span{display:block;margin-bottom:6px;font-size:12.5px;font-weight:500;color:#646b74;line-height:1.4}
+.relay-key-group .edit-field input{padding:10px 12px;min-height:42px;border:1px solid rgba(0,0,0,.08);border-radius:10px;background:#f5f6f8;font-size:15px}
+.relay-probe-status{margin:8px 0 0;padding:10px 12px;border-radius:var(--radius-control);font-size:13px;line-height:1.5}
 .relay-probe-status[data-status=ok]{color:var(--accent);background:var(--accent-soft)}
 .relay-probe-status[data-status=error]{color:var(--danger);background:var(--danger-soft)}
 .relay-probe-status[data-status=warning]{color:#8a6600;background:#fff8db}
+.relay-submit{padding:14px var(--model-inset) calc(18px + var(--safe-bottom, 0px))}
 .relay-submit .relay-save-unverified{margin-bottom:8px}
-.model-ui .modal-body{padding:0;background:#ededed}
+.model-ui .modal-body{padding:0 0 calc(12px + var(--safe-bottom, 0px));background:#ededed}
 .model-ui .form-block .check-row{padding-bottom:12px;color:#626262;font-size:13px}
 #overlay.has-model-sheet{background:#0006;pointer-events:auto}
 #overlay>.model-sheet{height:auto;max-height:82%;align-self:flex-end;border-radius:12px 12px 0 0;padding-top:0;box-shadow:0 5px 20px #0002;animation:slide-up .2s cubic-bezier(.2,.7,.2,1) both}
+html[data-pipi-soft-keyboard="true"] #overlay>.model-sheet{max-height:calc(100% - var(--safe-top, 0px) - 8px)}
 .model-sheet .modal-header{padding-top:8px;min-height:58px}
 .model-sheet .modal-body{overflow-y:auto;overscroll-behavior:contain}
 .model-sheet .modal-form{min-height:0}

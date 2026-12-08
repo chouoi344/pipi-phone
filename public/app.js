@@ -209,20 +209,34 @@
     avatarDonors=donors.size?donors:null;
     if(avatarDonors){const held=avatarDonors;setTimeout(()=>{if(avatarDonors===held)avatarDonors=null;},1500);}
   }
+  function avatarThumbSizes(size){return Number(size)>64?[320,640]:[128,320];}
+  function avatarSrcset(src,size){
+    const [base,hi]=avatarThumbSizes(size),low=imageThumbnail(src,base),high=imageThumbnail(src,hi);
+    return low!==src&&high!==src?`${low} 1x, ${high} 2x`:'';
+  }
   function paintAvatars(root){
     if(root?.nodeType!==1)return;
+    if(root.tagName==='IMG'){if(!root.dataset.avatarKey)return;}
+    else if(!root.firstElementChild)return;
     for(let img of root.matches('img[data-avatar-key]')?[root]:root.querySelectorAll('img[data-avatar-key]')){
       const key=img.dataset.avatarKey,src=avatarSources.get(key);if(!src)continue;
-      const donors=avatarDonors?.get(key),donorIndex=donors?donors.findIndex(old=>!old.isConnected&&old.width===img.width&&old.height===img.height):-1;
+      const declaredSize=Number(img.getAttribute('width'))||48;
+      const donors=avatarDonors?.get(key),donorIndex=donors?donors.findIndex(old=>!old.isConnected&&(Number(old.getAttribute('width'))||48)===declaredSize):-1;
       if(donorIndex>=0){const donor=donors.splice(donorIndex,1)[0];donor.alt=img.alt;donor.loading=img.loading;img.replaceWith(donor);img=donor;}
       if(img.loading==='eager'&&!img.closest('.view-stack-underlay')){
         const previous=profileAvatarImages.get(key);
-        if(previous&&previous!==img&&!previous.isConnected){previous.width=img.width;previous.height=img.height;previous.alt=img.alt;img.replaceWith(previous);}
+        if(previous&&previous!==img&&!previous.isConnected){
+          const prevSize=Number(previous.getAttribute('width'))||48;
+          previous.setAttribute('width',String(declaredSize));previous.setAttribute('height',String(declaredSize));previous.alt=img.alt;
+          if((prevSize>64)!==(declaredSize>64)){const nextSrcset=avatarSrcset(src,declaredSize);if(nextSrcset)previous.srcset=nextSrcset;else previous.removeAttribute('srcset');previous.src=imageThumbnail(src,avatarThumbSizes(declaredSize)[0]);}
+          img.replaceWith(previous);img=previous;
+        }
         else profileAvatarImages.set(key,img);
         if(profileAvatarImages.size>4)profileAvatarImages.delete(profileAvatarImages.keys().next().value);
       }
-      const preview=imageThumbnail(src,Number(img.width)>64?320:128);
-      if(preview!==src&&!img.dataset.thumbnailBound){img.dataset.thumbnailBound='true';img.addEventListener('error',()=>{img.src=src;},{once:true});}
+      const [base]=avatarThumbSizes(declaredSize),preview=imageThumbnail(src,base),srcset=avatarSrcset(src,declaredSize);
+      if(preview!==src&&!img.dataset.thumbnailBound){img.dataset.thumbnailBound='true';img.addEventListener('error',()=>{img.removeAttribute('srcset');img.src=src;},{once:true});}
+      if(!img.hasAttribute('srcset')&&srcset)img.srcset=srcset;
       if(!img.hasAttribute('src'))img.src=preview;
     }
   }
@@ -230,7 +244,8 @@
   function avatar(entity = {}, size = 48, eager = false) {
     eager = eager || entity===state?.profile&&['me','profile'].includes(route.name);
     const name = String(entity.name || entity.remark || '我'), key = avatarKey(entity.avatar);
-    return `<span class="avatar ${key?'':'avatar-empty'}" style="--avatar-size:${Math.max(20,Math.min(100,Number(size)||48))}px">${key ? `<img data-avatar-key="${key}"${eager||!entity.avatar.startsWith('data:')?` src="${esc(imageThumbnail(entity.avatar,Number(size)>64?320:128))}"`:''}${eager?' fetchpriority="high"':''} alt="${esc(name)}的头像" width="${size}" height="${size}" loading="${eager?'eager':'lazy'}" decoding="async">` : assetIcon('people-filled')}</span>`;
+    const [base] = avatarThumbSizes(size), srcUrl = key ? imageThumbnail(entity.avatar, base) : '', srcset = key ? avatarSrcset(entity.avatar, size) : '';
+    return `<span class="avatar ${key?'':'avatar-empty'}" style="--avatar-size:${Math.max(20,Math.min(100,Number(size)||48))}px">${key ? `<img data-avatar-key="${key}"${eager||!entity.avatar.startsWith('data:')?` src="${esc(srcUrl)}"${srcset?` srcset="${esc(srcset)}"`:''}`:''}${eager?' fetchpriority="high"':''} alt="${esc(name)}的头像" width="${size}" height="${size}" loading="${eager?'eager':'lazy'}" decoding="async">` : assetIcon('people-filled')}</span>`;
   }
   function isLocalMode(){return lastStatus?.localMode===true||window.__pipiLocalMode===true;}
   function blockServerOnly(event){event?.preventDefault();event?.stopPropagation();toast('该功能需要连接服务器后使用');}
@@ -2916,22 +2931,41 @@
   });
   for(const type of ['input','compositionstart'])document.addEventListener(type,event=>{if(event.target.closest('.chat-composer'))cancelAvatarTaps();},true);
   history.replaceState({pipi:true,route:{...route},stack:[...navStack]},'');window.addEventListener('popstate',event=>{if(overlayBackPending){settleOverlayBack();return;}if(bootStale){if(event.state?.overlay||event.state?.chatSelection||event.state?.childDialog||event.state?.featureSelection){history.back();return;}bootStale=false;}if(childDialog){closeChildDialog(true);return;}if(modalOpen){closeModal(true,true);return;}if(window.PipiLifeBasic?.closeVoiceMenu?.()){history.pushState({pipi:true,route:{...route},stack:[...navStack]},'');return;}if(window.PipiFeatures?.handleBack?.('history'))return;if(chatSelection&&!event.state?.chatSelection){finishMessageSelection(true);return;}if(event.state?.overlay||event.state?.chatSelection||event.state?.childDialog||event.state?.featureSelection){history.back();return;}if(closeChatPanel()){history.pushState({pipi:true,route:{...route},stack:[...navStack]},'');return;}const previous=event.state?.route||{name:'chats',arg:null};navStack.splice(0,navStack.length,...(event.state?.stack||[]));showView(previous.name,previous.arg,true);});
+  function isEditableField(el){
+    if(!el||el.disabled||el.readOnly||el.getAttribute?.('aria-disabled')==='true')return false;
+    if(el.isContentEditable||el.tagName==='TEXTAREA'||el.tagName==='SELECT')return true;
+    return el.tagName==='INPUT'&&!/^(checkbox|radio|range|file|button|submit|reset|hidden|color|image)$/i.test(el.type||'text');
+  }
+  let focusRevealTimers=[];
+  function clearFocusRevealTimers(){for(const id of focusRevealTimers)clearTimeout(id);focusRevealTimers.length=0;}
+  function scheduleFocusReveal(){
+    clearFocusRevealTimers();
+    const field=document.activeElement;
+    if(!isEditableField(field))return;
+    for(const delay of [90,240])focusRevealTimers.push(setTimeout(()=>{if(document.activeElement===field)ensureFocusedControlVisible();},delay));
+  }
   function ensureFocusedControlVisible(){
     if(document.documentElement.dataset.pipiSoftKeyboard!=='true')return;
     const field=document.activeElement;
-    if(!field?.matches('input, textarea, [contenteditable="true"]')||field.matches('#compose-text, #emoji-search')||field.closest('.chat-composer, .moment-comment-bar, .search-bar, .topbar, .emoji-board, .redpacket-sticker-panel'))return;
-    const container=field.closest('.modal-body, .life-content, .content');
+    if(!isEditableField(field)||field.matches('#compose-text, #emoji-search')||field.closest('.chat-composer, .moment-comment-bar, .search-bar, .topbar, .emoji-board, .redpacket-sticker-panel'))return;
+    const container=field.closest('.modal-body, .life-content, .content, .pt-config-content, .android-offline-page');
     if(!container||container.scrollHeight<=container.clientHeight+1||!/(auto|scroll)/.test(getComputedStyle(container).overflowY))return;
     for(let node=field;node&&node!==container;node=node.parentElement)if(/^(sticky|fixed)$/.test(getComputedStyle(node).position))return;
     const fieldRect=field.getBoundingClientRect(),containerRect=container.getBoundingClientRect();
-    const bottomOverflow=fieldRect.bottom-(containerRect.bottom-16);
-    if(bottomOverflow<=2)return;
-    const maxUp=Math.max(0,fieldRect.top-(containerRect.top+12));
-    const delta=Math.min(bottomOverflow,maxUp,container.scrollHeight-container.clientHeight-container.scrollTop);
-    if(delta>0)container.scrollTop+=delta;
+    const floatingSave=container.parentElement?.querySelector(':scope > .pt-settings-save');
+    const bottomPad=floatingSave&&floatingSave.offsetHeight>0?floatingSave.offsetHeight+14:20;
+    const bottomOverflow=fieldRect.bottom-(containerRect.bottom-bottomPad);
+    if(bottomOverflow>2){
+      const maxUp=Math.max(0,fieldRect.top-(containerRect.top+16));
+      const delta=Math.min(bottomOverflow,maxUp,container.scrollHeight-container.clientHeight-container.scrollTop);
+      if(delta>0)container.scrollTop+=delta;
+      return;
+    }
+    const topOverflow=(containerRect.top+16)-fieldRect.top;
+    if(topOverflow>2&&container.scrollTop>0)container.scrollTop=Math.max(0,container.scrollTop-topOverflow);
   }
   const viewport=window.visualViewport;
-  let viewportFrame=0,lastViewportSize='',androidBaseHeight=innerHeight;
+  let viewportFrame=0,lastViewportSize='',androidBaseHeight=innerHeight,androidBaseWidth=innerWidth;
   function sizeViewport(){
     viewportFrame=0;
     // Convert the visible height back to layout pixels: a pinch changes the
@@ -2939,7 +2973,8 @@
     // Keep updating after blur even if Safari retains its focus magnification.
     const root=document.documentElement;
     const zoomed=viewport&&Math.abs(viewport.scale-1)>.01;
-    if(innerHeight>androidBaseHeight)androidBaseHeight=innerHeight;
+    if(Math.abs(innerWidth-androidBaseWidth)>40){androidBaseWidth=innerWidth;androidBaseHeight=innerHeight;}
+    else if(innerHeight>androidBaseHeight)androidBaseHeight=innerHeight;
     const androidApp=root.dataset.pipiAndroid==='true';
     const androidResized=root.dataset.pipiImeResized==='true';
     const viewportHeight=viewport?viewport.height*viewport.scale:innerHeight;
@@ -2949,25 +2984,29 @@
     const fallback=androidApp&&!zoomed&&androidResized&&androidBaseHeight-innerHeight<40&&innerHeight-viewportHeight>120;
     if(fallback)root.dataset.pipiImeFallback='true';else delete root.dataset.pipiImeFallback;
     const height=Math.round(androidResized&&!fallback&&!zoomed||doubleShrunk?innerHeight:Math.min(innerHeight,viewportHeight));
-    const keyboardOpen=root.dataset.pipiKeyboardOpen==='true'||innerHeight-viewportHeight>120;
+    // Android Chrome PWA with interactive-widget=resizes-content shrinks innerHeight and visualViewport together.
+    const resizedKeyboard=!androidApp&&!zoomed&&androidBaseHeight-innerHeight>120&&isEditableField(document.activeElement);
+    const keyboardOpen=root.dataset.pipiKeyboardOpen==='true'||innerHeight-viewportHeight>120||resizedKeyboard;
     if(keyboardOpen)root.dataset.pipiSoftKeyboard='true';else delete root.dataset.pipiSoftKeyboard;
     if(keyboardOpen&&height<520)root.dataset.pipiKeyboardCompact='true';else delete root.dataset.pipiKeyboardCompact;
     const top=Math.round(viewport&&!zoomed&&!androidResized&&!doubleShrunk?viewport.offsetTop:0),size=height+':'+top;
-    if(size===lastViewportSize){if(typeof ensureFocusedControlVisible==='function')ensureFocusedControlVisible();return;}
+    if(size===lastViewportSize)return;
     const anchor=captureChatLayout();
     root.style.setProperty('--app-height',height+'px');
     root.style.setProperty('--viewport-top',top+'px');
     lastViewportSize=size;
     const rail=view.querySelector('.contact-index-rail');if(rail)syncContactIndex(rail);
     restoreChatLayout(anchor);
-    if(typeof ensureFocusedControlVisible==='function')ensureFocusedControlVisible();
+    if(keyboardOpen&&typeof ensureFocusedControlVisible==='function')ensureFocusedControlVisible();
   }
   function scheduleViewport(){if(!viewportFrame)viewportFrame=requestAnimationFrame(sizeViewport);}
   viewport?.addEventListener('resize',scheduleViewport);viewport?.addEventListener('scroll',scheduleViewport);
   window.addEventListener('resize',scheduleViewport);window.addEventListener('pageshow',scheduleViewport);
   window.addEventListener('pipi:android-insets',scheduleViewport);
   window.addEventListener('focus',scheduleViewport);
-  document.addEventListener('focusin',scheduleViewport);document.addEventListener('focusout',scheduleViewport);sizeViewport();
+  document.addEventListener('focusin',()=>{scheduleViewport();scheduleFocusReveal();});
+  document.addEventListener('focusout',()=>{clearFocusRevealTimers();scheduleViewport();});
+  sizeViewport();
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){persistChatDrafts();if(recordingSession)stopRecording(true);return;}
     scheduleViewport();flushRender();syncVisibleChatRead();

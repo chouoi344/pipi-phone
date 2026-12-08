@@ -4,7 +4,7 @@
   const tabs = new Set(['chats', 'contacts', 'discover', 'me']);
   const key = page => JSON.stringify([page.name, page.arg ?? null]);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const ease = 'cubic-bezier(0.32, 0.72, 0, 1)';
+  const ease = 'cubic-bezier(0.28, 0.78, 0.12, 1)';
   let activeStack;
 
   function create(initial) {
@@ -43,7 +43,7 @@
       shell.prepend(node);
       restoreScroll(node);
     }
-    function animate(node, frames, duration = 280) {
+    function animate(node, frames, duration = 240) {
       if (reduced.matches) return null;
       const animation = node.animate(frames, {duration, easing:ease, fill:'both'});
       animations.push(animation); return animation;
@@ -76,9 +76,9 @@
         if (!outgoingPage || (!fromBack && tabs.has(page.name)) || (fromBack && tabs.has(outgoingPage.name)) || reduced.matches) { finish(); return; }
         const top = fromBack ? outgoing : current, under = fromBack ? current : outgoing;
         top.classList.remove('view-stack-underlay'); under.classList.add('view-stack-underlay');
-        top.classList.add('view-stack-sliding');
+        top.classList.add('view-stack-sliding'); under.classList.add('view-stack-sliding');
         const {progress = 0, direction = 1} = swipe || {};
-        const duration = Math.max(100, Math.round(280 * (1 - progress)));
+        const duration = Math.max(90, Math.round(240 * (1 - progress)));
         const slide = percent => 'translateX(' + percent + '%)';
         const motion = animate(top, [{transform:slide(fromBack ? progress * direction * 100 : 100)}, {transform:slide(fromBack ? direction * 100 : 0)}], duration);
         animate(under, [{transform:slide(fromBack ? -25 + progress * 25 : 0)}, {transform:slide(fromBack ? 0 : -25)}], duration);
@@ -106,7 +106,7 @@
         const under = target === current && previous ? pages.get(key(previous)) : null;
         if (under && under !== current) {
           under.removeAttribute('id'); under.inert = true; under.setAttribute('aria-hidden','true');
-          under.classList.add('view-stack-underlay'); current.after(under);
+          under.classList.add('view-stack-underlay', 'view-stack-sliding'); current.after(under);
           restoreScroll(under);
         }
         gesture = {target, under:under === current ? null : under, direction:edge === 'right' ? -1 : 1};

@@ -54,7 +54,7 @@ public final class LocalImageProcessor {
         if (info.animated) return null;
         Bitmap bitmap = decodeBitmap(bytes, size);
         try {
-            return encode(bitmap, webpFormat(), 78);
+            return encode(bitmap, webpFormat(), 86);
         } finally {
             bitmap.recycle();
         }
@@ -177,7 +177,7 @@ public final class LocalImageProcessor {
             throw new IOException("系统无法解码这张图片");
         }
         int sample = 1;
-        while (Math.max(bounds.outWidth / sample, bounds.outHeight / sample) > maxEdge
+        while (Math.max(bounds.outWidth / (sample * 2), bounds.outHeight / (sample * 2)) >= maxEdge
                 || (long) (bounds.outWidth / sample) * (bounds.outHeight / sample) > MAX_BITMAP_PIXELS) {
             sample *= 2;
         }

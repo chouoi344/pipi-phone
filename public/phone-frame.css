@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only — Safe-area layout with empty desktop preview space. */
 .phone-safe-probe{position:fixed;left:0;top:0;width:0;height:0;box-sizing:content-box;padding:var(--safe-top,0px) var(--safe-right,0px) var(--safe-bottom,0px) var(--safe-left,0px);visibility:hidden;pointer-events:none}
 .view{background:var(--frame-top-bg,var(--bg))}
-/* Android already resizes the WebView during its keyboard animation. Follow that viewport directly. */
-html[data-pipi-ime-resized="true"]:not([data-pipi-ime-fallback="true"]) .phone-shell{--app-height:100vh;--viewport-top:0px}
+/* Android already resizes the WebView for the keyboard. Use 100% (never 100vh, which stays at large viewport height on Android 14/15 WebView) and keep --app-height in exact pixels for calc(). */
+html[data-pipi-ime-resized="true"]:not([data-pipi-ime-fallback="true"]) .phone-shell{height:100%;--viewport-top:0px}
 .view[data-route=moments]{padding-top:0}
 .moments-topbar{left:0;right:0}
 .view.phone-frame-leaf{padding-bottom:var(--safe-bottom)}

@@ -5,7 +5,7 @@
 #view .topbar .title-centered {font-weight:400;}
 /* Shared page and sheet geometry. Route-specific rules preserve native screens. */
 :root { --ui-primary:var(--green); --ui-link:#576b95; --ui-secondary:#888; --ui-group:#fff; --ui-side:0px; --ui-radius:0px; --ui-spacing:8px; --ui-type:17px; }
-html[data-skin="waterdrop"] { --ui-primary:#565c9c; --ui-link:#565c9c; --ui-secondary:#7d838e; --ui-group:rgba(255,255,255,.30); --ui-side:14px; --ui-radius:22px; --ui-spacing:12px; --ui-type:16px; }
+html[data-skin="waterdrop"] { --ui-primary:#565c9c; --ui-link:#565c9c; --ui-secondary:#7d838e; --ui-group:linear-gradient(158deg,rgba(255,255,255,.54),rgba(255,255,255,.34)); --ui-side:14px; --ui-radius:22px; --ui-spacing:12px; --ui-type:16px; }
 #view .ui-group { margin:0 var(--ui-side) var(--ui-spacing); background:var(--ui-group); border-radius:var(--ui-radius); overflow:hidden; }
 #view .ui-row { min-height:56px; font-size:var(--ui-type); }
 #view .ui-value { color:var(--ui-secondary); font-weight:400; }
@@ -39,13 +39,13 @@ html[data-skin="waterdrop"] #view[data-route="chat"].has-custom-wallpaper[data-w
 html[data-skin="waterdrop"] #view[data-route="chat"].has-custom-wallpaper[data-wallpaper-tone] .compose-row {background:var(--chat-float);color:var(--chat-ink);}
 html[data-skin="waterdrop"] #view[data-route="chat"].has-custom-wallpaper[data-wallpaper-tone="dark"] .chat-messages .message-date,
 html[data-skin="waterdrop"] #view[data-route="chat"].has-custom-wallpaper[data-wallpaper-tone="dark"] .chat-messages .system-message {background:rgba(30,34,50,.55);color:#f2f3f7;}
-html[data-skin="waterdrop"][data-glass="full"] #view.has-custom-wallpaper[data-wallpaper-tone="busy"] {--glass-scroll-filter:blur(18px) saturate(160%) brightness(1.04);--glass-fixed-filter:blur(22px) saturate(160%) brightness(1.04);}
-html[data-skin="waterdrop"][data-glass="full"] #view.has-custom-wallpaper[data-wallpaper-tone="light"] {--glass-scroll-filter:blur(10px) saturate(160%) brightness(1.04);}
+html[data-skin="waterdrop"][data-glass="full"] #view.has-custom-wallpaper[data-wallpaper-tone="busy"] {--glass-scroll-filter:blur(8px) saturate(145%) brightness(1.03);--glass-fixed-filter:blur(16px) saturate(155%) brightness(1.03);}
+html[data-skin="waterdrop"][data-glass="full"] #view.has-custom-wallpaper[data-wallpaper-tone="light"] {--glass-scroll-filter:none;}
 @media (prefers-reduced-transparency:reduce) {
  html[data-skin="waterdrop"] .phone-shell *,html[data-skin="waterdrop"] .phone-shell *::before,html[data-skin="waterdrop"] .phone-shell *::after { -webkit-backdrop-filter:none!important; backdrop-filter:none!important; }
 }
-html[data-skin="waterdrop"] body { --wd-ink:#1d1f24; --wd-muted:#7d838e; --wd-line:rgba(30,30,60,.08); --accent:#565c9c; --accent-dark:#484e87; --wd-paper:rgba(255,255,255,.3); --wd-card-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -12px 18px -14px rgba(255,255,255,.7),0 6px 20px rgba(40,40,80,.07); --waterdrop-sakura-wallpaper:radial-gradient(at 12% 8%,#bccbea,transparent 58%),radial-gradient(at 91% 40%,#dccbe6,transparent 58%),radial-gradient(at 10% 96%,#ebd3df,transparent 55%),linear-gradient(#e3e8f4,#efe6f0); }
-html[data-skin="waterdrop"] { --glass-fixed-filter:blur(16px) saturate(160%) brightness(1.04); --glass-scroll-filter:blur(8px) saturate(160%) brightness(1.04); --ui-card-filter:blur(20px) saturate(160%) brightness(1.04); }
+html[data-skin="waterdrop"] body { --wd-ink:#1d1f24; --wd-muted:#7d838e; --wd-line:rgba(30,30,60,.08); --accent:#565c9c; --accent-dark:#484e87; --wd-paper:rgba(255,255,255,.3); --wd-card-shadow:inset 0 1px 0 rgba(255,255,255,.65),inset 0 -10px 16px -12px rgba(255,255,255,.72),0 6px 20px rgba(40,40,80,.07); --waterdrop-sakura-wallpaper:radial-gradient(at 12% 8%,#bccbea,transparent 58%),radial-gradient(at 91% 40%,#dccbe6,transparent 58%),radial-gradient(at 10% 96%,#ebd3df,transparent 55%),linear-gradient(#e3e8f4,#efe6f0); }
+html[data-skin="waterdrop"] { --glass-fixed-filter:blur(14px) saturate(155%) brightness(1.03); --glass-scroll-filter:none; --ui-card-filter:none; }
 html[data-skin="waterdrop"][data-glass="lite"] { --ui-card-filter:none; --glass-fixed-filter:none; --glass-scroll-filter:none; }
 @media (prefers-reduced-transparency:reduce) { html[data-skin="waterdrop"][data-glass],html[data-skin="waterdrop"] { --ui-card-filter:none; --glass-fixed-filter:none; --glass-scroll-filter:none; } }
 html[data-skin="waterdrop"] #view .section,html[data-skin="waterdrop"] #view .ui-group,html[data-skin="waterdrop"] #view .waterdrop-contact-group,html[data-skin="waterdrop"] #view .waterdrop-conversation-group { background:var(--ui-group); margin:0 14px 12px; border-radius:22px; border:1px solid rgba(255,255,255,.55); box-shadow:var(--wd-card-shadow); -webkit-backdrop-filter:var(--ui-card-filter); backdrop-filter:var(--ui-card-filter); }
@@ -75,7 +75,7 @@ html[data-skin="waterdrop"] #view .contact-tool { border-radius:12px; filter:sat
 
 html[data-skin="waterdrop"] #view .discover .cell .cell-icon,html[data-skin="waterdrop"] #view .me-content .cell .cell-icon {width:34px;height:34px;background:rgba(210,214,232,.6);border-radius:10px;display:grid;place-items:center;}
 html[data-skin="waterdrop"] #view .discover .cell-icon,html[data-skin="waterdrop"] #view .me-content .cell-icon { border-radius:10px; background:rgba(255,255,255,.55); filter:saturate(.55); }
-html[data-skin="waterdrop"] #view .discover { padding-bottom:96px; -webkit-mask-image:linear-gradient(black 92%,transparent); mask-image:linear-gradient(black 92%,transparent); }
+html[data-skin="waterdrop"] #view .discover { padding-bottom:96px; }
 
 #view .me-topspace { min-height:36px; } html[data-skin="classic"] #view .me-status-row { padding-left:96px; }
 html[data-skin="waterdrop"] #view .me-profile-block { margin:18px 14px 12px; border:1px solid rgba(255,255,255,.65); border-radius:22px; background:var(--ui-group); box-shadow:var(--wd-card-shadow); }
@@ -227,7 +227,6 @@ html[data-skin="waterdrop"] body #view .status-editor-surface {background:var(--
 #view .about-updates details.section {margin:0;border:0;border-radius:0;box-shadow:none;background:transparent;} #view .about-license {display:inline-block;margin-left:6px;padding:2px 6px;background:#ececef;color:#737780;border-radius:5px;font-size:12px;} #view .about-copy {padding:16px;} #view .about-copy p+p {margin-top:8px;} html[data-skin="waterdrop"] #view .auth-logo {background:linear-gradient(135deg,#bac9eb,#d8bfdf);}
 
 #view .skin-sample[data-preview-skin="waterdrop"] { background:radial-gradient(at 12% 8%,#bccbea,transparent 62%),linear-gradient(135deg,#e3e8f4,#dccbe6,#ebd3df); }
-#view .skin-option input:checked ~ .skin-sample {outline:2px solid var(--ui-primary);outline-offset:-2px;}
 #view .skin-option-caption {align-items:flex-end;}
 
 .first-notice::backdrop {background:rgba(21,29,25,.39);}
@@ -278,11 +277,11 @@ html[data-skin="waterdrop"] body .view-stack-layer[data-route="new-friends"] > .
 }
 
 html[data-skin="waterdrop"] {
-  --wd-card-fill:rgba(255,255,255,.30);
+  --wd-card-fill:linear-gradient(158deg,rgba(255,255,255,.54),rgba(255,255,255,.34));
 }
 html[data-skin="waterdrop"] body #overlay,
 html[data-skin="waterdrop"] body dialog {
-  --wd-card-fill:rgba(255,255,255,.55);
+  --wd-card-fill:linear-gradient(158deg,rgba(255,255,255,.68),rgba(255,255,255,.46));
 }
 html[data-skin="waterdrop"] body #view .ref-grid,
 html[data-skin="waterdrop"] body #view .sched-weather-banner,
@@ -427,7 +426,7 @@ html[data-skin="waterdrop"] body .schedule-wardrobe-dialog select:focus {
 }
 
 html[data-skin="waterdrop"] {
-  --wd-save-fill:rgba(248,247,253,.72); --wd-save-filter:blur(20px) saturate(160%); --wd-sheet-fill:rgba(248,247,253,.88); --wd-sheet-filter:blur(24px) saturate(160%);
+  --wd-save-fill:rgba(248,247,253,.78); --wd-save-filter:blur(14px) saturate(150%); --wd-sheet-fill:rgba(246,245,252,.84); --wd-sheet-filter:blur(18px) saturate(155%);
 }
 html[data-skin="waterdrop"][data-glass="lite"] {
   --wd-save-fill:rgba(248,247,253,.97); --wd-save-filter:none; --wd-sheet-fill:rgba(248,247,253,.97); --wd-sheet-filter:none;
@@ -601,7 +600,7 @@ html[data-skin="waterdrop"] body .farm-help-note,
 html[data-skin="waterdrop"] body .wallet-detail-fields,
 html[data-skin="waterdrop"] body #overlay .role-cover-picker,
 html[data-skin="waterdrop"] body #overlay .gender-picker,
-html[data-skin="waterdrop"] body #view .pt-config-content > .category-tabs {background:rgba(255,255,255,.30);border:1px solid rgba(255,255,255,.55);border-radius:22px;box-shadow:var(--wd-card-shadow);-webkit-backdrop-filter:var(--ui-card-filter);backdrop-filter:var(--ui-card-filter);}
+html[data-skin="waterdrop"] body #view .pt-config-content > .category-tabs {background:var(--wd-card-fill);border:1px solid rgba(255,255,255,.68);border-radius:22px;box-shadow:var(--wd-card-shadow);-webkit-backdrop-filter:var(--ui-card-filter);backdrop-filter:var(--ui-card-filter);}
 html[data-skin="waterdrop"] body #view .pt-profile .sample-dialogs-box,
 html[data-skin="waterdrop"] body #view .model-ui .model-list,
 html[data-skin="waterdrop"] body #view .pt-config-content .caption-prompt-preview,
@@ -646,7 +645,7 @@ html[data-skin="waterdrop"] body #view .pt-config-content article.lm-card,
 html[data-skin="waterdrop"] body #view .usage-content .usage-card,
 html[data-skin="waterdrop"] body #view #usage-page .usage-log-list,
 html[data-skin="waterdrop"] body #view .android-keepalive-card,
-html[data-skin="waterdrop"] body #view .skin-picker-options .skin-option {background:rgba(255,255,255,.30);border:1px solid rgba(255,255,255,.55);border-radius:22px;box-shadow:var(--wd-card-shadow);-webkit-backdrop-filter:var(--ui-card-filter);backdrop-filter:var(--ui-card-filter);}
+html[data-skin="waterdrop"] body #view .skin-picker-options .skin-option {background:var(--wd-card-fill);border:1px solid rgba(255,255,255,.68);border-radius:22px;box-shadow:var(--wd-card-shadow);-webkit-backdrop-filter:var(--ui-card-filter);backdrop-filter:var(--ui-card-filter);}
 html[data-skin="waterdrop"] body #view .usage-content .usage-empty {background:rgba(255,255,255,.40);border:0;border-radius:12px;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;}
 html[data-skin="waterdrop"] body #overlay .wallet-pay-page.is-transfer {background:var(--wd-canvas);}
 html[data-skin="waterdrop"] body #overlay .wallet-pay-page.is-transfer .transfer-sheet {background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.55);border-radius:22px;box-shadow:var(--wd-card-shadow);-webkit-backdrop-filter:var(--ui-card-filter);backdrop-filter:var(--ui-card-filter);}
@@ -672,9 +671,10 @@ html[data-skin="waterdrop"] body .first-notice .notice-reading:focus-visible {ou
 html, body {overflow:hidden;overscroll-behavior:none;}
 .phone-shell {overscroll-behavior:none;}
 
-/* 两套皮肤共用：iOS 主屏幕桌面版无软键盘时铺满完整物理屏高，消除底部 34px 断层横带；键盘弹起时仍交回 --app-height 跟随收缩 */
+/* 两套皮肤共用：iOS 主屏幕桌面版无软键盘时铺满完整物理屏高，消除底部 34px 断层横带；安卓端及键盘弹起时始终使用 100% 跟随真实视口收缩 */
 @media (display-mode: standalone), (display-mode: fullscreen) {
-  html, body {height:100vh;}
+  html:not([data-pipi-android="true"]):not([data-pipi-soft-keyboard="true"]),
+  html:not([data-pipi-android="true"]):not([data-pipi-soft-keyboard="true"]) body {height:100vh;}
 }
 @media (max-width:480px) and (display-mode: standalone), (max-width:480px) and (display-mode: fullscreen) {
   html:not([data-pipi-android="true"]):not([data-pipi-soft-keyboard="true"]) .phone-shell {height:100vh;}
@@ -688,3 +688,95 @@ html[data-skin="classic"]:not([data-pipi-android="true"]) body #view > .bottom-t
 html[data-skin="classic"]:not([data-pipi-android="true"]) body .view-stack-layer > .bottom-tabs {min-height:max(58px,calc(50px + var(--safe-bottom,0px)));padding:6px 0 max(6px,calc(var(--safe-bottom,0px) - 6px));}
 html[data-skin="classic"][data-pipi-android="true"] body #view > .bottom-tabs,
 html[data-skin="classic"][data-pipi-android="true"] body .view-stack-layer > .bottom-tabs {min-height:calc(58px + var(--safe-bottom,0px));padding:6px 0 calc(6px + var(--safe-bottom,0px));}
+
+/* 水滴玻璃质感全局补齐：模型服务商展开卡、一键配置弹窗、各类设置卡统一通透毛玻璃，消除实心白卡与卡套卡 */
+html[data-skin="waterdrop"] body #view .model-ui .model-source-group,
+html[data-skin="waterdrop"] body .view-stack-layer .model-ui .model-source-group {background:transparent;}
+html[data-skin="waterdrop"] body #view .model-ui .relay-card,
+html[data-skin="waterdrop"] body .view-stack-layer .model-ui .relay-card,
+html[data-skin="waterdrop"] body #view .model-ui .source-card,
+html[data-skin="waterdrop"] body .view-stack-layer .model-ui .source-card,
+html[data-skin="waterdrop"] body #view .model-ui .assignment,
+html[data-skin="waterdrop"] body .view-stack-layer .model-ui .assignment {background:var(--wd-card-fill);border:1px solid rgba(255,255,255,.72);border-radius:22px;box-shadow:var(--wd-card-shadow);}
+html[data-skin="waterdrop"] body #view .model-ui .source-card .inline-provider-form,
+html[data-skin="waterdrop"] body .view-stack-layer .model-ui .source-card .inline-provider-form {border-top-color:rgba(30,30,60,.07);background:transparent;}
+html[data-skin="waterdrop"] body #view .model-ui .source-card .inline-provider-form .form-block,
+html[data-skin="waterdrop"] body .view-stack-layer .model-ui .source-card .inline-provider-form .form-block {margin:0;padding:0 16px 6px;border:0;border-radius:0;background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;}
+html[data-skin="waterdrop"] body #view .model-ui .source-card .inline-provider-form .edit-field,
+html[data-skin="waterdrop"] body .view-stack-layer .model-ui .source-card .inline-provider-form .edit-field {border-bottom-color:rgba(30,30,60,.07);}
+html[data-skin="waterdrop"] body #view .model-ui .source-card .inline-provider-form .edit-field input:not([type="checkbox"]):not([type="radio"]),
+html[data-skin="waterdrop"] body .view-stack-layer .model-ui .source-card .inline-provider-form .edit-field input:not([type="checkbox"]):not([type="radio"]) {border:1px solid rgba(255,255,255,.82);border-radius:13px;background:rgba(255,255,255,.56);padding:10px 13px;min-height:44px;margin-top:6px;box-shadow:inset 0 1px 2px rgba(40,40,80,.03);}
+html[data-skin="waterdrop"] body #view .model-ui .source-card .inline-provider-form .edit-field input:not([type="checkbox"]):not([type="radio"]):focus,
+html[data-skin="waterdrop"] body .view-stack-layer .model-ui .source-card .inline-provider-form .edit-field input:not([type="checkbox"]):not([type="radio"]):focus {background:rgba(255,255,255,.92);border-color:rgba(86,92,156,.52);box-shadow:0 0 0 3px rgba(86,92,156,.14);}
+html[data-skin="waterdrop"] body #view .model-ui .source-card .inline-provider-save,
+html[data-skin="waterdrop"] body .view-stack-layer .model-ui .source-card .inline-provider-save {border-top-color:rgba(30,30,60,.07);}
+
+/* 屁屁自己的站一键配置弹窗（水滴毛玻璃分层 + 排版呼吸感 + 底部安全区避让） */
+html[data-skin="waterdrop"] body #overlay > .model-sheet {background:linear-gradient(168deg,rgba(236,241,252,.88),rgba(244,237,248,.86));border:1px solid rgba(255,255,255,.86);border-bottom:0;border-radius:26px 26px 0 0;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.9),0 -10px 34px rgba(34,44,74,.16);-webkit-backdrop-filter:var(--wd-sheet-filter);backdrop-filter:var(--wd-sheet-filter);}
+html[data-skin="waterdrop"] body #overlay .model-sheet .modal-header {border-bottom:1px solid rgba(30,30,60,.07);}
+html[data-skin="waterdrop"] body #overlay .model-sheet .relay-intro {margin:14px 14px 12px;padding:11px 14px;border-radius:16px;border:1px solid rgba(255,255,255,.70);background:rgba(255,255,255,.42);color:#5a6270;font-size:13px;line-height:1.65;}
+html[data-skin="waterdrop"] body #overlay .model-sheet .relay-form-block {margin:0;padding:0 14px;border:0;border-radius:0;background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;}
+html[data-skin="waterdrop"] body #overlay .model-sheet .relay-key-group {margin-bottom:10px;padding:14px 14px 13px;border:1px solid rgba(255,255,255,.78);border-radius:20px;background:linear-gradient(158deg,rgba(255,255,255,.68),rgba(255,255,255,.46));box-shadow:inset 0 1px 0 rgba(255,255,255,.86),0 4px 14px rgba(40,40,80,.055);}
+html[data-skin="waterdrop"] body #overlay .model-sheet .relay-key-group:last-child {margin-bottom:0;}
+html[data-skin="waterdrop"] body #overlay .model-sheet .relay-group-badge {background:rgba(86,92,156,.11);color:#484e87;}
+html[data-skin="waterdrop"] body #overlay .model-sheet .relay-group-state.is-set {color:#484e87;}
+html[data-skin="waterdrop"] body #overlay .model-sheet .relay-key-group .edit-field > span {color:#606775;font-size:12.5px;font-weight:500;}
+html[data-skin="waterdrop"] body #overlay .page-editor.model-sheet .relay-key-group .edit-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) {border:1px solid rgba(255,255,255,.86);border-radius:13px;background:rgba(255,255,255,.62);padding:10px 13px;min-height:44px;box-shadow:inset 0 1px 2px rgba(40,40,80,.03);}
+html[data-skin="waterdrop"] body #overlay .page-editor.model-sheet .relay-key-group .edit-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus {background:rgba(255,255,255,.95);border-color:rgba(86,92,156,.52);box-shadow:0 0 0 3px rgba(86,92,156,.14);}
+html[data-skin="waterdrop"] body #overlay .model-sheet .relay-submit {padding:14px 14px calc(18px + var(--safe-bottom,0px));}
+html[data-skin="waterdrop"] body #overlay .model-sheet .relay-submit .primary {min-height:48px;border-radius:999px;background:linear-gradient(145deg,#666cae,#565c9c);box-shadow:0 6px 18px rgba(86,92,156,.26),inset 0 1px 0 rgba(255,255,255,.28);}
+
+/* 补齐遗漏卡片的通透玻璃质感（人设、朋友圈、收藏、账本、存储、钱包、角色头卡等，含过场层避免闪白） */
+html[data-skin="waterdrop"] body #view .pt-config-content .rp-card,
+html[data-skin="waterdrop"] body .view-stack-layer .pt-config-content .rp-card,
+html[data-skin="waterdrop"] body #view .pt-config-content .rp-folder,
+html[data-skin="waterdrop"] body .view-stack-layer .pt-config-content .rp-folder,
+html[data-skin="waterdrop"] body #view .moment-card,
+html[data-skin="waterdrop"] body .view-stack-layer .moment-card,
+html[data-skin="waterdrop"] body #view .favorite-card,
+html[data-skin="waterdrop"] body .view-stack-layer .favorite-card,
+html[data-skin="waterdrop"] body #view .services-group,
+html[data-skin="waterdrop"] body .view-stack-layer .services-group,
+html[data-skin="waterdrop"] body #view .ledger-entries,
+html[data-skin="waterdrop"] body .view-stack-layer .ledger-entries,
+html[data-skin="waterdrop"] body #view .farm-board,
+html[data-skin="waterdrop"] body .view-stack-layer .farm-board,
+html[data-skin="waterdrop"] body #view .farm-friends,
+html[data-skin="waterdrop"] body .view-stack-layer .farm-friends,
+html[data-skin="waterdrop"] body #view .storage-group,
+html[data-skin="waterdrop"] body .view-stack-layer .storage-group,
+html[data-skin="waterdrop"] body #view .wallet-balance-card,
+html[data-skin="waterdrop"] body .view-stack-layer .wallet-balance-card {background:var(--wd-card-fill);border:1px solid rgba(255,255,255,.72);box-shadow:var(--wd-card-shadow);}
+html[data-skin="waterdrop"] body #view[data-route="role"] .role-hero,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="role"] .role-hero {margin:8px 14px 12px;border-radius:22px;background:var(--wd-card-fill);border:1px solid rgba(255,255,255,.72);box-shadow:var(--wd-card-shadow);}
+html[data-skin="waterdrop"] body #view .ledger-entries .ledger-entry,
+html[data-skin="waterdrop"] body .view-stack-layer .ledger-entries .ledger-entry,
+html[data-skin="waterdrop"] body #view .wallet-index-group .wallet-index-row,
+html[data-skin="waterdrop"] body .view-stack-layer .wallet-index-group .wallet-index-row {background:transparent;}
+html[data-skin="waterdrop"] body #view .wallet-transactions,
+html[data-skin="waterdrop"] body .view-stack-layer .wallet-transactions {background:transparent;border:0;box-shadow:none;}
+
+/* 对标大厂原生体验：触控与鼠标点击彻底隐藏生硬的浏览器焦点方框，仅键盘导航（Tab / 方向键）时显示焦点指示。
+   按 WebView 83 兼容要求将 :focus/:focus-within 与 :focus-visible 拆分为两组独立规则，避免旧内核丢弃整段样式。 */
+html:not([data-pipi-input="keyboard"]) button:focus,
+html:not([data-pipi-input="keyboard"]) a:focus,
+html:not([data-pipi-input="keyboard"]) summary:focus,
+html:not([data-pipi-input="keyboard"]) label:focus-within,
+html:not([data-pipi-input="keyboard"]) input:focus,
+html:not([data-pipi-input="keyboard"]) textarea:focus,
+html:not([data-pipi-input="keyboard"]) select:focus,
+html:not([data-pipi-input="keyboard"]) [tabindex]:focus {
+  outline:none !important;
+}
+html:not([data-pipi-input="keyboard"]) button:focus-visible,
+html:not([data-pipi-input="keyboard"]) a:focus-visible,
+html:not([data-pipi-input="keyboard"]) summary:focus-visible,
+html:not([data-pipi-input="keyboard"]) input:focus-visible,
+html:not([data-pipi-input="keyboard"]) textarea:focus-visible,
+html:not([data-pipi-input="keyboard"]) select:focus-visible,
+html:not([data-pipi-input="keyboard"]) [tabindex]:focus-visible,
+html:not([data-pipi-input="keyboard"]) input:focus-visible + span,
+html:not([data-pipi-input="keyboard"]) input:focus-visible + .gender-check,
+html:not([data-pipi-input="keyboard"]) input:focus-visible + .engine-sticker-thumb {
+  outline:none !important;
+}

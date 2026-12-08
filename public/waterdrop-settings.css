@@ -40,10 +40,10 @@ html[data-skin="waterdrop"] body .pt-config-content .rp-count{font-weight:500;le
 html[data-skin="waterdrop"] body .pt-basic-root .pt-category-group{padding:15px 12px}
 html[data-skin="waterdrop"] body .pt-category-group .category-tab,
 html[data-skin="waterdrop"] body .pt-config-content > .category-tabs .category-tab{border:1px solid #e6ebef;border-radius:18px;background:linear-gradient(155deg,#fff,#f8fafc);color:var(--pt-ink);font-weight:400;box-shadow:inset 0 1.5px 1px #fff}
-html[data-skin="waterdrop"] body .pt-config-content > .category-tabs{border:var(--wd-rim);border-radius:22px;background:#ffffffde;box-shadow:var(--pt-group-shadow)}
+html[data-skin="waterdrop"] body .pt-config-content > .category-tabs{border:var(--wd-rim);border-radius:22px;background:var(--wd-panel);box-shadow:var(--pt-group-shadow)}
 html[data-skin="waterdrop"] body .pt-category-group .category-tab[aria-pressed="true"],
 html[data-skin="waterdrop"] body .pt-config-content > .category-tabs .category-tab[aria-pressed="true"]{border-color:rgba(86,92,156,0.47059);background:linear-gradient(145deg,#ffffff,#eeeff9);box-shadow:inset 0 1px 2px #fff,0 3px 9px rgba(86,92,156,0.04314)}
-html[data-skin="waterdrop"] body .pt-profile .lb-card-head{border:var(--wd-rim);border-radius:18px;background:#fff}
+html[data-skin="waterdrop"] body .pt-profile .lb-card-head{border:var(--wd-rim);border-radius:18px;background:var(--wd-panel)}
 html[data-skin="waterdrop"] body .pt-profile .lb-image-cover,
 html[data-skin="waterdrop"] body .pt-profile .lb-image-cover.is-empty{background:linear-gradient(135deg,#e4eeed,#e6edf5)}
 html[data-skin="waterdrop"] body .pt-profile .lb-image-avatar .lb-image-picture{border-radius:50%}
@@ -139,8 +139,8 @@ html[data-skin="waterdrop"] body .pt-config-content .usage-card{border:var(--wd-
 html[data-skin="waterdrop"] body .usage-content .usage-period,
 html[data-skin="waterdrop"] body .usage-content .usage-filters > button{border:1px solid #e2e8ee;border-radius:999px;background:var(--wd-pill);box-shadow:inset 0 1px 1px #fff}
 html[data-skin="waterdrop"] body .usage-content .usage-tabs button{border-radius:999px}
-html[data-skin="waterdrop"] body #overlay .overlay-mask{background:#1b283c59;-webkit-backdrop-filter:var(--glass-scroll-filter);backdrop-filter:var(--glass-scroll-filter)}
-html[data-skin="waterdrop"] body #overlay.pt-settings-overlay.has-settings-editor{background:#1b283c59;-webkit-backdrop-filter:var(--glass-scroll-filter);backdrop-filter:var(--glass-scroll-filter)}
+html[data-skin="waterdrop"] body #overlay .overlay-mask{background:#1b283c59;-webkit-backdrop-filter:var(--glass-fixed-filter);backdrop-filter:var(--glass-fixed-filter)}
+html[data-skin="waterdrop"] body #overlay.pt-settings-overlay.has-settings-editor{background:#1b283c59;-webkit-backdrop-filter:var(--glass-fixed-filter);backdrop-filter:var(--glass-fixed-filter)}
 html[data-skin="waterdrop"] body #overlay.pt-settings-overlay.has-overlay-mask{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
 html[data-skin="waterdrop"] body #overlay > .page-editor{border:0;border-radius:0;background:#f2f4f7;box-shadow:-8px 0 28px rgba(15,25,40,.10)}
 html[data-skin="waterdrop"] body #overlay > .sheet-actions,
@@ -188,9 +188,9 @@ html[data-skin="waterdrop"] body #overlay .page-editor .avatar-picker #pick-avat
 html[data-skin="waterdrop"] body #overlay .form-field,
 html[data-skin="waterdrop"] body #overlay .engine-field,
 html[data-skin="waterdrop"] body #overlay .edit-field{color:var(--pt-ink)}
-html[data-skin="waterdrop"] body #overlay .page-editor:not(.pt-settings-sheet):not(.contact-remark-editor):not(.skin-activation-sheet):not(.model-sheet):not([aria-label="添加新的朋友"]):not([aria-label="编辑角色资料"]) .form-field{margin:0 0 10px;padding:13px 15px;border-radius:18px;background:#fff;border:1px solid rgba(255,255,255,.96);box-shadow:0 2px 10px rgba(15,25,40,.035)}
+html[data-skin="waterdrop"] body #overlay .page-editor:not(.pt-settings-sheet):not(.contact-remark-editor):not(.skin-activation-sheet):not(.model-sheet):not([aria-label="添加新的朋友"]):not([aria-label="编辑角色资料"]) .form-field{margin:0 0 10px;padding:13px 15px;border-radius:18px;background:rgba(255,255,255,.58);border:1px solid rgba(255,255,255,.78);box-shadow:var(--wd-card-shadow)}
 html[data-skin="waterdrop"] body #overlay .page-editor:not(.pt-settings-sheet):not([aria-label="添加新的朋友"]):not([aria-label="编辑角色资料"]) .switch-row,
-html[data-skin="waterdrop"] body #overlay .page-editor:not(.pt-settings-sheet):not([aria-label="添加新的朋友"]):not([aria-label="编辑角色资料"]) .form-field.check-row{display:flex;flex-direction:row;align-items:center;justify-content:space-between;margin:0 0 12px;padding:14px 16px;border-radius:18px;background:#fff;border:1px solid rgba(255,255,255,.96);box-shadow:0 2px 10px rgba(15,25,40,.04)}
+html[data-skin="waterdrop"] body #overlay .page-editor:not(.pt-settings-sheet):not([aria-label="添加新的朋友"]):not([aria-label="编辑角色资料"]) .form-field.check-row{display:flex;flex-direction:row;align-items:center;justify-content:space-between;margin:0 0 12px;padding:14px 16px;border-radius:18px;background:rgba(255,255,255,.58);border:1px solid rgba(255,255,255,.78);box-shadow:var(--wd-card-shadow)}
 html[data-skin="waterdrop"] body #overlay .page-editor:not(.pt-settings-sheet) .switch-row>:not([hidden])~:not([hidden]){margin-top:0;margin-left:12px}
 html[data-skin="waterdrop"] body #overlay .page-editor:not(.pt-settings-sheet) .form-field.check-row>:not([hidden])~:not([hidden]){margin-top:0;margin-left:12px}
 html[data-skin="waterdrop"] body #overlay .form-field > span:first-child,
@@ -221,7 +221,7 @@ html[data-skin="waterdrop"] body #overlay .pt-settings-sheet input:not([type="ch
 html[data-skin="waterdrop"] body #overlay .pt-settings-sheet textarea:focus,
 html[data-skin="waterdrop"] body #overlay .pt-settings-sheet select:focus{background:#fff;border-color:var(--green);box-shadow:0 0 0 3.5px rgba(86,92,156,.14)}
 html[data-skin="waterdrop"] body #overlay.has-contact-remark,
-html[data-skin="waterdrop"] body #overlay.has-chat-background{pointer-events:auto;background:#1b283c59;-webkit-backdrop-filter:var(--glass-scroll-filter);backdrop-filter:var(--glass-scroll-filter)}
+html[data-skin="waterdrop"] body #overlay.has-chat-background{pointer-events:auto;background:#1b283c59;-webkit-backdrop-filter:var(--glass-fixed-filter);backdrop-filter:var(--glass-fixed-filter)}
 html[data-skin="waterdrop"] body #overlay .contact-remark-editor .modal-body{background:#f2f4f7}
 html[data-skin="waterdrop"] body #overlay .contact-remark-editor input,
 html[data-skin="waterdrop"] body #overlay .contact-remark-editor textarea{background:#fff;border-color:#e2e8f0;border-radius:14px}
@@ -270,7 +270,7 @@ html[data-skin="waterdrop"] body .rp-replace-dialog,
 html[data-skin="waterdrop"] body .transfer-note-dialog{border-radius:24px}
 html[data-skin="waterdrop"] body .schedule-wardrobe-dialog::backdrop,
 html[data-skin="waterdrop"] body .rp-replace-dialog::backdrop,
-html[data-skin="waterdrop"] body .transfer-note-dialog::backdrop{background:#1b283c59;backdrop-filter:var(--glass-scroll-filter)}
+html[data-skin="waterdrop"] body .transfer-note-dialog::backdrop{background:#1b283c59;-webkit-backdrop-filter:var(--glass-fixed-filter);backdrop-filter:var(--glass-fixed-filter)}
 html[data-skin="waterdrop"] body .schedule-wardrobe-dialog input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
 html[data-skin="waterdrop"] body .schedule-wardrobe-dialog textarea,
 html[data-skin="waterdrop"] body .schedule-wardrobe-dialog select{border-color:#e0e7ed;background:#fff}
@@ -278,7 +278,7 @@ html[data-skin="waterdrop"] body .pt-profile .lb-voice-menu:popover-open{border:
 html[data-skin="waterdrop"] body .pt-profile .lb-voice-menu:popover-open::before{font-weight:600}
 html[data-skin="waterdrop"] body .pt-profile .lb-voice-menu button{border-color:#e2e9ee;border-radius:16px;background:linear-gradient(150deg,#fff,#f6f9fb)}
 html[data-skin="waterdrop"] body .pt-profile .lb-voice-menu button[aria-selected="true"]{border-color:rgba(86,92,156,0.54902);background:var(--pt-selected);font-weight:500}
-html[data-skin="waterdrop"] body .pt-profile .lb-voice-menu::backdrop{background:#1b283c59;backdrop-filter:var(--glass-scroll-filter)}
+html[data-skin="waterdrop"] body .pt-profile .lb-voice-menu::backdrop{background:#1b283c59;-webkit-backdrop-filter:var(--glass-fixed-filter);backdrop-filter:var(--glass-fixed-filter)}
 html[data-skin="waterdrop"] body #overlay .page-editor.wallet-overlay-page .modal-header,
 html[data-skin="waterdrop"] body #overlay .page-editor.wallet-overlay-page .modal-body,
 html[data-skin="waterdrop"] body #overlay .page-editor.wallet-overlay-page .modal-error{background:#f4f5f7;border-color:#e8ecf0}
@@ -309,7 +309,7 @@ html[data-skin="waterdrop"] body .payment-handle-actions > button + button{borde
 html[data-skin="waterdrop"] body .wallet-detail-fields,
 html[data-skin="waterdrop"] body .payment-detail-bill,
 html[data-skin="waterdrop"] body button.wallet-transaction,
-html[data-skin="waterdrop"] body .wallet-recipient{border:var(--wd-rim);border-radius:20px;background:#ffffffee;box-shadow:0 3px 12px #35485a06}
+html[data-skin="waterdrop"] body .wallet-recipient{border:var(--wd-rim);border-radius:20px;background:var(--wd-panel);box-shadow:var(--wd-card-shadow)}
 html[data-skin="waterdrop"] body .wallet-recipient + .wallet-recipient{border-top:var(--wd-rim)}
 html[data-skin="waterdrop"] body .wallet-detail-row > span,
 html[data-skin="waterdrop"] body .wallet-bill-month,
@@ -376,9 +376,9 @@ html[data-skin="waterdrop"] body #overlay .alert-actions #alert-confirm {--dange
 
 html[data-skin="waterdrop"] body #overlay .sheet-actions .sheet-action[data-sheet] {min-height:56px;font-size:17px;background:rgba(250,248,255,.86);}
 
-/* 添加新的朋友 / 编辑角色资料：五行资料合成一整组白色列表，标题等宽，提示放在输入框下面 */
+/* 添加新的朋友 / 编辑角色资料：五行资料合成一整组毛玻璃列表，标题等宽，提示放在输入框下面 */
 html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="添加新的朋友"] .modal-form .modal-body > label.form-field:not(.check-row),
-html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="编辑角色资料"] .modal-form .modal-body > label.form-field:not(.check-row){position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;margin:0;padding:6px 16px;min-height:54px;border:0;border-radius:0;background:rgba(255,255,255,.94);box-shadow:none}
+html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="编辑角色资料"] .modal-form .modal-body > label.form-field:not(.check-row){position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;margin:0;padding:6px 16px;min-height:54px;border:0;border-radius:0;background:rgba(255,255,255,.58);box-shadow:none}
 html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="添加新的朋友"] .modal-form .modal-body > label.form-field:not(.check-row):nth-of-type(1),
 html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="编辑角色资料"] .modal-form .modal-body > label.form-field:not(.check-row):nth-of-type(1){border-radius:18px 18px 0 0;padding-top:8px}
 html[data-skin="waterdrop"] body #overlay .modal-sheet.page-editor[aria-label="添加新的朋友"] .modal-form .modal-body > label.form-field:not(.check-row):nth-of-type(5),

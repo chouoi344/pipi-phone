@@ -55,6 +55,20 @@
     }, true);
   }
 
+  // Track keyboard vs touch/pointer input modality so focus outlines never flash on finger taps.
+  const rootEl = document.documentElement;
+  const clearKbd = () => { if (rootEl.dataset.pipiInput === 'keyboard') delete rootEl.dataset.pipiInput; };
+  document.addEventListener('keydown', event => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.key === 'Tab' || event.key === 'ArrowUp' || event.key === 'ArrowDown' || event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      if (event.key !== 'Tab' && event.target && event.target.matches && event.target.matches('input, textarea, select, [contenteditable="true"]')) return;
+      rootEl.dataset.pipiInput = 'keyboard';
+    }
+  }, true);
+  for (const type of ['pointerdown', 'touchstart', 'mousedown']) {
+    document.addEventListener(type, clearKbd, {capture: true, passive: true});
+  }
+
   // WebView 83 accepts options.signal without removing the listener on abort.
   const add = EventTarget.prototype.addEventListener;
   const remove = EventTarget.prototype.removeEventListener;

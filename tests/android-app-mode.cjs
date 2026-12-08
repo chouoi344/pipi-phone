@@ -1,0 +1,23 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const root = path.resolve(__dirname, '..');
+const jdk = process.env.JAVA_HOME;
+if (!jdk) throw new Error('JAVA_HOME is required to run AppModeTest');
+const binary = name => path.join(jdk, 'bin', name + (process.platform === 'win32' ? '.exe' : ''));
+const output = path.join(root, 'android', 'build', '016-app-mode-test');
+const src = path.join(output, 'src');
+const classes = path.join(output, 'classes');
+fs.mkdirSync(path.join(src, 'android', 'content'), { recursive: true });
+fs.mkdirSync(path.join(src, 'com', 'pipiphone', 'app'), { recursive: true });
+fs.mkdirSync(classes, { recursive: true });
+fs.writeFileSync(path.join(src, 'android/content/SharedPreferences.java'), `package android.content;
+public interface SharedPreferences { boolean contains(String key); String getString(String key,String fallback); Editor edit(); interface Editor { Editor putString(String key,String value); boolean commit(); void apply(); } }`);
+fs.writeFileSync(path.join(src, 'android/content/Context.java'), `package android.content;
+public abstract class Context { public static final int MODE_PRIVATE=0; public abstract SharedPreferences getSharedPreferences(String name,int mode); }`);
+const production = path.join(root, 'android/app/src/main/java/com/pipiphone/app/AppMode.java');
+const test = path.join(root, 'android/tests/AppModeTest.java');
+execFileSync(binary('javac'), ['-encoding', 'UTF-8', '-d', classes,
+  path.join(src, 'android/content/SharedPreferences.java'), path.join(src, 'android/content/Context.java'), production, test], { stdio: 'inherit' });
+execFileSync(binary('java'), ['-cp', classes, 'com.pipiphone.app.AppModeTest'], { stdio: 'inherit' });

@@ -12,8 +12,10 @@ public final class PhoneNotificationsJobServiceTest {
     static void finished(PhoneNotificationsJobService service) throws Exception {
         long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(2);while(!Handler.hasPending()){if(System.nanoTime()>end)throw new AssertionError("job did not complete");Thread.sleep(2);}Handler.drain();
     }
-    static void reset(){PhoneNotifications.reset();PhoneNotificationsService.running=false;Handler.drain();}
+    static void reset(){PhoneNotifications.reset();AppMode.local=false;PhoneNotificationsService.running=false;Handler.drain();}
     public static void main(String[] args) throws Exception {
+        reset();AppMode.local=true;PhoneNotificationsJobService local=new PhoneNotificationsJobService();
+        check(!local.onStartJob(new JobParameters(2003))&&PhoneNotifications.syncs.get()==0,"local mode started a persisted catch-up job");passed++;
         reset();PhoneNotificationsJobService blocked=new PhoneNotificationsJobService();JobParameters reconnect=new JobParameters(2003);
         PhoneNotifications.enabled=false;check(!blocked.onStartJob(reconnect)&&!blocked.onStopJob(reconnect),"disabled job revived");PhoneNotifications.enabled=true;PhoneNotifications.fcm=true;check(!blocked.onStartJob(reconnect)&&!blocked.onStopJob(reconnect),"FCM and realtime competed");PhoneNotifications.fcm=false;PhoneNotificationsService.running=true;check(!blocked.onStartJob(reconnect)&&!blocked.onStopJob(reconnect),"running stream duplicated");passed++;
         PhoneNotificationsService.streamStale=true;

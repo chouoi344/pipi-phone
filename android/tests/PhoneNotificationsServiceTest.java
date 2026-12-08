@@ -21,7 +21,7 @@ public final class PhoneNotificationsServiceTest {
         }
     }
     static void test(String name, Checked task) throws Exception {
-        PhoneNotifications.reset(); Handler.drain();
+        PhoneNotifications.reset(); AppMode.local=false; Handler.drain();
         try { task.run(); passed++; }
         catch (Exception | AssertionError error) { throw new AssertionError(name,error); }
     }
@@ -46,6 +46,13 @@ public final class PhoneNotificationsServiceTest {
                 try{service.onStartCommand(new Intent().putExtra(PhoneNotifications.FOREGROUND_START,true),0,1);check(service.foregroundStarts==1&&!PhoneNotifications.pending,"foreground request was not acknowledged before "+reason);check(service.stops==1&&PhoneNotifications.connections.get()==0,"no-op start ran transport");}
                 finally{service.onDestroy();}
             }
+        });
+        test("local mode stops a stale foreground service without opening a server connection",()->{
+            AppMode.local=true;PhoneNotifications.pending=true;PhoneNotificationsService service=new PhoneNotificationsService();
+            try { service.onStartCommand(new Intent().putExtra(PhoneNotifications.FOREGROUND_START,true),0,1);
+                check(service.foregroundStarts==1&&!PhoneNotifications.pending,"foreground request was not acknowledged");
+                check(service.stops==1&&PhoneNotifications.connections.get()==0,"local mode started a background server connection");
+            } finally { service.onDestroy(); }
         });
         test("old completion cannot stop a newer foreground request before its start command arrives",()->{
             CountDownLatch entered=new CountDownLatch(1),release=new CountDownLatch(1);PhoneNotifications.synchronization=(generation,check)->{if(generation==1){entered.countDown();PhoneNotifications.await(release);}return 42;};

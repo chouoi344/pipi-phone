@@ -102,6 +102,17 @@ public final class TrustedOriginTest {
             check(origin.isAppPage("http://203.0.113.23:18766/?android_entry=chats"));
             check(!origin.isAppPage("http://203.0.113.23:18766/api/status"));
         });
+        test("the live local server gate is attached only to its exact running origin", () -> {
+            try (LoginServer server = new LoginServer("127.0.0.1"); LoginServer other = new LoginServer("127.0.0.1")) {
+                LocalNodeServer.origin=server.origin;LocalNodeServer.secret="local-gate-test-secret";
+                HttpURLConnection local=TrustedOrigin.parse(server.origin).open("/api/login");
+                check(LocalNodeServer.secret.equals(local.getRequestProperty("X-Pipi-Local-Gate")));
+                local.disconnect();
+                HttpURLConnection remote=TrustedOrigin.parse(other.origin).open("/api/login");
+                check(remote.getRequestProperty("X-Pipi-Local-Gate")==null);
+                remote.disconnect();
+            } finally { LocalNodeServer.origin=null;LocalNodeServer.secret=null; }
+        });
         test("login sends the original password and exact Origin over HTTP IPv4 and IPv6", () -> {
             for (String host : List.of("127.0.0.1", "::1")) try (LoginServer server = new LoginServer(host)) {
                 TrustedOrigin origin = TrustedOrigin.parse(server.origin.replace("http://",""));

@@ -4,10 +4,141 @@
 (() => {
   const isNativeAndroid=/\bPipiPhoneAndroid\/1(?:\.|\b)/.test(navigator.userAgent);
   const preferenceKey='pipi.web-notify.v1',lastNotificationKey='pipi.web-notify.last';
+  const webPushKey='pipi.web-push.v1',deviceIdKey='pipi.device-id.v1';
   let adapter, notification, noticeTimer, latestAt = 0, seeded = false;
-  let webGeneration=0;
+  let webGeneration=0,lastSyncedWebPushKey='';
   const seen = new Set(),backgroundCurrentMessages=new Map();
   const backgrounded=()=>Boolean(document.hidden||(typeof document.hasFocus==='function'&&!document.hasFocus()));
+  const isIosStandalone=()=>!isNativeAndroid&&(navigator.standalone===true||(typeof window.matchMedia==='function'&&window.matchMedia('(display-mode: standalone)').matches&&/iPhone|iPad|iPod/i.test(navigator.userAgent)));
+  function ensureDeviceId(){
+    try{
+      const saved=localStorage.getItem(deviceIdKey);
+      if(saved&&/^[-_A-Za-z0-9]{4,100}$/.test(saved))return saved;
+    }catch{}
+    const bytes=new Uint8Array(16);
+    if(window.crypto?.getRandomValues)window.crypto.getRandomValues(bytes);
+    else for(let i=0;i<bytes.length;i++)bytes[i]=Math.floor(Math.random()*256);
+    const id='dev_'+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+    try{localStorage.setItem(deviceIdKey,id);}catch{}
+    return id;
+  }
+  function base64UrlToUint8Array(value){
+    const pad='='.repeat((4-value.length%4)%4);
+    const raw=atob((value+pad).replace(/-/g,'+').replace(/_/g,'/'));
+    const out=new Uint8Array(raw.length);
+    for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);
+    return out;
+  }
+  function readSavedWebPush(){
+    try{const raw=localStorage.getItem(webPushKey);return raw?JSON.parse(raw):null;}
+    catch{return null;}
+  }
+  function saveWebPush(value){
+    try{localStorage.setItem(webPushKey,JSON.stringify(value));}catch{}
+  }
+  function webPushPreferences(){
+    if(isNativeAndroid)return {enabled:false,supported:false,secure:false,permission:'unavailable',iosStandalone:false,showSection:false};
+    const iosStandalone=isIosStandalone();
+    const secure=window.isSecureContext===true;
+    const supported=Boolean(secure&&typeof window.Notification==='function'&&'serviceWorker' in navigator&&'PushManager' in window);
+    const permission=typeof window.Notification==='function'?window.Notification.permission:'unavailable';
+    const saved=readSavedWebPush();
+    return {
+      enabled:saved?.enabled===true&&permission==='granted',
+      wanted:saved?.enabled===true,
+      supported,
+      secure,
+      permission,
+      iosStandalone,
+      showSection:iosStandalone||supported,
+    };
+  }
+  function reportVisibility(hidden){
+    if(isNativeAndroid||adapter?.isLocalMode?.()||!adapter?.isSessionConfirmed?.())return;
+    const payload=JSON.stringify({deviceId:ensureDeviceId(),hidden:Boolean(hidden)});
+    try{
+      if(hidden&&typeof navigator.sendBeacon==='function'){
+        if(navigator.sendBeacon('/api/direct/visibility',new Blob([payload],{type:'application/json'})))return;
+      }
+      fetch('/api/direct/visibility',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:payload}).catch(()=>{});
+    }catch{}
+  }
+  async function subscribeWebPushServer(subscription,preview){
+    if(!adapter?.api)throw new Error('当前无法连接服务器');
+    const json=subscription.toJSON?subscription.toJSON():subscription;
+    if(!json?.endpoint||!json?.keys?.p256dh||!json?.keys?.auth)throw new Error('浏览器未返回完整推送订阅信息');
+    await adapter.api('/api/push/subscribe',{
+      deviceId:ensureDeviceId(),
+      preview:Boolean(preview),
+      subscription:{endpoint:json.endpoint,keys:{p256dh:json.keys.p256dh,auth:json.keys.auth}},
+    });
+    return json.endpoint;
+  }
+  async function ensureBrowserPushSubscription(){
+    const vapid=await adapter.api('/api/push/vapid');
+    if(!vapid?.publicKey)throw new Error('服务器未返回推送公钥');
+    const reg=await navigator.serviceWorker.ready;
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub){
+      sub=await reg.pushManager.subscribe({
+        userVisibleOnly:true,
+        applicationServerKey:base64UrlToUint8Array(vapid.publicKey),
+      });
+    }
+    return sub;
+  }
+  async function setWebPushEnabled(enabled){
+    if(isNativeAndroid)return webPushPreferences();
+    const current=webPushPreferences();
+    if(!enabled){
+      saveWebPush({enabled:false});
+      try{
+        if('serviceWorker' in navigator){
+          const reg=await navigator.serviceWorker.ready;
+          const sub=await reg.pushManager?.getSubscription?.();
+          if(sub)await sub.unsubscribe().catch(()=>{});
+        }
+      }catch{}
+      try{if(adapter?.api)await adapter.api('/api/push/unsubscribe',{deviceId:ensureDeviceId()});}catch{}
+      lastSyncedWebPushKey='';
+      return webPushPreferences();
+    }
+    if(!current.supported)throw new Error(current.iosStandalone?'当前系统不支持锁屏通知，需要 iOS 16.4 或更新版本。':'当前浏览器不支持后台推送通知。');
+    const permission=current.permission==='default'?await window.Notification.requestPermission():current.permission;
+    if(permission!=='granted'){
+      saveWebPush({enabled:false});
+      return webPushPreferences();
+    }
+    try{
+      const sub=await ensureBrowserPushSubscription();
+      const preview=webPreferences().preview;
+      const endpoint=await subscribeWebPushServer(sub,preview);
+      saveWebPush({enabled:true,endpoint});
+      lastSyncedWebPushKey=endpoint+'|'+String(preview);
+      return webPushPreferences();
+    }catch(error){
+      saveWebPush({enabled:false});
+      throw new Error('锁屏通知开启失败，请稍后再试');
+    }
+  }
+  async function syncWebPush({force=false}={}){
+    if(isNativeAndroid||adapter?.isLocalMode?.()||!adapter?.isSessionConfirmed?.())return;
+    const push=webPushPreferences();
+    if(!push.wanted||!push.supported||push.permission!=='granted')return;
+    const preview=webPreferences().preview;
+    try{
+      const reg=await navigator.serviceWorker.ready;
+      let sub=await reg.pushManager.getSubscription();
+      const saved=readSavedWebPush();
+      if(!sub)sub=await ensureBrowserPushSubscription();
+      const endpoint=sub?.endpoint||'';
+      const syncKey=endpoint+'|'+String(preview);
+      if(!force&&endpoint&&saved?.endpoint===endpoint&&lastSyncedWebPushKey===syncKey)return;
+      await subscribeWebPushServer(sub,preview);
+      saveWebPush({enabled:true,endpoint});
+      lastSyncedWebPushKey=syncKey;
+    }catch(error){console.warn('后台推送订阅自动同步失败',error);}
+  }
   function webPreferences(){
     if(isNativeAndroid)return {enabled:false,preview:false,permission:'unavailable',supported:false,secure:false};
     const supported=typeof window.Notification==='function',secure=window.isSecureContext===true;
@@ -27,8 +158,11 @@
     });
   }
   function setWebPreview(enabled){
-    const current=webPreferences();if(!current.enabled)return current;
-    localStorage.setItem(preferenceKey,JSON.stringify({enabled:true,preview:enabled===true}));webGeneration++;return webPreferences();
+    const current=webPreferences(),push=webPushPreferences();
+    if(!current.enabled&&!push.enabled)return current;
+    localStorage.setItem(preferenceKey,JSON.stringify({enabled:current.enabled,preview:enabled===true}));webGeneration++;
+    if(push.enabled)void syncWebPush({force:true});
+    return webPreferences();
   }
   function restoreWebTitle(){
     if(isNativeAndroid)return;
@@ -71,7 +205,8 @@
     for(const [id,roleId]of backgroundCurrentMessages)if(state.roles.some(item=>item.id===roleId&&item.unread>0))backgroundCurrentMessages.delete(id);
     const unread=state.roles.reduce((count,item)=>count+(item.deleted||item.muted||item.permissions?.blocked?0:Number(item.unread)||0),0);
     document.title='【'+Math.max(1,unread+backgroundCurrentMessages.size)+'条新消息】屁屁机';
-    const preferences=webPreferences();
+    const preferences=webPreferences(),push=webPushPreferences();
+    if(push.iosStandalone&&push.enabled)return;
     if(!preferences.enabled||!preferences.supported||!preferences.secure||preferences.permission!=='granted')return;
     const generation=webGeneration;
     const current=()=>{const value=webPreferences();return generation===webGeneration&&backgrounded()&&value.enabled&&value.supported&&value.secure&&value.permission==='granted'?value:null;};
@@ -194,10 +329,14 @@
     noticeTimer = setTimeout(dismissButton, 5000);
   }
   function navigated() { if (notification && adapter.visibleChat(notification.dataset.roleId)) dismiss(); }
-  document.addEventListener('visibilitychange', () => { if (backgrounded()) dismiss();else restoreWebTitle(); });
+  document.addEventListener('visibilitychange', () => {
+    reportVisibility(document.hidden);
+    if (backgrounded()) dismiss();else restoreWebTitle();
+  });
+  window.addEventListener('pagehide', () => reportVisibility(true));
   window.addEventListener('blur',dismiss);
   window.addEventListener('focus',()=>{if(!backgrounded())restoreWebTitle();});
-  window.PipiChatNotice = Object.freeze({observeState, navigated, clear, rebase, dismiss, webPreferences, setWebEnabled, setWebPreview, connect(value) { adapter = value; }});
+  window.PipiChatNotice = Object.freeze({observeState, navigated, clear, rebase, dismiss, webPreferences, setWebEnabled, setWebPreview, webPushPreferences, setWebPushEnabled, syncWebPush, reportVisibility, deviceId: ensureDeviceId, connect(value) { adapter = value; }});
 })();
 (() => {
   const native = /\bPipiPhoneAndroid\/1(?:\.|\b)/.test(navigator.userAgent);

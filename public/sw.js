@@ -93,6 +93,21 @@ async function openShell(event){
 }
 self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate',event=>event.waitUntil(self.clients?.claim?.()));
+self.addEventListener('push',event=>{
+  let payload=null;
+  try{payload=event.data?.json();}catch{payload=null;}
+  const title=typeof payload?.title==='string'&&payload.title.trim()?payload.title.trim().slice(0,120):'屁屁机';
+  const body=typeof payload?.body==='string'&&payload.body.trim()?payload.body.trim().slice(0,240):'收到一条新消息';
+  const roleId=typeof payload?.roleId==='string'&&payload.roleId&&payload.roleId.length<=200?payload.roleId:'';
+  event.waitUntil(self.registration.showNotification(title,{
+    body,
+    tag:roleId?'pipi-role-'+roleId:'pipi-push',
+    renotify:true,
+    icon:'/icons/pipi-192.png',
+    badge:'/icons/pipi-192.png',
+    data:roleId?{roleId}:{}
+  }));
+});
 self.addEventListener('notificationclick',event=>{
   event.notification.close();
   const roleId=event.notification.data?.roleId;

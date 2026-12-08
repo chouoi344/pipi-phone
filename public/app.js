@@ -300,7 +300,7 @@
         }
       }
     }
-    state = next;globalThis.window?.PipiStateSync?.observe(next);globalThis.window?.PipiMessageLimit?.check(state);if(sessionWritable()){globalThis.window?.PipiStickers?.syncDetail();globalThis.window?.PipiExpiry?.sync();syncVisibleChatRead();globalThis.window?.PipiEngine?.start();}globalThis.window?.dispatchEvent?.(new CustomEvent('pipi:state-change',{detail:next}));if(foreign)scheduleRender();} }
+    state = next;globalThis.window?.PipiStateSync?.observe(next);globalThis.window?.PipiMessageLimit?.check(state);if(sessionWritable()){globalThis.window?.PipiStickers?.syncDetail();globalThis.window?.PipiExpiry?.sync();syncVisibleChatRead();globalThis.window?.PipiEngine?.start();globalThis.window?.PipiChatNotice?.syncWebPush?.();}globalThis.window?.dispatchEvent?.(new CustomEvent('pipi:state-change',{detail:next}));if(foreign)scheduleRender();} }
   function onStateChange(listener){const handler=event=>listener(event.detail);window.addEventListener('pipi:state-change',handler);return()=>window.removeEventListener('pipi:state-change',handler);}
   function receiveState(next) {
     const sync=globalThis.window?.PipiStateSync,currentProjection=state&&next.revision===state.revision&&next.messages!==state.messages&&sync?.isCurrent?.(next);
@@ -2675,7 +2675,10 @@
   }
   window.PipiChatNotice?.connect({
     visibleChat:roleId=>route.name==='chat'&&route.arg===roleId&&!modalOpen&&!childDialog,
-    openChat:openIncomingChat
+    openChat:openIncomingChat,
+    api,
+    isSessionConfirmed:()=>sessionConfirmed&&sessionWritable(),
+    isLocalMode
   });
   const {
     previewWarmups, readBlobData, mediaLimits, configureMediaLimits, uploadMedia,
@@ -3016,6 +3019,12 @@
   if(!window.PipiAndroidPage&&location.hash.startsWith('#pipiOpenChat=')){
     window.PipiPageState.openChat(new URLSearchParams(location.hash.slice(1)).get('pipiOpenChat'));
     history.replaceState(history.state,'',location.pathname+location.search);
+  }else if(!window.PipiAndroidPage&&new URLSearchParams(location.search).get('openChat')){
+    const params=new URLSearchParams(location.search),targetRole=params.get('openChat');
+    params.delete('openChat');
+    window.PipiPageState.openChat(targetRole);
+    const nextSearch=params.toString();
+    history.replaceState(history.state,'',location.pathname+(nextSearch?'?'+nextSearch:'')+location.hash);
   }
   bindSheetBackdrop();
   window.addEventListener('error',event=>connection.record('window-error',{error:event.error,message:event.message,source:event.filename}));

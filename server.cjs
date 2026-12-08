@@ -352,14 +352,23 @@ function createApp(options={}){
     return sync;
   }
   const stateResponse=(req,state,extra={})=>req.headers['x-pipi-state-mode']==='delta'?{...extra,sync:syncResponse(req,req.headers['x-pipi-sync-cursor'])}:{...extra,state:S.publicState(typeof state==='function'?state():state)};
+  const clients=new Set(),sseLastClosedAt=new Map();let runtime,stickerQueue;
+  const hasActiveSse=hash=>{for(const client of clients)if(client.hash===hash&&!client.res.destroyed&&!client.res.writableEnded)return true;return false;};
+  const lastSseClosedAt=hash=>sseLastClosedAt.get(hash)||0;
+  const webPush=require('./lib/web-push.cjs').create({
+    db,getMeta,setMeta,getState:read,
+    getMessage:id=>messageStore.byId(id),
+    sessionValid:hash=>Boolean(sessionExpiryStmt.get(hash,Date.now())),
+    hasActiveSse,lastSseClosedAt,localMode,
+    ...options.webPush,
+  });
   const pushDispatcher=require('./lib/push-dispatcher.cjs').create({transports:{...options.pushTransports,fcm:require('./lib/android-fcm.cjs').create({
     credentialFile:process.env.PIPI_FCM_SERVICE_ACCOUNT_FILE,...options.fcm,getMeta,setMeta,getState:read,
     getMessage:id=>messageStore.byId(id),
-    sessionValid:hash=>Boolean(db.prepare('SELECT hash FROM sessions WHERE hash=? AND expires>?').get(hash,Date.now())),
+    sessionValid:hash=>Boolean(sessionExpiryStmt.get(hash,Date.now())),
     sessionScope:androidSessionScope
-  })}});
+  }),webPush}});
   const androidFcm=pushDispatcher.get('fcm');
-  const clients=new Set();let runtime,stickerQueue;
   const providerUrls=options.providerUrlAllowlist&&new Set(options.providerUrlAllowlist);
   function checkProviderUrls(state){
     if(!providerUrls)return;
@@ -833,6 +842,32 @@ function createApp(options={}){
     if(!S.obj(value))S.fail('请求须为 JSON 对象');
     return value;
   }
+  async function beaconBody(req,max=64*1024){
+    const ct=String(req.headers['content-type']||'').split(';')[0].trim().toLowerCase();
+    if(ct&&ct!=='application/json'&&ct!=='text/plain')S.fail('需要 application/json 或 text/plain 请求',415);
+    const n=Number(req.headers['content-length']||0);
+    if(n>max)S.fail('请求数据过大',413);
+    let count=0;
+    const chunks=[];
+    for await(const chunk of req){
+      count+=chunk.length;
+      if(count>max)S.fail('请求数据过大',413);
+      chunks.push(chunk);
+    }
+    let value;
+    try{value=JSON.parse(Buffer.concat(chunks).toString('utf8'));}
+    catch{S.fail('JSON 格式无效');}
+    if(!S.obj(value))S.fail('请求须为 JSON 对象');
+    return value;
+  }
+  function authorizedBeacon(req,res){
+    const auth=session(req);
+    if(!auth)S.fail('请先登录',401,'AUTH_REQUIRED');
+    if(!req.headers.origin)S.fail('写入请求必须携带同源 Origin',403,'ORIGIN');
+    if(res)renewSession(req,res,auth,auth.hash,String(req.headers.cookie).match(/(?:^|;\s*)pipi_session=([a-f0-9]{64})(?:;|$)/)[1]);
+    req[requestDeadline]?.('authenticated');
+    return auth;
+  }
   function authorized(req,mutating=false,res){
     const auth=session(req);
     if(!auth)S.fail('请先登录',401,'AUTH_REQUIRED');
@@ -884,6 +919,7 @@ function createApp(options={}){
     req.socket?.setKeepAlive?.(true,30000);
     res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-cache','Connection':'keep-alive','X-Accel-Buffering':'no','X-Pipi-Heartbeat-Seconds':String(heartbeatMs/1000)});
     const client={res,hash:auth.hash,expires:auth.expires};clients.add(client);
+    sseLastClosedAt.delete(auth.hash);
     res.write(`event: revision\ndata: ${JSON.stringify({revision:clientSync.currentRevision()})}\n\n`);
     for(const value of runtime.typingState())res.write(`event: typing\ndata: ${JSON.stringify(value)}\n\n`);
     const heartbeat=setInterval(()=>{
@@ -895,7 +931,13 @@ function createApp(options={}){
         res.write(': heartbeat\n\nevent: heartbeat\ndata: '+JSON.stringify({at:Date.now()})+'\n\n');
       }catch(error){logger.error('SSE heartbeat failed:',error?.stack||String(error));res.end();}
     },heartbeatMs);heartbeat.unref();
-    res.on('close',()=>{clearInterval(heartbeat);clients.delete(client);});
+    res.on('close',()=>{
+      clearInterval(heartbeat);clients.delete(client);
+      if(!hasActiveSse(auth.hash)){
+        sseLastClosedAt.set(auth.hash,Date.now());
+        if(sseLastClosedAt.size>500)sseLastClosedAt.delete(sseLastClosedAt.keys().next().value);
+      }
+    });
   }
   const routeContext={
     localMode,
@@ -906,7 +948,7 @@ function createApp(options={}){
     mutate,options,passwordHash,pipeline,providerUrls,proxy,publish,pushDispatcher,rate,rawBody,read,
     readMemoryContext,readMeta,recordBackup,recordCleanup,restoreBusy,retentionStartedAt,revokeOthers,
     safeEqual,session,setMeta,setupTokenRequired,stateResponse,storageLock,storageView,streamingBackup,
-    syncJournal,syncResponse,transaction,transfer,updates,waterdropPublicKey,withBackupSnapshot,
+    syncJournal,syncResponse,transaction,transfer,updates,waterdropPublicKey,webPush,withBackupSnapshot,
     get activeUploads(){return activeUploads;},
     set activeUploads(value){activeUploads=value;},
     get backgroundInFlight(){return backgroundInFlight;},
@@ -934,6 +976,7 @@ function createApp(options={}){
   const stateRoutes=require('./lib/routes/state.cjs').create(routeContext);
   const chatRoutes=require('./lib/routes/chat.cjs').create(routeContext);
   const engineRoutes=require('./lib/routes/engine.cjs').create(routeContext);
+  const pushRoutes=require('./lib/routes/push.cjs').create(routeContext);
   async function route(req,res){
     if(localMode&&localGateSecret){
       const gateHeader=safeEqual(req.headers['x-pipi-local-gate'],localGateSecret);
@@ -966,6 +1009,13 @@ function createApp(options={}){
     if(req.method==='GET'&&p==='/api/android-shell-manifest')return androidRoutes.getAndroidShellManifest(res);
     if(req.method==='GET'&&p==='/api/status')return accountRoutes.getStatus(req,res);
     if(req.method==='POST'&&(p==='/api/setup'||p==='/api/login'))return accountRoutes.postSetup(req,res,clientAddress,p);
+    if(req.method==='POST'&&p==='/api/direct/visibility'){
+      const beaconAuth=authorizedBeacon(req,res);
+      require('./lib/local-mode-policy.cjs').assertRoute(localMode,'POST',p);
+      const payload=await beaconBody(req,16*1024);
+      webPush.reportVisibility(beaconAuth.hash,payload.deviceId,payload.hidden);
+      res.writeHead(204);res.end();return;
+    }
     const mutating=!['GET','HEAD'].includes(req.method),auth=authorized(req,mutating,res);
     if(req.method==='GET'&&p==='/api/account')return accountRoutes.getAccount(res,auth);
     if(mutating&&p!=='/api/logout')assertWritable();
@@ -985,6 +1035,7 @@ function createApp(options={}){
     if(req.method==='GET'&&p==='/api/storage')return mediaRoutes.getStorage(res);
     if(req.method==='GET'&&p==='/api/android/notifications')return androidRoutes.getAndroidNotifications(res,u);
     if(req.method==='GET'&&p==='/api/android/fcm')return androidRoutes.getAndroidFcm(res,auth);
+    if(req.method==='GET'&&p==='/api/push/vapid')return pushRoutes.getPushVapid(res);
     if(req.method==='GET'&&p==='/api/state')return stateRoutes.getState(res,u);
     if(req.method==='GET'&&p==='/api/sync')return stateRoutes.getSync(req,res,u,auth);
     if(req.method==='GET'&&p==='/api/messages/global-search')return chatRoutes.getMessagesGlobalSearch(res,u);
@@ -1027,6 +1078,8 @@ function createApp(options={}){
       case '/api/account/password':return accountRoutes.postAccountPassword(req,res,clientAddress,auth,b);
       case '/api/account/sessions/revoke':
         return accountRoutes.postAccountSessionsRevoke(res,auth);
+      case '/api/push/subscribe':return pushRoutes.postPushSubscribe(res,auth,b);
+      case '/api/push/unsubscribe':return pushRoutes.postPushUnsubscribe(res,auth,b);
       case '/api/storage/retention':return mediaRoutes.postStorageRetention(req,res,auth,b);
       case '/api/backup/prepare':return backupRoutes.postBackupPrepare(req,res,auth,b);
       case '/api/backup':return backupRoutes.postBackup(res,b);
@@ -1180,7 +1233,7 @@ function createApp(options={}){
     },{messages:{ids,append:true}}).value;
   });
   const app={
-    server,db,dataDir,runHousekeeping,async listen(listenPort=port,listenHost=host){
+    server,db,dataDir,runHousekeeping,webPush,async listen(listenPort=port,listenHost=host){
       publicRelease??=localMode?await AndroidAssets.localRelease(options.publicDir||path.join(__dirname,'phone')):await AndroidAssets.release(options.publicDir,{buildDir:options.assetBuildDir});
       return new Promise((resolve,reject)=>{
         server.once('error',reject);

@@ -169,12 +169,32 @@
   function renderWebNotifications(){
     if(window.PipiAndroidPage)return renderSettings();
     const settings=window.PipiChatNotice.webPreferences();
+    const push=window.PipiChatNotice.webPushPreferences?window.PipiChatNotice.webPushPreferences():{showSection:false,enabled:false,supported:false,permission:'unavailable',iosStandalone:false};
+    const pushNote=!push.secure?'当前地址使用普通 HTTP，无法开启锁屏通知；使用 HTTPS 后可开启。'
+      :!push.supported?(push.iosStandalone?'当前系统不支持锁屏通知，需要 iOS 16.4 或更新版本。':'当前浏览器不支持后台锁屏通知。')
+      :push.permission==='denied'?(push.iosStandalone?'通知权限已被关闭。请到 iPhone「设置 → 通知 → 屁屁机」里打开。':'通知权限已被关闭，请在浏览器网站设置中允许通知。')
+      :push.enabled?'已开启。小手机不在前台或锁屏时，新消息会显示在锁屏和通知中心。'
+      :'开启后，小手机不在前台或锁屏时，新消息会显示在锁屏和通知中心。开启时系统会询问是否允许通知。';
+    const pushDisabled=!push.supported||push.permission==='denied';
+    const pushSection=push.showSection?`<section class="section"><label class="cell plain-cell"><span class="cell-body cell-title">锁屏通知</span><input type="checkbox" class="switch" role="switch" data-web-push-enabled aria-describedby="web-push-note" ${push.enabled?'checked':''} ${pushDisabled?'disabled':''}></label></section><p class="page-note" id="web-push-note" role="status">${esc(pushNote)}</p>`:'';
     const note=!settings.secure?'当前地址使用普通 HTTP，浏览器不支持桌面弹窗。后台来消息时会在网页标题提醒；使用 HTTPS 地址后可允许桌面弹窗。':!settings.supported?'当前浏览器不支持桌面弹窗。后台来消息时会在网页标题提醒。':settings.permission==='denied'?'浏览器已阻止桌面通知。请在地址栏的网站设置中允许通知；当前仍会通过网页标题提醒新消息。':settings.permission==='default'?'开启时，浏览器会询问是否允许通知。允许后，切到其他窗口或后台也能收到消息弹窗。':'切到其他窗口或后台时，允许通知的浏览器会显示新消息弹窗。';
-    const previewDisabled=!settings.enabled||!settings.secure||!settings.supported||settings.permission!=='granted';
-    return header('消息提醒',{back:true})+`<div class="content page-content"><section class="section"><label class="cell plain-cell"><span class="cell-body cell-title">桌面消息弹窗</span><input type="checkbox" class="switch" role="switch" data-web-notify-enabled aria-describedby="web-notify-note" ${settings.enabled?'checked':''}></label></section><p class="page-note" id="web-notify-note" role="status">${esc(note)}</p><section class="section"><label class="cell plain-cell"><span class="cell-body cell-title">弹窗显示消息内容</span><input type="checkbox" class="switch" role="switch" data-web-notify-preview ${settings.preview?'checked':''} ${previewDisabled?'disabled':''}></label></section><p class="page-note">默认关闭，桌面弹窗只提示收到新消息。开启后会在弹窗中显示消息内容。</p></div>`;
+    const desktopActive=settings.enabled&&settings.secure&&settings.supported&&settings.permission==='granted';
+    const previewDisabled=!desktopActive&&!push.enabled;
+    const previewNote=push.showSection?'默认关闭，通知只提示收到新消息。开启后会在通知中显示消息内容。':'默认关闭，桌面弹窗只提示收到新消息。开启后会在弹窗中显示消息内容。';
+    return header('消息提醒',{back:true})+`<div class="content page-content">${pushSection}<section class="section"><label class="cell plain-cell"><span class="cell-body cell-title">桌面消息弹窗</span><input type="checkbox" class="switch" role="switch" data-web-notify-enabled aria-describedby="web-notify-note" ${settings.enabled?'checked':''}></label></section><p class="page-note" id="web-notify-note" role="status">${esc(note)}</p><section class="section"><label class="cell plain-cell"><span class="cell-body cell-title">弹窗显示消息内容</span><input type="checkbox" class="switch" role="switch" data-web-notify-preview ${settings.preview?'checked':''} ${previewDisabled?'disabled':''}></label></section><p class="page-note">${esc(previewNote)}</p></div>`;
   }
   function bindWebNotifications(){
     if(window.PipiAndroidPage)return;
+    const pushToggle=deps.view.querySelector('[data-web-push-enabled]');
+    if(pushToggle&&window.PipiChatNotice.setWebPushEnabled){
+      pushToggle.onchange=async()=>{
+        const opened=deps.route;
+        pushToggle.disabled=true;
+        try{await window.PipiChatNotice.setWebPushEnabled(pushToggle.checked);if(deps.route===opened)refresh();}
+        catch(error){pushToggle.checked=window.PipiChatNotice.webPushPreferences().enabled;toast(error.message||'锁屏通知开启失败，请稍后再试');}
+        finally{if(pushToggle.isConnected){const latest=window.PipiChatNotice.webPushPreferences();pushToggle.disabled=!latest.supported||latest.permission==='denied';}}
+      };
+    }
     const enabled=deps.view.querySelector('[data-web-notify-enabled]'),preview=deps.view.querySelector('[data-web-notify-preview]');
     enabled.onchange=async()=>{
       const opened=deps.route;

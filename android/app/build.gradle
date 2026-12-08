@@ -17,7 +17,7 @@ android {
 
     defaultConfig {
         applicationId 'com.pipiphone.app'
-        minSdk 23
+        minSdk 24
         targetSdk 35
         versionCode pipiAndroidVersionCode
         versionName pipiAndroidVersionName
@@ -28,6 +28,7 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
     buildFeatures { buildConfig true }
+    packaging { jniLibs { useLegacyPackaging = true } }
     signingConfigs {
         if (System.getenv('PIPI_ANDROID_KEYSTORE')) {
             sideload {
@@ -39,7 +40,11 @@ android {
         }
     }
     buildTypes {
-        debug { applicationIdSuffix '.qa' }
+        release { ndk { abiFilters 'arm64-v8a' } }
+        debug {
+            applicationIdSuffix(providers.gradleProperty('pipiOfflinePoc').orElse('false').get().toBoolean() ? '.qa.offlinepoc' : '.qa')
+            ndk { abiFilters 'arm64-v8a', 'x86_64' }
+        }
         preview {
             initWith release
             signingConfig signingConfigs.findByName('sideload')
@@ -54,16 +59,32 @@ android {
     sourceSets.main.java.srcDir(pipiFcm ? 'src/fcm/java' : 'src/noFcm/java')
 }
 
+// The Android AAR already contains the Javet Java API and the matching native libraries.
+// Adding the desktop javet JAR as well would package the same Java classes twice.
+dependencies { implementation 'com.caoccao.javet:javet-node-android-i18n:5.0.11' }
+
 // The default APK resolves no Firebase/Google dependency and needs no config.
 if (pipiFcm) apply from: 'fcm.gradle'
 
-def webAssets = tasks.register('syncPhoneWeb', Exec) {
-    inputs.dir new File(phoneRoot, 'public')
-    inputs.dir new File(phoneRoot, 'src/web')
-    inputs.files new File(phoneRoot, 'lib/android-assets.cjs'), new File(phoneRoot, 'scripts/build-assets.cjs'), new File(phoneRoot, 'package-lock.json')
-    inputs.property 'unbundled', providers.environmentVariable('PIPI_DEV_UNBUNDLED').orElse('0')
-    outputs.dir new File(packagedWeb, 'phone')
-    commandLine 'node', new File(phoneRoot, 'scripts/build-assets.cjs'), '--out', new File(packagedWeb, 'phone')
+def webAssets
+if (providers.gradleProperty('pipiSkipSyncPhoneWeb').orElse('false').get().toBoolean()) {
+    webAssets = tasks.register('syncPhoneWeb') {
+        doLast {
+            if (!new File(packagedWeb, 'phone/bundle.json').isFile()) {
+                throw new GradleException('Missing prebuilt phone/bundle.json. Run scripts/build-assets.cjs --out android/app/src/main/assets/phone in WSL first.')
+            }
+            logger.lifecycle('Using prebuilt phone/bundle.json')
+        }
+    }
+} else {
+    webAssets = tasks.register('syncPhoneWeb', Exec) {
+        inputs.dir new File(phoneRoot, 'public')
+        inputs.dir new File(phoneRoot, 'src/web')
+        inputs.files new File(phoneRoot, 'lib/android-assets.cjs'), new File(phoneRoot, 'scripts/build-assets.cjs'), new File(phoneRoot, 'package-lock.json')
+        inputs.property 'unbundled', providers.environmentVariable('PIPI_DEV_UNBUNDLED').orElse('0')
+        outputs.dir new File(packagedWeb, 'phone')
+        commandLine 'node', new File(phoneRoot, 'scripts/build-assets.cjs'), '--out', new File(packagedWeb, 'phone')
+    }
 }
 def legalAssets = tasks.register('syncPhoneLegal', Sync) {
     from(phoneRoot) { include 'LICENSE', 'LICENSE-MIT.txt', 'THIRD_PARTY_NOTICES.md'; into 'legal' }

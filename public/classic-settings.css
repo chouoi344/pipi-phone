@@ -257,7 +257,7 @@ body #overlay > .pt-settings-sheet.life-view-dialog,
 body #overlay > .pt-settings-sheet.pt-voice-model-sheet{height:auto;max-height:82%}
 body #overlay .pt-settings-sheet .modal-form{display:flex;flex-direction:column;height:100%;min-height:0}
 body #overlay .pt-settings-sheet.life-view-dialog .modal-form,
-body #overlay .pt-settings-sheet.pt-voice-model-sheet .modal-form{height:auto;max-height:82vh}
+body #overlay .pt-settings-sheet.pt-voice-model-sheet .modal-form{height:auto;max-height:100%}
 body #overlay .pt-settings-sheet .modal-header{display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,auto) minmax(max-content,1fr);flex:none;height:auto;min-height:58px;padding:5px 12px 0;border:0;border-bottom:.5px solid #0000000b;border-radius:22px 22px 0 0;background:#fff}
 body #overlay .pt-settings-sheet .modal-header{grid-gap:4px}
 body #overlay .pt-settings-sheet .modal-header h3{color:var(--pt-ink);font-size:16px;line-height:24px;font-weight:700;text-align:center;letter-spacing:0}
@@ -505,15 +505,21 @@ body #overlay.pt-settings-overlay.has-settings-editor{background:#0006;pointer-e
 body #overlay.pt-settings-overlay.has-overlay-mask{background:transparent}
 body #overlay > .pt-settings-sheet.model-sheet,
 body #overlay > .pt-settings-sheet.usage-sheet{height:auto;max-height:82%}
+html[data-pipi-soft-keyboard="true"] body #overlay > .pt-settings-sheet.model-sheet,
+html[data-pipi-soft-keyboard="true"] body #overlay > .pt-settings-sheet.usage-sheet{max-height:calc(100% - var(--safe-top, 0px) - 8px)}
 body #overlay .pt-settings-sheet.model-sheet .modal-form,
-body #overlay .pt-settings-sheet.usage-sheet .modal-form{height:auto;max-height:82vh}
+body #overlay .pt-settings-sheet.usage-sheet .modal-form{height:auto;max-height:100%}
 body #overlay .pt-settings-sheet .modal-body{overscroll-behavior:contain;scrollbar-width:thin}
-body #overlay .pt-settings-sheet .form-block,
+body #overlay .pt-settings-sheet .form-block:not(.relay-form-block),
 body #overlay .pt-settings-sheet .model-edit-group{padding-left:0;padding-right:0}
+body #overlay .pt-settings-sheet .relay-form-block{padding-left:16px;padding-right:16px}
 body #overlay .pt-settings-sheet .edit-field{display:block;padding:12px 0;border-color:#0000000b}
+body #overlay .pt-settings-sheet .relay-key-group .edit-field{padding:0;border-bottom:0}
 body #overlay .pt-settings-sheet .edit-field > span{color:var(--pt-ink);font-size:12px;line-height:18px;font-weight:600}
+body #overlay .pt-settings-sheet .relay-key-group .edit-field > span{color:#646b74;font-size:12.5px;line-height:1.4;font-weight:500}
 body #overlay .pt-settings-sheet .edit-field input,
 body #overlay .pt-settings-sheet .edit-field textarea{display:block;margin-top:8px}
+body #overlay .pt-settings-sheet .relay-key-group .edit-field input{margin-top:6px}
 body #overlay .pt-settings-sheet .engine-details > summary,
 body #overlay .pt-settings-sheet .model-parameters > summary,
 body #overlay .pt-settings-sheet .model-context-details > summary{padding:12px 0;color:var(--pt-ink);font-size:13px;line-height:20px}

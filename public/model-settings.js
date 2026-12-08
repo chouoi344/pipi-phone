@@ -492,9 +492,10 @@
     };
     const fields=groups.map(group=>{
       const source=sourceFor(group.id)||{};
-      return `<div class="relay-key-group"><span class="relay-group-badge">${esc(group.label)}</span>${input('API Key',group.id,'',source.keySet?'已保存，留空保留':'填写该分组 API Key','password')}<p class="relay-probe-status" data-relay-probe="${group.id}" role="status" hidden></p></div>`;
+      const stateBadge=`<span class="relay-group-state${source.keySet?' is-set':''}">${source.keySet?'已配置':'未配置'}</span>`;
+      return `<div class="relay-key-group"><div class="relay-group-head"><span class="relay-group-badge">${esc(group.label)}</span>${stateBadge}</div>${input('API Key',group.id,'',source.keySet?'已保存，留空保留':'填写该分组 API Key','password')}<p class="relay-probe-status" data-relay-probe="${group.id}" role="status" hidden></p></div>`;
     }).join('');
-    sheet('屁屁自己的站',`<p class="relay-intro">请填写 choupi.tech 对应分组的密钥。仅免费读取模型列表验证，不会产生模型调用费用。对话与备用模型仍由你自行选择。</p><div class="form-block">${fields}</div><div class="button-area relay-submit"><button type="button" class="primary relay-save-unverified" data-relay-save-unverified hidden>仍要保存</button></div>`,async form=>{
+    sheet('屁屁自己的站',`<p class="relay-intro">请填写 choupi.tech 对应分组的密钥。仅免费读取模型列表验证，不会产生模型调用费用。对话与备用模型仍由你自行选择。</p><div class="form-block relay-form-block">${fields}</div><div class="button-area relay-submit"><button type="button" class="primary relay-save-unverified" data-relay-save-unverified hidden>仍要保存</button></div>`,async form=>{
       const keys=Object.fromEntries(groups.map(({id})=>[id,form.elements[id].value.trim()]));
       for(const {id} of groups)if(keys[id])checkKeySavingAvailable(sourceFor(id));
       let result;

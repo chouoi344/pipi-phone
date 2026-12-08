@@ -1366,7 +1366,6 @@ public final class MainActivity extends Activity {
     private static final class Api30Insets extends android.view.WindowInsetsAnimation.Callback {
         private final MainActivity activity;
         private WindowInsets targetInsets;
-        private boolean animatingIme;
         private static final int IME=WindowInsets.Type.ime();
 
         private Api30Insets(MainActivity activity) { super(DISPATCH_MODE_STOP);this.activity=activity; }
@@ -1376,7 +1375,9 @@ public final class MainActivity extends Activity {
             activity.surface.setWindowInsetsAnimationCallback(state);
             activity.surface.setOnApplyWindowInsetsListener((view,insets) -> {
                 state.targetInsets=insets;
-                if(!state.animatingIme)state.resize(insets);
+                // Apply target IME height once per transition instead of resizing WebView on every
+                // animation frame (which causes 60-120Hz layout thrashing and OEM ROM desyncs).
+                state.resize(insets);
                 // The native container already accounts for IME; WebView must not shrink it twice.
                 return new WindowInsets.Builder(insets).setInsets(IME,android.graphics.Insets.NONE)
                         .setVisible(IME,false).build();
@@ -1384,17 +1385,14 @@ public final class MainActivity extends Activity {
             activity.surface.requestApplyInsets();
         }
 
-        @Override public void onPrepare(android.view.WindowInsetsAnimation animation) {
-            if((animation.getTypeMask()&IME)!=0)animatingIme=true;
-        }
         @Override public WindowInsets onProgress(WindowInsets insets,java.util.List<android.view.WindowInsetsAnimation> running) {
-            if(animatingIme)resize(insets);
             return insets;
         }
         @Override public void onEnd(android.view.WindowInsetsAnimation animation) {
             if((animation.getTypeMask()&IME)==0)return;
-            animatingIme=false;
-            if(targetInsets!=null)resize(targetInsets);
+            WindowInsets latest=activity.surface.getRootWindowInsets();
+            if(latest!=null)resize(latest);
+            else if(targetInsets!=null)resize(targetInsets);
         }
         private void resize(WindowInsets insets) {
             android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
@@ -1982,8 +1980,13 @@ public final class MainActivity extends Activity {
     }
 
     @Override public void onNewIntent(Intent intent) { super.onNewIntent(intent);clearRootBackHint();setIntent(intent);takeIntent(intent);openPendingChat(); }
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if(hasFocus&&surface!=null)surface.requestApplyInsets();
+    }
     @Override protected void onResume() {
         super.onResume();paused=false;clearRootBackHint();appUpdater.setVisible(true);web.onResume();
+        if(surface!=null)surface.requestApplyInsets();
         applyStatusBarAppearance();
         if(voicePlayer!=null)voicePlayer.onForeground();
         PhoneNotifications.setVisible(this,true);FcmTransport.setVisible(this,true);

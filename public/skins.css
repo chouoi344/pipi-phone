@@ -8,8 +8,8 @@
 .skin-option{position:relative;display:block;padding:6px;border:1.5px solid var(--line);border-radius:20px;background:#ffffff;color:var(--ink);cursor:pointer;box-shadow:0 3px 12px rgba(15, 25, 42, 0.045);transition:transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, box-shadow 0.2s ease}
 .skin-option:not(.skin-option-locked):active{transform:scale(0.985)}
 .skin-option-locked{cursor:default}
-.skin-option.is-selected{border-color:var(--green);box-shadow:0 6px 20px rgba(7, 193, 96, 0.14)}
-.skin-option:focus-within{outline:3px solid var(--green);outline-offset:2px}
+.skin-option.is-selected{border-color:var(--green);box-shadow:0 0 0 1.5px rgba(7, 193, 96, 0.16), 0 8px 22px rgba(7, 193, 96, 0.12)}
+html[data-pipi-input="keyboard"] .skin-option:focus-within{box-shadow:0 0 0 3px rgba(7, 193, 96, 0.28)}
 .skin-option input{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
 .skin-sample{--sample-canvas:#ededed;--sample-in:#ffffff;--sample-out:#95ec69;--sample-ink:#18191b;display:grid;padding:22px clamp(18px, 6vw, 30px);border-radius:14px;background:var(--sample-canvas);color:var(--sample-ink);overflow:hidden}
 .skin-sample{grid-gap:11px}
@@ -81,8 +81,9 @@
     0 5px 14px rgba(22, 38, 62, 0.12)}
 .skin-sample[data-preview-skin="waterdrop"] .skin-sample-bubble::before{display:none}
 .skin-sample[data-preview-skin="waterdrop"] .skin-sample-bubble::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;border-radius:inherit;padding:1px;background:linear-gradient(136deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.15) 55%, rgba(255, 255, 255, 0.88));-webkit-mask:linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
-html[data-skin="waterdrop"] .skin-option{border-radius:24px;border:1.5px solid rgba(255, 255, 255, 0.96);background:var(--wd-panel);box-shadow:var(--wd-card-shadow)}
-html[data-skin="waterdrop"] .skin-option.is-selected{border-color:var(--green);box-shadow:0 8px 24px rgba(30, 201, 107, 0.16)}
+html[data-skin="waterdrop"] .skin-option{border-radius:24px;border:1.5px solid rgba(255, 255, 255, 0.72);background:var(--wd-panel);box-shadow:var(--wd-card-shadow)}
+html[data-skin="waterdrop"] .skin-option.is-selected{border-color:rgba(86, 92, 156, 0.65);box-shadow:0 0 0 2px rgba(86, 92, 156, 0.14), 0 8px 24px rgba(86, 92, 156, 0.15)}
+html[data-skin="waterdrop"][data-pipi-input="keyboard"] .skin-option:focus-within{box-shadow:0 0 0 3px rgba(86, 92, 156, 0.30)}
 html[data-skin="waterdrop"] .skin-sample{border-radius:18px}
 
 #view .skin-option.is-selected {border-color:var(--ui-primary);}

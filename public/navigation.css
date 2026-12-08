@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 .page-editor .modal-back{display:flex;align-items:center;justify-self:start;width:44px;min-width:44px;min-height:44px;padding:8px 0}
 .page-editor .modal-back .icon{width:23px;height:23px}
-.phone-shell>.view-stack-layer{position:absolute;top:0;right:0;bottom:0;left:0;z-index:2}
+.phone-shell>.view-stack-layer{position:absolute;top:0;right:0;bottom:0;left:0;z-index:2;contain:layout style paint}
 .phone-shell>.view-stack-underlay{z-index:1;pointer-events:none}
-.view-stack-sliding,.view-stack-dragging{will-change:transform;box-shadow:-8px 0 24px rgba(0,0,0,.12)}
+.view-stack-sliding,.view-stack-dragging{will-change:transform}
+.view-stack-sliding:not(.view-stack-underlay),.view-stack-dragging{box-shadow:-8px 0 24px rgba(0,0,0,.12)}

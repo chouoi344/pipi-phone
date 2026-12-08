@@ -114,7 +114,8 @@
   window.addEventListener('pipi:route-change', pageChanged);
   new MutationObserver(pageChanged).observe(view, { childList:true, attributes:true, attributeFilter:['data-route'] });
   new MutationObserver(schedule).observe(overlay, { childList:true, attributes:true, attributeFilter:['class'] });
-  new MutationObserver(schedule).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-skin'] });
+  new MutationObserver(schedule).observe(document.documentElement, { attributes: true, attributeFilter: ['data-skin', 'data-pipi-keyboard-open', 'data-pipi-soft-keyboard'] });
+  window.addEventListener('pipi:android-insets', schedule);
   if (window.ResizeObserver) new ResizeObserver(schedule).observe(probe, { box: 'border-box' });
   window.addEventListener('resize', schedule);
   window.addEventListener('pageshow', schedule);

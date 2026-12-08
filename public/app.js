@@ -2677,7 +2677,7 @@
     visibleChat:roleId=>route.name==='chat'&&route.arg===roleId&&!modalOpen&&!childDialog,
     openChat:openIncomingChat,
     api,
-    isSessionConfirmed:()=>sessionConfirmed&&sessionWritable(),
+    isSessionWritable:()=>sessionConfirmed&&sessionWritable(),
     isLocalMode
   });
   const {

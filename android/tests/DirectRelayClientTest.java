@@ -104,7 +104,19 @@ public final class DirectRelayClientTest {
             check(parsed2.getInt("status") == 429, "status should be 429");
             check(parsed2.getString("text").contains("rate limit"), "error body should be preserved");
 
-            System.out.println("PASS DirectRelayClientTest (3/3)");
+            // 4. Calling start() after close() returns false cleanly without throwing RejectedExecutionException
+            client.close();
+            boolean afterClose = client.start(
+                    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "http://127.0.0.1:" + port + "/v1/chat/completions",
+                    new JSONObject(),
+                    "{}",
+                    15_000,
+                    payload -> {}
+            );
+            check(!afterClose, "start after close must return false cleanly");
+
+            System.out.println("PASS DirectRelayClientTest (4/4)");
         } finally {
             client.close();
             server.stop(0);

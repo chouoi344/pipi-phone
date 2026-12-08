@@ -146,6 +146,15 @@ test('Web Push end-to-end: subscribe, foreground suppression, 10s coalescing, pr
   });
   assert.equal(badHostRes.status,422);
 
+  // Reject invalid off-curve P-256 p256dh key
+  const badCurvePub=Buffer.concat([Buffer.from([0x04]),Buffer.alloc(64,0)]).toString('base64url');
+  const badCurveRes=await fetch(base+'/api/push/subscribe',{
+    method:'POST',
+    headers:authedHeaders,
+    body:JSON.stringify({deviceId:'dev_bad_curve',preview:false,subscription:{endpoint:`http://127.0.0.1:${pushPort}/push/bad`,keys:{p256dh:badCurvePub,auth:authSecret}}})
+  });
+  assert.equal(badCurveRes.status,400);
+
   // Local mode blocks push routes
   const localDir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-webpush-local-'));
   const localPublicDir=path.join(localDir,'phone');
@@ -291,4 +300,45 @@ test('public/sw.js handles valid and invalid push payloads safely',async()=>{
   assert.equal(shown[0].options.data.roleId,'role-1');
   assert.equal(shown[1].title,'屁屁机');
   assert.equal(shown[1].options.body,'收到一条新消息');
+
+  // Verify PipiPageState.connect merges without wiping PipiChatNotice adapter.api (P0-1 regression)
+  const pageSrc=fs.readFileSync(path.join(__dirname,'..','public','android-page.js'),'utf8');
+  const storage=new Map();
+  let vapidCalled=false;
+  const pageSandbox={
+    window:{
+      isSecureContext:true,
+      Notification:Object.assign(function(){},{permission:'granted',requestPermission:async()=>'granted'}),
+      PushManager:function(){},
+      addEventListener(){},
+      removeEventListener(){},
+      matchMedia:()=>({matches:false}),
+    },
+    document:{
+      hidden:false,
+      title:'',
+      documentElement:{dataset:{}},
+      hasFocus:()=>true,
+      addEventListener(){},
+      querySelector:()=>null,
+    },
+    navigator:{
+      userAgent:'Mozilla/5.0 (iPhone)',
+      standalone:true,
+      serviceWorker:{ready:Promise.resolve({pushManager:{getSubscription:async()=>null,subscribe:async()=>({endpoint:'https://web.push.apple.com/Q1',toJSON:()=>({endpoint:'https://web.push.apple.com/Q1',keys:{p256dh:'A',auth:'B'}})})}})}
+    },
+    localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)},
+    URLSearchParams,Uint8Array,atob:s=>Buffer.from(s,'base64').toString('binary'),console,setTimeout,clearTimeout,
+  };
+  pageSandbox.globalThis=pageSandbox;
+  vm.runInNewContext(pageSrc,pageSandbox);
+  pageSandbox.window.PipiChatNotice.connect({
+    api:async url=>{if(url==='/api/push/vapid'){vapidCalled=true;return {publicKey:Buffer.concat([Buffer.from([0x04]),Buffer.alloc(64,1)]).toString('base64url')};}return {subscribed:true};},
+    isSessionWritable:()=>true,
+    isLocalMode:()=>false,
+  });
+  pageSandbox.window.PipiPageState.connect({visibleChat:()=>false,openChat:()=>{}});
+  const pushPrefs=await pageSandbox.window.PipiChatNotice.setWebPushEnabled(true);
+  assert.equal(vapidCalled,true,'PipiPageState.connect must not clobber PipiChatNotice adapter.api');
+  assert.equal(pushPrefs.enabled,true);
 });

@@ -355,15 +355,16 @@ function createApp(options={}){
   const clients=new Set(),sseLastClosedAt=new Map();let runtime,stickerQueue;
   const hasActiveSse=hash=>{for(const client of clients)if(client.hash===hash&&!client.res.destroyed&&!client.res.writableEnded)return true;return false;};
   const lastSseClosedAt=hash=>sseLastClosedAt.get(hash)||0;
-  function publishToSession(hash,event,data){
+  function publishToSession(hash,event,data,{single=false}={}){
     const frame=`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
     let delivered=false;
     for(const client of clients){
       if(client.hash!==hash)continue;
       if(client.expires<=Date.now()||client.res.destroyed||client.res.writableEnded){client.res.end();clients.delete(client);continue;}
-      if((client.res.writableLength||0)>64*1024){client.res.end();clients.delete(client);continue;}
+      if((client.res.writableLength||0)>64*1024){client.res.destroy();clients.delete(client);continue;}
       client.res.write(frame);
       delivered=true;
+      if(single)break;
     }
     return delivered;
   }
@@ -374,7 +375,7 @@ function createApp(options={}){
     ...options.directRelay,
   });
   const webPush=require('./lib/web-push.cjs').create({
-    db,getMeta,setMeta,getState:read,
+    db,getMeta,setMeta,getState:readMeta,
     getMessage:id=>messageStore.byId(id),
     sessionValid:hash=>Boolean(sessionExpiryStmt.get(hash,Date.now())),
     hasActiveSse,lastSseClosedAt,localMode,
@@ -725,8 +726,8 @@ function createApp(options={}){
     return 'public, max-age=0, must-revalidate';
   }
   let cachedConnectSrc="connect-src 'self'",cachedConnectSrcStamp='';
-  function connectSrcDirective(){
-    if(localMode)return "connect-src 'self'";
+  function connectSrcDirective(req){
+    if(localMode||!session(req))return "connect-src 'self'";
     const stamp=getRevision();
     if(stamp===cachedConnectSrcStamp)return cachedConnectSrc;
     const origins=new Set();
@@ -734,8 +735,7 @@ function createApp(options={}){
       const ai=Models.migrate(readMeta());
       const chatSourceIds=new Set((ai.models||[]).filter(m=>m.kind==='chat'&&m.enabled!==false).map(m=>m.sourceId));
       for(const source of Models.effectiveSources(ai)){
-        if(!source.baseUrl||(!source.key&&source.builtin))continue;
-        if(chatSourceIds.size&&!chatSourceIds.has(source.id))continue;
+        if(!source.baseUrl||!source.key||!chatSourceIds.has(source.id))continue;
         try{
           const u=new URL(source.baseUrl);
           if(['http:','https:'].includes(u.protocol)&&u.origin&&!/[\s;,'"]/.test(u.origin))origins.add(u.origin);
@@ -750,7 +750,7 @@ function createApp(options={}){
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','no-referrer');
     res.setHeader('X-Frame-Options','DENY');
-    res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'"+(publicRelease?.scriptHashes.length?' '+publicRelease.scriptHashes.join(' '):'')+"; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data: blob:; "+connectSrcDirective()+"; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+    res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'"+(publicRelease?.scriptHashes.length?' '+publicRelease.scriptHashes.join(' '):'')+"; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data: blob:; "+connectSrcDirective(req)+"; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
     res.setHeader('Cache-Control',cacheControl(String(req.url||'').split('?')[0],req.method));
     const raw=req.headers.host;
     if(typeof raw!=='string'||/[\s/@\\]/.test(raw))S.fail('无效 Host',400,'HOST');
@@ -942,13 +942,14 @@ function createApp(options={}){
   function revokeOthers(auth){
     db.prepare('DELETE FROM sessions WHERE hash<>?').run(auth.hash);
     pushDispatcher.prune();
-    for(const client of clients)if(client.hash!==auth.hash){directRelay.removeSession(client.hash);client.res.end();clients.delete(client);}
+    directRelay.keepOnlySession(auth.hash);
+    for(const client of clients)if(client.hash!==auth.hash){client.res.end();clients.delete(client);}
   }
   function publish(event,data){
     const frame=`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
     for(const client of clients){
       if(client.expires<=Date.now()||client.res.destroyed||client.res.writableEnded){client.res.end();clients.delete(client);continue;}
-      if((client.res.writableLength||0)>64*1024){client.res.end();clients.delete(client);continue;}
+      if((client.res.writableLength||0)>64*1024){client.res.destroy();clients.delete(client);continue;}
       client.res.write(frame);
     }
   }
@@ -964,7 +965,8 @@ function createApp(options={}){
     for(const value of runtime.typingState())res.write(`event: typing\ndata: ${JSON.stringify(value)}\n\n`);
     const heartbeat=setInterval(()=>{
       try{
-        if(res.destroyed||res.writableEnded||(res.writableLength||0)>64*1024){res.end();return;}
+        if(res.destroyed||res.writableEnded){res.end();return;}
+        if((res.writableLength||0)>64*1024){res.destroy();return;}
         const current=sessionExpiryStmt.get(auth.hash,Date.now());
         if(!current){res.end();return;}
         client.expires=current.expires;
@@ -1054,6 +1056,7 @@ function createApp(options={}){
     if(req.method==='POST'&&p==='/api/direct/visibility'){
       const beaconAuth=authorizedBeacon(req,res);
       require('./lib/local-mode-policy.cjs').assertRoute(localMode,'POST',p);
+      rate('api:'+clientAddress,180,60000);
       const payload=await beaconBody(req,16*1024);
       webPush.reportVisibility(beaconAuth.hash,payload.deviceId,payload.hidden);
       directRelay.reportVisibility(beaconAuth.hash,payload.deviceId,payload.hidden);
@@ -1062,13 +1065,15 @@ function createApp(options={}){
     if(req.method==='POST'&&p==='/api/direct/alive'){
       const beaconAuth=authorizedBeacon(req,res);
       require('./lib/local-mode-policy.cjs').assertRoute(localMode,'POST',p);
+      rate('api:'+clientAddress,180,60000);
       const payload=await beaconBody(req,16*1024);
       return directRoutes.postDirectAlive(res,beaconAuth,payload);
     }
     if(req.method==='POST'&&p==='/api/direct/result'){
       const beaconAuth=authorizedBeacon(req,res);
       require('./lib/local-mode-policy.cjs').assertRoute(localMode,'POST',p);
-      const payload=await beaconBody(req,Math.floor(4.5*1024*1024));
+      rate('api:'+clientAddress,180,60000);
+      const payload=await beaconBody(req,6*1024*1024);
       return directRoutes.postDirectResult(res,beaconAuth,payload);
     }
     const mutating=!['GET','HEAD'].includes(req.method),auth=authorized(req,mutating,res);

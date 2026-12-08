@@ -688,6 +688,7 @@ public final class MainActivity extends Activity {
                 + "if(claimed)meta.content='';if(cache&&(claimed||cache.peekScope()===id||cache.recoveringScope===id))cache.clear(id);})()",null);
     }
     private void revokeMediaSession() {
+        directRelay.cancelAll();
         if(voicePlayer!=null)voicePlayer.stop();
         mediaGeneration++;mediaScope="";mediaCookieDigest="";snapshotClaim="";pendingMediaScope="";pendingFeedScope="";pendingFeedConnected=false;warmBoot=false;mediaNetworkReady=false;
         handler.removeCallbacks(expireForegroundFeed);
@@ -986,6 +987,7 @@ public final class MainActivity extends Activity {
         }
         @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap favicon) {
             closeSessionPort();documentGeneration++;
+            directRelay.cancelAll();
             mediaGeneration++;mediaNetworkReady=false;pendingFeedConnected=false;
             voiceCapture.cancel();
             pendingRecordings.clear();
@@ -1103,15 +1105,18 @@ public final class MainActivity extends Activity {
             token = UUID.randomUUID().toString();
             nativeRecordingToken = token;
         }
+        boolean allowDirect = !AppMode.isLocal(this);
         return "(function(){window.__pipiSessionResume=true;window.__pipiAndroidDirectRelay="
-                + (!AppMode.isLocal(this) ? "true" : "false")
-                + ";if(!document.head||document.querySelector('meta[name=\"pipi-recording\"]'))return;"
+                + (allowDirect ? "true" : "false")
+                + ";if(document.head&&!document.querySelector('meta[name=\"pipi-recording\"]')){"
                 + "var m=document.createElement('meta');m.name='pipi-recording';m.content="
-                + JSONObject.quote(token) + ";document.head.appendChild(m);})()";
+                + JSONObject.quote(token) + ";document.head.appendChild(m);}"
+                + (allowDirect ? "if(window.PipiEngine&&window.PipiEngine.sseReadyState&&window.PipiEngine.sseReadyState()===1&&window.PipiDirectRelay&&window.PipiDirectRelay.onSseOpen)window.PipiDirectRelay.onSseOpen();" : "")
+                + "})()";
     }
 
     private String handleDirectRelayCommand(WebView view, String command) {
-        if (command == null || command.length() > 2 * 1024 * 1024) return "{\"ok\":false}";
+        if (command == null || command.length() > 3 * 1024 * 1024) return "{\"ok\":false}";
         try {
             JSONObject request = new JSONObject(command);
             String action = request.optString("action");
@@ -1126,8 +1131,10 @@ public final class MainActivity extends Activity {
                 String body = request.optString("body", null);
                 int timeoutMs = request.optInt("timeoutMs", 45_000);
                 final int generation = connectionGeneration;
+                final int docGeneration = documentGeneration;
                 boolean started = directRelay.start(id, url, headers, body, timeoutMs, payload -> handler.post(() -> {
-                    if (isDestroyed() || generation != connectionGeneration || view != web || AppMode.isLocal(MainActivity.this)) return;
+                    if (isDestroyed() || generation != connectionGeneration || docGeneration != documentGeneration
+                            || view != web || AppMode.isLocal(MainActivity.this)) return;
                     if (!origin.isAppPage(view.getUrl())) return;
                     view.evaluateJavascript(
                             "window.PipiDirectRelay&&window.PipiDirectRelay.onNativeResult(" + JSONObject.quote(payload) + ")",
@@ -1138,6 +1145,33 @@ public final class MainActivity extends Activity {
             }
         } catch (JSONException ignored) {}
         return "{\"ok\":false}";
+    }
+
+    private void handoffDirectRelayNative(TrustedOrigin targetOrigin, String cookie, String[] ids) {
+        if (targetOrigin == null || cookie == null || cookie.isEmpty() || ids == null || ids.length == 0) return;
+        runWork(() -> {
+            for (String id : ids) {
+                HttpURLConnection conn = null;
+                try {
+                    conn = targetOrigin.open("/api/direct/result");
+                    conn.setConnectTimeout(4000);
+                    conn.setReadTimeout(4000);
+                    conn.setUseCaches(false);
+                    conn.setDoOutput(true);
+                    conn.setRequestMethod("POST");
+                    conn.setRequestProperty("Cookie", cookie);
+                    conn.setRequestProperty("Origin", targetOrigin.value);
+                    conn.setRequestProperty("Content-Type", "application/json");
+                    byte[] payload = new JSONObject().put("id", id).put("handoff", true).toString().getBytes(StandardCharsets.UTF_8);
+                    conn.setFixedLengthStreamingMode(payload.length);
+                    try (OutputStream out = conn.getOutputStream()) { out.write(payload); }
+                    conn.getResponseCode();
+                } catch (Exception ignored) {
+                } finally {
+                    if (conn != null) conn.disconnect();
+                }
+            }
+        }, () -> {});
     }
 
     private final class PhoneChromeClient extends WebChromeClient {
@@ -1797,6 +1831,7 @@ public final class MainActivity extends Activity {
             @Override public void offline(){
                 // Close the old document's IDB connections/sessionStorage and stop its late writers.
                 connectionGeneration++;documentGeneration++;pageReady=false;
+                directRelay.cancelAll();
                 closeSessionPort();revokeMediaSession();assets=null;nativeRecordingToken=null;
                 voiceCapture.cancel();pendingRecordings.clear();blobDownloads.cancel();
                 if(fileCallback!=null){fileCallback.onReceiveValue(null);fileCallback=null;}
@@ -1967,13 +2002,17 @@ public final class MainActivity extends Activity {
         voiceCapture.cancel();
         if(voicePlayer!=null)voicePlayer.onBackground(screenLockedForVoice());
         paused=true;appUpdater.setVisible(false);
+        String[] activeDirectIds = !AppMode.isLocal(this) ? directRelay.activeIds() : new String[0];
         if(origin.isAppPage(web.getUrl())) {
-            if (!AppMode.isLocal(this) && directRelay.hasActive()) {
+            if (activeDirectIds.length > 0) {
                 web.evaluateJavascript("window.PipiDirectRelay&&window.PipiDirectRelay.handoffAll()", null);
             }
             web.evaluateJavascript("window.PipiAndroidPage&&window.PipiAndroidPage.checkpoint()",null);
         }
         directRelay.cancelAll();
+        if (activeDirectIds.length > 0) {
+            handoffDirectRelayNative(origin, PhoneNotifications.cookie(origin.value), activeDirectIds);
+        }
         if (AppMode.isLocal(this)) {
             if (origin != null) ModeSessionCookies.saveLocalSession(this, origin.value);
             LocalNodeServer.checkpoint(getApplicationContext());

@@ -32,7 +32,7 @@ public final class FcmTransport {
     private static volatile boolean visible, registering;
     private FcmTransport() {}
     private static SharedPreferences prefs(Context context) { return context.getSharedPreferences(PREFS,Context.MODE_PRIVATE); }
-    public static boolean active(Context context) { return prefs(context).getBoolean("active",false); }
+    public static boolean active(Context context) { return !AppMode.isLocal(context) && prefs(context).getBoolean("active",false); }
     private static boolean requested(Context context) { return prefs(context).getBoolean("requested",false); }
     private static boolean hasPlayServices(Context context) {
         try { return context.getPackageManager().getApplicationInfo("com.google.android.gms",0).enabled; }
@@ -125,17 +125,18 @@ public final class FcmTransport {
         });
     }
     public static void onPageFinished(Context context) {
-        if(!requested(context))return;
+        if(AppMode.isLocal(context)||!requested(context))return;
         if(!PhoneNotifications.isEnabled(context)){disable(context);return;}
         connect(context);
     }
     public static void setVisible(Context context,boolean value) {
         visible=value;
+        if(AppMode.isLocal(context))return;
         if(!requested(context))return;
         if(PhoneNotifications.cookie(PhoneNotifications.origin(context))==null){PhoneNotifications.authenticationExpired(context,PhoneNotifications.origin(context),PhoneNotifications.prefs(context).getLong("generation",0),null,"登录已失效，重新登录后恢复后台通知");return;}
         connect(context);
     }
-    public static void onNewToken(Context context) { if(requested(context))connect(context); }
+    public static void onNewToken(Context context) { if(!AppMode.isLocal(context)&&requested(context))connect(context); }
     public static void disable(Context source) {
         Context context=source.getApplicationContext();SharedPreferences settings=prefs(context);
         if(!requested(context)&&!active(context))return;
@@ -153,6 +154,7 @@ public final class FcmTransport {
         });
     }
     public static boolean acceptIntent(Context context,Intent intent) {
+        if(AppMode.isLocal(context))return false;
         if(!intent.hasExtra("appSessionScope"))return true;
         SharedPreferences settings=prefs(context);String cookie=PhoneNotifications.cookie(PhoneNotifications.origin(context));
         if(cookie==null)return false;
@@ -161,6 +163,7 @@ public final class FcmTransport {
         catch(Exception error){android.util.Log.w("PipiFCM","旧通知的会话核对失败。",error);return false;}
     }
     public static void addSettings(Activity activity,LinearLayout form) {
+        if(AppMode.isLocal(activity))return;
         NativeDialogStyle.addNotificationStatus(activity,form,"可在连接设置中查看系统推送的注册状态。");
         TextView info=new TextView(activity);info.setTextSize(13);
         info.setText("FCM 系统推送：安装包已配置管理员的 Firebase 项目。设备需有 Google Play 服务，服务器也需单独配置；注册成功才切换通知方式。");form.addView(info);

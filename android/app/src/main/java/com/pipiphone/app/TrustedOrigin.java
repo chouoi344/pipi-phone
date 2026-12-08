@@ -61,6 +61,8 @@ final class TrustedOrigin {
         if (!owns(target)) throw new IOException("请求已离开当前服务器，已停止连接");
         HttpURLConnection connection = (HttpURLConnection)target.toURL().openConnection();
         connection.setInstanceFollowRedirects(false);
+        String localGate = LocalNodeServer.gate(value);
+        if (localGate != null) connection.setRequestProperty("X-Pipi-Local-Gate", localGate);
         return connection;
     }
 

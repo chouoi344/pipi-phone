@@ -73,7 +73,7 @@ public final class PhoneNotifications {
     }
 
     public static boolean isEnabled(Context context) {
-        return prefs(context).getBoolean("enabled", false);
+        return !AppMode.isLocal(context) && prefs(context).getBoolean("enabled", false);
     }
 
     private static JSONObject decodeCursor(String encoded) throws JSONException {
@@ -142,6 +142,11 @@ public final class PhoneNotifications {
     }
 
     public static boolean setEnabled(Activity activity, boolean enabled) {
+        if (AppMode.isLocal(activity)) {
+            if (enabled) Toast.makeText(activity, "本机单机模式不使用后台通知", Toast.LENGTH_LONG).show();
+            disable(activity, "本机单机模式不使用后台通知");
+            return false;
+        }
         rememberPreference(activity, enabled);
         if (!enabled) {
             disable(activity, "已关闭");
@@ -264,6 +269,7 @@ public final class PhoneNotifications {
     }
 
     static boolean active(Context context, String serverOrigin, long generation) {
+        if (AppMode.isLocal(context)) return false;
         SharedPreferences settings = prefs(context);
         return settings.getBoolean("enabled", false) && settings.getLong("generation", 0) == generation
                 && !FcmTransport.active(context)
@@ -282,7 +288,7 @@ public final class PhoneNotifications {
     }
 
     private static void schedule(Context context) {
-        if(FcmTransport.active(context))return;
+        if(AppMode.isLocal(context)||FcmTransport.active(context))return;
         JobInfo job = new JobInfo.Builder(JOB_ID, new ComponentName(context, PhoneNotificationsJobService.class))
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                 .setPeriodic(15 * 60 * 1000L).setPersisted(true).build();
@@ -318,7 +324,7 @@ public final class PhoneNotifications {
 
     private static void startRealtime(Context context) {
         synchronized(STATE_LOCK) {
-        if(!isEnabled(context)||FcmTransport.active(context)||foregroundFeedHealthy(origin(context))||pendingForegroundStarts>0)return;
+        if(AppMode.isLocal(context)||!isEnabled(context)||FcmTransport.active(context)||foregroundFeedHealthy(origin(context))||pendingForegroundStarts>0)return;
         boolean foreground=Build.VERSION.SDK_INT>=26;
         if(foreground)pendingForegroundStarts++;
         try {
@@ -337,7 +343,7 @@ public final class PhoneNotifications {
     static boolean realtimeStartPending() { synchronized(STATE_LOCK) { return pendingForegroundStarts>0; } }
     static void realtimeStarted(Intent intent) { synchronized(STATE_LOCK) { if(intent!=null && intent.getBooleanExtra(FOREGROUND_START,false) && pendingForegroundStarts>0)pendingForegroundStarts--; } }
     static boolean realtimeWanted(Context context) {
-        return isEnabled(context)&&!FcmTransport.active(context)&&!foregroundFeedHealthy(origin(context));
+        return !AppMode.isLocal(context)&&isEnabled(context)&&!FcmTransport.active(context)&&!foregroundFeedHealthy(origin(context));
     }
     private static void stopRealtime(Context context) {
         synchronized(STATE_LOCK) {

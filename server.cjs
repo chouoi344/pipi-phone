@@ -355,6 +355,24 @@ function createApp(options={}){
   const clients=new Set(),sseLastClosedAt=new Map();let runtime,stickerQueue;
   const hasActiveSse=hash=>{for(const client of clients)if(client.hash===hash&&!client.res.destroyed&&!client.res.writableEnded)return true;return false;};
   const lastSseClosedAt=hash=>sseLastClosedAt.get(hash)||0;
+  function publishToSession(hash,event,data){
+    const frame=`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+    let delivered=false;
+    for(const client of clients){
+      if(client.hash!==hash)continue;
+      if(client.expires<=Date.now()||client.res.destroyed||client.res.writableEnded){client.res.end();clients.delete(client);continue;}
+      if((client.res.writableLength||0)>64*1024){client.res.end();clients.delete(client);continue;}
+      client.res.write(frame);
+      delivered=true;
+    }
+    return delivered;
+  }
+  const directRelay=require('./lib/direct-relay.cjs').create({
+    localMode,
+    hasActiveSse,
+    publishToSession,
+    ...options.directRelay,
+  });
   const webPush=require('./lib/web-push.cjs').create({
     db,getMeta,setMeta,getState:read,
     getMessage:id=>messageStore.byId(id),
@@ -706,11 +724,33 @@ function createApp(options={}){
     if(file!=='/index.html'&&file!=='/life-preview.html')return 'no-store';
     return 'public, max-age=0, must-revalidate';
   }
+  let cachedConnectSrc="connect-src 'self'",cachedConnectSrcStamp='';
+  function connectSrcDirective(){
+    if(localMode)return "connect-src 'self'";
+    const stamp=getRevision();
+    if(stamp===cachedConnectSrcStamp)return cachedConnectSrc;
+    const origins=new Set();
+    try{
+      const ai=Models.migrate(readMeta());
+      const chatSourceIds=new Set((ai.models||[]).filter(m=>m.kind==='chat'&&m.enabled!==false).map(m=>m.sourceId));
+      for(const source of Models.effectiveSources(ai)){
+        if(!source.baseUrl||(!source.key&&source.builtin))continue;
+        if(chatSourceIds.size&&!chatSourceIds.has(source.id))continue;
+        try{
+          const u=new URL(source.baseUrl);
+          if(['http:','https:'].includes(u.protocol)&&u.origin&&!/[\s;,'"]/.test(u.origin))origins.add(u.origin);
+        }catch{}
+      }
+    }catch{}
+    cachedConnectSrc="connect-src 'self'"+(origins.size?' '+[...origins].join(' '):'');
+    cachedConnectSrcStamp=stamp;
+    return cachedConnectSrc;
+  }
   function security(req,res){
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','no-referrer');
     res.setHeader('X-Frame-Options','DENY');
-    res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'"+(publicRelease?.scriptHashes.length?' '+publicRelease.scriptHashes.join(' '):'')+"; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+    res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'"+(publicRelease?.scriptHashes.length?' '+publicRelease.scriptHashes.join(' '):'')+"; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data: blob:; "+connectSrcDirective()+"; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
     res.setHeader('Cache-Control',cacheControl(String(req.url||'').split('?')[0],req.method));
     const raw=req.headers.host;
     if(typeof raw!=='string'||/[\s/@\\]/.test(raw))S.fail('无效 Host',400,'HOST');
@@ -902,7 +942,7 @@ function createApp(options={}){
   function revokeOthers(auth){
     db.prepare('DELETE FROM sessions WHERE hash<>?').run(auth.hash);
     pushDispatcher.prune();
-    for(const client of clients)if(client.hash!==auth.hash){client.res.end();clients.delete(client);}
+    for(const client of clients)if(client.hash!==auth.hash){directRelay.removeSession(client.hash);client.res.end();clients.delete(client);}
   }
   function publish(event,data){
     const frame=`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -936,13 +976,14 @@ function createApp(options={}){
       if(!hasActiveSse(auth.hash)){
         sseLastClosedAt.set(auth.hash,Date.now());
         if(sseLastClosedAt.size>500)sseLastClosedAt.delete(sseLastClosedAt.keys().next().value);
+        directRelay.onSseClosed(auth.hash);
       }
     });
   }
   const routeContext={
     localMode,
     Readable,Retention,VERSION,account,androidFcm,androidSessionScope,androidUpdates,appearance,
-    assertWritable,authorized,body,checkProviderUrls,cleanupKey,clients,dataDir,db,digest,
+    assertWritable,authorized,body,checkProviderUrls,cleanupKey,clients,dataDir,db,digest,directRelay,
     downloadBackup,eventStream,expireMedia,getLastBackupAt,getMeta,getRoleMessage,getMessageRole,getMessageSource,inspectImage,
     installationId,json,limits,logger,makeSession,mediaBytes,mediaClock,messageStore,metadataActions,
     mutate,options,passwordHash,pipeline,providerUrls,proxy,publish,pushDispatcher,rate,rawBody,read,
@@ -977,6 +1018,7 @@ function createApp(options={}){
   const chatRoutes=require('./lib/routes/chat.cjs').create(routeContext);
   const engineRoutes=require('./lib/routes/engine.cjs').create(routeContext);
   const pushRoutes=require('./lib/routes/push.cjs').create(routeContext);
+  const directRoutes=require('./lib/routes/direct.cjs').create(routeContext);
   async function route(req,res){
     if(localMode&&localGateSecret){
       const gateHeader=safeEqual(req.headers['x-pipi-local-gate'],localGateSecret);
@@ -1014,7 +1056,20 @@ function createApp(options={}){
       require('./lib/local-mode-policy.cjs').assertRoute(localMode,'POST',p);
       const payload=await beaconBody(req,16*1024);
       webPush.reportVisibility(beaconAuth.hash,payload.deviceId,payload.hidden);
+      directRelay.reportVisibility(beaconAuth.hash,payload.deviceId,payload.hidden);
       res.writeHead(204);res.end();return;
+    }
+    if(req.method==='POST'&&p==='/api/direct/alive'){
+      const beaconAuth=authorizedBeacon(req,res);
+      require('./lib/local-mode-policy.cjs').assertRoute(localMode,'POST',p);
+      const payload=await beaconBody(req,16*1024);
+      return directRoutes.postDirectAlive(res,beaconAuth,payload);
+    }
+    if(req.method==='POST'&&p==='/api/direct/result'){
+      const beaconAuth=authorizedBeacon(req,res);
+      require('./lib/local-mode-policy.cjs').assertRoute(localMode,'POST',p);
+      const payload=await beaconBody(req,Math.floor(4.5*1024*1024));
+      return directRoutes.postDirectResult(res,beaconAuth,payload);
     }
     const mutating=!['GET','HEAD'].includes(req.method),auth=authorized(req,mutating,res);
     if(req.method==='GET'&&p==='/api/account')return accountRoutes.getAccount(res,auth);
@@ -1036,6 +1091,7 @@ function createApp(options={}){
     if(req.method==='GET'&&p==='/api/android/notifications')return androidRoutes.getAndroidNotifications(res,u);
     if(req.method==='GET'&&p==='/api/android/fcm')return androidRoutes.getAndroidFcm(res,auth);
     if(req.method==='GET'&&p==='/api/push/vapid')return pushRoutes.getPushVapid(res);
+    if(req.method==='GET'&&p==='/api/direct/target')return directRoutes.getDirectTarget(res);
     if(req.method==='GET'&&p==='/api/state')return stateRoutes.getState(res,u);
     if(req.method==='GET'&&p==='/api/sync')return stateRoutes.getSync(req,res,u,auth);
     if(req.method==='GET'&&p==='/api/messages/global-search')return chatRoutes.getMessagesGlobalSearch(res,u);
@@ -1080,6 +1136,7 @@ function createApp(options={}){
         return accountRoutes.postAccountSessionsRevoke(res,auth);
       case '/api/push/subscribe':return pushRoutes.postPushSubscribe(res,auth,b);
       case '/api/push/unsubscribe':return pushRoutes.postPushUnsubscribe(res,auth,b);
+      case '/api/direct/hello':return directRoutes.postDirectHello(res,auth,b);
       case '/api/storage/retention':return mediaRoutes.postStorageRetention(req,res,auth,b);
       case '/api/backup/prepare':return backupRoutes.postBackupPrepare(req,res,auth,b);
       case '/api/backup':return backupRoutes.postBackup(res,b);
@@ -1089,8 +1146,8 @@ function createApp(options={}){
       case '/api/action':return stateRoutes.postAction(req,res,b);
       case '/api/chat/media/thumbnail':return chatRoutes.postChatMediaThumbnail(req,res,b);
       case '/api/chat/send':
-      case '/api/chat':return chatRoutes.postChat(req,res,clientAddress,b,originalChatMedia);
-      case '/api/chat/retry':return chatRoutes.postChatRetry(req,res,clientAddress,b);
+      case '/api/chat':return chatRoutes.postChat(req,res,clientAddress,b,originalChatMedia,auth);
+      case '/api/chat/retry':return chatRoutes.postChatRetry(req,res,clientAddress,b,auth);
       case '/api/moments/generate':return chatRoutes.postMomentsGenerate(req,res,clientAddress,b);
       case '/api/engine/models':return engineRoutes.postEngineModels(req,res,b);
       case '/api/engine/models/card':return engineRoutes.postEngineModelsCard(req,res,b);
@@ -1213,7 +1270,7 @@ function createApp(options={}){
   server.requestTimeout=0;
   server.headersTimeout=15000;
   server.keepAliveTimeout=5000;
-  runtime=ProviderAddressContext.run(localMode,()=>Runtime.create({localMode,getState:read,getMetadata:readMeta,getRevision,readChatContext,readRoleState,readMemoryContext,getPendingMessages,getRoleMessage,getMessageRole,getMessageSource,getRecentRoleMessages,getLastMessage,getActiveChatRoles:at=>db.prepare("SELECT DISTINCT role_id FROM messages WHERE sender='user' AND status<>'demo' AND created_at>? AND created_at<=?").all(at-72*3600000,at).map(row=>row.role_id),getLastUserMessage:roleId=>db.prepare("SELECT id,created_at AS createdAt FROM messages WHERE role_id=? AND sender='user' ORDER BY seq DESC LIMIT 1").get(roleId)||null,mutate,publish,isInitialized:async()=>Boolean(getMeta('password'))&&storageOperation!=='restore'&&!await updateMaintenance()&&storageOperation!=='restore',externalBusy:()=>inFlight-backgroundInFlight,maxConcurrentChats:options.maxConcurrentChats,demoModel:options.demoModel,dataDir}));
+  runtime=ProviderAddressContext.run(localMode,()=>Runtime.create({localMode,directRelay,getState:read,getMetadata:readMeta,getRevision,readChatContext,readRoleState,readMemoryContext,getPendingMessages,getRoleMessage,getMessageRole,getMessageSource,getRecentRoleMessages,getLastMessage,getActiveChatRoles:at=>db.prepare("SELECT DISTINCT role_id FROM messages WHERE sender='user' AND status<>'demo' AND created_at>? AND created_at<=?").all(at-72*3600000,at).map(row=>row.role_id),getLastUserMessage:roleId=>db.prepare("SELECT id,created_at AS createdAt FROM messages WHERE role_id=? AND sender='user' ORDER BY seq DESC LIMIT 1").get(roleId)||null,mutate,publish,isInitialized:async()=>Boolean(getMeta('password'))&&storageOperation!=='restore'&&!await updateMaintenance()&&storageOperation!=='restore',externalBusy:()=>inFlight-backgroundInFlight,maxConcurrentChats:options.maxConcurrentChats,demoModel:options.demoModel,dataDir}));
   stickerQueue=ProviderAddressContext.run(localMode,()=>Stickers.create({getState:readMeta,mutate:fn=>mutate(fn,{messages:false}),dataDir,onUsage:runtime.onUsage}));
   try{ProviderAddressContext.run(localMode,()=>stickerQueue.recover());}catch(error){logger.error('Unable to resume sticker analysis during startup:',error?.stack||String(error));}
   // The local demo may append its fixed samples through the ordinary write path.
@@ -1233,7 +1290,7 @@ function createApp(options={}){
     },{messages:{ids,append:true}}).value;
   });
   const app={
-    server,db,dataDir,runHousekeeping,webPush,async listen(listenPort=port,listenHost=host){
+    server,db,dataDir,runHousekeeping,webPush,directRelay,async listen(listenPort=port,listenHost=host){
       publicRelease??=localMode?await AndroidAssets.localRelease(options.publicDir||path.join(__dirname,'phone')):await AndroidAssets.release(options.publicDir,{buildDir:options.assetBuildDir});
       return new Promise((resolve,reject)=>{
         server.once('error',reject);
@@ -1251,6 +1308,7 @@ function createApp(options={}){
       await streamingBackup.close();
       await stickerQueue.close();
       for(const client of clients)client.res.end();clients.clear();
+      directRelay.close();
       await runtime.close();
       await pushDispatcher.close();
       await androidUpdates.close();

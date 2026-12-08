@@ -1038,11 +1038,13 @@
     if(!window.EventSource)return;
     const events=ui.events=new EventSource('/api/events');
     const current=()=>ui.events===events&&feedWanted&&events.readyState!==2;
-    events.addEventListener('open',()=>{if(!current())return;reconnectAttempt=0;ui.connected=true;ui.lastEventAt=Date.now();ui.typing.clear();window.PipiPageState?.setFeedHealthy(true);window.WaterdropChat?.setConnected(true);P().updateTyping();P().syncChatProgress?.();sync();});
+    events.addEventListener('open',()=>{if(!current())return;reconnectAttempt=0;ui.connected=true;ui.lastEventAt=Date.now();ui.typing.clear();window.PipiPageState?.setFeedHealthy(true);window.WaterdropChat?.setConnected(true);P().updateTyping();P().syncChatProgress?.();sync();window.PipiDirectRelay?.onSseOpen?.();});
     events.addEventListener('error',()=>{if(ui.events!==events||!feedWanted)return;ui.connected=false;ui.typing.clear();window.PipiPageState?.setFeedHealthy(false);window.WaterdropChat?.setConnected(false);P().updateTyping(undefined,false,null);if(events.readyState===2)reconnect(events);});
     events.addEventListener('heartbeat',()=>{if(current()){ui.lastEventAt=Date.now();window.PipiPageState?.setFeedHealthy(connectionHealthy());}});
     events.addEventListener('revision',event=>{if(!current())return;ui.lastEventAt=Date.now();const data=JSON.parse(event.data);if(data.revision>state().revision){if(syncRun)ui.resync=true;else sync();}});
     events.addEventListener('typing',event=>{if(!current())return;ui.lastEventAt=Date.now();setChatProgress(JSON.parse(event.data));});
+    events.addEventListener('direct-request',event=>{if(!current())return;ui.lastEventAt=Date.now();try{window.PipiDirectRelay?.onRequest?.(JSON.parse(event.data));}catch{}});
+    events.addEventListener('direct-cancel',event=>{if(!current())return;ui.lastEventAt=Date.now();try{window.PipiDirectRelay?.onCancel?.(JSON.parse(event.data));}catch{}});
   }
   function start() {
     if(ui.started){recoverStaleFeed();watchPending();return;}

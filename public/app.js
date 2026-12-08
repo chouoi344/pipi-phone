@@ -216,11 +216,11 @@
   }
   function paintAvatars(root){
     if(root?.nodeType!==1)return;
-    if(root.tagName==='IMG'){if(!root.dataset.avatarKey)return;}
+    if(root.tagName==='IMG'||root.dataset?.avatarKey){if(!root.dataset?.avatarKey)return;}
     else if(!root.firstElementChild)return;
     for(let img of root.matches('img[data-avatar-key]')?[root]:root.querySelectorAll('img[data-avatar-key]')){
       const key=img.dataset.avatarKey,src=avatarSources.get(key);if(!src)continue;
-      const declaredSize=Number(img.getAttribute('width'))||48;
+      const declaredSize=Number(img.getAttribute?.('width'))||48;
       const donors=avatarDonors?.get(key),donorIndex=donors?donors.findIndex(old=>!old.isConnected&&(Number(old.getAttribute('width'))||48)===declaredSize):-1;
       if(donorIndex>=0){const donor=donors.splice(donorIndex,1)[0];donor.alt=img.alt;donor.loading=img.loading;img.replaceWith(donor);img=donor;}
       if(img.loading==='eager'&&!img.closest('.view-stack-underlay')){
@@ -2975,7 +2975,7 @@
     if(topOverflow>2&&container.scrollTop>0)container.scrollTop=Math.max(0,container.scrollTop-topOverflow);
   }
   const viewport=window.visualViewport;
-  let viewportFrame=0,lastViewportSize='',androidBaseHeight=innerHeight,androidBaseWidth=innerWidth,wasKeyboardOpen=false,iosRestoreTimer=0,iosRestoreTimer2=0;
+  let viewportFrame=0,lastViewportSize='',androidBaseHeight=innerHeight,androidBaseWidth=typeof innerWidth==='number'?innerWidth:0,wasKeyboardOpen=false,iosRestoreTimer=0,iosRestoreTimer2=0;
   function sizeViewport(){
     viewportFrame=0;
     // Convert the visible height back to layout pixels: a pinch changes the

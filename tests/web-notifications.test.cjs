@@ -44,7 +44,7 @@ test('web permission is requested synchronously inside the enabling click and pr
 });
 
 test('web hidden delivery includes the current chat, defaults to a private body and focuses the existing opener',async()=>{
-  const f=fixture();await f.api.setWebEnabled(true);f.deliver();await tick();assert.equal(f.desktop.length,1);assert.equal(f.desktop[0].title,'备注一');assert.equal(f.desktop[0].options.body,'收到一条新消息');assert.equal(f.desktop[0].options.tag,'pipi-chat-one');assert.equal(f.desktop[0].options.renotify,true);assert.equal(f.desktop[0].options.data.roleId,'one');f.document.hidden=false;f.desktop[0].onclick();assert.deepEqual(f.opens,['one']);assert.equal(f.document.title,'屁屁机');assert.equal(f.desktop[0].closed,true);
+  const f=fixture();await f.api.setWebEnabled(true);f.deliver();await tick();assert.equal(f.desktop.length,1);assert.equal(f.desktop[0].title,'备注一');assert.equal(f.desktop[0].options.body,'收到一条新消息');assert.equal(f.desktop[0].options.tag,'pipi-role-one');assert.equal(f.desktop[0].options.renotify,true);assert.equal(f.desktop[0].options.data.roleId,'one');f.document.hidden=false;f.desktop[0].onclick();assert.deepEqual(f.opens,['one']);assert.equal(f.document.title,'屁屁机');assert.equal(f.desktop[0].closed,true);
 });
 
 test('web blurred current conversation notifies even after its server unread count was already cleared',async()=>{

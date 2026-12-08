@@ -29,6 +29,7 @@ final class AssetBundle {
     volatile boolean enabled;
     private volatile String microphoneToken;
     private volatile String compatibilityState = "checking";
+    private volatile boolean localMode;
 
     AssetBundle(Context context, SharedPreferences prefs, TrustedOrigin origin) throws Exception {
         this(context,prefs,origin,()->"");
@@ -49,6 +50,12 @@ final class AssetBundle {
     boolean requiresServerPage() { return "server-page".equals(compatibilityState); }
     String hash() { return hash; }
     void useServerMode() { enabled = false; microphoneToken = null; }
+    void useLocalMode() {
+        localMode = true;
+        enabled = true;
+        compatibilityState = "protocol-v1";
+        microphoneToken = null;
+    }
     boolean allowsBusiness() {
         String state = compatibilityState;
         return "protocol-v1".equals(state) || "legacy-audited".equals(state);
@@ -152,7 +159,7 @@ final class AssetBundle {
                 String html;
                 try (InputStream source = stream) { html = readUtf8(source, 256 * 1024); }
                 String scope=scopeForReading.current();
-                html = html.replace("<script ", "<script nonce=\"" + token + "\" ").replace("<head>", "<head><script nonce=\"" + token + "\">window.__pipiKeepalive=true;window.__pipiSessionResume=true;window.__pipiSessionEvents=true;</script><meta name=\"pipi-offline-scope\" content=\"" + scope + "\"><meta name=\"pipi-client-compat\" content=\"1\"><meta name=\"pipi-recording\" content=\"" + token + "\">");
+                html = html.replace("<script ", "<script nonce=\"" + token + "\" ").replace("<head>", "<head><script nonce=\"" + token + "\">window.__pipiLocalMode=" + localMode + ";window.__pipiKeepalive=" + !localMode + ";window.__pipiSessionResume=true;window.__pipiSessionEvents=true;</script><meta name=\"pipi-offline-scope\" content=\"" + scope + "\"><meta name=\"pipi-client-compat\" content=\"1\"><meta name=\"pipi-recording\" content=\"" + token + "\">");
                 stream = new ByteArrayInputStream(html.getBytes(StandardCharsets.UTF_8));
                 microphoneToken = token;
                 scriptPolicy = "'nonce-" + token + "'";

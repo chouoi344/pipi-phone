@@ -136,6 +136,12 @@ public final class PhoneNotificationsService extends Service {
         // including duplicate starts, logout and the healthy-page handover.
         boolean promoted=Build.VERSION.SDK_INT<26 || promoteForeground();
         PhoneNotifications.realtimeStarted(intent);
+        if (AppMode.isLocal(this)) {
+            if(current!=null)current.cancel();
+            running=false;
+            stopCurrentStart(startId);
+            return START_NOT_STICKY;
+        }
         if(!promoted){
             if(current!=null)current.cancel();
             running=false;stopCurrentStart(startId);return START_NOT_STICKY;

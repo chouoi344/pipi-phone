@@ -120,3 +120,8 @@ The engine is independently implemented in Node.js from the confirmed feature sp
 ## Life interaction, media and local Moments adaptation (2026-11-17)
 
 Reference: `chouoi344/astrbot_plugin_life` v1.4.4, commit `43003a9796acbdefeade677ce169fc97a262da44`, GPL v3. Reviewed `components/chat/proactive`, `components/photo/core`, `components/voice/core`, and `components/qzone/core` for waiting, outreach, photo continuity, synthesis delivery, sharing opportunities and staged retries. These behaviors are adapted in the Node engine's outreach/selfie/voice/life-moments modules and photo-core, with the existing app's global model/fallback services. No AstrBot runtime, QQ transport, account credentials or plugin installer is copied. The application's AGPL-3.0-only license remains unchanged. Local acceptance assets are generated/mock fixtures and marked as such.
+
+
+### Javet Node.js runtime
+
+The Android application bundles Javet 5.0.11 (com.caoccao.javet:javet-node-android-i18n), licensed under Apache License 2.0. Its Android Node.js runtime is distributed within the Javet artifact.

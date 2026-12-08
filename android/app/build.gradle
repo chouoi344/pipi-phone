@@ -2,6 +2,7 @@ plugins { id 'com.android.application' }
 
 def phoneRoot = rootProject.projectDir.parentFile
 def packagedWeb = new File(projectDir, 'src/main/assets')
+def localAssets = layout.buildDirectory.dir('generated/localAssets')
 def packagedInfo = layout.buildDirectory.dir('generated/phoneInfo')
 def pipiFcm = providers.gradleProperty('pipiFcm').orElse('false').get().toBoolean()
 def pipiAndroidVersionName = providers.gradleProperty('pipiAndroidVersionName').orElse('0.1.26').get()
@@ -42,7 +43,7 @@ android {
     buildTypes {
         release { ndk { abiFilters 'arm64-v8a' } }
         debug {
-            applicationIdSuffix(providers.gradleProperty('pipiOfflinePoc').orElse('false').get().toBoolean() ? '.qa.offlinepoc' : '.qa')
+            applicationIdSuffix '.qa'
             ndk { abiFilters 'arm64-v8a', 'x86_64' }
         }
         preview {
@@ -55,7 +56,7 @@ android {
             debuggable true
         }
     }
-    sourceSets.main.assets.setSrcDirs([packagedWeb, packagedInfo])
+    sourceSets.main.assets.setSrcDirs([packagedWeb, packagedInfo, localAssets])
     sourceSets.main.java.srcDir(pipiFcm ? 'src/fcm/java' : 'src/noFcm/java')
 }
 
@@ -86,9 +87,27 @@ if (providers.gradleProperty('pipiSkipSyncPhoneWeb').orElse('false').get().toBoo
         commandLine 'node', new File(phoneRoot, 'scripts/build-assets.cjs'), '--out', new File(packagedWeb, 'phone')
     }
 }
+def localServerAssets
+if (providers.gradleProperty('pipiSkipSyncPhoneWeb').orElse('false').get().toBoolean()) {
+    localServerAssets = tasks.register('syncLocalServer') {
+        doLast {
+            if (!new File(localAssets.get().asFile, 'local-server/manifest.json').isFile()) {
+                throw new GradleException('Missing local server. Run scripts/build-local-server.cjs in WSL first.')
+            }
+        }
+    }
+} else {
+    localServerAssets = tasks.register('syncLocalServer', Exec) {
+        dependsOn webAssets
+        inputs.files new File(phoneRoot,'server.cjs'), new File(phoneRoot,'package.json'), new File(phoneRoot,'scripts/migrate-messages.cjs'), new File(phoneRoot,'scripts/build-local-server.cjs'), new File(packagedWeb,'phone/bundle.json'), new File(phoneRoot,'public/emoji.js'), new File(phoneRoot,'public/moment-visibility.js')
+        inputs.dir new File(phoneRoot,'lib')
+        outputs.dir localAssets
+        commandLine 'node', new File(phoneRoot,'scripts/build-local-server.cjs')
+    }
+}
 def legalAssets = tasks.register('syncPhoneLegal', Sync) {
     from(phoneRoot) { include 'LICENSE', 'LICENSE-MIT.txt', 'THIRD_PARTY_NOTICES.md'; into 'legal' }
     into packagedInfo
 }
 tasks.register('writePhoneManifest') { dependsOn webAssets }
-tasks.named('preBuild') { dependsOn webAssets, legalAssets }
+tasks.named('preBuild') { dependsOn webAssets, legalAssets, localServerAssets }

@@ -1,0 +1,18 @@
+// Runs on the owning NodeRuntime thread before application modules are loaded.
+(async function start(config) {
+  process.env.TMPDIR=config.cache;
+  process.env.TZ=config.zone;
+  process.env.PIPI_LOCAL_MODE='1';
+  process.env.DATA_DIR=config.data;
+  const tmpdir=()=>config.cache;
+  tmpdir[Symbol.toPrimitive]=tmpdir;
+  process.getBuiltinModule('node:os').tmpdir=tmpdir;
+  const load=process.getBuiltinModule('node:module').createRequire(config.app+'/server.cjs');
+  const app=load('./server.cjs').createApp({localMode:true,localGateSecret:config.secret,dataDir:config.data,host:'127.0.0.1',publicDir:config.app+'/phone'});
+  try {
+    for(const port of [28766,28767,28768,28769,28770,0]){
+      try {const address=await app.listen(port,'127.0.0.1');pipiNodeReady(address.port);return;}
+      catch(error){if(error.code!=='EADDRINUSE'||port===0)throw error;}
+    }
+  }catch(error){await app.close();throw error;}
+})(pipiNodeConfig).catch(error=>pipiNodeFailed(String(error.stack||error)));

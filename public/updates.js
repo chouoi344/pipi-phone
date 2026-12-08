@@ -29,7 +29,7 @@
   }
 
   function bindSettings(container) {
-    if (legacyUnifiedUpdater) return;
+    if (window.Pipi.isLocalMode?.()||legacyUnifiedUpdater) return;
     const row = container.querySelector('[data-action="about"]');
     if (!row) return;
     check().then(result => {
@@ -44,7 +44,7 @@
   }
 
   function markup() {
-    if (legacyUnifiedUpdater) return '';
+    if (legacyUnifiedUpdater&&!window.Pipi.isLocalMode?.()) return '';
     const expanded = document.querySelector('#view details[data-update-entry][open]');
     return `<details class="section" data-update-entry${expanded ? ' open' : ''}>
       <summary class="cell plain-cell"><span class="cell-body"><span class="cell-title">网页程序更新</span></span>${window.Pipi.icons.chevron}</summary>
@@ -68,6 +68,11 @@
   function bindAbout(container) {
     const panel = container.querySelector('[data-software-update]');
     if (!panel) return;
+    if(window.Pipi.isLocalMode?.()){
+      const summary=panel.closest('details')?.querySelector('summary');
+      summary?.addEventListener('click',event=>window.Pipi.blockServerOnly(event));
+      return;
+    }
     const status = panel.querySelector('.software-update-status');
     const detail = panel.querySelector('.software-update-detail');
     const download = panel.querySelector('.software-update-download');

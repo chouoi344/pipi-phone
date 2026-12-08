@@ -16,11 +16,7 @@ function sourceManifest(html) {
   return {styles, scripts};
 }
 
-function inlineScriptHashes(html) {
-  return [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
-    .filter(([, attributes, code]) => code.trim() && !/\bsrc\s*=/.test(attributes))
-    .map(([, , code]) => "'sha256-" + createHash('sha256').update(code).digest('base64') + "'");
-}
+const {inlineScriptHashes}=require('../lib/android-assets.cjs');
 
 function resolveStyleUrls(css, source) {
   return css.replace(/url\(\s*(["']?)([^"')]+)\1\s*\)/gi, (original, quote, value) => {

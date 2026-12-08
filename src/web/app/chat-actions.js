@@ -129,7 +129,7 @@
       const [moments,favorites,memory]=panel.querySelectorAll('section');
       if(!await window.Pipi.ensureMetadata()||!active()){if(active()){panel.dataset.loading='false';syncSearchGroups(panel);}return;}
       const state=deps.state;
-      show(moments,(state.moments||[]).filter(item=>window.PipiFeatures.visibleMoment(item)).map(item=>item.content).filter(matches));
+      show(moments,window.Pipi.isLocalMode?.()?[]:(state.moments||[]).filter(item=>window.PipiFeatures.visibleMoment(item)).map(item=>item.content).filter(matches));
       show(favorites,(state.favorites||[]).flatMap(item=>item.type==='voice'?[item.meta?.transcript]:item.type==='image'?[]:[item.content,...(item.meta?.todos||[]).map(todo=>todo.text)]).filter(matches));
       try{
         const rows=[];

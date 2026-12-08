@@ -12,6 +12,12 @@
     cell, header, showView, refresh, uploadImageData,
     uploadImage, uploadProfileImage, profileImageAccept, readProfileImage
   } = deps;
+  overlay.addEventListener('click',event=>{
+    if(!window.Pipi.isLocalMode?.())return;
+    const input=event.target.closest('input[type=checkbox][name]')||event.target.closest('label')?.querySelector('input[type=checkbox][name]');
+    if(!input||!['momentsAutoEnabled','outreachEnabled','momentsPhotoEnabled'].includes(input.name)||!input.closest('.modal-form'))return;
+    window.Pipi.blockServerOnly(event);
+  },true);
   const statusChoices=[['happy','美滋滋','statusHappy'],['daze','发呆','statusDaze'],['busy','忙','statusBusy'],['focus','学习','statusFocus'],['fish','摸鱼','statusFish'],['work','搬砖','statusWork'],['travel','出差','statusTravel'],['exercise','运动','statusExercise'],['coffee','喝咖啡','statusCoffee'],['rest','休息','statusRest'],['music','听歌','statusMusic'],['game','玩游戏','statusGame'],['sleep','睡觉','statusSleep'],['other','其他','statusOther']];
   const statusGroups=[['心情想法',['happy','daze']],['工作学习',['busy','focus','fish','work','travel']],['活动',['exercise','coffee']],['休息',['rest','music','game','sleep']],['其他',['other']]];
   const statusThemes={happy:'#8c9364',daze:'#747f92',busy:'#797b69',focus:'#657f91',fish:'#6d8f8b',work:'#a6a46d',travel:'#687f95',exercise:'#9c8270',coffee:'#9b8275',rest:'#7d7f9a',music:'#7e7e9a',game:'#738989',sleep:'#6c718d',other:'#718c83'};
@@ -181,7 +187,7 @@
   }
   function renderSettings() {
     const group=(title,rows)=>`<section class="section ui-group" aria-label="${title}">${rows}</section>`;
-    return header('设置',{back:true})+`<div class="content page-content settings-content">${group('账号',plainCell('个人资料','edit-profile')+(deps.accountSecurity?plainCell('账号与安全','account-security'):''))}${group('小手机',plainCell('小手机','engine-home',deps.state.settings?.ai?.assign?.chat?'已选择模型':'未选择模型')+plainCell('用量与日志','engine-usage'))}${group('通用',(window.PipiAndroidPage?plainCell('App 连接设置','android-settings')+(keepaliveAvailable()?plainCell('后台通知与保活','android-keepalive'):''):'<button class="cell plain-cell" data-nav="web-notifications"><span class="cell-body cell-title">消息提醒</span>'+icons.chevron+'</button>')+plainCell('朋友权限','friend-permissions')+plainCell('备份与恢复','backup')+(deps.storageMaintenance?plainCell('存储空间','storage'):''))}${group('关于',plainCell('关于屁屁机','about'))}<section class="section"><button class="cell centered-cell" data-action="logout">退出登录</button></section></div>`;
+    return header('设置',{back:true})+`<div class="content page-content settings-content">${group('账号',plainCell('个人资料','edit-profile')+(deps.accountSecurity?plainCell('账号与安全','account-security'):''))}${group('小手机',plainCell('小手机','engine-home',deps.state.settings?.ai?.assign?.chat?'已选择模型':'未选择模型')+plainCell('用量与日志','engine-usage'))}${group('通用',(window.PipiAndroidPage?plainCell('App 连接设置','android-settings')+(keepaliveAvailable()||window.__pipiLocalMode===true?plainCell('后台通知与保活','android-keepalive'):''):'<button class="cell plain-cell" data-nav="web-notifications"><span class="cell-body cell-title">消息提醒</span>'+icons.chevron+'</button>')+plainCell('朋友权限','friend-permissions')+plainCell('备份与恢复','backup')+(deps.storageMaintenance?plainCell('存储空间','storage'):''))}${group('关于',plainCell('关于屁屁机','about'))}<section class="section"><button class="cell centered-cell" data-action="logout">退出登录</button></section></div>`;
   }
   routes.set('web-notifications',renderWebNotifications);
   routes.set('storage',()=>header('存储空间',{back:true})+window.PipiStorage.render());
@@ -303,7 +309,7 @@
         <p>聊天、日常与共同记忆，都留在你的服务器。</p>
         <p>数据完全独立属于自己。</p>
       </div>
-      <section class="section about-updates">${globalThis.__pipiUpdatesEnabled?(globalThis.PipiUpdates?.markup()||''):''}
+      <section class="section about-updates">${globalThis.__pipiUpdatesEnabled||window.Pipi.isLocalMode?.()?(globalThis.PipiUpdates?.markup()||''):''}
       <button type="button" class="cell plain-cell" data-action="connection-diagnostics"><span class="cell-body">连接诊断</span>${icons.chevron}</button></section>
       <section class="section">
         <div class="about-copy">

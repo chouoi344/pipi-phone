@@ -9,8 +9,8 @@ const {sampleState}=require('../scripts/sample-data.cjs');
 const id='a4c97c51-6109-4d94-9235-d290f1751d17';
 test('完整保留泄漏行前后的正常对白，每个实际工具的文字调用都被识别',()=>{
   const legacy=R.modules.flatMap(m=>m.tools.flatMap(g=>g.definitions?g.definitions(null,null,null,true):[g])).map(d=>d.function.name);
-  const refs=new Set([...R.toolOrder,...legacy,'generate_image','send_selfie','send_image','search_stickers']);
-  assert.equal(R.toolOrder.length,10);assert.ok(refs.size>22);
+  const refs=new Set([...R.toolOrder,...legacy,'life_action','wallet_action','memory_action','send_sticker','generate_image','send_selfie','send_image','search_stickers']);
+  assert.equal(R.toolOrder.length,18);assert.ok(refs.size>22);
   const lines=['你发出转账：1.00元；说明：最后的全部家当了；当前状态：已领取；款项编号：'+id,
     '[系统事实] 已收款','[系统记录] 已发出','[工具执行记录]','（注：该条仅以普通文字发出，未发送语音）','[合并转发]','（图片）','（表情包）','（语音）',
     '用户拍了拍你','用户拍了拍自己的头','你拍了拍用户','内容情绪：快乐','声音情绪：平静',

@@ -38,7 +38,7 @@ async function fixture(t,respond,{disableAutomaticSchedules=false}={}){
   const ai={...state.settings.ai,sources:[...state.settings.ai.sources,{id:'test',name:'隔离模拟',baseUrl:source,key:KEY,builtin:false}],models:[{id:'main',sourceId:'test',model:'isolated-chat',kind:'chat',capabilities:['text','tool_use'],maxContextTokens:0,temperature:null,maxTokens:null,timeoutSeconds:5,extraBody:{},voice:'alloy'}],assign:{chat:'main',chatFallbacks:[],compress:'',caption:'',stt:'',tts:'',image:'',embedding:''}};
   assert.equal((await request('/api/engine/models',{ai})).status,200);
   // Dedicated cloud tests cover the extra classifier; these fixtures script business chat steps.
-  assert.equal((await request('/api/engine/modules',{id:'waiting',values:{mode:'timer',idleSeconds:0.05,maxWaitSeconds:1}})).status,200);
+  assert.equal((await request('/api/engine/modules',{id:'waiting',values:{idleSeconds:0.05,maxWaitSeconds:1}})).status,200);
   assert.equal((await request('/api/engine/modules',{id:'segments',values:{intervalMode:'random',minSeconds:0,maxSeconds:0}})).status,200);
   const read=async()=>(await request('/api/state')).body;
   const f={request,read,requests,source,dataDir:dir,roleId:state.roles[0].id,get app(){return app;},get base(){return base;},get cookie(){return cookie;},async restart(){await app.close();app=createApp({dataDir:dir,host:'127.0.0.1',port:0});await app.listen();base='http://127.0.0.1:'+app.server.address().port;await request('/api/login',{password:PASSWORD});}};
@@ -362,7 +362,7 @@ test('engine HTTP: send returns before generation, burst combines, usage and bac
   const sent=await until(async()=>{const s=await f.read();return ids.every(id=>s.messages.find(m=>m.id===id).status==='sent')&&s.messages.some(m=>m.content==='第二句！')&&s;},'三条合并回复');
   assert.equal(f.requests.length-before,1);assert.equal(sent.messages.filter(m=>m.sender==='assistant'&&m.status==='sent').length,2);
   const payload=JSON.stringify(f.requests.at(-1).body);for(const text of ['一','二','三'])assert.ok(payload.includes(text));
-  const projected=f.requests.at(-1).body.messages,latest=projected.at(-1);assert.equal(latest.role,'user');assert.match(latest.content,/^一\n二\n三\n<turn_context>[\s\S]*<\/turn_context>$/);assert.equal(projected.filter(message=>message.role==='system').length,1);
+  const projected=f.requests.at(-1).body.messages,latest=projected.at(-1);assert.equal(latest.role,'user');assert.match(latest.content,/^<turn_context>[\s\S]*<\/turn_context>\n一\n二\n三$/);assert.equal(projected.filter(message=>message.role==='system').length,1);
   assert.doesNotMatch(JSON.stringify(projected),/system_reminder|【回复要求】/);assert.doesNotMatch(projected[0].content,/当前时间：|<turn_context>/);
   assert.doesNotMatch(JSON.stringify(sent.messages),/turn_context|system_reminder|【回复要求】/);
   assert.doesNotMatch(JSON.stringify((await f.request('/api/backup')).body.state.messages),/turn_context|system_reminder|【回复要求】/);
@@ -405,7 +405,7 @@ test('engine events: login required, revisions and typing delivered, logout clos
 
 test('engine tools HTTP: received redpacket, pat and final reply persist without exposing intermediate calls',async t=>{
   const f=await fixture(t,(body,res)=>{
-    const message=body.messages.some(m=>m.role==='tool')?{role:'assistant',content:'已经收到了，谢谢你！'}:{role:'assistant',content:null,tool_calls:[{id:'pay',type:'function',function:{name:'wallet_action',arguments:JSON.stringify({operation:'handle_payment',id:transactionId,action:'receive'})}},{id:'pat',type:'function',function:{name:'pat_user',arguments:'{}'}}]};
+    const message=body.messages.some(m=>m.role==='tool')?{role:'assistant',content:'已经收到了，谢谢你！'}:{role:'assistant',content:null,tool_calls:[{id:'pay',type:'function',function:{name:'handle_payment',arguments:JSON.stringify({id:transactionId,action:'receive'})}},{id:'pat',type:'function',function:{name:'pat_user',arguments:'{}'}}]};
     res.end(JSON.stringify({choices:[{message}]}));
   });
   let transactionId;
@@ -420,7 +420,7 @@ test('engine tools HTTP: permission gates reach provider, yuan payment executes,
   let phase='enabled';
   const f=await fixture(t,(body,res)=>{
     const message=phase==='enabled'&&!body.messages.some(m=>m.role==='tool')
-      ?{role:'assistant',content:null,tool_calls:[{id:'yuan-payment',type:'function',function:{name:'wallet_action',arguments:JSON.stringify({operation:'send_redpacket',amountYuan:8.88,note:'八块八毛八'})}},{id:'permission-pat',type:'function',function:{name:'pat_user',arguments:'{}'}}]}
+      ?{role:'assistant',content:null,tool_calls:[{id:'yuan-payment',type:'function',function:{name:'send_redpacket',arguments:JSON.stringify({amountYuan:8.88,note:'八块八毛八'})}},{id:'permission-pat',type:'function',function:{name:'pat_user',arguments:'{}'}}]}
       :{role:'assistant',content:phase==='enabled'?'权限开启完成。':phase==='disabled'?'权限关闭完成。':'无工具能力完成。'};
     res.end(JSON.stringify({choices:[{message}]}));
   },{disableAutomaticSchedules:true});
@@ -437,8 +437,7 @@ test('engine tools HTTP: permission gates reach provider, yuan payment executes,
     state.settings.modules.voice={...state.settings.modules.voice,enabled:true};state.settings.modules.selfie={...state.settings.modules.selfie,enabled:true};
   });
   const gates=['allowImages','allowStickers','allowQuote','allowRecall','allowPat','allowMoments','allowProfile','allowPayments','allowReminders'];
-  const expected=['send_voice','send_photo','send_sticker','reply_quote','recall_message','pat_user','select_message_targets','wallet_action'];
-  const lifeOps=body=>body.tools?.find(t=>t.function.name==='life_action')?.function.parameters.properties.operation.enum||[];
+  const expected=['send_voice','send_photo','reply_quote','recall_message','pat_user','select_message_targets','send_redpacket','send_transfer','handle_payment','post_moment','like_moment','comment_moment','update_own_profile','future_task'];
   const names=body=>(body.tools||[]).map(tool=>tool.function.name);
   const send=async(text,answer)=>{const result=await f.request('/api/chat',{roleId:f.roleId,text,requestId:randomUUID()});assert.equal(result.status,200);return until(async()=>{const state=await f.read();return state.messages.some(m=>m.sender==='assistant'&&m.content===answer)&&state;},answer);};
   assert.equal((await f.request('/api/engine/modules',{id:'actions',values:Object.fromEntries(gates.map(key=>[key,true]))})).status,200);
@@ -446,10 +445,10 @@ test('engine tools HTTP: permission gates reach provider, yuan payment executes,
   // Include an unrelated background request so the tool checks cannot depend on job timing.
   f.requests.push({url:'/v1/chat/completions',body:{messages:[{role:'user',content:'生成今天的日程'}]}});
   const state=await send('请给我8.88元红包并拍一拍','权限开启完成。');
-  const enabled=f.requests.slice(initial).filter(({body})=>names(body).includes('wallet_action'));
+  const enabled=f.requests.slice(initial).filter(({body})=>names(body).includes('send_redpacket'));
   assert.equal(enabled.length,2);assert.equal(JSON.stringify(enabled[0].body.tools),JSON.stringify(enabled[1].body.tools));
-  for(const op of ['post_moment','like_moment','comment_moment','update_own_profile','future_task'])assert.ok(lifeOps(enabled[0].body).includes(op),op);
   for(const name of expected)assert.ok(names(enabled[0].body).includes(name),name);
+  for(const retired of ['send_sticker','wallet_action','life_action','memory_action'])assert.ok(!names(enabled[0].body).includes(retired),retired);
   const payment=state.wallet.transactions.find(row=>row.note==='八块八毛八');assert.ok(payment,JSON.stringify(enabled[1].body.messages.filter(m=>m.role==='tool')));assert.equal(payment.amountCents,888);assert.equal(payment.direction,'in');
   const bubble=state.messages.find(m=>m.meta?.transactionId===payment.id);assert.equal(bubble.sender,'assistant');assert.equal(bubble.meta.amountCents,888);
   assert.ok(state.messages.some(m=>m.meta?.kind==='pat'&&m.meta.author===f.roleId));
@@ -457,7 +456,7 @@ test('engine tools HTTP: permission gates reach provider, yuan payment executes,
   phase='disabled';assert.equal((await f.request('/api/engine/modules',{id:'actions',values:Object.fromEntries(gates.map(key=>[key,false]))})).status,200);
   assert.equal((await f.request('/api/engine/modules',{id:'voice',values:{enabled:false}})).status,200);
   const disabledStart=f.requests.length;await send('只用文字回应','权限关闭完成。');for(const name of expected)assert.ok(!names(f.requests[disabledStart].body).includes(name),name);
-  assert.ok(lifeOps(f.requests[disabledStart].body).every(op=>op==='query_life_schedule'));
+  assert.ok(names(f.requests[disabledStart].body).every(name=>['query_life_schedule','memorize_memory','recall_memory','forget_memory'].includes(name)));
   phase='unsupported';assert.equal((await f.request('/api/engine/modules',{id:'actions',values:Object.fromEntries(gates.map(key=>[key,true]))})).status,200);
   edit(s=>{s.settings.ai.models.find(m=>m.id==='main').capabilities=['text'];});
   const unsupportedStart=f.requests.length;await send('没有工具能力也请回应','无工具能力完成。');assert.equal(f.requests[unsupportedStart].body.tools,undefined);
@@ -649,7 +648,7 @@ test('engine error: upstream failure is reported on the accepted message and ret
   let fail=true;const f=await fixture(t,(_,res)=>{if(fail){res.statusCode=503;res.end('{}');}else res.end(JSON.stringify({choices:[{message:{role:'assistant',content:'重试成功'}}]}));});
   const r=await f.request('/api/chat',{roleId:f.roleId,text:'失败后重试',requestId:randomUUID()});assert.equal(r.status,200);
   const failed=await until(async()=>{const m=(await f.read()).messages.find(x=>x.id===r.body.messageId);return m.status==='error'&&m;},'错误状态');assert.match(failed.error,/503/);
-  assert.deepEqual(waits,[1000,2000,4000]);
+  assert.deepEqual(waits,[1000]);
   fail=false;assert.equal((await f.request('/api/chat/retry',{messageId:failed.id})).status,200);
   await until(async()=>(await f.read()).messages.some(m=>m.content==='重试成功'),'重试送达');
 });

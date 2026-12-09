@@ -136,7 +136,7 @@ async function fixture(t,{privateProviders=true,setup=true,password=PASSWORD,req
   if(setup){
     const r=await request('/api/setup',{password,displayName:'Test only'});ok(r);
     // These routes exercise chat requests, not the separate cloud completeness classifier.
-    ok(await request('/api/engine/modules',{id:'waiting',values:{mode:'timer',idleSeconds:0,maxWaitSeconds:1}}));
+    ok(await request('/api/engine/modules',{id:'waiting',values:{idleSeconds:0,maxWaitSeconds:1}}));
     ok(await request('/api/engine/modules',{id:'segments',values:{intervalMode:'random',minSeconds:0,maxSeconds:0}}));
     f.initial=await f.state();
   }

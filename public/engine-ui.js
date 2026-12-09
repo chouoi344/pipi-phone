@@ -11,7 +11,6 @@
     memRecallResults:new Map(), lifeMemoryViews:new Map(), lifeStickerEditing:new Set(), importState:null, scheduleSaving:false, voiceSaving:false, outreachSaving:false
   };
   const names = new Set(['engine-home','providers','engine-usage','engine-functions','engine-module','role-stickers','role-reminders','role-references','role-schedule','memories']);
-  const waitingModeLabels = {cloud:'智能识别',timer:'固定停顿'};
   const scheduleDraftKey='pipi.schedule-parameters-draft';
   const scheduleFields=[
     {key:'boundary',label:'日程换日时间',type:'time',hint:'按小手机设置的时区。格式如 07:00。'},
@@ -26,7 +25,7 @@
   const writeSessionJson=(key,value)=>{try{sessionStorage.setItem(key,JSON.stringify(value));}catch{}};
   const removeSessionKey=key=>{try{sessionStorage.removeItem(key);}catch{}};
   const getScheduleDraft=()=>readSessionJson(scheduleDraftKey);
-  const moduleChoices = (id,setting) => id==='waiting'?setting.options.map(({value})=>({value,label:waitingModeLabels[value]})):setting.options;
+  const moduleChoices = (_id,setting) => setting.options;
   const MEM_TYPE_LABELS = {FACT:'个人事实',PREFERENCE:'喜好忌口',EVENT:'重要经历',RELATIONSHIP:'关系点滴',PLAN:'约定计划',GENERAL:'共同记忆'};
   const MEMORY_PAGE_SIZE = 20;
   const memoryBrowseKey=roleId=>'pipi.life.memory.'+roleId;
@@ -163,7 +162,7 @@
     if(id==='outreach')return renderOutreachSettings(module,values,faultNote);
     const controls=advanced=>module.settings.filter(setting=>!(id==='actions'&&setting.key==='allowVoice')&&!!setting.advanced===advanced).map(setting=>{
       const value=values[setting.key]??setting.default;
-      if(['waiting','segments','memory'].includes(id)&&setting.type==='select'){
+      if(['segments','memory'].includes(id)&&setting.type==='select'){
         const label=moduleChoices(id,setting).find(option=>option.value===value).label;
         return `<input type="hidden" name="${esc(setting.key)}" value="${esc(value)}">`+row(setting.label,'module-choice',label,`data-setting="${esc(setting.key)}" aria-haspopup="dialog"`)+(setting.hint?note(setting.hint):'');
       }
@@ -526,8 +525,7 @@
   }
   const modelProtocols={
     stt:[['transcription','OpenAI 语音转写'],['mimo-asr','MiMo 语音识别'],['qwen-omni','千问 Omni'],['audio-chat','音频对话']],
-    tts:[['openai-speech','OpenAI 语音合成'],['breezeblue','BreezeBlue'],['minimax','MiniMax'],['qwen-tts','千问语音合成']],
-    decision:[['chat','聊天接口判断'],['system-one','System One']]
+    tts:[['openai-speech','OpenAI 语音合成'],['breezeblue','BreezeBlue'],['minimax','MiniMax'],['qwen-tts','千问语音合成']]
   };
   const protocolOptions=kind=>[{value:'auto',label:'自动识别（按服务商与模型名）'},...(modelProtocols[kind]||[]).map(([value,label])=>({value,label}))];
   function modelNumber(value,min,max,label,integer=false) {
@@ -537,8 +535,9 @@
     }
     return number;
   }
-  function editModel(id,{nested=false,draftModel,source:draftSource,onConfirm,fixedName=false}={}) {
+  function editModel(id,{nested=false,draftModel,source:draftSource,onConfirm,fixedName=false,initialKnown}={}) {
     const model=draftModel||ai().models.find(item=>item.id===id)||newModel(ui.sourceId,'');
+    const knownInitial=initialKnown!==undefined?Boolean(initialKnown):Boolean(id);
     const source=draftSource||ai().sources.find(item=>item.id===model.sourceId);
     const kindNames={chat:'对话',stt:'语音转文字',tts:'文字转语音',image:'生成图片',embedding:'嵌入',decision:'判断',rerank:'重排序'};
     const chat=model.kind==='chat';
@@ -563,7 +562,7 @@
         next.maxContextTokens=modelNumber(values.maxContextTokens,0,100000000,'上下文容量',true);
         next.temperature=values.temperature===''?null:modelNumber(values.temperature,0,2,'温度');
         next.maxTokens=values.maxTokens===''?null:modelNumber(values.maxTokens,1,10000000,'最大回复长度',true);
-        await refreshMetadata(name,next.maxContextTokens);
+        await refreshMetadata(name,next.maxContextTokens,!metadataInFlight&&!metadataKnown);
         if(!form.isConnected||!isCurrent())return;
         next.capabilities=[...form.querySelectorAll('[name="capabilities"]:checked')].map(input=>input.value);
       }
@@ -582,25 +581,29 @@
       actions.append(root.querySelector('.modal-close'),root.querySelector('.modal-submit'));
       root.querySelector('.modal-error').before(actions);
     }
-    let metadataKey='',capabilityName=model.model.trim(),metadataName=capabilityName,metadataReady=Promise.resolve(),manualRevision=0,nameRevision=0;
-    function refreshMetadata(name,limit){
+    let metadataKey='',capabilityName=knownInitial?model.model.trim():'',metadataName=model.model.trim(),metadataReady=Promise.resolve(),metadataKnown=knownInitial,metadataInFlight=false,requestSeq=0,manualRevision=0,nameRevision=0;
+    function refreshMetadata(name,limit,force=false){
       const protocol=root.querySelector('[name="protocol"]')?.value||'auto';
-      const key=JSON.stringify([name.trim(),limit,protocol]);if(key===metadataKey)return metadataReady;
-      metadataKey=key;const nameChanged=name.trim()!==capabilityName;
-      if(metadataName!==name.trim()){metadataName=name.trim();nameRevision=manualRevision;}
+      const key=JSON.stringify([name.trim(),limit,protocol]);if(!force&&key===metadataKey)return metadataReady;
+      metadataKey=key;const token=++requestSeq,nameChanged=name.trim()!==capabilityName;
+      if(metadataName!==name.trim()){metadataName=name.trim();nameRevision=manualRevision;metadataKnown=false;}
       const status=root.querySelector('#model-capacity-status'),revision=nameRevision;
       if(status)status.textContent=name.trim()?'正在读取容量…':'填写型号后自动识别';
+      metadataInFlight=true;
       metadataReady=P().api('/api/engine/models/metadata',{model:name.trim(),kind:model.kind,protocol,sourceId:model.sourceId,...(draftSource?{baseUrl:source.baseUrl,template:source.template}:{}),maxContextTokens:limit}).then(info=>{
-        if(metadataKey!==key||!isCurrent())return;
+        if(token!==requestSeq||!isCurrent())return;
+        metadataInFlight=false;
         root.querySelector('[name="timeoutSeconds"]').placeholder=`默认 ${info.timeoutSeconds} 秒`;
         if(!status||!name.trim())return;
-        if(nameChanged&&manualRevision===revision)root.querySelectorAll('[name="capabilities"]').forEach(input=>{input.checked=info.capabilities.includes(input.value);});
-        capabilityName=name.trim();
+        const recognized=info.known!==undefined?Boolean(info.known):Boolean(info.matchedModel||info.capacity?.recognized);
+        if(nameChanged&&manualRevision===revision&&Array.isArray(info.capabilities))root.querySelectorAll('[name="capabilities"]').forEach(input=>{input.checked=info.capabilities.includes(input.value);});
+        if(recognized){capabilityName=name.trim();metadataKnown=true;}
         const capacity=info.capacity,matched=info.matchedModel||capacity?.matchedModel;
         status.textContent=capacity.source==='manual'?`当前使用 ${capacity.value.toLocaleString()} Token（手动）`:capacity.recognized?`已识别${matched?' '+matched:''} · ${capacity.value.toLocaleString()} Token`:info.needsChoice?`型号不明确，请补充具体型号：${info.candidates.join('、')}`:`未识别 · 暂按 ${capacity.value.toLocaleString()} Token`;
         if(info.warning)P().toast(info.warning);
       }).catch(error=>{
-        if(metadataKey!==key||!isCurrent())return;
+        if(token!==requestSeq||!isCurrent())return;
+        metadataInFlight=false;
         metadataKey='';if(status)status.textContent='容量读取失败：'+error.message;
         throw error;
       });

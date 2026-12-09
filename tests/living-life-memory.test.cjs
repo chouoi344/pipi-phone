@@ -106,8 +106,9 @@ test('explicit day_normal keeps circadian clamp, night lock, online-only sanitiz
   Schedule.saveForRole(s,r.id,{slots:[{start:'00:00',end:'23:59',activity:'日常活动'}]},at);
   const ctx={getState:()=>s,role:r,roleId:r.id,turnNow:at,messages:[{role:'system',content:'base'}],turnNotes:[]};
   Schedule.hooks.afterAssemble(ctx);
-  assert.match(ctx.turnNotes.join('\n'),/<life_rules>/);
-  assert.match(ctx.turnNotes.join('\n'),/线上聊天/);
+  assert.match(ctx.turnNotes.join('\n'),/<character_life>/);
+  assert.match(ctx.turnNotes.join('\n'),/你自己的生活背景，非用户状态/);
+  assert.doesNotMatch(ctx.turnNotes.join('\n'),/<life_rules>/);
   assert.equal(ctx.messages[0].content,'base');
 });
 
@@ -119,8 +120,11 @@ test('life rules keep persona speech and add character life guidance only with l
   assert.match(plain,/所有互动均通过线上聊天、发语音条、发照片与朋友圈完成/);
   const life=ScheduleCore.buildLifeInjection({nowHm:'12:00',nowLabel:'中午',dayKey:'2026-11-28',currentSlot:{activity:'读书',phone:'glance'},nextSlots:[],outfits:{}});
   assert.match(life,/<character_life>/);
-  assert.match(life,/character_life 是你此刻真实的生活/);
-  assert.match(life,/「忙碌中偶尔看一眼手机」/);
+  assert.match(life,/你自己的生活背景，非用户状态/);
+  assert.match(life,/不太方便一直看手机/);
+  const withLifeRules=ScheduleCore.buildOnlineRules('忙碌中偶尔看一眼手机',true,'day_normal');
+  assert.match(withLifeRules,/character_life 是你此刻真实的生活/);
+  assert.match(withLifeRules,/「忙碌中偶尔看一眼手机」/);
   const s=sampleState(),r=s.roles[0];R.ensure(s);Schedule.saveSettings(s,r.id,{injectIntoChat:false});
   const ctx={getState:()=>s,role:r,roleId:r.id,messages:[{role:'system',content:'base'}],turnNotes:[]};
   Schedule.hooks.afterAssemble(ctx);

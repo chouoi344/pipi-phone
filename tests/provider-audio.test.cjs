@@ -29,7 +29,7 @@ test('OpenAI-compatible audio chat sends raw Base64 and preserves an upstream 50
   assert.equal(f.seen.length,2);
 });
 test('audio chat is inferred only for audio-capable recognition models; an explicit adapter wins',()=>{
-  for(const model of ['gpt-audio','openai/gpt-audio-mini','gpt-4o-audio-preview-2024-12-17','google/gemini-2.5-flash','gemini-3.8-flash-按次']){
+  for(const model of ['gpt-audio','openai/gpt-audio-mini','gpt-4o-audio-preview-2024-12-17','google/gemini-2.5-flash','gemini-3.8-flash-按次','gemini-4-flash','gemini-4-pro-按次','google/gemini-4.0-flash-lite']){
     assert.equal(A.speechProtocol({kind:'stt',model}),'audio-chat');
     assert.equal(A.speechProtocol({kind:'stt',model,protocol:'transcription'}),'transcription');
     assert.notEqual(A.speechProtocol({kind:'chat',model}),'audio-chat');

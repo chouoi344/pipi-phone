@@ -14,7 +14,7 @@ const image='data:image/png;base64,'+imageBytes.toString('base64');
 const faces=[1,2,3].map(v=>'data:image/png;base64,'+Buffer.concat([imageBytes,Buffer.from([v])]).toString('base64'));
 function fixture(){
  let state=sampleState();state.messages=[];state.moments=[];state.settings.timezone='UTC';
- state.settings.ai.assign.image='synthetic-image';state.settings.ai.sources.push({id:'moment-fixture',name:'隔离测试',baseUrl:'https://isolated.invalid',key:'fixture'});state.settings.ai.models.push({id:'synthetic-caption',sourceId:'moment-fixture',model:'synthetic-caption',kind:'chat',capabilities:['text','image']});state.engine.data.selfie={photos:{}};
+ state.settings.ai.assign.image='synthetic-image';state.settings.ai.sources.push({id:'moment-fixture',name:'隔离测试',baseUrl:'https://isolated.invalid',key:'fixture'});state.settings.ai.models.push({id:'synthetic-caption',sourceId:'moment-fixture',model:'synthetic-caption',kind:'chat',capabilities:['text','image']},{id:'synthetic-image',sourceId:'moment-fixture',model:'synthetic-image',kind:'image',capabilities:[]});state.engine.data.selfie={photos:{}};
  const roleId=state.roles[0].id;
  return {roleId,preview:true,getState:()=>state,mutate:fn=>{const next=structuredClone(state),value=fn(next);state=next;return {state,value};},runtime:{onUsage:()=>{}},settings:R.values(state,'actions')};
 }
@@ -35,7 +35,7 @@ test('全局图片、自拍、配图、模型和联系人三态组合的144种�
   assert.equal(Photo.friendMomentsPhotoEnabled(s,r),momentAllowed,label);
   assert.equal(Photo.canAttachMomentsPhoto(s,r),momentAllowed,label);
   const names=R.tools(s,r).map(t=>t.function.name);
-  assert.equal(names.includes('send_photo'),imageAllowed,label);
+  assert.equal(names.includes('send_photo'),imageAllowed&&modelReady,label);
   for(const retired of ['generate_image','send_selfie','send_image'])assert.equal(names.includes(retired),false,label);
   const view=Panel.view(s,r.id);
   assert.equal(view.imageAvailability.friendEnabled,imageAllowed,label);

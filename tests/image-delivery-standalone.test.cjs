@@ -96,12 +96,12 @@ test('a similar new sentence is preserved rather than semantically deduplicated'
   const answer='胆子越来越大了，刚才还在喊绝交，你现在就理直气壮点菜了？';
   const f=await fixture(t,{waitingText:screenshotWaiting,answer,withPat:true,segments:false});assert.deepEqual(f.replies,[answer,screenshotWaiting,'image']);
 });
-test('no image action preserves natural dialogue while dropping an isolated photo label',async t=>{
-  const answer=screenshotAnswer+'\n（图片）';const f=await fixture(t,{photo:false,answer,segments:false});assert.deepEqual(f.replies,[screenshotAnswer]);
+test('no image action preserves natural dialogue while stripping fake inline and isolated photo labels',async t=>{
+  const answer=screenshotAnswer+'\n（图片）';const f=await fixture(t,{photo:false,answer,segments:false});assert.deepEqual(f.replies,[screenshotAnswer.replace('（图片）','')]);
 });
-test('a real follow-up after failed generation preserves repeated waiting words and photo-label discussion',async t=>{
+test('a real follow-up after failed generation preserves repeated waiting words while stripping fake inline photo labels',async t=>{
   const answer='等着。\n（图片）要求提得挺顺口。\n（图片）';
-  const f=await fixture(t,{waitingText:screenshotWaiting,answer:'',failImage:true,segments:false});await f.nextTextTurn(answer);assert.deepEqual(f.replies,[screenshotWaiting,'刚才没拍成，改天我再补给你。','等着。\n（图片）要求提得挺顺口。']);assert.equal(f.state.messages.filter(m=>m.type==='image').length,0);assert.equal(f.requests.filter(r=>r.url.endsWith('/chat/completions')).length,2);
+  const f=await fixture(t,{waitingText:screenshotWaiting,answer:'',failImage:true,segments:false});await f.nextTextTurn(answer);assert.deepEqual(f.replies,[screenshotWaiting,'刚才没拍成，改天我再补给你。','等着。\n要求提得挺顺口。']);assert.equal(f.state.messages.filter(m=>m.type==='image').length,0);assert.equal(f.requests.filter(r=>r.url.endsWith('/chat/completions')).length,2);
 });
 test('waiting text from an earlier turn is not a deduplication source for this new photo',async t=>{
   const f=await fixture(t,{previousWaiting:screenshotWaiting,waitingText:'这次我换个角度。',answer:screenshotWaiting,withPat:true,segments:false});assert.deepEqual(f.replies,[screenshotWaiting,screenshotWaiting,'这次我换个角度。','image']);
@@ -117,9 +117,9 @@ test('label definitions and punctuation-only references are preserved rather tha
   const answer='（图片）是什么意思？\n（图片）两个字别删。\n“（图片）”\n（图片）是一个占位符。';
   const f=await fixture(t,{answer,withPat:true,segments:false});assert.deepEqual(f.replies,[answer,'我拍一下给你看。','image']);
 });
-test('a real next turn without a new photo retains the earlier waiting sentence and photo label',async t=>{
+test('a real next turn without a new photo retains the earlier waiting sentence and strips fake inline photo labels',async t=>{
   const f=await fixture(t,{waitingText:screenshotWaiting,answer:'这张图给你。',segments:false});await f.nextTextTurn(screenshotAnswer);
-  assert.deepEqual(f.replies,['这张图给你。',screenshotWaiting,'image',screenshotAnswer]);assert.equal(f.requests.filter(r=>r.url.endsWith('/images/generations')).length,1);
+  assert.deepEqual(f.replies,['这张图给你。',screenshotWaiting,'image',screenshotAnswer.replace('（图片）','')]);assert.equal(f.requests.filter(r=>r.url.endsWith('/images/generations')).length,1);
 });
 test('single-quoted and code-quoted photo/waiting examples remain intact across sentence boundaries',async t=>{
   const answer="'前一句。（图片）我拍一下给你看。'\n`前一句。（图片）我拍一下给你看。`";

@@ -13,7 +13,7 @@
     try { document.documentElement.dataset.skin = localStorage.getItem('pipi.appearance.skin') === 'waterdrop' ? 'waterdrop' : 'classic'; }
     catch (error) { if (error.name !== 'SecurityError') throw error; }
     document.documentElement.style.backgroundColor = document.documentElement.dataset.skin === 'waterdrop' ? '#eef0f6' : '#ededed';
-    document.querySelector('meta[name="theme-color"]').content = document.documentElement.style.backgroundColor;
+    document.querySelector('meta[name="theme-color"]').content = document.documentElement.dataset.skin === 'waterdrop' ? '#e1e6f4' : '#ededed';
   </script>
   <script src="/local-cache.js?v=1"></script>
   <title>屁屁机</title>

@@ -12,7 +12,10 @@
   probe.className = 'phone-safe-probe';
   probe.setAttribute('aria-hidden', 'true');
   document.body.append(probe);
-  const desktopPointer = window.matchMedia('(hover: hover) and (pointer: fine)');
+  const matchMedia = typeof window.matchMedia === 'function' ? window.matchMedia.bind(window) : null;
+  const desktopPointer = matchMedia ? matchMedia('(hover: hover) and (pointer: fine)') : null;
+  const standaloneMedia = matchMedia ? matchMedia('(display-mode: standalone)') : null;
+  const fullscreenMedia = matchMedia ? matchMedia('(display-mode: fullscreen)') : null;
   let scheduled = false, lastLayout = '', lastTheme = '', keyboardCovered = false;
   function background(element, fallback = '#ededed') {
     for (let node = element; node && node !== shell; node = node.parentElement) {
@@ -27,13 +30,15 @@
   function refresh() {
     scheduled = false;
     const actual = getComputedStyle(probe);
+    const rawTop = parseFloat(actual.paddingTop) || 0;
     const insets = {
-      top: parseFloat(actual.paddingTop) || 0,
+      top: rawTop,
       right: parseFloat(actual.paddingRight) || 0,
       bottom: parseFloat(actual.paddingBottom) || 0,
       left: parseFloat(actual.paddingLeft) || 0,
     };
-    const android = /\bPipiPhoneAndroid\/1(?:\.|\b)/.test(navigator.userAgent);
+    const ua = navigator.userAgent || '';
+    const android = /\bPipiPhoneAndroid\/1(?:\.|\b)/.test(ua);
     if (android) {
       const system = getComputedStyle(document.documentElement);
       for (const side of Object.keys(insets)) {
@@ -41,9 +46,12 @@
         if (Number.isFinite(reported)) insets[side] = reported;
       }
     }
+    const isIosDevice = !android && (navigator.standalone === true || /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1));
+    const isStandalone = navigator.standalone === true || (navigator.standalone !== false && Boolean(standaloneMedia?.matches || fullscreenMedia?.matches));
+    const iosFullbleed = isIosDevice && isStandalone && rawTop > 0;
     // Touch-capable devices keep their real browser insets, including zero.
     // A tablet with a mouse can report a fine pointer, so check touch as well.
-    const desktopPreview = !android && desktopPointer.matches && navigator.maxTouchPoints === 0 && Object.values(insets).every(value => value === 0);
+    const desktopPreview = !android && Boolean(desktopPointer?.matches) && navigator.maxTouchPoints === 0 && Object.values(insets).every(value => value === 0);
     if (desktopPreview) { insets.top = 47; insets.bottom = 34; }
     const active = document.activeElement, viewport = window.visualViewport;
     const editing = active && !active.disabled && !active.readOnly && active.getAttribute('aria-disabled') !== 'true' && (
@@ -58,12 +66,16 @@
     if (keyboardCovered) insets.bottom = 0;
     // Bottom bars already consume the inset. Plain leaf pages need it once.
     const leaf = !view.querySelector(':scope > .bottom-tabs, :scope > .chat-composer, :scope > .message-selection-toolbar, .status-editor-surface, .feature-page');
-    const layout = JSON.stringify([insets, leaf, desktopPreview]);
+    const layout = JSON.stringify([insets, leaf, desktopPreview, iosFullbleed]);
     if (layout !== lastLayout) {
       const update = () => {
         for (const [side, value] of Object.entries(insets)) shell.style.setProperty(`--safe-${side}`, `${value}px`);
         shell.classList.toggle('phone-desktop-preview', desktopPreview);
         view.classList.toggle('phone-frame-leaf', leaf);
+        const root = document.documentElement;
+        if (iosFullbleed) root?.setAttribute?.('data-pipi-ios-fullbleed', 'true');
+        else if (typeof root?.removeAttribute === 'function') root.removeAttribute('data-pipi-ios-fullbleed');
+        else root?.setAttribute?.('data-pipi-ios-fullbleed', 'false');
       };
       if (window.Pipi?.preserveChatLayout) window.Pipi.preserveChatLayout(update); else update();
       lastLayout = layout;
@@ -118,10 +130,12 @@
   window.addEventListener('pipi:android-insets', schedule);
   if (window.ResizeObserver) new ResizeObserver(schedule).observe(probe, { box: 'border-box' });
   window.addEventListener('resize', schedule);
+  window.addEventListener('orientationchange', schedule);
   window.addEventListener('pageshow', schedule);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) schedule(); });
   document.addEventListener('focusin', schedule);
   document.addEventListener('focusout', schedule);
-  desktopPointer.addEventListener('change', schedule);
+  desktopPointer?.addEventListener?.('change', schedule);
   window.visualViewport?.addEventListener('resize', schedule);
   window.visualViewport?.addEventListener('scroll', schedule);
   window.PipiPhoneFrame = Object.freeze({ refresh });

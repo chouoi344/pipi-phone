@@ -186,13 +186,15 @@ test('Server direct-relay routes, dynamic CSP connect-src, and localMode blockin
     body:JSON.stringify({ai:nextAi})
   });
   assert.equal(saveModel.status,200);
-  // Set waiting mode to fast timer so chat triggers immediately in test
-  const saveWaiting=await fetch(base+'/api/engine/modules',{
-    method:'POST',
-    headers,
-    body:JSON.stringify({id:'waiting',values:{enabled:false}})
-  });
-  assert.equal(saveWaiting.status,200);
+  // Set waiting mode to fast timer and disable background schedule generation so only the chat turn calls /chat/completions
+  for(const id of ['waiting','schedule']){
+    const saveMod=await fetch(base+'/api/engine/modules',{
+      method:'POST',
+      headers,
+      body:JSON.stringify({id,values:{enabled:false}})
+    });
+    assert.equal(saveMod.status,200);
+  }
 
   // Dynamic CSP connect-src: unauthenticated gets strictly 'self'; authenticated includes configured chat relay origin
   const unauthStatus=await fetch(base+'/api/status');

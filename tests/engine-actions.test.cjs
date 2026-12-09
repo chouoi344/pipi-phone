@@ -23,15 +23,17 @@ test('引用回复的首段被角色名过滤时，第一条可见气泡保留�
 });
 test('发现页的全局开关统一限制角色工具可见性与执行，重新开启保留能力',async()=>{
   const f=fixture();
-  const toggles={allowPat:'pat_user',allowQuote:'reply_quote',allowRecall:'recall_message',allowStickers:'send_sticker'};
+  const toggles={allowPat:'pat_user',allowQuote:'reply_quote',allowRecall:'recall_message'};
   f.mutate(s=>{s.roles[0].stickers=[{id:'one',name:'微笑',image:'data:image/png;base64,AA=='}];const K=require('../lib/engine/stickers.cjs');K.ensure(s)[K.key(s.roles[0].stickers[0].image)].status='ready';});
   const names=()=>R.tools(f.state(),f.state().roles[0]).map(tool=>tool.function.name);
   for(const name of Object.values(toggles))assert.ok(names().includes(name),name);
-  f.mutate(s=>R.apply(s,'actions',Object.fromEntries(Object.keys(toggles).map(key=>[key,false]))));
+  assert.ok(!names().includes('send_sticker'));
+  f.mutate(s=>R.apply(s,'actions',{...Object.fromEntries(Object.keys(toggles).map(key=>[key,false])),allowStickers:false}));
   for(const name of Object.values(toggles)){
     assert.ok(!names().includes(name),name);
     await assert.rejects(R.executeTool(name,{},f.ctx(f.a)),/当前不可用/);
   }
+  await assert.rejects(A.execute('send_sticker',{mood_or_query:'微笑'},f.ctx(f.a)),/当前不可用/);
   assert.equal(f.state().roles[0].stickers[0].id,'one');
   assert.equal(f.state().messages.length,0);
   f.mutate(s=>R.apply(s,'actions',{allowPat:true}));
@@ -168,13 +170,14 @@ test('朋友圈发布、点赞、评论保存，权限与可见范围约束有�
   await assert.rejects(A.execute('like_moment',{momentId:'mine'},f.ctx(f.b)),/不可见/);const post=await A.execute('post_moment',{text:'自己的朋友圈'},f.ctx(f.a));assert.equal(S.find(f.state().moments,post.momentId).authorId,f.a);
   f.state().roles[0].permissions.onlyChat=true;await assert.rejects(A.execute('post_moment',{text:'不应发布'},f.ctx(f.a)),/不可用/);
 });
-test('表情库按好友隔离，语音工具仅在配置后出现',async()=>{
-  const f=fixture(),s=f.state();s.roles[0].stickers=[{id:'a-sticker',name:'开心',image:'ISOLATED_IMAGE'}];s.roles[1].stickers=[{id:'b-sticker',name:'秘密',image:'OTHER_IMAGE'}];s.stickerSemantics={[require('../lib/engine/stickers.cjs').key('ISOLATED_IMAGE')]:{status:'ready',meaning:'开心',tags:['快乐'],usage:'庆祝'}};
-  const names=A.definitions(s,s.roles[0]).map(t=>t.function.name);assert.ok(names.includes('send_sticker'));assert.ok(!names.includes('send_voice'));
+test('表情库按好友隔离，表情不占工具位，语音工具仅在配置后出现',async()=>{
+  const f=fixture(),s=f.state(),K=require('../lib/engine/stickers.cjs');s.roles[0].stickers=[{id:'a-sticker',name:'开心',image:'ISOLATED_IMAGE'}];s.roles[1].stickers=[{id:'b-sticker',name:'秘密',image:'OTHER_IMAGE'}];s.stickerSemantics={[K.key('ISOLATED_IMAGE')]:{status:'ready',meaning:'开心',tags:['快乐'],usage:'庆祝'}};
+  const names=A.definitions(s,s.roles[0]).map(t=>t.function.name);assert.ok(!names.includes('send_sticker'));assert.ok(!names.includes('send_voice'));
+  assert.deepEqual(K.roleStickerThemes(s,s.roles[0]),['快乐']);
   s.settings.ai.assign.tts='missing-tts';assert.ok(!A.definitions(s,s.roles[0]).some(t=>t.function.name==='send_voice'));
   addVoiceModel(s);
   assert.ok(A.definitions(s,s.roles[0]).some(t=>t.function.name==='send_voice'));
-  assert.equal((await R.executeTool('send_sticker',{mood_or_query:'秘密'},f.ctx(f.a))).sent,false);const result=await R.executeTool('send_sticker',{mood_or_query:'庆祝'},f.ctx(f.a));assert.equal(S.find(f.state().messages,result.messageId).content,'ISOLATED_IMAGE');
+  assert.equal((await A.execute('send_sticker',{mood_or_query:'秘密'},f.ctx(f.a))).sent,false);const result=await A.execute('send_sticker',{mood_or_query:'庆祝'},f.ctx(f.a));assert.equal(S.find(f.state().messages,result.messageId).content,'ISOLATED_IMAGE');
 });
 test('未来事项只列出和修改自己的提醒，已取消动作不落盘',async()=>{
   const f=fixture(),job=await A.execute('future_task',{action:'create',note:'将来喝水',userRequested:true,schedule:{type:'once',at:Date.now()+60000}},f.ctx(f.a));
@@ -259,7 +262,7 @@ test('表情一步按语义发送，跳过未标注、其他好友和最近用�
   for(const [i,sticker] of r.stickers.entries())s.stickerSemantics[K.key(sticker.image)]={status:i===7?'pending':'ready',meaning:'开心庆祝',tags:['喜悦'],usage:'收到好消息',description:'猫举手',visibleText:'好耶'};
   s.roles[1].stickers=[{id:'secret',image:'SECRET'}];s.stickerSemantics[K.key('SECRET')]={status:'ready',meaning:'开心',tags:[],usage:''};
   s.messages.push({roleId:r.id,sender:'assistant',meta:{stickerId:'s0'},createdAt:123});
-  const send=mood_or_query=>R.executeTool('send_sticker',{mood_or_query},f.ctx(r.id));
+  const send=mood_or_query=>A.execute('send_sticker',{mood_or_query},f.ctx(r.id));
   assert.equal((await send('生气愤怒')).sent,false);
   assert.equal(f.state().messages.length,1);
   const ids=[];
@@ -270,18 +273,20 @@ test('表情一步按语义发送，跳过未标注、其他好友和最近用�
   assert.equal(new Set(ids).size,7);assert.ok(ids.every(id=>/^s[0-6]$/.test(id)));assert.equal(ids.at(-1),'s0');
   f.state().stickerSemantics={};assert.equal(f.state().messages.at(-1).meta.stickerSemantic.meaning,'开心庆祝');
 });
-test('公开表情工具只有一个，关闭后旧入口和已经拿到的工具都不能调用',async()=>{
+test('表情改为单轮行内标签，公开工具不含 send_sticker/search_stickers，关闭开关后直接拒绝',async()=>{
   const f=fixture(),s=f.state(),r=s.roles[0];r.stickers=[{id:'s',image:'IMG'}];
   const K=require('../lib/engine/stickers.cjs');K.ensure(s);
   assert.ok(!R.tools(s,r,{}).some(t=>t.function.name==='send_sticker'));
   K.get(s,'IMG').status='ready';
-  const definitions=R.tools(s,r,{}),sticker=definitions.find(t=>t.function.name==='send_sticker').function;
-  assert.match(sticker.description,/不要图片/);assert.match(sticker.description,/最近重复/);
-  assert.deepEqual(sticker.parameters.required,['mood_or_query']);
+  K.get(s,'IMG').meaning='开心';
+  const definitions=R.tools(s,r,{});
+  assert.ok(!definitions.some(t=>t.function.name==='send_sticker'));
   assert.ok(!definitions.some(t=>t.function.name==='search_stickers'));
+  assert.deepEqual(K.roleStickerThemes(s,r),['开心']);
   await assert.rejects(R.executeTool('search_stickers',{query:'开心'},f.ctx(r.id)),/不可用/);
-  R.apply(s,'actions',{allowStickers:false});
   await assert.rejects(R.executeTool('send_sticker',{mood_or_query:'开心'},f.ctx(r.id)),/不可用/);
+  R.apply(s,'actions',{allowStickers:false});
+  await assert.rejects(A.execute('send_sticker',{mood_or_query:'开心'},f.ctx(r.id)),/不可用/);
 });
 
 test('普通画图不带自拍素材，编辑只用可信本轮素材且保留用户原话',async()=>{

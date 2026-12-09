@@ -53,7 +53,7 @@ test('registry: isolated module faults degrade gracefully and toggle disables ho
   }finally{R.modules.pop();}
 });
 
-test('the dedicated System One decision model holds incomplete sentences, merges bursts and supports stopActivity unlock',async t=>{
+test('pure idle timer + typing awareness merges bursts without invoking System One judge model',async t=>{
   const oldAllow=process.env.ALLOW_PRIVATE_PROVIDERS;process.env.ALLOW_PRIVATE_PROVIDERS='1';
   const requests=[];
   let stallDecision=false;
@@ -95,11 +95,12 @@ test('the dedicated System One decision model holds incomplete sentences, merges
   assert.equal(requests.at(-1).headers['typesafe-danger-zone-images'],'true');
   assert.equal(Object.keys(requests.at(-1).body.assets).length,1);
   assert.equal((await SystemOne.evaluateCompleteness(orState,{modelId:'jev-m',text:'明天去吃火锅'})).complete,true);assert.equal(requests.at(-1).url,'/v1/systemone');assert.equal(requests.at(-1).headers.authorization,'Bearer OR_KEY');
+  const judgeCallsBefore=requests.filter(r=>r.url==='/v1/systemone').length;
   for(const role of state.roles){Schedule.saveSettings(state,role.id,{autoGenerate:false,chatChangeEnabled:false,weatherEnabled:false});role.momentsAutoEnabled=false;}
   R.apply(state,'memory',{autoExtract:false});
   const chatReplies=()=>requests.filter(r=>r.body.model==='mock-chat'&&r.url.endsWith('/chat/completions'));
 
-  R.apply(state,'waiting',{enabled:true,mode:'cloud',sendThreshold:0.8,idleSeconds:0.03,draftHoldSeconds:0.25,incompleteWaitSeconds:2,maxWaitSeconds:4});
+  R.apply(state,'waiting',{enabled:true,idleSeconds:0.06,draftHoldSeconds:0.4,maxWaitSeconds:2});
   R.apply(state,'segments',{intervalMode:'random',minSeconds:0,maxSeconds:0});
   const roleId=state.roles[0].id;
   const mutate=fn=>{const v=fn(state);return {state:structuredClone(state),value:v};};
@@ -107,40 +108,31 @@ test('the dedicated System One decision model holds incomplete sentences, merges
   try{
     const m1=mutate(s=>S.message(s,S.role(s,roleId),'user','如果明天不下雨','text',{status:'pending'})).value;
     runtime.enqueue(roleId,m1.id);
-    await until(()=>requests.some(r=>r.url==='/v1/systemone'&&r.body.model==='jev-1.14'&&r.body.state.message==='如果明天不下雨'));
-    await sleep(60);
-    assert.equal(chatReplies().length,0);
     runtime.userTyping(roleId);
+    await sleep(90);
+    assert.equal(chatReplies().length,0);
     const m2=mutate(s=>S.message(s,S.role(s,roleId),'user','我们去爬山吧','text',{status:'pending'})).value;
     runtime.enqueue(roleId,m2.id);
     runtime.userTyping(roleId);
     runtime.userStoppedTyping(roleId);
     await until(()=>!runtime.isBusy(roleId));
     assert.equal(chatReplies().length,1);
+    assert.equal(requests.filter(r=>r.url==='/v1/systemone').length,judgeCallsBefore,'chat runtime must never call System One judge');
     const promptStr=JSON.stringify(requests.at(-1).body.messages);
     assert.ok(promptStr.includes('如果明天不下雨'));
     assert.ok(promptStr.includes('我们去爬山吧'));
 
-    stallDecision=true;
-    state.settings.ai.models.find(m=>m.id==='jev-m').timeoutSeconds=1;
-    state.settings.modules.waiting.decisionTimeoutSeconds=30;
-    const m3=mutate(s=>S.message(s,S.role(s,roleId),'user','刚才的问题我说完了','text',{status:'pending'})).value;
-    runtime.enqueue(roleId,m3.id);
+    R.apply(state,'waiting',{idleSeconds:0.05,draftHoldSeconds:2,maxWaitSeconds:1});
+    const m3=mutate(s=>S.message(s,S.role(s,roleId),'user','到等待上限时直接回复','text',{status:'pending'})).value;
+    const cappedAt=Date.now();runtime.enqueue(roleId,m3.id);
+    runtime.userTyping(roleId);
     await until(()=>!runtime.isBusy(roleId));
-    assert.match(state.engine.data.waiting.lastError.message,/超时/);
+    assert.ok(Date.now()-cappedAt>=900&&Date.now()-cappedAt<2500);
     assert.equal(chatReplies().length,2);
+    assert.equal(S.find(state.messages,m3.id).status,'sent');
+    assert.equal(requests.filter(r=>r.url==='/v1/systemone').length,judgeCallsBefore);
 
-    // The round cap cancels a slow judge before that model's own timeout.
-    delete state.engine.data.waiting.lastError;
-    state.settings.ai.models.find(m=>m.id==='jev-m').timeoutSeconds=5;
-    R.apply(state,'waiting',{maxWaitSeconds:1,incompleteWaitSeconds:1});
-    const m4=mutate(s=>S.message(s,S.role(s,roleId),'user','到等待上限时直接回复','text',{status:'pending'})).value;
-    const cappedAt=Date.now();runtime.enqueue(roleId,m4.id);
-    await until(()=>!runtime.isBusy(roleId));
-    assert.ok(Date.now()-cappedAt>=950&&Date.now()-cappedAt<2500);
-    assert.equal(state.engine.data.waiting.lastError,undefined);
-    assert.equal(chatReplies().length,3);
-    assert.equal(S.find(state.messages,m4.id).status,'sent');
+    stallDecision=true;
     state.settings.ai.models.find(m=>m.id==='jev-m').timeoutSeconds=1;
     await assert.rejects(SystemOne.testConnection(state,{modelId:'jev-m'}),{code:'PROVIDER_TIMEOUT'});
   }finally{await runtime.close();}
@@ -158,7 +150,7 @@ test('chat delivery order follows generated steps: redpacket and pat, then both 
   const api={resolve:()=>({id:'iso',capabilities:['text','tool_use'],maxContextTokens:128000}),call:async()=>{
     calls++;
     if(calls===1)return {message:{role:'assistant',content:null,tool_calls:[
-      {id:'rp',type:'function',function:{name:'wallet_action',arguments:JSON.stringify({operation:'send_redpacket',amountYuan:1,note:'恭喜'})}},
+      {id:'rp',type:'function',function:{name:'send_redpacket',arguments:JSON.stringify({amountYuan:1,note:'恭喜'})}},
       {id:'pt',type:'function',function:{name:'pat_user',arguments:'{}'}}
     ]},model:{capabilities:['text','tool_use']},modelId:'iso'};
     return {message:{content:'先说第一句。\n再说第二句！'},model:{capabilities:['text','tool_use']},modelId:'iso'};

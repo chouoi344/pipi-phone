@@ -31,7 +31,7 @@ test('中断恢复后未知动作不自动重发',async t=>{
 });
 test('朋友圈工具执行后模型失败，同用户消息重试不会再发动态',async t=>{
   const f=fixture();t.after(()=>f.runtime.close());let calls=0;
-  f.api.call=async()=>{calls++;if(calls===2)throw new Error('isolated model failure');return {message:calls===1||calls===3?tool('call-'+calls,'life_action',{operation:'post_moment',text:'只发布一次'}):{content:'已经发好了'},model:f.config,modelId:'mock'};};
+  f.api.call=async()=>{calls++;if(calls===2)throw new Error('isolated model failure');return {message:calls===1||calls===3?tool('call-'+calls,'post_moment',{text:'只发布一次'}):{content:'已经发好了'},model:f.config,modelId:'mock'};};
   const m=f.send('发动态');await until(()=>!f.runtime.isBusy(f.roleId));assert.equal(f.getState().moments.length,1);
   f.mutate(s=>{S.find(s.messages,m.id).status='pending';});f.runtime.enqueue(f.roleId,m.id);await until(()=>!f.runtime.isBusy(f.roleId));
   assert.equal(f.getState().moments.length,1);assert.equal(S.find(f.getState().messages,m.id).status,'sent');assert.equal(E.data(f.getState()).actions.length,1);

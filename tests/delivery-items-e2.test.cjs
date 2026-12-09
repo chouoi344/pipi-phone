@@ -26,9 +26,13 @@ function fixture(t,{mode='on',readers={}}={}){
 const shown=f=>f.state().messages.filter(message=>message.sender==='assistant'||message.meta?.kind==='pat');
 function sticker(f){f.mutate(s=>{S.role(s,f.roleId).stickers=[{id:'smile',name:'笑',image}];s.stickerSemantics={[require('../lib/engine/stickers.cjs').key(image)]:{status:'ready',meaning:'微笑',tags:['笑'],description:'微笑',usage:'开心',visibleText:''}};});}
 
-test('step text, pat, next-step text, sticker and final text are delivered in generated order with a stable schema',async t=>{
+test('step text, pat, next-step text, inline sticker and final text are delivered in generated order with a stable schema',async t=>{
   const f=fixture(t);sticker(f);
-  f.responses([{content:'第一句。',tool_calls:[tool('pat_user')]},{content:'第二句。',tool_calls:[tool('send_sticker',{mood_or_query:'笑'})]},{content:'最后一句。'}]);
+  f.responses([
+    {content:'第一句。',tool_calls:[tool('pat_user'),tool('select_message_targets',{action:'reply_quote'})]},
+    {content:'第二句。[[表情:笑]]',tool_calls:[tool('select_message_targets',{action:'reply_quote'},'sel2')]},
+    {content:'最后一句。'}
+  ]);
   f.send('按顺序聊聊');await until(()=>!f.runtime.isBusy(f.roleId));
   assert.deepEqual(shown(f).map(message=>message.meta?.kind==='pat'?'pat':message.meta?.stickerId?'sticker':message.content),['第一句。','pat','第二句。','sticker','最后一句。']);
   assert.equal(new Set(f.requests.map(request=>JSON.stringify(request.tools))).size,1);
@@ -93,10 +97,10 @@ test('candidate/unsent receipts are private to the current turn and are removed 
 });
 
 test('one-step limit permits candidate correction, keeps actual body.tools byte-stable, then sets standard tool_choice none',async t=>{
-  const f=fixture(t),s=f.state();R.apply(s,'actions',{maxSteps:1});const user=S.message(s,S.role(s,f.roleId),'user','引用短句');
-  const bodies=[];t.mock.method(Providers,'request',async(_config,_route,{body})=>{bodies.push(structuredClone(body));return {choices:[{message:bodies.length<3?{content:null,tool_calls:[tool('reply_quote',bodies.length===1?{targetSnippet:'短句',text:'引用'}:{messageId:user.id,text:'引用'},'q'+bodies.length)]}:{content:'好了。'}}]};});
-  let definitions=0,attempts=0;const tools=R.tools(s,S.role(s,f.roleId),f.config).filter(item=>item.function.name==='reply_quote');
-  const text=await P.run({getState:f.getState,mutate:f.mutate,roleId:f.roleId,targetId:user.id,modelApi:Models,tools:()=>{definitions++;return tools;},executeTool:async()=>++attempts===1?{candidates:[{messageId:user.id,preview:'短句'}]}:{messageId:'actual-quoted-message'}});
+  const f=fixture(t),s=f.state();R.apply(s,'actions',{maxSteps:1});const user=S.message(s,S.role(s,f.roleId),'user','撤回短句');
+  const bodies=[];t.mock.method(Providers,'request',async(_config,_route,{body})=>{bodies.push(structuredClone(body));return {choices:[{message:bodies.length<3?{content:null,tool_calls:[tool('recall_message',bodies.length===1?{targetSnippet:'短句'}:{messageId:user.id},'q'+bodies.length)]}:{content:'好了。'}}]};});
+  let definitions=0,attempts=0;const tools=R.tools(s,S.role(s,f.roleId),f.config).filter(item=>item.function.name==='recall_message');
+  const text=await P.run({getState:f.getState,mutate:f.mutate,roleId:f.roleId,targetId:user.id,modelApi:Models,tools:()=>{definitions++;return tools;},executeTool:async()=>++attempts===1?{candidates:[{messageId:user.id,preview:'短句'}]}:{recalled:true,messageId:user.id}});
   assert.equal(text,'好了。');assert.equal(attempts,2);assert.equal(definitions,1);assert.equal(bodies.length,3);assert.equal(new Set(bodies.map(body=>JSON.stringify(body.tools))).size,1);assert.deepEqual(bodies.map(body=>body.tool_choice),[undefined,undefined,'none']);
 });
 

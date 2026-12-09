@@ -363,7 +363,7 @@ html[data-skin="waterdrop"] .phone-shell.phone-desktop-preview{max-width:376px;h
 
 html[data-skin="waterdrop"]{--wd-glass-card:var(--bg-surface-panel);--wd-glass-strong:rgba(255,255,255,.92);--wd-glass-pill:var(--bg-surface-panel);--wd-rim:1px solid var(--border-card);--wd-pill-shadow:var(--shadow-float);--wd-secondary:var(--ink-secondary);--wd-link:var(--ink-link);--wd-link-soft:var(--accent-soft);--wd-cta-bg:var(--accent);--wd-cta-shadow:var(--shadow-card);--wd-danger:var(--danger);--wd-danger-soft:var(--danger-soft)}
 
-/* iOS 主屏幕桌面版：水滴底层同步铺同款渐变，杜绝启动或回弹时露出纯色横带（容器 100vh 已在 global-ui.css 为两套皮肤共用设置） */
+/* iOS 主屏幕桌面版：水滴底层同步铺同款渐变，杜绝启动或回弹时露出纯色横带（全屏高度适配在 global-ui.css 按是否真全屏透底自动区分） */
 @media (display-mode: standalone), (display-mode: fullscreen){
 html[data-skin="waterdrop"]:not([data-pipi-android="true"]),
 html[data-skin="waterdrop"]:not([data-pipi-android="true"]) body{background:var(--wd-canvas)}

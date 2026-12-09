@@ -681,13 +681,13 @@ html[data-skin="waterdrop"] body .first-notice .notice-reading:focus-visible {ou
 html, body {overflow:hidden;overscroll-behavior:none;}
 .phone-shell {overscroll-behavior:none;}
 
-/* 两套皮肤共用：iOS 主屏幕桌面版无软键盘时铺满完整物理屏高，消除底部 34px 断层横带；安卓端及键盘弹起时始终使用 100% 跟随真实视口收缩 */
+/* 两套皮肤共用：仅在真正全屏透底（顶部安全区 > 0）的 iOS 主屏幕桌面版且无软键盘时铺满 100vh，消除 WebKit 底部 34px 断层横带；
+   顶部为系统纯色状态栏（safe-top = 0）的 iOS 机型、安卓浏览器 PWA、安卓 App 及软键盘弹起时，均跟随真实可视高度，防止底栏被挤出屏幕 */
 @media (display-mode: standalone), (display-mode: fullscreen) {
-  html:not([data-pipi-android="true"]):not([data-pipi-soft-keyboard="true"]),
-  html:not([data-pipi-android="true"]):not([data-pipi-soft-keyboard="true"]) body {height:100vh;}
-}
-@media (max-width:480px) and (display-mode: standalone), (max-width:480px) and (display-mode: fullscreen) {
-  html:not([data-pipi-android="true"]):not([data-pipi-soft-keyboard="true"]) .phone-shell {height:100vh;}
+  html[data-pipi-ios-fullbleed="true"]:not([data-pipi-android="true"]):not([data-pipi-soft-keyboard="true"]),
+  html[data-pipi-ios-fullbleed="true"]:not([data-pipi-android="true"]):not([data-pipi-soft-keyboard="true"]) body,
+  html[data-pipi-ios-fullbleed="true"]:not([data-pipi-android="true"]):not([data-pipi-soft-keyboard="true"]) .phone-shell:not(.phone-desktop-preview) {height:100vh;}
+  html:not([data-pipi-android="true"]):not([data-pipi-ios-fullbleed="true"]) .phone-shell:not(.phone-desktop-preview) {height:var(--app-height,100%);}
 }
 
 /* 两套皮肤共用：电脑网页端去掉假 iPhone 47/34 安全区大空白，让顶栏和底栏自然贴合网页窗口 */

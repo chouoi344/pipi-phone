@@ -19,7 +19,7 @@
 .model-ui .main-categories,
 .model-ui .aux-categories{display:grid}
 .model-ui .main-categories{grid-template-columns:repeat(4, minmax(0, 1fr))}
-.model-ui .aux-categories{grid-template-columns:repeat(3, minmax(0, 1fr));border-top:var(--model-divider)}
+.model-ui .aux-categories{grid-template-columns:repeat(2, minmax(0, 1fr));border-top:var(--model-divider)}
 .model-ui .category-tab{min-width:0;min-height:44px;padding:7px 4px;border-bottom:2px solid transparent;color:#626262;font-size:13px;overflow-wrap:anywhere}
 .model-ui .category-tab.active{border-bottom-color:#07a653;color:#078a48;font-weight:500}
 .model-ui .category-note{margin:0;padding:6px var(--model-inset) 10px;color:#757575;font-size:13px;line-height:1.5}

@@ -151,7 +151,7 @@ def main():
     rollback_from = int(raw_rollback) if raw_rollback else None
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
-        public, writer = folder / "public.json", folder / "writer.json"
+        public, writer = folder / "public.json", folder / "config.json"
         public.write_text('{"auths":{}}')
 
         def read(name):
@@ -178,7 +178,7 @@ def main():
             check_signature(folder / name, record)
             layout = folder / "image"
             image_layout(layout, folder / name, record)
-            acr["copy"]("oci:" + str(layout) + ":apk", "docker://" + MIRROR + ":" + fixed, writer)
+            acr["upload_staged"](layout, "apk", MIRROR + ":" + fixed, folder)
         raw = acr["inspect"](MIRROR + ":" + fixed, public)
         manifest = json.loads(raw)
         if manifest_record(manifest) != record:

@@ -10,31 +10,32 @@ function fixture(){
   const ctx={roleId:role.id,getState:()=>state,mutate:fn=>({state,value:fn(state)}),settings:R.values(state,'actions'),scheduler:require('../lib/engine/scheduler.cjs')};
   return {state,role,ctx,send:(sender,text,type,extra)=>S.message(state,role,sender,text,type,extra)};
 }
-test('固定十个公开工具按字典顺序排列，聊天、余额与相册内容不能改变工具清单',async()=>{
+test('固定十八个独立公开工具按字典顺序排列，聊天、余额与相册内容不能改变工具清单',async()=>{
   const {state,role,ctx,send}=fixture();
-  role.voiceMode='only_tool';role.stickers=[{id:'sticker',name:'合成表情',image:'synthetic'}];
-  const K=require('../lib/engine/stickers.cjs');K.ensure(state)[K.key('synthetic')].status='ready';
+  role.voiceMode='only_tool';
   const ai=state.settings.ai;
   ai.sources.push({id:'speaker',baseUrl:'https://isolated.example/v1',key:'fixture'});
-  ai.models.push({id:'speech',sourceId:'speaker',kind:'tts',model:'speech'});
+  ai.models.push({id:'speech',sourceId:'speaker',kind:'tts',model:'speech'},{id:'image',sourceId:'speaker',kind:'image',model:'image'});
   ai.assign.tts='speech';ai.assign.image='image';
   const schema=()=>R.tools(state,role);
   assert.deepEqual(schema().map(t=>t.function.name),R.toolOrder.toSorted());
-  assert.equal(schema().length,10);
+  assert.equal(schema().length,18);
+  const postDesc=schema().find(t=>t.function.name==='post_moment').function.parameters.properties.text.description;
+  const commentDesc=schema().find(t=>t.function.name==='comment_moment').function.parameters.properties.text.description;
+  assert.notEqual(postDesc,commentDesc);
   const before=JSON.stringify(schema());
   ctx.targetId=send('user','今天一起去海边吧').id;state.wallet.balanceCents++;state.engine.data.actions.roleMedia=[{id:'test-media',roleId:role.id}];
   assert.equal(JSON.stringify(schema()),before);
-  const tx=await R.executeTool('wallet_action',{operation:'send_transfer',amountYuan:1.23,note:'车票'},ctx);
+  const tx=await R.executeTool('send_transfer',{amountYuan:1.23,note:'车票'},ctx);
   assert.equal(tx.amountYuan,1.23);
-  const post=await R.executeTool('life_action',{operation:'post_moment',text:'到了海边'},ctx);
+  const post=await R.executeTool('post_moment',{text:'到了海边'},ctx);
   assert.equal(state.moments.find(m=>m.id===post.momentId).content,'到了海边');
-  await R.executeTool('memory_action',{operation:'memorize_memory',content:'用户喜欢海边散步'},ctx);
-  const recalls=await R.executeTool('memory_action',{operation:'recall_memory',query:'海边'},ctx);
+  await R.executeTool('memorize_memory',{content:'用户喜欢海边散步'},ctx);
+  const recalls=await R.executeTool('recall_memory',{query:'海边'},ctx);
   assert.match(JSON.stringify(recalls),/海边/);
   R.apply(state,'actions',{allowPayments:false});
-  await assert.rejects(R.executeTool('wallet_action',{operation:'send_transfer',amountYuan:1,note:''},ctx),/不可用/);
-  for(const name of ['send_transfer','send_image','send_selfie','generate_image','search_stickers','constructor','toString'])await assert.rejects(R.executeTool(name,{},ctx),/不可用/);
-  await assert.rejects(R.executeTool('life_action',{operation:'send_transfer'},ctx),/不可用/);
+  for(const name of ['send_transfer','send_redpacket','handle_payment'])await assert.rejects(R.executeTool(name,{amountYuan:1,note:''},ctx),/不可用/);
+  for(const name of ['life_action','wallet_action','memory_action','send_sticker','send_image','send_selfie','generate_image','search_stickers','constructor','toString'])await assert.rejects(R.executeTool(name,{},ctx),/不可用/);
 });
 test('引用先取精确原句；局部字符够六成才匹配，短句歧义和未命中各给至多五项',async()=>{
   const {ctx,state,send}=fixture(),quote=args=>R.executeTool('reply_quote',{text:'收到',...args},ctx);
@@ -55,13 +56,13 @@ test('兼容工具声明，按实际操作过滤空字段，保留必填校验�
   const {ctx,state,role}=fixture(),tools=R.tools(state,role);
   assert.equal(tools.find(t=>t.function.name==='pat_user').function.parameters,undefined);
   await R.executeTool('pat_user',{},ctx);
-  const plan=tools.find(t=>t.function.name==='life_action').function.parameters.properties.schedule;
+  const plan=tools.find(t=>t.function.name==='future_task').function.parameters.properties.schedule;
   assert.deepEqual(Object.keys(plan.properties).sort(),['at','intervalMs','time','type','weekdays']);
-  const args={operation:'query_life_schedule',date:null,time:undefined,text:'',schedule:null};
-  assert.deepEqual(R.resolveTool('life_action',args,state,role).args,{});
-  await R.executeTool('life_action',args,ctx);
-  const wallet={operation:'send_transfer',amountYuan:null,note:'说明'};
-  await assert.rejects(R.executeTool('wallet_action',wallet,ctx));
+  const args={date:null,time:undefined};
+  assert.deepEqual(R.resolveTool('query_life_schedule',args,state,role).args,{});
+  await R.executeTool('query_life_schedule',args,ctx);
+  const wallet={amountYuan:null,note:'说明'};
+  await assert.rejects(R.executeTool('send_transfer',wallet,ctx));
   const {clampImportance}=require('../lib/engine/memory-store.cjs');
   for(const value of [null,undefined,''])assert.equal(clampImportance(value,0.8),0.8);
   assert.equal(clampImportance(0,0.8),0.05);

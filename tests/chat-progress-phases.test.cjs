@@ -7,7 +7,7 @@ async function until(check){const end=Date.now()+2500;while(Date.now()<end){cons
 function fixture(t){
   let state=S.initial();R.ensure(state);S.apply(state,'role.save',{name:'进度验证角色'});
   for(const module of R.list())if(module.settings.some(setting=>setting.key==='enabled'))R.apply(state,module.id,{enabled:false});
-  R.apply(state,'waiting',{enabled:false,mode:'timer',idleSeconds:0,maxWaitSeconds:1});R.apply(state,'segments',{enabled:false,minSeconds:0,maxSeconds:0});
+  R.apply(state,'waiting',{enabled:false,idleSeconds:0,maxWaitSeconds:1});R.apply(state,'segments',{enabled:false,minSeconds:0,maxSeconds:0});
   state.settings.ai.sources=[{id:'fixture',name:'不发网络的固定协议',baseUrl:'http://127.0.0.1:1',key:'synthetic',builtin:false}];
   state.settings.ai.models=[{id:'fixture',sourceId:'fixture',model:'fixture',kind:'chat',capabilities:['text','tool_use'],maxContextTokens:128000}];state.settings.ai.assign.chat='fixture';
   const roleId=state.roles[0].id,events=[],requests=[],config={id:'fixture',capabilities:['text','tool_use'],maxContextTokens:128000};
@@ -19,7 +19,7 @@ function fixture(t){
 }
 test('真实Runtime/Pipeline/转账路径发布等待、模型、工具、投递阶段，正文及余额照常',async t=>{
   const f=fixture(t);let round=0;
-  f.api.call=async()=>({model:f.config,modelId:'fixture',message:++round===1?{content:null,tool_calls:[call('real-transfer','wallet_action',{operation:'send_transfer',amountYuan:1,note:'固定工具协议'})]}:{content:'原来的完整回复。'}});
+  f.api.call=async()=>({model:f.config,modelId:'fixture',message:++round===1?{content:null,tool_calls:[call('real-transfer','send_transfer',{amountYuan:1,note:'固定工具协议'})]}:{content:'原来的完整回复。'}});
   f.send('验证转账进度');await until(()=>!f.runtime.isBusy(f.roleId));
   const phases=f.events.filter(row=>row.event==='typing').map(row=>row.phase);t.diagnostic(JSON.stringify({phases,events:f.events.filter(row=>row.event==='typing')}));
   for(const phase of ['queued','preparing','model','tool','delivering'])assert.ok(phases.includes(phase),'缺少实际阶段：'+phase);
@@ -37,7 +37,7 @@ test('真实语音工具等待合成时报告media；无假typing，结束清进
   }finally{release?.('data:audio/wav;base64,UklGRg==');}
 });
 test('跨轮工具回执缓存复用不再报告一次实际执行',async t=>{
-  const f=fixture(t);let round=0;f.api.call=async()=>({model:f.config,modelId:'fixture',message:++round<=2?{content:null,tool_calls:[call('repeat-'+round,'wallet_action',{operation:'send_transfer',amountYuan:1,note:'同一动作重放'})]}:{content:'结束。'}});
+  const f=fixture(t);let round=0;f.api.call=async()=>({model:f.config,modelId:'fixture',message:++round<=2?{content:null,tool_calls:[call('repeat-'+round,'send_transfer',{amountYuan:1,note:'同一动作重放'})]}:{content:'结束。'}});
   f.send('验证缓存回执');await until(()=>!f.runtime.isBusy(f.roleId));assert.equal(f.getState().wallet.transactions.length,1);assert.equal(f.events.filter(row=>row.phase==='tool').length,1);
 });
 test('真实图片工具：文字结束后保留后台照片进度，照片和等待气泡各到一次',async t=>{

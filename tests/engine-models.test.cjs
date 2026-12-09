@@ -347,7 +347,10 @@ test('length hints count Chinese, emoji graphemes, images and voice',()=>{
   assert.equal(M.estimate('中文'),1.2);assert.equal(M.estimate('👨‍👩‍👧‍👦👍🏽🇨🇳'),6);assert.equal(M.estimate([{type:'image_url',image_url:{url:'x'}},{type:'input_audio',input_audio:{}}]),1265);assert.equal(M.lookup('unknown').maxContextTokens,0);assert.equal(M.lookup('constructor').maxContextTokens,0);assert.equal(M.capacity({model:'unknown',maxContextTokens:0}),128000);
 });
 
-test('automatic capacity applies to existing zero values and preserves manual values and saved configuration',async()=>{
+test('automatic capacity applies to existing zero values and preserves manual values and saved configuration',async t=>{
+  const Catalog=require('../lib/engine/model-catalog.cjs');
+  Catalog.resetCache();t.after(()=>Catalog.resetCache());
+  await Catalog.warmPublicCatalog();
   const s=configured('https://isolated.example/v1',[model('main','custom',{model:'auto-capacity-main'}),model('backup','custom',{model:'auto-capacity-backup',maxContextTokens:9000})]);M.migrate(s);const before=JSON.stringify(s);
   const auto=await M.resolveChat(s),manual=await M.resolveChat(s,'chat',{modelId:'backup'});
   assert.equal(auto.maxContextTokens,1500);assert.deepEqual(auto.capacity,{value:1500,source:'metadata',recognized:true});
@@ -357,6 +360,9 @@ test('automatic capacity applies to existing zero values and preserves manual va
 });
 
 test('automatic capacity reaches the first request and each fallback budget before sending',async t=>{
+  const Catalog=require('../lib/engine/model-catalog.cjs');
+  Catalog.resetCache();t.after(()=>Catalog.resetCache());
+  await Catalog.warmPublicCatalog();
   const m=await server(t,(_,res)=>{res.statusCode=503;res.end('{}');}),s=configured(m.url,[model('main','custom',{model:'auto-capacity-main'}),model('backup','custom',{model:'auto-capacity-backup'})]),capacities=[];
   await assert.rejects(M.call(s,{messages:[{role:'user',content:'字'.repeat(1500)}],prepareMessages:(config,messages)=>{
     capacities.push(config.maxContextTokens);if(M.estimate(messages)>config.maxContextTokens)throw Object.assign(new Error('capacity exceeded'),{code:'CONTEXT_LIMIT'});return messages;
@@ -416,7 +422,7 @@ test('station setup saves chat credentials alone and fills only keyed non-chat g
   assert.deepEqual(chat.assign,before.assign);
 
   const all=M.configureStation(s,{'pipi-voice':'ISOLATED_STATION_VOICE','pipi-image':'ISOLATED_STATION_IMAGE','pipi-auxiliary':'ISOLATED_STATION_AUX'});
-  const configuredPurposes={stt:['pipi-auxiliary','mimo-v2.5-asr',20],voiceUnderstanding:['pipi-auxiliary','qwen3.8-omni-flash',45],tts:['pipi-voice','breeze-tts-2',45],image:['pipi-image','gpt-image-2.5-sunburst',null],decision:['pipi-auxiliary','jev-latest',5],embedding:['pipi-auxiliary','Qwen/Qwen3-VL-Embedding-8B',20],rerank:['pipi-auxiliary','Qwen/Qwen3-VL-Reranker-8B',20]};
+  const configuredPurposes={stt:['pipi-auxiliary','mimo-v2.5-asr',20],voiceUnderstanding:['pipi-auxiliary','qwen3.8-omni-flash',45],tts:['pipi-voice','breeze-tts-2',45],image:['pipi-image','gpt-image-2.5-sunburst',null],embedding:['pipi-auxiliary','Qwen/Qwen3-VL-Embedding-8B',20],rerank:['pipi-auxiliary','Qwen/Qwen3-VL-Reranker-8B',20]};
   for(const [purpose,expected] of Object.entries(configuredPurposes)){
     const actual=all.models.find(model=>model.id===all.assign[purpose]);
     assert.deepEqual([actual.sourceId,actual.model,actual.timeoutSeconds],expected);
@@ -479,13 +485,13 @@ test('BreezeBlue list uses native header and model_id; unsupported native protoc
 
 test('builtin model defaults cover all four station groups and respect deployer overrides',()=>{
   const {builtinModels,builtinSources,BASE_URL}=require('../lib/engine/builtin-source.cjs');
-  const kinds=['chat','stt','tts','image','decision','embedding','rerank','voiceUnderstanding'];
+  const kinds=['chat','stt','tts','image','embedding','rerank','voiceUnderstanding'];
   const variable=kind=>kind==='voiceUnderstanding'?'PIPI_VOICE_UNDERSTANDING_MODEL':'PIPI_'+kind.toUpperCase()+'_MODEL';
   const saved=Object.fromEntries(kinds.map(kind=>[kind,process.env[variable(kind)]]));
   try{
     for(const kind of kinds)delete process.env[variable(kind)];
     const sources=builtinSources().map(source=>({...source,baseUrl:BASE_URL}));
-    assert.deepEqual(builtinModels(sources),{chat:'gemini-3.8-flash-按次',tts:'breeze-tts-2',image:'gpt-image-2.5-sunburst',stt:'mimo-v2.5-asr',voiceUnderstanding:'qwen3.8-omni-flash',decision:'jev-latest',embedding:'Qwen/Qwen3-VL-Embedding-8B',rerank:'Qwen/Qwen3-VL-Reranker-8B'});
+    assert.deepEqual(builtinModels(sources),{chat:'gemini-3.8-flash-按次',tts:'breeze-tts-2',image:'gpt-image-2.5-sunburst',stt:'mimo-v2.5-asr',voiceUnderstanding:'qwen3.8-omni-flash',embedding:'Qwen/Qwen3-VL-Embedding-8B',rerank:'Qwen/Qwen3-VL-Reranker-8B'});
     const custom=sources.map(source=>source.id==='pipi-auxiliary'?{...source,baseUrl:'https://private.example/v1'}:source);
     assert.equal(builtinModels(custom).stt,'');
     assert.equal(builtinModels(custom).voiceUnderstanding,'');

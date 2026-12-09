@@ -139,8 +139,8 @@ test('a friend who enabled schedules gets the chat tool and automatic schedule d
  for(const role of s.roles)role.stickers=[];
  Registry.apply(s,'schedule',{enabled:false});
  Schedule.saveSettings(s,'r',{enabled:true});Schedule.saveProfile(s,'r',{identity:'测试'});
- assert(Registry.tools(s,s.roles[0],{}).some(t=>t.function.name==='life_action'&&t.function.parameters.properties.operation.enum.includes('query_life_schedule')));
- assert(!Registry.tools(s,s.roles[1],{}).some(t=>t.function.name==='life_action'&&t.function.parameters.properties.operation.enum.includes('query_life_schedule')));
+ assert(Registry.tools(s,s.roles[0],{}).some(t=>t.function.name==='query_life_schedule'));
+ assert(!Registry.tools(s,s.roles[1],{}).some(t=>t.function.name==='query_life_schedule'));
  await Schedule.jobs[0].run({getState:()=>s,mutate:fn=>fn(s),isBusy:()=>false,now:at,clock:()=>at,dataDir:'local-switch',modelApi:{call:async()=>({message:{content:JSON.stringify(rawSchedule())}})}});
  assert(Schedule.currentState(s,'r',at)?.currentSlot);assert.equal(s.engine.data.schedule.days.other,undefined);
  Schedule.saveSettings(s,'r',{enabled:false});assert.equal(Schedule.currentState(s,'r',at),null);assert(s.engine.data.schedule.days.r);

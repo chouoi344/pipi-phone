@@ -40,10 +40,10 @@ test('both prompt entrances preserve exact bound persona, user identity and rela
   assert.doesNotMatch(initial,/PRIVATE_OTHER|<turn_context>|当前时间|未填写|未设置/);
   f.add('user','初次消息');await P.run(f.options);
   s.wallet.roleBalances[f.roleId]=98765;s.engine.data.actions.roleMedia=[{id:'MEDIA_NEW',roleId:f.roleId,prompt:'新图片'}];
-  f.add('assistant','先前回复');f.add('user','下一条消息');await P.run({...f.options,now:()=>AT+3600000});
+  f.add('assistant','先前回复');f.add('user','看看新照片和红包余额');await P.run({...f.options,now:()=>AT+3600000});
   assert.equal(f.requests[0].messages[0].content,f.requests[1].messages[0].content);
   assert.notEqual(block(f.requests[0].messages),block(f.requests[1].messages));
-  assert.match(block(f.requests[1].messages),/MEDIA_NEW|987.65元/);
+  assert.match(block(f.requests[1].messages),/MEDIA_NEW/);assert.match(block(f.requests[1].messages),/987.65元/);
   const summarized=P.system(s,f.role,{summary:'只在摘要刷新时更新'}).content;
   assert.equal(summarized,initial+'\n\n# 之前聊天的整理记录\n只在摘要刷新时更新');
 });
@@ -171,7 +171,7 @@ test('time gap appears only after 30+ minutes, disabled payments/moments stay ou
   f.state.engine.data.actions.roleMedia=[{id:'med1',roleId:f.roleId,prompt:'自拍'}];
   f.add('assistant','上午好',{createdAt:t0});
   f.add('user','刚忙完',{createdAt:t0+5*3600000});
-  f.add('user','累死啦',{createdAt:t0+5*3600000+10000});
+  f.add('user','累死啦，看看我新头像',{createdAt:t0+5*3600000+10000});
   await P.run({...f.options,now:()=>t0+5*3600000+12000});
   const ctx=block(f.requests[0].messages);
   assert.match(ctx,/距离上次聊天已过去约 5 小时（上次在今天 09:00）。/);

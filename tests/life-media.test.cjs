@@ -40,7 +40,7 @@ test('cancelled queued synthesis never starts',async()=>{
 });
 
 test('tool persists first shot after second fails and resends without model',async t=>{
-  let state=sampleState();state.messages=[];state.settings.ai.assign.image='isolated-image';
+  let state=sampleState();state.messages=[];state.settings.ai.sources.push({id:'img-src',name:'隔离',baseUrl:'https://isolated.invalid/v1',key:'fixture',builtin:false});state.settings.ai.models.push({id:'isolated-image',sourceId:'img-src',kind:'image',model:'isolated-image',capabilities:[]});state.settings.ai.assign.image='isolated-image';
   const roleId=state.roles[0].id,P=require('../lib/providers.cjs'),previous=P.generateImage;let calls=0;
   const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWVQAAAAASUVORK5CYII=';
   P.generateImage=async()=>{if(++calls===2)throw new Error('isolated failure');return image;};t.after(()=>{P.generateImage=previous;});

@@ -55,7 +55,7 @@ test('schedule hook is empty when disabled, injection disabled or plan absent, a
   Schedule.saveForRole(s,id,{slots:slots()},at);
   Schedule.saveSettings(s,id,{enabled:false});Schedule.hooks.afterAssemble(ctx);assert.deepEqual(ctx.turnNotes,[]);
   Schedule.saveSettings(s,id,{enabled:true,injectIntoChat:false});Schedule.hooks.afterAssemble(ctx);assert.deepEqual(ctx.turnNotes,[]);
-  Schedule.saveSettings(s,id,{injectIntoChat:true});Schedule.hooks.afterAssemble(ctx);assert.match(ctx.turnNotes[0],/02:30/);assert.doesNotMatch(ctx.turnNotes[0],/同居后一起看电影/);
+  Schedule.saveSettings(s,id,{injectIntoChat:true});Schedule.hooks.afterAssemble(ctx);assert.match(ctx.turnNotes[0],/02:00—04:00/);assert.doesNotMatch(ctx.turnNotes[0],/同居后一起看电影/);
 });
 
 test('persona dynamic adjustment and records retain offline activity while explicit legacy modes retain their limits',async()=>{

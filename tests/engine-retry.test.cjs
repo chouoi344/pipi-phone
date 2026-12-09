@@ -4,9 +4,19 @@ function state(){return {settings:{ai:{sources:[{id:'isolated',name:'隔离',bas
 const answer=()=>({choices:[{message:{role:'assistant',content:'好'}}]});
 const failure=(code,upstreamStatus)=>Object.assign(new Error(code),{code,upstreamStatus});
 function setup(t,request){t.mock.method(C,'resolveCapacity',async()=>({value:10000}));t.mock.method(P,'request',request);const waits=[];t.mock.method(timers,'setTimeout',async ms=>{waits.push(ms);});return waits;}
-test('bounded retry recovers on same model with exponential waits and unchanged configuration',async t=>{
- const calls=[],waits=setup(t,async c=>{calls.push(c.id);if(calls.length<4)throw failure('PROVIDER_NETWORK');return answer();}),s=state(),before=JSON.stringify(s.settings.ai.models);s.settings.ai.assign.chatFallbacks=[];
- assert.equal((await M.call(s,{messages:[]})).modelId,'main');assert.deepEqual(calls,Array(4).fill('main'));assert.deepEqual(waits,[1000,2000,4000]);assert.equal(JSON.stringify(s.settings.ai.models),before);
+test('bounded retry recovers on same model with at most one automatic retry and unchanged configuration',async t=>{
+ const calls=[],waits=setup(t,async c=>{calls.push(c.id);if(calls.length<2)throw failure('PROVIDER_NETWORK');return answer();}),s=state(),before=JSON.stringify(s.settings.ai.models);s.settings.ai.assign.chatFallbacks=[];
+ assert.equal((await M.call(s,{messages:[]})).modelId,'main');assert.deepEqual(calls,['main','main']);assert.deepEqual(waits,[1000]);assert.equal(JSON.stringify(s.settings.ai.models),before);
+ t.mock.restoreAll();
+
+ const failCalls=[],failWaits=setup(t,async c=>{failCalls.push(c.id);throw failure('PROVIDER_NETWORK');});
+ await assert.rejects(M.call(s,{messages:[]}),{code:'PROVIDER_NETWORK'});
+ assert.deepEqual(failCalls,['main','main']);assert.deepEqual(failWaits,[1000]);
+ t.mock.restoreAll();
+
+ const emptyCalls=[];setup(t,async c=>{emptyCalls.push(c.id);return {choices:[{message:{content:''}}]};});
+ await assert.rejects(M.call(s,{messages:[]}),{code:'PROVIDER_EMPTY'});
+ assert.deepEqual(emptyCalls,['main','main']);
 });
 test('network timeout 429 5xx and empty responses exhaust each configured candidate in order',async t=>{
  const calls=[];setup(t,async c=>{calls.push(c.id);const n=calls.length;if(n<=2)throw failure(n%2?'PROVIDER_TIMEOUT':'PROVIDER_ERROR',n%2?undefined:429);if(n<=4)return {choices:[{message:{content:''}}]};return answer();});

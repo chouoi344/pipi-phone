@@ -6,7 +6,7 @@ const E=require('../lib/engine/execution.cjs');
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function until(check,timeout=2500){const end=Date.now()+timeout;while(!check()){if(Date.now()>end)throw new Error('isolated runtime condition timeout');await sleep(5);}}
 function fixture({capabilities=['text'],clock=Date.now(),idleSeconds=.02}={}){
-  let state=sampleState(),at=clock;state.messages=[];state.settings.timezone='UTC';state.settings.ai.sources.push({id:'isolated',name:'隔离假模型',baseUrl:'http://isolated.invalid',key:'never-sent',builtin:false});state.settings.ai.models.push({id:'isolated',sourceId:'isolated',model:'isolated',kind:'chat',capabilities,maxContextTokens:128000});state.settings.ai.assign.chat='isolated';
+  let state=sampleState(),at=clock;state.messages=[];state.settings.timezone='UTC';state.settings.ai.sources.push({id:'isolated',name:'隔离假模型',baseUrl:'http://isolated.invalid',key:'never-sent',builtin:false});state.settings.ai.models.push({id:'isolated',sourceId:'isolated',model:'isolated',kind:'chat',capabilities,maxContextTokens:128000},{id:'test-image',sourceId:'isolated',model:'test-image',kind:'image'});state.settings.ai.assign.chat='isolated';
   R.apply(state,'waiting',{idleSeconds,maxWaitSeconds:1});R.apply(state,'segments',{intervalMode:'random',minSeconds:.02,maxSeconds:.02});const roleId=state.roles[0].id,events=[],requests=[];
   const getState=()=>structuredClone(state),mutate=fn=>{const next=structuredClone(state),value=fn(next);state=next;return {state:getState(),value};};
   const config={id:'isolated',capabilities,maxContextTokens:128000},api={resolve:()=>config,call:async(s,req)=>{const messages=req.prepareMessages?await req.prepareMessages(config,req.messages):req.messages;req.beforeRequest?.();requests.push({...req,messages});return {message:{content:'模拟回复'},model:config,modelId:'isolated'};}};
@@ -66,7 +66,7 @@ test('本轮按用户要求调用忘掉后，可以发确认，下一次模型�
   f.api.call=async(s,req)=>{
     calls++;
     const sent=await req.prepareMessages(f.config,req.messages);
-    if(calls===1){assert.match(sent.at(-1).content,/橙色藏书票/);return {message:{content:null,tool_calls:[{id:'forget',type:'function',function:{name:'memory_action',arguments:JSON.stringify({operation:'forget_memory',memoryId:card.id})}}]},model:f.config,modelId:'isolated'};
+    if(calls===1){assert.match(sent.at(-1).content,/橙色藏书票/);return {message:{content:null,tool_calls:[{id:'forget',type:'function',function:{name:'forget_memory',arguments:JSON.stringify({memoryId:card.id})}}]},model:f.config,modelId:'isolated'};
     }
     assert.ok(!JSON.stringify(sent).includes('橙色藏书票'));
     return {message:{content:'嗯，已经忘掉了。'},model:f.config,modelId:'isolated'};
@@ -213,21 +213,21 @@ test('自拍失败后模型把推理当正文时，丢弃推理改发兜底文�
   }finally{await f.runtime.close();}
 });
 
-test('自拍失败后回复中途垮成推理时，保留前面完整的台词',async t=>{
+test('自拍失败后回复夹带显式思考标签时，剥离标签并保留前面完整台词',async t=>{
   const f=fixture({capabilities:['text','tool_use']});
   f.state().settings.ai.assign.image='test-image';
   let chatCalls=0;
   t.mock.method(require('../lib/providers.cjs'),'generateImage',async()=>{throw new Error('upstream diagnostic text');});
   f.api.call=async()=>{
-    if(++chatCalls===1)return {message:{...selfieCall(),content:'刚才阅读角这盏灯接触不太稳，按快门那一下正好闪黑了。\n不对，她肯定想要现在这张！（工具要求：不要再次拍摄）\n句子设计：灯太暗了。'},model:f.config,modelId:'isolated'};
-    return {message:{content:'刚才阅读角这盏灯接触不太稳，按快门那一下正好闪黑了。\n不对，她肯定想要现在这张！（工具要求：不要再次拍摄）\n句子设计：灯太暗了。'},model:f.config,modelId:'isolated'};
+    if(++chatCalls===1)return {message:{...selfieCall(),content:'刚才阅读角这盏灯接触不太稳，按快门那一下正好闪黑了。<think>不对，她肯定想要现在这张！不要再次拍摄</think>'},model:f.config,modelId:'isolated'};
+    return {message:{content:'刚才阅读角这盏灯接触不太稳，按快门那一下正好闪黑了。<think>不对，她肯定想要现在这张！</think>'},model:f.config,modelId:'isolated'};
   };
   try{
     f.send('拍张照');
     await until(()=>!f.runtime.isBusy(f.roleId));
     const sent=replies(f).filter(s=>typeof s==='string');
     assert.ok(sent.some(s=>s.includes('按快门那一下正好闪黑了')),JSON.stringify(sent));
-    assert.ok(!sent.some(s=>/不对，她|工具要求|句子设计|不要再次拍摄/.test(s)),JSON.stringify(sent));
+    assert.ok(!sent.some(s=>/不对，她|不要再次拍摄|<think>/.test(s)),JSON.stringify(sent));
     assert.equal(sent.at(-1),'刚才没拍成，改天我再补给你。');assert.equal(chatCalls,1);
   }finally{await f.runtime.close();}
 });
@@ -265,27 +265,27 @@ function toolOnlyMemoryFixture(t){
  const card=f.mutate(s=>store.upsertCard(null,s,f.roleId,{content:'只存在工具召回的紫色雪松盒',importance:.1})).value;
  return {f,store,card,secret:'只存在工具召回的紫色雪松盒'};
 }
-test('v2.1 memory_action召回的新卡纳入读取戳，外部归档会拦截迟到回答',async t=>{
+test('v2.1 recall_memory召回的新卡纳入读取戳，外部归档会拦截迟到回答',async t=>{
  const {f,store,card,secret}=toolOnlyMemoryFixture(t);let calls=0,finish;
  f.api.call=async(s,req)=>{const sent=await req.prepareMessages(f.config,req.messages);req.beforeRequest?.();calls++;
-  if(calls===1){assert.doesNotMatch(JSON.stringify(sent),new RegExp(secret));return {message:{content:null,tool_calls:[{id:'recall-new-card',type:'function',function:{name:'memory_action',arguments:JSON.stringify({operation:'recall_memory',query:'紫色雪松盒'})}}]},model:f.config,modelId:'isolated'};}
-  assert.match(JSON.stringify(sent),new RegExp(secret));const call=sent.find(m=>m.tool_calls)?.tool_calls[0];assert.deepEqual(JSON.parse(call.function.arguments),{operation:'recall_memory'});return new Promise(resolve=>{finish=resolve;});
+  if(calls===1){assert.doesNotMatch(JSON.stringify(sent),new RegExp(secret));return {message:{content:null,tool_calls:[{id:'recall-new-card',type:'function',function:{name:'recall_memory',arguments:JSON.stringify({query:'紫色雪松盒'})}}]},model:f.config,modelId:'isolated'};}
+  assert.match(JSON.stringify(sent),new RegExp(secret));const call=sent.find(m=>m.tool_calls)?.tool_calls[0];assert.equal(call.function.name,'recall_memory');assert.deepEqual(JSON.parse(call.function.arguments),{});return new Promise(resolve=>{finish=resolve;});
  };
  const user=f.send('常用称呼是什么');await until(()=>finish);f.mutate(s=>store.setCardStatus(null,s,f.roleId,card.id,{status:'archived'}));finish({message:{content:'这是迟到的旧答案'},model:f.config,modelId:'isolated'});await until(()=>!f.runtime.isBusy(f.roleId));assert.equal(calls,2);assert.equal(f.state().messages.filter(m=>m.sender==='assistant').length,0);assert.match(f.state().messages.find(m=>m.id===user.id).error,/共同记忆已变更/);
 });
-test('v2.1 合并记忆工具召回后主动忘记，旧回执脱敏且保留operation再正常确认',async t=>{
+test('v2.1 独立记忆工具召回后主动忘记，旧回执脱敏且不泄露参数再正常确认',async t=>{
  const {f,card,secret}=toolOnlyMemoryFixture(t);let calls=0;
  f.api.call=async(s,req)=>{const sent=await req.prepareMessages(f.config,req.messages);req.beforeRequest?.();calls++;
-  if(calls===1)return {message:{content:null,tool_calls:[{id:'recall-before-forget',type:'function',function:{name:'memory_action',arguments:JSON.stringify({operation:'recall_memory',query:'紫色雪松盒'})}}]},model:f.config,modelId:'isolated'};
-  if(calls===2){assert.match(JSON.stringify(sent),new RegExp(secret));return {message:{content:null,tool_calls:[{id:'forget-recalled-card',type:'function',function:{name:'memory_action',arguments:JSON.stringify({operation:'forget_memory',memoryId:card.id})}}]},model:f.config,modelId:'isolated'};}
-  assert.doesNotMatch(JSON.stringify(sent),new RegExp(secret));const ops=sent.flatMap(m=>m.tool_calls||[]).map(call=>JSON.parse(call.function.arguments));assert.deepEqual(ops,[{operation:'recall_memory'},{operation:'forget_memory'}]);return {message:{content:'好，已经忘掉。'},model:f.config,modelId:'isolated'};
+  if(calls===1)return {message:{content:null,tool_calls:[{id:'recall-before-forget',type:'function',function:{name:'recall_memory',arguments:JSON.stringify({query:'紫色雪松盒'})}}]},model:f.config,modelId:'isolated'};
+  if(calls===2){assert.match(JSON.stringify(sent),new RegExp(secret));return {message:{content:null,tool_calls:[{id:'forget-recalled-card',type:'function',function:{name:'forget_memory',arguments:JSON.stringify({memoryId:card.id})}}]},model:f.config,modelId:'isolated'};}
+  assert.doesNotMatch(JSON.stringify(sent),new RegExp(secret));const callsSent=sent.flatMap(m=>m.tool_calls||[]);assert.deepEqual(callsSent.map(c=>c.function.name),['recall_memory','forget_memory']);assert.deepEqual(callsSent.map(c=>JSON.parse(c.function.arguments)),[{},{}]);return {message:{content:'好，已经忘掉。'},model:f.config,modelId:'isolated'};
  };
  f.send('请忘掉这件事');await until(()=>!f.runtime.isBusy(f.roleId));assert.equal(calls,3);assert.equal(f.state().messages.at(-1).content,'好，已经忘掉。');assert.doesNotMatch(JSON.stringify(f.state().messages.filter(m=>m.sender==='assistant')),new RegExp(secret));
 });
-test('v2.1 recall_memory聚合调用回退纯文本时不把私密查询结果写成动作事实',async t=>{
+test('v2.1 recall_memory调用回退纯文本时不把私密查询结果写成动作事实',async t=>{
  const {f,secret}=toolOnlyMemoryFixture(t);let calls=0;
  f.api.call=async(s,req)=>{calls++;const config=calls===1?f.config:{...f.config,capabilities:['text']},sent=await req.prepareMessages(config,req.messages);req.beforeRequest?.();
-  if(calls===1)return {message:{content:null,tool_calls:[{id:'recall-plain',type:'function',function:{name:'memory_action',arguments:JSON.stringify({operation:'recall_memory',query:'紫色雪松盒'})}}]},model:f.config,modelId:'isolated'};
+  if(calls===1)return {message:{content:null,tool_calls:[{id:'recall-plain',type:'function',function:{name:'recall_memory',arguments:JSON.stringify({query:'紫色雪松盒'})}}]},model:f.config,modelId:'isolated'};
   assert.ok(!sent.some(m=>m.role==='tool'||m.tool_calls));assert.doesNotMatch(JSON.stringify(sent),new RegExp(secret));assert.doesNotMatch(JSON.stringify(sent),/本轮已经处理的动作/);return {message:{content:'老友，我在。'},model:config,modelId:'isolated'};
  };
  f.send('常用称呼是什么');await until(()=>!f.runtime.isBusy(f.roleId));assert.equal(calls,2);assert.equal(f.state().messages.at(-1).content,'老友，我在。');

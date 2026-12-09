@@ -15,7 +15,9 @@ test('019 keyboard layout: phone-frame avoids 100vh trap and MainActivity avoids
 
   const globalCss = read('public/global-ui.css');
   assert.doesNotMatch(globalCss, /@media \(display-mode: standalone\)[^\n]*\{\s*html,\s*body\s*\{height:100vh;\}/);
-  assert.match(globalCss, /html:not\(\[data-pipi-android="true"\]\):not\(\[data-pipi-soft-keyboard="true"\]\)\s+body\s*\{height:100vh;\}/);
+  assert.match(globalCss, /html\[data-pipi-ios-fullbleed="true"\]:not\(\[data-pipi-android="true"\]\):not\(\[data-pipi-soft-keyboard="true"\]\)\s+body,/);
+  assert.match(globalCss, /html\[data-pipi-ios-fullbleed="true"\]:not\(\[data-pipi-android="true"\]\):not\(\[data-pipi-soft-keyboard="true"\]\)\s+\.phone-shell:not\(\.phone-desktop-preview\)\s*\{height:100vh;\}/);
+  assert.match(globalCss, /html:not\(\[data-pipi-android="true"\]\):not\(\[data-pipi-ios-fullbleed="true"\]\)\s+\.phone-shell:not\(\.phone-desktop-preview\)\s*\{height:var\(--app-height,100%\);\}/);
 
   const mainJava = read('android/app/src/main/java/com/pipiphone/app/MainActivity.java');
   assert.doesNotMatch(mainJava, /animatingIme/);

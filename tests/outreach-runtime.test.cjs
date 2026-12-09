@@ -24,13 +24,14 @@ test('a proactive sticker leaves room for a genuine photo in the same turn and o
    (s.engine.data.actions??={}).roleMedia=[{id:'pic',roleId:f.roleId,image,createdAt:at}];
    s.settings.modules.outreach={dailyPhotoMax:1};
   });
-  const requests=[['send_sticker',{mood_or_query:'笑'}],...(withPhoto?[['send_photo',{mode:'album_reuse',sourceMediaId:'pic'}]]:[])];
-  let i=0;f.api.call=async()=>{
-   const item=requests[i++];return {model:f.config,modelId:'isolated',message:item?
-    {role:'assistant',content:null,tool_calls:[{id:'call-'+i,type:'function',function:{name:item[0],arguments:JSON.stringify(item[1])}}]}:
-    {role:'assistant',content:withPhoto?'给你看。':'[NO_ACTION]'}};
+  let calls=0;f.api.call=async()=>{
+   calls++;
+   return {model:f.config,modelId:'isolated',message:withPhoto
+    ?{role:'assistant',content:'给你看。[[表情:笑]]',tool_calls:[{id:'call-1',type:'function',function:{name:'send_photo',arguments:JSON.stringify({mode:'album_reuse',sourceMediaId:'pic'})}}]}
+    :{role:'assistant',content:'[[表情:笑]]'}};
   };
   await f.start();await until(()=>!f.runtime.isBusy(f.roleId));
+  assert.equal(calls,1);
   const s=f.getState(),sent=s.messages.filter(m=>m.sender==='assistant'&&m.type==='image');
   assert.equal(sent.length,withPhoto?2:1);assert.equal(sent[0].meta.stickerId,'s1');
   if(!withPhoto)assert.equal(s.messages.filter(m=>m.sender==='assistant').length,1);

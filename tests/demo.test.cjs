@@ -17,7 +17,7 @@ test('local demo uses real app HTTP, isolated persistence and protocol failures'
   const demo=await createDemo({host:'127.0.0.1',appPort:0,providerPort:0});let stopped=false;t.after(()=>stopped?undefined:demo.close());
   const state=async()=>ok(await demo.request('/api/state'));
   // Keep protocol/retry scenarios independent of the cloud completeness request.
-  ok(await demo.request('/api/engine/modules',{id:'waiting',values:{mode:'timer',idleSeconds:0}}));
+  ok(await demo.request('/api/engine/modules',{id:'waiting',values:{idleSeconds:0}}));
   ok(await demo.request('/api/engine/modules',{id:'segments',values:{enabled:false}}));
   const mode=async value=>{const response=await fetch(demo.controlUrl+'/demo/mode',{method:'POST',headers:{Origin:demo.controlUrl,'Content-Type':'application/json'},body:JSON.stringify({mode:value})});assert.equal(response.status,200);};
   const initial=await state(),roleId=initial.roles[0].id;
@@ -77,7 +77,7 @@ test('local demo uses real app HTTP, isolated persistence and protocol failures'
     const beforeFailure=retryDelays.length;
     const result=await completed({text:'只应有一份的失败消息'}),failed=result.messages.at(-1);
     assert.equal(failed.status,'error');assert.match(failed.error,/503/);
-    assert.deepEqual(retryDelays.slice(beforeFailure),[1000,2000,4000]);
+    assert.deepEqual(retryDelays.slice(beforeFailure),[1000]);
     await mode('success');
     const accepted=ok(await demo.request('/api/chat/retry',{messageId:failed.id})),recovered=await reply(state,accepted);
     assert.equal(recovered.messages.find(item=>item.id===failed.id).status,'sent');assert.equal(recovered.messages.filter(item=>item.content==='只应有一份的失败消息').length,1);assert.equal(recovered.messages.at(-1).sender,'assistant');
@@ -108,10 +108,10 @@ test('local demo uses real app HTTP, isolated persistence and protocol failures'
     timeoutTest.after(()=>demo.provider.server.off('request',observeAttempt));
     const before=retryDelays.length;
     const result=await completed({text:'真实超时演示'},10000),failed=result.messages.at(-1);
-    await until(async()=>attempts,items=>items.length>=4&&items.every(item=>item.elapsedMs!==undefined));
-    assert.equal(attempts.length,4);
+    await until(async()=>attempts,items=>items.length>=2&&items.every(item=>item.elapsedMs!==undefined));
+    assert.equal(attempts.length,2);
     for(const {elapsedMs} of attempts)assert.ok(elapsedMs>=900,`Request closed after ${elapsedMs} ms`);
-    assert.deepEqual(retryDelays.slice(before),[1000,2000,4000]);
+    assert.deepEqual(retryDelays.slice(before),[1000]);
     assert.equal(failed.status,'error');assert.match(failed.error,/超时/);
     await mode('success');
     chatModel.timeoutSeconds=45;ok(await demo.request('/api/engine/models',{ai}));

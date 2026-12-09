@@ -154,7 +154,7 @@ test('工具历史剥离旧轮 reasoning_content 等长思考文本但完整保�
   };
   await P.run({...f.opts,targetId:target.id,executionId:run.id,tools:[tool],executeTool:(n,a,ctx)=>E.execute(n,a,{...ctx,executionId:run.id},()=>({done:'ok'}))});
   f.opts.modelApi.call=origCall;
-  S.message(f.state(),S.role(f.state(),f.roleId),'assistant','Thinking Process:\n1. **Analyze the Request:** Leaked old turn');
+  S.message(f.state(),S.role(f.state(),f.roleId),'assistant','<think>1. Analyze the Request: Leaked old turn</think>');
   S.message(f.state(),S.role(f.state(),f.roleId),'assistant','办妥了');
   const savedAssistant=f.state().engine.data.execution.history[target.id].blocks[0].assistant;
   assert.equal(savedAssistant.content,'好嘞');

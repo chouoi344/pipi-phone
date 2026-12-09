@@ -35,3 +35,27 @@ test('glass is always full, on weak-looking devices too, and an old saved lite c
  }
  assert.deepEqual(Array.from(openBrowser().skins.glassChoices,choice=>choice.value),['full']);
 });
+
+test('switching skins updates root backgroundColor and theme-color meta live without reload',()=>{
+ const store=new Map();
+ const root={dataset:{},style:{backgroundColor:'#ededed'}};
+ const themeMeta={content:'#ededed'};
+ const env={
+   Event,navigator:{deviceMemory:8,hardwareConcurrency:8,userAgent:'Chrome/158.0'},
+   localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},
+   document:{documentElement:root,querySelector:s=>s==='meta[name="theme-color"]'?themeMeta:null,querySelectorAll:()=>[],addEventListener(){}},
+   window:{navigator:{deviceMemory:8,hardwareConcurrency:8},dispatchEvent(){},addEventListener(){}},
+   performance:{now:()=>0},requestAnimationFrame(){}
+ };
+ vm.runInNewContext(source,env);
+ const skins=env.window.PipiSkins;
+ assert.equal(root.style.backgroundColor,'#ededed');
+ assert.equal(themeMeta.content,'#ededed');
+ skins.configure({waterdropActivated:true});
+ skins.select('waterdrop');
+ assert.equal(root.style.backgroundColor,'#eef0f6');
+ assert.equal(themeMeta.content,'#e1e6f4');
+ skins.select('classic');
+ assert.equal(root.style.backgroundColor,'#ededed');
+ assert.equal(themeMeta.content,'#ededed');
+});

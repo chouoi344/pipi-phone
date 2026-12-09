@@ -39,6 +39,10 @@
     const changed = root.dataset.skin !== next.id;
     active = next;
     root.dataset.skin = next.id;
+    const isWaterdrop = next.id === 'waterdrop';
+    if (root.style) root.style.backgroundColor = isWaterdrop ? '#eef0f6' : '#ededed';
+    const themeMeta = typeof document.querySelector === 'function' ? document.querySelector('meta[name="theme-color"]') : null;
+    if (themeMeta) themeMeta.content = isWaterdrop ? '#e1e6f4' : '#ededed';
     for (const name of document.querySelectorAll('[data-skin-wallpaper-name]')) {
       name.textContent = active.wallpaper || '经典浅灰';
     }

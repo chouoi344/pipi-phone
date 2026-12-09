@@ -176,7 +176,7 @@ test('providers.generateImage handles OneAPI empty b64_json+url, unpadded/URL-sa
   }
 });
 
-test('all 10 public tools expose valid schemas and localMode cleanly filters server-only life_action ops',()=>{
+test('all 18 independent public tools expose valid schemas and localMode cleanly filters server-only tools',()=>{
   const state=S.initial();
   R.ensure(state);
   state.settings.modules.actions={...R.values(state,'actions'),enabled:true};
@@ -203,17 +203,18 @@ test('all 10 public tools expose valid schemas and localMode cleanly filters ser
 
   const serverTools=R.tools(state,role,null,{localMode:false});
   assert.deepEqual(serverTools.map(t=>t.function.name),[
-    'life_action','memory_action','pat_user','recall_message','reply_quote','select_message_targets','send_photo','send_sticker','send_voice','wallet_action'
+    'comment_moment','forget_memory','future_task','handle_payment','like_moment',
+    'memorize_memory','pat_user','post_moment','query_life_schedule','recall_memory',
+    'recall_message','reply_quote','select_message_targets','send_photo',
+    'send_redpacket','send_transfer','send_voice','update_own_profile'
   ]);
-  const serverLifeOps=serverTools.find(t=>t.function.name==='life_action').function.parameters.properties.operation.enum;
-  assert.deepEqual(serverLifeOps,['post_moment','like_moment','comment_moment','update_own_profile','future_task','query_life_schedule']);
 
   const localTools=R.tools(state,role,null,{localMode:true});
   assert.deepEqual(localTools.map(t=>t.function.name),[
-    'life_action','memory_action','pat_user','recall_message','reply_quote','select_message_targets','send_photo','send_sticker','send_voice','wallet_action'
+    'forget_memory','handle_payment','memorize_memory','pat_user','query_life_schedule',
+    'recall_memory','recall_message','reply_quote','select_message_targets','send_photo',
+    'send_redpacket','send_transfer','send_voice','update_own_profile'
   ]);
-  const localLifeOps=localTools.find(t=>t.function.name==='life_action').function.parameters.properties.operation.enum;
-  assert.deepEqual(localLifeOps,['update_own_profile','query_life_schedule']);
 });
 
 test('frontend engine-ui watchPending keeps polling during media phase and syncs on media completion',()=>{

@@ -57,7 +57,7 @@ test('sample preparation waits for a real runtime tick and preserves concurrent 
   const busy=await demo.request('/api/restore',{backup,confirm:true});assert.equal(busy.status,409,JSON.stringify(busy.body));assert.equal(busy.body.code,'BUSY');
   const saved=await demo.request('/api/action',{type:'profile.save',payload:{name:'样本准备期间的新名字'}});assert.equal(saved.status,200,JSON.stringify(saved.body));
   const before=(await demo.request('/api/state')).body;
-  assert.equal((await demo.request('/api/engine/modules',{id:'waiting',values:{mode:'timer',idleSeconds:0}})).status,200);
+  assert.equal((await demo.request('/api/engine/modules',{id:'waiting',values:{idleSeconds:0}})).status,200);
   assert.equal((await demo.request('/api/engine/modules',{id:'segments',values:{enabled:false}})).status,200);
   const sent=await demo.request('/api/chat',{roleId:before.roles[1].id,text:'样本准备期间的新消息',requestId:require('node:crypto').randomUUID()});assert.equal(sent.status,200,JSON.stringify(sent.body));const addedId=sent.body.messageId;
   await new Promise(resolve=>setTimeout(resolve,150));assert.equal((await demo.request('/api/state')).body.messages.some(message=>message.id.startsWith('demo046-')),false,'sample preparation does not bypass the active background gate');holding=false;release();const prepared=await preparing;t.diagnostic(JSON.stringify({productionRestore:busy,preparation:prepared}));

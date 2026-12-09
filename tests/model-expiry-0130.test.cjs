@@ -97,11 +97,9 @@ test('AI不能检索或重发已过期聊天图，相册保存的同文件仍可
   const image=await Selfie.tools[0].execute('send_photo',{mode:'album_reuse',description:'',sourceMediaId:'keep'},f.ctx());assert.equal(f.state().messages.find(m=>m.id===image.messageId).content,f.original);const photo=await Selfie.tools[0].execute('send_photo',{mode:'album_reuse',description:'',sourceMediaId:'album'},f.ctx());assert.equal(f.state().messages.find(m=>m.id===photo.messageId).content,f.original);
 });
 
-test('判断模型和旧上下文只接收过期文字及转写，不读取附件',async t=>{
+test('旧上下文只接收过期文字及转写，不读取附件',async t=>{
   const f=fixture(t),image=f.message('image',{expired:{kind:'image',at:f.now()},caption:'旧图描述'},f.original),voice=f.message('voice',{expired:{kind:'voice',at:f.now()},transcript:'保留语音转写'});f.state().messages.push(image,voice);
   t.mock.method(Media,'toDataUrl',()=>assert.fail('已过期上下文不读取图片'));const legacy=Providers.history(f.state(),f.state().roles[0],voice.id,{dataDir:f.dataDir});assert.match(JSON.stringify(legacy),/\[图片已过期\] 旧图描述/);assert.match(JSON.stringify(legacy),/保留语音转写/);
-  R.apply(f.state(),'waiting',{mode:'cloud',idleSeconds:0.2,maxWaitSeconds:1});f.state().settings.ai.assign.decision='decision';image.status='pending';let decision;
-  t.mock.method(One,'evaluateCompleteness',async(state,options)=>{decision=options;return {complete:true};});const runtime=Runtime.create({getState:f.getState,mutate:f.mutate,dataDir:f.dataDir,now:f.now});try{runtime.enqueue(f.roleId,image.id);await until(()=>decision);assert.deepEqual(decision.images,[]);assert.match(decision.text,/\[图片已过期\] 旧图描述/);}finally{await runtime.close();}
 });
 
 test('判断模型入口忽略携带过期标记的图片对象',async t=>{

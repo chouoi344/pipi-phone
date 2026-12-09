@@ -12,14 +12,12 @@ test('真实非流式JSON断开不落半句，重试完整回复才入库且重�
     const chunks=[];for await(const chunk of req)chunks.push(chunk);
     const body=JSON.parse(Buffer.concat(chunks));attempts.push({mode,stream:body.stream,streamOptions:body.stream_options});assert.equal(body.stream,false);assert.equal(body.stream_options,undefined);res.writeHead(200,{'Content-Type':'application/json'});
     if(mode==='broken'){
-      res.write('{"choices":[{"message":{"content":"未完成的纸飞机","tool_calls":[{"id":"incomplete-transfer","type":"function","function":{"name":"wallet_action","arguments":"{\\"operation\\":\\"send_transfer\\",\\"amountYuan\\":9');
+      res.write('{"choices":[{"message":{"content":"未完成的纸飞机","tool_calls":[{"id":"incomplete-transfer","type":"function","function":{"name":"send_transfer","arguments":"{\\"amountYuan\\":9');
       if(attempts.length===1){release=()=>res.destroy();return;}
       res.end();return;
     }
     if(mode==='contaminated'){
-      const repeat=attempts.filter(row=>row.mode==='contaminated').length===1;
-      const reply=repeat?'我们在图书馆见。\n现在你要回复用户':'上二楼，门口等。';
-      res.end(JSON.stringify({choices:[{message:{content:reply},finish_reason:'stop'}]}));return;
+      res.end(JSON.stringify({choices:[{message:{content:'<think>内部思考步骤\n现在你要回复用户</think>上二楼，门口等。'},finish_reason:'stop'}]}));return;
     }
     res.end(JSON.stringify({choices:[{message:{content:'不会被保留的推理</think>我们在图书馆见。'},finish_reason:'stop'}]}));
   });upstream.on('connection',socket=>{sockets.add(socket);socket.on('close',()=>sockets.delete(socket));});await new Promise(r=>upstream.listen(0,'127.0.0.1',r));
@@ -49,8 +47,8 @@ test('真实非流式JSON断开不落半句，重试完整回复才入库且重�
   await until(()=>assistantRows().length,'显式重试没有送达');
   assert.deepEqual(assistantRows().map(row=>row.content),['我们在图书馆见。']);assert.ok(attempts.every(attempt=>attempt.stream===false&&attempt.streamOptions===undefined));
   mode='contaminated';await api('/api/chat',{roleId,text:'再告诉我在哪里等你',requestId:'stream-leak-test'});
-  await until(()=>assistantRows().length>=2,'思考泄漏后没有自动重试');
-  assert.equal(attempts.filter(row=>row.mode==='contaminated').length,2);
+  await until(()=>assistantRows().length>=2,'显式思考标签剥离后没有送达');
+  assert.equal(attempts.filter(row=>row.mode==='contaminated').length,1);
   const expected=['我们在图书馆见。','上二楼，门口等。'];
   assert.deepEqual(assistantRows().map(row=>row.content),expected);
   await app.close();app=createApp(opts);await app.listen();cookie='';csrf='';await api('/api/login',{password});
@@ -61,7 +59,7 @@ test('真实非流式JSON断开不落半句，重试完整回复才入库且重�
 test('v2.1 真实聊天HTTP使用非流式null工具响应发红包，签名和单次账务完整',async t=>{
  const previous=process.env.ALLOW_PRIVATE_PROVIDERS;process.env.ALLOW_PRIVATE_PROVIDERS='1';const requests=[],signature='SYNTHETIC_GOOGLE_THOUGHT_SIGNATURE';
  const upstream=http.createServer(async(req,res)=>{let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);requests.push({body,headers:req.headers});res.setHeader('Content-Type','application/json');
-  if(requests.length===1)res.end(JSON.stringify({choices:[{message:{role:'assistant',content:null,tool_calls:[{id:null,type:null,function:{name:'wallet_action',arguments:JSON.stringify({operation:'send_redpacket',amountYuan:3.33,note:'本地合成红包'})},extra_content:{google:{thought_signature:signature}}}]},finish_reason:'tool_calls'}]}));
+  if(requests.length===1)res.end(JSON.stringify({choices:[{message:{role:'assistant',content:null,tool_calls:[{id:null,type:null,function:{name:'send_redpacket',arguments:JSON.stringify({amountYuan:3.33,note:'本地合成红包'})},extra_content:{google:{thought_signature:signature}}}]},finish_reason:'tool_calls'}]}));
   else res.end(JSON.stringify({choices:[{message:{role:'assistant',content:'小红包收好。'},finish_reason:'stop'}]}));
  });await new Promise(r=>upstream.listen(0,'127.0.0.1',r));const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-v21-null-wallet-'));let roleId;
  const app=createApp({dataDir:dir,host:'127.0.0.1',port:0,mediaTimers:false,initialState:()=>{const s=S.initial();R.ensure(s);S.apply(s,'role.save',{name:'合成红包好友',voiceMode:'off',outreachEnabled:false,momentsAutoEnabled:false});roleId=s.roles[0].id;for(const m of R.list())if(m.settings.some(f=>f.key==='enabled'))R.apply(s,m.id,{enabled:false});R.get('schedule').saveSettings(s,roleId,{enabled:false});s.wallet.roleBalances[roleId]=10000;const ai=s.settings.ai;ai.sources.push({id:'local',name:'合成JSON中转',baseUrl:'http://127.0.0.1:'+upstream.address().port+'/v1',key:'SYNTHETIC_ONLY',builtin:false});ai.models.push({id:'json-chat',sourceId:'local',model:'json-chat',kind:'chat',capabilities:['text','tool_use'],maxContextTokens:128000,timeoutSeconds:2});ai.assign.chat='json-chat';return s;}});

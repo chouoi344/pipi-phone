@@ -153,7 +153,7 @@ function providerCardHarness(f,kind='chat',sourceId='custom'){
   const header={querySelector:selector=>controls.get(selector)},form={dataset:{providerForm:sourceId},isConnected:true,previousElementSibling:header,querySelector:selector=>controls.get(selector)||null};
   for(const selector of ['.source-copy strong','.source-copy small','[data-provider-menu]','[data-provider-status]','[data-provider-fetch]','[data-provider-error]','[data-provider-reset]','[data-provider-key-note]','[data-provider-manual]','fieldset'])controls.set(selector,{setAttribute(){}});
   controls.set('[data-provider-query]',{value:''});controls.set('[data-provider-models-body]',body);
-  const categories=['chat','stt','tts','image','decision','embedding','rerank'].map(modelCategory=>({dataset:{modelCategory}}));
+  const categories=['chat','stt','tts','image','embedding','rerank'].map(modelCategory=>({dataset:{modelCategory}}));
   f.groups.set('[data-model-category]',categories);providerControls(f);
   let html='';
   function render(){
@@ -210,7 +210,7 @@ test('engine UI memory: recall results and query belong to each friend',async()=
 });
 test('engine UI models: provider categories and home preferences expose one settings entry per purpose',async()=>{
   const f=await fixture(),html=f.engine.render('providers');providerControls(f);f.engine.bind('providers');
-  assert.match(html,/屁屁自己的站/);assert.match(html,/语音转文字/);assert.match(html,/重排序/);assert.equal((html.match(/data-model-category=/g)||[]).length,7);assert.doesNotMatch(html,/name="temperature"/);
+  assert.match(html,/屁屁自己的站/);assert.match(html,/语音转文字/);assert.match(html,/重排序/);assert.equal((html.match(/data-model-category=/g)||[]).length,6);assert.doesNotMatch(html,/data-model-category="decision"|name="temperature"/);
   assert.doesNotMatch(html,/id="engine-model-extras"|id="model-advanced"|name="chat"|name="stt"|name="tts"/);
   const home=f.engine.render('engine-home');
   for(const key of ['chat','fallbacks','caption','strategy','triggerRatio','keepRecentRatio','maxTurns','dropTurns','prompt'])assert.equal((home.match(new RegExp('data-model-pref="'+key+'"','g'))||[]).length,1,key);
@@ -322,8 +322,8 @@ test('engine UI models: context strategy and parameters save only the selected f
   assert.deepEqual(f.config.ai,aiBefore);assert.equal(f.calls.some(call=>call.route==='/api/engine/models'),false);
 });
 
-test('engine UI models: expanded rows offer test and parameter actions for six kinds while image omits test',async()=>{
-  for(const kind of ['chat','stt','tts','image','decision','embedding','rerank']){
+test('engine UI models: expanded rows offer test and parameter actions for five kinds while image omits test',async()=>{
+  for(const kind of ['chat','stt','tts','image','embedding','rerank']){
     const f=await fixture(),model=modelEntry('saved-'+kind,{kind});f.config.ai.models=[model];f.config.ai.assign[kind]=model.id;await f.engine.refreshConfig();
     const card=providerCardHarness(f,kind);assert.match(card.html,new RegExp('data-card-model-edit="'+model.id+'"'));
     if(kind==='image'){assert.doesNotMatch(card.html,/data-card-model-test=/);continue;}
@@ -484,6 +484,41 @@ test('engine UI metadata: capacity input during lookup still applies the new mod
   resolvers[0]({timeoutSeconds:120,capabilities:['text'],capacity:{value:256000,source:'metadata',recognized:true}});await first;
   assert.deepEqual(inputs.filter(input=>input.checked).map(input=>input.value),['text']);assert.equal(capacity.value,10000);
 });
+test('engine UI metadata: cold-cache candidate refreshes capabilities once catalog warms without overriding saved models or manual edits',async()=>{
+  const f=await fixture(),editor=chatModelEditor(f),inputs=['text','image','audio','tool_use'].map(value=>({value,checked:true})),name={value:'llama-3.3-70b-instruct'},capacity={value:0};
+  editor.nodes.set('[name="model"]',name);editor.nodes.set('[name="maxContextTokens"]',capacity);editor.groups.set('[name="capabilities"]',inputs);
+  let warm=false,metaCalls=0;
+  f.P.api=async(route)=>{
+    if(route!=='/api/engine/models/metadata')return {};
+    metaCalls++;
+    return warm?{known:true,timeoutSeconds:120,capabilities:['text','tool_use'],matchedModel:'llama-3.3-70b-instruct',capacity:{value:131072,source:'metadata',recognized:true}}:{known:false,timeoutSeconds:120,capabilities:['text','image','audio','tool_use'],capacity:{value:128000,source:'fallback',recognized:false}};
+  };
+  const confirmed=[],sourceId=f.config.ai.sources[0].id;
+  const coldDraft=f.engine.newModel(sourceId,'llama-3.3-70b-instruct',{kind:'chat',capabilities:['text','image','audio','tool_use']});
+  f.engine.editModel(undefined,{draftModel:coldDraft,fixedName:true,initialKnown:false,onConfirm:m=>confirmed.push(m)});
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.deepEqual(inputs.filter(i=>i.checked).map(i=>i.value),['text','image','audio','tool_use']);
+  // Catalog warms before user clicks confirm: save re-checks and updates unchecked fallback caps.
+  warm=true;
+  await editor.current.save({isConnected:true,values:{model:'llama-3.3-70b-instruct',maxContextTokens:'0',temperature:'',maxTokens:'',timeoutSeconds:'',extraBody:'{}'},querySelectorAll:()=>inputs.filter(i=>i.checked)});
+  assert.equal(metaCalls,2);assert.deepEqual([...confirmed[0].capabilities],['text','tool_use']);
+  // Manual edit on a cold-cache model is preserved even when catalog warms before save.
+  warm=false;
+  const manualInputs=['text','image','audio','tool_use'].map(value=>({value,checked:true}));
+  editor.groups.set('[name="capabilities"]',manualInputs);
+  f.engine.editModel(undefined,{draftModel:{...coldDraft,id:'manual-1'},fixedName:true,initialKnown:false,onConfirm:m=>confirmed.push(m)});
+  await new Promise(resolve=>setTimeout(resolve,0));
+  manualInputs[1].checked=false;manualInputs[1].onchange();
+  warm=true;
+  await editor.current.save({isConnected:true,values:{model:'llama-3.3-70b-instruct',maxContextTokens:'0',temperature:'',maxTokens:'',timeoutSeconds:'',extraBody:'{}'},querySelectorAll:()=>manualInputs.filter(i=>i.checked)});
+  assert.deepEqual([...confirmed[1].capabilities],['text','audio','tool_use']);
+  // Already-saved model keeps custom checkboxes even when warm metadata differs.
+  const savedInputs=['text','image','audio','tool_use'].map(value=>({value,checked:value==='text'||value==='image'}));
+  editor.groups.set('[name="capabilities"]',savedInputs);
+  f.engine.editModel('saved-1',{draftModel:{...coldDraft,id:'saved-1',capabilities:['text','image']},initialKnown:true,onConfirm:m=>confirmed.push(m)});
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.deepEqual(savedInputs.filter(i=>i.checked).map(i=>i.value),['text','image']);
+});
 
 // SPDX-License-Identifier: AGPL-3.0-only
 
@@ -536,7 +571,7 @@ test('engine UI models: failed and empty fetch clear stale candidates while pres
   f.P.api=async()=>({models:[]});await card.fetch();assert.match(card.body.innerHTML,/saved-voice/);assert.doesNotMatch(card.body.innerHTML,/data-provider-candidate=|breeze-tts-2/);assert.equal(card.controls.get('[data-provider-status]').textContent,'获取到 0 个模型');assert.deepEqual(f.config.ai,before);
 });
 
-for(const kind of ['chat','stt','tts','image','decision','embedding','rerank'])test(`engine UI catalog: ${kind} confirms multiple models without changing current assignments`,async()=>{
+for(const kind of ['chat','stt','tts','image','embedding','rerank'])test(`engine UI catalog: ${kind} confirms multiple models without changing current assignments`,async()=>{
   const f=await fixture(),old=modelEntry('previous',{kind});f.config.ai.models=[old];f.config.ai.assign[kind]=old.id;if(kind==='chat')f.config.ai.assign.chatSelections=[old.id];await f.engine.refreshConfig();
   const assignment=structuredClone(f.config.ai.assign),card=providerCardHarness(f,kind),names=Array.from({length:5},(_,i)=>`candidate-${i}`),api=f.P.api;
   f.P.api=(route,body)=>route==='/api/engine/models/list'?Promise.resolve({models:names.map(model=>({model,kind,capabilities:kind==='chat'?['text']:[]}))}):api(route,body);
@@ -571,7 +606,7 @@ test('engine UI models: ownstation keeps blank groups blank and accepts missing-
 });
 
 test('engine UI models: hidden fields retain saved values for every non-chat category',async()=>{
-  for(const kind of ['stt','tts','image','decision','embedding','rerank']){
+  for(const kind of ['stt','tts','image','embedding','rerank']){
     const f=await fixture(),editor=editorHarness(f),old=modelEntry('saved',{kind,capabilities:[],voice:'keep-voice',protocol:kind==='stt'?'mimo-asr':'auto'});
     f.config.ai.models=[old];await f.engine.refreshConfig();f.engine.editModel(old.id);
     assert.doesNotMatch(editor.current.html,/name="sourceId"|name="kind"|name="capabilities"|name="temperature"|name="maxTokens"|name="maxContextTokens"/);
@@ -588,9 +623,9 @@ test('engine UI models: hidden fields retain saved values for every non-chat cat
   const f=await fixture(),entry=f.engine.newModel('custom','model-name',{kind:'chat',maxContextTokens:1000000,capabilities:['text','image']});
   assert.equal(entry.maxContextTokens,0);assert.deepEqual([...entry.capabilities],['text','image']);
 });
-test('v2.1 专用判断模型仍能显示当前使用并改选，后台辅助入口已移除',async()=>{
- const f=await fixture();f.config.ai.models.push({id:'selected-score',sourceId:'custom',model:'score-a',kind:'decision',capabilities:[],enabled:true},{id:'other-score',sourceId:'custom',model:'score-b',kind:'decision',capabilities:[],enabled:true});f.config.ai.assign.decision='selected-score';f.config.ai.assign.background='retired';
- await f.engine.refreshConfig();f.models.restoreCategory('decision','custom');const html=f.engine.render('providers');assert.match(html,/当前使用/);assert.match(html,/data-card-model-use="other-score"/);assert.doesNotMatch(html,/data-card-model-use="selected-score"/);assert.doesNotMatch(f.engine.render('engine-home'),/后台辅助模型|data-model-pref="background"/);
+test('判断模型与后台辅助入口均已从界面移除，旧数据恢复不报错',async()=>{
+ const f=await fixture();f.config.ai.models.push({id:'selected-score',sourceId:'custom',model:'score-a',kind:'decision',capabilities:[],enabled:true});f.config.ai.assign.decision='selected-score';f.config.ai.assign.background='retired';
+ await f.engine.refreshConfig();f.models.restoreCategory('decision','custom');const html=f.engine.render('providers');assert.equal(f.models.getCategory(),'chat');assert.doesNotMatch(html,/data-model-category="decision"|score-a/);assert.doesNotMatch(f.engine.render('engine-home'),/后台辅助模型|data-model-pref="background"/);
 });
 function reconnectTimers(){
  let next=0;const pending=new Map();return {setTimeout:(fn,delay)=>{const id=++next;pending.set(id,{fn,delay});return id;},clearTimeout:id=>pending.delete(id),pending,

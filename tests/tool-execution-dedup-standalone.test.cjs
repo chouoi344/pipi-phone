@@ -9,7 +9,7 @@ const {createApp}=require('../server.cjs');
 const PASSWORD='Synthetic-dedup-only_2026!';
 const first='{"amountYuan":1,"note":"同一收款对象的明确两笔"}';
 const reordered='{"note":"同一收款对象的明确两笔","amountYuan":1}';
-function transfer(id,args=first){return {id,type:'function',function:{name:'wallet_action',arguments:JSON.stringify({operation:'send_transfer',...JSON.parse(args)})}};}
+function transfer(id,args=first){return {id,type:'function',function:{name:'send_transfer',arguments:args}};}
 function tools(...calls){return {role:'assistant',content:null,tool_calls:calls};}
 function answer(){return {role:'assistant',content:'固定协议测试结束。'};}
 async function until(check,label){
@@ -31,7 +31,7 @@ async function fixture(t,respond){
   const initialState=()=>{
     const state=S.initial();R.ensure(state);S.apply(state,'role.save',{name:'隔离转账角色'});
     for(const module of R.list())if(module.settings.some(setting=>setting.key==='enabled'))R.apply(state,module.id,{enabled:false});
-    R.apply(state,'waiting',{enabled:false,mode:'timer',idleSeconds:0,maxWaitSeconds:1});
+    R.apply(state,'waiting',{enabled:false,idleSeconds:0,maxWaitSeconds:1});
     R.apply(state,'segments',{enabled:false,minSeconds:0,maxSeconds:0});
     state.settings.ai.sources=[{id:'fixture',name:'本机固定协议',baseUrl:'http://127.0.0.1:'+upstream.address().port+'/v1',key:'synthetic-loopback-key',builtin:false}];
     state.settings.ai.models=[{id:'fixture',sourceId:'fixture',model:'fixture',kind:'chat',capabilities:['text','tool_use'],maxContextTokens:128000,timeoutSeconds:2,temperature:null,maxTokens:null,extraBody:{}}];
@@ -147,7 +147,7 @@ test('余额不足的同一笔转账可以在充值后执行',async()=>{
 });
 
 test('朋友圈改字重试不会重复发布，新消息仍然能发布',async t=>{
-  const post=(id,text)=>({id,type:'function',function:{name:'life_action',arguments:JSON.stringify({operation:'post_moment',text})}});
+  const post=(id,text)=>({id,type:'function',function:{name:'post_moment',arguments:JSON.stringify({text})}});
   const f=await fixture(t,(_,round,res)=>{
     if(round===1)return tools(post('post-first','晒晒今天的好天气'));
     if(round===2){res.writeHead(400);res.end('{}');return;}

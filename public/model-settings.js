@@ -6,13 +6,13 @@
   let config,category='chat';
   const testing=new Set();
   const ai=()=>config.ai;
-  const categories=[{id:'chat',label:'对话',use:'聊天模型',note:'聊天、识图和角色动作'},{id:'stt',label:'语音转文字',use:'语音转文字模型',note:'录完后转文字与语音条理解，分别选择模型'},{id:'tts',label:'文字转语音',use:'文字转语音模型',note:'把角色回复合成为语音'},{id:'image',label:'生成图片',use:'图片生成模型',note:'生成图片使用的模型'},{id:'decision',label:'判断',use:'判断模型',note:'为具体功能做选择或评分'},{id:'embedding',label:'嵌入',use:'嵌入模型',note:'查找相近的记忆或资料'},{id:'rerank',label:'重排序',use:'重排序模型',note:'把检索结果按相关程度排序'}];
-  const paths={decision:'<path d="M12 3v18M6 21h12M4 7h16M6 7l-4 8h8L6 7ZM18 7l-4 8h8l-4-8Z"/>',site:'<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 5h4M11 18h2"/>',connection:'<path d="m10 13 4-4M8 15l-1 1a3.5 3.5 0 0 1-5-5l4-4a3.5 3.5 0 0 1 5 0M13 17a3.5 3.5 0 0 0 5 0l4-4a3.5 3.5 0 0 0-5-5l-1 1"/>'};
+  const categories=[{id:'chat',label:'对话',use:'聊天模型',note:'聊天、识图和角色动作'},{id:'stt',label:'语音转文字',use:'语音转文字模型',note:'录完后转文字与语音条理解，分别选择模型'},{id:'tts',label:'文字转语音',use:'文字转语音模型',note:'把角色回复合成为语音'},{id:'image',label:'生成图片',use:'图片生成模型',note:'生成图片使用的模型'},{id:'embedding',label:'嵌入',use:'嵌入模型',note:'查找相近的记忆或资料'},{id:'rerank',label:'重排序',use:'重排序模型',note:'把检索结果按相关程度排序'}];
+  const paths={site:'<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 5h4M11 18h2"/>',connection:'<path d="m10 13 4-4M8 15l-1 1a3.5 3.5 0 0 1-5-5l4-4a3.5 3.5 0 0 1 5 0M13 17a3.5 3.5 0 0 0 5 0l4-4a3.5 3.5 0 0 0-5-5l-1 1"/>'};
   Object.assign(paths,{plug:'<g transform="rotate(45 12 12)" fill="currentColor" stroke="none"><path d="M11 1h2v3h3v3a4 4 0 0 1-8 0V4h3V1ZM8 18a4 4 0 0 1 8 0v2h-3v3h-2v-3H8v-2Z"/><path d="M9 10h2v3H9zm4 0h2v3h-2z"/></g>',settings:'<path d="m10 3-.6 2.3-2 .9-2.1-.7-2 3.4L5 10.5v3l-1.7 1.6 2 3.4 2.1-.7 2 .9L10 21h4l.6-2.3 2-.9 2.1.7 2-3.4-1.7-1.6v-3l1.7-1.6-2-3.4-2.1.7-2-.9L14 3Z"/><circle cx="12" cy="12" r="3"/>'});
   const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]}</svg>`;
   const templates=[
  {id:'compatible',name:'OpenAI 兼容',logo:'openai.svg',desc:'自定义服务',kinds:['chat','stt','tts','image','embedding']},
- {id:'choupi',name:'屁屁云站 (choupi.tech)',icon:'site',desc:'一站式对话·生图·BreezeBlue 语音',base:'https://choupi.tech/v1',defaultModelsByKind:{tts:['breeze-tts-2']},kinds:['chat','stt','tts','image','embedding','decision','rerank']},
+ {id:'choupi',name:'屁屁云站 (choupi.tech)',icon:'site',desc:'一站式对话·生图·BreezeBlue 语音',base:'https://choupi.tech/v1',defaultModelsByKind:{tts:['breeze-tts-2']},kinds:['chat','stt','tts','image','embedding','rerank']},
  {id:'deepseek',name:'DeepSeek',logo:'deepseek.svg',desc:'对话模型',base:'https://api.deepseek.com/v1',kinds:['chat']},
  {id:'openai',name:'OpenAI',logo:'openai.svg',desc:'官方服务',base:'https://api.openai.com/v1',kinds:['chat','stt','tts','image','embedding']},
  {id:'gemini',name:'Gemini',logo:'gemini.svg',desc:'Google',base:'https://generativelanguage.googleapis.com/v1beta/openai/',kinds:['chat']},
@@ -21,11 +21,6 @@
  {id:'silicon',name:'硅基流动',logo:'siliconflow.png',desc:'模型服务平台',base:'https://api.siliconflow.cn/v1',region:'中国站',kinds:['chat','stt','tts','embedding','rerank']},
  {id:'minimax',name:'MiniMax',logo:'minimax.png',desc:'原生语音合成',base:'https://api.minimax.cn/v1',region:'中国站',kinds:['tts']},
  {id:'breezeblue',name:'breezeblue',logo:'breezeblue.webp',desc:'原生语音合成（默认 breeze-tts-2）',base:'https://api.breeze.blue/v1',defaultModels:['breeze-tts-2'],kinds:['tts']},
- {id:'openrouter-system-one',name:'OpenRouter System One',icon:'decision',desc:'typesafe/jev-1.14（推荐）',base:'https://openrouter.ai/api/v1',defaultModels:['typesafe/jev-1.14','typesafe/jev-latest'],kinds:['decision']},
- {id:'typesafe-system-one',name:'TypeSafe System One',icon:'decision',desc:'官方 jev-1.14',base:'https://api.typesafe.ai/v1',defaultModels:['jev-1.14','jev-latest'],kinds:['decision']},
- {id:'vercel-system-one',name:'Vercel System One',icon:'decision',desc:'Vercel AI 网关',base:'https://ai-gateway.vercel.sh/typesafe/v1',defaultModels:['jev-1.14'],kinds:['decision']},
- {id:'system-one',name:'Custom System One',icon:'decision',desc:'自定义 /systemone 服务',defaultModels:['jev-1.14','typesafe/jev-1.14'],kinds:['decision']},
- {id:'decision-api',name:'OpenAI 兼容',logo:'openai.svg',desc:'用中转站轻量模型做判断',kinds:['decision']},
  {id:'rerank-api',name:'自定义重排序',icon:'connection',desc:'自定义服务',kinds:['rerank']}
 ];
 
@@ -216,7 +211,7 @@
   }
   function editCardModel(draft,model,candidate){
     const source=cardSource(draft),next=model||E().newModel(source.id,candidate?.model||'',{...candidate,kind:draft.kind});
-    E().editModel(model?.id,{draftModel:next,source,fixedName:Boolean(candidate),onConfirm:updated=>{
+    E().editModel(model?.id,{draftModel:next,source,fixedName:Boolean(candidate),initialKnown:model?true:Boolean(candidate?.known),onConfirm:updated=>{
       if(cardModels(draft).some(item=>item.id!==updated.id&&item.model===updated.model))throw new Error('这个型号已经添加');
       if(updated.kind==='chat'&&!updated.capabilities.includes('text'))throw new Error('聊天模型需要文本能力');
       changeModel(draft,updated.id,updated);

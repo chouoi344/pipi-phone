@@ -5,7 +5,7 @@ const base=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4
 const faces=[1,2,3].map(n=>'data:image/png;base64,'+Buffer.concat([base,Buffer.from([n])]).toString('base64'));
 function fixture(){
   let state=S.initial();S.apply(state,'role.save',{name:'照片角色',prompt:'本机测试'});S.apply(state,'role.save',{name:'其他角色'});const roleId=state.roles[0].id;
-  R.ensure(state);for(const id of ['actions','selfie'])state.settings.modules[id]=R.values(state,id);state.engine.data.selfie={photos:{}};state.roles[0].faceReferences=faces;state.roles[0].appearancePrompt='黑短发';state.settings.ai.assign.image='fixed-image';
+  R.ensure(state);for(const id of ['actions','selfie'])state.settings.modules[id]=R.values(state,id);state.engine.data.selfie={photos:{}};state.roles[0].faceReferences=faces;state.roles[0].appearancePrompt='黑短发';state.settings.ai.sources.push({id:'img-src',name:'隔离图源',baseUrl:'https://isolated.invalid/v1',key:'fixture',builtin:false});state.settings.ai.models.push({id:'fixed-image',sourceId:'img-src',kind:'image',model:'fixed-image'});state.settings.ai.assign.image='fixed-image';
   return {roleId,getState:()=>state,mutate:fn=>{const next=structuredClone(state),value=fn(next);state=next;return {state,value};},getRoleMessage:(role,id)=>state.messages.find(m=>m.roleId===role&&m.id===id)};
 }
 const run=(f,args,extra={})=>Tools.execute(args,{...f,...extra});
@@ -96,12 +96,27 @@ test('disabled daily selfie still allows scene, edit and reuse, while image perm
   await run(f,{mode:'scene',description:'画一只猫'});await run(f,{mode:'edit',description:'改背景',target:'latest_image'});await run(f,{mode:'album_reuse',description:''});
   for(const mode of modesForTest())for(const scope of ['friend','global']){const blocked=fixture();if(scope==='friend')blocked.getState().roles[0].imageMode='off';else blocked.getState().settings.modules.actions.allowImages=false;await assert.rejects(run(blocked,{mode,description:'画面'}),/当前不可用/);}
 });
-test('mode schema follows only static image model and selfie settings and stays stable as an album gains photos',()=>{
+test('send_photo hides hollow button when no image model and no reusable photos, and exposes slim schema otherwise',()=>{
   for(const enabled of [false,true])for(const modelReady of [false,true]){
     const f=fixture(),state=f.getState(),role=state.roles[0];state.settings.modules.selfie.enabled=enabled;state.settings.ai.assign.image=modelReady?'fixed-image':'';
-    const tools=Photo.tools[0].definitions(state,role),expected=modelReady?(enabled?['selfie','outfit','scene','edit','album_reuse']:['scene','edit','album_reuse']):['album_reuse'];
-    assert.deepEqual(tools[0].function.parameters.properties.mode.enum,expected);const before=JSON.stringify(R.tools(state,role));
-    state.engine.data.selfie.photos[f.roleId]=[{id:'new-photo',image}];state.engine.data.actions.roleMedia=[{id:'new-media',roleId:f.roleId,image}];assert.equal(JSON.stringify(R.tools(state,role)),before);
+    const tools=Photo.tools[0].definitions(state,role);
+    if(!modelReady){
+      assert.equal(tools.length,0,'hollow send_photo button must be hidden when no model and no photos');
+      state.engine.data.selfie.photos[f.roleId]=[{id:'new-photo',image}];
+      const reuseTools=Photo.tools[0].definitions(state,role);
+      assert.equal(reuseTools.length,1);
+      assert.deepEqual(reuseTools[0].function.parameters.properties.mode.enum,['album_reuse']);
+      assert.deepEqual(Object.keys(reuseTools[0].function.parameters.properties).sort(),['messageId','mode','sourceMediaId','targetSnippet']);
+      const before=JSON.stringify(R.tools(state,role));
+      state.engine.data.actions.roleMedia=[{id:'new-media',roleId:f.roleId,image}];
+      assert.equal(JSON.stringify(R.tools(state,role)),before);
+    }else{
+      const expected=enabled?['selfie','outfit','scene','edit','album_reuse']:['scene','edit','album_reuse'];
+      assert.deepEqual(tools[0].function.parameters.properties.mode.enum,expected);
+      for(const removed of ['shotPlan','mood','groupId','photoIndex','target'])assert.equal(tools[0].function.parameters.properties[removed],undefined);
+      const before=JSON.stringify(R.tools(state,role));
+      state.engine.data.selfie.photos[f.roleId]=[{id:'new-photo',image}];state.engine.data.actions.roleMedia=[{id:'new-media',roleId:f.roleId,image}];assert.equal(JSON.stringify(R.tools(state,role)),before);
+    }
   }
 });
 

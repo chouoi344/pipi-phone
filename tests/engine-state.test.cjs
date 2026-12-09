@@ -58,7 +58,7 @@ test('旧分段备份迁移官方默认，保留自定义阈值和间隔',()=>{
   assert.equal(current.intervalMode,'random');
   assert.equal(current.cleanupPattern,'');
   assert.equal(current.noSplitAbove,180);
-  assert.equal(current.maxSegments,undefined);
+  assert.equal(current.maxSegments,6);
   assert.equal(legacy.maxSegments,6);
   const restored=S.validateBackup(wrap(s),s);
   assert.deepEqual(R.values(restored,'segments'),current);
@@ -227,6 +227,7 @@ test('retired friend model IDs survive profile save and backup with global chat 
 
 function assertLegacyFields(actual,expected,location='state'){
   if(location.endsWith('.keyRevision')){assert.equal(typeof actual,'string',location);assert.ok(actual.length>0,location);return;}
+  if(location==='state.settings.ai.sources[4].kinds'){assert.deepEqual(actual,expected.filter(kind=>kind!=='decision'),location);return;}
   if(Array.isArray(expected)){assert.ok(Array.isArray(actual),location);assert.equal(actual.length,expected.length,location+' length');for(let index=0;index<expected.length;index++)assertLegacyFields(actual[index],expected[index],location+'['+index+']');return;}
   if(expected&&typeof expected==='object'){assert.ok(actual&&typeof actual==='object',location);for(const [key,value]of Object.entries(expected))assertLegacyFields(actual[key],value,location+'.'+key);return;}
   assert.equal(actual,expected,location);

@@ -7,17 +7,25 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const source=fs.readFileSync(path.join(__dirname,'../public/phone-frame.js'),'utf8');
-function fixture({touchPoints=1,fine=false}={}){
+function fixture({touchPoints=1,fine=false,userAgent,platform,standalone,displayMode='browser',initialInsets}={}){
  const created=[],events=[],observers=[],resizeObservers=[],frames=[],listeners=new Map();
- const node=()=>{const classes=new Set();return {classes,classList:{toggle(name,on){on?classes.add(name):classes.delete(name);}},style:{values:new Map(),setProperty(k,v){this.values.set(k,v);}},querySelector(){return null;},querySelectorAll(){return [];},setAttribute(){},getAttribute(){return null;}};};
+ const node=()=>{const classes=new Set(),attrs=new Map();return {classes,attrs,classList:{toggle(name,on){on?classes.add(name):classes.delete(name);}},style:{values:new Map(),setProperty(k,v){this.values.set(k,v);}},querySelector(){return null;},querySelectorAll(){return [];},setAttribute(k,v){attrs.set(k,String(v));},removeAttribute(k){attrs.delete(k);},getAttribute(k){return attrs.has(k)?attrs.get(k):null;}};};
  const shell=node(),view=node(),overlay=node(),root=node(),bottomBar=node();let owner='.bottom-tabs',preserved=0;
  bottomBar.parentElement=view;view.parentElement=shell;bottomBar.backgroundColor='rgb(247, 247, 247)';
  view.querySelector=selector=>owner&&selector.split(',').some(part=>part.trim()===':scope > '+owner)?bottomBar:null;
  const document={activeElement:null,addEventListener(name,fn){listeners.set('document:'+name,fn);},querySelector:()=>shell,getElementById:id=>id==='view'?view:overlay,documentElement:root,body:{append(e){created.push(e);}},createElement:tag=>({...node(),tag})};
- const insets={top:0,right:0,bottom:0,left:0};
+ const insets={top:0,right:0,bottom:0,left:0,...initialInsets};
  const pointer={matches:fine,addEventListener(name,fn){listeners.set('pointer:'+name,fn);}};
  const navigator={maxTouchPoints:touchPoints};
- const window={innerHeight:844,innerWidth:390,matchMedia:()=>pointer,Pipi:{preserveChatLayout(update){preserved++;update();}},addEventListener(name,fn){listeners.set(name,fn);},dispatchEvent(event){events.push(event.type);},visualViewport:{height:844,offsetTop:0,scale:1,addEventListener(name,fn){listeners.set('visual:'+name,fn);}}};
+ if(userAgent!==undefined)navigator.userAgent=userAgent;
+ if(platform!==undefined)navigator.platform=platform;
+ if(standalone!==undefined)navigator.standalone=standalone;
+ const matchMedia=query=>{
+  if(query==='(display-mode: standalone)')return {matches:displayMode==='standalone',addEventListener(){}};
+  if(query==='(display-mode: fullscreen)')return {matches:displayMode==='fullscreen',addEventListener(){}};
+  return pointer;
+ };
+ const window={innerHeight:844,innerWidth:390,matchMedia,Pipi:{preserveChatLayout(update){preserved++;update();}},addEventListener(name,fn){listeners.set(name,fn);},dispatchEvent(event){events.push(event.type);},visualViewport:{height:844,offsetTop:0,scale:1,addEventListener(name,fn){listeners.set('visual:'+name,fn);}}};
  const ResizeObserver=class{constructor(callback){this.callback=callback;resizeObservers.push(this);}observe(target,options){this.target=target;this.options=options;}};
  window.ResizeObserver=ResizeObserver;
  vm.runInNewContext(source,{document,window,navigator,getComputedStyle:e=>e.className==='phone-safe-probe'?Object.fromEntries(Object.entries(insets).map(([side,value])=>['padding'+side[0].toUpperCase()+side.slice(1),value+'px'])):{backgroundColor:e.backgroundColor||'transparent',getPropertyValue:key=>e.style.values.get(key)||''},MutationObserver:class{constructor(callback){this.callback=callback;observers.push(this);}observe(){}disconnect(){}},ResizeObserver,requestAnimationFrame:fn=>frames.push(fn),CustomEvent:class{constructor(type){this.type=type;}}});
@@ -113,4 +121,51 @@ test('keyboard inset remains correct when typing and dismissing while zoomed',()
  assert.equal(f.shell.style.values.get('--safe-bottom'),'0px','dismiss animation retains the covered state');
  f.window.visualViewport.height=422;f.listeners.get('visual:resize')();f.flush();
  assert.equal(f.shell.style.values.get('--safe-bottom'),'34px','dismissal restores the inset while zoom remains');
+});
+
+test('iOS standalone fullbleed flag enables 100vh only when top inset is nonzero and disables on opaque status bar or non-iOS',()=>{
+ const iphoneUa='Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
+ // Case 1: Opaque status bar iPhone standalone PWA (safe-top === 0, safe-bottom === 34) must NOT set fullbleed flag
+ const opaque=fixture({userAgent:iphoneUa,standalone:true,displayMode:'standalone',initialInsets:{top:0,bottom:34}});
+ assert.equal(opaque.root.getAttribute('data-pipi-ios-fullbleed'),null);
+ assert.equal(opaque.shell.style.values.get('--safe-top'),'0px');
+ assert.equal(opaque.shell.style.values.get('--safe-bottom'),'34px');
+
+ // Cold-start transition when WebKit resolves safe-top from 0 -> 62px on translucent standalone iPhone
+ opaque.insets.top=62;opaque.resizeObservers[0].callback();opaque.flush();
+ assert.equal(opaque.root.getAttribute('data-pipi-ios-fullbleed'),'true');
+
+ // Rotating translucent standalone iPhone to landscape clears top inset -> clears fullbleed flag
+ opaque.insets.top=0;opaque.insets.left=62;opaque.insets.right=62;opaque.insets.bottom=21;
+ opaque.listeners.get('resize')();opaque.flush();
+ assert.equal(opaque.root.getAttribute('data-pipi-ios-fullbleed'),null);
+
+ // Rotating back to portrait restores fullbleed flag
+ opaque.insets.top=62;opaque.insets.left=0;opaque.insets.right=0;opaque.insets.bottom=34;
+ opaque.listeners.get('resize')();opaque.flush();
+ assert.equal(opaque.root.getAttribute('data-pipi-ios-fullbleed'),'true');
+
+ // Case 2: Normal iOS Safari browser tab (navigator.standalone === false) never sets fullbleed even if safe-top > 0
+ const safariTab=fixture({userAgent:iphoneUa,standalone:false,displayMode:'standalone',initialInsets:{top:59,bottom:34}});
+ assert.equal(safariTab.root.getAttribute('data-pipi-ios-fullbleed'),null);
+
+ // Case 3: Android Chrome standalone PWA and native Android APK never set fullbleed
+ const androidPwa=fixture({userAgent:'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36',displayMode:'standalone',initialInsets:{top:24,bottom:24}});
+ assert.equal(androidPwa.root.getAttribute('data-pipi-ios-fullbleed'),null);
+ const androidApk=fixture({userAgent:'Mozilla/5.0 (Linux; Android 15; wv) Chrome/131.0 PipiPhoneAndroid/1.0',displayMode:'standalone',initialInsets:{top:24,bottom:24}});
+ assert.equal(androidApk.root.getAttribute('data-pipi-ios-fullbleed'),null);
+
+ // Case 4: iPadOS standalone (MacIntel + touchPoints > 1) and Request-Desktop-Website (navigator.standalone === true) respect rawTop > 0 vs 0
+ const ipadOpaque=fixture({userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15',platform:'MacIntel',touchPoints:5,standalone:true,displayMode:'standalone',initialInsets:{top:0,bottom:20}});
+ assert.equal(ipadOpaque.root.getAttribute('data-pipi-ios-fullbleed'),null);
+ const ipadFull=fixture({userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15',platform:'MacIntel',touchPoints:5,standalone:true,displayMode:'standalone',initialInsets:{top:24,bottom:20}});
+ assert.equal(ipadFull.root.getAttribute('data-pipi-ios-fullbleed'),'true');
+ const desktopUaIos=fixture({userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15',platform:'MacIntel',touchPoints:0,standalone:true,displayMode:'standalone',initialInsets:{top:59,bottom:34}});
+ assert.equal(desktopUaIos.root.getAttribute('data-pipi-ios-fullbleed'),'true');
+
+ // Case 5: Foreground resume (visibilitychange) and orientationchange re-measure safe area (covers Safari 14-15.3 & Live Activity transitions)
+ opaque.insets.top=0;opaque.listeners.get('orientationchange')();opaque.flush();
+ assert.equal(opaque.root.getAttribute('data-pipi-ios-fullbleed'),null);
+ opaque.insets.top=62;opaque.listeners.get('document:visibilitychange')();opaque.flush();
+ assert.equal(opaque.root.getAttribute('data-pipi-ios-fullbleed'),'true');
 });

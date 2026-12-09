@@ -28,15 +28,15 @@ test('估算按中文、emoji字素、图片和语音的规定计数',()=>{
 });
 test('长短回复都在自然停顿处拆分，标点保留',()=>{
   assert.deepEqual(D.split('你好。\n今天好吗？'),['你好。','今天好吗？']);
-  const text='一'.repeat(76)+'。\n'+'二'.repeat(76)+'。';assert.deepEqual(D.split(text),['一'.repeat(76)+'。','二'.repeat(76)+'。']);
-  assert.equal(D.split('一。二。三。四。五。六。七。').length,7);
-  assert.equal(D.split('一。二。三。四。五。六。七。').at(-1),'七。');
+  const text='一'.repeat(76)+'。\n'+'二'.repeat(76)+'。';assert.deepEqual(D.split(text),[text]);
+  assert.equal(D.split('一。二。三。四。五。六。七。').length,5);
+  assert.equal(D.split('一。二。三。四。五。六。七。',{maxSegments:8}).at(-1),'七。');
 });
 test('自然分段保留内部换行，150和151个Unicode码点没有整段切换',()=>{
   assert.deepEqual(D.split('第一行\n第二行。下一句！'),['第一行\n第二行。','下一句！']);
   const atLimit='😀'.repeat(148)+'。！';assert.equal([...atLimit].length,150);assert.deepEqual(D.split(atLimit),['😀'.repeat(148)+'。！']);
   const splitLimit='😀'.repeat(147)+'。好。';assert.equal([...splitLimit].length,150);assert.equal(D.split(splitLimit).length,2);
-  const overLimit='😀'+splitLimit;assert.deepEqual(D.split(overLimit),['😀'.repeat(148)+'。','好。']);
+  const overLimit='😀'+splitLimit;assert.deepEqual(D.split(overLimit),[overLimit]);
 });
 test('长短回复都遵守分段词与清理规则，关闭后保留原文',()=>{
   assert.deepEqual(D.split('你好。还好吗？！最后一句',{splitMode:'words',splitWords:'。\n？！'}),['你好','还好吗','最后一句']);
@@ -66,7 +66,7 @@ test('内容清理兼容自定义正则，长句有软停顿、无匹配或关�
   assert.deepEqual(D.split(text,{cleanupPattern:'.'}),[]);
   assert.deepEqual(D.split(text,{cleanupPattern:''}),['你好，来了。','还好吗？']);
   assert.deepEqual(D.split(text,{enabled:false,cleanupPattern:'，。'}),[text]);
-  assert.deepEqual(D.split(text,{noSplitAbove:5,cleanupPattern:'，。'}),['你好','来了','还好吗？']);
+  assert.deepEqual(D.split(text,{noSplitAbove:5,cleanupPattern:'，。'}),['你好来了还好吗？']);
   assert.deepEqual(D.split(text,{sentencePattern:'unmatched',cleanupPattern:'，。'}),[text]);
   assert.deepEqual(D.split('，。',{cleanupPattern:'，。'}),[]);
   assert.throws(()=>R.apply(f.state(),'segments',{cleanupPattern:'['}),/正则表达式无效/);
@@ -74,15 +74,15 @@ test('内容清理兼容自定义正则，长句有软停顿、无匹配或关�
 test('长回复合并短句，段落、Emoji、分段词和英文词保留完整',()=>{
   const sentence='带上相机再出发。',paragraph=sentence.repeat(40);
   const chunks=D.split(paragraph+'\n\n到了给我发消息。');
-  assert.equal(chunks.at(-1),'到了给我发消息。');
-  assert.equal(chunks.slice(0,-1).join(''),paragraph);
-  assert.ok(chunks.length>2 && chunks.length<40);
+  assert.deepEqual(chunks,[paragraph+'\n\n到了给我发消息。']);
+  assert.equal(chunks.length,1);
+  assert.equal(chunks[0].endsWith('到了给我发消息。'),true);
   const family='👨‍👩‍👧‍👦'.repeat(30);
   assert.deepEqual(D.split(family),[family]);
   const custom='甲'.repeat(180)+'<END>乙<END>丙';
   assert.deepEqual(D.split(custom,{splitMode:'words',splitWords:'<END>'}),['甲'.repeat(180),'乙','丙']);
   assert.deepEqual(D.split('a[+]b[+]c',{splitMode:'words',splitWords:'[+]'}),['a','b','c']);
-  assert.deepEqual(D.split('good morning everyone again',{noSplitAbove:9}),['good','morning','everyone','again']);
+  assert.deepEqual(D.split('good morning everyone again',{noSplitAbove:9}),['good morning everyone again']);
 });
 
 test('分段间隔和等待上限按声明计算',()=>{
@@ -217,49 +217,34 @@ test('统一正文过滤独立推理、完整和截断标签，同时保留metad
   for(const tag of ['<','<t','<thi','<think','<thinking','<think data-test='])assert.equal(visibleText('你好'+tag),'你好');
 });
 
-test('Gemini 以 thought 开头漏出的推理不当作回复，正文里的 thought 一词照常保留',()=>{
-  const {visibleText,leakedThought}=require('../lib/engine/response.cjs');
-  for(const text of ['thought\nThe user wants a selfie. The tool failed.','  Thought:\n分析一下','_thought\nplan','_thought The user...','THOUGHTS\n...','thought'])assert.equal(leakedThought(text),true,text),assert.equal(visibleText(text),'',text);
+test('明确思考标签被剔除，正文里的 thought 一词照常保留',()=>{
+  const {visibleText}=require('../lib/engine/response.cjs');
   assert.equal(visibleText('<thought>内部计划</thought>好呀'),'好呀');
   assert.equal(visibleText('好呀<thoughts>未闭合'),'好呀');
   assert.equal(visibleText('好呀<thou'),'好呀');
-  for(const text of ['thought you were busy','I thought so','thoughtful 的礼物','我在想thought这个词'])assert.equal(leakedThought(text),false,text),assert.equal(visibleText(text),text,text);
+  assert.equal(visibleText('```thinking\n内部草稿\n```\n好呀'),'好呀');
+  for(const text of ['thought you were busy','I thought so','thoughtful 的礼物','我在想thought这个词'])assert.equal(visibleText(text),text,text);
 });
 
-test('中途垮成推理的回复被识别，内部令牌不出现在可见正文',()=>{
+test('内部令牌不出现在可见正文，普通自然话术零误杀',()=>{
   const {visibleText,leakedReasoning}=require('../lib/engine/response.cjs');
-  const leaked='等着，这次不欠你了。\n不对，她肯定想要现在这张！而且系统有 `[媒体编号：11111111-2222-4333-8444-555555555555]`，但我不能再次拍摄或发图了（工具要求：接下来按你自己的人设，用一句自然的生活化消息告诉对方。不要说已发出失败的照片，不要提到模型、接口、工具或技术原因，也不要再次拍摄）。\n到时候我再用 `send_selfie(action: "resend")`。';
-  assert.equal(leakedReasoning(leaked),true);
-  for(const marker of ['[媒体编号：11111111-2222-4333-8444-555555555555]','不要说已发出失败的照片','不要再次拍摄','send_selfie(action: "resend")','action: "continue"','send_image('])assert.equal(leakedReasoning(marker),true,marker);
   assert.equal(leakedReasoning('主卧这会儿只留了盏阅读灯，刚拍出来背光黑了一半。'),false);
   assert.equal(visibleText('好的，编号是 [媒体编号：11111111-2222-4333-8444-555555555555] 哦'),'好的，编号是  哦');
-  assert.equal(visibleText('动态见 [动态编号：abc] 和【照片编号：p-1】'),'动态见  和');
+  assert.equal(visibleText('动态见 [动态编号：abc]、[动态 #1] 和【照片编号：p-1】'),'动态见 、 和');
 });
 
-test('中途垮成推理时只保留前面完整的台词，正常台词不受影响',()=>{
-  const {leakedReasoning,beforeLeak}=require('../lib/engine/response.cjs');
-  const leaked='等着，这次不欠你了。刚才灯闪黑了。\n\n先别急，等会儿再试试？\n\n不对，她肯定想要现在这张！（工具要求：不要再次拍摄）\n\n句子设计：\n灯太暗了。';
-  assert.equal(beforeLeak(leaked),'等着，这次不欠你了。刚才灯闪黑了。\n\n先别急，等会儿再试试？');
-  assert.equal(beforeLeak('用户想要一张自拍，但工具失败了。\n抱歉'),'');
-  assert.equal(beforeLeak('半句话没说完send_image('),'');
-  for(const text of ['句子设计','检查气泡断句','The user wants a selfie.','下轮她肯定会问，按工具返回值组织回答','按你自己的人设回应'])assert.equal(leakedReasoning(text),true,text);
-  for(const text of ['不对，是我记错了，今天周四。','不对，他应该是周三走的。','我们产品的用户想要更简单的界面。','你自己的人设别崩哈','下轮你请我吃饭。','下轮她肯定会问，你准备好了吗？','The user is always right.','按你说的做，明早八点叫你。']){
-    assert.equal(leakedReasoning(text),false,text);assert.equal(beforeLeak(text),text,text);
-  }
-});
-
-test('历史里的旧泄漏消息不回传给模型',async()=>{
-  const f=fixture({messages:[m('1','user','拍张自拍'),m('2','assistant','thought\nThe user wants a selfie. The tool returned ok:false.'),m('3','user','怎么了')]});
+test('历史里的纯思考标签消息不回传给模型',async()=>{
+  const f=fixture({messages:[m('1','user','拍张自拍'),m('2','assistant','<thought>The user wants a selfie. The tool returned ok:false.</thought>'),m('3','user','怎么了')]});
   await P.run(f.opts);
   const sent=f.requests.at(-1).messages.map(x=>typeof x.content==='string'?x.content:JSON.stringify(x.content)).join('\n');
   assert.doesNotMatch(sent,/The user wants a selfie/);assert.match(sent,/拍张自拍/);assert.match(sent,/怎么了/);
 });
 
-test('模型返回泄漏推理时按空回复重试，重试后的正常回复才送达',async t=>{
+test('模型仅返回空思考标签时按空回复重试且不附防漏提醒',async t=>{
   t.mock.method(require('node:timers/promises'),'setTimeout',async()=>{});
   const models=require('../lib/engine/models.cjs'),providers=require('../lib/providers.cjs');
   let calls=0;
-  t.mock.method(providers,'request',async()=>({choices:[{message:{role:'assistant',content:++calls===1?'thought\nI should apologize.':'抱歉，刚才没拍好'}}]}));
+  t.mock.method(providers,'request',async()=>({choices:[{message:{role:'assistant',content:++calls===1?'<think>I should apologize.</think>':'抱歉，刚才没拍好'}}]}));
   const state={settings:{preset:{},providers:{}},roles:[]};models.migrate(state);
   // A known capacity skips the public model catalog, so this test cannot cache it for the others.
   models.save(state,{sources:[...models.sanitize(state.settings.ai).sources,{id:'custom',name:'隔离测试',baseUrl:'https://example.invalid/v1',key:'k',builtin:false}],models:[{id:'g',sourceId:'custom',model:'gemini-3-flash',kind:'chat',capabilities:['text'],maxContextTokens:8000,temperature:null,maxTokens:null,timeoutSeconds:2,extraBody:{},voice:'alloy'}],assign:{chat:'g',chatFallbacks:[],compress:'',caption:'',stt:'',tts:'',image:'',embedding:''}});
@@ -366,11 +351,13 @@ test('整理模型自身容量不足时记录失败并截断历史，不发送�
 
 test('自动识别容量在首轮压缩、整理预算和实际聊天请求中一致生效',async t=>{
   // 留出新版固定规则的容量；旧历史仍超过预算，继续验证整轮裁剪。
-  const Models=require('../lib/engine/models.cjs'),Providers=require('../lib/providers.cjs');
+  const Models=require('../lib/engine/models.cjs'),Providers=require('../lib/providers.cjs'),Catalog=require('../lib/engine/model-catalog.cjs');
+  Catalog.resetCache();t.after(()=>Catalog.resetCache());
   t.mock.method(globalThis,'fetch',async url=>{
     assert.equal(url,'https://models.dev/api.json');
     return {ok:true,json:async()=>({isolated:{models:{chat:{id:'auto-pipeline-chat',limit:{context:1500}},summary:{id:'auto-pipeline-summary',limit:{context:300}}}}})};
   });
+  await Catalog.warmPublicCatalog();
   const requests=[];
   t.mock.method(Providers,'request',async(config,path,{body})=>{
     requests.push({config,body});return {choices:[{message:{role:'assistant',content:'已回复'}}]};
@@ -415,7 +402,7 @@ test('最新轮估算放得下时不吞掉上游实际返回的容量错误',asy
 
 
 test('跨轮媒体清单移入本轮背景且只列自己图片标识与描述，模型看到已修改的当前资料',async()=>{
- const f=fixture(),state=f.state(),role=state.roles[0];Object.assign(role,{name:'当前名字',bio:'修改后的签名',patText:'肩膀',avatar:'data:image/png;base64,PRIVATE_AVATAR',cover:'data:image/png;base64,PRIVATE_COVER'});
+ const f=fixture({messages:[m('1','user','看看刚才那张照片')]}),state=f.state(),role=state.roles[0];Object.assign(role,{name:'当前名字',bio:'修改后的签名',patText:'肩膀',avatar:'data:image/png;base64,PRIVATE_AVATAR',cover:'data:image/png;base64,PRIVATE_COVER'});
  state.engine.data.actions.roleMedia=[{id:'OWN_MEDIA',roleId:'r',prompt:'海边日落',image:'data:image/png;base64,PRIVATE_IMAGE'},{id:'OTHER_MEDIA',roleId:'other',prompt:'OTHER_DESCRIPTION',image:'data:image/png;base64,OTHER_IMAGE'}];
  await P.run(f.opts);const content=JSON.stringify(f.requests[0].messages);
  for(const text of ['当前名字','修改后的签名','肩膀','头像：已设置','封面：已设置','OWN_MEDIA','海边日落'])assert.ok(content.includes(text),text);

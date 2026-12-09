@@ -141,7 +141,7 @@ test('体检单保留内置公开模型名称并将大量记录压缩在易发�
   const text=copied[0],lines=text.split('\n');
   for(const model of builtinNames)assert.ok(text.includes(model),`missing builtin model ${model}`);
   assert.match(text,/最近 10 轮，共 25 轮/);
-  assert.match(text,/近 90 天共 92 条记录/);
+  assert.match(text,/近 90 天共 91 条记录/);
   assert.ok(lines.length<=40,`expected concise checkup <=40 lines, got ${lines.length}`);
   assert.doesNotMatch(text,/role-secret|未公开模型名称/);
 });

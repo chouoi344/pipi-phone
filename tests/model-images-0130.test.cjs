@@ -49,15 +49,11 @@ test('引用和合并转发保持原有文字上下文行为，不额外向模�
   for(const message of [quote,forward])assert.equal(typeof Pipeline.render(f.state(),message,true,f.dataDir,new Set()).content,'string');
 });
 
-test('完整性判断读取服务端原图绑定副本；runtime保留两个引用',async t=>{
+test('完整性判断兼容入口读取服务端原图绑定副本，不改变原图',async t=>{
   const f=fixture(t),captured=[];f.state().settings.ai.models.push({id:'decision',sourceId:'isolated',kind:'decision',model:'jev-test',protocol:'system-one'});f.state().settings.ai.assign.decision='decision';
   t.mock.method(Providers,'request',async(config,route,options)=>{captured.push(options.body);return {answers:{complete:{probability:0.9}}};});
   for(const modelImage of [f.copy,f.missing])await One.evaluateCompleteness(f.state(),{modelId:'decision',images:[{image:f.original,modelImage}],dataDir:f.dataDir});
   const work=Media.resolveImageBytes(f.dataDir,ModelImages.cached(f.dataDir,f.original).url).buffer;assert.equal(Object.values(captured[0].assets)[0].data_base64,work.toString('base64'));assert.equal(Object.values(captured[1].assets)[0].data_base64,work.toString('base64'));assert.deepEqual(Media.resolveImageBytes(f.dataDir,f.original).buffer,f.originalBytes);
-  R.apply(f.state(),'waiting',{mode:'cloud',idleSeconds:0.2,maxWaitSeconds:1});let input;
-  t.mock.method(One,'evaluateCompleteness',async(state,options)=>{input=options.images;return {complete:true};});
-  const message=f.message();message.status='pending';f.state().messages.push(message);const runtime=Runtime.create({getState:f.getState,mutate:f.mutate,dataDir:f.dataDir});
-  try{runtime.enqueue(f.roleId,message.id);await until(()=>input);assert.deepEqual(input,[{image:f.original,modelImage:f.copy}]);}finally{await runtime.close();}
 });
 
 test('改图始终发送原图绑定的服务端副本，参考原地址保持不变',async t=>{

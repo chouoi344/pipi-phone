@@ -33,8 +33,12 @@ wait "$installer"
 # Ask the same authenticated endpoint the About page uses, through the HTTPS proxy.
 origin=https://127.0.0.1
 password=$(openssl rand -hex 20)
+setup_token=$(docker compose exec -T pipi-phone cat /app/data/setup-token.txt)
+[[ $setup_token =~ ^[0-9a-f]{48}$ ]]
+printf '{"displayName":"Install check","password":"%s","setupToken":"%s"}' "$password" "$setup_token" |
 curl -fsS -c "$root/test.cookies" -H "Origin: $origin" -H 'Content-Type: application/json' \
-  -d "{\"displayName\":\"Install check\",\"password\":\"$password\"}" "$origin/api/setup" >/dev/null
+  --data-binary @- "$origin/api/setup" >/dev/null
+unset password setup_token
 curl -fsS -b "$root/test.cookies" "$origin/api/updates/status" |
   python3 -c 'import json,sys; result=json.load(sys.stdin); assert result["workerAvailable"] and result["canUpdate"], result'
 

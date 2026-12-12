@@ -179,7 +179,7 @@ jobs:
         run: |
           set -euo pipefail
           git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
-          git restore --source "$GITHUB_SHA" --worktree -- tests/compose-updater-docker.cjs
+          git restore --source "$GITHUB_SHA" --worktree -- tests/compose-updater-docker.cjs tests/install-https-smoke.sh
       - name: Verify real image replacement, retained data and failure recovery
         run: |
           node tests/compose-updater-docker.cjs

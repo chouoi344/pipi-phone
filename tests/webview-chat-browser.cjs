@@ -80,8 +80,10 @@ async function exerciseVoiceOverlay(page, {width, tap, capture}) {
       const shell = document.querySelector('.phone-shell');
       const safeBottom = shell.getBoundingClientRect().bottom - parseFloat(getComputedStyle(shell).getPropertyValue('--safe-bottom'));
       const box = selector => document.querySelector(selector).getBoundingClientRect().toJSON();
-      return {safeBottom, bubble:box('.vg-bubble'), hint:box('.vg-release-hint'), send:box('.vg-send-area svg'),
-        targets:[box('.vg-target[data-mode=cancel] i'), box('.vg-target[data-mode=text] i')]};
+      // The release hint is inside the send surface. The two visible drag
+      // targets are the entire pills, not their hidden decorative icons.
+      return {safeBottom, bubble:box('.vg-bubble'), hint:box('.vg-send-area .vg-release-hint'), send:box('.vg-send-area'),
+        targets:[box('.vg-target[data-mode=cancel]'), box('.vg-target[data-mode=text]')]};
     });
     await capture('voice-hold');
     assert.ok(layout.bubble.width >= 100 && layout.bubble.height >= 40,
@@ -89,11 +91,13 @@ async function exerciseVoiceOverlay(page, {width, tap, capture}) {
     for (const target of layout.targets) {
       assert.ok(target.width >= 44 && target.height >= 44 && layout.bubble.bottom < target.top,
         'the recording actions should be reachable below the bubble');
-      assert.ok(target.bottom < layout.hint.top && layout.hint.bottom <= layout.send.top &&
-        layout.send.bottom <= layout.safeBottom + 1, 'the actions and prompt should clear the system controls');
+      assert.ok(target.bottom < layout.hint.top && layout.send.top <= layout.hint.top &&
+        layout.hint.width > 0 && layout.hint.height > 0 &&
+        layout.hint.bottom <= Math.min(layout.send.bottom, layout.safeBottom + 1),
+        'the actions and release prompt should clear the system controls: ' + JSON.stringify(layout));
     }
     for (const mode of ['text', 'cancel']) {
-      await move(await center('.vg-target[data-mode=' + mode + '] i'));
+      await move(await center('.vg-target[data-mode=' + mode + ']'));
       await page.waitForSelector('.vg-surface[data-mode=' + mode + ']');
     }
   } finally {

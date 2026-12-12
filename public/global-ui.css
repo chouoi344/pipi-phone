@@ -1231,7 +1231,11 @@ html[data-skin="classic"] body .view-stack-layer[data-route="chat"] > .topbar h2
   font-size:17px; line-height:1.41176; font-weight:500; letter-spacing:0; color:rgba(0,0,0,.9);
 }
 html[data-skin="classic"] body #view[data-route="chat"] > .chat-messages,
-html[data-skin="classic"] body .view-stack-layer[data-route="chat"] > .chat-messages,
+html[data-skin="classic"] body .view-stack-layer[data-route="chat"] > .chat-messages {
+  /* 仅设置底色，保留聊天背景的 cover 和居中定位。 */
+  background-color:#f2f2f2;
+  background-repeat:no-repeat;
+}
 html[data-skin="classic"] body #view .me-content,
 html[data-skin="classic"] body .view-stack-layer .me-content,
 html[data-skin="classic"] body .model-ui,

@@ -1,6 +1,6 @@
 # 全站 UI 元素与新皮肤验收总清单
 
-源码版本：0.16.0。生成时间：2026-12-12T21:45:22.139Z。本文件与同名 JSON 由 docs/skin-coverage/build-ui-registry.cjs 只读提取生成。
+源码版本：0.16.1。生成时间：2026-12-12T23:39:58.208Z。本文件与同名 JSON 由 docs/skin-coverage/build-ui-registry.cjs 只读提取生成。
 
 这是一份静态源码实例清单。每个模板节点、弹层调用、控件辅助函数调用、图标资源与引用都有独立 ID 和精确行列；循环列表记录模板及数据展开规则，不能把会随好友/消息数量变化的页面写成固定 DOM 总数。这里的数量可复算，静态列入清单不代表手机画面已经通过验收。
 
@@ -2368,7 +2368,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | ICO-0011 | public/icons/pipi-512.png | png / 10763 | 0（可能由动态名称/映射引用） |
 | ICO-0012 | public/icons/pipi.svg | svg / 1715 | public/index.html:25:26 |
 | ICO-0013 | public/icons/ui/add-friend-outlined.svg | svg / 921 | public/app.js:56:85; public/app.js:1865:347; public/app.js:1870:31 |
-| ICO-0014 | public/icons/ui/add-outlined.svg | svg / 334 | public/global-ui.css:1630:27; public/global-ui.css:1630:73; public/waterdrop-shell.css:31:114; public/waterdrop-shell.css:31:159; public/app.js:1861:384 |
+| ICO-0014 | public/icons/ui/add-outlined.svg | svg / 334 | public/global-ui.css:1634:27; public/global-ui.css:1634:73; public/waterdrop-shell.css:31:114; public/waterdrop-shell.css:31:159; public/app.js:1861:384 |
 | ICO-0015 | public/icons/ui/add2-outlined.svg | svg / 438 | public/app.js:45:40; public/app.js:2089:266; public/app.js:2095:196; public/engine-ui.js:811:165; public/personas.js:64:15; public/worldbooks.js:212:222 |
 | ICO-0016 | public/icons/ui/address-book-filled.svg | svg / 602 | 0（可能由动态名称/映射引用） |
 | ICO-0017 | public/icons/ui/address-book-outlined.svg | svg / 903 | public/app.js:44:29; src/web/app/chat-actions.js:339:28 |
@@ -2489,12 +2489,12 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | IUS-0031 | literal-resource-url /  | /icons/ui/chevron-right.svg | lor:currentColor;-webkit-mask:url("/icons/ui/chevron-right.svg") center/contain no-repeat;mask:url("/icons/ui/chevron-right.svg") center/contain no-repeat;float:right;} .model-parameters[open] > summary::after {transform:rotate(90deg);} /* Status, conversatio | public/global-ui.css:748:229 |
 | IUS-0032 | literal-resource-url /  | /icons/ui/scan.svg | an"] .cell-icon::after {content:"";width:22px;height:22px;background:currentColor;-webkit-mask:url('/icons/ui/scan.svg') center/contain no-repeat;mask:url('/icons/ui/scan.svg') center/contain no-repeat;} #view .classic-chat-filters .filter-label, .phone-shell | public/global-ui.css:776:296 |
 | IUS-0033 | literal-resource-url /  | /icons/ui/scan.svg | x;background:currentColor;-webkit-mask:url('/icons/ui/scan.svg') center/contain no-repeat;mask:url('/icons/ui/scan.svg') center/contain no-repeat;} #view .classic-chat-filters .filter-label, .phone-shell > .view-stack-layer .classic-chat-filters .filter-label | public/global-ui.css:776:352 |
-| IUS-0034 | literal-resource-url /  | /icons/ui/add-outlined.svg | body .view-stack-layer > .topbar [data-rp-action="create-menu"] > .icon { -webkit-mask-image:url('/icons/ui/add-outlined.svg'); mask-image:url('/icons/ui/add-outlined.svg'); width:21px; height:21px; } html[data-skin="waterdrop"] body #view:not([data-route= | public/global-ui.css:1630:27 |
-| IUS-0035 | literal-resource-url /  | /icons/ui/add-outlined.svg | on="create-menu"] > .icon { -webkit-mask-image:url('/icons/ui/add-outlined.svg'); mask-image:url('/icons/ui/add-outlined.svg'); width:21px; height:21px; } html[data-skin="waterdrop"] body #view:not([data-route="chat"]) .cell-title, html[data-skin="waterdro | public/global-ui.css:1630:73 |
-| IUS-0036 | literal-resource-url /  | /icons/ui/people-filled.svg | pt> <script src="/local-cache.js?v=1"></script> <title>屁屁机</title> <link rel="prefetch" href="/icons/ui/people-filled.svg?v=0.16.0" as="image" type="image/svg+xml" crossorigin> <link rel="icon" href="/icons/pipi.svg" type="image/svg+xml"> <link rel=" | public/index.html:24:30 |
-| IUS-0037 | literal-resource-url /  | /icons/pipi.svg | i/people-filled.svg?v=0.16.0" as="image" type="image/svg+xml" crossorigin> <link rel="icon" href="/icons/pipi.svg" type="image/svg+xml"> <link rel="manifest" href="/manifest.webmanifest"> <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" si | public/index.html:25:26 |
+| IUS-0034 | literal-resource-url /  | /icons/ui/add-outlined.svg | body .view-stack-layer > .topbar [data-rp-action="create-menu"] > .icon { -webkit-mask-image:url('/icons/ui/add-outlined.svg'); mask-image:url('/icons/ui/add-outlined.svg'); width:21px; height:21px; } html[data-skin="waterdrop"] body #view:not([data-route= | public/global-ui.css:1634:27 |
+| IUS-0035 | literal-resource-url /  | /icons/ui/add-outlined.svg | on="create-menu"] > .icon { -webkit-mask-image:url('/icons/ui/add-outlined.svg'); mask-image:url('/icons/ui/add-outlined.svg'); width:21px; height:21px; } html[data-skin="waterdrop"] body #view:not([data-route="chat"]) .cell-title, html[data-skin="waterdro | public/global-ui.css:1634:73 |
+| IUS-0036 | literal-resource-url /  | /icons/ui/people-filled.svg | pt> <script src="/local-cache.js?v=1"></script> <title>屁屁机</title> <link rel="prefetch" href="/icons/ui/people-filled.svg?v=0.16.1" as="image" type="image/svg+xml" crossorigin> <link rel="icon" href="/icons/pipi.svg" type="image/svg+xml"> <link rel=" | public/index.html:24:30 |
+| IUS-0037 | literal-resource-url /  | /icons/pipi.svg | i/people-filled.svg?v=0.16.1" as="image" type="image/svg+xml" crossorigin> <link rel="icon" href="/icons/pipi.svg" type="image/svg+xml"> <link rel="manifest" href="/manifest.webmanifest"> <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" si | public/index.html:25:26 |
 | IUS-0038 | literal-resource-url /  | /icons/apple-touch-icon.png | svg+xml"> <link rel="manifest" href="/manifest.webmanifest"> <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" sizes="180x180"> <link rel="stylesheet" href="/tokens.css"> <link rel="stylesheet" href="/vendor/weui.min.css?v=0.12.0"> <lin | public/index.html:27:38 |
-| IUS-0039 | literal-resource-url /  | /icons/ui/wechat.svg | <meta name="color-scheme" content="light"> <title>屁屁机 · 生活隔离验收</title> <link rel="icon" href="/icons/ui/wechat.svg?v=0.16.0" type="image/svg+xml"> <link rel="stylesheet" href="/vendor/weui.min.css?v=0.12.0"> <link rel="stylesheet" href="/styles.css?v | public/life-preview.html:9:26 |
+| IUS-0039 | literal-resource-url /  | /icons/ui/wechat.svg | <meta name="color-scheme" content="light"> <title>屁屁机 · 生活隔离验收</title> <link rel="icon" href="/icons/ui/wechat.svg?v=0.16.1" type="image/svg+xml"> <link rel="stylesheet" href="/vendor/weui.min.css?v=0.12.0"> <link rel="stylesheet" href="/styles.css?v | public/life-preview.html:9:26 |
 | IUS-0040 | literal-resource-url /  | /icons/ui/moment.svg | dth:17px;height:17px} .life-navigation .life-moments-mark{background:currentColor;-webkit-mask:url('/icons/ui/moment.svg') center/contain no-repeat;mask:url('/icons/ui/moment.svg') center/contain no-repeat} .life-navigation .life-wardrobe-mark{background:curre | public/life-ui.css:13:79 |
 | IUS-0041 | literal-resource-url /  | /icons/ui/moment.svg | background:currentColor;-webkit-mask:url('/icons/ui/moment.svg') center/contain no-repeat;mask:url('/icons/ui/moment.svg') center/contain no-repeat} .life-navigation .life-wardrobe-mark{background:currentColor;-webkit-mask:url('/vendor/native-icons/shopping.sv | public/life-ui.css:13:137 |
 | IUS-0042 | literal-resource-url /  | /vendor/native-icons/shopping.svg | r/contain no-repeat} .life-navigation .life-wardrobe-mark{background:currentColor;-webkit-mask:url('/vendor/native-icons/shopping.svg') center/contain no-repeat;mask:url('/vendor/native-icons/shopping.svg') center/contain no-repeat} .life-navigation .chat-mark | public/life-ui.css:14:80 |
@@ -4795,7 +4795,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/engine.css:326 | .lm-import-error | background:#fff3ed | .engine-content .lm-import-error |
 | public/global-ui.css:255 | .empty-state | background:linear-gradient(#c8ccd3,#c8ccd3) 50% 38% / 24px 2px no-repeat,linear-gradient(#c8ccd3,#c8ccd3) 40% 60% / 14px 2px no-repeat | #view .empty-state::before |
 | public/global-ui.css:255 | .empty-state | background:linear-gradient(#c8ccd3,#c8ccd3) 50% 38% / 24px 2px no-repeat,linear-gradient(#c8ccd3,#c8ccd3) 40% 60% / 14px 2px no-repeat | .phone-shell > .view-stack-layer .empty-state::before |
-| public/global-ui.css:2279 | .receipt-file-label | background:var(--bg-pressed,#e0e8e6) | #overlay .receipt-file-label:active |
+| public/global-ui.css:2283 | .receipt-file-label | background:var(--bg-pressed,#e0e8e6) | #overlay .receipt-file-label:active |
 | public/life-ui.css:72 | .life-error | background:#fff0ef | .life-error |
 | public/life-ui.css:316 | .add-sticker | background:#fafafa | .life-stickers .sticker-grid .add-sticker |
 | public/moon-controls.css:121 | .life-crop-confirm | background:#d6dfc8 | html[data-skin="moon"] .life-crop-dialog .life-crop-confirm |
@@ -4849,7 +4849,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/account-ui.js | 3972 | 18 | f1f36b305e46176944d0d697f8c92d6bbea1170398598e76a45676148643002c |
 | public/android-page.css | 12478 | 0 | fcbf84c802930356b6bbb741de37667957feca323a710fb024459f259262a2fd |
 | public/android-page.js | 65775 | 29 | be0c66cdaecb8a46eb20cee5afd9385b1be839445b38c0955ec30b5ff3319f80 |
-| public/app.js | 330795 | 501 | 8989d3e348ae812eae8ab0a7d2a34b81cb56d79e67b2e3025ecec9eb2bda102b |
+| public/app.js | 330795 | 501 | 6229e32e52236d5d8ab401408bdbe300929ec6fb068d2d180f938a0aade42846 |
 | public/audio-input.js | 8316 | 0 | f15e9dbcfcc247709c9134181435ff6e9c0a937b4bb280647550c7122b6435f7 |
 | public/browser-compat.js | 11068 | 7 | 76c542ad6c35c9e6bf323c7c566ee54282115bca19eecbe8b846b2948f22449c |
 | public/chat-details.css | 2338 | 0 | becc1c10f21586498cb784c60199bd9f02a2f2fbf41ef38ab31de4ef6e937d55 |
@@ -4870,18 +4870,18 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/engine-ui.js | 112318 | 308 | 2e9e57502ca830f101be37c4ff56045c202d3ea0fd5edeafa8b1018ee1b4e58c |
 | public/engine.css | 26344 | 0 | 30256b9437ed0ee87ab907c16a3207e3b7c1f1820f04e2bfef21e2b1ac07b8db |
 | public/features.css | 67323 | 0 | 71c2a33d747906c08a8a329af902a74afd37ec79de90365360ebbf4d38f63d70 |
-| public/features.js | 144151 | 384 | 1126eb82a66dd858285b2b45b2a3b2c130e0f54a6f23c2134a1403fe28daa014 |
+| public/features.js | 144151 | 384 | c1fd0cda331f1b570a37bf2ee7c81ce90b15c478a3c13df0cbfa59f3ba4dc9a0 |
 | public/first-use-notice.css | 2880 | 0 | 10dec046eae8f18b4b3a07d2886a78d3eaec492586f003653b1efea5b71855c3 |
 | public/first-use-notice.js | 4572 | 10 | f38b9fe01b3155205d0fd9fe3a3410f1cf9c5837aa9d4979a2fdd892397ee479 |
-| public/global-ui.css | 219046 | 0 | 14352d84eede60a3b685ff2231bb4a53d8b0e612b9bdad8e9247b08679f16176 |
+| public/global-ui.css | 219181 | 0 | da4c843184c60d3a1e6eb061da5345d14812f9ad150794950fdc1d33bf128162 |
 | public/history-search.js | 5363 | 6 | fc5c49f0fd24ed06a40bee9ddcbcc079d8c3de2e52d72f33b9e9c1759c92ae8f |
-| public/index.html | 8592 | 9 | 7940b518a52273657ef899d5c7099ffef85b8542908fb773695b7b6ea2f66f0b |
+| public/index.html | 8592 | 9 | 4f5fcaa5778e53b98579e60040140127454e464047435331615df81d1881da81 |
 | public/interaction-compat.css | 1346 | 0 | c1304788bf2af4111f9d13d65703ebd0ab483496cb663f05655b27bb50e170eb |
 | public/life-basic.css | 6970 | 0 | 394a1c026ce0a0783401bab691f4c6bb46558be52549595b827e8024e7e7ee65 |
 | public/life-basic.js | 16919 | 42 | fff872fcfd9c9af27571168e4adc49fc0c561c7afc8b39ff2d917ffe311e78e1 |
 | public/life-crop.css | 2838 | 0 | ee01ee74652723d2cadbadb0e57484ddb0b7372ff5c780449e70216a67efe5c1 |
 | public/life-crop.js | 19770 | 15 | 1b29b824cc7953fdfdc95ef6a10ac0cd514b13086b5fe30473fe7e2acec1ebe0 |
-| public/life-preview.html | 3398 | 1 | f46559fa24a6bb9e56bd671156fea5e330ae2a19ce719c0594c76f5b55848d47 |
+| public/life-preview.html | 3398 | 1 | 6c248192cf956adf06b093848673dc377259f3cd8245f4332d6e9e977a86af81 |
 | public/life-timeline.css | 3030 | 0 | 95f6fa631f5c1183a388854021935475d31b509cda01cd0b5ad49b5dd14919c1 |
 | public/life-ui.css | 25513 | 0 | a399e27f9f743915f9c51eaaa3f28535abb3bf8098f9403ae827400a8e38daf2 |
 | public/life-ui.js | 50296 | 129 | e2574b8bc18f90eea4363a1f2ddd3c9b30c024fd31104af9b4a8c47d791df2f8 |

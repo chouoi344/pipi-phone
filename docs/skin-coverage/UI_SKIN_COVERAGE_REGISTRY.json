@@ -1,7 +1,7 @@
 {
   "formatVersion": 3,
-  "generatedAt": "2026-12-12T21:45:22.139Z",
-  "projectVersion": "0.16.0",
+  "generatedAt": "2026-12-12T23:39:58.208Z",
+  "projectVersion": "0.16.1",
   "sourceRoot": ".",
   "scope": "Current browser source (public + src/web); Android bundled copies excluded from source totals. Active engine schema metadata and CSS skin coverage audit included.",
   "countingUnits": {
@@ -1838,7 +1838,7 @@
     }
   ],
   "cssSkinCoverageAudit": {
-    "parsedCssRuleCount": 7478,
+    "parsedCssRuleCount": 7479,
     "unoverriddenClassicOpaqueCount": 47,
     "unblurredWaterdropCardBlockCount": 3,
     "bottomSheetGeometryRuleCount": 118,
@@ -1915,7 +1915,7 @@
       },
       {
         "file": "public/global-ui.css",
-        "line": 2279,
+        "line": 2283,
         "token": ".receipt-file-label",
         "declaration": "background:var(--bg-pressed,#e0e8e6)",
         "selector": "#overlay .receipt-file-label:active"
@@ -2776,19 +2776,19 @@
       {
         "className": "sheet-actions",
         "file": "public/global-ui.css",
-        "line": 1862,
+        "line": 1866,
         "snippet": "html[data-skin=\"waterdrop\"] body #overlay > .sheet-actions { position:absolute; left:10px; right:10px; bottom:0; width:auto }"
       },
       {
         "className": "pt-settings-sheet",
         "file": "public/global-ui.css",
-        "line": 1862,
+        "line": 1866,
         "snippet": "html[data-skin=\"waterdrop\"] body #overlay > .pt-settings-sheet.sheet-actions { position:absolute; left:10px; right:10px; bottom:0; width:auto }"
       },
       {
         "className": "sheet-actions",
         "file": "public/global-ui.css",
-        "line": 1862,
+        "line": 1866,
         "snippet": "html[data-skin=\"waterdrop\"] body #overlay > .pt-settings-sheet.sheet-actions { position:absolute; left:10px; right:10px; bottom:0; width:auto }"
       },
       {
@@ -32085,15 +32085,15 @@
       "attributes": {
         "class": "fw-feature-icon",
         "aria-hidden": "true",
-        "style": "--fw-icon:url('/icons/ui/EXPR   .svg?v=0.16.0')"
+        "style": "--fw-icon:url('/icons/ui/EXPR   .svg?v=0.16.1')"
       },
       "categories": [
         "visual"
       ],
       "selector": "span.fw-feature-icon",
       "label": "",
-      "source": "<span class=\"fw-feature-icon\" aria-hidden=\"true\" style=\"--fw-icon:url('/icons/ui/${name}.svg?v=0.16.0')\">",
-      "origin": "name => `<span class=\"fw-feature-icon\" aria-hidden=\"true\" style=\"--fw-icon:url('/icons/ui/${name}.svg?v=0.16.0')\"></span>`",
+      "source": "<span class=\"fw-feature-icon\" aria-hidden=\"true\" style=\"--fw-icon:url('/icons/ui/${name}.svg?v=0.16.1')\">",
+      "origin": "name => `<span class=\"fw-feature-icon\" aria-hidden=\"true\" style=\"--fw-icon:url('/icons/ui/${name}.svg?v=0.16.1')\"></span>`",
       "templateMultiplicity": "one-per-render-branch",
       "states": [
         "normal",
@@ -32103,7 +32103,7 @@
       "priority": "L4",
       "coverageStatus": "STATIC_ONLY",
       "id": "DOM-00459",
-      "reviewKey": "4c6db2ec7fc6ef797b0404a1",
+      "reviewKey": "993a5178004c26de417f47fb",
       "reviewKeyCount": 1
     },
     {
@@ -111255,13 +111255,13 @@
       "usageSites": [
         {
           "file": "public/global-ui.css",
-          "line": 1630,
+          "line": 1634,
           "column": 27,
           "kind": "literal-resource-url"
         },
         {
           "file": "public/global-ui.css",
-          "line": 1630,
+          "line": 1634,
           "column": 73,
           "kind": "literal-resource-url"
         },
@@ -114314,9 +114314,9 @@
     {
       "kind": "literal-resource-url",
       "file": "public/global-ui.css",
-      "line": 1630,
+      "line": 1634,
       "column": 27,
-      "offset": 172184,
+      "offset": 172281,
       "url": "/icons/ui/add-outlined.svg",
       "context": "body .view-stack-layer > .topbar [data-rp-action=\"create-menu\"] > .icon { -webkit-mask-image:url('/icons/ui/add-outlined.svg'); mask-image:url('/icons/ui/add-outlined.svg'); width:21px; height:21px; } html[data-skin=\"waterdrop\"] body #view:not([data-route=",
       "id": "IUS-0034"
@@ -114324,9 +114324,9 @@
     {
       "kind": "literal-resource-url",
       "file": "public/global-ui.css",
-      "line": 1630,
+      "line": 1634,
       "column": 73,
-      "offset": 172230,
+      "offset": 172327,
       "url": "/icons/ui/add-outlined.svg",
       "context": "on=\"create-menu\"] > .icon { -webkit-mask-image:url('/icons/ui/add-outlined.svg'); mask-image:url('/icons/ui/add-outlined.svg'); width:21px; height:21px; } html[data-skin=\"waterdrop\"] body #view:not([data-route=\"chat\"]) .cell-title, html[data-skin=\"waterdro",
       "id": "IUS-0035"
@@ -114338,7 +114338,7 @@
       "column": 30,
       "offset": 1277,
       "url": "/icons/ui/people-filled.svg",
-      "context": "pt> <script src=\"/local-cache.js?v=1\"></script> <title>屁屁机</title> <link rel=\"prefetch\" href=\"/icons/ui/people-filled.svg?v=0.16.0\" as=\"image\" type=\"image/svg+xml\" crossorigin> <link rel=\"icon\" href=\"/icons/pipi.svg\" type=\"image/svg+xml\"> <link rel=\"",
+      "context": "pt> <script src=\"/local-cache.js?v=1\"></script> <title>屁屁机</title> <link rel=\"prefetch\" href=\"/icons/ui/people-filled.svg?v=0.16.1\" as=\"image\" type=\"image/svg+xml\" crossorigin> <link rel=\"icon\" href=\"/icons/pipi.svg\" type=\"image/svg+xml\"> <link rel=\"",
       "id": "IUS-0036"
     },
     {
@@ -114348,7 +114348,7 @@
       "column": 26,
       "offset": 1385,
       "url": "/icons/pipi.svg",
-      "context": "i/people-filled.svg?v=0.16.0\" as=\"image\" type=\"image/svg+xml\" crossorigin> <link rel=\"icon\" href=\"/icons/pipi.svg\" type=\"image/svg+xml\"> <link rel=\"manifest\" href=\"/manifest.webmanifest\"> <link rel=\"apple-touch-icon\" href=\"/icons/apple-touch-icon.png\" si",
+      "context": "i/people-filled.svg?v=0.16.1\" as=\"image\" type=\"image/svg+xml\" crossorigin> <link rel=\"icon\" href=\"/icons/pipi.svg\" type=\"image/svg+xml\"> <link rel=\"manifest\" href=\"/manifest.webmanifest\"> <link rel=\"apple-touch-icon\" href=\"/icons/apple-touch-icon.png\" si",
       "id": "IUS-0037"
     },
     {
@@ -114368,7 +114368,7 @@
       "column": 26,
       "offset": 338,
       "url": "/icons/ui/wechat.svg",
-      "context": "<meta name=\"color-scheme\" content=\"light\"> <title>屁屁机 · 生活隔离验收</title> <link rel=\"icon\" href=\"/icons/ui/wechat.svg?v=0.16.0\" type=\"image/svg+xml\"> <link rel=\"stylesheet\" href=\"/vendor/weui.min.css?v=0.12.0\"> <link rel=\"stylesheet\" href=\"/styles.css?v",
+      "context": "<meta name=\"color-scheme\" content=\"light\"> <title>屁屁机 · 生活隔离验收</title> <link rel=\"icon\" href=\"/icons/ui/wechat.svg?v=0.16.1\" type=\"image/svg+xml\"> <link rel=\"stylesheet\" href=\"/vendor/weui.min.css?v=0.12.0\"> <link rel=\"stylesheet\" href=\"/styles.css?v",
       "id": "IUS-0039"
     },
     {
@@ -125032,7 +125032,7 @@
     {
       "file": "public/app.js",
       "bytes": 330795,
-      "sha256": "8989d3e348ae812eae8ab0a7d2a34b81cb56d79e67b2e3025ecec9eb2bda102b",
+      "sha256": "6229e32e52236d5d8ab401408bdbe300929ec6fb068d2d180f938a0aade42846",
       "records": 501
     },
     {
@@ -125158,7 +125158,7 @@
     {
       "file": "public/features.js",
       "bytes": 144151,
-      "sha256": "1126eb82a66dd858285b2b45b2a3b2c130e0f54a6f23c2134a1403fe28daa014",
+      "sha256": "c1fd0cda331f1b570a37bf2ee7c81ce90b15c478a3c13df0cbfa59f3ba4dc9a0",
       "records": 384
     },
     {
@@ -125175,8 +125175,8 @@
     },
     {
       "file": "public/global-ui.css",
-      "bytes": 219046,
-      "sha256": "14352d84eede60a3b685ff2231bb4a53d8b0e612b9bdad8e9247b08679f16176",
+      "bytes": 219181,
+      "sha256": "da4c843184c60d3a1e6eb061da5345d14812f9ad150794950fdc1d33bf128162",
       "records": 0
     },
     {
@@ -125188,7 +125188,7 @@
     {
       "file": "public/index.html",
       "bytes": 8592,
-      "sha256": "7940b518a52273657ef899d5c7099ffef85b8542908fb773695b7b6ea2f66f0b",
+      "sha256": "4f5fcaa5778e53b98579e60040140127454e464047435331615df81d1881da81",
       "records": 9
     },
     {
@@ -125224,7 +125224,7 @@
     {
       "file": "public/life-preview.html",
       "bytes": 3398,
-      "sha256": "f46559fa24a6bb9e56bd671156fea5e330ae2a19ce719c0594c76f5b55848d47",
+      "sha256": "6c248192cf956adf06b093848673dc377259f3cd8245f4332d6e9e977a86af81",
       "records": 1
     },
     {

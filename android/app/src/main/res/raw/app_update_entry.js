@@ -20,7 +20,7 @@
     section.dataset.androidAppUpdate = '';
     section.innerHTML = '<a class="cell plain-cell" href="/__android/update"><span class="cell-body"><span class="cell-title">安卓 App 更新</span></span><span class="icon mask-icon chevron" aria-hidden="true"></span></a>';
     const link = section.firstElementChild;
-    link.querySelector('.chevron').style.setProperty('--icon-url', "url('/icons/ui/arrow-outlined.svg?v=0.16.0')");
+    link.querySelector('.chevron').style.setProperty('--icon-url', "url('/icons/ui/arrow-outlined.svg?v=0.16.1')");
     const group = view.querySelector('.about-updates');
     if (!webEntry && group) group.prepend(section);
     else anchor.after(section);

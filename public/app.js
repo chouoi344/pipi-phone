@@ -5,7 +5,7 @@
   const toastEl = document.getElementById('toast');
   // Native layout/interaction reference: alexiscn/WeChatSwift (MIT code).
   // UI icons use Lucide (ISC/MIT) in /icons/ui and WeUI Icon (MIT) / MDI (Apache-2.0) in /vendor/native-icons.
-  const iconVersion = '0.16.0';
+  const iconVersion = '0.16.1';
   const legacySkinLayout = /Android 10[; )].* Chrome\/74\./.test(globalThis.navigator?.userAgent||"");
   if(legacySkinLayout) document.documentElement.dataset.legacySkinLayout='true';
   const assetIcon = (name, color = false, cls = '') => color

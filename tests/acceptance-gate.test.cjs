@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {order,validateCell,validateNav,expected,compare,jobs}=require('./acceptance-gate.cjs');
+const plan=require('./fixtures/ui-review-plan.json');
+test('验收计划覆盖所有设备组合，新增或变更入口必须复核',()=>{
+  const cells=expected(plan);
+  assert.equal(new Set(cells.map(c=>[c.engine,c.dir,c.key].join('/'))).size,cells.length);
+  for(const engine of ['chromium','webkit'])for(const skin of plan.skins)for(const width of [320,390]){
+    const cases=cells.filter(c=>c.width===width&&c.engine===engine&&c.skin===skin);
+    for(const label of ['providers','role-config-wardrobe','unsaved','callback-error','retry','tag-contacts','role-persona-detail'])assert.ok(cases.some(x=>x.label===label));
+  }
+  for(const script of ['page-draft-leave','dialog-states','model-discovery','ui-page-audit'])assert.equal(jobs(plan).filter(j=>j.script===script).length,2);
+  assert.throws(()=>compare({...plan,signatures:{...plan.signatures,newUI:'button'}},plan));
+});
+test('关于页须能打开四种声明、收起重开并保留随包许可，旧的下拉框不能放行',()=>{
+  const cell={key:'classic-320-about',skin:'classic',width:320,label:'about',dir:'pages',engine:'webkit'};
+  const about={panels:['界面','图像','数据','组件'],reopened:true,source:true,footer:true};
+  const fields=[{tag:'a',label:'下载随包许可',reasons:[],w:54,h:26}];
+  const data={...cell,about,fields,route:'about',issues:[],bars:[],images:[],seams:[]};
+  validateCell(cell,data);
+  for(const bad of [{panels:about.panels.slice(0,-1)},{reopened:false},{source:false},{footer:false}]){
+    assert.throws(()=>validateCell(cell,{...data,about:{...about,...bad}}));
+  }
+  assert.throws(()=>validateCell(cell,{...data,fields:[{...fields[0],label:'源代码'}]}),/随包许可不可见/);
+  assert.throws(()=>validateCell(cell,{...data,fields:[...fields,{...fields[0],tag:'select'}]}),/旧许可下拉框/);
+});
+test('白带、错皮肤、空控件、错误层级不能靠通过标记放行',()=>{
+  const c={key:'waterdrop-390-unsaved',skin:'waterdrop',width:390,label:'unsaved',dir:'dialogs',engine:'webkit'};
+  const d={...c,title:'有未保存的修改',settings:true,fields:[{id:'ok',reasons:[],w:100,h:44}],buttons:[['继续编辑',100,44,true],['放弃并离开',100,44,true]],height:0,whiteRun:0,reasons:[],seams:[],bars:[],images:[],route:'providers'};
+  validateCell(c,d);
+  for(const bad of [{skin:'classic'},{fields:[]},{whiteRun:11},{height:12},{buttons:[]},{route:'engine-home'},{seams:[{height:2}]}]){
+    assert.throws(()=>validateCell(c,{...d,...bad}));
+  }
+  const report={engine:'webkit',passed:true,steps:[],writes:[],errors:[]};
+  const add=(step,route='providers',expanded='')=>report.steps.push({step,actual:{route,history:route,expanded,dirty:!!expanded,depth:0},expected:{route}});
+  assert.throws(()=>validateNav(report,'webkit'));
+  for(const key of order.filter(x=>!x.startsWith('edgeSwipe-'))){
+    add(key,key.endsWith('-parent')?'engine-home':key==='chat-return'?'chat':'providers',key.endsWith('-resume')?'ds':'');
+    const step=report.steps.at(-1);
+    if(key.endsWith('-prompt'))Object.assign(step.actual,{depth:1,prompt:'有未保存的修改',dirty:true});
+    if(key==='chat-discard')step.actual.stack=['chats','chat'];
+  }
+  validateNav(report,'webkit');
+  assert.throws(()=>validateNav({...report,steps:report.steps.filter(x=>x.step!=='header-prompt')},'webkit'));
+  const first=report.steps.find(x=>x.step==='header-discard');
+  first.expected.route=first.actual.route=first.actual.history='engine-home';
+  assert.throws(()=>validateNav(report,'webkit'),/跳级/);
+});
+test('当前源码、组件登记和已核对计划完全一致',()=>{
+  compare(require('./acceptance-gate.cjs').inventory().plan,plan);
+});
+test('同一上级页面中分区未切换或实际表单错误时不能放行',()=>{
+  for(const [route,label,detail] of [['role-config','role-config-photo',{panels:['photo'],selected:['photo']}],
+    ['engine-module','engine-module-voice',{moduleId:['voice','voice']}]]){
+    const cell={key:'classic-320-'+label,engine:'chromium',dir:'pages',skin:'classic',width:320,label};
+    const record={...cell,route,...detail,fields:[{id:'ok',reasons:[],w:44,h:44}],issues:[],bars:[],seams:[],images:[]};
+    validateCell(cell,record);
+    assert.throws(()=>validateCell(cell,{...record,panels:['memory'],moduleId:['voice','selfie']}));
+  }
+});
+
+test('Android 10 WebView 74 的图标与资料按钮兼容分支随普通包交付',()=>{
+  const fs=require('node:fs'),vm=require('node:vm');
+  const app=fs.readFileSync('public/app.js','utf8');
+  const css=fs.readFileSync('public/global-ui.css','utf8');
+  const setup=app.slice(app.indexOf('const legacySkinLayout'),app.indexOf('const assetIcon'));
+  for(const [agent,legacy] of [['Android 10; wv) Chrome/74.0.3729.185',true],['Android 10; wv) Chrome/120.0',false],['Android 15; wv) Chrome/130.0',false],['iPhone; Mobile Safari/605',false]]){
+    const dataset={};
+    vm.runInNewContext(setup,{document:{documentElement:{dataset}},navigator:{userAgent:agent}});
+    assert.equal(!!dataset.legacySkinLayout,legacy);
+  }
+  assert.match(css,/html\[data-legacy-skin-layout\] body \.icon\.mask-icon[^{]+\{[^}]*-webkit-mask:none!important;[^}]*var\(--icon-url\)/);
+  assert.ok(app.includes('legacySkinLayout?\'<button data-nav="profile"'));
+});

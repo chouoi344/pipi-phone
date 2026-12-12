@@ -53,6 +53,18 @@ function restored(input=fixture()){
   return {...clean,state:{...clean.state,messages:clean.rows},pages:clean.pages.map(page=>({...page,rows:page.ids.map(id=>byId.get(id)),head:byId.get(page.headId)||null}))};
 }
 
+test('cached chat readiness survives a second checkpoint without storing a model or its ID',()=>{
+  for(const chat of ['private-model-id','']){
+    const input=fixture();
+    input.state.settings.ai={assign:{chat},sources:[{key:'private-key'}],models:[{id:chat}]};
+    const cached=restored(input);
+    for(const snapshot of [cached,Cache.checkpoint(cached,at)]){
+      assert.deepEqual(snapshot.state.settings.ai,{sources:[],models:[],assign:{},cachedChatReady:Boolean(chat)});
+      assert.doesNotMatch(JSON.stringify(snapshot),/private-model-id|private-key/);
+    }
+  }
+});
+
 test('display checkpoint keeps the latest 300 in server order, persona identity and permissions without credentials or prompts',()=>{
   const input=fixture();input.pages[0].rows[469].meta={transcript:'语音原文',toolHistory:[{token:'TOOL-SECRET'}],providerPrompt:'PROVIDER-SECRET',quote:{content:'引用文字',key:'QUOTE-SECRET'}};
   input.state.settings.modules={outreach:{quietHoursEnabled:true,quietStart:'23:00',quietEnd:'07:00',instruction:'QUIET-SECRET'},voice:{defaultMode:'off'}};

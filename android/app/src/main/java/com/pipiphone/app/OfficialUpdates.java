@@ -53,7 +53,7 @@ final class OfficialUpdates {
             String value = entry.trim();
             if (value.matches("pipi_session=[a-f0-9]{64}")) return value;
         }
-        throw new IOException("当前没有有效的服务器登录，请先登录小手机");
+        throw new IOException("当前没有有效的服务器登录，请先登录屁屁机");
     }
 
     static final class Transfer {
@@ -123,7 +123,7 @@ final class OfficialUpdates {
             int status = connection.getResponseCode();
             assertCurrentSession(); transfer.check();
             if (status >= 300 && status < 400) throw new IOException("安卓更新接口发生重定向，已停止请求");
-            if (status == 401 || status == 403) throw new IOException("服务器登录已失效，请重新进入小手机后再试");
+            if (status == 401 || status == 403) throw new IOException("服务器登录已失效，请重新进入屁屁机后再试");
             if (status == 409) throw new ReleaseChangedException();
             if (status == 404 || status == 405 || status == 501) throw new IOException("当前服务器尚不支持安卓更新，请先更新网页程序");
             if (status != 200) throw new IOException("安卓更新接口返回 " + status + "，请稍后重试");

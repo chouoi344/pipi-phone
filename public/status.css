@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: GPL-3.0-only
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
  * Original status layout; icons retain the existing vendor attribution.
  * No screenshot or proprietary status artwork is included.
  */
@@ -85,3 +86,11 @@ html[data-pipi-soft-keyboard="true"] .status-editor{padding-top:8px;padding-bott
 html[data-pipi-soft-keyboard="true"] .status-description-field{margin-top:12px}
 html[data-pipi-soft-keyboard="true"] .status-description-field textarea{min-height:72px}
 html[data-pipi-soft-keyboard="true"] .status-editor-footer{padding-top:16px}
+/* Only the text box gives up height when the keyboard crowds the save row.
+   The field still scrolls internally, and validation errors can scroll the form. */
+html[data-pipi-keyboard-compact="true"] .status-editor > form{height:100%}
+html[data-pipi-keyboard-compact="true"] .status-description-field,
+html[data-pipi-keyboard-compact="true"] .status-description-field textarea{min-height:44px}
+html[data-pipi-keyboard-compact="true"] .status-description-field textarea{max-height:100%}
+html[data-pipi-keyboard-compact="true"] .status-error:empty{margin-top:0}
+html[data-pipi-keyboard-compact="true"] .status-editor-footer{padding-top:clamp(0px,calc(var(--app-height,100vh) - 256px),16px)}

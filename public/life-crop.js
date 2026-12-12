@@ -33,13 +33,13 @@
         hint: '拖动和缩放，选取聊天界面显示的背景区域',
       };
     }
-    const isWaterdrop = document.documentElement.dataset.skin === 'waterdrop';
+    const roundAvatar = ['waterdrop', 'moon'].includes(document.documentElement.dataset.skin);
     return {
       title: '调整头像',
       ratio: 1,
       exportMaxW: 640,
       exportMaxH: 640,
-      circleGuide: isWaterdrop,
+      circleGuide: roundAvatar,
       cardGuide: false,
       hint: '拖动图片调整位置，双指或滑块缩放',
     };
@@ -482,6 +482,7 @@
         document.querySelector('#overlay .modal-sheet')?.remove();
         document.querySelector('#overlay').append(dialog);
         dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
+        globalThis.PipiPrepareDialog?.(dialog);
         dialog.showModal();
       }
       resizeObserver?.observe(stage);

@@ -36,7 +36,7 @@ final class ServerLogin {
     private ServerLogin() {}
 
     static Session login(TrustedOrigin origin, String password) throws Failure {
-        if (password.isEmpty()) throw new Failure("password", "请先输入小手机密码。");
+        if (password.isEmpty()) throw new Failure("password", "请先输入屁屁机密码。");
         if (password.length() > 256) throw new Failure("password", "密码太长了，请检查后再试。");
         HttpURLConnection connection = null;
         try {
@@ -52,15 +52,15 @@ final class ServerLogin {
             finally { java.util.Arrays.fill(body, (byte)0); }
             int status = connection.getResponseCode();
             if (status >= 300 && status < 400)
-                throw new Failure("address", "这个网址会跳转到其他地址。请填写小手机最终打开的网址。");
+                throw new Failure("address", "这个网址会跳转到其他地址。请填写屁屁机最终打开的网址。");
             if (status == 401) throw new Failure("password", "密码不对，请再试一次。");
             if (status == 429) throw new Failure("form", "试的次数太多了，请过一会儿再试。");
             if (status != 200) {
                 String code = errorCode(connection);
                 if ("SETUP_REQUIRED".equals(code))
-                    throw new Failure("form", "这部小手机还没设置密码，请先用浏览器打开这个网址，设置好密码后再来登录。");
-                if (status == 404) throw new Failure("address", "这个网址没有找到小手机，请检查网址是否填对。");
-                throw new Failure("form", "这部小手机暂时无法登录，请稍后再试。（" + status + "）");
+                    throw new Failure("form", "这部屁屁机还没设置密码，请先用浏览器打开这个网址，设置好密码后再来登录。");
+                if (status == 404) throw new Failure("address", "这个网址没有找到屁屁机，请检查网址是否填对。");
+                throw new Failure("form", "这部屁屁机暂时无法登录，请稍后再试。（" + status + "）");
             }
             // Successful login includes the complete history. Only its response
             // headers are needed here, so no history is copied into native memory.
@@ -70,7 +70,7 @@ final class ServerLogin {
                     if (validSessionCookie(cookie)) return new Session(cookie);
                 }
             }
-            throw new Failure("form", "服务器没有提供有效的登录凭据，请检查小手机服务后重试。");
+            throw new Failure("form", "服务器没有提供有效的登录凭据，请检查屁屁机服务后重试。");
         } catch (SSLException unsafe) {
             throw new Failure("address", "这个网址的安全证书有问题，请修好证书后再连接。");
         } catch (UnknownHostException missing) {
@@ -78,7 +78,7 @@ final class ServerLogin {
         } catch (SocketTimeoutException timeout) {
             throw new Failure("form", "连接花的时间太久了，请检查网络后再试。");
         } catch (IOException offline) {
-            throw new Failure("form", "暂时连不上这部小手机，请检查网址和网络后再试。");
+            throw new Failure("form", "暂时连不上这部屁屁机，请检查网址和网络后再试。");
         } catch (JSONException invalid) {
             throw new IllegalStateException("Unable to encode login request", invalid);
         } finally { if (connection != null) connection.disconnect(); }

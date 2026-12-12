@@ -3,9 +3,10 @@
 // Compile the real asset/protocol/origin implementation against Android boundary
 // stubs. The handshake peer is an ephemeral loopback HTTP server, never a model.
 const fs=require('node:fs'),path=require('node:path'),{execFileSync}=require('node:child_process');
-const root=path.resolve(__dirname,'..'),jdk=process.env.PIPI_ANDROID_TEST_JDK||process.env.JAVA_HOME||'C:/Program Files/Eclipse Adoptium/jdk-17.0.21.10002-hotspot',jar=process.env.PIPI_ANDROID_TEST_JSON_JAR||'C:/Users/34483/.codex/standalone-android/json-20240303.jar',binary=name=>path.join(jdk,'bin',name+(process.platform==='win32'?'.exe':''));
+const root=path.resolve(__dirname,'..'),jdk=process.env.PIPI_ANDROID_TEST_JDK||process.env.JAVA_HOME||'C:/Program Files/Eclipse Adoptium/jdk-17.0.21.10002-hotspot',jar=process.env.PIPI_ANDROID_TEST_JSON_JAR||require('node:path').join(require('node:os').homedir(),'.codex','standalone-android','json-20240303.jar'),binary=name=>path.join(jdk,'bin',name+(process.platform==='win32'?'.exe':''));
 const output=fs.mkdtempSync(path.join(process.env.PIPI_TEST_OUTPUT_ROOT||require('node:os').tmpdir(),'pipi-android-protocol-')),classes=path.join(output,'classes');fs.mkdirSync(classes,{recursive:true});
 const stubs={
+ 'com/pipiphone/app/BuildConfig.java':'package com.pipiphone.app;final class BuildConfig {static boolean CUSTOM_PUSH_BUILD;}',
  'android/content/Context.java':'package android.content; public abstract class Context {public abstract android.content.res.AssetManager getAssets();}',
  'android/content/res/AssetManager.java':'package android.content.res; public abstract class AssetManager {public abstract java.io.InputStream open(String name) throws java.io.IOException;}',
  'android/content/SharedPreferences.java':'package android.content; public interface SharedPreferences {String getString(String key,String fallback); Editor edit(); interface Editor {Editor putString(String key,String value);Editor remove(String key);void apply();}}',

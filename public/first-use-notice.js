@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: AGPL-3.0-only */
+// SPDX-License-Identifier: AGPL-3.0-only
 (() => {
   'use strict';
 
@@ -9,7 +9,6 @@
     if (shownInPage && !replay) return;
     try {
       if (!replay && localStorage.getItem(seenKey)) return;
-      localStorage.setItem(seenKey, '1');
     } catch (error) {
       // Browsers with storage disabled can still read the notice and finish setup.
       if (error.name !== 'SecurityError' && error.name !== 'QuotaExceededError') throw error;
@@ -85,7 +84,32 @@
       if (startedOutside && outside(event)) dismiss();
       startedOutside = false;
     });
-    notice.showModal();
+    // Do not put a second top-layer dialog over the rotation screen, or
+    // record a first-use notice the user could not yet read.
+    function present() {
+      if (!notice.isConnected) return;
+      const rotation = document.getElementById('portrait-notice');
+      if (rotation?.hasAttribute('open')) {
+        rotation.addEventListener('close', present, {once:true});
+        return;
+      }
+      if (typeof notice.showModal !== 'function') {
+        globalThis.PipiPrepareDialog(notice);
+        shade.addEventListener('pointerdown', () => { startedOutside = true; });
+        shade.addEventListener('pointercancel', () => { startedOutside = false; });
+        shade.addEventListener('click', event => {
+          event.stopPropagation();
+          if (startedOutside) dismiss();
+          startedOutside = false;
+        });
+      }
+      notice.showModal();
+      try { localStorage.setItem(seenKey, '1'); }
+      catch (error) {
+        if (error.name !== 'SecurityError' && error.name !== 'QuotaExceededError') throw error;
+      }
+    }
+    present();
   }
 
   window.PipiFirstUseNotice = { show };

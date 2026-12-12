@@ -21,7 +21,7 @@ test('120 visible bubbles reuse HTML; one append/edit, payment status or transcr
  vm.runInContext(`let state={profile:{name:'Me'},roles:[{id:'alice',name:'Alice'}],messages:Array.from({length:120},(_,i)=>({id:'m'+i,roleId:'alice',sender:'user',type:'text',status:'sent',createdAt:i*1000,content:'text '+i})),wallet:{transactions:[{id:'tx',roleId:'alice',status:'pending',amountCents:300}]}};
  state.messages[118]={...state.messages[118],type:'transfer',meta:{transactionId:'tx'}};state.messages[119]={...state.messages[119],type:'voice',meta:{durationMs:1000,transcript:'saved voice'}};
  const displayMessages=rows=>rows;const route={arg:'alice'},runtimeIndex=Sync.createIndex(),messagesForRole=id=>runtimeIndex.read(state).messagesByRole.get(id)||[],messageById=id=>runtimeIndex.read(state).messagesById.get(id),transactionById=id=>runtimeIndex.read(state).transactionsById.get(id);
- const chatHistoryPageSize=120,chatHistoryWindows=new Map(),chatScrolls=new Map(),chatRowHTML=new Map(),transcriptViews=new Map(),retryingMessages=new Set();let calls=0,focusMessageId='',forceBottomRole='',chatSelection=null;const pendingSends=new Map();
+ const chatHistoryPageSize=120,chatHistoryWindows=new Map(),chatScrolls=new Map(),chatRowHTML=new Map(),transcriptViews=new Map(),retryingMessages=new Set();let calls=0,focusMessageId='',forceBottomRole='',chatSelection=null;const pendingSends=new Map(),failedSends=new Map();
  const esc=value=>String(value??''),richText=value=>{calls++;return esc(value);},linkedMessageText=richText,safeImage=()=>false,roleById=id=>state.roles.find(role=>role.id===id),roleName=role=>role.name,shortTime=()=>'',avatar=()=>'',icons={},transferCardMark='',redpacketCardMark='',renderVoiceTranscript=m=>transcriptViews.get(m.id)?.expanded?'TRANSCRIPT':'',speechIndicator=()=>'';
  ${productFunction('renderChat')}
  globalThis.ui={render(){calls=0;const rows=renderChat(true);return {calls,html:rows.map(row=>row[1]).join(''),cached:chatRowHTML.size};},metadata(){state={...state,revision:1};},append(){state={...state,messages:[...state.messages,{id:'new',roleId:'alice',type:'text',sender:'user',status:'sent',content:'new',createdAt:120000}]};},edit(){state={...state,messages:state.messages.map(message=>message.id==='m100'?{...message,content:'edited'}:message)};},payment(status){state.wallet.transactions[0].status=status;},transcript(){transcriptViews.set('m119',{expanded:true});},selection(){chatSelection={ids:new Set()};},select(){chatSelection.ids.add('m100');}};`,context);
@@ -44,19 +44,49 @@ test('background timer shares the sync gate and never translates HTTP business e
  assert.doesNotMatch(app.slice(start,end),/connection\.probe|api\('/);
 });
 
+test('restored chats distinguish an unconfigured model from an incomplete local copy',()=>{
+ const f=vm.createContext({state:{settings:{ai:{assign:{}}}},window:{PipiStateSync:{needsMetadata:()=>true}}});
+ vm.runInContext(productFunction('needsChatModel')+productFunction('modelGuide'),f);
+ assert.equal(f.modelGuide(),'');
+ f.state.settings.ai.cachedChatReady=true;
+ assert.equal(f.modelGuide(),'');
+ f.state.settings.ai.cachedChatReady=false;
+ assert.match(f.modelGuide(),/configure-chat-model/);
+ f.state.settings.ai.assign.chat='new';
+ assert.equal(f.modelGuide(),'');
+});
+
+test('empty chats keep one friend CTA and only an unconfigured chat shows model guidance',()=>{
+ const f=vm.createContext({state:{settings:{ai:{assign:{chat:''}}}}});
+ vm.runInContext(`${productFunction('needsChatModel')}${productFunction('systemNoticeText')}${productFunction('preview')}${productFunction('modelGuide')}${productFunction('renderEmptyChats')}`,f);
+ const home=f.renderEmptyChats();
+ assert.doesNotMatch(home,/model-guide|configure-chat-model|模型/);
+ assert.equal((home.match(/data-action="add-role"/g)||[]).length,1);
+ assert.equal((f.modelGuide().match(/data-action="configure-chat-model"/g)||[]).length,1);
+ const welcome={sender:'system',type:'text',content:'你已添加了“阿宁”，现在可以开始聊天了。'};
+ assert.equal(f.preview(welcome),'你已添加了“阿宁”。');
+ for(const sender of ['user','assistant'])assert.equal(f.preview({...welcome,sender}),welcome.content);
+ assert.equal(f.preview({...welcome,meta:{kind:'pat'}}),welcome.content);
+ f.state.settings.ai.assign.chat='active';
+ assert.equal(f.modelGuide(),'');
+ assert.equal(f.preview(welcome),welcome.content);
+ assert.equal(f.renderEmptyChats(),home);
+});
+
 test('conversation back previews render only the viewport neighborhood and discard measurements from another account or skin',()=>{
  const context=vm.createContext({Sync,displayMessages:rows=>rows,displayRole:role=>role});
  vm.runInContext(`const state={roles:Array.from({length:200},(_,i)=>({id:'r'+i,name:'Role '+i,pinned:i<10,unread:i%3?0:2})),messages:Array.from({length:200},(_,i)=>({id:'m'+i,roleId:'r'+i,createdAt:i}))};let authEpoch=1,calls=0,chatFilter='all';const view={clientWidth:390},document={documentElement:{dataset:{skin:'classic'}}},window={PipiStateSync:Sync},icons={search:''};const esc=value=>value,header=()=>'<header>WeChat</header>',iconButton=()=>'',tabbar=()=>'<nav></nav>';function renderConversation(role){calls++;return '<div data-role="'+role.id+'"></div>';}
  ${productFunction('conversationOrder')}
  let chatsPreviewMetrics;
  ${productFunction('conversationTitle')}
+ ${productFunction('visibleUnreadCount')}${productFunction('renderEmptyChats')}
  ${productFunction('renderChatsPreview')}
  globalThis.ui={preview(top,height){calls=0;const result=renderChatsPreview(top,height);return {...result,calls};},measure(){chatsPreviewMetrics={epoch:1,skin:'classic',width:390,chrome:'<header>cached</header><nav class="classic-chat-filters"><button data-filter="all" aria-pressed="true">全部</button><button data-filter="unread" aria-pressed="false">未读</button></nav>',tabs:'<nav></nav>',heights:new Map(state.roles.map(role=>[role.id,73])),groupExtra:0};},otherAccount(){authEpoch++;},otherSkin(){document.documentElement.dataset.skin='waterdrop';},unread(){chatFilter='unread';},empty(){state.roles=[];state.messages=[];}};`,context);
  let preview=context.ui.preview(6000,600);assert.equal(preview.scrollTop,0);assert.ok(preview.calls<20);assert.equal(preview.calls,preview.rowCount);
  context.ui.measure();preview=context.ui.preview(6000,600);assert.equal(preview.scrollTop,6000);assert.ok(preview.calls<=27);assert.match(preview.html,/data-preview-spacer/);assert.match(preview.html,/<header>cached/);
  context.ui.unread();preview=context.ui.preview(6000,600);assert.ok(preview.calls<=27);assert.match(preview.html,/data-filter="unread" aria-pressed="true"/);assert.match(preview.html,/data-filter="all" aria-pressed="false"/);assert.match(preview.html,/<header>cached/);assert.equal((preview.html.match(/class="classic-chat-filters"/g)||[]).length,1);
  context.ui.otherAccount();assert.equal(context.ui.preview(6000,600).scrollTop,0);context.ui.otherSkin();assert.equal(context.ui.preview(6000,600).scrollTop,0);
- context.ui.empty();preview=context.ui.preview(0,600);assert.match(preview.html,/暂无聊天/);assert.doesNotMatch(preview.html,/还没有置顶聊天/);assert.equal(preview.calls,0);
+ context.ui.empty();preview=context.ui.preview(0,600);assert.match(preview.html,/暂无聊天/);assert.match(preview.html,/data-action="add-role"/);assert.doesNotMatch(preview.html,/model-guide|configure-chat-model/);assert.doesNotMatch(preview.html,/还没有置顶聊天/);assert.equal(preview.calls,0);
 });
 
 test('visited chat rows retain paint without scroll-exit writes; long conversation lists continue skipping offscreen rows',()=>{

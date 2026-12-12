@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only
+/*
  * Chat-only waterdrop decoration. Requests, drafts and message actions remain
  * owned by app.js; the real engine progress is the only typing signal.
  */
@@ -13,7 +14,8 @@
   const wallpaperTones = new Map();
   const MAX_WALLPAPER_TONES = 16;
   function adaptWallpaper(view, url) {
-    if (!url) { delete view.dataset.wallpaperTone; return; }
+    if (!url) { delete view.dataset.wallpaperTone; delete view.dataset.wallpaperUrl; return; }
+    if (view.dataset.wallpaperUrl !== url) { view.dataset.wallpaperUrl = url; delete view.dataset.wallpaperTone; }
     let sample = wallpaperTones.get(url);
     if (sample) {
       wallpaperTones.delete(url);
@@ -22,13 +24,13 @@
       sample = new Promise(resolve => {
         const image = new Image();
         image.onload = () => {
-          const canvas = document.createElement('canvas'); canvas.width = canvas.height = 16;
+          const canvas = document.createElement('canvas'); canvas.width = canvas.height = 32;
           const ctx = canvas.getContext('2d');
           if (!ctx) { canvas.width = canvas.height = 0; resolve('busy'); return; }
           let pixels;
           try {
-            ctx.drawImage(image, 0, 0, 16, 16);
-            pixels = ctx.getImageData(0, 0, 16, 16).data;
+            ctx.drawImage(image, 0, 0, 32, 32);
+            pixels = ctx.getImageData(0, 0, 32, 32).data;
           }
           catch (error) {
             if (error.name === 'SecurityError') { resolve('busy'); return; }
@@ -37,13 +39,18 @@
           finally {
             canvas.width = 0; canvas.height = 0;
           }
-          let sum = 0, squares = 0;
+          let sum = 0, squares = 0, chromaSum = 0, chromaSquares = 0;
           for (let i = 0; i < pixels.length; i += 4) {
             const light = .2126*pixels[i] + .7152*pixels[i+1] + .0722*pixels[i+2];
             sum += light; squares += light*light;
+            const chroma = Math.max(pixels[i],pixels[i+1],pixels[i+2])-Math.min(pixels[i],pixels[i+1],pixels[i+2]);
+            chromaSum += chroma; chromaSquares += chroma*chroma;
           }
-          const mean = sum/256;
-          resolve(mean < 85 ? 'dark' : squares/256 - mean*mean > 1600 ? 'busy' : 'light');
+          const count=pixels.length/4,mean=sum/count,chroma=chromaSum/count;
+          const variance=squares/count-mean*mean;
+          const dark=mean<92||(mean<115&&variance<=1200&&chroma<=70);
+          const busy=!dark&&(variance>1600||chroma>70||chromaSquares/count-chroma*chroma>900);
+          resolve(dark ? 'dark' : busy ? 'busy' : 'light');
         };
         image.onerror = () => { wallpaperTones.delete(url); resolve('busy'); }; image.src = url.slice(4,-1).replace(/^"|"$/g,'');
       });
@@ -108,6 +115,7 @@
         view.querySelector('.waterdrop-awaiting')?.classList.remove('waterdrop-awaiting');
         view.style.removeProperty('--waterdrop-chat-wallpaper');
         delete view.dataset.wallpaperTone;
+        delete view.dataset.wallpaperUrl;
         const list = view.querySelector('#chat-messages');
         view.classList.toggle('has-custom-wallpaper', Boolean(list?.style.backgroundImage));
       } else {

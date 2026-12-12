@@ -28,7 +28,7 @@ COPY --from=gateway /usr/bin/caddy /tmp/caddy
 # Install a plain executable without Alpine's file capabilities.
 RUN install -m 0755 /tmp/caddy /usr/local/bin/caddy && /usr/local/bin/caddy version
 WORKDIR /opt/pipi-install
-COPY compose.yaml compose.https.yaml compose.updates.yaml package.json ./
+COPY compose.yaml compose.https.yaml compose.fcm.yaml compose.updates.yaml package.json ./
 COPY deploy/Caddyfile deploy/bundled-gateway.yaml deploy/
 COPY scripts/install-https.py scripts/compose-updater.cjs scripts/
 COPY lib/updates.cjs lib/
@@ -41,6 +41,8 @@ FROM dependencies AS runtime
 COPY --from=install-bundle /usr/local/bin/caddy /usr/bin/caddy
 COPY --from=install-bundle /opt/pipi-install /opt/pipi-install
 COPY --chown=node:node server.cjs LICENSE LICENSE-MIT.txt THIRD_PARTY_NOTICES.md ./
+COPY --chown=node:node legal/common/ ./legal/common/
+COPY --chown=node:node legal/server/ ./legal/server/
 COPY --chown=node:node lib ./lib
 COPY --chown=node:node scripts/migrate-messages.cjs scripts/build-assets.cjs ./scripts/
 COPY --chown=node:node public ./public

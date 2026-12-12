@@ -7,7 +7,7 @@ const {create,VERSION}=require('../lib/message-store.cjs');
 function migrate(directory,mode){
   if(!directory||mode!==undefined&&mode!=='--for-old-server')throw Error('用法：先停服务，再执行 node scripts/migrate-messages.cjs <资料目录> [--for-old-server]');
   const filename=path.join(directory,'pipi.sqlite');
-  if(!fs.statSync(filename).isFile())throw Error('请选择已有的小手机数据库');
+  if(!fs.statSync(filename).isFile())throw Error('请选择已有的屁屁机数据库');
   const db=new DatabaseSync(filename);
   try{
     db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA temp_store=MEMORY; PRAGMA cache_size=-16384; PRAGMA busy_timeout=5000;');

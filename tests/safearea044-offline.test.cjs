@@ -13,7 +13,7 @@ function fixture({touchPoints=1,fine=false,userAgent,platform,standalone,display
  const shell=node(),view=node(),overlay=node(),root=node(),bottomBar=node();let owner='.bottom-tabs',preserved=0;
  bottomBar.parentElement=view;view.parentElement=shell;bottomBar.backgroundColor='rgb(247, 247, 247)';
  view.querySelector=selector=>owner&&selector.split(',').some(part=>part.trim()===':scope > '+owner)?bottomBar:null;
- const document={activeElement:null,addEventListener(name,fn){listeners.set('document:'+name,fn);},querySelector:()=>shell,getElementById:id=>id==='view'?view:overlay,documentElement:root,body:{append(e){created.push(e);}},createElement:tag=>({...node(),tag})};
+ const document={activeElement:null,addEventListener(name,fn){listeners.set('document:'+name,fn);},querySelector:()=>shell,getElementById:id=>({view,overlay})[id]||null,documentElement:root,body:{append(e){created.push(e);}},createElement:tag=>({...node(),tag})};
  const insets={top:0,right:0,bottom:0,left:0,...initialInsets};
  const pointer={matches:fine,addEventListener(name,fn){listeners.set('pointer:'+name,fn);}};
  const navigator={maxTouchPoints:touchPoints};
@@ -31,6 +31,19 @@ function fixture({touchPoints=1,fine=false,userAgent,platform,standalone,display
  vm.runInNewContext(source,{document,window,navigator,getComputedStyle:e=>e.className==='phone-safe-probe'?Object.fromEntries(Object.entries(insets).map(([side,value])=>['padding'+side[0].toUpperCase()+side.slice(1),value+'px'])):{backgroundColor:e.backgroundColor||'transparent',getPropertyValue:key=>e.style.values.get(key)||''},MutationObserver:class{constructor(callback){this.callback=callback;observers.push(this);}observe(){}disconnect(){}},ResizeObserver,requestAnimationFrame:fn=>frames.push(fn),CustomEvent:class{constructor(type){this.type=type;}}});
  return {shell,view,root,created,events,classes:view.classes,listeners,observers,resizeObservers,insets,window,frames,pointer,navigator,setOwner(value){owner=value===true?'.bottom-tabs':value;},focus(properties={}){document.activeElement={...node(),tagName:'INPUT',type:'text',...properties};},blur(){document.activeElement=null;},get preserved(){return preserved;},flush(){while(frames.length)frames.shift()();}};
 }
+test('a wallpaper leaf paints through the home inset and the save bar owns its own padding',()=>{
+ const f=fixture({initialInsets:{bottom:34}});
+ f.root.dataset={skin:'waterdrop'};
+ f.setOwner('.content');
+ f.view.backgroundColor='rgb(168, 184, 182)';
+ f.window.PipiPhoneFrame.refresh();
+ assert.equal(f.classes.has('phone-frame-leaf'),true);
+ assert.equal(f.view.style.values.get('--frame-bottom-bg'),'transparent');
+ f.setOwner('.pt-settings-save');
+ f.window.PipiPhoneFrame.refresh();
+ assert.equal(f.classes.has('phone-frame-leaf'),false);
+ assert.equal(f.shell.style.values.get('--safe-bottom'),'34px');
+});
 test('Android reserves the three-button navigation strip after each rotation',()=>{
  const f=fixture();
  f.navigator.userAgent='PipiPhoneAndroid/1.0';
@@ -88,6 +101,26 @@ test('044 touch devices retain zero insets in landscape and with a fine mouse po
   const f=fixture({touchPoints:5,fine});f.window.innerWidth=844;f.window.innerHeight=390;f.window.visualViewport.height=390;f.listeners.get('resize')();f.flush();
   assert.equal(f.shell.classes.has('phone-desktop-preview'),false);
   for(const side of ['top','bottom','left','right'])assert.equal(f.shell.style.values.get('--safe-'+side),'0px');
+ }
+});
+
+test('desktop frame covers touchscreen PCs and leaves phones and iPadOS edge to edge',()=>{
+ for(const [userAgent,platform,touchPoints,fine,expected] of [
+  ['Mozilla/5.0 (Windows NT 10.0; Win64; x64)','Win32',10,false,true],
+  ['Mozilla/5.0 (X11; Linux x86_64)','Linux x86_64',0,false,true],
+  ['Mozilla/5.0 (Macintosh; Intel Mac OS X)','MacIntel',5,true,false],
+  ['Mozilla/5.0 (iPhone; CPU iPhone OS) Mobile','iPhone',0,true,false],
+  ['Mozilla/5.0 (Linux; Android 10) Mobile','Linux armv8l',0,true,false],
+  ['Mozilla/5.0 (X11) PipiPhoneAndroid/1.0','Linux armv8l',0,true,false]
+ ]){
+  const f=fixture({userAgent,platform,touchPoints,fine});
+  assert.equal(f.shell.classes.has('phone-desktop-preview'),expected,userAgent);
+  assert.equal(f.root.attrs.has('data-pipi-desktop'),expected,userAgent);
+  if(expected){
+   f.insets.left=12;f.window.PipiPhoneFrame.refresh();
+   assert.equal(f.root.attrs.has('data-pipi-desktop'),false);
+   assert.equal(f.shell.style.values.get('--safe-left'),'12px');
+  }
  }
 });
 

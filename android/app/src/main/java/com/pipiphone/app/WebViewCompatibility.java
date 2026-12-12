@@ -45,7 +45,7 @@ final class WebViewCompatibility {
                 JSONObject report=new JSONObject(result);JSONArray missing=report.getJSONArray("features");
                 boolean syntax=report.getBoolean("syntax");
                 if (missing.length()!=0) { blocked(activity,web,resume,missingFeatures(missing.toString()));return; }
-                if (!syntax) { blocked(activity,web,resume,"JavaScript 语法（?. 和 ??）");return; }
+                if (!syntax) { blocked(activity,web,resume,"JavaScript 语法（异步函数和对象展开）");return; }
                 complete.run();
             } catch (JSONException invalidReport) { diagnoseSeparately(activity,web,resume,complete); }
         });
@@ -58,7 +58,7 @@ final class WebViewCompatibility {
             if (!WebViewRequirements.passed(features)) { blocked(activity, web, resume, missingFeatures(features)); return; }
             web.evaluateJavascript(WebViewRequirements.SYNTAX, syntax -> {
                 if (activity.isDestroyed()) return;
-                if (!WebViewRequirements.passed(syntax)) { blocked(activity, web, resume, "JavaScript 语法（?. 和 ??）"); return; }
+                if (!WebViewRequirements.passed(syntax)) { blocked(activity, web, resume, "JavaScript 语法（异步函数和对象展开）"); return; }
                 complete.run();
             });
         });
@@ -90,7 +90,7 @@ final class WebViewCompatibility {
         AlertDialog dialog = new AlertDialog.Builder(activity)
                 .setTitle("请更新系统网页组件")
                 .setMessage("手机用来显示聊天页面的组件太旧了。请到手机自带的应用商店或系统更新里，查看有没有网页组件更新。更新后点「重新检测」。\n\n"
-                        + "也可以先用手机浏览器打开同一个小手机网址。\n\n" + description + "缺少的功能：" + missing)
+                        + "也可以先用手机浏览器打开同一个屁屁机网址。\n\n" + description + "缺少的功能：" + missing)
                 .setPositiveButton("打开组件设置", null)
                 .setNeutralButton("重新检测", (ignored, which) -> { checks.remove(web); resume.run(); })
                 .setNegativeButton("关闭 App", (ignored, which) -> activity.finish())

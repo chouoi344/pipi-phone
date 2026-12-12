@@ -4,7 +4,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
 const {randomUUID}=require('node:crypto');
 const {chromium,request}=require(process.env.PIPI_PLAYWRIGHT_MODULE||'playwright');
 const {createApp}=require('../server.cjs'),State=require('../lib/state.cjs'),Media=require('../lib/media-store.cjs');
-const Registry=require('../lib/engine/registry.cjs'),activation=require('./fixtures/waterdrop-activation.cjs');
+const Registry=require('../lib/engine/registry.cjs'),activation=require('./fixtures/skin-activation.cjs');
 const output=process.env.PIPI_SCREENSHOTS||path.join(os.tmpdir(),'pipi-offline-acceptance');
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
@@ -52,7 +52,7 @@ async function scenario(browser,skin,width){
   const role=state.roles[0];
   State.message(state,role,'assistant',image,'image',{meta:{thumb:image}});State.message(state,role,'assistant',recent);
   activation.seedInstallation(dir);
-  const app=createApp({dataDir:dir,host:'127.0.0.1',port:0,initialState:()=>state,waterdropPublicKey:activation.publicKey,providerUrlAllowlist:[provider],mediaTimers:false,androidUpdates:{fetchImpl:async()=>{throw Error('update disabled in sample');}}});
+  const app=createApp({dataDir:dir,host:'127.0.0.1',port:0,initialState:()=>state,waterdropPublicKey:activation.publicKey,moonPublicKey:activation.moonPublicKey,providerUrlAllowlist:[provider],mediaTimers:false,androidUpdates:{fetchImpl:async()=>{throw Error('update disabled in sample');}}});
   let context,remote,page;
   try{
     await app.listen();const origin='http://127.0.0.1:'+app.server.address().port;
@@ -78,7 +78,9 @@ async function scenario(browser,skin,width){
     await page.locator('#compose-text').fill('在线时保存的草稿');await waitForSaved(page,scope,'在线时保存的草稿');
     await context.setOffline(true);offline=true;await page.close();
     page=await context.newPage();instrument(page);await page.goto(origin,{waitUntil:'domcontentloaded'});
-    await page.getByText(/离线.*只读/).first().waitFor();await openChat(page,role.id);
+    await page.locator('.offline-banner').getByText('当前无网络连接，已缓存的记录仍可查看').waitFor();
+    assert.equal(await page.evaluate(()=>Pipi.isReadOnly()),true);
+    await openChat(page,role.id);
     assert.equal(await page.locator('html').getAttribute('data-skin'),skin);
     const offlineTiming=await startupTiming(page);assert.ok(Number.isFinite(offlineTiming.cachedViewMs));
     assert.ok((await page.locator('#chat-messages').innerText()).includes(recent));
@@ -119,8 +121,15 @@ async function scenario(browser,skin,width){
 }
 async function main(){
   await fs.mkdir(output,{recursive:true});const browser=await chromium.launch({headless:true,executablePath:process.env.PIPI_BROWSER_EXECUTABLE});const results=[];
-  try{for(const width of [390,1280])for(const skin of ['classic','waterdrop']){const row=await scenario(browser,skin,width);results.push(row);console.log('PASS',JSON.stringify(row));}}
-  finally{await browser.close();}
+  // The model fixture runs on a random loopback port, with the app restricted
+  // to that provider above. Keep the opt-in local to this browser test.
+  const previous=process.env.ALLOW_PRIVATE_PROVIDERS;
+  process.env.ALLOW_PRIVATE_PROVIDERS='1';
+  try{for(const width of [390,1280])for(const skin of ['classic','waterdrop','moon']){const row=await scenario(browser,skin,width);results.push(row);console.log('PASS',JSON.stringify(row));}}
+  finally{
+    if(previous===undefined)delete process.env.ALLOW_PRIVATE_PROVIDERS;else process.env.ALLOW_PRIVATE_PROVIDERS=previous;
+    await browser.close();
+  }
   await fs.writeFile(path.join(output,'results.json'),JSON.stringify(results,null,2));
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

@@ -56,10 +56,29 @@ async function run(){
       await page.evaluate(({selector,value})=>{const n=document.querySelector(selector);n.focus();n.value=value;n.dispatchEvent(new Event('input',{bubbles:true}));},{selector,value});
     }
     await page.evaluate(()=>document.getElementById('dismiss-notice')?.click());
+    await wait(()=>window.Pipi?.getState()&&!Pipi.isReadOnly());
     const openChat=()=>page.evaluate(id=>Pipi.showView('chat',id),role);
+    await page.evaluate(()=>{
+      window.firstPageBatches=[];
+      window.firstPageObserver=new MutationObserver(records=>{
+        for(const record of records){
+          if(record.target.id!=='chat-messages')continue;
+          const count=[...record.addedNodes].filter(row=>row.matches?.('[data-message]')).length;
+          if(count)window.firstPageBatches.push(count);
+        }
+      });
+      window.firstPageObserver.observe(document.body,{childList:true,subtree:true});
+    });
     await openChat();
     await wait(()=>document.querySelectorAll('#chat-messages [data-message]').length>=50);
-    assert.equal(paths.filter(p=>new URL(p,origin).pathname==='/api/messages').length,1,'entry takes one page');
+    const firstPage=await page.evaluate(()=>{
+      window.firstPageObserver.disconnect();
+      const list=document.getElementById('chat-messages');
+      return {batches:window.firstPageBatches,count:list.querySelectorAll('[data-message]').length};
+    });
+    assert.deepEqual(firstPage.batches,[firstPage.count],'insert the fresh page in one batch');
+    const firstRequests=paths.filter(p=>new URL(p,origin).pathname==='/api/messages');
+    assert.equal(firstRequests.length,1,'entry takes one page '+JSON.stringify(firstRequests));
     await click('[data-quote-message="history-5"]');await found('history-5');
     console.log('PASS',engine,'deep quote');
     await page.evaluate(()=>Pipi.showView('chats'));
@@ -72,27 +91,32 @@ async function run(){
     console.log('PASS',engine,'global and role search target 15000');
     // Start a fresh document so search and quote pages cannot populate the pagination case.
     await page.evaluate(()=>Pipi.showView('chats'));await page.reload();
-    await wait(()=>document.querySelectorAll('[data-open-chat]').length===5);
-    const requestStart=paths.length;
+    await wait(()=>document.querySelectorAll('[data-open-chat]').length===5&&!Pipi.isReadOnly());
     await openChat();await wait(()=>!!document.querySelector('[data-chat-older]'));
-    let pages=1,maxDelta=0;
+    let pages=1,maxDelta=0,olderRequests=0;
     while(!await page.$('[data-message="history-5"]')) {
-      const anchor=await page.evaluate(async()=>{
+      const requestStart=paths.length;
+      const anchor=await page.evaluate(async id=>{
         const list=document.getElementById('chat-messages'),first=list.querySelector('[data-message]');
         first.scrollIntoView({block:'start'});await new Promise(r=>requestAnimationFrame(r));
-        const result={id:first.dataset.message,top:first.getBoundingClientRect().top};
+        // The visible window may shift within an already fetched page.
+        const info=PipiStateSync.client.paging.info(id);
+        const result={id:first.dataset.message,top:first.getBoundingClientRect().top,fetch:info.hasMore&&info.firstId===first.dataset.message};
         document.querySelector('[data-chat-older]')?.click();
         return result;
-      });
+      },role);
       await wait(id=>{const list=document.getElementById('chat-messages');return list.querySelector('[data-message]')?.dataset.message!==id&&!list.querySelector('[aria-busy=true]');},anchor.id);
+      const requests=paths.slice(requestStart).map(p=>new URL(p,origin)).filter(url=>url.pathname==='/api/messages');
+      assert.deepEqual(requests.map(url=>url.searchParams.get('beforeId')),anchor.fetch?[anchor.id]:[],'fetch only at the oldest loaded row');
+      olderRequests+=requests.length;
       const delta=await page.evaluate(({id,top})=>{const n=document.querySelector('[data-message="'+id+'"]');return n?Math.abs(n.getBoundingClientRect().top-top):null;},anchor);
       assert.notEqual(delta,null,'previous first row retained');maxDelta=Math.max(maxDelta,delta);
       assert.ok(delta<=3,'reading anchor drift '+delta+'px');assert.ok(++pages<=100);
     }
-    assert.equal(paths.slice(requestStart).filter(p=>new URL(p,origin).pathname==='/api/messages').length,pages);
+
     assert.ok(pages>=40);assert.equal(await page.$('[data-chat-older]'),null);
     assert.ok(await page.evaluate(()=>document.querySelectorAll('#chat-messages [data-message]').length<=120));
-    console.log('PASS',engine,'oldest of 4000',pages,'pages; max anchor change',maxDelta,'px');
+    console.log('PASS',engine,'oldest of 4000',pages,'windows,',olderRequests,'older requests; max anchor change',maxDelta,'px');
     // Only the advertised features are changed. Every message request still reaches the real server.
     const omitFeatures=()=>{
       const fetchOriginal=window.fetch;
@@ -108,7 +132,11 @@ async function run(){
     if(old)await page.evaluateOnNewDocument(omitFeatures);else await page.addInitScript(omitFeatures);
     async function reloadWithout(features){
       await page.evaluate(f=>{Pipi.showView('chats');localStorage.setItem('pipi.test.omitFeatures',f);},features);
-      const start=paths.length;await page.reload();await wait(()=>document.querySelectorAll('[data-open-chat]').length===5);return start;
+      const start=paths.length;await page.reload();
+      // A cached homepage can paint before the server confirms its capabilities.
+      await wait(()=>document.querySelectorAll('[data-open-chat]').length===5&&!Pipi.isReadOnly());
+      if(features.split(',').includes('messages-v1'))await wait(()=>Pipi.getState().messages.length===20000);
+      return start;
     }
     await reloadWithout('');
     if(old)await page.setOfflineMode(true);else await page.context().setOffline(true);

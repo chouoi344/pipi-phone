@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package com.pipiphone.app;
 
-import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.res.ColorStateList;
@@ -20,6 +19,17 @@ final class NativeDialogStyle {
     static final int TEXT = Color.rgb(42,48,58);
     static final int SECONDARY = Color.rgb(238,242,247);
 
+    static final int MOON_INK = Color.rgb(41,59,44);
+    static final int MOON_MUTED = Color.rgb(65,75,59);
+    static final int MOON_PRIMARY = Color.rgb(204,215,188);
+    static final int MOON_SECONDARY = Color.rgb(227,230,216);
+    static final int MOON_PAPER = Color.rgb(246,245,235);
+
+    static boolean isMoon(Context context) {
+        return "moon".equals(context.getSharedPreferences(AppMode.PREFS, Context.MODE_PRIVATE)
+                .getString("native_skin","classic"));
+    }
+
     private static int dp(Context context,int value) {
         return Math.round(context.getResources().getDisplayMetrics().density * value);
     }
@@ -32,7 +42,9 @@ final class NativeDialogStyle {
     static Button styledButton(Context context,String label,int textColor,int fill) {
         Button button = new Button(context);
         button.setText(label);
-        style(button,textColor,fill);
+        if (isMoon(context) && (fill==SECONDARY || fill==GREEN)) {
+            style(button,MOON_INK,fill==GREEN?MOON_PRIMARY:MOON_SECONDARY);
+        } else style(button,textColor,fill);
         return button;
     }
     private static void style(Button button,int textColor,int fill) {
@@ -52,28 +64,22 @@ final class NativeDialogStyle {
     }
     static void decorate(AlertDialog dialog) {
         Window window=dialog.getWindow();
-        if(window!=null)window.setBackgroundDrawable(new InsetDrawable(rounded(dialog.getContext(),Color.WHITE,22),dp(dialog.getContext(),16)));
+        boolean moon=isMoon(dialog.getContext());
+        if (window!=null && moon) {
+            window.setBackgroundDrawable(new InsetDrawable(rounded(dialog.getContext(),MOON_PAPER,22),dp(dialog.getContext(),16)));
+        } else if(window!=null)window.setBackgroundDrawable(new InsetDrawable(rounded(dialog.getContext(),Color.WHITE,22),dp(dialog.getContext(),16)));
         for(int id:new int[]{AlertDialog.BUTTON_NEGATIVE,AlertDialog.BUTTON_NEUTRAL,AlertDialog.BUTTON_POSITIVE}){
             Button button=dialog.getButton(id);
             if(button==null||button.getVisibility()!=android.view.View.VISIBLE)continue;
             boolean primary=id==AlertDialog.BUTTON_POSITIVE;
-            style(button,primary?Color.WHITE:TEXT,primary?GREEN:SECONDARY);
+            if (moon) style(button,MOON_INK,primary?MOON_PRIMARY:MOON_SECONDARY);
+            else style(button,primary?Color.WHITE:TEXT,primary?GREEN:SECONDARY);
             if(button.getLayoutParams() instanceof LinearLayout.LayoutParams){
                 LinearLayout.LayoutParams params=(LinearLayout.LayoutParams)button.getLayoutParams();
-                params.setMargins(dp(button.getContext(),3),dp(button.getContext(),2),dp(button.getContext(),3),dp(button.getContext(),2));
+                params.setMargins(dp(button.getContext(),5),dp(button.getContext(),2),dp(button.getContext(),5),dp(button.getContext(),2));
                 button.setLayoutParams(params);
             }
         }
-    }
-    static void addNotificationStatus(Activity activity,LinearLayout parent,String transport) {
-        Button status=styledButton(activity,"通知连接状态",TEXT,SECONDARY);
-        parent.addView(status);
-        status.setOnClickListener(view->{
-            AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("通知连接状态")
-                .setMessage(transport+"\n\n"+PhoneNotifications.status(activity)).setPositiveButton("完成",null).create();
-            dialog.setOnShowListener(ignored->decorate(dialog));
-            dialog.show();
-        });
     }
     private NativeDialogStyle() {}
 }

@@ -55,6 +55,7 @@ public final class DirectRelayClientTest {
         });
         server.createContext("/v1/error", exchange -> {
             byte[] reply = "{\"error\":{\"message\":\"rate limit\"}}".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Retry-After", "7");
             exchange.sendResponseHeaders(429, reply.length);
             try (OutputStream out = exchange.getResponseBody()) {
                 out.write(reply);
@@ -102,6 +103,7 @@ public final class DirectRelayClientTest {
             check(latch2.await(5, TimeUnit.SECONDS), "error callback should complete");
             JSONObject parsed2 = new JSONObject(out2.get());
             check(parsed2.getInt("status") == 429, "status should be 429");
+            check("7".equals(parsed2.getString("retryAfter")), "retry delay should be preserved");
             check(parsed2.getString("text").contains("rate limit"), "error body should be preserved");
 
             // 4. Calling start() after close() returns false cleanly without throwing RejectedExecutionException

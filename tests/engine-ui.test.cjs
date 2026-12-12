@@ -377,7 +377,7 @@ test('engine UI: input activity is throttled per role and never uploads the draf
   const f=await fixture();f.engine.activity('alice');f.engine.activity('alice');f.engine.activity('bob');f.advance(2000);f.engine.activity('alice');
   f.engine.resetActivity('alice');f.engine.activity('alice');
   const reports=f.calls.filter(item=>item.route==='/api/engine/typing');assert.equal(reports.length,4);for(const report of reports)assert.deepEqual(Object.keys(report.body),['roleId']);
-  f.engine.start();await turn();assert.equal(f.events.length,1);assert.equal(f.events[0].url,'/api/events');f.events[0].emit('typing',{roleId:'alice',typing:true});assert.equal(f.engine.isTyping('alice'),true);f.events[0].emit('typing',{roleId:'alice',typing:false});assert.equal(f.engine.isTyping('alice'),false);f.engine.stop();assert.equal(f.events[0].closed,true);
+  f.engine.start();await turn();assert.equal(f.events.length,1);assert.equal(f.events[0].url,'/api/events?role=ui');f.events[0].emit('typing',{roleId:'alice',typing:true});assert.equal(f.engine.isTyping('alice'),true);f.events[0].emit('typing',{roleId:'alice',typing:false});assert.equal(f.engine.isTyping('alice'),false);f.engine.stop();assert.equal(f.events[0].closed,true);
 });
 test('好友标题区分慢重试与准备发送，断线和重连采用当前发送状态',async()=>{
   const f=await fixture(),updates=[];
@@ -398,7 +398,7 @@ test('好友标题区分慢重试与准备发送，断线和重连采用当前�
 });
 test('engine UI: timezone defaults to the browser once and preserves a saved selection',async()=>{
   const f=await fixture({timezone:''});f.engine.start();await turn();const calls=f.calls.filter(item=>item.route==='/api/engine/timezone');assert.equal(calls.length,1);assert.equal(calls[0].body.timezone,Intl.DateTimeFormat().resolvedOptions().timeZone);f.engine.start();await turn();assert.equal(f.calls.filter(item=>item.route==='/api/engine/timezone').length,1);
-  const saved=await fixture({timezone:'Asia/Tokyo'});saved.engine.start();await turn();assert.equal(saved.calls.filter(item=>item.route==='/api/engine/timezone').length,0);assert.match(saved.engine.render('engine-home'),/日本（东京）/);
+  const saved=await fixture({timezone:'Asia/Tokyo'});saved.engine.start();await turn();assert.equal(saved.calls.filter(item=>item.route==='/api/engine/timezone').length,0);assert.equal(saved.engine.timezoneLabel(saved.config.timezone),'日本（东京）');assert.doesNotMatch(saved.engine.render('engine-home'),/data-engine-action="timezone"/);
 });
 test('engine UI: timezone opens directly, saves on selection and leaves the existing choice unchanged on cancel',async()=>{
   const f=await fixture(),control={dataset:{engineAction:'timezone'}};let choices;
@@ -408,7 +408,7 @@ test('engine UI: timezone opens directly, saves on selection and leaves the exis
   assert.equal(choices.length,10);assert.equal(f.calls.some(call=>call.view),false);assert.equal(f.calls.some(call=>call.route==='/api/engine/timezone'),false);
   await choices.find(item=>item.label==='中国（北京时间）').run();assert.equal(f.calls.some(call=>call.route==='/api/engine/timezone'),false);
   const request=f.P.api;f.P.api=(route,body)=>{if(route==='/api/engine/timezone')f.config.timezone=body.timezone;return request(route,body);};
-  await choices.find(item=>item.label==='日本（东京）').run();assert.equal(f.calls.find(call=>call.route==='/api/engine/timezone').body.timezone,'Asia/Tokyo');assert.match(f.engine.render('engine-home'),/日本（东京）/);assert.equal(f.refreshes,1);
+  await choices.find(item=>item.label==='日本（东京）').run();assert.equal(f.calls.find(call=>call.route==='/api/engine/timezone').body.timezone,'Asia/Tokyo');assert.equal(f.engine.timezoneLabel(f.config.timezone),'日本（东京）');assert.equal(f.refreshes,1);
   f.config.timezone='Asia/Kolkata';await f.engine.refreshConfig();await control.onclick();assert.equal(choices.length,11);assert.ok(choices.some(item=>item.label.includes('印度')));
 });
 function productFunction(name){const match=new RegExp('^  (?:async )?function '+name+'\\(','m').exec(app);assert.ok(match,name);const end=/\n  (?:async )?function /.exec(app.slice(match.index+match[0].length));return app.slice(match.index,match.index+match[0].length+end.index);}
@@ -417,8 +417,10 @@ test('engine UI: three sends can be accepted concurrently while the composer kee
   const context=vm.createContext({authEpoch:1,sessionWritable:()=>true,crypto:require('node:crypto').webcrypto,console,pending,requests,window:{PipiEngine:{resetActivity:id=>activityResets.push(id)}}});
   vm.runInContext(`let imageVariants=false,composeImageMeta=null,composeComposing=false,recordingSession=null,composeText='第一条',composeImage='',composeStickerId='',quoteId='',route={name:'chat',arg:'alice'},panel='',forceBottomRole='',composerSelection={};const state={messages:[]},drafts=new Map(),composerHistories=new Map(),failedSends=new Map(),chatScrolls=new Map();function roleById(id){return {id};}function updateComposer(){}function receiveState(){}function toast(){}function refresh(){}function api(path,body){requests.push({path,body});return new Promise(resolve=>pending.push(()=>resolve({state:{revision:requests.length}})));}
     const sending=false,pendingSends=new Map(),view={querySelector:()=>null};function showPendingSend(){}function removePendingSend(){}
+    ${productFunction('needsChatModel')}
     ${productFunction('canSendComposerDraft')}
     ${productFunction('quotedMessage')}
+    ${productFunction('submitOutgoing')}
     ${productFunction('sendMessage')}
     globalThis.ui={sendMessage,text:value=>composeText=value,get:()=>composeText};`,context);
   const first=context.ui.sendMessage();assert.equal(context.ui.get(),'');context.ui.text('第二条');const second=context.ui.sendMessage();context.ui.text('第三条');const third=context.ui.sendMessage();assert.equal(requests.length,3);assert.deepEqual(requests.map(item=>item.body.text),['第一条','第二条','第三条']);assert.deepEqual(activityResets,['alice','alice','alice']);context.ui.text('还没有发出的草稿');pending.forEach(resolve=>resolve());await Promise.all([first,second,third]);assert.equal(context.ui.get(),'还没有发出的草稿');
@@ -438,7 +440,7 @@ test('engine UI: incoming pending payments show receive and return controls and 
 });
 test('engine UI: payment chat cards use persisted transaction state and resolved styling',()=>{
   const scope=vm.createContext({Sync:require('../public/state-sync.js'),window:{PipiEngine:{isTyping:()=>false}}});
-  vm.runInContext(`const state={profile:{},roles:[{id:'alice',name:'小甲'}],messages:[{id:'m',roleId:'alice',type:'transfer',sender:'assistant',createdAt:0,content:'转账',meta:{amountCents:1000,transactionId:'tx'}}],wallet:{transactions:[{id:'tx',status:'pending'}]}};const route={arg:'alice'},chatHistoryPageSize=120,chatHistoryWindows=new Map(),chatScrolls=new Map();let focusMessageId='',forceBottomRole='',chatSelection=null,pendingSends=new Map(),renderPendingSend=()=>"",slowReplyRole='';const esc=value=>String(value??''),richText=esc,safeImage=()=>false,header=title=>title,roleName=r=>r.name,roleById=id=>state.roles.find(r=>r.id===id),shortTime=()=>'',avatar=()=>'',icons={},transferCardMark='',redpacketCardMark='',iconButton=()=>'',renderComposer=()=>'';const displayMessages=rows=>rows;const runtimeIndex=Sync.createIndex(),messagesForRole=id=>runtimeIndex.read(state).messagesByRole.get(id)||[],messageById=id=>runtimeIndex.read(state).messagesById.get(id),transactionById=id=>runtimeIndex.read(state).transactionsById.get(id),chatRowHTML=new Map(),transcriptViews=new Map(),chatImageSizes=new Map(),chatPreviewStatus=new Map(),retryingMessages=new Set();${productFunction('renderChat')}globalThis.ui={renderChat,setStatus:status=>state.wallet.transactions[0].status=status};`,scope);
+  vm.runInContext(`const state={profile:{},roles:[{id:'alice',name:'小甲'}],messages:[{id:'m',roleId:'alice',type:'transfer',sender:'assistant',createdAt:0,content:'转账',meta:{amountCents:1000,transactionId:'tx'}}],wallet:{transactions:[{id:'tx',status:'pending'}]}};const route={arg:'alice'},chatHistoryPageSize=120,chatHistoryWindows=new Map(),chatScrolls=new Map();let focusMessageId='',forceBottomRole='',chatSelection=null,pendingSends=new Map(),failedSends=new Map(),renderPendingSend=()=>"",slowReplyRole='';const esc=value=>String(value??''),richText=esc,safeImage=()=>false,header=title=>title,roleName=r=>r.name,roleById=id=>state.roles.find(r=>r.id===id),shortTime=()=>'',avatar=()=>'',icons={},transferCardMark='',redpacketCardMark='',iconButton=()=>'',renderComposer=()=>'';const displayMessages=rows=>rows;const runtimeIndex=Sync.createIndex(),messagesForRole=id=>runtimeIndex.read(state).messagesByRole.get(id)||[],messageById=id=>runtimeIndex.read(state).messagesById.get(id),transactionById=id=>runtimeIndex.read(state).transactionsById.get(id),chatRowHTML=new Map(),transcriptViews=new Map(),chatImageSizes=new Map(),chatPreviewStatus=new Map(),retryingMessages=new Set();${productFunction('needsChatModel')}${productFunction('modelGuide')}${productFunction('renderChat')}globalThis.ui={renderChat,setStatus:status=>state.wallet.transactions[0].status=status};`,scope);
   assert.match(scope.ui.renderChat(),/请收款/);assert.doesNotMatch(scope.ui.renderChat(),/payment-resolved/);scope.ui.setStatus('received');assert.match(scope.ui.renderChat(),/已收款/);assert.match(scope.ui.renderChat(),/payment-resolved/);scope.ui.setStatus('returned');assert.match(scope.ui.renderChat(),/已退还/);
 });
 
@@ -455,6 +457,51 @@ test('SSE health follows visible heartbeats, 25-second silence, HTTP sync failur
   f.P.api=request;events.readyState=1;events.emit('open');await turn();assert.equal(f.engine.connectionHealthy(),true);
   f.engine.stop();assert.equal(events.closed,true);events.emit('heartbeat',{});assert.equal(f.engine.connectionHealthy(),false);
 });
+test('engine UI metadata: carries provider limits through edits and keeps tool attempts separate from manual choices',async()=>{
+  const f=await fixture(),editor=chatModelEditor(f);
+  const discovery={model:'edited',endpoint:'isolated',source:'provider',maxContextTokens:24576,maxOutputTokens:4096,toolMode:'auto'};
+  const inputs=['text','image','audio','tool_use'].map(value=>({value,checked:value==='text'||value==='tool_use'}));
+  editor.groups.set('[name="capabilities"]',inputs);
+  const requests=[],confirmed=[];
+  f.P.api=async(_,body)=>{
+    requests.push(body);
+    return {known:true,source:'provider',discovery,timeoutSeconds:120,capabilities:['text','tool_use'],capacity:{recognized:true,source:'metadata',value:24576,maxOutputTokens:4096}};
+  };
+  const model=f.engine.newModel('custom','edited',{kind:'chat',known:true,discovery,capabilities:['text','tool_use']});
+  f.engine.editModel(undefined,{draftModel:model,fixedName:true,initialKnown:true,onConfirm:m=>confirmed.push(m)});
+  await turn();
+  assert.deepEqual(requests[0].discovery,discovery);
+  const status=editor.nodes.get('#model-capacity-status').textContent;
+  assert.match(status,/24,576/);assert.match(status,/4,096/);assert.match(status,/自动尝试/);
+  const form=chatModelForm();form.querySelectorAll=()=>inputs.filter(i=>i.checked);
+  await editor.current.save(form);
+  assert.equal(confirmed[0].maxContextTokens,0);assert.equal(confirmed[0].maxTokens,null);
+  assert.equal(confirmed[0].discovery.toolMode,'auto');
+  f.engine.editModel(model.id,{draftModel:confirmed[0],initialKnown:true,onConfirm:m=>confirmed.push(m)});
+  await turn();inputs[3].checked=false;inputs[3].onchange();
+  await editor.current.save(form);
+  assert.ok(!confirmed[1].capabilities.includes('tool_use'));assert.notEqual(confirmed[1].discovery.toolMode,'auto');
+  assert.equal(confirmed[1].discovery.maxOutputTokens,4096);assert.equal(confirmed[1].discovery.manualCapabilities,true);
+});
+test('engine UI metadata: text is mandatory and an image override never pins audio or tools on reopen',async()=>{
+  const f=await fixture(),editor=chatModelEditor(f),confirmed=[];
+  const inputs=['text','image','audio','tool_use'].map(value=>({value,checked:false}));
+  editor.groups.set('[name="capabilities"]',inputs);
+  const discovery={model:'edited',endpoint:'endpoint-1',source:'provider',image:true,tools:true};
+  let caps=['text','image','tool_use'];
+  f.P.api=async()=>({known:true,timeoutSeconds:120,discovery,capabilities:caps,capacity:{value:10000,recognized:true}});
+  const edit=async(id,draftModel)=>{f.engine.editModel(id,{draftModel,onConfirm:m=>confirmed.push(m)});await turn();};
+  await edit(undefined,modelEntry('edited',{capabilities:caps,discovery}));
+  assert.match(editor.current.html,/value="text" checked disabled/);
+  inputs[1].checked=false;inputs[1].onchange();
+  const save=()=>editor.current.save({...chatModelForm(),querySelectorAll:()=>inputs.filter(i=>i.checked)});
+  await save();assert.deepEqual({...confirmed[0].discovery.capabilityOverrides},{image:false});
+  caps=['text','image','audio'];await edit('edited',confirmed[0]);
+  assert.deepEqual(inputs.filter(i=>i.checked).map(i=>i.value),['text','audio']);
+  await save();assert.deepEqual({...confirmed[1].discovery.capabilityOverrides},{image:false});
+  discovery.endpoint='endpoint-2';await edit('edited',confirmed[1]);
+  assert.deepEqual(inputs.filter(i=>i.checked).map(i=>i.value),['text','image','audio']);
+});
 test('engine UI metadata: aliases select capabilities while zero stays automatic and existing settings stay intact',async()=>{
   const f=await fixture(),editor=editorHarness(f),inputs=['text','image','audio','tool_use'].map(value=>({value,checked:true})),name={value:''},capacity={value:0};
   editor.nodes.set('[name="model"]',name);editor.nodes.set('[name="maxContextTokens"]',capacity);editor.groups.set('[name="capabilities"]',inputs);
@@ -465,6 +512,24 @@ test('engine UI metadata: aliases select capabilities while zero stays automatic
   capacity.value=9000;await capacity.oninput();assert.equal(capacity.value,9000);assert.match(editor.nodes.get('#model-capacity-status').textContent,/9,000.*手动/);
 });
 
+test('engine UI metadata: reverting a temporary unknown name restores provider or manual choices through save',async()=>{
+  for(const manual of [false,true]){
+    const f=await fixture(),editor=chatModelEditor(f),name=editor.nodes.get('[name="model"]');
+    const initial=manual?['text','audio']:['text','image'],inputs=['text','image','audio','tool_use'].map(value=>({value,checked:initial.includes(value)}));
+    editor.groups.set('[name="capabilities"]',inputs);
+    const discovery={model:'edited',source:'provider',image:true,tools:false,manualCapabilities:manual};
+    const draftModel=modelEntry('edited',{capabilities:initial,discovery}),confirmed=[];
+    f.P.api=async(_,body)=>body.model==='edited'?
+      {timeoutSeconds:120,known:true,discovery,capabilities:['text','image'],capacity:{value:28100,source:'metadata',recognized:true}}:
+      {timeoutSeconds:120,known:false,discovery:{model:body.model,source:'unknown',toolMode:'auto'},capabilities:['text','tool_use'],capacity:{value:128000,source:'fallback',recognized:false}};
+    f.engine.editModel('edited',{draftModel,onConfirm:m=>confirmed.push(m)});await turn();
+    const selected=()=>inputs.filter(i=>i.checked);
+    name.value='temporary';await name.onchange();assert.deepEqual(selected().map(i=>i.value),['text','tool_use']);
+    name.value='edited';await name.onchange();assert.deepEqual(selected().map(i=>i.value),initial);
+    const form=chatModelForm();form.querySelectorAll=selected;await editor.current.save(form);
+    assert.deepEqual([...confirmed[0].capabilities],initial);
+  }
+});
 test('engine UI metadata: pending metadata respects manual capabilities and cannot replace a newer model or capacity',async()=>{
   const f=await fixture(),editor=editorHarness(f),inputs=['text','image','audio','tool_use'].map(value=>({value,checked:true})),name={value:''},capacity={value:0};
   editor.nodes.set('[name="model"]',name);editor.nodes.set('[name="maxContextTokens"]',capacity);editor.groups.set('[name="capabilities"]',inputs);
@@ -484,6 +549,49 @@ test('engine UI metadata: capacity input during lookup still applies the new mod
   resolvers[0]({timeoutSeconds:120,capabilities:['text'],capacity:{value:256000,source:'metadata',recognized:true}});await first;
   assert.deepEqual(inputs.filter(input=>input.checked).map(input=>input.value),['text']);assert.equal(capacity.value,10000);
 });
+test('engine UI metadata: pending directory refreshes the open model once without blocking confirmation or overriding edits',async()=>{
+  for(const scenario of ['open','save','manual','switch','close','replaced','failure']){
+    const f=await fixture(),editor=chatModelEditor(f),ready=Promise.withResolvers(),calls=[],confirmed=[];
+    const name=editor.nodes.get('[name="model"]'),capacity=editor.nodes.get('[name="maxContextTokens"]');
+    const inputs=['text','image','audio','tool_use'].map(value=>({value,checked:false}));
+    const selected=()=>inputs.filter(i=>i.checked).map(i=>i.value);
+    editor.groups.set('[name="capabilities"]',inputs);
+    const fallback={known:true,catalogPending:true,timeoutSeconds:90,capabilities:['text','tool_use'],capacity:{value:128000,source:'fallback'}};
+    const found={known:true,timeoutSeconds:90,capabilities:['text','image'],capacity:{value:1048576,source:'metadata',recognized:true}};
+    let warm=false;
+    f.P.api=async(route,body)=>{
+      calls.push(body);
+      if(body.waitForCatalog)return ready.promise;
+      if(!warm)return fallback;
+      if(body.model==='new-model')return {...found,capabilities:['text','audio']};
+      return body.maxContextTokens?{...found,capacity:{source:'manual',value:body.maxContextTokens}}:found;
+    };
+    f.engine.editModel(undefined,{draftModel:modelEntry('edited'),fixedName:false,onConfirm:m=>confirmed.push(m)});
+    await turn();
+    const status=editor.nodes.get('#model-capacity-status');
+    assert.deepEqual(selected(),['text','tool_use']);assert.match(status.textContent,/128,000/);
+    if(scenario==='save'){
+      await editor.current.save({...chatModelForm(),querySelectorAll:()=>inputs.filter(i=>i.checked)});
+      assert.deepEqual([...confirmed[0].capabilities],['text','tool_use']);editor.root.isConnected=false;
+    }
+    if(scenario==='manual'){
+      inputs[2].checked=true;inputs[2].onchange();
+      capacity.value=7900;await capacity.oninput();
+    }
+    if(scenario==='switch'){name.value='new-model';await name.onchange();}
+    if(scenario==='close')editor.root.isConnected=false;
+    if(scenario==='replaced')f.nodes.set('#overlay > .page-editor',{isConnected:true});
+    warm=true;
+    if(scenario==='failure')ready.reject(new Error('offline'));else ready.resolve(found);
+    await turn();
+    assert.equal(calls.filter(q=>q.waitForCatalog).length,1);
+    // Only audio was edited. Image and tools both follow the newly loaded metadata.
+    if(scenario==='manual'){assert.deepEqual(selected(),['text','image','audio']);assert.match(status.textContent,/7,900.*手动/);}
+    else if(scenario==='switch'){assert.deepEqual(selected(),['text','audio']);assert.match(status.textContent,/1,048,576/);}
+    else if(scenario==='open'){assert.deepEqual(selected(),['text','image']);assert.match(status.textContent,/1,048,576/);assert.equal(calls.length,2);}
+    else {assert.deepEqual(selected(),['text','tool_use']);assert.match(status.textContent,/128,000/);}
+  }
+});
 test('engine UI metadata: cold-cache candidate refreshes capabilities once catalog warms without overriding saved models or manual edits',async()=>{
   const f=await fixture(),editor=chatModelEditor(f),inputs=['text','image','audio','tool_use'].map(value=>({value,checked:true})),name={value:'llama-3.3-70b-instruct'},capacity={value:0};
   editor.nodes.set('[name="model"]',name);editor.nodes.set('[name="maxContextTokens"]',capacity);editor.groups.set('[name="capabilities"]',inputs);
@@ -497,7 +605,7 @@ test('engine UI metadata: cold-cache candidate refreshes capabilities once catal
   const coldDraft=f.engine.newModel(sourceId,'llama-3.3-70b-instruct',{kind:'chat',capabilities:['text','image','audio','tool_use']});
   f.engine.editModel(undefined,{draftModel:coldDraft,fixedName:true,initialKnown:false,onConfirm:m=>confirmed.push(m)});
   await new Promise(resolve=>setTimeout(resolve,0));
-  assert.deepEqual(inputs.filter(i=>i.checked).map(i=>i.value),['text','image','audio','tool_use']);
+  assert.deepEqual(inputs.filter(i=>i.checked).map(i=>i.value),['text']);
   // Catalog warms before user clicks confirm: save re-checks and updates unchecked fallback caps.
   warm=true;
   await editor.current.save({isConnected:true,values:{model:'llama-3.3-70b-instruct',maxContextTokens:'0',temperature:'',maxTokens:'',timeoutSeconds:'',extraBody:'{}'},querySelectorAll:()=>inputs.filter(i=>i.checked)});
@@ -509,6 +617,7 @@ test('engine UI metadata: cold-cache candidate refreshes capabilities once catal
   f.engine.editModel(undefined,{draftModel:{...coldDraft,id:'manual-1'},fixedName:true,initialKnown:false,onConfirm:m=>confirmed.push(m)});
   await new Promise(resolve=>setTimeout(resolve,0));
   manualInputs[1].checked=false;manualInputs[1].onchange();
+  for(const i of [2,3]){manualInputs[i].checked=true;manualInputs[i].onchange();}
   warm=true;
   await editor.current.save({isConnected:true,values:{model:'llama-3.3-70b-instruct',maxContextTokens:'0',temperature:'',maxTokens:'',timeoutSeconds:'',extraBody:'{}'},querySelectorAll:()=>manualInputs.filter(i=>i.checked)});
   assert.deepEqual([...confirmed[1].capabilities],['text','audio','tool_use']);
@@ -686,7 +795,7 @@ test('station editor labels real groups and keeps a rejected key visible without
   const f=await fixture(),ids=['pipi','pipi-voice','pipi-image','pipi-auxiliary'];
   f.config.ai.sources=ids.map(id=>({id,name:id,builtin:true,keySet:false,keyRevision:'initial'}));await f.engine.refreshConfig();
   const editor=stationEditor(f);editor.open();
-  for(const label of ['Gemini按次调用','语音模型','GPT画图模型','辅助模型'])assert.match(editor.current.html,new RegExp(label));
+  for(const label of ['对话模型','语音模型','GPT画图模型','辅助模型'])assert.match(editor.current.html,new RegExp(label));
   const form={isConnected:true,elements:Object.fromEntries(ids.map(id=>[id,{value:'KEY-'+id}]))};
   f.P.api=async()=>{throw Object.assign(Error('请检查标红的分组密钥'),{code:'STATION_PROBE_FAILED',probeResults:[{id:'pipi',status:'ok',message:'分组验证通过'},{id:'pipi-voice',status:'error',message:'请复制语音模型分组密钥'}]});};
   await editor.current.save(form);
@@ -706,7 +815,8 @@ test('station editor saves unverified groups only after an explicit click and cl
   const warning=editor.nodes.get('[data-relay-save-unverified]');assert.equal(warning.hidden,false);assert.equal(editor.closed,0);assert.equal(editor.nodes.get('[data-relay-probe="pipi"]').dataset.status,'warning');
   editor.root.oninput();assert.equal(warning.hidden,true);assert.equal(editor.nodes.get('[data-relay-probe="pipi"]').hidden,true);
   await editor.current.save(form);assert.equal(requests.at(-1).allowUnverified,false);
-  warning.onclick();await saving;assert.equal(requests.at(-1).allowUnverified,true);assert.equal(requests.at(-1).probe,true);assert.equal(editor.closed,1);
+  let nextStep;f.P.actionSheet=(title,entries)=>{nextStep={title,entries};};
+  warning.onclick();await saving;assert.match(nextStep.title,/请继续选一个聊天主模型/);assert.equal(nextStep.entries[0].label,'选择聊天主模型');assert.equal(requests.at(-1).allowUnverified,true);assert.equal(requests.at(-1).probe,true);assert.equal(editor.closed,1);
 });
 
 

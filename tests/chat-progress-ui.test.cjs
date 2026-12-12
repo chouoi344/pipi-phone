@@ -20,6 +20,13 @@ test('媒体语音阶段不冒充输入中，投递保留原typing，失败/取�
   f.setTyping(true);f.ui.updateTyping('alice',false,{phase:'delivering',startedAt:80000});assert.equal(f.title.textContent,'对方正在输入…');
   f.setTyping(false);f.ui.updateTyping('alice',false,{phase:null});assert.equal(f.title.textContent,'保留好友名字');assert.equal(f.status.hidden,true);assert.equal(f.timers.size,0);
 });
+test('支持取消的首轮等待、重试和备用模型按真实阶段提示，保留总计时',()=>{
+  const f=fixture();
+  for(const [operation,label] of [[undefined,'正在生成回复'],['retry','正在重试'],['fallback','备用模型回复中']]){
+    f.ui.updateTyping('alice',true,{phase:'model',slow:true,canCancel:true,startedAt:90000,operation});
+    assert.equal(f.text.textContent,label+' · 10秒');assert.equal(f.cancel.hidden,false);
+  }
+});
 test('旧slow重试文案与取消权限保留，无slow的业务进度不添加取消按钮',()=>{
   const f=fixture();f.ui.updateTyping('alice',true,{phase:'model',startedAt:90000});assert.equal(f.text.textContent,'对方回复较慢，正在重试…');assert.equal(f.cancel.hidden,false);
   f.ui.updateTyping('alice',false,{phase:'model',startedAt:90000});assert.equal(f.cancel.hidden,true);

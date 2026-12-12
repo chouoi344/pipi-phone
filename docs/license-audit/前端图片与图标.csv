@@ -1,0 +1,108 @@
+﻿相对路径,线索,核对范围,与本轮隔离包比对（SVG 统一换行）,与 HEAD 对比,当前文件 SHA-256
+public/icons/apple-touch-icon.png,应用图标,参见气泡路径专项，位图另判,相同,未变,02e6047973c9223400027d3c395ecb9e865b9538addf512a23ece820c4ec32a5
+public/icons/channels.svg,项目历史,对照该文件 HEAD 的原许可头，不能用新文件头直接覆盖,相同,有改动,33b22dbdc09ae4e99c04b239d8d462bbce008bc7fde3f6b07ae920397d1db3fa
+public/icons/contacts/group-filled.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/filled/group-detail.svg,相同,未变,65f41710aeb9ceb955c75fd57ba37e23cfa529f0f9a7bac84c57367acd9e3022
+public/icons/contacts/public-account.svg,项目历史,对照该文件 HEAD 的原许可头，不能用新文件头直接覆盖,相同,有改动,b4cd51ec02face2837a317d237bbc44fa1f72f11e76817dc265db6710765c4e0
+public/icons/contacts/service-account.svg,项目历史,对照该文件 HEAD 的原许可头，不能用新文件头直接覆盖,相同,有改动,b857f7a6c80c653884e0f5d2bb019e650da7ab6d0570e278582687daa4bbb5ee
+public/icons/contacts/tag-filled.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/filled/tag.svg,相同,未变,ca691b67db0ad86342b54790cd627de3562e8fcf5660e96c90a04657a4758895
+public/icons/emoji-fluent3d.webp,表情合图,致谢与声明已保留，合图原始输入尚待按批次核对,相同,无同路径,6fba4aed4079b1af5f6a0bf6865c3a18ac55aa835dff29aa877a305b1c0ba388
+public/icons/emoji-noto.webp,表情合图,致谢与声明已保留，合图原始输入尚待按批次核对,相同,无同路径,3de1c655a0292801e2c151ee33282fba8c735585b42de15c3607284bdfed9e86
+public/icons/live.svg,项目历史,对照该文件 HEAD 的原许可头，不能用新文件头直接覆盖,相同,有改动,d21edf3c4a56b9dfc91f5483d4c36e01a376bf7465ec7408a7a8868b87168a15
+public/icons/pipi-192.png,应用图标,参见气泡路径专项，位图另判,相同,未变,2ca65ef6fd33c2c3ed207fbe139adb6eade92005eb4d2a4c1cb2ad5c19c9c16a
+public/icons/pipi-512.png,应用图标,参见气泡路径专项，位图另判,相同,未变,70c6d11c2f591a49a508a74f2c57e2b2f0765037d5f0d3a1891b94014b8c1285
+public/icons/pipi.svg,应用图标,参见气泡路径专项，位图另判,相同,未变,275f9d027a3af829df0dcdabbd35430bff3ca243e0d5db42375be1b4690117cc
+public/icons/ui/add-friend-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/add-friends.svg,相同,无同路径,1763501bfcd28ddc28cce1ac7745d4021654cebd03518ea0ec14c197dbb99614
+public/icons/ui/add-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/add.svg,相同,无同路径,cf666938837a6f2c507c7f105f5356a7e64e9534f602c595c09fb8b358a67257
+public/icons/ui/add2-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/add2.svg,相同,无同路径,8fa800b74e3ca2f004a9a8c0b3249ba2443150fbd161d193b1335c294a074465
+public/icons/ui/address-book-filled.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/filled/contacts.svg,相同,无同路径,ebb23995ef81d56abe8e8177ca06a3f1335581c9367a4f8bf4677a5026fc383c
+public/icons/ui/address-book-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/contacts.svg,相同,无同路径,6b5fabd89cf879ae53408a70e37b1578dc378eaaa5e7f4f2b8447e377a9e1d71
+public/icons/ui/album-filled.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/filled/album.svg,相同,无同路径,28b02f1127f625a4f7f46558b3dbb99a9d84c3e284ead8e8c15c4a5c05db5df6
+public/icons/ui/album-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/album.svg,相同,无同路径,5cce473825952bd4da1e98a5d4233ca2c32d85ce831a5af761feac5feb38c90c
+public/icons/ui/alert.svg,历史小图标,基线已包含，图形简单，未从已比对的图标库确认原作者,相同,未变,7163f37772b9fab131e3c7a66d70eca9b96cdf7c7716cb02550b4ffd0ba3434c
+public/icons/ui/arrow-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/arrow.svg,相同,无同路径,7d41e733b06e8135a876d8bffda8f992fe45f55aa71a5d9232ac06c4907fda22
+public/icons/ui/back-filled.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/back.svg,相同,无同路径,f5253bc330ce6a582b1f263de710aab78a29784674e3e7c211a845676043997c
+public/icons/ui/backspace.svg,Lucide,全部 path d 相同，非逐字节结论。Lucide delete,相同,无同路径,16b40ef50ded38e3fed523d484eb6c3c70a05a3f41a5e48acc084a04cd80b5d0
+public/icons/ui/camera-filled.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/filled/camera.svg,相同,无同路径,9b6c66dec18f0acdb856cac4e986eee5eab938901667cbd8e86110351202fb7f
+public/icons/ui/camera-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/camera.svg,相同,无同路径,a1de6a8cb365d312bad93a6b0d7cdb1852200274cb3618166b9b07de32f771d5
+public/icons/ui/check.svg,历史小图标,基线已包含，图形简单，未从已比对的图标库确认原作者,相同,未变,8ef7ea6039a10c1e4bd7c0d64a709a512b4d116effa47f6e949f1cee73757750
+public/icons/ui/chevron-left.svg,历史小图标,基线已包含，图形简单，未从已比对的图标库确认原作者,相同,未变,462048f8559377b96e3d59e73ee8b413e01e212fa735fd10d3af581ceb561b33
+public/icons/ui/chevron-right.svg,历史小图标,基线已包含，图形简单，未从已比对的图标库确认原作者,相同,未变,1621359073daef3a40ddcfffd53f8c456673c249f24a27dac016ee9e0a0f4650
+public/icons/ui/close-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/close.svg,相同,无同路径,4925a34c893daaf93e9f835e6fd399beb0203a1bbab237cfa1038b4f08221c4a
+public/icons/ui/close.svg,历史小图标,基线已包含，图形简单，未从已比对的图标库确认原作者,相同,未变,ea3690a4cb556dfe16dca210a9652ff152a14b31f0a9e428327d314333479c8c
+public/icons/ui/coin-filled.svg,新增图标待核,基线无同路径，需核绘制记录或第三方授权，留意旧版同用途素材,相同,无同路径,dc6437d59fb355cdd5efa4d19707622d63a4150f73fe6e44b176b0536e478344
+public/icons/ui/coin-outlined.svg,Lucide,全部 path d 相同，非逐字节结论。Lucide circle-dollar-sign,相同,无同路径,61d422b1700cf23b2e23070367f347694b960ff2c4ccd57af8969f178d4f458f
+public/icons/ui/comment-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/comment.svg,相同,无同路径,599713ae788ae3287b22db8f79143913e83f271f66252e03d9a2edd05a963c85
+public/icons/ui/discover-filled.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/filled/discover.svg,相同,无同路径,c3b32ba21829bff24f64ddf3cd6f7f81552e0c578eb9dc7e9127d924f3e13924
+public/icons/ui/discover-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/discover.svg,相同,无同路径,2e474010b5434dfdfe3a9fb02cd96671c6584734349cab80bdb5fb1a932f139d
+public/icons/ui/display-mobile-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/cellphone.svg,相同,无同路径,c8a823c80f43f5f4608d085e169d8ed4ff6ea0f846eaf5d3df94babb1d4e4ac0
+public/icons/ui/done-filled.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/filled/done.svg,相同,无同路径,211f7b98f309c0a2d604a113def519ea619fa1af0032abcfa46a213d0f24a51a
+public/icons/ui/done2-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/done2.svg,相同,无同路径,ec17bd70cba4bb28caba7acd84a0b1f6be8167de87e0f9db67e400a8bf4c5297
+public/icons/ui/dots.svg,历史小图标,基线已包含，图形简单，未从已比对的图标库确认原作者,相同,未变,d28f6643cf9fee0f97b1dd30a52584960bb8502f07d0a7fb4b9856415e975c56
+public/icons/ui/favorites.svg,新增图标待核,基线无同路径，需核绘制记录或第三方授权，留意旧版同用途素材,相同,无同路径,1c312080be96ed555a9bd450b2f594996ab0a999d64d2adaa7dedf7be433045d
+public/icons/ui/games.svg,新增图标待核,基线无同路径，需核绘制记录或第三方授权，留意旧版同用途素材,相同,无同路径,b352456dd01aaca22ba3485f3ddea23428ae80fbd5d63997ee5e76f0fa336f93
+public/icons/ui/help-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/help.svg,相同,无同路径,1d18a837983a9b4bf51884091970d0f96534fe40ec281126aae03a8096060a23
+public/icons/ui/keyboard-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/keyboard.svg,相同,无同路径,1e491248f60c5fc12f68e1af9fac72bcba86d6bcc1b06635f12140f81a485418
+public/icons/ui/like-filled.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/filled/like.svg,相同,无同路径,486543bd1f92b7e43726e716047cd2d5151866a4830cf189d7130fb087e99739
+public/icons/ui/like-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/like.svg,相同,无同路径,32cd82275f3ba330221a8a5e67a0bd3d6bf6f2d105d5bc4b76cac87159750390
+public/icons/ui/mini-program-2-outlined.svg,Lucide,全部 path d 相同，非逐字节结论。Lucide grid-2x2,相同,无同路径,0cc27257c6bbc8d2a01a53df1e12e6c0e2c776cb22ed89b560f9672a6ada0c23
+public/icons/ui/moment.svg,新增图标待核,基线无同路径，需核绘制记录或第三方授权，留意旧版同用途素材,相同,无同路径,48d4c92a6e17af1913a5f369b95ea86f261824de14b4775542e5f1e3d4dd283f
+public/icons/ui/more-2-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/more2.svg,相同,无同路径,8a4d13966cc6ef93e98279d652c22e3390f9587608c2a2ce37bad2b4a6461ae7
+public/icons/ui/more-filled.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/filled/more.svg,相同,无同路径,57d8953b81096c62b6365dc24cb9dfa0d44a2dfdbada08095cec804f27a4d269
+public/icons/ui/muted.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/bellring-off.svg,相同,无同路径,39b5ac1a4035fae79815f58d9465ce64be64b022efc7eec5e6bbe42bf6155c1d
+public/icons/ui/news-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/note.svg,相同,无同路径,4fdd097da9e62f5a17534d2660cbaa0706b9cc6244f53e0c20780e5a07ecfa64
+public/icons/ui/pay-cards-outlined.svg,Lucide,credit-card 的 rect 与 line 属性和数值相同，外层样式有调整,相同,无同路径,733db37bd513cfc617bdbf1078238b492eb7830f76f1d52ac5daecf6aed412fe
+public/icons/ui/pay-mini-fund-outlined.svg,Lucide,全部 path d 相同，非逐字节结论。Lucide piggy-bank,相同,无同路径,11ddac2bd6f317e88b06ffebb123180588c7c5fbf8677ab8f39dc4e68655b69e
+public/icons/ui/pay-relative-cards.svg,Lucide,全部 path d 相同，非逐字节结论。Lucide users,相同,无同路径,eb8e9ce79d1dc468b9725e8049a97bd68c4e1db6173589b2f9bed319e496e484
+public/icons/ui/pay-vendor.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/qr-code.svg,相同,无同路径,d38954221f3b4764a6520741ba88cca8b0a7d3c9584e2e1dbfd0dfa75004a229
+public/icons/ui/paylogo-outlined.svg,Lucide,全部 path d 相同，非逐字节结论。Lucide shield-check,相同,无同路径,3bfceedd0b303d4ef1c38681cdc413d2d1f527e306070ccb093be9b2cd828eaf
+public/icons/ui/people-filled.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/filled/me.svg,相同,无同路径,3c19bdc26b134389359af38fb1cc70e5b5696b173c5a9cb3916f93866e51832d
+public/icons/ui/people-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/me.svg,相同,无同路径,029b14d71f117421a3fd5f2fca18aa0b7e80ec1eda3e5be774b72dab9c55f6fd
+public/icons/ui/plus-circle.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/add2.svg,相同,无同路径,8fa800b74e3ca2f004a9a8c0b3249ba2443150fbd161d193b1335c294a074465
+public/icons/ui/plus.svg,历史小图标,基线已包含，图形简单，未从已比对的图标库确认原作者,相同,未变,fb00e327cf5d9f7752e4fa2dedc729ae718908ddec8b82d3d3fd6a8217092947
+public/icons/ui/qrcode-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/qr-code.svg,相同,无同路径,d38954221f3b4764a6520741ba88cca8b0a7d3c9584e2e1dbfd0dfa75004a229
+public/icons/ui/scan-outlined.svg,Lucide,全部 path d 相同，非逐字节结论。Lucide scan-line,相同,无同路径,6b115635b4b78cd38b683d95c5cf3e5aaeacc3cbe3e07646784be6f4b1c0d457
+public/icons/ui/scan.svg,历史小图标,基线已包含，图形简单，未从已比对的图标库确认原作者,相同,未变,3fd30709c8a1c69152047a0f84d9213a0b4640498e9d2275c78527ec3bfa7615
+public/icons/ui/search-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/search.svg,相同,无同路径,c33d81b428dbaa22f865156d86dd3de275407ffa4d0b8fad7dcaede07e2e93fe
+public/icons/ui/setting-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/setting.svg,相同,无同路径,42c95ddd34376c100030eaabb831e0ae524eeb156ee0e42a86705060aa106f96
+public/icons/ui/sticker-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/sticker.svg,相同,无同路径,a75f680acd65d3796fe1e1256773dc027ec8c71d57a546f91247111dc7018981
+public/icons/ui/transfer2-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/transfer2.svg,相同,无同路径,029c87f206a5bba52e2e5e7d9d06a7bdecfd1648425c2dd1543770caf2883839
+public/icons/ui/video-call-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/video-call.svg,相同,无同路径,79da0200f918e20814e96c564a6237c74a7b652be76a750bdefd452f9c3c53bb
+public/icons/ui/voice-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/voice.svg,相同,无同路径,fedab28e91fa96d8d82ee45b80ddd75359f1386e619b0f5f70c3e0ead5ac7c36
+public/icons/ui/voice.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/volume-up.svg,相同,无同路径,f8db776d0e696360cf698e92f7a63a1ee45c68c7fb30bd26df2609127b94d687
+public/icons/ui/wallet-outlined.svg,Lucide,全部 path d 相同，非逐字节结论。Lucide wallet,相同,无同路径,9ba7aee60f138d864dc56e5f12f64e66937a36a727b748a317e2e5b59566236f
+public/icons/ui/waterdrop-glass.svg,本轮矢量图集,独立绘制记录在本轮复核，参考 Lucide 与 WeUI 的网格与状态,相同,无同路径,4184cff3c074dd90831429353164001aee8e9b38c50929bdb1218398e02952ba
+public/icons/ui/wechat.svg,Lucide,全部 path d 相同，非逐字节结论。Lucide message-circle,相同,无同路径,3a5c497f475f3358af5af1ecb37e5c707ce44e7663b2a7835f6cb642120b2292
+public/icons/waterdrop-sakura.webp,待补原图来源,工作区水滴背景有变更，缺原图许可链,相同,有改动,aed2bdfc6f319810a8174fa222edd0eb531454b46ae071f42c8c6086b7297398
+public/vendor/native-icons/contact-card.svg,WeUI,dist/outlined/mobile-contacts.svg 原件 SHA 相同，路径相同,相同,未变,81ca2ba4bf86d28face67447c93ca2132b91afbec0e8d6631d5a3e9eaab7ac25
+public/vendor/native-icons/file.svg,WeUI,dist/outlined/folder.svg 原件 SHA 相同，路径相同,相同,未变,a6de722a0f5371a59d0d2e71fea69f48f7be9896a6ec4cac00a78abf9e64efc4
+public/vendor/native-icons/gift.svg,MDI,svg/gift-outline.svg 原件 SHA 相同，路径相同,相同,未变,4cdef1102b7827439839c7c23a6466db1d4ac0d1797e1b1dd1e12a4d995e01f5
+public/vendor/native-icons/group.svg,WeUI,dist/outlined/group-detail.svg 原件 SHA 相同，路径相同,相同,未变,f754bc49168a2328489291cffce9b8b0e6716ea86d74ea99f96f977b978af1b9
+public/vendor/native-icons/location.svg,WeUI,dist/outlined/location.svg 原件 SHA 相同，路径相同,相同,未变,8982dd420c418f6617e625e81fd65ea7fa5af6948c2ea82ea11b351828f43df9
+public/vendor/native-icons/music.svg,WeUI,dist/outlined/music.svg 原件 SHA 相同，路径相同,相同,未变,98d8656d45f91006dfcef1a9aebb3ffab77e7c150fcc24f148cee9015d64c2d0
+public/vendor/native-icons/mute.svg,WeUI,dist/outlined/bellring-off.svg 原件 SHA 相同，路径相同,相同,未变,6c6f063febb78c04337f9c99f29fe91b5784dc688bfa33b4eec0d48ed904702a
+public/vendor/native-icons/nearby.svg,MDI,svg/map-marker-multiple-outline.svg 原件 SHA 相同，路径相同,相同,未变,4ef10f065c6f6687703484a202fa50ed8ac98b7da26ea5af37d91fea0e2be126
+public/vendor/native-icons/originals/contact-card.svg,WeUI,dist/outlined/mobile-contacts.svg 原件 SHA 相同，路径相同,相同,未变,5fdce5f5392b5cc399a5e6d743b36d963ccb06739beabacaf3dca93c45a5de22
+public/vendor/native-icons/originals/file.svg,WeUI,dist/outlined/folder.svg 原件 SHA 相同，路径相同,相同,未变,4b7a8270796a13b3f57005571a8a2ed1f82c665584aa19e365c2363303d45f22
+public/vendor/native-icons/originals/gift.svg,MDI,svg/gift-outline.svg 原件 SHA 相同，路径相同,相同,未变,e1dc6759ef2f3be68fff15e8dbc83f5e92c99f3e26a282a0eb9e4175a5763853
+public/vendor/native-icons/originals/group.svg,WeUI,dist/outlined/group-detail.svg 原件 SHA 相同，路径相同,相同,未变,5995a4b84a267aa21176706989d9ccf07ff98d50a401e3be9fcb277e41e50ed4
+public/vendor/native-icons/originals/location.svg,WeUI,dist/outlined/location.svg 原件 SHA 相同，路径相同,相同,未变,8e47481b4c3db09be00114f9ae4b4d9f9682936f3e9e39054911197884a884eb
+public/vendor/native-icons/originals/music.svg,WeUI,dist/outlined/music.svg 原件 SHA 相同，路径相同,相同,未变,cf79420aa5c6f86f8a1f1526f64336274ce4c0c6a1f5b77ec5b9b3c6c0a0c290
+public/vendor/native-icons/originals/mute.svg,WeUI,dist/outlined/bellring-off.svg 原件 SHA 相同，路径相同,相同,未变,262226632e4e45a9e72c1905f84643d3558969bed9f229b512dcf20074a1bb48
+public/vendor/native-icons/originals/nearby.svg,MDI,svg/map-marker-multiple-outline.svg 原件 SHA 相同，路径相同,相同,未变,865f38e0e0293423922e2855fb58d7569cea26dcce716f8addacc9222a903910
+public/vendor/native-icons/originals/shake.svg,MDI,svg/vibrate.svg 原件 SHA 相同，路径相同,相同,未变,277f402356b2c79bc8d4b0694eb4bf73ec2baccb2af80d1de0b073285e097b78
+public/vendor/native-icons/originals/shopping.svg,WeUI,dist/outlined/shop.svg 原件 SHA 相同，路径相同,相同,未变,fd8d7dc2791fc7c52af3e1b9aecd14ec3123f593c77a9cbfba8baad29516604e
+public/vendor/native-icons/originals/tag.svg,WeUI,dist/outlined/tag.svg 原件 SHA 相同，路径相同,相同,未变,94b8e83998e92be0c038e17138eb5040b5ef085aa3019fd47ab8c2e4bf2f1d09
+public/vendor/native-icons/originals/tool-folder-filled.svg,WeUI,dist/filled/folder.svg 原件 SHA 相同，路径相同,相同,未变,f309efe623760178376beb35eb5ecc2b8d613c9df4fc412fb2baef452ba8dd18
+public/vendor/native-icons/originals/tool-location-filled.svg,WeUI,dist/filled/location.svg 原件 SHA 相同，路径相同,相同,未变,a5d05b335640dd37aebde2d6f6662542548444a2ddec4784d9d84e0bb198943e
+public/vendor/native-icons/originals/tool-me-filled.svg,WeUI,dist/filled/me.svg 原件 SHA 相同，路径相同,相同,未变,8e1636e2c618899d27458ad0f9f4be5890378916b701d885df075ea9e78d642e
+public/vendor/native-icons/originals/tool-mike-filled.svg,WeUI,dist/filled/mike.svg 原件 SHA 相同，路径相同,相同,未变,30396ec2ee0a94b438ff517b0033bfd9b8d76305da85d2b3e02d267de2f27c39
+public/vendor/native-icons/originals/tool-video-call-filled.svg,WeUI,dist/filled/video-call.svg 原件 SHA 相同，路径相同,相同,未变,6c19c3d71d4b69d2f81817e2ea81500dcda356e8a23ec6a7adf00aa04f8a6f16
+public/vendor/native-icons/redpacket.svg,项目历史,旧版说明列为 MIT 原创,相同,未变,0db105c63482e25a5d3f3cd5bb9343d13da2839ba12c8e9910e63c489ab7398a
+public/vendor/native-icons/shake.svg,MDI,svg/vibrate.svg 原件 SHA 相同，路径相同,相同,未变,bb2aa92de9e9c2f39bb432b396b5fb3a2f306093e679df96557247e631f3c3be
+public/vendor/native-icons/shopping.svg,WeUI,dist/outlined/shop.svg 原件 SHA 相同，路径相同,相同,未变,1d45b87556cac614c2e0fce2ce4b01f66fd635fcbaa9a2a4450ce038b455bc74
+public/vendor/native-icons/tag.svg,WeUI,dist/outlined/tag.svg 原件 SHA 相同，路径相同,相同,未变,b9bdaeebfff1416955daca888030a730e9bf2d5d760c213581a534b48fb96abb
+public/vendor/native-icons/tool-folder-filled.svg,WeUI,dist/filled/folder.svg 原件 SHA 相同，路径相同,相同,未变,ccd6a6558392d3dfe5fc8a3abba35c54a06dd175626533442d2343a6e73f0f88
+public/vendor/native-icons/tool-location-filled.svg,WeUI,dist/filled/location.svg 原件 SHA 相同，路径相同,相同,未变,80eb2ae5f84208d48978e9a8abe1fa39f3402609c8d9f30ede7ced25037304e7
+public/vendor/native-icons/tool-me-filled.svg,WeUI,dist/filled/me.svg 原件 SHA 相同，路径相同,相同,未变,a607fdc14f4882f3fdce92ef1ebbadc7be28461a3c8f119803a7e5de38f12abc
+public/vendor/native-icons/tool-mike-filled.svg,WeUI,dist/filled/mike.svg 原件 SHA 相同，路径相同,相同,未变,739f8f8c72b9a7e5dd705d6c9f17a29b0776915a5eca4746c5311ac216e4261b
+public/vendor/native-icons/tool-video-call-filled.svg,WeUI,dist/filled/video-call.svg 原件 SHA 相同，路径相同,相同,未变,ec901b0a2307650db8d0f01f41fa3f0d1757fe3d6aa5021f9b917fab94a02260

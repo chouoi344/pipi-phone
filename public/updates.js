@@ -44,7 +44,7 @@
   }
 
   function markup() {
-    if (legacyUnifiedUpdater&&!window.Pipi.isLocalMode?.()) return '';
+    if (legacyUnifiedUpdater || window.Pipi.isLocalMode?.()) return '';
     const expanded = document.querySelector('#view details[data-update-entry][open]');
     return `<details class="section" data-update-entry${expanded ? ' open' : ''}>
       <summary class="cell plain-cell"><span class="cell-body"><span class="cell-title">网页程序更新</span></span>${window.Pipi.icons.chevron}</summary>
@@ -156,7 +156,7 @@
           status.textContent = '请重新登录后查看更新进度';
           return;
         }
-        status.textContent = '等待小手机重新连接…';
+        status.textContent = '等待屁屁机重新连接…';
         timer = setTimeout(poll, 2000);
       }
     }
@@ -179,7 +179,7 @@
       const version = data?.release?.version;
       if (!version || !data.canUpdate) return;
       window.Pipi.confirmDialog('更新到 v' + version + '？',
-        '服务器会先备份数据，再安装并重启小手机。更新期间服务会暂时中断，请先保存手上的内容。',
+        '服务器会先备份数据，再安装并重启屁屁机。更新期间服务会暂时中断，请先保存手上的内容。',
         async () => {
           const queued = await api('/api/updates/install', {version});
           recentCheck = queued;

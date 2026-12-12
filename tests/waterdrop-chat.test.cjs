@@ -7,7 +7,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../public/waterdrop-chat.js'), 'utf8');
 
-function fixture({reduced = false, skin = 'waterdrop'} = {}) {
+function fixture({reduced = false, skin = 'waterdrop',wallpaperPixels} = {}) {
   let clock = 1000, typing = false, rows = [];
   const animations = [], classes = new Set(), properties = new Map(), events = new Map();
   const root = {dataset: {skin}}, motion = {matches: reduced};
@@ -33,10 +33,10 @@ function fixture({reduced = false, skin = 'waterdrop'} = {}) {
   const document = {
     documentElement: root, hidden: false, querySelector: () => view,
     addEventListener: (name, handler) => events.set(name, handler),
-    createElement: () => ({setAttribute() {}, remove() {this.parent.children.splice(this.parent.children.indexOf(this), 1);}})
+    createElement: tag => tag==='canvas' ? {width:0,height:0,getContext:()=>({drawImage(){},getImageData:()=>({data:wallpaperPixels})})} : ({setAttribute() {}, remove() {this.parent.children.splice(this.parent.children.indexOf(this), 1);}})
   };
   const window = {PipiEngine: {isTyping: () => typing}, addEventListener: (name, handler) => events.set(name, handler)};
-  vm.runInNewContext(source, {window, document, Image:class {set src(value){this.onerror();}}, matchMedia: () => motion, Date: {now: () => clock}});
+  vm.runInNewContext(source, {window, document, Image:class {set src(value){if(wallpaperPixels)this.onload();else this.onerror();}}, matchMedia: () => motion, Date: {now: () => clock}});
   const engine = window.WaterdropChat;
   function render(messages, roleId = 'alice') {
     view.dataset.chatRole = roleId;
@@ -52,6 +52,15 @@ function fixture({reduced = false, skin = 'waterdrop'} = {}) {
     typing(value) {typing = value; engine.updateTyping(view);}, advance(value) {clock += value;}};
 }
 const message = (id, extra = {}) => ({id, roleId: 'alice', sender: 'user', status: 'pending', ...extra});
+
+test('waterdrop: equal-brightness colorful stripes use the readable busy surface; neutral wallpapers keep their tone',async()=>{
+  for(const [colors,expected] of [[[[245,60,60],[60,100,245]],'busy'],[[[9,12,21]],'dark'],[[[248,249,250]],'light']]){
+    const pixels=new Uint8ClampedArray(32*32*4);
+    for(let i=0;i<pixels.length;i+=4){pixels.set(colors[(i/4)%colors.length],i);pixels[i+3]=255;}
+    const f=fixture({wallpaperPixels:pixels});f.list.style.backgroundImage='url(/stripe-fixture.png)';f.render([]);
+    await Promise.resolve();assert.equal(f.view.dataset.wallpaperTone,expected);
+  }
+});
 
 test('waterdrop: initial and offline pending history never start a waiting or arrival animation', () => {
   const f = fixture(), history = [message('old')];

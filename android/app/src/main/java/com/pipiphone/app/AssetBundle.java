@@ -2,6 +2,7 @@ package com.pipiphone.app;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.AssetManager;
 import android.net.Uri;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -17,10 +18,28 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** The local shell starts independently; server protocol gates its business APIs. */
 final class AssetBundle {
+    private static final int MAX_CACHED_ASSET_BYTES = 2 * 1024 * 1024;
+    private static final int MAX_CACHED_ENTRIES = 96;
+    private static final class Cache {
+        final AssetManager assets;
+        final String hash;
+        final JSONObject assetVersions;
+        final ConcurrentHashMap<String, byte[]> files = new ConcurrentHashMap<>();
+        volatile String indexTemplate;
+        Cache(AssetManager assets, String hash, JSONObject assetVersions) {
+            this.assets = assets; this.hash = hash; this.assetVersions = assetVersions;
+        }
+    }
+    private static final Object CACHE_LOCK = new Object();
+    private static volatile Cache sharedCache;
+    private static final AtomicBoolean PREWARM_STARTED = new AtomicBoolean(false);
     private final Context context;
+    private final Cache cache;
     private final TrustedOrigin origin;
     interface ScopeForReading { String current(); }
     private final ScopeForReading scopeForReading;
@@ -31,17 +50,82 @@ final class AssetBundle {
     private volatile String compatibilityState = "checking";
     private volatile boolean localMode;
 
+    static void prewarm(AssetManager assets) {
+        if (assets == null || !PREWARM_STARTED.compareAndSet(false, true)) return;
+        Thread worker = new Thread(() -> {
+            try {
+                Cache target = resolveCache(assets);
+                try { loadIndexTemplate(target); } catch (Throwable ignored) {}
+                String[] hotPaths = {"/local-cache.js", "/dist/app.css", "/dist/app.bundle.js"};
+                for (String hot : hotPaths) {
+                    try { loadAssetBytes(target, hot); } catch (Throwable ignored) {}
+                }
+            } catch (Throwable ignored) {
+                // Fall back cleanly to on-demand asset reads if prewarm fails.
+            }
+        }, "PipiAssetPrewarm");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    static void trimMemory() {
+        Cache existing = sharedCache;
+        if (existing != null) existing.files.clear();
+    }
+
+    private static Cache resolveCache(AssetManager assets) throws Exception {
+        Cache existing = sharedCache;
+        if (existing != null && existing.assets == assets) return existing;
+        synchronized (CACHE_LOCK) {
+            existing = sharedCache;
+            if (existing != null && existing.assets == assets) return existing;
+            try (InputStream stream = assets.open("phone/bundle.json")) {
+                JSONObject manifest = new JSONObject(readUtf8(stream, 256 * 1024));
+                String parsedHash = manifest.getString("sha256");
+                if (!parsedHash.matches("[a-f0-9]{64}")) throw new IOException("APK 内置页面清单无效");
+                Cache fresh = new Cache(assets, parsedHash, manifest.optJSONObject("assets"));
+                sharedCache = fresh;
+                return fresh;
+            }
+        }
+    }
+
+    private static String loadIndexTemplate(Cache target) throws IOException {
+        String template = target.indexTemplate;
+        if (template != null) return template;
+        try (InputStream source = target.assets.open("phone/index.html")) {
+            template = readUtf8(source, 256 * 1024);
+            target.indexTemplate = template;
+            return template;
+        }
+    }
+
+    private static byte[] loadAssetBytes(Cache target, String path) throws IOException {
+        byte[] cached = target.files.get(path);
+        if (cached != null) return cached;
+        try (InputStream input = target.assets.open("phone" + path)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream(8192);
+            byte[] buffer = new byte[16384];
+            int count, total = 0;
+            while ((count = input.read(buffer)) != -1) {
+                total += count;
+                if (total > MAX_CACHED_ASSET_BYTES) return null;
+                out.write(buffer, 0, count);
+            }
+            byte[] bytes = out.toByteArray();
+            if (target.files.size() < MAX_CACHED_ENTRIES) target.files.putIfAbsent(path, bytes);
+            return bytes;
+        }
+    }
+
     AssetBundle(Context context, SharedPreferences prefs, TrustedOrigin origin) throws Exception {
         this(context,prefs,origin,()->"");
     }
     AssetBundle(Context context,SharedPreferences prefs,TrustedOrigin origin,ScopeForReading scopeForReading) throws Exception {
         this.context = context; this.origin = origin; this.scopeForReading=scopeForReading;
-        try (InputStream stream = context.getAssets().open("phone/bundle.json")) {
-            JSONObject manifest = new JSONObject(readUtf8(stream, 256 * 1024));
-            hash = manifest.getString("sha256");
-            assetVersions = manifest.optJSONObject("assets");
-        }
-        if (!hash.matches("[a-f0-9]{64}")) throw new IOException("APK 内置页面清单无效");
+        cache = resolveCache(context.getAssets());
+        hash = cache.hash;
+        assetVersions = cache.assetVersions;
         // An old verified hash must never authorize a new protocol or an offline
         // write. Shared-page persistence is scoped by the frontend session.
         enabled = true;
@@ -150,26 +234,48 @@ final class AssetBundle {
         if (path == null || path.equals("/")) path = "/index.html";
         if (path.contains("..") || path.contains("\\") || path.contains("//") || path.indexOf('\0') >= 0
                 || path.equals("/bundle.json") || path.startsWith("/api/") || path.startsWith("/media/")) return null;
+        // Only this static resource can be addressed outside the phone bundle.
+        if (path.equals("/__android/fcm-notices.json")) {
+            if (!BuildConfig.CUSTOM_PUSH_BUILD || request.isForMainFrame()) return blocked();
+            try {
+                InputStream notices = context.getAssets().open("legal/android/fcm/notices.json");
+                Map<String,String> headers = new HashMap<>();
+                headers.put("Cache-Control", "no-store");
+                headers.put("X-Content-Type-Options", "nosniff");
+                return new WebResourceResponse("application/json", "UTF-8", 200, "OK", headers, notices);
+            } catch (IOException absent) { return blocked(); }
+        }
         try {
-            InputStream stream = context.getAssets().open("phone" + path);
             boolean localDocument = request.isForMainFrame() && path.equals("/index.html");
             String scriptPolicy = "'self'";
+            InputStream stream;
             if (localDocument) {
                 String token = UUID.randomUUID().toString();
-                String html;
-                try (InputStream source = stream) { html = readUtf8(source, 256 * 1024); }
+                String html = loadIndexTemplate(cache);
                 String scope=scopeForReading.current();
-                html = html.replace("<script ", "<script nonce=\"" + token + "\" ").replace("<head>", "<head><script nonce=\"" + token + "\">window.__pipiLocalMode=" + localMode + ";window.__pipiAndroidDirectRelay=" + !localMode + ";window.__pipiKeepalive=" + !localMode + ";window.__pipiSessionResume=true;window.__pipiSessionEvents=true;</script><meta name=\"pipi-offline-scope\" content=\"" + scope + "\"><meta name=\"pipi-client-compat\" content=\"1\"><meta name=\"pipi-recording\" content=\"" + token + "\">");
+                String optionalCapabilities = BuildConfig.CUSTOM_PUSH_BUILD ? "window.__pipiFcmNotices=true;" : "";
+                html = html.replace("<script ", "<script nonce=\"" + token + "\" ").replace("<head>", "<head><script nonce=\"" + token + "\">" + optionalCapabilities + "window.__pipiLocalMode=" + localMode + ";window.__pipiAndroidDirectRelay=" + !localMode + ";window.__pipiKeepalive=true;window.__pipiSessionResume=true;window.__pipiSessionEvents=true;</script><meta name=\"pipi-offline-scope\" content=\"" + scope + "\"><meta name=\"pipi-client-compat\" content=\"1\"><meta name=\"pipi-recording\" content=\"" + token + "\">");
                 stream = new ByteArrayInputStream(html.getBytes(StandardCharsets.UTF_8));
                 microphoneToken = token;
                 scriptPolicy = "'nonce-" + token + "'";
+            } else {
+                byte[] cachedBytes = loadAssetBytes(cache, path);
+                stream = cachedBytes != null ? new ByteArrayInputStream(cachedBytes) : context.getAssets().open("phone" + path);
             }
             String type = mime(path);
             Map<String,String> headers = new HashMap<>();
             String version = assetVersions == null ? "" : assetVersions.optString(path);
+            String queryVersion = uri.getQueryParameter("v");
             boolean immutable = !path.endsWith(".html") && !version.isEmpty()
-                    && version.equals(uri.getQueryParameter("v"));
-            headers.put("Cache-Control", localDocument ? "no-store" : immutable ? "public, max-age=31536000, immutable" : "no-cache"); headers.put("X-Content-Type-Options", "nosniff");
+                    && version.equals(queryVersion);
+            boolean versionedIcon = !immutable && "0.16.0".equals(queryVersion)
+                    && (path.startsWith("/icons/ui/") || path.startsWith("/vendor/native-icons/"))
+                    && path.endsWith(".svg");
+            String cacheControl = localDocument ? "no-store"
+                    : immutable ? "public, max-age=31536000, immutable"
+                    : versionedIcon ? "public, max-age=604800, immutable"
+                    : "no-cache";
+            headers.put("Cache-Control", cacheControl); headers.put("X-Content-Type-Options", "nosniff");
             headers.put("Content-Security-Policy", "default-src 'self'; script-src " + scriptPolicy + "; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; frame-ancestors 'none'");
             return new WebResourceResponse(type, isText(type) ? "UTF-8" : null, 200, "OK", headers, stream);
         } catch (IOException absent) {

@@ -34,6 +34,10 @@
       if(!object(role)||typeof role.id!=='string'||!role.id)throw Error('本机缓存好友格式无效');
       const out=pick(role,roleFields);out.tags=strings(role.tags);out.stickers=[];out.permissions=pick(role.permissions,permissionFields);return out;
     });
+    // A display-only checkpoint must never contain the assigned model ID or key.
+    // Preserve the readiness flag when sanitizing an already sanitized snapshot.
+    const ai=input.settings?.ai;
+    const chatReady=typeof ai?.assign?.chat==='string'?!!ai.assign.chat:ai?.cachedChatReady;
     const profile=pick(input.profile,'name wechatId avatar cover bio region gender patText'.split(' '));
     profile.status=object(input.profile?.status)?pick(input.profile.status,['preset','description','startedAt','expiresAt']):null;
     const roleIds=new Set(roles.map(role=>role.id));
@@ -41,8 +45,8 @@
     const jobs=(Array.isArray(input.engine?.jobs)?input.engine.jobs:[]).map(row=>pick(row,'id roleId type kind status phase targetId createdAt updatedAt'.split(' ')));
     const identities=key=>(Array.isArray(input[key])?input[key]:[]).map(row=>pick(row,['id','name','avatar','folderId','order','nickname','wechatId','bio']));
     return {revision:input.revision,profile,roles,messages:rows,personas:identities('personas'),rolePersonas:identities('rolePersonas'),personaFolders:identities('personaFolders'),memories:[],moments:[],ledger:[],favorites:[],stickers:[],emojiRecents:strings(input.emojiRecents),statusHistory:[],momentNotifications:[],
-      wallet:{balanceCents:Number(input.wallet?.balanceCents)||0,roleBalances:{},initializedRoles:{},credits:[],transactions},farm:{coins:0,seeds:0,plots:[],cropConfig:{},visits:[],friends:{}},
-      settings:{timezone:text(input.settings?.timezone),preset:{label:'',baseUrl:'',model:''},providers:{chat:{},vision:{},tts:{},stt:{}},ai:{sources:[],models:[],assign:{}},modules:{outreach:pick(input.settings?.modules?.outreach,['quietHoursEnabled','quietStart','quietEnd']),voice:pick(input.settings?.modules?.voice,['defaultMode'])}},
+      wallet:{balanceCents:Number(input.wallet?.balanceCents)||0,roleBalances:{},initializedRoles:{},credits:[],transactions},
+      settings:{timezone:text(input.settings?.timezone),preset:{label:'',baseUrl:'',model:''},providers:{chat:{},vision:{},tts:{},stt:{}},ai:{sources:[],models:[],assign:{},...(typeof chatReady==='boolean'?{cachedChatReady:chatReady}:{})},modules:{outreach:pick(input.settings?.modules?.outreach,['quietHoursEnabled','quietStart','quietEnd']),voice:pick(input.settings?.modules?.voice,['defaultMode'])}},
       engine:{jobs,data:{},usage:[],usageTotals:{}},voiceAvailability:pick(input.voiceAvailability,['modelReady','enabled']),imageAvailability:pick(input.imageAvailability,['modelReady','allowImages','selfieEnabled','autoMomentsPhoto','enabled','momentsPhotoEnabled'])};
   }
   function checkpoint(input,now){
@@ -75,7 +79,7 @@
       if(object(row.selection))draft.selection=pick(row.selection,['start','end']);if(object(row.scroll))draft.scroll=pick(row.scroll,['input','emoji']);return draft;
     });
     out.chats=(Array.isArray(input?.chats)?input.chats:[]).slice(-50).filter(row=>typeof row?.roleId==='string').map(row=>pick(row,['roleId','name','top','bottom','anchor','afterAnchor','offset','limit','endId']));
-    if(['classic','waterdrop'].includes(input?.skin?.id))out.skin={id:input.skin.id,waterdropActivated:input.skin.waterdropActivated===true};
+    if(['classic','waterdrop','moon'].includes(input?.skin?.id))out.skin={id:input.skin.id,...(input.skin.id==='moon'&&input.skin.moonActivated===true?{moonActivated:true}:{}),waterdropActivated:input.skin.waterdropActivated===true};
     if(typeof input?.mediaThumbnails==='boolean')out.mediaThumbnails=input.mediaThumbnails;
     return out;
   }
@@ -108,13 +112,17 @@
         const failOpen=()=>{expired=true;clearTimer(timer);unavailable=Object.assign(Error('本机缓存暂时无法打开'),{code:'CACHE_UNAVAILABLE'});reject(unavailable);};
         const timer=setTimer(failOpen,3000);
         let request;
-        try{request=indexedDB.open('pipi-cache-'+scope,dbVersion);}catch{failOpen();return;}
+        // An interrupted open is retryable. Don't disable this tab's cache
+        // for the rest of the session when the browser resumes the page.
+        function openError(error){
+          if(expired)return;
+          if(error?.name!=='UnknownError'&&error?.name!=='AbortError'){failOpen();return;}
+          clearTimer(timer);reject(error);
+        }
+        try{request=indexedDB.open('pipi-cache-'+scope,dbVersion);}catch(error){openError(error);return;}
         request.onblocked=failOpen;
         request.onupgradeneeded=event=>{if(expired){request.transaction.abort();return;}const db=request.result;if(!db.objectStoreNames.contains('meta'))db.createObjectStore('meta');if(event.oldVersion===0)request.transaction.objectStore('meta').put([],'ui');const messages=db.objectStoreNames.contains('messages')?request.transaction.objectStore('messages'):db.createObjectStore('messages',{keyPath:'id'});for(const name of ['roleId','byRole'])if(!messages.indexNames.contains(name))messages.createIndex(name,'roleId');if(!db.objectStoreNames.contains('drafts'))db.createObjectStore('drafts');};
-        request.onerror=()=>{
-          if(request.error?.name!=='UnknownError'){failOpen();return;}
-          clearTimer(timer);reject(request.error);
-        };
+        request.onerror=()=>openError(request.error);
         request.onsuccess=()=>{clearTimer(timer);const db=request.result;if(expired){db.close();return;}db.onversionchange=()=>{db.close();connections.delete(scope);};resolve(db);};
       }).catch(error=>{connections.delete(scope);throw error;}));
       return connections.get(scope);

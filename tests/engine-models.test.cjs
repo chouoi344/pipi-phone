@@ -174,10 +174,9 @@ test('deleting a builtin source clears both keys and only its model references; 
   assert.equal(restored.sources.find(source=>source.id==='pipi-voice').key,'ISOLATED_VOICE_KEY');
 });
 test('unsaved model listing uses temporary address/key and leaves state byte-for-byte unchanged',async t=>{
-  const Catalog=require('../lib/engine/model-catalog.cjs');t.mock.method(Catalog,'metadata',async name=>({...Catalog.lookup(name),known:Object.hasOwn(Catalog.catalog,name)}));
   const m=await server(t,(_,res)=>res.end(JSON.stringify({data:[{id:'gpt-4o'},{id:'unknown-model'},{id:'gpt-4o'}]}))),s=configured('https://saved.example/v1'),before=JSON.stringify(s);
   const result=await M.list(s,{baseUrl:m.url,key:'TEMP_ONLY'});
-  assert.equal(m.requests[0].headers.authorization,'Bearer TEMP_ONLY');assert.deepEqual(result.map(x=>x.id),['gpt-4o','unknown-model']);assert.deepEqual(result[1].capabilities,['text','image','audio','tool_use']);assert.equal(result[1].maxContextTokens,0);assert.equal(JSON.stringify(s),before);
+  assert.equal(m.requests[0].headers.authorization,'Bearer TEMP_ONLY');assert.deepEqual(result.map(x=>x.id),['gpt-4o','unknown-model']);assert.deepEqual(result[1].capabilities,['text','tool_use']);assert.equal(result[1].discovery.toolMode,'auto');assert.equal(result[1].maxContextTokens,0);assert.equal(JSON.stringify(s),before);
 });
 test('model listing uses saved key only for the same destination and explains unsupported lists',async t=>{
   const m=await server(t,(_,res)=>{res.statusCode=404;res.end('{}');}),s=configured(m.url);
@@ -195,6 +194,18 @@ test('legacy URLs with a trailing slash keep their key in both model listing and
   M.save(s,M.sanitize(s.settings.ai));
   assert.equal(M.resolve(s).baseUrl,upstream.url);
   assert.equal(M.resolve(s).key,SECRET);
+});
+
+test('a chat card can select its main model atomically and replace an existing selection',()=>{
+  const s=state();M.migrate(s);
+  for(const id of ['first','second']){
+    const chosen=id+'-model';
+    M.saveCard(s,{source:{id,name:id,baseUrl:'https://'+id+'.example/v1',key:SECRET},kind:'chat',expectedExisting:false,updates:[[chosen,model(chosen,id)]],assign:{chat:chosen}});
+    assert.equal(s.settings.ai.assign.chat,chosen);
+    assert.ok(s.settings.ai.assign.chatSelections.includes(chosen));
+  }
+  assert.throws(()=>M.saveCard(s,{source:{id:'first'},kind:'chat',expectedExisting:true,updates:[],assign:{chat:'first-model'},expectedChat:''}),{code:'PROVIDER_CONFIG_CHANGED'});
+  assert.equal(s.settings.ai.assign.chat,'second-model');
 });
 
 test('card saves merge separate providers and reject stale models, deleted sources, and changed credential destinations',()=>{
@@ -281,9 +292,9 @@ test('AbortSignal cancels an active request without fallback',async t=>{
   const pending=M.call(s,{messages:[],signal:controller.signal});await ready;controller.abort();await assert.rejects(pending,{name:'AbortError'});assert.equal(m.requests.length,1);
   const before=new AbortController();before.abort();await assert.rejects(()=>M.call(s,{messages:[],signal:before.signal}),{name:'AbortError'});assert.equal(m.requests.length,1);
 });
-test('per-model timeout cancels stalled HTTP and retries backup',async t=>{
+test('timeout after submitting HTTP stops without replaying or using backup',async t=>{
   const m=await server(t,(req,res)=>{if(req.body.model==='backup')answer(res);}),s=configured(m.url);s.settings.ai.models[0].timeoutSeconds=.05;
-  const result=await M.call(s,{messages:[]});assert.equal(result.modelId,'backup');assert.equal(m.requests.length,3);
+  await assert.rejects(M.call(s,{messages:[]}),{code:'PROVIDER_TIMEOUT',resultUnknown:true});assert.equal(m.requests.length,1);
 });
 test('request parameters and tool support follow selected model, including explicit connection selection',async t=>{
   const m=await server(t,(_,res)=>answer(res)),s=configured(m.url),tools=[{type:'function',function:{name:'tap',parameters:{type:'object'}}}];

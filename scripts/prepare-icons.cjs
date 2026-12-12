@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Adapt the pinned fake-world SVGs for external CSS masks. Originals stay intact.
+// Adapt native-icons SVGs for external CSS masks. Originals stay intact.
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
 const vendor = path.join(__dirname, '..', 'public', 'vendor');
 const groups = [
-  [path.join(vendor, 'fake-world', 'icons'), path.join(vendor, 'fake-world', 'masks')],
   [path.join(vendor, 'native-icons', 'originals'), path.join(vendor, 'native-icons')]
 ];
 let count = 0;

@@ -24,20 +24,34 @@ public final class PhoneNotificationsJobService extends JobService {
     }
 
     @Override public boolean onStartJob(JobParameters params) {
-        if (AppMode.isLocal(this)) return false;
-        if (!PhoneNotifications.isEnabled(this) || FcmTransport.active(this) || PhoneNotificationsService.isStreamHealthy()) return false;
+        if (!PhoneNotifications.isEnabled(this) || PhoneNotificationsService.isStreamHealthy()) return false;
+        if (FcmTransport.active(this) && params.getJobId()!=PhoneNotifications.JOB_ID) return false;
         JobRun run=new JobRun(params);
         synchronized(runs){if(runs.containsKey(params.getJobId()))return false;runs.put(params.getJobId(),run);}
         if(PhoneNotificationsService.running)PhoneNotificationsService.nudgeReconnect();
-        String serverOrigin = PhoneNotifications.origin(this);
-        long generation = PhoneNotifications.prefs(this).getLong("generation", 0);
-        String sessionCookie = PhoneNotifications.cookie(serverOrigin);
+        final boolean local = AppMode.isLocal(this);
+        final long generation = PhoneNotifications.prefs(this).getLong("generation", 0);
         run.worker = new Thread(() -> {
             boolean retry=false;
+            String serverOrigin = PhoneNotifications.origin(this);
+            String sessionCookie = PhoneNotifications.sessionCookie(this, serverOrigin);
             try {
+                if(FcmTransport.active(this)){
+                    FcmTransport.checkRegistration(this,generation);
+                    if(!run.active()||FcmTransport.active(this))return;
+                }
+                if (local) {
+                    if (serverOrigin.isEmpty() || LocalNodeServer.gate(serverOrigin) == null) {
+                        TrustedOrigin started = LocalNodeServer.startBlocking(this, 15000);
+                        if (started == null) throw new IOException("本机服务暂未就绪");
+                        serverOrigin = started.value;
+                    }
+                    sessionCookie = PhoneNotifications.sessionCookie(this, serverOrigin);
+                    LocalNodeServer.wakeBlocking(this);
+                }
                 long revision = PhoneNotifications.sync(this, serverOrigin, generation, run::active);
                 if (revision >= 0 && run.active() && !PhoneNotificationsService.running && PhoneNotifications.active(this, serverOrigin, generation)) {
-                    PhoneNotifications.connectionStatus(this, "系统延迟检查已完成；下次检查时间由系统决定");
+                    PhoneNotifications.connectionStatus(this, local ? "本机后台定期补检已完成；下次检查由系统调度" : "系统延迟检查已完成；下次检查时间由系统决定");
                     PhoneNotifications.resumeFromJob(this,serverOrigin,generation,sessionCookie);
                 }
             } catch (PhoneNotifications.AuthenticationExpired error) {
@@ -50,10 +64,11 @@ public final class PhoneNotificationsJobService extends JobService {
                     retry=params.getJobId()==PhoneNotifications.RECONNECT_JOB_ID;
                 }
             } finally {
+                final String finalOrigin = serverOrigin;
                 final boolean retryRequested=retry;
                 new Handler(Looper.getMainLooper()).post(() -> {
                     synchronized(runs){if(!run.active())return;runs.remove(params.getJobId());}
-                    jobFinished(params,retryRequested&&PhoneNotifications.active(this,serverOrigin,generation));
+                    jobFinished(params,retryRequested&&PhoneNotifications.active(this,finalOrigin,generation));
                 });
             }
         }, "pipi-notification-catch-up-"+params.getJobId());

@@ -30,3 +30,7 @@ artifacts/
 /scripts/waterdrop-issuer.html
 /scripts/waterdrop-signing.local.cjs
 /tests/waterdrop-issuer.test.cjs
+
+# Private workstation QA artifacts
+/codex-audit-kit/
+/codex-ui-detail-audit-kit/

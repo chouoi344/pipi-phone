@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: AGPL-3.0-only — Shared interaction states. */
+/* SPDX-License-Identifier: AGPL-3.0-only */
 [inert]{pointer-events:none!important;user-select:none;-webkit-user-select:none}
 #overlay.has-model-sheet{background:#0006;pointer-events:auto}
 #overlay.has-usage-sheet{background:rgba(0,0,0,.4);pointer-events:auto}

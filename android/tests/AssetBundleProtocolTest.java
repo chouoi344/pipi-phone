@@ -43,6 +43,7 @@ public final class AssetBundleProtocolTest {
             if(name.equals("phone/bundle.json"))text="{\"sha256\":\""+hash+"\",\"assets\":{\"/app.js\":\"0123456789abcdef\"}}";
             else if(name.equals("phone/index.html"))text="<html><head><script src=\"/app.js\"></script></head><body>local shell</body></html>";
             else if(name.equals("phone/app.js"))text="window.localFixture=true;";
+            else if(name.equals("legal/android/fcm/notices.json"))text="{\"notices\":[{\"name\":\"FCM fixture\"}]}";
             else throw new IOException("absent fixture asset");
             return new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8));
         }
@@ -74,6 +75,25 @@ public final class AssetBundleProtocolTest {
             try(Peer peer=new Peer(manifest(OTHER,PROTOCOL))){AssetBundle bundle=peer.bundle(HASH,new Preferences());WebResourceResponse page=bundle.intercept(new Request(peer.origin.value+"/",true));check(page!=null&&page.status==200,"local shell was gated by remote bundle hash");}
         });
         if(args.length>0){System.out.println("Android protocol contracts: "+passed+" passed, "+failed+" failed");if(failed>0)System.exit(1);return;}
+        test("optional push notices are available only as a local subresource on FCM builds",()->{
+            try(Peer peer=new Peer(manifest(OTHER,PROTOCOL))){
+                String site=peer.origin.value, path="/__android/fcm-notices.json";
+                for(boolean fcm:new boolean[]{false,true}){
+                    BuildConfig.CUSTOM_PUSH_BUILD=fcm;
+                    AssetBundle bundle=peer.bundle(HASH,new Preferences());
+                    String html=new String(bundle.intercept(new Request(site+"/",true)).data.readAllBytes(),StandardCharsets.UTF_8);
+                    check(html.contains("window.__pipiFcmNotices=true;")==fcm,"capability must match APK");
+                    WebResourceResponse response=bundle.intercept(new Request(site+path,false));
+                    check(response.status==(fcm?200:403),"cross-variant notices leaked");
+                    if(fcm){
+                        check("no-store".equals(response.headers.get("Cache-Control")),"stale cross-variant cache");
+                        check(new String(response.data.readAllBytes(),StandardCharsets.UTF_8).contains("FCM fixture"),"notices absent");
+                    }
+                    check(bundle.intercept(new Request(site+path,true)).status==403,"main frame cannot open local notices");
+                    check(bundle.intercept(new Request("https://other.invalid"+path,false)).status==403,"foreign origin");
+                }
+            }finally{BuildConfig.CUSTOM_PUSH_BUILD=false;}
+        });
         test("protocol v1 accepts different resource hashes without granting legacy bypass",()->{
             try(Peer peer=new Peer(manifest(OTHER,PROTOCOL))){AssetBundle bundle=peer.bundle(HASH,new Preferences());bundle.verify();expected(bundle,"protocol-v1",false);check(bundle.enabled,"protocol mismatch hid local shell");}
         });

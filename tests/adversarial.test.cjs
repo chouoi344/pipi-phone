@@ -270,6 +270,8 @@ test('model failures retain error message, redact upstream secrets and support e
 
 test('chat idempotency, conflicting replay and in-flight edits survive async model completion',async t=>{
   const f=await fixture(t),m=await mock(t);await configure(f,m);const roleId=f.initial.roles[0].id,requestId=randomUUID();
+  ok(await f.request('/api/engine/modules',{id:'schedule',values:{autoGenerate:false}}));
+  ok(await f.action('role.save',{id:roleId,outreachEnabled:false}));
   m.setMode('delay');const first=await f.request('/api/chat',{roleId,text:'IDEMPOTENT_CHAT',requestId});ok(first);assert.equal(first.json.accepted,true);await m.wait();
   const duplicate=await f.request('/api/chat',{roleId,text:'IDEMPOTENT_CHAT',requestId});ok(duplicate);
   assert.equal((await f.request('/api/chat',{roleId,text:'CONFLICTING_IN_FLIGHT',requestId})).status,409);
@@ -306,15 +308,36 @@ test('money: malformed and oversized amounts reject atomically; duplicate transf
   const saved=await backup(f);ok(await f.request('/api/restore',{backup:saved,confirm:true}));assert.equal((await f.state()).wallet.transactions.at(-1).note,payload.note);
 });
 
-test('farm: immature harvest rejects, mature plot harvest succeeds once and repeat watering rejects',async t=>{
-  const f=await fixture(t);let s=await f.state();const plotId=s.farm.plots[0].id;
-  ok(await f.action('farm.plant',{plotId,crop:'carrot'}));const planted=await f.state();
-  rejected(await f.action('farm.harvest',{plotId}));rejected(await f.action('farm.plant',{plotId,crop:'tomato'}));assert.deepEqual(await f.state(),planted);
-  const b=await backup(f),plot=b.state.farm.plots.find(x=>x.id===plotId);plot.plantedAt=Date.now()-600000;plot.readyAt=Date.now()-300000;
-  ok(await f.request('/api/restore',{backup:b,confirm:true}));s=await f.state();
-  const results=await Promise.all([f.action('farm.harvest',{plotId}),f.action('farm.harvest',{plotId})]);assert.equal(results.filter(x=>x.status===200).length,1);results.filter(x=>x.status!==200).forEach(rejected);
-  const after=await f.state();assert.equal(after.farm.coins,s.farm.coins+20);assert.equal(after.farm.plots[0].crop,null);
-  const roleId=s.roles[0].id;rejected(await f.action('farm.water',{roleId}));ok(await f.action('farm.plant',{roleId,plotId:'1',crop:'carrot'}));ok(await f.action('farm.water',{roleId}));rejected(await f.action('farm.water',{roleId}));
+test('retired feature stays private on old accounts and is ignored on restore',async t=>{
+  const f=await fixture(t),roleId=f.initial.roles[0].id;
+  const stored=()=>JSON.parse(f.app.db.prepare('SELECT json FROM app WHERE id=1').get().json);
+  assert.equal(Object.hasOwn(stored(),'farm'),false);
+  const legacy={coins:100,seeds:10,plots:Array.from({length:6},(_,i)=>({id:String(i+1),crop:null,plantedAt:null,readyAt:null})),friends:{},visits:[{roleId,date:'2020-01-01',plotId:'1'}]};
+  // Only the temporary database created by this fixture is changed.
+  f.app.db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify({...stored(),farm:legacy}));
+  await f.restart();
+  ok(await f.request('/api/login',{password:PASSWORD}));
+  const before=await f.state();
+  assert.deepEqual(before,f.initial);
+  assert.deepEqual(stored().farm,legacy);
+  assert.equal(Object.hasOwn(ok(await f.request('/api/sync')).state,'farm'),false);
+  for(const type of ['farm.plant','farm.harvest','farm.water']){
+    const r=await f.action(type,{roleId,plotId:'1',crop:'carrot'});
+    rejected(r,type);
+    assert.equal(r.json.code,'UNKNOWN_ACTION');
+  }
+  assert.deepEqual(await f.state(),before);
+  ok(await f.action('role.save',{id:roleId,remark:'Still editable'}));
+  assert.deepEqual(stored().farm,legacy);
+  const b=await backup(f);
+  assert.equal(Object.hasOwn(b.state,'farm'),false);
+  b.state.farm=legacy;
+  ok(await f.request('/api/restore',{backup:b,confirm:true}));
+  const restored=await f.state();
+  assert.equal(restored.roles.find(r=>r.id===roleId).remark,'Still editable');
+  for(const key of ['profile','wallet','messages'])assert.deepEqual(restored[key],before[key]);
+  assert.equal(Object.hasOwn(stored(),'farm'),false);
+  assert.equal(Object.hasOwn((await backup(f)).state,'farm'),false);
 });
 
 test('vision bill recognition returns drafts and never creates ledger entries',async t=>{
@@ -339,20 +362,19 @@ test('backup: invalid schema and dangling references leave state intact; restore
     await new Promise(resolve=>setTimeout(resolve,10));
   }
   assert.equal(paymentReplied,true,'the automatic payment reply finishes before backup migration');
-  ok(await a.action('farm.plant',{plotId:a.initial.farm.plots[0].id,crop:'carrot'}));
   ok(await a.action('moment.create',{content:'MIGRATION_MOMENT',image:PNG,visibility:[sourceRole]}));
   ok(await a.action('message.favorite',{id:a.initial.messages[0].id}));
   const exported=await backup(a);assert.equal(JSON.stringify(exported).includes(SECRET),false);
   const localPassword='SECOND_INSTANCE_ONLY_PASSWORD_2026!';
   const b=await fixture(t,{password:localPassword});const localSecret='SECOND_INSTANCE_TEST_KEY';ok(await b.action('settings.save',{providers:{chat:{mode:'custom',baseUrl:m.url,model:'mock-chat',key:localSecret}}}));
   const original=await b.state();
-  const corruptions=[x=>x.version=999,x=>x.state.ledger.push({id:randomUUID(),amountCents:-1,type:'expense',date:'2026-11-14'}),x=>x.state.messages.push({...x.state.messages[0],id:randomUUID(),roleId:'orphan-role'}),x=>x.state.wallet.roleBalances['orphan-role']=1,x=>x.state.farm.visits.push({roleId:'orphan-role',date:'2026-11-14'}),x=>x.state.favorites.push({id:randomUUID(),messageId:'orphan-message',content:'bad',type:'text',createdAt:Date.now()})];
+  const corruptions=[x=>x.version=999,x=>x.state.ledger.push({id:randomUUID(),amountCents:-1,type:'expense',date:'2026-11-14'}),x=>x.state.messages.push({...x.state.messages[0],id:randomUUID(),roleId:'orphan-role'}),x=>x.state.wallet.roleBalances['orphan-role']=1,x=>x.state.favorites.push({id:randomUUID(),messageId:'orphan-message',content:'bad',type:'text',createdAt:Date.now()})];
   for(const key of ['personas','roles','messages','memories','moments','ledger','favorites'])corruptions.push(x=>x.state[key].push(null));
-  corruptions.push(x=>x.state.wallet.transactions.push(null),x=>x.state.farm.plots[0]=null,x=>x.state.farm.visits.push(null),x=>x.state.settings.providers=null,x=>x.state.settings.providers.chat=null,x=>x.state.settings.preset=null);
+  corruptions.push(x=>x.state.wallet.transactions.push(null),x=>x.state.settings.providers=null,x=>x.state.settings.providers.chat=null,x=>x.state.settings.preset=null);
   for(const corrupt of corruptions){const bad=structuredClone(exported);corrupt(bad);rejected(await b.request('/api/restore',{backup:bad,confirm:true}));assert.deepEqual(await b.state(),original);}
   rejected(await b.request('/api/restore',{backup:exported,confirm:false}));assert.deepEqual(await b.state(),original);
   ok(await b.request('/api/restore',{backup:exported,confirm:true}));const restored=await b.state();assert.equal(restored.profile.name,'MIGRATION_MARKER');
-  for(const key of ['profile','personas','messages','memories','moments','ledger','wallet','farm','favorites'])assert.deepEqual(restored[key],exported.state[key],key+' migration');
+  for(const key of ['profile','personas','messages','memories','moments','ledger','wallet','favorites'])assert.deepEqual(restored[key],exported.state[key],key+' migration');
   assert.deepEqual(restored.roles,withPersonaRevisions(exported.state.roles),'roles migration');
   assert.equal(restored.settings.providers.chat.keySet,true);
   const start=m.requests.length,marker='SOURCE_INSTANCE_DURING_DESTINATION_PROBE';
@@ -492,6 +514,8 @@ test('cover images and comment reply targets validate atomically and persist',as
 
 test('voice failure retains playable source and explicit retry sends transcript exactly once',async t=>{
   const f=await fixture(t),m=await mock(t),roleId=f.initial.roles[0].id,audio=wavFixture();
+  ok(await f.request('/api/engine/modules',{id:'schedule',values:{autoGenerate:false}}));
+  ok(await f.action('role.save',{id:roleId,outreachEnabled:false}));
   const payload={roleId,audio,durationMs:1200,requestId:randomUUID()};
   const assistantBefore=(await f.state()).messages.filter(x=>x.sender==='assistant').length;
   const failed=await f.request('/api/chat',payload);ok(failed);assert.equal(failed.json.accepted,true);
@@ -527,9 +551,11 @@ test('quoted messages reject cross-role references and preserve detached snapsho
   assert.deepEqual(await f.state(),before);
   ok(await chat(f,'/api/chat',{roleId,text:'QUOTING_MESSAGE',quoteId:target.id,requestId:randomUUID()}));
   let s=await f.state(),quoted=s.messages.find(x=>x.content==='QUOTING_MESSAGE');assert.equal(quoted.meta.quote.messageId,target.id);assert.equal(quoted.meta.quote.content,target.content);
-  ok(await f.action('message.delete',{id:target.id}));s=await f.state();quoted=s.messages.find(x=>x.id===quoted.id);assert.ok(!quoted.meta.quote.messageId);assert.equal(quoted.meta.quote.content,target.content);
-  const saved=await backup(f);ok(await f.request('/api/restore',{backup:saved,confirm:true}));
-  assert.equal((await f.state()).messages.find(x=>x.id===quoted.id).meta.quote.content,target.content);
+  ok(await f.action('message.delete',{id:target.id}));s=await f.state();quoted=s.messages.find(x=>x.id===quoted.id);assert.ok(!quoted.meta.quote.messageId);assert.equal(quoted.meta.quote.content,'');assert.equal(quoted.meta.quote.unavailable,'deleted');
+  const saved=await backup(f);assert.equal(saved.state.messages.find(x=>x.id===quoted.id).meta.quote.content,target.content);
+  ok(await f.request('/api/restore',{backup:saved,confirm:true}));
+  assert.equal((await f.state()).messages.find(x=>x.id===quoted.id).meta.quote.content,'');
+  assert.equal((await backup(f)).state.messages.find(x=>x.id===quoted.id).meta.quote.content,target.content);
 });
 
 test('favorited voice keeps source across conversation deletion, backup and replay',async t=>{

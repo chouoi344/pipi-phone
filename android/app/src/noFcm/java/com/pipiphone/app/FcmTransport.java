@@ -10,12 +10,12 @@ import android.widget.LinearLayout;
 public final class FcmTransport {
     private FcmTransport() {}
     public static boolean active(Context context) { return false; }
+    static void checkRegistration(Context context,long generation) {}
     public static void onPageFinished(Context context) {}
     public static void setVisible(Context context, boolean visible) {}
     public static void disable(Context context) {}
     public static boolean acceptIntent(Context context, Intent intent) { return !intent.hasExtra("appSessionScope"); }
     public static void addSettings(Activity activity, LinearLayout form) {
-        if(AppMode.isLocal(activity))return;
-        NativeDialogStyle.addNotificationStatus(activity,form,"这台设备通过小手机服务器接收后台提醒。");
+        // The shared reminder page already shows the connection status.
     }
 }

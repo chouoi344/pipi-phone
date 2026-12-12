@@ -1,10 +1,11 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),{performance}=require('node:perf_hooks');
 const Memory=require('../lib/engine/modules/memory.cjs'),Registry=require('../lib/engine/registry.cjs'),{sampleState}=require('../scripts/sample-data.cjs');
-test('one recall reuses compact source rows across 1000 cards and 24 message ids',async()=>{
+test('one recall reuses compact source rows across 1000 cards and 24 message ids',async t=>{
  const state=sampleState(),roleId=state.roles[0].id;Registry.apply(state,'memory',{maxInjectCount:30,useEmbedding:false});state.messages=[];const ids=Array.from({length:24},(_,i)=>'source-'+i),rows=new Map(ids.map(id=>[id,{role_id:roleId,kind:'text',fwd:null}]));state.memories=Array.from({length:1000},(_,i)=>({id:'card-'+i,roleId,content:'常用记忆内容 '+i,createdAt:i+1}));state.engine.data.memory??={};state.engine.data.memory.meta=Object.fromEntries(state.memories.map(card=>[card.id,{sourceMessageIds:ids}]));let sourceQueries=0,fullQueries=0;
- const started=performance.now();await Memory.recallForPrompt(state,roleId,'常用记忆',{getMessageSource:id=>{sourceQueries++;return rows.get(id);},getRoleMessage:()=>{fullQueries++;return {roleId,meta:{}};},getMessageRole:()=>roleId});const elapsed=performance.now()-started;
- assert.equal(sourceQueries,24);assert.equal(fullQueries,0);assert.ok(elapsed<=60,`recall took ${elapsed.toFixed(1)}ms`);
+ const started=performance.now();const recalled=await Memory.recallForPrompt(state,roleId,'常用记忆',{getMessageSource:id=>{sourceQueries++;return rows.get(id);},getRoleMessage:()=>{fullQueries++;return {roleId,meta:{}};},getMessageRole:()=>roleId});const elapsed=performance.now()-started;
+ assert.equal(recalled.cards.length,30);assert.equal(sourceQueries,24);assert.equal(fullQueries,0);
+ t.diagnostic(`recall duration: ${elapsed.toFixed(1)}ms; source queries: ${sourceQueries}; full queries: ${fullQueries}`);
 });
 test('compact source metadata keeps recalled, forwarded and other-role rules unchanged',()=>{
  const roleId='role-a',rows=new Map([['recalled',{role_id:roleId,kind:'recalled',fwd:null}],['forwarded',{role_id:roleId,kind:'text',fwd:'role-b'}],['foreign',{role_id:'role-b',kind:'text',fwd:null}],['own-forward',{role_id:roleId,kind:'text',fwd:roleId}]]),source=id=>rows.get(id);

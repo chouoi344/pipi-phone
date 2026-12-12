@@ -6,7 +6,7 @@
 .wardrobe-import-dialog .modal-submit:disabled{opacity:.4}
 .wardrobe-import-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;min-height:38px}
 .wardrobe-import-toolbar>:not([hidden])~:not([hidden]):not(span){margin-left:12px}
-.wardrobe-import-toolbar>button{white-space:nowrap;min-height:36px;padding:0 12px;border:0;border-radius:5px;background:#edf7f0;color:#177549;font:inherit;font-size:14px}
+.wardrobe-import-toolbar>button{white-space:nowrap;min-height:44px;padding:0 12px;border:0;border-radius:5px;background:#edf7f0;color:#177549;font:inherit;font-size:14px}
 .wardrobe-import-toolbar>span{margin-left:auto;color:#737373;font-size:13px;text-align:right}
 .wardrobe-import-toolbar>button:disabled{opacity:.45}
 .wardrobe-import-note,
@@ -23,7 +23,7 @@
 .wardrobe-import-row-heading>:not([hidden])~:not([hidden]){margin-left:8px}
 .wardrobe-import-row-heading>span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wardrobe-import-row-heading button,
-.wardrobe-import-row-footer button{border:0;padding:2px 0;background:none;color:#576b95;font:inherit;font-size:12px;white-space:nowrap}
+.wardrobe-import-row-footer button{min-width:44px;min-height:44px;border:0;padding:2px 0;background:none;color:#576b95;font:inherit;font-size:12px;white-space:nowrap}
 .wardrobe-import-row fieldset{margin:0;padding:0;border:0;min-width:0}
 .wardrobe-import-label{display:block;color:#737373;font-size:12px;line-height:1.5}
 .wardrobe-import-description>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

@@ -6,7 +6,7 @@ async function run(){
   const results=[];
   async function until(check){const cap=Date.now()+2000;while(!check()){assert.ok(Date.now()<cap,'local EventSource condition timed out');await new Promise(resolve=>setTimeout(resolve,5));}}
   for(const status of [401,429,502]){
-    let requests=0;const server=http.createServer((req,res)=>{assert.equal(req.url,'/api/events');requests++;if(requests===1){res.writeHead(status,{'Content-Type':'text/plain'});res.end('synthetic non-200');return;}res.writeHead(200,{'Content-Type':'text/event-stream'});res.write('event: typing\ndata: {"roleId":"synthetic-friend","typing":true}\n\n');});
+    let requests=0;const server=http.createServer((req,res)=>{assert.equal(req.url,'/api/events?role=ui');requests++;if(requests===1){res.writeHead(status,{'Content-Type':'text/plain'});res.end('synthetic non-200');return;}res.writeHead(200,{'Content-Type':'text/event-stream'});res.write('event: typing\ndata: {"roleId":"synthetic-friend","typing":true}\n\n');});
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port,timers=new Map(),peers=[];let timer=0;
     class LocalEvents extends EventSource{constructor(path){super(origin+path);peers.push(this);}}
     const ui={typing:new Set(),started:false,syncFailed:false,memCache:new Map(),memLoading:new Map(),memExpanded:new Set(),memRecallResults:new Map(),lifeMemoryViews:new Map(),lifeStickerEditing:new Set(),activity:new Map()},state={revision:1};
@@ -23,7 +23,7 @@ async function run(){
 }
 async function heldOpen(){
   const source=fs.readFileSync(require.resolve('../public/engine-ui.js'),'utf8'),start=source.indexOf('  let feedWanted='),end=source.indexOf('  function activity(',start),peers=[],responses=[],timers=new Map();let clock=10000,requests=0,closed=0;
-  const server=http.createServer((req,res)=>{assert.equal(req.url,'/api/events');requests++;responses.push(res);req.on('close',()=>closed++);res.writeHead(200,{'Content-Type':'text/event-stream'});res.write('event: heartbeat\ndata: {}\n\n');if(requests>1)res.write('event: typing\ndata: {"roleId":"synthetic-friend","typing":true}\n\n');});
+  const server=http.createServer((req,res)=>{assert.equal(req.url,'/api/events?role=ui');requests++;responses.push(res);req.on('close',()=>closed++);res.writeHead(200,{'Content-Type':'text/event-stream'});res.write('event: heartbeat\ndata: {}\n\n');if(requests>1)res.write('event: typing\ndata: {"roleId":"synthetic-friend","typing":true}\n\n');});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
   class LocalEvents extends EventSource{constructor(path){super(origin+path);peers.push(this);}}
   class Clock extends Date{static now(){return clock;}}

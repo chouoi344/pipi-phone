@@ -18,12 +18,11 @@
       <div class="vg-stage">
         <div class="vg-bubble" aria-hidden="true"><span class="vg-time">00:00</span><div class="vg-wave"></div></div>
         <div class="vg-targets" aria-hidden="true">
-          <div class="vg-target" data-mode="cancel"><span>取消</span><i class="vg-cancel-icon"></i></div>
-          <div class="vg-target" data-mode="text"><span>转文字</span><i>文</i></div>
+          <div class="vg-target" data-mode="cancel"><i class="vg-cancel-icon"></i><span>取消</span></div>
+          <div class="vg-target" data-mode="text"><i>文</i><span>滑到这里 转文字</span></div>
         </div>
         <div class="vg-send-area">
           <span class="vg-release-hint" role="status" aria-live="polite">松开 发送</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 10a3 3 0 0 1 0 4m3-7a8 8 0 0 1 0 10m3-13a12 12 0 0 1 0 16"/></svg>
         </div>
       </div>`;
     const wave = surface.querySelector('.vg-wave');

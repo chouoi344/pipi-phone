@@ -4,7 +4,13 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const S=require('../lib/state.cjs'),R=require('../lib/engine/registry.cjs'),Sync=require('../public/state-sync.js'),{createApp}=require('../server.cjs');
 async function fixture(t){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-sync-client-http-'));
-  const initialState=()=>{const state=S.initial();R.ensure(state);for(const module of R.list())if(module.settings.some(setting=>setting.key==='enabled'))R.apply(state,module.id,{enabled:false});S.apply(state,'role.save',{name:'甲'});S.apply(state,'role.save',{name:'乙'});for(let i=0;i<15;i++)S.message(state,state.roles[i%2],'user','合成记录 '+i,'text',{status:'sent'});return state;};
+  const initialState=()=>{
+    const state=S.initial();R.ensure(state);
+    for(const module of R.list())if(module.settings.some(setting=>setting.key==='enabled'))R.apply(state,module.id,{enabled:false});
+    for(const name of ['甲','乙'])S.apply(state,'role.save',{name,outreachEnabled:false,momentsAutoEnabled:false});
+    for(let i=0;i<15;i++)S.message(state,state.roles[i%2],'user','合成记录 '+i,'text',{status:'sent'});
+    return state;
+  };
   let app,base,cookie='',csrf='';
   async function start(){app=createApp({dataDir:dir,initialState,host:'127.0.0.1',port:0,trustProxy:'',providerUrlAllowlist:[],mediaTimers:false,resetPassword:false,updates:{updateDir:''},fcm:{credentialFile:''}});await app.listen();base='http://127.0.0.1:'+app.server.address().port;}
   await start();

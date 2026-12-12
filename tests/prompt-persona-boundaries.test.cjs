@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const S=require('../lib/state.cjs'),P=require('../lib/engine/pipeline.cjs'),A=require('../lib/engine/actions.cjs');
+const Scheduler=require('../lib/engine/schedule-core.cjs');
+function create(prompt=''){
+  const s=S.initial();
+  S.apply(s,'role.save',{name:'阿杭',prompt});
+  return {s,r:s.roles[0]};
+}
+test('有角色设定时不把自动填入的朋友当成既定关系，保留空白卡和手填的其他关系',()=>{
+  const {s,r}=create();
+  const sys=()=>P.system(s,r).content;
+  assert.match(sys(),/\n关系：朋友\n/);
+  r.prompt='你是我的恋人。';
+  assert.doesNotMatch(sys(),/关系：朋友/);
+  assert.equal(r.relationship,'朋友');
+  r.relationship='青梅竹马';
+  assert.match(sys(),/\n关系：青梅竹马\n/);
+  r.prompt='';r.relationship='朋友';
+  s.rolePersonas=[{id:'shared',prompt:'你是我的学长。'}];r.rolePersonaId='shared';
+  assert.match(sys(),/你是我的学长/);
+  assert.doesNotMatch(sys(),/关系：朋友/);
+});
+test('身份和标点服从角色卡，保留线上边界、默认不旁白和不展示推理的规则',()=>{
+  const {s,r}=create('你是航天站的 AI，以（灯亮）开头。');
+  const sys=P.system(s,r).content;
+  assert.ok(sys.includes(r.prompt));
+  assert.doesNotMatch(sys,/绝不自称 AI|严禁输出任何括号/);
+  assert.match(sys,/纯线上关系/);
+  assert.match(sys,/不输出内部推理/);
+  assert.match(sys,/默认.*旁白/);
+  assert.match(sys,/篇幅和内容范围优先于平时习惯/);
+  assert.doesNotMatch(Scheduler.buildOnlineRules(),/恋爱|网恋|情侣/);
+});
+test('只提示实际提供的能力，拒绝靠文字冒充已完成的操作',()=>{
+  const {s,r}=create('讲英文。');
+  const sys=P.system(s,r).content;
+  assert.doesNotMatch(sys,/红包、转账|照片、语音/);
+  assert.match(sys,/本轮提供/);
+  assert.match(sys,/未成功/);
+  assert.match(sys,/不复述或模仿/);
+});
+test('单拍选择可选，普通拍一拍仍可带同轮正文',()=>{
+  const {s,r}=create('前同事');
+  const tool=A.definitions(s,r,true).find(t=>t.function.name==='pat_user').function;
+  assert.equal(tool.parameters?.properties?.onlyPat?.type,'boolean');
+  assert.deepEqual(tool.parameters.required,[]);
+  assert.match(tool.description,/同轮正文/);
+});
+test('只能重发旧图或关闭自拍时，工具描述与实际可选模式一致',()=>{
+  const Photo=require('../lib/engine/photo-actions.cjs'),R=require('../lib/engine/registry.cjs');
+  const {s,r}=create();
+  R.ensure(s);
+  s.engine.data.actions.roleMedia=[{id:'self',roleId:r.id,image:'image'}];
+  const spec=()=>Photo.definitionFor(s,r)[0].function;
+  assert.deepEqual(spec().parameters.properties.mode.enum,['album_reuse']);
+  assert.match(spec().description,/只填一项/);
+  assert.doesNotMatch(spec().description,/自拍|selfie=|outfit=|edit=|scene=|waitText/);
+  s.settings.ai.sources.push({id:'local',baseUrl:'https://isolated.invalid/v1',key:'synthetic'});
+  s.settings.ai.models.push({id:'isolated-image',sourceId:'local',kind:'image',enabled:true});
+  s.settings.ai.assign.image='isolated-image';
+  R.apply(s,'selfie',{enabled:false});
+  assert.deepEqual(spec().parameters.properties.mode.enum,['scene','edit','album_reuse']);
+  assert.doesNotMatch(spec().description,/selfie=|outfit=/);
+  assert.match(spec().description,/scene=/);
+  R.apply(s,'selfie',{enabled:true});
+  assert.match(spec().description,/selfie=/);
+  assert.match(spec().description,/只填一项/);
+});

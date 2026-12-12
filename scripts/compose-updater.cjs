@@ -7,7 +7,7 @@ const crypto=require('node:crypto');
 const http=require('node:http');
 const os=require('node:os');
 const {execFile}=require('node:child_process');
-const {promisify}=require('node:util');
+const {promisify,isDeepStrictEqual}=require('node:util');
 const execute=promisify(execFile);
 const TERMINAL=new Set(['succeeded','rolled-back','failed']);
 const VERSION=/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
@@ -30,7 +30,8 @@ function readConfig(env=process.env){
   if(env.PIPI_UPDATE_COMPOSE_SERVICE&&env.PIPI_UPDATE_COMPOSE_SERVICE!=='pipi-phone')throw new Error('更新器只允许操作 pipi-phone 服务');
   const origin=URL.parse(env.PIPI_UPDATE_HEALTH_ORIGIN||'http://127.0.0.1:18766');
   if(!origin||origin.protocol!=='http:'||!['127.0.0.1','localhost','[::1]'].includes(origin.hostname)||origin.username||origin.password||origin.pathname!=='/'||origin.search||origin.hash)throw new Error('PIPI_UPDATE_HEALTH_ORIGIN 必须是本机 HTTP 地址，例如 http://127.0.0.1:18766');
-  return {updateDir,stateDir,composeFile,featureFile:absolute('PIPI_UPDATE_COMPOSE_FEATURE_FILE',env.PIPI_UPDATE_COMPOSE_FEATURE_FILE?.trim()||path.join(path.dirname(composeFile),'compose.updates.yaml')),repository,project,service:'pipi-phone',healthOrigin:origin.origin,pollMs:number('PIPI_UPDATE_POLL_MS',2000,100,60000),healthTimeoutMs:number('PIPI_UPDATE_HEALTH_TIMEOUT_MS',180000,1000,600000),healthPollMs:1000};
+  const fcmCredential=env.PIPI_FCM_SERVICE_ACCOUNT_FILE?absolute('PIPI_FCM_SERVICE_ACCOUNT_FILE'):null;
+  return {updateDir,stateDir,composeFile,fcmCredential,featureFile:absolute('PIPI_UPDATE_COMPOSE_FEATURE_FILE',env.PIPI_UPDATE_COMPOSE_FEATURE_FILE?.trim()||path.join(path.dirname(composeFile),'compose.updates.yaml')),repository,project,service:'pipi-phone',healthOrigin:origin.origin,pollMs:number('PIPI_UPDATE_POLL_MS',2000,100,60000),healthTimeoutMs:number('PIPI_UPDATE_HEALTH_TIMEOUT_MS',180000,1000,600000),healthPollMs:1000};
 }
 
 function validateRequest(value){
@@ -191,7 +192,7 @@ async function pullDockerImage(image,report){
 function createUpdater(config,{docker=dockerCommand,pullImage=docker===dockerCommand?pullDockerImage:(image=>docker(['pull',image])),getRelease=(options)=>require('../lib/updates.cjs').getRelease(options),fetchImpl=global.fetch,statfs=fs.statfs,now=Date.now,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms)),log=console.error}={}){
   const currentFile=path.join(config.stateDir,'current.json'),activeFile=path.join(config.stateDir,'active-compose.json');
   const lockFile=path.join(config.stateDir,'worker.lock'),startLockFile=path.join(config.stateDir,'worker-start.lock'),jobsDir=path.join(config.stateDir,'jobs');
-  let lockToken=null,heartbeat=null,heartbeatWrite=Promise.resolve(),busy=false,stopping=false;
+  let lockToken=null,heartbeat=null,heartbeatWrite=Promise.resolve(),heartbeatError=null,busy=false,stopping=false;
   const stamp=()=>new Date(now()).toISOString();
   async function runCompose(active,...args){
     const directory=path.dirname(config.composeFile);
@@ -204,6 +205,7 @@ function createUpdater(config,{docker=dockerCommand,pullImage=docker===dockerCom
     });
     const httpsFile=path.join(directory,'compose.https.yaml');
     if(entry?.isSymbolicLink()&&path.resolve(directory,await fs.readlink(override))===httpsFile)files.push('-f',httpsFile);
+    if(config.fcmCredential)files.push('-f',path.join(directory,'compose.fcm.yaml'));
     files.push('-f',config.featureFile);
     if(active)files.push('-f',activeFile);
     return docker(['compose','--project-name',config.project,'--project-directory',directory,...files,...args]);
@@ -243,7 +245,15 @@ function createUpdater(config,{docker=dockerCommand,pullImage=docker===dockerCom
     await writeJson(activeFile,{services:{'pipi-phone':{image,volumes:[{type:'volume',source:'pipi-update-data',target:'/app/data'}]}},volumes:{'pipi-update-data':{external:true,name:volume}}});
   }
   function assertContainer(container){
-    if(container.Config?.Labels?.['com.docker.compose.project']!==config.project||container.Config.Labels['com.docker.compose.service']!==config.service)throw publicError('目标容器不属于已配置的小手机 Compose 服务');
+    if(container.Config?.Labels?.['com.docker.compose.project']!==config.project||container.Config.Labels['com.docker.compose.service']!==config.service)throw publicError('目标容器不属于已配置的屁屁机 Compose 服务');
+    const target='/run/secrets/pipi_fcm_service_account';
+    const secret=container.Mounts?.find(m=>m.Destination===target);
+    const setting=container.Config.Env?.find(v=>v.startsWith('PIPI_FCM_SERVICE_ACCOUNT_FILE=')&&v!=='PIPI_FCM_SERVICE_ACCOUNT_FILE=');
+    if(config.fcmCredential||secret||setting){
+      if(!config.fcmCredential||secret?.Type!=='bind'||secret.RW!==false||
+        path.resolve(secret.Source)!==config.fcmCredential||setting!=='PIPI_FCM_SERVICE_ACCOUNT_FILE='+target)
+        throw publicError('安卓推送配置与原服务不一致，请在原部署目录重新配置网页更新服务');
+    }
   }
   async function container({active=true}={}){
     const ids=(await runCompose(active,'ps','--all','--quiet',config.service)).split(/\s+/).filter(Boolean);
@@ -252,17 +262,17 @@ function createUpdater(config,{docker=dockerCommand,pullImage=docker===dockerCom
   }
   async function statusVersion(){
     const response=await fetchImpl(config.healthOrigin+'/api/status',{headers:{'Cache-Control':'no-cache'},redirect:'error',signal:AbortSignal.timeout(5000)});
-    if(response.status!==200)throw publicError(`小手机状态接口返回 HTTP ${response.status}`);
+    if(response.status!==200)throw publicError(`屁屁机状态接口返回 HTTP ${response.status}`);
     const status=await response.json();
-    if(!status||!VERSION.test(status.version))throw publicError('小手机状态接口缺少有效版本');
+    if(!status||!VERSION.test(status.version))throw publicError('屁屁机状态接口缺少有效版本');
     return status.version;
   }
   async function waitHealthy(version){
     const deadline=now()+config.healthTimeoutMs;let lastError,previous;
     while(now()<deadline){
       const current=await container();
-      if(!current.State?.Running)throw publicError('小手机容器未能保持运行');
-      if(current.State.Health?.Status==='unhealthy')throw publicError('小手机容器健康检查未通过');
+      if(!current.State?.Running)throw publicError('屁屁机容器未能保持运行');
+      if(current.State.Health?.Status==='unhealthy')throw publicError('屁屁机容器健康检查未通过');
       let actual;
       try{actual=await statusVersion();}catch(error){lastError=error;}
       if(actual&&actual!==version)throw publicError(`启动后的版本为 ${actual}，预期 ${version}`);
@@ -274,7 +284,7 @@ function createUpdater(config,{docker=dockerCommand,pullImage=docker===dockerCom
       }else previous=undefined;
       await sleep(Math.min(delay,Math.max(0,deadline-now())));
     }
-    throw publicError(`小手机启动检查超时${lastError?'：'+publicMessage(lastError):''}`);
+    throw publicError(`屁屁机启动检查超时${lastError?'：'+publicMessage(lastError):''}`);
   }
   async function checkBackupSpace(job){
     const directory=(await docker(['info','--format','{{.DockerRootDir}}'])).trim();
@@ -282,12 +292,12 @@ function createUpdater(config,{docker=dockerCommand,pullImage=docker===dockerCom
     const size=(await docker(['run','--rm','--network','none','--user','0','--read-only',
       '--mount',`type=volume,src=${job.originalVolume},dst=/source,readonly`,
       '--entrypoint','du',job.oldImage,'-sb','/source'])).trim().split(/\s+/)[0];
-    if(!/^\d+$/.test(size))throw publicError('无法读取小手机资料卷大小');
+    if(!/^\d+$/.test(size))throw publicError('无法读取屁屁机资料卷大小');
     const {bavail,bsize}=await statfs(directory,{bigint:true});
     const gigabyte=1024n**3n,needed=2n*BigInt(size)+gigabyte,free=bavail*bsize;
     if(free<needed){
       const gb=bytes=>(Number(bytes)/Number(gigabyte)).toFixed(1);
-      throw publicError(`服务器硬盘剩余空间不足（需要约 ${gb(needed)} GB，当前 ${gb(free)} GB），已取消更新，小手机未受影响`);
+      throw publicError(`服务器硬盘剩余空间不足（需要约 ${gb(needed)} GB，当前 ${gb(free)} GB），已取消更新，屁屁机未受影响`);
     }
   }
   async function pruneOlderVolumes(job){
@@ -391,7 +401,12 @@ function createUpdater(config,{docker=dockerCommand,pullImage=docker===dockerCom
       if(!release||release.version!==request.version)throw publicError('官方版本的镜像清单无效或已撤回');
       const activeExists=Boolean(await readJson(activeFile,{optional:true}));
       const running=await container({active:activeExists});
-      if(!running.State?.Running)throw publicError('当前小手机未运行，请先启动原版本');
+      if(config.fcmCredential){
+        const overlay=path.join(path.dirname(config.composeFile),'compose.fcm.yaml');
+        if(!(await fs.lstat(overlay).catch(()=>null))?.isFile()||!(await fs.stat(config.fcmCredential).catch(()=>null))?.isFile())
+          throw publicError('安卓推送配置或凭据文件不可用，已保留原服务');
+      }
+      if(!running.State?.Running)throw publicError('当前屁屁机未运行，请先启动原版本');
       if(! /^sha256:[a-f0-9]{64}$/.test(running.Image))throw publicError('当前镜像标识无效');
       const mount=running.Mounts?.find(item=>item.Destination==='/app/data');
       if(!mount||mount.Type!=='volume'||! /^[A-Za-z0-9][A-Za-z0-9_.-]{0,254}$/.test(mount.Name))throw publicError('当前资料必须使用 /app/data 命名数据卷');
@@ -403,10 +418,10 @@ function createUpdater(config,{docker=dockerCommand,pullImage=docker===dockerCom
       if(imageVersion!==request.version)throw publicError('下载镜像的程序版本与发布清单不一致');
       await checkBackupSpace(job);
       await useImage(job.oldImage,job.originalVolume);
-      await save(job,'backing-up','正在停止小手机并备份全部资料','stopping');
+      await save(job,'backing-up','正在停止屁屁机并备份全部资料','stopping');
       await runCompose(true,'stop',config.service);
       const stopped=await container();
-      if(stopped.State.Running)throw publicError('小手机尚未完全停止，未开始备份');
+      if(stopped.State.Running)throw publicError('屁屁机尚未完全停止，未开始备份');
       await save(job,'backing-up','正在保存更新前的完整资料备份','snapshotting');
       await createVolume(job,'snapshot');
       await copyVolume(job,'snapshot',job.originalVolume,job.snapshotVolume);
@@ -439,7 +454,17 @@ function createUpdater(config,{docker=dockerCommand,pullImage=docker===dockerCom
       const request=validateRequest(raw);
       let existing=await readJson(jobFile(request.id),{optional:true});
       if(!existing){const current=await readJson(currentFile,{optional:true});if(current?.status?.id===request.id)existing=current;}
-      if(existing){validateJournal(existing);if(existing.status.version!==request.version||existing.status.previousVersion!==request.previousVersion)throw new Error('更新任务编号已被另一个版本使用');if(!TERMINAL.has(existing.status.phase))throw new Error('未完成任务需要先执行恢复');await writeJson(path.join(config.updateDir,'status.json'),existing.status,0o644);return existing.status;}
+      if(existing){
+        validateJournal(existing);
+        if(existing.status.version!==request.version||existing.status.previousVersion!==request.previousVersion)throw new Error('更新任务编号已被另一个版本使用');
+        if(!TERMINAL.has(existing.status.phase))throw new Error('未完成任务需要先执行恢复');
+        // The shared result can be lost or stale. Repair it from the host journal
+        // without replacing a file other processes are reading on every poll.
+        const file=path.join(config.updateDir,'status.json');
+        const published=await readJson(file,{optional:true}).catch(()=>null);
+        if(!isDeepStrictEqual(published,existing.status))await writeJson(file,existing.status,0o644);
+        return existing.status;
+      }
       const current=await readJson(currentFile,{optional:true});
       if(current?.stage==='recovery-needed')throw new Error('上次自动恢复尚未完成，请先修复宿主机服务');
       return await processRequest(request);
@@ -471,7 +496,13 @@ function createUpdater(config,{docker=dockerCommand,pullImage=docker===dockerCom
     }finally{await fs.unlink(startLockFile);}
     await recover();
     await ready();
-    heartbeat=setInterval(()=>{heartbeatWrite=heartbeatWrite.then(ready).catch(error=>{log(error);stopping=true;});},15000);
+    heartbeat=setInterval(()=>{
+      heartbeatWrite=heartbeatWrite.then(ready).catch(error=>{
+        heartbeatError??=error;
+        stopping=true;
+        log(error);
+      });
+    },15000);
     heartbeat.unref();
   }
   async function close(){
@@ -482,6 +513,9 @@ function createUpdater(config,{docker=dockerCommand,pullImage=docker===dockerCom
   async function run({once=false}={}){
     try{await initialize();do{await tick();if(once||stopping)break;await sleep(config.pollMs);}while(!stopping);}
     finally{await close();}
+    // Let the current transaction finish first. Restart=on-failure requires
+    // a non-zero exit for a lost heartbeat, unlike an intentional stop.
+    if(heartbeatError)throw heartbeatError;
   }
   return {initialize,tick,recover,close,run,stop(){stopping=true;}};
 }

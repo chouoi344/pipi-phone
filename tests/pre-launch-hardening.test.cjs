@@ -216,6 +216,90 @@ test('thinking models receive safe token floors in providers.test and system-one
   assert.ok(bodies[1].max_tokens>=1024,'system-one must give thinking models >= 1024 tokens, got '+bodies[1].max_tokens);
 });
 
+test('CoT hardening: dropRepeats preserves replies drafted inside <think>, handles self-closing/vendor delimiters, truncated thought exhaustion, and relay-prefixed models',async t=>{
+  // P0 #2: self-closing <think/> and char-by-char streamProgress
+  assert.equal(Response.dialogueText('<think/>早安呀！'),'早安呀！');
+  assert.equal(Response.dialogueText('<think />早安呀！'),'早安呀！');
+  assert.equal(Response.dialogueText('<think>外层<think/>仍在思考</think>早安'),'早安');
+  const phases=[];
+  const feed=Response.streamProgress(phase=>phases.push(phase));
+  for(const ch of '<think/>早安')feed({type:'text',text:ch});
+  assert.deepEqual(phases,['reasoning','writing']);
+
+  // P1 #4: vendor delimiters + anti-false-positive traps
+  assert.equal(Response.dialogueText('<｜begin▁of▁thinking｜>深度思考<｜end▁of▁thinking｜>好的呀'),'好的呀');
+  assert.equal(Response.dialogueText('<｜thought｜>草稿<｜/thought｜>嗯嗯'),'嗯嗯');
+  assert.equal(Response.dialogueText('<|begin_of_thought|>plan<|end_of_thought|><|begin_of_solution|>晚上见<|end_of_solution|>'),'晚上见');
+  assert.equal(Response.dialogueText('<unused94>thought\n先安抚一下<unused95>别担心'),'别担心');
+  assert.equal(Response.dialogueText('普通回复<unused95>'),'普通回复<unused95>');
+  assert.equal(Response.dialogueText('<|start|>assistant<|channel|>analysis<|message|>plan<|end|><|start|>assistant<|channel|>final<|message|>吃了吗<|return|>'),'吃了吗');
+  assert.equal(Response.dialogueText('<seed:think>内部</seed:think><antThinking>草稿</antThinking>晚安'),'晚安');
+  assert.equal(Response.dialogueText('【思考】内部推理【/思考】走吧'),'走吧');
+  assert.equal(Response.dialogueText('【思考】今天的小想法'),'【思考】今天的小想法');
+  assert.equal(Response.dialogueText('<think>草稿[/think]早安'),'早安');
+  assert.equal(Response.dialogueText('前言<think>外层[think]内层[/think]继续</think>正文'),'前言正文');
+  assert.equal(Response.dialogueText('今天写个 [reflection] 小结，[think](https://example.com) 链接也保留'),'今天写个 [reflection] 小结，[think](https://example.com) 链接也保留');
+
+  // P1 #5: relay prefixes & newer thinking models without false positives
+  assert.equal(Models.isReasoningModel('[自营]o3-mini'),true);
+  assert.equal(Models.isReasoningModel('【官方】gpt-5'),true);
+  assert.equal(Models.isReasoningModel('marco-o1'),false);
+  assert.equal(Models.isReasoningModel('skywork-o1'),false);
+  for(const m of ['qwen3-32b','glm-4.5-air','glm-z1-32b','minimax-m2','doubao-seed-1-6','kimi-k2.5','gpt-oss-120b','grok-3-mini']){
+    assert.equal(Models.isThinkingModel(m),true,m);
+  }
+  for(const m of ['grok-4-fast-non-reasoning','qwen3-coder-plus','qwen3.8-omni-flash','qwen3.5-coder','qwen3-tts']){
+    assert.equal(Models.isThinkingModel(m),false,m);
+  }
+  assert.equal(Models.isThinkingModel('qwen3-32b',{thinking:{budget_tokens:0}}),false);
+
+  // P2: typeless thought part in streaming parser
+  const Stream=require('../lib/provider-chat-stream.cjs');
+  const parser=Stream.create();
+  parser.feed(Buffer.from('data: '+JSON.stringify({choices:[{index:0,delta:{content:[{thought:true,text:'隐藏思考'},{type:'text',text:'你好'}]},finish_reason:'stop'}]})+'\n\ndata: [DONE]\n\n'));
+  const streamed=parser.finish();
+  assert.equal(streamed.choices[0].message.reasoning_content,'隐藏思考');
+  assert.equal(Response.visibleText(streamed.choices[0].message),'你好');
+
+  // P0 #1 & P1 #3 & P2 Providers.test over real local HTTP fixture
+  let mode='draft_repeat',testCalls=0;
+  const server=http.createServer((_req,res)=>{
+    testCalls++;
+    res.setHeader('Content-Type','application/json');
+    if(mode==='draft_repeat'){
+      const line='今天外面风真的挺大的，你出门记得多穿一件外套呀！';
+      return res.end(JSON.stringify({choices:[{finish_reason:'stop',message:{role:'assistant',content:`<think>\n${line}\n</think>\n${line}`}}]}));
+    }
+    if(mode==='thought_trunc'){
+      return res.end(JSON.stringify({choices:[{finish_reason:'length',message:{role:'assistant',content:'<think>很长的内部思考</think>我想说的是'}}]}));
+    }
+    res.end(JSON.stringify({choices:[{finish_reason:'length',message:{role:'assistant',content:'',reasoning_content:'思考耗尽了'}}]}));
+  });
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  t.after(()=>new Promise(r=>{server.closeAllConnections();server.close(r);}));
+  const old=process.env.ALLOW_PRIVATE_PROVIDERS;process.env.ALLOW_PRIVATE_PROVIDERS='1';
+  t.after(()=>{if(old===undefined)delete process.env.ALLOW_PRIVATE_PROVIDERS;else process.env.ALLOW_PRIVATE_PROVIDERS=old;});
+
+  const {state,roleId}=makeState();
+  state.settings.ai.sources[0].baseUrl='http://127.0.0.1:'+server.address().port+'/v1';
+  const rep=await Models.call(state,{purpose:'chat',messages:[{role:'user',content:'出门要注意什么'}],completeChatReply:true});
+  assert.equal(Response.visibleText(rep.message),'今天外面风真的挺大的，你出门记得多穿一件外套呀！');
+  assert.ok(rep.usage.outputTokens>20,'outputTokens estimate must not drop thought tokens');
+
+  mode='thought_trunc';testCalls=0;
+  await assert.rejects(()=>Models.call(state,{purpose:'chat',messages:[{role:'user',content:'聊聊'}],completeChatReply:true}),/模型思考耗尽了最大回复长度/);
+  assert.equal(testCalls,1,'must not retry when thinking exhausted length');
+
+  mode='test_exhausted';
+  await assert.rejects(()=>Providers.test(state,'chat'),/思考过程耗尽了测试长度上限/);
+
+  // P2: memorize_memory strips explicit thought tags
+  R.apply(state,'memory',{enabled:true});
+  const saved=await R.executeTool('memorize_memory',{content:'<think>记下来</think>用户喜欢喝热拿铁'},{getState:()=>state,mutate:fn=>({value:fn(state),state}),roleId});
+  assert.equal(saved.saved,true);
+  assert.equal(saved.content,'用户喜欢喝热拿铁');
+});
+
 test('single reply_quote finishes in 1 call; idle query/unsent-sticker spin caps at 2 steps; sticker matcher avoids stop-char noise',async()=>{
   const {state,role,roleId}=makeState();
   const target=S.message(state,role,'user','周六记得带伞');

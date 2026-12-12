@@ -71,7 +71,7 @@ test('本轮按用户要求调用忘掉后，可以发确认，下一次模型�
     assert.ok(!JSON.stringify(sent).includes('橙色藏书票'));
     return {message:{content:'嗯，已经忘掉了。'},model:f.config,modelId:'isolated'};
   };
-  f.send('把之前的那件事忘掉');await until(()=>!f.runtime.isBusy(f.roleId));
+  f.send('把之前的藏书票忘掉');await until(()=>!f.runtime.isBusy(f.roleId));
   assert.equal(calls,2);
   assert.equal(f.state().messages.at(-1).content,'嗯，已经忘掉了。');
 });
@@ -280,7 +280,7 @@ test('v2.1 独立记忆工具召回后主动忘记，旧回执脱敏且不泄露
   if(calls===2){assert.match(JSON.stringify(sent),new RegExp(secret));return {message:{content:null,tool_calls:[{id:'forget-recalled-card',type:'function',function:{name:'forget_memory',arguments:JSON.stringify({memoryId:card.id})}}]},model:f.config,modelId:'isolated'};}
   assert.doesNotMatch(JSON.stringify(sent),new RegExp(secret));const callsSent=sent.flatMap(m=>m.tool_calls||[]);assert.deepEqual(callsSent.map(c=>c.function.name),['recall_memory','forget_memory']);assert.deepEqual(callsSent.map(c=>JSON.parse(c.function.arguments)),[{},{}]);return {message:{content:'好，已经忘掉。'},model:f.config,modelId:'isolated'};
  };
- f.send('请忘掉这件事');await until(()=>!f.runtime.isBusy(f.roleId));assert.equal(calls,3);assert.equal(f.state().messages.at(-1).content,'好，已经忘掉。');assert.doesNotMatch(JSON.stringify(f.state().messages.filter(m=>m.sender==='assistant')),new RegExp(secret));
+ f.send('请忘掉雪松盒');await until(()=>!f.runtime.isBusy(f.roleId));assert.equal(calls,3);assert.equal(f.state().messages.at(-1).content,'好，已经忘掉。');assert.doesNotMatch(JSON.stringify(f.state().messages.filter(m=>m.sender==='assistant')),new RegExp(secret));
 });
 test('v2.1 recall_memory调用回退纯文本时不把私密查询结果写成动作事实',async t=>{
  const {f,secret}=toolOnlyMemoryFixture(t);let calls=0;

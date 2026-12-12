@@ -55,7 +55,7 @@ test('an older server with a rendered core page can work without the newer Andro
 });
 
 const protocolJdk=process.env.PIPI_ANDROID_TEST_JDK||process.env.JAVA_HOME||'C:/Program Files/Eclipse Adoptium/jdk-17.0.21.10002-hotspot';
-const protocolJar=process.env.PIPI_ANDROID_TEST_JSON_JAR||'C:/Users/34483/.codex/standalone-android/json-20240303.jar';
+const protocolJar=process.env.PIPI_ANDROID_TEST_JSON_JAR||require('node:path').join(require('node:os').homedir(),'.codex','standalone-android','json-20240303.jar');
 const protocolTools=fs.existsSync(path.join(protocolJdk,'bin','javac'+(process.platform==='win32'?'.exe':'')))&&fs.existsSync(protocolJar);
 test('real native protocol contracts allow new protocol bundles while retaining the exact audited legacy gate',{
   skip:protocolTools?false:'JDK17 and org.json are required; run tests/android-protocol.cjs in the Android checks',

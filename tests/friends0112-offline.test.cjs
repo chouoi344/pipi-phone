@@ -23,14 +23,15 @@ function forms(origin='chats'){
   controls['.modal-form']={values:{name:role.name,remark:'',cover:role.cover,patText:''}};
   const overlay={querySelector:selector=>controls[selector]};
   file.form={querySelector:selector=>selector==='input[type=file]:disabled'&&file.disabled?file:controls[selector]};
-  const scope=vm.createContext({role,calls,pages,navigations,notices,overlay});
+  const scope=vm.createContext({role,calls,pages,navigations,notices,overlay,window:{}});
+  require('./fixtures/picker-runtime.cjs').install(scope);
   linkAppDependencies(scope);
   vm.runInContext(`const state={roles:[role],personas:[]},route={name:'${origin}'};let avatarDraft='${PNG}';
     function roleById(id){return state.roles.find(r=>r.id===id);}function esc(v){return String(v??'');}function safeImage(v){return typeof v==='string'&&v.startsWith('data:image/');}
     function avatarForm(){return '<div>头像</div>';}function field(label,name,value){return '<label>'+label+'<input name="'+name+'" value="'+(value||'')+'"></label>';}
     function openModal(title,html,submit,label){pages.push({title,html,submit,label});}function bindAvatar(){}function closeModal(){}function refresh(){}
     function formValues(form){return form.values;}async function act(type,payload){calls.push({type,payload});if(payload.id)Object.assign(role,payload);else state.roles.push({id:'new',...payload});}
-    function toast(message){notices.push(message);}function showView(name,arg){navigations.push({name,arg});}
+    function toast(message){notices.push(message);}function showView(name,arg,fromBack,replace){navigations.push({name,arg,fromBack,replace});}
     const profileImageAccept='image/png';let imageReader=async file=>file.image;async function uploadProfileImage(file){return imageReader(file);}
     ${productFunction('bindProfileImage')}${productFunction('formatPatSuffix')}${productFunction('editRole')}${productFunction('checkWechatId')}${productFunction('changedFields')}
     globalThis.ui={editRole,setReader(fn){imageReader=fn;},state};`,scope);
@@ -47,19 +48,22 @@ test('friend basics leave persona, model and story bindings unchanged while savi
   assert.equal(Object.hasOwn(payload,'personaId'),false);assert.equal(Object.hasOwn(payload,'modelId'),false);
   assert.equal(f.role.personaId,'persona');assert.equal(f.role.modelId,'model');assert.equal(f.role.prompt,'Her story');assert.equal(f.role.relationship,'Friend');
 });
-test('new friend creation returns to the populated new-friends page and still rejects a blank name',async()=>{
+test('new friend creation opens the new chat directly outside new-friends and still rejects a blank name',async()=>{
   const f=forms();f.ui.editRole();const page=f.pages[0];
   await assert.rejects(page.submit({isConnected:true,values:{name:'  ',cover:''}}),/请填写角色名字/);assert.equal(f.calls.length,0);
   await page.submit({isConnected:true,elements:{momentsAutoEnabled:{checked:false}},values:{name:'New friend',remark:'New note',wechatId:'new',bio:'New bio',cover:PNG}});
-  assert.equal(f.navigations[0].name,'new-friends');assert.equal(f.ui.state.roles.at(-1).name,'New friend');assert.equal(f.ui.state.roles.at(-1).cover,PNG);
+  assert.deepEqual({...f.navigations[0]},{name:'chat',arg:'new',fromBack:false,replace:false});assert.equal(f.ui.state.roles.at(-1).name,'New friend');assert.equal(f.ui.state.roles.at(-1).cover,PNG);
+  const fromAdd=forms('add-friend');fromAdd.ui.editRole();
+  await fromAdd.pages[0].submit({isConnected:true,elements:{momentsAutoEnabled:{checked:false}},values:{name:'From add friend',cover:''}});
+  assert.deepEqual({...fromAdd.navigations[0]},{name:'chat',arg:'new',fromBack:false,replace:true});
 });
 test('adding from new-friends keeps the existing page history entry',async()=>{
   const f=forms('new-friends');f.ui.editRole();
   await f.pages[0].submit({isConnected:true,elements:{momentsAutoEnabled:{checked:false}},values:{name:'New friend',cover:''}});
   assert.deepEqual(f.navigations,[]);assert.equal(f.ui.state.roles.at(-1).name,'New friend');
 });
-test('new friend auto moments is off by default and submits the actual checkbox boolean',async()=>{
-  for(const checked of [false,true]){const f=forms();f.ui.editRole();assert.match(f.pages[0].html,/<input type="checkbox" name="momentsAutoEnabled">/);await f.pages[0].submit({isConnected:true,elements:{momentsAutoEnabled:{checked}},values:{name:'Auto moments friend',momentsAutoEnabled:'on',cover:''}});assert.equal(f.calls[0].payload.momentsAutoEnabled,checked);}
+test('new friend auto moments and outreach are on by default and submit actual checkbox booleans',async()=>{
+  for(const checked of [false,true]){const f=forms();f.ui.editRole();assert.match(f.pages[0].html,/<input type="checkbox" name="momentsAutoEnabled" checked>/);assert.match(f.pages[0].html,/<input type="checkbox" name="outreachEnabled" checked>/);await f.pages[0].submit({isConnected:true,elements:{momentsAutoEnabled:{checked},outreachEnabled:{checked}},values:{name:'Auto moments friend',momentsAutoEnabled:'on',outreachEnabled:'on',cover:''}});assert.equal(f.calls[0].payload.momentsAutoEnabled,checked);assert.equal(f.calls[0].payload.outreachEnabled,checked);}
 });
 test('cover reading finishes before save becomes available and a failed read keeps the old cover',async()=>{
   const f=forms();f.ui.editRole('alice');let finish;
@@ -75,15 +79,16 @@ test('new-friends list shows saved details and omits the inactive More affordanc
     ${productFunction('renderNewFriends')}globalThis.render=renderNewFriends;`,scope);
   const html=scope.render(),header=html.split('</header>')[0];
   assert.doesNotMatch(header,/new-friends-more|nav-more-mark/);assert.doesNotMatch(header,/<button|data-action|tabindex/);
-  assert.match(html,/Alice/);assert.match(html,/An actual signature/);assert.match(html,/Bobby/);assert.match(html,/微信号：bob_id/);
+  assert.match(html,/Alice/);assert.match(html,/An actual signature/);assert.match(html,/Bobby/);assert.match(html,/屁屁机号：bob_id/);
   assert.equal((html.match(/已添加/g)||[]).length,2);assert.equal((html.match(/data-size="44"/g)||[]).length,2);
   assert.match(html,/data-action="add-role"><svg><\/svg> 创建新朋友/);assert.doesNotMatch(html,/请求|申请|昨天|今天|2026/);
 });
-test('settings offer a direct usage route and both duplicate moments management entries are absent',async()=>{
-  const navigations=[],scope=vm.createContext({navigations,storageMaintenance:false,accountSecurity:false});linkAppDependencies(scope);vm.runInContext(`const state={settings:{}},routes=new Map(),route={},icons={chevron:''};const window={PipiUsage:{open:async()=>showView('engine-usage')}};
-    function header(){return '';}function plainCell(title,action){return '<button data-action="'+action+'">'+title+'</button>';}function roleById(){}function showView(name){navigations.push(name);}
-    ${productFunction('renderSettings')}${productFunction('handleAction')}globalThis.ui={renderSettings,handleAction};`,scope);
-  const html=scope.ui.renderSettings();assert.match(html,/data-action="engine-usage">用量/);assert.doesNotMatch(html,/朋友圈管理|moments-settings/);
+test('discover offers a direct usage route and both duplicate moments management entries are absent',async()=>{
+  const navigations=[],scope=vm.createContext({navigations,storageMaintenance:false,accountSecurity:false});linkAppDependencies(scope);vm.runInContext(`const state={settings:{},momentNotifications:[]},routes=new Map(),route={},icons={chevron:''};const window={PipiUsage:{open:async()=>showView('engine-usage')}};
+    function header(){return '';}function tabbar(){return '';}function cell(title,icon,action){return '<button data-action="'+action+'">'+title+'</button>';}function plainCell(title,action){return '<button data-action="'+action+'">'+title+'</button>';}function roleById(){}function showView(name){navigations.push(name);}
+    ${productFunction('needsChatModel')}${productFunction('renderDiscover')}${productFunction('renderSettings')}${productFunction('handleAction')}globalThis.ui={renderDiscover,renderSettings,handleAction};`,scope);
+  const discoverHtml=scope.ui.renderDiscover();assert.match(discoverHtml,/data-action="engine-usage">用量与日志/);
+  const settingsHtml=scope.ui.renderSettings();assert.doesNotMatch(settingsHtml,/朋友圈管理|moments-settings/);
   await scope.ui.handleAction('engine-usage');assert.deepEqual(navigations,['engine-usage']);
   const permissions=appSource('settings-pages').split(/\r?\n/).find(line=>line.includes("routes.set('friend-permissions'"));assert.doesNotMatch(permissions,/moments-settings/);
 });

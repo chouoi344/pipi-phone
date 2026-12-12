@@ -181,7 +181,7 @@ for(const [name,onNewStatus] of [
 test('Compose updater cancels before stopping the old version when disk space is insufficient',async t=>{
   const f=await fixture(t,{freeBlocks:131072n});await f.submit();await f.make().run({once:true});
   assert.equal((await f.status()).phase,'failed');
-  assert.equal((await f.status()).message,'服务器硬盘剩余空间不足（需要约 3.0 GB，当前 0.5 GB），已取消更新，小手机未受影响');
+  assert.equal((await f.status()).message,'服务器硬盘剩余空间不足（需要约 3.0 GB，当前 0.5 GB），已取消更新，屁屁机未受影响');
   assert.ok(!f.commands.some(args=>args[0]==='compose'&&(args.includes('stop')||args.includes('up'))));
   assert.deepEqual(f.volumes.get('existing-real-data').data,BEFORE);
   assert.equal(f.running.Image,OLD);assert.equal(f.running.State.Running,true);
@@ -223,6 +223,34 @@ test('download progress is published live and reset between registries and phase
   const final=await f.status();assert.equal(final.phase,'succeeded');assert.equal(final.downloadProgress,undefined);
 });
 
+for(const unhealthy of [false,true])test('FCM read-only mount survives '+(unhealthy?'rollback':'upgrade'),async t=>{
+  const f=await fixture(t,{unhealthy});
+  const overlay=path.join(f.dir,'compose.fcm.yaml');
+  await fs.copyFile(path.join(__dirname,'../compose.fcm.yaml'),overlay);
+  const target='/run/secrets/pipi_fcm_service_account';
+  f.config.fcmCredential=path.join(f.dir,'fake-service.json');
+  await fs.writeFile(f.config.fcmCredential,'{}');
+  f.running.Mounts.push({Type:'bind',Source:f.config.fcmCredential,Destination:target,RW:false});
+  f.running.Config.Env=['PIPI_FCM_SERVICE_ACCOUNT_FILE='+target];
+  await f.submit();await f.make().run({once:true});
+  assert.equal((await f.status()).phase,unhealthy?'rolled-back':'succeeded');
+  const commands=f.commands.filter(args=>args[0]==='compose');
+  assert.ok(commands.some(args=>args.includes('up')));
+  for(const args of commands){
+    assert.equal(args[args.indexOf(overlay)-1],'-f');
+    assert.ok(args.indexOf(overlay)>args.indexOf(f.config.composeFile));
+    assert.ok(args.indexOf(overlay)<args.indexOf(f.config.featureFile));
+    assert.ok(!args.includes(f.config.fcmCredential));
+  }
+});
+test('an unrecognized FCM mount stops the upgrade before stopping the working app',async t=>{
+  const f=await fixture(t);
+  f.running.Mounts.push({Type:'bind',Destination:'/run/secrets/pipi_fcm_service_account',RW:false});
+  await f.submit();await f.make().run({once:true});
+  assert.equal((await f.status()).phase,'failed');
+  assert.ok(f.running.State.Running);
+  assert.ok(!f.commands.some(args=>args.includes('stop')));
+});
 test('HTTPS installs preserve the loopback binding and proxy network during update and rollback',async t=>{
   const f=await fixture(t,{unhealthy:true});
   const httpsFile=path.join(f.dir,'compose.https.yaml');
@@ -390,6 +418,38 @@ test('Compose updater: completed job IDs never run again across worker restarts'
 test('Compose updater: stop requests finish the active transaction before the worker exits',async t=>{
   const f=await fixture(t);await f.submit();const worker=f.make();f.options.onUp=async()=>worker.stop();
   await worker.run();assert.equal((await f.status()).phase,'succeeded');assert.equal(f.running.Image,NEW);
+});
+
+test('Compose updater: a lost heartbeat finishes the job but signals failure to the service manager',async t=>{
+  const f=await fixture(t);await f.submit();
+  const failed=Object.assign(new Error('temporary heartbeat failure'),{code:'EIO'});
+  const rename=fs.rename,ready=path.join(f.config.updateDir,'worker-ready.json');
+  let fire,failNext=false;
+  t.mock.method(global,'setInterval',fn=>{fire=fn;return {unref(){}};});
+  t.mock.method(fs,'rename',async(src,dst)=>{
+    if(dst===ready&&failNext){failNext=false;throw failed;}
+    return rename(src,dst);
+  });
+  f.options.onUp=async()=>{failNext=true;fire();};
+  await assert.rejects(f.make().run({once:true}),err=>err===failed);
+  assert.equal((await f.status()).phase,'succeeded');
+  assert.equal(Date.parse(JSON.parse(await fs.readFile(ready,'utf8')).updatedAt),0);
+  const count=f.commands.length;
+  await f.make().run({once:true});
+  assert.equal(f.commands.length,count,'a restarted worker must not reinstall a finished job');
+});
+
+test('Compose updater: a completed request repairs missing status without rewriting it on every poll',async t=>{
+  const f=await fixture(t);await f.submit();await f.make().run({once:true});
+  const status=await f.status(),file=path.join(f.config.updateDir,'status.json');
+  const rename=fs.rename;
+  let writes=0;
+  t.mock.method(fs,'rename',async(src,dst)=>{if(dst===file)writes++;return rename(src,dst);});
+  await f.make().run({once:true});assert.equal(writes,0);
+  await fs.unlink(file);
+  await f.make().run({once:true});assert.equal(writes,1);assert.deepEqual(await f.status(),status);
+  await fs.writeFile(file,JSON.stringify({...status,phase:'verifying'}));
+  await f.make().run({once:true});assert.equal(writes,2);assert.deepEqual(await f.status(),status);
 });
 
 test('Compose updater: a second worker refuses a live owner without touching any container',async t=>{

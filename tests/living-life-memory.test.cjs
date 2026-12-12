@@ -123,7 +123,8 @@ test('life rules keep persona speech and add character life guidance only with l
   assert.match(life,/你自己的生活背景，非用户状态/);
   assert.match(life,/不太方便一直看手机/);
   const withLifeRules=ScheduleCore.buildOnlineRules('忙碌中偶尔看一眼手机',true,'day_normal');
-  assert.match(withLifeRules,/character_life 是你此刻真实的生活/);
+  assert.match(withLifeRules,/character_life.*属于你.*不要安到用户身上/);
+  assert.match(withLifeRules,/只在和话题有关时.*别逐项播报/);
   assert.match(withLifeRules,/「忙碌中偶尔看一眼手机」/);
   const s=sampleState(),r=s.roles[0];R.ensure(s);Schedule.saveSettings(s,r.id,{injectIntoChat:false});
   const ctx={getState:()=>s,role:r,roleId:r.id,messages:[{role:'system',content:'base'}],turnNotes:[]};
@@ -209,7 +210,11 @@ test('voice dual-track VOICE_TAGS, strip on text bubbles, 503 history recovery, 
 
 test('selfie, send_photo and both moment paths send the same ordered portrait references',async t=>{
   const at=Date.parse('2026-12-07T10:00:00Z'),state=sampleState(),role=state.roles[0],roleId=role.id;
-  const refs=['openai','minimax','siliconflow'].map(name=>'data:image/png;base64,'+fs.readFileSync(path.join(__dirname,'../public/vendor/model-brands',name+'.png')).toString('base64')),requests=[],dir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-photo-entrypoints-'));
+  const zlib=require('node:zlib');
+  const crc32=buf=>{let c=0xffffffff;for(let i=0;i<buf.length;i++){c^=buf[i];for(let k=0;k<8;k++)c=(c>>>1)^(0xedb88320&-(c&1));}return (c^0xffffffff)>>>0;};
+  const chunk=(type,data)=>{const t=Buffer.from(type),len=Buffer.alloc(4);len.writeUInt32BE(data.length,0);const c=Buffer.alloc(4);c.writeUInt32BE(crc32(Buffer.concat([t,data])),0);return Buffer.concat([len,t,data,c]);};
+  const tinyPng=(r,g,b)=>{const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(1,0);ihdr.writeUInt32BE(1,4);ihdr[8]=8;ihdr[9]=6;return 'data:image/png;base64,'+Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ihdr),chunk('IDAT',zlib.deflateSync(Buffer.from([0,r,g,b,200]))),chunk('IEND',Buffer.alloc(0))]).toString('base64');};
+  const refs=[tinyPng(220,70,70),tinyPng(70,190,90),tinyPng(70,120,230)],requests=[],dir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-photo-entrypoints-'));
   const oldAllow=process.env.ALLOW_PRIVATE_PROVIDERS;process.env.ALLOW_PRIVATE_PROVIDERS='1';
   const mock=http.createServer(async(req,res)=>{
     const chunks=[];for await(const chunk of req)chunks.push(chunk);
@@ -218,7 +223,10 @@ test('selfie, send_photo and both moment paths send the same ordered portrait re
   });
   await new Promise(resolve=>mock.listen(0,'127.0.0.1',resolve));
   t.after(async()=>{
-    mock.closeAllConnections();await new Promise(resolve=>mock.close(resolve));fs.rmSync(dir,{recursive:true,force:true});
+    mock.closeAllConnections();await new Promise(resolve=>mock.close(resolve));
+    MemoryStore.close(dir);
+    assert.equal(path.dirname(dir),path.resolve(os.tmpdir()));assert.match(path.basename(dir),/^pipi-photo-entrypoints-[a-z0-9]{6}$/i);
+    fs.rmSync(dir,{recursive:true,force:true,maxRetries:3});
     if(oldAllow===undefined)delete process.env.ALLOW_PRIVATE_PROVIDERS;else process.env.ALLOW_PRIVATE_PROVIDERS=oldAllow;
   });
   R.ensure(state);S.apply(state,'role.save',{id:roleId,faceReferences:[refs[0]],bodyReferences:[refs[1]]});
@@ -268,7 +276,7 @@ test('photo-core reference selection, applyFaceLock, GPT native highest quality 
   const closePlan=Selfie.buildPhotoPlan(s,role,{prompt:'近距离开心眨眼自拍',kind:'selfie'});
   assert.equal(closePlan.references.length,2);
   assert.match(closePlan.prompt,/^严格保持参考图1/);
-  assert.match(closePlan.prompt,/再次强调：人物的脸必须与参考图1/);
+  assert.match(closePlan.prompt,/身份复核：.*角度和表情.*五官和下颌.*参考图1.*本人。$/);
 
   const bodyPlan=Selfie.buildPhotoPlan(s,role,{prompt:'站在落地镜前拍一张全身照',kind:'outfit'});
   assert.equal(bodyPlan.references.length,2);
@@ -464,13 +472,14 @@ test('livingmemory SQLite store, tools, decay immunity, and HTTP 128MB import/ex
 
     // Tools: forget_memory refuses locked card, allows unlocked card
     const toolCtx={getState:()=>dummyState,mutate:fn=>({value:fn(dummyState),state:dummyState}),roleId:dRoleId,dataDir:testDir};
-    toolCtx.kind='chat';toolCtx.targetId='forget-now';dummyState.messages.push({id:toolCtx.targetId,roleId:dRoleId,sender:'user',type:'text',status:'pending',content:'请忘掉这件事'});
+    toolCtx.kind='chat';toolCtx.targetId='forget-now';dummyState.messages.push({id:toolCtx.targetId,roleId:dRoleId,sender:'user',type:'text',status:'pending',content:'请忘掉'+lockedCard.content});
     const rLocked=await Memory.tools[0].execute('forget_memory',{memoryId:lockedCard.id},toolCtx);
     assert.equal(rLocked.forgotten,false);
     assert.equal(rLocked.locked,true);
 
     const addedTool=await Memory.tools[0].execute('memorize_memory',{content:'用户不喜欢苦瓜',memoryType:'PREFERENCE',importance:0.75},toolCtx);
     assert.equal(addedTool.saved,true);
+    dummyState.messages.at(-1).content='请忘掉苦瓜';
     const rUnlock=await Memory.tools[0].execute('forget_memory',{memoryId:addedTool.memoryId},toolCtx);
     assert.equal(rUnlock.forgotten,true);
   }finally{

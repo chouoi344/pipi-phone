@@ -2,15 +2,15 @@
 .life-crop-dialog{box-sizing:border-box;position:fixed;top:0;right:0;bottom:0;left:0;width:100vw;max-width:100vw;height:100vh;max-height:100vh;margin:0;padding:0;border:0;border-radius:0;background:#000;color:#fff;overflow:hidden;overscroll-behavior:contain;pointer-events:auto}
 .life-crop-dialog::backdrop{background:#000}
 .life-crop-shell{display:flex;flex-direction:column;width:100%;height:100%;max-width:540px;margin:0 auto;background:#000}
-.life-crop-header{display:flex;align-items:center;justify-content:center;position:relative;min-height:48px;padding:calc(8px + env(safe-area-inset-top,0px)) 16px 8px;background:rgba(0,0,0,.72);z-index:2}
+.life-crop-header{display:flex;align-items:center;justify-content:center;position:relative;flex:0 0 auto;min-height:calc(48px + var(--safe-top,0px));padding:calc(8px + var(--safe-top,0px)) 16px 8px;background:rgba(0,0,0,.72);z-index:2}
 .life-crop-header h3{margin:0;font-size:16px;font-weight:500;color:#fff;letter-spacing:.01em}
 .life-crop-keep-anim{position:absolute;right:12px;bottom:8px;min-height:32px;padding:4px 10px;border:1px solid rgba(255,255,255,.36);border-radius:999px;background:rgba(255,255,255,.12);color:#fff;font:inherit;font-size:12px;cursor:pointer}
 .life-crop-keep-anim:active{background:rgba(255,255,255,.24)}
-.life-crop-stage{position:relative;flex:1 1 auto;min-height:220px;width:100%;overflow:hidden;background:#000}
+.life-crop-stage{position:relative;flex:1 1 auto;min-height:0;width:100%;overflow:hidden;background:#000}
 .life-crop-stage canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .life-crop-stage canvas:active{cursor:grabbing}
 .life-crop-stage canvas:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
-.life-crop-footer{flex:0 0 auto;padding:10px 16px calc(12px + env(safe-area-inset-bottom,0px));background:rgba(16,16,16,.92);border-top:1px solid rgba(255,255,255,.1);z-index:2}
+.life-crop-footer{flex:0 0 auto;padding:10px 16px calc(12px + var(--safe-bottom,0px));background:rgba(16,16,16,.92);border-top:1px solid rgba(255,255,255,.1);z-index:2}
 .life-crop-hint{margin:0 0 8px;text-align:center;color:rgba(255,255,255,.68);font-size:12px;line-height:1.45}
 .life-crop-zoom{display:flex;align-items:center;padding:4px 4px 10px;font-size:13px;color:rgba(255,255,255,.82)}
 .life-crop-zoom>:not([hidden])~:not([hidden]){margin-left:12px}

@@ -1,0 +1,372 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os');
+const {randomBytes,randomUUID}=require('node:crypto'),{setTimeout:pause}=require('node:timers/promises');
+const {createApp}=require('../server.cjs'),S=require('../lib/state.cjs'),R=require('../lib/engine/registry.cjs');
+const Providers=require('../lib/providers.cjs'),Catalog=require('../lib/engine/model-catalog.cjs'),Memory=require('../lib/engine/memory-store.cjs');
+const stored=require('./fixtures/stored-state.cjs');
+const Scheduler=require('../lib/engine/scheduler.cjs'),Runtime=require('../lib/engine/runtime.cjs');
+const relay='https://relay.invalid/v1',history='初次相遇在云桥',persona='你经营一家名叫小巷的书店',memory='我喜欢喝杏仁牛奶';
+const first='今天书店开门吗？',answer='嗯，今天开到六点。',key='QA-ONLY-'+randomUUID(),hex=()=>randomBytes(32).toString('hex');
+function initial(){
+  const s=S.initial();
+  R.ensure(s);
+  for(const module of R.list())if(module.id!=='memory'&&module.settings.some(x=>x.key==='enabled'))R.apply(s,module.id,{enabled:false});
+  R.apply(s,'memory',{enabled:true});R.apply(s,'waiting',{idleSeconds:0.05,maxWaitSeconds:1});
+  S.apply(s,'role.save',{name:'书店店员',prompt:persona});
+  R.get('schedule').saveSettings(s,s.roles[0].id,{autoGenerate:false,weatherEnabled:false});
+  S.message(s,s.roles[0],'assistant',history);
+  return s;
+}
+async function until(check,label){
+  const deadline=Date.now()+8000;
+  while(Date.now()<deadline){if(await check())return;await pause(45);}
+  assert.fail('timeout: '+label);
+}
+async function pairing(t){
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),'pipi-pair-')),apps=new Set(),requests=[];
+  t.after(async()=>{
+    for(const app of apps)await app.close();
+    assert.equal(path.dirname(root),path.resolve(os.tmpdir()));assert.match(path.basename(root),/^pipi-pair-[a-zA-Z0-9]{6}$/);
+    await fs.rm(root,{recursive:true,maxRetries:3});
+  });
+  t.mock.method(Catalog,'resolveCapacity',async()=>({value:32000}));
+  t.mock.method(Providers,'request',async(config,url,{body})=>{
+    assert.equal(config.key,key);requests.push(body.messages);return {choices:[{message:{role:'assistant',content:answer}}]};
+  });
+  const assets=path.join(root,'phone-assets');await require('../scripts/build-assets.cjs').writeRelease(assets);
+  const counts={simulateLost:false,received:0,snapshots:0};
+  const http=globalThis.fetch;
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    assert.equal(new URL(url).hostname,'127.0.0.1');
+    const response=await http(url,options);
+    if(url.endsWith('/api/phone/snapshot')){counts.snapshots++;if(!response.ok)console.error('snapshot failure code:',(await response.clone().json()).code);}
+    if(url.endsWith('/api/phone/sync')&&response.ok&&JSON.parse(options.body).messages.length){
+      counts.received++;
+      if(counts.onResponse)await counts.onResponse();
+      if(counts.simulateLost){counts.simulateLost=false;await response.text();throw Error('lost acknowledgement');}
+    }
+    return response;
+  });
+  async function start(name,{phoneProfile,port=0,session}={}){
+    const localMode=!!phoneProfile,gate=localMode?hex():null,dataDir=path.join(root,name);
+    const app=createApp({host:'127.0.0.1',port,localMode,localGateSecret:gate,dataDir,phoneProfile,phoneLoopbackTest:true,
+      initialState:localMode?S.initial:initial,publicDir:localMode?assets:undefined,mediaTimers:false,providerUrlAllowlist:[relay]});
+    apps.add(app);
+    try{await app.listen();}catch(e){await app.close();apps.delete(app);throw e;}
+    const origin='http://127.0.0.1:'+app.server.address().port;
+    let cookie=session||(localMode?'pipi_session='+phoneProfile.localToken:''),csrf='';
+    async function api(route,body,status=200,attempts=0){
+      const response=await http(origin+route,{method:body===undefined?'GET':'POST',headers:{
+        Cookie:cookie,Connection:'close',...(gate?{'X-Pipi-Local-Gate':gate}:{}),
+        ...(body===undefined?{}:{Origin:origin,'Content-Type':'application/json','X-CSRF-Token':csrf})
+      },body:body===undefined?undefined:JSON.stringify(body)});
+      if(response.headers.has('set-cookie'))cookie=response.headers.get('set-cookie').split(';')[0];
+      const value=await response.json();
+      if(route==='/api/restore'&&response.status===409&&value.code==='BUSY'&&attempts<25){await pause(100);return api(route,body,status,attempts+1);}
+      assert.equal(response.status,status,route+' '+(value.error||''));
+      if(value.csrfToken)csrf=value.csrfToken;
+      return value;
+    }
+    if(!session&&!localMode)await api('/api/setup',{password:randomUUID(),displayName:name});
+    const status=await api('/api/status');
+    return {app,api,dataDir,origin,status,cookie,read:()=>stored.readState(app.db),stop:async()=>{await app.close();apps.delete(app);}};
+  }
+  return {start,requests,counts,http};
+}
+test('paired Android chat: provision once, offline restart, notify and sync completed text exactly once after lost receipt',async t=>{
+  const {start,requests,counts,http}=await pairing(t);
+  const server=await start('server'),remotePort=server.app.server.address().port,roleId=server.read().roles[0].id;
+  const state=server.read();Memory.upsertCard(server.dataDir,state,roleId,{content:memory,locked:true,importance:1});stored.writeState(server.app.db,state);
+  const {settings:{ai}}=await server.api('/api/state');
+  ai.sources.push({id:'qa-relay',name:'虚构中转站',baseUrl:relay,key,builtin:false});
+  ai.models.push({id:'qa-chat',sourceId:'qa-relay',model:'qa',kind:'chat',capabilities:['text'],maxContextTokens:32000});
+  ai.assign.chat='qa-chat';await server.api('/api/engine/models',{ai});
+  await server.api('/api/engine/jobs/save',{roleId,note:'由服务器负责的提醒',schedule:{type:'once',at:new Date(Date.now()+3600000).toISOString()}});
+  const profile={origin:server.origin,cookie:server.cookie,key:hex(),localToken:hex(),session:server.status.appSessionScope,dataVersion:server.status.phoneDataVersion,installationId:server.status.appearance.installationId};
+  assert.equal(server.status.phoneSync,1);
+  const unauthorized=await http(server.origin+'/api/phone/snapshot',{method:'POST',headers:{Origin:server.origin,'Content-Type':'application/json'},body:'{}'});
+  assert.equal(unauthorized.status,401);await unauthorized.text();
+  const badCsrf=await http(server.origin+'/api/phone/snapshot',{method:'POST',headers:{Cookie:server.cookie,Origin:server.origin,'Content-Type':'application/json'},body:'{}'});
+  assert.equal(badCsrf.status,403);await badCsrf.text();
+  await server.api('/api/phone/snapshot',{installationId:randomUUID(),session:profile.session,dataVersion:profile.dataVersion},409);
+  await server.api('/api/phone/sync',{installationId:profile.installationId,session:hex(),dataVersion:profile.dataVersion,after:0,messages:[]},409);
+  const phone=await start('phone',{phoneProfile:profile});
+  assert.ok(phone.status.localMode&&phone.status.authenticated);
+  assert.equal(server.read().engine.jobs.filter(j=>j.note==='由服务器负责的提醒').length,1);
+  assert.equal(phone.read().engine.jobs.length,0);
+  assert.equal(counts.snapshots,1);
+  const local=await phone.api('/api/state');
+  assert.ok(!JSON.stringify(local).includes(key));assert.ok(!JSON.stringify(phone.read()).includes(key));
+  assert.ok(Memory.listCards(phone.dataDir,local,roleId).some(c=>c.content===memory));
+  await phone.api('/api/restore',{backup:{},confirm:true},409);
+  await server.stop();await phone.stop();
+  const offline=await start('phone',{phoneProfile:profile});
+  const notice='/api/android/notifications?name=0&preview=0';
+  await offline.api('/api/engine/jobs/save',{roleId,note:'只保存在本机的提醒',schedule:{type:'once',at:new Date(Date.now()+3600000).toISOString()}});
+  assert.equal(offline.read().engine.jobs.filter(j=>j.note==='只保存在本机的提醒').length,1);
+  const {cursor}=await offline.api(notice);
+  const send={roleId,text:first,requestId:randomUUID()};
+  const receipt=await offline.api('/api/chat',send);
+  assert.equal(receipt.accepted,true);
+  await until(()=>offline.read().messages.find(m=>m.content===answer),'local reply');
+  assert.equal(requests.length,1);
+  for(const marker of [persona,history,memory,first])assert.ok(JSON.stringify(requests[0]).includes(marker),marker);
+  const alerts=await offline.api(notice+'&cursor='+cursor);
+  assert.deepEqual(alerts.messages.map(m=>m.roleId),[roleId]);
+  assert.equal(alerts.messages[0].preview,undefined);
+  assert.ok(!JSON.stringify(offline.read()).includes(key));
+  for(const file of ['pipi.sqlite','pipi.sqlite-wal']){
+    const bytes=await fs.readFile(path.join(offline.app.dataDir,file));
+    for(const secret of [key,profile.key,profile.cookie,profile.localToken])assert.ok(!bytes.includes(secret),'secret persisted in '+file);
+  }
+  await offline.stop();
+  const remote=await start('server',{port:remotePort,session:server.cookie});
+  assert.equal(remote.read().engine.jobs.filter(j=>j.note==='只保存在本机的提醒').length,0);
+  // This simulates an independent append on the original server while the phone was disconnected.
+  const role=remote.read().roles[0],remoteState=remote.read();S.message(remoteState,role,'assistant','另一台设备的新记录');
+  stored.writeState(remote.app.db,remoteState);
+  counts.simulateLost=true;
+  const resumed=await start('phone',{phoneProfile:profile});
+  await until(()=>counts.received===1,'receipt lost after server commit');
+  assert.equal(remote.read().messages.filter(x=>x.content===first).length,1);
+  const after=()=>resumed.api('/__local/phone-status',{});
+  assert.ok((await after()).pending>0);
+  await resumed.api('/__local/wake',{});
+  await until(async()=>counts.received>=2&&(await after()).pending===0,'idempotent retry');
+  for(const app of [remote,resumed]){
+    const rows=app.read().messages;
+    for(const marker of [history,first,answer,'另一台设备的新记录'])assert.equal(rows.filter(x=>x.content===marker).length,1,marker);
+    assert.equal(rows.find(x=>x.content===first).id,receipt.messageId);
+    assert.ok(rows.findIndex(x=>x.content===first)<rows.findIndex(x=>x.content===answer));
+  }
+  assert.equal(requests.length,1);assert.equal(counts.snapshots,1);
+  // A late recall carries an ID and timestamp only, both after a completed
+  // sync and before the first upload. Dropped receipts cannot resurrect it.
+  await resumed.api('/api/action',{type:'message.recall',payload:{id:receipt.messageId}});
+  await resumed.api('/__local/wake',{});
+  await until(()=>remote.read().messages.some(m=>m.id===receipt.messageId&&m.meta?.kind==='recalled'),'recall after delivery');
+  assert.ok(!JSON.stringify(remote.read().messages).includes(first));
+  const backupRows=remote.read();
+  for(let i=0;i<73;i++)S.message(backupRows,backupRows.roles[0],'user','分页同步 '+i);
+  const recalled=S.message(backupRows,backupRows.roles[0],'user','这句不能同步给手机');
+  stored.writeState(remote.app.db,backupRows);
+  await remote.api('/api/action',{type:'message.recall',payload:{id:recalled.id}});
+  await resumed.api('/__local/wake',{});
+  await until(()=>resumed.read().messages.filter(m=>m.content.startsWith('分页同步 ')).length===73,'paged delta');
+  assert.ok(!JSON.stringify(resumed.read().messages).includes('这句不能同步给手机'));
+  assert.equal(new Set(resumed.read().messages.map(m=>m.id)).size,resumed.read().messages.length);
+  assert.equal(requests.length,1);
+  // A late server delivery should ring once, without replaying read or
+  // expired lines from the same batch, even on an older Android shell.
+  const priorCursor=(await resumed.api(notice+'&stack=1')).cursor;
+  const incoming=remote.read(),rr=incoming.roles[0];
+  const seenId=S.message(incoming,rr,'assistant','服务器已读消息','text',{createdAt:Date.now()}).id;
+  S.message(incoming,rr,'assistant','过期的提醒','text',{createdAt:Date.now()-3700000});
+  const freshId=S.message(incoming,rr,'assistant','服务端待提醒','text',{createdAt:Date.now()-120000}).id;
+  rr.unread=2;delete rr.manualUnread;
+  stored.writeState(remote.app.db,incoming);
+  await resumed.api('/__local/wake',{});
+  await until(()=>resumed.read().messages.some(m=>m.id===freshId),'server unread');
+  const push=await resumed.api(notice+'&stack=1&cursor='+priorCursor);
+  assert.deepEqual(push.messages.map(m=>m.id),[freshId]);
+  assert.equal(push.messages[0].preview,undefined);
+  assert.ok(!push.conversations[0].unreadIds.includes(seenId));
+  const legacy=await resumed.api(notice+'&cursor='+priorCursor);
+  assert.deepEqual(legacy.messages.map(m=>m.id),[freshId]);
+  assert.deepEqual((await resumed.api(notice+'&stack=1&cursor='+push.cursor)).messages,[]);
+  await resumed.api('/api/action',{type:'conversation.read',payload:{roleId,throughMessageId:freshId}});
+  const latest=remote.read();
+  const newerId=S.message(latest,latest.roles[0],'assistant','下一条').id;
+  latest.roles[0].unread=3;
+  stored.writeState(remote.app.db,latest);
+  await resumed.api('/__local/wake',{});
+  await until(()=>resumed.read().messages.some(m=>m.id===newerId)&&remote.read().roles[0].unread===1,'read through visible message only');
+  assert.equal(resumed.read().roles[0].unread,1);
+  await resumed.stop();
+  await assert.rejects(start('phone',{phoneProfile:{...profile,installationId:randomUUID()}}));
+  await assert.rejects(start('phone',{phoneProfile:{...profile,origin:'https://other.invalid'}}));
+  const reopened=await start('phone',{phoneProfile:profile});
+  await reopened.api('/api/logout',{});
+  await reopened.stop();
+  const loggedOut=await start('phone',{phoneProfile:profile});
+  assert.equal(loggedOut.status.authenticated,false);
+  assert.equal(loggedOut.status.phonePaired,true);
+  await loggedOut.api('/api/state',undefined,401);
+  assert.equal(counts.snapshots,1);
+  const other=await start('second-phone',{phoneProfile:{...profile,localToken:hex(),key:hex()}});
+  assert.equal(other.read().messages.filter(m=>m.content===answer).length,1);
+  assert.ok(!JSON.stringify(other.read().messages).includes('这句不能同步给手机'));
+  // The original credential is no longer valid. No new outbox is sent to an
+  // unverified peer, and this profile can only be reopened by pairing again.
+  await remote.api('/api/logout',{});
+  await other.api('/__local/wake',{});
+  await until(async()=>!(await other.api('/api/status')).authenticated,'server session revoked');
+  await other.api('/api/state',undefined,401);
+  assert.equal(requests.length,1);
+  const replace=await start('replacement');
+  const replaceProfile={...profile,origin:replace.origin,cookie:replace.cookie,localToken:hex(),key:hex(),
+    installationId:replace.status.appearance.installationId,dataVersion:replace.status.phoneDataVersion,session:replace.status.appSessionScope};
+  const before=await replace.api('/api/backup',{includeModelKeys:false});
+  const oldPhone=await start('old-phone',{phoneProfile:replaceProfile});
+  const version=async()=>(await replace.api('/api/status')).phoneDataVersion;
+  const fail=()=>replace.api('/api/restore',{backup:before,confirm:true},500);
+  replace.app.db.exec("CREATE TRIGGER abort_phone_retire AFTER INSERT ON meta WHEN new.key='phoneDataVersion' BEGIN SELECT raise(ABORT,'simulated storage error'); END;");
+  try{await fail();assert.equal(await version(),replaceProfile.dataVersion);}
+  finally{replace.app.db.exec('DROP TRIGGER abort_phone_retire');}
+  await replace.api('/api/restore',{backup:before,confirm:true});
+  const nextVersion=await version();
+  assert.notEqual(nextVersion,replaceProfile.dataVersion);
+  const stale={id:randomUUID(),roleId:replace.read().roles[0].id,content:'不应混入已恢复的旧备份',sender:'user',createdAt:Date.now()};
+  await replace.api('/api/phone/sync',{installationId:replaceProfile.installationId,session:replaceProfile.session,
+    dataVersion:replaceProfile.dataVersion,after:0,messages:[stale]},409);
+  await oldPhone.api('/__local/wake',{});
+  await until(async()=>!(await oldPhone.api('/api/status')).authenticated,'old profile revoked after restore');
+  assert.ok(!replace.read().messages.find(m=>m.id===stale.id));
+  await oldPhone.stop();
+  const fresh=await start('new-phone',{phoneProfile:{...replaceProfile,dataVersion:nextVersion,localToken:hex(),key:hex()}});
+  assert.ok(fresh.status.authenticated);assert.ok(!fresh.read().messages.find(m=>m.id===stale.id));
+});
+
+test('server keeps autonomous tasks, companion runs only local reminders, independent standalone still runs jobs',async t=>{
+  const jobs=t.mock.method(R,'runJobs',async()=>{});
+  for(const [localMode,companion] of [[false,false],[true,true],[true,false]]){
+    const state=initial(),role=state.roles[0],start=Date.now();
+    Scheduler.add(state,role.id,{userRequested:true,note:'确认约定',schedule:{type:'once',at:new Date(start+60000).toISOString()}},start);
+    const before=jobs.mock.callCount();
+    const runtime=Runtime.create({getState:()=>state,getMetadata:()=>state,now:()=>start+100000,
+      mutate:fn=>({state,value:fn(state)}),localMode,companion});
+    try{
+      await runtime.tick();await runtime.wake({force:true});
+      assert.equal(state.messages.filter(m=>m.content==='确认约定').length,1);
+      assert.equal(jobs.mock.callCount()-before,companion?0:2);
+      if(companion)assert.equal(runtime.ensureLocalSchedule(role.id),false);
+    }finally{await runtime.close();}
+  }
+});
+
+async function devices(t,syncMedia=false){
+  const f=await pairing(t),server=await f.start('server');
+  const profile={origin:server.origin,cookie:server.cookie,key:hex(),localToken:hex(),session:server.status.appSessionScope,dataVersion:server.status.phoneDataVersion,installationId:server.status.appearance.installationId,syncMedia};
+  const pair=()=>f.start('phone',{phoneProfile:profile});
+  const phone=await pair(),roleId=server.read().roles[0].id;
+  return {...f,pair,phone,server,profile,roleId};
+}
+function append(app,fn){
+  const state=app.read(),role=state.roles[0];
+  const result=fn(state,role);
+  stored.writeState(app.app.db,state);
+  return result;
+}
+const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+const Media=require('../lib/media-store.cjs');
+const wake=app=>app.api('/__local/wake',{});
+const statusOf=app=>app.api('/__local/phone-status',{});
+const lookup=(app,msg)=>app.read().messages.find(row=>row.id===msg.id);
+
+test('phone sync preserves same-chat text replies without forwarding a quoted snapshot or restoring a recalled line',async t=>{
+  const {phone,server}=await devices(t);
+  const [old,reply]=append(phone,(s,r)=>{
+    const old=S.message(s,r,'user','留一盏灯');
+    return [old,S.message(s,r,'assistant','好','text',{meta:{quote:{...S.quote(s,r.id,old.id),content:'未核实的副本'}}})];
+  });
+  await wake(phone);await until(()=>lookup(server,reply),'reply');
+  assert.equal(lookup(server,reply).meta?.quote?.content,'留一盏灯');
+  await phone.api('/api/action',{type:'message.recall',payload:{id:old.id}});
+  await wake(phone);await until(()=>lookup(server,old).meta?.kind==='recalled','recall');
+  assert.equal(lookup(server,reply).meta.quote.unavailable,'recalled');
+  assert.equal(lookup(server,reply).meta.quote.content,'');
+});
+
+test('paired media is opt-in, bidirectional, localizes bytes and never retries a delivered action after a lost receipt',async t=>{
+  const {phone,server,roleId,requests,counts}=await devices(t,true);
+  assert.equal(server.status.phoneMediaSync,1);
+  const audio='data:audio/wav;base64,'+(await fs.readFile(path.join(__dirname,'../lib/engine/assets/model-test.wav'))).toString('base64');
+  const [pic,vo]=append(phone,(s,r)=>[
+    S.message(s,r,'user',Media.saveImage(phone.dataDir,png),'image'),
+    S.message(s,r,'user','早安','voice',{meta:{audio:Media.saveAudio(phone.dataDir,audio),durationMs:1350,transcript:'早安',forwardedFromRole:true,voiceEmotion:'平静'}})
+  ]);
+  const attached=append(server,(s,r)=>S.message(s,r,'assistant','树上的鸟','text',{meta:{image:Media.saveImage(server.dataDir,png)}}));
+  assert.equal((await statusOf(phone)).pending,2);
+  counts.simulateLost=true;
+  await wake(phone);await until(()=>counts.received===1,'lost media acknowledgement');
+  await wake(phone);await until(()=>lookup(phone,attached)&&lookup(server,vo),'two-way media');
+  assert.equal(server.read().messages.filter(m=>m.id===pic.id).length,1);
+  assert.equal(Media.toDataUrl(server.dataDir,lookup(server,pic).content),png);
+  assert.equal(Media.toDataUrl(phone.dataDir,lookup(phone,attached).meta.image),png);
+  const saved=lookup(server,vo);
+  assert.equal(saved.meta.forwardedFromRole,true);
+  assert.equal(saved.meta.transcript,'早安');assert.equal(saved.meta.durationMs,1350);
+  assert.equal(Media.toAudioDataUrl(server.dataDir,saved.meta.audio).split(',')[1],audio.split(',')[1]);
+  assert.equal((await statusOf(phone)).pending,0);
+  await phone.api('/api/action',{type:'message.recall',payload:{id:pic.id}});
+  await phone.api('/api/action',{type:'message.recall',payload:{id:vo.id}});
+  await wake(phone);await until(()=>lookup(server,pic).meta?.kind==='recalled'&&lookup(server,vo).meta?.kind==='recalled','media recall');
+  for(const m of [pic,vo]){
+    const row=lookup(server,m);
+    assert.equal(row.type,'text');assert.equal(row.meta.recalledType,m.type);
+    assert.ok(!JSON.stringify(row).includes('/api/media/'));
+  }
+  assert.equal(requests.length,0);
+  assert.equal(server.read().wallet.transactions.length,0);
+  assert.equal(server.read().roles[0].id,roleId);
+});
+
+test('text-only remains the default and enabling attachment sync cannot sweep prior private media into either side',async t=>{
+  const {phone,server,profile,pair}=await devices(t);
+  const send=target=>append(target,(s,r)=>S.message(s,r,'user',Media.saveImage(target.dataDir,png),'image'));
+  const p=send(phone),q=send(server);
+  const normal=append(phone,(s,r)=>S.message(s,r,'user','你好'));
+  await wake(phone);await until(()=>lookup(server,normal),'ordinary text');
+  assert.ok(!lookup(phone,q)&&!lookup(server,p));
+  const late=send(phone);await phone.stop();
+  const later=send(server);Object.assign(profile,{localToken:hex(),syncMedia:true});
+  const enabled=await pair();
+  const fresh=send(enabled),freshRemote=send(server);
+  await wake(enabled);await until(()=>lookup(server,fresh)&&lookup(enabled,freshRemote),'only new pictures');
+  assert.ok(!lookup(server,late)&&!lookup(enabled,later));
+  assert.ok(!lookup(server,p)&&!lookup(enabled,q));
+  await enabled.stop();Object.assign(profile,{localToken:hex(),syncMedia:false});
+  const disabled=await pair(),privatePic=send(disabled),after=append(disabled,(s,r)=>S.message(s,r,'user','后续文字'));
+  await wake(disabled);await until(()=>lookup(server,after),'text after opt-out');
+  assert.ok(!lookup(server,privatePic));
+});
+
+test('a recall during an outstanding sync queues its own exchange without an extra wake',async t=>{
+  const {server,phone,counts}=await devices(t);
+  const before=append(phone,(s,r)=>S.message(s,r,'user','还在路上'));
+  const barrier=Promise.withResolvers();
+  counts.onResponse=()=>barrier.promise;
+  try{
+    await wake(phone);
+    await until(()=>counts.received&&lookup(server,before),'response in flight');
+    await phone.api('/api/action',{type:'message.recall',payload:{id:before.id}});
+    assert.equal((await statusOf(phone)).pending,1);
+  }finally{counts.onResponse=null;barrier.resolve();}
+  await until(()=>lookup(server,before)?.meta?.kind==='recalled','background recall');
+});
+
+test('phone history cannot displace a server unread and a silent receipt clears it',async t=>{
+  const {server,phone,roleId}=await devices(t);
+  const remote=append(server,(s,r)=>{r.unread=1;r.muted=true;return S.message(s,r,'assistant','这条还没读');});
+  const local=append(phone,(s,r)=>S.message(s,r,'assistant','在本机的回复'));
+  await wake(phone);await until(()=>lookup(phone,remote)&&lookup(server,local),'overlap');
+  assert.equal(phone.read().roles[0].unread,1);
+  assert.ok(phone.app.db.prepare('SELECT received FROM phone_log WHERE id=?').get(remote.id).received<0);
+  await phone.api('/api/action',{type:'conversation.read',payload:{roleId,throughMessageId:remote.id}});
+  await wake(phone);await until(()=>server.read().roles[0].unread===0,'silent receipt');
+});
+
+test('initial phone copy keeps text despite missing and corrupt historical images',async t=>{
+  const f=await pairing(t),server=await f.start('server');
+  const media=Media.saveImage(server.dataDir,png);
+  const rows=append(server,(s,r)=>[media,'/api/media/'+'b'.repeat(64)+'.png'].map(src=>S.message(s,r,'user',src,'image')));
+  const file=Media.describeMediaFile(server.dataDir,path.basename(media));
+  await fs.writeFile(file.path,'damaged fixture');
+  const profile={origin:server.origin,cookie:server.cookie,key:hex(),localToken:hex(),session:server.status.appSessionScope,dataVersion:server.status.phoneDataVersion,installationId:server.status.appearance.installationId};
+  const phone=await f.start('phone',{phoneProfile:profile});
+  assert.ok(phone.read().messages.some(m=>m.content===history));
+  for(const row of rows)assert.ok(lookup(phone,row)?.meta?.expired);
+  assert.equal((await statusOf(phone)).unavailable,2);
+  assert.equal(await fs.readFile(file.path,'utf8'),'damaged fixture');
+});

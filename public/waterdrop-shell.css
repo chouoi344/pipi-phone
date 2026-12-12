@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-html[data-skin="waterdrop"] body{--wd-paper:var(--bg-surface);--wd-ink:var(--ink-primary);--wd-muted:var(--ink-secondary);--wd-line:var(--border-hairline);--wd-green:var(--accent);--wd-card-shadow:var(--shadow-card);--ink:var(--ink-primary);--bg:var(--bg-canvas);--muted:var(--ink-tertiary);--line:var(--border-hairline);--green:var(--accent);--green-dark:var(--accent-dark);--icon-primary:var(--wd-ink);--icon-secondary:#454b55;--icon-muted:#939ba8;--icon-inverse:#fff;--icon-active:var(--wd-green);background:#e9eef5;color:var(--wd-ink);font-family:var(--ui-font);font-synthesis:weight style;-webkit-font-smoothing:antialiased}
-html[data-skin="waterdrop"] .phone-shell{--ink:var(--ink-primary);--bg:var(--bg-canvas);--muted:var(--ink-tertiary);--line:var(--border-hairline);--green:var(--accent);--green-dark:var(--accent-dark);--icon-primary:var(--wd-ink);--icon-secondary:#454b55;--icon-muted:#939ba8;--icon-inverse:#fff;--icon-active:var(--wd-green);font-family:var(--ui-font);background:#e9e8f5}
+html[data-skin="waterdrop"] body{--wd-paper:var(--bg-surface);--wd-ink:var(--ink-primary);--wd-muted:var(--ink-secondary);--wd-line:var(--border-hairline);--wd-green:var(--accent);--wd-card-shadow:var(--shadow-card);--ink:var(--ink-primary);--bg:var(--bg-canvas);--muted:var(--ink-tertiary);--line:var(--border-hairline);--green:var(--accent);--green-dark:var(--accent-dark);--icon-primary:var(--wd-ink);--icon-secondary:#2b3e3d;--icon-muted:#4a605e;--icon-inverse:#fff;--icon-active:var(--wd-green);background:#a8b8b6;color:var(--wd-ink);font-family:var(--ui-font);font-synthesis:weight style;-webkit-font-smoothing:antialiased}
+html[data-skin="waterdrop"] .phone-shell{--ink:var(--ink-primary);--bg:var(--bg-canvas);--muted:var(--ink-tertiary);--line:var(--border-hairline);--green:var(--accent);--green-dark:var(--accent-dark);--icon-primary:var(--wd-ink);--icon-secondary:#2b3e3d;--icon-muted:#4a605e;--icon-inverse:#fff;--icon-active:var(--wd-green);font-family:var(--ui-font);background:#a8b8b6}
 html[data-skin="waterdrop"] #view:not([data-route="chat"]),
 html[data-skin="waterdrop"] .view-stack-layer:not([data-route="chat"]){background:var(--wd-canvas)}
 html[data-skin="waterdrop"] #view:not([data-route="chat"]) > .topbar:not(.moments-topbar),
@@ -18,7 +18,7 @@ html[data-skin="waterdrop"] #view:not([data-route="chat"]) > .topbar .icon-btn::
 html[data-skin="waterdrop"] #view:not([data-route="chat"]) > .topbar .nav-text::before,
 html[data-skin="waterdrop"] .view-stack-layer:not([data-route="chat"]) > .topbar .back-btn::before,
 html[data-skin="waterdrop"] .view-stack-layer:not([data-route="chat"]) > .topbar .icon-btn::before,
-html[data-skin="waterdrop"] .view-stack-layer:not([data-route="chat"]) > .topbar .nav-text::before{content:"";position:absolute;top:4px;right:4px;bottom:4px;left:4px;z-index:-1;border:1px solid rgba(255,255,255,.92);border-radius:inherit;background:linear-gradient(160deg,rgba(255,255,255,.86),rgba(246,248,253,.68));box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 2px 0 rgba(48,54,96,.045)}
+html[data-skin="waterdrop"] .view-stack-layer:not([data-route="chat"]) > .topbar .nav-text::before{content:"";position:absolute;top:4px;right:4px;bottom:4px;left:4px;z-index:-1;border:1px solid rgba(255,255,255,.22);border-top-color:rgba(255,255,255,.86);border-left-color:rgba(255,255,255,.26);border-right-color:rgba(255,255,255,.20);border-bottom-color:rgba(255,255,255,.44);border-radius:inherit;background:linear-gradient(156deg,rgba(255,255,255,.26),rgba(255,255,255,.08));-webkit-backdrop-filter:var(--glass-fixed-filter);backdrop-filter:var(--glass-fixed-filter);box-shadow:var(--wd-card-shadow)}
 html[data-skin="waterdrop"] #view > .topbar .back-btn .icon,
 html[data-skin="waterdrop"] .view-stack-layer > .topbar .back-btn .icon{width:21px;height:21px}
 html[data-skin="waterdrop"] #view[data-route="chats"] > .topbar,
@@ -28,28 +28,42 @@ html[data-skin="waterdrop"] .view-stack-layer[data-route="chats"] > .topbar,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="contacts"] > .topbar,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="discover"] > .topbar{height:auto;min-height:44px}
 html[data-skin="waterdrop"] #view > .topbar [data-action="new-menu"] > .icon,
-html[data-skin="waterdrop"] .view-stack-layer > .topbar [data-action="new-menu"] > .icon{-webkit-mask-image:url('/vendor/fake-world/masks/add-outlined.svg');mask-image:url('/vendor/fake-world/masks/add-outlined.svg');width:21px;height:21px}
-html[data-skin="waterdrop"] #overlay .top-menu{right:16px;width:164px;padding:6px;border:1px solid #ffffffe6;border-radius:20px;color:var(--wd-ink);background:rgba(255,255,255,.94);box-shadow:inset 0 1px 0 #ffffff,0 14px 32px #0f192a20}
+html[data-skin="waterdrop"] .view-stack-layer > .topbar [data-action="new-menu"] > .icon{-webkit-mask-image:url('/icons/ui/add-outlined.svg');mask-image:url('/icons/ui/add-outlined.svg');width:21px;height:21px}
+html[data-skin="waterdrop"] #overlay .top-menu{right:16px;width:164px;padding:6px;border:1px solid rgba(255,255,255,.34);border-top-color:rgba(255,255,255,.92);border-radius:20px;color:var(--wd-ink);background:var(--wd-sheet-fill);box-shadow:inset 0 1px 1px rgba(255,255,255,.92),0 0 0 1px rgba(16,32,32,.10),0 14px 32px rgba(12,26,26,.18)}
 html[data-skin="waterdrop"] #overlay .top-menu::before,
 html[data-skin="waterdrop"] #overlay .top-menu button::after{display:none}
-html[data-skin="waterdrop"] #overlay .top-menu button{height:auto;min-height:44px;padding:9px 12px;border-radius:13px;color:#343943;font-size:13.5px;line-height:1.5;font-weight:500}
+html[data-skin="waterdrop"] #overlay .top-menu button{height:auto;min-height:44px;padding:9px 12px;border-radius:13px;color:var(--wd-ink);font-size:13.5px;line-height:1.5;font-weight:500}
 html[data-skin="waterdrop"] #overlay .top-menu button>:not([hidden])~:not([hidden]){margin-left:9px}
 html[data-skin="waterdrop"] #overlay .top-menu button span{font-weight:500}
 html[data-skin="waterdrop"] #overlay .top-menu button:hover,
-html[data-skin="waterdrop"] #overlay .top-menu button:active{background:#ffffffa6}
+html[data-skin="waterdrop"] #overlay .top-menu button:active{background:rgba(44,91,102,.12)}
 html[data-skin="waterdrop"] #overlay .top-menu .icon{width:20px;height:20px;color:var(--icon-secondary)}
-html[data-skin="waterdrop"] #overlay .top-menu [data-menu-action="coming-pay"] .icon{-webkit-mask-image:url('/vendor/fake-world/masks/qrcode-outlined.svg');mask-image:url('/vendor/fake-world/masks/qrcode-outlined.svg')}
+html[data-skin="waterdrop"] #overlay .top-menu [data-menu-action="coming-pay"] .icon{-webkit-mask-image:url('/icons/ui/qrcode-outlined.svg');mask-image:url('/icons/ui/qrcode-outlined.svg')}
+/* Fade only the wallpaper under Android navigation keys, never the controls. */
+html[data-skin="waterdrop"]{--wd-navigation-canvas:var(--wd-canvas)}
+html[data-skin="waterdrop"][data-pipi-android="true"] .phone-shell {
+  --wd-canvas:linear-gradient(to top, rgba(212,230,226,.52), rgba(212,230,226,.43) calc(var(--safe-bottom,0px) * .6), rgba(212,230,226,0) calc(var(--safe-bottom,0px) * 2)), var(--wd-navigation-canvas);
+}
+/* Keep the wallpaper behind the dock. Both list and alphabet rail end above it. */
+html[data-skin="waterdrop"] .phone-shell{--wd-dock-bottom:calc(12px + var(--safe-bottom,0px));--wd-dock-clearance:calc(70px + var(--wd-dock-bottom))}
+@supports (bottom:max(12px,0px)) {
+  html[data-skin="waterdrop"]:not([data-pipi-android="true"]) .phone-shell{--wd-dock-bottom:max(12px,var(--safe-bottom,0px))}
+}
 html[data-skin="waterdrop"] #view > .bottom-tabs,
-html[data-skin="waterdrop"] .view-stack-layer > .bottom-tabs{position:absolute;z-index:10;left:16px;right:16px;bottom:calc(13px + var(--safe-bottom,0px));height:auto;min-height:60px;padding:5px;margin:0;border:1px solid rgba(255,255,255,.94);border-radius:999px;background:rgba(255,255,255,.86);box-shadow:inset 0 1px 0 #ffffff,0 3px 10px rgba(24,34,58,.08)}
-html[data-skin="waterdrop"] .waterdrop-dock-slider{position:absolute;pointer-events:none;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/4);border-radius:999px;background:linear-gradient(180deg,#fffffff5,#ecf0f6e0);box-shadow:inset 0 1px 0 #fff,0 1px 0 rgba(48,54,96,.05);transition:transform .28s cubic-bezier(.32,1.18,.36,1)}
+html[data-skin="waterdrop"] .view-stack-layer > .bottom-tabs{position:absolute;z-index:10;left:16px;right:16px;bottom:var(--wd-dock-bottom);height:auto;min-height:60px;padding:5px;margin:0;border:1px solid rgba(255,255,255,.22);border-top-color:rgba(255,255,255,.88);border-left-color:rgba(255,255,255,.28);border-right-color:rgba(255,255,255,.22);border-bottom-color:rgba(255,255,255,.46);border-radius:999px;background:linear-gradient(165deg,rgba(255,255,255,.26),rgba(244,252,250,.10));-webkit-backdrop-filter:var(--glass-fixed-filter);backdrop-filter:var(--glass-fixed-filter);box-shadow:var(--shadow-float)}
+html[data-skin="waterdrop"] .waterdrop-dock-slider{position:absolute;pointer-events:none;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/4);border:1px solid rgba(255,255,255,.52);border-top-color:rgba(255,255,255,.94);border-bottom-color:rgba(255,255,255,.42);border-radius:999px;background:linear-gradient(160deg,rgba(255,255,255,.78),rgba(234,248,246,.58));box-shadow:inset 0 1px 0.8px #fff,0 4px 12px rgba(16,34,38,.12);transition:transform .28s cubic-bezier(.32,1.18,.36,1)}
 html[data-skin="waterdrop"] #view > .bottom-tabs .tab,
 html[data-skin="waterdrop"] .view-stack-layer > .bottom-tabs .tab{min-height:48px;z-index:1;color:var(--icon-primary);background:none}
 html[data-skin="waterdrop"] #view > .bottom-tabs .tab>:not([hidden])~:not([hidden]),
 html[data-skin="waterdrop"] .view-stack-layer > .bottom-tabs .tab>:not([hidden])~:not([hidden]){margin-top:2px}
 html[data-skin="waterdrop"] #view > .bottom-tabs .tab.active,
-html[data-skin="waterdrop"] .view-stack-layer > .bottom-tabs .tab.active{color:var(--icon-active)}
+html[data-skin="waterdrop"] .view-stack-layer > .bottom-tabs .tab.active{color:#102a2e}
 html[data-skin="waterdrop"] #view > .bottom-tabs .tab .icon,
 html[data-skin="waterdrop"] .view-stack-layer > .bottom-tabs .tab .icon{width:24px;height:24px}
+html[data-skin="waterdrop"] #view > .bottom-tabs .tab:not(.active) .chat-mark,
+html[data-skin="waterdrop"] .view-stack-layer > .bottom-tabs .tab:not(.active) .chat-mark{fill:none;stroke:currentColor;stroke-width:1.55;stroke-linejoin:round}
+html[data-skin="waterdrop"] #view > .bottom-tabs .tab.active .chat-mark,
+html[data-skin="waterdrop"] .view-stack-layer > .bottom-tabs .tab.active .chat-mark{fill:currentColor;stroke:none}
 html[data-skin="waterdrop"] #view > .bottom-tabs .tab-label,
 html[data-skin="waterdrop"] .view-stack-layer > .bottom-tabs .tab-label{font-size:10.5px;line-height:1.35;font-weight:500}
 @media(max-width:350px){
@@ -73,7 +87,7 @@ html[data-skin="waterdrop"] #view[data-route="me"]::after,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="chats"]::after,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="contacts"]::after,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="discover"]::after,
-html[data-skin="waterdrop"] .view-stack-layer[data-route="me"]::after{content:"";position:absolute;left:0;right:0;bottom:0;z-index:8;height:calc(36px + var(--safe-bottom,0px));pointer-events:none;background:linear-gradient(to top,rgba(238,240,246,.92) 22%,rgba(238,240,246,.55) 58%,rgba(238,240,246,0) 100%)}
+html[data-skin="waterdrop"] .view-stack-layer[data-route="me"]::after{content:"";position:absolute;left:0;right:0;bottom:0;z-index:8;height:calc(86px + var(--safe-bottom,0px));pointer-events:none;background:linear-gradient(to top,rgba(78,98,100,.26) 8%,rgba(78,98,100,.08) 52%,rgba(78,98,100,0) 100%)}
 html[data-skin="waterdrop"] #view[data-route="chats"] > .content,
 html[data-skin="waterdrop"] #view[data-route="contacts"] > .content,
 html[data-skin="waterdrop"] #view[data-route="discover"] > .content,
@@ -81,15 +95,15 @@ html[data-skin="waterdrop"] #view[data-route="me"] > .content,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="chats"] > .content,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="contacts"] > .content,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="discover"] > .content,
-html[data-skin="waterdrop"] .view-stack-layer[data-route="me"] > .content{padding-bottom:calc(94px + var(--safe-bottom,0px));background:transparent}
+html[data-skin="waterdrop"] .view-stack-layer[data-route="me"] > .content{margin-bottom:var(--wd-dock-clearance);padding-bottom:14px;background:transparent}
 html[data-skin="waterdrop"] #view > .search-bar,
 html[data-skin="waterdrop"] .view-stack-layer > .search-bar{padding:4px 12px 10px;background:transparent}
 html[data-skin="waterdrop"] #view .add-friend-content > .search-bar .search-input-wrap,
 html[data-skin="waterdrop"] #view > .search-bar .search-input-wrap,
-html[data-skin="waterdrop"] .view-stack-layer > .search-bar .search-input-wrap{min-height:44px;height:auto;padding-top:6px;padding-bottom:6px;border:0;border-radius:999px;isolation:isolate;background:transparent;box-shadow:none}
+html[data-skin="waterdrop"] .phone-shell > .view-stack-layer > .search-bar .search-input-wrap{min-height:44px;height:auto;padding-top:6px;padding-bottom:6px;border:0;border-radius:999px;isolation:isolate;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
 html[data-skin="waterdrop"] #view .add-friend-content > .search-bar .search-input-wrap::before,
 html[data-skin="waterdrop"] #view > .search-bar .search-input-wrap::before,
-html[data-skin="waterdrop"] .view-stack-layer > .search-bar .search-input-wrap::before{content:"";position:absolute;z-index:-1;top:3px;right:0;bottom:3px;left:0;pointer-events:none;border:1px solid rgba(255,255,255,.96);border-radius:inherit;background:rgba(255,255,255,.86);box-shadow:0 2px 8px rgba(15,25,40,.04)}
+html[data-skin="waterdrop"] .view-stack-layer > .search-bar .search-input-wrap::before{content:"";position:absolute;z-index:-1;top:3px;right:0;bottom:3px;left:0;pointer-events:none;border:1px solid rgba(255,255,255,.24);border-top-color:rgba(255,255,255,.88);border-bottom-color:rgba(255,255,255,.46);border-radius:inherit;background:linear-gradient(156deg,rgba(255,255,255,.34),rgba(255,255,255,.16));-webkit-backdrop-filter:var(--wd-card-blur);backdrop-filter:var(--wd-card-blur);box-shadow:var(--wd-card-shadow)}
 html[data-skin="waterdrop"] #view .add-friend-content > .search-bar .search-input-wrap input,
 html[data-skin="waterdrop"] #view > .search-bar .search-input-wrap input,
 html[data-skin="waterdrop"] .view-stack-layer > .search-bar .search-input-wrap input{height:auto;min-height:32px;font-size:14px;line-height:1.45}
@@ -98,26 +112,26 @@ html[data-skin="waterdrop"] #view > .search-bar .search-input-wrap input::placeh
 html[data-skin="waterdrop"] .view-stack-layer > .search-bar .search-input-wrap input::placeholder,
 html[data-skin="waterdrop"] #view .add-friend-content > .search-bar .search-input-wrap > span:last-child,
 html[data-skin="waterdrop"] #view > .search-bar .search-input-wrap > span:last-child,
-html[data-skin="waterdrop"] .view-stack-layer > .search-bar .search-input-wrap > span:last-child{font-size:13.5px;color:#8e96a3}
+html[data-skin="waterdrop"] .view-stack-layer > .search-bar .search-input-wrap > span:last-child{font-size:13.5px;color:var(--wd-muted)}
 html[data-skin="waterdrop"] #view .add-friend-content > .search-bar .search-input-wrap .icon,
 html[data-skin="waterdrop"] #view > .search-bar .search-input-wrap .icon,
 html[data-skin="waterdrop"] .view-stack-layer > .search-bar .search-input-wrap .icon{width:17px;height:17px;color:var(--icon-muted)}
-html[data-skin="waterdrop"] .classic-chat-filters{justify-content:center;margin:0 12px 10px;padding:0 4px;min-height:44px;border:1px solid rgba(255,255,255,.96);border-radius:999px;background:rgba(255,255,255,.88);-webkit-backdrop-filter:var(--glass-scroll-filter);backdrop-filter:var(--glass-scroll-filter);box-shadow:0 2px 10px rgba(15,25,42,.04),inset 0 1px 1px #fff}
+html[data-skin="waterdrop"] .classic-chat-filters{justify-content:center;margin:0 12px 10px;padding:0 4px;min-height:44px;border:1px solid rgba(255,255,255,.24);border-top-color:rgba(255,255,255,.88);border-bottom-color:rgba(255,255,255,.46);border-radius:999px;background:linear-gradient(156deg,rgba(255,255,255,.32),rgba(255,255,255,.15));-webkit-backdrop-filter:var(--wd-card-blur);backdrop-filter:var(--wd-card-blur);box-shadow:var(--wd-card-shadow)}
 html[data-skin="waterdrop"] .classic-chat-filters>:not([hidden])~:not([hidden]){margin-left:0}
-html[data-skin="waterdrop"] .classic-chat-filters button{position:relative;min-height:44px;min-width:44px;padding:8px 2px;border:0;font-size:14px;line-height:1.43;color:#545b66;font-weight:500}
+html[data-skin="waterdrop"] .classic-chat-filters button{position:relative;min-height:44px;min-width:44px;padding:8px 2px;border:0;font-size:14px;line-height:1.43;color:var(--wd-muted);font-weight:500}
 html[data-skin="waterdrop"] .classic-chat-filters button[aria-pressed="true"]{color:var(--green-dark);font-weight:600}
 html[data-skin="waterdrop"] .classic-chat-filters button[aria-pressed="true"]::after{content:"";position:absolute;left:50%;bottom:4px;width:24px;height:2.5px;transform:translateX(-50%);border-radius:999px;background:var(--wd-green)}
 html[data-skin="waterdrop"] #view .conversation-list,
 html[data-skin="waterdrop"] .view-stack-layer .conversation-list{background:transparent;min-height:0}
-html[data-skin="waterdrop"] .waterdrop-conversation-group{margin:0 12px 11px;padding:4px 0;border-radius:22px;overflow:hidden;background:#fff;box-shadow:0 2px 12px #0f192808}
+html[data-skin="waterdrop"] .waterdrop-conversation-group{margin:0 12px 11px;padding:4px 0;border-radius:22px;overflow:hidden;background:var(--ui-group);box-shadow:var(--wd-card-shadow)}
 html[data-skin="waterdrop"] .waterdrop-conversation-group[hidden]{display:none}
 html[data-skin="waterdrop"] .waterdrop-conversation-group .conversation-wrap{background:transparent}
 html[data-skin="waterdrop"] .waterdrop-conversation-group .conversation-actions{opacity:0;pointer-events:none;transition:opacity .16s ease}
 html[data-skin="waterdrop"] .waterdrop-conversation-group .conversation-wrap.conversation-swiped .conversation-actions,
 html[data-skin="waterdrop"] .waterdrop-conversation-group .conversation-wrap.conversation-dragging .conversation-actions{opacity:1;pointer-events:auto}
 html[data-skin="waterdrop"] #view .conversation,
-html[data-skin="waterdrop"] .view-stack-layer .conversation{height:auto;min-height:68px;padding:10px 16px;background:#fff}
-html[data-skin="waterdrop"] #view .conversation>:not([hidden])~:not([hidden]){margin-left:12px}
+html[data-skin="waterdrop"] .view-stack-layer .conversation{height:auto;min-height:68px;padding:10px 16px;background:transparent}
+html[data-skin="waterdrop"] #view .conversation>:not([hidden])~:not([hidden]), html[data-skin="waterdrop"] .phone-shell > .view-stack-layer .conversation>:not([hidden])~:not([hidden]){margin-left:12px}
 html[data-skin="waterdrop"] .view-stack-layer .conversation>:not([hidden])~:not([hidden]){margin-left:12px}
 html[data-skin="waterdrop"] #view .conversation::after,
 html[data-skin="waterdrop"] .view-stack-layer .conversation::after{left:74px;right:16px;background:var(--border-hairline)}
@@ -132,9 +146,9 @@ html[data-skin="waterdrop"] #view .conversation-time,
 html[data-skin="waterdrop"] .view-stack-layer .conversation-time{font-size:11.5px;line-height:1.35;color:var(--ink-tertiary)}
 html[data-skin="waterdrop"] .classic-filter-empty{font-size:13px;color:var(--wd-muted)}
 html[data-skin="waterdrop"] #view:not([data-route="chat"]) .section,
-html[data-skin="waterdrop"] .view-stack-layer:not([data-route="chat"]) .section{margin:0 12px 11px;border:0;border-radius:22px;overflow:hidden;background:#fff;box-shadow:0 2px 12px #0f192808}
+html[data-skin="waterdrop"] .view-stack-layer:not([data-route="chat"]) .section{margin:0 12px 11px;border:1px solid rgba(255,255,255,.22);border-top-color:rgba(255,255,255,.86);border-bottom-color:rgba(255,255,255,.44);border-radius:22px;overflow:hidden;background:var(--ui-group);box-shadow:var(--wd-card-shadow)}
 html[data-skin="waterdrop"] #view:not([data-route="chat"]) .cell,
-html[data-skin="waterdrop"] .view-stack-layer:not([data-route="chat"]) .cell{min-height:52px;padding-left:16px;padding-right:16px;font-size:16px;line-height:1.45;background:#fff}
+html[data-skin="waterdrop"] .view-stack-layer:not([data-route="chat"]) .cell{min-height:52px;padding-left:16px;padding-right:16px;font-size:16px;line-height:1.45;background:transparent}
 html[data-skin="waterdrop"] #view:not([data-route="chat"]) .cell-title,
 html[data-skin="waterdrop"] .view-stack-layer:not([data-route="chat"]) .cell-title{font-size:15px;line-height:1.47;font-weight:500;color:var(--wd-ink)}
 html[data-skin="waterdrop"] #view:not([data-route="chat"]) .cell-desc,
@@ -164,10 +178,10 @@ html[data-skin="waterdrop"] .view-stack-layer .section-title{padding:6px 20px 8p
 html[data-skin="waterdrop"] #view:not([data-route="chat"]) .centered-cell,
 html[data-skin="waterdrop"] .view-stack-layer:not([data-route="chat"]) .centered-cell{font-size:15px;font-weight:500}
 html[data-skin="waterdrop"] #view .waterdrop-contact-group,
-html[data-skin="waterdrop"] .view-stack-layer .waterdrop-contact-group{margin:0 12px 11px;background:#fff;border-radius:22px;overflow:hidden;box-shadow:0 2px 12px #0f192808}
+html[data-skin="waterdrop"] .view-stack-layer .waterdrop-contact-group{margin:0 12px 11px;background:var(--ui-group);border:1px solid rgba(255,255,255,.22);border-top-color:rgba(255,255,255,.86);border-bottom-color:rgba(255,255,255,.44);border-radius:22px;overflow:hidden;box-shadow:var(--wd-card-shadow)}
 html[data-skin="waterdrop"] #view .contacts .cell,
 html[data-skin="waterdrop"] .view-stack-layer .contacts .cell{min-height:64px;padding:12px 16px}
-html[data-skin="waterdrop"] #view .contacts .cell>:not([hidden])~:not([hidden]){margin-left:12px}
+html[data-skin="waterdrop"] #view .contacts .cell>:not([hidden])~:not([hidden]), html[data-skin="waterdrop"] .phone-shell > .view-stack-layer .contacts .cell>:not([hidden])~:not([hidden]){margin-left:12px}
 html[data-skin="waterdrop"] .view-stack-layer .contacts .cell>:not([hidden])~:not([hidden]){margin-left:12px}
 html[data-skin="waterdrop"] #view .contacts .cell::after,
 html[data-skin="waterdrop"] .view-stack-layer .contacts .cell::after{left:68px;right:16px}
@@ -180,9 +194,9 @@ html[data-skin="waterdrop"] .view-stack-layer .contacts-index{padding:3px 20px 7
 html[data-skin="waterdrop"] #view .contacts-count,
 html[data-skin="waterdrop"] .view-stack-layer .contacts-count{padding:10px 16px 18px;border:0;background:transparent;font-size:12px;line-height:1.5;color:#a0a5af}
 html[data-skin="waterdrop"] #view > .contact-index-rail,
-html[data-skin="waterdrop"] .view-stack-layer > .contact-index-rail{right:0;width:44px;padding:0 0 calc(88px + var(--safe-bottom,0px))}
+html[data-skin="waterdrop"] .view-stack-layer > .contact-index-rail{right:0;width:44px;margin-bottom:var(--wd-dock-clearance);padding:0;max-height:calc(100% - var(--wd-dock-clearance));height:auto;align-self:center}
 html[data-skin="waterdrop"] #view .contact-index-rail button,
-html[data-skin="waterdrop"] .view-stack-layer .contact-index-rail button{color:#7b8694;height:auto;min-height:24px;font-size:10px}
+html[data-skin="waterdrop"] .view-stack-layer .contact-index-rail button{color:#626b79;width:44px;height:auto;min-height:44px;font-size:11px}
 html[data-skin="waterdrop"] #view .discover,
 html[data-skin="waterdrop"] .view-stack-layer .discover{padding-top:4px}
 html[data-skin="waterdrop"] #view .discover .cell,
@@ -192,18 +206,20 @@ html[data-skin="waterdrop"] .view-stack-layer .discover .section:first-child .ce
 html[data-skin="waterdrop"] #view .me-topspace,
 html[data-skin="waterdrop"] .view-stack-layer .me-topspace{height:16px;background:transparent}
 /* 「我」页：顶部空白收小；头像不再顶出卡片上沿，卡片内上下留白对称 */
-html[data-skin="waterdrop"] body #view .me-content > .me-topspace{min-height:0;height:6px}
-html[data-skin="waterdrop"] body #view .me-content > .me-profile-block{margin-top:10px;padding:24px 0 6px}
+html[data-skin="waterdrop"] body #view .me-content > .me-topspace,
+html[data-skin="waterdrop"] body .phone-shell > .view-stack-layer .me-content > .me-topspace{min-height:0;height:6px}
+html[data-skin="waterdrop"] body #view .me-content > .me-profile-block, html[data-skin="waterdrop"] body .phone-shell > .view-stack-layer .me-content > .me-profile-block{margin-top:10px;padding:24px 0 6px}
 /* 「我」页头像卡：头像和分割线之间留出呼吸空间，状态按钮上下也松一点，不再挤 */
-html[data-skin="waterdrop"] body #view .me-content > .me-profile-block .me-status-row{margin:20px 20px 0;padding:12px 0 10px}
-html[data-skin="waterdrop"] body #view .me-content .me-profile-block .profile-card{align-items:center}
+html[data-skin="waterdrop"] body #view .me-content > .me-profile-block .me-status-row,
+html[data-skin="waterdrop"] body .phone-shell > .view-stack-layer .me-content > .me-profile-block .me-status-row{margin:20px 20px 0;padding:12px 0 10px}
+html[data-skin="waterdrop"] body #view .me-content .me-profile-block .profile-card, html[data-skin="waterdrop"] body .phone-shell > .view-stack-layer .me-content .me-profile-block .profile-card{align-items:center}
 html[data-skin="waterdrop"] body #view .me-content .me-profile-block .profile-qr,
-html[data-skin="waterdrop"] body #view .me-content .me-profile-block .profile-card > .chevron{margin-top:0}
+html[data-skin="waterdrop"] body #view .me-content .me-profile-block .profile-card > .chevron, html[data-skin="waterdrop"] body .phone-shell > .view-stack-layer .me-content .me-profile-block .profile-qr, html[data-skin="waterdrop"] body .phone-shell > .view-stack-layer .me-content .me-profile-block .profile-card > .chevron{margin-top:0}
 html[data-skin="waterdrop"] #view .me-profile-block,
 html[data-skin="waterdrop"] .view-stack-layer .me-profile-block{margin-bottom:11px;background:transparent}
 html[data-skin="waterdrop"] #view .me-content .profile-card,
 html[data-skin="waterdrop"] .view-stack-layer .me-content .profile-card{padding:0 20px;min-height:64px;align-items:flex-start;background:transparent}
-html[data-skin="waterdrop"] #view .me-content .profile-card{grid-gap:16px}
+html[data-skin="waterdrop"] #view .me-content .profile-card, html[data-skin="waterdrop"] .phone-shell > .view-stack-layer .me-content .profile-card{grid-gap:16px}
 html[data-skin="waterdrop"] .view-stack-layer .me-content .profile-card{grid-gap:16px}
 html[data-skin="waterdrop"] #view .me-content .profile-card .avatar,
 html[data-skin="waterdrop"] .view-stack-layer .me-content .profile-card .avatar{width:64px;height:64px;border-radius:50%;border:2px solid #fff;box-shadow:0 3px 7px #00000018}
@@ -217,23 +233,23 @@ html[data-skin="waterdrop"] #view .me-content .profile-card > .chevron,
 html[data-skin="waterdrop"] .view-stack-layer .me-content .profile-card > .chevron{margin-top:29px}
 html[data-skin="waterdrop"] #view .me-status-row,
 html[data-skin="waterdrop"] .view-stack-layer .me-status-row{padding:0 20px 15px 100px;margin-top:-12px}
-html[data-skin="waterdrop"] #view .me-status-row>:not([hidden])~:not([hidden]){margin-left:4px}
+html[data-skin="waterdrop"] #view .me-status-row>:not([hidden])~:not([hidden]), html[data-skin="waterdrop"] .phone-shell > .view-stack-layer .me-status-row>:not([hidden])~:not([hidden]){margin-left:4px}
 html[data-skin="waterdrop"] .view-stack-layer .me-status-row>:not([hidden])~:not([hidden]){margin-left:4px}
 html[data-skin="waterdrop"] #view .me-status-button,
 html[data-skin="waterdrop"] .view-stack-layer .me-status-button{font-size:12px;padding:10px 12px;color:#3d424d;border:0;background:transparent}
 html[data-skin="waterdrop"] #view .me-status-button::before,
-html[data-skin="waterdrop"] .view-stack-layer .me-status-button::before{top:8px;right:0;bottom:8px;left:0;border-color:#fff;background:#ffffffcc;box-shadow:0 1px 3px #0000000d}
+html[data-skin="waterdrop"] .view-stack-layer .me-status-button::before{top:8px;right:0;bottom:8px;left:0;border-color:rgba(255,255,255,.46);border-top-color:rgba(255,255,255,.86);background:rgba(255,255,255,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.88),0 2px 8px rgba(16,32,32,.08)}
 html[data-skin="waterdrop"] #view .me-status-button > span,
 html[data-skin="waterdrop"] .view-stack-layer .me-status-button > span{font-size:12px;line-height:1.5}
 html[data-skin="waterdrop"] #view .me-status-friends,
 html[data-skin="waterdrop"] .view-stack-layer .me-status-friends{width:44px;height:44px}
 html[data-skin="waterdrop"] #view .me-status-friends::before,
-html[data-skin="waterdrop"] .view-stack-layer .me-status-friends::before{top:9px;right:9px;bottom:9px;left:9px;border-color:#fff;background:#ffffffcc;box-shadow:0 1px 3px #0000000d}
+html[data-skin="waterdrop"] .view-stack-layer .me-status-friends::before{top:9px;right:9px;bottom:9px;left:9px;border-color:rgba(255,255,255,.46);border-top-color:rgba(255,255,255,.86);background:rgba(255,255,255,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.88),0 2px 8px rgba(16,32,32,.08)}
 html[data-skin="waterdrop"] #view .me-status-friends::after,
 html[data-skin="waterdrop"] .view-stack-layer .me-status-friends::after{color:#68707c}
 html[data-skin="waterdrop"] #view[data-route="role"] .role-hero,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="role"] .role-hero{min-height:116px;padding:18px 20px 20px;margin:0 0 11px;background:transparent}
-html[data-skin="waterdrop"] #view[data-route="role"] .role-hero>:not([hidden])~:not([hidden]){margin-left:16px}
+html[data-skin="waterdrop"] #view[data-route="role"] .role-hero>:not([hidden])~:not([hidden]), html[data-skin="waterdrop"] .phone-shell > .view-stack-layer[data-route="role"] .role-hero>:not([hidden])~:not([hidden]){margin-left:16px}
 html[data-skin="waterdrop"] .view-stack-layer[data-route="role"] .role-hero>:not([hidden])~:not([hidden]){margin-left:16px}
 html[data-skin="waterdrop"] #view[data-route="role"] .role-hero > .avatar,
 html[data-skin="waterdrop"] .view-stack-layer[data-route="role"] .role-hero > .avatar{width:64px;height:64px;border-radius:50%;border:2px solid #fff;box-shadow:0 3px 8px #00000014}
@@ -242,7 +258,7 @@ html[data-skin="waterdrop"] .view-stack-layer .role-hero h3{font-size:19px;line-
 html[data-skin="waterdrop"] #view .role-hero p,
 html[data-skin="waterdrop"] .view-stack-layer .role-hero p{font-size:12px;line-height:1.67;color:var(--wd-muted)}
 html[data-skin="waterdrop"] #view .chat-members,
-html[data-skin="waterdrop"] .view-stack-layer .chat-members{margin:0 12px 11px;padding:18px 16px;border-radius:22px;background:#fff}
+html[data-skin="waterdrop"] .view-stack-layer .chat-members{margin:0 12px 11px;padding:18px 16px;border-radius:22px;background:var(--ui-group)}
 html[data-skin="waterdrop"] #view .chat-members .avatar,
 html[data-skin="waterdrop"] #view .chat-members .member-add,
 html[data-skin="waterdrop"] .view-stack-layer .chat-members .avatar,
@@ -272,49 +288,80 @@ html[data-skin="waterdrop"] #view .contact-more-info .info-line p,
 html[data-skin="waterdrop"] .view-stack-layer .contact-more-info .info-line span,
 html[data-skin="waterdrop"] .view-stack-layer .contact-more-info .info-line p{font-size:14px;line-height:1.57}
 html[data-skin="waterdrop"] #view .moments-content,
-html[data-skin="waterdrop"] .view-stack-layer .moments-content{background:linear-gradient(180deg,#d9eaff,#f3eff8 70%,#f7f4f8)}
+html[data-skin="waterdrop"] .view-stack-layer .moments-content{background:var(--wd-canvas)}
 html[data-skin="waterdrop"] #view .moments-page,
-html[data-skin="waterdrop"] .view-stack-layer .moments-page{background:transparent}
+html[data-skin="waterdrop"] .view-stack-layer .moments-page{display:flex;flex-direction:column;min-height:100%;padding-bottom:0;background:transparent}
 html[data-skin="waterdrop"] #view .moments-cover,
-html[data-skin="waterdrop"] .view-stack-layer .moments-cover{height:236px;margin-bottom:16px;background:linear-gradient(135deg,#bce6ff,#d7e8ff 48%,#f7ddec)}
+html[data-skin="waterdrop"] .view-stack-layer .moments-cover{flex:none;height:0;padding-top:83.333333%;margin-bottom:0;background:linear-gradient(155deg,rgba(226,238,236,.58),rgba(196,214,212,.42) 54%,rgba(232,242,240,.22))}
+html[data-skin="waterdrop"] #view .own-album-page .moments-cover,
+html[data-skin="waterdrop"] .view-stack-layer .own-album-page .moments-cover{margin-bottom:0}
 html[data-skin="waterdrop"] #view .moments-profile,
-html[data-skin="waterdrop"] .view-stack-layer .moments-profile{right:16px;bottom:12px;align-items:center}
-html[data-skin="waterdrop"] #view .moments-profile>:not([hidden])~:not([hidden]){margin-left:12px}
+html[data-skin="waterdrop"] .view-stack-layer .moments-profile{right:16px;bottom:-10px;z-index:5;align-items:flex-start}
+html[data-skin="waterdrop"] #view .moments-profile>:not([hidden])~:not([hidden]), html[data-skin="waterdrop"] .phone-shell > .view-stack-layer .moments-profile>:not([hidden])~:not([hidden]){margin-left:12px}
 html[data-skin="waterdrop"] .view-stack-layer .moments-profile>:not([hidden])~:not([hidden]){margin-left:12px}
 html[data-skin="waterdrop"] #view .moments-profile > strong,
-html[data-skin="waterdrop"] .view-stack-layer .moments-profile > strong{margin-top:0;font-size:16px;line-height:1.44}
+html[data-skin="waterdrop"] .view-stack-layer .moments-profile > strong{margin-top:4px;font-size:17px;line-height:1.44}
 html[data-skin="waterdrop"] #view .moments-profile > .avatar,
-html[data-skin="waterdrop"] .view-stack-layer .moments-profile > .avatar{width:56px!important;height:56px!important;border-radius:50%!important;border:2px solid #fff!important;box-shadow:0 5px 12px #00000026!important}
+html[data-skin="waterdrop"] .view-stack-layer .moments-profile > .avatar{width:64px!important;height:64px!important;border-radius:50%!important;border:2.5px solid #fff!important;box-shadow:0 6px 16px rgba(12,26,26,.22)!important}
+html[data-skin="waterdrop"] #view > .moments-topbar:not(.is-scrolled) .back-btn,
+html[data-skin="waterdrop"] #view > .moments-topbar:not(.is-scrolled) .icon-btn,
+html[data-skin="waterdrop"] .view-stack-layer > .moments-topbar:not(.is-scrolled) .back-btn,
+html[data-skin="waterdrop"] .view-stack-layer > .moments-topbar:not(.is-scrolled) .icon-btn{color:#101b1b}
+html[data-skin="waterdrop"] #view > .moments-topbar:not(.is-scrolled) .back-btn::before,
+html[data-skin="waterdrop"] #view > .moments-topbar:not(.is-scrolled) .icon-btn::before,
+html[data-skin="waterdrop"] .view-stack-layer > .moments-topbar:not(.is-scrolled) .back-btn::before,
+html[data-skin="waterdrop"] .view-stack-layer > .moments-topbar:not(.is-scrolled) .icon-btn::before{background:rgba(246,252,251,.84);border-color:rgba(255,255,255,.92);box-shadow:inset 0 1px 1px #fff,0 2px 10px rgba(0,0,0,.22)}
+html[data-skin="waterdrop"] #view .moments-sheet,
+html[data-skin="waterdrop"] .view-stack-layer .moments-sheet{position:relative;z-index:2;flex:1 0 auto;margin-top:-24px;padding:48px 0 calc(36px + var(--safe-bottom,0px));border-top:1.5px solid rgba(255,255,255,.90);border-radius:28px 28px 0 0;background:linear-gradient(180deg,rgba(244,251,250,.72) 0%,rgba(232,243,241,.58) 100%);-webkit-backdrop-filter:blur(16px) saturate(1.25);backdrop-filter:blur(16px) saturate(1.25);box-shadow:0 -8px 26px rgba(12,26,26,.12),inset 0 1px 0 rgba(255,255,255,.95)}
+html[data-skin="waterdrop"] #view .moments-page.has-comment-bar .moments-sheet,
+html[data-skin="waterdrop"] .view-stack-layer .moments-page.has-comment-bar .moments-sheet{padding-bottom:var(--moment-comment-space,96px)}
+html[data-skin="waterdrop"] #view .moments-sheet .moment-unread-wrap,
+html[data-skin="waterdrop"] .view-stack-layer .moments-sheet .moment-unread-wrap{margin:0 0 16px}
+html[data-skin="waterdrop"] #view .moments-page .empty,
+html[data-skin="waterdrop"] .view-stack-layer .moments-page .empty,
+html[data-skin="waterdrop"] #view .moments-sheet .feature-empty,
+html[data-skin="waterdrop"] .view-stack-layer .moments-sheet .feature-empty{width:fit-content;margin:48px auto;padding:18px 28px;border:1px solid rgba(255,255,255,.46);border-top-color:rgba(255,255,255,.92);border-radius:22px;background:rgba(255,255,255,.48);color:#1a2e2e;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 6px 18px rgba(16,32,32,.06),inset 0 1px 0 rgba(255,255,255,.88)}
 html[data-skin="waterdrop"] #view .moment-card,
-html[data-skin="waterdrop"] .view-stack-layer .moment-card{margin:0 12px 12px;padding:14px;border:1px solid #fff;border-radius:22px;background:#ffffffcc;-webkit-backdrop-filter:var(--glass-scroll-filter);backdrop-filter:var(--glass-scroll-filter);box-shadow:0 1px 3px #0000000d}
-html[data-skin="waterdrop"] #view .moment-card>:not([hidden])~:not([hidden]){margin-left:10px}
+html[data-skin="waterdrop"] .view-stack-layer .moment-card{margin:0 12px 12px;padding:14px;border:1px solid rgba(255,255,255,.44);border-top-color:rgba(255,255,255,.92);border-bottom-color:rgba(255,255,255,.52);border-radius:22px;background:rgba(255,255,255,.54);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 6px 18px rgba(16,32,32,.06),inset 0 1px 0 rgba(255,255,255,.86)}
+html[data-skin="waterdrop"] #view .moment-card>:not([hidden])~:not([hidden]), html[data-skin="waterdrop"] .phone-shell > .view-stack-layer .moment-card>:not([hidden])~:not([hidden]){margin-left:10px}
 html[data-skin="waterdrop"] .view-stack-layer .moment-card>:not([hidden])~:not([hidden]){margin-left:10px}
 html[data-skin="waterdrop"] #view .moment-card > .avatar,
 html[data-skin="waterdrop"] .view-stack-layer .moment-card > .avatar{width:40px!important;height:40px!important;border-radius:50%!important}
 html[data-skin="waterdrop"] #view .moment-author,
-html[data-skin="waterdrop"] .view-stack-layer .moment-author{font-size:15px;line-height:1.47;font-weight:600;color:#3b5998}
+html[data-skin="waterdrop"] .view-stack-layer .moment-author{font-size:15px;line-height:1.47;font-weight:600;color:var(--ui-link)}
 html[data-skin="waterdrop"] #view .moment-content,
-html[data-skin="waterdrop"] .view-stack-layer .moment-content{font-size:14px;line-height:1.625;color:#1f2226}
+html[data-skin="waterdrop"] .view-stack-layer .moment-content{font-size:14px;line-height:1.625;color:var(--wd-ink)}
 html[data-skin="waterdrop"] #view .moment-photo,
 html[data-skin="waterdrop"] .view-stack-layer .moment-photo{border-radius:16px}
-html[data-skin="waterdrop"] #view .moment-photo-grid{grid-gap:6px}
+html[data-skin="waterdrop"] #view .moment-photo-grid, html[data-skin="waterdrop"] .phone-shell > .view-stack-layer .moment-photo-grid{grid-gap:6px}
 html[data-skin="waterdrop"] .view-stack-layer .moment-photo-grid{grid-gap:6px}
 html[data-skin="waterdrop"] #view .moment-meta,
 html[data-skin="waterdrop"] .view-stack-layer .moment-meta{font-size:11.5px;color:var(--wd-muted)}
 html[data-skin="waterdrop"] #view .moment-reactions,
-html[data-skin="waterdrop"] .view-stack-layer .moment-reactions{border-radius:12px;background:#eef3fa}
+html[data-skin="waterdrop"] .view-stack-layer .moment-reactions{border-radius:12px;background:rgba(255,255,255,.32)}
 html[data-skin="waterdrop"] #view .moment-reactions::before,
-html[data-skin="waterdrop"] .view-stack-layer .moment-reactions::before{background:#eef3fa}
-html[data-skin="waterdrop"] #view .moment-actions > summary::before,
-html[data-skin="waterdrop"] .view-stack-layer .moment-actions > summary::before{border-radius:999px;background:#eef3fa}
+html[data-skin="waterdrop"] .view-stack-layer .moment-reactions::before{background:rgba(255,255,255,.32)}
+/* The same 44px trigger lives in both the feed and the detail overlay. */
+html[data-skin="waterdrop"] .moment-actions > summary{color:var(--ink-link)}
+html[data-skin="waterdrop"] .moment-actions > summary::before{
+  box-sizing:border-box;width:36px;height:28px;pointer-events:none;
+  border:1px solid rgba(255,255,255,.48);border-top-color:rgba(255,255,255,.94);border-radius:999px;
+  background:var(--wd-control-glass);box-shadow:var(--wd-control-shadow)
+}
+html[data-skin="waterdrop"] .moment-actions > summary .fw-feature-icon{width:22px;height:22px}
+html[data-skin="waterdrop"] .moment-actions[open] > summary,
+html[data-skin="waterdrop"] .moment-actions > summary:active{color:var(--wd-btn-glass-ink)}
+html[data-skin="waterdrop"] .moment-actions[open] > summary::before,
+html[data-skin="waterdrop"] .moment-actions > summary:active::before{background:var(--wd-action-glass);box-shadow:var(--wd-pressed-shadow)}
+html[data-skin="waterdrop"] .moment-actions > summary:focus-visible{outline:2px solid var(--ink-link);outline-offset:-2px;border-radius:18px}
 html[data-skin="waterdrop"] #view > .moments-topbar.is-scrolled,
-html[data-skin="waterdrop"] .view-stack-layer > .moments-topbar.is-scrolled{background:rgba(244,246,252,.92);border:0}
+html[data-skin="waterdrop"] .view-stack-layer > .moments-topbar.is-scrolled{background:rgba(232,242,240,.84);border:0}
 html[data-skin="waterdrop"] #view .moment-own-timeline,
 html[data-skin="waterdrop"] .view-stack-layer .moment-own-timeline{padding-left:16px;padding-right:16px}
 html[data-skin="waterdrop"] #view .moment-timeline-items,
 html[data-skin="waterdrop"] .view-stack-layer .moment-timeline-items{border-radius:18px}
 html[data-skin="waterdrop"] #view .favorite-card,
-html[data-skin="waterdrop"] .view-stack-layer .favorite-card{border:1px solid #fff;border-radius:18px;background:#ffffffde;box-shadow:0 2px 12px #0f192808}
+html[data-skin="waterdrop"] .view-stack-layer .favorite-card{border:1px solid rgba(255,255,255,.22);border-top-color:rgba(255,255,255,.86);border-bottom-color:rgba(255,255,255,.44);border-radius:22px;background:var(--wd-card-fill);box-shadow:var(--wd-card-shadow)}
 html[data-skin="waterdrop"] #view .favorite-content,
 html[data-skin="waterdrop"] .view-stack-layer .favorite-content{font-size:15px;line-height:1.5}
 html[data-skin="waterdrop"] #view .empty h3,
@@ -341,7 +388,7 @@ html[data-skin="waterdrop"] #overlay .cell:active:not(:disabled),
 html[data-skin="waterdrop"] #overlay .conversation:active:not(:disabled),
 html[data-skin="waterdrop"] #overlay .contact:active:not(:disabled),
 html[data-skin="waterdrop"] #overlay .contact-row:active:not(:disabled),
-html[data-skin="waterdrop"] #overlay .sheet-action:active:not(:disabled){background-color:#f2f5f9}
+html[data-skin="waterdrop"] #overlay .sheet-action:active:not(:disabled){background-color:rgba(255,255,255,.26)}
 html[data-skin="waterdrop"] #view > .bottom-tabs .tab:active:not(:disabled),
 html[data-skin="waterdrop"] .view-stack-layer > .bottom-tabs .tab:active:not(:disabled){background-color:transparent;opacity:.72}
 html[data-skin="waterdrop"] #view:not([data-route="chat"]) > .topbar .back-btn,
@@ -356,10 +403,6 @@ html[data-skin="waterdrop"] #view:not([data-route="chat"]) > .topbar .nav-text:a
 html[data-skin="waterdrop"] .view-stack-layer:not([data-route="chat"]) > .topbar .back-btn:active:not(:disabled),
 html[data-skin="waterdrop"] .view-stack-layer:not([data-route="chat"]) > .topbar .icon-btn:active:not(:disabled),
 html[data-skin="waterdrop"] .view-stack-layer:not([data-route="chat"]) > .topbar .nav-text:active:not(:disabled){opacity:1;background-color:transparent;transform:scale(.94)}
-@media (min-width:650px){
-html[data-skin="waterdrop"] body{align-items:center}
-html[data-skin="waterdrop"] .phone-shell.phone-desktop-preview{max-width:376px;height:min(768px,calc(var(--app-height,100vh) - 28px));border:8px solid #fff;border-radius:48px;outline:0;box-shadow:0 24px 60px #0f192a38,0 2px 10px #0f192a14,inset 0 0 0 1px #0000000f}
-}
 
 html[data-skin="waterdrop"]{--wd-glass-card:var(--bg-surface-panel);--wd-glass-strong:rgba(255,255,255,.92);--wd-glass-pill:var(--bg-surface-panel);--wd-rim:1px solid var(--border-card);--wd-pill-shadow:var(--shadow-float);--wd-secondary:var(--ink-secondary);--wd-link:var(--ink-link);--wd-link-soft:var(--accent-soft);--wd-cta-bg:var(--accent);--wd-cta-shadow:var(--shadow-card);--wd-danger:var(--danger);--wd-danger-soft:var(--danger-soft)}
 
@@ -369,34 +412,125 @@ html[data-skin="waterdrop"]:not([data-pipi-android="true"]),
 html[data-skin="waterdrop"]:not([data-pipi-android="true"]) body{background:var(--wd-canvas)}
 }
 
-/* 电脑网页端：水滴顶栏保留轻微呼吸边距（窄窗 8px / 宽屏圆角手机框 14px），底栏由胶囊自身 12px 留白贴合 */
-html[data-skin="waterdrop"] .phone-shell.phone-desktop-preview{--safe-top:8px!important;--safe-bottom:0px!important}
-@media (min-width:650px){
-html[data-skin="waterdrop"] .phone-shell.phone-desktop-preview{--safe-top:14px!important;--safe-bottom:0px!important}
-}
 
-/* 顶栏保留自然呼吸感；底栏胶囊按端适配：iOS/网页贴合小黑条（全面屏距底 24px、离小黑条约 11px；无横条/网页 12px），安卓 App 完整保留系统导航键高度绝不减扣 */
 html[data-skin="waterdrop"] body #view:not([data-route="chat"]) > .topbar:not(.moments-topbar),
 html[data-skin="waterdrop"] body .view-stack-layer:not([data-route="chat"]) > .topbar:not(.moments-topbar){min-height:48px;padding:4px 14px}
-html[data-skin="waterdrop"]:not([data-pipi-android="true"]) body #view > .bottom-tabs,
-html[data-skin="waterdrop"]:not([data-pipi-android="true"]) body .view-stack-layer > .bottom-tabs{bottom:max(12px,calc(var(--safe-bottom,0px) - 10px))}
-html[data-skin="waterdrop"][data-pipi-android="true"] body #view > .bottom-tabs,
-html[data-skin="waterdrop"][data-pipi-android="true"] body .view-stack-layer > .bottom-tabs{bottom:calc(12px + var(--safe-bottom,0px))}
-html[data-skin="waterdrop"]:not([data-pipi-android="true"]) body #view[data-route="chats"] > .content,
-html[data-skin="waterdrop"]:not([data-pipi-android="true"]) body #view[data-route="contacts"] > .content,
-html[data-skin="waterdrop"]:not([data-pipi-android="true"]) body #view[data-route="discover"] > .content,
-html[data-skin="waterdrop"]:not([data-pipi-android="true"]) body #view[data-route="me"] > .content,
-html[data-skin="waterdrop"]:not([data-pipi-android="true"]) body .view-stack-layer[data-route="chats"] > .content,
-html[data-skin="waterdrop"]:not([data-pipi-android="true"]) body .view-stack-layer[data-route="contacts"] > .content,
-html[data-skin="waterdrop"]:not([data-pipi-android="true"]) body .view-stack-layer[data-route="discover"] > .content,
-html[data-skin="waterdrop"]:not([data-pipi-android="true"]) body .view-stack-layer[data-route="me"] > .content{padding-bottom:max(94px,calc(74px + var(--safe-bottom,0px)))}
-html[data-skin="waterdrop"]:not([data-pipi-android="true"]) body #view > .contact-index-rail,
-html[data-skin="waterdrop"]:not([data-pipi-android="true"]) body .view-stack-layer > .contact-index-rail{padding:0 0 max(84px,calc(64px + var(--safe-bottom,0px)))}
 
 /* 「新的朋友」页：统一为水滴半透明毛玻璃卡片（与设置页一致），去掉行内实心白底和中间多余断层 */
 html[data-skin="waterdrop"] body #view[data-route="new-friends"] > .content.new-friends,
-html[data-skin="waterdrop"] body .view-stack-layer[data-route="new-friends"] > .content.new-friends{flex:0 1 auto;margin:0 14px 12px;border:1px solid rgba(255,255,255,.55);border-radius:22px;background:var(--ui-group);box-shadow:var(--wd-card-shadow);-webkit-backdrop-filter:var(--ui-card-filter);backdrop-filter:var(--ui-card-filter)}
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="new-friends"] > .content.new-friends{flex:0 1 auto;margin:0 14px 12px;border:1px solid rgba(255,255,255,.32);border-top-color:rgba(255,255,255,.88);border-bottom-color:rgba(255,255,255,.46);border-radius:22px;background:var(--ui-group);box-shadow:var(--wd-card-shadow);-webkit-backdrop-filter:var(--wd-card-blur);backdrop-filter:var(--wd-card-blur)}
 html[data-skin="waterdrop"] body #view[data-route="new-friends"] .new-friends .cell,
 html[data-skin="waterdrop"] body .view-stack-layer[data-route="new-friends"] .new-friends .cell{background:transparent}
 html[data-skin="waterdrop"] body #view[data-route="new-friends"] .new-friends .new-friend-create,
 html[data-skin="waterdrop"] body .view-stack-layer[data-route="new-friends"] .new-friends .new-friend-create{margin-top:0;color:var(--ui-link)}
+
+/* Waterdrop navigation and settings. The atlas uses 24px cells (8 columns x 5 rows).
+ Only the artwork changes on navigation. Badges, hit targets and the original
+ classic icons stay in the DOM, including in the outgoing view during a swipe. */
+html[data-skin="waterdrop"] {
+  --wd-symbols:url("/icons/ui/waterdrop-glass.svg");
+}
+html[data-skin="waterdrop"] .bottom-tabs .tab::before,
+html[data-skin="waterdrop"] .me-content .cell-icon::before,
+html[data-skin="waterdrop"] .discover .cell-icon::before,
+html[data-skin="waterdrop"] .contacts [data-action=new-friends] .contact-tool::before,
+html[data-skin="waterdrop"] .contacts [data-action=contact-tags] .contact-tool::before,
+html[data-skin="waterdrop"] .fn-hub-icon::before,
+html[data-skin="waterdrop"] .settings-content .plain-cell::before,
+html[data-skin="waterdrop"] .mh-hub .mh-group > .mh-row > .mh-row-copy::before,
+html[data-skin="waterdrop"] .mh-hub .mh-fold-summary > .mh-row-copy::before,
+html[data-skin="waterdrop"] .mh-hub .model-preference-group > .model-preference-row > .preference-copy::before,
+html[data-skin="waterdrop"] #redpacket-emoji::before {
+  content:""; display:block; pointer-events:none; flex:none;
+  width:var(--wd-symbol-size,23px); height:var(--wd-symbol-size,23px);
+  background:var(--wd-symbols) var(--wd-symbol-pos) / 800% 500% no-repeat;
+}
+html[data-skin="waterdrop"] .bottom-tabs .tab::before {
+  --wd-symbol-size:24px; grid-area:1/1; place-self:center;
+}
+html[data-skin="waterdrop"] .bottom-tabs .tab > .icon {visibility:hidden}
+html[data-skin="waterdrop"] .bottom-tabs .tab.active .tab-label {color:#125354;font-weight:600}
+html[data-skin="waterdrop"] .me-content .cell-icon > .icon,
+html[data-skin="waterdrop"] .discover .cell-icon > .icon,
+html[data-skin="waterdrop"] .fn-hub-icon > svg,
+html[data-skin="waterdrop"] .contacts [data-action=new-friends] .contact-tool > .icon,
+html[data-skin="waterdrop"] .contacts [data-action=contact-tags] .contact-tool > .icon,
+html[data-skin="waterdrop"] .contacts [data-action=new-friends] > .contact-tool::after {display:none}
+html[data-skin="waterdrop"] .contacts .contact-tool {--wd-symbol-size:24px}
+html[data-skin="waterdrop"] .fn-hub-icon {--wd-symbol-size:21px}
+html[data-skin="waterdrop"] .settings-content .plain-cell::before {
+  --wd-symbol-size:21px; margin-right:12px;
+}
+html[data-skin="waterdrop"] .mh-hub .mh-group > .mh-row > .mh-row-copy,
+html[data-skin="waterdrop"] .mh-hub .mh-fold-summary > .mh-row-copy,
+html[data-skin="waterdrop"] .mh-hub .model-preference-group > .model-preference-row > .preference-copy {
+  position:relative; padding-left:30px; --wd-symbol-size:20px;
+}
+html[data-skin="waterdrop"] .mh-hub .mh-row-copy::before,
+html[data-skin="waterdrop"] .mh-hub .preference-copy::before {
+  position:absolute; left:0; top:2px;
+}
+
+/* Positions use the available travel of the background image, not tile widths. */
+html[data-skin="waterdrop"] .bottom-tabs [data-nav=chats],
+html[data-skin="waterdrop"] .fn-hub-row[data-module=outreach],
+html[data-skin="waterdrop"] .mh-hub [data-model-pref=chat] {--wd-symbol-pos:0% 0%}
+html[data-skin="waterdrop"] .bottom-tabs [data-nav=contacts] {--wd-symbol-pos:14.285714% 0%}
+html[data-skin="waterdrop"] .bottom-tabs [data-nav=discover] {--wd-symbol-pos:28.571429% 0%}
+html[data-skin="waterdrop"] .bottom-tabs [data-nav=me] {--wd-symbol-pos:42.857143% 0%}
+html[data-skin="waterdrop"] .bottom-tabs .active[data-nav=chats] {--wd-symbol-pos:57.142857% 0%}
+html[data-skin="waterdrop"] .bottom-tabs .active[data-nav=contacts] {--wd-symbol-pos:71.428571% 0%}
+html[data-skin="waterdrop"] .bottom-tabs .active[data-nav=discover] {--wd-symbol-pos:85.714286% 0%}
+html[data-skin="waterdrop"] .bottom-tabs .active[data-nav=me] {--wd-symbol-pos:100% 0%}
+
+html[data-skin="waterdrop"] .discover [data-action=moments] {--wd-symbol-pos:0% 25%}
+html[data-skin="waterdrop"] .discover [data-action=engine-home] {--wd-symbol-pos:14.285714% 25%}
+html[data-skin="waterdrop"] .discover [data-action=engine-functions] {--wd-symbol-pos:28.571429% 25%}
+html[data-skin="waterdrop"] .discover [data-action=worldbooks] {--wd-symbol-pos:42.857143% 25%}
+html[data-skin="waterdrop"] .discover [data-action=engine-usage] {--wd-symbol-pos:57.142857% 25%}
+html[data-skin="waterdrop"] .contacts [data-action=new-friends] {--wd-symbol-pos:71.428571% 25%}
+html[data-skin="waterdrop"] .contacts [data-action=contact-tags] {--wd-symbol-pos:85.714286% 25%}
+html[data-skin="waterdrop"] .me-content [data-action=manage-stickers],
+html[data-skin="waterdrop"] #redpacket-emoji {--wd-symbol-pos:100% 25%}
+
+html[data-skin="waterdrop"] .me-content [data-action=services] {--wd-symbol-pos:0% 50%}
+html[data-skin="waterdrop"] .me-content [data-action=favorites],
+html[data-skin="waterdrop"] .fn-hub-row[data-module=actions] {--wd-symbol-pos:14.285714% 50%}
+html[data-skin="waterdrop"] .me-content [data-action=my-moments],
+html[data-skin="waterdrop"] .mh-hub [data-model-pref=caption] {--wd-symbol-pos:28.571429% 50%}
+html[data-skin="waterdrop"] .me-content [data-action=role-personas] {--wd-symbol-pos:42.857143% 50%}
+html[data-skin="waterdrop"] .me-content [data-action=skins] {--wd-symbol-pos:57.142857% 50%}
+html[data-skin="waterdrop"] .me-content [data-action=settings] {--wd-symbol-pos:71.428571% 50%}
+html[data-skin="waterdrop"] .fn-hub-row[data-module=scheduler],
+html[data-skin="waterdrop"] .fn-hub-row[data-module=waiting] {--wd-symbol-pos:85.714286% 50%}
+html[data-skin="waterdrop"] .fn-hub-row[data-module=schedule] {--wd-symbol-pos:100% 50%}
+
+html[data-skin="waterdrop"] .settings-content [data-action=edit-profile] {--wd-symbol-pos:0% 75%}
+html[data-skin="waterdrop"] .settings-content [data-action=account-security] {--wd-symbol-pos:14.285714% 75%}
+html[data-skin="waterdrop"] .settings-content [data-nav=web-notifications],
+html[data-skin="waterdrop"] .settings-content [data-action=android-keepalive] {--wd-symbol-pos:28.571429% 75%}
+html[data-skin="waterdrop"] .settings-content [data-action=engine-timezone] {--wd-symbol-pos:42.857143% 75%}
+html[data-skin="waterdrop"] .settings-content [data-action=friend-permissions] {--wd-symbol-pos:57.142857% 75%}
+html[data-skin="waterdrop"] .settings-content [data-action=backup] {--wd-symbol-pos:71.428571% 75%}
+html[data-skin="waterdrop"] .settings-content [data-action=storage] {--wd-symbol-pos:85.714286% 75%}
+html[data-skin="waterdrop"] .settings-content [data-action=about] {--wd-symbol-pos:100% 75%}
+
+html[data-skin="waterdrop"] .fn-hub-row[data-module=voice],
+html[data-skin="waterdrop"] .mh-hub [data-model-pref=tts] {--wd-symbol-pos:0% 100%}
+html[data-skin="waterdrop"] .fn-hub-row[data-module=selfie],
+html[data-skin="waterdrop"] .mh-hub [data-model-pref=image] {--wd-symbol-pos:14.285714% 100%}
+html[data-skin="waterdrop"] .fn-hub-row[data-module=memory] {--wd-symbol-pos:28.571429% 100%}
+html[data-skin="waterdrop"] .fn-hub-row[data-module=segments] {--wd-symbol-pos:42.857143% 100%}
+html[data-skin="waterdrop"] .mh-hub [data-engine-action=models] {--wd-symbol-pos:57.142857% 100%}
+html[data-skin="waterdrop"] .mh-hub .mh-fold-summary {--wd-symbol-pos:71.428571% 100%}
+html[data-skin="waterdrop"] .mh-hub [data-model-pref=fallbacks] {--wd-symbol-pos:85.714286% 100%}
+html[data-skin="waterdrop"] .mh-hub [data-model-connection],
+html[data-skin="waterdrop"] .settings-content [data-action=android-settings] {--wd-symbol-pos:100% 100%}
+
+/* Solid action surfaces behind a swiped conversation, even over a bright photo. */
+html[data-skin="waterdrop"] .chat-swipe-action.is-unread,
+html[data-skin="waterdrop"] .chat-swipe-action[data-swipe-action="unread"],
+html[data-skin="waterdrop"] body #view .conversation-actions button.unread-action,
+html[data-skin="waterdrop"] .view-stack-layer .conversation-actions button.unread-action{background:#28585a;color:#fff}
+html[data-skin="waterdrop"] body #view .conversation-actions button.hide-action,
+html[data-skin="waterdrop"] .view-stack-layer .conversation-actions button.hide-action{background:#50676b;color:#fff}

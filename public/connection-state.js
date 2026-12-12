@@ -9,7 +9,7 @@
   const reasons=new Set(['confirmed','boot','request','network-error','network-timeout','probe','probe-network','probe-timeout','probe-http','probe-body','offline','online','visible','pageshow','write','retry','server-error','rate-limit','observer','window-error','unhandledrejection','pause','stop','resume','watchdog','boot-timeout','manual-retry','sync','skin-observer','motion-observer','notice-observer','message-observer','overlay-back-timeout','cache-open','boot-retry','boot-error','session-confirmed','login']);
   const names=new Set(['Error','TypeError','ReferenceError','SyntaxError','RangeError','AbortError','SecurityError','QuotaExceededError','TimeoutError','NetworkError']);
   const codes=new Set(['NETWORK_TIMEOUT','PROBE_TIMEOUT','NETWORK_ERROR','ABORT_ERR','OFFLINE_READ_ONLY','OFFLINE_READONLY','CACHE_STALE','SESSION_CHANGED','PROTOCOL_UNSUPPORTED','CLIENT_UPDATE_REQUIRED','PROVIDER_BUSY','CLIENT_PROTOCOL','BOOT_TIMEOUT','CACHE_UNAVAILABLE']);
-  const routeWords=new Set('api status state sync messages chat send retry cancel media backup restore engine memory import export models test list metadata voices voice ledger recognize providers typing chat-progress config modules schedule life timezone timezones profile personas roles usage outreach waiting actions image audio android-shell-manifest login logout setup account password updates storage prepare download jobs reminders action album analyze android android-updates apk appearance assign by-id card chat-cancel check delete direct alive hello result target visibility events extract fcm generate global-search install latest moments notifications overview push subscribe unsubscribe vapid register retention revoke save search sessions source speak station stickers tar thumbnail transcribe unregister upload waterdrop'.split(' '));
+  const routeWords=new Set('api status state sync phone snapshot messages chat send retry cancel media backup restore engine memory import export models test list metadata voices voice ledger recognize providers typing chat-progress config modules schedule life timezone timezones profile personas roles usage outreach waiting actions image audio android-shell-manifest login logout setup account password updates storage prepare download jobs reminders action album analyze android android-updates apk appearance assign by-id card chat-cancel check delete direct alive hello result target visibility events extract fcm generate global-search install latest moments notifications overview preset-market activate push subscribe unsubscribe vapid register retention revoke save search sessions source speak station stickers tar thumbnail transcribe unregister upload waterdrop moon'.split(' '));
   const tag=(value,allowed,fallback)=>allowed.has(value)?value:fallback;
   function pathOnly(value){
     if(typeof value!=='string')return undefined;
@@ -38,7 +38,7 @@
     if(/^Cannot (?:read|set) properties of (?:undefined|null)(?: \((?:reading|setting) '[A-Za-z_$][\w$]{0,63}'\))?$/.test(value))return value;
     return '错误消息已隐藏；请查看错误类型和代码位置';
   }
-  function create({fetch:send=root.fetch,Controller=root.AbortController,storage,navigator=root.navigator,document=root.document,getSseReadyState=()=>null,onChange,onReachable,setTimer=root.setTimeout,clearTimer=root.clearTimeout,now=Date.now}={}){
+  function create({fetch:send=root.fetch,Controller=root.AbortController,storage,navigator=root.navigator,document=root.document,getSseReadyState=()=>null,isLocalMode=()=>false,onChange,onReachable,setTimer=root.setTimeout,clearTimer=root.clearTimeout,now=Date.now}={}){
     if(storage===undefined)try{storage=root.localStorage;}catch{}
     let state='checking',reason='boot',failures=0,active=true,generation=0,attempt=null,retryTimer=null,retryAt=null,persistent=Boolean(storage);
     let logs=[];
@@ -76,7 +76,8 @@
     }
     function failed(why,detail){
       failures++;record('probe',{...detail,reason:why});
-      transition(navigator?.onLine===false||failures>=2?'offline':'suspect',why,detail);
+      const browserOffline=!isLocalMode()&&navigator?.onLine===false;
+      transition(browserOffline||failures>=2?'offline':'suspect',why,detail);
     }
     function retryAfterSeconds(response,data){
       const value=data?.retryAfter;
@@ -142,7 +143,7 @@
     function hint(type){
       if(!active)return Promise.resolve({reachable:false,skipped:true});
       record('hint',{reason:type});
-      if(type==='offline'&&navigator?.onLine===false){cancelPending();transition('offline','offline');return Promise.resolve({reachable:false,offline:true});}
+      if(type==='offline'&&!isLocalMode()&&navigator?.onLine===false){cancelPending();transition('offline','offline');return Promise.resolve({reachable:false,offline:true});}
       return probe(type,{restart:type!=='write'});
     }
     function retryLater(why,delay){

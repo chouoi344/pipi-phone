@@ -37,6 +37,15 @@ body #view .search-input-wrap .search-clear,
 body .view-stack-layer .search-input-wrap .search-clear{min-width:44px;min-height:44px}
 body #view .search-input-wrap .search-clear,
 body .view-stack-layer .search-input-wrap .search-clear{background:radial-gradient(circle closest-side,#68717a 0 9px,transparent 9.5px);color:#fff}
+/* 清除按钮与输入框共用同一行的高度，失焦时仍保留输入内容和清除位置。 */
+html[data-skin] body #view[data-route] .search-bar label.search-input-wrap,
+html[data-skin] body .phone-shell > .view-stack-layer[data-route] .search-bar label.search-input-wrap{min-height:44px;padding-top:0;padding-bottom:0}
+html body #view .search-bar .search-input-wrap input[type="search"]:not(:placeholder-shown),
+html body .view-stack-layer .search-bar .search-input-wrap input[type="search"]:not(:placeholder-shown){flex:1 1 auto;width:100%;padding:0}
+html[data-skin] body #view .search-bar .search-input-wrap button.search-clear > .icon,
+html[data-skin] body .view-stack-layer .search-bar .search-input-wrap button.search-clear > .icon{width:13px;height:13px;color:#fff}
+html[data-skin="waterdrop"] body #view .search-input-wrap button.search-clear,
+html[data-skin="waterdrop"] body .view-stack-layer .search-input-wrap button.search-clear{background:radial-gradient(circle closest-side,#476766 0 9px,transparent 9.5px)}
 .moment-actions{flex-basis:44px}
 .moment-actions > summary{width:44px;height:44px;background:transparent;position:relative;isolation:isolate}
 .moment-actions > summary::before{content:"";position:absolute;z-index:-1;width:30px;height:21px;border-radius:4px;background:#f4f4f5}
@@ -51,7 +60,6 @@ body .view-stack-layer .search-input-wrap .search-clear{background:radial-gradie
 #overlay .note-editor-tools > label,
 #overlay .note-editor-tools > button{display:grid;place-content:center;min-height:44px}
 .moment-unread-pill,
-.farm-friend button,
 .ledger-filter .pipi-picker-trigger,
 .favorites-heading button{min-height:44px;min-width:44px}
 .ledger-filter{padding-top:3px;padding-bottom:3px}
@@ -59,7 +67,7 @@ body .view-stack-layer .search-input-wrap .search-clear{background:radial-gradie
 .lightbox .lightbox-close{min-height:44px;min-width:44px}
 body #view .me-status-row,
 body .view-stack-layer .me-status-row{padding-top:0;padding-bottom:24px}
-body #view .me-status-row>:not([hidden])~:not([hidden]){margin-left:4px}
+body #view .me-status-row>:not([hidden])~:not([hidden]), body .phone-shell > .view-stack-layer .me-status-row>:not([hidden])~:not([hidden]){margin-left:4px}
 body .view-stack-layer .me-status-row>:not([hidden])~:not([hidden]){margin-left:4px}
 body #view .me-status-button,
 body .view-stack-layer .me-status-button{min-height:44px;padding:10px 12px;border:0;position:relative;isolation:isolate;color:#545b65}
@@ -82,7 +90,7 @@ body #view .rp-folder-menu,
 body .view-stack-layer .rp-folder-menu{width:44px;height:44px}
 body #view .semantic-library .sticker-grid,
 body .view-stack-layer .semantic-library .sticker-grid{grid-template-columns:repeat(auto-fill,minmax(min(104px,100%),1fr))}
-body #view .semantic-library .sticker-grid{grid-gap:16px 10px}
+body #view .semantic-library .sticker-grid, body .phone-shell > .view-stack-layer .semantic-library .sticker-grid{grid-gap:16px 10px}
 body .view-stack-layer .semantic-library .sticker-grid{grid-gap:16px 10px}
 .sticker-library-item{display:grid;grid-template-columns:minmax(0,1fr) 44px}
 .sticker-library-image{grid-column:1 / -1}

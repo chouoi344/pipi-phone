@@ -44,7 +44,8 @@ test('慢速重试提示在30秒后出现，用户可取消并再次发送',asyn
   try{
     const message=f.send('等待重试');
     await until(()=>attempt);
-    assert.equal(f.runtime.cancelSlowChat(f.roleId),false);
+    assert.equal(f.runtime.chatProgress(f.roleId).canCancel,true);
+    assert.equal(f.runtime.cancelSlowChat(f.roleId,f.clock()-1),false,'旧页面的取消请求不能打断新一轮');
     f.setClock(f.clock()+30001);
     attempt.onRetry();
     assert.equal(f.runtime.chatProgress(f.roleId).slow,true);
@@ -236,6 +237,29 @@ test('删除正在运行的提醒后，已合并的用户消息仍会作为普�
   f.api.call=async(s,req)=>{f.requests.push(req);if(++calls===1){started=true;return new Promise((resolve,reject)=>req.signal.addEventListener('abort',()=>reject(new DOMException('cancelled','AbortError')),{once:true}));}return {message:{content:'普通聊天回复'},model:f.config,modelId:'isolated'};};
   try{f.setClock(at+1);await f.runtime.tick();await until(()=>started);const user=f.send('这条仍要回复');f.mutate(s=>J.remove(s,f.roleId,job.id));f.runtime.cancelJob(job.id);await until(()=>!f.runtime.isBusy(f.roleId));assert.equal(S.find(f.state().messages,user.id).status,'sent');assert.ok(f.state().messages.some(m=>m.content==='普通聊天回复'));assert.ok(!JSON.stringify(f.requests.at(-1).messages).includes('待删除提醒'));assert.equal(f.state().engine.jobs.length,0);}finally{await f.runtime.close();}
 });
+test('已发出重复提醒，在收尾期间收到新消息只推进一次下次提醒',async t=>{
+  const f=fixture(),at=f.clock(),hour=3600000;let release;
+  f.state().roles[0].outreachEnabled=true;
+  R.apply(f.state(),'outreach',{quietHoursEnabled:false});
+  J.add(f.state(),f.roleId,{note:'喝水提醒',userRequested:false,schedule:{type:'interval',intervalMs:hour}},at);
+  const original=R.hooks;
+  t.mock.method(R,'hooks',async(name,ctx,...args)=>{
+    if(name==='afterDeliver'&&ctx.finalTurn&&ctx.kind==='reminder'){
+      await new Promise(resolve=>{release=resolve;});
+      return;
+    }
+    return original(name,ctx,...args);
+  });
+  try{
+    f.setClock(at+hour);await f.runtime.tick();await until(()=>release);
+    assert.equal(f.state().messages.filter(m=>m.sender==='assistant').length,1);
+    const user=f.send('已经喝水啦');release();
+    await until(()=>!f.runtime.isBusy(f.roleId)&&f.runtime.active===0);
+    assert.equal(S.find(f.state().messages,user.id).status,'sent');
+    const [job]=J.list(f.state(),f.roleId);assert.equal(job.nextAt,at+2*hour);
+  }finally{release?.();await f.runtime.close();}
+});
+
 test('AI 提醒没有发出消息时显示失败，重复提醒保留下次安排',async()=>{
   const f=fixture(),at=f.clock(),hour=3600000;
   f.state().roles[0].outreachEnabled=true;

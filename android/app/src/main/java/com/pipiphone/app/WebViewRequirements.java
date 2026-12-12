@@ -7,7 +7,7 @@ final class WebViewRequirements {
     static final String FEATURES = "(function(){var missing=[];function need(type,name){if(type!=='function')missing.push(name);}need(typeof Object.fromEntries,'Object.fromEntries');need(typeof fetch,'fetch');need(typeof URL,'URL');need(typeof URLSearchParams,'URLSearchParams');need(typeof FormData,'FormData');need(typeof Promise,'Promise');need(typeof AbortController,'AbortController');return missing;})()";
     // evaluateJavascript runs this directly; no eval()/Function() is needed,
     // so the page's Content Security Policy does not produce a false failure.
-    static final String SYNTAX = "(function(){let value={n:1};let n=value?.n??0;return n===1;})()";
+    static final String SYNTAX = "(function(){const value={n:1};const copy={...value};const read=async()=>copy.n;return copy.n===1&&typeof read==='function';})()";
     static final String COMBINED = "({features:"+FEATURES+",syntax:"+SYNTAX+"})";
     // Called only after onPageFinished: parsing/runtime failure is distinct from
     // a slow API response, which must be allowed to finish inside the page.

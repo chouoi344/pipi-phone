@@ -6,6 +6,18 @@ function form(dataset={},options={}){return {id:'editor',dataset,querySelector:(
 
 test('incoming chat: a clean page opens directly and missing contacts do not navigate',()=>{const f=fixture();assert.equal(f.open(),true);assert.deepEqual(f.calls,[['view','chat','friend']]);assert.equal(f.context.openIncomingChat('gone'),false);assert.equal(f.calls.length,1);});
 
+test('a summary opens the unread conversations without selecting a friend, preserving editor guards',async()=>{
+  const f=fixture({forms:[form()],chatFilter:'pinned',chatsReturn:320});
+  assert.equal(f.context.openIncomingChat(null,{unreadList:true}),true);
+  assert.equal(f.calls[0][0],'confirm');assert.equal(f.context.chatFilter,'pinned');
+  await f.calls[0][1].action(()=>true);
+  assert.deepEqual(f.calls.at(-1),['view','chats',undefined]);
+  assert.equal(f.context.chatFilter,'unread');assert.equal(f.context.chatsReturn,0);
+  const busy=fixture({recordingSession:{},chatFilter:'all'});
+  assert.equal(busy.context.openIncomingChat(null,{unreadList:true}),false);
+  assert.equal(busy.calls[0][0],'toast');assert.equal(busy.context.chatFilter,'all');
+});
+
 test('incoming chat: payment forms default to discard and save their interrupt draft before leaving',()=>{const saved=[],f=fixture({modal:true,forms:[form({paymentForm:'transfer'},{savePaymentDraft:()=>saved.push('draft')})]});assert.equal(f.open(),true);assert.deepEqual(saved,['draft']);assert.deepEqual(f.calls,[['view','chat','friend']]);});
 
 test('incoming chat: explicit temporary forms discard, while an explicit payment confirm policy wins',()=>{const temporary=fixture({forms:[form({leavePolicy:'discard'})]});assert.equal(temporary.open(),true);assert.equal(temporary.calls[0][0],'view');const payment=fixture({forms:[form({paymentForm:'transfer',leavePolicy:'confirm'})]});assert.equal(payment.open(),true);assert.equal(payment.calls[0][0],'confirm');});

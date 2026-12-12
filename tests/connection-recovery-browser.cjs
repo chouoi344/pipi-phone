@@ -52,8 +52,8 @@ async function run(){
     for(const status of [429,503]){
       const fresh=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'}),entry=await fresh.newPage();
       try{
-        let calls=0;
-        await entry.route('**/api/status',route=>++calls===1
+        const calls=[];
+        await entry.route('**/api/status',route=>calls.push(Date.now())===1
           ?route.fulfill({status,headers:{'Content-Type':'text/plain','Retry-After':'1'},body:'temporarily unavailable'})
           :route.continue());
         await entry.goto(base);
@@ -77,7 +77,8 @@ async function run(){
           retryFeedbackMs=await entry.evaluate(()=>window.manualRetryTiming.elapsed);assert.ok(retryFeedbackMs>=400,'retry feedback ended after '+retryFeedbackMs+'ms');
         }
         await entry.locator('#auth-form').waitFor({timeout:10000});
-        assert.ok(calls>=2,'HTTP '+status+' recovery made '+calls+' observed status requests');
+        assert.ok(calls.length>=2,'HTTP '+status+' recovery made '+calls.length+' observed status requests');
+        if(status===429)assert.ok(calls[1]-calls[0]>=990,'first pageshow bypassed Retry-After');
       }finally{await fresh.close();}
     }
     assert.deepEqual(errors,[]);

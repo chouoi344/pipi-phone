@@ -63,6 +63,38 @@ test('unopened edits never replace the head or notify; deleting a head restores 
   assert.equal(result.messages.find(m=>m.roleId==='b').id,'b101');assert.deepEqual(p.delta(result).fresh,[]);assert.deepEqual(p.delta(result).deletedIds,['b102']);
 });
 
+test('entering a chat preserves another friend’s live arrival consumed by a page retry, exactly once',async()=>{
+  const {client,change,rows}=fixture(),p=client.paging;
+  await client.refresh();await p.enter('a');p.setActive('b');
+  const incoming=msg('a',131);
+  change([{...rows.a[3],content:'历史更正'},incoming]);
+  const page=await p.enter('b');
+  assert.equal(p.delta(page).history,true);
+  assert.deepEqual(p.delta(page).fresh,[incoming]);
+  assert.deepEqual(p.delta(await p.older('b')).fresh,[]);
+  assert.deepEqual(p.delta((await client.refresh()).state).fresh,[]);
+});
+
+test('a second page retry combines arrivals, keeps edits and drops deleted or pre-reset arrivals',async()=>{
+  for(const update of ['edit','append','delete','reset']){
+    const f=fixture(),incoming=msg('a',131),corrected={...incoming,content:'修改后'},another=msg('a',132);
+    let reads=0;
+    const client=Sync.create({paged:true,request:(path,options)=>{
+      if(path.startsWith('/api/messages?')&&new URL(path,'http://test').searchParams.get('roleId')==='b'&&++reads===2){
+        if(update==='reset')f.reboot();
+        else if(update==='delete')f.change([],[incoming.id]);
+        else f.change(update==='append'?[corrected,another]:[corrected]);
+      }
+      return f.request(path,options);
+    }});
+    await client.refresh();client.paging.setActive('b');f.change([incoming]);
+    const page=await client.paging.enter('b');
+    assert.ok(reads>=2);
+    const expected={edit:[corrected],append:[corrected,another],delete:[],reset:[]};
+    assert.deepEqual(client.paging.delta(page).fresh,expected[update]);
+  }
+});
+
 test('loaded delta retains contiguous pages and exact new IDs across a burst; epoch reset discards all pages then reloads only the active chat',async()=>{
   const {client,change,rows,reboot,calls}=fixture(),p=client.paging;
   await client.refresh();await p.enter('b');await p.enter('a');p.setActive('a');await p.older('a');

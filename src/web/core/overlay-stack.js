@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: AGPL-3.0-only */
+// SPDX-License-Identifier: AGPL-3.0-only
 (() => {
   'use strict';
   // Layers share the application's one browser history. Their close callbacks

@@ -14,6 +14,6 @@ test('容量本身不够时继续删旧轮次，不把短人设误报成超容�
   for(let i=0;i<20;i++){f.add('user','第'+i+'轮用户原话'.repeat(100));f.add('assistant','第'+i+'轮角色回复'.repeat(100));}
   f.add('user','最新一轮');
   assert.equal(await f.run(),'收到了。');
-  assert.equal(f.requests.length,1);
-  const body=JSON.stringify(f.requests[0]);assert.ok(body.includes('最新一轮'));assert.ok(!body.includes('第0轮用户原话'));assert.ok(body.includes('第19轮角色回复'));
+  assert.equal(f.requests.length,2);assert.match(JSON.stringify(f.requests[0]),/第0轮用户原话/);
+  const body=JSON.stringify(f.requests[1]);assert.ok(body.includes('最新一轮'));assert.ok(!body.includes('第0轮用户原话'));assert.ok(body.includes('第19轮角色回复'));
 });

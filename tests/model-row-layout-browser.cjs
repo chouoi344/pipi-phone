@@ -9,7 +9,7 @@ const {initial} = require('../lib/state.cjs');
 const activationFixture = require('./fixtures/waterdrop-activation.cjs');
 const {createApp} = require('../server.cjs');
 
-const kinds = ['chat', 'tts', 'stt', 'image', 'decision', 'embedding', 'rerank'];
+const kinds = ['chat', 'stt', 'tts', 'image', 'embedding', 'rerank'];
 function modelState() {
   const state = initial();
   const ai = state.settings.ai;
@@ -35,6 +35,7 @@ async function checkRows(page, skin, width) {
   await page.setViewportSize({width,height:820});
   await page.evaluate(async s => { await window.PipiSkins.select(s); window.PipiEngine.openSettings('providers'); }, skin);
   assert.equal(await page.locator('html').getAttribute('data-skin'), skin);
+  assert.deepEqual(await page.locator('[data-model-category]').evaluateAll(tabs=>tabs.map(tab=>tab.dataset.modelCategory)), kinds);
   for (const kind of kinds) {
     await page.locator('[data-model-category="'+kind+'"]').click();
     const toggle = page.locator('[data-provider-toggle="layout-source"]');
@@ -44,6 +45,11 @@ async function checkRows(page, skin, width) {
     await configured.waitFor({state:'visible'});
     const m = await configured.evaluate(measure);
     const label = [skin,width,kind].join(' ');
+    const track = await configured.locator('[role="switch"]').evaluate(button=>{
+      const box=getComputedStyle(button), rail=getComputedStyle(button,'::before');
+      return [box.backgroundColor,box.backgroundImage,rail.width,rail.height,rail.borderRadius];
+    });
+    assert.deepEqual(track,['rgba(0, 0, 0, 0)','none','42px','25px','20px'],label+' paint the rounded switch rail, keep its 44px hitbox clear');
     assert.ok(m.copy.width >= m.row.width - 48 && m.name.width > 0, label+' model name needs a full text row');
     assert.equal(m.controls.length, kind === 'image' ? 3 : 4, label);
     for (const [i,button] of m.controls.entries()) {
@@ -91,7 +97,7 @@ async function run() {
         await page.waitForFunction(()=>Boolean(window.Pipi?.getState()));
         for (const skin of ['classic','waterdrop']) for (const width of [320,390,1280]) await checkRows(page,skin,width);
         assert.equal(modelRequests,2*3*kinds.length,'each category uses the isolated model-list response');
-        console.log(engine.name()+' · 2 skins × 3 widths × 7 model categories passed');
+        console.log(engine.name()+' · 2 skins × 3 widths × '+kinds.length+' model categories passed');
       } finally { await browser.close(); }
     }
   } finally { await app.close(); }

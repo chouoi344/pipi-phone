@@ -58,14 +58,15 @@ test('direct renderer keeps the chat identity, native composition, settings grou
   const tokens=fs.readFileSync(path.join(publicDir,'../src/web/styles/tokens.css'),'utf8');
   const life=fs.readFileSync(path.join(publicDir,'life-basic.js'),'utf8');
   const title=vm.runInNewContext('('+appJs.match(/function conversationTitle\(unread\)\{[^\n]+\}/)[0]+')');
-  assert.deepEqual([title(0),title(3),title(100)],['微信','微信 (3)','微信 (99+)']);
+  assert.deepEqual([title(0),title(3),title(100)],['屁屁机','屁屁机 (3)','屁屁机 (99+)']);
   assert.match(appJs,/\['chats','chat','消息'\]/);
   assert.match(appJs,/class="compose-row classic-compose-row"/);
   assert.match(appJs,/id="compose-text"[\s\S]*?contenteditable="true"/);
   assert.match(appJs,/classic-inline-more/);
   assert.doesNotMatch(appJs,/window\.(?:ClassicChat|ClassicSettings|ClassicSocial|WaterdropShell)/);
   assert.doesNotMatch(indexHtml,/classic-(?:chat|settings|social)\.js|waterdrop-shell\.js|wechat-classic/);
-  for(const title of ['基础资料','发语音','生活地点','联系与互动'])assert.ok(life.includes(title));
+  for(const title of ['基础资料','发语音','生活地点','签名与拍一拍'])assert.ok(life.includes(title));
+  assert.doesNotMatch(life,/说话示例|lb-outreach/);
   for(const name of ['function activate','function back','touchstart'])assert.ok(motionJs.includes(name));
   assert.doesNotMatch(motionJs,/cloneNode|capturePreview|MutationObserver/);
   assert.doesNotMatch(indexHtml,/ui-motion\.js/);

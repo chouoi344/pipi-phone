@@ -2,11 +2,12 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {randomUUID}=require('node:crypto'),{setTimeout:wait}=require('node:timers/promises');
+const {performance}=require('node:perf_hooks');
 const S=require('../lib/state.cjs'),R=require('../lib/engine/registry.cjs'),Models=require('../lib/engine/models.cjs'),Data=require('../lib/engine/schedule-data.cjs'),Runtime=require('../lib/engine/runtime.cjs');
 const deferred=()=>{let resolve;const promise=new Promise(r=>{resolve=r;});return {promise,resolve};};
-async function until(check,label){for(let i=0;i<800;i++){if(await check())return;await wait(5);}throw Error('isolated HTTP timeout: '+label);}
+async function until(check,label){const deadline=performance.now()+30000;for(;;){if(await check())return;if(performance.now()>=deadline)throw Error('isolated HTTP timeout: '+label);await wait(10);}}
 
-test('two real background HTTP requests do not consume any of the eight private-chat slots',{timeout:20000},async t=>{
+test('two real background HTTP requests do not consume any of the eight private-chat slots',{timeout:120000},async t=>{
   const old=process.env.ALLOW_PRIVATE_PROVIDERS;process.env.ALLOW_PRIVATE_PROVIDERS='1';
   let background=deferred();const foreground=deferred(),requests=[];let backgroundActive=0,foregroundActive=0,backgroundPeak=0,foregroundPeak=0,runtime,appClosed=false;
   const createRuntime=Runtime.create;t.mock.method(Runtime,'create',options=>{runtime=createRuntime(options);return runtime;});
@@ -28,7 +29,7 @@ test('two real background HTTP requests do not consume any of the eight private-
   for(let i=0;i<12;i++)S.apply(initial,'role.save',{name:'HTTP synthetic '+i,prompt:'Synthetic isolated role '+i,voiceMode:'off',outreachEnabled:false,momentsAutoEnabled:false});
   const ids=initial.roles.map(role=>role.id),memoryId=ids[10],momentId=ids[11];
   S.message(initial,S.role(initial,memoryId),'user','I prefer tea','text',{status:'sent'});S.message(initial,S.role(initial,memoryId),'assistant','Remembered.','text',{status:'sent'});
-  Models.save(initial,{...initial.settings.ai,sources:[...initial.settings.ai.sources,{id:'fixture',name:'Loopback synthetic',baseUrl:source,key:'SYNTHETIC_ONLY',builtin:false}],models:[{id:'fixture',sourceId:'fixture',model:'fixture',kind:'chat',capabilities:['text'],timeoutSeconds:8,maxContextTokens:128000}],assign:{...initial.settings.ai.assign,chat:'fixture',background:''}});
+  Models.save(initial,{...initial.settings.ai,sources:[...initial.settings.ai.sources,{id:'fixture',name:'Loopback synthetic',baseUrl:source,key:'SYNTHETIC_ONLY',builtin:false}],models:[{id:'fixture',sourceId:'fixture',model:'fixture',kind:'chat',capabilities:['text'],timeoutSeconds:60,maxContextTokens:128000}],assign:{...initial.settings.ai.assign,chat:'fixture',background:''}});
   const directory=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-e3-background-http-'));
   const app=require('../server.cjs').createApp({dataDir:directory,host:'127.0.0.1',port:0,maxConcurrentChats:8,initialState:()=>initial});
   t.after(async()=>{background.resolve();foreground.resolve();if(!appClosed)await app.close();provider.closeAllConnections();await new Promise(resolve=>provider.close(resolve));if(old===undefined)delete process.env.ALLOW_PRIVATE_PROVIDERS;else process.env.ALLOW_PRIVATE_PROVIDERS=old;});

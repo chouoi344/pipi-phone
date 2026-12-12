@@ -56,23 +56,14 @@ function runtimeFixture({at=Date.parse('2026-12-08T12:00:00Z'),localMode=true,in
   return {runtime,...f,runs,setNow(value){now=value;},revision(value){revision=value;},restore(){R.runJobs=original;}};
 }
 
-test('单机模式禁用 API 路由全清单在路由入口返回统一 403',async t=>{
-  const engine=EngineRoutes.create({localMode:true,readMeta:makeState});
-  const state=StateRoutes.create({localMode:true});
-  const chat=ChatRoutes.create({localMode:true});
+test('单机模式仅禁用云端专属路由（FCM/Web Push/Direct Relay/服务端自更新）并放开朋友圈/主动消息/提醒/本地通知',async t=>{
+  const f=mutableState();
+  const services={localMode:true,read:f.read,readMeta:f.read,mutate:f.mutate,options:{lifePreview:false},runtime:{checkChatPersonas(){},cancel(){}},metadataActions:new Set(),stateResponse:(_req,s)=>s,json:(_res,status,body)=>({status,body})};
+  const engine=EngineRoutes.create(services);
+  const state=StateRoutes.create(services);
   const android=AndroidRoutes.create({localMode:true});
   const updates=UpdatesRoutes.create({localMode:true});
-  const cases=[
-    ['POST /api/moments/generate',()=>chat.postMomentsGenerate({}, {},'127.0.0.1',{})],
-    ['GET /api/engine/life/moments',()=>engine.getEngineLifeAlbum({},new URL('http://local/api/engine/life/moments'),'/api/engine/life/moments')],
-    ...['moment.create','moment.like','moment.comment','moment.comment.delete','moment.delete','moment.notifications.read'].map(type=>['POST /api/action type='+type,()=>state.postAction({headers:{}},{},{type})]),
-    ...['saveMoments','evaluateMoments','saveInteraction','evaluateContact','clearHold'].map(action=>['POST /api/engine/life action='+action,()=>engine.postEngineLife({},'127.0.0.1',{action})]),
-    ...['outreach','scheduler'].map(id=>['POST /api/engine/modules id='+id,()=>engine.postEngineModules({}, {},{id})]),
-    ['GET /api/engine/jobs',()=>engine.getEngineJobs({},new URL('http://local/api/engine/jobs'))],
-    ['GET /api/engine/jobs/overview',()=>engine.getEngineJobsOverview({})],
-    ['POST /api/engine/jobs/save',()=>engine.postEngineJobsSave({}, {},{})],
-    ['POST /api/engine/jobs/delete',()=>engine.postEngineJobsDelete({}, {},{})],
-    ['GET /api/android/notifications',()=>android.getAndroidNotifications({},new URL('http://local/api/android/notifications'))],
+  const blockedCases=[
     ['GET /api/android/fcm',()=>android.getAndroidFcm({}, {})],
     ['POST /api/android/fcm/register',()=>android.postAndroidFcmRegister({}, {},'/api/android/fcm/register',{})],
     ['POST /api/android/fcm/unregister',()=>android.postAndroidFcmRegister({}, {},'/api/android/fcm/unregister',{})],
@@ -80,8 +71,32 @@ test('单机模式禁用 API 路由全清单在路由入口返回统一 403',asy
     ['GET /api/updates/check',()=>updates.getUpdatesCheck({},'127.0.0.1',new URL('http://local/api/updates/check'))],
     ['POST /api/updates/install',()=>updates.postUpdatesInstall({}, {},'127.0.0.1')]
   ];
-  assert.equal(cases.length,26);
-  for(const [name,call] of cases)await t.test(name,()=>assertLocalModeDenied(call));
+  for(const [name,call] of blockedCases)await t.test('blocked: '+name,()=>assertLocalModeDenied(call));
+
+  const role=f.read().roles[0];
+  await t.test('unlocked: GET /api/engine/jobs',async()=>{
+    const res=await engine.getEngineJobs({},new URL(`http://local/api/engine/jobs?roleId=${encodeURIComponent(role.id)}`));
+    assert.equal(res.status,200);assert.ok(Array.isArray(res.body.jobs));
+  });
+  await t.test('unlocked: GET /api/engine/jobs/overview',async()=>{
+    const res=await engine.getEngineJobsOverview({});
+    assert.equal(res.status,200);
+  });
+  await t.test('unlocked: POST /api/action moment.create',async()=>{
+    const res=await state.postAction({headers:{}},{},{type:'moment.create',payload:{content:'本机模式朋友圈测试'}});
+    assert.equal(res.status,200);assert.ok(f.read().moments.some(m=>m.content==='本机模式朋友圈测试'));
+  });
+  await t.test('unlocked: POST /api/engine/modules outreach & scheduler',async()=>{
+    assert.equal((await engine.postEngineModules({},{},{id:'outreach',values:{dailyMaxPerRole:6}})).status,200);
+    assert.equal((await engine.postEngineModules({},{},{id:'scheduler',values:{maxJobs:30}})).status,200);
+  });
+  await t.test('unlocked: GET /api/android/notifications policy allows local mode',()=>{
+    assert.doesNotThrow(()=>Policy.assertRoute(true,'GET','/api/android/notifications'));
+    assert.doesNotThrow(()=>Policy.assertRoute(true,'POST','/api/moments/generate'));
+    assert.doesNotThrow(()=>Policy.assertRoute(true,'GET','/api/engine/life/moments'));
+    assert.doesNotThrow(()=>Policy.assertLifeAction(true,'saveInteraction'));
+    assert.doesNotThrow(()=>Policy.assertLifeAction(true,'saveMoments'));
+  });
 });
 
 test('Android App 更新下载仍可用',async()=>{
@@ -98,69 +113,53 @@ test('Android App 更新下载仍可用',async()=>{
   assert.equal(headers[0][1]['Content-Length'],3);
 });
 
-test('混合表单只守卫被裁剪字段，正常动作/自拍设置可以保存',async()=>{
+test('单机模式下动作/自拍/好友配置与朋友圈主动消息字段均可正常保存',async()=>{
   const f=mutableState(),responses=[];
   const services={localMode:true,read:f.read,readMeta:f.read,mutate:f.mutate,options:{lifePreview:false},runtime:{checkChatPersonas(){},cancel(){}},metadataActions:new Set(),stateResponse:(_req,s)=>s,json:(_res,status,body)=>{responses.push({status,body});return body;}};
   const engine=EngineRoutes.create(services);
   const originalActions=R.values(f.read(),'actions');
-  const changedActions={...originalActions,allowPat:!originalActions.allowPat,redpacketMaxCents:originalActions.redpacketMaxCents+100};
-  await engine.postEngineModules({}, {},{id:'actions',values:changedActions});
-  assert.equal(R.values(f.read(),'actions').allowPat,changedActions.allowPat);
-  assert.equal(R.values(f.read(),'actions').redpacketMaxCents,changedActions.redpacketMaxCents);
-  assert.equal(R.values(f.read(),'actions').allowMoments,originalActions.allowMoments);
-  await assertLocalModeDenied(()=>engine.postEngineModules({}, {},{id:'actions',values:{allowMoments:!originalActions.allowMoments}}));
+  await engine.postEngineModules({}, {},{id:'actions',values:{...originalActions,allowMoments:!originalActions.allowMoments,allowReminders:!originalActions.allowReminders}});
+  assert.equal(R.values(f.read(),'actions',{localMode:true}).allowMoments,!originalActions.allowMoments);
+  assert.equal(R.values(f.read(),'actions',{localMode:true}).allowReminders,!originalActions.allowReminders);
 
   const originalSelfie=R.values(f.read(),'selfie');
-  const changedSelfie={...originalSelfie,defaultSize:originalSelfie.defaultSize==='1:1 2K'?'3:4 2K':'1:1 2K'};
-  await engine.postEngineModules({}, {},{id:'selfie',values:changedSelfie});
-  assert.equal(R.values(f.read(),'selfie').defaultSize,changedSelfie.defaultSize);
-  assert.equal(R.values(f.read(),'selfie').autoMomentsPhoto,originalSelfie.autoMomentsPhoto);
-  await assertLocalModeDenied(()=>engine.postEngineModules({}, {},{id:'selfie',values:{autoMomentsPhoto:!originalSelfie.autoMomentsPhoto}}));
+  await engine.postEngineModules({}, {},{id:'selfie',values:{...originalSelfie,autoMomentsPhoto:!originalSelfie.autoMomentsPhoto}});
+  assert.equal(R.values(f.read(),'selfie').autoMomentsPhoto,!originalSelfie.autoMomentsPhoto);
 
-  const role=f.read().roles[0],oldName=role.name;
+  const role=f.read().roles[0];
   const stateRoute=StateRoutes.create(services);
-  await stateRoute.postAction({headers:{}},{},{type:'role.save',payload:{id:role.id,name:'正常修改角色名',momentsAutoEnabled:role.momentsAutoEnabled,momentsPhotoMode:role.momentsPhotoMode}});
-  assert.notEqual(f.read().roles[0].name,oldName);
+  await stateRoute.postAction({headers:{}},{},{type:'role.save',payload:{id:role.id,name:'正常修改角色名',momentsAutoEnabled:!role.momentsAutoEnabled,outreachEnabled:!role.outreachEnabled,permissions:{onlyChat:true}}});
   assert.equal(f.read().roles[0].name,'正常修改角色名');
-  await assertLocalModeDenied(()=>stateRoute.postAction({headers:{}},{},{type:'role.save',payload:{id:role.id,momentsAutoEnabled:!role.momentsAutoEnabled}}));
-  await assertLocalModeDenied(()=>stateRoute.postAction({headers:{}},{},{type:'role.save',payload:{id:role.id,outreachEnabled:!role.outreachEnabled}}));
-  await assertLocalModeDenied(()=>stateRoute.postAction({headers:{}},{},{type:'role.save',payload:{id:role.id,permissions:{onlyChat:!role.permissions?.onlyChat}}}));
-  await stateRoute.postAction({headers:{}},{},{type:'role.save',payload:{id:role.id,permissions:{blocked:!role.permissions?.blocked}}});
-  await stateRoute.postAction({headers:{}},{},{type:'role.save',payload:{id:role.id,permissions:{blocked:Boolean(role.permissions?.blocked)}}});
+  assert.equal(f.read().roles[0].momentsAutoEnabled,!role.momentsAutoEnabled);
+  assert.equal(f.read().roles[0].outreachEnabled,!role.outreachEnabled);
+  assert.equal(f.read().roles[0].permissions.onlyChat,true);
 
-  const life=await engine.postEngineLife({},'127.0.0.1',{roleId:role.id,action:'saveConfiguration',sections:{basic:{name:'配置页正常改名',momentsPhotoMode:role.momentsPhotoMode}}});
+  const life=await engine.postEngineLife({},'127.0.0.1',{roleId:role.id,action:'saveConfiguration',sections:{basic:{name:'配置页正常改名',momentsPhotoMode:'off'},interaction:{dailyMaxPerRole:7},moments:{dailyMax:3}}});
   assert.equal(life.view.role.name,'配置页正常改名');
-  await assertLocalModeDenied(()=>engine.postEngineLife({},'127.0.0.1',{roleId:role.id,action:'saveConfiguration',sections:{basic:{momentsPhotoMode:role.momentsPhotoMode==='off'?'on':'off'}}}));
-  const interaction=require('../lib/engine/modules/outreach.cjs').view(f.read(),role.id).settings;
-  const interactionKey=Object.keys(interaction)[0];
-  const interactionChange={...interaction,[interactionKey]:typeof interaction[interactionKey]==='boolean'?!interaction[interactionKey]:interaction[interactionKey]};
-  assert.throws(()=>Policy.assertLifeConfiguration(true,f.read(),role.id,{interaction:interactionChange}),{status:403,code:'LOCAL_MODE_SERVER_ONLY'});
-  const moments=require('../lib/engine/modules/life-moments.cjs').view(f.read(),role.id).settings;
-  const momentKey=Object.keys(moments).find(key=>typeof moments[key]==='boolean');
-  assert.throws(()=>Policy.assertLifeConfiguration(true,f.read(),role.id,{moments:{...moments,[momentKey]:!moments[momentKey]}}),{status:403,code:'LOCAL_MODE_SERVER_ONLY'});
-  assert.doesNotThrow(()=>Policy.assertLifeConfiguration(true,f.read(),role.id,{basic:{name:'保存别的字段',momentsPhotoMode:role.momentsPhotoMode}}));
+  assert.equal(life.view.role.momentsPhotoMode,'off');
 });
 
-test('单机 tick 忽略备份里的提醒、主动消息和朋友圈唤醒点',async()=>{
+test('单机 tick 与 wake 正常触发提醒、主动消息和朋友圈调度并支持防抖',async()=>{
   const initial=makeState(),at=Date.parse('2026-12-08T12:00:00Z'),role=initial.roles[0],id=role.id;
-  initial.engine.jobs=[{id:'old-reminder',roleId:id,status:'pending',userRequested:true,nextAt:at-1}];
-  initial.engine.data.schedule.userEvents[id]=[{id:'old-user-event',status:'pending',followUpAt:at-1}];
-  initial.engine.data.outreach.records[id]={nextDueAt:at-1};
-  initial.engine.data.outreach.holds[id]={dueAt:at-1};
-  initial.engine.data.lifeMoments.records[id]={old:{retryAt:at-1,expiresAt:at-1}};
-  initial.engine.data.lifeMoments.idleRounds[id]={count:0};
-  initial.engine.data.lifeMoments.roles[id]={enabled:true};
-  initial.moments.push({id:'old-moment',authorId:id,visibility:'all',comments:[{id:'unanswered',authorId:'me'}]});
+  initial.engine.jobs=[{id:'local-reminder',roleId:id,status:'pending',userRequested:true,nextAt:at-1}];
+  initial.engine.data.outreach.records[id]={nextDueAt:at+15000};
   const f=runtimeFixture({at,initial});
   const scheduler=R.get('scheduler'),originalJob=scheduler.jobs[0].run;
   let schedulerRuns=0;scheduler.jobs[0].run=()=>{schedulerRuns++;};
   try{
     await f.runtime.tick();
+    assert.equal(schedulerRuns,1,'local mode dispatches due reminders directly');
+    assert.equal(f.runs.length,1);
+    assert.equal(f.runs[0].localMode,true);
+    // wake() forces immediate re-evaluation and debounces rapid duplicates
+    assert.equal(await f.runtime.wake(),true);
+    assert.equal(f.runs.length,2);
+    assert.equal(await f.runtime.wake(),false,'debounced within 2s');
+    assert.equal(await f.runtime.wake({force:true}),true,'force bypasses debounce');
+    assert.equal(f.runs.length,3);
     f.setNow(at+25000);
     await f.runtime.tick();
-    assert.equal(f.runs.length,1,'no stale backup task should force another 1-second/near-term tick');
-    assert.equal(f.runs[0].localMode,true);
-    assert.equal(schedulerRuns,0,'local mode must skip the direct scheduler dispatch');
+    assert.equal(f.runs.length,4,'outreach/reminder deadline wakes local runtime');
   }finally{scheduler.jobs[0].run=originalJob;f.restore();await f.runtime.close();}
 });
 

@@ -70,8 +70,9 @@ async function main() {
     assert.deepEqual((await inspect()).visible,preparation.expected,'all 120 fixture IDs must be rendered once in server order');
     if(process.env.PIPI_SCROLL_PREPARE_ONLY==='1')return;
     console.log('Browser',browser.version(),'390x844 @2.75x, CPU 4x; 3 x 120 measured frames per scenario');
-    const withModes=await page.evaluate(()=>typeof PipiSkins.selectGlass==='function');
-    const setups=[['classic',false,'full'],['waterdrop',false,'full'],['waterdrop',true,'full']];
+    // Older builds exposed a second mode. The compatibility setter alone no longer indicates support.
+    const withModes=await page.evaluate(()=>PipiSkins.glassChoices?.some(item=>item.value==='lite')===true);
+    const setups=[['classic',false,'full'],['moon',false,'full'],['waterdrop',false,'full'],['waterdrop',true,'full']];
     if(withModes) setups.push(['waterdrop',false,'lite'],['waterdrop',true,'lite']);
     const scores=setups.map(()=>[]);
     for(let round=0;round<3;round++) {
@@ -94,7 +95,7 @@ async function main() {
             filter:style.backdropFilter||style.webkitBackdropFilter||'none'};
         });
         assert.equal(measured.rows,120);assert.equal(measured.skin,skin);assert.equal(measured.custom,custom);
-        if(withModes) assert.equal(measured.glass,glass);
+        assert.equal(measured.glass,glass);
         if(skin==='waterdrop') assert.equal(measured.filter.includes('blur'),glass==='full');
         scores[i].push(...frames);
       }

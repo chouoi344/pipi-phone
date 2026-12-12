@@ -1,8 +1,41 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
-// Keep the bundled UI usable on Android System WebView 83. Native implementations
+// Keep the bundled UI usable on Android System WebView 74. Native implementations
 // are left intact on current browsers; this file must load before the UI scripts.
 (() => {
+  // Android 10's original File and Blob implementations only support FileReader.
+  if (typeof Blob === 'function' && typeof FileReader === 'function') {
+    for (const [name, method] of [['arrayBuffer', 'readAsArrayBuffer'], ['text', 'readAsText']]) {
+      if (!Blob.prototype[name]) Object.defineProperty(Blob.prototype, name, {
+        configurable: true, writable: true, value: function () {
+          return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onabort = reader.onerror = () => reject(reader.error || new Error('文件读取中断'));
+            reader[method](this);
+          });
+        }
+      });
+    }
+  }
+  // Use a real submit button to retain validation, submit handlers and cancellation.
+  if (typeof HTMLFormElement === 'function' && !HTMLFormElement.prototype.requestSubmit) {
+    Object.defineProperty(HTMLFormElement.prototype, 'requestSubmit', {
+      configurable: true, writable: true, value: function (submitter) {
+        if (submitter != null) {
+          if (!['submit', 'image'].includes(submitter.type)) throw new TypeError('需要提交按钮');
+          if (submitter.form !== this) throw new DOMException('按钮不属于当前表单', 'NotFoundError');
+          submitter.click();
+          return;
+        }
+        const button = document.createElement('button');
+        button.type = 'submit';
+        button.hidden = true;
+        this.appendChild(button);
+        try { button.click(); } finally { button.remove(); }
+      }
+    });
+  }
   if (!Array.prototype.at) Object.defineProperty(Array.prototype, 'at', {
     configurable: true, writable: true, value: function at(index) {
       const offset = Math.trunc(Number(index)) || 0;
@@ -53,6 +86,88 @@
     document.addEventListener('focusin', event => {
       if (event.target.closest('[inert]')) event.target.blur();
     }, true);
+  }
+
+  // Safari before native dialog support has no top layer. Keep each child
+  // beside its original form so cancellation, saving and history still work.
+  if (typeof document.createElement('dialog').showModal !== 'function') {
+    document.documentElement.dataset.pipiDialogFallback = 'true';
+    const stack = [];
+    const top = () => stack[stack.length - 1];
+    const tabbable = dialog => Array.from(dialog.querySelectorAll('button,input:not([type="hidden"]),select,textarea,a[href],[tabindex]'))
+      .filter(node => node.tabIndex >= 0 && !node.disabled && node.getClientRects().length);
+    function focusInside(dialog) {
+      const target = dialog.querySelector('[autofocus]') || tabbable(dialog)[0] || dialog;
+      target.focus({preventScroll:true});
+    }
+    function cancel(dialog) {
+      if (dialog.dispatchEvent(new Event('cancel', {cancelable:true}))) dialog.close();
+    }
+    document.addEventListener('keydown', event => {
+      const dialog = top();
+      if (!dialog || document.querySelector('#portrait-notice[open]')) return;
+      if (event.key === 'Escape') {
+        event.preventDefault(); event.stopImmediatePropagation();
+        cancel(dialog);
+      } else if (event.key === 'Tab') {
+        const items = tabbable(dialog), index = items.indexOf(document.activeElement);
+        if (index < 0 || (event.shiftKey ? index === 0 : index === items.length - 1)) {
+          event.preventDefault();
+          (items[event.shiftKey ? items.length - 1 : 0] || dialog).focus();
+        }
+      }
+    }, true);
+    document.addEventListener('focusin', event => {
+      const dialog = top();
+      if (dialog && !dialog.contains(event.target) && !document.querySelector('#portrait-notice[open]')) focusInside(dialog);
+    }, true);
+    const removal = new MutationObserver(() => {
+      for (const dialog of stack.slice().reverse()) if (!dialog.isConnected) dialog.close();
+    });
+    globalThis.PipiPrepareDialog = dialog => {
+      if (dialog.showModal) return;
+      let shade, previous;
+      Object.defineProperty(dialog, 'open', {get: () => dialog.hasAttribute('open')});
+      dialog.setAttribute('role','dialog');
+      dialog.setAttribute('aria-modal','true');
+      dialog.tabIndex = -1;
+      dialog.showModal = () => {
+        if (dialog.open) return;
+        previous = document.activeElement;
+        const level = 1000 + stack.length * 2;
+        if (!dialog.matches('.first-notice')) {
+          shade = document.createElement('div');
+          shade.className = 'dialog-fallback-shade';
+          shade.setAttribute('aria-hidden','true');
+          shade.style.zIndex = String(level);
+          let outside = false;
+          shade.onpointerdown = () => { outside = true; };
+          shade.onpointercancel = () => { outside = false; };
+          shade.onclick = event => {
+            event.stopPropagation();
+            if (outside && top() === dialog && !dialog.querySelector('[type="submit"]:disabled')) cancel(dialog);
+            outside = false;
+          };
+          dialog.before(shade);
+        }
+        dialog.style.zIndex = String(level + 1);
+        dialog.setAttribute('open','');
+        if (!stack.length) removal.observe(document.body,{childList:true,subtree:true});
+        stack.push(dialog);
+        focusInside(dialog);
+      };
+      dialog.close = () => {
+        const index = stack.indexOf(dialog);
+        if (index < 0) return;
+        stack.splice(index,1);
+        if (!stack.length) removal.disconnect();
+        shade?.remove();
+        dialog.removeAttribute('open');
+        if (previous?.isConnected && (!top() || top().contains(previous))) previous.focus({preventScroll:true});
+        previous = null;
+        dialog.dispatchEvent(new Event('close'));
+      };
+    };
   }
 
   // Track keyboard vs touch/pointer input modality so focus outlines never flash on finger taps.

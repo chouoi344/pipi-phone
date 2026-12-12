@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import groovy.json.JsonSlurper
+import groovy.json.JsonOutput
+import java.util.zip.ZipFile
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.OutputDirectory
@@ -7,6 +9,53 @@ import org.gradle.api.tasks.TaskAction
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.Property
+
+// Only registered for the opt-in FCM builds. components.json records the reviewed
+// licenses of the resolved Maven versions, including Guava's parent POM.
+abstract class GeneratePipiFcmNotices extends DefaultTask {
+    @InputFiles @PathSensitive(PathSensitivity.NAME_ONLY) abstract ConfigurableFileCollection getArchives()
+    @Input abstract ListProperty<String> getCoordinates()
+    @InputFile abstract RegularFileProperty getCatalog()
+    @InputFile abstract RegularFileProperty getApache()
+    @InputFile abstract RegularFileProperty getProtobuf()
+    @OutputDirectory abstract DirectoryProperty getOutputDirectory()
+
+    @TaskAction void generate() {
+        def catalog = new JsonSlurper().parse(getCatalog().get().asFile, 'UTF-8')
+        def components = coordinates.get().collect { id ->
+            if (!catalog[id]) throw new GradleException("请核对可选推送依赖的许可并更新 src/fcm/notices/components.json：${id}")
+            [id:id, license:catalog[id]]
+        }
+        // Google indexes each AAR's concatenated notices by UTF-8 byte offset.
+        // Different libraries sometimes ship different texts under the same name.
+        def byName = new TreeMap<String,Set<String>>()
+        archives.files.findAll { it.name.endsWith('.aar') }.sort { it.name }.each { aar ->
+            new ZipFile(aar).withCloseable { zip ->
+                def index = zip.getEntry('third_party_licenses.json')
+                def source = zip.getEntry('third_party_licenses.txt')
+                if (!index && !source) return
+                if (!index || !source) throw new GradleException("许可索引或正文缺失：${aar.name}")
+                byte[] bytes = zip.getInputStream(source).bytes
+                def sections = new JsonSlurper().parse(zip.getInputStream(index), 'UTF-8')
+                sections.each { name, bounds ->
+                    String notice = new String(bytes, bounds.start as int, bounds.length as int, 'UTF-8')
+                    byName.computeIfAbsent(name) { new LinkedHashSet<String>() }.add(notice)
+                }
+            }
+        }
+        def notices = [
+            [name:'Apache-2.0 (FCM)', text:apache.get().asFile.getText('UTF-8')],
+            // androidx.datastore:datastore-preferences-external-protobuf:1.1.7
+            // repackages protobuf-java-lite 4.28.2 (protocolbuffers/protobuf v28.2 LICENSE).
+            [name:'Protocol Buffers 4.28.2 (BSD-3-Clause)', text:protobuf.get().asFile.getText('UTF-8')],
+            [name:'Android SDK', text:'https://developer.android.com/studio/terms\nhttps://firebase.google.com/terms']
+        ]
+        byName.each { name, texts -> notices << [name:name, text:texts.join('\n\n')] }
+        def file = outputDirectory.file('legal/android/fcm/notices.json').get().asFile
+        file.parentFile.mkdirs()
+        file.setText(JsonOutput.toJson([components:components, notices:notices]), 'UTF-8')
+    }
+}
 
 abstract class GeneratePipiFcmResources extends DefaultTask {
     @InputFile abstract RegularFileProperty getConfiguration()
@@ -33,7 +82,6 @@ abstract class GeneratePipiFcmResources extends DefaultTask {
 
 def configPath = providers.gradleProperty('pipiGoogleServices').orNull
 if (!configPath) throw new GradleException('可选 FCM 构建需要 -PpipiGoogleServices=管理员自己的 google-services.json 绝对路径。')
-android.defaultConfig.minSdk = 24
 android.sourceSets.configureEach { source ->
     if (android.buildTypes.names.contains(source.name)) source.manifest.srcFile('src/fcm/AndroidManifest.xml')
 }
@@ -45,4 +93,16 @@ androidComponents.onVariants(androidComponents.selector().all()) { variant ->
         outputDirectory.set(layout.buildDirectory.dir('generated/pipiFcm/' + variant.name))
     }
     variant.sources.res.addGeneratedSourceDirectory(resources) { it.outputDirectory }
+    def runtime = configurations.getByName(variant.name + 'RuntimeClasspath').incoming.artifacts
+    def notices = tasks.register('generate' + variant.name.capitalize() + 'PipiFcmNotices', GeneratePipiFcmNotices) {
+        archives.from(runtime.artifactFiles)
+        coordinates.set(runtime.resolvedArtifacts.map { artifacts ->
+            artifacts.collect { it.id.componentIdentifier.displayName }
+                    .findAll { !it.startsWith('com.caoccao.javet:') }.unique().sort()
+        })
+        catalog.set(file('src/fcm/notices/components.json'))
+        protobuf.set(file('src/fcm/notices/protobuf-LICENSE.txt'))
+        apache.set(rootProject.file('../legal/android/javet-5.0.11/LICENSE'))
+    }
+    variant.sources.assets.addGeneratedSourceDirectory(notices) { it.outputDirectory }
 }

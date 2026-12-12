@@ -31,7 +31,24 @@
         const path=new URL(url).pathname;
         return path.startsWith('/dist/')||path==='/local-cache.js';
       });
-    if(urls.length)target.postMessage({type:'pipi-programs',urls});
+    if(urls.length){
+      // A first visit may stop at the conversation list. Include the compose
+      // icons from this build as well as graphics loaded before worker control.
+      const visuals=new Set();
+      for(const key of ['voice','smile','add','keyboard']){
+        const asset=window.Pipi?.icons?.[key]?.match(/\/icons\/ui\/[\w-]+\.svg\?v=\d+\.\d+\.\d+/)?.[0];
+        if(asset)visuals.add(location.origin+asset);
+      }
+      try{
+        for(const {name} of window.performance?.getEntriesByType?.('resource')||[]){
+          if(!name.startsWith(location.origin+'/'))continue;
+          const url=new URL(name);
+          if(/^\/(?:icons|skins\/moon|vendor\/native-icons)\/[\w/-]+\.(?:webp|svg)$/.test(url.pathname)&&
+             /^\?v=(?:[a-f0-9]{16}|\d{1,4}\.\d{1,4}\.\d{1,4})$/.test(url.search))visuals.add(url.href);
+        }
+      }catch{/* Resource timing is optional. Always send the program manifest. */}
+      target.postMessage({type:'pipi-programs',urls,visuals:[...visuals].slice(0,48)});
+    }
   }
   window.PipiDeviceCache={
     bind(value){

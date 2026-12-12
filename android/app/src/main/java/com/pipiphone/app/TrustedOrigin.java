@@ -17,6 +17,13 @@ final class TrustedOrigin {
 
     private TrustedOrigin(URI uri, String value) { this.uri = uri; this.value = value; }
 
+    /** New entries, including a host with a custom port, never infer HTTP. */
+    static TrustedOrigin fromInput(String input) {
+        String address = input.trim();
+        return parse(address.contains("://") ? address : "https://" + address);
+    }
+
+    /** Saved and internal addresses retain their original origin, including legacy bare IPs. */
     static TrustedOrigin parse(String input) {
         final URI parsed;
         String address = input.trim();
@@ -39,6 +46,11 @@ final class TrustedOrigin {
         if ((scheme.equals("https") && port == 443) || (scheme.equals("http") && port == 80)) port = -1;
         String normalized = scheme + "://" + host + (port == -1 ? "" : ":" + port);
         return new TrustedOrigin(URI.create(normalized), normalized);
+    }
+
+    boolean needsHttpConfirmation() {
+        // parse only permits HTTP for IP literals. No DNS lookup is needed here.
+        return "http".equals(uri.getScheme()) && !isLocalAddress(uri.getHost());
     }
 
     boolean owns(Uri candidate) {

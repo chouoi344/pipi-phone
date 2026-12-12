@@ -7,12 +7,13 @@ if(!jar||!jdk)throw Error('Usage: node tests/android-notification-service.cjs <o
 const output=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-notification-service-')),classes=path.join(output,'classes');
 fs.mkdirSync(classes);
 const stubs={
- 'android/content/Context.java':'package android.content;public class Context {}',
+ 'android/content/Context.java':'package android.content;public class Context {public static final int RECEIVER_NOT_EXPORTED=4;}',
  'android/content/BroadcastReceiver.java':'package android.content;public abstract class BroadcastReceiver {public abstract void onReceive(Context context,Intent intent);}',
  'android/content/IntentFilter.java':'package android.content;public class IntentFilter {public final String action;public IntentFilter(String action){this.action=action;}}',
  'android/app/Service.java':`package android.app; public class Service extends android.content.Context {
  public android.content.BroadcastReceiver screenReceiver;
  public void registerReceiver(android.content.BroadcastReceiver r,android.content.IntentFilter filter){if(!android.content.Intent.ACTION_SCREEN_ON.equals(filter.action))throw new AssertionError(filter.action);screenReceiver=r;}
+ public void registerReceiver(android.content.BroadcastReceiver r,android.content.IntentFilter filter,int flags){registerReceiver(r,filter);}
  public void unregisterReceiver(android.content.BroadcastReceiver r){if(screenReceiver!=r)throw new AssertionError();screenReceiver=null;}
  public void screenOn(){if(screenReceiver!=null)screenReceiver.onReceive(this,new android.content.Intent().setAction(android.content.Intent.ACTION_SCREEN_ON));}
  public static final int START_NOT_STICKY=2,STOP_FOREGROUND_REMOVE=1; public volatile int stops,foregroundStarts; public volatile int stoppedId=-1,foregroundType;public RuntimeException foregroundError;
@@ -22,7 +23,7 @@ const stubs={
  public void stopForeground(int mode){} public void stopSelf(){stops++;} public boolean stopSelfResult(int id){stoppedId=id;stops++;return true;}
  public void onTimeout(int startId,int type){} public void onDestroy(){} public android.os.IBinder onBind(android.content.Intent intent){return null;} }`,
  'android/app/Notification.java':`package android.app; public class Notification { public static final int PRIORITY_LOW=-1;
- public static class Builder { public Builder setGroup(String v){return this;} public Builder setSmallIcon(int v){return this;}
+ public static class Builder { public Builder setGroup(String v){return this;} public Builder setSmallIcon(int v){return this;} public Builder setColor(int v){return this;}
  public Builder setContentTitle(String v){return this;} public Builder setContentText(String v){return this;} public Builder setPriority(int v){return this;}
  public Builder setOnlyAlertOnce(boolean v){return this;} public Builder setContentIntent(PendingIntent v){return this;}
  public Builder setOngoing(boolean v){return this;} public Builder setShowWhen(boolean v){return this;} public Builder addAction(Action v){return this;} public Notification build(){return new Notification();} }
@@ -50,18 +51,19 @@ const stubs={
  public static void drain(){Runnable task;while((task=pending.poll())!=null)task.run();} }`,
  'android/annotation/TargetApi.java':'package android.annotation; public @interface TargetApi { int value(); }',
  'android/R.java':'package android; public class R { public static class drawable { public static final int sym_action_chat=1; } }',
+ 'com/pipiphone/app/R.java':'package com.pipiphone.app; public class R { public static class drawable { public static final int ic_notification=2; } }',
  'com/pipiphone/app/PhoneNotifications.java':`package com.pipiphone.app;
 import java.net.*;import java.io.*;import java.util.*;import java.util.concurrent.*;import java.util.concurrent.atomic.*;
 final class PhoneNotifications {
  static final Object STATE_LOCK=new Object(); static final int CONNECTION_ID=1; static final String CONNECTION_CHANNEL="test";
  static volatile boolean enabled=true,fcm,pending,healthy,local; static volatile long generation=1; static volatile String origin="http://203.0.113.23:18766",cookie="pipi_session="+"a".repeat(64),status="";
- static final int RECONNECT_JOB_ID=2003;static final String FOREGROUND_START="pipi.foreground-start";
+ static final int JOB_ID=2002, RECONNECT_JOB_ID=2003;static final String FOREGROUND_START="pipi.foreground-start";
  static final AtomicInteger syncs=new AtomicInteger(),disables=new AtomicInteger(),connections=new AtomicInteger(),open=new AtomicInteger(),maxOpen=new AtomicInteger(),reconnectJobs=new AtomicInteger(),resumes=new AtomicInteger();
  static final List<Long> synced=new CopyOnWriteArrayList<>(); static volatile CountDownLatch closing,closeGate;
  interface RunningCheck { boolean isRunning(); } interface Sync { long run(long generation,RunningCheck check) throws IOException; }
  static volatile Sync synchronization=(generation,check)->42;
  static class Settings { long getLong(String key,long fallback){return generation;} } static Settings prefs(Object context){return new Settings();}
- static boolean isEnabled(Object context){return enabled;} static String origin(Object context){return origin;} static String cookie(String server){return cookie;}
+ static boolean isEnabled(Object context){return enabled;} static String origin(Object context){return origin;} static String cookie(String server){return cookie;} static String sessionCookie(Object context,String server){return cookie;}
  static boolean active(Object context,String server,long version){return enabled&&!fcm&&server.equals(origin)&&version==generation;}
  static void channels(Object context){} static android.app.PendingIntent openApp(Object context,String role){return new android.app.PendingIntent();}
  static android.app.Notification.Builder builder(Object context,String channel){return new android.app.Notification.Builder();}
@@ -69,12 +71,12 @@ final class PhoneNotifications {
  static void authenticationExpired(Object context,String server,long version,String sentCookie,String text){if(active(context,server,version)&&java.util.Objects.equals(cookie,sentCookie))disable(context,text);}
  static void saveSessionCookie(Object context,HttpURLConnection connection,String server,String sentCookie,long version){}
  static void connectionStatus(Object context,String text){status=text;} static void disable(Object context,String text){disables.incrementAndGet();enabled=false;generation++;status=text;reconnectJobs.set(0);}
- static boolean foregroundFeedHealthy(String origin){return healthy;}static void cancelReconnect(Object context){reconnectJobs.set(0);}static void scheduleReconnect(Object context,int seconds){if(enabled)reconnectJobs.set(1);}
+ static boolean foregroundFeedHealthy(String origin){return healthy;}static boolean foregroundFeedHealthy(Object context,String origin){return healthy;}static void cancelReconnect(Object context){reconnectJobs.set(0);}static void scheduleReconnect(Object context,int seconds){if(enabled)reconnectJobs.set(1);}
  static boolean realtimeStartPending(){return pending;}static void realtimeStarted(android.content.Intent intent){if(intent!=null&&intent.getBooleanExtra(FOREGROUND_START,false))pending=false;}static boolean realtimeWanted(Object context){return enabled&&!fcm&&!healthy;}
  static void resumeFromJob(Object context,String server,long version,String sentCookie){if(active(context,server,version)&&cookie.equals(sentCookie))resumes.incrementAndGet();}
  static class AuthenticationExpired extends IOException {}
  static long sync(Object context,String server,long version,RunningCheck check) throws IOException,org.json.JSONException {syncs.incrementAndGet();synced.add(version);return synchronization.run(version,check);}
- static HttpURLConnection connect(String server,String path,String cookie,String type) throws IOException {if(!path.equals("/api/events?heartbeat=45"))throw new AssertionError("background heartbeat must be 45 seconds");connections.incrementAndGet();return new StreamConnection();}
+ static HttpURLConnection connect(String server,String path,String cookie,String type) throws IOException {if(!path.equals("/api/events?heartbeat=45&role=notify"))throw new AssertionError("background heartbeat must be 45 seconds");connections.incrementAndGet();return new StreamConnection();}
  static void await(CountDownLatch gate){if(gate==null)return;boolean interrupted=false;for(;;){try{gate.await();break;}catch(InterruptedException e){interrupted=true;}}if(interrupted)Thread.currentThread().interrupt();}
  static final class StreamConnection extends HttpURLConnection {
   boolean started,closed; StreamConnection() throws MalformedURLException {super(new URL(origin+"/api/events"));}
@@ -87,8 +89,10 @@ final class PhoneNotifications {
 }`
 };
 stubs['com/pipiphone/app/AppMode.java']='package com.pipiphone.app;final class AppMode {static boolean local;static boolean isLocal(Object context){return local;}}';
+stubs['com/pipiphone/app/TrustedOrigin.java']='package com.pipiphone.app;final class TrustedOrigin {final String value;TrustedOrigin(String value){this.value=value;}}';
+stubs['com/pipiphone/app/LocalNodeServer.java']='package com.pipiphone.app;final class LocalNodeServer {static String gate(String origin){return "local-gate";}static TrustedOrigin startBlocking(Object context,long timeoutMs){return new TrustedOrigin(PhoneNotifications.origin);}static void wake(Object context){}static boolean wakeBlocking(Object context){return true;}}';
 stubs['android/util/Log.java']='package android.util;public class Log {public static int w(String tag,String text,Throwable error){return 0;}}';
-stubs['com/pipiphone/app/FcmTransport.java']='package com.pipiphone.app;final class FcmTransport {static boolean active(Object context){return PhoneNotifications.fcm;}}';
+stubs['com/pipiphone/app/FcmTransport.java']='package com.pipiphone.app;final class FcmTransport {static boolean active(Object context){return PhoneNotifications.fcm;}static int checks;static void checkRegistration(Object context,long generation){checks++;}}';
 for(const [name,source] of Object.entries(stubs)){const file=path.join(output,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,source);}
 const production=process.env.PIPI_ANDROID_SERVICE_SOURCE||path.resolve(__dirname,'../android/app/src/main/java/com/pipiphone/app/PhoneNotificationsService.java');
 execFileSync(path.join(jdk,'bin','javac'),['-encoding','UTF-8','-cp',path.resolve(jar),'-d',classes,...Object.keys(stubs).map(name=>path.join(output,name)),production,path.resolve(__dirname,'../android/app/src/main/java/com/pipiphone/app/CompatNotificationBinding.java'),path.resolve(__dirname,'../android/app/src/main/java/com/pipiphone/app/PhoneNotificationsJobService.java'),path.resolve(__dirname,'../android/tests/PhoneNotificationsServiceTest.java'),path.resolve(__dirname,'../android/tests/PhoneNotificationsJobServiceTest.java')],{stdio:'inherit'});

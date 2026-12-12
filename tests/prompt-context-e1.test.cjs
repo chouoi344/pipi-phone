@@ -36,7 +36,7 @@ test('both prompt entrances preserve exact bound persona, user identity and rela
   const initial=P.system(s,f.role).content;assert.equal(Providers.context(s,f.role)[0].content,initial);
   assert.ok(initial.startsWith('# 角色设定\n角色设定：'+s.rolePersonas[0].prompt));
   assert.match(initial,/用户身份：用户身份甲\n独立用户资料\n关系：约定关系/);
-  assert.match(initial,/纯线上关系/);assert.match(initial,/严禁输出任何括号、星号或第三人称动作/);
+  assert.match(initial,/纯线上关系/);assert.match(initial,/默认直接说话，不加动作、神态或心理旁白/);
   assert.doesNotMatch(initial,/PRIVATE_OTHER|<turn_context>|当前时间|未填写|未设置/);
   f.add('user','初次消息');await P.run(f.options);
   s.wallet.roleBalances[f.roleId]=98765;s.engine.data.actions.roleMedia=[{id:'MEDIA_NEW',roleId:f.roleId,prompt:'新图片'}];
@@ -48,15 +48,15 @@ test('both prompt entrances preserve exact bound persona, user identity and rela
   assert.equal(summarized,initial+'\n\n# 之前聊天的整理记录\n只在摘要刷新时更新');
 });
 
-test('sample pairs follow the sole system; 24-turn summary preserves the latest 16 full rounds, pairs and authoritative history',async()=>{
+test('24-turn summary preserves the latest 16 real rounds and authoritative history without retired sample pairs',async()=>{
   const f=fixture({capacity:3500});f.role.sampleDialogs=[{user:'例问原文',assistant:'例答原文'}];
   for(let i=0;i<24;i++){f.add('user','问'+i+'甲'.repeat(130));f.add('assistant','答'+i+'乙'.repeat(130));}f.add('user','最新问题');
   const before=structuredClone(f.state.messages),recent=before.slice(-31);
   await P.run(f.options);assert.equal(f.requests[0].purpose,'compress');
   const sent=f.requests.at(-1).messages;assert.equal(sent.filter(message=>message.role==='system').length,1);
-  assert.deepEqual(sent.slice(1,3),[{role:'user',content:'例问原文'},{role:'assistant',content:'例答原文'}]);
+  assert.doesNotMatch(JSON.stringify(sent),/例问原文|例答原文|示例对话/);
   assert.match(sent[0].content,/# 之前聊天的整理记录\n旧事摘要$/);
-  assert.deepEqual(sent.slice(3).map(message=>({role:message.role,content:plain(message.content)})),recent.map(message=>({role:message.sender,content:message.content})));
+  assert.deepEqual(sent.slice(1).map(message=>({role:message.role,content:plain(message.content)})),recent.map(message=>({role:message.sender,content:message.content})));
   assert.deepEqual(f.state.messages,before);assert.doesNotMatch(JSON.stringify(f.requests[0].messages),/turn_context|例问原文/);
 });
 
@@ -76,13 +76,13 @@ test('actual model Step 0/1/2 bodies own independent projections; frozen time, w
   assert.equal(f.state.engine.data.compression.estimates[f.roleId].estimatedTokens,P.estimate(bodies[2]));
 });
 
-test('an oversized actual tools schema rejects that candidate; text-only fallback sends no tools or duplicate action',async t=>{
+test('oversized tools on ordinary chat keep the current model in text mode without duplicate actions',async t=>{
   const f=fixture({capabilities:['text','tool_use'],capacity:1000});f.add('user','普通回复');
   f.state.settings.ai.models.push({...f.state.settings.ai.models[0],id:'text',model:'text-fallback',capabilities:['text']});f.state.settings.ai.assign.chatFallbacks=['text'];
   const schema={...definition,function:{...definition.function,description:'巨大工具定义'.repeat(3000)}},bodies=[];
   assert.ok(P.estimate({messages:[],tools:[schema]})>1000);
-  t.mock.method(Providers,'request',async(config,_route,{body})=>{bodies.push(body);assert.equal(config.id,'text');return {choices:[{message:{content:'备用正常回答。'}}]};});
-  assert.equal(await P.run({...f.options,modelApi:Models,tools:[schema],executeTool:async()=>assert.fail('plain fallback must not execute a tool')}),'备用正常回答。');
+  t.mock.method(Providers,'request',async(config,_route,{body})=>{bodies.push(body);assert.equal(config.id,'main');return {choices:[{message:{content:'本轮文字回答。'}}]};});
+  assert.equal(await P.run({...f.options,modelApi:Models,tools:[schema],executeTool:async()=>assert.fail('plain fallback must not execute a tool')}),'本轮文字回答。');
   assert.equal(bodies.length,1);assert.equal(bodies[0].tools,undefined);assert.equal(P.estimate(bodies[0]),P.estimate(bodies[0].messages));
 });
 
@@ -152,7 +152,7 @@ test('real legacy HTTP completion sends the shared stable system, bound identity
     assert.equal(await Providers.completion(s,f.role,{targetId:target.id}),'本机正常回答。');
     const body=bodies.at(-1);assert.equal(body.messages.filter(message=>message.role==='system').length,1);assert.equal(body.messages[0].content,Providers.context(s,f.role)[0].content);
     assert.match(body.messages[0].content,/用户身份\n保留用户资料\n关系：约定关系/);assert.doesNotMatch(body.messages[0].content,/<turn_context>|OWN_MEDIA|当前时间/);
-    assert.match(block(body.messages),/OWN_MEDIA/);assert.equal(plain(body.messages.at(-1).content),'最新用户内容');assert.doesNotMatch(JSON.stringify(body),/cache_control|system_reminder/);
+    assert.match(block(body.messages),/OWN_MEDIA/);assert.equal(plain(body.messages.at(-1).content),'最新用户内容');assert.doesNotMatch(JSON.stringify(body),/cache_control|system_reminder|例问|例答|示例对话/);
   }
   assert.equal(bodies.length,2);
 });
@@ -176,9 +176,9 @@ test('time gap appears only after 30+ minutes, disabled payments/moments stay ou
   const ctx=block(f.requests[0].messages);
   assert.match(ctx,/距离上次聊天已过去约 5 小时（上次在今天 09:00）。/);
   assert.doesNotMatch(ctx,/隐藏动态|零钱余额|或朋友圈/);
-  assert.match(ctx,/头像或封面的图片媒体/);
+  assert.match(ctx,/你最近生成的图片媒体/);assert.doesNotMatch(ctx,/可用于发送/);
 
-  assert.match(ScheduleCore.buildOnlineRules('正常线上聊天',false,'follow_persona'),/纯线上网恋\/好友关系/);
+  assert.match(ScheduleCore.buildOnlineRules('正常线上聊天',false,'follow_persona'),/纯线上互动，双方关系按人设/);
 
   R.apply(f.state,'memory',{enabled:true});
   let memReq;
@@ -188,4 +188,63 @@ test('time gap appears only after 30+ minutes, disabled payments/moments stay ou
   });
   assert.match(memReq[0].content,/换算成具体日期|玩笑\/反话\/玩梗/);
   assert.match(memReq[1].content,/参考当前时间：2026-12-07 星期一 14:00/);
+});
+
+test('built-in prompts enforce strict online boundary, persona-first style, universal tool autonomy, and zero WeChat brand leaks',()=>{
+  const f=fixture();
+  const sys=P.system(f.state,f.role).content;
+  assert.match(sys,/纯线上关系/);
+  assert.match(sys,/语言（含外语）、文风、脾气与表达方式完全以「角色设定」为准/);
+  assert.doesNotMatch(sys,/示例对话/);
+  assert.match(sys,/即使角色设定未提及，也可根据你的人物设定与当下语境，自然、合理地自主调用/);
+  assert.doesNotMatch(sys,/微信|\[\[表情:主题\]\]|高冷或寡言/);
+  const actions=require('../lib/engine/actions.cjs');
+  const patTool=actions.definitions(f.state,f.role,true).find(t=>t.function.name==='pat_user');
+  assert.doesNotMatch(patTool.function.description,/微信/);
+  const photo=require('../lib/engine/photo-actions.cjs');
+  assert.match(photo.definition.function.description,/当场景或心情契合你的人设/);
+});
+test('篇幅提醒只跟当前输入，旧消息、引用、自动任务和闲聊不改变下一轮的风格',async()=>{
+  const f=fixture();
+  const send=async(text,extra={},opts={})=>{
+    f.add('user',text,extra);
+    await P.run({...f.options,...opts});
+    return block(f.requests.at(-1).messages);
+  };
+  assert.match(await send('这次我只想听你说一句加油。'),/本轮对方明确只要一句/);
+  assert.match(await send('今天只想听哥哥说一句加油，别给建议，也别给我发红包。'),/本轮对方明确只要一句/);
+  assert.doesNotMatch(await send('换个话题吧。',{meta:{quote:{content:'只回一句',type:'text'}}}),/本轮若明确限定了回复长度|本轮对方明确只要一句/);
+  assert.doesNotMatch(await send('刚才看到一句很有趣的话。'),/本轮若明确限定了回复长度|本轮对方明确只要一句/);
+  assert.doesNotMatch(await send('只回一句',{}, {instruction:'按任务约定提醒。'}),/本轮若明确限定了回复长度|本轮对方明确只要一句/);
+  assert.match(await send('Please reply in just one sentence.'),/本轮对方明确只要一句/);
+  for(const negative of ['不要只回一句。','他昨天说“只回一句”，你怎么想？','这次不用一句话概括。',"Don't reply in just one sentence."]){
+    assert.doesNotMatch(await send(negative),/本轮对方明确只要一句/);
+  }
+  assert.match(await send('请用两句话讲完。'),/本轮若明确限定了回复长度/);
+});
+
+test('只要指定内容时保留角色口吻，不把闲聊、否定和转述当成用户限制',async()=>{
+  const f=fixture();
+  const send=async text=>{
+    f.add('user',text);
+    await P.run(f.options);
+    return block(f.requests.at(-1).messages);
+  };
+  assert.match(await send('晚上想找首安静的歌，给我一个歌名就好，不用列表。'),/只给对方指定的内容/);
+  assert.match(await send('只说书名和最终颜色。'),/只给对方指定的内容/);
+  assert.match(await send('好啦，忙里偷闲结束。想听你讲一句晚安，不用解释。'),/本轮对方明确只要一句/);
+  assert.match(await send('那我偷闲一会儿。陪我说一句悄悄话。'),/本轮对方明确只要一句/);
+  for(const sample of ['刚才小李给我一个歌名就好了。','不用只说名字，告诉我原因。','平时我想听你讲一句晚安就能睡着。','只说不做有什么用？','她只说了一句就走了。','他告诉我“给我一个歌名就好”。','换个话题吧。']){
+    assert.doesNotMatch(await send(sample),/只给对方指定的内容|本轮对方明确只要一句/);
+  }
+});
+
+test('自动提炼与手动保存的记忆不会一律写成用户已确认',()=>{
+  const {state,role}=fixture();
+  const cards=[{content:'杯子叫小云朵',memoryType:'FACT'},{content:'之前喜欢橙色'}];
+  const context=P.turnContext(state,role,AT,{cards});
+  assert.doesNotMatch(context,/用户明确保存/);
+  assert.match(context,/最新明确说法/);
+  assert.match(context,/\[FACT\] 杯子叫小云朵\n之前喜欢橙色/);
+  assert.doesNotMatch(P.turnContext(state,role,AT),/最新明确说法/);
 });

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; style-src 'self' file: 'unsafe-inline'; script-src 'self' file:; img-src 'self' file: data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<title>屁屁机 · 皮肤组件库</title>
+<link rel="stylesheet" href="library.css">
+<script defer src="library-data.js"></script><script defer src="library.js"></script>
+</head>
+<body>
+<header><div class="wrap"><div class="brand"><img width="34" height="34" alt="" src="../../public/icons/pipi.svg"><b>屁屁机</b><small>设计参考</small></div><div id="release"></div></div></header>
+<main class="wrap">
+<div class="lead"><div><h1>皮肤组件库</h1><p id="summary">对照经典、水滴和月白中的同一控件。</p></div><button class="primary" id="start">起草新皮肤　↗</button></div>
+<div class="bar">
+<nav id="tabs" aria-label="查看内容"></nav>
+<label id="find"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="8.5" cy="8.5" r="6.2"/><path d="M13 13l5 5"/></svg><input type="search" id="search" autocomplete="off" placeholder="搜索名称、选择器或文件" aria-label="搜索当前栏目"></label>
+</div>
+<div id="controls"></div><section id="main"></section>
+<footer>当前项目的本地开发资料 · 参考图使用虚构资料。源码登记与实际验收分开记录。<div><a href="README.md">换肤指南</a>　<a href="SKIN_ACCEPTANCE_PLAYBOOK.md">验收手册</a>　<a href="UI_SKIN_COVERAGE_REGISTRY.json">源码清单</a></div></footer>
+</main>
+<dialog id="info" aria-label="详情"><div class="tools"><span id="kind"></span><button id="close" aria-label="关闭详情">关闭　×</button></div><div id="detail"></div></dialog><div id="notice" role="status" hidden></div>
+</body></html>

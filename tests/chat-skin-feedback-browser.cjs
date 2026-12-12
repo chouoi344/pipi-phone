@@ -26,7 +26,17 @@ async function main() {
         });
         if (skin === 'waterdrop') {
           assert.match(styles[0], /linear-gradient/);
-          assert.equal(styles[0], styles[1], 'incoming/outgoing waterdrop glass');
+          const expected=await page.evaluate(()=>{
+            const view=document.getElementById('view'),sample=document.createElement('div');
+            view.appendChild(sample);
+            const result=['--waterdrop-glass','--waterdrop-glass-self'].map(token=>{
+              sample.style.backgroundImage='var('+token+')';
+              return getComputedStyle(sample).backgroundImage;
+            });
+            sample.remove();
+            return result;
+          });
+          assert.deepEqual(styles,expected,'incoming and outgoing bubbles use their own glass tokens');
         }
         const swipeColors = await page.evaluate(() => {
           const samples = document.createElement('div');
@@ -36,7 +46,8 @@ async function main() {
           samples.remove();
           return colors;
         });
-        assert.deepEqual(swipeColors, ['rgb(250, 157, 59)', 'rgb(250, 81, 81)', 'rgb(250, 157, 59)', 'rgb(250, 157, 59)'], 'actual and documented swipe actions distinguish unread amber from delete red');
+        const unread=skin==='waterdrop'?'rgb(40, 88, 90)':'rgb(148, 96, 34)';
+        assert.deepEqual(swipeColors,[unread,'rgb(195, 57, 57)',unread,unread],'swipe actions keep legible white labels and distinguish deletion');
         await page.addScriptTag({path:path.join(root,'../src/web/core/view-stack.js')});
         const feedback = await page.evaluate(() => {
           const date = getComputedStyle(document.querySelector('.message-date'));

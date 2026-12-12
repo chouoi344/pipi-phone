@@ -76,6 +76,28 @@ test('keyboard activation opens avatar details immediately without patting',()=>
 test('an already focused composer does not block avatar details',()=>{
   const f=fixture();f.scope.document.activeElement={closest:()=>true};f.tap(f.avatars[1]);f.advance(280);assert.deepEqual(f.navigation,[{name:'role',arg:'alice'}]);
 });
+for(const [index,name] of [[0,'profile'],[1,'role']])test('a cached chat can open '+name+' again after returning',()=>{
+  const f=fixture(),avatar=f.avatars[index];
+  f.tap(avatar);f.advance(280);
+  vm.runInContext("route={name:'chat',arg:'alice'}",f.scope);
+  avatar.isConnected=true;
+  f.tap(avatar);f.advance(280);
+  assert.deepEqual(f.navigation.map(item=>item.name),[name,name]);
+  assert.deepEqual(f.calls,[]);
+});
+test('leaving and returning cannot revive an old tap or turn the next tap into a pat',()=>{
+  const f=fixture(),avatar=f.avatars[1];
+  f.tap(avatar);
+  vm.runInContext("route={name:'chat',arg:'alice'}",f.scope);
+  f.advance(80);f.tap(avatar);f.advance(280);
+  assert.deepEqual(f.calls,[]);
+  assert.deepEqual(f.navigation,[{name:'role',arg:'alice'}]);
+});
+test('the avatar timer stays cancelled when a new instance of the same route is active',()=>{
+  const f=fixture();f.tap(f.avatars[0]);
+  vm.runInContext("route={name:'chat',arg:'alice'}",f.scope);
+  f.advance(280);assert.deepEqual(f.navigation,[]);
+});
 test('a pending avatar single tap survives a same-page refresh',()=>{
   const f=fixture(),old=f.avatars[1],next={...old,isConnected:true};next.row={...old.row};next.closest=()=>next.row;next.row.querySelector=()=>next;
   f.tap(old);old.isConnected=false;f.avatars[1]=next;f.api.bindChat();f.advance(280);assert.deepEqual(f.navigation,[{name:'role',arg:'alice'}]);
@@ -120,11 +142,11 @@ for(const message of [{id:'image',type:'image'},{id:'voice',type:'voice'},{id:'t
   const f=fixture([{...message,content:'test'}]);f.bubbles[0].ondblclick(f.event());assert.deepEqual(f.readers,[]);
 });
 test('text long press and context menu keep their own interaction',()=>{
-  const f=fixture([{id:'text',type:'text',content:'hello'}]),el=f.bubbles[0];el.onpointerdown(f.event());f.advance(500);el.onpointerup();el.onclick();el.ondblclick(f.event());assert.equal(f.menus,1);assert.deepEqual(f.readers,[]);
+  const f=fixture([{id:'text',type:'text',content:'hello'}]),el=f.bubbles[0];el.onpointerdown(f.event({pointerId:1,isPrimary:true}));f.advance(500);el.onpointerup(f.event({pointerId:1,isPrimary:true}));el.onclick();el.ondblclick(f.event());assert.equal(f.menus,1);assert.deepEqual(f.readers,[]);
   f.api.closeModal();el.oncontextmenu(f.event());el.ondblclick(f.event());assert.equal(f.menus,2);assert.deepEqual(f.readers,[]);
 });
 test('dragging and cancelling payment cards cannot open a transaction',()=>{
-  for(const gesture of ['drag','cancel']){const f=fixture([{id:'payment',type:'redpacket',content:'packet',meta:{transactionId:'tx'}}]),el=f.bubbles[0];el.onpointerdown(f.event());if(gesture==='drag')el.onpointermove(f.event({clientX:55}));else el.onpointercancel();el.onpointerup();el.onclick();assert.equal(f.payments,0);}
+  for(const gesture of ['drag','cancel']){const f=fixture([{id:'payment',type:'redpacket',content:'packet',meta:{transactionId:'tx'}}]),el=f.bubbles[0];el.onpointerdown(f.event({pointerId:1,isPrimary:true}));if(gesture==='drag')el.onpointermove(f.event({pointerId:1,isPrimary:true,clientX:55}));else el.onpointercancel(f.event({pointerId:1,isPrimary:true}));el.onpointerup(f.event({pointerId:1,isPrimary:true}));el.onclick();assert.equal(f.payments,0);}
 });
 
 function offlineSearchScope(inputs) {
@@ -146,7 +168,7 @@ function searchFixture(){
   const scope=offlineSearchScope({messages});
   vm.runInContext(`const state={messages,profile:{name:'me'}},route={arg:'alice'},icons={search:''};let chatSearch='',chatSearchFilter='all',chatSearchDate='';
     function roleById(id){return {id,name:'Alice'};}function roleName(r){return r.name;}function header(){return '';}function avatar(){return '';}function esc(value){return String(value);}function richText(value){return value;}function preview(m){return m.content;}function shortTime(){return '';}function safeImage(value){return value==='safe';}
-    ${productFunction('loadedSearchMessages')}${productFunction('highlightSearchText')}${productFunction('bindHistorySearch')}
+    ${productFunction('loadedSearchMessages')}${productFunction('highlightSearchText')}${productFunction('bindExtraSearch')}${productFunction('bindHistorySearch')}
     globalThis.render=(term,filter,date)=>{chatSearch=term;chatSearchFilter=filter;chatSearchDate=date;bindHistorySearch();return area.innerHTML;};`,scope);
   return (...values)=>[...scope.render(...values).matchAll(/data-search-message="([^"]+)"/g)].map(m=>m[1]);
 }
@@ -163,21 +185,21 @@ test('chat search payment category includes both transaction types and date alon
 test('global search includes older hidden-conversation text and preserves contact matching separately',()=>{
   const scope=offlineSearchScope({});vm.runInContext(`const route={name:'global-search'},state={profile:{name:'me'},roles:[{id:'alice',name:'Alice',hidden:true}],messages:[{id:'old',roleId:'alice',sender:'assistant',type:'text',content:'old needle',createdAt:1},{id:'latest',roleId:'alice',sender:'user',type:'text',content:'new message',createdAt:2}]};let globalSearchTerm='needle';
     const icons={search:''};function roleById(id){return state.roles.find(r=>r.id===id);}function roleName(r){return r.name;}function avatar(){return '';}function shortTime(){return '';}function richText(x){return x;}function esc(x){return String(x);}function preview(m){return m.content;}function header(){return '';}function iconButton(){return '';}function tabbar(){return '';}
-    ${productFunction('renderGlobalSearch')}${productFunction('syncSearchGroups')}${productFunction('bindExtraSearch')}${productFunction('loadedSearchMessages')}${productFunction('highlightSearchText')}${productFunction('bindHistorySearch')}
+    ${productFunction('renderGlobalSearch')}${productFunction('syncSearchGroups')}${productFunction('bindExtraSearch')}${productFunction('loadedSearchMessages')}${productFunction('highlightSearchText')}${productFunction('bindExtraSearch')}${productFunction('bindHistorySearch')}
     globalThis.render=()=>{bindHistorySearch();return renderGlobalSearch()+area.innerHTML;};`,scope);
   const html=scope.render();assert.match(html,/data-global-message="old"/);assert.doesNotMatch(html,/data-global-message="latest"/);assert.match(html,/联系人/);assert.match(html,/聊天记录/);assert.match(html,/cancel-global-search/);assert.doesNotMatch(html,/bottom-tabs|nav-title|new-menu/);
 });
 
 function readFixture(hidden=false,name='chat'){
   const calls=[],pending=[],toasts=[],document={hidden},scope=vm.createContext({window:{},document,calls,pending,toasts});
-  vm.runInContext(`const sessionConfirmed=true,sessionWritable=()=>true;let state=null,route={name:${JSON.stringify(name)},arg:'alice'},modalOpen=false,childDialog=null,pendingRender=false,refreshes=0;const pendingSends=new Map(),readRequests=new Set();function trackNewChatMessages(){}function roleById(id){return state?.roles.find(r=>r.id===id);}function refresh(){refreshes++;}
+  vm.runInContext(`const sessionConfirmed=true,sessionWritable=()=>true;let state=null,route={name:${JSON.stringify(name)},arg:'alice'},modalOpen=false,childDialog=null,pendingRender=false,refreshes=0;const pendingSends=new Map(),failedSends=new Map(),readRequests=new Set();function trackNewChatMessages(){}function roleById(id){return state?.roles.find(r=>r.id===id);}function refresh(){refreshes++;}
     function toast(text){toasts.push(text);}function act(type,payload){calls.push({type,...payload});return new Promise((resolve,reject)=>pending.push({resolve:()=>{state.roles.find(r=>r.id===payload.roleId).unread=0;resolve();},reject}));}
     let composeComposing=false,searchComposing=false,recordingSession=null;
     const view={querySelector:()=>null};function captureChatLayout(){}function restoreChatLayout(){}
     ${source.match(/^  const roleRoutes=.*$/m)[0]}
     ${productFunction('setState')}${productFunction('syncVisibleChatRead')}${productFunction('flushRender')}
     globalThis.api={setState,syncVisibleChatRead,state:()=>state,refreshes:()=>refreshes,pending:()=>pendingRender};`,scope);
-  const deliver=()=>scope.api.setState({roles:[{id:'alice',unread:2},{id:'bob',unread:3}]});
+  const deliver=()=>scope.api.setState({...require('../lib/state.cjs').initial(),roles:[{id:'alice',unread:2},{id:'bob',unread:3}]});
   const settle=async(error)=>{if(error)pending.at(-1).reject(new Error(error));else pending.at(-1).resolve();await Promise.resolve();await Promise.resolve();await Promise.resolve();};
   return {scope,document,calls,pending,toasts,deliver,settle,api:scope.api};
 }
@@ -206,4 +228,16 @@ test('an unfocused web chat preserves unread until the window regains focus',asy
   f.deliver();assert.equal(f.calls.length,0);assert.equal(f.api.state().roles[0].unread,2);
   focused=true;f.api.syncVisibleChatRead();assert.equal(f.calls.length,1);await f.settle();
   assert.equal(f.api.state().roles[0].unread,0);
+});
+
+test('a pending notification or detached search must never mark the restored chat read',()=>{
+  const f=readFixture();
+  f.scope.window.PipiPageState={hasPendingChat:()=>true};
+  f.deliver();assert.equal(f.calls.length,0);
+  f.scope.window.PipiPageState.hasPendingChat=()=>false;
+  f.scope.window.PipiStateSync={client:{paging:{info:()=>({endId:'earlier'})}}};
+  f.api.syncVisibleChatRead();assert.equal(f.calls.length,0);
+  f.scope.window.PipiStateSync=null;
+  f.api.state().messages=[{roleId:'alice',id:'first'},{roleId:'alice',id:'last'},{roleId:'bob',id:'other'}];
+  f.api.syncVisibleChatRead();assert.equal(f.calls[0].throughMessageId,'last');
 });

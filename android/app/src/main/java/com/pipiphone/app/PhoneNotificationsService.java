@@ -52,10 +52,17 @@ public final class PhoneNotificationsService extends Service {
         super.onCreate();
         screenReceiver=new BroadcastReceiver() {
             @Override public void onReceive(Context context,Intent intent) {
-                if(Intent.ACTION_SCREEN_ON.equals(intent.getAction()) && System.nanoTime()-lastHealthyNano > 45_000_000_000L)nudgeReconnect();
+                if(Intent.ACTION_SCREEN_ON.equals(intent.getAction())){
+                    if(AppMode.isLocal(PhoneNotificationsService.this))LocalNodeServer.wake(PhoneNotificationsService.this);
+                    if(System.nanoTime()-lastHealthyNano > 45_000_000_000L)nudgeReconnect();
+                }
             }
         };
-        registerReceiver(screenReceiver,new IntentFilter(Intent.ACTION_SCREEN_ON));
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(screenReceiver, new IntentFilter(Intent.ACTION_SCREEN_ON), Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(screenReceiver, new IntentFilter(Intent.ACTION_SCREEN_ON));
+        }
         connectivity=getSystemService(ConnectivityManager.class);
         networkCallback=new ConnectivityManager.NetworkCallback() {
             @Override public void onAvailable(Network network) { networkChanged(network,true); }
@@ -77,7 +84,8 @@ public final class PhoneNotificationsService extends Service {
     }
 
     private final class ConnectionRun {
-        final String origin, cookie;
+        volatile String origin;
+        final String cookie;
         final long generation;
         int startId;
         volatile boolean cancelled;
@@ -89,11 +97,18 @@ public final class PhoneNotificationsService extends Service {
             this.origin=origin; this.generation=generation; this.cookie=cookie; this.startId=startId;
         }
         boolean active() {
-            return !cancelled && current == this && PhoneNotifications.active(PhoneNotificationsService.this,origin,generation)
-                    && CompatNotificationBinding.cookieDigest(cookie).equals(CompatNotificationBinding.cookieDigest(PhoneNotifications.cookie(origin)));
+            if (cancelled || current != this) return false;
+            String live = origin;
+            if ((live == null || live.isEmpty()) && AppMode.isLocal(PhoneNotificationsService.this)) {
+                return PhoneNotifications.isEnabled(PhoneNotificationsService.this)
+                        && PhoneNotifications.prefs(PhoneNotificationsService.this).getLong("generation", 0) == generation;
+            }
+            return PhoneNotifications.active(PhoneNotificationsService.this,live,generation)
+                    && CompatNotificationBinding.cookieDigest(cookie).equals(CompatNotificationBinding.cookieDigest(PhoneNotifications.sessionCookie(PhoneNotificationsService.this,live)));
         }
         boolean matches(String origin, long generation, String cookie) {
-            return this.origin.equals(origin) && this.generation == generation && CompatNotificationBinding.cookieDigest(this.cookie).equals(CompatNotificationBinding.cookieDigest(cookie))
+            return (this.origin != null ? this.origin.equals(origin) : origin == null) && this.generation == generation
+                    && CompatNotificationBinding.cookieDigest(this.cookie).equals(CompatNotificationBinding.cookieDigest(cookie))
                     && !cancelled && !finished;
         }
         void cancel() {
@@ -136,12 +151,6 @@ public final class PhoneNotificationsService extends Service {
         // including duplicate starts, logout and the healthy-page handover.
         boolean promoted=Build.VERSION.SDK_INT<26 || promoteForeground();
         PhoneNotifications.realtimeStarted(intent);
-        if (AppMode.isLocal(this)) {
-            if(current!=null)current.cancel();
-            running=false;
-            stopCurrentStart(startId);
-            return START_NOT_STICKY;
-        }
         if(!promoted){
             if(current!=null)current.cancel();
             running=false;stopCurrentStart(startId);return START_NOT_STICKY;
@@ -160,9 +169,9 @@ public final class PhoneNotificationsService extends Service {
         }
         String serverOrigin = PhoneNotifications.origin(this);
         long generation = PhoneNotifications.prefs(this).getLong("generation", 0);
-        String cookie = PhoneNotifications.cookie(serverOrigin);
+        String cookie = PhoneNotifications.sessionCookie(this, serverOrigin);
         if (cookie == null) {
-            PhoneNotifications.authenticationExpired(this, serverOrigin, generation, null, "登录已失效，重新登录后恢复后台通知");
+            if (!serverOrigin.isEmpty()) PhoneNotifications.authenticationExpired(this, serverOrigin, generation, null, "登录已失效，重新登录后恢复后台通知");
             stopCurrentStart(startId);
             return START_NOT_STICKY;
         }
@@ -187,13 +196,15 @@ public final class PhoneNotificationsService extends Service {
     }
 
     private Notification connectionNotification() {
+        boolean local = AppMode.isLocal(this);
         PendingIntent stop = PendingIntent.getService(this, 0,
                 new Intent(this, PhoneNotificationsService.class).setAction("stop"),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return PhoneNotifications.builder(this, PhoneNotifications.CONNECTION_CHANNEL)
                 .setGroup("pipi.connection")
-                .setSmallIcon(android.R.drawable.sym_action_chat).setContentTitle("小手机后台连接")
-                .setContentText("正在后台接收好友消息")
+                .setSmallIcon(R.drawable.ic_notification).setColor(0xFF07C160)
+                .setContentTitle(local ? "屁屁机后台运行中" : "屁屁机后台连接")
+                .setContentText(local ? "正在后台接收主动消息与定时提醒" : "正在后台接收好友消息")
                 .setPriority(Notification.PRIORITY_LOW).setOnlyAlertOnce(true)
                 .setContentIntent(PhoneNotifications.openApp(this, null)).setOngoing(true)
                 .setShowWhen(false).addAction(new Notification.Action.Builder(null, "停止后台通知", stop).build()).build();
@@ -217,9 +228,16 @@ public final class PhoneNotificationsService extends Service {
         while (run.active()) {
             synchronized(run) { run.reconnectRequested=false; }
             try {
+                boolean local = AppMode.isLocal(this);
+                if (local && (run.origin == null || run.origin.isEmpty() || LocalNodeServer.gate(run.origin) == null)) {
+                    TrustedOrigin started = LocalNodeServer.startBlocking(this, 15000);
+                    if (started == null) throw new IOException("本机服务启动超时");
+                    run.origin = started.value;
+                    if (!run.active()) break;
+                }
                 long revision = PhoneNotifications.sync(this, run.origin, run.generation, run::active);
                 if (revision < 0 || !run.active()) break;
-                HttpURLConnection connection = PhoneNotifications.connect(run.origin, "/api/events?heartbeat=45", run.cookie, "text/event-stream");
+                HttpURLConnection connection = PhoneNotifications.connect(run.origin, "/api/events?heartbeat=45&role=notify", run.cookie, "text/event-stream");
                 run.stream = connection;
                 if (!run.active()) break;
                 if (run.reconnectRequested) continue;
@@ -229,7 +247,7 @@ public final class PhoneNotificationsService extends Service {
                 PhoneNotifications.saveSessionCookie(this, connection, run.origin, run.cookie, run.generation);
                 if (!run.active()) break;
                 lastHealthyNano=System.nanoTime();streamStale=false;
-                updateStatus(run, "实时连接中；系统另有延迟补收");
+                updateStatus(run, local ? "本机后台运行中；锁屏可收主动消息与提醒" : "实时连接中；系统另有延迟补收");
                 PhoneNotifications.cancelReconnect(this);
                 reconnectSeconds = 2;
                 try (BufferedReader input = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
@@ -300,7 +318,7 @@ public final class PhoneNotificationsService extends Service {
             catch(RuntimeException error){android.util.Log.w("PipiNotifications","系统网络回调已不可用",error);}
             finally {networkCallback=null;}
         }
-        if(PhoneNotifications.isEnabled(this)&&!PhoneNotifications.foregroundFeedHealthy(PhoneNotifications.origin(this)))PhoneNotifications.scheduleReconnect(this,30);
+        if(PhoneNotifications.isEnabled(this)&&!PhoneNotifications.foregroundFeedHealthy(this,PhoneNotifications.origin(this)))PhoneNotifications.scheduleReconnect(this,30);
         worker.shutdownNow();
         super.onDestroy();
     }

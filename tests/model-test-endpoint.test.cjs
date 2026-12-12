@@ -277,7 +277,7 @@ test('model-test HTTP dispatches six kinds to the selected model and preserves s
   for(const key of ['settings','roles','messages','personas','memories','profile'])assert.deepEqual(after[key],before[key]);
   const config=(await f.request('/api/engine/config')).body;
   assert.equal(config.usage.reduce((sum,item)=>sum+item.count,0),6);
-  const usage=await f.request('/api/engine/usage?range=all');assert.equal(usage.status,200);assert.equal(usage.body.summary.count,6);assert.equal(usage.body.logs.items.length,6);assert.equal(usage.body.trend.length,7);assert.ok(usage.body.logs.items.every(row=>row.durationMs>=0&&row.success));assert.ok(!JSON.stringify(usage.body).includes('ISOLATED_MODEL_ENDPOINT_KEY'));
+  const usage=await f.request('/api/engine/usage?range=all');assert.equal(usage.status,200);assert.equal(usage.body.summary.count,6);assert.equal(usage.body.logs.items.length,6);assert.equal(usage.body.trend.length,7);assert.ok(usage.body.logs.items.every(row=>row.durationMs>=0&&row.success));assert.ok(usage.body.logs.items.every(row=>row.purpose==='test'));assert.ok(!JSON.stringify(usage.body).includes('ISOLATED_MODEL_ENDPOINT_KEY'));
   assert.equal((await f.request('/api/engine/usage?range=invalid')).status,400);
 });
 
@@ -297,7 +297,7 @@ test('model-test HTTP exposes provider failures, rejects empty outputs and never
   assert.equal((await f.request('/api/engine/models/test',{modelId:'image-selected'})).body.code,'UNSUPPORTED_TEST');
   assert.equal((await f.request('/api/engine/models/test',{})).status,404);
   assert.equal(f.seen.length,count);
-  assert.ok(f.state().engine.usage.every(record=>record.success===false));
+  assert.ok(f.state().engine.usage.every(record=>record.success===false));assert.ok(f.state().engine.usage.every(record=>record.purpose==='test'));
 });
 
 test('model-test uses selected native protocols and reports failed empty vectors accurately without changing its input',async t=>{

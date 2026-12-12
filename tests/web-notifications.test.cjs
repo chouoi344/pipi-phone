@@ -44,7 +44,7 @@ test('web permission is requested synchronously inside the enabling click and pr
 });
 
 test('web hidden delivery includes the current chat, defaults to a private body and focuses the existing opener',async()=>{
-  const f=fixture();await f.api.setWebEnabled(true);f.deliver();await tick();assert.equal(f.desktop.length,1);assert.equal(f.desktop[0].title,'备注一');assert.equal(f.desktop[0].options.body,'收到一条新消息');assert.equal(f.desktop[0].options.tag,'pipi-role-one');assert.equal(f.desktop[0].options.renotify,true);assert.equal(f.desktop[0].options.data.roleId,'one');f.document.hidden=false;f.desktop[0].onclick();assert.deepEqual(f.opens,['one']);assert.equal(f.document.title,'屁屁机');assert.equal(f.desktop[0].closed,true);
+  const f=fixture();await f.api.setWebEnabled(true);f.deliver();await tick();assert.equal(f.desktop.length,1);assert.equal(f.desktop[0].title,'屁屁机');assert.equal(f.desktop[0].options.body,'收到新消息');assert.equal(f.desktop[0].options.tag,'pipi-role-one');assert.equal(f.desktop[0].options.renotify,true);assert.equal(f.desktop[0].options.data.roleId,'one');f.document.hidden=false;f.desktop[0].onclick();assert.deepEqual(f.opens,['one']);assert.equal(f.document.title,'屁屁机');assert.equal(f.desktop[0].closed,true);
 });
 
 test('web blurred current conversation notifies even after its server unread count was already cleared',async()=>{
@@ -55,6 +55,15 @@ test('web blurred current conversation notifies even after its server unread cou
 test('web foreground focus uses the existing banner and suppresses desktop notifications for both current and other chats',async()=>{
   const f=fixture({hidden:false,focused:true});await f.api.setWebEnabled(true);f.deliver('current');assert.equal(f.desktop.length,0);assert.equal(f.shell.children.length,0);
   f.current('other');f.deliver('other');assert.equal(f.desktop.length,0);assert.equal(f.shell.children.length,1);assert.equal(f.shell.children[0].className,'android-chat-notice');f.focus(false);f.window.emit('blur');assert.equal(f.shell.children[0].removed,true);
+});
+test('background delivery keeps the latest message of each friend in a batch, including simultaneous arrivals',async()=>{
+  const f=fixture();await f.api.setWebEnabled(true);
+  const base=f.state(1,[{id:'one',name:'甲',unread:2},{id:'two',name:'乙',unread:1},{id:'three',name:'丙',unread:1,muted:true}]);
+  const messages=['one','two','one','three'].map((roleId,i)=>({roleId,id:'batch-'+i,createdAt:10,status:'sent',sender:'assistant',type:'text',content:'文本'+i}));
+  const next={...base,messages};f.api.observeState(base,next);await tick();
+  assert.deepEqual(f.desktop.map(row=>row.options.tag).sort(),['pipi-role-one','pipi-role-two']);
+  assert.deepEqual(f.writes.filter(write=>write.key===lastKey).map(write=>write.value).sort(),['batch-1','batch-2']);
+  f.api.observeState(next,next);await tick();assert.equal(f.desktop.length,2);
 });
 
 test('web notifications share a synchronous message receipt across tabs while each tab keeps its unread title',async()=>{
@@ -78,12 +87,12 @@ test('failed desktop construction releases its receipt so another tab can delive
   b.deliver('retryable');await tick();assert.equal(b.desktop.length,1);assert.equal(storage.get(lastKey),'retryable');
 });
 test('a preview preference changed in another tab is re-read immediately before delayed worker delivery',async()=>{
-  let ready;const shown=[],db=atomicDatabase(),storage=new Map([[preferenceKey,JSON.stringify({enabled:true,preview:true})]]),a=fixture({storage,indexedDB:db.indexedDB,serviceWorker:{controller:{},ready:new Promise(resolve=>{ready=resolve;})}}),b=fixture({storage,indexedDB:db.indexedDB});a.deliver('private',{message:{content:'正文不能在关闭预览后泄漏'}});await tick();b.api.setWebPreview(false);ready({showNotification:async(title,options)=>shown.push({title,options})});await tick();assert.equal(shown.length,1);assert.equal(shown[0].options.body,'收到一条新消息');assert.doesNotMatch(JSON.stringify(shown),/正文不能/);
+  let ready;const shown=[],db=atomicDatabase(),storage=new Map([[preferenceKey,JSON.stringify({enabled:true,preview:true})]]),a=fixture({storage,indexedDB:db.indexedDB,serviceWorker:{controller:{},ready:new Promise(resolve=>{ready=resolve;})}}),b=fixture({storage,indexedDB:db.indexedDB});a.deliver('private',{message:{content:'正文不能在关闭预览后泄漏'}});await tick();b.api.setWebPreview(false);ready({showNotification:async(title,options)=>shown.push({title,options})});await tick();assert.equal(shown.length,1);assert.equal(shown[0].options.body,'收到新消息');assert.doesNotMatch(JSON.stringify(shown),/正文不能/);
 });
 
 test('web notifications prefer a controlled service worker with stable role routing and respect preview privacy',async()=>{
   const shown=[],serviceWorker={controller:{},ready:Promise.resolve({showNotification:async(title,options)=>shown.push({title,options})})},f=fixture({serviceWorker});await f.api.setWebEnabled(true);f.api.setWebPreview(true);f.deliver('with-preview',{message:{content:'实际正文'}});await tick();assert.equal(shown.length,1);assert.equal(shown[0].options.body,'实际正文');assert.equal(shown[0].options.icon,'/icons/pipi-192.png');assert.equal(shown[0].options.badge,'/icons/pipi-192.png');assert.equal(shown[0].options.data.roleId,'one');assert.equal(f.desktop.length,0);
-  f.api.setWebPreview(false);f.deliver('without-preview',{message:{type:'voice',content:'内部音频地址'}});await tick();assert.equal(shown[1].options.body,'收到一条新消息');
+  f.api.setWebPreview(false);f.deliver('without-preview',{message:{type:'voice',content:'内部音频地址'}});await tick();assert.equal(shown[1].options.body,'收到新消息');
 });
 
 test('web notifications fall back to the constructor without a controller and expose failed worker delivery',async()=>{
@@ -110,4 +119,44 @@ test('web focusing, disabling or hiding previews cancels pending worker permissi
 test('web sandbox accepts missing focus and Notification APIs and storage write failures stay visible',async()=>{
   const legacy=fixture({legacyFocus:true,notification:false,hidden:false});legacy.current('other');legacy.deliver();assert.equal(legacy.shell.children.length,1);assert.equal(legacy.storage.size,0);
   const full=fixture({quota:true});await assert.rejects(full.api.setWebEnabled(true),/quota/);assert.equal(full.desktop.length,0);
+});
+
+test('desktop notification title and body require independent choices',async()=>{
+  for(const showName of [false,true])for(const preview of [false,true]){
+    const f=fixture();await f.api.setWebEnabled(true);
+    await f.api.setWebPrivacy('showName',showName);await f.api.setWebPrivacy('preview',preview);
+    f.deliver();await tick();
+    assert.equal(f.desktop[0].title,showName?'备注一':'屁屁机');
+    assert.equal(f.desktop[0].options.body,preview?'消息正文':'收到新消息');
+  }
+});
+
+test('a burst in the same chat gives one compact, single-line notification for the newest message',async()=>{
+  const f=fixture();
+  await f.api.setWebEnabled(true);await f.api.setWebPrivacy('preview',true);
+  const base=f.state(2),messages=['第二条\n  最新内容','第一条'].map((content,i)=>({id:'b'+i,roleId:'one',sender:'assistant',status:'sent',createdAt:3-i,type:'text',content}));
+  f.api.observeState(base,{...base,messages});await tick();
+  assert.equal(f.desktop.length,1);
+  assert.equal(f.desktop[0].options.body,'[2条] 第二条 最新内容');
+  assert.equal(f.desktop[0].options.data.messageId,'b0');
+});
+test('preview truncation keeps the last emoji intact and blank messages have a fallback',async()=>{
+  const f=fixture();await f.api.setWebEnabled(true);await f.api.setWebPrivacy('preview',true);
+  f.deliver('long',{message:{content:'啊'.repeat(99)+'🌸'.repeat(100)}});await tick();
+  assert.equal(f.desktop[0].options.body,'啊'.repeat(99)+'🌸…');
+  f.deliver('empty',{message:{content:'   \n   '}});await tick();
+  assert.equal(f.desktop[1].options.body,'收到新消息');
+});
+test('desktop fallback closes a visible private preview on hiding previews or reading that chat',async()=>{
+  const f=fixture();await f.api.setWebEnabled(true);await f.api.setWebPrivacy('preview',true);
+  f.deliver();await tick();await f.api.setWebPrivacy('preview',false);
+  assert.equal(f.desktop[0].closed,true);
+  f.deliver('again');await tick();f.api.navigated('one');assert.equal(f.desktop[1].closed,true);
+});
+test('two pending notifications for the same chat do not flash the older message',async()=>{
+  let ready;const shown=[],serviceWorker={controller:{},ready:new Promise(resolve=>{ready=resolve;})};
+  const f=fixture({serviceWorker});await f.api.setWebEnabled(true);
+  f.deliver('older');await tick();f.deliver('latest');await tick();
+  ready({showNotification:async(_title,options)=>shown.push(options.data.messageId)});await tick();
+  assert.deepEqual(shown,['latest']);
 });

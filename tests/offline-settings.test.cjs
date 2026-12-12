@@ -25,7 +25,7 @@ test('keepalive UI uses only the declared native bridge, keeps previews off by d
 test('the independent notification channel card preserves three original steps and opens the declared channel command',()=>{
  for(const ready of [false,true]){
   const f=bridgeFixture({channelReady:ready,notificationChannelSupported:true}),html=f.scope.renderAndroidKeepalive();
-  assert.equal((html.match(/class="keepalive-step"/g)||[]).length,3);assert.equal(f.settings.steps.length,3);assert.match(html,/data-keepalive-channel/);assert.match(html,/4. 开启顶部横幅与锁屏弹窗/);assert.match(html,ready?/已允许提醒.*检查设置/:/请打开通知.*去设置/);
+  assert.equal((html.match(/class="keepalive-step"/g)||[]).length,3);assert.equal(f.settings.steps.length,3);assert.match(html,/data-keepalive-channel/);assert.match(html,/横幅与锁屏/);assert.match(html,ready?/已允许提醒.*检查设置/s:/请打开通知.*去设置/s);
   f.scope.bindAndroidKeepalive();f.buttons.find(button=>button.dataset.keepaliveStep==='notification_channel').onclick();assert.equal(f.calls.at(-1).command.step,'notification_channel');assert.equal(f.calls.at(-1).message,'pipi-keepalive:test-document-token');
  }
  const legacy=bridgeFixture();assert.doesNotMatch(legacy.scope.renderAndroidKeepalive(),/data-keepalive-channel|notification_channel/);

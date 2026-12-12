@@ -145,3 +145,36 @@ test('体检单保留内置公开模型名称并将大量记录压缩在易发�
   assert.ok(lines.length<=40,`expected concise checkup <=40 lines, got ${lines.length}`);
   assert.doesNotMatch(text,/role-secret|未公开模型名称/);
 });
+
+test('checkup counts older failures beyond the latest 500 and labels the sampled detail',async()=>{
+  const fs=require('node:fs'),vm=require('node:vm');
+  const now=Date.parse('2026-11-17T13:00:00Z');
+  const rows=Array.from({length:700},(_,index)=>row('2026-11-17T12:00:00Z',{
+    at:now-(700-index)*1000,success:index>=50,error:index<50?'请求超时':'',
+  }));
+  const usage=U.report(state(rows),{now});
+  assert.equal(usage.logs.total,700);
+  assert.equal(usage.logs.failedTotal,50);
+  assert.equal(usage.logs.items.length,500);
+  assert.ok(usage.logs.items.every(item=>item.success));
+  const copied=[];
+  const window={Pipi:{
+    checkupEnvironment:()=>({platform:'Web',skin:'classic',online:true,state:'online',version:'0.15.1'}),
+    getState:()=>({}),
+    copyText:text=>copied.push(text),
+    api:async url=>url==='/api/status'?{version:'0.15.1'}:usage,
+  }};
+  vm.runInNewContext(fs.readFileSync(require.resolve('../public/usage-ui.js'),'utf8'),{window});
+  await window.PipiUsage.copyCheckup(true);
+  assert.match(copied[0],/共 700 条记录，失败 50 条（以下为最近 500 条内的抽样明细）/);
+});
+
+test('service counters, cache and missing usage stay separate in logs and totals',()=>{
+ const s=state([]),c={id:'m',model:'test-model'};
+ for(const [usage,extra] of [[{prompt_tokens:24,completion_tokens:13,prompt_tokens_details:{cached_tokens:8000},cache_creation_input_tokens:50},{phase:'continuation',continuation:true}],[undefined,{phase:'retry',success:false}]])
+   U.record(s,M.usageRecord(c,'chat','unbilled text',{usage},extra));
+ const report=U.report(s),item=report.logs.items.find(x=>x.success);
+ assert.equal(report.summary.totalTokens,37);assert.equal(report.summary.failures,1);
+ assert.equal(item.inputTokens,24);assert.equal(item.cacheReadTokens,8000);assert.equal(item.cacheWriteTokens,50);
+ assert.equal(item.phase,'continuation');assert.equal(report.logs.items.find(x=>!x.success).usageMissing,true);
+});

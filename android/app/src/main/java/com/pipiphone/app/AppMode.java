@@ -36,7 +36,9 @@ final class AppMode {
     static void setServer(Context context) { set(context, "server"); }
 
     private static void set(Context context, String value) {
-        if (!context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, value).commit())
+        SharedPreferences.Editor editor=context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, value);
+        CompanionProfile.leave(editor);
+        if (!editor.commit())
             throw new IllegalStateException("App 使用模式没有保存成功");
     }
 }

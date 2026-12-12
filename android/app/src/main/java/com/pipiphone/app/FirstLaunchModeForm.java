@@ -70,14 +70,14 @@ final class FirstLaunchModeForm {
         subtitleParams.bottomMargin = dp(22);
         content.addView(subtitle, subtitleParams);
 
-        content.addView(card("本机单机使用", null,
-                "无需购买或部署服务器，聊天、记忆、日程与穿搭都在手机本地运行，装好就能聊。",
+        content.addView(card("本机单机使用", "新手推荐",
+                "资料保存在手机本地，无需部署服务器。开始聊天前，需要填写 AI 模型密钥。",
                 "数据保存在本机，卸载会清空，记得定期备份",
                 "开始单机使用", AppMode.Value.LOCAL));
         View gap = new View(activity);
         content.addView(gap, new LinearLayout.LayoutParams(1, dp(14)));
         content.addView(card("连接自己的服务器", "完整功能",
-                "输入你的小手机网址和密码，开启 24 小时主动消息、朋友圈、定时提醒与锁屏推送。",
+                "输入你的屁屁机网址和密码，开启 24 小时主动消息、朋友圈、定时提醒与锁屏推送。",
                 null, "连接服务器", AppMode.Value.SERVER));
 
         TextView footer = text("两种模式数据完全隔离 · 备份文件可随时互通", 12, Color.rgb(138, 146, 158), false);

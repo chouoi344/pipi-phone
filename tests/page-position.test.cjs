@@ -10,7 +10,7 @@ function fixture(name='engine-home',arg=null){
   let content;
   function build(){
     let top=0;const details=[{open:false}],menu={open:false};
-    content={scrollLeft:0,menu,expandedMoments:[],querySelector:selector=>{assert.equal(selector,'.caption-prompt-details');return null;},querySelectorAll:selector=>{if(selector===undefined)return details;assert.equal(selector,'details.engine-details,details.model-context-details');return details;},get scrollTop(){return top;},set scrollTop(value){top=Math.min(value,details[0].open||this.expandedMoments.length?900:200);}};
+    content={scrollLeft:0,menu,expandedMoments:[],querySelector:selector=>{assert.equal(selector,'.caption-prompt-details');return null;},querySelectorAll:selector=>{if(selector===undefined)return details;assert.equal(selector,'details.engine-details,details.model-context-details,details.keepalive-help');return details;},get scrollTop(){return top;},set scrollTop(value){top=Math.min(value,details[0].open||this.expandedMoments.length?900:200);}};
   }
   build();const route={name,arg},view={dataset:{pageKey:JSON.stringify([name,arg])},querySelector:()=>content,contains:()=>false};
   const PipiFeatures={captureMomentExpansion:root=>[...root.expandedMoments],restoreMomentExpansion:(root,ids)=>{root.expandedMoments=[...ids];}};
@@ -19,7 +19,7 @@ function fixture(name='engine-home',arg=null){
   return {route,refresh:ctx.run,get content(){return content;}};
 }
 test('same-page save/query refresh keeps scroll and restores expanded content before scrolling',()=>{
-  for(const page of ['engine-home','providers','role-personas','role-references','moments']){
+  for(const page of ['android-keepalive','engine-home','providers','role-personas','role-references','moments']){
     const f=fixture(page);f.content.querySelectorAll()[0].open=true;f.content.scrollTop=650;f.content.scrollLeft=12;f.content.menu.open=true;
     f.refresh();assert.equal(f.content.menu.open,false,'transient action menu stays closed');assert.equal(f.content.scrollTop,650,page);assert.equal(f.content.scrollLeft,12);assert.equal(f.content.querySelectorAll()[0].open,true);
     f.refresh();assert.equal(f.content.scrollTop,650,'repeated asynchronous refresh');

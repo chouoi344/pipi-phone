@@ -12,27 +12,38 @@ final class ModeSessionCookies {
 
     private ModeSessionCookies() {}
 
-    static void saveLocalSession(Context context, String origin) { save(context, origin, LOCAL_SESSION); }
+    static void saveLocalSession(Context context, String origin) {
+        if (!CompanionProfile.enabled(context)) save(context, origin, LOCAL_SESSION);
+    }
+    static String savedLocalSession(Context context) {
+        if (CompanionProfile.enabled(context)) return CompanionProfile.session(context);
+        String session = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(LOCAL_SESSION, null);
+        return session != null && session.matches("pipi_session=[a-f0-9]{64}") ? session : null;
+    }
     static void clearLocalSession(Context context) {
+        if (CompanionProfile.enabled(context)) { CompanionProfile.lock(context); return; }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(LOCAL_SESSION).apply();
     }
 
     private static void save(Context context, String origin, String key) {
         String session = sessionCookie(CookieManager.getInstance().getCookie(origin + "/"));
-        SharedPreferences.Editor editor = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
+        SharedPreferences preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String existing = preferences.getString(key, null);
+        if (session == null ? existing == null : session.equals(existing)) return;
+        SharedPreferences.Editor editor = preferences.edit();
         if (session == null) editor.remove(key);
         else editor.putString(key, session);
         editor.apply();
     }
 
     static void activateLocalSession(Context context, TrustedOrigin origin, ValueCallback<Boolean> completed) {
-        SharedPreferences preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        String session = preferences.getString(LOCAL_SESSION, null);
+        String session = savedLocalSession(context);
         CookieManager cookies = CookieManager.getInstance();
-        cookies.setCookie(origin.value + "/", "pipi_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0", cleared -> {
-            if (!cleared || session == null) { completed.onReceiveValue(cleared); return; }
+        if (session != null) {
             cookies.setCookie(origin.value + "/", session + "; Path=/; HttpOnly; SameSite=Strict; Max-Age=2592000", completed);
-        });
+            return;
+        }
+        cookies.setCookie(origin.value + "/", "pipi_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0", completed);
     }
 
     static String sessionCookie(String cookies) {

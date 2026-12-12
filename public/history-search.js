@@ -42,7 +42,7 @@
       const scope=useLocal&&(!supported||navigator.onLine===false||current.error)?'<p class="search-empty">仅搜索已加载的聊天记录</p>':'';
       const retry=current.error?'<button type="button" class="search-result" data-history-retry>重新搜索</button>':'';
       const progress=current.loading?'<p class="search-empty" role="status">正在查找…</p>':'';
-      const more=current.cursor&&!current.loading&&!current.error?'<button type="button" class="search-result" data-history-more>查看更多结果</button>':'';
+      const more=current.cursor&&!current.loading&&!current.error?'<button type="button" class="search-result" data-history-more>'+(options.openGroup&&current.roleCounts?'查看更多好友':'查看更多结果')+'</button>':'';
       area.innerHTML=scope+render(messages,Boolean(current.loading),{total:useLocal?undefined:current.total,roleCounts:useLocal?undefined:current.roleCounts,complete:useLocal||current.loaded&&!current.cursor})+progress+retry+more;
       if(current.error){const notice=document.createElement('p');notice.className='search-empty';notice.textContent=current.error;area.insertBefore(notice,area.querySelector('[data-history-retry]'));}
       options.afterPaint?.();
@@ -53,7 +53,12 @@
     area.onclick=event=>{
       const row=event.target.closest('button');
       if(!row||!area.contains(row))return;
-      if(row.hasAttribute('data-history-more')||row.hasAttribute('data-history-retry')){void load(current);return;}
+      if(row.hasAttribute('data-history-more')||row.hasAttribute('data-history-retry')){
+        // Back can restore a previously rendered results page with its own cursor.
+        if(active!==current&&area.closest?.('#view')){reset();active=current;}
+        void load(current);return;
+      }
+      if(options.openGroup&&row.hasAttribute('data-search-group')){options.openGroup(row.dataset.searchRole);return;}
       const id=row.dataset.globalMessage||row.dataset.searchMessage;
       if(id)jump(row.dataset.searchRole||roleId,id);
     };
@@ -64,14 +69,24 @@
     const controller=new AbortController();
     current.controller=controller;current.loading=true;current.error='';current.paint();
     try {
-      const result=await current.request(current.path+
-        (current.cursor?'&beforeId='+encodeURIComponent(current.cursor):''),controller.signal);
-      if(active!==current)return;
-      if(!current.loaded){current.total=result.total;current.roleCounts=result.roleCounts;}
-      // Global search returns newest first; a role-specific page comes in chronological order.
-      if(current.roleId)current.items.unshift(...result.messages);
-      else current.items.push(...result.messages);
-      current.cursor=result.hasMore?result.nextBeforeId:null;current.loaded=true;
+      // A grouped page only needs the newest match from each friend. A second
+      // page can contain just more hits from the same friend, so skip duplicates.
+      const shown=new Set(current.items.map(message=>message.roleId));
+      const initialSize=shown.size;
+      do{
+        const cursor=current.cursor;
+        const result=await current.request(current.path+
+          (cursor?'&beforeId='+encodeURIComponent(cursor):''),controller.signal);
+        if(active!==current)return;
+        if(!current.loaded){current.total=result.total;current.roleCounts=result.roleCounts;}
+        current.cursor=result.hasMore&&result.nextBeforeId!==cursor?result.nextBeforeId:null;current.loaded=true;
+        if(current.roleId){current.items.unshift(...result.messages);break;}
+        if(!current.options.openGroup||!current.roleCounts){current.items.push(...result.messages);break;}
+        for(const message of result.messages)if(!shown.has(message.roleId)){
+          shown.add(message.roleId);current.items.push(message);
+        }
+        if(Object.keys(current.roleCounts).every(id=>shown.has(id)))current.cursor=null;
+      }while(current.cursor&&shown.size===initialSize);
     } catch(error) {
       if(active!==current||error.stale||controller.signal.aborted)return;
       current.error=error.message;

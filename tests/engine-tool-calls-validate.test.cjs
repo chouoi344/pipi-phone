@@ -11,16 +11,16 @@ function completion(message,streaming){
   return parser.finish().choices[0];
 }
 for(const streaming of [false,true]){
-  test('只执行格式正确的动作，重复标识改名：'+streaming,async t=>{
+  test('只执行格式正确的动作，同一动作的重复事件只执行一次，不同标识允许多次：'+streaming,async t=>{
     const f=chat(t,(_body,n)=>completion(n===1?{role:'assistant',content:null,tool_calls:[
-      call('call_1'),call('bad','pat_user','{坏的'),call('call_1'),call('unnamed','')
+      call('call_1'),call('bad','pat_user','{坏的'),call('call_1','pat_user','{"onlyPat":true}'),call('call_2'),call('unnamed','')
     ]}:{role:'assistant',content:'完成了。'},streaming));
     const target=f.add('user','拍两次'),executed=[];
     const tools=[{type:'function',function:{name:'pat_user'}}];
     assert.equal(await f.run({tools,targetId:target.id,executionId:'x',executeTool:async(_name,_args,ctx)=>{executed.push(ctx.callId);return {ok:true};}}),'完成了。');
     assert.equal(executed.length,2);
     assert.equal(executed[0],'call_1');
-    assert.match(executed[1],/^call_[a-f0-9-]{36}$/);
+    assert.equal(executed[1],'call_2');
     assert.deepEqual(f.s.engine.data.execution.history[target.id].blocks[0].assistant.tool_calls.map(tool=>tool.id),executed);
     assert.deepEqual(f.requests[1].messages.filter(m=>m.role==='tool').map(m=>m.tool_call_id),executed);
   });

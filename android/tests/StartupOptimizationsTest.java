@@ -56,7 +56,7 @@ public final class StartupOptimizationsTest {
         });
         test("modern engines retain exact missing API names",() -> diagnostic("{\"features\":[\"fetch\",\"FormData\"],\"syntax\":true}",null,null,"fetch、FormData",1));
         test("an unsupported syntax engine falls back to precise ES5 API diagnosis",() -> diagnostic("null","[\"Object.fromEntries\"]",null,"Object.fromEntries",2));
-        test("legacy engines with APIs but unsupported optional chaining retain the syntax diagnosis",() -> diagnostic("null","[]","null","JavaScript 语法（?. 和 ??）",3));
+        test("legacy engines with APIs but unsupported async functions or object spread retain the syntax diagnosis",() -> diagnostic("null","[]","null","JavaScript 语法（异步函数和对象展开）",3));
         test("a malformed combined response can still pass the original probes",() -> {
             Activity a=new Activity();WebView web=new WebView();web.results.add("{}");web.results.add("[]");web.results.add("true");int[] resumes={0};
             WebViewCompatibility.allow(a,web,() -> resumes[0]++);check(resumes[0]==1&&web.scripts.size()==3,"original successful fallback");

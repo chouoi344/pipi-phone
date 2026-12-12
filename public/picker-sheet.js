@@ -33,7 +33,11 @@
     for(const input of form.querySelectorAll('.pipi-picker-input[required]'))if(!input.value&&input.closest('.pipi-picker-field').querySelector('button').getClientRects().length&&!input.matches(':disabled'))throw Error('请选择'+(input.dataset.pickerLabel||input.dataset.pickerPlaceholder));
   }
   async function choose(input,value,sheet){
-    const changed=input.value!==value;set(input,value);sheet.closePicker();await window.Pipi.afterOverlayBack();
+    const changed=input.value!==value;set(input,value);
+    // Closing can replace the page field before overlay history settles.
+    // Notify only direct input listeners now. Form changes still wait for Back.
+    if(changed&&input.isConnected)input.dispatchEvent(new Event('input'));
+    sheet.closePicker();await window.Pipi.afterOverlayBack();
     if(changed&&input.isConnected)input.dispatchEvent(new Event('change',{bubbles:true}));
   }
   function open(input){
@@ -41,6 +45,11 @@
     if(kind==='select'){
       const options=readOptions(input);
       window.Pipi.openPickerSheet(title,`<div class="pipi-picker-options" role="listbox" aria-label="${esc(title)}">${options.map(([value,label],index)=>`<button type="button" class="pipi-picker-option" role="option" aria-selected="${String(value)===input.value}" data-picker-option="${index}"><span>${esc(label)}</span>${String(value)===input.value?check:''}</button>`).join('')}</div><button type="button" class="pipi-picker-cancel" data-close>取消</button>`,sheet=>{
+        sheet.classList.add('pipi-picker-select');
+        const list=sheet.querySelector('.pipi-picker-options'),current=list.querySelector('[aria-selected="true"]');
+        if(current&&list.scrollHeight>list.clientHeight){
+          list.scrollTop=current.offsetTop-Math.max(0,(list.clientHeight-current.offsetHeight)/2);
+        }
         sheet.querySelectorAll('[data-picker-option]').forEach(button=>button.onclick=()=>choose(input,String(options[Number(button.dataset.pickerOption)][0]),sheet));
       });
       return;
@@ -73,7 +82,7 @@
     });
   }
   function openTime(input,title){
-    const now=new Date(),initial=input.value||pad(now.getHours())+':'+pad(now.getMinutes());
+    const now=new Date(),initial=/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(input.value)?input.value:pad(now.getHours())+':'+pad(now.getMinutes());
     let [hour,minute]=initial.split(':').map(Number);
     const column=(count,unit,current)=>`<div class="pipi-picker-time-column" role="listbox" aria-label="${unit}">${Array.from({length:count},(_,value)=>`<button type="button" role="option" data-picker-${unit==='小时'?'hour':'minute'}="${value}" aria-selected="${value===current}">${pad(value)}${unit==='小时'?' 时':' 分'}</button>`).join('')}</div>`;
     window.Pipi.openPickerSheet(title,`<div class="pipi-picker-time">${column(24,'小时',hour)}${column(60,'分钟',minute)}</div><div class="pipi-picker-time-actions"><button type="button" class="pipi-picker-cancel" data-close>取消</button><button type="button" class="pipi-picker-confirm">确定</button></div>`,sheet=>{
@@ -82,7 +91,7 @@
       sheet.querySelectorAll('[data-picker-hour]').forEach(button=>button.onclick=()=>{hour=Number(button.dataset.pickerHour);paint();});
       sheet.querySelectorAll('[data-picker-minute]').forEach(button=>button.onclick=()=>{minute=Number(button.dataset.pickerMinute);paint();});
       confirm.onclick=()=>choose(input,pad(hour)+':'+pad(minute),sheet);paint();
-      queueMicrotask(()=>{sheet.querySelectorAll('.pipi-picker-time-column').forEach(column=>{const selected=column.querySelector('[aria-selected="true"]');column.scrollTop=selected.offsetTop-column.offsetTop-(column.clientHeight-selected.offsetHeight)/2;});});
+      queueMicrotask(()=>{sheet.querySelectorAll('.pipi-picker-time-column').forEach(column=>{const selected=column.querySelector('[aria-selected="true"]');if(selected)column.scrollTop=selected.offsetTop-column.offsetTop-(column.clientHeight-selected.offsetHeight)/2;});});
     });
   }
   document.addEventListener('click',event=>{const trigger=event.target.closest('.pipi-picker-trigger');if(trigger&&!trigger.disabled)open(trigger.closest('.pipi-picker-field').querySelector('.pipi-picker-input'));});

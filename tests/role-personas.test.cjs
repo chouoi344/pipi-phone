@@ -19,7 +19,7 @@ test('删除文件夹保留人设正文与好友绑定，其他目录不变',()=
  S.apply(s,'personaFolder.delete',{id:empty.id});assert.deepEqual(s.personaFolders,[kept]);
 });
 test('新库默认空，旧用户身份和好友原设定保留，绑定共享且彼此隔离',()=>{
- const s=fixture(),r=s.roles[0],other=s.roles[1],old=structuredClone(r);assert.deepEqual(s.rolePersonas,[]);assert.deepEqual(s.personaFolders,[]);
+ const s=fixture(),r=s.roles[0],other=s.roles[1];r.relationship='老同学';const old=structuredClone(r);assert.deepEqual(s.rolePersonas,[]);assert.deepEqual(s.personaFolders,[]);
  S.apply(s,'persona.save',{name:'独立用户身份',prompt:'用户身份秘密'});S.apply(s,'role.save',{id:r.id,personaId:s.personas[0].id});
  const a=save(s),b=save(s,'其他','其他人设秘密');S.apply(s,'rolePersona.bind',{id:a.id,changes:[change(r.id),change(other.id)]});
  assert.equal(r.rolePersonaId,a.id);assert.equal(other.rolePersonaId,a.id);assert.equal(r.prompt,old.prompt);assert.equal(a.prompt,'  原文\n第二行  ');

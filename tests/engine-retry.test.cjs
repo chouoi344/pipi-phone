@@ -6,12 +6,12 @@ const failure=(code,upstreamStatus)=>Object.assign(new Error(code),{code,upstrea
 function setup(t,request){t.mock.method(C,'resolveCapacity',async()=>({value:10000}));t.mock.method(P,'request',request);const waits=[];t.mock.method(timers,'setTimeout',async ms=>{waits.push(ms);});return waits;}
 test('bounded retry recovers on same model with at most one automatic retry and unchanged configuration',async t=>{
  const calls=[],waits=setup(t,async c=>{calls.push(c.id);if(calls.length<2)throw failure('PROVIDER_NETWORK');return answer();}),s=state(),before=JSON.stringify(s.settings.ai.models);s.settings.ai.assign.chatFallbacks=[];
- assert.equal((await M.call(s,{messages:[]})).modelId,'main');assert.deepEqual(calls,['main','main']);assert.deepEqual(waits,[1000]);assert.equal(JSON.stringify(s.settings.ai.models),before);
+ assert.equal((await M.call(s,{messages:[]})).modelId,'main');assert.deepEqual(calls,['main','main']);assert.equal(waits.length,1);assert.ok(waits[0]>=1000&&waits[0]<1250);assert.equal(JSON.stringify(s.settings.ai.models),before);
  t.mock.restoreAll();
 
  const failCalls=[],failWaits=setup(t,async c=>{failCalls.push(c.id);throw failure('PROVIDER_NETWORK');});
  await assert.rejects(M.call(s,{messages:[]}),{code:'PROVIDER_NETWORK'});
- assert.deepEqual(failCalls,['main','main']);assert.deepEqual(failWaits,[1000]);
+ assert.deepEqual(failCalls,['main','main']);assert.equal(failWaits.length,1);assert.ok(failWaits[0]>=1000&&failWaits[0]<1250);
  t.mock.restoreAll();
 
  const emptyCalls=[];setup(t,async c=>{emptyCalls.push(c.id);return {choices:[{message:{content:''}}]};});
@@ -19,11 +19,11 @@ test('bounded retry recovers on same model with at most one automatic retry and 
  assert.deepEqual(emptyCalls,['main','main']);
 });
 test('network timeout 429 5xx and empty responses exhaust each configured candidate in order',async t=>{
- const calls=[];setup(t,async c=>{calls.push(c.id);const n=calls.length;if(n<=2)throw failure(n%2?'PROVIDER_TIMEOUT':'PROVIDER_ERROR',n%2?undefined:429);if(n<=4)return {choices:[{message:{content:''}}]};return answer();});
- assert.equal((await M.call(state(),{messages:[]})).modelId,'third');assert.deepEqual(calls,['main','main','backup','backup','third']);
+ const calls=[];setup(t,async c=>{calls.push(c.id);const n=calls.length;if(n<=2)throw failure(n%2?'PROVIDER_TIMEOUT':'PROVIDER_ERROR',n%2?undefined:429);if(n<=3)return {choices:[{message:{content:''}}]};return answer();});
+ assert.equal((await M.call(state(),{messages:[]})).modelId,'third');assert.deepEqual(calls,['main','main','backup','third']);
 });
 test('all exhausted returns final upstream error, not an invented success',async t=>{
- const last=failure('PROVIDER_ERROR',503);let calls=0;setup(t,async()=>{calls++;throw last;});await assert.rejects(M.call(state(),{messages:[]}),e=>e===last);assert.equal(calls,6);
+ const last=failure('PROVIDER_ERROR',503);let calls=0;setup(t,async()=>{calls++;throw last;});await assert.rejects(M.call(state(),{messages:[]}),e=>e===last);assert.equal(calls,4);
 });
 test('auth and parameter failures stop after one attempt',async t=>{
  for(const status of [400,401,403,422]){let calls=0;setup(t,async()=>{calls++;throw failure('PROVIDER_ERROR',status);});await assert.rejects(M.call(state(),{messages:[]}),e=>e.upstreamStatus===status);assert.equal(calls,1);t.mock.restoreAll();}
@@ -55,11 +55,34 @@ test('missing primary reports configuration without using configured fallback mo
  const calls=[];setup(t,async c=>{calls.push(c.id);throw failure('PROVIDER_NETWORK');});const s=state();s.settings.ai.assign.chat='';
  await assert.rejects(M.call(s,{messages:[]}),{code:'PROVIDER_UNCONFIGURED'});assert.deepEqual(calls,[]);
  s.settings.ai.assign.chat='main';s.settings.ai.models[0].sourceId='missing';
- await assert.rejects(M.call(s,{messages:[]}),{code:'PROVIDER_NETWORK'});assert.deepEqual(calls,['backup','backup','third','third']);
- s.settings.ai.assign.chatFallbacks=[];await assert.rejects(M.call(s,{messages:[]}),{code:'PROVIDER_UNCONFIGURED'});assert.equal(calls.length,4);
+ await assert.rejects(M.call(s,{messages:[]}),{code:'PROVIDER_NETWORK'});assert.deepEqual(calls,['backup','backup','third']);
+ s.settings.ai.assign.chatFallbacks=[];await assert.rejects(M.call(s,{messages:[]}),{code:'PROVIDER_UNCONFIGURED'});assert.equal(calls.length,3);
 });
 
 test('summary failure makes one request without retry delay or chat fallbacks',async t=>{
  const calls=[],waits=setup(t,async c=>{calls.push(c.id);throw failure('PROVIDER_NETWORK');}),s=state();s.settings.ai.assign.compress='main';
  await assert.rejects(M.call(s,{purpose:'compress',messages:[]}),{code:'PROVIDER_NETWORK'});assert.deepEqual(calls,['main']);assert.deepEqual(waits,[]);
+});
+
+test('respect Retry-After, explicit quota and interrupted response across all candidates',async t=>{
+ for(const hint of ['4',new Date(Date.now()+6000).toUTCString()]){
+  let count=0;const waits=setup(t,async()=>{if(++count===1)throw Object.assign(failure('PROVIDER_ERROR',429),{resHeaders:{'retry-after':hint}});return answer();});
+  const usage=[];await M.call(state(),{messages:[],onUsage:x=>usage.push(x)});
+  assert.equal(count,2);assert.equal(waits.length,1);assert.ok(waits[0]>=4000);
+  assert.deepEqual(usage.map(x=>x.phase),['initial','retry']);assert.equal(usage[0].usageMissing,true);assert.equal(usage[0].inputTokens,0);t.mock.restoreAll();
+ }
+ for(const fault of [Object.assign(failure('PROVIDER_ERROR',429),{rawBody:'{"error":{"code":"insufficient_quota"}}'}),
+  Object.assign(failure('PROVIDER_ERROR',429),{resHeaders:{'retry-after':'600'}}),Object.assign(failure('PROVIDER_NETWORK'),{resultUnknown:true})]){
+  let count=0;const delays=setup(t,async()=>{count++;throw fault;});
+  await assert.rejects(M.call(state(),{messages:[]}),e=>e===fault);assert.equal(count,1);assert.deepEqual(delays,[]);t.mock.restoreAll();
+ }
+});
+
+test('explicit billing and credentials failures never rotate candidates or retry a 429 rate limit',async t=>{
+ for(const message of ['余额已耗尽','You exceeded your current quota, please check your plan and billing details.','Credits exhausted','API Key invalid','Unauthorized','billing_hard_limit_reached']){
+  const error=Object.assign(failure('PROVIDER_ERROR',429),{rawBody:JSON.stringify({error:{message}})});
+  let count=0;setup(t,async()=>{count++;throw error;});
+  await assert.rejects(M.call(state(),{messages:[]}),e=>e===error);assert.equal(count,1);assert.match(P.friendlyUpstreamReason(error),/令牌无效|余额或额度不足/);t.mock.restoreAll();
+ }
+ assert.equal(P.permanentFailure({upstreamStatus:429,rawBody:'TPM quota exceeded per minute'}),false);
 });

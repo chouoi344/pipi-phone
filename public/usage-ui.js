@@ -3,7 +3,7 @@
 (() => {
   const P=()=>window.Pipi,esc=value=>P().esc(value),$=selector=>document.querySelector(selector);
   const ranges=[['all','总用量'],['1','今天'],['7','7天'],['15','15天'],['30','一个月']];
-  const purposes={chat:'对话回复',background:'后台辅助',caption:'图片转述',compress:'上下文整理',stt:'语音转文字',voiceUnderstanding:'语音条理解',tts:'语音生成',image:'图片生成',embedding:'嵌入检索',rerank:'重排序',decision:'判断',test:'连接测试',memory:'记忆整理',schedule:'日程生成',autonomy:'自主活动'};
+  const purposes={chat:'对话回复',background:'后台辅助',caption:'图片转述',compress:'上下文整理',stt:'语音转文字',voiceUnderstanding:'语音条理解',tts:'语音生成',image:'图片生成',embedding:'嵌入检索',rerank:'重排序',decision:'判断',test:'模型连接测试',memory:'记忆整理',schedule:'日程生成',autonomy:'自主活动'};
   const glyphs={refresh:'<path d="M20 7v5h-5M4 17v-5h5M6.2 6.2a8 8 0 0 1 13 2L20 12M4 12l.8 3.8a8 8 0 0 0 13 2"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-11v2"/>',down:'<path d="m5 8 7 7 7-7"/>',search:'<circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/>',success:'<path d="m5 12 4 4 10-10"/>',error:'<path d="m7 7 10 10M17 7 7 17"/>'};
   const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyphs[name]}</svg>`;
   // Export only exact names for known models, since aliases can contain private endpoints.
@@ -78,10 +78,10 @@
     const between=(end,start)=>Number.isFinite(end)&&Number.isFinite(start)?end-start:null;
     const modelName=value=>publicModels.has(value)&&!privateNames.includes(value.toLowerCase())?value:'未公开模型名称';
     const roundKinds={chat:'聊天',moment:'朋友圈',reminder:'提醒',outreach:'主动信息',job:'提醒'};
-    const lines=['小手机体检单',
+    const lines=['屁屁机体检单',
       '版本 '+(/^\d+\.\d+\.\d+$/.test(version)?version:'未知'),
       '设备 '+label({'Android App':'Android App','iOS Standalone':'iOS Standalone',Web:'Web'},environment.platform),
-      '皮肤 '+label({classic:'微信经典版',waterdrop:'原图纯净水滴'},environment.skin),
+      '皮肤 '+label({classic:'经典版',waterdrop:'纯净水滴',moon:'月白'},environment.skin),
       '设备联网 '+(environment.online?'在线':'离线')+' · 服务器连接 '+label({online:'在线',offline:'离线',suspect:'不稳定',checking:'检查中'},environment.state),
       '实时通道 '+label({0:'连接中',1:'已连接',2:'已关闭'},environment.sseReadyState),
       `近 50 条连接记录 · 断联 ${environment.disconnected} 次 · 重连 ${environment.reconnected} 次 · 超时 ${environment.timedOut} 次`];
@@ -98,7 +98,13 @@
       seenLogs.add(row);pickedLogs.push(row);
     }
     lines.push('','模型调用');
-    if(allLogs.length)lines.push(`近 90 天共 ${allLogs.length} 条记录，失败 ${failedLogs.length} 条`);
+    const total=data.logs?.total??allLogs.length, truncated=total>allLogs.length;
+    const failedTotal=data.logs?.failedTotal??(truncated?null:failedLogs.length);
+    if(total){
+      const failures=failedTotal===null?'失败总数未返回':`失败 ${failedTotal} 条`;
+      const detail=truncated?`（以下为最近 ${allLogs.length} 条内的抽样明细）`:'';
+      lines.push(`近 90 天共 ${total} 条记录，${failures}${detail}`);
+    }
     // usage.cjs returns only displayError() labels, never the original provider response.
     for(const row of pickedLogs){
       lines.push([label(purposes,row.purpose),modelName(row.model),seconds(row.durationMs),row.error].filter(Boolean).join(' · '));
@@ -155,9 +161,18 @@
     const close=dialog.querySelector('.modal-close');
     if(close){close.innerHTML=P().icons.close;close.setAttribute('aria-label','关闭');}
   }
-  function info(){sheet('统计说明',`<div class="usage-info"><p>Token 是模型处理输入、生成回复时使用的计量单位，这里的用量不代表账单金额。</p><p>总用量从已有记录累计，之后持续累加。旧版已经清理的历史记录无法补回。</p><p>今天、7天、15天和一个月分别统计对应范围；一个月按近30天计算。趋势固定显示最近7天，按设置中的时区划分。</p><p>服务商未返回用量时沿用程序的估算，并单独标注。详细调用记录保留90天；较早的日志清理不会减少累计总用量。</p></div>`);}
+  function info(){sheet('统计说明',`<div class="usage-info"><p>Token 是模型处理输入、生成回复时使用的计量单位，这里的用量不代表账单金额。</p><p>总用量从已有记录累计，之后持续累加。旧版已经清理的历史记录无法补回。</p><p>今天、7天、15天和一个月分别统计对应范围；一个月按近30天计算。趋势固定显示最近7天，按设置中的时区划分。</p><p>成功请求缺少用量时会标注估算。失败请求只计已返回的用量。缓存读写单独列出，不重复累加。详细调用记录保留90天；较早的日志清理不会减少累计总用量。</p></div>`);}
   function showRecord(index){
     const r=ui.logs.items[index],rows=[['时间',dateText(r.at)],['用途',purposeLabel(r.purpose)],['服务商',r.sourceName||'未记录'],['模型',r.model||'未记录'],['耗时',duration(r.durationMs)],['输入 / 输出',`${format(r.inputTokens)} / ${format(r.outputTokens)} Token${r.estimated?'（含估算）':''}`]];
+    if(r.usageMissing)rows[rows.length-1][1]='服务商未返回用量';
+    else if(r.estimated&&typeof r.outputEstimated==='boolean'){
+      const side=(v,estimated)=>(estimated?'约 ':'')+format(v);
+      rows[rows.length-1][1]=side(r.inputTokens,r.inputEstimated)+' / '+side(r.outputTokens,r.outputEstimated)+' Token';
+    }
+    const phase={initial:'首次请求',correction:'参数修正',retry:'临时故障重试',fallback:'备用模型',continuation:'工具续调',background:'辅助请求'}[r.phase];
+    if(phase)rows.push(['请求类型',(r.continuation&&r.phase!=='continuation'?'工具续调 · ':'')+phase]);
+    if(r.cacheReadTokens!=null)rows.push(['缓存读取',format(r.cacheReadTokens)+' Token']);
+    if(r.cacheWriteTokens!=null)rows.push(['缓存写入',format(r.cacheWriteTokens)+' Token']);
     sheet('调用详情',`<div class="usage-detail-status">${statusMark(r.success)}${esc(purposeLabel(r.purpose))}${r.success?'完成':'失败'}</div><div class="usage-detail-card">${rows.map(([label,value])=>`<div class="usage-detail-row"><span>${label}</span><span>${esc(value)}</span></div>`).join('')}</div>${r.success?'':`<div class="usage-detail-error"><b>失败原因</b>${esc(r.error||'这条历史记录未保存失败原因')}</div>`}`);
   }
   function bindRecords(){document.querySelectorAll('[data-usage-record]').forEach(button=>button.onclick=()=>showRecord(Number(button.dataset.usageRecord)));}

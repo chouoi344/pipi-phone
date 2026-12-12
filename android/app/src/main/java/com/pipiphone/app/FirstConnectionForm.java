@@ -1,6 +1,7 @@
 package com.pipiphone.app;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.res.ColorStateList;
@@ -39,7 +40,7 @@ import android.widget.TextView;
 /** Native first connection form. Passwords stay only in the current input and submit callback. */
 public final class FirstConnectionForm extends Dialog {
     public interface Listener {
-        void submit(String address, String password, boolean notifications);
+        void submit(TrustedOrigin address, String password, boolean notifications);
         void cancel();
         default void notificationsChanged(boolean enabled) {}
     }
@@ -62,12 +63,21 @@ public final class FirstConnectionForm extends Dialog {
     private final Button reveal, enter, exit;
     private final Switch notifications;
     private final LinearLayout notificationRow;
+    private final TextView syncStatus;
+    private final boolean offerNotifications;
+
+    boolean offersNotifications() { return offerNotifications; }
+    void setSyncStatus(String value) { syncStatus.setText(value); }
+
     private boolean busy, passwordVisible, cleanupInProgress;
+    private AlertDialog transportWarning;
 
     public FirstConnectionForm(Activity activity, String initialAddress, boolean initialNotifications,
+                               boolean offerNotifications, boolean local, boolean paired,
                                String cancelLabel, Listener listener) {
         super(activity, android.R.style.Theme_Material_Light_NoActionBar);
         this.listener = listener;
+        this.offerNotifications = offerNotifications;
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         setCanceledOnTouchOutside(false);
         setOnCancelListener(dialog -> listener.cancel());
@@ -104,7 +114,7 @@ public final class FirstConnectionForm extends Dialog {
         mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         header.addView(mark, new LinearLayout.LayoutParams(dp(58), dp(58)));
 
-        TextView title = text("连接你的小手机", 23, TEXT);
+        TextView title = text(local ? "连接服务器" : "连接你的屁屁机", 23, TEXT);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         title.setGravity(Gravity.CENTER_HORIZONTAL);
         if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
@@ -112,11 +122,17 @@ public final class FirstConnectionForm extends Dialog {
         titleParams.topMargin = dp(16);
         header.addView(title, titleParams);
 
-        TextView subtitle = text("输入小手机网址和密码，即可同步好友与聊天记录", 13.5f, HINT);
+        String hint = paired ? "登录后会暂停本机同步。请先等同步完成再换设备，未同步的消息会留在本机。"
+                : local ? "本机资料会保留，与服务器资料分开。切回本机时需要本机密码。"
+                : "输入屁屁机网址和密码，即可同步好友与聊天记录";
+        TextView subtitle = text(hint, 13.5f, local ? SECONDARY : HINT);
         subtitle.setGravity(Gravity.CENTER_HORIZONTAL);
         LinearLayout.LayoutParams subtitleParams = new LinearLayout.LayoutParams(-1, -2);
         subtitleParams.topMargin = dp(6);
         header.addView(subtitle, subtitleParams);
+        syncStatus = text("正在核对同步状态…", 13, SECONDARY);
+        syncStatus.setGravity(Gravity.CENTER_HORIZONTAL);
+        if (paired) header.addView(syncStatus, subtitleParams);
 
         LinearLayout.LayoutParams headerParams = new LinearLayout.LayoutParams(-1, -2);
         headerParams.bottomMargin = dp(24);
@@ -135,7 +151,7 @@ public final class FirstConnectionForm extends Dialog {
         address.setText(initialAddress);
         address.setImeOptions(EditorInfo.IME_ACTION_NEXT | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         addressError = errorText();
-        addField(card, "小手机的网址", "打开网页版，把地址栏里的网址复制到这里。", address, address, addressError, 0);
+        addField(card, "屁屁机的网址", "打开网页版，把地址栏里的网址复制到这里。", address, address, addressError, 0);
 
         password = input(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD
                 | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, "输入密码");
@@ -163,14 +179,14 @@ public final class FirstConnectionForm extends Dialog {
         });
         passwordBox.addView(reveal, new FrameLayout.LayoutParams(-2, -1, Gravity.END));
         passwordError = errorText();
-        addField(card, "小手机密码", "就是你第一次打开网页版时设置的密码。", passwordBox, password, passwordError, 18);
+        addField(card, "屁屁机密码", "就是你第一次打开网页版时设置的密码。", passwordBox, password, passwordError, 18);
 
         LinearLayout notice = new LinearLayout(getContext());
         notice.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams noticeParams = new LinearLayout.LayoutParams(-1, -2);
         noticeParams.topMargin = dp(20);
         noticeParams.bottomMargin = dp(20);
-        card.addView(notice, noticeParams);
+        if (offerNotifications) card.addView(notice, noticeParams);
         notice.addView(divider(), new LinearLayout.LayoutParams(-1, Math.max(1, dp(1))));
         notificationRow = new LinearLayout(getContext());
         notificationRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -206,10 +222,12 @@ public final class FirstConnectionForm extends Dialog {
         notice.addView(notificationRow, new LinearLayout.LayoutParams(-1, -2));
         notice.addView(divider(), new LinearLayout.LayoutParams(-1, Math.max(1, dp(1))));
 
-        enter = button("进入小手机", Color.WHITE, GREEN, 12);
+        enter = button("进入屁屁机", Color.WHITE, GREEN, 12);
         enter.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         enter.setOnClickListener(view -> submit());
-        card.addView(enter, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams enterParams = new LinearLayout.LayoutParams(-1, -2);
+        if (!offerNotifications) enterParams.topMargin = dp(22);
+        card.addView(enter, enterParams);
 
         formError = errorText();
         formError.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -220,7 +238,9 @@ public final class FirstConnectionForm extends Dialog {
         exit = button(cancelLabel, SECONDARY, Color.rgb(238, 242, 247), 12);
         exit.setOnClickListener(view -> cancel());
         LinearLayout.LayoutParams exitParams = new LinearLayout.LayoutParams(-1, -2);
-        exitParams.topMargin = dp(10);
+        exitParams.topMargin = dp(12);
+        exitParams.leftMargin = dp(22);
+        exitParams.rightMargin = dp(22);
         content.addView(exit, exitParams);
 
         clearErrorWhenEdited(address, addressError);
@@ -235,8 +255,34 @@ public final class FirstConnectionForm extends Dialog {
             submit();
             return true;
         });
+        password.setOnFocusChangeListener((view, focused) -> {
+            if (focused) scroll.post(this::keepSubmitVisible);
+        });
+        // The IME can resize the viewport after the password field gains focus.
+        scroll.addOnLayoutChangeListener((view, l, t, r, b, oldL, oldT, oldR, oldB) -> {
+            if (b - t < oldB - oldT) scroll.post(this::keepSubmitVisible);
+        });
+        // A password validation hint can move the action without changing the viewport.
+        enter.addOnLayoutChangeListener((view, l, t, r, b, oldL, oldT, oldR, oldB) -> {
+            if (b > oldB && password.hasFocus()) scroll.post(this::keepSubmitVisible);
+        });
         installInsets();
         setContentView(root);
+    }
+
+    private void keepSubmitVisible() {
+        if (!isShowing() || !password.hasFocus() || busy || addressError.isShown() || formError.isShown()) return;
+        Rect field = new Rect(), action = new Rect();
+        password.getDrawingRect(field);
+        enter.getDrawingRect(action);
+        scroll.offsetDescendantRectToMyCoords(password, field);
+        scroll.offsetDescendantRectToMyCoords(enter, action);
+        int gap = dp(12);
+        int delta = action.bottom + gap - scroll.getHeight() - scroll.getScrollY();
+        // On short screens, leave the focused field in view even if the button must scroll.
+        if (delta > 0 && field.top - scroll.getScrollY() >= delta + gap) {
+            scroll.scrollBy(0, delta);
+        }
     }
 
     @Override public void show() {
@@ -268,6 +314,7 @@ public final class FirstConnectionForm extends Dialog {
     }
 
     @Override public void dismiss() {
+        if (transportWarning != null) transportWarning.dismiss();
         InputMethodManager keyboard = (InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
         if (keyboard != null) keyboard.hideSoftInputFromWindow(password.getWindowToken(), 0);
         password.getText().clear();
@@ -292,7 +339,7 @@ public final class FirstConnectionForm extends Dialog {
         exit.setAlpha(value ? .55f : 1f);
         reveal.setAlpha(value ? .55f : 1f);
         notifications.setAlpha(value ? .6f : 1f);
-        enter.setText(value ? "正在打开…" : "进入小手机");
+        enter.setText(value ? "正在打开…" : "进入屁屁机");
     }
 
     /** field is one of address, password, or form. An empty message clears that error. */
@@ -314,13 +361,32 @@ public final class FirstConnectionForm extends Dialog {
     }
 
     private void submit() {
-        if (busy) return;
+        if (busy || transportWarning != null) return;
         clearErrors();
         String nextAddress = address.getText().toString().trim();
-        String secret = password.getText().toString();
-        if (nextAddress.isEmpty()) { showError("address", "先把小手机的网址贴在这里。"); return; }
-        if (secret.isEmpty()) { showError("password", "请先输入小手机密码。"); return; }
-        listener.submit(nextAddress, secret, notifications.isChecked());
+        if (nextAddress.isEmpty()) { showError("address", "先把屁屁机的网址贴在这里。"); return; }
+        final TrustedOrigin next;
+        try { next = TrustedOrigin.fromInput(nextAddress); }
+        catch (IllegalArgumentException invalid) { showError("address", invalid.getMessage()); return; }
+        if (password.length() == 0) { showError("password", "请先输入屁屁机密码。"); return; }
+        if (!next.needsHttpConfirmation()) {
+            listener.submit(next, password.getText().toString(), notifications.isChecked());
+            return;
+        }
+        // Consent is for this submission and this exact address only. Keep the password in the field.
+        AlertDialog warning = new AlertDialog.Builder(getContext())
+                .setTitle("使用未加密的连接？")
+                .setMessage(next.value + "\n\n密码和聊天内容在传输时可能被他人看到。建议改用安装完成后显示的网址。")
+                .setPositiveButton("返回修改", null)
+                .setNegativeButton("继续连接", (dialog, which) -> {
+                    if (dialog != transportWarning || !isShowing() || busy || password.length() == 0
+                            || !nextAddress.equals(address.getText().toString().trim())) return;
+                    listener.submit(next, password.getText().toString(), notifications.isChecked());
+                }).create();
+        transportWarning = warning;
+        warning.setOnShowListener(dialog -> NativeDialogStyle.decorate(warning));
+        warning.setOnDismissListener(dialog -> { if (transportWarning == dialog) transportWarning = null; });
+        warning.show();
     }
 
     private void showPassword(boolean visible) {

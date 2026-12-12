@@ -1,0 +1,236 @@
+{
+  "skins": [
+    "classic",
+    "waterdrop",
+    "moon"
+  ],
+  "modules": [
+    "actions",
+    "compression",
+    "life-moments",
+    "memory",
+    "outreach",
+    "schedule",
+    "scheduler",
+    "segments",
+    "selfie",
+    "voice",
+    "waiting"
+  ],
+  "routes": [
+    "/__android/settings",
+    "/life-preview.html",
+    "about",
+    "account-security",
+    "add-friend",
+    "android-keepalive",
+    "auth",
+    "backup",
+    "blacklist",
+    "chat",
+    "chat-info",
+    "chat-search",
+    "chats",
+    "contact-more",
+    "contact-permissions",
+    "contact-settings",
+    "contact-tags",
+    "contacts",
+    "discover",
+    "engine-functions",
+    "engine-home",
+    "engine-module",
+    "engine-usage",
+    "favorites",
+    "first-use-notice",
+    "friend-permissions",
+    "friend-profile",
+    "global-search",
+    "ledger",
+    "life-workbench",
+    "me",
+    "memories",
+    "moment-album",
+    "moments",
+    "new-friends",
+    "profile",
+    "profile-more",
+    "providers",
+    "role",
+    "role-config",
+    "role-persona-detail",
+    "role-personas",
+    "role-references",
+    "role-reminders",
+    "role-schedule",
+    "role-stickers",
+    "services",
+    "settings",
+    "skins",
+    "status",
+    "status-editor",
+    "status-history",
+    "status-picker",
+    "stickers",
+    "storage",
+    "tag-contacts",
+    "wallet",
+    "web-notifications",
+    "worldbook-detail",
+    "worldbooks"
+  ],
+  "signatures": {
+    "public/account-ui.js": [
+      18,
+      "df9a536849d56c9b6036df858535845bf66f31784d79a63f50eebfe0ec360213"
+    ],
+    "public/android-page.js": [
+      29,
+      "48cc827312d2464e626ef8a76e3ce360a2d6ef4ffc067ecf6f56b3e5119d2310"
+    ],
+    "public/app.js": [
+      501,
+      "b8ade8d74cb6cd9395f0c7d9b99c4c43c8a64a429718bb8557abd7a6d445a325"
+    ],
+    "public/browser-compat.js": [
+      7,
+      "ee322c27ad14e3f40f376fbbcc18965abed95914278382064f0e64748bdcc8d6"
+    ],
+    "public/classic-entries.js": [
+      19,
+      "4ff333e87e68ed6d62b050426954b4e4720f9180475043dffbf920339ec03fa5"
+    ],
+    "public/engine-ui.js": [
+      308,
+      "6b4519a9de9d97fe073c5f2b779db3e3dd37077211a827edd16da3b6fd85726a"
+    ],
+    "public/features.js": [
+      384,
+      "a8cee41cefc71feef48aef10cfe77eb5fdbfe887edfcec1b3ce027a0a0a67128"
+    ],
+    "public/first-use-notice.js": [
+      10,
+      "d9648b5449d45d304c60bdd4a9bee5c6b170eef09292beaca32004f7e61dbba2"
+    ],
+    "public/history-search.js": [
+      6,
+      "6da0536dd3e740947f332af35015c03f11c011fbd4d5a26768938c4f597deef2"
+    ],
+    "public/index.html": [
+      9,
+      "eb6c0bebbedebdcbf2984d9936d875afb64ea97c09a6d49b12ef12350c7f7c79"
+    ],
+    "public/life-basic.js": [
+      42,
+      "dc43f4126c37af1d6342b091f61fb4e44e60fe5ade3561178fe8b99a08a835db"
+    ],
+    "public/life-crop.js": [
+      15,
+      "eac29abd2306f8480f850d2c212bda6bbaf9cf7ff86df18893dc97185af9c469"
+    ],
+    "public/life-preview.html": [
+      1,
+      "6ae7c967a0f5fe59b29735660dfc8bc998218bcfda9da11ab2b6bb46e4383f40"
+    ],
+    "public/life-ui.js": [
+      129,
+      "9a2f3d34df9c5c7b2f7ad3487800d09d7344af3388f168a5dd0f941e54d59ef1"
+    ],
+    "public/local-cache.js": [
+      3,
+      "f985cf23d98c27a803320a505ee9e5fda4f01cd3dd8442974df06babc024f710"
+    ],
+    "public/message-limit.js": [
+      1,
+      "13a795725163140ff75a0319baaf67ac3a3ebe39dd34511cb8f46df309a4811f"
+    ],
+    "public/model-settings.js": [
+      141,
+      "0fa380de68aac69166015afc10c37e05deaa630aa4790b1945c2d9046ea8d39c"
+    ],
+    "public/personas.js": [
+      104,
+      "031989d8fcc8985a518316df72b09735062a2245f935b019a348029b52d5ebc4"
+    ],
+    "public/phone-frame.js": [
+      5,
+      "8de4ec4f7d515a968933bf742f5f927223617153d4bb3a90066b2baf0cd5f481"
+    ],
+    "public/picker-sheet.js": [
+      23,
+      "aa24dbf8728ee490a04f93feaed188150763a734e1bab165f1d178c56da7df20"
+    ],
+    "public/reminder-ui.js": [
+      42,
+      "90191882464e88877cf0db92e5366678da242a8f103e3d578453380288964680"
+    ],
+    "public/schedule-ui.js": [
+      151,
+      "0652de978f1ba63d4d0109f723953638fbc34fdb059f8e512562933b303c1860"
+    ],
+    "public/skins.js": [
+      2,
+      "12e758070cc26343363b6ef9161169f17e67e1302deb08cb93d25129c7f9dcd7"
+    ],
+    "public/stickers.js": [
+      23,
+      "3db473cf701bac95f5afd27984d7a9d29395b5ab5695d5e468fbef3c0f083abd"
+    ],
+    "public/storage-ui.js": [
+      46,
+      "4da7800a01e5b9bc3ea6a96419f6f217317f33ed246bd8ec26499c3704946832"
+    ],
+    "public/updates.js": [
+      13,
+      "843ba8806407026e2411d748e256dbf7eeb8efdc4de7e96fed23aee23f4e524a"
+    ],
+    "public/usage-ui.js": [
+      50,
+      "552045bba61e6e3954033feea4f7e26b5627ca4e18c17f3f496f212e38bbe9e8"
+    ],
+    "public/voice-hold.js": [
+      15,
+      "85a653b59c64e06110bc501f2ff9d771a525c09f8c54b59b9b1fdafcf3d5ecac"
+    ],
+    "public/wardrobe-import.js": [
+      22,
+      "bb6e99a1e006f878ee26b684f5fe9b9dbfada6a61e6c63bbc812c2b68513e209"
+    ],
+    "public/waterdrop-chat.js": [
+      8,
+      "11091301020bde21cb2e0e433b6bf115838438f7bd6ff9dd8103c41b3c1c5b09"
+    ],
+    "public/worldbook-patterns.js": [
+      7,
+      "9f4ff0a198b18543cd0eb9c93f5774206eb4d6fdaf0c9ecd2c19146aedfd92a1"
+    ],
+    "public/worldbooks.js": [
+      141,
+      "7b762930997ff8106119754983e6f8b11a0454a465afadb89b1c24aaa011aabf"
+    ],
+    "src/web/app/chat-actions.js": [
+      106,
+      "60344ac0a1858b7e389dda663f42d90f539fd05c71caa72b847759b4b07a0bd6"
+    ],
+    "src/web/app/media-upload.js": [
+      59,
+      "f1b1ab66a9ebc80d81e84d6d7284aa8e6c8a055ef920c882ffdf681ebf2b980b"
+    ],
+    "src/web/app/settings-pages.js": [
+      382,
+      "7a841d783553e35842599971f6ae7f1ceee58678cabbbe2bcf5b065b0d2f9c78"
+    ],
+    "src/web/app/voice-session.js": [
+      48,
+      "5ec0861bd688f7cfa76c75fc8cd9a827b79b05136089b2cbc274f31784ba4db4"
+    ],
+    "src/web/core/native-bridge.js": [
+      2,
+      "7d3def9a6feec2d173ea46065d101cc7a60fc51dacbc4e18a234b87de78ff70e"
+    ],
+    "src/web/core/view-stack.js": [
+      13,
+      "4ddd9ed30cadcbd981124679388c99cea6626cdfad20343f99f8af8683e3d7d1"
+    ]
+  }
+}

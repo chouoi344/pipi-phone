@@ -5,6 +5,7 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {createApp}=require('../scripts/sample-data.cjs');
 const MemoryStore=require('../lib/engine/memory-store.cjs');
+const restoreWhenIdle=require('./fixtures/restore-when-idle.cjs');
 
 test('complete backup restores images and the full memory history to an independent instance and accepts legacy JSON',async t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-portable-backup-'));
@@ -27,7 +28,8 @@ test('complete backup restores images and the full memory history to an independ
       return response;
     }
     async function json(url,body,status=200){
-      const response=await raw(url,body),result=await response.json();
+      const request=async()=>{const response=await raw(url,body);return {status:response.status,value:await response.json()};};
+      const response=url==='/api/restore'?await restoreWhenIdle(request):await request(),result=response.value;
       assert.equal(response.status,status,JSON.stringify(result));
       if(result.csrfToken)csrf=result.csrfToken;
       return result;

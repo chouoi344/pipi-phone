@@ -53,8 +53,8 @@ test('switching skins updates root backgroundColor and theme-color meta live wit
  assert.equal(themeMeta.content,'#ededed');
  skins.configure({waterdropActivated:true});
  skins.select('waterdrop');
- assert.equal(root.style.backgroundColor,'#eef0f6');
- assert.equal(themeMeta.content,'#e1e6f4');
+ assert.equal(root.style.backgroundColor,'#a8b8b6');
+ assert.equal(themeMeta.content,'#a8b8b6');
  skins.select('classic');
  assert.equal(root.style.backgroundColor,'#ededed');
  assert.equal(themeMeta.content,'#ededed');

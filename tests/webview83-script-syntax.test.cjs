@@ -70,3 +70,29 @@ test('the chat renderer avoids the findLast runtime API and unsupported inline i
   assert.doesNotMatch(await fs.readFile(path.join(root,'waterdrop-chat.js'),'utf8'),/\.findLast\s*\(/);
   assert.doesNotMatch(await fs.readFile(path.join(root,'app.js'),'utf8'),/\binset\s*:/);
 });
+
+test('Android 10 factory WebView can parse every packaged entry and native update injection without ES2020 syntax',async()=>{
+  const built=await compile(undefined,{dev:false}),scripts=[];
+  for (const [name,item] of built.packaged) {
+    if (name.endsWith('.js')) scripts.push({name,code:item.bytes.toString()});
+    if (name.endsWith('.html')) scripts.push(...inline(item.bytes.toString(),name));
+  }
+  const probes=await fs.readFile(path.resolve(__dirname,'../android/app/src/main/java/com/pipiphone/app/WebViewRequirements.java'),'utf8');
+  for (const field of ['SYNTAX','FEATURES','PAGE_STARTED']) {
+    const value=probes.split('String '+field+' = "')[1]?.split('";')[0];
+    assert.ok(value,'Missing native startup probe '+field);
+    scripts.push({name:'Android '+field,code:value});
+    if (field==='SYNTAX') assert.equal(vm.runInNewContext(value),true);
+  }
+  const raw=path.resolve(__dirname,'../android/app/src/main/res/raw');
+  for (const name of await fs.readdir(raw)) {
+    if (name.endsWith('.js')) scripts.push({name,code:await fs.readFile(path.join(raw,name),'utf8')});
+  }
+  for (const file of ['/local-cache.js','/sw.js','/dist/app.bundle.js','app_update_entry.js']) {
+    assert.ok(scripts.some(s=>s.name===file),file);
+  }
+  for (const {name,code} of scripts) {
+    try { context.module.exports.parse(code,{ecmaVersion:2019,sourceType:'script'}); }
+    catch(e){ assert.fail(name+' does not parse on Android 10: '+e.message); }
+  }
+});

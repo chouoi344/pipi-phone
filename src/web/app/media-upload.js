@@ -161,9 +161,12 @@
   function scheduleChatPreviewWarmup(roleIds){
     const connection=navigator.connection;
     if(deps.previewWarmupTimer||previewWarmups.size>=4||connection?.saveData||['slow-2g','2g','3g'].includes(connection?.effectiveType))return;
+    const epoch=deps.authEpoch;
     deps.previewWarmupTimer=setTimeout(()=>{
       const warm=()=>{
-        deps.previewWarmupTimer=0;if(deps.route.name!=='chats'||document.hidden)return;
+        // The timer may already have handed off to an idle callback when the session ends.
+        if(epoch!==deps.authEpoch)return;
+        deps.previewWarmupTimer=0;if(!deps.state||deps.route.name!=='chats'||document.hidden)return;
         const counts=new Map(),recent=deps.state.messages.slice(-200);
         for(let index=recent.length-1;index>=0&&previewWarmups.size<4;index--){
           const message=recent[index],source=message.meta?.thumb;
@@ -171,7 +174,11 @@
           counts.set(message.roleId,(counts.get(message.roleId)||0)+1);if(previewWarmups.has(source))continue;
           const image=new Image();image.decoding='async';image.fetchPriority='low';previewWarmups.set(source,image);image.src=source;
           // Optional warming failures leave the normal visible image request in charge.
-          void image.decode().then(()=>{chatImageSizes.set(source,fitChatImage(image.naturalWidth,image.naturalHeight));if(chatImageSizes.size>256)chatImageSizes.delete(chatImageSizes.keys().next().value);},()=>{});
+          void image.decode().then(()=>{
+            if(epoch!==deps.authEpoch||previewWarmups.get(source)!==image)return;
+            chatImageSizes.set(source,fitChatImage(image.naturalWidth,image.naturalHeight));
+            if(chatImageSizes.size>256)chatImageSizes.delete(chatImageSizes.keys().next().value);
+          },()=>{});
         }
       };
       if(window.requestIdleCallback)window.requestIdleCallback(warm,{timeout:1000});else warm();
@@ -197,11 +204,15 @@
         if(img.hasAttribute('data-photo-sized')){if(deps.imageVariants)queueChatThumbnail(img);return;}
         const {width,height}=fitChatImage(img.naturalWidth,img.naturalHeight);
         chatImageSizes.delete(source);chatImageSizes.set(source,{width,height});if(chatImageSizes.size>256)chatImageSizes.delete(chatImageSizes.keys().next().value);
-        const list=img.closest('#chat-messages');syncChatViewportHeight(list);
+        const list=img.closest('#chat-messages');
+        const sizePhoto=()=>{img.style.width=width+'px';img.style.height=height+'px';img.width=width;img.height=height;};
+        // During a back transition the outgoing chat stays connected after its ids are retired.
+        if(!list){sizePhoto();return;}
+        syncChatViewportHeight(list);
         const ready=list.dataset.scrollReady==='true'&&list.isConnected&&list.clientHeight>=40&&!list.closest('.view-stack-underlay, [aria-hidden="true"]'),bottom=ready&&list.dataset.pinned==='true',top=list.getBoundingClientRect().top;
         let low=0,high=list.children.length;while(low<high){const middle=(low+high)>>1;if(list.children[middle].getBoundingClientRect().bottom<=top)low=middle+1;else high=middle;}
         const anchor=list.children[low],before=anchor?.getBoundingClientRect().top;
-        img.style.width=width+'px';img.style.height=height+'px';img.width=width;img.height=height;
+        sizePhoto();
         if(ready){if(bottom)list.scrollTop=list.scrollHeight;else if(anchor)list.scrollTop+=anchor.getBoundingClientRect().top-before;if(list._vp)list._vp.top=list.scrollTop;}
         if(deps.imageVariants)queueChatThumbnail(img);
       };
@@ -261,8 +272,7 @@
       if(!data)return;
       deps.composeImage=data.image;deps.composeImageMeta={thumb:data.thumb,modelImage:data.modelImage};deps.composeStickerId='';deps.panel='';
       deps.processingImage=null;paintImagePreview();updateComposer();
-      if(!deps.composeText.trim())void sendMessage();
-    }catch(error){toast(error.message);}
+    }catch(error){if(stillCurrent())toast(error.message);}
     finally{URL.revokeObjectURL(url);if(sequence===deps.chatImageSequence&&deps.processingImage){deps.processingImage=null;if(inChat())paintImagePreview();}}
   }
   let sendingDesktopImages=false;
@@ -273,33 +283,30 @@
   async function sendDesktopImages(files,roleId,epoch){
     if(sendingDesktopImages){toast('正在发送图片，请稍候');return;}
     if(!sessionWritable()){hintOfflineWrite();return;}
+    if(files.length===1)return useChatImage(files,deps.route,epoch);
+    // Multiple files are separate messages. Ask once, and never consume an
+    // unrelated caption, photo or quote already in the input field.
     const current=()=>deps.authEpoch===epoch&&deps.route.name==='chat'&&deps.route.arg===roleId;
-    let sent=0;
-    sendingDesktopImages=true;
-    try{
-      for(const file of files){
-        if(!current()||!sessionWritable())break;
-        const requestId=crypto.randomUUID(),localUrl=URL.createObjectURL(file);
-        const pending={roleId,image:localUrl,text:'',requestId};
-        showPendingSend(pending);
-        try{
-          const data=await prepareChatImage(file,current);
-          if(!data||!current()||!sessionWritable())break;
-          pending.uploadedImage=data.image;
-          const result=await api('/api/chat',{roleId,text:'',requestId,...data});
-          if(deps.authEpoch!==epoch)return;
+    deps.confirmDialog(`发送这 ${files.length} 张图片？`,'每张图片单独发送，输入框里的草稿会保留。',async isCurrent=>{
+      const active=()=>isCurrent()&&current()&&sessionWritable();
+      let sent=0;
+      sendingDesktopImages=true;
+      try{
+        for(const file of files){
+          if(!active())break;
+          const data=await prepareChatImage(file,active);
+          if(!data||!active())break;
+          const success=await deps.submitOutgoing({roleId,text:'',quote:'',stickerId:'',image:data.image,imageMeta:{thumb:data.thumb,modelImage:data.modelImage},requestId:crypto.randomUUID()});
+          if(!success)break;
           sent++;
-          receiveState(result.state);
-          if(result.notice)toast(result.notice);
-        }finally{
-          removePendingSend(requestId);
-          URL.revokeObjectURL(localUrl);
         }
+      }catch(error){
+        if(active()&&!error.stale)toast(error.message);
+      }finally{
+        sendingDesktopImages=false;
+        if(sent<files.length&&current())toast(`已确认发送 ${sent} 张，请检查剩余图片`);
       }
-      if(sent<files.length&&deps.authEpoch===epoch)toast(`已发送 ${sent} 张，剩余图片未发送`);
-    }catch(error){
-      if(deps.authEpoch===epoch&&!error.stale)toast(files.length===1?error.message:`已发送 ${sent} 张，剩余图片未发送：${error.message}`);
-    }finally{sendingDesktopImages=false;}
+    },'发送',{destructive:false});
   }
   function currentMediaMessage(id){
     if(!id)return;
@@ -369,7 +376,7 @@
       if(currentMedia()?.meta?.expired){toast('图片已过期，无法转发。');return;}
       const id=options.messageIds?.[index];if(id){await forwardMessages([id],true);return;}
       const image=images[index],recipients=(deps.state.roles||[]).filter(role=>!role.permissions?.blocked).map(role=>`<label class="cell forward-recipient">${avatar(role,40)}<span class="cell-body cell-title">${esc(roleName(role))}</span><input type="radio" name="targetRoleId" value="${esc(role.id)}" required></label>`).join('');
-      openNestedPage('转发给朋友',`<p class="page-note">请选择接收图片的朋友并确认发送。</p><section class="section">${recipients||'<p class="page-note">暂无可接收转发的朋友</p>'}</section>`,async form=>{
+      openNestedPage('转发给朋友',`<p class="page-note">请选择接收图片的朋友并确认发送。</p><section class="section forward-recipients">${recipients||'<p class="page-note">暂无可接收转发的朋友</p>'}</section>`,async form=>{
         await act('image.forward',{image,targetRoleId:formValues(form).targetRoleId});if(form.isConnected){closeModal();refresh();toast('已转发');}
       },'发送');
     };
@@ -403,7 +410,7 @@
       x=Math.max(-maxX,Math.min(maxX,x));y=Math.max(-maxY,Math.min(maxY,y));
     }
     stage.onpointerdown=event=>{
-      if(event.button!==0||closing)return;lastPointerType=event.pointerType;motion?.cancel();stage.setPointerCapture(event.pointerId);pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+      if(event.button!==0||closing||pointers.size>=2)return;lastPointerType=event.pointerType;motion?.cancel();try{stage.setPointerCapture(event.pointerId);}catch{}pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
       if(pointers.size===1){startX=event.clientX;startY=event.clientY;startPanX=x;startPanY=y;pinched=false;mode='';gestureMoved=false;wasTap=true;startedAt=performance.now();}
       else if(pointers.size===2){clearTimeout(tapTimer);tapTimer=0;pinchStart=distance();pinchScale=scale;pinched=true;mode='pinch';gestureMoved=true;dragX=0;dragY=0;dragScale=1;alpha=1;box.classList.remove('is-dragging');
         const [a,b]=[...pointers.values()],bounds=stage.getBoundingClientRect();pinchAnchor={x:(a.x+b.x)/2-bounds.left-bounds.width/2,y:(a.y+b.y)/2-bounds.top-bounds.height/2};pinchPan={x,y};

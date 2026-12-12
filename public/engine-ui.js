@@ -13,7 +13,7 @@
   const names = new Set(['engine-home','providers','engine-usage','engine-functions','engine-module','role-stickers','role-reminders','role-references','role-schedule','memories']);
   const scheduleDraftKey='pipi.schedule-parameters-draft';
   const scheduleFields=[
-    {key:'boundary',label:'日程换日时间',type:'time',hint:'按小手机设置的时区。格式如 07:00。'},
+    {key:'boundary',label:'日程换日时间',type:'time',hint:'按屁屁机设置的时区。格式如 07:00。'},
     {key:'routineJitterMinutes',label:'起床和入睡浮动',unit:'分钟',hint:'每天略有变化，填 0 则不浮动。'},
     {key:'surpriseProbability',label:'生活小插曲概率',unit:'%',hint:'日程有合适空档时，角色有机会临时改变安排。'},
     {key:'chatChangeEnabled',label:'聊天可调整日程',type:'checkbox',hint:'比如聊着说好早点睡，角色可以调整晚上的安排。'},
@@ -47,10 +47,10 @@
   const state = () => P().getState();
   const ai = () => ui.config.ai;
   const modelName = model => `${ai().sources.find(source => source.id===model.sourceId)?.name || ''} · ${model.model}`;
-  const heading = (title,right='') => `<header class="topbar"><div class="header-leading"><button class="back-btn" data-action="back" aria-label="返回">${P().icons.back}</button></div><h2 class="title-centered">${esc(title)}</h2><div class="header-actions">${right}</div></header>`;
+  const heading = (title,right='',singleIcon=false) => `<header class="topbar${!right?' back-only':singleIcon?' single-action':''}"><div class="header-leading"><button class="back-btn" data-action="back" aria-label="返回">${P().icons.back}</button></div><h2 class="title-centered">${esc(title)}</h2><div class="header-actions">${right}</div></header>`;
   const row = (title,action,value='',attrs='') => `<button type="button" class="cell plain-cell" data-engine-action="${esc(action)}" ${attrs}><span class="cell-body cell-title">${esc(title)}</span>${value?`<span class="cell-value">${esc(value)}</span>`:''}${P().icons.chevron}</button>`;
   const section = rows => `<section class="section">${rows}</section>`;
-  const page = (title,body,right='') => heading(title,right)+`<div class="content page-content engine-content pt-config-content${title==='发语音'?' pt-voice-content':''}">${body}</div>`;
+  const page = (title,body,right='',singleIcon=false) => heading(title,right,singleIcon)+`<div class="content page-content engine-content pt-config-content${title==='发语音'?' pt-voice-content':''}">${body}</div>`;
   const note = text => `<p class="page-note">${esc(text)}</p>`;
   const select = (label,name,value,items) => window.PipiPicker.select(items.map(item=>[item.value,item.label]),value,{name,label});
   const field = (label,name,value='',type='text',hint='') => `<label class="form-field"><span class="field-label">${esc(label)}</span>${type==='textarea'?`<textarea name="${esc(name)}" maxlength="20000">${esc(value)}</textarea>`:`<input name="${esc(name)}" type="${type}" value="${esc(value)}" ${type==='password'?'autocomplete="new-password"':'autocomplete="off"'} ${type==='number'?'step="any"':''}>`}${hint?`<span class="field-help">${esc(hint)}</span>`:''}</label>`;
@@ -69,7 +69,7 @@
     ui.loading=request;
     return request;
   }
-  function openSettings(name) {
+  function openSettings(name,arg) {
     const latest=state();
     ui.readOnEntry=ui.configRevision!==latest.revision;
     // The model list is already included in the synchronized phone state.
@@ -77,7 +77,7 @@
       ui.config.ai=latest.settings.ai;
       ui.readOnEntry=false;
     }
-    P().showView(name);
+    P().showView(name,arg);
   }
   function readPageConfig(panel) {
     const status=panel.querySelector('[role="status"]'),retry=panel.querySelector('button');
@@ -99,6 +99,149 @@
     return acceptConfig(await P().api('/api/engine/models',{ai:next,...(stationPreset?{stationPreset}:{})}));
   }
 
+  const FN_GROUPS=[
+    {title:'陪伴与互动',items:['outreach','scheduler','schedule','actions']},
+    {title:'声音、拍照与记忆',items:['voice','selfie','memory']},
+    {title:'聊天手感',items:['waiting','segments']}
+  ];
+  const FN_META={
+    outreach:{
+      title:'主动找我聊',desc:'按作息或间隔主动发消息关心你',tone:'green',
+      icon:'<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>',
+      intro:'控制好友平时什么时候主动给你发消息。按下方预设一键选好即可，单个好友也可在「好友配置」里单独调整。'
+    },
+    scheduler:{
+      title:'定时提醒',desc:'到点自动提醒你重要事项',tone:'amber',
+      icon:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M5 3L2 6M22 6l-3-3"/>',
+      intro:'好友帮你记下的未来事项都会在这里汇总，到点自动在聊天里提醒你。'
+    },
+    schedule:{
+      title:'日常生活与穿搭',desc:'让 TA 有自己的作息、天气和每日穿搭',tone:'blue',
+      icon:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+      intro:'这些规则适用于开启日程的好友。城市、天气和衣柜可在各自的「好友配置」里调整。'
+    },
+    actions:{
+      title:'TA 的互动能力',desc:'发图、表情、拍一拍、红包、朋友圈',tone:'purple',
+      icon:'<path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z"/>',
+      intro:'控制好友在聊天中可以做哪些事。默认全部开启，按喜好关闭不需要的即可。'
+    },
+    voice:{
+      title:'发语音',desc:'聊天时用声音回复你',tone:'teal',
+      icon:'<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/>',
+      intro:'开启后，可在好友的「好友配置 → TA 的声音」中启用语音并选择喜欢的音色。'
+    },
+    selfie:{
+      title:'拍照与自拍',desc:'结合穿搭与场景拍生活照、发圈配图',tone:'rose',
+      icon:'<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
+      intro:'配置生图模型后，TA 可以结合今天的穿搭和场景给你拍生活照或发朋友圈配图。'
+    },
+    memory:{
+      title:'长期记忆',desc:'记住你的喜好、经历和重要约定',tone:'blue',
+      icon:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+      intro:'开启后，TA 会自动记住你的喜好、习惯和聊过的重点，聊得越久越懂你。'
+    },
+    waiting:{
+      title:'等我说完再回',desc:'连续发多条消息时合并后再一起回复',tone:'green',
+      icon:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+      intro:'感知你是否还在打字，自动把你连续发出去的几句话合并后再自然一起回复。'
+    },
+    segments:{
+      title:'像真人一样分段发',desc:'把长回复拆成几条气泡陆续发出来',tone:'purple',
+      icon:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>',
+      intro:'把较长的回复自动拆成几条消息依次发出来，聊天更像真人打字。'
+    }
+  };
+  const OUTREACH_PRESETS=[
+    {id:'quiet',title:'安静少打扰',sub:'2~4小时\n每日最多2次',minIdleMinutes:120,maxIdleMinutes:240,dailyMaxPerRole:2},
+    {id:'normal',title:'适中推荐',sub:'1~1.5小时\n每日最多5次',minIdleMinutes:60,maxIdleMinutes:90,dailyMaxPerRole:5},
+    {id:'lively',title:'热情黏人',sub:'25~45分钟\n每日最多10次',minIdleMinutes:25,maxIdleMinutes:45,dailyMaxPerRole:10}
+  ];
+  const SEGMENT_PRESETS=[
+    {id:'fast',title:'稍快',sub:'0.6~1.5 秒',minSeconds:0.6,maxSeconds:1.5},
+    {id:'normal',title:'自然适中',sub:'1.5~3.5 秒',minSeconds:1.5,maxSeconds:3.5},
+    {id:'slow',title:'慢一点',sub:'3.0~6.0 秒',minSeconds:3,maxSeconds:6}
+  ];
+  const MEMORY_PRESETS=[
+    {value:'light',count:5,title:'精简省流',sub:'最多 5 条'},
+    {value:'balanced',count:8,title:'均衡推荐',sub:'最多 8 条'},
+    {value:'deep',count:12,title:'细腻详尽',sub:'最多 12 条'}
+  ];
+  const memoryPreset=values=>values.maxInjectCount==null
+    ?MEMORY_PRESETS.find(p=>p.value===(values.detailPreset||'balanced'))
+    :MEMORY_PRESETS.find(p=>p.count===Number(values.maxInjectCount));
+  const ACTION_COPY={
+    allowImages:['发照片与自拍','选好生图模型后，聊天中可拍照发图'],
+    allowStickers:['发表情包','根据聊天氛围从表情库里挑表情发送'],
+    allowPat:['拍一拍你','在聊天窗口里调皮地拍一拍你'],
+    allowQuote:['引用回复','引用你说过的某句话针对性回复'],
+    allowRecall:['撤回消息','两分钟内可以撤回自己发出的消息'],
+    allowMoments:['朋友圈互动','自己发朋友圈，或给你点赞和评论'],
+    allowReminders:['安排定时提醒','记住你拜托的事并到点主动提醒你'],
+    allowPayments:['虚拟红包与转账','使用屁屁机内的虚拟零钱互动'],
+    allowProfile:['更换自己的资料','偶尔更新自己的签名、拍一拍或封面']
+  };
+  const FN_FRIENDLY_HINTS={
+    'segments.noSplitAbove':'整条回复超过该字数时直接整条发出，不再拆成多条气泡。',
+    'segments.maxSegments':'即使按句切出很多条，也会自动合并到不超过该条数，防止刷屏。'
+  };
+  function outreachPresetId(vals){
+    const hit=OUTREACH_PRESETS.find(p=>Number(vals.minIdleMinutes)===p.minIdleMinutes&&Number(vals.maxIdleMinutes)===p.maxIdleMinutes&&Number(vals.dailyMaxPerRole)===p.dailyMaxPerRole);
+    return hit?hit.id:'';
+  }
+  function segmentPresetId(vals){
+    if(vals.intervalMode&&vals.intervalMode!=='random')return '';
+    const hit=SEGMENT_PRESETS.find(p=>Math.abs(Number(vals.minSeconds)-p.minSeconds)<0.05&&Math.abs(Number(vals.maxSeconds)-p.maxSeconds)<0.05);
+    return hit?hit.id:'';
+  }
+  function functionStatusBadge(id){
+    const s=ui.config?.settings?.[id]||{};
+    if(id==='voice'){
+      const avail=state()?.voiceAvailability;
+      if(!avail?.modelReady)return {label:'需配模型',cls:'st-warn'};
+      return avail.enabled?{label:'已开启',cls:'st-on'}:{label:'已关闭',cls:'st-off'};
+    }
+    if(id==='outreach'){
+      const hit=OUTREACH_PRESETS.find(p=>p.id===outreachPresetId(s));
+      return {label:hit?hit.title.replace('推荐',''):'自定义',cls:'st-on'};
+    }
+    if(id==='memory'){
+      if(s.enabled===false)return {label:'已关闭',cls:'st-off'};
+      const preset=memoryPreset(s);
+      return {label:preset?preset.title.replace('推荐',''):'自定义 · 最多 '+s.maxInjectCount+' 条',cls:'st-on'};
+    }
+    if(id==='segments'){
+      if(s.enabled===false)return {label:'已关闭',cls:'st-off'};
+      const hit=SEGMENT_PRESETS.find(p=>p.id===segmentPresetId(s));
+      return {label:hit?hit.title:'已开启',cls:'st-on'};
+    }
+    if(id==='actions'){
+      const keys=Object.keys(ACTION_COPY);
+      const count=keys.filter(k=>s[k]!==false).length;
+      return count?{label:count+'项开启',cls:'st-on'}:{label:'全关闭',cls:'st-off'};
+    }
+    if(id==='selfie'&&s.enabled!==false&&!state()?.imageAvailability?.modelReady)return {label:'需配模型',cls:'st-warn'};
+    if(id==='selfie'||id==='waiting'){
+      return s.enabled===false?{label:'已关闭',cls:'st-off'}:{label:'已开启',cls:'st-on'};
+    }
+    return {label:'已开启',cls:'st-on'};
+  }
+  function renderFunctionsHub(){
+    const available=new Set((ui.config?.modules||[]).map(m=>m.id));
+    const groups=FN_GROUPS.map(group=>{
+      const rows=group.items.filter(id=>available.has(id)).map(id=>{
+        const meta=FN_META[id];
+        const status=functionStatusBadge(id);
+        return `<button type="button" class="fn-hub-row" data-engine-action="module" data-module="${esc(id)}">
+          <span class="fn-hub-icon ic-${esc(meta.tone)}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${meta.icon}</svg></span>
+          <span class="fn-hub-body"><span class="fn-hub-title">${esc(meta.title)}</span><span class="fn-hub-desc">${esc(meta.desc)}</span></span>
+          <span class="fn-hub-status ${esc(status.cls)}">${esc(status.label)}</span>
+          ${P().icons.chevron}
+        </button>`;
+      }).join('');
+      return rows?`<h3 class="section-title fn-group-title">${esc(group.title)}</h3><section class="section fn-hub-card">${rows}</section>`:'';
+    }).join('');
+    return page('陪伴功能',`<div class="fn-hub">${groups}</div>`);
+  }
   function render(name,arg) {
     if(name==='engine-module'&&arg==='caption')name='engine-home';
     if((name==='life-workbench'||name==='role-config'&&P().rolePanelAvailable?.())&&window.PipiLife)return window.PipiLife.render(arg,name==='life-workbench');
@@ -110,17 +253,12 @@
     if(name==='role-schedule')return window.PipiSchedule.render(arg);
     if(name==='memories')return renderRoleMemories(arg);
     if(!ui.config||ui.readOnEntry){
-      const titles={'engine-home':'小手机',providers:'模型','engine-functions':'功能','engine-module':'功能'};
+      const titles={'engine-home':'模型配置',providers:'服务商与密钥','engine-functions':'陪伴功能','engine-module':'陪伴功能'};
       return page(titles[name],'<div data-config-loading><p class="page-note" role="status">正在读取设置…</p><div hidden><button type="button" class="secondary-btn">重新读取</button></div></div>');
     }
-    if(name==='engine-home')return page('小手机',section(row('模型','models',ai().assign.chat?'已选择':'未选择')+row('时区','timezone',timezoneLabel(ui.config.timezone||defaultTimezone),'aria-haspopup="dialog"'))+window.PipiModels.renderPreferences(ui.config));
+    if(name==='engine-home')return page('模型配置',window.PipiModels.renderPreferences(ui.config,{timezoneLabel:timezoneLabel(ui.config.timezone||defaultTimezone)}));
     if(name==='providers')return renderModels();
-    if(name==='engine-functions'){
-      const order=['schedule','voice','selfie','outreach','waiting','segments','memory','actions','scheduler'];
-      const rows=order.map(id=>ui.config.modules.find(module=>module.id===id)).filter(Boolean).map(module=>
-        row(module.name,'module','',`data-module="${esc(module.id)}"`));
-      return page('功能',section(rows.join('')));
-    }
+    if(name==='engine-functions')return renderFunctionsHub();
     if(name==='engine-module')return renderModule(arg);
   }
   function renderModels() { return window.PipiModels.render(ui.config); }
@@ -145,10 +283,127 @@
     return draft;
   }
   function voiceSelection(){const draft=voiceDraft(),tts=draft.tts??state().settings.ai.assign.tts;return {draft,tts,ready:window.PipiModels.ttsModels(ui.config).some(model=>model.id===tts)};}
+  function fnSwitchRow(label,hint,name,checked){
+    return `<label class="fn-set-row"><span class="fn-set-copy"><strong>${esc(label)}</strong>${hint?`<small>${esc(hint)}</small>`:''}</span><input type="checkbox" class="switch weui-switch" role="switch" name="${esc(name)}" ${checked?'checked':''}></label>`;
+  }
+  function fnFieldRow(id,module,setting,values){
+    const key=setting.key,value=values[key]??setting.default;
+    const hint=FN_FRIENDLY_HINTS[id+'.'+key]??setting.hint??'';
+    const when=setting.showWhen;
+    const wrap=inner=>{
+      if(!when)return inner;
+      const selected=values[when.key]??module.settings.find(item=>item.key===when.key)?.default;
+      return `<div class="fn-conditional" data-setting-mode="${esc(when.key)}" data-setting-value="${esc(when.value)}" ${selected===when.value?'':'hidden'}>${inner}</div>`;
+    };
+    if(setting.type==='boolean'){
+      const copy=id==='actions'?ACTION_COPY[key]:null;
+      return wrap(fnSwitchRow(copy?copy[0]:setting.label,copy?copy[1]:hint,key,Boolean(value)));
+    }
+    if(setting.type==='select'||setting.options){
+      const opts=moduleChoices(id,setting).map(o=>typeof o==='object'?o:{value:o,label:String(o)});
+      const current=opts.find(o=>o.value===value)||opts[0];
+      return wrap(`<div class="fn-choice-wrap"><input type="hidden" name="${esc(key)}" value="${esc(value)}">${row(setting.label,'module-choice',current?current.label:'','data-setting="'+esc(key)+'" aria-haspopup="dialog"')}${hint?`<p class="fn-row-hint">${esc(hint)}</p>`:''}</div>`);
+    }
+    if(setting.type==='number'||setting.type==='integer'){
+      const yuan=setting.unit==='yuan',scale=yuan?100:1;
+      const step=yuan?'0.01':setting.type==='integer'||setting.integer?'1':'any';
+      return wrap(`<label class="fn-set-row"><span class="fn-set-copy"><strong>${esc(setting.label)}</strong>${hint?`<small>${esc(hint)}</small>`:''}</span><span class="fn-val-box"><input name="${esc(key)}" type="number" step="${step}" value="${esc(value/scale)}" ${setting.min===undefined?'':`min="${setting.min/scale}"`} ${setting.max===undefined?'':`max="${setting.max/scale}"`} ${yuan?'inputmode="decimal" required':''}></span></label>`);
+    }
+    if(setting.type==='textarea'||setting.type==='longtext'){
+      return wrap(`<label class="fn-text-row"><span class="fn-set-copy"><strong>${esc(setting.label)}</strong>${hint?`<small>${esc(hint)}</small>`:''}</span><textarea name="${esc(key)}" rows="3" maxlength="${setting.maxLength||20000}">${esc(value)}</textarea></label>`);
+    }
+    return wrap(`<label class="fn-text-row"><span class="fn-set-copy"><strong>${esc(setting.label)}</strong>${hint?`<small>${esc(hint)}</small>`:''}</span><input name="${esc(key)}" type="text" value="${esc(value)}" autocomplete="off"></label>`);
+  }
+  function fnAdvDetails(label,body){
+    return `<details class="engine-details fn-adv"><summary><span>${esc(label)}</span><span class="fn-adv-tag">默认已调好</span></summary><div class="fn-adv-body">${body}</div></details>`;
+  }
+  function fnPresetGrid(kind,items,activeValue){
+    return `<div class="fn-preset-grid" data-fn-presets="${esc(kind)}">${items.map(item=>{
+      const id=item.id??item.value;
+      const active=id===activeValue;
+      return `<button type="button" class="fn-preset-btn${active?' is-active':''}" data-fn-preset="${esc(id)}" aria-pressed="${active}"><strong>${esc(item.title)}</strong><span>${esc(item.sub)}</span></button>`;
+    }).join('')}</div>`;
+  }
+  function renderFriendlyModule(id,module,values,faultNote){
+    const meta=FN_META[id];
+    if(!meta)return null;
+    const intro=note(meta.intro)+faultNote;
+    const byKey=key=>module.settings.find(s=>s.key===key);
+    const renderKeys=keys=>keys.map(byKey).filter(Boolean).map(s=>fnFieldRow(id,module,s,values)).join('');
+    if(id==='actions'){
+      const chatKeys=['allowImages','allowStickers','allowPat','allowQuote','allowRecall'];
+      const lifeKeys=['allowMoments','allowReminders','allowPayments','allowProfile'];
+      const advKeys=['initialBalanceCents','redpacketMaxCents','dailyRedpacketLimit','dailyTransferLimit','maxSteps','refundHours'];
+      return page(meta.title,intro+`<form id="engine-module-form" data-module="actions" class="fn-module-form">
+        <h3 class="section-title fn-group-title">聊天常用互动</h3>
+        <section class="section fn-card">${renderKeys(chatKeys)}</section>
+        <h3 class="section-title fn-group-title">生活与社交</h3>
+        <section class="section fn-card">${renderKeys(lifeKeys)}</section>
+        ${fnAdvDetails('零钱额度与进阶设置',renderKeys(advKeys))}
+        <div class="fn-save-wrap"><button type="submit" class="primary-btn weui-btn weui-btn_primary">保存设置</button></div>
+      </form>`);
+    }
+    if(id==='segments'){
+      const activePreset=segmentPresetId(values);
+      const advKeys=['intervalMode','minSeconds','maxSeconds','logBase','noSplitAbove','maxSegments','splitMode','sentencePattern','splitWords','cleanupPattern','onlyLlmResult'];
+      return page(meta.title,intro+`<form id="engine-module-form" data-module="segments" class="fn-module-form">
+        <section class="section fn-card">${fnSwitchRow('开启分段回复','关闭后，每次回复会合并成一整条发出','enabled',values.enabled!==false)}</section>
+        <h3 class="section-title fn-group-title">发送节奏</h3>
+        <section class="section fn-card"><div class="fn-card-head">气泡之间的停顿速度</div>${fnPresetGrid('segments',SEGMENT_PRESETS,activePreset)}</section>
+        ${fnAdvDetails('进阶微调（字数阈值、最多条数、断句规则）',renderKeys(advKeys))}
+        <div class="fn-save-wrap"><button type="submit" class="primary-btn weui-btn weui-btn_primary">保存设置</button></div>
+      </form>`);
+    }
+    if(id==='memory'){
+      const activePreset=memoryPreset(values)?.value;
+      const advKeys=['extractEveryRounds','idleReflectMinutes','maxInjectCount','useEmbedding','enableDecay'];
+      return page(meta.title,intro+`<form id="engine-module-form" data-module="memory" class="fn-module-form">
+        <input type="hidden" name="detailPreset" value="${esc(activePreset||values.detailPreset||'balanced')}">
+        <section class="section fn-card">
+          ${fnSwitchRow('开启长期记忆','聊天时自动回忆与你相关的点滴','enabled',values.enabled!==false)}
+          ${fnSwitchRow('聊完自动整理新记忆','定期从聊天中提炼重点并更新对你的印象','autoExtract',values.autoExtract!==false)}
+        </section>
+        <h3 class="section-title fn-group-title">记忆细致度</h3>
+        <section class="section fn-card"><div class="fn-card-head" data-memory-count>${activePreset?'每次聊天带入多少回忆':'自定义 · 最多 '+esc(values.maxInjectCount)+' 条'}</div>${fnPresetGrid('memory',MEMORY_PRESETS,activePreset)}</section>
+        ${fnAdvDetails('进阶微调（提炼、淡忘与检索）',renderKeys(advKeys))}
+        <div class="fn-save-wrap"><button type="submit" class="primary-btn weui-btn weui-btn_primary">保存设置</button></div>
+      </form>`);
+    }
+    if(id==='selfie'){
+      const advKeys=['defaultSize','useScheduleOutfit','maxGroupCount','stylePrompt'];
+      return page(meta.title,intro+`<form id="engine-module-form" data-module="selfie" class="fn-module-form">
+        <section class="section fn-card">
+          ${fnSwitchRow('开启日常拍照与自拍','允许好友在聊天时为你生成生活照片','enabled',values.enabled!==false)}
+          ${fnSwitchRow('发朋友圈时偶尔附上照片','自动发朋友圈时可自然配上生活照','autoMomentsPhoto',values.autoMomentsPhoto!==false)}
+        </section>
+        ${fnAdvDetails('画风描述与进阶参数（比例、连拍张数）',renderKeys(advKeys))}
+        <div class="fn-save-wrap"><button type="submit" class="primary-btn weui-btn weui-btn_primary">保存设置</button></div>
+      </form>`);
+    }
+    if(id==='waiting'){
+      const advKeys=['idleSeconds','draftHoldSeconds','maxWaitSeconds'];
+      return page(meta.title,intro+`<form id="engine-module-form" data-module="waiting" class="fn-module-form">
+        <section class="section fn-card">
+          ${fnSwitchRow('开启连发合并','你连续发多条消息时，等停顿后再一起回复','enabled',values.enabled!==false)}
+          ${fnSwitchRow('中途有新消息时重新组织回答','TA 正在打字时如果你又补充了一句，会合并新内容一起答','cancelOnNewMessage',values.cancelOnNewMessage!==false)}
+        </section>
+        ${fnAdvDetails('进阶微调（停顿缓冲、最长等待秒数）',renderKeys(advKeys))}
+        <div class="fn-save-wrap"><button type="submit" class="primary-btn weui-btn weui-btn_primary">保存设置</button></div>
+      </form>`);
+    }
+    if(id==='scheduler'){
+      const advKeys=['maxJobs','minIntervalHours','lateGraceHours'];
+      return page(meta.title,intro+window.PipiReminders.renderOverview()+`<form id="engine-module-form" data-module="scheduler" class="fn-module-form">
+        ${fnAdvDetails('提醒规则与上限设置',renderKeys(advKeys))}
+        <div class="fn-save-wrap"><button type="submit" class="primary-btn weui-btn weui-btn_primary">保存设置</button></div>
+      </form>`);
+    }
+    return null;
+  }
   function renderModule(id) {
     if(id==='voice'){
       const availability=state().voiceAvailability,{draft,tts,ready}=voiceSelection();
-      return page('发语音',note('开启后，可在好友的「好友配置 → 基础配置」中启用语音并选择音色。')+`<form id="engine-module-form" data-module="voice" class="model-ui schedule-parameters pt-voice-form">
+      return page('发语音',note(FN_META.voice.intro)+`<form id="engine-module-form" data-module="voice" class="model-ui schedule-parameters pt-voice-form">
         <fieldset ${ui.voiceSaving?'disabled':''}><section class="pt-settings-group"><h3 class="pt-group-title">1. 功能开关</h3><label class="model-preference-row pt-voice-toggle"><span class="preference-copy"><strong>开启发语音功能</strong>${ready?'':'<small id="voice-model-hint">请先在模型设置中添加并选择语音合成模型。</small>'}</span>
         <input type="checkbox" name="enabled" class="switch weui-switch" role="switch" aria-label="开启发语音功能" ${ready&&(draft.enabled??availability.enabled)?'checked':''} ${ready?'':'disabled aria-describedby="voice-model-hint"'}></label>
         </section><section class="pt-settings-group"><h3 class="pt-group-title">2. 语音模型</h3>${window.PipiModels.ttsModelRow(ui.config,tts)}</section></fieldset>
@@ -160,6 +415,8 @@
     const err=ui.config.moduleErrors?.[id];
     const faultNote=err?.message?note(`最近组件异常提示：${err.message}（已自动隔离降级，未影响正常聊天）`):'';
     if(id==='outreach')return renderOutreachSettings(module,values,faultNote);
+    const friendly=renderFriendlyModule(id,module,values,faultNote);
+    if(friendly)return friendly;
     const controls=advanced=>module.settings.filter(setting=>!(id==='actions'&&setting.key==='allowVoice')&&!!setting.advanced===advanced).map(setting=>{
       const value=values[setting.key]??setting.default;
       if(['segments','memory'].includes(id)&&setting.type==='select'){
@@ -178,42 +435,70 @@
 
   function renderOutreachSettings(module,saved,faultNote){
     const draft=outreachDraft(),value=key=>draft[key]??saved[key];
+    const current={minIdleMinutes:value('minIdleMinutes'),maxIdleMinutes:value('maxIdleMinutes'),dailyMaxPerRole:value('dailyMaxPerRole')};
+    const activePreset=outreachPresetId(current);
     const prompt=module.settings.find(setting=>setting.key==='customPrompt');
-    const promptText=value(prompt.key),promptEmpty=!promptText.trim();
-    const rowInput=(label,input)=>`<label class="model-preference-row"><span class="preference-copy"><strong>${esc(label)}</strong></span>${input}</label>`;
-    const toggle=(label,key)=>rowInput(label,`<input name="${key}" type="checkbox" class="switch weui-switch" role="switch" ${value(key)?'checked':''}>`);
-    const time=(label,key)=>rowInput(label,`<span class="schedule-setting-value"><input name="${key}" value="${esc(value(key))}" type="text" pattern="(?:[01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" autocomplete="off" required></span>`);
-    const defaults=module.settings.filter(setting=>!setting.advanced&&!['quietHoursEnabled','quietStart','quietEnd','customPrompt'].includes(setting.key)).map(setting=>{
-      if(setting.type==='boolean')return toggle(setting.label,setting.key);
-      return rowInput(setting.label,`<span class="schedule-setting-value"><input name="${setting.key}" type="number" value="${esc(value(setting.key))}" min="${setting.min}" max="${setting.max}" step="1" inputmode="numeric" required></span>`);
-    }).join('');
-    return page(module.name,faultNote+`<form id="engine-module-form" data-module="outreach" class="model-ui schedule-parameters outreach-settings">
+    const promptText=value(prompt.key);
+    const rowInput=(label,hint,input)=>`<label class="fn-set-row"><span class="fn-set-copy"><strong>${esc(label)}</strong>${hint?`<small>${esc(hint)}</small>`:''}</span>${input}</label>`;
+    const toggle=(label,hint,key)=>rowInput(label,hint,`<input name="${key}" type="checkbox" class="switch weui-switch" role="switch" ${value(key)?'checked':''}>`);
+    const time=(label,key)=>rowInput(label,'',`<span class="fn-val-box"><input name="${key}" value="${esc(value(key))}" type="text" pattern="(?:[01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" autocomplete="off" required></span>`);
+    const advNumeric=module.settings.filter(setting=>!setting.advanced&&setting.type==='number').map(setting=>
+      rowInput(setting.label,setting.key==='historyCount'?'填 0 不带入聊天原文。人设、摘要和长期记忆仍按设置使用。':'',`<span class="fn-val-box"><input name="${setting.key}" type="number" value="${esc(value(setting.key))}" min="${setting.min}" max="${setting.max}" step="1" inputmode="numeric" required></span>`)
+    ).join('');
+    const advPrompt=`<label class="fn-text-row"><span class="fn-set-copy"><strong>${esc(prompt.label)}</strong><small>选填，不懂可以留空</small></span><textarea name="${prompt.key}" placeholder="填写补充要求（选填）" rows="2" maxlength="${prompt.maxLength}">${esc(promptText)}</textarea></label>`;
+    return page(FN_META.outreach.title,note(FN_META.outreach.intro)+faultNote+`<form id="engine-module-form" data-module="outreach" class="fn-module-form outreach-settings">
       <fieldset ${ui.outreachSaving?'disabled':''}>
-        <h3 class="section-title settings-group-title">全局免打扰</h3>
-        ${section(toggle('启用免打扰时段','quietHoursEnabled')+time('免打扰开始时间','quietStart')+time('免打扰结束时间','quietEnd'))}
-        ${note('按小手机时区设置，可跨午夜。开启后，所有好友在此时段暂停发送普通主动信息。')}
-        <h3 class="section-title settings-group-title">自己配置</h3>
-        ${section(defaults+`<div class="form-block caption-preferences-form"><details class="caption-prompt-details"><summary id="outreach-prompt-label">${esc(prompt.label)}<span class="caption-prompt-preview${promptEmpty?' is-empty':''}">${promptEmpty?'未填写':esc(promptText)}</span></summary><textarea name="${prompt.key}" aria-labelledby="outreach-prompt-label" placeholder="填写补充要求（选填）" rows="2" maxlength="${prompt.maxLength}">\n${esc(promptText)}</textarea></details></div>`)}
-        ${note('这里的参数默认适用于所有好友。好友配置里单独改过的参数，只对该好友生效。跟随日程到点可由角色判断是否开口，自己配置按间隔发起联系。')}
+        <h3 class="section-title fn-group-title">夜间免打扰</h3>
+        <section class="section fn-card">
+          ${toggle('开启免打扰时段','睡觉时段暂停主动发消息，不打扰休息','quietHoursEnabled')}
+          ${time('开始时间','quietStart')}
+          ${time('结束时间','quietEnd')}
+        </section>
+        <h3 class="section-title fn-group-title">联系频率（点一下自动配好）</h3>
+        <section class="section fn-card">
+          <div class="fn-card-head">选择 TA 主动找你的节奏</div>
+          ${fnPresetGrid('outreach',OUTREACH_PRESETS,activePreset)}
+          ${toggle('允许主动发语音','配置语音模型后，主动问候可发语音','voiceEnabled')}
+          ${toggle('允许主动发照片','话题合适时偶尔附上一张日常照片','photoEnabled')}
+        </section>
+        ${fnAdvDetails('进阶微调（间隔分钟、上限、补充提示词）',advNumeric+advPrompt)}
       </fieldset>
-      <div class="button-area"><button type="submit" class="primary" ${ui.outreachSaving||!Object.keys(draft).length?'disabled':''}>保存设置</button></div>
+      <div class="fn-save-wrap"><button type="submit" class="primary-btn weui-btn weui-btn_primary" ${ui.outreachSaving||!Object.keys(draft).length?'disabled':''}>保存设置</button></div>
     </form>`);
   }
 
   function bindOutreachSettings(form){
     const button=form.querySelector('[type="submit"]');
-    form.oninput=({target:input})=>{
-      const saved=ui.config.settings.outreach[input.name];
-      const value=input.type==='checkbox'?input.checked:input.value,draft=outreachDraft();
-      if(value===(typeof saved==='boolean'?saved:String(saved)))delete draft[input.name];
-      else draft[input.name]=value;
-      writeSessionJson(outreachDraftKey,draft);
-      if(input.name==='customPrompt'){
-        const preview=form.querySelector('.caption-prompt-preview'),empty=!value.trim();
-        preview.textContent=empty?'未填写':value;
-        preview.classList.toggle('is-empty',empty);
+    const syncPresetButtons=()=>{
+      const box=form.querySelector('[data-fn-presets="outreach"]');if(!box)return;
+      const active=outreachPresetId({minIdleMinutes:form.elements.minIdleMinutes?.value,maxIdleMinutes:form.elements.maxIdleMinutes?.value,dailyMaxPerRole:form.elements.dailyMaxPerRole?.value});
+      for(const btn of box.querySelectorAll('[data-fn-preset]')){
+        const hit=btn.dataset.fnPreset===active;
+        btn.classList.toggle('is-active',hit);
+        btn.setAttribute('aria-pressed',String(hit));
       }
+    };
+    const recordField=(name,val)=>{
+      const saved=ui.config.settings.outreach[name];
+      const draft=outreachDraft();
+      if(val===(typeof saved==='boolean'?saved:String(saved)))delete draft[name];
+      else draft[name]=val;
+      writeSessionJson(outreachDraftKey,draft);
       button.disabled=!Object.keys(draft).length;
+    };
+    for(const btn of form.querySelectorAll('[data-fn-presets="outreach"] [data-fn-preset]'))btn.onclick=()=>{
+      const preset=OUTREACH_PRESETS.find(p=>p.id===btn.dataset.fnPreset);if(!preset)return;
+      for(const key of ['minIdleMinutes','maxIdleMinutes','dailyMaxPerRole']){
+        if(form.elements[key])form.elements[key].value=String(preset[key]);
+        recordField(key,String(preset[key]));
+      }
+      syncPresetButtons();
+    };
+    form.oninput=({target:input})=>{
+      if(!input?.name)return;
+      const value=input.type==='checkbox'?input.checked:input.value;
+      recordField(input.name,value);
+      syncPresetButtons();
     };
     form.onsubmit=event=>{
       event.preventDefault();
@@ -241,15 +526,21 @@
   function renderScheduleSettings(){
     const draft=getScheduleDraft(),saved=ui.config.settings.schedule;
     const settings=ui.config.modules.find(module=>module.id==='schedule').settings;
-    const rows=scheduleFields.map(({key,label,hint,unit,type='number'})=>{
+    const renderRow=({key,label,hint,unit,type='number'})=>{
       const value=draft[key]??toScheduleInput(key,saved[key]);
       const setting=settings.find(item=>item.key===key),percent=unit==='%';
       const input=type==='checkbox'
         ?`<input name="${key}" type="checkbox" class="switch weui-switch" role="switch" ${value?'checked':''}>`
-        :`<span class="schedule-setting-value"><input name="${key}" value="${esc(value)}" ${type==='time'?`type="text" pattern="(?:[01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" autocomplete="off"`:`type="number" min="${percent?0:setting.min}" max="${percent?100:setting.max}" step="1" inputmode="numeric"`} required>${unit?`<span>${unit}</span>`:''}</span>`;
-      return `<label class="model-preference-row"><span class="preference-copy"><strong>${label}</strong><small>${hint}</small></span>${input}</label>`;
-    }).join('');
-    return page('日程与穿搭',note('这些规则适用于开启日程的好友。城市、天气和衣柜在各自的好友配置里调整。')+`<form id="schedule-parameters-form" class="model-ui schedule-parameters"><fieldset ${ui.scheduleSaving?'disabled':''}>${rows}</fieldset><div class="button-area"><button type="submit" class="primary" ${ui.scheduleSaving||!Object.keys(draft).length?'disabled':''}>保存设置</button></div></form>`);
+        :`<span class="fn-val-box"><input name="${key}" value="${esc(value)}" ${type==='time'?`type="text" pattern="(?:[01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" autocomplete="off"`:`type="number" min="${percent?0:setting.min}" max="${percent?100:setting.max}" step="1" inputmode="numeric"`} required>${unit?`<span class="fn-unit">${unit}</span>`:''}</span>`;
+      return `<label class="fn-set-row"><span class="fn-set-copy"><strong>${esc(label)}</strong><small>${esc(hint)}</small></span>${input}</label>`;
+    };
+    const basic=scheduleFields.filter(f=>['chatChangeEnabled','boundary'].includes(f.key)).map(renderRow).join('');
+    const adv=scheduleFields.filter(f=>!['chatChangeEnabled','boundary'].includes(f.key)).map(renderRow).join('');
+    return page(FN_META.schedule.title,note(FN_META.schedule.intro)+`<form id="schedule-parameters-form" class="fn-module-form schedule-parameters"><fieldset ${ui.scheduleSaving?'disabled':''}>
+      <h3 class="section-title fn-group-title">常用设置</h3>
+      <section class="section fn-card">${basic}</section>
+      ${fnAdvDetails('进阶微调（作息浮动、小插曲、穿搭避重复）',adv)}
+    </fieldset><div class="fn-save-wrap"><button type="submit" class="primary-btn weui-btn weui-btn_primary" ${ui.scheduleSaving||!Object.keys(draft).length?'disabled':''}>保存设置</button></div></form>`);
   }
 
   function bindScheduleSettings(){
@@ -319,7 +610,22 @@
     return page(`${r.remark||r.name} · 人物参考图与生图`,intro+content);
   }
 
+  // Keep the actual search field (including selection and IME) while delayed results arrive.
+  function updateMemoryResults(roleId,life,owner){
+    const active=document.querySelector('#view');
+    if(owner&&owner!==active)owner.dataset.keepAliveDirty='true';
+    const results=active?.querySelector(life?'[data-life-panel="memory"] [data-lm-results]':'[data-route="memories"] [data-lm-results]');
+    if(results?.dataset.lmResults!==roleId)return;
+    results.innerHTML=life?renderLifeMemoryResults(roleId,life.response):renderMemoryCards(roleId);
+    for(const button of results.parentElement.querySelectorAll('[data-mem-status]')){
+      button.setAttribute('aria-pressed',String(button.dataset.memStatus===(life?life.status:ui.memStatus)));
+    }
+    bindMemoryResults(roleId,results,life);
+    P().optimizeListRows?.(results);
+  }
+
   function ensureMemLoaded(roleId){
+    const owner=document.querySelector('#view');
     const key=`${roleId}:${ui.memStatus}:${ui.memQuery}`;
     if(ui.memLoading.has(key))return ui.memLoading.get(key);
     const current=()=>ui.memLoading.get(key)===request&&key===`${roleId}:${ui.memStatus}:${ui.memQuery}`;
@@ -328,7 +634,7 @@
     }).catch(error=>{if(current())ui.memCache.set(roleId,{key,error:error.message});}).finally(()=>{
       const refresh=current();
       if(ui.memLoading.get(key)===request)ui.memLoading.delete(key);
-      if(refresh)P().refresh();
+      if(refresh)updateMemoryResults(roleId,null,owner);
     });
     ui.memLoading.set(key,request);
     return request;
@@ -357,6 +663,7 @@
   }
 
   function loadLifeMemories(roleId){
+    const owner=document.querySelector('#view');
     const view=lifeMemoryView(roleId),{status,query}=view,browse=view.browse[status];
     const offset=query?view.searchOffset:browse.offset;
     const params=new URLSearchParams({roleId,status,q:query,group:'month',limit:MEMORY_PAGE_SIZE,offset});
@@ -380,7 +687,7 @@
     }).catch(error=>{if(view.request===request)view.response={error:error.message,status,query};}).finally(()=>{
       if(view.request!==request)return;
       view.request=null;
-      if(document.querySelector('[data-life-root]')?.dataset.lifeRoot===roleId)P().refresh();
+      updateMemoryResults(roleId,view,owner);
     });
   }
 
@@ -422,10 +729,7 @@
       </button>`).join('')}</div>`;
   }
 
-  function renderLifeMemories(roleId){
-    const view=lifeMemoryView(roleId),response=view.response;
-    if(!response&&!view.request)loadLifeMemories(roleId);
-    const filters=[['active','当前记忆'],['archived','已归档']].map(([id,label])=>`<button type="button" data-mem-status="${id}" aria-pressed="${(response?.status||view.status)===id}">${label}</button>`).join('');
+  function renderLifeMemoryResults(roleId,response){
     let list=note('正在读取记忆…');
     if(response?.error)list=`<div class="lm-feedback" role="alert"><p>${esc(response.error)}</p><button type="button" id="lm-retry">重新读取</button></div>`;
     else if(response){
@@ -446,35 +750,45 @@
         </nav>`:''}
         <div class="life-memory-list">
           ${cards.length?cards.map(card=>renderLifeMemoryCard(roleId,card,dateFormat)).join(''):
-            `<div class="life-memory-empty ui-empty">${query?'没有找到相关记忆':response.status==='archived'?'暂无已归档的记忆':'还没有共同记忆'}</div>`}
+            `<div class="life-memory-empty">${query?'没有找到相关记忆':response.status==='archived'?'暂无已归档的记忆':'还没有共同记忆'}</div>`}
         </div>
       </section>`;
     }
+    return list;
+  }
+
+  function renderLifeMemories(roleId){
+    const view=lifeMemoryView(roleId),response=view.response;
+    if(!response&&!view.request)loadLifeMemories(roleId);
+    const filters=[['active','当前记忆'],['archived','已归档']].map(([id,label])=>`<button type="button" data-mem-status="${id}" aria-pressed="${(response?.status||view.status)===id}">${label}</button>`).join('');
     return `<section class="engine-content life-library-panel life-memory-panel">
       <div class="life-memory-toolbar">
         <div class="life-memory-heading"><h3>共同记忆</h3><button type="button" class="life-memory-add" data-engine-action="lm-add-memory">${window.Pipi.uiIcon('plus')} 添加记忆</button></div>
         <form id="lm-search-form" class="lm-toolbar"><input type="search" id="lm-search-input" maxlength="200" value="${esc(view.query)}" placeholder="搜索记忆" aria-label="搜索记忆" enterkeyhint="search"><button type="submit">搜索</button></form>
         <div class="life-memory-tools"><div class="lm-filters" aria-label="记忆状态">${filters}</div><button type="button" data-lm-manage>管理</button></div>
       </div>
-      ${list}
+      <div data-lm-results="${esc(roleId)}">${renderLifeMemoryResults(roleId,response)}</div>
     </section>`;
+  }
+
+  function renderMemoryCards(roleId){
+    const cached=ui.memCache.get(roleId);
+    if(cached?.key!==`${roleId}:${ui.memStatus}:${ui.memQuery}`){
+      ensureMemLoaded(roleId);
+      return note('正在读取记忆…');
+    }
+    const cards=cached?.cards||[];
+    if(cached.error)return `<div class="lm-feedback" role="alert"><p>${esc(cached.error)}</p><button type="button" id="lm-retry">重新读取</button></div>`;
+    else return cards.length?cards.map(c=>`<article class="lm-card"><div class="lm-card-top"><span class="lm-tag">${esc(MEM_TYPE_LABELS[c.memoryType]||'共同记忆')}</span><button type="button" class="lm-lock-btn ${c.locked?'locked':''}" aria-pressed="${!!c.locked}" data-lm-lock="${esc(c.id)}">${c.locked?'已锁定':'锁定'}</button></div><div class="lm-card-body">${esc(c.content)}</div><div class="lm-card-meta"><span>${c.status!=='active'&&c.lastMentionedAt>0?'最近聊到过':c.accessCount?`唤起 ${c.accessCount} 次`:''}</span><span class="tools">${c.status==='active'?'':'<button type="button" data-lm-restore="'+esc(c.id)+'">恢复记忆</button>'}<button type="button" data-lm-edit="${esc(c.id)}">编辑</button><button type="button" class="danger" data-lm-delete="${esc(c.id)}">删除</button></span></div></article>`).join(''):`<div class="lm-empty"><p>${ui.memQuery?'没有找到相关记忆':ui.memStatus==='archived'?'暂无已归档的记忆':'还没有共同记忆'}</p><span>${ui.memQuery?'换个关键词试试':'可从右上角添加，或从“导入与备份”导入。'}</span></div>`;
   }
 
   function renderRoleMemories(roleId,inline=false){
     const r=state()?.roles?.find(x=>x.id===roleId);
     if(!r)return page('共同记忆与迁移',note('找不到这位好友。'));
     if(inline&&ui.memTab==='cards')return renderLifeMemories(roleId);
-    const expectedKey=`${roleId}:${ui.memStatus}:${ui.memQuery}`;
-    const entry=ui.memCache.get(roleId),cached=entry?.key===expectedKey?entry:null;
-    if(!cached&&ui.memTab==='cards')ensureMemLoaded(roleId);
-    const cards=cached?.cards||[];
     let body='';
     if(ui.memTab==='cards'){
-      let cardsHtml;
-      if(!cached)cardsHtml=note('正在读取记忆…');
-      else if(cached.error)cardsHtml=`<div class="lm-feedback" role="alert"><p>${esc(cached.error)}</p><button type="button" id="lm-retry">重新读取</button></div>`;
-      else cardsHtml=cards.length?cards.map(c=>`<article class="lm-card"><div class="lm-card-top"><span class="lm-tag">${esc(MEM_TYPE_LABELS[c.memoryType]||'共同记忆')}</span><button type="button" class="lm-lock-btn ${c.locked?'locked':''}" aria-pressed="${!!c.locked}" data-lm-lock="${esc(c.id)}">${c.locked?'已锁定':'锁定'}</button></div><div class="lm-card-body">${esc(c.content)}</div><div class="lm-card-meta"><span>${c.status!=='active'&&c.lastMentionedAt>0?'最近聊到过':c.accessCount?`唤起 ${c.accessCount} 次`:''}</span><span class="tools">${c.status==='active'?'':'<button type="button" data-lm-restore="'+esc(c.id)+'">恢复记忆</button>'}<button type="button" data-lm-edit="${esc(c.id)}">编辑</button><button type="button" class="danger" data-lm-delete="${esc(c.id)}">删除</button></span></div></article>`).join(''):`<div class="lm-empty"><p>${ui.memQuery?'没有找到相关记忆':ui.memStatus==='archived'?'暂无已归档的记忆':'还没有共同记忆'}</p><span>${ui.memQuery?'换个关键词试试':'可从右上角添加，或从“导入与备份”导入。'}</span></div>`;
-      body=`<form id="lm-search-form" class="lm-toolbar"><input type="search" id="lm-search-input" value="${esc(ui.memQuery)}" placeholder="搜索记忆" aria-label="搜索记忆" enterkeyhint="search"><button type="submit">搜索</button></form><div class="lm-controls"><div class="lm-filters" aria-label="记忆状态">${[['active','有效'],['archived','已归档']].map(([id,label])=>`<button type="button" data-mem-status="${id}" aria-pressed="${ui.memStatus===id}">${label}</button>`).join('')}</div><div class="lm-actions">${button('提炼记忆','lm-extract',false,`data-role-id="${esc(roleId)}"`)}${button('整理去重','lm-consolidate',false,`data-role-id="${esc(roleId)}"`)}</div></div>${cardsHtml}`;
+      body=`<form id="lm-search-form" class="lm-toolbar"><input type="search" id="lm-search-input" value="${esc(ui.memQuery)}" placeholder="搜索记忆" aria-label="搜索记忆" enterkeyhint="search"><button type="submit">搜索</button></form><div class="lm-controls"><div class="lm-filters" aria-label="记忆状态">${[['active','有效'],['archived','已归档']].map(([id,label])=>`<button type="button" data-mem-status="${id}" aria-pressed="${ui.memStatus===id}">${label}</button>`).join('')}</div><div class="lm-actions">${button('提炼记忆','lm-extract',false,`data-role-id="${esc(roleId)}"`)}${button('整理去重','lm-consolidate',false,`data-role-id="${esc(roleId)}"`)}</div></div><div data-lm-results="${esc(roleId)}">${renderMemoryCards(roleId)}</div>`;
     }else if(ui.memTab==='recall'){
       const result=ui.memRecallResults.get(roleId),results=result?.cards;
       const list=results?(results.length?results.map(c=>`<article class="lm-card"><div class="lm-card-top"><span class="lm-tag">${esc(MEM_TYPE_LABELS[c.memoryType]||'共同记忆')}</span></div><div class="lm-card-body">${esc(c.content)}</div></article>`).join(''):note('这句话暂时没有匹配到相关记忆。')):'';
@@ -495,7 +809,7 @@
     </section>`;
     const tabs=`<div class="engine-subtabs" role="tablist" aria-label="共同记忆">${[['cards','记忆卡片'],['recall','测试回忆'],['migrate','导入与备份']].map(([id,label])=>`<button type="button" role="tab" aria-selected="${ui.memTab===id}" class="${ui.memTab===id?'active':''}" data-mem-tab="${id}">${label}</button>`).join('')}</div>`;
     const rightBtn=ui.memTab==='cards'?`<button type="button" class="icon-btn" data-engine-action="lm-add-memory" data-role-id="${esc(roleId)}" aria-label="添加记忆">${P().icons.add}</button>`:'';
-    return page(`${r.remark||r.name} · 共同记忆`,tabs+body,rightBtn);
+    return page(`${r.remark||r.name} · 共同记忆`,tabs+body,rightBtn,true);
   }
 
   function renderStickers(roleId,inline=false) {
@@ -518,7 +832,11 @@
     const {body,action}=window.PipiReminders.render(roleId);
     return page('TA 的提醒',body,action);
   }
-  function newModel(sourceId,model,info={}) {return {id:crypto.randomUUID(),sourceId,model,kind:info.kind||'chat',protocol:'auto',capabilities:info.kind&&info.kind!=='chat'?[]:info.capabilities||['text','image','audio','tool_use'],maxContextTokens:0,temperature:null,maxTokens:null,timeoutSeconds:null,extraBody:{},voice:''};}
+  function newModel(sourceId,model,info={}) {
+    const kind=info.kind||'chat',discovery=kind==='chat'&&info.discovery;
+    const capabilities=kind!=='chat'?[]:info.known===false&&!discovery?['text']:info.capabilities||['text'];
+    return {id:crypto.randomUUID(),sourceId,model,kind,protocol:'auto',capabilities,...(discovery&&{discovery}),maxContextTokens:0,temperature:null,maxTokens:null,timeoutSeconds:null,extraBody:{},voice:''};
+  }
   function editSource(id) {
     const source=ai().sources.find(item=>item.id===id)||{id:crypto.randomUUID(),name:'',baseUrl:'',keySet:false,builtin:false};
     P().openPage(id?'服务商':'添加其他服务商',`${source.builtin?note(source.name)+(source.baseUrl?note(source.baseUrl):note('尚未配置地址')):note('支持 OpenAI 兼容接口（与 OpenAI 相同的请求格式）。请填写服务商提供的地址和密钥。')+field('服务商名称','name',source.name)+field('接口地址','baseUrl',source.baseUrl,'url')}${field('API Key','key','','password',source.keySet?'已保存；留空保留':'也可先留空，回到模型页粘贴密钥并获取模型。')}<label class="check-row"><input type="checkbox" name="clearKey">清除已保存的密钥</label>`,async form=>{const values=Object.fromEntries(new FormData(form));const next={...source,...(source.builtin?{}:{name:values.name,baseUrl:values.baseUrl}),key:values.key,clearKey:!!form.elements.clearKey.checked};if(!next.baseUrl&&next.key)throw new Error('尚未配置地址，不能保存密钥');await saveAI({...ai(),sources:id?ai().sources.map(item=>item.id===id?next:item):[...ai().sources,next]});if(!id)ui.sourceId=next.id;P().closePage();P().refresh();P().toast('服务商已保存，可获取模型');},'保存');
@@ -535,19 +853,35 @@
     }
     return number;
   }
-  function editModel(id,{nested=false,draftModel,source:draftSource,onConfirm,fixedName=false,initialKnown}={}) {
+  function editModel(id,{nested=false,draftModel,source:draftSource,onConfirm,fixedName=false,initialKnown,listedModel}={}) {
     const model=draftModel||ai().models.find(item=>item.id===id)||newModel(ui.sourceId,'');
     const knownInitial=initialKnown!==undefined?Boolean(initialKnown):Boolean(id);
+    const editedCapabilities=new Map();
+    let discovery=listedModel?.discovery||model.discovery;
     const source=draftSource||ai().sources.find(item=>item.id===model.sourceId);
+    const savedSource=ai().sources.find(item=>item.id===model.sourceId);
+    const sameEndpoint=()=>model.discovery?.endpoint&&discovery?.endpoint?model.discovery.endpoint===discovery.endpoint:
+      !savedSource||savedSource.baseUrl?.replace(/\/+$/,'')===source.baseUrl?.replace(/\/+$/,'');
+    function overrides(name){
+      let original;
+      if(id&&name===model.model&&sameEndpoint()){
+        original=model.discovery?.capabilityOverrides;
+        if(!original&&(!model.discovery||model.discovery.manualCapabilities)){
+          original=Object.fromEntries(['image','audio','tool_use'].map(cap=>[cap,model.capabilities.includes(cap)]));
+          if(model.discovery?.toolMode==='auto'&&original.tool_use)delete original.tool_use;
+        }
+      }
+      return {...original,...editedCapabilities.get(name)};
+    }
     const kindNames={chat:'对话',stt:'语音转文字',tts:'文字转语音',image:'生成图片',embedding:'嵌入',decision:'判断',rerank:'重排序'};
     const chat=model.kind==='chat';
     const identity=`<p class="model-identity">${esc(source.name)} · ${kindNames[model.kind]}</p>`;
-    const capabilities=chat?`<div class="engine-capabilities"><p class="field-label">模型能力</p>${[['text','文本'],['image','识图'],['audio','音频'],['tool_use','工具使用']].map(([key,label])=>`<label class="check-row"><input type="checkbox" name="capabilities" value="${key}" ${model.capabilities.includes(key)?'checked':''}>${label}</label>`).join('')}</div>`:'';
+    const capabilities=chat?`<div class="engine-capabilities"><p class="field-label">模型能力</p>${[['text','文本'],['image','识图'],['audio','音频'],['tool_use','工具使用']].map(([key,label])=>`<label class="check-row"><input type="checkbox" name="capabilities" value="${key}" ${key==='text'?'checked disabled':model.capabilities.includes(key)?'checked':''}>${label}</label>`).join('')}</div>`:'';
     const capacity=chat?field('上下文容量','maxContextTokens',model.maxContextTokens??0,'number','0 = 自动识别')+'<p class="model-capacity-status" id="model-capacity-status" role="status">正在读取容量…</p>':'';
     const parameters=`<label class="form-field"><span class="field-label">${onConfirm?'请求参数（JSON）':'额外参数（JSON）'}</span><textarea name="extraBody">${esc(JSON.stringify(model.extraBody||{},null,2))}</textarea></label>`;
-    const advanced=(modelProtocols[model.kind]?select('调用方式','protocol',model.protocol||'auto',protocolOptions(model.kind)):'')+(chat?field('温度','temperature',model.temperature??'','number','留空使用服务商默认值')+field('最大回复长度','maxTokens',model.maxTokens??'','number','单位：Token'):'')+field('超时（秒）','timeoutSeconds',model.timeoutSeconds??'','number','留空使用默认超时')+(onConfirm?'':parameters);
+    const advanced=(modelProtocols[model.kind]?select('调用方式','protocol',model.protocol||'auto',protocolOptions(model.kind)):'')+(chat?field('温度','temperature',model.temperature??'','number','留空使用服务商默认值')+field('最大回复长度','maxTokens',model.maxTokens??'','number','留空自动，单位为 Token'):'')+field('超时（秒）','timeoutSeconds',model.timeoutSeconds??'','number','留空使用默认超时')+parameters;
     const modelName=fixedName?`<div class="form-field"><span class="field-label">模型 ID</span><span>${esc(model.model)}</span><input type="hidden" name="model" value="${esc(model.model)}"></div>`:field('模型名称','model',model.model);
-    const body=identity+`<div class="model-edit-group">${modelName}${capabilities}${onConfirm?parameters:''}${capacity}</div><details class="engine-details model-parameters"><summary>更多参数</summary><div class="model-edit-group">${advanced}</div></details>`;
+    const body=identity+`<div class="model-edit-group">${modelName}${capabilities}${capacity}</div><details class="engine-details model-parameters"><summary>${onConfirm?'更多参数（一般无需修改）':'更多参数'}</summary><div class="model-edit-group">${advanced}</div></details>`;
     const open=onConfirm?P().openModal:nested?P().openNestedPage:P().openPage;
     open(id?'编辑模型':fixedName?'添加模型':'手动添加模型',body,async form=>{
       const values=Object.fromEntries(new FormData(form));
@@ -564,7 +898,13 @@
         next.maxTokens=values.maxTokens===''?null:modelNumber(values.maxTokens,1,10000000,'最大回复长度',true);
         await refreshMetadata(name,next.maxContextTokens,!metadataInFlight&&!metadataKnown);
         if(!form.isConnected||!isCurrent())return;
-        next.capabilities=[...form.querySelectorAll('[name="capabilities"]:checked')].map(input=>input.value);
+        next.capabilities=[...new Set(['text',...[...form.querySelectorAll('[name="capabilities"]:checked')].map(input=>input.value)])];
+        if(discovery?.model===name){
+          next.discovery={...discovery};
+          const manual=overrides(name);
+          if(Object.keys(manual).length){next.discovery.manualCapabilities=true;next.discovery.capabilityOverrides=manual;}
+          if(manual.tool_use!==undefined||!next.capabilities.includes('tool_use'))delete next.discovery.toolMode;
+        }else delete next.discovery;
       }
       if(onConfirm){onConfirm(next);P().closePage();P().refresh();return;}
       const models=id?ai().models.map(item=>item.id===id?next:item):[...ai().models,next];
@@ -581,26 +921,58 @@
       actions.append(root.querySelector('.modal-close'),root.querySelector('.modal-submit'));
       root.querySelector('.modal-error').before(actions);
     }
-    let metadataKey='',capabilityName=knownInitial?model.model.trim():'',metadataName=model.model.trim(),metadataReady=Promise.resolve(),metadataKnown=knownInitial,metadataInFlight=false,requestSeq=0,manualRevision=0,nameRevision=0;
+    let metadataKey='',metadataName=model.model.trim(),metadataReady=Promise.resolve(),metadataKnown=knownInitial,metadataInFlight=false,requestSeq=0,catalogWait;
     function refreshMetadata(name,limit,force=false){
       const protocol=root.querySelector('[name="protocol"]')?.value||'auto';
       const key=JSON.stringify([name.trim(),limit,protocol]);if(!force&&key===metadataKey)return metadataReady;
-      metadataKey=key;const token=++requestSeq,nameChanged=name.trim()!==capabilityName;
-      if(metadataName!==name.trim()){metadataName=name.trim();nameRevision=manualRevision;metadataKnown=false;}
-      const status=root.querySelector('#model-capacity-status'),revision=nameRevision;
+      metadataKey=key;const token=++requestSeq;
+      if(metadataName!==name.trim()){
+        metadataName=name.trim();metadataKnown=false;
+        discovery=metadataName===model.model?(listedModel?.discovery||model.discovery):undefined;
+      }
+      const status=root.querySelector('#model-capacity-status');
       if(status)status.textContent=name.trim()?'正在读取容量…':'填写型号后自动识别';
       metadataInFlight=true;
-      metadataReady=P().api('/api/engine/models/metadata',{model:name.trim(),kind:model.kind,protocol,sourceId:model.sourceId,...(draftSource?{baseUrl:source.baseUrl,template:source.template}:{}),maxContextTokens:limit}).then(info=>{
-        if(token!==requestSeq||!isCurrent())return;
-        metadataInFlight=false;
+      const route='/api/engine/models/metadata';
+      const query={model:name.trim(),kind:model.kind,protocol,sourceId:model.sourceId,...(draftSource?{baseUrl:source.baseUrl,template:source.template}:{}),maxContextTokens:limit,...(chat&&{discovery:discovery||null})};
+      const applyMetadata=info=>{
         root.querySelector('[name="timeoutSeconds"]').placeholder=`默认 ${info.timeoutSeconds} 秒`;
         if(!status||!name.trim())return;
         const recognized=info.known!==undefined?Boolean(info.known):Boolean(info.matchedModel||info.capacity?.recognized);
-        if(nameChanged&&manualRevision===revision&&Array.isArray(info.capabilities))root.querySelectorAll('[name="capabilities"]').forEach(input=>{input.checked=info.capabilities.includes(input.value);});
-        if(recognized){capabilityName=name.trim();metadataKnown=true;}
+        discovery=info.discovery;
+        // A temporary unknown name must never leave its checkboxes on a restored ID.
+        // Read pending user edits after awaiting metadata, including edits made in flight.
+        const manual=overrides(metadataName);
+        const selected=info.known!==false||discovery?info.capabilities:['text'];
+        if(Array.isArray(selected))root.querySelectorAll('[name="capabilities"]').forEach(input=>{
+          input.checked=input.value==='text'||(manual[input.value]??selected.includes(input.value));
+        });
+        metadataKnown=recognized&&!info.catalogPending;
         const capacity=info.capacity,matched=info.matchedModel||capacity?.matchedModel;
-        status.textContent=capacity.source==='manual'?`当前使用 ${capacity.value.toLocaleString()} Token（手动）`:capacity.recognized?`已识别${matched?' '+matched:''} · ${capacity.value.toLocaleString()} Token`:info.needsChoice?`型号不明确，请补充具体型号：${info.candidates.join('、')}`:`未识别 · 暂按 ${capacity.value.toLocaleString()} Token`;
+        const origin=({'provider':'服务商','public-catalog':'公开目录','local-catalog':'内置目录','verified-relay':'站点预设'})[discovery?.contextSource||info.source]||'已识别';
+        const summary=capacity.source==='manual'?`当前使用 ${capacity.value.toLocaleString()} Token（手动）`:capacity.recognized?`${origin}${matched&&matched!==name.trim()?' '+matched:''} · ${capacity.inputOnly?'输入':'上下文'} ${capacity.value.toLocaleString()} Token`:info.needsChoice?`型号不明确，可补充具体型号：${info.candidates.join('、')}`:`容量未识别，暂按 ${capacity.value.toLocaleString()} Token`;
+        const limits=[summary];
+        if(!capacity.inputOnly&&capacity.maxInputTokens)limits.push('输入上限 '+capacity.maxInputTokens.toLocaleString());
+        if(capacity.maxOutputTokens)limits.push('输出上限 '+capacity.maxOutputTokens.toLocaleString());
+        const paintStatus=()=>{status.textContent=[...limits,...(discovery?.toolMode==='auto'&&overrides(metadataName).tool_use===undefined?['工具自动尝试']:[])].join(' · ');};
+        updateStatus=paintStatus;paintStatus();
+      };
+      metadataReady=P().api(route,query).then(info=>{
+        if(token!==requestSeq||!isCurrent())return;
+        metadataInFlight=false;
+        applyMetadata(info);
         if(info.warning)P().toast(info.warning);
+        if(!info.catalogPending)return;
+        // Only the background refresh waits for the directory. Share one wait
+        // across edits, and never include it in the promise used by Save.
+        const current=()=>token===requestSeq&&isCurrent()&&nameInput.value.trim()===query.model;
+        const quietly=body=>P().api(route,body,'POST',false,{suppressFailure:true});
+        if(!catalogWait)catalogWait=quietly({...query,waitForCatalog:true}).then(result=>({query,result}));
+        catalogWait.then(async loaded=>{
+          if(!current())return;
+          const fresh=loaded.query===query?loaded.result:await quietly(query);
+          if(current())applyMetadata(fresh);
+        }).catch(()=>{}); // Retain the available local settings when offline.
       }).catch(error=>{
         if(token!==requestSeq||!isCurrent())return;
         metadataInFlight=false;
@@ -609,9 +981,15 @@
       });
       return metadataReady;
     }
+    let updateStatus=()=>{};
     const nameInput=root.querySelector('[name="model"]'),capacityInput=root.querySelector('[name="maxContextTokens"]'),protocolInput=root.querySelector('[name="protocol"]');
     const update=()=>task(()=>refreshMetadata(nameInput.value,Number(capacityInput?.value||0)));
-    root.querySelectorAll('[name="capabilities"]').forEach(input=>input.onchange=()=>{manualRevision++;});
+    root.querySelectorAll('[name="capabilities"]').forEach(input=>input.onchange=()=>{
+      if(input.value==='text'){input.checked=true;return;}
+      const name=nameInput.value.trim();
+      editedCapabilities.set(name,{...editedCapabilities.get(name),[input.value]:input.checked});
+      if(input.value==='tool_use')updateStatus();
+    });
     nameInput.onchange=update;if(capacityInput)capacityInput.oninput=update;if(protocolInput)protocolInput.onchange=update;
     update();
   }
@@ -664,21 +1042,58 @@
     if(name==='engine-module'&&arg==='scheduler')window.PipiReminders.bindOverview();
     bindEngineActions(document,arg);
     const moduleForm=document.querySelector('#engine-module-form');
-    moduleForm?.addEventListener?.('click',event=>{
-      if(!P().isLocalMode?.())return;
-      const input=event.target.closest('input[type=checkbox][name]')||event.target.closest('label')?.querySelector('input[type=checkbox][name]'),id=moduleForm.dataset.module;
-      if(!input||!(id==='actions'&&['allowMoments','allowReminders'].includes(input.name)||id==='selfie'&&input.name==='autoMomentsPhoto'))return;
-      event.preventDefault();event.stopPropagation();P().blockServerOnly();
-    },true);
     if(moduleForm?.dataset.module==='voice')bindVoiceSettings(moduleForm);
     else if(moduleForm?.dataset.module==='outreach')bindOutreachSettings(moduleForm);
-    else if(moduleForm)moduleForm.onsubmit=event=>{
+    else if(moduleForm){
+      const presetBox=moduleForm.querySelector?.('[data-fn-presets]');
+      if(presetBox){
+        const kind=presetBox.dataset.fnPresets;
+        const setActive=val=>{
+          for(const btn of presetBox.querySelectorAll('[data-fn-preset]')){
+            const hit=btn.dataset.fnPreset===val;
+            btn.classList.toggle('is-active',hit);
+            btn.setAttribute('aria-pressed',String(hit));
+          }
+        };
+        const syncMemoryPreset=()=>{
+          const count=Number(moduleForm.elements.maxInjectCount?.value);
+          const preset=memoryPreset({maxInjectCount:count});
+          if(preset&&moduleForm.elements.detailPreset)moduleForm.elements.detailPreset.value=preset.value;
+          setActive(preset?.value);
+          const title=moduleForm.querySelector('[data-memory-count]');
+          if(title)title.textContent=preset||!count?'每次聊天带入多少回忆':'自定义 · 最多 '+count+' 条';
+        };
+        if(kind==='memory')moduleForm.elements.maxInjectCount?.addEventListener('input',syncMemoryPreset);
+        for(const btn of presetBox.querySelectorAll('[data-fn-preset]'))btn.onclick=()=>{
+          const picked=btn.dataset.fnPreset;
+          if(kind==='memory'){
+            const preset=MEMORY_PRESETS.find(p=>p.value===picked);
+            if(!preset||!moduleForm.elements.maxInjectCount)return;
+            moduleForm.elements.maxInjectCount.value=String(preset.count);
+            syncMemoryPreset();
+          }else if(kind==='segments'){
+            const preset=SEGMENT_PRESETS.find(p=>p.id===picked);if(!preset)return;
+            if(moduleForm.elements.intervalMode)moduleForm.elements.intervalMode.value='random';
+            const modeChoice=moduleForm.querySelector('[data-setting="intervalMode"] .cell-value');
+            if(modeChoice)modeChoice.textContent='随机间隔';
+            for(const area of moduleForm.querySelectorAll('[data-setting-mode="intervalMode"]'))area.hidden=area.dataset.settingValue!=='random';
+            if(moduleForm.elements.minSeconds)moduleForm.elements.minSeconds.value=String(preset.minSeconds);
+            if(moduleForm.elements.maxSeconds)moduleForm.elements.maxSeconds.value=String(preset.maxSeconds);
+            setActive(picked);
+          }
+        };
+        if(kind==='segments')moduleForm.addEventListener?.('input',()=>{
+          setActive(segmentPresetId({intervalMode:moduleForm.elements.intervalMode?.value,minSeconds:moduleForm.elements.minSeconds?.value,maxSeconds:moduleForm.elements.maxSeconds?.value}));
+        });
+      }
+      moduleForm.onsubmit=event=>{
       event.preventDefault();
       task(async()=>{
         const id=moduleForm.dataset.module,module=ui.config.modules.find(item=>item.id===id),values={};
         for(const setting of module.settings){
           if(id==='actions'&&setting.key==='allowVoice')continue;
           const input=moduleForm.elements[setting.key];
+          if(!input)continue;
           if(setting.unit==='yuan'){
             const amount=input.valueAsNumber,cents=Math.round(amount*100);
             if(cents/100!==amount)throw new Error(`${setting.label}最多填写两位小数`);
@@ -689,7 +1104,8 @@
         if(result.state)P().setState(result.state);
         await load();P().toast('设置已保存');
       });
-    };
+      };
+    }
     if(name==='role-reminders')window.PipiReminders.bind(arg);
     if(name==='role-stickers')bindRoleStickers(arg,document);
 
@@ -765,7 +1181,6 @@
       P().actionSheet((key==='faceReferences'?'三视图':'全身图')+' · 第'+(Number(index)+1)+'张',actions);
     });
     const imgToggle=root.querySelector('#ref-image-mode'),mpToggle=root.querySelector('#ref-moments-photo-mode');
-    if(mpToggle)mpToggle.onclick=event=>{if(!P().isLocalMode?.())return;P().blockServerOnly(event);};
     if(imgToggle)imgToggle.onchange=()=>task(async()=>{
       await P().act('role.save',{id:roleId,imageMode:imgToggle.checked?'on':'off'});
       P().refresh();P().toast(imgToggle.checked?'已允许该联系人生图':'已关闭该联系人生图权限');
@@ -776,42 +1191,12 @@
     });
   }
 
-  function bindMemories(roleId,root=document){
-    const inline=root!==document;
-    const life=inline?lifeMemoryView(roleId):null;
-    const chooseTab=tab=>{ui.memTab=tab;P().refresh({resetScroll:true});};
-    root.querySelectorAll('[data-mem-tab]').forEach(btn=>btn.onclick=()=>chooseTab(btn.dataset.memTab));
-    const manage=root.querySelector('[data-lm-manage]');
-    if(manage)manage.onclick=()=>P().actionSheet('记忆管理',[
-      {label:'测试回忆',run:()=>chooseTab('recall')},
-      {label:'导入与备份',run:()=>chooseTab('migrate')},
-      {label:'提炼记忆',run:()=>action('lm-extract',manage,roleId)},
-      {label:'整理去重',run:()=>action('lm-consolidate',manage,roleId)}
-    ]);
+  function bindMemoryResults(roleId,root,life){
+    const retry=root.querySelector('#lm-retry');
+    if(retry)retry.onclick=()=>refreshMemoryCards(roleId);
     root.querySelectorAll('[data-life-memory-id]').forEach(card=>card.ontoggle=()=>{
       const key=roleId+':'+card.dataset.lifeMemoryId;
       if(card.open)ui.memExpanded.add(key);else ui.memExpanded.delete(key);
-    });
-    const search=root.querySelector('#lm-search-input'),searchForm=root.querySelector('#lm-search-form'),retry=root.querySelector('#lm-retry');
-    const searchCards=()=>{
-      const query=search.value.trim();
-      if(life){
-        if(query===life.query)return;
-        life.query=query;life.searchOffset=0;
-        loadLifeMemories(roleId);
-      }else{ui.memQuery=query;P().refresh();}
-    };
-    if(searchForm)searchForm.onsubmit=event=>{event.preventDefault();searchCards();};
-    if(search)search.onsearch=searchCards;
-    if(search&&life)search.oninput=()=>{if(!search.value&&life.query)searchCards();};
-    if(retry)retry.onclick=()=>refreshMemoryCards(roleId);
-    root.querySelectorAll('[data-mem-status]').forEach(btn=>btn.onclick=()=>{
-      const status=btn.dataset.memStatus;
-      if(life){
-        if(status===life.status)return;
-        life.status=status;life.searchOffset=0;
-        loadLifeMemories(roleId);
-      }else{ui.memStatus=status;P().refresh({resetScroll:true});}
     });
     if(life){
       const chooseMonth=month=>{
@@ -856,6 +1241,41 @@
       const res=await P().api('/api/engine/memory',{roleId,action:'delete',id:btn.dataset.lmDelete});
       P().setState(res.state);await refreshMemoryCards(roleId);
     },'删除'));
+  }
+
+  function bindMemories(roleId,root=document){
+    const inline=root!==document;
+    const life=inline?lifeMemoryView(roleId):null;
+    const chooseTab=tab=>{ui.memTab=tab;P().refresh({resetScroll:true});};
+    root.querySelectorAll('[data-mem-tab]').forEach(btn=>btn.onclick=()=>chooseTab(btn.dataset.memTab));
+    const manage=root.querySelector('[data-lm-manage]');
+    if(manage)manage.onclick=()=>P().actionSheet('记忆管理',[
+      {label:'测试回忆',run:()=>chooseTab('recall')},
+      {label:'导入与备份',run:()=>chooseTab('migrate')},
+      {label:'提炼记忆',run:()=>action('lm-extract',manage,roleId)},
+      {label:'整理去重',run:()=>action('lm-consolidate',manage,roleId)}
+    ]);
+    bindMemoryResults(roleId,root,life);
+    const search=root.querySelector('#lm-search-input'),searchForm=root.querySelector('#lm-search-form');
+    const searchCards=()=>{
+      const query=search.value.trim();
+      if(life){
+        if(query===life.query)return;
+        life.query=query;life.searchOffset=0;
+        loadLifeMemories(roleId);
+      }else if(query!==ui.memQuery){ui.memQuery=query;updateMemoryResults(roleId);}
+    };
+    if(searchForm)searchForm.onsubmit=event=>{event.preventDefault();searchCards();};
+    if(search)search.onsearch=searchCards;
+    if(search&&life)search.oninput=()=>{if(!search.value&&life.query)searchCards();};
+    root.querySelectorAll('[data-mem-status]').forEach(btn=>btn.onclick=()=>{
+      const status=btn.dataset.memStatus;
+      if(life){
+        if(status===life.status)return;
+        life.status=status;life.searchOffset=0;
+        loadLifeMemories(roleId);
+      }else if(status!==ui.memStatus){ui.memStatus=status;updateMemoryResults(roleId);}
+    });
     const recForm=root.querySelector('#lm-recall-form');
     if(recForm)recForm.onsubmit=event=>{event.preventDefault();task(async()=>{
       const query=recForm.elements.query.value;
@@ -863,24 +1283,58 @@
       ui.memRecallResults.set(roleId,{query,cards:res.cards});P().refresh();
     });};
     const fileInput=root.querySelector('#lm-import-file');
-    if(fileInput)fileInput.onchange=()=>task(async()=>{
+    const pickImport=root.querySelector('[data-engine-action="lm-pick-import"]');
+    const submitImport=root.querySelector('#lm-import-exec-form button[type="submit"]');
+    // Keep progress on the active control. A toast can obscure the next step
+    // after the preview has already finished on a short screen.
+    async function importRequest(button,label,send){
+      const previous=button.textContent;
+      const controls=[pickImport,submitImport].filter(Boolean);
+      const enabled=controls.filter(el=>!el.disabled);
+      enabled.forEach(el=>{el.disabled=true;});
+      button.setAttribute('aria-busy','true');
+      button.textContent=label;
+      try{return await send();}
+      finally{
+        button.textContent=previous;
+        button.removeAttribute('aria-busy');
+        enabled.forEach(el=>{el.disabled=false;});
+      }
+    }
+    if(fileInput)fileInput.onchange=async()=>{
+      const showError=message=>{
+        if(!fileInput.isConnected)return;
+        const notice=document.createElement('p');
+        notice.className='lm-import-error';
+        notice.setAttribute('role','alert');
+        notice.textContent=message;
+        pickImport.after(notice);
+        notice.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+      };
+      if(!pickImport||pickImport.disabled)return;
       const file=fileInput.files?.[0];fileInput.value='';if(!file)return;
-      if(file.size>128*1024*1024)throw new Error('导入文件不能超过 128 MB');
+      root.querySelector('.lm-import-error')?.remove();
+      if(file.size>128*1024*1024)return showError('导入文件不能超过 128 MB');
       const format=file.name.toLowerCase().endsWith('.csv')?'csv':'json';
-      P().toast('正在解析迁移文件，请稍候…');
-      const res=await P().apiRaw(`/api/engine/memory/import?mode=preview&format=${format}`,file,'application/octet-stream');
+      let res;
+      try{
+        res=await importRequest(pickImport,'正在解析文件…',()=>
+          P().apiRaw(`/api/engine/memory/import?mode=preview&format=${format}`,file,'application/octet-stream'));
+      }catch(error){return showError(error.message||'文件读取失败，请重新选择');}
+      if(!fileInput.isConnected)return;
       ui.importState={roleId,file,fileName:file.name,format,preview:res.preview};
       P().refresh();
-    });
+    };
     const impForm=root.querySelector('#lm-import-exec-form');
     if(impForm)impForm.onsubmit=event=>{event.preventDefault();task(async()=>{
       if(ui.importState?.roleId!==roleId)throw new Error('请先选择导入文件');
       const scopes=[...impForm.querySelectorAll('[name=importScope]:checked')].map(el=>el.value);
       const includeArchived=Boolean(impForm.elements.includeArchived?.checked);
       if(!scopes.length&&(ui.importState.preview?.groups?.length||0)>0)throw new Error('请至少勾选一个分组');
-      P().toast('正在写入记忆库…');
+      if(!submitImport||submitImport.disabled)return;
       const qs=new URLSearchParams({mode:'execute',format:ui.importState.format,roleId,includeArchived:includeArchived?'1':'0',scopes:JSON.stringify(scopes)});
-      const res=await P().apiRaw(`/api/engine/memory/import?${qs.toString()}`,ui.importState.file,'application/octet-stream');
+      const res=await importRequest(submitImport,'正在写入记忆库…',()=>
+        P().apiRaw(`/api/engine/memory/import?${qs.toString()}`,ui.importState.file,'application/octet-stream'));
       P().setState(res.state);ui.importState=null;ui.memTab='cards';
       await refreshMemoryCards(roleId);
       P().toast(`已成功导入 ${res.result.importedCount} 条记忆`+(res.result.skippedDuplicateCount?`（跳过重复 ${res.result.skippedDuplicateCount} 条）`:''));
@@ -907,7 +1361,6 @@
     }
   }
   async function action(action,control,arg) {
-    if(P().isLocalMode?.()&&(action==='moments-settings'||action==='module'&&['outreach','scheduler'].includes(control.dataset.module))){P().blockServerOnly();return;}
     if(action==='usage'){await window.PipiUsage.open();return;}
     const routes={models:'providers',functions:'engine-functions'};
     if(routes[action]){openSettings(routes[action]);return;}
@@ -952,14 +1405,15 @@
       if(!resp.ok)throw new Error('导出失败');
       const blob=await resp.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');
       a.href=url;a.download=`livingmemory-export-${roleId.slice(0,8)}.json`;document.body.append(a);a.click();a.remove();
-      setTimeout(()=>URL.revokeObjectURL(url),1000);P().toast('记忆备份已开始下载');return;
+      const count=resp.headers?.get?.('X-Pipi-Memory-Count');
+      setTimeout(()=>URL.revokeObjectURL(url),1000);P().toast(count?'已开始下载 '+count+' 条记忆':'记忆备份已开始下载');return;
     }
     if(action==='add-role-sticker')addRoleStickers(arg);
   }
-  function pickTimezone() {
-    const timezone=ui.config.timezone||defaultTimezone;
+  async function pickTimezone() {
+    const timezone=ui.config?.timezone||state()?.settings?.timezone||defaultTimezone;
     const choices=timezones.some(item=>item.value===timezone)?timezones:[...timezones,{value:timezone,label:timezoneLabel(timezone)}];
-    P().actionSheet('选择时区',choices.map(item=>({label:item.label,icon:item.value===timezone?P().icons.check:'',run:async()=>{if(item.value===timezone)return;const result=await P().api('/api/engine/timezone',{timezone:item.value});P().setState(result.state);await load();P().refresh();}})));
+    P().actionSheet('选择时区',choices.map(item=>({label:item.label,icon:item.value===timezone?P().icons.check:'',run:async()=>{if(item.value===timezone)return;const result=await P().api('/api/engine/timezone',{timezone:item.value});P().setState(result.state);if(ui.config)ui.config.timezone=item.value;P().refresh();}})));
     const sheet=document.querySelector('#overlay > .sheet-actions');sheet.classList.add('engine-timezone-sheet');sheet.setAttribute('aria-label','选择时区');
     const list=document.createElement('div');list.className='engine-timezone-options';
     sheet.querySelectorAll('[data-sheet]').forEach((button,index)=>{button.setAttribute('aria-pressed',String(choices[index].value===timezone));list.append(button);});
@@ -973,24 +1427,30 @@
   }
   let feedWanted=false,feedGeneration=0,reconnectTimer=null,reconnectAttempt=0,syncRun=null,pendingWatch=null;
   const roleProgress=new Map();
-  function sync({fresh=false}={}) {
+  function sync({fresh=false,suppressFailure=false}={}) {
     if(syncRun&&!fresh)return syncRun.promise;
     if(fresh)window.PipiNetwork?.abortSync();
     const run=syncRun={generation:feedGeneration};ui.syncing=true;
     const current=()=>feedWanted&&syncRun===run&&feedGeneration===run.generation;
     run.promise=(async()=>{
+      let lastError=null;
       try{
         do{
           ui.resync=false;const snapshot=P().getState();if(!current()||!snapshot)return;
           const client=window.PipiStateSync?.client;
-          const result=await(fresh&&client?client.resume(snapshot.revision):P().api('/api/state?since='+snapshot.revision));fresh=false;
+          const reqOpts=suppressFailure?{suppressFailure:true}:undefined;
+          const result=await(fresh&&client?client.resume(snapshot.revision,reqOpts):P().api('/api/state?since='+snapshot.revision,undefined,'GET',false,reqOpts));fresh=false;
           if(!current())return;
           if(result.state||!result.unchanged)P().receiveState(result.state||result);
           watchPending();
         }while(ui.resync);
         ui.syncFailed=false;
-      }catch(error){if(current()){ui.syncFailed=true;if(error.status!==401&&error.name!=='AbortError'&&!error.stale)console.debug('实时状态更新失败，将通过定时刷新重试');}}
+      }catch(error){
+        lastError=error;
+        if(current()){ui.syncFailed=true;if(error.status!==401&&error.name!=='AbortError'&&!error.stale)console.debug('实时状态更新失败，将通过定时刷新重试');}
+      }
       finally{if(syncRun===run){syncRun=null;ui.syncing=false;window.PipiPageState?.setFeedHealthy(connectionHealthy());}}
+      if(suppressFailure&&lastError)throw lastError;
     })();
     return run.promise;
   }
@@ -1048,7 +1508,7 @@
     if(!feedWanted||ui.events||!P()?.getState()||P().isReadOnly?.())return;
     ui.started=true;
     if(!window.EventSource)return;
-    const events=ui.events=new EventSource('/api/events');
+    const events=ui.events=new EventSource('/api/events?role=ui');
     const current=()=>ui.events===events&&feedWanted&&events.readyState!==2;
     events.addEventListener('open',()=>{if(!current())return;reconnectAttempt=0;ui.connected=true;ui.lastEventAt=Date.now();ui.typing.clear();roleProgress.clear();window.PipiPageState?.setFeedHealthy(true);window.WaterdropChat?.setConnected(true);P().updateTyping();P().syncChatProgress?.();sync();window.PipiDirectRelay?.onSseOpen?.();});
     events.addEventListener('error',()=>{if(ui.events!==events||!feedWanted)return;ui.connected=false;ui.typing.clear();roleProgress.clear();window.PipiPageState?.setFeedHealthy(false);window.WaterdropChat?.setConnected(false);P().updateTyping(undefined,false,null);if(events.readyState===2)reconnect(events);});
@@ -1070,5 +1530,5 @@
   function activity(roleId) {if(P().isReadOnly?.())return;const now=Date.now();if(now-(ui.activity.get(roleId)||0)<2000)return;ui.activity.set(roleId,now);P().api('/api/engine/typing',{roleId}).catch(error=>{if(error.status!==401)console.debug('输入状态上报失败');});}
   function resetActivity(roleId) {ui.activity.delete(roleId);}
   function stopActivity(roleId) {resetActivity(roleId);if(P().isReadOnly?.())return;P().api('/api/engine/typing',{roleId,active:false}).catch(error=>{if(error.status!==401)console.debug('输入状态解除失败');});}
-  window.PipiEngine={render,bind,openSettings,renderRoleLibrary,bindRoleLibrary,renderRoleReferences,bindReferences,start,stop,pause,connectionHealthy,recoverStaleFeed,syncState:sync,watchPending,sseReadyState:()=>[0,1,2].includes(ui.events?.readyState)?ui.events.readyState:null,synced:()=>{ui.syncFailed=false;},activity,resetActivity,stopActivity,saveModels:saveAI,acceptConfig,newModel,editModel,setChatProgress,isTyping:roleId=>ui.typing.has(roleId),serviceReady,refreshConfig:load,invalidateJobs:roleId=>window.PipiReminders.invalidate(roleId)};
+  window.PipiEngine={render,bind,openSettings,pickTimezone,timezoneLabel:value=>timezoneLabel(value||defaultTimezone),renderRoleLibrary,bindRoleLibrary,renderRoleReferences,bindReferences,start,stop,pause,connectionHealthy,recoverStaleFeed,syncState:sync,watchPending,sseReadyState:()=>[0,1,2].includes(ui.events?.readyState)?ui.events.readyState:null,synced:()=>{ui.syncFailed=false;},activity,resetActivity,stopActivity,saveModels:saveAI,acceptConfig,newModel,editModel,setChatProgress,isTyping:roleId=>ui.typing.has(roleId),serviceReady,refreshConfig:load,invalidateJobs:roleId=>window.PipiReminders.invalidate(roleId)};
 })();

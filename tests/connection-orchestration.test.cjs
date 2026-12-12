@@ -85,3 +85,80 @@ test('foreground sync restores a deferred deep anchor even when its recent-messa
   const reading={anchor:'old-message',offset:37},calls=[],env={state:{},sessionWritable:()=>true,document:{hidden:false},window:{PipiEngine:{syncState:async()=>{}},PipiStateSync:{client:{paging:{}}}},bootProblem:'服务器异常',reconnectStep:3,paintConnectionMode(){},flushRender(){},route:{name:'chat',arg:'friend'},deferredReadings:new Map([['friend',reading]]),requestChatPage:async(...args)=>calls.push(args),chatPageNeedsLoad:()=>false,console};
   vm.createContext(env);vm.runInContext(appFunction('resumeStateSync','app'),env);await env.resumeStateSync();assert.deepEqual(calls,[['restore','friend','old-message',reading]]);assert.equal(env.bootProblem,'');
 });
+
+test('wake grace retry suppresses a single transient wake error and recovers after 400ms without dropping offline',async()=>{
+  const f=recovery({wake:true});const syncCalls=[];
+  f.env.wakingStartedAt=0;
+  f.env.window.PipiEngine.syncState=async opts=>{
+    syncCalls.push(opts);
+    if(syncCalls.length===1)throw Object.assign(new Error('网络连接失败'),{code:'NETWORK_ERROR'});
+  };
+  const pending=f.env.wakeStateSync('visible');
+  await turn();
+  assert.equal(syncCalls.length,1);
+  assert.equal(syncCalls[0].suppressFailure,true);
+  assert.equal(f.env.localMode,'online');
+  await f.c.advance(400);
+  await pending;
+  assert.equal(syncCalls.length,2);
+  assert.equal(syncCalls[1].fresh,true);
+  assert.equal(syncCalls[1].suppressFailure,undefined);
+  assert.equal(f.env.localMode,'online');
+  f.env.connection.stop();
+});
+
+test('online event supersedes a stuck wake after 1500ms while simultaneous wake signals still coalesce',async()=>{
+  const f=recovery({wake:true});let aborted=0;const releases=[];
+  f.env.wakingStartedAt=0;
+  f.env.window.PipiNetwork={abortSync(){aborted++;}};
+  f.env.window.PipiEngine.syncState=()=>new Promise(resolve=>{releases.push(resolve);});
+  const first=f.env.wakeStateSync('visible');
+  await turn();
+  assert.equal(releases.length,1);
+  // Simultaneous online signal (<1500ms) shares the existing wake promise.
+  const same=f.env.wakeStateSync('online');
+  assert.equal(same,first);assert.equal(aborted,0);assert.equal(releases.length,1);
+  // After 1500ms, online supersedes the stuck wake.
+  await f.c.advance(1500);
+  const second=f.env.wakeStateSync('online');
+  assert.notEqual(second,first);assert.equal(aborted,1);assert.equal(releases.length,2);
+  releases.forEach(fn=>fn());await Promise.all([first,second]);f.env.connection.stop();
+});
+
+test('local mode ignores external browser offline status, triggers native recovery on retry, and uses local banner wording',async()=>{
+  let state='online';
+  const conn=Connection.create({fetch:async()=>{throw new TypeError('Failed to fetch');},storage:null,navigator:{onLine:false},document:{visibilityState:'visible'},isLocalMode:()=>true,onChange:info=>{state=info.state;}});
+  conn.setOnline();
+  // Single failure with navigator.onLine===false stays suspect (not instant offline) in local mode.
+  conn.failure('/api/status',new TypeError('Failed to fetch'));
+  assert.equal(state,'suspect');
+  conn.stop();
+
+  let recovered=0,probes=0;
+  const retryEnv={bootRetryTimer:null,retryPaintTimer:null,bootBlocked:false,retryUntil:0,state:{},isLocalMode:()=>true,connection:{resume(){},probe(){probes++;}},window:{PipiAndroidPage:{recoverLocalNode(){recovered++;}},PipiLocalCache:{}},boot:async()=>{},paintConnectionMode(){},setTimeout:()=>1,clearTimeout(){}};
+  vm.createContext(retryEnv);vm.runInContext(appFunction('retryConnection','app'),retryEnv);
+  retryEnv.retryConnection();
+  assert.equal(recovered,1);assert.equal(probes,1);
+
+  let banner=null;
+  const paintEnv={state:{},localMode:'offline',bootProblem:'',bootBlocked:false,retryUntil:0,navigator:{onLine:false},isLocalMode:()=>true,esc:text=>text,retryConnection(){},sessionWritable:()=>false,
+    view:{querySelector:selector=>selector==='.offline-banner'?banner:selector===':scope > .topbar'?{after:node=>{banner=node;}}:null},document:{createElement:()=>({setAttribute(){},querySelector:()=>({}),remove(){banner=null;}})}};
+  vm.createContext(paintEnv);vm.runInContext(appFunction('paintConnectionMode','app'),paintEnv);
+  paintEnv.paintConnectionMode();
+  assert.match(banner.innerHTML,/本机屁屁机服务正在恢复/);
+  assert.doesNotMatch(banner.innerHTML,/服务器/);
+
+  paintEnv.isLocalMode=()=>false;paintEnv.navigator.onLine=true;paintEnv.bootProblem='服务器异常（HTTP 502）';
+  paintEnv.paintConnectionMode();
+  assert.match(banner.innerHTML,/服务器异常（HTTP 502），已缓存的记录仍可查看/);
+
+  // Entering offline while visible in local mode automatically triggers native recovery (never in server mode).
+  let autoRecovered=0;
+  const modeEnv={localMode:'online',connectionReason:'',document:{hidden:false},isLocalMode:()=>true,
+    window:{PipiEngine:{pause(){}},PipiPageState:{setFeedHealthy(){}},PipiAndroidPage:{recoverLocalNode(){autoRecovered++;}}},
+    paintConnectionMode(){},scheduleConnectionRecovery(){}};
+  vm.createContext(modeEnv);vm.runInContext(appFunction('setConnectionMode','app'),modeEnv);
+  modeEnv.setConnectionMode('offline','probe-network');assert.equal(autoRecovered,1);
+  modeEnv.document.hidden=true;modeEnv.setConnectionMode('offline','probe-network');assert.equal(autoRecovered,1);
+  modeEnv.document.hidden=false;modeEnv.isLocalMode=()=>false;modeEnv.setConnectionMode('offline','probe-network');assert.equal(autoRecovered,1);
+});

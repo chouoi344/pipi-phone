@@ -62,6 +62,9 @@ test('原生系统栏和返回能力经协商启用，去重并在端口重新�
   f.host.connectAndroidSession(send);f.host.receiveAndroidEvent(capabilities);f.host.setStatusBar(false);f.host.setCanBack(true);
   assert.deepEqual(commands.slice(-2),[{action:'status-bar',lightIcons:false},{action:'can-back',canBack:true}]);
   assert.equal(commands.length,10);
+  f.host.setStatusBar(true,true);f.host.setStatusBar(true,true);f.host.setStatusBar(true);
+  assert.equal(commands.length,12);
+  assert.deepEqual(commands.slice(-2),[{action:'status-bar',lightIcons:true,lightNavigationIcons:true},{action:'status-bar',lightIcons:true}]);
 });
 test('one source snapshot contains core scripts and the shipped Pipi install icons',async()=>{
   const built=await require('../lib/android-assets.cjs').compile(undefined,{dev:true});

@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path');
 const {chromium}=require(process.env.PIPI_PLAYWRIGHT_MODULE||'playwright');
 const {createApp}=require('../server.cjs'),State=require('../lib/state.cjs');
-const activationFixture=require('./fixtures/waterdrop-activation.cjs');
+const activationFixture=require('./fixtures/skin-activation.cjs');
 const output=path.resolve(process.env.PIPI_ANDROID_PAGE_OUTPUT||path.join(__dirname,'../test-results/android-page')),password='Isolated-Android-Page-Only';
 async function run(browser,width,deep,skin){
   const dataDir=await fs.mkdtemp(path.join(output,'data-')),initial=State.initial();
@@ -11,13 +11,22 @@ async function run(browser,width,deep,skin){
   for(let i=0;i<28;i++)State.apply(initial,'role.save',{name:'隔离好友'+String(i+1).padStart(2,'0')});
   for(const friend of initial.roles)for(let i=0;i<132;i++)State.message(initial,friend,'assistant',`隔离文字 ${i+1}，用于检查重启后的阅读位置。`,'text');
   initial.settings.modules.outreach={quietHoursEnabled:false};
-  const app=createApp({dataDir,host:'127.0.0.1',port:0,initialState:()=>initial,mediaTimers:false,providerUrlAllowlist:[],waterdropPublicKey:activationFixture.publicKey});await app.listen();
+  const app=createApp({dataDir,host:'127.0.0.1',port:0,initialState:()=>initial,mediaTimers:false,providerUrlAllowlist:[],waterdropPublicKey:activationFixture.publicKey,moonPublicKey:activationFixture.moonPublicKey});await app.listen();
   const origin='http://127.0.0.1:'+app.server.address().port,errors=[];
-  const options={viewport:{width,height:844},userAgent:'Mozilla/5.0 Chrome/140.0 PipiPhoneAndroid/1.0',reducedMotion:'reduce'};
+  const options={viewport:{width,height:Math.max(844,width+80)},userAgent:'Mozilla/5.0 Chrome/140.0 PipiPhoneAndroid/1.0',reducedMotion:'reduce'};
   let context=await browser.newContext(options),page=await context.newPage();
-  const watch=page=>page.on('pageerror',error=>errors.push(error.message));watch(page);
+  const watch=page=>page.on('pageerror',error=>errors.push(error.stack||error.message));watch(page);
   try{
-    await page.goto(origin);await page.locator('#dismiss-notice').click();await page.locator('.first-notice').waitFor({state:'detached'});
+    if(width>844)await page.setViewportSize({width,height:844});
+    await page.goto(origin);
+    if(width>844){
+      await page.locator('#portrait-notice[open]').waitFor();
+      await page.locator('.phone-shell').waitFor({state:'hidden',timeout:2000});
+      assert.ok(await page.locator('.phone-shell').isHidden());
+      await page.setViewportSize(options.viewport);
+      await page.locator('#portrait-notice').waitFor({state:'hidden'});
+    }
+    await page.locator('#dismiss-notice').click();await page.locator('.first-notice').waitFor({state:'detached'});
     await page.locator('[name=displayName]').fill('Android隔离验收');await page.locator('[name=password]').fill(password);await page.locator('[name=confirmPassword]').fill(password);await page.locator('#auth-form [type=submit]').click();await page.locator('#view[data-route=chats]').waitFor();
     const status=await (await context.request.get(origin+'/api/status')).json();const activation=await context.request.post(origin+'/api/appearance/waterdrop',{headers:{Origin:origin,'X-CSRF-Token':status.csrfToken},data:{code:activationFixture.code}});assert.equal(activation.status(),200);const appearance=await activation.json();assert.equal(appearance.waterdropActivated,true);await page.evaluate(async({appearance,skin})=>{PipiSkins.configure(appearance);await PipiSkins.select(skin);},{appearance,skin});assert.equal(await page.locator('html').getAttribute('data-skin'),skin);
     await page.evaluate(()=>{document.documentElement.style.setProperty('--pipi-system-top','24px');document.documentElement.style.setProperty('--pipi-system-bottom','18px');PipiPhoneFrame.refresh();});
@@ -48,7 +57,7 @@ async function run(browser,width,deep,skin){
     const other=initial.roles.find(role=>role.id!==target).id;
     await page.evaluate(roleId=>{const previous=Pipi.getState(),next=structuredClone(previous);next.revision++;next.roles.find(role=>role.id===roleId).unread++;next.messages.push({id:'android-browser-notice',roleId,sender:'assistant',status:'sent',type:'text',content:'隔离测试的新消息',createdAt:Date.now()});Pipi.receiveState(next);},other);
     await page.locator('.android-chat-notice').waitFor();await page.screenshot({path:path.join(output,`notification-${skin}-${width}-${deep?'history':'recent'}.png`)});await page.locator('.android-chat-notice').click();await page.locator(`#view[data-chat-role="${other}"]`).waitFor();assert.equal(await page.locator('.android-chat-notice').count(),0);
-    await page.evaluate(()=>{Pipi.showView('settings');});await page.locator('#view[data-route=settings]').waitFor();await page.getByRole('button',{name:'App 连接设置',exact:true}).waitFor({state:'visible'});assert.equal(await page.getByRole('button',{name:'App 连接设置',exact:true}).count(),1);
+    await page.evaluate(()=>{Pipi.showView('settings');});await page.locator('#view[data-route=settings]').waitFor();await page.getByRole('button',{name:'服务器连接',exact:true}).waitFor({state:'visible'});assert.equal(await page.getByRole('button',{name:'服务器连接',exact:true}).count(),1);
     const offlineRole=await page.evaluate(()=>Pipi.getState().roles[0].id);await page.evaluate(id=>Pipi.showView('chat',id),offlineRole);await page.locator('#chat-messages[data-scroll-ready=true]').waitFor();await page.locator('#compose-text').fill('离线仍保留的草稿');await page.evaluate(async()=>{await PipiAndroidPage.flush();await PipiStateSync.client.persist();});
     const cachedScope=await page.evaluate(()=>PipiLocalCache.scope);assert.match(cachedScope,/^[a-f0-9]{64}$/);
     const offlineUi=await page.evaluate(async scope=>(await PipiLocalCache.load(scope)).ui,cachedScope),pageKey=value=>JSON.stringify([value.name,value.arg]);
@@ -74,6 +83,6 @@ async function run(browser,width,deep,skin){
     assert.deepEqual(errors,[]);return {width,skin,deep,offsetBefore:reading.offset,offsetAfter:offset,gestureCancel:true,listPosition:true,coldDraft:true,coldAnchor:true,foregroundNotice:true,offlineDraft:true,offlineBackSteps,offlineSettingsReadable:true,unauthorizedCleanup:true,errors,dataDir};
   }finally{await context.close();await app.close();}
 }
-async function main(){await fs.mkdir(output,{recursive:true});const browser=await chromium.launch({headless:true,channel:'chrome'});try{const results=[];for(const width of [390,1280])for(const skin of ['classic','waterdrop'])for(const deep of [false,true]){const result=await run(browser,width,deep,skin);results.push(result);await fs.writeFile(path.join(output,'results.json'),JSON.stringify(results,null,2));console.log('PASS Android page browser',JSON.stringify({width,skin,deep,backSteps:result.offlineBackSteps.length}));}}finally{await browser.close();}}
+async function main(){await fs.mkdir(output,{recursive:true});const browser=await chromium.launch({headless:true,channel:'chrome'});try{const results=[];for(const width of [390,1280])for(const skin of ['classic','waterdrop','moon'])for(const deep of [false,true]){const result=await run(browser,width,deep,skin);results.push(result);await fs.writeFile(path.join(output,'results.json'),JSON.stringify(results,null,2));console.log('PASS Android page browser',JSON.stringify({width,skin,deep,backSteps:result.offlineBackSteps.length}));}}finally{await browser.close();}}
 if(process.argv.includes('--check-tools'))console.log('PASS Android page browser entry',JSON.stringify({output,chromiumAvailable:typeof chromium.launch==='function'}));
 else main().catch(error=>{console.error(error);process.exitCode=1;});

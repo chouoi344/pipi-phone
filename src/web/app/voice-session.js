@@ -38,7 +38,7 @@
     body.querySelector('.voice-transcript')?.remove();
     const html=renderVoiceTranscript(message);
     if(html){
-      const next=body.querySelector('.message-range,.message-failure');
+      const next=body.querySelector('.message-range');
       if(next)next.insertAdjacentHTML('beforebegin',html);else body.insertAdjacentHTML('beforeend',html);
       const retry=body.querySelector('[data-transcribe]');if(retry)retry.onclick=()=>transcribeMessage(message.id);
     }
@@ -156,7 +156,7 @@
     const m=deps.state.messages?.find(x=>x.id===id);if(!m)return;
     if(m.meta?.expired?.kind==='voice'){toast('语音已过期，可以查看或复制原文字。');return;}
     if(deps.speechSession?.id===id){stopSpeech();return;}
-    if(!m.meta?.audio&&!(window.PipiStateSync?.needsMetadata?.()&&sessionWritable())&&!window.PipiEngine?.serviceReady('tts')){toast('请先在「设置 → 小手机 → 模型」配置文字转语音');return;}
+    if(!m.meta?.audio&&!(window.PipiStateSync?.needsMetadata?.()&&sessionWritable())&&!window.PipiEngine?.serviceReady('tts')){toast('请先在「发现 → 模型配置 → 发语音模型」配置文字转语音');return;}
     stopSpeech();
     const session={id,phase:'synthesizing',data:m.meta?.audio};deps.speechSession=session;paintSpeech(id);
     try{
@@ -460,7 +460,7 @@
         if(deps.recordingSession===session)releaseRecordingSession(session);
         else releaseMicrophone(session);
         toast(errName==='NotAllowedError'||errName==='PermissionDeniedError'
-          ?(/\bPipiPhoneAndroid\//.test(navigator.userAgent)?'麦克风权限未开启，请在系统设置中允许小手机录音':'麦克风权限未开启，请在浏览器设置中允许录音')
+          ?(/\bPipiPhoneAndroid\//.test(navigator.userAgent)?'麦克风权限未开启，请在系统设置中允许屁屁机录音':'麦克风权限未开启，请在浏览器设置中允许录音')
           :errName==='NotFoundError'?'没有检测到可用的麦克风'
           :errName==='NotReadableError'?'麦克风正被其他应用占用，请稍后再试'
           :'无法开始录音：'+errMsg);

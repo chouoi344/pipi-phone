@@ -4,8 +4,9 @@
   const MAX_RESPONSE_BYTES=4*1024*1024;
   const PROBE_TTL_MS=6*3600*1000;
   const PROBE_CACHE_KEY='pipi.direct-probe.v1';
+  const DIRECT_SCOPE_KEY='pipi.phone-direct.v1';
   const inflight=new Map();
-  let probePending=null,lastModelKey='',helloSentForKey='';
+  let probePending=null,lastModelKey='';
 
   function isLocalMode(){
     return Boolean(window.__pipiLocalMode===true||window.Pipi?.isLocalMode?.());
@@ -20,6 +21,30 @@
     if(isAndroidNativeDirect())return 'android';
     if(isIosStandaloneDirect())return 'ios';
     return null;
+  }
+  // Capability alone is not consent. A new login (or an unavailable cache)
+  // starts in server mode, even on a previously opted-in phone.
+  function isEnabled(){
+    const scope=window.PipiLocalCache?.scope;
+    try{return Boolean(clientKind()&&scope&&localStorage.getItem(DIRECT_SCOPE_KEY)===scope);}
+    catch{return false;}
+  }
+  async function setEnabled(enabled){
+    const kind=clientKind(),scope=window.PipiLocalCache?.scope;
+    if(!kind||!scope)throw new Error('当前无法保存手机直连设置，仍由服务器连接');
+    if(enabled===isEnabled())return;
+    try{
+      if(enabled===true)localStorage.setItem(DIRECT_SCOPE_KEY,scope);
+      else localStorage.removeItem(DIRECT_SCOPE_KEY);
+    }catch{throw new Error('手机没有保存成功，请检查存储空间后重试');}
+    clearProbeCache();
+    if(enabled===true)onSseOpen();
+    else await unregister(kind);
+  }
+  async function unregister(kind){
+    // The local guard also declines new requests if the connection drops
+    // before the server receives this preference change.
+    try{await window.Pipi.api('/api/direct/hello',{deviceId:deviceId(),client:kind,enabled:false});}catch{}
   }
   function deviceId(){
     return window.PipiChatNotice?.deviceId?.()||'dev_fallback_01';
@@ -49,7 +74,10 @@
   }
   function sendResult(payload){
     const body=JSON.stringify(payload);
-    fetch('/api/direct/result',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body}).catch(()=>{});
+    // This is only the result of a call already made. Keep small uploads alive
+    // during app switches without applying the keepalive quota to large replies.
+    const keepalive=Boolean(document.hidden&&new Blob([body]).size<=48*1024);
+    fetch('/api/direct/result',{method:'POST',keepalive,credentials:'same-origin',headers:{'Content-Type':'application/json'},body}).catch(()=>{});
   }
   function clearProbeCache(){
     try{localStorage.removeItem(PROBE_CACHE_KEY);}catch{}
@@ -69,19 +97,22 @@
     return model&&source?(source.id+'|'+source.baseUrl+'|'+model.id):'';
   }
   async function sayHello(kind){
-    if(!window.Pipi?.api||isLocalMode())return;
+    if(!window.Pipi?.api||!isEnabled()||document.hidden)return;
+    const scope=window.PipiLocalCache.scope;
     try{
-      await window.Pipi.api('/api/direct/hello',{deviceId:deviceId(),client:kind});
-      helloSentForKey=kind+'|'+currentChatModelKey();
+      await window.Pipi.api('/api/direct/hello',{deviceId:deviceId(),client:kind,enabled:true});
+      if(scope===window.PipiLocalCache.scope&&!isEnabled())await unregister(kind);
     }catch{}
   }
   async function probeIosAndRegister(force=false){
-    if(!isIosStandaloneDirect()||!window.Pipi?.api)return;
+    if(!isIosStandaloneDirect()||!isEnabled()||document.hidden||!window.Pipi?.api)return;
     if(probePending)return probePending;
+    const scope=window.PipiLocalCache.scope;
+    const stillAllowed=()=>scope===window.PipiLocalCache.scope&&isEnabled()&&!document.hidden;
     probePending=(async()=>{
       try{
-        const target=await window.Pipi.api('/api/direct/target');
-        if(!target?.eligible||!target.url)return;
+        const target=await window.Pipi.api('/api/direct/target?enabled=1');
+        if(!stillAllowed()||!target?.eligible||!target.url)return;
         const key=target.sourceId+'|'+target.modelId+'|'+target.url;
         const cached=readProbeCache();
         if(!force&&cached&&cached.key===key&&Date.now()-cached.checkedAt<PROBE_TTL_MS){
@@ -105,6 +136,7 @@
           ok=resp.ok;
         }catch{ok=false;}
         finally{clearTimeout(timer);document.removeEventListener('securitypolicyviolation',onCsp);}
+        if(!stillAllowed())return;
         if(ok||!cspBlocked)writeProbeCache({key,ok,checkedAt:Date.now()});
         if(ok)await sayHello('ios');
       }catch{}
@@ -113,7 +145,7 @@
   }
   function onSseOpen(){
     const kind=clientKind();
-    if(!kind)return;
+    if(!kind||!isEnabled()||document.hidden)return;
     if(kind==='android'){
       void sayHello('android');
       return;
@@ -124,7 +156,7 @@
   }
   function onStateChange(){
     const kind=clientKind();
-    if(!kind)return;
+    if(!kind||!isEnabled())return;
     const key=currentChatModelKey();
     if(key&&key!==lastModelKey){
       lastModelKey=key;
@@ -178,6 +210,7 @@
     sendResult({
       id:data.id,
       status:Number(data.status),
+      ...(data.retryAfter?{retryAfter:String(data.retryAfter).slice(0,96)}:{}),
       text:typeof data.text==='string'?data.text:'',
       durationMs:Number(data.durationMs)||(Date.now()-entry.startedAt),
     });
@@ -208,7 +241,8 @@
         sendResult({id,networkError:'network'});
         return;
       }
-      sendResult({id,status:resp.status,text,durationMs:Date.now()-startedAt});
+      const retryAfter=resp.headers?.get?.('Retry-After');
+      sendResult({id,status:resp.status,text,...(retryAfter?{retryAfter:retryAfter.slice(0,96)}:{}),durationMs:Date.now()-startedAt});
     }catch(error){
       if(!inflight.has(id)||entry.cancelled)return;
       cleanupEntry(id);
@@ -219,8 +253,13 @@
   }
   function onRequest(req){
     const kind=clientKind();
-    if(!kind||!req||typeof req.id!=='string'||typeof req.url!=='string')return;
+    if(!req||typeof req.id!=='string'||typeof req.url!=='string'||isLocalMode())return;
     if(inflight.has(req.id))return;
+    if(!kind||!isEnabled()||document.hidden||req.deviceId!==deviceId()){
+      // No model request has started, so server-side execution is safe.
+      sendResult({id:req.id,declined:true});
+      return;
+    }
     if(kind==='android')startAndroidRequest(req);
     else if(kind==='ios')void startIosRequest(req);
   }
@@ -249,22 +288,24 @@
     const kind=clientKind();
     if(!kind)return;
     if(document.hidden){
-      handoffAll();
+      // Only stop accepting new work. The running request may still complete.
       if(kind==='android')postBeacon('/api/direct/visibility',{deviceId:deviceId(),hidden:true});
     }else{
       if(kind==='android')postBeacon('/api/direct/visibility',{deviceId:deviceId(),hidden:false});
-      if(kind==='ios')void probeIosAndRegister(false);
+      onSseOpen();
     }
   });
-  window.addEventListener('pagehide',()=>{
+  window.addEventListener('pagehide',event=>{
     const kind=clientKind();
     if(!kind)return;
-    handoffAll();
+    if(!event?.persisted)handoffAll();
     if(kind==='android')postBeacon('/api/direct/visibility',{deviceId:deviceId(),hidden:true});
   });
   window.addEventListener('pipi:state-change',onStateChange);
   window.PipiDirectRelay=Object.freeze({
     clientKind,
+    isEnabled,
+    setEnabled,
     onSseOpen,
     onRequest,
     onCancel,

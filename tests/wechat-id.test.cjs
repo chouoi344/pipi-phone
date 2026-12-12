@@ -10,7 +10,7 @@ test('only changing a WeChat ID rejects Han characters while existing IDs and Ch
   assert.equal(s.profile.wechatId,'旧微信号');assert.equal(r.wechatId,'旧朋友号');assert.equal(r.remark,'中文备注');
   S.apply(s,'profile.save',{bio:'中文签名'});S.apply(s,'role.save',{id:r.id,bio:'中文签名'});
   for(const wechatId of ['新微信号','wx中123','𠀀_id']){
-    assert.throws(()=>S.apply(s,'profile.save',{wechatId}),/微信号不能包含中文/);assert.throws(()=>S.apply(s,'role.save',{id:r.id,wechatId}),/微信号不能包含中文/);assert.throws(()=>S.apply(s,'role.save',{name:'新朋友',wechatId}),/微信号不能包含中文/);
+    assert.throws(()=>S.apply(s,'profile.save',{wechatId}),/屁屁机号不能包含中文/);assert.throws(()=>S.apply(s,'role.save',{id:r.id,wechatId}),/屁屁机号不能包含中文/);assert.throws(()=>S.apply(s,'role.save',{name:'新朋友',wechatId}),/屁屁机号不能包含中文/);
   }
   for(const wechatId of ['Abc123','wx_name-123','a']){S.apply(s,'profile.save',{wechatId});S.apply(s,'role.save',{id:r.id,wechatId});assert.equal(s.profile.wechatId,wechatId);assert.equal(r.wechatId,wechatId);}
 });
@@ -25,9 +25,9 @@ test('WeChat ID fields show their restriction and client validation permits unch
   const source=fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8');
   function productFunction(name){if(name==='checkWechatId')return appFunction(name,'settings-pages');const start=source.indexOf('  function '+name+'('),end=source.indexOf('\n  function ',start+1);assert.ok(start>=0&&end>start);return source.slice(start,end);}
   const scope=vm.createContext({});linkAppDependencies(scope);vm.runInContext(`const esc=value=>String(value??'');${productFunction('field')}${productFunction('checkWechatId')}globalThis.ui={field,checkWechatId};`,scope);
-  assert.match(scope.ui.field('微信号','wechatId','abc'),/不支持中文/);assert.match(scope.ui.field('微信号','wechatId','abc'),/autocapitalize="none" spellcheck="false"/);
+  assert.match(scope.ui.field('屁屁机号','wechatId','abc'),/不支持中文/);assert.match(scope.ui.field('屁屁机号','wechatId','abc'),/autocapitalize="none" spellcheck="false"/);
   assert.doesNotMatch(scope.ui.field('名字','name','中文名字'),/不支持中文/);
-  assert.throws(()=>scope.ui.checkWechatId('中文新号','old'),/微信号不能包含中文/);scope.ui.checkWechatId('原中文号','原中文号');scope.ui.checkWechatId('wx_123-name','old');
+  assert.throws(()=>scope.ui.checkWechatId('中文新号','old'),/屁屁机号不能包含中文/);scope.ui.checkWechatId('原中文号','原中文号');scope.ui.checkWechatId('wx_123-name','old');
 });
 test('isolated HTTP rejects Chinese ID updates atomically and accepts English, digits, underscore and hyphen',async t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-wechat-id-')),app=createApp({dataDir:dir,host:'127.0.0.1',port:0});await app.listen();const base='http://127.0.0.1:'+app.server.address().port;let cookie='',csrf='';

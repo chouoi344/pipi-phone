@@ -14,6 +14,7 @@ function editor({imageMode='global',momentsPhotoMode='global',availability={}}={
   openModal:(_title,html,save)=>{submit=save;for(const name of ['outreachEnabled','momentsAutoEnabled','imageEnabled','momentsPhotoEnabled']){
    const input=html.match(new RegExp('<input[^>]*name="'+name+'"[^>]*>'))[0];nodes.set(name,{checked:/\schecked(?:\s|>)/.test(input),disabled:/\sdisabled(?:\s|>)/.test(input)});
   }},overlay:{querySelector:selector=>nodes.get(selector.match(/\[name=(.*?)\]/)[1])},act:async(type,payload)=>calls.push({type,payload:structuredClone(payload)}),toast:()=>{}});
+ scope.window={};require('./fixtures/picker-runtime.cjs').install(scope);
  linkAppDependencies(scope);vm.runInContext(source+'\neditRoleOutreach(role);',scope);
  return {nodes,calls,save:()=>submit({elements:Object.fromEntries(nodes),isConnected:false})};
 }

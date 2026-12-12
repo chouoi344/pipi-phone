@@ -16,6 +16,32 @@ function setup(){
 }
 const flush=()=>new Promise(r=>setImmediate(r));
 
+test('grouped search opens all matches for one friend, jumps to a lone hit and hides redundant pagination',async()=>{
+  const t=setup(),events=[];
+  t.search.bind({...t.options,openGroup:id=>events.push(['group',id]),jump:(id,message)=>events.push(['jump',id,message])});
+  t.launch();
+  t.requests[0].resolve({messages:[{roleId:'a',id:'a80'},{roleId:'a',id:'a79'},{roleId:'b',id:'b1'}],
+    roleCounts:{a:80,b:1},hasMore:true,nextBeforeId:'b1'});await flush();
+  assert.equal(t.area.innerHTML,'a80,b1');
+  const select=(role,message,group)=>t.area.onclick({target:{closest:()=>({
+    dataset:{globalMessage:message,searchRole:role},hasAttribute:name=>name==='data-search-group'&&group
+  })}});
+  select('a','a80',true);select('b','b1',false);
+  assert.deepEqual(events,[['group','a'],['jump','b','b1']]);
+});
+test('more friends skips pages of duplicate matches and preserves the cursor across Back',async()=>{
+  const t=setup();t.area.closest=selector=>selector==='#view'?{}:null;
+  t.search.bind({...t.options,openGroup(){}});t.launch();
+  t.requests[0].resolve({messages:[{roleId:'a',id:'a100'}],roleCounts:{a:100,b:3},hasMore:true,nextBeforeId:'a100'});await flush();
+  assert.match(t.area.innerHTML,/查看更多好友/);
+  t.search.reset();
+  t.click('data-history-more');
+  t.requests[1].resolve({messages:[{roleId:'a',id:'a50'}],hasMore:true,nextBeforeId:'a50'});await flush();
+  assert.match(t.requests[2].url,/beforeId=a50/);
+  t.requests[2].resolve({messages:[{roleId:'b',id:'b3'}],hasMore:true,nextBeforeId:'b3'});await flush();
+  assert.equal(t.area.innerHTML,'a100,b3');
+});
+
 test('search render keeps truthful first-page totals through pagination and marks old partial responses incomplete',async()=>{
  const t=setup(),seen=[];
  t.search.bind({...t.options,render:(rows,loading,meta)=>{seen.push({...meta,size:rows.length});return rows.map(row=>row.id).join(',');}});t.launch();

@@ -8,16 +8,25 @@
         <item name="android:colorAccent">#07c160</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:statusBarColor">#ededed</item>
-        <item name="android:navigationBarColor">#ededed</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarDividerColor" tools:targetApi="28">@android:color/transparent</item>
+        <item name="android:enforceNavigationBarContrast" tools:targetApi="29">false</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowSplashScreenBackground" tools:targetApi="31">#ededed</item>
         <item name="android:windowBackground">#ededed</item>
-        <item name="android:windowDisablePreview">true</item>
     </style>
     <style name="AppThemeWaterdrop" parent="@style/AppTheme">
         <item name="android:statusBarColor">#f2f4f7</item>
-        <item name="android:navigationBarColor">#f2f4f7</item>
         <item name="android:windowSplashScreenBackground" tools:targetApi="31">#f2f4f7</item>
         <item name="android:windowBackground">#f2f4f7</item>
+    </style>
+    <style name="AppThemeMoon" parent="@style/AppTheme">
+        <item name="android:colorPrimary">#405638</item>
+        <item name="android:colorPrimaryDark">#30432b</item>
+        <item name="android:colorAccent">#405638</item>
+        <item name="android:statusBarColor">#cbcbbf</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">#cbcbbf</item>
+        <item name="android:windowBackground">#cbcbbf</item>
     </style>
 </resources>

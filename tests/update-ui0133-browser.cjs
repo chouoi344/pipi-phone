@@ -166,7 +166,7 @@ async function main() {
               assert.equal(await page.locator('[data-software-update]').evaluate(el => el.scrollWidth > el.clientWidth + 1), false);
               await page.screenshot({path: path.join(output, `download-${skin}-${width}.png`)});
               await page.route('**/api/updates/status', route => route.fulfill({status: 503, json: {error: '服务重启中'}}), {times: 1});
-              await status.filter({ hasText: '等待小手机重新连接' }).waitFor();
+              await status.filter({ hasText: '等待屁屁机重新连接' }).waitFor();
               assert.equal(await bar.isVisible(), false);
               await phase('downloading', '正在下载官方新版镜像', {
                 completedLayers: 2, layerBytes: 5100000, layerTotalBytes: 17000000,

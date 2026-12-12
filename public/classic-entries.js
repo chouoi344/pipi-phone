@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: AGPL-3.0-only */
+// SPDX-License-Identifier: AGPL-3.0-only
 (() => {
   'use strict';
   const P = () => window.Pipi;
@@ -22,7 +22,7 @@
   }
 
   function identity(friend) {
-    return `<div class="classic-entry-identity">${P().avatar(friend, 56)}<div><strong>${esc(name(friend))}</strong><span>微信号：${esc(friend.wechatId || '未设置')}</span></div></div>`;
+    return `<div class="classic-entry-identity">${P().avatar(friend, 56)}<div><strong>${esc(name(friend))}</strong><span>屁屁机号：${esc(friend.wechatId || '未设置')}</span></div></div>`;
   }
 
   function card(friend, title, nested = false, onClose) {
@@ -32,7 +32,7 @@
       copy.disabled = true;
       const status = root.querySelector('.classic-entry-status');
       try {
-        await navigator.clipboard.writeText('姓名：' + name(friend) + '\n微信号：' + (friend.wechatId || '未设置'));
+        await navigator.clipboard.writeText('姓名：' + name(friend) + '\n屁屁机号：' + (friend.wechatId || '未设置'));
         status.textContent = '名片已复制';
       } catch {
         status.textContent = '复制失败，请选中上方资料手动复制。';
@@ -41,7 +41,7 @@
   }
 
   function cards(friends, title) {
-    const root = sheet(title, '<p class="classic-entry-note">选择一位已有朋友，查看并复制名片。</p><div class="classic-entry-people">' + friends.map(friend => `<button type="button" class="classic-entry-person" data-entry-friend="${esc(friend.id)}">${P().avatar(friend, 40)}<span><strong>${esc(name(friend))}</strong><small>微信号：${esc(friend.wechatId || '未设置')}</small></span>${P().icons.chevron}</button>`).join('') + '</div>' + (friends.length ? '' : '<p class="classic-entry-note">暂无朋友，可先在通讯录添加。</p>'));
+    const root = sheet(title, '<p class="classic-entry-note">选择一位已有朋友，查看并复制名片。</p><div class="classic-entry-people">' + friends.map(friend => `<button type="button" class="classic-entry-person" data-entry-friend="${esc(friend.id)}">${P().avatar(friend, 40)}<span><strong>${esc(name(friend))}</strong><small>屁屁机号：${esc(friend.wechatId || '未设置')}</small></span>${P().icons.chevron}</button>`).join('') + '</div>' + (friends.length ? '' : '<p class="classic-entry-note">暂无朋友，可先在通讯录添加。</p>'));
     for (const button of root.querySelectorAll('[data-entry-friend]')) {
       button.onclick = () => {
         const friend = friends.find(item => item.id === button.dataset.entryFriend);
@@ -56,8 +56,7 @@
     'coming-video':'视频通话', 'coming-group':'群聊', 'coming-camera':'拍摄',
     'coming-location':'位置', 'coming-file':'文件', 'coming-cards':'卡券',
     'coming-music':'音乐', 'coming-gift':'礼物', 'coming-scan':'扫一扫',
-    'coming-pay':'收付款', 'coming-radar':'雷达加朋友', 'coming-phone-contacts':'手机联系人',
-    'coming-work-contacts':'企业微信联系人'
+    'coming-pay':'收付款', 'coming-radar':'雷达加朋友', 'coming-phone-contacts':'手机联系人'
   };
 
   window.ClassicEntries = {

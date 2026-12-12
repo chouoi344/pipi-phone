@@ -1,0 +1,618 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* 月白 C — the visible view and the id-free layer used while swiping back. */
+html[data-skin="moon"] {
+  --mc-paper:#faf9f2;
+  --mc-caption:#495440;
+  --mc-alert:#8c342b;
+  --mc-soft:#e1e6d8;
+  --mc-action:#344736;
+}
+html[data-skin="moon"] #view[data-route="chat"] > .model-guide,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] > .model-guide {background:var(--moon-card);color:var(--moon-ink);font-family:var(--moon-serif)}
+html[data-skin="moon"] #view[data-route="chat"] > .model-guide > button,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] > .model-guide > button {background:var(--moon-selected);color:var(--moon-ink)}
+/* The route supplies the painted canvas. Keep the inline contact image intact. */
+html[data-skin="moon"] #view[data-route="chat"] > .chat-messages,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] > .chat-messages {
+  --mc-in:rgba(255,254,250,.64);
+  --mc-out:rgba(218,224,206,.64);
+  --mc-time:rgba(249,247,239,.56);
+  background-color:transparent;padding-left:14px;padding-right:14px;font-family:var(--moon-serif);
+}
+html[data-skin="moon"] #view[data-route="chat"].has-custom-wallpaper > .chat-messages,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"].has-custom-wallpaper > .chat-messages,
+html[data-skin="moon"] #view[data-route="chat"] > .chat-messages[style*="background-image"],
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] > .chat-messages[style*="background-image"] {
+  --mc-in:rgba(246,245,236,.95);
+  --mc-out:rgba(218,224,206,.94);
+  --mc-time:rgba(249,247,239,.9);
+}
+@media (prefers-reduced-transparency:reduce) {
+html[data-skin="moon"] #view[data-route="chat"] > .chat-messages,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] > .chat-messages,
+html[data-skin="moon"] #view[data-route="chat"].has-custom-wallpaper > .chat-messages,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"].has-custom-wallpaper > .chat-messages,
+html[data-skin="moon"] #view[data-route="chat"] > .chat-messages[style*="background-image"],
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] > .chat-messages[style*="background-image"] {
+  --mc-in:#faf9f2;--mc-out:#dae0ce;--mc-time:#f9f7ef;
+}
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-row,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .message-row {
+  --mc-bubble:var(--mc-in);
+  --mc-text:var(--moon-ink);
+  --mc-shape:3px 14px 14px 14px;
+  margin-bottom:17px;
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-row.mine,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .message-row.mine {
+  --mc-bubble:var(--mc-out);
+  --mc-text:#1d3024;
+  --mc-shape:14px 3px 14px 14px;
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-row:last-child,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .message-row:last-child {margin-bottom:0}
+html[data-skin="moon"] #view[data-route="chat"] .message-row .message-avatar,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .message-row .message-avatar {width:44px;min-height:44px;border-radius:50%;line-height:0}
+html[data-skin="moon"] #view[data-route="chat"] .message-row .avatar,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .message-row .avatar {
+  --avatar-size:42px;width:42px;height:42px;border:0;border-radius:50%;
+  box-shadow:none;line-height:1.2;filter:saturate(.73);
+}
+html[data-skin="moon"] #view[data-route="chat"] .message-row .avatar::after,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .message-row .avatar::after {display:none}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-body,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .message-body {max-width:min(72%,calc(100% - 104px))}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .mine .message-body,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .mine .message-body,
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages.chat-selecting .message-body,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages.chat-selecting .message-body {max-width:72%}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-row .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card),
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .message-row .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card) {
+  background:var(--mc-bubble);color:var(--mc-text);border:0;border-radius:var(--mc-shape);
+  box-shadow:none;min-width:44px;min-height:44px;padding:10px 15px;
+  font:400 16px/1.45 var(--moon-serif);letter-spacing:.1px;overflow-wrap:anywhere;
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-row .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card)::before,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .message-row .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card)::before,
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-row .message-bubble.forward-card::before,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .message-row .message-bubble.forward-card::before,
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-row .message-bubble.payment-card::before,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .message-row .message-bubble.payment-card::before {display:none}
+html[data-skin="moon"] #view[data-route="chat"] .message-bubble .message-link,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .message-bubble .message-link {color:inherit;text-decoration:underline}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-row .message-bubble:active,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .message-row .message-bubble:active {filter:brightness(.94)}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-bubble.image-bubble:not(.sticker-bubble),
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .message-bubble.image-bubble:not(.sticker-bubble),
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .image-bubble .message-image.chat-photo,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .image-bubble .message-image.chat-photo {
+  border-radius:11px;background:none;border:0;padding:0;box-shadow:none;
+  min-width:44px;min-height:44px;max-width:100%;object-fit:contain;
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-bubble + .message-bubble.image-bubble,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .message-bubble + .message-bubble.image-bubble {margin-top:6px}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .sticker-bubble.image-bubble,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .sticker-bubble.image-bubble {padding:0;background:none;box-shadow:none}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-delivery .message-failure::before,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .message-delivery .message-failure::before {background:var(--mc-alert);box-shadow:0 0 0 1px var(--mc-paper)}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-label,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .message-label,
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-error,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .message-error {
+  width:fit-content;margin-left:auto;padding:2px 8px;background:var(--mc-paper);border-radius:9px;
+  color:var(--mc-caption);font-size:12px;
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-error,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .message-error {color:var(--mc-alert)}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .expired-media-image,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .expired-media-image {background:var(--mc-soft);max-width:100%}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .expired-media-image .expired-media-label,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .expired-media-image .expired-media-label {background:#19271db3;color:var(--mc-paper);text-shadow:none}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .expired-media-image.is-placeholder .expired-media-label,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .expired-media-image.is-placeholder .expired-media-label {color:var(--mc-caption);background:none}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .system-message,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .system-message,
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .system-message--pat.is-incoming-pat,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .system-message--pat.is-incoming-pat,
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-date,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .message-date {
+  width:fit-content;max-width:90%;padding:2px 9px;margin:9px auto 17px;
+  color:#334236;background:var(--mc-time);border-radius:14px;
+  font:400 12px/1.5 var(--moon-serif);font-variant-numeric:tabular-nums;letter-spacing:.3px;
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .system-message[data-bubble],
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .system-message[data-bubble] {min-height:44px;line-height:40px}
+html[data-skin="moon"] #view[data-route="chat"] .system-message .recall-edit,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .system-message .recall-edit {color:var(--moon-ink);text-decoration:underline;min-height:44px}
+html[data-skin="moon"] #view[data-route="chat"] .chat-history-more,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-history-more,
+html[data-skin="moon"] #view[data-route="chat"] .chat-new-messages,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-new-messages,
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-speech,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .message-speech {
+  color:var(--moon-ink);background:rgba(250,249,242,.92);border:0;box-shadow:none;min-height:44px;
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-speech,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .message-speech {width:44px;height:44px;top:0;right:-49px}
+html[data-skin="moon"] #view[data-route="chat"] .chat-new-messages,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-new-messages {right:14px}
+html[data-skin="moon"] #view[data-route="chat"] .message-speech .speech-spinner,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .message-speech .speech-spinner {border-color:#a3ad99;border-top-color:var(--moon-accent)}
+
+/* The real playback signal replaces the idle play symbol. */
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-row .voice-body .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card),
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .message-row .voice-body .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card) {
+  width:calc(var(--voice-width,80px) + 105px);max-width:100%;min-width:0;
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .voice-body .voice-message,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .voice-body .voice-message {font:400 15px/1.5 var(--moon-serif);min-height:24px}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .voice-body .voice-message:not(.expired-voice)::before,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .voice-body .voice-message:not(.expired-voice)::before {
+  content:"";width:22px;height:22px;flex:none;display:block;background:currentColor;
+  -webkit-mask:url("/skins/moon/tools/play.svg") center/contain no-repeat;
+  mask:url("/skins/moon/tools/play.svg") center/contain no-repeat;
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .voice-body .voice-message:not(.expired-voice)::after,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .voice-body .voice-message:not(.expired-voice)::after {
+  content:"";display:block;order:1;margin:0 10px;flex:1;min-width:14px;height:16px;opacity:.88;background:currentColor;
+  -webkit-mask:url("/skins/moon/tools/wave.svg") left center / 96px 20px repeat-x;
+  mask:url("/skins/moon/tools/wave.svg") left center / 96px 20px repeat-x;
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .voice-body .voice-message:not(.expired-voice) > span,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .voice-body .voice-message:not(.expired-voice) > span {order:2;flex:none;margin:0}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .voice-body .message-bubble:not(.voice-playing) .voice-message > .voice-signal,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .voice-body .message-bubble:not(.voice-playing) .voice-message > .voice-signal {display:none}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .voice-body .message-bubble.voice-playing .voice-message::before,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .voice-body .message-bubble.voice-playing .voice-message::before {display:none}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .voice-body .message-bubble.voice-playing .voice-message > .voice-signal,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .voice-body .message-bubble.voice-playing .voice-message > .voice-signal {width:22px;height:22px;color:currentColor}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .voice-body .expired-voice,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .voice-body .expired-voice {font-size:14px;color:var(--mc-text)}
+html[data-skin="moon"] #view[data-route="chat"] .message-body .voice-transcript,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .message-body .voice-transcript,
+html[data-skin="moon"] #view[data-route="chat"] .message-body .expired-voice-note,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .message-body .expired-voice-note,
+html[data-skin="moon"] #view[data-route="chat"] .message-body .message-quote,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .message-body .message-quote {
+  border-radius:10px;padding:9px 12px;background:rgba(246,246,237,.86);color:var(--moon-ink);
+}
+html[data-skin="moon"] #view[data-route="chat"] .message-body .message-quote,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .message-body .message-quote {
+  min-height:44px;min-width:44px;border-left:2px solid #73816b;
+  border-radius:3px 10px 10px 3px;margin-top:7px;
+}
+html[data-skin="moon"] #view[data-route="chat"] .mine .message-body .message-quote,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .mine .message-body .message-quote {border-left:0;border-right:2px solid #73816b;border-radius:10px 3px 3px 10px}
+html[data-skin="moon"] #view[data-route="chat"] .message-quote .quote-copy,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .message-quote .quote-copy,
+html[data-skin="moon"] #view[data-route="chat"] .message-quote .quote-author,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .message-quote .quote-author {color:var(--moon-ink)}
+html[data-skin="moon"] #view[data-route="chat"] .message-quote .quote-unavailable-note,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .message-quote .quote-unavailable-note,
+html[data-skin="moon"] #view[data-route="chat"] .voice-transcript .transcript-demo,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .voice-transcript .transcript-demo,
+html[data-skin="moon"] #view[data-route="chat"] .voice-transcript .transcript-progress,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .voice-transcript .transcript-progress {color:var(--mc-caption);font-size:12px}
+html[data-skin="moon"] #view[data-route="chat"] .voice-transcript .transcript-error,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .voice-transcript .transcript-error {color:var(--mc-alert)}
+html[data-skin="moon"] #view[data-route="chat"] .voice-transcript > button,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .voice-transcript > button {min-height:44px;min-width:44px;color:var(--moon-accent);font-weight:600;text-decoration:underline}
+
+/* Summary cards share the parent corner orientation. Classic locks the payment fill. */
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-row .message-bubble.forward-card,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .message-row .message-bubble.forward-card {
+  width:240px;max-width:100%;background:rgba(250,249,242,.92);color:var(--moon-ink);
+  border:0;border-radius:var(--mc-shape);box-shadow:none;
+}
+html[data-skin="moon"] #view[data-route="chat"] .message-bubble .forward-title,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .message-bubble .forward-title {color:var(--moon-ink);font-weight:600}
+html[data-skin="moon"] #view[data-route="chat"] .message-bubble .forward-summary,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .message-bubble .forward-summary,
+html[data-skin="moon"] #view[data-route="chat"] .message-bubble .forward-footer,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .message-bubble .forward-footer {color:var(--mc-caption)}
+html[data-skin="moon"] #view[data-route="chat"] .message-bubble .forward-footer,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .message-bubble .forward-footer {border-top:1px solid var(--moon-line);padding:7px 0;font-size:12px}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-row .payment-card.message-transfer,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .message-row .payment-card.message-transfer {
+  --mc-pay:#d6ddc9;
+  --mc-pay-ink:#263823;
+  border-radius:var(--mc-shape);background:var(--mc-pay)!important;
+  box-shadow:none;color:var(--mc-pay-ink);overflow:hidden;
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-row .payment-card.payment-redpacket,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .message-row .payment-card.payment-redpacket {
+  --mc-pay:#904739;--mc-pay-ink:#fffaf1;
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-row .payment-card.payment-resolved,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .message-row .payment-card.payment-resolved {
+  --mc-pay:#e8e8dc;--mc-pay-ink:#3d4a39;
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-row .payment-card.payment-state-returned,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .message-row .payment-card.payment-state-returned {
+  --mc-pay:#dedcd7;--mc-pay-ink:#513d36;
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .payment-card .payment-title,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .payment-card .payment-title,
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .payment-card .payment-note,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .payment-card .payment-note,
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .payment-card .payment-main > .payment-mark,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .payment-card .payment-main > .payment-mark,
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .payment-card .payment-footer,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .payment-card .payment-footer {color:var(--mc-pay-ink)}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .payment-transfer .payment-mark,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .payment-transfer .payment-mark {stroke:currentColor}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .payment-redpacket .payment-mark rect,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .payment-redpacket .payment-mark rect {fill:currentColor}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .payment-redpacket .payment-mark path,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .payment-redpacket .payment-mark path {fill:#b76655}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .payment-redpacket .payment-mark circle,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .payment-redpacket .payment-mark circle {fill:#f4d4a7;stroke:#904739}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .payment-card .payment-footer,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .payment-card .payment-footer {
+  border-top:1px solid var(--moon-line);background:rgba(255,254,248,.15);border-radius:0;
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .payment-card.payment-redpacket:not(.payment-resolved) .payment-footer,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .payment-card.payment-redpacket:not(.payment-resolved) .payment-footer {background:#69302633;border-color:#fffaf144}
+
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .payment-receipt,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .payment-receipt {
+  min-height:44px;background:rgba(246,245,236,.95);color:var(--moon-ink);border:0;box-shadow:none;border-radius:12px;
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .payment-receipt-icon,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .payment-receipt-icon {background:var(--mc-soft);color:var(--moon-accent)}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .payment-receipt-icon .icon,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .payment-receipt-icon .icon {color:inherit}
+
+/* Keep the menu positioning, selection state and original touch geometry. */
+html[data-skin="moon"] #overlay .bubble-menu {
+  background:rgba(249,248,240,.97);color:var(--moon-ink);box-shadow:0 4px 20px #26301d26;
+  border-radius:14px;padding:6px;
+}
+html[data-skin="moon"] #overlay .bubble-menu::after {display:none}
+/* The script measures the outer shell. The desktop overlay sits inside
+   its 8px bezel, so shift the menu by the same inset on both axes. */
+@media (min-width:481px), (orientation:landscape) {
+html[data-skin="moon"][data-pipi-desktop="true"] .phone-shell.phone-desktop-preview #overlay .bubble-menu {
+  margin-left:-8px;margin-top:-8px;
+}
+}
+html[data-skin="moon"] #overlay .bubble-menu button {
+  min-height:52px;min-width:0;border-radius:10px;color:var(--moon-ink);
+  font-size:12px;line-height:1.4;
+}
+html[data-skin="moon"] #overlay .bubble-menu button svg {color:inherit}
+html[data-skin="moon"] #overlay .bubble-menu button.danger {color:var(--mc-alert)}
+html[data-skin="moon"] #overlay .bubble-menu button:active {background:var(--mc-soft)}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages.chat-selecting .message-row,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages.chat-selecting .message-row {padding-left:34px}
+html[data-skin="moon"] #view[data-route="chat"] .chat-selecting .message-select,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-selecting .message-select {
+  border:1px solid var(--moon-accent);background:var(--mc-paper);color:transparent;margin:0;
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-selecting .message-select[aria-pressed="true"],
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-selecting .message-select[aria-pressed="true"] {
+  background:var(--moon-accent);color:var(--mc-paper);font-weight:700;border-color:var(--mc-paper);
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-selecting .message-row.message-selected .message-body .message-bubble,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-selecting .message-row.message-selected .message-body .message-bubble {
+  outline:2px solid var(--moon-accent);outline-offset:1px;
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-selecting .message-range,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-selecting .message-range {
+  background:var(--mc-paper);color:var(--moon-accent);border-radius:10px;margin-top:9px;padding:6px 14px;
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-selecting .message-range::after,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-selecting .message-range::after {top:-7px;bottom:-7px}
+html[data-skin="moon"] #view[data-route="chat"] .message-selection-toolbar,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .message-selection-toolbar {
+  background:var(--moon-sheet);border-top:1px solid var(--moon-line);color:var(--moon-ink);
+}
+html[data-skin="moon"] #view[data-route="chat"] .message-selection-toolbar span,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .message-selection-toolbar span {color:var(--moon-ink)}
+html[data-skin="moon"] #view[data-route="chat"] .message-selection-toolbar button,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .message-selection-toolbar button {
+  color:var(--moon-ink);background:var(--moon-field);padding:6px 12px;border-radius:10px;font-size:15px;
+}
+html[data-skin="moon"] #view[data-route="chat"] .message-selection-toolbar button.danger,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .message-selection-toolbar button.danger {color:var(--mc-alert)}
+html[data-skin="moon"] #view[data-route="chat"] .message-selection-toolbar button:disabled,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .message-selection-toolbar button:disabled {opacity:.6}
+
+/* Composer — the footer owns the sole translucent surface. */
+html[data-skin="moon"] #view[data-route="chat"] > .chat-composer,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] > .chat-composer {
+  background:rgba(250,249,242,.555);border:0;box-shadow:none;
+  font-family:var(--moon-serif);color:var(--mc-action);
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-row.classic-compose-row,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-row.classic-compose-row {
+  min-height:62px;padding:8px 5px;margin:0;background:none;border:0;box-shadow:none;
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-row.classic-compose-row > :not([hidden]) ~ :not([hidden]),
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-row.classic-compose-row > :not([hidden]) ~ :not([hidden]) {margin-left:0}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-row .compose-field,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-row .compose-field {
+  min-height:44px;margin-bottom:0;border:0;border-radius:10px;
+  color:var(--mc-action);background:rgba(255,254,250,.24);box-shadow:none;
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-row .compose-field:focus-within,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-row .compose-field:focus-within {box-shadow:inset 0 0 0 1px var(--moon-line)}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-field .compose-input[contenteditable],
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-field .compose-input[contenteditable] {
+  width:100%;min-height:max(44px,calc(1.375em + 22px));padding:11px 14px;
+  caret-color:var(--mc-action);color:var(--mc-action);background:transparent;font-family:var(--moon-serif);
+  border-radius:inherit;box-shadow:none;scrollbar-width:none;
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-field .compose-input::-webkit-scrollbar,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-field .compose-input::-webkit-scrollbar {display:none}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-input:empty::before,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-input:empty::before {color:var(--mc-action);opacity:.82;font-size:15px}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .classic-compose-row .icon-btn,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .classic-compose-row .icon-btn,
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .classic-compose-row .compose-trailing .classic-inline-more,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .classic-compose-row .compose-trailing .classic-inline-more,
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-field > .voice-record,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-field > .voice-record {
+  color:var(--mc-action);margin-top:0;margin-bottom:0;min-height:44px;border-radius:10px;
+  background:transparent;font-family:var(--moon-serif);font-weight:400;
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .classic-compose-row .icon-btn > .icon,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .classic-compose-row .icon-btn > .icon {width:26px;height:26px;margin:0;color:inherit}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .classic-compose-row .icon-btn:active,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .classic-compose-row .icon-btn:active,
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .classic-compose-row .compose-trailing .classic-inline-more[aria-expanded="true"],
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .classic-compose-row .compose-trailing .classic-inline-more[aria-expanded="true"],
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .classic-compose-row .compose-trailing .classic-inline-more:hover,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .classic-compose-row .compose-trailing .classic-inline-more:hover,
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer.emoji-open .classic-compose-row [data-action="toggle-emoji"],
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer.emoji-open .classic-compose-row [data-action="toggle-emoji"],
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-field .voice-record.recording,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-field .voice-record.recording,
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-field .voice-record[aria-pressed="true"],
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-field .voice-record[aria-pressed="true"] {background:#46513819;color:var(--moon-ink)}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-row .classic-chat-send.has-draft,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-row .classic-chat-send.has-draft {
+  width:auto;padding:0 12px;white-space:nowrap;letter-spacing:1px;color:var(--moon-ink);
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .classic-chat-send.has-draft::before,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .classic-chat-send.has-draft::before {border-radius:10px;background:var(--moon-selected);box-shadow:none}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .composer-quote,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .composer-quote,
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-image-preview,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-image-preview,
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .dictation-status,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .dictation-status {
+  margin:6px 12px 0;border-radius:10px;color:var(--moon-ink);background:var(--moon-field);box-shadow:none;
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .composer-quote,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .composer-quote {padding:0 4px 0 14px}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-image-preview,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-image-preview {padding:5px 8px}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-image-preview img,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-image-preview img {border-radius:8px}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-image-preview button,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-image-preview button {color:var(--mc-alert)}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .dictation-actions button,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .dictation-actions button,
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .dictation-actions [data-action="finish-dictation"],
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .dictation-actions [data-action="finish-dictation"],
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .composer-quote .composer-quote-copy,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .composer-quote .composer-quote-copy,
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .composer-quote button,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .composer-quote button {color:var(--moon-ink)}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .dictation-actions button:disabled,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .dictation-actions button:disabled {opacity:.6}
+@media(max-width:359px){
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-row.classic-compose-row,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-row.classic-compose-row {padding-left:2px;padding-right:2px}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-row .classic-chat-send.has-draft,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-row .classic-chat-send.has-draft {padding:0 8px}
+html[data-skin="moon"] #view[data-route="chat"] > .chat-messages,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] > .chat-messages {padding-left:11px;padding-right:11px}
+}
+@media(max-height:510px){
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-row.classic-compose-row,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-row.classic-compose-row {min-height:50px;padding-top:2px;padding-bottom:2px}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .composer-quote,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .composer-quote,
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-image-preview,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-image-preview,
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .dictation-status,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .dictation-status {margin-top:2px;padding-top:0;padding-bottom:0}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-image-preview img,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-image-preview img {width:44px;height:44px}
+}
+
+/* Emoji and tool trays inherit the native keyboard insets and scroll behavior. */
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .composer-extras,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .composer-extras {
+  --mc-tool:#374233;
+  --mc-active:rgba(70,81,56,.09);
+  background:rgba(250,249,242,.581);color:var(--mc-tool);box-shadow:none;border:0;
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .emoji-board,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .emoji-board,
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .emoji-toolbar,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .emoji-toolbar,
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .emoji-controls,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .emoji-controls {background:transparent;color:var(--mc-tool)}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .emoji-controls,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .emoji-controls {border-top:1px solid var(--moon-line)}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .emoji-drag-handle > span,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .emoji-drag-handle > span {background:var(--mc-tool);opacity:.42}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .emoji-scroll h3,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .emoji-scroll h3,
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .emoji-scroll .emoji-empty,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .emoji-scroll .emoji-empty,
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .emoji-scroll .emoji-unavailable,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .emoji-scroll .emoji-unavailable,
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .emoji-scroll .sticker-heading > button,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .emoji-scroll .sticker-heading > button {color:var(--mc-tool)}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .emoji-scroll .sticker-grid > button,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .emoji-scroll .sticker-grid > button {border-radius:10px}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .emoji-scroll .add-sticker,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .emoji-scroll .add-sticker {color:var(--mc-tool);border-color:var(--moon-line)}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .emoji-search,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .emoji-search {
+  color:var(--mc-tool);background:var(--mc-active);min-height:44px;border-radius:10px;
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .emoji-search input,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .emoji-search input {color:var(--mc-tool);background:none;border:0;box-shadow:none;padding:4px 0}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .emoji-search input::placeholder,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .emoji-search input::placeholder {color:var(--mc-caption)}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .emoji-controls button,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .emoji-controls button {border-radius:10px;color:var(--mc-tool);background:none;box-shadow:none}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .emoji-controls button .icon,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .emoji-controls button .icon,
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .emoji-search .icon,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .emoji-search .icon {width:23px;height:23px;color:inherit}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .emoji-controls .emoji-toolbar button.active,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .emoji-controls .emoji-toolbar button.active,
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .emoji-grid button:active,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .emoji-grid button:active {color:var(--mc-tool);background:var(--mc-active);box-shadow:none}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .emoji-controls .emoji-floating [data-action="emoji-send"],
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .emoji-controls .emoji-floating [data-action="emoji-send"] {color:var(--moon-ink);background:var(--moon-selected)}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .emoji-controls .emoji-floating [data-action="emoji-send"]:disabled,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .emoji-controls .emoji-floating [data-action="emoji-send"]:disabled {color:#626b5c;background:transparent}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-panel,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-panel {--unopened-label:#808479}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-panel .panel-icon,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-panel .panel-icon,
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-panel button > span:last-child,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-panel button > span:last-child {color:var(--mc-tool);background:none;box-shadow:none}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-panel button,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-panel button {justify-content:center}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-panel button > .panel-icon,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-panel button > .panel-icon {height:44px}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-panel button > span:last-child,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-panel button > span:last-child {margin-top:0;font-size:13px}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-panel button:disabled .panel-icon,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-panel button:disabled .panel-icon,
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-panel button:disabled > span:last-child,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-panel button:disabled > span:last-child {color:var(--unopened-label)}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-panel button:active:not(:disabled) .panel-icon,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-panel button:active:not(:disabled) .panel-icon {background:var(--mc-active)}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-panel .compose-dictation.recording .panel-icon,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-panel .compose-dictation.recording .panel-icon {background:#f2ded6;color:var(--mc-alert)}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .panel-dots button,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .panel-dots button {width:44px;height:44px;min-height:44px;padding:0}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .panel-dots button::after,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .panel-dots button::after {background:var(--mc-tool);opacity:.42}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .panel-dots button.active::after,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .panel-dots button.active::after {background:var(--mc-tool);opacity:.92}
+@media (max-width:359px) {
+/* Give the default blessing room on compact screens without clipping custom notes. */
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .payment-redpacket .payment-main,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .payment-redpacket .payment-main {padding-inline:9px}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .payment-card.payment-redpacket .payment-main > .payment-copy,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .payment-card.payment-redpacket .payment-main > .payment-copy {margin-left:7px}
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .payment-redpacket .payment-title,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .payment-redpacket .payment-title {font-size:14px}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .emoji-scroll .emoji-grid,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .emoji-scroll .emoji-grid {grid-template-columns:repeat(6,minmax(0,1fr))}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .emoji-controls,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .emoji-controls {padding-right:6px}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .emoji-toolbar,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .emoji-toolbar {padding-left:6px}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .emoji-toolbar > :not([hidden]) ~ :not([hidden]),
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .emoji-toolbar > :not([hidden]) ~ :not([hidden]) {margin-left:3px}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .emoji-floating button,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .emoji-floating button {padding:0 7px;min-width:44px;width:46px}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-panel .panel-icon,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-panel .panel-icon {width:56px}
+}
+
+/* Match tool names, never positions. The mask works for both SVG and span icons. */
+html[data-skin="moon"] .compose-panel [data-tool-icon="toolImage"] {--mc-symbol:url("/skins/moon/tools/toolImage.svg")}
+html[data-skin="moon"] .compose-panel [data-tool-icon="toolCamera"] {--mc-symbol:url("/skins/moon/tools/toolCamera.svg")}
+html[data-skin="moon"] .compose-panel [data-tool-icon="toolVideo"] {--mc-symbol:url("/skins/moon/tools/toolVideo.svg")}
+html[data-skin="moon"] .compose-panel [data-tool-icon="toolLocation"] {--mc-symbol:url("/skins/moon/tools/toolLocation.svg")}
+html[data-skin="moon"] .compose-panel [data-tool-icon="toolRedpacket"] {--mc-symbol:url("/skins/moon/tools/toolRedpacket.svg")}
+html[data-skin="moon"] .compose-panel [data-tool-icon="mic"] {--mc-symbol:url("/skins/moon/tools/mic.svg")}
+html[data-skin="moon"] .compose-panel [data-tool-icon="toolTransfer"] {--mc-symbol:url("/skins/moon/tools/toolTransfer.svg")}
+html[data-skin="moon"] .compose-panel [data-tool-icon="toolFavorites"] {--mc-symbol:url("/skins/moon/tools/toolFavorites.svg")}
+html[data-skin="moon"] .compose-panel [data-tool-icon="toolGift"] {--mc-symbol:url("/skins/moon/tools/toolGift.svg")}
+html[data-skin="moon"] .compose-panel [data-tool-icon="toolContact"] {--mc-symbol:url("/skins/moon/tools/toolContact.svg")}
+html[data-skin="moon"] .compose-panel [data-tool-icon="toolFile"] {--mc-symbol:url("/skins/moon/tools/toolFile.svg")}
+html[data-skin="moon"] .compose-panel [data-tool-icon="toolCards"] {--mc-symbol:url("/skins/moon/tools/toolCards.svg")}
+html[data-skin="moon"] .compose-panel [data-tool-icon="toolMusic"] {--mc-symbol:url("/skins/moon/tools/toolMusic.svg")}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-panel .panel-icon[data-tool-icon] > .icon,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-panel .panel-icon[data-tool-icon] > .icon {
+  color:inherit;width:28px;height:28px;background:currentColor;
+  -webkit-mask:var(--mc-symbol) center/contain no-repeat;
+  mask:var(--mc-symbol) center/contain no-repeat;
+}
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-panel .panel-icon[data-tool-icon] > svg.icon > *,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-panel .panel-icon[data-tool-icon] > svg.icon > * {visibility:hidden}
+@media (prefers-reduced-transparency:reduce) {
+html[data-skin="moon"] #view[data-route="chat"] .chat-history-more,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-history-more,
+html[data-skin="moon"] #view[data-route="chat"] .chat-new-messages,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-new-messages,
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-speech,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .message-speech,
+html[data-skin="moon"] #view[data-route="chat"] .message-body .voice-transcript,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .message-body .voice-transcript,
+html[data-skin="moon"] #view[data-route="chat"] .message-body .expired-voice-note,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .message-body .expired-voice-note,
+html[data-skin="moon"] #view[data-route="chat"] .message-body .message-quote,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .message-body .message-quote,
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-row .message-bubble.forward-card,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .message-row .message-bubble.forward-card,
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .payment-receipt,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .payment-receipt,
+html[data-skin="moon"] #overlay .bubble-menu,
+html[data-skin="moon"] #view[data-route="chat"] > .chat-composer,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] > .chat-composer,
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .composer-extras,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .composer-extras {background:var(--mc-paper)}
+}
+
+/* Press-and-hold recording. Keep the gesture destinations at the native positions. */
+html[data-skin="moon"] .vg-surface {background:#18231755;color:var(--mc-paper)}
+html[data-skin="moon"] .vg-surface .vg-bubble {
+  background:var(--mc-soft);color:var(--moon-ink);border-radius:14px;box-shadow:none;
+}
+html[data-skin="moon"] .vg-surface .vg-bubble::after {display:none}
+html[data-skin="moon"] .vg-surface .vg-time {background:#283b2c;color:var(--mc-paper);box-shadow:none}
+html[data-skin="moon"] .vg-surface .vg-time.is-ending {color:#ffc6ac}
+html[data-skin="moon"] .vg-surface .vg-target {color:var(--mc-paper);background:rgba(47,63,49,.9);box-shadow:none}
+html[data-skin="moon"] .vg-surface .vg-target.vg-unavailable {opacity:.8}
+html[data-skin="moon"] .vg-surface .vg-wave i {border-radius:9px}
+html[data-skin="moon"] .vg-surface[data-mode="cancel"] .vg-bubble,
+html[data-skin="moon"] .vg-surface[data-mode="cancel"] .vg-target[data-mode="cancel"] {background:var(--mc-alert);color:var(--mc-paper)}
+html[data-skin="moon"] .vg-surface[data-mode="text"] .vg-bubble,
+html[data-skin="moon"] .vg-surface[data-mode="text"] .vg-target[data-mode="text"] {background:var(--mc-paper);color:var(--moon-ink)}
+html[data-skin="moon"] .vg-surface .vg-send-area {color:var(--moon-ink)}
+html[data-skin="moon"] .vg-surface .vg-send-area::before {background:var(--moon-sheet);box-shadow:none}
+html[data-skin="moon"] .vg-surface[data-mode="cancel"] .vg-send-area,
+html[data-skin="moon"] .vg-surface[data-mode="text"] .vg-send-area {color:var(--mc-paper)}
+html[data-skin="moon"] .vg-surface[data-mode="cancel"] .vg-send-area::before,
+html[data-skin="moon"] .vg-surface[data-mode="text"] .vg-send-area::before {background:rgba(47,63,49,.9)}
+html[data-skin="moon"] body #overlay > section.modal-sheet.voice-confirm-card[role="dialog"] {
+  background:var(--moon-sheet);color:var(--moon-ink);border-radius:16px;
+  box-shadow:0 8px 28px #26301d33;
+}
+html[data-skin="moon"] #overlay .voice-confirm-card .voice-confirm-heading,
+html[data-skin="moon"] #overlay .voice-confirm-card .voice-confirm-loading {color:var(--mc-caption)}
+html[data-skin="moon"] #overlay .voice-confirm-card .voice-confirm-error {background:#efd0c1;color:#742e23}
+html[data-skin="moon"] #overlay .voice-confirm-card .voice-confirm-text {
+  background:var(--moon-field);color:var(--moon-ink);border:1px solid var(--moon-line);border-radius:14px;
+}
+html[data-skin="moon"] #overlay .voice-confirm-card .voice-confirm-actions {flex-wrap:wrap}
+html[data-skin="moon"] #overlay .voice-confirm-card .voice-confirm-actions > button {
+  color:var(--moon-accent);border-radius:14px;white-space:nowrap;padding:0 10px;
+  background:none;min-height:44px;min-width:44px;
+}
+html[data-skin="moon"] #overlay .voice-confirm-card .voice-confirm-actions > [data-voice-original] {
+  background:var(--mc-soft);box-shadow:inset 0 0 0 1px var(--moon-line);
+}
+html[data-skin="moon"] #overlay .voice-confirm-card .voice-confirm-actions > [data-voice-original].is-primary,
+html[data-skin="moon"] #overlay .voice-confirm-card .voice-confirm-actions > [data-voice-confirm] {background:var(--moon-selected);color:var(--moon-ink);font-weight:600}
+html[data-skin="moon"] #overlay .voice-confirm-card .voice-confirm-actions > button:disabled {background:var(--mc-soft);color:#535d4d;opacity:1}
+@media (max-width:359px) {
+html[data-skin="moon"] body #overlay > section.modal-sheet.voice-confirm-card[role="dialog"] {left:9px;right:9px;padding:12px}
+html[data-skin="moon"] #overlay .voice-confirm-card .voice-confirm-actions > button {padding:0 6px;font-size:13px}
+html[data-skin="moon"] #overlay .voice-confirm-card .voice-confirm-actions > button + button {margin-left:4px}
+}

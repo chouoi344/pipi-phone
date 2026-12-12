@@ -1,0 +1,151 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Keep editor geometry and visibility owned by the application. Only the sheet
+   itself blurs the background, never the controls or a nested scrolling card. */
+html[data-skin="moon"] #overlay .overlay-mask, html[data-skin="moon"] body #overlay > .pipi-picker-mask, html[data-skin="moon"] .notice-shade,
+html[data-skin="moon"] dialog:not(.life-crop-dialog)::backdrop {background:rgba(30,36,24,.29)}
+html[data-skin="moon"] #overlay .modal-sheet:not(.page-editor), html[data-skin="moon"] #overlay .sheet-actions, html[data-skin="moon"] #overlay .alert-dialog,
+html[data-skin="moon"] body #overlay > .pipi-picker-sheet, html[data-skin="moon"] #overlay .top-menu, html[data-skin="moon"] .top-menu,
+html[data-skin="moon"] .first-notice, html[data-skin="moon"] .modal-parent-underlay .sheet-actions {
+  background:var(--moon-sheet);color:var(--moon-ink);border-color:var(--moon-line);
+  box-shadow:var(--shadow-float);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)
+}
+html[data-skin="moon"] #overlay .sheet-actions, html[data-skin="moon"] #overlay .modal-sheet:not(.page-editor), html[data-skin="moon"] #overlay .pipi-picker-sheet {
+  border-radius:var(--radius-sheet);box-shadow:var(--shadow-sheet);scrollbar-width:none
+}
+html[data-skin="moon"] #overlay .sheet-actions::-webkit-scrollbar, html[data-skin="moon"] #overlay .modal-body::-webkit-scrollbar, html[data-skin="moon"] #overlay .pipi-picker-sheet::-webkit-scrollbar {display:none}
+html[data-skin="moon"] #overlay .alert-dialog {border-radius:var(--radius-dialog)}
+html[data-skin="moon"] #overlay .alert-dialog h3, html[data-skin="moon"] #overlay .modal-header h3, html[data-skin="moon"] #notice-title, html[data-skin="moon"] .auth-content h1 {font-family:var(--moon-serif);font-weight:550;color:var(--moon-ink)}
+html[data-skin="moon"] #overlay .alert-dialog p, html[data-skin="moon"] #overlay .sheet-caption, html[data-skin="moon"] #overlay .pipi-picker-title {color:var(--moon-muted)}
+html[data-skin="moon"] #overlay .sheet-caption, html[data-skin="moon"] #overlay .sheet-actions .sheet-action,
+html[data-skin="moon"] #overlay .alert-dialog .alert-actions, html[data-skin="moon"] #overlay .alert-actions button, html[data-skin="moon"] .top-menu button {
+  background:transparent;box-shadow:none;color:var(--moon-ink);border-color:var(--moon-line)
+}
+html[data-skin="moon"] .top-menu {border-radius:var(--moon-radius)}
+html[data-skin="moon"] .top-menu::before, html[data-skin="moon"] .top-menu::after {display:none}
+html[data-skin="moon"] .top-menu button {min-height:44px}
+html[data-skin="moon"] .top-menu .icon {color:var(--moon-accent)}
+html[data-skin="moon"] #overlay .sheet-actions .sheet-action:last-child {background:var(--moon-field);font-weight:550}
+html[data-skin="moon"] #overlay .alert-dialog #alert-confirm, html[data-skin="moon"] #overlay .sheet-action:active,
+html[data-skin="moon"] #overlay .pipi-picker-option[aria-selected=true], html[data-skin="moon"] #overlay .pipi-picker-confirm, html[data-skin="moon"] #overlay .choice-row.is-selected {
+  background:var(--moon-selected);color:var(--moon-ink);box-shadow:none;border-color:var(--moon-line)
+}
+html[data-skin="moon"] #overlay .alert-dialog #alert-confirm.danger, html[data-skin="moon"] #overlay .sheet-actions .sheet-action.danger, html[data-skin="moon"] .modal-error,
+html[data-skin="moon"] .auth-error, html[data-skin="moon"] #view .centered-cell.danger, html[data-skin="moon"] #overlay .field-error {color:var(--moon-danger)}
+html[data-skin="moon"] #overlay .modal-header, html[data-skin="moon"] #overlay .page-editor .modal-header,
+html[data-skin="moon"] #overlay .page-editor .modal-body, html[data-skin="moon"] #overlay .page-editor .modal-form,
+html[data-skin="moon"] #overlay .page-editor .form-field, html[data-skin="moon"] #overlay .modal-body, html[data-skin="moon"] #overlay .modal-footer {
+  background:transparent;color:var(--moon-ink);border-color:var(--moon-line);box-shadow:none
+}
+html[data-skin="moon"] #overlay .page-editor .modal-header {min-height:54px;padding-left:12px;padding-right:12px}
+html[data-skin="moon"] #overlay .modal-header .modal-close, html[data-skin="moon"] #overlay .modal-header .modal-cancel {
+  min-height:44px;min-width:44px;color:var(--moon-ink);background:transparent
+}
+html[data-skin="moon"] .modal-handle, html[data-skin="moon"] .pipi-picker-handle {background:#919882}
+html[data-skin="moon"] #overlay .modal-submit, html[data-skin="moon"] #overlay .modal-header .modal-submit, html[data-skin="moon"] #overlay .page-editor .modal-header .modal-submit,
+html[data-skin="moon"] #view .primary-btn, html[data-skin="moon"] #view .topbar .header-primary, html[data-skin="moon"] #view .topbar .nav-primary,
+html[data-skin="moon"] #overlay .primary-btn, html[data-skin="moon"] #auth-form .primary-btn, html[data-skin="moon"] .notice-actions button {
+  background:var(--moon-selected);border-radius:var(--radius-control);color:var(--moon-ink);
+  min-height:44px;min-width:44px;box-shadow:inset 0 0 0 1px var(--moon-line);font-weight:550
+}
+html[data-skin="moon"] #overlay .alert-dialog #alert-confirm {border-radius:0}
+html[data-skin="moon"] #overlay .modal-submit:disabled, html[data-skin="moon"] #overlay .modal-header .modal-submit:disabled, html[data-skin="moon"] #view .primary-btn:disabled,
+html[data-skin="moon"] #view .topbar .header-primary:disabled, html[data-skin="moon"] #auth-form .primary-btn:disabled {
+  color:var(--primary-disabled-ink);background:var(--primary-disabled-bg);box-shadow:none;opacity:.68
+}
+html[data-skin="moon"] .phone-shell button:focus-visible, html[data-skin="moon"] .phone-shell summary:focus-visible {outline:2px solid var(--moon-accent);outline-offset:-2px}
+html[data-skin="moon"] .phone-shell .form-field, html[data-skin="moon"] .form-field .field-label, html[data-skin="moon"] #overlay .form-field .field-label,
+html[data-skin="moon"] #auth-form .form-field .field-label, html[data-skin="moon"] details summary {color:var(--moon-ink);border-color:var(--moon-line)}
+html[data-skin="moon"] .phone-shell .field-help, html[data-skin="moon"] #overlay .form-field .field-help, html[data-skin="moon"] .phone-shell .form-help,
+html[data-skin="moon"] .notice-letter p, html[data-skin="moon"] .notice-intro, html[data-skin="moon"] #view .auth-subtitle, html[data-skin="moon"] #view .auth-bottom {color:var(--moon-muted)}
+html[data-skin="moon"] #view .auth-content {background:transparent}
+html[data-skin="moon"] #auth-form .form-field {background:transparent;border-color:var(--moon-line)}
+html[data-skin="moon"] #view input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),
+html[data-skin="moon"] #view textarea, html[data-skin="moon"] #overlay .form-field input:not([type=checkbox]):not([type=radio]):not([type=file]),
+html[data-skin="moon"] #overlay textarea, html[data-skin="moon"] #overlay select, html[data-skin="moon"] .pipi-picker-trigger {color:var(--moon-ink);caret-color:var(--moon-accent)}
+html[data-skin="moon"] #view .form-field input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),
+html[data-skin="moon"] #view .form-field textarea, html[data-skin="moon"] #overlay .form-field input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),
+html[data-skin="moon"] #overlay .form-field textarea, html[data-skin="moon"] .phone-shell .form-field select, html[data-skin="moon"] .phone-shell .pipi-picker-plain .pipi-picker-trigger,
+html[data-skin="moon"] .phone-shell .pipi-picker-filter .pipi-picker-trigger {
+  min-height:44px;min-width:0;border-radius:var(--radius-control);background:var(--moon-field);
+  border:1px solid rgba(67,76,53,.26);padding:10px 12px;box-shadow:none;max-width:100%
+}
+html[data-skin="moon"] #view #auth-form .form-field input {background:none;border:0;padding:8px 2px}
+html[data-skin="moon"] #view .form-field input:focus, html[data-skin="moon"] #overlay .form-field input:focus, html[data-skin="moon"] #overlay .form-field textarea:focus {
+  outline:2px solid var(--moon-accent);outline-offset:-2px
+}
+html[data-skin="moon"] #view input::placeholder, html[data-skin="moon"] #view textarea::placeholder, html[data-skin="moon"] #overlay input::placeholder,
+html[data-skin="moon"] #overlay textarea::placeholder, html[data-skin="moon"] .phone-shell .pipi-picker-placeholder, html[data-skin="moon"] #view .cell-value.classic-empty-value {
+  color:#5c6455;opacity:1
+}
+html[data-skin="moon"] #overlay .pipi-picker-time-column button {min-height:44px}
+html[data-skin="moon"] .phone-shell input[type=checkbox], html[data-skin="moon"] .phone-shell input[type=radio], html[data-skin="moon"] .phone-shell input[type=range] {accent-color:var(--moon-accent)}
+html[data-skin="moon"] .phone-shell input[type=checkbox][role=switch], html[data-skin="moon"] .phone-shell input[type=checkbox].switch,
+html[data-skin="moon"] #overlay input[type=checkbox][role=switch], html[data-skin="moon"] .switch-row input[type=checkbox], html[data-skin="moon"] #view .native-switch {
+  background:#828878;box-shadow:none;border-color:transparent
+}
+html[data-skin="moon"] .phone-shell input[type=checkbox][role=switch]:checked, html[data-skin="moon"] .phone-shell input[type=checkbox].switch:checked,
+html[data-skin="moon"] #overlay input[type=checkbox][role=switch]:checked, html[data-skin="moon"] .switch-row input[type=checkbox]:checked, html[data-skin="moon"] #view .native-switch.on {
+  background:var(--moon-accent)
+}
+html[data-skin="moon"] .phone-shell .switch::after, html[data-skin="moon"] .phone-shell input[type=checkbox][role=switch]::after,
+html[data-skin="moon"] .switch-row input[type=checkbox]::after, html[data-skin="moon"] #view .native-switch::after {background:#fffef7;box-shadow:0 1px 3px rgba(33,44,27,.14)}
+html[data-skin="moon"] .phone-shell .switch:disabled {opacity:.48}
+html[data-skin="moon"] #toast, html[data-skin="moon"] #toast.toast-success, html[data-skin="moon"] .offline-banner {
+  background:rgba(44,58,39,.96);color:#fffef7;box-shadow:var(--shadow-float);overflow-wrap:anywhere
+}
+html[data-skin="moon"] #toast {border-radius:var(--moon-radius)}
+html[data-skin="moon"] #toast a, html[data-skin="moon"] .offline-banner a {color:#fffef7;text-decoration:underline}
+html[data-skin="moon"] .offline-banner button {background:#f6f5ec;color:var(--moon-ink);border:1px solid var(--moon-line);border-radius:var(--radius-control)}
+html[data-skin="moon"] .offline-banner button:active {background:#ced8c1}
+html[data-skin="moon"] #toast.toast-error {background:#743c32;color:#fffef7}
+html[data-skin="moon"] .pipi-skeleton {background:rgba(247,247,236,.54)}
+html[data-skin="moon"] .phone-shell .ui-empty::before {color:var(--moon-muted);opacity:.8}
+@media (prefers-reduced-transparency:reduce) {
+  html[data-skin="moon"] #overlay .modal-sheet:not(.page-editor), html[data-skin="moon"] #overlay .sheet-actions, html[data-skin="moon"] #overlay .alert-dialog,
+  html[data-skin="moon"] body #overlay > .pipi-picker-sheet, html[data-skin="moon"] .top-menu, html[data-skin="moon"] .first-notice {
+    -webkit-backdrop-filter:none;backdrop-filter:none;background:#f5f4ea
+  }
+}
+html[data-skin="moon"] #view .status-history-entry {min-height:44px}
+html[data-skin="moon"] #view .topbar .nav-text, html[data-skin="moon"] #view .search-bar .nav-text, html[data-skin="moon"] #view .link-action {color:var(--moon-accent)}
+html[data-skin="moon"] #view[data-route=global-search] .empty {color:var(--moon-muted)}
+html[data-skin="moon"] #view .search-input-wrap input[type=search], html[data-skin="moon"] #view .favorites-search input,
+html[data-skin="moon"] #view .wb-search input, html[data-skin="moon"] #view input[type=number] {min-height:44px}
+html[data-skin="moon"] #view > .search-bar .search-input-wrap input[type=search] {min-height:44px;flex:1 1 auto;width:100%;min-width:44px}
+html[data-skin="moon"] #view > .search-bar label.search-input-wrap {padding-top:0;padding-bottom:0}
+html[data-skin="moon"] #view .skin-dock .skin-swatch {background:var(--moon-field)}
+html[data-skin="moon"] #view .skin-dock .skin-swatch.is-previewing {background:var(--moon-selected)}
+html[data-skin="moon"] .life-crop-dialog, html[data-skin="moon"] .life-crop-shell, html[data-skin="moon"] .life-crop-header, html[data-skin="moon"] .life-crop-footer {background:#2c372b;color:#fffdf5}
+html[data-skin="moon"] .life-crop-header h3 {font-family:var(--moon-serif)}
+html[data-skin="moon"] .life-crop-dialog .life-crop-btn {min-height:44px}
+html[data-skin="moon"] .life-crop-dialog .life-crop-confirm {background:#d6dfc8;color:var(--moon-ink);border-radius:12px}
+html[data-skin="moon"] .life-crop-dialog .life-crop-zoom input {min-height:44px;accent-color:#dae0ce}
+html[data-skin="moon"] #view .pipi-skeleton, html[data-skin="moon"] .boot-screen {background-color:rgba(240,239,229,.58)}
+html[data-skin="moon"][data-pipi-desktop="true"] body {background:radial-gradient(ellipse at 52% 35%,#ecebe1,#d6d8cb 72%,#c6c9b9)}
+html[data-skin="moon"][data-pipi-desktop="true"] .phone-shell.phone-desktop-preview {border-color:#2c3028;box-shadow:0 0 0 1px #676959,0 0 0 3px #8f9485,0 12px 50px rgba(38,48,32,.19)}
+
+/* Validation belongs to the active sheet, including nested and payment forms. */
+html[data-skin="moon"] body #overlay .page-editor .modal-error:not(:empty) {
+  background:var(--moon-sheet);color:var(--moon-danger);
+  padding:10px 20px 12px;line-height:1.55;
+}
+
+html[data-skin="moon"] body #overlay .page-editor .forward-mode,
+html[data-skin="moon"] body #overlay .page-editor .forward-recipients {
+  background:var(--moon-card);color:var(--moon-ink);
+  border-radius:var(--moon-radius);overflow:hidden;
+}
+html[data-skin="moon"] body #overlay .forward-mode .cell,
+html[data-skin="moon"] body #overlay .forward-recipients .cell {
+  color:var(--moon-ink);background:transparent;border-color:var(--moon-line);
+}
+html[data-skin="moon"] body #overlay .forward-mode .cell:active,
+html[data-skin="moon"] body #overlay .forward-recipients .cell:active {background:var(--moon-selected)}
+html[data-skin="moon"] body #overlay .pt-settings-sheet .sticker-semantic-fields input:not([type=checkbox]):not([type=radio]):not([type=file]),
+html[data-skin="moon"] body #overlay .pt-settings-sheet .sticker-semantic-fields textarea {
+  background:var(--moon-field);border-color:var(--moon-line);color:var(--moon-ink);box-shadow:none;
+}
+html[data-skin="moon"] body #overlay .pt-settings-sheet .sticker-semantic-fields input:not([type=checkbox]):not([type=radio]):not([type=file]):focus,
+html[data-skin="moon"] body #overlay .pt-settings-sheet .sticker-semantic-fields textarea:focus {
+  background:var(--moon-sheet);border-color:var(--moon-accent);box-shadow:0 0 0 2px var(--moon-line);
+}

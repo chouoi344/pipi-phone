@@ -10,16 +10,18 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="屁屁机">
   <script data-pipi-skin>
-    try { document.documentElement.dataset.skin = localStorage.getItem('pipi.appearance.skin') === 'waterdrop' ? 'waterdrop' : 'classic'; }
+    try {
+      const saved = localStorage.getItem('pipi.appearance.skin');
+      document.documentElement.dataset.skin = ['waterdrop', 'moon'].includes(saved) ? saved : 'classic';
+    }
     catch (error) { if (error.name !== 'SecurityError') throw error; }
-    document.documentElement.style.backgroundColor = document.documentElement.dataset.skin === 'waterdrop' ? '#eef0f6' : '#ededed';
-    document.querySelector('meta[name="theme-color"]').content = document.documentElement.dataset.skin === 'waterdrop' ? '#e1e6f4' : '#ededed';
+    const initialSkin = document.documentElement.dataset.skin;
+    document.documentElement.style.backgroundColor = initialSkin === 'moon' ? '#cbcbbf' : initialSkin === 'waterdrop' ? '#eef0f6' : '#ededed';
+    document.querySelector('meta[name="theme-color"]').content = initialSkin === 'moon' ? '#cbcbbf' : initialSkin === 'waterdrop' ? '#e1e6f4' : '#ededed';
   </script>
   <script src="/local-cache.js?v=1"></script>
   <title>屁屁机</title>
-  <link rel="prefetch" href="/vendor/fake-world/masks/address-book-filled.svg?v=0.13.13" as="image" type="image/svg+xml" crossorigin>
-  <link rel="prefetch" href="/vendor/fake-world/masks/discover-filled.svg?v=0.13.13" as="image" type="image/svg+xml" crossorigin>
-  <link rel="preload" href="/vendor/fake-world/masks/people-filled.svg?v=0.13.13" as="image" type="image/svg+xml" crossorigin>
+  <link rel="prefetch" href="/icons/ui/people-filled.svg?v=0.16.0" as="image" type="image/svg+xml" crossorigin>
   <link rel="icon" href="/icons/pipi.svg" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" sizes="180x180">
@@ -38,6 +40,7 @@
   <link rel="stylesheet" href="/redpacket.css?v=0.13.2">
   <link rel="stylesheet" href="/contact-icons.css?v=0.12.0">
   <link rel="stylesheet" href="/personas.css?v=0.12.0-persona-bind-card">
+  <link rel="stylesheet" href="/worldbooks.css?v=1">
   <link rel="stylesheet" href="/model-settings.css?v=0.12.0-caption-compact">
   <link rel="stylesheet" href="/stickers.css?v=0.12.0-semantic">
   <link rel="stylesheet" href="/schedule-ui.css?v=0.12.0-schedule-panel">
@@ -66,11 +69,17 @@
   <link rel="stylesheet" href="/picker-sheet.css?v=1">
   <link rel="stylesheet" href="/chat-details.css?v=1">
   <link rel="stylesheet" href="/global-ui.css">
+  <link rel="stylesheet" href="/moon.css">
+  <link rel="stylesheet" href="/moon-controls.css">
+  <link rel="stylesheet" href="/moon-shell.css">
+  <link rel="stylesheet" href="/moon-chat.css">
+  <link rel="stylesheet" href="/moon-settings.css">
+  <link rel="stylesheet" href="/moon-features.css">
   <script src="/browser-compat.js?v=webview83-1"></script>
   <script src="/skins.js?v=glass-1"></script>
 </head>
 <body>
-  <main class="phone-shell" aria-label="私人小手机">
+  <main class="phone-shell" aria-label="屁屁机">
     <div id="view" class="view" aria-live="polite">
       <div class="boot-screen" role="status" aria-label="正在载入">
         <div class="pipi-skeleton pipi-skeleton-conversation" aria-hidden="true"></div>
@@ -83,6 +92,13 @@
     <div id="overlay" class="overlay-root"></div>
     <div id="toast" class="toast" role="status"></div>
   </main>
+  <dialog id="portrait-notice" aria-labelledby="portrait-title" aria-describedby="portrait-help">
+    <svg viewBox="0 0 56 56" width="56" height="56" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="22" y="5" width="26" height="46" rx="6"/><path d="M32 45h6M7 34V25a12 12 0 0 1 10-12M10 8l7 5-5 7"/>
+    </svg>
+    <h2 id="portrait-title">请竖屏使用</h2>
+    <p id="portrait-help">把手机竖过来，就能继续了</p>
+  </dialog>
   <script defer src="/emoji.js?v=0.12.0"></script>
   <script defer src="/moment-visibility.js?v=0.13.0"></script>
   <script defer src="/features.js?v=moment-comment-draft-1"></script>
@@ -94,6 +110,8 @@
   <script defer src="/direct-relay.js?v=1"></script>
   <script defer src="/engine-ui.js?v=mobile-media-1"></script>
   <script defer src="/personas.js?v=0.12.0-persona-bind-sync"></script>
+  <script defer src="/worldbook-patterns.js"></script>
+  <script defer src="/worldbooks.js?v=1"></script>
   <script defer src="/stickers.js?v=mobile-media-1"></script>
   <script defer src="/audio-input.js?v=mobile-voice-1"></script>
   <script defer src="/voice-hold.js?v=mobile-voice-1"></script>

@@ -26,7 +26,7 @@ function fixture(){
     let modalSaveInProgress=false;function closeModal(){}let composerPanelFrom=null,slowReplyRole="",chatProgressSequence=0,contactsReturn=null,chatsReturn=0,composeStickerId="";const newChatMessageIds=new Set();function stopSpeech(){}function syncChatProgress(){}function startPageTransition(){}function resetComposerPointerState(){}function activateChatPages(){}function syncVisibleChatRead(){}
     let reuseViewLayer=false;const viewStack={activate:()=>({element:view,reused:false,play(){}})};
     async function refreshOutbox(){}function refresh(){if(route.name==='settings')settingsContent.scrollTop=route.scrollTop||0;}
-    ${productFunction('persistChatDrafts')}${productFunction('showView')}${productFunction('goBack')}${overlayDeclaration}${popLine}
+    ${productFunction('persistChatDrafts')}${productFunction('hasPageDraft')}${productFunction('confirmPageLeave')}${productFunction('showView')}${productFunction('goBack')}${overlayDeclaration}${popLine}
     globalThis.ui={showView,goBack,route:()=>route};`,scope);
   return {ui:scope.ui,history,settingsContent,flush(){let count=0;while(jobs.length){assert.ok(++count<20,'history settles');jobs.shift()();}}};
 }

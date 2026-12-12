@@ -69,13 +69,16 @@ test('TXT replacement waiting and cancellation expose settled status and keep th
 test('root with categorized personas describes its unfiled count and directory empty state',()=>{
   const f=fixture();f.state.rolePersonas[0].folderId='f1';
   const html=f.ui.render('role-personas');
-  assert.match(html,/未分类人设 <span>0 份/);
-  assert.match(html,/当前目录没有人设/);
+  assert.match(html,/设定仓库/);
+  assert.match(html,/我的设定/);
+  assert.match(html,/设定市场/);
+  assert.match(html,/未分类设定 <span>0 份/);
+  assert.match(html,/当前目录没有设定/);
   assert.match(html,/故事<\/span><small>1<\/small>/);
   assert.match(html,/data-rp-action="create"/);
-  assert.doesNotMatch(html,/全部人设|还没有人设/);
+  assert.doesNotMatch(html,/全部设定|还没有设定/);
   assert.match(f.ui.render('role-personas','f1'),/rp-card-open/);
   f.state.rolePersonas=[];f.state.personaFolders=[];
   const initial=f.ui.render('role-personas');
-  assert.match(initial,/全部人设 <span>0 份/);assert.match(initial,/还没有人设/);
+  assert.match(initial,/全部设定 <span>0 份/);assert.match(initial,/还没有设定/);
 });

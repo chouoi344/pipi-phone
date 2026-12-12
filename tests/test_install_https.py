@@ -23,6 +23,25 @@ class InstallHttpsTests(unittest.TestCase):
         self.enterContext(patch.object(install, "ROOT", Path.cwd()))
         self.enterContext(patch.dict(os.environ, {}, clear=True))
 
+    def test_fcm_is_optional_and_only_the_real_read_only_path_is_retained(self):
+        self.assertEqual(install.fcm_settings(None), {})
+        target = "/run/secrets/pipi_fcm_service_account"
+        key = "PIPI_FCM_SERVICE_ACCOUNT_FILE"
+        source = Path.cwd() / "test key.json"
+        source.write_text('{"test":"no-credentials-in-env"}')
+        (Path.cwd() / "compose.fcm.yaml").touch()
+        mount = {"Type": "bind", "Source": str(source), "Destination": target, "RW": False}
+        data = {"Config": {"Env": [key + "=" + target]}, "Mounts": [mount]}
+        self.assertEqual(install.fcm_settings(data), {key: str(source.resolve())})
+        self.assertNotIn('no-credentials-in-env', install.worker_env(install.fcm_settings(data)))
+        mount["RW"] = True
+        with self.assertRaises(SystemExit):
+            install.fcm_settings(data)
+        mount["RW"] = False
+        source.unlink()
+        with self.assertRaises(SystemExit):
+            install.fcm_settings(data)
+
     def test_bridge_stages_a_consistent_version_separately_and_can_be_retried(self):
         source = Path.cwd() / "tag"
         names = ("package.json", "lib/updates.cjs", "scripts/compose-updater.cjs")

@@ -210,11 +210,7 @@ test('all 18 independent public tools expose valid schemas and localMode cleanly
   ]);
 
   const localTools=R.tools(state,role,null,{localMode:true});
-  assert.deepEqual(localTools.map(t=>t.function.name),[
-    'forget_memory','handle_payment','memorize_memory','pat_user','query_life_schedule',
-    'recall_memory','recall_message','reply_quote','select_message_targets','send_photo',
-    'send_redpacket','send_transfer','send_voice','update_own_profile'
-  ]);
+  assert.deepEqual(localTools.map(t=>t.function.name),serverTools.map(t=>t.function.name));
 });
 
 test('frontend engine-ui watchPending keeps polling during media phase and syncs on media completion',()=>{

@@ -4,21 +4,31 @@
 (() => {
   const isNativeAndroid=/\bPipiPhoneAndroid\/1(?:\.|\b)/.test(navigator.userAgent);
   const preferenceKey='pipi.web-notify.v1',lastNotificationKey='pipi.web-notify.last';
-  const webPushKey='pipi.web-push.v1',deviceIdKey='pipi.device-id.v1';
+  const webPushKey='pipi.web-push.v1',deviceIdKey='pipi.device-id.v1',iosInstallDismissedKey='pipi.ios-a2hs-dismissed.v1';
   let adapter, notification, noticeTimer, latestAt = 0, seeded = false;
-  let webGeneration=0,lastSyncedWebPushKey='';
+  let webGeneration=0,lastSyncedWebPushKey='',persistGranted=false,persistInFlight=false,iosInstallDismissedMem=false,iosInstallGuideHandler=null;
+  let tabId='';
+  let sessionGen=0,pushEpoch=0,pushChain=Promise.resolve();
+  let policyKey='';
+  let checkedEndpoint='',checkedAt=0,visibilityTimer;
   const seen = new Set(),backgroundCurrentMessages=new Map();
-  const backgrounded=()=>Boolean(document.hidden||(typeof document.hasFocus==='function'&&!document.hasFocus()));
-  const isIosStandalone=()=>!isNativeAndroid&&(navigator.standalone===true||(typeof window.matchMedia==='function'&&window.matchMedia('(display-mode: standalone)').matches&&/iPhone|iPad|iPod/i.test(navigator.userAgent)));
+  const portraitBlocked=()=>document.documentElement?.dataset?.pipiPortraitRequired==='true';
+  const backgrounded=()=>Boolean(document.hidden||portraitBlocked()||(typeof document.hasFocus==='function'&&!document.hasFocus()));
+  const isIosDevice=()=>!isNativeAndroid&&(/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&Number(navigator.maxTouchPoints)>1));
+  const isIosStandalone=()=>!isNativeAndroid&&(navigator.standalone===true||(typeof window.matchMedia==='function'&&window.matchMedia('(display-mode: standalone)').matches&&isIosDevice()));
+  const isIosSafari=()=>isIosDevice()&&!isIosStandalone();
+  function randomId(prefix,size){
+    const bytes=new Uint8Array(size);
+    if(window.crypto?.getRandomValues)window.crypto.getRandomValues(bytes);
+    else for(let i=0;i<bytes.length;i++)bytes[i]=Math.floor(Math.random()*256);
+    return prefix+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+  }
   function ensureDeviceId(){
     try{
       const saved=localStorage.getItem(deviceIdKey);
       if(saved&&/^[-_A-Za-z0-9]{4,100}$/.test(saved))return saved;
     }catch{}
-    const bytes=new Uint8Array(16);
-    if(window.crypto?.getRandomValues)window.crypto.getRandomValues(bytes);
-    else for(let i=0;i<bytes.length;i++)bytes[i]=Math.floor(Math.random()*256);
-    const id='dev_'+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+    const id=randomId('dev_',16);
     try{localStorage.setItem(deviceIdKey,id);}catch{}
     return id;
   }
@@ -34,11 +44,41 @@
     catch{return null;}
   }
   function saveWebPush(value){
-    try{localStorage.setItem(webPushKey,JSON.stringify(value));}catch{}
+    localStorage.setItem(webPushKey,JSON.stringify(value));
+  }
+  function pushTimeout(task){
+    if(typeof setTimeout!=='function')return task;
+    let timer;
+    return Promise.race([task,new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(Error('浏览器没有响应，请重新打开页面后再试')),8000);
+    })]).finally(()=>clearTimeout(timer));
+  }
+  function privacyKey(prefs){
+    return [adapter?.sessionScope?.()||'',prefs.preview,prefs.showName].join('|');
+  }
+  // Reduce locally before the network round trip. Expand only after the
+  // server confirms both flags. A delayed response cannot re-enable details.
+  async function sendPrivacy(prefs,current){
+    const worker=navigator.serviceWorker;
+    if(!worker||!current())return;
+    const scope=adapter?.sessionScope?.()||'',key=privacyKey(prefs);
+    if(policyKey===key)return;
+    const active=worker.controller||((await pushTimeout(worker.ready))?.active);
+    if(!current()||!active?.postMessage)return;
+    const message={type:'pipi-notification-privacy',preview:prefs.preview,showName:prefs.showName,scope};
+    if(typeof MessageChannel==='undefined'){active.postMessage(message);return;}
+    const channel=new MessageChannel();
+    try{
+      const acknowledged=new Promise(resolve=>{channel.port1.onmessage=event=>resolve(event.data===true);});
+      active.postMessage(message,[channel.port2]);
+      if(!await pushTimeout(acknowledged))throw Error('本机未能保存通知设置');
+      if(current())policyKey=key;
+    }finally{channel.port1.close();}
   }
   function webPushPreferences(){
-    if(isNativeAndroid)return {enabled:false,supported:false,secure:false,permission:'unavailable',iosStandalone:false,showSection:false};
+    if(isNativeAndroid)return {enabled:false,supported:false,secure:false,https:false,permission:'unavailable',iosStandalone:false,iosSafari:false,iosOtherBrowser:false,showSection:false};
     const iosStandalone=isIosStandalone();
+    const iosSafari=isIosSafari();
     const secure=window.isSecureContext===true;
     const supported=Boolean(secure&&typeof window.Notification==='function'&&'serviceWorker' in navigator&&'PushManager' in window);
     const permission=typeof window.Notification==='function'?window.Notification.permission:'unavailable';
@@ -46,19 +86,31 @@
     return {
       enabled:saved?.enabled===true&&permission==='granted',
       wanted:saved?.enabled===true,
+      privacyPending:saved?.privacyPending===true,
+      stopPending:saved?.stopPending===true,
       supported,
       secure,
+      https:window.location?.protocol==='https:',
       permission,
       iosStandalone,
-      showSection:iosStandalone||supported,
+      iosSafari,
+      iosOtherBrowser:iosSafari&&/CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/i.test(navigator.userAgent),
+      showSection:iosStandalone||iosSafari||supported,
     };
   }
   function sessionReadyForPush(){
     return Boolean(!adapter?.isLocalMode?.()&&(adapter?.isSessionWritable?adapter.isSessionWritable():adapter?.isSessionConfirmed?.()));
   }
-  function reportVisibility(hidden){
+  function reportVisibility(hidden,{closed=false}={}){
+    hidden=hidden||portraitBlocked();
+    if(visibilityTimer){clearTimeout(visibilityTimer);visibilityTimer=null;}
     if(isNativeAndroid||!sessionReadyForPush())return;
-    const payload=JSON.stringify({deviceId:ensureDeviceId(),hidden:Boolean(hidden)});
+    if(!tabId)tabId=randomId('tab_',12);
+    if(!hidden&&!closed&&typeof window.setTimeout==='function'){
+      visibilityTimer=window.setTimeout(()=>reportVisibility(backgrounded()),30000);
+    }
+    const focusOnly=hidden&&!closed&&!document.hidden;
+    const payload=JSON.stringify({deviceId:ensureDeviceId(),tabId,hidden:Boolean(hidden),closed:Boolean(closed),...(focusOnly?{focusOnly:true}:{})});
     try{
       if(hidden&&typeof navigator.sendBeacon==='function'){
         if(navigator.sendBeacon('/api/direct/visibility',new Blob([payload],{type:'text/plain;charset=UTF-8'})))return;
@@ -66,81 +118,249 @@
       fetch('/api/direct/visibility',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:payload}).catch(()=>{});
     }catch{}
   }
-  async function subscribeWebPushServer(subscription,preview){
+  async function subscribeWebPushServer(subscription,{preview,showName}){
     if(!adapter?.api)throw new Error('当前无法连接服务器');
     const json=subscription.toJSON?subscription.toJSON():subscription;
     if(!json?.endpoint||!json?.keys?.p256dh||!json?.keys?.auth)throw new Error('浏览器未返回完整推送订阅信息');
-    await adapter.api('/api/push/subscribe',{
+    const response=await adapter.api('/api/push/subscribe',{
       deviceId:ensureDeviceId(),
-      preview:Boolean(preview),
+      preview,showName,
       subscription:{endpoint:json.endpoint,keys:{p256dh:json.keys.p256dh,auth:json.keys.auth}},
     });
+    if(response?.subscribed!==true||response.preview!==preview||response.showName!==showName)
+      throw Error('服务器未确认通知内容设置，请稍后重试');
     return json.endpoint;
   }
-  async function ensureBrowserPushSubscription(){
-    const vapid=await adapter.api('/api/push/vapid');
+  function enqueuePushOp(fn){
+    const next=pushChain.then(fn,fn);
+    pushChain=next.catch(()=>{});
+    return next;
+  }
+  async function ensureBrowserPushSubscription(current,verify=false){
+    const reg=await pushTimeout(navigator.serviceWorker.ready);
+    if(!current())return null;
+    const sub=await pushTimeout(reg.pushManager.getSubscription());
+    if(!current())return null;
+    // Validate an existing browser registration at most once per minute while
+    // active. A reinstalled server or an expired endpoint needs a new binding.
+    if(sub&&!verify&&sub.endpoint===checkedEndpoint&&Date.now()-checkedAt<60000)return sub;
+    const saved=readSavedWebPush();
+    const device=ensureDeviceId();
+    const vapid=await pushTimeout(adapter.api('/api/push/vapid?deviceId='+encodeURIComponent(device)));
+    if(!current())return null;
     if(!vapid?.publicKey)throw new Error('服务器未返回推送公钥');
-    const reg=await navigator.serviceWorker.ready;
-    let sub=await reg.pushManager.getSubscription();
-    if(!sub){
-      sub=await reg.pushManager.subscribe({
-        userVisibleOnly:true,
-        applicationServerKey:base64UrlToUint8Array(vapid.publicKey),
-      });
+    const applicationServerKey=base64UrlToUint8Array(vapid.publicKey);
+    if(sub){
+      const key=sub.options?.applicationServerKey;
+      const bytes=key&&new Uint8Array(key);
+      const changed=bytes&&(bytes.length!==applicationServerKey.length||bytes.some((b,i)=>b!==applicationServerKey[i]));
+      const expired=sub.expirationTime!=null&&sub.expirationTime<=Date.now();
+      const missing=vapid.subscribed===false&&saved?.enabled&&saved.endpoint===sub.endpoint;
+      if(!changed&&!expired&&!missing){
+        checkedEndpoint=sub.endpoint;checkedAt=Date.now();
+        return sub;
+      }
+      if(!await pushTimeout(sub.unsubscribe()))throw Error('旧推送订阅未能更换，请关闭后重新开启');
+      if(!current())return null;
+      lastSyncedWebPushKey='';checkedEndpoint='';
     }
-    return sub;
+    const fresh=await pushTimeout(reg.pushManager.subscribe({
+      userVisibleOnly:true,
+      applicationServerKey,
+    }));
+    if(current()){checkedEndpoint=fresh.endpoint;checkedAt=Date.now();}
+    return fresh;
   }
   async function setWebPushEnabled(enabled){
     if(isNativeAndroid)return webPushPreferences();
-    const current=webPushPreferences();
+    const preferences=webPushPreferences();
     if(!enabled){
-      saveWebPush({enabled:false});
-      try{
-        if('serviceWorker' in navigator){
-          const reg=await navigator.serviceWorker.ready;
-          const sub=await reg.pushManager?.getSubscription?.();
-          if(sub)await sub.unsubscribe().catch(()=>{});
+      const gen=sessionGen;
+      const epoch=++pushEpoch;
+      const current=()=>gen===sessionGen&&epoch===pushEpoch;
+      policyKey='';
+      const hidden=sendPrivacy({preview:false,showName:false},current).catch(()=>{});
+      saveWebPush({enabled:false,stopPending:true});
+      lastSyncedWebPushKey='';checkedEndpoint='';
+      return enqueuePushOp(async()=>{
+        if(!current())return webPushPreferences();
+        let localOff=false,serverOff=false;
+        try{
+          const worker=navigator.serviceWorker;
+          const reg=await pushTimeout(typeof worker?.getRegistration==='function'?worker.getRegistration():worker?.ready);
+          if(current()){
+            const sub=await pushTimeout(reg?.pushManager?.getSubscription?.());
+            if(current())localOff=!sub||await pushTimeout(sub.unsubscribe())===true;
+          }
+        }catch(error){console.warn('浏览器推送订阅未能关闭',error);}
+        try{
+          if(current()&&adapter?.api){await adapter.api('/api/push/unsubscribe',{deviceId:ensureDeviceId()});serverOff=true;}
+        }catch(error){console.warn('服务器推送订阅未能关闭',error);}
+        await hidden;
+        if(current()){
+          if(!localOff&&!serverOff)throw Error('未能确认关闭，仍可能收到通知，请重试');
+          saveWebPush({enabled:false});
         }
-      }catch{}
-      try{if(adapter?.api)await adapter.api('/api/push/unsubscribe',{deviceId:ensureDeviceId()});}catch{}
-      lastSyncedWebPushKey='';
-      return webPushPreferences();
+        return webPushPreferences();
+      });
     }
-    if(!current.supported)throw new Error(current.iosStandalone?'当前系统不支持锁屏通知，需要 iOS 16.4 或更新版本。':'当前浏览器不支持后台推送通知。');
-    const permission=current.permission==='default'?await window.Notification.requestPermission():current.permission;
+    if(!preferences.supported)throw new Error(preferences.iosStandalone?'当前系统不支持锁屏通知，需要 iOS 16.4 或更新版本。':'当前浏览器不支持后台推送通知。');
+    const epoch=++pushEpoch;
+    const current=()=>epoch===pushEpoch;
+    // Request permission before leaving the user's click. A later off action invalidates this intent.
+    const permission=preferences.permission==='default'?await window.Notification.requestPermission():preferences.permission;
+    if(!current())return webPushPreferences();
     if(permission!=='granted'){
       saveWebPush({enabled:false});
       return webPushPreferences();
     }
-    try{
-      const sub=await ensureBrowserPushSubscription();
-      const preview=webPreferences().preview;
-      const endpoint=await subscribeWebPushServer(sub,preview);
-      saveWebPush({enabled:true,endpoint});
-      lastSyncedWebPushKey=endpoint+'|'+String(preview);
-      return webPushPreferences();
-    }catch(error){
-      saveWebPush({enabled:false});
-      throw new Error('锁屏通知开启失败，请稍后再试');
+    return enqueuePushOp(async()=>{
+      if(!current())return webPushPreferences();
+      try{
+        const sub=await ensureBrowserPushSubscription(current,true);
+        if(!current())return webPushPreferences();
+        const prefs=webPreferences();
+        await sendPrivacy({preview:false,showName:false},current);
+        if(!current())return webPushPreferences();
+        const endpoint=await subscribeWebPushServer(sub,prefs);
+        await sendPrivacy(prefs,current);
+        if(current()){
+          saveWebPush({enabled:true,endpoint});
+          lastSyncedWebPushKey=endpoint+'|'+privacyKey(prefs);
+          requestPersistentStorage();
+        }
+        return webPushPreferences();
+      }catch(error){
+        if(!current())return webPushPreferences();
+        saveWebPush({enabled:false,stopPending:true});
+        throw new Error('锁屏通知开启失败，请稍后再试');
+      }
+    });
+  }
+  async function syncWebPush({force=false,strict=false,expectedEpoch=pushEpoch,restriction}={}){
+    const current=()=>expectedEpoch===pushEpoch&&webPushPreferences().wanted;
+    if(isNativeAndroid||!sessionReadyForPush()||!current()){
+      if(strict)throw new Error('当前无法同步锁屏通知设置，请确认通知已开启后重试');
+      return;
+    }
+    return enqueuePushOp(async()=>{
+      if(!current()||!sessionReadyForPush()){
+        if(strict)throw new Error('锁屏通知设置已更改，请再试一次');
+        return;
+      }
+      const push=webPushPreferences();
+      if(!push.supported||push.permission!=='granted'){
+        if(strict)throw new Error('浏览器通知权限不可用，请重新开启锁屏通知');
+        return;
+      }
+      const prefs=webPreferences();
+      try{
+        const sub=await ensureBrowserPushSubscription(current,force);
+        if(!current()||!sessionReadyForPush()){
+          if(strict)throw new Error('锁屏通知设置已更改，请再试一次');
+          return;
+        }
+        const saved=readSavedWebPush();
+        const endpoint=sub?.endpoint||'';
+        const syncKey=endpoint+'|'+privacyKey(prefs);
+        if(!force&&endpoint&&saved?.endpoint===endpoint&&lastSyncedWebPushKey===syncKey&&!saved.privacyPending){
+          await sendPrivacy(prefs,current);
+          return;
+        }
+        if(restriction)await restriction;
+        else if(saved?.privacyPending||!prefs.preview&&!prefs.showName)await sendPrivacy({preview:false,showName:false},current);
+        if(!current())return;
+        await subscribeWebPushServer(sub,prefs);
+        await sendPrivacy(prefs,current);
+        if(current()){
+          saveWebPush({enabled:true,endpoint});
+          lastSyncedWebPushKey=syncKey;
+        }
+      }catch(error){
+        if(current()&&readSavedWebPush()?.enabled) {
+          try{saveWebPush({...readSavedWebPush(),privacyPending:true});}catch{}
+        }
+        if(strict)throw error;
+        console.warn('后台推送订阅自动同步失败',error);
+      }
+    });
+  }
+  function countVisibleUnread(state){
+    if(!Array.isArray(state?.roles))return 0;
+    return state.roles.reduce((count,item)=>count+(
+      !item.deleted&&!item.muted&&!item.permissions?.blocked&&Number.isSafeInteger(item.unread)&&item.unread>0?item.unread:0
+    ),0);
+  }
+  let lastAppBadge=-1,pendingBadge=null,badgeOpSeq=0,badgeChain=Promise.resolve();
+  function setBadge(count,clearDelivered=false){
+    if(isNativeAndroid||(!clearDelivered&&(pendingBadge===count||pendingBadge===null&&lastAppBadge===count)))return;
+    const method=count>0?'setAppBadge':'clearAppBadge';
+    if(typeof navigator[method]!=='function')return;
+    const op=++badgeOpSeq,gen=sessionGen;
+    const current=()=>op===badgeOpSeq&&gen===sessionGen;
+    pendingBadge=count;
+    badgeChain=badgeChain.then(async()=>{
+      if(!clearDelivered&&!current())return;
+      try{
+        await navigator[method](...(count>0?[count]:[]));
+        if(current())lastAppBadge=count;
+      }catch{
+        if(current())lastAppBadge=-1;
+      }finally{
+        if(current())pendingBadge=null;
+      }
+    });
+  }
+  let lastBadgeSnapshot=null;
+  function syncAppBadge(state,force=false){
+    if(isNativeAndroid)return;
+    const count=countVisibleUnread(state);
+    const scope=adapter?.sessionScope?.(),revision=state?.revision;
+    if(scope&&Number.isSafeInteger(revision)&&sessionReadyForPush()&&navigator.serviceWorker?.controller){
+      if(lastBadgeSnapshot?.scope===scope&&lastBadgeSnapshot.revision>revision)return;
+      if(!force&&lastBadgeSnapshot?.scope===scope&&lastBadgeSnapshot.revision===revision&&lastBadgeSnapshot.count===count)return;
+      const unread=state.roles.filter(role=>!role.deleted&&!role.muted&&!role.permissions?.blocked&&role.unread>0).map(role=>role.id);
+      lastBadgeSnapshot={type:'pipi-badge',scope,revision,count,unread};
+      postNoticeCommand(lastBadgeSnapshot);
+    }else if(!scope||sessionReadyForPush()){
+      setBadge(count,force);
     }
   }
-  async function syncWebPush({force=false}={}){
-    if(isNativeAndroid||!sessionReadyForPush())return;
+  function postNoticeCommand(message){
+    if(isNativeAndroid)return;
+    const worker=navigator.serviceWorker,gen=sessionGen;
+    if(worker?.controller?.postMessage){
+      try{worker.controller.postMessage(message);return;}catch{}
+    }
+    if(worker?.ready)void worker.ready.then(reg=>{
+      if(gen===sessionGen)reg.active?.postMessage(message);
+    }).catch(()=>{});
+  }
+  // Browsers without a service worker expose only the original Notification
+  // handles. Keep one per conversation so read/privacy changes can retire it.
+  const desktopCards=new Map(),pendingWeb=new Map();
+  function closeDesktop(roleId){
+    const card=desktopCards.get(roleId);
+    desktopCards.delete(roleId);
+    try{card?.close();}catch{}
+  }
+  function closeDesktopCards(){
+    for(const id of desktopCards.keys())closeDesktop(id);
+  }
+  function clearRoleNotifications(roleId){
+    if(roleId){pendingWeb.delete(roleId);closeDesktop(roleId);}
+    const revision=adapter?.notificationRevision?.();
+    if(roleId)postNoticeCommand({type:'pipi-clear-notifications',roleId,revision});
+  }
+  async function sendWebPushTest(){
+    if(isNativeAndroid)throw new Error('App 内无需使用网页测试通知');
     const push=webPushPreferences();
-    if(!push.wanted||!push.supported||push.permission!=='granted')return;
-    const preview=webPreferences().preview;
-    try{
-      const reg=await navigator.serviceWorker.ready;
-      let sub=await reg.pushManager.getSubscription();
-      const saved=readSavedWebPush();
-      if(!sub)sub=await ensureBrowserPushSubscription();
-      const endpoint=sub?.endpoint||'';
-      const syncKey=endpoint+'|'+String(preview);
-      if(!force&&endpoint&&saved?.endpoint===endpoint&&lastSyncedWebPushKey===syncKey)return;
-      await subscribeWebPushServer(sub,preview);
-      saveWebPush({enabled:true,endpoint});
-      lastSyncedWebPushKey=syncKey;
-    }catch(error){console.warn('后台推送订阅自动同步失败',error);}
+    if(!push.enabled)throw new Error('请先开启锁屏通知后再发送测试');
+    if(!adapter?.api)throw new Error('当前无法连接服务器');
+    const epoch=pushEpoch;
+    await syncWebPush({force:true,strict:true,expectedEpoch:epoch});
+    if(epoch!==pushEpoch||!webPushPreferences().enabled||!sessionReadyForPush())throw new Error('锁屏通知设置已更改，请再试一次');
+    return adapter.api('/api/push/test',{deviceId:ensureDeviceId()});
   }
   function webPreferences(){
     if(isNativeAndroid)return {enabled:false,preview:false,permission:'unavailable',supported:false,secure:false};
@@ -148,7 +368,7 @@
     let saved;
     try{const value=localStorage.getItem(preferenceKey);saved=value?JSON.parse(value):null;}
     catch(error){console.warn('网页通知偏好无法读取',error);}
-    return {enabled:saved===true||saved?.enabled===true,preview:saved?.preview===true,permission:supported?window.Notification.permission:'unavailable',supported,secure};
+    return {enabled:saved===true||saved?.enabled===true,preview:saved?.preview===true,showName:saved?.showName===true,permission:supported?window.Notification.permission:'unavailable',supported,secure};
   }
   function setWebEnabled(enabled){
     if(isNativeAndroid)return Promise.resolve(webPreferences());
@@ -156,15 +376,37 @@
     // Call while the settings click still owns the browser's permission gesture.
     const permission=enabled&&current.supported&&current.secure&&current.permission==='default'?window.Notification.requestPermission():Promise.resolve(current.permission);
     return Promise.resolve(permission).then(()=>{
-      if(enabled||current.enabled){localStorage.setItem(preferenceKey,JSON.stringify({enabled:enabled===true,preview:current.preview}));webGeneration++;}
+      if(enabled||current.enabled){
+        const {preview,showName}=webPreferences();
+        if(!enabled)closeDesktopCards();
+        localStorage.setItem(preferenceKey,JSON.stringify({enabled:enabled===true,preview,showName}));webGeneration++;
+      }
       return webPreferences();
     });
   }
-  function setWebPreview(enabled){
+  function setWebPrivacy(field,enabled){
     const current=webPreferences(),push=webPushPreferences();
-    if(!current.enabled&&!push.enabled)return current;
-    localStorage.setItem(preferenceKey,JSON.stringify({enabled:current.enabled,preview:enabled===true}));webGeneration++;
-    if(push.enabled)void syncWebPush({force:true});
+    if(!['preview','showName'].includes(field)||!current.enabled&&!push.enabled)return current;
+    const next={enabled:current.enabled,preview:current.preview,showName:current.showName,[field]:enabled===true};
+    localStorage.setItem(preferenceKey,JSON.stringify(next));webGeneration++;
+    if(!enabled)closeDesktopCards();
+    if(!push.wanted){
+      if(!enabled&&navigator.serviceWorker?.controller){
+        const gen=sessionGen;policyKey='';
+        void sendPrivacy({preview:false,showName:false},()=>sessionGen===gen).catch(()=>{});
+      }
+      return webPreferences();
+    }
+    const epoch=++pushEpoch;
+    policyKey='';
+    saveWebPush({...readSavedWebPush(),privacyPending:true});
+    const restriction=sendPrivacy({preview:false,showName:false},()=>epoch===pushEpoch).catch(()=>{});
+    return syncWebPush({force:true,strict:true,expectedEpoch:epoch,restriction}).then(()=>webPreferences());
+  }
+  function setWebPreview(enabled){
+    // Older settings pages expect a synchronous return value.
+    const pending=setWebPrivacy('preview',enabled);
+    pending?.catch?.(error=>console.warn('通知偏好尚未同步',error));
     return webPreferences();
   }
   function restoreWebTitle(){
@@ -172,12 +414,25 @@
     webGeneration++;backgroundCurrentMessages.clear();document.title='屁屁机';
   }
   function messagePreview(message,role){
-    let copy=message.content;
+    let copy=String(message.content||'');
     if(message.sender==='system'&&message.meta?.kind==='pat'){
       const prefix=[role.remark,role.name].filter(Boolean).flatMap(name=>['“'+name+'”',name]).find(name=>copy.startsWith(name+'拍了拍'));
       if(prefix)copy=copy.slice(prefix.length);
     }
-    return message.type==='text'?copy.slice(0,120):message.type==='image'&&message.meta?.stickerId?'[表情]':({voice:'[语音]',image:'[图片]',transfer:'[转账]',redpacket:'[红包]',forward:'[聊天记录]'})[message.type]||'收到新消息';
+    if(message.type==='text'){
+      const clean=copy.replace(/\s+/g,' ').trim();
+      if(!clean)return '收到新消息';
+      if(clean.length<=100)return clean;
+      // Keep surrogate pairs, flags, and joined emoji intact at the boundary.
+      let result='',count=0;
+      const pieces=typeof Intl?.Segmenter==='function'?new Intl.Segmenter().segment(clean):clean;
+      for(const part of pieces){
+        if(count++===100)return result+'…';
+        result+=part.segment??part;
+      }
+      return result;
+    }
+    return message.type==='image'&&message.meta?.stickerId?'[表情]':({voice:'[语音]',image:'[图片]',transfer:'[转账]',redpacket:'[红包]',forward:'[聊天记录]'})[message.type]||'收到新消息';
   }
   function claimWebNotification(id,release=false){
     if(!globalThis.indexedDB?.open)return Promise.resolve(true);
@@ -204,16 +459,18 @@
       };
     });
   }
-  function notifyWeb(message,role,state){
+  function notifyWeb(message,role,state,count){
     for(const [id,roleId]of backgroundCurrentMessages)if(state.roles.some(item=>item.id===roleId&&item.unread>0))backgroundCurrentMessages.delete(id);
     const unread=state.roles.reduce((count,item)=>count+(item.deleted||item.muted||item.permissions?.blocked?0:Number(item.unread)||0),0);
     document.title='【'+Math.max(1,unread+backgroundCurrentMessages.size)+'条新消息】屁屁机';
     const preferences=webPreferences(),push=webPushPreferences();
     if(push.enabled)return;
     if(!preferences.enabled||!preferences.supported||!preferences.secure||preferences.permission!=='granted')return;
-    const generation=webGeneration;
-    const current=()=>{const value=webPreferences();return generation===webGeneration&&backgrounded()&&value.enabled&&value.supported&&value.secure&&value.permission==='granted'?value:null;};
-    const options=value=>({body:value.preview?messagePreview(message,role):'收到一条新消息',icon:'/icons/pipi-192.png',badge:'/icons/pipi-192.png',tag:'pipi-role-'+role.id,renotify:true,data:{roleId:role.id}});
+    const generation=webGeneration,session=sessionGen;
+    let waitingForWorker=false;
+    const current=()=>{const value=webPreferences();return (!waitingForWorker||pendingWeb.get(role.id)===message.id)&&generation===webGeneration&&session===sessionGen&&backgrounded()&&value.enabled&&value.supported&&value.secure&&value.permission==='granted'?value:null;};
+    const title=value=>value.showName?String(role.remark||role.name||'').replace(/\s+/g,' ').trim()||'屁屁机':'屁屁机';
+    const options=value=>({body:value.preview?(count>1?'['+count+'条] ':'')+messagePreview(message,role):'收到新消息',lang:'zh-CN',icon:'/icons/pipi-192.png',badge:'/icons/pipi-192.png',tag:'pipi-role-'+role.id,renotify:true,data:{roleId:role.id,messageId:message.id,revision:state.revision,scope:adapter?.sessionScope?.()}});
     const deliver=async()=>{
       let claimed=false,delivered=false,marked=false,previous;
       try{
@@ -228,15 +485,25 @@
         }catch(error){console.warn('网页通知最后记录未能保存，继续尝试桌面弹窗',error);}
         if(navigator.serviceWorker?.controller&&navigator.serviceWorker.ready){
           try{
-            const registration=await navigator.serviceWorker.ready,value=current();
+            // Coalesce only after winning the cross-tab claim. Other tabs may own the next message.
+            waitingForWorker=true;pendingWeb.set(role.id,message.id);
+            const registration=await pushTimeout(navigator.serviceWorker.ready),value=current();
             if(!value)return;
-            await registration.showNotification(role.remark||role.name,options(value));delivered=true;return;
+            await registration.showNotification(title(value),options(value));delivered=true;return;
           }catch(error){console.warn('浏览器后台通知失败，尝试桌面弹窗',error);}
         }
         const value=current();if(!value)return;
-        const desktop=new window.Notification(role.remark||role.name,options(value));delivered=true;
-        desktop.onclick=()=>{window.focus();adapter.openChat(role.id);desktop.close();};
+        const desktop=new window.Notification(title(value),options(value));delivered=true;
+        closeDesktop(role.id);
+        desktopCards.set(role.id,desktop);
+        desktop.onclose=()=>{if(desktopCards.get(role.id)===desktop)desktopCards.delete(role.id);};
+        desktop.onclick=()=>{
+          if(desktopCards.get(role.id)!==desktop)return;
+          if(session===sessionGen)adapter.openChat(role.id);
+          window.focus();closeDesktop(role.id);
+        };
       }finally{
+        if(waitingForWorker&&pendingWeb.get(role.id)===message.id)pendingWeb.delete(role.id);
         if(!delivered){
           try{if(marked&&localStorage.getItem(lastNotificationKey)===message.id){if(previous===null)localStorage.removeItem(lastNotificationKey);else localStorage.setItem(lastNotificationKey,previous);}}
           catch(error){console.error('网页通知最后记录未能释放',error);}
@@ -248,23 +515,66 @@
   }
   const incoming = message => message.status === 'sent' && (message.sender === 'assistant' || message.sender === 'system' && message.meta?.kind === 'pat' && message.meta.author === message.roleId);
   function publishNotificationCursor(state){
-    if(isNativeAndroid&&!backgrounded()&&adapter?.isSessionConfirmed?.()===true)window.PipiPageState?.updateNotificationCursor(latestAt,state.messages.filter(message=>message.createdAt===latestAt&&incoming(message)).map(message=>message.id).slice(-6));
+    if(isNativeAndroid&&!backgrounded()&&adapter?.isSessionConfirmed?.()===true)window.PipiPageState?.updateNotificationCursor(latestAt,state.messages.filter(message=>message.createdAt===latestAt&&incoming(message)).map(message=>message.id).slice(-6),state.roles);
   }
-  function remember(state) { for (const message of state.messages) { latestAt = Math.max(latestAt, message.createdAt); if (incoming(message)) seen.add(message.id); } seeded = true;publishNotificationCursor(state); }
-  function dismiss() { notification?.remove(); notification = null; clearTimeout(noticeTimer); }
-  function clear() { dismiss(); seen.clear(); latestAt = 0; seeded = false; lastSyncedWebPushKey = ''; restoreWebTitle(); }
+  function remember(state) { for (const message of state.messages) { latestAt = Math.max(latestAt, message.createdAt); if (incoming(message)) seen.add(message.id); } seeded = true;publishNotificationCursor(state);syncAppBadge(state); }
+  // Retain at most one preview per friend while the banner is on screen.
+  // A batch can also arrive while the user is pressing the previous banner.
+  const bannerEntries = new Map();
+  function dismiss() { bannerEntries.clear(); notification?.remove(); notification = null; clearTimeout(noticeTimer); }
+  function pruneBanner(roles, next) {
+    if (!bannerEntries.size) return false;
+    const delta = next && window.PipiStateSync?.client?.paging?.delta?.(next);
+    const removed = new Set(delta?.deletedIds);
+    for (const message of delta?.upserts || []) {
+      if (!incoming(message)) removed.add(message.id);
+    }
+    let changed = false;
+    for (const [id, item] of bannerEntries) {
+      const role = roles ? roles.get(id) : item.role;
+      if (!role || !(role.unread > 0) || role.deleted || role.muted || role.permissions?.blocked ||
+          adapter.visibleChat(id) || removed.has(item.message.id)) {
+        bannerEntries.delete(id);
+        changed = true;
+      } else item.role = role;
+    }
+    return changed;
+  }
+  function clear({clearDelivered=false}={}) {
+    sessionGen++;pushEpoch++;badgeOpSeq++;policyKey='';
+    pendingWeb.clear();if(clearDelivered)closeDesktopCards();
+    checkedEndpoint='';lastBadgeSnapshot=null;
+    if(clearDelivered&&visibilityTimer){clearTimeout(visibilityTimer);visibilityTimer=null;}
+    dismiss();seen.clear();latestAt=0;seeded=false;lastSyncedWebPushKey='';lastAppBadge=-1;pendingBadge=null;
+    restoreWebTitle();
+    if(clearDelivered){
+      setBadge(0,true);
+      postNoticeCommand({type:'pipi-clear-all-notifications',clearBadge:true});
+    }
+  }
   function rebase(state) { clear(); remember(state); }
   function observeState(previous, next, candidates = next.messages) {
     if (!previous) { rebase(next); return; }
     if (!seeded) remember(previous);
     const after = latestAt;
     const roles = new Map(next.roles.map(role => [role.id, role]));
-    const silent = backgrounded(), showing = notification && roles.get(notification.dataset.roleId);
-    if (notification && (silent || !showing || !(showing.unread > 0) || showing.muted || showing.deleted || showing.permissions?.blocked || adapter.visibleChat(showing.id))) dismiss();
-    let message;
+    const silent = backgrounded(), batch = new Map();
+    for(const id of desktopCards.keys()){
+      const r=roles.get(id);
+      if(!r||r.deleted||r.muted||r.permissions?.blocked||(!r.unread&&!silent))closeDesktop(id);
+    }
+    if (silent && notification) dismiss();
+    let changed = pruneBanner(roles, next);
     for (const candidate of candidates) {
       latestAt = Math.max(latestAt, candidate.createdAt);
-      if (!incoming(candidate) || seen.has(candidate.id)) continue;
+      if (!incoming(candidate)) {
+        if (bannerEntries.get(candidate.roleId)?.message.id === candidate.id) {
+          bannerEntries.delete(candidate.roleId);
+          changed = true;
+        }
+        continue;
+      }
+      if (seen.has(candidate.id)) continue;
       seen.add(candidate.id);
       const role = roles.get(candidate.roleId);
       if (candidate.createdAt < after || !role || role.muted || role.deleted || role.permissions?.blocked) continue;
@@ -272,20 +582,36 @@
         if(isNativeAndroid||!(role.unread>0||!document.hidden&&adapter.visibleChat(candidate.roleId)))continue;
         if(!(role.unread>0))backgroundCurrentMessages.set(candidate.id,candidate.roleId);
       }else if(!(role.unread>0)||adapter.visibleChat(candidate.roleId))continue;
-      message = candidate;
+      const last = batch.get(role.id);
+      const message=last&&last.message.createdAt>candidate.createdAt?last.message:candidate;
+      batch.set(role.id,{message,count:(last?.count||0)+1});
     }
     publishNotificationCursor(next);
-    if (!message) return;
-    const role = roles.get(message.roleId);
-    if(silent){notifyWeb(message,role,next);return;}
+    syncAppBadge(next);
+    for (const [id, {message,count}] of batch) {
+      const role = roles.get(id);
+      if (silent) notifyWeb(message, role, next, count);
+      else bannerEntries.set(id, {role, message, count});
+    }
+    if (!silent && (batch.size || changed)) renderBanner();
+  }
+  function renderBanner() {
     if (notification?.isConnected && notification.classList.contains('android-notice-dragging')) return;
+    if (!bannerEntries.size) { dismiss(); return; }
+    const displayed = new Map(bannerEntries), grouped = displayed.size > 1;
+    const {role, message, count} = displayed.values().next().value;
     notification?.remove(); clearTimeout(noticeTimer);
-    const button = document.createElement('button'); button.type = 'button'; button.className = 'android-chat-notice'; button.dataset.roleId = role.id;
+    const button = document.createElement('button'); button.type = 'button'; button.className = 'android-chat-notice';
+    if (grouped) button.dataset.friendCount = String(displayed.size);
+    else button.dataset.roleId = role.id;
     const title = document.createElement('strong'), preview = document.createElement('span'), body = document.createElement('span'), portrait = document.createElement('span'), time = document.createElement('small');
-    title.textContent = role.remark || role.name;
-    preview.textContent = messagePreview(message,role);
+    title.textContent = grouped ? displayed.size + ' 位好友有新消息' : role.remark || role.name;
+    preview.textContent = grouped ? '点击查看未读聊天' : (count>1?'['+count+'条] ':'')+messagePreview(message,role);
     portrait.className='android-notice-avatar';portrait.setAttribute('aria-hidden','true');
-    if(window.Pipi?.avatar){
+    if (grouped) {
+      if (window.Pipi?.icons?.chat) portrait.innerHTML = window.Pipi.icons.chat;
+      else portrait.textContent = String(displayed.size);
+    } else if(window.Pipi?.avatar){
       portrait.innerHTML=window.Pipi.avatar(role,40,true);
       portrait.querySelector('img')?.addEventListener('error',()=>{portrait.innerHTML=window.Pipi.avatar({...role,avatar:''},40,true);},{once:true});
     }else portrait.textContent=Array.from(role.remark||role.name)[0];
@@ -294,13 +620,15 @@
     const previousFocus = document.activeElement;
     let pointer = null, moved = false, suppressClick = false;
     const dismissButton = () => {
-      button.remove();
-      if (notification === button) { notification = null; clearTimeout(noticeTimer); }
+      if (notification !== button) return;
+      // Only dismiss this snapshot. Later arrivals deserve their own time on screen.
+      for (const [id,item] of displayed) if (bannerEntries.get(id) === item) bannerEntries.delete(id);
+      renderBanner();
     };
     button.onpointerdown = event => {
       if (!event.isPrimary || event.button !== 0) return;
       clearTimeout(noticeTimer); pointer = {id:event.pointerId, x:event.clientX, y:event.clientY}; moved = false; suppressClick = false;
-      button.classList.add('android-notice-dragging'); button.setPointerCapture(event.pointerId);
+      button.classList.add('android-notice-dragging'); try { button.setPointerCapture(event.pointerId); } catch {}
     };
     button.onpointermove = event => {
       if (pointer?.id !== event.pointerId) return;
@@ -311,35 +639,132 @@
     button.addEventListener('touchmove', event => {
       if (!pointer) return;
       const touch = event.changedTouches[0], x = touch.clientX - pointer.x, y = touch.clientY - pointer.y;
-      if (event.cancelable && Math.abs(y) > 8 && Math.abs(y) > Math.abs(x)) event.preventDefault();
+      // Keep a sideways drag inside the banner too. A browser fling can consume
+      // the user's next tap even though this button has no scrollable content.
+      if (event.cancelable && Math.max(Math.abs(x), Math.abs(y)) > 8) event.preventDefault();
     }, {passive:false});
     const finish = event => {
       if (pointer?.id !== event.pointerId) return;
       const x = event.clientX - pointer.x, y = event.clientY - pointer.y, cancelled = event.type !== 'pointerup';
       moved = moved || Math.abs(x) > 8 || Math.abs(y) > 8;
       pointer = null; suppressClick = cancelled || moved;
-      if (button.hasPointerCapture(event.pointerId)) button.releasePointerCapture(event.pointerId);
+      try { if (button.hasPointerCapture(event.pointerId)) button.releasePointerCapture(event.pointerId); } catch {}
       button.classList.remove('android-notice-dragging'); button.style.removeProperty('--android-notice-shift');
       // Keep the original hit target through the release/click sequence, so the swipe cannot hit the page underneath.
       if (!cancelled && moved && y <= -32 && -y > Math.abs(x) * 1.25) requestAnimationFrame(dismissButton);
-      else noticeTimer = setTimeout(dismissButton, 5000);
+      else if (displayed.size !== bannerEntries.size || [...displayed].some(([id,item])=>bannerEntries.get(id)!==item)) {
+        requestAnimationFrame(()=>{ if (notification === button) renderBanner(); });
+      } else noticeTimer = setTimeout(dismissButton, 5000);
     };
-    button.onpointerup = finish; button.onpointercancel = finish; button.onlostpointercapture = finish;
-    button.append(portrait, body, time); button.setAttribute('aria-label', `打开${title.textContent}的聊天`);
-    button.onclick = event => { if (suppressClick && event?.detail !== 0) { event.preventDefault(); event.stopPropagation(); return; } if (adapter.openChat(role.id)) dismissButton(); };
+    button.onpointerup = finish; button.onpointercancel = finish; button.onlostpointercapture = event => { if (event.target === button) finish(event); };
+    button.append(portrait, body, time);
+    button.setAttribute('aria-label', grouped ? title.textContent + '，查看未读聊天' : `打开${title.textContent}的聊天`);
+    button.onclick = event => {
+      if (suppressClick && event?.detail !== 0) { event.preventDefault(); event.stopPropagation(); return; }
+      if (notification !== button || ![...displayed.keys()].some(id=>bannerEntries.has(id))) return;
+      if (grouped ? adapter.openUnreadChats?.() : adapter.openChat(role.id)) dismissButton();
+    };
     button.onkeydown = event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); if (previousFocus?.isConnected) previousFocus.focus({preventScroll:true}); dismissButton(); } };
     document.querySelector('.phone-shell').append(button); notification = button;
     noticeTimer = setTimeout(dismissButton, 5000);
   }
-  function navigated() { if (notification && adapter.visibleChat(notification.dataset.roleId)) dismiss(); }
-  document.addEventListener('visibilitychange', () => {
-    reportVisibility(document.hidden);
-    if (backgrounded()) dismiss();else restoreWebTitle();
+  function navigated(roleId) {
+    if (notification && pruneBanner()) renderBanner();
+    const activeRoleId = roleId || adapter?.currentChatRoleId?.() || '';
+    if (activeRoleId&&adapter?.mayClearNotice?.(activeRoleId)!==false)clearRoleNotifications(activeRoleId);
+  }
+  function restoreForeground(){
+    if(isNativeAndroid||backgrounded())return;
+    restoreWebTitle();
+    if(!sessionReadyForPush())return;
+    if(lastBadgeSnapshot&&lastBadgeSnapshot.scope===adapter?.sessionScope?.())postNoticeCommand(lastBadgeSnapshot);
+    else if(window.Pipi?.getState?.())syncAppBadge(window.Pipi.getState(),true);
+    const saved=readSavedWebPush();
+    if(saved?.stopPending)void setWebPushEnabled(false).catch(()=>{});
+    else if(saved?.enabled&&(saved.privacyPending||!checkedEndpoint||Date.now()-checkedAt>=60000))void syncWebPush();
+  }
+  function visibilityChanged(){
+    reportVisibility(backgrounded());
+    if (backgrounded()) dismiss();else restoreForeground();
+  }
+  document.addEventListener('visibilitychange',visibilityChanged);
+  window.addEventListener('pipi:portrait-change',visibilityChanged);
+  window.addEventListener('pagehide', () => reportVisibility(true,{closed:true}));
+  window.addEventListener('pageshow',event=>{if(event.persisted){reportVisibility(backgrounded());restoreForeground();}});
+  window.addEventListener('online',restoreForeground);
+  window.addEventListener('storage',event=>{
+    if(!isNativeAndroid&&event.key===preferenceKey)closeDesktopCards();
+    if(!isNativeAndroid&&(event.key===webPushKey||event.key===preferenceKey)){
+      pushEpoch++;lastSyncedWebPushKey='';policyKey='';
+    }
   });
-  window.addEventListener('pagehide', () => reportVisibility(true));
-  window.addEventListener('blur',dismiss);
-  window.addEventListener('focus',()=>{if(!backgrounded())restoreWebTitle();});
-  window.PipiChatNotice = Object.freeze({observeState, navigated, clear, rebase, dismiss, webPreferences, setWebEnabled, setWebPreview, webPushPreferences, setWebPushEnabled, syncWebPush, reportVisibility, deviceId: ensureDeviceId, connect(value) { adapter = Object.assign({}, adapter, value); }});
+  window.addEventListener('blur',()=>{dismiss();reportVisibility(true);});
+  if(!isNativeAndroid)navigator.serviceWorker?.addEventListener?.('controllerchange',()=>{
+    policyKey='';void syncWebPush({force:true});
+    if(lastBadgeSnapshot&&sessionReadyForPush())postNoticeCommand(lastBadgeSnapshot);
+  });
+  window.addEventListener('focus',()=>{reportVisibility(backgrounded());restoreForeground();});
+  function requestPersistentStorage(){
+    if(isNativeAndroid||persistGranted||persistInFlight)return;
+    const standalone=isIosStandalone()||(typeof window.matchMedia==='function'&&window.matchMedia('(display-mode: standalone)').matches);
+    if(!standalone||typeof navigator.storage?.persist!=='function')return;
+    persistInFlight=true;
+    void Promise.resolve().then(async()=>{
+      try{
+        const already=typeof navigator.storage.persisted==='function'?await navigator.storage.persisted():false;
+        if(already){persistGranted=true;return;}
+        if(await navigator.storage.persist())persistGranted=true;
+      }catch{}
+      finally{persistInFlight=false;}
+    });
+  }
+  function iosInstallDismissed(){
+    if(iosInstallDismissedMem)return true;
+    try{return localStorage.getItem(iosInstallDismissedKey)==='1';}catch{return false;}
+  }
+  function dismissIosInstallBanner(){
+    iosInstallDismissedMem=true;
+    try{localStorage.setItem(iosInstallDismissedKey,'1');}catch{}
+  }
+  function syncIosInstallBanner(root,{route,showOffline,sessionConfirmed,isLocalMode,openGuide}={}){
+    if(!root||typeof root.querySelector!=='function')return;
+    const existing=root.querySelector('.ios-a2hs-banner');
+    const push=webPushPreferences();
+    const shouldShow=!isNativeAndroid&&!isLocalMode&&sessionConfirmed&&!showOffline&&route?.name==='chats'&&push.iosSafari&&!iosInstallDismissed();
+    if(!shouldShow){existing?.remove();return;}
+    iosInstallGuideHandler=typeof openGuide==='function'?openGuide:null;
+    const hint=push.iosOtherBrowser
+      ?'用系统自带 Safari 打开本页，点底部「分享」→「添加到主屏幕」，即可全屏使用并开启锁屏提醒（记录都在服务器不会丢）。'
+      :'点底部「分享」→「添加到主屏幕」，像真 App 一样全屏用并开启锁屏提醒。首次从桌面打开需再登录一次，记录都在服务器不会丢。';
+    const extra=push.secure?'':'（需使用 HTTPS 网址才支持锁屏提醒）';
+    const sig=hint+'|'+extra+'|'+(iosInstallGuideHandler?'1':'0');
+    if(existing&&existing._pipiA2hsSig===sig)return;
+    let banner=existing;
+    if(!banner){
+      banner=document.createElement('div');
+      banner.className='ios-a2hs-banner';
+      banner.setAttribute('role','region');
+      banner.setAttribute('aria-label','添加到主屏幕提示');
+      const top=root.querySelector(':scope > .topbar');
+      if(top)top.after(banner);else root.prepend(banner);
+    }
+    const body=document.createElement('div');body.className='ios-a2hs-copy';
+    const title=document.createElement('strong');title.textContent='添加到主屏幕，像 App 一样使用';
+    const desc=document.createElement('span');desc.textContent=hint+extra;
+    body.append(title,desc);
+    const actions=document.createElement('div');actions.className='ios-a2hs-actions';
+    if(iosInstallGuideHandler){
+      const guideBtn=document.createElement('button');guideBtn.type='button';guideBtn.className='ios-a2hs-guide';guideBtn.textContent='查看步骤';
+      guideBtn.onclick=()=>iosInstallGuideHandler?.();
+      actions.append(guideBtn);
+    }
+    const closeBtn=document.createElement('button');closeBtn.type='button';closeBtn.className='ios-a2hs-close';closeBtn.setAttribute('aria-label','关闭添加到主屏幕提示');closeBtn.textContent='×';
+    closeBtn.onclick=()=>{dismissIosInstallBanner();banner.remove();};
+    actions.append(closeBtn);
+    banner.replaceChildren(body,actions);
+    banner._pipiA2hsSig=sig;
+  }
+  window.PipiChatNotice = Object.freeze({observeState, navigated, clear, rebase, dismiss, webPreferences, setWebEnabled, setWebPreview, setWebPrivacy, webPushPreferences, setWebPushEnabled, syncWebPush, sendWebPushTest, syncAppBadge, reportVisibility, requestPersistentStorage, syncIosInstallBanner, deviceId: ensureDeviceId, connect(value) { adapter = Object.assign({}, adapter, value); }});
 })();
 (() => {
   const native = /\bPipiPhoneAndroid\/1(?:\.|\b)/.test(navigator.userAgent);
@@ -362,7 +787,7 @@
   // model drafts, attachments, auth tokens or arbitrary route arguments here.
   function cleanCheckpoint(input) {
     const output = {route:cleanPage(input?.route), stack:[], drafts:[], chats:[], contacts:[], chatsTop:number(input?.chatsTop), contactsTop:number(input?.contactsTop)};
-    if(['classic','waterdrop'].includes(input?.skin?.id))output.skin={id:input.skin.id,waterdropActivated:input.skin.waterdropActivated===true};
+    if(['classic','waterdrop','moon'].includes(input?.skin?.id))output.skin={id:input.skin.id,...(input.skin.id==='moon'&&input.skin.moonActivated===true?{moonActivated:true}:{}),waterdropActivated:input.skin.waterdropActivated===true};
     if(input?.mediaThumbnails===true)output.mediaThumbnails=true;
     output.contacts = (Array.isArray(input?.contacts) ? input.contacts : []).slice(0, 200)
       .filter(contact => typeof contact?.roleId === 'string' && contact.roleId.length <= 200)
@@ -412,6 +837,7 @@
   }
   function forgetDeviceCache({preserveCache=false}={}) {
     const previousScope = scope;
+    unreadSignature=lastReconciled='';
     generation++; clearTimeout(saveTimer); if(idleSave){if(window.cancelIdleCallback)window.cancelIdleCallback(idleSave);else clearTimeout(idleSave);idleSave=0;} endGesture(); window.PipiChatNotice.clear();
     window.PipiViewStack?.active()?.reset(); pickedPhoto = null; saved = null; scope = ''; restored = false; pendingChat = '';notificationCursor=null;lastCursorSent='';lastSavedUiJson='';lastSavedUiScope='';
     if(!preserveCache){
@@ -425,13 +851,24 @@
   }
   let sessionPort=null, sessionReady=false, sessionFallback=0, sessionSequence=0, sessionGeneration=0;
   let notificationCursor=null,lastCursorSent='',notificationCursorSupported=false;
+  let reconcileSupported=false, unreadSignature='', lastReconciled='';
   const pendingSessionEvents=new Map();
-  function updateNotificationCursor(at,ids){
+  function updateNotificationCursor(at,ids,roles){
     if(!native||adapter?.isSessionConfirmed?.()!==true||!scope||!window.__pipiSessionEvents)return;
+    // The signature stays here. Native receives only a request to check the
+    // server, not contact IDs, private content or optimistic unread counts.
+    unreadSignature=JSON.stringify((roles||[]).filter(r=>!r.muted&&!r.deleted&&!r.permissions?.blocked).map(r=>[r.id,r.unread||0]).sort());
     notificationCursor={scope,at,ids};flushNotificationCursor();
+  }
+  function reconcileNotifications(force){
+    if(!reconcileSupported||!sessionReady||!sessionPort||notificationCursor?.scope!==scope||document.hidden||
+      adapter?.isSessionConfirmed?.()!==true||adapter?.isReadOnly?.()||(!force&&lastReconciled===unreadSignature))return;
+    sessionPort.postMessage(JSON.stringify({action:'notification-reconcile',scope,requestId:'s'+(++sessionSequence)}));
+    lastReconciled=unreadSignature;
   }
   function flushNotificationCursor(force=false){
     if(!notificationCursor||notificationCursor.scope!==scope||adapter?.isSessionConfirmed?.()!==true||!sessionPort||!sessionReady||!notificationCursorSupported)return;
+    reconcileNotifications(force);
     const signature=JSON.stringify(notificationCursor);if(!force&&signature===lastCursorSent)return;
     const command={action:'notification-cursor',...notificationCursor,ids:notificationCursor.ids.slice(-6),requestId:'s'+(++sessionSequence)};
     let value=JSON.stringify(command);
@@ -472,7 +909,7 @@
       if(receipt?.event||String(receipt?.requestId||'').startsWith('n')){window.PipiNativeHost?.receiveAndroidEvent(receipt);return;}
       if(receipt.requestId===readyId&&sessionAccepted(receipt.result)){
         if(sessionReady)return;
-        sessionReady=true;notificationCursorSupported=receipt.notificationCursor===true;
+        sessionReady=true;notificationCursorSupported=receipt.notificationCursor===true;reconcileSupported=receipt.notificationReconcile===true;
         window.PipiNativeHost?.connectAndroidSession(command=>{if(sessionPort!==port||!sessionReady)return false;port.postMessage(JSON.stringify(command));return true;});
         for(const pending of [...pendingSessionEvents.values()])port.postMessage(pending.value);
         flushNotificationCursor(true);
@@ -516,10 +953,16 @@
   function beginSession(value, {cached=false}={}) {
     if (typeof value !== 'string' || !/^[a-f0-9]{64}$/.test(value)) { forgetDeviceCache(); return; }
     const cache = legacyRead ? null : readCache(); legacyRead = true;
-    if (scope && scope !== value) clearSession();
+    if (scope && scope !== value) {
+      clearSession();
+      window.PipiChatNotice.clear({clearDelivered:true});
+    } else if(cache&&cache.scope!==value&&!cached)window.PipiChatNotice.clear({clearDelivered:true});
     if(cache&&cache.scope!==value)localStorage.removeItem(storageKey);
     scope = value; if (!saved && cache?.scope === value) saved = cache;
-    if(!cached)nativeCommand({action:'begin', scope});
+    if(!cached){
+      nativeCommand({action:'begin', scope});
+      window.PipiChatNotice.requestPersistentStorage?.();
+    }
   }
   function clearSession(options) {
     const requestedChat = pendingChat,completion=forgetDeviceCache(options); pendingChat = requestedChat;return completion;
@@ -566,6 +1009,7 @@
     return persistSaved();
   }
   function setFeedHealthy(connected) {
+    if(connected===true&&!feedHealthy)window.PipiChatNotice.reportVisibility(document.hidden||typeof document.hasFocus==='function'&&!document.hasFocus());
     feedHealthy = connected === true;
     if(scope)nativeCommand({action:'health',scope,connected:feedHealthy&&!document.hidden});
   }
@@ -602,7 +1046,23 @@
   }
   function openChat(roleId) {
     if (typeof roleId !== 'string' || !roleId || roleId.length > 200) return false;
-    if (!adapter?.ready()) { pendingChat = roleId; return false; }
+    if (!adapter?.ready()||adapter.notificationReady?.()===false) { pendingChat = roleId; return false; }
+    if(adapter.notificationTarget?.(roleId)===false&&adapter.refreshNotificationTarget){
+      // The push can arrive before the matching state update in an open tab.
+      // Hold read receipts for the previous conversation during this lookup.
+      const originalScope=scope,originalRoute=adapter.route?.();
+      pendingChat=roleId;
+      const finish=failed=>{
+        if(pendingChat!==roleId||scope!==originalScope)return;
+        pendingChat='';
+        if(originalRoute!==adapter.route?.())return;
+        if(adapter.notificationTarget(roleId))openChat(roleId);
+        else adapter.warn?.(failed?'暂时无法打开这条消息，请联网后到聊天列表查看':'这条通知对应的聊天已不存在');
+      };
+      void adapter.refreshNotificationTarget().then(()=>finish(false),()=>finish(true));
+      return true;
+    }
+    pendingChat='';
     const opened = adapter.openChat(roleId, {cold:!restored});
     if (opened) window.PipiChatNotice.dismiss();
     return opened;
@@ -635,7 +1095,12 @@
     return true;
   }
   function ready() {
-    if (pendingChat) { const roleId = pendingChat; pendingChat = ''; adapter.openChat(roleId, {cold:true}); }
+    if (pendingChat&&adapter?.ready()&&adapter.notificationReady?.()!==false) {
+      const roleId=pendingChat;
+      pendingChat='';
+      if(adapter.notificationTarget?.(roleId)===false)adapter.warn?.('这条通知对应的聊天已不存在');
+      else adapter.openChat(roleId,{cold:true});
+    }
     restored = true;
     void finishPickedPhoto();
     scheduleCheckpoint();
@@ -644,15 +1109,37 @@
     window.PipiChatNotice.navigated();
     scheduleCheckpoint();
   }
+  function recoverLocalNode() {
+    if (!native) return false;
+    const token = document.querySelector('meta[name="pipi-recording"]')?.content;
+    if (!token) return false;
+    if (sessionPort && sessionReady) {
+      sessionPort.postMessage(JSON.stringify({action:'recover-local', requestId:'s'+(++sessionSequence)}));
+      return true;
+    }
+    if (window.__pipiSessionResume) {
+      return sessionAccepted(window.prompt('pipi-session:' + token, JSON.stringify({action:'recover-local'})));
+    }
+    return false;
+  }
   function showOffline(reason = '', connecting = false) {
     return adapter?.showOffline?.(reason,connecting) === true;
   }
   document.addEventListener('input', scheduleCheckpoint, true);
   document.addEventListener('scroll', scheduleCheckpoint, {capture:true, passive:true});
-  document.addEventListener('visibilitychange', () => { setFeedHealthy(feedHealthy); if (document.hidden) { void flush(); endGesture(); } });
+  document.addEventListener('visibilitychange', () => {
+    setFeedHealthy(feedHealthy);
+    if (document.hidden) { void flush(); endGesture(); }
+    else if(native){
+      reconcileNotifications(true);
+      // A conversation opened while hidden may have become read in the
+      // meantime. Require the next fresh state even if its set looks the same.
+      lastReconciled='';
+    }
+  });
   window.addEventListener('pagehide', () => { setFeedHealthy(false); void flush(); });
   window.addEventListener('pipi-cache-saved', event => { if(scope&&event.detail?.scope===scope)nativeCommand({action:'snapshot',scope}); });
-  const pageState = Object.freeze({back, checkpoint, flush, updateNotificationCursor, verifyNativeProtocol:()=>nativeCommand({action:'verify'}), clearPending:()=>Promise.all([clearing,window.PipiLocalCache?.whenCleared?.()]).then(()=>true), schedule:scheduleCheckpoint, uiSaved:()=>uiSaved, hydrate, setFeedHealthy, updateReadings, pickerTarget, receivePickedPhoto, openChat, forgetDeviceCache, clearSession, beginSession, restore, leaving, ready, navigated, observeState:window.PipiChatNotice.observeState, showOffline, connect(value) { adapter = value; window.PipiChatNotice.connect(value); }});
+  const pageState = Object.freeze({hasPendingChat:()=>Boolean(pendingChat),back, checkpoint, flush, updateNotificationCursor, verifyNativeProtocol:()=>nativeCommand({action:'verify'}), recoverLocalNode, clearPending:()=>Promise.all([clearing,window.PipiLocalCache?.whenCleared?.()]).then(()=>true), schedule:scheduleCheckpoint, uiSaved:()=>uiSaved, hydrate, setFeedHealthy, updateReadings, pickerTarget, receivePickedPhoto, openChat, forgetDeviceCache, clearSession, beginSession, restore, leaving, ready, navigated, observeState:window.PipiChatNotice.observeState, showOffline, connect(value) { adapter = value; window.PipiChatNotice.connect(value); }});
   window.PipiPageState = pageState;
   if(native)window.PipiAndroidPage = pageState;
 })();

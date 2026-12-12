@@ -54,13 +54,13 @@ async function seed(f){
   return {source:source.id,target:target.id,base:loaded(base),text:loaded(text),image:loaded(image),other:loaded(other),system:loaded(system),voice:loaded(voice),error:loaded(error),demo:loaded(demo)};
 }
 
-test('native045 batch deletion detaches retained favorite and quote snapshots without deleting them',async t=>{
+test('native045 batch deletion keeps independent favorites but redacts the quote in public state',async t=>{
   const f=await fixture(t),x=await seed(f);
   ok(await f.action('message.favorite',{id:x.base.id}));ok(await f.action('message.favorite',{id:x.image.id}));const before=await f.state();
   const saved=ok(await f.action('message.deleteMany',{roleId:x.source,ids:[x.base.id,x.image.id]})).state;
   assert.equal(saved.messages.some(m=>[x.base.id,x.image.id].includes(m.id)),false);assert.deepEqual(saved.messages.find(m=>m.id===x.other.id),before.messages.find(m=>m.id===x.other.id));
   assert.equal(saved.favorites.length,2);for(const item of saved.favorites)assert.equal(item.messageId,undefined);assert.equal(saved.favorites[0].content,x.base.content);assert.equal(saved.favorites[1].content,x.image.content);await f.checkMedia(x.image.content,PNG);
-  const quote=saved.messages.find(m=>m.id===x.text.id).meta.quote;assert.equal(quote.messageId,undefined);assert.equal(quote.unavailable,'deleted');assert.equal(quote.content,x.base.content);assert.deepEqual(saved.wallet,before.wallet);
+  const quote=saved.messages.find(m=>m.id===x.text.id).meta.quote;assert.equal(quote.messageId,undefined);assert.equal(quote.unavailable,'deleted');assert.equal(quote.content,'');assert.deepEqual(saved.wallet,before.wallet);
   rejected(await f.action('message.deleteMany',{roleId:x.source,ids:[x.base.id]}));assert.deepEqual(await f.state(),saved);
 });
 
@@ -72,6 +72,17 @@ test('native045 batch deletion rejects invalid selections and mixed conversation
   rejected(await f.action('message.deleteMany',{roleId:x.target,ids:[x.base.id]}));assert.deepEqual(await f.state(),before);
   const local=sampleState(),r=local.roles[0],sent=S.message(local,r,'user','sent'),pending=S.message(local,r,'user','pending','text',{status:'pending'}),snapshot=structuredClone(local);
   assert.throws(()=>S.apply(local,'message.deleteMany',{roleId:r.id,ids:[sent.id,pending.id]}),{code:'CHAT_BUSY'});assert.deepEqual(local,snapshot);
+});
+
+for(const mode of ['individual','merged'])test('forward '+mode+' preserves conversation order when timestamps roll back or collide',()=>{
+  const s=S.initial();
+  for(const name of ['原会话','接收会话'])S.apply(s,'role.save',{name});
+  const [source,target]=s.roles;
+  const messages=[300,200,200].map((createdAt,index)=>S.message(s,source,index===1?'assistant':'user','消息'+index,'text',{createdAt,status:'sent'}));
+  const ids=messages.map(m=>m.id).reverse();
+  S.apply(s,'message.forward',{ids,targetRoleId:target.id,mode});
+  const result=mode==='merged'?s.messages.at(-1).meta.entries:s.messages.slice(-messages.length);
+  assert.deepEqual(result.map(m=>m.content),messages.map(m=>m.content));
 });
 
 test('native045 forward preserves media and source quote authors in source order without money or model calls',async t=>{
@@ -101,7 +112,7 @@ test('native046 individual voice forwarding copies playable media without a mode
   const f=await fixture(t),x=await seed(f),before=await f.state(),calls=f.providerRequests;
   const result=ok(await f.action('message.forward',{ids:[x.voice.id],targetRoleId:x.target})).state,forwarded=result.messages.at(-1);
   assert.equal(forwarded.type,'voice');assert.equal(forwarded.roleId,x.target);assert.notEqual(forwarded.id,x.voice.id);
-  assert.deepEqual(forwarded.meta,x.voice.meta);await f.checkMedia(forwarded.meta.audio,AUDIO);assert.deepEqual(result.wallet,before.wallet);assert.equal(f.providerRequests,calls);
+  assert.deepEqual(forwarded.meta,{...x.voice.meta,forwardedFromRole:true});await f.checkMedia(forwarded.meta.audio,AUDIO);assert.deepEqual(result.wallet,before.wallet);assert.equal(f.providerRequests,calls);
   const backup=await f.backup();ok(await f.restore(backup));assert.deepEqual((await f.state()).messages.at(-1),forwarded);
 });
 

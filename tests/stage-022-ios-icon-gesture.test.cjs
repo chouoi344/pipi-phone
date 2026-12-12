@@ -241,7 +241,7 @@ test('switching root tabs uses replaceState so swiping back from discover -> mom
     let view = {dataset: {}, querySelector: () => null}, reuseViewLayer = false;
     const viewStack = {activate: () => ({element: view, reused: false, play() {}})};
     ${afterOverlayBack}
-    ${['beginOverlayBack', 'settleOverlayBack', 'trackModalHistory', 'openChildDialog', 'closeChildDialog', 'closeModal', 'showView', 'goBack'].map(productFunction).join('\n')}
+    ${['beginOverlayBack', 'settleOverlayBack', 'trackModalHistory', 'openChildDialog', 'closeChildDialog', 'closeModal', 'hasPageDraft', 'confirmPageLeave', 'showView', 'goBack'].map(productFunction).join('\n')}
     ${overlayDeclaration}
     ${popLine}
     globalThis.api = {showView, goBack, getRoute: () => ({...route})};

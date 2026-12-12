@@ -17,6 +17,8 @@ test('Dockerfile and compose.yaml configure lightweight healthcheck, memory trim
   assert.match(dockerfile,/HEALTHCHECK --interval=60s --timeout=5s --start-period=120s --retries=3 CMD \["\/bin\/bash", "-c"/);
   assert.doesNotMatch(dockerfile,/HEALTHCHECK[^\n]*"node",\s*"-e"/);
   const compose=fs.readFileSync(path.join(__dirname,'..','compose.yaml'),'utf8');
+  assert.match(compose,/^name: pipi-phone$/m);
+  assert.match(compose,/REQUIRE_SETUP_TOKEN:\s*"\$\{REQUIRE_SETUP_TOKEN:-1\}"/);
   assert.match(compose,/stop_grace_period:\s*15s/);
   assert.match(compose,/MALLOC_TRIM_THRESHOLD_:\s*"\$\{MALLOC_TRIM_THRESHOLD_:-131072\}"/);
 });

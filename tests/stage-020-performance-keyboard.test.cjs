@@ -36,33 +36,44 @@ test('020 4-layer keyboard engine: Android API 30+ insets, OEM display-frame fal
   assert.match(appJs, /drafts\.delete\(r\.id\);composerHistories\.delete\(r\.id\);window\.PipiPageState\?\.schedule\(\);/);
 });
 
-test('020 120fps Waterdrop GPU pipeline: single-pass aurora canvas, sakura webp, zero active backdrop-filter blur, zero frame-0 nav stall', () => {
+test('020 Waterdrop iOS 26 Liquid Crystal pipeline: ambient radial mesh, sakura webp, active crystal glass with 4-way optical rim, voice HUD glass, zero scroll-card blur, dark-first 3-tone wallpaper adaptation', () => {
   assert.ok(fs.existsSync(path.join(root, 'public/icons/waterdrop-sakura.webp')), 'waterdrop-sakura.webp must exist');
 
   const tokensCss = read('src/web/styles/tokens.css');
-  assert.match(tokensCss, /--wd-canvas:\s*linear-gradient\(/);
-  assert.doesNotMatch(tokensCss, /radial-gradient\(/);
-  assert.doesNotMatch(tokensCss, /backdrop-filter\s*:\s*blur\(/);
+  assert.match(tokensCss, /--wd-canvas:\s*radial-gradient\(/);
+  assert.match(tokensCss, /--glass-fixed-filter:\s*blur\(8px\) saturate\(205%\)/);
+  assert.match(tokensCss, /--glass-scroll-filter:\s*blur\(4\.5px\) saturate\(205%\)/);
+  assert.match(tokensCss, /--glass-rim-top:/);
+  assert.match(tokensCss, /--glass-rim-bottom:/);
 
   const globalCss = read('public/global-ui.css');
   assert.match(globalCss, /--waterdrop-sakura-wallpaper:\s*url\("\/icons\/waterdrop-sakura\.webp"\);/);
   assert.doesNotMatch(globalCss, /--waterdrop-sakura-wallpaper:[^;]*cover/);
-  assert.doesNotMatch(globalCss, /--glass-fixed-filter:\s*blur\(/);
-  assert.doesNotMatch(globalCss, /--wd-sheet-filter:\s*blur\(/);
-  assert.doesNotMatch(globalCss, /filter:\s*saturate\(/);
-  assert.match(globalCss, /html\[data-skin="waterdrop"\] body #overlay > \.alert-dialog \{border-radius:28px;background:rgba\(250,249,255,\.96\);\}/);
-
-  const waterdropSettingsCss = read('public/waterdrop-settings.css');
-  assert.match(waterdropSettingsCss, /#overlay > \.alert-dialog\{[^}]*background:rgba\(250,249,255,\.96\)/);
+  assert.match(globalCss, /--glass-fixed-filter:\s*blur\(8px\) saturate\(205%\)/);
+  assert.match(globalCss, /--glass-scroll-filter:\s*blur\(4\.5px\) saturate\(205%\)/);
+  assert.match(globalCss, /--ui-card-filter:\s*none/);
+  assert.match(globalCss, /--wd-sheet-filter:\s*blur\(22px\) saturate\(200%\)/);
+  assert.match(globalCss, /@media \(prefers-reduced-transparency:reduce\)[\s\S]*--glass-fixed-filter:none/);
+  assert.doesNotMatch(globalCss, /\.view-stack-sliding\s*\{[\s\S]*--glass-fixed-filter:none/);
+  assert.match(globalCss, /html\[data-skin="waterdrop"\] \.model-guide[\s\S]*backdrop-filter:var\(--glass-scroll-filter\)/);
 
   const waterdropChatCss = read('public/waterdrop-chat.css');
-  assert.doesNotMatch(waterdropChatCss, /backdrop-filter:\s*blur\(/);
   assert.doesNotMatch(waterdropChatCss, /mask-composite:\s*exclude/);
+  assert.match(waterdropChatCss, /border-top-color:var\(--glass-rim-top/);
   assert.match(waterdropChatCss, /data-wallpaper-tone="dark"\] \.topbar \.back-btn::before/);
   assert.match(waterdropChatCss, /data-wallpaper-tone="dark"\] \.classic-compose-row > \.icon-btn::before/);
+  assert.match(waterdropChatCss, /data-wallpaper-tone="dark"\] \.message-quote/);
+
+  const voiceHoldCss = read('public/voice-hold.css');
+  assert.doesNotMatch(voiceHoldCss, /html\[data-skin="waterdrop"\] \.vg-bubble[^}]*rgba\(162,\s*236,\s*152/);
+  assert.match(voiceHoldCss, /html\[data-skin="waterdrop"\] \.vg-time\{/);
+  assert.match(voiceHoldCss, /html\[data-skin="waterdrop"\] \.vg-bubble\{[\s\S]*border-top-color:/);
+
+  const waterdropChatJs = read('public/waterdrop-chat.js');
+  assert.match(waterdropChatJs, /const dark=mean<92/);
+  assert.match(waterdropChatJs, /resolve\(dark \? 'dark' : busy \? 'busy' : 'light'\)/);
 
   const skinsCss = read('public/skins.css');
-  assert.doesNotMatch(skinsCss, /backdrop-filter:\s*blur\(/);
   assert.doesNotMatch(skinsCss, /mask-composite:\s*exclude/);
 
   const viewStackJs = read('src/web/core/view-stack.js');

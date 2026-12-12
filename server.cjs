@@ -23,9 +23,10 @@ const MessageStore=require('./lib/message-store.cjs');
 const {MAX_MEMORY_BACKLOG}=require('./lib/engine/modules/memory.cjs');
 const AndroidAssets=require('./lib/android-assets.cjs');
 const Waterdrop=require('./lib/waterdrop-activation.cjs');
+const Moon=require('./lib/moon-activation.cjs');
 const scrypt=promisify(crypto.scrypt),VERSION=require('./package.json').version;
 // Server-only releases keep the cache key shipped in the current web and Android UI.
-const ICON_VERSION='0.13.13';
+const ICON_VERSION='0.16.0';
 const MAX_BACKUP_BYTES=88*1024*1024;
 const zlib=require('node:zlib');
 const compressibleStatic=new Set(['.html','.js','.css','.svg','.webmanifest']);
@@ -40,7 +41,9 @@ const metadataActions=new Set([
   'sticker.add','sticker.delete','sticker.semantic.save','role.stickers.add',
   'message.favorite','image.favorite','favorite.save','favorite.delete','favorite.deleteMany','memory.save','memory.delete',
   'moment.create','moment.like','moment.comment','moment.comment.delete','moment.delete','moment.notifications.read',
-  'ledger.save','ledger.delete','farm.plant','farm.harvest','farm.water'
+  'ledger.save','ledger.delete',
+  'worldbook.settings.save','worldbook.save','worldbook.delete','worldbook.toggle','worldbook.bind','worldbook.bindRole',
+  'worldbook.entry.save','worldbook.entry.delete','worldbook.entry.toggle','worldbook.import'
 ]);
 const UPDATE_MAINTENANCE_PHASES=new Set(['backing-up','installing','verifying','rolling-back']);
 const safeEqual=(a,b)=>{
@@ -66,6 +69,13 @@ function createApp(options={}){
   const localMode=options.localMode??process.env.PIPI_LOCAL_MODE==='1';
   const ProviderAddressContext=require('./lib/local-provider-address-context.cjs');
   const localGateSecret=options.localGateSecret;
+  let phoneSync;
+  const phoneVault=require('./lib/phone-vault.cjs').create(options.phoneProfile);
+  function protectedState(state){
+    if(!phoneVault)return state;
+    const stored={...state,settings:structuredClone(state.settings)};
+    phoneVault.seal(stored);return stored;
+  }
   const sessionLifetime=30*86400000,sessionRenewAfter=86400000;
   const proxy=require('./lib/trusted-proxy.cjs').create(options.trustProxy??process.env.TRUST_PROXY??'');
   const updateDir=options.updates?.updateDir??process.env.PIPI_UPDATE_DIR;
@@ -116,7 +126,14 @@ function createApp(options={}){
   const publicKeyInput=options.waterdropPublicKey||fs.readFileSync(path.join(__dirname,'lib','waterdrop-public.pem'));
   const waterdropPublicKey=publicKeyInput instanceof crypto.KeyObject?publicKeyInput:crypto.createPublicKey(publicKeyInput);
   if(waterdropPublicKey.asymmetricKeyType!=='ed25519')throw new Error('水滴激活公钥必须为 Ed25519');
-  const appearance=()=>({installationId,waterdropActivated:Waterdrop.verifyCode(installationId,getMeta('waterdropCode'),waterdropPublicKey)});
+  const presetKeyInput=options.presetMarketPublicKey||waterdropPublicKey;
+  const presetMarketPublicKey=presetKeyInput instanceof crypto.KeyObject?presetKeyInput:crypto.createPublicKey(presetKeyInput);
+  if(presetMarketPublicKey.asymmetricKeyType!=='ed25519')throw new Error('设定市场激活公钥必须为 Ed25519');
+  const presetMarketUrl=String(options.presetMarketUrl??process.env.PIPI_PRESET_MARKET_URL??'').trim();
+  const moonKeyInput=options.moonPublicKey||Moon.publicKey;
+  const moonPublicKey=moonKeyInput instanceof crypto.KeyObject?moonKeyInput:moonKeyInput?crypto.createPublicKey(moonKeyInput):null;
+  if(moonPublicKey&&(moonPublicKey.type!=='public'||moonPublicKey.asymmetricKeyType!=='ed25519'))throw new Error('月白激活公钥必须为 Ed25519');
+  const appearance=()=>({installationId,moonAvailable:!!moonPublicKey,moonActivated:Moon.verifyCode(installationId,getMeta('moonCode'),moonPublicKey),waterdropActivated:Waterdrop.verifyCode(installationId,getMeta('waterdropCode'),waterdropPublicKey)});
   if(!db.prepare('SELECT id FROM app WHERE id=1').get()){
     const initialState=options.initialState||S.initial;
     db.prepare('INSERT OR IGNORE INTO app(id,json) VALUES(1,?)').run(JSON.stringify(initialState()));
@@ -173,6 +190,7 @@ function createApp(options={}){
   };
   const parse=(json,beforeDefaults)=>{
     const started=tick(),state=JSON.parse(json);
+    phoneVault?.open(state);
     note('parse',started);
     // Capture stored values before time-dependent defaults (for example status expiry) change them.
     beforeDefaults?.(state);
@@ -213,7 +231,7 @@ function createApp(options={}){
       const old=previous?.get(key);
       let field=old;
       if(!old||!isDeepStrictEqual(old.value,value)){
-        const json=JSON.stringify(value);
+        const json=JSON.stringify(key==='settings'&&phoneVault?protectedState(state).settings:value);
         if(json===undefined)continue;
         const entry=JSON.stringify(key)+':'+json;
         field={value,json,entry,bytes:Buffer.byteLength(entry)};
@@ -322,7 +340,18 @@ function createApp(options={}){
           cursor=rows.at(-1).seq;
         }
       }
-      const rows=db.prepare(`SELECT json FROM messages WHERE ${clauses.join(' AND ')} AND seq>=? ORDER BY seq`).iterate(...params,start).map(row=>JSON.parse(row.json)).toArray();
+      let headEnd=0;
+      if(start&&compression.strategy==='summary'){
+        const batch=require('./lib/engine/summary-history.cjs').BATCH_TURNS;
+        const events=db.prepare(`SELECT seq,id,sender FROM messages WHERE ${clauses.join(' AND ')} AND seq<? AND sender IN ('user','assistant') ORDER BY seq`);
+        let replies=0,answered=false;headEnd=start;
+        for(const row of events.iterate(...params,start)){
+          if(row.sender==='user'&&answered){if(++replies>=batch){headEnd=row.seq;break;}answered=false;}
+          if(row.sender==='assistant'||toolSet.has(row.id))answered=true;
+        }
+      }
+      const window=headEnd?'(seq>=? OR seq<?)':'seq>=?';
+      const rows=db.prepare(`SELECT json FROM messages WHERE ${clauses.join(' AND ')} AND ${window} ORDER BY seq`).iterate(...params,start,...(headEnd?[headEnd]:[])).map(row=>JSON.parse(row.json)).toArray();
       if(marker)rows.unshift(marker);
       // records() resolves the target before filtering summarized or ineligible history.
       if(anchor&&rows.at(-1)?.id!==targetId)rows.push(JSON.parse(anchor.json));
@@ -340,7 +369,15 @@ function createApp(options={}){
   const getMessageRole=id=>db.prepare('SELECT role_id FROM messages WHERE id=?').get(id)?.role_id;
   const getMessageSourceStmt=db.prepare("SELECT role_id, json_extract(json,'$.meta.kind') kind, json_extract(json,'$.meta.forwardedFromRole') fwd FROM messages WHERE id=?");
   const getMessageSource=id=>getMessageSourceStmt.get(id);
-  function getRecentRoleMessages(roleId){
+  function getRecentRoleMessages(roleId,purpose){
+    // Public posts must be checked against actual private text, even when a
+    // summary or turn limit has removed it from the model's chat context.
+    if(purpose==='private-quotes'){
+      if(!messageStore.normalized())return readRoleState(roleId).messages;
+      return db.prepare(`SELECT json FROM messages WHERE role_id=? AND
+        ((sender IN ('user','assistant') AND type IN ('text','voice')) OR json_extract(json,'$.meta.recalledBy')='user')
+        ORDER BY seq DESC LIMIT 500`).all(roleId).map(row=>JSON.parse(row.json));
+    }
     if(!messageStore.normalized())return readRoleState(roleId).messages.slice(-30);
     return db.prepare('SELECT json FROM messages WHERE role_id=? ORDER BY seq DESC LIMIT 30').all(roleId).reverse().map(row=>MessageStore.freeze(JSON.parse(row.json)));
   }
@@ -354,15 +391,15 @@ function createApp(options={}){
   }
   const stateResponse=(req,state,extra={})=>req.headers['x-pipi-state-mode']==='delta'?{...extra,sync:syncResponse(req,req.headers['x-pipi-sync-cursor'])}:{...extra,state:S.publicState(typeof state==='function'?state():state)};
   const clients=new Set(),sseLastClosedAt=new Map();let runtime,stickerQueue;
-  const hasActiveSse=hash=>{for(const client of clients)if(client.hash===hash&&!client.res.destroyed&&!client.res.writableEnded)return true;return false;};
+  const hasActiveSse=(hash,uiOnly=false)=>{for(const client of clients)if(client.hash===hash&&(!uiOnly||client.role!=='notify')&&!client.res.destroyed&&!client.res.writableEnded)return true;return false;};
   const lastSseClosedAt=hash=>sseLastClosedAt.get(hash)||0;
   function publishToSession(hash,event,data,{single=false}={}){
     const frame=`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
     let delivered=false;
     for(const client of clients){
-      if(client.hash!==hash)continue;
+      if(client.hash!==hash||client.role==='notify'&&(event==='direct-request'||event==='direct-cancel'))continue;
       if(client.expires<=Date.now()||client.res.destroyed||client.res.writableEnded){client.res.end();clients.delete(client);continue;}
-      if((client.res.writableLength||0)>64*1024){client.res.destroy();clients.delete(client);continue;}
+      if((client.res.writableLength||0)>(client.role==='notify'?64*1024:2*1024*1024)){client.res.destroy();clients.delete(client);continue;}
       client.res.write(frame);
       delivered=true;
       if(single)break;
@@ -371,12 +408,13 @@ function createApp(options={}){
   }
   const directRelay=require('./lib/direct-relay.cjs').create({
     localMode,
-    hasActiveSse,
+    hasActiveSse:hash=>hasActiveSse(hash,true),
     publishToSession,
     ...options.directRelay,
   });
   const webPush=require('./lib/web-push.cjs').create({
     db,getMeta,setMeta,getState:readMeta,
+    sessionScope:androidSessionScope,incomingAfter:messageStore.incomingAfter,
     getMessage:id=>messageStore.byId(id),
     sessionValid:hash=>Boolean(sessionExpiryStmt.get(hash,Date.now())),
     hasActiveSse,lastSseClosedAt,localMode,
@@ -384,6 +422,7 @@ function createApp(options={}){
   });
   const pushDispatcher=require('./lib/push-dispatcher.cjs').create({transports:{...options.pushTransports,fcm:require('./lib/android-fcm.cjs').create({
     credentialFile:process.env.PIPI_FCM_SERVICE_ACCOUNT_FILE,...options.fcm,getMeta,setMeta,getState:read,
+    incomingAfter:messageStore.incomingAfter,
     getMessage:id=>messageStore.byId(id),
     sessionValid:hash=>Boolean(sessionExpiryStmt.get(hash,Date.now())),
     sessionScope:androidSessionScope
@@ -421,11 +460,11 @@ function createApp(options={}){
       throw e;
     }
   }
-  function mutate(fn,{messages=true}={}){
+  function mutate(fn,{messages=true,historyImport=false}={}){
     const started=tick();
     if(probe)probe('mutate.start',0);
     let change,snapshot,committedStamp,beforeFields,appendKind,fromRevision;
-    const result=transaction(()=>{
+    const result=require('./lib/engine/memory-store.cjs').withMutation(db,dataDir,()=>transaction(()=>{
       const stamp=storageStamp.get();
       const current=fresh(stamp)?{state:cachedState,fields:cachedFields,bytes:cachedMetaBytes}:readMetadataSnapshot();
       if(current.state!==cachedState)messageStore.invalidate();
@@ -458,7 +497,7 @@ function createApp(options={}){
       return {
         state,value
       };
-    });
+    }));
     const cacheAt=tick();
     messageStore.accept(change);
     const current=normalizeState(structuredClone(snapshot.state));
@@ -469,13 +508,14 @@ function createApp(options={}){
     const fields=[...snapshot.fields].filter(([key,field])=>key!=='messages'&&key!=='revision'&&beforeFields.get(key)?.json!==field.json).map(([key])=>key);
     const journalAt=tick();syncJournal.commitChanges({fromRevision,revision:result.state.revision,upsert:change.upsert.map(row=>row.message.id),deleted:change.deleted,fields,reordered:change.reordered,removedFields:[...beforeFields.keys()].some(key=>!snapshot.fields.has(key))});note('journal.after',journalAt);
     publish('revision',{revision:result.state.revision});
-    pushDispatcher.publishChanges(result.state,change.upsert);
+    if(!historyImport){
+      pushDispatcher.publishChanges(result.state,change.upsert);
+      if(change.upsert.length)phoneSync?.changed?.();
+    }
     if(messages===false||change.sparse)Object.defineProperty(result.state,'messages',{enumerable:true,configurable:true,get:()=>messageStore.messages()});
     note('mutate.total',started,appendKind);
     return result;
   }
-  const farmState=readMeta(),farmCutoff=Time.addDays(Time.dayKey(Date.now(),farmState.settings.timezone||'UTC'),-29);
-  if(farmState.farm.visits.some(visit=>visit.date<farmCutoff))mutate(state=>{state.farm.visits=state.farm.visits.filter(visit=>visit.date>=farmCutoff);},{messages:false});
   const {migrateLegacy,diskSpace,prepareLargeLegacyBackup}=require('./lib/media-migration.cjs');
   const migrationKey='mediaMigration',retentionStartKey='mediaRetentionStartedAt';
   const readMigration=()=>JSON.parse(getMeta(migrationKey)||'null');
@@ -497,7 +537,7 @@ function createApp(options={}){
       transaction(()=>{
         if(changed){
           state.revision++;
-          messageStore.replace(state);
+          messageStore.replace(protectedState(state));
         }
         setMeta(migrationKey,JSON.stringify(result));
         if(!getMeta(retentionStartKey))setMeta(retentionStartKey,String(result.completedAt));
@@ -514,7 +554,7 @@ function createApp(options={}){
         if(source)favorite.roleId=source.roleId;
       }
     }
-    const migratedJson=JSON.stringify(messageStore.normalized()?MessageStore.metadata(migrated):migrated);
+    const migratedJson=JSON.stringify(protectedState(messageStore.normalized()?MessageStore.metadata(migrated):migrated));
     if(migratedJson!==storedJson())db.prepare('UPDATE app SET json=? WHERE id=1').run(migratedJson);
   }
   const Retention=require('./lib/media-retention.cjs'),mediaClock=options.mediaClock||Date.now;
@@ -664,11 +704,11 @@ function createApp(options={}){
         require('./lib/engine/execution.cjs').pruneHistory(state,Date.now(),getRoleMessage);
         for(const message of state.messages)if(message.status==='pending'){message.status='error';message.error='服务重启中断了请求，请重试';}
         const changed=state.messages.filter(message=>JSON.stringify(message)!==original.get(message.id));
-        if(!changed.length&&JSON.stringify(MessageStore.metadata(state))===raw)return;
+        if(!changed.length&&JSON.stringify(protectedState(MessageStore.metadata(state)))===raw)return;
         const bytes=stats.bytes+changed.reduce((sum,message)=>sum+Buffer.byteLength(JSON.stringify(message))-Buffer.byteLength(original.get(message.id)),0);
-        Object.defineProperty(state,Symbol.for('pipi.limitBytes'),{value:()=>Buffer.byteLength(JSON.stringify(MessageStore.metadata(state)))+bytes+Math.max(0,stats.count-1)});
+        Object.defineProperty(state,Symbol.for('pipi.limitBytes'),{value:()=>Buffer.byteLength(JSON.stringify(protectedState(MessageStore.metadata(state))))+bytes+Math.max(0,stats.count-1)});
         S.limit(state);if(changed.length)state.revision++;
-        messageStore.updateRows(changed);db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(MessageStore.metadata(state)));
+        messageStore.updateRows(changed);db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(protectedState(MessageStore.metadata(state))));
         syncJournal.reset(state.revision);
       });
     }else{
@@ -799,11 +839,13 @@ function createApp(options={}){
     if(includeModelKeys)payload.modelKeys=Models.backupKeys(current.settings.ai);
     return payload;
   }
-  function buildLegacyBackup(current,includeModelKeys){
+  function buildLegacyBackup(current,includeModelKeys,{allowMissingMedia=false}={}){
     const payload=backupPayload(current,includeModelKeys);
     const remaining=MAX_BACKUP_BYTES-Buffer.byteLength(JSON.stringify({backup:payload,confirm:true}))-10;
     if(remaining<2)S.fail('备份资料超过大小限制',413);
-    payload.media=Media.backupImages(dataDir,payload.state,remaining);
+    const missing=allowMissingMedia?[]:undefined;
+    payload.media=Media.backupImages(dataDir,payload.state,remaining,undefined,missing,{skipCorrupt:allowMissingMedia});
+    if(missing?.length)payload.unavailableMedia=missing;
     return payload;
   }
   async function withBackupSnapshot(includeKeys,send){
@@ -836,11 +878,13 @@ function createApp(options={}){
       }
       const remaining=MAX_BACKUP_BYTES-Buffer.byteLength(JSON.stringify({backup:payload,confirm:true}))-10-messageBytes-Math.max(0,count-1);
       if(remaining<2)S.fail('备份资料超过大小限制',413);
-      payload.media=Media.backupImages(dataDir,payload.state,remaining,refs);
+      const unavailable=[];
+      payload.media=Media.backupImages(dataDir,payload.state,remaining-25,refs,unavailable);
+      if(unavailable.length)payload.unavailableMedia=unavailable;
       const accepted=JsonResponse.negotiate(res.req.headers['accept-encoding']);
       res.setHeader('Vary',JsonResponse.vary(res.getHeader('Vary')));
       if(!accepted.encoding&&!accepted.identityAllowed){res.writeHead(406);res.end();return;}
-      res.setHeader('Content-Disposition',`attachment; filename="pipi-backup-${payload.exportedAt.slice(0,10)}.json"`);
+      res.setHeader('Content-Disposition',`attachment; filename="pipi-backup-${payload.exportedAt.slice(0,10)}${unavailable.length?'-partial-'+unavailable.length:''}.json"`);
       res.writeHead(200,{'Content-Type':'application/json; charset=utf-8',...(accepted.encoding?{'Content-Encoding':accepted.encoding}:{})});
       const source=Readable.from(require('./lib/streaming-backup.cjs').jsonBytes(payload,messageRows));
       const compressor=accepted.encoding==='br'?zlib.createBrotliCompress({params:{[zlib.constants.BROTLI_PARAM_QUALITY]:3}}):accepted.encoding==='gzip'?zlib.createGzip({level:3}):null;
@@ -950,24 +994,24 @@ function createApp(options={}){
     const frame=`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
     for(const client of clients){
       if(client.expires<=Date.now()||client.res.destroyed||client.res.writableEnded){client.res.end();clients.delete(client);continue;}
-      if((client.res.writableLength||0)>64*1024){client.res.destroy();clients.delete(client);continue;}
+      if((client.res.writableLength||0)>(client.role==='notify'?64*1024:2*1024*1024)){client.res.destroy();clients.delete(client);continue;}
       client.res.write(frame);
     }
   }
-  function eventStream(req,res,auth,heartbeatValue=null){
+  function eventStream(req,res,auth,heartbeatValue=null,role=null){
     if(heartbeatValue!==null&&(!/^\d+$/.test(heartbeatValue)||Number(heartbeatValue)<15||Number(heartbeatValue)>60))S.fail('实时心跳间隔应为15到60秒');
     const heartbeatMs=heartbeatValue===null?15000:Number(heartbeatValue)*1000;
     if(clients.size>=32)S.fail('实时连接过多，请关闭多余页面',429,'RATE_LIMIT');
     req.socket?.setKeepAlive?.(true,30000);
     res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-cache','Connection':'keep-alive','X-Accel-Buffering':'no','X-Pipi-Heartbeat-Seconds':String(heartbeatMs/1000)});
-    const client={res,hash:auth.hash,expires:auth.expires};clients.add(client);
+    const client={res,hash:auth.hash,expires:auth.expires,role:role==='notify'?'notify':'ui'};clients.add(client);
     sseLastClosedAt.delete(auth.hash);
     res.write(`event: revision\ndata: ${JSON.stringify({revision:clientSync.currentRevision()})}\n\n`);
     for(const value of runtime.typingState())res.write(`event: typing\ndata: ${JSON.stringify(value)}\n\n`);
     const heartbeat=setInterval(()=>{
       try{
         if(res.destroyed||res.writableEnded){res.end();return;}
-        if((res.writableLength||0)>64*1024){res.destroy();return;}
+        if((res.writableLength||0)>(client.role==='notify'?64*1024:2*1024*1024)){res.destroy();return;}
         const current=(db.prepare===defaultDbPrepare?sessionExpiryStmt:db.prepare('SELECT expires FROM sessions WHERE hash=? AND expires>?')).get(auth.hash,Date.now());
         if(!current){res.end();return;}
         client.expires=current.expires;
@@ -979,11 +1023,12 @@ function createApp(options={}){
       if(!hasActiveSse(auth.hash)){
         sseLastClosedAt.set(auth.hash,Date.now());
         if(sseLastClosedAt.size>500)sseLastClosedAt.delete(sseLastClosedAt.keys().next().value);
-        directRelay.onSseClosed(auth.hash);
       }
+      if(client.role!=='notify')directRelay.onSseClosed(auth.hash);
     });
   }
   const routeContext={
+    phoneRead:(roleId,id)=>phoneSync?.read?.(roleId,id),
     localMode,
     Readable,Retention,VERSION,account,androidFcm,androidSessionScope,androidUpdates,appearance,
     assertWritable,authorized,body,checkProviderUrls,cleanupKey,clients,dataDir,db,digest,directRelay,
@@ -992,7 +1037,7 @@ function createApp(options={}){
     mutate,options,passwordHash,pipeline,providerUrls,proxy,publish,pushDispatcher,rate,rawBody,read,
     readMemoryContext,readMeta,recordBackup,recordCleanup,restoreBusy,retentionStartedAt,revokeOthers,
     safeEqual,session,setMeta,setupTokenRequired,stateResponse,storageLock,storageView,streamingBackup,
-    syncJournal,syncResponse,transaction,transfer,updates,waterdropPublicKey,webPush,withBackupSnapshot,
+    syncJournal,syncResponse,transaction,transfer,updates,waterdropPublicKey,moonPublicKey,presetMarketPublicKey,presetMarketUrl,webPush,withBackupSnapshot,
     get activeUploads(){return activeUploads;},
     set activeUploads(value){activeUploads=value;},
     get backgroundInFlight(){return backgroundInFlight;},
@@ -1012,7 +1057,9 @@ function createApp(options={}){
     get storageOperation(){return storageOperation;},
     set storageOperation(value){storageOperation=value;},
   };
+  phoneSync=require('./lib/phone-sync.cjs').create(routeContext,{buildLegacyBackup,vault:phoneVault});
   const accountRoutes=require('./lib/routes/account.cjs').create(routeContext);
+  const presetMarketRoutes=require('./lib/routes/preset-market.cjs').create(routeContext);
   const updatesRoutes=require('./lib/routes/updates.cjs').create(routeContext);
   const androidRoutes=require('./lib/routes/android.cjs').create(routeContext);
   const mediaRoutes=require('./lib/routes/media.cjs').create(routeContext);
@@ -1044,7 +1091,15 @@ function createApp(options={}){
     }
     const p=u.pathname;
     if(localMode&&localGateSecret&&req.method==='POST'){
+      if(phoneVault&&p==='/__local/phone-status'&&safeEqual(req.headers['x-pipi-local-gate'],localGateSecret)){
+        return json(res,200,phoneSync.status());
+      }
       if(p==='/__local/checkpoint')return json(res,200,{main:db.prepare('PRAGMA wal_checkpoint(PASSIVE)').get(),memory:require('./lib/engine/memory-store.cjs').checkpoint(dataDir)});
+      if(p==='/__local/wake'){
+        if(phoneVault)void phoneSync.sync();
+        const woken=await runtime.wake({force:u.searchParams.get('force')==='1'});
+        return json(res,200,{ok:true,woken,at:Date.now()});
+      }
       if(p==='/__local/shutdown'){
         res.setHeader('Connection','close');res.once('finish',()=>setImmediate(()=>app.close().catch(error=>logger.error('Local shutdown failed:',error))));
         return json(res,200,{stopping:true});
@@ -1059,8 +1114,8 @@ function createApp(options={}){
       require('./lib/local-mode-policy.cjs').assertRoute(localMode,'POST',p);
       rate('api:'+clientAddress,180,60000);
       const payload=await beaconBody(req,16*1024);
-      webPush.reportVisibility(beaconAuth.hash,payload.deviceId,payload.hidden);
-      directRelay.reportVisibility(beaconAuth.hash,payload.deviceId,payload.hidden);
+      webPush.reportVisibility(beaconAuth.hash,payload.deviceId,payload.hidden,{tabId:payload.tabId,closed:payload.closed});
+      if(payload.focusOnly!==true)directRelay.reportVisibility(beaconAuth.hash,payload.deviceId,payload.hidden);
       res.writeHead(204);res.end();return;
     }
     if(req.method==='POST'&&p==='/api/direct/alive'){
@@ -1080,24 +1135,32 @@ function createApp(options={}){
     const mutating=!['GET','HEAD'].includes(req.method),auth=authorized(req,mutating,res);
     if(req.method==='GET'&&p==='/api/account')return accountRoutes.getAccount(res,auth);
     if(mutating&&p!=='/api/logout')assertWritable();
+    if(req.method==='POST'&&(p==='/api/phone/snapshot'||p==='/api/phone/sync'))return phoneSync.remote(req,res,p,auth);
+    if(phoneVault&&req.method==='POST'){
+      if(p==='/api/logout')phoneSync.logout();
+      if(p==='/api/restore'||p==='/api/restore/tar'||p==='/api/account/password')S.fail('请在独立单机模式恢复备份，账号密码请到服务器修改',409,'PHONE_PAIRED');
+    }
     if(req.method==='GET'&&p==='/api/android-updates/latest')return androidRoutes.getAndroidUpdatesLatest(req,res,clientAddress);
     if(req.method==='GET'&&p.startsWith('/api/android-updates/apk/'))return androidRoutes.getAndroidUpdatesApk(req,res,clientAddress,p);
     if(req.method==='GET'&&p==='/api/updates/status')return updatesRoutes.getUpdatesStatus(res);
     if(req.method==='GET'&&p==='/api/updates/check')return updatesRoutes.getUpdatesCheck(res,clientAddress,u);
     if(req.method==='POST'&&p==='/api/updates/install')return updatesRoutes.postUpdatesInstall(req,res,clientAddress);
-    if(mutating&&p!=='/api/logout'&&await updateMaintenance())S.fail('小手机正在更新，请稍后再试',503,'UPDATE_IN_PROGRESS');
+    if(mutating&&p!=='/api/logout'&&await updateMaintenance())S.fail('屁屁机正在更新，请稍后再试',503,'UPDATE_IN_PROGRESS');
     if(mutating&&p!=='/api/logout'&&storageOperation==='restore')S.fail('资料正在恢复，请稍后重试',409,'BUSY');
     if(req.method==='POST'&&['/api/android/fcm/register','/api/android/fcm/unregister'].includes(p))return androidRoutes.postAndroidFcmRegister(req,res,p,auth);
     if(req.method==='GET'&&p==='/api/appearance')return accountRoutes.getAppearance(res);
+    if(req.method==='POST'&&p==='/api/appearance/moon')return accountRoutes.postAppearanceMoon(req,res);
     if(req.method==='POST'&&p==='/api/appearance/waterdrop')return accountRoutes.postAppearanceWaterdrop(req,res);
+    if(req.method==='GET'&&p==='/api/preset-market')return presetMarketRoutes.getPresetMarket(req,res,u);
+    if(req.method==='POST'&&p==='/api/preset-market/activate')return presetMarketRoutes.postPresetMarketActivate(req,res);
     if(req.method==='GET'&&p==='/api/backup/download')return backupRoutes.getBackupDownload(req,res,u,auth);
     if(req.method==='POST'&&p==='/api/restore/tar')return backupRoutes.postRestoreTar(req,res);
 
     if(req.method==='GET'&&p==='/api/storage')return mediaRoutes.getStorage(res);
     if(req.method==='GET'&&p==='/api/android/notifications')return androidRoutes.getAndroidNotifications(res,u);
-    if(req.method==='GET'&&p==='/api/android/fcm')return androidRoutes.getAndroidFcm(res,auth);
-    if(req.method==='GET'&&p==='/api/push/vapid')return pushRoutes.getPushVapid(res);
-    if(req.method==='GET'&&p==='/api/direct/target')return directRoutes.getDirectTarget(res);
+        if(req.method==='GET'&&p==='/api/android/fcm')return androidRoutes.getAndroidFcm(res,auth,u);
+    if(req.method==='GET'&&p==='/api/push/vapid')return pushRoutes.getPushVapid(res,auth,u.searchParams.get('deviceId'));
+    if(req.method==='GET'&&p==='/api/direct/target')return directRoutes.getDirectTarget(res,u.searchParams.get('enabled')==='1');
     if(req.method==='GET'&&p==='/api/state')return stateRoutes.getState(res,u);
     if(req.method==='GET'&&p==='/api/sync')return stateRoutes.getSync(req,res,u,auth);
     if(req.method==='GET'&&p==='/api/messages/global-search')return chatRoutes.getMessagesGlobalSearch(res,u);
@@ -1142,6 +1205,7 @@ function createApp(options={}){
         return accountRoutes.postAccountSessionsRevoke(res,auth);
       case '/api/push/subscribe':return pushRoutes.postPushSubscribe(res,auth,b);
       case '/api/push/unsubscribe':return pushRoutes.postPushUnsubscribe(res,auth,b);
+      case '/api/push/test':return pushRoutes.postPushTest(res,auth,b);
       case '/api/direct/hello':return directRoutes.postDirectHello(res,auth,b);
       case '/api/storage/retention':return mediaRoutes.postStorageRetention(req,res,auth,b);
       case '/api/backup/prepare':return backupRoutes.postBackupPrepare(req,res,auth,b);
@@ -1200,17 +1264,19 @@ function createApp(options={}){
     const types={
       '.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.ico':'image/x-icon','.webmanifest':'application/manifest+json','.woff2':'font/woff2'
     };
-    const contentType=types[path.extname(file)];
+    // Only the generated, public license register is readable as JSON.
+    const contentType=file==='/license-notices.json'?'application/json; charset=utf-8':types[path.extname(file)];
     if(!contentType)S.fail('文件类型不允许',404);
     const ext=path.extname(file),version=searchParams.get('v');
     if(file==='/index.html'&&publicRelease.bundled)res.setHeader('X-Pipi-Public-Shell',asset.version);
-    const encoding=compressibleStatic.has(ext)&&asset.bytes.length>1024?JsonResponse.negotiate(req.headers['accept-encoding']).encoding:null;
-    if(compressibleStatic.has(ext))res.setHeader('Vary','Accept-Encoding');
+    const compressible=compressibleStatic.has(ext)||file==='/license-notices.json';
+    const encoding=compressible&&asset.bytes.length>1024?JsonResponse.negotiate(req.headers['accept-encoding']).encoding:null;
+    if(compressible)res.setHeader('Vary','Accept-Encoding');
     const representation=asset.encodings?.[encoding];
     const etag=`"${asset.version}${encoding?'-'+encoding:''}${representation?'-'+representation.version:''}"`;
     let cache='public, max-age=0, must-revalidate';
     if(ext!=='.html'&&version===asset.version)cache='public, max-age=31536000, immutable';
-    else if(version===ICON_VERSION&&/^\/vendor\/(?:fake-world\/(?:icons|masks)|native-icons)\/[^/]+\.svg$/.test(file))cache='public, max-age=604800, immutable';
+    else if(version===ICON_VERSION&&/^\/(?:icons\/ui|vendor\/native-icons)\/[^/]+\.svg$/.test(file))cache='public, max-age=604800, immutable';
     res.setHeader('Cache-Control',cache);
     res.setHeader('ETag',etag);
     if(req.headers['if-none-match']===etag){res.writeHead(304);res.end();return;}
@@ -1275,10 +1341,10 @@ function createApp(options={}){
   // Large backups and memory imports can take minutes to upload; headersTimeout still limits slow request headers.
   server.requestTimeout=0;
   server.headersTimeout=15000;
-  server.keepAliveTimeout=5000;
-  runtime=ProviderAddressContext.run(localMode,()=>Runtime.create({localMode,directRelay,getState:read,getMetadata:readMeta,getRevision,readChatContext,readRoleState,readMemoryContext,getPendingMessages,getRoleMessage,getMessageRole,getMessageSource,getRecentRoleMessages,getLastMessage,getActiveChatRoles:at=>db.prepare("SELECT DISTINCT role_id FROM messages WHERE sender='user' AND status<>'demo' AND created_at>? AND created_at<=?").all(at-72*3600000,at).map(row=>row.role_id),getLastUserMessage:roleId=>db.prepare("SELECT id,created_at AS createdAt FROM messages WHERE role_id=? AND sender='user' ORDER BY seq DESC LIMIT 1").get(roleId)||null,mutate,publish,isInitialized:async()=>Boolean(getMeta('password'))&&storageOperation!=='restore'&&!await updateMaintenance()&&storageOperation!=='restore',externalBusy:()=>inFlight-backgroundInFlight,maxConcurrentChats:options.maxConcurrentChats,demoModel:options.demoModel,dataDir}));
+  server.keepAliveTimeout=12000;
+  runtime=ProviderAddressContext.run(localMode,()=>Runtime.create({localMode,companion:Boolean(phoneVault),directRelay,getState:read,getMetadata:readMeta,getRevision,readChatContext,readRoleState,readMemoryContext,getPendingMessages,getRoleMessage,getMessageRole,getMessageSource,getRecentRoleMessages,getLastMessage,getActiveChatRoles:at=>db.prepare("SELECT DISTINCT role_id FROM messages WHERE sender='user' AND status<>'demo' AND created_at>? AND created_at<=?").all(at-72*3600000,at).map(row=>row.role_id),getLastUserMessage:roleId=>db.prepare("SELECT id,created_at AS createdAt FROM messages WHERE role_id=? AND sender='user' ORDER BY seq DESC LIMIT 1").get(roleId)||null,mutate,publish,isInitialized:async()=>Boolean(getMeta('password'))&&(!phoneVault||phoneSync.active())&&storageOperation!=='restore'&&!await updateMaintenance()&&storageOperation!=='restore',externalBusy:()=>inFlight-backgroundInFlight,maxConcurrentChats:options.maxConcurrentChats,demoModel:options.demoModel,dataDir}));
   stickerQueue=ProviderAddressContext.run(localMode,()=>Stickers.create({getState:readMeta,mutate:fn=>mutate(fn,{messages:false}),dataDir,onUsage:runtime.onUsage}));
-  try{ProviderAddressContext.run(localMode,()=>stickerQueue.recover());}catch(error){logger.error('Unable to resume sticker analysis during startup:',error?.stack||String(error));}
+  try{if(!phoneVault)ProviderAddressContext.run(localMode,()=>stickerQueue.recover());}catch(error){logger.error('Unable to resume sticker analysis during startup:',error?.stack||String(error));}
   // The local demo may append its fixed samples through the ordinary write path.
   // This constructor callback is never exposed by production instances or HTTP.
   if(options.demoModel===true&&options.onDemoSamplesReady)options.onDemoSamplesReady((ids,build)=>{
@@ -1297,6 +1363,7 @@ function createApp(options={}){
   });
   const app={
     server,db,dataDir,runHousekeeping,webPush,directRelay,async listen(listenPort=port,listenHost=host){
+      if(phoneVault)await phoneSync.start();
       publicRelease??=localMode?await AndroidAssets.localRelease(options.publicDir||path.join(__dirname,'phone')):await AndroidAssets.release(options.publicDir,{buildDir:options.assetBuildDir});
       return new Promise((resolve,reject)=>{
         server.once('error',reject);
@@ -1307,6 +1374,7 @@ function createApp(options={}){
       });
     },async close(){
       closed=true;
+      if(phoneVault)await phoneSync.close();
       clearTimeout(mediaTimer);
       removeSpaceCheck();
       for(const item of transfers)item.controller.abort(Object.assign(new Error('服务器正在关闭'),{status:503}));
@@ -1327,6 +1395,7 @@ function createApp(options={}){
       await MediaThumbnails.close(dataDir);
       try{db.exec('PRAGMA wal_checkpoint(TRUNCATE)');}catch{}
       db.close();
+      phoneVault?.close();
     }
   };
   return app;

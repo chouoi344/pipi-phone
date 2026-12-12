@@ -91,3 +91,10 @@ test('context copies remain isolated across commits, rollback, and caller metada
   assert.equal(f.readers.readChatContext(f.role.id).messages.at(-1).content,'新回复');
   assert.throws(()=>{old.messages[0].content='污染历史';},TypeError);
 });
+
+test('大积压仅读取最早未整理批次和最近整轮，不从中间推进锚点',t=>{
+  const f=fixture(t,(_,role,add)=>{for(let i=0;i<200;i++){add('user','问'+i);add('assistant','答'+i);}}, {maxTurns:70,strategy:'summary'});
+  const rows=f.readers.readChatContext(f.role.id).messages;
+  assert.equal(rows.length,164);assert.equal(rows[0].content,'问0');assert.equal(rows[23].content,'答11');
+  assert.equal(rows[24].content,'问130');assert.equal(rows.at(-1).content,'答199');
+});

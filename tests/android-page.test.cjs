@@ -41,12 +41,31 @@ function fixture(options={}){
 }
 const parsed=f=>f.cache.get(scope);
 
-function cursorPort(f,supported=true){
-  const sent=[],port={postMessage(raw){const value=JSON.parse(raw);sent.push(value);this.onmessage({data:JSON.stringify({requestId:value.requestId,result:'ok',...(value.action==='ready'&&supported?{notificationCursor:true}:{})})});},close(){this.closed=true;}};
+function cursorPort(f,supported=true,notificationReconcile=false){
+  const sent=[],port={postMessage(raw){const value=JSON.parse(raw);sent.push(value);this.onmessage({data:JSON.stringify({requestId:value.requestId,result:'ok',...(value.action==='ready'&&supported?{notificationCursor:true,notificationReconcile}:{})})});},close(){this.closed=true;}};
   f.events.message({data:'pipi-session-port:cursor-document',ports:[port]});
   return {sent,port,cursors:()=>sent.filter(row=>row.action==='notification-cursor')};
 }
 const cursorState=messages=>({messages,roles:[],settings:{}});
+test('Android asks native to check posted alerts on confirmed unread changes without exposing contact IDs',()=>{
+  const f=fixture({sessionResume:true,sessionEvents:true,token:'cursor-document'});
+  const state=(...roles)=>({messages:[],roles,settings:{}}),a={id:'private-friend-a',unread:2},b={id:'private-friend-b',unread:1};
+  f.api.beginSession(scope,{cached:true});const peer=cursorPort(f,true,true);
+  const requests=()=>peer.sent.filter(row=>row.action==='notification-reconcile');
+  f.notices.rebase(state(a,b));assert.equal(requests().length,0,'offline snapshot cannot drive read cleanup');
+  f.confirmed(true);f.api.beginSession(scope);f.notices.rebase(state(a,b));assert.equal(requests().length,1);
+  f.notices.observeState(state(a,b), state(b,a));assert.equal(requests().length,1,'reordered contacts retrigger checks');
+  f.notices.observeState(state(a,b),state({...a,unread:0},b));assert.equal(requests().length,2,'read did not trigger check');
+  f.notices.observeState(state(b),state({...b,muted:true}));assert.equal(requests().length,3);
+  f.document.hidden=true;f.notices.observeState(state(),state(a,b));assert.equal(requests().length,3);
+  f.document.hidden=false;f.events.visibilitychange();assert.equal(requests().length,4);
+  assert.ok(requests().every(row=>row.scope===scope&&Object.keys(row).sort().join(',')==='action,requestId,scope'));
+  f.api.clearSession();peer.port.onmessage({data:JSON.stringify({event:'notification-cursor-ready'})});
+  assert.equal(requests().length,4,'old port still active');
+  const older=fixture({sessionResume:true,sessionEvents:true,token:'cursor-document',confirmed:true});
+  older.api.beginSession(scope);const oldPort=cursorPort(older);older.notices.rebase(state(a,b));
+  assert.equal(oldPort.sent.some(row=>row.action==='notification-reconcile'),false);
+});
 test('confirmed native state replays its initial zero cursor after port and native identity readiness',()=>{
   const f=fixture({sessionResume:true,sessionEvents:true,token:'cursor-document',confirmed:true});f.api.beginSession(scope);f.notices.rebase(cursorState([]));const peer=cursorPort(f);
   assert.deepEqual(peer.cursors().map(({scope,at,ids})=>({scope,at,ids})),[{scope,at:0,ids:[]}]);peer.port.onmessage({data:JSON.stringify({event:'notification-cursor-ready'})});assert.equal(peer.cursors().length,2,'identity/permission readiness resends the initial cursor without requiring another incoming message');f.flush();assert.deepEqual(f.prompts,[]);
@@ -156,6 +175,63 @@ test('foreground banner ignores the current friend, muted/blocked friends and ba
   const next={...base,messages:roles.map(role=>({id:role.id,roleId:role.id,sender:'assistant',status:'sent',createdAt:Date.now(),type:'text',content:'message'}))};f.api.observeState(base,next);let notice=f.shell.children.find(node=>node.className==='android-chat-notice');assert.equal(notice.dataset.roleId,'four');notice.onclick();assert.deepEqual(f.messages,['four']);
   f.api.observeState(next,next);assert.equal(f.shell.children.some(node=>node.className==='android-chat-notice'),false);f.document.hidden=true;f.api.observeState(base,next);assert.equal(f.shell.children.some(node=>node.className==='android-chat-notice'),false);
 });
+function noticeBatch(f){
+  const names=['甲','乙','丙','丁','戊','己','庚'];
+  let previous={messages:[],settings:{},roles:names.map(id=>({id,name:id,unread:1}))};
+  f.notices.rebase(previous);
+  return (senders='',changes={})=>{
+    const messages=[...previous.messages];
+    for(const roleId of senders)messages.push({id:'m'+messages.length,roleId,sender:'assistant',status:'sent',type:'text',content:'正文'+messages.length,createdAt:10});
+    const next={...previous,messages,roles:previous.roles.map(role=>({...role,...changes[role.id]}))};
+    f.notices.observeState(previous,next);previous=next;
+    return f.shell.children.find(node=>node.className==='android-chat-notice');
+  };
+}
+for(const web of [false,true])test((web?'web':'android')+' batches group distinct senders, exclude ineligible friends, and open the unread list once',()=>{
+  const f=fixture({web});f.route({name:'chat',arg:'甲'});
+  const batch=noticeBatch(f);let attempts=0;
+  f.notices.connect({openUnreadChats:()=>++attempts>1});
+  const summary=batch('甲乙乙丙丁戊己庚',{丁:{muted:true},戊:{permissions:{blocked:true}},己:{unread:0},庚:{deleted:true}});
+  assert.equal(summary.dataset.friendCount,'2');assert.equal(summary.dataset.roleId,undefined);
+  assert.equal(summary.children[1].children[0].textContent,'2 位好友有新消息');
+  assert.equal(summary.children[1].children[1].textContent,'点击查看未读聊天');
+  assert.equal(summary.attributes['aria-label'],'2 位好友有新消息，查看未读聊天');
+  assert.equal(batch(),summary,'unchanged deliveries do not restart the timer or replace the target');
+  summary.onclick();assert.equal(summary.isConnected,true,'a blocked navigation leaves the notice available');
+  summary.onclick();summary.onclick();assert.equal(summary.isConnected,false);
+  assert.equal(attempts,2);assert.deepEqual(f.messages,[]);assert.equal(batch(),undefined,'a replay stays quiet');
+  const single=batch('丙丙');assert.equal(single.dataset.roleId,'丙');
+  assert.equal(single.children[1].children[1].textContent,'[2条] 正文9');single.onclick();assert.deepEqual(f.messages,['丙']);
+});
+test('a visible summary follows reads, mutes, blocks and navigation without marking another friend read',()=>{
+  const f=fixture();f.route({name:'wallet'});const batch=noticeBatch(f);
+  assert.equal(batch('甲乙丙丁戊').dataset.friendCount,'5');
+  assert.equal(batch('',{甲:{unread:0},乙:{muted:true},丙:{permissions:{blocked:true}}}).dataset.friendCount,'2');
+  f.route({name:'chat',arg:'丁'});f.notices.navigated('丁');const last=batch();
+  assert.equal(last.dataset.roleId,'戊');assert.equal(last.children[1].children[1].textContent,'正文4');
+  assert.equal(batch('',{戊:{unread:0}}),undefined);assert.deepEqual(f.messages,[]);
+});
+test('a new sender during a press waits for the original tap, even when the held message is read elsewhere',()=>{
+  for(const alreadyRead of [false,true]){
+    const f=fixture();f.route({name:'wallet'});const batch=noticeBatch(f),held=batch('甲');
+    const pointer={pointerId:1,isPrimary:true,button:0,clientX:100,clientY:70};
+    held.onpointerdown({...pointer,type:'pointerdown'});assert.equal(batch('乙',alreadyRead?{甲:{unread:0}}:{}),held);
+    held.onpointerup({...pointer,type:'pointerup'});held.onclick({detail:1});
+    assert.deepEqual(f.messages,alreadyRead?[]:['甲']);
+    if(alreadyRead)f.flush();
+    assert.equal(batch().dataset.roleId,'乙');
+  }
+});
+test('cancelled drags merge fresh senders and clearing the session drops deferred notices',()=>{
+  for(const clear of [false,true]){
+    const f=fixture();f.route({name:'wallet'});const batch=noticeBatch(f),held=batch('甲');
+    const pointer={pointerId:1,isPrimary:true,button:0,clientX:100,clientY:70};
+    held.onpointerdown({...pointer,type:'pointerdown'});batch('乙乙');
+    held.onpointercancel({...pointer,type:'pointercancel'});if(clear)f.notices.clear();f.flush();
+    if(clear)assert.equal(f.shell.children.length,1);
+    else assert.equal(batch().dataset.friendCount,'2');
+  }
+});
 test('quiet hours keep foreground banners for messages that have already arrived',()=>{
   const f=fixture({now:Date.parse('2026-11-22T23:30:00Z')});f.route({name:'chats'});const start='22:00',end='07:00';
   const base={messages:[],roles:[{id:'one',name:'一',unread:1}],settings:{timezone:'UTC',modules:{outreach:{quietHoursEnabled:true,quietStart:start,quietEnd:end}}}},next={...base,messages:[{id:'new',roleId:'one',sender:'assistant',status:'sent',createdAt:Date.parse('2026-11-22T23:30:00Z'),type:'text',content:'message'}]};f.api.observeState(base,next);assert.equal(f.shell.children.length,2);
@@ -187,6 +263,7 @@ test('swiping a banner consumes release activation and keeps incoming messages f
   f.flush();assert.equal(notice.isConnected,true);
   const up=pointer('pointerup',122,38);notice.onpointerup(up);const click={detail:1,preventDefault(){this.prevented=true;},stopPropagation(){}};notice.onclick(click);
   assert.equal(click.prevented,true);assert.deepEqual(f.messages,[]);assert.equal(notice.isConnected,true);f.flush();assert.equal(notice.isConnected,false);
+  assert.equal(f.shell.children.at(-1).dataset.roleId,'two','a swipe dismisses only the banner the user actually saw');
 });
 test('cancelled or short banner drags keep the banner and the next ordinary tap still opens its original friend',()=>{
   const f=fixture();f.route({name:'wallet'});const base={messages:[],roles:[{id:'one',name:'一',unread:1}],settings:{}},next={...base,messages:[{id:'a',roleId:'one',sender:'assistant',status:'sent',createdAt:Date.now(),type:'text',content:'first'}]};f.api.observeState(base,next);const notice=f.shell.children.at(-1);
@@ -370,4 +447,106 @@ test('an Android photo cannot follow another chat, login or origin',async()=>{
   f.api.receivePickedPhoto(scope,'one',path);await new Promise(resolve=>setImmediate(resolve));
   f.route({name:'chat',arg:'two'});release(new Blob(['fixture']));await new Promise(resolve=>setImmediate(resolve));
   assert.equal(uploads,0);assert.equal(f.warnings.length,3);
+});
+
+test('native recoverLocalNode uses ready sessionPort or falls back to pipi-session prompt',()=>{
+  const f=fixture({sessionResume:true,sessionEvents:true,token:'cursor-document',confirmed:true});
+  assert.equal(f.api.recoverLocalNode(),true);
+  assert.deepEqual(f.prompts,[['pipi-session:cursor-document',JSON.stringify({action:'recover-local'})]]);
+  const peer=cursorPort(f);
+  assert.equal(f.api.recoverLocalNode(),true);
+  assert.equal(peer.sent.filter(row=>row.action==='recover-local').length,1);
+});
+
+test('iOS Safari Add-to-Home-Screen guide banner shows on chats, hides when offline or dismissed, and standalone requests persistent storage',async()=>{
+  const storage=new Map();
+  let persistCalls=0;
+  function iosEnv({ua,standalone=false,secure=true}){
+    const listeners={},storageMap=storage;
+    const root=new Element();const topbar=new Element('header');topbar.className='topbar';root.append(topbar);
+    root.querySelector=selector=>{
+      if(selector===':scope > .topbar')return topbar;
+      if(selector==='.ios-a2hs-banner')return root.children.find(c=>c.className==='ios-a2hs-banner')||null;
+      return null;
+    };
+    topbar.after=node=>{node.parentElement=root;const idx=root.children.indexOf(topbar);root.children.splice(idx+1,0,node);};
+    const document={documentElement:{dataset:{}},hidden:false,createElement:tag=>new Element(tag),getElementById:()=>root,querySelector:()=>root,addEventListener:(n,fn)=>{listeners[n]=fn;}};
+    const window={isSecureContext:secure,location:{protocol:secure?'https:':'http:'},matchMedia:q=>({matches:standalone&&q.includes('standalone')}),dispatchEvent(){},addEventListener:(n,fn)=>{listeners[n]=fn;}};
+    const navigator={userAgent:ua,standalone,storage:{persisted:async()=>false,persist:async()=>{persistCalls++;return true;}}};
+    const ctx={TextEncoder,CustomEvent:class{},window,document,navigator,location:window.location,localStorage:{getItem:k=>storageMap.get(k)||null,setItem:(k,v)=>storageMap.set(k,v),removeItem:k=>storageMap.delete(k)},console:{warn(){},error(){}},setTimeout:()=>1,clearTimeout(){},Intl,Date,Map,Set};
+    vm.runInNewContext(source,ctx);
+    return {root,navigator,notices:window.PipiChatNotice};
+  }
+  const safari=iosEnv({ua:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1'});
+  let guideOpened=0;
+  safari.notices.syncIosInstallBanner(safari.root,{route:{name:'chats'},showOffline:false,sessionConfirmed:true,isLocalMode:false,openGuide:()=>guideOpened++});
+  const banner=safari.root.querySelector('.ios-a2hs-banner');
+  assert.ok(banner,'banner appears on iOS Safari chats route');
+  const guideBtn=banner.children[1].children[0],closeBtn=banner.children[1].children[1];
+  // Repeated syncs (e.g. scroll/pipi-ui-dirty) must keep the exact same button DOM nodes without replacing them.
+  safari.notices.syncIosInstallBanner(safari.root,{route:{name:'chats'},showOffline:false,sessionConfirmed:true,isLocalMode:false,openGuide:()=>guideOpened++});
+  assert.equal(banner.children[1].children[0],guideBtn,'unchanged banner preserves button DOM across repaints');
+  guideBtn.onclick();assert.equal(guideOpened,1);
+  // Hides when offline banner is active
+  safari.notices.syncIosInstallBanner(safari.root,{route:{name:'chats'},showOffline:true,sessionConfirmed:true,isLocalMode:false});
+  assert.equal(safari.root.querySelector('.ios-a2hs-banner'),null);
+  // Re-appears online, then stays hidden once dismissed (even if localStorage throws)
+  safari.notices.syncIosInstallBanner(safari.root,{route:{name:'chats'},showOffline:false,sessionConfirmed:true,isLocalMode:false});
+  assert.ok(safari.root.querySelector('.ios-a2hs-banner'));
+  safari.root.querySelector('.ios-a2hs-banner').children[1].children[0].onclick();
+  assert.equal(safari.root.querySelector('.ios-a2hs-banner'),null);
+  assert.equal(storage.get('pipi.ios-a2hs-dismissed.v1'),'1');
+  storage.delete('pipi.ios-a2hs-dismissed.v1');
+  safari.notices.syncIosInstallBanner(safari.root,{route:{name:'chats'},showOffline:false,sessionConfirmed:true,isLocalMode:false});
+  assert.equal(safari.root.querySelector('.ios-a2hs-banner'),null,'in-memory dismiss prevents bounce-back when storage is unavailable');
+  // Standalone PWA retries persist if an early attempt returned false, then stops once granted
+  let persistGrant=false;
+  const pwa=iosEnv({ua:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148',standalone:true});
+  pwa.navigator.storage.persist=async()=>{persistCalls++;return persistGrant;};
+  pwa.notices.requestPersistentStorage();pwa.notices.requestPersistentStorage();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(persistCalls,1,'concurrent calls dedupe while in flight');
+  persistGrant=true;
+  pwa.notices.requestPersistentStorage();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(persistCalls,2,'retries after earlier false result');
+  pwa.notices.requestPersistentStorage();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(persistCalls,2,'stops retrying once persist is granted');
+});
+
+test('a cold notification survives the cached page and opens only once when the server has confirmed the friend',()=>{
+  const f=fixture(),opened=[];
+  let ready=false,confirmed=false;
+  f.pageState.connect({ready:()=>ready,notificationReady:()=>confirmed,notificationTarget:id=>id==='newFriend',
+    openChat:id=>opened.push(id),capture:()=>null});
+  f.pageState.openChat('newFriend');
+  ready=true;f.pageState.ready();
+  assert.deepEqual(opened,[]);assert.equal(f.pageState.hasPendingChat(),true);
+  confirmed=true;f.pageState.ready();f.pageState.ready();
+  assert.deepEqual(opened,['newFriend']);assert.equal(f.pageState.hasPendingChat(),false);
+});
+test('a warm notification arriving before its friend holds the previous chat unread during refresh',async()=>{
+  const f=fixture({web:true}),opened=[],gate=Promise.withResolvers();
+  let available=false;
+  const route={name:'chat',arg:'one'};
+  f.pageState.connect({ready:()=>true,notificationReady:()=>true,route:()=>route,
+    notificationTarget:id=>available&&id==='arriving',refreshNotificationTarget:()=>gate.promise,
+    openChat:id=>opened.push(id)});
+  assert.equal(f.pageState.openChat('arriving'),true);
+  assert.equal(f.pageState.hasPendingChat(),true);
+  assert.deepEqual(opened,[]);
+  available=true;gate.resolve();await gate.promise;
+  assert.equal(f.pageState.hasPendingChat(),false);
+  assert.deepEqual(opened,['arriving']);
+});
+test('a later notification supersedes a slow lookup without opening an unrelated chat',async()=>{
+  const f=fixture({web:true}),gate=Promise.withResolvers(),opened=[];
+  f.pageState.connect({ready:()=>true,notificationReady:()=>true,notificationTarget:id=>id==='current',
+    refreshNotificationTarget:()=>gate.promise,openChat:id=>opened.push(id)});
+  f.pageState.openChat('missing');
+  f.pageState.openChat('current');
+  gate.resolve();await gate.promise;
+  assert.deepEqual(opened,['current']);
+  assert.equal(f.pageState.hasPendingChat(),false);
 });

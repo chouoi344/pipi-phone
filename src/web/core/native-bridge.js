@@ -8,7 +8,7 @@
   if (injected?.version === 1 && ['android', 'ios'].includes(injected.platform) && capabilityNames.every(name => typeof injected.capabilities?.[name] === 'boolean')) return;
   const android = /\bPipiPhoneAndroid\/1(?:\.|\b)/.test(navigator.userAgent);
   let session = null, available = null, sequence = 0, recordingLevel = 0;
-  let sentStatusBar, sentCanBack;
+  let sentStatusBar, sentNavigationBar, sentCanBack;
   const listeners = new Map();
   const replies = new Map();
   const token = () => document.querySelector('meta[name="pipi-recording"]')?.content;
@@ -73,7 +73,7 @@
     },
     disconnectAndroidSession() {
       session = available = null;
-      sentStatusBar = sentCanBack = undefined;
+      sentStatusBar = sentNavigationBar = sentCanBack = undefined;
       recordingLevel = 0;
       for (const finish of replies.values()) finish(false);
     },
@@ -97,8 +97,13 @@
       return true;
     },
     haptic: style => command('haptics', 'haptic', {style}),
-    setStatusBar(lightIcons) {
-      if (sentStatusBar !== lightIcons && command('statusBar', 'status-bar', {lightIcons})) sentStatusBar = lightIcons;
+    setStatusBar(lightIcons, lightNavigationIcons = false) {
+      if (sentStatusBar === lightIcons && sentNavigationBar === lightNavigationIcons) return;
+      const bars = lightNavigationIcons ? {lightIcons, lightNavigationIcons} : {lightIcons};
+      if (command('statusBar', 'status-bar', bars)) {
+        sentStatusBar = lightIcons;
+        sentNavigationBar = lightNavigationIcons;
+      }
     },
     setCanBack(canBack) {
       if (sentCanBack !== canBack && command('canBack', 'can-back', {canBack})) sentCanBack = canBack;

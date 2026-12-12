@@ -50,18 +50,27 @@
   {
     "name": "gift",
     "repository": "Templarian/MaterialDesign",
+    "revision": "2424e748e0cc63ab7b9c095a099b9fe239b737c0",
+    "original": "originals/gift.svg",
+    "license": "Apache-2.0",
     "path": "svg/gift-outline.svg",
     "gitBlobSha": "8c987d5a22526f3679c238bbd9b4b8b75fe0bbdb"
   },
   {
     "name": "shake",
     "repository": "Templarian/MaterialDesign",
+    "revision": "2424e748e0cc63ab7b9c095a099b9fe239b737c0",
+    "original": "originals/shake.svg",
+    "license": "Apache-2.0",
     "path": "svg/vibrate.svg",
     "gitBlobSha": "ed02104b7c004beea99a58f3af5c7686427e1e92"
   },
   {
     "name": "nearby",
     "repository": "Templarian/MaterialDesign",
+    "revision": "2424e748e0cc63ab7b9c095a099b9fe239b737c0",
+    "original": "originals/nearby.svg",
+    "license": "Apache-2.0",
     "path": "svg/map-marker-multiple-outline.svg",
     "gitBlobSha": "af76288288d4b14a0520b3a0e3405eabc59ae887"
   },

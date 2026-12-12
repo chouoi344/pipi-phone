@@ -2,11 +2,11 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path');
 const {chromium}=require(process.env.PIPI_PLAYWRIGHT_MODULE||'playwright');
-const {createApp}=require('../server.cjs'),S=require('../lib/state.cjs'),activation=require('./fixtures/waterdrop-activation.cjs');
+const {createApp}=require('../server.cjs'),S=require('../lib/state.cjs'),activation=require('./fixtures/skin-activation.cjs');
 const output=path.resolve(process.env.PIPI_PICKER_OUTPUT||path.join(__dirname,'../test-results/picker-sheet'));
 async function run(browser,width,skin){
   const dataDir=await fs.mkdtemp(path.join(output,'data-'));activation.seedInstallation(dataDir);const initial=S.initial();S.apply(initial,'role.save',{name:'选择器隔离好友'});
-  const app=createApp({dataDir,host:'127.0.0.1',port:0,initialState:()=>initial,mediaTimers:false,providerUrlAllowlist:[],waterdropPublicKey:activation.publicKey});await app.listen();
+  const app=createApp({dataDir,host:'127.0.0.1',port:0,initialState:()=>initial,mediaTimers:false,providerUrlAllowlist:[],waterdropPublicKey:activation.publicKey,moonPublicKey:activation.moonPublicKey});await app.listen();
   const origin='http://127.0.0.1:'+app.server.address().port,context=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce'}),page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
   try{
     const setup=await context.request.post(origin+'/api/setup',{headers:{Origin:origin},data:{password:'Picker-isolated-password',displayName:'选择器验收'}});assert.equal(setup.status(),200);await page.goto(origin);await page.waitForFunction(()=>window.Pipi?.getState()&&!Pipi.isReadOnly());
@@ -31,5 +31,5 @@ async function run(browser,width,skin){
     assert.deepEqual(errors,[]);return {width,skin,monthGrid,calendar:true,timeCancelAndSubmit:true,hiddenNameValue:true,changeBubbles:true,silentSetters:true,parentDOMPreserved:true,keyboardAndHistory:true,nativeDialogOnTop:true,required:true,errors};
   }finally{await context.close();await app.close();}
 }
-async function main(){await fs.mkdir(output,{recursive:true});const browser=await chromium.launch({headless:true,channel:'chrome'});try{const results=[];for(const width of [390,1280])for(const skin of ['classic','waterdrop']){const result=await run(browser,width,skin);results.push(result);await fs.writeFile(path.join(output,'results.json'),JSON.stringify(results,null,2));console.log('PASS PickerSheet browser',JSON.stringify(result));}}finally{await browser.close();}}
+async function main(){await fs.mkdir(output,{recursive:true});const browser=await chromium.launch({headless:true,channel:'chrome'});try{const results=[];for(const width of [390,1280])for(const skin of ['classic','waterdrop','moon']){const result=await run(browser,width,skin);results.push(result);await fs.writeFile(path.join(output,'results.json'),JSON.stringify(results,null,2));console.log('PASS PickerSheet browser',JSON.stringify(result));}}finally{await browser.close();}}
 main().catch(error=>{console.error(error);process.exitCode=1;});

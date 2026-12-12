@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: AGPL-3.0-only */
+// SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 (() => {
   const categories=['外出','居家','睡衣','运动'],seasons=['春','夏','秋','冬'];

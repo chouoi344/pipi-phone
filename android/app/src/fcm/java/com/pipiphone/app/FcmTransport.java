@@ -153,9 +153,40 @@ public final class FcmTransport {
             catch(Exception error){android.util.Log.w("PipiFCM","暂未完成设备推送令牌作废；本机已停用。",error);}
         });
     }
+    // This runs on the scheduled job's worker. A network timeout alone does
+    // not mean registration failed, and never starts a second delivery path.
+    static void checkRegistration(Context context,long generation) {
+        String server=PhoneNotifications.origin(context),cookie=PhoneNotifications.cookie(server);
+        long transportGeneration=prefs(context).getLong("generation",0);
+        if(!active(context)||!unchanged(context,server,transportGeneration,cookie))return;
+        try{
+            if(cookie==null)throw new PhoneNotifications.AuthenticationExpired();
+            JSONObject result=request(server,"/api/android/fcm?installationId="+installation(context),cookie,null,null);
+            synchronized(PhoneNotifications.STATE_LOCK){
+                if(generation!=PhoneNotifications.currentGeneration(context)||!active(context)||
+                        !unchanged(context,server,transportGeneration,cookie))return;
+                boolean registered=result.getBoolean("available")&&result.getBoolean("registered")
+                        &&result.getString("appSessionScope").equals(prefs(context).getString("scope",""))
+                        &&Objects.equals(result.getString("projectId"),FirebaseApp.getInstance().getOptions().getProjectId());
+                if(!registered){
+                    prefs(context).edit().putBoolean("active",false).putString("status","系统推送注册已失效，已切回普通通知").apply();
+                    PhoneNotifications.connectionStatus(context,"已切回普通通知，下次打开应用时重新注册");
+                    return;
+                }
+                PhoneNotifications.prefs(context).edit().putLong("last_check_at",System.currentTimeMillis()).apply();
+                PhoneNotifications.connectionStatus(context,"系统推送已注册，已核对本机连接");
+            }
+            PhoneNotifications.reconcilePosted(context,server,CompatNotificationBinding.cookieDigest(cookie),generation);
+        }catch(PhoneNotifications.AuthenticationExpired expired){
+            PhoneNotifications.authenticationExpired(context,server,generation,cookie,"登录已失效，重新登录后恢复后台通知");
+        }catch(Exception failed){
+            if(generation==PhoneNotifications.currentGeneration(context)&&active(context)&&unchanged(context,server,transportGeneration,cookie))
+                PhoneNotifications.connectionStatus(context,"暂时无法核对系统推送，下次会再检查");
+        }
+    }
     public static boolean acceptIntent(Context context,Intent intent) {
-        if(AppMode.isLocal(context))return false;
         if(!intent.hasExtra("appSessionScope"))return true;
+        if(AppMode.isLocal(context))return false;
         SharedPreferences settings=prefs(context);String cookie=PhoneNotifications.cookie(PhoneNotifications.origin(context));
         if(cookie==null)return false;
         try{return FcmBinding.matches(PhoneNotifications.isEnabled(context)&&active(context),PhoneNotifications.origin(context),settings.getString("origin",""),
@@ -164,7 +195,7 @@ public final class FcmTransport {
     }
     public static void addSettings(Activity activity,LinearLayout form) {
         if(AppMode.isLocal(activity))return;
-        NativeDialogStyle.addNotificationStatus(activity,form,"可在连接设置中查看系统推送的注册状态。");
+        // Only the optional transport registration controls belong here.
         TextView info=new TextView(activity);info.setTextSize(13);
         info.setText("FCM 系统推送：安装包已配置管理员的 Firebase 项目。设备需有 Google Play 服务，服务器也需单独配置；注册成功才切换通知方式。");form.addView(info);
         Switch toggle=new Switch(activity);toggle.setText("使用可选 FCM 系统推送");toggle.setChecked(requested(activity));form.addView(toggle);

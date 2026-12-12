@@ -196,8 +196,11 @@ test('聊天HTTP重启后重试旧分段只续发未送达正文，原来的消�
 test('image HTTP modes: plain drawing, exact quoted edits and wardrobe portraits reach the right upstream inputs',async t=>{
   const S=require('../lib/state.cjs');
   const {SELFIE_STYLE,LEGACY_SELFIE_STYLE}=require('../lib/engine/photo-core.cjs');
-  const fixtures=names=>names.map(name=>'data:image/png;base64,'+fs.readFileSync(path.join(__dirname,'../public/vendor/model-brands',`${name}.png`)).toString('base64'));
-  const [quoteImage,latestImage,faceImage,outfitImage]=fixtures(['openai','minimax','siliconflow','qwen']);
+  const zlib=require('node:zlib');
+  const crc32=buf=>{let c=0xffffffff;for(let i=0;i<buf.length;i++){c^=buf[i];for(let k=0;k<8;k++)c=(c>>>1)^(0xedb88320&-(c&1));}return (c^0xffffffff)>>>0;};
+  const chunk=(type,data)=>{const t=Buffer.from(type),len=Buffer.alloc(4);len.writeUInt32BE(data.length,0);const c=Buffer.alloc(4);c.writeUInt32BE(crc32(Buffer.concat([t,data])),0);return Buffer.concat([len,t,data,c]);};
+  const tinyPng=(r,g,b)=>{const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(1,0);ihdr.writeUInt32BE(1,4);ihdr[8]=8;ihdr[9]=2;return 'data:image/png;base64,'+Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ihdr),chunk('IDAT',zlib.deflateSync(Buffer.from([0,r,g,b]))),chunk('IEND',Buffer.alloc(0))]).toString('base64');};
+  const [quoteImage,latestImage,faceImage,outfitImage]=[tinyPng(240,60,60),tinyPng(60,200,80),tinyPng(60,120,240),tinyPng(240,200,50)];
   const png=fs.readFileSync(path.join(__dirname,'../scripts/demo-assets/receipt.png')).toString('base64');
   let tool,toolReply;
   const f=await fixture(t,(body,res,requests)=>{
@@ -388,6 +391,22 @@ test('engine HTTP: moments generation isolates private chats and removes voice t
   assert.equal(messages[1].role,'user');assert.match(messages[1].content,/^沿用角色原文的身份、世界观和说话方式，写一条简短自然的公开朋友圈动态/);
   assert.doesNotMatch(JSON.stringify(messages),/PRIVATE_|system_reminder|【回复要求】|【前情衔接】|用户画像/);
   assert.equal(state.moments.at(-1).content,'花开了。阳光正好。');
+});
+
+test('engine HTTP: manual post verifies actual private text without adding it to the public prompt',async t=>{
+  const secret='橙色纽扣已经收进木头匣子里了';
+  let answer='嗯，知道了。';
+  const f=await fixture(t,(_body,res)=>res.end(JSON.stringify({choices:[{message:{role:'assistant',content:answer}}]})),{disableAutomaticSchedules:true});
+  const sent=await f.request('/api/chat',{roleId:f.roleId,text:secret,requestId:randomUUID()});
+  assert.equal(sent.status,200);
+  await until(async()=>(await f.read()).messages.find(m=>m.id===sent.body.messageId)?.status==='sent','私聊结束');
+  const before=(await f.read()).moments.length,count=f.requests.length;
+  answer=secret;
+  assert.equal((await f.request('/api/moments/generate',{roleId:f.roleId})).status,200);
+  await until(()=>FixtureState.readState(f.app.db).settings.backgroundStatus?.lastError?.includes('私聊原话'),'发圈原文校验');
+  assert.equal((await f.read()).moments.length,before);
+  assert.ok(f.requests.length>count);
+  assert.equal(JSON.stringify(f.requests.slice(count)).includes(secret),false);
 });
 
 test('engine events: login required, revisions and typing delivered, logout closes the stream',async t=>{
@@ -641,14 +660,14 @@ test('voice tool keeps distinct companion text before speech, honors tag model c
 test('engine error: upstream failure is reported on the accepted message and retry succeeds',async t=>{
   const timers=require('node:timers/promises'),waits=[];
   t.mock.method(timers,'setTimeout',async(ms,value,options)=>{
-    if(![1000,2000,4000,8000].includes(ms))return wait(ms,value,options);
+    if(ms<1000||ms>=1250)return wait(ms,value,options);
     options?.signal?.throwIfAborted();
     waits.push(ms);
   });
   let fail=true;const f=await fixture(t,(_,res)=>{if(fail){res.statusCode=503;res.end('{}');}else res.end(JSON.stringify({choices:[{message:{role:'assistant',content:'重试成功'}}]}));});
   const r=await f.request('/api/chat',{roleId:f.roleId,text:'失败后重试',requestId:randomUUID()});assert.equal(r.status,200);
   const failed=await until(async()=>{const m=(await f.read()).messages.find(x=>x.id===r.body.messageId);return m.status==='error'&&m;},'错误状态');assert.match(failed.error,/503/);
-  assert.deepEqual(waits,[1000]);
+  assert.equal(waits.length,1);assert.ok(waits[0]>=1000&&waits[0]<1250);
   fail=false;assert.equal((await f.request('/api/chat/retry',{messageId:failed.id})).status,200);
   await until(async()=>(await f.read()).messages.some(m=>m.content==='重试成功'),'重试送达');
 });

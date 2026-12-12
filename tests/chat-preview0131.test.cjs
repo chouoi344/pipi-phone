@@ -4,7 +4,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),vm=requir
 const {appFunction,linkAppDependencies}=require('./fixtures/app-source.cjs');
 const mediaFunction=name=>appFunction(name,'media-upload');
 const original='/api/media/original.png',thumb='/api/media/thumb.jpg';
-function fixture(){const scope=vm.createContext({chatImageSizes:new Map(),chatPreviewStatus:new Map(),thumbnailQueue:[],thumbnailWorkers:0,safeImage:value=>typeof value==='string'&&value.startsWith('/api/media/'),esc:value=>value});linkAppDependencies(scope);vm.runInContext(['queueChatThumbnail','drainChatThumbnails','fitChatImage','chatImageMarkup','scheduleChatPreviewWarmup'].map(mediaFunction).join('\n'),scope);return scope;}
+function fixture(){const scope=vm.createContext({authEpoch:1,chatImageSizes:new Map(),chatPreviewStatus:new Map(),thumbnailQueue:[],thumbnailWorkers:0,safeImage:value=>typeof value==='string'&&value.startsWith('/api/media/'),esc:value=>value});linkAppDependencies(scope);vm.runInContext(['queueChatThumbnail','drainChatThumbnails','fitChatImage','chatImageMarkup','scheduleChatPreviewWarmup'].map(mediaFunction).join('\n'),scope);return scope;}
 test('chat preview uses the thumbnail without embedding the original and keeps sticker animation source',()=>{
  const f=fixture(),message={meta:{thumb}};
  const markup=f.chatImageMarkup(message,original,'聊天图片');
@@ -39,6 +39,40 @@ test('idle warmup is thumbnail-only, limited to two conversations and four URLs 
  f.scheduleChatPreviewWarmup(['a','b']);f.scheduleChatPreviewWarmup(['a','b']);assert.equal(scheduled.length,1);scheduled.shift()();await Promise.resolve();
  assert.equal(requested.length,4);assert.ok(requested.every(value=>value.includes('preview-')));assert.equal(f.previewWarmups.size,4);
  f.scheduleChatPreviewWarmup(['b','c']);assert.equal(scheduled.length,0);
+});
+function pendingWarmup(){
+ const f=fixture(),timers=[],idle=[],decoders=[],requested=[];
+ Object.assign(f,{previewWarmups:new Map(),previewWarmupTimer:0,navigator:{},route:{name:'chats'},document:{hidden:false},
+  state:{messages:[{roleId:'a',meta:{thumb}}]},window:{requestIdleCallback:fn=>idle.push(fn)},
+  setTimeout:fn=>{timers.push(fn);return 17;},Image:class{
+   constructor(){this.naturalWidth=320;this.naturalHeight=200;}
+   set src(url){requested.push(url);}
+   decode(){return new Promise(resolve=>decoders.push(resolve));}
+  }});
+ f.scheduleChatPreviewWarmup(['a']);timers.shift()();
+ return {f,timers,idle,requested,decoders};
+}
+test('queued preview warmup is safe after session cleanup and cannot clear a reused timer',()=>{
+ const loggedOut=pendingWarmup();
+ loggedOut.f.authEpoch++;loggedOut.f.state=null;loggedOut.f.previewWarmupTimer=0;
+ assert.doesNotThrow(()=>loggedOut.idle.shift()());
+ assert.deepEqual(loggedOut.requested,[]);
+ const {f,timers,idle,requested}=pendingWarmup();
+ f.authEpoch++;f.previewWarmupTimer=0;f.state={messages:[{roleId:'a',meta:{thumb}}]};
+ f.scheduleChatPreviewWarmup(['a']);
+ idle.shift()();
+ assert.equal(f.previewWarmupTimer,17,'the new session owns the reused timer id');
+ assert.deepEqual(requested,[]);
+ timers.shift()();idle.shift()();
+ assert.equal(f.previewWarmupTimer,0);
+ assert.deepEqual(requested,[thumb]);
+});
+test('late preview decode cannot write dimensions into the next session',async()=>{
+ const {f,idle,decoders}=pendingWarmup();
+ idle.shift()();
+ f.authEpoch++;f.previewWarmups.clear();f.chatImageSizes.clear();
+ decoders.shift()();await Promise.resolve();
+ assert.equal(f.chatImageSizes.size,0);
 });
 test('save-data and slow mobile connections do not schedule background images',()=>{
  for(const connection of [{saveData:true},{effectiveType:'3g'},{effectiveType:'2g'},{effectiveType:'slow-2g'}]){const f=fixture();Object.assign(f,{previewWarmups:new Map(),previewWarmupTimer:0,navigator:{connection},setTimeout:()=>{assert.fail('slow network scheduled a warmup');}});f.scheduleChatPreviewWarmup(['a']);}

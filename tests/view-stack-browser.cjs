@@ -2,7 +2,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path');
 const {chromium}=require(process.env.PIPI_PLAYWRIGHT_MODULE||'playwright');
-const {createApp}=require('../server.cjs'),S=require('../lib/state.cjs'),activation=require('./fixtures/waterdrop-activation.cjs');
+const {createApp}=require('../server.cjs'),S=require('../lib/state.cjs'),activation=require('./fixtures/skin-activation.cjs');
 const output=path.resolve(__dirname,'../test-results/view-stack');
 async function checkKeyboardScroll(page){
   const list=page.locator('#view #chat-messages');
@@ -31,8 +31,8 @@ async function run(browser,width,skin){
   for(const role of initial.roles)S.message(initial,role,'assistant','隔离历史','text');
   for(let i=0;i<45;i++)S.message(initial,initial.roles[0],'assistant','键盘滚动验收 '+i,'text');
   const [one,two]=initial.roles.map(role=>role.id),errors=[];
-  const app=createApp({dataDir,host:'127.0.0.1',port:0,initialState:()=>initial,mediaTimers:false,providerUrlAllowlist:[],waterdropPublicKey:activation.publicKey});await app.listen();
-  const origin='http://127.0.0.1:'+app.server.address().port,options={viewport:{width,height:844},userAgent:width===390?'Mozilla/5.0 Chrome/140.0 PipiPhoneAndroid/1.0':'Mozilla/5.0 Chrome/140.0',reducedMotion:'reduce'};
+  const app=createApp({dataDir,host:'127.0.0.1',port:0,initialState:()=>initial,mediaTimers:false,providerUrlAllowlist:[],waterdropPublicKey:activation.publicKey,moonPublicKey:activation.moonPublicKey});await app.listen();
+  const origin='http://127.0.0.1:'+app.server.address().port,options={viewport:{width,height:844},userAgent:width===390?'Mozilla/5.0 (Linux; Android 10; wv) AppleWebKit/537.36 Chrome/140.0.0.0 Mobile Safari/537.36 PipiPhoneAndroid/1.0':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140.0.0.0 Safari/537.36',reducedMotion:'reduce'};
   let context=await browser.newContext(options),page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));
   try{
     await page.goto(origin);await page.locator('#dismiss-notice').click();await page.locator('[name=displayName]').fill('视图验收');await page.locator('[name=password]').fill('Isolated-View-Only');await page.locator('[name=confirmPassword]').fill('Isolated-View-Only');await page.locator('#auth-form [type=submit]').click();await page.locator('#view[data-route=chats]').waitFor();
@@ -54,7 +54,8 @@ async function run(browser,width,skin){
       stack.back('start',0,'right');stack.back('progress',.4,'right');stack.back('commit');
     });
     await page.locator('#view[data-route=contacts]').waitFor();
-    assert.deepEqual(await page.evaluate(()=>__backMotion),{frames:[{transform:'translateX(-40%)'},{transform:'translateX(-100%)'}],duration:168});
+    // The stack has 60% of its 240 ms transition left after a 40% swipe.
+    assert.deepEqual(await page.evaluate(()=>__backMotion),{frames:[{transform:'translate3d(-40%,0,0)'},{transform:'translate3d(-100%,0,0)'}],duration:144});
     const pointer=await page.evaluate(()=>{
       Pipi.showView('discover');Pipi.showView('settings');Pipi.showView('me');
       const live=document.querySelector('#view');
@@ -73,8 +74,38 @@ async function run(browser,width,skin){
     await page.evaluate(()=>Pipi.goBack());await page.locator('#view[data-route=settings]').waitFor();
     await page.evaluate(id=>{Pipi.showView('chats');Pipi.showView('chat',id);},one);await page.locator('#compose-text').waitFor();await checkKeyboardScroll(page);await page.evaluate(async()=>{await PipiPageState.flush();await PipiStateSync.client.persist();});
     const storageState=await context.storageState({indexedDB:true});await context.close();context=await browser.newContext({...options,storageState});page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));await page.addInitScript(id=>document.addEventListener('DOMContentLoaded',()=>PipiPageState.openChat(id)),two);await page.goto(origin);await page.waitForFunction(id=>document.querySelector('#view')?.dataset.chatRole===id,two);await page.evaluate(()=>Pipi.goBack());await page.locator('#view[data-route=chats]').waitFor();
-    await page.evaluate(id=>Pipi.showView('chat',id),one);await page.locator('#view[data-route=chat]').waitFor();const cdp=await context.newCDPSession(page),shell=await page.locator('.phone-shell').boundingBox(),startX=shell.x+4,y=shell.y+130,distance=shell.width*.4,beforeLeft=await page.locator('#view').evaluate(node=>node.getBoundingClientRect().left);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:startX,y}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:startX+distance,y}]});const shift=await page.locator('#view').evaluate(node=>node.getBoundingClientRect().left);assert.ok(Math.abs(shift-beforeLeft-distance)<=1,'real edge touch tracks each horizontal pixel '+JSON.stringify({shift,beforeLeft,shell,distance,style:await page.locator('#view').getAttribute('style')}));await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.locator('#view[data-route=chats]').waitFor();await cdp.detach();
-    await page.screenshot({path:path.join(output,skin+'-'+width+'.png')});assert.deepEqual(errors,[]);console.log('PASS actual view stack',JSON.stringify({width,skin,tabsRetained:true,originalPageAndScroll:true,chatDeduped:true,draft:true,keyboardHistoryCompensated:true,overlayAndKeyboardDismissed:true,coldBackToChats:true}));
+    await page.evaluate(id=>Pipi.showView('chat',id),one);
+    await page.locator('#view[data-route=chat]').waitFor();
+    const cdp=await context.newCDPSession(page),shell=await page.locator('.phone-shell').boundingBox();
+    const startX=shell.x+4,y=shell.y+130;
+    const sendTouch=(type,x)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:x==null?[]:[{x,y}]});
+    // "PipiPhoneAndroid" contains "iPhone". The browser path must still own the
+    // edge drag if the Android native gesture bridge isn't present.
+    for(const fraction of [.1,.4]){
+      const distance=shell.width*fraction;
+      await page.evaluate(()=>{
+        const view=document.querySelector('#view'),before=view.getBoundingClientRect().left;
+        window.__drag=null;
+        // Measure in the event itself so a late CSS transition cannot mask a dropped frame.
+        document.addEventListener('touchmove',event=>{
+          window.__drag={before,shift:view.getBoundingClientRect().left-before,handled:event.defaultPrevented};
+        },{once:true,passive:true});
+      });
+      await sendTouch('touchStart',startX);
+      await sendTouch('touchMove',startX+distance);
+      await page.waitForFunction(()=>window.__drag!==null,null,{timeout:2500});
+      const drag=await page.evaluate(()=>window.__drag);
+      assert.ok(drag.handled&&Math.abs(drag.shift-distance)<=1,'real edge touch tracks each horizontal pixel '+JSON.stringify({drag,shell,distance}));
+      await sendTouch('touchEnd');
+      if(fraction===.1){
+        await page.waitForFunction(()=>!document.querySelector('.view-stack-dragging,.view-stack-underlay'));
+        assert.equal(await page.locator('#view').getAttribute('data-route'),'chat','a short drag cancels without navigating');
+        assert.ok(Math.abs((await page.locator('#view').boundingBox()).x-drag.before)<=1,'cancelled drag restores the page');
+      }
+    }
+    await page.locator('#view[data-route=chats]').waitFor();
+    await cdp.detach();
+    await page.screenshot({path:path.join(output,skin+'-'+width+'.png')});assert.deepEqual(errors,[]);console.log('PASS actual view stack',JSON.stringify({width,skin,tabsRetained:true,originalPageAndScroll:true,chatDeduped:true,draft:true,keyboardHistoryCompensated:true,overlayAndKeyboardDismissed:true,coldBackToChats:true,dragCancelAndCommit:true}));
   }finally{await context.close();await app.close();}
 }
-(async()=>{await fs.mkdir(output,{recursive:true});const browser=await chromium.launch({channel:'chrome'});try{for(const width of [390,1280])for(const skin of ['classic','waterdrop'])await run(browser,width,skin);}finally{await browser.close();}})().catch(error=>{console.error(error);process.exitCode=1;});
+(async()=>{await fs.mkdir(output,{recursive:true});const browser=await chromium.launch({channel:'chrome'});try{for(const width of [390,1280])for(const skin of ['classic','waterdrop','moon'])await run(browser,width,skin);}finally{await browser.close();}})().catch(error=>{console.error(error);process.exitCode=1;});

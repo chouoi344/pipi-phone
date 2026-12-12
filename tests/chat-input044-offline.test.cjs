@@ -20,6 +20,31 @@ function productFunction(name){
   assert.ok(end,name+' boundary exists');
   return source.slice(match.index,match.index+match[0].length+end.index);
 }
+test('chat tools: keep each slot and disable only the seven unavailable actions',()=>{
+  const context={
+    panel:'more',morePage:0,quoteId:'',composeText:'',icons:{},micMark:'',quotedMessage:()=>null,
+    iconButton:()=>'',composeImagePreview:()=>'',richText:()=>'',composeTrailingMode:()=> 'more',renderComposeTrailing:()=>''
+  };
+  const tools=source.slice(source.indexOf('  const chatToolPages='),source.indexOf('  function renderComposer('));
+  const render=vm.runInNewContext(tools+'('+productFunction('renderComposer')+')',context);
+  const expected=[
+    ['upload-chat-image',null,null,null,'chat-redpacket','dictation','chat-transfer','favorites'],
+    [null,'coming-contact-card',null,null,null]
+  ];
+  for(const [index,actions] of expected.entries()){
+    context.morePage=index;
+    const html=render(),panel=html.match(/<div class="compose-panel"[^>]*>(.*?)<\/div>/);
+    assert.ok(panel);
+    const buttons=panel[1].match(/<button\b[^>]*>/g);
+    assert.deepEqual(buttons.map(b=>b.match(/ data-action="([^"]+)"/)?.[1]??null),actions);
+    assert.deepEqual(buttons.map(b=>/\sdisabled\b/.test(b)),actions.map(a=>a===null));
+    assert.deepEqual(buttons.map(b=>/\sdata-unopened\b/.test(b)),actions.map(a=>a===null));
+    assert.match(html,/data-action="more-prev"/);
+    assert.match(html,/data-action="more-next"/);
+    if(!index)assert.match(html,/aria-label="语音转文字"/);
+  }
+});
+
 const popLine=source.split(/\r?\n/).find(line=>line.includes("window.addEventListener('popstate',"));
 const roleRoutesSource=source.match(/^  const roleRoutes=.*$/m)[0];
 function fixture(initialBubbles=[]){
@@ -68,7 +93,7 @@ function fixture(initialBubbles=[]){
     function renderComposer(){return {text:composeText,panel,selecting:!!chatSelection};}
     function refresh(){buildScreen(route.name,renderComposer());if(route.name==='chat'){bindChat();scrollChat();}}
     window.PipiFeatures={walletTransaction:showPayment};
-    ${['beginOverlayBack','settleOverlayBack','trackModalHistory','openChildDialog','closeChildDialog','closeModal','showView','goBack','chatNearBottom','resetChatViewportBaseline','syncChatViewportHeight','captureChatLayout','restoreChatLayout','persistChatDrafts','pressTimer','resizeComposeInput','paintComposer','syncComposerDraft','updateComposer','useComposerKeyboard','changeComposerMode','insertComposerText','scrollChat','startMessageSelection','finishMessageSelection','toggleSelectedMessage','handleAction','bindChatThumbnails','bindChat','bindComposer'].map(productFunction).join('\n')}
+    ${['beginOverlayBack','settleOverlayBack','trackModalHistory','openChildDialog','closeChildDialog','closeModal','hasPageDraft','confirmPageLeave','showView','goBack','chatNearBottom','resetChatViewportBaseline','syncChatViewportHeight','captureChatLayout','restoreChatLayout','persistChatDrafts','pressTimer','resizeComposeInput','paintComposer','syncComposerDraft','updateComposer','useComposerKeyboard','changeComposerMode','insertComposerText','scrollChat','startMessageSelection','finishMessageSelection','toggleSelectedMessage','handleAction','bindChatThumbnails','bindChat','bindComposer'].map(productFunction).join('\n')}
     ${overlayDeclaration}
     ${popLine}
     refresh();
@@ -168,7 +193,17 @@ test('chat input: payment card still opens once; long press suppresses its follo
   const card={dataset:{bubble:'payment'},classList:{contains:()=>true},closest:selector=>selector.includes('[data-bubble]')?card:null},f=fixture([card]);
   f.api.addMessage({id:'payment',type:'transfer',meta:{transactionId:'tx'}});f.api.changeComposerMode('more');
   card.onclick();f.nodes.list.onclick({target:card});assert.equal(f.payments,1);assert.equal(f.api.inspect().panel,'more');
-  card.onpointerdown({button:0,clientX:10,clientY:10,target:card});f.flush();card.onpointerup();card.onclick();f.nodes.list.onclick({target:card});assert.equal(f.menus,1);assert.equal(f.payments,1);assert.equal(f.api.inspect().panel,'more');
+  card.onpointerdown({button:0,isPrimary:true,pointerId:1,clientX:10,clientY:10,target:card});f.flush();card.onpointerup({pointerId:1});card.onclick();f.nodes.list.onclick({target:card});assert.equal(f.menus,1);assert.equal(f.payments,1);assert.equal(f.api.inspect().panel,'more');
+});
+
+test('chat input: secondary finger cannot leak a long-press timer after both fingers release',()=>{
+  const card={dataset:{bubble:'payment'},classList:{contains:()=>true},closest:()=>null},f=fixture([card]);
+  const pointer=(pointerId,isPrimary)=>({button:0,pointerId,isPrimary,clientX:10,clientY:10,target:card});
+  card.onpointerdown(pointer(1,true));card.onpointerdown(pointer(2,false));
+  card.onpointerup(pointer(1,true));card.onpointerup(pointer(2,false));f.flush();
+  assert.equal(f.menus,0);
+  card.onpointerdown(pointer(3,true));card.onpointerup(pointer(4,false));f.flush();
+  assert.equal(f.menus,1,'releasing another finger must not cancel the primary long press');
 });
 
 test('chat input: composer re-render preserves editor scroll and message scroll while changing mode',()=>{

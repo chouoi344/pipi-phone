@@ -52,7 +52,7 @@ def check_host_files():
         sys.exit("部署目录名不能包含换行或控制字符。")
     require_root_control(ROOT)
     for name in ("scripts/compose-updater.cjs", "lib/updates.cjs", "package.json", "compose.yaml", "compose.updates.yaml",
-                 "compose.https.yaml", "deploy/Caddyfile", "deploy/bundled-gateway.yaml", ".env", ".env.https", ".env.updates", "compose.override.yaml",
+                 "compose.https.yaml", "compose.fcm.yaml", "deploy/Caddyfile", "deploy/bundled-gateway.yaml", ".env", ".env.https", ".env.updates", "compose.override.yaml",
                  ".pipi-updater", ".pipi-updater/active-compose.json"):
         path = ROOT / name
         if path.exists() or path.is_symlink():
@@ -130,7 +130,7 @@ def check_installation():
             config = json.loads(output([*BASE, "--project-name", project, "config", "--format", "json"]))
         sources = {Path(name).resolve() for name in labels["com.docker.compose.project.config_files"].split(",")}
         data = next((mount for mount in container["Mounts"] if mount["Destination"] == "/app/data"), {})
-        files = {ROOT / "compose.yaml", ROOT / "compose.https.yaml"}
+        files = {ROOT / "compose.yaml", ROOT / "compose.https.yaml", ROOT / "compose.fcm.yaml"}
         volume = config["volumes"]["pipi-data"]["name"]
         if managed:
             files.update({ROOT / "compose.updates.yaml", ROOT / ACTIVE})
@@ -297,6 +297,39 @@ def worker_busy():
     return job["stage"] != "done" or job["status"]["phase"] not in {"succeeded", "rolled-back", "failed"}
 
 
+def fcm_settings(container):
+    """Preserve an existing read-only mount. Never copy or parse its contents."""
+    key = "PIPI_FCM_SERVICE_ACCOUNT_FILE"
+    target = "/run/secrets/pipi_fcm_service_account"
+    selected = os.environ.get(key, "").strip()
+    if container:
+        env = dict(item.split("=", 1) for item in container["Config"].get("Env", []) if "=" in item)
+        sources = container["Config"].get("Labels", {}).get("com.docker.compose.project.config_files", "")
+        mount = next((m for m in container.get("Mounts", []) if m["Destination"] == target), None)
+        if mount or env.get(key) or any(Path(p).name == "compose.fcm.yaml" for p in sources.split(",")):
+            if not mount or mount.get("Type") != "bind" or mount.get("RW", True) or env.get(key) != target:
+                sys.exit("原有推送配置与标准只读挂载不一致，已保留原服务。")
+            source = mount["Source"]
+            if selected and Path(selected).resolve() != Path(source).resolve():
+                sys.exit("推送凭据与原服务不一致，未更换。")
+            selected = source
+    if not selected:
+        return {}
+    source = Path(selected)
+    if (not source.is_absolute() or not source.is_file() or not (ROOT / "compose.fcm.yaml").is_file()
+            or any(ord(ch) < 32 for ch in selected)):
+        sys.exit("推送配置文件或凭据路径不可用，请检查 compose.fcm.yaml 和凭据文件。")
+    return {key: str(source.resolve())}
+
+
+def env_quote(value):
+    return '"' + re.sub(r'([\\"$`])', r'\\\1', value) + '"'
+
+
+def worker_env(settings):
+    return GENERATED + "\n" + "".join(key + "=" + env_quote(value) + "\n" for key, value in settings.items())
+
+
 def update_settings(config, container, https):
     app = config["services"]["pipi-phone"]
     published = next(p for p in app["ports"] if p["target"] == 8000)
@@ -318,7 +351,7 @@ def update_settings(config, container, https):
     return {"PIPI_UPDATE_REPOSITORY": repository, "PIPI_UPDATE_DIR": str(ROOT / CHANNEL),
             "PIPI_UPDATE_STATE_DIR": str(ROOT / STATE), "PIPI_UPDATE_COMPOSE_FILE": str(ROOT / "compose.yaml"),
             "PIPI_UPDATE_COMPOSE_PROJECT": config["name"], "PIPI_UPDATE_HEALTH_ORIGIN": "http://127.0.0.1:" + port,
-            "PIPI_PORT": port, **({} if https else {"PIPI_HOST_BIND": bind})}
+            "PIPI_PORT": port, **({} if https else {"PIPI_HOST_BIND": bind}), **fcm_settings(container)}
 
 
 def wait_worker(service, *, require_mirror=False):
@@ -380,15 +413,18 @@ def enable_updates(config, container, enable_only, installed_image=None):
     settings = update_settings(config, container, https)
     node = node_runtime(installed_image)
     # Docker inherits these values directly; systemd reads the same values on boot.
-    def env_quote(value):
-        return '"' + re.sub(r'([\\"$`])', r'\\\1', value) + '"'
-    content = GENERATED + "\n" + "".join(key + "=" + env_quote(value) + "\n" for key, value in settings.items())
+    content = worker_env(settings)
+    refresh_worker = False
     if UPDATE_ENV.exists():
         previous = UPDATE_ENV.read_text()
         # A formerly HTTP-only instance may retain its old bind; HTTPS always uses loopback.
         if https:
             previous = re.sub(r"(?m)^PIPI_HOST_BIND=\"(?:0\.0\.0\.0|127\.0\.0\.1)\"\n", "", previous)
-        if content != previous:
+        without_fcm = {k: v for k, v in settings.items() if k != "PIPI_FCM_SERVICE_ACCOUNT_FILE"}
+        if content != previous and worker_env(without_fcm) == previous:
+            write_atomic(UPDATE_ENV, content)
+            refresh_worker = True
+        elif content != previous:
             sys.exit("现有更新配置与此项目不一致，请沿用原项目名、仓库和端口。")
     else:
         write_atomic(UPDATE_ENV, content)
@@ -420,6 +456,8 @@ def enable_updates(config, container, enable_only, installed_image=None):
         wait_for_https(host, application=False)
         if not MARKER.is_symlink():
             MARKER.symlink_to("compose.https.yaml")
+    if "PIPI_FCM_SERVICE_ACCOUNT_FILE" in settings:
+        compose.extend(["-f", "compose.fcm.yaml"])
     compose.extend(["-f", "compose.updates.yaml"])
     if container and not already_attached and not ACTIVE.exists():
         # Preserve the exact running image even if an identically named tag has since moved.
@@ -431,9 +469,11 @@ def enable_updates(config, container, enable_only, installed_image=None):
     if ACTIVE.exists():
         compose.extend(["-f", str(ACTIVE)])
     run_compose("config", "--quiet")
-    if not already_attached or not container["State"]["Running"] or (https and not previous_https):
+    if not already_attached or not container["State"]["Running"] or (https and not previous_https) or refresh_worker:
         run_compose("up", "-d", "--no-deps", *(["--no-build", "--pull", "never"] if installed_image or ACTIVE.exists() else ["--build"]), "pipi-phone")
     subprocess.run(["systemctl", "enable", "--now", service], check=True)
+    if refresh_worker:
+        subprocess.run(["systemctl", "restart", service], check=True)
     wait_worker(service)
     if https and not enable_only:
         wait_for_https(host, application=True)
@@ -489,6 +529,16 @@ def upgrade_from_release(config, container):
     if not STATE.is_dir() or STATE.is_symlink() or STATE.stat().st_uid != 0 or STATE.stat().st_mode & 0o077:
         sys.exit("宿主更新状态目录必须是现有的 root 私有目录。")
     worker_root = stage_release_worker(version)
+    # Migrate an existing opt-in while replacing the updater, before restarting it.
+    fcm = fcm_settings(container)
+    if fcm:
+        previous = UPDATE_ENV.read_text()
+        key = "PIPI_FCM_SERVICE_ACCOUNT_FILE"
+        line = key + "=" + env_quote(fcm[key])
+        if any(row.startswith(key + "=") and row != line for row in previous.splitlines()):
+            sys.exit("推送配置与现有更新服务不一致，未更换。")
+        if line not in previous.splitlines():
+            write_atomic(UPDATE_ENV, previous.rstrip("\n") + "\n" + line + "\n")
     worker = worker_root / "scripts/compose-updater.cjs"
     dropins = SYSTEM_UNITS / (service + ".d")
     dropins.mkdir(exist_ok=True)

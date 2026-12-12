@@ -31,11 +31,15 @@ public final class NativeSessionBoundaryTest {
  static final class Preferences {final Map<String,Object> values=new HashMap<>();boolean writable=true;Editor edit(){return new Editor();}final class Editor {Editor remove(String k){values.remove(k);return this;}Editor putString(String k,String v){values.put(k,v);return this;}Editor putLong(String k,long v){values.put(k,v);return this;}void apply(){}boolean commit(){return writable;}}}
  static final class MediaCache {int clears;void clear(boolean revoke){check(revoke,"expiry revokes cache binding");clears++;}}
  static final class SystemClock {static long elapsedRealtime(){return 1000;}}
- static final class PhoneNotifications {static String currentCookie;static int healthyWrites,resumes,cursorWrites;static long cursorAt;static JSONArray cursorIds;static boolean healthy;static void reset(){currentCookie=COOKIE;healthyWrites=0;resumes=0;cursorWrites=0;healthy=false;}static String cookie(String origin){return currentCookie;}static void setForegroundFeed(Object context,String origin,String scope,boolean value){healthyWrites++;healthy=value;}static void resumeAfterLogin(Object context){resumes++;}static void updateCursor(Object context,String origin,long at,JSONArray ids){cursorWrites++;cursorAt=at;cursorIds=ids;}}
+ static final class PhoneNotifications {static void revokeAlerts(Object c){alertsRevoked++;} static int alertsRevoked;static String currentCookie;static int healthyWrites,resumes,cursorWrites;static long cursorAt;static JSONArray cursorIds;static boolean healthy;static void reset(){alertsRevoked=0;currentCookie=COOKIE;healthyWrites=0;resumes=0;cursorWrites=0;healthy=false;}static String cookie(String origin){return currentCookie;}static void setForegroundFeed(Object context,String origin,String scope,boolean value){healthyWrites++;healthy=value;}static void resumeAfterLogin(Object context){resumes++;}static void updateCursor(Object context,String origin,long at,JSONArray ids){cursorWrites++;cursorAt=at;cursorIds=ids;}}
  final WebView web=new WebView();AssetBundle assets=new AssetBundle();final TrustedOrigin origin=new TrustedOrigin();final Handler handler=new Handler();final Preferences prefs=new Preferences();final MediaCache mediaCache=new MediaCache();WebMessagePort sessionPort;
+ static final class AppMode {static boolean isLocal(Object c){return false;}}
+ static final class ModeSessionCookies {static void saveLocalSession(Object c,String o){}static void clearLocalSession(Object c){}}
+ static final class DirectRelayClient {void cancelAll(){}}
+ final DirectRelayClient directRelay=new DirectRelayClient();
  static final class VoicePlayer { int stops; void stop(){stops++;} }
  final VoicePlayer voicePlayer=new VoicePlayer();
- int voiceCommands;boolean backInFlight,lightStatusBarIcons,webCanBack;final Runnable backDeadline=()->{};
+ int voiceCommands;boolean backInFlight,lightStatusBarIcons,lightNavigationIcons,webCanBack;final Runnable backDeadline=()->{};
  void applyStatusBarAppearance(){}
  final NativeHostBridge nativeHost=new NativeHostBridge(new NativeHostBridge.Host(){
    public void emit(JSONObject value){postNativeEvent(value);}
@@ -44,6 +48,10 @@ public final class NativeSessionBoundaryTest {
  String mediaScope=A,mediaCookieDigest=CompatNotificationBinding.cookieDigest(COOKIE),snapshotClaim="",pendingMediaScope="",pendingFeedScope="",verifiedScope="",nativeRecordingToken;
  boolean pendingFeedConnected,warmBoot=true,mediaNetworkReady=true,paused,destroyed;long pendingFeedAt;int mediaGeneration,connectionGeneration,verifyCalls,compatibilityChecks,errors,settingsUpdates;final Runnable expireForegroundFeed=()->{};
  boolean isDestroyed(){return destroyed;}void showError(String text){errors++;}void updateSettingsStatus(){settingsUpdates++;}
+  int reconciliations;
+  boolean localStartPending;
+  void startLocalNode(boolean recover){}
+  void checkPostedNotifications(){reconciliations++;}
  void verifyMediaSession(String expected){verifyCalls++;verifiedScope=expected;}
  void verifyCompatibility(AssetBundle d,TrustedOrigin o,int generation,boolean first,boolean navigation){compatibilityChecks++;check(!first&&!navigation,"prompt does not authorize navigation");}
  String command(String action,String scope){return new JSONObject().put("action",action).put("scope",scope).toString();}
@@ -79,6 +87,19 @@ public final class NativeSessionBoundaryTest {
   run("persistent identity cleanup failure remains visible",()->{var a=new NativeSessionBoundaryTest();a.prefs.writable=false;a.revokeMediaSession();check(a.errors==1,"failed disk cleanup explained");});
   run("HTTP expiry closes the port and scopes the IndexedDB clear to the old account",()->{var a=new NativeSessionBoundaryTest();a.offer();var old=a.sessionPort;a.expireVerifiedSession();check(old.closed&&a.mediaCache.clears==1&&a.web.scripts.size()==1,"expiry revoked before JS");String js=a.web.scripts.get(0);check(js.contains("id="+JSONObject.quote(A))&&js.contains("cache.recoveringScope===id")&&js.contains("cache.clear(id)"),"account-specific clear includes recovery");System.out.println("CLEAR_SCRIPT="+Base64.getEncoder().encodeToString(js.getBytes(java.nio.charset.StandardCharsets.UTF_8)));});
   run("pending account expiry is cleared, while foreign or empty pages receive no JS",()->{var a=new NativeSessionBoundaryTest();a.mediaScope="";a.pendingMediaScope=B;a.expireVerifiedSession();check(a.web.scripts.get(0).contains(JSONObject.quote(B)),"pending scope cleared");var empty=new NativeSessionBoundaryTest();empty.mediaScope="";empty.expireVerifiedSession();check(empty.web.scripts.isEmpty(),"no empty-account script");var foreign=new NativeSessionBoundaryTest();foreign.web.url="https://other.example/";foreign.expireVerifiedSession();check(foreign.web.scripts.isEmpty()&&foreign.mediaCache.clears==1,"foreign document cannot receive native data");});
+  run("foreground notification reconciliation requires a trusted active session",()->{
+   var a=new NativeSessionBoundaryTest();
+   a.offer();a.sessionPort.deliver(new JSONObject().put("action","ready").put("requestId","s1").toString());
+   check(new JSONObject(a.sessionPort.replies.get(0).data).getBoolean("notificationReconcile"),"missing negotiated capability");
+   for(int variant=0;variant<6;variant++){
+    a.mediaNetworkReady=variant!=0;PhoneNotifications.currentCookie=variant==1?"other":COOKIE;a.paused=variant==5;
+    check(a.handleSessionCommand(a.command("notification-reconcile",variant==2?B:A),variant!=3,variant!=4).equals("denied"),"accepted invalid reconcile "+variant);
+   }
+   check(a.reconciliations==0,"unverified trigger escaped");a.paused=false;
+   check(a.handleSessionCommand(a.command("notification-reconcile",A),true,true).equals("queued")&&a.reconciliations==1,"current identity ignored");
+   a.handleSessionCommand(a.command("clear",B),true,true);check(PhoneNotifications.alertsRevoked==0,"foreign logout revoked current alerts");
+   a.handleSessionCommand(a.command("clear",A),true,true);check(PhoneNotifications.alertsRevoked==1,"logout retained alerts");
+  });
   System.out.println("PASS native session boundary: "+cases+" controlled cases");
  }
 }`;
@@ -86,7 +107,7 @@ public final class NativeSessionBoundaryTest {
   const production=path.join(root,'android/app/src/main/java/com/pipiphone/app');
   execFileSync(path.join(jdk,'bin','javac'),['-encoding','UTF-8','-cp',jar,'-d',output,path.join(production,'CompatNotificationBinding.java'),path.join(production,'NativeHostBridge.java'),file],{stdio:'pipe',windowsHide:true});
   const result=execFileSync(path.join(jdk,'bin','java'),['-cp',output+path.delimiter+jar,'com.pipiphone.app.NativeSessionBoundaryTest'],{encoding:'utf8',windowsHide:true});
-  assert.match(result,/PASS native session boundary: 20 controlled cases/);
+  assert.match(result,/PASS native session boundary: 21 controlled cases/);
   const script=Buffer.from(result.match(/^CLEAR_SCRIPT=(.+)$/m)[1],'base64').toString(),first='a'.repeat(64),second='b'.repeat(64);
   const inspect=({scope=second,recovering='',native='',origin='http://127.0.0.1:12345',nonce='document-one',cachePresent=true}={})=>{
     const cleared=[],meta={content:native},cache={peekScope:()=>scope,recoveringScope:recovering,clear(value){cleared.push(value);if(scope===value)scope='';if(recovering===value)recovering='';}};

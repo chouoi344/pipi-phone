@@ -49,8 +49,8 @@ final class KeepaliveSettings {
                 "在「后台耗电管理」中允许后台高耗电，再在最近任务中锁定屁屁机。"};
         return new String[]{
                 "在电池优化中允许屁屁机，减少锁屏后被暂停。",
-                "如果应用信息或手机管家里有「自动启动」，请允许屁屁机；没有这一项可以跳过。",
-                "在「应用信息 → 电池」选择允许后台运行或不受限制；最近任务有锁定功能时可一并锁定。"};
+                "会打开应用信息；如果系统或手机管家有独立的「自动启动」开关，请允许屁屁机。没有这一项可以直接跳过。",
+                "会打开应用信息，请点进「电池」，选择「不受限制」或「允许后台运行」；最近任务有锁定功能时可一并锁定。"};
     }
 
     static String handle(MainActivity activity,String raw) {
@@ -58,8 +58,28 @@ final class KeepaliveSettings {
             if(raw==null||raw.length()>1024)return failure("设置请求无效");
             JSONObject command=new JSONObject(raw);String action=command.optString("action","");
             if(action.equals("get")&&command.length()==1)return info(activity).toString();
+            if(action.equals("test")&&command.length()==1){
+                String error=PhoneNotifications.sendTest(activity);
+                return error.isEmpty()?info(activity).toString():failure(error);
+            }
+            if(action.equals("name")&&command.length()==2&&command.opt("enabled") instanceof Boolean){
+                PhoneNotifications.setNameEnabled(activity,command.getBoolean("enabled"));
+                return info(activity).toString();
+            }
             if(action.equals("preview")&&command.length()==2&&command.opt("enabled") instanceof Boolean){
                 PhoneNotifications.setPreviewEnabled(activity,command.getBoolean("enabled"));
+                return info(activity).toString();
+            }
+            if(action.equals("lockscreen_detail")&&command.length()==2&&command.opt("enabled") instanceof Boolean){
+                PhoneNotifications.setLockscreenDetailEnabled(activity,command.getBoolean("enabled"));
+                return info(activity).toString();
+            }
+            if(action.equals("bubbles")&&command.length()==2&&command.opt("enabled") instanceof Boolean){
+                PhoneNotifications.setBubblesEnabled(activity,command.getBoolean("enabled"));
+                return info(activity).toString();
+            }
+            if(action.equals("toggle")&&command.length()==2&&command.opt("enabled") instanceof Boolean){
+                activity.toggleNotificationsFromPage(command.getBoolean("enabled"));
                 return info(activity).toString();
             }
             if(action.equals("open")&&command.length()==2){
@@ -76,24 +96,40 @@ final class KeepaliveSettings {
     private static JSONObject info(Context context) throws JSONException {
         PowerManager power=(PowerManager)context.getSystemService(Context.POWER_SERVICE);
         String manufacturer=Build.MANUFACTURER;String[] details=instructions(manufacturer);
-        JSONArray steps=new JSONArray();String[] ids={"battery","autostart","background"},titles={"1. 允许后台运行","2. 允许自动启动","3. 清理时保留屁屁机"};
+        JSONArray steps=new JSONArray();String[] ids={"battery","autostart","background"},titles={"1. 允许后台运行",brandName(manufacturer).equals("Android")?"2. 查看自启动（可跳过）":"2. 允许自动启动",brandName(manufacturer).equals("Android")?"3. 允许电池后台运行":"3. 清理时保留屁屁机"};
         for(int index=0;index<ids.length;index++)steps.put(new JSONObject().put("id",ids[index]).put("title",titles[index]).put("detail",details[index]));
         boolean channelSupported=Build.VERSION.SDK_INT>=26,channelReady=false;
+        int importance=-1;
         if(channelSupported){
             NotificationManager manager=(NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
             NotificationChannel channel=manager==null?null:manager.getNotificationChannel(PhoneNotifications.MESSAGE_CHANNEL);
-            channelReady=manager!=null&&manager.areNotificationsEnabled()&&channel!=null&&channel.getImportance()>=NotificationManager.IMPORTANCE_HIGH;
+            if(channel!=null)importance=channel.getImportance();
+            channelReady=manager!=null&&manager.areNotificationsEnabled()&&importance>=NotificationManager.IMPORTANCE_HIGH;
         }
         return new JSONObject().put("ok",true).put("manufacturer",manufacturer).put("brand",brandName(manufacturer))
                 .put("batteryExempt",power!=null&&power.isIgnoringBatteryOptimizations(context.getPackageName()))
-                .put("previewEnabled",PhoneNotifications.previewEnabled(context)).put("steps",steps)
-                .put("channelReady",channelReady).put("notificationChannelSupported",channelSupported);
+                .put("nameEnabled",PhoneNotifications.nameEnabled(context))
+                .put("previewEnabled",PhoneNotifications.previewEnabled(context))
+                .put("lockscreenDetailEnabled",PhoneNotifications.lockscreenDetailEnabled(context))
+                .put("bubblesSupported",PhoneNotifications.bubblesSupported())
+                .put("bubblesEnabled",PhoneNotifications.bubblesEnabled(context))
+                .put("steps",steps)
+                .put("channelReady",channelReady).put("notificationChannelSupported",channelSupported)
+                .put("notificationsEnabled",PhoneNotifications.isEnabled(context))
+                .put("permissionAllowed",PhoneNotifications.canNotify(context))
+                .put("channelImportance",importance)
+                .put("systemPush",FcmTransport.active(context))
+                .put("lastNotificationCheck",PhoneNotifications.lastCheck(context))
+                .put("lastNotificationTest",PhoneNotifications.lastTest(context))
+                .put("supportsNotificationTest",true)
+                .put("notificationsStatus",PhoneNotifications.status(context))
+                .put("localMode",AppMode.isLocal(context));
     }
 
     private static String open(MainActivity activity,String step) {
         String pkg=activity.getPackageName(),brand=brandName(Build.MANUFACTURER);
         if(step.equals("notification_channel")){
-            if(Build.VERSION.SDK_INT>=26&&start(activity,new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            if(Build.VERSION.SDK_INT>=26&&PhoneNotifications.canNotify(activity)&&start(activity,new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE,pkg).putExtra(Settings.EXTRA_CHANNEL_ID,PhoneNotifications.MESSAGE_CHANNEL)))return "好友消息通知设置";
             if(start(activity,new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,pkg)))return "应用通知设置";
         } else if(step.equals("battery")){

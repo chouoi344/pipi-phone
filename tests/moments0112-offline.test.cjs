@@ -179,6 +179,19 @@ test('0112 friend and tag selection enforce the backend 200-person limit',()=>{
   f.probe.pickMomentTags(friends,[],()=>{});f.fire('[data-moment-tag="0"]','change',true);assert.equal(f.page().form.querySelector('[data-moment-tag="0"]').checked,false);
 });
 
+test('朋友圈相册只渲染首批本人照片，跨动态分页保留原始照片下标',()=>{
+  const moments=Array.from({length:45},(_,i)=>({id:'m'+i,authorId:i%2?'a':'me',createdAt:i,images:[image,image,image,image,image]}));
+  const f=fixture({moments});
+  const album=f.api.render('moment-album');
+  const rows=[...album.matchAll(/data-album-photo="([^"]+)" data-album-index="(\d+)"/g)].map(m=>[m[1],Number(m[2])]);
+  assert.equal(rows.length,72);
+  assert.deepEqual(rows[0],['m44',0]);
+  assert.deepEqual(rows.at(-1),['m16',1]);
+  assert.match(album,/data-album-more/);
+  f.state.moments=[{id:'short',authorId:'me',createdAt:0,images:[image]}];
+  assert.doesNotMatch(f.api.render('moment-album'),/data-album-more/);
+});
+
 test('0112 photo album uses own real photos while text posts remain in the timeline',()=>{
   const f=fixture({moments:[{id:'text',authorId:'me',content:'纯文字',visibility:[],createdAt:1},{id:'other',authorId:'a',images:[image],visibility:'all',createdAt:1}]});
   let album=f.api.render('moment-album');assert.match(album,/暂无视频和图片/);assert.doesNotMatch(album,/data-album-photo/);

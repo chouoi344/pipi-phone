@@ -12,7 +12,7 @@ async function run(){
     return {data:[{id:catalog[config.id]}]};
   }});
   await app.listen();
-  const browser=await chromium.launch({headless:true,...(process.env.PIPI_BROWSER_EXECUTABLE?{executablePath:process.env.PIPI_BROWSER_EXECUTABLE}:{})});
+  const browser=await chromium.launch({headless:true,ignoreDefaultArgs:['--hide-scrollbars'],...(process.env.PIPI_BROWSER_EXECUTABLE?{executablePath:process.env.PIPI_BROWSER_EXECUTABLE}:{})});
   if(process.env.PIPI_SCREENSHOTS_DIR)await fs.mkdir(process.env.PIPI_SCREENSHOTS_DIR,{recursive:true});
   const errors=[];
   try{
@@ -22,12 +22,12 @@ async function run(){
     assert.equal(auth.status(),200);
     await page.goto(base);await page.waitForFunction(()=>Boolean(window.Pipi?.getState()));
     const notice=page.locator('#dismiss-notice');if(await notice.isVisible())await notice.click();
-    for(const skin of ['classic','waterdrop'])for(const width of [390,1280]){
+    for(const skin of ['classic','waterdrop','moon'])for(const width of [390,1280]){
       await page.setViewportSize({width,height:844});
-      await page.evaluate(async skin=>{PipiSkins.configure({waterdropActivated:true});await PipiSkins.select(skin);PipiEngine.openSettings('providers');},skin);
+      await page.evaluate(async skin=>{PipiSkins.configure({waterdropActivated:true,moonActivated:true});await PipiSkins.select(skin);PipiEngine.openSettings('providers');},skin);
       await page.locator('#model-relay').click();
       const editor=page.locator('#overlay > .page-editor');
-      for(const label of ['Gemini按次调用','语音模型','GPT画图模型','辅助模型'])assert.equal(await editor.locator('.relay-group-badge').filter({hasText:label}).count(),1);
+      for(const label of ['对话模型','语音模型','GPT画图模型','辅助模型'])assert.equal(await editor.locator('.relay-group-badge').filter({hasText:label}).count(),1);
       for(const id of Object.keys(catalog))await editor.locator('[name="'+id+'"]').fill(id==='pipi-voice'?'BAD-VOICE':'GOOD-'+id);
       const submit=editor.locator('#relay-auto');await submit.click();
       const voice=editor.locator('[data-relay-probe="pipi-voice"]');await voice.waitFor({state:'visible'});
@@ -39,7 +39,16 @@ async function run(){
       assert.equal(await voice.getAttribute('data-status'),'warning');
       const bounds=await editor.evaluate(element=>({width:element.getBoundingClientRect().width,scrollWidth:element.scrollWidth,clientWidth:element.clientWidth}));
       assert.ok(bounds.width<=width+1&&bounds.scrollWidth<=bounds.clientWidth+1,skin+' '+width+' no horizontal overflow');
-      const body=editor.locator('.modal-body');await body.evaluate(element=>{element.scrollTop=element.scrollHeight;});
+      const body=editor.locator('.modal-body');
+      const scroll=await body.evaluate(element=>{
+        const style=getComputedStyle(element);
+        element.scrollTop=element.scrollHeight;
+        return {gutter:element.offsetWidth-element.clientWidth-parseFloat(style.borderLeftWidth)-parseFloat(style.borderRightWidth),
+          top:element.scrollTop,range:element.scrollHeight-element.clientHeight,overflow:style.overflowY};
+      });
+      assert.ok(scroll.gutter<=1,skin+' native scrollbar must not consume phone width');
+      assert.match(scroll.overflow,/auto|scroll/);
+      assert.ok(scroll.range<1||scroll.top>0,skin+' last action reachable');
       if(process.env.PIPI_SCREENSHOTS_DIR)await page.screenshot({path:path.join(process.env.PIPI_SCREENSHOTS_DIR,skin+'-'+width+'.png'),fullPage:true});
       await saveAnyway.click();await editor.waitFor({state:'detached'});
       const stored=JSON.parse(app.db.prepare('SELECT json FROM app WHERE id=1').get().json).settings.ai;

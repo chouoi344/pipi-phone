@@ -1,0 +1,4 @@
+# Preserve the original bytes of upstream notices (including their line endings).
+**/* -text
+*.txt -text
+*.md -text

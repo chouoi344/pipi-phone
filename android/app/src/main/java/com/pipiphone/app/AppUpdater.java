@@ -93,21 +93,9 @@ final class AppUpdater {
             persist();
         });
         dialog.setOnShowListener(ignored -> {
-            Window window = dialog.getWindow();
-            if (window != null) {
-                GradientDrawable bg = new GradientDrawable();
-                bg.setColor(Color.WHITE);
-                bg.setCornerRadius(dp(22));
-                window.setBackgroundDrawable(bg);
-            }
+            NativeDialogStyle.decorate(dialog);
             Button pos = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-            Button neg = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
-            if (pos != null) {
-                pos.setTextColor(Color.rgb(7, 133, 68));
-                pos.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-                pos.setOnClickListener(view -> primary());
-            }
-            if (neg != null) neg.setTextColor(Color.rgb(102, 110, 122));
+            if (pos != null) pos.setOnClickListener(view -> primary());
         });
         dialog.show(); render();
     }
@@ -122,13 +110,16 @@ final class AppUpdater {
         if (appState == AppState.DOWNLOADING) progress.setProgress(downloadPercent);
         boolean canAct = appState == AppState.AVAILABLE || appState == AppState.READY || appState == AppState.PERMISSION
                 || appState == AppState.FAILED || appState == AppState.UNAVAILABLE;
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(canAct ? View.VISIBLE : View.GONE);
+        Button pos = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        Button neg = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+        pos.setVisibility(canAct ? View.VISIBLE : View.GONE);
         String action = appState == AppState.AVAILABLE ? "更新安卓版"
                 : appState == AppState.FAILED ? "重试"
                 : appState == AppState.READY || appState == AppState.PERMISSION ? "继续安装" : "重新检查";
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setText(action);
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(!busy);
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setText(busy ? "取消" : "关闭");
+        pos.setText(action);
+        pos.setEnabled(!busy);
+        neg.setText(busy ? "取消" : "关闭");
+        NativeDialogStyle.decorate(dialog);
     }
 
     private void checkApp() {

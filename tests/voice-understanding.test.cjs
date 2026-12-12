@@ -7,6 +7,18 @@ const S=require('../lib/state.cjs'),AI=require('../lib/providers.cjs'),P=require
 const {createApp}=require('../scripts/sample-data.cjs');
 const audio='data:audio/wav;base64,'+require('node:fs').readFileSync(path.join(__dirname,'../lib/engine/assets/model-test.wav')).toString('base64'),understanding={text:'好吧',contentEmotion:'接受',voiceEmotion:'委屈'};
 function voice(s){return S.message(s,s.roles[0],'user','','voice',{meta:{audio,durationMs:500},status:'sent'});}
+test('emotional cues are uncertain metadata, kept separate from spoken words only when available',()=>{
+  const s=sampleState(),m=voice(s);
+  m.meta.transcript='好吧，我知道了。';
+  const render=()=>P.render(s,m,false).content;
+  assert.doesNotMatch(render(),/情绪识别/);
+  m.meta.voiceEmotion='似乎疲惫';
+  assert.match(render(),/好吧，我知道了。（语音）\n.*情绪识别.*仅供参考.*\n声音情绪：似乎疲惫/);
+  delete m.meta.voiceEmotion;
+  m.meta.contentEmotion='接受';
+  assert.match(render(),/仅供参考.*\n内容情绪：接受/);
+  assert.equal(m.meta.transcript,'好吧，我知道了。');
+});
 const backup=s=>({format:'pipi-phone',version:1,state:S.backupState(s)});
 test('voice metadata survives backup, individual/merged forwarding and model context',()=>{
   const s=sampleState(),m=voice(s);Object.assign(m.meta,{transcript:understanding.text,contentEmotion:understanding.contentEmotion,voiceEmotion:understanding.voiceEmotion});

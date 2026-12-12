@@ -32,23 +32,50 @@ jobs:
           node <<'NODE'
           const fs=require('node:fs'),{execFileSync}=require('node:child_process');
           const git=(...args)=>execFileSync('git',args);
-          const base=/^0+$/.test(process.env.BASE_SHA||'')
-            ?git('hash-object','-t','tree','--stdin').toString().trim()
-            :process.env.BASE_SHA;
+          let base=process.env.BASE_SHA;
+          if(/^0+$/.test(base||'')){
+            // A new release tag has no previous ref. Check the tagged change
+            // against its parent so legacy files aren't counted as new files.
+            const parent=git('rev-list','--parents','-n','1','HEAD').toString().trim().split(' ')[1];
+            base=parent||git('hash-object','-t','tree','--stdin').toString().trim();
+          }
           const parts=git('diff','--name-status','-z',base,'HEAD').toString('utf8').split('\0');
           for(let i=0;i<parts.length-1;){
             const status=parts[i++],oldPath=parts[i++];
             const name=/^[RC]/.test(status)?parts[i++]:oldPath;
             if(status==='D')continue;
             const current=fs.readFileSync(name);
+            // Only text has line endings. Keep binary artwork and upstream
+            // notices marked -text in legal/.gitattributes byte-for-byte.
+            if(!current.includes(Buffer.from('\r\n'))||current.subarray(0,8000).includes(0))continue;
+            if(git('check-attr','-z','text','--',name).toString('utf8').split('\0')[2]==='unset')continue;
             const original=status==='A'?Buffer.alloc(0):git('show',base+':'+oldPath);
-            if(!original.includes(Buffer.from('\r\n'))&&current.includes(Buffer.from('\r\n'))){
+            if(!original.includes(Buffer.from('\r\n'))){
               console.error('New CRLF line endings in '+name);process.exitCode=1;
             }
           }
           NODE
+      - name: Run Android tests with JDK 17 and JSON-java
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="${JAVA_HOME_17_X64:?JDK 17 required}"
+          "$JAVA_HOME/bin/javac" -version
+          export PIPI_ANDROID_TEST_JSON_JAR="$RUNNER_TEMP/json-20240303.jar"
+          curl -fsSL --retry 3 --output "$PIPI_ANDROID_TEST_JSON_JAR" https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar
+          # Also pinned by AOSP platform/tools/idea at 7af791590659831aec3ced10c6a7369317f391dd, lib/MODULE.bazel.
+          echo "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed  $PIPI_ANDROID_TEST_JSON_JAR" | sha256sum -c -
+          node --test --test-concurrency=2 --test-timeout=120000 --test-reporter=tap tests/android-*.test.cjs | tee "$RUNNER_TEMP/android-tests.tap"
+          grep -Fxq '# skipped 0' "$RUNNER_TEMP/android-tests.tap"
+          node tests/android-notification-service.cjs
+          node tests/android-official-updates.cjs
+          node tests/android-fcm-policy.cjs
       - name: Run main tests
-        run: node --test --test-concurrency=2 --test-timeout=120000 tests/*.test.cjs
+        shell: bash
+        run: |
+          # The Android suite above has its own toolchain and must not skip tests.
+          GLOBIGNORE='tests/android-*.test.cjs'
+          node --test --test-concurrency=2 --test-timeout=120000 tests/*.test.cjs
       - name: Run additional tests
         run: node --test test/*.test.cjs
       - name: Audit production dependencies

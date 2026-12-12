@@ -1,7 +1,12 @@
-/* Scoped to the schedule panel; native phone metrics stay unchanged. */
+/* Shared by the schedule and the contact's current activity. */
+.weather-source-credit{display:block;margin-top:5px;white-space:normal;font-size:12px;line-height:1.6;color:var(--ink-secondary)}
+.weather-source-credit a{display:inline-block;color:var(--ink-link);text-decoration:underline;text-underline-offset:2px;line-height:2.1}
+#view[data-route="role-schedule"]>.topbar,
+.phone-shell>.view-stack-layer[data-route="role-schedule"]>.topbar{grid-template-columns:48px minmax(0,1fr) 48px}
 .schedule-panel .schedule-tabs{display:flex;overflow-x:auto;background:#fff;border-bottom:1px solid #eee;position:sticky;top:0;z-index:2;scrollbar-width:none;flex-shrink:0}
-.schedule-panel .schedule-tabs button{flex:1 0 auto;border:0;background:none;padding:12px 11px;color:#777;font:inherit;font-size:14px;white-space:nowrap;border-bottom:2px solid transparent}
-.schedule-panel .schedule-tabs button.active{color:#07a857;border-bottom-color:var(--green)}
+.schedule-panel .schedule-tabs button{flex:1 1 auto;min-width:44px;min-height:44px;border:0;background:none;padding:12px 4px;color:#656a68;font:inherit;font-size:14px;white-space:nowrap;border-bottom:2px solid transparent}
+.schedule-panel .schedule-tabs button[data-schedule-tab="profile"]{min-width:64px}
+.schedule-panel .schedule-tabs button.active{color:#087544;border-bottom-color:var(--green)}
 .schedule-panel .schedule-slot.past{color:#8a8a8a}
 .schedule-panel .schedule-slot.current{background:#f0faf3}
 .schedule-panel .schedule-time{font-size:13px;color:#777;line-height:1.8;min-width:48px;align-self:flex-start}
@@ -11,19 +16,20 @@
 .schedule-panel .schedule-outfit .cell-desc{white-space:normal;overflow-wrap:anywhere}
 .schedule-panel .schedule-inline{display:flex;margin-top:8px;flex-wrap:wrap}
 .schedule-panel .schedule-inline>:not([hidden])~:not([hidden]){margin-left:12px}
-.schedule-panel .schedule-inline button{width:auto;flex:none;padding:3px 0;margin:0;min-height:0;font-size:13px;background:none;color:#576b95;border:0}
+.schedule-panel .schedule-inline button{width:auto;flex:none;padding:8px 4px;margin:0;min-height:44px;font-size:13.5px;background:none;color:#576b95;border:0}
 .schedule-panel .schedule-outfit{align-items:flex-start}
 .schedule-panel .schedule-outfit>:not([hidden])~:not([hidden]){margin-left:12px}
 .schedule-outfit-image{width:64px;height:80px;object-fit:cover;flex-shrink:0;border-radius:4px}
 .schedule-editor .schedule-outfit-image{width:auto;max-width:100%;height:180px;object-fit:contain}
-.schedule-panel .schedule-outfit>.secondary-btn{width:auto;flex:none;align-self:center;font-size:12px;white-space:nowrap;padding:5px 8px;min-height:0;margin:0}
-.schedule-panel .schedule-segment{display:flex;justify-content:center;margin:16px}
-.schedule-panel .schedule-segment>:not([hidden])~:not([hidden]){margin-left:0}
-.schedule-panel .schedule-segment button{flex:1;margin:0;min-height:32px;border-radius:0;padding:6px;font-size:13px}
-.schedule-panel .schedule-segment [aria-pressed=true]{background:var(--green);color:#fff;border-color:var(--green)}
-.schedule-panel .schedule-dates{display:flex;overflow:auto;padding:0 16px}
+.schedule-panel .schedule-outfit>.secondary-btn{width:auto;flex:none;align-self:center;font-size:13px;white-space:nowrap;padding:8px 12px;min-height:44px;margin:0}
+.schedule-panel .schedule-segment{display:flex;justify-content:center;margin:14px 16px;padding:3px;border-radius:8px;background:#e3e5e8}
+.schedule-panel .schedule-segment>:not([hidden])~:not([hidden]){margin-left:3px}
+.schedule-panel .schedule-segment button{flex:1;margin:0;min-height:44px;border:0;border-radius:6px;padding:8px 10px;background:transparent;color:var(--ink-secondary,#6e737d);font-size:13.5px;font-weight:500}
+.schedule-panel .schedule-segment [aria-pressed=true]{background:#fff;color:var(--ink-primary,#191919);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.schedule-panel .schedule-dates{display:flex;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:0 16px}
+.schedule-panel .schedule-dates::-webkit-scrollbar{display:none}
 .schedule-panel .schedule-dates>:not([hidden])~:not([hidden]){margin-left:8px}
-.schedule-panel .schedule-dates button{white-space:nowrap;font-size:13px}
+.schedule-panel .schedule-dates button{flex:0 0 auto;width:auto;white-space:nowrap;font-size:13px}
 .schedule-panel .schedule-error{margin:12px 16px;padding:12px;background:#fff3f2;color:#b83930;border-radius:5px;overflow-wrap:anywhere}
 .schedule-panel .schedule-error button{display:block;margin-top:8px}
 .schedule-panel details>summary{padding:14px 0;cursor:pointer}

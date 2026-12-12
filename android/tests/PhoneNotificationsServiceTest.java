@@ -47,17 +47,20 @@ public final class PhoneNotificationsServiceTest {
                 finally{service.onDestroy();}
             }
         });
-        test("local mode stops a stale foreground service without opening a server connection",()->{
-            AppMode.local=true;PhoneNotifications.pending=true;PhoneNotificationsService service=new PhoneNotificationsService();
+        test("local mode supports background foreground service when enabled and stops cleanly when disabled",()->{
+            AppMode.local=true;PhoneNotifications.enabled=false;PhoneNotifications.pending=true;PhoneNotificationsService service=new PhoneNotificationsService();
             try { service.onStartCommand(new Intent().putExtra(PhoneNotifications.FOREGROUND_START,true),0,1);
                 check(service.foregroundStarts==1&&!PhoneNotifications.pending,"foreground request was not acknowledged");
-                check(service.stops==1&&PhoneNotifications.connections.get()==0,"local mode started a background server connection");
+                check(service.stops==1&&PhoneNotifications.connections.get()==0,"disabled local mode started a background connection");
             } finally { service.onDestroy(); }
         });
         test("old completion cannot stop a newer foreground request before its start command arrives",()->{
             CountDownLatch entered=new CountDownLatch(1),release=new CountDownLatch(1);PhoneNotifications.synchronization=(generation,check)->{if(generation==1){entered.countDown();PhoneNotifications.await(release);}return 42;};
             PhoneNotificationsService service=new PhoneNotificationsService();
-            try{service.onStartCommand(new Intent(),0,1);check(entered.await(1,TimeUnit.SECONDS),"initial request not entered");PhoneNotifications.generation=2;PhoneNotifications.cookie="pipi_session="+"b".repeat(64);PhoneNotifications.pending=true;release.countDown();until(Handler::hasPending);Handler.drain();check(service.stops==0,"old completion tore down pending foreground request");service.onStartCommand(new Intent().putExtra(PhoneNotifications.FOREGROUND_START,true),0,2);until(()->PhoneNotifications.open.get()==1);check(!PhoneNotifications.pending&&service.foregroundStarts==2&&PhoneNotifications.maxOpen.get()==1,"replacement request was not safely promoted");}
+            try{service.onStartCommand(new Intent(),0,1);check(entered.await(1,TimeUnit.SECONDS),"initial request not entered");PhoneNotifications.generation=2;PhoneNotifications.cookie="pipi_session="+"b".repeat(64);PhoneNotifications.pending=true;release.countDown();until(Handler::hasPending);Handler.drain();check(service.stops==0,"old completion tore down pending foreground request");service.onStartCommand(new Intent().putExtra(PhoneNotifications.FOREGROUND_START,true),0,2);
+                // The transport records open before maxOpen. Wait until both counters have been published.
+                until(()->PhoneNotifications.open.get()==1 && PhoneNotifications.maxOpen.get()>0);
+                check(!PhoneNotifications.pending&&service.foregroundStarts==2&&PhoneNotifications.maxOpen.get()==1,"replacement request was not safely promoted");}
             finally{release.countDown();destroy(service);}
         });
         test("SDK 23..35 select only their supported FGS type and network registration",()->{

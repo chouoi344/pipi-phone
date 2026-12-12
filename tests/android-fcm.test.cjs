@@ -65,7 +65,7 @@ test('official OAuth JWT is signed, token is cached, and committed messages prod
   assert.equal(claims.exp-claims.iat,3600);
   assert.equal(crypto.verify('RSA-SHA256',Buffer.from(head+'.'+body),keys.publicKey,Buffer.from(signature,'base64url')),true);
   const sent=JSON.parse(f.requests[1].options.body).message;
-  assert.deepEqual(sent.notification,{title:'小手机',body:'收到好友新消息'});
+  assert.deepEqual(sent.notification,{title:'屁屁机',body:'收到好友新消息'});
   assert.deepEqual(sent.data,{roleId:message.roleId,notificationOrigin:'https://isolated.example',appSessionScope:'scope-session-a'});
   assert.equal(sent.android.notification.tag,'chat:'+message.roleId);
   assert.equal(sent.android.notification.channel_id,'pipi_chat_messages_v2');
@@ -93,15 +93,24 @@ test('read and muted arrivals stay silent while global quiet hours allow notific
 });
 
 test('logout and read changes during OAuth cancel queued notification sends',async t=>{
-  for(const change of ['logout','read']){
+  for(const change of ['logout','read','read-then-new-arrival']){
     let release;
     const requests=[],f=fixture(t,{fetch:async(url,options)=>{requests.push(url);return new Promise(resolve=>{release=()=>resolve(new Response(JSON.stringify({access_token:'LOCAL',expires_in:3600}),{status:200}));});}});
     f.register();const before=f.service.snapshot(f.state);f.incoming();f.service.publish(before,f.state);
     assert.equal(typeof release,'function');
-    if(change==='logout'){f.sessions.delete(f.auth.hash);f.service.removeSession(f.auth.hash);}else f.state.roles[0].unread=0;
+    if(change==='logout'){f.sessions.delete(f.auth.hash);f.service.removeSession(f.auth.hash);}
+    else if(change==='read-then-new-arrival')f.incoming();
+    else f.state.roles[0].unread=0;
     release();await f.service.flush();
     assert.deepEqual(requests,['https://oauth2.googleapis.com/token']);
   }
+});
+
+test('FCM status distinguishes two app installations sharing a session',t=>{
+  const f=fixture(t);f.register();
+  assert.equal(f.service.status(f.auth).registered,true);
+  assert.equal(f.service.status(f.auth,'installation-a').registered,true);
+  assert.equal(f.service.status(f.auth,'installation-b').registered,false);
 });
 
 test('unregistered Firebase tokens are removed without exposing them in errors',async t=>{

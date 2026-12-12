@@ -12,6 +12,9 @@ import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.Set;
@@ -34,9 +37,9 @@ final class DirectRelayClient {
     static final int MIN_TIMEOUT_MS = 5_000;
     static final int MAX_TIMEOUT_MS = 600_000;
     static final int MAX_CONCURRENT = 8;
-    private static final Set<String> FORBIDDEN_HEADERS = Set.of(
+    private static final Set<String> FORBIDDEN_HEADERS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "cookie", "x-pipi-local-gate", "x-csrf-token", "host", "connection", "content-length"
-    );
+    )));
 
     interface Callback {
         void onResult(String jsonPayload);
@@ -120,7 +123,8 @@ final class DirectRelayClient {
                 if (resolved.length == 0) return false;
                 for (InetAddress address : resolved) {
                     if (address.isLoopbackAddress() || address.isAnyLocalAddress()
-                            || address.isLinkLocalAddress() || address.isMulticastAddress()) {
+                            || address.isLinkLocalAddress() || address.isSiteLocalAddress() || address.isMulticastAddress()
+                            || (address.getAddress().length == 16 && (address.getAddress()[0] & 0xfe) == 0xfc)) {
                         return false;
                     }
                 }
@@ -220,6 +224,8 @@ final class DirectRelayClient {
             JSONObject result = new JSONObject();
             result.put("id", id);
             result.put("status", status);
+            String retryAfter = conn.getHeaderField("Retry-After");
+            if (retryAfter != null && retryAfter.length() <= 96) result.put("retryAfter", retryAfter);
             result.put("text", text);
             result.put("durationMs", Math.max(0L, System.currentTimeMillis() - startedAt));
             callback.onResult(result.toString());

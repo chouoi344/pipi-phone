@@ -1,0 +1,1108 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* 月白 · 资料和设置。配置模块保留自己的间距、交互及键盘安全区。 */
+html[data-skin="moon"] body .pt-settings-view,
+html[data-skin="moon"] body #overlay .pt-settings-sheet,
+html[data-skin="moon"] body .schedule-wardrobe-dialog,
+html[data-skin="moon"] body .rp-replace-dialog,
+html[data-skin="moon"] body .life-view-dialog,
+html[data-skin="moon"] body .lb-voice-menu {
+  --pt-canvas: transparent;
+  --pt-card: var(--moon-card);
+  --pt-group-radius: var(--moon-radius);
+  --pt-group-shadow: none;
+  --pt-line: var(--moon-line);
+  --pt-ink: var(--moon-ink);
+  --pt-secondary: var(--moon-muted);
+  --pt-empty: #585e51;
+  --pt-accent: var(--moon-accent);
+  --pt-selected: var(--moon-selected);
+  --lb-option-text: var(--moon-ink);
+  --model-divider: 1px solid var(--moon-line);
+  --ui-card-filter: none;
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] body #view.pt-settings-view,
+html[data-skin="moon"] body .phone-shell .view-stack-layer.pt-settings-view {
+  background: var(--moon-bg);
+}
+html[data-skin="moon"] body #view .usage-content > [data-usage-action="copy-checkup"],
+html[data-skin="moon"] body .view-stack-layer .usage-content > [data-usage-action="copy-checkup"],
+html[data-skin="moon"] body .pt-basic-root .life-archive-row textarea,
+html[data-skin="moon"] .view .life-field textarea {
+  background: var(--moon-field);
+  color: var(--moon-ink);
+  border-color: var(--moon-line);
+}
+/* 共同记忆可单独进入，也会嵌在好友配置中。 */
+html[data-skin="moon"] .view .engine-subtabs [data-mem-tab],
+html[data-skin="moon"] .view .lm-lock-btn,
+html[data-skin="moon"] .view .lm-card-meta button,
+html[data-skin="moon"] .view .lm-feedback button,
+html[data-skin="moon"] .view .wb-card-tags,
+html[data-skin="moon"] .view .wb-search-bar .search-input-wrap,
+html[data-skin="moon"] .view .wb-tester-input {
+  min-height: 44px;
+}
+html[data-skin="moon"] .view .lm-card-meta button {
+  min-width: 44px;
+  color: var(--moon-accent);
+}
+html[data-skin="moon"] .view .lm-card-meta button.danger {
+  color: var(--moon-danger);
+}
+html[data-skin="moon"] .view .lm-card-body,
+html[data-skin="moon"] .view .lm-empty p,
+html[data-skin="moon"] .view .lm-feedback p,
+html[data-skin="moon"] .view .lm-card .lm-tag,
+html[data-skin="moon"] .view .lm-lock-btn,
+html[data-skin="moon"] .view .lm-feedback button {
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] .view .lm-empty span,
+html[data-skin="moon"] .view .lm-card-meta,
+html[data-skin="moon"] .view [data-mem-tab]:not(.active),
+html[data-skin="moon"] .view .wb-search-bar input::placeholder,
+html[data-skin="moon"] .view .wb-tester-input::placeholder {
+  color: var(--moon-muted);
+  opacity: 1;
+}
+html[data-skin="moon"] .view .lm-lock-btn.locked {
+  color: var(--moon-accent);
+  font-weight: 600;
+}
+html[data-skin="moon"] #view #lm-search-input,
+html[data-skin="moon"] .phone-shell > .view-stack-layer #lm-search-input,
+html[data-skin="moon"] #view .engine-content .lm-actions .secondary-btn,
+html[data-skin="moon"] .view-stack-layer .engine-content .lm-actions .secondary-btn,
+html[data-skin="moon"] #view .lm-filters button:not([aria-pressed=true]),
+html[data-skin="moon"] .phone-shell > .view-stack-layer .lm-filters button:not([aria-pressed=true]) {
+  min-height: 44px;
+  background: var(--moon-field);
+  color: var(--moon-ink);
+  border: 1px solid var(--moon-line);
+  border-radius: 10px;
+}
+html[data-skin="moon"] #view #lm-search-form button,
+html[data-skin="moon"] .phone-shell > .view-stack-layer #lm-search-form button,
+html[data-skin="moon"] #view .lm-filters button[aria-pressed=true],
+html[data-skin="moon"] .phone-shell > .view-stack-layer .lm-filters button[aria-pressed=true] {
+  min-height: 44px;
+  background: var(--moon-selected);
+  color: var(--moon-ink);
+  border-radius: 10px;
+}
+html[data-skin="moon"] .view .lm-controls .lm-actions > .secondary-btn + .secondary-btn {
+  margin-left: 8px;
+}
+html[data-skin="moon"] .view #lm-search-form,
+html[data-skin="moon"] .view .life-memory-tool-heading,
+html[data-skin="moon"] .view .life-memory-heading,
+html[data-skin="moon"] .view .lm-controls .lm-filters {
+  margin-bottom: 8px;
+}
+html[data-skin="moon"] .view .engine-subtabs[aria-label="共同记忆"] {
+  margin-bottom: 10px;
+}
+html[data-skin="moon"] .view .engine-content > .lm-controls {
+  padding-right: 0;
+  padding-left: 0;
+}
+html[data-skin="moon"] .view .engine-content > [data-lm-results] > .lm-card {
+  background: var(--moon-card);
+  border-radius: var(--moon-radius);
+}
+html[data-skin="moon"] .view .wb-card-tags {
+  align-items: center;
+  margin-top: 0;
+}
+html[data-skin="moon"] .view .lm-controls {
+  background: transparent;
+}
+html[data-skin="moon"] body #view.pt-settings-view .pt-config-content,
+html[data-skin="moon"] body .view-stack-layer.pt-settings-view .pt-config-content,
+html[data-skin="moon"] .view .life-content,
+html[data-skin="moon"] .view .model-ui,
+html[data-skin="moon"] .view .mh-hub,
+html[data-skin="moon"] .view .engine-content,
+html[data-skin="moon"] .view .rp-tabs-wrap,
+html[data-skin="moon"] .view .pt-config-content .model-source-group {
+  background: transparent;
+}
+/* 配置页已有侧边距。分组内的独立卡片与同层内容、底部保存键对齐。 */
+html[data-skin="moon"] #view .pt-config-content > .storage-group,
+html[data-skin="moon"] .view-stack-layer .pt-config-content > .storage-group,
+html[data-skin="moon"] #view .pt-basic-root [data-life-panel] > .section,
+html[data-skin="moon"] .view-stack-layer .pt-basic-root [data-life-panel] > .section,
+html[data-skin="moon"] #view .pt-config-content .fn-hub-card,
+html[data-skin="moon"] .view-stack-layer .pt-config-content .fn-hub-card,
+html[data-skin="moon"] #view .pt-config-content .fn-card,
+html[data-skin="moon"] .view-stack-layer .pt-config-content .fn-card,
+html[data-skin="moon"] #view .pt-config-content > .section,
+html[data-skin="moon"] .view-stack-layer .pt-config-content > .section,
+html[data-skin="moon"] #view[data-route="account-security"] .account-content .section,
+html[data-skin="moon"] .view-stack-layer[data-route="account-security"] .account-content .section {
+  margin: 0 0 var(--ui-spacing);
+}
+/* 只给紧接标题栏的卡片留白，有分组标题的页面沿用标题自身的间距。 */
+html[data-skin="moon"] body #view > .page-content > .section:first-child,
+html[data-skin="moon"] body .view-stack-layer > .page-content > .section:first-child,
+html[data-skin="moon"] #view > .storage-content > .storage-group:first-child,
+html[data-skin="moon"] .view-stack-layer > .storage-content > .storage-group:first-child,
+html[data-skin="moon"] #view > .pt-config-content > .relay-card:first-child,
+html[data-skin="moon"] .view-stack-layer > .pt-config-content > .relay-card:first-child {
+  margin-top: var(--ui-spacing);
+}
+html[data-skin="moon"] #view .pt-config-content .pt-settings-group > .section,
+html[data-skin="moon"] .view-stack-layer .pt-config-content .pt-settings-group > .section,
+html[data-skin="moon"] #view .pt-config-content .section > .section,
+html[data-skin="moon"] .view-stack-layer .pt-config-content .section > .section,
+html[data-skin="moon"] .pt-config-content .life-card .form-section,
+html[data-skin="moon"] .pt-config-content .pt-settings-group .form-section,
+html[data-skin="moon"] .pt-config-content .source-card .form-block,
+html[data-skin="moon"] .pt-config-content .model-preference-group .form-block,
+html[data-skin="moon"] .pt-config-content .life-card .life-stickers {
+  margin: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+html[data-skin="moon"] #view .page-content .settings-group-label,
+html[data-skin="moon"] .view-stack-layer .settings-group-label,
+html[data-skin="moon"] .view .mh-group-label,
+html[data-skin="moon"] .view .engine-content .fn-group-title,
+html[data-skin="moon"] .view .pt-group-title,
+html[data-skin="moon"] .view .storage-group h4,
+html[data-skin="moon"] .view .settings-group-title,
+html[data-skin="moon"] .view .pt-config-content .section-title,
+html[data-skin="moon"] .view .life-card h3,
+html[data-skin="moon"] .view .role-hero h3,
+html[data-skin="moon"] .view .rp-detail h3,
+html[data-skin="moon"] .view .wb-card-title {
+  font-family: var(--moon-serif);
+  font-weight: 600;
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] #view .settings-content .settings-group-label,
+html[data-skin="moon"] .view-stack-layer .settings-content .settings-group-label,
+html[data-skin="moon"] .view .engine-content .fn-group-title,
+html[data-skin="moon"] .view .mh-group-label {
+  padding: 14px 16px 7px;
+  font-size: 15px;
+}
+html[data-skin="moon"] #view .settings-content .settings-group-label + .section,
+html[data-skin="moon"] .view-stack-layer .settings-content .settings-group-label + .section {
+  margin-top: 0;
+}
+html[data-skin="moon"] #view .page-content .cell-value,
+html[data-skin="moon"] .view-stack-layer .page-content .cell-value,
+html[data-skin="moon"] .pt-config-content .preference-value,
+html[data-skin="moon"] .pt-config-content [data-voice-name],
+html[data-skin="moon"] .pt-config-content .life-archive-preview,
+html[data-skin="moon"] .pt-config-content .caption-prompt-preview,
+html[data-skin="moon"] .pt-config-content .lb-voice-value,
+html[data-skin="moon"] .view .storage-group .cell-value,
+html[data-skin="moon"] .view .contact-more-info .info-line p,
+html[data-skin="moon"] .view .pt-config-content .source-copy strong,
+html[data-skin="moon"] .view .pt-config-content .model-copy strong {
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] #view .page-content .cell-value.classic-empty-value,
+html[data-skin="moon"] .view-stack-layer .page-content .cell-value.classic-empty-value,
+html[data-skin="moon"] .view .contact-more-info .info-line p.classic-empty-value,
+html[data-skin="moon"] .pt-config-content .is-empty,
+html[data-skin="moon"] #overlay .pt-settings-sheet .is-empty {
+  color: #585e51 !important;
+}
+html[data-skin="moon"] #view[data-route="profile"] .profile-avatar-row .avatar,
+html[data-skin="moon"] .view-stack-layer[data-route="profile"] .profile-avatar-row .avatar,
+html[data-skin="moon"] #view[data-route="role"] .role-hero .avatar,
+html[data-skin="moon"] .view-stack-layer[data-route="role"] .role-hero .avatar,
+html[data-skin="moon"] .view .status-current .avatar,
+html[data-skin="moon"] .view .chat-members .avatar,
+html[data-skin="moon"] #view[data-route="new-friends"] .new-friend-row > .avatar,
+html[data-skin="moon"] .view-stack-layer[data-route="new-friends"] .new-friend-row > .avatar,
+html[data-skin="moon"] .view .search-result .avatar {
+  border-radius: 50%;
+}
+html[data-skin="moon"] #view[data-route="role"] .role-hero,
+html[data-skin="moon"] .view-stack-layer[data-route="role"] .role-hero,
+html[data-skin="moon"] #view .chat-info .chat-members,
+html[data-skin="moon"] .view-stack-layer .chat-info .chat-members,
+html[data-skin="moon"] .view .page-content .status-current {
+  margin: var(--ui-spacing) var(--ui-side);
+  border: 0;
+  border-radius: var(--moon-radius);
+  background: var(--moon-field);
+  color: var(--moon-ink);
+  box-shadow: none;
+}
+html[data-skin="moon"] #view .role-hero h3,
+html[data-skin="moon"] .view-stack-layer .role-hero h3 {
+  margin-top: 2px;
+  color: var(--moon-ink);
+  font-family: var(--moon-serif);
+  overflow-wrap: anywhere;
+}
+html[data-skin="moon"] #view .role-hero p,
+html[data-skin="moon"] .view-stack-layer .role-hero p,
+html[data-skin="moon"] #view .role-hero .classic-friend-bio,
+html[data-skin="moon"] .view-stack-layer .role-hero .classic-friend-bio,
+html[data-skin="moon"] .view .role-bio,
+html[data-skin="moon"] .view .chat-members button > span:last-child,
+html[data-skin="moon"] .view .status-owner,
+html[data-skin="moon"] .view .status-validity,
+html[data-skin="moon"] .view .status-ended,
+html[data-skin="moon"] #view[data-route="new-friends"] .new-friend-status,
+html[data-skin="moon"] .view-stack-layer[data-route="new-friends"] .new-friend-status,
+html[data-skin="moon"] .view .chat-search-caption {
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] #view .chat-info .chat-members,
+html[data-skin="moon"] .view-stack-layer .chat-info .chat-members {
+  grid-template-columns: repeat(auto-fill,minmax(54px,1fr));
+  grid-gap: 14px 12px;
+}
+html[data-skin="moon"] .view .chat-members .member-add {
+  border-radius: 50%;
+  border-color: var(--moon-accent);
+  color: var(--moon-accent);
+}
+html[data-skin="moon"] #view .page-content > .role-actions,
+html[data-skin="moon"] .view-stack-layer .page-content > .role-actions {
+  padding: 0 12px;
+  background: var(--moon-card);
+}
+html[data-skin="moon"] #view .role-actions .link-cell,
+html[data-skin="moon"] .view-stack-layer .role-actions .link-cell {
+  background: transparent;
+  color: var(--moon-accent);
+}
+html[data-skin="moon"] #view .settings-content [data-action="logout"],
+html[data-skin="moon"] .view-stack-layer .settings-content [data-action="logout"],
+html[data-skin="moon"] #view .chat-info [data-action="clear-conversation"] .cell-title,
+html[data-skin="moon"] .view-stack-layer .chat-info [data-action="clear-conversation"] .cell-title {
+  color: var(--moon-danger);
+}
+html[data-skin="moon"] #view .page-content [data-action="chat-background"] .cell-title,
+html[data-skin="moon"] .view-stack-layer .page-content [data-action="chat-background"] .cell-title,
+html[data-skin="moon"] #view .page-content [data-action="engine-timezone"] .cell-value,
+html[data-skin="moon"] .view-stack-layer .page-content [data-action="engine-timezone"] .cell-value {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+html[data-skin="moon"] #view .profile-avatar-row,
+html[data-skin="moon"] .view-stack-layer .profile-avatar-row {
+  min-height: 80px;
+}
+html[data-skin="moon"] #view[data-route="profile"] .page-content .cell-value,
+html[data-skin="moon"] .view-stack-layer[data-route="profile"] .page-content .cell-value,
+html[data-skin="moon"] #view[data-route="profile-more"] .page-content .cell-value,
+html[data-skin="moon"] .view-stack-layer[data-route="profile-more"] .page-content .cell-value {
+  max-width: 55%;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+html[data-skin="moon"] #overlay .page-editor .avatar-picker #pick-avatar,
+html[data-skin="moon"] #overlay .page-editor .avatar-picker #pick-avatar > .avatar {
+  border-radius: 50%;
+  box-shadow: none;
+}
+html[data-skin="moon"] #overlay .page-editor .avatar-picker #pick-avatar > .avatar {
+  border-color: var(--moon-field);
+  background: var(--moon-field);
+}
+html[data-skin="moon"] #overlay .page-editor .avatar-picker #pick-avatar::after {
+  right: 0;
+  bottom: 0;
+  background-color: var(--moon-accent);
+  border-color: #fffef7;
+  box-shadow: none;
+}
+html[data-skin="moon"] #overlay .page-editor .avatar-picker small {
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] #overlay .page-editor .avatar-picker #remove-avatar {
+  min-height: 44px;
+  color: var(--moon-danger);
+}
+html[data-skin="moon"] #overlay .gender-picker-modal .modal-body {
+  padding: 0;
+}
+html[data-skin="moon"] #overlay .section.gender-picker {
+  margin: var(--ui-spacing) var(--ui-side);
+  overflow: hidden;
+  border-radius: var(--moon-radius);
+  background: var(--moon-card);
+}
+html[data-skin="moon"] #overlay .gender-picker .cell {
+  min-height: 52px;
+  background: transparent;
+}
+html[data-skin="moon"] #overlay .gender-picker .cell:active {
+  background: var(--bg-pressed);
+}
+html[data-skin="moon"] #overlay .gender-picker .cell::after {
+  left: 16px;
+  background: var(--moon-line);
+}
+html[data-skin="moon"] #overlay .rp-pat-preview,
+html[data-skin="moon"] #overlay .role-cover-picker #pick-role-cover,
+html[data-skin="moon"] .view .role-bio,
+html[data-skin="moon"] .view .search-result,
+html[data-skin="moon"] .view .android-keepalive-card,
+html[data-skin="moon"] .view .storage-group,
+html[data-skin="moon"] .view .setting-result,
+html[data-skin="moon"] .view .inline-note {
+  color: var(--moon-ink);
+  background: var(--moon-card);
+  border-color: var(--moon-line);
+  border-radius: var(--moon-radius);
+  box-shadow: none;
+}
+html[data-skin="moon"] #overlay .role-cover-picker #pick-role-cover img {
+  border-radius: inherit;
+}
+html[data-skin="moon"] #view .chat-search-filters,
+html[data-skin="moon"] .view-stack-layer .chat-search-filters,
+html[data-skin="moon"] #view .chat-search-grid,
+html[data-skin="moon"] .view-stack-layer .chat-search-grid,
+html[data-skin="moon"] .view .add-friend-content .search-bar,
+html[data-skin="moon"] #view[data-route="new-friends"] .new-friends-search,
+html[data-skin="moon"] .view-stack-layer[data-route="new-friends"] .new-friends-search,
+html[data-skin="moon"] #view .android-keepalive-card label.cell.plain-cell,
+html[data-skin="moon"] .view-stack-layer .android-keepalive-card label.cell.plain-cell,
+html[data-skin="moon"] .view .storage-group .storage-retention {
+  background: transparent;
+  box-shadow: none;
+}
+html[data-skin="moon"] #view .chat-search-grid button,
+html[data-skin="moon"] .view-stack-layer .chat-search-grid button {
+  min-height: 44px;
+  color: var(--moon-ink);
+  background: transparent;
+  border-color: var(--moon-line);
+  box-shadow: none;
+}
+html[data-skin="moon"] #view .chat-search-grid button[aria-pressed=true],
+html[data-skin="moon"] .view-stack-layer .chat-search-grid button[aria-pressed=true] {
+  background: var(--moon-selected);
+}
+html[data-skin="moon"] .view .status-picker-surface {
+  background: linear-gradient(rgba(38,48,32,.72),rgba(24,33,24,.84)), var(--moon-wallpaper) center / cover;
+  color: #fffef6;
+}
+/* 编辑页保留浅色花底，避免沿用深色状态选择页的白字。 */
+html[data-skin="moon"] .view .status-editor-surface,
+html[data-skin="moon"] .view .status-editor .status-length,
+html[data-skin="moon"] .view .status-editor .status-note {
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] .view .status-editor-header .status-dismiss {
+  background: var(--moon-field);
+}
+html[data-skin="moon"] .view .status-editor .status-error:not(:empty) {
+  color: var(--moon-danger);
+  background: var(--moon-card);
+}
+html[data-skin="moon"] .view .status-editor .status-save {
+  border-radius: var(--radius-control);
+  background: var(--moon-accent);
+}
+html[data-skin="moon"] .view .status-editor .status-save:active {
+  background: var(--accent-dark);
+}
+html[data-skin="moon"] .view .status-editor-header .status-dismiss:active,
+html[data-skin="moon"] #view .status-editor .status-selected:active,
+html[data-skin="moon"] .view-stack-layer .status-editor .status-selected:active {
+  background: var(--accent-soft-pressed);
+}
+html[data-skin="moon"] .view .android-keepalive-card .small-note,
+html[data-skin="moon"] .view .android-keepalive-card .keepalive-step,
+html[data-skin="moon"] .view .storage-note,
+html[data-skin="moon"] .view .web-notify-content .page-note,
+html[data-skin="moon"] .view .about-logo p,
+html[data-skin="moon"] .view .status-current .icon,
+html[data-skin="moon"] .view .account-content .page-note {
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] .view .android-keepalive-card [data-keepalive-status],
+html[data-skin="moon"] #view .status-editor .status-selected,
+html[data-skin="moon"] .view-stack-layer .status-editor .status-selected {
+  background: var(--moon-selected);
+  color: var(--moon-ink);
+}
+
+/* 模型与陪伴。一个分组只有一层可见底色，标题、值和状态允许折行。 */
+html[data-skin="moon"] #view .mh-hub .mh-group,
+html[data-skin="moon"] .view-stack-layer .mh-hub .mh-group,
+html[data-skin="moon"] #view .engine-content .fn-hub-card,
+html[data-skin="moon"] .view-stack-layer .engine-content .fn-hub-card,
+html[data-skin="moon"] #view .engine-content .fn-card,
+html[data-skin="moon"] .view-stack-layer .engine-content .fn-card,
+html[data-skin="moon"] #view .engine-content .fn-adv,
+html[data-skin="moon"] .view-stack-layer .engine-content .fn-adv,
+html[data-skin="moon"] .view .pt-config-content .model-preference-group,
+html[data-skin="moon"] .view .pt-config-content .relay-card,
+html[data-skin="moon"] .view .pt-config-content .source-card,
+html[data-skin="moon"] .view .pt-config-content .usage-card,
+html[data-skin="moon"] .view .pt-config-content .usage-log-list,
+html[data-skin="moon"] .view .pt-config-content .rp-card,
+html[data-skin="moon"] .view .pt-config-content .rp-folder,
+html[data-skin="moon"] .view .rp-market-empty,
+html[data-skin="moon"] .view .pt-config-content .rp-market-card,
+html[data-skin="moon"] .view .pt-config-content .lm-card,
+html[data-skin="moon"] .view .pt-basic-root .life-card,
+html[data-skin="moon"] .view .pt-basic-root .life-stickers,
+html[data-skin="moon"] .view .pt-settings-group,
+html[data-skin="moon"] .view .pt-config-content > .form-section {
+  min-width: 0;
+  background: var(--moon-card);
+  color: var(--moon-ink);
+  border: 0;
+  border-radius: var(--moon-radius);
+  box-shadow: none;
+}
+html[data-skin="moon"] #view .engine-content .fn-adv,
+html[data-skin="moon"] .view-stack-layer .engine-content .fn-adv {
+  margin: 12px 0;
+}
+html[data-skin="moon"] .view .mh-row,
+html[data-skin="moon"] .view .mh-fold,
+html[data-skin="moon"] .view .mh-fold-body,
+html[data-skin="moon"] .view .mh-sub-group,
+html[data-skin="moon"] .view .model-preference-row,
+html[data-skin="moon"] .view .model-ui .assignment,
+html[data-skin="moon"] .view .model-ui .model-list,
+html[data-skin="moon"] .view .model-ui .form-block,
+html[data-skin="moon"] .view .model-ui .model-parameters > summary,
+html[data-skin="moon"] .view .fn-hub-row,
+html[data-skin="moon"] .view .fn-set-row,
+html[data-skin="moon"] .view .fn-conditional,
+html[data-skin="moon"] .view .pt-config-content .category-note,
+html[data-skin="moon"] .view .pt-config-content .engine-subtabs,
+html[data-skin="moon"] .view .pt-config-content .life-memory-tool-heading,
+html[data-skin="moon"] .view .pt-config-content .life-memory-toolbar,
+html[data-skin="moon"] .view .pt-config-content .life-memory-months,
+html[data-skin="moon"] .view .pt-config-content .lm-filters,
+html[data-skin="moon"] .view .pt-config-content .rp-prompt,
+html[data-skin="moon"] .view .pt-config-content.rp-detail > h3,
+html[data-skin="moon"] .view .pt-config-content .usage-empty,
+html[data-skin="moon"] #overlay .model-ui .form-block,
+html[data-skin="moon"] #overlay .provider-model-actions,
+html[data-skin="moon"] #overlay .model-edit-group,
+html[data-skin="moon"] #overlay .model-parameters > summary,
+html[data-skin="moon"] body #overlay .pt-settings-sheet .search-wrap,
+html[data-skin="moon"] body .pt-config-content .inline-provider-models .search-wrap,
+html[data-skin="moon"] #overlay .model-ui .provider-grid {
+  color: var(--moon-ink);
+  background: transparent;
+  border-color: var(--moon-line);
+  box-shadow: none;
+}
+html[data-skin="moon"] #overlay .model-ui .relay-key-group {
+  background: var(--moon-card);
+  border-color: var(--moon-line);
+  color: var(--moon-ink);
+  box-shadow: none;
+}
+html[data-skin="moon"] #overlay .pt-settings-sheet .provider-choice strong,
+html[data-skin="moon"] #overlay .model-ui .relay-group-state.is-set {
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] #overlay .pt-settings-sheet .provider-choice small,
+html[data-skin="moon"] #overlay .model-ui .relay-group-state,
+html[data-skin="moon"] #overlay .model-ui .provider-empty {
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] #overlay .pt-settings-sheet .provider-choice:active,
+html[data-skin="moon"] .view .fn-hub-row:active,
+html[data-skin="moon"] .view .mh-row:active,
+html[data-skin="moon"] .view .mh-sub-group .model-preference-row:active,
+html[data-skin="moon"] #view .fn-adv > summary:active,
+html[data-skin="moon"] .view-stack-layer .fn-adv > summary:active {
+  background: var(--moon-selected);
+}
+html[data-skin="moon"] .view .fn-hub-row .fn-hub-icon {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  align-items: center;
+  width: 24px;
+  height: 24px;
+  margin-right: 12px;
+  background: transparent;
+  color: var(--moon-accent);
+}
+html[data-skin="moon"] .view .fn-hub-row + .fn-hub-row::before {
+  left: 52px;
+  background: var(--moon-line);
+}
+html[data-skin="moon"] .view .mh-row-copy strong,
+html[data-skin="moon"] .view .fn-hub-title,
+html[data-skin="moon"] .view .fn-set-copy strong,
+html[data-skin="moon"] .view .model-preference-row .preference-copy strong,
+html[data-skin="moon"] .view .mh-preset-opt strong,
+html[data-skin="moon"] .view .fn-preset-btn strong,
+html[data-skin="moon"] .view .usage-total,
+html[data-skin="moon"] .view .pt-config-content .model-actions,
+html[data-skin="moon"] .view .pt-identity strong,
+html[data-skin="moon"] .view .pt-identity > span,
+html[data-skin="moon"] .view .rp-card h3,
+html[data-skin="moon"] .view .life-card .life-feed-text,
+html[data-skin="moon"] .view .life-archive-preview,
+html[data-skin="moon"] #view .fn-adv > summary,
+html[data-skin="moon"] .view-stack-layer .fn-adv > summary {
+  color: var(--moon-ink);
+  overflow-wrap: anywhere;
+}
+html[data-skin="moon"] .view .mh-row-val,
+html[data-skin="moon"] .view .fn-hub-row .fn-hub-status,
+html[data-skin="moon"] .view .pt-config-content .preference-value {
+  max-width: 48%;
+  color: var(--moon-ink);
+  font-size: 14px;
+  text-align: right;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+html[data-skin="moon"] .view .fn-hub-row .fn-hub-status.st-off,
+html[data-skin="moon"] .view .mh-footer-note,
+html[data-skin="moon"] .view .mh-sub-label,
+html[data-skin="moon"] .view .fn-adv-tag,
+html[data-skin="moon"] .view .fn-set-copy small,
+html[data-skin="moon"] .view .fn-text-row .fn-set-copy small,
+html[data-skin="moon"] .view .fn-preset-btn span,
+html[data-skin="moon"] .view .mh-preset-opt small,
+html[data-skin="moon"] .view .pt-config-content .category-note,
+html[data-skin="moon"] .view .pt-config-content .mock-note,
+html[data-skin="moon"] .view .pt-config-content .field-help,
+html[data-skin="moon"] .view .pt-config-content .usage-note,
+html[data-skin="moon"] .view .pt-config-content .rp-snippet,
+html[data-skin="moon"] .view .usage-total span,
+html[data-skin="moon"] .view .usage-metric-label,
+html[data-skin="moon"] .view .usage-eyebrow,
+html[data-skin="moon"] .view .usage-log-row small,
+html[data-skin="moon"] .view .usage-empty,
+html[data-skin="moon"] .view .usage-period button,
+html[data-skin="moon"] #overlay .usage-detail-card small,
+html[data-skin="moon"] #overlay .model-ui .relay-key-group .edit-field > span {
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] .view .fn-hub-row .fn-hub-status.st-warn,
+html[data-skin="moon"] .view .relay-probe-status[data-status=warning] {
+  color: #704619;
+}
+html[data-skin="moon"] .view .fn-hub-row .fn-hub-status.st-on,
+html[data-skin="moon"] .view .usage-status-mark:not(.error),
+html[data-skin="moon"] .view .pt-config-content .life-album-month-toggle,
+html[data-skin="moon"] .view .pt-current-model,
+html[data-skin="moon"] .view .pt-config-content .pt-current-model,
+html[data-skin="moon"] .view .mh-nested-fold,
+html[data-skin="moon"] .view .pt-config-content .model-tools button,
+html[data-skin="moon"] .view .pt-config-content .fn-preset-grid,
+html[data-skin="moon"] .view .pt-config-content .mh-preset-grid,
+html[data-skin="moon"] .view .pt-config-content .rp-tabs,
+html[data-skin="moon"] .view .usage-period,
+html[data-skin="moon"] #view .caption-prompt-details:not([open]) .caption-prompt-preview,
+html[data-skin="moon"] .view-stack-layer .caption-prompt-details:not([open]) .caption-prompt-preview,
+html[data-skin="moon"] #overlay .pt-settings-sheet .choice-row,
+html[data-skin="moon"] #overlay .pt-settings-sheet .provider-choice,
+html[data-skin="moon"] #overlay .pt-settings-sheet .rp-choice,
+html[data-skin="moon"] #overlay .pt-settings-sheet .lm-scope-row,
+html[data-skin="moon"] #overlay .pt-settings-sheet .pt-model-option,
+html[data-skin="moon"] #overlay .pt-settings-sheet .model-preference-row,
+html[data-skin="moon"] #overlay .usage-detail-card {
+  border-color: var(--moon-line);
+  background: var(--moon-field);
+  color: var(--moon-ink);
+  box-shadow: none;
+}
+html[data-skin="moon"] .view .fn-hub-row .fn-hub-status.st-on {
+  background: transparent;
+  color: var(--moon-accent);
+}
+html[data-skin="moon"] .view .fn-hub-row .fn-hub-title {
+  font-size: 16px;
+  font-family: var(--moon-serif);
+  font-weight: 600;
+}
+html[data-skin="moon"] .view .model-ui .model-number,
+html[data-skin="moon"] .view .model-ui .relay-symbol,
+html[data-skin="moon"] #overlay .model-ui .source-mark:not([style]),
+html[data-skin="moon"] .view .model-ui .source-mark:not([style]),
+html[data-skin="moon"] .view .usage-log-row .usage-status-mark:not(.error) {
+  color: var(--moon-accent);
+  background: var(--moon-selected);
+  box-shadow: none;
+}
+html[data-skin="moon"] .view .usage-status-mark.error,
+html[data-skin="moon"] #overlay .usage-detail-error {
+  color: var(--moon-danger);
+  background: rgba(251,224,214,.84);
+}
+html[data-skin="moon"] .view .usage-io .output,
+html[data-skin="moon"] .view .usage-metric-label .output {
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] #view .fn-adv > summary,
+html[data-skin="moon"] .view-stack-layer .fn-adv > summary,
+html[data-skin="moon"] .view .pt-config-content .model-pagination button,
+html[data-skin="moon"] .view .pt-config-content .category-tab,
+html[data-skin="moon"] .view .pt-config-content .mh-nested-fold > summary {
+  min-height: 44px;
+}
+html[data-skin="moon"] #view .model-ui .category-tabs,
+html[data-skin="moon"] .view-stack-layer .model-ui .category-tabs,
+html[data-skin="moon"] .view .pt-basic-root .pt-category-group,
+html[data-skin="moon"] .view .pt-basic-root .pt-profile,
+html[data-skin="moon"] .view .pt-basic-root .life-card .pt-profile,
+html[data-skin="moon"] .view .pt-basic-root .pt-profile .lb-card-head,
+html[data-skin="moon"] .view .pt-config-content .schedule-tabs,
+html[data-skin="moon"] .view .pt-config-content .usage-search,
+html[data-skin="moon"] .view .rp-tabs-wrap {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+html[data-skin="moon"] #view .pt-config-content > .category-tabs,
+html[data-skin="moon"] .view-stack-layer .pt-config-content > .category-tabs {
+  padding: 6px 0 10px;
+  margin: 0;
+}
+html[data-skin="moon"] #view .pt-basic-root .pt-category-group,
+html[data-skin="moon"] .view-stack-layer .pt-basic-root .pt-category-group {
+  padding: 0 0 10px;
+  margin: var(--ui-spacing) 0 0;
+}
+html[data-skin="moon"] #view .pt-category-group .category-tabs,
+html[data-skin="moon"] .view-stack-layer .pt-category-group .category-tabs {
+  padding: 0;
+}
+html[data-skin="moon"] #view .category-tabs .category-tab,
+html[data-skin="moon"] .view-stack-layer .category-tabs .category-tab {
+  min-width: 0;
+  color: var(--moon-ink);
+  border: 1px solid transparent;
+  background: transparent;
+  box-shadow: none;
+}
+html[data-skin="moon"] #view .category-tabs .category-tab[aria-pressed=true],
+html[data-skin="moon"] #view .category-tabs .category-tab.active,
+html[data-skin="moon"] .view-stack-layer .category-tabs .category-tab[aria-pressed=true],
+html[data-skin="moon"] .view-stack-layer .category-tabs .category-tab.active,
+html[data-skin="moon"] .view .mh-preset-opt.is-active,
+html[data-skin="moon"] .view .fn-preset-btn.is-active,
+html[data-skin="moon"] .view .rp-tab.is-active,
+html[data-skin="moon"] .view .rp-market-cat.is-active,
+html[data-skin="moon"] .view .pt-config-content .schedule-segment [aria-pressed=true],
+html[data-skin="moon"] .view .pt-config-content .schedule-slot.current,
+html[data-skin="moon"] .view .pt-config-content .lm-controls button[aria-pressed=true],
+html[data-skin="moon"] .view .pt-config-content .life-wardrobe-filters button[aria-pressed=true],
+html[data-skin="moon"] .view .usage-period button[aria-pressed=true],
+html[data-skin="moon"] #overlay .pt-settings-sheet .choice-row.is-selected,
+html[data-skin="moon"] #overlay .pt-settings-sheet .provider-choice.is-selected,
+html[data-skin="moon"] #overlay .pt-settings-sheet .rp-choice.is-selected,
+html[data-skin="moon"] #overlay .pt-settings-sheet .lm-scope-row.is-selected,
+html[data-skin="moon"] #overlay .pt-settings-sheet .pt-model-option.is-selected {
+  color: var(--moon-ink);
+  border-color: var(--moon-accent);
+  background: var(--moon-selected);
+  box-shadow: none;
+}
+html[data-skin="moon"] #view .category-tabs .category-tab .icon,
+html[data-skin="moon"] .view-stack-layer .category-tabs .category-tab .icon,
+html[data-skin="moon"] .view .fn-hub-row .icon,
+html[data-skin="moon"] .view .pt-current-model .chevron {
+  color: var(--moon-accent);
+}
+html[data-skin="moon"] .view .pt-category-group .aux-categories {
+  border-color: var(--moon-line);
+}
+
+/* 批量导入穿搭。 */
+html[data-skin="moon"] #overlay .wardrobe-import-toolbar > button {
+  min-height: 44px;
+  border-radius: var(--radius-control);
+  color: var(--moon-ink);
+  background: var(--moon-selected);
+}
+html[data-skin="moon"] #overlay .wardrobe-import-toolbar > span,
+html[data-skin="moon"] #overlay .wardrobe-import-note,
+html[data-skin="moon"] #overlay .wardrobe-import-empty,
+html[data-skin="moon"] #overlay .wardrobe-import-label,
+html[data-skin="moon"] #overlay .wardrobe-import-row-heading,
+html[data-skin="moon"] #overlay .wardrobe-import-row-footer {
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] #overlay .wardrobe-import-row {
+  border-color: var(--moon-line);
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] #overlay .wardrobe-import-row-heading button,
+html[data-skin="moon"] #overlay .wardrobe-import-row-footer button {
+  color: var(--moon-accent);
+}
+html[data-skin="moon"] #overlay .wardrobe-import-seasons span {
+  min-height: 36px;
+  border-color: var(--moon-line);
+  background: var(--moon-field);
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] #overlay .wardrobe-import-seasons input:checked + span {
+  border-color: var(--moon-accent);
+  background: var(--moon-selected);
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] #overlay .wardrobe-import-dialog .wardrobe-import-description textarea,
+html[data-skin="moon"] #overlay .wardrobe-import-thumb {
+  border-color: var(--moon-line);
+  background: var(--moon-field);
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] #overlay .wardrobe-import-dialog .wardrobe-import-description textarea:focus {
+  border-color: var(--moon-accent);
+  box-shadow: none;
+}
+
+/* 好友的资料、声音、日程、记忆和图片编辑。 */
+html[data-skin="moon"] #view.pt-basic-view .pt-basic-root .lb-card-head,
+html[data-skin="moon"] .view-stack-layer.pt-basic-view .pt-basic-root .lb-card-head,
+html[data-skin="moon"] .view .pt-basic-root .life-memory-browse,
+html[data-skin="moon"] .view .pt-config-content .rp-search,
+html[data-skin="moon"] .view .pt-config-content .life-memory-toolbar .lm-toolbar,
+html[data-skin="moon"] .view .pt-config-content .life-memory-toolbar .lm-controls {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+html[data-skin="moon"] #view.pt-basic-view .lb-image-avatar .lb-image-picture,
+html[data-skin="moon"] .view-stack-layer.pt-basic-view .lb-image-avatar .lb-image-picture {
+  border-radius: 50%;
+  border-color: var(--moon-field);
+  background-color: var(--moon-field);
+}
+html[data-skin="moon"] #view.pt-basic-view .pt-basic-root .pt-profile .lb-card-head,
+html[data-skin="moon"] .view-stack-layer.pt-basic-view .pt-basic-root .pt-profile .lb-card-head {
+  padding:12px 0 0;
+}
+html[data-skin="moon"] .view.pt-basic-view .pt-basics {
+  --lb-picker-bg: rgba(248,248,237,.85);
+  --lb-picker-edge: #6b7b5e;
+  --lb-picker-icon: var(--moon-accent);
+}
+html[data-skin="moon"] .view.pt-basic-view .lb-image-avatar .lb-image-action {
+  font-size: 13px;
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] #view.pt-basic-view .lb-image-cover .lb-image-picture,
+html[data-skin="moon"] .view-stack-layer.pt-basic-view .lb-image-cover .lb-image-picture,
+html[data-skin="moon"] .pt-profile .lb-voice,
+html[data-skin="moon"] .view .pt-basic-root .life-card .lb-voice,
+html[data-skin="moon"] .pt-profile .lb-city-editor,
+html[data-skin="moon"] .pt-profile .lb-pat-preview,
+html[data-skin="moon"] .view .pt-config-content .life-wardrobe-filters button,
+html[data-skin="moon"] .view .pt-config-content .life-wardrobe-item,
+html[data-skin="moon"] .view .pt-config-content .life-wardrobe-image,
+html[data-skin="moon"] .view .pt-config-content .life-comment,
+html[data-skin="moon"] .view .pt-config-content .life-schedule-overview,
+html[data-skin="moon"] .view .pt-config-content .schedule-segment,
+html[data-skin="moon"] .view .pt-config-content .ref-inline-add,
+html[data-skin="moon"] .view .pt-config-content .ref-slot:not(.has-img),
+html[data-skin="moon"] .view .pt-config-content .rp-market-cat,
+html[data-skin="moon"] .view .pt-config-content .rp-market-pill,
+html[data-skin="moon"] .view .pt-config-content .rp-market-tag,
+html[data-skin="moon"] .view .pt-config-content .life-memory-months button,
+html[data-skin="moon"] .view .pt-config-content .life-archive-preview,
+html[data-skin="moon"] .view .pt-config-content .usage-period,
+html[data-skin="moon"] .schedule-wardrobe-dialog .schedule-outfit-image,
+html[data-skin="moon"] #overlay .schedule-outfit-image {
+  background-color: var(--moon-field);
+  border-color: var(--moon-line);
+  color: var(--moon-ink);
+  box-shadow: none;
+}
+html[data-skin="moon"] .view .pt-profile .lb-avatar-camera,
+html[data-skin="moon"] .view .pt-profile .lb-image-action .icon {
+  background-color: var(--moon-accent);
+  color: #fffef8;
+}
+html[data-skin="moon"] #view.pt-basic-view .pt-identity,
+html[data-skin="moon"] .view-stack-layer.pt-basic-view .pt-identity {
+  max-width: 100%;
+}
+html[data-skin="moon"] #view.pt-basic-view .pt-field-grid .lb-field,
+html[data-skin="moon"] .view-stack-layer.pt-basic-view .pt-field-grid .lb-field,
+html[data-skin="moon"] #view .life-content .life-field:not(.life-check):not([hidden]),
+html[data-skin="moon"] .view-stack-layer .life-content .life-field:not(.life-check):not([hidden]) {
+  min-width: 0;
+  padding: 8px 0;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  text-align: left;
+  border: 0;
+}
+html[data-skin="moon"] #view.pt-basic-view .pt-field-grid .lb-field input,
+html[data-skin="moon"] .view-stack-layer.pt-basic-view .pt-field-grid .lb-field input,
+html[data-skin="moon"] #view .life-content .life-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+html[data-skin="moon"] .view-stack-layer .life-content .life-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+html[data-skin="moon"] #view .life-content .life-field select,
+html[data-skin="moon"] .view-stack-layer .life-content .life-field select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 12px;
+  margin: 6px 0 0;
+  border: 1px solid var(--moon-line);
+  border-radius: 11px;
+  color: var(--moon-ink);
+  background: var(--moon-field);
+  text-align: left;
+}
+html[data-skin="moon"] .view .pt-basic-root .pt-settings-group > .lb-persona-row,
+html[data-skin="moon"] .view .pt-basic-root .pt-settings-group .life-check {
+  padding-left: 0;
+  padding-right: 0;
+  background: transparent;
+}
+html[data-skin="moon"] .view .pt-basic-root .lb-voice-toggle,
+html[data-skin="moon"] .view .pt-basic-root .life-check,
+html[data-skin="moon"] .view .pt-basic-root .pt-profile .lb-voice-row,
+html[data-skin="moon"] .view .pt-basic-root .pt-profile .lb-field,
+html[data-skin="moon"] .view .pt-basic-root .life-card .life-field,
+html[data-skin="moon"] .view .pt-basic-root .pt-profile .lb-region-city {
+  color: var(--moon-ink);
+  border-color: var(--moon-line);
+}
+html[data-skin="moon"] .view .pt-basic-root .lb-voice-value,
+html[data-skin="moon"] .view .pt-basic-root .life-muted,
+html[data-skin="moon"] .view .pt-basic-root .life-category-note,
+html[data-skin="moon"] .view .pt-basic-root .life-memory-meta,
+html[data-skin="moon"] .view .pt-basic-root .lb-label small,
+html[data-skin="moon"] .view .pt-basic-root .life-card .life-help {
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] body .pt-settings-view > .pt-settings-save {
+  padding-bottom:calc(12px + var(--safe-bottom,0px));
+  background: rgba(244,244,233,.81);
+  border-color: var(--moon-line);
+}
+html[data-skin="moon"] #view .pt-config-content .pt-profile .lb-voice-menu,
+html[data-skin="moon"] .view-stack-layer .pt-config-content .pt-profile .lb-voice-menu,
+html[data-skin="moon"] body .rp-replace-dialog,
+html[data-skin="moon"] body .schedule-wardrobe-dialog {
+  color: var(--moon-ink);
+  background: rgba(247,246,235,.97);
+  border-color: var(--moon-line);
+}
+html[data-skin="moon"] body .pt-profile .lb-voice-menu button:not([aria-selected=true]),
+html[data-skin="moon"] .schedule-wardrobe-dialog input[type=text],
+html[data-skin="moon"] .schedule-wardrobe-dialog textarea,
+html[data-skin="moon"] .schedule-wardrobe-dialog select,
+html[data-skin="moon"] .view .pt-profile .lb-signature textarea,
+html[data-skin="moon"] .view .pt-profile .pt-habits input,
+html[data-skin="moon"] .view .pt-profile .lb-city-editor input,
+html[data-skin="moon"] .view .pt-config-content .form-field textarea,
+html[data-skin="moon"] .view .pt-config-content .caption-preferences-form textarea,
+html[data-skin="moon"] .view .pt-config-content .fn-val-box input,
+html[data-skin="moon"] .view .pt-config-content .fn-text-row input[type=text],
+html[data-skin="moon"] .view .pt-config-content .fn-text-row textarea,
+html[data-skin="moon"] .view .pt-config-content .schedule-setting-value input,
+html[data-skin="moon"] .view .pt-config-content .rp-search input,
+html[data-skin="moon"] .view .pt-config-content .engine-search,
+html[data-skin="moon"] .view .pt-config-content .life-card .life-field textarea,
+html[data-skin="moon"] .view .pt-config-content .life-comment-form input,
+html[data-skin="moon"] #view .pt-config-content #lm-search-input,
+html[data-skin="moon"] .view-stack-layer .pt-config-content #lm-search-input,
+html[data-skin="moon"] body #overlay .pt-settings-sheet .search-wrap input:not([type=checkbox]):not([type=radio]):not([type=file]),
+html[data-skin="moon"] #overlay .pt-settings-sheet .edit-field input:not([type=checkbox]):not([type=radio]):not([type=file]),
+html[data-skin="moon"] #overlay .pt-settings-sheet .edit-field textarea,
+html[data-skin="moon"] #overlay .rp-textarea {
+  border-color: var(--moon-line);
+  background: var(--moon-field);
+  color: var(--moon-ink);
+  min-height: 44px;
+}
+html[data-skin="moon"] body .schedule-wardrobe-dialog::backdrop,
+html[data-skin="moon"] body .rp-replace-dialog::backdrop {
+  background-color: rgba(38,46,33,.33);
+}
+html[data-skin="moon"] body .life-crop-shell .life-crop-header,
+html[data-skin="moon"] body .life-crop-shell .life-crop-footer {
+  background: rgba(37,48,38,.95);
+  color: #fffef6;
+}
+html[data-skin="moon"] .life-crop-shell .life-crop-btn,
+html[data-skin="moon"] .life-crop-shell .life-crop-keep-anim {
+  min-height: 44px;
+}
+html[data-skin="moon"] #view .life-memory-months [data-lm-month],
+html[data-skin="moon"] .view-stack-layer .life-memory-months [data-lm-month],
+html[data-skin="moon"] #view .life-memory-add,
+html[data-skin="moon"] .view-stack-layer .life-memory-add {
+  min-height: 44px;
+}
+html[data-skin="moon"] #view .sticker-manager,
+html[data-skin="moon"] .view-stack-layer .sticker-manager {
+  --tile-bg: var(--moon-field);
+  --add-bg: var(--moon-field);
+  --add-line: var(--moon-muted);
+  --add-color: var(--moon-ink);
+}
+html[data-skin="moon"] .view .pt-config-content .life-library-panel.sticker-manager,
+html[data-skin="moon"] .view .pt-config-content .life-stickers .sticker-grid,
+html[data-skin="moon"] .view .pt-config-content .life-stickers .sticker-grid > button:not(.add-sticker),
+html[data-skin="moon"] .view .sticker-manager .sticker-library-meaning {
+  background: transparent;
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] #view .sticker-manager .sticker-grid .add-sticker,
+html[data-skin="moon"] .view-stack-layer .sticker-manager .sticker-grid .add-sticker,
+html[data-skin="moon"] .view .pt-config-content .life-stickers .add-sticker {
+  background: var(--moon-field);
+  border-color: var(--moon-muted);
+  color: var(--moon-ink);
+}
+
+/* 世界书自选书脊和色标保留原色。 */
+html[data-skin="moon"] .view .wb-card,
+html[data-skin="moon"] .view .wb-tester,
+html[data-skin="moon"] .view .wb-detail-banner,
+html[data-skin="moon"] .view .wb-entry-card,
+html[data-skin="moon"] .view .wb-bind-global-row,
+html[data-skin="moon"] #overlay .wb-bind-global-row,
+html[data-skin="moon"] .view .ref-grid,
+html[data-skin="moon"] .view .sched-weather-banner,
+html[data-skin="moon"] .view .sched-outfit-card,
+html[data-skin="moon"] .view .memory-card {
+  background: var(--moon-card);
+  border-color: transparent;
+  color: var(--moon-ink);
+  box-shadow: none;
+  border-radius: var(--moon-radius);
+}
+html[data-skin="moon"] .view .wb-empty-emblem {
+  color: var(--moon-accent);
+  background: transparent;
+}
+html[data-skin="moon"] .view .wb-card-desc,
+html[data-skin="moon"] .view .wb-entry-meta,
+html[data-skin="moon"] .view .wb-entry-snippet,
+html[data-skin="moon"] .view .wb-card-more,
+html[data-skin="moon"] .view .wb-entry-more,
+html[data-skin="moon"] .view .wb-empty p,
+html[data-skin="moon"] .view .wb-tester-label,
+html[data-skin="moon"] .view .wb-tester-empty,
+html[data-skin="moon"] .view .wb-tester-tok,
+html[data-skin="moon"] .view .wb-tag-muted,
+html[data-skin="moon"] .view .wb-search-empty,
+html[data-skin="moon"] #overlay .wb-form-tip,
+html[data-skin="moon"] #overlay .wb-bind-global-row small,
+html[data-skin="moon"] #overlay .wb-choice-sub,
+html[data-skin="moon"] #overlay .wb-form-label small,
+html[data-skin="moon"] #overlay .wb-form-switch-row small,
+html[data-skin="moon"] .view .memory-meta {
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] .view .wb-quick-btn,
+html[data-skin="moon"] .view .wb-filter-pill,
+html[data-skin="moon"] .view .wb-scope-pill,
+html[data-skin="moon"] .view .wb-tester-select,
+html[data-skin="moon"] .view .wb-tester-input,
+html[data-skin="moon"] #overlay .wb-form input[type=text],
+html[data-skin="moon"] #overlay .wb-form input[type=number],
+html[data-skin="moon"] #overlay .wb-form select,
+html[data-skin="moon"] #overlay .wb-textarea,
+html[data-skin="moon"] #overlay .wb-key-input,
+html[data-skin="moon"] #overlay .wb-seg,
+html[data-skin="moon"] #overlay .wb-preset-btn,
+html[data-skin="moon"] #overlay .wb-adv-details {
+  background-color: var(--moon-field);
+  color: var(--moon-ink);
+  border-color: var(--moon-line);
+  min-height: 44px;
+  box-shadow: none;
+}
+html[data-skin="moon"] .view .wb-tag-const,
+html[data-skin="moon"] .view .wb-paused-banner,
+html[data-skin="moon"] .view .wb-hit-chip.is-const {
+  color: #664316;
+  background: rgba(243,223,176,.8);
+}
+html[data-skin="moon"] .view .wb-filter-pill.is-active,
+html[data-skin="moon"] .view .wb-entry-card.is-matched,
+html[data-skin="moon"] #overlay .wb-seg button.is-active,
+html[data-skin="moon"] #overlay .wb-preset-btn.is-active,
+html[data-skin="moon"] .view .wb-hit-chip:not(.is-const),
+html[data-skin="moon"] .view .wb-tag-kw {
+  background: var(--moon-selected);
+  color: var(--moon-ink);
+  border-color: var(--moon-accent);
+  box-shadow: none;
+}
+html[data-skin="moon"] #overlay .wb-adv-details > summary,
+html[data-skin="moon"] .view .wb-entry-open,
+html[data-skin="moon"] .view .wb-paused-banner button {
+  min-height: 44px;
+}
+html[data-skin="moon"] .view .wb-paused-banner button {
+  color: var(--moon-ink);
+  background: var(--moon-field);
+}
+/* Secondary pickers use their own top-layer dialogs on supported WebViews. */
+html[data-skin="moon"] #overlay .schedule-wardrobe-dialog .schedule-wardrobe-fields .secondary-btn {
+  min-height:44px;color:var(--moon-ink);background:var(--moon-field);border-color:var(--moon-line);border-radius:12px
+}
+html[data-skin="moon"] #overlay .schedule-wardrobe-dialog header button, html[data-skin="moon"] #overlay .rp-replace-dialog button {
+  color:var(--moon-muted);min-height:44px;min-width:44px
+}
+html[data-skin="moon"] #overlay .schedule-wardrobe-dialog header [type=submit], html[data-skin="moon"] #overlay .rp-replace-dialog button[data-replace] {
+  background:var(--moon-selected);color:var(--moon-ink);border-radius:12px;font-weight:550
+}
+html[data-skin="moon"] #overlay .schedule-wardrobe-dialog .schedule-wardrobe-error {color:var(--moon-danger)}
+html[data-skin="moon"] body #overlay .pt-settings-sheet .life-album-month-options button:not([aria-pressed=true]) {
+  background:var(--moon-field);color:var(--moon-ink);border-color:var(--moon-line)
+}
+
+/* Keep the pinned schedule tabs readable over a scrolling day. */
+html[data-skin="moon"] #view .schedule-panel .schedule-tabs,
+html[data-skin="moon"] .view-stack-layer .schedule-panel .schedule-tabs {
+  background: var(--moon-sheet);
+  border-radius: var(--moon-radius);
+  margin: var(--ui-spacing) 0;
+}
+html[data-skin="moon"] .view .schedule-panel .schedule-tabs button {
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] .view .schedule-panel .schedule-tabs button.active {
+  color: var(--moon-ink);
+  font-weight: 600;
+  border-color: var(--moon-accent);
+}
+
+html[data-skin="moon"] body #overlay .pt-settings-sheet .search-wrap input[type=search]:focus {
+  border-color:var(--moon-accent);background:var(--moon-sheet);
+  box-shadow:0 0 0 2px var(--moon-line);
+}
+
+html[data-skin="moon"] .view .rp-market-empty h3 {color:var(--moon-ink)}
+html[data-skin="moon"] .view .rp-market-empty-icon,
+html[data-skin="moon"] .view .rp-market-empty p {color:var(--moon-muted)}
+html[data-skin="moon"] .view .rp-market-empty-actions > button {
+  background:var(--moon-field);border-color:var(--moon-line);color:var(--moon-accent);
+}
+
+html[data-skin="moon"] .phone-shell #lm-import-exec-form > .section,
+html[data-skin="moon"] .phone-shell #lm-import-exec-form > .form-section {
+  margin-inline: 0;
+  background: var(--moon-card);
+  color: var(--moon-ink);
+  border-radius: var(--moon-radius);
+}
+html[data-skin="moon"] #lm-import-exec-form .lm-scope-row {
+  background: transparent;
+  border-color: var(--moon-line);
+}
+html[data-skin="moon"] #lm-import-exec-form .lm-scope-row small {color: var(--moon-muted)}

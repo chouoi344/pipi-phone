@@ -104,7 +104,7 @@ test('pure idle timer + typing awareness merges bursts without invoking System O
   R.apply(state,'segments',{intervalMode:'random',minSeconds:0,maxSeconds:0});
   const roleId=state.roles[0].id;
   const mutate=fn=>{const v=fn(state);return {state:structuredClone(state),value:v};};
-  const runtime=Runtime.create({getState:()=>structuredClone(state),mutate,now:Date.now});
+  const runtime=Runtime.create({getState:()=>structuredClone(state),mutate,now:()=>Date.now()});
   try{
     const m1=mutate(s=>S.message(s,S.role(s,roleId),'user','如果明天不下雨','text',{status:'pending'})).value;
     runtime.enqueue(roleId,m1.id);
@@ -124,10 +124,26 @@ test('pure idle timer + typing awareness merges bursts without invoking System O
 
     R.apply(state,'waiting',{idleSeconds:0.05,draftHoldSeconds:2,maxWaitSeconds:1});
     const m3=mutate(s=>S.message(s,S.role(s,roleId),'user','到等待上限时直接回复','text',{status:'pending'})).value;
-    const cappedAt=Date.now();runtime.enqueue(roleId,m3.id);
-    runtime.userTyping(roleId);
-    await until(()=>!runtime.isBusy(roleId));
-    assert.ok(Date.now()-cappedAt>=900&&Date.now()-cappedAt<2500);
+    const cappedAt=Date.now(),realTimer=setTimeout;
+    t.mock.timers.enable({apis:['Date','setTimeout'],now:cappedAt});
+    try{
+      runtime.enqueue(roleId,m3.id);
+      runtime.userTyping(roleId);
+      t.mock.timers.tick(999);
+      assert.equal(runtime.chatProgress(roleId).phase,'queued');
+      assert.equal(chatReplies().length,1);
+      t.mock.timers.tick(1);
+      assert.notEqual(runtime.chatProgress(roleId).phase,'queued');
+      // Let the loopback HTTP request finish on the real event loop. Drive the
+      // scheduler independently of host clock corrections and other test files.
+      const deadline=performance.now()+5000;
+      while(runtime.isBusy(roleId)){
+        assert.ok(performance.now()<deadline,'loopback reply completed');
+        await new Promise(resolve=>realTimer(resolve,5));
+        t.mock.timers.tick(5);
+      }
+      assert.ok(Date.now()-cappedAt>=900&&Date.now()-cappedAt<2500);
+    }finally{t.mock.timers.reset();}
     assert.equal(chatReplies().length,2);
     assert.equal(S.find(state.messages,m3.id).status,'sent');
     assert.equal(requests.filter(r=>r.url==='/v1/systemone').length,judgeCallsBefore);

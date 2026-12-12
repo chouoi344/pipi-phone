@@ -1,0 +1,157 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* 月白 · 雾中舒展. The reviewed C variant scales surface alpha by 0.6.
+   The foreground, artwork and uploaded media remain at full opacity. */
+html[data-skin="moon"], [data-preview-skin="moon"] {
+  --moon-wallpaper:url("/skins/moon/iris.webp");
+  --moon-serif:"Noto Serif SC","Songti SC",STSong,"Noto Serif CJK SC",serif;
+  --moon-sans:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+  --moon-ink:#293b2c;
+  --moon-muted:#414b3b;
+  --moon-accent:#405638;
+  --moon-danger:#803e33;
+  --moon-line:rgba(60,71,52,.18);
+  --moon-card:rgba(252,250,243,.66);
+  --moon-field:rgba(255,254,248,.54);
+  --moon-selected:rgba(197,210,179,.76);
+  --moon-radius:16px;
+  --moon-sheet:rgba(245,244,234,.91);
+  --moon-bg:linear-gradient(115deg,rgba(251,250,243,.69),rgba(244,242,230,.54)),var(--moon-wallpaper) center 36% / cover no-repeat #bbbcae;
+  --moon-chat-bg:linear-gradient(150deg,rgba(245,242,231,.499),rgba(244,242,230,.294) 58%,rgba(240,238,225,.449)),var(--moon-wallpaper) 0 24% / auto 111% no-repeat #bbbcae;
+}
+html[data-skin="moon"] {
+  color-scheme:light;
+  --bg-canvas:#d5d6c8;
+  --bg-surface:var(--moon-card);
+  --bg-surface-panel:var(--moon-card);
+  --bg-subtle:rgba(241,241,227,.59);
+  --bg-pressed:rgba(60,76,41,.13);
+  --bg-pinned:rgba(231,232,215,.15);
+  --ink-primary:var(--moon-ink);
+  --ink-secondary:var(--moon-muted);
+  --ink-tertiary:#48513e;
+  --ink-link:#354d36;
+  --accent:var(--moon-accent);
+  --accent-dark:#30432b;
+  --accent-btn:var(--moon-accent);
+  --accent-text:#314529;
+  --accent-soft:rgba(190,201,166,.56);
+  --accent-soft-pressed:rgba(161,177,130,.67);
+  --danger:var(--moon-danger);
+  --danger-soft:rgba(221,160,128,.22);
+  --border-hairline:var(--moon-line);
+  --border-floating:var(--moon-line);
+  --border-card:rgba(255,253,239,.24);
+  --radius-section:var(--moon-radius);
+  --radius-card:var(--moon-radius);
+  --radius-control:12px;
+  --radius-sheet:22px 22px 0 0;
+  --radius-dialog:19px;
+  --radius-avatar-sm:50%;
+  --radius-avatar-md:50%;
+  --radius-avatar-lg:50%;
+  --shadow-card:none;
+  --shadow-sheet:0 -7px 30px rgba(37,45,29,.08);
+  --shadow-float:0 6px 24px rgba(37,45,29,.14);
+  --ui-card-filter:none;
+  --ui-primary:var(--moon-accent);
+  --ui-link:var(--ink-link);
+  --ui-secondary:var(--moon-muted);
+  --ui-group:var(--moon-card);
+  --ui-side:14px;
+  --ui-spacing:12px;
+  --ui-radius:var(--moon-radius);
+  --ui-type:16px;
+  --font-sans:var(--moon-sans);
+  --header-control-radius:12px;
+  --primary-disabled-bg:rgba(99,104,85,.12);
+  --primary-disabled-ink:#505642;
+  --secondary-control-bg:var(--moon-field);
+  --secondary-control-border:1px solid var(--moon-line);
+  --switch-track:#777e6e;
+  --search-highlight-bg:#d6d4a3;
+  --search-highlight-ink:#253019;
+}
+html[data-skin="moon"] body, html[data-skin="moon"] .phone-shell {
+  --unread-badge-bg:#536248;
+  --icon-secondary:var(--moon-muted);
+  --icon-muted:#68705f;
+  --icon-active:var(--moon-ink);
+}
+html[data-skin="moon"] body {background:#d5d6cb;color:var(--moon-ink)}
+html[data-skin="moon"] .phone-shell .view, html[data-skin="moon"] #overlay .page-editor, html[data-skin="moon"] #overlay .modal-parent-underlay > .page-editor,
+html[data-skin="moon"] #overlay .modal-parent-underlay.has-draft-editor > .pt-settings-sheet.page-editor {
+  background:var(--moon-bg);
+  --frame-top-bg:transparent!important;
+  --frame-bottom-bg:transparent!important;
+  --frame-editor-bottom-bg:transparent!important;
+}
+html[data-skin="moon"] .phone-shell .view[data-route="chats"], html[data-skin="moon"] .phone-shell .view[data-route="contacts"] {
+  background:linear-gradient(97deg,rgba(251,250,243,.582),rgba(251,250,243,.54) 33%,rgba(251,250,243,.342)),var(--moon-wallpaper) 0 0 / auto 115% no-repeat #bbbcae;
+}
+html[data-skin="moon"] .phone-shell .view[data-route="chat"] {background:var(--moon-chat-bg)}
+html[data-skin="moon"][data-pipi-soft-keyboard="true"] .phone-shell .view[data-route] {background-size:cover,cover}
+/* Short windows and visible keyboards must not leave a blank strip beside the image. */
+@media (min-aspect-ratio: 11/20) {
+  html[data-skin="moon"] .phone-shell .view[data-route="chat"], html[data-skin="moon"] .phone-shell .view[data-route="chats"],
+  html[data-skin="moon"] .phone-shell .view[data-route="contacts"] {background-size:cover,cover}
+}
+html[data-skin="moon"] [hidden] {display:none!important}
+html[data-skin="moon"] .phone-shell .view > .content, html[data-skin="moon"] .phone-shell .view > .feature-page, html[data-skin="moon"] .phone-shell .view > .page-content,
+html[data-skin="moon"] .phone-shell .view > .me-topspace, html[data-skin="moon"] .phone-shell .view > .search-bar {background:transparent}
+html[data-skin="moon"] #view > .topbar:not(.moments-topbar), html[data-skin="moon"] .view-stack-layer > .topbar:not(.moments-topbar) {
+  background:transparent;border:0;min-height:52px;color:#343b30
+}
+html[data-skin="moon"] #view > .topbar h2, html[data-skin="moon"] .view-stack-layer > .topbar h2 {
+  font:550 19px/1.42 var(--moon-serif);letter-spacing:.9px
+}
+html[data-skin="moon"] .phone-shell .view > .topbar:not(.moments-topbar) .icon-btn,
+html[data-skin="moon"] .phone-shell .view > .topbar:not(.moments-topbar) .back-btn {color:#293829;min-height:44px;min-width:44px}
+html[data-skin="moon"] .view .topbar .chat-back-count {font:400 14px var(--moon-sans);background:none;box-shadow:none;border:none;margin:0;padding:0;min-width:10px}
+html[data-skin="moon"] .view .topbar .icon-btn[data-action=new-menu] .icon {--moon-glyph:url("/skins/moon/plus.svg");height:25px;width:25px}
+html[data-skin="moon"] .view .topbar .icon-btn[data-action=chat-details] .icon {--moon-glyph:url("/skins/moon/more.svg")}
+html[data-skin="moon"] .view .topbar .back-btn .nav-back-mark {--moon-glyph:url("/skins/moon/back.svg");height:22px;width:21px}
+html[data-skin="moon"] body #view .search-input-wrap button.search-clear,
+html[data-skin="moon"] body .view-stack-layer .search-input-wrap button.search-clear {
+  background:radial-gradient(circle closest-side,var(--moon-accent) 0 9px,transparent 9.5px)
+}
+html[data-skin="moon"] .view .search-input-wrap > .icon:first-child {--moon-glyph:url("/skins/moon/search.svg");width:17px;height:17px}
+html[data-skin="moon"] .view .topbar .icon-btn[data-action=new-menu] .icon,
+html[data-skin="moon"] .view .topbar .icon-btn[data-action=chat-details] .icon,
+html[data-skin="moon"] .view .topbar .back-btn .nav-back-mark,
+html[data-skin="moon"] .view .search-input-wrap > .icon:first-child,
+html[data-skin="moon"] .view .conversation .conversation-muted,
+html[data-skin="moon"] .view > .bottom-tabs .tab svg.icon {
+  background:currentColor!important;
+  -webkit-mask:var(--moon-glyph) center / contain no-repeat!important;
+  mask:var(--moon-glyph) center / contain no-repeat!important;
+  box-shadow:none;filter:none
+}
+html[data-skin="moon"] #view .section, html[data-skin="moon"] .view-stack-layer .section, html[data-skin="moon"] #view .ui-group, html[data-skin="moon"] .view-stack-layer .ui-group {
+  margin:0 var(--ui-side) var(--ui-spacing);
+  border-radius:var(--moon-radius);background:var(--moon-card);box-shadow:none;border:0;overflow:hidden
+}
+html[data-skin="moon"] #view .section .section, html[data-skin="moon"] #view .section .ui-group, html[data-skin="moon"] #view .ui-group .section,
+html[data-skin="moon"] #view .cell, html[data-skin="moon"] #view .plain-cell, html[data-skin="moon"] .view-stack-layer .cell, html[data-skin="moon"] .view-stack-layer .plain-cell {
+  background:transparent;box-shadow:none;color:var(--moon-ink)
+}
+html[data-skin="moon"] #view .section .section, html[data-skin="moon"] #view .section .ui-group, html[data-skin="moon"] #view .ui-group .section {margin:0}
+/* The outgoing About page loses #view before the back animation starts. */
+html[data-skin="moon"] .view-stack-layer .about-updates > .section {margin:0;background:transparent;border-radius:0}
+html[data-skin="moon"] #view .cell:active, html[data-skin="moon"] #view .plain-cell:active {background:var(--bg-pressed)}
+html[data-skin="moon"] .cell-main, html[data-skin="moon"] .cell-title {color:inherit}
+html[data-skin="moon"] .view .cell-value, html[data-skin="moon"] .view .section-title, html[data-skin="moon"] .view .ui-empty, html[data-skin="moon"] .page-note, html[data-skin="moon"] .view .empty, html[data-skin="moon"] .view .page-loading {color:var(--moon-muted)}
+html[data-skin="moon"] .view .avatar {border-radius:50%}
+html[data-skin="moon"] .view .avatar:after {border:0}
+html[data-skin="moon"] .phone-shell .view .ui-empty {background:none;box-shadow:none}
+html[data-skin="moon"] #view .section .cell::after, html[data-skin="moon"] #view .section .plain-cell::after {border-color:var(--moon-line)}
+html[data-skin="moon"] .view .section .cell-icon, html[data-skin="moon"] .view .contact-tool {
+  background:transparent!important;box-shadow:none;border:0;color:var(--moon-accent)!important
+}
+html[data-skin="moon"] .view .cell-icon .icon, html[data-skin="moon"] .view .contact-tool .icon {color:inherit!important;background-color:transparent;box-shadow:none}
+html[data-skin="moon"] .view .cell-icon .icon[style*="mask"], html[data-skin="moon"] .view .contact-tool .icon[style*="mask"] {background-color:currentColor!important}
+html[data-skin="moon"] .view .cell[disabled], html[data-skin="moon"] .view .cell[aria-disabled="true"] {color:#616859}
+@media (prefers-reduced-transparency:reduce) {
+  html[data-skin="moon"] {--moon-card:#f5f4e9;--moon-sheet:#f4f4eb;--moon-field:#fffef9;--moon-selected:#d4dfc7}
+  html[data-skin="moon"] .phone-shell .view, html[data-skin="moon"] #overlay .page-editor {background:#e6e5d8!important}
+  html[data-skin="moon"] .view .bottom-tabs, html[data-skin="moon"] .modal, html[data-skin="moon"] .sheet-actions, html[data-skin="moon"] .alert-dialog {backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+}

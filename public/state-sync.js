@@ -54,11 +54,11 @@
       if(pages)return {...coverage,'X-Pipi-State-Mode':'delta',...(cursor&&snapshot?{'X-Pipi-Sync-Cursor':cursor}:{})};
       return cursor&&snapshot?{'X-Pipi-State-Mode':'delta','X-Pipi-Sync-Cursor':cursor}:{};
     }
-    function enqueue(work,retryInterrupted=false){
+    function enqueue(work,retryInterrupted=false,requestOptions=null){
       const ownGeneration=generation,ownEpoch=getEpoch(),ownReset=resetVersion;
       const active=()=>{if(ownGeneration!==generation||ownEpoch!==getEpoch())throw stale();};
       const controller=new AbortController();
-      const fetch=async path=>{active();const result=await request(path,{signal:controller.signal,...(pages?{headers:coverage}:{})});active();return result;};
+      const fetch=async path=>{active();const result=await request(path,{...(requestOptions||{}),signal:controller.signal,...(pages?{headers:coverage}:{})});active();return result;};
       fetch.assertActive=active;
       const task=tail.then(async()=>{active();controllers.add(controller);try{const result=await work(fetch,active);active();saveLater();return result;}finally{controllers.delete(controller);}});
       // The returned task reports failures; this continuation lets the next refresh recover.
@@ -159,7 +159,7 @@
       if(delta.epoch!==serverEpoch||delta.fromRevision!==cursorRevision||delta.revision<snapshot.revision)throw new Error('服务器同步起点不一致，请刷新页面重试');
       return pages?applyPages(fetch,delta,attempt):apply(delta);
     }
-    function refresh(visibleRevision=snapshot?.revision){if(!confirmed)return Promise.reject(Object.assign(Error('离线缓存仅供查看，请联网后重试'),{code:'OFFLINE_READONLY'}));return enqueue(async fetch=>{const state=await refreshNow(fetch);return {state,revision:state.revision,unchanged:visibleRevision===state.revision&&!replaces(state)};});}
+    function refresh(visibleRevision=snapshot?.revision,requestOptions=null){if(!confirmed)return Promise.reject(Object.assign(Error('离线缓存仅供查看，请联网后重试'),{code:'OFFLINE_READONLY'}));return enqueue(async fetch=>{const state=await refreshNow(fetch);return {state,revision:state.revision,unchanged:visibleRevision===state.revision&&!replaces(state)};},false,requestOptions);}
     function accept(result){
       // Legacy JSON exports contain the entire archive, including records outside the browser cache.
       if(result.format==='pipi-phone')return Promise.resolve(result);
@@ -179,7 +179,7 @@
         const {sync,...rest}=result;return {...rest,state:snapshot};
       },true);
     }
-    function resume(visibleRevision=snapshot?.revision){interrupt();return refresh(visibleRevision);}
+    function resume(visibleRevision=snapshot?.revision,requestOptions=null){interrupt();return refresh(visibleRevision,requestOptions);}
     async function loadLocalRole(fetch,id){
       if(pages.info(id).loaded||!cache?.available||!cache.loadRole||!scope)return;
       const record=await cache.loadRole(scope,id);
@@ -201,27 +201,37 @@
           if(kind==='older'&&pages.info(id).hasMore||kind==='around'&&!pages.rows(id).some(row=>row.id===messageId))throw Object.assign(Error('这段聊天记录请联网后查看'),{code:'CACHE_MESSAGE_UNAVAILABLE'});
           return snapshot=mark({...snapshot,messages:pages.flatten(id)},true);
         }
+        // A page retry can consume the only delta carrying another friend's
+        // new message. Keep those arrivals separate from historical rows.
+        const arrivals=new Map();
+        async function refreshForPage(){
+          const update=pageUpdates.get(await refreshNow(fetch));
+          if(update.reset){arrivals.clear();return;}
+          for(const key of update.deletedIds)arrivals.delete(key);
+          for(const row of update.upserts)if(arrivals.has(row.id))arrivals.set(row.id,row);
+          for(const row of update.fresh)arrivals.set(row.id,row);
+        }
         for(let attempt=0;attempt<4;attempt++){
           const info=pages.info(id),revision={epoch:serverEpoch,revision:cursorRevision};
-          if(kind==='enter'&&!needsInitialPage(id)||kind==='older'&&info.loaded&&!info.hasMore||kind==='around'&&pages.rows(id).some(m=>m.id===messageId))return mark({...snapshot},true);
+          if(kind==='enter'&&!needsInitialPage(id)||kind==='older'&&info.loaded&&!info.hasMore||kind==='around'&&pages.rows(id).some(m=>m.id===messageId))return mark({...snapshot},true,[...arrivals.values()]);
           let target=null,page;
           try{
             if(kind==='around'){
               const found=pages.valid(await fetch('/api/messages/by-id?roleId='+encodeURIComponent(id)+'&ids='+encodeURIComponent(messageId)),id);
-              if(!sameRevision(found,revision)){await refreshNow(fetch);continue;}
+              if(!sameRevision(found,revision)){await refreshForPage();continue;}
               target=found.messages.find(m=>m.id===messageId);if(!target)throw Object.assign(new Error('这条消息已删除'),{code:'MESSAGE_NOT_FOUND'});
             }
             page=await pages.read(fetch,id,target?.id||(kind==='older'&&info.loaded?info.firstId:''));
           }catch(error){
             if(error.code!=='MESSAGE_ANCHOR_GONE')throw error;
-            await refreshNow(fetch);continue;
+            await refreshForPage();continue;
           }
-          if(!sameRevision(page,revision)){await refreshNow(fetch);continue;}
+          if(!sameRevision(page,revision)){await refreshForPage();continue;}
           fetch.assertActive();
           if(target)pages.around(id,page,target);
           else if(kind==='older'&&info.loaded)pages.prepend(id,page);
           else pages.latest(id,page);
-          snapshot=mark({...snapshot,messages:pages.flatten(id,kind)},true);
+          snapshot=mark({...snapshot,messages:pages.flatten(id,kind)},true,[...arrivals.values()]);
           dirty();
           return snapshot;
         }

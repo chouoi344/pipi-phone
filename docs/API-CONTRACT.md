@@ -13,7 +13,7 @@ Most responses are JSON. Media and TAR downloads are binary and the live update 
 - `GET /api/state` returns the state below. Pass `?since=<revision>` to receive `{revision,unchanged:true}` when no revision has changed.
 
 ## State
-`{revision,profile,personas,roles,messages,memories,moments,ledger,wallet,farm,favorites,stickers,emojiRecents,settings}`
+`{revision,profile,personas,roles,messages,memories,moments,ledger,wallet,favorites,stickers,emojiRecents,settings}`
 - profile `{name,wechatId,avatar,cover,bio,region}`. Avatars and covers are authenticated media URLs, accepted legacy data URLs or empty placeholders.
 - personas `[{id,name,prompt,avatar}]`.
 - roles `[{id,name,remark,tags,description,phone,wechatId,avatar,chatBackground,bio,prompt,personaId,relationship,pinned,muted,hidden,unread,proactive,proactiveMinutes,quietStart,quietEnd,lastActiveAt}]`. Tags: at most ten unique strings of up to 30 characters; description: 500 characters; phone: 80 characters of display-only text. `chatBackground` is a validated image data URL or empty; omitted partial edits retain it. Old records default to empty values.
@@ -22,7 +22,6 @@ Most responses are JSON. Media and TAR downloads are binary and the live update 
 - moments include `visibility` as `'all'`, an array of fixed audience IDs (`[]` for private), or `{exclude:[roleId,...]}` for a dynamic exclusion list.
 - ledger `[{id,amountCents,type:'expense'|'income',category,merchant,date:'YYYY-MM-DD',note}]`.
 - wallet includes `balanceCents`, `roleBalances` and `transactions`. Transactions keep `status`, `returnedAt` when returned, and `roleDeleted:true` plus `roleName` after contact deletion. All amounts are virtual integer cents.
-- farm `{coins,seeds,plots:[{id,crop:null|'carrot'|'tomato',plantedAt,readyAt}],visits:[{roleId,date}]}`. Six plots. Server validates maturity and double harvest.
 - favorites `[{id,messageId?,content,type,meta?,createdAt}]`. Voice favorites retain playable audio and transcription in `meta`, even after the source message is deleted.
 - stickers `[{id,image,createdAt}]`: at most 200 entries and 16 MiB of stored image bytes per library. Matching image bytes reuse the media filename. A chat sticker uses the chat image fields and `stickerId`.
 - emojiRecents `[token]`: at most 24 unique built-in emoji tokens, newest first. The server validates tokens against the same static `public/emoji.js` data as the frontend. Missing sticker/recent fields in old databases and backups default to empty arrays.
@@ -42,7 +41,6 @@ POST /api/action `{type,payload}` -> `{state}`. Use exact names:
 - `moment.create` {content,image?,visibility}, `moment.like` {id}, `moment.comment` {id,content,replyTo?}, `moment.delete` {id}. `replyTo` must name a comment in the same Moment; the server derives `replyToAuthorId` and rejects fabricated authors.
 - `ledger.save` {id?,amountCents,type,category,merchant,date,note}, `ledger.delete` {id}
 - `wallet.transfer` {roleId,amountCents,type:'transfer'|'redpacket',requestId,note?}. Notes are limited to 200 characters, saved with the transaction and message, and included in idempotency checks.
-- `farm.plant` {plotId,crop}, `farm.harvest` {plotId}, `farm.water` {roleId}
 - `favorite.delete` {id}, `favorite.deleteMany` {ids}: batch requires 1–100 unique existing IDs and never deletes source messages; invalid selection rejects atomically.
 - `sticker.add` {image}, `sticker.delete` {id}, `emoji.use` {token}
 - `settings.save` retains the old preset/provider contract for legacy clients. The browser uses the current model endpoints above for provider writes.
@@ -67,4 +65,4 @@ POST /api/action `{type,payload}` -> `{state}`. Use exact names:
 
 Normal first startup has no seeded contacts or chats. Isolated demo tools can load marked sample records and supply fixed model responses. A normal instance requires user-configured model credentials before external calls.
 
-Frontend integration: global `window.Pipi` exposes `getState()`, `api(path,body?,method?)`, `act(type,payload)`, `showView(name,arg?)`, `openModal(title,html,onSubmit?,submitLabel?)`, `closeModal()`, `toast(text)`, `esc(value)`, `avatar(entity,size?)`, `icons`, `refresh()` and `setState(state)`. Main app owns navigation/header/shell/auth/chat/settings/personas/roles/memory. Optional `window.PipiFeatures.render(name,arg)` returns HTML for moments/ledger/wallet/farm/favorites/services; `.bind(name,arg)` binds handlers after view rendering. Use safe escaping; no user/model text as HTML. No external CDN fonts/images/runtime.
+Frontend integration: global `window.Pipi` exposes `getState()`, `api(path,body?,method?)`, `act(type,payload)`, `showView(name,arg?)`, `openModal(title,html,onSubmit?,submitLabel?)`, `closeModal()`, `toast(text)`, `esc(value)`, `avatar(entity,size?)`, `icons`, `refresh()` and `setState(state)`. Main app owns navigation/header/shell/auth/chat/settings/personas/roles/memory. Optional `window.PipiFeatures.render(name,arg)` returns HTML for moments/ledger/wallet/favorites/services; `.bind(name,arg)` binds handlers after view rendering. Use safe escaping; no user/model text as HTML. No external CDN fonts/images/runtime.

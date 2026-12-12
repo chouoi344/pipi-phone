@@ -5,7 +5,7 @@
   const thumbnail=source=>P().imageThumbnail?.(source)||source;
   const layoutKey=id=>'pipi.life.layout.'+id;
   const categories = [
-    {key:'basic', label:'基础配置', icon:'me', render:(ui,d)=>window.PipiLifeBasic.render(ui,d.role,outreachView(ui,d))},
+    {key:'basic', label:'基础配置', icon:'me', render:basicCard},
     {key:'schedule', label:'日程', icon:'calendar', render:scheduleCard},
     {key:'interaction', label:'主动信息', icon:'chat', render:interactionCard},
     {key:'memory', label:'记忆', icon:'book'},
@@ -41,10 +41,6 @@
   }
   function draftChanged(ui,path,draft){
     const [scope,key]=path.split('.');
-    if(scope==='basic'&&key==='sampleDialogs'){
-      const filled=pairs=>(pairs||[]).filter(pair=>pair.user.trim()||pair.assistant.trim());
-      return JSON.stringify(filled(draft))!==JSON.stringify(filled(ui.baseline.basic.sampleDialogs));
-    }
     if(scope==='basic'&&['voiceMode','imageMode','momentsPhotoMode'].includes(key))draft=draft!=='off';
     return draft!==(ui.baseline[scope]?.[key]??'');
   }
@@ -67,16 +63,17 @@
       Number.isFinite(weather.tempMin)&&Number.isFinite(weather.tempMax)?`${weather.tempMin}～${weather.tempMax}℃`:'';
     const weatherText=[weather.summary||weather.description,temperature].filter(Boolean).join(' · ')||'暂无天气';
     const weatherSource=weather.fallbackFrom&&weather.city?`参考${weather.city}`:weather.aiSimulated&&!weatherText.includes('模拟')?'AI 模拟':'';
+    const credit=window.PipiSchedule?.weatherCredit?.(weather)||'';
     const weatherFact=`<div class="life-now-weather"><dt>天气</dt><dd>${esc(weatherText)}${weatherSource?`<small>${esc(weatherSource)}</small>`:''}</dd></div>`;
     const activity=`<div class="life-now-activity"><dt>正在做</dt><dd>${esc(current?.activity||'暂无当前安排')}</dd></div>`;
-    if(!current?.currentSlot)return `<dl class="life-now-facts">${activity}${weatherFact}</dl>`;
+    if(!current?.currentSlot)return `<dl class="life-now-facts">${activity}${weatherFact}</dl>`+credit;
     const outfit=`<span>穿搭</span><span class="life-now-outfit-type">${outfitLabel(current.outfitType)}</span>`;
     return `<dl class="life-now-facts">
       ${activity}${weatherFact}
       <div><dt>在哪里</dt><dd>${esc(current.scene||'待确认')}</dd></div>
       <div><dt>心情</dt><dd>${esc(current.mood||'待确认')}</dd></div>
       <div class="life-now-phone"><dt>手机状态</dt><dd>${phoneLabel(current.phone)}</dd></div>
-    </dl>`+(current.outfit?.trim()? `<button type="button" class="life-now-outfit" data-life-action="outfitDetails" aria-haspopup="dialog">${outfit}<i aria-hidden="true"></i></button>`:
+    </dl>`+credit+(current.outfit?.trim()? `<button type="button" class="life-now-outfit" data-life-action="outfitDetails" aria-haspopup="dialog">${outfit}<i aria-hidden="true"></i></button>`:
       `<div class="life-now-outfit">${outfit}</div>`);
   }
   function scheduleCard(ui,d){
@@ -226,6 +223,7 @@
         </label>
         <div class="life-outreach-settings" data-outreach-settings ${showCustom?'':'hidden'}>
           ${d.interactionFields.map(field=>outreachSetting(ui,settings,field)).join('')}
+          ${d.interactionFields.some(field=>field.key==='historyCount')?'<p class="section-note">参考消息填 0 不带入聊天原文。人设、摘要和长期记忆仍按设置使用。</p>':''}
         </div>
       </fieldset>
     </section>`;
@@ -261,7 +259,7 @@
     const momentsGlobalAllowed=Boolean(imageAllowed&&avail.selfieEnabled!==false&&avail.autoMomentsPhoto!==false);
     const momentsPhotoDisabled=!imageEnabled||!momentsGlobalAllowed;
     const momentsPhotoEnabled=!momentsPhotoDisabled&&(ui.draft['basic.momentsPhotoMode']===undefined?d.role.momentsPhotoMode!=='off':ui.draft['basic.momentsPhotoMode']!=='off');
-    const note=!imageAllowed?'全局已关闭「生成和发送图片」，可在「发现 → 功能 → 角色动作」开启。':!imageEnabled?'已关闭该联系人生图权限，聊天、主动联系和朋友圈均只发文字。':!momentsGlobalAllowed?'全局已关闭朋友圈配图，当前朋友圈仅发纯文字。':!momentsPhotoEnabled?'已关闭该联系人朋友圈配图，TA 发朋友圈时仅发纯文字动态。':'开启后支持聊天生图/自拍与朋友圈配图，已上传三视图时自动锁脸。';
+    const note=!imageAllowed?'全局已关闭「生成和发送图片」，可在「发现 → 陪伴功能 → 角色动作」开启。':!imageEnabled?'已关闭该联系人生图权限，聊天、主动联系和朋友圈均只发文字。':!momentsGlobalAllowed?'全局已关闭朋友圈配图，当前朋友圈仅发纯文字。':!momentsPhotoEnabled?'已关闭该联系人朋友圈配图，TA 发朋友圈时仅发纯文字动态。':'开启后支持聊天生图/自拍与朋友圈配图，已上传三视图时自动锁脸。';
     return {avail,imageAllowed,imageEnabled,momentsPhotoDisabled,momentsPhotoEnabled,note};
   }
   function photoCard(ui,d){
@@ -433,12 +431,19 @@
             !feed.total?'<p class="life-moment-empty">还没有发布朋友圈</p>':''}
     </section>`;
   }
+  function basicCard(ui,data){
+    const role=data.role;
+    const count=window.PipiWorldbooks?.countActiveBooksForRole(role.id)||0;
+    const summary=count?'已生效 '+count+' 本':'';
+    const binding=`<section class="section"><button type="button" class="cell plain-cell" data-life-action="worldbooks" aria-haspopup="dialog"><span class="cell-body cell-title">关联世界书</span><span class="cell-value">${summary}</span>${P().icons.chevron}</button></section>`;
+    return binding+window.PipiLifeBasic.render(ui,role);
+  }
+
   function render(roleId,preview=false){
     const roles=P().getState()?.roles||[];
     const role=roleId?roles.find(friend=>friend.id===roleId):preview?roles[0]:null;
     if(!role)return '<header class="topbar"><button class="back-btn" data-action="back" aria-label="返回">'+P().icons.back+'</button><h2>好友配置</h2></header><div class="content page-content">找不到好友。</div>';
     const id=role.id,ui=session(id);
-    if(P().isLocalMode?.()&&['interaction','moments'].includes(ui.category))ui.category='basic';
     const d=ui.data;
     if(d&&!ui.loading&&!ui.loadError&&P().getState().revision>d.revision)load(id);
     const categoryButton = ({key,label,icon}) => {
@@ -509,6 +514,7 @@
     }finally{ui.saving=false;}
   }
   async function perform(id,action,el){
+    if(action==='worldbooks'){window.PipiWorldbooks.openRoleBinder(id);return;}
     const ui=session(id);capture(id);ui.error='';ui.notice='';
     if(action==='retryLoad'){
       if(!ui.loading){el.disabled=true;await load(id);}
@@ -635,7 +641,6 @@
       window.PipiEngine.bindRoleLibrary(key,id,panel,image=>openLifeView('表情预览',`<img class="life-sticker-preview" src="${esc(image)}" alt="表情">`));
     }
     for(const button of categoryButtons)button.onclick=event=>{
-      if(P().isLocalMode?.()&&['interaction','moments'].includes(button.dataset.lifeCategory)){P().blockServerOnly(event);return;}
       if(ui.category===button.dataset.lifeCategory)return;
       ui.category=button.dataset.lifeCategory;
       root.dataset.ptCategory=ui.category;
@@ -662,11 +667,6 @@
       loadMoments(id,ui.momentFeed.month,Number(el.dataset.momentPage));
     });
     document.querySelectorAll('[data-life-action]').forEach(el=>el.onclick=()=>perform(id,el.dataset.lifeAction,el));
-    root.addEventListener('click',event=>{
-      if(!P().isLocalMode?.())return;
-      const photoToggle=event.target.closest('[data-role-moments-photo-toggle]')||event.target.closest('label')?.querySelector('[data-role-moments-photo-toggle]');
-      if(photoToggle)P().blockServerOnly(event);
-    },true);
     for(const input of root.querySelectorAll('[data-basic-image]')){
       const key=input.dataset.basicImage;
       const pick=root.querySelector('[data-pick-image="'+key+'"]');

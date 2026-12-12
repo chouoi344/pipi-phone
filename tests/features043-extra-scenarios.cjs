@@ -89,7 +89,7 @@ module.exports = async function features043Extra(t) {
 
   await check('feature043 discover contacts and add-friend placeholders give feedback without navigation',async()=>guarded('root-placeholders',async()=>{
     await root('discover');await actions(['coming-scan','coming-listen','coming-news','coming-search','coming-nearby','coming-shopping','coming-games','coming-mini'],'discover');await capture('feature043-discover-placeholders');
-    await root('contacts');await actions(['coming-group','coming-official','coming-service-account'],'contacts');await click('[data-action=add-friend]');assert.equal(await route(),'add-friend');await actions(['coming-radar','coming-group','coming-scan','coming-phone-contacts','coming-official','coming-work-contacts','coming-profile-qr'],'add-friend');await capture('feature043-add-friend-placeholders');await back();assert.equal(await route(),'contacts');
+    await root('contacts');await actions(['coming-group','coming-official','coming-service-account'],'contacts');await click('[data-action=add-friend]');assert.equal(await route(),'add-friend');await actions(['coming-radar','coming-group','coming-scan','coming-phone-contacts','coming-official','coming-profile-qr'],'add-friend');await capture('feature043-add-friend-placeholders');await back();assert.equal(await route(),'contacts');
   },()=>root()));
 
   await check('feature043 Me opens the skin picker and returns to Me',async()=>{

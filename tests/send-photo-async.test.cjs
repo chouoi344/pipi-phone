@@ -4,7 +4,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),http=requir
 const S=require('../lib/state.cjs'),R=require('../lib/engine/registry.cjs'),M=require('../lib/engine/models.cjs'),Runtime=require('../lib/engine/runtime.cjs'),E=require('../lib/engine/execution.cjs');
 const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWVQAAAAASUVORK5CYII=';
 async function until(check,label){const end=Date.now()+6000;while(Date.now()<end){if(check())return;await delay(5);}throw Error('Timed out: '+label);}
-async function fixture(t,{count=1,partial=false,segmentsEnabled=false,content='这段话会先到。',waitText='我去拍一张。',reminder=false,followUp=false,holdFollowUp=false}={}){
+async function fixture(t,{count=1,partial=false,segmentsEnabled=false,content='这段话会先到。',waitText='我去拍一张。',reminder=false,followUp=false,holdFollowUp=false,twoRounds=false}={}){
   const old=process.env.ALLOW_PRIVATE_PROVIDERS;process.env.ALLOW_PRIVATE_PROVIDERS='1';let state=S.initial(),runtime,chatCalls=0,imageCalls=0,releaseFollowUp;const pending=[],events=[];
   const server=http.createServer(async(req,res)=>{
     let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);
@@ -12,7 +12,7 @@ async function fixture(t,{count=1,partial=false,segmentsEnabled=false,content='�
       imageCalls++;const finish=failed=>{if(res.destroyed)return;res.setHeader('Content-Type','application/json');if(failed){res.statusCode=400;res.end('{"error":{"message":"isolated image failure"}}');}else res.end(JSON.stringify({data:[{b64_json:png}]}));};
       if(partial&&imageCalls===1)finish(false);else pending.push(finish);return;
     }
-    assert.equal(req.url,'/v1/chat/completions');chatCalls++;if(followUp&&chatCalls>1){if(holdFollowUp)await new Promise(resolve=>{releaseFollowUp=resolve;});res.setHeader('Content-Type','application/json');res.end(JSON.stringify({choices:[{message:{content:'这句先回复。'}}]}));return;}assert.equal(chatCalls,1,'A pending photo must not trigger an extra LLM request');
+    assert.equal(req.url,'/v1/chat/completions');chatCalls++;if(followUp&&chatCalls>1){if(holdFollowUp)await new Promise(resolve=>{releaseFollowUp=resolve;});res.setHeader('Content-Type','application/json');res.end(JSON.stringify({choices:[{message:{content:'这句先回复。'}}]}));return;}assert.ok(chatCalls<=(twoRounds?2:1),'A pending photo must not trigger an extra LLM request');
     assert(body.tools.some(tool=>tool.function.name==='send_photo'));assert(!body.tools.some(tool=>['send_selfie','generate_image','send_image'].includes(tool.function.name)));
     res.setHeader('Content-Type','application/json');res.end(JSON.stringify({choices:[{message:{role:'assistant',content,tool_calls:[{id:'async-photo',type:'function',function:{name:'send_photo',arguments:JSON.stringify({mode:'scene',description:'本机合成的小方块',waitText,count})}}]}}],usage:{prompt_tokens:10,completion_tokens:10}}));
   });await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -38,6 +38,71 @@ async function fixture(t,{count=1,partial=false,segmentsEnabled=false,content='�
   if(!reminder)await until(()=>!runtime.isBusy(roleId),'text round finishes independently');
   return {roleId,getState,mutate,pending,events,releaseFollowUp:()=>releaseFollowUp?.(),get chatCalls(){return chatCalls;},get runtime(){return runtime;},get imageCalls(){return imageCalls;},get photoBusy(){return Object.values(E.data(state).runs).some(run=>run.photoJobs?.some(job=>job.status==='pending'));},get replies(){return state.messages.filter(m=>m.roleId===roleId&&m.sender==='assistant');},async restart(snapshot){await runtime.close();state=snapshot;E.recover(state);E.validateRestore(state);start();}};
 }
+
+async function secondPhoto(f,sameRole=false){
+  const next=f.mutate(s=>{
+    if(!sameRole)S.apply(s,'role.save',{name:'并发拍照角色',voiceMode:'off'});
+    const r=sameRole?S.role(s,f.roleId):s.roles.find(r=>r.id!==f.roleId);
+    return S.message(s,r,'user','再拍一张','text',{status:'pending'});
+  }).value;
+  f.runtime.enqueue(next.roleId,next.id);
+  await until(()=>f.pending.length===2&&!f.runtime.isBusy(next.roleId),'second photo request');
+  return next.roleId;
+}
+
+test('两位好友使用相同工具调用编号，照片乱序返回时各自收图且只可用自己的图发朋友圈',async t=>{
+  const f=await fixture(t,{twoRounds:true}),other=await secondPhoto(f);
+  const images=id=>f.getState().messages.filter(m=>m.roleId===id&&m.type==='image');
+  f.pending[1](false);
+  await until(()=>images(other).length===1,'second role gets image');
+  assert.equal(images(f.roleId).length,0);
+  const media=f.getState().engine.data.actions.roleMedia.find(m=>m.roleId===other);
+  const post=roleId=>require('../lib/engine/actions.cjs').execute('post_moment',{text:'看云',images:[media.id]},{
+    roleId,getState:f.getState,mutate:f.mutate,settings:R.values(f.getState(),'actions')
+  });
+  await assert.rejects(post(f.roleId),/不能使用其他好友的图片媒体/);
+  await post(other);
+  f.pending[0](false);await until(()=>!f.photoBusy,'both images complete');
+  const s=f.getState();assert.equal(images(other).length,1);assert.equal(images(f.roleId).length,1);
+  assert.equal(s.moments.length,1);assert.equal(s.moments[0].authorId,other);assert.deepEqual(s.moments[0].images,[media.image]);
+  assert.equal(f.imageCalls,2);assert.equal(f.chatCalls,2);
+});
+
+test('同一好友连续两次拍照使用相同调用编号，第二张先到，第一张失败仅补一条提示',async t=>{
+  const f=await fixture(t,{twoRounds:true});await secondPhoto(f,true);
+  f.pending[1](false);await until(()=>f.replies.some(m=>m.type==='image'),'second image arrives first');
+  f.pending[0](true);await until(()=>!f.photoBusy,'first image fails');
+  assert.equal(f.replies.filter(m=>m.type==='image').length,1);
+  assert.equal(f.replies.filter(m=>/没拍成/.test(m.content)).length,1);
+  assert.equal(f.chatCalls,2);assert.equal(f.imageCalls,2);
+});
+
+test('两位好友都在拍照时删除一位，另一位正常收图',async t=>{
+  const f=await fixture(t,{twoRounds:true}),other=await secondPhoto(f);
+  f.runtime.cancel(f.roleId);f.mutate(s=>S.apply(s,'role.delete',{id:f.roleId}));
+  f.pending[0](false);f.pending[1](false);await until(()=>!f.photoBusy,'remaining image completes');
+  const s=f.getState();assert(!s.roles.some(r=>r.id===f.roleId));
+  assert.deepEqual(s.messages.filter(m=>m.type==='image').map(m=>m.roleId),[other]);
+  assert.deepEqual(s.engine.data.actions.roleMedia.map(m=>m.roleId),[other]);
+});
+
+for(const type of ['message.recall','message.delete','message.deleteMany'])test(type+' 仅停止对应请求的拍照，另一条独立拍照正常完成',async t=>{
+  const f=await fixture(t,{twoRounds:true}),first=f.getState().messages.find(m=>m.sender==='user');
+  await secondPhoto(f,true);
+  const routes=require('../lib/routes/state.cjs').create({
+    runtime:f.runtime,read:f.getState,mutate:f.mutate,json:(_res,status)=>status,stateResponse:()=>({}),
+    messageStore:{byId:id=>f.getState().messages.find(m=>m.id===id)}
+  });
+  const payload=type==='message.deleteMany'?{ids:[first.id],roleId:first.roleId}:{id:first.id};
+  assert.equal(await routes.postAction({headers:{}},{},{type,payload}),200);
+  f.pending[0](false);f.pending[1](false);await until(()=>!f.photoBusy,'remaining image complete');
+  const s=f.getState(),runs=Object.values(E.data(s).runs);
+  assert.equal(runs.find(run=>run.targetId===first.id).photoJobs[0].status,'interrupted');
+  assert.equal(runs.find(run=>run.targetId!==first.id).photoJobs[0].status,'completed');
+  assert.equal(f.replies.filter(m=>m.type==='image').length,1);
+  assert.equal(s.engine.data.actions.roleMedia.length,1);
+  assert(!f.replies.some(m=>/没拍成/.test(m.content)));
+});
 
 test('held real HTTP photo lets current text and wait arrive before the image, with only one LLM round',async t=>{
   const f=await fixture(t);assert.equal(f.chatCalls,1);assert.equal(f.imageCalls,1);assert.equal(f.runtime.isBusy(f.roleId),false);
@@ -153,4 +218,68 @@ test('canceling a detached photo immediately clears its feed state and prevents 
 test('closing the server clears an outstanding detached photo progress snapshot',async t=>{
  const f=await fixture(t);assert.equal(f.runtime.chatProgress(f.roleId).phase,'media');
  await f.restart(f.getState());assert.equal(f.runtime.chatProgress(f.roleId).phase,null);assert.equal(f.runtime.typingState().length,0);
+});
+
+test('取消独立照片后再重启，不回填失败提示，也不把正常用户消息标为待重试',async t=>{
+  const f=await fixture(t);
+  f.runtime.cancel(f.roleId);
+  const snapshot=f.getState();
+  await f.restart(snapshot);
+  const state=f.getState(),run=Object.values(E.data(state).runs)[0];
+  assert.equal(state.messages.find(m=>m.sender==='user').status,'sent');
+  assert.equal(run.resumeDelivery,undefined);
+  assert(!E.pendingDelivery(run));
+  assert.equal(Object.values(E.data(snapshot).runs)[0].photoJobs[0].status,'interrupted');
+  assert.equal(E.data(snapshot).actions.find(a=>a.name==='send_photo').status,'unknown');
+  assert.equal(f.imageCalls,1);
+});
+
+test('换绑人设时停止对应的独立照片，不让旧请求继续占用后台和进度',async t=>{
+  const f=await fixture(t);
+  f.mutate(s=>{
+    const friend=S.role(s,f.roleId);
+    S.apply(s,'rolePersona.save',{name:'新的角色',prompt:'新身份'});
+    S.apply(s,'rolePersona.bind',{id:s.rolePersonas.at(-1).id,changes:[{roleId:friend.id,expectedPersonaId:friend.rolePersonaId,selected:true}]});
+  });
+  f.runtime.checkChatPersonas(f.getState());
+  assert.equal(f.runtime.chatProgress(f.roleId).phase,null);
+  assert.equal(f.photoBusy,false);
+  f.pending[0](false);
+  await until(()=>!f.runtime.backgroundBusy,'old image aborted');
+  assert.deepEqual(f.replies.map(m=>m.type),['text','text']);
+});
+
+test('同一好友删除正在生成的提醒，不取消上一轮独立聊天照片',async t=>{
+  const f=await fixture(t,{followUp:true,holdFollowUp:true});
+  const scheduler=require('../lib/engine/scheduler.cjs');
+  const job=f.mutate(s=>{
+    R.apply(s,'outreach',{quietHoursEnabled:false});
+    const row=scheduler.add(s,f.roleId,{note:'提醒回顾记录',userRequested:false,schedule:{type:'once',at:Date.now()+60000}});
+    row.status='running';
+    return row;
+  }).value;
+  assert(f.runtime.initiate(f.roleId,{instruction:job.note,kind:'reminder',jobId:job.id}));
+  await until(()=>f.chatCalls===2,'reminder waiting');
+  f.mutate(s=>scheduler.remove(s,f.roleId,job.id));
+  f.runtime.cancelJob(job.id);
+  f.releaseFollowUp();
+  assert.equal(f.runtime.chatProgress(f.roleId).operation,'image');
+  f.pending[0](false);
+  await until(()=>!f.photoBusy,'original photo completes');
+  assert.equal(f.replies.filter(m=>m.type==='image').length,1);
+  assert(!f.replies.some(m=>m.content==='这句先回复。'));
+  assert.equal(f.imageCalls,1);
+});
+test('新来信中断提醒自己的拍摄时及时结束旧照片，后续重启不补发旧失败通知',async t=>{
+  const f=await fixture(t,{reminder:true,followUp:true});
+  const user=f.mutate(s=>S.message(s,S.role(s,f.roleId),'user','继续聊天','text',{status:'pending'})).value;
+  f.runtime.enqueue(f.roleId,user.id);
+  await until(()=>!f.runtime.isBusy(f.roleId),'new reply completed');
+  assert.equal(f.photoBusy,false);
+  const state=f.getState();
+  assert.equal(E.data(state).actions.find(a=>a.name==='send_photo').status,'unknown');
+  assert.equal(state.messages.find(m=>m.id===user.id).status,'sent');
+  await f.restart(state);
+  assert(!Object.values(E.data(f.getState()).runs).some(run=>run.deliveryItems?.some(item=>item.source==='photo-error')));
+  assert.equal(f.imageCalls,1);
 });

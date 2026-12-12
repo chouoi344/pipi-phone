@@ -1,0 +1,724 @@
+{
+  "sources": {
+    "weui": "weui/weui-icon 1.0.2 · MIT · 部分修改颜色或外层属性",
+    "lucide": "Lucide 0.469.0 · ISC 及 Feather MIT · 调整笔画和外层属性",
+    "mdi": "Templarian/MaterialDesign 2424e748 · Apache-2.0 · 原件与使用版内容相同",
+    "noto": "Google Noto Emoji v2.047 PNG · Apache-2.0 · 缩放并拼成 WebP 合图",
+    "fluent": "Microsoft Fluent Emoji 1ffb34c7 · MIT · 3D 图形缩放并拼成 WebP 合图",
+    "pipi": "项目气泡母版与派生图 · scripts/render-phone-icons.cjs",
+    "historical": "保留文件中项目历史 GPL-3.0-only 标记",
+    "packet": "项目原有红包图标 · 保留文件中 MIT 声明",
+    "simple": "原有基础线条图标或安卓系统快捷方式图形 · 未查明外部原始图形",
+    "author": "项目方说明背景与自绘图标为 AI 生成 · 未独立核对每次生成记录与当时条款",
+    "layout": "安卓启动图层或背景配置 · 保留现有工程声明",
+    "inline": "源码内嵌 SVG 或 CSS 图形 · 保留原文件及第三方说明，逐项创作记录未独立确认",
+    "moonIris": "月白 · 由内置图像生成工具生成的第二轮 A 稿「雾中舒展」转换为 WebP。与三版设计交付的 WebP 同哈希。生成时条款未独立核对。",
+    "moonActive": "月白 · 依照项目月白底栏原图，用 SVG 路径绘制的四枚选中状态图标，沿用项目许可。",
+    "moonGlyphs": "月白 · 项目「雾中舒展」素雅选稿 look.css、chat-variants.css 和轻雾版 iris-chat.css 中的 SVG，以及月白 rootfix.cjs 绘制的六枚图形。已按设计记录逐项核对，保留原有声明。"
+  },
+  "emojiSourceSha256": "ad852c9910267cecd7265a97743189fb044c863a1ca5b5ca1105cd95137d14af",
+  "notices": {
+    "public/vendor/WeUI-LICENSE.txt": "658299ddd5daa7376a9e2368f22a33bdbfa8616f459e0ae8ac597236d6164804",
+    "public/vendor/native-icons/WeUI-package.json": "b838fc70e10feddb0272fc82ff666bc2952b49a2602d0a7dd55281fb35a8bf0b",
+    "public/vendor/native-icons/assets-manifest.json": "44874748acd1c8121022cb5ed58c66aaa3356207cad11323ebb02f9da75ae82e",
+    "public/vendor/native-icons/MDI-LICENSE": "3bae6305bcaa6d10219b999f65c342034c2d40b1c0e8567fa08605e73ccba829",
+    "public/vendor/native-icons/APACHE-2.0.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "public/icons/EMOJI-NOTO-APACHE-2.0.txt": "84eedb875fa0a28d81382ad9c0b66b001b1effd59f11457362b12b82ecb39191",
+    "public/icons/EMOJI-FLUENT-MIT.txt": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+    "public/icons/ui/LUCIDE-LICENSE.txt": "1e7290b35280a048667bbf0ebabac1c7fd52a75300e8b2946ac165715997f2bc",
+    "public/vendor/wechat-swift/LICENSE": "8ff01869c1efa7ca3289ea74f54a491cc257478512b393926fcc0cab02c53c17",
+    "public/vendor/mike-wechat/LICENSE": "f1504be71430124d7ae2ee13a71822841ba9775f4ee232110a9ca4f1b1fa8dde",
+    "legal/common/Feather-MIT.txt": "308028e93fcf84972523cdf6e616f73168546b4953895f516d01287f16fe7bee",
+    "legal/common/fake-world-GPL-3.0.txt": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+    "legal/common/AGPL-3.0.txt": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+    "LICENSE-MIT.txt": "6c3724f04b485a8cca4583a3273e7da7bafb5cfc023c16b49ca7db0af09004fa"
+  },
+  "files": {
+    "public/icons/apple-touch-icon.png": {
+      "source": "pipi",
+      "sha256": "50ff3d1c0ab10060bad04d4f49c7ae0b0fcfdd8d2fbb8f86f727f415fdee9603"
+    },
+    "public/icons/channels.svg": {
+      "source": "historical",
+      "sha256": "eb06ba493be462470e41ae44fbfae9aa44cd16e3867948eb155d3322e0920202"
+    },
+    "public/icons/contacts/group-filled.svg": {
+      "source": "weui",
+      "sha256": "65f41710aeb9ceb955c75fd57ba37e23cfa529f0f9a7bac84c57367acd9e3022"
+    },
+    "public/icons/contacts/public-account.svg": {
+      "source": "historical",
+      "sha256": "502eced2393e149a049d74fdcf7197db7c1ab6ed38e21e525c1e3c21196c41e8"
+    },
+    "public/icons/contacts/service-account.svg": {
+      "source": "historical",
+      "sha256": "299c41c3b78988dfd733e7ea059498de8d8e4d0fec007df137f9a16e758862f7"
+    },
+    "public/icons/contacts/tag-filled.svg": {
+      "source": "weui",
+      "sha256": "ca691b67db0ad86342b54790cd627de3562e8fcf5660e96c90a04657a4758895"
+    },
+    "public/icons/emoji-fluent3d.webp": {
+      "source": "fluent",
+      "sha256": "6fba4aed4079b1af5f6a0bf6865c3a18ac55aa835dff29aa877a305b1c0ba388"
+    },
+    "public/icons/emoji-noto.webp": {
+      "source": "noto",
+      "sha256": "3de1c655a0292801e2c151ee33282fba8c735585b42de15c3607284bdfed9e86"
+    },
+    "public/icons/live.svg": {
+      "source": "historical",
+      "sha256": "94d3b56364bb1cb8674194048f9fa84a950b4d650f25329dedb034d5f2270d58"
+    },
+    "public/icons/pipi-192.png": {
+      "source": "pipi",
+      "sha256": "3032f74fda04473eeacf9bd2e70b3054278fbb9dd9cd9de82f8a4b499ff6b0eb"
+    },
+    "public/icons/pipi-512.png": {
+      "source": "pipi",
+      "sha256": "703da22a312d422c384ec984b6f8cce2d7173916f04fc82512d7bfb0c93c35e9"
+    },
+    "public/icons/pipi.svg": {
+      "source": "pipi",
+      "sha256": "77a75073a03235d9bf73bc9d8da66cee5f91768461c75b03bde2442d1016e20f"
+    },
+    "public/icons/ui/add-friend-outlined.svg": {
+      "source": "weui",
+      "sha256": "1763501bfcd28ddc28cce1ac7745d4021654cebd03518ea0ec14c197dbb99614"
+    },
+    "public/icons/ui/add-outlined.svg": {
+      "source": "weui",
+      "sha256": "cf666938837a6f2c507c7f105f5356a7e64e9534f602c595c09fb8b358a67257"
+    },
+    "public/icons/ui/add2-outlined.svg": {
+      "source": "weui",
+      "sha256": "8fa800b74e3ca2f004a9a8c0b3249ba2443150fbd161d193b1335c294a074465"
+    },
+    "public/icons/ui/address-book-filled.svg": {
+      "source": "weui",
+      "sha256": "ebb23995ef81d56abe8e8177ca06a3f1335581c9367a4f8bf4677a5026fc383c"
+    },
+    "public/icons/ui/address-book-outlined.svg": {
+      "source": "weui",
+      "sha256": "6b5fabd89cf879ae53408a70e37b1578dc378eaaa5e7f4f2b8447e377a9e1d71"
+    },
+    "public/icons/ui/album-filled.svg": {
+      "source": "weui",
+      "sha256": "28b02f1127f625a4f7f46558b3dbb99a9d84c3e284ead8e8c15c4a5c05db5df6"
+    },
+    "public/icons/ui/album-outlined.svg": {
+      "source": "weui",
+      "sha256": "5cce473825952bd4da1e98a5d4233ca2c32d85ce831a5af761feac5feb38c90c"
+    },
+    "public/icons/ui/alert.svg": {
+      "source": "simple",
+      "sha256": "7163f37772b9fab131e3c7a66d70eca9b96cdf7c7716cb02550b4ffd0ba3434c"
+    },
+    "public/icons/ui/arrow-outlined.svg": {
+      "source": "weui",
+      "sha256": "7d41e733b06e8135a876d8bffda8f992fe45f55aa71a5d9232ac06c4907fda22"
+    },
+    "public/icons/ui/back-filled.svg": {
+      "source": "weui",
+      "sha256": "f5253bc330ce6a582b1f263de710aab78a29784674e3e7c211a845676043997c"
+    },
+    "public/icons/ui/backspace.svg": {
+      "source": "lucide",
+      "sha256": "16b40ef50ded38e3fed523d484eb6c3c70a05a3f41a5e48acc084a04cd80b5d0"
+    },
+    "public/icons/ui/camera-filled.svg": {
+      "source": "weui",
+      "sha256": "9b6c66dec18f0acdb856cac4e986eee5eab938901667cbd8e86110351202fb7f"
+    },
+    "public/icons/ui/camera-outlined.svg": {
+      "source": "weui",
+      "sha256": "a1de6a8cb365d312bad93a6b0d7cdb1852200274cb3618166b9b07de32f771d5"
+    },
+    "public/icons/ui/check.svg": {
+      "source": "simple",
+      "sha256": "8ef7ea6039a10c1e4bd7c0d64a709a512b4d116effa47f6e949f1cee73757750"
+    },
+    "public/icons/ui/chevron-left.svg": {
+      "source": "simple",
+      "sha256": "462048f8559377b96e3d59e73ee8b413e01e212fa735fd10d3af581ceb561b33"
+    },
+    "public/icons/ui/chevron-right.svg": {
+      "source": "simple",
+      "sha256": "1621359073daef3a40ddcfffd53f8c456673c249f24a27dac016ee9e0a0f4650"
+    },
+    "public/icons/ui/close-outlined.svg": {
+      "source": "weui",
+      "sha256": "4925a34c893daaf93e9f835e6fd399beb0203a1bbab237cfa1038b4f08221c4a"
+    },
+    "public/icons/ui/close.svg": {
+      "source": "simple",
+      "sha256": "ea3690a4cb556dfe16dca210a9652ff152a14b31f0a9e428327d314333479c8c"
+    },
+    "public/icons/ui/coin-filled.svg": {
+      "source": "author",
+      "sha256": "dc6437d59fb355cdd5efa4d19707622d63a4150f73fe6e44b176b0536e478344"
+    },
+    "public/icons/ui/coin-outlined.svg": {
+      "source": "lucide",
+      "sha256": "61d422b1700cf23b2e23070367f347694b960ff2c4ccd57af8969f178d4f458f"
+    },
+    "public/icons/ui/comment-outlined.svg": {
+      "source": "weui",
+      "sha256": "599713ae788ae3287b22db8f79143913e83f271f66252e03d9a2edd05a963c85"
+    },
+    "public/icons/ui/discover-filled.svg": {
+      "source": "weui",
+      "sha256": "c3b32ba21829bff24f64ddf3cd6f7f81552e0c578eb9dc7e9127d924f3e13924"
+    },
+    "public/icons/ui/discover-outlined.svg": {
+      "source": "weui",
+      "sha256": "2e474010b5434dfdfe3a9fb02cd96671c6584734349cab80bdb5fb1a932f139d"
+    },
+    "public/icons/ui/display-mobile-outlined.svg": {
+      "source": "weui",
+      "sha256": "c8a823c80f43f5f4608d085e169d8ed4ff6ea0f846eaf5d3df94babb1d4e4ac0"
+    },
+    "public/icons/ui/done-filled.svg": {
+      "source": "weui",
+      "sha256": "211f7b98f309c0a2d604a113def519ea619fa1af0032abcfa46a213d0f24a51a"
+    },
+    "public/icons/ui/done2-outlined.svg": {
+      "source": "weui",
+      "sha256": "ec17bd70cba4bb28caba7acd84a0b1f6be8167de87e0f9db67e400a8bf4c5297"
+    },
+    "public/icons/ui/dots.svg": {
+      "source": "simple",
+      "sha256": "d28f6643cf9fee0f97b1dd30a52584960bb8502f07d0a7fb4b9856415e975c56"
+    },
+    "public/icons/ui/favorites.svg": {
+      "source": "author",
+      "sha256": "1c312080be96ed555a9bd450b2f594996ab0a999d64d2adaa7dedf7be433045d"
+    },
+    "public/icons/ui/games.svg": {
+      "source": "author",
+      "sha256": "b352456dd01aaca22ba3485f3ddea23428ae80fbd5d63997ee5e76f0fa336f93"
+    },
+    "public/icons/ui/help-outlined.svg": {
+      "source": "weui",
+      "sha256": "1d18a837983a9b4bf51884091970d0f96534fe40ec281126aae03a8096060a23"
+    },
+    "public/icons/ui/keyboard-outlined.svg": {
+      "source": "weui",
+      "sha256": "1e491248f60c5fc12f68e1af9fac72bcba86d6bcc1b06635f12140f81a485418"
+    },
+    "public/icons/ui/like-filled.svg": {
+      "source": "weui",
+      "sha256": "486543bd1f92b7e43726e716047cd2d5151866a4830cf189d7130fb087e99739"
+    },
+    "public/icons/ui/like-outlined.svg": {
+      "source": "weui",
+      "sha256": "32cd82275f3ba330221a8a5e67a0bd3d6bf6f2d105d5bc4b76cac87159750390"
+    },
+    "public/icons/ui/mini-program-2-outlined.svg": {
+      "source": "lucide",
+      "sha256": "0cc27257c6bbc8d2a01a53df1e12e6c0e2c776cb22ed89b560f9672a6ada0c23"
+    },
+    "public/icons/ui/moment.svg": {
+      "source": "author",
+      "sha256": "48d4c92a6e17af1913a5f369b95ea86f261824de14b4775542e5f1e3d4dd283f"
+    },
+    "public/icons/ui/more-2-outlined.svg": {
+      "source": "weui",
+      "sha256": "8a4d13966cc6ef93e98279d652c22e3390f9587608c2a2ce37bad2b4a6461ae7"
+    },
+    "public/icons/ui/more-filled.svg": {
+      "source": "weui",
+      "sha256": "57d8953b81096c62b6365dc24cb9dfa0d44a2dfdbada08095cec804f27a4d269"
+    },
+    "public/icons/ui/muted.svg": {
+      "source": "weui",
+      "sha256": "39b5ac1a4035fae79815f58d9465ce64be64b022efc7eec5e6bbe42bf6155c1d"
+    },
+    "public/icons/ui/news-outlined.svg": {
+      "source": "weui",
+      "sha256": "4fdd097da9e62f5a17534d2660cbaa0706b9cc6244f53e0c20780e5a07ecfa64"
+    },
+    "public/icons/ui/pay-cards-outlined.svg": {
+      "source": "lucide",
+      "sha256": "733db37bd513cfc617bdbf1078238b492eb7830f76f1d52ac5daecf6aed412fe"
+    },
+    "public/icons/ui/pay-mini-fund-outlined.svg": {
+      "source": "lucide",
+      "sha256": "11ddac2bd6f317e88b06ffebb123180588c7c5fbf8677ab8f39dc4e68655b69e"
+    },
+    "public/icons/ui/pay-relative-cards.svg": {
+      "source": "lucide",
+      "sha256": "eb8e9ce79d1dc468b9725e8049a97bd68c4e1db6173589b2f9bed319e496e484"
+    },
+    "public/icons/ui/pay-vendor.svg": {
+      "source": "weui",
+      "sha256": "d38954221f3b4764a6520741ba88cca8b0a7d3c9584e2e1dbfd0dfa75004a229"
+    },
+    "public/icons/ui/paylogo-outlined.svg": {
+      "source": "lucide",
+      "sha256": "3bfceedd0b303d4ef1c38681cdc413d2d1f527e306070ccb093be9b2cd828eaf"
+    },
+    "public/icons/ui/people-filled.svg": {
+      "source": "weui",
+      "sha256": "3c19bdc26b134389359af38fb1cc70e5b5696b173c5a9cb3916f93866e51832d"
+    },
+    "public/icons/ui/people-outlined.svg": {
+      "source": "weui",
+      "sha256": "029b14d71f117421a3fd5f2fca18aa0b7e80ec1eda3e5be774b72dab9c55f6fd"
+    },
+    "public/icons/ui/plus-circle.svg": {
+      "source": "weui",
+      "sha256": "8fa800b74e3ca2f004a9a8c0b3249ba2443150fbd161d193b1335c294a074465"
+    },
+    "public/icons/ui/plus.svg": {
+      "source": "simple",
+      "sha256": "fb00e327cf5d9f7752e4fa2dedc729ae718908ddec8b82d3d3fd6a8217092947"
+    },
+    "public/icons/ui/qrcode-outlined.svg": {
+      "source": "weui",
+      "sha256": "d38954221f3b4764a6520741ba88cca8b0a7d3c9584e2e1dbfd0dfa75004a229"
+    },
+    "public/icons/ui/scan-outlined.svg": {
+      "source": "lucide",
+      "sha256": "6b115635b4b78cd38b683d95c5cf3e5aaeacc3cbe3e07646784be6f4b1c0d457"
+    },
+    "public/icons/ui/scan.svg": {
+      "source": "simple",
+      "sha256": "3fd30709c8a1c69152047a0f84d9213a0b4640498e9d2275c78527ec3bfa7615"
+    },
+    "public/icons/ui/search-outlined.svg": {
+      "source": "weui",
+      "sha256": "c33d81b428dbaa22f865156d86dd3de275407ffa4d0b8fad7dcaede07e2e93fe"
+    },
+    "public/icons/ui/setting-outlined.svg": {
+      "source": "weui",
+      "sha256": "42c95ddd34376c100030eaabb831e0ae524eeb156ee0e42a86705060aa106f96"
+    },
+    "public/icons/ui/sticker-outlined.svg": {
+      "source": "weui",
+      "sha256": "a75f680acd65d3796fe1e1256773dc027ec8c71d57a546f91247111dc7018981"
+    },
+    "public/icons/ui/transfer2-outlined.svg": {
+      "source": "weui",
+      "sha256": "029c87f206a5bba52e2e5e7d9d06a7bdecfd1648425c2dd1543770caf2883839"
+    },
+    "public/icons/ui/video-call-outlined.svg": {
+      "source": "weui",
+      "sha256": "79da0200f918e20814e96c564a6237c74a7b652be76a750bdefd452f9c3c53bb"
+    },
+    "public/icons/ui/voice-outlined.svg": {
+      "source": "weui",
+      "sha256": "fedab28e91fa96d8d82ee45b80ddd75359f1386e619b0f5f70c3e0ead5ac7c36"
+    },
+    "public/icons/ui/voice.svg": {
+      "source": "weui",
+      "sha256": "f8db776d0e696360cf698e92f7a63a1ee45c68c7fb30bd26df2609127b94d687"
+    },
+    "public/icons/ui/wallet-outlined.svg": {
+      "source": "lucide",
+      "sha256": "9ba7aee60f138d864dc56e5f12f64e66937a36a727b748a317e2e5b59566236f"
+    },
+    "public/icons/ui/waterdrop-glass.svg": {
+      "source": "author",
+      "sha256": "1459ae39cadabbd55959bc9b09e0d619c85c387143e1e245841e0efa39cd7799"
+    },
+    "public/icons/ui/wechat.svg": {
+      "source": "lucide",
+      "sha256": "3a5c497f475f3358af5af1ecb37e5c707ce44e7663b2a7835f6cb642120b2292"
+    },
+    "public/icons/waterdrop-sakura.webp": {
+      "source": "author",
+      "sha256": "aed2bdfc6f319810a8174fa222edd0eb531454b46ae071f42c8c6086b7297398"
+    },
+    "public/vendor/native-icons/contact-card.svg": {
+      "source": "weui",
+      "sha256": "81ca2ba4bf86d28face67447c93ca2132b91afbec0e8d6631d5a3e9eaab7ac25"
+    },
+    "public/vendor/native-icons/file.svg": {
+      "source": "weui",
+      "sha256": "a6de722a0f5371a59d0d2e71fea69f48f7be9896a6ec4cac00a78abf9e64efc4"
+    },
+    "public/vendor/native-icons/gift.svg": {
+      "source": "mdi",
+      "sha256": "e1dc6759ef2f3be68fff15e8dbc83f5e92c99f3e26a282a0eb9e4175a5763853"
+    },
+    "public/vendor/native-icons/group.svg": {
+      "source": "weui",
+      "sha256": "f754bc49168a2328489291cffce9b8b0e6716ea86d74ea99f96f977b978af1b9"
+    },
+    "public/vendor/native-icons/location.svg": {
+      "source": "weui",
+      "sha256": "8982dd420c418f6617e625e81fd65ea7fa5af6948c2ea82ea11b351828f43df9"
+    },
+    "public/vendor/native-icons/music.svg": {
+      "source": "weui",
+      "sha256": "98d8656d45f91006dfcef1a9aebb3ffab77e7c150fcc24f148cee9015d64c2d0"
+    },
+    "public/vendor/native-icons/mute.svg": {
+      "source": "weui",
+      "sha256": "6c6f063febb78c04337f9c99f29fe91b5784dc688bfa33b4eec0d48ed904702a"
+    },
+    "public/vendor/native-icons/nearby.svg": {
+      "source": "mdi",
+      "sha256": "865f38e0e0293423922e2855fb58d7569cea26dcce716f8addacc9222a903910"
+    },
+    "public/vendor/native-icons/originals/contact-card.svg": {
+      "source": "weui",
+      "sha256": "5fdce5f5392b5cc399a5e6d743b36d963ccb06739beabacaf3dca93c45a5de22"
+    },
+    "public/vendor/native-icons/originals/file.svg": {
+      "source": "weui",
+      "sha256": "4b7a8270796a13b3f57005571a8a2ed1f82c665584aa19e365c2363303d45f22"
+    },
+    "public/vendor/native-icons/originals/gift.svg": {
+      "source": "mdi",
+      "sha256": "e1dc6759ef2f3be68fff15e8dbc83f5e92c99f3e26a282a0eb9e4175a5763853"
+    },
+    "public/vendor/native-icons/originals/group.svg": {
+      "source": "weui",
+      "sha256": "5995a4b84a267aa21176706989d9ccf07ff98d50a401e3be9fcb277e41e50ed4"
+    },
+    "public/vendor/native-icons/originals/location.svg": {
+      "source": "weui",
+      "sha256": "8e47481b4c3db09be00114f9ae4b4d9f9682936f3e9e39054911197884a884eb"
+    },
+    "public/vendor/native-icons/originals/music.svg": {
+      "source": "weui",
+      "sha256": "cf79420aa5c6f86f8a1f1526f64336274ce4c0c6a1f5b77ec5b9b3c6c0a0c290"
+    },
+    "public/vendor/native-icons/originals/mute.svg": {
+      "source": "weui",
+      "sha256": "262226632e4e45a9e72c1905f84643d3558969bed9f229b512dcf20074a1bb48"
+    },
+    "public/vendor/native-icons/originals/nearby.svg": {
+      "source": "mdi",
+      "sha256": "865f38e0e0293423922e2855fb58d7569cea26dcce716f8addacc9222a903910"
+    },
+    "public/vendor/native-icons/originals/shake.svg": {
+      "source": "mdi",
+      "sha256": "277f402356b2c79bc8d4b0694eb4bf73ec2baccb2af80d1de0b073285e097b78"
+    },
+    "public/vendor/native-icons/originals/shopping.svg": {
+      "source": "weui",
+      "sha256": "fd8d7dc2791fc7c52af3e1b9aecd14ec3123f593c77a9cbfba8baad29516604e"
+    },
+    "public/vendor/native-icons/originals/tag.svg": {
+      "source": "weui",
+      "sha256": "94b8e83998e92be0c038e17138eb5040b5ef085aa3019fd47ab8c2e4bf2f1d09"
+    },
+    "public/vendor/native-icons/originals/tool-folder-filled.svg": {
+      "source": "weui",
+      "sha256": "f309efe623760178376beb35eb5ecc2b8d613c9df4fc412fb2baef452ba8dd18"
+    },
+    "public/vendor/native-icons/originals/tool-location-filled.svg": {
+      "source": "weui",
+      "sha256": "a5d05b335640dd37aebde2d6f6662542548444a2ddec4784d9d84e0bb198943e"
+    },
+    "public/vendor/native-icons/originals/tool-me-filled.svg": {
+      "source": "weui",
+      "sha256": "8e1636e2c618899d27458ad0f9f4be5890378916b701d885df075ea9e78d642e"
+    },
+    "public/vendor/native-icons/originals/tool-mike-filled.svg": {
+      "source": "weui",
+      "sha256": "30396ec2ee0a94b438ff517b0033bfd9b8d76305da85d2b3e02d267de2f27c39"
+    },
+    "public/vendor/native-icons/originals/tool-video-call-filled.svg": {
+      "source": "weui",
+      "sha256": "6c19c3d71d4b69d2f81817e2ea81500dcda356e8a23ec6a7adf00aa04f8a6f16"
+    },
+    "public/vendor/native-icons/redpacket.svg": {
+      "source": "packet",
+      "sha256": "0db105c63482e25a5d3f3cd5bb9343d13da2839ba12c8e9910e63c489ab7398a"
+    },
+    "public/vendor/native-icons/shake.svg": {
+      "source": "mdi",
+      "sha256": "277f402356b2c79bc8d4b0694eb4bf73ec2baccb2af80d1de0b073285e097b78"
+    },
+    "public/vendor/native-icons/shopping.svg": {
+      "source": "weui",
+      "sha256": "1d45b87556cac614c2e0fce2ce4b01f66fd635fcbaa9a2a4450ce038b455bc74"
+    },
+    "public/vendor/native-icons/tag.svg": {
+      "source": "weui",
+      "sha256": "b9bdaeebfff1416955daca888030a730e9bf2d5d760c213581a534b48fb96abb"
+    },
+    "public/vendor/native-icons/tool-folder-filled.svg": {
+      "source": "weui",
+      "sha256": "ccd6a6558392d3dfe5fc8a3abba35c54a06dd175626533442d2343a6e73f0f88"
+    },
+    "public/vendor/native-icons/tool-location-filled.svg": {
+      "source": "weui",
+      "sha256": "80eb2ae5f84208d48978e9a8abe1fa39f3402609c8d9f30ede7ced25037304e7"
+    },
+    "public/vendor/native-icons/tool-me-filled.svg": {
+      "source": "weui",
+      "sha256": "a607fdc14f4882f3fdce92ef1ebbadc7be28461a3c8f119803a7e5de38f12abc"
+    },
+    "public/vendor/native-icons/tool-mike-filled.svg": {
+      "source": "weui",
+      "sha256": "739f8f8c72b9a7e5dd705d6c9f17a29b0776915a5eca4746c5311ac216e4261b"
+    },
+    "public/vendor/native-icons/tool-video-call-filled.svg": {
+      "source": "weui",
+      "sha256": "ec901b0a2307650db8d0f01f41fa3f0d1757fe3d6aa5021f9b917fab94a02260"
+    },
+    "android/app/src/main/res/drawable-v26/ic_launcher.xml": {
+      "source": "layout",
+      "sha256": "1c832bf194d8eecd439a92bcced0df144c9f566b934b3d7865e983d8ee8dbdeb"
+    },
+    "android/app/src/main/res/drawable-v33/ic_launcher.xml": {
+      "source": "layout",
+      "sha256": "6d0988175971f41bdc83eadb144af3d84c40052fa125e90edbe7d89227be4b25"
+    },
+    "android/app/src/main/res/drawable/ic_first_connection_chat.xml": {
+      "source": "pipi",
+      "sha256": "4fe83cdd8038764d95631461ccafc190fbc060eafd60408af17b677f3eef54af"
+    },
+    "android/app/src/main/res/drawable/ic_launcher.xml": {
+      "source": "layout",
+      "sha256": "8aea2341d9241d61a36ab8ffc29a9b36ea01cf8b86c4db477e80a40da231360c"
+    },
+    "android/app/src/main/res/drawable/ic_launcher_background.xml": {
+      "source": "layout",
+      "sha256": "ca952fca06aa0bee79a8b5fb0d9854506ab85196f1858f74fcf6edad1ac539db"
+    },
+    "android/app/src/main/res/drawable/ic_launcher_foreground.xml": {
+      "source": "pipi",
+      "sha256": "d2a0a8a7cd77f2eb279f1a192adbdec070d75d1243101d12b0b74903bca0101d"
+    },
+    "android/app/src/main/res/drawable/ic_notification.xml": {
+      "source": "pipi",
+      "sha256": "6c590b035e11aeabb1ff9b6dff75f68cd82d3dcda5ea9337d72af7e4f76c9311"
+    },
+    "android/app/src/main/res/drawable/ic_settings.xml": {
+      "source": "simple",
+      "sha256": "95983133ac1adbf6903657c5217aa3ad8336c0b766105db66e530c94a35a5a60"
+    },
+    "public/skins/moon/album.svg": {
+      "source": "moonGlyphs",
+      "sha256": "486cad3b96c578d167d1f1b8dd3935f612c922396fd99e1802bea843c9f67bdf"
+    },
+    "public/skins/moon/back.svg": {
+      "source": "moonGlyphs",
+      "sha256": "7aa52ecda886e94d3062eb207fc0b7946f13fa6362014b65a75fd88a83044bf1"
+    },
+    "public/skins/moon/book-active.svg": {
+      "source": "moonActive",
+      "sha256": "0fad7f9e18275a5118c8fd6922e608b49e9542037beeb54991b180d1fc838c26"
+    },
+    "public/skins/moon/book.svg": {
+      "source": "moonGlyphs",
+      "sha256": "19699cc2fbcef6548f35a863f7ce57388fc1f90bb75d06bc854af5f2fc731bbe"
+    },
+    "public/skins/moon/discover-active.svg": {
+      "source": "moonActive",
+      "sha256": "c07adf86b6c3ac454817290bd478c5d8a119dc43b903207acb1eb85e20dfba0d"
+    },
+    "public/skins/moon/discover.svg": {
+      "source": "moonGlyphs",
+      "sha256": "66a9588e161a84b6efa8e42225756e39d44896b0a0461351c8b0a3385253ae06"
+    },
+    "public/skins/moon/favorites.svg": {
+      "source": "moonGlyphs",
+      "sha256": "650dbab8fe22c5ea16881e27713c52c9636bf6f99aa3ac45d47230765457024d"
+    },
+    "public/skins/moon/friend.svg": {
+      "source": "moonGlyphs",
+      "sha256": "7e374889f14287fbdf7f5ad13996ab527adf00b4c3926d881d15110f298f3929"
+    },
+    "public/skins/moon/iris.webp": {
+      "source": "moonIris",
+      "sha256": "777c418d431222e38e7e86256146b9a39c52cd546feb65252015cf8f0c0acac4"
+    },
+    "public/skins/moon/mail-active.svg": {
+      "source": "moonActive",
+      "sha256": "c9988b57faa954b02c85271a690ea2ca309025d35f87e18c55b6f75315bee222"
+    },
+    "public/skins/moon/mail.svg": {
+      "source": "moonGlyphs",
+      "sha256": "e0615e836762bb0be22b21975a1e8074072284d7320bea5a65c6f94d5b88e0fc"
+    },
+    "public/skins/moon/me-active.svg": {
+      "source": "moonActive",
+      "sha256": "569001fb3a7911cc74eec453f74b01a5ec92de71f22a8c316b62199d703440e1"
+    },
+    "public/skins/moon/me.svg": {
+      "source": "moonGlyphs",
+      "sha256": "b611cef2cef6068c5c477468a71359b35d47ad9bf59697adf35570092b424b73"
+    },
+    "public/skins/moon/moments.svg": {
+      "source": "moonGlyphs",
+      "sha256": "f8e348dd65ba35afeeebe48f5c7bfd4e44c694ade906b7aee65e26a4ac64fcce"
+    },
+    "public/skins/moon/more.svg": {
+      "source": "moonGlyphs",
+      "sha256": "fec5a1c7b98e5522350486efcaef9c80b53867a0b0ad61f1a9b77701fe978eec"
+    },
+    "public/skins/moon/persona.svg": {
+      "source": "moonGlyphs",
+      "sha256": "252cf3b0a1ba3b44e906fb10d05884633ebe73d39194d43df83bca13cacea4bf"
+    },
+    "public/skins/moon/pin.svg": {
+      "source": "moonGlyphs",
+      "sha256": "b82d44147b579d7ff6104c29d166f13864d6171530772a69afe40926421f299f"
+    },
+    "public/skins/moon/plus.svg": {
+      "source": "moonGlyphs",
+      "sha256": "11b71e975a95650d077e1352b2be0341ad2bb8757f74bfefe01508dd8c84bcf3"
+    },
+    "public/skins/moon/search.svg": {
+      "source": "moonGlyphs",
+      "sha256": "5b062c47f1000d6e66f57e487f02ec17d564954886cbd6e456bdd33275892c8b"
+    },
+    "public/skins/moon/silent.svg": {
+      "source": "moonGlyphs",
+      "sha256": "319d208bd0ad390f4b81d7bba75e2b1c2a6beaa6b8ab8121663d7e37eebefce9"
+    },
+    "public/skins/moon/tag.svg": {
+      "source": "moonGlyphs",
+      "sha256": "e66f3f9802be4ce1b815c0aba449cc21768bb366ec405ca2bc8aa29561c2ad29"
+    },
+    "public/skins/moon/tools/mic.svg": {
+      "source": "moonGlyphs",
+      "sha256": "f8429914118fc0a987d788169478ff9fa0892fc4c173acfc1aee46c316dba520"
+    },
+    "public/skins/moon/tools/play.svg": {
+      "source": "moonGlyphs",
+      "sha256": "7e20054c1eaab099c1de3252bdf9955578ff888393bc9caca3e605cc2b53570e"
+    },
+    "public/skins/moon/tools/toolCamera.svg": {
+      "source": "moonGlyphs",
+      "sha256": "a39b549f310964fbf102c743e2ba882901f872daef7f39a87abb1f6dcc436261"
+    },
+    "public/skins/moon/tools/toolCards.svg": {
+      "source": "moonGlyphs",
+      "sha256": "1172d3b1c8a924e5208718c968606ae7c43ea889a83b3a75c40c56bd8671043d"
+    },
+    "public/skins/moon/tools/toolContact.svg": {
+      "source": "moonGlyphs",
+      "sha256": "27d997d9ebad0d9954f6c3ec069f1547ed32f55bdaf82306b279b3c454f40611"
+    },
+    "public/skins/moon/tools/toolFavorites.svg": {
+      "source": "moonGlyphs",
+      "sha256": "c6f32e741ed885dc461bd24b126d5cb8645ea24642f89c70dacaca3f20000287"
+    },
+    "public/skins/moon/tools/toolFile.svg": {
+      "source": "moonGlyphs",
+      "sha256": "b19a6898378a44a68acb917531ca180cf66bb7a440df5f4c129c40cc261a4b92"
+    },
+    "public/skins/moon/tools/toolGift.svg": {
+      "source": "moonGlyphs",
+      "sha256": "ccaa0215e98fce15d8a67a814e0603f161c7766b606642a37c45ecde7e616f39"
+    },
+    "public/skins/moon/tools/toolImage.svg": {
+      "source": "moonGlyphs",
+      "sha256": "a59276cd35c8ada1c55085259686e9b9ae2c689ab07a57a5591c9e88d00c2b26"
+    },
+    "public/skins/moon/tools/toolLocation.svg": {
+      "source": "moonGlyphs",
+      "sha256": "23de7ec1982ea08a34776b46b752f44b92fd527c017905203a8fba9ed1befd83"
+    },
+    "public/skins/moon/tools/toolMusic.svg": {
+      "source": "moonGlyphs",
+      "sha256": "0b82721a7cbd1804627aa49708529f0ea6508556dc39facf4c89bf43614743a6"
+    },
+    "public/skins/moon/tools/toolRedpacket.svg": {
+      "source": "moonGlyphs",
+      "sha256": "a247766d12ff9c663536004f20219b8911f5d07713cd068e9407a5c449334a37"
+    },
+    "public/skins/moon/tools/toolTransfer.svg": {
+      "source": "moonGlyphs",
+      "sha256": "604b0e33f1471ac0f50fc1b041ea66e6f0c5dfbd4393aace75cf4d328a300fc2"
+    },
+    "public/skins/moon/tools/toolVideo.svg": {
+      "source": "moonGlyphs",
+      "sha256": "7a2cb3af01d3f4aecd2d3c8ee258c316bdb8ef78a35ed62fb4906de5291174e8"
+    },
+    "public/skins/moon/tools/wave.svg": {
+      "source": "moonGlyphs",
+      "sha256": "9f8550258379075ba471e2f670c16d147b077645b152c0acdb46efb0003e2f34"
+    }
+  },
+  "embedded": {
+    "public/app.js": {
+      "source": "inline",
+      "count": 38,
+      "sha256": "5ff70e90995b55e5d7a4a69f498c48e8e8686463b877a10339d76b75aae98de2"
+    },
+    "public/classic-social.css": {
+      "source": "inline",
+      "count": 1,
+      "sha256": "55dbe409677616f913bcbecf07de54e24b9f08cebf40450a3562dfc7b8a09781"
+    },
+    "public/engine-ui.js": {
+      "source": "inline",
+      "count": 1,
+      "sha256": "a4c4112324dc474d826d54415203244ff61fac5e0d2c32fb4d93f7072c86cbed"
+    },
+    "public/features.js": {
+      "source": "inline",
+      "count": 4,
+      "sha256": "c97bba5e3a55e87c849d7061a35ad1faeddd570b29e6fd0045e43efafeab1dd0"
+    },
+    "public/index.html": {
+      "source": "inline",
+      "count": 1,
+      "sha256": "7c25a69a8177d55a58ee442a87cb3c4823a75bd31056202043bcedbea88b30b9"
+    },
+    "public/life-basic.js": {
+      "source": "inline",
+      "count": 2,
+      "sha256": "760fa4f9fbc3a826368d7eb36668683d4cbda30dbeb799d8381c008cb38f80ca"
+    },
+    "public/life-ui.js": {
+      "source": "inline",
+      "count": 1,
+      "sha256": "06708947dbc419fc1bb6e9c5c912df513a906f84dc2c581f66e830b4f898a6a3"
+    },
+    "public/model-settings.js": {
+      "source": "inline",
+      "count": 2,
+      "sha256": "2f89d5bff7d106f4bb1b25bcb43fa110479b68ff35aeb6ebd7ac3ffa03451a2a"
+    },
+    "public/personas.js": {
+      "source": "inline",
+      "count": 4,
+      "sha256": "ddb7973009e2023b9a3d0713252c63799c2818d17f4d0f9b13df10af741d31e2"
+    },
+    "public/picker-sheet.js": {
+      "source": "inline",
+      "count": 2,
+      "sha256": "78ce7233c544381c94c2f73aac1891d25bfbd93d71e83aa531cadc801c3b363c"
+    },
+    "public/usage-ui.js": {
+      "source": "inline",
+      "count": 2,
+      "sha256": "784602b1efcc0c69970b4133a1377ff1367a85363ce0c4ebc50dce458652621d"
+    },
+    "public/waterdrop-settings.css": {
+      "source": "inline",
+      "count": 2,
+      "sha256": "5649827d85607d4bc2bcd67806e00a7def9f798f1ee45269c7ad305dcf77b6c7"
+    },
+    "public/worldbooks.js": {
+      "source": "inline",
+      "count": 4,
+      "sha256": "12402e6d212d1c3f8ef137751a711f5ba5db85246381902afc05fa6b546b8cf9"
+    },
+    "src/web/app/chat-actions.js": {
+      "source": "inline",
+      "count": 3,
+      "sha256": "6d7136a44deef0f128736b881e1ba9b38c359b74672dee76627974817de24bd5"
+    },
+    "src/web/app/settings-pages.js": {
+      "source": "inline",
+      "count": 1,
+      "sha256": "734d9185afca293437453e27a0a8a20975df5b535b61428f7788fe8c36e76e88"
+    },
+    "src/web/styles/tokens.css": {
+      "source": "inline",
+      "count": 1,
+      "sha256": "67a5da63f8073b1885c916bf2b764ed9dfef4e24df29a804612d9c334f7a5a7a"
+    }
+  }
+}

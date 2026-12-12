@@ -1,12 +1,8 @@
 /* Classic WeChat. The wide layout frames the app; touch screens keep their full usable area. */
 body,
-.phone-shell{--ink:var(--ink-primary);--muted:var(--ink-tertiary);--line:var(--border-hairline);--bg:var(--bg-canvas);--green:var(--accent);--green-dark:var(--accent-dark);--unread-badge-bg:#d93630;--icon-primary:var(--ink);--icon-secondary:#4c4c4c;--icon-muted:#b2b2b2;--icon-inverse:#fff;--icon-active:var(--green-dark);font-family:var(--ui-font);font-synthesis:weight style;-webkit-font-smoothing:antialiased}
+.phone-shell{--ink:var(--ink-primary);--muted:var(--ink-tertiary);--line:var(--border-hairline);--bg:var(--bg-canvas);--green:var(--accent);--green-dark:var(--accent-dark);--unread-badge-bg:#d93630;--icon-primary:var(--ink);--icon-secondary:#4c4c4c;--icon-muted:#b2b2b2;--icon-inverse:#fff;--icon-active:var(--green);font-family:var(--ui-font);font-synthesis:weight style;-webkit-font-smoothing:antialiased}
 body{background:var(--bg);color:var(--ink)}
 .phone-shell{width:100%;max-width:100%;outline:0;height:var(--app-height,100vh)}
-@media (min-width:650px){
-body{background:#e9eef5;align-items:center}
-.phone-shell.phone-desktop-preview{max-width:376px;height:min(768px,calc(var(--app-height,100vh) - 28px));border:8px solid #fff;border-radius:48px;box-shadow:0 24px 60px #0f192a30,0 2px 10px #0f192a14}
-}
 #view > .topbar:not(.moments-topbar),
 .view-stack-layer > .topbar:not(.moments-topbar){min-height:44px;height:auto;padding:4px 12px;background:var(--bg);border-bottom:1px solid #0000000c}
 #view > .topbar h2,
@@ -18,8 +14,8 @@ body{background:#e9eef5;align-items:center}
 #view > .bottom-tabs,
 .view-stack-layer > .bottom-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;flex:none;position:relative;z-index:2;height:auto;min-height:calc(56px + var(--safe-bottom));margin:0;padding:5px 5px calc(5px + var(--safe-bottom));border:0;border-top:.5px solid #dcdcdc;background:#f7f7f7}
 #view > .bottom-tabs .tab,
-.view-stack-layer > .bottom-tabs .tab{display:grid;grid-template-columns:auto auto;justify-content:center;align-content:center;min-height:44px;color:var(--icon-primary)}
-#view > .bottom-tabs .tab{grid-gap:2px 0}
+.view-stack-layer > .bottom-tabs .tab{display:grid;grid-template-columns:minmax(0,1fr);justify-content:center;align-content:center;min-height:44px;color:var(--icon-primary)}
+#view > .bottom-tabs .tab, .phone-shell > .view-stack-layer > .bottom-tabs .tab{grid-gap:2px 0}
 .view-stack-layer > .bottom-tabs .tab{grid-gap:2px 0}
 #view > .bottom-tabs .tab > .icon,
 .view-stack-layer > .bottom-tabs .tab > .icon{grid-column:1;grid-row:1;justify-self:center}
@@ -80,7 +76,7 @@ body{background:#e9eef5;align-items:center}
 .classic-filter-empty{padding:36px 16px;text-align:center;font-size:13px;color:var(--muted)}
 #view .conversation,
 .view-stack-layer .conversation{height:auto;min-height:68px;padding:10px 16px;align-items:center;background:var(--bg-surface)}
-#view .conversation>:not([hidden])~:not([hidden]){margin-left:12px}
+#view .conversation>:not([hidden])~:not([hidden]), .phone-shell > .view-stack-layer .conversation>:not([hidden])~:not([hidden]){margin-left:12px}
 .view-stack-layer .conversation>:not([hidden])~:not([hidden]){margin-left:12px}
 #view .conversation .avatar,
 .view-stack-layer .conversation .avatar{width:48px;height:48px;border-radius:var(--radius-avatar-md)}
@@ -88,7 +84,7 @@ body{background:#e9eef5;align-items:center}
 .view-stack-layer .conversation-avatar{margin:0}
 #view .conversation-copy,
 .view-stack-layer .conversation-copy{align-self:center;padding:0}
-#view .conversation-copy>:not([hidden])~:not([hidden]){margin-top:2px}
+#view .conversation-copy>:not([hidden])~:not([hidden]), .phone-shell > .view-stack-layer .conversation-copy>:not([hidden])~:not([hidden]){margin-top:2px}
 .view-stack-layer .conversation-copy>:not([hidden])~:not([hidden]){margin-top:2px}
 #view .conversation-line,
 .view-stack-layer .conversation-line{align-items:center}
@@ -103,7 +99,7 @@ body{background:#e9eef5;align-items:center}
 #view .unread-badge,
 .view-stack-layer .unread-badge{top:-4px;right:-5px;min-width:16px;min-height:16px;height:auto;padding:0 4px;border:1px solid #fff;border-radius:999px;font-size:10px;line-height:1.4;white-space:nowrap;background:var(--unread-badge-bg)}
 #view > .bottom-tabs .tab-dot,
-.view-stack-layer > .bottom-tabs .tab-dot{position:relative;grid-column:2;grid-row:1;align-self:start;top:-2px;margin-left:-3px;padding:0 3px;height:auto;min-height:18px;line-height:1.2;border-radius:999px;white-space:nowrap;background:var(--unread-badge-bg)}
+.view-stack-layer > .bottom-tabs .tab-dot{position:absolute;top:2px;left:calc(50% + 8px);margin-left:0;padding:0 3px;height:auto;min-height:18px;line-height:1.2;border-radius:999px;white-space:nowrap;background:var(--unread-badge-bg)}
 #view .conversation-wrap[hidden],
 .view-stack-layer .conversation-wrap[hidden]{display:none}
 .contacts .cell{padding-left:16px;padding-right:24px}
@@ -115,12 +111,12 @@ body{background:#e9eef5;align-items:center}
 .new-friend-row .avatar{border-radius:5px}
 #view > .contact-index-rail,
 .view-stack-layer > .contact-index-rail{align-self:center;width:44px;height:auto;right:0;padding:0;overflow-y:auto}
-.contact-index-rail button{width:100%;height:auto;min-height:24px;flex:0 0 auto;font-size:11px;font-weight:600}
+.contact-index-rail button{width:100%;height:auto;min-height:44px;flex:0 0 auto;font-size:11px;font-weight:600}
 body #view .contacts.contacts-has-index .cell,
 body .view-stack-layer .contacts.contacts-has-index .cell{padding-right:44px}
 #view[data-route=role] .role-hero,
 .view-stack-layer[data-route=role] .role-hero{min-height:132px;padding:21px 20px 24px;margin-bottom:10px;align-items:flex-start;background:#fff}
-#view[data-route=role] .role-hero>:not([hidden])~:not([hidden]){margin-left:16px}
+#view[data-route=role] .role-hero>:not([hidden])~:not([hidden]), .phone-shell > .view-stack-layer[data-route=role] .role-hero>:not([hidden])~:not([hidden]){margin-left:16px}
 .view-stack-layer[data-route=role] .role-hero>:not([hidden])~:not([hidden]){margin-left:16px}
 #view[data-route=role] .role-hero > .avatar,
 .view-stack-layer[data-route=role] .role-hero > .avatar{width:64px;height:64px;border-radius:5px}
@@ -134,6 +130,25 @@ body .view-stack-layer .contacts.contacts-has-index .cell{padding-right:44px}
 .view-stack-layer .me-content .profile-card p{margin:0;color:var(--muted);font-size:12px;line-height:1.67}
 #view .role-hero .classic-friend-bio,
 .view-stack-layer .role-hero .classic-friend-bio{margin-top:6px;color:#6e737d;white-space:pre-wrap;overflow-wrap:anywhere}
+/* 资料超过头像高度后，后续文字可以使用整行宽度。 */
+html body #view[data-route="role"] .role-hero,
+html body .phone-shell > .view-stack-layer[data-route="role"] .role-hero{display:flow-root}
+html body #view[data-route="role"] .role-hero > .avatar,
+html body .phone-shell > .view-stack-layer[data-route="role"] .role-hero > .avatar{float:left;margin-right:16px}
+html[data-skin] body #view[data-route="role"] .role-hero > .avatar + div,
+html[data-skin] body .phone-shell > .view-stack-layer[data-route="role"] .role-hero > .avatar + div{margin-left:0}
+html body #view[data-route="role"] .friend-profile-cell .cell-desc,
+html body .view-stack-layer[data-route="role"] .friend-profile-cell .cell-desc{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+html body #view[data-route="add-friend"] .cell[data-nav="role"],
+html body .view-stack-layer[data-route="add-friend"] .cell[data-nav="role"]{padding-top:10px;padding-bottom:10px}
+body #overlay .role-persona-group .pipi-picker-trigger .cell-title{flex:1 0 auto}
+body #overlay .role-persona-group .pipi-picker-trigger .pipi-picker-value{min-width:0;flex-shrink:1}
+html body #view[data-route="contact-settings"] [data-action="contact-remark"] .cell-body,
+html body .view-stack-layer[data-route="contact-settings"] [data-action="contact-remark"] .cell-body{flex:1 0 auto}
+html body #view[data-route="contact-settings"] [data-action="contact-remark"] .cell-value,
+html body .view-stack-layer[data-route="contact-settings"] [data-action="contact-remark"] .cell-value{min-width:0;flex-shrink:1}
+html[data-skin="waterdrop"] body #view[data-route="blacklist"] .ui-empty::before,
+html[data-skin="waterdrop"] body .view-stack-layer[data-route="blacklist"] .ui-empty::before{border-color:currentColor;color:#486160;background:linear-gradient(currentColor,currentColor) 50% 38% / 24px 2px no-repeat,linear-gradient(currentColor,currentColor) 40% 60% / 14px 2px no-repeat}
 #view[data-route=role] > .page-content,
 #view[data-route=friend-profile] > .page-content,
 #view[data-route=contact-settings] > .page-content,
@@ -154,11 +169,11 @@ body .view-stack-layer .contacts.contacts-has-index .cell{padding-right:44px}
 .view-stack-layer[data-route=chat-info] .section{margin:0 0 10px;background:#fff}
 #view .plain-cell,
 .view-stack-layer .plain-cell{padding:14px 16px}
-#view .plain-cell>:not([hidden])~:not([hidden]){margin-left:10px}
+#view .plain-cell>:not([hidden])~:not([hidden]), .phone-shell > .view-stack-layer .plain-cell>:not([hidden])~:not([hidden]){margin-left:10px}
 .view-stack-layer .plain-cell>:not([hidden])~:not([hidden]){margin-left:10px}
 #view .chat-members,
 .view-stack-layer .chat-members{padding:20px 16px;margin:0 0 10px;background:#fff}
-#view .chat-members{grid-gap:24px}
+#view .chat-members, .phone-shell > .view-stack-layer .chat-members{grid-gap:24px}
 .view-stack-layer .chat-members{grid-gap:24px}
 .chat-members .avatar,
 .chat-members .member-add{border-radius:5px}
@@ -181,15 +196,7 @@ body .view-stack-layer .contacts.contacts-has-index .cell{padding-right:44px}
 .favorite-card{border-color:var(--line);box-shadow:none}
 .favorite-content{font-size:15px;line-height:1.48}
 .favorites-search label{border-radius:7px}
-.favorite-source,
-.farm-owner small{color:var(--muted);font-size:12px}
-.farm-owner strong{font-size:17px;font-weight:600}
-.farm-info{padding:20px 16px 16px;color:var(--muted);font-size:12px}
-.farm-info b{font-size:24px;font-weight:500;font-variant-numeric:tabular-nums}
-.farm-plot{border-radius:8px;background:#f8f9f8;border-color:#e6e8e6}
-.farm-plot.is-ready{background:#eef8ef;border-color:#aedab8}
-.farm-friend strong,
-.farm-seed-options strong{font-size:15px;font-weight:500}
+.favorite-source{color:var(--muted);font-size:12px}
 .ledger-summary{background:#f7f7f7;padding:20px 16px}
 .ledger-total{font-weight:600;font-size:30px;line-height:1.4}
 .ledger-day,
@@ -226,15 +233,14 @@ body .view-stack-layer .contacts.contacts-has-index .cell{padding-right:44px}
 #overlay .page-editor .form-field.check-row>:not([hidden])~:not([hidden]){margin-top:0;margin-left:12px}
 #overlay .page-editor .switch-row > .field-label,
 #overlay .page-editor .form-field.check-row > .field-label{margin:0;padding-left:0;flex:1;min-width:0}
-#overlay .page-editor .switch-row > input:focus{outline:2px solid var(--green-dark);outline-offset:3px}
-#overlay .page-editor .switch-row > input:focus:not(:focus-visible){outline:none}
+#overlay .page-editor .switch-row > input:focus{outline:none}
 #overlay .page-editor .form-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
 #overlay .page-editor .form-field textarea,
 #overlay .page-editor .form-field select{min-height:44px;padding:10px 13px;border:1px solid #e2e6ec;border-radius:10px;background:#f5f6f8;color:#191a1d;font-size:15.5px;line-height:1.42;caret-color:var(--green);transition:background-color .16s ease, border-color .16s ease, box-shadow .16s ease}
 #overlay .page-editor .form-field textarea{min-height:92px;padding:11px 13px;line-height:1.55}
 #overlay .page-editor .form-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
 #overlay .page-editor .form-field textarea:focus,
-#overlay .page-editor .form-field select:focus{background:#fff;border-color:var(--green);box-shadow:0 0 0 3px rgba(7,193,96,.12)}
+#overlay .page-editor .form-field select:focus{background:#fff;border-color:var(--green);box-shadow:0 0 0 3px var(--accent-soft)}
 #overlay .form-field input::placeholder,
 #overlay .form-field textarea::placeholder{color:#67707c;font-size:14.5px;font-weight:400;opacity:1}
 #overlay .page-editor .form-field .field-help{font-size:12px;color:#656e7a;line-height:1.5;padding-left:2px}
@@ -271,11 +277,15 @@ html[data-skin="classic"] .waterdrop-dock-slider{display:none}
 html[data-skin="classic"] .conversation-time,
 html[data-skin="classic"] .unread-badge{font-variant-numeric:tabular-nums}
 
-html[data-skin="classic"] #view > .topbar h2{font-weight:500;letter-spacing:normal}
-html[data-skin="classic"] #view .conversation-name{font-weight:400}
-html[data-skin="classic"] #view .conversation-preview{color:#8c8c8c}
-html[data-skin="classic"] #view .conversation::after{height:1px;transform:scaleY(.5);transform-origin:bottom}
+html[data-skin="classic"] #view > .topbar h2, html[data-skin="classic"] .phone-shell > .view-stack-layer > .topbar h2{font-weight:500;letter-spacing:normal}
+html[data-skin="classic"] #view .conversation-name, html[data-skin="classic"] .phone-shell > .view-stack-layer .conversation-name{font-weight:400}
+html[data-skin="classic"] #view .conversation-preview, html[data-skin="classic"] .phone-shell > .view-stack-layer .conversation-preview{color:#8c8c8c}
+html[data-skin="classic"] #view .conversation::after, html[data-skin="classic"] .phone-shell > .view-stack-layer .conversation::after{height:1px;transform:scaleY(.5);transform-origin:bottom}
 html[data-skin="classic"] #view .conversation:active,
 html[data-skin="classic"] #view .cell:active:not(:disabled),
-html[data-skin="classic"] #overlay .sheet-actions button:active:not(:disabled){background-color:var(--bg-pressed)}
-html[data-skin="classic"] #view > .topbar button:active{opacity:.55}
+html[data-skin="classic"] #overlay .sheet-actions button:active:not(:disabled), html[data-skin="classic"] .phone-shell > .view-stack-layer .conversation:active, html[data-skin="classic"] .phone-shell > .view-stack-layer .cell:active:not(:disabled){background-color:var(--bg-pressed)}
+html[data-skin="classic"] #view > .topbar button:active, html[data-skin="classic"] .phone-shell > .view-stack-layer > .topbar button:active{opacity:.55}
+.settings-group-label{margin:0;padding:16px 16px 8px;font-size:14px;font-weight:400;line-height:1.4;color:rgba(0,0,0,.5)}
+.settings-content > .settings-group-label:first-child{padding-top:10px}
+.settings-group-label + .section{margin-top:0}
+html[data-skin="waterdrop"] .settings-group-label{padding:14px 20px 6px;font-size:13px;color:var(--wd-muted)}

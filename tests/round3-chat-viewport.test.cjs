@@ -96,9 +96,24 @@ test('R3 chat image sizing trusts pinned state and preserves a history anchor af
   }
 });
 
-function menuFixture(){
+test('late photo decode while a chat slides out keeps dimensions without touching another viewport',()=>{
+  const f=fixture({top:400});
+  const img=Object.assign(events(),{isConnected:true,naturalWidth:200,naturalHeight:400,
+    dataset:{mediaPreview:'original'},style:{},getAttribute:()=>'/late.jpg',hasAttribute:()=>false,
+    closest:()=>null});
+  f.scope.img=img;
+  vm.runInContext('const chatImageSizes=new Map();let imageVariants=false;'+appFunction('fitChatImage','media-upload')+
+    appFunction('bindChatThumbnails','media-upload')+'bindChatThumbnails({querySelectorAll:()=>[img]});',f.scope);
+  img.emit('load');
+  assert.equal(img.style.height,'186px');
+  assert.equal(img.style.width,'93px');
+  assert.equal(f.list.scrollTop,400);
+  assert.equal(vm.runInContext("chatImageSizes.get('/late.jpg').width",f.scope),93);
+});
+
+function menuFixture({bubbleHeight=50}={}){
   const window=events();window.visualViewport=events();const list=Object.assign(events(),{getBoundingClientRect:()=>({top:80,bottom:720})}),observers=[],frames=new Map();let nextFrame=0,closed=0,bubbleTop=300,shellHeight=844;
-  const anchor={isConnected:true,closest:()=>list,getBoundingClientRect:()=>({left:40,width:180,top:bubbleTop,bottom:bubbleTop+50})};
+  const anchor={isConnected:true,closest:()=>list,getBoundingClientRect:()=>({left:40,width:180,top:bubbleTop,bottom:bubbleTop+bubbleHeight})};
   const shell={getBoundingClientRect:()=>({left:0,top:0,width:390,height:shellHeight})},menu={isConnected:true,dataset:{},style:{setProperty(){}},scrollHeight:80,clientHeight:80,getBoundingClientRect:()=>({height:80}),querySelector:()=>({focus(){}})},dismiss={},buttons=[];
   const overlay={innerHTML:'',querySelector:selector=>selector==='.bubble-menu'?menu:dismiss,querySelectorAll:()=>buttons};
   const scope=vm.createContext({window,anchor,overlay,menu,document:{querySelector:()=>shell},requestAnimationFrame(fn){const id=++nextFrame;frames.set(id,fn);return id;},cancelAnimationFrame:id=>frames.delete(id),
@@ -118,4 +133,12 @@ test('R3 bubble menu follows viewport resize, changes placement and closes when 
 
 test('R3 bubble menu listeners and pending frame are released when another modal removes the menu',()=>{
   const f=menuFixture();f.window.emit('resize');f.menu.isConnected=false;f.observers[1].callback();f.flush();assert.equal(f.closed,0);assert.equal(f.window.listeners.get('resize').size,0);assert.equal(f.window.visualViewport.listeners.get('resize').size,0);assert.ok(f.observers.every(observer=>observer.disconnected));
+});
+
+test('R3 long bubble clamps its menu within the visible conversation and hides the disconnected tip',()=>{
+  const f=menuFixture({bubbleHeight:1300});f.move(-200);f.list.emit('scroll');f.flush();
+  assert.equal(f.menu.style.top,'632px');
+  assert.equal(f.menu.dataset.tip,'hidden');
+  assert.ok(parseFloat(f.menu.style.top)>=88);
+  assert.ok(parseFloat(f.menu.style.top)+80<=712);
 });

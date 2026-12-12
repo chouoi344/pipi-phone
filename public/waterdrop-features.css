@@ -1,7 +1,6 @@
 /* The service pages keep their own content and status colors on the waterdrop surfaces. */
 html[data-skin="waterdrop"] .services-page,
 html[data-skin="waterdrop"] .ledger-page,
-html[data-skin="waterdrop"] .farm-page,
 html[data-skin="waterdrop"] .favorites-page,
 html[data-skin="waterdrop"] .moment-media-album,
 html[data-skin="waterdrop"] .moments-page,
@@ -18,29 +17,24 @@ html[data-skin="waterdrop"] #overlay .page-editor [data-payment-form] .modal-err
 html[data-skin="waterdrop"] .services-wallet,
 html[data-skin="waterdrop"] .services-group,
 html[data-skin="waterdrop"] .ledger-summary,
-html[data-skin="waterdrop"] .farm-info,
-html[data-skin="waterdrop"] .farm-board,
-html[data-skin="waterdrop"] .farm-friends,
 html[data-skin="waterdrop"] .favorite-card,
 html[data-skin="waterdrop"] .moment-card,
-html[data-skin="waterdrop"] .status-current{margin:10px 12px;border:1px solid rgba(255,255,255,.94);border-radius:22px;background:var(--wd-panel);box-shadow:var(--pt-group-shadow)}
+html[data-skin="waterdrop"] .status-current{margin:10px 12px;border:1px solid rgba(255,255,255,.22);border-top-color:rgba(255,255,255,.86);border-bottom-color:rgba(255,255,255,.44);border-radius:22px;background:var(--wd-panel);box-shadow:var(--pt-group-shadow)}
 html[data-skin="waterdrop"] body .services-page,
 html[data-skin="waterdrop"] body #view[data-route="wallet"] .feature-content,
 html[data-skin="waterdrop"] body .view-stack-layer[data-route="wallet"] .feature-content{background:var(--wd-canvas)}
-html[data-skin="waterdrop"] .services-wallet{background:linear-gradient(132deg,#dff5f2,#deeffa 58%,#f0e8f4);box-shadow:inset 0 1px 0 #fff,0 5px 16px #253c5410}
-html[data-skin="waterdrop"] .services-wallet > button{color:#213e45}
-html[data-skin="waterdrop"] .services-wallet .services-pay-icon{color:#235d60}
-html[data-skin="waterdrop"] .services-wallet small{color:#445e64}
-html[data-skin="waterdrop"] .services-group h3{font-weight:600;color:#555c67}
+html[data-skin="waterdrop"] .services-wallet{background:linear-gradient(148deg,rgba(222,244,240,.52),rgba(204,230,228,.34));box-shadow:var(--wd-card-shadow)}
+html[data-skin="waterdrop"] .services-wallet > button{color:#122424}
+html[data-skin="waterdrop"] .services-wallet .services-pay-icon{color:#204650}
+html[data-skin="waterdrop"] .services-wallet small{color:#2b3e3d}
+html[data-skin="waterdrop"] .services-group h3{font-weight:600;color:var(--wd-muted)}
 html[data-skin="waterdrop"] .service-entry strong{color:var(--wd-ink);font-weight:500}
 html[data-skin="waterdrop"] .ledger-summary,
-html[data-skin="waterdrop"] .farm-info,
-html[data-skin="waterdrop"] .status-current{background:linear-gradient(150deg,rgba(246,250,255,.78),rgba(255,248,252,.62))}
+html[data-skin="waterdrop"] .status-current{background:var(--wd-panel)}
 html[data-skin="waterdrop"] .ledger-entries{margin-left:12px;margin-right:12px;border-radius:22px;overflow:hidden;background:var(--wd-panel)}
 html[data-skin="waterdrop"] .ledger-quick-actions{margin-left:12px;margin-right:12px;background:transparent}
 html[data-skin="waterdrop"] .ledger-quick-actions>:not([hidden])~:not([hidden]){margin-left:8px}
 html[data-skin="waterdrop"] .ledger-quick-actions button,
-html[data-skin="waterdrop"] .farm-friend button,
 html[data-skin="waterdrop"] .favorites-search > label{min-height:44px;border:var(--wd-rim);border-radius:24px;background:var(--wd-pill);box-shadow:var(--wd-shadow)}
 html[data-skin="waterdrop"] .ledger-filter{background:transparent;margin-left:-8px}
 html[data-skin="waterdrop"] .ledger-filter>:not([hidden]){margin:6px 0 0 8px}
@@ -48,21 +42,23 @@ html[data-skin="waterdrop"] .ledger-filter>span{margin-left:auto}
 html[data-skin="waterdrop"] .rp-search input,
 html[data-skin="waterdrop"] .usage-search,
 html[data-skin="waterdrop"] .moment-picker-search{min-height:44px}
+html[data-skin="waterdrop"] .rp-tabs-wrap{background:transparent;padding:6px 14px 4px}
+html[data-skin="waterdrop"] .rp-tabs{border:1px solid rgba(255,255,255,.26);border-top-color:rgba(255,255,255,.86);border-radius:999px;background:linear-gradient(156deg,rgba(255,255,255,.32),rgba(255,255,255,.14));padding:3px}
+html[data-skin="waterdrop"] .rp-tab{border-radius:999px;color:var(--wd-muted)}
+html[data-skin="waterdrop"] .rp-tab.is-active{background:linear-gradient(158deg,rgba(255,255,255,.76),rgba(255,255,255,.46));color:var(--green-dark);box-shadow:inset 0 1px 1px rgba(255,255,255,.94),0 2px 8px rgba(12,26,26,.10)}
+html[data-skin="waterdrop"] .rp-market-cat{border:1px solid rgba(255,255,255,.28);border-top-color:rgba(255,255,255,.84);background:linear-gradient(156deg,rgba(255,255,255,.38),rgba(255,255,255,.16));color:var(--wd-muted)}
+html[data-skin="waterdrop"] .rp-market-cat.is-active{border:1px solid rgba(255,255,255,.34);border-top-color:rgba(255,255,255,.94);background:var(--wd-btn-glass);color:var(--wd-btn-glass-ink);font-weight:600;box-shadow:var(--wd-btn-glass-shadow)}
+html[data-skin="waterdrop"] .rp-market-card,
+html[data-skin="waterdrop"] .rp-market-empty{border:1px solid rgba(255,255,255,.22);border-top-color:rgba(255,255,255,.86);border-bottom-color:rgba(255,255,255,.44);border-radius:20px;background:var(--wd-panel);box-shadow:var(--wd-card-shadow)}
+html[data-skin="waterdrop"] .rp-market-empty-actions>button{border-radius:999px}
 html[data-skin="waterdrop"] .ledger-category-icon,
-html[data-skin="waterdrop"] .farm-friend .avatar,
 html[data-skin="waterdrop"] .status-current .avatar,
 html[data-skin="waterdrop"] .favorite-source .avatar{border-radius:50%}
-html[data-skin="waterdrop"] .farm-board{padding:12px}
-html[data-skin="waterdrop"] .farm-board{grid-gap:9px}
-html[data-skin="waterdrop"] .farm-plot,
-html[data-skin="waterdrop"] .farm-seed-options label{border-radius:16px;background:linear-gradient(155deg,#fff,#f4f7f6);border-color:#e0e8e6}
-html[data-skin="waterdrop"] .farm-plot.is-ready,
-html[data-skin="waterdrop"] .farm-seed-options label.is-selected{border-color:#64c995;background:#edf9f1}
-html[data-skin="waterdrop"] .farm-help-note{margin-left:12px;margin-right:12px;border-radius:14px;background:#ffffffc7;color:#626d68}
 html[data-skin="waterdrop"] .favorites-search{padding:8px 12px;background:transparent}
 /* 收藏页：搜索框外框不再写死 36px 高，避免压住下面的分类按钮 */
-html[data-skin="waterdrop"] body #view .favorites-search{height:auto;min-height:0;margin-bottom:6px}
-html[data-skin="waterdrop"] .favorites-tabs{margin:0 12px;padding:3px;border-radius:24px;background:#e6ebf0;justify-content:space-between}
+html[data-skin="waterdrop"] body #view .favorites-search,
+html[data-skin="waterdrop"] body .phone-shell > .view-stack-layer .favorites-search{height:auto;min-height:0;margin-bottom:6px}
+html[data-skin="waterdrop"] .favorites-tabs{margin:0 12px;padding:3px;border-radius:24px;background:linear-gradient(156deg,rgba(255,255,255,.32),rgba(255,255,255,.14));justify-content:space-between}
 html[data-skin="waterdrop"] .favorites-tabs>:not([hidden])~:not([hidden]){margin-left:2px}
 html[data-skin="waterdrop"] .favorites-tabs button{flex:1;min-width:0;padding-left:2px;padding-right:2px;border-radius:22px}
 html[data-skin="waterdrop"] .favorites-tabs button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent-dark)}
@@ -70,7 +66,7 @@ html[data-skin="waterdrop"] .favorites-tabs button[aria-pressed="true"]::after{d
 html[data-skin="waterdrop"] .favorite-card.is-selected{background:var(--accent-soft);border-color:var(--accent)}
 html[data-skin="waterdrop"] .favorite-voice,
 html[data-skin="waterdrop"] .note-editor-tools button,
-html[data-skin="waterdrop"] .note-editor-tools label{border-radius:16px;background:#eef3f6}
+html[data-skin="waterdrop"] .note-editor-tools label{border:1px solid rgba(255,255,255,.28);border-top-color:rgba(255,255,255,.84);border-radius:16px;background:rgba(255,255,255,.40)}
 html[data-skin="waterdrop"] .moment-media-grid img,
 html[data-skin="waterdrop"] .note-image-item,
 html[data-skin="waterdrop"] .sticker-semantic-preview img{border-radius:12px}
@@ -86,99 +82,222 @@ html[data-skin="waterdrop"] .status-picker-surface,
 html[data-skin="waterdrop"] .status-editor-surface{background:transparent;color:var(--wd-ink)}
 html[data-skin="waterdrop"] .status-picker-header h2{color:inherit}
 html[data-skin="waterdrop"] .status-group h3,
-html[data-skin="waterdrop"] .status-length,
-html[data-skin="waterdrop"] .status-note{color:#505965}
+html[data-skin="waterdrop"] .status-length{color:#505965}
+html[data-skin="waterdrop"] .status-editor-footer .status-note{min-width:0;padding:4px 10px;border-radius:12px;background:rgba(241,250,248,.72);color:var(--wd-ink);line-height:1.5}
 html[data-skin="waterdrop"] .status-dismiss,
 html[data-skin="waterdrop"] .status-selected,
 html[data-skin="waterdrop"] .status-save,
 html[data-skin="waterdrop"] .status-history-entry{border-radius:24px;box-shadow:inset 0 1px 2px #ffffff80,0 2px 8px #15223618}
 html[data-skin="waterdrop"] .status-dismiss,
 html[data-skin="waterdrop"] .status-selected,
-html[data-skin="waterdrop"] .status-history-entry{color:inherit;background:rgba(255,255,255,.68)}
+html[data-skin="waterdrop"] .status-history-entry{color:inherit;background:linear-gradient(156deg,rgba(255,255,255,.46),rgba(255,255,255,.22));border:1px solid rgba(255,255,255,.28);border-top-color:rgba(255,255,255,.86)}
 html[data-skin="waterdrop"] .status-history-entry{min-width:44px;min-height:44px;top:10px;right:12px}
 html[data-skin="waterdrop"] .status-selected{padding-left:12px;padding-right:12px}
-html[data-skin="waterdrop"] .status-tile{border-radius:18px;background:rgba(255,255,255,.56);border:1px solid rgba(255,255,255,.82);color:inherit}
-html[data-skin="waterdrop"] .status-tile:active{background:#e1edf3}
+html[data-skin="waterdrop"] .status-tile{border-radius:18px;background:var(--wd-panel);border:1px solid rgba(255,255,255,.26);border-top-color:rgba(255,255,255,.84);color:inherit}
+html[data-skin="waterdrop"] .status-tile:active{background:rgba(214,234,232,.56)}
 html[data-skin="waterdrop"] .status-description-field textarea{color:inherit}
-html[data-skin="waterdrop"] .status-description-field textarea::placeholder{color:#505965;opacity:1}
-html[data-skin="waterdrop"] .status-save{background:var(--green-dark);color:#fff}
+html[data-skin="waterdrop"] .status-description-field textarea::placeholder{color:#354a49;opacity:1}
+html[data-skin="waterdrop"] .status-save{border:1px solid rgba(255,255,255,.34);border-top-color:rgba(255,255,255,.94);background:var(--wd-btn-glass);color:var(--wd-btn-glass-ink);font-weight:600;box-shadow:var(--wd-btn-glass-shadow)}
 html[data-skin="waterdrop"] .status-error:not(:empty){color:#812534;background:#fce8ea}
 html[data-skin="waterdrop"] .status-current{padding-top:28px;padding-bottom:28px}
+html[data-skin="waterdrop"] .status-current .status-owner{color:var(--wd-ink);font-weight:550}
+html[data-skin="waterdrop"] .status-current .status-ended,
+html[data-skin="waterdrop"] .status-current .status-validity,
+html[data-skin="waterdrop"] .me-status-description{color:var(--wd-muted)}
 html[data-skin="waterdrop"] .auth-content{background:var(--wd-canvas)}
-html[data-skin="waterdrop"] .auth-logo{border-radius:22px;box-shadow:inset 0 1.5px 2px #ffffffa6,inset 0 -2px 4px #ffffff40,0 6px 18px #243d3520}
-html[data-skin="waterdrop"] .auth-content form{padding:6px 18px 18px;border-radius:22px;background:var(--wd-panel);box-shadow:var(--pt-group-shadow)}
-html[data-skin="waterdrop"] .auth-content .form-field{border-bottom-color:#dfe5e8}
-html[data-skin="waterdrop"] .toast{border:1px solid #ffffff40;border-radius:16px;background:#28303aed;color:white}
+html[data-skin="waterdrop"] .auth-logo{border-radius:22px;box-shadow:inset 0 1.5px 2px #ffffffa6,inset 0 -2px 4px #ffffff40,0 6px 18px rgba(16,44,50,.18)}
+html[data-skin="waterdrop"] .auth-content form{padding:6px 18px 18px;border:1px solid rgba(255,255,255,.22);border-top-color:rgba(255,255,255,.86);border-bottom-color:rgba(255,255,255,.44);border-radius:22px;background:var(--wd-panel);box-shadow:var(--pt-group-shadow)}
+html[data-skin="waterdrop"] .auth-content .form-field{border-bottom-color:rgba(16,32,32,.10)}
+html[data-skin="waterdrop"] .toast{border:1px solid rgba(224,244,242,.30);border-radius:16px;background:rgba(16,30,32,.88);color:white}
 
 /* Waterdrop Moments popups, bars, pickers, notifications, favorites bar & notices (floating glass only) */
-html[data-skin="waterdrop"] .moment-action-menu{border-radius:16px;border:1px solid rgba(255,255,255,.22);background:rgba(34,42,56,.90);-webkit-backdrop-filter:var(--glass-fixed-filter);backdrop-filter:var(--glass-fixed-filter);box-shadow:0 10px 26px rgba(15,25,42,.22)}
-html[data-skin="waterdrop"] .moment-action-menu>button:active{background:rgba(255,255,255,.14)}
-html[data-skin="waterdrop"] .moment-action-menu>button+button::before{background:rgba(255,255,255,.18)}
-html[data-skin="waterdrop"] .moment-comment-bar{padding:10px 12px max(10px,var(--safe-bottom,env(safe-area-inset-bottom)));border-top:1px solid rgba(255,255,255,.92);background:rgba(248,251,255,.92);-webkit-backdrop-filter:var(--glass-fixed-filter);backdrop-filter:var(--glass-fixed-filter);box-shadow:0 -8px 24px rgba(18,36,66,.08)}
+html[data-skin="waterdrop"] .moment-action-menu{
+  top:-1px;border-radius:23px;border:1px solid rgba(255,255,255,.54);border-top-color:rgba(255,255,255,.98);
+  /* The menu covers the timestamp and delete action. Keep their text out of the glass. */
+  background:linear-gradient(162deg,#fafffe,#dcefed 68%,#ecfaf7);
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.96),0 0 0 1px rgba(16,32,32,.14),0 6px 15px rgba(12,26,26,.14)
+}
+html[data-skin="waterdrop"] .moment-action-menu>button{color:var(--wd-btn-glass-ink)}
+html[data-skin="waterdrop"] .moment-action-menu>button:active{background:var(--bg-pressed)}
+html[data-skin="waterdrop"] .moment-action-menu>button+button::before{background:rgba(16,55,56,.15)}
+html[data-skin="waterdrop"] .moment-action-menu [data-like][aria-pressed="true"] .fw-feature-icon{color:var(--danger)}
+html[data-skin="waterdrop"] .moment-card .moment-delete{color:#154552;margin-right:8px}
+html[data-skin="waterdrop"] .moment-card .moment-delete:active{color:#961422}
+html[data-skin="waterdrop"] .moment-detail .moment-meta{color:var(--wd-muted)}
+html[data-skin="waterdrop"] .moment-detail .moment-author{color:var(--ui-link)}
+html[data-skin="waterdrop"] .moment-comment-bar{padding:10px 12px max(10px,var(--safe-bottom,env(safe-area-inset-bottom)));border-top:1px solid rgba(255,255,255,.78);background:linear-gradient(165deg,rgba(236,247,245,.72),rgba(222,240,236,.82)),var(--wd-sheet-fill);-webkit-backdrop-filter:var(--glass-fixed-filter);backdrop-filter:var(--glass-fixed-filter);box-shadow:0 -8px 24px rgba(12,26,26,.10)}
 html[data-skin="waterdrop"] .moment-comment-bar.keyboard-open{padding-bottom:10px}
-html[data-skin="waterdrop"] .moment-comment-bar>textarea{border:1px solid rgba(20,40,72,.08);border-radius:20px;background:rgba(255,255,255,.96);padding:8px 14px;color:var(--wd-ink);box-shadow:inset 0 1px 2px rgba(18,36,66,.04)}
-html[data-skin="waterdrop"] .moment-comment-bar>textarea:focus{border-color:rgba(86,92,156,.36);box-shadow:0 0 0 3px rgba(86,92,156,.12)}
-html[data-skin="waterdrop"] .moment-comment-bar>button{border-radius:999px;min-width:60px;min-height:36px;padding:6px 14px;background:linear-gradient(145deg,var(--green),var(--green-dark));color:#fff;font-weight:600;box-shadow:0 4px 12px rgba(86,92,156,.24)}
-html[data-skin="waterdrop"] .moment-comment-bar>button:disabled{background:rgba(214,222,234,.88);color:#7a8698;opacity:1;box-shadow:none}
-html[data-skin="waterdrop"] .moment-unread-pill{border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(34,42,56,.88);box-shadow:0 8px 22px rgba(15,25,42,.18)}
+html[data-skin="waterdrop"] .moment-comment-bar>textarea{
+  min-height:44px;padding:10px 14px;border-radius:22px;border:1px solid rgba(44,91,102,.20);
+  background:linear-gradient(165deg,rgba(255,255,255,.66),rgba(246,255,254,.45));
+  color:var(--wd-ink);caret-color:var(--ink-link);
+  box-shadow:inset 0 1px 3px rgba(28,70,72,.09),0 1px 1px rgba(255,255,255,.76)
+}
+html[data-skin="waterdrop"] .moment-comment-bar>textarea::placeholder{color:#465e60}
+html[data-skin="waterdrop"] .moment-comment-bar>textarea:focus{border-color:rgba(28,83,90,.56);box-shadow:inset 0 1px 3px rgba(28,70,72,.09),0 0 0 2px rgba(44,91,102,.10)}
+html[data-skin="waterdrop"] .moment-comment-bar>button{border-radius:999px;min-width:68px;min-height:44px;padding:8px 14px;border:1px solid rgba(255,255,255,.44);border-top-color:rgba(255,255,255,.94);background:var(--wd-action-glass);color:var(--wd-btn-glass-ink);font-weight:600;box-shadow:var(--wd-btn-glass-shadow)}
+html[data-skin="waterdrop"] .moment-comment-bar>button:active:not(:disabled){background:var(--wd-btn-glass-active);box-shadow:var(--wd-pressed-shadow)}
+html[data-skin="waterdrop"] .moment-comment-bar>button:disabled{background:rgba(240,248,247,.36);color:#587071;opacity:1;box-shadow:inset 0 0 0 1px rgba(32,70,80,.10)}
+html[data-skin="waterdrop"] .moment-unread-pill{border-radius:999px;border:1px solid rgba(224,244,242,.26);background:rgba(16,30,32,.86);box-shadow:0 8px 22px rgba(8,20,22,.22)}
 html[data-skin="waterdrop"] .moment-unread-pill>.avatar{border-radius:50%!important}
 html[data-skin="waterdrop"] .moment-privacy-options,
-html[data-skin="waterdrop"] .moment-privacy-people{margin:10px 12px;border-radius:20px;border:var(--wd-rim);background:var(--wd-panel);box-shadow:var(--pt-group-shadow);overflow:hidden}
+html[data-skin="waterdrop"] .moment-privacy-people,
+html[data-skin="waterdrop"] .moment-friend-list,
+html[data-skin="waterdrop"] .moment-tag-list{margin:10px 12px;border-radius:20px;border:1px solid rgba(255,255,255,.22);border-top-color:rgba(255,255,255,.86);border-bottom-color:rgba(255,255,255,.44);background:var(--wd-panel);box-shadow:var(--pt-group-shadow);overflow:hidden}
 html[data-skin="waterdrop"] .moment-privacy-option,
 html[data-skin="waterdrop"] .moment-privacy-people>button{background:transparent}
 html[data-skin="waterdrop"] .moment-privacy-option+.moment-privacy-option{border-top-color:var(--wd-line)}
-html[data-skin="waterdrop"] .moment-picker-search{margin:10px 12px;padding:8px 14px;border-radius:999px;border:var(--wd-rim);background:rgba(255,255,255,.94);box-shadow:0 2px 10px rgba(20,40,72,.045)}
-html[data-skin="waterdrop"] .moment-picker-tag-entry{margin:0 12px 10px;width:calc(100% - 24px);padding:12px 16px;border-radius:18px;border:var(--wd-rim);background:var(--wd-panel);box-shadow:var(--pt-group-shadow)}
-html[data-skin="waterdrop"] .moment-picker-row{background:rgba(255,255,255,.92);border-bottom-color:var(--wd-line)}
+html[data-skin="waterdrop"] .moment-privacy-option small,
+html[data-skin="waterdrop"] .moment-privacy-people>p,
+html[data-skin="waterdrop"] .moment-picker-search,
+html[data-skin="waterdrop"] .moment-picker-row small,
+html[data-skin="waterdrop"] .moment-notification small,
+html[data-skin="waterdrop"] .notification-content{color:var(--wd-muted)}
+html[data-skin="waterdrop"] .moment-privacy-people>button{color:var(--accent);border-bottom-color:var(--wd-line)}
+html[data-skin="waterdrop"] .moment-selection-empty,
+html[data-skin="waterdrop"] .moment-search-result>small,
+html[data-skin="waterdrop"] .moment-timeline-private{color:var(--wd-ink)}
+html[data-skin="waterdrop"] .moment-own-search .moment-selection-empty{margin:10px 12px;padding:20px 12px;background:var(--wd-panel);border-radius:18px}
+html[data-skin="waterdrop"] .moment-notifications{padding-top:10px}
+html[data-skin="waterdrop"] .moment-notification>img{border-radius:9px}
+html[data-skin="waterdrop"] .moment-notification>.avatar{border-radius:50%!important}
+html[data-skin="waterdrop"] .notification-content{border-radius:9px;background:rgba(249,253,252,.52)}
+html[data-skin="waterdrop"] .moment-detail .moment-comment.is-notification-target{background:rgba(30,82,92,.14);border-radius:9px}
+html[data-skin="waterdrop"] .moment-picker-search{margin:10px 12px;padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.28);border-top-color:rgba(255,255,255,.86);background:rgba(255,255,255,.44);box-shadow:var(--wd-card-shadow)}
+html[data-skin="waterdrop"] .moment-picker-tag-entry{margin:0 12px 10px;width:calc(100% - 24px);padding:12px 16px;border-radius:18px;border:1px solid rgba(255,255,255,.22);border-top-color:rgba(255,255,255,.86);background:var(--wd-panel);box-shadow:var(--pt-group-shadow)}
+html[data-skin="waterdrop"] .moment-picker-row{background:rgba(255,255,255,.42);border-bottom-color:var(--wd-line)}
 html[data-skin="waterdrop"] .moment-picker-row>.avatar{border-radius:50%!important}
+html[data-skin="waterdrop"] #overlay .moment-picker-row>input[type=checkbox]{margin-left:12px}
 html[data-skin="waterdrop"] .moment-management{background:transparent;padding:10px 12px 24px}
 html[data-skin="waterdrop"] .moment-management .feature-field,
+html[data-skin="waterdrop"] .moment-management .pipi-picker-field,
 html[data-skin="waterdrop"] .moment-management-cell,
+html[data-skin="waterdrop"] .moment-invite,
 html[data-skin="waterdrop"] .moment-notification,
 html[data-skin="waterdrop"] .moment-search-result,
-html[data-skin="waterdrop"] .moment-timeline-entry{border-radius:18px;border:var(--wd-rim);background:var(--wd-panel);box-shadow:var(--pt-group-shadow)}
+html[data-skin="waterdrop"] .moment-timeline-entry{border-radius:18px;border:1px solid rgba(255,255,255,.22);border-top-color:rgba(255,255,255,.86);border-bottom-color:rgba(255,255,255,.44);background:var(--wd-panel);box-shadow:var(--pt-group-shadow)}
 html[data-skin="waterdrop"] .moment-management .feature-field,
+html[data-skin="waterdrop"] .moment-management .pipi-picker-field,
 html[data-skin="waterdrop"] .moment-management-cell{margin-bottom:10px}
+html[data-skin="waterdrop"] .moment-management-cell.cell{min-height:54px}
+html[data-skin="waterdrop"] .moment-invite .feature-callout,
+html[data-skin="waterdrop"] .moment-invite .feature-note{color:var(--wd-ink)}
 html[data-skin="waterdrop"] .moment-notification,
 html[data-skin="waterdrop"] .moment-search-result{margin:0 12px 10px;width:calc(100% - 24px)}
-html[data-skin="waterdrop"] .moment-notification.is-unread{background:linear-gradient(155deg,#fff,#ebf9f1)}
+html[data-skin="waterdrop"] .moment-notification.is-unread{background:linear-gradient(155deg,rgba(255,255,255,.52),var(--accent-soft))}
 html[data-skin="waterdrop"] .moment-detail{margin:0;padding:10px 0 24px}
-html[data-skin="waterdrop"] .moment-detail .moment-card{margin:0 12px;border:var(--wd-rim);border-radius:22px;background:var(--wd-panel);box-shadow:var(--pt-group-shadow)}
-html[data-skin="waterdrop"] .moment-album-tabs{padding:3px;border:var(--wd-rim);border-radius:999px;background:rgba(255,255,255,.82);box-shadow:0 2px 8px rgba(20,40,72,.05)}
+html[data-skin="waterdrop"] .moment-detail .moment-card{margin:0 12px;border:1px solid rgba(255,255,255,.22);border-top-color:rgba(255,255,255,.86);border-bottom-color:rgba(255,255,255,.44);border-radius:22px;background:var(--wd-panel);box-shadow:var(--pt-group-shadow)}
+/* In detail, align the first name with the avatar, not the indented post body. */
+html[data-skin="waterdrop"] .moment-detail .moment-reactions{
+  --author-inset:calc(44px + 12px); /* avatar and gap */
+  --reaction-pad:9px;
+  margin-left:calc(0px - var(--author-inset) - var(--reaction-pad));
+  margin-right:calc(0px - var(--reaction-pad));
+  border-radius:12px;
+  background:rgba(255,255,255,.4)
+}
+html[data-skin="waterdrop"] .moment-detail .moment-reactions::before{display:none}
+html[data-skin="waterdrop"] .moment-detail .moment-likes{padding:7px var(--reaction-pad)}
+html[data-skin="waterdrop"] .moment-detail .moment-comments{padding:4px 0 5px}
+html[data-skin="waterdrop"] .moment-detail .moment-comment{padding:4px var(--reaction-pad)}
+html[data-skin="waterdrop"] .moment-album-tabs{padding:3px;border:1px solid rgba(255,255,255,.26);border-top-color:rgba(255,255,255,.86);border-radius:999px;background:linear-gradient(156deg,rgba(255,255,255,.32),rgba(255,255,255,.14));box-shadow:var(--wd-card-shadow)}
 html[data-skin="waterdrop"] .moment-album-tabs>:not([hidden])~:not([hidden]){margin-left:2px}
-html[data-skin="waterdrop"] .moment-album-tabs>button{padding:4px 14px;border:0;border-radius:999px;color:var(--wd-muted);font-size:14px}
-html[data-skin="waterdrop"] .moment-album-tabs>button[aria-selected="true"]{background:#fff;color:var(--wd-ink);font-weight:600;box-shadow:0 2px 6px rgba(20,40,72,.08)}
-html[data-skin="waterdrop"] .favorite-selection-bar{border-top:1px solid rgba(255,255,255,.94);background:rgba(255,255,255,.88);-webkit-backdrop-filter:var(--glass-fixed-filter);backdrop-filter:var(--glass-fixed-filter);box-shadow:0 -6px 20px rgba(15,25,40,.08)}
+html[data-skin="waterdrop"] .moment-album-tabs>button{min-height:44px;padding:8px 14px;border:0;border-radius:999px;color:var(--wd-muted);font-size:14px}
+html[data-skin="waterdrop"] .moment-album-tabs>button[aria-selected="true"]{background:linear-gradient(158deg,rgba(255,255,255,.76),rgba(255,255,255,.46));color:var(--wd-ink);font-weight:600;box-shadow:inset 0 1px 1px rgba(255,255,255,.94),0 2px 6px rgba(12,26,26,.10)}
+html[data-skin="waterdrop"] .favorite-selection-bar{border-top:1px solid rgba(255,255,255,.72);background:var(--wd-sheet-fill);-webkit-backdrop-filter:var(--glass-fixed-filter);backdrop-filter:var(--glass-fixed-filter);box-shadow:0 -6px 20px rgba(12,26,26,.10)}
 html[data-skin="waterdrop"] .favorite-selection-bar>button{border-radius:999px;padding:6px 14px}
-html[data-skin="waterdrop"] .offline-banner{margin:6px 12px 4px;border:1px solid rgba(255,255,255,.9);border-radius:16px;background:rgba(255,250,236,.9);-webkit-backdrop-filter:var(--glass-fixed-filter);backdrop-filter:var(--glass-fixed-filter);box-shadow:0 4px 12px rgba(20,40,72,.06)}
+html[data-skin="waterdrop"] .favorite-selection-bar>span,
+html[data-skin="waterdrop"] .favorites-heading,
+html[data-skin="waterdrop"] .favorite-source small,
+html[data-skin="waterdrop"] .favorites-search>label{color:var(--wd-muted)}
+html[data-skin="waterdrop"] .favorites-heading>button,
+html[data-skin="waterdrop"] #favorite-select-all{color:var(--accent)}
+html[data-skin="waterdrop"] .favorite-star .fw-feature-icon{display:none}
+html[data-skin="waterdrop"] .favorite-star::before{content:"";width:19px;height:19px;background:var(--wd-symbols) 14.285714% 50% / 800% 500% no-repeat}
+html[data-skin="waterdrop"] #overlay .note-editor-tools>button,
+html[data-skin="waterdrop"] #overlay .note-editor-tools>label{padding:8px 14px;color:var(--accent);font-weight:500}
+html[data-skin="waterdrop"] #overlay .note-todo-editor button{color:var(--wd-muted)}
+html[data-skin="waterdrop"] .offline-banner{margin:6px 12px 4px;border:1px solid rgba(255,255,255,.42);border-top-color:rgba(255,255,255,.88);border-radius:16px;background:rgba(255,248,236,.84);-webkit-backdrop-filter:var(--glass-fixed-filter);backdrop-filter:var(--glass-fixed-filter);box-shadow:0 4px 12px rgba(12,26,26,.10)}
 html[data-skin="waterdrop"] .offline-banner>button{border-radius:999px}
-html[data-skin="waterdrop"] .storage-group{border:var(--wd-rim);border-radius:22px;background:var(--wd-panel);box-shadow:var(--pt-group-shadow)}
+html[data-skin="waterdrop"] .storage-group{border:1px solid rgba(255,255,255,.22);border-top-color:rgba(255,255,255,.86);border-bottom-color:rgba(255,255,255,.44);border-radius:22px;background:var(--wd-panel);box-shadow:var(--pt-group-shadow)}
 html[data-skin="waterdrop"] .schedule-panel .schedule-tabs,
-html[data-skin="waterdrop"] .schedule-panel .schedule-segment{border:var(--wd-rim);border-radius:999px;background:rgba(255,255,255,.86);box-shadow:0 2px 8px rgba(20,40,72,.05)}
-html[data-skin="waterdrop"] .software-update-notes{border-radius:16px;border:var(--wd-rim);background:rgba(241,245,251,.92)}
+html[data-skin="waterdrop"] .schedule-panel .schedule-segment{border:1px solid rgba(255,255,255,.26);border-top-color:rgba(255,255,255,.86);border-radius:999px;background:linear-gradient(156deg,rgba(255,255,255,.34),rgba(255,255,255,.14));box-shadow:var(--wd-card-shadow)}
+html[data-skin="waterdrop"] .software-update-notes{border-radius:16px;border:1px solid rgba(255,255,255,.28);border-top-color:rgba(255,255,255,.84);background:rgba(255,255,255,.42)}
 html[data-skin="waterdrop"] .software-update-actions button{border-radius:999px}
-html[data-skin="waterdrop"] .first-notice{border-radius:26px;border:1px solid rgba(255,255,255,.94);background:rgba(255,255,255,.96);box-shadow:0 18px 46px rgba(18,36,66,.16)}
-html[data-skin="waterdrop"] .notice-conditions{border-radius:16px;background:#eef6f2}
-html[data-skin="waterdrop"] .notice-actions button{border-radius:999px;background:linear-gradient(145deg,var(--green),var(--green-dark))}
+html[data-skin="waterdrop"] .first-notice{border-radius:26px;border:1px solid rgba(255,255,255,.36);border-top-color:rgba(255,255,255,.94);background:var(--wd-sheet-fill);-webkit-backdrop-filter:var(--wd-sheet-filter);backdrop-filter:var(--wd-sheet-filter);box-shadow:inset 0 1px 1px rgba(255,255,255,.92),0 0 0 1px rgba(16,32,32,.10),0 18px 46px rgba(12,26,26,.20)}
+html[data-skin="waterdrop"] .notice-conditions{border-radius:16px;background:var(--accent-soft)}
+html[data-skin="waterdrop"] .notice-actions button{border-radius:999px;border:1px solid rgba(255,255,255,.34);border-top-color:rgba(255,255,255,.94);background:var(--wd-btn-glass);color:var(--wd-btn-glass-ink);font-weight:600;box-shadow:var(--wd-btn-glass-shadow)}
 
-html[data-skin="waterdrop"] #view .service-entry > span {display:grid;place-items:center;width:36px;height:36px;margin:0 auto 4px;border-radius:10px;background:rgba(255,255,255,.63);--service-color:var(--ui-link);color:var(--ui-link);}
-html[data-skin="waterdrop"] #view .wallet-index-row > .fw-feature-icon {width:22px;height:22px;color:var(--ui-link);}
+html[data-skin="waterdrop"] #view .service-entry > span, html[data-skin="waterdrop"] .phone-shell > .view-stack-layer .service-entry > span {display:grid;place-items:center;width:36px;height:36px;margin:0 auto 4px;border-radius:10px;background:rgba(255,255,255,.46);border:1px solid rgba(255,255,255,.32);--service-color:var(--ui-link);color:var(--ui-link);}
+html[data-skin="waterdrop"] #view .wallet-index-row > .fw-feature-icon, html[data-skin="waterdrop"] .phone-shell > .view-stack-layer .wallet-index-row > .fw-feature-icon {width:22px;height:22px;color:var(--ui-link);}
 
-/* 表情含义弹窗：统一水滴毛玻璃质感，补齐内边距与预览留白，解决文字和输入框贴边排版问题 */
-html[data-skin="waterdrop"] body #overlay > section.page-editor[aria-label="表情含义"]{background:var(--wd-canvas)}
-html[data-skin="waterdrop"] body #overlay > section.page-editor[aria-label="表情含义"] .modal-header{border-bottom:1px solid rgba(255,255,255,.55)}
-html[data-skin="waterdrop"] body #overlay > section.page-editor[aria-label="表情含义"] .modal-body{padding:12px 14px 20px;scrollbar-width:none}
-html[data-skin="waterdrop"] body #overlay > section.page-editor[aria-label="表情含义"] .modal-body::-webkit-scrollbar{display:none}
-html[data-skin="waterdrop"] body #overlay > section.page-editor[aria-label="表情含义"] .sticker-semantic-preview{padding:4px 0 14px;color:var(--wd-muted)}
-html[data-skin="waterdrop"] body #overlay > section.page-editor[aria-label="表情含义"] .sticker-semantic-preview>:not([hidden])~:not([hidden]){margin-top:8px}
-html[data-skin="waterdrop"] body #overlay > section.page-editor[aria-label="表情含义"] .sticker-semantic-preview img{width:112px;height:112px;border:2px solid rgba(255,255,255,.88);border-radius:16px;background:rgba(255,255,255,.45);box-shadow:0 8px 22px rgba(40,40,80,.10)}
-html[data-skin="waterdrop"] body #overlay > section.page-editor[aria-label="表情含义"] .sticker-semantic-fields{box-sizing:border-box;padding:16px;border:1px solid rgba(255,255,255,.65);border-radius:22px;background:var(--ui-group);box-shadow:var(--wd-card-shadow);-webkit-backdrop-filter:var(--ui-card-filter);backdrop-filter:var(--ui-card-filter)}
-html[data-skin="waterdrop"] body #overlay > section.page-editor[aria-label="表情含义"] .sticker-semantic-fields label{margin-bottom:14px;font-size:14px;font-weight:600;color:var(--wd-ink)}
-html[data-skin="waterdrop"] body #overlay > section.page-editor[aria-label="表情含义"] .sticker-semantic-fields label:last-of-type{margin-bottom:10px}
-html[data-skin="waterdrop"] body #overlay > section.page-editor[aria-label="表情含义"] .sticker-semantic-fields textarea,
-html[data-skin="waterdrop"] body #overlay > section.page-editor[aria-label="表情含义"] .sticker-semantic-fields input:not([type="checkbox"]):not([type="radio"]):not([type="file"]){margin-top:7px;padding:10px 12px;min-height:42px;border:1px solid rgba(255,255,255,.86);border-radius:14px;background:rgba(255,255,255,.58);color:var(--wd-ink);font-size:14.5px;font-weight:400;line-height:1.45;box-shadow:inset 0 1px 2px rgba(40,40,80,.03);transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease}
-html[data-skin="waterdrop"] body #overlay > section.page-editor[aria-label="表情含义"] .sticker-semantic-fields textarea{min-height:70px}
-html[data-skin="waterdrop"] body #overlay > section.page-editor[aria-label="表情含义"] .sticker-semantic-fields textarea:focus,
-html[data-skin="waterdrop"] body #overlay > section.page-editor[aria-label="表情含义"] .sticker-semantic-fields input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus{background:rgba(255,255,255,.92);border-color:var(--accent);box-shadow:0 0 0 3px rgba(86,92,156,.14)}
-html[data-skin="waterdrop"] body #overlay > section.page-editor[aria-label="表情含义"] .sticker-semantic-error{margin:0 0 10px;font-size:12.5px;color:var(--wd-muted)}
-html[data-skin="waterdrop"] body #overlay > section.page-editor[aria-label="表情含义"] .sticker-semantic-fields .sticker-analyze{width:100%;min-height:44px;margin-top:4px;border:1px solid rgba(255,255,255,.9);border-radius:999px;background:linear-gradient(155deg,rgba(255,255,255,.92),rgba(238,243,248,.76));color:var(--accent);font-size:15px;font-weight:600;box-shadow:inset 0 1px 1px #fff,0 4px 12px rgba(40,40,80,.07)}
+/* 表情含义弹窗：统一水滴清透液态玻璃质感，补齐内边距与预览留白，解决文字和输入框贴边排版问题 */
+html[data-skin="waterdrop"] body #overlay section.page-editor[aria-label="表情含义"]{background:var(--wd-canvas)}
+html[data-skin="waterdrop"] body #overlay section.page-editor[aria-label="表情含义"] .modal-header{border-bottom:1px solid rgba(255,255,255,.36)}
+html[data-skin="waterdrop"] body #overlay section.page-editor[aria-label="表情含义"] .modal-body{padding:12px 14px 20px;scrollbar-width:none}
+html[data-skin="waterdrop"] body #overlay section.page-editor[aria-label="表情含义"] .modal-body::-webkit-scrollbar{display:none}
+html[data-skin="waterdrop"] body #overlay section.page-editor[aria-label="表情含义"] .sticker-semantic-preview{padding:4px 0 14px;color:var(--wd-muted)}
+html[data-skin="waterdrop"] body #overlay section.page-editor[aria-label="表情含义"] .sticker-semantic-preview>:not([hidden])~:not([hidden]){margin-top:8px}
+html[data-skin="waterdrop"] body #overlay section.page-editor[aria-label="表情含义"] .sticker-semantic-preview img{width:112px;height:112px;border:2px solid rgba(255,255,255,.82);border-radius:16px;background:rgba(255,255,255,.34);box-shadow:0 8px 22px rgba(12,26,26,.12)}
+html[data-skin="waterdrop"] body #overlay section.page-editor[aria-label="表情含义"] .sticker-semantic-fields{box-sizing:border-box;padding:16px;border:1px solid rgba(255,255,255,.32);border-top-color:rgba(255,255,255,.88);border-bottom-color:rgba(255,255,255,.46);border-radius:22px;background:rgba(255,255,255,.46);box-shadow:var(--wd-card-shadow);-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-skin="waterdrop"] body #overlay section.page-editor[aria-label="表情含义"] .sticker-semantic-fields label{margin-bottom:14px;font-size:14px;font-weight:600;color:var(--wd-ink)}
+html[data-skin="waterdrop"] body #overlay section.page-editor[aria-label="表情含义"] .sticker-semantic-fields label:last-of-type{margin-bottom:10px}
+html[data-skin="waterdrop"] body #overlay section.page-editor[aria-label="表情含义"] .sticker-semantic-fields textarea,
+html[data-skin="waterdrop"] body #overlay section.page-editor[aria-label="表情含义"] .sticker-semantic-fields input:not([type="checkbox"]):not([type="radio"]):not([type="file"]){margin-top:7px;padding:10px 12px;min-height:42px;border:1px solid rgba(255,255,255,.32);border-top-color:rgba(255,255,255,.82);border-radius:14px;background:rgba(255,255,255,.46);color:var(--wd-ink);font-size:14.5px;font-weight:400;line-height:1.45;box-shadow:inset 0 1px 1px rgba(255,255,255,.82),0 0 0 1px rgba(16,32,32,.07);transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease}
+html[data-skin="waterdrop"] body #overlay section.page-editor[aria-label="表情含义"] .sticker-semantic-fields textarea{min-height:70px}
+html[data-skin="waterdrop"] body #overlay section.page-editor[aria-label="表情含义"] .sticker-semantic-fields textarea:focus,
+html[data-skin="waterdrop"] body #overlay section.page-editor[aria-label="表情含义"] .sticker-semantic-fields input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus{background:rgba(255,255,255,.84);border-color:var(--accent);box-shadow:0 0 0 3px rgba(44,91,102,.16)}
+html[data-skin="waterdrop"] body #overlay section.page-editor[aria-label="表情含义"] .sticker-semantic-error{margin:0 0 10px;font-size:12.5px;color:var(--wd-muted)}
+html[data-skin="waterdrop"] body #overlay section.page-editor[aria-label="表情含义"] .sticker-semantic-fields .sticker-analyze{width:100%;min-height:44px;margin-top:4px;border:1px solid rgba(255,255,255,.32);border-top-color:rgba(255,255,255,.88);border-radius:999px;background:var(--wd-pill);color:var(--accent-dark);font-size:15px;font-weight:600;box-shadow:var(--wd-shadow)}
+html[data-skin="waterdrop"] #view .moments-cover:not(.has-photo),
+html[data-skin="waterdrop"] .view-stack-layer .moments-cover:not(.has-photo){background:linear-gradient(180deg,rgba(214,232,230,.50) 0%,rgba(198,218,216,.34) 65%,rgba(232,242,240,0) 100%)}
+html[data-skin="waterdrop"] body #overlay .ledger-edit-fields,
+html[data-skin="waterdrop"] body #overlay .favorite-note-editor{padding:14px 16px;border:1px solid rgba(255,255,255,.22);border-top-color:rgba(255,255,255,.86);border-bottom-color:rgba(255,255,255,.44);border-radius:20px;background:var(--wd-card-fill);box-shadow:var(--wd-card-shadow)}
+/* 朋友圈封面预览页、发朋友圈选图与发红包表情按钮：清除经典纯白/灰硬块 */
+html[data-skin="waterdrop"] body #overlay .moment-cover-detail{margin:0;padding:8px 0 20px}
+html[data-skin="waterdrop"] body #overlay .moment-cover-display{overflow:hidden;border:1px solid rgba(255,255,255,.42);border-radius:22px;background:rgba(244,251,250,.48);box-shadow:var(--wd-card-shadow)}
+html[data-skin="waterdrop"] body #overlay .moment-cover-empty{background:linear-gradient(158deg,rgba(244,251,250,.72),rgba(218,236,234,.58));color:#1c3030}
+html[data-skin="waterdrop"] body #overlay .moment-cover-detail > #moment-cover-change{margin-top:16px;min-height:50px;padding:12px 18px;border:1px solid rgba(255,255,255,.34);border-top-color:rgba(255,255,255,.94);border-bottom-color:rgba(255,255,255,.52);border-radius:999px;background:var(--wd-btn-glass);color:var(--wd-btn-glass-ink);font-size:16px;font-weight:600;box-shadow:var(--wd-btn-glass-shadow)}
+html[data-skin="waterdrop"] body #overlay .moment-cover-detail > #moment-cover-change:active:not(:disabled){background:var(--wd-btn-glass-active)}
+html[data-skin="waterdrop"] .moment-add-photo,
+html[data-skin="waterdrop"] .moment-compose-preview,
+html[data-skin="waterdrop"] .compose-photo-item,
+html[data-skin="waterdrop"] .moment-publish-tiles > button,
+html[data-skin="waterdrop"] .moment-timeline-photo{border:1px solid rgba(255,255,255,.34);border-radius:14px;background:rgba(255,255,255,.36);color:var(--wd-ink)}
+html[data-skin="waterdrop"] #view>.moment-own-topbar:not(.is-scrolled) .nav-back-mark,
+html[data-skin="waterdrop"] #view>.moment-own-topbar:not(.is-scrolled) .nav-more-mark,
+html[data-skin="waterdrop"] .view-stack-layer>.moment-own-topbar:not(.is-scrolled) .nav-back-mark,
+html[data-skin="waterdrop"] .view-stack-layer>.moment-own-topbar:not(.is-scrolled) .nav-more-mark{color:var(--wd-ink)}
+html[data-skin="waterdrop"] .moment-timeline-entry{padding:12px;margin-top:8px}
+html[data-skin="waterdrop"] .moment-timeline-entry:first-child{margin-top:0}
+html[data-skin="waterdrop"] .compose-photo-item>button:first-child,
+html[data-skin="waterdrop"] .compose-photo-item>button:first-child img,
+html[data-skin="waterdrop"] .note-image-item>button:first-child,
+html[data-skin="waterdrop"] .note-image-item>button:first-child img{border-radius:inherit}
+html[data-skin="waterdrop"] .compose-photo-order{border-bottom-left-radius:inherit;border-bottom-right-radius:inherit}
+html[data-skin="waterdrop"] .moment-compose-text{padding:10px 12px}
+html[data-skin="waterdrop"] .moment-compose-cell:last-child{border-bottom:0}
+html[data-skin="waterdrop"] .moment-compose-photos{margin:12px 0 16px}
+html[data-skin="waterdrop"] .moment-add-photo>span{font-size:28px;color:var(--wd-ink)}
+html[data-skin="waterdrop"] .moment-album-empty,
+html[data-skin="waterdrop"] .services-page .feature-bottom-note{color:var(--wd-muted)}
+html[data-skin="waterdrop"] .moment-album-empty>button,
+html[data-skin="waterdrop"] .moment-album-link{color:var(--accent)}
+html[data-skin="waterdrop"] #redpacket-emoji{--wd-symbol-size:25px;background:transparent;color:var(--wd-ink)}
+html[data-skin="waterdrop"] #redpacket-emoji > .fw-feature-icon{display:none}
+html[data-skin="waterdrop"] .redpacket-selected-sticker > button{background:transparent;color:var(--wd-ink)}
+html[data-skin="waterdrop"] body .redpacket-selected-sticker > button::before{background:rgba(16,32,32,.14)}
+
+/* A light surface keeps the receipt legible over the dark end of the wallpaper. */
+html[data-skin="waterdrop"] body #overlay .wallet-transaction-detail > .feature-bottom-note {
+  align-self:center;width:fit-content;max-width:calc(100% - 28px);
+  margin:16px auto;padding:8px 12px;border-radius:12px;
+  background:rgba(244,250,249,.75);color:var(--wd-ink);font-size:12px;
+}
+html[data-skin="waterdrop"] body #overlay .payment-message-detail > .feature-bottom-note {margin-top:auto}
+html[data-skin="waterdrop"] #overlay .is-redpacket-detail .payment-detail-unit {color:var(--wd-ink)}
+html[data-skin="waterdrop"] #overlay .is-redpacket-detail .wallet-detail-status {color:#794115}
+
+html[data-skin="waterdrop"] .rp-market-empty p,
+html[data-skin="waterdrop"] .rp-market-empty-icon {color:var(--wd-ink)}

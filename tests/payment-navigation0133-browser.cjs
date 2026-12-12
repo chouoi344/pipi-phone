@@ -22,7 +22,7 @@ fs.mkdirSync(out, { recursive: true });
   const results = [];
   try {
     for (const width of [390, 1280])
-      for (const skin of ['classic', 'waterdrop']) {
+      for (const skin of ['classic', 'waterdrop', 'moon']) {
         const initial = S.initial();
         S.apply(initial, 'role.save', {
           name: '支付隔离好友',
@@ -76,7 +76,7 @@ fs.mkdirSync(out, { recursive: true });
               document.querySelector('#view')?.dataset.route === 'chat' &&
               !document.querySelector('.page-editor'),
           );
-        const open = async (type) => {
+        const open = async (type, restored = false) => {
           if (
             !(await page.locator('[data-action=chat-' + type + ']').isVisible())
           )
@@ -90,7 +90,7 @@ fs.mkdirSync(out, { recursive: true });
             ? '.wallet-pay-page > .wallet-pay-confirm'
             : '.pay-keypad > .wallet-pay-confirm');
           assert.equal(await pay.isVisible(), true);
-          assert.equal(await pay.isDisabled(), true);
+          assert.equal(await pay.isDisabled(), !restored);
         };
         const amount = async (type) => {
           if (type === 'redpacket')
@@ -106,7 +106,7 @@ fs.mkdirSync(out, { recursive: true });
           await page.goto(origin);
           await page.locator('[data-open-chat]').click();
           await page.evaluate(
-            async skin => { PipiSkins.configure({waterdropActivated:true}); await PipiSkins.select(skin); },
+            async skin => { PipiSkins.configure({waterdropActivated:true,moonActivated:true}); await PipiSkins.select(skin); },
             skin,
           );
           for (const type of ['redpacket', 'transfer']) {
@@ -178,6 +178,7 @@ fs.mkdirSync(out, { recursive: true });
               await page.evaluate(() => history.state.overlay),
               undefined,
             );
+            assert.equal(await page.locator('[data-action=toggle-panel]').getAttribute('aria-expanded'),'false');
             await metric(type + ' successful duplicate-click send');
             const visible = await page
               .locator('.payment-' + type)
@@ -195,6 +196,20 @@ fs.mkdirSync(out, { recursive: true });
               .last()
               .click();
             await page.locator('.wallet-transaction-detail').waitFor();
+            if(type==='redpacket') {
+              const colors=await page.locator('#overlay > .redpacket-detail-modal').evaluate(root=>{
+                const bg=sel=>getComputedStyle(root.querySelector(sel)).backgroundColor;
+                return {header:bg('.modal-header'),back:bg('.modal-back'),title:bg('h3'),arc:bg('.payment-detail-cover'),summary:bg('.payment-detail-summary')};
+              });
+              if(skin!=='waterdrop'){
+                assert.equal(colors.header,colors.arc,'The red header must meet the curved cover');
+                assert.notEqual(colors.header,'rgba(0, 0, 0, 0)');
+                assert.equal(colors.back,'rgba(0, 0, 0, 0)');
+              }
+              assert.equal(colors.title,'rgba(0, 0, 0, 0)');
+              if(skin!=='classic')assert.notEqual(colors.summary,'rgb(255, 255, 255)');
+              await page.screenshot({path:path.join(out,skin+'-'+width+'-redpacket.png')});
+            }
             await page.locator('#overlay > .page-editor .modal-back').click();
             await settled();
             await metric(type + ' outgoing detail back');
@@ -238,7 +253,12 @@ fs.mkdirSync(out, { recursive: true });
                 const snapshot=await page.request.get(origin+'/api/state');
                 assert.equal(snapshot.status(),200);
                 committed=await snapshot.json();
-                if (failure === 'abort') await route.abort('failed');
+                if (failure === 'abort') {
+                  // A single dropped response is no longer an outage. Also
+                  // disconnect Chromium so the reachability probe fails.
+                  await page.context().setOffline(true);
+                  await route.abort('failed');
+                }
                 else await route.fulfill({status:502,contentType:'application/json',body:JSON.stringify({error:'隔离代理丢失已提交响应'})});
               } else await route.continue();
             });
@@ -256,17 +276,30 @@ fs.mkdirSync(out, { recursive: true });
               paymentBefore.balance - 100,
             );
             if (failure === 'abort') {
+              await page.waitForFunction(() => Pipi.isReadOnly());
               assert.equal(await page.evaluate(() => Pipi.isReadOnly()), true);
               await page.locator('.wallet-pay-confirm').click();
               assert.equal(requestIds.length, 1, 'offline retry must not issue a write');
               await page.locator('#overlay > .page-editor .modal-back').click();
               await settled();
+              await page.context().setOffline(false);
               await page.evaluate(() => Pipi.reconnect());
-              await page.waitForFunction(() => !Pipi.isReadOnly());
-              await page.evaluate(async ({skin,roleId}) => { PipiSkins.configure({waterdropActivated:true});await PipiSkins.select(skin);if(document.getElementById('view').dataset.chatRole!==roleId)Pipi.showView('chat',roleId); }, {skin,roleId:role.id});
+              await page.waitForFunction(expected =>
+                !Pipi.isReadOnly() && Pipi.getState().wallet.transactions.length===expected,
+                paymentBefore.transactions+1);
+              await page.evaluate(async ({skin,roleId}) => { PipiSkins.configure({waterdropActivated:true,moonActivated:true});await PipiSkins.select(skin);if(document.getElementById('view').dataset.chatRole!==roleId)Pipi.showView('chat',roleId); }, {skin,roleId:role.id});
               await page.locator('#compose-text').waitFor();
             } else {
               assert.equal(await page.evaluate(() => Pipi.isReadOnly()), false);
+              if(width===390){
+                // A notification can save and dismiss an interrupted draft.
+                // Check a fresh form still submits the original request ID.
+                await page.locator('form[data-payment-form]').evaluate(form=>form.savePaymentDraft());
+                await page.locator('#overlay > .page-editor .modal-back').click();
+                await settled();
+                await open(type,true);
+                assert.equal(await page.locator('[name=amount]').inputValue(),'1');
+              }
               await page.locator('.wallet-pay-confirm').click();
               await settled();
             }

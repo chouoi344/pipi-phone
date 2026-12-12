@@ -54,7 +54,8 @@ test('引用先取精确原句；局部字符够六成才匹配，短句歧义�
 });
 test('兼容工具声明，按实际操作过滤空字段，保留必填校验与记忆默认权重',async()=>{
   const {ctx,state,role}=fixture(),tools=R.tools(state,role);
-  assert.equal(tools.find(t=>t.function.name==='pat_user').function.parameters,undefined);
+  const pat=tools.find(t=>t.function.name==='pat_user').function.parameters;
+  assert.deepEqual(pat.required,[]);assert.equal(pat.properties.onlyPat.type,'boolean');
   await R.executeTool('pat_user',{},ctx);
   const plan=tools.find(t=>t.function.name==='future_task').function.parameters.properties.schedule;
   assert.deepEqual(Object.keys(plan.properties).sort(),['at','intervalMs','time','type','weekdays']);

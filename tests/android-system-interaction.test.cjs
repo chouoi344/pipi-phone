@@ -3,7 +3,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{execFileSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..'),javaDir=path.join(root,'android/app/src/main/java/com/pipiphone/app');
 const jdk=process.env.PIPI_ANDROID_TEST_JDK||process.env.JAVA_HOME||'C:/Program Files/Eclipse Adoptium/jdk-17.0.21.10002-hotspot';
-const jar=process.env.PIPI_ANDROID_TEST_JSON_JAR||'C:/Users/34483/.codex/standalone-android/json-20240303.jar';
+const jar=process.env.PIPI_ANDROID_TEST_JSON_JAR||require('node:path').join(require('node:os').homedir(),'.codex','standalone-android','json-20240303.jar');
 const binary=name=>path.join(jdk,'bin',name+(process.platform==='win32'?'.exe':''));
 
 test('real native handlers preserve status icons, free root right-edge touches, detect legacy IME and move the back hint',{skip:fs.existsSync(binary('javac'))&&fs.existsSync(jar)?false:'Set JAVA_HOME and PIPI_ANDROID_TEST_JSON_JAR for the native JVM regression'},()=>{
@@ -13,16 +13,17 @@ test('real native handlers preserve status icons, free root right-edge touches, 
     '    private String handleNativeAction(', '    private void installInsets()', '    private void setSafeInsets(',
     '    @Override public boolean dispatchTouchEvent('].map(method).join('\n');
   const output=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-native-system-interaction-'));
-  const resize=main.match(/        private void resize\(WindowInsets insets\) \{[\s\S]*?\n        \}/)[0];
+  const resize=main.match(/        private int resize\(WindowInsets insets\) \{[\s\S]*?\n        \}/)[0];
   const sources={
     'android/graphics/Insets.java':'package android.graphics; public class Insets { public int top,right,bottom,left;public Insets(int bottom){this.bottom=bottom;} }',
+    'android/graphics/Rect.java':'package android.graphics; public class Rect { public int top,right,bottom,left; }',
     'android/view/WindowInsetsController.java':`package android.view;
 public final class WindowInsetsController {
  public static final int APPEARANCE_LIGHT_STATUS_BARS=8,APPEARANCE_LIGHT_NAVIGATION_BARS=16;
  public int appearance=APPEARANCE_LIGHT_STATUS_BARS|APPEARANCE_LIGHT_NAVIGATION_BARS,calls,lastMask;
  public void setSystemBarsAppearance(int value,int mask){appearance=(appearance&~mask)|(value&mask);calls++;lastMask=mask;}
 }`,
-    'android/view/HapticFeedbackConstants.java':'package android.view;public final class HapticFeedbackConstants {public static final int LONG_PRESS=0,KEYBOARD_TAP=1;}',
+    'android/view/HapticFeedbackConstants.java':'package android.view;public final class HapticFeedbackConstants {public static final int LONG_PRESS=0,KEYBOARD_TAP=1,CLOCK_TICK=4,CONFIRM=16;}',
     'com/pipiphone/app/AndroidSystemInteractionProbe.java':String.raw`package com.pipiphone.app;
 import java.util.*;import org.json.*;
 class TouchReceiver {
@@ -42,6 +43,9 @@ public final class AndroidSystemInteractionProbe extends TouchReceiver {
   int getSystemUiVisibility(){return flags;}void setSystemUiVisibility(int value){flags=value;}
   Object getLayoutParams(){return params;}void setLayoutParams(Object value){params=value;layoutChanges++;}int getVisibility(){return visibility;}
   void performHapticFeedback(int style){}
+  android.view.WindowInsetsController getWindowInsetsController(){return null;}
+  int getHeight(){return 0;}void getLocationOnScreen(int[] loc){loc[0]=0;loc[1]=0;}void getWindowVisibleDisplayFrame(android.graphics.Rect r){r.top=0;r.bottom=0;}
+  boolean isInLayout(){return false;}void post(Runnable r){r.run();}void requestLayout(){}
  }
  static class TextView extends View {}
  interface InsetsListener {WindowInsets apply(View view,WindowInsets insets);}
@@ -58,11 +62,12 @@ public final class AndroidSystemInteractionProbe extends TouchReceiver {
   int getSystemWindowInsetTop(){return top;}int getSystemWindowInsetRight(){return right;}int getSystemWindowInsetBottom(){return bottom;}int getSystemWindowInsetLeft(){return left;}
  }
  static class Window {
+  boolean installed,navContrast=true;int navColor=-1,divider=-1;
   final View decor=new View();final WindowManager.LayoutParams params=new WindowManager.LayoutParams();
   android.view.WindowInsetsController controller=new android.view.WindowInsetsController();
-  void addFlags(int flags){}void setStatusBarColor(int color){}void setNavigationBarColor(int color){}void setSoftInputMode(int mode){}
-  View getDecorView(){return decor;}WindowManager.LayoutParams getAttributes(){return params;}void setAttributes(WindowManager.LayoutParams value){}
-  void setNavigationBarContrastEnforced(boolean value){}void setStatusBarContrastEnforced(boolean value){}void setDecorFitsSystemWindows(boolean value){}
+  void addFlags(int flags){}void setStatusBarColor(int color){}void setNavigationBarColor(int color){navColor=color;}void setNavigationBarDividerColor(int color){divider=color;}void setSoftInputMode(int mode){}
+  View getDecorView(){if(!installed){installed=true;navContrast=true;}return decor;}WindowManager.LayoutParams getAttributes(){return params;}void setAttributes(WindowManager.LayoutParams value){}
+  void setNavigationBarContrastEnforced(boolean value){navContrast=value;}void setStatusBarContrastEnforced(boolean value){}void setDecorFitsSystemWindows(boolean value){}
   android.view.WindowInsetsController getInsetsController(){return controller;}
  }
  static class MotionEvent {
@@ -73,7 +78,7 @@ public final class AndroidSystemInteractionProbe extends TouchReceiver {
  static class Handler {void removeCallbacks(Runnable value){}}
  static class VoicePlayer {void stop(){}}
  static class WebMessagePort {boolean closed;void close(){closed=true;}}
- static class Api30Insets {static final int IME=4;static int installs;AndroidSystemInteractionProbe activity;static void install(AndroidSystemInteractionProbe activity){installs++;}
+ static class Api30Insets {static final int IME=4;static int installs;AndroidSystemInteractionProbe activity;private final android.graphics.Rect visibleRect=new android.graphics.Rect();private final int[] decorLocation=new int[2];static void install(AndroidSystemInteractionProbe activity){installs++;}
 `+resize+String.raw`
  }
  final Window window=new Window();final FrameLayout surface=new FrameLayout();final View web=new View();
@@ -83,10 +88,12 @@ public final class AndroidSystemInteractionProbe extends TouchReceiver {
   public void emit(JSONObject value){events.add(value);}public String invoke(JSONObject value,boolean trusted){return handleNativeAction(value,trusted);}
  });
  WebMessagePort sessionPort;TextView rootBackHint;
- boolean lightStatusBarIcons,webCanBack,imeOpen,paused,pageReady=true,backInFlight;
- int topInset=24,rightInset,bottomInset=24,leftInset,applied,skinChanges,commits;long backRequest=7;
+ boolean lightStatusBarIcons,lightNavigationIcons,webCanBack,imeOpen,paused,pageReady=true,backInFlight;
+ int topInset=24,rightInset,bottomInset=24,leftInset,imeHeight,applied,skinChanges,commits;long backRequest=7;
  float edgeDownX,edgeDownY,edgeProgress;boolean edgeTracking,edgePossible;String edgeSide="left";
+ boolean isDestroyed(){return false;}
  Window getWindow(){return window;}int dp(float value){return Math.round(value);}void applyInsets(){applied++;}
+ ${method("private static boolean knownSkin(")}
  void finishBack(String result){}void saveNativeSkin(String value){skinChanges++;}
  String handleVoiceHost(JSONObject value){return null;}String handleMediaHost(JSONObject value){return null;}
  void backStage(String stage,float progress,String side){stages.add(stage+":"+side);}void commitBack(){commits++;}
@@ -118,17 +125,38 @@ public final class AndroidSystemInteractionProbe extends TouchReceiver {
   run("invalid or untrusted skin never escapes the UI handler as an exception",()->{
    var p=new AndroidSystemInteractionProbe();for(Object invalid:new Object[]{"auto","dark","",0,JSONObject.NULL})check(p.send("skin",invalid,true).equals("denied"),"invalid skin denied");
    check(p.send("skin","waterdrop",false).equals("denied")&&p.skinChanges==0,"untrusted skin denied");
-   check(p.send("skin","classic",true).equals("ok")&&p.send("skin","waterdrop",true).equals("ok")&&p.skinChanges==2,"known skins accepted");
+   check(p.send("skin","classic",true).equals("ok")&&p.send("skin","waterdrop",true).equals("ok")&&p.send("skin","moon",true).equals("ok")&&p.skinChanges==3,"known skins accepted");
+  });
+  for(int sdk:new int[]{29,30,34,35})run("navigation stays transparent after theme installation and configuration on API"+sdk,()->{
+   Build.VERSION.SDK_INT=sdk;var p=new AndroidSystemInteractionProbe();
+   for(int i=0;i<2;i++){
+    p.configureWindow();p.window.getDecorView();
+    check(!p.window.navContrast&&p.window.navColor==0&&p.window.divider==0,"no opaque navigation layer");
+    p.window.navContrast=true;p.window.navColor=p.window.divider=-1;
+   }
   });
   for(int sdk:new int[]{23,26,29,30,35})run("status icons default dark and survive window configuration on API"+sdk,()->{
    Build.VERSION.SDK_INT=sdk;var p=new AndroidSystemInteractionProbe();p.configureWindow();
-   check((p.window.decor.flags&View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR)!=0,"dark startup icons");
+   if(sdk<30)check((p.window.decor.flags&View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR)!=0,"dark startup icons");
+   else check(p.window.controller.appearance==24,"modern dark startup icons");
    p.send("status-bar",true,true);int nav=p.window.decor.flags&View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
    if(sdk<30)check((p.window.decor.flags&View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR)==0,"legacy white status");
-   else check(p.window.controller.appearance==android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS&&p.window.controller.lastMask==8,"modern changes status only");
-   p.configureWindow();check(p.lightStatusBarIcons&&(p.window.decor.flags&View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR)==0,"white survives configuration");
+   else check(p.window.controller.appearance==android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,"modern changes status while keeping light nav");
+   p.configureWindow();
+   if(sdk<30)check(p.lightStatusBarIcons&&(p.window.decor.flags&View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR)==0,"white survives configuration");
+   else check(p.lightStatusBarIcons&&p.window.controller.appearance==android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,"modern white survives configuration");
    check((p.window.decor.flags&View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR)==nav,"navigation preference retained");
+   check(p.nativeHost.receive("{\"action\":\"native-info\"}",true).equals("ok"),"media negotiation succeeds");
+   String media="{\"action\":\"status-bar\",\"lightIcons\":true,\"lightNavigationIcons\":true}";
+   check(p.nativeHost.receive(media,false).equals("denied")&&!p.lightNavigationIcons,"untrusted navigation appearance denied");
+   check(p.nativeHost.receive(media,true).equals("ok"),"dark media");
+   p.configureWindow();
+   if(sdk>=30)check(p.window.controller.appearance==0,"light navigation icons over black");
+   else check((p.window.decor.flags&View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR)==0,"legacy media icons");
+   check(p.nativeHost.receive(media.replace("true}","1}"),true).equals("denied")&&p.lightNavigationIcons,"invalid navigation mode denied");
    p.send("status-bar",false,true);
+   check(!p.lightNavigationIcons,"legacy command clears the media appearance");
+   if(sdk>=26&&sdk<30)check((p.window.decor.flags&View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR)!=0,"restore dark navigation icons");
    if(sdk<30)check((p.window.decor.flags&View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR)!=0,"legacy dark restored");
    else check(p.window.controller.appearance==24,"modern dark restores status while keeping nav");
   });
@@ -168,14 +196,14 @@ public final class AndroidSystemInteractionProbe extends TouchReceiver {
   });
   run("API30 keyboard animation retains the uncovered navigation bar and handles floating keyboards",()->{
    var p=new AndroidSystemInteractionProbe();var handler=new Api30Insets();handler.activity=p;var insets=new WindowInsets(34);
-   for(int ime:new int[]{0,12,260,12,0}){insets.visible=true;insets.ime=ime;handler.resize(insets);check(p.imeOpen&&p.bottomInset==Math.max(0,34-ime)&&((FrameLayout.LayoutParams)p.web.params).bottomMargin==ime,"keyboard frame "+ime);}
+   for(int ime:new int[]{0,12,260,12,0}){insets.visible=true;insets.ime=ime;handler.resize(insets);check(p.imeOpen==(ime>0)&&p.bottomInset==Math.max(0,34-ime)&&((FrameLayout.LayoutParams)p.web.params).bottomMargin==ime,"keyboard frame "+ime);}
    insets.visible=false;handler.resize(insets);check(!p.imeOpen&&p.bottomInset==34,"keyboard closed");
   });
   run("visible root hint follows changing safe bottom and hidden hint is not relaid out",()->{
-   var p=new AndroidSystemInteractionProbe();p.rootBackHint=new TextView();p.setSafeInsets(24,0,48,0,false);
+   var p=new AndroidSystemInteractionProbe();p.rootBackHint=new TextView();p.setSafeInsets(24,0,48,0,false,0);
    check(((FrameLayout.LayoutParams)p.rootBackHint.params).bottomMargin==126&&p.rootBackHint.layoutChanges==1,"visible hint follows navbar");
-   p.setSafeInsets(24,0,0,0,true);check(((FrameLayout.LayoutParams)p.rootBackHint.params).bottomMargin==78&&p.rootBackHint.layoutChanges==2,"visible hint follows keyboard");
-   p.rootBackHint.visibility=View.GONE;p.setSafeInsets(24,0,24,0,false);check(p.rootBackHint.layoutChanges==2,"hidden hint untouched");
+   p.setSafeInsets(24,0,0,0,true,260);check(((FrameLayout.LayoutParams)p.rootBackHint.params).bottomMargin==78&&p.rootBackHint.layoutChanges==2,"visible hint follows keyboard");
+   p.rootBackHint.visibility=View.GONE;p.setSafeInsets(24,0,24,0,false,0);check(p.rootBackHint.layoutChanges==2,"hidden hint untouched");
   });
   System.out.println("PASS native system interaction: "+cases+" controlled JVM cases");
  }
@@ -184,7 +212,7 @@ public final class AndroidSystemInteractionProbe extends TouchReceiver {
   for(const [relative,source] of Object.entries(sources)){const file=path.join(output,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,source);}
   execFileSync(binary('javac'),['-encoding','UTF-8','-cp',jar,'-d',output,path.join(javaDir,'NativeHostBridge.java'),...Object.keys(sources).map(file=>path.join(output,file))],{stdio:'pipe',windowsHide:true});
   const result=execFileSync(binary('java'),['-cp',output+path.delimiter+jar,'com.pipiphone.app.AndroidSystemInteractionProbe'],{encoding:'utf8',windowsHide:true});
-  assert.match(result,/PASS native system interaction: 21 controlled JVM cases/);console.log(result.trim());
+  assert.match(result,/PASS native system interaction: 25 controlled JVM cases/);console.log(result.trim());
   assert.match(main,/onResume\(\)[\s\S]*?applyStatusBarAppearance\(\)/);
   assert.match(main,/onConfigurationChanged\(Configuration config\).*configureWindow\(\)/);
   assert.match(main,/onPageStarted\([^]*?closeSessionPort\(\)/);

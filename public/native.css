@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: GPL-3.0-only
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
  * Final layer: measurements taken from the owner's iPhone WeChat 8.0.80 screenshots
  * (1125px wide = 375pt @3x). Earlier layers were calibrated on a rescaled image and
  * ended up 4-7% oversized; the values here are the authoritative ones.
@@ -9,6 +10,10 @@ body,
 .phone-shell{-webkit-font-smoothing:antialiased}
 #view>.topbar,
 .view-stack-layer>.topbar{height:auto;min-height:44px;padding:4px 8px;grid-template-columns:88px minmax(0,1fr) 88px;border-bottom:.5px solid var(--hair);background:var(--bg)}
+#view>.topbar.back-only,
+#view>.topbar.single-action,
+.view-stack-layer>.topbar.back-only,
+.view-stack-layer>.topbar.single-action{grid-template-columns:44px minmax(0,1fr) 44px}
 #view>.topbar h2,
 .view-stack-layer>.topbar h2{font-size:17px;line-height:1.4117647;font-weight:500;color:#181818;letter-spacing:0}
 #view[data-route=chats]>.topbar,
@@ -21,7 +26,7 @@ body,
 .view-stack-layer>.topbar .icon-btn{min-width:40px;min-height:44px;padding:0 8px}
 #view>.topbar .back-btn,
 .view-stack-layer>.topbar .back-btn{min-height:44px;padding:0 0 0 8px;max-width:88px}
-#view>.topbar .back-btn>:not([hidden])~:not([hidden]){margin-left:6px}
+#view>.topbar .back-btn>:not([hidden])~:not([hidden]), .phone-shell > .view-stack-layer>.topbar .back-btn>:not([hidden])~:not([hidden]){margin-left:6px}
 .view-stack-layer>.topbar .back-btn>:not([hidden])~:not([hidden]){margin-left:6px}
 .nav-back-mark{width:10px!important;height:18px!important;color:var(--icon-primary)}
 .nav-more-mark{width:18px!important;height:18px!important;color:var(--icon-primary)}
@@ -36,7 +41,7 @@ body,
 .view-stack-layer>.search-bar{padding:8px}
 #view>.search-bar .search-input-wrap,
 .view-stack-layer>.search-bar .search-input-wrap{height:auto;min-height:36px;border-radius:8px;padding:4px 10px}
-#view>.search-bar .search-input-wrap>:not([hidden])~:not([hidden]){margin-left:6px}
+#view>.search-bar .search-input-wrap>:not([hidden])~:not([hidden]), .phone-shell > .view-stack-layer>.search-bar .search-input-wrap>:not([hidden])~:not([hidden]){margin-left:6px}
 .view-stack-layer>.search-bar .search-input-wrap>:not([hidden])~:not([hidden]){margin-left:6px}
 #view>.search-bar .search-input-wrap>.icon,
 .view-stack-layer>.search-bar .search-input-wrap>.icon{width:20px;height:20px;color:var(--icon-muted)}
@@ -63,7 +68,7 @@ body,
 .tab-dot{top:-6px;margin-left:22px;min-width:18px;height:auto;min-height:18px;border-radius:9px;border:0;padding:1px 5px;font-size:12px;line-height:1.4;font-weight:500}
 #view .conversation,
 .view-stack-layer .conversation{height:auto;min-height:72px;padding:12px 16px;align-items:center}
-#view .conversation>:not([hidden])~:not([hidden]){margin-left:12px}
+#view .conversation>:not([hidden])~:not([hidden]), .phone-shell > .view-stack-layer .conversation>:not([hidden])~:not([hidden]){margin-left:12px}
 .view-stack-layer .conversation>:not([hidden])~:not([hidden]){margin-left:12px}
 #view .conversation.pinned,
 .view-stack-layer .conversation.pinned{background:#ededed}
@@ -73,11 +78,11 @@ body,
 .view-stack-layer .conversation-avatar{margin-top:0}
 #view .conversation-copy,
 .view-stack-layer .conversation-copy{align-self:auto;justify-content:center;padding-top:0}
-#view .conversation-copy>:not([hidden])~:not([hidden]){margin-top:2px}
+#view .conversation-copy>:not([hidden])~:not([hidden]), .phone-shell > .view-stack-layer .conversation-copy>:not([hidden])~:not([hidden]){margin-top:2px}
 .view-stack-layer .conversation-copy>:not([hidden])~:not([hidden]){margin-top:2px}
 #view .conversation-line,
 .view-stack-layer .conversation-line{align-items:flex-start}
-#view .conversation-line>:not([hidden])~:not([hidden]){margin-left:8px}
+#view .conversation-line>:not([hidden])~:not([hidden]), .phone-shell > .view-stack-layer .conversation-line>:not([hidden])~:not([hidden]){margin-left:8px}
 .view-stack-layer .conversation-line>:not([hidden])~:not([hidden]){margin-left:8px}
 #view .conversation-name,
 .view-stack-layer .conversation-name{font-size:17px;line-height:1.412;color:#191919}
@@ -94,8 +99,8 @@ body,
 .view-stack-layer .chat-messages{padding:16px 12px 16px}
 #view .chat-messages .message-row,
 .view-stack-layer .chat-messages .message-row{margin-bottom:18px}
-#view .chat-messages .message-row>:not([hidden])~:not([hidden]){margin-left:13px}
-#view .chat-messages .message-row.mine>:not([hidden])~:not([hidden]){margin-left:0;margin-right:13px}
+#view .chat-messages .message-row>:not([hidden])~:not([hidden]), .phone-shell > .view-stack-layer .chat-messages .message-row>:not([hidden])~:not([hidden]){margin-left:13px}
+#view .chat-messages .message-row.mine>:not([hidden])~:not([hidden]), .phone-shell > .view-stack-layer .chat-messages .message-row.mine>:not([hidden])~:not([hidden]){margin-left:0;margin-right:13px}
 .view-stack-layer .chat-messages .message-row>:not([hidden])~:not([hidden]){margin-left:13px}
 .view-stack-layer .chat-messages .message-row.mine>:not([hidden])~:not([hidden]){margin-left:0;margin-right:13px}
 #view .chat-messages .message-row:last-child,
@@ -120,8 +125,8 @@ body,
 .view-stack-layer .message-date:first-child{margin-top:0}
 #view .message-quote,
 .view-stack-layer .message-quote{font-size:14px;line-height:1.43;color:rgba(0,0,0,.5);background:#e1e1e1;padding:7px 12px;margin-top:4px;border-radius:4px}
-#view .voice-body>.message-bubble,
-.view-stack-layer .voice-body>.message-bubble{max-width:100%;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-variant-numeric:tabular-nums}
+#view .voice-body .message-bubble,
+.view-stack-layer .voice-body .message-bubble{max-width:100%;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-variant-numeric:tabular-nums}
 #view .voice-body .voice-signal,
 .view-stack-layer .voice-body .voice-signal{display:block;width:17px;height:20px;flex:none}
 #view .voice-mine>.voice-signal,
@@ -144,7 +149,7 @@ body,
 .view-stack-layer>.chat-composer.emoji-open{padding-bottom:0}
 #view .compose-row,
 .view-stack-layer .compose-row{min-height:56px;padding:8px 10.5px;align-items:flex-end}
-#view .compose-row>:not([hidden])~:not([hidden]):not(.compose-trailing){margin-left:10.5px}
+#view .compose-row>:not([hidden])~:not([hidden]):not(.compose-trailing), .phone-shell > .view-stack-layer .compose-row>:not([hidden])~:not([hidden]):not(.compose-trailing){margin-left:10.5px}
 .view-stack-layer .compose-row>:not([hidden])~:not([hidden]):not(.compose-trailing){margin-left:10.5px}
 #view .compose-row .icon-btn,
 .view-stack-layer .compose-row .icon-btn{width:27px;min-width:27px;height:40px;min-height:40px;padding:0}
@@ -168,6 +173,8 @@ body,
 .view-stack-layer .voice-record{height:auto;min-height:40px;padding:6px 4px;border-radius:4px;font-size:17px;font-weight:500;background:#fff;border:0;color:#191919}
 #view .chat-messages .message-image,
 .view-stack-layer .chat-messages .message-image{width:auto;max-width:150px;max-height:186px;min-width:0;border-radius:6px}
+#view .chat-messages .message-image.delivery-image,
+.view-stack-layer .chat-messages .message-image.delivery-image{min-width:44px;min-height:44px;object-fit:contain}
 #view .section,
 .view-stack-layer .section{margin-top:8px}
 #view .discover .section:first-child,
@@ -206,7 +213,7 @@ body,
 .view-stack-layer .me-content .profile-card{display:grid;grid-template-columns:64px minmax(0,1fr) auto auto;padding:14px 16px 0 24px;min-height:0;align-items:start}
 #view .me-content .profile-card>:not([hidden])~:not([hidden]),
 .view-stack-layer .me-content .profile-card>:not([hidden])~:not([hidden]){margin-left:0}
-#view .me-content .profile-card{grid-gap:20px}
+#view .me-content .profile-card, .phone-shell > .view-stack-layer .me-content .profile-card{grid-gap:20px}
 .view-stack-layer .me-content .profile-card{grid-gap:20px}
 #view .me-content .profile-card .avatar,
 .view-stack-layer .me-content .profile-card .avatar{--avatar-size:64px;border-radius:6px}
@@ -222,7 +229,7 @@ body,
 .view-stack-layer .me-content .profile-card>.chevron{margin-top:39px;width:16px;height:16px;color:var(--icon-muted)}
 #view .me-status-row,
 .view-stack-layer .me-status-row{display:flex;align-items:center;padding:8px 16px 34px 108px;min-height:0;height:auto}
-#view .me-status-row>:not([hidden])~:not([hidden]){margin-left:8px}
+#view .me-status-row>:not([hidden])~:not([hidden]), .phone-shell > .view-stack-layer .me-status-row>:not([hidden])~:not([hidden]){margin-left:8px}
 .view-stack-layer .me-status-row>:not([hidden])~:not([hidden]){margin-left:8px}
 #view .me-status-button,
 .view-stack-layer .me-status-button{position:static;height:auto;min-height:max(26px,calc(24px + 2px));padding:0 10px;border:.5px solid rgba(0,0,0,.2);border-radius:13px;font-size:14px;color:rgba(0,0,0,.5);background:#fff;margin:0}
@@ -234,7 +241,7 @@ body,
 .me-status-friends:after{content:"";position:absolute;top:6px;right:6px;bottom:6px;left:6px;border:1.5px solid rgba(0,0,0,.45);border-radius:50%}
 #view .contacts .cell,
 .view-stack-layer .contacts .cell{min-height:56px;padding:8px 16px}
-#view .contacts .cell>:not([hidden])~:not([hidden]){margin-left:12px}
+#view .contacts .cell>:not([hidden])~:not([hidden]), .phone-shell > .view-stack-layer .contacts .cell>:not([hidden])~:not([hidden]){margin-left:12px}
 .view-stack-layer .contacts .cell>:not([hidden])~:not([hidden]){margin-left:12px}
 #view .contacts .cell:after,
 .view-stack-layer .contacts .cell:after{left:68px;display:block}
@@ -243,10 +250,10 @@ body,
 #view .contacts-index,
 .view-stack-layer .contacts-index{padding:6px 16px;font-size:14px;line-height:1.43;color:rgba(0,0,0,.5);background:#ededed}
 #view .contacts-count,
-.view-stack-layer .contacts-count{font-size:16px;line-height:1.5;color:rgba(0,0,0,.5);padding:14px 0 24px;background:#fff;border-top:.5px solid rgba(0,0,0,.1)}
+.view-stack-layer .contacts-count{font-size:16px;line-height:1.5;color:rgba(0,0,0,.62);padding:14px 0 24px;background:#fff;border-top:.5px solid rgba(0,0,0,.1)}
 #view .role-hero,
 .view-stack-layer .role-hero{padding:8px 24px 28px;align-items:flex-start}
-#view .role-hero>:not([hidden])~:not([hidden]){margin-left:20px}
+#view .role-hero>:not([hidden])~:not([hidden]), .phone-shell > .view-stack-layer .role-hero>:not([hidden])~:not([hidden]){margin-left:20px}
 .view-stack-layer .role-hero>:not([hidden])~:not([hidden]){margin-left:20px}
 #view .role-hero .avatar,
 .view-stack-layer .role-hero .avatar{--avatar-size:64px;border-radius:6px}
@@ -270,9 +277,9 @@ body,
 .view-stack-layer .payment-main,
 #view .payment-transfer .payment-main,
 .view-stack-layer .payment-transfer .payment-main{display:flex;align-items:center;height:auto;min-height:58px;padding:6px 10px 4px}
-#view .payment-main>:not([hidden])~:not([hidden]){margin-left:10px}
+#view .payment-main>:not([hidden])~:not([hidden]), .phone-shell > .view-stack-layer .payment-main>:not([hidden])~:not([hidden]){margin-left:10px}
 .view-stack-layer .payment-main>:not([hidden])~:not([hidden]){margin-left:10px}
-#view .payment-transfer .payment-main>:not([hidden])~:not([hidden]){margin-left:10px}
+#view .payment-transfer .payment-main>:not([hidden])~:not([hidden]), .phone-shell > .view-stack-layer .payment-transfer .payment-main>:not([hidden])~:not([hidden]){margin-left:10px}
 .view-stack-layer .payment-transfer .payment-main>:not([hidden])~:not([hidden]){margin-left:10px}
 #view .payment-main>.payment-mark,
 .view-stack-layer .payment-main>.payment-mark{width:42px;height:42px;flex:none}
@@ -280,7 +287,7 @@ body,
 .view-stack-layer .payment-redpacket .payment-main>.payment-mark{width:34px;height:42px;margin:0 4px}
 #view .payment-copy,
 .view-stack-layer .payment-copy{min-width:0;flex:1}
-#view .payment-copy>:not([hidden])~:not([hidden]){margin-top:0}
+#view .payment-copy>:not([hidden])~:not([hidden]), .phone-shell > .view-stack-layer .payment-copy>:not([hidden])~:not([hidden]){margin-top:0}
 .view-stack-layer .payment-copy>:not([hidden])~:not([hidden]){margin-top:0}
 #view .payment-title,
 .view-stack-layer .payment-title{font-size:17px;line-height:1.35;font-weight:500;color:#fff}
@@ -292,11 +299,11 @@ body,
 .view-stack-layer .more-pages{border-top:.5px solid rgba(0,0,0,.1);height:auto}
 #view .compose-panel,
 .view-stack-layer .compose-panel{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:minmax(88px,auto);padding:16px 6px 0;height:auto;min-height:200px;align-content:start}
-#view .compose-panel{grid-gap:8px 4px}
+#view .compose-panel, .phone-shell > .view-stack-layer .compose-panel{grid-gap:8px 4px}
 .view-stack-layer .compose-panel{grid-gap:8px 4px}
 #view .compose-panel button,
 .view-stack-layer .compose-panel button{display:flex;flex-direction:column;align-items:center;width:100%;height:auto;padding:0}
-#view .compose-panel button>:not([hidden])~:not([hidden]){margin-top:8px}
+#view .compose-panel button>:not([hidden])~:not([hidden]), .phone-shell > .view-stack-layer .compose-panel button>:not([hidden])~:not([hidden]){margin-top:8px}
 .view-stack-layer .compose-panel button>:not([hidden])~:not([hidden]){margin-top:8px}
 #view .compose-panel .panel-icon,
 .view-stack-layer .compose-panel .panel-icon{width:64px;height:64px;border-radius:16px;background:#fff;display:flex;align-items:center;justify-content:center;color:var(--icon-secondary)}
@@ -307,7 +314,7 @@ body,
 .compose-panel .tool-word{display:inline-block;white-space:nowrap}
 #view .panel-dots,
 .view-stack-layer .panel-dots{display:flex;justify-content:center;height:40px;padding:12px 0 0;align-items:flex-start}
-#view .panel-dots>:not([hidden])~:not([hidden]){margin-left:9px}
+#view .panel-dots>:not([hidden])~:not([hidden]), .phone-shell > .view-stack-layer .panel-dots>:not([hidden])~:not([hidden]){margin-left:9px}
 .view-stack-layer .panel-dots>:not([hidden])~:not([hidden]){margin-left:9px}
 #view .panel-dots button,
 .view-stack-layer .panel-dots button{width:7px;height:7px;min-width:0;padding:0;border-radius:50%;background:#ddd}
@@ -315,7 +322,7 @@ body,
 .view-stack-layer .panel-dots button.active{background:#7b7b7b}
 #view .emoji-toolbar,
 .view-stack-layer .emoji-toolbar{height:56px;padding:6px 8px;background:#f6f6f6}
-#view .emoji-toolbar>:not([hidden])~:not([hidden]){margin-left:8px}
+#view .emoji-toolbar>:not([hidden])~:not([hidden]), .phone-shell > .view-stack-layer .emoji-toolbar>:not([hidden])~:not([hidden]){margin-left:8px}
 .view-stack-layer .emoji-toolbar>:not([hidden])~:not([hidden]){margin-left:8px}
 #view .emoji-toolbar button,
 .view-stack-layer .emoji-toolbar button{width:44px;height:44px;border-radius:8px;padding:0}
@@ -339,17 +346,13 @@ body,
 .view-stack-layer .emoji-scroll h3:not(.recent-emoji-heading){font-size:14px;line-height:1.43;color:rgba(0,0,0,.55);font-weight:400;margin:0 0 6px;transform:none}
 #view .emoji-grid,
 .view-stack-layer .emoji-grid{grid-template-columns:repeat(7,30px);justify-content:space-between;margin:0 0 9px}
-#view .emoji-grid{grid-gap:0}
+#view .emoji-grid, .phone-shell > .view-stack-layer .emoji-grid{grid-gap:0}
 .view-stack-layer .emoji-grid{grid-gap:0}
 #view .emoji-grid button,
 .view-stack-layer .emoji-grid button{width:30px;height:47.5px;padding:0;border-radius:6px;overflow:visible}
 #view .emoji-grid .wechat-emoji,
 .view-stack-layer .emoji-grid .wechat-emoji{transform:scale(1.24)}
-#view .emoji-action-backdrop,
-.view-stack-layer .emoji-action-backdrop{left:auto;right:0;width:150px;height:calc(60px + var(--safe-bottom));background:linear-gradient(to right,transparent,#ececec 18%)}
-#view .emoji-floating,
-.view-stack-layer .emoji-floating{right:14px;bottom:var(--safe-bottom)}
-#view .emoji-floating>:not([hidden])~:not([hidden]){margin-left:15px}
+#view .emoji-floating>:not([hidden])~:not([hidden]), .phone-shell > .view-stack-layer .emoji-floating>:not([hidden])~:not([hidden]){margin-left:15px}
 .view-stack-layer .emoji-floating>:not([hidden])~:not([hidden]){margin-left:15px}
 #view .emoji-floating button,
 .view-stack-layer .emoji-floating button{min-width:53px;width:auto;height:auto;min-height:44px;padding:0 10px;border-radius:6px;box-shadow:none;font-size:17px}
@@ -415,11 +418,11 @@ body,
 #view .conversation-actions button,
 .view-stack-layer .conversation-actions button{width:auto;padding:0 16px;font-size:17px;white-space:nowrap}
 #view .conversation-actions button.unread-action,
-.view-stack-layer .conversation-actions button.unread-action{width:100px;background:#fa9d3b}
+.view-stack-layer .conversation-actions button.unread-action{width:100px;background:#946022}
 #view .conversation-actions button.hide-action,
-.view-stack-layer .conversation-actions button.hide-action{width:83px;background:#fa9d3b}
+.view-stack-layer .conversation-actions button.hide-action{width:83px;background:#676971}
 #view .conversation-actions button.delete-action,
-.view-stack-layer .conversation-actions button.delete-action{width:66px;background:#fa5151}
+.view-stack-layer .conversation-actions button.delete-action{width:66px;background:#c33939}
 #view .conversation.swiped,
 .view-stack-layer .conversation.swiped{transform:translateX(-249px)}
 #view>.topbar.moments-topbar,
@@ -432,7 +435,7 @@ body,
 .view-stack-layer .chat-search-caption{margin:0 0 20px;text-align:center;font-size:14px;line-height:1.43;color:rgba(0,0,0,.3)}
 #view .chat-search-grid,
 .view-stack-layer .chat-search-grid{display:grid;grid-template-columns:repeat(3,1fr)}
-#view .chat-search-grid{grid-gap:20px 0}
+#view .chat-search-grid, .phone-shell > .view-stack-layer .chat-search-grid{grid-gap:20px 0}
 .view-stack-layer .chat-search-grid{grid-gap:20px 0}
 #view .chat-search-grid>button,
 .view-stack-layer .chat-search-grid>button,
@@ -445,18 +448,18 @@ body,
 #view .chat-search-grid button[aria-pressed=true],
 .view-stack-layer .chat-search-grid button[aria-pressed=true]{color:var(--green);font-weight:500}
 #view .chat-search-reset,
-.view-stack-layer .chat-search-reset{display:block;margin:20px auto 0;font-size:14px;color:rgba(0,0,0,.5)}
+.view-stack-layer .chat-search-reset{display:block;min-height:44px;margin:16px auto 0;font-size:14px;color:var(--ink-secondary)}
 #view .new-friends-search,
 .view-stack-layer .new-friends-search{display:block;width:100%;padding:8px;background:#ededed}
 #view .new-friends-search .search-input-wrap,
 .view-stack-layer .new-friends-search .search-input-wrap{height:auto;min-height:36px;padding:4px 10px;border-radius:8px;font-size:17px;--editable-font-size:17px;color:#b2b2b2}
-#view .new-friends-search .search-input-wrap>:not([hidden])~:not([hidden]){margin-left:6px}
+#view .new-friends-search .search-input-wrap>:not([hidden])~:not([hidden]), .phone-shell > .view-stack-layer .new-friends-search .search-input-wrap>:not([hidden])~:not([hidden]){margin-left:6px}
 .view-stack-layer .new-friends-search .search-input-wrap>:not([hidden])~:not([hidden]){margin-left:6px}
 #view .new-friends-search .search-input-wrap .icon,
 .view-stack-layer .new-friends-search .search-input-wrap .icon{width:20px;height:20px;color:var(--icon-muted)}
 #view .new-friend-row,
 .view-stack-layer .new-friend-row{min-height:64px;padding:8px 16px}
-#view .new-friend-row>:not([hidden])~:not([hidden]){margin-left:12px}
+#view .new-friend-row>:not([hidden])~:not([hidden]), .phone-shell > .view-stack-layer .new-friend-row>:not([hidden])~:not([hidden]){margin-left:12px}
 .view-stack-layer .new-friend-row>:not([hidden])~:not([hidden]){margin-left:12px}
 #view .new-friend-row .contact-tool,
 .view-stack-layer .new-friend-row .contact-tool{width:44px;height:44px;border-radius:4px}
@@ -574,3 +577,7 @@ body,
 #view .chat-messages .sticker-bubble .message-image,
 .view-stack-layer .chat-messages .sticker-bubble .message-image{max-width:112px;max-height:112px;border-radius:0;object-fit:contain}
 
+
+/* Retry stays touchable even when the error text wraps on phones. */
+.phone-shell .voice-transcript > button[data-transcribe],
+.phone-shell [role="alert"] > button[data-day-page]{min-width:44px;min-height:44px}

@@ -5,12 +5,12 @@
 .first-notice{position:fixed;top:0;right:0;bottom:0;left:0;margin:auto;padding:0;width:min(358px, calc(100% - 32px));max-width:none;max-height:calc(100vh - 36px);max-height:min(680px, calc(100vh - max(18px, env(safe-area-inset-top)) - max(18px, env(safe-area-inset-bottom))));overflow:hidden;border:0;border-radius:20px;background:#fff;color:#1d2621;box-shadow:0 12px 40px rgb(10 29 21 / 13%);font-family:inherit}
 .first-notice[open]{display:flex;flex-direction:column}
 .first-notice::backdrop{background:transparent}
-.notice-reading{text-align:left;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:24px 22px 4px;scrollbar-width:thin;line-break:strict;overflow-wrap:break-word}
+.notice-reading{text-align:left;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:24px 22px 4px;line-break:normal;overflow-wrap:break-word}
 .notice-reading:focus-visible{outline:2px solid #21764e;outline-offset:-3px}
 #notice-title{text-align:center;margin:0 0 12px;font-size:1.3125rem;font-weight:650;line-height:1.4;outline:none}
 .notice-intro,
 .notice-letter p,
-.notice-conditions{margin:0;font-size:.9375rem;line-height:1.65;text-wrap:pretty}
+.notice-conditions{margin:0;font-size:.9375rem;line-height:1.65}
 .notice-conditions{margin:12px 0 16px;padding:10px 14px 10px 38px;border-radius:10px;background:#f1f7f3;color:#233d30;list-style:decimal outside}
 .notice-intro span{display:inline-block;max-width:100%}
 .notice-conditions li{padding-left:3px}
@@ -29,3 +29,10 @@
 .notice-reading{padding:18px 16px 2px}
 .notice-actions{padding:12px 16px 16px}
 }
+
+/* Only active on browsers without native modal dialogs. */
+html[data-pipi-dialog-fallback] dialog:not([open]){display:none!important}
+html[data-pipi-dialog-fallback] dialog[open]{position:fixed;pointer-events:auto}
+html[data-pipi-dialog-fallback] #view .notice-shade{background:rgba(21,29,25,.39)}
+html[data-pipi-dialog-fallback] .first-notice[open]{height:fit-content}
+html[data-pipi-dialog-fallback] .dialog-fallback-shade{display:block;position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(17,23,20,.36);pointer-events:auto;touch-action:none}

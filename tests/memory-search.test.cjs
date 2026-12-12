@@ -54,6 +54,9 @@ test('month browsing uses phone timezone, stable chronological pages and cross-m
   const response=await fetch(origin+'/api/setup',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({password:'local-month-test-123',displayName:'month QA'})});
   assert.equal(response.status,200);const setup=await response.json(),roleId=setup.state.roles[0].id;
   const headers={Origin:origin,Cookie:response.headers.get('set-cookie').split(';')[0],'X-CSRF-Token':setup.csrfToken,'Content-Type':'application/json'};
+  // Historical browsing fixtures must not be archived by the unrelated daily lifecycle job.
+  const configured=await fetch(origin+'/api/engine/modules',{method:'POST',headers,body:JSON.stringify({id:'memory',values:{enabled:true,autoExtract:false,enableDecay:false}})});
+  assert.equal(configured.status,200);
   const state=JSON.parse(app.db.prepare('SELECT json FROM app WHERE id=1').get().json);state.settings.timezone='America/Los_Angeles';
   state.memories=[{id:'legacy-undated',roleId,content:'searchable unknown legacy'},{id:'nov-a',roleId,content:'duplicate mirror',createdAt:1},{id:'archive',roleId,content:'archived mirror',createdAt:1}];
   const put=(id,createdAt,extra={})=>MS.upsertCard(dataDir,state,roleId,{id,createdAt:Date.parse(createdAt),updatedAt:1,content:'searchable '+id,...extra},{skipMirrorSync:true});

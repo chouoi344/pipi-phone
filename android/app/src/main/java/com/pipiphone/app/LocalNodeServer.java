@@ -24,20 +24,32 @@ import java.util.ArrayList;
 import java.util.TimeZone;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
-/** One runtime per application process. Only its owner thread touches V8. */
+/** Only the owner thread uses V8, except Javet's thread-safe termination signal. */
 final class LocalNodeServer {
     interface Callback { void ready(TrustedOrigin origin); void failed(String message); }
     private static final String TAG="PipiLocalNode";
     private static final Handler main=new Handler(Looper.getMainLooper());
     private static final ExecutorService control=Executors.newSingleThreadExecutor();
+    private static final long START_TIMEOUT_MS=30000, STOP_TIMEOUT_MS=10000;
+    // This clock must never share the HTTP control queue: a stuck shutdown cannot stop recovery.
+    private static final ScheduledExecutorService watchdog=Executors.newSingleThreadScheduledExecutor(runnable->{
+        Thread thread=new Thread(runnable,"PipiLocalNodeWatchdog");thread.setDaemon(true);return thread;
+    });
     private static final ArrayList<Callback> pending=new ArrayList<>();
     private static Instance current;
     private static class Instance {
         final Context context;
         final String secret;
         TrustedOrigin origin;
-        boolean stopping;
+        volatile boolean stopping;
+        volatile Thread thread;
+        volatile NodeRuntime runtime;
+        volatile long stoppingSince;
+        final AtomicBoolean checkpointPending=new AtomicBoolean();
         Instance(Context context){
             this.context=context.getApplicationContext();
             byte[] bytes=new byte[32];new SecureRandom().nextBytes(bytes);
@@ -49,6 +61,26 @@ final class LocalNodeServer {
     static synchronized String gate(String origin){
         return current!=null&&current.origin!=null&&!current.stopping&&current.origin.value.equals(origin)?current.secret:null;
     }
+    static synchronized String currentOrigin(){
+        return current!=null&&current.origin!=null&&!current.stopping?current.origin.value:null;
+    }
+    static TrustedOrigin startBlocking(Context context,long timeoutMs){
+        final java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
+        final TrustedOrigin[] holder=new TrustedOrigin[1];
+        start(context.getApplicationContext(),new Callback(){
+            @Override public void ready(TrustedOrigin origin){holder[0]=origin;latch.countDown();}
+            @Override public void failed(String message){latch.countDown();}
+        });
+        try{latch.await(timeoutMs,java.util.concurrent.TimeUnit.MILLISECONDS);}
+        catch(InterruptedException interrupted){Thread.currentThread().interrupt();}
+        return holder[0];
+    }
+    static synchronized boolean isReady(){
+        return current!=null&&!current.stopping&&current.origin!=null;
+    }
+    static synchronized void prewarm(Context context){
+        if(current==null)launch(context.getApplicationContext());
+    }
     static synchronized void start(Context context,Callback callback){
         if(current!=null&&!current.stopping&&current.origin!=null){
             TrustedOrigin ready=current.origin;main.post(()->callback.ready(ready));return;
@@ -58,15 +90,18 @@ final class LocalNodeServer {
     }
     private static void launch(Context context){
         Instance instance=new Instance(context);current=instance;
-        new Thread(()->run(instance),"PipiLocalNode").start();
+        instance.thread=new Thread(()->run(instance),"PipiLocalNode");
+        watchdog.schedule(()->startupTimedOut(instance),START_TIMEOUT_MS,TimeUnit.MILLISECONDS);
+        instance.thread.start();
     }
     private static synchronized void listening(Instance instance,int port){
         instance.origin=TrustedOrigin.parse("http://127.0.0.1:"+port);
-        if(instance.stopping){shutdown(instance);return;}
+        if(current!=instance||instance.stopping){shutdown(instance);return;}
         for(Callback callback:pending)main.post(()->callback.ready(instance.origin));
         pending.clear();Log.i(TAG,"Listening on "+instance.origin.value);
     }
     private static synchronized void finished(Instance instance,String failure){
+        if(current!=instance)return;
         current=null;
         if(instance.stopping&&!pending.isEmpty()){launch(instance.context);return;}
         for(Callback callback:pending)main.post(()->callback.failed(failure));
@@ -80,58 +115,121 @@ final class LocalNodeServer {
             String cache=context.getCacheDir().getAbsolutePath(),zone=TimeZone.getDefault().getID();
             Os.setenv("TMPDIR",cache,true);Os.setenv("TZ",zone,true);
             JSONObject config=new JSONObject().put("cache",cache).put("zone",zone).put("app",app.getAbsolutePath())
+                    .put("weatherMode",BuildConfig.LOCAL_WEATHER_MODE)
                     .put("data",new File(context.getFilesDir(),"local-node-data").getAbsolutePath()).put("secret",instance.secret);
+            CompanionProfile.configure(context,config);
             try(NodeRuntime node=V8Host.getNodeI18nInstance().createV8Runtime();V8ValueObject bridge=node.createV8ValueObject()){
-                String[] jsError={null};
-                bridge.bind(new LocalImageProcessor());node.getGlobalObject().set("__pipiNativeImage",bridge);
-                IJavetDirectCallable.NoThisAndNoResult<Exception> ready=args->listening(instance,Integer.parseInt(args[0].toString()));
-                IJavetDirectCallable.NoThisAndNoResult<Exception> failed=args->jsError[0]=args[0].toString();
-                node.getGlobalObject().bindFunction(new JavetCallbackContext("pipiNodeReady",JavetCallbackType.DirectCallNoThisAndNoResult,ready));
-                node.getGlobalObject().bindFunction(new JavetCallbackContext("pipiNodeFailed",JavetCallbackType.DirectCallNoThisAndNoResult,failed));
-                node.getExecutor("const pipiNodeConfig="+config+";\n"+text(context.getAssets(),"start-local-node.js")).executeVoid();
-                node.await();
-                if(jsError[0]!=null)throw new IOException(jsError[0]);
+                instance.runtime=node;
+                try{
+                    if(instance.stopping)return;
+                    String[] jsError={null};
+                    bridge.bind(new LocalImageProcessor());node.getGlobalObject().set("__pipiNativeImage",bridge);
+                    IJavetDirectCallable.NoThisAndNoResult<Exception> ready=args->listening(instance,Integer.parseInt(args[0].toString()));
+                    IJavetDirectCallable.NoThisAndNoResult<Exception> failed=args->jsError[0]=args[0].toString();
+                    node.getGlobalObject().bindFunction(new JavetCallbackContext("pipiNodeReady",JavetCallbackType.DirectCallNoThisAndNoResult,ready));
+                    node.getGlobalObject().bindFunction(new JavetCallbackContext("pipiNodeFailed",JavetCallbackType.DirectCallNoThisAndNoResult,failed));
+                    node.getExecutor("const pipiNodeConfig="+config+";\n"+text(context.getAssets(),"start-local-node.js")).executeVoid();
+                    node.await();
+                    if(jsError[0]!=null)throw new IOException(jsError[0]);
+                }finally{instance.runtime=null;}
             }
-        }catch(Throwable error){Log.e(TAG,"Local runtime failed",error);failure="本机服务启动失败："+error.getMessage();}
+        }catch(Throwable error){
+            // Javet exceptions may contain the embedded JS source, including boot secrets.
+            Log.e(TAG,"Local runtime failed: "+error.getClass().getSimpleName());
+            failure=CompanionProfile.enabled(instance.context)
+                    ?"请检查网络，等服务器回复结束后重试。也可从连接设置切回服务器。"
+                    :"本机服务启动失败，请重新连接";
+        }
         finally{finished(instance,failure);}
     }
     static synchronized void stop(Context context){
-        if(current==null||current.stopping)return;
-        current.stopping=true;
         ArrayList<Callback> dropped=new ArrayList<>(pending);pending.clear();
         for(Callback callback:dropped)main.post(()->callback.failed("本机服务已停止"));
+        if(current==null||current.stopping)return;
+        markStopping(current);
         if(current.origin!=null)shutdown(current);
+    }
+    private static void markStopping(Instance instance){
+        instance.stopping=true;instance.stoppingSince=System.nanoTime();
+        watchdog.schedule(()->recoverStopped(instance),STOP_TIMEOUT_MS,TimeUnit.MILLISECONDS);
+    }
+    private static synchronized void startupTimedOut(Instance instance){
+        if(current!=instance||instance.origin!=null||instance.stopping)return;
+        for(Callback callback:pending)main.post(()->callback.failed("本机服务启动超时，请重新连接"));
+        pending.clear();markStopping(instance);
+    }
+    private static void forceStop(Instance instance){
+        Thread thread=instance.thread;if(thread!=null)thread.interrupt();
+        NodeRuntime runtime=instance.runtime;
+        if(runtime!=null){
+            try{runtime.terminateExecution();}
+            catch(RuntimeException error){Log.w(TAG,"Runtime termination failed",error);}
+        }
+    }
+    private static void recoverStopped(Instance instance){
+        synchronized(LocalNodeServer.class){
+            if(current!=instance||!instance.stopping)return;
+            current=null;
+            if(!pending.isEmpty())launch(instance.context);
+        }
+        // Native cleanup also stays off the watchdog, preserving deadlines for the next runtime.
+        Thread cleanup=new Thread(()->forceStop(instance),"PipiLocalNodeCleanup");
+        cleanup.setDaemon(true);cleanup.start();
     }
     private static void shutdown(Instance instance){
         control.execute(()->{
             try{request(instance,"/__local/shutdown","POST");}
             catch(IOException error){
                 Log.w(TAG,"Shutdown request failed",error);
-                synchronized(LocalNodeServer.class){
-                    if(current==instance&&!pending.isEmpty()){
-                        ArrayList<Callback> waiters=new ArrayList<>(pending);pending.clear();
-                        for(Callback callback:waiters)main.post(()->callback.failed("本机服务无响应，请重新打开应用"));
-                    }
-                }
+                forceStop(instance);
             }
         });
     }
     static synchronized void checkpoint(Context context){
         Instance instance=current;
         if(instance==null||instance.origin==null||instance.stopping)return;
-        control.execute(()->{try{request(instance,"/__local/checkpoint","POST");}catch(IOException error){Log.w(TAG,"Checkpoint failed",error);}});
+        if(!instance.checkpointPending.compareAndSet(false,true))return;
+        control.execute(()->{
+            instance.checkpointPending.set(false);
+            if(instance.stopping)return;
+            try{request(instance,"/__local/checkpoint","POST");}catch(IOException error){Log.w(TAG,"Checkpoint failed",error);}
+        });
+    }
+    static synchronized void wake(Context context){
+        Instance instance=current;
+        if(instance==null||instance.origin==null||instance.stopping)return;
+        control.execute(()->{try{request(instance,"/__local/wake","POST");}catch(IOException error){Log.w(TAG,"Wake failed",error);}});
+    }
+    static boolean wakeBlocking(Context context){
+        Instance instance;
+        synchronized(LocalNodeServer.class){instance=current;}
+        if(instance==null||instance.origin==null||instance.stopping)return false;
+        try{request(instance,"/__local/wake?force=1","POST");return true;}
+        catch(IOException error){Log.w(TAG,"Blocking wake failed",error);return false;}
     }
     static synchronized void ensureHealthy(Context context,Callback callback){
         Instance instance=current;
         if(instance==null||instance.stopping||instance.origin==null){start(context,callback);return;}
+        AtomicBoolean answered=new AtomicBoolean();
+        Runnable reconnect=()->{
+            if(!answered.compareAndSet(false,true))return;
+            synchronized(LocalNodeServer.class){
+                if(current==instance)stop(context);
+                start(context,callback);
+            }
+        };
+        // Queue congestion and an unresponsive HTTP body both have an independent deadline.
+        watchdog.schedule(reconnect,8000,TimeUnit.MILLISECONDS);
         control.execute(()->{
-            try{request(instance,"/api/status","GET");main.post(()->callback.ready(instance.origin));}
-            catch(IOException error){
+            try{
+                request(instance,"/api/status","GET");
                 synchronized(LocalNodeServer.class){
-                    if(current==instance)stop(context);
-                    start(context,callback);
+                    if(!answered.compareAndSet(false,true))return;
+                    if(current==instance&&!instance.stopping)main.post(()->callback.ready(instance.origin));
+                    else start(context,callback);
                 }
             }
+            catch(IOException error){reconnect.run();}
         });
     }
     private static void request(Instance instance,String path,String method)throws IOException{

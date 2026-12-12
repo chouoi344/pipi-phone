@@ -1,5 +1,18 @@
-/* SPDX-License-Identifier: GPL-3.0-only — Safe-area layout with empty desktop preview space. */
+/* SPDX-License-Identifier: GPL-3.0-only */
 .phone-safe-probe{position:fixed;left:0;top:0;width:0;height:0;box-sizing:content-box;padding:var(--safe-top,0px) var(--safe-right,0px) var(--safe-bottom,0px) var(--safe-left,0px);visibility:hidden;pointer-events:none}
+/* A page-level fallback for mobile windows that can still rotate. Keep
+   mounted editors and sheets intact, including dialogs in the top layer. */
+#portrait-notice:not([open]){display:none}
+#portrait-notice[open]{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;flex-direction:column;box-sizing:border-box;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:16px;border:0;border-radius:0;background:#f7f8f9;color:#172421;text-align:center;font:inherit;overscroll-behavior:contain}
+#portrait-notice::backdrop{background:#f7f8f9}
+#portrait-notice svg{color:#138458}
+#portrait-notice h2{margin:14px 0 6px;font-size:20px;line-height:1.4;font-weight:600}
+#portrait-notice p{margin:0;color:#515e59;font-size:15px;line-height:1.55}
+html[data-skin="waterdrop"] #portrait-notice[open]{background:radial-gradient(ellipse at 30% 20%,#f7fcff,#dcece8 74%,#cee5e1)}
+html[data-skin="waterdrop"] #portrait-notice svg{color:#296462}
+html[data-pipi-portrait-required] .phone-shell,html[data-pipi-portrait-required] .phone-shell dialog{visibility:hidden!important;pointer-events:none!important;opacity:0!important}
+html[data-pipi-portrait-required] .phone-shell *{pointer-events:none!important}
+html[data-pipi-portrait-required] .phone-shell dialog::backdrop{background:transparent;pointer-events:none}
 .view{background:var(--frame-top-bg,var(--bg))}
 /* Android already resizes the WebView for the keyboard. Use 100% (never 100vh, which stays at large viewport height on Android 14/15 WebView) and keep --app-height in exact pixels for calc(). */
 html[data-pipi-ime-resized="true"]:not([data-pipi-ime-fallback="true"]) .phone-shell{height:100%;--viewport-top:0px}
@@ -25,9 +38,16 @@ html[data-pipi-ime-resized="true"]:not([data-pipi-ime-fallback="true"]) .phone-s
 .lightbox button{top:calc(var(--safe-top) + 12px);right:calc(var(--safe-right) + 12px)}
 @media(prefers-reduced-motion:reduce){
 .modal-parent-underlay .page-editor{animation:none}
+/* The reduced-motion duration on * must not defer safe-area measurement
+   or bottom navigation hit targets to a later frame. */
+.phone-safe-probe,.view-stack-layer>.bottom-tabs{transition-property:none}
 }
 .phone-shell input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]):not([type=button]):not([type=submit]):not([type=reset]),
 .phone-shell textarea,
 .phone-shell select,
 .phone-shell [contenteditable=true],
 .phone-shell [contenteditable=plaintext-only]{font-size:max(16px,var(--editable-font-size,1em))!important}
+
+/* Keep controls with their own layer. A photo viewer is restored on Back. */
+#overlay .modal-parent-underlay {isolation:isolate}
+#overlay .modal-parent-underlay > .image-viewer {visibility:hidden;pointer-events:none}

@@ -15,9 +15,14 @@ public final class PhoneNotificationsJobServiceTest {
     static void reset(){PhoneNotifications.reset();AppMode.local=false;PhoneNotificationsService.running=false;Handler.drain();}
     public static void main(String[] args) throws Exception {
         reset();AppMode.local=true;PhoneNotificationsJobService local=new PhoneNotificationsJobService();
-        check(!local.onStartJob(new JobParameters(2003))&&PhoneNotifications.syncs.get()==0,"local mode started a persisted catch-up job");passed++;
+        check(local.onStartJob(new JobParameters(2003)),"local mode catch-up job did not start");finished(local);
+        check(local.finishes==1&&PhoneNotifications.syncs.get()==1,"local mode catch-up job did not complete sync");passed++;
         reset();PhoneNotificationsJobService blocked=new PhoneNotificationsJobService();JobParameters reconnect=new JobParameters(2003);
         PhoneNotifications.enabled=false;check(!blocked.onStartJob(reconnect)&&!blocked.onStopJob(reconnect),"disabled job revived");PhoneNotifications.enabled=true;PhoneNotifications.fcm=true;check(!blocked.onStartJob(reconnect)&&!blocked.onStopJob(reconnect),"FCM and realtime competed");PhoneNotifications.fcm=false;PhoneNotificationsService.running=true;check(!blocked.onStartJob(reconnect)&&!blocked.onStopJob(reconnect),"running stream duplicated");passed++;
+        reset();PhoneNotifications.fcm=true;PhoneNotificationsJobService registration=new PhoneNotificationsJobService();
+        check(registration.onStartJob(new JobParameters(2002)),"FCM registration check not scheduled");finished(registration);
+        check(FcmTransport.checks==1&&PhoneNotifications.syncs.get()==0&&PhoneNotifications.resumes.get()==0,"FCM check started duplicate delivery");
+        PhoneNotifications.fcm=false;PhoneNotificationsService.running=true;
         PhoneNotificationsService.streamStale=true;
         check(blocked.onStartJob(reconnect),"a failed live stream must still allow catch-up");finished(blocked);check(blocked.finishes==1,"stale stream catch-up completed");passed++;
         PhoneNotificationsService.streamStale=false;

@@ -73,8 +73,9 @@ test('native switch cleanup has an independent deadline, stale callback protecti
   const form=fs.readFileSync(path.join(__dirname,'../android/app/src/main/java/com/pipiphone/app/FirstConnectionForm.java'),'utf8');
   const gate=form.slice(form.indexOf('    @Override public void cancel()'),form.indexOf('    public void setBusy('));
   const cancel=main.slice(main.indexOf('    private void cancelFirstConnection()'),main.indexOf('    private void loginConnection('));
+  sources['com/pipiphone/app/AppMode.java']='package com.pipiphone.app;final class AppMode {enum Value {UNSET,LOCAL,SERVER} static Value current(Object context){return Value.SERVER;}}';
   sources['com/pipiphone/app/FormGate.java']='package com.pipiphone.app;class FormGate extends android.app.Dialog {boolean cleanupInProgress;'+gate+'}';
-  sources['com/pipiphone/app/CancelOwner.java']='package com.pipiphone.app;class CancelOwner {FormGate connectionForm=new FormGate();ServerSwitchCleanup serverSwitchCleanup;int loginGeneration,finishes;boolean initialConnect;void finish(){finishes++;}'+cancel+'void attempt(){cancelFirstConnection();}}';
+  sources['com/pipiphone/app/CancelOwner.java']='package com.pipiphone.app;class CancelOwner {FormGate connectionForm=new FormGate();ServerSwitchCleanup serverSwitchCleanup;int loginGeneration,finishes;boolean initialConnect;void finish(){finishes++;}void showFirstLaunchMode(){}'+cancel+'void attempt(){cancelFirstConnection();}}';
   for(const [name,source]of Object.entries(sources)){const file=path.join(output,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,source);}
   const production=path.resolve(__dirname,'../android/app/src/main/java/com/pipiphone/app');
   execFileSync(path.join(jdk,'bin','javac'),['-encoding','UTF-8','-cp',jar,'-d',output,...Object.keys(sources).map(name=>path.join(output,name)),path.join(production,'ServerSwitchCleanup.java'),path.resolve(__dirname,'../android/tests/ServerSwitchCleanupTest.java')],{stdio:'pipe',windowsHide:true});

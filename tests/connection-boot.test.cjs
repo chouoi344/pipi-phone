@@ -31,6 +31,25 @@ test('rate limiting and incompatible versions have distinct messages and retry p
  ctx.showBootError({code:'CLIENT_PROTOCOL'});assert.equal(ctx.bootBlocked,true);assert.match(notices[1],/更新/);assert.equal(actions[1],'pause');
  ctx.showBootError({status:503});assert.match(notices[2],/服务器异常/);ctx.showBootError({status:502});assert.deepEqual(actions,[7000,'pause']);
 });
+test('IndexedDB interrupted opens can be retried in the same tab, while access denial disables the cache',async()=>{
+  const entries=new Map(),scope='a'.repeat(64),store={getItem:k=>entries.get(k)??null,setItem:(k,v)=>entries.set(k,v),removeItem:k=>entries.delete(k)};
+  let attempts=0;
+  const cache=Cache.create({storage:store,indexedDB:{open(){
+    attempts++;
+    if(attempts===1)throw new DOMException('Interrupted','AbortError');
+    const request={error:new DOMException('Failed',attempts===2?'UnknownError':'SecurityError')};
+    queueMicrotask(()=>request.onerror());
+    return request;
+  }}});
+  await assert.rejects(cache.bind(scope),{name:'AbortError'});
+  assert.equal(cache.available,true);
+  await assert.rejects(cache.preload(),{name:'UnknownError'});
+  assert.equal(cache.available,true);
+  await assert.rejects(cache.preload(),{code:'CACHE_UNAVAILABLE'});
+  assert.equal(cache.available,false);
+  await assert.rejects(cache.preload(),{code:'CACHE_UNAVAILABLE'});
+  assert.equal(attempts,3);
+});
 for(const condition of ['blocked','timeout'])test('IndexedDB '+condition+' allows online startup and closes a late handle',async()=>{
   const entries=new Map(),scope='a'.repeat(64),store={getItem:k=>entries.get(k)??null,setItem:(k,v)=>entries.set(k,v),removeItem:k=>entries.delete(k),get length(){return entries.size;}};
   let req,expire,closed=0;
@@ -43,9 +62,11 @@ for(const condition of ['blocked','timeout'])test('IndexedDB '+condition+' allow
   req.result={close(){closed++;}};req.onsuccess();assert.equal(closed,1);
 });
 test('a throwing skin observer is diagnosed and does not discard the next state or block other observers',()=>{
- const calls=[],ctx=vm.createContext({state:{revision:1,messages:[]},pendingSends:new Map(),sessionConfirmed:true,view:{},sessionWritable:()=>false,route:{name:'chats'},
+ const calls=[],ctx=vm.createContext({state:{revision:1,roles:[],messages:[]},pendingSends:new Map(),failedSends:new Map(),sessionConfirmed:true,view:{},sessionWritable:()=>false,route:{name:'chats'},
    recordConnectionIssue:reason=>calls.push(reason),trackNewChatMessages:()=>calls.push('track'),CustomEvent:class{},scheduleRender(){},window:{PipiStateSync:{observe(){calls.push('commit');}},
    WaterdropChat:{observeState(){throw Error('simulated observer');}},PipiViewStack:{observeChatState(){calls.push('motion');}},PipiChatNotice:{observeState(){calls.push('notice');}}}});
  vm.runInContext(source.slice(source.indexOf('  function setState('),source.indexOf('  function onStateChange(')),ctx);
- ctx.setState({revision:2,messages:[]});assert.equal(ctx.state.revision,2);assert.deepEqual(calls,['skin-observer','motion','notice','track','commit']);
+ ctx.setState({revision:2,roles:[],messages:[]});assert.equal(ctx.state.revision,2);assert.deepEqual(calls,['skin-observer','motion','notice','track','commit']);
+ for(const malformed of [null,{}, {state:{revision:3,roles:[],messages:[]}}, {sync:{}}, {revision:3,roles:[]}])ctx.setState(malformed);
+ assert.equal(ctx.state.revision,2);assert.deepEqual(calls,['skin-observer','motion','notice','track','commit']);
 });

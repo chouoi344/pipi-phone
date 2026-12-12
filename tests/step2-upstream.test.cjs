@@ -50,13 +50,17 @@ test('语音 401/403 立即失败，原始响应留在 Error 内部，聊天与�
   }
   assert.deepEqual(waits,[]);
 });
-test('转写遇 408、理解遇 429、瞬时断线各最多重试两次，每次调用单独记用量',async t=>{
+test('转写和理解遇明确 408、429 可重试，已提交断线不重发，每次单独记用量',async t=>{
   const waits=[];t.mock.method(require('node:timers/promises'),'setTimeout',async ms=>waits.push(ms));
   for(const [run,status]of [[P.transcribe,408],[P.understandVoice,429],[P.transcribe,'network']]){
     const f=await fixture(t,(_,res,n)=>{
       if(n<3){if(status==='network')return res.destroy();res.writeHead(status);return res.end('{}');}
       res.end(JSON.stringify({choices:[{message:{content:run===P.understandVoice?'{"text":"收到","voiceEmotion":"","contentEmotion":""}':'收到'}}]}));
     }),logs=[],before=waits.length;
+    if(status==='network'){
+      await assert.rejects(run(f.state('stt'),audio,{onUsage:row=>logs.push(row)}),{resultUnknown:true});
+      assert.equal(f.seen.length,1);assert.equal(waits.length,before);assert.equal(logs.length,1);continue;
+    }
     const result=await run(f.state('stt'),audio,{onUsage:row=>logs.push(row)});
     assert.equal(typeof result==='string'?result:result.text,'收到');assert.equal(f.seen.length,3);assert.deepEqual(waits.slice(before),[1000,2000]);assert.deepEqual(logs.map(row=>row.success),[false,false,true]);
   }

@@ -69,7 +69,6 @@
   }
 
   function bindOverview(){
-    if(P().isLocalMode?.()){P().blockServerOnly();return;}
     const region=document.querySelector('#view [data-reminder-overview]');
     const content=region.closest('.content');
     const form=content.querySelector('#engine-module-form');
@@ -190,7 +189,7 @@
       <div data-repeat-field="once daily weekly">${window.PipiPicker.date('time',time,{name:'time',label:'时间',required:true})}</div>
       <fieldset class="reminder-repeat" data-repeat-field="weekly"><legend>星期</legend><div class="reminder-repeat-options reminder-weekdays">${weekdays.map((label,day)=>`<label><input type="checkbox" name="weekday" value="${day}" ${selectedDays.includes(day)?'checked':''}><span>${label}</span></label>`).join('')}</div></fieldset>
       <label class="form-field" data-repeat-field="interval"><span class="field-label">每隔多少小时</span><input name="hours" type="number" value="${esc(hours)}" min="${esc(minHours)}" max="8784" step="any" required inputmode="decimal"></label>
-      <p class="small-note">按小手机时区 ${esc(timezone())} 执行。${job&&!job.userRequested?'AI 安排的提醒遵守全局免打扰。':'到点直接在这位好友的聊天里发送。'}</p>
+      <p class="small-note">按屁屁机时区 ${esc(timezone())} 执行。${job&&!job.userRequested?'AI 安排的提醒遵守全局免打扰。':'到点直接在这位好友的聊天里发送。'}</p>
     </div>`;
     P().openModal(title,fields,async form=>{
       const note=form.elements.note.value.trim();
@@ -220,7 +219,6 @@
   }
 
   function bind(roleId){
-    if(P().isLocalMode?.()){P().blockServerOnly();return;}
     for(const button of document.querySelectorAll('#view [data-reminder-action]'))button.onclick=()=>{
       const view=entry(roleId);
       switch(button.dataset.reminderAction){

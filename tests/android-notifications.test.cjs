@@ -16,6 +16,23 @@ function add(value,id,createdAt,extra={}){
   value.messages.push({id,roleId:value.roles[0].id,sender:'assistant',status:'sent',type:'text',content:'正文不应发往通知接口',createdAt,...extra});
 }
 
+test('native clients request friend identity and body independently, preserving legacy contracts',()=>{
+  const value=state(),avatar='/api/media/'+'a'.repeat(32)+'.jpg';
+  value.roles[0].avatar=avatar;
+  const first=N.view(value,null,1000);
+  add(value,'private',1001);
+  for(const name of [false,true])for(const preview of [false,true]){
+    const result=N.view(value,first.cursor,1001,{name,preview});
+    assert.equal(result.conversations[0].name,name?'隔离好友':undefined);
+    assert.equal(result.conversations[0].avatar,name?avatar:undefined);
+    assert.equal(result.messages[0].preview,preview?'正文不应发往通知接口':undefined);
+    assert.equal(result.conversations[0].id,result.messages[0].roleId);
+  }
+  assert.equal(first.conversations[0].name,'隔离好友');
+  assert.equal(first.conversations[0].avatar,undefined);
+  assert.equal(N.view(value,first.cursor,1001,{preview:true}).conversations[0].avatar,avatar);
+});
+
 test('first connection establishes a baseline; same-millisecond delivery and reconnect do not drop or duplicate messages',()=>{
   const value=state();add(value,'old',1000);
   const first=N.view(value,null,1000);assert.deepEqual(first.messages,[]);
@@ -47,6 +64,39 @@ test('invalid notification cursors fail at the request boundary',()=>{
   for(const cursor of ['','+bad',Buffer.from('{"at":1,"ids":[true]}').toString('base64url')]){
     assert.throws(()=>N.view(state(),cursor,1000),/通知游标无效/);
   }
+});
+
+test('catch-up uses committed unread rows even when a second device reads between two arrivals',()=>{
+  const value=state(),role=value.roles[0],origin=N.view(value,null,100).cursor;
+  role.unread=1;
+  add(value,'seen',101,{content:'这条已经看过'});
+  S.apply(value,'conversation.read',{roleId:role.id,throughMessageId:'seen'});
+  S.apply(value,'conversation.unread',{roleId:role.id});
+  const reminder=N.view(value,origin,101,{stack:true,preview:true});
+  assert.equal(role.unread,1);
+  assert.equal(reminder.conversations[0].unread,0);
+  assert.deepEqual(reminder.messages,[]);
+  add(value,'new',101,{content:'新内容'});
+  require('../lib/state/messages.cjs').incrementUnread(role);
+  assert.equal(role.unread,1);
+  const result=N.view(value,origin,102,{stack:true,preview:true});
+  assert.deepEqual(result.conversations[0].unreadIds,['new']);
+  assert.deepEqual(result.messages.map(m=>m.id),['new']);
+  assert.equal(JSON.stringify(result).includes('这条已经看过'),false);
+  assert.deepEqual(N.view(value,result.cursor,103,{stack:true}).messages,[]);
+});
+
+test('a long offline gap emits one silent hint without old text, skipped for a muted or read conversation',()=>{
+  const value=state(),role=value.roles[0],mark=N.view(value,null,1).cursor;
+  add(value,'old',5);role.unread=1;
+  const check=(cursor=mark)=>N.view(value,cursor,N.lifetimeMs+5,{stack:true,preview:true,name:false});
+  const result=check();
+  assert.deepEqual(result.messages,[]);
+  assert.equal(result.conversations[0].quietThrough,'old');
+  assert.equal(JSON.stringify(result).includes('正文不应发往通知接口'),false);
+  assert.equal(check(result.cursor).conversations[0].quietThrough,undefined);
+  role.muted=true;assert.equal(check().conversations[0].quietThrough,undefined);
+  role.muted=false;role.unread=0;assert.equal(check().conversations[0].quietThrough,undefined);
 });
 
 test('arrivals remain eligible in global quiet hours across timezones; blocked friends stay silent',()=>{
@@ -94,11 +144,24 @@ test('notification HTTP endpoint authenticates each check, returns metadata only
   const response=await get('/api/android/notifications?cursor='+encodeURIComponent(baseline.cursor));
   assert.equal(response.status,200);
   const result=await response.json();
+  for(const name of [false,true])for(const preview of [false,true]){
+    const output=await (await get('/api/android/notifications?cursor='+encodeURIComponent(baseline.cursor)
+      +'&name='+Number(name)+'&preview='+Number(preview))).json();
+    assert.equal(output.conversations[0].name,name?'隔离好友':undefined);
+    assert.equal(output.messages[0].preview,preview?'正文不应发往通知接口':undefined);
+  }
   assert.deepEqual(result.messages.map(item=>item.id),['committed']);
   assert.deepEqual(Object.keys(result.messages[0]),['id','roleId','createdAt','expiresAt']);
   assert.deepEqual(Object.keys(result).sort(),['conversations','cursor','messages','revision']);
   assert.equal(JSON.stringify(result).includes('正文不应发往通知接口'),false);
   assert.equal(JSON.stringify(FixtureState.readState(app.db)),before);
+  seeded.roles[0].unread=1;
+  add(seeded,'latest',at,{content:'仅这一条未读'});seeded.revision++;
+  FixtureState.writeState(app.db,seeded);
+  const catchup=await (await get('/api/android/notifications?stack=1&preview=1&cursor='+encodeURIComponent(baseline.cursor))).json();
+  assert.deepEqual(catchup.messages.map(item=>item.id),['latest']);
+  assert.deepEqual(catchup.conversations[0].unreadIds,['latest']);
+  assert.equal(JSON.stringify(catchup).includes('正文不应发往通知接口'),false);
   const logout=await fetch(base+'/api/logout',{method:'POST',headers:{Origin:base,Cookie:cookie,'Content-Type':'application/json','X-CSRF-Token':session.csrfToken},body:'{}'});
   assert.equal(logout.status,200);
   assert.equal((await get('/api/android/notifications?cursor='+encodeURIComponent(result.cursor))).status,401);

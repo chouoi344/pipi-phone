@@ -63,7 +63,27 @@ public final class TrustedOriginTest {
     }
 
     public static void main(String[] args) throws Exception {
-        test("HTTP IPv4, bare browser addresses, root slash and HTTPS stay usable on a real-device build", () -> {
+        test("only new bare addresses default to HTTPS, including nonstandard ports", () -> {
+            check(TrustedOrigin.fromInput("203.0.113.23:18766").value.equals("https://203.0.113.23:18766"));
+            check(TrustedOrigin.fromInput(" 203.0.113.23:80/ ").value.equals("https://203.0.113.23:80"));
+            check(TrustedOrigin.fromInput("[2001:db8::1]:8443").value.equals("https://[2001:db8::1]:8443"));
+            check(TrustedOrigin.fromInput("Phone.Example.Com:443/").value.equals("https://phone.example.com"));
+            check(TrustedOrigin.fromInput("192.168.1.10").value.equals("https://192.168.1.10"));
+        });
+        test("explicit public HTTP requires consent, including IPv6, mapped IPs and port 443", () -> {
+            for(String input:List.of("HTTP://203.0.113.23:18766/", "http://203.0.113.23:443",
+                    "http://[2001:db8::1]", "http://[::ffff:203.0.113.23]"))
+                check(TrustedOrigin.fromInput(input).needsHttpConfirmation());
+            for(String input:List.of("203.0.113.23:18766","https://203.0.113.23:80",
+                    "http://192.168.0.22:18766","http://127.0.0.1:18766","http://[::1]","http://[fd00::1]"))
+                check(!TrustedOrigin.fromInput(input).needsHttpConfirmation());
+            for(String input:List.of("http://phone.example.com","http://user@203.0.113.23",
+                    "203.0.113.23:99999","phone.example.com/path","203.0.113.23?login=true")){
+                try { TrustedOrigin.fromInput(input); throw new AssertionError("invalid input"); }
+                catch(IllegalArgumentException expected){}
+            }
+        });
+        test("previously stored origins preserve their protocol and port", () -> {
             for (String input : List.of("http://203.0.113.23:18766", "203.0.113.23:18766", " 203.0.113.23:18766/ "))
                 normalized(input,"http://203.0.113.23:18766");
             normalized("HTTP://203.0.113.23:80/","http://203.0.113.23");

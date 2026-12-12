@@ -5,6 +5,14 @@ test('CI checks builds, syntax, both suites, changed-file endings and advisory a
  assert.match(workflow,/push:/);assert.match(workflow,/pull_request:/);assert.match(workflow,/contents: read/);
  assert.match(workflow,/npm ci/);assert.match(workflow,/npm run build:web/);
  assert.match(workflow,/node --check/);assert.match(workflow,/node_modules/);
+ assert.match(workflow,/JAVA_HOME_17_X64/);
+ assert.match(workflow,/json-20240303\.jar/);
+ assert.match(workflow,/3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed .*sha256sum -c -/);
+ assert.match(workflow,/--test-reporter=tap tests\/android-\*\.test\.cjs/);
+ assert.match(workflow,/grep -Fxq '# skipped 0'/);
+ assert.match(workflow,/node tests\/android-notification-service\.cjs/);
+ assert.match(workflow,/node tests\/android-official-updates\.cjs/);
+ assert.match(workflow,/node tests\/android-fcm-policy\.cjs/);
  assert.match(workflow,/node --test --test-concurrency=2 --test-timeout=120000 tests\/\*\.test\.cjs/);
  assert.match(workflow,/node --test test\/\*\.test\.cjs/);
  assert.match(workflow,/git\('diff','--name-status','-z'/);assert.match(workflow,/git\('show'/);

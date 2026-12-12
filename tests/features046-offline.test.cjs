@@ -23,10 +23,27 @@ function fixture(input={},runtime={}){
   const P={uiIcon:name=>`<span data-test-icon="${name}"></span>`,getState:()=>data,esc:x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),avatar:(p,size)=>`<span class="avatar">${p.name}</span>`,icons:{},refresh:()=>calls.push(['refresh']),toast:message=>calls.push(['toast',message]),act:async(type,payload)=>{calls.push([type,payload]);},closePage:()=>calls.push(['close']),openPhoto:(...args)=>calls.push(['photo',...args]),showView:(...args)=>calls.push(['view',...args])};
   P.openModal=P.openPage=P.openNestedPage=(title,html,submit)=>{modal={title,html,submit};};
   const context=vm.createContext({window:{Pipi:P,PipiMomentVisibility:require('../public/moment-visibility.js')},document:doc,history,FormData:class{constructor(form){this.form=form;}get(key){return this.form.values?.[key]??null;}getAll(key){return this.form.arrays?.[key]||[];}},AbortController,Date,Map,Set,Math,Promise,crypto:{randomUUID:()=> 'todo-id'},setTimeout,clearTimeout,setInterval,clearInterval,...runtime});
-  vm.runInContext(source.replace('  window.PipiFeatures = {','  window.TestFeatures={ui,visibleMoment,momentNotices,renderMomentCard,momentNotifications,selectFavorites,favoriteSelectionBack,editFavorite,bindFarm,walletBills};\n  window.PipiFeatures = {'),context);
+  vm.runInContext(source.replace('  window.PipiFeatures = {','  window.TestFeatures={ui,visibleMoment,momentNotices,renderMomentCard,momentNotifications,selectFavorites,favoriteSelectionBack,editFavorite,walletBills};\n  window.PipiFeatures = {'),context);
   return {data,P,doc,form,calls,history,window:context.window,ui:context.window.TestFeatures.ui,api:context.window.PipiFeatures,internals:context.window.TestFeatures,modal:()=>modal};
 }
 const plain=value=>JSON.parse(JSON.stringify(value));
+test('favorites first paint is bounded and never scans chat history for unlinked cards',()=>{
+  let reads=0;
+  const messages=Array.from({length:8000},(_,i)=>({get id(){reads++;return 'm'+i;},roleId:'a'}));
+  const favorites=Array.from({length:5000},(_,i)=>({id:'f'+i,type:'text',content:'收藏测试'+i,createdAt:i}));
+  const f=fixture({favorites,messages});
+  const first=f.api.render('favorites');
+  assert.equal(reads,0);
+  assert.equal(first.match(/data-favorite-id=/g).length,20);
+  assert.match(first,/收藏测试4999/);
+  f.ui.favoriteQuery='收藏测试0';
+  assert.match(f.api.render('favorites'),/收藏测试0/);
+  assert.equal(reads,0);
+  f.ui.favoriteQuery='';
+  for(const item of favorites)item.messageId='m0';
+  assert.match(f.api.render('favorites'),/阿甲/);
+  assert.equal(reads,8000,'index only once, even when many favorites share a message');
+});
 test('features046: own feed hides blocked, chat-only and excluded friends but keeps own posts',()=>{
   const f=fixture();for(const permission of ['blocked','onlyChat','hideTheirMoments']){
     f.data.roles[0].permissions={[permission]:true};
@@ -103,14 +120,6 @@ test('features046: successful selection deletion consumes its entry without navi
   const f=fixture();f.internals.selectFavorites();f.history.pushState({...f.history.state,overlay:true},'');f.ui.favoriteSelection=null;f.ui.favoriteSelectionFinished=true;f.history.back();
   assert.equal(f.api.handleBack('history'),true);assert.equal(f.history.state.featureSelection,undefined);assert.equal(f.api.handleBack('history'),true);assert.equal(f.ui.favoriteSelectionFinished,false);
 });
-test('features046: visiting a friend renders their independent plots and resources',()=>{
-  const plots=Array.from({length:6},(_,i)=>({id:String(i+1),crop:null}));const f=fixture({farm:{coins:999,seeds:8,plots,friends:{a:{coins:42,seeds:3,plots:plots.map(p=>p.id==='1'?{...p,crop:'carrot',readyAt:1}:p)}}}});
-  const html=f.api.render('farm',{roleId:'a'});assert.match(html,/阿甲的农场/);assert.match(html,/>42</);assert.match(html,/胡萝卜/);assert.match(html,/data-plot="6"/);assert.doesNotMatch(html,/>999</);assert.doesNotMatch(html,/data-water/);
-});
-test('features046: main farm opens actual friend visits instead of a repeated water button',()=>{
-  const f=fixture({farm:{coins:100,seeds:10,plots:[],friends:{a:{plots:[]},b:{plots:[]}}}});const html=f.api.render('farm');assert.match(html,/data-visit-farm="a"/);assert.match(html,/去看看/);assert.doesNotMatch(html,/data-water/);
-});
-
 test('features046: more than 100 unread interactions are marked read in legal batches',async()=>{
   const notifications=Array.from({length:205},(_,index)=>({id:'n'+index,actorId:'a',momentId:'m',type:'like',createdAt:1,read:false}));
   const f=fixture({momentNotifications:notifications});f.internals.momentNotifications();await new Promise(resolve=>setImmediate(resolve));
@@ -131,48 +140,6 @@ test('features046: adding a tenth photo is rejected before any media is read or 
   f.form.querySelectorAll=selector=>selector==='#moment-image-input'?[input]:[];
   f.api.composeMoment({images:Array(9).fill(imgA)});await input.events.get('change')({target:input});
   assert.match(f.calls[0][1],/最多 9/);assert.equal(f.calls.some(call=>call[0]==='moment.create'),false);
-});
-
-test('features046: friend farm plant and harvest controls send that farm identity',async t=>{
-  const plot={id:'1',crop:null},f=fixture({farm:{coins:100,seeds:10,plots:[],friends:{a:{coins:20,seeds:2,plots:[plot]}}}}),button=new Node();button.dataset.plot='1';
-  f.doc.querySelectorAll=selector=>selector==='[data-plot]'?[button]:[];t.after(()=>f.api.cleanup());f.internals.bindFarm({roleId:'a'});
-  button.events.get('click')({currentTarget:button});await f.modal().submit({values:{crop:'tomato'},isConnected:false});assert.deepEqual(plain(f.calls[0]),['farm.plant',{plotId:'1',crop:'tomato',roleId:'a'}]);
-  plot.crop='carrot';plot.readyAt=1;await button.events.get('click')({currentTarget:button});assert.deepEqual(plain(f.calls.find(call=>call[0]==='farm.harvest')),['farm.harvest',{plotId:'1',roleId:'a'}]);
-});
-test('features046: watering targets the growing friend plot and daily repeated help shows no action',async t=>{
-  const plot={id:'2',crop:'carrot',readyAt:Date.now()+300000},f=fixture({farm:{coins:100,seeds:10,plots:[],friends:{a:{coins:20,seeds:2,plots:[plot]}},visits:[]}}),button=new Node();button.dataset.plot='2';let sheet;
-  f.P.actionSheet=(caption,actions)=>{sheet={caption,actions};};f.doc.querySelectorAll=selector=>selector==='[data-plot]'?[button]:[];t.after(()=>f.api.cleanup());f.internals.bindFarm({roleId:'a'});
-  button.events.get('click')({currentTarget:button});assert.match(sheet.caption,/胡萝卜/);await sheet.actions[0].run();assert.deepEqual(plain(f.calls[0]),['farm.water',{roleId:'a',plotId:'2'}]);
-  sheet=null;f.data.farm.visits.push({roleId:'a',date:new Date().toISOString().slice(0,10)});button.events.get('click')({currentTarget:button});assert.equal(sheet,null);assert.match(f.calls.at(-1)[1],/今日已互助/);
-});
-
-test('P2-6 farm render and watering action use the configured Shanghai midnight',async t=>{
-  let at=Date.parse('2026-11-25T15:59:59Z');class Clock extends Date{constructor(...args){super(...(args.length?args:[at]));}static now(){return at;}}
-  const plot={id:'2',crop:'carrot',readyAt:at+3600000},f=fixture({settings:{timezone:'Asia/Shanghai'},farm:{coins:100,seeds:10,plots:[],friends:{a:{coins:20,seeds:2,plots:[plot]}},visits:[{roleId:'a',date:'2026-11-25'}]}},{Date:Clock}),button=new Node();button.dataset.plot='2';let sheet;
-  f.P.actionSheet=(caption,actions)=>{sheet={caption,actions};};f.doc.querySelectorAll=selector=>selector==='[data-plot]'?[button]:[];t.after(()=>f.api.cleanup());f.internals.bindFarm({roleId:'a'});
-  button.events.get('click')({currentTarget:button});assert.equal(sheet,undefined);assert.match(f.api.render('farm',{roleId:'a'}),/今日已互助/);
-  at+=2000;button.events.get('click')({currentTarget:button});assert.ok(sheet,'local midnight must enable the watering action');assert.doesNotMatch(f.api.render('farm',{roleId:'a'}),/今日已互助/);
-  await sheet.actions[0].run();assert.deepEqual(plain(f.calls.find(row=>row[0]==='farm.water')),['farm.water',{roleId:'a',plotId:'2'}]);
-});
-
-for(const roleId of [undefined,'a'])test(`features046: ${roleId?'friend':'own'} farm actual interval decodes DOM epoch and refreshes on maturity`,()=>{
-  const base=1794696916104,readyAt=base+300000;let now=base,tick;
-  class Clock extends Date{static now(){return now;}}
-  const plot={id:'1',crop:'carrot',readyAt},farm={coins:100,seeds:9,plots:[plot],friends:{a:{coins:40,seeds:2,plots:[plot]}}};
-  const f=fixture({farm},{Date:Clock,setInterval:callback=>{tick=callback;return 1;},clearInterval:()=>{}}),arg=roleId?{roleId}:undefined;
-  const html=f.api.render('farm',arg),timer=new Node();timer.dataset.readyAt=html.match(/data-ready-at="([0-9]+)"/)[1];
-  assert.equal(typeof timer.dataset.readyAt,'string');assert.match(html,/5分0秒/);
-  f.doc.querySelectorAll=selector=>selector==='[data-ready-at]'?[timer]:[];f.internals.bindFarm(arg);
-  now=base+1000;tick();assert.equal(timer.textContent,'4分59秒');assert.equal(f.calls.some(call=>call[0]==='refresh'),false);
-  now=readyAt-1;tick();assert.equal(timer.textContent,'1秒');assert.equal(f.calls.some(call=>call[0]==='refresh'),false);
-  now=readyAt;tick();assert.deepEqual(plain(f.calls),[['refresh']]);assert.match(f.api.render('farm',arg),/点击收获/);assert.doesNotMatch(f.api.render('farm',arg),/data-ready-at=/);
-  f.api.cleanup();
-});
-
-test('features046: farm interval stops when the farm page is no longer mounted',()=>{
-  let tick;const cleared=[],f=fixture({farm:{coins:100,seeds:10,plots:[],friends:{}}},{setInterval:callback=>{tick=callback;return 17;},clearInterval:id=>cleared.push(id)});
-  f.internals.bindFarm();const query=f.doc.querySelector;f.doc.querySelector=selector=>selector==='.farm-page'?null:query(selector);tick();
-  assert.deepEqual(cleared,[17]);assert.equal(f.ui.farmTimer,null);assert.equal(f.calls.length,0);
 });
 
 test('v2.1 favorites keep the contact source even when its message page is not loaded',()=>{const f=fixture({favorites:[{id:'f',messageId:'not-loaded',roleId:'a',type:'text',content:'收藏正文',createdAt:1}]});const html=f.api.render('favorites');assert.match(html,/阿甲/);assert.match(html,/收藏正文/);});

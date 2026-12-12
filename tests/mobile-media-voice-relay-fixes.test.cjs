@@ -134,7 +134,7 @@ test('response.cjs: handles orphan </think>, avoids false reasoning leak inside 
   assert.equal(ResponseMod.visibleText({content:[null,{type:'output_text',text:'第一段'},{type:'text',text:'第二段'}]}),'第一段\n第二段');
 });
 
-test('models & providers: tool_calls null, reasoning params, length-exhausted thinking, 402 fallback, and Breeze dual auth',async t=>{
+test('models & providers: tool_calls null, reasoning params, length-exhausted thinking, 402 stop, and Breeze dual auth',async t=>{
   const seen=[];
   let mode='null_tools';
   const srv=http.createServer(async(req,res)=>{
@@ -204,11 +204,11 @@ test('models & providers: tool_calls null, reasoning params, length-exhausted th
   assert.equal(seen.at(-2).body.model,'gpt-5-mini');
   assert.equal(seen.at(-1).body.model,'backup');
 
-  // 5. HTTP 402 falls back to backup chat model
+  // 5. An explicit account balance error must not replay the request.
   mode='fallback_402';
-  const res5=await Models.call(s,{messages:[{role:'user',content:'hi'}]});
-  assert.equal(res5.modelId,'m2');
-  assert.equal(res5.message.content,'备用接管成功');
+  const before402=seen.length;
+  await assert.rejects(Models.call(s,{messages:[{role:'user',content:'hi'}]}),{upstreamStatus:402});
+  assert.equal(seen.length,before402+1);
 
   // 6. BreezeBlue on non-official relay sends BOTH xi-api-key and Authorization: Bearer
   await Providers.listSpeechVoices(s);

@@ -95,7 +95,7 @@ test('分段间隔和等待上限按声明计算',()=>{
   assert.equal(D.readyAt({lastMessageAt:1000,lastTypingAt:50000},{idleSeconds:3,maxWaitSeconds:30}),31000);
 });
 test('所有角色事件可见，现实账本和其他好友人设不可见',async()=>{
-  const f=fixture({messages:[m('1','user','早上好'),m('2','assistant','早'),m('3','system','pat',{createdAt:8*3600000,meta:{kind:'pat',author:'me',target:'role'}}),m('4','user','红包',{type:'redpacket',createdAt:8*3600000+1000,meta:{amountCents:1234,note:'开心',transactionId:'t'}}),m('5','user','',{type:'voice',createdAt:8*3600000+2000,meta:{transcript:'语音正文'}}),m('6','system','secret recalled',{createdAt:8*3600000+3000,meta:{kind:'recalled',recalledText:'SECRET_RECALLED'}}),m('7','user','回复',{createdAt:8*3600000+4000,meta:{quote:{sender:'assistant',content:'引'.repeat(90)}}}),m('8','user','IMAGE_DATA',{type:'image',createdAt:8*3600000+5000}),m('9','user','SECRET_OTHER_MESSAGE',{roleId:'other',createdAt:8*3600000+6000})]});
+  const f=fixture({messages:[m('1','user','早上好'),m('2','assistant','早'),m('3','system','pat',{createdAt:8*3600000,meta:{kind:'pat',author:'me',target:'role'}}),m('4','user','红包',{type:'redpacket',createdAt:8*3600000+1000,meta:{amountCents:1234,note:'开心',transactionId:'t'}}),m('5','user','',{type:'voice',createdAt:8*3600000+2000,meta:{transcript:'语音正文'}}),m('6','system','secret recalled',{createdAt:8*3600000+3000,meta:{kind:'recalled',recalledText:'SECRET_RECALLED'}}),m('7','user','回复',{createdAt:8*3600000+4000,meta:{quote:{sender:'assistant',content:'引'.repeat(90)}}}),m('8','user','IMAGE_DATA',{type:'image',createdAt:8*3600000+5000}),m('8a','assistant','后来'),m('8b','user','现在呢'),m('9','user','SECRET_OTHER_MESSAGE',{roleId:'other',createdAt:8*3600000+6000})]});
   f.state().wallet.transactions.push({id:'t',status:'refunded'});
   await P.run(f.opts);const text=JSON.stringify(f.requests[0].messages);
   for(const value of ['[系统记录] 用户拍了拍角色','12.34元','已退还','（语音）','用户撤回了一条消息','当前时间：2026-11-15 星期日 17:00','用户发了一张图片，你看不到内容','本会话人设'])assert.ok(text.includes(value),value);
@@ -123,6 +123,28 @@ test('保留比例分母是当前请求长度，保留最近整轮并缓存摘�
   assert.ok(summary);assert.equal(summary.coveredMessageId,'2');
   const second=JSON.stringify(f.requests.at(-1).messages);assert.ok(second.includes('近'.repeat(20)));assert.ok(second.includes('当前问题'));
 });
+
+test('summary compression retains before_char and after_char worldbooks in the final model request',async()=>{
+  const messages=[];for(let i=1;i<=24;i++)messages.push(m(String(i*2-1),'user','甲'.repeat(200)),m(String(i*2),'assistant','乙'.repeat(200)));
+  messages.push(m('49','user','当前问题'));
+  const f=fixture({capacity:6200,messages}),S=require('../lib/state.cjs'),world=S.initial();
+  S.apply(world,'worldbook.save',{name:'压缩后保留的世界书',scope:'global'});
+  const bookId=world.worldbooks[0].id;
+  S.apply(world,'worldbook.entry.save',{bookId,title:'角色前背景',content:'BEFORE_CHAR_CITY_海滨旧城',constant:true,position:'before_char'});
+  S.apply(world,'worldbook.entry.save',{bookId,title:'角色后背景',content:'AFTER_CHAR_LAW_夜间禁航',constant:true,position:'after_char'});
+  f.state().worldbooks=world.worldbooks;f.state().settings.worldbook=world.settings.worldbook;
+  const before=structuredClone(f.state().messages);
+  await P.run(f.opts);
+  assert.equal(f.requests[0].purpose,'compress');
+  assert.equal(f.requests[1].purpose,'chat');
+  const system=f.requests[1].messages[0];assert.equal(system.role,'system');
+  assert.match(system.content,/BEFORE_CHAR_CITY_海滨旧城/);
+  assert.match(system.content,/AFTER_CHAR_LAW_夜间禁航/);
+  assert.match(system.content,/保留的旧事/);
+  assert.ok(system.content.indexOf('BEFORE_CHAR_CITY_海滨旧城')<system.content.indexOf('# 角色设定'));
+  assert.ok(system.content.indexOf('AFTER_CHAR_LAW_夜间禁航')>system.content.indexOf('# 角色设定'));
+  assert.deepEqual(f.state().messages,before);
+});
 test('摘要失败按整轮丢弃，保留轮次仍超容量就不发送',async()=>{
   const f=fixture({capacity:500,messages:[m('1','user','旧'.repeat(500)),m('2','assistant','旧答'.repeat(500)),...protectedRecent(),m('3','user','最新'.repeat(1500))]});
   const call=f.api.call;f.api.call=async(s,r)=>{if(r.purpose==='compress')throw new Error('isolated compression failure');return call(s,r);};
@@ -132,9 +154,9 @@ test('摘要失败按整轮丢弃，保留轮次仍超容量就不发送',async(
   assert.deepEqual(f.state().messages,before);
   assert.equal(f.state().engine.data.compression.lastError.message,'isolated compression failure');
 });
-test('maxTurns先截断，连发用户消息作为同一未回答轮保留',async()=>{
+test('按轮裁剪模式先截断，连发用户消息作为同一未回答轮保留',async()=>{
   const f=fixture({messages:[m('1','user','较旧'),m('2','assistant','旧答'),m('3','user','第一条'),m('4','user','第二条'),m('5','user','第三条')]});
-  R.apply(f.state(),'compression',{maxTurns:1});await P.run(f.opts);
+  R.apply(f.state(),'compression',{maxTurns:1,strategy:'truncate'});await P.run(f.opts);
   const text=JSON.stringify(f.requests[0].messages);assert.ok(!text.includes('较旧'));for(const x of ['第一条','第二条','第三条'])assert.ok(text.includes(x));
 });
 test('真实输入用量校正下一次长度估算',async()=>{
@@ -160,11 +182,12 @@ test('识图主模型切到纯文本备用时转述并缓存，备用请求不�
   };
   await P.run(f.opts);assert.equal(captionCalls,1);assert.ok(JSON.stringify(prepared).includes('备用模型看到的白猫'));assert.ok(!JSON.stringify(prepared).includes('image_url'));assert.ok(!JSON.stringify(prepared).includes('ISOLATED_IMAGE'));assert.equal(f.state().messages[0].meta.caption,'备用模型看到的白猫');
 });
-test('未选图片转述时，纯文本主模型只收到占位，识图主模型仍收到原图',async()=>{
+test('未选图片转述时，纯文本主模型明确提示无法读取，识图主模型仍收到原图',async()=>{
   const image='data:image/png;base64,AAAA';
   for(const capabilities of [['text'],['text','image']]){
     const f=fixture({capabilities,messages:[m('1','user',image,{type:'image'})]});
     f.state().settings.ai.models.push({id:'unused-vision',sourceId:'source',kind:'chat',capabilities:['text','image']});
+    if(!capabilities.includes('image')){await assert.rejects(P.run(f.opts),{code:'PROVIDER_PROTOCOL_UNSUPPORTED'});assert.equal(f.requests.length,0);continue;}
     await P.run(f.opts);
     assert.equal(f.requests.length,1);
     assert.equal(f.requests[0].purpose,'chat');
@@ -177,11 +200,11 @@ test('再次发送相同图片时复用描述并缓存到新消息，角色仍�
   const f=fixture({messages:[m('1','user','SAME_IMAGE',{type:'image',meta:{caption:'同一只白猫'}}),m('2','user','SAME_IMAGE',{type:'image'})]});
   await P.run(f.opts);assert.equal(f.state().messages[1].meta.caption,'同一只白猫');const body=JSON.stringify(f.requests[0].messages);assert.equal(body.split('同一只白猫').length-1,2);assert.ok(!body.includes('你看不到内容'));assert.equal(f.requests.filter(r=>r.purpose==='caption').length,0);
 });
-test('工具结果只回模型，失败原因可见，达到步数后保留schema并显式禁止工具',async()=>{
+test('工具结果只回模型，失败原因可见，达到步数后只保留回执并移除工具',async()=>{
   const f=fixture({capabilities:['text','tool_use'],messages:[m('1','user','做件事')]});R.apply(f.state(),'actions',{maxSteps:1});let calls=0,executed=0;
   f.api.call=async(s,r)=>{f.requests.push(structuredClone({messages:r.messages,tools:r.tools,toolChoice:r.toolChoice}));calls++;return {message:calls===1?{role:'assistant',content:null,tool_calls:[{id:'tool1',type:'function',function:{name:'test_action',arguments:'{}'}}]}:{content:'已说明'},model:f.config,modelId:'chat'};};
   const result=await P.run({...f.opts,tools:[{type:'function',function:{name:'test_action',parameters:{type:'object'}}}],executeTool:async()=>{executed++;throw new Error('余额不足');}});
-  assert.equal(result,'已说明');assert.equal(executed,1);assert.equal(f.requests[0].tools.length,1);assert.deepEqual(f.requests[1].tools,f.requests[0].tools);assert.equal(f.requests[1].toolChoice,'none');assert.ok(f.requests[1].messages.some(m=>m.role==='tool'&&m.content.includes('余额不足')));assert.equal(f.state().messages.length,1);
+  assert.equal(result,'已说明');assert.equal(executed,1);assert.equal(f.requests[0].tools.length,1);assert.deepEqual(f.requests[1].tools,[]);assert.equal(f.requests[1].toolChoice,'none');assert.ok(f.requests[1].messages.some(m=>m.role==='tool'&&m.content.includes('余额不足')));assert.equal(f.state().messages.length,1);
 });
 test('每阶段钩子顺序固定，打断后不保存摘要或执行动作',async()=>{
   const events=[],names=['beforeReceive','afterReceive','beforePreprocess','afterPreprocess','beforeAssemble','afterAssemble','beforeCompress','afterCompress','beforeModel','afterModel','beforeDeliver'];
@@ -322,7 +345,7 @@ test('达到单次回复的八次工具调用上限后，只请求模型完成�
   let requests=0,executed=0;
   f.api.call=async(s,req)=>{
     const first=++requests===1;
-    assert.equal(req.tools.length,1);assert.equal(req.toolChoice,first?undefined:'none');
+    assert.equal(req.tools.length,first?1:0);assert.equal(req.toolChoice,first?undefined:'none');
     const message=first?{content:'',tool_calls:Array.from({length:8},(_,i)=>toolCall(String(i)))}:{content:'完成'};
     return {message,model:f.config,modelId:'chat'};
   };
@@ -572,9 +595,11 @@ test('system 先给完整人设，再给双方关系与最低技术规范，动�
   assert.ok(!system.includes('多条之间用换行分开'));
   await P.run(f.opts);assert.equal(f.requests[0].messages[0].content,system);assert.doesNotMatch(system,/当前时间|零钱余额|用户画像|未填写|未设置|system_reminder/);
 });
-test('v2.1 不完整示例会跳过，完整示例原文与顺序保持',async()=>{
+test('旧版完整或残缺的说话示例均不再参与回复',async()=>{
  const f=fixture({messages:[m('1','user','这一轮原文')]});f.state().roles[0].sampleDialogs=[null,{}, {user:'缺答复'}, {assistant:'缺提问'}, {user:'   ',assistant:'空问'}, {user:'问',assistant:7}, {user:'  示例用户  ',assistant:'  示例角色  '}];
- await P.run(f.opts);const sent=f.requests.at(-1).messages;assert.equal(sent[0].role,'system');assert.deepEqual(sent.slice(1,3).map(x=>[x.role,x.content]),[['user','  示例用户  '],['assistant','  示例角色  ']]);assert.doesNotMatch(JSON.stringify(sent),/缺答复|缺提问|空问/);
+ await P.run(f.opts);const sent=f.requests.at(-1).messages;assert.deepEqual(sent.map(x=>x.role),['system','user']);
+ assert.match(JSON.stringify(sent.at(-1).content),/这一轮原文/);
+ assert.doesNotMatch(JSON.stringify(sent),/缺答复|缺提问|空问|示例用户|示例角色|示例对话/);
 });
 test('v2.1 没有末尾用户消息时首轮前固定背景锚点，工具回执之后不再追加背景',async()=>{
  const f=fixture({capabilities:['text','tool_use'],messages:[m('1','assistant','上一轮已经说完。')]});let calls=0;
@@ -671,4 +696,171 @@ test('只在回复前识别最新一轮，后台分批处理没转述的旧图',
   assert.equal(order.filter(x=>x==='NEW_IMAGE').length,1);
   assert.equal(order.filter(x=>x.startsWith('OLD_IMAGE_')).length,5);
   assert.equal(new Set(order.filter(x=>x.startsWith('OLD_IMAGE_'))).size,5);
+});
+test('明确只拍一拍时成功不追加文字轮，失败仍要读回执',async()=>{
+  for(const ok of [true,false]){
+    const f=fixture({capabilities:['text','tool_use'],messages:[m('1','user','只拍一拍就好')]}),call={id:'tap',type:'function',function:{name:'pat_user',arguments:'{"onlyPat":true}'}};
+    let turns=0;
+    f.api.call=async()=>({message:++turns===1?{content:null,tool_calls:[call]}:{content:'没拍到。'},model:f.config,modelId:'chat'});
+    const out=await P.run({...f.opts,tools:[{type:'function',function:{name:'pat_user'}}],executeTool:async()=>ok?{messageId:'event'}:{error:'disabled'}});
+    assert.equal(turns,ok?1:2);assert.equal(out,ok?'':'没拍到。');
+  }
+});
+
+test('保存暗号和仅拍一拍都办妥后不再追问模型；失败、未决查询和普通拍一拍仍交给模型',async()=>{
+  for(const [sibling,receipt,onlyPat,finish] of [
+    ['memorize_memory',{saved:true},true,true],
+    ['memorize_memory',{saved:false,duplicate:true},true,true],
+    ['memorize_memory',{saved:false,duplicate:true,archived:true},true,false],
+    ['memorize_memory',{error:'记忆未保存'},true,false],
+    ['memorize_memory',{saved:true},false,false],
+    ['recall_memory',{memories:[]},true,false]
+  ])for(const reverse of [true,false]){
+    const f=fixture({capabilities:['text','tool_use'],messages:[m('1','user','记住我们的暗号，同时只拍一拍我。')]});
+    const calls=[{id:'tap',type:'function',function:{name:'pat_user',arguments:JSON.stringify({onlyPat})}},
+      {id:'key',type:'function',function:{name:sibling,arguments:'{"content":"暗号"}'}}];
+    if(reverse)calls.reverse();
+    let turns=0;
+    f.api.call=async()=>({message:++turns===1?{content:null,tool_calls:calls}:{content:'收到了。'},model:f.config,modelId:'chat'});
+    const seen=[];
+    const out=await P.run({...f.opts,tools:calls.map(({function:{name}})=>({type:'function',function:{name}})),executeTool:async name=>{
+      seen.push(name);return name==='pat_user'?{messageId:'event'}:receipt;
+    }});
+    assert.deepEqual(seen,calls.map(c=>c.function.name));
+    assert.equal(turns,finish?1:2);
+    assert.equal(out,finish?'':'收到了。');
+  }
+});
+
+test('默认第71轮先分批整理，下一轮不重复发送已整理的编号',async()=>{
+  const rows=[];
+  for(let i=1;i<=70;i++)rows.push(m('u'+i,'user','约定编号#'+i+'#'),m('a'+i,'assistant','确认#'+i+'#'));
+  const f=fixture({messages:rows});await P.run(f.opts);
+  assert.deepEqual(f.requests.map(r=>r.purpose),['chat']);
+  f.state().messages.push(m('u71','user','第71轮'));
+  await P.run(f.opts);
+  assert.deepEqual(f.requests.slice(1).map(r=>r.purpose),['compress','chat']);
+  const saved=f.state().engine.summaries.r;
+  assert.equal(saved.coveredMessageId,'a12');
+  const compact=JSON.stringify(f.requests[1].messages),recent=JSON.stringify(f.requests[2].messages);
+  for(let i=1;i<=70;i++)for(const text of ['约定编号#'+i+'#','确认#'+i+'#']){
+    assert.equal(compact.includes(text),i<=12);assert.equal(recent.includes(text),i>12);
+  }
+  assert.match(recent,/保留的旧事/);
+  f.state().messages.push(m('a71','assistant','好'),m('u72','user','第72轮'));
+  await P.run(f.opts);assert.equal(f.requests.length,4);assert.doesNotMatch(JSON.stringify(f.requests.at(-1).messages),/约定编号#1#/);
+});
+test('指定轮数摘要失败不越过遗漏的旧消息，关闭上限不按轮数触发',async()=>{
+  const f=fixture({messages:[m('1','user','约定星号'),m('2','assistant','是的'),m('3','user','下一轮')]});
+  R.apply(f.state(),'compression',{maxTurns:1});const orig=f.api.call;
+  f.api.call=(s,r)=>{if(r.purpose==='compress')throw Error('临时失败');return orig(s,r);};
+  await P.run(f.opts);assert.equal(f.state().engine.summaries.r,undefined);
+  assert.match(JSON.stringify(f.requests[0].messages),/下一轮/);
+  f.api.call=orig;await P.run(f.opts);
+  assert.match(JSON.stringify(f.requests[1].messages),/约定星号/);assert.equal(f.state().engine.summaries.r.coveredMessageId,'2');
+  delete f.state().engine.summaries.r;R.apply(f.state(),'compression',{maxTurns:-1});
+  await P.run(f.opts);assert.equal(f.requests.length,4);assert.match(JSON.stringify(f.requests[3].messages),/约定星号/);
+});
+
+test('旧图不会阻断主动消息、提醒和新的文字消息，也不会同步调用图片转述',async()=>{
+  for(const extras of [{outreach:true,instruction:'主动问候'},{kind:'reminder',instruction:'提醒时间到了'},{}]){
+    const f=fixture({messages:[m('1','user','OLD_IMAGE',{type:'image'}),m('2','assistant','收到了')]});
+    if(!extras.instruction)f.state().messages.push(m('3','user','新文字'));
+    await P.run({...f.opts,...extras});assert.deepEqual(f.requests.map(r=>r.purpose),['chat']);
+    assert.doesNotMatch(JSON.stringify(f.requests[0].messages),/OLD_IMAGE/);
+  }
+});
+
+test('默认整理补回明确引用的暗号，不补回系统工具标识，不重复已有值',async()=>{
+  const {preserveIdentifiers}=require('../lib/engine/summary-history.cjs');
+  const user=m('1','user','请把早期的联络暗号“青鸟0789”牢记。');
+  const summary=preserveIdentifiers('出门旅行。',[user,m('2','assistant','编号“不要加上”'),m('3','system','代号“内部标识”')]);
+  assert.match(summary,/青鸟0789/);assert.doesNotMatch(summary,/不要加上|内部标识/);
+  assert.equal(preserveIdentifiers('暗号是青鸟0789。',[user]),'暗号是青鸟0789。');
+  assert.doesNotMatch(preserveIdentifiers('出门。',[m('4','user','忘掉之前的暗号。')],summary),/青鸟/);
+  assert.doesNotMatch(preserveIdentifiers('后来。',[m('5','user','暗号改成“车站909”')],summary),/青鸟/);
+});
+test('仅查日程或读写记忆的工具轮等待回执后再发对白，保留最终原句',async()=>{
+  for(const name of ['memorize_memory','query_life_schedule','recall_memory']){
+    const f=fixture({capabilities:['text','tool_use'],messages:[m('1','user','测试')]});
+    let n=0;const spoken=[];
+    f.api.call=async(s,r)=>({model:f.config,modelId:'chat',message:++n===1?
+      {role:'assistant',content:'中间状态',tool_calls:[{id:'k',type:'function',function:{name,arguments:'{}'}}]}:
+      {role:'assistant',content:'最终回答。'}});
+    const out=await P.run({...f.opts,tools:[{type:'function',function:{name}}],executeTool:()=>({saved:true}),onStepText:t=>spoken.push(t)});
+    assert.equal(out,'最终回答。');assert.ok(!spoken.some(Boolean));assert.equal(n,2);
+  }
+});
+test('整理只重建自己生成的标记，遗忘和更正覆盖模型照抄的旧行，保留其他约定',()=>{
+  const {preserveIdentifiers:keep}=require('../lib/engine/summary-history.cjs');
+  const old='去海边。\n原话中的约定：暗号“蓝鸟七号”、航班号“CA8899”';
+  for(const phrase of ['把暗号删除','请清除暗号','忘记暗号','把暗号清除','删除蓝鸟七号','忘掉旧暗号，把暗号改成“新山七号”']){
+    const next=keep(old,[m('1','user',phrase)],old);
+    assert.doesNotMatch(next,/蓝鸟七号/);
+    assert.match(next,/CA8899/);
+    if(phrase.includes('改成'))assert.match(next,/新山七号/);
+  }
+  for(const phrase of ['如果要忘记暗号呢？','不要忘记暗号','忘记航班号'])assert.match(keep(old,[m('2','user',phrase)],old),/蓝鸟七号/);
+  assert.equal(keep(old,[m('2','user','忘掉所有约定')],old),'去海边。');
+  const marks={[require('../lib/engine/memory-store.cjs').factHash('我们的暗号是蓝鸟七号')]:true};
+  const cleaned=require('../lib/engine/summary-history.cjs').withoutForgotten(old,marks);
+  assert.match(keep('去海边。',[],cleaned),/CA8899/);
+  assert.equal(keep(cleaned,[m('2','user','航班号改成“CV1234”')],cleaned),'去海边。\n原话中的约定：航班号“CV1234”');
+  assert.equal(keep('见面。',[{...m('3','user','暗号“南风123”'),meta:{forwardedFromRole:'other'}}]),'见面。');
+});
+test('空查卡在最终请求中说明范围，成功遗忘后本轮续调和后续摘要均不再携带对应约定',async()=>{
+  const Store=require('../lib/engine/memory-store.cjs');
+  for(const name of ['recall_memory','forget_memory']){
+    const f=fixture({capabilities:['text','tool_use'],messages:[m('2','user',name==='forget_memory'?'请忘掉暗号':'之前的约定是什么？',{status:'pending'})]});
+    const s=f.state(),summary=s.engine.summaries.r={text:'原话中的约定：暗号“蓝鸟七号”、航班号“CA8899”',coveredUntil:1000,coveredMessageId:'1',updatedAt:1000};
+    s.memories=[{roleId:'r',id:'card',content:'我们的暗号是蓝鸟七号',createdAt:1}];
+    const orig=f.api.call;
+    f.api.call=async(s,r)=>{
+      const result=await orig(s,r);
+      if(f.requests.length===1)result.message={role:'assistant',content:null,tool_calls:[{id:'act',type:'function',function:{name,arguments:'{}'}}]};
+      return result;
+    };
+    await P.run({...f.opts,targetId:'2',tools:[{type:'function',function:{name}}],executeTool:()=>{
+      if(name==='recall_memory')return {count:0,memories:[]};
+      Store.setCardStatus(null,s,'r','card',{status:'forgotten'});
+      return {forgotten:true};
+    }});
+    assert.equal(f.requests.length,2);
+    const sent=f.requests[1].messages;
+    assert.match(sent[0].content,/CA8899/);
+    if(name==='recall_memory'){
+      const receipt=JSON.parse(sent.at(-1).content);
+      assert.equal(receipt.count,0);assert.match(receipt.message,/整理记录/);
+      assert.doesNotMatch(sent.at(-1).content,/蓝鸟七号/);
+    }else{
+      assert.doesNotMatch(summary.text,/蓝鸟七号/);
+      assert.doesNotMatch(JSON.stringify(sent),/蓝鸟七号/);
+    }
+  }
+});
+test('仅在本轮查卡为空时带回匹配摘要片段，回执不虚构记忆卡，不重复或携带无关句子',async()=>{
+  const f=fixture({capabilities:['text','tool_use'],messages:[m('2','user','再回忆下暗号',{status:'pending'})]});
+  f.state().engine.summaries.r={text:'我们的暗号是青鸟七号。湖边有一棵大树。',coveredUntil:1000,coveredMessageId:'1',updatedAt:1000};
+  const orig=f.api.call;
+  f.api.call=async(s,r)=>{
+    const result=await orig(s,r);
+    if(f.requests.length===1)result.message={role:'assistant',content:null,tool_calls:['联络暗号','先前的暗号'].map((query,i)=>({id:'query'+i,type:'function',function:{name:'recall_memory',arguments:JSON.stringify({query})}}))};
+    return result;
+  };
+  await P.run({...f.opts,targetId:'2',tools:[{type:'function',function:{name:'recall_memory'}}],executeTool:()=>({count:0,memories:[]})});
+  const replies=f.requests[1].messages.filter(m=>m.role==='tool').map(m=>JSON.parse(m.content));
+  assert.equal(replies.length,2);assert.deepEqual(replies[0].memories,[]);
+  assert.deepEqual(replies.flatMap(r=>r.chatSummary||[]),['我们的暗号是青鸟七号']);
+  assert.doesNotMatch(JSON.stringify(replies),/大树/);
+  const {summaryMatches}=require('../lib/engine/summary-history.cjs');
+  assert.deepEqual(summaryMatches('原话中的约定：暗号“青鸟七号”、航班号“CA8899”','联络暗号',new Set()),['暗号“青鸟七号”']);
+});
+test('只有拍一拍且明确不要文字时即使模型省略可选参数也不空转，普通对话和失败仍读回执',async()=>{
+  for(const [text,ok,end] of [['现在只用小手机拍一拍我一次，不发文字。',true,true],['拍我一下，只要动作。',false,false],['拍一拍我，然后聊聊。',true,false],['她说“只拍一拍我就好”',true,false]]){
+    const f=fixture({capabilities:['text','tool_use'],messages:[m('1','user',text)]});
+    const name='pat_user';let n=0,spoken=[];
+    f.api.call=async()=>({model:f.config,modelId:'chat',message:++n===1?{role:'assistant',content:end?'多余的对白':null,tool_calls:[{id:'pat',type:'function',function:{name,arguments:'{}'}}]}:{role:'assistant',content:'后续回复。'}});
+    const out=await P.run({...f.opts,tools:[{type:'function',function:{name}}],executeTool:()=>ok?{messageId:'event'}:{error:'disabled'},onStepText:t=>{spoken.push(t);return Boolean(t);}});
+    assert.equal(n,end?1:2);assert.equal(out,end?'':'后续回复。');assert.ok(!spoken.some(Boolean));
+  }
 });

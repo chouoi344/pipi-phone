@@ -4,4 +4,10 @@
 .phone-shell>.view-stack-layer{position:absolute;top:0;right:0;bottom:0;left:0;z-index:2;contain:layout style paint}
 .phone-shell>.view-stack-underlay{z-index:1;pointer-events:none}
 .view-stack-sliding,.view-stack-dragging{will-change:transform}
-.view-stack-sliding:not(.view-stack-underlay),.view-stack-dragging{box-shadow:-8px 0 24px rgba(0,0,0,.12)}
+.phone-shell>.view-stack-sliding:not(.view-stack-underlay),.phone-shell>.view-stack-dragging{contain:layout style}
+.view-stack-sliding:not(.view-stack-underlay)::before,.view-stack-dragging::before{content:"";position:absolute;top:0;bottom:0;left:-14px;width:14px;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,0),rgba(0,0,0,.09))}
+.view-stack-sliding:not(.view-stack-underlay)::after,.view-stack-dragging::after{content:"";position:absolute;top:0;bottom:0;right:-14px;width:14px;pointer-events:none;background:linear-gradient(270deg,rgba(0,0,0,0),rgba(0,0,0,.09))}
+/* A global 0.01 ms reduced-motion transition can defer each drag until the next frame. */
+@media (prefers-reduced-motion: reduce) {
+  .phone-shell > .view-stack-layer, .view-stack-dragging { transition-property: none; }
+}

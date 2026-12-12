@@ -5,5 +5,36 @@
 .compose-input [data-compose-token]{user-select:all;-webkit-user-select:all;white-space:nowrap;cursor:default}
 .compose-input[aria-disabled="true"]{opacity:.65;cursor:default}
 .composer-extras{overflow:hidden}
+/* Reserve space for the message even when the contact has a long remark. */
+.composer-quote .composer-quote-copy{display:flex;align-items:baseline;min-width:0;font-size:13px;line-height:1.45}
+.composer-quote-copy .quote-author{max-width:38%;overflow:hidden;text-overflow:ellipsis;margin-left:.3em;font-weight:600}
+.composer-quote-copy > span{min-width:0}
+.composer-quote [data-action="clear-quote"] .icon{flex:0 0 20px;width:20px;height:20px}
+/* The scrollport can shrink when a quote or the keyboard needs space.
+   Keep the input and action row in the available viewport. */
+.chat-composer.emoji-open{display:flex;flex-direction:column;flex-shrink:1;min-height:0}
+.chat-composer.emoji-open > :not(.composer-extras){flex-shrink:0}
+/* With both a quote and a photo, let the multiline editor share the actual
+   space left above the keyboard. Keep each remove button and the send row. */
+html[data-pipi-keyboard-compact="true"] #view[data-route="chat"] > .chat-composer:not(.emoji-open){
+  display:flex;flex-direction:column;min-height:0;flex-shrink:1;
+}
+html[data-pipi-keyboard-compact="true"] #view[data-route="chat"] .chat-composer:not(.emoji-open) > :not(.compose-row){flex-shrink:0}
+html[data-pipi-keyboard-compact="true"] #view[data-route="chat"] .compose-row .compose-field.compose-multiline{align-self:stretch}
+html[data-pipi-keyboard-compact="true"] #view[data-route="chat"] .compose-row .compose-field.compose-multiline #compose-text{max-height:100%}
+html[data-pipi-keyboard-compact="true"] #view[data-route="chat"] .composer-quote{
+  --compact-quote-space:clamp(0px,calc(var(--app-height,100vh) - var(--safe-top,0px) - 265px),8px);
+  padding-top:var(--compact-quote-space);padding-bottom:var(--compact-quote-space);
+  margin-bottom:max(2px,var(--compact-quote-space));
+}
+.emoji-open .composer-extras{display:flex;flex-direction:column;min-height:0}
+.emoji-scroll .sticker-heading > button,.emoji-scroll .sticker-grid > button{min-width:44px;min-height:44px}
+.emoji-scroll .sticker-grid > .add-sticker{height:64px}
+.emoji-scroll .sticker-heading{margin-bottom:6px}
+.more-pages{max-height:max(80px,calc(var(--app-height,100vh) - 230px - var(--safe-top,0px) - var(--safe-bottom,0px)));overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.more-pages > .compose-panel{will-change:transform}
+/* Keep the tile opaque and allow swipes to start over unavailable tools. */
+.compose-panel button:disabled{opacity:1;pointer-events:none}
+.compose-panel button:disabled .panel-icon .icon{color:#b9bec5}
 html[data-pipi-keyboard-compact="true"] body #view[data-route="chat"] .emoji-board,
 html[data-pipi-keyboard-compact="true"] body .view-stack-layer[data-route="chat"] .emoji-board{max-height:min(150px,calc(var(--app-height,100vh)*.32))}

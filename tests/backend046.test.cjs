@@ -90,7 +90,7 @@ async function chat(f,route,payload){
 test('046 recall: owned sent types and pats retain notices, detach favorites and never erase AI replies',async t=>{
   const f=await fixture(t),m=await mock(t);await configure(f,m);
   const b=await f.backup(),[a,z]=b.state.roles;
-  const text=msg(a.id,'RECALLED_PRIVATE_TEXT'),image=msg(a.id,PNG,'image'),voice=msg(a.id,'','voice',{meta:{audio:AUDIO,durationMs:450}}),forward=msg(a.id,'聊天记录','forward',{meta:{entries:[{senderName:'源作者',type:'text',content:'snapshot'}]}}),assistant=msg(a.id,'既有AI回复','text',{sender:'assistant'}),old=msg(a.id,'已过期','text',{createdAt:Date.now()-121000}),system=msg(a.id,'你拍了拍朋友','text',{sender:'system'}),pending=msg(a.id,'失败消息','text',{status:'error'});
+  const text=msg(a.id,'RECALLED_PRIVATE_TEXT'),image=msg(a.id,PNG,'image'),voice=msg(a.id,'','voice',{meta:{audio:AUDIO,durationMs:450}}),forward=msg(a.id,'聊天记录','forward',{meta:{entries:[{senderName:'源作者',type:'text',content:'snapshot'}]}}),assistant=msg(a.id,'既有AI回复','text',{sender:'assistant'}),old=msg(a.id,'已过期','text',{createdAt:Date.now()-180000}),system=msg(a.id,'你拍了拍朋友','text',{sender:'system'}),pending=msg(a.id,'失败消息','text',{status:'error'});
   b.state.messages.push(text,image,voice,forward,assistant,old,system,pending);await f.restore(b);
   ok(await f.action('message.favorite',{id:text.id}));
   ok(await f.action('message.recall',{id:text.id}));
@@ -159,19 +159,19 @@ test('046 merged forwarding: immutable author/media snapshots, atomic selection 
   const bad=structuredClone(saved);bad.state.messages.find(x=>x.type==='forward').meta.entries[0].type='transfer';await unchanged(f,()=>f.request('/api/restore',{backup:bad,confirm:true}));
 });
 
-test('046 quote: safe image and original author survive rename, delete, recall, forward and restore',async t=>{
+test('046 quote: retain the original only in the backup after recall, including after restore and forward',async t=>{
   const f=await fixture(t),m=await mock(t);await configure(f,m);const b=await f.backup(),[a,z]=b.state.roles;
   const source=msg(a.id,PNG,'image');b.state.messages.push(source);await f.restore(b);
   ok(await chat(f,'/api/chat/send',{roleId:a.id,text:'引用图片',quoteId:source.id,requestId:randomUUID()}));
   let s=await f.state(),quoted=s.messages.find(x=>x.content==='引用图片');const photo=quoted.meta.quote.image;await f.checkImage(photo,PNG);assert.equal(quoted.meta.quote.senderName,s.profile.name);
   ok(await f.action('message.forward',{ids:[quoted.id],targetRoleId:z.id,mode:'merged'}));assert.equal((await f.state()).messages.at(-1).meta.entries[0].meta.quote.image,photo);
   ok(await f.action('profile.save',{name:'改名后'}));ok(await f.action('message.recall',{id:source.id}));
-  quoted=(await f.state()).messages.find(x=>x.id===quoted.id);assert.equal(quoted.meta.quote.messageId,undefined);assert.equal(quoted.meta.quote.unavailable,'recalled');assert.equal(quoted.meta.quote.image,photo);assert.notEqual(quoted.meta.quote.senderName,'改名后');
-  const saved=await f.backup();await f.restore(saved);assert.deepEqual((await f.state()).messages.find(x=>x.id===quoted.id).meta.quote,quoted.meta.quote);
+  quoted=(await f.state()).messages.find(x=>x.id===quoted.id);assert.equal(quoted.meta.quote.messageId,undefined);assert.equal(quoted.meta.quote.unavailable,'recalled');assert.equal(quoted.meta.quote.image,undefined);assert.equal(quoted.meta.quote.senderName,undefined);
+  const saved=await f.backup();assert.equal(saved.state.messages.find(x=>x.id===quoted.id).meta.quote.image,photo);await f.restore(saved);assert.deepEqual((await f.state()).messages.find(x=>x.id===quoted.id).meta.quote,quoted.meta.quote);
   for(const mode of ['individual','merged']){
     ok(await f.action('message.forward',{ids:[quoted.id],targetRoleId:z.id,mode}));
     const forwarded=(await f.state()).messages.at(-1),snapshot=mode==='merged'?forwarded.meta.entries[0].meta.quote:forwarded.meta.quote;
-    assert.equal(snapshot.unavailable,'recalled');assert.equal(snapshot.image,photo);
+    assert.equal(snapshot.unavailable,'recalled');assert.equal(snapshot.image,undefined);assert.equal(snapshot.content,'');
   }
   const forwardedBackup=await f.backup();await f.restore(forwardedBackup);assert.equal((await f.state()).messages.at(-1).meta.entries[0].meta.quote.unavailable,'recalled');
   const bad=structuredClone(saved);bad.state.messages.find(x=>x.id===quoted.id).meta.quote.image='https://bad.invalid/x';await unchanged(f,()=>f.request('/api/restore',{backup:bad,confirm:true}));
@@ -221,15 +221,6 @@ test('046 notes: text, photos and todos persist; edits retain IDs and malformed 
   const saved=await f.backup();await f.restart();await f.restore(saved);assert.deepEqual((await f.state()).favorites.at(-1),note);
 });
 
-test('046 farms: empty visits cannot mint coins, friends own real plots, watering accelerates once and harvest persists',async t=>{
-  const f=await fixture(t);let s=await f.state();const [a,z]=s.roles;
-  await unchanged(f,()=>f.action('farm.water',{roleId:a.id}));ok(await f.action('farm.plant',{roleId:a.id,plotId:'1',crop:'carrot'}));s=await f.state();const ready=s.farm.friends[a.id].plots[0].readyAt;assert.equal(s.farm.friends[a.id].seeds,9);assert.equal(s.farm.friends[z.id].seeds,10);assert.equal(s.farm.plots[0].crop,null);
-  ok(await f.action('farm.water',{roleId:a.id,plotId:'1'}));s=await f.state();assert.equal(s.farm.friends[a.id].plots[0].readyAt,ready-60000);assert.equal(s.farm.coins,105);await unchanged(f,()=>f.action('farm.water',{roleId:a.id,plotId:'1'}));await unchanged(f,()=>f.action('farm.harvest',{roleId:a.id,plotId:'1'}));
-  const b=await f.backup();Object.assign(b.state.farm.friends[a.id].plots[0],{plantedAt:Date.now()-300001,readyAt:Date.now()-1});await f.restore(b);ok(await f.action('farm.harvest',{roleId:a.id,plotId:'1'}));s=await f.state();assert.equal(s.farm.friends[a.id].coins,120);assert.equal(s.farm.friends[a.id].seeds,11);assert.equal(s.farm.coins,105);await unchanged(f,()=>f.action('farm.harvest',{roleId:a.id,plotId:'1'}));
-  await f.restart();assert.deepEqual((await f.state()).farm,s.farm);const saved=await f.backup(),bad=structuredClone(saved);bad.state.farm.friends.missing=bad.state.farm.friends[a.id];await unchanged(f,()=>f.request('/api/restore',{backup:bad,confirm:true}));
-  delete saved.state.farm.friends;delete saved.state.farm.visits[0].plotId;await f.restore(saved);assert.ok((await f.state()).farm.friends[a.id].plots.every(p=>p.crop===null));
-});
-
 test('046 message transcription: clear demo provenance, durable transcript, cached replay and unconfigured state',async t=>{
   const f=await fixture(t,{demoModel:true}),m=await mock(t);const b=await f.backup(),a=b.state.roles[0],voice=msg(a.id,'','voice',{meta:{audio:AUDIO,durationMs:450}});b.state.messages.push(voice);await f.restore(b);
   await unchanged(f,()=>f.request('/api/voice/transcribe',{messageId:voice.id}));await configure(f,m,['stt']);const result=ok(await f.request('/api/voice/transcribe',{messageId:voice.id}));assert.equal(result.text,'LOCAL_TRANSCRIPT_046');assert.equal(result.demo,true);assert.equal(result.state.messages.find(x=>x.id===voice.id).meta.transcriptSource,'demo');const calls=m.requests.length;
@@ -241,7 +232,7 @@ test('046 message transcription: clear demo provenance, durable transcript, cach
   const mergedBackup=await f.backup();await f.restore(mergedBackup);assert.equal((await f.state()).messages.at(-1).meta.entries[0].meta.transcriptSource,'demo');
 });
 
-test('046 independent voice races: restore is blocked in flight; deletion, recall and block reject stale transcription',async t=>{
+test('046 independent voice races: deletion, recall and blocking reject stale voice results',async t=>{
   const f=await fixture(t,{demoModel:true}),before=process.env.ALLOW_PRIVATE_PROVIDERS;process.env.ALLOW_PRIVATE_PROVIDERS='1';
   let started,release;
   const server=http.createServer(async(req,res)=>{
@@ -252,7 +243,9 @@ test('046 independent voice races: restore is blocked in flight; deletion, recal
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   t.after(async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));if(before===undefined)delete process.env.ALLOW_PRIVATE_PROVIDERS;else process.env.ALLOW_PRIVATE_PROVIDERS=before;});
   await configure(f,{url:'http://127.0.0.1:'+server.address().port+'/v1'},['stt','tts']);
-  const b=await f.backup(),a=b.state.roles[0],voice=msg(a.id,'','voice',{meta:{audio:AUDIO,durationMs:500}}),spoken=msg(a.id,'要朗读的文字','text',{sender:'assistant'});b.state.messages.push(voice,spoken);await f.restore(b);
+  const b=await f.backup(),a=b.state.roles[0],voice=msg(a.id,'','voice',{meta:{audio:AUDIO,durationMs:500}}),spoken=msg(a.id,'要朗读的文字','text',{sender:'assistant'});
+  const sameText=msg(a.id,'你撤回了一条消息');
+  b.state.messages.push(voice,spoken,sameText);await f.restore(b);
   for(const [route,messageId]of [['/api/voice/transcribe',voice.id],['/api/voice/speak',spoken.id]]){
     const ready=new Promise(resolve=>{started=resolve;}),pending=f.request(route,{messageId});await ready;
     try{const response=await f.request('/api/restore',{backup:b,confirm:true});assert.equal(response.status,409);assert.equal(response.body.code,'BUSY');}finally{release();}
@@ -263,6 +256,17 @@ test('046 independent voice races: restore is blocked in flight; deletion, recal
     try{ok(await f.action(action,action==='role.save'?{id:a.id,permissions:{blocked:true}}:{id:voice.id}));}finally{release();}
     reject(await pending);const latest=await f.state();assert.equal(latest.messages.find(m=>m.id===voice.id)?.meta?.transcript,undefined);
     await f.restore(b);
+  }
+  for(const [action,original] of [['message.delete',spoken],['message.recall',sameText]]){
+    const ready=new Promise(resolve=>{started=resolve;}),pending=f.request('/api/voice/speak',{messageId:original.id});
+    await ready;
+    try{ok(await f.action(action,{id:original.id}));}finally{release();}
+    const late=await pending;
+    assert.equal(late.status,409,action+' must not return late speech for playback');
+    assert.equal(late.body.audio,undefined);
+    const current=(await f.state()).messages.find(m=>m.id===original.id);
+    assert.equal(current?.meta?.audio,undefined);
+    assert.equal(current?.sender,action==='message.delete'?undefined:'system');
   }
 });
 

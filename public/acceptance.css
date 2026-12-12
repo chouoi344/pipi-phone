@@ -3,7 +3,7 @@
 .view-stack-layer .search-entry{width:100%;border:0;color:#b2b2b2;font-size:17px}
 #view .global-search-bar,
 .view-stack-layer .global-search-bar{display:flex;align-items:center;flex-shrink:0}
-#view .global-search-bar>:not([hidden])~:not([hidden]){margin-left:8px}
+#view .global-search-bar>:not([hidden])~:not([hidden]), .phone-shell > .view-stack-layer .global-search-bar>:not([hidden])~:not([hidden]){margin-left:8px}
 .view-stack-layer .global-search-bar>:not([hidden])~:not([hidden]){margin-left:8px}
 #view .global-search-bar .search-input-wrap,
 .view-stack-layer .global-search-bar .search-input-wrap{flex:1;min-width:0}
@@ -30,10 +30,10 @@
 #view[data-route=new-friends]>.new-friends-search,
 .view-stack-layer[data-route=new-friends]>.new-friends-search{flex:none;background:#ededed}
 #view[data-route=new-friends] .new-friends,
-.view-stack-layer[data-route=new-friends] .new-friends{background:#fff}
+.view-stack-layer[data-route=new-friends] .new-friends{background:var(--bg)}
 #view[data-route=new-friends] .new-friend-row,
 .view-stack-layer[data-route=new-friends] .new-friend-row{min-height:56px;padding:8px 16px}
-#view[data-route=new-friends] .new-friend-row>:not([hidden])~:not([hidden]){margin-left:12px}
+#view[data-route=new-friends] .new-friend-row>:not([hidden])~:not([hidden]), .phone-shell > .view-stack-layer[data-route=new-friends] .new-friend-row>:not([hidden])~:not([hidden]){margin-left:12px}
 .view-stack-layer[data-route=new-friends] .new-friend-row>:not([hidden])~:not([hidden]){margin-left:12px}
 #view[data-route=new-friends] .new-friend-row>.avatar,
 .view-stack-layer[data-route=new-friends] .new-friend-row>.avatar{flex:0 0 40px;width:40px;height:40px;border-radius:4px}
@@ -47,8 +47,10 @@
 .view-stack-layer[data-route=new-friends] .new-friend-status{flex:none;color:#999;font-size:13px;line-height:1.45}
 #view[data-route=new-friends] .new-friend-create,
 .view-stack-layer[data-route=new-friends] .new-friend-create{justify-content:center}
+#view[data-route=new-friends] .new-friend-create .icon,
+.view-stack-layer[data-route=new-friends] .new-friend-create .icon{margin-right:6px}
 #view[data-route=new-friends] .new-friend-create:after,
-.view-stack-layer[data-route=new-friends] .new-friend-create:after{left:16px}
+.view-stack-layer[data-route=new-friends] .new-friend-create:after{display:none}
 #overlay .role-cover-picker #pick-role-cover{display:flex;align-items:center;justify-content:center;width:100%;height:112px;padding:0;overflow:hidden;border-radius:6px;background:#ededed;color:#999;font-size:14px}
 #overlay .role-cover-picker #pick-role-cover img{width:100%;height:100%;object-fit:cover}
 .toast.toast-subtle{top:auto;bottom:max(calc(var(--safe-bottom,0px) + 16px),var(--toast-lift,0px));transform:translate(-50%,6px);max-width:calc(100% - 32px);padding:9px 16px;border-radius:24px;background:rgba(248,248,252,.90);color:rgba(30,30,30,.72);font-size:13px;line-height:1.54;font-weight:400;white-space:normal;box-shadow:0 2px 8px rgba(0,0,0,.06);transition:opacity .16s,transform .16s}

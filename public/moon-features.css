@@ -1,0 +1,680 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* 月白 · 发现、社交、服务。保留所选照片、可见范围、交易状态和用户色标。 */
+html[data-skin="moon"] #view .feature-content > .feature-page,
+html[data-skin="moon"] .view-stack-layer .feature-content > .feature-page,
+html[data-skin="moon"] #view[data-route="wallet"] > .feature-content,
+html[data-skin="moon"] .view-stack-layer[data-route="wallet"] > .feature-content,
+html[data-skin="moon"] #view[data-route="moment-album"] > .feature-content,
+html[data-skin="moon"] .view-stack-layer[data-route="moment-album"] > .feature-content,
+html[data-skin="moon"] #view.has-own-album > .feature-content,
+html[data-skin="moon"] .view-stack-layer.has-own-album > .feature-content,
+html[data-skin="moon"] #overlay .feature-page,
+html[data-skin="moon"] #overlay .feature-content {
+  background: transparent;
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] .view .feature-bottom-note,
+html[data-skin="moon"] #overlay .feature-bottom-note,
+html[data-skin="moon"] #overlay .feature-callout,
+html[data-skin="moon"] #overlay .feature-modal-copy,
+html[data-skin="moon"] .view .feature-section-label {
+  color: var(--moon-muted);
+  font-size: 13px;
+}
+html[data-skin="moon"] #overlay .feature-field:not([hidden]) {
+  min-width: 0;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 8px 0;
+  border: 0;
+}
+html[data-skin="moon"] #overlay .feature-field > span {
+  flex: none;
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] #overlay .feature-field > input,
+html[data-skin="moon"] #overlay .feature-field > .pipi-picker-field {
+  flex: none;
+  width: 100%;
+  margin: 6px 0 0;
+  min-height: 44px;
+  text-align: left;
+}
+html[data-skin="moon"] #overlay .feature-field > input,
+html[data-skin="moon"] #overlay .feature-textarea,
+html[data-skin="moon"] #overlay .transfer-note-dialog input {
+  padding: 10px 12px;
+  background: var(--moon-field);
+  border-radius: 12px;
+  border: 1px solid var(--moon-line);
+  color: var(--moon-ink);
+}
+
+/* 朋友圈封面使用与相册相同的 6:5 比例，原图只填补没有选图的空封面。 */
+/* 封面下方保持浅纸面，避免重复花型干扰动态和评论。 */
+html[data-skin="moon"] #view .feature-content > .feature-page.moments-page,
+html[data-skin="moon"] .phone-shell > .view-stack-layer .feature-content > .feature-page.moments-page {
+  background: linear-gradient(150deg, #f7f5ec, #eeefe3) #f5f3e9;
+}
+html[data-skin="moon"] #view .moments-page .moment-reactions,
+html[data-skin="moon"] .phone-shell > .view-stack-layer .moments-page .moment-reactions,
+html[data-skin="moon"] .view .moments-page .moment-publish-tiles > button {
+  background: #e3e7d8;
+}
+html[data-skin="moon"] .view .moments-page .moment-reactions::before {
+  background: #e3e7d8;
+}
+html[data-skin="moon"] #view .ui-empty::before,
+html[data-skin="moon"] #view .empty-state::before,
+html[data-skin="moon"] #view[data-route="contact-tags"] .empty::before,
+html[data-skin="moon"] #view[data-route="status-history"] .empty::before,
+html[data-skin="moon"] .phone-shell > .view-stack-layer .ui-empty::before,
+html[data-skin="moon"] .phone-shell > .view-stack-layer .empty-state::before,
+html[data-skin="moon"] .phone-shell > .view-stack-layer[data-route="contact-tags"] .empty::before,
+html[data-skin="moon"] .phone-shell > .view-stack-layer[data-route="status-history"] .empty::before {
+  color: var(--moon-accent);
+  border-color: currentColor;
+  background: linear-gradient(currentColor,currentColor) 50% 38% / 24px 2px no-repeat, linear-gradient(currentColor,currentColor) 40% 60% / 14px 2px no-repeat;
+  opacity: .79;
+}
+html[data-skin="moon"] .view .moments-cover {
+  height: 0;
+  padding-top: 83.333333%;
+}
+html[data-skin="moon"] .view .moments-cover:not(.has-photo) {
+  background: linear-gradient(180deg,rgba(26,34,20,.45),rgba(239,237,217,.14) 40%,rgba(29,37,23,.49)), var(--moon-wallpaper) center 46% / cover;
+}
+html[data-skin="moon"] #view .moments-profile > .avatar,
+html[data-skin="moon"] .view-stack-layer .moments-profile > .avatar,
+html[data-skin="moon"] #view .moment-card > .avatar,
+html[data-skin="moon"] .view-stack-layer .moment-card > .avatar,
+html[data-skin="moon"] #overlay .moment-card > .avatar {
+  border-radius: 50% !important;
+}
+html[data-skin="moon"] .view .moments-profile > strong {
+  font-family: var(--moon-serif);
+  color: #fffcf3;
+  text-shadow: 0 1px 5px rgba(17,26,12,.9);
+}
+html[data-skin="moon"] #view > .moments-topbar:not(.is-scrolled),
+html[data-skin="moon"] .view-stack-layer > .moments-topbar:not(.is-scrolled) {
+  background: transparent;
+  color: #fffef7;
+}
+html[data-skin="moon"] #view > .moments-topbar.is-scrolled,
+html[data-skin="moon"] .view-stack-layer > .moments-topbar.is-scrolled {
+  background: #f5f3e9;
+  color: var(--moon-ink);
+  border-color: var(--moon-line);
+}
+html[data-skin="moon"] .view .moment-card,
+html[data-skin="moon"] #overlay .moment-card {
+  background: transparent;
+  border-color: var(--moon-line);
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] .view .moment-author,
+html[data-skin="moon"] #overlay .moment-author,
+html[data-skin="moon"] .moment-card .moment-likes,
+html[data-skin="moon"] .moment-card .moment-comment-name,
+html[data-skin="moon"] .moment-card .moment-expand,
+html[data-skin="moon"] .moment-card .moment-delete,
+html[data-skin="moon"] .moment-comment-bar .moment-comment-name {
+  color: #31452b;
+  font-weight: 600;
+}
+html[data-skin="moon"] .view .moment-author,
+html[data-skin="moon"] #overlay .moment-author,
+html[data-skin="moon"] .moment-timeline-day > time strong,
+html[data-skin="moon"] .moment-content {
+  font-family: var(--moon-serif);
+}
+html[data-skin="moon"] .moment-card .moment-privacy,
+html[data-skin="moon"] .moment-card .moment-meta,
+html[data-skin="moon"] .moment-card .moment-time,
+html[data-skin="moon"] .moment-card .moment-comment,
+html[data-skin="moon"] .moment-card .moment-reply-verb,
+html[data-skin="moon"] .view .moment-timeline-empty,
+html[data-skin="moon"] .view .moment-timeline-entry time,
+html[data-skin="moon"] .view .moment-timeline-day > time,
+html[data-skin="moon"] .view .moment-album-empty,
+html[data-skin="moon"] .view .moment-album-link,
+html[data-skin="moon"] .view .moment-album-empty > button,
+html[data-skin="moon"] #overlay .moment-notification small,
+html[data-skin="moon"] #overlay .moment-notification .moment-reply-verb,
+html[data-skin="moon"] .view .moment-auto-row,
+html[data-skin="moon"] #overlay .moment-compose-cell > small,
+html[data-skin="moon"] #overlay .moment-privacy-option small,
+html[data-skin="moon"] #overlay .moment-picker-row small,
+html[data-skin="moon"] #overlay .moment-picker-tag-entry,
+html[data-skin="moon"] #overlay .moment-privacy-people {
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] .moment-actions {
+  flex-basis: 44px;
+}
+html[data-skin="moon"] .moment-card .moment-location-label,
+html[data-skin="moon"] .moment-card .moment-mentions-label {
+  color: var(--moon-accent);
+}
+html[data-skin="moon"] .moment-actions > summary::before {
+  background: #e3e7d8;
+  border-radius: 8px;
+}
+html[data-skin="moon"] .moment-actions > summary {
+  width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--moon-accent);
+}
+html[data-skin="moon"] .moment-card .moment-expand,
+html[data-skin="moon"] .moment-card .moment-delete {
+  min-width: 44px;
+  min-height: 44px;
+}
+html[data-skin="moon"] .moment-actions .moment-action-menu {
+  top: 0;
+  right: 44px;
+  color: var(--moon-ink);
+  background: var(--moon-sheet);
+  border-radius: 13px;
+  box-shadow: var(--shadow-float);
+}
+html[data-skin="moon"] .moment-actions .moment-action-menu > button {
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] .moment-actions .moment-action-menu > button + button::before {
+  background: var(--moon-line);
+}
+html[data-skin="moon"] #overlay .moment-management,
+html[data-skin="moon"] #overlay .moment-notifications,
+html[data-skin="moon"] #overlay #moment-own-results,
+html[data-skin="moon"] #overlay .moment-compose-cells,
+html[data-skin="moon"] #overlay .moment-privacy-options,
+html[data-skin="moon"] #overlay .moment-privacy-people,
+html[data-skin="moon"] #overlay .moment-picker-tag-entry,
+html[data-skin="moon"] #overlay .moment-friend-list,
+html[data-skin="moon"] #overlay .moment-tag-list {
+  background: var(--moon-card);
+  color: var(--moon-ink);
+  border-radius: var(--moon-radius);
+  overflow: hidden;
+}
+html[data-skin="moon"] #overlay .moment-management,
+html[data-skin="moon"] #overlay #moment-own-results,
+html[data-skin="moon"] #overlay .moment-privacy-options,
+html[data-skin="moon"] #overlay .moment-privacy-people,
+html[data-skin="moon"] #overlay .moment-picker-search,
+html[data-skin="moon"] #overlay .moment-picker-tag-entry,
+html[data-skin="moon"] #overlay .moment-friend-list,
+html[data-skin="moon"] #overlay .moment-tag-list { margin: var(--ui-spacing) var(--ui-side); }
+html[data-skin="moon"] #overlay .moment-management { padding: 0; }
+html[data-skin="moon"] #overlay .moment-notifications { margin: calc(var(--ui-spacing) - 8px) calc(var(--ui-side) - 20px) 0; }
+html[data-skin="moon"] #overlay .moment-picker-tag-entry { width: calc(100% - 2 * var(--ui-side)); border: 0; }
+html[data-skin="moon"] #overlay .moment-picker-search { min-height: 44px; padding: 8px 14px; }
+html[data-skin="moon"] #overlay .moment-tag-symbol,
+html[data-skin="moon"] #overlay .moment-notification > img,
+html[data-skin="moon"] #overlay .notification-content { border-radius: 9px; }
+html[data-skin="moon"] #overlay .moment-picker-row > .avatar,
+html[data-skin="moon"] #overlay .moment-notification > .avatar,
+html[data-skin="moon"] .view .moment-unread-pill > .avatar { border-radius: 50% !important; }
+html[data-skin="moon"] .view .moment-unread-pill { background: var(--moon-accent); border-radius: 22px; }
+html[data-skin="moon"] .view .moment-album-tabs > button { color: var(--moon-muted); }
+html[data-skin="moon"] .view .moment-album-tabs > button[aria-selected=true] { color: var(--moon-ink); border-color: currentColor; }
+html[data-skin="moon"] #overlay .moment-management .pipi-picker-field,
+html[data-skin="moon"] #overlay .moment-management-cell {
+  margin: 0;
+  background: transparent;
+}
+html[data-skin="moon"] #overlay .moment-management-cell::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 0;
+  height: 1px;
+  background: var(--moon-line);
+  pointer-events: none;
+}
+html[data-skin="moon"] #overlay .moment-management .cell:active { background: var(--bg-pressed); }
+html[data-skin="moon"] .moment-card .moment-reactions,
+html[data-skin="moon"] .moment-card .moment-reactions::before,
+html[data-skin="moon"] .moment-card .moment-action-menu > button:active,
+html[data-skin="moon"] .moment-card .moment-comment:active,
+html[data-skin="moon"] #overlay .moment-notification.is-unread,
+html[data-skin="moon"] #overlay .moment-tag-symbol,
+html[data-skin="moon"] #overlay .notification-content,
+html[data-skin="moon"] .view .moment-status-current,
+html[data-skin="moon"] .view .moment-publish-tiles > button,
+html[data-skin="moon"] #overlay .moment-picker-search {
+  background: var(--moon-field);
+  color: var(--moon-ink);
+  border-color: var(--moon-line);
+}
+html[data-skin="moon"] .moment-card .moment-reactions,
+html[data-skin="moon"] .view .moment-publish-tiles > button,
+html[data-skin="moon"] #overlay .moment-picker-search {
+  border-radius: 12px;
+}
+html[data-skin="moon"] .moment-card .moment-likes + .moment-comments {
+  border-color: var(--moon-line);
+}
+html[data-skin="moon"] .view .moment-timeline-entry,
+html[data-skin="moon"] .view .moment-timeline-photo,
+html[data-skin="moon"] #overlay .moment-notification,
+html[data-skin="moon"] #overlay .moment-search-result,
+html[data-skin="moon"] #overlay .moment-own-search,
+html[data-skin="moon"] #overlay .moment-compose,
+html[data-skin="moon"] #overlay .moment-compose-cell,
+html[data-skin="moon"] #overlay .moment-privacy-option,
+html[data-skin="moon"] #overlay .moment-privacy-people > button,
+html[data-skin="moon"] #overlay .moment-picker-row,
+html[data-skin="moon"] #overlay .moment-picker-row label,
+html[data-skin="moon"] #overlay .moment-picker-search input,
+html[data-skin="moon"] #overlay .moment-detail {
+  background-color: transparent;
+  color: var(--moon-ink);
+  border-color: var(--moon-line);
+}
+html[data-skin="moon"] #overlay .moment-compose-cells { border-top: 0; }
+html[data-skin="moon"] #overlay .moment-compose-cell { padding-inline: 14px; }
+html[data-skin="moon"] #overlay .moment-notification:last-child,
+html[data-skin="moon"] #overlay .moment-search-result:last-child,
+html[data-skin="moon"] #overlay .moment-picker-row:last-child,
+html[data-skin="moon"] #overlay .moment-compose-cell:last-child { border-bottom: 0; }
+html[data-skin="moon"] #overlay .moment-privacy-people > button,
+html[data-skin="moon"] #overlay .moment-picker-tag-entry { color: var(--moon-accent); }
+html[data-skin="moon"] #overlay .moment-notification:active,
+html[data-skin="moon"] #overlay .moment-search-result:active,
+html[data-skin="moon"] #overlay .moment-privacy-option:active,
+html[data-skin="moon"] #overlay .moment-privacy-people > button:active,
+html[data-skin="moon"] #overlay button.moment-compose-cell:active { background: var(--bg-pressed); }
+html[data-skin="moon"] #overlay .moment-privacy-option,
+html[data-skin="moon"] #overlay .moment-picker-row {
+  min-height: 56px;
+}
+html[data-skin="moon"] #overlay .moment-compose {
+  margin: 0;
+  padding: 4px 0 24px;
+  min-height: 0;
+}
+html[data-skin="moon"] #overlay .moment-compose .moment-compose-text,
+html[data-skin="moon"] #overlay .favorite-note-editor > textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--moon-line);
+  border-radius: 12px;
+  background: var(--moon-field);
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] #overlay .moment-compose .moment-compose-text::placeholder,
+html[data-skin="moon"] #overlay .favorite-note-editor > textarea::placeholder,
+html[data-skin="moon"] .moment-comment-bar textarea::placeholder,
+html[data-skin="moon"] .view .favorites-search input::placeholder {
+  color: var(--moon-muted);
+  opacity: 1;
+}
+html[data-skin="moon"] #overlay .moment-compose .moment-add-photo,
+html[data-skin="moon"] #overlay .moment-compose .compose-photo-item {
+  background-color: var(--moon-field);
+  border-color: var(--moon-line);
+  color: var(--moon-accent);
+  border-radius: 12px;
+}
+html[data-skin="moon"] #overlay .moment-compose .moment-compose-photos {
+  margin: 12px 0 16px;
+}
+html[data-skin="moon"] #overlay .moment-compose .compose-photo-item { overflow: hidden; }
+html[data-skin="moon"] .moment-comment-bar {
+  color: var(--moon-ink);
+  background: var(--moon-sheet);
+  border-color: var(--moon-line);
+}
+html[data-skin="moon"] .moment-comment-bar > textarea {
+  min-height: 44px;
+  background: var(--moon-field);
+  color: var(--moon-ink);
+  border: 1px solid var(--moon-line);
+  border-radius: 12px;
+}
+html[data-skin="moon"] .moment-comment-bar > button {
+  background: var(--moon-selected);
+  color: var(--moon-ink);
+  border-radius: 12px;
+}
+
+/* 收藏与笔记。保留正文自动增长，工具条跟在正文和图片下。 */
+html[data-skin="moon"] .view .favorites-tabs,
+html[data-skin="moon"] .view .favorites-search,
+html[data-skin="moon"] .view .favorites-search input,
+html[data-skin="moon"] .view .favorite-list,
+html[data-skin="moon"] #overlay .favorite-detail,
+html[data-skin="moon"] #overlay .favorite-note-editor {
+  background: transparent;
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] #view .favorites-tabs button:not([aria-pressed=true]),
+html[data-skin="moon"] .phone-shell > .view-stack-layer .favorites-tabs button:not([aria-pressed=true]) {
+  background: var(--moon-field);
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] .view .favorites-heading,
+html[data-skin="moon"] .view .favorites-heading > button,
+html[data-skin="moon"] .view .wallet-footer > span,
+html[data-skin="moon"] #overlay .wallet-footer > span {
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] .view .favorites-tabs {
+  flex-wrap: wrap;
+}
+html[data-skin="moon"] .view .favorites-search > label,
+html[data-skin="moon"] .view .favorites-tabs button,
+html[data-skin="moon"] .favorite-voice,
+html[data-skin="moon"] .favorite-selection-bar {
+  background: var(--moon-field);
+  color: var(--moon-ink);
+  min-height: 44px;
+  border-radius: 12px;
+  border-color: var(--moon-line);
+}
+html[data-skin="moon"] .view .favorite-card {
+  margin: 0 14px 10px;
+  background: var(--moon-card);
+  color: var(--moon-ink);
+  border: 0;
+  border-radius: var(--moon-radius);
+  box-shadow: none;
+}
+html[data-skin="moon"] .view .favorite-card.is-selected,
+html[data-skin="moon"] .view .favorites-tabs button[aria-pressed=true],
+html[data-skin="moon"] .favorite-voice[aria-pressed=true] {
+  background: var(--moon-selected);
+  color: var(--moon-ink);
+  box-shadow: inset 0 0 0 1px var(--moon-accent);
+}
+html[data-skin="moon"] .favorite-card .favorite-source,
+html[data-skin="moon"] .favorite-card .favorite-source small,
+html[data-skin="moon"] .favorite-card .favorite-transcript,
+html[data-skin="moon"] .favorite-card .favorite-actions button,
+html[data-skin="moon"] .favorite-card .favorite-voice-unavailable,
+html[data-skin="moon"] #overlay .favorite-detail .favorite-source,
+html[data-skin="moon"] #overlay .favorite-detail .favorite-source small,
+html[data-skin="moon"] #overlay .favorite-selection-list small {
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] #overlay .favorite-detail-toolbar > button,
+html[data-skin="moon"] #overlay .note-editor-tools > button,
+html[data-skin="moon"] #overlay .note-editor-tools > label,
+html[data-skin="moon"] .view .favorite-actions button {
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--moon-accent);
+}
+html[data-skin="moon"] #overlay .note-todo-editor > div > button {
+  min-height: 44px;
+  min-width: 44px;
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] #overlay .note-todo-editor input[type=text] {
+  color: var(--moon-ink);
+  min-height: 44px;
+}
+
+html[data-skin="moon"] #overlay .wallet-recipient > .avatar,
+html[data-skin="moon"] #overlay .transfer-head > .avatar {
+  border-radius: 50%;
+}
+html[data-skin="moon"] #overlay .note-editor-tools {
+  border-color: var(--moon-line);
+  flex-wrap: wrap;
+}
+html[data-skin="moon"] #overlay .favorite-note-editor {
+  margin: 0;
+}
+html[data-skin="moon"] .view .favorite-star,
+html[data-skin="moon"] #overlay .favorite-star {
+  color: #785920;
+}
+
+/* 个人相册和钱包的原主题会单独指定整屏底色。 */
+html[data-skin="moon"] body #view.has-own-album,
+html[data-skin="moon"] body .view-stack-layer.has-own-album,
+html[data-skin="moon"] body #view[data-route="moment-album"],
+html[data-skin="moon"] body .view-stack-layer[data-route="moment-album"],
+html[data-skin="moon"] body #view[data-route="wallet"],
+html[data-skin="moon"] body .view-stack-layer[data-route="wallet"] {
+  background: var(--moon-bg);
+}
+html[data-skin="moon"] .view .services-wallet,
+html[data-skin="moon"] .view .services-group,
+html[data-skin="moon"] #view .wallet-index-group,
+html[data-skin="moon"] .view-stack-layer .wallet-index-group,
+html[data-skin="moon"] #view .ledger-summary,
+html[data-skin="moon"] .view-stack-layer .ledger-summary,
+html[data-skin="moon"] #overlay .wallet-balance-page .wallet-balance-card,
+html[data-skin="moon"] #overlay .wallet-recipient,
+html[data-skin="moon"] #overlay .redpacket-amount-row,
+html[data-skin="moon"] #overlay .redpacket-blessing,
+html[data-skin="moon"] #overlay .redpacket-cover-row {
+  background: var(--moon-card);
+  border: 0;
+  border-radius: var(--moon-radius);
+  color: var(--moon-ink);
+  box-shadow: none;
+}
+html[data-skin="moon"] .view .services-wallet > button,
+html[data-skin="moon"] .view .services-wallet .services-pay-icon,
+html[data-skin="moon"] .view .services-wallet small,
+html[data-skin="moon"] .view .wallet-index-row > .fw-feature-icon,
+html[data-skin="moon"] body #overlay .wallet-pay-note#transfer-note-editor,
+html[data-skin="moon"] .transfer-note-dialog .transfer-note-actions > button {
+  color: var(--moon-accent);
+}
+html[data-skin="moon"] .view .wallet-index-row,
+html[data-skin="moon"] .view .services-group button,
+html[data-skin="moon"] body #overlay .page-editor.wallet-overlay-page .modal-body,
+html[data-skin="moon"] body #overlay .page-editor.wallet-overlay-page:not(.redpacket-detail-modal) .modal-header,
+html[data-skin="moon"] body #overlay .page-editor.wallet-overlay-page .modal-error,
+html[data-skin="moon"] body #overlay .page-editor [data-payment-form] .modal-body,
+html[data-skin="moon"] body #overlay .page-editor [data-payment-form] .modal-header,
+html[data-skin="moon"] body #overlay .page-editor [data-payment-form] .modal-error,
+html[data-skin="moon"] body #overlay .wallet-pay-page,
+html[data-skin="moon"] body #overlay .wallet-pay-page.is-transfer,
+html[data-skin="moon"] #overlay .wallet-balance-page,
+html[data-skin="moon"] #overlay .wallet-transaction-detail,
+html[data-skin="moon"] #overlay .wallet-bills-page,
+html[data-skin="moon"] #overlay .wallet-pay-recipient,
+html[data-skin="moon"] #overlay .transfer-head {
+  color: var(--moon-ink);
+  background: transparent;
+  border-color: var(--moon-line);
+}
+html[data-skin="moon"] body #overlay .page-editor.redpacket-detail-modal {
+  --editor-header-bg: #a34436;
+}
+html[data-skin="moon"] #overlay .wallet-transaction-detail .wallet-detail-status {
+  background: var(--moon-selected);
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] #overlay .is-redpacket-detail .wallet-detail-status {
+  color: #78422b;
+  background: rgba(248,225,196,.75);
+}
+html[data-skin="moon"] #overlay .payment-message-detail.is-redpacket-detail .wallet-detail-amount,
+html[data-skin="moon"] #overlay .is-redpacket-detail .payment-detail-unit {
+  color: #84542b;
+}
+html[data-skin="moon"] #overlay .payment-detail-record,
+html[data-skin="moon"] #overlay .payment-detail-record time {
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] #overlay .wallet-coin,
+html[data-skin="moon"] #overlay .wallet-transaction-icon:not(.redpacket),
+html[data-skin="moon"] #overlay .payment-detail-symbol {
+  color: var(--moon-accent);
+  background: var(--moon-selected);
+  box-shadow: none;
+}
+html[data-skin="moon"] #overlay button.wallet-transaction,
+html[data-skin="moon"] #overlay .wallet-transaction-detail .wallet-detail-summary,
+html[data-skin="moon"] #overlay .payment-message-detail .payment-detail-summary,
+html[data-skin="moon"] #overlay .wallet-detail-fields,
+html[data-skin="moon"] #overlay .payment-detail-bill,
+html[data-skin="moon"] #overlay .transfer-sheet {
+  background: var(--moon-card);
+  color: var(--moon-ink);
+  border-color: var(--moon-line);
+}
+html[data-skin="moon"] #overlay .wallet-detail-summary,
+html[data-skin="moon"] #overlay .payment-message-detail:not(.is-redpacket-detail) .payment-detail-summary {
+  margin: 0;
+  padding-right: 20px;
+  padding-left: 20px;
+}
+html[data-skin="moon"] #overlay .wallet-actions > button,
+html[data-skin="moon"] #overlay .payment-handle-actions > button,
+html[data-skin="moon"] body #overlay .wallet-pay-page:not(.is-redpacket) .pay-key-action:not(:disabled),
+html[data-skin="moon"] body #overlay .wallet-pay-page:not(.is-redpacket) .wallet-pay-confirm:not(:disabled) {
+  color: #fffef7;
+  background: var(--moon-accent);
+  box-shadow: none;
+}
+html[data-skin="moon"] #overlay .wallet-actions > button + button,
+html[data-skin="moon"] #overlay .payment-handle-actions > button + button,
+html[data-skin="moon"] #overlay button.wallet-transaction:active,
+html[data-skin="moon"] #overlay .pay-keypad .pay-key:active {
+  background: var(--moon-selected);
+  color: var(--moon-ink);
+  border-color: var(--moon-line);
+}
+html[data-skin="moon"] #overlay .transfer-to strong,
+html[data-skin="moon"] #overlay .transfer-label,
+html[data-skin="moon"] #overlay .transfer-sheet .pay-amount b,
+html[data-skin="moon"] #overlay .transfer-sheet .pay-amount .pay-amount-text,
+html[data-skin="moon"] body #overlay .wallet-pay-note#transfer-note-editor.has-note,
+html[data-skin="moon"] .transfer-note-dialog > input {
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] #overlay .transfer-to span,
+html[data-skin="moon"] #overlay .redpacket-amount-row .pay-amount.is-empty,
+html[data-skin="moon"] #overlay .redpacket-amount-row .pay-amount.is-empty .pay-amount-text,
+html[data-skin="moon"] #overlay .redpacket-blessing > input::placeholder,
+html[data-skin="moon"] .transfer-note-dialog > input::placeholder {
+  color: #596051;
+}
+html[data-skin="moon"] #overlay .pay-keypad,
+html[data-skin="moon"] #overlay .redpacket-sticker-panel,
+html[data-skin="moon"] body .transfer-note-dialog {
+  background: #efefe5;
+  border-color: var(--moon-line);
+  color: var(--moon-ink);
+  box-shadow: none;
+}
+html[data-skin="moon"] body #overlay .pay-key:not(.pay-key-action) {
+  background: #fffcf4;
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] body #overlay .pay-key:not(.pay-key-action):active {
+  background: var(--moon-selected);
+}
+html[data-skin="moon"] body #overlay .wallet-pay-page:not(.is-redpacket) .pay-key-action:disabled,
+html[data-skin="moon"] body #overlay .wallet-pay-page:not(.is-redpacket) .wallet-pay-confirm:disabled {
+  color: #56604d;
+  background: #d6dccd;
+}
+html[data-skin="moon"] body #overlay .wallet-pay-page.is-redpacket .pay-key-action:disabled,
+html[data-skin="moon"] body #overlay .wallet-pay-page.is-redpacket .wallet-pay-confirm:disabled {
+  color: #713d34;
+  background: #f0cabe;
+}
+/* 与聊天内的红包卡片共用砖红配色。 */
+html[data-skin="moon"] #overlay .wallet-pay-page.is-redpacket .pay-key-action:not(:disabled),
+html[data-skin="moon"] #overlay .wallet-pay-page.is-redpacket .wallet-pay-confirm:not(:disabled) {
+  color: #fffaf1;
+  background: #904739;
+}
+html[data-skin="moon"] #overlay .redpacket-sticker-panel .redpacket-sticker-tabs {
+  background: var(--moon-sheet);
+  border-color: var(--moon-line);
+}
+html[data-skin="moon"] #overlay .redpacket-sticker-tabs > button[aria-selected="true"],
+html[data-skin="moon"] #overlay .redpacket-sticker-tabs > button[data-packet-collapse] {
+  background: var(--moon-selected);
+  color: var(--moon-ink);
+  box-shadow: none;
+}
+html[data-skin="moon"] #overlay .redpacket-emoji-search {
+  background: transparent;
+  border: 0;
+}
+html[data-skin="moon"] #overlay .redpacket-emoji-search input {
+  background: var(--moon-card);
+  border: 1px solid var(--moon-line);
+  border-radius: 12px;
+}
+html[data-skin="moon"] #overlay .redpacket-sticker-content .emoji-grid > p {
+  grid-column: 1 / -1;
+  margin: 16px 0;
+  text-align: center;
+  color: var(--moon-muted);
+}
+
+/* 记账本保留分类图标。 */
+html[data-skin="moon"] #view .ledger-summary .month-picker .pipi-picker-trigger,
+html[data-skin="moon"] .view-stack-layer .ledger-summary .month-picker .pipi-picker-trigger,
+html[data-skin="moon"] #view .ledger-filter .pipi-picker-trigger,
+html[data-skin="moon"] .view-stack-layer .ledger-filter .pipi-picker-trigger,
+html[data-skin="moon"] #view .ledger-quick-actions > button + button,
+html[data-skin="moon"] .view-stack-layer .ledger-quick-actions > button + button {
+  background: var(--moon-card);
+  color: var(--moon-ink);
+  border: 1px solid var(--moon-line);
+  border-radius: 12px;
+}
+html[data-skin="moon"] #view .ledger-quick-actions > button:first-child,
+html[data-skin="moon"] .view-stack-layer .ledger-quick-actions > button:first-child {
+  border-radius: 12px;
+  background: var(--moon-accent);
+  color: #fffef7;
+}
+html[data-skin="moon"] .view .ledger-entry {
+  background: var(--moon-card);
+  color: var(--moon-ink);
+  border-color: var(--moon-line);
+}
+html[data-skin="moon"] .view .ledger-total,
+html[data-skin="moon"] .view .ledger-subtotals strong {
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] .view .ledger-summary > p,
+html[data-skin="moon"] .view .ledger-subtotals,
+html[data-skin="moon"] .view .ledger-entry-text > small,
+html[data-skin="moon"] .view .ledger-filter > span {
+  color: var(--moon-muted);
+}
+
+/* Keep the photo preview neutral and the actual image unfiltered. */
+html[data-skin="moon"] #overlay .profile-avatar-preview,
+html[data-skin="moon"] #overlay .chat-background-editor .chat-background-preview,
+html[data-skin="moon"] #overlay .moment-cover-empty {
+  background:var(--moon-field);color:var(--moon-ink);border-radius:var(--moon-radius);
+  border:1px solid var(--moon-line);overflow:hidden;
+}
+html[data-skin="moon"] #overlay .profile-avatar-preview .avatar {border-radius:50%;overflow:hidden}
+html[data-skin="moon"] #overlay .moment-cover-detail {margin:0}
+html[data-skin="moon"] #overlay .moment-cover-display {border-radius:var(--moon-radius);overflow:hidden}
+html[data-skin="moon"] #overlay .moment-cover-empty {height:auto;display:flex;align-items:center;justify-content:center;min-height:155px}
+/* A zero-width spacer preserves the 6:5 cover on older Android WebViews. */
+html[data-skin="moon"] #overlay .moment-cover-empty::before {content:"";flex:none;width:0;padding-top:83.3333%}
+html[data-skin="moon"] #overlay .moment-cover-detail > #moment-cover-change,
+html[data-skin="moon"] #overlay .chat-background-editor .block-btn {
+  border:1px solid var(--moon-line);border-radius:12px;background:var(--moon-field);color:var(--moon-ink);padding:12px;
+}
+html[data-skin="moon"] #overlay .moment-cover-detail > #moment-cover-change:active,
+html[data-skin="moon"] #overlay .chat-background-editor .block-btn:active {background:var(--moon-selected)}
+html[data-skin="moon"] #overlay .chat-background-preview .wallpaper-phone {
+  background:var(--moon-chat-bg);border-color:var(--moon-accent);
+}
+html[data-skin="moon"] #overlay .chat-background-preview .wallpaper-phone i + i {background:var(--moon-selected)}
+html[data-skin="moon"] #overlay .chat-background-preview [data-skin-wallpaper-name] {color:var(--moon-ink)}

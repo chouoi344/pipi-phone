@@ -3,7 +3,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const {createHash} = require('node:crypto');
-const target = ['chrome83', 'safari14'];
+const target = ['chrome74', 'safari14'];
 const normalize = text => text.replace(/\r\n/g, '\n');
 const digest = bytes => createHash('sha256').update(bytes).digest('hex').slice(0, 16);
 const stylesheet = /<link\b[^>]*\brel="stylesheet"[^>]*>/gi;
@@ -18,10 +18,17 @@ function sourceManifest(html) {
 
 const {inlineScriptHashes}=require('../lib/android-assets.cjs');
 
-function resolveStyleUrls(css, source) {
+function resolveStyleUrls(css, source, input) {
   return css.replace(/url\(\s*(["']?)([^"')]+)\1\s*\)/gi, (original, quote, value) => {
-    if (/^(?:[a-z][a-z\d+.-]*:|\/|#)/i.test(value)) return original;
+    if (/^(?:[a-z][a-z\d+.-]*:|#)/i.test(value)) return original;
     const url = new URL(value, 'http://localhost' + source);
+    const bytes = input?.get(url.pathname);
+    // Moon uses small SVG masks in place of the underlying icons. Package them
+    // with their CSS so a slow WebView does not paint empty navigation buttons.
+    if (bytes && bytes.length <= 512 && /^\/skins\/moon\/[a-z-]+\.svg$/.test(url.pathname) && !url.hash && !url.search) {
+      return 'url("data:image/svg+xml;base64,' + bytes.toString('base64') + '")';
+    }
+    if (bytes && !url.pathname.endsWith('.html')) url.searchParams.set('v', digest(bytes));
     return 'url(' + quote + url.pathname + url.search + url.hash + quote + ')';
   });
 }
@@ -45,19 +52,26 @@ function bundle(input) {
     generated.set(name, bytes);
     return name + '?v=' + digest(bytes);
   }
-  const css = sources.styles.map(file => resolveStyleUrls(read(file), file)).join('\n');
+  const css = sources.styles.map(file => resolveStyleUrls(read(file), file, input)).join('\n');
   const appCss = add('/dist/app.css', transformSync(css, {
     loader: 'css', target, charset: 'utf8', minifyWhitespace: true, legalComments: 'inline'
   }).code);
 
   // The early IndexedDB reader keeps its own URL so it can start before the UI.
+  // WebView 74 parses these files before or independently of the main bundle.
+  // Preserve their root URLs for existing service-worker scopes and cache keys.
+  for (const name of ['/local-cache.js', '/sw.js']) {
+    if (input.has(name)) add(name, transformSync(read(name), {
+      loader:'js', target, charset:'utf8', minifyWhitespace:true, legalComments:'inline'
+    }).code);
+  }
   const appScripts = sources.scripts.filter(({file}) => file !== '/local-cache.js');
   // Compile the browser entry as ESM so dual-use source modules use their browser branches.
   const js = appScripts.map(({file}) => ';(function(){\n' + read(file) + '\n})();').join('\n') + '\nexport {};';
   const app = add('/dist/app.bundle.js', transformSync(js, {
     loader: 'js', format: 'iife', target, charset: 'utf8', minify: true, legalComments: 'inline',
     define: {module: 'undefined'},
-    banner: '/*! SPDX-License-Identifier: AGPL-3.0-only */'
+    banner: '/*! Pipi Phone · SPDX-License-Identifier: AGPL-3.0-only */'
   }).code);
 
   let firstSheet = true;
@@ -94,7 +108,7 @@ async function writeRelease(output,{dev=false,source}={}){
 }
 async function writePrebuilt(output,{source}={}){
   const release=await require('../lib/android-assets.cjs').compile(source,{dev:false}),generated={},precompressed={format:1,quality:10,files:{}},zlib=require('node:zlib');
-  for(const [name,item]of release.files)if(name==='/index.html'||name.startsWith('/dist/')){
+  for(const [name,item]of release.files)if(name==='/index.html'||name==='/local-cache.js'||name==='/sw.js'||name.startsWith('/dist/')){
     const target=path.join(output,name.slice(1));await fs.mkdir(path.dirname(target),{recursive:true});await fs.writeFile(target,item.bytes);generated[name]=item.version;
     if(item.bytes.length>1024){
       // One encoder at a time, before serving. Android writeRelease never writes sidecars.

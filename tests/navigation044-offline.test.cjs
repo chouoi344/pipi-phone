@@ -48,7 +48,7 @@ function fixture(options={}){
     const drafts=new Map(),chatScrolls=new Map(),rootTabScrolls=new Map();let view={dataset:{},querySelector:()=>null},reuseViewLayer=false;const viewStack={activate:()=>({element:view,reused:false,play(){}})};
     let composerPanelFrom=null,slowReplyRole="",chatProgressSequence=0,contactsReturn=null,chatsReturn=0;const newChatMessageIds=new Set();function stopSpeech(){}function syncChatProgress(){}function startPageTransition(){}function resetComposerPointerState(){}function roleById(){return null;}function refresh(){events.push({...route});}
     ${navigationContext}
-    ${['beginOverlayBack','settleOverlayBack','trackModalHistory','openChildDialog','closeChildDialog','closeModal','bindSheetBackdrop','showView','goBack'].map(productFunction).join('\n')}
+    ${['beginOverlayBack','settleOverlayBack','trackModalHistory','openChildDialog','closeChildDialog','closeModal','bindSheetBackdrop','hasPageDraft','confirmPageLeave','showView','goBack'].map(productFunction).join('\n')}
     ${overlayDeclaration}
     ${popLine}
     trackModalHistory();
@@ -172,7 +172,7 @@ function htmlFixture(options={}){
     const drafts=new Map(),chatScrolls=new Map(),rootTabScrolls=new Map();let view={dataset:{},querySelector:()=>null},reuseViewLayer=false;const viewStack={activate:()=>({element:view,reused:false,play(){}})};let composerPanelFrom=null,slowReplyRole="",chatProgressSequence=0,contactsReturn=null,chatsReturn=0;const newChatMessageIds=new Set();function stopSpeech(){}function syncChatProgress(){}function startPageTransition(){}function resetComposerPointerState(){}function roleById(){return null;}function activateChatPages(){}function syncVisibleChatRead(){}function refresh(){events.push(route.name);}function esc(value){return value;}function toast(value){events.push(value);}
     ${navigationContext}
     function openPage(_title,_html,_submit,_label,onClose){modalOpen=true;modalCloseCallback=onClose;overlay.replaceChildren(makeSheet());trackModalHistory();}
-    ${['beginOverlayBack','settleOverlayBack','trackModalHistory','openChildDialog','closeChildDialog','closeModal','openNestedPage','captureModalParent','mountModalParent','restoreModalParent','confirmDialog','showView','goBack'].map(productFunction).join('\n')}
+    ${['beginOverlayBack','settleOverlayBack','trackModalHistory','openChildDialog','closeChildDialog','closeModal','openNestedPage','captureModalParent','mountModalParent','restoreModalParent','confirmDialog','hasPageDraft','confirmPageLeave','showView','goBack'].map(productFunction).join('\n')}
     ${overlayDeclaration}
     ${popLine}
     showView('favorites');events.length=0;

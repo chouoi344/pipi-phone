@@ -9,7 +9,7 @@ const { chromium } = require(process.env.PIPI_PLAYWRIGHT_MODULE || 'playwright')
 const { createApp } = require('../server.cjs');
 const State = require('../lib/state.cjs');
 
-const output = path.resolve(__dirname, '../../.codex/validation/acceptance-0134/chat-history');
+const output = process.env.PIPI_HISTORY_OUTPUT||path.resolve(__dirname, '../test-results/chat-history0134');
 const messageCount = 421;
 const password = 'Isolated-Chat-History-Only';
 
@@ -85,17 +85,25 @@ async function run(browser, width, skin) {
 
     await page.reload();
     await waitChat();
+    // The cached shell can be scroll-ready before the saved reading window is restored.
+    await target.waitFor({state:'attached'});
     await page.evaluate(value=>document.documentElement.dataset.skin=value,skin);
     assert.ok(await target.count(),'refresh retains the bounded historical location');
     await latest.click();
     await waitChat();
-    assert.equal(await rows.count(),120);
+    await chat.locator(selector(messages.at(-1).id)).waitFor();
+    const paging=await page.evaluate(()=>Boolean(PipiStateSync.client?.paging));
+    const latestRendered=await rows.count();
+    // A real cache restart may negotiate paged history (80 rows), while
+    // the original full-history client renders the newest 120 records.
+    assert.equal(latestRendered,paging?80:120);
+    assert.deepEqual(await rows.evaluateAll(items=>items.map(item=>item.dataset.message)),messages.slice(-latestRendered).map(item=>item.id));
     assert.equal(await rows.last().getAttribute('data-message'),messages.at(-1).id);
     assert.equal(await chat.evaluate(list=>list.scrollHeight-list.scrollTop-list.clientHeight<=2),true);
-    assert.equal(await page.evaluate(()=>Pipi.getState().messages.length),messageCount);
+    if(!paging)assert.equal(await page.evaluate(()=>Pipi.getState().messages.length),messageCount);
     assert.deepEqual(errors,[]);
     await page.screenshot({path:path.join(output,skin+'-'+width+'.png')});
-    return {skin,width,initialCount:messageCount,latestRendered:120,olderRendered:240,quote:true,search:true,reload:true,latest:true,errors};
+    return {skin,width,initialCount:messageCount,latestRendered,olderRendered:240,quote:true,search:true,reload:true,paging,latest:true,errors};
   } finally {
     await context.close();
     await app.close();

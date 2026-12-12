@@ -34,14 +34,17 @@ test('019 keyboard layout: phone-frame avoids 100vh trap and MainActivity avoids
   assert.match(appJs, /function isEditableField\(/);
 });
 
-test('019/020 smoothness: zero-blur GPU pipeline avoids per-frame backdrop blur while keeping glass luminance', () => {
+test('019/020 smoothness: iOS 26 Liquid Crystal keeps clear crystal glass on floating/chat layers while keeping scrolling list cards zero-blur', () => {
   const tokensCss = read('src/web/styles/tokens.css');
-  assert.match(tokensCss, /--glass-fixed-filter:\s*none;/);
-  assert.match(tokensCss, /--glass-scroll-filter:\s*none;/);
+  assert.match(tokensCss, /--glass-fixed-filter:\s*blur\(8px\) saturate\(205%\);/);
+  assert.match(tokensCss, /--glass-scroll-filter:\s*blur\(4\.5px\) saturate\(205%\);/);
+  assert.match(tokensCss, /--glass-rim-top:/);
+  assert.match(tokensCss, /--glass-rim-bottom:/);
 
   const globalCss = read('public/global-ui.css');
   assert.match(globalCss, /--ui-card-filter:\s*none;/);
-  assert.match(globalCss, /--glass-scroll-filter:\s*none;/);
+  assert.match(globalCss, /--glass-fixed-filter:\s*blur\(8px\) saturate\(205%\);/);
+  assert.match(globalCss, /\.pt-settings-group \.cell/);
   assert.doesNotMatch(globalCss, /#view \.discover\s*\{[^}]*mask-image/);
 
   const navCss = read('public/navigation.css');
@@ -95,7 +98,7 @@ test('019 waterdrop glass & station sheet typography: translucent cards, no nest
   assert.match(modelJs, /relay-form-block/);
   assert.match(modelJs, /relay-group-head/);
   assert.match(modelJs, /relay-group-state/);
-  for (const label of ['Gemini按次调用', '语音模型', 'GPT画图模型', '辅助模型']) {
+  for (const label of ['对话模型', '语音模型', 'GPT画图模型', '辅助模型']) {
     assert.ok(modelJs.includes(label), `expected exact group label ${label}`);
   }
 });

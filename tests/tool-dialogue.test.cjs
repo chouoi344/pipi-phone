@@ -104,3 +104,14 @@ test('文本供给历史前剔除旧回声，用户原记录仍完整',()=>{
   assert.deepEqual(P.renderHistory(s,[m,allEcho],false).map(m=>m.content),['早点吃饭\n晚上见']);
   assert.match(m.content,/\[系统记录\]/);assert.equal(allEcho.content,'（图片）');
 });
+
+test('确认记忆写入不回显内容，未保存和归档结果也不误报成功',()=>{
+  const hidden='仅这次操作可见的细节';
+  const ok=toolResultForModel('memorize_memory',{saved:true,memoryId:id,content:hidden});
+  assert.equal(ok.saved,true);assert.equal(ok.memoryId,id);assert.match(ok.message,/已保存/);
+  assert.ok(!JSON.stringify(ok).includes(hidden));
+  const skipped=toolResultForModel('memorize_memory',{saved:false,duplicate:true,archived:true,message:'已归档'});
+  assert.equal(skipped.message,'已归档');assert.equal(skipped.saved,false);assert.equal(skipped.archived,true);
+  assert.equal(toolResultForModel('memorize_memory',{saved:false}).message,undefined);
+  assert.equal(toolResultForModel('memorize_memory',{error:'未保存'}).ok,false);
+});

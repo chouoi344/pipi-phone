@@ -187,16 +187,17 @@ test('friend deletion rejects an unsafe refund total before removing any records
   assert.throws(()=>S.apply(s,'role.delete',{id:role.id}),/数值超出允许范围/);assert.equal(JSON.stringify(s),before);
 });
 
-test('new friends default to no automatic moments, and legacy friends retain their previous default',()=>{
+test('new friends default to automatic moments and outreach enabled, and explicit false is preserved',()=>{
   const s=sampleState(),[old,disabled]=s.roles;
   delete old.momentsAutoEnabled;disabled.momentsAutoEnabled=false;
   S.defaults(s);
   S.apply(s,'role.save',{name:'新好友'});
-  S.apply(s,'role.save',{name:'明确开启的新好友',momentsAutoEnabled:true});
+  S.apply(s,'role.save',{name:'明确关闭的新好友',momentsAutoEnabled:false,outreachEnabled:false});
   assert.equal(old.momentsAutoEnabled,true);assert.equal(disabled.momentsAutoEnabled,false);
-  assert.equal(s.roles[2].momentsAutoEnabled,false);assert.equal(s.roles[3].momentsAutoEnabled,true);
+  assert.equal(s.roles[2].momentsAutoEnabled,true);assert.equal(s.roles[2].outreachEnabled,true);
+  assert.equal(s.roles[3].momentsAutoEnabled,false);assert.equal(s.roles[3].outreachEnabled,false);
   const restored=S.validateBackup(wrap(s),s);
-  assert.deepEqual(restored.roles.map(role=>role.momentsAutoEnabled),[true,false,false,true]);
+  assert.deepEqual(restored.roles.map(role=>role.momentsAutoEnabled),[true,false,true,false]);
 });
 
 test('moments exclusion applies to later friends and restores without changing fixed audiences',()=>{
@@ -232,21 +233,26 @@ function assertLegacyFields(actual,expected,location='state'){
   if(expected&&typeof expected==='object'){assert.ok(actual&&typeof actual==='object',location);for(const [key,value]of Object.entries(expected))assertLegacyFields(actual[key],value,location+'.'+key);return;}
   assert.equal(actual,expected,location);
 }
-test('real v0.14.5 backup imports every original field, explicit sleep profile and untouched TXT whitespace',()=>{
+test('real v0.14.5 backup imports all retained fields, explicit sleep profile and untouched TXT whitespace',()=>{
   const legacy=require('./fixtures/v0145-e1-backup.json'),restored=S.validateBackup(structuredClone(legacy),S.initial());
-  assert.equal(M.restoreBackupKeys(restored.settings.ai,legacy.modelKeys).restoredModelKeys,1);assertLegacyFields(S.backupState(restored),legacy.state);
-  assert.deepEqual(restored.roles.map(role=>role.sampleDialogs),[[],[]]);assert.equal(restored.rolePersonas[0].prompt,'  人设原文第一行\n第二行保留末尾空格  ');
+  assert.equal(M.restoreBackupKeys(restored.settings.ai,legacy.modelKeys).restoredModelKeys,1);
+  const {farm,...retained}=legacy.state,exported=S.backupState(restored);
+  assert.ok(farm);
+  assert.equal(Object.hasOwn(restored,'farm'),false);
+  assert.equal(Object.hasOwn(exported,'farm'),false);
+  assertLegacyFields(exported,retained);
+  assert.ok(restored.roles.every(role=>!Object.hasOwn(role,'sampleDialogs')));assert.equal(restored.rolePersonas[0].prompt,'  人设原文第一行\n第二行保留末尾空格  ');
   const [first,second]=restored.roles;assert.equal(restored.engine.data.schedule.roleSettings[first.id].sleepProfile,'night_owl');assert.equal(restored.engine.data.schedule.roleSettings[second.id].sleepProfile,'free');
   assert.equal(M.resolve(restored,'chat',{role:first}).id,'legacy-chat');assert.equal(first.modelId,'retired-legacy-choice');
 });
-test('complete new backup roundtrip restores follow_persona, sample dialogs, ratio 0.5, payment metadata and all retained records',()=>{
+test('complete backup roundtrip archives retired dialogs and restores follow_persona, ratio 0.5, payment metadata and all retained records',()=>{
   const legacy=require('./fixtures/v0145-e1-backup.json'),state=S.validateBackup(structuredClone(legacy),S.initial()),[role,other]=state.roles;
   M.restoreBackupKeys(state.settings.ai,legacy.modelKeys);
-  const examples=[{user:'  你好。\n',assistant:'嗯，我在。  '},{user:'夜里一起去港口？',assistant:'走吧，外套拿上。'}];S.apply(state,'role.save',{id:role.id,sampleDialogs:examples});
+  const examples=[{user:'  你好。\n',assistant:'嗯，我在。  '},{user:'夜里一起去港口？',assistant:'走吧，外套拿上。'}];role.sampleDialogs=examples; // Simulate an existing installation.
   require('../lib/engine/modules/schedule.cjs').saveSettings(state,role.id,{sleepProfile:'follow_persona'});R.apply(state,'compression',{keepRecentRatio:.5});
   const payment=A.transfer(state,role.id,{type:'transfer',amountCents:200,note:'兼容通知'},'assistant',R.values(state,'actions'));S.apply(state,'wallet.handle',{id:payment.id,action:'return'});
   const backup=wrap(state),restored=S.validateBackup(structuredClone(backup),state);
-  assert.deepEqual(S.backupState(restored),backup.state);assert.deepEqual(restored.roles[0].sampleDialogs,examples);assert.equal(restored.settings.modules.compression.keepRecentRatio,.5);
+  assert.deepEqual(S.backupState(restored),backup.state);assert.deepEqual(backup.state.pipiCompatibility.retiredDialogs[role.id],examples);assert.ok(!('sampleDialogs' in backup.state.roles[0]));assert.equal(restored.settings.modules.compression.keepRecentRatio,.5);
   assert.equal(restored.engine.data.schedule.roleSettings[role.id].sleepProfile,'follow_persona');assert.equal(restored.engine.data.schedule.roleSettings[other.id].sleepProfile,'free');
   assert.deepEqual(restored.messages.find(message=>message.meta?.kind==='payment-notice'),state.messages.find(message=>message.meta?.kind==='payment-notice'));
   assert.equal(M.resolve(restored,'chat',{role:restored.roles[0]}).id,'legacy-chat');assert.equal(restored.roles[0].modelId,'retired-legacy-choice');

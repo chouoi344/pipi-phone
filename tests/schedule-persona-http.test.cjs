@@ -29,7 +29,7 @@ test('HTTP generation, manual save, backup import, life panel and service restar
   await action('saveSettings',{settings:{sleepProfile:'follow_persona',weatherEnabled:false,autoGenerate:false,surpriseProbability:0,routineJitterMinutes:0,boundary:'05:30'}});
   const profile=await action('generateProfile');assert.equal(profile.view.profile.living,'和用户同居');
   const generated=await action('generate'),plan=generated.view.plan;
-  assert.equal(calls.length,2);assert.match(calls[1][0].content,/作息规则：跟随人设/);assert.match(calls[1][0].content,/纯线上异地恋爱边界/);assert.match(calls[1][1].content,/保留02:00一起看电影/);
+  assert.equal(calls.length,2);assert.match(calls[1][0].content,/作息规则：跟随人设/);assert.match(calls[1][0].content,/纯线上互动边界/);assert.match(calls[1][1].content,/保留02:00一起看电影/);
   assert.equal(generated.view.settings.sleepProfile,'follow_persona');assert.equal(generated.view.timezone,'Pacific/Auckland');assert.equal(plan.boundary,'05:30');
   assert.doesNotMatch(JSON.stringify(plan.slots),/同居|去你家/);
   assert(plan.slots.some(slot=>slot.start==='10:00'&&slot.restType==='night_sleep'));assert.doesNotMatch(plan.outfit,/线下见面/);

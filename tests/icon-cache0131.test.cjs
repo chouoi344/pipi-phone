@@ -34,7 +34,7 @@ test('the production index fingerprints its bundles and icons while the unbundle
   }
   assert.match(page,/src="\/dist\/app\.bundle\.js\?v=[a-f\d]{16}"/);
   const oldIconVersion=template.match(/people-filled\.svg\?v=([^"]+)/)[1];
-  const icon='/vendor/fake-world/masks/people-filled.svg';
+  const icon='/icons/ui/people-filled.svg';
   for(const suffix of ['', '?v=old', '?v='+oldIconVersion]){
     const res=await fetch(base+icon+suffix,{method:'HEAD'});
     assert.equal(res.status,200);

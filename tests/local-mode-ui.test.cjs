@@ -42,19 +42,17 @@ test('isLocalMode reads the status response and the native runtime flag; blockSe
   assert.deepEqual(server.notices,['该功能需要连接服务器后使用','该功能需要连接服务器后使用']);
 });
 
-test('all server-only routes have a safe parent fallback only in local mode',()=>{
+test('moments, reminders, keepalive, outreach and scheduler routes are unlocked in local mode',()=>{
   const scope=helperScope({localMode:true});
   const cases=[
-    ['moments',undefined,'discover'],['moment-album',undefined,'me'],
-    ['role-reminders','role-1','contacts'],['android-keepalive',undefined,'settings'],
-    ['engine-module','outreach','engine-functions'],['engine-module','scheduler','engine-functions']
+    ['moments',undefined],['moment-album',undefined],
+    ['role-reminders','role-1'],['android-keepalive',undefined],
+    ['engine-module','outreach'],['engine-module','scheduler'],['chat','role-1']
   ];
-  for(const [name,arg,fallback]of cases)assert.equal(scope.localModeRouteFallback(name,arg).name,fallback,name);
-  assert.equal(scope.localModeRouteFallback('chat','role-1'),null);
-  assert.equal(helperScope({localMode:false}).localModeRouteFallback('moments'),null);
+  for(const [name,arg]of cases)assert.equal(scope.localModeRouteFallback(name,arg),null,name);
 });
 
-test('restored local-mode history drops blocked pages and replaces a blocked current route',()=>{
+test('restored local-mode history keeps unlocked moments, reminders and scheduler pages',()=>{
   const historyCalls=[];
   const context={
     lastStatus:{localMode:true},window:{},route:{name:'role-reminders',arg:'role-1'},
@@ -63,15 +61,14 @@ test('restored local-mode history drops blocked pages and replaces a blocked cur
   };
   vm.createContext(context);
   vm.runInContext([appFn('isLocalMode'),appFn('localModeRouteFallback'),appFn('restoreLocalModeNavigation')].join('\n')+';globalThis.didRestore=restoreLocalModeNavigation();',context);
-  assert.equal(context.didRestore,true);
-  assert.equal(context.route.name,'contacts');
-  assert.deepEqual(Array.from(context.navStack,page=>page.name),['contacts']);
-  assert.equal(historyCalls.length,1);
-  assert.equal(historyCalls[0][0].route.name,'contacts');
+  assert.equal(context.didRestore,false);
+  assert.equal(context.route.name,'role-reminders');
+  assert.deepEqual(Array.from(context.navStack,page=>page.name),['contacts','moments','engine-module']);
+  assert.equal(historyCalls.length,0);
 });
 
-test('the Discover entry remains visible while its old-server unread dot is suppressed locally',()=>{
-  const render=appFn('renderDiscover');
+test('the Discover entry shows unread Moments dots in both local and server mode',()=>{
+  const render=appFn('needsChatModel')+'\n'+appFn('renderDiscover');
   const context={
     lastStatus:{localMode:true},window:{},
     state:{momentNotifications:[{actorId:'friend',read:false}],roles:[{id:'friend',permissions:{}}]},
@@ -82,13 +79,13 @@ test('the Discover entry remains visible while its old-server unread dot is supp
   vm.createContext(context);
   vm.runInContext(appFn('isLocalMode')+'\n'+render+';globalThis.localHTML=renderDiscover();',context);
   assert.match(context.localHTML,/data-action="moments"/);
-  assert.doesNotMatch(context.localHTML,/discover-dot/);
+  assert.match(context.localHTML,/discover-dot/);
   context.lastStatus.localMode=false;
   vm.runInContext('globalThis.serverHTML=renderDiscover();',context);
   assert.match(context.serverHTML,/discover-dot/);
 });
 
-test('the updater exposes its local-mode entry but performs no background check and intercepts expansion',()=>{
+test('local mode omits the web updater, skips checks and guards any old cached panel',()=>{
   const updates=read('public/updates.js');
   let settingsQueries=0,checks=0,blocked=0,clickHandler;
   const panel={closest:()=>({querySelector:()=>({addEventListener(_type,handler){clickHandler=handler;}})})};
@@ -98,7 +95,8 @@ test('the updater exposes its local-mode entry but performs no background check 
     check(){checks++;},
   };
   vm.createContext(context);
-  vm.runInContext(functionFrom(updates,'bindSettings')+'\n'+functionFrom(updates,'bindAbout'),context);
+  vm.runInContext(['bindSettings','markup','bindAbout'].map(name=>functionFrom(updates,name)).join('\n'),context);
+  assert.equal(context.markup(),'');
   context.bindSettings({querySelector(){settingsQueries++;return {isConnected:true};}});
   context.bindAbout({querySelector:selector=>selector==='[data-software-update]'?panel:null});
   assert.equal(settingsQueries,0);
@@ -108,61 +106,31 @@ test('the updater exposes its local-mode entry but performs no background check 
   assert.equal(prevented,true);
   assert.equal(stopped,true);
   assert.equal(blocked,1);
-  assert.match(updates,/legacyUnifiedUpdater&&!window\.Pipi\.isLocalMode/);
+  context.window.Pipi.isLocalMode=()=>false;
+  context.legacyUnifiedUpdater=true;
+  assert.equal(context.markup(),'');
 });
 
-test('main-page Moments, reminder, keepalive, outreach and permission controls only show the server-required toast',async()=>{
-  const notices=[];
-  const context={window:{Pipi:{isLocalMode:()=>true,blockServerOnly(){notices.push('该功能需要连接服务器后使用');}}}};
-  vm.createContext(context);
-  vm.runInContext(functionFrom(app,'handleAction')+'\nglobalThis.runAction=handleAction;',context);
-  const actions=['moments','my-moments','contact-moments','moments-settings','role-reminders','android-keepalive','edit-role-outreach','permission-hideMyMoments','permission-hideTheirMoments'];
-  for(const action of actions)await context.runAction(action,{dataset:{}});
-  assert.equal(notices.length,actions.length);
-  assert.ok(notices.every(text=>text==='该功能需要连接服务器后使用'));
-});
-
-test('all requested local-mode entry families are wired to a non-saving click guard',()=>{
+test('main-page Moments, reminder, keepalive and engine controls are unlocked in local mode while server updater stays guarded',()=>{
   const lifeBasic=read('public/life-basic.js'),life=read('public/life-ui.js'),engine=read('public/engine-ui.js');
   const settings=read('src/web/app/settings-pages.js'),reminders=read('public/reminder-ui.js');
   const source=app;
-  assert.match(source,/\['moments','my-moments','contact-moments','moments-settings','role-reminders','android-keepalive','edit-role-outreach'\]/);
-  assert.match(source,/permission-hideMyMoments/);
-  assert.match(life,/\['interaction','moments'\]\.includes\(button\.dataset\.lifeCategory\)/);
-  assert.match(life,/data-role-moments-photo-toggle/);
-  assert.match(lifeBasic,/data-life-scope="interaction"/);
-  assert.match(lifeBasic,/P\(\)\.blockServerOnly\(event\)/);
-  assert.match(life,/P\(\)\.blockServerOnly\(event\)/);
-  assert.match(engine,/P\(\)\.blockServerOnly\(event\)/);
-  assert.match(engine,/closest\('label'\)\?\.querySelector\('input\[type=checkbox\]\[name\]'\)/);
-  assert.match(settings,/closest\('label'\)\?\.querySelector\('input\[type=checkbox\]\[name\]'\)/);
-  assert.match(settings,/window\.Pipi\.blockServerOnly\(event\)/);
+  assert.doesNotMatch(source,/\['moments','my-moments','contact-moments','moments-settings','role-reminders','android-keepalive','edit-role-outreach'\]/);
+  assert.doesNotMatch(life,/\['interaction','moments'\]\.includes\(button\.dataset\.lifeCategory\)/);
+  assert.doesNotMatch(lifeBasic,/blockServerOnly/);
+  assert.doesNotMatch(engine,/\['allowMoments','allowReminders'\]/);
+  assert.doesNotMatch(reminders,/if\(P\(\)\.isLocalMode\?\.\(\)\)\{P\(\)\.blockServerOnly\(\);return;\}/);
   assert.match(read('public/updates.js'),/blockServerOnly\(event\)/);
-  assert.match(settings,/momentsAutoEnabled','outreachEnabled','momentsPhotoEnabled/);
-  assert.match(engine,/\['allowMoments','allowReminders'\]/);
-  assert.match(engine,/input\.name==='autoMomentsPhoto'/);
-  assert.match(engine,/\['outreach','scheduler'\]\.includes\(control\.dataset\.module\)/);
-  assert.match(source,/action==='role-reminders'/);
-  assert.match(reminders,/if\(P\(\)\.isLocalMode\?\.\(\)\)\{P\(\)\.blockServerOnly\(\);return;\}/);
-  assert.match(source,/const unreadMoments=!isLocalMode\(\)/);
-  assert.match(read('src/web/app/chat-actions.js'),/window\.Pipi\.isLocalMode\?\.\(\)\?\[\]/);
-  assert.match(settings,/window\.PipiAndroidPage\?plainCell\('App 连接设置'.*keepaliveAvailable\(\)\|\|window\.__pipiLocalMode===true/s);
+  assert.match(settings,/data-keepalive-notifications/);
   assert.match(source,/你的数据保存在本机手机/);
   assert.match(source,/本机聊天记录保留/);
   assert.match(source,/你的数据保存在当前服务器/);
 });
 
-test('local mode status is published before cached-route recovery and every disabled route is guarded before rendering',()=>{
+test('local mode status is published before cached-route recovery',()=>{
   const source=app;
   const configure=source.indexOf('window.__pipiLocalMode=status.localMode===true');
   const statusRestore=source.indexOf('configurePublicStatus(status);lastStatus=status;restoreLocalModeNavigation()');
-  const showView=appFn('showView');
-  const show=showView.indexOf('if(blockedRoute)');
-  const metadata=showView.indexOf('window.PipiStateSync?.needsMetadata?.()');
   assert.ok(configure>=0&&statusRestore>configure);
-  assert.ok(show>=0&&metadata>show);
-  assert.match(showView,/name=blockedRoute\.name;arg=blockedRoute\.arg;fromBack=false;replace=true/);
-  assert.match(showView,/window\.Pipi\?\.localModeRouteFallback\?\.\(name,arg\)/);
   assert.match(source,/window\.Pipi=\{isLocalMode,blockServerOnly,localModeRouteFallback,/);
-  assert.match(source,/restoreAndroidPage\(\)[\s\S]*localModeRouteFallback\(saved\.route\.name,saved\.route\.arg\)/);
 });

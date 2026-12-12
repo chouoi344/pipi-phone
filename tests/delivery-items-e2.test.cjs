@@ -96,12 +96,12 @@ test('candidate/unsent receipts are private to the current turn and are removed 
   const unsent={sent:false,reason:'没有合适表情'};assert.deepEqual(require('../lib/engine/tool-receipt.cjs').toolResultForModel('send_sticker',unsent),unsent);
 });
 
-test('one-step limit permits candidate correction, keeps actual body.tools byte-stable, then sets standard tool_choice none',async t=>{
+test('one-step limit permits candidate correction, keeps actual body.tools byte-stable, then removes tool declarations',async t=>{
   const f=fixture(t),s=f.state();R.apply(s,'actions',{maxSteps:1});const user=S.message(s,S.role(s,f.roleId),'user','撤回短句');
   const bodies=[];t.mock.method(Providers,'request',async(_config,_route,{body})=>{bodies.push(structuredClone(body));return {choices:[{message:bodies.length<3?{content:null,tool_calls:[tool('recall_message',bodies.length===1?{targetSnippet:'短句'}:{messageId:user.id},'q'+bodies.length)]}:{content:'好了。'}}]};});
   let definitions=0,attempts=0;const tools=R.tools(s,S.role(s,f.roleId),f.config).filter(item=>item.function.name==='recall_message');
   const text=await P.run({getState:f.getState,mutate:f.mutate,roleId:f.roleId,targetId:user.id,modelApi:Models,tools:()=>{definitions++;return tools;},executeTool:async()=>++attempts===1?{candidates:[{messageId:user.id,preview:'短句'}]}:{recalled:true,messageId:user.id}});
-  assert.equal(text,'好了。');assert.equal(attempts,2);assert.equal(definitions,1);assert.equal(bodies.length,3);assert.equal(new Set(bodies.map(body=>JSON.stringify(body.tools))).size,1);assert.deepEqual(bodies.map(body=>body.tool_choice),[undefined,undefined,'none']);
+  assert.equal(text,'好了。');assert.equal(attempts,2);assert.equal(definitions,1);assert.equal(bodies.length,3);assert.ok(bodies[0].tools.length);assert.deepEqual(bodies[1].tools,bodies[0].tools);assert.equal(bodies[2].tools,undefined);assert.deepEqual(bodies.map(body=>body.tool_choice),[undefined,undefined,undefined]);
 });
 
 test('isolated context writers cannot overwrite stable messages, erase other slots or commit notes after throwing',async t=>{

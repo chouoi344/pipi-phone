@@ -1,6 +1,6 @@
 {
   "name": "pipi-phone",
-  "version": "0.15.1",
+  "version": "0.16.0",
   "private": true,
   "description": "Self-hosted WeChat-style AI companion phone prototype",
   "license": "AGPL-3.0-only",
@@ -11,7 +11,8 @@
     "build:assets": "node scripts/build-assets.cjs",
     "build:web": "node scripts/build-assets.cjs --prebuild",
     "start": "node server.cjs",
-    "test": "node --test tests/*.test.cjs"
+    "test": "node --test tests/*.test.cjs",
+    "test:controlled": "node --test --test-concurrency=4 tests/*.test.cjs"
   },
   "dependencies": {
     "sharp": "0.35.5"

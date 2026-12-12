@@ -25,6 +25,27 @@ async function fixture(t,extra={}){
   const raw=()=>require('../lib/message-store.cjs').readState(app.db);
   return {app,close,origin,request,dataDir,seeded,raw,action:(type,payload,headers)=>request('/api/action',{type,payload},headers),sync:cursor=>request('/api/sync'+(cursor?'?cursor='+encodeURIComponent(cursor):''))};
 }
+test('chat accepted before a lost response can be matched by request in delta and paged history, but not via backups',async t=>{
+  const f=await fixture(t),start=(await f.sync()).value,roleId=f.raw().roles[0].id;
+  const body={roleId,text:'这句话可以发送两次',requestId:randomUUID()};
+  const first=await f.request('/api/chat',body);
+  assert.equal(first.status,200);
+  const id=first.value.messageId;
+  assert.equal(first.value.state.messages.find(m=>m.id===id).clientRequestId,body.requestId);
+  const delta=(await f.sync(start.cursor)).value;
+  assert.equal(delta.changes.upsertMessages.find(m=>m.id===id).clientRequestId,body.requestId);
+  const repeat=await f.request('/api/chat',body);
+  assert.equal(repeat.status,200);
+  const other={...body,requestId:randomUUID()};
+  assert.equal((await f.request('/api/chat',other)).status,200);
+  const page=(await f.request('/api/messages?roleId='+roleId)).value;
+  const rows=page.messages.filter(m=>m.sender==='user'&&m.content===body.text);
+  assert.deepEqual(rows.map(m=>m.clientRequestId).sort(),[body.requestId,other.requestId].sort());
+  const raw=f.raw(),message=raw.messages.find(m=>m.id===id);
+  assert.ok(!S.backupMessageJson(JSON.stringify(message)).includes(body.requestId));
+  assert.ok(!JSON.stringify(S.backupState(raw)).includes(body.requestId));
+  assert.equal(message.clientRequestId,body.requestId);
+});
 test('sync bootstrap is authenticated, advertises capabilities and contains only role heads with normal redaction',async t=>{
   const f=await fixture(t);assert.equal((await f.request('/api/sync',undefined,{},true)).status,401);
   const status=(await f.request('/api/status')).value,manifest=(await f.request('/api/android-shell-manifest')).value;
@@ -39,7 +60,16 @@ test('sync bootstrap is authenticated, advertises capabilities and contains only
   assert.deepEqual(value.state.messages.map(m=>m.id),f.raw().messages.filter((m,i,all)=>all.findLastIndex(x=>x.roleId===m.roleId)===i).map(m=>m.id));
   const serialized=JSON.stringify(value);for(const secret of ['PRIVATE_PROVIDER_KEY','PRIVATE_SUMMARY','PRIVATE_EXECUTION','PRIVATE_AI_KEY','PRIVATE_OVERRIDE_KEY','PRIVATE_ROLE_MEDIA','PRIVATE_VECTOR'])assert.ok(!serialized.includes(secret));
   fs.writeFileSync(path.join(output,'reset-example.json'),JSON.stringify(value,null,2));
-  const legacy=(await f.request('/api/state')).value;assert.equal(legacy.messages.length,13);assert.equal((await f.request('/api/state?since='+legacy.revision)).value.unchanged,true);
+  let unchanged;const deadline=Date.now()+30000;
+  for(;;){
+    const legacy=(await f.request('/api/state')).value;assert.equal(legacy.messages.length,13);
+    const cached=await f.request('/api/state?since='+legacy.revision);assert.equal(cached.status,200);unchanged=cached.value;
+    if(unchanged.unchanged||Date.now()>=deadline)break;
+    // A background commit may legitimately advance the revision between these requests.
+    assert.ok(unchanged.revision>legacy.revision,'same revision must return unchanged');
+    await delay(20);
+  }
+  assert.equal(unchanged.unchanged,true);
 });
 test('delta settings response preserves legacy replies and carries deletion, recall and detached quotes',async t=>{
   const f=await fixture(t),start=(await f.sync()).value;assert.equal(start.mode,'reset');
@@ -68,6 +98,49 @@ test('read receipts and favorites change metadata while thumbnail edits still re
   const changes=(await f.sync(favorite.value.sync.cursor)).value.changes;
   assert.deepEqual(changes.upsertMessages.map(message=>message.id),[media.id]);assert.equal(changes.upsertMessages[0].meta.thumb,f.raw().messages.at(-1).meta.thumb);
 });
+test('read through the visible message only, preserving later arrivals and unrelated friends',async t=>{
+  const f=await fixture(t,{seed(s){
+    const [a,b]=s.roles,at=Date.now();
+    S.message(s,a,'assistant','已读内容','text',{createdAt:at});
+    S.message(s,b,'assistant','其他会话','text',{createdAt:at});
+    S.message(s,a,'system','普通系统消息','text',{createdAt:at});
+    S.message(s,a,'assistant','晚到的第一条','text',{createdAt:at});
+    S.message(s,a,'system','拍了拍','text',{createdAt:at,meta:{kind:'pat',author:a.id}});
+    S.message(s,a,'assistant','晚到的第二条','text',{createdAt:at});
+    a.unread=4;b.unread=1;
+  }});
+  const state=f.raw(),[first,other,,next,pat,latest]=state.messages.slice(-6),roleId=first.roleId;
+  // The same receipt must work for non-SQL state and preserve the newer rows.
+  S.apply(state,'conversation.read',{roleId,throughMessageId:first.id});
+  assert.deepEqual(state.roles.map(r=>r.unread),[3,1]);
+  const apply=async(type,payload,expected)=>{
+    const result=await f.action(type,payload);
+    assert.equal(result.status,200);
+    assert.deepEqual(f.raw().roles.map(r=>r.unread),[expected,1]);
+  };
+  const read=(throughMessageId,n)=>apply('conversation.read',{roleId,throughMessageId},n);
+  for(const id of [other.id,'missing',null,''])await read(id,4);
+  await read(first.id,3);
+  await read(next.id,2);
+  await read(first.id,2);
+  await apply('message.delete',{id:first.id},2);
+  await read(first.id,2);
+  await apply('message.deleteMany',{roleId,ids:[next.id,pat.id]},1);
+  await read(latest.id,0);
+  await apply('conversation.unread',{roleId},1);
+  await apply('conversation.clear',{roleId},0);
+  await apply('conversation.unread',{roleId},1);
+  await read(null,0);
+  const empty=f.raw(),friend=empty.roles[0];
+  friend.unread=1;
+  S.apply(empty,'conversation.read',{roleId,throughMessageId:null});
+  assert.equal(friend.unread,0);
+  S.message(empty,friend,'assistant','刚到的第一条');
+  friend.unread=1;
+  S.apply(empty,'conversation.read',{roleId,throughMessageId:null});
+  assert.equal(friend.unread,1);
+});
+
 test('message pages preserve equal-time array order, protect roles and support old search and by-id references',async t=>{
   const f=await fixture(t),s=f.raw(),roleId=s.roles[0].id,all=s.messages.filter(m=>m.roleId===roleId),base='/api/messages?roleId='+roleId;
   const first=await f.request(base+'&limit=3');assert.equal(first.status,200);assert.deepEqual(first.value.messages.map(m=>m.id),all.slice(-3).map(m=>m.id));assert.equal(first.value.hasMore,true);

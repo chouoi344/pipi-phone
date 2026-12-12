@@ -87,13 +87,15 @@ final class VoiceCapture {
         handler.postDelayed(timeout, 65000);
     }
 
-    private AudioRecord createAudioRecord(int bufferSize) {
+    private AudioRecord createAudioRecord(int bufferSize) throws IOException {
         int[] sources = {MediaRecorder.AudioSource.VOICE_RECOGNITION, MediaRecorder.AudioSource.MIC};
         for (int source : sources) {
             AudioRecord candidate = null;
             try {
                 candidate = new AudioRecord(source, SAMPLE_RATE, CHANNEL_CONFIG, AUDIO_FORMAT, bufferSize);
                 if (candidate.getState() == AudioRecord.STATE_INITIALIZED) return candidate;
+            } catch (SecurityException denied) {
+                throw new IOException("麦克风权限已关闭，请在系统设置中允许屁屁机录音", denied);
             } catch (RuntimeException ignored) {}
             if (candidate != null) { try { candidate.release(); } catch (RuntimeException ignored) {} }
         }

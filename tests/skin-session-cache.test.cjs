@@ -2,11 +2,37 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const source=fs.readFileSync(require.resolve('../public/skins.js'),'utf8'),key='pipi.appearance.skin';
-function open(stored){
+function open(stored,{native=true}={}){
  const values=new Map([[key,stored]]),root={dataset:{}},events={};
- const context={Event,window:{dispatchEvent:e=>events[e.type]?.(e),addEventListener:(name,fn)=>events[name]=fn},document:{documentElement:root,querySelectorAll:()=>[],addEventListener(){}},localStorage:{getItem:name=>values.get(name)||null,setItem:(name,value)=>values.set(name,value)},navigator:{userAgent:'Android; wv) Chrome/83.0.4103.120 PipiPhoneAndroid/1.0',deviceMemory:4,hardwareConcurrency:4},performance:{now:()=>0},requestAnimationFrame(){},console};
- vm.runInNewContext(source,context);return {skins:context.window.PipiSkins,root,values,events};
+ const context={Event,window:{dispatchEvent:e=>events[e.type]?.(e),addEventListener:(name,fn)=>events[name]=fn},document:{documentElement:root,querySelectorAll:()=>[],addEventListener(){}},localStorage:{getItem:name=>values.get(name)||null,setItem:(name,value)=>values.set(name,value)},navigator:{userAgent:native?'Android; wv) Chrome/83.0.4103.120 PipiPhoneAndroid/1.0':'iPhone Safari',deviceMemory:4,hardwareConcurrency:4},performance:{now:()=>0},requestAnimationFrame(){},console};
+ vm.runInNewContext(source,context);return {skins:context.window.PipiSkins,root,values,events,context};
 }
+function warehouse(f,deps={}){
+ const writes=[];
+ f.context.window.PipiPageState={flush(){writes.push({...f.skins.checkpoint()});return Promise.resolve(true);}};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../src/web/app/settings-pages.js'),'utf8'),f.context);
+ const pages=f.context.window.PipiAppModules.settingsPages({routes:new Map(),route:{name:'skins'},icons:{},refresh(){},toast(){},...deps});
+ return {pages,writes};
+}
+for(const id of ['classic','waterdrop'])test(`applying ${id} immediately checkpoints the new Android skin without waiting for a route change`,()=>{
+ const previous=id==='classic'?'waterdrop':'classic',f=open(previous),{pages,writes}=warehouse(f),trigger={dataset:{skinId:id}};
+ f.skins.restoreCached({id:previous,waterdropActivated:true});f.skins.configure({waterdropActivated:true});
+ pages.handleSkinAction('skin-preview',trigger);
+ assert.deepEqual(writes,[]);assert.equal(f.values.get(key),previous);assert.equal(f.root.dataset.skin,previous);
+ pages.handleSkinAction('skin-apply',trigger);
+ assert.deepEqual(writes,[{id,waterdropActivated:true}]);assert.equal(f.values.get(key),id);assert.equal(f.root.dataset.skin,id);
+ const restart=open(previous);restart.skins.restoreCached(writes[0]);restart.skins.configure({waterdropActivated:true});assert.equal(restart.root.dataset.skin,id);
+ pages.selectSkin(previous);assert.deepEqual(writes[1],{id:previous,waterdropActivated:true},'the radio selection uses the same save path');
+});
+test('locked waterdrop does not write and first activation saves exactly one checkpoint',async()=>{
+ const f=open('classic'),sheet={classList:{add(){}},querySelector:()=>({})};let submit;
+ const {pages,writes}=warehouse(f,{esc:String,field:()=>'',overlay:{querySelector:()=>sheet},openModal:(_title,_html,save)=>{submit=save;},closeModal(){},api:async()=>({installationId:'fixture',waterdropActivated:true})});
+ f.skins.configure({installationId:'fixture',waterdropActivated:false});
+ await f.skins.select('waterdrop');assert.deepEqual(writes,[]);assert.equal(f.values.get(key),'classic');
+ await pages.activateSkin({focus(){}});
+ await submit({isConnected:true,elements:{code:{value:'fixture'}}});
+ assert.deepEqual(writes,[{id:'waterdrop',waterdropActivated:true}]);assert.equal(f.values.get(key),'waterdrop');
+});
 for(const id of ['classic','waterdrop'])test(`a confirmed ${id} IDB selection survives first online configuration despite the opposite persisted bootstrap value`,async()=>{
  const previous=id==='classic'?'waterdrop':'classic',f=open(previous);assert.equal(f.root.dataset.skin,previous);
  await f.skins.restoreCached({id,waterdropActivated:true});assert.equal(f.root.dataset.skin,id);assert.equal(f.values.get(key),previous,'the stale value reproduces the force-stop observation');
@@ -14,6 +40,15 @@ for(const id of ['classic','waterdrop'])test(`a confirmed ${id} IDB selection su
 });
 test('cached waterdrop proof never overrides an actual revoked server activation',async()=>{
  const f=open('classic');await f.skins.restoreCached({id:'waterdrop',waterdropActivated:true});assert.equal(f.root.dataset.skin,'waterdrop');f.skins.configure({waterdropActivated:false});assert.equal(f.root.dataset.skin,'classic');assert.equal(f.skins.checkpoint().waterdropActivated,false);f.skins.select('waterdrop');assert.equal(f.root.dataset.skin,'classic');
+});
+test('the browser applies its newly saved waterdrop selection even if the page checkpoint is still classic',()=>{
+ const f=open('waterdrop',{native:false});
+ f.skins.restoreCached({id:'classic',waterdropActivated:false});
+ f.skins.configure({waterdropActivated:true});
+ assert.equal(f.root.dataset.skin,'waterdrop');
+ assert.equal(f.skins.checkpoint().id,'waterdrop');
+ f.skins.configure({waterdropActivated:false});
+ assert.equal(f.root.dataset.skin,'classic','the saved choice cannot restore a revoked skin');
 });
 test('an unproven cached waterdrop value remains unavailable offline',async()=>{
  const f=open('classic');await f.skins.restoreCached({id:'waterdrop',waterdropActivated:false});assert.equal(f.root.dataset.skin,'classic');assert.equal(f.skins.checkpoint(),null);

@@ -84,7 +84,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.Executors;
 
 /** The only native/web integration is a small, fixed set of main-frame evaluations. */
-public final class MainActivity extends Activity {
+public class MainActivity extends Activity {
     public static final String SETTINGS_ACTION = "com.pipiphone.app.SETTINGS";
     private static final int PICK_FILE = 101, MICROPHONE = 102, NOTIFICATIONS = 103, SAVE_FILE = 104, NATIVE_MICROPHONE = 105;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -130,6 +130,8 @@ public final class MainActivity extends Activity {
     private int localStartGeneration;
     private boolean needsLocalSessionRestore;
     private volatile String pickerOrigin;
+    private volatile String pickerBindKey;
+    private volatile boolean pickerLocalMode, pickerAwaitingLocalOrigin;
     private volatile RecoveredChatPhoto recoveredPhoto;
     private WebView recoveredPhotoPage;
     private PermissionRequest recordingRequest;
@@ -142,13 +144,14 @@ public final class MainActivity extends Activity {
     private AppUpdater appUpdater;
     private String updateEntryScript;
     private String pendingRoleId, pendingDownloadUrl, pendingDownloadCookie;
+    private String bubbleRoleId;
     private Intent pendingNotificationIntent;
     private String bundleStatus = "尚未连接服务器";
     private boolean pageReady, backInFlight, changingNotificationSwitch, initialConnect, paused, notificationsAfterLogin;
     private boolean recoveringRenderer;
     private String notificationPermissionOrigin;
     private int topInset, bottomInset, leftInset, rightInset, imeHeight, connectionGeneration, loginGeneration;
-    private boolean imeOpen, lightStatusBarIcons, webCanBack;
+    private boolean imeOpen, lightStatusBarIcons, lightNavigationIcons, webCanBack;
     private android.view.ViewTreeObserver.OnGlobalLayoutListener imeLayoutListener;
     private static final long ROOT_BACK_WINDOW_MS = 2000L;
     private long backRequest;
@@ -159,6 +162,12 @@ public final class MainActivity extends Activity {
         if (!backInFlight) return;
         backInFlight=false;
         toast("页面返回仍在等待，请稍后再试");
+    };
+    private final Runnable pendingRevealFallback = () -> {
+        if (!isDestroyed() && web != null && web.getAlpha() < 1f) {
+            web.animate().alpha(1f).setDuration(150).start();
+            dismissLocalStartup();
+        }
     };
     private float edgeDownX, edgeDownY, edgeProgress;
     private boolean edgePossible, edgeTracking;
@@ -178,9 +187,9 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         prefs = getSharedPreferences(AppMode.PREFS, MODE_PRIVATE);
         AppMode.Value startupMode = AppMode.resolve(prefs);
-        boolean waterdrop="waterdrop".equals(prefs.getString("native_skin","classic"));
-        int theme=waterdrop?R.style.AppThemeWaterdrop:R.style.AppTheme;
-        pageBackground=waterdrop?Color.rgb(242,244,247):Color.rgb(237,237,237);
+        String savedSkin=prefs.getString("native_skin","classic");
+        int theme=nativeTheme(savedSkin);
+        pageBackground=nativeBackground(savedSkin);
         setTheme(theme);
         super.onCreate(state);
         getWindow().setBackgroundDrawable(new ColorDrawable(pageBackground));
@@ -224,15 +233,8 @@ public final class MainActivity extends Activity {
         } catch (IOException error) { throw new IllegalStateException("Cannot read app update entry",error); }
         createWebView();
         startupMark("webview_created");
-        if (state != null && origin.value.equals(state.getString("photo_origin"))) {
-            pickerOrigin = origin.value;
-            pickerScope = state.getString("photo_scope");
-            pickerRole = state.getString("photo_role");
-            pickerExpectsImage=state.getBoolean("picker_expects_image",false);
-            pickerGeneration=state.getInt("picker_generation",pickerGeneration);
-            recoveredPhoto = RecoveredChatPhoto.restore(this,state.getString("photo_cache"));
-        }
-        if (recoveredPhoto == null) PickedImageProvider.clearCache(this);
+        restorePhotoState(state);
+        if (recoveredPhoto == null && !pickerExpectsImage) runWork(() -> { synchronized (pickedImageLock) { PickedImageProvider.clearCache(this); } }, () -> {});
         voiceCapture = new VoiceCapture(this, handler, () -> {
             if (!isDestroyed() && web != null && origin.isAppPage(web.getUrl())) {
                 web.evaluateJavascript("window.dispatchEvent(new Event('pipi-recording-interrupted'))", null);
@@ -267,7 +269,6 @@ public final class MainActivity extends Activity {
         if (startupMode == AppMode.Value.UNSET) showFirstLaunchMode();
         else if (startupMode == AppMode.Value.LOCAL) {
             initialConnect = false;
-            PhoneNotifications.disable(getApplicationContext(), "本机单机模式不使用后台通知");
             startLocalNode(true);
         } else if (initialConnect) showFirstConnection(origin, true);
         else connect(state, false);
@@ -280,7 +281,6 @@ public final class MainActivity extends Activity {
                 AppMode.setLocal(this);
                 initialConnect = false;
                 needsLocalSessionRestore = true;
-                PhoneNotifications.disable(getApplicationContext(), "本机单机模式不使用后台通知");
                 resetDocumentForModeSwitch();
                 mediaScope="";mediaCookieDigest="";mediaNetworkReady=false;mediaGeneration++;
                 origin = TrustedOrigin.parse(TrustedOrigin.DEVELOPMENT);
@@ -320,16 +320,25 @@ public final class MainActivity extends Activity {
 
     private void removeLocalStartup() {
         if (localStartupPanel != null) {
+            localStartupPanel.animate().cancel();
             surface.removeView(localStartupPanel);
             localStartupPanel = null;
         }
+    }
+
+    private void dismissLocalStartup() {
+        final View panel = localStartupPanel;
+        if (panel == null) return;
+        panel.animate().alpha(0f).setDuration(150).withEndAction(() -> {
+            if (localStartupPanel == panel) removeLocalStartup();
+        }).start();
     }
 
     private void startLocalNode(boolean showStartup) {
         if (!AppMode.isLocal(this) || localStartPending || isFinishing()) return;
         localStartPending = true;
         final int generation = ++localStartGeneration;
-        if (showStartup) showLocalStartup("正在启动本机小手机…");
+        if (showStartup && !LocalNodeServer.isReady()) showLocalStartup("正在启动本机屁屁机…");
         LocalNodeServer.Callback callback = new LocalNodeServer.Callback() {
             @Override public void ready(TrustedOrigin readyOrigin) {
                 if (isDestroyed() || generation != localStartGeneration || !AppMode.isLocal(MainActivity.this)) return;
@@ -373,49 +382,93 @@ public final class MainActivity extends Activity {
     }
 
     private void finishLocalNodeReady(CookieManager cookies, boolean keepCurrentPage) {
-        cookies.flush();
         localStartPending = false;
-        removeLocalStartup();
-        if (!keepCurrentPage) connect(null);
+        if (pickerLocalMode && pickerContextCurrent()) {
+            pickerOrigin = origin.value;
+            pickerAwaitingLocalOrigin = false;
+        }
+        if (keepCurrentPage) {
+            removeLocalStartup();
+            LocalNodeServer.wake(getApplicationContext());
+            offerRecoveredPhoto();
+            if (origin != null && origin.isAppPage(web.getUrl())) {
+                web.evaluateJavascript("window.dispatchEvent(new CustomEvent('pipi:native-resume'))", null);
+            }
+        } else {
+            connect(null);
+            handler.postDelayed(() -> {
+                if (!isDestroyed() && AppMode.isLocal(this)) LocalNodeServer.wake(getApplicationContext());
+            }, 2500);
+        }
+        runWork(cookies::flush, () -> {});
     }
 
     private void failLocalStart(String message) {
         localStartPending = false;
         removeLocalStartup();
-        showError("本机小手机启动失败：" + message);
+        showError("本机屁屁机启动失败：" + message);
     }
 
-    private void showLocalSettings() {
-        LinearLayout form = new LinearLayout(this);
-        form.setOrientation(LinearLayout.VERTICAL);
-        form.setPadding(dp(22), dp(16), dp(22), dp(18));
-        TextView mode = text("当前模式：本机单机模式", 16);
-        mode.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        form.addView(mode);
-        TextView copy = text("聊天记录和设置保存在这部手机。单机资料与服务器资料分开保存；切换后原资料不会删除，切回来时需要重新输入密码。", 13);
-        copy.setTextColor(Color.rgb(112, 121, 132));
-        LinearLayout.LayoutParams copyParams = new LinearLayout.LayoutParams(-1, -2);
-        copyParams.topMargin = dp(9);
-        form.addView(copy, copyParams);
-        Button change = styledButton("切换到连接服务器", Color.WHITE, Color.rgb(7, 193, 96));
-        LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(-1, -2);
-        buttonParams.topMargin = dp(17);
-        form.addView(change, buttonParams);
-        change.setOnClickListener(view -> {
-            AlertDialog confirm = new AlertDialog.Builder(this).setTitle("切换到连接服务器？")
-                    .setMessage("本机资料会继续保留，服务器资料与本机资料分开保存。登录服务器后，切回本机模式仍需重新输入本机密码。")
-                    .setNegativeButton("继续使用本机", null).setPositiveButton("继续", (dialog, which) -> {
-                        settingsDialog.dismiss();
-                        String saved = prefs.getString("server_origin", "");
-                        showFirstConnection(saved.isEmpty() ? TrustedOrigin.parse(TrustedOrigin.DEVELOPMENT) : TrustedOrigin.parse(saved), false);
-                    }).create();
-            confirm.setOnShowListener(dialog -> NativeDialogStyle.decorate(confirm));
-            confirm.show();
-        });
-        settingsDialog = new AlertDialog.Builder(this).setTitle("App 连接设置").setView(form)
-                .setNegativeButton("返回", null).create();
-        settingsDialog.setOnShowListener(dialog -> NativeDialogStyle.decorate(settingsDialog));
-        settingsDialog.show();
+    // Settings in the trusted client already provide the full notifications page.
+    private boolean hasNotificationPage() {
+        return pageReady && assets != null && assets.enabled && origin.isAppPage(web.getUrl());
+    }
+
+    private void connectFromLocal() {
+        String saved = prefs.getString("server_origin", "");
+        showFirstConnection(saved.isEmpty() ? TrustedOrigin.parse(TrustedOrigin.DEVELOPMENT) : TrustedOrigin.parse(saved), false);
+    }
+
+    private void confirmPhoneChat(Button button) {
+        final TrustedOrigin server=origin;
+        final AlertDialog source=settingsDialog;
+        final PhoneChatOptions options=new PhoneChatOptions(this);
+        final String cookie=ModeSessionCookies.sessionCookie(PhoneNotifications.cookie(server.value));
+        final int generation=connectionGeneration;
+        AlertDialog confirm=new AlertDialog.Builder(this).setTitle("优先在这部手机聊天？")
+                .setView(options)
+                .setNegativeButton("取消",null).setPositiveButton("开启",(dialog,which)->{
+                    final boolean syncMedia=options.syncMedia();
+                    button.setEnabled(false);button.setText("正在核对服务器…");
+                    runWork(()->{
+                        try {
+                            CompanionProfile profile=CompanionProfile.prepare(getApplicationContext(),server,cookie,syncMedia);
+                            handler.post(()->{
+                                button.setEnabled(true);button.setText("优先在本机聊天");
+                                if (isDestroyed()||isFinishing()||!source.isShowing()||source!=settingsDialog
+                                        ||connectionGeneration!=generation||!server.value.equals(origin.value)||AppMode.isLocal(this)
+                                        ||!cookie.equals(ModeSessionCookies.sessionCookie(PhoneNotifications.cookie(server.value)))) return;
+                                boolean restoreNotifications = PhoneNotifications.isEnabled(this);
+                                if(!profile.activate(this)){toast("本机配置没有保存成功，请重试");return;}
+                                notificationsAfterLogin = restoreNotifications;
+                                source.dismiss();initialConnect=false;needsLocalSessionRestore=true;
+                                PhoneNotifications.onServerChanged(this);clearPendingNotification();
+                                resetDocumentForModeSwitch();
+                                mediaScope="";mediaCookieDigest="";mediaNetworkReady=false;mediaGeneration++;
+                                origin=TrustedOrigin.parse(TrustedOrigin.DEVELOPMENT);startLocalNode(true);
+                            });
+                        } catch(Exception error) {
+                            String hint=error instanceof CompanionProfile.Failure?error.getMessage():"无法核对服务器或本机加密状态，请稍后重试。";
+                            handler.post(()->{
+                                if(isDestroyed()||!source.isShowing())return;
+                                button.setEnabled(true);button.setText("优先在本机聊天");toast(hint);
+                            });
+                        }
+                    },()->{button.setEnabled(true);button.setText("优先在本机聊天");toast("请稍后重试");});
+                }).create();
+        confirm.setOnShowListener(dialog -> NativeDialogStyle.decorate(confirm));confirm.show();
+        // A slow or older server must not block the ordinary text-only path.
+        runWork(()->{
+            try {
+                boolean supported=CompanionProfile.supportsMedia(server,cookie);
+                handler.post(()->{
+                    if(!confirm.isShowing()||isDestroyed()||source!=settingsDialog||generation!=connectionGeneration)return;
+                    options.setSupported(supported);
+                });
+            } catch(Exception ignored) {
+                handler.post(()->{if(confirm.isShowing()&&!isDestroyed())options.unavailable();});
+            }
+        },options::unavailable);
     }
 
     private void confirmSwitchToLocal() {
@@ -426,7 +479,7 @@ public final class MainActivity extends Activity {
                     AppMode.setLocal(this);
                     initialConnect = false;
                     needsLocalSessionRestore = true;
-                    PhoneNotifications.disable(getApplicationContext(), "本机单机模式不使用后台通知");
+                    PhoneNotifications.onServerChanged(this);
                     resetDocumentForModeSwitch();
                     mediaScope="";mediaCookieDigest="";mediaNetworkReady=false;mediaGeneration++;
                     origin = TrustedOrigin.parse(TrustedOrigin.DEVELOPMENT);
@@ -456,22 +509,39 @@ public final class MainActivity extends Activity {
     }
 
     private void saveNativeSkin(String skin) {
-        if(!"classic".equals(skin)&&!"waterdrop".equals(skin))throw new IllegalArgumentException("未知皮肤");
+        if(!knownSkin(skin))throw new IllegalArgumentException("未知皮肤");
         prefs.edit().putString("native_skin",skin).apply();
-        boolean waterdrop="waterdrop".equals(skin);
-        pageBackground=waterdrop?Color.rgb(242,244,247):Color.rgb(237,237,237);
+        pageBackground=nativeBackground(skin);
         getWindow().setBackgroundDrawable(new ColorDrawable(pageBackground));
         surface.setBackgroundColor(pageBackground);
         web.setBackgroundColor(pageBackground);
-        if(Build.VERSION.SDK_INT>=31)getSplashScreen().setSplashScreenTheme(waterdrop?R.style.AppThemeWaterdrop:R.style.AppTheme);
+        if(Build.VERSION.SDK_INT>=31)getSplashScreen().setSplashScreenTheme(nativeTheme(skin));
+    }
+
+    private static boolean knownSkin(String skin) {
+        return "classic".equals(skin) || "waterdrop".equals(skin) || "moon".equals(skin);
+    }
+
+    private static int nativeTheme(String skin) {
+        if ("moon".equals(skin)) return R.style.AppThemeMoon;
+        return "waterdrop".equals(skin) ? R.style.AppThemeWaterdrop : R.style.AppTheme;
+    }
+
+    private static int nativeBackground(String skin) {
+        if ("moon".equals(skin)) return Color.rgb(203,203,191);
+        return "waterdrop".equals(skin) ? Color.rgb(242,244,247) : Color.rgb(237,237,237);
     }
 
     private void configureWindow() {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
+        // PhoneWindow reads contrast defaults when the decor is first installed.
+        // Apply our transparent bars afterwards, including on Android 10.
+        getWindow().getDecorView();
         getWindow().setStatusBarColor(Color.TRANSPARENT);
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         if (Build.VERSION.SDK_INT >= 28) {
+            getWindow().setNavigationBarDividerColor(Color.TRANSPARENT);
             WindowManager.LayoutParams params = getWindow().getAttributes();
             params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             getWindow().setAttributes(params);
@@ -483,13 +553,12 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 30) {
             // Avoid mixing deprecated setSystemUiVisibility flags with API 30+ edge-to-edge,
             // which breaks IME WindowInsets dispatch on Xiaomi HyperOS / OEM Android 14-15 ROMs.
-            getWindow().getDecorView();
             getWindow().setDecorFitsSystemWindows(false);
         } else {
             int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                     | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
             if (!lightStatusBarIcons) flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-            if (Build.VERSION.SDK_INT >= 26) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            if (Build.VERSION.SDK_INT >= 26 && !lightNavigationIcons) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
             getWindow().getDecorView().setSystemUiVisibility(flags);
         }
         applyStatusBarAppearance();
@@ -504,14 +573,17 @@ public final class MainActivity extends Activity {
                 int mask = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                         | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
                 int value = (lightStatusBarIcons ? 0 : android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS)
-                        | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                        | (lightNavigationIcons ? 0 : android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
                 controller.setSystemBarsAppearance(value, mask);
             }
         } else {
             View decor=getWindow().getDecorView();
             int flags=decor.getSystemUiVisibility();
-            decor.setSystemUiVisibility(lightStatusBarIcons?flags&~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR:
-                    flags|View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+            flags = lightStatusBarIcons ? flags & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : flags | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            if (Build.VERSION.SDK_INT >= 26) {
+                flags = lightNavigationIcons ? flags & ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : flags | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            }
+            decor.setSystemUiVisibility(flags);
         }
     }
 
@@ -530,6 +602,12 @@ public final class MainActivity extends Activity {
         web.setAlpha(0f);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         WebSettings settings = web.getSettings();
+        // Android 10 factory WebView 74 can lose Chinese text tiles with
+        // glRasterCHROMIUM "Invalid font buffer". Keep acceleration everywhere
+        // else, including Android 10 after a System WebView update.
+        if (Build.VERSION.SDK_INT == 29 && settings.getUserAgentString().contains(" Chrome/74.")) {
+            web.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+        }
         settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
         if (clearWebCacheOnCreate) { web.clearCache(true);clearWebCacheOnCreate=false; }
@@ -586,7 +664,7 @@ public final class MainActivity extends Activity {
         final int generation = ++connectionGeneration;
         final TrustedOrigin destination = origin;
         pageReady = false; hideError();
-        try { assets = new AssetBundle(this,prefs,destination,()->scopeForReading(destination)); }
+        try { assets = new AssetBundle(getApplicationContext(),prefs,destination,()->scopeForReading(destination)); }
         catch (Exception error) { showError("安装包页面资源有问题：" + error.getMessage()); return; }
         final AssetBundle nextAssets = assets;
         if (AppMode.isLocal(this)) nextAssets.useLocalMode();
@@ -701,6 +779,8 @@ public final class MainActivity extends Activity {
                 + "if(claimed)meta.content='';if(cache&&(claimed||cache.peekScope()===id||cache.recoveringScope===id))cache.clear(id);})()",null);
     }
     private void revokeMediaSession() {
+        // A revoked page no longer owns any pending chat alerts.
+        PhoneNotifications.revokeAlerts(this);
         directRelay.cancelAll();
         if(voicePlayer!=null)voicePlayer.stop();
         mediaGeneration++;mediaScope="";mediaCookieDigest="";snapshotClaim="";pendingMediaScope="";pendingFeedScope="";pendingFeedConnected=false;warmBoot=false;mediaNetworkReady=false;
@@ -708,6 +788,7 @@ public final class MainActivity extends Activity {
         if (AppMode.isLocal(this)) {
             ModeSessionCookies.clearLocalSession(this);
             web.clearCache(true);
+            PhoneNotifications.setForegroundFeed(this,origin.value,"",false);
             return;
         }
         mediaCache.clear(true);
@@ -725,7 +806,7 @@ public final class MainActivity extends Activity {
     private void closeSessionPort() {
         if(voicePlayer!=null)voicePlayer.stop();
         nativeHost.disconnect();
-        lightStatusBarIcons=false;webCanBack=false;
+        lightStatusBarIcons=false;lightNavigationIcons=false;webCanBack=false;
         applyStatusBarAppearance();
         handler.removeCallbacks(backDeadline);
         backInFlight=false;
@@ -768,13 +849,16 @@ public final class MainActivity extends Activity {
                 return "ok";
             case "skin":
                 String skin=command.optString("skin");
-                if(!trusted||(!"classic".equals(skin)&&!"waterdrop".equals(skin)))return "denied";
+                if(!trusted||!knownSkin(skin))return "denied";
                 saveNativeSkin(skin);
                 return "ok";
             case "status-bar":
                 Object lightIcons=command.opt("lightIcons");
-                if(!trusted||!(lightIcons instanceof Boolean))return "denied";
+                Object navigationIcons=command.opt("lightNavigationIcons");
+                if(!trusted||!(lightIcons instanceof Boolean)||
+                        (navigationIcons!=null&&!(navigationIcons instanceof Boolean)))return "denied";
                 lightStatusBarIcons=(Boolean)lightIcons;
+                lightNavigationIcons=Boolean.TRUE.equals(navigationIcons);
                 applyStatusBarAppearance();
                 return "ok";
             case "can-back":
@@ -785,9 +869,14 @@ public final class MainActivity extends Activity {
             case "haptic":
                 if(!trusted||paused)return "denied";
                 String style=command.optString("style");
-                if(!style.equals("long-press")&&!style.equals("selection"))return "denied";
-                web.performHapticFeedback(style.equals("long-press")
-                        ? android.view.HapticFeedbackConstants.LONG_PRESS : android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+                int feedback;
+                if("long-press".equals(style)) feedback = android.view.HapticFeedbackConstants.LONG_PRESS;
+                else if("selection".equals(style)) feedback = android.view.HapticFeedbackConstants.KEYBOARD_TAP;
+                else if("tick".equals(style)) feedback = android.view.HapticFeedbackConstants.CLOCK_TICK;
+                else if("confirm".equals(style)) feedback = Build.VERSION.SDK_INT >= 30
+                        ? android.view.HapticFeedbackConstants.CONFIRM : android.view.HapticFeedbackConstants.KEYBOARD_TAP;
+                else return "denied";
+                web.performHapticFeedback(feedback);
                 return "ok";
         }
         if(!trusted)return null;
@@ -813,7 +902,7 @@ public final class MainActivity extends Activity {
                     JSONObject request=new JSONObject(command);String requestId=request.optString("requestId");
                     if(requestId.matches("[sn][1-9][0-9]{0,14}")){
                         JSONObject receipt=new JSONObject().put("requestId",requestId).put("result",reply);
-                        if("ready".equals(request.optString("action")))receipt.put("notificationCursor",true);
+                        if("ready".equals(request.optString("action")))receipt.put("notificationCursor",true).put("notificationReconcile",true);
                         source.postMessage(new WebMessage(receipt.toString()));
                     }
                 } catch(JSONException invalid) { /* malformed commands were already denied above */ }
@@ -825,6 +914,7 @@ public final class MainActivity extends Activity {
     private String handleSessionCommand(String command,boolean trusted,boolean issued) {
         if ("begin".equals(command)) {
             if (!trusted) return "denied";
+            if (AppMode.isLocal(this)) ModeSessionCookies.saveLocalSession(this, origin.value);
             verifyMediaSession("");PhoneNotifications.resumeAfterLogin(this);updateSettingsStatus();return "ok";
         }
         if (!issued || command == null || command.length() > 512) return "denied";
@@ -842,10 +932,22 @@ public final class MainActivity extends Activity {
                 if (!scope.isEmpty() && !scope.equals(mediaScope) && !scope.equals(pendingMediaScope)) return "denied";
                 closeSessionPort();revokeMediaSession();return "ok";
             }
+            if ("recover-local".equals(action)) {
+                if (!AppMode.isLocal(this)) return "denied";
+                handler.post(() -> {
+                    if (!isDestroyed() && AppMode.isLocal(this) && !localStartPending) startLocalNode(false);
+                });
+                return "queued";
+            }
             if (!scope.matches("[a-f0-9]{64}")) return "denied";
-            if("notification-cursor".equals(action)){
+            if ("notification-cursor".equals(action) || "notification-reconcile".equals(action)) {
                 if(!trusted||!mediaNetworkReady||!scope.equals(mediaScope)
                         ||!mediaCookieDigest.equals(CompatNotificationBinding.cookieDigest(PhoneNotifications.cookie(origin.value))))return "denied";
+                if ("notification-reconcile".equals(action)) {
+                    if (paused) return "denied";
+                    checkPostedNotifications();
+                    return "queued";
+                }
                 Object rawAt=value.opt("at");JSONArray ids=value.optJSONArray("ids");
                 if(!(rawAt instanceof Number)||ids==null||ids.length()>6)return "denied";
                 long at=((Number)rawAt).longValue();if(at<0||at>9007199254740991L||((Number)rawAt).doubleValue()!=at)return "denied";
@@ -877,6 +979,33 @@ public final class MainActivity extends Activity {
         } catch (JSONException invalid) { return "denied"; }
         return "denied";
     }
+    // Collapse simultaneous read/mute changes into one follow-up while a check
+    // is in progress. Also cover shortcuts that outlive their notifications.
+    private boolean checkingAlerts, checkAlertsAgain;
+    private void checkPostedNotifications() {
+        if (paused || !mediaNetworkReady || !PhoneNotifications.isEnabled(this)) return;
+        if (checkingAlerts) { checkAlertsAgain = true; return; }
+        final String server = origin.value, digest = mediaCookieDigest;
+        final long generation = PhoneNotifications.currentGeneration(this);
+        checkingAlerts = true;
+        runWork(() -> {
+            try {
+                PhoneNotifications.reconcilePosted(this, server, digest, generation);
+            } catch (IOException | JSONException | SecurityException unavailable) {
+                // Preserve alerts when the read state could not be confirmed.
+                android.util.Log.w("PipiNotifications", "本次未能核对未读消息，保留现有提醒", unavailable);
+            } finally {
+                handler.post(() -> {
+                    checkingAlerts = false;
+                    if (checkAlertsAgain && !isDestroyed()) {
+                        checkAlertsAgain = false;
+                        checkPostedNotifications();
+                    }
+                });
+            }
+        }, () -> checkingAlerts = false);
+    }
+
     private void verifyMediaSession(String expectedScope) {
         final TrustedOrigin destination=origin;final String cookie=PhoneNotifications.cookie(destination.value);
         if (cookie == null) { expireVerifiedSession();return; }
@@ -895,6 +1024,8 @@ public final class MainActivity extends Activity {
                 request=destination.open("/api/status");request.setConnectTimeout(8000);request.setReadTimeout(10000);
                 request.setUseCaches(false);
                 request.setRequestProperty("Cookie",cookie);request.setRequestProperty("Accept","application/json");
+                String gate=LocalNodeServer.gate(destination.value);
+                if (gate != null) request.setRequestProperty("X-Pipi-Local-Gate",gate);
                 int code=request.getResponseCode();JSONObject status;
                 if (code == 200) try (InputStream input=request.getInputStream()) { status=new JSONObject(AssetBundle.readUtf8(input,16384)); }
                 else if (code == 401) status=new JSONObject();
@@ -911,6 +1042,17 @@ public final class MainActivity extends Activity {
                     if (AppMode.isLocal(MainActivity.this)) {
                         ModeSessionCookies.saveLocalSession(MainActivity.this,destination.value);
                         mediaNetworkReady=true;
+                        if (scope.equals(pendingFeedScope)) {
+                            boolean healthy=pendingFeedConnected && !paused && SystemClock.elapsedRealtime()-pendingFeedAt < 45000;
+                            PhoneNotifications.setForegroundFeed(MainActivity.this,destination.value,scope,healthy);
+                            handler.removeCallbacks(expireForegroundFeed);if (healthy) handler.postDelayed(expireForegroundFeed,45001);
+                        }
+                        if (PhoneNotifications.preference(MainActivity.this) && !PhoneNotifications.isEnabled(MainActivity.this) && !paused) {
+                            enableOrRequestNotifications(false);
+                        } else {
+                            PhoneNotifications.resumeAfterLogin(MainActivity.this);
+                            requestNotificationCursor();
+                        }
                         updateSettingsStatus();
                         return;
                     }
@@ -945,6 +1087,7 @@ public final class MainActivity extends Activity {
             boolean retry = !recoveringRenderer;
             recoveringRenderer = true;
             connectionGeneration++;
+            handler.removeCallbacks(pendingRevealFallback);
             pageReady = backInFlight = false;
             fileCallback = null;
             recordingRequest = null;
@@ -975,7 +1118,8 @@ public final class MainActivity extends Activity {
                 }
                 if (path != null && path.startsWith(RecoveredChatPhoto.PREFIX)) {
                     RecoveredChatPhoto photo = recoveredPhoto;
-                    return photo != null && origin.value.equals(pickerOrigin) && !request.isForMainFrame()
+                    return photo != null && pickerContextCurrent() && !pickerAwaitingLocalOrigin
+                            && origin.value.equals(pickerOrigin) && !request.isForMainFrame()
                             && uri.getQuery() == null && uri.getFragment() == null ? photo.consume(path) : RecoveredChatPhoto.missing();
                 }
                 if (path != null && path.startsWith("/__android/recording/")) {
@@ -999,6 +1143,7 @@ public final class MainActivity extends Activity {
             return routeNavigation(Uri.parse(url),true,true);
         }
         @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap favicon) {
+            handler.removeCallbacks(pendingRevealFallback);
             closeSessionPort();documentGeneration++;
             directRelay.cancelAll();
             mediaGeneration++;mediaNetworkReady=false;pendingFeedConnected=false;
@@ -1018,17 +1163,22 @@ public final class MainActivity extends Activity {
         }
         @Override public void onPageCommitVisible(WebView view,String url) {
             startupMark("page_commit");
-            if(view==web){view.animate().alpha(1f).setDuration(150).start();connectionLine.setVisibility(View.GONE);}
+            handler.removeCallbacks(pendingRevealFallback);
+            if(view==web){view.animate().alpha(1f).setDuration(150).start();connectionLine.setVisibility(View.GONE);dismissLocalStartup();}
             applyInsets();
             installNativeRecordingToken(view, url);
         }
         @Override public void onPageFinished(WebView view,String url) {
-            startupMark("page_finished");
             connectionLine.setVisibility(View.GONE);
+            if(view==web && view.getAlpha()<1f){
+                handler.removeCallbacks(pendingRevealFallback);
+                handler.postDelayed(pendingRevealFallback, 500);
+            }
             if (!origin.isAppPage(url)) return;
-            if (AppMode.isLocal(MainActivity.this)) ModeSessionCookies.saveLocalSession(MainActivity.this,origin.value);
             final int generation=connectionGeneration, document=documentGeneration;
             if(pageReady || initializingDocument==document)return;
+            startupMark("page_finished");
+            if (AppMode.isLocal(MainActivity.this)) ModeSessionCookies.saveLocalSession(MainActivity.this,origin.value);
             initializingDocument=document;
             if(assets!=null)offerSessionPort(view,assets,assets.currentDocumentToken());
             String initialization="(function(){"+nativeRecordingScript()+";"+insetsScript()+";"+updateEntryScript+";"+blobDownloads.installationScript()+";return "+WebViewRequirements.PAGE_STARTED+";})()";
@@ -1050,6 +1200,10 @@ public final class MainActivity extends Activity {
                     PhoneNotifications.onPageFinished(MainActivity.this);
                     FcmTransport.onPageFinished(MainActivity.this);
                     openPendingChat();
+                    if (AppMode.isLocal(MainActivity.this) && PhoneNotifications.preference(MainActivity.this) && !PhoneNotifications.isEnabled(MainActivity.this)
+                            && PhoneNotifications.sessionCookie(MainActivity.this, origin.value) != null) {
+                        notificationsAfterLogin = true;
+                    }
                     enableLoginNotifications();
                     offerRecoveredPhoto();
                 }
@@ -1252,7 +1406,7 @@ public final class MainActivity extends Activity {
             } else if (!trustedToken || paused || (!pageReady && !voiceCapture.isRecording())
                     || ("start".equals(command) && !view.hasWindowFocus())) {
                 if ("finish".equals(command) || "cancel".equals(command)) voiceCapture.cancel();
-                reply = "请在小手机聊天页重新按住说话";
+                reply = "请在屁屁机聊天页重新按住说话";
             } else try {
                 switch (command) {
                     case "start":
@@ -1293,6 +1447,7 @@ public final class MainActivity extends Activity {
             choose.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             pickerGeneration++;
             pickerOrigin = pickerRole = pickerScope = null;
+            pickerBindKey = null; pickerLocalMode = pickerAwaitingLocalOrigin = false;
             if (recoveredPhoto != null) recoveredPhoto.file.delete();
             recoveredPhoto = null;
             final String server = origin.value;
@@ -1308,6 +1463,8 @@ public final class MainActivity extends Activity {
                         JSONObject target = new JSONObject(raw);
                         String scope = target.optString("scope"), role = target.optString("roleId");
                         if (scope.matches("[a-f0-9]{64}") && !role.isEmpty() && role.length() <= 200) {
+                            pickerLocalMode = AppMode.isLocal(MainActivity.this);
+                            pickerBindKey = PhoneNotifications.bindingOrigin(MainActivity.this);
                             pickerOrigin = server; pickerRole = role; pickerScope = scope;
                         }
                     } catch (JSONException error) { android.util.Log.w("PipiPhone","无法记录聊天选图位置"); }
@@ -1707,39 +1864,7 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void showSettings() {
-        if (connectionForm != null && connectionForm.isShowing()) return;
-        if (initialConnect) { showFirstConnection(origin, true); return; }
-        if (settingsDialog != null && settingsDialog.isShowing()) return;
-        if (AppMode.isLocal(this)) { showLocalSettings(); return; }
-        LinearLayout form=new LinearLayout(this); form.setOrientation(LinearLayout.VERTICAL); form.setPadding(dp(22),dp(16),dp(22),dp(10));
-        TextView label=new TextView(this); label.setText("服务器地址"); label.setTextSize(14.5f); label.setTextColor(Color.rgb(24,25,28));
-        label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL)); form.addView(label);
-        EditText address=new EditText(this); address.setSingleLine(true); address.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
-        address.setHint("粘贴小手机的网址");
-        address.setText(origin.value);
-        address.setTextSize(16); address.setTextColor(Color.rgb(25,25,25)); address.setHintTextColor(Color.rgb(148,156,168));
-        address.setMinimumHeight(dp(48)); address.setPadding(dp(14),dp(12),dp(14),dp(12));
-        address.setBackground(settingsInputBackground());
-        address.setSelectAllOnFocus(true);
-        LinearLayout.LayoutParams addrParams=new LinearLayout.LayoutParams(-1,-2); addrParams.topMargin=dp(8);
-        form.addView(address,addrParams);
-        TextView addrHint=text("填写这部小手机的网址。聊天记录和设置保存在服务器上。",12.5f);
-        addrHint.setTextColor(Color.rgb(122,130,142));
-        form.addView(addrHint);
-        Button switchLocal=styledButton("切换到本机单机模式",Color.rgb(42,48,58),Color.rgb(238,242,247));
-        LinearLayout.LayoutParams switchLocalParams=new LinearLayout.LayoutParams(-1,-2);switchLocalParams.topMargin=dp(10);
-        form.addView(switchLocal,switchLocalParams);
-        switchLocal.setOnClickListener(view->confirmSwitchToLocal());
-
-        LinearLayout statusCard=new LinearLayout(this); statusCard.setOrientation(LinearLayout.VERTICAL);
-        statusCard.setPadding(dp(14),dp(12),dp(14),dp(12));
-        GradientDrawable statusBg=roundedRect(Color.rgb(245,247,250),14);
-        statusBg.setStroke(dp(1),Color.rgb(232,237,243));
-        statusCard.setBackground(statusBg);
-        LinearLayout.LayoutParams cardParams=new LinearLayout.LayoutParams(-1,-2); cardParams.topMargin=dp(12);
-        form.addView(statusCard,cardParams);
-
+    private void addFallbackNotifications(LinearLayout statusCard) {
         notificationsSwitch=new Switch(this); notificationsSwitch.setText("新消息提醒");
         notificationsSwitch.setSwitchMinWidth(dp(50));notificationsSwitch.setMinimumHeight(dp(48));
         notificationsSwitch.setTextSize(15); notificationsSwitch.setTextColor(Color.rgb(24,25,28));
@@ -1756,22 +1881,66 @@ public final class MainActivity extends Activity {
         notificationStatus=text(PhoneNotifications.status(this),12.5f);
         notificationStatus.setTextColor(Color.rgb(74,84,96)); notificationStatus.setPadding(0,dp(2),0,dp(4));
         statusCard.addView(notificationStatus);
+        notificationsSwitch.setOnCheckedChangeListener((button,checked)->{
+            if(changingNotificationSwitch)return;
+            PhoneNotifications.rememberPreference(this,checked);
+            if(checked) enableOrRequestNotifications(true);
+            else PhoneNotifications.setEnabled(this,false);
+            updateSettingsStatus();
+        });
+    }
+
+    private void showSettings() {
+        if (connectionForm != null && connectionForm.isShowing()) return;
+        if (initialConnect) { showFirstConnection(origin, true); return; }
+        if (settingsDialog != null && settingsDialog.isShowing()) return;
+        if (AppMode.isLocal(this)) { connectFromLocal(); return; }
+        LinearLayout form=new LinearLayout(this); form.setOrientation(LinearLayout.VERTICAL); form.setPadding(dp(22),dp(16),dp(22),dp(10));
+        boolean moon=NativeDialogStyle.isMoon(this);
+        TextView label=new TextView(this); label.setText("服务器地址"); label.setTextSize(14.5f); label.setTextColor(Color.rgb(24,25,28));
+        label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL)); form.addView(label);
+        EditText address=new EditText(this); address.setSingleLine(true); address.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
+        address.setHint("粘贴屁屁机的网址");
+        address.setText(origin.value);
+        address.setTextSize(16); address.setTextColor(Color.rgb(25,25,25)); address.setHintTextColor(Color.rgb(148,156,168));
+        address.setMinimumHeight(dp(48)); address.setPadding(dp(14),dp(12),dp(14),dp(12));
+        address.setBackground(settingsInputBackground());
+        address.setSelectAllOnFocus(true);
+        LinearLayout.LayoutParams addrParams=new LinearLayout.LayoutParams(-1,-2); addrParams.topMargin=dp(8);
+        form.addView(address,addrParams);
+        TextView addrHint=text("填写这部屁屁机的网址。聊天记录和设置保存在服务器上。",12.5f);
+        addrHint.setTextColor(moon ? NativeDialogStyle.MOON_MUTED : Color.rgb(122,130,142));
+        form.addView(addrHint);
+        Button pair=styledButton("优先在本机聊天",Color.rgb(42,48,58),Color.rgb(238,242,247));
+        LinearLayout.LayoutParams pairParams=new LinearLayout.LayoutParams(-1,-2);pairParams.topMargin=dp(10);
+        form.addView(pair,pairParams);
+        pair.setOnClickListener(view -> {
+            if (!origin.value.equals(address.getText().toString().trim())) { address.setError("请先确认并登录要使用的服务器");return; }
+            confirmPhoneChat(pair);
+        });
+        Button switchLocal=styledButton("切换到本机单机模式",Color.rgb(42,48,58),Color.rgb(238,242,247));
+        LinearLayout.LayoutParams switchLocalParams=new LinearLayout.LayoutParams(-1,-2);switchLocalParams.topMargin=dp(10);
+        form.addView(switchLocal,switchLocalParams);
+        switchLocal.setOnClickListener(view->confirmSwitchToLocal());
+
+        LinearLayout statusCard=new LinearLayout(this); statusCard.setOrientation(LinearLayout.VERTICAL);
+        statusCard.setPadding(dp(14),dp(12),dp(14),dp(12));
+        GradientDrawable statusBg=roundedRect(moon ? Color.rgb(236,238,225) : Color.rgb(245,247,250),14);
+        statusBg.setStroke(dp(1),moon ? Color.rgb(213,218,199) : Color.rgb(232,237,243));
+        statusCard.setBackground(statusBg);
+        LinearLayout.LayoutParams cardParams=new LinearLayout.LayoutParams(-1,-2); cardParams.topMargin=dp(12);
+        form.addView(statusCard,cardParams);
+
+        notificationsSwitch = null;
+        notificationStatus = null;
+        if (!hasNotificationPage()) addFallbackNotifications(statusCard);
         FcmTransport.addSettings(this,statusCard);
-        if (assets!=null && assets.enabled && pageReady && origin.isAppPage(web.getUrl())) {
-            Button guide=styledButton("后台通知与保活",NativeDialogStyle.TEXT,NativeDialogStyle.SECONDARY);
-            statusCard.addView(guide);
-            guide.setOnClickListener(button->{
-                settingsDialog.dismiss();
-                web.evaluateJavascript("if(window.Pipi && window.__pipiKeepalive) Pipi.showView('android-keepalive')",null);
-            });
-        }
-        View sep=new View(this); sep.setBackgroundColor(Color.rgb(230,235,241));
-        LinearLayout.LayoutParams sepParams=new LinearLayout.LayoutParams(-1,Math.max(1,dp(1))); sepParams.topMargin=dp(6); sepParams.bottomMargin=dp(6);
-        statusCard.addView(sep,sepParams);
-        resourceStatus=text(bundleStatus,12.5f); resourceStatus.setTextColor(Color.rgb(102,112,126)); resourceStatus.setPadding(0,dp(2),0,dp(2));
+        resourceStatus=text(bundleStatus,12.5f); resourceStatus.setTextColor(moon ? NativeDialogStyle.MOON_MUTED : Color.rgb(102,112,126)); resourceStatus.setPadding(0,dp(2),0,dp(2));
         statusCard.addView(resourceStatus);
-        mediaStatus=text("本机媒体缓存：正在统计",12.5f);mediaStatus.setTextColor(Color.rgb(102,112,126));statusCard.addView(mediaStatus);
-        Button clearMedia=styledButton("清理媒体缓存",NativeDialogStyle.TEXT,NativeDialogStyle.SECONDARY);statusCard.addView(clearMedia);
+        mediaStatus=text("本机媒体缓存：正在统计",12.5f);mediaStatus.setTextColor(moon ? NativeDialogStyle.MOON_MUTED : Color.rgb(102,112,126));statusCard.addView(mediaStatus);
+        Button clearMedia=styledButton("清理媒体缓存",NativeDialogStyle.TEXT,NativeDialogStyle.SECONDARY);
+        LinearLayout.LayoutParams clearMediaParams=new LinearLayout.LayoutParams(-1,-2); clearMediaParams.topMargin=dp(8);
+        statusCard.addView(clearMedia,clearMediaParams);
         clearMedia.setOnClickListener(button -> {
             AlertDialog confirm=new AlertDialog.Builder(this).setTitle("清理本机媒体缓存？")
                 .setMessage("已缓存的图片和语音下次需要联网读取。聊天文字和草稿会保留。")
@@ -1788,18 +1957,8 @@ public final class MainActivity extends Activity {
             confirm.show();
         });
 
-        TextView foot=text("下次可在「我 → 设置 → App 连接设置」打开；也可在手机桌面长按屁屁机图标，选择「服务器设置」。",12.5f);
-        foot.setTextColor(Color.rgb(138,146,158)); foot.setPadding(0,dp(12),0,dp(4));
-        form.addView(foot);
-        notificationsSwitch.setOnCheckedChangeListener((button,checked)->{
-            if(changingNotificationSwitch)return;
-            PhoneNotifications.rememberPreference(this,checked);
-            if(checked) enableOrRequestNotifications();
-            else PhoneNotifications.setEnabled(this,false);
-            updateSettingsStatus();
-        });
         ScrollView scroll=new ScrollView(this); scroll.addView(form);
-        AlertDialog.Builder builder=new AlertDialog.Builder(this).setTitle("App 连接设置").setView(scroll)
+        AlertDialog.Builder builder=new AlertDialog.Builder(this).setTitle("服务器连接").setView(scroll)
                 .setPositiveButton("保存连接",null).setNegativeButton("返回",null);
         settingsDialog=builder.create(); settingsDialog.setCanceledOnTouchOutside(true);
         settingsDialog.setOnDismissListener(dialog->handler.removeCallbacks(refreshSettings));
@@ -1809,12 +1968,12 @@ public final class MainActivity extends Activity {
             handler.removeCallbacks(refreshSettings);handler.post(refreshSettings);
             positive.setOnClickListener(view->{
             final TrustedOrigin next;
-            try { next=TrustedOrigin.parse(address.getText().toString()); }
+            try { next=TrustedOrigin.fromInput(address.getText().toString()); }
             catch(IllegalArgumentException invalid) {address.setError(invalid.getMessage());return;}
             if(!origin.value.equals(next.value)) {
                 AlertDialog confirmDialog=new AlertDialog.Builder(this).setTitle("更换服务器？")
                         .setMessage("新服务器登录成功后，会清除这台设备保存的聊天副本和文字草稿，原服务器上的资料保留。登录失败或取消时，继续使用原连接。")
-                        .setNegativeButton("取消",null).setPositiveButton("更换服务器",(confirm,which)->showFirstConnection(next,false)).create();
+                        .setNegativeButton("取消",null).setPositiveButton("更换服务器",(confirm,which)->{settingsDialog.dismiss();showFirstConnection(next,false);}).create();
                 confirmDialog.setOnShowListener(ignored->NativeDialogStyle.decorate(confirmDialog));
                 confirmDialog.show();
             } else {
@@ -1832,14 +1991,29 @@ public final class MainActivity extends Activity {
         boolean hasSavedServer = !prefs.getString("server_origin", "").isEmpty();
         String address = (first && !TrustedOrigin.isEmulator())
                 || (AppMode.isLocal(this) && !hasSavedServer) ? "" : suggested.value;
-        connectionForm = new FirstConnectionForm(this,address,PhoneNotifications.preference(this),(first && !fromChooser)?"退出":"返回",new FirstConnectionForm.Listener() {
-            @Override public void submit(String address, String password, boolean notifications) {
+        boolean local = AppMode.isLocal(this);
+        boolean paired = local && CompanionProfile.enabled(this);
+        boolean offerNotifications = first || !hasNotificationPage();
+        connectionForm = new FirstConnectionForm(this,address,PhoneNotifications.preference(this),
+                offerNotifications, local, paired,(first && !fromChooser)?"退出":"返回",new FirstConnectionForm.Listener() {
+            @Override public void submit(TrustedOrigin address, String password, boolean notifications) {
                 loginConnection(address,password,notifications);
             }
             @Override public void cancel() { cancelFirstConnection(); }
             @Override public void notificationsChanged(boolean enabled) { PhoneNotifications.rememberPreference(MainActivity.this,enabled); }
         });
         connectionForm.show();
+        if (paired) {
+            FirstConnectionForm target = connectionForm;
+            String localOrigin = origin.value;
+            runWork(() -> {
+                String status;
+                try { status = CompanionProfile.status(localOrigin); }
+                catch (Exception e) { status = "暂时无法核对同步状态。"; }
+                String result = status;
+                handler.post(() -> { if (target == connectionForm) target.setSyncStatus(result); });
+            }, () -> { if (target == connectionForm) target.setSyncStatus("暂时无法核对同步状态。"); });
+        }
     }
 
     private void cancelFirstConnection() {
@@ -1851,11 +2025,8 @@ public final class MainActivity extends Activity {
         else if (initialConnect) finish();
     }
 
-    private void loginConnection(String address,String password,boolean notifications) {
+    private void loginConnection(TrustedOrigin next,String password,boolean notifications) {
         final FirstConnectionForm form = connectionForm;
-        final TrustedOrigin next;
-        try { next = TrustedOrigin.parse(address); }
-        catch (IllegalArgumentException invalid) { form.showError("address",invalid.getMessage()); return; }
         if (AppMode.isLocal(this)) ModeSessionCookies.saveLocalSession(this, origin.value);
         final int generation = ++loginGeneration;
         form.setBusy(true);
@@ -1941,6 +2112,7 @@ public final class MainActivity extends Activity {
         prefs.edit().putString("server_origin",next.value).apply();
         AppMode.setServer(this);
         if (wasLocal) {
+            PhoneNotifications.onServerChanged(this); clearPendingNotification();
             localStartGeneration++;localStartPending=false;needsLocalSessionRestore=false;removeLocalStartup();
             LocalNodeServer.stop(getApplicationContext());
             resetDocumentForModeSwitch();
@@ -1951,7 +2123,8 @@ public final class MainActivity extends Activity {
         origin = next; initialConnect = false;
         PhoneNotifications.rememberPreference(this,notifications);
         if (!notifications) PhoneNotifications.setEnabled(this,false);
-        notificationsAfterLogin = notifications;
+        // A mode change should not unexpectedly open the system permission prompt.
+        notificationsAfterLogin = notifications && (connectionForm.offersNotifications() || PhoneNotifications.canNotify(this));
         if (settingsDialog != null) settingsDialog.dismiss();
         connectionForm.dismiss(); connectionForm = null;
         web.stopLoading(); web.clearHistory(); connect(null,true);
@@ -1961,15 +2134,31 @@ public final class MainActivity extends Activity {
         if (!notificationsAfterLogin || paused || !pageReady || errorPanel != null || !origin.isAppPage(web.getUrl())
                 || assets == null || !assets.allowsBusiness()) return;
         notificationsAfterLogin = false;
-        enableOrRequestNotifications();
+        enableOrRequestNotifications(false);
     }
 
-    private void enableOrRequestNotifications() {
+    boolean toggleNotificationsFromPage(boolean enabled) {
+        PhoneNotifications.rememberPreference(this, enabled);
+        if (enabled) enableOrRequestNotifications(true);
+        else PhoneNotifications.setEnabled(this, false);
+        updateSettingsStatus();
+        return PhoneNotifications.isEnabled(this);
+    }
+
+    private void enableOrRequestNotifications(boolean userInitiated) {
+        if (!userInitiated) {
+            if (origin == null || PhoneNotifications.sessionCookie(this, origin.value) == null) return;
+            if (Build.VERSION.SDK_INT < 33 && !PhoneNotifications.canNotify(this)) return;
+        }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             if (notificationPermissionOrigin != null) return;
             notificationPermissionOrigin = origin.value;
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},NOTIFICATIONS);
-        } else {PhoneNotifications.setEnabled(this,true);requestNotificationCursor();}
+        } else {
+            if (!userInitiated && !PhoneNotifications.canNotify(this)) return;
+            PhoneNotifications.setEnabled(this,true);
+            requestNotificationCursor();
+        }
         updateSettingsStatus();
     }
 
@@ -2010,13 +2199,20 @@ public final class MainActivity extends Activity {
         if(SETTINGS_ACTION.equals(intent.getAction())) handler.post(this::showSettings);
         if(notificationTargetsCurrentSession(intent)) {
             pendingRoleId=intent.getStringExtra("roleId"); pendingNotificationIntent=new Intent(intent);
+            if (isBubbleHost()) {
+                bubbleRoleId = pendingRoleId;
+                if (!paused) PhoneNotifications.setBubbleVisible(this, bubbleRoleId, true);
+            }
         }
     }
 
     private boolean notificationTargetsCurrentSession(Intent intent) {
         if(intent==null||!FcmTransport.acceptIntent(this,intent))return false;
         String role=intent.getStringExtra("roleId");
-        return role!=null&&!role.isEmpty()&&role.length()<=200&&origin.value.equals(intent.getStringExtra("notificationOrigin"))
+        String notifOrigin=intent.getStringExtra("notificationOrigin");
+        boolean originMatches=origin.value.equals(notifOrigin)
+                || (AppMode.isLocal(this) && PhoneNotifications.LOCAL_ORIGIN_KEY.equals(notifOrigin));
+        return role!=null&&!role.isEmpty()&&role.length()<=200&&originMatches
                 &&(intent.hasExtra("appSessionScope")||PhoneNotifications.acceptIntent(this,intent));
     }
 
@@ -2053,15 +2249,27 @@ public final class MainActivity extends Activity {
         super.onWindowFocusChanged(hasFocus);
         if(hasFocus&&surface!=null)surface.requestApplyInsets();
     }
+    protected boolean isBubbleHost() { return false; }
+
+    private void setNotificationVisibility(boolean resumed) {
+        if (isBubbleHost()) {
+            PhoneNotifications.setBubbleVisible(this, bubbleRoleId,
+                    resumed && notificationTargetsCurrentSession(getIntent()));
+        } else {
+            PhoneNotifications.setVisible(this, resumed);
+            FcmTransport.setVisible(this, resumed);
+        }
+    }
+
     @Override protected void onResume() {
-        super.onResume();paused=false;clearRootBackHint();appUpdater.setVisible(true);web.onResume();
+        super.onResume();paused=false;clearRootBackHint();appUpdater.setVisible(true);
+        if (AppMode.isLocal(this) && !localStartPending) startLocalNode(false);
+        web.onResume();
         if(surface!=null)surface.requestApplyInsets();
         applyStatusBarAppearance();
         if(voicePlayer!=null)voicePlayer.onForeground();
-        PhoneNotifications.setVisible(this,true);FcmTransport.setVisible(this,true);
-        if (AppMode.isLocal(this)) {
-            if (!localStartPending) startLocalNode(false);
-        } else if (assets != null && assets.beginReverification()) verifyCompatibility(assets,origin,connectionGeneration,false,false);
+        setNotificationVisibility(true);
+        if (!AppMode.isLocal(this) && assets != null && assets.beginReverification()) verifyCompatibility(assets,origin,connectionGeneration,false,false);
         openPendingChat();enableLoginNotifications();
         if (pageReady && origin.isAppPage(web.getUrl()) && assets != null && assets.allowsBusiness()) { PhoneNotifications.resumeAfterLogin(this); updateSettingsStatus(); }
     }
@@ -2090,8 +2298,8 @@ public final class MainActivity extends Activity {
             LocalNodeServer.checkpoint(getApplicationContext());
         }
         web.onPause();
-        CookieManager.getInstance().flush();
-        PhoneNotifications.setVisible(this,false);FcmTransport.setVisible(this,false);super.onPause();
+        runWork(CookieManager.getInstance()::flush, () -> {});
+        setNotificationVisibility(false);super.onPause();
     }
     @Override protected void onStop() {
         if (AppMode.isLocal(this)) {
@@ -2101,21 +2309,23 @@ public final class MainActivity extends Activity {
         super.onStop();
     }
     @Override protected void onSaveInstanceState(Bundle out) {
-        out.putString("photo_origin",pickerOrigin); out.putString("photo_role",pickerRole); out.putString("photo_scope",pickerScope);
-        out.putBoolean("picker_expects_image",pickerExpectsImage);out.putInt("picker_generation",pickerGeneration);
-        if (recoveredPhoto != null) out.putString("photo_cache",recoveredPhoto.file.getName());
+        savePhotoState(out);
         appUpdater.save(out);checkpoint();Bundle history=new Bundle();web.saveState(history);out.putBundle("web_state",history);out.putString("server_origin",origin.value);super.onSaveInstanceState(out);
     }
     @Override public void onConfigurationChanged(Configuration config) {super.onConfigurationChanged(config);configureWindow();surface.requestApplyInsets();}
     @Override public boolean onKeyUp(int key,KeyEvent event) {if(key==KeyEvent.KEYCODE_MENU){showSettings();return true;}return super.onKeyUp(key,event);}
     @Override public void onTrimMemory(int level) {
         super.onTrimMemory(level);
-        if (!isDestroyed() && web != null && (level >= TRIM_MEMORY_UI_HIDDEN || level == TRIM_MEMORY_RUNNING_CRITICAL)) {
-            // Release RAM-only WebView caches under memory pressure while keeping disk cache intact.
-            web.clearCache(false);
+        if (level == TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_BACKGROUND) {
+            // Release RAM-only caches under genuine memory pressure (never on TRIM_MEMORY_UI_HIDDEN app switches).
+            if (!isDestroyed() && web != null) web.clearCache(false);
+            if (level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_MODERATE) {
+                AssetBundle.trimMemory();
+            }
         }
     }
     @Override protected void onDestroy() {
+        if (isBubbleHost()) PhoneNotifications.setBubbleVisible(this, bubbleRoleId, false);
         if (imeLayoutListener != null) {
             View decor = getWindow() != null ? getWindow().getDecorView() : null;
             if (decor != null && decor.getViewTreeObserver().isAlive()) {
@@ -2167,11 +2377,13 @@ public final class MainActivity extends Activity {
             else {recordingRequest.deny();toast("录音权限未开启，可在系统应用设置中允许麦克风");}
             recordingRequest=null;
         } else if(request==NOTIFICATIONS) {
-            boolean sameServer=origin.value.equals(notificationPermissionOrigin);
+            boolean sameServer=origin!=null&&origin.value.equals(notificationPermissionOrigin);
             notificationPermissionOrigin=null;
             if(allowed&&sameServer&&PhoneNotifications.preference(this)){PhoneNotifications.setEnabled(this,true);requestNotificationCursor();}
-            else if(!allowed&&sameServer)toast("新消息提醒还没开启，之后可在「App 连接设置」中打开。");
+            else if(!allowed&&sameServer){PhoneNotifications.rememberPreference(this,false);toast("新消息提醒还没开启，可在「设置 → 消息提醒」中开启。");}
             updateSettingsStatus();
+            if(sameServer&&pageReady&&web!=null&&origin.isAppPage(web.getUrl()))
+                web.evaluateJavascript("window.dispatchEvent(new Event('pipi:notification-permission'))",null);
         }
     }
 
@@ -2191,11 +2403,10 @@ public final class MainActivity extends Activity {
             pickerExpectsImage = false;
             if (callback == null) {
                 if (!expectsImage || selected.isEmpty()) return;
-                if (pickerScope == null || pickerRole == null || !origin.value.equals(pickerOrigin)) {
+                if (pickerScope == null || pickerRole == null || !pickerContextCurrent()) {
                     toast("页面已重新打开，请重新选择图片"); return;
                 }
                 final int selection = pickerGeneration;
-                final String server = pickerOrigin;
                 final Uri selectedPhoto = selected.get(0);
                 runWork(() -> {
                     try {
@@ -2205,7 +2416,7 @@ public final class MainActivity extends Activity {
                             photo = RecoveredChatPhoto.copy(this,uri);
                         }
                         handler.post(() -> {
-                            if (isDestroyed() || selection != pickerGeneration || !server.equals(origin.value) || !server.equals(pickerOrigin)) { photo.file.delete(); return; }
+                            if (isDestroyed() || selection != pickerGeneration || !pickerContextCurrent()) { photo.file.delete(); return; }
                             recoveredPhoto = photo; recoveredPhotoPage = null; offerRecoveredPhoto();
                         });
                     } catch (IOException | RuntimeException error) {
@@ -2244,9 +2455,40 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void restorePhotoState(Bundle state) {
+        if (state == null) return;
+        boolean local = AppMode.isLocal(this);
+        boolean savedLocal = state.getBoolean("photo_local_mode",false);
+        if (local ? !savedLocal || !PhoneNotifications.bindingOrigin(this).equals(state.getString("photo_bind_key"))
+                : savedLocal || !origin.value.equals(state.getString("photo_origin"))) return;
+        pickerLocalMode = local;
+        pickerBindKey = PhoneNotifications.bindingOrigin(this);
+        pickerAwaitingLocalOrigin = local;
+        pickerOrigin = state.getString("photo_origin");
+        pickerScope = state.getString("photo_scope");
+        pickerRole = state.getString("photo_role");
+        pickerExpectsImage = state.getBoolean("picker_expects_image",false);
+        pickerGeneration = state.getInt("picker_generation",pickerGeneration);
+        recoveredPhoto = RecoveredChatPhoto.restore(this,state.getString("photo_cache"));
+    }
+
+    private void savePhotoState(Bundle out) {
+        if (!pickerContextCurrent()) return;
+        out.putString("photo_origin",pickerOrigin); out.putString("photo_role",pickerRole); out.putString("photo_scope",pickerScope);
+        out.putBoolean("photo_local_mode",AppMode.isLocal(this)); out.putString("photo_bind_key",PhoneNotifications.bindingOrigin(this));
+        out.putBoolean("picker_expects_image",pickerExpectsImage); out.putInt("picker_generation",pickerGeneration);
+        if (recoveredPhoto != null) out.putString("photo_cache",recoveredPhoto.file.getName());
+    }
+
+    private boolean pickerContextCurrent() {
+        return pickerLocalMode ? AppMode.isLocal(this) && PhoneNotifications.bindingOrigin(this).equals(pickerBindKey)
+                : !AppMode.isLocal(this) && origin.value.equals(pickerOrigin);
+    }
+
     private void offerRecoveredPhoto() {
         RecoveredChatPhoto photo = recoveredPhoto;
-        if (photo == null || !photo.file.isFile() || recoveredPhotoPage == web || !pageReady || !origin.value.equals(pickerOrigin)
+        if (photo == null || !photo.file.isFile() || recoveredPhotoPage == web || !pageReady || !pickerContextCurrent()
+                || pickerAwaitingLocalOrigin || !origin.value.equals(pickerOrigin)
                 || !origin.isAppPage(web.getUrl()) || assets == null || !assets.allowsBusiness()) return;
         recoveredPhotoPage = web;
         String script = "window.PipiAndroidPage&&window.PipiAndroidPage.receivePickedPhoto&&window.PipiAndroidPage.receivePickedPhoto("
@@ -2312,6 +2554,8 @@ public final class MainActivity extends Activity {
     }
 
     private void showError(String message) {
+        handler.removeCallbacks(pendingRevealFallback);
+        removeLocalStartup();
         connectionLine.setVisibility(View.GONE);hideError();
         errorPanel=new LinearLayout(this);errorPanel.setOrientation(LinearLayout.VERTICAL);errorPanel.setGravity(Gravity.CENTER);
         errorPanel.setBackground(new GradientDrawable(
@@ -2326,7 +2570,7 @@ public final class MainActivity extends Activity {
         ImageView emblem=new ImageView(this);emblem.setImageResource(R.drawable.ic_first_connection_chat);
         emblem.setAlpha(0.92f);emblem.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         card.addView(emblem,new LinearLayout.LayoutParams(dp(48),dp(48)));
-        TextView heading=new TextView(this);heading.setText("暂时无法连接小手机");heading.setTextSize(18.5f);
+        TextView heading=new TextView(this);heading.setText("暂时无法连接屁屁机");heading.setTextSize(18.5f);
         heading.setTextColor(Color.rgb(24,25,28));heading.setGravity(Gravity.CENTER_HORIZONTAL);
         heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         LinearLayout.LayoutParams hParams=new LinearLayout.LayoutParams(-1,-2);hParams.topMargin=dp(14);
@@ -2342,7 +2586,7 @@ public final class MainActivity extends Activity {
         Button retry=styledButton("重新连接",Color.WHITE,Color.rgb(7,193,96));
         retry.setOnClickListener(view->{if(AppMode.isLocal(this))startLocalNode(true);else connect(null);});
         card.addView(retry,new LinearLayout.LayoutParams(-1,-2));
-        Button settings=styledButton("App 连接设置",Color.rgb(42,48,58),Color.rgb(238,242,247));
+        Button settings=styledButton(AppMode.isLocal(this) ? "连接服务器" : "服务器连接",Color.rgb(42,48,58),Color.rgb(238,242,247));
         settings.setOnClickListener(view->showSettings());
         LinearLayout.LayoutParams setParams=new LinearLayout.LayoutParams(-1,-2);setParams.topMargin=dp(10);
         card.addView(settings,setParams);
@@ -2355,9 +2599,9 @@ public final class MainActivity extends Activity {
     }
     private Drawable settingsInputBackground(){
         StateListDrawable states=new StateListDrawable();
-        GradientDrawable focused=roundedRect(Color.WHITE,12);focused.setStroke(dp(1.5f),Color.rgb(7,193,96));
+        GradientDrawable focused=roundedRect(Color.WHITE,12);focused.setStroke(dp(1.5f),NativeDialogStyle.isMoon(this) ? NativeDialogStyle.MOON_INK : Color.rgb(7,193,96));
         states.addState(new int[]{android.R.attr.state_focused},focused);
-        GradientDrawable normal=roundedRect(Color.rgb(244,246,249),12);
+        GradientDrawable normal=roundedRect(NativeDialogStyle.isMoon(this) ? Color.rgb(233,235,223) : Color.rgb(244,246,249),12);
         states.addState(new int[]{},normal);
         return states;
     }

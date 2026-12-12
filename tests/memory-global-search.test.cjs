@@ -1,0 +1,30 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const MS=require('../lib/engine/memory-store.cjs');
+test('visible memory search covers all friends in pages and never resurrects private or forgotten records',t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-search-'));
+  t.after(()=>{MS.close(dir);fs.rmSync(dir,{recursive:true,force:true,maxRetries:3});});
+  const roles=Array.from({length:201},(_,i)=>({id:'r'+i,hidden:i===200}));
+  const state={roles,memories:[],engine:{data:{memory:{meta:{old:{status:'archived'}}}}}};
+  for(const r of roles)MS.upsertCard(dir,state,r.id,{id:'m'+r.id,content:'夏天 '+r.id,sourceExcerpt:'不应展示'},{skipMirrorSync:true});
+  MS.upsertCard(dir,state,'r1',{id:'hidden',content:'夏天 已归档',status:'archived'},{skipMirrorSync:true});
+  MS.upsertCard(dir,state,'r1',{id:'gone',content:'夏天 已忘记',status:'forgotten'},{skipMirrorSync:true});
+  MS.upsertCard(dir,state,'r1',{id:'topic',content:'昨晚的咖啡',topics:['Été'],keyFacts:['Ab"cd']},{skipMirrorSync:true});
+  state.memories=['mr1','legacy','hidden','gone','old'].map(id=>({id,roleId:'r1',content:'夏天 '+id}));
+  const collected=[];
+  let offset=0;
+  do{
+    const result=MS.searchVisible(dir,state,'夏天',{limit:40,offset});
+    assert.equal(result.partial,false);
+    assert.ok(result.cards.length<=40);
+    for(const card of result.cards)assert.deepEqual(Object.keys(card).sort(),['content','id','roleId']);
+    collected.push(...result.cards.map(c=>c.id));
+    offset=result.nextOffset;
+  }while(offset!==null);
+  assert.equal(collected.length,201);
+  assert.deepEqual(new Set(collected),new Set(['legacy',...roles.slice(0,200).map(r=>'m'+r.id)]));
+  for(const q of ['été','ab"cd'])assert.deepEqual(MS.searchVisible(dir,state,q).cards.map(c=>c.id),['topic']);
+  assert.deepEqual(MS.searchVisible(dir,state,' ').cards,[]);
+  state.roles[1].hidden=true;
+  assert.deepEqual(MS.searchVisible(dir,state,'咖啡').cards,[]);
+});

@@ -14,7 +14,8 @@ test('local catalog and relay evidence work offline and keep legacy APIs unchang
   assert.deepEqual((await M.metadata('gemini-4-hydrogen-按次',{baseUrl:'https://choupi.tech/v1',fetchImpl:offline})).capabilities,['text','image','tool_use']);
   relay.capabilities.length=0;
   assert.equal((await M.metadata('gemini-3.8-flash-按次',{baseUrl:'https://choupi.tech/v1',fetchImpl:offline})).capabilities.length,4);
-  assert.deepEqual(M.lookup('gemini-3.8-flash-按次'),{capabilities:['text','image','audio','tool_use'],maxContextTokens:0});
+  assert.deepEqual(M.lookup('gemini-3.8-flash-按次'),{capabilities:['text'],maxContextTokens:0});
+  assert.deepEqual(M.lookup('gemini-3.8-flash-按次','https://choupi.tech/v1'),{capabilities:['text','image','audio','tool_use'],maxContextTokens:0});
   assert.equal(M.capacity({model:'unknown',maxContextTokens:0}),128000);
 });
 
@@ -73,6 +74,70 @@ test('builtin mainstream model families resolve offline in 0ms without remote fe
   }
 });
 
+test('routing wrappers preserve real variants and cannot force a match for an unrelated ID',async()=>{
+  const M=fresh();
+  for(const name of ['AS-gpt-4.1-mini','自营：GPT_4.1_MINI【按次】','river/gpt-4.1-mini-AS','gpt-4.1-mini-premium']){
+    assert.equal(M.lookup(name).maxContextTokens,1047576,name);
+  }
+  for(const name of ['unrelatedgpt-4.1','gpt-4.1-lite-AS','gpt-4o-preview','deepseek-v4-pro-1017','gpt-4o-语音版','gpt-4o-mini-image']){
+    assert.equal(M.lookup(name).maxContextTokens,0,name);
+  }
+  const models={base:{id:'gemini-3.8-flash',limit:{context:25000}},lite:{id:'gemini-3.8-flash-lite',limit:{context:20000}},
+    dated:{id:'deepseek-v4.1-flash-1017',limit:{context:16000}},regular:{id:'deepseek-v4.1-flash',limit:{context:24000}}};
+  await M.warmPublicCatalog(async()=>response({test:{models}}));
+  for(const [name,expected] of [['AS|Gemini 3.8 Flash (Lite) / 按次',20000],['Gemini-3.8-flash-AS',25000],['【自有】deepseek-v4.1-flash-1017-按次',16000],['deepseek-v4.1-flash-as',24000]]){
+    assert.equal((await M.metadata(name)).capacity.value,expected,name);
+  }
+  for(const name of ['gemini-3.8-flash-mini','gemini-3.8-flash-preview-AS','deepseek-v4.1-flash-1018','mydeepseek-v4.1-flash']){
+    assert.equal((await M.metadata(name)).capacity.source,'fallback',name);
+  }
+});
+test('longer public variants outrank truncated local aliases on a cold or warm catalog',async()=>{
+  const M=fresh(),card=(id,context)=>({id,tool_call:false,modalities:{input:['text']},limit:{context}});
+  const models={spark:card('gpt-5.3-codex-spark',128000),base:card('gpt-5.3-codex',400000),
+    prism:card('gpt-4o-prism',64000),direct:card('gpt-4o',8000),other:card('gpt-5.3-codex-slate',32000)};
+  let requests=0;
+  const fetchImpl=async()=>{requests++;return response({openai:{models}});};
+  for(const [name,card] of [['gpt-5.3-codex-spark',models.spark],['AS-gpt-5.3-codex-spark-大杯',models.spark],
+    ['AS-gpt-4o-prism-大杯',models.prism],['AS-gpt-5.3-codex-slate-按次',models.other],['gpt-5.3-codex-slate',models.other]]){
+    M.resetCache();requests=0;
+    for(const waitForRemote of [true,false]){
+      const info=await M.metadata(name,{fetchImpl,waitForRemote,entry:{id:name}});
+      assert.equal(info.discovery.model,name);assert.equal(info.matchedModel,card.id,name);
+      assert.equal(info.source,'public-catalog');assert.equal(info.capacity.value,card.limit.context);
+      assert.deepEqual(info.capabilities,['text']);
+    }
+    assert.equal(requests,1);
+  }
+  assert.equal((await M.metadata('gpt-4o',{fetchImpl})).source,'local-catalog');
+  M.resetCache();
+  const task=M.warmPublicCatalog(fetchImpl);
+  const pending=await M.metadata('AS-gpt-4o-prism-大杯',{fetchImpl});
+  assert.equal(pending.catalogPending,true);await task;
+  assert.equal((await M.metadata('AS-gpt-4o-prism-大杯',{fetchImpl})).matchedModel,'gpt-4o-prism');
+});
+test('non-chat routes cannot inherit a chat base, and spark cannot fall back to codex',async()=>{
+  const M=fresh(),fetchImpl=async()=>response({openai:{models:{base:{id:'gpt-5.3-codex',tool_call:true,limit:{context:400000}},
+    vision:{id:'gpt-4o',tool_call:true,modalities:{input:['text','image']},limit:{context:128000}}}}});
+  await M.warmPublicCatalog(fetchImpl);
+  for(const name of ['embedding/gpt-4o','【embedding】gpt-4o','rerank:gpt-4o','AS-tts-gpt-5.3-codex-按次']){
+    assert.equal(M.lookup(name).maxContextTokens,0,name);
+    assert.deepEqual(M.initialDiscovery(name,'').capabilities,['text']);
+    const info=await M.metadata(name,{entry:{id:name,base_model:'gpt-4o'},fetchImpl});
+    assert.deepEqual(info.capabilities,['text']);assert.equal(info.capacity.source,'fallback');
+  }
+  for(const name of ['gpt-5.3-codex-spark','AS-gpt-5.3-codex-spark-大杯']){
+    assert.equal(M.lookup(name).maxContextTokens,0,name);
+    assert.equal((await M.metadata(name,{fetchImpl})).known,false);
+  }
+});
+test('equally ranked conflicting records use estimates until the provider supplies a real limit',async()=>{
+  const M=fresh(),entry=context=>({models:{card:{id:'private-ambiguous',limit:{context}}}});
+  await M.warmPublicCatalog(async()=>response({a:entry(4096),b:entry(32768),z:entry(4096)}));
+  assert.equal((await M.metadata('private-ambiguous')).capacity.source,'fallback');
+  const exact=await M.metadata('private-ambiguous',{entry:{context_length:16000}});
+  assert.equal(exact.capacity.value,16000);assert.equal(exact.discovery.contextSource,'provider');
+});
 test('warm public catalog exact entry overrides broad builtin regex and survives stale refresh failure',async()=>{
   const M=fresh(),realNow=Date.now;let now=100000,calls=0,failNext=false;
   Date.now=()=>now;
@@ -127,7 +192,7 @@ test('public metadata matches full IDs, shares concurrent downloads and never se
   assert.deepEqual(Object.keys(requests[0].options),['signal']);
   assert.deepEqual(image,{known:true,capabilities:['text','image','tool_use'],maxContextTokens:32000,source:'public-catalog',matchedModel:'example-image',capacity:{value:32000,source:'metadata',recognized:true}});
   assert.deepEqual(audio.capabilities,['text','audio']);assert.equal(audio.maxContextTokens,0);
-  assert.deepEqual(unknown,{known:false,capabilities:['text','image','audio','tool_use'],maxContextTokens:0,source:'unknown',capacity:{value:128000,source:'fallback',recognized:false}});
+  assert.deepEqual(unknown,{known:false,capabilities:['text'],maxContextTokens:0,source:'unknown',capacity:{value:128000,source:'fallback',recognized:false}});
   image.capabilities.length=0;assert.equal((await M.metadata('example-image',{fetchImpl})).capabilities.length,3);
   assert.equal((await M.metadata('gemini-3.8-flash-按次',{baseUrl:'https://another.example/v1',fetchImpl})).known,false);
   assert.equal(requests.length,1);
@@ -180,6 +245,17 @@ test('verified relay capabilities do not claim an unknown context limit or hide 
   assert.equal(unknown.known,true);assert.deepEqual(unknown.capacity,{value:128000,source:'fallback',recognized:false});
 });
 
+test('relay presets only supply capabilities and keep verified directory limits offline for the original endpoint',async()=>{
+  const M=fresh(),name='gemini-4-hydrogen-按次',baseUrl='https://choupi.tech/v1';
+  const cached=await M.metadata(name,{baseUrl,entry:{id:name},waitForRemote:true,fetchImpl:async()=>response({google:{models:{card:{id:'gemini-4-hydrogen',limit:{context:65536,output:8192}}}}})});
+  assert.equal(cached.discovery.contextSource,'public-catalog');
+  M.resetCache();
+  const offline={baseUrl,discovery:cached.discovery,fetchImpl:async()=>{throw Error('offline');}};
+  const after=await M.metadata(name,offline);
+  assert.equal(after.capacity.value,65536);assert.equal(after.capacity.maxOutputTokens,8192);
+  assert.equal(after.discovery.contextSource,'public-catalog');
+  assert.equal((await M.metadata(name,{...offline,baseUrl:'https://elsewhere.invalid/v1'})).capacity.source,'fallback');
+});
 test('capacity and capabilities share flexible matching and prefer original vendor records over relay duplicates',async()=>{
   const M=fresh(),entry=(id,context,input=['text','image','audio'],tool_call=true)=>({id,limit:{context},modalities:{input},tool_call});
   const models={flash:entry('gemini-3.5-flash',1048576),lite:entry('gemini-3.5-flash-lite',1048576,['text','image'],false),other:entry('gemini-3.8-flash',1048576),hydrogen:entry('gemini-4-hydrogen',1048576)};

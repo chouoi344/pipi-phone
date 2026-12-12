@@ -3,7 +3,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os');
 const {spawn}=require('node:child_process');
-const {createUpdateService,getRelease,compareVersions}=require('../lib/updates.cjs');
+const {createUpdateService,getRelease,compareVersions,fetchDirectMetadata}=require('../lib/updates.cjs');
 const repository='example/pipi-phone',currentVersion='0.12.0',version='0.12.1';
 const image='ghcr.io/'+repository+'@sha256:'+'a'.repeat(64),publishedAt='2026-11-20T10:00:00.000Z';
 const channel='https://raw.githubusercontent.com/'+repository+'/update-channel/';
@@ -78,7 +78,7 @@ test('web update tries current DNS addresses until TLS succeeds and sends each G
     sockets.push(socket);
     return socket;
   });
-  const result=await getRelease({repository});
+  const result=await getRelease({repository,fetchImpl:fetchDirectMetadata});
   assert.equal(result.version,version);
   assert.deepEqual(attempts.slice(0,4),ips.map(ip=>['raw.githubusercontent.com',ip]));
   assert.deepEqual(urls,['/'+repository+'/update-channel/latest.json','/'+repository+'/releases/download/v'+version+'/update.json']);
@@ -93,7 +93,7 @@ test('an update handshake deadline closes stalled sockets and reports the failin
   t.mock.method(AbortSignal,'timeout',()=>timeout(20));
   const keepAlive=setInterval(()=>{},100);
   t.after(()=>clearInterval(keepAlive));
-  const state=await createUpdateService({repository,currentVersion,updateDir:''}).check();
+  const state=await createUpdateService({repository,currentVersion,updateDir:'',fetchImpl:fetchDirectMetadata}).check();
   assert.equal(state.state,'offline');
   assert.equal(state.stage,'发现更新版本');
   assert.equal(sockets.length,1);

@@ -84,6 +84,41 @@ test('真实产品路径：下一轮以新callId和不同键序重复同一转�
   assert.equal(results.length,2);assert.equal(results[0].id,results[1].id);
 });
 
+function batch(at,alternate=false){
+  const call=(name,args)=>({id:name+(alternate?'-next':'-first'),type:'function',function:{name,arguments:JSON.stringify(args)}});
+  return tools(
+    call('send_transfer',alternate?{amountCents:100,note:'饭钱'}:{amountYuan:1,note:'饭钱'}),
+    call('post_moment',alternate?{text:'看云',images:[],visibility:'all'}:{text:'看云'}),
+    call('future_task',{action:'create',note:'浇花',userRequested:false,schedule:{type:'once',at:alternate?new Date(at).toISOString():at}})
+  );
+}
+function stats(s){
+  return {transactions:s.wallet.transactions.length,posts:s.moments.length,jobs:s.engine.jobs.length};
+}
+
+test('同一请求下一步只换等价格式，转账、发帖、日程各执行一次，下条独立消息仍各可执行',async t=>{
+  const at=Date.now()+3600000;
+  const f=await fixture(t,(_,round)=>round===1||round===4?batch(at):round===2?batch(at,true):answer());
+  assert.deepEqual(stats(await f.finish(await f.send())),{transactions:1,posts:1,jobs:1});
+  assert.deepEqual(stats(await f.finish(await f.send())),{transactions:2,posts:2,jobs:2});
+});
+
+test('同批明确要求两次，即使格式相异，转账、发帖、日程均不漏执行',async t=>{
+  const at=Date.now()+3600000;
+  const f=await fixture(t,(_,round)=>round===1?tools(...batch(at).tool_calls,...batch(at,true).tool_calls):answer());
+  assert.deepEqual(stats(await f.finish(await f.send())),{transactions:2,posts:2,jobs:2});
+});
+
+test('提交转账、发帖、日程后用户插话，重组回复不重复执行',async t=>{
+  const at=Date.now()+3600000;
+  const f=await fixture(t,(_,round)=>round===1?batch(at):round===2?undefined:round===3?batch(at,true):answer());
+  await f.send();await until(()=>f.requests.length===2,'held follow-up');
+  assert.deepEqual(stats(f.state()),{transactions:1,posts:1,jobs:1});
+  const state=await f.finish(await f.send());
+  assert.deepEqual(stats(state),{transactions:1,posts:1,jobs:1});
+  assert.equal(state.messages.filter(m=>m.sender==='user'&&m.status==='sent').length,2);
+});
+
 test('真实产品路径：动作已提交后模型失败，用户显式重试不再次扣款',async t=>{
   const f=await fixture(t,(_,round,res)=>{
     if(round===1)return tools(transfer('before-failure'));
@@ -181,4 +216,13 @@ test('同轮未知拍照按动作名拦截，改参数也不再生图',async()=>
   let count=0;
   await assert.rejects(E.execute('send_photo',{description:'完全不同的描述'},{getState:()=>state,mutate:fn=>({value:fn(state)}),roleId,executionId,opSeq:{send_photo:2}},async()=>{count++;}),{code:'ACTION_UNCERTAIN'});
   assert.equal(count,0);
+});
+
+test('同一支付编号的推理标签和备注变化不会再扣款，冲突的金额拒绝整批',async t=>{
+  const normalized=require('../lib/provider-tool-calls.cjs').normalize;
+  assert.throws(()=>normalized([transfer('x'),transfer('x','{"amountYuan":2}')]),{code:'TOOL_CONFLICT'});
+  const f=await fixture(t,(_,round)=>round===1?tools(transfer('pay',first.replace('同一','<think>a</think>同一')),transfer('pay')):
+    round===2?tools(transfer('pay','{"amountYuan":1,"note":"第二次生成的文案"}')):answer());
+  const state=await f.finish(await f.send());
+  assert.equal(state.wallet.transactions.length,1);assert.equal(state.wallet.roleBalances[f.roleId],99900);
 });

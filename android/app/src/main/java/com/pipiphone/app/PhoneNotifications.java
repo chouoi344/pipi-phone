@@ -50,7 +50,6 @@ public final class PhoneNotifications {
     static final String CONNECTION_CHANNEL = "pipi_background_connection";
     static final String MESSAGE_CHANNEL = "pipi_chat_messages_v2";
     static final String CHAT_GROUP = "pipi.chat.messages";
-    static final int BRAND_COLOR = 0xFF07C160;
     static final int CONNECTION_ID = 2001;
     static final int JOB_ID = 2002;
     static final int RECONNECT_JOB_ID = 2003;
@@ -71,7 +70,7 @@ public final class PhoneNotifications {
     private static volatile long feedUntil;
     // SystemUI owns the notification surface, typography and action buttons.
     // Use the saved skin only for our mark and accent, never for message text.
-    private static int chatAccent(Context context) {
+    static int chatAccent(Context context) {
         String skin = context.getSharedPreferences("pipi_phone_android", Context.MODE_PRIVATE)
                 .getString("native_skin", "classic");
         if ("moon".equals(skin)) return 0xFF405638;
@@ -187,37 +186,59 @@ public final class PhoneNotifications {
         return prefs(context).getString("status", "已关闭");
     }
 
+    // Upgrades can have just one explicit flag. Missing fields on those installs
+    // retain their previous private defaults. Seed all three only on first use.
+    private static boolean newPrivacySettings(SharedPreferences settings) {
+        return !settings.contains("separate_privacy_controls") && !settings.contains("generation")
+                && !settings.contains("name_enabled") && !settings.contains("preview_enabled")
+                && !settings.contains("lockscreen_detail_enabled");
+    }
+
+    private static boolean privacyValue(Context context, String key) {
+        SharedPreferences settings = prefs(context);
+        return settings.getBoolean(key, newPrivacySettings(settings));
+    }
+
     public static boolean nameEnabled(Context context) {
-        return prefs(context).getBoolean("name_enabled", false);
+        return privacyValue(context, "name_enabled");
     }
 
     public static void setNameEnabled(Context context, boolean enabled) {
-        setPrivacyPreference(context, "name_enabled", enabled);
+        setPrivacyPreference(context, enabled, "name_enabled");
     }
 
     public static boolean previewEnabled(Context context) {
-        // Keep explicit choices on upgrade; the old implicit default was true.
-        return prefs(context).getBoolean("preview_enabled", false);
+        return privacyValue(context, "preview_enabled");
     }
 
     public static void setPreviewEnabled(Context context, boolean enabled) {
-        setPrivacyPreference(context, "preview_enabled", enabled);
+        setPrivacyPreference(context, enabled, "preview_enabled");
     }
 
     public static boolean lockscreenDetailEnabled(Context context) {
-        return prefs(context).getBoolean("lockscreen_detail_enabled", false);
+        return privacyValue(context, "lockscreen_detail_enabled");
     }
 
     public static void setLockscreenDetailEnabled(Context context, boolean enabled) {
-        setPrivacyPreference(context, "lockscreen_detail_enabled", enabled);
+        setPrivacyPreference(context, enabled, "lockscreen_detail_enabled");
     }
 
-    private static void setPrivacyPreference(Context context, String key, boolean enabled) {
+    public static void setDetailsEnabled(Context context, boolean enabled) {
+        setPrivacyPreference(context, enabled, "name_enabled", "preview_enabled", "lockscreen_detail_enabled");
+    }
+
+    private static void setPrivacyPreference(Context context, boolean enabled, String... keys) {
         synchronized (STATE_LOCK) {
+            migrateNotificationPrivacy(context);
             SharedPreferences settings = prefs(context);
-            if (settings.getBoolean(key, false) == enabled) return;
-            settings.edit().putBoolean(key, enabled)
-                    .putLong("generation", settings.getLong("generation", 0) + 1).apply();
+            SharedPreferences.Editor change = settings.edit();
+            boolean changed = false;
+            for (String key : keys) {
+                changed |= settings.getBoolean(key, false) != enabled;
+                change.putBoolean(key, enabled);
+            }
+            if (!changed) return;
+            change.putLong("generation", settings.getLong("generation", 0) + 1).apply();
             // Old workers, active bubbles and shortcuts were signed for the previous generation.
             RECENT_HISTORY.clear();
             clearMessages(context);
@@ -242,7 +263,12 @@ public final class PhoneNotifications {
                 clearMessages(context);
                 if (Build.VERSION.SDK_INT >= 30) Api30.retireChatShortcuts(context);
             }
-            settings.edit().putBoolean("separate_privacy_controls", true).apply();
+            SharedPreferences.Editor initial = settings.edit();
+            if (newPrivacySettings(settings)) {
+                initial.putBoolean("name_enabled", true).putBoolean("preview_enabled", true)
+                        .putBoolean("lockscreen_detail_enabled", true);
+            }
+            initial.putBoolean("separate_privacy_controls", true).apply();
         }
     }
 
@@ -474,7 +500,7 @@ public final class PhoneNotifications {
             NotificationManager manager=context.getSystemService(NotificationManager.class);
             NotificationChannel channel=manager.getNotificationChannel(MESSAGE_CHANNEL);
             if(channel==null||channel.getImportance()==NotificationManager.IMPORTANCE_NONE)return "请先在系统设置中打开好友新消息通知";
-            Notification test=builder(context,MESSAGE_CHANNEL).setSmallIcon(R.drawable.ic_notification).setColor(BRAND_COLOR)
+            Notification test=builder(context,MESSAGE_CHANNEL).setSmallIcon(R.drawable.ic_notification).setColor(chatAccent(context))
                     .setContentTitle(GENERIC_TITLE).setContentText("这是一条测试提醒")
                     .setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).setTimeoutAfter(60000)
                     .setContentIntent(openApp(context,null)).build();

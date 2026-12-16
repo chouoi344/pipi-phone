@@ -5,9 +5,8 @@ const Runtime=require('../lib/engine/runtime.cjs'),{incrementUnread}=require('..
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path');
 const {chromium}=require(process.env.PIPI_PLAYWRIGHT_MODULE||'playwright');
 const {createApp}=require('../server.cjs'),S=require('../lib/state.cjs'),activationFixture=require('./fixtures/skin-activation.cjs');
-const noticeHeights=new Map();
 const fingerprints=()=>{
- const io=require('node:fs'),root=path.join(__dirname,'..'),files=['public/app.js','public/features.js','public/android-page.js','public/state-sync.js','public/life-ui.js','public/android-page.css','public/index.html','scripts/build-assets.cjs'];
+ const io=require('node:fs'),root=path.join(__dirname,'..'),files=['public/app.js','public/features.js','public/android-page.js','public/state-sync.js','public/life-ui.js','public/android-page.css','public/global-ui.css','public/index.html','scripts/build-assets.cjs'];
  for(const name of io.readdirSync(path.join(root,'src/web'),{recursive:true}))if(/\.(css|js)$/.test(name))files.push('src/web/'+name.replaceAll('\\','/'));
  return Object.fromEntries(files.map(file=>[file,require('node:crypto').createHash('sha256').update(io.readFileSync(path.join(root,file))).digest('hex')]));
 };
@@ -75,8 +74,11 @@ async function run(browser,skin,width){
    const notice=p.locator('.android-chat-notice');
    await notice.waitFor();assert.equal(await notice.count(),1);
    assert.equal(await notice.getAttribute('data-friend-count'),'2');
-   assert.equal(await notice.locator('strong').innerText(),'2 位好友有新消息');
-   assert.doesNotMatch(await notice.innerText(),/隔离消息|好友甲|好友乙/);
+   assert.equal(await notice.locator('strong').innerText(),'新消息提醒');
+   assert.equal(await notice.locator('.android-notice-face .avatar').count(),2);
+   assert.equal(await notice.locator('.android-notice-total').innerText(),'共 3 条');
+   assert.match(await notice.innerText(),/横幅好友甲、横幅好友乙等 2 位好友发来新消息/);
+   assert.doesNotMatch(await notice.innerText(),/隔离消息/);
    await notice.tap();
    await p.locator('#view[data-route=chats] [data-filter=unread][aria-pressed=true]').waitFor();
    for(const id of roles.slice(1)){
@@ -132,7 +134,89 @@ async function run(browser,skin,width){
  await check('按住时另一好友消息保留聊天及未读，释放轻点仍进原好友',async()=>{await leaveWallet();const a=await emit(roles[1]),r=await points();await touch('touchStart',r.x,r.y);const b=await emit(roles[2]);assert.equal(await p.locator('.android-chat-notice').getAttribute('data-role-id'),roles[1]);await touch('touchEnd');await p.waitForFunction(id=>document.querySelector('#view')?.dataset.chatRole===id,roles[1]);const data=await p.evaluate(({a,b})=>({both:Pipi.getState().messages.some(m=>m.id===a.id)&&Pipi.getState().messages.some(m=>m.id===b.id),unread:Pipi.getState().roles.find(r=>r.id===b.roleId).unread}),{a,b});assert.equal(data.both,true);assert.ok(data.unread>=b.unread);return {a,b,...data,opened:roles[1]};});
  await check('按住期间跳页移除横幅后新消息仍能显示',async()=>{await leaveWallet();await emit(roles[1]);const r=await points();await touch('touchStart',r.x,r.y);await p.evaluate(id=>PipiPageState.openChat(id),roles[1]);assert.equal(await p.locator('.android-chat-notice').count(),0);await touch('touchCancel');await wallet(false);const msg=await emit(roles[2]);await p.locator('.android-chat-notice').waitFor();assert.equal(await p.locator('.android-chat-notice').getAttribute('data-role-id'),roles[2]);return {removedHeldNotice:true,newBannerRole:roles[2],messageId:msg.id};});
 
- await check('横幅几何：短长消息均通栏、40px头像、单行省略与现在',async()=>{await leaveWallet();const captures=[];for(const size of ['short','long']){await emit(roles[1],size==='short'?'在吗':'这是用于核对横幅宽度和省略显示的隔离长消息。'.repeat(12));await p.locator('.android-chat-notice').waitFor();await p.waitForTimeout(350);const measured=await p.locator('.android-chat-notice').evaluate(el=>{const r=el.getBoundingClientRect(),shell=el.closest('.phone-shell').getBoundingClientRect(),style=getComputedStyle(el),avatar=el.querySelector('.android-notice-avatar').getBoundingClientRect(),preview=el.querySelector('.android-notice-body>span'),name=el.querySelector('strong');return {banner:{x:r.x,y:r.y,width:r.width,height:r.height},shell:{x:shell.x+el.closest('.phone-shell').clientLeft,width:el.closest('.phone-shell').clientWidth},direction:style.flexDirection,radius:style.borderRadius,nameSize:getComputedStyle(name).fontSize,previewSize:getComputedStyle(preview).fontSize,previewOverflow:preview.scrollWidth>preview.clientWidth,avatar:{width:avatar.width,height:avatar.height},time:el.querySelector('.android-notice-time')?.textContent};});assert.ok(Math.abs(measured.banner.width-(measured.shell.width-16))<=1,JSON.stringify(measured));assert.ok(Math.abs(measured.banner.x-measured.shell.x-8)<=1);assert.equal(measured.direction,'row');assert.equal(measured.avatar.width,40);assert.equal(measured.avatar.height,40);assert.equal(measured.nameSize,'16px');assert.equal(measured.previewSize,'14px');assert.equal(measured.time,'现在');const geometryKey=width+':'+size;if(skin==='classic')noticeHeights.set(geometryKey,measured.banner.height);else assert.ok(Math.abs(measured.banner.height-noticeHeights.get(geometryKey))<.1,'The banner height must match classic: '+JSON.stringify({classic:noticeHeights.get(geometryKey),[skin]:measured.banner.height}));if(size==='long')assert.equal(measured.previewOverflow,true);const file=skin+'-'+width+'-'+size+'-banner.png';await p.screenshot({path:path.join(output,file),scale:'css'});captures.push({size,...measured,screenshot:file});await p.evaluate(()=>PipiChatNotice.dismiss());}return captures;});
+ await check('横幅几何：安全区、双行截断、时间与头像，分页连发保留按钮及焦点',async()=>{
+   await leaveWallet();
+   const captures=[],notice=p.locator('.android-chat-notice');
+   let original;
+   for(const size of ['short','long']){
+     const msg=await emit(roles[1],size==='short'?'在吗':'这是用于核对横幅宽度和省略显示的隔离长消息。'.repeat(12));
+     await notice.waitFor();await p.waitForTimeout(350);
+     if(size==='short'){original=await notice.elementHandle();await notice.focus();}
+     else{
+       assert.ok(await original.evaluate(el=>el.isConnected&&document.activeElement===el));
+       assert.equal(await notice.locator('.android-notice-preview').getAttribute('data-count'),msg.unread+'条');
+     }
+     const measured=await notice.evaluate(el=>{
+       const r=el.getBoundingClientRect(),phone=el.closest('.phone-shell'),shell=phone.getBoundingClientRect(),style=getComputedStyle(el);
+       const face=el.querySelector('.android-notice-avatar'),avatar=face.getBoundingClientRect(),preview=el.querySelector('.android-notice-preview'),name=el.querySelector('strong');
+       const time=el.querySelector('.android-notice-time'),line=parseFloat(getComputedStyle(preview).lineHeight);
+       return {banner:r.toJSON(),gap:r.x-shell.x-phone.clientLeft,right:shell.right-phone.clientLeft-r.right,
+         inset:r.top-shell.top-phone.clientTop,safe:parseFloat(getComputedStyle(phone).getPropertyValue('--safe-top')),
+         radius:parseFloat(style.borderRadius),shellRadius:parseFloat(getComputedStyle(phone).borderRadius)-phone.clientLeft,
+         blur:style.backdropFilter,nameSize:parseFloat(getComputedStyle(name).fontSize),
+         lines:Math.round(preview.clientHeight/line),clamp:getComputedStyle(preview).webkitLineClamp,
+         truncated:preview.scrollHeight>preview.clientHeight,overflow:el.scrollWidth>el.clientWidth,
+         avatar:avatar.toJSON(),round:getComputedStyle(face.querySelector('.avatar')).borderRadius,
+         time:time.textContent,aligned:getComputedStyle(name.parentElement).alignItems==='baseline'&&name.getBoundingClientRect().right<=time.getBoundingClientRect().left,
+         handle:getComputedStyle(el,'::after').width,animation:style.animationName};
+     });
+     assert.ok(measured.gap>=11.5&&measured.gap<=14.5&&Math.abs(measured.right-measured.gap)<1,JSON.stringify(measured));
+     if(mobile)assert.equal(measured.inset,measured.safe+12);
+     else{
+       assert.equal(measured.inset,12);
+       assert.equal(measured.gap,measured.inset);
+       assert.equal(measured.radius,22);
+       assert.equal(measured.radius+measured.inset,measured.shellRadius);
+     }
+     assert.equal(measured.banner.height,size==='long'?87:skin==='moon'?68:74);
+     assert.ok(measured.avatar.width>=38&&measured.avatar.width<=46);
+     assert.equal(measured.avatar.width,measured.avatar.height);
+     if(skin!=='classic')assert.equal(measured.round,'50%');
+     assert.ok(measured.radius>=16&&measured.radius<=28&&measured.nameSize>=14&&measured.nameSize<=15);
+     assert.match(measured.blur,/blur/);assert.equal(measured.handle,'28px');assert.equal(measured.animation,'none');
+     assert.equal(measured.time,'现在');assert.ok(measured.aligned);assert.ok(!measured.overflow);
+     assert.equal(measured.lines,size==='short'?1:2);assert.equal(measured.clamp,'2');assert.equal(measured.truncated,size==='long');
+     const file=skin+'-'+width+'-'+size+'-banner.png';
+     await p.screenshot({path:path.join(output,file),scale:'css'});captures.push({size,...measured,screenshot:file});
+   }
+   return captures;
+ });
+ if(skin==='waterdrop')await check('水滴横幅跟随聊天室壁纸明暗变化',async()=>{
+   await leaveWallet();await p.evaluate(id=>Pipi.showView('chat',id),roles[0]);
+   await p.locator('#view[data-route=chat]').waitFor();await emit(roles[1]);
+   const notice=p.locator('.android-chat-notice');
+   const read=()=>notice.evaluate(el=>({tone:el.dataset.wallpaperTone,color:getComputedStyle(el).color,glass:getComputedStyle(el).backgroundImage}));
+   const light=await read();
+   await p.evaluate(()=>document.querySelector('#view').dataset.wallpaperTone='dark');
+   const dark=await read();assert.equal(dark.tone,'dark');assert.notEqual(dark.glass,light.glass);assert.notEqual(dark.color,light.color);
+   await p.evaluate(()=>document.querySelector('#view').dataset.wallpaperTone='light');
+   assert.deepEqual(await read(),light);return {light,dark};
+ });
+ await check('正常动效进入、按下、下拉阻尼、上滑渐隐及 Escape 退场',async()=>{
+   const notice=p.locator('.android-chat-notice');
+   await p.emulateMedia({reducedMotion:'no-preference'});
+   try{
+     await emit(roles[1]);await notice.waitFor();
+     assert.equal(await notice.evaluate(el=>getComputedStyle(el).animationName),'android-notice-in');
+     await p.waitForTimeout(380);
+     const r=await points(),y=r.notice.y+r.notice.height-8;
+     await p.mouse.move(r.x,y);await p.mouse.down();await p.mouse.move(r.x,y+32,{steps:3});
+     const pull=await notice.evaluate(el=>new DOMMatrix(getComputedStyle(el).transform).m42);
+     assert.ok(pull>0&&pull<10);
+     await p.mouse.move(r.x,y-40,{steps:4});
+     const alpha=await notice.evaluate(el=>Number(getComputedStyle(el).opacity));assert.ok(alpha<1&&alpha>0);
+     await p.mouse.up();
+     await p.locator('.android-notice-leaving').waitFor({state:'attached'});
+     const shift=await notice.evaluate(el=>new DOMMatrix(getComputedStyle(el).transform).m42);
+     assert.ok(shift<=-38,'release must not snap back');
+     await notice.waitFor({state:'detached'});
+     await emit(roles[1]);await p.waitForTimeout(360);await notice.focus();await p.keyboard.press('Escape');
+     await p.locator('.android-notice-leaving').waitFor({state:'attached'});
+     await notice.waitFor({state:'detached'});
+     assert.equal(await p.evaluate(()=>__walletBackClicks),0);
+     return {pull,alpha,shift};
+   }finally{await p.emulateMedia({reducedMotion:'reduce'});}
+ });
  async function openPayment(type,roleId){await p.evaluate(({type,roleId})=>{Pipi.showView('wallet');PipiFeatures.transfer(type,roleId);},{type,roleId});await p.locator('.wallet-pay-page').waitFor();}
  async function paymentValue(){return p.locator('#overlay > .page-editor form').evaluate(form=>({amount:form.elements.amount.value,note:form.elements.note.value,sticker:form.querySelector('.redpacket-selected-sticker:not([hidden]) img')?.getAttribute('src')||'',role:form.querySelector('.wallet-pay-page')?.getAttribute('aria-label')}));}
  await check('支付草稿：横幅直接打开聊天，同好友同类重进恢复说明与金额',async()=>{await p.locator('[data-pay-key="."]').tap();await p.locator('[data-pay-key="2"]').tap();await p.locator('[data-pay-key="3"]').tap();await p.locator('#transfer-note-editor').tap();await p.locator('#transfer-note-draft').fill('中断后恢复的转账说明');await p.locator('#transfer-note-save').tap();await p.evaluate(()=>Pipi.afterOverlayBack());const before=await paymentValue();await emit(roles[1]);await p.locator('.android-chat-notice').tap();await p.waitForFunction(id=>document.querySelector('#view')?.dataset.chatRole===id,roles[1]);await openPayment('transfer',roles[0]);assert.deepEqual(await paymentValue(),before);await p.screenshot({path:path.join(output,skin+'-'+width+'-transfer-restored.png'),scale:'css'});return {before,restored:await paymentValue()};});
@@ -182,7 +266,11 @@ async function run(browser,skin,width){
  await check('横幅五秒自动收起，未读保持',async()=>{await leaveWallet();const emitted=await emit(roles[1],'在吗');await p.locator('.android-chat-notice').waitFor();await p.locator('.android-chat-notice').waitFor({state:'detached',timeout:6000});assert.equal(await p.evaluate(id=>Pipi.getState().roles.find(row=>row.id===id).unread,roles[1]),emitted.unread);return {autoDismissed:true,unreadRetained:true};});
 
  const sourceAfter=fingerprints();assert.deepEqual(sourceAfter,sourceBefore,'Product sources must remain frozen during this matrix');const scripts=await p.locator('script[src]').evaluateAll(nodes=>nodes.map(node=>new URL(node.src).pathname));assert.equal(scripts.some(src=>src==='/dist/app.bundle.js'),!process.env.PIPI_DEV_UNBUNDLED);assert.deepEqual(errors,[]);return {skin,width,rows,errors,dataDir,browserVersion:browser.version(),sourceBefore,sourceAfter,scripts};
- }finally{await c.close();await app.close();}
+ }finally{
+   await c.close();await app.close();
+   assert.equal(path.dirname(dataDir),output);assert.match(path.basename(dataDir),/^data-[\w-]{6}$/);
+   await fs.rm(dataDir,{recursive:true,maxRetries:4});
+ }
 }
 if(process.argv.includes('--check-tools'))console.log('PASS Android notice browser entry',JSON.stringify({output,chromiumAvailable:typeof chromium.launch==='function'}));
 else (async()=>{await fs.mkdir(output,{recursive:true});const browser=await chromium.launch({channel:'chrome'});try{const results=[];for(const width of (process.argv.includes('--390')?[390]:[390,1280]))for(const skin of ['classic','waterdrop','moon'])if(!process.argv.includes('--classic')||skin==='classic')results.push(await run(browser,skin,width));await fs.writeFile(path.join(output,process.argv.includes('--retest')?'results-retest.json':'results.json'),JSON.stringify(results,null,2));const failed=results.flatMap(r=>r.rows.filter(c=>c.status==='failed').map(c=>({skin:r.skin,width:r.width,...c})));console.log(JSON.stringify({cases:results.reduce((n,r)=>n+r.rows.length,0),failed:failed.map(({skin,width,name,error})=>({skin,width,name,error:error.split('\n')[0]}))}));if(failed.length)process.exitCode=1;}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1});

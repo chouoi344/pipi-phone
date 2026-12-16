@@ -34,7 +34,6 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Switch;
 import android.widget.TextView;
 
 /** Native first connection form. Passwords stay only in the current input and submit callback. */
@@ -42,7 +41,6 @@ public final class FirstConnectionForm extends Dialog {
     public interface Listener {
         void submit(TrustedOrigin address, String password, boolean notifications);
         void cancel();
-        default void notificationsChanged(boolean enabled) {}
     }
 
     private static final int TEXT = Color.rgb(25, 25, 25);
@@ -61,8 +59,7 @@ public final class FirstConnectionForm extends Dialog {
     private final EditText address, password;
     private final TextView addressError, passwordError, formError;
     private final Button reveal, enter, exit;
-    private final Switch notifications;
-    private final LinearLayout notificationRow;
+    private final boolean notifications;
     private final TextView syncStatus;
     private final boolean offerNotifications;
 
@@ -181,46 +178,16 @@ public final class FirstConnectionForm extends Dialog {
         passwordError = errorText();
         addField(card, "屁屁机密码", "就是你第一次打开网页版时设置的密码。", passwordBox, password, passwordError, 18);
 
-        LinearLayout notice = new LinearLayout(getContext());
-        notice.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams noticeParams = new LinearLayout.LayoutParams(-1, -2);
-        noticeParams.topMargin = dp(20);
-        noticeParams.bottomMargin = dp(20);
-        if (offerNotifications) card.addView(notice, noticeParams);
-        notice.addView(divider(), new LinearLayout.LayoutParams(-1, Math.max(1, dp(1))));
-        notificationRow = new LinearLayout(getContext());
-        notificationRow.setGravity(Gravity.CENTER_VERTICAL);
-        notificationRow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        notificationRow.setPadding(0, dp(14), 0, dp(14));
-        LinearLayout copy = new LinearLayout(getContext());
-        copy.setOrientation(LinearLayout.VERTICAL);
-        copy.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        TextView noticeTitle = label("新消息提醒");
-        copy.addView(noticeTitle, new LinearLayout.LayoutParams(-1, -2));
-        TextView noticeHint = text("登录后，去用别的 App 也能收到提醒。有时会晚一点。", 13, HINT);
-        LinearLayout.LayoutParams hintParams = new LinearLayout.LayoutParams(-1, -2);
-        hintParams.topMargin = dp(3);
-        copy.addView(noticeHint, hintParams);
-        notificationRow.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
-        notifications = new Switch(getContext());
-        notifications.setId(View.generateViewId());
-        notifications.setShowText(false);
-        notifications.setSwitchMinWidth(dp(50));
-        notifications.setMinimumHeight(dp(48));
-        notifications.setPadding(0, 0, 0, 0);
-        notifications.setThumbTintList(ColorStateList.valueOf(Color.WHITE));
-        notifications.setTrackTintList(new ColorStateList(
-                new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
-                new int[]{GREEN, Color.rgb(229, 229, 229)}));
-        notifications.setContentDescription("新消息提醒。登录后，去用别的 App 也能收到提醒。有时会晚一点。");
-        notifications.setChecked(initialNotifications);
-        notifications.setOnCheckedChangeListener((view, enabled) -> listener.notificationsChanged(enabled));
-        notificationRow.setOnClickListener(view -> notifications.toggle());
-        LinearLayout.LayoutParams switchParams = new LinearLayout.LayoutParams(-2, -2);
-        switchParams.leftMargin = dp(14);
-        notificationRow.addView(notifications, switchParams);
-        notice.addView(notificationRow, new LinearLayout.LayoutParams(-1, -2));
-        notice.addView(divider(), new LinearLayout.LayoutParams(-1, Math.max(1, dp(1))));
+        notifications = initialNotifications;
+        if (offerNotifications) {
+            TextView notificationHint = text(notifications
+                    ? "登录后请允许系统通知。可在「设置 → 消息提醒」中调整通知和详情。"
+                    : "新消息提醒已关闭，可在「设置 → 消息提醒」中开启。", 13, HINT);
+            LinearLayout.LayoutParams noticeParams = new LinearLayout.LayoutParams(-1, -2);
+            noticeParams.topMargin = dp(16);
+            noticeParams.bottomMargin = dp(16);
+            card.addView(notificationHint, noticeParams);
+        }
 
         enter = button("进入屁屁机", Color.WHITE, GREEN, 12);
         enter.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -331,14 +298,11 @@ public final class FirstConnectionForm extends Dialog {
         address.setEnabled(!value);
         password.setEnabled(!value);
         reveal.setEnabled(!value);
-        notifications.setEnabled(!value);
-        notificationRow.setEnabled(!value);
         enter.setEnabled(!value);
         exit.setEnabled(!value);
         enter.setAlpha(value ? .65f : 1f);
         exit.setAlpha(value ? .55f : 1f);
         reveal.setAlpha(value ? .55f : 1f);
-        notifications.setAlpha(value ? .6f : 1f);
         enter.setText(value ? "正在打开…" : "进入屁屁机");
     }
 
@@ -370,7 +334,7 @@ public final class FirstConnectionForm extends Dialog {
         catch (IllegalArgumentException invalid) { showError("address", invalid.getMessage()); return; }
         if (password.length() == 0) { showError("password", "请先输入屁屁机密码。"); return; }
         if (!next.needsHttpConfirmation()) {
-            listener.submit(next, password.getText().toString(), notifications.isChecked());
+            listener.submit(next, password.getText().toString(), notifications);
             return;
         }
         // Consent is for this submission and this exact address only. Keep the password in the field.
@@ -381,7 +345,7 @@ public final class FirstConnectionForm extends Dialog {
                 .setNegativeButton("继续连接", (dialog, which) -> {
                     if (dialog != transportWarning || !isShowing() || busy || password.length() == 0
                             || !nextAddress.equals(address.getText().toString().trim())) return;
-                    listener.submit(next, password.getText().toString(), notifications.isChecked());
+                    listener.submit(next, password.getText().toString(), notifications);
                 }).create();
         transportWarning = warning;
         warning.setOnShowListener(dialog -> NativeDialogStyle.decorate(warning));
@@ -519,12 +483,6 @@ public final class FirstConnectionForm extends Dialog {
         drawable.setColor(color);
         drawable.setCornerRadius(dp(radius));
         return drawable;
-    }
-
-    private View divider() {
-        View line = new View(getContext());
-        line.setBackgroundColor(Color.rgb(235, 239, 244));
-        return line;
     }
 
     private void installInsets() {

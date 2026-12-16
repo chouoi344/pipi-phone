@@ -690,8 +690,8 @@
     }
     showNote();
     function report(error){
-      draft.error=error.code==='STATION_PROBE_WARNING'?'暂时无法读取模型列表，请稍后重试，或在「一键配置」里核对密钥。':
-        error.probeResults?.find(item=>item.id==='pipi')?.message||error.message;
+      draft.error=error.probeResults?.find(item=>item.id==='pipi')?.message||
+        (error.code==='STATION_PROBE_WARNING'?'暂时无法读取模型列表，请稍后重试，或在「一键配置」里核对密钥。':error.message);
       draft.conflict=error.status===409&&error.code!=='STATION_PROBE_WARNING';
       errorBox.textContent=draft.error;errorBox.hidden=false;
       discard.parentElement.hidden=!draft.conflict;
@@ -1100,9 +1100,9 @@
       }
       const {unconfiguredGroups}=result;
       const missing=groups.filter(group=>unconfiguredGroups?.includes(group.id)).map(group=>group.label);
-      const warnings=result.probeResults?.filter(item=>item.status==='warning').map(item=>item.label)||[];
+      const warnings=result.probeResults?.filter(item=>item.status==='warning').map(item=>item.message||item.label+'尚未验证，请稍后重试。')||[];
       const extra=(missing.length?' '+missing.join('、')+'有模型需要手动配置。':'')+
-        (warnings.length?' '+warnings.join('、')+'尚未验证，请稍后重试。':'');
+        (warnings.length?' '+warnings.join('。'):'');
       if(!form.isConnected)return;
       P().closePage(false);updateGroup();
       if(result.probeResults?.some(item=>item.id==='pipi'&&item.status==='warning')){

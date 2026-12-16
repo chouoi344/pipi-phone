@@ -57,6 +57,8 @@ async function renderFromStatus(status){
     ${productFunction('configureMediaLimits')}
     ${productFunction('configurePublicStatus')}
     ${productFunction('restoreLocalSession')}
+    ${productFunction('pendingLogout')}
+    ${productFunction('clearPendingLogout')}
     ${productFunction('reconcilePendingLogout')}
     ${productFunction('renderAbout')}
     ${productFunction('bindSessionCache')}

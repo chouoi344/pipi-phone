@@ -282,25 +282,33 @@
     const channel=hasChannel?`<button type="button" class="keepalive-action-btn" data-keepalive-step="notification_channel">${settings.permissionAllowed===false?'系统通知权限':'横幅与锁屏'}</button>`:'';
     const result=canTest?(settings.lastNotificationTest?'上次提交给系统 '+esc(checkedAt(settings.lastNotificationTest)):'测试仅在本机显示，请下拉通知栏查看。')
       :settings.permissionAllowed===false?'系统通知未允许，请先打开系统通知权限。':importance===0?'新消息通知已关闭，请在系统设置中开启。':'开启提醒后可以发送测试通知。';
-    const actions=test||channel?`<div class="keepalive-actions" ${hasChannel?'data-keepalive-channel':''}>${test}${channel}</div>
+    const channelHint=hasChannel&&typeof enabled!=='boolean'?'<p class="small-note">'+(!settings.notificationChannelSupported?'当前系统使用应用通知设置。':settings.channelReady?'已允许提醒，可检查横幅与锁屏显示。':'请打开通知，并允许横幅与锁屏显示。')+'</p>':'';
+    const actions=test||channel?`<div class="keepalive-actions" ${hasChannel?'data-keepalive-channel':''}>${channelHint}${test}${channel}</div>
       ${test?`<p class="small-note" role="status" data-keepalive-test-result>${result}</p>`:''}`:'';
-    const runtimeToggle=typeof enabled==='boolean'?`<section class="android-keepalive-card" data-keepalive-runtime>
-      <label class="cell plain-cell"><span class="cell-body cell-title">${settings.localMode?'后台运行与消息提醒':'后台新消息提醒'}</span><input type="checkbox" class="switch" role="switch" data-keepalive-notifications ${enabled?'checked':''}></label>
-      <p class="small-note">${settings.localMode?'锁屏或离开 App 后，尽量保持本机运行，接收消息和定时提醒。':'离开 App 后也能收到新消息提醒。'}</p>
-      ${actions}</section>`:hasChannel?`<section class="android-keepalive-card" data-keepalive-channel><h3>横幅与锁屏</h3>
-      <p class="small-note">${!settings.notificationChannelSupported?'当前系统使用应用通知设置。':settings.channelReady?'已允许提醒，可检查横幅与锁屏显示。':'请打开通知，并允许横幅与锁屏显示。'}</p>
-      <button type="button" class="keepalive-action-btn" data-keepalive-step="notification_channel">${settings.channelReady?'检查设置':'去设置'}</button></section>`:'';
+    const hasRuntime=typeof enabled==='boolean';
+    const permissionIssue=settings.permissionAllowed===false||importance===0;
+    const runtimeToggle=hasRuntime?`<section class="android-keepalive-card" data-keepalive-runtime>
+      <label class="cell plain-cell"><span class="cell-body cell-title">接收新消息通知</span><input type="checkbox" class="switch" role="switch" data-keepalive-notifications ${enabled?'checked':''}></label>
+      <p class="small-note">${settings.localMode?'保持后台运行，接收新消息和定时提醒。':'离开应用或锁屏后，也能及时收到好友发来的新消息。'}</p></section>`:'';
     const diagnostics=settings.supportsNotificationTest===true?`<p class="small-note" data-keepalive-access>系统通知 ${permission} · 新消息提醒 ${channelState}</p><p class="small-note">上次检查成功 ${esc(checkedAt(settings.lastNotificationCheck))}</p>`:'';
     const guide=`${settings.notificationsStatus?`<p class="small-note" data-keepalive-status>${esc(settings.notificationsStatus)}</p>`:''}${diagnostics}
       <p class="small-note">${esc(settings.brand)} · 省电设置可能会延迟提醒，可按需检查下列选项。</p>
       ${settings.steps.map(step=>`<div class="keepalive-step"><div><strong>${esc(step.title)}</strong><p class="small-note">${esc(step.detail)}</p></div><button type="button" class="keepalive-action-btn" data-keepalive-step="${esc(step.id)}">${step.id==='battery'&&settings.batteryExempt?'查看设置':'去设置'}</button></div>`).join('')}`;
-    const help=typeof enabled==='boolean'?`<details class="android-keepalive-card keepalive-help"><summary>收不到提醒？检查后台运行</summary>${guide}</details>`:`<section class="android-keepalive-card"><h3>后台运行</h3>${guide}</section>`;
-    const split=typeof settings.nameEnabled==='boolean';
-    const nameToggle=split?`<label class="cell plain-cell"><span class="cell-body cell-title">显示好友名字和头像</span><input type="checkbox" class="switch" role="switch" data-keepalive-name ${settings.nameEnabled?'checked':''}></label>`:'';
-    const hasDetails=settings.previewEnabled||settings.nameEnabled;
-    const lockscreenToggle=typeof settings.lockscreenDetailEnabled==='boolean'?`<label class="cell plain-cell"><span class="cell-body cell-title">锁屏显示详情</span><input type="checkbox" class="switch" role="switch" data-keepalive-lockscreen ${hasDetails&&settings.lockscreenDetailEnabled?'checked':''} ${hasDetails?'':'disabled'}></label><p class="small-note">${!split?'当前 App 版本将名字和内容一起显示。更新后可分开设置。':hasDetails?'手机系统也会影响锁屏显示。想隐藏聊天内容，请关闭上方的消息内容开关。':'只提示「收到新消息」，不展示名字、头像和正文。'}</p>`:'';
-    const bubblesToggle=settings.bubblesSupported===true&&typeof settings.bubblesEnabled==='boolean'?`<label class="cell plain-cell"><span class="cell-body cell-title">系统悬浮聊天气泡</span><input type="checkbox" class="switch" role="switch" data-keepalive-bubbles ${settings.bubblesEnabled?'checked':''}></label><p class="small-note">允许后，可在其他应用中点开气泡聊天。</p>`:'';
-    return header('消息提醒',{back:true})+`<div class="content page-content keepalive-content">${runtimeToggle}<section class="android-keepalive-card"><h3>通知里显示什么</h3>${settings.systemPush?`<p class="small-note">当前使用 Google 系统推送，只显示通用提醒。此模式下没有消息预览、快捷回复和悬浮气泡。</p>`:`${nameToggle}<label class="cell plain-cell"><span class="cell-body cell-title">${split?'显示消息内容':'通知显示消息内容与头像'}</span><input type="checkbox" class="switch" role="switch" data-keepalive-preview ${settings.previewEnabled?'checked':''}></label>${lockscreenToggle}${bubblesToggle}`}</section>${help}</div>`;
+    const bubblesToggle=!settings.systemPush&&settings.bubblesSupported===true&&typeof settings.bubblesEnabled==='boolean'?`<label class="cell plain-cell"><span class="cell-body cell-title">系统悬浮聊天气泡</span><input type="checkbox" class="switch" role="switch" data-keepalive-bubbles ${settings.bubblesEnabled?'checked':''}></label><p class="small-note">允许后，可在其他应用中点开气泡聊天。</p>`:'';
+    const help=`<details class="android-keepalive-card keepalive-help"${permissionIssue?' open':''}><summary>收不到提醒？排查与测试</summary>
+      ${actions}
+      ${guide}${bubblesToggle}</details>`;
+    const names=settings.nameEnabled??settings.previewEnabled;
+    const details=names||settings.previewEnabled;
+    const partial=details&&(!names||!settings.previewEnabled||settings.lockscreenDetailEnabled===false);
+    const note=settings.systemPush?'当前使用 Google 系统推送，只显示通用提醒。此模式下没有消息预览、快捷回复和悬浮气泡。'
+      :partial?'已保留原设置，'+(names&&settings.previewEnabled?'显示名字和正文':names?'只显示名字和头像':'只显示正文')+(settings.lockscreenDetailEnabled===false?'，锁屏隐藏详情':'')+'。关闭后只提示「收到新消息」。'
+      :'开启后在通知和锁屏中直接显示好友名字和消息内容，关闭后只提示「收到新消息」。';
+    const privacy=`<section class="android-keepalive-card">
+      <label class="cell plain-cell"><span class="cell-body cell-title">通知显示消息详情</span>
+        <input type="checkbox" class="switch" role="switch" data-keepalive-preview ${settings.systemPush?'disabled':details?'checked':''}></label>
+      <p class="small-note">${note}</p></section>`;
+    return header('消息提醒',{back:true})+`<div class="content page-content keepalive-content">${runtimeToggle}${privacy}${help}</div>`;
   }
   function bindAndroidKeepalive(){
     const testNotice=deps.view.querySelector('[data-keepalive-test]');
@@ -314,18 +322,24 @@
     deps.view.querySelector('[data-keepalive-refresh]')?.addEventListener('click',()=>refresh());
     for(const button of deps.view.querySelectorAll('[data-keepalive-step]'))button.onclick=()=>{try{const result=keepaliveCommand({action:'open',step:button.dataset.keepaliveStep});toast('已打开'+result.route+'，请按这一步的说明设置。');}catch(error){toast(error.message);}};
     const runtimeSwitch=deps.view.querySelector('[data-keepalive-notifications]');if(runtimeSwitch)runtimeSwitch.onchange=()=>{const previous=!runtimeSwitch.checked;try{const result=keepaliveCommand({action:'toggle',enabled:runtimeSwitch.checked});runtimeSwitch.checked=Boolean(result.notificationsEnabled);const statusEl=deps.view.querySelector('[data-keepalive-status]');if(statusEl&&typeof result.notificationsStatus==='string')statusEl.textContent=result.notificationsStatus;if(result.supportsNotificationTest)refresh();}catch(error){runtimeSwitch.checked=previous;toast(error.message);}};
-    for(const [key,field] of [['preview','previewEnabled'],['name','nameEnabled']]){
-      const control=deps.view.querySelector('[data-keepalive-'+key+']');
-      if(control)control.onchange=()=>{
-        const previous=!control.checked;
-        try{
-          const next=keepaliveCommand({action:key,enabled:control.checked});
-          if(typeof next[field]!=='boolean')throw Error('设置未保存，请更新 App 后重试');
-          control.checked=next[field];refresh();
-        }catch(error){control.checked=previous;toast(error.message);}
-      };
-    }
-    const lockscreen=deps.view.querySelector('[data-keepalive-lockscreen]');if(lockscreen)lockscreen.onchange=()=>{const previous=!lockscreen.checked;try{lockscreen.checked=Boolean(keepaliveCommand({action:'lockscreen_detail',enabled:lockscreen.checked}).lockscreenDetailEnabled);}catch(error){lockscreen.checked=previous;toast(error.message);}};
+    const details=deps.view.querySelector('[data-keepalive-preview]');
+    if(details)details.onchange=()=>{
+      const enabled=details.checked;
+      try{
+        const current=keepaliveCommand({action:'get'});
+        // Older apps have either a combined preview switch or independent flags.
+        const actions=current.supportsNotificationDetails?['details']:[
+          ...(typeof current.lockscreenDetailEnabled==='boolean'&&!enabled?['lockscreen_detail']:[]),
+          'preview',...(typeof current.nameEnabled==='boolean'?['name']:[]),
+          ...(typeof current.lockscreenDetailEnabled==='boolean'&&enabled?['lockscreen_detail']:[])
+        ];
+        let saved;
+        for(const action of actions)saved=keepaliveCommand({action,enabled});
+        if([saved.previewEnabled,saved.nameEnabled,saved.lockscreenDetailEnabled].some(v=>v!==undefined&&v!==enabled))
+          throw Error('设置未保存，请更新 App 后重试');
+      }catch(error){details.checked=!enabled;toast(error.message);}
+      refresh();
+    };
     const bubbles=deps.view.querySelector('[data-keepalive-bubbles]');if(bubbles)bubbles.onchange=()=>{const previous=!bubbles.checked;try{bubbles.checked=Boolean(keepaliveCommand({action:'bubbles',enabled:bubbles.checked}).bubblesEnabled);}catch(error){bubbles.checked=previous;toast(error.message);}};
   }
   let webPushTestPending=false;
@@ -334,44 +348,41 @@
     const settings=window.PipiChatNotice.webPreferences();
     const push=window.PipiChatNotice.webPushPreferences?window.PipiChatNotice.webPushPreferences():{showSection:false,enabled:false,supported:false,permission:'unavailable',iosStandalone:false,iosSafari:false};
     if(push.iosSafari){
-      const shareStep=push.iosOtherBrowser?'点浏览器菜单或地址栏的「分享」图标':'点 Safari 底部的「分享」图标';
-      const shareHint=push.iosOtherBrowser?'如果没看到「添加到主屏幕」，请用系统自带的 Safari 打开本页。':'就是屏幕正下方带向上箭头的方框按钮。';
-      const guideStatus=push.https?'需要 iOS 16.4 或更新版本；当前页面已使用 HTTPS，添加到主屏幕后即可开启。'
-        :push.secure?'需要 iOS 16.4 或更新版本；当前地址已满足安全上下文要求，添加到主屏幕后即可开启。'
-        :'当前地址使用普通 HTTP，请先改用 HTTPS 地址再添加到主屏幕开启锁屏通知。';
-      return header('消息提醒',{back:true})+`<div class="content page-content"><section class="android-keepalive-card web-notify-guide-card"><h3>开启 iPhone 锁屏通知只需 3 步</h3><p class="small-note">苹果系统要求将网页添加到手机桌面后，才允许推送锁屏通知、顶部横幅和桌面红点角标。</p><div class="keepalive-step"><div><strong>1. ${shareStep}</strong><p class="small-note">${shareHint}</p></div></div><div class="keepalive-step"><div><strong>2. 往下滑，点「添加到主屏幕」</strong><p class="small-note">确认名称为「屁屁机」后点右上角「添加」。</p></div></div><div class="keepalive-step"><div><strong>3. 从桌面「屁屁机」图标重新打开</strong><p class="small-note">首次打开需重新输入一次密码登录（苹果会将桌面图标与浏览器隔开，聊天记录都在服务器不会丢），然后回到「设置 → 消息提醒」，一键打开锁屏通知即可。</p></div></div></section><p class="page-note" role="status">${guideStatus}</p></div>`;
+      const shareStep=push.iosOtherBrowser?'点浏览器菜单或地址栏的「分享」图标':'点底部「分享」图标';
+      const shareHint=push.iosOtherBrowser?'如果没看到「添加到主屏幕」，请用系统自带的 Safari 打开本页。':'屏幕正下方带向上箭头的方框按钮。';
+      const intro=push.secure?'把屁屁机放到桌面后，就能收到锁屏提醒、顶部横幅和桌面红点。':'请先用 https:// 开头的网址打开屁屁机，再添加到主屏幕。';
+      return header('消息提醒',{back:true})+`<div class="content page-content"><section class="android-keepalive-card web-notify-guide-card">
+        <h3>开启苹果手机锁屏提醒只需 3 步</h3><p class="small-note">${intro}</p>
+        <div class="keepalive-step"><div><strong>1. ${shareStep}</strong><p class="small-note">${shareHint}</p></div></div>
+        <div class="keepalive-step"><div><strong>2. 往下滑，点「添加到主屏幕」</strong><p class="small-note">确认名称为「屁屁机」，再点右上角「添加」。</p></div></div>
+        <div class="keepalive-step"><div><strong>3. 从桌面「屁屁机」图标重新打开</strong><p class="small-note">首次打开重新登录一次即可，聊天记录都在。进入「设置 → 消息提醒」开启通知。</p></div></div>
+      </section></div>`;
     }
-    const pushNote=!push.secure?'当前地址使用普通 HTTP，无法开启锁屏通知；使用 HTTPS 后可开启。'
-      :!push.supported?(push.iosStandalone?'当前系统不支持锁屏通知，需要 iOS 16.4 或更新版本。':'当前浏览器不支持后台锁屏通知。')
-      :push.permission==='denied'?(push.iosStandalone?'通知权限已被关闭。请到 iPhone「设置 → 通知 → 屁屁机」里打开。':'通知权限已被关闭，请在浏览器网站设置中允许通知。')
-      :push.enabled?'已开启。实际展示方式由设备的通知设置决定。'
-      :'离开页面或锁屏后也能收到提醒。开启时请允许系统通知。';
-    const pushDisabled=!push.supported||push.permission==='denied';
-    const testButton=push.enabled&&typeof window.PipiChatNotice.sendWebPushTest==='function'?`<div class="web-notify-test-row"><button type="button" class="keepalive-action-btn web-notify-test-btn" data-web-push-test ${webPushTestPending?'disabled':''}>${webPushTestPending?'正在发送测试通知…':'发送一条测试通知'}</button></div>`:'';
-    const desktopActive=settings.enabled&&settings.secure&&settings.supported&&settings.permission==='granted'&&!push.iosStandalone;
-    const disabled=!desktopActive&&!push.enabled;
+    const denied=settings.permission==='denied'||push.permission==='denied';
+    const unavailable=!settings.secure||!settings.supported||push.iosStandalone&&!push.supported;
+    const enabled=!unavailable&&!denied&&settings.permission==='granted'&&(push.enabled||!push.iosStandalone&&settings.enabled);
+    const fallback=enabled&&push.supported&&!push.enabled;
+    const note=denied?(push.iosStandalone?'请到 iPhone「设置 → 通知 → 屁屁机」里允许通知。':'浏览器已阻止通知，请在地址栏的网站设置中允许通知。')
+      :!settings.secure?'当前地址使用普通 HTTP，后台来消息时会在网页标题提醒。请使用 HTTPS 地址开启通知。'
+      :push.iosStandalone&&!push.supported?'请将系统更新到 iOS 16.4 或更高版本后再试。'
+      :!settings.supported?'当前浏览器不支持桌面弹窗，后台来消息时会在网页标题提醒。'
+      :fallback||!push.supported?'保持网页打开，切到其他页面也能收到提醒。'
+      :'锁屏或切到其他页面时，自动提醒你查看好友新消息。';
+    const pending=push.stopPending||push.privacyPending;
     const message=push.stopPending?'关闭尚未确认，你可能仍会收到通知。':push.privacyPending?'还没同步成功，通知可能仍按旧设置显示。':
-      !settings.showName&&!settings.preview?'只提示「收到新消息」，不显示名字和正文。':
-      settings.showName&&settings.preview?'通知中可以看到好友名字和正文。':
-      settings.showName?'可以看到谁发来了消息，正文会隐藏。':'隐藏好友名字，但正文可能透露对方身份。';
-    const privacy=`<section class="section"><label class="cell plain-cell"><span class="cell-body cell-title">显示好友名字</span><input type="checkbox" class="switch" role="switch" data-web-notify-name ${settings.showName?'checked':''} ${disabled?'disabled':''}></label><label class="cell plain-cell"><span class="cell-body cell-title">显示消息内容</span><input type="checkbox" class="switch" role="switch" data-web-notify-preview ${settings.preview?'checked':''} ${disabled?'disabled':''}></label><p class="page-note" data-web-privacy-status role="status">${esc(message)}</p></section>${push.stopPending||push.privacyPending?`<div class="web-notify-test-row"><button type="button" class="keepalive-action-btn" data-web-privacy-retry>${push.stopPending?'重新关闭通知':'重新同步设置'}</button></div>`:''}`;
-    const pushSection=push.showSection||push.iosStandalone?`<section class="section"><label class="cell plain-cell"><span class="cell-body cell-title">${push.iosStandalone?'锁屏与横幅通知':'锁屏通知'}</span><input type="checkbox" class="switch" role="switch" data-web-push-enabled aria-describedby="web-push-note" ${push.enabled?'checked':''} ${pushDisabled?'disabled':''}></label><p class="page-note" id="web-push-note" role="status">${esc(pushNote)}</p></section>`:'';
-    const note=!settings.secure?'当前地址使用普通 HTTP，浏览器不支持桌面弹窗。后台来消息时会在网页标题提醒；使用 HTTPS 地址后可允许桌面弹窗。':!settings.supported?'当前浏览器不支持桌面弹窗。后台来消息时会在网页标题提醒。':settings.permission==='denied'?'浏览器已阻止桌面通知。请在地址栏的网站设置中允许通知；当前仍会通过网页标题提醒新消息。':settings.permission==='default'?'开启时，浏览器会询问是否允许通知。允许后，切到其他窗口或后台也能收到消息弹窗。':'切到其他窗口或后台时，允许通知的浏览器会显示新消息弹窗。';
-    const desktop=push.iosStandalone?'':`<section class="section"><label class="cell plain-cell"><span class="cell-body cell-title">桌面消息弹窗</span><input type="checkbox" class="switch" role="switch" data-web-notify-enabled aria-describedby="web-notify-note" ${settings.enabled?'checked':''}></label><p class="page-note" id="web-notify-note" role="status">${esc(note)}</p></section>`;
-    return header('消息提醒',{back:true})+`<div class="content page-content web-notify-content">${pushSection}${desktop}${privacy}${testButton}</div>`;
+      settings.showName!==settings.preview&&typeof settings.showName==='boolean'
+        ?'已保留原设置，'+(settings.showName?'只显示好友名字':'只显示消息内容')+'。关闭后只提示「收到新消息」。'
+        :'开启后在通知中直接显示好友名字和消息内容，关闭后只提示「收到新消息」。';
+    const testButton=enabled&&typeof window.PipiChatNotice.sendWebPushTest==='function'?`<div class="web-notify-test-row"><button type="button" class="keepalive-action-btn web-notify-test-btn" data-web-push-test ${webPushTestPending?'disabled':''}>${webPushTestPending?'正在发送测试通知…':'发送一条测试通知'}</button></div>`:'';
+    const retry=pending||fallback?`<div class="web-notify-test-row"><button type="button" class="web-notify-test-btn" data-web-privacy-retry>${push.stopPending?'重新关闭通知':fallback?'重试锁屏通知':'重新同步设置'}</button></div>`:'';
+    const receive=`<section class="section"><label class="cell plain-cell"><span class="cell-body cell-title">接收新消息通知</span><input type="checkbox" class="switch" role="switch" data-web-notify-enabled aria-describedby="web-notify-note" ${enabled?'checked':''} ${unavailable||denied||push.stopPending?'disabled':''}></label><p class="page-note" id="web-notify-note" role="status">${esc(note)}</p></section>`;
+    const privacy=`<section class="section"><label class="cell plain-cell"><span class="cell-body cell-title">通知显示消息详情</span><input type="checkbox" class="switch" role="switch" data-web-notify-preview ${settings.showName||settings.preview?'checked':''}></label><p class="page-note" data-web-privacy-status role="status">${esc(message)}</p></section>`;
+    const help=`<details class="section keepalive-help"${pending?' open':''}><summary>收不到提醒？排查与测试</summary>
+      <p class="page-note">${denied||unavailable?esc(note):enabled?'请检查系统通知权限和勿扰模式。':'先开启上方的新消息通知，并允许浏览器发送通知。'}</p>${retry}${testButton}</details>`;
+    return header('消息提醒',{back:true})+`<div class="content page-content web-notify-content">${receive}${privacy}${help}</div>`;
   }
   function bindWebNotifications(){
     if(window.PipiAndroidPage)return;
-    const pushToggle=window.PipiChatNotice.setWebPushEnabled?deps.view.querySelector('[data-web-push-enabled]'):null;
-    if(pushToggle&&window.PipiChatNotice.setWebPushEnabled){
-      pushToggle.onchange=async()=>{
-        const opened=deps.route;
-        pushToggle.disabled=true;
-        try{await window.PipiChatNotice.setWebPushEnabled(pushToggle.checked);if(deps.route===opened)refresh();}
-        catch(error){pushToggle.checked=window.PipiChatNotice.webPushPreferences().enabled;if(deps.route===opened)refresh();toast(error.message||'锁屏通知开启失败，请稍后再试');}
-        finally{if(pushToggle.isConnected){const latest=window.PipiChatNotice.webPushPreferences();pushToggle.disabled=!latest.supported||latest.permission==='denied';}}
-      };
-    }
     const testBtn=window.PipiChatNotice.sendWebPushTest?deps.view.querySelector('[data-web-push-test]'):null;
     if(testBtn&&window.PipiChatNotice.sendWebPushTest){
       testBtn.onclick=async()=>{
@@ -393,37 +404,43 @@
       enabled.onchange=async()=>{
         const opened=deps.route;
         enabled.disabled=true;
-        try{await window.PipiChatNotice.setWebEnabled(enabled.checked);if(deps.route===opened)refresh();}
-        catch(error){enabled.checked=window.PipiChatNotice.webPreferences().enabled;toast(error.message);}
+        try{await (notice.setWebNotifications||notice.setWebEnabled)(enabled.checked);if(deps.route===opened)refresh();}
+        catch(error){enabled.checked=notice.webPreferences().enabled;if(deps.route===opened){refresh();toast(error.message);}}
         finally{if(enabled.isConnected)enabled.disabled=false;}
       };
     }
     const notice=window.PipiChatNotice;
-    const name=deps.view.querySelector('[data-web-notify-name]');
     const retry=deps.view.querySelector('[data-web-privacy-retry]');
     const status=deps.view.querySelector('[data-web-privacy-status]');
     async function changePrivacy(control,field){
       const opened=deps.route;
-      const buttons=[name,preview,retry,pushToggle,testBtn,enabled].filter(Boolean);
+      const buttons=[preview,retry,testBtn,enabled].filter(Boolean);
       const prior=buttons.map(b=>b.disabled);
       buttons.forEach(b=>{b.disabled=true;});
       if(status)status.textContent='正在保存…';
       try{
         if(!field){
           if(notice.webPushPreferences().stopPending)await notice.setWebPushEnabled(false);
+          else if(!notice.webPushPreferences().enabled)await notice.setWebNotifications(true);
           else await notice.syncWebPush({force:true,strict:true});
         }else if(notice.setWebPrivacy)await notice.setWebPrivacy(field,control.checked);
         else notice.setWebPreview(control.checked);
       }catch(error){
-        if(field)control.checked=Boolean(notice.webPreferences()[field]);
+        if(field)control.checked=Boolean(notice.webPreferences().preview||notice.webPreferences().showName);
         if(deps.route===opened)toast(error.message||'暂时无法保存通知设置');
       }finally{
         buttons.forEach((b,i)=>{b.disabled=prior[i];});
-        if(deps.route===opened)refresh();
+        if(deps.route===opened){
+          refresh();
+          const latest=notice.webPushPreferences?.();
+          if(latest?.privacyPending||latest?.stopPending){
+            const help=deps.view.querySelector('.keepalive-help');
+            if(help)help.open=true;
+          }
+        }
       }
     }
-    if(name&&notice.setWebPrivacy)name.onchange=()=>changePrivacy(name,'showName');
-    if(preview)preview.onchange=()=>changePrivacy(preview,'preview');
+    if(preview)preview.onchange=()=>changePrivacy(preview,'details');
     if(retry)retry.onclick=()=>changePrivacy(retry);
   }
   function renderSettings() {
@@ -680,6 +697,7 @@
     if(note)note.innerHTML=backupStatus();
   }
   window.addEventListener('pipi:route-change',event=>{if(event.detail.name==='backup')void refreshBackupStatus();});
+  window.addEventListener('pipi:backup-saved',()=>{if(deps.route.name==='backup')void refreshBackupStatus();});
   function editChatBackground(r){
     let draft=r.chatBackground||'', selection=0, loading=false;
     openModal('设置聊天背景','<div class="chat-background-preview"></div><button type="button" class="secondary-btn block-btn" id="pick-chat-background">从相册选择</button><button type="button" class="secondary-btn block-btn" id="clear-chat-background">恢复默认背景</button><input id="chat-background-file" type="file" accept="image/*" hidden>',async form=>{
@@ -957,9 +975,9 @@
     overlay.querySelector(':scope > .page-editor').classList.add('model-sheet');
   }
   function pickBackup() {
-    const input=document.createElement('input');input.type='file';input.accept=deps.streamingBackup?'.tar,.json,application/x-tar,application/json':'.json,application/json';
-    input.onchange=async()=>{
-      const file=input.files?.[0];if(!file)return;const tar=file.name.toLowerCase().endsWith('.tar');if(tar&&!deps.streamingBackup){toast('请先升级屁屁机服务，再恢复 .tar 备份');return;}if(!tar&&file.size>88*1024*1024){toast('旧格式 JSON 备份不能超过 88 MB');return;}
+    const accept=deps.streamingBackup?'.tar,.json,application/x-tar,application/json':'.json,application/json';
+    deps.pickFiles({accept},async ([file],current)=>{
+      if(!file)return;const tar=file.name.toLowerCase().endsWith('.tar');if(tar&&!deps.streamingBackup){toast('请先升级屁屁机服务，再恢复 .tar 备份');return;}if(!tar&&file.size>88*1024*1024){toast('旧格式 JSON 备份不能超过 88 MB');return;}
       try{
         const backup=tar?null:JSON.parse(await file.text());
         let missing=backup?.unavailableMedia?.length||0;
@@ -970,6 +988,7 @@
           const count=head.match(/"missingMediaCount"\s*:\s*(\d{1,9})(?:,|})/);
           if(count)missing=Number(count[1]);
         }
+        if(!current())return;
         const warning=Number.isSafeInteger(missing)&&missing>0?'<br>备份未包含 '+missing+' 个媒体原件。请保留原文件。':'';
         const memoryWarning=!tar&&backup?.livingMemory===undefined?'<br>旧备份只有当时保存的记忆。恢复会覆盖现有记忆。':'';
         const hasKeys=Array.isArray(backup?.modelKeys)&&backup.modelKeys.length>0;
@@ -993,7 +1012,7 @@
         overlay.querySelector(':scope > .page-editor').classList.add('model-sheet');
       }
       catch(err){toast(err instanceof SyntaxError?'这不是有效的 JSON 备份文件':err.message);}
-    };input.click();
+    });
   }
   return {
     leaveStatusFlow, renderSkins, handleSkinAction, refreshSkinActivation, selectSkin, activateSkin,

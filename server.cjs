@@ -26,7 +26,7 @@ const Waterdrop=require('./lib/waterdrop-activation.cjs');
 const Moon=require('./lib/moon-activation.cjs');
 const Password=require('./lib/password-reset.cjs'),VERSION=require('./package.json').version;
 // Server-only releases keep the cache key shipped in the current web and Android UI.
-const ICON_VERSION='0.16.2';
+const ICON_VERSION='0.16.3';
 const MAX_BACKUP_BYTES=88*1024*1024;
 const zlib=require('node:zlib');
 const compressibleStatic=new Set(['.html','.js','.css','.svg','.webmanifest']);
@@ -610,7 +610,7 @@ function createApp(options={}){
   function inspectImage(ref,checkBlack){
     const file=mediaFile(ref);
     if(!file)S.fail('图片原文件不可用，请重新上传',409,'MEDIA_UNAVAILABLE');
-    return Media.imageInfo(file.path,{checkBlack});
+    return Media.imageInfo(file,{checkBlack});
   }
   function measureStorage(){
     if(measuring||(storageUsage&&mediaClock()-usageAt<30000))return;

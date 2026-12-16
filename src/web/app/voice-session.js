@@ -245,13 +245,14 @@
     if(deps.composeComposing){session.phase='awaiting-composition';syncDictationState();return;}
     insertComposerText(session.transcript);releaseRecordingSession(session);
   }
-  function recordingError(error){
-    if(error.code==='NETWORK_TIMEOUT')return '语音转文字请求超时，请稍后重试，原语音已保留';
-    if(error.code==='NETWORK_ERROR'||error.name==='TypeError')return '网络连接失败，请检查网络，原语音已保留';
-    if(error.status===429)return '语音转文字请求过多，请稍后重试，原语音已保留';
+  function recordingError(error,retained){
+    const suffix=retained?'，原语音已保留':'';
+    if(error.code==='NETWORK_TIMEOUT')return '语音转文字请求超时，请稍后重试'+suffix;
+    if(error.code==='NETWORK_ERROR'||error.name==='TypeError')return '网络连接失败，请检查网络'+suffix;
+    if(error.status===429)return '语音转文字请求过多，请稍后重试'+suffix;
     const message=String(error.message||'').replace(/https?:\/\/[^\s<>"']+/gi,'[服务地址已隐藏]').replace(/\bBearer\s+[\w.-]+/gi,'[密钥已隐藏]').replace(/\bsk-[\w-]+/gi,'[密钥已隐藏]').replace(/((?:api[_-]?key|token|authorization)["']?\s*[:=]\s*["']?)[^\s,"'}]+/gi,'$1[已隐藏]').replace(/<[^>]*>/g,'').slice(0,200);
     if(/[\u3400-\u9fff]/.test(message))return message;
-    return error.status===401||error.status===403?'语音转文字服务鉴权失败，请检查模型配置，原语音已保留':error.status>=500?'语音转文字服务暂时不可用（HTTP '+error.status+'），原语音已保留':'语音转文字没有返回可用文字，原语音已保留';
+    return (error.status===401||error.status===403?'语音转文字服务鉴权失败，请检查模型配置':error.status>=500?'语音转文字服务暂时不可用（HTTP '+error.status+'）':'语音转文字没有返回可用文字')+suffix;
   }
   function paintVoiceConfirm(session){
     const card=session.card;if(!card?.isConnected)return;
@@ -336,10 +337,10 @@
       if(session.cancelled||deps.recordingSession!==session||controller.signal.aborted)return;
       const result=await api('/api/voice/transcribe',{audio,roleId:session.roleId},undefined,false,{signal:controller.signal});
       if(session.cancelled||deps.recordingSession!==session||controller.signal.aborted)return;
-      const text=String(result.text||'').trim();if(!text)throw Error('没有识别到文字，原语音已保留');
+      const text=String(result.text||'').trim();if(!text)throw Error(confirm?'没有识别到文字，原语音已保留':'没有识别到文字，请重新听写');
       if(confirm){session.phase='editing';session.card.querySelector('textarea').value=text;paintVoiceConfirm(session);}
       else{session.transcript=text;applyDictationTranscript(session);}
-    }catch(error){if(!session.cancelled&&deps.recordingSession===session&&!controller.signal.aborted){if(confirm){session.phase='failed';session.error=recordingError(error);paintVoiceConfirm(session);}else toast(recordingError(error));if(error.state)receiveState(error.state);}}
+    }catch(error){if(!session.cancelled&&deps.recordingSession===session&&!controller.signal.aborted){if(confirm){session.phase='failed';session.error=recordingError(error,true);paintVoiceConfirm(session);}else toast(recordingError(error,false));if(error.state)receiveState(error.state);}}
     finally{
       if(!confirm&&deps.recordingSession===session&&session.phase!=='awaiting-composition')releaseRecordingSession(session);
     }

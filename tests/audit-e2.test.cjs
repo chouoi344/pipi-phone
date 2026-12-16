@@ -4,7 +4,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict');
 const S=require('../lib/state.cjs'),R=require('../lib/engine/registry.cjs'),E=require('../lib/engine/execution.cjs');
 const D=require('../lib/engine/delivery.cjs'),DeliveryText=require('../lib/engine/delivery-text.cjs');
 const Photo=require('../lib/engine/modules/selfie.cjs'),Core=require('../lib/engine/photo-core.cjs');
-const waiting='等我一下，这就拍给你。',failed='刚才没拍成，改天我再补给你。',partial='还有照片没拍成，先把拍好的给你。';
+const failed='刚才没拍成，改天我再补给你。',partial='还有照片没拍成，先把拍好的给你。';
 const downgradedText='刚才的照片没拍完，要不要我再拍一次？';
 function fixture(){
   const state=S.initial();
@@ -16,9 +16,9 @@ function fixture(){
   return {state,role:state.roles[0]};
 }
 
-test('F-70 缺等待词、空标签和提前宣称成功时沿用原等待词，保留实际过渡语',()=>{
+test('F-70 缺等待词、空标签和提前宣称成功时不补台词，保留实际过渡语',()=>{
   for(const text of [undefined,'','   ','（图片）','【照片】','我拍完了。','照片发给你了！','图片已经传过去啦','照片已发。','图来了','这一张拍好了。（图片）发过去啦！']){
-    assert.equal(D.photoWaitingText(text),waiting,text);
+    assert.equal(D.photoWaitingText(text),'',text);
   }
   for(const text of ['臣少候。','[轻笑]稍等。','等我拍好了再给你。','我还没拍好呢。','你拍好了吗？','“照片发给你了”是你的原话。','红包已经发给你了。']){
     assert.equal(D.photoWaitingText(text),text.replace('[轻笑]',''));
@@ -266,7 +266,7 @@ test('F-70/F-71 浏览器实发、等待、部分失败和重启后重试只补�
     failImage();
     await page.locator('#view [data-bubble]').filter({hasText:partial}).waitFor();
     const messages=readState(app.db).messages;
-    assert.deepEqual(messages.filter(m=>m.sender==='assistant').map(m=>m.type==='image'?'image':m.content),['在窗边。',waiting,'image',partial]);
+    assert.deepEqual(messages.filter(m=>m.sender==='assistant').map(m=>m.type==='image'?'image':m.content),['在窗边。','image',partial]);
     assert.equal(chatCalls,1);
     await send('再拍一张自拍',3);
     await restart();
@@ -281,7 +281,7 @@ test('F-70/F-71 浏览器实发、等待、部分失败和重启后重试只补�
     await page.locator('#view [data-bubble]').filter({hasText:failed}).waitFor();
     const db=readState(app.db);
     assert.deepEqual(statuses(db),[]);
-    assert.deepEqual(db.messages.filter(m=>m.sender==='assistant').map(m=>m.type==='image'?'image':m.content),['在窗边。',waiting,'image',partial,waiting,failed]);
+    assert.deepEqual(db.messages.filter(m=>m.sender==='assistant').map(m=>m.type==='image'?'image':m.content),['在窗边。','image',partial,failed]);
     assert.deepEqual(db.messages.filter(m=>m.sender==='user').map(m=>m.status),['sent','sent']);
     await page.locator('#view img.message-image').waitFor();
     assert.equal(await page.locator('#view img.message-image').count(),1);

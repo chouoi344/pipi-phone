@@ -16,6 +16,8 @@ async function run(browser,width){
   page.setDefaultTimeout(8000);
   await(await context.newCDPSession(page)).send('Emulation.setFocusEmulationEnabled',{enabled:false});
   await context.addInitScript(()=>{
+    // Exercise Chrome's real local desktop fallback without registering a remote Push endpoint.
+    delete window.PushManager;
     window.__permissionRequests=[];window.__swNotifications=[];window.__fallbackNotifications=[];window.__fallbackObjects=[];
     const Native=window.Notification,request=Native.requestPermission.bind(Native),show=window.ServiceWorkerRegistration?.prototype.showNotification;
     Native.requestPermission=(...args)=>{__permissionRequests.push({active:navigator.userActivation.isActive,permission:Native.permission});return request(...args);};
@@ -63,8 +65,17 @@ async function run(browser,width){
   try{
     await page.goto(origin);if(await page.locator('#dismiss-notice').count())await page.locator('#dismiss-notice').click();await page.waitForFunction(()=>Pipi.getState()&&!Pipi.isReadOnly());await page.waitForFunction(()=>navigator.serviceWorker.controller);await page.bringToFront();await page.waitForFunction(()=>document.hasFocus());
     result.initial=await page.evaluate(()=>({preferences:PipiChatNotice.webPreferences(),stored:localStorage.getItem('pipi.web-notify.v1'),last:localStorage.getItem('pipi.web-notify.last'),permissionRequests:__permissionRequests.length}));assert.equal(result.initial.stored,null);assert.equal(result.initial.last,null);assert.equal(result.initial.permissionRequests,0);
-    await page.locator('.bottom-tabs [data-nav=me]').click();await page.locator('[data-action=settings]').click();await page.locator('[data-nav=web-notifications]').click();await page.locator('[data-web-notify-enabled]').check();await page.waitForFunction(()=>__permissionRequests.length===1);await context.grantPermissions(['notifications'],{origin});await page.waitForFunction(()=>PipiChatNotice.webPreferences().enabled&&Notification.permission==='granted');
-    // Refresh derives the privacy control's disabled state from the granted permission.
+    await page.locator('.bottom-tabs [data-nav=me]').click();await page.locator('[data-action=settings]').click();await page.locator('[data-nav=web-notifications]').click();assert.equal(await page.locator('#view input[role=switch]').count(),2);
+    assert.ok(await page.locator('[data-web-notify-preview]').isChecked());
+    assert.equal(await page.locator('.keepalive-help').evaluate(el=>el.open),false);
+    await page.locator('[data-web-notify-enabled]').check();await page.waitForFunction(()=>__permissionRequests.length===1);
+    await context.grantPermissions(['notifications'],{origin});
+    await page.evaluate(()=>Pipi.refresh());
+    if(!await page.locator('[data-web-notify-enabled]').isChecked())await page.locator('[data-web-notify-enabled]').check();
+    await page.waitForFunction(()=>PipiChatNotice.webPreferences().enabled&&Notification.permission==='granted');
+    // Hide both fields before testing the private card. Re-enable them below.
+    await page.locator('[data-web-notify-preview]').uncheck();
+    await page.waitForFunction(()=>!PipiChatNotice.webPreferences().showName&&!PipiChatNotice.webPreferences().preview);
     await page.evaluate(()=>Pipi.refresh());await page.locator('[data-web-notify-preview]').waitFor({state:'visible'});assert.equal(await page.locator('[data-web-notify-preview]').isChecked(),false);result.permission=await page.evaluate(()=>({requests:__permissionRequests,preferences:PipiChatNotice.webPreferences()}));assert.equal(result.permission.requests[0].active,true);await page.screenshot({path:path.join(output,width+'-settings.png')});
     await page.evaluate(id=>Pipi.showView('chat',id),ids[0]);await page.locator('#chat-messages[data-scroll-ready=true]').waitFor();const beforeCurrent=await counts([page]);await Promise.all([readReceipt(ids[0]),emit(ids[0])]);await waitForRead(ids[0]);await turn(page);assert.equal(await page.locator('.android-chat-notice').count(),0);assert.equal(await counts([page]),beforeCurrent);result.frontCurrentSuppressed=true;
     await emit(ids[1]);

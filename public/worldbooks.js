@@ -12,6 +12,7 @@
   let testInput = '';
   let testRoleId = '';
   let previewTicket = 0, previewTimer, previewBudget;
+  let importTicket = 0;
   const remotePreview = () => typeof P().api === 'function' && !P().isReadOnly?.();
   const pendingToggles = new Set();
 
@@ -447,6 +448,7 @@
   }
 
   function openBookModal(bookId) {
+    importTicket++;
     const existing = bookId ? books().find(b => b.id === bookId) : null;
     const friendList = roles();
     const initialAccent = existing ? (existing.accent || ACCENTS[0]) : ACCENTS[books().length % ACCENTS.length];
@@ -897,11 +899,16 @@
     return notes.length ? '。跳过' + notes.join('、') : '';
   }
 
-  async function handleImportFile(file) {
+  async function handleImportFile(file, input) {
+    const ticket = ++importTicket;
+    const current = () => ticket === importTicket &&
+      document.querySelector('#view[data-route="worldbooks"] #wb-import-file') === input &&
+      !document.querySelector('#overlay > *');
     if (!file) return;
     if (file.size > 4 * 1024 * 1024) { P().toast('JSON 文件不能超过 4 MB', true); return; }
     let text;
-    try { text = await file.text(); } catch { P().toast('无法读取所选文件', true); return; }
+    try { text = await file.text(); } catch { if (current()) P().toast('无法读取所选文件', true); return; }
+    if (!current()) return;
     let parsed;
     try { parsed = JSON.parse(text); } catch { P().toast('JSON 格式有误，请检查文件内容', true); return; }
     const fallbackName = file.name.replace(/\.json$/i, '').slice(0, 40) || '导入的世界书';
@@ -1035,6 +1042,7 @@
             case 'tester': openTester(name==='worldbook-detail'?arg:''); break;
             case 'create-book': openBookModal(''); break;
             case 'import-json': {
+              importTicket++;
               const inp = view.querySelector('#wb-import-file');
               if (inp) { inp.value = ''; inp.click(); }
               break;
@@ -1100,7 +1108,7 @@
       importFile.onchange = () => {
         const selected = importFile.files && importFile.files[0];
         importFile.value = '';
-        if (selected) handleImportFile(selected);
+        if (selected) handleImportFile(selected, importFile);
       };
     }
 
@@ -1127,6 +1135,7 @@
   }
 
   function reset() {
+    importTicket++;
     stopPreview();
     previewBudget = undefined;
     searchTerm = '';

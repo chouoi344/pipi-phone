@@ -193,15 +193,17 @@ for(const web of [false,true])test((web?'web':'android')+' batches group distinc
   f.notices.connect({openUnreadChats:()=>++attempts>1});
   const summary=batch('甲乙乙丙丁戊己庚',{丁:{muted:true},戊:{permissions:{blocked:true}},己:{unread:0},庚:{deleted:true}});
   assert.equal(summary.dataset.friendCount,'2');assert.equal(summary.dataset.roleId,undefined);
-  assert.equal(summary.children[1].children[0].textContent,'2 位好友有新消息');
-  assert.equal(summary.children[1].children[1].textContent,'点击查看未读聊天');
+  assert.equal(summary.children[1].children[0].children[0].textContent,'新消息提醒');
+  assert.equal(summary.children[1].children[0].children[1].textContent,'共 3 条');
+  assert.equal(summary.children[0].children.length,2);
+  assert.equal(summary.children[1].children[1].textContent,'乙、丙等 2 位好友发来新消息');
   assert.equal(summary.attributes['aria-label'],'2 位好友有新消息，查看未读聊天');
   assert.equal(batch(),summary,'unchanged deliveries do not restart the timer or replace the target');
   summary.onclick();assert.equal(summary.isConnected,true,'a blocked navigation leaves the notice available');
   summary.onclick();summary.onclick();assert.equal(summary.isConnected,false);
   assert.equal(attempts,2);assert.deepEqual(f.messages,[]);assert.equal(batch(),undefined,'a replay stays quiet');
   const single=batch('丙丙');assert.equal(single.dataset.roleId,'丙');
-  assert.equal(single.children[1].children[1].textContent,'[2条] 正文9');single.onclick();assert.deepEqual(f.messages,['丙']);
+  assert.equal(single.children[1].children[1].dataset.count,'2条');assert.equal(single.children[1].children[1].textContent,'正文9');single.onclick();assert.deepEqual(f.messages,['丙']);
 });
 test('a visible summary follows reads, mutes, blocks and navigation without marking another friend read',()=>{
   const f=fixture();f.route({name:'wallet'});const batch=noticeBatch(f);
@@ -212,13 +214,15 @@ test('a visible summary follows reads, mutes, blocks and navigation without mark
   assert.equal(batch('',{戊:{unread:0}}),undefined);assert.deepEqual(f.messages,[]);
 });
 test('a new sender during a press waits for the original tap, even when the held message is read elsewhere',()=>{
-  for(const alreadyRead of [false,true]){
+  for(const alreadyRead of [false,true])for(const frameBeforeClick of [false,true]){
     const f=fixture();f.route({name:'wallet'});const batch=noticeBatch(f),held=batch('甲');
     const pointer={pointerId:1,isPrimary:true,button:0,clientX:100,clientY:70};
     held.onpointerdown({...pointer,type:'pointerdown'});assert.equal(batch('乙',alreadyRead?{甲:{unread:0}}:{}),held);
-    held.onpointerup({...pointer,type:'pointerup'});held.onclick({detail:1});
+    held.onpointerup({...pointer,type:'pointerup'});
+    if(frameBeforeClick)f.flush();
+    held.onclick({detail:1});
     assert.deepEqual(f.messages,alreadyRead?[]:['甲']);
-    if(alreadyRead)f.flush();
+    if(alreadyRead&&!frameBeforeClick)f.flush();
     assert.equal(batch().dataset.roleId,'乙');
   }
 });
@@ -240,18 +244,18 @@ test('quiet hours keep foreground banners for messages that have already arrived
 test('foreground notice has a decorative portrait and grouped copy without requiring window.Pipi',()=>{
   const f=fixture({web:true});f.route({name:'chats'});const base={messages:[],roles:[{id:'one',name:'🙂好友',unread:1}],settings:{}},next={...base,messages:[{id:'portrait-fallback',roleId:'one',sender:'assistant',status:'sent',type:'text',content:'<b>普通消息</b>',createdAt:1}]};
   f.notices.observeState(base,next);const notice=f.shell.children.at(-1),[portrait,body]=notice.children;
-  assert.equal(portrait.className,'android-notice-avatar');assert.equal(portrait.attributes['aria-hidden'],'true');assert.equal(portrait.textContent,'🙂');assert.equal(body.className,'android-notice-body');assert.equal(body.children[0].textContent,'🙂好友');assert.equal(body.children[1].textContent,'<b>普通消息</b>');assert.equal(notice.attributes['aria-label'],'打开🙂好友的聊天');
+  assert.equal(portrait.className,'android-notice-avatar');assert.equal(portrait.attributes['aria-hidden'],'true');assert.equal(portrait.textContent,'🙂');assert.equal(body.className,'android-notice-body');assert.equal(body.children[0].children[0].textContent,'🙂好友');assert.equal(body.children[1].textContent,'<b>普通消息</b>');assert.equal(notice.attributes['aria-label'],'打开🙂好友的聊天');
 });
 test('foreground portrait reuses the existing safe avatar renderer and falls back when its image fails',()=>{
   const calls=[],image=new Element('img'),pipi={avatar(role,size,eager){calls.push({avatar:role.avatar,size,eager});return role.avatar?'<img src="/api/media/'+ 'a'.repeat(64)+'.png">':'<span>默认头像</span>';}};
   const f=fixture({pipi,avatarImage:image});f.route({name:'chats'});const role={id:'one',name:'好友一',avatar:'/api/media/'+'a'.repeat(64)+'.png',unread:1},base={messages:[],roles:[role],settings:{}};
   f.notices.observeState(base,{...base,messages:[{id:'avatar',roleId:'one',sender:'assistant',status:'sent',type:'text',content:'图片头像',createdAt:1}]});const portrait=f.shell.children.at(-1).children[0];
-  assert.equal(calls[0].avatar,role.avatar);assert.equal(calls[0].size,40);assert.equal(calls[0].eager,true);assert.match(portrait.innerHTML,/<img/);image.onerror();assert.equal(calls[1].avatar,'');assert.equal(portrait.innerHTML,'<span>默认头像</span>');assert.equal(portrait.attributes['aria-hidden'],'true');
+  assert.equal(calls[0].avatar,role.avatar);assert.equal(calls[0].size,42);assert.equal(calls[0].eager,true);assert.match(portrait.innerHTML,/<img/);image.onerror();assert.equal(calls[1].avatar,'');assert.equal(portrait.innerHTML,'<span>默认头像</span>');assert.equal(portrait.attributes['aria-hidden'],'true');
 });
 test('foreground pat removes only its known sender prefix and keeps the custom action suffix',()=>{
   const f=fixture({web:true});f.route({name:'chats'});const base={messages:[],roles:[{id:'one',name:'老秦',remark:'秦先生',unread:1}],settings:{}};let previous=base;
   for(const [id,sender,meta,content,expected]of [['pat','system',{kind:'pat',author:'one'},'“秦先生”拍了拍我的肩膀','拍了拍我的肩膀'],['text','assistant',{},'秦先生拍了拍我的肩膀','秦先生拍了拍我的肩膀']]){
-    const next={...base,messages:[...previous.messages,{id,roleId:'one',sender,status:'sent',type:'text',meta,content,createdAt:1}]};f.notices.observeState(previous,next);const body=f.shell.children.at(-1).children[1];assert.equal(body.children[0].textContent,'秦先生');assert.equal(body.children[1].textContent,expected);f.notices.dismiss();previous=next;
+    const next={...base,messages:[...previous.messages,{id,roleId:'one',sender,status:'sent',type:'text',meta,content,createdAt:1}]};f.notices.observeState(previous,next);const body=f.shell.children.at(-1).children[1];assert.equal(body.children[0].children[0].textContent,'秦先生');assert.equal(body.children[1].textContent,expected);f.notices.dismiss();previous=next;
   }
 });
 test('swiping a banner consumes release activation and keeps incoming messages from replacing a held target',()=>{
@@ -262,7 +266,7 @@ test('swiping a banner consumes release activation and keeps incoming messages f
   f.api.observeState(next,{...next,messages:[...next.messages,{id:'b',roleId:'two',sender:'assistant',status:'sent',createdAt:Date.now(),type:'text',content:'second'}]});assert.equal(f.shell.children.at(-1),notice);
   f.flush();assert.equal(notice.isConnected,true);
   const up=pointer('pointerup',122,38);notice.onpointerup(up);const click={detail:1,preventDefault(){this.prevented=true;},stopPropagation(){}};notice.onclick(click);
-  assert.equal(click.prevented,true);assert.deepEqual(f.messages,[]);assert.equal(notice.isConnected,true);f.flush();assert.equal(notice.isConnected,false);
+  assert.equal(click.prevented,true);assert.deepEqual(f.messages,[]);assert.equal(notice.isConnected,true);f.flush();assert.equal(notice.isConnected,true);
   assert.equal(f.shell.children.at(-1).dataset.roleId,'two','a swipe dismisses only the banner the user actually saw');
 });
 test('cancelled or short banner drags keep the banner and the next ordinary tap still opens its original friend',()=>{
@@ -549,4 +553,25 @@ test('a later notification supersedes a slow lookup without opening an unrelated
   gate.resolve();await gate.promise;
   assert.deepEqual(opened,['current']);
   assert.equal(f.pageState.hasPendingChat(),false);
+});
+
+test('consecutive page batches retain unique arrivals until the unread count catches up',()=>{
+  const f=fixture();f.route({name:'wallet'});
+  const batch=noticeBatch(f),first=batch('甲甲');
+  const preview=first.children[1].children[1];
+  assert.equal(preview.dataset.count,'2条');
+  assert.equal(batch('甲'),first);
+  assert.equal(preview.dataset.count,'3条');
+  batch('',{甲:{unread:3}});assert.equal(preview.dataset.count,'3条');
+  batch('',{甲:{unread:1}});assert.equal(preview.dataset.count,undefined);
+});
+test('the foreground notice adapter itself supplies confirmation before page-state forwarding',()=>{
+  const src=fs.readFileSync(require.resolve('../public/app.js'),'utf8');
+  const start=src.indexOf('window.PipiChatNotice?.connect({'),end=src.indexOf('\n  });',start);
+  assert.ok(start>0&&end>start);
+  const vars={window:{PipiChatNotice:{connect:a=>vars.adapter=a}},sessionConfirmed:false,
+    openIncomingChat(){},api(){},isLocalMode(){return false;}};
+  vm.runInNewContext(src.slice(start,end+6),vars);
+  assert.equal(vars.adapter.isSessionConfirmed(),false);
+  vars.sessionConfirmed=true;assert.equal(vars.adapter.isSessionConfirmed(),true);
 });

@@ -253,3 +253,39 @@ test('expired endpoints and rotated server keys renew without requesting permiss
     assert.equal(f.client.webPushPreferences().enabled,true);
   }
 });
+
+test('unified switch prioritizes Push, keeps old push-only privacy, and stops both routes',async()=>{
+  for(const old of [false,true]){
+    const f=fixture({agent:'Chrome',storage:old?enabled():new Map()});
+    await f.client.setWebNotifications(true);
+    assert.ok(f.client.webPushPreferences().enabled);
+    assert.equal(f.requests[0].preview,!old);
+    assert.equal(f.commands.at(-1).showName,!old);
+    await f.client.setWebPrivacy('details',false);
+    assert.equal(f.commands.at(-1).showName,false);assert.equal(f.commands.at(-1).preview,false);
+    await f.client.setWebNotifications(false);
+    assert.equal(f.client.webPreferences().enabled,false);assert.equal(f.client.webPushPreferences().enabled,false);
+    assert.equal(f.requests.at(-1).path,'/api/push/unsubscribe');
+  }
+});
+test('failed subscription retains only desktop fallback and cannot leak a stale subscription',async()=>{
+  const f=fixture({agent:'Chrome',api:async path=>{if(path==='/api/push/subscribe')throw Error('offline');return {};}});
+  await assert.rejects(f.client.setWebNotifications(true),/网页打开时/);
+  assert.ok(f.client.webPreferences().enabled);assert.equal(f.client.webPushPreferences().enabled,false);
+  assert.equal(f.requests.at(-1).path,'/api/push/unsubscribe');
+});
+
+test('privacy narrowed during first subscription is confirmed before the worker can show details',async()=>{
+  const gate=Promise.withResolvers(),started=Promise.withResolvers();
+  const f=fixture({agent:'Chrome',api:async(path,body)=>{
+    if(body.preview){started.resolve();await gate.promise;}
+    return {sent:true};
+  }});
+  const enabling=f.client.setWebNotifications(true);
+  await started.promise;
+  await f.client.setWebPrivacy('details',false);
+  gate.resolve();await enabling;
+  assert.deepEqual(f.requests.map(r=>r.preview),[true,false]);
+  assert.ok(f.commands.every(row=>!row.showName&&!row.preview));
+  assert.equal(f.client.webPreferences().showName,false);
+});

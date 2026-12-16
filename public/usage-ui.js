@@ -3,7 +3,7 @@
 (() => {
   const P=()=>window.Pipi,esc=value=>P().esc(value),$=selector=>document.querySelector(selector);
   const ranges=[['all','总用量'],['1','今天'],['7','7天'],['15','15天'],['30','一个月']];
-  const purposes={chat:'对话回复',background:'后台辅助',caption:'图片转述',compress:'上下文整理',stt:'语音转文字',voiceUnderstanding:'语音条理解',tts:'语音生成',image:'图片生成',embedding:'嵌入检索',rerank:'重排序',decision:'判断',test:'模型连接测试',memory:'记忆整理',schedule:'日程生成',autonomy:'自主活动'};
+  const purposes={chat:'对话回复',background:'后台辅助',caption:'图片转述',compress:'上下文整理',stt:'语音转文字',voiceUnderstanding:'语音条理解',tts:'语音生成',image:'图片生成',embedding:'嵌入检索',rerank:'重排序',decision:'判断',test:'模型连接测试',memory:'记忆整理',profile:'生活档案生成',schedule:'日程生成',moment:'朋友圈',autonomy:'自主活动'};
   const glyphs={refresh:'<path d="M20 7v5h-5M4 17v-5h5M6.2 6.2a8 8 0 0 1 13 2L20 12M4 12l.8 3.8a8 8 0 0 0 13 2"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-11v2"/>',down:'<path d="m5 8 7 7 7-7"/>',search:'<circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/>',success:'<path d="m5 12 4 4 10-10"/>',error:'<path d="m7 7 10 10M17 7 7 17"/>'};
   const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyphs[name]}</svg>`;
   // Export only exact names for known models, since aliases can contain private endpoints.
@@ -24,7 +24,8 @@
   const purposeLabel=value=>purposes[value]||value||'模型调用';
   const duration=value=>value===null?'耗时未记录':value<1000?`${Math.round(value)} 毫秒`:`${(value/1000).toFixed(1)} 秒`;
   const dateText=(at,timeOnly=false)=>new Intl.DateTimeFormat('zh-CN',{timeZone:ui.logTimezone,...(timeOnly?{}:{month:'2-digit',day:'2-digit'}),hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(at);
-  const statusMark=success=>`<span class="usage-status-mark ${success?'':'error'}">${icon(success?'success':'error')}</span>`;
+  const resultLabel=r=>r.skipped?'已跳过':r.success?'完成':'失败';
+  const statusMark=({success,skipped})=>skipped?'<span class="usage-status-mark">–</span>':`<span class="usage-status-mark ${success?'':'error'}">${icon(success?'success':'error')}</span>`;
   function load(page,range,notify=true){
     if(page.requests.has(range))return page.requests.get(range);
     const session=epoch;
@@ -94,7 +95,7 @@
     for(const [index,round] of recentRounds.entries()){
       lines.push(`第 ${index+1} 轮 · ${label(roundKinds,round.kind)} · 服务端接收 → 模型完成 ${seconds(between(round.modelCompletedAt,round.acceptedAt))} / 模型完成 → 下发完成 ${seconds(between(round.deliveredAt,round.modelCompletedAt))}`);
     }
-    const allLogs=data.logs?.items||[],failedLogs=allLogs.filter(row=>row.success===false);
+    const allLogs=(data.logs?.items||[]).filter(row=>!row.skipped),failedLogs=allLogs.filter(row=>row.success===false);
     const pickedLogs=[],seenLogs=new Set();
     for(const row of [...failedLogs.slice(0,10),...allLogs.slice(0,10)]){
       if(seenLogs.has(row)||pickedLogs.length>=15)continue;
@@ -108,14 +109,13 @@
       const detail=truncated?`（以下为最近 ${allLogs.length} 条内的抽样明细）`:'';
       lines.push(`近 90 天共 ${total} 条记录，${failures}${detail}`);
     }
-    // usage.cjs returns only displayError() labels, never the original provider response.
+    // Custom error excerpts stay in the local log.
     for(const row of pickedLogs){
-      lines.push([label(purposes,row.purpose),modelName(row.model),seconds(row.durationMs),row.error].filter(Boolean).join(' · '));
+      lines.push([label(purposes,row.purpose),modelName(row.model),seconds(row.durationMs),row.error?.startsWith('中转站返回错误 · ')?'中转站返回错误':row.error].filter(Boolean).join(' · '));
     }
     return lines.join('\n');
   }
-  async function copyCheckup(full=false){
-    const page=P(),currentEpoch=epoch,environment=page.checkupEnvironment();
+  async function prepareCheckup(page,currentEpoch,environment,full){
     let data=null,version=environment.version;
     if(environment.online&&environment.state!=='offline'){
       try{
@@ -132,7 +132,26 @@
     const state=page.getState();
     const privateNames=[state?.profile?.name,...(state?.roles||[]).flatMap(role=>[role.name,role.remark])]
       .filter(Boolean).map(name=>name.trim().toLowerCase());
-    await page.copyText(checkupText(environment,data,version,privateNames),'体检单已复制（不含隐私与密钥）');
+    return checkupText(environment,data,version,privateNames);
+  }
+  async function copyCheckup(full=false){
+    const page=P(),currentEpoch=epoch,environment=page.checkupEnvironment(),message='体检单已复制（不含隐私与密钥）';
+    const text=prepareCheckup(page,currentEpoch,environment,full);
+    // WebKit needs write() in the tap handler. Only the text may wait for the server.
+    if(typeof ClipboardItem==='function'&&navigator.clipboard?.write){
+      const content=text.then(value=>{
+        if(currentEpoch!==epoch||value===undefined)throw new Error('登录状态已变化');
+        return new Blob([value],{type:'text/plain'});
+      });
+      content.catch(()=>{}); // The constructor may reject promised data before consuming it.
+      try{
+        await navigator.clipboard.write([new ClipboardItem({'text/plain':content})]);
+        if(currentEpoch===epoch)page.toast(message);
+        return;
+      }catch{/* Fall back to the existing text-only clipboard path. */}
+    }
+    const value=await text;
+    if(currentEpoch===epoch&&value!==undefined)await page.copyText(value,message);
   }
   function usageBody(){
     const {summary:s,models}=ui.data,rangeLabel=ranges.find(([value])=>value===ui.range)[1];
@@ -142,13 +161,17 @@
       <section class="usage-card"><div class="usage-card-header"><h3>模型用量</h3><small>${models.length} ${models.some(item=>item.legacy)?'项（含旧统计）':'个模型'}</small></div>${models.length?`<div class="usage-model-rows">${modelRows(models.slice(0,3))}</div>${models.length>3?`<details class="usage-models-more"${ui.expanded?' open':''}><summary>查看全部模型</summary><div class="usage-model-rows">${modelRows(models.slice(3))}</div></details>`:''}`:'<p class="usage-empty">这个时间范围还没有调用记录</p>'}</section>
       <p class="usage-note">${s.estimatedCount?`${format(s.estimatedCount)} 次用量含估算 · `:''}用量不代表实际扣费</p>`;
   }
+  function logReason(record){
+    if(record.error==='记忆检索超时')return '记忆检索超时，已停止'+purposeLabel(record.purpose);
+    return record.error||'这条历史记录未保存失败原因';
+  }
   function filteredLogs(){
     const query=ui.query.trim().toLowerCase();
-    return (ui.logs?.items||[]).map((record,index)=>({record,index})).filter(({record:r})=>(ui.status==='all'||r.success===(ui.status==='success'))&&(ui.purpose==='all'||r.purpose===ui.purpose)&&(!query||`${r.model} ${r.sourceName} ${purposeLabel(r.purpose)} ${r.error||''}`.toLowerCase().includes(query)));
+    return (ui.logs?.items||[]).map((record,index)=>({record,index})).filter(({record:r})=>(ui.status==='all'||!r.skipped&&r.success===(ui.status==='success'))&&(ui.purpose==='all'||r.purpose===ui.purpose)&&(!query||`${r.model} ${r.sourceName} ${purposeLabel(r.purpose)} ${r.error||''}`.toLowerCase().includes(query)));
   }
   function logRows(){
     const logs=filteredLogs();
-    return logs.length?`<div class="usage-log-list">${logs.map(({record:r,index})=>`<button class="usage-log-row" data-usage-record="${index}">${statusMark(r.success)}<span class="usage-log-copy"><span class="usage-log-title"><b>${esc(purposeLabel(r.purpose))}${r.success?'完成':'失败'}</b><time>${esc(dateText(r.at))}</time></span><span class="usage-log-model">${esc(r.model||'模型未记录')} · ${duration(r.durationMs)}</span>${!r.success?`<span class="usage-log-error">${esc(r.error||'这条历史记录未保存失败原因')}</span>`:''}</span></button>`).join('')}</div>`:`<p class="usage-empty">${ui.logs?.items.length?'没有符合条件的记录':'还没有模型调用记录'}</p>`;
+    return logs.length?`<div class="usage-log-list">${logs.map(({record:r,index})=>`<button class="usage-log-row" data-usage-record="${index}">${statusMark(r)}<span class="usage-log-copy"><span class="usage-log-title"><b>${esc(purposeLabel(r.purpose))}${resultLabel(r)}</b><time>${esc(dateText(r.at))}</time></span><span class="usage-log-model">${esc(r.model||'模型未记录')} · ${duration(r.durationMs)}</span>${!r.success?`<span class="${r.skipped?'usage-log-model':'usage-log-error'}">${esc(logReason(r))}</span>`:''}</span></button>`).join('')}</div>`:`<p class="usage-empty">${ui.logs?.items.length?'没有符合条件的记录':'还没有模型调用记录'}</p>`;
   }
   function logCount(){const count=filteredLogs().length;return `${format(count)} 条记录${ui.logs?.truncated?` · 显示最近 ${ui.logs.limit} 条`:''}`;}
   function logsBody(){return `<label class="usage-search">${icon('search')}<input id="usage-search" type="search" placeholder="搜索模型、用途或错误" aria-label="搜索日志" value="${esc(ui.query)}"></label><div class="usage-filters"><button data-usage-action="status">${{all:'全部状态',success:'成功',error:'失败'}[ui.status]}${icon('down')}</button><button data-usage-action="purpose">${ui.purpose==='all'?'全部用途':esc(purposeLabel(ui.purpose))}${icon('down')}</button></div><div class="usage-log-count"><span id="usage-log-count">${logCount()}</span><span>${busy()?'正在刷新…':'最近 90 天'}</span></div><div id="usage-log-results">${logRows()}</div>`;}
@@ -167,7 +190,8 @@
   function info(){sheet('统计说明',`<div class="usage-info"><p>Token 是模型处理输入、生成回复时使用的计量单位，这里的用量不代表账单金额。</p><p>总用量从已有记录累计，之后持续累加。旧版已经清理的历史记录无法补回。</p><p>今天、7天、15天和一个月分别统计对应范围；一个月按近30天计算。趋势固定显示最近7天，按设置中的时区划分。</p><p>成功请求缺少用量时会标注估算。失败请求只计已返回的用量。缓存读写单独列出，不重复累加。详细调用记录保留90天；较早的日志清理不会减少累计总用量。</p></div>`);}
   function showRecord(index){
     const r=ui.logs.items[index],rows=[['时间',dateText(r.at)],['用途',purposeLabel(r.purpose)],['服务商',r.sourceName||'未记录'],['模型',r.model||'未记录'],['耗时',duration(r.durationMs)],['输入 / 输出',`${format(r.inputTokens)} / ${format(r.outputTokens)} Token${r.estimated?'（含估算）':''}`]];
-    if(r.usageMissing)rows[rows.length-1][1]='服务商未返回用量';
+    if(r.skipped)rows.push(['跳过原因',logReason(r)]);
+    else if(r.usageMissing)rows[rows.length-1][1]='服务商未返回用量';
     else if(r.estimated&&typeof r.outputEstimated==='boolean'){
       const side=(v,estimated)=>(estimated?'约 ':'')+format(v);
       rows[rows.length-1][1]=side(r.inputTokens,r.inputEstimated)+' / '+side(r.outputTokens,r.outputEstimated)+' Token';
@@ -180,7 +204,7 @@
     if(r.cacheReadTokens!=null)rows.push(['缓存读取',format(r.cacheReadTokens)+' Token']);
     if(r.cacheWriteTokens!=null)rows.push(['缓存写入',format(r.cacheWriteTokens)+' Token']);
     const worldbook=r.worldbook&&window.PipiWorldbooks?.diagnosticsHtml?.(r.worldbook);
-    sheet('调用详情',`<div class="usage-detail-status">${statusMark(r.success)}${esc(purposeLabel(r.purpose))}${r.success?'完成':'失败'}</div><div class="usage-detail-card">${rows.map(([label,value])=>`<div class="usage-detail-row"><span>${label}</span><span>${esc(value)}</span></div>`).join('')}</div>${worldbook||''}${r.success?'':`<div class="usage-detail-error"><b>失败原因</b>${esc(r.error||'这条历史记录未保存失败原因')}</div>`}`);
+    sheet('调用详情',`<div class="usage-detail-status">${statusMark(r)}${esc(purposeLabel(r.purpose))}${resultLabel(r)}</div><div class="usage-detail-card">${rows.map(([label,value])=>`<div class="usage-detail-row"><span>${label}</span><span>${esc(value)}</span></div>`).join('')}</div>${worldbook||''}${r.success||r.skipped?'':`<div class="usage-detail-error"><b>失败原因</b>${esc(logReason(r))}</div>`}`);
   }
   function bindRecords(){document.querySelectorAll('[data-usage-record]').forEach(button=>button.onclick=()=>showRecord(Number(button.dataset.usageRecord)));}
   function updateLogs(){

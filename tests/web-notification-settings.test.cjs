@@ -11,9 +11,13 @@ function fixture({native=false,secure=true,supported=true,permission='default',e
   vm.createContext(env);vm.runInContext(source,env);const api=env.window.PipiAppModules.settingsPages(deps);
   return {env,deps,api,adapter,settings,calls,notices,controls,render:()=>deps.routes.get('web-notifications')()};
 }
-test('web settings exposes a real message-reminder route with separate name, body and enable switches without requesting permission on render or bind',()=>{
-  const f=fixture();assert.match(f.api.renderSettings(),/data-nav="web-notifications"[^>]*>.*消息提醒/);
-  const html=f.render();assert.match(html,/桌面消息弹窗/);assert.match(html,/显示消息内容/);assert.match(html,/显示好友名字/);assert.equal((html.match(/role="switch"/g)||[]).length,3);assert.doesNotMatch(html,/data-web-notify-(?:enabled|preview)[^>]*checked/);assert.match(html,/data-web-notify-preview[^>]*disabled/);
+test('settings show two switches and folded troubleshooting without requesting permission on render or bind',()=>{
+  const f=fixture({preview:true});assert.match(f.api.renderSettings(),/data-nav="web-notifications"[^>]*>.*消息提醒/);
+  const html=f.render();assert.match(html,/接收新消息通知/);assert.match(html,/通知显示消息详情/);
+  assert.equal((html.match(/role="switch"/g)||[]).length,2);
+  assert.match(html,/data-web-notify-preview[^>]*checked/);
+  assert.doesNotMatch(html,/data-web-notify-enabled[^>]*checked|data-web-push-enabled|data-web-notify-name/);
+  assert.match(html,/<details class="section keepalive-help"><summary>收不到提醒？排查与测试/);
   f.api.bindWebNotifications();assert.deepEqual(f.calls,[]);
 });
 test('the enabled change calls the permission adapter synchronously inside the user gesture and locks only the pending switch',async()=>{
@@ -28,7 +32,7 @@ test('preview changes use the same browser preference and a failed save visibly 
   f.adapter.setWebPreview=()=>{throw Error('浏览器未能保存提醒设置');};f.controls.preview.checked=false;f.controls.preview.onchange();assert.equal(f.controls.preview.checked,true);assert.deepEqual(f.notices,['浏览器未能保存提醒设置']);
 });
 test('unsupported or insecure browsers explain the real title-reminder fallback, and permission denial names the site setting',()=>{
-  const http=fixture({secure:false,supported:false,permission:'unavailable'});assert.match(http.render(),/普通 HTTP.*后台来消息时会在网页标题提醒.*HTTPS/);assert.match(http.render(),/data-web-notify-preview[^>]*disabled/);
+  const http=fixture({secure:false,supported:false,permission:'unavailable'});assert.match(http.render(),/普通 HTTP.*后台来消息时会在网页标题提醒.*HTTPS/);assert.match(http.render(),/data-web-notify-enabled[^>]*disabled/);
   assert.match(fixture({supported:false,permission:'unavailable'}).render(),/当前浏览器不支持桌面弹窗.*后台来消息时会在网页标题提醒/);
   assert.match(fixture({permission:'denied',enabled:true}).render(),/浏览器已阻止.*地址栏的网站设置中允许通知/);
 });
@@ -58,7 +62,7 @@ test('iOS Safari shows the 3-step Add-to-Home-Screen guide and iOS standalone hi
   const fSafari=fixture({supported:false,permission:'unavailable'});
   fSafari.adapter.webPushPreferences=()=>({...safariPush});
   const safariHtml=fSafari.render();
-  assert.match(safariHtml,/开启 iPhone 锁屏通知只需 3 步/);
+  assert.match(safariHtml,/开启苹果手机锁屏提醒只需 3 步/);
   assert.match(safariHtml,/添加到主屏幕/);
   assert.doesNotMatch(safariHtml,/data-web-notify-enabled/);
 
@@ -71,13 +75,13 @@ test('iOS Safari shows the 3-step Add-to-Home-Screen guide and iOS standalone hi
   fPwa.adapter.setWebPushEnabled=async v=>{pwaPush.enabled=v;return {...pwaPush};};
   fPwa.adapter.sendWebPushTest=async()=>{testSent++;return {sent:true};};
   fPwa.deps.view.querySelector=selector=>({
-    '[data-web-push-enabled]':pushToggle,
+    '[data-web-notify-enabled]':pushToggle,
     '[data-web-push-test]':testBtn,
     '[data-web-notify-preview]':fPwa.controls.preview,
   }[selector]||null);
   const pwaHtml=fPwa.render();
-  assert.match(pwaHtml,/锁屏与横幅通知/);
-  assert.match(pwaHtml,/显示好友名字/);assert.match(pwaHtml,/显示消息内容/);
+  assert.match(pwaHtml,/接收新消息通知/);
+  assert.match(pwaHtml,/通知显示消息详情/);assert.equal((pwaHtml.match(/role="switch"/g)||[]).length,2);
   assert.match(pwaHtml,/发送一条测试通知/);
   assert.doesNotMatch(pwaHtml,/桌面消息弹窗/);
   assert.doesNotMatch(pwaHtml,/小手机/);
@@ -114,15 +118,15 @@ test('iOS installation guide separates Safari, Chrome and loopback HTTP copy',()
   const f=fixture();
   const push={iosSafari:true,secure:true,https:true};
   f.adapter.webPushPreferences=()=>push;
-  assert.match(f.render(),/点 Safari 底部的「分享」图标/);
-  assert.match(f.render(),/已使用 HTTPS/);
+  assert.match(f.render(),/点底部「分享」图标/);
+  assert.doesNotMatch(f.render(),/安全上下文|已使用 HTTPS/);
   Object.assign(push,{iosOtherBrowser:true,https:false});
   assert.match(f.render(),/点浏览器菜单或地址栏的「分享」图标/);
   assert.match(f.render(),/请用系统自带的 Safari 打开本页/);
-  assert.match(f.render(),/当前地址已满足安全上下文要求/);
+  assert.doesNotMatch(f.render(),/安全上下文/);
   assert.doesNotMatch(f.render(),/已使用 HTTPS|Safari 底部/);
   push.secure=false;
-  assert.match(f.render(),/当前地址使用普通 HTTP，请先改用 HTTPS/);
+  assert.match(f.render(),/请先用 https:/);
 });
 
 test('skin activation and the shell accessible name use the current brand',async()=>{
@@ -141,34 +145,45 @@ test('skin activation and the shell accessible name use the current brand',async
   assert.match(index,/<main class="phone-shell" aria-label="屁屁机"/);
 });
 
-test('Android name, message and lock controls are independent and an older app gets only supported options',()=>{
-  const f=fixture({native:true});
-  const settings={ok:true,brand:'测试',batteryExempt:false,previewEnabled:false,nameEnabled:false,lockscreenDetailEnabled:false,
-    steps:['battery','autostart','background'].map(id=>({id,title:id,detail:''}))};
-  const controls={name:{},preview:{},lockscreen:{}};
-  f.env.document={querySelector:()=>({content:'fixture'})};
-  f.env.window.__pipiKeepalive=true;
-  f.env.window.prompt=(_,text)=>{
-    const {action,enabled}=JSON.parse(text);
-    if(action!=='get')settings[({name:'nameEnabled',preview:'previewEnabled',lockscreen_detail:'lockscreenDetailEnabled'})[action]]=enabled;
-    return JSON.stringify(settings);
-  };
-  f.deps.view.querySelectorAll=()=>[];
-  f.deps.view.querySelector=q=>controls[q.match(/^\[data-keepalive-(\w+)\]$/)?.[1]]||null;
-  const html=()=>f.api.renderAndroidKeepalive();
-  assert.match(html(),/data-keepalive-name/);
-  assert.match(html(),/data-keepalive-lockscreen[^>]*disabled/);
-  f.api.bindAndroidKeepalive();
-  controls.name.checked=true;controls.name.onchange();
-  assert.equal(settings.nameEnabled,true);assert.equal(settings.previewEnabled,false);
-  assert.doesNotMatch(html(),/data-keepalive-lockscreen[^>]*disabled/);
-  controls.lockscreen.checked=true;controls.lockscreen.onchange();
-  assert.equal(settings.lockscreenDetailEnabled,true);assert.equal(settings.previewEnabled,false);
-  controls.preview.checked=true;controls.preview.onchange();
-  controls.name.checked=false;controls.name.onchange();
-  assert.equal(settings.nameEnabled,false);assert.equal(settings.previewEnabled,true);
-  delete settings.nameEnabled;
-  assert.doesNotMatch(html(),/data-keepalive-name/);assert.match(html(),/更新后可分开设置/);
+test('Android combined setting is atomic on current apps, and only calls supported legacy commands',()=>{
+  for(const kind of ['current','split','legacy']){
+    const f=fixture({native:true}),calls=[];
+    const settings={ok:true,brand:'测试',batteryExempt:false,previewEnabled:false,notificationsEnabled:true,
+      permissionAllowed:true,channelImportance:4,supportsNotificationTest:true,
+      ...(kind==='legacy'?{}:{nameEnabled:true,lockscreenDetailEnabled:false}),
+      supportsNotificationDetails:kind==='current',steps:['battery','autostart','background'].map(id=>({id,title:id,detail:''}))};
+    const control={};
+    f.env.document={querySelector:()=>({content:'fixture'})};
+    f.env.window.__pipiKeepalive=true;
+    f.env.window.prompt=(_,text)=>{
+      const {action,enabled}=JSON.parse(text);
+      if(action!=='get'){
+        calls.push(action);
+        if(action==='details')settings.nameEnabled=settings.previewEnabled=settings.lockscreenDetailEnabled=enabled;
+        else settings[({name:'nameEnabled',preview:'previewEnabled',lockscreen_detail:'lockscreenDetailEnabled'})[action]]=enabled;
+      }
+      return JSON.stringify(settings);
+    };
+    f.deps.view.querySelectorAll=()=>[];
+    f.deps.view.querySelector=q=>q==='[data-keepalive-preview]'?control:null;
+    const html=()=>f.api.renderAndroidKeepalive();
+    assert.match(html(),/接收新消息通知.*通知显示消息详情.*<details.*排查与测试.*发一条测试提醒/s);
+    assert.doesNotMatch(html(),/data-keepalive-(?:name|lockscreen)/);
+    if(kind!=='legacy')assert.match(html(),/已保留原设置/);
+    f.api.bindAndroidKeepalive();
+    for(const on of [false,true]){
+      calls.length=0;control.checked=on;control.onchange();
+      assert.equal(settings.previewEnabled,on);
+      if(kind!=='legacy'){assert.equal(settings.nameEnabled,on);assert.equal(settings.lockscreenDetailEnabled,on);}
+      assert.deepEqual(calls.sort(),kind==='current'?['details']:kind==='legacy'?['preview']:['lockscreen_detail','name','preview']);
+    }
+  }
+});
+test('a revoked browser permission overrides stale stored enablement',()=>{
+  const f=fixture({enabled:true,permission:'denied'});
+  f.adapter.webPushPreferences=()=>({enabled:true,permission:'denied',supported:true});
+  assert.match(f.render(),/data-web-notify-enabled[^>]*disabled/);
+  assert.doesNotMatch(f.render(),/data-web-notify-enabled[^>]*checked|data-web-push-test/);
 });
 test('unsynced notification settings and failed opt-out always offer a visible retry',async()=>{
   const f=fixture({permission:'granted'});

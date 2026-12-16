@@ -972,11 +972,10 @@ html[data-skin="waterdrop"] body .phone-shell > .view-stack-layer .favorite-card
 html[data-skin="waterdrop"] body .phone-shell > .view-stack-layer .pt-config-content > .category-tabs {background:var(--wd-card-fill);border:1px solid rgba(255,255,255,.24);border-top-color:rgba(255,255,255,.88);border-bottom-color:rgba(255,255,255,.46);border-radius:22px;box-shadow:var(--wd-card-shadow);-webkit-backdrop-filter:var(--wd-card-blur);backdrop-filter:var(--wd-card-blur);}
 html[data-skin="waterdrop"] body #view .model-ui .model-list,
 html[data-skin="waterdrop"] body #view .pt-config-content .caption-prompt-preview,
-html[data-skin="waterdrop"] body #view .android-keepalive-card label.cell,
 html[data-skin="waterdrop"] body #overlay .moment-picker-row,
 html[data-skin="waterdrop"] body #overlay .gender-picker .cell,
 html[data-skin="waterdrop"] body #overlay .forward-mode .cell,
-html[data-skin="waterdrop"] body #overlay .forward-mode ~ .section .forward-recipient, html[data-skin="waterdrop"] body .phone-shell > .view-stack-layer .model-ui .model-list, html[data-skin="waterdrop"] body .phone-shell > .view-stack-layer .pt-config-content .caption-prompt-preview, html[data-skin="waterdrop"] body .phone-shell > .view-stack-layer .android-keepalive-card label.cell {background:rgba(255,255,255,.40);border:0;border-radius:12px;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;}
+html[data-skin="waterdrop"] body #overlay .forward-mode ~ .section .forward-recipient, html[data-skin="waterdrop"] body .phone-shell > .view-stack-layer .model-ui .model-list, html[data-skin="waterdrop"] body .phone-shell > .view-stack-layer .pt-config-content .caption-prompt-preview {background:rgba(255,255,255,.40);border:0;border-radius:12px;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;}
 
 html[data-skin="waterdrop"] body #view .first-notice,
 html[data-skin="waterdrop"] body #view .notice-conditions, html[data-skin="waterdrop"] body .phone-shell > .view-stack-layer .first-notice, html[data-skin="waterdrop"] body .phone-shell > .view-stack-layer .notice-conditions {color:var(--accent-dark);}

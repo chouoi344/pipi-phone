@@ -95,8 +95,11 @@
     function invalidate(){initial=null;fingerprints.clear();cacheRevision=-1;}
     const stale=()=>Object.assign(new Error('本机缓存所属登录已变化'),{stale:true,code:'CACHE_STALE'});
     const nonce=()=>now().toString(36)+'-'+Math.random().toString(36).slice(2);
-    function ticket(){return available?storage.getItem(epochKey)||'0':'';}
-    function pointer(){if(!available)return null;try{const value=JSON.parse(storage.getItem(pointerKey)||'null');return scopeValid(value?.scope)&&value.ticket===ticket()&&!storage.getItem(pendingPrefix+value.scope)?value:null;}catch(error){if(error instanceof SyntaxError)return null;throw error;}}
+    function ticket(){
+      try{return available?storage.getItem(epochKey)||'0':'';}
+      catch(error){if(error.name==='SecurityError')return '';throw error;}
+    }
+    function pointer(){if(!available)return null;try{const value=JSON.parse(storage.getItem(pointerKey)||'null');return scopeValid(value?.scope)&&value.ticket===ticket()&&!storage.getItem(pendingPrefix+value.scope)?value:null;}catch(error){if(error instanceof SyntaxError||error.name==='SecurityError')return null;throw error;}}
     function peekScope(){return pointer()?.scope||'';}
     function emit(type,scope,extra={}){eventTarget?.dispatchEvent(new CustomEvent(type,{detail:{scope,...extra}}));}
     function close(scope){const pending=connections.get(scope);connections.delete(scope);pending?.then(db=>db.close(),()=>{});}
@@ -130,7 +133,7 @@
       return connections.get(scope);
     }
     async function transact(scope,names,mode,work,{write=false,unbound=false}={}){
-      if(!available)return null;const own=generation,stamp=ticket();
+      if(!available&&(!unbound||!indexedDB))return null;const own=generation,stamp=ticket();
       if(!unbound&&(peekScope()!==scope||write&&(boundScope!==scope||boundTicket!==stamp)))throw stale();
       const db=await open(scope);
       if(!unbound&&(own!==generation||stamp!==ticket()||peekScope()!==scope||write&&boundScope!==scope))throw stale();
@@ -144,18 +147,29 @@
     }
     function clearPhysical(scope){
       if(pendingClears.has(scope))return pendingClears.get(scope);
-      const task=Promise.resolve().then(()=>transact(scope,['meta','messages','drafts'],'readwrite',tx=>{for(const name of ['meta','messages','drafts'])tx.objectStore(name).clear();},{unbound:true})).then(()=>{storage.removeItem(pendingPrefix+scope);close(scope);return true;}).finally(()=>{if(pendingClears.get(scope)===task)pendingClears.delete(scope);});
+      const task=Promise.resolve().then(()=>transact(scope,['meta','messages','drafts'],'readwrite',tx=>{for(const name of ['meta','messages','drafts'])tx.objectStore(name).clear();},{unbound:true})).then(()=>{
+        try{storage?.removeItem(pendingPrefix+scope);}catch{}
+        close(scope);return true;
+      }).finally(()=>{if(pendingClears.get(scope)===task)pendingClears.delete(scope);});
       pendingClears.set(scope,task);return task;
     }
     function whenCleared(scope){if(scope)return pendingClears.get(scope)||(available&&storage.getItem(pendingPrefix+scope)?clearPhysical(scope):Promise.resolve(true));return Promise.all([...pendingClears.values()]).then(()=>true);}
     function clear(scope=peekScope()||boundScope||uiScope){
-      if(!available)return Promise.resolve(false);if(scope&&!scopeValid(scope))return Promise.reject(Error('本机缓存登录范围无效'));
+      if(!available)return indexedDB&&scopeValid(scope)?clearPhysical(scope):Promise.resolve(false);
+      if(scope&&!scopeValid(scope))return Promise.reject(Error('本机缓存登录范围无效'));
       if(!scope)return whenCleared();if(pendingClears.has(scope))return pendingClears.get(scope);
       const current=peekScope();
-      storage.setItem(pendingPrefix+scope,nonce());
-      if(!scope||current===scope){storage.setItem(epochKey,nonce());storage.removeItem(pointerKey);}
+      // Quota failures must not leave the old pointer usable or prevent the
+      // IndexedDB wipe and cross-tab revocation.
+      try{storage.setItem(pendingPrefix+scope,nonce());}catch{}
+      if(!scope||current===scope){
+        try{storage.setItem(epochKey,nonce());}catch{}
+        try{storage.removeItem(pointerKey);}catch{}
+      }
       const clearing=clearPhysical(scope);revoke(scope);
-      const signal={type:'clear',scope,id:nonce()};lastSignal=signal.id;storage.setItem(signalKey,JSON.stringify(signal));channel?.postMessage(signal);
+      const signal={type:'clear',scope,id:nonce()};lastSignal=signal.id;
+      try{storage.setItem(signalKey,JSON.stringify(signal));}catch{}
+      channel?.postMessage(signal);
       return clearing;
     }
     function collect(store,keys,done,fail){const result=new Map();if(!keys.length){done(result);return;}let left=keys.length;for(const key of keys){const request=store.get(key);request.onsuccess=()=>{try{result.set(key,request.result);if(!--left)done(result);}catch(error){fail(error);}};}}
@@ -363,8 +377,11 @@
   const api={create,checkpoint,displayState,message,ui,version,dbVersion,maxAge,limit,budget};
   if(typeof module==='object')module.exports=api;
   else{
-    let storage;try{storage=globalThis.localStorage;}catch(error){if(error.name!=='SecurityError')throw error;}
-    globalThis.PipiLocalCache=create({indexedDB:globalThis.indexedDB,storage,eventTarget:globalThis,BroadcastChannel:globalThis.BroadcastChannel});
+    let storage,database;
+    try{storage=globalThis.localStorage;storage?.getItem('pipi.logout-pending');}
+    catch(error){if(error.name!=='SecurityError')throw error;storage=undefined;}
+    try{database=globalThis.indexedDB;}catch(error){if(error.name!=='SecurityError')throw error;}
+    globalThis.PipiLocalCache=create({indexedDB:database,storage,eventTarget:globalThis,BroadcastChannel:globalThis.BroadcastChannel});
     const cache=globalThis.PipiLocalCache,controller=new AbortController(),stamp=cache.ticket();let consumed=false;
     const cancel=()=>{if(stamp!==cache.ticket())controller.abort();};
     const assertTicket=()=>{if(stamp!==cache.ticket())throw Object.assign(Error('登录状态已变化'),{stale:true});};

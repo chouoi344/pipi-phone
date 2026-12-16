@@ -9,7 +9,13 @@ async function fixture(t,{count=1,partial=false,segmentsEnabled=false,content='�
   const server=http.createServer(async(req,res)=>{
     let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);
     if(req.url==='/v1/images/generations'){
-      imageCalls++;const finish=failed=>{if(res.destroyed)return;res.setHeader('Content-Type','application/json');if(failed){res.statusCode=400;res.end('{"error":{"message":"isolated image failure"}}');}else res.end(JSON.stringify({data:[{b64_json:png}]}));};
+      imageCalls++;const finish=failed=>{
+        if(res.destroyed)return;
+        res.setHeader('Content-Type','application/json');
+        if(failed==='wrapped')return res.end(JSON.stringify({error:{type:'new_api_error',message:'上游余额已用完'}}));
+        if(failed){res.statusCode=400;res.end('{"error":{"message":"isolated image failure"}}');}
+        else res.end(JSON.stringify({data:[{b64_json:png}]}));
+      };
       if(partial&&imageCalls===1)finish(false);else pending.push(finish);return;
     }
     assert.equal(req.url,'/v1/chat/completions');chatCalls++;if(followUp&&chatCalls>1){if(holdFollowUp)await new Promise(resolve=>{releaseFollowUp=resolve;});res.setHeader('Content-Type','application/json');res.end(JSON.stringify({choices:[{message:{content:'这句先回复。'}}]}));return;}assert.ok(chatCalls<=(twoRounds?2:1),'A pending photo must not trigger an extra LLM request');
@@ -114,6 +120,18 @@ test('held photo failure produces one actual failure message and no extra model 
   const f=await fixture(t);f.pending[0](true);await until(()=>!f.photoBusy&&!f.runtime.isBusy(f.roleId),'photo fails');assert.equal(f.chatCalls,1);assert.equal(f.imageCalls,1);assert.equal(f.replies.filter(m=>m.type==='image').length,0);assert.equal(f.replies.at(-1).content,'刚才没拍成，改天我再补给你。');
 });
 
+test('聊天拍照的包装错误只在日志和任务保留具体原因，角色仍只发一次原有的失败气泡',async t=>{
+  const f=await fixture(t);f.pending[0]('wrapped');
+  await until(()=>!f.photoBusy,'wrapped photo rejection');
+  const state=f.getState(),execution=E.data(state),run=Object.values(execution.runs)[0];
+  const reason='上游余额不足，请联系服务商（HTTP 200）';
+  assert.equal(run.photoJobs[0].error,reason);
+  assert.equal(execution.actions.find(a=>a.result?.photoJobId===run.photoJobs[0].id).error,reason);
+  assert.equal(require('../lib/engine/usage.cjs').report(state).logs.items.find(row=>row.purpose==='image').error,reason);
+  assert.deepEqual(f.replies.map(m=>m.content),['这段话会先到。','我去拍一张。','刚才没拍成，改天我再补给你。']);
+  assert.equal(f.imageCalls,1);
+});
+
 test('定时提醒只发送拍照等待和失败气泡时，不记为实质交付',async t=>{
   const f=await fixture(t,{reminder:true,content:''});
   f.pending[0](true);
@@ -122,6 +140,8 @@ test('定时提醒只发送拍照等待和失败气泡时，不记为实质交�
   assert.deepEqual(f.replies.map(m=>m.content),['我去拍一张。','刚才没拍成，改天我再补给你。']);
   assert.equal(run.delivered,0);assert.equal(run.deliveryDelivered||0,0);
   assert.equal(run.status,'failed');assert.equal(state.engine.jobs[0].status,'failed');
+  assert.match(run.error,/isolated image failure/);
+  assert.equal(state.engine.jobs[0].lastError,run.photoJobs[0].error);
   assert.equal(state.roles[0].unread,2);
 });
 
@@ -141,6 +161,15 @@ test('crash checkpoint marks a pending photo interrupted and its action unknown;
   assert.equal(f.chatCalls,1);assert.equal(f.imageCalls,1);assert.equal(f.replies.filter(m=>m.type==='image').length,0);assert.equal(f.runtime.isBusy(f.roleId),false);
 });
 
+test('audit59 photo-only reply keeps image progress and sends one image without an invented or empty bubble',async t=>{
+  const f=await fixture(t,{content:'',waitText:''});
+  assert.deepEqual(f.replies,[]);
+  assert.equal(f.runtime.chatProgress(f.roleId).operation,'image');
+  f.pending[0](false);await until(()=>!f.photoBusy&&!f.runtime.isBusy(f.roleId),'silent photo completes');
+  assert.deepEqual(f.replies.map(item=>item.type),['image']);
+  assert.equal(f.getState().messages.find(m=>m.sender==='user').status,'sent');
+  assert.deepEqual([f.chatCalls,f.imageCalls],[1,1]);
+});
 test('multi-sentence photo waitText splits into separate bubbles before the image when segments are enabled',async t=>{
   const f=await fixture(t,{segmentsEnabled:true,content:'',waitText:'要求还挺多。等着。'});
   assert.deepEqual(f.replies.filter(m=>m.type==='text').map(m=>m.content),['要求还挺多。','等着。']);

@@ -6,7 +6,7 @@ final class KeepaliveSettingsTest {
     public static void main(String[] args)throws Exception{
         MainActivity activity=new MainActivity();
         String[][] brands={{"Xiaomi","小米 / HyperOS"},{"Redmi","小米 / HyperOS"},{"POCO","小米 / HyperOS"},{"HUAWEI","华为 / HarmonyOS"},{"HONOR","荣耀"},{"OPPO","OPPO / 一加"},{"realme","OPPO / 一加"},{"OnePlus","OPPO / 一加"},{"vivo","vivo / iQOO"},{"iQOO","vivo / iQOO"},{"Google","Android"}};
-        for(String[] brand:brands){android.os.Build.MANUFACTURER=brand[0];JSONObject state=new JSONObject(KeepaliveSettings.handle(activity,"{\"action\":\"get\"}"));check(state.getString("brand").equals(brand[1]),"manufacturer "+brand[0]+": expected "+brand[1]+", got "+state.getString("brand"));check(state.getJSONArray("steps").length()==3,"exactly three steps");check(!state.getBoolean("previewEnabled")&&!state.getBoolean("nameEnabled"),"native identity and body hidden by default");}
+        for(String[] brand:brands){android.os.Build.MANUFACTURER=brand[0];JSONObject state=new JSONObject(KeepaliveSettings.handle(activity,"{\"action\":\"get\"}"));check(state.getString("brand").equals(brand[1]),"manufacturer "+brand[0]+": expected "+brand[1]+", got "+state.getString("brand"));check(state.getJSONArray("steps").length()==3,"exactly three steps");check(state.getBoolean("previewEnabled")&&state.getBoolean("nameEnabled")&&state.getBoolean("lockscreenDetailEnabled")&&state.getBoolean("supportsNotificationDetails"),"new native installation has details");}
         android.os.Build.MANUFACTURER="Google";
         JSONObject generic=new JSONObject(KeepaliveSettings.handle(activity,"{\"action\":\"get\"}"));
         check(generic.getJSONArray("steps").getJSONObject(1).getString("detail").contains("会打开应用信息")&&generic.getJSONArray("steps").getJSONObject(1).getString("detail").contains("直接跳过"),"generic autostart names the actual fallback and optional step");
@@ -36,6 +36,12 @@ final class KeepaliveSettingsTest {
         for(String[] brand:brands){android.os.Build.MANUFACTURER=brand[0];activity.components.clear();JSONObject opened=new JSONObject(KeepaliveSettings.handle(activity,"{\"action\":\"open\",\"step\":\"background\"}"));check(opened.getBoolean("opened"),"unavailable OEM setting has a reachable standard fallback");check(opened.getString("route").equals("应用信息"),"fallback does not claim the OEM setting was found");}
         activity.denyAll=true;check(!new JSONObject(KeepaliveSettings.handle(activity,"{\"action\":\"open\",\"step\":\"autostart\"}")).getBoolean("ok"),"no available activity is a visible failure");
         check(!new JSONObject(KeepaliveSettings.handle(activity,"{\"action\":\"open\",\"step\":\"notification_channel\"}")).getBoolean("ok"),"unavailable notification and fallback pages report failure");
+        for(boolean value:new boolean[]{false,true}){
+            JSONObject next=new JSONObject(KeepaliveSettings.handle(activity,"{\"action\":\"details\",\"enabled\":"+value+"}"));
+            check(next.getBoolean("nameEnabled")==value && next.getBoolean("previewEnabled")==value &&
+                    next.getBoolean("lockscreenDetailEnabled")==value,"combined notification details");
+        }
+        check(!new JSONObject(KeepaliveSettings.handle(activity,"{\"action\":\"details\",\"enabled\":\"true\"}")).getBoolean("ok"),"details require a boolean");
         System.out.println("KeepaliveSettingsTest PASS checks="+checks);
     }
 }

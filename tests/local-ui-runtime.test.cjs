@@ -58,11 +58,11 @@ test('a pending offline logout cannot revoke a new Cookie session between status
   const old=await request('/api/setup',{body:{password}}),fresh=await request('/api/login',{body:{password}});assert.equal(old.response.status,200);assert.equal(fresh.response.status,200);assert.notEqual(old.value.appSessionScope,fresh.value.appSessionScope);
   const statusA=(await request('/api/status',{cookie:old.cookie})).value,marker=new Map([['pending',statusA.appSessionScope]]),calls=[];
   const scope=vm.createContext({logoutPendingKey:'pending',csrf:fresh.value.csrfToken,localStorage:{getItem:key=>marker.get(key)||null,removeItem:key=>marker.delete(key)},api:async(url,body,method,internal,options)=>{calls.push({url,headers:options?.headers});const result=await request(url,{cookie:fresh.cookie,body,headers:options?.headers});if(!result.response.ok)throw Object.assign(Error(result.value.error),{status:result.response.status,code:result.value.code});return result.value;}});
-  vm.runInContext(product('reconcilePendingLogout')+'globalThis.reconcile=reconcilePendingLogout;',scope);const aligned=await scope.reconcile(statusA);
+  vm.runInContext(product('pendingLogout')+product('clearPendingLogout')+product('reconcilePendingLogout')+'globalThis.reconcile=reconcilePendingLogout;',scope);const aligned=await scope.reconcile(statusA);
   assert.equal(calls[0].headers['X-CSRF-Token'],statusA.csrfToken);assert.equal(calls[0].headers['Content-Type'],'application/json');assert.deepEqual(calls.map(call=>call.url),['/api/logout','/api/status']);assert.equal(aligned.appSessionScope,fresh.value.appSessionScope);assert.equal(aligned.authenticated,true);assert.equal(marker.size,0);assert.equal((await request('/api/status',{cookie:fresh.cookie})).value.authenticated,true);
 });
 test('a delayed logout response only removes its own original pending marker',async()=>{
   const a='a'.repeat(64),b='b'.repeat(64),marker=new Map([['pending',a]]);let requests=0;
   const scope=vm.createContext({logoutPendingKey:'pending',localStorage:{getItem:key=>marker.get(key)||null,removeItem:key=>marker.delete(key)},api:async()=>{requests++;marker.set('pending',b);return {};}});
-  vm.runInContext(product('reconcilePendingLogout')+'globalThis.reconcile=reconcilePendingLogout;',scope);await scope.reconcile({authenticated:true,appSessionScope:a,csrfToken:'old'});assert.equal(requests,1);assert.equal(marker.get('pending'),b);
+  vm.runInContext(product('pendingLogout')+product('clearPendingLogout')+product('reconcilePendingLogout')+'globalThis.reconcile=reconcilePendingLogout;',scope);await scope.reconcile({authenticated:true,appSessionScope:a,csrfToken:'old'});assert.equal(requests,1);assert.equal(marker.get('pending'),b);
 });

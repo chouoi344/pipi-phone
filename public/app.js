@@ -5,7 +5,7 @@
   const toastEl = document.getElementById('toast');
   // Native layout/interaction reference: alexiscn/WeChatSwift (MIT code).
   // UI icons use Lucide (ISC/MIT) in /icons/ui and WeUI Icon (MIT) / MDI (Apache-2.0) in /vendor/native-icons.
-  const iconVersion = '0.16.2';
+  const iconVersion = '0.16.3';
   const legacySkinLayout = /Android 10[; )].* Chrome\/74\./.test(globalThis.navigator?.userAgent||"");
   if(legacySkinLayout) document.documentElement.dataset.legacySkinLayout='true';
   const assetIcon = (name, color = false, cls = '') => color
@@ -966,6 +966,31 @@
     parent.restoreLifeScroll?.();
     window.Pipi?.syncNativeChrome?.();
   }
+  function pickFiles({accept, multiple=false, capture, id}, receive) {
+    // WebKit needs input.click() inside the original tap. Only defer delivery.
+    systemFilePicker?.remove();
+    const opened=route, epoch=authEpoch;
+    const input=Object.assign(document.createElement('input'),{type:'file',hidden:true,accept,multiple});
+    if(id)input.id=id;
+    if(capture)input.setAttribute('capture',capture);
+    systemFilePicker=input;
+    const current=()=>opened===route&&epoch===authEpoch;
+    const cleanup=()=>{
+      input.onchange=input.oncancel=null;
+      input.remove();
+      if(systemFilePicker===input)systemFilePicker=null;
+    };
+    input.onchange=input.oncancel=async event=>{
+      const active=systemFilePicker===input;
+      const files=event?.type==='cancel'?[]:[...input.files];
+      cleanup();
+      if(!active)return;
+      await afterOverlayBack();
+      if(current())await receive(files,current);
+    };
+    document.body.append(input);
+    try{input.click();}catch(error){cleanup();throw error;}
+  }
   function actionSheet(caption, actions) {
     const parent=captureModalParent();modalCloseCallback=parent?()=>restoreModalParent(parent):null;
     modalReturnFocus=document.activeElement;modalOpen = true;
@@ -983,8 +1008,11 @@
       if(!el.isConnected||overlay.lastElementChild?.sheetExit)return;
       const action=actions[Number(el.dataset.sheet)];
       closeModal();
-      await afterOverlayBack();
-      try { await action.run(); } catch (err) { toast(err.message,false,'error'); }
+      try {
+        if(action.pickFile)return action.pickFile();
+        await afterOverlayBack();
+        await action.run();
+      } catch (err) { toast(err.message,false,'error'); }
     });
   }
   function openPickerSheet(title,content,bind){
@@ -1540,7 +1568,7 @@
     const saved=window.PipiPageState?.restore();if(!saved)return null;
     if(!sessionConfirmed)mediaThumbnails=saved.mediaThumbnails===true;
     legacyDraftsLoaded=true;
-    sessionStorage.removeItem(chatDraftKey);
+    try{sessionStorage.removeItem(chatDraftKey);}catch{}
     for(const draft of drafts.values()){draft.text='';draft.quote='';}
     composeText='';quoteId='';
     for(const draft of saved.drafts)if(roleById(draft.roleId)){drafts.set(draft.roleId,{text:draft.text,quote:draft.quote||'',selection:draft.selection,scroll:draft.scroll});}
@@ -3197,7 +3225,7 @@
     }catch(err){
       if(epoch!==authEpoch||err.stale||pending.cancelled)return false;
       if(pending.observed)return true;
-      failedSends.set(requestId,item);
+      failedSends.set(requestId,{...item,error:err.message});
       const warning=window.PipiFeatures?.saveFailedDrafts?.();
       toast(warning?err.message+' '+warning:err.message);
       return false;
@@ -3252,7 +3280,7 @@
     };
     // The previous failure notice sits over the actions on compact screens.
     toastEl.onclick?.();
-    actionSheet('这条消息尚未确认送达',[
+    actionSheet('这条消息尚未确认送达'+(item.error?' · '+item.error:''),[
       {label:'重试',run:()=>retry()},
       {label:'编辑',run:edit},
       {label:'删除',danger:true,run:()=>{if(current())confirmDialog('移除这条未确认消息？','只移除本机的重试记录。',()=>{if(current())remove();},'删除');}}
@@ -3454,18 +3482,46 @@
     try{sessionStorage.removeItem(chatDraftKey);sessionStorage.removeItem(browserPositionKey);}catch(error){console.warn('旧页面恢复信息清理失败',error);}
     history.replaceState({pipi:true,route:{...route},stack:[]},'');
   }
+  // An unreadable marker is different from a confirmed absence. Never preload
+  // a private checkpoint in that case, even when the server is unreachable.
+  function pendingLogout(){
+    let scope;
+    try{scope=localStorage.getItem(logoutPendingKey)||'';}catch{scope=null;}
+    if(scope)return scope;
+    try{return sessionStorage.getItem(logoutPendingKey)||pendingLogout.memory||scope;}
+    catch{return pendingLogout.memory||scope;}
+  }
+  function clearPendingLogout(scope){
+    if(!scope)return;
+    if(pendingLogout.memory===scope)pendingLogout.memory='';
+    for(const key of ['localStorage','sessionStorage']){
+      try{
+        const storage=globalThis[key];
+        if(storage.getItem(logoutPendingKey)===scope)storage.removeItem(logoutPendingKey);
+      }catch{}
+    }
+  }
   async function logout(){
     const token=csrf,originalScope=sessionScope;
-    localStorage.setItem(logoutPendingKey,originalScope);
-    renderAuth(false,'本机内容已清除，正在向服务器退出登录…');
+    try{localStorage.setItem(logoutPendingKey,originalScope);}
+    catch{
+      try{sessionStorage.setItem(logoutPendingKey,originalScope);}
+      catch{pendingLogout.memory=originalScope;}
+    }
+    renderAuth(false,'正在向服务器退出登录…');
     try{
       await api('/api/logout',{},'POST',true,{headers:{'Content-Type':'application/json','X-CSRF-Token':token}});
-      if(localStorage.getItem(logoutPendingKey)===originalScope)localStorage.removeItem(logoutPendingKey);renderAuth(false);
-    }catch(error){if(error.status===403||error.code==='SESSION_CHANGED'){await boot();return;}renderAuth(false,'本机内容已清除；服务器注销尚未完成。请联网后点“重新连接”重试。');}
+      clearPendingLogout(originalScope);renderAuth(false);
+    }catch(error){
+      if(error.stale)return;
+      if(error.status===403||error.code==='SESSION_CHANGED'){await boot();return;}
+      const message=pendingLogout.memory===originalScope?'服务器注销尚未完成。请保持此页打开，联网后重试。':'服务器注销尚未完成。请联网后点“重新连接”重试。';
+      renderAuth(false,message);bootProblem=message;scheduleConnectionRecovery();
+    }
   }
   async function reconcilePendingLogout(status){
-    const originalScope=localStorage.getItem(logoutPendingKey);if(!originalScope)return status;
-    const clear=()=>{if(localStorage.getItem(logoutPendingKey)===originalScope)localStorage.removeItem(logoutPendingKey);};
+    const originalScope=pendingLogout();if(!originalScope)return status;
+    const clear=()=>clearPendingLogout(originalScope);
     if(!status.authenticated||status.appSessionScope!==originalScope){clear();return status;}
     try{
       await api('/api/logout',{},'POST',true,{headers:{'Content-Type':'application/json','X-CSRF-Token':status.csrfToken}});
@@ -3480,7 +3536,7 @@
   }
   function renderAuth(setup, connectionError = '') {
     authEpoch++;
-    const preserveCache=Boolean(connectionError)&&!localStorage.getItem(logoutPendingKey);
+    const preserveCache=Boolean(connectionError)&&!pendingLogout();
     authSetup=setup;csrf='';state=null;
     viewStack.reset();
     clearSessionMemory({preserveCache});
@@ -3562,7 +3618,7 @@
     const scope=cache.peekScope?.(),nativeScope=document.querySelector('meta[name="pipi-offline-scope"]'),media=scope&&(!nativeScope||nativeScope.content===scope)?Promise.resolve(bindMedia(scope)):Promise.resolve();
     const stored=await cache.preload();
     performance.mark?.('pipi:checkpoint-read');
-    if(!stored?.checkpoint||epoch!==authEpoch||gate.cancelled||state||localStorage.getItem(logoutPendingKey)||gate.scope&&gate.scope!==stored.scope)return false;
+    if(!stored?.checkpoint||epoch!==authEpoch||gate.cancelled||state||pendingLogout()!==''||gate.scope&&gate.scope!==stored.scope)return false;
     if(nativeScope&&nativeScope.content!==stored.scope)return false;
     await media;
     if(epoch!==authEpoch||gate.cancelled||state||gate.scope&&gate.scope!==stored.scope)return false;
@@ -3599,14 +3655,13 @@
     const ticket=window.PipiLocalCache?.ticket?.();
     if(!performance.getEntriesByName('pipi:local-cache-start').length)performance.mark('pipi:local-cache-start');
     const skipLocalPreload=Boolean(window.__pipiLocalMode);
-    const local=!state&&!localStorage.getItem(logoutPendingKey)&&!skipLocalPreload?restoreLocalSession(epoch,gate).catch(error=>{console.warn('本机聊天副本无法读取',error);return false;}):Promise.resolve(false);
+    const local=!state&&pendingLogout()===''&&!skipLocalPreload?restoreLocalSession(epoch,gate).catch(error=>{console.warn('本机聊天副本无法读取',error);return false;}):Promise.resolve(false);
     const remote=api('/api/status',undefined,'GET',true,{signal:gate.controller.signal});
     let status;
     try{status=await remote;}catch(error){await local;throw error;}
       if(epoch!==authEpoch||gate.cancelled)return;
       gate.scope=status.appSessionScope||'';
       configurePublicStatus(status);lastStatus=status;restoreLocalModeNavigation();
-      if(!status.authenticated){localStorage.removeItem(logoutPendingKey);renderAuth(status.setupRequired);return;}
       status=await reconcilePendingLogout(status);
       if(epoch!==authEpoch||gate.cancelled)return;
       if(!status.authenticated){renderAuth(status.setupRequired);return;}
@@ -3704,6 +3759,7 @@
     currentChatRoleId:()=>route.name==='chat'?route.arg:'',
     sessionScope:()=>sessionScope,
     notificationRevision:()=>state?.revision,
+    isSessionConfirmed:()=>sessionConfirmed,
     mayClearNotice:id=>sessionWritable()&&!window.PipiPageState?.hasPendingChat?.()&&!roleById(id)?.unread,
     openChat:openIncomingChat,
     openUnreadChats:()=>openIncomingChat(null,{unreadList:true}),
@@ -3795,7 +3851,7 @@
   } = window.PipiAppModules.settingsPages({
     dismissToast,
     overlay, icons, sessionWritable, connection, routes,
-    navStack, afterOverlayBack, esc, safeImage, roleById,
+    navStack, pickFiles, afterOverlayBack, esc, safeImage, roleById,
     roleName, avatar, toast, setState, scheduleRender,
     api, apiRaw, act, closeModal, openModal,
     openPage, confirmDialog, field, formValues, changedFields,
@@ -3865,12 +3921,12 @@
     get pressActive() { return pressActive; }
   });
   window.PipiExpiry={sync:syncExpiredMedia};
-  window.Pipi={savedPersonaRoute,scheduleRender,isLocalMode,blockServerOnly,localModeRouteFallback,finishChatModelGuide,continueChatModelGuide,takeChatModelGuide,uiIcon,mediaLimits,ensureMetadata:ensureInteractionMetadata,flushPendingRender:flushRender,getState:displayState,supportsMomentExclusions:()=>momentExclusions,api,apiRaw,act,receiveState,updateTyping,syncChatProgress,readImage,readProfileImage,sniffImageMime,detectAnimatedImage,decodeImageSource,encodeCanvas,supportsWebpEncode,readBlobData,uploadMedia,uploadImage,uploadImageData,uploadProfileImage,showView,goBack,afterOverlayBack,jumpToMessage,openChatMessage:jumpToMessage,preserveChatLayout:callback=>{const snapshot=captureChatLayout();callback();restoreChatLayout(snapshot);},scrollChatToBottom:(roleId,{closeTools=false}={})=>{forceBottomRole=roleId;chatScrolls.delete(roleId);if(route.name==='chat'&&route.arg===roleId){if(closeTools&&panel==='more')changeComposerMode('');scrollChat();}},replaceView:(name,arg)=>showView(name,arg,false,true),openModal,closeModal,openPage,openNestedPage,openChildDialog,closeChildDialog,closePage:closeModal,openPhoto:lightbox,actionSheet,openPickerSheet,confirmDialog,toast,esc,avatar,icons,refresh,setState,registerRoute:(name,renderer)=>routes.set(name,renderer)};
+  window.Pipi={savedPersonaRoute,scheduleRender,isLocalMode,blockServerOnly,localModeRouteFallback,finishChatModelGuide,continueChatModelGuide,takeChatModelGuide,uiIcon,mediaLimits,ensureMetadata:ensureInteractionMetadata,flushPendingRender:flushRender,getState:displayState,supportsMomentExclusions:()=>momentExclusions,api,apiRaw,act,receiveState,updateTyping,syncChatProgress,readImage,readProfileImage,sniffImageMime,detectAnimatedImage,decodeImageSource,encodeCanvas,supportsWebpEncode,readBlobData,uploadMedia,uploadImage,uploadImageData,uploadProfileImage,showView,goBack,afterOverlayBack,jumpToMessage,openChatMessage:jumpToMessage,preserveChatLayout:callback=>{const snapshot=captureChatLayout();callback();restoreChatLayout(snapshot);},scrollChatToBottom:(roleId,{closeTools=false}={})=>{forceBottomRole=roleId;chatScrolls.delete(roleId);if(route.name==='chat'&&route.arg===roleId){if(closeTools&&panel==='more')changeComposerMode('');scrollChat();}},replaceView:(name,arg)=>showView(name,arg,false,true),openModal,closeModal,openPage,openNestedPage,openChildDialog,closeChildDialog,closePage:closeModal,openPhoto:lightbox,actionSheet,pickFiles,openPickerSheet,confirmDialog,toast,esc,avatar,icons,refresh,setState,registerRoute:(name,renderer)=>routes.set(name,renderer)};
   window.Pipi.isReadOnly=()=>!sessionWritable();
   window.Pipi.copyText=copyText;
   window.Pipi.checkupEnvironment=checkupEnvironment;
   window.Pipi.onStateChange=onStateChange;
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&route.name==='android-keepalive')refresh();});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&['android-keepalive','web-notifications'].includes(route.name))refresh();});
   window.addEventListener('pipi:notification-permission',()=>{if(route.name==='android-keepalive')refresh();});
   window.Pipi.imageThumbnail=imageThumbnail;window.Pipi.bindImageThumbnails=bindImageThumbnails;
   window.Pipi.optimizeListRows=optimizeListRows;

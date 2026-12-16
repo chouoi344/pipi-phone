@@ -34,17 +34,17 @@ function atomicDatabase(){
   return {indexedDB,rows,get opens(){return opens;}};
 }
 
-test('web notifications stay private by default and never write storage before the user enables them',async()=>{
-  const f=fixture();assert.equal(f.api.webPreferences().enabled,false);assert.equal(f.api.webPreferences().preview,false);f.api.setWebPreview(true);await f.api.setWebEnabled(false);f.deliver();assert.equal(f.document.title,'【1条新消息】屁屁机');assert.equal(f.desktop.length,0);assert.equal(f.storage.size,0);assert.equal(f.writes.length,0);
+test('web notifications default to details but stay disabled and never write storage before the user enables them',async()=>{
+  const f=fixture();assert.equal(f.api.webPreferences().enabled,false);assert.equal(f.api.webPreferences().preview,true);f.api.setWebPreview(true);await f.api.setWebEnabled(false);f.deliver();assert.equal(f.document.title,'【1条新消息】屁屁机');assert.equal(f.desktop.length,0);assert.equal(f.storage.size,0);assert.equal(f.writes.length,0);
 });
 
 test('web permission is requested synchronously inside the enabling click and preference changes round-trip',async()=>{
-  const f=fixture({permission:'default'}),result=f.api.setWebEnabled(true);assert.equal(f.permissionCalls,1);assert.equal(f.storage.size,0);assert.equal((await result).enabled,true);assert.equal(f.api.webPreferences().preview,false);
+  const f=fixture({permission:'default'}),result=f.api.setWebEnabled(true);assert.equal(f.permissionCalls,1);assert.equal(f.storage.size,0);assert.equal((await result).enabled,true);assert.equal(f.api.webPreferences().preview,true);
   assert.equal(f.api.setWebPreview(true).preview,true);assert.equal((await f.api.setWebEnabled(false)).enabled,false);assert.equal(f.api.setWebPreview(false).preview,true);assert.equal(f.permissionCalls,1);
 });
 
-test('web hidden delivery includes the current chat, defaults to a private body and focuses the existing opener',async()=>{
-  const f=fixture();await f.api.setWebEnabled(true);f.deliver();await tick();assert.equal(f.desktop.length,1);assert.equal(f.desktop[0].title,'屁屁机');assert.equal(f.desktop[0].options.body,'收到新消息');assert.equal(f.desktop[0].options.tag,'pipi-role-one');assert.equal(f.desktop[0].options.renotify,true);assert.equal(f.desktop[0].options.data.roleId,'one');f.document.hidden=false;f.desktop[0].onclick();assert.deepEqual(f.opens,['one']);assert.equal(f.document.title,'屁屁机');assert.equal(f.desktop[0].closed,true);
+test('web hidden delivery includes the current chat, defaults to sender and preview and focuses the existing opener',async()=>{
+  const f=fixture();await f.api.setWebEnabled(true);f.deliver();await tick();assert.equal(f.desktop.length,1);assert.equal(f.desktop[0].title,'备注一');assert.equal(f.desktop[0].options.body,'消息正文');assert.equal(f.desktop[0].options.tag,'pipi-role-one');assert.equal(f.desktop[0].options.renotify,true);assert.equal(f.desktop[0].options.data.roleId,'one');f.document.hidden=false;f.desktop[0].onclick();assert.deepEqual(f.opens,['one']);assert.equal(f.document.title,'屁屁机');assert.equal(f.desktop[0].closed,true);
 });
 
 test('web blurred current conversation notifies even after its server unread count was already cleared',async()=>{
@@ -100,7 +100,7 @@ test('web notifications fall back to the constructor without a controller and ex
 });
 
 test('web denied, unsupported and insecure permission paths keep a real title reminder without requesting permission',async()=>{
-  for(const options of [{permission:'denied'},{notification:false},{secure:false,permission:'default'}]){const f=fixture(options);await f.api.setWebEnabled(true);f.deliver();assert.equal(f.api.webPreferences().enabled,true);assert.equal(f.permissionCalls,0);assert.equal(f.desktop.length,0);assert.equal(f.document.title,'【1条新消息】屁屁机');assert.equal(f.storage.has(lastKey),false);}
+  for(const options of [{permission:'denied'},{notification:false},{secure:false,permission:'default'}]){const f=fixture(options);await f.api.setWebEnabled(true);f.deliver();assert.equal(f.api.webPreferences().enabled,false);assert.equal(f.permissionCalls,0);assert.equal(f.desktop.length,0);assert.equal(f.document.title,'【1条新消息】屁屁机');assert.equal(f.storage.has(lastKey),false);}
 });
 
 test('native notifications never call browser APIs, write web preferences or modify the document title',async()=>{
@@ -159,4 +159,29 @@ test('two pending notifications for the same chat do not flash the older message
   f.deliver('older');await tick();f.deliver('latest');await tick();
   ready({showNotification:async(_title,options)=>shown.push(options.data.messageId)});await tick();
   assert.deepEqual(shown,['latest']);
+});
+
+test('legacy privacy combinations survive enabling and only a deliberate detail toggle changes both fields',async()=>{
+  for(const saved of [{showName:false,showBody:false},{showName:true,preview:false},{showName:false,preview:true},{preview:true},true]){
+    const f=fixture({storage:new Map([[preferenceKey,JSON.stringify(saved)]])});
+    await f.api.setWebNotifications(true);
+    assert.equal(f.api.webPreferences().showName,saved.showName===true);
+    assert.equal(f.api.webPreferences().preview,saved.preview===true);
+    for(const on of [false,true]){
+      await f.api.setWebPrivacy('details',on);
+      const prefs=f.api.webPreferences();assert.equal(prefs.showName,on);assert.equal(prefs.preview,on);
+    }
+  }
+});
+test('desktop avatars are limited to same-origin media with details enabled',async()=>{
+  const media='/api/media/'+'a'.repeat(64)+'.jpg';
+  for(const avatar of [media,'https://example.org'+media,'//example.org'+media,media+'?leak',null]){
+    const f=fixture();await f.api.setWebNotifications(true);
+    const roles=[{id:'one',name:'名字',remark:'备注',unread:1,avatar}];
+    f.deliver('first',{roles});await tick();
+    assert.equal(f.desktop[0].options.icon,avatar===media?media:'/icons/pipi-192.png');
+    await f.api.setWebPrivacy('details',false);f.deliver('next',{roles});await tick();
+    assert.equal(f.desktop[1].options.icon,'/icons/pipi-192.png');
+    assert.equal(f.desktop[1].options.body,'收到新消息');assert.equal(f.desktop[1].title,'屁屁机');
+  }
 });

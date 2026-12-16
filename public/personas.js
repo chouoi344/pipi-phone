@@ -441,24 +441,20 @@
     voices.then(show).catch(error=>{if(root.isConnected&&editor===session){draw([]);status.textContent=error.message;}});
   }
   function chooseFile(accept,read){
-    const input=document.createElement('input');
-    input.type='file';input.accept=accept;
-    input.onchange=async()=>{
-      const file=input.files?.[0];
-      if(file)try{await read(file);}catch(error){P().toast(error.message,true);}
-    };
-    input.click();
+    P().pickFiles({accept},async ([file],current)=>{
+      if(file)try{await read(file,current);}catch(error){if(current())P().toast(error.message,true);}
+    });
   }
   function pickImage(index,key){
     const session=editor;
-    chooseFile('image/png,image/jpeg,image/webp,image/gif',async file=>{
+    chooseFile('image/png,image/jpeg,image/webp,image/gif',async (file,current)=>{
       if(editor!==session||session.busy)return;
       session.busy=true;
       P().refresh();
       try{
         const url=index===undefined?await P().uploadProfileImage(file,{requireUrl:true}):
           await P().uploadImageData(await P().uploadImage(file),{requireUrl:true});
-        if(editor!==session)return;
+        if(!current()||editor!==session)return;
         if(!imageUrl(url))throw new Error('图片上传未完成，请重新选择');
         if(index===undefined)session.draft.avatar=url;
         else{
@@ -470,7 +466,7 @@
   }
   function avatarMenu(){
     const p=editor.draft;
-    P().actionSheet('更换头像',[{label:'上传头像',run:()=>pickImage()},
+    P().actionSheet('更换头像',[{label:'上传头像',pickFile:()=>pickImage()},
       ...(p.avatar?[{label:'移除头像',danger:true,run:()=>{p.avatar='';P().refresh();}}]:[])]);
   }
   function picture(key,index){
@@ -496,9 +492,9 @@
   }
   function importPreset(folderId){
     const page=document.querySelector('#view');
-    chooseFile('.txt,text/plain',async selected=>{
+    chooseFile('.txt,text/plain',async (selected,current)=>{
       const prompt=await readText(selected);
-      if(page===document.querySelector('#view')&&page.querySelector('.rp-library')?.dataset.folder===folderId)openEditor('',folderId,{name:selected.name.replace(/\.txt$/i,'').slice(0,80),prompt});
+      if(current()&&page===document.querySelector('#view')&&page.querySelector('.rp-library')?.dataset.folder===folderId)openEditor('',folderId,{name:selected.name.replace(/\.txt$/i,'').slice(0,80),prompt});
     });
   }
   function writePrompt(){
@@ -519,10 +515,10 @@
     const upload=document.createElement('button');
     upload.type='button';upload.id='rp-upload';upload.textContent='导入 TXT';
     form.querySelector('.modal-header').lastElementChild.replaceWith(upload);
-    upload.onclick=()=>chooseFile('.txt,text/plain',async selected=>{
+    upload.onclick=()=>chooseFile('.txt,text/plain',async (selected,current)=>{
       const token=++revision;
       const text=await readText(selected);
-      if(!root.isConnected||revision!==token)return;
+      if(!current()||editor!==session||!root.isConnected||revision!==token)return;
       const apply=()=>{
         if(token!==revision||editor!==session)return;
         field.value=text;count();
@@ -800,7 +796,7 @@
         case 'create-friend':createFriend(id);break;
         case 'menu':menu(id);break;
         case 'create':edit('',folderId);break;
-        case 'create-menu':P().actionSheet('新建',[{label:'新建人设',run:()=>edit('',folderId)},{label:'导入 TXT 人设',run:()=>importPreset(folderId)},...(!folderId?[{label:'新建文件夹',run:createFolder}]:[])]);break;
+        case 'create-menu':P().actionSheet('新建',[{label:'新建人设',run:()=>edit('',folderId)},{label:'导入 TXT 人设',pickFile:()=>importPreset(folderId)},...(!folderId?[{label:'新建文件夹',run:createFolder}]:[])]);break;
       }
     });
     wire(view);

@@ -1,0 +1,533 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os');
+const {chromium}=require(process.env.PIPI_PLAYWRIGHT_MODULE||'playwright');
+const {createApp}=require('../server.cjs'),S=require('../lib/state.cjs'),Models=require('../lib/engine/models.cjs');
+const baseUrl='https://example.invalid/v1';
+const kinds=['chat','tts','image','stt','embedding','rerank'];
+function seed(){
+  const state=S.initial();
+  for(const m of require('../lib/engine/registry.cjs').modules)
+    if(m.settings.some(item=>item.key==='enabled'))state.settings.modules[m.id]={enabled:false};
+  const ai=Models.sanitize(state.settings.ai);
+  for(const id of ['alpha','beta'])ai.sources.push({id,name:id==='alpha'?'测试服务商':'另一个渠道',baseUrl,key:'mock-only',kinds});
+  for(const kind of kinds)ai.models.push({sourceId:'alpha',id:kind,kind,model:kind==='chat'?'demo-pro':'test-'+kind,capabilities:kind==='chat'?['text','image']:[]});
+  Object.assign(ai.assign,{...Object.fromEntries(kinds.map(kind=>[kind,kind])),chatSelections:['chat'],caption:'chat'});
+  Models.save(state,ai);return state;
+}
+test('三种皮肤的发现、模型仓库、选择器和原地增删，模型列表使用本地替身',async t=>{
+  const root=await fs.realpath(process.env.PIPI_VALIDATION_DIR||os.tmpdir());
+  const dir=await fs.mkdtemp(path.join(root,'repo-check-')),errors=[],calls=[];
+  let browser,app,page;
+  t.after(async()=>{
+    try{await browser?.close();}finally{
+      try{await app?.close();}finally{
+        assert.equal(path.dirname(dir),root);assert.match(path.basename(dir),/^repo-check-\w{6}$/);
+        await fs.rm(dir,{recursive:true,force:true,maxRetries:3});
+        await assert.rejects(fs.access(dir),{code:'ENOENT'});
+        console.log('Removed',dir);
+      }
+    }
+  });
+  t.mock.method(globalThis,'fetch',async()=>({ok:false}));
+  t.mock.method(require('../lib/providers.cjs'),'request',async(_,route,options)=>{
+    calls.push([route,options.method]);assert.equal(route,'/models');assert.equal(options.method,'GET');
+    return {data:Array.from({length:43},(_,i)=>({id:'demo-'+(i+1),supports_vision:true,context_length:32000}))};
+  });
+  app=createApp({host:'127.0.0.1',port:0,dataDir:dir,initialState:seed,mediaTimers:false,resetPassword:false,
+    fcm:{credentialFile:''},updates:{updateDir:''},providerUrlAllowlist:[baseUrl]});
+  const origin='http://127.0.0.1:'+(await app.listen()).port;
+  browser=await chromium.launch({executablePath:process.env.PIPI_BROWSER_EXECUTABLE});
+  page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:'block',reducedMotion:'reduce'});
+  page.setDefaultTimeout(3500);
+  page.on('pageerror',err=>errors.push(err.message));
+  await page.route('**/*',route=>{
+    const url=new URL(route.request().url());
+    if(url.origin!==origin||/^\/api\/(chat$|engine\/models\/test)/.test(url.pathname)){
+      errors.push('unexpected '+url.pathname);return route.abort();
+    }
+    return route.continue();
+  });
+  const setup=await page.request.post(origin+'/api/setup',{headers:{Origin:origin},data:{displayName:'隔离测试',password:'Test-only-143-abc'}});
+  assert.equal(setup.status(),200);
+  await page.addInitScript(()=>localStorage.setItem('pipi.first-use-notice.seen','1'));
+  const loc=s=>page.locator(s),click=s=>loc(s).click(),view=s=>loc('#view '+s);
+  const back=()=>click('#view .back-btn'),tab=key=>click('#view .bottom-tabs [data-nav="'+key+'"]');
+  const screen=id=>loc('#view[data-route="'+id+'"]').waitFor();
+  const shot=async name=>{
+    if(process.env.PIPI_REPO_SHOTS)await page.screenshot({path:path.join(process.env.PIPI_REPO_SHOTS,name+'.png'),animations:'disabled'});
+  };
+  const noSheet=()=>page.waitForFunction(()=>!document.querySelector('#overlay').childElementCount);
+  const escape=async()=>{await page.keyboard.press('Escape');await noSheet();};
+  const checkSheet=async(title,submit)=>{
+    const sheet=loc('#overlay > .model-sheet');
+    await sheet.waitFor();
+    assert.equal(await sheet.locator('h3').first().innerText(),title);
+    assert.equal(await sheet.locator('.modal-close:visible').count(),0);
+    assert.equal(await sheet.locator('.modal-submit:visible').count(),Number(submit));
+    assert.ok(await sheet.evaluate(el=>{
+      const rect=el.getBoundingClientRect(),frame=document.querySelector('.phone-shell').getBoundingClientRect();
+      return rect.left>=frame.left-1&&rect.right<=frame.right+1&&rect.bottom<=frame.bottom+1&&rect.top>=frame.top-1;
+    }),title);
+  };
+  try{
+    await page.goto(origin);await screen('chats');
+    for(const [skin,width,height] of [['classic',320,640],['moon',390,844],['waterdrop',1280,900]]){
+      await page.setViewportSize({width,height});
+      await page.evaluate(skin=>{PipiSkins.configure({waterdropActivated:true,moonActivated:true});PipiSkins.select(skin);},skin);
+      assert.equal(await page.evaluate(()=>document.documentElement.dataset.skin),skin);
+      for(const name of ['me','discover','chats','contacts','me','chats','discover','contacts','chats','me','contacts','discover']){
+        await tab(name);await screen(name);
+        assert.equal(await view('.bottom-tabs .tab:visible').count(),4);
+        assert.ok(await view('.bottom-tabs').evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight+1));
+        if(name==='me')assert.equal(await view('[data-action=role-personas]').count(),0);
+      }
+      assert.deepEqual(await view('.discover .section').evaluateAll(groups=>groups.map(g=>[...g.querySelectorAll('.cell-title')].map(el=>el.textContent))),
+        [['朋友圈'],['设定仓库','世界书','陪伴功能'],['模型仓库','模型配置','用量与日志']]);
+      await shot(skin+'-discover');
+      await click('#view [data-action=providers]');await screen('providers');
+      const tabs=view('[data-model-category]');await tabs.first().waitFor();
+      assert.deepEqual(await tabs.evaluateAll(list=>list.map(el=>el.dataset.modelCategory)),kinds);
+      assert.ok(await tabs.evaluateAll(list=>new Set(list.map(el=>el.offsetTop)).size===2&&list.every(el=>el.scrollWidth<=el.clientWidth+1&&el.offsetHeight>=44)));
+      assert.equal(await view('.header-actions button').count(),0);
+      assert.equal(await view('.repo-pool button:not([data-pool-test])').count(),0);
+      await shot(skin+'-repo');
+      await click('#view #model-relay');await checkSheet('屁屁自己的站',true);
+      assert.equal(await loc('#overlay [type=password]').count(),4);assert.match(await loc('#overlay').innerText(),/语音转文字 · 嵌入 · 重排序/);
+      await shot(skin+'-station');await escape();
+      for(const kind of kinds){
+        await click('#view [data-model-category="'+kind+'"]');
+        assert.equal(await view('[data-model-category="'+kind+'"] .repo-badge').innerText(),'1');
+        assert.equal(await view('[data-pool-test="'+kind+'"]').count(),1);
+        await click('#view [data-provider-toggle=alpha]');
+        const row=view('[data-provider-form=alpha] .configured-model-item');
+        assert.equal(await row.count(),1);
+        assert.equal(await row.locator('[data-card-model-enabled],[data-card-model-edit],[data-card-model-remove],[data-card-model-test],[data-image-list-test]').count(),4);
+        assert.equal(await row.locator('[data-main-chat],[data-card-model-use]').count(),0);
+        assert.doesNotMatch(await row.innerText(),/保存后设为聊天主模型|设为使用/);
+        await click('#view [data-provider-toggle=alpha]');
+      }
+      await click('#view [data-provider-add]');await checkSheet('添加渠道',false);
+      assert.deepEqual(await loc('#overlay [data-template]').evaluateAll(items=>items.map(el=>el.dataset.template)),['silicon','rerank-api']);
+      await loc('#model-provider-search').fill('重排序');assert.equal(await loc('#overlay [data-template]:visible').count(),1);
+      await escape();await click('#view [data-model-category=chat]');
+      await click('#view [data-provider-add]');await checkSheet('添加渠道',false);await shot(skin+'-templates');
+      await loc('#overlay').click({position:{x:160,y:32}});await noSheet();
+      await click('#view [data-provider-toggle=beta]');await click('#view [data-provider-toggle=alpha]');
+      assert.equal(await view('[data-provider-form]').count(),1);
+      assert.equal(await view('[data-provider-form=alpha] input[name=key]').inputValue(),'');
+      await view('[data-provider-form=alpha]').evaluate(el=>el.scrollIntoView());await shot(skin+'-expanded');
+      await click('#view [data-provider-manual]');await checkSheet('自定义模型',true);await escape();
+      await click('#view [data-card-model-edit=chat]');await checkSheet('模型参数',true);await shot(skin+'-edit');
+      await loc('#overlay [name=model]').focus();
+      await page.setViewportSize({width,height:420});
+      await page.evaluate(()=>document.documentElement.dataset.pipiSoftKeyboard='true');
+      await checkSheet('模型参数',true);await shot(skin+'-keyboard');
+      await page.evaluate(()=>delete document.documentElement.dataset.pipiSoftKeyboard);
+      await page.setViewportSize({width,height});await escape();
+      await click('#view [data-provider-menu=alpha]');await loc('#overlay .model-menu').waitFor();
+      assert.equal(await loc('#overlay .sheet-actions [data-close]').count(),0);await shot(skin+'-menu');await escape();
+      await back();await screen('discover');
+      await click('#view [data-action=engine-home]');await screen('engine-home');await view('[data-model-pref=chat]').waitFor();
+      assert.deepEqual(await view('.mh-group-label').allTextContents(),['默认模型','记忆与检索','对话策略']);
+      assert.equal(await view('[data-model-pref=chat] .mh-row-val').innerText(),'demo-pro');
+      assert.equal(await view('[data-engine-action=models],[data-model-open-providers],.header-actions button').count(),0);
+      await shot(skin+'-config');await click('#view [data-model-pref=chat]');await checkSheet('聊天主模型',false);
+      await shot(skin+'-choice');await escape();
+      for(const kind of kinds)assert.equal(await view('[data-model-pref="'+kind+'"]').count(),1);
+      const choose=async(kind,value)=>{
+        await click('#view [data-model-pref="'+kind+'"]');await click('#overlay [name=preference-model][value="'+value+'"]');
+        await noSheet();await page.waitForFunction(([k,v])=>Pipi.getState().settings.ai.assign[k]===v,[kind,value]);
+      };
+      await choose('chat','');await choose('chat','chat');
+      const openVoice=async()=>{
+        await back();await screen('discover');await click('#view [data-action=engine-functions]');
+        await click('#view [data-engine-action=module][data-module=voice]');await view('#voice-model-hint').waitFor();
+        assert.match(await loc('#view').innerText(),/开启后，可在好友的「好友配置 → 发语音」中启用，语音音色自动使用人设卡里的配置。/);
+        assert.doesNotMatch(await loc('#view').innerText(),/选择语音合成模型|选择喜欢的音色|2\. 语音模型/);
+        assert.equal(await view('[data-model-pref=voice-model]').count(),0);
+      };
+      const exitVoice=async()=>{await back();await screen('engine-functions');await back();await screen('discover');};
+      const toggle=view('.pt-voice-form [name=enabled]');
+      await choose('tts','');await openVoice();
+      assert.ok(await toggle.isDisabled());
+      assert.equal(await view('#voice-model-hint').innerText(),'请在「发现 → 模型配置 → 发语音模型」中选择语音模型。');
+      await exitVoice();await click('#view [data-action=engine-home]');await choose('tts','tts');
+      await page.evaluate(()=>sessionStorage.setItem('pipi.voice-settings-draft',JSON.stringify({tts:''})));
+      await openVoice();assert.match(await view('#voice-model-hint').innerText(),/test-tts/);
+      await shot(skin+'-voice');
+      for(const enabled of [true,false]){
+        await toggle.click();assert.equal(await toggle.isChecked(),enabled);
+        const response=page.waitForResponse(r=>r.url()===origin+'/api/engine/modules');
+        await click('#view .pt-voice-form [type=submit]');
+        const saved=await response;assert.equal(saved.status(),200);
+        assert.deepEqual(saved.request().postDataJSON(),{id:'voice',values:{enabled}});
+        await view('.pt-voice-form [type=submit]:enabled').waitFor();
+        const state=await (await page.request.get(origin+'/api/state')).json();
+        assert.equal(state.settings.ai.assign.tts,'tts');assert.equal(state.voiceAvailability.enabled,enabled);
+      }
+      await exitVoice();
+    }
+    // Keep the original offset inside the natural scroll range even when closed.
+    await page.setViewportSize({width:390,height:420});
+    await click('#view [data-action=providers]');await click('#view [data-provider-toggle=alpha]');
+    const scroll=()=>view('.model-repo').evaluate(el=>el.scrollTop);
+    async function stable(selector,done){
+      const el=view(selector);await el.scrollIntoViewIfNeeded();
+      const top=await scroll();assert.ok(top>0,selector);
+      await el.evaluate(el=>el.click());if(done)await done();
+      assert.equal(await scroll(),top,selector);
+    }
+    await view('.model-repo').evaluate(el=>{el.scrollTop=210;window.testContent=el;});
+    await stable('[data-provider-toggle=alpha]');
+    assert.equal(await view('[data-provider-form]').count(),0);
+    await stable('[data-provider-toggle=alpha]');
+    await page.setViewportSize({width:390,height:844});
+    await stable('[data-provider-fetch]',()=>view('[data-provider-candidate]').first().waitFor());
+    assert.equal(await view('[data-provider-candidate]').count(),20);
+    await t.test('拉取 43 项并滚到列表末尾后，浏览器返回和点击收起都能看到渠道头',async()=>{
+      const toggle=view('[data-provider-toggle=alpha]'),last=view('[data-provider-candidate]').last();
+      for(const method of ['history','toggle','switch']){
+        const target=method==='switch'?view('[data-provider-toggle=beta]'):toggle;
+        assert.match(await view('[data-provider-status]').innerText(),/43/);
+        await last.evaluate(button=>button.scrollIntoView({block:'center'}));
+        const before=await scroll();
+        assert.ok(before>2*844,method+' starts deep inside the list');
+        if(method==='history')await page.goBack();
+        else await target.evaluate(button=>button.click()); // Avoid Playwright scrolling to the header before the click.
+        await view('[data-provider-form=alpha]').waitFor({state:'detached'});
+        const result=await target.evaluate(async button=>{
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+          const content=button.closest('.model-repo'),frame=content.getBoundingClientRect(),rect=button.getBoundingClientRect();
+          const hit=document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2);
+          return {top:content.scrollTop,tail:content.querySelector('[data-repo-tail]').offsetHeight,
+            visible:rect.top>=frame.top-1&&rect.bottom<=frame.bottom+1&&button.contains(hit)};
+        });
+        assert.ok(result.visible&&result.tail===0,method+' '+JSON.stringify({before,...result}));
+        await toggle.click();
+      }
+    });
+    await stable('[data-model-page=available][data-page-step="1"]');
+    await stable('[data-provider-candidate="demo-21"]',()=>view('.repo-pool [data-pool-test]').nth(1).waitFor());
+    assert.equal(await view('.repo-pool [data-pool-test]').count(),2);
+    const search=view('[data-provider-query]');await search.focus();
+    const pos=await scroll();
+    assert.ok(await search.evaluate(input=>{
+      input.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));
+      input.value='模型';
+      input.dispatchEvent(new InputEvent('input',{bubbles:true,isComposing:true,data:input.value}));
+      input.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true,data:input.value}));
+      return input===document.activeElement&&input.selectionStart===2;
+    }));
+    assert.equal(await scroll(),pos);await search.fill('');
+    await search.pressSequentially('demo-4');
+    assert.equal(await scroll(),pos);assert.ok(await search.evaluate(el=>document.activeElement===el&&el.selectionStart===6));
+    assert.equal(await view('[data-provider-candidate]').count(),5);
+    await search.fill('');
+    assert.equal(await view('.repo-pool [data-pool-test]').count(),2);
+    await stable('[data-card-model-remove=chat]',async()=>{await click('#alert-confirm');await noSheet();});
+    assert.equal(await view('.repo-pool [data-pool-test]').count(),1);
+    assert.ok(await page.evaluate(()=>testContent===document.querySelector('#view .content')));
+    await back();await screen('discover');
+    assert.match(await view('[data-action=providers]').innerText(),/6 个已入库/);
+    await click('#view [data-action=engine-home]');await view('[data-model-pref=chat]').waitFor();
+    assert.equal(await view('[data-model-pref=chat] .mh-row-val').innerText(),'未选择');
+    for(const kind of ['image','stt','tts','embedding','rerank']){
+      for(const value of ['',kind]){
+        await click('#view [data-model-pref="'+kind+'"]');await click('#overlay input[name=preference-model][value="'+value+'"]');
+        await noSheet();await page.waitForFunction(([kind,value])=>Pipi.getState().settings.ai.assign[kind]===value,[kind,value]);
+      }
+    }
+    await back();await screen('discover');await click('#view [data-action=providers]');
+    await click('#view [data-model-category=image]');
+    const listCheck=page.waitForResponse(response=>response.url()===origin+'/api/engine/models/list');
+    await click('#view [data-pool-test=image]');
+    assert.equal((await listCheck).status(),200);
+    await click('#view [data-provider-toggle=alpha]');await click('#view [data-provider-menu=alpha]');
+    await click('#overlay .model-menu [data-sheet="0"]');await click('#alert-confirm');
+    await view('[data-provider-toggle=alpha]').waitFor({state:'detached'});
+    assert.deepEqual(await view('.repo-badge').allTextContents(),kinds.map(()=>'0'));
+    await back();await screen('discover');
+    assert.match(await view('[data-action=providers]').innerText(),/0 个已入库/);
+    await click('#view [data-action=engine-home]');
+    await view('[data-model-pref=chat]').waitFor();
+    assert.match(await view('.mh-footer-note').first().innerText(),/发现 → 模型仓库/);
+    for(const kind of kinds)assert.equal(await view('[data-model-pref="'+kind+'"] .mh-row-val').innerText(),'未选择');
+    assert.deepEqual(calls,[['/models','GET'],['/models','GET']]);assert.deepEqual(errors,[]);
+  }catch(error){
+    await shot('failure');console.log(errors,(await loc('#view').innerText()).slice(0,290));throw error;
+  }
+});
+// Keep all provider traffic inside the fixture. Inspect durable state separately from UI feedback.
+async function isolated(t,{width=390,height=844,initialState=seed,stationProbeRequest,writeDelay=55}={}){
+  const root=await fs.realpath(process.env.PIPI_VALIDATION_DIR||os.tmpdir());
+  const dir=await fs.mkdtemp(path.join(root,'repo-immediate-')),errors=[],calls=[],writes=[],tests=[];
+  let app,browser,active=0,maxActive=0;
+  t.after(async()=>{
+    try{await browser?.close();}finally{
+      try{await app?.close();}finally{
+        assert.equal(path.dirname(dir),root);assert.match(path.basename(dir),/^repo-immediate-\w{6}$/);
+        await fs.rm(dir,{recursive:true,force:true,maxRetries:3});
+        await assert.rejects(fs.access(dir),{code:'ENOENT'});
+        console.log('Removed',dir);
+      }
+    }
+  });
+  t.mock.method(globalThis,'fetch',async()=>({ok:false}));
+  t.mock.method(require('../lib/providers.cjs'),'request',async(config,route)=>{
+    assert.equal(route,'/models');calls.push([config.baseUrl,config.key]);
+    return {data:Array.from({length:8},(_,i)=>({id:'new-'+i,supports_vision:true}))};
+  });
+  t.mock.method(require('../lib/engine/model-test.cjs'),'testConnection',async(state,id)=>{
+    assert.ok(state.settings.ai.models.some(model=>model.id===id));tests.push(id);return {};
+  });
+  app=createApp({host:'127.0.0.1',port:0,dataDir:dir,initialState,mediaTimers:false,resetPassword:false,
+    stationProbeRequest,providerUrlAllowlist:[baseUrl,baseUrl+'/other',require('../lib/engine/builtin-source.cjs').BASE_URL]});
+  const origin='http://127.0.0.1:'+(await app.listen()).port;
+  browser=await chromium.launch({executablePath:process.env.PIPI_BROWSER_EXECUTABLE});
+  const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,serviceWorkers:'block',reducedMotion:'reduce'});
+  await context.addInitScript(()=>{if(location.protocol==='http:')localStorage.setItem('pipi.first-use-notice.seen','1');});
+  context.on('page',page=>{
+    page.on('pageerror',error=>errors.push(error.message));
+    page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text());});
+  });
+  let rejectNext=false;
+  await context.route('**/*',async r=>{
+    const url=new URL(r.request().url());
+    if(url.origin!==origin||url.pathname==='/api/chat'){errors.push('unexpected '+url.pathname);return r.abort();}
+    if(url.pathname!=='/api/engine/models/card')return r.continue();
+    writes.push(r.request().postDataJSON());maxActive=Math.max(maxActive,++active);
+    try{
+      await new Promise(resolve=>setTimeout(resolve,writeDelay));
+      if(rejectNext){rejectNext=false;return await r.fulfill({status:422,json:{error:'模拟保存失败'}});}
+      const response=await r.fetch();
+      await r.fulfill({response});
+    }finally{active--;}
+  });
+  assert.equal((await context.request.post(origin+'/api/setup',{headers:{Origin:origin},data:{displayName:'验收',password:'Isolated-Repo-2026'}})).status(),200);
+  context.setDefaultTimeout(4800);
+  const page=await context.newPage();
+  const stored=()=>JSON.parse(app.db.prepare('SELECT json FROM app WHERE id=1').get().json).settings.ai;
+  const source=()=>stored().sources.find(item=>item.id==='alpha');
+  const open=async(p=page)=>{
+    await p.goto(origin);await p.waitForFunction(()=>Boolean(window.Pipi?.getState()));
+    await p.evaluate(()=>PipiEngine.openSettings('providers'));
+    await p.locator('#view [data-provider-add]').waitFor();
+  };
+  await open();
+  return {page,open,context,origin,stored,source,errors,calls,writes,tests,reject:()=>{rejectNext=true;},max:()=>maxActive};
+}
+for(const skin of ['classic','moon','waterdrop'])for(const [width,height] of [[360,800],[390,844]]){
+  test('即时保存 '+skin+' '+width+'×'+height,async t=>{
+    const {page,stored,source,errors,calls,writes,tests,max}=await isolated(t,{width,height});
+    const view=s=>page.locator('#view '+s),form=view('[data-provider-form=alpha]'),toggle=view('[data-provider-toggle=alpha]');
+    const badge=view('[data-model-category=chat] .repo-badge'),pool=view('.repo-pool [data-pool-test]');
+    const ready=()=>page.waitForFunction(()=>!PipiModels.hasUnsavedDraft());
+    await page.evaluate(s=>{PipiSkins.configure({waterdropActivated:true,moonActivated:true});PipiSkins.select(s);Pipi.refresh();},skin);
+    assert.equal(await page.locator('html').getAttribute('data-skin'),skin);
+    for(const kind of kinds){
+      await view('[data-model-category='+kind+']').tap();await toggle.tap();
+      await form.waitFor();
+      assert.ok(await form.evaluate(el=>{
+        const footer=el.querySelector('.inline-provider-save'),models=el.querySelector('.inline-provider-models');
+        return !el.querySelector('[type=submit]')&&footer.hidden&&!footer.getClientRects().length&&
+          Math.abs(models.getBoundingClientRect().bottom-el.getBoundingClientRect().bottom)<2;
+      }),kind+' bottom');
+      assert.doesNotMatch(await view('.model-repo').innerText(),/待保存/);
+      if(process.env.PIPI_REPO_SHOTS&&kind==='chat'){
+        await form.evaluate(el=>{el.scrollIntoView({block:'end'});el.closest('.model-repo').scrollTop+=80;});
+        await page.screenshot({path:path.join(process.env.PIPI_REPO_SHOTS,skin+'-'+width+'.png')});
+      }
+      await toggle.tap();
+    }
+    await view('[data-model-category=chat]').tap();await toggle.tap();
+    const key=form.locator('[name=key]'),name=form.locator('[name=name]');
+    await name.fill('更名');await name.blur();await ready();assert.equal(source().name,'更名');
+    await key.fill('fresh-key');await form.locator('[data-provider-fetch]').tap();
+    await form.locator('[data-provider-candidate]').first().waitFor();
+    assert.deepEqual(calls,[[baseUrl,'fresh-key']]);assert.equal(source().key,'fresh-key');
+    await key.fill('next-key');
+    await form.locator('[data-provider-candidate="new-0"]').tap();
+    await pool.nth(1).waitFor();
+    assert.equal(source().key,'next-key');
+    assert.deepEqual(writes.slice(-2).map(w=>w.updates.length),[0,1]);
+    await pool.nth(1).tap();await page.waitForFunction(()=>!document.querySelector('.repo-pool button:disabled'));assert.equal(tests.length,1);
+    await form.locator('[data-provider-candidate]').first().scrollIntoViewIfNeeded();
+    const top=await view('.model-repo').evaluate(el=>{
+      const top=el.scrollTop;
+      [...el.querySelectorAll('[data-provider-candidate]')].slice(0,5).forEach(b=>b.click());
+      return top;
+    });
+    assert.ok(top>0);await pool.nth(6).waitFor();assert.equal(await badge.innerText(),'7');
+    assert.equal(await view('.model-repo').evaluate(el=>el.scrollTop),top);
+    assert.deepEqual(stored().models.filter(m=>m.model.startsWith('new-')).map(m=>m.model),Array.from({length:6},(_,i)=>'new-'+i));
+    const row=form.locator('.configured-model-item').filter({hasText:'new-0'});
+    const sw=row.locator('[role=switch]');
+    await sw.evaluate(b=>{b.click();b.click();b.click();});
+    await page.waitForFunction(n=>Pipi.getState().settings.ai.models.find(m=>m.model==='new-0').enabled===false&&document.querySelector('.repo-badge').textContent===n,'6');
+    await form.locator('[data-provider-manual]').tap();
+    const sheet=page.locator('#overlay .provider-model-sheet'),submit=sheet.locator('.modal-submit');
+    await sheet.locator('[name=model]').fill('my-custom');await submit.tap();await sheet.waitFor({state:'hidden'});
+    const custom=form.locator('.configured-model-item').filter({hasText:'my-custom'});
+    await custom.locator('[data-card-model-edit]').tap();
+    await sheet.locator('summary').tap();await sheet.locator('[name=temperature]').fill('0.4');
+    await submit.tap();await sheet.waitFor({state:'hidden'});
+    await form.locator('.configured-model-item').filter({hasText:'new-1'}).locator('[data-card-model-remove]').tap();
+    assert.match(await page.locator('#alert-description').innerText(),/立即移除/);
+    await page.locator('#alert-confirm').tap();await page.locator('#alert-confirm').waitFor({state:'hidden'});
+    assert.equal(max(),1);assert.equal(writes.length,15);
+    await page.reload();await custom.waitFor();
+    const saved=await page.evaluate(async()=> (await Pipi.api('/api/engine/config')).ai.models);
+    assert.equal(saved.find(m=>m.model==='my-custom').temperature,.4);
+    assert.equal(saved.find(m=>m.model==='new-0').enabled,false);assert.ok(!saved.some(m=>m.model==='new-1'));
+
+    await sw.tap();await row.locator('[aria-checked=true]').waitFor();
+    assert.equal(stored().models.find(m=>m.model==='new-0').enabled,true);
+    await key.fill('return-key');await view('.back-btn').tap();await page.locator('#view:not([data-route=providers])').waitFor();
+    assert.equal(source().key,'return-key');assert.deepEqual(errors,[]);
+  });
+}
+
+for(const failFirst of [false,true])test('同窗口停用未返回就确认移除，停用'+(failFirst?'失败':'成功'),async t=>{
+  const {page,writes,stored,errors,max,reject}=await isolated(t,{writeDelay:180});
+  await page.locator('#view [data-provider-toggle=alpha]').tap();
+  const card=page.locator('#view [data-provider-form=alpha]'),responses=[];
+  page.on('response',res=>{if(res.url().endsWith('/api/engine/models/card'))responses.push(res);});
+  if(failFirst)reject();
+  const started=page.waitForRequest(req=>req.url().endsWith('/api/engine/models/card'));
+  await card.locator('[data-card-model-enabled=chat]').tap();
+  await started;
+  await card.locator('[data-card-model-remove=chat]').evaluate(button=>{
+    button.click();document.querySelector('#alert-confirm').click();
+  });
+  assert.equal(responses.length,0,'必须在停用请求返回之前确认移除');
+  const last=await page.waitForResponse(res=>res.url().endsWith('/api/engine/models/card')&&res.request().postDataJSON().updates[0][1]===null);
+  assert.equal(last.status(),200,(await last.json()).code);
+  await page.locator('#alert-confirm').waitFor({state:'detached'});
+  assert.deepEqual(responses.map(res=>res.status()),[failFirst?422:200,200]);
+  assert.equal(max(),1);
+  assert.deepEqual(writes[1].expectedModels,failFirst?writes[0].expectedModels:writes[0].updates);
+  assert.ok(!stored().models.some(model=>model.id==='chat'));
+  assert.equal(await card.locator('[data-card-model-remove=chat]').count(),0);
+  assert.equal(await card.locator('[data-provider-error]:visible,.inline-provider-save:visible').count(),0);
+  assert.deepEqual(errors.filter(e=>!failFirst||!/^Failed to load resource: .*422/.test(e)),[]);
+});
+test('同窗口新模型连续切换，停用后立即打开参数不会用旧状态覆盖',async t=>{
+  const {page,writes,stored,errors,max}=await isolated(t,{writeDelay:180});
+  await page.locator('#view [data-provider-toggle=alpha]').tap();
+  const card=page.locator('#view [data-provider-form=alpha]');
+  await card.locator('[data-provider-fetch]').tap();
+  await card.locator('[data-provider-candidate="new-0"]').tap();
+  const row=card.locator('.configured-model-item').filter({hasText:'new-0'});
+  await row.evaluate(el=>{
+    const toggle=el.querySelector('[data-card-model-enabled]');
+    toggle.click();toggle.click();toggle.click();el.querySelector('[data-card-model-edit]').click();
+  });
+  const sheet=page.locator('#overlay .provider-model-sheet');
+  await sheet.locator('[name=maxContextTokens]').fill('35000');
+  await sheet.locator('.modal-submit').tap();await sheet.waitFor({state:'hidden'});
+  assert.deepEqual(writes.slice(1).map(w=>w.expectedModels[0][1].enabled),[true,false,true,false]);
+  const model=stored().models.find(item=>item.model==='new-0');
+  assert.equal(model.enabled,false);assert.equal(model.maxContextTokens,35000);
+  assert.equal(max(),1);assert.deepEqual(errors,[]);
+});
+test('跨窗口改模型，另一行写入返回的最新配置不能替排队的移除确认覆盖',async t=>{
+  const {page,open,context,writes,stored,errors}=await isolated(t,{writeDelay:180});
+  const second=await context.newPage();await open(second);
+  for(const p of [page,second])await p.locator('#view [data-provider-toggle=alpha]').tap();
+  const card=page.locator('#view [data-provider-form=alpha]');
+  await card.locator('[data-provider-fetch]').tap();
+  await card.locator('[data-provider-candidate="new-0"]').waitFor();
+  await second.locator('#view [data-card-model-enabled=chat]').tap();
+  await second.locator('#view [data-card-model-enabled=chat][aria-checked=false]').waitFor();
+  const conflict=page.waitForResponse(res=>res.url().endsWith('/api/engine/models/card')&&res.status()===409);
+  await card.evaluate(el=>{
+    el.querySelector('[data-provider-candidate="new-0"]').click();
+    el.querySelector('[data-card-model-remove=chat]').click();
+    document.querySelector('#alert-confirm').click();
+  });
+  assert.equal((await (await conflict).json()).code,'PROVIDER_CONFIG_CHANGED');
+  await page.locator('#overlay .modal-error').filter({hasText:'模型已在其他页面变更'}).waitFor();
+  assert.equal(writes.length,3);
+  assert.equal(writes[2].expectedModels[0][1].enabled,true);
+  assert.equal(stored().models.find(model=>model.id==='chat').enabled,false);
+  assert.ok(stored().models.some(model=>model.model==='new-0'));
+  assert.deepEqual(errors.filter(e=>!/^Failed to load resource: .*409/.test(e)),[]);
+});
+test('地址保护、清除密钥、两窗口冲突、未完成渠道、保存失败与恢复',async t=>{
+  const {page,open,context,source,stored,writes,calls,errors,tests,reject}=await isolated(t);
+  const view=s=>page.locator('#view '+s),form=view('[data-provider-form=alpha]'),toggle=view('[data-provider-toggle=alpha]');
+  const key=form.locator('[name=key]'),url=form.locator('[name=baseUrl]'),advanced=form.locator('summary');
+  const done=()=>page.waitForFunction(()=>!PipiModels.hasUnsavedDraft());
+  await toggle.tap();
+  await url.fill(baseUrl+'/other');await url.blur();
+  await form.locator('[data-provider-fetch]').tap();await form.locator('[data-card-model-test]').tap();
+  await view('[data-pool-test=chat]').tap();
+  assert.match(await form.locator('[data-provider-key-note]').innerText(),/接口地址已修改.*勾选清除原密钥/);
+  assert.deepEqual([writes,tests,calls],[[],[],[]]);assert.equal(source().baseUrl,baseUrl);
+  await key.fill('new-destination');await form.locator('[data-provider-fetch]').tap();
+  await form.locator('[data-provider-candidate]').first().waitFor();
+  assert.deepEqual(calls,[[baseUrl+'/other','new-destination']]);
+  await url.fill(baseUrl);await advanced.tap();await form.locator('[name=clearKey]').check();
+  await done();assert.equal(source().key,'');assert.equal(source().baseUrl,baseUrl);
+  await key.fill('before-collapse');await toggle.tap();await form.waitFor({state:'hidden'});assert.equal(source().key,'before-collapse');
+  await toggle.tap();await key.fill('before-switch');await view('[data-model-category=tts]').tap();
+  await form.waitFor({state:'hidden'});assert.equal(source().key,'before-switch');
+  await view('[data-model-category=chat]').tap();await toggle.tap();
+  const second=await context.newPage();await open(second);
+  await second.locator('#view [data-provider-toggle=alpha]').tap();
+  const other=second.locator('#view [data-provider-form=alpha] [name=key]');
+  await other.fill('second-window');await other.blur();await second.waitForFunction(()=>!PipiModels.hasUnsavedDraft());
+  assert.equal(source().key,'second-window');
+  const conflict=page.waitForResponse(res=>res.url().endsWith('/api/engine/models/card')&&res.status()===409);
+  await key.fill('first-window');await key.blur();
+  assert.equal((await (await conflict).json()).code,'PROVIDER_KEY_CHANGED');
+  const overwrite=page.locator('#overlay [data-sheet]').filter({hasText:'确认使用本次密钥'});
+  await overwrite.waitFor();assert.equal(source().key,'second-window');
+  assert.ok(await form.locator('.inline-provider-save').isVisible());
+  await overwrite.tap();await done();assert.equal(source().key,'first-window');
+  assert.equal(await form.locator('.inline-provider-save').isVisible(),false);
+  await second.close();
+  await form.locator('[data-provider-fetch]').tap();
+  const add=form.locator('[data-provider-candidate]').first();
+  reject();await add.tap();await form.locator('[data-provider-error]').filter({hasText:'模拟保存失败'}).waitFor();
+  assert.equal(await view('[data-pool-test]').count(),1);assert.equal(stored().models.length,6);assert.ok(await add.isEnabled());
+  await add.tap();await view('[data-pool-test]').nth(1).waitFor();
+  for(const action of ['[data-provider-manual]','[data-card-model-edit=chat]']){
+    await form.locator(action).tap();
+    const sheet=page.locator('#overlay .provider-model-sheet'),name=sheet.locator('[name=model]');
+    await name.fill('preserved-'+action.length);reject();await sheet.locator('.modal-submit').tap();
+    await sheet.locator('.modal-error').filter({hasText:'模拟保存失败'}).waitFor();
+    assert.equal(await name.inputValue(),'preserved-'+action.length);assert.equal(stored().models.length,7);
+    await page.keyboard.press('Escape');await sheet.waitFor({state:'hidden'});
+  }
+  const before=writes.length;
+  await view('[data-provider-add]').tap();await page.locator('#overlay [data-template=compatible]').tap();
+  await view('[data-provider-form] [name=name]').fill('半成品');
+  await view('[data-provider-form] [name=name]').blur();
+  assert.equal(await view('[data-provider-error]:visible').count(),0);
+  await view('.back-btn').tap();await page.locator('#alert-confirm').waitFor();assert.equal(writes.length,before);
+  assert.deepEqual(errors.filter(e=>!/^Failed to load resource: .*\b(409|422)\b/.test(e)),[]);
+});
+test('本站验证警告不落盘，重新填写后自动选主并从仓库返回聊天',async t=>{
+  const recommended=require('../lib/engine/builtin-source.cjs').RECOMMENDED_CHAT_MODEL;
+  const {page,stored,errors}=await isolated(t,{initialState:()=>{
+    const state=S.initial();S.apply(state,'role.save',{name:'隔离测试',outreachEnabled:false,momentsAutoEnabled:false});
+    Models.configureStation(state,{pipi:'station-old'});return state;
+  },stationProbeRequest:async config=>{
+    if(config.key==='station-warn')throw Error('offline');
+    return {data:[{id:recommended,context_length:65536}]};
+  }});
+  const view=s=>page.locator('#view '+s);
+  await view('.back-btn').tap();await view('[data-open-chat]').first().tap();
+  await view('[data-action=configure-chat-model]').tap();await view('[data-provider-toggle=pipi]').tap();
+  const form=view('[data-provider-form=pipi]'),key=form.locator('[name=key]');
+  await key.fill('station-warn');await key.blur();
+  await form.locator('[data-provider-error]').filter({hasText:'暂时无法读取模型列表'}).waitFor();
+  assert.equal(stored().sources.find(s=>s.id==='pipi').key,'station-old');
+  assert.equal(await key.inputValue(),'station-warn');
+  await key.fill('station-ok');await key.blur();await page.locator('#view[data-route=chat]').waitFor();
+  const ai=stored();assert.equal(ai.models.find(m=>m.id===ai.assign.chat).model,recommended);
+  assert.deepEqual(errors.filter(e=>!/^Failed to load resource: .*409/.test(e)),[]);
+});

@@ -10,8 +10,10 @@ const vm=require('node:vm');
 const DirectRelay=require('../lib/direct-relay.cjs');
 const {createApp}=require('../server.cjs');
 
-test('DirectRelay transport: success, no duplicate on interruption, 413/401 mapping, abort cancel, and 1.5MB bypass',async()=>{
+test('DirectRelay transport: success, no duplicate on interruption, 413/401 mapping, abort cancel, and 1.5MB bypass',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
   const sseEvents=[];
+  let published;
   let serverFallbackCalls=0;
   let activeSse=true;
   const relay=DirectRelay.create({
@@ -20,6 +22,7 @@ test('DirectRelay transport: success, no duplicate on interruption, 413/401 mapp
     publishToSession:(hash,event,data)=>{
       if(!activeSse||hash!=='sess-1')return false;
       sseEvents.push({event,data});
+      if(event==='direct-request')published.resolve();
       return true;
     },
     ackTimeoutMs:80,
@@ -36,9 +39,17 @@ test('DirectRelay transport: success, no duplicate on interruption, 413/401 mapp
   const transport=relay.createTransport('sess-1');
   const cfg={baseUrl:'https://relay.example/v1',key:'sk-secret-1',model:'gpt-4o-mini',timeoutSeconds:30};
 
+  t.after(()=>relay.close());
+  async function submit(content,signal){
+    published=Promise.withResolvers();
+    const response=transport(cfg,'/chat/completions',{body:{model:cfg.model,messages:[{role:'user',content}]},signal});
+    // Wait for the actual handoff, even when destination validation runs slowly.
+    await Promise.race([published.promise,response]);
+    return {response};
+  }
+
   // 1. Happy path via phone
-  const p1=transport(cfg,'/chat/completions',{body:{model:cfg.model,messages:[{role:'user',content:'hi'}]}});
-  await new Promise(r=>setTimeout(r,15));
+  const {response:p1}=await submit('hi');
   assert.equal(sseEvents.length,1);
   assert.equal(sseEvents[0].event,'direct-request');
   const req1=sseEvents[0].data;
@@ -56,55 +67,55 @@ test('DirectRelay transport: success, no duplicate on interruption, 413/401 mapp
 
   // 2. The phone may already have paid for this call, even if the ack was lost.
   const unknown={code:'DIRECT_RESULT_UNKNOWN'};
-  const p2=transport(cfg,'/chat/completions',{body:{model:cfg.model,messages:[{role:'user',content:'ack-miss'}]}});
-  await assert.rejects(p2,unknown);
+  const {response:p2}=await submit('ack-miss');
+  const ackLost=assert.rejects(p2,unknown);
+  t.mock.timers.tick(80);
+  await ackLost;
   assert.equal(serverFallbackCalls,0);
   assert.equal(relay.handleResult('sess-1',{id:sseEvents[1].data.id,status:200,text:'{}'}),false);
 
   // 3. Alive extends the deadline, but a missing result must not trigger resubmission.
-  const p3=transport(cfg,'/chat/completions',{body:{model:cfg.model,messages:[{role:'user',content:'alive-drop'}]}});
-  await new Promise(r=>setTimeout(r,30));
+  const {response:p3}=await submit('alive-drop');
+  t.mock.timers.tick(79);
   assert.equal(relay.handleAlive('sess-1',sseEvents[2].data.id),true);
-  await new Promise(r=>setTimeout(r,60));
+  t.mock.timers.tick(99);
+  assert.equal(relay.handleAlive('sess-1',sseEvents[2].data.id),true,'still active 1ms before the heartbeat deadline');
   assert.equal(serverFallbackCalls,0,'still waiting during alive window');
-  await assert.rejects(p3,unknown);
+  const heartbeatLost=assert.rejects(p3,unknown);
+  t.mock.timers.tick(100);
+  await heartbeatLost;
+  assert.equal(relay.handleAlive('sess-1',sseEvents[2].data.id),false);
   assert.equal(serverFallbackCalls,0);
 
   // 4. Handoff and network errors cannot prove the upstream did not receive it.
-  const p4=transport(cfg,'/chat/completions',{body:{model:cfg.model,messages:[{role:'user',content:'bg'}]}});
-  await new Promise(r=>setTimeout(r,15));
+  const {response:p4}=await submit('bg');
   assert.equal(relay.handleResult('sess-1',{id:sseEvents[3].data.id,handoff:true}),true);
   await assert.rejects(p4,unknown);
   assert.equal(serverFallbackCalls,0);
 
   // 5. A browser may fail the CORS response after a submitted request.
-  const p5=transport(cfg,'/chat/completions',{body:{model:cfg.model,messages:[{role:'user',content:'cors'}]}});
-  await new Promise(r=>setTimeout(r,15));
+  const {response:p5}=await submit('cors');
   assert.equal(relay.handleResult('sess-1',{id:sseEvents[4].data.id,networkError:'cors'}),true);
   await assert.rejects(p5,unknown);
   assert.equal(serverFallbackCalls,0);
 
   // 6. Non-2xx error maps identically to PROVIDER_ERROR / 413
-  const p6=transport(cfg,'/chat/completions',{body:{model:cfg.model,messages:[{role:'user',content:'err'}]}});
-  await new Promise(r=>setTimeout(r,15));
+  const {response:p6}=await submit('err');
   relay.handleResult('sess-1',{id:sseEvents[5].data.id,status:401,text:JSON.stringify({error:{message:'invalid api key'}})});
   await assert.rejects(p6,err=>err.code==='PROVIDER_ERROR'&&err.upstreamStatus===401&&/令牌无效/.test(err.message));
 
-  const p7=transport(cfg,'/chat/completions',{body:{model:cfg.model,messages:[{role:'user',content:'big'}]}});
-  await new Promise(r=>setTimeout(r,15));
+  const {response:p7}=await submit('big');
   relay.handleResult('sess-1',{id:sseEvents[6].data.id,status:413,text:'too large'});
   await assert.rejects(p7,err=>err.code==='PROVIDER_REQUEST_TOO_LARGE'&&err.upstreamStatus===413);
 
   // 6b. 3xx redirect maps to PROVIDER_REDIRECT
-  const p7b=transport(cfg,'/chat/completions',{body:{model:cfg.model,messages:[{role:'user',content:'redir'}]}});
-  await new Promise(r=>setTimeout(r,15));
+  const {response:p7b}=await submit('redir');
   relay.handleResult('sess-1',{id:sseEvents[7].data.id,status:302,text:''});
   await assert.rejects(p7b,err=>err.code==='PROVIDER_REDIRECT'&&err.upstreamStatus===302);
 
   // 7. Signal abort emits direct-cancel and rejects with AbortError
   const ac=new AbortController();
-  const p8=transport(cfg,'/chat/completions',{body:{model:cfg.model,messages:[{role:'user',content:'cancel'}]},signal:ac.signal});
-  await new Promise(r=>setTimeout(r,15));
+  const {response:p8}=await submit('cancel',ac.signal);
   const cancelId=sseEvents[8].data.id;
   ac.abort();
   await assert.rejects(p8,err=>err.name==='AbortError');
@@ -118,7 +129,25 @@ test('DirectRelay transport: success, no duplicate on interruption, 413/401 mapp
   assert.equal(sseEvents.length,beforeEvents);
   assert.ok(res9.choices[0].message.content.startsWith('from-server:'));
 
-  relay.close();
+});
+
+test('a real phone acknowledgement timeout rejects once without a server retry',async t=>{
+  let sends=0;
+  const relay=DirectRelay.create({
+    ackTimeoutMs:40,hasActiveSse:()=>true,
+    destinationImpl:async()=>({url:new URL('https://mock.invalid/chat')}),
+    publishToSession(){sends++;return true;},
+    requestImpl:async()=>assert.fail('must not resend a submitted request')
+  });
+  t.after(()=>relay.close());
+  relay.register('session',{deviceId:'device-1',client:'android',enabled:true});
+  // The production timers are unref'd. Keep one independent, generous watchdog.
+  const failure=Promise.withResolvers();
+  const watchdog=setTimeout(()=>failure.reject(new Error('phone timeout never fired')),10000);
+  t.after(()=>clearTimeout(watchdog));
+  const pending=relay.createTransport('session')({},'/chat/completions',{body:{}});
+  await assert.rejects(Promise.race([pending,failure.promise]),{code:'DIRECT_RESULT_UNKNOWN'});
+  assert.equal(sends,1);
 });
 
 test('Server direct-relay routes, dynamic CSP connect-src, and localMode blocking work end-to-end',async t=>{
@@ -373,14 +402,14 @@ function clientFixture(kind,{local=false,storage=new Map(),scope='test-login'}={
   const window={
     __pipiAndroidDirectRelay:kind==='android',__pipiLocalMode:local,
     addEventListener:(event,fn)=>events[event]=fn,
-    PipiLocalCache:{scope},PipiChatNotice:{deviceId:()=>deviceId},
+    PipiChatReadiness:require('../public/chat-readiness.js'),PipiLocalCache:{scope},PipiChatNotice:{deviceId:()=>deviceId},
     Pipi:{
       api:async (url,data)=>{
         apiCalls.push({url,data});
         if(url==='/api/direct/target?enabled=1')return {eligible:true,url:'https://mock.invalid/models'};
         return {ok:true};
       },
-      getState:()=>({settings:{ai:{assign:{chat:'model'},models:[{id:'model',sourceId:'source'}],sources:[{id:'source',baseUrl:'https://mock.invalid'}]}}}),
+      getState:()=>({settings:{ai:{assign:{chat:'model'},models:[{id:'model',model:'fake',kind:'chat',capabilities:['text'],sourceId:'source'}],sources:[{id:'source',baseUrl:'https://mock.invalid',keySet:true}]}}}),
     },
     prompt:(_,payload)=>{phoneCalls.push(JSON.parse(payload).action);return '{"ok":true}';},
   };
@@ -495,6 +524,7 @@ test('legacy registration, opt-out, disconnection, and visibility cannot re-enab
 });
 
 test('a submitted request completes while hidden even after its event stream disconnects',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
   for(const client of ['ios','android']){
     const started=Promise.withResolvers(),calls=[];
     const relay=DirectRelay.create({
@@ -512,7 +542,7 @@ test('a submitted request completes while hidden even after its event stream dis
     relay.reportVisibility('session',deviceId,true);
     assert.equal(relay.isAvailable('session'),false);
     relay.onSseClosed('session');
-    await new Promise(resolve=>setTimeout(resolve,40));
+    t.mock.timers.tick(40);
     assert.equal(relay.handleResult('another-session',{id,status:200,text:'{}'}),false);
     assert.equal(relay.handleResult('session',{id,status:200,text:'{"text":"一条回复"}'}),true);
     assert.deepEqual(await result,{text:'一条回复'});

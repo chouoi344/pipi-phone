@@ -4,7 +4,24 @@ const FixtureState=require('./fixtures/stored-state.cjs');
 const {sampleState}=require('../scripts/sample-data.cjs');
 const test=require('node:test'),assert=require('node:assert/strict');
 const Panel=require('../lib/engine/life-panel.cjs'),S=require('../lib/state.cjs'),Photo=require('../lib/engine/modules/selfie.cjs');
-function setup(){let state=sampleState();state.messages=[];state.settings.ai.sources.push({id:'moment-fixture',name:'隔离测试',baseUrl:'https://isolated.invalid',key:'fixture'});for(const id of ['test-caption','synthetic-caption'])state.settings.ai.models.push({id,sourceId:'moment-fixture',model:id,kind:'chat',capabilities:['text','image']});return {roleId:state.roles[0].id,preview:true,getState:()=>state,mutate:fn=>{const next=structuredClone(state),value=fn(next);state=next;return {state,value};},runtime:{onUsage:()=>{}}};}
+function setup(){
+ let state=sampleState();state.messages=[];
+ const ai=state.settings.ai;
+ ai.sources.push({id:'moment-fixture',name:'隔离测试',baseUrl:'https://isolated.invalid',key:'fixture'});
+ for(const id of ['test-caption','synthetic-caption'])ai.models.push({id,sourceId:'moment-fixture',model:id,kind:'chat',capabilities:['text','image']});
+ ai.models.push({id:'camera',sourceId:'moment-fixture',model:'camera',kind:'image'});
+ ai.assign.image='camera';
+ return {roleId:state.roles[0].id,preview:true,getState:()=>state,mutate:fn=>{const next=structuredClone(state),value=fn(next);state=next;return {state,value};},runtime:{onUsage:()=>{}}};
+}
+
+test('日相册只公开照片，不泄露生成描述或改写后台记录',()=>{
+ const ctx=setup(),s=ctx.getState(),id=ctx.roleId,createdAt=Date.now();
+ const image='/api/media/'+'a'.repeat(64)+'.png',brief='portrait in golden sunlight';
+ s.engine.data.selfie={photos:{[id]:[{id:'portrait',image,createdAt,brief}]}};
+ const day=Panel.album(s,id).items[0].date;
+ assert.deepEqual(Panel.album(s,id,{day}).items,[{id:'portrait',image,createdAt}]);
+ assert.equal(s.engine.data.selfie.photos[id][0].brief,brief);
+});
 
 test('role panel uses the friend switch and reports the outreach source and current schedule',()=>{
  const ctx=setup(),s=ctx.getState(),id=ctx.roleId;
@@ -16,6 +33,41 @@ test('role panel uses the friend switch and reports the outreach source and curr
  assert.equal(interaction.settings.enabled,true);
  assert.equal(interaction.hasCurrentSchedule,false);
  assert.equal(interactionFields.some(field=>field.key.startsWith('quiet')),false);
+});
+test('好友配置开关只改权限，老好友和已绑卡好友的资料、音色、城市和参考图原样保留',async()=>{
+ const ctx=setup(),s=ctx.getState(),images=['a','b','c'].map(x=>'/api/media/'+x.repeat(64)+'.png');
+ S.apply(s,'rolePersona.save',{name:'夏天',avatar:images[2],prompt:'卡片正文',voiceId:'card-voice',city:'南京',appearancePrompt:'短发',triViews:images});
+ const card=s.rolePersonas.at(-1);
+ for(const bound of [false,true]){
+  S.apply(ctx.getState(),'role.save',{name:bound?'已绑卡':'老好友',prompt:'原有手写正文',rolePersonaId:bound?card.id:'',
+   voiceId:'old-voice',city:'云城',region:'江南',appearancePrompt:'长发',faceReferences:[images[1]],bodyReferences:[images[0]]});
+  const role=ctx.getState().roles.at(-1),roleId=role.id;
+  const retained=r=>structuredClone([r.name,r.avatar,r.rolePersonaId,r.prompt,r.voiceId,r.city,r.region,r.appearancePrompt,r.faceReferences,r.bodyReferences]);
+  const before=retained(role);
+  assert.equal(role.voiceId,bound?'card-voice':'old-voice');
+  assert.equal(role.city,bound?'南京':'云城');
+  for(const mode of ['off','on']){
+   const sections={basic:{imageMode:mode,voiceMode:mode},schedule:{weatherEnabled:mode==='on'}};
+   const {view,state}=await Panel.act({roleId,action:'saveConfiguration',sections},ctx);
+   assert.deepEqual([view.role.imageMode,view.role.voiceMode,view.schedule.settings.weatherEnabled],[mode,mode,mode==='on']);
+   assert.deepEqual(retained(S.role(ctx.getState(),roleId)),before);
+   assert.deepEqual(retained(S.role(state,roleId)),before);
+   assert.deepEqual(ctx.getState().rolePersonas.at(-1),card);
+  }
+  for(const stale of ['',null,'旧页面里的值']){
+   const basic={worldbookIds:[],roleIds:[],...(bound?{name:stale,avatar:stale}:{}),voiceId:stale,voice:stale,city:stale,region:stale,rolePersonaId:stale,prompt:stale,
+    appearancePrompt:stale,faceReferences:[],bodyReferences:[],triViews:[]};
+   const sections={basic,schedule:{city:stale}};
+   const unchanged=structuredClone(S.role(ctx.getState(),roleId));
+   await Panel.act({roleId,action:'saveConfiguration',sections},ctx);
+   assert.deepEqual(S.role(ctx.getState(),roleId),unchanged);
+   const mixed={basic:{...basic,imageMode:'off',voiceMode:'off',voiceEnabled:true},schedule:{city:stale,weatherEnabled:false}};
+   const {view}=await Panel.act({roleId,action:'saveConfiguration',sections:mixed},ctx);
+   assert.deepEqual([view.role.imageMode,view.role.voiceMode,view.schedule.settings.weatherEnabled],['off','off',false]);
+   assert.deepEqual(retained(S.role(ctx.getState(),roleId)),before);
+   assert.deepEqual(ctx.getState().rolePersonas.at(-1),card);
+  }
+ }
 });
 test('standalone draft keeps completed images when a later image fails, without sending chat',async t=>{
  const ctx=setup(),original=Photo.generateRolePhoto;t.after(()=>{Photo.generateRolePhoto=original;});
@@ -279,16 +331,37 @@ test('ordinary startup serves the requested role and a limited moments page, and
  assert.equal('state' in saved.result,false);
  assert.equal((await request(endpoint+'?roleId='+encodeURIComponent(first.id))).result.moments.settings.enabled,false);
  assert.equal((await request(endpoint+'?roleId='+encodeURIComponent(second.id))).result.moments.settings.enabled,true);
- const invalid=await request(endpoint,{roleId:first.id,action:'saveConfiguration',sections:{basic:{name:'不应保存'},schedule:{city:'临时城市'},moments:{dailyMax:-1}}});
+ const invalid=await request(endpoint,{roleId:first.id,action:'saveConfiguration',sections:{basic:{name:'不应保存'},schedule:{weatherEnabled:false},moments:{dailyMax:-1}}});
  assert.equal(invalid.status,400);
  assert.equal((await request(endpoint+'?roleId='+first.id)).result.role.name,first.name);
  assert.equal((await request(endpoint+'?roleId='+first.id)).result.schedule.city,first.city||'');
- const updated=await request(endpoint,{roleId:first.id,action:'saveConfiguration',sections:{basic:{name:'新昵称'},schedule:{city:'虚构城',weatherEnabled:false},interaction:{mode:'custom'},moments:{dailyMax:3}}});
+ const updated=await request(endpoint,{roleId:first.id,action:'saveConfiguration',sections:{basic:{name:'新昵称'},schedule:{weatherEnabled:false},interaction:{mode:'custom'},moments:{dailyMax:3}}});
  assert.equal(updated.status,200,JSON.stringify(updated.result));
  assert.equal(updated.result.view.role.name,'新昵称');
- assert.equal(updated.result.state.roles.find(r=>r.id===first.id).city,'虚构城');
+ assert.equal(updated.result.state.roles.find(r=>r.id===first.id).city,first.city);
  const reread=(await request(endpoint+'?roleId='+first.id)).result;
  assert.equal(reread.schedule.settings.weatherEnabled,false);assert.equal(reread.interaction.settings.mode,'custom');assert.equal(reread.moments.settings.dailyMax,3);
+ // v0.16.1 posts voiceMode and weatherEnabled with the old voice and city editors.
+ const seed=await request('/api/action',{type:'role.save',payload:{id:first.id,city:'苏州',voiceId:'saved-voice',voiceMode:'on'}});
+ assert.equal(seed.status,200);
+ const save=sections=>request(endpoint,{roleId:first.id,action:'saveConfiguration',sections});
+ const mixed=await save({basic:{voiceId:'',voiceMode:'off',appearancePrompt:null},schedule:{city:'旧城市',weatherEnabled:true}});
+ assert.equal(mixed.status,200);
+ const persisted=async()=>{
+  const {role,schedule}=(await request(endpoint+'?roleId='+first.id)).result;
+  return [role.voiceId,role.voiceMode,schedule.city,schedule.settings.weatherEnabled];
+ };
+ assert.deepEqual(await persisted(),['saved-voice','off','苏州',true]);
+ assert.equal((await save({basic:{voiceId:'old-voice',voiceEnabled:true},schedule:{city:null,weatherEnabled:false}})).status,200);
+ assert.deepEqual(await persisted(),['saved-voice','on','苏州',false]);
+ for(const sections of [
+  {basic:{voiceId:'',voiceMode:'off',voiceTypo:true}},
+  {basic:{voiceMode:'off'},schedule:{city:'',weatherEnabled:true,weatherTypo:true}},
+  {basic:{voiceId:null,voiceEnabled:'false'}}
+ ]){
+  assert.equal((await save(sections)).status,400);
+  assert.deepEqual(await persisted(),['saved-voice','on','苏州',false]);
+ }
  const permission=await request('/api/action',{type:'role.save',payload:{id:first.id,permissions:{hideTheirMoments:true}}});
  assert.equal(permission.status,200);
  const {result:hidden}=await request(endpoint+'/moments?roleId='+encodeURIComponent(first.id));

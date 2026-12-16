@@ -47,6 +47,14 @@ function fixture(messages=[]){
   const settle=async(index=0,error)=>{if(error)requests[index].reject(new Error(error));else requests[index].resolve({});await Promise.resolve();await Promise.resolve();await Promise.resolve();};
   return {scope,api:scope.api,avatars,bubbles,list,reader,sheet,calls,requests,navigation,readers,toasts,advance,event,tap,settle,get refreshes(){return refreshes;},get menus(){return menus;},get payments(){return payments;}};
 }
+test('an isolated retry button without the model guard or setup guide never opens confirmation',()=>{
+  const f=fixture([{id:'unready',type:'text',status:'error',sender:'user'}]);
+  const button={dataset:{retry:'unready'}},root={querySelectorAll:key=>key==='[data-retry]'?[button]:[],querySelector:()=>null};
+  f.api.bindChat(root);
+  assert.equal(typeof button.onclick,'function');
+  button.onclick();
+  assert.deepEqual(f.calls,[]);
+});
 for(const [index,name,arg]of [[0,'profile',undefined],[1,'role','alice']])test('avatar single tap opens '+name+' after the double-tap window',()=>{
   const f=fixture();f.tap(f.avatars[index]);f.advance(279);assert.deepEqual(f.navigation,[]);f.advance(1);assert.deepEqual(f.navigation,[{name,arg}]);assert.deepEqual(f.calls,[]);
 });

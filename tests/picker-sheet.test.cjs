@@ -43,7 +43,7 @@ test('按好友试聊在关闭选项重绘前记录新值，普通表单继续�
     const list={scrollHeight:510,clientHeight:220,querySelector:()=>({offsetTop:396,offsetHeight:50})};
     const events=[],option={dataset:{pickerOption:'1'}},display={};
     const input={value:'',isConnected:true,dataset:{pickerKind:'select',pickerOptions:JSON.stringify([['','通用'],['actor','好友']])},
-      closest:()=>({querySelector:()=>display}),dispatchEvent:e=>events.push(e.type+'-'+input.value)};
+      closest:selector=>selector==='.pipi-picker-field'?{querySelector:()=>display}:null,dispatchEvent:e=>events.push(e.type+'-'+input.value)};
     const trigger={closest:()=>({querySelector:()=>input})};
     let click;
     const context=vm.createContext({Event,document:{addEventListener(_name,fn){click=fn;}},window:{Pipi:{
@@ -55,4 +55,27 @@ test('按好友试聊在关闭选项重绘前记录新值，普通表单继续�
     assert.deepEqual(events,repaint?['input-actor','close','back']:['input-actor','close','back','change-actor']);
     events.length=0;input.isConnected=true;await option.onclick();assert.deepEqual(events,['close','back']);
   }
+});
+test('页面筛选在关闭后、返回重绘前只通知一次，重选同一月份不触发变更',async()=>{
+  const events=[],display={},view={},calendar={querySelector:()=>({}),querySelectorAll:()=>[month]};
+  const month={dataset:{pickerValue:'2026-11'}};
+  let click,activeMonth='2026-12',field;
+  const context=vm.createContext({Event,document:{addEventListener(_name,fn){click=fn;}},window:{Pipi:{
+    uiIcon:()=>'',openPickerSheet(_title,_body,bind){
+      bind({querySelector:()=>calendar,closePicker(){events.push('close');queueMicrotask(()=>{field.isConnected=false;events.push('redraw');});}});
+    },
+    async afterOverlayBack(){await Promise.resolve();}
+  }}});
+  install(context);
+  async function pick(){
+    field={value:activeMonth,isConnected:true,dataset:{pickerKind:'month'},getAttribute:()=>'',
+      closest:selector=>selector==='#view'?view:{querySelector:()=>display},
+      dispatchEvent(e){events.push(e.type);if(e.type==='change'){assert.equal(e.bubbles,true);activeMonth=field.value;}}};
+    const trigger={closest:()=>({querySelector:()=>field})};
+    click({target:{closest:()=>trigger}});await month.onclick();
+  }
+  await pick();
+  assert.deepEqual(events,['input','close','change','redraw']);
+  assert.equal(activeMonth,'2026-11');assert.equal(display.textContent,'2026年11月');
+  events.length=0;await pick();assert.deepEqual(events,['close','redraw']);
 });

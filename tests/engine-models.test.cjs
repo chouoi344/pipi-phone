@@ -196,15 +196,16 @@ test('legacy URLs with a trailing slash keep their key in both model listing and
   assert.equal(M.resolve(s).key,SECRET);
 });
 
-test('a chat card can select its main model atomically and replace an existing selection',()=>{
+test('legacy chat card assignments are ignored, only model settings change the primary',()=>{
   const s=state();M.migrate(s);
   for(const id of ['first','second']){
     const chosen=id+'-model';
     M.saveCard(s,{source:{id,name:id,baseUrl:'https://'+id+'.example/v1',key:SECRET},kind:'chat',expectedExisting:false,updates:[[chosen,model(chosen,id)]],assign:{chat:chosen}});
-    assert.equal(s.settings.ai.assign.chat,chosen);
+    assert.equal(s.settings.ai.assign.chat,id==='first'?'':'first-model');
+    M.saveAssignments(s,{chat:chosen});
     assert.ok(s.settings.ai.assign.chatSelections.includes(chosen));
   }
-  assert.throws(()=>M.saveCard(s,{source:{id:'first'},kind:'chat',expectedExisting:true,updates:[],assign:{chat:'first-model'},expectedChat:''}),{code:'PROVIDER_CONFIG_CHANGED'});
+  M.saveCard(s,{source:{id:'first'},kind:'chat',expectedExisting:true,updates:[],assign:{chat:'first-model'},expectedChat:''});
   assert.equal(s.settings.ai.assign.chat,'second-model');
 });
 

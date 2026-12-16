@@ -237,14 +237,17 @@ test('统一正文过滤独立推理、完整和截断标签，同时保留metad
   assert.equal(visibleText('正文<THINKING>a<think>b</think>c</THINKING>结尾'),'正文结尾');
   assert.equal(visibleText('正文<think>a<thinking>b</thinking>未闭合'),'正文');
   assert.equal(visibleText({content:[{type:'text',text:'正文'},{type:'reasoning',text:'秘密'}]}),'正文');
-  for(const tag of ['<','<t','<thi','<think','<thinking','<think data-test='])assert.equal(visibleText('你好'+tag),'你好');
+  for(const tag of ['<','<t','<thi'])assert.equal(visibleText('你好'+tag),'你好'+tag);
+  for(const tag of ['<think','<thinking','<think data-test='])assert.equal(visibleText('你好'+tag),'你好');
+  assert.equal(visibleText('你好<thi',undefined,{truncated:true}),'你好');
 });
 
 test('明确思考标签被剔除，正文里的 thought 一词照常保留',()=>{
   const {visibleText}=require('../lib/engine/response.cjs');
   assert.equal(visibleText('<thought>内部计划</thought>好呀'),'好呀');
   assert.equal(visibleText('好呀<thoughts>未闭合'),'好呀');
-  assert.equal(visibleText('好呀<thou'),'好呀');
+  assert.equal(visibleText('好呀<thou'),'好呀<thou');
+  assert.equal(visibleText('好呀<thou',undefined,{truncated:true}),'好呀');
   assert.equal(visibleText('```thinking\n内部草稿\n```\n好呀'),'好呀');
   for(const text of ['thought you were busy','I thought so','thoughtful 的礼物','我在想thought这个词'])assert.equal(visibleText(text),text,text);
 });

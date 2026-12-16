@@ -1,0 +1,267 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const S=require('../lib/state.cjs'),Memory=require('../lib/engine/modules/memory.cjs'),MS=require('../lib/engine/memory-store.cjs');
+const History=require('../lib/engine/summary-history.cjs');
+const secret='蓝色方块在第七层的抽屉里';
+function setup(){
+  const s=S.initial();for(const name of ['甲','乙'])S.apply(s,'role.save',{name});
+  const [role,other]=s.roles;
+  const a=S.message(s,role,'user',secret),b=S.message(s,role,'user','喜欢蓝色'),c=S.message(s,other,'user','喜欢跑步');
+  const card=(id,rows,who=role)=>MS.upsertCard(null,s,who.id,{id,content:'记忆'+id,sourceExcerpt:rows.map(x=>x.content).join(',')},{sourceMessages:rows});
+  return {s,roleId:role.id,other,a,b,c,card};
+}
+test('单一来源撤回立即删除卡片及独立画像，清空、保存再读不能复活',()=>{
+  const {s,roleId,a,card}=setup();
+  card('only',[a]);card('hand',[]);
+  MS.applyProfileUpdates(null,s,roleId,[{section:'preferences',field:'物品',value:'蓝方块',messageIds:[a.id]}]);
+  S.apply(s,'message.recall',{id:a.id});
+  assert.equal(MS.getCard(null,s,roleId,'only'),null);
+  assert.equal(MS.getProfile(null,s,roleId).preferences['物品'],undefined);
+  assert.ok(!Memory.validSources({roleId,sourceMessageIds:[a.id]},s,roleId));
+  S.apply(s,'conversation.clear',{roleId});
+  const saved=JSON.parse(JSON.stringify(s));
+  assert.deepEqual(Memory.selectForPrompt(saved,roleId).map(c=>c.id),['hand']);
+  assert.equal(Memory.validSources({roleId,sourceMessageIds:[a.id]},saved,roleId),false);
+  assert.ok(!JSON.stringify(saved).includes(secret));
+});
+test('独立多来源仅解绑被撤回项，最后一项撤回才作废',()=>{
+  const {s,roleId,a,b,card}=setup();
+  card('multi',[a,b]);
+  S.apply(s,'message.recall',{id:a.id});
+  const active=Memory.selectForPrompt(s,roleId);
+  assert.deepEqual(active.map(c=>c.id),['multi']);assert.deepEqual(active[0].sourceMessageIds,[b.id]);
+  assert.ok(!active[0].sourceExcerpt.includes(secret));
+  S.apply(s,'message.recall',{id:b.id});assert.equal(MS.getCard(null,s,roleId,'multi'),null);
+});
+test('撤回后只剩卡片 ID 和内容的旧镜像不能被当作手写卡重新读入',()=>{
+  const {s,roleId,a,card}=setup();
+  card('discard',[a]);card('hand',[]);
+  const mirror=structuredClone(s.memories.find(c=>c.id==='discard'));
+  S.apply(s,'message.recall',{id:a.id});
+  S.apply(s,'conversation.clear',{roleId});
+  s.memories.push(mirror);
+  assert.equal(MS.getCard(null,s,roleId,mirror.id),null);
+  assert.equal(Memory.validSources(mirror,s,roleId),false);
+  assert.deepEqual(Memory.selectForPrompt(s,roleId).map(c=>c.id),['hand']);
+  assert.deepEqual(MS.searchVisible(null,s,'记忆').cards.map(c=>c.id),['hand']);
+  assert.deepEqual(S.publicState(s).memories.map(c=>c.id),['hand']);
+});
+test('撤回清空后的迟到存储拒绝旧卡和原来源的新卡，独立手写同文不受影响',()=>{
+  const {s,roleId,a,card}=setup();
+  card('discard',[a]);
+  S.apply(s,'message.recall',{id:a.id});
+  S.apply(s,'conversation.clear',{roleId});
+  const restored=JSON.parse(JSON.stringify(s));
+  const content='记忆discard';
+  assert.equal(MS.upsertCard(null,restored,roleId,{id:'discard',content}),null);
+  assert.equal(MS.upsertCard(null,restored,roleId,{id:'late',content},{sourceMessages:[{id:a.id}]}),null);
+  assert.equal(MS.upsertCard(null,restored,roleId,{id:'late2',content,sourceMessageIds:[a.id]}),null);
+  assert.equal(MS.upsertCard(null,restored,roleId,{id:'manual',content,origin:'manual'}).content,content);
+  assert.deepEqual(Memory.selectForPrompt(restored,roleId).map(c=>c.id),['manual']);
+});
+for(const op of ['message.delete','message.deleteMany','conversation.clear'])test(op+' 处理旧撤回证据再移除消息',()=>{
+  const {s,roleId,a,b,card}=setup();card('old',[a]);card('live',[b]);card('hand',[]);
+  Object.assign(a,{sender:'system',content:'已撤回',meta:{kind:'recalled',recalledBy:'user',recalledText:secret}});
+  S.apply(s,op,{id:a.id,ids:[a.id],roleId});
+  assert.deepEqual(Memory.selectForPrompt(s,roleId).map(c=>c.id).sort(),['hand','live']);
+  assert.ok(!JSON.stringify(s.engine.data.memory).includes(secret));
+});
+test('仅有 recalledBy 的旧撤回不能引用、进入历史或在清空后复活',()=>{
+  const {s,roleId,a,card}=setup();
+  card('old',[a]);
+  a.meta={recalledBy:'user',recalledText:secret};
+  assert.throws(()=>S.quote(s,roleId,a.id),/撤回/);
+  assert.ok(!JSON.stringify(require('../lib/engine/pipeline.cjs').render(s,a)).includes(secret));
+  S.apply(s,'conversation.clear',{roleId});
+  assert.equal(MS.getCard(null,s,roleId,'old'),null);
+});
+for(const op of ['message.delete','message.deleteMany'])test(op+' 移除引用和过时摘要并拦截迟到摘要，保留长期记忆',()=>{
+  const {s,roleId,a,b,card}=setup();card('active',[a]);
+  b.meta={quote:S.quote(s,roleId,a.id)};
+  const check=History.historyGuard(()=>s,roleId,null,[a,b]);
+  s.engine.summaries[roleId]={coveredMessageId:b.id,text:secret};
+  S.apply(s,op,{id:a.id,ids:[a.id],roleId});
+  assert.equal(s.engine.summaries[roleId],undefined);
+  assert.equal(b.meta.quote.unavailable,'deleted');assert.ok(!JSON.stringify(S.publicState(s).messages).includes(secret));
+  assert.throws(check,{code:'CHAT_HISTORY_CHANGED'});
+  assert.equal(Memory.selectForPrompt(s,roleId)[0].id,'active');
+});
+for(const forgetMemories of [false,true])test('清空选择 '+forgetMemories+' 只移除本会话来源，外部、手写、其他好友保持',()=>{
+  const {s,roleId,a,b,c,other,card}=setup();
+  card('only',[a]);card('hand',[]);card('other',[c],other);
+  card('shared',[b,{id:'external-entry',content:'从其他资料导入'}]);
+  MS.applyProfileUpdates(null,s,roleId,[{section:'preferences',field:'颜色',value:'蓝色',messageIds:[b.id]}]);
+  S.apply(s,'conversation.clear',{roleId,...(forgetMemories?{forgetMemories}:{})});
+  assert.deepEqual(s.messages.map(m=>m.id),[c.id]);assert.ok(MS.getCard(null,s,other.id,'other'));
+  assert.deepEqual(Memory.selectForPrompt(s,roleId).map(c=>c.id).sort(),forgetMemories?['hand','shared']:['hand','only','shared']);
+  const shared=MS.getCard(null,s,roleId,'shared');
+  assert.deepEqual(shared.sourceMessageIds,forgetMemories?['external-entry']:[b.id,'external-entry']);
+  assert.deepEqual(MS.getProfile(null,s,roleId).preferences['颜色'],forgetMemories?undefined:['蓝色']);
+});
+test('异步提取读取旧卡后发生撤回，不允许迟到的提取或画像写回',async()=>{
+  const {s,roleId,a,card}=setup();card('old',[a]);
+  s.engine.data.memory.cursors={[roleId]:{messageId:a.id}};
+  const gate=Promise.withResolvers(),started=Promise.withResolvers();
+  const pending=Memory.extractForRole({getState:()=>s,mutate:fn=>fn(s),roleId,manual:true,modelApi:{
+    call:async(_s,{messages})=>{started.resolve(messages);await gate.promise;return {message:{content:JSON.stringify({memories:['旧卡新写'],profileUpdates:[{section:'preferences',field:'数字',value:'七'}]})}};}
+  }});
+  const messages=await started.promise;assert.ok(JSON.stringify(messages).includes('记忆old'));
+  S.apply(s,'message.recall',{id:a.id});gate.resolve();
+  assert.deepEqual(await pending,[]);assert.equal(MS.getProfile(null,s,roleId).preferences['数字'],undefined);
+});
+test('隔离 HTTP 真实撤回、清空、关停重启，SQLite 卡片、来源、画像及镜像一致',async t=>{
+  const {createApp}=require('../server.cjs'),dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-recall-'));
+  // Capture the real SQLite readers wired into the runtime, without
+  // substituting a mocked query for the sparse public-post path.
+  const runtime=require('../lib/engine/runtime.cjs'),create=runtime.create;
+  let readers;
+  t.mock.method(runtime,'create',options=>{readers=options;return create(options);});
+  const {s,roleId,a,b}=setup(),options={dataDir,host:'127.0.0.1',port:0,initialState:()=>s,mediaTimers:false,resetPassword:false,fcm:{credentialFile:''},updates:{updateDir:''}};
+  let app=createApp(options),csrf,cookie;
+  t.after(async()=>{await app.close();MS.close(dataDir);assert.equal(path.dirname(dataDir),os.tmpdir());assert.match(path.basename(dataDir),/^pipi-recall-/);fs.rmSync(dataDir,{recursive:true,force:true});});
+  async function request(route,body){
+    const origin='http://127.0.0.1:'+app.server.address().port;
+    const response=await fetch(origin+route,{method:body?'POST':'GET',headers:{Cookie:cookie||'',Origin:origin,'X-CSRF-Token':csrf||'','Content-Type':'application/json'},body:JSON.stringify(body)});
+    const value=await response.json();assert.equal(response.status,200,JSON.stringify(value).slice(0,180));
+    if(response.headers.has('set-cookie'))cookie=response.headers.get('set-cookie').split(';')[0];
+    if(value.csrfToken)csrf=value.csrfToken;
+    return value;
+  }
+  const auth={password:'isolated-only-sample-123'},state=()=>JSON.parse(app.db.prepare('SELECT json FROM app WHERE id=1').get().json);
+  await app.listen();await request('/api/setup',auth);
+  const stored=state();
+  for(const [id,rows] of [['only',[a]],['multi',[a,b]],['hand',[]]])MS.upsertCard(dataDir,stored,roleId,{id,content:'记忆'+id,sourceExcerpt:rows.map(x=>x.content).join(',')},{sourceMessages:rows});
+  MS.applyProfileUpdates(dataDir,stored,roleId,[{section:'preferences',field:'物品',value:'蓝方块',messageIds:[a.id]}]);
+  app.db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(stored));
+  await request('/api/action',{type:'message.recall',payload:{id:a.id}});
+  const readPrivateMessages=id=>readers.getRecentRoleMessages(id,'private-quotes');
+  const recalled=readPrivateMessages(roleId).find(row=>row.id===a.id);
+  assert.equal(recalled.sender,'system');assert.equal(recalled.meta.recalledBy,undefined);
+  assert.equal(readers.getMessageSource(a.id).kind,'recalled');
+  assert.throws(()=>require('../lib/engine/modules/life-moments.cjs').assertNoPrivateQuote({messages:[]},roleId,secret,readPrivateMessages),{code:'MOMENT_PRIVATE_QUOTE'});
+  assert.equal(MS.getCard(dataDir,state(),roleId,'only'),null);
+  const checkStored=()=>{
+    const memory=state().engine.data.memory;
+    assert.deepEqual(memory.revokedSources[roleId],{[a.id]:true});
+    assert.deepEqual(memory.revokedCards[roleId],{only:true});
+    assert.ok(!JSON.stringify(memory).includes(secret));
+    const db=new (require('node:sqlite').DatabaseSync)(path.join(dataDir,'livingmemory.sqlite'),{readOnly:true});
+    try{
+      const rows=db.prepare('SELECT id,source_json,source_excerpt FROM lm_memories WHERE role_id=? ORDER BY id').all(roleId);
+      assert.deepEqual(rows.map(r=>r.id),['hand','multi']);
+      assert.deepEqual(JSON.parse(rows[1].source_json).map(row=>row.id),[b.id]);
+      assert.equal(rows[1].source_excerpt,'');
+      assert.ok(!JSON.stringify(rows).includes(secret));
+      assert.ok(!JSON.stringify(db.prepare('SELECT * FROM lm_profiles WHERE role_id=?').get(roleId)).includes('蓝方块'));
+    }finally{db.close();}
+  };
+  checkStored();
+  assert.deepEqual(MS.getCard(dataDir,state(),roleId,'multi').sourceMessageIds,[b.id]);
+  assert.ok(!JSON.stringify(MS.readSource(dataDir,'multi')).includes(secret));
+  await request('/api/action',{type:'conversation.clear',payload:{roleId}});
+  checkStored();
+  assert.equal(app.db.prepare('SELECT COUNT(*) n FROM messages WHERE role_id=?').get(roleId).n,0);
+  await app.close();app=createApp(options);await app.listen();await request('/api/login',auth);
+  checkStored();
+  const result=await request('/api/engine/memory/state?roleId='+roleId);
+  assert.deepEqual(result.cards.map(card=>card.id).sort(),['hand','multi']);
+  assert.deepEqual(state().memories.map(card=>card.id).sort(),['hand','multi']);
+  assert.equal(MS.getProfile(dataDir,state(),roleId).preferences['物品'],undefined);
+  assert.ok(!JSON.stringify([state(),result]).includes(secret));
+  // Reintroduce just the pre-recall, source-free mirror as a stale copy.
+  // The persisted revocation must win even though the message no longer exists.
+  const stale=state();
+  stale.memories.push(stored.memories.find(m=>m.id==='only'));
+  app.db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(stale));
+  await app.close();app=createApp(options);await app.listen();await request('/api/login',auth);
+  const reread=await request('/api/engine/memory/state?roleId='+roleId);
+  assert.deepEqual(reread.cards.map(card=>card.id).sort(),['hand','multi']);
+  await request('/api/action',{type:'conversation.clear',payload:{roleId}});
+  assert.deepEqual(state().memories.map(card=>card.id).sort(),['hand','multi']);
+  assert.equal(MS.upsertCard(dataDir,state(),roleId,{id:'late',content:secret},{sourceMessages:[a]}),null);
+  assert.equal(MS.upsertCard(dataDir,state(),roleId,{id:'only',content:secret}),null);
+  assert.equal(MS.upsertCard(dataDir,state(),roleId,{id:'multi',content:secret},{sourceMessages:[a,b]}),null);
+  checkStored();
+});
+
+function localMemory(t,disk=true){
+  const dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-boundaries-')),s=S.initial();
+  t.after(()=>{MS.close(dataDir);assert.equal(path.dirname(dataDir),os.tmpdir());assert.match(path.basename(dataDir),/^pipi-boundaries-/);fs.rmSync(dataDir,{recursive:true,force:true});});
+  if(disk)Object.defineProperty(s,Symbol.for('pipi.mediaDir'),{value:dataDir});
+  S.apply(s,'role.save',{name:'甲'});const role=s.roles[0],roleId=role.id;
+  const ctx={getState:()=>s,roleId,dataDir,mutate:fn=>({value:fn(s),state:s})};
+  const extract=(memories,profileUpdates=[])=>Memory.extractForRole({...ctx,manual:true,modelApi:{call:async()=>({message:{content:JSON.stringify({memories,profileUpdates})}})}});
+  const tool=(content,m)=>Memory.tools[0].execute('memorize_memory',{content},{...ctx,targetId:m.id});
+  const restart=()=>{MS.close(dataDir);return JSON.parse(JSON.stringify(s));};
+  return {dataDir,s,roleId,role,extract,tool,restart};
+}
+for(const via of ['自动提取','记忆工具','旧混合卡'])for(const op of ['撤回','勾选清空'])test('复审1 未锁手写卡保留 '+via+op,async t=>{
+  const {dataDir,s,roleId,role,tool,extract,restart}=localMemory(t);
+  const a=S.message(s,role,'user','我喜欢青苹果'),content='用户喜欢青苹果',old=via==='旧混合卡';
+  MS.upsertCard(dataDir,s,roleId,{id:'hand',content,origin:'manual',locked:false,sourceExcerpt:old?a.content:''},{sourceMessages:old?[a]:[]});
+  if(via==='自动提取')await extract([{content,sourceMessageIds:[a.id]}]);
+  if(via==='记忆工具')assert.equal((await tool(content,a)).duplicate,true);
+  assert.equal(MS.listCards(dataDir,s,roleId).length,1);
+  if(op==='撤回')S.apply(s,'message.recall',{id:a.id});
+  S.apply(s,'conversation.clear',{roleId,forgetMemories:op==='勾选清空'});
+  const saved=restart(),hand=MS.getCard(dataDir,saved,roleId,'hand');
+  assert.deepEqual([hand?.origin,hand?.content,hand?.locked,hand?.sourceMessageIds,hand?.sourceExcerpt],['manual',content,false,[],'']);
+  assert.equal(MS.revokedCard(saved,roleId,'hand'),false);
+  assert.deepEqual(MS.readSource(dataDir,'hand'),[]);assert.equal(saved.memories[0].content,content);
+});
+for(const disk of [false,true])for(const independent of [false,true])test('复审2 无引文字符串记忆整组依赖，独立佐证='+independent+' SQLite='+disk,async t=>{
+  const {s,roleId,role,dataDir:dir,restart}=localMemory(t,disk);
+  const dataDir=disk?dir:undefined,Life=require('../lib/engine/modules/life-moments.cjs');
+  const a=S.message(s,role,'user',secret);S.message(s,role,'assistant','好的，收到啦');
+  const ctx={dataDir,roleId,getState:()=>s,mutate:fn=>({value:fn(s),state:s})};
+  const extract=(memories,profileUpdates=[])=>Memory.extractForRole({...ctx,manual:true,modelApi:{call:async()=>({message:{content:JSON.stringify({memories,profileUpdates})}})}});
+  const [card]=await extract([secret],[{section:'preferences',field:'物件',value:'七层蓝方块'}]);
+  assert.equal(card.content,secret);
+  let independentId;
+  if(independent){
+    independentId=S.message(s,role,'user',secret).id;
+    await extract([{content:secret,sourceMessageIds:[independentId]}]);
+  }
+  S.apply(s,'message.recall',{id:a.id});S.apply(s,'conversation.clear',{roleId});
+  const saved=restart(),remaining=MS.getCard(dataDir,saved,roleId,card.id);
+  const now=Date.UTC(2026,10,20,10);let optional;
+  Life.saveRoleSettings(saved,roleId,{enabled:true,useMemory:true});
+  await Life.runNow({...ctx,getState:()=>saved,mutate:fn=>({value:fn(saved),state:saved}),now,clock:()=>now,signal:new AbortController().signal,
+    scheduleSnapshot:()=>({day:'2026-11-20',version:'v',phone:'free',mood:'平静',currentSlot:{activity:'阅读',startAt:now-60000,endAt:now+3600000}}),
+    modelApi:{call:async(_s,req)=>{optional=JSON.parse(req.messages[1].content).optional;return {message:{content:'{"skip":true}'}};}}});
+  assert.deepEqual([remaining?.sourceMessageIds||[],saved.memories.map(m=>m.id),optional.memory],[independent?[independentId]:[],independent?[card.id]:[],independent?[secret]:[]]);
+  if(!independent)assert.ok(!MS.formatProfileText(MS.getProfile(dataDir,saved,roleId)).includes('七层蓝方块'));
+});
+for(const shape of ['object','null','broken'])test('复审11 旧备份来源异常可读可撤回且隔离未知卡 '+shape,t=>{
+  const {s,roleId,role,dataDir,restart}=localMemory(t),a=S.message(s,role,'user',secret);
+  for(const id of ['old','manual'])MS.upsertCard(dataDir,s,roleId,{id,origin:id==='manual'?'manual':'auto',content:id==='manual'?'手写事实':secret,sourceExcerpt:secret});
+  const backup=MS.exportBackup(dataDir,s);
+  for(const row of backup.cards)row.source_json=shape==='object'?JSON.stringify({id:a.id}):shape==='null'?'null':'{';
+  const db=new (require('node:sqlite').DatabaseSync)(':memory:'),validated=MS.validateBackup(backup,s),detach=MS.attachBackup(db,dataDir);
+  try{MS.restoreAttached(db,validated,s);}finally{detach();db.close();}
+  assert.doesNotThrow(()=>S.apply(s,'message.recall',{id:a.id}));
+  S.apply(s,'conversation.clear',{roleId});
+  const saved=restart();
+  assert.deepEqual(Memory.selectForPrompt(saved,roleId,'',{dataDir}).map(c=>c.id),['manual']);
+  assert.equal(MS.getCard(dataDir,saved,roleId,'manual').content,'手写事实');
+  assert.deepEqual(MS.readSource(dataDir,'manual'),[]);assert.ok(!JSON.stringify(saved.memories).includes(secret));
+});
+
+test('复审2 同一条来源被工具与无引文提取重复使用时，收到啦不成为独立证据',async t=>{
+ const {s,roleId,role,dataDir,tool,extract}=localMemory(t);
+ const a=S.message(s,role,'user',secret);await tool(secret,a);
+ S.message(s,role,'assistant','收到啦');
+ await extract([secret]);S.apply(s,'message.recall',{id:a.id});S.apply(s,'conversation.clear',{roleId});
+ assert.deepEqual(MS.listCards(dataDir,s,roleId),[]);assert.deepEqual(s.memories,[]);
+});
+
+test('复审2 只带来源 ID 的卡保存和重启后仍按聊天来源处理',t=>{
+ const {s,roleId,role,dataDir,restart}=localMemory(t);
+ const a=S.message(s,role,'user',secret);
+ MS.upsertCard(dataDir,s,roleId,{id:'linked',content:secret,sourceMessageIds:[a.id]});
+ restart();
+ const stored=MS.getCard(dataDir,s,roleId,'linked');
+ S.apply(s,'message.recall',{id:a.id});S.apply(s,'conversation.clear',{roleId});
+ assert.deepEqual([stored.origin,stored.sourceMessageIds,MS.getCard(dataDir,restart(),roleId,'linked')],['auto',[a.id],null]);
+});

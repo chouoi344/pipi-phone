@@ -137,7 +137,7 @@
       ?`<p class="reminder-meta">上次${esc(statuses[job.lastStatus])}${finishedTime(job)?` · ${esc(displayTime(finishedTime(job)))}`:''}</p>`:'';
     return `<article class="reminder-item" data-reminder-id="${esc(job.id)}" data-reminder-status="${esc(job.status)}">
       <div class="reminder-item-heading"><h3>${esc(job.note)}</h3><span class="reminder-status">${postponed?'免打扰延后':statuses[job.status]}</span></div>
-      <p class="reminder-meta">${job.userRequested?'你设置的':'AI 安排'} · ${esc(scheduleLabel(job.schedule))}${timing&&timeLabel?` · ${timeLabel} ${esc(displayTime(timing))}`:''}</p>
+      <p class="reminder-meta">${job.userRequested?'你设置的':job.promiseGenerated?'来自约定':'AI 安排'} · ${esc(scheduleLabel(job.schedule))}${timing&&timeLabel?` · ${timeLabel} ${esc(displayTime(timing))}`:''}</p>
       ${previous}${job.lastError?`<p class="reminder-meta reminder-error">${esc(job.lastError)}</p>`:''}
       <div class="reminder-actions">${job.status==='pending'?`<button type="button" data-reminder-action="edit" aria-label="编辑提醒：${esc(job.note)}">编辑</button>`:''}<button type="button" class="danger" data-reminder-action="delete" aria-label="删除提醒：${esc(job.note)}">删除</button></div>
     </article>`;
@@ -174,13 +174,15 @@
 
   function openEditor(roleId,job){
     const plan=job?.schedule||{type:'once'};
-    const parts=localParts(plan.at||job?.nextAt||Date.now()+5*60000);
+    const parts=localParts(job?.promiseGenerated&&job.promiseAttempts?job.nextAt:plan.at||job?.nextAt||Date.now()+5*60000);
     const date=`${parts.year}-${parts.month}-${parts.day}`;
     const time=plan.time||`${parts.hour}:${parts.minute}`;
     const selectedDays=plan.weekdays||[new Date(`${date}T12:00:00Z`).getUTCDay()];
     const minHours=P().getState().settings.modules.scheduler?.minIntervalHours??1;
     const hours=plan.type==='interval'?plan.intervalMs/3600000:minHours;
     const title=job?'编辑提醒':'新建提醒';
+    const zone=timezone();
+    const zoneLabel=window.PipiEngine?.timezoneLabel?.(zone)||zone;
     let initialSchedule;
     const fields=`<div class="reminder-editor">
       <label class="form-field"><span class="field-label">提醒内容</span><textarea name="note" rows="3" maxlength="4000" placeholder="例如：别忘了收衣服" required>${esc(job?.note||'')}</textarea></label>
@@ -189,7 +191,7 @@
       <div data-repeat-field="once daily weekly">${window.PipiPicker.date('time',time,{name:'time',label:'时间',required:true})}</div>
       <fieldset class="reminder-repeat" data-repeat-field="weekly"><legend>星期</legend><div class="reminder-repeat-options reminder-weekdays">${weekdays.map((label,day)=>`<label><input type="checkbox" name="weekday" value="${day}" ${selectedDays.includes(day)?'checked':''}><span>${label}</span></label>`).join('')}</div></fieldset>
       <label class="form-field" data-repeat-field="interval"><span class="field-label">每隔多少小时</span><input name="hours" type="number" value="${esc(hours)}" min="${esc(minHours)}" max="8784" step="any" required inputmode="decimal"></label>
-      <p class="small-note">按屁屁机时区 ${esc(timezone())} 执行。${job&&!job.userRequested?'AI 安排的提醒遵守全局免打扰。':'到点直接在这位好友的聊天里发送。'}</p>
+      <p class="small-note">按屁屁机时区 ${esc(zoneLabel)} 执行。<span>${job?.promiseGenerated?'好友安排的约定遵守全局免打扰，需开启主动联系并等好友醒来。只改内容会转为普通 AI 提醒，改了时间就按指定时间发送。':job&&!job.userRequested?'AI 安排的提醒遵守全局免打扰。你改了时间，就会按指定时间发送。':'到点直接在这位好友的聊天里发送。'}</span></p>
     </div>`;
     P().openModal(title,fields,async form=>{
       const note=form.elements.note.value.trim();

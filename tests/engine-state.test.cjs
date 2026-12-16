@@ -187,17 +187,19 @@ test('friend deletion rejects an unsafe refund total before removing any records
   assert.throws(()=>S.apply(s,'role.delete',{id:role.id}),/数值超出允许范围/);assert.equal(JSON.stringify(s),before);
 });
 
-test('new friends default to automatic moments and outreach enabled, and explicit false is preserved',()=>{
+test('automatic moments and outreach default on for new or unset friends and preserve explicit choices',()=>{
   const s=sampleState(),[old,disabled]=s.roles;
-  delete old.momentsAutoEnabled;disabled.momentsAutoEnabled=false;
+  delete old.momentsAutoEnabled;delete old.outreachEnabled;disabled.momentsAutoEnabled=false;disabled.outreachEnabled=false;
   S.defaults(s);
   S.apply(s,'role.save',{name:'新好友'});
-  S.apply(s,'role.save',{name:'明确关闭的新好友',momentsAutoEnabled:false,outreachEnabled:false});
+  S.apply(s,'role.save',{name:'明确开启的新好友',momentsAutoEnabled:true,outreachEnabled:true});
   assert.equal(old.momentsAutoEnabled,true);assert.equal(disabled.momentsAutoEnabled,false);
-  assert.equal(s.roles[2].momentsAutoEnabled,true);assert.equal(s.roles[2].outreachEnabled,true);
-  assert.equal(s.roles[3].momentsAutoEnabled,false);assert.equal(s.roles[3].outreachEnabled,false);
+  for(const role of s.roles)S.apply(s,'role.save',{id:role.id,bio:'保留开关'});
+  assert.deepEqual(s.roles.map(role=>role.outreachEnabled),[true,false,true,true]);
+  assert.deepEqual(s.roles.map(role=>role.momentsAutoEnabled),[true,false,true,true]);
   const restored=S.validateBackup(wrap(s),s);
-  assert.deepEqual(restored.roles.map(role=>role.momentsAutoEnabled),[true,false,true,false]);
+  assert.deepEqual(restored.roles.map(role=>role.momentsAutoEnabled),[true,false,true,true]);
+  assert.deepEqual(restored.roles.map(role=>role.outreachEnabled),[true,false,true,true]);
 });
 
 test('moments exclusion applies to later friends and restores without changing fixed audiences',()=>{

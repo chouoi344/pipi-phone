@@ -15,7 +15,7 @@
   const ledgerWriteIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.8 4.2 5 5M4 20l1.5-5.8L16.6 3.1a1.8 1.8 0 0 1 2.5 0l1.8 1.8a1.8 1.8 0 0 1 0 2.5L9.8 18.5 4 20Z"/></svg>';
   const momentPrivatePublishIcon = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M7 9V6a5 5 0 0 1 10 0v3h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h1Zm3 0h4V6a2 2 0 0 0-4 0v3Zm2 4a2 2 0 0 0-1 3.73V19h2v-2.27A2 2 0 0 0 12 13Z"/></svg>';
   // Feature page icons use Lucide (ISC/MIT) in /icons/ui.
-  const nativeIcon = name => `<span class="fw-feature-icon" aria-hidden="true" style="--fw-icon:url('/icons/ui/${name}.svg?v=0.16.1')"></span>`;
+  const nativeIcon = name => `<span class="fw-feature-icon" aria-hidden="true" style="--fw-icon:url('/icons/ui/${name}.svg?v=0.16.2')"></span>`;
   const money = cents => (Number(cents || 0) / 100).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const today = () => { const date = new Date(); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; };
   const roles = () => state().roles || [];
@@ -84,7 +84,15 @@
   // Reference photographs, avatars and fonts are not bundled.
   const momentImages = item => (item.images || (item.image ? [item.image] : [])).filter(safeImage);
   const thumbnail=(source,size)=>P().imageThumbnail?.(source,size)||source;
-  const momentNotices = () => (state().momentNotifications || []).filter(item => { const permissions = person(item.actorId).permissions || {}; return !permissions.blocked && !permissions.onlyChat && !permissions.hideTheirMoments; });
+  function momentNotices() {
+    const notices = state().momentNotifications || [];
+    if (!notices.length) return [];
+    const posts = new Map((state().moments || []).map(post => [post.id, post]));
+    return notices.filter(item => {
+      const permissions = person(item.actorId).permissions || {}, post = posts.get(item.momentId);
+      return !permissions.blocked && !permissions.onlyChat && !permissions.hideTheirMoments && (!post || visibleMoment(post));
+    });
+  }
   function visibleMoment(item, viewer = 'me') {
     if (viewer === 'me') {
       if (item.authorId === 'me') return true;
@@ -654,6 +662,10 @@
     const detail = document.querySelector('.moment-detail');
     if (!detail || detail.dataset.detailMoment !== id) return;
     const item = state().moments.find(entry => entry.id === id);
+    if (item && !visibleMoment(item)) {
+      detail.innerHTML = '<p class="feature-empty">这条朋友圈已无法查看</p>';
+      return;
+    }
     const card=detail.querySelector('.moment-card');if(item&&card&&momentCardFrames.get(card)===momentCardFrame(item)){patchMomentReactions(card,item);return;}
     const expanded = captureMomentExpansion(detail);
     detail.innerHTML = item ? renderMomentCard(item) : '<p class="feature-empty">这条朋友圈已删除</p>';
@@ -693,7 +705,7 @@
   // snapshots, DOM nodes or complete requests. Offline startup must first
   // confirm the same login with the server before showing anything.
   const recoveryKeys={failed:'pipi.tab.failed',comments:'pipi.tab.comments'};
-  let recoveryScope='',failedDrafts;
+  let recoveryScope='',failedDrafts,commentWriteWarning='';
   const draftId=value=>typeof value==='string'&&/^[a-zA-Z0-9_-]{1,128}$/.test(value);
   function safeFailedDraft(item){
     if(!item||!draftId(item.roleId)||!draftId(item.requestId)||typeof item.text!=='string'||item.text.length>16000)return;
@@ -705,6 +717,17 @@
     }
     return {roleId,requestId,text,image,quote,stickerId,imageMeta:image?{thumb,modelImage}:null};
   }
+  function readDrafts(key){
+    let raw;
+    try{raw=sessionStorage.getItem(key);}catch{return;}
+    if(raw===null||raw===undefined)return;
+    try{
+      const data=JSON.parse(raw);
+      if(data?.scope===recoveryScope&&Array.isArray(data.rows))return data.rows;
+    }catch{}
+    // Corrupt or foreign records must never be displayed in this session.
+    try{sessionStorage.removeItem(key);}catch{}
+  }
   function saveDrafts(kind){
     if(!recoveryScope)return;
     const key=recoveryKeys[kind];
@@ -714,31 +737,55 @@
     try{
       if(rows.length)sessionStorage.setItem(key,JSON.stringify({scope:recoveryScope,rows}));
       else sessionStorage.removeItem(key);
-    }catch{try{sessionStorage.removeItem(key);}catch{}}
+      if(kind==='comments')commentWriteWarning='';
+    }catch(error){
+      // A failed setItem is atomic. Keep the last good snapshot unless it
+      // still contains a receipt, a discarded message or a cleared comment.
+      const saved=readDrafts(key);
+      if(saved){
+        const keep=saved.filter(row=>kind==='failed'?failedDrafts.has(row?.requestId):commentDrafts.get(row?.[0])?.text);
+        if(keep.length!==saved.length){
+          try{
+            if(keep.length)sessionStorage.setItem(key,JSON.stringify({scope:recoveryScope,rows:keep}));
+            else sessionStorage.removeItem(key);
+          }catch{try{sessionStorage.removeItem(key);}catch{}}
+        }
+      }
+      const reason=error.name==='QuotaExceededError'?'浏览器存储空间不足':'浏览器无法保存草稿';
+      const warning=reason+'，'+(kind==='failed'?'未送达消息':'评论草稿')+'的最新内容可能在刷新后丢失。';
+      if(kind==='comments'&&commentWriteWarning!==warning){
+        commentWriteWarning=warning;
+        window.Pipi?.toast?.(warning);
+      }
+      return warning;
+    }
   }
   function restoreDrafts(scope,failed){
-    if(scope===recoveryScope||typeof scope!=='string'||!/^[a-f0-9]{64}$/.test(scope))return;
+    if(scope===recoveryScope)return;
+    if(typeof scope!=='string'||!/^[a-f0-9]{64}$/.test(scope)){
+      if(recoveryScope)resetDrafts();
+      return;
+    }
     if(recoveryScope){failedDrafts.clear();commentDrafts.clear();}
-    recoveryScope=scope;failedDrafts=failed;
+    recoveryScope=scope;failedDrafts=failed;commentWriteWarning='';
     for(const [kind,key] of Object.entries(recoveryKeys)){
-      try{
-        const data=JSON.parse(sessionStorage.getItem(key)||'null');
-        if(!data)continue;
-        if(data.scope!==scope||!Array.isArray(data.rows)){sessionStorage.removeItem(key);continue;}
-        for(const row of data.rows.slice(-50)){
-          if(kind==='failed'){
-            const item=safeFailedDraft(row);
-            if(item)failed.set(item.requestId,item);
-          }else if(Array.isArray(row)&&typeof row[1]==='string'&&row[1].length<=1000){
-            const [id,reply]=JSON.parse(row[0]);
-            if(draftId(id)&&(reply===''||draftId(reply)))commentDrafts.set(JSON.stringify([id,reply]),{text:row[1],sending:false});
-          }
+      for(const row of readDrafts(key)?.slice(-50)||[]){
+        if(kind==='failed'){
+          const item=safeFailedDraft(row);
+          if(item)failed.set(item.requestId,item);
+        }else if(Array.isArray(row)&&typeof row[1]==='string'&&row[1].length<=1000){
+          let pair;
+          try{pair=JSON.parse(row[0]);}catch{continue;}
+          if(!Array.isArray(pair)||pair.length!==2)continue;
+          const [id,reply]=pair;
+          if(draftId(id)&&(reply===''||draftId(reply)))commentDrafts.set(JSON.stringify([id,reply]),{text:row[1],sending:false});
         }
-      }catch{try{sessionStorage.removeItem(key);}catch{}}
+      }
     }
   }
   function resetDrafts(){
-    recoveryScope='';failedDrafts=null;commentDrafts.clear();
+    failedDrafts?.clear();
+    recoveryScope='';failedDrafts=null;commentWriteWarning='';commentDrafts.clear();
     for(const key of Object.values(recoveryKeys))try{sessionStorage.removeItem(key);}catch{}
   }
   let closeComment = () => {};
@@ -1104,15 +1151,34 @@
         if (!form.isConnected) return;
         const result = await P().api('/api/ledger/recognize', { image });
         if (!form.isConnected) return;
-        drafts = Array.isArray(result.drafts) ? result.drafts.slice(0, 30).map(item=>({...item,_saved:false,_requestId:requestId()})) : [];
-        status.textContent = drafts.length ? `识别到 ${drafts.length} 笔草稿，请核对金额、收支、日期和分类。` : '没有识别到账目。请换一张清晰图片，或手动记账。';
+        if (Array.isArray(result.drafts) && result.drafts.length > 100) throw new Error('单次最多识别 100 笔，请分成多张图片。');
+        drafts = Array.isArray(result.drafts) ? result.drafts.map(item=>({...item,_saved:false,_requestId:requestId()})) : [];
+        status.textContent = drafts.length ? `共识别到 ${drafts.length} 笔，请逐笔核对金额、收支、日期和分类，再确认入账。` : '没有识别到账目。请换一张清晰图片，或手动记账。';
         container.innerHTML = drafts.map((item, index) => `<section class="receipt-draft" data-draft-index="${index}"><label class="receipt-draft-title"><input type="checkbox" name="include-${index}" checked> 第 ${index + 1} 笔草稿</label><fieldset>${ledgerFields(item, `-${index}`)}</fieldset></section>`).join('');
         container.querySelectorAll('[name^="include-"]').forEach(checkbox => checkbox.addEventListener('change', () => { checkbox.closest('.receipt-draft').querySelector('fieldset').disabled = !checkbox.checked; }));
       } catch (error) { if (form.isConnected) status.textContent = error.message || '识别失败，请检查视觉模型配置'; }
       finally { input.disabled = false; input.value = ''; }
     }));
   }
+  // Keep the currency and cents together, even when several large entries add up.
+  function fitLedgerTotal(total) {
+    let width;
+    const fit = () => {
+      if (!total.clientWidth || width === total.clientWidth) return;
+      width = total.clientWidth;
+      total.style.fontSize = '';
+      const natural = total.scrollWidth;
+      if (natural > width) {
+        const size = parseFloat(getComputedStyle(total).fontSize);
+        total.style.fontSize = Math.floor(size * (width - 1) / natural) + 'px';
+      }
+    };
+    fit();
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(total);
+  }
   function bindLedger() {
+    const total = document.querySelector('#view .ledger-total');
+    if (total) fitLedgerTotal(total);
     on('#ledger-add', 'click', () => editLedger()); on('#ledger-recognize', 'click', recognizeLedger);
     on('[data-ledger]', 'click', e => editLedger(e.currentTarget.dataset.ledger));
     on('#ledger-month', 'change', e => { if (e.target.value) ui.month = e.target.value; P().refresh({resetScroll:true}); });
@@ -1262,6 +1328,11 @@
     bindWalletTransaction(detail, id, back, options);
     watchPayment(id, back, options);
   }
+  function paymentNotice() {
+    const data = state(), availability = data.paymentAvailability;
+    const hours = availability?.refundHours ?? data.settings?.modules?.actions?.refundHours ?? 24;
+    return `虚拟余额 · ${hours} 小时未领自动退回`;
+  }
   function walletTransfer(type, initialRoleId, options = {}) {
     if (!roles().length) return P().toast('先去通讯录添加一个角色');
     const recipient = roles().find(role => role.id === initialRoleId);
@@ -1277,6 +1348,7 @@
     // A notification can interrupt the form after a lost acknowledgement.
     // Reopening the same draft must not charge the virtual wallet twice.
     const id=draft?.requestId||requestId();
+    const notice = `<p class="wallet-payment-notice" role="status">${esc(paymentNotice())}</p>`;
     let sending = false, stickerImage = '';
     const onClose = options.chooseRecipient ? () => walletTransfer(type, undefined, { ...options, chooseRecipient: false, returning: true }) : (options.returnTo ? () => options.returnTo(true) : undefined);
     const amount = `<span class="pay-amount-text" aria-live="polite"></span><i class="pay-caret" aria-hidden="true"></i><input type="hidden" name="amount" aria-label="${isRedpacket ? '红包金额' : '转账金额'}">`;
@@ -1287,8 +1359,8 @@
     // Youzan cover manual (2021), the accepted Android simulator and the public
     // 2025 transfer-note crop. See docs/PAYMENTS-VISUAL-REVIEW.md.
     const content = isRedpacket
-      ? `<div class="wallet-pay-page is-redpacket" aria-label="发红包给${esc(label(recipient.id))}"><div class="redpacket-form"><div class="redpacket-amount-row" data-pay-focus role="button" tabindex="0" aria-label="输入红包金额"><span>金额</span><div class="pay-amount"><b>¥</b>${amount}</div></div><div class="redpacket-blessing"><input name="note" maxlength="100" placeholder="恭喜发财，大吉大利" aria-label="红包祝福语"><button type="button" id="redpacket-emoji" aria-label="选择红包表情">${nativeIcon('sticker-outlined')}</button><div class="redpacket-selected-sticker" hidden><img alt="红包表情"><button type="button" aria-label="移除红包表情">${icon('close')}</button></div></div><button type="button" class="redpacket-cover-row" id="redpacket-cover"><span>红包封面</span>${icon('chevron')}</button></div><div class="redpacket-total" aria-label="红包金额汇总"><span>¥</span><strong id="redpacket-total">0.00</strong></div><button type="submit" class="wallet-pay-confirm" disabled>塞钱进红包</button>${keypad}<section class="redpacket-sticker-panel" aria-label="红包表情面板" hidden><div class="redpacket-sticker-tabs" role="tablist" aria-label="红包表情分类"><button type="button" role="tab" data-packet-tab="search" aria-selected="false" aria-label="搜索表情">${icon('search')}</button><button type="button" role="tab" data-packet-tab="favorites" aria-selected="true" aria-label="收藏表情">${icon('heart')}</button><button type="button" data-packet-collapse aria-label="收起表情面板">${icon('chevron')}</button></div><div class="redpacket-sticker-content"></div><input type="file" data-packet-upload multiple accept="image/*" hidden></section></div>`
-      : `<div class="wallet-pay-page is-transfer"><div class="transfer-head"><div class="transfer-to"><strong>转账给 ${esc(label(recipient.id))}</strong><span>屁屁机号：${esc(recipient.wechatId || '未设置')}</span></div>${P().avatar(recipient, 44)}</div><div class="transfer-sheet"><span class="transfer-label">转账金额</span><div class="pay-amount"><b>¥</b>${amount}</div>${transferNote}</div>${keypad}</div>`;
+      ? `<div class="wallet-pay-page is-redpacket" aria-label="发红包给${esc(label(recipient.id))}"><div class="redpacket-form"><div class="redpacket-amount-row" data-pay-focus role="button" tabindex="0" aria-label="输入红包金额"><span>金额</span><div class="pay-amount"><b>¥</b>${amount}</div></div><div class="redpacket-blessing"><input name="note" maxlength="100" placeholder="恭喜发财，大吉大利" aria-label="红包祝福语"><button type="button" id="redpacket-emoji" aria-label="选择红包表情">${nativeIcon('sticker-outlined')}</button><div class="redpacket-selected-sticker" hidden><img alt="红包表情"><button type="button" aria-label="移除红包表情">${icon('close')}</button></div></div><button type="button" class="redpacket-cover-row" id="redpacket-cover"><span>红包封面</span>${icon('chevron')}</button></div><div class="redpacket-total" aria-label="红包金额汇总"><span>¥</span><strong id="redpacket-total">0.00</strong></div>${notice}<button type="submit" class="wallet-pay-confirm" disabled>塞钱进红包</button>${keypad}<section class="redpacket-sticker-panel" aria-label="红包表情面板" hidden><div class="redpacket-sticker-tabs" role="tablist" aria-label="红包表情分类"><button type="button" role="tab" data-packet-tab="search" aria-selected="false" aria-label="搜索表情">${icon('search')}</button><button type="button" role="tab" data-packet-tab="favorites" aria-selected="true" aria-label="收藏表情">${icon('heart')}</button><button type="button" data-packet-collapse aria-label="收起表情面板">${icon('chevron')}</button></div><div class="redpacket-sticker-content"></div><input type="file" data-packet-upload multiple accept="image/*" hidden></section></div>`
+      : `<div class="wallet-pay-page is-transfer"><div class="transfer-head"><div class="transfer-to"><strong>转账给 ${esc(label(recipient.id))}</strong><span>屁屁机号：${esc(recipient.wechatId || '未设置')}</span></div>${P().avatar(recipient, 44)}</div><div class="transfer-sheet"><span class="transfer-label">转账金额</span><div class="pay-amount"><b>¥</b>${amount}</div>${transferNote}${notice}</div>${keypad}</div>`;
     P().openPage(isRedpacket ? '发红包' : '转账', content, async form => {
       if (sending) return;
       const data = new FormData(form), amountCents = centsFromInput(data.get('amount'));
@@ -1314,6 +1386,9 @@
     }, null, onClose);
     const form = document.querySelector('#overlay > .page-editor .modal-form');
     form.dataset.paymentForm = type;form.dataset.leavePolicy='discard';
+    if (P().onStateChange) watchWallet(form, paymentNotice, () => {
+      form.querySelector('.wallet-payment-notice').textContent = paymentNotice();
+    });
     form.elements.amount.value=draft?.amount||'';form.elements.note.value=draft?.note||'';
     form.savePaymentDraft=()=>{if(!sending)paymentDrafts.set(draftKey,{at:Date.now(),requestId:id,amount:form.elements.amount.value,note:noteDialog?.open?noteDialog.querySelector('#transfer-note-draft').value:form.elements.note.value,stickerImage});};
     const noteDialog = form.querySelector('.transfer-note-dialog');

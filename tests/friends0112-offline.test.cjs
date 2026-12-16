@@ -31,7 +31,7 @@ function forms(origin='chats'){
     function avatarForm(){return '<div>头像</div>';}function field(label,name,value){return '<label>'+label+'<input name="'+name+'" value="'+(value||'')+'"></label>';}
     function openModal(title,html,submit,label){pages.push({title,html,submit,label});}function bindAvatar(){}function closeModal(){}function refresh(){}
     function formValues(form){return form.values;}async function act(type,payload){calls.push({type,payload});if(payload.id)Object.assign(role,payload);else state.roles.push({id:'new',...payload});}
-    function toast(message){notices.push(message);}function showView(name,arg,fromBack,replace){navigations.push({name,arg,fromBack,replace});}
+    function toast(message){notices.push(message);}function showView(name,arg,fromBack=false,replace=false){navigations.push({name,arg,fromBack,replace});}
     const profileImageAccept='image/png';let imageReader=async file=>file.image;async function uploadProfileImage(file){return imageReader(file);}
     ${productFunction('bindProfileImage')}${productFunction('formatPatSuffix')}${productFunction('editRole')}${productFunction('checkWechatId')}${productFunction('changedFields')}
     globalThis.ui={editRole,setReader(fn){imageReader=fn;},state};`,scope);
@@ -52,10 +52,10 @@ test('new friend creation opens the new chat directly outside new-friends and st
   const f=forms();f.ui.editRole();const page=f.pages[0];
   await assert.rejects(page.submit({isConnected:true,values:{name:'  ',cover:''}}),/请填写角色名字/);assert.equal(f.calls.length,0);
   await page.submit({isConnected:true,elements:{momentsAutoEnabled:{checked:false}},values:{name:'New friend',remark:'New note',wechatId:'new',bio:'New bio',cover:PNG}});
-  assert.deepEqual({...f.navigations[0]},{name:'chat',arg:'new',fromBack:false,replace:false});assert.equal(f.ui.state.roles.at(-1).name,'New friend');assert.equal(f.ui.state.roles.at(-1).cover,PNG);
+  assert.deepEqual(structuredClone(f.navigations[0]),{name:'chat',arg:{roleId:'new',fromCreation:true},fromBack:false,replace:false});assert.equal(f.ui.state.roles.at(-1).name,'New friend');assert.equal(f.ui.state.roles.at(-1).cover,PNG);
   const fromAdd=forms('add-friend');fromAdd.ui.editRole();
   await fromAdd.pages[0].submit({isConnected:true,elements:{momentsAutoEnabled:{checked:false}},values:{name:'From add friend',cover:''}});
-  assert.deepEqual({...fromAdd.navigations[0]},{name:'chat',arg:'new',fromBack:false,replace:true});
+  assert.deepEqual(structuredClone(fromAdd.navigations[0]),{name:'chat',arg:{roleId:'new',fromCreation:true},fromBack:false,replace:false});
 });
 test('adding from new-friends keeps the existing page history entry',async()=>{
   const f=forms('new-friends');f.ui.editRole();
@@ -63,7 +63,17 @@ test('adding from new-friends keeps the existing page history entry',async()=>{
   assert.deepEqual(f.navigations,[]);assert.equal(f.ui.state.roles.at(-1).name,'New friend');
 });
 test('new friend auto moments and outreach are on by default and submit actual checkbox booleans',async()=>{
-  for(const checked of [false,true]){const f=forms();f.ui.editRole();assert.match(f.pages[0].html,/<input type="checkbox" name="momentsAutoEnabled" checked>/);assert.match(f.pages[0].html,/<input type="checkbox" name="outreachEnabled" checked>/);await f.pages[0].submit({isConnected:true,elements:{momentsAutoEnabled:{checked},outreachEnabled:{checked}},values:{name:'Auto moments friend',momentsAutoEnabled:'on',outreachEnabled:'on',cover:''}});assert.equal(f.calls[0].payload.momentsAutoEnabled,checked);assert.equal(f.calls[0].payload.outreachEnabled,checked);}
+  for(const checked of [false,true]){
+    const f=forms();f.ui.editRole();const {html,submit}=f.pages[0];
+    assert.doesNotMatch(html,/<details|展开更多资料|设定仓库（选填）/);
+    for(const name of ['momentsAutoEnabled','outreachEnabled'])assert.match(html,new RegExp('name="'+name+'"[^>]*checked'));
+    assert.equal(html.match(/data-pick-persona/g).length,1);
+    assert.equal(html.match(/name="rolePersonaId"/g).length,1);
+    assert.doesNotMatch(html,/name="prompt"|角色人设|性格\/背景|改回手写/);
+    assert.match(html,/从设定仓库导入人设.*一键带入头像、形象参考、音色与地区.*选择.*data-clear-persona.*不使用人设卡.*头像.*名字.*备注.*屁屁机号.*个性签名.*拍一拍.*role-pat-preview.*朋友圈背景图.*name="momentsAutoEnabled".*name="outreachEnabled".*开启后会按日程主动联系（产生模型用量）/s);
+    await submit({isConnected:true,elements:{momentsAutoEnabled:{checked},outreachEnabled:{checked}},values:{name:'Auto moments friend',momentsAutoEnabled:'on',outreachEnabled:'on',cover:''}});
+    assert.equal(f.calls[0].payload.momentsAutoEnabled,checked);assert.equal(f.calls[0].payload.outreachEnabled,checked);
+  }
 });
 test('cover reading finishes before save becomes available and a failed read keeps the old cover',async()=>{
   const f=forms();f.ui.editRole('alice');let finish;

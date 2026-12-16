@@ -18,7 +18,7 @@ test('Dockerfile and compose.yaml configure lightweight healthcheck, memory trim
   assert.doesNotMatch(dockerfile,/HEALTHCHECK[^\n]*"node",\s*"-e"/);
   const compose=fs.readFileSync(path.join(__dirname,'..','compose.yaml'),'utf8');
   assert.match(compose,/^name: pipi-phone$/m);
-  assert.match(compose,/REQUIRE_SETUP_TOKEN:\s*"\$\{REQUIRE_SETUP_TOKEN:-1\}"/);
+  assert.doesNotMatch(compose,/\b(?:REQUIRE_SETUP_TOKEN|RESET_PASSWORD)\b/);
   assert.match(compose,/stop_grace_period:\s*15s/);
   assert.match(compose,/MALLOC_TRIM_THRESHOLD_:\s*"\$\{MALLOC_TRIM_THRESHOLD_:-131072\}"/);
 });

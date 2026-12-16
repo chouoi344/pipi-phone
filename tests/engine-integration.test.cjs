@@ -77,9 +77,9 @@ test('换绑后旧模型不能投递，原消息可以按新身份重试',async 
   assert.ok(!(await f.read()).messages.some(m=>m.content==='我是蓝'));
 });
 
-test('聊天HTTP按需选择引用和撤回，下一轮舍弃候选；只查询后仍须给用户回复',async t=>{
+test('聊天HTTP按需选择引用和撤回，下一轮舍弃候选；只查询后续答为空提示手动重试',async t=>{
   const ask='明天下午三点面试',quoted='我记住你的时间了。';
-  let phase='first',retried=false,chosen=null;
+  let phase='first',chosen=null;
   function tool(name,args,suffix){
     return {role:'assistant',content:null,tool_calls:[{id:phase+'-'+suffix,type:'function',function:{name,arguments:JSON.stringify(args)}}]};
   }
@@ -89,8 +89,7 @@ test('聊天HTTP按需选择引用和撤回，下一轮舍弃候选；只查询�
     let message;
     if(phase==='first')message=say('好。');
     else if(last.tool_call_id===phase+'-pick'){
-      if(phase==='lookup'&&!retried){retried=true;message=say('');}
-      else if(phase==='lookup')message=say('找到了。');
+      if(phase==='lookup')message=say('');
       else{
         chosen=JSON.parse(last.content).messages?.[0];
         message=chosen
@@ -109,6 +108,7 @@ test('聊天HTTP按需选择引用和撤回，下一轮舍弃候选；只查询�
     await until(()=>{
       const state=FixtureState.readState(f.app.db);
       const run=Object.values(state.engine.data.execution.runs).find(r=>r.targetId===sent.body.messageId);
+      if(nextPhase==='lookup')return run?.status==='failed'||run?.status==='completed';
       if(run?.status==='failed')throw Error(run.error);
       return run?.status==='completed';
     },text);
@@ -135,9 +135,12 @@ test('聊天HTTP按需选择引用和撤回，下一轮舍弃候选；只查询�
 
   const lookup=await send('lookup','之前那句话你找到了吗？');
   assert.ok(!lookup.calls[0].messages.some(m=>m.tool_call_id==='recall-pick'||m.tool_calls?.some(c=>c.function.name==='select_message_targets')));
-  assert.ok(retried);
-  assert.equal(lookup.calls.filter(body=>body.messages.at(-1).tool_call_id==='lookup-pick').length,2);
-  assert.equal(lookup.state.messages.at(-1).content,'找到了。');
+  assert.equal(lookup.calls.length,2);
+  assert.equal(lookup.calls.filter(body=>body.messages.at(-1).tool_call_id==='lookup-pick').length,1);
+  const failed=lookup.state.messages.at(-1);
+  assert.equal(failed.id,lookup.id);
+  assert.equal(failed.status,'error');
+  assert.match(failed.error,/手动重试/);
 });
 
 test('真实聊天遇到两条同名短句，模型拿到两个候选后只引用选中的一条',async t=>{
@@ -218,6 +221,8 @@ test('image HTTP modes: plain drawing, exact quoted edits and wardrobe portraits
   const state=FixtureState.readState(f.app.db),role=S.role(state,f.roleId);
   const identityImages=[faceImage,quoteImage,latestImage];
   role.faceReferences=identityImages;
+  const bodyImages=[tinyPng(5,10,25),tinyPng(20,30,50),tinyPng(220,70,35)];
+  role.bodyReferences=bodyImages;
   state.settings.timezone='UTC';
   state.settings.modules.schedule={...state.settings.modules.schedule,enabled:true,autoGenerate:false};
   state.settings.modules.selfie={...state.settings.modules.selfie,enabled:true,stylePrompt:LEGACY_SELFIE_STYLE};
@@ -252,7 +257,8 @@ test('image HTTP modes: plain drawing, exact quoted edits and wardrobe portraits
     assert.ok(prompt.includes(SELFIE_STYLE));
     assert.equal(prompt.split(SELFIE_STYLE).length,2);
     assert.equal(prompt.match(/^参考图[1-3]：角色身份/gm)?.length,3);
-    assert.match(prompt,/三视图只用来认长相/);
+    assert.equal(prompt.match(/^参考图[4-6]：角色体态/gm)?.length,3);
+    assert.match(prompt,/脸部参考图只用来认长相/);
     assert.match(prompt,/参考图2、3只补主参考图看不到的脸部角度和遮挡细节/);
     assert.doesNotMatch(prompt,/延续主参考图的画风和质感|画风沿用原图|手机前置随手拍质感|棚拍柔光|磨皮拉满|电影感光效|45\s*[度°]|回眸/);
     const aiDetails=prompt.split('\n').filter(line=>line.startsWith('具体画面（模型补充）')||line.startsWith('本张具体拍摄方案')).join('\n');
@@ -286,7 +292,7 @@ test('image HTTP modes: plain drawing, exact quoted edits and wardrobe portraits
   const selfieText='拍一张今天的穿搭，别露牙。';
   const [portrait]=await send(selfieText,'send_photo',{description:'在窗边拍，露齿大笑',mode:'outfit',shotPlan:[{angle:'侧面',expression:'露齿大笑'}]});
   const selfie=await editParts(portrait);
-  assert.deepEqual(selfie.images,workImages([...identityImages,outfitImage]));
+  assert.deepEqual(selfie.images,workImages([...identityImages,...bodyImages,outfitImage]));
   assert.ok(selfie.prompt.includes(selfieText));
   assert.match(selfie.prompt,/只参考衣服|仅参考.*服装/);
   assert.match(selfie.prompt,/侧面/);
@@ -299,7 +305,7 @@ test('image HTTP modes: plain drawing, exact quoted edits and wardrobe portraits
   assert.ok(singleParts.prompt.includes(singleText));
   assert.match(singleParts.prompt,/眼平/);
   assert.match(singleParts.prompt,/整理袖口/);
-  assert.deepEqual(singleParts.images,workImages([...identityImages,outfitImage]));
+  assert.deepEqual(singleParts.images,workImages([...identityImages,...bodyImages,outfitImage]));
 
   const groupText='就现在随手拍两张自拍。';
   const checkGroup=async args=>{
@@ -311,8 +317,8 @@ test('image HTTP modes: plain drawing, exact quoted edits and wardrobe portraits
       assert.ok(prompt.includes(groupText));
       assert.match(prompt,/同一套衣服和同一个场景/);
     }
-    assert.deepEqual(group[0].images,workImages([...identityImages,outfitImage]));
-    assert.deepEqual(group[1].images,workImages([...identityImages,outfitImage,'data:image/png;base64,'+png]));
+    assert.deepEqual(group[0].images,workImages([...identityImages,...bodyImages,outfitImage]));
+    assert.deepEqual(group[1].images,workImages([...identityImages,...bodyImages,outfitImage,'data:image/png;base64,'+png]));
     return group;
   };
   await checkGroup({description:'坐在窗边随手拍'});
@@ -388,7 +394,7 @@ test('engine HTTP: moments generation isolates private chats and removes voice t
   const messages=requests[0].body.messages;
   assert.equal(messages.length,2);assert.equal(messages[0].role,'system');
   assert.match(messages[0].content,/公开的生活动态/);assert.match(messages[0].content,/当前时间：/);
-  assert.equal(messages[1].role,'user');assert.match(messages[1].content,/^沿用角色原文的身份、世界观和说话方式，写一条简短自然的公开朋友圈动态/);
+  assert.equal(messages[1].role,'user');assert.match(messages[1].content,/^沿用角色原文的身份、世界观和说话方式，写一条公开朋友圈动态/);
   assert.doesNotMatch(JSON.stringify(messages),/PRIVATE_|system_reminder|【回复要求】|【前情衔接】|用户画像/);
   assert.equal(state.moments.at(-1).content,'花开了。阳光正好。');
 });
@@ -530,11 +536,14 @@ test('voice tool keeps distinct companion text before speech, honors tag model c
   assert.equal((await f.request('/api/action',{type:'role.save',payload:{id:f.roleId,voiceId:'friend-voice',voiceMode:'on'}})).status,200);
   assert.deepEqual((await panel()).voiceAvailability,available);
   const saveVoice=(tts,enabled)=>f.request('/api/engine/modules',{id:'voice',tts,values:{enabled}});
-  assert.equal((await saveVoice('main',false)).status,400);
-  assert.equal((await saveVoice('',true)).status,400);
+  assert.equal((await saveVoice('main',false)).status,200);
+  assert.equal((await panel()).voiceAvailability.enabled,false);
+  assert.equal((await saveVoice('',true)).status,200);
   assert.equal((await f.read()).settings.ai.assign.tts,'voice-model');
   assert.deepEqual((await panel()).voiceAvailability,available);
-  const switched=await saveVoice('voice-alternative',true);
+  assert.equal((await saveVoice('voice-alternative',true)).body.state.settings.ai.assign.tts,'voice-model');
+  const assignSpeech=tts=>f.request('/api/engine/models/assign',{assign:{tts}});
+  const switched=await assignSpeech('voice-alternative');
   assert.equal(switched.status,200);
   assert.equal(switched.body.state.settings.ai.assign.tts,'voice-alternative');
   assert.equal(switched.body.state.settings.ai.assign.chat,'main');
@@ -574,7 +583,7 @@ test('voice tool keeps distinct companion text before speech, honors tag model c
   assert.equal(syntheses()[0].body.text,say);
   assert.equal((await send('middle',middle)).type,'voice');
   assert.equal(syntheses()[1].body.text,middle);
-  assert.equal((await saveVoice('voice-model',true)).status,200);
+  assert.equal((await assignSpeech('voice-model')).status,200);
   assert.equal((await send('middle',middle)).type,'voice');
   assert.equal(syntheses()[2].body.model_id,'breeze-tts-2');
   assert.equal(syntheses()[2].body.text,'听我说。[耳语]我今天想早点睡。[轻笑]');
@@ -670,4 +679,206 @@ test('engine error: upstream failure is reported on the accepted message and ret
   assert.equal(waits.length,1);assert.ok(waits[0]>=1000&&waits[0]<1250);
   fail=false;assert.equal((await f.request('/api/chat/retry',{messageId:failed.id})).status,200);
   await until(async()=>(await f.read()).messages.some(m=>m.content==='重试成功'),'重试送达');
+});
+
+function addSameServiceFallback(f,{voice=false}={}){
+  const state=FixtureState.readState(f.app.db),ai=state.settings.ai,main=ai.models.find(m=>m.id==='main');
+  ai.models.push({...main,id:'fallback',model:'second-model'});
+  ai.assign.chatFallbacks=['fallback'];
+  if(voice){
+    ai.models.push({...main,id:'test-tts',model:'speech',kind:'tts',capabilities:[]});
+    ai.assign.tts='test-tts';
+    state.settings.modules.voice={...state.settings.modules.voice,enabled:true};
+    state.roles.find(r=>r.id===f.roleId).voiceMode='emotional';
+  }
+  FixtureState.writeState(f.app.db,state);
+}
+
+test('同服务换模型的 HTTP 续调、SQLite 记录和重启后历史只保留业务签名',async t=>{
+  const draft='internal-reasoning-A',signature='internal-signature-A',bio='窗前有一盆水仙';
+  const calls=[],toolId='change-profile';
+  const f=await fixture(t,(body,res)=>{
+    calls.push(body);
+    if(calls.length===2){
+      // Force a real fallback without retrying or executing the action twice.
+      res.statusCode=400;res.end(JSON.stringify({error:{message:'tools are not supported'}}));return;
+    }
+    const message=calls.length===1?{
+      role:'assistant',content:null,reasoning_content:draft,reasoning_details:[{type:'reasoning.text',text:draft,signature}],
+      thoughtSignature:signature,tool_calls:[{id:toolId,type:'function',function:{name:'update_own_profile',
+        arguments:JSON.stringify({signature:'[analysis]'+draft+'[/analysis]'+bio})},
+        extra_content:{google:{thought_signature:signature}},provider_specific_fields:{signature}}]
+    }:{role:'assistant',content:calls.length===3?'签名已经修改。':'下一轮来了。'};
+    res.end(JSON.stringify({choices:[{message}]}));
+  },{disableAutomaticSchedules:true});
+  addSameServiceFallback(f);
+  assert.equal((await f.request('/api/engine/modules',{id:'actions',values:{allowProfile:true}})).status,200);
+  const send=async(text,expected)=>{
+    const sent=await f.request('/api/chat',{roleId:f.roleId,text,requestId:randomUUID()});
+    assert.equal(sent.status,200);
+    await until(()=>FixtureState.readState(f.app.db).messages.some(m=>m.sender==='assistant'&&m.content===expected),expected);
+    return sent.body.messageId;
+  };
+  const id=await send('帮我修改一下你的签名','签名已经修改。');
+  const step=body=>body.messages.find(m=>m.tool_calls?.some(c=>c.id===toolId));
+  const same=step(calls[1]),fallback=step(calls[2]);
+  assert.deepEqual(calls.map(b=>b.model),['isolated-chat','isolated-chat','second-model']);
+  assert.equal(same.reasoning_content,draft);
+  assert.equal(same.reasoning_details[0].signature,signature);
+  assert.equal(same.thoughtSignature,signature);
+  assert.equal(same.tool_calls[0].extra_content.google.thought_signature,signature);
+  assert.equal(same.tool_calls[0].provider_specific_fields.signature,signature);
+  assert.ok(calls[2].messages.some(m=>m.role==='tool'&&m.tool_call_id===toolId));
+  const stored=FixtureState.readState(f.app.db);
+  assert.equal(stored.roles.find(r=>r.id===f.roleId).bio,bio);
+  const saved=stored.engine.data.execution.history[id].blocks[0].assistant;
+  await f.restart();
+  await send('继续聊聊','下一轮来了。');
+  assert.equal(calls.length,4);
+  for(const message of [same,fallback,saved,step(calls[3])]){
+    assert.deepEqual(JSON.parse(message.tool_calls[0].function.arguments),{signature:bio});
+  }
+  for(const [where,record] of [['SQLite',stored],['重启后 SQLite',FixtureState.readState(f.app.db)],['普通历史',calls[3]],['同服务备用模型请求',calls[2]]]){
+    for(const marker of [draft,signature])assert.equal(JSON.stringify(record).includes(marker),false,where+' 泄露 '+marker);
+  }
+});
+
+test('HTTP 正式聊天单行【思考】全草稿即失败，配置备用模型与情绪语音仍不重试或朗读',async t=>{
+  const draft='【思考】这里是不能出现在屏幕上的内部草稿';
+  const f=await fixture(t,(_body,res)=>res.end(JSON.stringify({choices:[{message:{role:'assistant',content:draft},finish_reason:'stop'}]})),{disableAutomaticSchedules:true});
+  addSameServiceFallback(f,{voice:true});
+  const voice=require('../lib/engine/modules/voice.cjs'),state=FixtureState.readState(f.app.db),role=state.roles.find(r=>r.id===f.roleId);
+  assert.equal(voice.effectiveMode(state,role),'emotional');
+  assert.equal(voice.canSend(state,role),true);
+  const sent=await f.request('/api/chat',{roleId:f.roleId,text:'发语音给我说晚安',requestId:randomUUID()});
+  assert.equal(sent.status,200);
+  const row=()=>FixtureState.readState(f.app.db).messages.find(m=>m.id===sent.body.messageId);
+  await until(()=>row().status!=='pending','纯草稿返回后结束等待');
+  assert.equal(row().status,'error');
+  const chat=f.requests.filter(req=>req.url.endsWith('/chat/completions'));
+  assert.deepEqual(chat.map(req=>req.body.model),['isolated-chat']);
+  assert.equal(f.requests.filter(req=>req.url.endsWith('/audio/speech')).length,0);
+  assert.ok(!JSON.stringify(FixtureState.readState(f.app.db)).includes(draft));
+});
+
+for(const [label,fields] of [
+  ['analysis',{analysis:'隐私草稿'}],['thinking_blocks',{thinking_blocks:[{type:'thinking',thinking:'隐私草稿'}]}],
+  ['reasoning_summary',{reasoning_summary:'隐私草稿'}],
+  ['send_voice',{tool_calls:[{id:'emptyvoice',type:'function',function:{name:'send_voice',arguments:JSON.stringify({text:'【思考】隐私草稿'})}}]}]
+])test('复审6 正式空正文不重试 '+label,async t=>{
+  const f=await fixture(t,(_body,res,requests)=>{
+    const message=requests.length===1?{role:'assistant',content:null,...fields}:{role:'assistant',content:'不该发生的续调'};
+    res.end(JSON.stringify({choices:[{message,finish_reason:'stop'}]}));
+  },{disableAutomaticSchedules:true});
+  addSameServiceFallback(f,{voice:true});
+  const read=()=>FixtureState.readState(f.app.db),state=read();
+  state.roles.find(r=>r.id===f.roleId).voiceMode='only_tool';FixtureState.writeState(f.app.db,state);
+  const sent=await f.request('/api/chat',{roleId:f.roleId,text:'发一条语音',requestId:randomUUID()});
+  const row=()=>read().messages.find(m=>m.id===sent.body.messageId);
+  await until(()=>row()?.status!=='pending','空回复结束');
+  const chats=f.requests.filter(r=>r.url.endsWith('/chat/completions'));
+  assert.ok(chats[0].body.tools.some(tool=>tool.function.name==='send_voice'));
+  assert.deepEqual([chats.map(r=>r.body.model),f.requests.filter(r=>r.url.endsWith('/audio/speech')).length,row().status],[['isolated-chat'],0,'error']);
+  assert.equal(JSON.stringify(read()).includes('隐私草稿'),false);
+});
+
+for(const mode of ['拒绝多余参数跨服务','拒绝多余参数同服务','普通签名块','流式签名块'])test('复审8-9 HTTP '+mode,async t=>{
+  const reject=mode.startsWith('拒绝'),stream=mode==='流式签名块';
+  const bio='阳台有两盆水仙',secret='only-for-model-A',signature='private-signed-data';
+  const thought={type:'thinking',thinking:secret,signature},calls=[];
+  if(stream){
+    const providers=require('../lib/providers.cjs'),request=providers.request;
+    t.mock.method(providers,'request',(config,url,opts)=>request(config,url,{...opts,chatStream:true}));
+  }
+  const f=await fixture(t,(body,res)=>{
+    calls.push(body);
+    if(calls.length===2){res.statusCode=400;res.end(JSON.stringify({error:{message:'tools are not supported'}}));return;}
+    const args=reject?{signature:bio,reasoning_content:secret,thoughtSignature:signature}:{signature:bio};
+    const message=calls.length===1?{role:'assistant',content:reject?null:[thought,{type:'text',text:'我想换个签名。'}],
+      tool_calls:[{id:'change',type:'function',function:{name:'update_own_profile',arguments:JSON.stringify(args)}}]}:
+      {role:'assistant',content:calls.length===3?'处理结束。':'继续聊吧。'};
+    if(stream&&calls.length===1){
+      res.setHeader('Content-Type','text/event-stream');
+      res.end('data: '+JSON.stringify({choices:[{delta:message,finish_reason:'tool_calls'}]})+'\n\ndata: [DONE]\n\n');return;
+    }
+    res.end(JSON.stringify({choices:[{message}]}));
+  },{disableAutomaticSchedules:true});
+  addSameServiceFallback(f);
+  const read=()=>FixtureState.readState(f.app.db);
+  if(mode.endsWith('跨服务')){
+    const state=read(),ai=state.settings.ai;
+    ai.sources.push({...ai.sources.find(s=>s.id==='test'),id:'another',baseUrl:f.source+'/second'});
+    ai.models.find(m=>m.id==='fallback').sourceId='another';FixtureState.writeState(f.app.db,state);
+  }
+  await f.request('/api/engine/modules',{id:'actions',values:{allowProfile:true}});
+  const send=async(text,reply)=>{
+    const result=await f.request('/api/chat',{roleId:f.roleId,text,requestId:randomUUID()});
+    await until(()=>read().messages.some(m=>m.sender==='assistant'&&m.content===reply),reply);
+    return result.body.messageId;
+  };
+  const id=await send('换个签名吧','处理结束。'),stored=read();
+  await send('然后呢','继续聊吧。');
+  assert.equal(calls.length,4);
+  assert.equal(stored.roles.find(r=>r.id===f.roleId).bio===bio,!reject);
+  const step=body=>body.messages.find(m=>m.tool_calls?.some(c=>c.id==='change'));
+  const saved=stored.engine.data.execution.history[id].blocks[0].assistant;
+  if(!reject){
+    assert.deepEqual(step(calls[1]).content.find?.(part=>part.type==='thinking'),thought);
+    assert.ok(JSON.stringify(step(calls[1]).content).includes('我想换个签名。'));
+  }
+  if(mode.endsWith('跨服务'))assert.ok(f.requests.some(r=>r.url.includes('/second/')));
+  for(const record of [saved,step(calls[2]),step(calls[3])])assert.deepEqual(JSON.parse(record.tool_calls[0].function.arguments),{signature:bio});
+  for(const value of [stored,read(),calls[2],calls[3]])for(const marker of [secret,signature])assert.ok(!JSON.stringify(value).includes(marker));
+});
+
+for(const mode of ['同批','续调','独立发布'])test('复审3 HTTP 角色撤回后不能回流或公开 '+mode,async t=>{
+  const secret='我把柠檬糖藏在抽屉最里面了',safe='今天窗外天气很好',requests=[];
+  const tool=(name,args)=>({id:name,type:'function',function:{name,arguments:JSON.stringify(args)}});
+  const f=await fixture(t,(body,res)=>{
+    requests.push(body);
+    const n=requests.length,post=tool('post_moment',{text:mode==='独立发布'?safe:secret});
+    let message={content:'结束啦。'};
+    if(n===1)message={content:secret};
+    else if(n===2)message={content:null,tool_calls:mode==='独立发布'?[post]:[tool('select_message_targets',{action:'recall_message',query:'柠檬糖'})]};
+    else if(n===3&&mode!=='独立发布'){
+      const selected=JSON.parse(body.messages.at(-1).content).messages[0];
+      message={content:null,reasoning_content:'撤回这一句'+secret,tool_calls:[tool('recall_message',{messageId:selected.messageId}),...(mode==='同批'?[post]:[])]};
+    }else if(n===4&&mode==='续调')message={content:null,tool_calls:[post]};
+    res.end(JSON.stringify({choices:[{message:{role:'assistant',...message}}]}));
+  },{disableAutomaticSchedules:true});
+  const read=()=>FixtureState.readState(f.app.db),before=read().moments.length;
+  const send=async text=>{
+    const sent=await f.request('/api/chat',{roleId:f.roleId,text,requestId:randomUUID()});
+    await until(()=>Object.values(read().engine.data.execution.runs).some(r=>r.targetId===sent.body.messageId&&r.status==='completed'),text);
+    return sent.body.messageId;
+  };
+  await send('聊一聊');const id=await send(mode==='独立发布'?'分享今天的天气':'把你那句撤回来');
+  const state=read();
+  if(mode==='独立发布'){assert.equal(state.moments.length,before+1);assert.equal(state.moments.at(-1).content,safe);return;}
+  assert.ok(state.messages.some(m=>m.meta?.kind==='recalled'&&m.meta.author===f.roleId));
+  assert.ok(JSON.stringify(requests[2]).includes(secret));
+  assert.ok(requests.length>=4);
+  assert.deepEqual([state.moments.length,JSON.stringify(requests.slice(3)).includes(secret),JSON.stringify(state.engine.data.execution.history?.[id]||{}).includes(secret)],[before,false,false]);
+  assert.ok(!JSON.stringify(state.engine.data.execution).includes(secret));
+  await send('继续聊');assert.ok(!JSON.stringify(requests.at(-1)).includes(secret));
+});
+
+test('复审2 HTTP 连发合并后记忆工具不能只绑定最后一句',async t=>{
+  const secret='蓝色方块在第七层的抽屉里',next='请帮我记住刚才那件事',calls=[];
+  const f=await fixture(t,(body,res)=>{
+    calls.push(body);
+    const message=calls.length===1?{role:'assistant',content:null,tool_calls:[{id:'remember',type:'function',function:{name:'memorize_memory',arguments:JSON.stringify({content:secret})}}]}:{role:'assistant',content:'好的，收到啦。'};
+    res.end(JSON.stringify({choices:[{message}]}));
+  },{disableAutomaticSchedules:true});
+  const roleId=f.roleId,read=()=>FixtureState.readState(f.app.db),MS=require('../lib/engine/memory-store.cjs');
+  await f.request('/api/engine/modules',{id:'waiting',values:{idleSeconds:0.5,maxWaitSeconds:2}});
+  const send=async text=>(await f.request('/api/chat',{roleId,text,requestId:randomUUID()})).body.messageId;
+  const a=await send(secret),b=await send(next);
+  await until(()=>Object.values(read().engine.data.execution.runs).some(r=>r.targetId===b&&r.status==='completed'),'合并回复完成');
+  assert.ok(JSON.stringify(calls[0]).includes(secret)&&JSON.stringify(calls[0]).includes(next));
+  const card=MS.listCards(f.dataDir,read(),roleId).find(c=>c.content===secret);
+  assert.ok(card);
+  for(const [type,payload]of [['message.recall',{id:a}],['conversation.clear',{roleId}]])assert.equal((await f.request('/api/action',{type,payload})).status,200);
+  await f.restart();
+  assert.deepEqual([card.sourceMessageIds,MS.getCard(f.dataDir,read(),roleId,card.id),read().memories.some(c=>c.content===secret)],[[a,b],null,false]);
 });

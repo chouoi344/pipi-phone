@@ -15,9 +15,9 @@ const parts=[
  ['好友名片','卡片与资料','role','.role-hero .role-actions .friend-profile-cell','检查备注、个性签名、长名字和底部操作。'],
  ['聊天信息与开关','表单与设置','chat-info','.native-switch .chat-members .member-add','注意开和关的对比度，不能通过换肤改变开关值。'],
  ['模型配置提醒','聊天与动态','chat','.model-guide','未配置模型时在会话内给出去配置入口。不要在消息列表再放一次。'],
- ['消息气泡','聊天与动态','chat','.message-bubble .message-row .mine .message-body','检查左右气泡、长文字、表情、引用以及自定义深浅聊天背景。'],
+ ['消息气泡','聊天与动态','chat','.message-bubble .message-row .mine .message-body .message-quote .quote-author .quote-image','检查左右气泡、长文字、表情和深浅背景。引用短昵称完整可见，图片可定位，转发快照保留作者。'],
  ['红包消息卡片','卡片与资料','chat','.payment-card .payment-redpacket .payment-footer .payment-mark','核对待领取、已领取、过期。颜色变化不能混淆金额和领取状态。'],
- ['聊天输入栏','聊天与动态','chat','.chat-composer .compose-field .compose-input .compose-trailing','语音、加号、表情和发送键一起看。单行、多行、键盘收起时都要稳定。'],
+ ['聊天输入栏','聊天与动态','chat','.chat-composer .compose-field .compose-input .compose-trailing .composer-quote .composer-quote-copy','语音、加号、表情和发送键一起看。引用位于输入框下方，核对多行输入、待发图片、键盘和展开的面板。'],
  ['朋友圈封面','聊天与动态','moments','.moments-cover .moments-profile .moments-sheet','检查头像、昵称、封面和动态列表交界，不能遮挡首条动态。'],
  ['发表朋友圈','聊天与动态','post','.moment-compose .moment-compose-text .moment-compose-photos .moment-compose-cell','空白起步、正文增长、图片排列和可见范围共同决定高度。'],
  ['收藏分类','导航与列表','favorites','.favorites-tabs .favorites-search .ui-empty','切换分类保持搜索交互，检查无数据和有内容的留白。'],
@@ -29,6 +29,7 @@ const parts=[
  ['通知设置','表单与设置','web-notifications','.switch .web-notify-content .page-note','保留系统权限、浏览器能力和开关之间的逻辑。'],
  ['好友配置分类','表单与设置','role-config','.category-tabs .category-tab .pt-category-group .pt-basic-root','顶部分组和资料卡的边缘要对齐。检查切换页签后的滚动位置。'],
  ['好友配置表单','表单与设置','role-config','.pt-field-grid .pt-identity .lb-field .life-field .pt-settings-save','检查空值、已填值、清空、长文本与底部保存。'],
+ ['好友拍一拍','表单与设置','friend-pat','.lb-pat .lb-pat-preview .lb-pat-input .lb-pat-help','与个性签名同页填写。检查名字、后缀和预览联动，清空后保留焦点，保存好友配置后重开。'],
  ['模型设置卡片','表单与设置','engine-home','.mh-group .mh-row .mh-row-copy .mh-row-val','检查尚未设置、已有模型、折叠项以及备用模型。'],
  ['陪伴功能入口','卡片与资料','engine-functions','.fn-hub-card .fn-hub-row .fn-hub-icon .fn-hub-title','共用功能图标与状态标识，检查关闭状态和长标题。'],
  ['世界书卡片','卡片与资料','worldbooks','.wb-card .wb-card-title .wb-switch-btn','长标题不能盖住右侧启用开关。'],
@@ -39,7 +40,9 @@ const parts=[
  ['邀请发动态','浮层与提示','invite','.moment-invite .feature-callout .feature-note','检查前后两层抽屉及错误状态。验收用本地假模型。'],
  ['一键配置','浮层与提示','relay','.relay-key-group .relay-group-badge .relay-group-state #relay-auto','小屏滚到最后一组，确认没有系统滚动条占宽，仍可滑动和提交。'],
  ['搜索服务商','浮层与提示','provider','#model-provider-search .search-wrap .provider-grid .provider-choice','查看正常列表、无结果、清空、选中后模型搜索行和键盘焦点。'],
- ['设定市场空状态','卡片与资料','market','.rp-market-empty .rp-market-empty-actions .rp-market-empty-icon','检查未连接时的背景和刷新键，另测载入、失败和有内容。'],
+ ['设定市场内置卡','卡片与资料','market','.rp-builtin .rp-builtin-import .rp-builtin-faces .rp-snippet','核对原文开头、头像、三张参考图和导入入口。另测已导入、删除重导、远程超时。'],
+ ['内置设定详情','卡片与资料','market-detail','.rp-preview .rp-preview-prompt .rp-gallery .rp-preview-footer','查看原文并滚动到底，核对图片顺序、只读状态、返回和一键导入。'],
+ ['设定市场空状态','卡片与资料','market-empty','.rp-market-empty .rp-market-empty-actions .rp-market-empty-icon','隔离空清单检查未连接时的背景和刷新键。'],
  ['钱包入口','卡片与资料','wallet','.wallet-index-group .wallet-index-row .wallet-footer','金额、图标和底部提示都要有足够对比度。'],
  ['皮肤选择栏','表单与设置','skins','.skin-dock .skin-swatch .skin-cta-btn','使用中和正在预览是两种状态。新样式也要提供单独的预览。'],
  ['右上角加号菜单','浮层与提示','menu','.top-menu .menu-dismiss','浅深背景下都要读得清，遮罩不能穿透。'],
@@ -48,6 +51,7 @@ const parts=[
  ['保存提示','浮层与提示','toast','#toast .toast-success .toast','图标和文字应紧凑排列，短提示不会撑满，长提示能换行。']
 ];
 const names={
+ discoverRepository:'模型仓库',
  chat:'消息',contacts:'通讯录',discover:'发现',me:'我',plus:'加号菜单',add:'添加',search:'搜索',chevron:'进入',back:'返回',more:'更多 三点',close:'关闭',image:'照片',camera:'拍摄',video:'视频',voice:'语音',voiceWave:'语音波形',mic:'麦克风',keyboard:'键盘',smile:'表情 笑脸',voiceBubbleWave:'语音气泡',heart:'点赞',wallet:'钱包',meFavorites:'我的收藏',toolFavorites:'工具收藏',messageFavorites:'消息收藏',toolImage:'相册',toolCamera:'拍摄',toolContact:'个人名片',toolCards:'卡券',toolMusic:'音乐',toolVideo:'视频通话',toolLocation:'位置',toolVoice:'语音',toolFile:'文件',toolRedpacket:'红包',toolTransfer:'转账',toolGift:'礼物',settings:'设置',check:'勾选',book:'书本',edit:'编辑',services:'服务',moments:'朋友圈',channels:'视频号',info:'详情',quote:'引用',transfer:'转账',send:'发送',cloud:'云端',logout:'退出',qrcode:'二维码',scan:'扫一扫',addFriend:'添加朋友',skin:'皮肤',upload:'上传',games:'游戏',miniProgram:'小程序',discoverModels:'模型配置',discoverCompanion:'陪伴功能',discoverWorldbook:'世界书',discoverUsage:'用量与日志',discoverReminder:'提醒',discoverLedger:'记账本',meAlbum:'相册',mePersona:'设定仓库',meEmoji:'我的表情',meSettings:'我的设置',location:'位置',file:'文件',music:'音乐',shopping:'购物',group:'群组',tag:'标签',mute:'免打扰',gift:'礼物',shake:'摇一摇',nearby:'附近',redpacket:'红包',contactCard:'名片',backupExport:'导出',backupRestore:'恢复',
  statusHappy:'开心',statusDaze:'发呆',statusBusy:'忙碌',statusFocus:'专注',statusFish:'摸鱼',statusWork:'工作',statusTravel:'出行',statusExercise:'运动',statusCoffee:'咖啡',statusRest:'休息',statusMusic:'听歌',statusGame:'游戏',statusSleep:'睡觉',statusOther:'其他状态'
 };

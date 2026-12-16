@@ -154,18 +154,18 @@ class InstallHttpsTests(unittest.TestCase):
 
     def test_running_port_binding_and_repository_win_over_unrelated_defaults(self):
         app = {"ports": [{"target": 8000, "published": 18766}], "environment": {
-            "PIPI_UPDATE_REPOSITORY": "chouoi344/pipi-phone", "REQUIRE_SETUP_TOKEN": "0"}}
+            "PIPI_UPDATE_REPOSITORY": "chouoi344/pipi-phone", "ALLOW_PRIVATE_PROVIDERS": "0"}}
         config = {"name": "previous", "services": {"pipi-phone": app}}
         container = {"HostConfig": {"PortBindings": {"8000/tcp": [{"HostIp": "127.0.0.1", "HostPort": "19999"}]}},
-                     "Config": {"Env": ["PIPI_UPDATE_REPOSITORY=owner/fork", "REQUIRE_SETUP_TOKEN=0"]}}
+                     "Config": {"Env": ["PIPI_UPDATE_REPOSITORY=owner/fork", "ALLOW_PRIVATE_PROVIDERS=0"]}}
         settings = install.update_settings(config, container, False)
         self.assertEqual(settings["PIPI_UPDATE_COMPOSE_PROJECT"], "previous")
         self.assertEqual(settings["PIPI_UPDATE_HEALTH_ORIGIN"], "http://127.0.0.1:19999")
         self.assertEqual(settings["PIPI_PORT"], "19999")
         self.assertEqual(settings["PIPI_HOST_BIND"], "127.0.0.1")
         self.assertEqual(settings["PIPI_UPDATE_REPOSITORY"], "owner/fork")
-        container["Config"]["Env"][1] = "REQUIRE_SETUP_TOKEN=1"
-        with self.assertRaisesRegex(SystemExit, "REQUIRE_SETUP_TOKEN"):
+        container["Config"]["Env"][1] = "ALLOW_PRIVATE_PROVIDERS=1"
+        with self.assertRaisesRegex(SystemExit, "ALLOW_PRIVATE_PROVIDERS"):
             install.update_settings(config, container, False)
 
     def test_completed_rollback_will_not_switch_data_back_on_repeated_enable(self):

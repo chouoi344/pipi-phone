@@ -90,6 +90,14 @@ async function main() {
       for (const name of ['chats','contacts','discover','me','settings','account-security','backup','web-notifications','skins','engine-home','engine-functions','worldbooks','wallet','moments','profile','role','role-config','chat-info','chat','favorites']) {
         await go(name,['role','role-config','chat-info','chat'].includes(name)?friend:undefined);
         await shot(name);
+        if(name==='role-config'){
+          const pat=page.locator('#view [data-life-field="patText"]');
+          await pat.fill('肩膀');await pat.blur();
+          await page.locator('#view .pt-habits').evaluate(el=>el.scrollIntoView({block:'center'}));
+          await shot('friend-pat','#view [data-clear-pat]');
+          await pat.fill('');
+          await page.locator('#view [data-life-root]').evaluate(el=>el.scrollTop=0);
+        }
         if(name==='chats'){
           await page.locator('#view [data-action=new-menu]').click();
           await shot('menu','.top-menu');
@@ -119,9 +127,22 @@ async function main() {
       await go('providers');
       await page.locator('#model-relay').click();
       await shot('relay','.relay-group-badge');
+      await page.evaluate(()=>PipiPersonas.reset());
       await go('role-personas');
       await page.locator('#view [data-rp-action=tab-market]').click();
-      await shot('market','.rp-market-empty h3');
+      await page.locator('#view .rp-builtin').waitFor();
+      await page.locator('#view .rp-builtin img').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode())));
+      await shot('market','.rp-builtin-import');
+      await page.locator('#view [data-rp-action=builtin-view]').click();
+      await page.locator('#view .rp-preview-prompt').waitFor();
+      await page.locator('#view .rp-preview img').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode())));
+      await shot('market-detail','.rp-preview-footer');
+      await page.locator('#view .back-btn').click();
+      await page.locator('#view [data-rp-action=tab-mine]').click();
+      await page.evaluate(()=>PipiPersonas.reset());
+      await page.route(origin+'/api/preset-market?scope=builtin',r=>r.fulfill({json:{configured:false,builtins:[]}}),{times:1});
+      await page.locator('#view [data-rp-action=tab-market]').click();
+      await shot('market-empty','#view .rp-market-empty h3');
       await go('me'); await page.evaluate(()=>Pipi.actionSheet('更多操作',[{label:'编辑资料',run(){}},{label:'删除',danger:true,run(){}}]));await shot('sheet','.sheet-actions');
       await go('me'); await page.evaluate(()=>Pipi.confirmDialog('删除这条记录？','删除后无法恢复。',()=>{},'删除'));await shot('confirm','#overlay .alert-dialog');
       await go('me');await page.evaluate(()=>Pipi.toast('已保存',false,'success'));await shot('toast','#toast');

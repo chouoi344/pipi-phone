@@ -80,6 +80,21 @@ test('商业地名查询失败不会退回公共搜索、其他城市或免费�
   assert.equal(value.source,'unavailable');assert.equal(value.city,'未知示例市');
   assert.doesNotMatch(JSON.stringify(value),/fixture|apikey/);
 });
+test('现行日程关闭天气时跳过有效缓存、强制刷新及联网，重新开启后仍能读取原缓存',async t=>{
+  setup(t,'personal');
+  const urls=[],requestJson=async url=>{urls.push(url);return reply(url);};
+  const result=await weather.resolveCityWeather('北京',day,{},'',{now,requestJson});
+  const cache={北京:result.cacheEntry.entry},before=structuredClone(cache);
+  assert.equal(urls.length,1);
+  for(const force of [false,true]){
+    const disabled=await weather.resolveCityWeather('北京',day,cache,'',{now,requestJson,force,enabled:false});
+    assert.equal(disabled.source,'seasonal');
+    assert.equal(disabled.cacheEntry,null);
+    assert.deepEqual(cache,before);
+  }
+  assert.equal((await weather.resolveCityWeather('北京',day,cache,'',{now,requestJson,enabled:true})).source,'cache');
+  assert.equal(urls.length,1);
+});
 test('旧查询路径的备用城市也只访问商业接口',async t=>{
   setup(t,'commercial',key);
   const urls=[],cache={};

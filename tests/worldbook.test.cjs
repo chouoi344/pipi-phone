@@ -375,10 +375,11 @@ test('worldbook regex preview and engine both preserve whitespace in a chat samp
   S.apply(s,'worldbook.entry.save',{bookId:s.worldbooks[0].id,title:'带前导空格的词条',content:'咖啡地图',matchMode:'regex',keys:['/^ 咖啡$/']});
   const input={value:' 咖啡'},output={};
   const selector={'[data-wb-test-input]':input,'[data-wb-test-out]':output};
-  const view={querySelector:key=>selector[key]||null,querySelectorAll:()=>[]};
-  const window={Pipi:{getState:()=>s,esc:value=>String(value)},PipiWorldbookPatterns:require('../public/worldbook-patterns.js')};
+  const tester={dataset:{wbAction:'tester'}};
+  const view={classList:{add(){}},querySelector:key=>selector[key]||null,querySelectorAll:key=>key==='[data-wb-action]'?[tester]:[]};
+  const window={PipiPicker:{select:()=>''},Pipi:{openModal(){},getState:()=>s,esc:value=>String(value)},PipiWorldbookPatterns:require('../public/worldbook-patterns.js')};
   require('node:vm').runInNewContext(fs.readFileSync(path.join(__dirname,'../public/worldbooks.js'),'utf8'),{window,document:{querySelector:()=>view}});
-  window.PipiWorldbooks.bind('worldbooks');
+  window.PipiWorldbooks.bind('worldbooks');tester.onclick();
   input.oninput();
   assert.match(output.innerHTML,/命中 · 带前导空格的词条/);
   const matched=WB.resolveForRole(s,s.roles[0].id,{messages:[{type:'text',content:input.value}]}).matched;
@@ -412,7 +413,7 @@ test('worldbook changes use metadata-only writes and publish a delta without cha
     }});
   }finally{
     MessageStore.create=create;
-    t.after(async()=>{if(app)await app.close();fs.rmSync(dir,{recursive:true,force:true});});
+    t.after(async()=>{if(app)await app.close();fs.rmSync(dir,{recursive:true,force:true});assert.equal(fs.existsSync(dir),false);console.log('Removed',dir);});
   }
   await app.listen();
   const origin='http://127.0.0.1:'+app.server.address().port;

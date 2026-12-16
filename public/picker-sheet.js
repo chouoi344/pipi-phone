@@ -33,18 +33,20 @@
     for(const input of form.querySelectorAll('.pipi-picker-input[required]'))if(!input.value&&input.closest('.pipi-picker-field').querySelector('button').getClientRects().length&&!input.matches(':disabled'))throw Error('请选择'+(input.dataset.pickerLabel||input.dataset.pickerPlaceholder));
   }
   async function choose(input,value,sheet){
-    const changed=input.value!==value;set(input,value);
-    // Closing can replace the page field before overlay history settles.
-    // Notify only direct input listeners now. Form changes still wait for Back.
+    const changed=input.value!==value,onPage=input.closest('#view');
+    set(input,value);
     if(changed&&input.isConnected)input.dispatchEvent(new Event('input'));
-    sheet.closePicker();await window.Pipi.afterOverlayBack();
+    sheet.closePicker();
+    // A page redraw can replace filters before popstate. Notify them in this
+    // turn, but keep nested forms waiting for their dialog history to settle.
+    if(!onPage)await window.Pipi.afterOverlayBack();
     if(changed&&input.isConnected)input.dispatchEvent(new Event('change',{bubbles:true}));
   }
   function open(input){
     const kind=input.dataset.pickerKind,title=input.dataset.pickerLabel||input.dataset.pickerPlaceholder;
     if(kind==='select'){
       const options=readOptions(input);
-      window.Pipi.openPickerSheet(title,`<div class="pipi-picker-options" role="listbox" aria-label="${esc(title)}">${options.map(([value,label],index)=>`<button type="button" class="pipi-picker-option" role="option" aria-selected="${String(value)===input.value}" data-picker-option="${index}"><span>${esc(label)}</span>${String(value)===input.value?check:''}</button>`).join('')}</div><button type="button" class="pipi-picker-cancel" data-close>取消</button>`,sheet=>{
+      window.Pipi.openPickerSheet(title,`<div class="pipi-picker-options" role="listbox" aria-label="${esc(title)}">${options.map(([value,label],index)=>`<button type="button" class="pipi-picker-option" role="option" aria-selected="${String(value)===input.value}" data-picker-option="${index}"><span>${esc(label)}</span>${String(value)===input.value?check:''}</button>`).join('')}</div>`,sheet=>{
         sheet.classList.add('pipi-picker-select');
         const list=sheet.querySelector('.pipi-picker-options'),current=list.querySelector('[aria-selected="true"]');
         if(current&&list.scrollHeight>list.clientHeight){
@@ -61,7 +63,7 @@
     const today=localDate(new Date()),selected=input.value||today.slice(0,kind==='month'?7:10),parts=selected.split('-');
     let year=Number(parts[0]),month=Number(parts[1])-1;
     const min=input.getAttribute('min')||'',max=input.getAttribute('max')||'',allowed=value=>(!min||value>=min)&&(!max||value<=max);
-    window.Pipi.openPickerSheet(title,'<div class="pipi-picker-calendar"></div><button type="button" class="pipi-picker-cancel" data-close>取消</button>',sheet=>{
+    window.Pipi.openPickerSheet(title,'<div class="pipi-picker-calendar"></div>',sheet=>{
       const calendar=sheet.querySelector('.pipi-picker-calendar');
       function paint(){
         const yearMonth=year+'-'+pad(month+1),previous=kind==='month'?String(year-1)+'-12':localDate(new Date(year,month,0)),next=kind==='month'?String(year+1)+'-01':localDate(new Date(year,month+1,1));
@@ -85,7 +87,7 @@
     const now=new Date(),initial=/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(input.value)?input.value:pad(now.getHours())+':'+pad(now.getMinutes());
     let [hour,minute]=initial.split(':').map(Number);
     const column=(count,unit,current)=>`<div class="pipi-picker-time-column" role="listbox" aria-label="${unit}">${Array.from({length:count},(_,value)=>`<button type="button" role="option" data-picker-${unit==='小时'?'hour':'minute'}="${value}" aria-selected="${value===current}">${pad(value)}${unit==='小时'?' 时':' 分'}</button>`).join('')}</div>`;
-    window.Pipi.openPickerSheet(title,`<div class="pipi-picker-time">${column(24,'小时',hour)}${column(60,'分钟',minute)}</div><div class="pipi-picker-time-actions"><button type="button" class="pipi-picker-cancel" data-close>取消</button><button type="button" class="pipi-picker-confirm">确定</button></div>`,sheet=>{
+    window.Pipi.openPickerSheet(title,`<div class="pipi-picker-time">${column(24,'小时',hour)}${column(60,'分钟',minute)}</div><div class="pipi-picker-time-actions"><button type="button" class="pipi-picker-confirm">确定</button></div>`,sheet=>{
       const confirm=sheet.querySelector('.pipi-picker-confirm'),min=input.getAttribute('min')||'',max=input.getAttribute('max')||'';
       function paint(){const value=pad(hour)+':'+pad(minute);confirm.disabled=Boolean(min&&value<min||max&&value>max);sheet.querySelectorAll('[data-picker-hour]').forEach(button=>button.setAttribute('aria-selected',Number(button.dataset.pickerHour)===hour));sheet.querySelectorAll('[data-picker-minute]').forEach(button=>button.setAttribute('aria-selected',Number(button.dataset.pickerMinute)===minute));}
       sheet.querySelectorAll('[data-picker-hour]').forEach(button=>button.onclick=()=>{hour=Number(button.dataset.pickerHour);paint();});

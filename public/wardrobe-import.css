@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-#overlay .wardrobe-import-dialog{position:absolute;top:auto;right:0;bottom:0;left:0;height:85%;max-height:calc(100% - 24px);border-radius:12px 12px 0 0;box-shadow:0 0 0 100vmax #0005;animation:none;background:#fff}
+#overlay .wardrobe-import-dialog{position:absolute;top:auto;right:0;bottom:0;left:0;height:85%;max-height:calc(100% - 24px);border-radius:12px 12px 0 0;box-shadow:0 0 0 100vmax #0005;background:#fff}
 .wardrobe-import-dialog .modal-header{background:#fff;border-color:#ededed}
 .wardrobe-import-dialog .modal-header h3{color:#252525;font-weight:400}
 .wardrobe-import-dialog .modal-body{padding:10px 16px 18px;overscroll-behavior:contain}

@@ -117,7 +117,7 @@ Subsequent edits added two cases, stricter provider failure codes and 13 null/sc
 | Restore destinations | Changing custom URL clears that capability key; changing inherited preset URL clears affected keys; new mock receives no old credential |
 | Static/input | Malformed JSON, >20 MiB request body, encoded/raw traversal, source/data/dotfile paths |
 | SSRF | Loopback, localhost, IPv6, mapped IPv6, metadata address, integer IP and private address denied by default; actual redirect rejected without a second HTTP request |
-| Remote setup | Forwarded-client header requires setup token; invalid token rejected; valid token consumed and token file removed |
+| Remote setup | Forwarded requests can register once. Repeat registration cannot replace an existing account. |
 | Native conversation actions | Delete clears messages, hides conversation and resets unread while retaining contact, wallet, memories and favorite content; mute is boolean and survives backup/restore; a redundant roleId cannot bypass the actual role.delete busy lock |
 | Cover and comment replies | Valid PNG persists; remote URLs, wrong image magic and malformed base64 reject without partial profile changes; reply target must belong to the same moment; cross-moment backup references reject atomically |
 | Voice | Missing configuration retains failed user voice with audio and duration and no assistant; explicit retry transcribes once and sends transcript to chat; invalid duration/base64/MIME or mixed text rejects before mutation; changed source with the same request ID conflicts; busy conversation deletion rejects |

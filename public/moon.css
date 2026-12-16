@@ -67,7 +67,7 @@ html[data-skin="moon"] {
   --primary-disabled-ink:#505642;
   --secondary-control-bg:var(--moon-field);
   --secondary-control-border:1px solid var(--moon-line);
-  --switch-track:#777e6e;
+  --switch-track:#9da590;
   --search-highlight-bg:#d6d4a3;
   --search-highlight-ink:#253019;
 }
@@ -84,6 +84,12 @@ html[data-skin="moon"] #overlay .modal-parent-underlay.has-draft-editor > .pt-se
   --frame-top-bg:transparent!important;
   --frame-bottom-bg:transparent!important;
   --frame-editor-bottom-bg:transparent!important;
+}
+html[data-skin="moon"] #overlay .page-editor.chat-background-editor,
+html[data-skin="moon"] #overlay .page-editor.pt-settings-sheet[aria-label="添加记忆"],
+html[data-skin="moon"] #overlay .page-editor.model-sheet[aria-label="添加渠道"],
+html[data-skin="moon"] #overlay .page-editor.reminder-sheet[aria-label="新建提醒"] {
+  background:var(--moon-sheet);
 }
 html[data-skin="moon"] .phone-shell .view[data-route="chats"], html[data-skin="moon"] .phone-shell .view[data-route="contacts"] {
   background:linear-gradient(97deg,rgba(251,250,243,.582),rgba(251,250,243,.54) 33%,rgba(251,250,243,.342)),var(--moon-wallpaper) 0 0 / auto 115% no-repeat #bbbcae;

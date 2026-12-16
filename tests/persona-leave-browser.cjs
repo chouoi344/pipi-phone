@@ -17,7 +17,7 @@ const agents={
 // Enlarge text only. A whole-page zoom would enlarge the controls as well.
 async function checkEditorLabels(editor,selected){
   const results=await editor.evaluate(root=>{
-    const fields=[...root.querySelectorAll('.modal-header button,.modal-header h3,.pipi-picker-trigger .cell-title,.pipi-picker-trigger .cell-value')];
+    const fields=[...root.querySelectorAll('.modal-header button,.modal-header h3,.pipi-picker-trigger .cell-title,.pipi-picker-trigger .cell-value')].filter(el=>el.getClientRects().length);
     const original=fields.map(el=>[el.getAttribute('style'),parseFloat(getComputedStyle(el).fontSize)]);
     try{
       return [1,1.3].map(scale=>{
@@ -36,7 +36,8 @@ async function checkEditorLabels(editor,selected){
       fields.forEach((el,i)=>original[i][0]===null?el.removeAttribute('style'):el.setAttribute('style',original[i][0]));
     }
   });
-  for(const labels of results)assert.deepEqual(labels,['取消','角色人设','保存','设定仓库',selected]);
+  assert.equal(await editor.locator('.modal-close:visible').count(),0);
+  for(const labels of results)assert.deepEqual(labels,['角色人设','保存','设定仓库',selected]);
 }
 
 async function checkEditor(page,role,otherId,persona,skin,width){
@@ -48,7 +49,7 @@ async function checkEditor(page,role,otherId,persona,skin,width){
   const prompt=editor.locator('[name=prompt]'),binding=editor.locator('[name=rolePersonaId]');
   const alert=page.locator('#overlay > [role=alertdialog]');
   const resume=alert.locator('[data-close]'),discard=alert.locator('#alert-confirm');
-  const cancel=()=>editor.locator('.modal-close').click();
+  const cancel=()=>page.evaluate(()=>Pipi.goBack());
   const escape=()=>page.keyboard.press('Escape');
   const back=()=>page.goBack();
   // Drive the same back gesture and notification adapters as the phone shell.
@@ -67,14 +68,16 @@ async function checkEditor(page,role,otherId,persona,skin,width){
     assert.deepEqual(entry,['role-config',role.id,depth]);
   }
   async function open(){
-    await page.locator('#view [data-basic-persona]').click();
+    // Exercise the legacy editor in isolation. The friend panel has no shortcut.
+    assert.equal(await page.locator('#view [data-basic-persona]').count(),0);
+    await page.evaluate(id=>PipiPersonas.editRolePrompt(id),role.id);
     await editor.waitFor();
     await historyDepth(1);
   }
   async function closed(){
     await page.locator('#overlay > *').first().waitFor({state:'detached'});
     await historyDepth(0);
-    assert.ok(await page.locator('#view [data-basic-persona]').isVisible());
+    assert.ok(await page.locator('#view [data-life-field=name]').isVisible());
   }
   async function checkAlert(label='放弃修改'){
     await alert.waitFor();

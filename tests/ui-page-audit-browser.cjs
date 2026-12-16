@@ -165,7 +165,16 @@ async function run(){
             data.selected=await p.locator('#view [data-life-category][aria-pressed="true"]').evaluateAll(ns=>ns.map(n=>n.dataset.lifeCategory));
             data.panels=await p.locator('#view [data-life-panel]:visible').evaluateAll(ns=>ns.map(n=>n.dataset.lifePanel));
           }
-          if(label.startsWith('engine-module-'))data.moduleId=await p.evaluate(()=>[history.state?.route?.arg,document.querySelector('#view #schedule-parameters-form')?'schedule':document.querySelector('#view #engine-module-form')?.dataset.module]);
+          if(label.startsWith('engine-module-'))Object.assign(data,await p.locator('#view').evaluate(root=>{
+            const form=root.querySelector('#schedule-parameters-form,#engine-module-form');
+            const saves=[...root.querySelectorAll('button')].filter(b=>b.getClientRects().length&&/保存/.test(b.innerText));
+            return {
+              moduleId:[history.state?.route?.arg,form?.id==='schedule-parameters-form'?'schedule':form?.dataset.module??null],
+              moduleForms:root.querySelectorAll('form').length,
+              moduleFields:!!(form||root).querySelector('input[name],textarea[name],select[name]'),
+              moduleSaves:saves.every(b=>form&&b.form===form&&b.type==='submit')?saves.length:-1
+            };
+          }));
           if(data.seams.length)issues.push(['painted empty strip',data.seams]);
           await p.screenshot({path:file+'.png',animations:'disabled'});
           await fs.writeFile(file+'.json',JSON.stringify({skin,width,label,issues,...data},null,2));

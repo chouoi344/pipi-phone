@@ -34,7 +34,7 @@ async function fixture(overrides={},timers={}) {
       if(route==='/api/engine/modules')config.settings[body.id]={...config.settings[body.id],...structuredClone(body.values)};return {state};}};
   let clock=10000;class Clock extends Date {static now(){return clock;}}
   const session=new Map(),sessionStorage={getItem:key=>session.get(key)??null,setItem:(key,value)=>session.set(key,value),removeItem:key=>session.delete(key)};
-  const window={Pipi:P,EventSource:Events},context=vm.createContext({window,document,sessionStorage,EventSource:Events,console,Intl,Date:Clock,performance:{now:()=>clock},CSS:{escape:value=>value},crypto:require('node:crypto').webcrypto,setTimeout,clearTimeout,...timers,FormData:class{constructor(form){this.entries=Object.entries(form.values||{});}*[Symbol.iterator](){yield* this.entries;}getAll(key){return this.entries.filter(([name])=>name===key).flatMap(([,value])=>value);}}});
+  const window={Pipi:P,PipiChatReadiness:require('../public/chat-readiness.js'),EventSource:Events},context=vm.createContext({window,document,URL,sessionStorage,EventSource:Events,console,Intl,Date:Clock,performance:{now:()=>clock},CSS:{escape:value=>value},crypto:require('node:crypto').webcrypto,setTimeout,clearTimeout,...timers,FormData:class{constructor(form){this.entries=Object.entries(form.values||{});}*[Symbol.iterator](){yield* this.entries;}getAll(key){return this.entries.filter(([name])=>name===key).flatMap(([,value])=>value);}}});
   require('./fixtures/picker-runtime.cjs').install(context);
   vm.runInContext(modelSettings,context);vm.runInContext(source,context);await window.PipiEngine.refreshConfig();
   return {engine:window.PipiEngine,models:window.PipiModels,P,config,calls,nodes,groups,events,toasts,document,window,advance:ms=>clock+=ms,get state(){return state;},get refreshes(){return refreshes;}};
@@ -132,7 +132,8 @@ test('settings navigation reuses the loaded configuration and models reflect syn
   const f=await fixture();
   f.calls.length=0;
   f.engine.openSettings('engine-home');
-  assert.match(f.engine.render('engine-home'),/data-engine-action="models"/);
+  assert.match(f.engine.render('engine-home'),/默认模型/);
+  assert.doesNotMatch(f.engine.render('engine-home'),/data-engine-action="models"/);
   f.engine.openSettings('engine-functions');
   assert.doesNotMatch(f.engine.render('engine-functions'),/data-config-loading/);
   const latest=structuredClone(f.state);
@@ -150,8 +151,8 @@ function providerControls(f){
 }
 function providerCardHarness(f,kind='chat',sourceId='custom'){
   const editor=chatModelEditor(f),controls=new Map(),body={innerHTML:'',querySelector:()=>null};
-  const header={querySelector:selector=>controls.get(selector)},form={dataset:{providerForm:sourceId},isConnected:true,previousElementSibling:header,querySelector:selector=>controls.get(selector)||null};
-  for(const selector of ['.source-copy strong','.source-copy small','[data-provider-menu]','[data-provider-status]','[data-provider-fetch]','[data-provider-error]','[data-provider-reset]','[data-provider-key-note]','[data-provider-manual]','fieldset'])controls.set(selector,{setAttribute(){}});
+  const header={querySelector:selector=>controls.get(selector)},form={elements:{name:{},baseUrl:{},key:{},clearKey:{}},dataset:{providerForm:sourceId},isConnected:true,previousElementSibling:header,querySelector:selector=>controls.get(selector)||null};
+  for(const selector of ['.source-copy strong','.source-copy small','[data-provider-menu]','[data-provider-status]','[data-provider-fetch]','[data-provider-error]','[data-provider-reset]','[data-provider-key-note]','[data-provider-manual]','.inline-provider-options','fieldset'])controls.set(selector,{parentElement:{},addEventListener(){},setAttribute(){}});
   controls.set('[data-provider-query]',{value:''});controls.set('[data-provider-models-body]',body);
   const categories=['chat','stt','tts','image','embedding','rerank'].map(modelCategory=>({dataset:{modelCategory}}));
   f.groups.set('[data-model-category]',categories);providerControls(f);
@@ -168,11 +169,10 @@ function providerCardHarness(f,kind='chat',sourceId='custom'){
   toggle(sourceId);
   return {editor,body,form,controls,render,toggle,get html(){return html;},
     input(name,value,type='text'){form.oninput({target:{name,value,type}});},
-    action(dataset){body.onclick({target:{closest:()=>({dataset})}});},
+    action(dataset){return body.onclick({target:{closest:()=>({dataset})}});},
     fetch:()=>controls.get('[data-provider-fetch]').onclick(),
-    save:()=>form.onsubmit({preventDefault(){}}),
-    addCandidate(name){this.action({providerCandidate:name});editor.nodes.get('[name="model"]').value=name;},
-    confirm:async function(values={},capabilities=['text']){const modelForm=chatModelForm({model:editor.nodes.get('[name="model"]').value,...values});modelForm.querySelectorAll=()=>capabilities.map(value=>({value}));await editor.current.save(modelForm);render();}
+    change:name=>form.onchange({target:{name}}),
+    addCandidate(name){return this.action({providerCandidate:name});}
   };
 }
 function stationEditor(f){
@@ -208,6 +208,19 @@ test('engine UI memory: recall results and query belong to each friend',async()=
   assert.doesNotMatch(f.engine.render('memories','bob'),/小甲记得喝茶的约定|value="还记得喝茶吗"/);
   assert.match(f.engine.render('memories','alice'),/value="还记得喝茶吗"/);
 });
+test('model settings remain accessible and cannot report chat ready without the readiness module',async()=>{
+  const f=await fixture();
+  f.config.ai.models=[modelEntry('qa-chat')];f.config.ai.assign.chat='qa-chat';
+  await f.engine.refreshConfig();
+  assert.equal(f.engine.serviceReady('chat'),true);
+  const before=f.calls.length;
+  for(const module of [undefined,{}]){
+    f.window.PipiChatReadiness=module;
+    assert.equal(f.engine.serviceReady('chat'),false);
+    assert.match(f.engine.render('engine-home'),/暂时无法确认聊天模型/);
+    assert.equal(f.calls.length,before);
+  }
+});
 test('engine UI models: provider categories and home preferences expose one settings entry per purpose',async()=>{
   const f=await fixture(),html=f.engine.render('providers');providerControls(f);f.engine.bind('providers');
   assert.match(html,/屁屁自己的站/);assert.match(html,/语音转文字/);assert.match(html,/重排序/);assert.equal((html.match(/data-model-category=/g)||[]).length,6);assert.doesNotMatch(html,/data-model-category="decision"|name="temperature"/);
@@ -239,27 +252,27 @@ test('图片转述要求在模型选择下方编辑，旧入口显示同一设�
 test('engine UI models: adding provider edits an inline draft and sends the actual values only on card save',async()=>{
   const f=await fixture(),card=providerCardHarness(f),editor=card.editor;
   const choice={dataset:{template:'compatible'}},search={};editor.nodes.set('#model-provider-search',search);editor.groups.set('[data-template]',[choice]);
-  f.nodes.get('[data-provider-add]').onclick();assert.equal(editor.current.title,'添加对话服务商');
+  f.nodes.get('[data-provider-add]').onclick();assert.equal(editor.current.title,'添加渠道');
   assert.equal(f.calls.some(c=>c.route==='/api/engine/models/card'),false);
   f.P.closePage();assert.equal(f.config.ai.sources.length,2);
   f.nodes.get('[data-provider-add]').onclick();choice.onclick();
   assert.match(card.html,/data-provider-form=/);assert.match(card.html,/name="key" type="password"/);
   assert.equal(f.calls.some(c=>c.route==='/api/engine/models/card'),false);
   card.input('name','另一服务');card.input('baseUrl','https://new.invalid/v1');card.input('key','ISOLATED_KEY');
-  assert.match(card.render(),/另一服务/);await card.save();
+  assert.match(card.render(),/另一服务/);await card.change('key');
   const saved=f.calls.find(c=>c.route==='/api/engine/models/card').body;
   assert.equal(saved.source.name,'另一服务');assert.equal(saved.source.template,'compatible');assert.equal(saved.source.key,'ISOLATED_KEY');
   assert.equal(saved.expectedExisting,false);assert.equal(f.config.ai.sources[1].baseUrl,'https://saved.invalid/v1');assert.equal(f.config.ai.sources.length,3);
 });
 
-test('engine UI models: fetching and confirming candidates preserves existing parameters and fallbacks until card save',async()=>{
+test('engine UI models: adding candidates directly preserves existing parameters and fallbacks when autosaved',async()=>{
   const f=await fixture(),old=modelEntry('old');f.config.ai.models=[old];f.config.ai.assign={...f.config.ai.assign,chat:'old',chatSelections:['old'],chatFallbacks:['old']};await f.engine.refreshConfig();
   const card=providerCardHarness(f);await card.fetch();
   assert.equal(f.calls.find(c=>c.route==='/api/engine/models/list').body.sourceId,'custom');
-  assert.doesNotMatch(card.body.innerHTML,/data-provider-candidate="old"/);card.addCandidate('gpt-4.1');
-  assert.equal(card.editor.current.title,'添加模型');await card.confirm({},['text','image','tool_use']);
-  assert.equal(f.config.ai.models.length,1);assert.equal(f.calls.some(c=>c.route==='/api/engine/models/card'),false);
-  await card.save();const saved=f.config.ai;
+  assert.doesNotMatch(card.body.innerHTML,/data-provider-candidate="old"/);await card.addCandidate('gpt-4.1');
+  assert.equal(card.editor.current,undefined);assert.match(card.body.innerHTML,/data-configured-info=/);
+  assert.equal(f.calls.filter(c=>c.route==='/api/engine/models/card').length,1);
+  const saved=f.config.ai;
   assert.deepEqual(saved.models[0],old);assert.equal(saved.models.length,2);assert.deepEqual(saved.assign.chatFallbacks,['old']);assert.equal(saved.assign.chatSelections.length,1);
   assert.equal(saved.assign.chat,'old');assert.equal(saved.models[1].model,'gpt-4.1');assert.deepEqual(saved.models[1].capabilities,['text','image','tool_use']);assert.equal(saved.sources[1].keySet,true);
 });
@@ -280,6 +293,19 @@ test('engine UI models: home primary and caption choices preserve other assignme
   assert.match(editor.current.html,/value="five"/);assert.doesNotMatch(editor.current.html,/value="one"/);await editor.current.save(choice('five'));
   assert.deepEqual(structuredClone(f.config.ai),{...original,assign:{...original.assign,chat:'two',caption:'five'}});
   assert.equal(editor.closed,2);assert.equal(f.calls.some(call=>call.route==='/api/engine/models/test'),false);
+});
+
+test('home primary shows fallback-only, missing key and disabled guidance without finishing the chat guide',async()=>{
+  const f=await fixture(),editor=editorHarness(f),control={dataset:{modelPref:'chat'}};
+  f.config.ai.sources[1].keySet=false;
+  f.config.ai.models=[modelEntry('manual'),modelEntry('backup')];f.config.ai.assign.chatFallbacks=['backup'];
+  f.P.finishChatModelGuide=()=>assert.fail('not ready');
+  await f.engine.refreshConfig();f.groups.set('[data-model-pref]',[control]);
+  assert.match(f.engine.render('engine-home'),/只选了备用模型/);f.engine.bind('engine-home');control.onclick();
+  await editor.current.save({isConnected:true,querySelector:()=>({value:'manual'})});
+  assert.match(f.toasts.at(-1),/缺密钥.*我的服务/);assert.doesNotMatch(f.toasts.join(''),/可以去聊天/);
+  f.config.ai.models[0].enabled=false;await f.engine.refreshConfig();
+  assert.match(f.engine.render('engine-home'),/聊天主模型已停用/);
 });
 
 test('engine UI models: fallback edits stay local on cancel and save in the chosen order',async()=>{
@@ -322,16 +348,16 @@ test('engine UI models: context strategy and parameters save only the selected f
   assert.deepEqual(f.config.ai,aiBefore);assert.equal(f.calls.some(call=>call.route==='/api/engine/models'),false);
 });
 
-test('engine UI models: expanded rows offer test and parameter actions for five kinds while image omits test',async()=>{
+test('engine UI models: expanded rows offer test and parameter actions for five kinds while image only checks the directory',async()=>{
   for(const kind of ['chat','stt','tts','image','embedding','rerank']){
     const f=await fixture(),model=modelEntry('saved-'+kind,{kind});f.config.ai.models=[model];f.config.ai.assign[kind]=model.id;await f.engine.refreshConfig();
     const card=providerCardHarness(f,kind);assert.match(card.html,new RegExp('data-card-model-edit="'+model.id+'"'));
-    if(kind==='image'){assert.doesNotMatch(card.html,/data-card-model-test=/);continue;}
+    if(kind==='image'){assert.doesNotMatch(card.html,/data-card-model-test=/);assert.match(card.html,/data-image-list-test=/);continue;}
     assert.match(card.html,new RegExp('data-card-model-test="'+model.id+'"'));assert.equal(f.calls.some(c=>c.route==='/api/engine/models/test'),false);
     card.action({cardModelTest:model.id});await turn();
     const request=f.calls.find(c=>c.route==='/api/engine/models/test').body;
-    assert.equal(request.modelId,model.id);assert.deepEqual(structuredClone(request.model),model);assert.equal(request.source.id,'custom');assert.equal(f.toasts.at(-1),`模型 ${model.model} 测试通过，耗时 0 ms`);
-    let edited;f.engine.editModel=(id,options)=>edited={id,model:options.draftModel};card.action({cardModelEdit:model.id});assert.equal(edited.id,model.id);assert.deepEqual(edited.model,model);
+    assert.equal(request.modelId,model.id);assert.deepEqual(structuredClone(request),{modelId:model.id});assert.equal(f.toasts.at(-1),`模型 ${model.model} 测试通过，耗时 0 ms`);
+    let edited;f.engine.editModel=(id,options)=>edited={id,model:options.draftModel};await card.action({cardModelEdit:model.id});assert.equal(edited.id,model.id);assert.deepEqual(edited.model,model);
   }
 });
 
@@ -361,15 +387,43 @@ test('engine UI models: ownstation submits four key groups once and accepts the 
   assert.equal(f.calls.filter(c=>c.route==='/api/engine/models/list').length,0);assert.equal(f.calls.filter(c=>c.route==='/api/engine/models/station').length,1);assert.equal(editor.closed,1);
 });
 
+test('长对话保存时同步先于请求返回，当前表单与重进页面都显示新值',async()=>{
+  const f=await fixture(),render=()=>f.engine.render('engine-module','compression');
+  assert.match(render(),/name="triggerRatio"[^>]*value="0\.7"/);
+  const form={dataset:{module:'compression'},elements:{triggerRatio:{value:'0.8'}}};
+  f.nodes.set('#engine-module-form',form);
+  f.engine.bind('engine-module','compression');
+  const api=f.P.api;
+  let current;
+  f.P.api=async(route,body)=>{
+    const result=await api(route,body);
+    if(route==='/api/engine/modules'){
+      const next={...f.state,revision:f.state.revision+1,settings:{...f.state.settings,modules:structuredClone(f.config.settings)}};
+      f.P.receiveState(next);
+      current=render();
+      return {state:next};
+    }
+    return result;
+  };
+  f.P.refresh=()=>{current=render();};
+  form.onsubmit({preventDefault(){}});
+  await turn();
+  assert.deepEqual(f.toasts,['设置已保存']);
+  assert.match(current,/name="triggerRatio"[^>]*value="0\.8"/);
+  assert.match(render(),/name="triggerRatio"[^>]*value="0\.8"/);
+});
+
 test('engine UI: a declared module renders and saves typed controls while the functions list keeps its fixed entries',async()=>{
   const declaration={id:'example',name:'声明示例',description:'只用声明生成。',settings:[{key:'enabled',label:'启用',type:'boolean',default:true},{key:'limit',label:'条数',type:'number',default:4,min:1,max:8,integer:true},{key:'mode',label:'模式',type:'select',default:'daily',options:[{value:'daily',label:'每天'}]},{key:'prompt',label:'内容',type:'textarea',default:'',advanced:true}]};
   const f=await fixture({modules:[declaration],settings:{example:{limit:6}}});
   assert.doesNotMatch(f.engine.render('engine-functions'),/声明示例/);const html=f.engine.render('engine-module','example');assert.match(html,/name="enabled" checked/);assert.match(html,/name="limit"[^>]*value="6"[^>]*min="1"[^>]*max="8"/);assert.match(html,/<details/);assert.match(html,/<textarea name="prompt"/);
   const form={dataset:{module:'example'},elements:{enabled:{checked:false},limit:{value:'7'},mode:{value:'daily'},prompt:{value:'晚安'}}};f.nodes.set('#engine-module-form',form);f.engine.bind('engine-module','example');form.onsubmit({preventDefault(){}});await turn();const values=f.calls.find(item=>item.route==='/api/engine/modules').body.values;assert.equal(values.enabled,false);assert.equal(values.limit,7);assert.equal(values.mode,'daily');assert.equal(values.prompt,'晚安');
 });
-test('engine UI: collapsed providers hide model rows and expanded cards show saved models with their capabilities',async()=>{
+test('engine UI: collapsed providers show only the overview and expanded cards show saved models with their capabilities',async()=>{
   const f=await fixture();f.config.ai.models=[{id:'chat',sourceId:'custom',model:'text-only',kind:'chat',capabilities:['text']},{id:'tts',sourceId:'custom',model:'speech',kind:'tts',capabilities:[]}];f.state.settings.ai=f.config.ai;f.config.ai.assign.chat='chat';await f.engine.refreshConfig();
-  assert.doesNotMatch(f.engine.render('providers'),/text-only/);const card=providerCardHarness(f);
+  const collapsed=f.engine.render('providers');
+  assert.match(collapsed,/已入库对话模型 · 1[\s\S]*text-only/);
+  assert.doesNotMatch(collapsed,/data-provider-form=|data-card-model-remove=/);const card=providerCardHarness(f);
   assert.match(card.html,/text-only/);assert.match(card.html,/当前使用/);assert.match(card.html,/文本/);assert.doesNotMatch(card.html,/speech|data-card-model-use=/);
 });
 
@@ -415,7 +469,8 @@ function productFunction(name){const match=new RegExp('^  (?:async )?function '+
 test('engine UI: three sends can be accepted concurrently while the composer keeps the new unsent draft',async()=>{
   const pending=[],requests=[],activityResets=[];
   const context=vm.createContext({authEpoch:1,sessionWritable:()=>true,crypto:require('node:crypto').webcrypto,console,pending,requests,window:{PipiEngine:{resetActivity:id=>activityResets.push(id)}}});
-  vm.runInContext(`let imageVariants=false,composeImageMeta=null,composeComposing=false,recordingSession=null,composeText='第一条',composeImage='',composeStickerId='',quoteId='',route={name:'chat',arg:'alice'},panel='',forceBottomRole='',composerSelection={};const state={messages:[]},drafts=new Map(),composerHistories=new Map(),failedSends=new Map(),chatScrolls=new Map();function roleById(id){return {id};}function updateComposer(){}function receiveState(){}function toast(){}function refresh(){}function api(path,body){requests.push({path,body});return new Promise(resolve=>pending.push(()=>resolve({state:{revision:requests.length}})));}
+  require('./fixtures/app-source.cjs').installChatFixture(context);
+  vm.runInContext(`let imageVariants=false,composeImageMeta=null,composeComposing=false,recordingSession=null,composeText='第一条',composeImage='',composeStickerId='',quoteId='',route={name:'chat',arg:'alice'},panel='',forceBottomRole='',composerSelection={};const drafts=new Map(),composerHistories=new Map(),failedSends=new Map(),chatScrolls=new Map();function roleById(id){return {id};}function updateComposer(){}function receiveState(){}function toast(){}function refresh(){}function api(path,body){requests.push({path,body});return new Promise(resolve=>pending.push(()=>resolve({state:{revision:requests.length}})));}
     const sending=false,pendingSends=new Map(),view={querySelector:()=>null};function showPendingSend(){}function removePendingSend(){}
     ${productFunction('needsChatModel')}
     ${productFunction('canSendComposerDraft')}
@@ -651,25 +706,25 @@ test('engine UI: role stickers are selected from the global library and saved to
   assert.equal(saved.payload.roleId,'alice');assert.deepEqual(Array.from(saved.payload.stickerIds),['mine1','mine2']);assert.equal(closed,1);
 });
 
-test('engine UI models: recording transcription and voice understanding select independently from a model row',async()=>{
+test('engine UI models: repository only displays transcription and voice understanding assignments',async()=>{
   const f=await fixture();f.config.ai.models=[modelEntry('mimo',{kind:'stt',model:'mimo-v2.5-asr'}),modelEntry('omni',{kind:'stt',model:'qwen3.8-omni-flash'})];
   f.config.ai.assign.stt='mimo';f.config.ai.assign.voiceUnderstanding='omni';await f.engine.refreshConfig();
-  const card=providerCardHarness(f,'stt');let actions;f.P.actionSheet=(title,choices)=>{assert.equal(title,'设为使用');actions=choices;};
-  assert.match(card.html,/录完后转文字/);assert.match(card.html,/语音条理解/);card.action({cardModelUse:'mimo'});actions[1].run();
-  assert.equal(f.config.ai.assign.voiceUnderstanding,'omni');await card.save();assert.equal(f.config.ai.assign.stt,'mimo');assert.equal(f.config.ai.assign.voiceUnderstanding,'mimo');
-  card.action({cardModelUse:'omni'});actions[0].run();await card.save();assert.equal(f.config.ai.assign.stt,'omni');assert.equal(f.config.ai.assign.voiceUnderstanding,'mimo');
+  const card=providerCardHarness(f,'stt');
+  assert.match(card.html,/录完后转文字/);assert.match(card.html,/语音条理解/);
+  assert.doesNotMatch(card.html,/设为使用|data-card-model-use/);
+  assert.equal(f.config.ai.assign.stt,'mimo');assert.equal(f.config.ai.assign.voiceUnderstanding,'omni');
 });
 
-test('engine UI models: audio candidates are confirmed one by one and preserve both purpose assignments on save',async()=>{
+test('engine UI models: audio candidates are added in place and preserve both purpose assignments on save',async()=>{
   const f=await fixture(),old=modelEntry('streaming',{kind:'stt'});f.config.ai.models=[old];f.config.ai.assign.stt=old.id;await f.engine.refreshConfig();
   const assignment=structuredClone(f.config.ai.assign),card=providerCardHarness(f,'stt'),names=['mimo-v2.5-asr','qwen3.8-omni-flash','third'],api=f.P.api;
   f.P.api=(route,body)=>route==='/api/engine/models/list'?Promise.resolve({models:names.map(model=>({model,kind:'stt',capabilities:[]}))}):api(route,body);
   await card.fetch();assert.doesNotMatch(card.body.innerHTML,/type="checkbox"|type="radio"/);
-  for(const name of names){card.addCandidate(name);await card.confirm();}
-  assert.equal(f.config.ai.models.length,1);await card.save();
+  await Promise.all(names.map(name=>card.addCandidate(name)));
+  assert.equal(f.calls.filter(c=>c.route==='/api/engine/models/card').length,names.length);
   assert.deepEqual(f.config.ai.models.map(model=>model.model),['streaming',...names]);assert.deepEqual(f.config.ai.assign,assignment);
-  for(const name of names)assert.doesNotMatch(card.html,new RegExp('data-provider-candidate="'+name+'"'));
-  await card.save();assert.deepEqual(f.config.ai.assign,assignment);assert.equal(f.config.ai.models.length,4);
+  for(const name of names)assert.doesNotMatch(card.body.innerHTML,new RegExp('data-provider-candidate="'+name+'"'));
+  assert.deepEqual(f.config.ai.assign,assignment);assert.equal(f.config.ai.models.length,4);
 });
 
 test('engine UI models: failed and empty fetch clear stale candidates while preserving saved models',async()=>{
@@ -680,15 +735,17 @@ test('engine UI models: failed and empty fetch clear stale candidates while pres
   f.P.api=async()=>({models:[]});await card.fetch();assert.match(card.body.innerHTML,/saved-voice/);assert.doesNotMatch(card.body.innerHTML,/data-provider-candidate=|breeze-tts-2/);assert.equal(card.controls.get('[data-provider-status]').textContent,'获取到 0 个模型');assert.deepEqual(f.config.ai,before);
 });
 
-for(const kind of ['chat','stt','tts','image','embedding','rerank'])test(`engine UI catalog: ${kind} confirms multiple models without changing current assignments`,async()=>{
+for(const kind of ['chat','stt','tts','image','embedding','rerank'])test(`engine UI catalog: ${kind} adds multiple models directly without changing current assignments`,async()=>{
   const f=await fixture(),old=modelEntry('previous',{kind});f.config.ai.models=[old];f.config.ai.assign[kind]=old.id;if(kind==='chat')f.config.ai.assign.chatSelections=[old.id];await f.engine.refreshConfig();
   const assignment=structuredClone(f.config.ai.assign),card=providerCardHarness(f,kind),names=Array.from({length:5},(_,i)=>`candidate-${i}`),api=f.P.api;
   f.P.api=(route,body)=>route==='/api/engine/models/list'?Promise.resolve({models:names.map(model=>({model,kind,capabilities:kind==='chat'?['text']:[]}))}):api(route,body);
-  await card.fetch();for(const name of names){card.addCandidate(name);await card.confirm();}
-  assert.equal(f.config.ai.models.length,1);assert.deepEqual(f.config.ai.assign,assignment);await card.save();
+  await card.fetch();await Promise.all(names.map(name=>card.addCandidate(name)));
+  assert.equal(f.calls.filter(c=>c.route==='/api/engine/models/card').length,names.length);
+  assert.doesNotMatch(card.html,/data-main-chat|data-card-model-use|设为使用|保存后设为聊天主模型/);
+  assert.ok(!Object.hasOwn(f.calls.find(c=>c.route==='/api/engine/models/card').body,'assign'));
   assert.equal(f.config.ai.models.length,6);assert.deepEqual(f.config.ai.models[0],old);assert.deepEqual(f.config.ai.assign,assignment);
-  for(const name of names)assert.doesNotMatch(card.html,new RegExp('data-provider-candidate="'+name+'"'));
-  await card.save();assert.equal(f.config.ai.models.length,6);assert.deepEqual(f.config.ai.assign,assignment);
+  for(const name of names)assert.doesNotMatch(card.body.innerHTML,new RegExp('data-provider-candidate="'+name+'"'));
+  assert.equal(f.config.ai.models.length,6);assert.deepEqual(f.config.ai.assign,assignment);
 });
 
 test('engine UI models: model editor offers saved protocol overrides and new models default to auto',async()=>{
@@ -808,7 +865,7 @@ test('station editor saves unverified groups only after an explicit click and cl
   const f=await fixture(),ids=['pipi','pipi-voice','pipi-image','pipi-auxiliary'];
   f.config.ai.sources=ids.map(id=>({id,name:id,builtin:true,keySet:false,keyRevision:'initial'}));await f.engine.refreshConfig();
   const editor=stationEditor(f);editor.open();const requests=[],api=f.P.api;
-  f.P.api=async(route,body)=>{requests.push(body);if(body.allowUnverified)return api(route,body);throw Object.assign(Error('有分组暂时无法验证'),{code:'STATION_PROBE_WARNING',probeResults:[{id:'pipi',status:'warning',message:'暂时无法验证，可以仍要保存'}]});};
+  f.P.api=async(route,body)=>{requests.push(body);if(body.allowUnverified)return {...await api(route,body),probeResults:[{id:'pipi',label:'对话模型',status:'warning'}]};throw Object.assign(Error('有分组暂时无法验证'),{code:'STATION_PROBE_WARNING',probeResults:[{id:'pipi',status:'warning',message:'暂时无法验证，可以仍要保存'}]});};
   let saving;const form={isConnected:true,elements:Object.fromEntries(ids.map(id=>[id,{value:id==='pipi'?'FIXTURE_KEY':''}])),requestSubmit:()=>{saving=editor.current.save(form);}};
   editor.nodes.set('form',form);
   await editor.current.save(form);
@@ -816,7 +873,7 @@ test('station editor saves unverified groups only after an explicit click and cl
   editor.root.oninput();assert.equal(warning.hidden,true);assert.equal(editor.nodes.get('[data-relay-probe="pipi"]').hidden,true);
   await editor.current.save(form);assert.equal(requests.at(-1).allowUnverified,false);
   let nextStep;f.P.actionSheet=(title,entries)=>{nextStep={title,entries};};
-  warning.onclick();await saving;assert.match(nextStep.title,/请继续选一个聊天主模型/);assert.equal(nextStep.entries[0].label,'选择聊天主模型');assert.equal(requests.at(-1).allowUnverified,true);assert.equal(requests.at(-1).probe,true);assert.equal(editor.closed,1);
+  warning.onclick();await saving;assert.match(nextStep.title,/对话尚未验证/);assert.equal(nextStep.entries[0].label,'重新验证密钥');assert.equal(requests.at(-1).allowUnverified,true);assert.equal(requests.at(-1).probe,true);assert.equal(editor.closed,1);
 });
 
 

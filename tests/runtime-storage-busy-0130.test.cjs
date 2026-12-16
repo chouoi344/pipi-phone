@@ -96,7 +96,7 @@ test('修订快照不跨tick保留，未发生写入也按时间送达提醒并�
 test('延迟日程微调的计时和模型任务都计忙，恢复期间到期不调用模型',async t=>{
   const f=fixture(),timers=[],original=setTimeout,check=deferred(),model=deferred();let calls=0;
   f.state.settings.ai.sources.push({id:'busy-test',baseUrl:'http://127.0.0.1:1',key:'isolated'});
-  f.state.settings.ai.models.push({id:'busy-test',sourceId:'busy-test',kind:'chat',capabilities:['text']});f.state.settings.ai.assign.chat='busy-test';
+  f.state.settings.ai.models.push({id:'busy-test',sourceId:'busy-test',model:'fixture-chat',kind:'chat',capabilities:['text']});f.state.settings.ai.assign.chat='busy-test';
   S.message(f.state,S.role(f.state,f.roleId),'user','记得明天7点叫我起床','text',{status:'sent'});
   f.state.engine.data.schedule??={};f.state.engine.data.schedule.days={[f.roleId]:{day:T.dayKey(Date.now(),'UTC'),slots:[{start:'00:00',end:'23:59',activity:'日常活动'}]}};
   t.mock.method(global,'setTimeout',(fn,ms,...args)=>{if(ms===5000){timers.push(fn);return {unref(){}};}return original(fn,ms,...args);});
@@ -114,7 +114,7 @@ test('延迟日程微调的计时和模型任务都计忙，恢复期间到期�
 
 test('聊天送达后的记忆整理由runtime跟踪，暂停和关闭时不会启动迟到整理',async t=>{
   const extraction=deferred();let extracting=0,ready=true,runBackground;
-  const config={id:'busy-model',capabilities:['text'],maxContextTokens:128000};
+  const config={id:'busy-model',model:'fixture-chat',capabilities:['text'],maxContextTokens:128000};
   const api={resolve:()=>config,call:async(s,request)=>{
     if(request.messages[0].content.includes('长期记忆提炼器')){extracting++;await extraction.promise;return {message:{content:'{"memories":[],"profileUpdates":[]}'},model:config};}
     return {message:{content:'记下了。'},model:config};

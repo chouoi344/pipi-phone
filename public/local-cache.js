@@ -37,7 +37,8 @@
     // A display-only checkpoint must never contain the assigned model ID or key.
     // Preserve the readiness flag when sanitizing an already sanitized snapshot.
     const ai=input.settings?.ai;
-    const chatReady=typeof ai?.assign?.chat==='string'?!!ai.assign.chat:ai?.cachedChatReady;
+    const chat=typeof module==='object'?require('./chat-readiness.js'):globalThis.PipiChatReadiness;
+    const chatReady=typeof ai?.assign?.chat==='string'?chat?.status?.(ai)?.ready:ai?.cachedChatReady;
     const profile=pick(input.profile,'name wechatId avatar cover bio region gender patText'.split(' '));
     profile.status=object(input.profile?.status)?pick(input.profile.status,['preset','description','startedAt','expiresAt']):null;
     const roleIds=new Set(roles.map(role=>role.id));
@@ -46,6 +47,7 @@
     const identities=key=>(Array.isArray(input[key])?input[key]:[]).map(row=>pick(row,['id','name','avatar','folderId','order','nickname','wechatId','bio']));
     return {revision:input.revision,profile,roles,messages:rows,personas:identities('personas'),rolePersonas:identities('rolePersonas'),personaFolders:identities('personaFolders'),memories:[],moments:[],ledger:[],favorites:[],stickers:[],emojiRecents:strings(input.emojiRecents),statusHistory:[],momentNotifications:[],
       wallet:{balanceCents:Number(input.wallet?.balanceCents)||0,roleBalances:{},initializedRoles:{},credits:[],transactions},
+      paymentAvailability:pick(input.paymentAvailability,['modelReady','canReceive','refundHours']),
       settings:{timezone:text(input.settings?.timezone),preset:{label:'',baseUrl:'',model:''},providers:{chat:{},vision:{},tts:{},stt:{}},ai:{sources:[],models:[],assign:{},...(typeof chatReady==='boolean'?{cachedChatReady:chatReady}:{})},modules:{outreach:pick(input.settings?.modules?.outreach,['quietHoursEnabled','quietStart','quietEnd']),voice:pick(input.settings?.modules?.voice,['defaultMode'])}},
       engine:{jobs,data:{},usage:[],usageTotals:{}},voiceAvailability:pick(input.voiceAvailability,['modelReady','enabled']),imageAvailability:pick(input.imageAvailability,['modelReady','allowImages','selfieEnabled','autoMomentsPhoto','enabled','momentsPhotoEnabled'])};
   }

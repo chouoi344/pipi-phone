@@ -166,21 +166,45 @@ async function run() {
           assert.ok(!['rgb(237, 237, 237)','rgb(255, 255, 255)'].includes(body.color)||body.image!=='none');
         }
         await modal.locator('.pipi-picker-trigger').click();
-        await page.locator('.pipi-picker-cancel').waitFor();
+        await page.locator('#overlay > .pipi-picker-sheet .pipi-picker-handle').waitFor();
+        assert.equal(await page.locator('.pipi-picker-cancel').count(),0);
         await snapshot('scope');
-        await page.locator('.pipi-picker-cancel').click();
+        await page.keyboard.press('Escape');
+        await page.evaluate(()=>Pipi.afterOverlayBack());
         await modal.locator('#moment-generate').click();
         await page.locator('.moment-invite').waitFor();
         await snapshot('invite');
         // Never submit a generation request.
         await page.locator('#overlay > .page-editor .modal-close').first().click();
         await page.evaluate(()=>Pipi.showView('role-config',Pipi.getState().roles[0].id,false,true));
-        await page.locator('#view [data-life-action=worldbooks]').click();
+        await page.locator('#view [data-life-category=basic]').click();
+        await page.locator('#view [data-life-field=wechatId]').waitFor();
+        assert.equal(await page.locator('#view [data-life-action=worldbooks]').count(),0);
+        await page.evaluate(()=>PipiWorldbooks.openRoleBinder(Pipi.getState().roles[0].id));
         const linked=page.locator('#overlay .wb-bind-global-row').first();
         await linked.waitFor();
         await snapshot('linked-books');
         if(skin!=='classic')assert.notEqual((await paint(linked)).color,'rgb(245, 246, 248)');
-        await page.locator('#overlay > .page-editor .modal-close').first().click();
+        assert.equal(await page.locator('#overlay > .page-editor .modal-close:visible').count(),0);
+        await page.keyboard.press('Escape');
+        await page.evaluate(()=>Pipi.afterOverlayBack());
+        if(width===320){
+          const closeViewer=async (selector,label)=>{
+            const close=page.locator('#overlay > '+selector+' .modal-header .modal-close[aria-label="关闭"]');
+            await close.waitFor();
+            await snapshot(label);
+            const rect=await close.boundingBox();
+            assert.ok(rect.width>=30&&rect.height>=30&&rect.x>=-1&&rect.x+rect.width<=width+1,label+' close unreachable');
+            await close.click();await page.evaluate(()=>Pipi.afterOverlayBack());
+            await page.locator('#overlay > '+selector).waitFor({state:'detached'});
+          };
+          await page.locator('[data-life-category=schedule]').click();
+          await page.locator('[data-life-action=viewTimeline]').click();
+          await closeViewer('.life-view-dialog','life-view');
+          await page.evaluate(()=>PipiUsage.open());
+          await page.locator('[data-usage-action=info]').click();
+          await closeViewer('.usage-sheet','usage-info');
+        }
         await page.evaluate(()=>Pipi.showView('memories',Pipi.getState().roles[0].id,false,true));
         await page.locator('#view [data-mem-tab=migrate]').click();
         const filePick=page.locator('#lm-import-file');
@@ -209,7 +233,27 @@ async function run() {
         await snapshot('memory-import');
         // Leave the import unsubmitted and restore the ordinary tab.
         await page.locator('#view [data-mem-tab=cards]').click();
+        await page.evaluate(()=>PipiPersonas.reset());
         await show('role-personas');
+        await page.locator('#view [data-rp-action=tab-market]').click();
+        const card=page.locator('#view .rp-market-card.rp-builtin');
+        await card.waitFor();
+        assert.equal(await card.locator('.rp-builtin-title').innerText().then(s=>s.includes('哥哥')),true);
+        assert.equal(await card.locator('.rp-builtin-faces img').count(),3);
+        await card.locator('img').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode())));
+        await snapshot('market-builtin');
+        if(skin!=='classic')assert.notEqual((await paint(card)).color,'rgb(255, 255, 255)');
+        await card.locator('[data-rp-action=builtin-view]').click();
+        await page.locator('#view .rp-preview-prompt').waitFor();
+        assert.equal(await page.locator('#view .rp-preview-prompt').evaluate(el=>el.textContent.length),5915);
+        await page.locator('#view .rp-preview img').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode())));
+        await snapshot('market-detail');
+        await page.locator('#view .back-btn').click();
+        await page.locator('#view [data-rp-action=tab-mine]').click();
+        // Keep the legacy empty-state check isolated from the real bundled catalog.
+        await page.evaluate(()=>PipiPersonas.reset());
+        const listing=origin+'/api/preset-market?scope=builtin';
+        await page.route(listing,route=>route.fulfill({json:{configured:false,builtins:[]}}),{times:1});
         await page.locator('#view [data-rp-action=tab-market]').click();
         await page.locator('#view .rp-market-empty h3').waitFor();
         await snapshot('market-empty');

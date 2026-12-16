@@ -1,5 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 .vg-hold{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:none}
+/* Use the space above and below the 40px field without moving the row or its tools. */
+html:not([data-skin="moon"]) #view[data-route="chat"] .compose-field > .voice-record.vg-hold,
+html:not([data-skin="moon"]) .view-stack-layer[data-route="chat"] .compose-field > .voice-record.vg-hold{min-height:44px;margin:-2px 0}
 .vg-hold[aria-pressed="true"]{background:#dedede}
 .vg-surface{position:absolute;top:0;right:0;bottom:0;left:0;z-index:60;isolation:isolate;container-type:inline-size;overflow:hidden;color:#f7f7f7;background:rgba(0,0,0,.50);touch-action:none;-webkit-user-select:none;user-select:none;font-family:inherit}
 .vg-surface *{box-sizing:border-box}

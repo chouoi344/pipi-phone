@@ -56,7 +56,7 @@ function restored(input=fixture()){
 test('cached chat readiness survives a second checkpoint without storing a model or its ID',()=>{
   for(const chat of ['private-model-id','']){
     const input=fixture();
-    input.state.settings.ai={assign:{chat},sources:[{key:'private-key'}],models:[{id:chat}]};
+    input.state.settings.ai={assign:{chat},sources:[{id:'site',baseUrl:'https://test.invalid',keySet:true,key:'private-key'}],models:[{id:chat,sourceId:'site',kind:'chat',model:'private-model-id',capabilities:['text']}]};
     const cached=restored(input);
     for(const snapshot of [cached,Cache.checkpoint(cached,at)]){
       assert.deepEqual(snapshot.state.settings.ai,{sources:[],models:[],assign:{},cachedChatReady:Boolean(chat)});

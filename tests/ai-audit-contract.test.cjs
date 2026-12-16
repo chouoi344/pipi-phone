@@ -146,6 +146,7 @@ test('记忆预设实际约束送入模型的数量，显式自定义上限保�
 });
 for(const enabled of [true,false])test('三种发圈入口遵循常驻设定开关 '+enabled,async()=>{
   const f=fixture(),{s}=f,ctx=contextForMoment(f),phrase='日光公园设定';
+  S.apply(s,'role.save',{id:f.roleId,momentsAutoEnabled:true});
   S.apply(s,'worldbook.settings.save',{affectMoments:enabled});
   S.apply(s,'worldbook.save',{name:'公园设定',entries:[{title:'公园',constant:true,content:phrase},{title:'关键词',keys:['动态'],content:'关键词私聊资料'}]});
   const seen=[];

@@ -48,22 +48,20 @@ async function run(){
     }
     const form=page.locator('#view [data-provider-form]'),sheet=page.locator('#overlay .provider-model-sheet');
     const check=cap=>sheet.locator('input[name="capabilities"][value="'+cap+'"]');
-    const clickCandidate=id=>form.locator('[data-provider-candidate="'+id+'"]').click();
+    const row=id=>form.locator('.configured-model-item').filter({hasText:id});
+    const clickCandidate=async id=>{
+      await form.locator('[data-provider-candidate="'+id+'"]').click();
+      await row(id).locator('[data-card-model-edit]').click();
+    };
     const confirm=async()=>{await sheet.locator('.modal-submit').click();await sheet.waitFor({state:'hidden'});};
     const status=expected=>sheet.locator('#model-capacity-status').filter({hasText:expected}).waitFor({state:'visible'});
     const snap=async id=>{if(out)await page.screenshot({animations:'disabled',path:path.join(out,id+'.png')});};
-    async function save(){
-      const done=page.waitForResponse(res=>res.url()===base+'/api/engine/models/card');
-      await form.locator('button[type="submit"]').click();const response=await done;
-      const result=await response.json();
-      assert.ok(!JSON.stringify(result).includes(key));
-      assert.equal(response.status(),200,result.code);
-      // A network response can precede the UI accepting the updated state and
-      // clearing the draft. Reload only after the save control is usable again.
-      await form.locator('fieldset:not([disabled])').waitFor({state:'visible'});
-      await page.waitForFunction(()=>!window.PipiModels.hasUnsavedDraft());
+    async function readSaved(){
+      await page.waitForFunction(()=>!window.PipiModels.hasUnsavedDraft()&&!document.querySelector('#alert-confirm'));
+      assert.equal(await form.locator('button[type="submit"]').count(),0);
       const fresh=await request.get(base+'/api/engine/config');
-      assert.equal(fresh.status(),200);return (await fresh.json()).ai;
+      assert.equal(fresh.status(),200);const result=await fresh.json();
+      assert.ok(!JSON.stringify(result).includes(key));return result.ai;
     }
     await open();
     await page.locator('#view [data-provider-add]').click();
@@ -79,16 +77,18 @@ async function run(){
     assert.equal(await sheet.locator('[name="maxContextTokens"]').inputValue(),'0');
     assert.equal(await sheet.locator('[name="maxTokens"]').inputValue(),'');
     await snap('02-vision');await confirm();
-    assert.ok(await form.locator('[data-main-chat]').isChecked());
+    assert.equal(await form.locator('[data-main-chat]').count(),0);
     await clickCandidate(opaque);await status('工具自动尝试');
     assert.ok(await check('tool_use').isChecked());assert.ok(!await check('image').isChecked());assert.ok(!await check('audio').isChecked());
     await snap('03-opaque');await confirm();
     await clickCandidate('gpt-4o-mini');await status('16,384');
     assert.ok(!await check('tool_use').isChecked());assert.ok(!await check('image').isChecked());
-    await sheet.locator('.modal-close').click();
-    const ai=await save();
+    await page.keyboard.press('Escape');
+    await row('gpt-4o-mini').locator('[data-card-model-remove]').click();
+    await page.locator('#alert-confirm').click();
+    const ai=await readSaved();
     const primary=ai.models.find(m=>m.model===vision),other=ai.models.find(m=>m.model===opaque);
-    assert.equal(ai.models.length,2);assert.equal(ai.assign.chat,primary.id);
+    assert.equal(ai.models.length,2);assert.equal(ai.assign.chat,'');
     assert.equal(primary.discovery.maxContextTokens,24000);assert.equal(primary.discovery.maxOutputTokens,4000);
     assert.equal(other.discovery.toolMode,'auto');
     const edit=id=>form.locator('[data-card-model-edit="'+id+'"]').click();
@@ -109,7 +109,7 @@ async function run(){
       assert.equal(await check('image').isChecked(),true);
       assert.equal(await sheet.evaluate(node=>node.scrollWidth<=node.clientWidth+1),true);
       assert.ok(await sheet.locator('.modal-submit').isVisible());await snap('04-'+skin+'-'+width);
-      await sheet.locator('.modal-close').click();
+      await page.keyboard.press('Escape');
     }
     await page.setViewportSize({width:390,height:844});
     const rename=async(name,summary)=>{
@@ -123,7 +123,7 @@ async function run(){
     await sheet.locator('summary').click();await sheet.locator('[name="maxTokens"]').fill('800');await confirm();
     await edit(other.id);await status('工具自动尝试');await check('tool_use').uncheck();
     assert.doesNotMatch(await sheet.innerText(),/工具自动尝试/);await confirm();
-    await save();await reopen();limit=32000;
+    await readSaved();await reopen();limit=32000;
     await form.locator('[data-provider-fetch]').click();
     await form.locator('[data-provider-fetch]:enabled').waitFor({state:'visible'});
     await edit(primary.id);await status('手动');
@@ -132,7 +132,7 @@ async function run(){
     await rename(vision,'输出上限 4,000');assert.ok(!await check('image').isChecked());
     await sheet.locator('[name="maxContextTokens"]').fill('0');await status('32,000');await snap('05-refreshed');await confirm();
     await edit(other.id);await status('128,000');assert.ok(!await check('tool_use').isChecked());await confirm();
-    const updated=await save(),model=updated.models.find(m=>m.model===vision),unknown=updated.models.find(m=>m.model===opaque);
+    const updated=await readSaved(),model=updated.models.find(m=>m.model===vision),unknown=updated.models.find(m=>m.model===opaque);
     assert.equal(model.maxContextTokens,0);assert.equal(model.maxTokens,800);assert.equal(model.discovery.maxContextTokens,32000);
     assert.deepEqual(model.capabilities,['text','tool_use']);assert.deepEqual(unknown.capabilities,['text']);
     assert.notEqual(unknown.discovery.toolMode,'auto');

@@ -24,8 +24,8 @@ async function scenario(browser,out,skin,width,height){
  const assertPermissions=async(parent,child)=>{
   assert.equal(await page.evaluate(()=>document.documentElement.dataset.skin),skin,'keep the requested skin after saves and reloads');
   assert.deepEqual(await snapshot(),{
-   parents:[{checked:parent,disabled:false},{checked:parent,disabled:false}],
-   children:[{checked:parent&&child,disabled:!parent},{checked:parent&&child,disabled:!parent}]
+   parents:[{checked:parent,disabled:false}],
+   children:[{checked:parent&&child,disabled:!parent}]
   });
  };
  const tap=async selector=>{
@@ -62,14 +62,13 @@ async function scenario(browser,out,skin,width,height){
   for(const [index,role]of roles.entries()){
    const preferred=role.momentsPhotoMode!=='off';
    await open(role.id);
-   assert.equal(await page.evaluate(()=>!!document.querySelector('[data-life-panel=basic] [data-role-image-toggle]')),true,'基础配置保留允许生图开关');
+   assert.equal(await page.evaluate(()=>!!document.querySelector('[data-life-panel=basic] [data-role-image-toggle]')),false,'基础配置不重复展示允许生图开关');
    await assertPermissions(true,preferred);
-   if(index===0){await page.$eval('[data-life-panel=basic] [data-role-image-toggle]',el=>el.scrollIntoView({block:'center'}));await page.screenshot({path:path.join(out,tag+'-basic.png')});}
-   await tap('[data-life-panel=basic] [data-role-image-toggle]');await assertPermissions(false,preferred);
-   await category('photo');await assertPermissions(false,preferred);
-   await tap('[data-life-panel=photo] [data-role-image-toggle]');await assertPermissions(true,preferred);
+   await category('photo');
+   await tap('[data-life-panel=photo] [data-role-image-toggle]');await assertPermissions(false,preferred);
    const first=await save();assert.equal(first.view.role.momentsPhotoMode,role.momentsPhotoMode);
    assert.equal(Object.hasOwn(posts.at(-1).sections.basic,'momentsPhotoMode'),false,'parent-only changes preserve the stored child preference');
+   await tap('[data-life-panel=photo] [data-role-image-toggle]');await assertPermissions(true,preferred);
    await category('moments');await assertPermissions(true,preferred);
    await tap('[data-life-panel=moments] [data-role-moments-photo-toggle]');await assertPermissions(true,!preferred);
    await category('photo');await assertPermissions(true,!preferred);
@@ -89,7 +88,7 @@ async function scenario(browser,out,skin,width,height){
   assert.deepEqual(errors,[],'browser page errors');
   results.push({skin,width,pageErrors:errors.length,saves:posts.length,temporaryData:directory});
  }catch(error){await page.screenshot({path:path.join(out,tag+'-failure.png')}).catch(()=>{});throw error;}
- finally{await context.close();await app.close();}
+ finally{await context.close();await app.close();await fs.rm(directory,{recursive:true,maxRetries:3});}
 }
 (async()=>{
  const out=process.env.PIPI_LIFE_IMAGE_OUTPUT||await fs.mkdtemp(path.join(os.tmpdir(),'pipi-image-switch-evidence-'));

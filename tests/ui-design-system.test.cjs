@@ -22,8 +22,18 @@ test('C4: brand greens across stylesheets are unified into --green and --green-d
 
   for (const file of fs.readdirSync(publicDir).filter(f => f.endsWith('.css') && f !== 'webview83.css')) {
     const raw = readCss(file);
+    let cityAccentIndex = -1;
+    if (file === 'personas.css') {
+      // Only the region sheet's base palette may declare its own classic accent.
+      const classic = readCss('../src/web/styles/tokens.css').match(/html\[data-skin="classic"\]\s*\{[^}]*?--accent:\s*(#[a-f0-9]{6});/i);
+      assert.equal(classic?.[1], '#07c160');
+      const city = raw.match(/(html body #overlay > \.page-editor\.rp-city-sheet\s*\{[^}]*?--city-accent:\s*)(#[a-f0-9]{6}|var\(--accent\));/i);
+      assert.ok([classic[1], 'var(--accent)'].includes(city?.[2]));
+      cityAccentIndex = city.index + city[1].length;
+    }
     for (const m of raw.matchAll(re)) {
       const idx = m.index;
+      if (idx === cityAccentIndex) continue;
       const before = raw.slice(Math.max(0, idx - 32), idx);
       if (/(?:--green|--green-dark|--wd-green)\s*:\s*$/.test(before)) continue;
       const lineStart = raw.lastIndexOf('\n', idx);
@@ -65,7 +75,7 @@ test('direct renderer keeps the chat identity, native composition, settings grou
   assert.match(appJs,/classic-inline-more/);
   assert.doesNotMatch(appJs,/window\.(?:ClassicChat|ClassicSettings|ClassicSocial|WaterdropShell)/);
   assert.doesNotMatch(indexHtml,/classic-(?:chat|settings|social)\.js|waterdrop-shell\.js|wechat-classic/);
-  for(const title of ['基础资料','发语音','生活地点','签名与拍一拍'])assert.ok(life.includes(title));
+  for(const title of ['基础资料','语音与天气','签名与拍一拍'])assert.ok(life.includes(title));
   assert.doesNotMatch(life,/说话示例|lb-outreach/);
   for(const name of ['function activate','function back','touchstart'])assert.ok(motionJs.includes(name));
   assert.doesNotMatch(motionJs,/cloneNode|capturePreview|MutationObserver/);

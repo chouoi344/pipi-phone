@@ -470,6 +470,9 @@ body,
 #view[data-route=profile] .cell:first-child,
 .view-stack-layer[data-route=profile] .cell:first-child{min-height:88px}
 #overlay .bubble-menu{grid-template-columns:repeat(var(--menu-columns,5),minmax(0,1fr));background:#4c4c4c;border-radius:8px;padding:6px 8px;box-shadow:0 4px 16px rgba(0,0,0,.18)}
+#overlay .bubble-menu[data-count="7"]{grid-template-columns:repeat(12,minmax(0,1fr))}
+#overlay .bubble-menu[data-count="7"] button{grid-column:span 3}
+#overlay .bubble-menu[data-count="7"] button:nth-child(n+5){grid-column:span 4}
 #overlay .bubble-menu:after{background:#4c4c4c;width:12px;height:12px;left:var(--bubble-tip,50%);bottom:-5px;border-radius:2px}
 #overlay .bubble-menu[data-placement=below]:after{top:-5px;bottom:auto}
 #overlay .bubble-menu button{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60px;padding:6px 0;font-size:12px;line-height:1.35;color:#fff;border-radius:6px;white-space:nowrap}

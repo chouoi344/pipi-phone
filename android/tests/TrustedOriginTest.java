@@ -44,7 +44,7 @@ public final class TrustedOriginTest {
         final String origin;
         final List<String> passwords = new ArrayList<>(), origins = new ArrayList<>();
         int status = 200;
-        String redirect;
+        String redirect,errorCode;
         LoginServer(String host) throws Exception {
             server = HttpServer.create(new InetSocketAddress(host,0),0);
             origin = "http://" + (host.contains(":") ? "["+host+"]" : host) + ":" + server.getAddress().getPort();
@@ -55,7 +55,12 @@ public final class TrustedOriginTest {
                 origins.add(exchange.getRequestHeaders().getFirst("Origin"));
                 if (redirect != null) exchange.getResponseHeaders().set("Location",redirect);
                 if (status == 200) exchange.getResponseHeaders().set("Set-Cookie",COOKIE+"; HttpOnly; Path=/; SameSite=Strict");
-                exchange.sendResponseHeaders(status,-1); exchange.close();
+                if (errorCode != null) {
+                    byte[] data = new JSONObject().put("code",errorCode).toString().getBytes(StandardCharsets.UTF_8);
+                    exchange.sendResponseHeaders(status,data.length);
+                    exchange.getResponseBody().write(data);
+                } else exchange.sendResponseHeaders(status,-1);
+                exchange.close();
             });
             server.start();
         }
@@ -141,6 +146,20 @@ public final class TrustedOriginTest {
                 check(server.passwords.equals(List.of("隔离密码!123")) && server.origins.equals(List.of(origin.value)));
                 server.status=401;
                 failure("password", () -> ServerLogin.login(origin,"wrong-password"));
+            }
+        });
+        test("login distinguishes a fresh server from an interrupted administrator reset", () -> {
+            try (LoginServer server = new LoginServer("127.0.0.1")) {
+                for (String code : List.of("SETUP_REQUIRED","SETUP_CLOSED")) {
+                    server.errorCode=code;
+                    server.status=code.equals("SETUP_REQUIRED")?409:403;
+                    try {
+                        ServerLogin.login(TrustedOrigin.parse(server.origin),"test-password");
+                        throw new AssertionError("Expected setup failure");
+                    } catch (ServerLogin.Failure e) {
+                        check(e.field.equals("form") && e.getMessage().contains(server.status==409?"浏览器":"服务器终端"));
+                    }
+                }
             }
         });
         test("login redirects never copy passwords or cookies to another port", () -> {

@@ -130,16 +130,16 @@ async function run(kind){
       await click('#view [data-action=toggle-emoji]');await input.fill('');
       if(phone){
         await page.evaluate(id=>Pipi.showView('role-config',id),role.id);
-        await click('#view [data-life-category=basic]');await click('#view [data-basic-persona]');
-        const prompt=page.locator('#overlay textarea[name=prompt]'),pending='你在旧书店工作。\n你喜欢收集书签。';
-        await prompt.fill(pending);
+        await click('#view [data-life-category=basic]');
+        const bio=page.locator('#view textarea[data-life-field=bio]'),pending='你在旧书店工作。\n你喜欢收集书签。';
+        await bio.fill(pending);
         await resize(page,{width:640,height:320},true);
         await resize(page,portrait);
-        await prompt.waitFor({timeout:1500});
-        assert.equal(await prompt.inputValue(),pending);
-        assert.ok(await prompt.isVisible());
+        await bio.waitFor({timeout:1500});
+        assert.equal(await bio.inputValue(),pending);
+        assert.ok(await bio.isVisible());
         await shot(skin+'-editor');
-        await click('#overlay .modal-header [data-close]');
+        await click('#view [data-action=back]');
         await click('#overlay #alert-confirm');
         await page.evaluate(()=>Pipi.afterOverlayBack());
       }

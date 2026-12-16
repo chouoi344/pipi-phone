@@ -91,8 +91,8 @@
   }
   function currentChatModelKey(){
     const ai=window.Pipi?.getState?.()?.settings?.ai;
-    if(!ai?.assign?.chat)return '';
-    const model=(ai.models||[]).find(item=>item.id===ai.assign.chat);
+    const status=globalThis.window?.PipiChatReadiness?.status?.(ai);
+    const model=status?.ready===true&&status.model;
     const source=model&&(ai.sources||[]).find(item=>item.id===model.sourceId);
     return model&&source?(source.id+'|'+source.baseUrl+'|'+model.id):'';
   }

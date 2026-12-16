@@ -42,13 +42,15 @@ test('an explicit reminder bound to a promise keeps its one-hour grace through t
     assert.equal(job.status,expected);assert.equal(due.length,expected==='running'?1:0);assert.equal(p.status,expected==='running'?'pending':'expired');
   }
 });
-test('legacy tell keeps awake/outreach gates, quota and quiet exceptions, with an exact thirty-minute expiry',()=>{
+test('legacy tell waits for quiet hours, keeps awake/outreach gates and quota exemption, and expires after thirty eligible minutes',()=>{
   const {s,r}=fixture();s.settings.modules.outreach={quietHoursEnabled:true,quietStart:'09:00',quietEnd:'11:00'};s.engine.data.outreach.records={[r.id]:{count:999,unanswered:999}};
   const p=Schedule.addPromise(s,r.id,{type:'tell',content:'到点告知',dueAt:NOW},NOW),job=s.engine.jobs[0];
-  r.outreachEnabled=false;assert.equal(J.due(s,NOW).length,0);r.outreachEnabled=true;
-  const plan=s.engine.data.schedule.days[r.id],slot=plan.slots.find(row=>row.startAt<=NOW&&NOW<row.endAt);slot.restType='night_sleep';assert.equal(J.due(s,NOW).length,0);slot.restType='none';
-  assert.equal(J.due(s,NOW).length,1);assert.equal(p.status,'pending');J.finish(s,job.id,{now:NOW,deliveredText:true});assert.equal(p.status,'done');assert.equal(s.engine.data.outreach.records[r.id].count,999);
-  const late=Schedule.addPromise(s,r.id,{type:'tell',content:'错过窗口',dueAt:NOW},NOW);assert.equal(J.due(s,NOW+30*MIN).length,0);assert.equal(late.status,'expired');
+  const wake=NOW+60*MIN;
+  assert.equal(J.due(s,NOW).length,0);assert.equal(job.deferredUntil,wake);
+  r.outreachEnabled=false;assert.equal(J.due(s,wake).length,0);r.outreachEnabled=true;
+  const plan=s.engine.data.schedule.days[r.id],slot=plan.slots.find(row=>row.startAt<=wake&&wake<row.endAt);slot.restType='night_sleep';assert.equal(J.due(s,wake).length,0);slot.restType='none';
+  assert.equal(J.due(s,wake).length,1);assert.equal(p.status,'pending');J.finish(s,job.id,{now:wake,deliveredText:true});assert.equal(p.status,'done');assert.equal(s.engine.data.outreach.records[r.id].count,999);
+  const late=Schedule.addPromise(s,r.id,{type:'tell',content:'错过窗口',dueAt:NOW},NOW);assert.equal(J.due(s,wake+30*MIN).length,0);assert.equal(late.status,'expired');
 });
 test('empty/photo-only or failed tell retries once after five minutes, never extends the original window, and actual delivery alone fulfills it',()=>{
   const {s,r}=fixture(),p=Schedule.addPromise(s,r.id,{type:'tell',content:'等待真实结果',dueAt:NOW},NOW),job=s.engine.jobs[0];

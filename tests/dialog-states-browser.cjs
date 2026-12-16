@@ -49,7 +49,7 @@ async function run(){
    await toggle.waitFor();
    if(await toggle.getAttribute('aria-expanded')!=='true')await toggle.click();
    const name=p.locator('[data-provider-form=edge-source] [name=name]');
-   await name.fill('DeepSeek 测试');
+   await name.fill('');
    await p.locator('#view .topbar .back-btn').first().click();
    async function inspect(label){
     await dialog.waitFor();await flush();
@@ -86,7 +86,7 @@ async function run(){
    }
    await inspect('unsaved');
    await dialog.locator('[data-close]').click();await dialog.waitFor({state:'detached'});
-   assert.equal(await name.inputValue(),'DeepSeek 测试');
+   assert.equal(await name.inputValue(),'');
    await name.fill('DeepSeek');
    await p.evaluate(()=>Pipi.confirmDialog('删除服务商？','这项操作将移除该服务商的配置。',async()=>{throw new Error('验收错误，保存失败。'.repeat(5))},'删除'));
    await inspect('destructive');await dialog.locator('#alert-confirm').click();

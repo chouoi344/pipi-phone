@@ -44,6 +44,10 @@ test('background timer shares the sync gate and never translates HTTP business e
  assert.doesNotMatch(app.slice(start,end),/connection\.probe|api\('/);
 });
 
+function configureChat(f,id){
+ f.window??={};f.window.PipiChatReadiness=require('../public/chat-readiness.js');
+ Object.assign(f.state.settings.ai,{assign:{chat:id},sources:[{id:'site',baseUrl:'https://test.invalid',keySet:true}],models:[{id,model:'fixture',kind:'chat',sourceId:'site',capabilities:['text']}]});
+}
 test('restored chats distinguish an unconfigured model from an incomplete local copy',()=>{
  const f=vm.createContext({state:{settings:{ai:{assign:{}}}},window:{PipiStateSync:{needsMetadata:()=>true}}});
  vm.runInContext(productFunction('needsChatModel')+productFunction('modelGuide'),f);
@@ -52,7 +56,7 @@ test('restored chats distinguish an unconfigured model from an incomplete local 
  assert.equal(f.modelGuide(),'');
  f.state.settings.ai.cachedChatReady=false;
  assert.match(f.modelGuide(),/configure-chat-model/);
- f.state.settings.ai.assign.chat='new';
+ configureChat(f,'new');
  assert.equal(f.modelGuide(),'');
 });
 
@@ -67,26 +71,50 @@ test('empty chats keep one friend CTA and only an unconfigured chat shows model 
  assert.equal(f.preview(welcome),'你已添加了“阿宁”。');
  for(const sender of ['user','assistant'])assert.equal(f.preview({...welcome,sender}),welcome.content);
  assert.equal(f.preview({...welcome,meta:{kind:'pat'}}),welcome.content);
- f.state.settings.ai.assign.chat='active';
+ configureChat(f,'active');
  assert.equal(f.modelGuide(),'');
  assert.equal(f.preview(welcome),welcome.content);
  assert.equal(f.renderEmptyChats(),home);
 });
 
-test('conversation back previews render only the viewport neighborhood and discard measurements from another account or skin',()=>{
+test('the live chat list limits eager paint to the return viewport and ignores stale account, skin or width measurements',()=>{
  const context=vm.createContext({Sync,displayMessages:rows=>rows,displayRole:role=>role});
- vm.runInContext(`const state={roles:Array.from({length:200},(_,i)=>({id:'r'+i,name:'Role '+i,pinned:i<10,unread:i%3?0:2})),messages:Array.from({length:200},(_,i)=>({id:'m'+i,roleId:'r'+i,createdAt:i}))};let authEpoch=1,calls=0,chatFilter='all';const view={clientWidth:390},document={documentElement:{dataset:{skin:'classic'}}},window={PipiStateSync:Sync},icons={search:''};const esc=value=>value,header=()=>'<header>WeChat</header>',iconButton=()=>'',tabbar=()=>'<nav></nav>';function renderConversation(role){calls++;return '<div data-role="'+role.id+'"></div>';}
- ${productFunction('conversationOrder')}
- let chatsPreviewMetrics;
- ${productFunction('conversationTitle')}
- ${productFunction('visibleUnreadCount')}${productFunction('renderEmptyChats')}
- ${productFunction('renderChatsPreview')}
- globalThis.ui={preview(top,height){calls=0;const result=renderChatsPreview(top,height);return {...result,calls};},measure(){chatsPreviewMetrics={epoch:1,skin:'classic',width:390,chrome:'<header>cached</header><nav class="classic-chat-filters"><button data-filter="all" aria-pressed="true">全部</button><button data-filter="unread" aria-pressed="false">未读</button></nav>',tabs:'<nav></nav>',heights:new Map(state.roles.map(role=>[role.id,73])),groupExtra:0};},otherAccount(){authEpoch++;},otherSkin(){document.documentElement.dataset.skin='waterdrop';},unread(){chatFilter='unread';},empty(){state.roles=[];state.messages=[];}};`,context);
- let preview=context.ui.preview(6000,600);assert.equal(preview.scrollTop,0);assert.ok(preview.calls<20);assert.equal(preview.calls,preview.rowCount);
- context.ui.measure();preview=context.ui.preview(6000,600);assert.equal(preview.scrollTop,6000);assert.ok(preview.calls<=27);assert.match(preview.html,/data-preview-spacer/);assert.match(preview.html,/<header>cached/);
- context.ui.unread();preview=context.ui.preview(6000,600);assert.ok(preview.calls<=27);assert.match(preview.html,/data-filter="unread" aria-pressed="true"/);assert.match(preview.html,/data-filter="all" aria-pressed="false"/);assert.match(preview.html,/<header>cached/);assert.equal((preview.html.match(/class="classic-chat-filters"/g)||[]).length,1);
- context.ui.otherAccount();assert.equal(context.ui.preview(6000,600).scrollTop,0);context.ui.otherSkin();assert.equal(context.ui.preview(6000,600).scrollTop,0);
- context.ui.empty();preview=context.ui.preview(0,600);assert.match(preview.html,/暂无聊天/);assert.match(preview.html,/data-action="add-role"/);assert.doesNotMatch(preview.html,/model-guide|configure-chat-model/);assert.doesNotMatch(preview.html,/还没有置顶聊天/);assert.equal(preview.calls,0);
+ const functions=['conversationOrder','conversationTitle','visibleUnreadCount','renderEmptyChats','renderChatFilters',
+   'renderConversationGroup','renderConversationGroups','renderChats'].map(productFunction).join('\n');
+ vm.runInContext(`
+   const state={roles:Array.from({length:200},(_,i)=>({id:'r'+i,pinned:i<10,unread:i%3?0:2})),messages:[]};
+   let authEpoch=1,chatFilter='all',chatsReturn=6000,containedWidth=390,innerHeight=600;
+   const contentVisibilitySupported=true,view={clientWidth:390},document={documentElement:{dataset:{skin:'classic'}}};
+   const window={PipiStateSync:Sync},icons={search:''},header=()=>'<header></header>',iconButton=()=>'',tabbar=()=>'',scheduleChatPreviewWarmup=()=>{};
+   let eager=[];
+   function renderConversation(role,last,style){
+     if(style.includes('content-visibility:visible'))eager.push(role);
+     return '<div style="'+style+'"></div>';
+   }
+   ${functions}
+   chatsPreviewMetrics={epoch:1,skin:'classic',width:390,viewportHeight:600,heights:new Map([['r0',73]])};
+   globalThis.render=(filter='all',epoch=1,skin='classic',width=390)=>{
+     eager=[];chatFilter=filter;authEpoch=epoch;document.documentElement.dataset.skin=skin;containedWidth=width;
+     chatsReturn=filter==='unread'?1500:6000;
+     const html=renderChats();
+     return {html,eager};
+   };
+ `,context);
+ const list=context.render();
+ assert.match(list.html,/contain-intrinsic-size:auto 73px/);
+ assert.match(list.html,/content-visibility:auto/);
+ assert.ok(list.eager.length>0&&list.eager.length<=Math.ceil(3*600/73)+1);
+ assert.ok(list.eager.some(r=>r.id==='r82'),'the row at the saved scroll position is painted eagerly');
+ const unread=context.render('unread');
+ assert.match(unread.html,/data-filter="unread" aria-pressed="true"/);
+ assert.match(unread.html,/data-filter="all" aria-pressed="false"/);
+ assert.equal((unread.html.match(/class="classic-chat-filters"/g)||[]).length,1);
+ assert.ok(unread.eager.length>0&&unread.eager.every(role=>role.unread>0));
+ for(const args of [['all',2],['all',1,'waterdrop'],['all',1,'classic',420]]){
+   const other=context.render(...args);
+   assert.doesNotMatch(other.html,/contain-intrinsic-size:auto 73px/);
+   assert.match(other.html,/contain-intrinsic-size:auto 72px/);
+ }
 });
 
 test('visited chat rows retain paint without scroll-exit writes; long conversation lists continue skipping offscreen rows',()=>{

@@ -15,6 +15,12 @@
     if(typeof value!=='string')return undefined;
     let path;try{path=new URL(value,'http://local.invalid').pathname;}catch{return undefined;}
     if(!path.startsWith('/api/'))return undefined;
+    if(path==='/api/engine/worldbook/preview')return path;
+    const builtin='/api/preset-market/builtin';
+    if(path===builtin||path.startsWith(builtin+'/')){
+      if(path===builtin+'/import')return path;
+      return builtin+path.slice(builtin.length).replace(/\/[^/]+/g,'/:id').replace(/\/+$/,'');
+    }
     return '/'+path.split('/').filter(Boolean).map(part=>routeWords.has(part)?part:':id').join('/');
   }
   function sourceOnly(value){
@@ -41,7 +47,7 @@
   function create({fetch:send=root.fetch,Controller=root.AbortController,storage,navigator=root.navigator,document=root.document,getSseReadyState=()=>null,isLocalMode=()=>false,onChange,onReachable,setTimer=root.setTimeout,clearTimer=root.clearTimeout,now=Date.now}={}){
     if(storage===undefined)try{storage=root.localStorage;}catch{}
     let state='checking',reason='boot',failures=0,active=true,generation=0,attempt=null,retryTimer=null,retryAt=null,persistent=Boolean(storage);
-    let logs=[];
+    let logs=[],offlineEpoch=0;
     function clean(type,detail={},previous){
       const error=detail.error||{},name=tag(error.name||detail.errorName,names,detail.error||detail.message?'Error':undefined),code=tag(error.code||detail.errorCode,codes,undefined);
       let sse=null;try{sse=getSseReadyState();}catch{}
@@ -59,7 +65,11 @@
       catch(error){record('observer-error',{reason:'observer',error,source});}
     }
     const changed=()=>notify(onChange,getState(),'connection-state.js');
-    function transition(next,why,detail={}){const from=state;state=next;reason=tag(why,reasons,'request');if(from!==next)record('state',{...detail,from,reason});changed();}
+    function transition(next,why,detail={}){
+      // Responses already in flight when we went offline cannot confirm recovery.
+      if(next==='offline')offlineEpoch++;
+      const from=state;state=next;reason=tag(why,reasons,'request');if(from!==next)record('state',{...detail,from,reason});changed();
+    }
     function clearRetry(){clearTimer(retryTimer);retryTimer=null;retryAt=null;}
     function cancelPending(){
       generation++;clearRetry();
@@ -122,8 +132,8 @@
       const job={controller:new Controller(),generation};job.cancelled=new Promise((_,reject)=>{job.cancel=reject;});job.cancelled.catch(()=>{});
       attempt=job;job.promise=Promise.resolve().then(()=>runProbe(job,why));changed();return job.promise;
     }
-    function response(path,value){
-      if(!active)return false;const status=typeof value==='number'?value:value.status;
+    function response(path,value,epoch=offlineEpoch){
+      if(!active||epoch!==offlineEpoch)return false;const status=typeof value==='number'?value:value.status;
       if(!Number.isInteger(status)||status<100||status>599)return false;
       failures=0;
       if(state!=='suspect'&&state!=='offline')return false;
@@ -152,7 +162,7 @@
     }
     function pause(why='pause'){active=false;cancelPending();record(why,{reason:why});changed();}
     function resume(){if(!active){active=true;record('resume',{reason:'resume'});changed();}}
-    return {getState,setOnline,response,failure,hint,probe,retryLater,pause,stop:()=>pause('stop'),resume,record,diagnostics:()=>logs.map(entry=>({...entry})),clearDiagnostics:()=>{logs=[];return persist();},get persistent(){return persistent;}};
+    return {getState,get offlineEpoch(){return offlineEpoch;},setOnline,response,failure,hint,probe,retryLater,pause,stop:()=>pause('stop'),resume,record,diagnostics:()=>logs.map(entry=>({...entry})),clearDiagnostics:()=>{logs=[];return persist();},get persistent(){return persistent;}};
   }
   return {create,storageKey};
 });

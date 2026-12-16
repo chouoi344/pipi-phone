@@ -9,5 +9,5 @@
 .view-stack-sliding:not(.view-stack-underlay)::after,.view-stack-dragging::after{content:"";position:absolute;top:0;bottom:0;right:-14px;width:14px;pointer-events:none;background:linear-gradient(270deg,rgba(0,0,0,0),rgba(0,0,0,.09))}
 /* A global 0.01 ms reduced-motion transition can defer each drag until the next frame. */
 @media (prefers-reduced-motion: reduce) {
-  .phone-shell > .view-stack-layer, .view-stack-dragging { transition-property: none; }
+  .phone-shell > .view-stack-layer, .phone-shell > .overlay-root, .view-stack-dragging { transition-property: none; }
 }

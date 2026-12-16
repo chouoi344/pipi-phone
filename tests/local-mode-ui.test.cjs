@@ -132,5 +132,5 @@ test('local mode status is published before cached-route recovery',()=>{
   const configure=source.indexOf('window.__pipiLocalMode=status.localMode===true');
   const statusRestore=source.indexOf('configurePublicStatus(status);lastStatus=status;restoreLocalModeNavigation()');
   assert.ok(configure>=0&&statusRestore>configure);
-  assert.match(source,/window\.Pipi=\{isLocalMode,blockServerOnly,localModeRouteFallback,/);
+  assert.match(source,/window\.Pipi=\{(?:\w+,)*isLocalMode,blockServerOnly,localModeRouteFallback,/);
 });

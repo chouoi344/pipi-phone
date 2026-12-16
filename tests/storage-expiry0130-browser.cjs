@@ -1,10 +1,49 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const sharp=require('sharp');
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path'),zlib=require('node:zlib');
 const {chromium}=require(process.env.PIPI_PLAYWRIGHT_MODULE||'playwright'),S=require('../lib/state.cjs'),Media=require('../lib/media-store.cjs'),{createApp}=require('../server.cjs');
 const out=path.resolve(process.env.PIPI_VALIDATION_DIR||path.join(__dirname,'../.codex/validation/storage-expiry0130')),results=[];let browser;
 function png(width,height,color){const data=Buffer.alloc(height*(width*3+1));for(let y=0;y<height;y++)for(let x=0;x<width;x++)for(let i=0;i<3;i++)data[y*(width*3+1)+1+x*3+i]=color[i];const crc=bytes=>{let c=0xffffffff;for(const byte of bytes){c^=byte;for(let i=0;i<8;i++)c=(c>>>1)^(c&1?0xedb88320:0);}return(c^0xffffffff)>>>0;};const chunk=(type,body)=>{const data=Buffer.concat([Buffer.from(type),body]),head=Buffer.alloc(4),tail=Buffer.alloc(4);head.writeUInt32BE(body.length);tail.writeUInt32BE(crc(data));return Buffer.concat([head,data,tail]);};const header=Buffer.alloc(13);header.writeUInt32BE(width);header.writeUInt32BE(height,4);header[8]=8;header[9]=2;return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',header),chunk('IDAT',zlib.deflateSync(data)),chunk('IEND',Buffer.alloc(0))]);}
 function wav(){const b=Buffer.alloc(44+320000);b.write('RIFF');b.writeUInt32LE(b.length-8,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(16000,24);b.writeUInt32LE(32000,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(b.length-44,40);return b;}
+function luminance([r,g,b]){
+ const linear=v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4;
+ return .2126*linear(r/255)+.7152*linear(g/255)+.0722*linear(b/255);
+}
+async function checkNoteContrast(page,label){
+ const selector='#view .storage-group:first-child .storage-note';
+ const labels=await page.locator(selector).evaluateAll(nodes=>nodes.map(node=>{
+   const range=document.createRange();range.selectNodeContents(node);
+   const rects=Array.from(range.getClientRects(),({left,top,right,bottom})=>({left,top,right,bottom}));
+   const style=getComputedStyle(node);
+   let opacity=1;
+   for(let el=node;el;el=el.parentElement)opacity*=Number(getComputedStyle(el).opacity);
+   return {rects,opacity,color:style.webkitTextFillColor||style.color};
+ }));
+ assert.ok(labels.length,'storage help text missing');
+ // Hide only the glyphs. A transparent card still paints a gradient over blurred wallpaper.
+ const pixels=await page.screenshot({scale:'css',style:selector+'{-webkit-text-fill-color:transparent!important;text-shadow:none!important}'});
+ const {data,info}=await sharp(pixels).removeAlpha().raw().toBuffer({resolveWithObject:true});
+ assert.equal(info.width,page.viewportSize().width);
+ let minimum=Infinity;
+ for(const {rects,opacity,color} of labels){
+   const [r,g,b,a=1]=color.match(/[\d.]+/g).map(Number),alpha=a*opacity;
+   assert.ok(rects.length,'no rendered text for '+label);
+   for(const rect of rects){
+     assert.ok(rect.left>=0&&rect.top>=0&&rect.right<=info.width&&rect.bottom<=info.height,'note outside viewport: '+label);
+     for(let y=Math.ceil(rect.top);y<Math.floor(rect.bottom);y++)for(let x=Math.ceil(rect.left);x<Math.floor(rect.right);x++){
+       const i=(y*info.width+x)*info.channels;
+       const bg=[data[i],data[i+1],data[i+2]];
+       const fg=[r,g,b].map((v,k)=>v*alpha+bg[k]*(1-alpha));
+       const u=luminance(bg),v=luminance(fg);
+       const ratio=(Math.max(u,v)+.05)/(Math.min(u,v)+.05);
+       minimum=Math.min(minimum,ratio);
+     }
+   }
+ }
+ console.log(label+' minimum storage note contrast '+minimum.toFixed(2)+':1');
+ assert.ok(Number.isFinite(minimum)&&minimum>=4.5,label+' storage note contrast '+minimum+' must be at least 4.5:1');
+}
 async function run(width,height,skin,legacy=false){
  const temp=await fs.mkdtemp(path.join(os.tmpdir(),'pipi-storage-0130-')),dataDir=path.join(temp,'data'),now=Date.now(),day=86400000,initial=S.initial();S.apply(initial,'role.save',{name:'过期隔离好友',momentsAutoEnabled:false});const roleId=initial.roles[0].id,original=Media.saveImage(dataDir,png(240,160,[64,129,178])),thumb=Media.saveImage(dataDir,png(120,80,[64,129,178])),dark=Media.saveImage(dataDir,png(2,2,[30,33,38])),audio=Media.saveAudio(dataDir,wav());initial.roles[0].chatBackground=dark;initial.settings.mediaRetentionDays='forever';initial.settings.modules.schedule={enabled:false,autoGenerate:false};
  const message=(content,type,meta={},sender='user')=>{const m=S.message(initial,initial.roles[0],sender,content,type,{meta});m.createdAt=now-20*day;m.status='sent';return m;};
@@ -28,7 +67,26 @@ async function run(width,height,skin,legacy=false){
  await check('voice transcript stays readable and missing audio never requests another model call',async()=>{await page.locator('[data-bubble="'+voice.id+'"]').dispatchEvent('contextmenu');await page.getByRole('menuitem',{name:'转文字',exact:true}).click();await page.locator('[data-message="'+voice.id+'"] .transcript-text').waitFor();assert.equal(await page.locator('[data-message="'+voice.id+'"] .transcript-text').textContent(),'这里保留语音转写');await page.locator('[data-bubble="'+silent.id+'"]').dispatchEvent('contextmenu');await page.getByRole('menuitem',{name:'转文字',exact:true}).click();await page.locator('[data-message="'+silent.id+'"] .transcript-error').waitFor();assert.match(await page.locator('[data-message="'+silent.id+'"] .transcript-error').textContent(),/语音已过期/);assert.equal(await page.locator('[data-message="'+silent.id+'"] [data-transcribe]').count(),0);assert.equal(requests.filter(request=>request.url.startsWith('/api/voice/')).length,0);const note=await page.locator('[data-message="'+tts.id+'"] .expired-voice-note').evaluate(el=>({background:getComputedStyle(el).backgroundColor,color:getComputedStyle(el).color}));assert.notEqual(note.background,'rgba(0, 0, 0, 0)');await page.screenshot({path:path.join(out,'transcript-'+skin+'-'+width+'.png')});});
  await check('new favorites and forwarding are blocked while the old favorite stays original',async()=>{await page.locator('[data-bubble="'+mixed.id+'"]').first().dispatchEvent('contextmenu');await page.getByRole('menuitem',{name:'收藏',exact:true}).click();await page.waitForTimeout(80);assert.match(await page.locator('#toast').textContent(),/无法收藏.*可以复制/);assert.equal(await page.evaluate(()=>window.Pipi.getState().favorites.length),1);await page.locator('[data-bubble="'+mixed.id+'"]').first().dispatchEvent('contextmenu');await page.getByRole('menuitem',{name:'转发',exact:true}).click();await page.waitForTimeout(80);assert.match(await page.locator('#toast').textContent(),/无法转发/);await page.evaluate(()=>window.Pipi.showView('favorites'));await page.locator('.favorite-image-button').click();await page.locator('.image-viewer').waitFor();assert.equal(await page.locator('.image-stage.media-expired').count(),0);assert.equal(await page.locator('.image-stage > img').getAttribute('src'),original);await page.evaluate(()=>window.Pipi.closeModal(false));await page.waitForTimeout(150);});
  await check('forward snapshots show expired previews and retained transcription',async()=>{await page.evaluate(id=>window.Pipi.showView('chat',id),roleId);await page.locator('[data-bubble="'+forward.id+'"]').click();await page.locator('.forward-detail .expired-media-image').waitFor();assert.match(await page.locator('.forward-detail').textContent(),/图片已过期.*语音已过期.*转发快照保留转写/s);await page.locator('[data-forward-voice]').click();assert.equal(await page.locator('#toast').textContent(),'语音已过期');await page.evaluate(()=>window.Pipi.closeModal(false));await page.waitForTimeout(150);});
- await check('storage redraw preserves scrolling and both skin colors remain readable in dark preference',async()=>{await page.evaluate(()=>window.Pipi.showView('storage'));await page.waitForFunction(()=>document.querySelector('#view')?.dataset.route==='storage'&&!document.querySelector('.navigation-snapshot')&&!document.querySelector('#overlay > *'));await page.locator('#view [data-storage-choose]').waitFor();const position=await page.evaluate(()=>{const e=document.querySelector('#view .storage-content');e.scrollTop=170;const top=e.scrollTop;window.Pipi.refresh();return {before:top,after:document.querySelector('#view .storage-content').scrollTop};});assert.ok(position.before>0);assert.ok(Math.abs(position.before-position.after)<2);await page.waitForTimeout(250);await page.evaluate(()=>document.querySelector('#view .storage-content').scrollTop=0);const size=await page.evaluate(()=>{const note=document.querySelector('#view .storage-group .storage-note');return {width:innerWidth,scroll:document.documentElement.scrollWidth,scheme:matchMedia('(prefers-color-scheme: dark)').matches,foreground:getComputedStyle(note).color,background:getComputedStyle(note.closest('.storage-group')).backgroundColor};});assert.ok(size.scroll<=size.width+1);assert.equal(size.scheme,true);const luminance=value=>{const rgb=value.match(/[\d.]+/g).slice(0,3).map(Number).map(value=>{value/=255;return value<=.04045?value/12.92:((value+.055)/1.055)**2.4;});return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;},light=luminance(size.background),dark=luminance(size.foreground);assert.ok((Math.max(light,dark)+.05)/(Math.min(light,dark)+.05)>=4.5);assert.equal(await page.locator('#view').getAttribute('data-route'),'storage');await page.screenshot({path:path.join(out,'storage-'+skin+'-'+width+'.png')});});
+ await check('storage redraw preserves scrolling and both skin colors remain readable in dark preference',async()=>{
+   await page.evaluate(()=>window.Pipi.showView('storage'));
+   await page.waitForFunction(()=>document.querySelector('#view')?.dataset.route==='storage'&&!document.querySelector('.view-stack-sliding,.navigation-snapshot,#overlay > *'));
+   await page.locator('#view [data-storage-choose]').waitFor();
+   const position=await page.evaluate(()=>{
+     const e=document.querySelector('#view .storage-content');e.scrollTop=170;
+     const before=e.scrollTop;window.Pipi.refresh();
+     return {before,after:document.querySelector('#view .storage-content').scrollTop};
+   });
+   assert.ok(position.before>0);
+   assert.ok(Math.abs(position.before-position.after)<2);
+   await page.waitForTimeout(250);
+   await page.evaluate(()=>document.querySelector('#view .storage-content').scrollTop=0);
+   const size=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,scheme:matchMedia('(prefers-color-scheme: dark)').matches}));
+   assert.ok(size.scroll<=size.width+1);
+   assert.equal(size.scheme,true);
+   assert.equal(await page.locator('#view').getAttribute('data-route'),'storage');
+   await checkNoteContrast(page,skin+' '+width);
+   await page.screenshot({path:path.join(out,'storage-'+skin+'-'+width+'.png')});
+ });
  assert.deepEqual(errors,[]);await peer.close();
  }catch(error){await page.screenshot({path:path.join(out,'failure-'+skin+'-'+width+'.png')});console.error((await page.locator('body').innerText()).slice(-1200));throw error;}finally{await context.close();await app.close();await fs.writeFile(path.join(out,'results.json'),JSON.stringify({results,errors},null,2));}}
 async function noThumb(){

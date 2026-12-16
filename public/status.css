@@ -14,15 +14,20 @@
 .me-status-button.has-status{color:#656565}
 .status-plus{font-size:17px;line-height:1}
 .me-status-description{color:#646b74;font-size:12px;line-height:1.6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+@media(max-width:414px){
+  .me-status-row{flex-wrap:wrap}
+  #view[data-route="me"] .me-content .me-status-row > .me-status-description:last-child,
+  .phone-shell > .view-stack-layer[data-route="me"] .me-content .me-status-row > .me-status-description:last-child{flex:0 0 100%;margin-left:0}
+}
 .status-current{background:#fff;text-align:center;padding:36px 24px 30px}
 .status-current>.avatar{margin:auto}
-.status-owner{margin:10px 0 28px;color:#888;font-size:14px;overflow-wrap:anywhere}
+.status-owner{margin:10px 0 28px;color:var(--ui-secondary);font-size:14px;overflow-wrap:anywhere}
 .status-current h3{display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:500;margin:0}
 .status-current h3>:not([hidden])~:not([hidden]){margin-left:8px}
 .status-current h3 .icon{width:26px;height:26px;color:var(--icon-secondary)}
 .status-description{font-size:17px;line-height:1.6;margin:18px auto 0;max-width:320px;overflow-wrap:anywhere;white-space:pre-wrap}
 .status-validity,
-.status-ended{font-size:13px;color:#999;margin:24px 0 0}
+.status-ended{font-size:13px;color:var(--ui-secondary);margin:24px 0 0}
 .status-page .section{margin-top:8px}
 .status-picker-surface,
 .status-editor-surface{height:100%;min-height:0;display:flex;flex-direction:column;color:#fff;overflow:hidden}
@@ -77,6 +82,8 @@
 .status-editor-footer{padding-top:24px}
 .status-description-field textarea{min-height:90px}
 }
+.cell.status-history-row{padding-top:12px;padding-bottom:12px}
+.status-history-row time{color:var(--ui-secondary);font-size:13px;line-height:1.5}
 .status-history-icon{display:flex;align-items:center;justify-content:center;color:var(--icon-secondary);flex-shrink:0}
 .status-history-icon .icon,
 .status-history-detail h3 .icon{width:22px;height:22px;color:var(--icon-secondary)}

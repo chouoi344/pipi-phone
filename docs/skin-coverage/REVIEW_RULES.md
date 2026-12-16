@@ -12,10 +12,12 @@
 
 ## 本地复跑
 
-项目根目录需要 Node 24、项目依赖、Playwright 的 Chromium 和 WebKit。可用 `PIPI_PLAYWRIGHT_MODULE` 和 `PIPI_BROWSER_EXECUTABLE` 指定模块和 Chrome。检查脚本只连接临时应用与本机模拟服务。以下 PowerShell 使用新的报告目录。
+项目根目录需要 Node 24、项目依赖、Playwright 的 Chromium 和 WebKit。可用 `PIPI_PLAYWRIGHT_MODULE` 和 `PIPI_BROWSER_EXECUTABLE` 指定模块和 Chrome。检查脚本只连接临时应用与本机模拟服务。复用固定目录，复查已有结果时直接使用下方的 `--check`。开始新一轮前保留所需证据，确认本轮输出目录为空。
 
 ```powershell
-$out = Join-Path 'artifacts/audit-local' ('review-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+if (Test-Path -LiteralPath '.\artifacts\audit-local\qa.ps1') { . .\artifacts\audit-local\qa.ps1 }
+$out = 'artifacts/audit-local/current/review'
+if ((Test-Path -LiteralPath $out) -and (Get-ChildItem -LiteralPath $out -Force)) { throw '请先核对上轮验收记录，避免混用或覆盖。' }
 node scripts/build-assets.cjs --prebuild
 node docs/skin-coverage/capture-library.cjs "$out/library"
 node docs/skin-coverage/build-ui-registry.cjs

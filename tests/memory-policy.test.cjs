@@ -65,7 +65,7 @@ test('reflection switched off and back on while awaiting the model cannot write 
 test('idle reflection failure waits before retrying, leaving the next tick available for another friend',async t=>{
   const f=fixture(t),{state}=f;
   const at=Date.now(),attempts=[];
-  state.settings.ai={models:[{id:'chat',sourceId:'s'}],sources:[{id:'s',baseUrl:'https://provider.invalid',key:'fixture'}],assign:{chat:'chat'}};
+  state.settings.ai={models:[{id:'chat',sourceId:'s',model:'fixture-chat'}],sources:[{id:'s',baseUrl:'https://provider.invalid',key:'fixture'}],assign:{chat:'chat'}};
   state.engine.data.memory.cursors={};
   for(const r of state.roles){
     state.messages.push({roleId:r.id,sender:'user',type:'text',status:'sent',content:'测试记录',createdAt:at-7200000});

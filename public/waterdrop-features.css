@@ -100,6 +100,7 @@ html[data-skin="waterdrop"] .status-description-field textarea::placeholder{colo
 html[data-skin="waterdrop"] .status-save{border:1px solid rgba(255,255,255,.34);border-top-color:rgba(255,255,255,.94);background:var(--wd-btn-glass);color:var(--wd-btn-glass-ink);font-weight:600;box-shadow:var(--wd-btn-glass-shadow)}
 html[data-skin="waterdrop"] .status-error:not(:empty){color:#812534;background:#fce8ea}
 html[data-skin="waterdrop"] .status-current{padding-top:28px;padding-bottom:28px}
+html[data-skin="waterdrop"] .status-page > .status-current{margin-left:14px;margin-right:14px}
 html[data-skin="waterdrop"] .status-current .status-owner{color:var(--wd-ink);font-weight:550}
 html[data-skin="waterdrop"] .status-current .status-ended,
 html[data-skin="waterdrop"] .status-current .status-validity,
@@ -192,15 +193,28 @@ html[data-skin="waterdrop"] .moment-detail .moment-card{margin:0 12px;border:1px
 html[data-skin="waterdrop"] .moment-detail .moment-reactions{
   --author-inset:calc(44px + 12px); /* avatar and gap */
   --reaction-pad:9px;
-  margin-left:calc(0px - var(--author-inset) - var(--reaction-pad));
-  margin-right:calc(0px - var(--reaction-pad));
-  border-radius:12px;
-  background:rgba(255,255,255,.4)
+  margin-top:10px;
+  margin-left:calc(0px - var(--author-inset) - var(--reaction-pad) - 1px);
+  margin-right:calc(0px - var(--reaction-pad) - 1px);
+  border-radius:14px;
+  border:1px solid rgba(255,255,255,.28);
+  border-top-color:rgba(255,255,255,.76);
+  border-left-color:rgba(255,255,255,.40);
+  border-right-color:rgba(255,255,255,.24);
+  border-bottom-color:rgba(255,255,255,.38);
+  background:linear-gradient(160deg,rgba(255,255,255,.20) 0%,rgba(216,235,232,.13) 54%,rgba(44,91,102,.065) 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.68),0 0 0 .5px rgba(16,32,32,.075),0 2px 7px rgba(12,26,26,.04);
+  color:var(--wd-ink);
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none
 }
 html[data-skin="waterdrop"] .moment-detail .moment-reactions::before{display:none}
-html[data-skin="waterdrop"] .moment-detail .moment-likes{padding:7px var(--reaction-pad)}
+html[data-skin="waterdrop"] .moment-detail .moment-likes{padding:8px var(--reaction-pad) 7px}
+html[data-skin="waterdrop"] .moment-detail .moment-likes+.moment-comments{border-top:1px solid rgba(44,91,102,.11);box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
 html[data-skin="waterdrop"] .moment-detail .moment-comments{padding:4px 0 5px}
-html[data-skin="waterdrop"] .moment-detail .moment-comment{padding:4px var(--reaction-pad)}
+html[data-skin="waterdrop"] .moment-detail .moment-comment{padding:4px var(--reaction-pad);color:var(--wd-ink)}
+html[data-skin="waterdrop"] .moment-detail .moment-comment:active{background-color:rgba(44,91,102,.08);border-radius:8px}
+html[data-skin="waterdrop"] .moment-detail .moment-reply-verb{color:var(--wd-muted)}
 html[data-skin="waterdrop"] .moment-album-tabs{padding:3px;border:1px solid rgba(255,255,255,.26);border-top-color:rgba(255,255,255,.86);border-radius:999px;background:linear-gradient(156deg,rgba(255,255,255,.32),rgba(255,255,255,.14));box-shadow:var(--wd-card-shadow)}
 html[data-skin="waterdrop"] .moment-album-tabs>:not([hidden])~:not([hidden]){margin-left:2px}
 html[data-skin="waterdrop"] .moment-album-tabs>button{min-height:44px;padding:8px 14px;border:0;border-radius:999px;color:var(--wd-muted);font-size:14px}
@@ -231,6 +245,8 @@ html[data-skin="waterdrop"] .notice-actions button{border-radius:999px;border:1p
 
 html[data-skin="waterdrop"] #view .service-entry > span, html[data-skin="waterdrop"] .phone-shell > .view-stack-layer .service-entry > span {display:grid;place-items:center;width:36px;height:36px;margin:0 auto 4px;border-radius:10px;background:rgba(255,255,255,.46);border:1px solid rgba(255,255,255,.32);--service-color:var(--ui-link);color:var(--ui-link);}
 html[data-skin="waterdrop"] #view .wallet-index-row > .fw-feature-icon, html[data-skin="waterdrop"] .phone-shell > .view-stack-layer .wallet-index-row > .fw-feature-icon {width:22px;height:22px;color:var(--ui-link);}
+html[data-skin="waterdrop"] .wallet-bills-page .wallet-transaction-icon{background-color:rgba(255,244,229,.6)}
+html[data-skin="waterdrop"] .wallet-bills-page .wallet-transaction-icon.redpacket{background-color:rgba(255,240,238,.6)}
 
 /* 表情含义弹窗：统一水滴清透液态玻璃质感，补齐内边距与预览留白，解决文字和输入框贴边排版问题 */
 html[data-skin="waterdrop"] body #overlay section.page-editor[aria-label="表情含义"]{background:var(--wd-canvas)}

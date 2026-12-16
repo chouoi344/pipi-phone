@@ -105,10 +105,15 @@ async function run() {
           Pipi.openPage('设置',field,()=>{},'保存');
         },type);
         await q('#overlay .pipi-picker-trigger').click();
-        await q('.pipi-picker-sheet').waitFor();await shot('picker-'+type);
-        assert.equal(await q('.modal-parent-underlay .page-editor').evaluate(el=>getComputedStyle(el).backgroundImage.includes('iris.webp')),true);
-        await q('.pipi-picker-mask').click({position:{x:60,y:34}});
-        await q('.pipi-picker-sheet').waitFor({state:'detached'});
+        const picker=q('#overlay > dialog.pipi-picker-native.pipi-picker-sheet');
+        await picker.waitFor();await shot('picker-'+type);
+        assert.ok(await picker.evaluate(dialog=>dialog.open&&dialog.matches(':modal')));
+        // A native child dialog leaves the editor and its iris wallpaper in place.
+        assert.ok(await q('#overlay > .page-editor').evaluate(el=>getComputedStyle(el).backgroundImage.includes('iris.webp')));
+        const box=await picker.boundingBox();
+        assert.ok(box.y>0,'the native backdrop must be reachable above the picker');
+        await page.mouse.click(box.x+box.width/2,box.y/2);
+        await picker.waitFor({state:'detached'});
         await q('#overlay > .page-editor').waitFor();
         await page.evaluate(()=>Pipi.closeModal());await wait();
       }

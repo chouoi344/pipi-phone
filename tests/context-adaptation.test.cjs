@@ -201,7 +201,8 @@ test('混合语音与文字连发后，实际发出的合并消息仍计入文�
   f.add('user','后续内容'.repeat(250));let sent;
   const transport=async(c,path,{body})=>{sent=body;return ok();};
   await f.run({transport});const last=sent.messages.at(-1);
-  assert.match(last.content,/一起去吗.*\n后续内容/);assert.ok(P.estimate(last)>1100);
+  assert.match(last.content,/<turn_context>[\s\S]*<\/turn_context>\n一起去吗（语音）\n后续内容/);
+  assert.equal(P.estimate(last),P.estimate(last.content));
 });
 test('服务商输入上限首次拒绝后单独生效，之后的模型请求不再超限',async t=>{
   const f=await fixture(t,(_,res,n)=>n===1?send(res,{error:{message:'The input token count (5329) exceeds the maximum number of tokens allowed (1900).'}},400):send(res,ok()));

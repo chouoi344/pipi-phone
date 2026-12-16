@@ -377,8 +377,6 @@ html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .comp
 }
 html[data-skin="moon"] #view[data-route="chat"] .chat-composer .classic-chat-send.has-draft::before,
 html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .classic-chat-send.has-draft::before {border-radius:10px;background:var(--moon-selected);box-shadow:none}
-html[data-skin="moon"] #view[data-route="chat"] .chat-composer .composer-quote,
-html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .composer-quote,
 html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-image-preview,
 html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-image-preview,
 html[data-skin="moon"] #view[data-route="chat"] .chat-composer .dictation-status,
@@ -386,7 +384,11 @@ html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .dict
   margin:6px 12px 0;border-radius:10px;color:var(--moon-ink);background:var(--moon-field);box-shadow:none;
 }
 html[data-skin="moon"] #view[data-route="chat"] .chat-composer .composer-quote,
-html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .composer-quote {padding:0 4px 0 14px}
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .composer-quote {
+  --quote-inset:49px;--quote-close-bg:#dadcd0;border-radius:9px;background:rgba(239,239,229,.93);
+  color:var(--moon-ink);box-shadow:inset 0 0 0 1px var(--moon-line);
+}
+html[data-skin="moon"] .forward-entry .message-quote{background:#efefe5;color:var(--moon-ink)}
 html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-image-preview,
 html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-image-preview {padding:5px 8px}
 html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-image-preview img,
@@ -404,6 +406,8 @@ html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .comp
 html[data-skin="moon"] #view[data-route="chat"] .chat-composer .dictation-actions button:disabled,
 html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .dictation-actions button:disabled {opacity:.6}
 @media(max-width:359px){
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .composer-quote,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .composer-quote{--quote-inset:46px}
 html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-row.classic-compose-row,
 html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .compose-row.classic-compose-row {padding-left:2px;padding-right:2px}
 html[data-skin="moon"] #view[data-route="chat"] .chat-composer .compose-row .classic-chat-send.has-draft,

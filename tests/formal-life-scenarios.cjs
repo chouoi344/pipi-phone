@@ -3,7 +3,7 @@
 
 module.exports=async function formalLifeScenarios(t){
   const {assert,command,evaluate,wait,click,fill,capture,check,noOverflow,deviceScaleFactor}=t;
-  const basicName='[data-life-field=name]';
+  const basicName='[data-life-field=name]',bio='[data-life-field=bio]';
   async function enterFriend(id){
     await evaluate("Pipi.showView('chats')");
     await click('[data-open-chat="'+id+'"]');
@@ -32,7 +32,7 @@ module.exports=async function formalLifeScenarios(t){
     await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor,mobile:true});
     await enterFriend(a);
     await fill(basicName,'许澄·已保存');
-    await fill('#lb-city','苏州');
+    await fill(bio,'苏州讲解员');
     await click('[data-life-action=saveAll]');
     await wait(`Pipi.getState().roles.find(role=>role.id===${JSON.stringify(a)}).name==='许澄·已保存'`);
     await noOverflow('390-role-basic');await capture('390-formal-role-basic');
@@ -45,14 +45,14 @@ module.exports=async function formalLifeScenarios(t){
     await capture('390-formal-role-moments');
     await enterFriend(b);
     assert.equal(await evaluate(`document.querySelector('${basicName}').value`),'沈禾');
-    assert.notEqual(await evaluate("document.querySelector('#lb-city').value"),'苏州');
+    assert.notEqual(await evaluate(`document.querySelector('${bio}').value`),'苏州讲解员');
     await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor,mobile:false});
     await noOverflow('1440-role-basic');await capture('1440-formal-role-basic');
     await command('Page.reload');
     await wait('!!window.Pipi?.getState()?.roles?.length');
     await enterFriend(a);
     assert.equal(await evaluate(`document.querySelector('${basicName}').value`),'许澄·已保存');
-    assert.equal(await evaluate("document.querySelector('#lb-city').value"),'苏州');
+    assert.equal(await evaluate(`document.querySelector('${bio}').value`),'苏州讲解员');
     assert.equal(await evaluate(`Pipi.getState().roles.find(r=>r.id===${JSON.stringify(a)}).faceReferences.length`),1);
     await capture('1440-formal-role-saved');
   });
@@ -76,7 +76,7 @@ module.exports=async function formalLifeScenarios(t){
       assert.deepEqual(await evaluate('Array.from({length:3},()=>{Pipi.refresh();return lifeRecovery.reads;})'),[1,1,1]);
       await evaluate('lifeRecovery.down=false');await click(retry);
       await wait(`Boolean(document.querySelector('${basicName}'))`);
-      await fill(basicName,'角色配置已重试');await fill('#lb-city','虚构城');
+      await fill(basicName,'角色配置已重试');await fill(bio,'签名草稿');
       await evaluate(`(async()=>{lifeRecovery.down=true;await Pipi.act('role.save',{id:${JSON.stringify(id)},remark:'变动触发刷新'});Pipi.refresh();})()`);
       await wait(`Boolean(document.querySelector('${retry}'))`);
       const requestCount=await evaluate('lifeRecovery.reads');
@@ -84,24 +84,24 @@ module.exports=async function formalLifeScenarios(t){
       await evaluate('lifeRecovery.down=false');await click(retry);
       await wait(`!document.querySelector('${retry}')`);
       assert.equal(await evaluate(`document.querySelector('${basicName}').value`),'角色配置已重试');
-      assert.equal(await evaluate(`document.querySelector('#lb-city').value`),'虚构城');
+      assert.equal(await evaluate(`document.querySelector('${bio}').value`),'签名草稿');
       await click('[data-life-category=moments]');
       await fill('[data-life-field=dailyMax]','-1');
       await click('[data-life-action=saveAll]');
       await wait(`document.querySelector('.life-error')?.textContent.includes('非负整数')`);
-      const original=await evaluate(`Pipi.api('/api/engine/life?roleId='+${JSON.stringify(id)}).then(x=>[x.role.name,x.schedule.city,x.moments.settings.dailyMax])`);
+      const original=await evaluate(`Pipi.api('/api/engine/life?roleId='+${JSON.stringify(id)}).then(x=>[x.role.name,x.role.bio,x.moments.settings.dailyMax])`);
       assert.deepEqual(original,['角色配置恢复测试','',2]);
       await fill('[data-life-field=dailyMax]','3');
       await click('[data-life-action=saveAll]');
-      await wait(`Pipi.getState().roles.some(r=>r.id===${JSON.stringify(id)}&&r.name==='角色配置已重试'&&r.city==='虚构城')`);
+      await wait(`Pipi.getState().roles.some(r=>r.id===${JSON.stringify(id)}&&r.name==='角色配置已重试'&&r.bio==='签名草稿')`);
       await command('Page.reload');
       await wait(`document.querySelector('[data-life-category=moments]')?.getAttribute('aria-pressed')==='true'&&document.querySelector('[data-life-field=dailyMax]')?.value==='3'`);
       await click('[data-life-category=basic]');
       assert.equal(await evaluate(`document.querySelector('${basicName}').value`),'角色配置已重试');
-      assert.equal(await evaluate(`document.querySelector('#lb-city').value`),'虚构城');
+      assert.equal(await evaluate(`document.querySelector('${bio}').value`),'签名草稿');
     }finally{await evaluate('if(window.lifeRecovery){Pipi.api=lifeRecovery.original;delete window.lifeRecovery;}');}
   });
-  await check('formal life memory pagination and sticker, reference and wardrobe links operate in the panel',async()=>{
+  await check('formal life memory pagination and sticker and wardrobe links operate without reference editing in the panel',async()=>{
     await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor,mobile:true});
     const id=await evaluate(`(async()=>{
       await Pipi.act('role.save',{name:'生活数据验收'});
@@ -129,14 +129,8 @@ module.exports=async function formalLifeScenarios(t){
     await wait(`document.querySelectorAll('[data-role-sticker]').length===1`);
     await noOverflow('390-role-sticker-library');
     await click('[data-life-category=photo]');
-    await evaluate(`(async()=>{
-      const input=document.querySelector('#ref-image-input');input.click=()=>{};
-      document.querySelector('[data-ref-upload^="faceReferences:"]').click();
-      const data=Uint8Array.from(atob(Pipi.getState().stickers[0].image.split(',')[1]),byte=>byte.charCodeAt(0));
-      const selection=new DataTransfer();selection.items.add(new File([data],'reference.png',{type:'image/png'}));
-      input.files=selection.files;input.dispatchEvent(new Event('change',{bubbles:true}));
-    })()`);
-    await wait(`Pipi.getState().roles.find(r=>r.id===${JSON.stringify(id)}).faceReferences.length===1`);
+    assert.equal(await evaluate(`document.querySelectorAll('[data-life-root] [data-ref-upload], [data-life-root] #ref-image-input').length`),0);
+    await wait(`!!document.querySelector('.life-album')`);
     await click('[data-life-category=wardrobe]');
     await click('[data-life-action=wardrobeAdd]');
     await fill('.schedule-wardrobe-dialog [name=description]','蓝衬衫与黑色长裤');

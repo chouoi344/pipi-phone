@@ -5,7 +5,7 @@ const {chromium}=require(process.env.PIPI_PLAYWRIGHT_MODULE||'playwright');
 const {createApp,sampleState}=require('../scripts/sample-data.cjs');
 async function run(){
   const dataDir=await fs.mkdtemp(path.join(os.tmpdir(),'pipi-connect-web-'));
-  const app=createApp({dataDir,host:'127.0.0.1',port:0,initialState:sampleState,mediaTimers:false,providerUrlAllowlist:[],requireSetupToken:false});
+  const app=createApp({dataDir,host:'127.0.0.1',port:0,initialState:sampleState,mediaTimers:false,providerUrlAllowlist:[]});
   let browser;
   try{
     await app.listen();const base='http://127.0.0.1:'+app.server.address().port;
@@ -29,7 +29,14 @@ async function run(){
     assert.equal(await page.locator('[data-outbox-send],[data-outbox-view]').count(),0);assert.equal(await page.locator('#compose-text').innerText(),'离线手动发送验收');
     await page.evaluate(()=>{window.testRole=Pipi.getState().roles[0].id;Pipi.showView('me');});
     await page.locator('[data-action=settings]').click();await page.locator('[data-action=about]').click();
-    await page.locator('[data-action=connection-diagnostics]').click();assert.match(await page.locator('#overlay pre').innerText(),/offline/);
+    const openDiagnostics=async()=>{
+      await page.locator('[data-action=connection-diagnostics]').click();
+      await page.locator('#overlay [data-copy-checkup]').waitFor();
+      assert.equal(await page.locator('#overlay pre').count(),0);
+      assert.doesNotMatch(await page.locator('#overlay .modal-body').innerText(),/[{}]/);
+      return page.evaluate(()=>JSON.parse(localStorage.getItem('pipi.connection.diagnostics')||'[]').map(row=>JSON.stringify(row)).join('\n'));
+    };
+    assert.match(await openDiagnostics(),/offline/);
     await page.locator('#overlay .modal-close').first().click();
     await page.evaluate(()=>Pipi.showView('chat',window.testRole));await page.locator('#compose-text').waitFor();assert.equal(await page.locator('#compose-text').innerText(),'离线手动发送验收');
     const recovered=Date.now();await context.setOffline(false);
@@ -38,10 +45,10 @@ async function run(){
     const milliseconds=Date.now()-recovered;
     assert.equal(await page.evaluate(()=>Pipi.getState().messages.length),before);assert.equal(await page.locator('#compose-text').innerText(),'离线手动发送验收');
     assert.equal(await page.evaluate(()=>window.fullConnections),0);
-    await page.evaluate(()=>Pipi.showView('about'));await page.locator('[data-action=connection-diagnostics]').click();
-    const output=await page.locator('#overlay pre').innerText();assert.match(output,/offline/);assert.doesNotMatch(output,/离线手动发送验收|Local-Recovery-Checks|pipi_session=/);
+    await page.evaluate(()=>Pipi.showView('about'));
+    const output=await openDiagnostics();assert.match(output,/offline/);assert.doesNotMatch(output,/离线手动发送验收|Local-Recovery-Checks|pipi_session=/);
     await page.locator('#overlay button[type=submit]').click();assert.equal((await page.evaluate(()=>navigator.clipboard.readText())).replace(/\r\n/g,'\n'),output);await page.locator('#overlay .modal-close').first().click();
-    await page.setViewportSize({width:1280,height:800});await page.locator('[data-action=connection-diagnostics]').click();assert.ok(await page.locator('#overlay pre').isVisible());
+    await page.setViewportSize({width:1280,height:800});assert.match(await openDiagnostics(),/offline/);
     await page.locator('#overlay .modal-close').first().click();
     const blocked=await context.newPage();
     await blocked.addInitScript(()=>{Object.defineProperty(indexedDB,'open',{value:()=>{const req={};setTimeout(()=>req.onblocked?.(),10);return req;}});});

@@ -34,6 +34,44 @@ test('image quote retains a safe thumbnail and sender snapshot and locates the o
   const html=quoteFixture([{id:'original',type:'image'}])({messageId:'original',type:'image',content:'[图片]',image,senderName:'原发送人'});
   assert.match(html,/data-quote-message="original"/);assert.match(html,/class="quote-image"/);assert.match(html,/<b class="quote-author">原发送人<\/b>：/);assert.ok(html.includes(image));assert.doesNotMatch(html,/ disabled/);
 });
+test('composer and sent quotes share image, sticker, expiry and text labels without the redundant prefix',()=>{
+  const scope=vm.createContext({image,esc:escape,icons:{close:'×'},state:{profile:{name:'夏以昼'}},
+    roleName:r=>r.name,safeImage:value=>typeof value==='string'&&value.startsWith('data:image/png;base64,'),
+    richText:value=>value==='[红包]'?'unexpected emoji':escape(value),messageById:()=>null});
+  linkAppDependencies(scope);
+  vm.runInContext(appFunction('renderExpiredImage','chat-actions')+productFunction('renderMessageQuote'),scope);
+  const compose=m=>scope.renderMessageQuote({sender:'assistant',...m},{name:'哥哥'},true);
+  const thumb='data:image/png;base64,dGh1bWI=';
+  const photo=compose({type:'image',content:image,meta:{thumb}});
+  assert.match(photo,/class="composer-quote-copy"><b class="quote-author">哥哥<\/b>：<\/span>/);
+  assert.match(photo,/data-action="clear-quote"/);
+  assert.ok(photo.includes(thumb)&&!photo.includes(image));
+  const sticker=compose({type:'image',content:image,meta:{stickerId:'s',thumb}});
+  assert.ok(sticker.includes(image)&&!sticker.includes(thumb));
+  const expired=compose({type:'image',content:image,meta:{expired:{kind:'image'}}});
+  assert.match(expired,/\[图片已过期\]/);assert.match(expired,/quote-expired-preview is-placeholder/);assert.ok(!expired.includes(image));
+  const combined=compose({type:'text',content:'<原文>',meta:{image}});
+  assert.ok(combined.includes(image)&&combined.includes('&lt;原文&gt;'));
+  for(const [type,label] of Object.entries({voice:'[语音]',forward:'[聊天记录]',redpacket:'[红包]',transfer:'[转账]'})){
+    assert.ok(compose({type}).includes(label));
+    assert.ok(scope.renderMessageQuote({type,senderName:'夏以昼'},{}).includes(label));
+  }
+});
+test('引用行始终紧接输入行，表情与工具面板排在引用下方',()=>{
+  const scope=vm.createContext({quoteId:'m',quotedMessage:()=>({type:'text'}),route:{arg:'r'},roleById:()=>({}),
+    composeText:'',richText:escape,iconButton:()=>'',renderMessageQuote:()=>'<div class="composer-quote"></div>',
+    composeImagePreview:()=>'<div class="compose-image-preview"></div>',composeTrailingMode:()=>'',renderComposeTrailing:()=>'',
+    renderChatTools:()=>'',renderEmojiBoard:()=>''});
+  vm.runInContext(productFunction('renderComposer'),scope);
+  for(const panel of ['','voice','emoji','more']){
+    scope.panel=panel;
+    const html=scope.renderComposer();
+    assert.match(html,/class="chat-composer [^"]*has-quote"/);
+    assert.match(html,/compose-image-preview.*id="compose-form".*<\/form><div class="composer-quote"><\/div>/);
+    if(panel==='voice')assert.match(html,/data-record/);
+    if(panel==='more'||panel==='emoji')assert.match(html,/composer-quote"><\/div><div class="composer-extras"/);
+  }
+});
 test('unresolved references keep their snapshot until confirmed unavailable',()=>{
   for(const messages of [[],[{id:'gone',meta:{kind:'recalled'}}]]){
     const html=quoteFixture(messages)({messageId:'gone',type:'text',content:'<private> https://example.test/a',image,senderName:'Old Name'});
@@ -58,7 +96,7 @@ test('already stored voice text expands immediately without a transcription requ
   const f=transcriptFixture({transcript:'已保存的转写'});assert.equal(f.ui.render(),'');await f.ui.run();assert.deepEqual(f.calls,[]);assert.match(f.ui.render(),/已保存的转写/);assert.doesNotMatch(f.ui.render(),/收起文字|展开文字/);await f.ui.run(false);assert.equal(f.ui.render(),'');
 });
 test('missing voice-understanding configuration is explicit and makes no model request',async()=>{
-  const f=transcriptFixture({keySet:false});await f.ui.run();assert.deepEqual(f.calls,[]);assert.match(f.ui.render(),/选择语音条理解模型/);assert.match(f.ui.render(),/重试/);
+  const f=transcriptFixture({keySet:false});await f.ui.run();assert.deepEqual(f.calls,[]);assert.match(f.ui.render(),/「发现 → 模型配置」里选择「语音转文字」模型/);assert.match(f.ui.render(),/重试/);
 });
 test('a display-only cached model list defers online transcription readiness to the real server',async()=>{
   const f=transcriptFixture({keySet:false});vm.runInContext('window.PipiStateSync={needsMetadata:()=>true};function sessionWritable(){return true;}',f.scope);const request=f.ui.run();await Promise.resolve();assert.equal(f.calls.length,1);f.pending[0].resolve({state:{messages:[{id:'voice',roleId:'alice',type:'voice',meta:{transcript:'服务端真实配置已完成识别'}}]}});await request;assert.match(f.ui.render(),/服务端真实配置已完成识别/);
@@ -129,7 +167,7 @@ function galleryFixture(options){
   stage.matches=selector=>selector.split(',').some(name=>stageClasses.has(name.slice(1)));
   elements.set('.image-stage',stage);for(const selector of ['.image-save','.image-counter','.lightbox-close','.opt-lb-pill','[data-image-forward]','[data-image-favorite]'])elements.set(selector,node());
   stage.clientWidth=300;stage.clientHeight=500;stage.getBoundingClientRect=()=>({left:0,top:0,width:300,height:500});
-  const box={...node(),isConnected:true,closest:()=>null,querySelector:selector=>elements.get(selector),querySelectorAll:()=>[]},scope=vm.createContext({box,options,tracks,mounted,escape,downloads,blobs,revoked,timers,links,events,Blob,atob,node,imageNode,clearTimeout(){},performance:{now:()=>0},reduceMotion:{matches:true}});
+  const box={...node(),isConnected:true,closest:()=>null,querySelector:selector=>elements.get(selector),querySelectorAll:()=>[]},scope=vm.createContext({syncOverlayState(){},window:{Pipi:{syncNativeChrome(){}}},box,options,tracks,mounted,escape,downloads,blobs,revoked,timers,links,events,Blob,atob,node,imageNode,clearTimeout(){},performance:{now:()=>0},reduceMotion:{matches:true}});
   linkAppDependencies(scope);
   vm.runInContext(`let syncImageViewer;const overlay={innerHTML:'',querySelector:()=>box},state={messages:options.messages||[]},document={activeElement:{},body:{append(link){link.attached=true;}},createElement(tag){if(tag==="img")return imageNode();if(tag==="span")return node();const link={tag,click(){downloads.push({href:this.href,download:this.download});},remove(){this.removed=true;}};links.push(link);return link;}},URL={createObjectURL(blob){blobs.push(blob);return 'blob:test-'+blobs.length;},revokeObjectURL(url){revoked.push(url);}},icons={close:'',more:''};function setTimeout(callback,delay){timers.push({callback,delay});}let modalCloseCallback=null,modalReturnFocus=null,modalOpen=false;function esc(x){return escape(x);}function safeImage(x){return typeof x==='string'&&/^data:image\\/(png|jpeg|webp|gif);base64,[a-zA-Z0-9+/=]+$/.test(x);}function captureModalParent(){return null;}function mountModalParent(parent){mounted.push(parent);}function trackModalHistory(nested){tracks.push(nested);}function closeModal(){}function toast(text){events.set('toast',text);}${productFunction('currentMediaMessage')}${productFunction('lightbox')}lightbox(options.src,'测试图片',options);`,scope);
   return {box,stage,get img(){return img;},elements,events,tracks,downloads,blobs,revoked,timers,links};

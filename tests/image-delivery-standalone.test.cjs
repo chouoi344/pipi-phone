@@ -74,7 +74,7 @@ test('an unsplit reply removes only the exact delivered waiting sentence before 
   const f=await fixture(t,{segments:false,answer:'我拍一下给你看。后面慢慢聊。'});assert.deepEqual(f.replies,['后面慢慢聊。','我拍一下给你看。','image']);
 });
 test('a prefix on a later split sentence is removed without changing the surrounding text',async t=>{
-  const f=await fixture(t,{answer:'这一张拍好了。（图片）发过去啦！'});assert.deepEqual(f.replies,['这一张拍好了。','发过去啦！','我拍一下给你看。','image']);
+  const f=await fixture(t,{answer:'这张换个角度。（图片）你看窗边！'});assert.deepEqual(f.replies,['这张换个角度。','你看窗边！','我拍一下给你看。','image']);
 });
 test('a tool-only photo reply does not need an extra empty or repeated waiting bubble',async t=>{
   const f=await fixture(t,{answer:'（图片）我拍一下给你看。'});assert.deepEqual(f.replies,['我拍一下给你看。','image']);assert.equal(f.requests.filter(r=>r.url.endsWith('/chat/completions')).length,1);

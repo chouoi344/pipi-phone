@@ -45,7 +45,7 @@ module.exports=async function composer044(t){
 if(require.main===module&&process.argv.includes('--offline')){
   (async()=>{
   const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-  const {appSource,appFunction}=require('./fixtures/app-source.cjs');
+  const {appSource,appFunction,installChatFixture}=require('./fixtures/app-source.cjs');
   const source=fs.readFileSync(require('node:path').join(__dirname,'../public/app.js'),'utf8');
   const take=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
   const scope=vm.createContext({Node:{TEXT_NODE:3,ELEMENT_NODE:1},Intl,console,window:{PipiEmoji:[{token:'[色]'},{token:'[微笑]'}]}});
@@ -75,7 +75,7 @@ if(require.main===module&&process.argv.includes('--offline')){
   });
   regression('composition callbacks create one undo unit and preserve redo caret',()=>{
     scope.syncComposerControls=()=>{};scope.resizeComposeInput=()=>{};scope.requestAnimationFrame=fn=>fn();scope.acceptInput=()=>{};scope.readComposerText=()=>scope.input.text;
-    vm.runInContext('let recordingSession=null,deferredComposerUpdate=false;',scope);
+    vm.runInContext('let recordingSession=null,deferredComposerUpdate=false,pendingRender=false;'+appFunction('flushRender','app'),scope);
     const at=source.indexOf("      input.addEventListener('compositionstart'");
     vm.runInContext(source.slice(at,source.indexOf('      input.onkeydown',at)),scope);
     vm.runInContext("composerHistories.clear();composeText='甲[色]乙';composerSelection={start:4,end:4};",scope);
@@ -93,8 +93,13 @@ if(require.main===module&&process.argv.includes('--offline')){
   });
   const sendFixture=()=>{
     let sequence=0;const requests=[];
-    const context=vm.createContext({crypto:{randomUUID:()=> 'isolated-request-'+(++sequence)},api:()=>new Promise((accept,reject)=>requests.push({accept,reject}))});
-    vm.runInContext(`const window={},state={messages:[]},route={name:'chat',arg:'sent'},drafts=new Map([['sent',{text:'old'}],['other',{text:'other'}]]),composerHistories=new Map([['sent',{undo:[{text:'old'}]}],['other',{undo:[{text:'other'}]}]]),pendingDraftSends=new Map(),chatScrolls=new Map();let composeComposing=false,recordingSession=null,composeText='old',composeImage='',composeStickerId='',quoteId='',composerSelection={start:3,end:3},panel='',forceBottomRole='';function roleById(id){return {id};}function updateComposer(){}function receiveState(){}function toast(){}function refresh(){};`+take('  async function sendMessage(','  async function retryMessage('),context);
+    const context=vm.createContext({window:{},view:{querySelector:()=>null},authEpoch:1,sessionConfirmed:true,localMode:'online',
+      crypto:{randomUUID:()=> 'isolated-request-'+(++sequence)},api:()=>new Promise((accept,reject)=>requests.push({accept,reject}))});
+    installChatFixture(context);
+    vm.runInContext(`const route={name:'chat',arg:'sent'},drafts=new Map([['sent',{text:'old'}],['other',{text:'other'}]]),composerHistories=new Map([['sent',{undo:[{text:'old'}]}],['other',{undo:[{text:'other'}]}]]),pendingSends=new Map(),pendingDraftSends=pendingSends,failedSends=new Map(),chatScrolls=new Map(),imageVariants=false;let composeComposing=false,recordingSession=null,composeText='old',composeImage='',composeImageMeta=null,composeStickerId='',quoteId='',composerSelection={start:3,end:3},panel='',forceBottomRole='';function roleById(id){return {id};}function updateComposer(){}function receiveState(){}function toast(){}function refresh(){};`+
+      take('  const sessionWritable=','  let bootRetryTimer')+appFunction('needsChatModel','app')+
+      appFunction('canSendComposerDraft','app')+appFunction('quotedMessage','app')+
+      take('  function showPendingSend(','  async function retryMessage('),context);
     return {context,accept:(index=0)=>requests[index].accept({state:{messages:[]}}),reject:(index=0)=>requests[index].reject(new Error('本机拒绝请求')),run:()=>vm.runInContext('sendMessage()',context),read:expression=>{const value=vm.runInContext('JSON.stringify('+expression+')',context);return value===undefined?undefined:JSON.parse(value);}};
   };
   const sendRegression=async(name,fn)=>{try{await fn();console.log('PASS offline '+name);}catch(error){failed++;console.log('FAIL offline '+name+': '+error.message);}};

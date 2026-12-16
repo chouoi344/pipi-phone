@@ -51,15 +51,40 @@ test('preset market Ed25519 activation codes bind tightly to both installationId
   assert.equal(PresetActivation.verifyCode(idA,'preset_alpha','PIPI-W1-'+code.slice(8),publicKey),false);
 });
 
-test('GET /api/preset-market returns clean empty unconfigured state by default',async t=>{
-  const {request}=await startFixture(t);
+test('without a remote address the market offers 哥哥 and does not activate a remote item',async t=>{
+  const {request}=await startFixture(t,{presetMarketUrl:''});
   const res=await request('/api/preset-market');
   assert.equal(res.status,200);
   assert.equal(res.body.configured,false);
   assert.deepEqual(res.body.items,[]);
   assert.deepEqual(res.body.categories,[]);
   assert.deepEqual(res.body.activatedIds,[]);
+  assert.deepEqual(res.body.builtins.map(p=>[p.id,p.name,p.city,p.personaId]),[['gege','哥哥','天行市','']]);
+  assert.equal(Object.hasOwn(res.body.builtins[0],'prompt'),false);
   assert.match(res.body.installationId,/^[0-9a-f-]{36}$/i);
+});
+
+test('fast local listing skips remote fetch, failures leave the built-in usable and ids are namespaced',async t=>{
+  let fetches=0;
+  const {request}=await startFixture(t,{presetMarketUrl:'https://example.invalid/isolated',
+    presetMarketFetch:async()=>{
+      if(++fetches===1)return {ok:true,json:async()=>[{id:'gege',name:'同 ID 的远程卡',builtin:true,prompt:'远程受保护正文'}]};
+      throw Object.assign(new Error('timeout'),{name:'AbortError'});
+    }});
+  const fast=(await request('/api/preset-market?scope=builtin')).body;
+  assert.equal(fast.configured,true);
+  assert.equal(fetches,0);
+  const mixed=(await request('/api/preset-market')).body;
+  assert.equal(mixed.items[0].id,mixed.builtins[0].id);
+  assert.equal(mixed.items[0].builtin,undefined);
+  assert.equal(mixed.items[0].activated,false);
+  const failed=(await request('/api/preset-market?refresh=1')).body;
+  assert.match(failed.error,/超时/);
+  assert.deepEqual(failed.builtins,fast.builtins);
+  const imported=await request('/api/preset-market/builtin/import',{presetId:'gege'});
+  assert.equal(imported.status,200);
+  assert.equal(imported.body.state.rolePersonas[0].name,'哥哥');
+  assert.equal(fetches,2);
 });
 
 test('preset market hides prompts before activation and unlocks editable persona on valid Ed25519 code',async t=>{

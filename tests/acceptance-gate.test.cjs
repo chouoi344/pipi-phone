@@ -6,6 +6,9 @@ const plan=require('./fixtures/ui-review-plan.json');
 test('验收计划覆盖所有设备组合，新增或变更入口必须复核',()=>{
   const cells=expected(plan);
   assert.equal(new Set(cells.map(c=>[c.engine,c.dir,c.key].join('/'))).size,cells.length);
+  for(const label of ['market-builtin','market-detail','market-empty']){
+    assert.equal(cells.filter(c=>c.label===label).length,plan.skins.length*3*2);
+  }
   for(const engine of ['chromium','webkit'])for(const skin of plan.skins)for(const width of [320,390]){
     const cases=cells.filter(c=>c.width===width&&c.engine===engine&&c.skin===skin);
     for(const label of ['providers','role-config-wardrobe','unsaved','callback-error','retry','tag-contacts','role-persona-detail'])assert.ok(cases.some(x=>x.label===label));
@@ -36,14 +39,22 @@ test('白带、错皮肤、空控件、错误层级不能靠通过标记放行',
   const add=(step,route='providers',expanded='')=>report.steps.push({step,actual:{route,history:route,expanded,dirty:!!expanded,depth:0},expected:{route}});
   assert.throws(()=>validateNav(report,'webkit'));
   for(const key of order.filter(x=>!x.startsWith('edgeSwipe-'))){
-    add(key,key.endsWith('-parent')?'engine-home':key==='chat-return'?'chat':'providers',key.endsWith('-resume')?'ds':'');
+    const parent=key.endsWith('-parent')||key==='root'||key==='list-discard';
+    const chat=key==='chat-return'||key==='chat-guide-completed';
+    add(key,parent?'discover':chat?'chat':'providers',key.endsWith('-resume')?'ds':'');
     const step=report.steps.at(-1);
+    step.actual.stack=parent?[]:chat?['chats']:['discover'];
     if(key.endsWith('-prompt'))Object.assign(step.actual,{depth:1,prompt:'有未保存的修改',dirty:true});
     if(key==='chat-discard')step.actual.stack=['chats','chat'];
   }
   validateNav(report,'webkit');
   assert.throws(()=>validateNav({...report,steps:report.steps.filter(x=>x.step!=='header-prompt')},'webkit'));
-  const first=report.steps.find(x=>x.step==='header-discard');
+  for(const [key,stack] of [['list',['discover','engine-home']],['header-parent',['discover']],['chat-discard',['discover']],['chat-return',[]]]){
+    const bad=structuredClone(report);
+    bad.steps.find(x=>x.step===key).actual.stack=stack;
+    assert.throws(()=>validateNav(bad,'webkit'),/返回栈错误/);
+  }
+  const first=report.steps.find(x=>x.step==='header-parent');
   first.expected.route=first.actual.route=first.actual.history='engine-home';
   assert.throws(()=>validateNav(report,'webkit'),/跳级/);
 });
@@ -52,11 +63,22 @@ test('当前源码、组件登记和已核对计划完全一致',()=>{
 });
 test('同一上级页面中分区未切换或实际表单错误时不能放行',()=>{
   for(const [route,label,detail] of [['role-config','role-config-photo',{panels:['photo'],selected:['photo']}],
-    ['engine-module','engine-module-voice',{moduleId:['voice','voice']}]]){
+    ['engine-module','engine-module-voice',{moduleId:['voice','voice'],moduleForms:1,moduleSaves:1,moduleFields:true}]]){
     const cell={key:'classic-320-'+label,engine:'chromium',dir:'pages',skin:'classic',width:320,label};
     const record={...cell,route,...detail,fields:[{id:'ok',reasons:[],w:44,h:44}],issues:[],bars:[],seams:[],images:[]};
     validateCell(cell,record);
     assert.throws(()=>validateCell(cell,{...record,panels:['memory'],moduleId:['voice','selfie']}));
+  }
+});
+test('可编辑模块必须有本模块的字段和保存表单，空模块不应显示保存',()=>{
+  for(const [id,editable] of [['voice',true],['schedule',true],['life-moments',false]]){
+    const label='engine-module-'+id,cell={key:'classic-320-'+label,engine:'chromium',dir:'pages',skin:'classic',width:320,label};
+    const record={...cell,route:'engine-module',moduleId:[id,editable?id:null],moduleFields:editable,moduleForms:+editable,moduleSaves:+editable,
+      fields:[{id:'back',reasons:[],w:44,h:44}],issues:[],bars:[],seams:[],images:[]};
+    validateCell(cell,record);
+    for(const bad of [{moduleId:[id,editable?null:id]},{moduleForms:+!editable},{moduleSaves:+!editable},{moduleFields:!editable}]){
+      assert.throws(()=>validateCell(cell,{...record,...bad}));
+    }
   }
 });
 

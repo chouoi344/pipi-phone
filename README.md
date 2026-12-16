@@ -6,7 +6,7 @@
 
 支持 **自部署服务器模式**（iPhone / 电脑 / 安卓跨端同步）与 **安卓本地离线模式**（无需服务器，装好 App 即可在本机直接使用）。
 
-网页版本 **v0.16.1** · 安卓 App **0.1.30**（安装编号 32） · Node.js 24+ · [AGPL-3.0-only](LICENSE)
+网页版本 **v0.16.2** · 安卓 App **0.1.31**（安装编号 33） · Node.js 24+ · [AGPL-3.0-only](LICENSE)
 
 [下载安卓 App 0.1.30](https://github.com/chouoi344/pipi-phone/releases/download/android-v0.1.30/pipi-phone-android-0.1.30-32.apk) · [快速开始](#快速开始) · [安装与升级](INSTALL.zh-CN.md) · [使用说明](docs/USAGE.zh-CN.md) · [更新记录](CHANGELOG.md) · [问题反馈](https://github.com/chouoi344/pipi-phone/issues)
 
@@ -66,11 +66,11 @@ Ubuntu 云服务器首次安装需要 Git、curl、Python 3、Docker 和 Compose
 cd /opt && repo=https://github.com/chouoi344/pipi-phone && release=$(curl --http1.1 -fsSLI -o /dev/null -w '%{url_effective}' "$repo/releases/latest") && git -c http.version=HTTP/1.1 clone --depth 1 --branch "${release##*/}" "$repo.git" pipi-phone && cd pipi-phone && python3 scripts/install-https.py
 ```
 
-安装完成后，终端会显示 `https://你的公网IP/`。首次设置时，在部署目录执行 `docker compose exec pipi-phone cat /app/data/setup-token.txt` 获取一次性设置令牌，再在手机上填写令牌、名字和访问密码。安卓 App 也粘贴这个完整网址，使用同一个密码。浏览器首次录音时，点「允许使用麦克风」。服务器会自动申请并续期免费证书。
+安装完成后，终端会显示 `https://你的公网IP/`。请立即打开网址，填写名字、至少 8 个字符的访问密码，再确认一次密码。首次设置完成前，能打开这个网址的人都能先创建账号。安卓 App 也粘贴这个完整网址，使用同一个密码。浏览器首次录音时，点「允许使用麦克风」。服务器会自动申请并续期免费证书。
 
 标准安装会准备网页更新服务所需的 Node.js，业务资料保存在 Docker 数据卷中。以后要升级服务器，请打开「我 → 设置 → 关于屁屁机 → 网页程序更新」。
 
-只在自己电脑上试用时，在源码目录运行 `docker compose up -d --build`。新装默认项目名为 `pipi-phone`。升级既有部署请用 `-p 原项目名` 沿用原资料卷。首次设置按上文读取令牌，即可，打开 [http://127.0.0.1:18766/](http://127.0.0.1:18766/)。使用面板且已有 HTTPS 的服务器沿用原网址。[已有网站、端口冲突和安装说明](INSTALL.zh-CN.md#首次安装)
+只在自己电脑上试用时，在源码目录运行 `docker compose up -d --build`。新装默认项目名为 `pipi-phone`。升级既有部署请用 `-p 原项目名` 沿用原资料卷。打开 [http://127.0.0.1:18766/](http://127.0.0.1:18766/)。使用面板且已有 HTTPS 的服务器沿用原网址。[已有网站、端口冲突和安装说明](INSTALL.zh-CN.md#首次安装)
 
 <details>
 <summary>使用 Node.js 在本机直接运行</summary>
@@ -97,7 +97,7 @@ Windows 也可以双击 `start.cmd`，Linux / macOS 可运行 `./start.sh`；启
 
 ## 更新与数据
 
-此源码的网页版本为 **0.16.1**，安卓 App 为 **0.1.30**（安装编号 32）。打开「我 → 设置 → 关于屁屁机」，图标下方是服务器的网页版本。在安卓手机上点「安卓 App 更新」，可以查看这台手机的 App 版本。升级已有安装前，先导出备份，保留原部署目录、数据卷与环境变量。[0.13.0 数据升级说明](升级说明_0.13.0.md) · [更新记录](CHANGELOG.md)
+此源码的网页版本为 **0.16.2**，安卓 App 为 **0.1.31**（安装编号 33）。打开「我 → 设置 → 关于屁屁机」，图标下方是服务器的网页版本。在安卓手机上点「安卓 App 更新」，可以查看这台手机的 App 版本。升级已有安装前，先导出备份，保留原部署目录、数据卷与环境变量。[0.13.0 数据升级说明](升级说明_0.13.0.md) · [更新记录](CHANGELOG.md)
 
 - **备份与恢复**　在「我 → 设置 → 聊天记录管理」导出 TAR 备份，可恢复 TAR 和旧版 JSON。导出默认包含模型 API Key、图片和语音，可取消相应选项。含密钥的备份请妥善保管。
 - **媒体保存**　新安装的聊天图片和语音默认保存 30 天，已有安装保留原设置，可在「存储空间」查看当前期限并调整。旧资料或旧备份缺少期限字段时仍按 7 天处理。服务器剩余空间不足时，会按时间清理最旧的聊天媒体。

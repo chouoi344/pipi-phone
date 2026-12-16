@@ -6,6 +6,48 @@ const app=fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8'),part=(
 const mediaSource=appSource('media-upload'),mediaPart=(start,end)=>mediaSource.slice(mediaSource.indexOf(start),mediaSource.indexOf(end,mediaSource.indexOf(start)));
 const original='/api/media/'+'a'.repeat(64)+'.png',thumb='/api/media/'+'b'.repeat(64)+'.jpg',model='/api/media/'+'c'.repeat(64)+'.jpg';
 const turn=()=>new Promise(r=>setImmediate(r));
+test('missing readiness or guide cannot send or retry an image, even from a ready display checkpoint',async()=>{
+ for(const condition of ['guard','module','invalidStatus','disabled','checkpoint','empty','imageOnly','missingKey','speech','fallbackOnly']){
+  let calls=0,menu;
+  const f=sendFixture(()=>{calls++;}),ai=f.state.settings.ai;
+  if(condition==='guard')f.needsChatModel=undefined;
+  if(condition==='module')delete f.window.PipiChatReadiness;
+  if(condition==='invalidStatus')f.window.PipiChatReadiness.status=false;
+  if(condition==='imageOnly')ai.models[0].capabilities=['image'];
+  if(condition==='missingKey')ai.sources[0].keySet=false;
+  if(condition==='speech')ai.models[0].kind='tts';
+  if(condition==='fallbackOnly')ai.assign={chat:'',chatFallbacks:[ai.models[0].id]};
+  if(condition==='disabled')ai.models[0].enabled=false;
+  if(condition==='checkpoint'){ai.assign={};ai.cachedChatReady=true;}
+  if(condition==='empty')delete f.state.settings.ai;
+  await f.sendMessage();
+  assert.equal(f.composeImage,original);assert.equal(f.composeText,'照片说明');
+  await f.sendSticker({id:'sticker',image:original});
+  f.failedSends.set('old',{requestId:'old',roleId:'a',image:original});
+  f.actionSheet=(_,actions)=>menu=actions;
+  f.openFailedSend('old');await menu[0].run();
+  assert.equal(f.failedSends.size,1);assert.equal(calls,0);
+  vm.runInContext(appFunction('explainMissingModel','app'),f);
+  let hint;f.toast=value=>hint=value;
+  await f.sendMessage();assert.ok(hint);assert.equal(calls,0);
+ }
+});
+test('losing readiness during image upload keeps a retryable item and sends no chat request',async()=>{
+ let calls=0;
+ const f=sendFixture(()=>calls++),upload=Promise.withResolvers();
+ f.uploadImageData=()=>upload.promise;
+ const sending=f.sendMessage();
+ assert.equal(f.pendingSends.size,1);
+ f.state.settings.ai.models[0].enabled=false;
+ f.composeText='下一条';
+ upload.resolve(original);
+ assert.equal(await sending,false);
+ assert.equal(calls,0);assert.equal(f.pendingSends.size,0);
+ assert.equal(f.failedSends.size,1);
+ const [item]=f.failedSends.values();
+ assert.equal(item.image,original);assert.equal(item.text,'照片说明');
+ assert.equal(f.composeText,'下一条');
+});
 test('chat reserves the measured image shape on first render before any browser decode',()=>{
  const scope=vm.createContext({chatImageSizes:new Map(),chatPreviewStatus:new Map(),safeImage:()=>true,esc:String});
  vm.runInContext(mediaPart('  function fitChatImage(','  function scheduleChatPreviewWarmup('),scope);
@@ -51,7 +93,9 @@ test('backfill: a failed update is not repeatedly attempted',async()=>{const f=f
 test('backfill: a changed or deleted original stops a late thumbnail from attaching',async()=>{for(const remove of [false,true]){const f=fixture();f.scope.state.messages=[{id:'old-image',type:'image',content:original}];let finish;f.scope.uploadMedia=()=>new Promise(r=>finish=r);const task=f.scope.backfillThumbnail(imageElement());await turn();if(remove)f.scope.state.messages=[];else f.scope.state.messages[0].content=model;finish(thumb);await task;assert.equal(f.calls.length,0);}});
 test('backfill: stickers and already-thumbnailed photos do not upload derivatives',async()=>{for(const meta of [{stickerId:'s1'},{thumb}]){const f=fixture();f.scope.state.messages=[{id:'old-image',type:'image',content:original,meta}];await f.scope.backfillThumbnail(imageElement());assert.equal(f.writes.length,0);}});
 test('backfill: a preview source cannot be uploaded as the original derivative',async()=>{const f=fixture();f.scope.state.messages=[{id:'old-image',type:'image',content:original}];await f.scope.backfillThumbnail(imageElement(thumb));assert.equal(f.writes.length,0);assert.equal(f.calls.length,0);});
-function sendFixture(api){const scope=vm.createContext({state:{settings:{ai:{assign:{chat:'sample-model'}}}},authEpoch:1,sessionWritable:()=>true,Map,Set,JSON,crypto:require('node:crypto').webcrypto,sending:false,imageVariants:true,composeImageMeta:{thumb,modelImage:model},composeComposing:false,recordingSession:null,composeText:'照片说明',composeImage:original,composeStickerId:'',quoteId:'',route:{name:'chat',arg:'a'},panel:'',roleById:()=>({id:'a'}),quotedMessage:()=>null,pendingSends:new Map(),pendingStickers:new Set(),failedSends:new Map(),drafts:new Map(),composerHistories:new Map(),chatScrolls:new Map(),composerSelection:{start:0,end:0},window:{PipiEngine:{resetActivity(){}}},updateComposer(){},uploadImageData:async x=>x,api,receiveState(){},toastEl:{},toast(){},refresh(){},persistChatDrafts(){},view:{querySelector:()=>null},document:{activeElement:null},rememberComposerEdit(){},syncComposerDraft(){}});vm.runInContext(part('  function needsChatModel(','  function modelGuide(')+part('  function canSendComposerDraft(','  function syncComposerControls(')+part('  function showPendingSend(','  async function retryMessage('),scope);return scope;}
+function sendFixture(api){const scope=vm.createContext({authEpoch:1,sessionWritable:()=>true,Map,Set,JSON,crypto:require('node:crypto').webcrypto,sending:false,imageVariants:true,composeImageMeta:{thumb,modelImage:model},composeComposing:false,recordingSession:null,composeText:'照片说明',composeImage:original,composeStickerId:'',quoteId:'',route:{name:'chat',arg:'a'},panel:'',roleById:()=>({id:'a'}),quotedMessage:()=>null,pendingSends:new Map(),pendingStickers:new Set(),failedSends:new Map(),drafts:new Map(),composerHistories:new Map(),chatScrolls:new Map(),composerSelection:{start:0,end:0},window:{PipiEngine:{resetActivity(){}}},updateComposer(){},uploadImageData:async x=>x,api,receiveState(){},toastEl:{},toast(){},refresh(){},persistChatDrafts(){},view:{querySelector:()=>null},document:{activeElement:null},rememberComposerEdit(){},syncComposerDraft(){}});
+ require('./fixtures/app-source.cjs').installChatFixture(scope);
+ vm.runInContext(part('  function needsChatModel(','  function modelGuide(')+part('  function canSendComposerDraft(','  function syncComposerControls(')+part('  function showPendingSend(','  async function retryMessage('),scope);return scope;}
 test('draft variants: failed message keeps its image metadata and unchanged retry keeps the request ID',async()=>{const calls=[];let reject;const f=sendFixture((route,body)=>{calls.push(body);return calls.length===1?new Promise((_,r)=>reject=r):Promise.resolve({state:{}});});const task=f.sendMessage();await turn();reject(new Error('offline'));await task;assert.equal(f.composeImageMeta,null);const item=f.failedSends.get(calls[0].requestId);assert.equal(item.imageMeta.thumb,thumb);assert.equal(item.imageMeta.modelImage,model);let menu;f.actionSheet=(_,actions)=>menu=actions;f.openFailedSend(item.requestId);await menu[0].run();assert.equal(calls[1].requestId,calls[0].requestId);assert.equal(calls[1].thumb,thumb);assert.equal(calls[1].modelImage,model);});
 test('draft variants: newer selected image keeps its own derivatives when an older send fails',async()=>{let reject;const f=sendFixture(()=>new Promise((_,r)=>reject=r));const task=f.sendMessage();await turn();f.composeImage=model;f.composeImageMeta={thumb:original};f.composeText='新图片说明';reject(new Error('offline'));await task;assert.equal(f.composeImage,model);assert.equal(f.composeImageMeta.thumb,original);assert.equal(f.composeImageMeta.modelImage,undefined);assert.equal(f.composeText,'新图片说明');const [item]=f.failedSends.values();assert.equal(item.text,'照片说明');assert.equal(item.imageMeta.thumb,thumb);assert.equal(item.image,original);});
 

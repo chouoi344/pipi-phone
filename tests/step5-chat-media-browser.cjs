@@ -19,7 +19,7 @@ async function main(){
   const first=S.message(state,role,'assistant','第一条语音','voice',{meta:{audio,durationMs:4015}});
   S.message(state,role,'assistant','中间的文字','text');
   const second=S.message(state,role,'assistant','第二条语音','voice',{meta:{audio,durationMs:4015}});
-  const app=createApp({dataDir:temp,host:'127.0.0.1',port:0,initialState:()=>state,mediaTimers:false,requireSetupToken:false});
+  const app=createApp({dataDir:temp,host:'127.0.0.1',port:0,initialState:()=>state,mediaTimers:false});
   let browser;
   try{
     await app.listen();

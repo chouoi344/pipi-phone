@@ -22,7 +22,11 @@ function appFunction(name,...modules){
 // mutable variables supplied by each pre-existing isolated UI fixture.
 function linkAppDependencies(scope){
   scope.deps=new Proxy({},{
-    get(_target,key){return vm.runInContext(String(key),scope);},
+    get(_target,key){
+      // Optional hooks on the real dependencies object read as undefined when absent.
+      if(key==='needsChatModel'||key==='explainMissingModel')return vm.runInContext('typeof '+key+'==="undefined"?undefined:'+key,scope);
+      return vm.runInContext(String(key),scope);
+    },
     set(_target,key,value){
       scope.__appDependency=value;
       try{vm.runInContext(String(key)+'=__appDependency',scope);}
@@ -32,4 +36,12 @@ function linkAppDependencies(scope){
   });
   return scope;
 }
-module.exports={appSource,appFunction,linkAppDependencies};
+function installChatFixture(scope){
+  scope.URL=URL;
+  vm.runInContext(fs.readFileSync(require.resolve('../../public/chat-readiness.js'),'utf8'),scope);
+  scope.state={messages:[],settings:{ai:{
+    assign:{chat:'sample-model'},sources:[{id:'site',baseUrl:'https://test.invalid',keySet:true}],
+    models:[{id:'sample-model',sourceId:'site',model:'fixture',kind:'chat',capabilities:['text']}]
+  }}};
+}
+module.exports={appSource,appFunction,linkAppDependencies,installChatFixture};

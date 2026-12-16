@@ -24,7 +24,7 @@ test('selfie/outfit preserve three-view identity, multi-shot continuity, explici
   for(const mode of ['selfie','outfit']){
     const f=fixture(),userText='拍两张3:4的照片，别微笑，第二张全身';
     const result=await run(f,{mode,description:'窗边生活照片',count:2,mood:'平静',aspectRatio:'3:4'},{imageRequest:{userText}});
-    assert.equal(result.count,2);assert.equal(result.sentToChat,true);const recent=calls.slice(-2);assert.deepEqual(recent[0].references.slice(0,3),faces);assert(recent[1].references.includes(image));assert.match(recent[0].prompt,/三视图只用来认长相/);assert.match(recent[0].prompt,/用户原话：拍两张3:4/);assert.match(recent[0].prompt,/不微笑/);assert.equal(recent[0].size,'1536x2048');
+    assert.equal(result.count,2);assert.equal(result.sentToChat,true);const recent=calls.slice(-2);assert.deepEqual(recent[0].references.slice(0,3),faces);assert(recent[1].references.includes(image));assert.match(recent[0].prompt,/脸部参考图只用来认长相/);assert.match(recent[0].prompt,/用户原话：拍两张3:4/);assert.match(recent[0].prompt,/不微笑/);assert.equal(recent[0].size,'1536x2048');
     const state=f.getState();assert.equal(state.messages.filter(m=>m.type==='image').length,2);assert.equal(state.engine.data.selfie.photos[f.roleId].length,2);assert.equal(state.engine.data.actions.roleMedia.length,2);
   }
 });
@@ -35,7 +35,7 @@ test('scene has no private identity references for objects, food, strangers or a
     const f=fixture();await run(f,{mode:'scene',description});
     assert.deepEqual(seen.at(-1).references,description.includes('本人照片')?faces:[]);
   }
-  assert.match(seen.at(-1).prompt,/三视图只用来认长相/);
+  assert.match(seen.at(-1).prompt,/脸部参考图只用来认长相/);
 });
 
 test('edit uses only its selected original, requires a real reference, supports uploaded images, album media and snippets',async t=>{
@@ -45,7 +45,7 @@ test('edit uses only its selected original, requires a real reference, supports 
     const imageRequest={userText:'只把猫背后的蓝色改成红色',userImage:image,sourceMessageId:message.id};
     const args={mode:'edit',description:'背景改红色',...(source==='media'?{sourceMediaId:'own-media'}:source==='snippet'?{targetSnippet:'蓝色背景里的小猫'}:source==='group'?{groupId:'old-group',photoIndex:2}:{})};
     const result=await run(f,args,{imageRequest,targetId:message.id});assert.equal(result.count,1);
-    const call=seen.at(-1);assert.equal(call.requireReference,true);assert.deepEqual(call.references,[image]);assert.match(call.prompt,/仅按本次要求调整.*保留未要求改变/);assert.doesNotMatch(call.prompt,/三视图只用来认长相/);
+    const call=seen.at(-1);assert.equal(call.requireReference,true);assert.deepEqual(call.references,[image]);assert.match(call.prompt,/仅按本次要求调整.*保留未要求改变/);assert.doesNotMatch(call.prompt,/脸部参考图只用来认长相/);
   }
 });
 

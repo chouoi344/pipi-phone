@@ -17,7 +17,7 @@ const execute=(f,name,args)=>{
   return Memory.tools[0].execute(name,args,{...f,kind:'chat',targetId:msg.id});
 };
 
-test('明确忘掉按来源去除画像，永久删卡清理老条目，无关画像和另一个好友保留',async t=>{
+test('明确忘掉按来源去除画像，单独删卡不删除无直接依赖的画像，另一个好友保留',async t=>{
   for(const disk of [true,false])await t.test(disk?'SQLite':'旧内存状态',async t=>{
     const f=fixture(t,{disk}),first=add(f,'用户喜欢吃香菜'),other=add(f,'用户喜欢听民谣');
     Store.saveProfile(f.dataDir,f.state,f.roleId,{preferences:{饮食:['香菜','番茄'],音乐:['民谣']},sources:[{section:'preferences',field:'饮食',value:'香菜',memoryIds:[first.id],messageIds:[]},{section:'preferences',field:'音乐',value:'民谣',memoryIds:[other.id],messageIds:[]}]});
@@ -26,7 +26,7 @@ test('明确忘掉按来源去除画像，永久删卡清理老条目，无关�
     assert.deepEqual(profile(f).preferences,{饮食:['番茄'],音乐:['民谣']});assert.equal(JSON.stringify(profile(f)).includes('香菜'),false);
     assert.deepEqual(Store.getProfile(f.dataDir,f.state,otherRole).preferences,{饮食:['香菜']});
     const old=add(f,'用户喜欢吃香菜');Store.saveProfile(f.dataDir,f.state,f.roleId,{preferences:{饮食:['喜欢吃香菜','番茄','用户喜欢吃番茄'],音乐:['民谣']}});
-    assert.equal(Store.deleteCard(f.dataDir,f.state,f.roleId,old.id),true);assert.deepEqual(profile(f).preferences,{饮食:['番茄','用户喜欢吃番茄'],音乐:['民谣']});
+    assert.equal(Store.deleteCard(f.dataDir,f.state,f.roleId,old.id),true);assert.deepEqual(profile(f).preferences,{饮食:['喜欢吃香菜','番茄','用户喜欢吃番茄'],音乐:['民谣']});
     assert.equal(Memory.profileForAI(f.dataDir,f.state,f.roleId).preferences.饮食.includes('喜欢吃香菜'),false);
   });
 });
@@ -35,12 +35,12 @@ test('普通归档只暂时停止注入画像，显式恢复后原画像重新�
   Store.setCardStatus(f.dataDir,f.state,f.roleId,card.id,{status:'archived'});assert.deepEqual(profile(f).preferences.饮食,['香菜','番茄']);assert.deepEqual(Memory.profileForAI(f.dataDir,f.state,f.roleId).preferences.饮食,['番茄']);
   Store.setCardStatus(f.dataDir,f.state,f.roleId,card.id,{status:'active'});assert.deepEqual(Memory.profileForAI(f.dataDir,f.state,f.roleId).preferences.饮食,['香菜','番茄']);
 });
-test('来源消息也能关联画像，其他来源的同词条目和跨好友记录不会被误删',async t=>{
+test('仅同一来源消息不能证明画像依赖卡片，其他来源的同词条目和跨好友记录不会被误删',async t=>{
   const f=fixture(t),card=Store.upsertCard(f.dataDir,f.state,f.roleId,{content:'用户喜欢香菜'},{sourceMessages:[{id:'u1',content:'喜欢香菜'}]});
   Store.saveProfile(f.dataDir,f.state,f.roleId,{preferences:{饮食:['独特口味'],保留:['香菜']},sources:[{section:'preferences',field:'饮食',value:'独特口味',memoryIds:[],messageIds:['u1']},{section:'preferences',field:'保留',value:'香菜',memoryIds:['another-card'],messageIds:['u2']}]});
   const foreign=Store.upsertCard(f.dataDir,f.state,f.state.roles[1].id,{content:'用户喜欢香菜'});const before=JSON.stringify(profile(f));
   assert.equal((await execute(f,'forget_memory',{memoryId:foreign.id})).forgotten,false);assert.equal(Store.deleteCard(f.dataDir,f.state,f.roleId,foreign.id),false);assert.equal(JSON.stringify(profile(f)),before);
-  Store.deleteCard(f.dataDir,f.state,f.roleId,card.id);assert.deepEqual(profile(f).preferences,{保留:['香菜']});assert.equal(Store.getCard(f.dataDir,f.state,f.state.roles[1].id,foreign.id).content,'用户喜欢香菜');
+  Store.deleteCard(f.dataDir,f.state,f.roleId,card.id);assert.deepEqual(profile(f).preferences,{饮食:['独特口味'],保留:['香菜']});assert.equal(Store.getCard(f.dataDir,f.state,f.state.roles[1].id,foreign.id).content,'用户喜欢香菜');
 });
 test('聊天仅关键词命中归档卡片才记录最近提及，不恢复、不注入、不额外调用模型',async t=>{
   t.mock.timers.enable({apis:['Date'],now:AT});const f=fixture(t),card=add(f,'用户喜欢香菜'),unrelated=add(f,'用户练习陶艺'),foreign=Store.upsertCard(f.dataDir,f.state,f.state.roles[1].id,{content:'香菜'});
@@ -106,8 +106,8 @@ test('逐句验证本轮忘掉和删卡的明确说法',async t=>{
     {texts:['清除我说过的地址'],allowed:false,unclear:true},
     {texts:['删掉那条记忆','谢谢'],allowed:false,unclear:true},
     {texts:['把山顶看日出忘掉'],allowed:true},
-    {texts:['删除关于日出的记忆'],allowed:true},
-    {texts:['删掉日出那条记忆','谢谢'],allowed:true},
+    {texts:['删除关于日出的记忆'],allowed:false,unclear:true},
+    {texts:['删掉日出那条记忆','谢谢'],allowed:false,unclear:true},
     {texts:['忘掉日出','算了，别删'],allowed:false},
     {texts:['忘了这件事吧'],allowed:false},
     {texts:['我忘了带钥匙'],allowed:false},

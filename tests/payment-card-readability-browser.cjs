@@ -8,13 +8,15 @@ const {createApp}=require('../server.cjs');
 const activation=require('./fixtures/waterdrop-activation.cjs');
 const shots=process.env.PIPI_CARD_SHOTS;
 const statuses=['pending','received','returned','unknown'];
+const senders=['assistant','user'],paymentTypes=['transfer','redpacket'];
+const requiredFields=['payment-title','payment-note','footer','payment-footer-state','payment-terms'];
 function fixture(){
   const state=S.initial();
   state.wallet.balanceCents=100000;
   for(const status of statuses){
     S.apply(state,'role.save',{name:'阿宁',momentsAutoEnabled:false});
     const role=state.roles.at(-1);
-    for(const sender of ['assistant','user'])for(const type of ['transfer','redpacket']){
+    for(const sender of senders)for(const type of paymentTypes){
       const tx=A.transfer(state,role.id,{amountCents:123,type},sender,R.values(state,'actions'));
       if(status==='unknown')state.wallet.transactions.pop();
       else tx.status=status;
@@ -25,8 +27,8 @@ function fixture(){
 
 // Sample the actual painted gradient behind each label, including wallpaper.
 // Keep the footer backgrounds in place while hiding only the text.
-async function readLabels(page){
-  const labels=await page.locator('#view .payment-card').evaluateAll(cards=>cards.flatMap(card=>{
+async function readLabels(page,cards){
+  const labels=await cards.evaluateAll(nodes=>nodes.flatMap((card,cardIndex)=>{
     const type=card.classList.contains('payment-redpacket')?'redpacket':'transfer';
     return [...card.querySelectorAll('.payment-title,.payment-note,.payment-footer > span')].map(label=>{
       const style=getComputedStyle(label),range=document.createRange();
@@ -35,7 +37,7 @@ async function readLabels(page){
       const lines=[...range.getClientRects()].filter(r=>r.width>0);
       let opacity=1;
       for(let node=label;node;node=node.parentElement)opacity*=Number(getComputedStyle(node).opacity);
-      return {type,label:label.className||'footer',text:label.textContent,color:style.color,opacity,
+      return {cardIndex,type,label:label.className||'footer',text:label.textContent,color:style.color,opacity,
         fits:label.scrollWidth<=label.clientWidth+1&&lines.every(r=>r.left>=box.left-1&&r.right<=box.right+1),
         rects:lines.map(({left,right,top,bottom})=>[left,right,top,bottom])};
     });
@@ -112,7 +114,12 @@ async function run(engine,browser,origin,roles){
         await page.evaluate(id=>Pipi.showView('chat',id),roles[index].id);
         const cards=page.locator('#view .payment-card.payment-state-'+status);
         await cards.first().waitFor();await settle();
-        assert.equal(await cards.count(),4);
+        assert.equal(await cards.count(),senders.length*paymentTypes.length);
+        // Collect the rendered content independently of the contrast sampler.
+        // A missing field on one card must not be masked by an extra field on another.
+        const cardTexts=await cards.evaluateAll(nodes=>nodes.map(card=>
+          [...card.querySelectorAll('.payment-copy > *, .payment-footer > *')].map(field=>field.textContent)));
+        assert.equal(await page.locator('#view .payment-card').count(),cardTexts.length,'unexpected payment card state');
         const list=page.locator('#view .chat-messages');
         await list.evaluate(el=>{el.style.removeProperty('background');});
         if(shots&&status==='pending'){
@@ -121,8 +128,15 @@ async function run(engine,browser,origin,roles){
         }
         for(const wallpaper of ['default','black','white']){
           if(wallpaper!=='default')await list.evaluate((el,color)=>el.style.setProperty('background',color,'important'),wallpaper);
-          const labels=await readLabels(page);
-          assert.equal(labels.length,16);
+          const labels=await readLabels(page,cards);
+          for(const [cardIndex,texts] of cardTexts.entries()){
+            const sampled=labels.filter(item=>item.cardIndex===cardIndex);
+            const context=[engine,skin,width,status,wallpaper,'card',cardIndex].join(' ');
+            assert.deepEqual(sampled.map(item=>item.text),texts,context+' label coverage');
+            for(const field of requiredFields){
+              assert.ok(sampled.some(item=>item.label===field&&item.text.trim()),context+' missing '+field);
+            }
+          }
           for(const item of labels){
             const info=[engine,skin,width,status,wallpaper,item.type,item.label,item.text].join(' ');
             const key=item.type+' '+item.label;

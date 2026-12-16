@@ -338,9 +338,9 @@ html[data-skin="waterdrop"] .view-stack-layer .moment-photo-grid{grid-gap:6px}
 html[data-skin="waterdrop"] #view .moment-meta,
 html[data-skin="waterdrop"] .view-stack-layer .moment-meta{font-size:11.5px;color:var(--wd-muted)}
 html[data-skin="waterdrop"] #view .moment-reactions,
-html[data-skin="waterdrop"] .view-stack-layer .moment-reactions{border-radius:12px;background:rgba(255,255,255,.32)}
+html[data-skin="waterdrop"] .view-stack-layer .moment-reactions{border-radius:14px;background:linear-gradient(160deg,rgba(255,255,255,.20) 0%,rgba(216,235,232,.13) 54%,rgba(44,91,102,.065) 100%)}
 html[data-skin="waterdrop"] #view .moment-reactions::before,
-html[data-skin="waterdrop"] .view-stack-layer .moment-reactions::before{background:rgba(255,255,255,.32)}
+html[data-skin="waterdrop"] .view-stack-layer .moment-reactions::before{display:none}
 /* The same 44px trigger lives in both the feed and the detail overlay. */
 html[data-skin="waterdrop"] .moment-actions > summary{color:var(--ink-link)}
 html[data-skin="waterdrop"] .moment-actions > summary::before{
@@ -498,7 +498,7 @@ html[data-skin="waterdrop"] .me-content [data-action=favorites],
 html[data-skin="waterdrop"] .fn-hub-row[data-module=actions] {--wd-symbol-pos:14.285714% 50%}
 html[data-skin="waterdrop"] .me-content [data-action=my-moments],
 html[data-skin="waterdrop"] .mh-hub [data-model-pref=caption] {--wd-symbol-pos:28.571429% 50%}
-html[data-skin="waterdrop"] .me-content [data-action=role-personas] {--wd-symbol-pos:42.857143% 50%}
+html[data-skin="waterdrop"] .discover [data-action=role-personas] {--wd-symbol-pos:42.857143% 50%}
 html[data-skin="waterdrop"] .me-content [data-action=skins] {--wd-symbol-pos:57.142857% 50%}
 html[data-skin="waterdrop"] .me-content [data-action=settings] {--wd-symbol-pos:71.428571% 50%}
 html[data-skin="waterdrop"] .fn-hub-row[data-module=scheduler],
@@ -516,12 +516,15 @@ html[data-skin="waterdrop"] .settings-content [data-action=storage] {--wd-symbol
 html[data-skin="waterdrop"] .settings-content [data-action=about] {--wd-symbol-pos:100% 75%}
 
 html[data-skin="waterdrop"] .fn-hub-row[data-module=voice],
+html[data-skin="waterdrop"] .mh-hub [data-model-pref=stt],
 html[data-skin="waterdrop"] .mh-hub [data-model-pref=tts] {--wd-symbol-pos:0% 100%}
 html[data-skin="waterdrop"] .fn-hub-row[data-module=selfie],
 html[data-skin="waterdrop"] .mh-hub [data-model-pref=image] {--wd-symbol-pos:14.285714% 100%}
+html[data-skin="waterdrop"] .mh-hub [data-model-pref=embedding],
 html[data-skin="waterdrop"] .fn-hub-row[data-module=memory] {--wd-symbol-pos:28.571429% 100%}
+html[data-skin="waterdrop"] .mh-hub [data-model-pref=rerank],
 html[data-skin="waterdrop"] .fn-hub-row[data-module=segments] {--wd-symbol-pos:42.857143% 100%}
-html[data-skin="waterdrop"] .mh-hub [data-engine-action=models] {--wd-symbol-pos:57.142857% 100%}
+html[data-skin="waterdrop"] .discover [data-action=providers] {--wd-symbol-pos:57.142857% 100%}
 html[data-skin="waterdrop"] .mh-hub .mh-fold-summary {--wd-symbol-pos:71.428571% 100%}
 html[data-skin="waterdrop"] .mh-hub [data-model-pref=fallbacks] {--wd-symbol-pos:85.714286% 100%}
 html[data-skin="waterdrop"] .mh-hub [data-model-connection],

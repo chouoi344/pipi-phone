@@ -89,8 +89,8 @@
       "48cc827312d2464e626ef8a76e3ce360a2d6ef4ffc067ecf6f56b3e5119d2310"
     ],
     "public/app.js": [
-      501,
-      "b8ade8d74cb6cd9395f0c7d9b99c4c43c8a64a429718bb8557abd7a6d445a325"
+      513,
+      "41569c21f0c8c19a9f56de171294c6a97e3b3510a5d747ef208fca36ea14808d"
     ],
     "public/browser-compat.js": [
       7,
@@ -101,12 +101,12 @@
       "4ff333e87e68ed6d62b050426954b4e4720f9180475043dffbf920339ec03fa5"
     ],
     "public/engine-ui.js": [
-      308,
-      "6b4519a9de9d97fe073c5f2b779db3e3dd37077211a827edd16da3b6fd85726a"
+      293,
+      "246f4bc6cd26635583e60d208505ca230c453a478fdbe352c2de02468c4c3548"
     ],
     "public/features.js": [
-      384,
-      "276a775050d1a6eecfed72fdf5b8263f917a6ec935d9ec6d7e8426a01f816189"
+      387,
+      "e85599fdeb30bda29e425248379eeb654d257bb9d4bb520a602699c64b7af9a6"
     ],
     "public/first-use-notice.js": [
       10,
@@ -121,8 +121,8 @@
       "eb6c0bebbedebdcbf2984d9936d875afb64ea97c09a6d49b12ef12350c7f7c79"
     ],
     "public/life-basic.js": [
-      42,
-      "dc43f4126c37af1d6342b091f61fb4e44e60fe5ade3561178fe8b99a08a835db"
+      26,
+      "d3d06a0f5f47938bbe38e15a2198d7f7609f987d663acfc0265f8cdada513788"
     ],
     "public/life-crop.js": [
       15,
@@ -133,8 +133,8 @@
       "6ae7c967a0f5fe59b29735660dfc8bc998218bcfda9da11ab2b6bb46e4383f40"
     ],
     "public/life-ui.js": [
-      129,
-      "9a2f3d34df9c5c7b2f7ad3487800d09d7344af3388f168a5dd0f941e54d59ef1"
+      121,
+      "f8956995fc6f5067285422442ff27fb37ff96a22719419e1e676957865ebc3d9"
     ],
     "public/local-cache.js": [
       3,
@@ -146,19 +146,19 @@
     ],
     "public/model-settings.js": [
       141,
-      "0fa380de68aac69166015afc10c37e05deaa630aa4790b1945c2d9046ea8d39c"
+      "0f34b3c9be5460b77fb849ac61a66c40d101327f46bf53dd3caf1f50c8977c87"
     ],
     "public/personas.js": [
-      104,
-      "031989d8fcc8985a518316df72b09735062a2245f935b019a348029b52d5ebc4"
+      206,
+      "0eaf6b1cd963638a9305ee912fe7b077a0e9f18b2b71b28db93cdf533d112961"
     ],
     "public/phone-frame.js": [
       5,
       "8de4ec4f7d515a968933bf742f5f927223617153d4bb3a90066b2baf0cd5f481"
     ],
     "public/picker-sheet.js": [
-      23,
-      "aa24dbf8728ee490a04f93feaed188150763a734e1bab165f1d178c56da7df20"
+      20,
+      "4877f1f147a62176986dbd886a48a6c149bba87ba0cb65d0aeb86d8153d9cb58"
     ],
     "public/reminder-ui.js": [
       42,
@@ -166,7 +166,7 @@
     ],
     "public/schedule-ui.js": [
       151,
-      "0652de978f1ba63d4d0109f723953638fbc34fdb059f8e512562933b303c1860"
+      "490e56e1f7b207bfc76b68b258805b3a00342cb139f1a4353153c76e91d2c27f"
     ],
     "public/skins.js": [
       2,
@@ -177,8 +177,8 @@
       "3db473cf701bac95f5afd27984d7a9d29395b5ab5695d5e468fbef3c0f083abd"
     ],
     "public/storage-ui.js": [
-      46,
-      "4da7800a01e5b9bc3ea6a96419f6f217317f33ed246bd8ec26499c3704946832"
+      47,
+      "0510c4238bc22efee8f3435049fb838ebe99ca3d6f47f685bb29302e9f668ee8"
     ],
     "public/updates.js": [
       13,
@@ -186,7 +186,7 @@
     ],
     "public/usage-ui.js": [
       50,
-      "552045bba61e6e3954033feea4f7e26b5627ca4e18c17f3f496f212e38bbe9e8"
+      "4968eda5b504cebf9adce2deceb2f36b583ad024d5ef55b6411417e48987b893"
     ],
     "public/voice-hold.js": [
       15,
@@ -201,28 +201,28 @@
       "11091301020bde21cb2e0e433b6bf115838438f7bd6ff9dd8103c41b3c1c5b09"
     ],
     "public/worldbook-patterns.js": [
-      7,
-      "9f4ff0a198b18543cd0eb9c93f5774206eb4d6fdaf0c9ecd2c19146aedfd92a1"
+      8,
+      "2755380f03611529736ef809deeaea144ce83b42232b2ea44dc5ccb4a74953b2"
     ],
     "public/worldbooks.js": [
-      141,
-      "7b762930997ff8106119754983e6f8b11a0454a465afadb89b1c24aaa011aabf"
+      154,
+      "7d26e1a82a50fa2f43cdc0d3ec8468d61410a93d25b308f28b45a61d57691740"
     ],
     "src/web/app/chat-actions.js": [
-      106,
-      "60344ac0a1858b7e389dda663f42d90f539fd05c71caa72b847759b4b07a0bd6"
+      108,
+      "9cd75665c26c9e4c0db3e7f65b3da65f8e118ae180345083710abd96dbcd9c1b"
     ],
     "src/web/app/media-upload.js": [
       59,
-      "f1b1ab66a9ebc80d81e84d6d7284aa8e6c8a055ef920c882ffdf681ebf2b980b"
+      "caa1280f177c3dd6d1e57f188781757aded6d51afca993a4dcbb0fb9ce64964f"
     ],
     "src/web/app/settings-pages.js": [
-      382,
-      "7a841d783553e35842599971f6ae7f1ceee58678cabbbe2bcf5b065b0d2f9c78"
+      385,
+      "29a578b8aeb83fa65e325c4c53c7912d4befdf9e9574f83930c865019b4e14e1"
     ],
     "src/web/app/voice-session.js": [
       48,
-      "5ec0861bd688f7cfa76c75fc8cd9a827b79b05136089b2cbc274f31784ba4db4"
+      "b925a1e8264e5908771381b0097b9b4afe9fe41a373b3b24ae3f10408192f390"
     ],
     "src/web/core/native-bridge.js": [
       2,

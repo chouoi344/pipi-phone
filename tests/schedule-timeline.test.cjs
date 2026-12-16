@@ -78,7 +78,7 @@ test('undated expiry still runs with automatic daily generation switched off',as
 test('read-only life tool cannot query another role or mutate state',async()=>{const s=fixture();Schedule.saveProfile(s,'r',{identity:'当前好友'});Schedule.saveProfile(s,'other',{identity:'其他好友秘密'});const before=JSON.stringify(s),tool=Schedule.tools[0],result=await tool.execute('query_life_schedule',{section:'profile'},{getState:()=>s,roleId:'r'});assert.equal(result.profile.identity,'当前好友');assert(!JSON.stringify(result).includes('其他好友秘密'));assert.equal(JSON.stringify(s),before);await assert.rejects(tool.execute('query_life_schedule',{roleId:'other'},{getState:()=>s,roleId:'r'}),/参数无效/);});
 test('long event dates expose upcoming/ongoing/ended and edits enforce a seven-day span',()=>{const s=fixture(),at=Date.parse('2026-11-17T10:00:00Z');const ev=Schedule.saveEvent(s,'r',{content:'出差',startDate:'2026-11-18',endDate:'2026-11-20'},at);assert.equal(Schedule.view(s,'r',at).events[0].phase,'upcoming');assert.equal(Schedule.view(s,'r',Date.parse('2026-11-19T10:00:00Z')).events[0].phase,'ongoing');assert.equal(Schedule.view(s,'r',Date.parse('2026-11-21T10:00:00Z')).events[0].phase,'ended');assert.equal(Schedule.view(s,'r',Date.parse('2026-11-21T10:00:00Z')).events[0].status,'done');assert.throws(()=>Schedule.saveEvent(s,'r',{...ev,endDate:'2026-11-26'},at),/1至7天/);});
 test('accepting a profile clears persona-changed and deleted roles cannot be recreated by late generation',async()=>{const s=fixture(),mutate=fn=>fn(s);Schedule.saveProfile(s,'r',{identity:'旧资料'});s.roles[0].prompt='新的人设';assert.equal(Schedule.view(s,'r').profileMeta.personaChanged,true);Schedule.saveProfile(s,'r',{identity:'保留资料'});assert.equal(Schedule.view(s,'r').profileMeta.personaChanged,false);await assert.rejects(Schedule.generateProfile(s,{roleId:'r',mutate,scope:'deleted',modelApi:{call:async()=>{Schedule.removeRole(s,'r');s.roles=s.roles.filter(r=>r.id!=='r');return {message:{content:JSON.stringify(Object.fromEntries(D.PROFILE_FIELDS.map(k=>[k,'生成资料'])))}};}}}));const d=s.engine.data.schedule;for(const key of ['profiles','profileMeta','generation'])assert(!Object.hasOwn(d[key]||{},'r'));});
-test('profile generation rejects a new binding with the same prompt, and only backs up the profile it replaces',async()=>{
+test('profile generation rejects a new binding with the same prompt and preserves a newer manual version',async()=>{
  const s=fixture(),role=s.roles[0],mutate=fn=>fn(s);
  s.rolePersonas=[{id:'a',prompt:'业余画家'},{id:'b',prompt:'业余画家'}];role.rolePersonaId='a';
  Schedule.saveProfile(s,'r',{identity:'原有档案'});
@@ -91,12 +91,12 @@ test('profile generation rejects a new binding with the same prompt, and only ba
  }}}),{code:'SCHEDULE_PERSONA_CHANGED',status:409});
  let current=Schedule.view(s,'r');
  assert.equal(current.profile.identity,'原有档案');assert.deepEqual(current.profileMeta,initial);assert.equal(current.generation.status,'interrupted');
- await Schedule.generateProfile(s,{...opts,modelApi:{call:async()=>{
+ const saved=await Schedule.generateProfile(s,{...opts,modelApi:{call:async()=>{
   Schedule.saveProfile(s,'r',{identity:'等待期间手动保存'});return reply;
  }}});
  current=Schedule.view(s,'r');
- assert.equal(current.profile.identity,'模型档案');assert.equal(current.profileMeta.backups.length,1);
- assert.equal(current.profileMeta.backups[0].profile.identity,'等待期间手动保存');
+ assert.equal(current.profile.identity,'等待期间手动保存');assert.deepEqual(saved,current.profile);
+ assert.deepEqual(current.profileMeta.backups,[]);
 });
 test('unbind during daily generation preserves the existing plan and does not consume a retry',async()=>{
  const s=fixture(),role=s.roles[0],mutate=fn=>fn(s),at=Date.parse('2026-11-17T10:00:00Z');
@@ -133,7 +133,7 @@ test('adjustments use the bound prompt and discard changes if that prompt is edi
  }}});
  assert.deepEqual(s.engine.data.schedule,before);
 });
-function jobFixture(at){const s=fixture();s.messages=[{sender:'user',status:'sent',roleId:'r',createdAt:at-3600000}];s.settings.ai={assign:{chat:'m'},models:[{id:'m',sourceId:'src'}],sources:[{id:'src',baseUrl:'https://unit.invalid',key:'isolated-fixture'}]};Schedule.saveSettings(s,'r',{weatherEnabled:false});return s;}
+function jobFixture(at){const s=fixture();s.messages=[{sender:'user',status:'sent',roleId:'r',createdAt:at-3600000}];s.settings.ai={assign:{chat:'m'},models:[{id:'m',sourceId:'src',model:'fixture-chat'}],sources:[{id:'src',baseUrl:'https://unit.invalid',key:'isolated-fixture'}]};Schedule.saveSettings(s,'r',{weatherEnabled:false});return s;}
 test('a friend who enabled schedules gets the chat tool and automatic schedule despite an earlier global off setting',async()=>{
  const at=Date.parse('2026-11-19T12:00:00Z'),s=jobFixture(at);
  for(const role of s.roles)role.stickers=[];

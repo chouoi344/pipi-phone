@@ -115,6 +115,31 @@ test('registered static API paths remain diagnosable while query, fragment and d
  for(const path of paths){const row=f.controller.record('request',{path:path+'?content=PRIVATE#TOKEN'});assert.equal(row.path,path.replace(/\/+$/,''));assert.doesNotMatch(JSON.stringify(row),/PRIVATE|TOKEN/);}
  const row=f.controller.record('request',{path:'/api/messages/'+'a'.repeat(64)+'?token=PRIVATE'});assert.equal(row.path,'/api/messages/:id');f.controller.stop();
 });
+test('preset diagnostics name the import endpoint but hide the preset id and image file',()=>{
+ const f=fixture(async()=>response());
+ for(const [path,expected] of [
+  ['/api/preset-market/builtin/import','/api/preset-market/builtin/import'],
+  ['/api/preset-market/builtin/profile','/api/preset-market/builtin/:id'],
+  ['/api/preset-market/builtin/gege/avatar.jpg','/api/preset-market/builtin/:id/:id'],
+  ['/api/messages/builtin','/api/messages/:id']
+ ])assert.equal(f.controller.record('request',{path:path+'?key=PRIVATE#TOKEN'}).path,expected);
+ f.controller.stop();
+});
+test('worldbook preview is a single diagnostic route, never an allowed ID or path prefix',()=>{
+ const f=fixture(async()=>response());
+ for(const [path,expected] of [
+   ['/api/engine/worldbook/preview','/api/engine/worldbook/preview'],
+   ['/api/engine/worldbook/PRIVATE','/api/engine/:id/:id'],
+   ['/api/engine/PRIVATE/preview','/api/engine/:id/:id'],
+   ['/api/engine/worldbook/preview/PRIVATE','/api/engine/:id/:id/:id'],
+   ['/api/messages/preview','/api/messages/:id'],
+   ['/api/messages/worldbook','/api/messages/:id']
+ ]){
+   const row=f.controller.record('request',{path:path+'?key=PRIVATE#TOKEN'});
+   assert.equal(row.path,expected);assert.doesNotMatch(JSON.stringify(row),/PRIVATE|TOKEN/);
+ }
+ f.controller.stop();
+});
 for(const stage of ['headers','body'])test('an abort-aware '+stage+' preserves the explicit timeout cause even without signal.reason',async()=>{
  class OldController{constructor(){this.inner=new AbortController();this.signal=this.inner.signal;Object.defineProperty(this.signal,'reason',{value:undefined});}abort(){this.inner.abort();}}
  const f=fixture((_url,{signal})=>{const hang=()=>new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(Object.assign(Error('aborted'),{name:'AbortError'})),{once:true}));return stage==='headers'?hang():Promise.resolve({status:200,json:hang});},{Controller:OldController});

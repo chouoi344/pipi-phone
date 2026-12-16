@@ -39,6 +39,8 @@ button svg{pointer-events:none}
 .back-btn{padding:8px 0;display:flex;align-items:center;min-height:40px;max-width:90px;font-size:15px;z-index:1}
 .back-btn>:not([hidden])~:not([hidden]){margin-left:0}
 .back-btn .icon{height:23px;width:23px}
+body #view[data-route="favorites"] > .topbar .header-leading > .back-btn[aria-label="取消选择"],
+body .view-stack-layer[data-route="favorites"] > .topbar .header-leading > .back-btn[aria-label="取消选择"]{width:auto;min-width:44px;padding:0 4px;justify-content:center;white-space:nowrap}
 .content{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .content::-webkit-scrollbar,
 .chat-messages::-webkit-scrollbar{display:none}
@@ -146,6 +148,8 @@ button svg{pointer-events:none}
 .muted{color:#999}
 .small{font-size:12px}
 .page-note{font-size:12px;color:#999;line-height:1.8;padding:11px 17px;margin:0}
+#view .contact-tags-note{text-align:center;color:var(--muted)}
+html[data-skin="waterdrop"] #view .contact-tags-note{color:var(--wd-muted);text-shadow:0 1px 2px rgba(255,255,255,.75)}
 .small-note{font-size:12.5px;line-height:1.6;color:#737373;font-weight:400;margin:6px 0 0;overflow-wrap:anywhere}
 html[data-skin="waterdrop"] .small-note{color:var(--wd-muted,#6f7686)}
 .inline-note{font-size:13px;color:#888;background:#f7f7f7;border-radius:0;padding:12px;line-height:1.7;overflow-wrap:anywhere}
@@ -280,10 +284,6 @@ input[type="checkbox"].switch.weui-switch::before{display:none}
 .compose-row .icon{width:28px;height:28px}
 .compose-input{display:block;flex:1;min-width:0;width:0;border:0;background:#fff;resize:none;height:auto;max-height:116px;min-height:max(40px,calc(1.412em + 16px));border-radius:4px;padding:8px 9px;font-size:17px;--editable-font-size:17px;line-height:1.412;overflow:auto}
 .send-btn{background:var(--green);color:#fff;line-height:1.5;font-size:15px;padding:8px 10px;border-radius:4px;min-height:40px;flex-shrink:0}
-.composer-quote{margin:0 5px 8px;padding:7px 10px;background:#eaeaea;border-radius:4px;display:flex;align-items:center;font-size:11px;color:#888}
-.composer-quote>:not([hidden])~:not([hidden]){margin-left:8px}
-.composer-quote span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.composer-quote button{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0;color:#62676f;font-size:17px}
 .compose-image-preview{display:flex;align-items:center;margin:0 5px 8px;font-size:12px;color:#999}
 .compose-image-preview>:not([hidden])~:not([hidden]){margin-left:10px}
 .compose-image-preview img{width:52px;height:52px;border-radius:5px;object-fit:cover}
@@ -318,7 +318,7 @@ input[type="checkbox"].switch.weui-switch::before{display:none}
 .auth-content .form-field{border-bottom:1px solid #ddd;padding:15px 0}
 .auth-content .form-field .field-label{color:#333;font-size:15px}
 .auth-content .primary-btn{width:100%;margin-top:28px}
-.auth-bottom{font-size:11px;line-height:1.8;text-align:center;color:#aaa;margin-top:auto;padding-top:40px}
+.auth-bottom{font-size:.75rem;line-height:1.6;text-align:center;color:#69716e;margin-top:auto;padding-top:40px;overflow-wrap:anywhere}
 .auth-error{color:#d66d62;font-size:12px;margin-top:14px;line-height:1.8;white-space:pre-wrap}
 .boot-screen{flex:1;padding:48px 16px 0;background:var(--bg-canvas)}
 .pipi-skeleton{border-radius:8px;background:#eceef1;animation:pipi-shimmer 1.2s ease-in-out infinite}
@@ -343,7 +343,7 @@ input[type="checkbox"].switch.weui-switch::before{display:none}
 .sheet-caption{background:#fff;text-align:center;color:#999;font-size:12px;padding:16px 25px;line-height:1.7;border-bottom:1px solid #eee;white-space:pre-wrap;overflow-wrap:anywhere}
 .sheet-action{width:100%;min-height:54px;padding:14px 18px;display:flex;align-items:center;justify-content:center;font-size:16px;background:#fff;border-bottom:1px solid #eee}
 .sheet-action>:not([hidden])~:not([hidden]){margin-left:8px}
-.sheet-action:last-child{margin-top:7px;border:0}
+.sheet-action[data-action-cancel]{margin-top:7px;border:0}
 .sheet-action .icon{width:20px;height:20px}
 .toast{position:absolute;z-index:80;left:50%;top:44%;transform:translate(-50%,-50%);background:#000c;color:#fff;border-radius:9px;padding:14px 20px;font-size:13px;line-height:1.7;text-align:center;max-width:85%;width:max-content;pointer-events:none;opacity:0;transition:opacity .15s;white-space:pre-wrap;overflow-wrap:anywhere}
 .toast.visible{opacity:1;pointer-events:auto}
@@ -380,8 +380,9 @@ input[type="checkbox"].switch.weui-switch::before{display:none}
 .about-credits dt{min-width:0;overflow-wrap:anywhere}
 .about-credits dd{margin-left:12px;font-size:13px;color:var(--ink-secondary);white-space:nowrap}
 .about-legal{margin:8px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:12px;line-height:1.7;color:var(--ink-secondary);overflow-wrap:anywhere}
-.about-legal a{color:var(--ink-link);text-decoration:underline;text-underline-offset:3px;padding:6px 2px}
-.about-legal a:focus-visible{outline:2px solid var(--ink-link);outline-offset:1px}
+.about-credits a{color:var(--ink-link);text-decoration:underline;text-underline-offset:3px;padding:6px 0}
+.about-credits a:focus-visible{outline:2px solid var(--ink-link);outline-offset:1px}
+.about-legal a{display:inline-flex;align-items:center;vertical-align:middle;min-height:44px;padding:0 2px}
 .setting-result{font-size:13px;line-height:1.8;color:#777;white-space:pre-wrap;overflow-wrap:anywhere;background:#f7f7f7;border-radius:0;padding:10px;margin-bottom:14px}
 .setting-result.error{color:#bf5b51}
 .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
@@ -606,7 +607,10 @@ body{background:var(--bg)}
 }
 .alert-dialog{position:absolute;pointer-events:auto;top:50%;left:50%;transform:translate(-50%,-50%);width:calc(100% - 64px);max-width:320px;border-radius:12px;background:#fff;overflow:hidden;text-align:center}
 .alert-dialog h3{font-size:18px;line-height:1.44;font-weight:600;margin:24px 22px 10px}
+#overlay .alert-dialog .alert-title-clamped{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .alert-dialog p{font-size:15px;color:#888;line-height:1.53;margin:0 24px 24px;overflow-wrap:anywhere}
+.alert-dialog .clear-chat-memory{display:flex;align-items:center;justify-content:center;min-height:44px;margin:-12px 16px 12px;font-size:14px;line-height:1.45;text-align:left;cursor:pointer}
+#overlay .clear-chat-memory input[type="checkbox"]{margin-right:8px}
 .alert-actions{display:grid;grid-template-columns:1fr 1fr;border-top:.5px solid #ddd}
 .alert-actions button{min-height:52px;font-size:17px;font-weight:500;padding:12px;color:#576b95}
 .alert-actions button+button{border-left:.5px solid #ddd}
@@ -873,10 +877,10 @@ html[data-skin="waterdrop"] .wechat-emoji{background-image:url('/icons/emoji-flu
 .message-quote>:not([hidden])~:not([hidden]):not(.quote-unavailable-note){margin-left:8px}
 .mine .message-quote{margin-left:auto}
 .quote-copy{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left}
-.quote-image{width:32px;height:32px;object-fit:cover;border-radius:2px;flex:none}
+.quote-image{width:32px;height:32px;object-fit:cover;border-radius:4px;flex:none}
 .quote-with-image .quote-copy{flex:0 1 auto}
 .quote-unavailable{flex-wrap:wrap}
-.quote-unavailable-note{display:block;flex-basis:100%;margin:4px 0 0;font-size:10px;line-height:14px;color:#999}
+.quote-unavailable-note{display:block;flex-basis:100%;font-size:13px;line-height:18px;color:inherit}
 .recall-edit{color:#576b95;font-size:12px;padding:0 3px}
 .system-message[data-bubble]{cursor:pointer}
 .message-range{display:block;margin-top:6px;font-size:11px;color:#576b95;padding:3px 5px;background:#fff8;border-radius:3px}

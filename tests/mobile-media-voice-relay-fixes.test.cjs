@@ -220,10 +220,17 @@ test('models & providers: tool_calls null, reasoning params, length-exhausted th
   assert.equal(ttsReq.headers['xi-api-key'],'SECRET_KEY_12345678901234567890');
   assert.equal(ttsReq.headers['authorization'],'Bearer SECRET_KEY_12345678901234567890');
 
-  // 7. hasReadyChatModel checks effectiveSources + enabled + fallbacks
+});
+
+test('chat readiness requires a usable primary even when an enabled backup has a key',()=>{
+  const s={settings:{ai:{
+    sources:[{id:'relay',name:'中转',baseUrl:'https://isolated.invalid/v1',key:'FAKE-ONLY'}],
+    models:['primary','backup'].map(id=>({id,model:id,sourceId:'relay',kind:'chat',capabilities:['text'],enabled:true})),
+    assign:{chat:'primary',chatFallbacks:['backup']}
+  }}};
   assert.equal(Models.hasReadyChatModel(s),true);
   s.settings.ai.models[0].enabled=false;
-  assert.equal(Models.hasReadyChatModel(s),true); // backup m2 is still enabled!
+  assert.equal(Models.hasReadyChatModel(s),false); // An enabled fallback does not make the primary usable.
   s.settings.ai.models[1].enabled=false;
   assert.equal(Models.hasReadyChatModel(s),false);
 });

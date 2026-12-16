@@ -2,9 +2,10 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto'),{execFileSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..');
-test('an extracted standalone local server serves bundled web assets behind its gate and checkpoints both databases',async()=>{
- const workspace=path.join(root,'android/app/build/qa016/local-node-smoke'),runtime=path.join(workspace,'local-node-app','0-test'),defaultPhone=path.join(root,'android/app/src/main/assets/phone'),data=path.join(workspace,'local-node-data');
- await fs.rm(workspace,{recursive:true,force:true});await fs.mkdir(runtime,{recursive:true});
+test('an extracted standalone local server serves bundled web assets behind its gate and checkpoints both databases',async t=>{
+ const workspace=await fs.mkdtemp(path.join(require('node:os').tmpdir(),'pipi-local-node-smoke-')),runtime=path.join(workspace,'local-node-app','0-test'),defaultPhone=path.join(root,'android/app/src/main/assets/phone'),data=path.join(workspace,'local-node-data');
+ t.after(()=>fs.rm(workspace,{recursive:true,force:true,maxRetries:3}));
+ await fs.mkdir(runtime,{recursive:true});
  let phone=defaultPhone;
  try{await fs.access(path.join(phone,'bundle.json'));}catch{phone=path.join(workspace,'phone-assets');execFileSync(process.execPath,[path.join(root,'scripts/build-assets.cjs'),'--out',phone],{stdio:'pipe'});}
  const manifest=await require('../scripts/build-local-server.cjs').build(runtime,phone);await fs.cp(phone,path.join(runtime,'phone'),{recursive:true});

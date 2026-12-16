@@ -286,14 +286,18 @@
     if(files.length===1)return useChatImage(files,deps.route,epoch);
     // Multiple files are separate messages. Ask once, and never consume an
     // unrelated caption, photo or quote already in the input field.
-    const current=()=>deps.authEpoch===epoch&&deps.route.name==='chat'&&deps.route.arg===roleId;
+    const opened=deps.route,sequence=deps.chatImageSequence,selected=Array.from(files);
+    const current=()=>deps.authEpoch===epoch&&deps.route===opened&&deps.route.name==='chat'&&deps.route.arg===roleId&&
+      sequence===deps.chatImageSequence&&files.length===selected.length&&selected.every((file,i)=>file===files[i]);
     deps.confirmDialog(`发送这 ${files.length} 张图片？`,'每张图片单独发送，输入框里的草稿会保留。',async isCurrent=>{
-      const active=()=>isCurrent()&&current()&&sessionWritable();
-      let sent=0;
+      const active=()=>isCurrent()&&current()&&sessionWritable()&&globalThis.navigator?.onLine!==false;
+      if(sendingDesktopImages||!active())return;
+      let sent=0,started=false;
       sendingDesktopImages=true;
       try{
-        for(const file of files){
-          if(!active())break;
+        for(const file of selected){
+          if(!await deps.withChatModel(active,()=>true)||!active())break;
+          started=true;
           const data=await prepareChatImage(file,active);
           if(!data||!active())break;
           const success=await deps.submitOutgoing({roleId,text:'',quote:'',stickerId:'',image:data.image,imageMeta:{thumb:data.thumb,modelImage:data.modelImage},requestId:crypto.randomUUID()});
@@ -304,7 +308,7 @@
         if(active()&&!error.stale)toast(error.message);
       }finally{
         sendingDesktopImages=false;
-        if(sent<files.length&&current())toast(`已确认发送 ${sent} 张，请检查剩余图片`);
+        if(started&&sent<selected.length&&current())toast(`已确认发送 ${sent} 张，请检查剩余图片`);
       }
     },'发送',{destructive:false});
   }
@@ -326,6 +330,7 @@
     const pointers=new Map(),parent=captureModalParent();deps.modalCloseCallback=parent?()=>restoreModalParent(parent):null;deps.modalReturnFocus=document.activeElement;deps.modalOpen=true;trackModalHistory(!!parent);
     overlay.innerHTML=`<div class="lightbox image-viewer" role="dialog" aria-modal="true" aria-label="查看图片"><div class="image-stage" tabindex="0" aria-label="图片，可双指缩放、双击放大、左右滑动切图或下拉关闭"><img alt="${esc(alt)}" draggable="false"></div><button type="button" class="lightbox-close" aria-label="关闭图片">${icons.close}</button><span class="image-counter" aria-live="polite"></span><div class="opt-lb-pill" role="group" aria-label="图片操作"><button type="button" data-image-forward>转发</button><button type="button" data-image-favorite>收藏</button><button type="button" class="image-save">保存原图</button></div></div>`;
     mountModalParent(parent);
+    deps.syncOverlayState();window.Pipi.syncNativeChrome();
     const box=overlay.querySelector(':scope > .image-viewer'),stage=box.querySelector('.image-stage'),save=box.querySelector('.image-save');
     let img=stage.querySelector('img');
     const loading=document.createElement('span');

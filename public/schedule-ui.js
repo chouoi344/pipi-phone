@@ -2,6 +2,7 @@
 'use strict';
 (() => {
   const P=()=>window.Pipi,E=v=>P().esc(v),cache=new Map();
+  const historyDates=new WeakMap();
   function weatherCredit(w){
     if(!w||w.aiSimulated||!['open-meteo','cache'].includes(w.source||w.kind))return '';
     return '<small class="weather-source-credit" aria-label="天气数据来源"><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></small>';
@@ -71,7 +72,7 @@
     document.querySelector('#overlay').append(dialog);
     if(!P().openChildDialog(dialog)){dialog.remove();return null;}
     dialog.addEventListener('close',()=>{dialog.remove();if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true});},{once:true});
-    dialog.querySelector('[data-wardrobe-cancel]').onclick=()=>dialog.close();
+    dialog.querySelector('[data-wardrobe-cancel]').onclick=()=>P().closeChildDialog();
     dialog.querySelector('form').onsubmit=async event=>{
       event.preventDefault();const form=event.currentTarget,submit=form.querySelector('[type=submit]'),fields=form.querySelector('.schedule-wardrobe-fields'),error=form.querySelector('[role=alert]');
       submit.disabled=true;fields.inert=true;error.textContent='';
@@ -80,22 +81,82 @@
     return dialog;
   }
   function openWardrobeEditor(roleId,item={},options={}){editWardrobe(roleId,item,options);}
-  function editWardrobe(id,item={},options){let draft={description:item.description||'',category:item.category||'外出',seasons:item.seasons||['春','夏','秋','冬'],image:item.image||''};const dialog=(options?openWardrobeModal:P().openPage)(item.id?'编辑穿搭':'新增穿搭',`<div class="schedule-editor">${input('搭配描述','description',draft.description,'textarea','required rows="3" maxlength="400"')}${select('类别','category',draft.category,[['外出','外出'],['居家','居家'],['睡衣','睡衣'],['运动','运动']])}<fieldset class="schedule-seasons"><legend>适用季节</legend>${['春','夏','秋','冬'].map(s=>`<label><input type="checkbox" name="seasons" value="${s}" ${draft.seasons.includes(s)?'checked':''}>${s}</label>`).join('')}</fieldset><div id="schedule-image-preview">${image(draft.image)}</div>${button('选择穿搭图片','pickImage')}${button('识别图片中的穿搭','describeImage')}<p class="page-note" id="schedule-image-status" role="status">识别结果可继续编辑，保存后才加入衣柜。</p><input type="file" id="schedule-image-file" accept="image/*" hidden></div>`,async form=>{const seasons=[...form.querySelectorAll('[name=seasons]:checked')].map(e=>e.value);if(!seasons.length)throw Error('至少选择一个季节');const payload={...(item.id?{itemId:item.id}:{}),item:{description:form.elements.description.value,category:form.elements.category.value,seasons,image:draft.image}};if(options){const result=await P().api('/api/engine/schedule',{roleId:id,action:item.id?'updateWardrobe':'addWardrobe',...payload});if(result.state)P().receiveState(result.state);form.closest('dialog').close();options.onSaved?.(result.view);}else{await action(id,item.id?'updateWardrobe':'addWardrobe',payload);P().closePage();}P().toast('穿搭已保存');},'保存',()=>P().refresh());const root=options?dialog:document.querySelector('#overlay');if(!root)return;const file=root.querySelector('#schedule-image-file'),form=root.querySelector('form'),status=root.querySelector('#schedule-image-status');root.querySelector('[data-schedule=pickImage]').onclick=()=>file.click();file.onchange=async()=>{
+  function editWardrobe(id,item={},options){
+    const draft={description:item.description||'',category:item.category||'外出',seasons:item.seasons||['春','夏','秋','冬'],image:item.image||''};
+    const fields=`<div class="schedule-editor">${input('搭配描述','description',draft.description,'textarea','required rows="3" maxlength="2000"')}${select('类别','category',draft.category,[['外出','外出'],['居家','居家'],['睡衣','睡衣'],['运动','运动']])}<fieldset class="schedule-seasons"><legend>适用季节</legend>${['春','夏','秋','冬'].map(s=>`<label><input type="checkbox" name="seasons" value="${s}" ${draft.seasons.includes(s)?'checked':''}>${s}</label>`).join('')}</fieldset><div id="schedule-image-preview">${image(draft.image)}</div>${button('选择穿搭图片','pickImage')}${button('识别图片中的穿搭','describeImage')}<p class="page-note" id="schedule-image-status" role="status">识别结果可继续编辑，保存后才加入衣柜。</p><input type="file" id="schedule-image-file" accept="image/*" hidden></div>`;
+    const dialog=(options?openWardrobeModal:P().openPage)(item.id?'编辑穿搭':'新增穿搭',fields,async form=>{
+      const seasons=[...form.querySelectorAll('[name=seasons]:checked')].map(e=>e.value);
+      if(!seasons.length)throw Error('至少选择一个季节');
+      const payload={...(item.id?{itemId:item.id}:{}),item:{description:form.elements.description.value,category:form.elements.category.value,seasons,image:draft.image}};
+      const operation=item.id?'updateWardrobe':'addWardrobe';
+      if(options){
+        const result=await P().api('/api/engine/schedule',{roleId:id,action:operation,...payload});
+        if(result.state)P().receiveState(result.state);
+        form.closest('dialog')?.close();options.onSaved?.(result.view);
+      }else{
+        await action(id,operation,payload);P().closePage();
+      }
+      P().toast('穿搭已保存');
+    },'保存',()=>P().refresh());
+    const root=options?dialog:document.querySelector('#overlay');
+    if(!root)return;
+    const file=root.querySelector('#schedule-image-file'),form=file.form,status=root.querySelector('#schedule-image-status');
+    const submit=form.querySelector('[type=submit]'),pick=root.querySelector('[data-schedule=pickImage]'),recognize=root.querySelector('[data-schedule=describeImage]');
+    const {description,category}=form.elements,seasons=[...form.querySelectorAll('[name=seasons]')];
+    const edits={description:0,category:0,seasons:0};
+    // The picker dispatches a non-bubbling input event. Track edits on each
+    // control so even a change followed by undo protects the user's choice.
+    for(const [name,controls]of Object.entries({description:[description],category:[category],seasons})){
+      for(const control of controls)for(const event of ['input','change'])control.addEventListener(event,()=>edits[name]++);
+    }
+    const lifeId=()=>document.querySelector('[data-life-root]')?.dataset.lifeRoot;
+    const owner=lifeId();
+    let request=0;
+    const current=n=>n===request&&form.isConnected&&(!options||dialog.open)&&(!owner||lifeId()===id);
+    pick.onclick=()=>file.click();
+    file.onchange=async()=>{
       const selected=file.files[0];
       if(!selected)return;
-      const submit=form.querySelector('[type=submit]'),pick=root.querySelector('[data-schedule=pickImage]'),recognize=root.querySelector('[data-schedule=describeImage]');
+      const n=++request;
       submit.disabled=pick.disabled=recognize.disabled=true;
       status.textContent='正在处理图片…';
       try{
-        const uploaded=window.PipiWardrobeImport?await P().uploadImageData((await window.PipiWardrobeImport.compress(selected)).image):await P().uploadImage(selected);if(!form.isConnected)return;draft.image=uploaded;root.querySelector('#schedule-image-preview').innerHTML=image(draft.image);status.textContent='图片已选择，识别或填写后保存。';
-      }catch(error){status.textContent=error.message;}
-      finally{submit.disabled=pick.disabled=recognize.disabled=false;file.value='';}
-    };root.querySelector('[data-schedule=describeImage]').onclick=async e=>{if(!draft.image){status.textContent='请先选择图片';return;}e.target.disabled=true;status.textContent='正在识别穿搭…';try{const res=await P().api('/api/engine/schedule',{roleId:id,action:options?'identifyWardrobe':'describeOutfit',image:draft.image});const found=res.item;form.elements.description.value=found.description;window.PipiPicker.set(form.elements.category,found.category);form.querySelectorAll('[name=seasons]').forEach(c=>c.checked=found.seasons.includes(c.value));status.textContent='识别完成，请确认描述后保存。';}catch(error){status.textContent=error.message;}finally{e.target.disabled=false;}};}
+        const uploaded=window.PipiWardrobeImport?await P().uploadImageData((await window.PipiWardrobeImport.compress(selected)).image):await P().uploadImage(selected);
+        if(!current(n))return;
+        draft.image=uploaded;root.querySelector('#schedule-image-preview').innerHTML=image(draft.image);
+        status.textContent='图片已选择，识别或填写后保存。';
+      }catch(error){if(current(n))status.textContent=error.message;}
+      finally{if(current(n)){submit.disabled=pick.disabled=recognize.disabled=false;file.value='';}}
+    };
+    recognize.onclick=async()=>{
+      if(!draft.image){status.textContent='请先选择图片';return;}
+      const n=++request,sent={...edits};
+      recognize.disabled=true;status.textContent='正在识别穿搭…';
+      try{
+        const res=await P().api('/api/engine/schedule',{roleId:id,action:options?'identifyWardrobe':'describeOutfit',image:draft.image});
+        if(!current(n))return;
+        const found=res.item;
+        if(sent.description===edits.description)description.value=found.description;
+        if(sent.category===edits.category)window.PipiPicker.set(category,found.category);
+        if(sent.seasons===edits.seasons)for(const box of seasons)box.checked=found.seasons.includes(box.value);
+        status.textContent='识别完成，请确认描述后保存。';
+      }catch(error){if(current(n))status.textContent=error.message;}
+      finally{if(current(n))recognize.disabled=false;}
+    };
+  }
   function editMatter(id,kind,item={}){const isPromise=kind==='Promise';P().openPage((item.id?'编辑':'新增')+(isPromise?'约定':'我的事项'),`<div class="schedule-editor">${input('内容','content',item.content||'','textarea','required maxlength="400"')}${input('日期','date',item.date||item.day||entry(id).view.today||'','date','required')}${input('时间','time',item.time||item.dueHm||item.eventHm||'09:00','time','required')}${isPromise?select('约定类型','type',item.type||'tell',[['tell','到时告诉我'],['do','到时做这件事'],['avoid','避免这件事']]):input('完成后多久回访（小时）','followUpHours',item.followUpHours??(item.followUpAt&&item.dueAt?(item.followUpAt-item.dueAt)/3600000:2),'number','min="1" max="15" step="1" required')}</div>`,async f=>{const data={...(item.id?{id:item.id}:{}),content:f.elements.content.value,date:f.elements.date.value,time:f.elements.time.value,...(isPromise?{type:f.elements.type.value}:{followUpHours:Number(f.elements.followUpHours.value)})};await action(id,'save'+kind,{[isPromise?'promise':'event']:data});P().closePage();P().toast('已保存');},'保存',()=>P().refresh());}
   function editEvent(id,event={}){P().openPage(event.id?'编辑长期事件':'新增长期事件',`<div class="schedule-editor">${input('事件内容','content',event.content||event.title||'','textarea','required maxlength="400"')}${input('开始日期','startDay',event.startDate||entry(id).view.today||'','date','required')}${input('持续天数','durationDays',event.startDate&&event.endDate?Math.round((Date.parse(event.endDate)-Date.parse(event.startDate))/86400000)+1:1,'number','min="1" max="7" step="1" required')}</div>`,async f=>{await action(id,'saveEvent',{event:{...(event.id?{id:event.id}:{}),content:f.elements.content.value,startDate:f.elements.startDay.value,endDate:new Date(Date.parse(f.elements.startDay.value+'T00:00:00Z')+(Number(f.elements.durationDays.value)-1)*86400000).toISOString().slice(0,10)}});P().closePage();P().toast('长期事件已保存');},'保存',()=>P().refresh());}
   function generate(id){const u=entry(id),wardrobe=(u.view.wardrobe||[]).filter(item=>item.category==='外出');P().openPage(u.view.plan?'重写未来安排':'生成今日日程',`<div class="schedule-editor">${note(u.view.plan?'只调整今天尚未发生的安排，过去时段保持原样。':'生成当天日程与穿搭。')}${input('额外安排与想法（选填）','extra','','textarea','rows="3" maxlength="2000"')}${select('指定外出穿搭（选填）','outfitId','',[['','由 TA 自己搭配'],...wardrobe.map(w=>[w.id,w.description])])}</div>`,async f=>{await action(id,'generate',{extra:f.elements.extra.value,outfitId:f.elements.outfitId.value});P().closePage();P().toast(u.view.plan?'日程已更新':'日程已生成');},u.view.plan?'重写未来':'生成',()=>P().refresh());}
   function bind(id){const u=entry(id),root=document.querySelector('.schedule-panel');if(!root)return;bindSleepProfile(root);root.querySelectorAll('[data-schedule-tab]').forEach(b=>b.onclick=()=>{u.tab=b.dataset.scheduleTab;u.original=false;if(u.tab==='history'&&!u.day){u.day=u.view?.today||'';u.view=null;u.error='';}if(u.tab!=='history'&&u.day){u.day='';u.view=null;u.error='';}P().refresh({resetScroll:true});});const run=async work=>{try{await work();}catch(e){P().toast(e.message);}};root.querySelectorAll('[data-schedule]').forEach(b=>{b.disabled=u.busy;b.onclick=()=>run(async()=>{const a=b.dataset.schedule;if(a==='retry'){await load(id);return;}if(a==='generate'){generate(id);return;}if(a==='actual'||a==='original'){u.original=a==='original';P().refresh();return;}if(a==='historyDay'){u.day=b.dataset.day;await load(id);return;}if(a==='addWardrobe'||a==='editWardrobe'){editWardrobe(id,a==='editWardrobe'?u.view.wardrobe.find(i=>i.id===b.dataset.id):{});return;}if(['addPromise','editPromise','addUserEvent','editUserEvent'].includes(a)){const kind=a.endsWith('Promise')?'Promise':'UserEvent';editMatter(id,kind,a.startsWith('edit')?(kind==='Promise'?u.view.promises:u.view.userEvents).find(i=>i.id===b.dataset.id):{});return;}if(a==='addEvent'||a==='editEvent'){editEvent(id,a==='editEvent'?u.view.events.find(i=>i.id===b.dataset.id):{});return;}if(a==='restoreProfileBackup'){P().confirmDialog('恢复生活档案？','将使用所选备份覆盖当前生活档案。',async()=>{await action(id,a,{index:Number(b.dataset.index)});P().toast('生活档案已恢复');},'恢复');return;}if(a==='generateProfile'){P().confirmDialog('生成生活档案？','将根据当前人设重新生成全部生活档案，并覆盖现有档案内容。',async()=>{await action(id,'generateProfile');P().toast('生活档案已生成');},'生成',{destructive:false});return;}if(a==='removeWardrobe'){P().confirmDialog('删除这套穿搭？','保存的这套穿搭将从此好友衣柜移除。',async()=>action(id,a,{itemId:b.dataset.id}),'删除');return;}await action(id,a==='collect'?'collectOutfit':a,a==='collect'?{kind:b.dataset.kind}:b.dataset.id?{id:b.dataset.id}:{});P().toast(a==='collect'?'已收藏到衣柜':'已更新');});});
-    const history=root.querySelector('#schedule-history');if(history)history.onsubmit=e=>{e.preventDefault();run(()=>{window.PipiPicker.validate(history);u.day=history.elements.day.value;return load(id);});};const profile=root.querySelector('#schedule-profile');if(profile)profile.onsubmit=e=>{e.preventDefault();run(async()=>{await action(id,'saveProfile',{profile:Object.fromEntries(profileFields.map(([k])=>[k,profile.elements[k].value]))});P().toast('生活档案已保存');});};const settings=root.querySelector('#schedule-settings');if(settings)settings.onsubmit=e=>{e.preventDefault();const values=Object.fromEntries(new FormData(settings));for(const k of ['enabled','autoGenerate','weatherEnabled','injectIntoChat','syncBioStatus'])values[k]=settings.elements[k].checked;values.longEventProbability=Number(values.longEventProbability);run(async()=>{await action(id,'saveSettings',{settings:values});P().toast('此好友设置已保存');});};}
+    const history=root.querySelector('#schedule-history');
+    if(history){
+      // Closing the calendar redraws the form. Keep its draft local to this view until submit.
+      const day=history.elements.day,view=u.view;
+      if(historyDates.has(view))window.PipiPicker.set(day,historyDates.get(view));
+      day.oninput=()=>historyDates.set(view,day.value);
+      history.onsubmit=e=>{e.preventDefault();run(()=>{window.PipiPicker.validate(history);u.day=day.value;return load(id);});};
+    }
+    const profile=root.querySelector('#schedule-profile');if(profile)profile.onsubmit=e=>{e.preventDefault();run(async()=>{await action(id,'saveProfile',{profile:Object.fromEntries(profileFields.map(([k])=>[k,profile.elements[k].value]))});P().toast('生活档案已保存');});};const settings=root.querySelector('#schedule-settings');if(settings)settings.onsubmit=e=>{e.preventDefault();const values=Object.fromEntries(new FormData(settings));for(const k of ['enabled','autoGenerate','weatherEnabled','injectIntoChat','syncBioStatus'])values[k]=settings.elements[k].checked;values.longEventProbability=Number(values.longEventProbability);run(async()=>{await action(id,'saveSettings',{settings:values});P().toast('此好友设置已保存');});};}
   // The isolated role page reuses the existing editors without adding a nested page or tabs.
   function renderInline(id,view,open,profileDraft){
     const u=entry(id);u.view=view;u.day='';u.revision=P().getState()?.revision;

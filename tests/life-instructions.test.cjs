@@ -11,10 +11,10 @@ test('同框续拍按实际图片顺序认人，来源、体态和重复参考�
   const [shot]=photos.buildShotPrompts({
     role,mode:'edit',sourceImage:'原片',userImage:'合照对象',userText:'我们一起拍',rawPrompt:'合照'
   });
-  assert.deepEqual(shot.references,['原片','正脸','侧脸','体态','合照对象']);
-  assert.match(shot.prompt,/^严格保持参考图2/);
-  assert.match(shot.prompt,/参考图3只补/);
-  assert.match(shot.prompt,/身份复核：角色对照参考图2，另一人对照参考图5/);
+  assert.deepEqual(shot.references,['正脸','侧脸','体态','原片','合照对象']);
+  assert.match(shot.prompt,/^严格保持参考图1/);
+  assert.match(shot.prompt,/参考图2只补/);
+  assert.match(shot.prompt,/身份复核：角色对照参考图1，另一人对照参考图5/);
   const [same]=photos.buildShotPrompts({role,userImage:'正脸',userText:'一起拍'});
   assert.doesNotMatch(same.prompt,/另一人对照/);
 });
@@ -85,12 +85,12 @@ test('朋友圈公开文本统一拦截私密信息，不误伤短数字或普�
 test('日程针对本人及同伴区分线上边界，用户手机状态不由角色日程代入',()=>{
   assert.equal(schedule.containsForbidden('跟同事一起看电影'),false);
   assert.equal(schedule.containsForbidden('不能去你家'),false);
-  assert.equal(schedule.containsForbidden('和你一起看电影'),true);
+  assert.equal(schedule.containsForbidden('和你一起看电影'),false);
   assert.equal(schedule.hasChangeTrigger('记得一小时后发消息',''),true);
   assert.equal(schedule.hasChangeTrigger('下午做什么？',''),false);
   for(const profile of Object.keys(schedule.SLEEP_PROFILES)){
     const prompt=schedule.buildOnlineRules('忙碌',true,profile);
-    assert.match(prompt,/不同的城市.*线下见面.*实时语音或视频通话/);
+    assert.match(prompt,/通过手机线上交流.*居住地点.*按角色设定.*实时语音或视频通话/);
     assert.match(prompt,/手机状态「忙碌」.*已经读到/);
     assert.match(prompt,/character_life.*属于你/);
   }

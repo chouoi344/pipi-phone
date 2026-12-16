@@ -33,12 +33,12 @@ test('主动保持安静只计一次当天次数，不算未回复，也不完�
   assert.equal(Outreach.view(state,roleId,AT).count,1);assert.equal(Outreach.view(state,roleId,AT).unanswered,0);assert.equal(state.engine.data.schedule.userEvents[roleId][0].status,'pending');
   Outreach.errorRelease(state,roleId,ticket,{now:AT});assert.equal(Outreach.view(state,roleId,AT).pending,null);assert.equal(state.engine.data.outreach.records[roleId].retryAt,undefined);
 });
-test('朋友圈保持安静消耗当天额度，换生活机会不重复判断，次日重新计算',async t=>{
+test('朋友圈保持安静不占发圈额度，同一生活机会不重复判断，次日重新计算',async t=>{
   t.mock.timers.enable({apis:['Date'],now:AT});const state=sampleState(),roleId=state.roles[0].id;state.settings.timezone='UTC';state.moments=[];
   Life.saveRoleSettings(state,roleId,{enabled:true,dailyMax:2});let calls=0,at=AT,activity='阅读';
   const run=()=>Life.runNow({getState:()=>state,mutate:fn=>({value:fn(state),state}),roleId,now:at,clock:()=>at,scheduleSnapshot:()=>({day:new Date(at).toISOString().slice(0,10),version:'v',phone:'free',mood:'平静',currentSlot:{activity,startAt:at-60000,endAt:at+3600000}}),modelApi:{call:async()=>{calls++;return {message:{content:'{"skip":true}'}};}}});
-  assert.equal((await run()).status,'skipped');assert.equal(Life.view(state,roleId).todayCount,1);await run();assert.equal(calls,1);
-  activity='散步';await run();assert.equal(calls,2);assert.equal(Life.view(state,roleId).todayCount,2);
-  activity='做饭';assert.equal((await run()).status,'daily-limit');assert.equal(calls,2);assert.equal(state.moments.length,0);
-  at+=86400000;assert.equal((await run()).status,'skipped');assert.equal(calls,3);
+  assert.equal((await run()).status,'skipped');assert.equal(Life.view(state,roleId).todayCount,0);await run();assert.equal(calls,1);
+  activity='散步';assert.equal((await run()).status,'skipped');assert.equal(calls,2);assert.equal(Life.view(state,roleId).todayCount,0);
+  activity='做饭';assert.equal((await run()).status,'skipped');assert.equal(calls,3);assert.equal(state.moments.length,0);
+  t.mock.timers.tick(86400000);at=Date.now();assert.equal((await run()).status,'skipped');assert.equal(calls,4);
 });

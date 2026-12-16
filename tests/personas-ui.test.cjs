@@ -20,8 +20,66 @@ function fixture(){
   const ui=scope.window.PipiPersonas;
   function create(folderId=''){view.querySelector=selector=>selector==='.rp-library'?{dataset:{folder:folderId}}:null;view.querySelectorAll=()=>[{dataset:{rpAction:'create'},set onclick(handler){this.click=handler;nodes.set('create',this);}}];ui.bind('role-personas');nodes.get('create').click();}
   function clickCard(action,id='p1'){const target={dataset:{rpAction:action,id}};view.querySelectorAll=()=>[target];ui.bind('role-personas');target.onclick();}
-  return {ui,state,calls,toasts,node,create,menu:()=>clickCard('menu'),clickCard,get actions(){return actions;},get form(){return form;},get body(){return body;},get title(){return title;},get dialog(){return dialog;},get modalOptions(){return modalOptions;},requestClose:()=>onClose?.(),discard:()=>confirm(),save:()=>submit(form)};
+  return {ui,state,calls,toasts,node,create,bridge:P,view,document:scope.document,menu:()=>clickCard('menu'),clickCard,get actions(){return actions;},get form(){return form;},get body(){return body;},get title(){return title;},get dialog(){return dialog;},get modalOptions(){return modalOptions;},requestClose:()=>onClose?.(),discard:()=>confirm(),save:()=>submit(form)};
 }
+test('zero friends creates directly, offers chat and keeps the existing binding flow for later',async()=>{
+  const f=fixture();
+  f.state.roles=[];f.view.dataset={route:'role-personas'};
+  const render=()=>f.ui.render('role-personas');
+  assert.match(render(),/data-rp-action="create-friend"[^>]*>创建好友/);
+  f.bridge.act=async(type,payload)=>{
+    assert.equal(type,'role.save');assert.equal(payload.rolePersonaId,'p1');
+    assert.ok(!payload.modelId&&!payload.voiceId);
+    f.state.roles.push({id:'new',name:payload.name,rolePersonaId:payload.rolePersonaId});
+    return {createdId:'new'};
+  };
+  f.clickCard('create-friend');await new Promise(resolve=>setImmediate(resolve));
+  f.discard();
+  assert.deepEqual(structuredClone(f.calls.at(-1).view),['chat',{roleId:'new',fromCreation:true}]);
+  f.state.roles[0].rolePersonaId='';
+  assert.match(render(),/data-rp-action="bind"[^>]*>应用给好友/);
+});
+test('local market renders before remote fetch, preserves original excerpt and opens only the linked id',async()=>{
+  const f=fixture(),render=()=>f.ui.render('role-personas');
+  const image='/api/preset-market/builtin/gege/avatar.jpg?v=0123456789abcdef';
+  const item={id:'gege',name:'哥哥',city:'天行市',snippet:'# 身份与关系 <原文>',avatar:image,faceReferences:[image,image,image],bodyReferences:[],personaId:'p1',linked:true};
+  let finish;
+  f.bridge.api=async url=>url.includes('scope=builtin')?{configured:true,builtins:[item]}:new Promise(r=>{finish=r;});
+  f.clickCard('tab-market');await new Promise(resolve=>setImmediate(resolve));
+  assert.match(render(),/# 身份与关系 &lt;原文&gt;/);
+  assert.equal(render().match(/<img /g).length,4);
+  assert.match(render(),/已导入/);
+  finish({configured:true,items:[],error:'远程超时'});await new Promise(resolve=>setImmediate(resolve));
+  assert.doesNotMatch(render(),/加载失败|未连接|还没有连接|远程超时|本步说明/);
+  f.clickCard('builtin-import','gege');
+  assert.deepEqual(f.calls.at(-1).view,['role-persona-detail','p1']);
+  f.state.rolePersonas=[];assert.doesNotMatch(render(),/已导入/);assert.match(render(),/>导入<\/button>/);
+});
+test('a delayed import cannot reopen a persona after leaving the market',async()=>{
+  const f=fixture(),item={id:'gege',name:'哥哥',city:'天行市',snippet:'原文',faceReferences:[],bodyReferences:[]};
+  f.view.dataset={route:'role-personas',pageKey:'market'};
+  let done;
+  f.bridge.api=async url=>url.includes('scope=builtin')?{configured:false,builtins:[item]}:new Promise(resolve=>{done=resolve;});
+  f.clickCard('tab-market');await new Promise(resolve=>setImmediate(resolve));
+  f.clickCard('builtin-import','gege');
+  // A retained view in the navigation stack still has its original pageKey.
+  f.document.querySelector=()=>({dataset:{route:'discover',pageKey:'discover'}});
+  done({created:false,personaId:'p1'});await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(f.calls,[]);
+  assert.match(f.ui.render('role-personas'),/已导入/);
+});
+test('档案忽略同内容回推，不暴露历史开场白，外部改名和绑定变化仍会更新',()=>{
+  const f=fixture(),card=f.state.rolePersonas[0];
+  card.greeting='曾经的第一句话';
+  assert.doesNotMatch(f.ui.render('role-persona-detail',card.id),/开场白|greeting|曾经的第一句话/);
+  f.state.rolePersonas=[{...card}];
+  assert.equal(f.ui.keepDetail(card.id),true);
+  f.state.rolePersonas[0].name='另一窗口的名字';
+  assert.equal(f.ui.keepDetail(card.id),false);
+  assert.match(f.ui.render('role-persona-detail',card.id),/另一窗口的名字/);
+  f.state.roles[0].remark='新备注';
+  assert.equal(f.ui.keepDetail(card.id),false);
+});
 test('AI library has cards, binding names and folders, no example records or skills',()=>{
   const f=fixture(),html=f.ui.render('role-personas');
   assert.match(html,/图书管理员/);assert.match(html,/已绑定：小甲/);assert.match(html,/故事/);assert.doesNotMatch(html,/工具|技能|示例/);

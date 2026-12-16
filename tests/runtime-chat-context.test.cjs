@@ -28,7 +28,7 @@ function fixture(t,{memory=false}={}){
     reads.push({kind:'memory',roleId:id});const result=getMetadata(),data=state.engine.data.memory;
     const rows=state.messages.filter(m=>m.roleId===id&&m.status==='sent'&&['text','voice'].includes(m.type)&&['user','assistant'].includes(m.sender)&&(m.type==='voice'?m.meta?.transcript||m.content||'':m.content||'').trim());
     const lastAt=data.lastExtractedAt?.[id],lastCount=data.lastExtracted?.[id]||0;
-    const pending=(Number.isFinite(lastAt)?rows.filter(m=>m.createdAt>lastAt):rows.slice(lastCount)).slice(-120);
+    const pending=Number.isFinite(lastAt)?rows.filter(m=>m.createdAt>lastAt):rows.slice(lastCount);
     Object.defineProperty(result,Symbol.for('pipi.memoryStats'),{value:{count:rows.length,fresh:pending.length,maxCreatedAt:rows.reduce((at,m)=>Math.max(at,m.createdAt),lastAt||0)}});
     result.messages=Object.freeze(structuredClone(pending.slice(0,24)).map(Object.freeze));return result;
   };
@@ -85,13 +85,14 @@ test('a short memory view and precise fresh counts skip reflection before its or
   assert.equal(f.requests.length,1);assert.ok(f.reads.every(read=>read.kind!=='history'));assert.ok(f.reads.some(read=>read.kind==='memory'));assert.equal(f.state().engine.data.memory.cursors[f.roleId].roundsSinceExtract,1);
 });
 
-test('one new reply reflects a capped backlog in batches of 24 and counts older skipped rows as passed',async t=>{
+test('the threshold reply reflects only the oldest 24 rows of a large backlog',async t=>{
   const f=fixture(t,{memory:true});R.apply(f.state(),'memory',{extractEveryRounds:10,useEmbedding:false});
-  for(let i=0;i<100;i++){f.add('user','积存对话'+i);f.add('assistant','积存回复'+i);}
+  for(let i=0;i<100;i++){f.add('user',i?'积存对话'+i:'我每天给阳台的茉莉浇水');f.add('assistant','积存回复'+i);}
+  f.state().engine.data.memory.cursors={[f.roleId]:{roundsSinceExtract:9}};
   f.api.call=async(s,req)=>{f.requests.push(req);const reflecting=req.messages[0].content.includes('长期记忆提炼器');if(reflecting)assert.equal(s.messages.length,24);return {message:{content:reflecting?JSON.stringify({memories:['每天给阳台的茉莉浇水'],profileUpdates:[]}):'已收到。'},model:f.config,modelId:f.config.id};};
-  f.send('我每天给阳台的茉莉浇水');await until(()=>!f.runtime.isBusy(f.roleId)&&!f.runtime.backgroundBusy);
+  f.send('今天继续聊');await until(()=>!f.runtime.isBusy(f.roleId)&&!f.runtime.backgroundBusy);
   assert.equal(f.requests.length,2);assert.ok(f.reads.every(read=>read.kind!=='history'));
-  // The 202 pending messages include 82 skipped rows and 24 rows in the first batch.
-  assert.equal(f.state().engine.data.memory.lastExtracted[f.roleId],82+24);assert.equal(f.state().engine.data.memory.cursors[f.roleId].backlog,true);
+  assert.match(f.requests[1].messages[1].content,/我每天给阳台的茉莉浇水/);
+  assert.equal(f.state().engine.data.memory.lastExtracted[f.roleId],24);assert.equal(f.state().engine.data.memory.cursors[f.roleId].backlog,true);
   assert.ok(f.state().memories.some(card=>card.content==='每天给阳台的茉莉浇水'));
 });

@@ -18,6 +18,7 @@ test('previews are explicit, natural and contain only permitted message display 
   const plain=Notifications.view(state,first.cursor,102),preview=Notifications.view(state,first.cursor,102,{preview:true});
   assert.deepEqual(Object.keys(plain.messages[0]),['id','roleId','createdAt','expiresAt']);assert.equal(Object.hasOwn(plain.conversations[0],'avatar'),false);assert.doesNotMatch(JSON.stringify(plain),/自然消息|明天见|PRIVATE_|RAW_TRANSACTION/);
   assert.equal(preview.messages[0].preview,'自然消息。 明天见。');assert.deepEqual(preview.messages.slice(1).map(message=>message.preview),['[图片]','我到了。晚点见。','[转账]']);assert.equal(preview.conversations[0].avatar,avatar);assert.doesNotMatch(JSON.stringify(preview),/PRIVATE_|RAW_TRANSACTION|轻笑|耳语|prompt|apiKey/);
+  assert.doesNotMatch(preview.messages[2].preview,/轻笑|耳语/);
   state.roles[0].avatar='https://outside.invalid/avatar.png';assert.equal(Object.hasOwn(Notifications.view(state,first.cursor,102,{preview:true}).conversations[0],'avatar'),false);
   state.roles[0].muted=true;assert.deepEqual(Notifications.view(state,first.cursor,102,{preview:true}).messages,[]);
 });

@@ -59,7 +59,7 @@
       ui.phase='waiting';delete ui.error;paintTranscript(message);return;
     }
     const unknownModel=window.PipiStateSync?.needsMetadata?.()&&sessionWritable();
-    if(!unknownModel&&!window.PipiEngine?.serviceReady('voiceUnderstanding')){ui.phase='error';ui.error='请先在模型设置中选择语音条理解模型。';paintTranscript(message);return;}
+    if(!unknownModel&&!window.PipiEngine?.serviceReady('voiceUnderstanding')){ui.phase='error';ui.error='请先在「发现 → 模型配置」里选择「语音转文字」模型。';paintTranscript(message);return;}
     ui.phase='loading';delete ui.error;paintTranscript(message);
     try{
       const result=await api('/api/voice/transcribe',{messageId:id});
@@ -110,12 +110,19 @@
       if(!session.blobFallback)session.blobFallback=(async()=>{
         try{
           const res=await window.PipiNetwork.request(session.data,{credentials:'same-origin',responseType:'blob'});
-          if(!res.ok||deps.speechSession!==session)return false;
+          if(deps.speechSession!==session)return false;
+          if(!res.ok)return res.status===404&&session.repair?await session.repair():false;
           const blob=await res.blob();
           if(deps.speechSession!==session)return false;
           session.objectUrl=URL.createObjectURL(blob);
           audio.src=session.objectUrl;
-          if(session.phase!=='paused')await audio.play();
+          if(session.phase!=='paused'){
+            try{await audio.play();}
+            catch(error){
+              if(session.repair&&error.name==='NotSupportedError'&&deps.speechSession===session)return await session.repair();
+              return false;
+            }
+          }
           return true;
         }catch{return false;}
       })();
@@ -152,19 +159,26 @@
       void startSpeechAudio(deps.speechSession);
     }
   }
-  async function speakMessage(id) {
+  async function speakMessage(id,repairAudio) {
     const m=deps.state.messages?.find(x=>x.id===id);if(!m)return;
     if(m.meta?.expired?.kind==='voice'){toast('语音已过期，可以查看或复制原文字。');return;}
-    if(deps.speechSession?.id===id){stopSpeech();return;}
+    if(deps.speechSession?.id===id&&!repairAudio){stopSpeech();return;}
     if(!m.meta?.audio&&!(window.PipiStateSync?.needsMetadata?.()&&sessionWritable())&&!window.PipiEngine?.serviceReady('tts')){toast('请先在「发现 → 模型配置 → 发语音模型」配置文字转语音');return;}
     stopSpeech();
-    const session={id,phase:'synthesizing',data:m.meta?.audio};deps.speechSession=session;paintSpeech(id);
+    const session={id,phase:'synthesizing',data:repairAudio?'':m.meta?.audio};deps.speechSession=session;paintSpeech(id);
     try{
       if(!session.data){
-        const result=await api('/api/voice/speak',{messageId:id});
+        const result=await api('/api/voice/speak',{messageId:id,...(repairAudio?{repairAudio}:{})});
         if(result.state)setState(result.state);
         if(deps.speechSession!==session)return;
         session.data=result.audio;
+      }else if(m.type==='text'&&session.data.startsWith('/api/media/')){
+        // Only a previously stored read-aloud gets one server-side check. Never retry a voice message.
+        session.repair=async()=>{
+          if(deps.speechSession!==session||!sessionWritable())return false;
+          await speakMessage(id,session.data);
+          return true;
+        };
       }
       await startSpeechAudio(session);
     }catch(error){if(deps.speechSession===session){stopSpeech();toast(error.message);}}
@@ -253,6 +267,7 @@
     confirm.textContent=sending&&session.mode==='text'?'正在发送…':'确认发送';
   }
   function openVoiceConfirm(session){
+    overlay.lastElementChild?.sheetExit?.finish();
     deps.modalReturnFocus=deps.view.querySelector('[data-record]');deps.modalOpen=true;deps.modalCloseCallback=()=>{if(deps.recordingSession===session)stopRecording(true);};trackModalHistory();
     const seconds=Math.round(session.durationMs/1000),duration=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
     overlay.innerHTML=`<div class="overlay-mask" data-voice-cancel></div><section class="modal-sheet voice-confirm-card" role="dialog" aria-modal="true" aria-label="语音转文字确认" tabindex="-1"><div class="voice-confirm-heading"><span>语音转文字 · 可修改错别字</span><time>${duration}</time></div><div class="voice-confirm-loading" role="status"><div class="pipi-skeleton"></div><div class="pipi-skeleton"></div>正在转为文字…</div><textarea class="voice-confirm-text" maxlength="16000" aria-label="确认发送的文字" hidden></textarea><div class="voice-confirm-error" role="alert" hidden></div><div class="voice-confirm-actions"><button type="button" data-voice-cancel>取消</button><button type="button" data-voice-original>改发原语音</button><button type="button" data-voice-confirm disabled>确认发送</button></div></section>`;
@@ -384,7 +399,7 @@
       toast(window.isSecureContext===false?'这个网址无法使用麦克风，请用 HTTPS 网址再试。':'当前设备暂时无法录音，你仍然可以发文字和图片。');
       return;
     }
-    if(mode==='dictation'&&!(window.PipiStateSync?.needsMetadata?.()&&sessionWritable())&&!window.PipiEngine?.serviceReady('stt')){toast('请先在模型设置中选择录音转文字模型');return;}
+    if(mode==='dictation'&&!(window.PipiStateSync?.needsMetadata?.()&&sessionWritable())&&!window.PipiEngine?.serviceReady('stt')){toast('请先在「发现 → 模型配置」里选择「语音转文字」模型。');return;}
     const input=deps.view.querySelector('#compose-text');if(input){deps.composerSelection=readComposerSelection(input);}
     // Create AudioContext synchronously inside user gesture so iOS Safari unlocks WebAudio cleanly.
     let gestureCtx=null;

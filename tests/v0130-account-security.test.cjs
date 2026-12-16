@@ -7,7 +7,7 @@ const {createApp}=require('../server.cjs'),Proxy=require('../lib/trusted-proxy.c
 const PASSWORD='Original-password-0130',NEW_PASSWORD='Changed-password-0130';
 async function fixture(t,options={}){
   const dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-account-0130-'));let app,origin;
-  async function start(extra={}){app=createApp({dataDir,host:'127.0.0.1',port:0,trustProxy:'',resetPassword:false,providerUrlAllowlist:[],...options,...extra});await app.listen();origin='http://127.0.0.1:'+app.server.address().port;}
+  async function start(extra={}){app=createApp({dataDir,host:'127.0.0.1',port:0,trustProxy:'',providerUrlAllowlist:[],...options,...extra});await app.listen();origin='http://127.0.0.1:'+app.server.address().port;}
   await start();
   t.after(async()=>{await app.close();fs.rmSync(dataDir,{recursive:true,force:true});});
   function device(){
@@ -21,7 +21,7 @@ async function fixture(t,options={}){
     };
     return d;
   }
-  return {device,get app(){return app;},get origin(){return origin;},dataDir,token:()=>fs.readFileSync(path.join(dataDir,'setup-token.txt'),'utf8').trim(),async restart(extra={}){await app.close();await start(extra);}};
+  return {device,get app(){return app;},get origin(){return origin;},dataDir,async restart(extra={}){await app.close();await start(extra);}};
 }
 const ok=r=>{assert.equal(r.status,200,JSON.stringify(r.value));return r.value;};
 const pw=(currentPassword=PASSWORD,newPassword=NEW_PASSWORD,confirmPassword=newPassword)=>({currentPassword,newPassword,confirmPassword});
@@ -43,12 +43,11 @@ test('proxy address resolution trusts only the immediate peer, then walks the ch
   for(const invalid of ['yes','10.0.0.0/33','::1/129','1.2.3.4/not-a-prefix'])assert.throws(()=>Proxy.create(invalid),/TRUST_PROXY/);
 });
 
-test('explicitly protected proxy setup requires its token and HTTPS cookies; status publishes account capabilities',async t=>{
-  const f=await fixture(t,{trustProxy:'loopback',requireSetupToken:true}),a=f.device();
+test('proxy setup requires only a password and uses HTTPS cookies; status publishes account capabilities',async t=>{
+  const f=await fixture(t,{trustProxy:'loopback'}),a=f.device();
   const status=ok(await a.request('/api/status'));
-  assert.equal(status.setupTokenRequired,true);for(const key of ['accountSecurity','momentExclusions'])assert.equal(status[key],true);assert.equal(status.messageLimit,50000);
-  assert.equal((await a.request('/api/setup',{password:PASSWORD})).status,403);
-  const setup=await a.request('/api/setup',{password:PASSWORD,setupToken:f.token()},{'X-Forwarded-Proto':'https','X-Forwarded-For':'198.51.100.2'});
+  assert.equal(Object.hasOwn(status,'setupTokenRequired'),false);for(const key of ['accountSecurity','momentExclusions'])assert.equal(status[key],true);assert.equal(status.messageLimit,50000);
+  const setup=await a.request('/api/setup',{password:PASSWORD},{'X-Forwarded-Proto':'https','X-Forwarded-For':'198.51.100.2'});
   ok(setup);assert.match(setup.headers.get('set-cookie'),/; Secure$/);assert.match(setup.headers.get('set-cookie'),/HttpOnly; SameSite=Strict/);
   const logout=await a.request('/api/logout',{}, {'X-Forwarded-Proto':'https'});ok(logout);assert.match(logout.headers.get('set-cookie'),/Max-Age=0; Secure/);
 });
@@ -122,47 +121,72 @@ test('logging out during a slow TAR restore prevents the old session from replac
   assert.equal(JSON.stringify(FixtureState.readState(f.app.db)),before);assert.deepEqual(fs.readdirSync(path.join(f.dataDir,'.streaming-backup')),[]);
 });
 
-test('RESET_PASSWORD preserves app JSON, requires a persisted one-time token, and cannot reset again on restart',async t=>{
-  const f=await fixture(t),a=f.device(),b=f.device();ok(await a.request('/api/setup',{password:PASSWORD,displayName:'原来的名字'}));
-  ok(await a.request('/api/action',{type:'role.save',payload:{name:'保留好友'}}));ok(await b.request('/api/login',{password:PASSWORD}));
+
+const Password=require('../lib/password-reset.cjs');
+const {DatabaseSync}=require('node:sqlite');
+test('console password reset changes the login, preserves the profile and revokes all sessions',async t=>{
+  const f=await fixture(t),a=f.device(),b=f.device();
+  await assert.rejects(Password.reset(f.app.db,NEW_PASSWORD,NEW_PASSWORD),/首次设置/);
+  ok(await a.request('/api/setup',{password:PASSWORD,displayName:'原来的名字'}));
+  ok(await a.request('/api/action',{type:'role.save',payload:{name:'保留好友'}}));
+  ok(await b.request('/api/login',{password:PASSWORD}));
   const before=JSON.stringify(FixtureState.readState(f.app.db));
-  const output=[],original=console.info;console.info=(...args)=>output.push(args.join(' '));
-  try{await f.restart({resetPassword:true});}finally{console.info=original;}
-  assert.equal(JSON.stringify(FixtureState.readState(f.app.db)),before);assert.equal(f.app.db.prepare('SELECT COUNT(*) AS n FROM sessions').get().n,0);
-  const token=f.token();assert.match(token,/^[a-f0-9]{48}$/);assert.ok(output.some(line=>JSON.parse(line).message.includes('setup-token.txt')&&JSON.parse(line).fields.setupToken==='[已脱敏]'));assert.ok(output.every(line=>!line.includes(token)));
-  assert.equal((await a.request('/api/state')).status,401);assert.equal(ok(await a.request('/api/status')).setupTokenRequired,true);
-  assert.equal((await a.request('/api/setup',{password:NEW_PASSWORD})).status,403);
-  await f.restart({resetPassword:true});assert.equal(f.token(),token);
-  ok(await a.request('/api/setup',{password:NEW_PASSWORD,setupToken:token,displayName:'不得覆盖原名'}));
-  assert.equal(JSON.stringify(FixtureState.readState(f.app.db)),before);assert.equal(fs.existsSync(path.join(f.dataDir,'setup-token.txt')),false);
-  assert.equal((await b.request('/api/setup',{password:PASSWORD,setupToken:token})).status,409);
-  await f.restart({resetPassword:true});assert.equal(ok(await a.request('/api/status')).setupRequired,false);ok(await a.request('/api/login',{password:NEW_PASSWORD}));
+  const stream=await fetch(f.origin+'/api/events',{headers:{Cookie:b.cookie}});
+  const reader=stream.body.getReader();await reader.read();
+  const db=new DatabaseSync(path.join(f.dataDir,'pipi.sqlite'));
+  try{await Password.reset(db,NEW_PASSWORD,NEW_PASSWORD);}finally{db.close();}
+  assert.equal(f.app.db.prepare('SELECT COUNT(*) AS n FROM sessions').get().n,0);
+  assert.equal((await a.request('/api/state')).status,401);
+  assert.equal((await b.request('/api/state')).status,401);
   assert.equal((await b.request('/api/login',{password:PASSWORD})).status,401);
-  await f.restart({resetPassword:false});
-  console.info=()=>{};try{await f.restart({resetPassword:true});}finally{console.info=original;}
-  assert.notEqual(f.token(),token);assert.equal(ok(await a.request('/api/status')).setupRequired,true);
+  assert.equal((await b.request('/api/setup',{password:PASSWORD})).status,409);
+  assert.equal(ok(await a.request('/api/status')).setupRequired,false);
+  ok(await a.request('/api/login',{password:NEW_PASSWORD}));
   assert.equal(JSON.stringify(FixtureState.readState(f.app.db)),before);
+  ok(await a.request('/api/action',{type:'profile.save',payload:{name:'新名称'}}));
+  assert.equal((await reader.read()).done,true);
+  const previous=process.env.RESET_PASSWORD;
+  t.after(()=>{if(previous===undefined)delete process.env.RESET_PASSWORD;else process.env.RESET_PASSWORD=previous;});
+  process.env.RESET_PASSWORD='1';
+  await f.restart();
+  assert.equal(ok(await a.request('/api/state')).profile.name,'新名称');
+  ok(await b.request('/api/login',{password:NEW_PASSWORD}));
+  assert.equal(fs.existsSync(path.join(f.dataDir,'setup-token.txt')),false);
 });
 
-test('a token-file write failure cannot clear the existing password, sessions or reset latch',async t=>{
-  const dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-reset-write-failure-'));let app=createApp({dataDir,host:'127.0.0.1',port:0,trustProxy:'',resetPassword:false});await app.listen();
-  t.after(async()=>{await app.close();fs.rmSync(dataDir,{recursive:true,force:true});});
-  let origin='http://127.0.0.1:'+app.server.address().port;
-  const setup=await fetch(origin+'/api/setup',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({password:PASSWORD})});assert.equal(setup.status,200);await setup.arrayBuffer();const cookie=setup.headers.get('set-cookie').split(';')[0];
-  const before=JSON.stringify(FixtureState.readState(app.db));await app.close();
-  const write=fs.writeFileSync;fs.writeFileSync=(file,...args)=>{if(String(file).startsWith(path.join(dataDir,'.setup-token-reset-')))throw Object.assign(new Error('isolated write failure'),{code:'EACCES'});return write(file,...args);};
-  try{assert.throws(()=>createApp({dataDir,trustProxy:'',resetPassword:true}),error=>error.code==='EACCES');}finally{fs.writeFileSync=write;}
-  app=createApp({dataDir,host:'127.0.0.1',port:0,trustProxy:'',resetPassword:false});await app.listen();origin='http://127.0.0.1:'+app.server.address().port;
-  assert.equal(JSON.stringify(FixtureState.readState(app.db)),before);assert.equal(app.db.prepare("SELECT value FROM meta WHERE key='resetPasswordConsumed'").get(),undefined);
-  const state=await fetch(origin+'/api/state',{headers:{Cookie:cookie}});assert.equal(state.status,200);await state.arrayBuffer();
-  const login=await fetch(origin+'/api/login',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({password:PASSWORD})});assert.equal(login.status,200);await login.arrayBuffer();
-  assert.equal(fs.readdirSync(dataDir).some(name=>name.includes('setup-token')),false);
+for(const pending of [true,false])test('legacy account cannot be reclaimed through first setup, pending reset='+pending,async t=>{
+  const f=await fixture(t),a=f.device();ok(await a.request('/api/setup',{password:PASSWORD,displayName:'原来的名字'}));
+  const token=pending?'a'.repeat(48):'';
+  f.app.db.exec("DELETE FROM meta WHERE key IN ('password','accountInitialized')");
+  f.app.db.prepare("INSERT OR REPLACE INTO meta(key,value) VALUES('setupToken',?)").run(token);
+  if(pending){
+    f.app.db.exec("INSERT INTO meta VALUES('passwordResetPending','1'),('resetPasswordConsumed','1')");
+    fs.writeFileSync(path.join(f.dataDir,'setup-token.txt'),token+'\n');
+  }
+  for(let i=0;i<2;i++){
+    await f.restart();
+    assert.equal((await a.request('/api/state')).status,401);
+    const status=ok(await a.request('/api/status'));
+    assert.equal(status.setupRequired,false);
+    assert.equal(Object.hasOwn(status,'setupTokenRequired'),false);
+    assert.equal((await a.request('/api/setup',{password:PASSWORD,displayName:'不得覆盖原名',setupToken:token})).status,403);
+    assert.equal((await a.request('/api/login',{password:PASSWORD})).value.code,'SETUP_CLOSED');
+    assert.equal(fs.existsSync(path.join(f.dataDir,'setup-token.txt')),false);
+    assert.equal(f.app.db.prepare("SELECT 1 FROM meta WHERE key IN ('setupToken','passwordResetPending','resetPasswordConsumed')").get(),undefined);
+  }
+  await Password.reset(f.app.db,NEW_PASSWORD,NEW_PASSWORD);
+  assert.equal(ok(await a.request('/api/login',{password:NEW_PASSWORD})).state.profile.name,'原来的名字');
 });
 
-test('a reset transaction failure rolls back account rows and restores the previous token file',async t=>{
+test('invalid or failed console password reset preserves old login and sessions',async t=>{
   const f=await fixture(t),a=f.device();ok(await a.request('/api/setup',{password:PASSWORD}));
-  const db=f.app.db,getMeta=key=>db.prepare('SELECT value FROM meta WHERE key=?').get(key)?.value,setMeta=(key,value)=>db.prepare('INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)').run(key,value);
-  const stored=getMeta('password'),tokenFile=path.join(f.dataDir,'setup-token.txt');fs.writeFileSync(tokenFile,'PREVIOUS-TOKEN\n');
-  assert.throws(()=>require('../lib/password-reset.cjs').apply({requested:true,dataDir:f.dataDir,db,getMeta,setMeta,transaction(fn){db.exec('BEGIN IMMEDIATE');try{fn();throw new Error('isolated commit failure');}catch(error){db.exec('ROLLBACK');throw error;}}}),/isolated commit failure/);
-  assert.equal(getMeta('password'),stored);assert.equal(getMeta('resetPasswordConsumed'),undefined);assert.equal(fs.readFileSync(tokenFile,'utf8'),'PREVIOUS-TOKEN\n');assert.equal(fs.readdirSync(f.dataDir).some(name=>name.startsWith('.setup-token-reset-')),false);ok(await a.request('/api/state'));
+  const db=f.app.db;
+  await assert.rejects(Password.reset(db,NEW_PASSWORD,'other'),/不一致/);
+  await assert.rejects(Password.reset(db,'short','short'),/8 至 256/);
+  db.exec("CREATE TRIGGER fail_reset BEFORE DELETE ON sessions BEGIN SELECT RAISE(ABORT,'isolated failure'); END");
+  await assert.rejects(Password.reset(db,NEW_PASSWORD,NEW_PASSWORD),/isolated failure/);
+  db.exec("DROP TRIGGER fail_reset");
+  ok(await a.request('/api/state'));
+  ok(await a.request('/api/login',{password:PASSWORD}));
+  assert.equal((await a.request('/api/login',{password:NEW_PASSWORD})).status,401);
 });

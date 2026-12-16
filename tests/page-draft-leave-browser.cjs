@@ -52,6 +52,7 @@ async function run(engine) {
       headers:{Origin:origin}, data:{displayName:'返回验收', password:'Isolated-Nav-Only-2026'}
     });
     assert.equal(setup.status(), 200);
+    await page.addInitScript(()=>localStorage.setItem('pipi.first-use-notice.seen','1'));
     await page.goto(origin);
     const tap = selector => page.locator(selector).tap();
     const route = name => page.locator('#view[data-route="'+name+'"]').waitFor();
@@ -81,8 +82,7 @@ async function run(engine) {
     report.skin = await page.evaluate(() => PipiSkins.isUnlocked('moon') ? 'moon' : 'waterdrop');
     await page.evaluate(skin => PipiSkins.select(skin), report.skin);
     await tap('#view [data-nav=discover]');
-    await tap('#view [data-action=engine-home]');
-    const openProviders = () => tap('#view [data-engine-action=models]');
+    const openProviders = () => tap('#view [data-action=providers]');
     const openDeepSeek = () => tap('#view [data-provider-toggle=ds]');
     const name = page.locator('#view [data-provider-form=ds] [name=name]');
     const key = page.locator('#view [data-provider-form=ds] [name=key]');
@@ -95,15 +95,16 @@ async function run(engine) {
     const gesture = () => page.evaluate(() => {
       PipiPageState.back('start'); PipiPageState.back('progress', 0.64); PipiPageState.back('commit');
     });
-    const list = {route:'providers', stack:['discover','engine-home'], depth:0, expanded:'', category:'chat', dirty:false};
+    const list = {route:'providers', stack:['discover'], depth:0, expanded:'', category:'chat', dirty:false};
     const edited = {...list, expanded:'ds', dirty:true};
     const prompt = {...edited, depth:1, prompt:'有未保存的修改'};
-    const home = {route:'engine-home', stack:['discover'], depth:0};
+    const home = {route:'discover', stack:[], depth:0};
     await openProviders();
     await route('providers');
     await page.locator('#view [data-provider-toggle=ds]').waitFor();
     await check('list', list);
     await openDeepSeek();
+    await name.fill('');
     await key.fill('LOCAL-TEST-ONLY');
     await page.locator('#view .content').evaluate(el => {el.scrollTop=143;});
     const initial = await check('edited', edited);
@@ -118,10 +119,7 @@ async function run(engine) {
     }
     await header();
     await discard();
-    await page.waitForFunction(() => !document.querySelector('#view [data-provider-form]'));
-    await check('header-discard', list, true);
-    await header();
-    await route('engine-home');
+    await route('discover');
     await check('header-parent', home);
     // Discard from every entry point. Android calls the page-state bridge.
     // Chromium also receives a sequence of native touch events at the left edge.
@@ -139,14 +137,14 @@ async function run(engine) {
       await openProviders();
       await openDeepSeek();
       assert.equal(await key.inputValue(), '', 'discarded key must not reappear');
-      await name.fill('撤销前');
+      await name.fill('');
       await back();
       await alert.waitFor();
       await check(label+'-leave', prompt);
       await discard();
       await check(label+'-discard', list);
       await back();
-      await route('engine-home');
+      await route('discover');
       await check(label+'-parent', home);
     }
 
@@ -156,11 +154,12 @@ async function run(engine) {
     await browserBack();
     await check('clean-back', list);
     await openDeepSeek();
-    await key.fill('LOCAL-TEST-ONLY');
     await tap('#view [data-provider-manual]');
-    await check('child-dialog', {...edited,depth:1});
+    await check('child-dialog', {...edited,dirty:false,depth:1});
     await native();
-    await check('child-closed', edited);
+    await check('child-closed', {...edited,dirty:false});
+    await name.fill('');
+    await key.fill('LOCAL-TEST-ONLY');
     assert.equal(await key.inputValue(), 'LOCAL-TEST-ONLY');
     const preview = await page.evaluate(() => {
       PipiPageState.back('start',0,'right');
@@ -171,7 +170,7 @@ async function run(engine) {
     });
     assert.equal(preview, true, 'swipe must not expose model settings underneath the provider');
     await check('cancel-gesture', edited);
-    await header();
+    await native();
     await browserBack();
     await check('cancel-via-history', edited);
     await browserBack();
@@ -183,66 +182,50 @@ async function run(engine) {
     await page.evaluate(() => { Pipi.goBack(); Pipi.goBack(); });
     await check('double-back', edited);
 
-    // A second card can have its own draft. Discarding one must keep the other.
+    // Incomplete edits block both card and category changes until explicitly discarded.
     const second = () => tap('#view [data-provider-toggle=second]');
-    const otherName = page.locator('#view [data-provider-form=second] [name=name]');
-    await second();
-    await native();
-    await check('clean-card-with-hidden-draft', {...list,dirty:true});
-    await second();
-    await otherName.fill('另一张卡片的内容');
-    await openDeepSeek();
-    await header();
-    await discard();
-    await check('keep-unrelated', {...list,dirty:true});
-    await second();
-    assert.equal(await otherName.inputValue(), '另一张卡片的内容');
-    await tap('#view [data-model-category=tts]');
-    await second();
-    await otherName.fill('仅语音分类的草稿');
-    await browserBack();
-    await discard();
-    await check('keep-category', {...list,category:'tts',dirty:true});
+    await second();await alert.waitFor();await resume();
+    assert.equal(await key.inputValue(),'LOCAL-TEST-ONLY');
+    await second();await alert.waitFor();await discard();
+    await check('switch-card', {...list,expanded:'second'});
+    await page.locator('#view [data-provider-form=second] [name=name]').fill('');
+    await tap('#view [data-model-category=tts]');await alert.waitFor();await resume();
+    await check('keep-category', {...edited,expanded:'second'});
+    await tap('#view [data-model-category=tts]');await alert.waitFor();await discard();
+    await check('discard-category', {...list,category:'tts'});
     await tap('#view [data-model-category=chat]');
-    await second();
-    assert.equal(await otherName.inputValue(), '另一张卡片的内容');
-    await second();
-    await header();
-    await resume();
-    await check('list-resume', {...list,dirty:true});
-    await browserBack();
-    await discard();
-    await route('engine-home');
+    await header();await route('discover');
     await check('list-discard', {...home,dirty:false});
 
-    // Returning from far down a long configuration should reveal its parent row.
+    // Discarding a long card should bring its header back into the shortened list.
     await openProviders();
     await tap('#view [data-model-category=image]');
     const longRow = page.locator('#view [data-provider-toggle=image-5]');
     await longRow.tap();
-    await page.locator('#view [data-provider-form=image-5] [name=name]').fill('取消变更');
-    await page.locator('#view .content').evaluate(el => {el.scrollTop = el.scrollHeight;});
+    await page.locator('#view [data-provider-form=image-5] [name=name]').fill('');
+    const oldTop = await page.locator('#view .content').evaluate(el => {el.scrollTop = el.scrollHeight;return el.scrollTop;});
     await browserBack();
     await discard();
-    await check('long-list', {...list,category:'image'}, true);
-    const rowBox = await longRow.boundingBox();
-    assert.ok(rowBox.y >= 0 && rowBox.y + rowBox.height <= 844, 'the parent row should stay in view');
+    const collapsed=await check('long-list', {...list,category:'image'}, true);
+    assert.ok(collapsed.scroll<oldTop);
+    assert.ok(await longRow.evaluate(button=>{
+      const rect=button.getBoundingClientRect(),content=button.closest('.model-repo'),frame=content.getBoundingClientRect();
+      return rect.top>=frame.top-1&&rect.bottom<=frame.bottom+1&&!content.querySelector('[data-repo-tail]').offsetHeight;
+    }));
     await tap('#view [data-model-category=chat]');
     await browserBack();
-    await route('engine-home');
+    await route('discover');
 
     // New, unsaved providers disappear on discard. The parent list stays put.
     await openProviders();
     await tap('#view [data-provider-add]');
-    await tap('#overlay [data-template=deepseek]');
+    await tap('#overlay [data-template=compatible]');
     await settle();
     assert.equal(await page.locator('#view [data-provider-toggle]').count(), 3);
     await browserBack();
     await discard();
     await check('new-provider-discard', list, true);
     assert.equal(await page.locator('#view [data-provider-toggle]').count(), 2);
-    await browserBack();
-    await route('engine-home');
     await browserBack();
     await route('discover');
     await check('root', {route:'discover',depth:0,stack:[]});
@@ -254,6 +237,7 @@ async function run(engine) {
     const chatId = await page.evaluate(() => history.state.route.arg);
     await tap('#view [data-action=configure-chat-model]');
     await openDeepSeek();
+    await name.fill('');
     await key.fill('LOCAL-TEST-ONLY');
     await native();
     await discard();

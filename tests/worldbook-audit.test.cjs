@@ -14,16 +14,29 @@ function fixture(entries,settings={}){
   const lookup=(text,cap)=>WB.resolveForRole(s,a,{messages:[{type:'text',content:text}],maxContextTokens:cap});
   return {s,a,b,lookup};
 }
-function preview(s,text){
+function preview(s,text,{readiness=true}={}){
   const input={value:text},output={},tokens={};
   const selectors={'[data-wb-test-input]':input,'[data-wb-test-out]':output,'[data-wb-tok]':tokens};
-  const view={querySelector:key=>selectors[key]||null,querySelectorAll:()=>[]};
-  const window={Pipi:{getState:()=>s,esc:String}};
-  const ctx=vm.createContext({window,document:{querySelector:()=>view}});
-  for(const name of ['worldbook-patterns','worldbooks'])vm.runInContext(fs.readFileSync(require.resolve('../public/'+name+'.js'),'utf8'),ctx);
-  window.PipiWorldbooks.bind('worldbooks');input.oninput();
+  const tester={dataset:{wbAction:'tester'}};
+  const view={classList:{add(){}},querySelector:key=>selectors[key]||null,querySelectorAll:key=>key==='[data-wb-action]'?[tester]:[]};
+  const window={PipiPicker:{select:()=>''},Pipi:{openModal(){},getState:()=>s,esc:String}};
+  const ctx=vm.createContext({window,URL,document:{querySelector:()=>view}});
+  const scripts=['chat-readiness','worldbook-patterns','worldbooks'];
+  for(const name of scripts)if(readiness||name!=='chat-readiness')vm.runInContext(fs.readFileSync(require.resolve('../public/'+name+'.js'),'utf8'),ctx);
+  window.PipiWorldbooks.bind('worldbooks');tester.onclick();input.oninput();
   return {html:output.innerHTML,tokens:tokens.textContent};
 }
+test('离线单句估算使用自动窗口和输入上限的较小值',()=>{
+  const {s}=fixture([],{tokenBudget:1500});
+  const model={id:'main',model:'fixture',kind:'chat',sourceId:'site',capabilities:['text'],maxContextTokens:0,discovery:{maxContextTokens:16000,maxInputTokens:2048}};
+  s.settings.ai={assign:{chat:model.id},sources:[{id:'site',baseUrl:'https://test.invalid',keySet:true}],models:[model]};
+  assert.match(preview(s,'').tokens,/约 0 \/ 512T/);
+  model.maxContextTokens=4096;
+  assert.match(preview(s,'').tokens,/约 0 \/ 1024T/);
+  assert.match(preview(s,'',{readiness:false}).tokens,/约 0 \/ 1500T/);
+  model.enabled=false;
+  assert.match(preview(s,'').tokens,/约 0 \/ 1500T/);
+});
 test('空关键词的非常驻导入项保留为停用草稿，不污染私聊和公开朋友圈',()=>{
   const {s,a,lookup}=fixture([],{affectMoments:true});
   S.apply(s,'worldbook.import',{raw:{entries:[

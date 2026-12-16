@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const {appFunction,installChatFixture}=require('./fixtures/app-source.cjs');
 const source=name=>fs.readFileSync(path.join(__dirname,'..','public',name),'utf8');
 const app=source('app.js'),features=source('features.js');
 function block(source,start,end){
@@ -11,11 +12,11 @@ function block(source,start,end){
 const key='pipi.tab.failed',scope='a'.repeat(64);
 const draft=requestId=>({roleId:'alice',text:'好',requestId});
 const receipt=(id,overrides={})=>({id:'m-'+id,roleId:'alice',sender:'user',clientRequestId:id,type:'text',content:'好',status:'sent',...overrides});
-function page(storage=new Map()){
+function page(storage=new Map(),{omitGuard=false}={}){
   const removed=[],requests=[],notices=[];
   const context=vm.createContext({
     state:null,pendingSends:new Map(),failedSends:new Map(),authEpoch:1,sessionConfirmed:true,sessionScope:scope,
-    imageVariants:true,window:{},sessionWritable:()=>false,commentDrafts:new Map(),
+    imageVariants:true,window:{},localMode:'online',syncVisibleChatRead(){},commentDrafts:new Map(),
     view:{querySelector:selector=>({remove:()=>removed.push(selector)})},
     route:{name:'chat',arg:'alice'},composeText:'下一条还在写',composerSelection:{start:1,end:2},
     sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
@@ -24,13 +25,18 @@ function page(storage=new Map()){
     showPendingSend:item=>context.pendingSends.set(item.requestId,item),
     removePendingSend:id=>context.pendingSends.delete(id),
   });
+  installChatFixture(context);
+  const {settings}=context.state;
+  context.state=null;
   vm.runInContext([
+    block(app,'  const sessionWritable=','  let bootRetryTimer'),
+    omitGuard?'':appFunction('needsChatModel','app'),
     block(features,'  const recoveryKeys=','  function resetDrafts('),
     "window.PipiFeatures={restoreDrafts,saveFailedDrafts:()=>saveDrafts('failed')};",
     block(app,'  function setState(','  function onStateChange('),
     block(app,'  async function submitOutgoing(','  function openFailedSend('),
   ].join('\n'),context);
-  const deliver=(revision,...messages)=>context.setState({revision,messages,roles:[{id:'alice'},{id:'bob'}]});
+  const deliver=(revision,...messages)=>context.setState({revision,messages,settings,roles:[{id:'alice'},{id:'bob'}]});
   const fail=async id=>{
     const sending=context.submitOutgoing(draft(id));
     requests.at(-1).reject(new Error('未收到回执'));
@@ -82,4 +88,20 @@ test('reload first restores the signed-in tab, then removes acknowledged drafts 
   assert.equal(next.context.state.messages[0].status,'error');
   assert.equal(next.requests.length,0);
   assert.equal(next.context.composeText,'下一条还在写');
+});
+test('a missing send guard, readiness script or status method cannot start a send or change the draft',async()=>{
+  for(const missing of ['guard','script','status']){
+    const f=page(new Map(),{omitGuard:missing==='guard'}),c=f.context;
+    f.deliver(1);
+    if(missing==='script')delete c.window.PipiChatReadiness;
+    if(missing==='status')delete c.window.PipiChatReadiness.status;
+    c.failedSends.set('earlier',draft('earlier'));
+    const sending=c.submitOutgoing(draft('blocked'));
+    assert.equal(f.requests.length,0,missing);
+    assert.equal(await sending,false);
+    assert.equal(c.pendingSends.size,0);
+    assert.deepEqual([...c.failedSends.keys()],['earlier']);
+    assert.equal(c.composeText,'下一条还在写');
+    assert.deepEqual(c.composerSelection,{start:1,end:2});
+  }
 });

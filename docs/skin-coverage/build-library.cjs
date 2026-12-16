@@ -68,7 +68,7 @@ const components=parts.map(([name,group,scene,sel,note])=>{
   check(fs.existsSync(path.join(__dirname,'samples',scene+'-'+skin+'.jpg')),scene+' missing');
   rects[skin]=box;
  }
- const route=({receipt:'chat',bills:'wallet',management:'moments',invite:'moments',market:'role-personas',provider:'providers',relay:'providers',note:'favorites',post:'moments',menu:'chats',sheet:'me',toast:'me',confirm:'me'})[scene]||scene;
+ const route=({'friend-pat':'role-config',receipt:'chat',bills:'wallet',management:'moments',invite:'moments',market:'role-personas','market-empty':'role-personas','market-detail':'role-persona-detail',provider:'providers',relay:'providers',note:'favorites',post:'moments',menu:'chats',sheet:'me',toast:'me',confirm:'me'})[scene]||scene;
  const entry=pages.find(p=>p.name===route);
  const js=[...new Set(keys.flatMap(k=>r.records.filter(x=>(x.selector||'').split(/(?=[.#])/).includes(k)||x.attributes?.class?.split(/\s+/).includes(k.slice(1))||x.attributes?.id===k.slice(1)).sort((a,b)=>Number(b.routes?.includes(route))-Number(a.routes?.includes(route))).map(fileAt).slice(0,4)))];
  const css=[];

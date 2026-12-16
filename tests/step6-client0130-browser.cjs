@@ -15,7 +15,7 @@ async function run(width,height,skin,legacy=false){
  const loginOther=async pass=>{const other=await browser.newContext();others.push(other);const response=await other.request.post(base+'/api/login',{data:{password:pass},headers:{Origin:base}});assert.equal(response.status(),200);return other;};
  try{
   if(legacy)await page.route('**/api/status',async route=>{const response=await route.fetch(),json=await response.json();delete json.accountSecurity;delete json.messageLimit;delete json.momentExclusions;await route.fulfill({response,json});});
-  await page.goto(base);await page.locator('[name=displayName]').fill('第六阶段隔离用户');await page.locator('[name=password]').fill(password);await page.locator('[name=confirmPassword]').fill(password);await page.locator('#auth-form [type=submit]').click();await page.locator('#view[data-route=chats]').waitFor();await page.evaluate(skin=>document.documentElement.dataset.skin=skin,skin);
+  await page.goto(base);await page.locator('#dismiss-notice').click();await page.locator('[name=displayName]').fill('第六阶段隔离用户');await page.locator('[name=password]').fill(password);await page.locator('[name=confirmPassword]').fill(password);await page.locator('#auth-form [type=submit]').click();await page.locator('#view[data-route=chats]').waitFor();await page.evaluate(skin=>document.documentElement.dataset.skin=skin,skin);
   if(legacy){await check('legacy status hides account entry and disables the new message warning',async()=>{await route(page,'settings');assert.equal(await page.locator('[data-action=account-security]').count(),0);await page.evaluate(()=>window.Pipi.showView('account-security'));assert.equal(await page.locator('#view').getAttribute('data-route'),'settings');await page.evaluate(()=>window.PipiMessageLimit.check({messages:{length:45000},settings:{timezone:'Asia/Shanghai'}}));assert.doesNotMatch(await page.locator('#toast').textContent(),/消息快到上限/);assert.equal(requests.filter(request=>request.path.startsWith('/api/account')).length,0);assert.equal(await page.evaluate(()=>window.Pipi.supportsMomentExclusions()),false);});return;}
   await check('account page counts three valid sessions and revokes only the other devices',async()=>{const one=await loginOther(password),two=await loginOther(password);await route(page,'settings');await page.locator('[data-action=account-security]').click();await page.locator('#view .account-content').getByText('3 个',{exact:true}).waitFor();await page.locator('[data-account-revoke]').click();await page.locator('#alert-confirm').click();await page.locator('#view .account-content').getByText('1 个',{exact:true}).waitFor();assert.equal((await one.request.get(base+'/api/state')).status(),401);assert.equal((await two.request.get(base+'/api/state')).status(),401);assert.equal((await context.request.get(base+'/api/state')).status(),200);assert.equal(await page.locator('[data-account-revoke]').isDisabled(),true);});
   await check('password sheet cancels outside, keeps failed fields and changes password without logging out this device',async()=>{const other=await loginOther(password);await page.locator('[data-account-password]').click();await page.locator('#overlay [name=newPassword]').fill(newPassword);await page.locator('#overlay').click({position:{x:120,y:120}});await page.waitForFunction(()=>!document.querySelector('#overlay [name=newPassword]'));await page.locator('[data-account-password]').click();await page.locator('#overlay [name=currentPassword]').fill(password);await page.locator('#overlay [name=newPassword]').fill(newPassword);await page.locator('#overlay [name=confirmPassword]').fill('Different-Step6-0130');const count=requests.filter(request=>request.path==='/api/account/password').length;await page.locator('#overlay .modal-submit').click();await page.getByText('两次输入的新密码不一致',{exact:true}).waitFor();assert.equal(requests.filter(request=>request.path==='/api/account/password').length,count);await page.locator('#overlay [name=currentPassword]').fill('Incorrect-Old-Password');await page.locator('#overlay [name=confirmPassword]').fill(newPassword);await page.locator('#overlay .modal-submit').click();await page.waitForFunction(()=>document.querySelector('.modal-error')?.textContent&&!document.querySelector('.modal-error').textContent.includes('不一致'));assert.equal(await page.locator('#overlay [name=newPassword]').inputValue(),newPassword);await shot(page,'password-'+skin+'-'+width+'.png');await page.locator('#overlay [name=currentPassword]').fill(password);await page.locator('#overlay .modal-submit').click();await page.waitForFunction(()=>!document.querySelector('#overlay [name=newPassword]'));assert.match(await page.locator('#toast').textContent(),/密码已修改.*其他设备需要重新登录/);assert.equal((await other.request.get(base+'/api/state')).status(),401);assert.equal((await context.request.get(base+'/api/state')).status(),200);const latest=await loginOther(newPassword);assert.equal((await latest.request.get(base+'/api/state')).status(),200);});
@@ -47,8 +47,46 @@ async function run(width,height,skin,legacy=false){
   assert.deepEqual(errors,[]);
  }catch(error){await page.screenshot({path:path.join(out,'failure-'+skin+'-'+width+'.png')});console.error((await page.locator('body').innerText()).slice(-1100));throw error;}finally{await Promise.all(others.map(other=>other.close()));await context.close();await app.close();await fs.writeFile(path.join(out,'results.json'),JSON.stringify({results,errors},null,2));}
 }
-async function tokenRequired(){
- const dataDir=await fs.mkdtemp(path.join(os.tmpdir(),'pipi-setup-token-ui-')),app=createApp({host:'127.0.0.1',port:0,dataDir,trustProxy:'loopback',requireSetupToken:true});await app.listen();const context=await browser.newContext({viewport:{width:390,height:844}}),page=await context.newPage(),errors=[],setups=[];page.on('pageerror',error=>errors.push(error.message));page.on('request',request=>{if(new URL(request.url()).pathname==='/api/setup')setups.push(request.url());});
- try{await page.goto('http://127.0.0.1:'+app.server.address().port);const token=page.locator('[name=setupToken]');assert.equal(await token.evaluate(el=>el.required),true);assert.equal(await token.getAttribute('placeholder'),'请输入服务器提供的设置令牌');await page.locator('[name=displayName]').fill('令牌必填隔离用户');await page.locator('[name=password]').fill(password);await page.locator('[name=confirmPassword]').fill(password);await page.locator('#auth-form [type=submit]').click();assert.equal(setups.length,0);await token.fill('isolated-incorrect-token');await page.locator('#auth-form [type=submit]').click();await page.locator('.auth-error:not(:empty)').waitFor();await shot(page,'setup-token-required-390.png');await token.fill((await fs.readFile(path.join(dataDir,'setup-token.txt'),'utf8')).trim());await page.locator('#auth-form [type=submit]').click();await page.locator('#view[data-route=chats]').waitFor();assert.deepEqual(errors,[]);results.push({width:390,name:'explicitly protected proxy setup requires the actual token and keeps the password form after a wrong token',passed:true});console.log('PASS setup token required');}finally{await context.close();await app.close();await fs.writeFile(path.join(out,'results.json'),JSON.stringify({results,errors},null,2));}
+async function firstSetup(){
+ const dataDir=await fs.mkdtemp(path.join(os.tmpdir(),'pipi-first-setup-ui-'));
+ const app=createApp({host:'127.0.0.1',port:0,dataDir,trustProxy:'loopback'});
+ await app.listen();
+ const context=await browser.newContext({viewport:{width:390,height:844}}),page=await context.newPage(),errors=[],setups=[];
+ page.on('pageerror',error=>errors.push(error.message));
+ page.on('request',request=>{if(new URL(request.url()).pathname==='/api/setup')setups.push(Object.keys(request.postDataJSON()).sort());});
+ const fields=()=>page.locator('#auth-form input').evaluateAll(inputs=>inputs.map(input=>input.name));
+ try{
+  await page.goto('http://127.0.0.1:'+app.server.address().port);
+  await page.locator('#dismiss-notice').click();
+  await page.locator('#dismiss-notice').waitFor({state:'detached'});
+  assert.deepEqual(await fields(),['displayName','password','confirmPassword']);
+  await shot(page,'first-setup-390.png');
+  await page.locator('[name=displayName]').fill('首次使用隔离用户');
+  await page.locator('[name=password]').fill(password);
+  await page.locator('[name=confirmPassword]').fill(newPassword);
+  await page.locator('#auth-form [type=submit]').click();
+  await page.getByText('两次输入的密码不一致',{exact:true}).waitFor();
+  assert.equal(setups.length,0);
+  await page.locator('[name=confirmPassword]').fill(password);
+  await page.locator('#auth-form [type=submit]').click();
+  await page.locator('#view[data-route=chats]').waitFor();
+  assert.deepEqual(setups,[['displayName','password']]);
+  await context.clearCookies();
+  await page.reload();
+  await page.locator('#auth-form [name=password]').waitFor();
+  assert.deepEqual(await fields(),['password']);
+  await page.locator('[name=password]').fill(password);
+  await page.locator('#auth-form [type=submit]').click();
+  await page.locator('#view[data-route=chats]').waitFor();
+  assert.equal(setups.length,1);
+  assert.deepEqual(errors,[]);
+  results.push({width:390,name:'first setup submits only name and password and later login only asks for password',passed:true});
+  console.log('PASS first setup and login');
+ }finally{
+  await context.close();
+  await app.close();
+  await fs.rm(dataDir,{recursive:true,force:true,maxRetries:3});
+  await fs.writeFile(path.join(out,'results.json'),JSON.stringify({results,errors},null,2));
+ }
 }
-(async()=>{await fs.mkdir(out,{recursive:true});browser=await chromium.launch({headless:true,executablePath:process.env.PIPI_BROWSER_EXECUTABLE});if(process.argv.includes('--token-only'))await tokenRequired();else{for(const skin of ['classic','waterdrop'])for(const size of [[390,844],[1280,900]])await run(...size,skin);if(!visualOnly&&!warningOnly)await run(390,844,'classic',true);}console.log(JSON.stringify({passed:results.length,out}));})().catch(error=>{console.error(error);process.exitCode=1;}).finally(async()=>{await browser?.close();});
+(async()=>{await fs.mkdir(out,{recursive:true});browser=await chromium.launch({headless:true,executablePath:process.env.PIPI_BROWSER_EXECUTABLE});if(!visualOnly&&!warningOnly)await firstSetup();if(!process.argv.includes('--setup-only')){for(const skin of ['classic','waterdrop'])for(const size of [[390,844],[1280,900]])await run(...size,skin);if(!visualOnly&&!warningOnly)await run(390,844,'classic',true);}console.log(JSON.stringify({passed:results.length,out}));})().catch(error=>{console.error(error);process.exitCode=1;}).finally(async()=>{await browser?.close();});

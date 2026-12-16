@@ -457,7 +457,7 @@
   function friendConfigSection(){
     return `<section class="section">${plainCell('好友配置','open-role-config')}${plainCell('TA 的提醒','role-reminders')}</section>`;
   }
-  function renderRoleConfig(){const r=roleById(deps.route.arg);if(!r)return header('好友配置',{back:true});const refCount=(r.faceReferences?.length||0)+(r.bodyReferences?.length||0);const imageSummary=r.imageMode==='off'?'已关闭生图':refCount?'已上传 '+refCount+' 张':'已开启';const wbCount=window.PipiWorldbooks?.countActiveBooksForRole?.(r.id)||0;const wbSummary=wbCount?'已生效 '+wbCount+' 本':'';return header('好友配置',{back:true})+`<div class="content page-content"><section class="section">${plainCell('角色资料','edit-role')}${plainCell('共同记忆','memories',String((deps.state.memories||[]).filter(m=>m.roleId===r.id).length)+' 条')}${plainCell('关联世界书','role-worldbooks',wbSummary)}${plainCell('TA 的表情库','role-stickers',String((r.stickers||[]).length)+' 张')}</section><section class="section">${plainCell('日程与穿搭','edit-role-schedule',deps.state.engine?.data?.schedule?.days?.[r.id]?.outfit?'已有日程':(r.schedulePrompt?'已设偏好':'未设置'))}${plainCell('TA 的声音','edit-role-voice',r.voiceId||'跟随全局')}${plainCell('人物参考图与生图','edit-role-selfie',imageSummary)}${plainCell('日常联系','edit-role-outreach',r.outreachEnabled?'已开启':'未开启')}</section><section class="section"><button class="cell centered-cell danger" data-action="delete-role">删除角色</button></section></div>`;}
+  function renderRoleConfig(){const r=roleById(deps.route.arg);if(!r)return header('好友配置',{back:true});const refCount=(r.faceReferences?.length||0)+(r.bodyReferences?.length||0);const imageSummary=r.imageMode==='off'?'已关闭生图':refCount?'已上传 '+refCount+' 张':'已开启';return header('好友配置',{back:true})+`<div class="content page-content"><section class="section">${plainCell('角色资料','edit-role')}${plainCell('共同记忆','memories',String((deps.state.memories||[]).filter(m=>m.roleId===r.id).length)+' 条')}${plainCell('TA 的表情库','role-stickers',String((r.stickers||[]).length)+' 张')}</section><section class="section">${plainCell('日程与穿搭','edit-role-schedule',deps.state.engine?.data?.schedule?.days?.[r.id]?.outfit?'已有日程':(r.schedulePrompt?'已设偏好':'未设置'))}${plainCell('TA 的声音','edit-role-voice',r.voiceId||'跟随全局')}${plainCell('人物参考图与生图','edit-role-selfie',imageSummary)}${plainCell('日常联系','edit-role-outreach',r.outreachEnabled!==false?'已开启':'未开启')}</section><section class="section"><button class="cell centered-cell danger" data-action="delete-role">删除角色</button></section></div>`;}
   function renderContactSettings(){const r=roleById(deps.route.arg);return header('资料设置',{back:true})+`<div class="content page-content">${friendConfigSection()}<section class="section">${plainCell('设置备注和标签','contact-remark',(r?.tags||[]).join('、')||r?.remark||'未填写')}${plainCell('把 TA 推荐给朋友','coming-contact-card')}${toggleCell('设为星标朋友','toggle-star',!!r?.starred)}${plainCell('朋友权限','contact-permissions')}</section><section class="section">${toggleCell('加入黑名单','toggle-block',!!r?.permissions?.blocked)}</section><section class="section"><button class="cell centered-cell danger" data-action="delete-role">删除联系人</button></section></div>`;}
   function renderContactPermissions(){
     const r=roleById(deps.route.arg);if(!r)return header('朋友权限',{back:true})+'<div class="empty">联系人不存在</div>';
@@ -506,24 +506,29 @@
   }
   function editProfileField(key){
     const labels={name:'名字',wechatId:'屁屁机号',region:'地区',bio:'个性签名',patText:'拍一拍'},p=deps.state.profile||{};
-    const body=field(labels[key],key,p[key]||'','',key==='bio'?'textarea':'text',key==='patText'?'填写“拍了拍我”后面的内容，留空可恢复默认。':'')+(key==='patText'?'<span class="rp-pat-preview" id="profile-pat-preview"></span>':'');
-    openModal(labels[key],body,async form=>{
+    const isPat=key==='patText';
+    const body=isPat?`<div class="pat-editor">
+      <p class="pat-sentence" id="profile-pat-preview"></p>
+      <label class="pat-input-row"><span>朋友拍了拍我</span><input type="text" name="patText" aria-label="拍一拍后缀" maxlength="100" value="${esc(p.patText||'')}" placeholder="如：的肩膀（选填）"></label>
+      <p class="pat-help">朋友双击你头像拍一拍时显示，留空则仅显示“拍了拍我”。</p>
+    </div>`:field(labels[key],key,p[key]||'','',key==='bio'?'textarea':'text');
+    openModal(isPat?'设置拍一拍':labels[key],body,async form=>{
       const raw=formValues(form)[key],value=key==='wechatId'&&raw===p[key]?raw:raw.trim();
       if(key==='name'&&!value)throw new Error('名字不能为空');
       if(key==='wechatId')checkWechatId(value,p.wechatId);
       await act('profile.save',{[key]:value});
-      if(form.isConnected){closeModal();refresh();}
-    });
-    if(key==='patText'){
+      if(form.isConnected){closeModal(!isPat);refresh();}
+    },isPat?'完成':'保存');
+    if(isPat){
       const pat=overlay.querySelector('[name=patText]'),patPreview=overlay.querySelector('#profile-pat-preview');
-      pat.maxLength=100;
+      if(pat.form?.dataset)pat.form.dataset.confirmDiscard='拍一拍的修改还没有完成。';
       const previewPat=()=>{patPreview.textContent='“朋友”拍了拍我'+formatPatSuffix(pat.value);};
       pat.oninput=previewPat;previewPat();
     }
   }
   function openConnectionDiagnostics(){
     const rows=connection.diagnostics(),text=rows.map(row=>JSON.stringify(row)).join('\n');
-    openModal('连接诊断','<p class="page-note">最近 50 条记录仅保存在本机。</p><button type="button" class="secondary-btn" data-copy-checkup>复制完整体检单</button><pre class="page-note">'+esc(text||'暂无记录')+'</pre>',()=>copyText(text),'复制');
+    openModal('连接诊断','<p class="page-note">最近 50 条记录仅保存在本机。</p><button type="button" class="secondary-btn" data-copy-checkup>复制完整体检单</button>',()=>copyText(text),'复制诊断');
     overlay.querySelector('[data-copy-checkup]').onclick=()=>window.PipiUsage.copyCheckup(true);
   }
   function checkupEnvironment(){
@@ -602,10 +607,14 @@
     if(local||window.PipiAndroidPage)components.push(['Javet','Apache-2.0']);
     if(!local)components.push(['sharp','Apache-2.0'],['libvips','LGPLv3+'],['Caddy（服务器镜像）','Apache-2.0']);
     if(window.__pipiFcmNotices===true)components.push(['Firebase Cloud Messaging','可选推送']);
+    const weatherCredit=[
+      '<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>',
+      '<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>'
+    ];
     const credits=[
       ['界面',[['Tencent WeUI / weui-icon','MIT'],['LiangNiang/fake-world','GPLv3']]],
       ['图像',[['Lucide Icons','ISC'],['Feather','MIT'],['Pictogrammers · MDI','Apache-2.0'],['Google Noto Emoji','Apache-2.0'],['Microsoft Fluent Emoji','MIT']]],
-      ['数据',[['Open-Meteo','CC BY 4.0'],['GeoNames','地名搜索'],['Models.dev','MIT'],['Astronomy Engine','MIT'],['pyecharts 坐标','MIT'],['modood 行政区划','WTFPL 2.0']]],
+      ['数据',[weatherCredit,['GeoNames','地名搜索'],['Models.dev','MIT'],['Astronomy Engine','MIT'],['pyecharts 坐标','MIT'],['modood 行政区划','WTFPL 2.0']]],
       ['组件',components]
     ];
     const sourceRow=`<a class="cell plain-cell" href="${esc(deps.sourceUrl||'https://github.com/chouoi344/pipi-phone')}" target="_blank" rel="noopener noreferrer"><span class="cell-body"><span class="cell-title">源代码</span></span><span class="cell-value">${deps.sourceUrl?'查看':'项目仓库'}</span>${icons.chevron}</a>`;
@@ -722,6 +731,7 @@
     pick.onclick=()=>file.click();
     file.onchange=async()=>{
       if(!file.files.length)return;
+      const body=form.querySelector('.modal-body'),top=body?.scrollTop;
       const chosen=file.files[0];
       file.disabled=pick.disabled=submit.disabled=true;
       try{
@@ -739,6 +749,7 @@
       finally{
         file.value='';file.disabled=pick.disabled=false;
         submit.disabled=!!form.querySelector('input[type=file]:disabled');
+        if(top&&body.isConnected)body.scrollTop=top;
       }
     };
   }
@@ -779,30 +790,94 @@
   function editRole(id) {
     const r=roleById(id)||{};
     const cover=safeImage(r.cover)?r.cover:'';
-    const personaFields=id?'':`<div class="role-persona-group">${field('角色人设（性格/背景，选填）','prompt','','例如：温柔的书店店员，喜欢聊书和旅行。','textarea')+window.PipiPicker.select([['','使用手写人设'],...(deps.state.rolePersonas||[]).map(item=>[item.id,item.name])],'',{name:'rolePersonaId',label:'设定仓库（选填）'})}<p class="page-note">选择仓库设定后，TA 会使用该设定；手写内容会保留。</p></div>`;
-    const html=avatarForm(r)+field('名字','name',r.name,'给这位朋友起个名字')+field('备注','remark',r.remark,'备注只显示在你的通讯录里')+field('屁屁机号','wechatId',r.wechatId,'为角色设置一个标识')+field('个性签名','bio',r.bio,'TA 的一句话介绍','textarea')+field('拍一拍','patText',r.patText||'','填写拍了拍后面的内容')+'<span class="rp-pat-preview" id="role-pat-preview"></span>'+personaFields+`<div class="form-field role-cover-picker"><span class="field-label">朋友圈背景图</span><button type="button" id="pick-role-cover" aria-label="上传朋友圈背景图">${cover?`<img src="${esc(cover)}" alt="朋友圈背景图预览">`:'<span>点击上传朋友圈背景图</span>'}</button><input type="hidden" name="cover" value="${esc(cover)}"><input type="file" id="role-cover-file" accept="${profileImageAccept}" hidden></div>`+(id?'':'<label class="form-field check-row switch-row"><span class="field-label">自动发朋友圈</span><input type="checkbox" name="momentsAutoEnabled" checked></label><label class="form-field check-row switch-row"><span class="field-label">主动发消息</span><input type="checkbox" name="outreachEnabled" checked></label>');
+    const name=field('名字','name',r.name,'给这位朋友起个名字');
+    const details=field('备注','remark',r.remark,'备注只显示在你的通讯录里')+field('屁屁机号','wechatId',r.wechatId,'为角色设置一个标识')+field('个性签名','bio',r.bio,'TA 的一句话介绍','textarea')+
+      `<label class="form-field friend-pat"><span class="field-label">拍一拍</span><span class="pat-sentence"><span id="role-pat-preview"></span></span>
+      <input type="text" name="patText" aria-label="拍一拍后缀" value="${esc(r.patText||'')}" placeholder="如：的肩膀、的小脑袋（选填）"></label>`;
+    const background=`<div class="form-field role-cover-picker"><span class="field-label">朋友圈背景图</span><button type="button" id="pick-role-cover" aria-label="上传朋友圈背景图">${cover?`<img src="${esc(cover)}" alt="朋友圈背景图预览">`:'<span>点击上传朋友圈背景图</span>'}</button><input type="hidden" name="cover" value="${esc(cover)}"><input type="file" id="role-cover-file" accept="${profileImageAccept}" hidden></div>`;
+    const avatarPicker=avatarForm(r);
+    const importEntry='<span class="friend-import-icon">'+(window.Pipi?.icons?.mePersona||'')+'</span>'+
+      '<span class="friend-import-copy"><strong>从设定仓库导入人设</strong><small>一键带入头像、形象参考、音色与地区</small></span>'+
+      '<span class="friend-import-action">选择</span>'+(window.Pipi?.icons?.chevron||'');
+    const html=id?avatarPicker+name+details+background:
+      '<div class="friend-import"><input type="hidden" name="rolePersonaId" value="">'+
+      '<button type="button" data-pick-persona aria-haspopup="dialog" aria-live="polite">'+importEntry+'</button>'+
+      '<button type="button" data-clear-persona aria-label="不使用人设卡" hidden><span aria-hidden="true">×</span></button></div>'+
+      avatarPicker+name+details+background+
+      '<label class="form-field check-row switch-row"><span class="field-label">自动发朋友圈</span><input type="checkbox" name="momentsAutoEnabled" aria-describedby="friend-usage" checked></label>'+
+      '<label class="form-field check-row switch-row"><span class="field-label">主动发消息</span><input type="checkbox" name="outreachEnabled" aria-describedby="friend-usage" checked></label>'+
+      '<p id="friend-usage" class="page-note">开启后会按日程主动联系（产生模型用量）</p>';
     openModal(id?'编辑角色资料':'添加新的朋友',html,async form=>{
       const values=formValues(form);if(!values.name.trim())throw new Error('请填写角色名字');
       checkWechatId(values.wechatId,r.wechatId);
       const draft={...values,avatar:deps.avatarDraft};
+      if(!id&&values.rolePersonaId)delete draft.avatar;
       const beforeIds=id?null:new Set((deps.state.roles||[]).map(item=>item.id));
       if(id){
         const changes=changedFields(original,draft);
         if(Object.keys(changes).length)await act('role.save',{id,...changes});
-      }else await act('role.save',{...draft,momentsAutoEnabled:form.elements.momentsAutoEnabled.checked,outreachEnabled:form.elements.outreachEnabled?form.elements.outreachEnabled.checked:true});
+      }else await act('role.save',{...draft,momentsAutoEnabled:form.elements.momentsAutoEnabled?.checked??true,outreachEnabled:form.elements.outreachEnabled?.checked??true});
       const roles=deps.state.roles||[];
       const created=id?null:(roles.find(item=>!beforeIds.has(item.id))||roles[roles.length-1]);
       if(!form.isConnected){toast('角色资料已保存',false,'success');return;}closeModal();
       if(!id&&deps.route.name!=='new-friends'){
-        if(created?.id)showView('chat',created.id,false,deps.route.name==='add-friend');
+        if(created?.id)showView('chat',{roleId:created.id,fromCreation:true});
         else showView('new-friends');
       }else refresh();toast('角色资料已保存',false,'success');
     },'保存');
     const original={...formValues(overlay.querySelector('.modal-form')),avatar:deps.avatarDraft};
     bindAvatar(r);
-    const pat=overlay.querySelector('[name=patText]'),patPreview=overlay.querySelector('#role-pat-preview'),roleNameInput=overlay.querySelector('[name=name]');pat.maxLength=100;const previewPat=()=>{patPreview.textContent='预览：我拍了拍“'+(overlay.querySelector('[name=remark]').value||roleNameInput.value||'朋友')+'”'+formatPatSuffix(pat.value);};pat.oninput=previewPat;roleNameInput.oninput=previewPat;overlay.querySelector('[name=remark]').oninput=previewPat;previewPat();
+    const pat=overlay.querySelector('[name=patText]'),patPreview=overlay.querySelector('#role-pat-preview');
+    const roleNameInput=overlay.querySelector('[name=name]'),remark=overlay.querySelector('[name=remark]');
+    pat.maxLength=100;
+    const previewPat=()=>{patPreview.textContent='我拍了拍“'+(remark.value.trim()||roleNameInput.value.trim()||'朋友')+'”'+formatPatSuffix(pat.value);};
+    pat.oninput=roleNameInput.oninput=remark.oninput=previewPat;
+    previewPat();
     const pick=overlay.querySelector('#pick-role-cover'),file=overlay.querySelector('#role-cover-file'),value=overlay.querySelector('[name=cover]');
     bindProfileImage(pick,file,'朋友圈背景图',image=>{value.value=image;pick.innerHTML=`<img src="${esc(image)}" alt="朋友圈背景图预览">`;},{key:'cover',cardGuide:true});
+    const choose=!id&&overlay.querySelector('[data-pick-persona]');
+    if(choose?.form){
+      const form=choose.form,body=form.querySelector('.modal-body'),binding=form.elements.rolePersonaId;
+      const clear=form.querySelector('[data-clear-persona]');
+      const picker=form.querySelector('.avatar-picker'),avatarButton=picker.querySelector('#pick-avatar');
+      let draftName='';
+      roleNameInput.oninput=()=>{
+        if(binding.value)draftName=roleNameInput.value;
+        previewPat();
+      };
+      function usePersona(item,model,portrait){
+        if(!form.isConnected)return;
+        const top=body.scrollTop;
+        if(!binding.value)draftName=roleNameInput.value;
+        binding.value=item?.id||'';
+        roleNameInput.value=item?item.name:draftName;
+        picker.classList.toggle('uses-persona',!!item);
+        avatarButton.disabled=!!item;
+        avatarButton.setAttribute('aria-label',item?'人设卡头像':'上传头像');
+        avatarButton.innerHTML=item?`<span class="avatar persona-avatar">${portrait}</span>`:avatar({...r,avatar:deps.avatarDraft},72,true);
+        picker.querySelector('small').textContent=item?'已使用人设卡头像':'点击上传头像';
+        clear.hidden=!item;
+        if(item){
+          const books=(item.worldbookIds||[]).map(id=>deps.state.worldbooks?.find(b=>b.id===id)?.name).filter(Boolean);
+          const refs=item.faceReferences||item.bodyReferences?[...(item.faceReferences||[]),...(item.bodyReferences||[])]:item.triViews||[];
+          const count=refs.filter(Boolean).length;
+          const fields=[item.city,item.voiceName||item.voiceId,count&&'形象参考 '+count+'/6',
+            books.length&&'世界书 '+books.join('、'),model&&'专属模型 '+model].filter(Boolean);
+          const summary=fields.slice(0,3).join(' · ')||item.prompt?.trim().replace(/\s+/g,' ').slice(0,48);
+          choose.innerHTML=`<span class="rp-mini-avatar" aria-hidden="true">${portrait}</span>
+            <span class="friend-import-copy" data-persona-summary><strong>${esc(item.name)}</strong>
+              ${summary?`<small title="${esc(fields.join(' · ')||summary)}">${esc(summary)}</small>`:''}</span>
+            <span class="friend-import-action">更换</span>`;
+        }else choose.innerHTML=importEntry;
+        previewPat();
+        if(document.activeElement===clear||document.activeElement===document.body)choose.focus({preventScroll:true});
+        body.scrollTop=top;
+      }
+      choose.onclick=()=>{
+        if(!form.querySelector('#avatar-file').disabled)window.PipiPersonas?.pickForFriend?.(binding.value,usePersona);
+      };
+      clear.onclick=()=>usePersona(null);
+    }
   }
   function checkWechatId(value,previous){
     if(value!==previous&&/\p{Script=Han}/u.test(value))throw new Error('屁屁机号不能包含中文');
@@ -815,7 +890,7 @@
     if(!r)return;
     const availability=deps.state.voiceAvailability,available=availability.enabled;
     const enabled=r.voiceMode!=='off'&&(r.voiceMode!=='global'||deps.state.settings.modules?.voice?.defaultMode!=='off');
-    const hint=!availability.modelReady?'请先在模型设置中添加并选择语音合成模型。':available?'':'请先在「发现 → 陪伴功能 → 发语音」开启总开关。';
+    const hint=!availability.modelReady?window.PipiModels.voiceSetupHint(deps.state.settings.ai):available?'':'请先在「发现 → 陪伴功能 → 发语音」开启总开关。';
     const html=`<label class="form-field check-row switch-row"><span class="field-label">启用语音</span><input type="checkbox" name="voiceEnabled" ${available&&enabled?'checked':''} ${available?'':'disabled'}></label>${hint?`<p class="page-note">${esc(hint)}</p>`:''}<fieldset id="role-voice-controls" ${available&&enabled?'':'disabled'}><div class="form-field">${window.PipiPicker.select([['','点击刷新读取已配置账号的音色']],'',{id:'role-voice-picker',label:'从音色库选一个声音'})}<button type="button" class="secondary-btn" id="role-voice-refresh">刷新音色</button></div>`+field('专属音色 ID（留空跟随全局）','voiceId',r.voiceId||'','例如 voice_id')+'</fieldset>';
     openModal('TA 的声音',html,async form=>{
       if(!available){closeModal();return;}
@@ -827,10 +902,12 @@
     if(picker&&idInput)picker.onchange=()=>{if(picker.value)idInput.value=picker.value;};
     const loadVoices=async(quiet=false)=>{
       if(!btn||!picker)return;
-      btn.disabled=true;window.PipiPicker.setOptions(picker,[['','正在读取音色列表…']],'');
       try{
-        const res=await api('/api/engine/voices',{voiceType:'all'});
-        const voices=res.voices||[];
+        const pending=window.PipiEngine.voiceList(!quiet);
+        if(!Array.isArray(pending)){
+          btn.disabled=true;window.PipiPicker.setOptions(picker,[['','正在读取音色列表…']],'');
+        }
+        const voices=Array.isArray(pending)?pending:await pending;
         if(!picker.isConnected)return;
         window.PipiPicker.setOptions(picker,[['',voices.length?'请选择音色（也可在下方手动填）':'账号里暂无音色，请在下方手填'],...voices.map(voice=>[voice.voice_id,voice.name+' ('+voice.voice_id+')'])],voices.some(voice=>voice.voice_id===idInput.value)?idInput.value:'');
       }catch(err){
@@ -847,23 +924,13 @@
   }
   function editRoleOutreach(r) {
     if(!r)return;
-    const avail=deps.state.imageAvailability||{},imgOn=avail.allowImages!==false&&r.imageMode!=='off';
-    const momentsAllowed=avail.autoMomentsPhoto!==false&&avail.selfieEnabled!==false,mpPreferred=r.momentsPhotoMode!=='off';
-    let imageMode=r.imageMode,momentsPhotoMode=r.momentsPhotoMode;
-    const html=`<label class="form-field check-row switch-row"><span class="field-label">允许 TA 平时主动联系我</span><input type="checkbox" name="outreachEnabled" ${r.outreachEnabled?'checked':''}></label><label class="form-field check-row switch-row"><span class="field-label">允许 TA 每天按作息发朋友圈</span><input type="checkbox" name="momentsAutoEnabled" ${r.momentsAutoEnabled!==false?'checked':''}></label><label class="form-field check-row switch-row"><span class="field-label">允许 TA 生成图片</span><input type="checkbox" name="imageEnabled" ${imgOn?'checked':''} ${avail.allowImages===false?'disabled':''}></label><label class="form-field check-row switch-row"><span class="field-label">发朋友圈时自动配图</span><input type="checkbox" name="momentsPhotoEnabled" ${imgOn&&momentsAllowed&&mpPreferred?'checked':''} ${imgOn&&momentsAllowed?'':'disabled'}></label>`+window.PipiPicker.date('time',r.quietStart||'01:00',{name:'quietStart',label:'免打扰开始时间'})+window.PipiPicker.date('time',r.quietEnd||'07:00',{name:'quietEnd',label:'免打扰结束时间'})+`<details class="engine-details" style="margin-top:8px"><summary>联系节奏微调（一般保持默认即可）</summary>`+field('聊天停下后至少等多久再找你（分钟）','proactiveMinutes',String(r.proactiveMinutes||60),'默认 60 分钟','number')+'</details>';
+    const html=`<label class="form-field check-row switch-row"><span class="field-label">允许 TA 平时主动联系我</span><input type="checkbox" name="outreachEnabled" ${r.outreachEnabled!==false?'checked':''}></label><label class="form-field check-row switch-row"><span class="field-label">允许 TA 每天按作息发朋友圈</span><input type="checkbox" name="momentsAutoEnabled" ${r.momentsAutoEnabled!==false?'checked':''}></label>`+window.PipiPicker.date('time',r.quietStart||'01:00',{name:'quietStart',label:'免打扰开始时间'})+window.PipiPicker.date('time',r.quietEnd||'07:00',{name:'quietEnd',label:'免打扰结束时间'})+`<details class="engine-details" style="margin-top:8px"><summary>联系节奏微调（一般保持默认即可）</summary>`+field('聊天停下后至少等多久再找你（分钟）','proactiveMinutes',String(r.proactiveMinutes||60),'默认 60 分钟','number')+'</details>';
     openModal('日常联系',html,async form=>{
       const v=formValues(form),mins=Number(v.proactiveMinutes||60);
       if(!Number.isInteger(mins)||mins<5||mins>10080)throw new Error('等待时长须为 5 到 10080 之间的整数');
-      await act('role.save',{id:r.id,outreachEnabled:!!form.elements.outreachEnabled.checked,momentsAutoEnabled:!!form.elements.momentsAutoEnabled.checked,...(imageMode!==r.imageMode?{imageMode}:{}),...(momentsPhotoMode!==r.momentsPhotoMode?{momentsPhotoMode}:{}),proactiveMinutes:mins,quietStart:v.quietStart,quietEnd:v.quietEnd});
+      await act('role.save',{id:r.id,outreachEnabled:!!form.elements.outreachEnabled.checked,momentsAutoEnabled:!!form.elements.momentsAutoEnabled.checked,proactiveMinutes:mins,quietStart:v.quietStart,quietEnd:v.quietEnd});
       if(form.isConnected){closeModal();refresh();}toast('日常联系设置已保存',false,'success');
     });
-    const imgBox=overlay.querySelector('[name=imageEnabled]'),mpBox=overlay.querySelector('[name=momentsPhotoEnabled]');
-    imgBox.onchange=()=>{
-      imageMode=imgBox.checked?'on':'off';
-      mpBox.disabled=!imgBox.checked||!momentsAllowed;
-      mpBox.checked=!mpBox.disabled&&momentsPhotoMode!=='off';
-    };
-    mpBox.onchange=()=>{momentsPhotoMode=mpBox.checked?'on':'off';};
   }
   function downloadBackup() {
     openModal('导出备份',`<label class="check-row switch-row"><span class="field-label">包含 API 密钥</span><input type="checkbox" name="includeModelKeys" checked></label><p class="page-note">包含密钥的备份不要发给别人或传到公开的地方</p>${deps.streamingBackup?'<label class="check-row switch-row"><span class="field-label">包含图片和语音</span><input type="checkbox" name="includeMedia" checked></label><p class="page-note">不勾选时只备份文字，原有媒体引用仍会保留。</p>':''}`,async form=>{
@@ -907,16 +974,21 @@
         const memoryWarning=!tar&&backup?.livingMemory===undefined?'<br>旧备份只有当时保存的记忆。恢复会覆盖现有记忆。':'';
         const hasKeys=Array.isArray(backup?.modelKeys)&&backup.modelKeys.length>0;
         const keyNote=tar?'备份中的模型密钥会按服务商地址恢复。未包含在备份中的聊天图片和语音会显示已过期，其他缺失媒体会显示不可用。':hasKeys?'这份备份包含模型 API Key，会按服务商地址恢复。':'这份备份未包含模型 API Key。相同服务商地址的现有密钥可继续使用。';
+        deps.dismissToast();
         openModal('恢复这份备份？',`<div class="inline-note" style="margin:12px 0">文件：${esc(file.name)}<br>恢复会覆盖当前业务资料，保留登录密码。${keyNote}${warning}${memoryWarning}</div><label class="check-row"><input type="checkbox" name="confirmed" required>我已导出需要保留的数据，确认恢复</label>`,async form=>{
           if(!form.elements.confirmed.checked)throw new Error('请先勾选确认');
           const result=tar?await apiRaw('/api/restore/tar',file):await api('/api/restore',{backup,confirm:true});
+          window.PipiEngine?.clearListCache?.();
+          window.PipiPersonas?.reset?.();
+          window.PipiModels?.reset?.();
+          window.PipiLife?.reset?.();
           window.PipiChatNotice?.rebase(result.state);
           setState(result.state);
           if(form.isConnected){closeModal(false);void afterOverlayBack().then(()=>showView('chats'));}
           const restored=result.restoredModelKeys?`，已恢复 ${result.restoredModelKeys} 个模型密钥`:'';
           const skipped=result.skippedModelKeys?`，${result.skippedModelKeys} 个密钥地址不匹配`:'';
           const checkKeys=Boolean(result.skippedModelKeys||result.clearedModelKeys);
-          toast('数据已恢复'+restored+skipped+(checkKeys?'，请在模型页检查密钥':''),checkKeys);
+          toast('数据已恢复'+restored+skipped+(checkKeys?'，请在「发现 → 模型仓库」检查密钥':''),checkKeys);
         },'恢复备份',undefined,'cancel',{lockWhileSaving:true});
         overlay.querySelector(':scope > .page-editor').classList.add('model-sheet');
       }

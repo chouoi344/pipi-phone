@@ -52,20 +52,15 @@
     function dismiss() {
       if (closing) return;
       closing = true;
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (!notice.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) {
         finish();
         return;
       }
-      const timing = { duration: 160, easing: 'ease-out', fill: 'forwards' };
-      const cardFade = notice.animate([
-        { opacity: 1, transform: 'translateY(0)' },
-        { opacity: 0, transform: 'translateY(4px)' }
-      ], timing);
-      const shadeFade = shade.animate([{ opacity: 1 }, { opacity: 0 }], timing);
-      Promise.all([cardFade, shadeFade].map(animation => new Promise(resolve => {
-        animation.onfinish = resolve;
-        animation.oncancel = resolve;
-      }))).then(finish);
+      const timing = { duration: 120, easing: 'ease-in', fill: 'forwards' };
+      const cardFade = notice.animate([{ opacity: getComputedStyle(notice).opacity }, { opacity: 0 }], timing);
+      shade.animate([{ opacity: getComputedStyle(shade).opacity }, { opacity: 0 }], timing);
+      const timeout = setTimeout(finish, 350);
+      cardFade.onfinish = cardFade.oncancel = () => { clearTimeout(timeout); finish(); };
     }
 
     function outside(event) {

@@ -34,6 +34,23 @@ test('interface uses device fonts without font downloads; private state stays un
   assert.equal((await f.request('/api/state')).headers.get('cache-control'),'no-store');
 });
 
+test('历史人设开场白保留在备份里，直接建好友和手动改名导入都只添加系统提示',async t=>{
+  const f=await fixture(t),before=await f.state();
+  ok(await f.action('rolePersona.save',{name:'旧档案',prompt:'旧正文',greeting:'以前的第一句话'}));
+  const card=(await f.state()).rolePersonas.at(-1);
+  for(const fields of [{},{name:'自定义名字',remark:'我的备注'}]){
+    ok(await f.action('role.save',{rolePersonaId:card.id,...fields}));
+    const state=await f.state(),role=state.roles.at(-1);
+    assert.equal(role.name,fields.name||card.name);
+    const messages=state.messages.filter(message=>message.roleId===role.id);
+    assert.deepEqual(messages.map(message=>message.sender),['system']);
+    assert.ok(messages[0].content.includes(fields.remark||card.name));
+  }
+  const saved=await backup(f);
+  assert.equal(saved.state.rolePersonas.at(-1).greeting,'以前的第一句话');
+  assert.deepEqual((await f.state()).messages.slice(0,before.messages.length),before.messages);
+});
+
 test('native profile: avatar pats distinguish self/contact; star and pat settings survive partial saves and restart',async t=>{
   const f=await fixture(t),initial=await f.state(),roleId=initial.roles[0].id,otherId=initial.roles[1].id;
   ok(await f.action('message.pat',{roleId}));
@@ -104,7 +121,17 @@ test('stickers: count and total-byte caps reject without revision or partial cha
 
 test('emoji recents: exact token whitelist, bounded MRU and durable migration',async t=>{
   const f=await fixture(t);const source=await readFile(path.join(__dirname,'../public/emoji.js'),'utf8');const tokens=JSON.parse(source.match(/Object\.freeze\((\[[\s\S]*?\])\)/)[1]).map(x=>x.token);
-  assert.equal(tokens.length,109);for(const token of tokens.slice(0,26))ok(await f.action('emoji.use',{token}));let s=await f.state();assert.deepEqual(s.emojiRecents,tokens.slice(2,26).reverse());
+  assert.equal(new Set(tokens).size,tokens.length,'the picker must not list duplicate tokens');
+  assert.ok(tokens.length>24,'the manifest must exercise the 24-entry recent history limit');
+  const state=require('../lib/state.cjs'),sample=state.initial();
+  for(const token of tokens){
+    assert.match(token,/^\[[^\[\]\s]+\]$/u);
+    state.apply(sample,'emoji.use',{token});
+    assert.equal(sample.emojiRecents[0],token,'the server accepts each picker token unchanged');
+  }
+  const used=tokens.slice(0,26);
+  for(const token of used)ok(await f.action('emoji.use',{token}));
+  let s=await f.state();assert.deepEqual(s.emojiRecents,used.slice(-24).reverse());
   ok(await f.action('emoji.use',{token:tokens[10]}));s=await f.state();assert.equal(s.emojiRecents[0],tokens[10]);assert.equal(new Set(s.emojiRecents).size,24);
   const before=await f.state();for(const token of [null,'','😂','[NOT_A_REAL_TOKEN]','<img src=x>',{},[]]){rejected(await f.action('emoji.use',{token}));assert.deepEqual(await f.state(),before);}
   await f.restart();ok(await f.request('/api/login',{password:PASSWORD}));assert.deepEqual((await f.state()).emojiRecents,before.emojiRecents);
@@ -113,12 +140,22 @@ test('emoji recents: exact token whitelist, bounded MRU and durable migration',a
   ok(await f.request('/api/restore',{backup:saved,confirm:true}));assert.deepEqual((await f.state()).emojiRecents,before.emojiRecents);
 });
 
-async function fixture(t,{privateProviders=true,setup=true,password=PASSWORD,requireSetupToken=false,allowedHosts}={}) {
+async function fixture(t,{privateProviders=true,setup=true,password=PASSWORD,allowedHosts}={}) {
   const old=process.env.ALLOW_PRIVATE_PROVIDERS;
   if(privateProviders)process.env.ALLOW_PRIVATE_PROVIDERS='1';else delete process.env.ALLOW_PRIVATE_PROVIDERS;
   const dir=await mkdtemp(path.join(os.tmpdir(),'pipi-adversarial-'));
   let app;
-  try{app=createApp({dataDir:dir,host:'127.0.0.1',port:0,requireSetupToken,allowedHosts});await app.listen();}catch(e){await rm(dir,{recursive:true,force:true});throw e;}
+  // listen() can fail after SQLite is open. Close it first so a Windows
+  // cleanup error cannot hide the startup failure or leak the test setting.
+  t.after(async()=>{
+    try{await app?.close();}
+    finally{
+      if(old===undefined)delete process.env.ALLOW_PRIVATE_PROVIDERS;else process.env.ALLOW_PRIVATE_PROVIDERS=old;
+      await rm(dir,{recursive:true,force:true,maxRetries:3});
+    }
+  });
+  app=createApp({dataDir:dir,host:'127.0.0.1',port:0,allowedHosts});
+  await app.listen();
   let base=`http://127.0.0.1:${app.server.address().port}`;
   let cookie='',csrf='';
   async function request(route,body,options={}) {
@@ -131,8 +168,7 @@ async function fixture(t,{privateProviders=true,setup=true,password=PASSWORD,req
     if(json?.csrfToken&&!options.anonymous)csrf=json.csrfToken;
     return {status:res.status,json,text,headers:res.headers};
   }
-  const f={get app(){return app;},get base(){return base;},dir,restart:async()=>{await app.close();app=createApp({dataDir:dir,host:"127.0.0.1",port:0,requireSetupToken,allowedHosts});await app.listen();base=`http://127.0.0.1:${app.server.address().port}`;},request,action:(type,payload={})=>request('/api/action',{type,payload}),state:async()=>{const r=await request('/api/state');ok(r);return r.json;},get cookie(){return cookie;},get csrf(){return csrf;}};
-  t.after(async()=>{await app.close();await rm(dir,{recursive:true,force:true});if(old===undefined)delete process.env.ALLOW_PRIVATE_PROVIDERS;else process.env.ALLOW_PRIVATE_PROVIDERS=old;});
+  const f={get app(){return app;},get base(){return base;},dir,restart:async()=>{await app.close();app=createApp({dataDir:dir,host:"127.0.0.1",port:0,allowedHosts});await app.listen();base=`http://127.0.0.1:${app.server.address().port}`;},request,action:(type,payload={})=>request('/api/action',{type,payload}),state:async()=>{const r=await request('/api/state');ok(r);return r.json;},get cookie(){return cookie;},get csrf(){return csrf;}};
   if(setup){
     const r=await request('/api/setup',{password,displayName:'Test only'});ok(r);
     // These routes exercise chat requests, not the separate cloud completeness classifier.
@@ -462,15 +498,15 @@ test('hidden summaries remain internal across ordinary APIs and failed engine re
   }
 });
 
-test('explicitly protected first setup behind forwarded headers requires one-time token and consumes it',async t=>{
-  const f=await fixture(t,{setup:false,requireSetupToken:true});
+test('forwarded requests can register once but cannot replace an existing account',async t=>{
+  const f=await fixture(t,{setup:false});
   const headers={'X-Forwarded-For':'203.0.113.10'};
-  rejected(await f.request('/api/setup',{password:PASSWORD},{headers}));
-  rejected(await f.request('/api/setup',{password:PASSWORD,setupToken:'invalid'},{headers}));
-  const setupToken=(await readFile(path.join(f.dir,'setup-token.txt'),'utf8')).trim();
-  ok(await f.request('/api/setup',{password:PASSWORD,setupToken},{headers}));
-  await assert.rejects(readFile(path.join(f.dir,'setup-token.txt'),'utf8'),{code:'ENOENT'});
-  rejected(await f.request('/api/setup',{password:PASSWORD,setupToken},{headers}));
+  ok(await f.request('/api/setup',{displayName:'Original',password:PASSWORD},{headers}));
+  const replacement=await f.request('/api/setup',{displayName:'Other',password:PASSWORD+'-other'},{headers,anonymous:true});
+  assert.equal(replacement.status,409);
+  assert.equal((await f.state()).profile.name,'Original');
+  assert.equal((await f.request('/api/login',{password:PASSWORD+'-other'},{headers,anonymous:true})).status,401);
+  ok(await f.request('/api/login',{password:PASSWORD},{headers,anonymous:true}));
 });
 
 test('native conversation deletion clears chat, returns open payments and keeps unrelated data through restore',async t=>{

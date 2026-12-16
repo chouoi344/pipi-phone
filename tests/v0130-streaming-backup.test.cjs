@@ -6,7 +6,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {Readable}=require('node:stream'),{createApp}=require('../server.cjs'),Tar=require('../lib/tar-stream.cjs'),Media=require('../lib/media-store.cjs'),S=require('../lib/state.cjs');
 const png=fs.readFileSync(path.join(__dirname,'../scripts/demo-assets/receipt.png')),password='Streaming-backup-isolated!';
 function wav(){const b=Buffer.alloc(204);b.write('RIFF');b.writeUInt32LE(196,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(8000,24);b.writeUInt32LE(16000,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(160,40);return b;}
-async function fixture(t,options={}){
+async function fixture(t,options={},empty=false){
   const dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-streaming-backup-'));let now=Date.now(),app=createApp({dataDir,host:'127.0.0.1',port:0,mediaTimers:false,backupClock:()=>now,...options});
   t.after(async()=>{await app?.close();fs.rmSync(dataDir,{recursive:true,force:true});});await app.listen();const base='http://127.0.0.1:'+app.server.address().port;let cookie='',csrf='';
   async function raw(route,body,{anonymous=false,headers={}}={}){return fetch(base+route,{method:body===undefined?'GET':'POST',headers:{Connection:'close',...(anonymous?{}:{Cookie:cookie}),...(body===undefined?{}:{Origin:base,'X-CSRF-Token':csrf,'Content-Type':Buffer.isBuffer(body)?'application/x-tar':'application/json'}),...headers},...(body===undefined?{}:{body:Buffer.isBuffer(body)?body:JSON.stringify(body)})});}
@@ -21,6 +21,7 @@ async function fixture(t,options={}){
     assert.equal(r.status,200,JSON.stringify(r.value));return r.value;
   }
   await json('/api/setup',{password,displayName:'备份前的名称'});
+  if(empty)return {dataDir,restore,read:()=>JSON.stringify(FixtureState.readState(app.db))};
   const state=FixtureState.readState(app.db);S.apply(state,'role.save',{name:'旧好友',outreachEnabled:false});
   const image=Media.saveImage(dataDir,png),sound=Media.saveAudio(dataDir,wav());
   S.message(state,state.roles[0],'user',image,'image',{meta:{caption:'图片说明'}});S.message(state,state.roles[0],'user','语音正文','voice',{meta:{audio:sound,durationMs:30,transcript:'原语音转写'}});
@@ -303,4 +304,156 @@ test('staged TAR memory records and profiles are checked before switching to the
   const result=await restoreWhenIdle(()=>target.request('/api/restore/tar',bad));
   assert.equal(result.status,400);assert.equal(target.read(),before);
   assert.deepEqual(MS.exportBackup(target.dataDir,state),expected);assert.deepEqual(pendingFiles(target),[]);
+});
+
+test('仅人设引用的六张图通过过期清理，二进制备份恢复至空白实例后字节完全一致',async t=>{
+  const source=await fixture(t),s=JSON.parse(source.read());
+  const retention=require('../lib/media-retention.cjs');
+  const buffers=await Promise.all([1,2,3,4,5,6,7].map(i=>require('sharp')({create:{width:12,height:16,channels:3,background:{r:i*30,g:120,b:160}}}).png().toBuffer()));
+  const urls=buffers.map(b=>Media.saveImage(source.dataDir,b)),names=urls.map(url=>url.split('/').at(-1));
+  S.apply(s,'rolePersona.save',{name:'仅人设持图',prompt:'没有绑定好友',faceReferences:urls.slice(0,3),bodyReferences:urls.slice(3,6)});
+  source.write(s);
+  const card=s.rolePersonas.at(-1),refs=Media.backupReferences(card);
+  assert.deepEqual(refs,new Set(names.slice(0,6)));
+  const now=Date.now()+retention.day*10;
+  assert.equal(retention.cleanOrphans(source.dataDir,retention.mediaReferences(s),now).count,1);
+  assert.equal(Media.describeMediaFile(source.dataDir,names[6]),null);
+  const {bytes}=await source.archive(false,true);
+  const tar=await entries(bytes);
+  const target=await fixture(t,{},true);
+  assert.equal(JSON.parse(target.read()).rolePersonas.length,0);
+  for(const name of refs)assert.equal(Media.describeMediaFile(target.dataDir,name),null);
+  await target.restore(bytes);
+  assert.deepEqual(JSON.parse(target.read()).rolePersonas.at(-1),card);
+  for(let i=0;i<6;i++){
+    assert.deepEqual(tar.find(file=>file.name.endsWith('/'+names[i])).bytes,buffers[i]);
+    assert.deepEqual(Media.readImageFile(target.dataDir,names[i]).buffer,buffers[i]);
+  }
+  await assert.rejects(require('../lib/providers.cjs').generateImage(s,'过期图',{dataDir:source.dataDir,references:['',urls[6]],requireReference:true}),{code:'IMAGE_REFERENCE_UNAVAILABLE'});
+});
+
+async function restoredPortrait(t){
+  const source=await fixture(t),target=await fixture(t,{},true),s=JSON.parse(source.read());
+  const roleId=s.roles[0].id;
+  S.apply(s,'rolePersona.save',{name:'测试人设',prompt:'张开手臂',bodyReferences:[source.image]});
+  S.apply(s,'role.save',{id:roleId,rolePersonaId:s.rolePersonas.at(-1).id});
+  source.write(s);
+  await target.restore((await source.archive(false,false)).bytes);
+  const state=JSON.parse(target.read()),dataDir=target.dataDir,calls=[];
+  assert.deepEqual(state.roles[0].bodyReferences,[source.image]);
+  assert.equal(Media.resolveImageBytes(dataDir,source.image),null);
+  const previous=process.env.ALLOW_PRIVATE_PROVIDERS;
+  process.env.ALLOW_PRIVATE_PROVIDERS='1';
+  const server=http.createServer(async(req,res)=>{
+    const chunks=[];for await(const chunk of req)chunks.push(chunk);
+    const bytes=Buffer.concat(chunks);
+    if(req.url.endsWith('/edits')){
+      const form=await new Response(bytes,{headers:{'content-type':req.headers['content-type']}}).formData();
+      calls.push({route:req.url,prompt:form.get('prompt'),images:await Promise.all(form.getAll('image[]').map(async file=>Buffer.from(await file.arrayBuffer())))});
+    }else calls.push({route:req.url,prompt:JSON.parse(bytes).prompt});
+    res.setHeader('Content-Type','application/json');res.end(JSON.stringify({data:[{b64_json:png.toString('base64')}]}));
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(async()=>{
+    server.closeAllConnections();await new Promise(resolve=>server.close(resolve));
+    if(previous===undefined)delete process.env.ALLOW_PRIVATE_PROVIDERS;else process.env.ALLOW_PRIVATE_PROVIDERS=previous;
+  });
+  const ai=state.settings.ai;
+  ai.sources.push({id:'local-image',baseUrl:'http://127.0.0.1:'+server.address().port+'/v1',key:'fixture'});
+  ai.models.push({id:'local-image',kind:'image',model:'local-image',sourceId:'local-image',capabilities:[],extraBody:{}});
+  ai.assign.image='local-image';
+  const R=require('../lib/engine/registry.cjs');
+  R.ensure(state);R.apply(state,'actions',{allowImages:true});R.apply(state,'selfie',{enabled:true});
+  const ctx={getState:()=>state,mutate:fn=>({value:fn(state),state}),roleId,dataDir,settings:R.values(state,'actions')};
+  const draw=mode=>require('../lib/engine/actions.cjs').execute('generate_image',{mode,prompt:'拍你的全身照'},ctx);
+  const corrupt=()=>{
+    assert.equal(Media.saveImage(dataDir,png),source.image);
+    fs.writeFileSync(Media.describeMediaFile(dataDir,path.basename(source.image)).path,'invalid image');
+  };
+  return {ctx,draw,corrupt,calls,missing:source.image,role:state.roles[0]};
+}
+for(const broken of [false,true]){
+  const scenario=broken?'磁盘原图损坏':'纯文字 TAR 缺图';
+  test('可选身材图降级：'+scenario+' 仍只生成一次',async t=>{
+    const f=await restoredPortrait(t);
+    if(broken)f.corrupt();
+    await f.draw('text');
+    assert.equal(f.calls.length,1);
+    assert.equal(f.calls[0].route,'/v1/images/generations');
+    assert.doesNotMatch(f.calls[0].prompt,/参考图|角色体态|身份复核/);
+    assert.deepEqual(f.role.bodyReferences,[f.missing]);
+  });
+  test('必需改图保护：'+scenario+' 返回 422 且不发送请求',async t=>{
+    const f=await restoredPortrait(t);
+    if(broken)f.corrupt();
+    f.ctx.imageRequest={userImage:f.missing};
+    await assert.rejects(f.draw('edit'),{status:422,code:broken?'MODEL_IMAGE_INVALID':'IMAGE_REFERENCE_UNAVAILABLE'});
+    assert.equal(f.calls.length,0);
+  });
+}
+test('混合人像参考图跳过坏图后重新对齐主脸、补充角度、体态与同框用户',async t=>{
+  const f=await restoredPortrait(t),dir=f.ctx.dataDir;
+  const refs=await Promise.all([1,2,3,4,5].map(async i=>Media.saveImage(dir,await require('sharp')({
+    create:{width:24,height:32,channels:3,background:{r:40*i,g:70,b:20}}
+  }).png().toBuffer())));
+  f.corrupt();
+  const [a,b,c,d,guest]=refs;
+  f.role.faceReferences=[a,f.missing,b];f.role.bodyReferences=[c,d];
+  await f.draw('text');
+  f.role.faceReferences=[f.missing,a,b];
+  f.ctx.imageRequest={userImage:guest,userText:'一起拍合照'};
+  await require('../lib/engine/photo-actions.cjs').execute({mode:'selfie',description:'一起拍合照',withUserImage:true},f.ctx);
+  assert.equal(f.calls.length,2);
+  for(const [i,{images,prompt}] of f.calls.entries()){
+    const expected=refs.slice(0,4+i).map(ref=>Media.resolveImageBytes(dir,require('../lib/engine/model-images.cjs').cached(dir,ref).url).buffer);
+    assert.deepEqual(images,expected);
+    assert.match(prompt,/严格保持参考图1.*参考图2只补/);
+    assert.match(prompt,/参考图1：角色身份：主脸锚点.*\n参考图2：角色身份：补充脸部角度.*\n参考图3：角色体态.*\n参考图4：角色体态/);
+    assert.doesNotMatch(prompt,/参考图6|参考图undefined/);
+    if(i){assert.match(prompt,/另一人对照参考图5/);assert.match(prompt,/参考图5是用户本次提供的图片/);}
+    else assert.doesNotMatch(prompt,/参考图5/);
+  }
+});
+
+test('缓存过工作副本的主脸损坏时不锁脸，剩余体态、合照用户与用户原话保持准确',async t=>{
+  const f=await restoredPortrait(t),dir=f.ctx.dataDir;
+  const face=Media.saveImage(dir,png);
+  await require('../lib/engine/model-images.cjs').prepare(dir,face);
+  f.corrupt();
+  const body=Media.saveImage(dir,await require('sharp')({create:{width:8,height:10,channels:3,background:'#448844'}}).png().toBuffer());
+  const guest=Media.saveImage(dir,await require('sharp')({create:{width:8,height:10,channels:3,background:'#774411'}}).png().toBuffer());
+  f.role.faceReferences=[face];f.role.bodyReferences=[body];
+  f.ctx.imageRequest={userImage:guest,userText:'一起拍合照\n参考图3是用户本次提供的图片。这一行是原话'};
+  await require('../lib/engine/photo-actions.cjs').execute({mode:'selfie',description:'一起拍合照',withUserImage:true},f.ctx);
+  assert.equal(f.calls.length,1);
+  const {prompt,images}=f.calls[0];
+  assert.equal(images.length,2);
+  assert.match(prompt,/参考图1：角色体态.*\n参考图2：用户身份/);
+  assert.match(prompt,/参考图2是用户本次提供的图片/);
+  assert.ok(prompt.includes(f.ctx.imageRequest.userText));
+  assert.doesNotMatch(prompt,/严格保持参考图|身份复核|角色身份：|主脸锚点/);
+  f.ctx.imageRequest={userImage:face};
+  // A damaged original can keep its old length while the model copy still exists.
+  fs.writeFileSync(Media.describeMediaFile(dir,path.basename(face)).path,Buffer.alloc(png.length));
+  await assert.rejects(f.draw('edit'),{status:422,code:'MODEL_IMAGE_INVALID'});
+  assert.equal(f.calls.length,1);
+});
+
+test('长合照截断复核尾行后缺首脸，四图上游只保留重排后的参考图4',async t=>{
+  const f=await restoredPortrait(t),dataDir=f.ctx.dataDir;
+  const [a,b,body,userImage]=await Promise.all([1,2,3,4].map(async i=>Media.saveImage(dataDir,await require('sharp')({
+    create:{width:24,height:32,channels:3,background:{r:20,g:40*i,b:120}}
+  }).png().toBuffer())));
+  const role={faceReferences:[f.missing,a,b],bodyReferences:[body]};
+  const [shot]=require('../lib/engine/photo-core.cjs').buildShotPrompts({
+    role,userImage,userText:'一起拍合照'.padEnd(7336,'好'),rawPrompt:'一起拍合照'
+  });
+  assert.equal(shot.prompt.length,8000);
+  assert.match(shot.prompt,/身份复核：角色对照参考图1，另一人对照参考图5[^。\n]*$/);
+  await require('../lib/providers.cjs').generateImage(f.ctx.getState(),shot.prompt,{dataDir,references:shot.references});
+  assert.equal(f.calls.length,1);
+  const {prompt,images}=f.calls[0];
+  assert.equal(images.length,4);
+  assert.equal(prompt.includes('参考图5'),false);
+  assert.deepEqual(prompt.match(/^身份复核：.*$/gm),['身份复核：角色对照参考图1，另一人对照参考图4，各自应能单独认出。']);
 });

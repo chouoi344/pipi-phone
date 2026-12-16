@@ -30,6 +30,10 @@ test('final app.css contains no syntax unavailable to Chromium 83 and Safari 14'
  }
  assert.deepEqual(unsupportedGaps,[],'Only explicitly established Grid layouts can use gaps; Flexbox spacing must use child margins');
 });
+test('worldbook preview keeps 8px between adjacent report items in the shipped stylesheet',async()=>{
+ const all=flatten((await production()).files.get('/dist/app.css').bytes.toString());
+ assert.ok(all.some(({selector,body})=>selector.replace(/\s/g,'')==='.wb-report-list>div>*+*'&&/(?:^|;)margin-left:8px(?:;|$)/.test(body)));
+});
 test('CSS inspection preserves quoted data, calc values and nested cascade order',()=>{
  const css='.icon{background:url("data:image/svg+xml,<svg>{x;y}</svg>");content:"/*keep*/a;b"}.field{padding:calc(10vh + 4px);color:red}@media(min-width:650px){.field{color:blue}}';
  const parsed=flatten(css);assert.equal(parsed.length,3);

@@ -13,17 +13,31 @@ function lifeFixture(){
   const api=scope.window.PipiLife,ui=api.__session('r');ui.data=clone(view);ui.baseline=api.__baseline(ui.data);
   return {api,ui,view,calls,confirmations,reply:fn=>handler=fn,dirty:()=>api.hasUnsavedDraft('r')};
 }
+test('基础配置中拍一拍与语音、天气分别按原作用域保存',async()=>{
+  for(const sections of [{basic:{voiceMode:'off'}},{schedule:{weatherEnabled:true}},
+    {basic:{voiceMode:'off',patText:'肩膀'},schedule:{weatherEnabled:true}}]){
+    const f=lifeFixture();
+    for(const [scope,fields] of Object.entries(sections)){
+      for(const [key,value] of Object.entries(fields))f.ui.draft[scope+'.'+key]=value;
+    }
+    assert.equal(f.dirty(),true);
+    f.reply(()=>({view:clone(f.view),state:{revision:1}}));
+    await f.api.__save('r');
+    assert.deepEqual(clone(f.calls[0].payload.sections),sections);
+    assert.equal(f.dirty(),false);
+  }
+});
 test('life workbench: opening, browsing and reverting real field edits do not leave false dirty state',()=>{
   const f=lifeFixture();assert.equal(f.dirty(),false);assert.equal(f.api.hasUnsavedDraft('other'),false);
   f.ui.category='photo';f.ui.open.add('profile');f.ui.scroll=500;assert.equal(f.dirty(),false);
-  for(const [key,original,edited]of [['basic.name','小甲','新名字'],['schedule.city','北京','上海'],['schedule.enabled',true,false],['schedule.sleepProfile','day_normal','night_owl'],['profile.identity','原档案','新档案'],['interaction.mode','schedule','custom'],['interaction.minIdleMinutes',60,70],['moments.dailyMax',2,3],['moments.useMemory',false,true],['comment.post','','评论']]){
+  for(const [key,original,edited]of [['basic.name','小甲','新名字'],['schedule.weatherEnabled',false,true],['schedule.enabled',true,false],['schedule.sleepProfile','day_normal','night_owl'],['profile.identity','原档案','新档案'],['interaction.mode','schedule','custom'],['interaction.minIdleMinutes',60,70],['moments.dailyMax',2,3],['moments.useMemory',false,true],['comment.post','','评论']]){
     f.ui.draft={[key]:edited};assert.equal(f.dirty(),true,key+' edited');
     f.ui.draft[key]=original;assert.equal(f.dirty(),false,key+' reverted');
   }
 });
-test('life workbench: images, voice choices, inherited toggles and pending image reading are tracked',()=>{
+test('life workbench: images, inherited toggles and pending image reading are tracked',()=>{
   const f=lifeFixture();
-  for(const [key,original,edited]of [['basic.avatar',f.view.role.avatar,'/api/media/'+'b'.repeat(32)+'.png'],['basic.cover','','/api/media/'+'c'.repeat(32)+'.png'],['basic.voiceId','voice-a','voice-b']]){
+  for(const [key,original,edited]of [['basic.avatar',f.view.role.avatar,'/api/media/'+'b'.repeat(32)+'.png'],['basic.cover','','/api/media/'+'c'.repeat(32)+'.png']]){
     f.ui.draft={[key]:edited};assert.equal(f.dirty(),true,key);f.ui.draft[key]=original;assert.equal(f.dirty(),false,key+' restored');
   }
   for(const key of ['voiceMode','imageMode','momentsPhotoMode']){
@@ -40,7 +54,7 @@ test('life workbench: a clean background reload rebases saved values without rev
 });
 test('life workbench: save sends actual changes, preserves newer edits and updates the baseline only after success',async()=>{
   const f=lifeFixture();let release;
-  f.ui.draft={'basic.name':'提交名字','schedule.city':'北京','basic.imageMode':'on'};
+  f.ui.draft={'basic.name':'提交名字','schedule.weatherEnabled':false,'basic.imageMode':'on'};
   f.reply((_url,payload)=>new Promise(resolve=>{release=()=>resolve({view:{...clone(f.view),role:{...f.view.role,name:payload.sections.basic.name}},state:{revision:1}});}));
   const saving=f.api.__save('r');assert.equal(f.ui.saving,true);assert.deepEqual(clone(f.calls[0].payload.sections),{basic:{name:'提交名字'}});
   f.ui.draft['basic.name']='提交后又编辑';release();await saving;
@@ -48,6 +62,18 @@ test('life workbench: save sends actual changes, preserves newer edits and updat
   f.ui.draft['basic.name']='提交名字';assert.equal(f.dirty(),false);
   f.ui.draft['basic.name']='失败草稿';f.reply(()=>Promise.reject(new Error('离线')));
   await assert.rejects(f.api.__save('r'),/离线/);assert.equal(f.ui.saving,false);assert.equal(f.dirty(),true);
+});
+test('life workbench: save excludes persona fields even if an old draft contains empty values',async()=>{
+  const f=lifeFixture();
+  f.ui.draft={'basic.rolePersonaId':'','basic.prompt':null,'basic.voiceId':'','basic.voice':null,
+    'basic.region':'','schedule.city':'','basic.appearancePrompt':'','basic.faceReferences':[],'basic.bodyReferences':[]};
+  assert.equal(f.dirty(),false);
+  Object.assign(f.ui.draft,{'basic.voiceMode':'off','basic.imageMode':'off','schedule.weatherEnabled':true});
+  f.reply(()=>({view:clone(f.view),state:{revision:1}}));
+  await f.api.__save('r');
+  assert.deepEqual(clone(f.calls[0].payload),{roleId:'r',action:'saveConfiguration',
+    sections:{basic:{voiceMode:'off',imageMode:'off'},schedule:{weatherEnabled:true}}});
+  assert.equal(f.dirty(),false);
 });
 test('life workbench: profile generation is a neutral confirmation and restoring existing data remains destructive',async()=>{
   const f=lifeFixture();await f.api.__perform('r','generateProfile',{dataset:{}});await f.api.__perform('r','restoreProfileBackup',{dataset:{index:'0'}});
@@ -65,7 +91,7 @@ function modelFixture(){
   const query=root.querySelectorAll.bind(root);root.querySelectorAll=selector=>{const result=query(selector);if(selector==='[data-fallback-choice]')choices=result;else if(selector==='[data-fallback-move]')moves=result;return result;};
   const P={icons:{back:'',more:'',chevron:''},esc:String,openModal(){},getState:()=>({settings:config}),refresh(){},toast(){}};
   const scope={window:{Pipi:P,PipiEngine:{}},document:{querySelector:selector=>selector==='#model-fallback-choices'?root:{classList:{add(){}}}},sessionStorage:{removeItem(){}},crypto:{randomUUID:()=> 'new'}};
-  vm.runInNewContext(read('model-settings.js').replace('  window.PipiModels=','  window.__drafts={draftFor,changeModel,chooseFallbacks,setConfig:value=>{config=value;}};window.PipiModels='),scope);
+  vm.runInNewContext(read('model-settings.js').replace('  window.PipiModels=','  window.__drafts={draftFor,chooseFallbacks,setConfig:value=>{config=value;}};window.PipiModels='),scope);
   scope.window.__drafts.setConfig(config);
   return {api:scope.window.PipiModels,helpers:scope.window.__drafts,config,form,get choices(){return choices;},get moves(){return moves;},dirty:()=>scope.window.PipiModels.hasUnsavedDraft()};
 }
@@ -79,13 +105,17 @@ test('models: querying/expanding is clean; source/key edits, new cards and rever
   const blank=f.helpers.draftFor({id:'blank',name:'',baseUrl:''});assert.equal(f.dirty(),false);blank.fields.name='新服务商';assert.equal(f.dirty(),true);blank.fields.name='';assert.equal(f.dirty(),false);
   f.helpers.draftFor({id:'preset',name:'选中的服务商',baseUrl:'https://example.test'});assert.equal(f.dirty(),true);f.api.reset();assert.equal(f.dirty(),false);
 });
-test('models: added/removed/edited rows and assignments become clean when restored, independent of object property order',()=>{
-  const f=modelFixture(),d=f.helpers.draftFor(f.config.ai.sources[0]),model=f.config.ai.models[0];
-  f.helpers.changeModel(d,'m',{...model,enabled:false});assert.equal(f.dirty(),true);
-  f.helpers.changeModel(d,'m',Object.fromEntries(Object.entries(model).reverse()));assert.equal(f.dirty(),false);
-  f.helpers.changeModel(d,'m',null);assert.equal(f.dirty(),true);f.helpers.changeModel(d,'m',clone(model));assert.equal(f.dirty(),false);
-  f.helpers.changeModel(d,'new',{...model,id:'new',model:'added'});assert.equal(f.dirty(),true);f.helpers.changeModel(d,'new',null);assert.equal(f.dirty(),false);
-  d.assign.chat='n';assert.equal(f.dirty(),true);d.assign.chat='m';assert.equal(f.dirty(),false);
+test('models: the repository keeps only connection drafts, never secrets or unsaved models in session storage',()=>{
+  const f=modelFixture(),d=f.helpers.draftFor(f.config.ai.sources[0]);
+  d.fields.key='PRIVATE_TEST_KEY';
+  const saved=f.api.captureDrafts();
+  assert.doesNotMatch(JSON.stringify(saved),/PRIVATE_TEST_KEY|expectedModels|updates/);
+  assert.equal(saved[0].needsKey,true);
+  f.api.reset();f.api.restoreDrafts(saved);
+  assert.equal(f.dirty(),true);
+  f.config.ai.assign.chat='n';
+  assert.equal(Object.hasOwn(f.helpers.draftFor(f.config.ai.sources[0]),'assign'),false);
+  assert.equal(f.config.ai.assign.chat,'n');
 });
 test('fallback model sheet: its own form tracks reordered/removed selections and becomes clean on the original order',()=>{
   const f=modelFixture();f.helpers.chooseFallbacks();assert.equal(f.form.hasUnsavedDraft(),false);
@@ -96,7 +126,12 @@ test('fallback model sheet: its own form tracks reordered/removed selections and
   f.moves.find(button=>button.dataset.fallbackMove==='0'&&button.dataset.direction==='1').onclick();assert.equal(f.form.hasUnsavedDraft(),false);
 });
 test('stage1 icon sources preserve action attributes while using existing vector icons and semantic usage classes',()=>{
-  for(const name of ['usage-ui.js','personas.js','model-settings.js','features.js','stickers.js','engine-ui.js'])assert.doesNotMatch(read(name),/[×‹›]|···/g,name);
+  for(const name of ['usage-ui.js','personas.js','model-settings.js','features.js','stickers.js','engine-ui.js']){
+    const source=read(name);
+    // The region search has one labelled × text control. Other icons still use vectors.
+    assert.deepEqual(source.match(/[×‹›]|···/g)||[],name==='personas.js'?['×']:[],name);
+    if(name==='personas.js')assert.match(source,/<div class="rp-city-search">\s*<input [^>]*>\s*<button type="button" aria-label="清空搜索" hidden>×<\/button>/);
+  }
   assert.match(read('usage-ui.js'),/class="usage-bar-primary"/);assert.match(read('usage-ui.js'),/class="usage-bar-secondary"/);assert.doesNotMatch(read('usage-ui.js'),/fill="#(?:07c160|aadfc0)"/);
 });
 

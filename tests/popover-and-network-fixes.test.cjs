@@ -12,79 +12,23 @@ const P = require('../lib/providers.cjs');
 const U = require('../lib/engine/usage.cjs');
 const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWVQAAAAASUVORK5CYII=';
 
-test('life-basic falls back cleanly when showPopover/hidePopover exist but :popover-open selector throws', () => {
+test('life-basic keeps the voice switch without a picker, popover or voice list request', () => {
   const src = fs.readFileSync(path.join(__dirname, '../public/life-basic.js'), 'utf8');
-  const removed = [];
-  const attrs = new Map();
-  let singleChoiceCalled = 0;
-  let scrollHandler = null;
-  const menu = {
-    hidden: false,
-    showPopover() {},
-    hidePopover() {},
-    removeAttribute(name) { removed.push(name); },
-    matches(selector) {
-      if (selector === ':popover-open') {
-        throw new DOMException("Failed to execute 'matches' on 'Element': ':popover-open' is not a valid selector.", 'SyntaxError');
-      }
-      return false;
-    }
-  };
-  const trigger = {
-    disabled: false,
-    removeAttribute(name) { removed.push('trigger:' + name); },
-    setAttribute(name, value) { attrs.set(name, value); }
-  };
-  const toggle = {};
-  const label = { textContent: '', classList: { toggle() {} } };
-  const root = {
-    querySelectorAll() { return []; },
-    querySelector(selector) {
-      if (selector === '.lb-voice-menu') return menu;
-      if (selector === '[data-basic-voice]') return trigger;
-      if (selector === '[data-basic-voice-toggle]') return toggle;
-      if (selector === '[data-voice-name]') return label;
-      return null;
-    },
-    closest() {
-      return { addEventListener(_event, fn) { scrollHandler = fn; } };
-    }
-  };
-  const sandbox = {
-    window: {
-      ResizeObserver: function ResizeObserver() {},
-      Pipi: {
-        esc: v => String(v ?? ''),
-        getState: () => ({ settings: { ai: { assign: { tts: 'm1' } } } }),
-        api: async () => ({ voices: [], modelId: 'm1', complete: true })
-      },
-      PipiModels: {
-        singleChoiceSheet() { singleChoiceCalled++; }
-      }
-    },
-    document: {
-      querySelector(selector) {
-        return selector === '#view .lb-voice-menu' ? menu : null;
-      }
-    }
-  };
-  sandbox.globalThis = sandbox;
-  vm.runInNewContext(src, sandbox, { filename: 'public/life-basic.js' });
-
-  assert.equal(sandbox.window.PipiLifeBasic.activeVoiceMenu(), null);
-  assert.equal(sandbox.window.PipiLifeBasic.closeVoiceMenu(), false);
-
-  sandbox.window.PipiLifeBasic.bind(root, { draft: {}, voices: [] }, { voiceId: '' });
-  assert.equal(menu.hidden, true);
-  assert.ok(removed.includes('popover'));
-  assert.ok(removed.includes('trigger:popovertarget'));
-  assert.equal(attrs.get('aria-haspopup'), 'dialog');
-  assert.equal(scrollHandler, null, 'fallback path must not bind popover scroll listener');
-
-  trigger.onclick();
-  assert.equal(singleChoiceCalled, 1);
-  assert.equal(sandbox.window.PipiLifeBasic.activeVoiceMenu(), null);
-  assert.equal(sandbox.window.PipiLifeBasic.closeVoiceMenu(), false);
+  const sandbox = {window:{Pipi:{esc:String,getState:()=>({voiceAvailability:{enabled:false,modelReady:false}})}}};
+  vm.runInNewContext(src, sandbox);
+  const ui={draft:{},data:{voiceAvailability:{friendEnabled:true},schedule:{settings:{weatherEnabled:true}}}};
+  const basic=sandbox.window.PipiLifeBasic, role={voiceId:'old-voice',prompt:'老设定'};
+  const html=basic.render(ui,role);
+  assert.match(html,/data-basic-voice-toggle[^>]*disabled/);
+  assert.match(html,/获取天气/);
+  assert.doesNotMatch(html,/允许生图|data-role-image-toggle|关联世界书/);
+  assert.doesNotMatch(html,/音色|语音合成模型|popover|角色人设|所在城市|老设定|old-voice/);
+  const toggle={};
+  basic.bind({querySelector:key=>key==='[data-basic-voice-toggle]'?toggle:null},ui,role);
+  for(const checked of [false,true]){
+    toggle.onchange({target:{checked}});
+    assert.deepEqual(ui.draft,{'basic.voiceMode':checked?'on':'off'});
+  }
 });
 
 test('providers destination prefers IPv4 over IPv6 on dual-stack DNS while retaining IPv6 fallback', async t => {

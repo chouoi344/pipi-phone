@@ -11,6 +11,12 @@ html[data-skin="waterdrop"] .pipi-picker-filter .pipi-picker-trigger{border:1px 
 .pipi-picker-plain .pipi-picker-trigger{min-height:44px;width:100%;padding:8px 12px;border:1px solid var(--border-hairline);border-radius:var(--radius-control);background:var(--bg-surface);font-size:14px;text-align:left}
 html[data-skin="waterdrop"] .pipi-picker-plain .pipi-picker-trigger{border:1px solid rgba(255,255,255,.32);border-top-color:rgba(255,255,255,.84);border-bottom-color:rgba(255,255,255,.42);border-radius:14px;background:rgba(255,255,255,.46);color:var(--wd-ink);box-shadow:inset 0 1px 1px rgba(255,255,255,.84),0 0 0 1px rgba(16,32,32,.07)}
 .pipi-picker-value{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pipi-picker-row [data-picker-kind="date"] + .pipi-picker-trigger .pipi-picker-value{min-width:max-content}
+@media(max-width:300px){
+  .pipi-picker-row [data-picker-kind="date"] + .pipi-picker-trigger{display:grid;grid-template-columns:minmax(0,1fr) auto}
+  .pipi-picker-row [data-picker-kind="date"] + .pipi-picker-trigger .cell-title{grid-column:1/-1}
+  .pipi-picker-row [data-picker-kind="date"] + .pipi-picker-trigger .pipi-picker-value{margin-left:0;justify-self:end}
+}
 .pipi-picker-arrow{display:flex;align-items:center;flex:none;margin-left:8px;color:var(--ink-tertiary)}
 .pipi-picker-arrow svg{width:12px;height:12px}
 .pipi-picker-filter .pipi-picker-arrow{transform:rotate(90deg)}
@@ -21,20 +27,20 @@ body #overlay>dialog.pipi-picker-native{position:fixed;top:auto;right:var(--pt-d
 body #overlay>dialog.pipi-picker-native::backdrop{background:rgba(0,0,0,.40);animation:pipi-picker-fade .2s ease}
 html[data-skin="waterdrop"] body #overlay>dialog.pipi-picker-native::backdrop{background:rgba(14,26,28,.22);animation:pipi-picker-fade .2s ease}
 @media(min-width:761px){body #overlay>dialog.pipi-picker-native{border-bottom-left-radius:var(--pt-dialog-radius,34px);border-bottom-right-radius:var(--pt-dialog-radius,34px)}}
-/* Select sheets scroll only the options, keeping the title and cancel action reachable. */
+/* Select sheets scroll only the options, keeping the title visible. */
 body #overlay>.pipi-picker-sheet.pipi-picker-select{display:flex;flex-direction:column}
-.pipi-picker-select>.pipi-picker-handle,.pipi-picker-select>.pipi-picker-cancel{flex:none}
+.pipi-picker-select>.pipi-picker-handle{flex:none}
 .pipi-picker-select>.pipi-picker-title{flex:none;max-height:15vh;overflow-y:auto;overflow-wrap:anywhere}
 .pipi-picker-options{position:relative;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
 .pipi-picker-options::-webkit-scrollbar{display:none}
 .pipi-picker-option>span{min-width:0;overflow-wrap:anywhere}
 .pipi-picker-options>.pipi-picker-option:last-child{margin-bottom:0}
 @media(max-height:460px){body #overlay>.pipi-picker-sheet.pipi-picker-select{max-height:92vh;padding-bottom:calc(10px + var(--safe-bottom,0px))}}
-.pipi-picker-handle{width:36px;height:4px;border-radius:99px;background:#d6dae0;margin:0 auto 12px}
+.pipi-picker-handle{width:34px;height:4px;border-radius:99px;background:var(--pt-secondary);opacity:.36;margin:0 auto 12px}
 .pipi-picker-title{text-align:center;font-size:13.5px;font-weight:500;color:var(--ink-secondary);margin:0 0 12px}
 .pipi-picker-option{width:100%;min-height:50px;padding:0 14px;border-radius:12px;display:flex;align-items:center;justify-content:space-between;font-size:15.5px;color:var(--ink-primary);margin-bottom:6px;background:var(--bg-subtle);text-align:left}
 .pipi-picker-option[aria-selected="true"]{background:var(--accent-soft);color:var(--accent-dark);font-weight:600}
-.pipi-picker-option svg{width:20px;height:20px;flex:none;margin-left:10px;color:var(--accent)}
+body #overlay .pipi-picker-option[aria-selected=true] svg{width:20px;height:20px;flex:none;margin-left:10px;padding:3px;border-radius:50%;background:var(--pt-accent);color:var(--wd-glass-strong,var(--bg-surface))}
 .pipi-picker-period{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
 .pipi-picker-period button{width:44px;height:44px;flex:none;font-size:26px;color:var(--ink-primary)}
 .pipi-picker-period strong{font-size:16px;font-weight:600}
@@ -54,18 +60,13 @@ body #overlay>.pipi-picker-sheet.pipi-picker-select{display:flex;flex-direction:
 .pipi-picker-time-actions{display:flex;align-items:center;margin-top:16px}
 .pipi-picker-time-actions>*{flex:1}
 .pipi-picker-time-actions>*+*{margin-left:12px}
-.pipi-picker-cancel,.pipi-picker-confirm{height:44px;border-radius:var(--radius-control);font-size:15px;font-weight:600}
-.pipi-picker-sheet>.pipi-picker-cancel{display:block;width:100%;margin-top:14px;background:var(--bg-subtle);color:var(--ink-secondary)}
-.pipi-picker-time-actions .pipi-picker-cancel{background:var(--bg-subtle);color:var(--ink-secondary)}
+.pipi-picker-confirm{height:44px;border-radius:var(--radius-control);font-size:15px;font-weight:600}
 .pipi-picker-confirm{background:var(--accent);color:#fff}
 .pipi-picker-sheet button:disabled{opacity:.35}
 html[data-skin="waterdrop"] body #overlay>.pipi-picker-sheet{border:1px solid rgba(255,255,255,.34);border-top-color:rgba(255,255,255,.92);border-bottom:0;background:var(--wd-sheet-fill);-webkit-backdrop-filter:var(--wd-sheet-filter);backdrop-filter:var(--wd-sheet-filter);box-shadow:inset 0 1px 1px rgba(255,255,255,.92),0 0 0 1px rgba(16,32,32,.10),0 -10px 30px rgba(12,26,26,.16)}
 html[data-skin="waterdrop"] .pipi-picker-option{border:1px solid rgba(255,255,255,.32);border-top-color:rgba(255,255,255,.86);border-radius:16px;background:linear-gradient(156deg,rgba(255,255,255,.48),rgba(255,255,255,.22));color:var(--wd-ink)}
 html[data-skin="waterdrop"] .pipi-picker-option[aria-selected="true"]{border-color:rgba(44,91,102,.46);background:rgba(44,91,102,.14);color:var(--ui-link)}
-html[data-skin="waterdrop"] .pipi-picker-cancel,
 html[data-skin="waterdrop"] .pipi-picker-confirm{border-radius:999px}
-html[data-skin="waterdrop"] .pipi-picker-sheet>.pipi-picker-cancel,
-html[data-skin="waterdrop"] .pipi-picker-time-actions .pipi-picker-cancel{border:1px solid rgba(255,255,255,.32);border-top-color:rgba(255,255,255,.88);background:var(--wd-pill);color:var(--wd-muted)}
 html[data-skin="waterdrop"] .pipi-picker-confirm{border:1px solid rgba(255,255,255,.34);border-top-color:rgba(255,255,255,.94);background:var(--wd-btn-glass);color:var(--wd-btn-glass-ink);font-weight:600;box-shadow:var(--wd-btn-glass-shadow)}
 html[data-skin="waterdrop"] .pipi-picker-month-grid button{border-radius:12px;background:rgba(255,255,255,.44)}
 @keyframes pipi-picker-fade{from{opacity:0}to{opacity:1}}

@@ -642,8 +642,8 @@
   "embedded": {
     "public/app.js": {
       "source": "inline",
-      "count": 38,
-      "sha256": "5ff70e90995b55e5d7a4a69f498c48e8e8686463b877a10339d76b75aae98de2"
+      "count": 39,
+      "sha256": "9c6a7e56b73ac4bb2baf6c4df5417d8c81f636bf7e9038957340a3474bd61983"
     },
     "public/classic-social.css": {
       "source": "inline",
@@ -677,13 +677,13 @@
     },
     "public/model-settings.js": {
       "source": "inline",
-      "count": 2,
-      "sha256": "2f89d5bff7d106f4bb1b25bcb43fa110479b68ff35aeb6ebd7ac3ffa03451a2a"
+      "count": 1,
+      "sha256": "eb1eacd03e08278bfe7c77141d38b93d2311cd15ba0d9aaa81a771c41bf5f2a6"
     },
     "public/personas.js": {
       "source": "inline",
-      "count": 4,
-      "sha256": "ddb7973009e2023b9a3d0713252c63799c2818d17f4d0f9b13df10af741d31e2"
+      "count": 6,
+      "sha256": "8e02559397e6571e0220e9f57f66dcad18484ff0d32c890d09823599564a0c12"
     },
     "public/picker-sheet.js": {
       "source": "inline",

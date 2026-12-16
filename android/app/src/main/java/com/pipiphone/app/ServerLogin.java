@@ -59,6 +59,8 @@ final class ServerLogin {
                 String code = errorCode(connection);
                 if ("SETUP_REQUIRED".equals(code))
                     throw new Failure("form", "这部屁屁机还没设置密码，请先用浏览器打开这个网址，设置好密码后再来登录。");
+                if ("SETUP_CLOSED".equals(code))
+                    throw new Failure("form", "请由管理员在服务器终端重设访问密码后再登录。");
                 if (status == 404) throw new Failure("address", "这个网址没有找到屁屁机，请检查网址是否填对。");
                 throw new Failure("form", "这部屁屁机暂时无法登录，请稍后再试。（" + status + "）");
             }

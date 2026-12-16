@@ -300,15 +300,22 @@
   function renderExpiredImage(thumb,quote=false){
     const image=safeImage(thumb);return `<span class="expired-media-image${quote?' quote-expired-preview':''}${image?'':' is-placeholder'}">${image?`<img class="message-image expired-media-thumb" src="${esc(thumb)}" alt="已过期图片的模糊缩略图">`:''}${quote?'':'<span class="expired-media-label">图片已过期</span>'}</span>`;
   }
-  function renderMessageQuote(quote,r){
-    const original=quote.messageId&&messageById(quote.messageId),available=quote.messageId&&!quote.unavailable&&(original?original.meta?.kind!=='recalled':globalThis.window?.PipiStateSync?.client?.paging),expired=quote.expired||original?.meta?.expired;
+  function renderMessageQuote(quote,r,composing=false){
+    const original=composing?quote:quote.messageId&&messageById(quote.messageId),available=quote.messageId&&!quote.unavailable&&(original?original.meta?.kind!=='recalled':globalThis.window?.PipiStateSync?.client?.paging),expired=quote.expired||original?.meta?.expired;
     const unavailable=quote.unavailable==='recalled'||original?.meta?.kind==='recalled'?'原消息已撤回':quote.unavailable==='deleted'?'原消息已删除':'';
     if(unavailable)return `<button type="button" class="message-quote quote-unavailable" data-quote-message="" disabled aria-label="${unavailable}"><small class="quote-unavailable-note">${unavailable}</small></button>`;
-    const thumbnail=quote.stickerId||original?.meta?.stickerId?'':safeImage(quote.thumb)?quote.thumb:original?.meta?.thumb;
-    const name=quote.senderName||(quote.sender==='user'?deps.state.profile?.name:roleName(r)),image=expired?'':safeImage(thumbnail)?thumbnail:safeImage(quote.image)?quote.image:quote.type==='image'&&safeImage(quote.content)?quote.content:'';
+    const thumbnail=safeImage(quote.thumb)?quote.thumb:original?.meta?.thumb;
+    const sticker=quote.stickerId||original?.meta?.stickerId;
+    const source=quote.type==='image'?original?.content:original?.meta?.image;
+    const full=[quote.image,quote.type==='image'&&quote.content,source].find(safeImage);
+    const image=expired?'':sticker&&full?full:safeImage(thumbnail)?thumbnail:full;
+    const name=quote.senderName||(quote.sender==='user'?deps.state.profile?.name:roleName(r));
     const label=expired?.kind==='voice'?'[语音已过期]':'[图片已过期]';
-    const text=expired?(quote.type==='text'&&quote.content?quote.content+' '+label:label):({image:image?'':'[图片]',voice:'[语音]',forward:'[聊天记录]',transfer:'[转账]',redpacket:'[红包]'})[quote.type]??quote.content;
-    return `<button type="button" class="message-quote ${expired?'quote-expired':''} ${image||expired?.kind==='image'?'quote-with-image':''}" data-quote-message="${available?esc(quote.messageId):''}" ${available?'':'disabled'} aria-label="${available?'定位被引用的消息':(!quote.messageId?'引用快照':'原消息不可用')}"><span class="quote-copy"><b class="quote-author">${esc(name)}</b>：${richText(text)}</span>${expired?.kind==='image'?renderExpiredImage(quote.thumb||original?.meta?.thumb,true):image?`<img src="${esc(image)}" alt="引用的图片" class="quote-image">`:''}</button>`;
+    const text=expired?(quote.type==='text'&&quote.content?label+' '+quote.content:label):({image:image?'':sticker?'[表情]':'[图片]',voice:'[语音]',forward:'[聊天记录]',transfer:'[转账]',redpacket:'[红包]'})[quote.type]??quote.content;
+    const picture=expired?.kind==='image'?renderExpiredImage(thumbnail,true):image?`<img src="${esc(image)}" alt="${sticker?'引用的表情':'引用的图片'}" class="quote-image">`:'';
+    const copy=`<span class="${composing?'composer-quote-copy':'quote-copy'}"><b class="quote-author">${esc(name)}</b>：${!composing&&quote.type==='text'?richText(text):esc(text)}</span>`;
+    if(composing)return `<div class="composer-quote">${copy}${picture}<button type="button" data-action="clear-quote" aria-label="取消引用">${icons.close}</button></div>`;
+    return `<button type="button" class="message-quote ${expired?'quote-expired':''} ${picture?'quote-with-image':''}" data-quote-message="${available?esc(quote.messageId):''}" ${available?'':'disabled'} aria-label="${available?'定位被引用的消息':(!quote.messageId?'引用快照':'原消息不可用')}">${copy}${picture}</button>`;
   }
   function conversationMenu(r) {
     if(!r)return;
@@ -340,6 +347,7 @@
     ]);if(deps.pressActive)holdMenuUntilRelease();
   }
   function topMenu(){
+    overlay.lastElementChild?.sheetExit?.finish();
     deps.modalCloseCallback=null;deps.modalReturnFocus=document.activeElement;deps.modalOpen=true;trackModalHistory();
     const items=[['addFriend','创建新朋友','add-role'],['search','添加朋友','add-friend']];
     overlay.innerHTML=`<div class="menu-dismiss" data-close></div><div class="top-menu" role="menu" aria-label="添加菜单">${items.map(([icon,label,action])=>`<button role="menuitem" data-menu-action="${action}">${icons[icon]}<span>${label}</span></button>`).join('')}</div>`;if(deps.pressActive)holdMenuUntilRelease();
@@ -576,7 +584,7 @@
     root.querySelectorAll('[data-bubble]').forEach(el=>{
       let timer, pointerId=null, suppress=false, startX=0,startY=0;
       const openPressMenu=()=>{
-        if(deps.chatSelection||deps.modalOpen)return;
+        if(deps.chatSelection||deps.modalOpen&&!overlay.lastElementChild?.sheetExit)return;
         suppress=true;if(!window.PipiNativeHost?.haptic('long-press'))globalThis.navigator?.vibrate?.(12);messageMenu(el.dataset.bubble,el);
       };
       el.oncontextmenu=event=>{event.preventDefault();clearTimeout(timer);openPressMenu();};
@@ -588,9 +596,41 @@
       el.onkeydown=event=>{if(event.target.closest('.message-link'))return;if(deps.chatSelection){if(['Enter',' '].includes(event.key)){event.preventDefault();toggleSelectedMessage(el.dataset.bubble);}else if(event.key==='ContextMenu'||(event.shiftKey&&event.key==='F10'))event.preventDefault();return;}if((event.key==='Enter'||event.key===' ')&&(el.classList.contains('payment-card')||deps.state.messages.find(m=>m.id===el.dataset.bubble)?.type==='voice')){event.preventDefault();el.click();return;}if(event.key==='Enter'||event.key===' '||event.key==='ContextMenu'||(event.shiftKey&&event.key==='F10')){event.preventDefault();messageMenu(el.dataset.bubble,el);}};
     });
     root.querySelectorAll('[data-message-menu]').forEach(el=>el.onclick=()=>messageMenu(el.dataset.messageMenu));
-    root.querySelectorAll('[data-retry]').forEach(el=>el.onclick=()=>{const message=deps.state.messages?.find(m=>m.id===el.dataset.retry);if(deps.needsChatModel()||/请先(?:配置聊天|选择对话)模型/.test(message?.error||'')&&!deps.state.settings?.ai?.assign?.chat){deps.explainMissingModel();return;}confirmDialog('重新发送？',message?.error||'消息发送失败，是否重新发送？',()=>retryMessage(el.dataset.retry),'重新发送',{destructive:false});});
-    root.querySelectorAll('[data-speak]').forEach(el=>el.onclick=()=>speakMessage(el.dataset.speak,el));
+    root.querySelectorAll('[data-retry]').forEach(el=>el.onclick=()=>{
+      if(typeof confirmRetry!=='function'){
+        console.error('重试确认功能未加载，已取消重试。');
+        return;
+      }
+      return confirmRetry(el.dataset.retry);
+    });
+    root.querySelectorAll('[data-expired-send]').forEach(el=>el.onclick=()=>{
+      const message=deps.state.messages?.find(m=>m.id===el.dataset.expiredSend);
+      if(message?.meta?.expired)explainExpiredSend(message);
+    });
+    root.querySelectorAll('[data-speak]').forEach(el=>el.onclick=()=>speakMessage(el.dataset.speak));
     root.querySelectorAll('[data-play]').forEach(el=>el.onclick=()=>playAudio(deps.state.messages.find(m=>m.id===el.dataset.play)?.meta?.audio,el.dataset.play));
+  }
+  function explainExpiredSend(message){
+    toast(message.meta.expired.kind==='image'?'图片已过期，请重新选图发送。'+(message.type==='text'?'原文可长按复制。':''):'语音已过期，请重新录制。');
+  }
+  function confirmRetry(id){
+    if(typeof deps.withChatModel!=='function'||typeof confirmDialog!=='function'||typeof retryMessage!=='function'){
+      console.error('重试确认功能未加载，已取消重试。');
+      return;
+    }
+    const opened=deps.route,epoch=deps.authEpoch,version=deps.chatEpoch;
+    const current=()=>deps.authEpoch===epoch&&deps.chatEpoch===version&&deps.route===opened&&
+      deps.state?.messages?.find(m=>m.id===id&&m.roleId===opened.arg&&m.sender==='user'&&m.status==='error');
+    const original=current();if(!original)return;
+    if(original.meta?.expired)return explainExpiredSend(original);
+    return deps.withChatModel(()=>!deps.modalOpen&&current(),()=>{
+      const message=current();
+      if(message.meta?.expired)return explainExpiredSend(message);
+      confirmDialog('重新发送？',message.error||'消息发送失败，是否重新发送？',async isCurrent=>{
+        if(!isCurrent()||!current()||!sessionWritable())return;
+        return retryMessage(id);
+      },'重新发送',{destructive:false});
+    });
   }
   function measureSafeInsets(shell){const probe=document.createElement('span');probe.style.cssText='position:absolute;visibility:hidden;pointer-events:none;box-sizing:content-box;width:0;height:0;padding:var(--safe-top,0px) var(--safe-right,0px) var(--safe-bottom,0px) var(--safe-left,0px)';shell.append(probe);const style=getComputedStyle(probe),insets={top:parseFloat(style.paddingTop)||0,right:parseFloat(style.paddingRight)||0,bottom:parseFloat(style.paddingBottom)||0,left:parseFloat(style.paddingLeft)||0};probe.remove();return insets;}
   // Original line drawings for the message menu .
@@ -614,14 +654,17 @@
       actions.push({label:expanded?'收起文字':'转文字',iconName:'转文字',run:()=>transcribeMessage(id,!expanded)});
     }
     if(m.type==='text'&&m.sender==='assistant'&&m.status!=='demo')actions.push({label:'朗读',icon:icons.voice,run:()=>speakMessage(id)});
-    if(m.status==='error'&&m.sender==='user')actions.push({label:'重新发送',icon:icons.send,run:()=>{if(deps.needsChatModel()||/请先(?:配置聊天|选择对话)模型/.test(m.error||'')&&!deps.state.settings?.ai?.assign?.chat){deps.explainMissingModel();return;}confirmDialog('重新发送？',m.error||'',()=>retryMessage(id),'重新发送',{destructive:false});}});
+    if(m.status==='error'&&m.sender==='user'&&!m.meta?.expired)actions.push({label:'重新发送',icon:icons.send,run:()=>confirmRetry(id)});
     if(Date.now()-Number(m.createdAt)<=120000&&((m.sender==='user'&&m.status==='sent'&&['text','image','voice','forward'].includes(m.type))||(m.meta?.kind==='pat'&&m.meta.author==='me')))actions.push({label:'撤回',run:()=>confirmDialog('撤回这条消息？',['voice','image'].includes(m.type)?'语音与图片撤回后无法重新编辑。':'',()=>act('message.recall',{id}),'撤回',{destructive:false})});
     actions.push({label:'删除',icon:icons.trash,danger:true,run:()=>confirmDialog('删除这条消息？',['redpacket','transfer'].includes(m.type)?'记录删除后无法恢复。未领取的红包和转账仍可在零钱明细中处理。':'删除后无法恢复。',()=>act('message.delete',{id}),'删除')});
     const menuOrder=['播放语音','停止播放','转文字','收起文字','复制','转发','收藏','添加到表情','多选','引用','撤回','朗读','重新发送','删除'];actions.sort((x,y)=>menuOrder.indexOf(x.label)-menuOrder.indexOf(y.label));
     const target=anchor||[...deps.view.querySelectorAll('[data-bubble]')].find(el=>el.dataset.bubble===id);if(!target||!actions.length)return;
+    overlay.lastElementChild?.sheetExit?.finish();
     deps.modalReturnFocus=target;deps.modalOpen=true;trackModalHistory();const shellElement=document.querySelector('.phone-shell'),list=target.closest('#chat-messages');
     overlay.innerHTML=`<div class="menu-dismiss" data-close></div><div class="bubble-menu" role="menu" aria-label="消息操作">${actions.map((a,i)=>`<button role="menuitem" class="${a.danger?'danger':''}" data-bubble-action="${i}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${bubbleMenuIcons[a.iconName||a.label]||''}</svg><span>${esc(a.label)}</span></button>`).join('')}</div>`;
-    const menu=overlay.querySelector('.bubble-menu');menu.style.setProperty('--menu-columns',Math.min(actions.length,5));if(deps.pressActive)holdMenuUntilRelease();
+    const menu=overlay.querySelector('.bubble-menu'),columns=actions.length===7?4:Math.min(actions.length,5);
+    menu.dataset.count=String(actions.length);
+    menu.style.setProperty('--menu-columns',columns);if(deps.pressActive)holdMenuUntilRelease();
     let positionFrame=0,resizeObserver,lifecycleObserver;
     const cleanup=()=>{
       window.removeEventListener('resize',schedulePosition);window.visualViewport?.removeEventListener('resize',schedulePosition);window.visualViewport?.removeEventListener('scroll',schedulePosition);list?.removeEventListener('scroll',schedulePosition);
@@ -631,7 +674,7 @@
       if(!menu.isConnected){cleanup();return false;}
       const rect=target.getBoundingClientRect(),shell=shellElement.getBoundingClientRect(),visible=list?.getBoundingClientRect()||shell;
       if(!target.isConnected||rect.bottom<=visible.top||rect.top>=(visible.bottom??visible.top+visible.height)){cleanup();closeModal();return false;}
-      const insets=measureSafeInsets(shellElement),width=Math.min(Math.min(actions.length,5)*60+16,shell.width-insets.left-insets.right-24);
+      const insets=measureSafeInsets(shellElement),width=Math.min(columns*60+16,shell.width-insets.left-insets.right-24);
       menu.style.width=Math.max(1,width)+'px';menu.style.left=Math.max(insets.left+12,Math.min(shell.width-insets.right-width-12,rect.left-shell.left+rect.width/2-width/2))+'px';
       menu.style.setProperty('--bubble-tip',Math.max(12,Math.min(width-12,rect.left-shell.left+rect.width/2-parseFloat(menu.style.left)))+'px');
       const minTop=Math.max(insets.top,visible.top-shell.top)+8,maxBottom=Math.min(shell.height-insets.bottom,visible.bottom-shell.top)-8;

@@ -99,10 +99,13 @@ module.exports = async function navigation044(t) {
     await evaluate("Pipi.showView('moments')");await wait('!!document.querySelector("[data-action=compose-moment]")');const before=await state();
     await openTextMoment();await fill('[name=content]','NAV044 overlay draft');
     await evaluate('globalThis.nav044Form=document.querySelector(".modal-form")');
-    for(const layer of ['menu','photo'])for(const exit of ['button','Escape','history']){
+    for(const layer of ['menu','photo'])for(const exit of [layer==='menu'?'backdrop':'button','Escape','history']){
       if(layer==='menu')await evaluate('Pipi.actionSheet("NAV044",[{label:"Do not execute",run:()=>{throw Error("must never execute")}}])');
       else await evaluate('Pipi.openPhoto("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=","NAV044 test pixel")');
-      if(exit==='button')await click(layer==='menu'?'.sheet-actions [data-close]':'.lightbox button');else if(exit==='Escape')await key('Escape');else await evaluate('history.back()');
+      if(exit==='backdrop'){
+        assert.equal(await evaluate('!!document.querySelector(".sheet-actions [data-close]")'),false);
+        await click('#overlay > .overlay-mask[data-close]');
+      }else if(exit==='button')await click('.lightbox button');else if(exit==='Escape')await key('Escape');else await evaluate('history.back()');
       await wait('!!document.querySelector(".moment-compose") && !document.querySelector(".sheet-actions,.lightbox")');
       assert.equal(await evaluate('nav044Form===document.querySelector(".modal-form")'),true);
       assert.equal(await evaluate('document.querySelector("[name=content]").value'),'NAV044 overlay draft');assert.equal(await state(),before);

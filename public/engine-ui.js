@@ -46,6 +46,70 @@
   const timezoneLabel = value => {const found=timezones.find(item=>item.value===value);if(found)return found.label;try{return new Intl.DateTimeFormat('zh-CN',{timeZone:value,timeZoneName:'long'}).formatToParts().find(part=>part.type==='timeZoneName')?.value||String(value||'');}catch{return String(value||'');}};
   const state = () => P().getState();
   const ai = () => ui.config.ai;
+  // Public source revisions change on key replacement, without exposing the key.
+  const sourceKey=source=>[source?.id,source?.template,source?.baseUrl,source?.keySet,source?.keyRevision];
+  function voiceKey(){
+    const current=state(),settings=current?.settings?.ai,id=settings?.assign?.tts;
+    if(!current?.voiceAvailability?.modelReady||!id)return '';
+    const model=settings.models?.find(item=>item.id===id);
+    const source=settings.sources?.find(item=>item.id===model?.sourceId);
+    return JSON.stringify([id,model?.sourceId,model?.model,model?.protocol,model?.voice,sourceKey(source)]);
+  }
+  let voices=null;
+  const metadata=new Map();
+  function clearListCache(){voices=null;metadata.clear();ui.configRevision=null;ui.modelPageKey=null;}
+  window.addEventListener?.('pipi:state-change',()=>{
+    if(voices&&voices.key!==voiceKey())voices=null;
+  });
+  // A hit is synchronous so opening a picker never paints a loading placeholder.
+  function voiceList(force=false){
+    const key=voiceKey();
+    if(!key){voices=null;return [];}
+    if(!force&&voices?.key===key){
+      if(voices.pending)return voices.pending;
+      if(voices.until>Date.now())return voices.items;
+    }
+    const modelId=state().settings.ai.assign.tts,entry=voices={key};
+    entry.pending=P().api('/api/engine/voices',{voiceType:'all'}).then(result=>{
+      if(voices!==entry||voiceKey()!==key||result.modelId&&result.modelId!==modelId)throw new Error('语音模型已变化，请重新打开。');
+      if(!Array.isArray(result.voices)||result.error)throw new Error(result.error||'暂未读取到音色列表');
+      entry.pending=null;entry.until=Date.now()+300000;
+      return entry.items=result.voices;
+    }).catch(error=>{
+      if(voices===entry)voices=null;
+      throw error;
+    });
+    return entry.pending;
+  }
+  function clearMetadata(sourceId){
+    for(const [key,entry] of metadata)if(entry.sourceId===sourceId)metadata.delete(key);
+  }
+  function modelMetadata(query,quiet=false,force=false){
+    const {waitForCatalog,...params}=query;
+    const source=(state()?.settings?.ai||ui.config?.ai)?.sources?.find(item=>item.id===query.sourceId);
+    const key=JSON.stringify([sourceKey(source),params]);
+    const prior=metadata.get(key);
+    if(!force&&prior&&(prior.until>Date.now()||prior.pending&&prior.wait===!!waitForCatalog))return prior.request;
+    const entry={sourceId:query.sourceId,wait:!!waitForCatalog,pending:true};
+    const route='/api/engine/models/metadata';
+    const request=quiet?P().api(route,query,'POST',false,{suppressFailure:true}):P().api(route,query);
+    entry.request=request.then(result=>{
+      entry.pending=false;
+      const rows=query.models?result.models:[result];
+      if(Array.isArray(rows)&&rows.length===(query.models?.length??1)&&rows.every(row=>
+        row&&!row.catalogPending&&!row.warning&&!row.error&&
+        (query.kind&&query.kind!=='chat'?row.timeoutSeconds:row.capacity)
+      ))entry.until=Date.now()+60000;
+      else if(metadata.get(key)===entry)metadata.delete(key);
+      return result;
+    },error=>{
+      if(metadata.get(key)===entry)metadata.delete(key);
+      throw error;
+    });
+    metadata.set(key,entry);
+    if(metadata.size>64)metadata.delete(metadata.keys().next().value);
+    return entry.request;
+  }
   const modelName = model => `${ai().sources.find(source => source.id===model.sourceId)?.name || ''} · ${model.model}`;
   const heading = (title,right='',singleIcon=false) => `<header class="topbar${!right?' back-only':singleIcon?' single-action':''}"><div class="header-leading"><button class="back-btn" data-action="back" aria-label="返回">${P().icons.back}</button></div><h2 class="title-centered">${esc(title)}</h2><div class="header-actions">${right}</div></header>`;
   const row = (title,action,value='',attrs='') => `<button type="button" class="cell plain-cell" data-engine-action="${esc(action)}" ${attrs}><span class="cell-body cell-title">${esc(title)}</span>${value?`<span class="cell-value">${esc(value)}</span>`:''}${P().icons.chevron}</button>`;
@@ -57,13 +121,15 @@
   const button = (title,action,primary=false,attrs='') => `<button type="button" class="${primary?'primary-btn weui-btn weui-btn_primary':'secondary-btn'}" data-engine-action="${action}" ${attrs}>${title}</button>`;
   const modelOptions = (kind='chat',empty='跟随聊天模型',capability='') => [{value:'',label:empty},...ai().models.filter(model=>model.kind===kind&&(!capability||model.capabilities.includes(capability))).map(model=>({value:model.id,label:modelName(model)}))];
   async function task(work) { try { await work(); } catch(error) { P().toast(error.message); } }
+  // A chat receipt changes the phone revision, but not these model page settings.
+  const modelPageKey=settings=>JSON.stringify([settings?.ai?.sources,settings?.modules?.compression,settings?.modules?.caption]);
   async function load() {
     if(ui.loading)return ui.loading;
-    const previousAI=ui.config?.ai,revision=state().revision;
+    const previousAI=ui.config?.ai,{revision,settings}=state(),key=modelPageKey(settings);
     const request=P().api('/api/engine/config').then(config=>{
       if(ui.loading!==request)return config;
       if(ui.config&&ui.config.ai!==previousAI)config.ai=ui.config.ai;
-      ui.configRevision=revision;ui.readOnEntry=false;
+      ui.configRevision=revision;ui.modelPageKey=key;ui.readOnEntry=false;
       ui.config=config;return config;
     }).finally(()=>{if(ui.loading===request)ui.loading=null;});
     ui.loading=request;
@@ -73,8 +139,9 @@
     const latest=state();
     ui.readOnEntry=ui.configRevision!==latest.revision;
     // The model list is already included in the synchronized phone state.
-    if(name==='providers'&&ui.config&&ui.readOnEntry){
+    if(ui.config&&ui.readOnEntry&&(name==='providers'||name==='engine-home'&&ui.modelPageKey===modelPageKey(latest.settings))){
       ui.config.ai=latest.settings.ai;
+      ui.config.timezone=latest.settings.timezone;
       ui.readOnEntry=false;
     }
     P().showView(name,arg);
@@ -118,7 +185,7 @@
     schedule:{
       title:'日常生活与穿搭',desc:'让 TA 有自己的作息、天气和每日穿搭',tone:'blue',
       icon:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
-      intro:'这些规则适用于开启日程的好友。城市、天气和衣柜可在各自的「好友配置」里调整。'
+      intro:'这些规则适用于开启日程的好友。天气和衣柜可在各自的「好友配置」里调整，所在地区请在对应「人设档案」中设置。'
     },
     actions:{
       title:'TA 的互动能力',desc:'发图、表情、拍一拍、红包、朋友圈',tone:'purple',
@@ -128,7 +195,7 @@
     voice:{
       title:'发语音',desc:'聊天时用声音回复你',tone:'teal',
       icon:'<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/>',
-      intro:'开启后，可在好友的「好友配置 → TA 的声音」中启用语音并选择喜欢的音色。'
+      intro:'开启后，可在好友的「好友配置 → 发语音」中启用，语音音色自动使用人设卡里的配置。'
     },
     selfie:{
       title:'拍照与自拍',desc:'结合穿搭与场景拍生活照、发圈配图',tone:'rose',
@@ -181,7 +248,6 @@
     allowProfile:['更换自己的资料','偶尔更新自己的签名、拍一拍或封面']
   };
   const FN_FRIENDLY_HINTS={
-    'segments.noSplitAbove':'整条回复超过该字数时直接整条发出，不再拆成多条气泡。',
     'segments.maxSegments':'即使按句切出很多条，也会自动合并到不超过该条数，防止刷屏。'
   };
   function outreachPresetId(vals){
@@ -253,7 +319,7 @@
     if(name==='role-schedule')return window.PipiSchedule.render(arg);
     if(name==='memories')return renderRoleMemories(arg);
     if(!ui.config||ui.readOnEntry){
-      const titles={'engine-home':'模型配置',providers:'服务商与密钥','engine-functions':'陪伴功能','engine-module':'陪伴功能'};
+      const titles={'engine-home':'模型配置',providers:'模型仓库','engine-functions':'陪伴功能','engine-module':'陪伴功能'};
       return page(titles[name],'<div data-config-loading><p class="page-note" role="status">正在读取设置…</p><div hidden><button type="button" class="secondary-btn">重新读取</button></div></div>');
     }
     if(name==='engine-home')return page('模型配置',window.PipiModels.renderPreferences(ui.config,{timezoneLabel:timezoneLabel(ui.config.timezone||defaultTimezone)}));
@@ -269,7 +335,7 @@
     if(type==='number'||type==='integer'){
       const yuan=setting.unit==='yuan',scale=yuan?100:1;
       const step=yuan?'0.01':type==='integer'||setting.integer?'1':'any';
-      return `<label class="form-field"><span class="field-label">${esc(setting.label)}</span><input name="${esc(setting.key)}" type="number" step="${step}" value="${esc(value/scale)}" ${setting.min===undefined?'':`min="${setting.min/scale}"`} ${setting.max===undefined?'':`max="${setting.max/scale}"`} ${yuan?'inputmode="decimal" required':''}>${setting.hint?`<span class="field-help">${esc(setting.hint)}</span>`:''}</label>`;
+      return `<label class="form-field"><span class="field-label">${esc(setting.label)}</span><input name="${esc(setting.key)}" type="number" step="${step}" value="${esc(yuan?value/scale:value)}" ${setting.min===undefined?'':`min="${setting.min/scale}"`} ${setting.max===undefined?'':`max="${setting.max/scale}"`} ${yuan?'inputmode="decimal" required':''}>${setting.hint?`<span class="field-help">${esc(setting.hint)}</span>`:''}</label>`;
     }
     return field(setting.label,setting.key,value,type==='textarea'||type==='longtext'?'textarea':'text',setting.hint);
   }
@@ -282,7 +348,7 @@
     delete draft.enabled;
     return draft;
   }
-  function voiceSelection(){const draft=voiceDraft(),tts=draft.tts??state().settings.ai.assign.tts;return {draft,tts,ready:window.PipiModels.ttsModels(ui.config).some(model=>model.id===tts)};}
+  const currentVoiceModel=()=>window.PipiModels.ttsModels(ui.config).find(model=>model.id===state().settings.ai.assign.tts);
   function fnSwitchRow(label,hint,name,checked){
     return `<label class="fn-set-row"><span class="fn-set-copy"><strong>${esc(label)}</strong>${hint?`<small>${esc(hint)}</small>`:''}</span><input type="checkbox" class="switch weui-switch" role="switch" name="${esc(name)}" ${checked?'checked':''}></label>`;
   }
@@ -307,7 +373,8 @@
     if(setting.type==='number'||setting.type==='integer'){
       const yuan=setting.unit==='yuan',scale=yuan?100:1;
       const step=yuan?'0.01':setting.type==='integer'||setting.integer?'1':'any';
-      return wrap(`<label class="fn-set-row"><span class="fn-set-copy"><strong>${esc(setting.label)}</strong>${hint?`<small>${esc(hint)}</small>`:''}</span><span class="fn-val-box"><input name="${esc(key)}" type="number" step="${step}" value="${esc(value/scale)}" ${setting.min===undefined?'':`min="${setting.min/scale}"`} ${setting.max===undefined?'':`max="${setting.max/scale}"`} ${yuan?'inputmode="decimal" required':''}></span></label>`);
+      const mode=yuan?'inputmode="decimal" required':id==='selfie'&&key==='maxGroupCount'?'inputmode="numeric" required':'';
+      return wrap(`<label class="fn-set-row"><span class="fn-set-copy"><strong>${esc(setting.label)}</strong>${hint?`<small>${esc(hint)}</small>`:''}</span><span class="fn-val-box"><input name="${esc(key)}" type="number" step="${step}" value="${esc(yuan?value/scale:value)}" ${setting.min===undefined?'':`min="${setting.min/scale}"`} ${setting.max===undefined?'':`max="${setting.max/scale}"`} ${mode}></span></label>`);
     }
     if(setting.type==='textarea'||setting.type==='longtext'){
       return wrap(`<label class="fn-text-row"><span class="fn-set-copy"><strong>${esc(setting.label)}</strong>${hint?`<small>${esc(hint)}</small>`:''}</span><textarea name="${esc(key)}" rows="3" maxlength="${setting.maxLength||20000}">${esc(value)}</textarea></label>`);
@@ -350,7 +417,7 @@
         <section class="section fn-card">${fnSwitchRow('开启分段回复','关闭后，每次回复会合并成一整条发出','enabled',values.enabled!==false)}</section>
         <h3 class="section-title fn-group-title">发送节奏</h3>
         <section class="section fn-card"><div class="fn-card-head">气泡之间的停顿速度</div>${fnPresetGrid('segments',SEGMENT_PRESETS,activePreset)}</section>
-        ${fnAdvDetails('进阶微调（字数阈值、最多条数、断句规则）',renderKeys(advKeys))}
+        ${fnAdvDetails('进阶微调（分段方式与文字清理）',renderKeys(advKeys))}
         <div class="fn-save-wrap"><button type="submit" class="primary-btn weui-btn weui-btn_primary">保存设置</button></div>
       </form>`);
     }
@@ -371,12 +438,15 @@
     }
     if(id==='selfie'){
       const advKeys=['defaultSize','useScheduleOutfit','maxGroupCount','stylePrompt'];
+      const saved=state().settings.modules?.selfie?.maxGroupCount;
+      const warning=Number.isFinite(saved)&&!Number.isInteger(saved)
+        ?`<p class="page-note" data-old-photo-cap>旧设置为 ${esc(saved)} 张，实际最多拍 ${Math.trunc(saved)} 张。保存后会采用下方设置的整数。</p>`:'';
       return page(meta.title,intro+`<form id="engine-module-form" data-module="selfie" class="fn-module-form">
         <section class="section fn-card">
           ${fnSwitchRow('开启日常拍照与自拍','允许好友在聊天时为你生成生活照片','enabled',values.enabled!==false)}
           ${fnSwitchRow('发朋友圈时偶尔附上照片','自动发朋友圈时可自然配上生活照','autoMomentsPhoto',values.autoMomentsPhoto!==false)}
         </section>
-        ${fnAdvDetails('画风描述与进阶参数（比例、连拍张数）',renderKeys(advKeys))}
+        ${warning}${fnAdvDetails('画风描述与进阶参数（比例、连拍张数）',renderKeys(advKeys))}
         <div class="fn-save-wrap"><button type="submit" class="primary-btn weui-btn weui-btn_primary">保存设置</button></div>
       </form>`);
     }
@@ -400,23 +470,43 @@
     }
     return null;
   }
+  // Closing a choice sheet redraws its parent, even on cancel. Carry over only
+  // the current form for that redraw, without changing the saved configuration.
+  const moduleChoiceParents=new WeakSet();
+  function moduleViewValues(id,module){
+    // A sync event can redraw this page before the save request reloads config.
+    const latest=id==='compression'?state():null;
+    const saved=(latest?.revision>ui.configRevision&&latest.settings?.modules?.compression)||ui.config.settings?.[id]||{};
+    const form=document.querySelector('#view #engine-module-form');
+    if(form?.dataset.module!==id||!moduleChoiceParents.delete(form))return saved;
+    const values={...saved};
+    for(const {key} of module.settings){
+      const input=form.elements[key];
+      if(!input)continue;
+      values[key]=input.type==='checkbox'?input.checked:input.value;
+      // HTML consumes the first newline immediately after a textarea's opening tag.
+      if(input.type==='textarea'&&input.value.startsWith('\n'))values[key]='\n'+input.value;
+    }
+    return values;
+  }
   function renderModule(id) {
     if(id==='voice'){
-      const availability=state().voiceAvailability,{draft,tts,ready}=voiceSelection();
+      const availability=state().voiceAvailability,draft=voiceDraft(),model=currentVoiceModel(),ready=Boolean(model);
       return page('发语音',note(FN_META.voice.intro)+`<form id="engine-module-form" data-module="voice" class="model-ui schedule-parameters pt-voice-form">
-        <fieldset ${ui.voiceSaving?'disabled':''}><section class="pt-settings-group"><h3 class="pt-group-title">1. 功能开关</h3><label class="model-preference-row pt-voice-toggle"><span class="preference-copy"><strong>开启发语音功能</strong>${ready?'':'<small id="voice-model-hint">请先在模型设置中添加并选择语音合成模型。</small>'}</span>
+        <fieldset ${ui.voiceSaving?'disabled':''}><section class="pt-settings-group"><label class="model-preference-row pt-voice-toggle"><span class="preference-copy"><strong>开启发语音功能</strong><small id="voice-model-hint">${ready?'当前发语音模型：'+esc(model.model):window.PipiModels.voiceSetupHint(ui.config.ai)}</small></span>
         <input type="checkbox" name="enabled" class="switch weui-switch" role="switch" aria-label="开启发语音功能" ${ready&&(draft.enabled??availability.enabled)?'checked':''} ${ready?'':'disabled aria-describedby="voice-model-hint"'}></label>
-        </section><section class="pt-settings-group"><h3 class="pt-group-title">2. 语音模型</h3>${window.PipiModels.ttsModelRow(ui.config,tts)}</section></fieldset>
+        </section></fieldset>
         <div class="button-area"><button type="submit" class="primary" ${ready&&!ui.voiceSaving?'':'disabled'}>保存设置</button></div></form>`);
     }
     if(id==='schedule')return renderScheduleSettings();
     const module=ui.config.modules.find(item=>item.id===id);if(!module)return page('功能',note('找不到这个功能。'));
-    const values=ui.config.settings?.[id]||{};
+    const values=moduleViewValues(id,module);
     const err=ui.config.moduleErrors?.[id];
     const faultNote=err?.message?note(`最近组件异常提示：${err.message}（已自动隔离降级，未影响正常聊天）`):'';
     if(id==='outreach')return renderOutreachSettings(module,values,faultNote);
     const friendly=renderFriendlyModule(id,module,values,faultNote);
     if(friendly)return friendly;
+    if(id==='life-moments'&&!module.settings.length)return page(module.name,note(module.description)+faultNote);
     const controls=advanced=>module.settings.filter(setting=>!(id==='actions'&&setting.key==='allowVoice')&&!!setting.advanced===advanced).map(setting=>{
       const value=values[setting.key]??setting.default;
       if(['segments','memory'].includes(id)&&setting.type==='select'){
@@ -595,18 +685,13 @@
     if(!r)return page('人物参考图与自拍',note('找不到这位好友。'));
     const faceRefs=(r.faceReferences||[]).filter(safeMedia),bodyRefs=(r.bodyReferences||[]).filter(safeMedia);
     const fileInput='<input type="file" id="ref-image-input" accept="image/*" hidden>';
-    if(inline)return '<div class="ref-inline">'+[['三视图',faceRefs,'faceReferences'],['全身图',bodyRefs,'bodyReferences']].map(([label,list,key])=>
+    if(inline)return '<div class="ref-inline">'+[['脸部参考图',faceRefs,'faceReferences'],['全身身材图',bodyRefs,'bodyReferences']].map(([label,list,key])=>
       `<div class="ref-inline-row"><div class="ref-inline-label">${label}<span>${list.length}/3${key==='bodyReferences'?' · 选填':''}</span></div><div class="ref-inline-images">${list.map((url,idx)=>`<button type="button" class="ref-inline-thumb" data-ref-menu="${key}:${idx}" aria-label="${label}${idx+1}${idx===0?'，主图':''}，管理"><img src="${esc(url)}" alt="${label}${idx+1}">${idx===0?'<span>主图</span>':''}</button>`).join('')}${list.length<3?`<button type="button" class="ref-inline-add" data-ref-upload="${key}:${list.length}" aria-label="上传${label}">${window.Pipi.uiIcon('plus')}</button>`:''}</div></div>`
     ).join('')+'</div>'+fileInput;
-    const faceBlock=`<p class="section-title">三视图（${faceRefs.length}/3）</p>${renderRefSlots(faceRefs,'三视图','faceReferences')}`;
-    const bodyBlock=`<p class="section-title">全身图（${bodyRefs.length}/3，选填）</p>${renderRefSlots(bodyRefs,'全身图','bodyReferences')}`;
-    const avail=state()?.imageAvailability||{allowImages:true,selfieEnabled:true,autoMomentsPhoto:true};
-    const imgOn=avail.allowImages!==false&&r.imageMode!=='off';
-    const mpDisabled=!imgOn||avail.selfieEnabled===false||avail.autoMomentsPhoto===false;
-    const mpOn=!mpDisabled&&r.momentsPhotoMode!=='off';
-    const permBlock=`<p class="section-title">生图权限</p><section class="section"><label class="cell plain-cell ref-toggle-row"><span class="cell-body cell-title">允许 TA 生成图片</span><input type="checkbox" class="switch" id="ref-image-mode" ${imgOn?'checked':''} ${avail.allowImages===false?'disabled':''}></label><label class="cell plain-cell ref-toggle-row"><span class="cell-body cell-title">发朋友圈时自动配图</span><input type="checkbox" class="switch" id="ref-moments-photo-mode" ${mpOn?'checked':''} ${mpDisabled?'disabled':''}></label></section>`;
-    const content=permBlock+faceBlock+bodyBlock+fileInput;
-    const intro=note('可单独关闭该联系人的生图或朋友圈配图权限。上传清晰的三视图后，TA 发自拍与朋友圈人像照都会自动锁定同一张脸；全身图只在拍全身或今日穿搭时启用。');
+    const faceBlock=`<p class="section-title">脸部参考图（${faceRefs.length}/3）</p>${renderRefSlots(faceRefs,'脸部参考图','faceReferences')}`;
+    const bodyBlock=`<p class="section-title">全身身材图（${bodyRefs.length}/3，选填）</p>${renderRefSlots(bodyRefs,'全身身材图','bodyReferences')}`;
+    const content=faceBlock+bodyBlock+fileInput;
+    const intro=note('上传清晰的脸部参考图后，TA 发自拍与朋友圈人像照都会自动锁定同一张脸；全身身材图只在拍全身或今日穿搭时启用。');
     return page(`${r.remark||r.name} · 人物参考图与生图`,intro+content);
   }
 
@@ -782,6 +867,11 @@
     else return cards.length?cards.map(c=>`<article class="lm-card"><div class="lm-card-top"><span class="lm-tag">${esc(MEM_TYPE_LABELS[c.memoryType]||'共同记忆')}</span><button type="button" class="lm-lock-btn ${c.locked?'locked':''}" aria-pressed="${!!c.locked}" data-lm-lock="${esc(c.id)}">${c.locked?'已锁定':'锁定'}</button></div><div class="lm-card-body">${esc(c.content)}</div><div class="lm-card-meta"><span>${c.status!=='active'&&c.lastMentionedAt>0?'最近聊到过':c.accessCount?`唤起 ${c.accessCount} 次`:''}</span><span class="tools">${c.status==='active'?'':'<button type="button" data-lm-restore="'+esc(c.id)+'">恢复记忆</button>'}<button type="button" data-lm-edit="${esc(c.id)}">编辑</button><button type="button" class="danger" data-lm-delete="${esc(c.id)}">删除</button></span></div></article>`).join(''):`<div class="lm-empty"><p>${ui.memQuery?'没有找到相关记忆':ui.memStatus==='archived'?'暂无已归档的记忆':'还没有共同记忆'}</p><span>${ui.memQuery?'换个关键词试试':'可从右上角添加，或从“导入与备份”导入。'}</span></div>`;
   }
 
+  function recallCards(cards){
+    if(!cards)return '';
+    if(!cards.length)return note('这句话暂时没有匹配到相关记忆。');
+    return cards.map(c=>`<article class="lm-card"><div class="lm-card-top"><span class="lm-tag">${esc(MEM_TYPE_LABELS[c.memoryType]||'共同记忆')}</span></div><div class="lm-card-body">${esc(c.content)}</div></article>`).join('');
+  }
   function renderRoleMemories(roleId,inline=false){
     const r=state()?.roles?.find(x=>x.id===roleId);
     if(!r)return page('共同记忆与迁移',note('找不到这位好友。'));
@@ -790,9 +880,8 @@
     if(ui.memTab==='cards'){
       body=`<form id="lm-search-form" class="lm-toolbar"><input type="search" id="lm-search-input" value="${esc(ui.memQuery)}" placeholder="搜索记忆" aria-label="搜索记忆" enterkeyhint="search"><button type="submit">搜索</button></form><div class="lm-controls"><div class="lm-filters" aria-label="记忆状态">${[['active','有效'],['archived','已归档']].map(([id,label])=>`<button type="button" data-mem-status="${id}" aria-pressed="${ui.memStatus===id}">${label}</button>`).join('')}</div><div class="lm-actions">${button('提炼记忆','lm-extract',false,`data-role-id="${esc(roleId)}"`)}${button('整理去重','lm-consolidate',false,`data-role-id="${esc(roleId)}"`)}</div></div><div data-lm-results="${esc(roleId)}">${renderMemoryCards(roleId)}</div>`;
     }else if(ui.memTab==='recall'){
-      const result=ui.memRecallResults.get(roleId),results=result?.cards;
-      const list=results?(results.length?results.map(c=>`<article class="lm-card"><div class="lm-card-top"><span class="lm-tag">${esc(MEM_TYPE_LABELS[c.memoryType]||'共同记忆')}</span></div><div class="lm-card-body">${esc(c.content)}</div></article>`).join(''):note('这句话暂时没有匹配到相关记忆。')):'';
-      body=`${note('输入一句话，看看 TA 会想起哪些共同记忆。')}<form id="lm-recall-form" class="form-section">${field('测试语句','query',result?.query||'','text','例如：还记得我喜欢喝什么吗？')}<button type="submit" class="primary-btn weui-btn weui-btn_primary">测试回忆</button></form>${list}`;
+      const result=ui.memRecallResults.get(roleId);
+      body=`${note('输入一句话，看看 TA 会想起哪些共同记忆。')}<form id="lm-recall-form" class="form-section">${field('测试语句','query',result?.query||'','text','例如：还记得我喜欢喝什么吗？')}<button type="submit" class="primary-btn weui-btn weui-btn_primary">测试回忆</button></form><div data-recall-results aria-live="polite">${recallCards(result?.cards)}</div>`;
     }else{
       const imp=ui.importState?.roleId===roleId?ui.importState:null;
       let previewHtml='';
@@ -853,24 +942,18 @@
     }
     return number;
   }
-  function editModel(id,{nested=false,draftModel,source:draftSource,onConfirm,fixedName=false,initialKnown,listedModel}={}) {
+  function editModel(id,{nested=false,draftModel,source:draftSource,onConfirm,fixedName=false,initialKnown}={}) {
     const model=draftModel||ai().models.find(item=>item.id===id)||newModel(ui.sourceId,'');
     const knownInitial=initialKnown!==undefined?Boolean(initialKnown):Boolean(id);
     const editedCapabilities=new Map();
-    let discovery=listedModel?.discovery||model.discovery;
+    let discovery=model.discovery;
     const source=draftSource||ai().sources.find(item=>item.id===model.sourceId);
     const savedSource=ai().sources.find(item=>item.id===model.sourceId);
     const sameEndpoint=()=>model.discovery?.endpoint&&discovery?.endpoint?model.discovery.endpoint===discovery.endpoint:
       !savedSource||savedSource.baseUrl?.replace(/\/+$/,'')===source.baseUrl?.replace(/\/+$/,'');
     function overrides(name){
       let original;
-      if(id&&name===model.model&&sameEndpoint()){
-        original=model.discovery?.capabilityOverrides;
-        if(!original&&(!model.discovery||model.discovery.manualCapabilities)){
-          original=Object.fromEntries(['image','audio','tool_use'].map(cap=>[cap,model.capabilities.includes(cap)]));
-          if(model.discovery?.toolMode==='auto'&&original.tool_use)delete original.tool_use;
-        }
-      }
+      if(id&&name===model.model&&sameEndpoint())original=window.PipiModels?.savedPins?.(model);
       return {...original,...editedCapabilities.get(name)};
     }
     const kindNames={chat:'对话',stt:'语音转文字',tts:'文字转语音',image:'生成图片',embedding:'嵌入',decision:'判断',rerank:'重排序'};
@@ -883,7 +966,7 @@
     const modelName=fixedName?`<div class="form-field"><span class="field-label">模型 ID</span><span>${esc(model.model)}</span><input type="hidden" name="model" value="${esc(model.model)}"></div>`:field('模型名称','model',model.model);
     const body=identity+`<div class="model-edit-group">${modelName}${capabilities}${capacity}</div><details class="engine-details model-parameters"><summary>${onConfirm?'更多参数（一般无需修改）':'更多参数'}</summary><div class="model-edit-group">${advanced}</div></details>`;
     const open=onConfirm?P().openModal:nested?P().openNestedPage:P().openPage;
-    open(id?'编辑模型':fixedName?'添加模型':'手动添加模型',body,async form=>{
+    open(onConfirm?(id?'模型参数':'自定义模型'):id?'编辑模型':fixedName?'添加模型':'手动添加模型',body,async form=>{
       const values=Object.fromEntries(new FormData(form));
       let extraBody;try{extraBody=JSON.parse(values.extraBody);}catch{throw new Error('额外参数应为 JSON 对象');}
       if(!extraBody||Array.isArray(extraBody)||typeof extraBody!=='object')throw new Error('额外参数应为 JSON 对象');
@@ -906,20 +989,17 @@
           if(manual.tool_use!==undefined||!next.capabilities.includes('tool_use'))delete next.discovery.toolMode;
         }else delete next.discovery;
       }
-      if(onConfirm){onConfirm(next);P().closePage();P().refresh();return;}
+      if(onConfirm){await onConfirm(next);if(form.isConnected&&isCurrent())P().closePage(false);return;}
       const models=id?ai().models.map(item=>item.id===id?next:item):[...ai().models,next];
       await saveAI({...ai(),models});
       if(!form.isConnected||!isCurrent())return;
       P().closePage();P().refresh();P().toast('模型已保存');
-    },onConfirm?'确认':'保存');
+    },onConfirm?'确认':'保存',undefined,onConfirm?'cancel':undefined,{lockWhileSaving:Boolean(onConfirm)});
     const root=document.querySelector('#overlay > .page-editor');
     const isCurrent=()=>root.isConnected&&root===document.querySelector('#overlay > .page-editor');
     root.classList.add('model-parameter-page');
     if(onConfirm){
-      root.classList.add('model-sheet','model-ui','provider-model-sheet');
-      const actions=document.createElement('div');actions.className='provider-model-actions';
-      actions.append(root.querySelector('.modal-close'),root.querySelector('.modal-submit'));
-      root.querySelector('.modal-error').before(actions);
+      root.classList.add('model-sheet','model-ui','provider-model-sheet','repo-sheet');
     }
     let metadataKey='',metadataName=model.model.trim(),metadataReady=Promise.resolve(),metadataKnown=knownInitial,metadataInFlight=false,requestSeq=0,catalogWait;
     function refreshMetadata(name,limit,force=false){
@@ -928,12 +1008,11 @@
       metadataKey=key;const token=++requestSeq;
       if(metadataName!==name.trim()){
         metadataName=name.trim();metadataKnown=false;
-        discovery=metadataName===model.model?(listedModel?.discovery||model.discovery):undefined;
+        discovery=metadataName===model.model?model.discovery:undefined;
       }
       const status=root.querySelector('#model-capacity-status');
       if(status)status.textContent=name.trim()?'正在读取容量…':'填写型号后自动识别';
       metadataInFlight=true;
-      const route='/api/engine/models/metadata';
       const query={model:name.trim(),kind:model.kind,protocol,sourceId:model.sourceId,...(draftSource?{baseUrl:source.baseUrl,template:source.template}:{}),maxContextTokens:limit,...(chat&&{discovery:discovery||null})};
       const applyMetadata=info=>{
         root.querySelector('[name="timeoutSeconds"]').placeholder=`默认 ${info.timeoutSeconds} 秒`;
@@ -948,16 +1027,18 @@
           input.checked=input.value==='text'||(manual[input.value]??selected.includes(input.value));
         });
         metadataKnown=recognized&&!info.catalogPending;
-        const capacity=info.capacity,matched=info.matchedModel||capacity?.matchedModel;
-        const origin=({'provider':'服务商','public-catalog':'公开目录','local-catalog':'内置目录','verified-relay':'站点预设'})[discovery?.contextSource||info.source]||'已识别';
-        const summary=capacity.source==='manual'?`当前使用 ${capacity.value.toLocaleString()} Token（手动）`:capacity.recognized?`${origin}${matched&&matched!==name.trim()?' '+matched:''} · ${capacity.inputOnly?'输入':'上下文'} ${capacity.value.toLocaleString()} Token`:info.needsChoice?`型号不明确，可补充具体型号：${info.candidates.join('、')}`:`容量未识别，暂按 ${capacity.value.toLocaleString()} Token`;
-        const limits=[summary];
-        if(!capacity.inputOnly&&capacity.maxInputTokens)limits.push('输入上限 '+capacity.maxInputTokens.toLocaleString());
-        if(capacity.maxOutputTokens)limits.push('输出上限 '+capacity.maxOutputTokens.toLocaleString());
-        const paintStatus=()=>{status.textContent=[...limits,...(discovery?.toolMode==='auto'&&overrides(metadataName).tool_use===undefined?['工具自动尝试']:[])].join(' · ');};
+        const matched=info.matchedModel||info.capacity?.matchedModel;
+        const paintStatus=()=>{
+          const summary=window.PipiModels?.modelSummary?.({...info,capabilities:selected},overrides(metadataName));
+          if(!summary){status.textContent='';return;}
+          const {context,labels,limits}=summary;
+          const alias=matched&&matched!==name.trim()?matched:'';
+          const hint=info.needsChoice&&info.capacity.source!=='manual'?'型号不明确，可补充具体型号':'';
+          status.textContent=[alias,context,...limits,...labels,hint].filter(Boolean).join(' · ');
+        };
         updateStatus=paintStatus;paintStatus();
       };
-      metadataReady=P().api(route,query).then(info=>{
+      metadataReady=modelMetadata(query,false,force).then(info=>{
         if(token!==requestSeq||!isCurrent())return;
         metadataInFlight=false;
         applyMetadata(info);
@@ -966,7 +1047,7 @@
         // Only the background refresh waits for the directory. Share one wait
         // across edits, and never include it in the promise used by Save.
         const current=()=>token===requestSeq&&isCurrent()&&nameInput.value.trim()===query.model;
-        const quietly=body=>P().api(route,body,'POST',false,{suppressFailure:true});
+        const quietly=body=>modelMetadata(body,true);
         if(!catalogWait)catalogWait=quietly({...query,waitForCatalog:true}).then(result=>({query,result}));
         catalogWait.then(async loaded=>{
           if(!current())return;
@@ -988,7 +1069,7 @@
       if(input.value==='text'){input.checked=true;return;}
       const name=nameInput.value.trim();
       editedCapabilities.set(name,{...editedCapabilities.get(name),[input.value]:input.checked});
-      if(input.value==='tool_use')updateStatus();
+      updateStatus();
     });
     nameInput.onchange=update;if(capacityInput)capacityInput.oninput=update;if(protocolInput)protocolInput.onchange=update;
     update();
@@ -996,28 +1077,18 @@
 
   function bindVoiceSettings(form){
     form.elements.enabled.onchange=()=>{
-      writeSessionJson(voiceDraftKey,{...voiceDraft(),enabled:form.elements.enabled.checked});
-    };
-    form.querySelector('[data-model-pref="voice-model"]').onclick=()=>{
-      window.PipiModels.chooseTtsModel(ui.config,voiceSelection().tts,tts=>{
-        const draft=voiceDraft();
-        if(tts===state().settings.ai.assign.tts)delete draft.tts;
-        else draft.tts=tts;
-        writeSessionJson(voiceDraftKey,draft);
-        P().refresh();
-      });
+      writeSessionJson(voiceDraftKey,{enabled:form.elements.enabled.checked});
     };
     form.onsubmit=event=>{
       event.preventDefault();
-      const {ready,tts}=voiceSelection();
-      if(ui.voiceSaving||!ready)return;
+      if(ui.voiceSaving||!currentVoiceModel())return;
       const values={enabled:form.elements.enabled.checked};
       ui.voiceSaving=true;
       form.querySelector('fieldset').disabled=true;
       form.querySelector('[type="submit"]').disabled=true;
       task(async()=>{
         try{
-          const result=await P().api('/api/engine/modules',{id:'voice',values,...(tts!==state().settings.ai.assign.tts?{tts}:{})});
+          const result=await P().api('/api/engine/modules',{id:'voice',values});
           removeSessionKey(voiceDraftKey);
           if(ui.config)acceptConfig(result);
           P().toast('设置已保存');
@@ -1031,13 +1102,15 @@
 
   function bind(name,arg) {
     if(name==='engine-module'&&arg==='caption')name='engine-home';
-    if(name==='life-workbench'||name==='role-config'&&P().rolePanelAvailable?.()&&window.PipiLife){window.PipiLife?.bind(arg);return;}
+    if(name==='life-workbench'||name==='role-config'&&P().rolePanelAvailable?.()&&window.PipiLife){
+      window.PipiLife?.bind(arg);return;
+    }
     if(!names.has(name))return;
     const pending=document.querySelector('#view [data-config-loading]');
     if(pending){readPageConfig(pending);return;}
     if(name==='engine-usage'){window.PipiUsage.bind();return;}
     if(name==='providers'){window.PipiModels.bind();return;}
-    if(name==='engine-home')window.PipiModels.bindPreferences();
+    if(name==='engine-home')window.PipiModels.bindPreferences({chooseChat:P().takeChatModelGuide?.()});
     if(name==='engine-module'&&arg==='schedule')bindScheduleSettings();
     if(name==='engine-module'&&arg==='scheduler')window.PipiReminders.bindOverview();
     bindEngineActions(document,arg);
@@ -1045,6 +1118,9 @@
     if(moduleForm?.dataset.module==='voice')bindVoiceSettings(moduleForm);
     else if(moduleForm?.dataset.module==='outreach')bindOutreachSettings(moduleForm);
     else if(moduleForm){
+      moduleForm.querySelectorAll?.('[data-engine-action="module-choice"],.pipi-picker-trigger').forEach(trigger=>{
+        trigger.addEventListener('click',()=>moduleChoiceParents.add(moduleForm));
+      });
       const presetBox=moduleForm.querySelector?.('[data-fn-presets]');
       if(presetBox){
         const kind=presetBox.dataset.fnPresets;
@@ -1098,10 +1174,13 @@
             const amount=input.valueAsNumber,cents=Math.round(amount*100);
             if(cents/100!==amount)throw new Error(`${setting.label}最多填写两位小数`);
             values[setting.key]=cents;
+          }else if(id==='selfie'&&setting.key==='maxGroupCount'){
+            values[setting.key]=modelNumber(input.value,setting.min,setting.max,setting.label,true);
           }else values[setting.key]=setting.type==='boolean'?input.checked:['number','integer'].includes(setting.type)?Number(input.value):input.value;
         }
         const result=await P().api('/api/engine/modules',{id,values});
         if(result.state)P().setState(result.state);
+        if(id==='selfie')moduleForm.querySelector('[data-old-photo-cap]')?.remove();
         await load();P().toast('设置已保存');
       });
       };
@@ -1146,48 +1225,67 @@
     else bindRoleStickers(roleId,root,previewSticker);
   }
 
+  // Keep selection order across redraws. A failed operation must reject its
+  // own caller without blocking the next file in the same gallery.
+  const referenceQueues=new Map();
+  async function queueReference(key,work){
+    const previous=referenceQueues.get(key)||Promise.resolve();
+    const next=previous.then(work,work);
+    referenceQueues.set(key,next);
+    try{return await next;}
+    finally{if(referenceQueues.get(key)===next)referenceQueues.delete(key);}
+  }
   function bindReferences(roleId,root=document){
     const role=state()?.roles?.find(r=>r.id===roleId);if(!role)return;
+    const session=globalThis.PipiStateSync?.client;
+    function currentRole(){
+      if(globalThis.PipiStateSync?.client!==session)throw new Error('登录状态已变化，请重新操作');
+      const current=state()?.roles?.find(r=>r.id===roleId);
+      if(!current)throw new Error('找不到这位好友');
+      return current;
+    }
+    function updateReference(field,action,source){
+      return queueReference(roleId+':'+field,async()=>{
+        const current=currentRole();
+        let url=source;
+        if(action==='add'){
+          if(current[field]?.length>=3)throw new Error('这组参考图已满，最多 3 张，请先移除一张');
+          const blob=await P().readImage(source,false,true);
+          currentRole();
+          url=await P().uploadMedia(blob,{requireUrl:true});
+          currentRole();
+        }
+        await P().act('role.save',{id:roleId,[field]:{action,url}});
+        P().refresh();
+        P().toast(action==='remove'?'已移除参考图':action==='primary'?'已设为主图':'参考图已上传');
+      });
+    }
     const input=root.querySelector('#ref-image-input');
     let targetField;
     root.querySelectorAll('[data-ref-upload]').forEach(btn=>btn.onclick=()=>{
       [targetField]=btn.dataset.refUpload.split(':');
       input.click();
     });
-    if(input)input.onchange=()=>task(async()=>{
+    if(input)input.onchange=()=>{
       const file=input.files[0],fieldKey=targetField;
       input.value='';if(!file||!fieldKey)return;
-      const blob=await P().readImage(file,false,true);
-      const url=await P().uploadMedia(blob,{requireUrl:true});
-      const current=state().roles.find(r=>r.id===roleId);
-      const next=[...(current[fieldKey]||[]),url].slice(0,3);
-      await P().act('role.save',{id:roleId,[fieldKey]:next});
-      P().refresh();P().toast('参考图已上传');
-    });
-    async function updateReference(target,remove){
-      const [fieldKey,idxStr]=target.split(':'),idx=Number(idxStr);
-      const arr=[...(state().roles.find(r=>r.id===roleId)[fieldKey]||[])];
-      const [picked]=arr.splice(idx,1);if(!remove)arr.unshift(picked);
-      await P().act('role.save',{id:roleId,[fieldKey]:arr});P().refresh();
-      P().toast(remove?'已移除参考图':'已设为主图');
-    }
-    root.querySelectorAll('[data-ref-primary]').forEach(btn=>btn.onclick=()=>task(()=>updateReference(btn.dataset.refPrimary,false)));
-    const confirmRemove=target=>P().confirmDialog('移除这张参考图？','移除后，生图将不再使用这张参考图。',()=>updateReference(target,true),'移除',{destructive:true});
-    root.querySelectorAll('[data-ref-remove]').forEach(btn=>btn.onclick=()=>confirmRemove(btn.dataset.refRemove));
-    root.querySelectorAll('[data-ref-menu]').forEach(btn=>btn.onclick=()=>{
-      const target=btn.dataset.refMenu,[key,index]=target.split(':'),actions=[];
-      if(Number(index)>0)actions.push({label:'设为主图',run:()=>updateReference(target,false)});
-      actions.push({label:'移除',danger:true,run:()=>confirmRemove(target)});
-      P().actionSheet((key==='faceReferences'?'三视图':'全身图')+' · 第'+(Number(index)+1)+'张',actions);
-    });
-    const imgToggle=root.querySelector('#ref-image-mode'),mpToggle=root.querySelector('#ref-moments-photo-mode');
-    if(imgToggle)imgToggle.onchange=()=>task(async()=>{
-      await P().act('role.save',{id:roleId,imageMode:imgToggle.checked?'on':'off'});
-      P().refresh();P().toast(imgToggle.checked?'已允许该联系人生图':'已关闭该联系人生图权限');
-    });
-    if(mpToggle)mpToggle.onchange=()=>task(async()=>{
-      await P().act('role.save',{id:roleId,momentsPhotoMode:mpToggle.checked?'on':'off'});
-      P().refresh();P().toast(mpToggle.checked?'已开启朋友圈配图':'已关闭朋友圈配图（仅发纯文字）');
+      return task(()=>updateReference(fieldKey,'add',file));
+    };
+    root.querySelectorAll('[data-ref-primary],[data-ref-remove],[data-ref-menu]').forEach(btn=>{
+      const {refPrimary,refRemove,refMenu}=btn.dataset;
+      const [key,index]=(refPrimary||refRemove||refMenu).split(':');
+      // Capture the displayed image before a delayed confirmation or a reorder.
+      const url=(role[key]||[]).filter(safeMedia)[Number(index)];
+      const primary=()=>updateReference(key,'primary',url);
+      const remove=()=>P().confirmDialog('移除这张参考图？','移除后，生图将不再使用这张参考图。',()=>updateReference(key,'remove',url),'移除',{destructive:true});
+      if(refPrimary)btn.onclick=()=>task(primary);
+      else if(refRemove)btn.onclick=remove;
+      else btn.onclick=()=>{
+        const actions=[];
+        if(Number(index)>0)actions.push({label:'设为主图',run:primary});
+        actions.push({label:'移除',danger:true,run:remove});
+        P().actionSheet((key==='faceReferences'?'脸部参考图':'全身身材图')+' · 第'+(Number(index)+1)+'张',actions);
+      };
     });
   }
 
@@ -1243,6 +1341,38 @@
     },'删除'));
   }
 
+  function bindRecall(roleId,root,form){
+    const input=form.elements.query,output=root.querySelector('[data-recall-results]');
+    const draft=()=>{
+      // A new object also invalidates a pending request for the exact same text.
+      const entry={query:input.value};
+      ui.memRecallResults.set(roleId,entry);
+      if(output)output.replaceChildren();
+      return entry;
+    };
+    input.oninput=draft;
+    form.onsubmit=event=>{
+      event.preventDefault();
+      task(async()=>{
+        const entry=draft(),owner=document.querySelector('#view');
+        // The back stack can restore the very same form. Losing the active
+        // view id ends this visit even if it is restored before the reply.
+        let left=false;
+        const observer=window.MutationObserver&&new window.MutationObserver(()=>{left=true;});
+        observer?.observe(owner,{attributes:true,attributeFilter:['id']});
+        const current=()=>!left&&ui.memRecallResults.get(roleId)===entry
+          &&owner===document.querySelector('#view')&&(root===document||!root.hidden)&&root.querySelector('#lm-recall-form')===form
+          &&input.value===entry.query;
+        try{
+          const res=await P().api('/api/engine/memory',{roleId,action:'recall',query:entry.query});
+          if(!current())return;
+          entry.cards=res.cards;
+          if(output)output.innerHTML=recallCards(res.cards);
+        }catch(error){if(current())throw error;}
+        finally{observer?.disconnect();}
+      });
+    };
+  }
   function bindMemories(roleId,root=document){
     const inline=root!==document;
     const life=inline?lifeMemoryView(roleId):null;
@@ -1277,11 +1407,7 @@
       }else if(status!==ui.memStatus){ui.memStatus=status;updateMemoryResults(roleId);}
     });
     const recForm=root.querySelector('#lm-recall-form');
-    if(recForm)recForm.onsubmit=event=>{event.preventDefault();task(async()=>{
-      const query=recForm.elements.query.value;
-      const res=await P().api('/api/engine/memory',{roleId,action:'recall',query});
-      ui.memRecallResults.set(roleId,{query,cards:res.cards});P().refresh();
-    });};
+    if(recForm)bindRecall(roleId,root,recForm);
     const fileInput=root.querySelector('#lm-import-file');
     const pickImport=root.querySelector('[data-engine-action="lm-pick-import"]');
     const submitImport=root.querySelector('#lm-import-exec-form button[type="submit"]');
@@ -1420,7 +1546,10 @@
     sheet.querySelector('.sheet-caption').after(list);
   }
   function serviceReady(kind) {
-    const settings=state()?.settings?.ai,model=settings?.models.find(item=>item.id===settings.assign[kind]);
+    const settings=state()?.settings?.ai;
+    if(kind==='chat')return globalThis.window?.PipiChatReadiness?.status?.(settings)?.ready===true;
+    if(kind==='voiceUnderstanding'&&window.PipiChatReadiness?.voiceModelId)return Boolean(window.PipiChatReadiness.voiceModelId(settings));
+    const model=settings?.models.find(item=>item.id===settings.assign[kind]);
     if(!model?.model||model.enabled===false)return false;
     const source=settings.sources.find(item=>item.id===model.sourceId);
     return Boolean(source?.baseUrl&&source.keySet);
@@ -1526,9 +1655,9 @@
     connectFeed();watchPending();
   }
   function pause(){feedWanted=false;feedGeneration++;stopPendingWatch();clearTimeout(reconnectTimer);reconnectTimer=null;reconnectAttempt=0;syncRun=null;ui.syncing=false;ui.resync=false;ui.events?.close();ui.events=null;ui.connected=false;ui.lastEventAt=0;ui.started=false;ui.typing.clear();roleProgress.clear();P()?.updateTyping(undefined,false,null);window.PipiPageState?.setFeedHealthy(false);window.WaterdropChat?.setConnected(false);}
-  function stop() {pause();ui.syncFailed=false;ui.config=null;ui.configRevision=null;ui.readOnEntry=false;ui.loading=null;ui.typing.clear();P()?.updateTyping(undefined,false,null);window.PipiReminders?.reset();ui.memCache.clear();ui.memLoading.clear();ui.memExpanded.clear();ui.memRecallResults.clear();ui.lifeMemoryViews.clear();ui.lifeStickerEditing.clear();ui.memQuery='';ui.importState=null;ui.activity.clear();removeSessionKey(scheduleDraftKey);removeSessionKey(voiceDraftKey);removeSessionKey(outreachDraftKey);window.PipiUsage?.reset();window.PipiSchedule?.reset();window.PipiModels?.reset();}
+  function stop() {pause();window.PipiEngine?.clearListCache?.();ui.syncFailed=false;ui.config=null;ui.configRevision=null;ui.readOnEntry=false;ui.loading=null;ui.typing.clear();P()?.updateTyping(undefined,false,null);window.PipiReminders?.reset();ui.memCache.clear();ui.memLoading.clear();ui.memExpanded.clear();ui.memRecallResults.clear();ui.lifeMemoryViews.clear();ui.lifeStickerEditing.clear();ui.memQuery='';ui.importState=null;ui.activity.clear();removeSessionKey(scheduleDraftKey);removeSessionKey(voiceDraftKey);removeSessionKey(outreachDraftKey);window.PipiUsage?.reset();window.PipiSchedule?.reset();window.PipiModels?.reset();}
   function activity(roleId) {if(P().isReadOnly?.())return;const now=Date.now();if(now-(ui.activity.get(roleId)||0)<2000)return;ui.activity.set(roleId,now);P().api('/api/engine/typing',{roleId}).catch(error=>{if(error.status!==401)console.debug('输入状态上报失败');});}
   function resetActivity(roleId) {ui.activity.delete(roleId);}
   function stopActivity(roleId) {resetActivity(roleId);if(P().isReadOnly?.())return;P().api('/api/engine/typing',{roleId,active:false}).catch(error=>{if(error.status!==401)console.debug('输入状态解除失败');});}
-  window.PipiEngine={render,bind,openSettings,pickTimezone,timezoneLabel:value=>timezoneLabel(value||defaultTimezone),renderRoleLibrary,bindRoleLibrary,renderRoleReferences,bindReferences,start,stop,pause,connectionHealthy,recoverStaleFeed,syncState:sync,watchPending,sseReadyState:()=>[0,1,2].includes(ui.events?.readyState)?ui.events.readyState:null,synced:()=>{ui.syncFailed=false;},activity,resetActivity,stopActivity,saveModels:saveAI,acceptConfig,newModel,editModel,setChatProgress,isTyping:roleId=>ui.typing.has(roleId),serviceReady,refreshConfig:load,invalidateJobs:roleId=>window.PipiReminders.invalidate(roleId)};
+  window.PipiEngine={voiceList,modelMetadata,clearMetadata,clearListCache,render,bind,openSettings,pickTimezone,timezoneLabel:value=>timezoneLabel(value||defaultTimezone),renderRoleLibrary,bindRoleLibrary,renderRoleReferences,bindReferences,start,stop,pause,connectionHealthy,recoverStaleFeed,syncState:sync,watchPending,sseReadyState:()=>[0,1,2].includes(ui.events?.readyState)?ui.events.readyState:null,synced:()=>{ui.syncFailed=false;},activity,resetActivity,stopActivity,saveModels:saveAI,acceptConfig,newModel,editModel,setChatProgress,isTyping:roleId=>ui.typing.has(roleId),serviceReady,refreshConfig:load,invalidateJobs:roleId=>window.PipiReminders.invalidate(roleId)};
 })();

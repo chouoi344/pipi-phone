@@ -11,7 +11,7 @@ function editor({imageMode='global',momentsPhotoMode='global',availability={}}={
  const role={id:'synthetic-role',imageMode,momentsPhotoMode,outreachEnabled:true,momentsAutoEnabled:true};
  const state={imageAvailability:{allowImages:true,selfieEnabled:true,autoMomentsPhoto:true,...availability}};
  const scope=vm.createContext({state,role,field:()=>'',formValues:()=>({proactiveMinutes:'60',quietStart:'01:00',quietEnd:'07:00'}),
-  openModal:(_title,html,save)=>{submit=save;for(const name of ['outreachEnabled','momentsAutoEnabled','imageEnabled','momentsPhotoEnabled']){
+  openModal:(_title,html,save)=>{submit=save;assert.doesNotMatch(html,/imageEnabled|momentsPhotoEnabled/);for(const name of ['outreachEnabled','momentsAutoEnabled']){
    const input=html.match(new RegExp('<input[^>]*name="'+name+'"[^>]*>'))[0];nodes.set(name,{checked:/\schecked(?:\s|>)/.test(input),disabled:/\sdisabled(?:\s|>)/.test(input)});
   }},overlay:{querySelector:selector=>nodes.get(selector.match(/\[name=(.*?)\]/)[1])},act:async(type,payload)=>calls.push({type,payload:structuredClone(payload)}),toast:()=>{}});
  scope.window={};require('./fixtures/picker-runtime.cjs').install(scope);
@@ -28,16 +28,13 @@ test('旧日常联系页只打开保存，或只改主动联系，均保留 glob
  }
 });
 
-test('旧日常联系页关闭再开启父开关，保留原有朋友圈 global/on/off 子偏好',async()=>{
- for(const momentsPhotoMode of ['global','on','off']){
-  const f=editor({momentsPhotoMode}),parent=f.nodes.get('imageEnabled'),child=f.nodes.get('momentsPhotoEnabled');
-  parent.checked=false;parent.onchange();assert.equal(child.disabled,true);assert.equal(child.checked,false);
-  parent.checked=true;parent.onchange();assert.equal(child.disabled,false);assert.equal(child.checked,momentsPhotoMode!=='off');
-  await f.save();assert.equal(f.calls[0].payload.imageMode,'on');assert.equal(Object.hasOwn(f.calls[0].payload,'momentsPhotoMode'),false);
+test('旧日常联系页改发圈开关时保留生图和配图各自的 global/on/off 偏好',async()=>{
+ for(const imageMode of ['global','on','off'])for(const momentsPhotoMode of ['global','on','off']){
+  const f=editor({imageMode,momentsPhotoMode});f.nodes.get('momentsAutoEnabled').checked=false;
+  await f.save();
+  const {payload}=f.calls[0];
+  assert.equal(payload.momentsAutoEnabled,false);
+  assert.equal(Object.hasOwn(payload,'imageMode'),false);
+  assert.equal(Object.hasOwn(payload,'momentsPhotoMode'),false);
  }
-});
-
-test('旧日常联系页明确改变朋友圈配图时，只提交这一项图片改动',async()=>{
- const f=editor(),child=f.nodes.get('momentsPhotoEnabled');child.checked=false;child.onchange();await f.save();
- assert.equal(f.calls[0].payload.momentsPhotoMode,'off');assert.equal(Object.hasOwn(f.calls[0].payload,'imageMode'),false);
 });

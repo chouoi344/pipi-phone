@@ -57,7 +57,7 @@ adb -s emulator-5556 reverse tcp:18766 tcp:18766
 ### 发布安卓新版
 
 1. 在 `app/build.gradle` 中提高安卓版本号和安装版本编号。例如从 0.1.2、编号 3 升到 0.1.3、编号 4。沿用先前的签名构建。
-2. 下方脚本会准备可直接上传的文件，此源码生成 `app/build/outputs/apk/release-assets/pipi-phone-android-0.1.30-32.apk`。每个安装版本编号只上传一份 APK。要兼容旧服务器，请取消安卓独立发布的「Set as the latest release」。
+2. 下方脚本会准备可直接上传的文件，此源码生成 `app/build/outputs/apk/release-assets/pipi-phone-android-0.1.31-33.apk`。每个安装版本编号只上传一份 APK。要兼容旧服务器，请取消安卓独立发布的「Set as the latest release」。
 3. 在「安卓 App 更新」检查。服务器优先访问阿里云杭州仓库，连接异常时尝试 GitHub；小手机的登录资料只用于用户自己的服务器。手机会核对文件内容、包名、版本和签名，再打开安卓安装确认。
 
 带部署者自定义推送配置的安装包使用 `pipi-phone-custom-push` 文件名前缀，由部署者分发同一项目、同一签名的新版，以保留原有推送配置。

@@ -9,6 +9,8 @@ html[data-skin=waterdrop] body #overlay.pt-settings-overlay.has-overlay-mask{bac
 html[data-skin=waterdrop] .waterdrop-conversation-group .conversation-wrap.conversation-swiped .conversation-actions,
 html[data-skin=waterdrop] .waterdrop-conversation-group .conversation-wrap.conversation-dragging .conversation-actions{opacity:1}
 body[data-initial-view=life-workbench] #overlay:not(:empty){pointer-events:auto}
+#overlay .overlay-mask.page-restored{animation:none}
 @media(prefers-reduced-motion:reduce){
+#overlay .overlay-mask,#overlay .classic-entry-backdrop,#overlay .alert-dialog,#overlay .image-viewer,.moment-comment-bar,.notice-shade,dialog[open],dialog[open]::backdrop{animation:none!important}
 .switch,.switch::before,.switch::after,.native-switch,.native-switch::after,.toast,.top-menu,.modal-sheet,.waterdrop-dock-slider,.moment-action-menu,.bubble-menu,.conversation-actions{transition:none!important;animation:none!important}
 }

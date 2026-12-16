@@ -61,13 +61,13 @@ test('朋友圈漏填或误填图片类型仍锁脸，静物、食物和明确�
  assert.equal(Moments.resolveMomentPhotoKind({kind:'scene',imagePrompt:'人物坐在窗边'},{appearancePrompt:'黑短发'}),'selfie');
 });
 
-test('普通生图误选自拍时附加三视图和锁脸指令，画猫或明确无人时不带人物图',async t=>{
+test('普通生图误选自拍时附加脸部参考图和锁脸指令，画猫或明确无人时不带人物图',async t=>{
  const seen=[];t.mock.method(Providers,'generateImage',async(_s,prompt,opts)=>{seen.push({prompt,...opts});return image;});
  for(const prompt of ['我在窗边自拍','画一只猫','不要人物，拍窗边的花']){
   const ctx=fixture();Object.assign(ctx.getState().roles[0],{faceReferences:faces,appearancePrompt:'黑短发微卷'});
   await R.executeTool('send_photo',{mode:'scene',description:prompt},ctx);
  }
- assert.deepEqual(seen[0].references,faces);assert.match(seen[0].prompt,/三视图只用来认长相/);assert.match(seen[0].prompt,/黑短发微卷/);
+ assert.deepEqual(seen[0].references,faces);assert.match(seen[0].prompt,/脸部参考图只用来认长相/);assert.match(seen[0].prompt,/黑短发微卷/);
  assert.deepEqual(seen[1].references,[]);assert.deepEqual(seen[2].references,[]);
 });
 
@@ -179,7 +179,8 @@ test('发圈起草、请求、生图、配文或发布中途关闭联系人图�
 test('联系人图片三态与固定外貌经过配置保存和备份导入后保持不变，旧备份沿用全局',async()=>{
  for(const imageMode of modes)for(const momentsPhotoMode of modes){
   const ctx=fixture(),appearancePrompt='黑短发微卷，右耳银耳钉';ctx.getState().settings.ai.assign.image='';
-  await Panel.act({roleId:ctx.roleId,action:'saveConfiguration',sections:{basic:{imageMode,momentsPhotoMode,appearancePrompt}}},ctx);
+  S.apply(ctx.getState(),'role.save',{id:ctx.roleId,appearancePrompt});
+  await Panel.act({roleId:ctx.roleId,action:'saveConfiguration',sections:{basic:{imageMode,momentsPhotoMode}}},ctx);
   const restored=S.validateBackup({format:'pipi-phone',version:1,state:S.backupState(ctx.getState())},S.initial());
   assert.equal(restored.roles[0].imageMode,imageMode);assert.equal(restored.roles[0].momentsPhotoMode,momentsPhotoMode);assert.equal(restored.roles[0].appearancePrompt,appearancePrompt);
  }
@@ -207,4 +208,53 @@ for(const path of ['chat','panel'])test(`${path}连拍完成第一张后关闭�
  const task=path==='chat'?R.executeTool('send_photo',{mode:'selfie',description:'窗边自拍',count:2},ctx):Panel.act({roleId:ctx.roleId,action:'generatePhoto',prompt:'窗边自拍',count:2},ctx);
  await assert.rejects(task,/当前不可用|关闭图片/);
  assert.equal(requests,1);assert.equal(Panel.album(ctx.getState(),ctx.roleId).total,1);
+});
+
+test('两组参考图 0–3 张的所有组合按实际编号分工，空值和重复图片不占位',()=>{
+ const Core=require('../lib/engine/photo-core.cjs');
+ assert.equal(Core.applyFaceLock("自拍",[undefined,0]),"自拍");
+ for(let f=0;f<=3;f++)for(let b=0;b<=3;b++){
+  const face=faces.slice(0,f),body=['body1','body2','body3'].slice(0,b);
+  const role={faceReferences:['',null,...face],bodyReferences:[' ',...body,'']};
+  for(const kind of ['selfie','outfit']){
+   const [shot]=Core.buildShotPrompts({role,kind,rawPrompt:kind==='outfit'?'全身穿搭':'近景自拍'});
+   assert.deepEqual(shot.references,[...face,...body]);
+   assert.deepEqual(shot.faceIndices,face.map((_,i)=>i+1));
+   assert.equal(shot.referenceRoles.length,f+b);
+   assert.equal(shot.prompt.includes('严格保持参考图1'),!!f);
+   assert.equal(shot.prompt.includes('主脸锚点'),!!f);
+   assert.doesNotMatch(shot.prompt,/undefined|null|参考图0/);
+   shot.referenceRoles.forEach((text,i)=>{
+    assert.ok(text.startsWith(i<f?'角色身份':'角色体态'));
+    assert.ok(shot.prompt.includes('参考图'+(i+1)+'：'+text));
+   });
+  }
+  const [continued]=Core.buildShotPrompts({role,mode:'edit',sourceImage:'source',userImage:'guest',userText:'一起拍'});
+  assert.deepEqual(continued.references,[...face,...body,'source','guest']);
+  if(!f)assert.doesNotMatch(continued.prompt,/原始身份|身份复核|严格保持参考图/);
+ }
+ const [same]=Core.buildShotPrompts({role:{faceReferences:['','a','a'],bodyReferences:['b','a']},userText:'一起拍',userImage:'b'});
+ assert.deepEqual(same.references,['a','b']);assert.doesNotMatch(same.prompt,/另一人对照/);
+});
+test('只有身材图的普通画图、自拍和朋友圈保留体态且不锁脸，满配连拍不会追加第九张图',async t=>{
+ const calls=[];
+ t.mock.method(Providers,'generateImage',async(_s,prompt,opts)=>{calls.push({prompt,refs:opts.references});return image;});
+ const ctx=fixture(),r=ctx.getState().roles[0];
+ Object.assign(r,{faceReferences:[],bodyReferences:['',...faces]});
+ assert.equal(Moments.resolveMomentPhotoKind({kind:'scene',imagePrompt:'全身穿搭'},r),'outfit');
+ await A.execute('generate_image',{prompt:'拍你的全身照'},ctx);
+ await R.executeTool('send_photo',{mode:'selfie',description:'对镜自拍'},ctx);
+ assert.equal(calls.length,2);
+ for(const call of calls){
+  assert.deepEqual(call.refs,faces);assert.match(call.prompt,/参考图1：角色体态/);
+  assert.doesNotMatch(call.prompt,/身份复核|严格保持参考图|主脸锚点/);
+ }
+ const role={...r,faceReferences:faces,bodyReferences:['b1','b2','b3']};
+ const shots=require('../lib/engine/photo-core.cjs').buildShotPrompts({role,kind:'outfit',rawPrompt:'合照',count:2,outfitImage:'outfit',userImage:'guest'});
+ await Photo.generateRolePhoto(ctx.getState(),role,{plan:{shots,modelImages:{}}});
+ assert.equal(calls.length,4);
+ for(const call of calls.slice(-2)){
+  assert.deepEqual(call.refs,[...faces,'b1','b2','b3','outfit','guest']);
+  assert.match(call.prompt,/另一人对照参考图8/);assert.doesNotMatch(call.prompt,/本组首张成片/);
+ }
 });

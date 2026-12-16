@@ -32,7 +32,7 @@ test('拍一拍和撤回旁白含姓名及句末标点时剔除，真实对白�
   const state=sampleState(),role=state.roles[0];
   Object.assign(role,{name:'桃狸',remark:'老秦'});state.profile.name='小林';
   const context={names:dialogueNames(state,role.id)};
-  for(const text of ['你拍了拍桃狸的屁股说“好翘”','“老秦”拍了拍我','“老秦”拍了拍我。','“老秦”撤回了一条消息','老秦撤回了一条消息。','我撤回了一条消息']){
+  for(const text of ['你拍了拍桃狸的小脑袋说“早安”','“老秦”拍了拍我','“老秦”拍了拍我。','“老秦”撤回了一条消息','老秦撤回了一条消息。','我撤回了一条消息']){
     assert.equal(dialogueText('先吃饭\n'+text+'\n晚点聊',undefined,context),'先吃饭\n晚点聊',text);
   }
   for(const text of ['你拍了拍我是想干嘛','你拍了拍我的头干嘛','刚才你拍了拍我的肩膀，吓我一跳','你拍了拍我的肩膀，吓我一跳。']){
@@ -45,7 +45,7 @@ test('拍一拍和撤回旁白含姓名及句末标点时剔除，真实对白�
 
 test('拍一拍后缀在用户动作、角色动作和历史记录中一致且没有重复的',async()=>{
   const A=require('../lib/engine/actions.cjs');
-  for(const [raw,suffix] of [['肩膀','的肩膀'],['的肩膀','的肩膀'],['的屁股说“好翘”','的屁股说“好翘”'],['并说“好翘”','并说“好翘”'],['','']]){
+  for(const [raw,suffix] of [['肩膀','的肩膀'],['的肩膀','的肩膀'],['的小脑袋说“早安”','的小脑袋说“早安”'],['并说“早安”','并说“早安”'],['','']]){
     assert.equal(S.formatPatSuffix(raw),suffix);
     const state=sampleState(),role=state.roles[0];state.messages=[];role.name='桃狸';
     state.profile.patText=raw;role.patText=raw;

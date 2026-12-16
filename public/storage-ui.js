@@ -33,7 +33,13 @@
       <section class="pt-settings-group storage-group"><h3 class="pt-group-title">旧图片和语音整理</h3>${row('整理状态',status)}${migration.detail?`<p class="storage-note">${esc(migration.detail)}</p>`:''}${migration.beforeBytes!==undefined?`<p class="storage-note">文字资料大小：${esc(bytes(migration.beforeBytes))} → ${esc(bytes(migration.afterBytes))}</p>`:''}${migration.backupName?`<p class="storage-note storage-backup-name">整理前备份：${esc(migration.backupName)}</p>`:''}</section>
     </div>`;
   }
-  function choose(){window.PipiModels.singleChoiceSheet('聊天图片和语音保存时长',choices,String(draft),(value,form)=>{draft=value==='forever'?value:Number(value);if(form.isConnected){P().closeModal(false);redraw();requestAnimationFrame(()=>document.querySelector('[data-storage-choose]')?.focus({preventScroll:true}));}},{name:'storage-retention'});}
+  function choose(){
+    window.PipiModels.singleChoiceSheet('聊天图片和语音保存时长',choices,String(draft),(value,form)=>{
+      draft=value==='forever'?value:Number(value);
+      if(form.isConnected){P().closeModal(false);redraw();requestAnimationFrame(()=>document.querySelector('[data-storage-choose]')?.focus({preventScroll:true}));}
+    },{name:'storage-retention'});
+    document.querySelector('#overlay > .model-sheet')?.classList.add('storage-retention-sheet');
+  }
   function accept(result){storage=result.storage;draft=storage.retention;error='';if(result.state)P().receiveState(result.state);redraw();schedule();P().toast('保存时长已更新');}
   const previewText=preview=>`将清理 ${preview.affected.images} 张图片、${preview.affected.voices} 条语音，约涉及 ${bytes(preview.affected.bytes)}。清理后原图和语音不能恢复。`;
   function confirm(preview,retention){

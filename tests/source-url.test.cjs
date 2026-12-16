@@ -44,7 +44,7 @@ function productFunction(name){
 async function renderFromStatus(status){
   const calls=[],scope=vm.createContext({status,calls,performance,AbortController,setTimeout,clearTimeout,localStorage:{getItem(){return null;},removeItem(){}}});
   linkAppDependencies(scope);
-  vm.runInContext(`let lastBackupAt=null,sourceUrl='',state=null,binaryMedia=false,imageVariants=false,storageMaintenance=false,streamingBackup=false,accountSecurity=false,setupTokenRequired=false,momentExclusions=false,rolePanelAvailable=false;
+  vm.runInContext(`let lastBackupAt=null,sourceUrl='',state=null,binaryMedia=false,imageVariants=false,storageMaintenance=false,streamingBackup=false,accountSecurity=false,momentExclusions=false,rolePanelAvailable=false;
     const window={Pipi:{isLocalMode:()=>false},PipiSkins:{configure(){}},PipiHistorySearch:{configure(){}}};async function restoreBrowserPage(){}
     let authEpoch=0,bootAttemptId=0,lastStatus=null,sessionScope='',sessionConfirmed=false,localMode='checking',localUiRestored=false;
     let bootRetryTimer,bootBlocked=false,bootProblem='';const connection={resume(){},setOnline(){}};
@@ -104,7 +104,7 @@ test('source URL: deployment metadata reaches the About link across setup and au
   const backup=await backupResponse.json(),stored=f.app.db.prepare('SELECT json FROM app WHERE id=1').get().json;
   assert.equal('sourceUrl' in backup.state,false);
   for(const serialized of [JSON.stringify(backup),stored])assert.ok(!serialized.includes('github.com/example/pipi-phone'));
-  assert.equal(typeof status.setupTokenRequired,'boolean');
+  for(const result of [status,authenticated])assert.equal(Object.hasOwn(result,'setupTokenRequired'),false);
   assert.equal(Object.hasOwn(status,'setupToken'),false);assert.equal(Object.hasOwn(status,'token'),false);
   assert.doesNotMatch(JSON.stringify(status),/Source-url-isolated-test_2026|"setupToken"\s*:|password|apiKey/);
 });

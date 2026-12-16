@@ -210,6 +210,7 @@ html[data-skin="waterdrop"] body .view-stack-layer[data-route="blacklist"] .ui-e
 .feature-empty,
 .empty > p{font-size:13px;line-height:1.55}
 .empty h3{font-size:17px;font-weight:600}
+[data-route="chat-search"] .empty{color:var(--picker-copy,var(--ink-secondary))}
 .auth-content h1{font-size:23px;line-height:1.4}
 .auth-content .auth-subtitle{font-size:13px;line-height:1.54;color:#777e87}
 #overlay .modal-sheet:not(.page-editor):not(.confirm-dialog){border-radius:22px 22px 0 0}

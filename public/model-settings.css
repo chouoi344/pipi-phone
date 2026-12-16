@@ -121,8 +121,6 @@ html[data-skin="waterdrop"] body #overlay .relay-probe-status[data-status=error]
 html[data-skin="classic"] body #overlay .relay-probe-status[data-status=ok],
 html[data-skin="waterdrop"] body #overlay .relay-probe-status[data-status=ok]{color:#195b39}
 .relay-probe-status[data-status=warning]{color:#8a6600;background:#fff8db}
-.relay-submit{padding:14px var(--model-inset) calc(28px + var(--safe-bottom, 0px))}
-.relay-submit .relay-save-unverified{margin-bottom:8px}
 .model-ui .modal-body{padding:0 0 calc(12px + var(--safe-bottom, 0px));background:#ededed}
 .model-ui .form-block .check-row{padding-bottom:12px;color:#626262;font-size:13px}
 #overlay.has-model-sheet{background:#0006;pointer-events:auto}
@@ -148,6 +146,7 @@ html[data-pipi-soft-keyboard="true"] #overlay>.model-sheet{max-height:calc(100% 
 .model-preference-row>:not([hidden])~:not([hidden]){margin-left:8px}
 .model-preference-row:last-child{border-bottom:0}
 .preference-copy{flex:1;min-width:min-content}
+.pt-voice-toggle .preference-copy{min-width:0;overflow-wrap:anywhere}
 .preference-copy strong{display:block;font-size:17px;font-weight:400;white-space:nowrap}
 .preference-copy small{display:block;color:#757575;margin-top:4px;font-size:13px;line-height:1.5}
 .preference-value{flex:0 1 auto;max-width:47%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;color:#757575;font-size:15px}
@@ -196,12 +195,12 @@ body .pt-config-content.model-ui .inline-provider-models .model-item.configured-
 .model-ui .model-pagination button{min-width:44px;min-height:44px;color:#576b95}
 .model-ui .inline-provider-models .model-action{width:33px}
 .model-ui .inline-provider-models .model-action.add-candidate{color:#078a48;font-size:23px}
-.model-ui .model-use{padding:4px 0;color:#576b95;font-size:13px}
 .inline-model-switch{position:relative;flex:none;width:42px;height:25px;border:1px solid #ddd;border-radius:20px;background:#ddd}
 .inline-model-switch::after{content:'';position:absolute;top:1px;left:1px;width:21px;height:21px;border-radius:50%;background:#fff}
 .inline-model-switch[aria-checked=true]{border-color:var(--green);background:var(--green)}
 .inline-model-switch[aria-checked=true]::after{transform:translateX(17px)}
 .inline-provider-save{border-top:var(--model-divider)}
+.model-ui .inline-provider-save[hidden],.model-ui .inline-provider-options[hidden]{display:none!important}
 .inline-provider-error{margin:6px 16px;color:#c03939;font-size:13px}
 .provider-key-note{margin:0;padding:8px 0;color:#757575;font-size:13px}
 .model-ui .provider-reset{width:100%;min-height:44px;margin-bottom:6px;color:#576b95;font-size:14px}
@@ -263,6 +262,11 @@ html[data-skin="classic"] body .view-stack-layer[data-route="engine-home"] .pt-c
 .mh-nested-fold>summary::-webkit-details-marker{display:none}
 .mh-nested-fold .model-preference-row{min-height:50px;padding:10px 12px;background:transparent}
 .mh-nested-fold .preference-copy strong{font-size:15.5px}
+@media(max-width:360px){
+  .model-context-details .preference-copy small{max-width:12em}
+  .model-context-details [data-model-pref=triggerRatio]>.preference-value,
+  .model-context-details [data-model-pref=keepRecentRatio]>.preference-value{margin-left:4px}
+}
 .mh-sub-group{border-top:1px solid rgba(0,0,0,.06)}
 .mh-sub-group .model-preference-row{min-height:56px;padding:12px 16px}
 .mh-sub-group .model-preference-row:active{background:#ececec}
@@ -292,3 +296,190 @@ html[data-skin="waterdrop"] .mh-group .caption-prompt-preview,
 html[data-skin="waterdrop"] .mh-group .caption-preferences-form textarea{border:1px solid rgba(255,255,255,.32);border-top-color:rgba(255,255,255,.82);border-radius:14px;background:rgba(255,255,255,.44);color:var(--wd-ink)}
 html[data-skin="waterdrop"] .relay-key-group{border:1px solid rgba(255,255,255,.26);border-top-color:rgba(255,255,255,.84);border-radius:18px;background:var(--wd-card-fill);box-shadow:var(--wd-card-shadow)}
 html[data-skin="waterdrop"] .relay-key-group .edit-field input{border:1px solid rgba(255,255,255,.32);border-top-color:rgba(255,255,255,.82);border-radius:12px;background:rgba(255,255,255,.48)}
+
+/* Model repository. Keep the grid independent of the legacy category rails. */
+html body .view .model-repo,
+html body #view .model-repo {
+  --repo-card:var(--pt-card);
+  --repo-field:var(--bg-subtle);
+  --repo-shadow:var(--pt-group-shadow);
+  --repo-radius:14px;
+  --repo-border:transparent;
+  --model-divider:1px solid var(--pt-line);
+  padding:8px 12px calc(24px + var(--safe-bottom,0px));
+  overflow-anchor:none;
+  scroll-behavior:auto;
+  color:var(--pt-ink);
+}
+body #view .model-repo > [data-repo-tail] {transition:none!important;pointer-events:none}
+html[data-skin="moon"] body .view .model-repo,
+html[data-skin="moon"] body #view .model-repo {
+  --repo-card:var(--moon-card);
+  --repo-field:var(--moon-field);
+  --repo-radius:var(--moon-radius);
+  --repo-border:var(--moon-line);
+}
+html[data-skin="waterdrop"] body .view .model-repo,
+html[data-skin="waterdrop"] body #view .model-repo {
+  --repo-card:var(--ui-group);
+  --repo-field:var(--wd-control-glass);
+  --repo-shadow:var(--wd-card-shadow);
+  --repo-radius:20px;
+  --repo-border:var(--border-card);
+}
+html[data-skin="waterdrop"] .model-repo .repo-entry,
+html[data-skin="waterdrop"] .model-repo .repo-tabs,
+html[data-skin="waterdrop"] .model-repo .repo-pool {
+  -webkit-backdrop-filter:var(--wd-card-blur);backdrop-filter:var(--wd-card-blur);
+}
+html[data-skin="waterdrop"] .model-repo .repo-label {
+  color:var(--wd-ink);text-shadow:0 1px 3px var(--wd-glass-strong);
+}
+body .view .model-repo .repo-entry,
+body #view .model-repo .repo-entry,
+body .model-repo .repo-tabs,
+body .model-repo .repo-pool,
+body .model-repo.pt-config-content [data-repo-group] .model-source-group {
+  display:block;width:100%;min-width:0;margin:0;padding:0;overflow:hidden;
+  border:1px solid var(--repo-border);border-radius:var(--repo-radius);
+  background:var(--repo-card);box-shadow:var(--repo-shadow);color:var(--pt-ink);
+}
+body .view .model-repo button.repo-entry,
+body #view .model-repo button.repo-entry {
+  display:flex;align-items:center;min-height:76px;padding:12px;text-align:left;
+}
+body #view .model-repo .repo-entry:active,
+body .model-repo .repo-tab:active,
+body .model-repo .source-toggle:active {background:var(--bg-pressed)}
+.model-repo .repo-symbol {
+  display:grid;place-items:center;flex:none;width:38px;height:38px;
+  border-radius:12px;background:var(--repo-field);color:var(--pt-accent);
+}
+.model-repo .repo-station .repo-symbol {background:var(--accent-soft);color:var(--accent-dark)}
+.model-repo .repo-symbol svg,.model-repo .repo-symbol .icon {width:23px;height:23px}
+.model-repo .repo-copy {flex:1;min-width:0;margin:0 8px 0 11px;line-height:22px}
+.model-repo .repo-copy strong {font-size:16px;font-weight:600;vertical-align:middle}
+.model-repo .repo-tag,.model-repo .repo-badge {
+  display:inline-block;vertical-align:middle;white-space:nowrap;text-align:center;
+  margin-left:7px;border-radius:10px;padding:1px 7px;color:var(--accent-dark);
+  background:var(--accent-soft);font-size:11px;line-height:17px;font-weight:500;
+}
+.model-repo .repo-copy small {display:block;margin-top:3px;font-size:12px;line-height:18px;color:var(--pt-secondary)}
+body .model-repo nav.repo-tabs {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-gap:6px;
+  margin:12px 0;padding:8px;
+}
+body .model-repo .repo-tabs .repo-tab {
+  position:relative;min-width:0;min-height:52px;margin:0;padding:15px 1px 5px;
+  white-space:nowrap;line-height:20px;font-weight:500;font-size:14px;letter-spacing:0;
+  border:1px solid transparent;border-radius:10px;background:var(--repo-field);color:var(--pt-ink);
+}
+body .model-repo .repo-tabs .repo-tab[aria-pressed="true"] {
+  color:var(--accent-dark);background:var(--pt-selected);border-color:var(--pt-accent);font-weight:600;
+}
+.model-repo .repo-badge {
+  position:absolute;top:2px;right:4px;min-width:17px;padding:0 4px;margin:0;
+  font-size:10px;line-height:15px;font-variant-numeric:tabular-nums;
+  background:transparent;color:var(--pt-secondary);
+}
+.model-repo .repo-tab[aria-pressed="true"] .repo-badge {color:var(--accent-dark);background:var(--repo-card)}
+.model-repo .repo-label {margin:18px 6px 7px;font-size:13px;font-weight:500;line-height:20px;color:var(--pt-secondary)}
+body #view .model-repo .source-card,body #view .model-repo .form-block,
+body #view .model-repo .model-list,body #view .model-repo .inline-provider-models,
+body #view .model-repo .inline-provider-models .search-wrap,
+body #view .model-repo .inline-provider-save {margin:0;background:transparent;box-shadow:none}
+body #view .model-repo .source-toggle .source-copy small {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body #view .model-repo .model-copy strong {font-size:15px;font-weight:500;color:var(--pt-ink)}
+body #view .model-repo .model-copy small,body #view .model-repo .source-copy small,
+body #view .model-repo .empty-state,body #view .model-repo .demo-heading,
+body #view .model-repo .model-count {font-size:12px;line-height:18px;color:var(--pt-secondary)}
+body #view .model-repo .model-count {margin-left:0}
+body #view .model-repo .model-item {min-width:0}
+body #view .model-repo .model-action {width:44px;height:44px;min-height:44px;color:var(--pt-accent)}
+body #view .model-repo .model-action[data-card-model-remove] {color:var(--danger)}
+body #view .model-repo .model-action:active {background:var(--bg-pressed);border-radius:50%}
+body #view .model-repo .model-tools {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-gap:8px;margin:0}
+body #view .model-repo .model-tools button {max-width:100%;margin:0;padding:6px 2px;border-radius:10px;background:var(--repo-field);color:var(--accent-dark);font-size:14px}
+body #view .model-repo .model-tools button:active {background:var(--pt-selected)}
+body #view .model-repo .model-tools button:disabled {opacity:.55}
+body #view .model-repo .model-pagination button {color:var(--pt-accent)}
+body #view .model-repo .source-toggle > svg,body #view .model-repo .repo-entry > .chevron,
+body #view .mh-hub .mh-row > .chevron,body #view .mh-hub .model-preference-row > .chevron,
+body #view .discover .cell-main > .chevron {
+  flex:none;width:16px;height:16px;color:var(--pt-secondary);opacity:.78;
+}
+body #view .mh-hub .mh-row-val {min-width:0;max-width:53%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--pt-ink)}
+body #view .mh-hub .mh-row-val.is-empty {color:var(--pt-empty)}
+body #view .mh-hub .mh-row-copy {flex:1 0 auto}
+body #view .mh-hub .mh-row-copy strong {white-space:nowrap}
+body #view .discover .cell-value {min-width:0;max-width:47%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+@media (max-width:355px) {
+  body #view .model-repo {padding-left:8px;padding-right:8px}
+  body #view .model-repo .repo-tab {font-size:13px}
+  body #view .model-repo .repo-entry {padding:10px}
+  body #view .model-repo .repo-copy {margin:0 5px 0 8px}
+  body #view .model-repo .repo-tag {margin-left:5px;padding:0 5px}
+  body #view .model-repo .repo-copy strong {font-size:15px}
+  body #view .model-repo .repo-copy small {font-size:11px}
+  body #view .mh-hub .mh-row-val {max-width:43%}
+}
+/* The form's hidden submit remains the native validation and submission path for instant choices. */
+html body #overlay .page-editor.repo-sheet[data-navigation=cancel] .modal-form .modal-header {
+  position:relative;display:grid!important;grid-template-columns:minmax(48px,1fr) minmax(0,auto) minmax(48px,1fr);
+  align-items:center;min-height:62px;padding:13px 14px 3px;border-bottom:1px solid var(--pt-line);
+}
+body #overlay .page-editor.repo-sheet .modal-header::before,
+body #overlay .sheet-actions.model-menu::before {
+  content:"";display:block;width:34px;height:4px;margin:0 auto;border-radius:4px;
+  background:var(--pt-secondary);opacity:.36;pointer-events:none;
+}
+body #overlay .page-editor.repo-sheet .modal-header::before {position:absolute;top:7px;left:50%;transform:translateX(-50%)}
+body #overlay .sheet-actions.model-menu::before {margin:8px auto 2px}
+body #overlay .sheet-actions.model-menu .sheet-action{margin:0;line-height:1.5;overflow-wrap:anywhere}
+body #overlay .sheet-actions.model-menu .sheet-action:last-child{margin:0}
+body #overlay .sheet-actions.model-menu [aria-pressed=true] .icon{order:2;margin-left:auto;padding:3px;border-radius:50%;color:var(--wd-glass-strong,var(--bg-surface));background:var(--pt-accent)}
+body #overlay .repo-sheet .rp-choice input{order:2;margin-left:10px}
+body #overlay .repo-sheet .rp-choice input+span{margin-left:0}
+body #overlay .sheet-actions.model-menu .sheet-caption {padding:12px 16px;font-size:15px;line-height:22px;text-align:center;overflow-wrap:anywhere;color:var(--pt-ink)}
+html body #overlay .page-editor.repo-sheet[data-navigation=cancel] .modal-form .modal-header > .modal-close[aria-label="关闭"] {
+  grid-column:3;grid-row:1;justify-self:end;display:inline-grid;place-items:center;
+  min-width:44px;min-height:44px;padding:0;
+}
+body #overlay .page-editor.repo-sheet .modal-header > .modal-close:not([aria-label="关闭"]),
+body #overlay .model-sheet.repo-sheet.model-instant .modal-header > .modal-submit {display:none!important}
+html body #overlay .repo-sheet.page-editor[data-navigation=cancel] .modal-form .modal-header > h3 {grid-column:2;grid-row:1;white-space:nowrap;text-align:center}
+html[data-skin] body #overlay > .page-editor.repo-sheet[data-navigation=cancel] .modal-form .modal-header > button.modal-submit {
+  grid-column:3;grid-row:1;justify-self:end;min-width:44px;min-height:44px;width:auto;
+  padding:0 4px;border:0;box-shadow:none;background:transparent!important;color:var(--accent-dark)!important;font-size:15px;font-weight:600;
+}
+body #overlay .model-sheet.repo-sheet .modal-header > .modal-submit[hidden] {display:none!important}
+body #overlay .model-sheet.repo-sheet .repo-aux {display:block;margin-top:5px;color:var(--pt-secondary);font-size:12px;line-height:18px}
+html[data-skin] body #overlay .page-editor.model-sheet.repo-sheet .modal-header > .modal-submit::after {
+  left:0;right:0;
+}
+body #overlay .pt-settings-sheet.model-sheet.repo-sheet .assignment-option {cursor:pointer;min-height:48px}
+html body #overlay .repo-sheet .rp-choice input,
+html body #overlay .pt-settings-sheet.model-sheet.repo-sheet .assignment-option input,
+html body #view .model-repo .check-row input,
+html body #overlay .model-sheet.repo-sheet .engine-capabilities input {
+  position:relative;appearance:none;-webkit-appearance:none;flex:none;
+  width:20px;height:20px;min-width:20px;min-height:20px;padding:0;
+  border:1.5px solid var(--pt-secondary);border-radius:50%;box-shadow:none;background:transparent;
+}
+html body #overlay .repo-sheet .rp-choice input:checked,
+html body #overlay .pt-settings-sheet.model-sheet.repo-sheet .assignment-option input:checked,
+html body #view .model-repo .check-row input:checked,
+html body #overlay .model-sheet.repo-sheet .engine-capabilities input:checked {
+  background:var(--pt-accent);border-color:var(--pt-accent);
+}
+html body #overlay .repo-sheet .rp-choice input:checked::after,
+html body #overlay .pt-settings-sheet.model-sheet.repo-sheet .assignment-option input:checked::after,
+html body #view .model-repo .check-row input:checked::after,
+html body #overlay .model-sheet.repo-sheet .engine-capabilities input:checked::after {
+  content:"";display:block;position:absolute;left:4px;top:4px;width:9px;height:5px;
+  border:solid var(--wd-glass-strong,var(--bg-surface));border-width:0 0 2px 2px;transform:rotate(-45deg);
+}
+html[data-pipi-soft-keyboard="true"] body #overlay .model-sheet.repo-sheet .modal-body {padding-bottom:calc(18px + var(--safe-bottom,0px));scroll-padding-bottom:16px}
+html[data-skin] body #view .pt-config-content.model-repo [data-repo-group] .model-source-group {background:var(--repo-card)}
+html body #overlay .model-sheet .engine-capabilities input,html body #view .model-repo .check-row input {margin-right:5px}
+html[data-pipi-soft-keyboard="true"] body #view .model-repo {scroll-padding-bottom:24px}

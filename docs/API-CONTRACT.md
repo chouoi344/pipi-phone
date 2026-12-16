@@ -5,8 +5,8 @@ Node 24+, built-in HTTP / crypto / SQLite only. Start with `node server.cjs`. Fr
 Most responses are JSON. Media and TAR downloads are binary and the live update endpoint uses server-sent events. JSON larger than 1 KiB can use Brotli or gzip according to `Accept-Encoding`. Errors include a readable Chinese `error` string and an optional `code`. Authentication uses an HttpOnly, SameSite=Strict cookie. Write requests require a same-origin `Origin` and `X-CSRF-Token` after authentication. Ordinary state and setting responses omit provider secrets. Explicit backup exports can contain model keys.
 
 ## Authentication
-- `GET /api/status` returns `{setupRequired,authenticated,csrfToken?,version,setupTokenRequired,accountSecurity,messageLimit,binaryMedia,imageVariants,storageMaintenance,streamingBackup,momentExclusions}` with other feature flags. The setup token itself is withheld.
-- `POST /api/setup` takes `{password,displayName?,setupToken?}` and returns `{csrfToken,state}`. Remote setup and setup behind a trusted proxy require the one-time token from the runtime data directory.
+- `GET /api/status` returns `{setupRequired,authenticated,csrfToken?,version,accountSecurity,messageLimit,binaryMedia,imageVariants,storageMaintenance,streamingBackup,momentExclusions}` with other feature flags.
+- `POST /api/setup` takes `{password,displayName?}` and returns `{csrfToken,state}`. Only a fresh installation accepts registration, including behind a trusted proxy. A completed setup returns 409. An interrupted legacy password reset returns 403 (SETUP_CLOSED) and requires a server administrator to reset the password in the terminal.
 - POST /api/login `{password}` -> `{csrfToken,state}`.
 - POST /api/logout -> `{ok:true}`.
 - `GET /api/account` returns `{sessionCount,otherSessionCount}`. `POST /api/account/password` takes `{currentPassword,newPassword,confirmPassword}`. The new password needs at least eight characters. `POST /api/account/sessions/revoke` takes `{}`. Both successful writes return `{ok,sessionCount,otherSessionCount,message}` and keep the current session while revoking the others.

@@ -27,7 +27,7 @@
   function session(id){
     if(!sessions.has(id)){
       const saved=(()=>{try{return JSON.parse(sessionStorage.getItem(layoutKey(id))||'{}')||{};}catch{return {};}})();
-      sessions.set(id,{category:saved.category||'basic',data:null,loading:null,loadError:'',error:'',notice:'',scroll:saved.scroll||0,open:new Set(saved.open),draft:{},voices:null,saving:false,readingImages:new Set(),album:null,albumRequest:null,albumError:'',albumBrowse:saved.album||{month:'',page:1},momentFeed:null,momentRequest:null,momentError:'',momentBrowse:saved.moments||{month:'',page:1},wardrobeBrowse:saved.wardrobe||{category:'全部',season:'',page:1}});
+      sessions.set(id,{category:saved.category||'basic',data:null,loading:null,loadError:'',error:'',notice:'',scroll:saved.scroll||0,open:new Set(saved.open),draft:{},saving:false,readingImages:new Set(),album:null,albumRequest:null,albumError:'',albumBrowse:saved.album||{month:'',page:1},momentFeed:null,momentRequest:null,momentError:'',momentBrowse:saved.moments||{month:'',page:1},wardrobeBrowse:saved.wardrobe||{category:'全部',season:'',page:1}});
     }
     return sessions.get(id);
   }
@@ -36,11 +36,18 @@
   function configurationValues(data){
     return {
       basic:{...data.role,voiceMode:data.voiceAvailability?.friendEnabled??data.role.voiceMode!=='off',imageMode:data.imageAvailability?.friendEnabled??data.role.imageMode!=='off',momentsPhotoMode:data.role.momentsPhotoMode!=='off'},
-      schedule:{...data.schedule.settings,city:data.schedule.city},profile:{...data.schedule.profile},interaction:{...data.interaction.settings},moments:{...data.moments.settings}
+      schedule:{...data.schedule.settings},profile:{...data.schedule.profile},interaction:{...data.interaction.settings},moments:{...data.moments.settings}
     };
   }
+  // Only controls editable here may enter the save request, even with a stale draft.
+  const editableFields={
+    basic:['name','wechatId','bio','patText','voiceMode','imageMode','momentsPhotoMode','avatar','cover'],
+    schedule:['enabled','weatherEnabled','sleepProfile']
+  };
   function draftChanged(ui,path,draft){
     const [scope,key]=path.split('.');
+    if(scope==='basic'&&ui.data?.role.rolePersonaId&&(key==='avatar'||key==='name'))return false;
+    if(editableFields[scope]&&!editableFields[scope].includes(key))return false;
     if(scope==='basic'&&['voiceMode','imageMode','momentsPhotoMode'].includes(key))draft=draft!=='off';
     return draft!==(ui.baseline[scope]?.[key]??'');
   }
@@ -63,17 +70,16 @@
       Number.isFinite(weather.tempMin)&&Number.isFinite(weather.tempMax)?`${weather.tempMin}～${weather.tempMax}℃`:'';
     const weatherText=[weather.summary||weather.description,temperature].filter(Boolean).join(' · ')||'暂无天气';
     const weatherSource=weather.fallbackFrom&&weather.city?`参考${weather.city}`:weather.aiSimulated&&!weatherText.includes('模拟')?'AI 模拟':'';
-    const credit=window.PipiSchedule?.weatherCredit?.(weather)||'';
     const weatherFact=`<div class="life-now-weather"><dt>天气</dt><dd>${esc(weatherText)}${weatherSource?`<small>${esc(weatherSource)}</small>`:''}</dd></div>`;
     const activity=`<div class="life-now-activity"><dt>正在做</dt><dd>${esc(current?.activity||'暂无当前安排')}</dd></div>`;
-    if(!current?.currentSlot)return `<dl class="life-now-facts">${activity}${weatherFact}</dl>`+credit;
+    if(!current?.currentSlot)return `<dl class="life-now-facts">${activity}${weatherFact}</dl>`;
     const outfit=`<span>穿搭</span><span class="life-now-outfit-type">${outfitLabel(current.outfitType)}</span>`;
     return `<dl class="life-now-facts">
       ${activity}${weatherFact}
       <div><dt>在哪里</dt><dd>${esc(current.scene||'待确认')}</dd></div>
       <div><dt>心情</dt><dd>${esc(current.mood||'待确认')}</dd></div>
       <div class="life-now-phone"><dt>手机状态</dt><dd>${phoneLabel(current.phone)}</dd></div>
-    </dl>`+credit+(current.outfit?.trim()? `<button type="button" class="life-now-outfit" data-life-action="outfitDetails" aria-haspopup="dialog">${outfit}<i aria-hidden="true"></i></button>`:
+    </dl>`+(current.outfit?.trim()? `<button type="button" class="life-now-outfit" data-life-action="outfitDetails" aria-haspopup="dialog">${outfit}<i aria-hidden="true"></i></button>`:
       `<div class="life-now-outfit">${outfit}</div>`);
   }
   function scheduleCard(ui,d){
@@ -134,6 +140,8 @@
     const overlay=document.querySelector('#overlay');
     const dialog=overlay.querySelector('[role="dialog"]');
     dialog.classList.add('life-view-dialog');
+    const close=dialog.querySelector('.modal-header .modal-close');
+    if(close){close.innerHTML=P().icons.close;close.setAttribute('aria-label','关闭');}
     if(dialog.querySelector('.life-timeline'))dialog.classList.add('life-timeline-dialog');
     const mask=document.createElement('div');
     mask.className='overlay-mask';
@@ -259,7 +267,7 @@
     const momentsGlobalAllowed=Boolean(imageAllowed&&avail.selfieEnabled!==false&&avail.autoMomentsPhoto!==false);
     const momentsPhotoDisabled=!imageEnabled||!momentsGlobalAllowed;
     const momentsPhotoEnabled=!momentsPhotoDisabled&&(ui.draft['basic.momentsPhotoMode']===undefined?d.role.momentsPhotoMode!=='off':ui.draft['basic.momentsPhotoMode']!=='off');
-    const note=!imageAllowed?'全局已关闭「生成和发送图片」，可在「发现 → 陪伴功能 → 角色动作」开启。':!imageEnabled?'已关闭该联系人生图权限，聊天、主动联系和朋友圈均只发文字。':!momentsGlobalAllowed?'全局已关闭朋友圈配图，当前朋友圈仅发纯文字。':!momentsPhotoEnabled?'已关闭该联系人朋友圈配图，TA 发朋友圈时仅发纯文字动态。':'开启后支持聊天生图/自拍与朋友圈配图，已上传三视图时自动锁脸。';
+    const note=imageAllowed?'开启后支持聊天生图/自拍，已上传脸部参考图时自动锁脸。':'全局已关闭「生成和发送图片」，可在「发现 → 陪伴功能 → 角色动作」开启。';
     return {avail,imageAllowed,imageEnabled,momentsPhotoDisabled,momentsPhotoEnabled,note};
   }
   function photoCard(ui,d){
@@ -273,11 +281,7 @@
     return `<section class="life-card life-photo-permissions" data-life-scope="basic">
         <h3>生图权限</h3>
         <label class="life-field life-check"><span>允许 TA 生成图片</span><input type="checkbox" role="switch" data-role-image-toggle ${imgPerm.imageEnabled?'checked':''} ${imgPerm.imageAllowed?'':'disabled'}></label>
-        <label class="life-field life-check"><span>发朋友圈时自动配图</span><input type="checkbox" role="switch" data-role-moments-photo-toggle ${imgPerm.momentsPhotoEnabled?'checked':''} ${imgPerm.momentsPhotoDisabled?'disabled':''}></label>
         <p class="life-muted" data-image-perm-note>${esc(imgPerm.note)}</p>
-      </section>
-      <section class="life-card life-photo-references" id="life-photo-references">
-        <h3>人物参考图与锁脸</h3>${window.PipiEngine.renderRoleReferences(d.role.id,true)}
       </section>
       <section class="life-card life-album">
         <div class="life-photo-heading"><h3>相册${album?` <small>${album.total} 张</small>`:''}</h3>
@@ -289,7 +293,17 @@
       </section>`;
   }
   function albumRequest(roleId,query){
-    return P().api('/api/engine/life/album?'+new URLSearchParams({roleId,...query}));
+    const url='/api/engine/life/album?'+new URLSearchParams({roleId,...query});
+    if(!query.day)return P().api(url);
+    // Only retain the last six-photo page, for this friend and state revision.
+    const ui=session(roleId),revision=P().getState().revision;
+    if(ui.dayPage?.url===url&&ui.dayPage.revision===revision)return ui.dayPage.request;
+    const entry=ui.dayPage={url,revision};
+    entry.request=P().api(url).catch(error=>{
+      if(ui.dayPage===entry)ui.dayPage=null;
+      throw error;
+    });
+    return entry.request;
   }
   async function loadAlbum(id,month='',page=1){
     const ui=session(id),request=albumRequest(id,{month,page});
@@ -311,9 +325,8 @@
     }
   }
   function openAlbumDay(id,day,count){
-    const dialog=openLifeView(albumDate(day)+' · '+count+' 张',`<div class="life-album-day-contents" aria-live="polite">正在读取照片…</div>
-      <dialog class="life-album-photo-dialog" aria-label="照片预览"></dialog>`);
-    const body=dialog.querySelector('.life-album-day-contents'),preview=dialog.querySelector('dialog');
+    const dialog=openLifeView(albumDate(day)+' · '+count+' 张',`<div class="life-album-day-contents" aria-live="polite">正在读取照片…</div>`);
+    const body=dialog.querySelector('.life-album-day-contents');
     let result,request;
     const loadPage=async page=>{
       const pending=albumRequest(id,{day,page});
@@ -333,15 +346,11 @@
       const control=event.target.closest('button');
       if(!control)return;
       if(control.dataset.dayPage){loadPage(Number(control.dataset.dayPage));return;}
-      const photo=result.items.find(item=>item.id===control.dataset.previewPhoto);
-      const format=(/^data:image\/([^;]+)/i.exec(photo.image)?.[1]||photo.image.split('.').at(-1)).toLowerCase();
-      const ext=format==='jpeg'?'jpg':format;
-      preview.innerHTML=`<div class="life-album-photo-content"><div class="life-album-photo-body"><img class="life-album-preview" src="${esc(photo.image)}" alt="照片">
-        ${photo.brief?`<p class="life-album-caption">${esc(photo.brief)}</p>`:''}</div>
-        <div class="life-album-actions"><button type="button" class="modal-close secondary-btn" data-life-photo-close aria-label="关闭照片预览">${P().icons.close}</button><a class="primary-btn" href="${esc(photo.image)}" download="生活照-${esc(photo.id)}.${ext}">下载</a></div></div>`;
-      P().openChildDialog(preview);
+      const photos=result.items.filter(item=>safeImage(item.image));
+      const images=photos.map(item=>item.image);
+      const index=photos.findIndex(item=>item.id===control.dataset.previewPhoto);
+      if(index>=0)P().openPhoto(images[index],'照片',{images,index});
     };
-    preview.onclick=event=>{if(event.target===preview||event.target.closest('[data-life-photo-close],.life-album-preview'))P().closeChildDialog();};
     loadPage(1);
   }
   async function loadMoments(id,month='',page=1){
@@ -370,7 +379,13 @@
     const toggle=(key,label)=>`<label class="life-field life-check"><span>${label}</span>
       <input type="checkbox" role="switch" data-life-field="${key}" ${setting(key)?'checked':''}>
     </label>`;
-    const feed=ui.momentFeed,groups=new Map();
+    // A cached page (including its counts) can outlive a permission change.
+    let feed=ui.momentFeed;
+    if(feed&&feed.revision<P().getState().revision)feed=null;
+    if(feed&&(feed.restricted||feed.items.some(({post})=>post.authorId!==role.id||!window.PipiFeatures.visibleMoment(post)))){
+      feed={restricted:true,total:0,items:[]};
+    }
+    const groups=new Map();
     const timeFormat=new Intl.DateTimeFormat('zh-CN',{timeZone:d.schedule.timezone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
     for(const {day,post,dayCount} of feed?.items||[]){
       if(!groups.has(day))groups.set(day,{dayCount,posts:[]});
@@ -380,15 +395,16 @@
     return `<section class="life-card life-moment-settings" data-life-scope="moments">
       <div class="life-field life-check life-card-heading">
         <h3>自动发圈</h3>
-        <label class="pt-switch-target"><input type="checkbox" role="switch" aria-label="开启自动发圈" data-life-field="enabled" ${enabled?'checked':''}></label>
+        <label class="pt-switch-target"><input type="checkbox" role="switch" aria-label="开启自动发圈" aria-describedby="life-moment-schedule-note" data-life-field="enabled" ${enabled?'checked':''}></label>
       </div>
+      <p class="life-muted" id="life-moment-schedule-note">有了今天的日程，TA 才会自动发圈。</p>
       <div class="life-moment-fields">
         <label class="life-moment-limit"><span>每天最多发圈</span>
           <span class="life-moment-number"><input type="number" inputmode="numeric" min="0" step="1" data-life-field="dailyMax" value="${esc(setting('dailyMax'))}"><span>条</span></span>
         </label>
         ${toggle('useChat','参考近期聊天')}
         ${toggle('useMemory','参考共同记忆')}
-        <label class="life-field life-check"><span>发圈时自动配图</span><input type="checkbox" role="switch" data-role-moments-photo-toggle ${imgPerm.momentsPhotoEnabled?'checked':''} ${imgPerm.momentsPhotoDisabled?'disabled':''}></label>
+        <label class="life-field life-check"><span>发朋友圈时自动配图</span><input type="checkbox" role="switch" data-role-moments-photo-toggle ${imgPerm.momentsPhotoEnabled?'checked':''} ${imgPerm.momentsPhotoDisabled?'disabled':''}></label>
       </div>
     </section>
     <section class="life-card life-moment-feed">
@@ -432,11 +448,7 @@
     </section>`;
   }
   function basicCard(ui,data){
-    const role=data.role;
-    const count=window.PipiWorldbooks?.countActiveBooksForRole(role.id)||0;
-    const summary=count?'已生效 '+count+' 本':'';
-    const binding=`<section class="section"><button type="button" class="cell plain-cell" data-life-action="worldbooks" aria-haspopup="dialog"><span class="cell-body cell-title">关联世界书</span><span class="cell-value">${summary}</span>${P().icons.chevron}</button></section>`;
-    return binding+window.PipiLifeBasic.render(ui,role);
+    return window.PipiLifeBasic.render(ui,data.role);
   }
 
   function render(roleId,preview=false){
@@ -514,7 +526,6 @@
     }finally{ui.saving=false;}
   }
   async function perform(id,action,el){
-    if(action==='worldbooks'){window.PipiWorldbooks.openRoleBinder(id);return;}
     const ui=session(id);capture(id);ui.error='';ui.notice='';
     if(action==='retryLoad'){
       if(!ui.loading){el.disabled=true;await load(id);}
@@ -659,8 +670,6 @@
     const ready=ui.data&&(ui.category!=='photo'||ui.album||ui.albumError)&&(ui.category!=='moments'||ui.momentFeed||ui.momentError);
     if(ready){root.scrollTop=ui.scroll;root.onscroll=()=>{ui.scroll=root.scrollTop;};}
     P().bindImageThumbnails?.(root);P().optimizeListRows?.(root);
-    const references=root.querySelector('#life-photo-references');
-    if(references)window.PipiEngine.bindReferences(id,references);
     root.querySelectorAll('[data-album-page]').forEach(el=>el.onclick=()=>{capture(id);loadAlbum(id,ui.album.month,Number(el.dataset.albumPage));});
     root.querySelectorAll('[data-moment-page]').forEach(el=>el.onclick=()=>{
       capture(id);
@@ -733,7 +742,10 @@
     window.PipiSchedule.bindSleepProfile(root);
     root.querySelectorAll('[data-comment]').forEach(el=>el.oninput=()=>{ui.draft['comment.'+el.dataset.comment]=el.value;});
     const basic=root.querySelector('[data-life-scope="basic"]');
-    if(basic)window.PipiLifeBasic.bind(basic,ui,ui.data.role);
+    if(basic){
+      const captureDraft=()=>{ui.scroll=root.scrollTop;};
+      window.PipiLifeBasic.bind(basic,ui,ui.data.role,captureDraft);
+    }
     root.querySelectorAll('.life-feed-images').forEach(group=>{
       const buttons=[...group.querySelectorAll('[data-life-image]')];
       const images=buttons.map(button=>button.dataset.lifeImage);

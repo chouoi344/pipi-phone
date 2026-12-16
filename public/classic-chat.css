@@ -366,14 +366,13 @@ html[data-skin="classic"] body #view .chat-messages .message-selected .payment-c
 html[data-skin="classic"] #view .message-date, html[data-skin="classic"] .phone-shell > .view-stack-layer .message-date{font-weight:400;font-variant-numeric:tabular-nums}
 html[data-skin="classic"] #view .chat-messages .payment-card:active, html[data-skin="classic"] .phone-shell > .view-stack-layer .chat-messages .payment-card:active{filter:brightness(.96)}
 
-html[data-skin="classic"] #view .composer-quote, html[data-skin="classic"] .phone-shell > .view-stack-layer .composer-quote{padding:8px 10px;border-radius:6px;background:#ececec;color:#7f838a;font-size:13px;line-height:1.45}
+html[data-skin="classic"] #view .composer-quote, html[data-skin="classic"] .phone-shell > .view-stack-layer .composer-quote{border-radius:6px;background:#eaeaec;color:#545b64}
 
 html[data-skin="classic"] #view .compose-row .compose-trailing, html[data-skin="classic"] .phone-shell > .view-stack-layer .compose-row .compose-trailing{display:flex;align-items:center}
 html[data-skin="classic"] #view .classic-chat-send.has-draft, html[data-skin="classic"] .phone-shell > .view-stack-layer .classic-chat-send.has-draft{width:auto;padding:0 10px;white-space:nowrap}
 /* Quoted text, selection and forwarding are shared between the two chat skins. */
-.message-quote .quote-author{display:inline-block;max-width:48%;vertical-align:bottom;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
-html[data-skin="classic"] .composer-quote .composer-quote-copy,
-html[data-skin="classic"] .message-quote .quote-copy{color:#545b64}
+html[data-skin="classic"] #view .message-quote,html[data-skin="classic"] .view-stack-layer .message-quote,
+html[data-skin="classic"] .message-quote{color:#51565d}
 .chat-selecting .message-range{position:relative;padding:6px 10px;font-size:13px;line-height:18px;border-radius:6px}
 .chat-selecting .message-range::after{content:"";position:absolute;top:-6px;bottom:-8px;left:0;right:0}
 body #overlay .forward-recipient .cell-title{white-space:normal;overflow-wrap:anywhere;line-height:1.4}

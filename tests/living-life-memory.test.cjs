@@ -80,7 +80,7 @@ test('business memory snapshot preserves all cards and replaces prior side data 
   assert.ok(!restored.memories.some(card=>card.id==='archived'));
 });
 
-test('explicit day_normal keeps circadian clamp, night lock, online-only sanitizer and enabled life_rules',()=>{
+test('explicit day_normal keeps circadian clamp and night lock without discarding story settings',()=>{
   const routine=ScheduleCore.computeRoutine({routineWorkday:'凌晨5点睡，下午3点起床',routineRestday:'凌晨4点睡，下午4点醒'},{sleepProfile:'day_normal'});
   assert.ok(routine.wakeMin>=6*60+30&&routine.wakeMin<=10*60,`wake=${routine.wakeHm}`);
   assert.ok(routine.sleepMin>=22*60&&routine.sleepMin<=25*60+30,`sleep=${routine.sleepHm}`);
@@ -96,9 +96,9 @@ test('explicit day_normal keeps circadian clamp, night lock, online-only sanitiz
   // Daytime night_sleep repaired
   const at13pm=repaired.find(sl=>sl.start<='13:00'&&sl.end>'13:00');
   assert.notEqual(at13pm.restType,'night_sleep');
-  // Offline romance stripped
+  // Circadian repair preserves the non-sleep portion of a story scene.
   const joined=JSON.stringify(repaired);
-  assert.doesNotMatch(joined,/线下见面|去你家/);
+  assert.match(joined,/线下见面/);assert.match(joined,/去你家/);
 
   const s=sampleState(),r=s.roles[0];
   R.ensure(s);
@@ -117,14 +117,14 @@ test('life rules keep persona speech and add character life guidance only with l
   assert.doesNotMatch(plain,/character_life/);
   assert.match(plain,/正常线上聊天/);
   assert.match(plain,/怎么说话由人设决定，文字怎么打完全按人设/);
-  assert.match(plain,/所有互动均通过线上聊天、发语音条、发照片与朋友圈完成/);
+  assert.match(plain,/通过手机线上交流.*按角色设定/);
   const life=ScheduleCore.buildLifeInjection({nowHm:'12:00',nowLabel:'中午',dayKey:'2026-11-28',currentSlot:{activity:'读书',phone:'glance'},nextSlots:[],outfits:{}});
   assert.match(life,/<character_life>/);
   assert.match(life,/你自己的生活背景，非用户状态/);
   assert.match(life,/不太方便一直看手机/);
   const withLifeRules=ScheduleCore.buildOnlineRules('忙碌中偶尔看一眼手机',true,'day_normal');
   assert.match(withLifeRules,/character_life.*属于你.*不要安到用户身上/);
-  assert.match(withLifeRules,/只在和话题有关时.*别逐项播报/);
+  assert.match(withLifeRules,/按角色设定决定如何提及/);
   assert.match(withLifeRules,/「忙碌中偶尔看一眼手机」/);
   const s=sampleState(),r=s.roles[0];R.ensure(s);Schedule.saveSettings(s,r.id,{injectIntoChat:false});
   const ctx={getState:()=>s,role:r,roleId:r.id,messages:[{role:'system',content:'base'}],turnNotes:[]};
@@ -142,6 +142,8 @@ test('voice dual-track VOICE_TAGS, strip on text bubbles, 503 history recovery, 
   const bubbles=D.split('[轻笑] 真开心\n【语音】[叹气] 有点困');
   assert.equal(bubbles.length,1);
   assert.deepEqual(bubbles[0].split('\n').map(line=>line.trim()),['真开心','有点困']);
+  assert.deepEqual(D.split('[轻笑] 真开心'),['真开心']);
+  assert.deepEqual(D.split('[轻笑](轻笑)真开心*笑了一声*'),['(轻笑)真开心*笑了一声*']);
 
   const oldAllow=process.env.ALLOW_PRIVATE_PROVIDERS;process.env.ALLOW_PRIVATE_PROVIDERS='1';
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-voice-test-'));

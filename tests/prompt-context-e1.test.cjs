@@ -36,7 +36,7 @@ test('both prompt entrances preserve exact bound persona, user identity and rela
   const initial=P.system(s,f.role).content;assert.equal(Providers.context(s,f.role)[0].content,initial);
   assert.ok(initial.startsWith('# 角色设定\n角色设定：'+s.rolePersonas[0].prompt));
   assert.match(initial,/用户身份：用户身份甲\n独立用户资料\n关系：约定关系/);
-  assert.match(initial,/纯线上关系/);assert.match(initial,/默认直接说话，不加动作、神态或心理旁白/);
+  assert.match(initial,/通过手机线上交流/);assert.doesNotMatch(initial,/默认直接说话，不加动作、神态或心理旁白/);
   assert.doesNotMatch(initial,/PRIVATE_OTHER|<turn_context>|当前时间|未填写|未设置/);
   f.add('user','初次消息');await P.run(f.options);
   s.wallet.roleBalances[f.roleId]=98765;s.engine.data.actions.roleMedia=[{id:'MEDIA_NEW',roleId:f.roleId,prompt:'新图片'}];
@@ -120,10 +120,10 @@ test('multimodal user starts with the frozen text part, and a caption conversion
   assert.doesNotMatch(JSON.stringify(f.state.messages),/turn_context/);
 });
 
-test('a voice message keeps its 500-token estimate and also counts the newly attached turn context',async()=>{
+test('a transcribed voice message counts its actual text including the attached turn context',async()=>{
   const f=fixture();f.add('user','[语音]',{type:'voice',meta:{transcript:'语音原文'}});let sent;
   f.api.call=async(_state,request)=>{sent=await request.prepareMessages(f.config,request.messages);return {message:{content:'听到了。'},model:f.config,modelId:'main'};};
-  await P.run(f.options);assert.equal(P.estimate(sent.at(-1)),500+P.estimate(block(sent)));assert.equal(plain(sent.at(-1).content),'语音原文（语音）');
+  await P.run(f.options);assert.equal(P.estimate(sent.at(-1)),P.estimate(sent.at(-1).content));assert.equal(plain(sent.at(-1).content),'语音原文（语音）');
 });
 
 test('memory, profile, moments and media appear only in one escaped turn block; disabled schedule injects no life title or rules',async()=>{
@@ -178,7 +178,7 @@ test('time gap appears only after 30+ minutes, disabled payments/moments stay ou
   assert.doesNotMatch(ctx,/隐藏动态|零钱余额|或朋友圈/);
   assert.match(ctx,/你最近生成的图片媒体/);assert.doesNotMatch(ctx,/可用于发送/);
 
-  assert.match(ScheduleCore.buildOnlineRules('正常线上聊天',false,'follow_persona'),/纯线上互动，双方关系按人设/);
+  assert.match(ScheduleCore.buildOnlineRules('正常线上聊天',false,'follow_persona'),/通过手机线上交流.*按角色设定/);
 
   R.apply(f.state,'memory',{enabled:true});
   let memReq;
@@ -190,13 +190,13 @@ test('time gap appears only after 30+ minutes, disabled payments/moments stay ou
   assert.match(memReq[1].content,/参考当前时间：2026-12-07 星期一 14:00/);
 });
 
-test('built-in prompts enforce strict online boundary, persona-first style, universal tool autonomy, and zero WeChat brand leaks',()=>{
+test('built-in prompts enforce online channel, persona-first style, permission boundaries, and zero WeChat brand leaks',()=>{
   const f=fixture();
   const sys=P.system(f.state,f.role).content;
-  assert.match(sys,/纯线上关系/);
+  assert.match(sys,/通过手机线上交流/);
   assert.match(sys,/语言（含外语）、文风、脾气与表达方式完全以「角色设定」为准/);
   assert.doesNotMatch(sys,/示例对话/);
-  assert.match(sys,/即使角色设定未提及，也可根据你的人物设定与当下语境，自然、合理地自主调用/);
+  assert.match(sys,/尊重角色设定中的限制和对方的拒绝/);
   assert.doesNotMatch(sys,/微信|\[\[表情:主题\]\]|高冷或寡言/);
   const actions=require('../lib/engine/actions.cjs');
   const patTool=actions.definitions(f.state,f.role,true).find(t=>t.function.name==='pat_user');

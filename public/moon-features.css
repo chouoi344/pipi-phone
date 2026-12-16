@@ -118,10 +118,13 @@ html[data-skin="moon"] #overlay .moment-author,
 html[data-skin="moon"] .moment-card .moment-likes,
 html[data-skin="moon"] .moment-card .moment-comment-name,
 html[data-skin="moon"] .moment-card .moment-expand,
-html[data-skin="moon"] .moment-card .moment-delete,
 html[data-skin="moon"] .moment-comment-bar .moment-comment-name {
   color: #31452b;
   font-weight: 600;
+}
+html[data-skin="moon"] .moment-card .moment-delete {
+  color: #31452b;
+  font-weight: 400;
 }
 html[data-skin="moon"] .view .moment-author,
 html[data-skin="moon"] #overlay .moment-author,
@@ -326,6 +329,7 @@ html[data-skin="moon"] #overlay .moment-compose .moment-compose-photos {
   margin: 12px 0 16px;
 }
 html[data-skin="moon"] #overlay .moment-compose .compose-photo-item { overflow: hidden; }
+html[data-skin="moon"] #overlay .moment-compose .compose-photo-order > button { display:grid; place-items:center; }
 html[data-skin="moon"] .moment-comment-bar {
   color: var(--moon-ink);
   background: var(--moon-sheet);
@@ -635,8 +639,9 @@ html[data-skin="moon"] .view-stack-layer .ledger-quick-actions > button + button
 html[data-skin="moon"] #view .ledger-quick-actions > button:first-child,
 html[data-skin="moon"] .view-stack-layer .ledger-quick-actions > button:first-child {
   border-radius: 12px;
-  background: var(--moon-accent);
-  color: #fffef7;
+  background: var(--moon-selected);
+  color: var(--moon-ink);
+  box-shadow: inset 0 0 0 1px var(--moon-line);
 }
 html[data-skin="moon"] .view .ledger-entry {
   background: var(--moon-card);

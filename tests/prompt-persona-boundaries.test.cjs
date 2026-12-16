@@ -22,14 +22,14 @@ test('有角色设定时不把自动填入的朋友当成既定关系，保留�
   assert.match(sys(),/你是我的学长/);
   assert.doesNotMatch(sys(),/关系：朋友/);
 });
-test('身份和标点服从角色卡，保留线上边界、默认不旁白和不展示推理的规则',()=>{
+test('身份和标点服从角色卡，保留线上边界、按人设描写动作和不展示推理的规则',()=>{
   const {s,r}=create('你是航天站的 AI，以（灯亮）开头。');
   const sys=P.system(s,r).content;
   assert.ok(sys.includes(r.prompt));
   assert.doesNotMatch(sys,/绝不自称 AI|严禁输出任何括号/);
-  assert.match(sys,/纯线上关系/);
+  assert.match(sys,/通过手机线上交流/);
   assert.match(sys,/不输出内部推理/);
-  assert.match(sys,/默认.*旁白/);
+  assert.doesNotMatch(sys,/默认.*旁白/);assert.match(sys,/动作描写和特殊格式按设定保留/);
   assert.match(sys,/篇幅和内容范围优先于平时习惯/);
   assert.doesNotMatch(Scheduler.buildOnlineRules(),/恋爱|网恋|情侣/);
 });

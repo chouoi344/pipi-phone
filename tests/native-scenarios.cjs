@@ -51,27 +51,32 @@ module.exports=async function nativeScenarios(t){
   await check('personal information uses individual native cells and returns to me',async()=>{
     await root('me');await click('[data-nav=profile]');await wait('document.querySelector("#view").dataset.route==="profile"');for(const label of ['头像','名字','拍一拍','屁屁机号','二维码名片','更多信息','屁屁机豆','我的地址'])assert.ok((await text()).includes(label),label);await noAI('personal information');await capture('390-personal-information');await click('[data-action=profile-name]');await fill('[name=name]','');await click('.modal-submit');await wait('!!document.querySelector(".modal-error").textContent');await key('Escape');await back();assert.equal(await route(),'me');
   });
-  await check('configuration is reached through me then settings and returns by hierarchy',async()=>{
-    await root('me');await noAI('me root');await buttonText('设置');assert.equal(await route(),'settings');
+  await check('model configuration and the repository return independently to discover',async()=>{
+    await root('discover');
     await click('[data-action=engine-home]');await wait('!!document.querySelector("[data-model-pref=chat]")');
     assert.equal(await route(),'engine-home');
     assert.ok(await evaluate('!!document.querySelector("[data-model-pref=fallbacks]") && !!document.querySelector("[data-model-pref=caption]")'));
-    await click('[data-engine-action=models]');await wait('!!document.querySelector("[data-model-category=tts]")');
+    assert.equal(await evaluate('!!document.querySelector("#view [data-engine-action=models]")'),false);
+    await back();assert.equal(await route(),'discover');
+    await click('#view [data-action=providers]');await wait('!!document.querySelector("[data-model-category=tts]")');
     assert.equal(await route(),'providers');
-    await click('[data-model-category=tts]');await click('.topbar [data-provider-add]');
-    await click('[data-template=openai]');await wait('!!document.querySelector("#model-save-fetch")');
-    await fill('.modal-form [name=name]','隔离语音服务');
-    await fill('.modal-form [name=key]','ISOLATED_HEADLESS_TTS_KEY');
-    await click('.modal-submit');await wait('!document.querySelector(".page-editor") && document.querySelectorAll("[data-provider-models]").length===1');
-    await click('[data-provider-models]');await click('#provider-manual');await fill('.modal-form [name=model]','tts-1');await click('#overlay > .page-editor:last-child .modal-submit');
-    await wait('!!document.querySelector("[data-model-name]")');await click('.modal-submit');
+    await click('[data-model-category=tts]');await click('#view [data-provider-add]');
+    await click('[data-template=openai]');await wait('!!document.querySelector("#view [data-provider-form]")');
+    await fill('[data-provider-form] [name=name]','隔离语音服务');
+    await fill('[data-provider-form] [name=key]','ISOLATED_HEADLESS_TTS_KEY');
+    await click('[data-provider-manual]');await fill('.modal-form [name=model]','tts-1');await click('#overlay > .page-editor:last-child .modal-submit');
+    await wait('!!document.querySelector("#view .configured-model-item")');
     await wait('!document.querySelector(".page-editor") && !!Pipi.getState().settings.ai.assign.tts');
     assert.equal(await evaluate('Pipi.getState().settings.ai.models.find(m=>m.id===Pipi.getState().settings.ai.assign.tts).model'),'tts-1');
     await capture('390-provider-settings');
-    await back();assert.equal(await route(),'engine-home');await back();assert.equal(await route(),'settings');await back();assert.equal(await route(),'me');
+    await back();assert.equal(await route(),'discover');
   });
-  await check('four native tabs expose no configuration and search filters conversations',async()=>{
-    for(const tab of ['chats','contacts','discover','me']){await root(tab);assert.equal(await evaluate('document.querySelector(".tab.active").dataset.nav'),tab);await noAI(tab);}
+  await check('four native tabs keep model settings in discover and search filters conversations',async()=>{
+    for(const tab of ['chats','contacts','discover','me']){
+      await root(tab);assert.equal(await evaluate('document.querySelector(".tab.active").dataset.nav'),tab);
+      if(tab==='discover')assert.equal(await evaluate('document.querySelectorAll("#view [data-action=providers],#view [data-action=engine-home]").length'),2);
+      else await noAI(tab);
+    }
     await root('chats');await click('[data-action=global-search]');await fill('#list-search','NO_SUCH_CONTACT_UI_2026');await wait('document.querySelector(".global-search-results").innerText.includes("没有找到联系人")');await fill('#list-search','林见夏');await wait('!!document.querySelector(".global-search-results [data-nav=role]")');await click('[data-action=cancel-global-search]');await wait('document.querySelectorAll("[data-open-chat]").length>0');
   });
   await check('chat failure retains literal user content and creates no assistant',async()=>{
@@ -82,13 +87,19 @@ module.exports=async function nativeScenarios(t){
   });
   await check('emoji drawer follows reference hierarchy, seven columns and complete caret deletion',async()=>{
     await root('chats');await click('[data-open-chat]');await click('[data-action=toggle-emoji]');await wait('!!document.querySelector(".emoji-board")');
-    assert.equal(await evaluate('document.querySelectorAll("[data-emoji-tab]").length'),4);assert.deepEqual(await evaluate('[...document.querySelectorAll("[data-emoji-tab]")].map(e=>e.dataset.emojiTab)'),['search','all','favorites','selfie']);assert.equal(await evaluate('document.querySelectorAll("[data-emoji-page]").length'),0);
-    assert.equal(await evaluate('document.querySelector(".emoji-grid:last-child").querySelectorAll("[data-emoji]").length'),109);assert.equal(await evaluate('getComputedStyle(document.querySelector(".emoji-grid")).gridTemplateColumns.split(" ").length'),7);
+    assert.deepEqual(await evaluate('[...document.querySelectorAll("[data-emoji-tab]")].map(e=>e.dataset.emojiTab)'),['search','all','favorites']);
+    assert.equal(await evaluate('document.querySelectorAll("[data-emoji-page]").length'),0);
+    const tokens=await evaluate('window.PipiEmoji.map(entry=>entry.token)');
+    assert.ok(tokens.length>0);
+    assert.equal(new Set(tokens).size,tokens.length);
+    assert.deepEqual(await evaluate('[...document.querySelectorAll(".emoji-grid:last-child [data-emoji]")].map(node=>node.dataset.emoji)'),tokens);
+    assert.equal(await evaluate('getComputedStyle(document.querySelector(".emoji-grid")).gridTemplateColumns.split(" ").length'),7);
     const board=await rect('.chat-composer');assert.ok(board.height/844>=.50&&board.height/844<=.59,'reference composer+drawer ≈54% screen: '+JSON.stringify(board));assert.ok(await evaluate('document.querySelector(".emoji-scroll").scrollHeight>document.querySelector(".emoji-scroll").clientHeight'));assert.ok(await evaluate('!!document.querySelector(".emoji-drag-handle")'));const floating=await evaluate('(()=>{const board=document.querySelector(".emoji-board").getBoundingClientRect();return [...document.querySelectorAll(".emoji-floating button")].map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height,board:{x:board.x,y:board.y,right:board.right,bottom:board.bottom}};});})()');assert.equal(floating.length,2);for(const f of floating){assert.ok(f.x>f.board.x+f.board.right*.50&&f.right<=f.board.right&&f.bottom<=f.board.bottom&&f.bottom>f.board.bottom-35&&f.height>=40,'bottom-right floating keys '+JSON.stringify(f));}const centers=await evaluate('[...document.querySelectorAll(".emoji-grid:last-child [data-emoji]")].slice(0,7).map(e=>{const r=e.getBoundingClientRect();return r.x+r.width/2})');assert.ok(Math.abs(centers[0]-33)<1&&Math.abs(centers[6]-357)<1,'reference seven-column centers '+JSON.stringify(centers));const composeGeometry=await evaluate('({field:(()=>{const r=document.querySelector(".compose-field").getBoundingClientRect();return {x:r.x,right:r.right}})(),icons:[...document.querySelectorAll(".compose-row .icon-btn")].map(e=>{const r=e.getBoundingClientRect();return {x:r.x,width:r.width,center:r.x+r.width/2,svgWidth:e.querySelector(".icon").getBoundingClientRect().width}})})');assert.deepEqual(composeGeometry.field,{x:50,right:299});assert.deepEqual(composeGeometry.icons.map(i=>i.center),[25,324,365]);assert.ok(composeGeometry.icons.every(i=>i.svgWidth===33));metrics.push({kind:'emoji-reference',viewport:390,centers,composeGeometry,composerHeight:board.height,composerRatio:board.height/844});await noAI('emoji drawer');await capture('390-chat-emoji-first');
     await click('[data-emoji="[疑问]"]');await wait('Pipi.getState().emojiRecents[0]==="[疑问]"');assert.equal(await evaluate('getComputedStyle(document.querySelector(".recent-emoji-heading")).marginBottom'),'0px');assert.equal(await evaluate('getComputedStyle(document.querySelector(".recent-emojis")).marginBottom'),'12px');assert.equal(await evaluate('document.querySelector("#compose-text").value'),'[疑问]');assert.ok((await evaluate('document.querySelector(".emoji-scroll").innerText')).includes('最近使用'));
     for(const [value,caret,expected] of [['A[微笑]Z',5,'AZ'],['A👨‍👩‍👧‍👦Z',12,'AZ'],['A🇨🇳Z',5,'AZ'],['AéZ',3,'AZ'],['A😀Z',3,'AZ']]){await fill('#compose-text',value);await evaluate('(()=>{const e=document.querySelector("#compose-text");e.setSelectionRange('+caret+','+caret+');e.dispatchEvent(new Event("select"));})()');await click('[data-action=emoji-delete]');assert.equal(await evaluate('document.querySelector("#compose-text").value'),expected,'whole token/grapheme at caret '+value);}
     await fill('#compose-text','AZ');await evaluate('(()=>{const e=document.querySelector("#compose-text");e.setSelectionRange(1,1);e.dispatchEvent(new Event("select"));document.querySelector(".emoji-grid:last-child").scrollIntoView({block:"start"});})()');await delay(100);const rapid=[];for(const token of ['[微笑]','[撇嘴]'])rapid.push(await rect('.emoji-grid:last-child [data-emoji="'+token+'"]'));for(const r of rapid){const point={x:r.x+r.width/2,y:r.y+r.height/2,button:'left',clickCount:1};await command('Input.dispatchMouseEvent',{type:'mousePressed',...point});await command('Input.dispatchMouseEvent',{type:'mouseReleased',...point});}await wait('Pipi.getState().emojiRecents[0]==="[撇嘴]"');assert.equal(await evaluate('document.querySelector("#compose-text").value'),'A[微笑][撇嘴]Z','rapid emoji responses retain ordered draft');assert.deepEqual(await evaluate('Pipi.getState().emojiRecents.slice(0,2)'),['[撇嘴]','[微笑]']);assert.equal(await evaluate('document.querySelector("#compose-text").selectionStart'),9,'async MRU refresh preserves caret');
-    await click('[data-emoji-tab=search]');await fill('#emoji-search','疑问');await wait('document.querySelectorAll(".emoji-grid [data-emoji]").length===1');await capture('390-chat-emoji-search');await click('[data-emoji-tab=selfie]');assert.match(await evaluate('document.querySelector(".emoji-board").innerText'),/暂未开放/);await capture('390-chat-emoji-selfie');await click('[data-emoji-tab=all]');
+    await click('[data-emoji-tab=search]');await fill('#emoji-search','疑问');await wait('document.querySelectorAll(".emoji-grid [data-emoji]").length===1');await capture('390-chat-emoji-search');
+    await click('[data-emoji-tab=favorites]');await wait('!!document.querySelector(".emoji-board [data-action=manage-stickers]")');await capture('390-chat-emoji-favorites');await click('[data-emoji-tab=all]');
     await fill('#compose-text','[微笑][疑问]<img src=x onerror="globalThis.__xss=1">');await click('[data-action=emoji-send]');await wait('Pipi.getState().messages.some(x=>x.content.startsWith("[微笑][疑问]")&&x.status==="error")');assert.equal(await evaluate('document.querySelector(".message-row:last-child .message-bubble").querySelectorAll(".inline-emoji").length'),2);assert.equal(await evaluate('globalThis.__xss'),undefined);assert.ok(await evaluate('document.querySelector(".message-row:last-child .message-bubble").textContent.includes("<img")'));await capture('390-chat-emoji-message');await click('[data-action=toggle-emoji]');
   });
   await check('press to talk records a synthetic microphone and preserves failed audio',async()=>{

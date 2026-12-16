@@ -13,8 +13,8 @@ const hash=data=>crypto.createHash('sha256').update(data).digest('hex');
 const engines=['chromium','webkit'];
 const special=['first-use-notice','auth','android-keepalive','/__android/settings','/life-preview.html'];
 const categories='basic schedule interaction memory stickers photo wardrobe moments'.split(' ');
-const overlays='me status moments scope invite linked-books memory-import market-empty providers search-empty model-row'.split(' ');
-const order='list edited header-prompt header-resume browserBack-prompt browserBack-resume native-prompt native-resume gesture-prompt gesture-resume header-discard header-parent browserBack-leave browserBack-discard browserBack-parent native-leave native-discard native-parent gesture-leave gesture-discard gesture-parent edgeSwipe-leave edgeSwipe-discard edgeSwipe-parent clean-back child-dialog child-closed cancel-gesture cancel-via-history cancel-via-escape cancel-via-mask double-back clean-card-with-hidden-draft keep-unrelated keep-category list-resume list-discard long-list new-provider-discard root chat-discard chat-return chat-guide-completed'.split(' ');
+const overlays='me status moments scope invite linked-books memory-import market-builtin market-detail market-empty providers search-empty model-row'.split(' ');
+const order='list edited header-prompt header-resume browserBack-prompt browserBack-resume native-prompt native-resume gesture-prompt gesture-resume header-parent browserBack-leave browserBack-discard browserBack-parent native-leave native-discard native-parent gesture-leave gesture-discard gesture-parent edgeSwipe-leave edgeSwipe-discard edgeSwipe-parent clean-back child-dialog child-closed cancel-gesture cancel-via-history cancel-via-escape cancel-via-mask double-back switch-card keep-category discard-category list-discard long-list new-provider-discard root chat-discard chat-return chat-guide-completed'.split(' ');
 const prompts=['unsaved','destructive','callback-error','retry'];
 function inventory(){
   const catalog=read(registryPath);
@@ -34,7 +34,7 @@ function inventory(){
 function fingerprint(){
   const dirs=['lib','public','src/web','tests','android/app/src/main/java'];
   const files=['server.cjs',registryPath,planPath,...dirs.flatMap(d=>fs.readdirSync(d,{recursive:true})
-    .filter(f=>/\.(?:c?js|mjs|css|html|svg|webp|png|java|kt|json|woff2)$/.test(f)).map(f=>d+'/'+f.replaceAll('\\','/')))];
+    .filter(f=>/\.(?:c?js|mjs|css|html|svg|webp|png|jpe?g|java|kt|json|woff2)$/.test(f)).map(f=>d+'/'+f.replaceAll('\\','/')))];
   return hash(JSON.stringify(files.sort().map(f=>[f,hash(fs.readFileSync(f))])));
 }
 function expected(plan){
@@ -55,6 +55,16 @@ function validateCell(cell,d){
   assert.deepEqual([d.skin,d.width,d.label],[skin,width,label],key+' 状态不符');
   assert.ok(Array.isArray(d.fields)&&d.fields.length,key+' 未采集控件');
   for(const k of ['bars','images','seams'])assert.deepEqual(d[k],[],key+' '+k);
+  if(dir==='detail'&&label.startsWith('market-')){
+    const detail=label==='market-detail';
+    assert.equal(d.route,detail?'role-persona-detail':'role-personas',key+' 设定页面错误');
+    const actions=d.fields.map(f=>f.attrs?.['data-rp-action']);
+    if(label==='market-empty')assert.ok(actions.includes('market-refresh')&&!actions.includes('builtin-import'),key);
+    else{
+      assert.ok(actions.includes('builtin-import'),key+' 缺少导入按钮');
+      assert.ok(detail?d.fields.some(f=>f.id.includes('.rp-preview-prompt')):actions.includes('builtin-view'),key);
+    }
+  }
   if(dir==='pages'){
     const route=label.replace(/^(role-config|engine-module)-.+$/,'$1');
     assert.equal(d.route,route,key+' 显示错误页面');
@@ -72,7 +82,13 @@ function validateCell(cell,d){
     }
     if(label.startsWith('engine-module-')){
       const moduleId=label.slice('engine-module-'.length);
-      assert.deepEqual(d.moduleId,[moduleId,moduleId],key+' 地址或表单与模块不一致');
+      const definition=require('../lib/engine/registry.cjs').modules.find(m=>m.id===moduleId);
+      assert.ok(definition,key+' 模块未登记');
+      const editable=definition.settings.length>0;
+      assert.deepEqual(d.moduleId,[moduleId,editable?moduleId:null],key+' 地址或表单与模块不一致');
+      assert.equal(d.moduleForms,editable?1:0,key+' 表单数量错误');
+      assert.equal(d.moduleSaves,editable?1:0,key+' 保存按钮数量错误');
+      assert.equal(d.moduleFields,editable,key+' 实际字段与模块不一致');
     }
   }
   for(const f of d.fields){
@@ -99,11 +115,18 @@ function validateNav(report,engine){
   for(const {step,expected,actual} of report.steps){
     assert.equal(actual.route,actual.history,step+' 浏览记录不同步');
     for(const [k,v] of Object.entries(expected))assert.deepEqual(actual[k],v,step+' '+k);
+    const parent=step.endsWith('-parent')||step==='list-discard'||step==='root';
+    const chat=step==='chat-return'||step==='chat-guide-completed';
+    assert.equal(actual.route,parent?'discover':chat?'chat':'providers',step+' 返回跳级');
+    assert.deepEqual(actual.stack,parent?[]:chat?['chats']:step==='chat-discard'?['chats','chat']:['discover'],step+' 返回栈错误');
+    if(parent||chat)assert.equal(actual.depth,0,step+' 弹窗未关闭');
   }
   for(const mode of ['header','browserBack','native','gesture',...(engine==='chromium'?['edgeSwipe']:[])]){
-    const discard=steps.get(mode+'-discard');
-    assert.ok(discard&&discard.route==='providers'&&discard.expanded===''&&discard.depth===0&&!discard.dirty,mode+' 返回跳级');
-    assert.equal(steps.get(mode+'-parent')?.route,'engine-home',mode+' 上级错误');
+    // The header leaves the repository directly. Back gestures first close the card.
+    if(mode!=='header'){
+      const discard=steps.get(mode+'-discard');
+      assert.ok(discard.expanded===''&&discard.depth===0&&!discard.dirty,mode+' 放弃后卡片未收起');
+    }
     if(mode!=='edgeSwipe'){
       const prompt=steps.get(mode+'-prompt');
       assert.ok(prompt?.route==='providers'&&prompt.depth===1&&prompt.dirty&&prompt.prompt==='有未保存的修改',mode+' 未出现正确弹窗');
@@ -111,9 +134,8 @@ function validateNav(report,engine){
       assert.ok(keep?.expanded==='ds'&&keep.dirty,mode+' 草稿丢失');
     }
   }
-  assert.equal(steps.get('chat-return')?.route,'chat');
-  assert.equal(steps.get('chat-discard').route,'providers');
-  assert.deepEqual(steps.get('chat-discard').stack,['chats','chat']);
+  const discarded=steps.get('chat-discard');
+  assert.ok(discarded.expanded===''&&discarded.depth===0&&!discarded.dirty,'聊天入口放弃后仍有草稿');
 }
 function png(file,signals,known){
   const buf=fs.readFileSync(file);

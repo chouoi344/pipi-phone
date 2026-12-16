@@ -272,7 +272,10 @@
           if (!predicate || predicate(node, id)) node.dataset.keepAliveDirty = 'true';
         }
       },
-      rendered:page => { currentPage = {...page}; pages.set(key(page), current); },
+      rendered:page => {
+        if (currentPage && key(currentPage) !== key(page) && pages.get(key(currentPage)) === current) pages.delete(key(currentPage));
+        currentPage = {...page}; pages.set(key(page), current);
+      },
       connect:value => { adapter = value; },
       get element() { return current; }
     };
@@ -308,7 +311,8 @@
     const ai = state?.settings?.ai;
     const chatId = ai?.assign?.chat || '';
     const chatModel = chatId ? (ai?.models || []).find(m => m.id === chatId) : null;
-    return chatModel?.model || (chatId || ai?.cachedChatReady ? '已配置' : '待配置');
+    if (typeof ai?.assign?.chat === 'string') return globalThis.window?.PipiChatReadiness?.status?.(ai)?.ready === true && chatModel ? chatModel.model : '待配置';
+    return ai?.cachedChatReady ? '已配置' : '待配置';
   }
   function hasUnreadMoments(state) {
     const roles = state?.roles || [];
@@ -325,6 +329,7 @@
   function sameDiscover(previous, next) {
     return hasUnreadMoments(previous) === hasUnreadMoments(next)
       && discoverModelValue(previous) === discoverModelValue(next)
+      && globalThis.window?.PipiModels?.availableModels?.(previous?.settings?.ai)?.length === globalThis.window?.PipiModels?.availableModels?.(next?.settings?.ai)?.length
       && discoverWorldbookValue(previous) === discoverWorldbookValue(next);
   }
   function patAvatar(button) {

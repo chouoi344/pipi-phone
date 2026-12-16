@@ -57,7 +57,7 @@ test('emotion uses documented fields and model-specific capability, preserving c
     assert.equal(body.emotion,undefined);if(template==='minimax'){assert.equal(body.voice_setting.speed,1.1);assert.equal(body.voice_setting.voice_id,'default-voice');assert.equal(body.audio_setting.sample_rate,32000);}
     if(template==='qwen')assert.equal(body.input.language_type,'Chinese');
   }
-  const s=state(f.base,'openai','gpt-4o-mini-tts');s.settings.ai.models[0].extraBody.instructions='保留原有音色要求';await P.speak(s,'原文',{emotion:'happy',demoModel:true});assert.equal(f.seen.at(-1).body.instructions,'保留原有音色要求\n用happy的语气自然朗读。');
+  const s=state(f.base,'openai','gpt-4o-mini-tts');s.settings.ai.models[0].extraBody.instructions='保留原有音色要求';await P.speak(s,'原文',{emotion:'happy',demoModel:true});assert.equal(f.seen.at(-1).body.instructions,'保留原有音色要求');
 });
 test('emotional mode has no voice tool, ordinary modes keep optional emotion and role/global off stay closed',async t=>{
   const f=await fixture(t),s=state(f.base),r=s.roles[0],definition=()=>A.definitions(s,r).find(tool=>tool.function.name==='send_voice');

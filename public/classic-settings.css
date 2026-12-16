@@ -20,7 +20,7 @@ body .pt-settings-view button{font-family:inherit}
 body .pt-settings-view input::placeholder,
 body .pt-settings-view textarea::placeholder{color:#67707c;opacity:1}
 body .pt-settings-view .is-empty{color:var(--pt-empty)!important;font-weight:400}
-body .pt-basic-root .pt-category-group{display:block;margin:0 0 12px;padding:16px 12px;border:0;border-bottom:.5px solid #e0e0e0;border-radius:var(--pt-group-radius);background:var(--pt-card);box-shadow:var(--pt-group-shadow)}
+body .pt-basic-root .pt-category-group{display:block;margin:12px 0;padding:0;border:0;background:transparent;box-shadow:none}
 body .pt-group-title{margin:0 0 10px;color:var(--pt-secondary);font-size:12px;line-height:18px;font-weight:700}
 body .pt-category-group .category-tabs{display:block;margin:0;padding:0;background:transparent}
 body .pt-category-group .main-categories,
@@ -85,6 +85,7 @@ body .pt-settings-view textarea:focus-visible,
 body .pt-settings-view select:focus-visible{outline:2px solid var(--pt-accent);outline-offset:2px}
 body .pt-profile .pt-field-grid input:focus-visible{outline:0}
 body .pt-profile .lb-voice-toggle{display:flex;align-items:center;justify-content:space-between;min-height:36px;margin:0 0 12px;padding:0 0 12px;border:0;border-bottom:.5px solid #0000000b;color:var(--pt-ink);font-size:14px;line-height:21px;font-weight:500}
+body .pt-profile .lb-voice-toggle:last-child{margin-bottom:0;padding-bottom:0;border-bottom:0}
 body .pt-profile .lb-voice-toggle>:not([hidden])~:not([hidden]){margin-left:12px}
 body .pt-profile .lb-voice-row,
 body .pt-basic-root .life-card .lb-voice-row{display:flex;flex-direction:column;align-items:stretch;padding:0;border:0;color:var(--pt-ink);font-size:12px;line-height:18px;font-weight:600}
@@ -120,15 +121,23 @@ body .pt-profile .lb-outreach-modes small{display:block;margin-top:3px;color:var
 body .pt-profile .lb-outreach-modes input:checked + span{padding:9px;border:2px solid var(--pt-accent);background:var(--pt-selected);color:var(--pt-ink);font-weight:400;box-shadow:none}
 body .pt-profile .lb-outreach-modes:disabled{opacity:.45}
 body .pt-profile .lb-outreach .life-outreach-note{margin:8px 0 0;padding:0;color:var(--pt-secondary);font-size:11px;line-height:16.5px}
-body .pt-profile .pt-habits{display:grid;margin-top:14px;padding-top:14px;border-top:.5px solid #0000000b}
-body .pt-profile .pt-habits{grid-gap:14px}
+body .pt-profile .pt-habits{display:grid;grid-template-columns:minmax(0,1fr);grid-gap:12px}
+body .pt-profile .pt-friend-voice .lb-voice-toggle{margin:0}
+body .pt-profile .lb-pat{padding-top:12px;border-top:1px solid var(--pt-line)}
+body .pt-profile .lb-pat-preview{margin:0 0 8px;padding:7px 10px;border-radius:9px;text-align:center;background:#f3f4f5;color:#59616c;font-size:13px;line-height:20px}
+body .pt-profile .lb-pat-input{position:relative}
+body .pt-profile .lb-pat-input input{min-height:42px;padding:10px 44px 10px 10px;border-color:var(--pt-line);border-radius:12px;font-size:14px}
+body .pt-profile .lb-pat-input button{position:absolute;right:0;top:50%;transform:translateY(-50%);width:44px;height:44px;padding:0;border:0;background:transparent}
+body .pt-profile .lb-pat-input button span{display:block;width:18px;height:18px;margin:auto;border-radius:50%;background:#9299a2;color:white;font:16px/18px Arial,sans-serif;text-align:center}
+body .pt-profile .lb-pat-help{margin:7px 0 0;color:#686e78;font-size:12px;line-height:18px;overflow-wrap:anywhere}
+body .pt-profile .lb-pat-example{display:inline-block;vertical-align:top;max-width:100%}
+/* Keep the short example on one line where the compact size fits. */
+@media(min-width:360px) and (max-width:387px){
+  body .pt-profile .lb-pat-help{font-size:11px}
+}
 body .pt-profile .lb-signature textarea,
 body .pt-profile .lb-signature::after{min-height:40px;padding:10px;border:1px solid transparent;border-radius:12px;font-size:14px;line-height:20px}
 body .pt-profile .lb-signature textarea{border-color:var(--pt-line)}
-body .pt-profile .lb-pat-line{display:flex;flex-wrap:wrap;align-items:center;color:var(--pt-ink);font-size:12px;line-height:18px}
-body .pt-profile .lb-pat-line>:not([hidden])~:not([hidden]):not(input){margin-left:4px}
-body .pt-profile .lb-pat-start{max-width:calc(100% - 20px)}
-body .pt-profile .lb-pat-line input{flex:1 0 100%;width:100%;margin:3px 0 0}
 body .pt-basic-root .life-library-panel{padding:0;overflow:visible;background:transparent}
 body .pt-basic-root .life-card h3,
 body .pt-basic-root .life-memory-heading h3,
@@ -198,7 +207,7 @@ body .pt-basic-root .life-memory-months button{min-height:44px;padding:8px 8px;b
 body .pt-basic-root .life-wardrobe-filters button[aria-pressed="true"],
 body .pt-basic-root .life-memory-tools .lm-filters button[aria-pressed="true"],
 body .pt-basic-root .life-memory-months button[aria-pressed="true"]{padding:7px 7px;border:2px solid var(--pt-accent);background:var(--pt-selected);color:var(--pt-ink);box-shadow:none}
-body .pt-basic-root .life-album-month-toggle{min-height:44px;padding:8px 12px;border:1px solid var(--pt-line);border-radius:12px;background:#fff;color:var(--pt-ink);font-size:12.5px;line-height:1.5;font-weight:500}
+body .pt-basic-root .life-album-month-toggle{color:var(--pt-ink);font-size:13px;line-height:1.5;font-weight:500}
 body .pt-basic-root .life-wardrobe-item{border-color:var(--pt-line);border-radius:16px;background:#fff}
 body .pt-basic-root .life-wardrobe-image{background:#f3f5f4}
 body .pt-basic-root .life-wardrobe-name{margin:10px 10px 4px;color:var(--pt-ink);font-size:13px;line-height:20px}
@@ -258,6 +267,10 @@ body .pt-settings-view > .pt-settings-save{z-index:3;flex:none;padding:10px 12px
 body .pt-settings-save .life-save,body .pt-voice-form .primary{display:flex;width:100%;margin:0}
 body .pt-voice-form{margin:0;padding:0;color:var(--pt-ink);background:transparent}
 body .pt-voice-form > fieldset{min-width:0;margin:0;padding:0;border:0;background:transparent}
+/* Offset the voice page gutter on the group alone, leaving the hint and save button inset. */
+html[data-skin="classic"] .pt-voice-form > fieldset > .pt-settings-group{margin-left:-12px;margin-right:-12px;border-radius:0}
+html[data-skin="classic"] .pt-config-content .form-section[data-module="compression"]{border-radius:0}
+html[data-skin="classic"] [data-route="android-keepalive"] .android-keepalive-card{margin-left:0;margin-right:0;border-radius:0}
 body .pt-voice-form .pt-voice-toggle{min-height:35px;margin:0;padding:0;border:0;background:transparent}
 body .pt-voice-form .pt-voice-toggle>:not([hidden])~:not([hidden]){margin-left:14px}
 body .pt-voice-toggle .preference-copy strong{color:var(--pt-ink);font-size:14px;line-height:21px;font-weight:500}
@@ -272,11 +285,15 @@ body .pt-model-identity > small{display:block;margin-top:3px;color:var(--pt-seco
 body .pt-current-model > svg,
 body .pt-current-model > .chevron{position:absolute;right:13px;top:calc(50% - 7px);width:9px;height:14px;color:#868d95}
 body .pt-voice-form .button-area{margin:0;padding:0;border:0;background:transparent}
+body #overlay .modal-parent-underlay > .pt-settings-sheet.life-view-dialog,
 body #overlay .modal-parent-underlay.has-draft-editor > .pt-settings-sheet.page-editor,
 body #overlay > .pt-settings-sheet.page-editor{position:absolute;top:auto;right:0;bottom:0;left:0;transform:none;width:100%;max-width:none;height:min(86%,720px);max-height:86%;padding:0 0 var(--safe-bottom,0px);border:0;border-radius:22px 22px 0 0;background:#fff;box-shadow:0 -8px 30px #1821341f}
+body #overlay .modal-parent-underlay > .pt-settings-sheet.life-view-dialog,
 body #overlay > .pt-settings-sheet.life-view-dialog,
 body #overlay > .pt-settings-sheet.pt-voice-model-sheet{height:auto;max-height:82%}
 body #overlay .pt-settings-sheet .modal-form{display:flex;flex-direction:column;height:100%;min-height:0}
+body #overlay .pt-settings-sheet.page-editor[aria-label="添加记忆"]{height:auto;max-height:min(86%,720px)}
+body #overlay .pt-settings-sheet.page-editor[aria-label="添加记忆"] .modal-form{height:auto;max-height:100%}
 body #overlay .pt-settings-sheet.life-view-dialog .modal-form,
 body #overlay .pt-settings-sheet.pt-voice-model-sheet .modal-form{height:auto;max-height:100%}
 body #overlay .pt-settings-sheet .modal-header{display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,auto) minmax(max-content,1fr);flex:none;height:auto;min-height:58px;padding:5px 12px 0;border:0;border-bottom:.5px solid #0000000b;border-radius:22px 22px 0 0;background:#fff}
@@ -524,6 +541,7 @@ body .pt-config-content .reminder-load-error,
 body .pt-config-content .reminder-error{color:#b94747}
 body #overlay.pt-settings-overlay.has-settings-editor{background:#0006;pointer-events:auto}
 body #overlay.pt-settings-overlay.has-overlay-mask{background:transparent}
+body #overlay .modal-parent-underlay > .pt-settings-sheet.model-sheet.rp-sheet,
 body #overlay > .pt-settings-sheet.model-sheet,
 body #overlay > .pt-settings-sheet.usage-sheet{height:auto;max-height:82%}
 html[data-pipi-soft-keyboard="true"] body #overlay > .pt-settings-sheet.model-sheet,
@@ -619,7 +637,6 @@ body .schedule-wardrobe-dialog .schedule-wardrobe-fields{overscroll-behavior:con
 body .schedule-wardrobe-dialog::backdrop,
 body .life-crop-dialog::backdrop,
 body .rp-replace-dialog::backdrop,
-body .life-album-photo-dialog::backdrop{background:#0006;clip-path:inset(var(--pt-dialog-top,0px) var(--pt-dialog-right,0px) var(--pt-dialog-bottom,0px) var(--pt-dialog-left,0px) round var(--pt-dialog-radius,0px))}
 body .rp-replace-dialog{border-radius:22px;color:var(--pt-ink)}
 body .rp-replace-dialog h3{font-size:16px;line-height:24px}
 body .rp-replace-dialog p{color:var(--pt-secondary);font-size:13px;line-height:21px}

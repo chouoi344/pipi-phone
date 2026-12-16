@@ -138,11 +138,11 @@ test('S4: an error after response headers were sent ends the response without wr
   assert.equal(ended,1);
 });
 
-test('S5: an already consumed empty setup token cannot authorize remote setup after the password row disappears',async t=>{
+test('S5: a lost password row does not reopen registration for an existing account',async t=>{
   const f=await fixture(t);
   f.app.db.prepare("DELETE FROM meta WHERE key='password'").run();
-  const result=await f.request('/api/setup',{password:'Replacement-Password!',setupToken:''},{anonymous:true,headers:{'X-Forwarded-For':'198.51.100.8'}});
-  assert.equal(result.status,403);assert.equal(result.value.code,'SETUP_TOKEN');
+  const result=await f.request('/api/setup',{password:'Replacement-Password!'},{anonymous:true,headers:{'X-Forwarded-For':'198.51.100.8'}});
+  assert.equal(result.status,403);assert.equal(result.value.code,'SETUP_CLOSED');
   assert.equal(f.app.db.prepare("SELECT value FROM meta WHERE key='password'").get(),undefined);
 });
 

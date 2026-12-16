@@ -96,7 +96,7 @@ async function main(){
   }finally{db.close();}
   app=require('../server.cjs').createApp({dataDir,host:'127.0.0.1',port:PORT,lifePreview:true,providerUrlAllowlist:[source]});await app.listen();
   const initialized=app.db.prepare('SELECT value FROM meta WHERE key=?').get('password');
-  if(!initialized){const base='http://127.0.0.1:'+PORT,res=await fetch(base+'/api/setup',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({password:PASSWORD,displayName:'生活插件隔离验收',setupToken:app.db.prepare('SELECT value FROM meta WHERE key=?').get('setupToken')?.value})});if(!res.ok)throw Error(await res.text());}
+  if(!initialized){const base='http://127.0.0.1:'+PORT,res=await fetch(base+'/api/setup',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({password:PASSWORD,displayName:'生活插件隔离验收'})});if(!res.ok)throw Error(await res.text());}
   const saved=JSON.parse(app.db.prepare('SELECT json FROM app WHERE id=1').get().json),meta={url:'http://localhost:'+PORT+'/life-preview.html',password:PASSWORD,pid:process.pid,port:PORT,mockPort:mock.address().port,dataDir,roleIds:saved.roles.map(r=>r.id),isolated:true,model:'本机mock，图片MOCK占位，语音为测试音'};
   fs.writeFileSync(path.join(home,'preview.json'),JSON.stringify(meta,null,2));console.log(JSON.stringify(meta));
   for(const signal of ['SIGINT','SIGTERM'])process.on(signal,async()=>{await app.close();mock.closeAllConnections();mock.close();process.exit(0);});

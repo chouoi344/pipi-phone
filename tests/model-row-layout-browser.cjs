@@ -9,7 +9,7 @@ const {initial} = require('../lib/state.cjs');
 const activationFixture = require('./fixtures/waterdrop-activation.cjs');
 const {createApp} = require('../server.cjs');
 
-const kinds = ['chat', 'stt', 'tts', 'image', 'embedding', 'rerank'];
+const kinds = ['chat', 'tts', 'image', 'stt', 'embedding', 'rerank'];
 function modelState() {
   const state = initial();
   const ai = state.settings.ai;
@@ -51,7 +51,7 @@ async function checkRows(page, skin, width) {
     });
     assert.deepEqual(track,['rgba(0, 0, 0, 0)','none','42px','25px','20px'],label+' paint the rounded switch rail, keep its 44px hitbox clear');
     assert.ok(m.copy.width >= m.row.width - 48 && m.name.width > 0, label+' model name needs a full text row');
-    assert.equal(m.controls.length, kind === 'image' ? 3 : 4, label);
+    assert.equal(m.controls.length, 4, label);
     for (const [i,button] of m.controls.entries()) {
       assert.ok(button.top >= m.copy.bottom - 1 && button.right <= m.row.right + 1, label+' actions below the text and inside the row');
       assert.ok(button.width >= 44 && button.height >= 44, label+' usable touch area');

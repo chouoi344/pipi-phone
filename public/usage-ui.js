@@ -67,7 +67,10 @@
   }
   function modelRows(models){
     const max=Math.max(...ui.data.models.map(item=>item.totalTokens),1);
-    return models.map(item=>`<div class="usage-model-row"><div class="usage-model-top"><span>${esc(item.model||'未记录模型名称')}</span><b>${compact(item.totalTokens)}</b></div><div class="usage-model-meta"><span>${format(item.count)} 次调用</span><span>Token</span></div><meter min="0" max="${max}" value="${item.totalTokens}" aria-label="${esc(item.model)} 用量"></meter></div>`).join('');
+    return models.map(item=>{
+      const name=item.legacy?'旧统计（明细不足，无法区分模型）':item.model||'未记录模型名称';
+      return `<div class="usage-model-row"><div class="usage-model-top"><span>${esc(name)}</span><b>${compact(item.totalTokens)}</b></div><div class="usage-model-meta"><span>${format(item.count)} 次调用</span><span>Token</span></div><meter min="0" max="${max}" value="${item.totalTokens}" aria-label="${esc(name)} 用量"></meter></div>`;
+    }).join('');
   }
   function usageToolbar(){
     return `<div class="usage-toolbar"><button class="usage-period" data-usage-action="period" ${busy()?'disabled':''}>${ranges.find(([value])=>value===ui.range)[1]}${icon('down')}</button><span>${busy()?'正在刷新…':ui.range==='all'?'累计已记录用量':ui.range==='1'?'今天':`最近 ${ui.range} 天`}</span></div>`;
@@ -136,7 +139,7 @@
     return `${usageToolbar()}
       <section class="usage-card usage-total-card"><p class="usage-eyebrow">${ui.range==='all'?'总用量':rangeLabel+'用量'}<button data-usage-action="info" aria-label="统计说明">${icon('info')}</button></p><div class="usage-total">${format(s.totalTokens)}<span>Token</span></div><div class="usage-io"><div><span class="usage-metric-label"><i></i>输入</span><p>${format(s.inputTokens)}</p></div><div><span class="usage-metric-label"><i class="output"></i>输出</span><p>${format(s.outputTokens)}</p></div></div><div class="usage-summary"><div>调用次数<b>${format(s.count)}</b></div><div>成功率<b>${s.count?((s.count-s.failures)/s.count*100).toFixed(1)+'%':'—'}</b></div></div></section>
       <section class="usage-card"><div class="usage-card-header"><h3>用量趋势</h3><small>近一周</small></div><div class="usage-legend"><span><i></i>输入</span><span><i class="output"></i>输出</span></div>${chart()}</section>
-      <section class="usage-card"><div class="usage-card-header"><h3>模型用量</h3><small>${models.length} 个模型</small></div>${models.length?`<div class="usage-model-rows">${modelRows(models.slice(0,3))}</div>${models.length>3?`<details class="usage-models-more"${ui.expanded?' open':''}><summary>查看全部模型</summary><div class="usage-model-rows">${modelRows(models.slice(3))}</div></details>`:''}`:'<p class="usage-empty">这个时间范围还没有调用记录</p>'}</section>
+      <section class="usage-card"><div class="usage-card-header"><h3>模型用量</h3><small>${models.length} ${models.some(item=>item.legacy)?'项（含旧统计）':'个模型'}</small></div>${models.length?`<div class="usage-model-rows">${modelRows(models.slice(0,3))}</div>${models.length>3?`<details class="usage-models-more"${ui.expanded?' open':''}><summary>查看全部模型</summary><div class="usage-model-rows">${modelRows(models.slice(3))}</div></details>`:''}`:'<p class="usage-empty">这个时间范围还没有调用记录</p>'}</section>
       <p class="usage-note">${s.estimatedCount?`${format(s.estimatedCount)} 次用量含估算 · `:''}用量不代表实际扣费</p>`;
   }
   function filteredLogs(){
@@ -171,17 +174,21 @@
     }
     const phase={initial:'首次请求',correction:'参数修正',retry:'临时故障重试',fallback:'备用模型',continuation:'工具续调',background:'辅助请求'}[r.phase];
     if(phase)rows.push(['请求类型',(r.continuation&&r.phase!=='continuation'?'工具续调 · ':'')+phase]);
+    if(r.replyLimit!=null)rows.push(['本次回复上限',format(r.replyLimit)+' Token']);
+    else if(r.replyDefault)rows.push(['本次回复上限','由服务商决定']);
+    if(r.reasoningTokens!=null)rows.push(['思考用量',format(r.reasoningTokens)+' Token']);
     if(r.cacheReadTokens!=null)rows.push(['缓存读取',format(r.cacheReadTokens)+' Token']);
     if(r.cacheWriteTokens!=null)rows.push(['缓存写入',format(r.cacheWriteTokens)+' Token']);
-    sheet('调用详情',`<div class="usage-detail-status">${statusMark(r.success)}${esc(purposeLabel(r.purpose))}${r.success?'完成':'失败'}</div><div class="usage-detail-card">${rows.map(([label,value])=>`<div class="usage-detail-row"><span>${label}</span><span>${esc(value)}</span></div>`).join('')}</div>${r.success?'':`<div class="usage-detail-error"><b>失败原因</b>${esc(r.error||'这条历史记录未保存失败原因')}</div>`}`);
+    const worldbook=r.worldbook&&window.PipiWorldbooks?.diagnosticsHtml?.(r.worldbook);
+    sheet('调用详情',`<div class="usage-detail-status">${statusMark(r.success)}${esc(purposeLabel(r.purpose))}${r.success?'完成':'失败'}</div><div class="usage-detail-card">${rows.map(([label,value])=>`<div class="usage-detail-row"><span>${label}</span><span>${esc(value)}</span></div>`).join('')}</div>${worldbook||''}${r.success?'':`<div class="usage-detail-error"><b>失败原因</b>${esc(r.error||'这条历史记录未保存失败原因')}</div>`}`);
   }
   function bindRecords(){document.querySelectorAll('[data-usage-record]').forEach(button=>button.onclick=()=>showRecord(Number(button.dataset.usageRecord)));}
   function updateLogs(){
     const pane=$('#usage-page'),top=pane.scrollTop;
     $('#usage-log-results').innerHTML=logRows();$('#usage-log-count').textContent=logCount();bindRecords();pane.scrollTop=top;
   }
-  function pickStatus(){P().actionSheet('记录状态',[['all','全部状态'],['success','成功'],['error','失败']].map(([value,label])=>({label,icon:value===ui.status?P().icons.check:'',run:()=>{ui.status=value;P().refresh();}})));}
-  function pickPurpose(){P().actionSheet('调用用途',[['all','全部用途'],...[...new Set(ui.logs.items.map(r=>r.purpose))].map(value=>[value,purposeLabel(value)])].map(([value,label])=>({label,icon:value===ui.purpose?P().icons.check:'',run:()=>{ui.purpose=value;P().refresh();}})));}
+  function pickStatus(){P().actionSheet('记录状态',[['all','全部状态'],['success','成功'],['error','失败']].map(([value,label])=>({label,selected:value===ui.status,run:()=>{ui.status=value;P().refresh();}})));}
+  function pickPurpose(){P().actionSheet('调用用途',[['all','全部用途'],...[...new Set(ui.logs.items.map(r=>r.purpose))].map(value=>[value,purposeLabel(value)])].map(([value,label])=>({label,selected:value===ui.purpose,run:()=>{ui.purpose=value;P().refresh();}})));}
   function bind(){
     document.querySelectorAll('[data-usage-tab]').forEach(button=>button.onclick=()=>{if(ui.tab===button.dataset.usageTab)return;ui.tab=button.dataset.usageTab;if(!hasData()&&!failure())void load(ui,activeRange());P().refresh({resetScroll:true});});
     document.querySelectorAll('[data-usage-action]').forEach(button=>button.onclick=()=>{

@@ -10,7 +10,7 @@ const read=name=>fs.readFileSync(path.join(__dirname,'../public',name),'utf8');
 const app=read('app.js'),features=read('features.js');
 const section=(source,start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function context(code,values={}){code=appFunction('needsChatModel','app')+code;const scope=vm.createContext({connection:{response(){},failure(){}},authEpoch:1,sessionConfirmed:true,sessionWritable:()=>true,state:null,composerSelection:{start:0,end:0},composerScroll:{input:0,emoji:0},window:{},console,Map,Set,JSON,Number,Math,Date,crypto:require('node:crypto').webcrypto,setTimeout,clearTimeout,...values});require('./fixtures/picker-runtime.cjs').install(scope);linkAppDependencies(scope);vm.runInContext(code,scope);return scope;}
+function context(code,values={}){code=appFunction('needsChatModel','app')+code;const scope=vm.createContext({connection:{response(){},failure(){}},authEpoch:1,sessionConfirmed:true,sessionWritable:()=>true,state:null,composerSelection:{start:0,end:0},composerScroll:{input:0,emoji:0},window:{},console,Map,Set,JSON,Number,Math,Date,crypto:require('node:crypto').webcrypto,setTimeout,clearTimeout,...values});require('./fixtures/picker-runtime.cjs').install(scope);linkAppDependencies(scope);if(values.forChat)require('./fixtures/app-source.cjs').installChatFixture(scope);vm.runInContext(code,scope);return scope;}
 const image='data:image/png;base64,aGVsbG8=';
 
 test('F1: repeated photo avatars share one short key and the source map stays bounded',()=>{
@@ -40,8 +40,27 @@ test('F5: memory drafts survive a disconnected view and old session drafts migra
  f.state={};f.composeText='';f.quoteId='';f.restoreChatDrafts();assert.equal(f.composeText,'当前草稿');assert.equal(f.drafts.get('b').text,'另一个好友');
 });
 
-function sendFixture(api){const ready=section(app,'  function canSendComposerDraft(','  function syncComposerControls(');const f=context(ready+section(app,'  function showPendingSend(','  async function retryMessage('),{sending:false,imageVariants:false,composeImageMeta:null,composeComposing:false,recordingSession:null,composeText:'失败文字',composeImage:'',composeStickerId:'',quoteId:'',composerSelection:{start:0,end:0},panel:'',route:{name:'chat',arg:'a'},roleById:()=>({id:'a'}),quotedMessage:()=>null,pendingSends:new Map(),pendingStickers:new Set(),failedSends:new Map(),drafts:new Map(),composerHistories:new Map(),chatScrolls:new Map(),window:{PipiEngine:{resetActivity(){}}},updateComposer(){},api,receiveState(){},toastEl:{},toast(){},refresh(){},persistChatDrafts(){},rememberComposerEdit(){},syncComposerDraft(){},view:{querySelector:()=>null},document:{activeElement:null},uploadImageData:async image=>image});return f;}
+function sendFixture(api){const ready=section(app,'  function canSendComposerDraft(','  function syncComposerControls(');const f=context(ready+section(app,'  function showPendingSend(','  async function retryMessage('),{forChat:true,sending:false,imageVariants:false,composeImageMeta:null,composeComposing:false,recordingSession:null,composeText:'失败文字',composeImage:'',composeStickerId:'',quoteId:'',composerSelection:{start:0,end:0},panel:'',route:{name:'chat',arg:'a'},roleById:()=>({id:'a'}),quotedMessage:()=>null,pendingSends:new Map(),pendingStickers:new Set(),failedSends:new Map(),drafts:new Map(),composerHistories:new Map(),chatScrolls:new Map(),window:{PipiEngine:{resetActivity(){}}},updateComposer(){},api,receiveState(){},toastEl:{},toast(){},refresh(){},persistChatDrafts(){},rememberComposerEdit(){},syncComposerDraft(){},view:{querySelector:()=>null},document:{activeElement:null},uploadImageData:async image=>image});return f;}
 
+test('missing send dependencies and failed request ID creation never clear the draft or undo history',async()=>{
+ for(const condition of ['metadata','submit','session','schedule','id']){
+  let calls=0;
+  const f=sendFixture(()=>calls++);
+  f.drafts.set('a',{text:f.composeText});f.composerHistories.set('a',{undo:['保留']});
+  if(condition==='metadata'){
+   f.window.PipiStateSync={needsMetadata:()=>true};
+   f.state.settings.ai={assign:{},cachedChatReady:true};
+  }
+  if(condition==='submit')f.submitOutgoing=undefined;
+  if(condition==='session')f.sessionWritable=undefined;
+  if(condition==='schedule')f.window.PipiPageState={};
+  if(condition==='id')f.crypto={randomUUID(){throw new Error('模拟失败');}};
+  await f.sendMessage();
+  assert.equal(calls,0,condition);assert.equal(f.pendingSends.size,0);
+  assert.equal(f.composeText,'失败文字');assert.equal(f.drafts.get('a').text,f.composeText);
+  assert.deepEqual(f.composerHistories.get('a').undo,['保留']);
+ }
+});
 test('F6: a lost response stays separate from newer input and retry reuses its request ID',async()=>{
  const calls=[];let reject;const f=sendFixture((route,body)=>{calls.push(body);return calls.length===1?new Promise((_,r)=>reject=r):Promise.resolve({state:{}});});
  const first=f.sendMessage();f.composeText='新输入';f.composerSelection={start:2,end:2};reject(new Error('断网'));await first;assert.equal(f.composeText,'新输入');assert.equal(f.composerSelection.start,2);
@@ -68,6 +87,9 @@ test('F03: two lost responses keep independent retries during IME input; editing
  f.openFailedSend(calls[0].requestId);menu[1].run();
  assert.equal(dismisses,1);assert.match(editor.dataset.confirmDiscard,/修改/);
  f.navigator={onLine:false};assert.throws(()=>submit({}),/联网/);assert.equal(closed,undefined);assert.equal(calls.length,2);assert.equal(f.failedSends.size,2);
+ const guard=f.needsChatModel;f.needsChatModel=undefined;f.navigator.onLine=true;
+ assert.throws(()=>submit({}),/聊天模型/);assert.equal(closed,undefined);assert.equal(calls.length,2);assert.equal(f.failedSends.size,2);
+ f.needsChatModel=guard;
  f.navigator.onLine=true;await submit({});assert.equal(closed,false);
  assert.throws(()=>submit({}),/状态已变化/);assert.equal(calls.length,3);
  assert.notEqual(calls[0].requestId,calls[2].requestId);assert.equal(calls[2].text,'改过的第一条');assert.equal(calls[2].quoteId,'old-quote');
@@ -158,11 +180,14 @@ test('a send failure from the previous login never restores its draft into the n
 test('retry only locks the failed message and leaves the composer and other retries available',async()=>{
  const pending=[],calls=[],buttons=new Map(['first','second'].map(id=>[id,{setAttribute(){}}]));
  const f=context(appFunction('retryMessage','app'),{
-   state:{messages:[{id:'first',type:'text'},{id:'second',type:'text'}]},CSS:{escape:id=>id},retryingMessages:new Set(),
+   forChat:true,CSS:{escape:id=>id},retryingMessages:new Set(),
    view:{querySelector:selector=>buttons.get(selector.split('"')[1])},api:async(_,body)=>{calls.push(body.messageId);return new Promise(r=>pending.push(()=>r({state:{}})));},receiveState(){}
  });
+ f.state.messages=[{id:'first',type:'text'},{id:'second',type:'text'}];
  const first=f.retryMessage('first'),second=f.retryMessage('second');await f.retryMessage('first');
  assert.deepEqual(calls,['first','second']);assert.equal(buttons.get('first').disabled,true);assert.equal(buttons.get('second').disabled,true);
  pending[0]();await first;assert.equal(buttons.get('first').disabled,false);assert.equal(buttons.get('second').disabled,true);
  pending[1]();await second;assert.equal(f.retryingMessages.size,0);
+ delete f.window.PipiChatReadiness;
+ await f.retryMessage('first');assert.deepEqual(calls,['first','second']);assert.equal(f.retryingMessages.size,0);
 });

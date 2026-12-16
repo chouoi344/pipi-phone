@@ -26,8 +26,7 @@ body #view[data-route="chat"] .payment-card .payment-note,
 body .view-stack-layer[data-route="chat"] .payment-card .payment-note{display:block;margin-top:1px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#57310e;opacity:1;font-size:12px;line-height:1.45}
 body #view[data-route="chat"] .payment-card .payment-footer,
 body .view-stack-layer[data-route="chat"] .payment-card .payment-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;margin:0;padding:5px 14px 6px;border-top:.5px solid rgba(255,255,255,.24);border-radius:0 0 6px 6px;background:rgba(255,255,255,.08);color:#57310e;font-size:12px;line-height:1.4;opacity:1}
-body #view[data-route="chat"] .payment-card .payment-footer>:not([hidden])~:not([hidden]):not(.payment-footer-state), body .phone-shell > .view-stack-layer[data-route="chat"] .payment-card .payment-footer>:not([hidden])~:not([hidden]):not(.payment-footer-state){margin-left:8px}
-body .view-stack-layer[data-route="chat"] .payment-card .payment-footer>:not([hidden])~:not([hidden]):not(.payment-footer-state){margin-left:8px}
+body .payment-card .payment-footer .payment-terms{flex:0 0 100%;margin-top:2px;white-space:normal;overflow-wrap:anywhere}
 body #view[data-route="chat"] .payment-footer-term,
 body .view-stack-layer[data-route="chat"] .payment-footer-term{display:inline-block}
 body #view[data-route="chat"] .payment-footer-term:first-child,
@@ -143,13 +142,14 @@ body button.wallet-transaction:active{background:#f2f3f5}
 body button.wallet-transaction>:not([hidden])~:not([hidden]){margin-left:12px}
 body .wallet-transaction>div{flex:1;min-width:0}
 body .wallet-transaction>div>strong{display:block;font-weight:500;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
-body .wallet-transaction>div>small{display:flex;flex-wrap:wrap;line-height:1.6;font-size:11px;margin:-4px 0 0 -8px}
+body .wallet-transaction>div>small{display:flex;flex-wrap:wrap;align-items:baseline;line-height:1.6;font-size:11px;margin:-4px 0 0 -8px}
 body .wallet-transaction>div>small>:not([hidden]){margin:4px 0 0 8px;max-width:calc(100% - 8px);overflow-wrap:anywhere}
 body .wallet-transaction>strong{flex:none;font-size:16px;font-weight:500;font-variant-numeric:tabular-nums}
 body .wallet-transaction-icon{background:#fff4e5;border:0;border-radius:8px;color:#fa9d3b;box-shadow:none}
 body .wallet-transaction-icon.redpacket{background:#fff0ee;color:#e95f3c}
 body .wallet-transaction>strong.income{color:var(--green-dark)}
-body .wallet-bill-status{color:#b7791f}
+body .wallet-bill-status{font-size:12px;color:var(--ink-secondary)}
+body .wallet-transaction[data-payment-status="pending"] .wallet-bill-status{color:#783c08;font-weight:500}
 body .wallet-transaction[data-payment-status="returned"] .wallet-bill-status{color:var(--muted)}
 body .wallet-transaction-detail{background:transparent;color:var(--ink)}
 body .wallet-detail-summary,
@@ -218,10 +218,17 @@ body .redpacket-blessing>input::placeholder{color:#a8aeb8}
 body .redpacket-blessing>button{color:var(--icon-secondary)}
 body #overlay .is-redpacket .redpacket-blessing{padding-top:10px;padding-bottom:10px}
 body .redpacket-amount-row .pay-amount{color:var(--ink)}
-body .redpacket-amount-row .pay-amount.is-empty .pay-amount-text{color:#a8aeb8}
+#overlay .redpacket-amount-row .pay-amount.is-empty{color:#59646c}
+body .redpacket-amount-row .pay-amount.is-empty .pay-amount-text{color:inherit}
 body .redpacket-amount-row .pay-caret{background:#ef6b4c}
 body .redpacket-cover-row>.icon{color:var(--muted)}
 body .redpacket-total{color:var(--ink)}
+#overlay .wallet-payment-notice{margin:10px 0 12px;flex:none;font-size:13px;line-height:1.5;color:var(--ink-secondary,#555);white-space:pre-line}
+#overlay .is-redpacket .wallet-payment-notice{text-align:center;margin:6px 0 0}
+#overlay .keypad-open .is-redpacket .redpacket-form{flex:0 1 auto;min-height:0;overflow-y:auto}
+#overlay .keypad-open .is-redpacket .redpacket-form>*{flex-shrink:0}
+#overlay .keypad-open .is-redpacket .redpacket-total{margin-top:12px}
+#overlay .keypad-open .is-redpacket>.wallet-pay-confirm{margin:12px auto 16px}
 body .redpacket-selected-sticker>button{display:grid;place-items:center;isolation:isolate;left:42px;top:-10px;width:44px;height:44px;border:0;background:transparent;color:var(--ink-secondary)}
 body .redpacket-selected-sticker>button::before{content:'';position:absolute;z-index:-1;width:22px;height:22px;border:1px solid #fff9;border-radius:50%;background:#e6e8ec}
 body .wallet-recipients{margin:0;padding:12px;background:transparent}
@@ -296,6 +303,8 @@ html[data-skin="waterdrop"] body .wallet-index-row>.fw-feature-icon{color:#d9903
 html[data-skin="waterdrop"] body .wallet-index-row>small{color:var(--wd-muted)}
 
 @media(max-width:350px){
+html[data-skin="moon"] #view[data-route="chat"] .payment-card .payment-footer,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .payment-card .payment-footer{padding-left:8px;padding-right:8px}
 html[data-skin="classic"] body #view[data-route="chat"] .payment-redpacket .payment-main,
 html[data-skin="classic"] body .view-stack-layer[data-route="chat"] .payment-redpacket .payment-main{padding-left:11px;padding-right:11px}
 body .wallet-balance-page .wallet-balance-card{margin-left:14px;margin-right:14px}
@@ -305,7 +314,19 @@ body .wallet-transaction>strong{font-size:14px}
 body .payment-detail-record>:not([hidden])~:not([hidden]){margin-left:10px}
 }
 @media(max-height:700px){
-body #overlay .is-redpacket .pay-keypad{grid-template-rows:repeat(4,44px)}
+body #overlay .wallet-pay-page .pay-keypad{grid-template-rows:repeat(4,44px)}
+body #overlay .transfer-head{padding:8px 20px}
+body #overlay .transfer-head>.avatar{margin-top:0}
+body #overlay .transfer-sheet{padding:10px 20px 0}
+body #overlay .transfer-sheet .pay-amount{margin-top:4px}
+body #overlay .wallet-pay-note#transfer-note-editor{margin-top:0}
+body #overlay .is-transfer .wallet-payment-notice{margin:0 0 6px}
+}
+@media(max-height:610px){
+#overlay .keypad-open .is-redpacket .redpacket-total{margin-top:4px}
+#overlay .keypad-open .is-redpacket .redpacket-total>span{font-size:20px}
+#overlay .keypad-open .is-redpacket .redpacket-total>strong{font-size:28px}
+#overlay .keypad-open .is-redpacket>.wallet-pay-confirm{margin:6px auto 8px}
 }
 @media(prefers-reduced-motion:reduce){
 body .pay-caret{animation:none}

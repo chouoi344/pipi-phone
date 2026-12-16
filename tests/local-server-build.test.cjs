@@ -19,6 +19,8 @@ test('local-server CLI writes the selected default/FCM asset directories and bin
     execFileSync(process.execPath,[path.join(root,'scripts/build-local-server.cjs'),'--out',output,'--phone',phone],{stdio:'pipe'});
     await fs.cp(phone,path.join(assets,'phone'),{recursive:true});
     results.push(verifyMergedAssets(assets));
+    const models=require(path.join(output,'lib/engine/models.cjs'));
+    assert.equal(models.hasReadyChatModel({settings:{ai:{sources:[],models:[],assign:{chat:''}}}}),false);
   }
   assert.equal(results[0].webSha256,results[1].webSha256);assert.equal(results[0].runtimeSha256,results[1].runtimeSha256);
   const check=execFileSync(process.execPath,[path.join(root,'tests/android-fcm-build.cjs'),'--check-assets',path.join(directory,'build/generated/localAssets'),path.join(directory,'build-fcm/generated/localAssets')],{encoding:'utf8'});

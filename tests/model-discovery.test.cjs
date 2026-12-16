@@ -153,7 +153,7 @@ test('routing labels are preserved on the wire and saved automatic flags are iso
   await Models.call(state,{messages:[{role:'user',content:'早'}],transport:async(_config,_route,{body})=>{
     sent.push(body);return {choices:[{message:{role:'assistant',content:'早。'}}]};
   }});
-  assert.equal(sent[0].model,id);assert.equal(item.capacity.value,1000000);
+  assert.equal(sent[0].model,id);assert.equal(item.capacity.value,1048576);
   const ai=Models.sanitize(state.settings.ai);Object.assign(ai.sources.find(s=>s.id==='custom'),{baseUrl:baseUrl+'-new',key:'TEST_ONLY_NEW_KEY'});
   Models.save(state,ai);
   const config=await Models.resolveChat(state);

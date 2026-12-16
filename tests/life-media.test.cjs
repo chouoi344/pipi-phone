@@ -144,7 +144,7 @@ test('portrait uses one candid-photo baseline and filters AI studio style and te
   });
   assert.equal(shot.prompt.split(Core.SELFIE_STYLE).length,2);
   assert.ok(shot.prompt.includes('用户原话：'+userText));
-  assert.match(shot.prompt,/三视图只用来认长相/);
+  assert.match(shot.prompt,/脸部参考图只用来认长相/);
   assert.match(shot.prompt,/身份参考图不决定打光、构图、画风和修饰效果/);
   assert.match(shot.prompt,/站在窗边，背景是旧书柜/);
   assert.doesNotMatch(shot.prompt,/手机前置|影棚式布光|柔光箱|明显美颜|肤光滑无瑕|电影级调色|轻轻回眸|约45度|同一机位|固定的姿势/);
@@ -158,7 +158,7 @@ test('explicit style and posture override only the relevant candid defaults',()=
     rawPrompt:'影楼布光，左前侧约45度，强磨皮，电影级色调，轻轻回眸，手放在杯子旁。',
     shotPlan:[{capture:'影楼布光',angle:'左前侧约45度',action:'手放在杯子旁，轻轻回眸',expression:'下巴放松、强磨皮'}]
   });
-  assert.equal(shot.prompt.split(Core.SELFIE_STYLE).length,2);
+  assert.doesNotMatch(shot.prompt,/默认避免棚拍|用现场已有的光线/);
   assert.ok(shot.prompt.includes('用户原话：'+userText));
   assert.match(shot.prompt,/具体画面（模型补充）：影楼布光，左前侧约45度，手放在杯子旁/);
   assert.doesNotMatch(shot.prompt,/强磨皮|电影级色调|轻轻回眸/);
@@ -174,10 +174,10 @@ test('portrait series drop fixed fallback poses while a continuation keeps sourc
   assert.deepEqual(outfits.map(shot=>shot.spec),[{framing:'全身，头到脚完整入画'},{framing:'全身，头到脚完整入画'}]);
   assert.ok(outfits.every(shot=>shot.references.includes('body')));
   const [continued]=Core.buildShotPrompts({role,rawPrompt:'喝一口水',mode:'edit',sourceImage:'original'});
-  assert.deepEqual(continued.references,['original','face','body']);
-  assert.ok(continued.prompt.includes(Core.SELFIE_STYLE));
+  assert.deepEqual(continued.references,['face','body','original']);
+  assert.ok(!continued.prompt.includes(Core.SELFIE_STYLE));
   assert.match(continued.prompt,/以原图实际可见的衣服、环境与光线为准/);
   const [food]=Core.buildShotPrompts({role,rawPrompt:'台灯下的小碗',kind:'food',stylePrompt:Core.LEGACY_SELFIE_STYLE});
   assert.ok(!food.prompt.includes(Core.SELFIE_STYLE));
-  assert.ok(food.prompt.includes(Core.LEGACY_SELFIE_STYLE));
+  assert.ok(!food.prompt.includes(Core.LEGACY_SELFIE_STYLE));
 });

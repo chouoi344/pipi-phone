@@ -68,12 +68,12 @@ test('兼容工具声明，按实际操作过滤空字段，保留必填校验�
   for(const value of [null,undefined,''])assert.equal(clampImportance(value,0.8),0.8);
   assert.equal(clampImportance(0,0.8),0.05);
 });
-test('引用匹配取最高相似度，语音表演标签不会进入回复正文',async()=>{
+test('引用匹配取最高相似度，文字中的字面动作保留',async()=>{
   const {ctx,state,send}=fixture(),best=send('user','甲乙丙丁子');
   send('user','甲乙丙寅卯');
-  const reply=await R.executeTool('reply_quote',{targetSnippet:'甲乙丙丁戊',text:'[轻笑]记住了'},ctx);
+  const reply=await R.executeTool('reply_quote',{targetSnippet:'甲乙丙丁戊',text:'[轻笑]（点头）记住了'},ctx);
   const message=state.messages.find(m=>m.id===reply.messageId);
-  assert.equal(message.meta.quote.messageId,best.id);assert.equal(message.content,'记住了');
+  assert.equal(message.meta.quote.messageId,best.id);assert.equal(message.content,'（点头）记住了');
 });
 test('最近三十条边界按会话计数，旧原话依然可翻页引用',async()=>{
   const {ctx,state,send}=fixture(),old=send('user','青山翠竹图');

@@ -260,10 +260,25 @@
     return Object.prototype.hasOwnProperty.call(headings,entry.position) ? entry.position : entry.constant ? 'after_char' : 'before_recent';
   }
 
+  function tokenBudget(settings, maxContextTokens) {
+    return maxContextTokens > 0 ? Math.min(settings.tokenBudget, Math.floor(maxContextTokens / 4)) : settings.tokenBudget;
+  }
+  const longConstant = (tokens, cap) => tokens > cap / 3;
+
+  // A log needs entry references and weights, never a chat excerpt, private
+  // title, trigger phrase or expanded worldbook content.
+  function diagnostics({budget,usedTokens,selected,matched=selected,skippedItems,unmatched},roleId,limit=100) {
+    const rows=items=>items.slice(0,limit).map(({book,entry,cost,reason})=>({
+      bookId:book.id,id:entry.id,tokens:cost||0,reason:reason||'none'
+    }));
+    return {roleId,budget,usedTokens,selected:rows(matched),skipped:rows(skippedItems),unmatched:rows(unmatched),
+      counts:{selected:matched.length,skipped:skippedItems.length,unmatched:unmatched.length}};
+  }
+
   // Never key by entry.id alone: recovered books may reuse an ID across books.
   // Cache the direct scan, but choose each recursion frontier only after fitting
   // the preceding layer into this particular model's available space.
-  function planEntries(books, settings, vars, textForEntry, weight = tokenWeight) {
+  function planEntries(books, settings, vars, textForEntry, weight = tokenWeight, currentForEntry) {
     const candidates = [];
     if (settings.enabled !== false) books.forEach((book,bookIdx) => {
       if (book.enabled === false) return;
@@ -276,9 +291,10 @@
     candidates.sort((a,b) => Number(!!b.entry.constant)-Number(!!a.entry.constant)
       || (b.entry.order ?? 100)-(a.entry.order ?? 100)
       || a.bookIdx-b.bookIdx || a.entryIdx-b.entryIdx);
-    const budget = createBudget();
+    const budget = createBudget(), priorityBudget = createBudget();
     const direct = [];
     const pending = [];
+    const inactive = [];
     function hit(item, reason, matchedKey) {
       const renderedContent = expandMacros(item.entry.content,vars,false).trim();
       return {...item,reason,matchedKey,renderedContent,tokens:weight(renderedContent)};
@@ -289,15 +305,23 @@
         direct.push(hit(item,'constant',''));
         continue;
       }
-      const key = matchEntry(entry,textForEntry(entry),budget,matchLiteral,vars);
-      if (key) direct.push(hit(item,'keyword',key));
+      const text = textForEntry(entry);
+      const key = matchEntry(entry,text,budget,matchLiteral,vars);
+      if (key) {
+        // Secondary/exclusion conditions still use the full scan window. Only
+        // rank the primary trigger here, without consuming the original scan.
+        const current = currentForEntry ? currentForEntry(entry) : text;
+        const now = current === text || matchEntry({...entry,secondaryKeys:[]},current,priorityBudget,matchLiteral,vars);
+        direct.push(hit(item,now ? 'keyword' : 'recent',key));
+      }
       else if (settings.recursive && !entry.excludeRecursion) pending.push(item);
+      else inactive.push(item);
     }
 
     return cap => {
-      const selected = [];
+      const selected = [], skippedItems = [];
       const chargedHeadings = new Set();
-      let used = 0, skipped = 0;
+      let used = 0;
       function select(layer) {
         const next = [];
         for (const item of layer) {
@@ -305,37 +329,140 @@
           const prefix = chargedHeadings.has(pos) ? '\n\n' : headings[pos]+'\n';
           // Count the text that is actually emitted, including titles and separators.
           const cost = item.tokens + weight(prefix);
-          if (used + cost > cap + 1e-7) { skipped++; continue; }
+          const charged = {...item,cost:Math.round(cost*10)/10};
+          if (used + cost > cap + 1e-7) { skippedItems.push(charged); continue; }
           chargedHeadings.add(pos);
-          selected.push(item);
+          selected.push(charged);
           used += cost;
           if (!item.entry.preventRecursion) next.push(item.renderedContent);
         }
         return next;
       }
 
-      let frontier = select(direct);
+      // Preserve the user's order in each tier, and defer bulky constants
+      // until after conversational hits. Only fitted entries seed recursion.
+      const tiers = [[],[],[],[]];
+      for (const item of direct) {
+        const tier = item.entry.constant ? (longConstant(item.tokens,cap) ? 3 : 0) : item.reason === 'keyword' ? 1 : 2;
+        tiers[tier].push(item);
+      }
       let remaining = pending;
       const recursionBudget = {...budget};
-      let earlier = '';
-      for (let depth = 0; depth < 2 && frontier.length && remaining.length; depth++) {
-        earlier = [earlier,...frontier].filter(Boolean).join('\n');
-        const layer = [], unmatched = [], combined = new Map();
-        for (const item of remaining) {
-          const text = textForEntry(item.entry);
-          if (!combined.has(text)) combined.set(text,[text,earlier].filter(Boolean).join('\n'));
-          const key = matchEntry(item.entry,combined.get(text),recursionBudget,matchLiteral,vars);
-          if (key) layer.push(hit(item,'recursive',key));
-          else unmatched.push(item);
+      const layers = [[],[]];
+      function expand(frontier) {
+        for (let depth = 0; depth < layers.length && frontier.length && remaining.length; depth++) {
+          layers[depth].push(...frontier);
+          const earlier = layers.slice(0,depth+1).flat().join('\n');
+          const layer = [], unmatched = [], combined = new Map();
+          for (const item of remaining) {
+            const text = textForEntry(item.entry);
+            if (!combined.has(text)) combined.set(text,[text,earlier].filter(Boolean).join('\n'));
+            const key = matchEntry(item.entry,combined.get(text),recursionBudget,matchLiteral,vars);
+            if (key) layer.push(hit(item,'recursive',key));
+            else unmatched.push(item);
+          }
+          remaining = unmatched;
+          frontier = select(layer);
         }
-        remaining = unmatched;
-        frontier = select(layer);
       }
-      return {selected,usedTokens:Math.ceil(Math.round(used*10)/10),skipped,budget:cap};
+      expand(select([...tiers[0],...tiers[1],...tiers[2]]));
+      // A bulky constant can use leftover space but cannot block a linked
+      // conversational hit. It can still trigger its own two levels if it fits.
+      if(tiers[3].length)expand(select(tiers[3]));
+      return {selected,usedTokens:Math.ceil(Math.round(used*10)/10),skipped:skippedItems.length,skippedItems,unmatched:inactive.concat(remaining),budget:cap};
     };
   }
 
-  const api = {planEntries, headings, position, compile, createBudget, test, matchEntry, matchLiteral, expandMacros, estimateTokens};
+  // File selection and the write transaction must choose the same rows. Never
+  // upload a file merely to preview it, or count a blank row against the limit.
+  function preflightImport(data, fallbackName = '导入的世界书') {
+    const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+    if (!object(data)) throw new Error('JSON 根节点必须是对象');
+    const native = data.format === 'pipi-worldbook' && object(data.book);
+    const book = native ? data.book : object(data.data?.character_book) ? data.data.character_book
+      : object(data.character_book) ? data.character_book : data;
+    const rows = Array.isArray(book.entries) ? book.entries : object(book.entries) ? Object.values(book.entries) : null;
+    if (!rows) throw new Error('无法识别的世界书 JSON 格式（需包含 entries 或 character_book）');
+    // Native regex lists are strict. Tavern also allows slash-delimited keys
+    // without a flag, but punctuation in a mixed list stays literal.
+    function keys(raw, limit, regex, caseSensitive) {
+      const list = typeof raw === 'string' ? raw.split(regex ? /\n/u : /[,，\n]/u) : raw ?? [];
+      const strict = native && regex, label = limit === 20 ? '触发正则' : '辅助正则';
+      if (!Array.isArray(list)) {
+        if (strict) throw new Error(label + '格式无效');
+        return [];
+      }
+      const seen = new Set(), out = [];
+      for (const word of list) {
+        if (typeof word !== 'string') {
+          if (strict) throw new Error(label + '必须是文字列表');
+          continue;
+        }
+        let key = (regex ? word : word.replace(/\0/g, '').slice(0, 40)).trim();
+        if (regex && !native && key.startsWith('/') && key.lastIndexOf('/') > 0) {
+          const end = key.lastIndexOf('/') + 1;
+          key = key.slice(0, end) + key.slice(end).replace(/g/g, '');
+        }
+        const id = regex || caseSensitive ? key : key.toLowerCase();
+        if (!key || seen.has(id)) continue;
+        seen.add(id);
+        out.push(key);
+        if (!strict && out.length === limit) break;
+        if (out.length > limit) throw new Error(label + '最多 ' + limit + ' 个');
+      }
+      return out;
+    }
+    function triggers(item) {
+      const ext = object(item.extensions) ? item.extensions : {};
+      const caseSensitive = Boolean(native ? item.caseSensitive : ext.case_sensitive ?? item.caseSensitive ?? item.case_sensitive);
+      const main = native ? item.keys : item.key ?? item.keys;
+      const secondary = native ? item.secondaryKeys : item.keysecondary ?? item.secondary_keys;
+      let regex = item.matchMode === 'regex', primary, auxiliary;
+      if (!native) {
+        primary = keys(main, 20, true);
+        auxiliary = keys(secondary, 10, true);
+        const probes = [...primary, ...auxiliary], flag = item.use_regex ?? item.useRegex ?? ext.use_regex;
+        regex = flag === true ? probes.some(k => (k.startsWith('/') && k.lastIndexOf('/') > 0)
+          || /[.*+?^{}$()|[\]\\]/.test(k.replace(/\{\{\s*(?:char|user)\s*\}\}/gi, '')))
+          : flag == null && probes.length > 0 && probes.every(k => /^\/.+\/[imu]*$/u.test(k));
+      }
+      if (native || !regex) {
+        primary = keys(main, 20, regex, caseSensitive);
+        auxiliary = keys(secondary, 10, regex, caseSensitive);
+      }
+      let secondaryMode = 'none';
+      if (native) {
+        if (auxiliary.length && ['and_any','not_any','and_all','not_all'].includes(item.secondaryMode)) secondaryMode = item.secondaryMode;
+      } else if (auxiliary.length && item.selective !== false) {
+        const logic = ext.selectiveLogic ?? item.selectiveLogic ?? item.selective_logic;
+        secondaryMode = logic === 3 || logic === 'and_all' ? 'and_all' : logic === 2 || logic === 'not_any' ? 'not_any'
+          : logic === 1 || logic === 'not_all' ? 'not_all' : 'and_any';
+      }
+      if (secondaryMode === 'none') auxiliary = [];
+      if (regex) for (const key of [...primary, ...auxiliary]) compile(expandMacros(key, {char:'char',user:'user'}, true), caseSensitive);
+      const whole = native ? item.matchMode === 'whole_word' : ext.match_whole_words ?? item.matchWholeWords ?? item.match_whole_words;
+      return {keys:primary, secondaryKeys:auxiliary, secondaryMode, caseSensitive, matchMode:regex ? 'regex' : whole ? 'whole_word' : 'contains'};
+    }
+    const entries = [], skipped = {invalid:0, empty:0, overLimit:0};
+    for (let i = 0; i < rows.length; i++) {
+      const item = rows[i];
+      if (!object(item)) { skipped.invalid++; continue; }
+      const value = item.content ?? item.entry ?? '';
+      if (typeof value !== 'string') { skipped.invalid++; continue; }
+      const content = value.replace(/\0/g, '');
+      if (!content.trim()) { skipped.empty++; continue; }
+      if (entries.length === 200) { skipped.overLimit++; continue; }
+      if (content.length > 4000) throw new Error('第 ' + (i + 1) + ' 条正文超过 4000 字，未导入。请拆分词条后重试。');
+      try { entries.push({...item, content, ...triggers(item)}); }
+      catch (error) { throw new Error('第 ' + (i + 1) + ' 条：' + error.message); }
+    }
+    if (!entries.length) throw new Error('文件中没有可导入的有效词条');
+    const sourceName = book.name || (!native && (data.name || data.data?.name)) || fallbackName;
+    const name = String(sourceName).replace(/\0/g, '').slice(0, 40).trim() || '导入的世界书';
+    return {source:native ? 'pipi' : 'sillytavern', name, book, entries, skipped};
+  }
+
+  const api = {preflightImport, planEntries, tokenBudget, longConstant, diagnostics, headings, position, compile, createBudget, test, matchEntry, matchLiteral, expandMacros, estimateTokens};
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (typeof window === 'object') window.PipiWorldbookPatterns = api;
 })();

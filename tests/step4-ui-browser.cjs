@@ -18,7 +18,7 @@ async function main() {
   S.apply(initial, 'role.save', {name: '界面验收好友'});
   const role = initial.roles[0].id;
   const app = createApp({dataDir, host: '127.0.0.1', port: 0, initialState: () => initial,
-    mediaTimers: false, requireSetupToken: false, waterdropPublicKey:activation.publicKey,moonPublicKey:activation.moonPublicKey});
+    mediaTimers: false, waterdropPublicKey:activation.publicKey,moonPublicKey:activation.moonPublicKey});
   let browser;
   const results = [];
   try {
@@ -69,7 +69,7 @@ async function main() {
         await view.waitFor();
         if (route === 'providers') {
           const categories = await view.locator('[data-model-category]').evaluateAll(items => items.map(el => el.dataset.modelCategory));
-          assert.deepEqual(categories, ['chat', 'stt', 'tts', 'image', 'embedding', 'rerank']);
+          assert.deepEqual(categories, ['chat', 'tts', 'image', 'stt', 'embedding', 'rerank']);
         }
         if (route === 'storage') {
           // Waterdrop uses a gradient. Compare both layers to the skin's current

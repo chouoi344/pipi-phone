@@ -115,7 +115,7 @@ test('on-demand turn_context stays slim for ordinary chat, strips legacy face-lo
   };
 
   const plain=await capture('今天调代码好累啊');
-  assert.match(plain[0].content,/纯线上关系/);
+  assert.match(plain[0].content,/通过手机线上交流/);
   const plainTurn=plain.at(-1).content;
   assert.match(plainTurn,/<character_life>/);
   assert.match(plainTurn,/你自己的生活背景，非用户状态/);
@@ -236,7 +236,8 @@ test('CoT hardening: dropRepeats preserves replies drafted inside <think>, handl
   assert.equal(Response.dialogueText('<seed:think>内部</seed:think><antThinking>草稿</antThinking>晚安'),'晚安');
   assert.equal(Response.dialogueText('【思考】内部推理【/思考】走吧'),'走吧');
   assert.equal(Response.dialogueText('【思考】今天的小想法'),'【思考】今天的小想法');
-  assert.equal(Response.dialogueText('<think>草稿[/think]早安'),'早安');
+  assert.equal(Response.dialogueText('<think>草稿[/think]早安'),'');
+  assert.equal(Response.dialogueText('<think>草稿[/think]仍是草稿</think>早安'),'早安');
   assert.equal(Response.dialogueText('前言<think>外层[think]内层[/think]继续</think>正文'),'前言正文');
   assert.equal(Response.dialogueText('今天写个 [reflection] 小结，[think](https://example.com) 链接也保留'),'今天写个 [reflection] 小结，[think](https://example.com) 链接也保留');
 

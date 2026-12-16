@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const ui = { month: todayMonth(), category: 'all', flow: 'all', momentRole: 'all', albumTab: 'photos', albumStatusTimer: null, favoriteQuery: '', favoriteKind: 'all', favoriteSelection: null, favoriteScroll: 0 };
+  const ui = { month: '', category: 'all', flow: 'all', momentRole: 'all', albumTab: 'photos', albumStatusTimer: null, favoriteQuery: '', favoriteKind: 'all', favoriteSelection: null, favoriteScroll: 0 };
   function todayMonth() { const date = new Date(); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`; }
   const categories = ['餐饮', '购物', '交通', '居家', '娱乐', '医疗', '学习', '工资', '其他'];
   const paymentDrafts=new Map(),paymentDraftLifetime=10*60000;
@@ -15,7 +15,7 @@
   const ledgerWriteIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.8 4.2 5 5M4 20l1.5-5.8L16.6 3.1a1.8 1.8 0 0 1 2.5 0l1.8 1.8a1.8 1.8 0 0 1 0 2.5L9.8 18.5 4 20Z"/></svg>';
   const momentPrivatePublishIcon = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M7 9V6a5 5 0 0 1 10 0v3h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h1Zm3 0h4V6a2 2 0 0 0-4 0v3Zm2 4a2 2 0 0 0-1 3.73V19h2v-2.27A2 2 0 0 0 12 13Z"/></svg>';
   // Feature page icons use Lucide (ISC/MIT) in /icons/ui.
-  const nativeIcon = name => `<span class="fw-feature-icon" aria-hidden="true" style="--fw-icon:url('/icons/ui/${name}.svg?v=0.16.2')"></span>`;
+  const nativeIcon = name => `<span class="fw-feature-icon" aria-hidden="true" style="--fw-icon:url('/icons/ui/${name}.svg?v=0.16.3')"></span>`;
   const money = cents => (Number(cents || 0) / 100).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const today = () => { const date = new Date(); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; };
   const roles = () => state().roles || [];
@@ -362,29 +362,17 @@
 
   function openMomentCamera() {
     P().actionSheet('', [
-      { label: '拍摄', run: () => chooseMomentPhoto(true) },
-      { label: '从手机相册中选择', run: () => chooseMomentPhoto(false) }
+      { label: '拍摄', pickFile: () => chooseMomentPhoto(true) },
+      { label: '从手机相册中选择', pickFile: () => chooseMomentPhoto(false) }
     ]);
   }
-  let momentPhotoInput;
   function chooseMomentPhoto(camera) {
-    if (!momentPhotoInput) {
-      momentPhotoInput = Object.assign(document.createElement('input'), { id: 'moment-camera-file', type: 'file', accept: 'image/*', hidden: true });
-      document.body.append(momentPhotoInput);
-    }
-    const input = momentPhotoInput;
-    input.value = ''; input.multiple = !camera;
-    if (camera) input.setAttribute('capture', 'environment');
-    else input.removeAttribute('capture');
-    input.onchange = () => run(async () => {
-      const files = [...input.files];
-      input.value = '';
+    P().pickFiles({ id: 'moment-camera-file', accept: 'image/*', multiple: !camera, capture: camera ? 'environment' : null }, (files, current) => run(async () => {
       if (!files.length) return;
       if (files.length > 9) throw new Error('每条朋友圈最多 9 张照片');
       const images = await Promise.all(files.map(file => fileData(file)));
-      if (document.querySelector('#view .moments-page')) composeMoment({ images });
-    });
-    input.click();
+      if (current() && document.querySelector('#view .moments-page')) composeMoment({ images });
+    }));
   }
   const momentPrivacyOptions = [
     ['all', '公开', '所有朋友可见'], ['self', '私密', '仅自己可见'],
@@ -602,7 +590,13 @@
     on('#moment-generate', 'click', generateMoment);
   }
   const savingMomentCovers = new Set();
-  function previewCover(ownerId = 'me', pickImmediately = false) {
+  function chooseOwnCover() {
+    if (savingMomentCovers.has('me')) return P().toast('正在保存朋友圈封面，请稍候');
+    P().pickFiles({ accept: 'image/*' }, ([file]) => run(() => {
+      if (document.querySelector('#view .moments-page') && ui.momentArg?.roleId === 'me') previewCover('me', file);
+    }));
+  }
+  function previewCover(ownerId = 'me', selectedFile) {
     detailPage('朋友圈封面', '<div class="moment-cover-detail"><div class="moment-cover-display"></div><button type="button" id="moment-cover-change">更换相册封面</button><input type="file" id="moment-cover-file" accept="image/*" hidden></div>');
     const detail = document.querySelector('.moment-cover-detail');
     const display = detail.querySelector('.moment-cover-display');
@@ -615,9 +609,7 @@
       on('#moment-cover-full', 'click', () => P().openPhoto(cover, '朋友圈封面'), display);
     }
     updatePreview();
-    input.onchange = () => run(async () => {
-      const file = input.files[0];
-      input.value = '';
+    const applyFile = file => run(async () => {
       const current = ++selection;
       const isCurrent = () => detail.isConnected && !detail.closest('[inert]') && current === selection;
       if (!file || !isCurrent()) return;
@@ -641,7 +633,12 @@
       input.value = '';
       input.click();
     };
-    if (pickImmediately) change.click();
+    input.onchange = () => {
+      const file = input.files[0];
+      input.value = '';
+      applyFile(file);
+    };
+    if (selectedFile) applyFile(selectedFile);
   }
   function momentDetail(id, commentId) {
     const item = state().moments.find(entry => entry.id === id);
@@ -977,7 +974,7 @@
       document.querySelector('.topbar .header-actions').innerHTML = `<button type="button" class="icon-btn" id="moment-own-search" aria-label="搜索我的朋友圈">${icon('search')}</button><button type="button" class="icon-btn" id="moment-own-more" aria-label="更多">${icon('more')}</button>`;
       on('#moment-own-search', 'click', searchOwnMoments);
       on('#moment-own-more', 'click', () => P().actionSheet('', [
-        { label: '更换朋友圈封面', run: () => previewCover('me', true) },
+        { label: '更换朋友圈封面', pickFile: chooseOwnCover },
         { label: '消息', run: momentNotifications },
         { label: '朋友圈相册', run: () => { ui.albumTab = 'photos';const view=document.getElementById('view');if(view.dataset.route==='moments'&&ui.momentArg?.roleId==='me')P().replaceView('moment-album');else P().showView('moment-album'); } }
       ]));
@@ -1087,18 +1084,19 @@
     }, root);
   }
 
-  function ledgerRows() {
-    return (state().ledger || []).filter(item => String(item.date || '').slice(0, 7) === ui.month && (ui.category === 'all' || item.category === ui.category) && (ui.flow === 'all' || item.type === ui.flow)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  function ledgerRows(month) {
+    return (state().ledger || []).filter(item => String(item.date || '').slice(0, 7) === month && (ui.category === 'all' || item.category === ui.category) && (ui.flow === 'all' || item.type === ui.flow)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   }
   function renderLedger() {
-    const monthly = (state().ledger || []).filter(item => String(item.date || '').slice(0, 7) === ui.month);
+    const month = ui.month || todayMonth();
+    const monthly = (state().ledger || []).filter(item => String(item.date || '').slice(0, 7) === month);
     const income = monthly.filter(e => e.type === 'income').reduce((sum, item) => sum + Number(item.amountCents), 0);
     const expense = monthly.filter(e => e.type === 'expense').reduce((sum, item) => sum + Number(item.amountCents), 0);
     const categoryOptions=[...new Set([...categories,...(state().ledger||[]).map(item=>item.category)])];
     if(ui.category!=='all'&&!categoryOptions.includes(ui.category))ui.category='all';
-    const entries = ledgerRows();
+    const entries = ledgerRows(month);
     let previous = '';
-    return `<div class="feature-page ledger-page"><div class="ledger-summary"><div class="month-picker">${window.PipiPicker.date('month',ui.month,{id:'ledger-month',label:'账本月份',variant:'filter'})}</div><p>本月支出</p><div class="ledger-total"><small>¥</small>${money(expense)}</div><div class="ledger-subtotals"><span>收入 <strong>¥ ${money(income)}</strong></span><span>结余 <strong>¥ ${money(income - expense)}</strong></span></div></div><div class="ledger-quick-actions"><button id="ledger-add">${ledgerWriteIcon} 记一笔</button><button id="ledger-recognize">${icon('camera')} 拍照记账</button></div><div class="ledger-filter">${window.PipiPicker.select([['all','全部收支'],['expense','支出'],['income','收入']],ui.flow,{id:'ledger-flow',label:'收支筛选',variant:'filter'})}${window.PipiPicker.select([['all','全部分类'],...categoryOptions.map(category=>[category,category])],ui.category,{id:'ledger-category',label:'分类筛选',variant:'filter'})}<span>${entries.length} 笔</span></div><div class="ledger-entries">${entries.length ? entries.map(item => { const day = item.date !== previous ? `<div class="ledger-day">${esc(item.date)}</div>` : ''; previous = item.date; return `${day}<button class="ledger-entry" data-ledger="${esc(item.id)}"><span class="ledger-category-icon">${icon('book')}</span><span class="ledger-entry-text"><strong>${esc(item.merchant || item.category || '未分类')}</strong><small>${esc(item.category)}${item.note ? ` · ${esc(item.note)}` : ''}</small></span><strong class="ledger-entry-amount ${item.type === 'income' ? 'income' : ''}">${item.type === 'income' ? '+' : '−'}${money(item.amountCents)}</strong></button>`; }).join('') : empty('', '暂无账单', '')}</div><div class="feature-bottom-note">现实账本仅你可见 · 与虚拟钱包独立</div></div>`;
+    return `<div class="feature-page ledger-page"><div class="ledger-summary"><div class="month-picker">${window.PipiPicker.date('month',month,{id:'ledger-month',label:'账本月份',variant:'filter'})}</div><p>本月支出</p><div class="ledger-total"><small>¥</small>${money(expense)}</div><div class="ledger-subtotals"><span>收入 <strong>¥ ${money(income)}</strong></span><span>结余 <strong>¥ ${money(income - expense)}</strong></span></div></div><div class="ledger-quick-actions"><button id="ledger-add">${ledgerWriteIcon} 记一笔</button><button id="ledger-recognize">${icon('camera')} 拍照记账</button></div><div class="ledger-filter">${window.PipiPicker.select([['all','全部收支'],['expense','支出'],['income','收入']],ui.flow,{id:'ledger-flow',label:'收支筛选',variant:'filter'})}${window.PipiPicker.select([['all','全部分类'],...categoryOptions.map(category=>[category,category])],ui.category,{id:'ledger-category',label:'分类筛选',variant:'filter'})}<span>${entries.length} 笔</span></div><div class="ledger-entries">${entries.length ? entries.map(item => { const day = item.date !== previous ? `<div class="ledger-day">${esc(item.date)}</div>` : ''; previous = item.date; return `${day}<button class="ledger-entry" data-ledger="${esc(item.id)}"><span class="ledger-category-icon">${icon('book')}</span><span class="ledger-entry-text"><strong>${esc(item.merchant || item.category || '未分类')}</strong><small>${esc(item.category)}${item.note ? ` · ${esc(item.note)}` : ''}</small></span><strong class="ledger-entry-amount ${item.type === 'income' ? 'income' : ''}">${item.type === 'income' ? '+' : '−'}${money(item.amountCents)}</strong></button>`; }).join('') : empty('', '暂无账单', '')}</div><div class="feature-bottom-note">现实账本仅你可见 · 与虚拟钱包独立</div></div>`;
   }
   function ledgerFields(item = {}, suffix = '') {
     const category = item.category || '餐饮';
@@ -1176,7 +1174,12 @@
     fit();
     if (window.ResizeObserver) new ResizeObserver(fit).observe(total);
   }
+  function refreshLedgerMonth() {
+    const input = document.querySelector('#view #ledger-month');
+    if (!document.hidden && !ui.month && input && input.value !== todayMonth()) P().refresh();
+  }
   function bindLedger() {
+    document.addEventListener('visibilitychange', refreshLedgerMonth);
     const total = document.querySelector('#view .ledger-total');
     if (total) fitLedgerTotal(total);
     on('#ledger-add', 'click', () => editLedger()); on('#ledger-recognize', 'click', recognizeLedger);
@@ -1575,29 +1578,45 @@
     return `<div class="feature-page favorites-page${ui.favoriteSelection ? ' is-selecting' : ''}"><div class="favorites-search"><label>${nativeIcon('search-outlined')}<input id="favorite-search" type="search" placeholder="搜索" value="${esc(ui.favoriteQuery)}" aria-label="搜索收藏"></label></div><div class="favorites-tabs" role="group" aria-label="收藏类型">${favoriteKinds.map(([kind, title]) => `<button data-favorite-kind="${kind}" aria-pressed="${ui.favoriteKind === kind}">${title}</button>`).join('')}</div><div class="favorites-heading"><span aria-live="polite">${favoriteHeading(visible.length)}</span>${items.length && !ui.favoriteSelection ? '<button id="favorite-select" type="button">多选</button>' : ''}</div>${items.length ? `<div class="favorite-list">${visible.slice(0,count).map(html).join('')}</div><div id="favorite-no-results" class="feature-empty" hidden>没有找到相关收藏</div>` : empty('', '暂无收藏', '')}${ui.favoriteSelection ? `<div class="favorite-selection-bar"><button type="button" id="favorite-select-all">全选</button><span id="favorite-selected-count">已选 ${ui.favoriteSelection.size} 条</span><button type="button" id="favorite-delete-selected"${ui.favoriteSelection.size ? '' : ' disabled'}>删除</button></div>` : ''}</div>`;
   }
 
-  function stopFavoriteAudio(root = document, except) {
-    root.querySelectorAll('.favorite-audio').forEach(audio => {
-      if (audio !== except) { audio.pause(); audio.currentTime = 0; }
-    });
+  let favoritePlayback;
+  function stopFavoriteAudio(root = document) {
+    if (!favoritePlayback || root !== document && !root.contains(favoritePlayback.audio)) return;
+    const {audio, controller, src, url} = favoritePlayback;
+    favoritePlayback = null;
+    controller.abort();
+    audio.pause();
+    audio.currentTime = 0;
+    if (url) {
+      audio.src = src;
+      URL.revokeObjectURL(url);
+    }
   }
   function bindFavoriteMedia(root = document) {
     on('[data-favorite-audio]', 'click', event => run(async () => {
       const button = event.currentTarget, audio = button.nextElementSibling;
-      if (!audio.paused) { audio.pause(); audio.currentTime = 0; return; }
-      stopFavoriteAudio(document, audio);
+      const stopping = favoritePlayback?.audio === audio;
+      stopFavoriteAudio();
+      if (stopping || !audio.isConnected) return;
+      const src = audio.getAttribute('src') || '', controller = new AbortController();
+      const playback = favoritePlayback = {audio, controller, src};
+      const current = () => favoritePlayback === playback && audio.isConnected;
       try { await audio.play(); }
       catch {
-        const src = audio.getAttribute('src') || '';
-        if (!audio.dataset.blobTried && src.startsWith('/api/media/')) {
-          audio.dataset.blobTried = '1';
-          const res = await fetch(src, { credentials: 'same-origin' });
+        if (!current()) return;
+        if (src.startsWith('/api/media/')) try {
+          const res = await fetch(src, { credentials: 'same-origin', signal: controller.signal });
+          if (!current()) return;
           if (res.ok) {
-            const url = URL.createObjectURL(await res.blob());
-            audio.dataset.blobUrl = url;
-            audio.src = url;
-            try { await audio.play(); return; } catch {}
+            const blob = await res.blob();
+            if (!current()) return;
+            playback.url = URL.createObjectURL(blob);
+            audio.src = playback.url;
+            await audio.play();
+            return;
           }
-        }
+        } catch { /* Report only failures of the still-current selection. */ }
+        if (!current()) return;
+        stopFavoriteAudio();
         throw new Error('语音暂时无法播放，请检查音频格式或稍后重试');
       }
     }), root);
@@ -1607,7 +1626,10 @@
       playing(!audio.paused);
       audio.addEventListener('play', () => playing(true));
       audio.addEventListener('pause', () => playing(false));
-      audio.addEventListener('ended', () => playing(false));
+      audio.addEventListener('ended', () => {
+        if (favoritePlayback?.audio === audio) stopFavoriteAudio();
+        playing(false);
+      });
       audio.addEventListener('error', () => playing(false));
     });
     P().bindImageThumbnails?.(root);
@@ -1848,8 +1870,8 @@
     transfer: walletTransfer,
     walletTransaction,
     walletBills,
-    cleanup() { closeComment(); clearTimeout(ui.albumStatusTimer); ui.albumStatusTimer = null; momentHandlers?.abort(); favoriteHandlers?.abort(); document.querySelector('.favorite-selection-bar')?.remove(); stopFavoriteAudio(); },
-    reset() { resetDrafts();paymentDrafts.clear();momentPages.clear();momentLikeDrafts.clear();clearWalletWatches();this.cleanup(); ui.month=todayMonth();ui.category='all';ui.flow='all';ui.momentRole='all';ui.albumTab='photos';ui.favoriteQuery='';ui.favoriteKind='all';ui.favoriteSelection=null;ui.favoriteSelectionFinished=false;ui.favoriteScroll=0;ui.favoriteShown=0;savingMomentCovers.clear();momentPhotoInput?.remove();momentPhotoInput=null; },
+    cleanup() { closeComment(); clearTimeout(ui.albumStatusTimer); ui.albumStatusTimer = null; momentHandlers?.abort(); favoriteHandlers?.abort(); document.removeEventListener?.('visibilitychange', refreshLedgerMonth); document.querySelector('.favorite-selection-bar')?.remove(); stopFavoriteAudio(); },
+    reset() { resetDrafts();paymentDrafts.clear();momentPages.clear();momentLikeDrafts.clear();clearWalletWatches();this.cleanup(); ui.month='';ui.category='all';ui.flow='all';ui.momentRole='all';ui.albumTab='photos';ui.favoriteQuery='';ui.favoriteKind='all';ui.favoriteSelection=null;ui.favoriteSelectionFinished=false;ui.favoriteScroll=0;ui.favoriteShown=0;savingMomentCovers.clear(); },
     closeCommentBar() { if (!document.querySelector('.moment-comment-bar')) return false; closeComment(); return true; },
     handleBack(source) { if (document.querySelector('.moment-comment-bar')) { closeComment(); return true; } return favoriteSelectionBack(source); },
     captureMomentExpansion,

@@ -3,6 +3,7 @@
 (() => {
   function policy(path){
     const route=String(path).split('?')[0];
+    if(route==='/api/updates/check'||route==='/api/updates/install')return {ms:45000,idle:false};
     if(route==='/api/engine/models/station')return {ms:30000,idle:false};
     if(/^\/api\/(?:media(?:\/|$)|backup(?:\/|$)|restore(?:\/|$)|engine\/memory\/(?:import|export)(?:\/|$))/.test(route))return {ms:60000,idle:true};
     if(/^\/api\/(?:engine\/(?:schedule|life|memory)(?:\/|$)|engine\/models\/(?:test|list)$|engine\/voices$|voice\/|ledger\/recognize$|providers(?:\/|$))/.test(route))return {ms:180000,idle:false};

@@ -16,7 +16,7 @@ test('a 30 second stalled boot unlocks retry and its late status cannot overwrit
     setTimeout(fn,ms){assert.equal(ms,30000);timers.set(fn,ms);return fn;},clearTimeout(fn){timers.delete(fn);},restoreLocalSession:async()=>false,
     api:async()=>++attempt===1?slow.promise:{authenticated:false,setupRequired:true},configurePublicStatus(){},restoreLocalModeNavigation(){},
     showBootError:e=>calls.push(e.code),renderAuth:(setup)=>calls.push(setup?'setup':'login')});
-  vm.runInContext(appFunction('boot')+'\n'+appFunction('startSession'),ctx);
+  vm.runInContext(['boot','pendingLogout','clearPendingLogout','reconcilePendingLogout','startSession'].map(appFunction).join('\n'),ctx);
   const first=ctx.boot();assert.ok(ctx.boot.running);const expire=[...timers.keys()][0];expire();await first;
   assert.equal(ctx.boot.running,null);assert.equal(ctx.authEpoch,0);assert.deepEqual(calls,['abort','BOOT_TIMEOUT']);
   await ctx.boot();slow.resolve({authenticated:false});await turn();

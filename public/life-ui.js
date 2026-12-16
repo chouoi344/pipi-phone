@@ -765,5 +765,5 @@
     const wardrobe={category:wardrobeBrowse.category,season:wardrobeBrowse.season,page:wardrobeBrowse.page};
     try{sessionStorage.setItem(layoutKey(id),JSON.stringify({category,scroll,open:[...open],moments:momentBrowse,album:albumBrowse,wardrobe}));}catch{}
   });
-  window.PipiLife={render,bind,discardDraft(roleId){sessions.delete(roleId);},reset(){sessions.clear();for(let index=sessionStorage.length-1;index>=0;index--){const key=sessionStorage.key(index);if(key.startsWith('pipi.life.layout.'))sessionStorage.removeItem(key);}},hasUnsavedDraft};
+  window.PipiLife={render,bind,discardDraft(roleId){sessions.delete(roleId);},reset(){sessions.clear();try{for(let index=sessionStorage.length-1;index>=0;index--){const key=sessionStorage.key(index);if(key?.startsWith('pipi.life.layout.'))sessionStorage.removeItem(key);}}catch{}},hasUnsavedDraft};
 })();

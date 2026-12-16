@@ -202,7 +202,7 @@ public final class PhoneNotificationsService extends Service {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return PhoneNotifications.builder(this, PhoneNotifications.CONNECTION_CHANNEL)
                 .setGroup("pipi.connection")
-                .setSmallIcon(R.drawable.ic_notification).setColor(0xFF07C160)
+                .setSmallIcon(R.drawable.ic_notification).setColor(PhoneNotifications.chatAccent(this))
                 .setContentTitle(local ? "屁屁机后台运行中" : "屁屁机后台连接")
                 .setContentText(local ? "正在后台接收主动消息与定时提醒" : "正在后台接收好友消息")
                 .setPriority(Notification.PRIORITY_LOW).setOnlyAlertOnce(true)

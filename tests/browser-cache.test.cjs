@@ -18,7 +18,7 @@ function fixture(timers={},visualResponse){
     hits.set(url.pathname,(hits.get(url.pathname)||0)+1);
     if(offline)throw new TypeError('Network is offline');
     if(visualResponse&&/^\/(?:icons|skins|vendor)\//.test(url.pathname))return visualResponse(url,input);
-    if(shell?.pending&&url.pathname==='/')return new Promise(()=>{});
+    if(shell?.pending&&url.pathname==='/')return new Promise((_,reject)=>{shell.disconnect=()=>reject(new TypeError('offline'));});
     if(shell&&url.pathname==='/')return new Response(shell.body,{status:shell.status,headers:shell.headers});
     if(url.pathname==='/api/status'){
       const current=session,wait=pauseStatus;pauseStatus=undefined;if(wait)await wait;
@@ -34,7 +34,7 @@ function fixture(timers={},visualResponse){
     const {navigation,...init}=options,request=new Request(origin+route,init),work=[];
     if(navigation)Object.defineProperty(request,'mode',{value:'navigate'});
     let result;listeners.get('fetch')({request,clientId:id,respondWith:p=>{result=p;},waitUntil:p=>work.push(p)});
-    const response=await (result||fetch(request));await Promise.all(work);return response;
+    const response=await (result||fetch(request));shell?.disconnect?.();await Promise.all(work);return response;
   }
   async function scopeCommand(type,scope,id='tab'){
     const work=[];let result;
@@ -54,7 +54,7 @@ test('the clearing receipt follows removal of that session’s private files',as
   assert.equal(await f.clear(alice,'one'),true);assert.ok(!f.buckets.has('pipi-media-'+alice));
 });
 test('offline navigation serves only the previously loaded complete public program and discovers updates',async()=>{
-  const f=fixture({setTimeout(fn,ms){assert.equal(ms,6000);return setTimeout(fn,1);},clearTimeout}),fingerprint='ab'.repeat(8),version2='cd'.repeat(8);
+  const f=fixture({setTimeout(fn,ms){assert.equal(ms,f.buckets.get('pipi-public-shell-v1').has(origin+'/.pipi-shell-update')?30000:6000);return setTimeout(fn,1);},clearTimeout}),fingerprint='ab'.repeat(8),version2='cd'.repeat(8);
   const names=['/dist/app.css','/local-cache.js','/dist/app.bundle.js'];
   const urls=value=>names.map(name=>origin+name+'?v='+value);
   const html=(value,policy='public, max-age=0')=>({
@@ -107,8 +107,8 @@ test('first visit from the conversation list includes compose icons and excludes
   const icons=vm.runInNewContext(app.slice(app.indexOf('  const iconVersion'),app.indexOf('  const initialView'))+'\nicons');
   const page=fs.readFileSync(path.resolve(__dirname,'../public/device-cache.js'),'utf8');
   const wallpaper=origin+'/skins/moon/iris.webp?v=1234567812345678';
-  const requests=[wallpaper,wallpaper,origin+media(90),origin+'/api/status','https://elsewhere.invalid/icons/ui/add.svg?v=0.16.2',
-    origin+'/icons/ui/voice-outlined.svg?v=0.16.2&private=1'];
+  const requests=[wallpaper,wallpaper,origin+media(90),origin+'/api/status','https://elsewhere.invalid/icons/ui/add.svg?v=0.16.3',
+    origin+'/icons/ui/voice-outlined.svg?v=0.16.3&private=1'];
   const messages=[],worker={controller:{postMessage:value=>messages.push(value)},addEventListener(){},async register(){}};
   const script=origin+'/dist/app.bundle.js?v=1234567812345678';
   for(const performance of [{getEntriesByType:()=>requests.map(name=>({name}))},undefined,{getEntriesByType(){throw Error('disabled');}}]){
@@ -127,7 +127,7 @@ test('first visit from the conversation list includes compose icons and excludes
   }
 });
 test('offline appearance preloads first-visit graphics and only serves the exact requested version',async()=>{
-  const version='ab'.repeat(8),preloaded=['/icons/ui/people-filled.svg?v=0.16.2','/skins/moon/iris.webp?v='+version,'/icons/waterdrop-sakura.webp?v='+version];
+  const version='ab'.repeat(8),preloaded=['/icons/ui/people-filled.svg?v=0.16.3','/skins/moon/iris.webp?v='+version,'/icons/waterdrop-sakura.webp?v='+version];
   const f=fixture({},(url,request)=>{assert.equal(request.credentials,'omit');return visualResponse(url);});
   await f.preload([],preloaded.map(path=>origin+path));
   f.offline(true);
@@ -140,7 +140,7 @@ test('offline appearance preloads first-visit graphics and only serves the exact
 test('appearance never stores unversioned assets, private bytes, uploads, query variants or incomplete responses',async()=>{
   let extra={};
   const f=fixture({},url=>visualResponse(url,extra));
-  const icon='/icons/ui/voice-outlined.svg?v=0.16.2',asset=origin+icon;
+  const icon='/icons/ui/voice-outlined.svg?v=0.16.3',asset=origin+icon;
   for(const bad of [
     {'Cache-Control':'public, no-store, immutable'},{'Cache-Control':'private, immutable'},
     {'Cache-Control':'public, max-age=0'},{'Vary':'Cookie'},{'X-Pipi-Media-Scope':alice},
@@ -149,8 +149,8 @@ test('appearance never stores unversioned assets, private bytes, uploads, query 
     extra=bad;await f.request(icon);assert.equal(f.buckets.get('pipi-appearance-v1')?.has(asset),false);
   }
   extra={};
-  for(const path of ['/icons/ui/voice-outlined.svg',icon+'&token=secret','/icons/ui/avatar.jpg?v=0.16.2',
-    '/skins/moon/iris.webp?v=0.16.2','/skins/mine/upload.svg?v=abcdef1234567890',media(3),'//elsewhere.invalid/icons/ui/voice-outlined.svg?v=0.16.2']){
+  for(const path of ['/icons/ui/voice-outlined.svg',icon+'&token=secret','/icons/ui/avatar.jpg?v=0.16.3',
+    '/skins/moon/iris.webp?v=0.16.3','/skins/mine/upload.svg?v=abcdef1234567890',media(3),'//elsewhere.invalid/icons/ui/voice-outlined.svg?v=0.16.3']){
     await f.preload([],[path]);
     assert.ok(!f.buckets.get('pipi-appearance-v1').has(new URL(path,origin).href));
   }
@@ -163,10 +163,10 @@ test('public image eviction never removes the exact program needed by a saved en
   const f=fixture({},url=>visualResponse(url,{'Content-Length':String(1024*1024)}));
   const script='/dist/app.bundle.js?v=1234567812345678';
   await f.request(script);
-  for(let i=0;i<10;i++)await f.request('/icons/ui/asset-'+i+'.svg?v=0.16.2');
+  for(let i=0;i<10;i++)await f.request('/icons/ui/asset-'+i+'.svg?v=0.16.3');
   const bucket=f.buckets.get('pipi-appearance-v1');
   assert.equal(bucket.size,9); // Eight bounded images and their size index.
-  assert.ok(!bucket.has(origin+'/icons/ui/asset-0.svg?v=0.16.2'));
+  assert.ok(!bucket.has(origin+'/icons/ui/asset-0.svg?v=0.16.3'));
   f.offline(true);assert.equal((await f.request(script)).status,200);
 });
 test('private media is checked with the server again after the promised year',async()=>{

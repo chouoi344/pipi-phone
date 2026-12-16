@@ -32,6 +32,22 @@ public final class LocalImageProcessor {
     @V8Function(name = "inspectImage")
     public String inspectImage(String base64, boolean checkBlack) throws IOException, JSONException {
         byte[] bytes = decodeInput(base64);
+        try {
+            return inspectForUpload(bytes, checkBlack);
+        } catch (ImageInputException error) {
+            return new JSONObject().put("error", error.category).toString();
+        }
+    }
+
+    private static final class ImageInputException extends IOException {
+        final String category;
+        ImageInputException(String category) {
+            super(category);
+            this.category = category;
+        }
+    }
+
+    private static String inspectForUpload(byte[] bytes, boolean checkBlack) throws IOException, JSONException {
         ImageInfo info = inspect(bytes);
         boolean black = false;
         if (checkBlack && !info.animated && (long) info.width * info.height >= 4096) {
@@ -146,10 +162,8 @@ public final class LocalImageProcessor {
         BitmapFactory.Options options = new BitmapFactory.Options();
         options.inJustDecodeBounds = true;
         BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
-        if (options.outWidth <= 0 || options.outHeight <= 0
-                || (long) options.outWidth * options.outHeight > MAX_PIXELS) {
-            throw new IOException("系统无法读取这张图片，或图片像素超过 1 亿");
-        }
+        if (options.outWidth <= 0 || options.outHeight <= 0) throw new ImageInputException("invalid");
+        if ((long) options.outWidth * options.outHeight > MAX_PIXELS) throw new ImageInputException("pixels");
         int orientation = orientation(bytes);
         boolean rotate = orientation >= ExifInterface.ORIENTATION_TRANSPOSE
                 && orientation <= ExifInterface.ORIENTATION_ROTATE_270;
@@ -185,7 +199,7 @@ public final class LocalImageProcessor {
         options.inSampleSize = sample;
         options.inPreferredConfig = Bitmap.Config.ARGB_8888;
         Bitmap decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
-        if (decoded == null) throw new IOException("系统无法解码这张图片");
+        if (decoded == null) throw new ImageInputException("invalid");
         try {
             Bitmap oriented = orient(decoded, orientation(bytes));
             Bitmap scaled = scaleDown(oriented, maxEdge);

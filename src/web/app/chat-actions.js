@@ -639,7 +639,7 @@
     const m=deps.state.messages?.find(x=>x.id===id);if(!m)return;
     const ordinary=m.sender!=='system',actions=[];
     if(ordinary&&['text','image','voice','forward'].includes(m.type))actions.push({label:'引用',icon:icons.quote,run:()=>{const list=deps.view.querySelector('#chat-messages');if(list){if(!list._vp)resetChatViewportBaseline(list);if(list._vp)list._vp.quoteTargetId=id;}deps.quoteId=id;deps.panel='';updateComposer();deps.view.querySelector('#compose-text')?.focus();}});
-    if(ordinary&&m.type==='text')actions.push({label:'复制',icon:icons.copy,run:()=>copyText(m.content)});
+    if(ordinary&&m.type==='text')actions.push({label:'复制',icon:icons.copy,needsGesture:true,run:()=>copyText(m.content)});
     if(ordinary&&m.status==='sent'&&['text','image','voice','forward'].includes(m.type))actions.push({label:'转发',run:()=>forwardMessages([id])});
     if(ordinary&&['text','image','voice'].includes(m.type))actions.push({label:'收藏',icon:icons.messageFavorites,run:async()=>{if(deps.state.messages.find(item=>item.id===id)?.meta?.expired){toast('图片或语音已过期，无法收藏；保留的文字可以复制。');return;}await act('message.favorite',{id});toast('已加入收藏');}});
     if(m.type==='image'&&m.meta?.stickerId&&safeImage(m.content))actions.push({label:'添加到表情',run:async()=>{await act('sticker.add',{image:m.content});toast('已添加到表情');}});
@@ -648,7 +648,7 @@
       if(m.meta?.audio){
         if(deps.speechSession?.voice&&deps.speechSession.id===id){
           actions.push({label:'停止播放',run:()=>{if(deps.speechSession?.id===id)stopSpeech();}});
-        }else actions.push({label:'播放语音',run:()=>playAudio(m.meta.audio,id)});
+        }else actions.push({label:'播放语音',needsGesture:true,run:()=>playAudio(m.meta.audio,id)});
       }
       const expanded=Boolean(transcriptViews.get(id)?.expanded);
       actions.push({label:expanded?'收起文字':'转文字',iconName:'转文字',run:()=>transcribeMessage(id,!expanded)});
@@ -687,7 +687,14 @@
     window.addEventListener('resize',schedulePosition);window.visualViewport?.addEventListener('resize',schedulePosition);window.visualViewport?.addEventListener('scroll',schedulePosition);list?.addEventListener('scroll',schedulePosition,{passive:true});
     if(typeof ResizeObserver==='function'){resizeObserver=new ResizeObserver(position);resizeObserver.observe(shellElement);resizeObserver.observe(target);}
     if(typeof MutationObserver==='function'){lifecycleObserver=new MutationObserver(()=>{if(!menu.isConnected)cleanup();});lifecycleObserver.observe(overlay,{childList:true});}
-    overlay.querySelector('[data-close]').onclick=closeModal;overlay.querySelectorAll('[data-bubble-action]').forEach(el=>el.onclick=async()=>{const a=actions[Number(el.dataset.bubbleAction)];closeModal();await afterOverlayBack();try{await a.run();}catch(err){toast(err.message);}});menu.querySelector('button')?.focus({preventScroll:true});
+    overlay.querySelector('[data-close]').onclick=closeModal;
+    overlay.querySelectorAll('[data-bubble-action]').forEach(el=>el.onclick=async()=>{
+      const action=actions[Number(el.dataset.bubbleAction)];
+      closeModal();
+      if(!action.needsGesture)await afterOverlayBack();
+      try{await action.run();}catch(err){toast(err.message);}
+    });
+    menu.querySelector('button')?.focus({preventScroll:true});
   }
   function reeditMessage(id){
     const message=deps.state.messages.find(m=>m.id===id);if(!canReeditMessage(message)){syncReeditButtons();return;}

@@ -17,8 +17,8 @@ test('Android native notifications use crisp vector ic_notification + brand acce
   assert.equal(service.includes('sym_action_chat'), false, 'PhoneNotificationsService must not use legacy sym_action_chat');
   assert.match(notif, /setSmallIcon\(R\.drawable\.ic_notification\)/);
   assert.match(service, /setSmallIcon\(R\.drawable\.ic_notification\)/);
-  assert.match(notif, /setColor\(BRAND_COLOR\)/);
-  assert.match(service, /setColor\(0xFF07C160\)/);
+  assert.match(notif, /setColor\(chatAccent\(context\)\)/);
+  assert.match(service, /setColor\(PhoneNotifications\.chatAccent\(this\)\)/);
   assert.equal(notif.includes('.setContentTitle("小手机")'), false, 'Lockscreen publicVersion must use 屁屁机 instead of 小手机');
   assert.equal(service.includes('"小手机后台连接"'), false, 'Foreground connection notification must use 屁屁机 instead of 小手机');
   assert.match(icon, /<vector[\s\S]+#FFFFFFFF/);
@@ -56,9 +56,10 @@ test('Android native notifications support stacked MessagingStyle, fallback mono
   assert.match(manifest, /android:name="\.PhoneNotificationActionReceiver"\s+android:exported="false"/);
   assert.match(keepalive, /lockscreen_detail/);
   assert.match(keepalive, /bubblesSupported/);
-  assert.match(settingsUi, /data-keepalive-lockscreen/);
+  assert.doesNotMatch(settingsUi, /data-keepalive-lockscreen/);
+  assert.match(settingsUi, /supportsNotificationDetails/);
   assert.match(settingsUi, /data-keepalive-bubbles/);
-  assert.match(androidCss, /html\[data-skin="waterdrop"\] \.android-chat-notice[\s\S]*backdrop-filter/);
+  assert.match(androidCss, /html\[data-skin="waterdrop"\] \.android-chat-notice[\s\S]*--notice-blur:blur/);
 });
 
 test('expanded bubble lifecycle keeps main foreground state and its associated notification', () => {

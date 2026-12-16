@@ -8,7 +8,7 @@
   let adapter, notification, noticeTimer, latestAt = 0, seeded = false;
   let webGeneration=0,lastSyncedWebPushKey='',persistGranted=false,persistInFlight=false,iosInstallDismissedMem=false,iosInstallGuideHandler=null;
   let tabId='';
-  let sessionGen=0,pushEpoch=0,pushChain=Promise.resolve();
+  let sessionGen=0,permissionEpoch=0,pushEpoch=0,pushChain=Promise.resolve();
   let policyKey='';
   let checkedEndpoint='',checkedAt=0,visibilityTimer;
   const seen = new Set(),backgroundCurrentMessages=new Map();
@@ -219,12 +219,20 @@
       try{
         const sub=await ensureBrowserPushSubscription(current,true);
         if(!current())return webPushPreferences();
-        const prefs=webPreferences();
         await sendPrivacy({preview:false,showName:false},current);
         if(!current())return webPushPreferences();
-        const endpoint=await subscribeWebPushServer(sub,prefs);
-        await sendPrivacy(prefs,current);
+        // The user may hide previews while the first registration is in flight.
+        // Keep the worker private until the server confirms the latest choice.
+        let prefs,endpoint;
+        do{
+          prefs=webPreferences();
+          endpoint=await subscribeWebPushServer(sub,prefs);
+          if(!current())return webPushPreferences();
+          if(privacyKey(prefs)===privacyKey(webPreferences()))await sendPrivacy(prefs,current);
+        }while(current()&&privacyKey(prefs)!==privacyKey(webPreferences()));
         if(current()){
+          if(localStorage.getItem(preferenceKey)==null)
+            localStorage.setItem(preferenceKey,JSON.stringify({enabled:false,preview:prefs.preview,showName:prefs.showName}));
           saveWebPush({enabled:true,endpoint});
           lastSyncedWebPushKey=endpoint+'|'+privacyKey(prefs);
           requestPersistentStorage();
@@ -355,7 +363,16 @@
   async function sendWebPushTest(){
     if(isNativeAndroid)throw new Error('App 内无需使用网页测试通知');
     const push=webPushPreferences();
-    if(!push.enabled)throw new Error('请先开启锁屏通知后再发送测试');
+    if(!push.enabled){
+      if(!webPreferences().enabled)throw new Error('请先开启新消息通知');
+      const title='屁屁机 · 测试通知',options={body:'收到一条测试通知',icon:'/icons/pipi-192.png',tag:'pipi-push-test'};
+      if(navigator.serviceWorker?.controller){
+        const registration=await pushTimeout(navigator.serviceWorker.ready);
+        if(!webPreferences().enabled)throw new Error('请先开启新消息通知');
+        await registration.showNotification(title,options);
+      }else new window.Notification(title,options);
+      return {sent:true};
+    }
     if(!adapter?.api)throw new Error('当前无法连接服务器');
     const epoch=pushEpoch;
     await syncWebPush({force:true,strict:true,expectedEpoch:epoch});
@@ -365,29 +382,63 @@
   function webPreferences(){
     if(isNativeAndroid)return {enabled:false,preview:false,permission:'unavailable',supported:false,secure:false};
     const supported=typeof window.Notification==='function',secure=window.isSecureContext===true;
-    let saved;
-    try{const value=localStorage.getItem(preferenceKey);saved=value?JSON.parse(value):null;}
-    catch(error){console.warn('网页通知偏好无法读取',error);}
-    return {enabled:saved===true||saved?.enabled===true,preview:saved?.preview===true,showName:saved?.showName===true,permission:supported?window.Notification.permission:'unavailable',supported,secure};
+    const permission=supported?window.Notification.permission:'unavailable';
+    let saved,fresh=false;
+    try{
+      const raw=localStorage.getItem(preferenceKey);
+      // A push-only installation had private defaults without a desktop key.
+      fresh=raw==null&&localStorage.getItem(webPushKey)==null;
+      if(raw)saved=JSON.parse(raw);
+    }catch(error){console.warn('网页通知偏好无法读取',error);}
+    const wanted=saved===true||saved?.enabled===true;
+    const preview=fresh||(saved?.preview??saved?.showBody)===true;
+    const showName=fresh||saved?.showName===true;
+    return {enabled:wanted&&secure&&permission==='granted',wanted,preview,showName,permission,supported,secure};
   }
-  function setWebEnabled(enabled){
-    if(isNativeAndroid)return Promise.resolve(webPreferences());
-    const current=webPreferences();
-    // Call while the settings click still owns the browser's permission gesture.
-    const permission=enabled&&current.supported&&current.secure&&current.permission==='default'?window.Notification.requestPermission():Promise.resolve(current.permission);
-    return Promise.resolve(permission).then(()=>{
-      if(enabled||current.enabled){
-        const {preview,showName}=webPreferences();
-        if(!enabled)closeDesktopCards();
-        localStorage.setItem(preferenceKey,JSON.stringify({enabled:enabled===true,preview,showName}));webGeneration++;
+  async function setWebEnabled(enabled){
+    if(isNativeAndroid)return webPreferences();
+    const current=webPreferences(),gen=sessionGen,request=++permissionEpoch;
+    const permission=enabled&&current.supported&&current.secure&&current.permission==='default'
+      ?await window.Notification.requestPermission():current.permission;
+    if(gen!==sessionGen||request!==permissionEpoch)return webPreferences();
+    if(enabled||current.wanted){
+      const {preview,showName}=webPreferences();
+      if(!enabled)closeDesktopCards();
+      localStorage.setItem(preferenceKey,JSON.stringify({enabled:Boolean(enabled&&current.secure&&permission==='granted'),preview,showName}));
+      webGeneration++;
+    }
+    return webPreferences();
+  }
+  // Keep the desktop path ready as fallback, but never post twice for a healthy push subscription.
+  async function setWebNotifications(enabled){
+    if(isNativeAndroid)return webPreferences();
+    const push=webPushPreferences();
+    if(!enabled){
+      ++pushEpoch;
+      await setWebEnabled(false);
+      postNoticeCommand({type:'pipi-clear-all-notifications'});
+      if(push.wanted||push.stopPending||push.supported&&push.permission==='granted')await setWebPushEnabled(false);
+    }else{
+      const prefs=await setWebEnabled(true);
+      if(prefs.enabled&&push.supported){
+        try{await setWebPushEnabled(true);}
+        catch(error){
+          // A failed subscribe may already have reached the server.
+          if(webPushPreferences().stopPending)await setWebPushEnabled(false);
+          if(push.iosStandalone){await setWebEnabled(false);throw error;}
+          throw Error('暂时无法在锁屏时提醒，已改用网页打开时的通知。可在下方重试。');
+        }
       }
-      return webPreferences();
-    });
+    }
+    return webPreferences();
   }
   function setWebPrivacy(field,enabled){
     const current=webPreferences(),push=webPushPreferences();
-    if(!['preview','showName'].includes(field)||!current.enabled&&!push.enabled)return current;
-    const next={enabled:current.enabled,preview:current.preview,showName:current.showName,[field]:enabled===true};
+    if(isNativeAndroid||!['preview','showName','details'].includes(field))return current;
+    if(field!=='details'&&!current.enabled&&!push.enabled)return current;
+    const next={enabled:current.wanted,preview:current.preview,showName:current.showName};
+    if(field==='details')next.preview=next.showName=enabled===true;
+    else next[field]=enabled===true;
     localStorage.setItem(preferenceKey,JSON.stringify(next));webGeneration++;
     if(!enabled)closeDesktopCards();
     if(!push.wanted){
@@ -464,13 +515,14 @@
     const unread=state.roles.reduce((count,item)=>count+(item.deleted||item.muted||item.permissions?.blocked?0:Number(item.unread)||0),0);
     document.title='【'+Math.max(1,unread+backgroundCurrentMessages.size)+'条新消息】屁屁机';
     const preferences=webPreferences(),push=webPushPreferences();
-    if(push.enabled)return;
+    if(push.enabled&&push.supported&&!push.privacyPending)return;
     if(!preferences.enabled||!preferences.supported||!preferences.secure||preferences.permission!=='granted')return;
     const generation=webGeneration,session=sessionGen;
     let waitingForWorker=false;
     const current=()=>{const value=webPreferences();return (!waitingForWorker||pendingWeb.get(role.id)===message.id)&&generation===webGeneration&&session===sessionGen&&backgrounded()&&value.enabled&&value.supported&&value.secure&&value.permission==='granted'?value:null;};
     const title=value=>value.showName?String(role.remark||role.name||'').replace(/\s+/g,' ').trim()||'屁屁机':'屁屁机';
-    const options=value=>({body:value.preview?(count>1?'['+count+'条] ':'')+messagePreview(message,role):'收到新消息',lang:'zh-CN',icon:'/icons/pipi-192.png',badge:'/icons/pipi-192.png',tag:'pipi-role-'+role.id,renotify:true,data:{roleId:role.id,messageId:message.id,revision:state.revision,scope:adapter?.sessionScope?.()}});
+    const avatar=typeof role.avatar==='string'&&/^\/api\/media\/[a-f0-9]{32,64}\.(?:png|jpe?g|webp|gif)$/.test(role.avatar)?role.avatar:'';
+    const options=value=>({body:value.preview?(count>1?'['+count+'条] ':'')+messagePreview(message,role):'收到新消息',lang:'zh-CN',icon:value.showName&&value.preview&&avatar||'/icons/pipi-192.png',badge:'/icons/pipi-192.png',tag:'pipi-role-'+role.id,renotify:true,data:{roleId:role.id,messageId:message.id,revision:state.revision,scope:adapter?.sessionScope?.()}});
     const deliver=async()=>{
       let claimed=false,delivered=false,marked=false,previous;
       try{
@@ -521,7 +573,14 @@
   // Retain at most one preview per friend while the banner is on screen.
   // A batch can also arrive while the user is pressing the previous banner.
   const bannerEntries = new Map();
-  function dismiss() { bannerEntries.clear(); notification?.remove(); notification = null; clearTimeout(noticeTimer); }
+  let bannerView;
+  function dismiss() {
+    clearTimeout(noticeTimer);
+    bannerEntries.clear();
+    bannerView?.disconnect();
+    notification?.remove();
+    notification = bannerView = null;
+  }
   function pruneBanner(roles, next) {
     if (!bannerEntries.size) return false;
     const delta = next && window.PipiStateSync?.client?.paging?.delta?.(next);
@@ -536,7 +595,13 @@
           adapter.visibleChat(id) || removed.has(item.message.id)) {
         bannerEntries.delete(id);
         changed = true;
-      } else item.role = role;
+      } else {
+        if (role.unread !== item.role.unread || role.name !== item.role.name ||
+            role.remark !== item.role.remark || role.avatar !== item.role.avatar) changed = true;
+        if (role.unread < item.role.unread) item.burst = Math.min(item.burst,role.unread);
+        if (role.unread !== item.role.unread) item.count = Math.max(role.unread,item.burst);
+        item.role = role;
+      }
     }
     return changed;
   }
@@ -591,42 +656,126 @@
     for (const [id, {message,count}] of batch) {
       const role = roles.get(id);
       if (silent) notifyWeb(message, role, next, count);
-      else bannerEntries.set(id, {role, message, count});
+      // A paged delta may only contain the last message of a longer burst.
+      else {
+        const burst = (bannerEntries.get(id)?.burst || 0) + count;
+        bannerEntries.set(id, {role,message,burst,count:Math.max(burst,role.unread)});
+      }
     }
     if (!silent && (batch.size || changed)) renderBanner();
   }
   function renderBanner() {
-    if (notification?.isConnected && notification.classList.contains('android-notice-dragging')) return;
     if (!bannerEntries.size) { dismiss(); return; }
-    const displayed = new Map(bannerEntries), grouped = displayed.size > 1;
-    const {role, message, count} = displayed.values().next().value;
-    notification?.remove(); clearTimeout(noticeTimer);
-    const button = document.createElement('button'); button.type = 'button'; button.className = 'android-chat-notice';
-    if (grouped) button.dataset.friendCount = String(displayed.size);
-    else button.dataset.roleId = role.id;
-    const title = document.createElement('strong'), preview = document.createElement('span'), body = document.createElement('span'), portrait = document.createElement('span'), time = document.createElement('small');
-    title.textContent = grouped ? displayed.size + ' 位好友有新消息' : role.remark || role.name;
-    preview.textContent = grouped ? '点击查看未读聊天' : (count>1?'['+count+'条] ':'')+messagePreview(message,role);
-    portrait.className='android-notice-avatar';portrait.setAttribute('aria-hidden','true');
-    if (grouped) {
-      if (window.Pipi?.icons?.chat) portrait.innerHTML = window.Pipi.icons.chat;
-      else portrait.textContent = String(displayed.size);
-    } else if(window.Pipi?.avatar){
-      portrait.innerHTML=window.Pipi.avatar(role,40,true);
-      portrait.querySelector('img')?.addEventListener('error',()=>{portrait.innerHTML=window.Pipi.avatar({...role,avatar:''},40,true);},{once:true});
-    }else portrait.textContent=Array.from(role.remark||role.name)[0];
-    body.className='android-notice-body';body.append(title,preview);
-    time.className='android-notice-time';time.textContent='现在';
-    const previousFocus = document.activeElement;
-    let pointer = null, moved = false, suppressClick = false;
-    const dismissButton = () => {
-      if (notification !== button) return;
-      // Only dismiss this snapshot. Later arrivals deserve their own time on screen.
-      for (const [id,item] of displayed) if (bannerEntries.get(id) === item) bannerEntries.delete(id);
-      renderBanner();
+    if (!notification) {
+      bannerView = createBanner();
+      notification = bannerView.button;
+      bannerView.update(false);
+      document.querySelector('.phone-shell').append(notification);
+    } else if (!notification.classList.contains('android-notice-dragging')) bannerView.update(true);
+  }
+  function createBanner() {
+    const element = (tag, className) => {
+      const node = document.createElement(tag);
+      node.className = className;
+      return node;
     };
+    const button = element('button','android-chat-notice');
+    button.type = 'button';
+    const portrait = element('span','android-notice-avatar'), body = element('span','android-notice-body');
+    const heading = element('span','android-notice-heading'), title = element('strong','android-notice-name');
+    const preview = element('span','android-notice-preview'), time = element('small','android-notice-time');
+    const total = element('small','android-notice-total');
+    time.textContent = '现在';
+    portrait.setAttribute('aria-hidden','true');
+    heading.append(title,total,time);
+    body.append(heading,preview);
+    button.append(portrait,body);
+    const view = document.getElementById?.('view');
+    const syncTone = () => {
+      if (view?.dataset.route === 'chat' && view.dataset.wallpaperTone === 'dark') button.dataset.wallpaperTone = 'dark';
+      else delete button.dataset.wallpaperTone;
+    };
+    const toneObserver = view && typeof MutationObserver !== 'undefined' ? new MutationObserver(syncTone) : null;
+    toneObserver?.observe(view,{attributes:true,attributeFilter:['data-route','data-wallpaper-tone']});
+    syncTone();
+    const previousFocus = document.activeElement;
+    const nameOf = role => role.remark || role.name || '好友';
+    const motion = () => window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches;
+    let pointer = null, tapTarget = null, moved = false, suppressClick = false, leaving = false, displayed = new Map(), pulse;
+    let faces = [];
+    function paintFace(node, role, size) {
+      if (!window.Pipi?.avatar) { node.textContent = Array.from(nameOf(role))[0]; return; }
+      node.innerHTML = window.Pipi.avatar(role,size,true);
+      const image = node.querySelector('img');
+      image?.addEventListener('error',()=>{
+        if (node.querySelector('img') === image) node.innerHTML = window.Pipi.avatar({...role,avatar:''},size,true);
+      },{once:true});
+    }
+    function update(again) {
+      clearTimeout(noticeTimer);
+      if (leaving) { leaving = false; button.classList.remove('android-notice-leaving'); resetDrag(); }
+      displayed = new Map(bannerEntries);
+      const items = [...displayed.values()], grouped = items.length > 1;
+      const {role,message,count} = items[0];
+      const nextFaces = items.slice(0,2).map(item=>item.role);
+      if (faces.length !== nextFaces.length || nextFaces.some((r,i)=>faces[i].id !== r.id || faces[i].avatar !== r.avatar)) {
+        faces = nextFaces;
+        if (grouped) {
+          portrait.replaceChildren(...faces.map(friend=>{
+            const face = element('span','android-notice-face');
+            paintFace(face,friend,30);
+            return face;
+          }));
+        } else paintFace(portrait,role,42);
+      }
+      if (grouped) {
+        delete button.dataset.roleId;
+        button.dataset.friendCount = String(items.length);
+        title.textContent = '新消息提醒';
+        total.textContent = '共 ' + items.reduce((sum,item)=>sum+item.count,0) + ' 条';
+        preview.textContent = faces.map(nameOf).join('、') + '等 ' + items.length + ' 位好友发来新消息';
+        delete preview.dataset.count;
+      } else {
+        delete button.dataset.friendCount;
+        button.dataset.roleId = role.id;
+        title.textContent = nameOf(role);
+        total.textContent = '';
+        preview.textContent = messagePreview(message,role);
+        if (count > 1) preview.dataset.count = count+'条';
+        else delete preview.dataset.count;
+      }
+      button.setAttribute('aria-label',grouped ? items.length + ' 位好友有新消息，查看未读聊天' : '打开'+title.textContent+'的聊天');
+      if (again && motion()) {
+        pulse?.cancel();
+        pulse = body.animate?.([{transform:'translateY(1.5px)',opacity:.8},{transform:'translateY(0)',opacity:1}],{duration:180,easing:'ease-out'});
+      }
+      noticeTimer = setTimeout(dismissButton,5000);
+    }
+    function dismissButton(animate = true, snapshot = displayed) {
+      if (notification !== button || leaving) return;
+      // Only dismiss this snapshot. A message received during a press survives.
+      for (const [id,item] of snapshot) if (bannerEntries.get(id) === item) bannerEntries.delete(id);
+      if (bannerEntries.size) { resetDrag(); update(true); return; }
+      if (!animate || !motion()) { dismiss(); return; }
+      leaving = true;
+      clearTimeout(noticeTimer);
+      button.classList.remove('android-notice-dragging');
+      button.classList.add('android-notice-leaving');
+      // A background tab or reduced-motion change can cancel transitionend.
+      noticeTimer = setTimeout(()=>{if (leaving && notification === button) dismiss();},280);
+    }
+    button.ontransitionend = event => {
+      if (leaving && notification === button && event.target === button && event.propertyName === 'opacity') dismiss();
+    };
+    function resetDrag() {
+      button.classList.remove('android-notice-dragging');
+      button.style.removeProperty('--android-notice-shift');
+      button.style.removeProperty('--notice-alpha');
+    }
     button.onpointerdown = event => {
-      if (!event.isPrimary || event.button !== 0) return;
+      if (leaving || !event.isPrimary || event.button !== 0) return;
+      tapTarget = null;
+      button.classList.add('android-notice-landed');
       clearTimeout(noticeTimer); pointer = {id:event.pointerId, x:event.clientX, y:event.clientY}; moved = false; suppressClick = false;
       button.classList.add('android-notice-dragging'); try { button.setPointerCapture(event.pointerId); } catch {}
     };
@@ -634,7 +783,9 @@
       if (pointer?.id !== event.pointerId) return;
       const x = event.clientX - pointer.x, y = event.clientY - pointer.y;
       moved = moved || Math.abs(x) > 8 || Math.abs(y) > 8;
-      button.style.setProperty('--android-notice-shift', `${y < 0 && -y > Math.abs(x) ? y : 0}px`);
+      const shift = Math.abs(y) <= Math.abs(x) ? 0 : y < 0 ? y : 10 * y / (y + 48);
+      button.style.setProperty('--android-notice-shift',shift+'px');
+      button.style.setProperty('--notice-alpha',String(Math.min(1,Math.max(.32,1+shift/130))));
     };
     button.addEventListener('touchmove', event => {
       if (!pointer) return;
@@ -648,26 +799,45 @@
       const x = event.clientX - pointer.x, y = event.clientY - pointer.y, cancelled = event.type !== 'pointerup';
       moved = moved || Math.abs(x) > 8 || Math.abs(y) > 8;
       pointer = null; suppressClick = cancelled || moved;
+      // A frame can repaint the same button between pointerup and the touch click.
+      tapTarget = suppressClick ? null : displayed;
       try { if (button.hasPointerCapture(event.pointerId)) button.releasePointerCapture(event.pointerId); } catch {}
-      button.classList.remove('android-notice-dragging'); button.style.removeProperty('--android-notice-shift');
-      // Keep the original hit target through the release/click sequence, so the swipe cannot hit the page underneath.
-      if (!cancelled && moved && y <= -32 && -y > Math.abs(x) * 1.25) requestAnimationFrame(dismissButton);
-      else if (displayed.size !== bannerEntries.size || [...displayed].some(([id,item])=>bannerEntries.get(id)!==item)) {
-        requestAnimationFrame(()=>{ if (notification === button) renderBanner(); });
-      } else noticeTimer = setTimeout(dismissButton, 5000);
+      // Hold the last finger position through release. Do not bounce back
+      // before the exit transition or allow the synthetic click through.
+      if (!cancelled && moved && y <= -32 && -y > Math.abs(x) * 1.25) {
+        requestAnimationFrame(()=>dismissButton());
+        return;
+      }
+      resetDrag();
+      if (displayed.size !== bannerEntries.size || [...displayed].some(([id,item])=>bannerEntries.get(id)!==item)) {
+        const held = displayed;
+        requestAnimationFrame(()=>{ if (notification === button && displayed === held && !pointer) renderBanner(); });
+      } else noticeTimer = setTimeout(dismissButton,5000);
     };
-    button.onpointerup = finish; button.onpointercancel = finish; button.onlostpointercapture = event => { if (event.target === button) finish(event); };
-    button.append(portrait, body, time);
-    button.setAttribute('aria-label', grouped ? title.textContent + '，查看未读聊天' : `打开${title.textContent}的聊天`);
+    button.onpointerup = finish;
+    button.onpointercancel = finish;
+    button.onlostpointercapture = event => { if (event.target === button) finish(event); };
     button.onclick = event => {
       if (suppressClick && event?.detail !== 0) { event.preventDefault(); event.stopPropagation(); return; }
-      if (notification !== button || ![...displayed.keys()].some(id=>bannerEntries.has(id))) return;
-      if (grouped ? adapter.openUnreadChats?.() : adapter.openChat(role.id)) dismissButton();
+      const snapshot = event?.detail && tapTarget ? tapTarget : displayed;
+      tapTarget = null;
+      if (leaving || notification !== button || ![...snapshot.keys()].some(id=>bannerEntries.has(id))) return;
+      const opened = snapshot.size > 1 ? adapter.openUnreadChats?.() : adapter.openChat(snapshot.keys().next().value);
+      if (opened) dismissButton(false, snapshot);
     };
-    button.onkeydown = event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); if (previousFocus?.isConnected) previousFocus.focus({preventScroll:true}); dismissButton(); } };
-    document.querySelector('.phone-shell').append(button); notification = button;
-    noticeTimer = setTimeout(dismissButton, 5000);
+    button.onkeydown = event => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault(); event.stopPropagation();
+      if (document.activeElement === button && previousFocus?.isConnected) previousFocus.focus({preventScroll:true});
+      dismissButton();
+    };
+    return {button,update,disconnect:()=>toneObserver?.disconnect()};
   }
+  document.addEventListener('keydown',event=>{
+    if (event.key !== 'Escape' || event.isComposing || !notification || event.target === notification) return;
+    if (event.target?.closest?.('input,textarea,select,[contenteditable=true]')) return;
+    notification.onkeydown(event);
+  },true);
   function navigated(roleId) {
     if (notification && pruneBanner()) renderBanner();
     const activeRoleId = roleId || adapter?.currentChatRoleId?.() || '';
@@ -695,7 +865,7 @@
   window.addEventListener('storage',event=>{
     if(!isNativeAndroid&&event.key===preferenceKey)closeDesktopCards();
     if(!isNativeAndroid&&(event.key===webPushKey||event.key===preferenceKey)){
-      pushEpoch++;lastSyncedWebPushKey='';policyKey='';
+      permissionEpoch++;pushEpoch++;lastSyncedWebPushKey='';policyKey='';
     }
   });
   window.addEventListener('blur',()=>{dismiss();reportVisibility(true);});
@@ -764,7 +934,7 @@
     banner.replaceChildren(body,actions);
     banner._pipiA2hsSig=sig;
   }
-  window.PipiChatNotice = Object.freeze({observeState, navigated, clear, rebase, dismiss, webPreferences, setWebEnabled, setWebPreview, setWebPrivacy, webPushPreferences, setWebPushEnabled, syncWebPush, sendWebPushTest, syncAppBadge, reportVisibility, requestPersistentStorage, syncIosInstallBanner, deviceId: ensureDeviceId, connect(value) { adapter = Object.assign({}, adapter, value); }});
+  window.PipiChatNotice = Object.freeze({observeState, navigated, clear, rebase, dismiss, webPreferences, setWebNotifications, setWebEnabled, setWebPreview, setWebPrivacy, webPushPreferences, setWebPushEnabled, syncWebPush, sendWebPushTest, syncAppBadge, reportVisibility, requestPersistentStorage, syncIosInstallBanner, deviceId: ensureDeviceId, connect(value) { adapter = Object.assign({}, adapter, value); }});
 })();
 (() => {
   const native = /\bPipiPhoneAndroid\/1(?:\.|\b)/.test(navigator.userAgent);
@@ -820,7 +990,8 @@
     return output;
   }
   function readCache() {
-    const raw = localStorage.getItem(storageKey);
+    let raw;
+    try { raw = localStorage.getItem(storageKey); } catch { return null; }
     if (!raw) return null;
     try {
       const cache = JSON.parse(raw);
@@ -832,7 +1003,8 @@
       return result;
     } catch (error) {
       console.warn('App 文字恢复副本已损坏，已清理。', error);
-      localStorage.removeItem(storageKey); return null;
+      try { localStorage.removeItem(storageKey); } catch {}
+      return null;
     }
   }
   function forgetDeviceCache({preserveCache=false}={}) {
@@ -841,7 +1013,8 @@
     generation++; clearTimeout(saveTimer); if(idleSave){if(window.cancelIdleCallback)window.cancelIdleCallback(idleSave);else clearTimeout(idleSave);idleSave=0;} endGesture(); window.PipiChatNotice.clear();
     window.PipiViewStack?.active()?.reset(); pickedPhoto = null; saved = null; scope = ''; restored = false; pendingChat = '';notificationCursor=null;lastCursorSent='';lastSavedUiJson='';lastSavedUiScope='';
     if(!preserveCache){
-      localStorage.removeItem(storageKey);nativeCommand({action:'clear',...(previousScope?{scope:previousScope}:{})});
+      try { localStorage.removeItem(storageKey); } catch {}
+      nativeCommand({action:'clear',...(previousScope?{scope:previousScope}:{})});
       const operation=window.PipiLocalCache?.clear(previousScope || undefined);
       clearing=Promise.all([clearing,operation]).then(()=>true);
       clearing.catch(error=>{console.error('本机副本尚未清理完成',error);adapter?.warn('本机副本已锁定，缓存清理尚未完成；重新打开后会继续清理。');});
@@ -957,7 +1130,7 @@
       clearSession();
       window.PipiChatNotice.clear({clearDelivered:true});
     } else if(cache&&cache.scope!==value&&!cached)window.PipiChatNotice.clear({clearDelivered:true});
-    if(cache&&cache.scope!==value)localStorage.removeItem(storageKey);
+    if(cache&&cache.scope!==value)try{localStorage.removeItem(storageKey);}catch{}
     scope = value; if (!saved && cache?.scope === value) saved = cache;
     if(!cached){
       nativeCommand({action:'begin', scope});

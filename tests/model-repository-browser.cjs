@@ -524,7 +524,11 @@ test('本站验证警告不落盘，重新填写后自动选主并从仓库返�
   await view('[data-action=configure-chat-model]').tap();await view('[data-provider-toggle=pipi]').tap();
   const form=view('[data-provider-form=pipi]'),key=form.locator('[name=key]');
   await key.fill('station-warn');await key.blur();
-  await form.locator('[data-provider-error]').filter({hasText:'暂时无法读取模型列表'}).waitFor();
+  const warning=form.locator('[data-provider-error]');
+  await warning.waitFor();
+  assert.equal(await warning.innerText(),'对话模型分组 · 无法连接中转站，请检查网络或稍后重试');
+  assert.equal(await warning.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+  if(process.env.PIPI_REPO_SHOTS)await page.screenshot({path:path.join(process.env.PIPI_REPO_SHOTS,'station-warning.png')});
   assert.equal(stored().sources.find(s=>s.id==='pipi').key,'station-old');
   assert.equal(await key.inputValue(),'station-warn');
   await key.fill('station-ok');await key.blur();await page.locator('#view[data-route=chat]').waitFor();

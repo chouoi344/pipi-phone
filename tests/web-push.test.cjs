@@ -436,6 +436,7 @@ test('Web Push retry drops newly read, muted, deleted or foreground conversation
 
 test('Web Push requires separate opt-ins and fails closed after a bad update or a legacy-tab resync',async t=>{
   const f=pushFixture(t);
+  const avatar=f.state.roles[0].avatar='/api/media/'+'c'.repeat(64)+'.webp';
   for(const [preview,showName,title,body] of [
     [undefined,undefined,'收到新消息',''],
     [false,true,'阿月','收到新消息'],
@@ -450,6 +451,7 @@ test('Web Push requires separate opt-ins and fails closed after a bad update or 
     await delivery;
     assert.equal(f.sent.at(-1).payload.title,title);
     assert.equal(f.sent.at(-1).payload.body,body);
+    assert.equal(f.sent.at(-1).payload.avatar,preview===true&&showName===true?avatar:undefined);
   }
   assert.deepEqual(await f.subscribe(true),{subscribed:true,preview:false,showName:false});
   await f.subscribe(true,true);
@@ -745,6 +747,12 @@ test('worker intersects local and server permissions across restarts, stale push
   assert.deepEqual(await push(),['阿月','收到新消息']);
   assert.equal(await privacy(true,true),true);
   assert.deepEqual(await push(),['阿月','测试正文']);
+  const avatar='/api/media/'+'d'.repeat(64)+'.png';
+  await push({avatar});assert.equal(seen.at(-1).icon,avatar);
+  for(const bad of ['https://example.org'+avatar,'//example.org'+avatar,avatar+'?token=1','data:image/png;base64,A']){
+    await push({avatar:bad});assert.equal(seen.at(-1).icon,'/icons/pipi-192.png');
+  }
+  await push({avatar,showName:false});assert.equal(seen.at(-1).icon,'/icons/pipi-192.png');
   await push({revision:7});
   await send({type:'pipi-clear-notifications',roleId:'A',revision:6});
   assert.equal(open.has('pipi-role-A'),true,'delayed read must preserve a newer alert for the same friend');
@@ -921,7 +929,7 @@ test('public/sw.js handles valid, invalid, badge, and clear-notifications events
   pageSandbox.globalThis=pageSandbox;
   vm.runInNewContext(pageSrc,pageSandbox);
   pageSandbox.window.PipiChatNotice.connect({
-    api:async url=>{if(url.startsWith('/api/push/vapid?deviceId=')){vapidCalled=true;return {publicKey:Buffer.concat([Buffer.from([0x04]),Buffer.alloc(64,1)]).toString('base64url')};}return {subscribed:true,preview:false,showName:false};},
+    api:async url=>{if(url.startsWith('/api/push/vapid?deviceId=')){vapidCalled=true;return {publicKey:Buffer.concat([Buffer.from([0x04]),Buffer.alloc(64,1)]).toString('base64url')};}return {subscribed:true,preview:true,showName:true};},
     isSessionWritable:()=>true,
     isLocalMode:()=>false,
   });

@@ -1454,13 +1454,19 @@
     const impForm=root.querySelector('#lm-import-exec-form');
     if(impForm)impForm.onsubmit=event=>{event.preventDefault();task(async()=>{
       if(ui.importState?.roleId!==roleId)throw new Error('请先选择导入文件');
-      const scopes=[...impForm.querySelectorAll('[name=importScope]:checked')].map(el=>el.value);
+      const groups=ui.importState.preview?.groups||[];
+      const scopes=new Set([...impForm.querySelectorAll('[name=importScope]:checked')].map(el=>el.value));
       const includeArchived=Boolean(impForm.elements.includeArchived?.checked);
-      if(!scopes.length&&(ui.importState.preview?.groups?.length||0)>0)throw new Error('请至少勾选一个分组');
+      if(!scopes.size&&groups.length)throw new Error('请至少勾选一个分组');
       if(!submitImport||submitImport.disabled)return;
-      const qs=new URLSearchParams({mode:'execute',format:ui.importState.format,roleId,includeArchived:includeArchived?'1':'0',scopes:JSON.stringify(scopes)});
+      const qs=new URLSearchParams({mode:'execute',format:ui.importState.format,roleId,includeArchived:includeArchived?'1':'0'});
+      let body=ui.importState.file;
+      if(scopes.size<groups.length){
+        qs.set('scopes','mask');
+        body=new Blob([groups.map(g=>scopes.has(g.scopeKey)?'1':'0').join(''),'\n',body]);
+      }
       const res=await importRequest(submitImport,'正在写入记忆库…',()=>
-        P().apiRaw(`/api/engine/memory/import?${qs.toString()}`,ui.importState.file,'application/octet-stream'));
+        P().apiRaw(`/api/engine/memory/import?${qs.toString()}`,body,'application/octet-stream'));
       P().setState(res.state);ui.importState=null;ui.memTab='cards';
       await refreshMemoryCards(roleId);
       P().toast(`已成功导入 ${res.result.importedCount} 条记忆`+(res.result.skippedDuplicateCount?`（跳过重复 ${res.result.skippedDuplicateCount} 条）`:''));

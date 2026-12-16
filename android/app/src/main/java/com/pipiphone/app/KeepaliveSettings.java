@@ -62,6 +62,10 @@ final class KeepaliveSettings {
                 String error=PhoneNotifications.sendTest(activity);
                 return error.isEmpty()?info(activity).toString():failure(error);
             }
+            if(action.equals("details")&&command.length()==2&&command.opt("enabled") instanceof Boolean){
+                PhoneNotifications.setDetailsEnabled(activity,command.getBoolean("enabled"));
+                return info(activity).toString();
+            }
             if(action.equals("name")&&command.length()==2&&command.opt("enabled") instanceof Boolean){
                 PhoneNotifications.setNameEnabled(activity,command.getBoolean("enabled"));
                 return info(activity).toString();
@@ -108,6 +112,7 @@ final class KeepaliveSettings {
         }
         return new JSONObject().put("ok",true).put("manufacturer",manufacturer).put("brand",brandName(manufacturer))
                 .put("batteryExempt",power!=null&&power.isIgnoringBatteryOptimizations(context.getPackageName()))
+                .put("supportsNotificationDetails",true)
                 .put("nameEnabled",PhoneNotifications.nameEnabled(context))
                 .put("previewEnabled",PhoneNotifications.previewEnabled(context))
                 .put("lockscreenDetailEnabled",PhoneNotifications.lockscreenDetailEnabled(context))

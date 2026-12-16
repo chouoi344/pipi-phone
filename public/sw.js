@@ -94,23 +94,32 @@ async function rememberShell(urls,programs){
 async function openShell(event){
   const cache=await caches.open(shellCache),saved=await cache.match(shellURL);
   if(!saved||!publicShell(saved))return fetch(event.request);
-  const refresh=['reload','no-cache','no-store'].includes(event.request.cache)||await cache.match(updateKey);
+  const pending=await cache.match(updateKey);
+  const refresh=['reload','no-cache','no-store'].includes(event.request.cache)||pending;
   if(!refresh&&self.navigator?.onLine===false)return saved;
+  async function announce(response){
+    if(!publicShell(response)||response.headers.get('X-Pipi-Public-Shell')===saved.headers.get('X-Pipi-Public-Shell'))return;
+    const current=await cache.match(shellURL);
+    if(current?.headers.get('X-Pipi-Public-Shell')!==saved.headers.get('X-Pipi-Public-Shell'))return;
+    await cache.put(updateKey,new Response('1'));
+    for(const client of await self.clients?.matchAll?.({type:'window'})||[])client.postMessage({type:'pipi-shell-update-ready'});
+  }
   // Only a complete, public application may stand in for a failed navigation.
   // Authentication and all data requests still go to the server independently.
   let timer;
   try{
     const network=fetch(event.request);
     const response=typeof setTimeout==='function'?await Promise.race([network,new Promise(resolve=>{
-      timer=setTimeout(()=>resolve(saved),6000);
+      // Give a confirmed update longer on the next navigation, while keeping
+      // the normal six-second offline fallback for slow first visits.
+      timer=setTimeout(()=>resolve(saved),pending?30000:6000);
     })]):await network;
-    if([502,503,504].includes(response.status))return saved;
-    if(!refresh&&response.ok&&response.headers.get('X-Pipi-Public-Shell')&&response.headers.get('X-Pipi-Public-Shell')!==saved.headers.get('X-Pipi-Public-Shell')){
-      event.waitUntil(optional((async()=>{
-        await cache.put(updateKey,new Response('1'));
-        for(const client of await self.clients?.matchAll?.({type:'window'})||[])client.postMessage({type:'pipi-shell-update-ready'});
-      })()));
+    if(response===saved){
+      event.waitUntil(optional(network.then(announce,()=>{})));
+      return saved;
     }
+    if([502,503,504].includes(response.status))return saved;
+    if(!refresh)event.waitUntil(optional(announce(response)));
     return response;
   }catch{return saved;}
   finally{if(timer!==undefined)clearTimeout(timer);}
@@ -226,6 +235,8 @@ async function displayPush(payload){
     ?payload.title.trim().slice(0,120):genericTitle;
   const body=test?'收到一条测试通知':preview&&typeof payload.body==='string'&&payload.body.trim()
     ?payload.body.trim().slice(0,240):showName?genericTitle:'';
+  const icon=!test&&showName&&preview&&typeof payload.avatar==='string'&&/^\/api\/media\/[a-f0-9]{32,64}\.(?:png|jpe?g|webp|gif)$/.test(payload.avatar)
+    ?payload.avatar:'/icons/pipi-192.png';
   const roleId=bound&&!test&&typeof payload.roleId==='string'&&payload.roleId.length<=200?payload.roleId:'';
   const badge=bound&&!older&&validRevision(payload.badge)&&(!known?.unread||revision!==known.pageRevision)?payload.badge:null;
   if(badge!==null&&validRevision(revision)){
@@ -234,7 +245,7 @@ async function displayPush(payload){
   }
   await Promise.all([self.registration.showNotification(title,{
     body,tag:roleId?'pipi-role-'+roleId:(test?'pipi-push-test':'pipi-push'),
-    renotify:!duplicate,...(duplicate?{silent:true}:{}),icon:'/icons/pipi-192.png',badge:'/icons/pipi-192.png',
+    renotify:!duplicate,...(duplicate?{silent:true}:{}),icon,badge:'/icons/pipi-192.png',
     data:roleId?{roleId,revision:payload.revision,scope:payload.scope,messageId}:{}
   }),applyBadge(badge)]);
 }

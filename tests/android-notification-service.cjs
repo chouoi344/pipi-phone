@@ -55,6 +55,7 @@ const stubs={
  'com/pipiphone/app/PhoneNotifications.java':`package com.pipiphone.app;
 import java.net.*;import java.io.*;import java.util.*;import java.util.concurrent.*;import java.util.concurrent.atomic.*;
 final class PhoneNotifications {
+ static int chatAccent(android.content.Context context){return 0xFF087544;}
  static final Object STATE_LOCK=new Object(); static final int CONNECTION_ID=1; static final String CONNECTION_CHANNEL="test";
  static volatile boolean enabled=true,fcm,pending,healthy,local; static volatile long generation=1; static volatile String origin="http://203.0.113.23:18766",cookie="pipi_session="+"a".repeat(64),status="";
  static final int JOB_ID=2002, RECONNECT_JOB_ID=2003;static final String FOREGROUND_START="pipi.foreground-start";

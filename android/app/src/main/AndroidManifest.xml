@@ -41,5 +41,7 @@
             android:exported="false" android:grantUriPermissions="true" />
         <provider android:name=".PickedImageProvider" android:authorities="${applicationId}.picked.image"
             android:exported="false" android:grantUriPermissions="true" />
+        <provider android:name=".MainActivity$CameraOutputProvider" android:authorities="${applicationId}.camera.output"
+            android:exported="false" android:grantUriPermissions="true" />
     </application>
 </manifest>

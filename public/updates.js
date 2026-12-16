@@ -17,6 +17,7 @@
   // The 0.1.2 shell owns the whole update panel. Newer shells own only the APK action.
   const legacyUnifiedUpdater = /\bPipiPhoneUpdater\/2\b/.test(navigator.userAgent);
   let recentCheck = null;
+  let verification = null;
   let checkedAt = 0;
   const isActive = job => job?.phase && !terminal.has(job.phase);
   const api = (...args) => window.Pipi.api(...args);
@@ -139,29 +140,59 @@
       if (active) timer = setTimeout(poll, 2000);
     }
 
+    function verifySubmission() {
+      if (!panel.isConnected || !verification) return;
+      clearTimeout(timer);
+      checkButton.disabled = true;
+      installButton.hidden = reloadButton.hidden = detail.hidden = download.hidden = true;
+      status.textContent = '正在核实更新任务…';
+      void poll();
+    }
+
+    function retryVerification() {
+      if (Date.now() < verification.until && --verification.attempts > 0) {
+        timer = setTimeout(poll, 2000);
+        return;
+      }
+      verification = null;
+      status.textContent = '未确认更新任务，请重新检查更新';
+      checkButton.disabled = false;
+    }
+
     async function poll() {
       if (!panel.isConnected) return;
+      const pending = verification;
       try {
         const next = await api('/api/updates/status');
+        if (!panel.isConnected || pending !== verification) return;
+        if (pending) {
+          // Status may still show the previous attempt, even for this version.
+          if (next.job?.version !== pending.version || next.job.id === pending.previousId) return retryVerification();
+          data = pending.selection;
+          verification = null;
+        }
         const result = {...data, ...next, state: next.job?.phase === 'succeeded' ? 'ok' : data?.state};
         if (next.job?.phase === 'succeeded') result.release = {version: next.currentVersion};
         recentCheck = result;
         checkedAt = Date.now();
         render(result);
       } catch (error) {
-        if (!panel.isConnected) return;
+        if (!panel.isConnected || pending !== verification) return;
         download.hidden = true;
         detail.hidden = true;
         if (error.status === 401) {
+          verification = null;
           status.textContent = '请重新登录后查看更新进度';
           return;
         }
+        if (pending) return retryVerification();
         status.textContent = '等待屁屁机重新连接…';
         timer = setTimeout(poll, 2000);
       }
     }
 
     async function refresh(force) {
+      if (verification) return verifySubmission();
       checkButton.disabled = true;
       status.textContent = '正在检查更新…';
       try {
@@ -181,11 +212,23 @@
       window.Pipi.confirmDialog('更新到 v' + version + '？',
         '服务器会先备份数据，再安装并重启屁屁机。更新期间服务会暂时中断，请先保存手上的内容。',
         async () => {
-          const queued = await api('/api/updates/install', {version});
+          const started = Date.now();
+          let queued;
+          try {
+            queued = await api('/api/updates/install', {version});
+          } catch (error) {
+            const lostReply = !error.code && ([502,503,504].includes(error.status) || error.status >= 200 && error.status < 300);
+            if (error.stale || !lostReply && !['NETWORK_TIMEOUT','NETWORK_ERROR'].includes(error.code)) throw error;
+            recentCheck = null;
+            verification = {version, previousId:data.job?.id, selection:data,
+              until:Math.max(started+42000, Date.now()+10000), attempts:22};
+            verifySubmission();
+            return;
+          }
           recentCheck = queued;
           checkedAt = Date.now();
           render(queued);
-        }, '立即更新', {destructive:false});
+        }, '立即更新', {destructive:false,refreshAfter:false});
     };
     const entry = panel.closest('details');
     entry.ontoggle = () => { if (entry.open) void refresh(false); };

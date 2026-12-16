@@ -5,12 +5,16 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
+import android.content.ContentProvider;
+import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
+import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -24,8 +28,10 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.provider.MediaStore;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -64,6 +70,7 @@ import org.json.JSONArray;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -87,6 +94,8 @@ import java.util.concurrent.Executors;
 public class MainActivity extends Activity {
     public static final String SETTINGS_ACTION = "com.pipiphone.app.SETTINGS";
     private static final int PICK_FILE = 101, MICROPHONE = 102, NOTIFICATIONS = 103, SAVE_FILE = 104, NATIVE_MICROPHONE = 105;
+    private static final int CAPTURE_PHOTO = 106;
+    private static final int CAMERA_GRANTS = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService network = new ThreadPoolExecutor(3,3,0,TimeUnit.SECONDS,new ArrayBlockingQueue<>(32));
     private final ExecutorService downloads = Executors.newSingleThreadExecutor();
@@ -122,6 +131,8 @@ public class MainActivity extends Activity {
     private Switch notificationsSwitch;
     private TextView notificationStatus, resourceStatus, mediaStatus;
     private ValueCallback<Uri[]> fileCallback;
+    private Uri cameraOutput;
+    private int cameraDocument;
     private String pickerScope, pickerRole;
     private int pickerGeneration;
     private boolean pickerExpectsImage;
@@ -1439,6 +1450,7 @@ public class MainActivity extends Activity {
         }
         @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> callback,FileChooserParams params) {
             if (!origin.isAppPage(view.getUrl())) return false;
+            if (cameraOutput != null) { callback.onReceiveValue(null); return true; }
             if (fileCallback != null) fileCallback.onReceiveValue(null);
             fileCallback = callback;
             Intent choose = params.createIntent();
@@ -1454,6 +1466,10 @@ public class MainActivity extends Activity {
             if (!pickerExpectsImage) {
                 try { startActivityForResult(choose,PICK_FILE); }
                 catch (ActivityNotFoundException error) { fileCallback.onReceiveValue(null); fileCallback = null; toast("手机没有可用的文件选择器"); }
+                return true;
+            }
+            if (params.isCaptureEnabled() && params.getMode() == FileChooserParams.MODE_OPEN) {
+                startCamera();
                 return true;
             }
             view.evaluateJavascript("window.PipiAndroidPage&&window.PipiAndroidPage.pickerTarget&&window.PipiAndroidPage.pickerTarget()", raw -> {
@@ -1487,6 +1503,60 @@ public class MainActivity extends Activity {
         @Override public void onPermissionRequestCanceled(PermissionRequest request) {
             if (recordingRequest == request) recordingRequest = null;
         }
+    }
+
+    // The camera can write only to its own one-shot output. The gallery provider
+    // continues to expose normalized, read-only files to the WebView.
+    public static final class CameraOutputProvider extends ContentProvider {
+        static File file(Context context, Uri uri) {
+            String path = uri.getPath();
+            if (path == null || !path.matches("/camera-[a-f0-9-]{36}\\.jpg")
+                    || uri.getQuery()!=null || uri.getFragment()!=null)
+                throw new IllegalArgumentException("Invalid camera path");
+            return new File(context.getCacheDir(),path.substring(1));
+        }
+
+        @Override public boolean onCreate() { return true; }
+        @Override public String getType(Uri uri) { return "image/jpeg"; }
+        @Override public ParcelFileDescriptor openFile(Uri uri,String mode) throws FileNotFoundException {
+            File target = file(getContext(),uri);
+            if (!target.isFile()) throw new FileNotFoundException("Camera output expired");
+            return ParcelFileDescriptor.open(target,ParcelFileDescriptor.parseMode(mode) & ~ParcelFileDescriptor.MODE_CREATE);
+        }
+        @Override public Cursor query(Uri uri,String[] projection,String selection,String[] args,String order) { return null; }
+        @Override public Uri insert(Uri uri,ContentValues values) { throw new UnsupportedOperationException(); }
+        @Override public int update(Uri uri,ContentValues values,String selection,String[] args) { throw new UnsupportedOperationException(); }
+        @Override public int delete(Uri uri,String selection,String[] args) { throw new UnsupportedOperationException(); }
+    }
+
+    private void startCamera() {
+        Uri output = Uri.parse("content://"+getPackageName()+".camera.output/camera-"+UUID.randomUUID()+".jpg");
+        try {
+            if (!CameraOutputProvider.file(this,output).createNewFile()) throw new IOException();
+            cameraOutput = output;
+            cameraDocument = documentGeneration;
+            Intent capture = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT,output);
+            capture.setClipData(ClipData.newRawUri("photo",output));
+            capture.addFlags(CAMERA_GRANTS);
+            startActivityForResult(capture,CAPTURE_PHOTO);
+        } catch (IOException | ActivityNotFoundException | SecurityException failure) {
+            discardCameraOutput(takeCameraOutput());
+            pickerExpectsImage = false;
+            fileCallback.onReceiveValue(null);
+            fileCallback = null;
+            toast("无法打开相机，请稍后重试");
+        }
+    }
+
+    private Uri takeCameraOutput() {
+        Uri output = cameraOutput;
+        cameraOutput = null;
+        if (output != null) revokeUriPermission(output,CAMERA_GRANTS);
+        return output;
+    }
+
+    private void discardCameraOutput(Uri output) {
+        if (output != null) CameraOutputProvider.file(this,output).delete();
     }
 
     private static boolean configureImagePicker(Intent choose, WebChromeClient.FileChooserParams params) {
@@ -2000,7 +2070,6 @@ public class MainActivity extends Activity {
                 loginConnection(address,password,notifications);
             }
             @Override public void cancel() { cancelFirstConnection(); }
-            @Override public void notificationsChanged(boolean enabled) { PhoneNotifications.rememberPreference(MainActivity.this,enabled); }
         });
         connectionForm.show();
         if (paired) {
@@ -2325,6 +2394,7 @@ public class MainActivity extends Activity {
         }
     }
     @Override protected void onDestroy() {
+        discardCameraOutput(takeCameraOutput());
         if (isBubbleHost()) PhoneNotifications.setBubbleVisible(this, bubbleRoleId, false);
         if (imeLayoutListener != null) {
             View decor = getWindow() != null ? getWindow().getDecorView() : null;
@@ -2390,11 +2460,22 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
         if (appUpdater.result(request,result)) return;
-        if(request==PICK_FILE) {
+        if(request==PICK_FILE || request==CAPTURE_PHOTO) {
+            final Uri capture = request==CAPTURE_PHOTO ? takeCameraOutput() : null;
+            if(request==CAPTURE_PHOTO && capture==null)return;
             final ValueCallback<Uri[]> callback = fileCallback;
             fileCallback = null;
             ArrayList<Uri> selected=new ArrayList<>();
-            if(result==RESULT_OK && data!=null) {
+            if(capture!=null) {
+                // Ignore any returned Intent URI/thumbnail. Only the granted file is ours.
+                if(result!=RESULT_OK || callback==null || cameraDocument!=documentGeneration || !origin.isAppPage(web.getUrl())){
+                    discardCameraOutput(capture);
+                    pickerExpectsImage=false;
+                    if(callback!=null)callback.onReceiveValue(null);
+                    return;
+                }
+                selected.add(capture);
+            } else if(result==RESULT_OK && data!=null) {
                 ClipData clips=data.getClipData();
                 if(clips!=null)for(int i=0;i<clips.getItemCount();i++)addSelectedUri(selected,clips.getItemAt(i).getUri());
                 else addSelectedUri(selected,data.getData());
@@ -2430,6 +2511,7 @@ public class MainActivity extends Activity {
             } else {
                 final WebView pickingPage = web;
                 final int generation = connectionGeneration;
+                final int document = documentGeneration;
                 runWork(() -> {
                     try {
                         Uri[] resolved = new Uri[selected.size()];
@@ -2439,12 +2521,12 @@ public class MainActivity extends Activity {
                         }
                         handler.post(() -> {
                             if (!isDestroyed() && pickingPage == web)
-                                callback.onReceiveValue(generation == connectionGeneration ? resolved : null);
+                                callback.onReceiveValue(generation == connectionGeneration && document == documentGeneration ? resolved : null);
                         });
                     } catch (IOException | RuntimeException failure) {
                         handler.post(() -> {if(!isDestroyed()&&pickingPage==web){callback.onReceiveValue(null);toast("处理图片失败："+failure.getMessage());}});
-                    }
-                },()->{callback.onReceiveValue(null);toast("图片处理任务较多，请稍后重选");});
+                    } finally { discardCameraOutput(capture); }
+                },()->{discardCameraOutput(capture);callback.onReceiveValue(null);toast("图片处理任务较多，请稍后重选");});
             }
         } else if(request==SAVE_FILE) {
             Uri destination=result==RESULT_OK&&data!=null?data.getData():null;
@@ -2536,6 +2618,9 @@ public class MainActivity extends Activity {
     }
 
     private void saveDownload(Uri target,String url,String cookie) {
+        final WebView page = web;
+        final int generation = connectionGeneration;
+        final boolean backup = "/api/backup/download".equals(Uri.parse(url).getPath());
         downloads.execute(()->{
             HttpURLConnection connection=null;
             try {
@@ -2547,7 +2632,12 @@ public class MainActivity extends Activity {
                     if(out==null)throw new IOException("无法写入选择的位置");
                     byte[] buffer=new byte[32768];int count;while((count=in.read(buffer))!=-1)out.write(buffer,0,count);
                 }
-                handler.post(()->toast("文件已保存"));
+                handler.post(()->{
+                    if(isDestroyed() || generation!=connectionGeneration || page!=web)return;
+                    toast("文件已保存");
+                    if(backup && origin.isAppPage(page.getUrl()))
+                        page.evaluateJavascript("window.dispatchEvent(new Event('pipi:backup-saved'))",null);
+                });
             } catch(Exception error) {handler.post(()->toast("保存失败："+error.getMessage()));}
             finally {if(connection!=null)connection.disconnect();}
         });

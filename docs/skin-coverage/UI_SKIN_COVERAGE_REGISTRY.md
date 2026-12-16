@@ -1,6 +1,6 @@
 # 全站 UI 元素与新皮肤验收总清单
 
-源码版本：0.16.2。生成时间：2026-12-16T00:06:39.920Z。本文件与同名 JSON 由 docs/skin-coverage/build-ui-registry.cjs 只读提取生成。
+源码版本：0.16.3。生成时间：2026-12-16T19:11:47.337Z。本文件与同名 JSON 由 docs/skin-coverage/build-ui-registry.cjs 只读提取生成。
 
 这是一份静态源码实例清单。每个模板节点、弹层调用、控件辅助函数调用、图标资源与引用都有独立 ID 和精确行列；循环列表记录模板及数据展开规则，不能把会随好友/消息数量变化的页面写成固定 DOM 总数。这里的数量可复算，静态列入清单不代表手机画面已经通过验收。
 
@@ -14,13 +14,13 @@
 | 路由/门禁/外部路径合计 | 60 | routes 条目 |
 | 弹层 API 调用位置 | 423 | surface-call；按 API 见后表 |
 | 浮层 HTML 模板 | 14 | 独立源码节点 |
-| details 模板 | 26 | <details> 源码位置 |
+| details 模板 | 27 | <details> 源码位置 |
 | 折叠辅助函数调用 | 14 | fold / fnAdvDetails 调用位置 |
 | 分页/分段/筛选组模板 | 23 | 源码位置 |
-| 按钮/可点击模板 | 519 | 源码节点 |
+| 按钮/可点击模板 | 515 | 源码节点 |
 | 按钮类目 | 11 | 按职责分类 |
 | 按钮/开关辅助函数调用 | 160 | 调用位置 |
-| 输入/textarea/select模板 | 194 | 不含 option |
+| 输入/textarea/select模板 | 190 | 不含 option |
 | 输入/选择辅助函数调用 | 99 | 调用位置 |
 | 引擎设置 schema | 85 | 逐字段定义（含 roleOnly） |
 | 传到前端的 schema 字段 | 82 | 排除 roleOnly |
@@ -31,12 +31,12 @@
 | SVG 子图形字符串 | 64 | 由 statusSvg/categoryMark 等套壳 |
 | 图标引用位置 | 347 | URL、helper、icons 映射引用 |
 | 动态图标引用待绑定 | 19 | 表达式位置 |
-| 视觉元素模板 | 280 | 头像/角标/图像/状态 |
-| 卡片/布局容器模板 | 464 | 源码节点 |
+| 视觉元素模板 | 279 | 头像/角标/图像/状态 |
+| 卡片/布局容器模板 | 462 | 源码节点 |
 | 卡片/容器 class 类目 | 255 | 唯一静态 class token |
-| 表单标签/帮助/错误模板 | 205 | 源码节点 |
+| 表单标签/帮助/错误模板 | 202 | 源码节点 |
 | 有限字面量循环展开 | 76 | ENU 分组 |
-| 唯一源码记录合计 | 2980 | records ID 去重 |
+| 唯一源码记录合计 | 2964 | records ID 去重 |
 | 本清单已运行验证记录 | 0 | 静态生成器不产生视觉 PASS |
 
 ## 方法、边界与复算
@@ -55,9 +55,9 @@
 | --- | --- | --- |
 | model-config | engine-home | public/engine-ui.js:325:5 |
 | usage | engine-usage | public/engine-ui.js:315:5 |
-| personas | role-personas | public/personas.js:636:5 |
-| android-settings | /__android/settings | public/app.js:2761:7 |
-| sticker-store | stickers | public/app.js:1125:5 |
+| personas | role-personas | public/personas.js:632:5 |
+| android-settings | /__android/settings | public/app.js:2789:7 |
+| sticker-store | stickers | public/app.js:1153:5 |
 
 ## 全部页面、路由、认证与引导入口
 
@@ -65,64 +65,64 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | RTE-001 | L4 | Android 设置 / /__android/settings | 设置 → Android 设置 | null/optional route-specific state；Android 管理路径，由 location.href 进入；需原生桥与平台上下文。 | 0 | public/android-page.js:16:99 |
 | RTE-002 | L4 | 开发用生活预览 / /life-preview.html | 开发路径直接打开 | null/optional route-specific state | 0 | public/life-preview.html:2:1 |
-| RTE-003 | L3 | 关于屁屁机 / about | 我 → 设置 → 关于屁屁机 | null/optional route-specific state | 0 | public/app.js:1682:257 |
-| RTE-004 | L3 | 账号与安全 / account-security | 设置 → 账号与安全 | null/optional route-specific state | 0 | src/web/app/settings-pages.js:436:3 |
-| RTE-005 | L3 | 添加朋友 / add-friend | 通讯录 → 添加朋友 | null/optional route-specific state | 0 | public/app.js:1682:529 |
-| RTE-006 | L3 | 后台通知与保活 / android-keepalive | 设置 → 后台通知与保活 | null/optional route-specific state | 0 | public/app.js:1682:558 |
-| RTE-007 | L1 | 登录/首次配置 / auth | 未登录/首次配置自动显示 | null/optional route-specific state；Authentication UI, rendered before authenticated routes; not a showView route. | 0 | public/app.js:3481:3 |
-| RTE-008 | L3 | 存储空间与备份入口 / backup | 我 → 设置 → 存储空间与备份 | null/optional route-specific state | 0 | public/app.js:1682:275 |
-| RTE-009 | L3 | 黑名单 / blacklist | 设置/朋友权限 → 通讯录黑名单 | null/optional route-specific state | 0 | public/app.js:1682:441 |
-| RTE-010 | L2 | 聊天 / chat | 消息/通讯录 → 好友 → 发消息 | {roleId: actual state.roles[].id} | 0 | public/app.js:1682:155 |
-| RTE-011 | L2 | 聊天信息 / chat-info | 聊天 → 右上更多 | {roleId: actual state.roles[].id} | 0 | public/app.js:1682:295 |
-| RTE-012 | L2 | 查找聊天记录 / chat-search | 聊天信息 → 查找聊天内容 | {roleId: actual state.roles[].id} | 0 | public/app.js:1682:467 |
-| RTE-013 | L1 | 消息 / chats | 底部 消息 | null/optional route-specific state | 0 | public/app.js:1682:24 |
-| RTE-014 | L3 | 朋友更多信息 / contact-more | 朋友资料 → 更多信息 | {roleId: actual state.roles[].id} | 0 | public/app.js:1680:5 |
-| RTE-015 | L3 | 朋友权限 / contact-permissions | 资料设置 → 朋友权限 | {roleId: actual state.roles[].id} | 0 | public/app.js:1682:394 |
-| RTE-016 | L3 | 资料设置 / contact-settings | 朋友资料 → 更多 | {roleId: actual state.roles[].id} | 0 | public/app.js:1682:353 |
-| RTE-017 | L4 | 标签 / contact-tags | 通讯录 → 标签 | null/optional route-specific state | 0 | public/app.js:1681:5 |
-| RTE-018 | L1 | 通讯录 / contacts | 底部 通讯录 | null/optional route-specific state | 0 | public/app.js:1682:77 |
-| RTE-019 | L1 | 发现 / discover | 底部 发现 | null/optional route-specific state | 0 | public/app.js:1682:101 |
+| RTE-003 | L3 | 关于屁屁机 / about | 我 → 设置 → 关于屁屁机 | null/optional route-specific state | 0 | public/app.js:1710:257 |
+| RTE-004 | L3 | 账号与安全 / account-security | 设置 → 账号与安全 | null/optional route-specific state | 0 | src/web/app/settings-pages.js:453:3 |
+| RTE-005 | L3 | 添加朋友 / add-friend | 通讯录 → 添加朋友 | null/optional route-specific state | 0 | public/app.js:1710:529 |
+| RTE-006 | L3 | 后台通知与保活 / android-keepalive | 设置 → 后台通知与保活 | null/optional route-specific state | 0 | public/app.js:1710:558 |
+| RTE-007 | L1 | 登录/首次配置 / auth | 未登录/首次配置自动显示 | null/optional route-specific state；Authentication UI, rendered before authenticated routes; not a showView route. | 0 | public/app.js:3537:3 |
+| RTE-008 | L3 | 存储空间与备份入口 / backup | 我 → 设置 → 存储空间与备份 | null/optional route-specific state | 0 | public/app.js:1710:275 |
+| RTE-009 | L3 | 黑名单 / blacklist | 设置/朋友权限 → 通讯录黑名单 | null/optional route-specific state | 0 | public/app.js:1710:441 |
+| RTE-010 | L2 | 聊天 / chat | 消息/通讯录 → 好友 → 发消息 | {roleId: actual state.roles[].id} | 0 | public/app.js:1710:155 |
+| RTE-011 | L2 | 聊天信息 / chat-info | 聊天 → 右上更多 | {roleId: actual state.roles[].id} | 0 | public/app.js:1710:295 |
+| RTE-012 | L2 | 查找聊天记录 / chat-search | 聊天信息 → 查找聊天内容 | {roleId: actual state.roles[].id} | 0 | public/app.js:1710:467 |
+| RTE-013 | L1 | 消息 / chats | 底部 消息 | null/optional route-specific state | 0 | public/app.js:1710:24 |
+| RTE-014 | L3 | 朋友更多信息 / contact-more | 朋友资料 → 更多信息 | {roleId: actual state.roles[].id} | 0 | public/app.js:1708:5 |
+| RTE-015 | L3 | 朋友权限 / contact-permissions | 资料设置 → 朋友权限 | {roleId: actual state.roles[].id} | 0 | public/app.js:1710:394 |
+| RTE-016 | L3 | 资料设置 / contact-settings | 朋友资料 → 更多 | {roleId: actual state.roles[].id} | 0 | public/app.js:1710:353 |
+| RTE-017 | L4 | 标签 / contact-tags | 通讯录 → 标签 | null/optional route-specific state | 0 | public/app.js:1709:5 |
+| RTE-018 | L1 | 通讯录 / contacts | 底部 通讯录 | null/optional route-specific state | 0 | public/app.js:1710:77 |
+| RTE-019 | L1 | 发现 / discover | 底部 发现 | null/optional route-specific state | 0 | public/app.js:1710:101 |
 | RTE-020 | L4 | 陪伴功能 / engine-functions | 发现 → 陪伴功能 | null/optional route-specific state | 0 | public/engine-ui.js:13:3 |
 | RTE-021 | L3 | 模型配置 / engine-home | 发现/设置 → 模型配置 | null/optional route-specific state | 0 | public/engine-ui.js:13:3 |
 | RTE-022 | L3 | 陪伴功能模块页 / engine-module | 陪伴功能 → 功能模块 | {moduleId: active engine registry id} | 0 | public/engine-ui.js:13:3 |
 | RTE-023 | L4 | 用量与日志 / engine-usage | 发现 → 用量与日志 | null/optional route-specific state | 0 | public/engine-ui.js:13:3 |
 | RTE-024 | L4 | 收藏 / favorites | 我/聊天更多 → 收藏 | null/optional route-specific state | 0 | public/app.js:190:3 |
 | RTE-025 | L4 | 首次使用须知 / first-use-notice | 首次启动显示须知 | null/optional route-specific state；首次使用浮层，不是主视图 data-route。 | 0 | public/first-use-notice.js:8:3 |
-| RTE-026 | L3 | 朋友权限入口 / friend-permissions | 设置 → 朋友权限 | null/optional route-specific state | 0 | src/web/app/settings-pages.js:437:3 |
-| RTE-027 | L3 | 朋友资料字段页 / friend-profile | 朋友资料 → 资料字段 | {roleId: actual state.roles[].id} | 0 | src/web/app/settings-pages.js:438:3 |
-| RTE-028 | L4 | 全局搜索 / global-search | 消息 → 搜索 | null/optional route-specific state | 0 | public/app.js:1682:42 |
+| RTE-026 | L3 | 朋友权限入口 / friend-permissions | 设置 → 朋友权限 | null/optional route-specific state | 0 | src/web/app/settings-pages.js:454:3 |
+| RTE-027 | L3 | 朋友资料字段页 / friend-profile | 朋友资料 → 资料字段 | {roleId: actual state.roles[].id} | 0 | src/web/app/settings-pages.js:455:3 |
+| RTE-028 | L4 | 全局搜索 / global-search | 消息 → 搜索 | null/optional route-specific state | 0 | public/app.js:1710:42 |
 | RTE-029 | L4 | 记账本 / ledger | 服务 → 记账本 | null/optional route-specific state | 0 | public/app.js:190:3 |
 | RTE-030 | L4 | 好友配置预览工作台 / life-workbench | 开发预览或 role-config 的共享工作台 | {roleId: actual state.roles[].id} | 0 | public/engine-ui.js:313:9 |
-| RTE-031 | L1 | 我 / me | 底部 我 | null/optional route-specific state | 0 | public/app.js:1682:125 |
-| RTE-032 | L4 | 共同记忆 / memories | 好友配置 → 记忆 | {roleId: actual state.roles[].id} | 0 | public/app.js:1682:211 |
+| RTE-031 | L1 | 我 / me | 底部 我 | null/optional route-specific state | 0 | public/app.js:1710:125 |
+| RTE-032 | L4 | 共同记忆 / memories | 好友配置 → 记忆 | {roleId: actual state.roles[].id} | 0 | public/app.js:1710:211 |
 | RTE-033 | L4 | 朋友圈相册 / moment-album | 我 → 朋友圈 | {optional roleId/filter} | 0 | public/app.js:190:3 |
 | RTE-034 | L4 | 朋友圈 / moments | 发现/我/朋友资料 → 朋友圈 | {optional roleId/filter} | 0 | public/app.js:190:3 |
-| RTE-035 | L3 | 新的朋友 / new-friends | 通讯录 → 新的朋友 | null/optional route-specific state | 0 | public/app.js:1682:498 |
-| RTE-036 | L3 | 个人信息 / profile | 我 → 个人资料卡 | null/optional route-specific state | 0 | public/app.js:1682:235 |
-| RTE-037 | L3 | 个人更多资料 / profile-more | 个人信息 → 更多信息 | null/optional route-specific state | 0 | public/app.js:1682:601 |
+| RTE-035 | L3 | 新的朋友 / new-friends | 通讯录 → 新的朋友 | null/optional route-specific state | 0 | public/app.js:1710:498 |
+| RTE-036 | L3 | 个人信息 / profile | 我 → 个人资料卡 | null/optional route-specific state | 0 | public/app.js:1710:235 |
+| RTE-037 | L3 | 个人更多资料 / profile-more | 个人信息 → 更多信息 | null/optional route-specific state | 0 | public/app.js:1710:601 |
 | RTE-038 | L3 | 服务商与密钥 / providers | 模型配置 → 服务商与密钥 | null/optional route-specific state | 0 | public/engine-ui.js:13:3 |
-| RTE-039 | L3 | 朋友资料 / role | 通讯录 → 好友 | {roleId: actual state.roles[].id} | 0 | public/app.js:1682:171 |
-| RTE-040 | L3 | 好友配置 / role-config | 朋友资料/聊天信息 → 好友配置 | {roleId: actual state.roles[].id} | 0 | public/app.js:1682:322 |
-| RTE-041 | L3 | 设定详情 / role-persona-detail | 设定仓库 → 设定卡片 | {actual item id/tag value} | 0 | public/personas.js:635:5 |
-| RTE-042 | L3 | 设定仓库 / role-personas | 通讯录/发现 → 设定仓库 | {optional folderId} | 0 | public/personas.js:636:5 |
+| RTE-039 | L3 | 朋友资料 / role | 通讯录 → 好友 | {roleId: actual state.roles[].id} | 0 | public/app.js:1710:171 |
+| RTE-040 | L3 | 好友配置 / role-config | 朋友资料/聊天信息 → 好友配置 | {roleId: actual state.roles[].id} | 0 | public/app.js:1710:322 |
+| RTE-041 | L3 | 设定详情 / role-persona-detail | 设定仓库 → 设定卡片 | {actual item id/tag value} | 0 | public/personas.js:631:5 |
+| RTE-042 | L3 | 设定仓库 / role-personas | 通讯录/发现 → 设定仓库 | {optional folderId} | 0 | public/personas.js:632:5 |
 | RTE-043 | L4 | 好友参考图 / role-references | 好友配置 → 照片/参考图 | {roleId: actual state.roles[].id} | 0 | public/engine-ui.js:13:3 |
 | RTE-044 | L4 | 好友提醒 / role-reminders | 好友提醒/定时提醒列表 | {roleId: actual state.roles[].id} | 0 | public/engine-ui.js:13:3 |
 | RTE-045 | L4 | 好友日程 / role-schedule | 好友配置 → 日程 → 查看全天日程 | {roleId: actual state.roles[].id} | 0 | public/engine-ui.js:13:3 |
 | RTE-046 | L4 | 好友表情库 / role-stickers | 好友配置 → 表情包 | {roleId: actual state.roles[].id} | 0 | public/engine-ui.js:13:3 |
 | RTE-047 | L4 | 服务 / services | 我 → 服务 | null/optional route-specific state | 0 | public/app.js:190:3 |
-| RTE-048 | L3 | 设置 / settings | 我 → 设置 | null/optional route-specific state | 0 | public/app.js:1682:187 |
-| RTE-049 | L3 | 外观与皮肤 / skins | 我 → 设置 → 外观与皮肤 | null/optional route-specific state | 0 | public/app.js:1682:137 |
-| RTE-050 | L3 | 当前状态 / status | 我 → 当前状态 | null/optional route-specific state | 0 | public/app.js:1682:634 |
-| RTE-051 | L3 | 编辑状态 / status-editor | 状态 → 修改 | null/optional route-specific state | 0 | public/app.js:1682:728 |
-| RTE-052 | L3 | 历史状态 / status-history | 状态 → 历史 | null/optional route-specific state | 0 | public/app.js:1682:656 |
-| RTE-053 | L3 | 选择状态 / status-picker | 我 → 添加状态 | null/optional route-specific state | 0 | public/app.js:1682:693 |
-| RTE-054 | L4 | 表情库 / stickers | 我 → 表情管理 | null/optional route-specific state | 0 | public/app.js:1681:5 |
-| RTE-055 | L3 | 存储空间 / storage | 设置 → 存储空间 | null/optional route-specific state | 0 | src/web/app/settings-pages.js:435:3 |
-| RTE-056 | L4 | 标签内朋友 / tag-contacts | 通讯录 → 标签 → 具体标签 | {actual item id/tag value} | 0 | public/app.js:1681:5 |
+| RTE-048 | L3 | 设置 / settings | 我 → 设置 | null/optional route-specific state | 0 | public/app.js:1710:187 |
+| RTE-049 | L3 | 外观与皮肤 / skins | 我 → 设置 → 外观与皮肤 | null/optional route-specific state | 0 | public/app.js:1710:137 |
+| RTE-050 | L3 | 当前状态 / status | 我 → 当前状态 | null/optional route-specific state | 0 | public/app.js:1710:634 |
+| RTE-051 | L3 | 编辑状态 / status-editor | 状态 → 修改 | null/optional route-specific state | 0 | public/app.js:1710:728 |
+| RTE-052 | L3 | 历史状态 / status-history | 状态 → 历史 | null/optional route-specific state | 0 | public/app.js:1710:656 |
+| RTE-053 | L3 | 选择状态 / status-picker | 我 → 添加状态 | null/optional route-specific state | 0 | public/app.js:1710:693 |
+| RTE-054 | L4 | 表情库 / stickers | 我 → 表情管理 | null/optional route-specific state | 0 | public/app.js:1709:5 |
+| RTE-055 | L3 | 存储空间 / storage | 设置 → 存储空间 | null/optional route-specific state | 0 | src/web/app/settings-pages.js:452:3 |
+| RTE-056 | L4 | 标签内朋友 / tag-contacts | 通讯录 → 标签 → 具体标签 | {actual item id/tag value} | 0 | public/app.js:1709:5 |
 | RTE-057 | L4 | 钱包 / wallet | 服务 → 钱包 | null/optional route-specific state | 0 | public/app.js:190:3 |
-| RTE-058 | L3 | 网页通知 / web-notifications | 设置 → 网页通知 | null/optional route-specific state | 0 | src/web/app/settings-pages.js:434:3 |
-| RTE-059 | L3 | 世界书详情 / worldbook-detail | 世界书 → 书卡片 | {actual item id/tag value} | 0 | public/worldbooks.js:309:9 |
-| RTE-060 | L3 | 世界书 / worldbooks | 发现 → 世界书 | null/optional route-specific state | 0 | public/worldbooks.js:308:9 |
+| RTE-058 | L3 | 网页通知 / web-notifications | 设置 → 网页通知 | null/optional route-specific state | 0 | src/web/app/settings-pages.js:451:3 |
+| RTE-059 | L3 | 世界书详情 / worldbook-detail | 世界书 → 书卡片 | {actual item id/tag value} | 0 | public/worldbooks.js:310:9 |
+| RTE-060 | L3 | 世界书 / worldbooks | 发现 → 世界书 | null/optional route-specific state | 0 | public/worldbooks.js:309:9 |
 
 ### 有限路由与分页变体（逐项展开）
 
@@ -162,9 +162,9 @@
 | global/shared | date | picker-variant | public/picker-sheet.js:17:3 |
 | global/shared | month | picker-variant | public/picker-sheet.js:17:3 |
 | global/shared | time | picker-variant | public/picker-sheet.js:17:3 |
-| auth | setup | auth-gate | public/app.js:3481:3 |
-| auth | login | auth-gate | public/app.js:3481:3 |
-| auth | connection-error | auth-gate | public/app.js:3481:3 |
+| auth | setup | auth-gate | public/app.js:3537:3 |
+| auth | login | auth-gate | public/app.js:3537:3 |
+| auth | connection-error | auth-gate | public/app.js:3537:3 |
 
 ### 本轮真实夹具参数
 
@@ -180,11 +180,11 @@
 
 | 类型 | 原始候选数 | AST模板匹配数 |
 | --- | --- | --- |
-| button | 454 | 454 |
-| input | 165 | 165 |
+| button | 453 | 453 |
+| input | 161 | 161 |
 | textarea | 29 | 29 |
 | select | 0 | 0 |
-| details | 26 | 26 |
+| details | 27 | 27 |
 | dialog | 3 | 3 |
 | svg | 68 | 67 |
 
@@ -195,7 +195,7 @@
 | ID | 表面 / 路由 | 状态 | 必须跑的变体 | 说明 / 源码 |
 | --- | --- | --- | --- | --- |
 | HID-001 | .vg-surface / chat | DOM_CREATED_PROGRAMMATICALLY | voice, cancel, text, opening-microphone, recording, 60s-capped, stt-unavailable | 全屏录音层由createElement创建；两套皮肤均须透底可见聊天，data-mode三态必须分别实测。 public/voice-hold.js:15:5 |
-| HID-002 | .voice-confirm-card / chat | IN_TEMPLATE_REGISTRY | loading, recognized-editable, error, original-audio, confirm-disabled, confirm-enabled | 转文字确认卡含独立textarea、错误和三按钮。 src/web/app/voice-session.js:273:74 |
+| HID-002 | .voice-confirm-card / chat | IN_TEMPLATE_REGISTRY | loading, recognized-editable, error, original-audio, confirm-disabled, confirm-enabled | 转文字确认卡含独立textarea、错误和三按钮。 src/web/app/voice-session.js:274:74 |
 | HID-003 | .rp-sheet .rp-voice-list / role-persona-detail | DYNAMIC_CLASS_SHEET | no-model, disabled-model, unassigned, loading, empty, error, selection | 人设档案的「声音与模型」打开贴底音色选择窗。核对未启用、未分配时的指路，点击任一音色直接回填并关闭，不触发合成。 public/personas.js:418:3；public/personas.css:211:1 |
 | HID-004 | .life-crop-dialog / profile/role-config | DOM_CREATED_PROGRAMMATICALLY | open, drag, zoom, cancel, confirm | 裁剪原生dialog由脚本创建，走openChildDialog或openModal fallback。 public/life-crop.js:107:31 |
 | HID-005 | .bubble-menu / .message-selection-toolbar / chat | DOM_CREATED_PROGRAMMATICALLY | text-bubble, voice-bubble, image-bubble, dark-wallpaper, multi-select | 聊天长按气泡菜单与多选底栏；不得越出顶栏/输入栏，无错位菱形箭头，多指取消无残留。 src/web/app/chat-actions.js:664:79 |
@@ -203,8 +203,8 @@
 | HID-007 | .life-view-dialog / .rp-replace-dialog / .schedule-wardrobe-dialog / role-config/role-personas | DIALOG_OR_MODAL | open, confirm, cancel | 居中浮窗与底部表单抽屉不冲突，遮罩清晰，按钮≥44×44。 public/life-ui.js:142:27 |
 | HID-008 | .classic-entry-sheet / .chat-background-editor / .contact-remark-editor / .offline-banner / #toast / global/shared | DYNAMIC_CLASS_SHEET | bottom-anchored, light-wallpaper, dark-wallpaper, offline | 全部底部抽屉（含暂未开放说明、聊天背景、备注标签）必须贴齐视口底边（top:auto;bottom:0），严禁贴顶悬空或底边露壁纸。 public/classic-entries.js:12:10 |
 | HID-009 | .rp-city-sheet / role-persona-detail | DYNAMIC_CLASS_SHEET | unset, domestic, overseas, search, custom, keyboard, dismiss | 地区抽屉用三列宫格，搜索支持城市、首字母、省份或国家。点选或按回车直接回填，遮罩和返回取消。 public/personas.js:355:3；public/personas.css:161:22 |
-| HID-010 | .wb-preview-sheet / worldbooks/worldbook-detail | DYNAMIC_CLASS_SHEET | global, role, book, paused, selected, skipped, unmatched, recent, dismiss | 从顶栏测触发进入。按朋友模拟，详情仅列本书，保留真实总预算。关闭时取消待发预览。 public/worldbooks.js:345:3；public/worldbooks.css:1:36 |
-| HID-011 | .wb-entry-form / .wb-writer / worldbook-detail | DYNAMIC_CLASS_SHEET | constant, keyword, chips, regex, advanced, writer, keyboard, return | 蓝灯常驻、绿灯关键词，未按回车的词也保存。全屏写返回后检查正文、字数、预算和进阶参数。 public/worldbooks.js:555:3；public/worldbooks.css:1:10 |
+| HID-010 | .wb-preview-sheet / worldbooks/worldbook-detail | DYNAMIC_CLASS_SHEET | global, role, book, paused, selected, skipped, unmatched, recent, dismiss | 从顶栏测触发进入。按朋友模拟，详情仅列本书，保留真实总预算。关闭时取消待发预览。 public/worldbooks.js:346:3；public/worldbooks.css:1:36 |
+| HID-011 | .wb-entry-form / .wb-writer / worldbook-detail | DYNAMIC_CLASS_SHEET | constant, keyword, chips, regex, advanced, writer, keyboard, return | 蓝灯常驻、绿灯关键词，未按回车的词也保存。全屏写返回后检查正文、字数、预算和进阶参数。 public/worldbooks.js:557:3；public/worldbooks.css:1:10 |
 
 ## 弹层调用按 API 对账
 
@@ -244,52 +244,52 @@
 | OVL-00012 | L1 | openModal / title | openPage / global/shared | #overlay | public/app.js:915:12 |
 | OVL-00013 | L1 | openPage / title | openNestedPage / global/shared | #overlay | public/app.js:918:57 |
 | OVL-00014 | L1 | openPage / title | openNestedPage / global/shared | #overlay | public/app.js:919:5 |
-| OVL-00015 | L1 | toast / err.message | el.onclick / global/shared | #toast | public/app.js:987:49 |
-| OVL-00016 | L1 | toast / err.message | button.onclick / global/shared | #toast | public/app.js:1053:14 |
-| OVL-00017 | L1 | toast / error.message | ensureInteractionMetadata / auth | #toast | public/app.js:1062:53 |
-| OVL-00018 | L1 | toast / 正在处理，请稍候 | confirmPageLeave / auth | #toast | public/app.js:1103:48 |
-| OVL-00019 | L1 | confirmDialog / persona?'放弃当前修改？':'有未保存的修改' | confirmPageLeave / auth | #overlay | public/app.js:1104:5 |
-| OVL-00020 | L1 | toast / 这项资料需要联网后查看；已保存的聊天和草稿仍可使用。 | showView / auth | #toast | public/app.js:1122:30 |
-| OVL-00021 | L1 | toast / error.message | showView / auth | #toast | public/app.js:1123:230 |
-| OVL-00022 | L1 | toast / hint | explainMissingModel / auth | #toast | public/app.js:1948:36 |
-| OVL-00023 | L1 | confirmDialog / 聊天模型还没配好，TA 暂时无法回复哦 | explainMissingModel / auth | #overlay | public/app.js:1951:5 |
-| OVL-00024 | L1 | openPage / 历史状态 | button.onclick / global/shared | #overlay | public/app.js:2698:203 |
-| OVL-00025 | L1 | confirmDialog / 删除这条记忆？ | el.onclick / global/shared | #overlay | public/app.js:2701:78 |
-| OVL-00026 | L1 | confirmDialog / 移除这个表情？ | el.onclick / global/shared | #overlay | public/app.js:2710:79 |
-| OVL-00027 | L1 | toast / err.message | bindActionButtons / auth | #toast | public/app.js:2715:267 |
-| OVL-00028 | L1 | toast / 当前为离线只读模式，联网后可编辑资料。 | handleAction / auth | #toast | public/app.js:2718:49 |
-| OVL-00029 | L1 | toast / ({ 'coming-channels':'视频号内容暂未开放','coming-scan':'扫一扫暂未开放','coming-group':'群聊暂未开放','coming-camera':'拍摄暂未开放，可使用「照片」上传图片','coming-call':'音视频通话暂未开放','coming-more':'更多扩展暂未开放','coming-strong-alert':'强提醒暂未开放','coming-pay':'收付款暂未开放','coming-video':'视频通话暂未开放','coming-location':'位置暂未开放','coming-contact-card':'个人名片发送暂未开放','coming-file':'文件发送暂未开放','coming-cards':'卡券暂未开放','coming-music':'音乐暂未开放','coming-gift':'礼物暂未开放','coming-radar':'雷达加朋友暂未开放','coming-phone-contacts':'手机联系人暂未开放' })[action] \|\| '此功能暂未开放' | handleAction / auth | #toast | public/app.js:2741:108 |
-| OVL-00030 | L1 | toast / error.message | handleAction / auth | #toast | public/app.js:2753:39 |
-| OVL-00031 | L1 | confirmDialog / 结束状态？ | handleAction / auth | #overlay | public/app.js:2758:25 |
-| OVL-00032 | L1 | confirmDialog / 加入黑名单？ | handleAction / auth | #overlay | public/app.js:2790:179 |
-| OVL-00033 | L1 | confirmDialog / 删除这位联系人？ | handleAction / auth | #overlay | public/app.js:2795:32 |
-| OVL-00034 | L1 | confirmDialog / 删除选中的消息？ | handleAction / auth | #overlay | public/app.js:2818:173 |
-| OVL-00035 | L1 | confirmDialog / 退出登录？ | handleAction / auth | #overlay | public/app.js:2845:22 |
-| OVL-00036 | L1 | toast / error.message | onError / global/shared | #toast | public/app.js:3003:70 |
-| OVL-00037 | L1 | toast / error.message | withChatModel / auth | #toast | public/app.js:3127:55 |
-| OVL-00038 | L1 | toast / 消息未发送，联网后请再点发送。 | sendMessage / auth | #toast | public/app.js:3133:105 |
-| OVL-00039 | L1 | toast / 正在发送… | sendMessage / auth | #toast | public/app.js:3155:47 |
-| OVL-00040 | L1 | toast / warning | sendMessage / auth | #toast | public/app.js:3161:17 |
-| OVL-00041 | L1 | toast / result.notice | submitOutgoing / auth | #toast | public/app.js:3195:51 |
-| OVL-00042 | L1 | toast / warning?err.message+' '+warning:err.message | submitOutgoing / auth | #toast | public/app.js:3202:7 |
-| OVL-00043 | L1 | openModal / 编辑未确认的消息 | edit / global/shared | #overlay | public/app.js:3241:7 |
-| OVL-00044 | L1 | actionSheet / 这条消息尚未确认送达 | openFailedSend / global/shared | #overlay | public/app.js:3255:5 |
-| OVL-00045 | L1 | confirmDialog / 移除这条未确认消息？ | run / auth | #overlay | public/app.js:3258:53 |
-| OVL-00046 | L1 | toast / 当前为离线只读模式，联网后请再次点击发送。 | sendSticker / global/shared | #toast | public/app.js:3264:47 |
-| OVL-00047 | L1 | toast / 正在发送… | sendSticker / global/shared | #toast | public/app.js:3267:64 |
-| OVL-00048 | L1 | toast / 媒体已过期，请重新选图或录制语音。 | retryMessage / global/shared | #toast | public/app.js:3280:31 |
-| OVL-00049 | L1 | toast / err.message | retryMessage / global/shared | #toast | public/app.js:3289:7 |
-| OVL-00050 | L1 | openModal / id?'编辑记忆':'添加一条记忆' | editMemory / auth | #overlay | public/app.js:3302:5 |
-| OVL-00051 | L1 | toast / 记忆已保存 | editMemory / auth | #toast | public/app.js:3302:382 |
-| OVL-00052 | L1 | toast / 当前为离线只读模式，联网后可编辑联系人资料。 | roleMenu / global/shared | #toast | public/app.js:3306:49 |
-| OVL-00053 | L1 | toast / error.message | roleMenu / global/shared | #toast | public/app.js:3307:219 |
-| OVL-00054 | L1 | actionSheet / roleName(r) | roleMenu / global/shared | #overlay | public/app.js:3309:5 |
-| OVL-00055 | L1 | confirmDialog / 删除这位联系人？ | run / auth | #overlay | public/app.js:3314:42 |
-| OVL-00056 | L1 | toast / 正在保存，请完成后再打开消息 | openIncomingChat / global/shared | #toast | public/app.js:3654:188 |
-| OVL-00057 | L1 | toast / 请先完成或取消录音，再打开消息 | openIncomingChat / global/shared | #toast | public/app.js:3655:41 |
-| OVL-00058 | L1 | toast / 请完成当前操作后再打开消息 | openIncomingChat / global/shared | #toast | public/app.js:3657:62 |
-| OVL-00059 | L1 | confirmDialog / 有未保存的修改 | openIncomingChat / global/shared | #overlay | public/app.js:3679:7 |
-| OVL-00060 | L1 | confirmDialog / 清空聊天记录？ | confirmClearConversation / auth | #overlay | public/app.js:4154:5 |
+| OVL-00015 | L1 | toast / err.message | el.onclick / global/shared | #toast | public/app.js:1015:23 |
+| OVL-00016 | L1 | toast / err.message | button.onclick / global/shared | #toast | public/app.js:1081:14 |
+| OVL-00017 | L1 | toast / error.message | ensureInteractionMetadata / auth | #toast | public/app.js:1090:53 |
+| OVL-00018 | L1 | toast / 正在处理，请稍候 | confirmPageLeave / auth | #toast | public/app.js:1131:48 |
+| OVL-00019 | L1 | confirmDialog / persona?'放弃当前修改？':'有未保存的修改' | confirmPageLeave / auth | #overlay | public/app.js:1132:5 |
+| OVL-00020 | L1 | toast / 这项资料需要联网后查看；已保存的聊天和草稿仍可使用。 | showView / auth | #toast | public/app.js:1150:30 |
+| OVL-00021 | L1 | toast / error.message | showView / auth | #toast | public/app.js:1151:230 |
+| OVL-00022 | L1 | toast / hint | explainMissingModel / auth | #toast | public/app.js:1976:36 |
+| OVL-00023 | L1 | confirmDialog / 聊天模型还没配好，TA 暂时无法回复哦 | explainMissingModel / auth | #overlay | public/app.js:1979:5 |
+| OVL-00024 | L1 | openPage / 历史状态 | button.onclick / global/shared | #overlay | public/app.js:2726:203 |
+| OVL-00025 | L1 | confirmDialog / 删除这条记忆？ | el.onclick / global/shared | #overlay | public/app.js:2729:78 |
+| OVL-00026 | L1 | confirmDialog / 移除这个表情？ | el.onclick / global/shared | #overlay | public/app.js:2738:79 |
+| OVL-00027 | L1 | toast / err.message | bindActionButtons / auth | #toast | public/app.js:2743:267 |
+| OVL-00028 | L1 | toast / 当前为离线只读模式，联网后可编辑资料。 | handleAction / auth | #toast | public/app.js:2746:49 |
+| OVL-00029 | L1 | toast / ({ 'coming-channels':'视频号内容暂未开放','coming-scan':'扫一扫暂未开放','coming-group':'群聊暂未开放','coming-camera':'拍摄暂未开放，可使用「照片」上传图片','coming-call':'音视频通话暂未开放','coming-more':'更多扩展暂未开放','coming-strong-alert':'强提醒暂未开放','coming-pay':'收付款暂未开放','coming-video':'视频通话暂未开放','coming-location':'位置暂未开放','coming-contact-card':'个人名片发送暂未开放','coming-file':'文件发送暂未开放','coming-cards':'卡券暂未开放','coming-music':'音乐暂未开放','coming-gift':'礼物暂未开放','coming-radar':'雷达加朋友暂未开放','coming-phone-contacts':'手机联系人暂未开放' })[action] \|\| '此功能暂未开放' | handleAction / auth | #toast | public/app.js:2769:108 |
+| OVL-00030 | L1 | toast / error.message | handleAction / auth | #toast | public/app.js:2781:39 |
+| OVL-00031 | L1 | confirmDialog / 结束状态？ | handleAction / auth | #overlay | public/app.js:2786:25 |
+| OVL-00032 | L1 | confirmDialog / 加入黑名单？ | handleAction / auth | #overlay | public/app.js:2818:179 |
+| OVL-00033 | L1 | confirmDialog / 删除这位联系人？ | handleAction / auth | #overlay | public/app.js:2823:32 |
+| OVL-00034 | L1 | confirmDialog / 删除选中的消息？ | handleAction / auth | #overlay | public/app.js:2846:173 |
+| OVL-00035 | L1 | confirmDialog / 退出登录？ | handleAction / auth | #overlay | public/app.js:2873:22 |
+| OVL-00036 | L1 | toast / error.message | onError / global/shared | #toast | public/app.js:3031:70 |
+| OVL-00037 | L1 | toast / error.message | withChatModel / auth | #toast | public/app.js:3155:55 |
+| OVL-00038 | L1 | toast / 消息未发送，联网后请再点发送。 | sendMessage / auth | #toast | public/app.js:3161:105 |
+| OVL-00039 | L1 | toast / 正在发送… | sendMessage / auth | #toast | public/app.js:3183:47 |
+| OVL-00040 | L1 | toast / warning | sendMessage / auth | #toast | public/app.js:3189:17 |
+| OVL-00041 | L1 | toast / result.notice | submitOutgoing / auth | #toast | public/app.js:3223:51 |
+| OVL-00042 | L1 | toast / warning?err.message+' '+warning:err.message | submitOutgoing / auth | #toast | public/app.js:3230:7 |
+| OVL-00043 | L1 | openModal / 编辑未确认的消息 | edit / global/shared | #overlay | public/app.js:3269:7 |
+| OVL-00044 | L1 | actionSheet / '这条消息尚未确认送达'+(item.error?' · '+item.error:'') | openFailedSend / global/shared | #overlay | public/app.js:3283:5 |
+| OVL-00045 | L1 | confirmDialog / 移除这条未确认消息？ | run / auth | #overlay | public/app.js:3286:53 |
+| OVL-00046 | L1 | toast / 当前为离线只读模式，联网后请再次点击发送。 | sendSticker / global/shared | #toast | public/app.js:3292:47 |
+| OVL-00047 | L1 | toast / 正在发送… | sendSticker / global/shared | #toast | public/app.js:3295:64 |
+| OVL-00048 | L1 | toast / 媒体已过期，请重新选图或录制语音。 | retryMessage / global/shared | #toast | public/app.js:3308:31 |
+| OVL-00049 | L1 | toast / err.message | retryMessage / global/shared | #toast | public/app.js:3317:7 |
+| OVL-00050 | L1 | openModal / id?'编辑记忆':'添加一条记忆' | editMemory / auth | #overlay | public/app.js:3330:5 |
+| OVL-00051 | L1 | toast / 记忆已保存 | editMemory / auth | #toast | public/app.js:3330:382 |
+| OVL-00052 | L1 | toast / 当前为离线只读模式，联网后可编辑联系人资料。 | roleMenu / global/shared | #toast | public/app.js:3334:49 |
+| OVL-00053 | L1 | toast / error.message | roleMenu / global/shared | #toast | public/app.js:3335:219 |
+| OVL-00054 | L1 | actionSheet / roleName(r) | roleMenu / global/shared | #overlay | public/app.js:3337:5 |
+| OVL-00055 | L1 | confirmDialog / 删除这位联系人？ | run / auth | #overlay | public/app.js:3342:42 |
+| OVL-00056 | L1 | toast / 正在保存，请完成后再打开消息 | openIncomingChat / global/shared | #toast | public/app.js:3709:188 |
+| OVL-00057 | L1 | toast / 请先完成或取消录音，再打开消息 | openIncomingChat / global/shared | #toast | public/app.js:3710:41 |
+| OVL-00058 | L1 | toast / 请完成当前操作后再打开消息 | openIncomingChat / global/shared | #toast | public/app.js:3712:62 |
+| OVL-00059 | L1 | confirmDialog / 有未保存的修改 | openIncomingChat / global/shared | #overlay | public/app.js:3734:7 |
+| OVL-00060 | L1 | confirmDialog / 清空聊天记录？ | confirmClearConversation / auth | #overlay | public/app.js:4210:5 |
 | OVL-00061 | L1 | openNestedPage / title | sheet / global/shared | #overlay | public/classic-entries.js:9:17 |
 | OVL-00062 | L1 | openModal / title | sheet / global/shared | #overlay | public/classic-entries.js:10:10 |
 | OVL-00063 | L3 | toast / error.message | task / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:123:68 |
@@ -311,14 +311,14 @@
 | OVL-00079 | L3 | toast / 记忆已更新 | btn.onclick / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1335:83 |
 | OVL-00080 | L3 | confirmDialog / 删除这条记忆？ | btn.onclick / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:1338:76 |
 | OVL-00081 | L3 | actionSheet / 记忆管理 | manage.onclick / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:1382:34 |
-| OVL-00082 | L3 | toast / ˋ已成功导入 ${res.result.importedCount} 条记忆ˋ+(res.result.skippedDuplicateCount?ˋ（跳过重复 ${res.result.skippedDuplicateCount} 条）ˋ:'') | impForm.onsubmit / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1466:7 |
-| OVL-00083 | L3 | openPage / 我的表情包库 | addRoleStickers / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:1472:5 |
-| OVL-00084 | L3 | toast / res.added?.length?ˋ已提炼 ${res.added.length} 条新记忆ˋ:'暂未发现新的重要记忆' | action / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1512:166 |
-| OVL-00085 | L3 | toast / res.archivedCount?ˋ已合并整理 ${res.archivedCount} 条重复/过期小事ˋ:'当前记忆库已经很整洁了' | action / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1517:7 |
-| OVL-00086 | L3 | openModal / 添加记忆 | action / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:1521:7 |
-| OVL-00087 | L3 | toast / 已保存并锁定记忆 | action / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1524:83 |
-| OVL-00088 | L3 | toast / count?'已开始下载 '+count+' 条记忆':'记忆备份已开始下载' | action / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1535:53 |
-| OVL-00089 | L3 | actionSheet / 选择时区 | pickTimezone / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:1542:5 |
+| OVL-00082 | L3 | toast / ˋ已成功导入 ${res.result.importedCount} 条记忆ˋ+(res.result.skippedDuplicateCount?ˋ（跳过重复 ${res.result.skippedDuplicateCount} 条）ˋ:'') | impForm.onsubmit / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1472:7 |
+| OVL-00083 | L3 | openPage / 我的表情包库 | addRoleStickers / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:1478:5 |
+| OVL-00084 | L3 | toast / res.added?.length?ˋ已提炼 ${res.added.length} 条新记忆ˋ:'暂未发现新的重要记忆' | action / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1518:166 |
+| OVL-00085 | L3 | toast / res.archivedCount?ˋ已合并整理 ${res.archivedCount} 条重复/过期小事ˋ:'当前记忆库已经很整洁了' | action / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1523:7 |
+| OVL-00086 | L3 | openModal / 添加记忆 | action / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:1527:7 |
+| OVL-00087 | L3 | toast / 已保存并锁定记忆 | action / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1530:83 |
+| OVL-00088 | L3 | toast / count?'已开始下载 '+count+' 条记忆':'记忆备份已开始下载' | action / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1541:53 |
+| OVL-00089 | L3 | actionSheet / 选择时区 | pickTimezone / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:1548:5 |
 | OVL-00090 | L3 | openPage / title | page / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:31:49 |
 | OVL-00091 | L4 | toast / text \|\| '此功能暂未开放' | unavailable / moments, moment-album, ledger, wallet, favorites, services | #toast | public/features.js:50:31 |
 | OVL-00092 | L4 | toast / error.message \|\| '操作失败，请稍后重试' | run / moments, ledger, favorites, moment-album | #toast | public/features.js:70:50 |
@@ -327,308 +327,308 @@
 | OVL-00095 | L3 | openPhoto / images[index] | bindAlbumPhotos / moments, moment-album, ledger, wallet, favorites, services | .lightbox | public/features.js:133:26 |
 | OVL-00096 | L3 | detailPage / 搜索朋友圈 | searchOwnMoments / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:182:5 |
 | OVL-00097 | L3 | actionSheet /  | openMomentCamera / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:364:5 |
-| OVL-00098 | L3 | openNestedPage / title | momentSelectionPage / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:413:5 |
-| OVL-00099 | L3 | momentSelectionPage / 选择标签 | pickMomentTags / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:433:18 |
-| OVL-00100 | L4 | toast / 每次最多选择 200 位朋友 | pickMomentTags / moments, moment-album, ledger, wallet, favorites, services | #toast | public/features.js:445:30 |
-| OVL-00101 | L3 | momentSelectionPage / title | pickMomentFriends / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:452:18 |
-| OVL-00102 | L4 | toast / 每次最多选择 200 位朋友 | pickMomentFriends / moments, moment-album, ledger, wallet, favorites, services | #toast | public/features.js:459:74 |
-| OVL-00103 | L3 | momentSelectionPage / 谁可以看 | pickMomentPrivacy / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:475:18 |
-| OVL-00104 | L3 | openModal / privatePost ? '私密发表' : '发表朋友圈' | composeMoment / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:514:5 |
-| OVL-00105 | L3 | openPhoto / images[index] | drawImages / moments, ledger, favorites, moment-album | .lightbox | public/features.js:540:110 |
-| OVL-00106 | L4 | toast / 已移除不在可见范围内的提醒朋友 | composeMoment / moments, moment-album, ledger, wallet, favorites, services | #toast | public/features.js:575:39 |
-| OVL-00107 | L4 | toast / 请先在“通讯录 → 新的朋友”添加朋友 | generateMoment / moments, moment-album, ledger, wallet, favorites, services | #toast | public/features.js:583:33 |
-| OVL-00108 | L3 | openModal / 邀请角色发动态 | generateMoment / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:584:5 |
-| OVL-00109 | L4 | toast / 已邀请，生成后会出现在朋友圈 | generateMoment / moments, moment-album, ledger, wallet, favorites, services | #toast | public/features.js:588:7 |
-| OVL-00110 | L3 | detailPage / 朋友圈管理 | manageMoments / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:594:5 |
-| OVL-00111 | L3 | detailPage / 朋友圈封面 | previewCover / moments, ledger, favorites, moment-album | #overlay | public/features.js:606:5 |
-| OVL-00112 | L3 | openPhoto / cover | updatePreview / moments, ledger, favorites, moment-album | .lightbox | public/features.js:615:47 |
-| OVL-00113 | L4 | toast / 朋友圈封面已更换 | input.onchange / moments, moment-album, ledger, wallet, favorites, services | #toast | public/features.js:633:9 |
-| OVL-00114 | L4 | toast / 正在保存朋友圈封面，请稍候 | change.onclick / moments, moment-album, ledger, wallet, favorites, services | #toast | public/features.js:640:51 |
-| OVL-00115 | L4 | toast / 这条朋友圈已无法查看 | momentDetail / moments, ledger, favorites, moment-album | #toast | public/features.js:648:47 |
-| OVL-00116 | L3 | detailPage / 消息 | momentNotifications / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:696:5 |
-| OVL-00117 | L4 | toast / warning | saveDrafts / moments, ledger, favorites, moment-album | #toast | public/features.js:758:9 |
-| OVL-00118 | L4 | toast / 这条评论已删除，无法回复 | commentMoment / moments, ledger, favorites, moment-album | #toast | public/features.js:796:35 |
-| OVL-00119 | L3 | actionSheet /  | bindMoments / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:979:45 |
-| OVL-00120 | L3 | openPhoto / images[index] | bindMomentCards / moments, ledger, favorites, moment-album | .lightbox | public/features.js:1077:201 |
-| OVL-00121 | L3 | actionSheet /  | bindMomentComments / moments, ledger, favorites, moment-album | #overlay | public/features.js:1082:57 |
-| OVL-00122 | L3 | openModal / id ? '编辑账目' : '记一笔' | editLedger / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:1114:5 |
-| OVL-00123 | L3 | openModal / 拍照记账 | recognizeLedger / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:1120:5 |
-| OVL-00124 | L4 | toast / ˋ已确认 ${drafts.filter(item => item._saved).length} 笔账目ˋ | recognizeLedger / moments, moment-album, ledger, wallet, favorites, services | #toast | public/features.js:1139:64 |
-| OVL-00125 | L3 | detailPage / 零钱 | walletBalance / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:1238:5 |
-| OVL-00126 | L3 | detailPage / 零钱明细 | walletBills / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:1270:5 |
-| OVL-00127 | L3 | confirmDialog / redpacket?'退还红包？':'退还转账？' | bindWalletTransaction / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:1307:50 |
-| OVL-00128 | L4 | toast / 这笔交易记录不存在 | walletTransaction / moments, moment-album, ledger, wallet, favorites, services | #toast | public/features.js:1314:58 |
-| OVL-00129 | L3 | detailPage / redpacket ? '红包详情' : '转账详情' | walletTransaction / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:1326:5 |
-| OVL-00130 | L4 | toast / 先去通讯录添加一个角色 | walletTransfer / moments, moment-album, ledger, wallet, favorites, services | #toast | public/features.js:1337:33 |
-| OVL-00131 | L3 | detailPage / 选择朋友 | walletTransfer / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:1341:7 |
-| OVL-00132 | L3 | openPage / isRedpacket ? '发红包' : '转账' | walletTransfer / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:1364:5 |
-| OVL-00133 | L3 | openChildDialog / noteDialog | walletTransfer / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:1401:13 |
-| OVL-00134 | L4 | toast / 祝福语最多100字 | walletTransfer / moments, moment-album, ledger, wallet, favorites, services | #toast | public/features.js:1503:46 |
-| OVL-00135 | L3 | openPhoto / images[index] | bindFavoriteMedia / moments, ledger, favorites, moment-album | .lightbox | public/features.js:1614:382 |
-| OVL-00136 | L4 | toast / 这条收藏已删除 | favoriteDetail / moments, ledger, favorites, moment-album | #toast | public/features.js:1618:23 |
-| OVL-00137 | L3 | actionSheet /  | button.onclick / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:1637:7 |
-| OVL-00138 | L4 | toast / 原消息已删除，收藏内容仍然保留 | run / moments, ledger, favorites, moment-album | #toast | public/features.js:1638:165 |
-| OVL-00139 | L3 | openPhoto / images[index] | drawImages / moments, ledger, favorites, moment-album | .lightbox | public/features.js:1676:108 |
-| OVL-00140 | L4 | toast / 每次最多选择 100 条 | toggle / moments, ledger, favorites, moment-album | #toast | public/features.js:1748:147 |
-| OVL-00141 | L4 | toast / 每次最多选择 100 条，请缩小筛选范围 | bindFavorites / moments, moment-album, ledger, wallet, favorites, services | #toast | public/features.js:1753:68 |
-| OVL-00142 | L3 | actionSheet /  | menu / moments, ledger, favorites, moment-album | #overlay | public/features.js:1771:133 |
-| OVL-00143 | L3 | toast / error.message \|\| '图片处理失败' | confirmBtn.onclick / profile, role-config | #toast | public/life-crop.js:359:11 |
-| OVL-00144 | L3 | toast / error.message \|\| '图片读取失败' | originalBtn.onclick / profile, role-config | #toast | public/life-crop.js:373:13 |
-| OVL-00145 | L3 | openChildDialog / dialog | pick / profile, role-config | #overlay | public/life-crop.js:479:14 |
-| OVL-00146 | L3 | openModal / cfg.title | pick / profile, role-config | #overlay | public/life-crop.js:481:9 |
-| OVL-00147 | L3 | openModal / title | openLifeView / role-config, life-workbench | #overlay | public/life-ui.js:139:5 |
-| OVL-00148 | L3 | openLifeView / 全天日程 | openTimeline / role-config, life-workbench | #overlay | public/life-ui.js:160:7 |
-| OVL-00149 | L3 | openLifeView / 全天日程 | openTimeline / role-config, life-workbench | #overlay | public/life-ui.js:188:18 |
-| OVL-00150 | L3 | openLifeView / 选择月份 | monthPicker / role-config, life-workbench | #overlay | public/life-ui.js:252:18 |
-| OVL-00151 | L3 | openLifeView / albumDate(day)+' · '+count+' 张' | openAlbumDay / role-config, life-workbench | #overlay | public/life-ui.js:328:18 |
-| OVL-00152 | L3 | openPhoto / images[index] | body.onclick / role-config, life-workbench | .lightbox | public/life-ui.js:352:19 |
-| OVL-00153 | L3 | toast / 正在保存，请稍候 | perform / role-config, life-workbench | #toast | public/life-ui.js:535:39 |
-| OVL-00154 | L3 | toast / 正在保存，请稍候 | perform / role-config, life-workbench | #toast | public/life-ui.js:537:21 |
-| OVL-00155 | L3 | confirmDialog / restore?'恢复生活档案？':'生成生活档案？' | perform / role-config, life-workbench | #overlay | public/life-ui.js:541:7 |
-| OVL-00156 | L3 | toast / restore?'生活档案已恢复':'生活档案已生成' | perform / role-config, life-workbench | #toast | public/life-ui.js:547:11 |
-| OVL-00157 | L3 | openLifeView / outfitLabel(outfitType) | perform / role-config, life-workbench | #overlay | public/life-ui.js:555:7 |
-| OVL-00158 | L3 | openLifeView / 筛选季节 | perform / role-config, life-workbench | #overlay | public/life-ui.js:571:20 |
-| OVL-00159 | L3 | openLifeView / 跳转页码 | perform / role-config, life-workbench | #overlay | public/life-ui.js:583:20 |
-| OVL-00160 | L3 | toast / ˋ已导入 ${result.added} 套${result.duplicates?ˋ，跳过 ${result.duplicates} 张重复图片ˋ:''}ˋ | perform / role-config, life-workbench | #toast | public/life-ui.js:599:11 |
-| OVL-00161 | L3 | actionSheet /  | perform / role-config, life-workbench | #overlay | public/life-ui.js:611:7 |
-| OVL-00162 | L3 | confirmDialog / 移除这套穿搭？ | run / role-config, life-workbench | #overlay | public/life-ui.js:611:61 |
-| OVL-00163 | L3 | toast / 已移除穿搭 | run / role-config, life-workbench | #toast | public/life-ui.js:615:9 |
-| OVL-00164 | L3 | toast / ui.notice | perform / role-config, life-workbench | #toast | public/life-ui.js:638:20 |
-| OVL-00165 | L3 | toast / error.message | perform / role-config, life-workbench | #toast | public/life-ui.js:639:42 |
-| OVL-00166 | L3 | openLifeView / 表情预览 | showLibrary / role-config, life-workbench | #overlay | public/life-ui.js:652:61 |
-| OVL-00167 | L3 | toast / error.message | input.onchange / role-config, life-workbench | #toast | public/life-ui.js:695:22 |
-| OVL-00168 | L3 | openPhoto / images[index] | button.onclick / role-config, life-workbench | .lightbox | public/life-ui.js:755:11 |
-| OVL-00169 | L1 | toast / ˋ消息快到上限了（${count}/50000），可以清空一些不需要的聊天记录ˋ | check / global/shared | #toast | public/message-limit.js:12:99 |
-| OVL-00170 | L3 | toast / status.hint | finishChatSelection / engine-home, providers | #toast | public/model-settings.js:12:23 |
-| OVL-00171 | L3 | toast / 主模型已在别处更改，请重新确认。 | finishChatSelection / engine-home, providers | #toast | public/model-settings.js:13:30 |
-| OVL-00172 | L3 | toast / 已设为聊天主模型，现在可以去聊天啦 | finishChatSelection / engine-home, providers | #toast | public/model-settings.js:14:5 |
-| OVL-00173 | L3 | toast / error.message | run / engine-home, providers | #toast | public/model-settings.js:52:59 |
-| OVL-00174 | L3 | actionSheet / ˋ「${names.join('、')}」的密钥已在其他窗口修改。本次修改尚未保存。ˋ | confirmKeyChange / engine-home, providers | #overlay | public/model-settings.js:59:5 |
-| OVL-00175 | L3 | openModal / title | sheet / engine-home, providers | #overlay | public/model-settings.js:65:5 |
-| OVL-00176 | L3 | actionSheet / name | button.onclick / engine-home, providers | #overlay | public/model-settings.js:469:7 |
-| OVL-00177 | L3 | confirmDialog / 删除服务商？ | removeSource / engine-home, providers | #overlay | public/model-settings.js:499:5 |
-| OVL-00178 | L3 | toast / 服务商已删除 | removeSource / engine-home, providers | #toast | public/model-settings.js:512:7 |
-| OVL-00179 | L3 | toast / 正在测试连接… | testCardModel / engine-home, providers | #toast | public/model-settings.js:526:7 |
-| OVL-00180 | L3 | toast / result.models.some(item=>item.model===model.model)?'连接成功，列表中有此型号。未调用生图。':'连接成功，列表中未找到此型号。未调用生图。' | testCardModel / engine-home, providers | #toast | public/model-settings.js:531:9 |
-| OVL-00181 | L3 | toast / ˋ模型 ${model.model} 测试通过，耗时 ${Math.round(performance.now()-started)} msˋ | testCardModel / engine-home, providers | #toast | public/model-settings.js:535:7 |
-| OVL-00182 | L3 | confirmDialog / 放弃本次修改？ | discard.onclick / engine-home, providers | #overlay | public/model-settings.js:594:25 |
-| OVL-00183 | L3 | confirmDialog / 移除模型？ | body.onclick / engine-home, providers | #overlay | public/model-settings.js:684:7 |
-| OVL-00184 | L3 | toast / 已取消图片转述绑定 | persist / engine-home, providers | #toast | public/model-settings.js:717:9 |
-| OVL-00185 | L3 | toast / source.key?'密钥已保存':'已保存' | persist / engine-home, providers | #toast | public/model-settings.js:719:35 |
-| OVL-00186 | L3 | toast / 设置已保存 | saveCompression / engine-home, providers | #toast | public/model-settings.js:951:176 |
-| OVL-00187 | L3 | toast / 最多选择 20 个回退模型 | input.onchange / engine-home, providers | #toast | public/model-settings.js:978:153 |
-| OVL-00188 | L3 | toast / '已切换为'+preset.title | btn.onclick / engine-home, providers | #toast | public/model-settings.js:1017:83 |
-| OVL-00189 | L3 | toast / 转述要求已保存 | form.onsubmit / engine-home, providers | #toast | public/model-settings.js:1053:11 |
-| OVL-00190 | L3 | actionSheet / '密钥已保存，对话尚未验证。请稍后重新填写对话密钥再试。'+extra | editRelay / engine-home, providers | #overlay | public/model-settings.js:1109:9 |
-| OVL-00191 | L3 | toast / '已帮你选好 '+chatStatus().model.model+extra | editRelay / engine-home, providers | #toast | public/model-settings.js:1112:9 |
-| OVL-00192 | L3 | toast / '密钥已保存。请到「发现 → 模型配置」选择聊天主模型。'+extra | editRelay / engine-home, providers | #toast | public/model-settings.js:1117:9 |
-| OVL-00193 | L3 | toast / extra?'密钥已保存。'+extra:'密钥已保存' | editRelay / engine-home, providers | #toast | public/model-settings.js:1119:7 |
-| OVL-00194 | L3 | toast / error.message | leaveSource / engine-home, providers | #toast | public/model-settings.js:1160:60 |
-| OVL-00195 | L3 | confirmDialog / 有未保存的修改 | leaveSource / engine-home, providers | #overlay | public/model-settings.js:1164:5 |
-| OVL-00196 | L3 | toast / error.message | loadPreview / role-personas, role-persona-detail | #toast | public/personas.js:100:7 |
-| OVL-00197 | L3 | toast / ˋ已导入「${item.name}」到「我的设定」ˋ | importBuiltin / role-personas, role-persona-detail | #toast | public/personas.js:130:7 |
-| OVL-00198 | L3 | toast / error.message | importBuiltin / role-personas, role-persona-detail | #toast | public/personas.js:132:30 |
-| OVL-00199 | L3 | toast / 这份人设已删除 | openEditor / role-personas, role-persona-detail | #toast | public/personas.js:188:25 |
-| OVL-00200 | L3 | openModal / title | sheet / role-personas, role-persona-detail | #overlay | public/personas.js:259:5 |
-| OVL-00201 | L3 | toast / error.message | input.onchange / role-personas, role-persona-detail | #toast | public/personas.js:448:50 |
-| OVL-00202 | L3 | actionSheet / 更换头像 | avatarMenu / role-personas, role-persona-detail | #overlay | public/personas.js:473:5 |
-| OVL-00203 | L3 | openPage / 核心人设 | writePrompt / role-personas, role-persona-detail | #overlay | public/personas.js:507:5 |
-| OVL-00204 | L3 | confirmDialog / 替换核心人设？ | upload.onclick / role-personas, role-persona-detail | #overlay | public/personas.js:532:7 |
-| OVL-00205 | L3 | toast / 这份人设已删除 | createFriend / role-personas, role-persona-detail | #toast | public/personas.js:538:21 |
-| OVL-00206 | L3 | confirmDialog / '已创建好友「'+item.name+'」' | createFriend / role-personas, role-persona-detail | #overlay | public/personas.js:555:7 |
-| OVL-00207 | L3 | toast / error.message | createFriend / role-personas, role-persona-detail | #toast | public/personas.js:557:19 |
-| OVL-00208 | L3 | openPickerSheet / 导入人设卡 | pickForFriend / role-personas, role-persona-detail | .picker-sheet | public/personas.js:563:5 |
-| OVL-00209 | L3 | toast / 这份人设已删除 | el.onclick / role-personas, role-persona-detail | #toast | public/personas.js:570:29 |
-| OVL-00210 | L3 | toast / 请先填写名字 | saveEditor / role-personas, role-persona-detail | #toast | public/personas.js:597:30 |
-| OVL-00211 | L3 | toast / 请先填写核心人设 | saveEditor / role-personas, role-persona-detail | #toast | public/personas.js:598:32 |
-| OVL-00212 | L3 | toast / 人设已保存 | save / role-personas, role-persona-detail | #toast | public/personas.js:622:14 |
-| OVL-00213 | L3 | toast / error.message | save / role-personas, role-persona-detail | #toast | public/personas.js:623:21 |
-| OVL-00214 | L3 | actionSheet / 保存人设 | saveEditor / role-personas, role-persona-detail | #overlay | public/personas.js:628:7 |
-| OVL-00215 | L3 | toast / 暂时无法获取本机设备码，请重试 | openMarketActivation / role-personas, role-persona-detail | #toast | public/personas.js:726:25 |
-| OVL-00216 | L3 | openModal / ˋ激活「${item.name}」ˋ | openMarketActivation / role-personas, role-persona-detail | #overlay | public/personas.js:728:5 |
-| OVL-00217 | L3 | toast / ˋ「${item.name}」已激活并加入设定仓库ˋ | openMarketActivation / role-personas, role-persona-detail | #toast | public/personas.js:745:7 |
-| OVL-00218 | L3 | toast / 已复制 | copyBtn.onclick / role-personas, role-persona-detail | #toast | public/personas.js:751:80 |
-| OVL-00219 | L3 | actionSheet / 新建 | el.onclick / role-personas, role-persona-detail | #overlay | public/personas.js:803:28 |
-| OVL-00220 | L3 | actionSheet / item.name | menu / role-personas, role-persona-detail | #overlay | public/personas.js:823:5 |
-| OVL-00221 | L3 | confirmDialog / 删除这份设定？ | run / role-personas, role-persona-detail | #overlay | public/personas.js:823:134 |
-| OVL-00222 | L3 | openModal / id?'编辑设定':'新建设定' | edit / role-personas, role-persona-detail | #overlay | public/personas.js:832:5 |
-| OVL-00223 | L3 | toast / 设定已保存 | edit / role-personas, role-persona-detail | #toast | public/personas.js:835:129 |
-| OVL-00224 | L3 | confirmDialog / 放弃本次修改？ | edit / role-personas, role-persona-detail | #overlay | public/personas.js:836:133 |
-| OVL-00225 | L3 | openChildDialog / dialog | file.onchange / role-personas, role-persona-detail | #overlay | public/personas.js:857:15 |
-| OVL-00226 | L3 | actionSheet / folder.name | folderMenu / role-personas, role-persona-detail | #overlay | public/personas.js:874:5 |
-| OVL-00227 | L3 | confirmDialog / 删除这个文件夹？ | run / role-personas, role-persona-detail | #overlay | public/personas.js:874:69 |
-| OVL-00228 | L3 | openModal / 绑定好友 | bindFriends / role-personas, role-persona-detail | #overlay | public/personas.js:900:5 |
-| OVL-00229 | L3 | openModal / 角色人设 | editRolePrompt / role-personas, role-persona-detail | #overlay | public/personas.js:907:5 |
-| OVL-00230 | L3 | toast / 角色人设已保存 | editRolePrompt / role-personas, role-persona-detail | #toast | public/personas.js:910:7 |
-| OVL-00231 | L1 | openPickerSheet / title | open / global/shared | .picker-sheet | public/picker-sheet.js:49:7 |
-| OVL-00232 | L1 | openPickerSheet / title | openCalendar / global/shared | .picker-sheet | public/picker-sheet.js:66:5 |
-| OVL-00233 | L1 | openPickerSheet / title | openTime / global/shared | .picker-sheet | public/picker-sheet.js:90:5 |
-| OVL-00234 | L3 | openModal / title | openEditor / role-reminders, engine-module:scheduler | #overlay | public/reminder-ui.js:196:5 |
-| OVL-00235 | L3 | toast / job?'提醒已更新':'提醒已创建' | openEditor / role-reminders, engine-module:scheduler | #toast | public/reminder-ui.js:204:63 |
-| OVL-00236 | L3 | confirmDialog / 删除这个提醒？ | button.onclick / role-reminders, engine-module:scheduler | #overlay | public/reminder-ui.js:233:11 |
-| OVL-00237 | L3 | openChildDialog / dialog | openWardrobeModal / role-config:schedule, role-schedule | #overlay | public/schedule-ui.js:73:9 |
-| OVL-00238 | L3 | toast / 穿搭已保存 | editWardrobe / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:99:7 |
-| OVL-00239 | L3 | openPage / (item.id?'编辑':'新增')+(isPromise?'约定':'我的事项') | editMatter / role-config:schedule, role-schedule | #overlay | public/schedule-ui.js:147:73 |
-| OVL-00240 | L3 | toast / 已保存 | editMatter / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:147:1013 |
-| OVL-00241 | L3 | openPage / event.id?'编辑长期事件':'新增长期事件' | editEvent / role-config:schedule, role-schedule | #overlay | public/schedule-ui.js:148:35 |
-| OVL-00242 | L3 | toast / 长期事件已保存 | editEvent / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:148:794 |
-| OVL-00243 | L3 | openPage / u.view.plan?'重写未来安排':'生成今日日程' | generate / role-config:schedule, role-schedule | #overlay | public/schedule-ui.js:149:109 |
-| OVL-00244 | L3 | toast / u.view.plan?'日程已更新':'日程已生成' | generate / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:149:538 |
-| OVL-00245 | L3 | toast / e.message | run / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:150:466 |
-| OVL-00246 | L3 | confirmDialog / 恢复生活档案？ | b.onclick / role-config:schedule, role-schedule | #overlay | public/schedule-ui.js:150:1390 |
-| OVL-00247 | L3 | toast / 生活档案已恢复 | b.onclick / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:150:1498 |
-| OVL-00248 | L3 | confirmDialog / 生成生活档案？ | b.onclick / role-config:schedule, role-schedule | #overlay | public/schedule-ui.js:150:1561 |
-| OVL-00249 | L3 | toast / 生活档案已生成 | b.onclick / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:150:1665 |
-| OVL-00250 | L3 | confirmDialog / 删除这套穿搭？ | b.onclick / role-config:schedule, role-schedule | #overlay | public/schedule-ui.js:150:1747 |
-| OVL-00251 | L3 | toast / a==='collect'?'已收藏到衣柜':'已更新' | b.onclick / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:150:1972 |
-| OVL-00252 | L3 | toast / 生活档案已保存 | profile.onsubmit / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:159:241 |
-| OVL-00253 | L3 | toast / 此好友设置已保存 | settings.onsubmit / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:159:691 |
-| OVL-00254 | L3 | openPage / 表情含义 | openDetail / stickers, role-stickers | #overlay | public/stickers.js:13:5 |
-| OVL-00255 | L4 | toast / 动图读取失败，可手动填写含义 | analyze / stickers, role-stickers | #toast | public/stickers.js:58:63 |
-| OVL-00256 | L4 | toast / 请先配置图片转述模型，或手动标注表情含义 | complete.onclick / stickers, role-stickers | #toast | public/stickers.js:74:11 |
-| OVL-00257 | L4 | toast / error.message | complete.onclick / stickers, role-stickers | #toast | public/stickers.js:76:21 |
-| OVL-00258 | L3 | toast / 保存时长已更新 | accept / storage | #toast | public/storage-ui.js:43:150 |
-| OVL-00259 | L3 | openModal / 确认缩短保存时长 | confirm / storage | #overlay | public/storage-ui.js:47:5 |
-| OVL-00260 | L3 | confirmDialog / 清理本机缓存？ | clearNativeCache / storage | #overlay | public/storage-ui.js:60:31 |
-| OVL-00261 | L3 | confirmDialog / '更新到 v' + version + '？' | installButton.onclick / about, settings | #overlay | public/updates.js:181:7 |
-| OVL-00262 | L4 | toast / error.message | load / engine-usage | #toast | public/usage-ui.js:40:62 |
-| OVL-00263 | L3 | openModal / title | sheet / engine-usage | #overlay | public/usage-ui.js:162:5 |
-| OVL-00264 | L3 | actionSheet / 记录状态 | pickStatus / engine-usage | #overlay | public/usage-ui.js:190:25 |
-| OVL-00265 | L3 | actionSheet / 调用用途 | pickPurpose / engine-usage | #overlay | public/usage-ui.js:191:26 |
-| OVL-00266 | L3 | actionSheet / 统计时间 | button.onclick / engine-usage | #overlay | public/usage-ui.js:198:48 |
-| OVL-00267 | L3 | openModal / 批量导入穿搭 | open / role-config:wardrobe | #overlay | public/wardrobe-import.js:66:5 |
-| OVL-00268 | L3 | openModal / 试聊触发预览 | openTester / worldbooks, worldbook-detail | #overlay | public/worldbooks.js:347:5 |
-| OVL-00269 | L3 | openModal / 世界书设置 | openGlobalSettings / worldbooks, worldbook-detail | #overlay | public/worldbooks.js:403:5 |
-| OVL-00270 | L3 | toast / 世界书设置已保存 | openGlobalSettings / worldbooks, worldbook-detail | #toast | public/worldbooks.js:417:7 |
-| OVL-00271 | L3 | openModal / existing ? '编辑世界书' : '新建世界书' | openBookModal / worldbooks, worldbook-detail | #overlay | public/worldbooks.js:486:5 |
-| OVL-00272 | L3 | toast / 世界书已创建，现在可以添加词条 | openBookModal / worldbooks, worldbook-detail | #toast | public/worldbooks.js:504:11 |
-| OVL-00273 | L3 | toast / existing ? '已保存修改' : '世界书已创建' | openBookModal / worldbooks, worldbook-detail | #toast | public/worldbooks.js:509:7 |
-| OVL-00274 | L3 | openNestedPage / 设定内容 | openWriter / worldbooks, worldbook-detail | #overlay | public/worldbooks.js:534:5 |
-| OVL-00275 | L3 | toast / 这条词条已删除 | openEntryModal / worldbooks, worldbook-detail | #toast | public/worldbooks.js:559:35 |
-| OVL-00276 | L3 | openModal / existing ? '编辑词条' : '添加词条' | openEntryModal / worldbooks, worldbook-detail | #overlay | public/worldbooks.js:645:5 |
-| OVL-00277 | L3 | toast / existing ? '词条已更新' : '词条已添加' | openEntryModal / worldbooks, worldbook-detail | #toast | public/worldbooks.js:700:7 |
-| OVL-00278 | L3 | actionSheet / book.name | openBookMenu / worldbooks, worldbook-detail | #overlay | public/worldbooks.js:814:5 |
-| OVL-00279 | L3 | confirmDialog / '删除「' + book.name + '」？' | run / worldbooks, worldbook-detail | #overlay | public/worldbooks.js:820:20 |
-| OVL-00280 | L3 | toast / 世界书已删除 | run / worldbooks, worldbook-detail | #toast | public/worldbooks.js:828:11 |
-| OVL-00281 | L3 | actionSheet / entry.title | openEntryMenu / worldbooks, worldbook-detail | #overlay | public/worldbooks.js:838:5 |
-| OVL-00282 | L3 | confirmDialog / '删除词条「' + entry.title + '」？' | run / worldbooks, worldbook-detail | #overlay | public/worldbooks.js:843:20 |
-| OVL-00283 | L3 | toast / 词条已删除 | run / worldbooks, worldbook-detail | #toast | public/worldbooks.js:846:11 |
-| OVL-00284 | L3 | toast / 正在导出世界书 JSON | exportBookJson / worldbooks, worldbook-detail | #toast | public/worldbooks.js:889:5 |
-| OVL-00285 | L3 | toast / JSON 文件不能超过 4 MB | handleImportFile / worldbooks, worldbook-detail | #toast | public/worldbooks.js:902:40 |
-| OVL-00286 | L3 | toast / 无法读取所选文件 | handleImportFile / worldbooks, worldbook-detail | #toast | public/worldbooks.js:904:47 |
-| OVL-00287 | L3 | toast / JSON 格式有误，请检查文件内容 | handleImportFile / worldbooks, worldbook-detail | #toast | public/worldbooks.js:906:48 |
-| OVL-00288 | L3 | toast / error.message | handleImportFile / worldbooks, worldbook-detail | #toast | public/worldbooks.js:910:21 |
-| OVL-00289 | L3 | openModal / 确认导入世界书 | handleImportFile / worldbooks, worldbook-detail | #overlay | public/worldbooks.js:929:5 |
-| OVL-00290 | L3 | toast / 服务器未返回导入条数，请在书架核对 | handleImportFile / worldbooks, worldbook-detail | #toast | public/worldbooks.js:940:16 |
-| OVL-00291 | L3 | toast / '已导入 ' + result.importedCount + ' 条词条' + importSkipNote(result.skipped) + (scope==='roles'?'。请点「修改范围」绑定朋友后生效':'') | handleImportFile / worldbooks, worldbook-detail | #toast | public/worldbooks.js:942:7 |
-| OVL-00292 | L3 | toast / 已更新关联世界书 | openRoleBinder / worldbooks, worldbook-detail | #toast | public/worldbooks.js:992:20 |
-| OVL-00293 | L3 | openModal / 关联世界书 | openRoleBinder / worldbooks, worldbook-detail | #overlay | public/worldbooks.js:995:5 |
-| OVL-00294 | L3 | toast / 世界书已恢复开启 | el.onclick / worldbooks, worldbook-detail | #toast | public/worldbooks.js:1056:15 |
-| OVL-00295 | L3 | toast / err && err.message ? err.message : '操作失败' | el.onclick / worldbooks, worldbook-detail | #toast | public/worldbooks.js:1075:11 |
-| OVL-00296 | L2 | toast / 这段聊天记录请联网后查看。 | requestChatPage / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:220:7 |
-| OVL-00297 | L2 | toast / error.message | requestChatPage / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:241:35 |
-| OVL-00298 | L2 | toast / error.message | activateChatPages / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:266:173 |
-| OVL-00299 | L2 | actionSheet / roleName(r) | conversationMenu / chat, chat-search, global-search | #overlay | src/web/app/chat-actions.js:329:5 |
-| OVL-00300 | L2 | toast / 已从会话列表隐藏，通讯录中仍可找到 | run / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:345:118 |
-| OVL-00301 | L2 | toast / err.message | el.onclick / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:357:157 |
-| OVL-00302 | L2 | confirmDialog / 删除该聊天？ | el.onclick / chat, chat-search, global-search | #overlay | src/web/app/chat-actions.js:435:107 |
-| OVL-00303 | L2 | toast / err.message | el.onclick / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:435:446 |
-| OVL-00304 | L2 | toast / 每次最多选择 100 条消息 | toggleSelectedMessage / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:453:106 |
-| OVL-00305 | L2 | toast / 每次最多选择 100 条消息 | selectMessageRange / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:459:22 |
-| OVL-00306 | L2 | toast / 图片或语音已过期，无法转发；保留的文字可以复制。 | forwardMessages / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:462:77 |
-| OVL-00307 | L2 | toast / 已转发 | forwardMessages / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:468:129 |
-| OVL-00308 | L2 | openPage / 文字消息 | readTextMessage / chat, chat-search, global-search | #overlay | src/web/app/chat-actions.js:484:5 |
-| OVL-00309 | L2 | toast / err.message | el.onclick / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:558:132 |
-| OVL-00310 | L2 | toast / 语音已过期 | el.onclick / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:594:323 |
-| OVL-00311 | L2 | toast / 未找到这笔交易的详情 | el.onclick / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:594:554 |
-| OVL-00312 | L2 | toast / 图片已过期 | el.onclick / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:594:747 |
-| OVL-00313 | L2 | lightbox / src | el.onclick / chat, chat-search, global-search | .lightbox | src/web/app/chat-actions.js:594:1097 |
-| OVL-00314 | L2 | toast / message.meta.expired.kind==='image'?'图片已过期，请重新选图发送。'+(message.type==='text'?'原文可长按复制。':''):'语音已过期，请重新录制。' | explainExpiredSend / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:614:5 |
-| OVL-00315 | L2 | confirmDialog / 重新发送？ | confirmRetry / chat, chat-search, global-search | #overlay | src/web/app/chat-actions.js:629:7 |
-| OVL-00316 | L2 | toast / 图片或语音已过期，无法收藏；保留的文字可以复制。 | run / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:644:191 |
-| OVL-00317 | L2 | toast / 已加入收藏 | run / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:644:268 |
-| OVL-00318 | L2 | toast / 已添加到表情 | run / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:645:151 |
-| OVL-00319 | L2 | confirmDialog / 撤回这条消息？ | run / chat, chat-search, global-search | #overlay | src/web/app/chat-actions.js:658:221 |
-| OVL-00320 | L2 | confirmDialog / 删除这条消息？ | run / chat, chat-search, global-search | #overlay | src/web/app/chat-actions.js:659:67 |
-| OVL-00321 | L2 | toast / err.message | el.onclick / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:690:261 |
-| OVL-00322 | L2 | confirmDialog / 替换当前草稿？ | reeditMessage / chat, chat-search, global-search | #overlay | src/web/app/chat-actions.js:695:32 |
-| OVL-00323 | L2 | toast / 图片已过期 | el.onclick / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:709:205 |
-| OVL-00324 | L2 | lightbox / src | el.onclick / chat, chat-search, global-search | .lightbox | src/web/app/chat-actions.js:709:432 |
-| OVL-00325 | L2 | toast / 语音已过期 | el.onclick / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:710:161 |
-| OVL-00326 | L2 | openNestedPage / 聊天记录 | openForwardDetails / chat, chat-search, global-search | #overlay | src/web/app/chat-actions.js:715:5 |
-| OVL-00327 | L2 | toast / 已离开聊天，图片没有发送 | chooseComposerFiles / chat, profile, stickers | #toast | src/web/app/media-upload.js:254:114 |
-| OVL-00328 | L2 | toast / 已离开聊天，图片没有发送 | useChatImage / chat, profile, stickers | #toast | src/web/app/media-upload.js:263:19 |
-| OVL-00329 | L2 | toast / 已换为新选的图片 | useChatImage / chat, profile, stickers | #toast | src/web/app/media-upload.js:264:29 |
-| OVL-00330 | L2 | toast / 已离开聊天，图片没有发送 | useChatImage / chat, profile, stickers | #toast | src/web/app/media-upload.js:271:21 |
-| OVL-00331 | L2 | toast / error.message | useChatImage / chat, profile, stickers | #toast | src/web/app/media-upload.js:275:37 |
-| OVL-00332 | L2 | toast / 正在发送图片，请稍候 | sendDesktopImages / chat, profile, stickers | #toast | src/web/app/media-upload.js:284:30 |
-| OVL-00333 | L2 | confirmDialog / ˋ发送这 ${files.length} 张图片？ˋ | sendDesktopImages / chat, profile, stickers | #overlay | src/web/app/media-upload.js:292:5 |
-| OVL-00334 | L2 | toast / error.message | sendDesktopImages / chat, profile, stickers | #toast | src/web/app/media-upload.js:308:35 |
-| OVL-00335 | L2 | toast / ˋ已确认发送 ${sent} 张，请检查剩余图片ˋ | sendDesktopImages / chat, profile, stickers | #toast | src/web/app/media-upload.js:311:53 |
-| OVL-00336 | L2 | toast / 图片已过期 | save.onclick / chat, profile, stickers | #toast | src/web/app/media-upload.js:379:66 |
-| OVL-00337 | L2 | toast / 已开始保存图片 | save.onclick / chat, profile, stickers | #toast | src/web/app/media-upload.js:379:778 |
-| OVL-00338 | L2 | toast / '保存图片失败：'+error.message | save.onclick / chat, profile, stickers | #toast | src/web/app/media-upload.js:379:809 |
-| OVL-00339 | L2 | toast / 图片已过期，无法转发。 | forward.onclick / chat, profile, stickers | #toast | src/web/app/media-upload.js:381:41 |
-| OVL-00340 | L2 | openNestedPage / 转发给朋友 | forward.onclick / chat, profile, stickers | #overlay | src/web/app/media-upload.js:384:7 |
-| OVL-00341 | L2 | toast / 已转发 | forward.onclick / chat, profile, stickers | #toast | src/web/app/media-upload.js:385:131 |
-| OVL-00342 | L2 | toast / 图片已过期，无法收藏。 | favorite.onclick / chat, profile, stickers | #toast | src/web/app/media-upload.js:389:41 |
-| OVL-00343 | L2 | toast / 已加入收藏 | favorite.onclick / chat, profile, stickers | #toast | src/web/app/media-upload.js:391:77 |
-| OVL-00344 | L2 | toast / err.message | favorite.onclick / chat, profile, stickers | #toast | src/web/app/media-upload.js:392:18 |
-| OVL-00345 | L2 | toast / 正在添加表情，请稍候 | uploadStickers / chat, profile, stickers | #toast | src/web/app/media-upload.js:613:41 |
-| OVL-00346 | L2 | toast / ˋ表情库最多 200 张，还能添加 ${remaining} 张，这次选了 ${fresh} 张新表情ˋ | uploadStickers / chat, profile, stickers | #toast | src/web/app/media-upload.js:625:104 |
-| OVL-00347 | L2 | toast / added?added<files.length?ˋ已添加 ${added} 个表情，${files.length-added} 个重复未添加ˋ:ˋ已添加 ${added} 个表情ˋ:'所选表情已在表情库中，未重复添加' | uploadStickers / chat, profile, stickers | #toast | src/web/app/media-upload.js:629:7 |
-| OVL-00348 | L2 | toast / err.message | uploadStickers / chat, profile, stickers | #toast | src/web/app/media-upload.js:630:43 |
-| OVL-00349 | L3 | toast / '已切换到「' + target.name + '」' | handleSkinAction / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:141:28 |
-| OVL-00350 | L3 | toast / error.message | refreshSkinActivation / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:158:64 |
-| OVL-00351 | L3 | toast / error.message | selectSkin / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:163:51 |
-| OVL-00352 | L3 | toast / 浏览器未能保存皮肤选择 | selectSkin / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:167:7 |
-| OVL-00353 | L3 | openModal / '激活'+label+'皮肤' | activateSkin / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:186:5 |
-| OVL-00354 | L3 | toast / label+'皮肤已激活' | activateSkin / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:200:18 |
-| OVL-00355 | L3 | toast / 状态已设置 | form.onsubmit / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:256:9 |
-| OVL-00356 | L3 | toast / err.message | form.onsubmit / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:258:112 |
-| OVL-00357 | L3 | toast / '已打开'+result.route+'，请按这一步的说明设置。' | button.onclick / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:315:182 |
-| OVL-00358 | L3 | toast / error.message | button.onclick / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:315:237 |
-| OVL-00359 | L3 | toast / error.message | runtimeSwitch.onchange / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:316:570 |
-| OVL-00360 | L3 | toast / error.message | control.onchange / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:325:48 |
-| OVL-00361 | L3 | toast / error.message | lockscreen.onchange / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:328:323 |
-| OVL-00362 | L3 | toast / error.message | bubbles.onchange / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:329:280 |
-| OVL-00363 | L3 | toast / error.message\|\|'锁屏通知开启失败，请稍后再试' | pushToggle.onchange / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:371:125 |
-| OVL-00364 | L3 | toast / 测试通知已发送，可锁屏或稍等片刻查看 | testBtn.onclick / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:382:59 |
-| OVL-00365 | L3 | toast / error.message\|\|'测试通知发送失败，请稍后再试' | testBtn.onclick / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:383:22 |
-| OVL-00366 | L3 | toast / error.message | enabled.onchange / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:397:85 |
-| OVL-00367 | L3 | toast / error.message\|\|'暂时无法保存通知设置' | changePrivacy / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:419:32 |
-| OVL-00368 | L3 | openModal / 设置备注和标签 | editContactRemark / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:442:5 |
-| OVL-00369 | L3 | openPage / 个人头像 | previewProfileAvatar / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:477:5 |
-| OVL-00370 | L3 | toast / 正在保存头像，请稍候 | choose.onclick / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:480:49 |
-| OVL-00371 | L3 | toast / '头像：'+err.message | file.onchange / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:497:39 |
-| OVL-00372 | L3 | confirmDialog / 移除头像？ | form.querySelector('[data-avatar-remove]').onclick / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:500:60 |
-| OVL-00373 | L3 | openModal / isPat?'设置拍一拍':labels[key] | editProfileField / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:515:5 |
-| OVL-00374 | L3 | openModal / 连接诊断 | openConnectionDiagnostics / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:531:5 |
-| OVL-00375 | L3 | toast / 许可文件读取失败，请重试 | license.onclick / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:583:32 |
-| OVL-00376 | L3 | openModal / 设置聊天背景 | editChatBackground / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:685:5 |
-| OVL-00377 | L3 | toast / error.message | file.onchange / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:717:61 |
-| OVL-00378 | L3 | toast / toastMessage | copyText / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:722:60 |
-| OVL-00379 | L3 | toast / copied?toastMessage:'浏览器不支持复制，请手动选择文本' | copyText / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:723:237 |
-| OVL-00380 | L3 | toast / ˋ${label}：${err.message}ˋ | file.onchange / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:748:39 |
-| OVL-00381 | L3 | openModal / 个人资料 | editProfile / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:770:5 |
-| OVL-00382 | L3 | toast / 个人资料已保存 | editProfile / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:777:7 |
-| OVL-00383 | L3 | openPage / 性别 | editProfileGender / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:784:5 |
-| OVL-00384 | L3 | openModal / id?'编辑角色资料':'添加新的朋友' | editRole / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:810:5 |
-| OVL-00385 | L3 | toast / 角色资料已保存 | editRole / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:822:29 |
-| OVL-00386 | L3 | toast / 角色资料已保存 | editRole / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:826:23 |
-| OVL-00387 | L3 | openModal / TA 的声音 | editRoleVoice / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:895:5 |
-| OVL-00388 | L3 | toast / 语音设置已保存 | editRoleVoice / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:898:52 |
-| OVL-00389 | L3 | toast / err.message | loadVoices / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:915:19 |
-| OVL-00390 | L3 | openModal / 日常联系 | editRoleOutreach / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:928:5 |
-| OVL-00391 | L3 | toast / 日常联系设置已保存 | editRoleOutreach / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:932:52 |
-| OVL-00392 | L3 | openModal / 导出备份 | downloadBackup / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:936:5 |
-| OVL-00393 | L3 | toast / partial?'已开始下载可用资料，缺少 '+result.missingMediaCount+' 个媒体原件。请保留旧备份':'备份已开始下载，请在浏览器下载列表查看进度' | downloadBackup / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:942:9 |
-| OVL-00394 | L3 | toast / missing?'备份中缺少 '+missing+' 个媒体原件，请保留旧备份':'备份已开始下载' | downloadBackup / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:955:25 |
-| OVL-00395 | L3 | toast / 请先升级屁屁机服务，再恢复 .tar 备份 | input.onchange / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:962:133 |
-| OVL-00396 | L3 | toast / 旧格式 JSON 备份不能超过 88 MB | input.onchange / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:962:205 |
-| OVL-00397 | L3 | openModal / 恢复这份备份？ | input.onchange / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:978:9 |
-| OVL-00398 | L3 | toast / '数据已恢复'+restored+skipped+(checkKeys?'，请在「发现 → 模型仓库」检查密钥':'') | input.onchange / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:991:11 |
-| OVL-00399 | L3 | toast / err instanceof SyntaxError?'这不是有效的 JSON 备份文件':err.message | input.onchange / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:995:18 |
+| OVL-00098 | L3 | openNestedPage / title | momentSelectionPage / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:401:5 |
+| OVL-00099 | L3 | momentSelectionPage / 选择标签 | pickMomentTags / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:421:18 |
+| OVL-00100 | L4 | toast / 每次最多选择 200 位朋友 | pickMomentTags / moments, moment-album, ledger, wallet, favorites, services | #toast | public/features.js:433:30 |
+| OVL-00101 | L3 | momentSelectionPage / title | pickMomentFriends / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:440:18 |
+| OVL-00102 | L4 | toast / 每次最多选择 200 位朋友 | pickMomentFriends / moments, moment-album, ledger, wallet, favorites, services | #toast | public/features.js:447:74 |
+| OVL-00103 | L3 | momentSelectionPage / 谁可以看 | pickMomentPrivacy / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:463:18 |
+| OVL-00104 | L3 | openModal / privatePost ? '私密发表' : '发表朋友圈' | composeMoment / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:502:5 |
+| OVL-00105 | L3 | openPhoto / images[index] | drawImages / moments, ledger, favorites, moment-album | .lightbox | public/features.js:528:110 |
+| OVL-00106 | L4 | toast / 已移除不在可见范围内的提醒朋友 | composeMoment / moments, moment-album, ledger, wallet, favorites, services | #toast | public/features.js:563:39 |
+| OVL-00107 | L4 | toast / 请先在“通讯录 → 新的朋友”添加朋友 | generateMoment / moments, moment-album, ledger, wallet, favorites, services | #toast | public/features.js:571:33 |
+| OVL-00108 | L3 | openModal / 邀请角色发动态 | generateMoment / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:572:5 |
+| OVL-00109 | L4 | toast / 已邀请，生成后会出现在朋友圈 | generateMoment / moments, moment-album, ledger, wallet, favorites, services | #toast | public/features.js:576:7 |
+| OVL-00110 | L3 | detailPage / 朋友圈管理 | manageMoments / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:582:5 |
+| OVL-00111 | L4 | toast / 正在保存朋友圈封面，请稍候 | chooseOwnCover / moments, moment-album, ledger, wallet, favorites, services | #toast | public/features.js:594:46 |
+| OVL-00112 | L3 | detailPage / 朋友圈封面 | previewCover / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:600:5 |
+| OVL-00113 | L3 | openPhoto / cover | updatePreview / moments, moment-album, ledger, wallet, favorites, services | .lightbox | public/features.js:609:47 |
+| OVL-00114 | L4 | toast / 朋友圈封面已更换 | applyFile / moments, moment-album, ledger, wallet, favorites, services | #toast | public/features.js:625:9 |
+| OVL-00115 | L4 | toast / 正在保存朋友圈封面，请稍候 | change.onclick / moments, moment-album, ledger, wallet, favorites, services | #toast | public/features.js:632:51 |
+| OVL-00116 | L4 | toast / 这条朋友圈已无法查看 | momentDetail / moments, ledger, favorites, moment-album | #toast | public/features.js:645:47 |
+| OVL-00117 | L3 | detailPage / 消息 | momentNotifications / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:693:5 |
+| OVL-00118 | L4 | toast / warning | saveDrafts / moments, ledger, favorites, moment-album | #toast | public/features.js:755:9 |
+| OVL-00119 | L4 | toast / 这条评论已删除，无法回复 | commentMoment / moments, ledger, favorites, moment-album | #toast | public/features.js:793:35 |
+| OVL-00120 | L3 | actionSheet /  | bindMoments / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:976:45 |
+| OVL-00121 | L3 | openPhoto / images[index] | bindMomentCards / moments, ledger, favorites, moment-album | .lightbox | public/features.js:1074:201 |
+| OVL-00122 | L3 | actionSheet /  | bindMomentComments / moments, ledger, favorites, moment-album | #overlay | public/features.js:1079:57 |
+| OVL-00123 | L3 | openModal / id ? '编辑账目' : '记一笔' | editLedger / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:1112:5 |
+| OVL-00124 | L3 | openModal / 拍照记账 | recognizeLedger / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:1118:5 |
+| OVL-00125 | L4 | toast / ˋ已确认 ${drafts.filter(item => item._saved).length} 笔账目ˋ | recognizeLedger / moments, moment-album, ledger, wallet, favorites, services | #toast | public/features.js:1137:64 |
+| OVL-00126 | L3 | detailPage / 零钱 | walletBalance / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:1241:5 |
+| OVL-00127 | L3 | detailPage / 零钱明细 | walletBills / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:1273:5 |
+| OVL-00128 | L3 | confirmDialog / redpacket?'退还红包？':'退还转账？' | bindWalletTransaction / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:1310:50 |
+| OVL-00129 | L4 | toast / 这笔交易记录不存在 | walletTransaction / moments, moment-album, ledger, wallet, favorites, services | #toast | public/features.js:1317:58 |
+| OVL-00130 | L3 | detailPage / redpacket ? '红包详情' : '转账详情' | walletTransaction / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:1329:5 |
+| OVL-00131 | L4 | toast / 先去通讯录添加一个角色 | walletTransfer / moments, moment-album, ledger, wallet, favorites, services | #toast | public/features.js:1340:33 |
+| OVL-00132 | L3 | detailPage / 选择朋友 | walletTransfer / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:1344:7 |
+| OVL-00133 | L3 | openPage / isRedpacket ? '发红包' : '转账' | walletTransfer / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:1367:5 |
+| OVL-00134 | L3 | openChildDialog / noteDialog | walletTransfer / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:1404:13 |
+| OVL-00135 | L4 | toast / 祝福语最多100字 | walletTransfer / moments, moment-album, ledger, wallet, favorites, services | #toast | public/features.js:1506:46 |
+| OVL-00136 | L3 | openPhoto / images[index] | bindFavoriteMedia / moments, ledger, favorites, moment-album | .lightbox | public/features.js:1636:382 |
+| OVL-00137 | L4 | toast / 这条收藏已删除 | favoriteDetail / moments, ledger, favorites, moment-album | #toast | public/features.js:1640:23 |
+| OVL-00138 | L3 | actionSheet /  | button.onclick / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:1659:7 |
+| OVL-00139 | L4 | toast / 原消息已删除，收藏内容仍然保留 | run / moments, ledger, favorites, moment-album | #toast | public/features.js:1660:165 |
+| OVL-00140 | L3 | openPhoto / images[index] | drawImages / moments, ledger, favorites, moment-album | .lightbox | public/features.js:1698:108 |
+| OVL-00141 | L4 | toast / 每次最多选择 100 条 | toggle / moments, ledger, favorites, moment-album | #toast | public/features.js:1770:147 |
+| OVL-00142 | L4 | toast / 每次最多选择 100 条，请缩小筛选范围 | bindFavorites / moments, moment-album, ledger, wallet, favorites, services | #toast | public/features.js:1775:68 |
+| OVL-00143 | L3 | actionSheet /  | menu / moments, ledger, favorites, moment-album | #overlay | public/features.js:1793:133 |
+| OVL-00144 | L3 | toast / error.message \|\| '图片处理失败' | confirmBtn.onclick / profile, role-config | #toast | public/life-crop.js:359:11 |
+| OVL-00145 | L3 | toast / error.message \|\| '图片读取失败' | originalBtn.onclick / profile, role-config | #toast | public/life-crop.js:373:13 |
+| OVL-00146 | L3 | openChildDialog / dialog | pick / profile, role-config | #overlay | public/life-crop.js:479:14 |
+| OVL-00147 | L3 | openModal / cfg.title | pick / profile, role-config | #overlay | public/life-crop.js:481:9 |
+| OVL-00148 | L3 | openModal / title | openLifeView / role-config, life-workbench | #overlay | public/life-ui.js:139:5 |
+| OVL-00149 | L3 | openLifeView / 全天日程 | openTimeline / role-config, life-workbench | #overlay | public/life-ui.js:160:7 |
+| OVL-00150 | L3 | openLifeView / 全天日程 | openTimeline / role-config, life-workbench | #overlay | public/life-ui.js:188:18 |
+| OVL-00151 | L3 | openLifeView / 选择月份 | monthPicker / role-config, life-workbench | #overlay | public/life-ui.js:252:18 |
+| OVL-00152 | L3 | openLifeView / albumDate(day)+' · '+count+' 张' | openAlbumDay / role-config, life-workbench | #overlay | public/life-ui.js:328:18 |
+| OVL-00153 | L3 | openPhoto / images[index] | body.onclick / role-config, life-workbench | .lightbox | public/life-ui.js:352:19 |
+| OVL-00154 | L3 | toast / 正在保存，请稍候 | perform / role-config, life-workbench | #toast | public/life-ui.js:535:39 |
+| OVL-00155 | L3 | toast / 正在保存，请稍候 | perform / role-config, life-workbench | #toast | public/life-ui.js:537:21 |
+| OVL-00156 | L3 | confirmDialog / restore?'恢复生活档案？':'生成生活档案？' | perform / role-config, life-workbench | #overlay | public/life-ui.js:541:7 |
+| OVL-00157 | L3 | toast / restore?'生活档案已恢复':'生活档案已生成' | perform / role-config, life-workbench | #toast | public/life-ui.js:547:11 |
+| OVL-00158 | L3 | openLifeView / outfitLabel(outfitType) | perform / role-config, life-workbench | #overlay | public/life-ui.js:555:7 |
+| OVL-00159 | L3 | openLifeView / 筛选季节 | perform / role-config, life-workbench | #overlay | public/life-ui.js:571:20 |
+| OVL-00160 | L3 | openLifeView / 跳转页码 | perform / role-config, life-workbench | #overlay | public/life-ui.js:583:20 |
+| OVL-00161 | L3 | toast / ˋ已导入 ${result.added} 套${result.duplicates?ˋ，跳过 ${result.duplicates} 张重复图片ˋ:''}ˋ | perform / role-config, life-workbench | #toast | public/life-ui.js:599:11 |
+| OVL-00162 | L3 | actionSheet /  | perform / role-config, life-workbench | #overlay | public/life-ui.js:611:7 |
+| OVL-00163 | L3 | confirmDialog / 移除这套穿搭？ | run / role-config, life-workbench | #overlay | public/life-ui.js:611:61 |
+| OVL-00164 | L3 | toast / 已移除穿搭 | run / role-config, life-workbench | #toast | public/life-ui.js:615:9 |
+| OVL-00165 | L3 | toast / ui.notice | perform / role-config, life-workbench | #toast | public/life-ui.js:638:20 |
+| OVL-00166 | L3 | toast / error.message | perform / role-config, life-workbench | #toast | public/life-ui.js:639:42 |
+| OVL-00167 | L3 | openLifeView / 表情预览 | showLibrary / role-config, life-workbench | #overlay | public/life-ui.js:652:61 |
+| OVL-00168 | L3 | toast / error.message | input.onchange / role-config, life-workbench | #toast | public/life-ui.js:695:22 |
+| OVL-00169 | L3 | openPhoto / images[index] | button.onclick / role-config, life-workbench | .lightbox | public/life-ui.js:755:11 |
+| OVL-00170 | L1 | toast / ˋ消息快到上限了（${count}/50000），可以清空一些不需要的聊天记录ˋ | check / global/shared | #toast | public/message-limit.js:12:99 |
+| OVL-00171 | L3 | toast / status.hint | finishChatSelection / engine-home, providers | #toast | public/model-settings.js:12:23 |
+| OVL-00172 | L3 | toast / 主模型已在别处更改，请重新确认。 | finishChatSelection / engine-home, providers | #toast | public/model-settings.js:13:30 |
+| OVL-00173 | L3 | toast / 已设为聊天主模型，现在可以去聊天啦 | finishChatSelection / engine-home, providers | #toast | public/model-settings.js:14:5 |
+| OVL-00174 | L3 | toast / error.message | run / engine-home, providers | #toast | public/model-settings.js:52:59 |
+| OVL-00175 | L3 | actionSheet / ˋ「${names.join('、')}」的密钥已在其他窗口修改。本次修改尚未保存。ˋ | confirmKeyChange / engine-home, providers | #overlay | public/model-settings.js:59:5 |
+| OVL-00176 | L3 | openModal / title | sheet / engine-home, providers | #overlay | public/model-settings.js:65:5 |
+| OVL-00177 | L3 | actionSheet / name | button.onclick / engine-home, providers | #overlay | public/model-settings.js:469:7 |
+| OVL-00178 | L3 | confirmDialog / 删除服务商？ | removeSource / engine-home, providers | #overlay | public/model-settings.js:499:5 |
+| OVL-00179 | L3 | toast / 服务商已删除 | removeSource / engine-home, providers | #toast | public/model-settings.js:512:7 |
+| OVL-00180 | L3 | toast / 正在测试连接… | testCardModel / engine-home, providers | #toast | public/model-settings.js:526:7 |
+| OVL-00181 | L3 | toast / result.models.some(item=>item.model===model.model)?'连接成功，列表中有此型号。未调用生图。':'连接成功，列表中未找到此型号。未调用生图。' | testCardModel / engine-home, providers | #toast | public/model-settings.js:531:9 |
+| OVL-00182 | L3 | toast / ˋ模型 ${model.model} 测试通过，耗时 ${Math.round(performance.now()-started)} msˋ | testCardModel / engine-home, providers | #toast | public/model-settings.js:535:7 |
+| OVL-00183 | L3 | confirmDialog / 放弃本次修改？ | discard.onclick / engine-home, providers | #overlay | public/model-settings.js:594:25 |
+| OVL-00184 | L3 | confirmDialog / 移除模型？ | body.onclick / engine-home, providers | #overlay | public/model-settings.js:684:7 |
+| OVL-00185 | L3 | toast / 已取消图片转述绑定 | persist / engine-home, providers | #toast | public/model-settings.js:717:9 |
+| OVL-00186 | L3 | toast / source.key?'密钥已保存':'已保存' | persist / engine-home, providers | #toast | public/model-settings.js:719:35 |
+| OVL-00187 | L3 | toast / 设置已保存 | saveCompression / engine-home, providers | #toast | public/model-settings.js:951:176 |
+| OVL-00188 | L3 | toast / 最多选择 20 个回退模型 | input.onchange / engine-home, providers | #toast | public/model-settings.js:978:153 |
+| OVL-00189 | L3 | toast / '已切换为'+preset.title | btn.onclick / engine-home, providers | #toast | public/model-settings.js:1017:83 |
+| OVL-00190 | L3 | toast / 转述要求已保存 | form.onsubmit / engine-home, providers | #toast | public/model-settings.js:1053:11 |
+| OVL-00191 | L3 | actionSheet / '密钥已保存，对话尚未验证。请稍后重新填写对话密钥再试。'+extra | editRelay / engine-home, providers | #overlay | public/model-settings.js:1109:9 |
+| OVL-00192 | L3 | toast / '已帮你选好 '+chatStatus().model.model+extra | editRelay / engine-home, providers | #toast | public/model-settings.js:1112:9 |
+| OVL-00193 | L3 | toast / '密钥已保存。请到「发现 → 模型配置」选择聊天主模型。'+extra | editRelay / engine-home, providers | #toast | public/model-settings.js:1117:9 |
+| OVL-00194 | L3 | toast / extra?'密钥已保存。'+extra:'密钥已保存' | editRelay / engine-home, providers | #toast | public/model-settings.js:1119:7 |
+| OVL-00195 | L3 | toast / error.message | leaveSource / engine-home, providers | #toast | public/model-settings.js:1160:60 |
+| OVL-00196 | L3 | confirmDialog / 有未保存的修改 | leaveSource / engine-home, providers | #overlay | public/model-settings.js:1164:5 |
+| OVL-00197 | L3 | toast / error.message | loadPreview / role-personas, role-persona-detail | #toast | public/personas.js:100:7 |
+| OVL-00198 | L3 | toast / ˋ已导入「${item.name}」到「我的设定」ˋ | importBuiltin / role-personas, role-persona-detail | #toast | public/personas.js:130:7 |
+| OVL-00199 | L3 | toast / error.message | importBuiltin / role-personas, role-persona-detail | #toast | public/personas.js:132:30 |
+| OVL-00200 | L3 | toast / 这份人设已删除 | openEditor / role-personas, role-persona-detail | #toast | public/personas.js:188:25 |
+| OVL-00201 | L3 | openModal / title | sheet / role-personas, role-persona-detail | #overlay | public/personas.js:259:5 |
+| OVL-00202 | L3 | toast / error.message | chooseFile / role-personas, role-persona-detail | #toast | public/personas.js:445:71 |
+| OVL-00203 | L3 | actionSheet / 更换头像 | avatarMenu / role-personas, role-persona-detail | #overlay | public/personas.js:469:5 |
+| OVL-00204 | L3 | openPage / 核心人设 | writePrompt / role-personas, role-persona-detail | #overlay | public/personas.js:503:5 |
+| OVL-00205 | L3 | confirmDialog / 替换核心人设？ | upload.onclick / role-personas, role-persona-detail | #overlay | public/personas.js:528:7 |
+| OVL-00206 | L3 | toast / 这份人设已删除 | createFriend / role-personas, role-persona-detail | #toast | public/personas.js:534:21 |
+| OVL-00207 | L3 | confirmDialog / '已创建好友「'+item.name+'」' | createFriend / role-personas, role-persona-detail | #overlay | public/personas.js:551:7 |
+| OVL-00208 | L3 | toast / error.message | createFriend / role-personas, role-persona-detail | #toast | public/personas.js:553:19 |
+| OVL-00209 | L3 | openPickerSheet / 导入人设卡 | pickForFriend / role-personas, role-persona-detail | .picker-sheet | public/personas.js:559:5 |
+| OVL-00210 | L3 | toast / 这份人设已删除 | el.onclick / role-personas, role-persona-detail | #toast | public/personas.js:566:29 |
+| OVL-00211 | L3 | toast / 请先填写名字 | saveEditor / role-personas, role-persona-detail | #toast | public/personas.js:593:30 |
+| OVL-00212 | L3 | toast / 请先填写核心人设 | saveEditor / role-personas, role-persona-detail | #toast | public/personas.js:594:32 |
+| OVL-00213 | L3 | toast / 人设已保存 | save / role-personas, role-persona-detail | #toast | public/personas.js:618:14 |
+| OVL-00214 | L3 | toast / error.message | save / role-personas, role-persona-detail | #toast | public/personas.js:619:21 |
+| OVL-00215 | L3 | actionSheet / 保存人设 | saveEditor / role-personas, role-persona-detail | #overlay | public/personas.js:624:7 |
+| OVL-00216 | L3 | toast / 暂时无法获取本机设备码，请重试 | openMarketActivation / role-personas, role-persona-detail | #toast | public/personas.js:722:25 |
+| OVL-00217 | L3 | openModal / ˋ激活「${item.name}」ˋ | openMarketActivation / role-personas, role-persona-detail | #overlay | public/personas.js:724:5 |
+| OVL-00218 | L3 | toast / ˋ「${item.name}」已激活并加入设定仓库ˋ | openMarketActivation / role-personas, role-persona-detail | #toast | public/personas.js:741:7 |
+| OVL-00219 | L3 | toast / 已复制 | copyBtn.onclick / role-personas, role-persona-detail | #toast | public/personas.js:747:80 |
+| OVL-00220 | L3 | actionSheet / 新建 | el.onclick / role-personas, role-persona-detail | #overlay | public/personas.js:799:28 |
+| OVL-00221 | L3 | actionSheet / item.name | menu / role-personas, role-persona-detail | #overlay | public/personas.js:819:5 |
+| OVL-00222 | L3 | confirmDialog / 删除这份设定？ | run / role-personas, role-persona-detail | #overlay | public/personas.js:819:134 |
+| OVL-00223 | L3 | openModal / id?'编辑设定':'新建设定' | edit / role-personas, role-persona-detail | #overlay | public/personas.js:828:5 |
+| OVL-00224 | L3 | toast / 设定已保存 | edit / role-personas, role-persona-detail | #toast | public/personas.js:831:129 |
+| OVL-00225 | L3 | confirmDialog / 放弃本次修改？ | edit / role-personas, role-persona-detail | #overlay | public/personas.js:832:133 |
+| OVL-00226 | L3 | openChildDialog / dialog | file.onchange / role-personas, role-persona-detail | #overlay | public/personas.js:853:15 |
+| OVL-00227 | L3 | actionSheet / folder.name | folderMenu / role-personas, role-persona-detail | #overlay | public/personas.js:870:5 |
+| OVL-00228 | L3 | confirmDialog / 删除这个文件夹？ | run / role-personas, role-persona-detail | #overlay | public/personas.js:870:69 |
+| OVL-00229 | L3 | openModal / 绑定好友 | bindFriends / role-personas, role-persona-detail | #overlay | public/personas.js:896:5 |
+| OVL-00230 | L3 | openModal / 角色人设 | editRolePrompt / role-personas, role-persona-detail | #overlay | public/personas.js:903:5 |
+| OVL-00231 | L3 | toast / 角色人设已保存 | editRolePrompt / role-personas, role-persona-detail | #toast | public/personas.js:906:7 |
+| OVL-00232 | L1 | openPickerSheet / title | open / global/shared | .picker-sheet | public/picker-sheet.js:49:7 |
+| OVL-00233 | L1 | openPickerSheet / title | openCalendar / global/shared | .picker-sheet | public/picker-sheet.js:66:5 |
+| OVL-00234 | L1 | openPickerSheet / title | openTime / global/shared | .picker-sheet | public/picker-sheet.js:90:5 |
+| OVL-00235 | L3 | openModal / title | openEditor / role-reminders, engine-module:scheduler | #overlay | public/reminder-ui.js:196:5 |
+| OVL-00236 | L3 | toast / job?'提醒已更新':'提醒已创建' | openEditor / role-reminders, engine-module:scheduler | #toast | public/reminder-ui.js:204:63 |
+| OVL-00237 | L3 | confirmDialog / 删除这个提醒？ | button.onclick / role-reminders, engine-module:scheduler | #overlay | public/reminder-ui.js:233:11 |
+| OVL-00238 | L3 | openChildDialog / dialog | openWardrobeModal / role-config:schedule, role-schedule | #overlay | public/schedule-ui.js:73:9 |
+| OVL-00239 | L3 | toast / 穿搭已保存 | editWardrobe / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:99:7 |
+| OVL-00240 | L3 | openPage / (item.id?'编辑':'新增')+(isPromise?'约定':'我的事项') | editMatter / role-config:schedule, role-schedule | #overlay | public/schedule-ui.js:147:73 |
+| OVL-00241 | L3 | toast / 已保存 | editMatter / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:147:1013 |
+| OVL-00242 | L3 | openPage / event.id?'编辑长期事件':'新增长期事件' | editEvent / role-config:schedule, role-schedule | #overlay | public/schedule-ui.js:148:35 |
+| OVL-00243 | L3 | toast / 长期事件已保存 | editEvent / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:148:794 |
+| OVL-00244 | L3 | openPage / u.view.plan?'重写未来安排':'生成今日日程' | generate / role-config:schedule, role-schedule | #overlay | public/schedule-ui.js:149:109 |
+| OVL-00245 | L3 | toast / u.view.plan?'日程已更新':'日程已生成' | generate / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:149:538 |
+| OVL-00246 | L3 | toast / e.message | run / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:150:466 |
+| OVL-00247 | L3 | confirmDialog / 恢复生活档案？ | b.onclick / role-config:schedule, role-schedule | #overlay | public/schedule-ui.js:150:1390 |
+| OVL-00248 | L3 | toast / 生活档案已恢复 | b.onclick / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:150:1498 |
+| OVL-00249 | L3 | confirmDialog / 生成生活档案？ | b.onclick / role-config:schedule, role-schedule | #overlay | public/schedule-ui.js:150:1561 |
+| OVL-00250 | L3 | toast / 生活档案已生成 | b.onclick / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:150:1665 |
+| OVL-00251 | L3 | confirmDialog / 删除这套穿搭？ | b.onclick / role-config:schedule, role-schedule | #overlay | public/schedule-ui.js:150:1747 |
+| OVL-00252 | L3 | toast / a==='collect'?'已收藏到衣柜':'已更新' | b.onclick / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:150:1972 |
+| OVL-00253 | L3 | toast / 生活档案已保存 | profile.onsubmit / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:159:241 |
+| OVL-00254 | L3 | toast / 此好友设置已保存 | settings.onsubmit / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:159:691 |
+| OVL-00255 | L3 | openPage / 表情含义 | openDetail / stickers, role-stickers | #overlay | public/stickers.js:13:5 |
+| OVL-00256 | L4 | toast / 动图读取失败，可手动填写含义 | analyze / stickers, role-stickers | #toast | public/stickers.js:58:63 |
+| OVL-00257 | L4 | toast / 请先配置图片转述模型，或手动标注表情含义 | complete.onclick / stickers, role-stickers | #toast | public/stickers.js:74:11 |
+| OVL-00258 | L4 | toast / error.message | complete.onclick / stickers, role-stickers | #toast | public/stickers.js:76:21 |
+| OVL-00259 | L3 | toast / 保存时长已更新 | accept / storage | #toast | public/storage-ui.js:43:150 |
+| OVL-00260 | L3 | openModal / 确认缩短保存时长 | confirm / storage | #overlay | public/storage-ui.js:47:5 |
+| OVL-00261 | L3 | confirmDialog / 清理本机缓存？ | clearNativeCache / storage | #overlay | public/storage-ui.js:60:31 |
+| OVL-00262 | L3 | confirmDialog / '更新到 v' + version + '？' | installButton.onclick / about, settings | #overlay | public/updates.js:212:7 |
+| OVL-00263 | L4 | toast / error.message | load / engine-usage | #toast | public/usage-ui.js:41:62 |
+| OVL-00264 | L4 | toast / message | copyCheckup / engine-usage | #toast | public/usage-ui.js:149:33 |
+| OVL-00265 | L3 | openModal / title | sheet / engine-usage | #overlay | public/usage-ui.js:185:5 |
+| OVL-00266 | L3 | actionSheet / 记录状态 | pickStatus / engine-usage | #overlay | public/usage-ui.js:214:25 |
+| OVL-00267 | L3 | actionSheet / 调用用途 | pickPurpose / engine-usage | #overlay | public/usage-ui.js:215:26 |
+| OVL-00268 | L3 | actionSheet / 统计时间 | button.onclick / engine-usage | #overlay | public/usage-ui.js:222:48 |
+| OVL-00269 | L3 | openModal / 批量导入穿搭 | open / role-config:wardrobe | #overlay | public/wardrobe-import.js:66:5 |
+| OVL-00270 | L3 | openModal / 试聊触发预览 | openTester / worldbooks, worldbook-detail | #overlay | public/worldbooks.js:348:5 |
+| OVL-00271 | L3 | openModal / 世界书设置 | openGlobalSettings / worldbooks, worldbook-detail | #overlay | public/worldbooks.js:404:5 |
+| OVL-00272 | L3 | toast / 世界书设置已保存 | openGlobalSettings / worldbooks, worldbook-detail | #toast | public/worldbooks.js:418:7 |
+| OVL-00273 | L3 | openModal / existing ? '编辑世界书' : '新建世界书' | openBookModal / worldbooks, worldbook-detail | #overlay | public/worldbooks.js:488:5 |
+| OVL-00274 | L3 | toast / 世界书已创建，现在可以添加词条 | openBookModal / worldbooks, worldbook-detail | #toast | public/worldbooks.js:506:11 |
+| OVL-00275 | L3 | toast / existing ? '已保存修改' : '世界书已创建' | openBookModal / worldbooks, worldbook-detail | #toast | public/worldbooks.js:511:7 |
+| OVL-00276 | L3 | openNestedPage / 设定内容 | openWriter / worldbooks, worldbook-detail | #overlay | public/worldbooks.js:536:5 |
+| OVL-00277 | L3 | toast / 这条词条已删除 | openEntryModal / worldbooks, worldbook-detail | #toast | public/worldbooks.js:561:35 |
+| OVL-00278 | L3 | openModal / existing ? '编辑词条' : '添加词条' | openEntryModal / worldbooks, worldbook-detail | #overlay | public/worldbooks.js:647:5 |
+| OVL-00279 | L3 | toast / existing ? '词条已更新' : '词条已添加' | openEntryModal / worldbooks, worldbook-detail | #toast | public/worldbooks.js:702:7 |
+| OVL-00280 | L3 | actionSheet / book.name | openBookMenu / worldbooks, worldbook-detail | #overlay | public/worldbooks.js:816:5 |
+| OVL-00281 | L3 | confirmDialog / '删除「' + book.name + '」？' | run / worldbooks, worldbook-detail | #overlay | public/worldbooks.js:822:20 |
+| OVL-00282 | L3 | toast / 世界书已删除 | run / worldbooks, worldbook-detail | #toast | public/worldbooks.js:830:11 |
+| OVL-00283 | L3 | actionSheet / entry.title | openEntryMenu / worldbooks, worldbook-detail | #overlay | public/worldbooks.js:840:5 |
+| OVL-00284 | L3 | confirmDialog / '删除词条「' + entry.title + '」？' | run / worldbooks, worldbook-detail | #overlay | public/worldbooks.js:845:20 |
+| OVL-00285 | L3 | toast / 词条已删除 | run / worldbooks, worldbook-detail | #toast | public/worldbooks.js:848:11 |
+| OVL-00286 | L3 | toast / 正在导出世界书 JSON | exportBookJson / worldbooks, worldbook-detail | #toast | public/worldbooks.js:891:5 |
+| OVL-00287 | L3 | toast / JSON 文件不能超过 4 MB | handleImportFile / worldbooks, worldbook-detail | #toast | public/worldbooks.js:908:40 |
+| OVL-00288 | L3 | toast / 无法读取所选文件 | handleImportFile / worldbooks, worldbook-detail | #toast | public/worldbooks.js:910:62 |
+| OVL-00289 | L3 | toast / JSON 格式有误，请检查文件内容 | handleImportFile / worldbooks, worldbook-detail | #toast | public/worldbooks.js:913:48 |
+| OVL-00290 | L3 | toast / error.message | handleImportFile / worldbooks, worldbook-detail | #toast | public/worldbooks.js:917:21 |
+| OVL-00291 | L3 | openModal / 确认导入世界书 | handleImportFile / worldbooks, worldbook-detail | #overlay | public/worldbooks.js:936:5 |
+| OVL-00292 | L3 | toast / 服务器未返回导入条数，请在书架核对 | handleImportFile / worldbooks, worldbook-detail | #toast | public/worldbooks.js:947:16 |
+| OVL-00293 | L3 | toast / '已导入 ' + result.importedCount + ' 条词条' + importSkipNote(result.skipped) + (scope==='roles'?'。请点「修改范围」绑定朋友后生效':'') | handleImportFile / worldbooks, worldbook-detail | #toast | public/worldbooks.js:949:7 |
+| OVL-00294 | L3 | toast / 已更新关联世界书 | openRoleBinder / worldbooks, worldbook-detail | #toast | public/worldbooks.js:999:20 |
+| OVL-00295 | L3 | openModal / 关联世界书 | openRoleBinder / worldbooks, worldbook-detail | #overlay | public/worldbooks.js:1002:5 |
+| OVL-00296 | L3 | toast / 世界书已恢复开启 | el.onclick / worldbooks, worldbook-detail | #toast | public/worldbooks.js:1064:15 |
+| OVL-00297 | L3 | toast / err && err.message ? err.message : '操作失败' | el.onclick / worldbooks, worldbook-detail | #toast | public/worldbooks.js:1083:11 |
+| OVL-00298 | L2 | toast / 这段聊天记录请联网后查看。 | requestChatPage / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:220:7 |
+| OVL-00299 | L2 | toast / error.message | requestChatPage / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:241:35 |
+| OVL-00300 | L2 | toast / error.message | activateChatPages / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:266:173 |
+| OVL-00301 | L2 | actionSheet / roleName(r) | conversationMenu / chat, chat-search, global-search | #overlay | src/web/app/chat-actions.js:329:5 |
+| OVL-00302 | L2 | toast / 已从会话列表隐藏，通讯录中仍可找到 | run / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:345:118 |
+| OVL-00303 | L2 | toast / err.message | el.onclick / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:357:157 |
+| OVL-00304 | L2 | confirmDialog / 删除该聊天？ | el.onclick / chat, chat-search, global-search | #overlay | src/web/app/chat-actions.js:435:107 |
+| OVL-00305 | L2 | toast / err.message | el.onclick / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:435:446 |
+| OVL-00306 | L2 | toast / 每次最多选择 100 条消息 | toggleSelectedMessage / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:453:106 |
+| OVL-00307 | L2 | toast / 每次最多选择 100 条消息 | selectMessageRange / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:459:22 |
+| OVL-00308 | L2 | toast / 图片或语音已过期，无法转发；保留的文字可以复制。 | forwardMessages / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:462:77 |
+| OVL-00309 | L2 | toast / 已转发 | forwardMessages / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:468:129 |
+| OVL-00310 | L2 | openPage / 文字消息 | readTextMessage / chat, chat-search, global-search | #overlay | src/web/app/chat-actions.js:484:5 |
+| OVL-00311 | L2 | toast / err.message | el.onclick / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:558:132 |
+| OVL-00312 | L2 | toast / 语音已过期 | el.onclick / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:594:323 |
+| OVL-00313 | L2 | toast / 未找到这笔交易的详情 | el.onclick / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:594:554 |
+| OVL-00314 | L2 | toast / 图片已过期 | el.onclick / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:594:747 |
+| OVL-00315 | L2 | lightbox / src | el.onclick / chat, chat-search, global-search | .lightbox | src/web/app/chat-actions.js:594:1097 |
+| OVL-00316 | L2 | toast / message.meta.expired.kind==='image'?'图片已过期，请重新选图发送。'+(message.type==='text'?'原文可长按复制。':''):'语音已过期，请重新录制。' | explainExpiredSend / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:614:5 |
+| OVL-00317 | L2 | confirmDialog / 重新发送？ | confirmRetry / chat, chat-search, global-search | #overlay | src/web/app/chat-actions.js:629:7 |
+| OVL-00318 | L2 | toast / 图片或语音已过期，无法收藏；保留的文字可以复制。 | run / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:644:191 |
+| OVL-00319 | L2 | toast / 已加入收藏 | run / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:644:268 |
+| OVL-00320 | L2 | toast / 已添加到表情 | run / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:645:151 |
+| OVL-00321 | L2 | confirmDialog / 撤回这条消息？ | run / chat, chat-search, global-search | #overlay | src/web/app/chat-actions.js:658:221 |
+| OVL-00322 | L2 | confirmDialog / 删除这条消息？ | run / chat, chat-search, global-search | #overlay | src/web/app/chat-actions.js:659:67 |
+| OVL-00323 | L2 | toast / err.message | el.onclick / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:695:42 |
+| OVL-00324 | L2 | confirmDialog / 替换当前草稿？ | reeditMessage / chat, chat-search, global-search | #overlay | src/web/app/chat-actions.js:702:32 |
+| OVL-00325 | L2 | toast / 图片已过期 | el.onclick / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:716:205 |
+| OVL-00326 | L2 | lightbox / src | el.onclick / chat, chat-search, global-search | .lightbox | src/web/app/chat-actions.js:716:432 |
+| OVL-00327 | L2 | toast / 语音已过期 | el.onclick / chat, chat-search, global-search | #toast | src/web/app/chat-actions.js:717:161 |
+| OVL-00328 | L2 | openNestedPage / 聊天记录 | openForwardDetails / chat, chat-search, global-search | #overlay | src/web/app/chat-actions.js:722:5 |
+| OVL-00329 | L2 | toast / 已离开聊天，图片没有发送 | chooseComposerFiles / chat, profile, stickers | #toast | src/web/app/media-upload.js:254:114 |
+| OVL-00330 | L2 | toast / 已离开聊天，图片没有发送 | useChatImage / chat, profile, stickers | #toast | src/web/app/media-upload.js:263:19 |
+| OVL-00331 | L2 | toast / 已换为新选的图片 | useChatImage / chat, profile, stickers | #toast | src/web/app/media-upload.js:264:29 |
+| OVL-00332 | L2 | toast / 已离开聊天，图片没有发送 | useChatImage / chat, profile, stickers | #toast | src/web/app/media-upload.js:271:21 |
+| OVL-00333 | L2 | toast / error.message | useChatImage / chat, profile, stickers | #toast | src/web/app/media-upload.js:275:37 |
+| OVL-00334 | L2 | toast / 正在发送图片，请稍候 | sendDesktopImages / chat, profile, stickers | #toast | src/web/app/media-upload.js:284:30 |
+| OVL-00335 | L2 | confirmDialog / ˋ发送这 ${files.length} 张图片？ˋ | sendDesktopImages / chat, profile, stickers | #overlay | src/web/app/media-upload.js:292:5 |
+| OVL-00336 | L2 | toast / error.message | sendDesktopImages / chat, profile, stickers | #toast | src/web/app/media-upload.js:308:35 |
+| OVL-00337 | L2 | toast / ˋ已确认发送 ${sent} 张，请检查剩余图片ˋ | sendDesktopImages / chat, profile, stickers | #toast | src/web/app/media-upload.js:311:53 |
+| OVL-00338 | L2 | toast / 图片已过期 | save.onclick / chat, profile, stickers | #toast | src/web/app/media-upload.js:379:66 |
+| OVL-00339 | L2 | toast / 已开始保存图片 | save.onclick / chat, profile, stickers | #toast | src/web/app/media-upload.js:379:778 |
+| OVL-00340 | L2 | toast / '保存图片失败：'+error.message | save.onclick / chat, profile, stickers | #toast | src/web/app/media-upload.js:379:809 |
+| OVL-00341 | L2 | toast / 图片已过期，无法转发。 | forward.onclick / chat, profile, stickers | #toast | src/web/app/media-upload.js:381:41 |
+| OVL-00342 | L2 | openNestedPage / 转发给朋友 | forward.onclick / chat, profile, stickers | #overlay | src/web/app/media-upload.js:384:7 |
+| OVL-00343 | L2 | toast / 已转发 | forward.onclick / chat, profile, stickers | #toast | src/web/app/media-upload.js:385:131 |
+| OVL-00344 | L2 | toast / 图片已过期，无法收藏。 | favorite.onclick / chat, profile, stickers | #toast | src/web/app/media-upload.js:389:41 |
+| OVL-00345 | L2 | toast / 已加入收藏 | favorite.onclick / chat, profile, stickers | #toast | src/web/app/media-upload.js:391:77 |
+| OVL-00346 | L2 | toast / err.message | favorite.onclick / chat, profile, stickers | #toast | src/web/app/media-upload.js:392:18 |
+| OVL-00347 | L2 | toast / 正在添加表情，请稍候 | uploadStickers / chat, profile, stickers | #toast | src/web/app/media-upload.js:613:41 |
+| OVL-00348 | L2 | toast / ˋ表情库最多 200 张，还能添加 ${remaining} 张，这次选了 ${fresh} 张新表情ˋ | uploadStickers / chat, profile, stickers | #toast | src/web/app/media-upload.js:625:104 |
+| OVL-00349 | L2 | toast / added?added<files.length?ˋ已添加 ${added} 个表情，${files.length-added} 个重复未添加ˋ:ˋ已添加 ${added} 个表情ˋ:'所选表情已在表情库中，未重复添加' | uploadStickers / chat, profile, stickers | #toast | src/web/app/media-upload.js:629:7 |
+| OVL-00350 | L2 | toast / err.message | uploadStickers / chat, profile, stickers | #toast | src/web/app/media-upload.js:630:43 |
+| OVL-00351 | L3 | toast / '已切换到「' + target.name + '」' | handleSkinAction / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:141:28 |
+| OVL-00352 | L3 | toast / error.message | refreshSkinActivation / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:158:64 |
+| OVL-00353 | L3 | toast / error.message | selectSkin / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:163:51 |
+| OVL-00354 | L3 | toast / 浏览器未能保存皮肤选择 | selectSkin / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:167:7 |
+| OVL-00355 | L3 | openModal / '激活'+label+'皮肤' | activateSkin / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:186:5 |
+| OVL-00356 | L3 | toast / label+'皮肤已激活' | activateSkin / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:200:18 |
+| OVL-00357 | L3 | toast / 状态已设置 | form.onsubmit / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:256:9 |
+| OVL-00358 | L3 | toast / err.message | form.onsubmit / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:258:112 |
+| OVL-00359 | L3 | toast / '已打开'+result.route+'，请按这一步的说明设置。' | button.onclick / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:323:182 |
+| OVL-00360 | L3 | toast / error.message | button.onclick / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:323:237 |
+| OVL-00361 | L3 | toast / error.message | runtimeSwitch.onchange / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:324:570 |
+| OVL-00362 | L3 | toast / error.message | details.onchange / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:340:46 |
+| OVL-00363 | L3 | toast / error.message | bubbles.onchange / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:343:280 |
+| OVL-00364 | L3 | toast / 测试通知已发送，可锁屏或稍等片刻查看 | testBtn.onclick / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:393:59 |
+| OVL-00365 | L3 | toast / error.message\|\|'测试通知发送失败，请稍后再试' | testBtn.onclick / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:394:22 |
+| OVL-00366 | L3 | toast / error.message | enabled.onchange / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:408:104 |
+| OVL-00367 | L3 | toast / error.message\|\|'暂时无法保存通知设置' | changePrivacy / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:430:32 |
+| OVL-00368 | L3 | openModal / 设置备注和标签 | editContactRemark / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:459:5 |
+| OVL-00369 | L3 | openPage / 个人头像 | previewProfileAvatar / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:494:5 |
+| OVL-00370 | L3 | toast / 正在保存头像，请稍候 | choose.onclick / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:497:49 |
+| OVL-00371 | L3 | toast / '头像：'+err.message | file.onchange / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:514:39 |
+| OVL-00372 | L3 | confirmDialog / 移除头像？ | form.querySelector('[data-avatar-remove]').onclick / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:517:60 |
+| OVL-00373 | L3 | openModal / isPat?'设置拍一拍':labels[key] | editProfileField / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:532:5 |
+| OVL-00374 | L3 | openModal / 连接诊断 | openConnectionDiagnostics / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:548:5 |
+| OVL-00375 | L3 | toast / 许可文件读取失败，请重试 | license.onclick / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:600:32 |
+| OVL-00376 | L3 | openModal / 设置聊天背景 | editChatBackground / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:703:5 |
+| OVL-00377 | L3 | toast / error.message | file.onchange / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:735:61 |
+| OVL-00378 | L3 | toast / toastMessage | copyText / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:740:60 |
+| OVL-00379 | L3 | toast / copied?toastMessage:'浏览器不支持复制，请手动选择文本' | copyText / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:741:237 |
+| OVL-00380 | L3 | toast / ˋ${label}：${err.message}ˋ | file.onchange / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:766:39 |
+| OVL-00381 | L3 | openModal / 个人资料 | editProfile / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:788:5 |
+| OVL-00382 | L3 | toast / 个人资料已保存 | editProfile / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:795:7 |
+| OVL-00383 | L3 | openPage / 性别 | editProfileGender / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:802:5 |
+| OVL-00384 | L3 | openModal / id?'编辑角色资料':'添加新的朋友' | editRole / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:828:5 |
+| OVL-00385 | L3 | toast / 角色资料已保存 | editRole / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:840:29 |
+| OVL-00386 | L3 | toast / 角色资料已保存 | editRole / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:844:23 |
+| OVL-00387 | L3 | openModal / TA 的声音 | editRoleVoice / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:913:5 |
+| OVL-00388 | L3 | toast / 语音设置已保存 | editRoleVoice / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:916:52 |
+| OVL-00389 | L3 | toast / err.message | loadVoices / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:933:19 |
+| OVL-00390 | L3 | openModal / 日常联系 | editRoleOutreach / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:946:5 |
+| OVL-00391 | L3 | toast / 日常联系设置已保存 | editRoleOutreach / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:950:52 |
+| OVL-00392 | L3 | openModal / 导出备份 | downloadBackup / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:954:5 |
+| OVL-00393 | L3 | toast / partial?'已开始下载可用资料，缺少 '+result.missingMediaCount+' 个媒体原件。请保留旧备份':'备份已开始下载，请在浏览器下载列表查看进度' | downloadBackup / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:960:9 |
+| OVL-00394 | L3 | toast / missing?'备份中缺少 '+missing+' 个媒体原件，请保留旧备份':'备份已开始下载' | downloadBackup / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:973:25 |
+| OVL-00395 | L3 | toast / 请先升级屁屁机服务，再恢复 .tar 备份 | pickBackup / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:980:105 |
+| OVL-00396 | L3 | toast / 旧格式 JSON 备份不能超过 88 MB | pickBackup / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:980:177 |
+| OVL-00397 | L3 | openModal / 恢复这份备份？ | pickBackup / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:997:9 |
+| OVL-00398 | L3 | toast / '数据已恢复'+restored+skipped+(checkKeys?'，请在「发现 → 模型仓库」检查密钥':'') | pickBackup / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:1010:11 |
+| OVL-00399 | L3 | toast / err instanceof SyntaxError?'这不是有效的 JSON 备份文件':err.message | pickBackup / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:1014:18 |
 | OVL-00400 | L2 | toast / 没有可播放的安全音频 | startSpeechAudio / chat | #toast | src/web/app/voice-session.js:96:47 |
 | OVL-00401 | L2 | toast / 这条音频无法解码，可能已损坏或格式不受支持 | audio.onerror / chat | #toast | src/web/app/voice-session.js:136:79 |
 | OVL-00402 | L2 | toast / error.name==='NotAllowedError'?'浏览器阻止了播放，请允许此网页播放声音':'音频播放失败，请重试' | startSpeechAudio / chat | #toast | src/web/app/voice-session.js:144:79 |
@@ -637,31 +637,31 @@
 | OVL-00405 | L2 | toast / error.message | speakMessage / chat | #toast | src/web/app/voice-session.js:184:65 |
 | OVL-00406 | L2 | toast / 语音已过期 | playAudio / chat | #toast | src/web/app/voice-session.js:188:32 |
 | OVL-00407 | L2 | toast / 这条语音没有可播放的音频 | playAudio / chat | #toast | src/web/app/voice-session.js:189:26 |
-| OVL-00408 | L2 | toast / result.notice | sendRecordedMessage / chat | #toast | src/web/app/voice-session.js:310:84 |
-| OVL-00409 | L2 | toast / session.error | sendRecordedMessage / chat | #toast | src/web/app/voice-session.js:312:49 |
-| OVL-00410 | L2 | toast / 没有录到声音，请按住稍久一点再试 | finishRecording / chat | #toast | src/web/app/voice-session.js:321:24 |
-| OVL-00411 | L2 | toast / 说话时间太短 | finishRecording / chat | #toast | src/web/app/voice-session.js:322:24 |
-| OVL-00412 | L2 | toast / 录音过大，请缩短后重试 | finishRecording / chat | #toast | src/web/app/voice-session.js:325:39 |
-| OVL-00413 | L2 | toast / session.error | finishRecording / chat | #toast | src/web/app/voice-session.js:330:198 |
-| OVL-00414 | L2 | toast / recordingError(error) | finishRecording / chat | #toast | src/web/app/voice-session.js:342:207 |
-| OVL-00415 | L2 | toast / 录音中断，请重新按住说话 | modules.voiceSession / chat | #toast | src/web/app/voice-session.js:390:51 |
-| OVL-00416 | L2 | toast / 录音需要联网后发送，当前可继续写文字草稿。 | startRecording / chat | #toast | src/web/app/voice-session.js:393:47 |
-| OVL-00417 | L2 | toast / window.isSecureContext===false?'这个网址无法使用麦克风，请用 HTTPS 网址再试。':'当前设备暂时无法录音，你仍然可以发文字和图片。' | startRecording / chat | #toast | src/web/app/voice-session.js:399:7 |
-| OVL-00418 | L2 | toast / 请先在「发现 → 模型配置」里选择「语音转文字」模型。 | startRecording / chat | #toast | src/web/app/voice-session.js:402:132 |
-| OVL-00419 | L2 | toast / 录音中断，请重新按住说话 | session.recorder.onerror / chat | #toast | src/web/app/voice-session.js:433:93 |
-| OVL-00420 | L2 | toast / 第一次录音，请松手后允许使用麦克风 | startRecording / chat | #toast | src/web/app/voice-session.js:442:68 |
-| OVL-00421 | L2 | toast / errName==='NotAllowedError'\|\|errName==='PermissionDeniedError' ?(/\bPipiPhoneAndroid\//.test(navigator.userAgent)?'麦克风权限未开启，请在系统设置中允许屁屁机录音':'麦克风权限未开启，请在浏览器设置中允许录音') :errName==='NotFoundError'?'没有检测到可用的麦克风' :errName==='NotReadableError'?'麦克风正被其他应用占用，请稍后再试' :'无法开始录音：'+errMsg | startRecording / chat | #toast | src/web/app/voice-session.js:477:9 |
-| OVL-00422 | L2 | toast / 说话时间太短 | stopRecording / chat | #toast | src/web/app/voice-session.js:504:9 |
-| OVL-00423 | L2 | toast / 录音中断，请重新按住说话 | stopRecording / chat | #toast | src/web/app/voice-session.js:509:46 |
+| OVL-00408 | L2 | toast / result.notice | sendRecordedMessage / chat | #toast | src/web/app/voice-session.js:311:84 |
+| OVL-00409 | L2 | toast / session.error | sendRecordedMessage / chat | #toast | src/web/app/voice-session.js:313:49 |
+| OVL-00410 | L2 | toast / 没有录到声音，请按住稍久一点再试 | finishRecording / chat | #toast | src/web/app/voice-session.js:322:24 |
+| OVL-00411 | L2 | toast / 说话时间太短 | finishRecording / chat | #toast | src/web/app/voice-session.js:323:24 |
+| OVL-00412 | L2 | toast / 录音过大，请缩短后重试 | finishRecording / chat | #toast | src/web/app/voice-session.js:326:39 |
+| OVL-00413 | L2 | toast / session.error | finishRecording / chat | #toast | src/web/app/voice-session.js:331:198 |
+| OVL-00414 | L2 | toast / recordingError(error,false) | finishRecording / chat | #toast | src/web/app/voice-session.js:343:212 |
+| OVL-00415 | L2 | toast / 录音中断，请重新按住说话 | modules.voiceSession / chat | #toast | src/web/app/voice-session.js:391:51 |
+| OVL-00416 | L2 | toast / 录音需要联网后发送，当前可继续写文字草稿。 | startRecording / chat | #toast | src/web/app/voice-session.js:394:47 |
+| OVL-00417 | L2 | toast / window.isSecureContext===false?'这个网址无法使用麦克风，请用 HTTPS 网址再试。':'当前设备暂时无法录音，你仍然可以发文字和图片。' | startRecording / chat | #toast | src/web/app/voice-session.js:400:7 |
+| OVL-00418 | L2 | toast / 请先在「发现 → 模型配置」里选择「语音转文字」模型。 | startRecording / chat | #toast | src/web/app/voice-session.js:403:132 |
+| OVL-00419 | L2 | toast / 录音中断，请重新按住说话 | session.recorder.onerror / chat | #toast | src/web/app/voice-session.js:434:93 |
+| OVL-00420 | L2 | toast / 第一次录音，请松手后允许使用麦克风 | startRecording / chat | #toast | src/web/app/voice-session.js:443:68 |
+| OVL-00421 | L2 | toast / errName==='NotAllowedError'\|\|errName==='PermissionDeniedError' ?(/\bPipiPhoneAndroid\//.test(navigator.userAgent)?'麦克风权限未开启，请在系统设置中允许屁屁机录音':'麦克风权限未开启，请在浏览器设置中允许录音') :errName==='NotFoundError'?'没有检测到可用的麦克风' :errName==='NotReadableError'?'麦克风正被其他应用占用，请稍后再试' :'无法开始录音：'+errMsg | startRecording / chat | #toast | src/web/app/voice-session.js:478:9 |
+| OVL-00422 | L2 | toast / 说话时间太短 | stopRecording / chat | #toast | src/web/app/voice-session.js:505:9 |
+| OVL-00423 | L2 | toast / 录音中断，请重新按住说话 | stopRecording / chat | #toast | src/web/app/voice-session.js:510:46 |
 
 | ID | 级别 | 浮层模板 | 状态 | 路由 / 函数 | 源码 |
 | --- | --- | --- | --- | --- | --- |
 | DOM-00059 | L1 | section.modal-sheet.page-editor | open, closed, back/close, nested/restore, normal, empty/loading/error-when-rendered | auth / openModal | public/app.js:884:26 |
-| DOM-00064 | L1 | div.sheet-actions.model-menu | open, closed, back/close, nested/restore | global/shared / actionSheet | public/app.js:978:69 |
-| DOM-00065 | L1 | section.modal-sheet.pipi-picker-sheet | open, closed, back/close, nested/restore, normal, empty/loading/error-when-rendered | global/shared / openPickerSheet | public/app.js:1025:86 |
-| DOM-00066 | L1 | section.alert-dialog | open, closed, back/close, nested/restore, normal, empty/loading/error-when-rendered | auth / confirmDialog | public/app.js:1037:67 |
+| DOM-00064 | L1 | div.sheet-actions.model-menu | open, closed, back/close, nested/restore | global/shared / actionSheet | public/app.js:1003:69 |
+| DOM-00065 | L1 | section.modal-sheet.pipi-picker-sheet | open, closed, back/close, nested/restore, normal, empty/loading/error-when-rendered | global/shared / openPickerSheet | public/app.js:1053:86 |
+| DOM-00066 | L1 | section.alert-dialog | open, closed, back/close, nested/restore, normal, empty/loading/error-when-rendered | auth / confirmDialog | public/app.js:1065:67 |
 | DOM-00491 | L4 | div.moment-action-menu | open, closed, back/close, nested/restore | moments, ledger, favorites, moment-album / postControls | public/features.js:292:110 |
-| DOM-00580 | L4 | dialog.transfer-note-dialog | open, closed, back/close, nested/restore | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1357:147 |
+| DOM-00580 | L4 | dialog.transfer-note-dialog | open, closed, back/close, nested/restore | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1360:147 |
 | DOM-00644 | L4 | dialog.first-notice | open, closed, back/close, nested/restore, normal, empty/loading/error-when-rendered | first-use-notice / show | public/first-use-notice.js:19:5 |
 | DOM-00662 | L1 | #toast | open, closed, back/close, nested/restore, normal, empty/loading/error-when-rendered | boot/global / <top-level> | public/index.html:93:5 |
 | DOM-00663 | L1 | #portrait-notice | open, closed, back/close, nested/restore | boot/global / <top-level> | public/index.html:95:3 |
@@ -669,16 +669,16 @@
 | DOM-01329 | L2 | div.top-menu | open, closed, back/close, nested/restore | chat, chat-search, global-search / topMenu | src/web/app/chat-actions.js:353:67 |
 | DOM-01342 | L2 | div.bubble-menu | open, closed, back/close, nested/restore, normal, empty/loading/error-when-rendered | chat, chat-search, global-search / messageMenu | src/web/app/chat-actions.js:664:67 |
 | DOM-01353 | L2 | div.lightbox.image-viewer | open, closed, back/close, nested/restore | chat, profile, stickers / lightbox | src/web/app/media-upload.js:331:24 |
-| DOM-01589 | L2 | section.modal-sheet.voice-confirm-card | open, closed, back/close, nested/restore, normal, empty/loading/error-when-rendered | chat / openVoiceConfirm | src/web/app/voice-session.js:273:74 |
+| DOM-01581 | L2 | section.modal-sheet.voice-confirm-card | open, closed, back/close, nested/restore, normal, empty/loading/error-when-rendered | chat / openVoiceConfirm | src/web/app/voice-session.js:274:74 |
 
 ## 全部折叠区与分页、分段、筛选组
 
 | ID | 级别 | 类型 / 标签 | 选择器或参数 | 路由 / 函数 | 源码 |
 | --- | --- | --- | --- | --- | --- |
-| DOM-00085 | L1 | nav | nav.bottom-tabs | chats, contacts, discover, me, auth / tabbar | public/app.js:1095:13 |
-| DOM-00097 | L1 | nav | nav.classic-chat-filters | chats, auth / renderChatFilters | public/app.js:1870:13 |
-| DOM-00109 | L1 | nav | nav.classic-chat-filters | global/shared / renderChatsPreview | public/app.js:1998:16 |
-| DOM-00203 | L1 | div | div.emoji-toolbar | chat, auth / renderEmojiBoard | public/app.js:2358:20 |
+| DOM-00085 | L1 | nav | nav.bottom-tabs | chats, contacts, discover, me, auth / tabbar | public/app.js:1123:13 |
+| DOM-00097 | L1 | nav | nav.classic-chat-filters | chats, auth / renderChatFilters | public/app.js:1898:13 |
+| DOM-00109 | L1 | nav | nav.classic-chat-filters | global/shared / renderChatsPreview | public/app.js:2026:16 |
+| DOM-00203 | L1 | div | div.emoji-toolbar | chat, auth / renderEmojiBoard | public/app.js:2386:20 |
 | DOM-00300 | L3 | details | details.engine-details.fn-adv | engine-module, providers / fnAdvDetails | public/engine-ui.js:385:13 |
 | HLP-00141 | L3 | fnAdvDetails | 零钱额度与进阶设置 · renderKeys(advKeys) | engine-module, providers / renderFriendlyModule | public/engine-ui.js:409:11 |
 | HLP-00144 | L3 | fnAdvDetails | 进阶微调（分段方式与文字清理） · renderKeys(advKeys) | engine-module, providers / renderFriendlyModule | public/engine-ui.js:420:11 |
@@ -696,8 +696,8 @@
 | DOM-00447 | L3 | details | details.engine-details.model-parameters | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:967:100 |
 | DOM-00466 | L4 | span | span.moment-album-tabs | moments, moment-album, ledger, wallet, favorites, services / bindMomentAlbum | public/features.js:162:24 |
 | DOM-00489 | L4 | details | details.moment-actions | moments, ledger, favorites, moment-album / postControls | public/features.js:292:13 |
-| DOM-00593 | L4 | div | div.redpacket-sticker-tabs | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1362:1036 |
-| DOM-00616 | L4 | div | div.favorites-tabs | favorites / renderFavorites | public/features.js:1575:293 |
+| DOM-00593 | L4 | div | div.redpacket-sticker-tabs | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1365:1036 |
+| DOM-00616 | L4 | div | div.favorites-tabs | favorites / renderFavorites | public/features.js:1578:293 |
 | DOM-00696 | L3 | details | details | role-config, life-workbench / fold | public/life-ui.js:35:36 |
 | DOM-00708 | L3 | div | div.life-wardrobe-filters | role-config, life-workbench / wardrobeCard | public/life-ui.js:115:25 |
 | DOM-00720 | L3 | details | details[name="life-timeline-slot"] | role-config, life-workbench / openTimeline | public/life-ui.js:170:9 |
@@ -724,20 +724,21 @@
 | HLP-00446 | L3 | fold | history · 历史日程 · history | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:166:345 |
 | DOM-01086 | L3 | details | details.life-archive-row | role-config:schedule, role-schedule / row | public/schedule-ui.js:181:15 |
 | DOM-01092 | L3 | details | details.life-archive-manage | profile / renderProfile | public/schedule-ui.js:194:7 |
-| DOM-01141 | L3 | details | details.section | about, settings / markup | public/updates.js:49:13 |
-| DOM-01158 | L4 | details | details.usage-models-more | engine-usage / usageBody | public/usage-ui.js:142:269 |
-| DOM-01167 | L4 | div | div.usage-filters | engine-usage / logsBody | public/usage-ui.js:154:191 |
-| DOM-01173 | L4 | nav | nav.usage-tabs | engine-usage / render | public/usage-ui.js:159:375 |
-| DOM-01205 | L3 | details | details | worldbooks, worldbook-detail / group | public/worldbooks.js:125:15 |
-| DOM-01208 | L3 | details | details | worldbooks, worldbook-detail / recentHtml | public/worldbooks.js:136:15 |
-| DOM-01210 | L3 | details | details.wb-history | worldbooks, worldbook-detail / recentHtml | public/worldbooks.js:138:13 |
-| DOM-01252 | L3 | div | div.wb-filter-pills | worldbook-detail / renderBookDetail | public/worldbooks.js:287:9 |
-| DOM-01285 | L3 | details | details.wb-adv-details | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:602:7 |
+| DOM-01141 | L3 | details | details.section | about, settings / markup | public/updates.js:50:13 |
+| DOM-01159 | L4 | details | details.usage-models-more | engine-usage / usageBody | public/usage-ui.js:161:269 |
+| DOM-01167 | L4 | div | div.usage-filters | engine-usage / logsBody | public/usage-ui.js:177:191 |
+| DOM-01173 | L4 | nav | nav.usage-tabs | engine-usage / render | public/usage-ui.js:182:375 |
+| DOM-01205 | L3 | details | details | worldbooks, worldbook-detail / group | public/worldbooks.js:126:15 |
+| DOM-01208 | L3 | details | details | worldbooks, worldbook-detail / recentHtml | public/worldbooks.js:137:15 |
+| DOM-01210 | L3 | details | details.wb-history | worldbooks, worldbook-detail / recentHtml | public/worldbooks.js:139:13 |
+| DOM-01252 | L3 | div | div.wb-filter-pills | worldbook-detail / renderBookDetail | public/worldbooks.js:288:9 |
+| DOM-01285 | L3 | details | details.wb-adv-details | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:604:7 |
 | DOM-01318 | L2 | section | section.chat-search-filters | chat-search / renderChatSearch | src/web/app/chat-actions.js:180:397 |
 | DOM-01378 | L3 | div | div.skin-dock-tabs | skins / renderSkins | src/web/app/settings-pages.js:99:11 |
-| DOM-01436 | L3 | details | details.android-keepalive-card.keepalive-help | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:297:44 |
-| DOM-01519 | L3 | details | details.about-disclosure | about / renderAbout | src/web/app/settings-pages.js:644:9 |
-| DOM-01574 | L3 | details | details.engine-details | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:927:580 |
+| DOM-01436 | L3 | details | details.android-keepalive-card.keepalive-help | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:298:17 |
+| DOM-01454 | L3 | details | details.section.keepalive-help | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:380:17 |
+| DOM-01511 | L3 | details | details.about-disclosure | about / renderAbout | src/web/app/settings-pages.js:661:9 |
+| DOM-01566 | L3 | details | details.engine-details | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:945:580 |
 
 ## 全部按钮与可点击节点
 
@@ -754,7 +755,7 @@
 | other | 350 |
 | primary | 30 |
 | secondary | 24 |
-| switch-button | 30 |
+| switch-button | 26 |
 | tab | 5 |
 
 | ID | 级别 | 职责 / 文案 | 关键选择器 | 路由 / 函数 | 源码 |
@@ -764,88 +765,88 @@
 | DOM-00009 | L3 | secondary / 重新读取 | button.secondary-btn | account-security / render | public/account-ui.js:14:954 |
 | DOM-00058 | L1 | primary / {动态} | button.primary-btn.modal-submit | auth / openModal | public/app.js:882:10 |
 | DOM-00061 | L1 | close/cancel / EXPR | button.modal-close | auth / openModal | public/app.js:884:259 |
-| DOM-00063 | L1 | other / {动态}{动态} | button.sheet-action | global/shared / actionSheet | public/app.js:976:15 |
-| DOM-00068 | L1 | other / {动态} | button | auth / confirmDialog | public/app.js:1037:426 |
-| DOM-00069 | L1 | other / {动态} | #alert-confirm | auth / confirmDialog | public/app.js:1037:473 |
-| DOM-00077 | L1 | list-row / {动态} | button.cell.list-item | discover, me / cell | public/app.js:1077:13 |
-| DOM-00080 | L1 | other / 取消 | button | chats, contacts, discover, stickers, contact-tags, tag-contacts, role, chat-info, new-friends, add-friend, memories, chat, auth / header | public/app.js:1088:269 |
-| DOM-00082 | L1 | header-text / 取消多选 | button.nav-text[data-action="back"] | chats, contacts, discover, stickers, contact-tags, tag-contacts, role, chat-info, new-friends, add-friend, memories, chat, auth / header | public/app.js:1090:114 |
-| DOM-00083 | L1 | back / 返回 | button.back-btn[data-action="back"] | chats, contacts, discover, stickers, contact-tags, tag-contacts, role, chat-info, new-friends, add-friend, memories, chat, auth / header | public/app.js:1090:197 |
-| DOM-00084 | L1 | icon / EXPR | button.icon-btn | chats, contacts, role, memories, chat, auth / iconButton | public/app.js:1092:48 |
-| DOM-00086 | L1 | tab / {动态}{动态}{动态} | button.tab | chats, contacts, discover, me, auth / tabbar | public/app.js:1095:338 |
-| DOM-00088 | L1 | header-text / 账单 | button.nav-text[data-action="wallet-bills"] | auth / renderView | public/app.js:1676:298 |
-| DOM-00090 | L1 | other / {动态} | button.unread-action | chats, auth / renderConversation | public/app.js:1865:140 |
-| DOM-00091 | L1 | other / 不显示 | button.hide-action | chats, auth / renderConversation | public/app.js:1865:297 |
-| DOM-00092 | L1 | danger / 删除 | button.delete-action | chats, auth / renderConversation | public/app.js:1865:407 |
-| DOM-00093 | L1 | other / {动态}{动态} | button.conversation | chats, auth / renderConversation | public/app.js:1865:526 |
-| DOM-00098 | L1 | other / EXPR | button | chats, auth / renderChatFilters | public/app.js:1874:115 |
-| DOM-00102 | L1 | other / 去配置 | button[data-action="configure-chat-model"] | chat, auth / modelGuide | public/app.js:1914:116 |
-| DOM-00104 | L1 | primary / 创建新朋友 | button.primary-btn[data-action="add-role"] | chats, auth / renderEmptyChats | public/app.js:1962:45 |
-| DOM-00105 | L1 | other / 搜索联系人与消息 | button.search-input-wrap.search-entry[data-action="global-search"] | chats, auth / renderChats | public/app.js:1974:117 |
-| DOM-00110 | L1 | other / EXPR | button | global/shared / renderChatsPreview | public/app.js:1998:104 |
-| DOM-00112 | L1 | other / 搜索联系人与消息 | button.search-input-wrap.search-entry[data-action="global-search"] | global/shared / renderChatsPreview | public/app.js:2000:261 |
-| DOM-00116 | L1 | list-row / {动态}{动态} | button.cell[data-nav="role"] | contacts / renderContacts | public/app.js:2089:14 |
-| DOM-00118 | L1 | other / 通讯录顶部 | button | contacts / renderContacts | public/app.js:2094:97 |
-| DOM-00119 | L1 | other / 跳到   EXPR | button | contacts / renderContacts | public/app.js:2094:195 |
-| DOM-00121 | L1 | other / 清除搜索 | button.search-clear[data-action="clear-list-search"] | contacts / renderContacts | public/app.js:2098:266 |
-| DOM-00123 | L1 | list-row / {动态} | button.cell | contacts / renderContacts | public/app.js:2098:577 |
-| DOM-00127 | L1 | other /  | button[data-nav="profile"] | me / renderMe | public/app.js:2119:126 |
-| DOM-00129 | L1 | other /  | button.profile-card[data-nav="profile"] | me / renderMe | public/app.js:2119:274 |
-| DOM-00131 | L1 | other / EXPR | button.me-status-button[data-action="open-status"] | me / renderMe | public/app.js:2119:622 |
-| DOM-00133 | L1 | other / 朋友的状态 | button.me-status-friends | me / renderMe | public/app.js:2119:926 |
-| DOM-00139 | L1 | list-row / {动态}{动态} | button.cell[data-nav="role"] | contact-tags, tag-contacts, auth / renderContactTags | public/app.js:2122:324 |
-| DOM-00140 | L1 | list-row / {动态} | button.cell.plain-cell[data-nav="tag-contacts"] | contact-tags, tag-contacts, auth / renderContactTags | public/app.js:2122:495 |
-| DOM-00145 | L3 | list-row / 朋友资料 | button.cell.plain-cell.friend-profile-cell[data-action="friend-profile"] | role / renderRole | public/app.js:2125:428 |
-| DOM-00148 | L3 | list-row / 发消息 | button.cell.centered-cell.link-cell[data-nav="chat"] | role / renderRole | public/app.js:2125:898 |
-| DOM-00149 | L3 | list-row /  | button.cell.centered-cell.link-cell.role-call | role / renderRole | public/app.js:2125:1009 |
-| DOM-00151 | L2 | other /  | button[data-nav="role"] | chat-info / renderChatInfo | public/app.js:2127:202 |
-| DOM-00152 | L2 | other / 添加聊天成员 | button | chat-info / renderChatInfo | public/app.js:2127:306 |
-| DOM-00157 | L3 | list-row / {动态}{动态} | button.cell.new-friend-row[data-nav="role"] | new-friends / renderNewFriends | public/app.js:2130:33 |
-| DOM-00159 | L3 | other / 搜索屁屁机号或手机号 | button.search-bar.new-friends-search[data-action="add-friend"] | new-friends / renderNewFriends | public/app.js:2131:40 |
-| DOM-00160 | L3 | list-row / 创建新朋友 | button.cell.centered-cell.link-cell.new-friend-create[data-action="add-role"] | new-friends / renderNewFriends | public/app.js:2131:259 |
-| DOM-00161 | L3 | list-row / {动态} | button.cell.add-friend-tool | add-friend / toolRow | public/app.js:2137:61 |
-| DOM-00164 | L3 | other / 清除搜索 | button.search-clear[data-action="clear-list-search"] | add-friend / renderAddFriend | public/app.js:2138:286 |
-| DOM-00168 | L3 | list-row / {动态}{动态} | button.cell[data-nav="role"] | add-friend / renderAddFriend | public/app.js:2138:563 |
-| DOM-00170 | L3 | other / 我的二维码 | button | add-friend / renderAddFriend | public/app.js:2138:925 |
-| DOM-00174 | L4 | other / 编辑 | button | memories / renderMemories | public/app.js:2143:356 |
-| DOM-00175 | L4 | danger / 删除 | button.danger | memories / renderMemories | public/app.js:2143:407 |
-| DOM-00178 | L4 | primary / 添加一条记忆 | button.primary-btn[data-action="add-memory"] | memories / renderMemories | public/app.js:2143:623 |
-| DOM-00180 | L1 | other / 查看更早消息 | button.chat-history-more | chat, auth / renderChat | public/app.js:2167:41 |
-| DOM-00181 | L1 | other / 回到最新消息 | button.chat-history-more | chat, auth / renderChat | public/app.js:2168:51 |
-| DOM-00182 | L1 | other / {动态} | button.chat-history-more | chat, auth / renderChat | public/app.js:2176:26 |
-| DOM-00184 | L1 | other / 重新编辑 | button.recall-edit | chat, auth / messageRow | public/app.js:2185:190 |
-| DOM-00187 | L1 | other / EXPR                     ，长按或右键操作 | div.message-bubble | chat, auth / messageRow | public/app.js:2244:64 |
-| DOM-00188 | L1 | other / EXPR                                                                                                                                                                                  ，长按或右键操作 | div.message-bubble | chat, auth / messageRow | public/app.js:2244:239 |
-| DOM-00189 | L1 | other / {动态} | div.message-bubble.image-bubble.expired-media-bubble | chat, auth / messageRow | public/app.js:2245:77 |
-| DOM-00190 | L1 | other / {动态} | div.message-bubble.image-bubble | chat, auth / messageRow | public/app.js:2245:279 |
-| DOM-00191 | L1 | other / 媒体已过期，点击查看说明 | button.message-failure | chat, auth / messageRow | public/app.js:2247:11 |
-| DOM-00192 | L1 | other / {动态} | button.message-failure | chat, auth / messageRow | public/app.js:2248:11 |
-| DOM-00193 | L1 | other / 选择消息 | button.message-select | chat, auth / messageRow | public/app.js:2250:226 |
-| DOM-00194 | L1 | other / EXPR                 ：单击查看资料，双击拍一拍 | button.message-avatar | chat, auth / messageRow | public/app.js:2250:407 |
-| DOM-00196 | L1 | other / 选择到这里 | button.message-range | chat, auth / messageRow | public/app.js:2250:1044 |
-| DOM-00197 | L1 | other / 查看后续消息 | button.chat-history-more | chat, auth / renderChat | public/app.js:2267:48 |
-| DOM-00199 | L1 | other /  | button.chat-new-messages | chat, auth / renderChat | public/app.js:2273:504 |
-| DOM-00202 | L1 | other / EXPR | button | chat, auth / emojiButtons | public/app.js:2354:45 |
-| DOM-00204 | L1 | other / EXPR | button | chat, auth / renderEmojiBoard | public/app.js:2358:112 |
-| DOM-00207 | L1 | other / 整理 | button[data-action="manage-stickers"] | chat, auth / renderEmojiBoard | public/app.js:2362:81 |
-| DOM-00208 | L1 | other / 添加收藏表情 | button.add-sticker[data-action="add-sticker"] | chat, auth / renderEmojiBoard | public/app.js:2362:176 |
-| DOM-00209 | L1 | other / 发送收藏表情 | button | chat, auth / renderEmojiBoard | public/app.js:2362:347 |
-| DOM-00213 | L1 | other / 删除上一个表情或文字 | button[data-action="emoji-delete"] | chat, auth / renderEmojiBoard | public/app.js:2365:84 |
-| DOM-00214 | L1 | other / 发送 | button[data-action="emoji-send"] | chat, auth / renderEmojiBoard | public/app.js:2365:225 |
-| DOM-00215 | L1 | icon / 更多功能 | button.icon-btn.classic-inline-more[data-action="toggle-panel"] | chat, auth / renderComposeMore | public/app.js:2368:40 |
-| DOM-00216 | L1 | other / 发送消息 | button.classic-chat-send.has-draft | chat, auth / renderComposeTrailing | public/app.js:2376:13 |
-| DOM-00219 | L1 | other / 取消 | button[data-action="clear-image"] | chat, auth / composeImagePreview | public/app.js:2464:135 |
-| DOM-00221 | L1 | other / 移除 | button[data-action="clear-image"] | chat, auth / composeImagePreview | public/app.js:2466:159 |
-| DOM-00222 | L1 | other / {动态} | button | chat, auth / renderChatTools | public/app.js:2492:15 |
-| DOM-00224 | L1 | other / 第   E E   页 | button | chat, auth / renderChatTools | public/app.js:2495:42 |
-| DOM-00227 | L1 | other / 按住说话；左上滑取消，右上滑转文字 | button.voice-record | chat, auth / renderComposer | public/app.js:2501:419 |
-| DOM-00230 | L1 | other / 完成 | button[data-action="finish-dictation"] | chat, auth / renderComposer | public/app.js:2503:247 |
-| DOM-00231 | L1 | other / 取消 | button[data-action="cancel-dictation"] | chat, auth / renderComposer | public/app.js:2503:311 |
-| DOM-00240 | L1 | other / 消息未确认送达，点按重试、编辑或删除 | button.message-failure | chat, auth / renderPendingSend | public/app.js:3075:25 |
-| DOM-00253 | L1 | other / {动态} | button | auth / paintConnectionMode | public/app.js:3342:76 |
-| DOM-00254 | L1 | primary / 打开连接设置 | #phone-login-settings | auth / renderAuth | public/app.js:3498:169 |
-| DOM-00256 | L1 | primary / 重新连接 | #retry-boot | auth / renderAuth | public/app.js:3505:283 |
-| DOM-00259 | L1 | primary / {动态} | button.primary-btn.weui-btn.weui-btn_primary | auth / renderAuth | public/app.js:3505:633 |
+| DOM-00063 | L1 | other / {动态}{动态} | button.sheet-action | global/shared / actionSheet | public/app.js:1001:15 |
+| DOM-00068 | L1 | other / {动态} | button | auth / confirmDialog | public/app.js:1065:426 |
+| DOM-00069 | L1 | other / {动态} | #alert-confirm | auth / confirmDialog | public/app.js:1065:473 |
+| DOM-00077 | L1 | list-row / {动态} | button.cell.list-item | discover, me / cell | public/app.js:1105:13 |
+| DOM-00080 | L1 | other / 取消 | button | chats, contacts, discover, stickers, contact-tags, tag-contacts, role, chat-info, new-friends, add-friend, memories, chat, auth / header | public/app.js:1116:269 |
+| DOM-00082 | L1 | header-text / 取消多选 | button.nav-text[data-action="back"] | chats, contacts, discover, stickers, contact-tags, tag-contacts, role, chat-info, new-friends, add-friend, memories, chat, auth / header | public/app.js:1118:114 |
+| DOM-00083 | L1 | back / 返回 | button.back-btn[data-action="back"] | chats, contacts, discover, stickers, contact-tags, tag-contacts, role, chat-info, new-friends, add-friend, memories, chat, auth / header | public/app.js:1118:197 |
+| DOM-00084 | L1 | icon / EXPR | button.icon-btn | chats, contacts, role, memories, chat, auth / iconButton | public/app.js:1120:48 |
+| DOM-00086 | L1 | tab / {动态}{动态}{动态} | button.tab | chats, contacts, discover, me, auth / tabbar | public/app.js:1123:338 |
+| DOM-00088 | L1 | header-text / 账单 | button.nav-text[data-action="wallet-bills"] | auth / renderView | public/app.js:1704:298 |
+| DOM-00090 | L1 | other / {动态} | button.unread-action | chats, auth / renderConversation | public/app.js:1893:140 |
+| DOM-00091 | L1 | other / 不显示 | button.hide-action | chats, auth / renderConversation | public/app.js:1893:297 |
+| DOM-00092 | L1 | danger / 删除 | button.delete-action | chats, auth / renderConversation | public/app.js:1893:407 |
+| DOM-00093 | L1 | other / {动态}{动态} | button.conversation | chats, auth / renderConversation | public/app.js:1893:526 |
+| DOM-00098 | L1 | other / EXPR | button | chats, auth / renderChatFilters | public/app.js:1902:115 |
+| DOM-00102 | L1 | other / 去配置 | button[data-action="configure-chat-model"] | chat, auth / modelGuide | public/app.js:1942:116 |
+| DOM-00104 | L1 | primary / 创建新朋友 | button.primary-btn[data-action="add-role"] | chats, auth / renderEmptyChats | public/app.js:1990:45 |
+| DOM-00105 | L1 | other / 搜索联系人与消息 | button.search-input-wrap.search-entry[data-action="global-search"] | chats, auth / renderChats | public/app.js:2002:117 |
+| DOM-00110 | L1 | other / EXPR | button | global/shared / renderChatsPreview | public/app.js:2026:104 |
+| DOM-00112 | L1 | other / 搜索联系人与消息 | button.search-input-wrap.search-entry[data-action="global-search"] | global/shared / renderChatsPreview | public/app.js:2028:261 |
+| DOM-00116 | L1 | list-row / {动态}{动态} | button.cell[data-nav="role"] | contacts / renderContacts | public/app.js:2117:14 |
+| DOM-00118 | L1 | other / 通讯录顶部 | button | contacts / renderContacts | public/app.js:2122:97 |
+| DOM-00119 | L1 | other / 跳到   EXPR | button | contacts / renderContacts | public/app.js:2122:195 |
+| DOM-00121 | L1 | other / 清除搜索 | button.search-clear[data-action="clear-list-search"] | contacts / renderContacts | public/app.js:2126:266 |
+| DOM-00123 | L1 | list-row / {动态} | button.cell | contacts / renderContacts | public/app.js:2126:577 |
+| DOM-00127 | L1 | other /  | button[data-nav="profile"] | me / renderMe | public/app.js:2147:126 |
+| DOM-00129 | L1 | other /  | button.profile-card[data-nav="profile"] | me / renderMe | public/app.js:2147:274 |
+| DOM-00131 | L1 | other / EXPR | button.me-status-button[data-action="open-status"] | me / renderMe | public/app.js:2147:622 |
+| DOM-00133 | L1 | other / 朋友的状态 | button.me-status-friends | me / renderMe | public/app.js:2147:926 |
+| DOM-00139 | L1 | list-row / {动态}{动态} | button.cell[data-nav="role"] | contact-tags, tag-contacts, auth / renderContactTags | public/app.js:2150:324 |
+| DOM-00140 | L1 | list-row / {动态} | button.cell.plain-cell[data-nav="tag-contacts"] | contact-tags, tag-contacts, auth / renderContactTags | public/app.js:2150:495 |
+| DOM-00145 | L3 | list-row / 朋友资料 | button.cell.plain-cell.friend-profile-cell[data-action="friend-profile"] | role / renderRole | public/app.js:2153:428 |
+| DOM-00148 | L3 | list-row / 发消息 | button.cell.centered-cell.link-cell[data-nav="chat"] | role / renderRole | public/app.js:2153:898 |
+| DOM-00149 | L3 | list-row /  | button.cell.centered-cell.link-cell.role-call | role / renderRole | public/app.js:2153:1009 |
+| DOM-00151 | L2 | other /  | button[data-nav="role"] | chat-info / renderChatInfo | public/app.js:2155:202 |
+| DOM-00152 | L2 | other / 添加聊天成员 | button | chat-info / renderChatInfo | public/app.js:2155:306 |
+| DOM-00157 | L3 | list-row / {动态}{动态} | button.cell.new-friend-row[data-nav="role"] | new-friends / renderNewFriends | public/app.js:2158:33 |
+| DOM-00159 | L3 | other / 搜索屁屁机号或手机号 | button.search-bar.new-friends-search[data-action="add-friend"] | new-friends / renderNewFriends | public/app.js:2159:40 |
+| DOM-00160 | L3 | list-row / 创建新朋友 | button.cell.centered-cell.link-cell.new-friend-create[data-action="add-role"] | new-friends / renderNewFriends | public/app.js:2159:259 |
+| DOM-00161 | L3 | list-row / {动态} | button.cell.add-friend-tool | add-friend / toolRow | public/app.js:2165:61 |
+| DOM-00164 | L3 | other / 清除搜索 | button.search-clear[data-action="clear-list-search"] | add-friend / renderAddFriend | public/app.js:2166:286 |
+| DOM-00168 | L3 | list-row / {动态}{动态} | button.cell[data-nav="role"] | add-friend / renderAddFriend | public/app.js:2166:563 |
+| DOM-00170 | L3 | other / 我的二维码 | button | add-friend / renderAddFriend | public/app.js:2166:925 |
+| DOM-00174 | L4 | other / 编辑 | button | memories / renderMemories | public/app.js:2171:356 |
+| DOM-00175 | L4 | danger / 删除 | button.danger | memories / renderMemories | public/app.js:2171:407 |
+| DOM-00178 | L4 | primary / 添加一条记忆 | button.primary-btn[data-action="add-memory"] | memories / renderMemories | public/app.js:2171:623 |
+| DOM-00180 | L1 | other / 查看更早消息 | button.chat-history-more | chat, auth / renderChat | public/app.js:2195:41 |
+| DOM-00181 | L1 | other / 回到最新消息 | button.chat-history-more | chat, auth / renderChat | public/app.js:2196:51 |
+| DOM-00182 | L1 | other / {动态} | button.chat-history-more | chat, auth / renderChat | public/app.js:2204:26 |
+| DOM-00184 | L1 | other / 重新编辑 | button.recall-edit | chat, auth / messageRow | public/app.js:2213:190 |
+| DOM-00187 | L1 | other / EXPR                     ，长按或右键操作 | div.message-bubble | chat, auth / messageRow | public/app.js:2272:64 |
+| DOM-00188 | L1 | other / EXPR                                                                                                                                                                                  ，长按或右键操作 | div.message-bubble | chat, auth / messageRow | public/app.js:2272:239 |
+| DOM-00189 | L1 | other / {动态} | div.message-bubble.image-bubble.expired-media-bubble | chat, auth / messageRow | public/app.js:2273:77 |
+| DOM-00190 | L1 | other / {动态} | div.message-bubble.image-bubble | chat, auth / messageRow | public/app.js:2273:279 |
+| DOM-00191 | L1 | other / 媒体已过期，点击查看说明 | button.message-failure | chat, auth / messageRow | public/app.js:2275:11 |
+| DOM-00192 | L1 | other / {动态} | button.message-failure | chat, auth / messageRow | public/app.js:2276:11 |
+| DOM-00193 | L1 | other / 选择消息 | button.message-select | chat, auth / messageRow | public/app.js:2278:226 |
+| DOM-00194 | L1 | other / EXPR                 ：单击查看资料，双击拍一拍 | button.message-avatar | chat, auth / messageRow | public/app.js:2278:407 |
+| DOM-00196 | L1 | other / 选择到这里 | button.message-range | chat, auth / messageRow | public/app.js:2278:1044 |
+| DOM-00197 | L1 | other / 查看后续消息 | button.chat-history-more | chat, auth / renderChat | public/app.js:2295:48 |
+| DOM-00199 | L1 | other /  | button.chat-new-messages | chat, auth / renderChat | public/app.js:2301:504 |
+| DOM-00202 | L1 | other / EXPR | button | chat, auth / emojiButtons | public/app.js:2382:45 |
+| DOM-00204 | L1 | other / EXPR | button | chat, auth / renderEmojiBoard | public/app.js:2386:112 |
+| DOM-00207 | L1 | other / 整理 | button[data-action="manage-stickers"] | chat, auth / renderEmojiBoard | public/app.js:2390:81 |
+| DOM-00208 | L1 | other / 添加收藏表情 | button.add-sticker[data-action="add-sticker"] | chat, auth / renderEmojiBoard | public/app.js:2390:176 |
+| DOM-00209 | L1 | other / 发送收藏表情 | button | chat, auth / renderEmojiBoard | public/app.js:2390:347 |
+| DOM-00213 | L1 | other / 删除上一个表情或文字 | button[data-action="emoji-delete"] | chat, auth / renderEmojiBoard | public/app.js:2393:84 |
+| DOM-00214 | L1 | other / 发送 | button[data-action="emoji-send"] | chat, auth / renderEmojiBoard | public/app.js:2393:225 |
+| DOM-00215 | L1 | icon / 更多功能 | button.icon-btn.classic-inline-more[data-action="toggle-panel"] | chat, auth / renderComposeMore | public/app.js:2396:40 |
+| DOM-00216 | L1 | other / 发送消息 | button.classic-chat-send.has-draft | chat, auth / renderComposeTrailing | public/app.js:2404:13 |
+| DOM-00219 | L1 | other / 取消 | button[data-action="clear-image"] | chat, auth / composeImagePreview | public/app.js:2492:135 |
+| DOM-00221 | L1 | other / 移除 | button[data-action="clear-image"] | chat, auth / composeImagePreview | public/app.js:2494:159 |
+| DOM-00222 | L1 | other / {动态} | button | chat, auth / renderChatTools | public/app.js:2520:15 |
+| DOM-00224 | L1 | other / 第   E E   页 | button | chat, auth / renderChatTools | public/app.js:2523:42 |
+| DOM-00227 | L1 | other / 按住说话；左上滑取消，右上滑转文字 | button.voice-record | chat, auth / renderComposer | public/app.js:2529:419 |
+| DOM-00230 | L1 | other / 完成 | button[data-action="finish-dictation"] | chat, auth / renderComposer | public/app.js:2531:247 |
+| DOM-00231 | L1 | other / 取消 | button[data-action="cancel-dictation"] | chat, auth / renderComposer | public/app.js:2531:311 |
+| DOM-00240 | L1 | other / 消息未确认送达，点按重试、编辑或删除 | button.message-failure | chat, auth / renderPendingSend | public/app.js:3103:25 |
+| DOM-00253 | L1 | other / {动态} | button | auth / paintConnectionMode | public/app.js:3370:76 |
+| DOM-00254 | L1 | primary / 打开连接设置 | #phone-login-settings | auth / renderAuth | public/app.js:3554:169 |
+| DOM-00256 | L1 | primary / 重新连接 | #retry-boot | auth / renderAuth | public/app.js:3561:283 |
+| DOM-00259 | L1 | primary / {动态} | button.primary-btn.weui-btn.weui-btn_primary | auth / renderAuth | public/app.js:3561:633 |
 | DOM-00262 | L1 | primary / 复制名片 | button.classic-entry-primary | global/shared / card | public/classic-entries.js:29:99 |
 | DOM-00265 | L1 | other / {动态}{动态} | button.classic-entry-person | global/shared / cards | public/classic-entries.js:44:144 |
 | DOM-00271 | L3 | back / 返回 | button.back-btn[data-action="back"] | engine-functions, engine-module, memories, providers / heading | public/engine-ui.js:114:161 |
@@ -929,66 +930,66 @@
 | DOM-00492 | L4 | other / 全文 | button.moment-expand | moments, ledger, favorites, moment-album / renderMomentCard | public/features.js:303:35 |
 | DOM-00493 | L4 | danger / 删除动态 | button.moment-delete | moments, ledger, favorites, moment-album / renderMomentCard | public/features.js:309:30 |
 | DOM-00495 | L4 | other / 回复EXPR | button.moment-comment | moments, ledger, favorites, moment-album / renderMomentReactions | public/features.js:332:22 |
-| DOM-00501 | L4 | other / 按标签选择 | #moment-picker-tags | moments, moment-album, ledger, wallet, favorites, services / pickMomentFriends | public/features.js:452:203 |
-| DOM-00505 | L4 | other / {动态}{动态} | button.moment-privacy-option | moments, moment-album, ledger, wallet, favorites, services / pickMomentPrivacy | public/features.js:475:172 |
-| DOM-00506 | L4 | other / 从通讯录选择 | #moment-privacy-contacts | moments, moment-album, ledger, wallet, favorites, services / pickMomentPrivacy | public/features.js:475:578 |
-| DOM-00507 | L4 | other / 选择标签 | #moment-privacy-tags | moments, moment-album, ledger, wallet, favorites, services / pickMomentPrivacy | public/features.js:475:675 |
-| DOM-00511 | L4 | list-row / {动态}谁可以看 | #moment-visibility | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:514:750 |
-| DOM-00512 | L4 | list-row / @ | #moment-mention | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:514:978 |
-| DOM-00513 | L4 | other / 预览第EXPR        张照片 | button | moments, ledger, favorites, moment-album / drawImages | public/features.js:537:123 |
-| DOM-00515 | L4 | other / 移除第EXPR        张照片 | button.compose-photo-remove | moments, ledger, favorites, moment-album / drawImages | public/features.js:537:265 |
-| DOM-00516 | L4 | other / 第EXPR        张照片前移 | button | moments, ledger, favorites, moment-album / drawImages | public/features.js:537:435 |
-| DOM-00517 | L4 | other / 第EXPR        张照片后移 | button | moments, ledger, favorites, moment-album / drawImages | public/features.js:537:607 |
-| DOM-00520 | L4 | list-row / 邀请角色发动态 | #moment-generate | moments, moment-album, ledger, wallet, favorites, services / manageMoments | public/features.js:594:221 |
-| DOM-00521 | L4 | other / 更换相册封面 | #moment-cover-change | moments, ledger, favorites, moment-album / previewCover | public/features.js:606:99 |
-| DOM-00523 | L4 | other /  | #moment-cover-full | moments, ledger, favorites, moment-album / updatePreview | public/features.js:614:36 |
-| DOM-00528 | L4 | other / {动态}{动态} | button.moment-notification | moments, moment-album, ledger, wallet, favorites, services / momentNotifications | public/features.js:694:15 |
-| DOM-00531 | L4 | other / 发送 | button | moments, ledger, favorites, moment-album / commentMoment | public/features.js:811:215 |
-| DOM-00532 | L4 | icon / 搜索我的朋友圈 | #moment-own-search | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:977:70 |
-| DOM-00533 | L4 | icon / 更多 | #moment-own-more | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:977:179 |
-| DOM-00534 | L4 | other / {动态}记一笔 | #ledger-add | ledger / renderLedger | public/features.js:1101:468 |
-| DOM-00535 | L4 | other / {动态}拍照记账 | #ledger-recognize | ledger / renderLedger | public/features.js:1101:523 |
-| DOM-00536 | L4 | other / {动态} | button.ledger-entry | ledger / renderLedger | public/features.js:1101:1152 |
-| DOM-00542 | L4 | danger / 删除这笔账目 | #ledger-delete | moments, moment-album, ledger, wallet, favorites, services / editLedger | public/features.js:1114:70 |
-| DOM-00550 | L4 | list-row /  | #wallet-balance | wallet / renderWallet | public/features.js:1197:8 |
-| DOM-00551 | L4 | other / 零钱明细 | #wallet-details | moments, moment-album, ledger, wallet, favorites, services / walletBalance | public/features.js:1229:8 |
-| DOM-00553 | L4 | other / {动态} | button | moments, moment-album, ledger, wallet, favorites, services / walletBalance | public/features.js:1234:44 |
-| DOM-00554 | L4 | other / {动态} | button.wallet-transaction | moments, moment-album, ledger, wallet, favorites, services / walletBillRows | public/features.js:1265:25 |
-| DOM-00558 | L4 | primary / 领取 | button.primary-btn.weui-btn.weui-btn_primary | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1278:92 |
-| DOM-00559 | L4 | secondary / 退还 | button.secondary-btn | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1278:201 |
-| DOM-00565 | L4 | other / 查看零钱明细{动态} | #payment-detail-bill | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1284:229 |
-| DOM-00571 | L4 | other / {动态}{动态} | button.wallet-recipient | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1341:81 |
-| DOM-00574 | L4 | other / EXPR | button.pay-key | moments, moment-album, ledger, wallet, favorites, services / key | public/features.js:1355:54 |
-| DOM-00576 | L4 | other / 确定 | button.pay-key.pay-key-action | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1356:179 |
-| DOM-00577 | L4 | other / 转账 | button.pay-key.pay-key-action.wallet-pay-confirm | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1356:268 |
-| DOM-00579 | L4 | other / 添加转账说明 | #transfer-note-editor | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1357:60 |
-| DOM-00583 | L4 | other / 取消 | button | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1357:401 |
-| DOM-00584 | L4 | other / 确定 | #transfer-note-save | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1357:451 |
-| DOM-00585 | L4 | list-row / 输入红包金额 | div.redpacket-amount-row | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1362:125 |
-| DOM-00587 | L4 | other / 选择红包表情 | #redpacket-emoji | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1362:399 |
-| DOM-00589 | L4 | other / 移除红包表情 | button | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1362:567 |
-| DOM-00590 | L4 | list-row / 红包封面 | #redpacket-cover | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1362:646 |
-| DOM-00591 | L4 | other / 塞钱进红包 | button.wallet-pay-confirm | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1362:887 |
-| DOM-00594 | L4 | other / 搜索表情 | button | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1362:1107 |
-| DOM-00595 | L4 | other / 收藏表情 | button | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1362:1231 |
-| DOM-00596 | L4 | other / 收起表情面板 | button | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1362:1356 |
-| DOM-00599 | L4 | other / 添加收藏表情 | button.add-sticker | moments, moment-album, ledger, wallet, favorites, services / drawStickers | public/features.js:1483:162 |
-| DOM-00600 | L4 | other / 选择收藏表情 | button | moments, moment-album, ledger, wallet, favorites, services / drawStickers | public/features.js:1483:353 |
-| DOM-00603 | L4 | other / EXPR | button | moments, moment-album, ledger, wallet, favorites, services / drawResults | public/features.js:1489:85 |
-| DOM-00604 | L4 | other / 查看收藏图片 | button.favorite-image-button | moments, ledger, favorites, moment-album / favoriteBody | public/features.js:1524:24 |
-| DOM-00606 | L4 | other / 播放收藏语音 | button.favorite-voice | moments, ledger, favorites, moment-album / favoriteBody | public/features.js:1525:71 |
-| DOM-00607 | L4 | other / 查看收藏图片 | button.favorite-image-button | moments, ledger, favorites, moment-album / favoriteBody | public/features.js:1526:77 |
-| DOM-00610 | L4 | other / 查看笔记第EXPR        张图片 | button.favorite-image-button | moments, ledger, favorites, moment-album / favoriteBody | public/features.js:1526:386 |
-| DOM-00617 | L4 | other / {动态} | button | favorites / renderFavorites | public/features.js:1575:392 |
-| DOM-00618 | L4 | other / 多选 | #favorite-select | favorites / renderFavorites | public/features.js:1575:647 |
-| DOM-00621 | L4 | other / 全选 | #favorite-select-all | favorites / renderFavorites | public/features.js:1575:970 |
-| DOM-00622 | L4 | other / 删除 | #favorite-delete-selected | favorites / renderFavorites | public/features.js:1575:1103 |
-| DOM-00626 | L4 | other / 移除待办 | button | moments, ledger, favorites, moment-album / noteTodoFields | public/features.js:1645:226 |
-| DOM-00633 | L4 | other / 添加待办 | #note-add-todo | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1653:540 |
-| DOM-00635 | L4 | other / 预览笔记图片EXPR | button | moments, ledger, favorites, moment-album / drawImages | public/features.js:1675:113 |
-| DOM-00637 | L4 | other / 移除笔记图片EXPR | button | moments, ledger, favorites, moment-album / drawImages | public/features.js:1675:253 |
-| DOM-00638 | L4 | other / {动态} | button[data-feature-view="wallet"] | services / renderServices | public/features.js:1823:82 |
-| DOM-00640 | L4 | other / {动态} | button[data-feature-view="ledger"] | services / renderServices | public/features.js:1823:262 |
+| DOM-00501 | L4 | other / 按标签选择 | #moment-picker-tags | moments, moment-album, ledger, wallet, favorites, services / pickMomentFriends | public/features.js:440:203 |
+| DOM-00505 | L4 | other / {动态}{动态} | button.moment-privacy-option | moments, moment-album, ledger, wallet, favorites, services / pickMomentPrivacy | public/features.js:463:172 |
+| DOM-00506 | L4 | other / 从通讯录选择 | #moment-privacy-contacts | moments, moment-album, ledger, wallet, favorites, services / pickMomentPrivacy | public/features.js:463:578 |
+| DOM-00507 | L4 | other / 选择标签 | #moment-privacy-tags | moments, moment-album, ledger, wallet, favorites, services / pickMomentPrivacy | public/features.js:463:675 |
+| DOM-00511 | L4 | list-row / {动态}谁可以看 | #moment-visibility | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:502:750 |
+| DOM-00512 | L4 | list-row / @ | #moment-mention | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:502:978 |
+| DOM-00513 | L4 | other / 预览第EXPR        张照片 | button | moments, ledger, favorites, moment-album / drawImages | public/features.js:525:123 |
+| DOM-00515 | L4 | other / 移除第EXPR        张照片 | button.compose-photo-remove | moments, ledger, favorites, moment-album / drawImages | public/features.js:525:265 |
+| DOM-00516 | L4 | other / 第EXPR        张照片前移 | button | moments, ledger, favorites, moment-album / drawImages | public/features.js:525:435 |
+| DOM-00517 | L4 | other / 第EXPR        张照片后移 | button | moments, ledger, favorites, moment-album / drawImages | public/features.js:525:607 |
+| DOM-00520 | L4 | list-row / 邀请角色发动态 | #moment-generate | moments, moment-album, ledger, wallet, favorites, services / manageMoments | public/features.js:582:221 |
+| DOM-00521 | L4 | other / 更换相册封面 | #moment-cover-change | moments, moment-album, ledger, wallet, favorites, services / previewCover | public/features.js:600:99 |
+| DOM-00523 | L4 | other /  | #moment-cover-full | moments, moment-album, ledger, wallet, favorites, services / updatePreview | public/features.js:608:36 |
+| DOM-00528 | L4 | other / {动态}{动态} | button.moment-notification | moments, moment-album, ledger, wallet, favorites, services / momentNotifications | public/features.js:691:15 |
+| DOM-00531 | L4 | other / 发送 | button | moments, ledger, favorites, moment-album / commentMoment | public/features.js:808:215 |
+| DOM-00532 | L4 | icon / 搜索我的朋友圈 | #moment-own-search | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:974:70 |
+| DOM-00533 | L4 | icon / 更多 | #moment-own-more | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:974:179 |
+| DOM-00534 | L4 | other / {动态}记一笔 | #ledger-add | ledger / renderLedger | public/features.js:1099:465 |
+| DOM-00535 | L4 | other / {动态}拍照记账 | #ledger-recognize | ledger / renderLedger | public/features.js:1099:520 |
+| DOM-00536 | L4 | other / {动态} | button.ledger-entry | ledger / renderLedger | public/features.js:1099:1149 |
+| DOM-00542 | L4 | danger / 删除这笔账目 | #ledger-delete | moments, moment-album, ledger, wallet, favorites, services / editLedger | public/features.js:1112:70 |
+| DOM-00550 | L4 | list-row /  | #wallet-balance | wallet / renderWallet | public/features.js:1200:8 |
+| DOM-00551 | L4 | other / 零钱明细 | #wallet-details | moments, moment-album, ledger, wallet, favorites, services / walletBalance | public/features.js:1232:8 |
+| DOM-00553 | L4 | other / {动态} | button | moments, moment-album, ledger, wallet, favorites, services / walletBalance | public/features.js:1237:44 |
+| DOM-00554 | L4 | other / {动态} | button.wallet-transaction | moments, moment-album, ledger, wallet, favorites, services / walletBillRows | public/features.js:1268:25 |
+| DOM-00558 | L4 | primary / 领取 | button.primary-btn.weui-btn.weui-btn_primary | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1281:92 |
+| DOM-00559 | L4 | secondary / 退还 | button.secondary-btn | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1281:201 |
+| DOM-00565 | L4 | other / 查看零钱明细{动态} | #payment-detail-bill | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1287:229 |
+| DOM-00571 | L4 | other / {动态}{动态} | button.wallet-recipient | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1344:81 |
+| DOM-00574 | L4 | other / EXPR | button.pay-key | moments, moment-album, ledger, wallet, favorites, services / key | public/features.js:1358:54 |
+| DOM-00576 | L4 | other / 确定 | button.pay-key.pay-key-action | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1359:179 |
+| DOM-00577 | L4 | other / 转账 | button.pay-key.pay-key-action.wallet-pay-confirm | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1359:268 |
+| DOM-00579 | L4 | other / 添加转账说明 | #transfer-note-editor | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1360:60 |
+| DOM-00583 | L4 | other / 取消 | button | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1360:401 |
+| DOM-00584 | L4 | other / 确定 | #transfer-note-save | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1360:451 |
+| DOM-00585 | L4 | list-row / 输入红包金额 | div.redpacket-amount-row | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1365:125 |
+| DOM-00587 | L4 | other / 选择红包表情 | #redpacket-emoji | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1365:399 |
+| DOM-00589 | L4 | other / 移除红包表情 | button | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1365:567 |
+| DOM-00590 | L4 | list-row / 红包封面 | #redpacket-cover | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1365:646 |
+| DOM-00591 | L4 | other / 塞钱进红包 | button.wallet-pay-confirm | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1365:887 |
+| DOM-00594 | L4 | other / 搜索表情 | button | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1365:1107 |
+| DOM-00595 | L4 | other / 收藏表情 | button | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1365:1231 |
+| DOM-00596 | L4 | other / 收起表情面板 | button | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1365:1356 |
+| DOM-00599 | L4 | other / 添加收藏表情 | button.add-sticker | moments, moment-album, ledger, wallet, favorites, services / drawStickers | public/features.js:1486:162 |
+| DOM-00600 | L4 | other / 选择收藏表情 | button | moments, moment-album, ledger, wallet, favorites, services / drawStickers | public/features.js:1486:353 |
+| DOM-00603 | L4 | other / EXPR | button | moments, moment-album, ledger, wallet, favorites, services / drawResults | public/features.js:1492:85 |
+| DOM-00604 | L4 | other / 查看收藏图片 | button.favorite-image-button | moments, ledger, favorites, moment-album / favoriteBody | public/features.js:1527:24 |
+| DOM-00606 | L4 | other / 播放收藏语音 | button.favorite-voice | moments, ledger, favorites, moment-album / favoriteBody | public/features.js:1528:71 |
+| DOM-00607 | L4 | other / 查看收藏图片 | button.favorite-image-button | moments, ledger, favorites, moment-album / favoriteBody | public/features.js:1529:77 |
+| DOM-00610 | L4 | other / 查看笔记第EXPR        张图片 | button.favorite-image-button | moments, ledger, favorites, moment-album / favoriteBody | public/features.js:1529:386 |
+| DOM-00617 | L4 | other / {动态} | button | favorites / renderFavorites | public/features.js:1578:392 |
+| DOM-00618 | L4 | other / 多选 | #favorite-select | favorites / renderFavorites | public/features.js:1578:647 |
+| DOM-00621 | L4 | other / 全选 | #favorite-select-all | favorites / renderFavorites | public/features.js:1578:970 |
+| DOM-00622 | L4 | other / 删除 | #favorite-delete-selected | favorites / renderFavorites | public/features.js:1578:1103 |
+| DOM-00626 | L4 | other / 移除待办 | button | moments, ledger, favorites, moment-album / noteTodoFields | public/features.js:1667:226 |
+| DOM-00633 | L4 | other / 添加待办 | #note-add-todo | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1675:540 |
+| DOM-00635 | L4 | other / 预览笔记图片EXPR | button | moments, ledger, favorites, moment-album / drawImages | public/features.js:1697:113 |
+| DOM-00637 | L4 | other / 移除笔记图片EXPR | button | moments, ledger, favorites, moment-album / drawImages | public/features.js:1697:253 |
+| DOM-00638 | L4 | other / {动态} | button[data-feature-view="wallet"] | services / renderServices | public/features.js:1845:82 |
+| DOM-00640 | L4 | other / {动态} | button[data-feature-view="ledger"] | services / renderServices | public/features.js:1845:262 |
 | DOM-00651 | L4 | other / 我知道了 | #dismiss-notice | first-use-notice / show | public/first-use-notice.js:35:35 |
 | DOM-00653 | L1 | other / 重新搜索 | button.search-result | global/shared / current.paint | public/history-search.js:43:34 |
 | DOM-00655 | L1 | other / {动态} | button.search-result | global/shared / current.paint | public/history-search.js:45:68 |
@@ -1074,14 +1075,14 @@
 | DOM-00921 | L3 | list-row / {动态}{动态} | button.rp-city-row[name="region"] | role-personas, role-persona-detail / option | public/personas.js:372:44 |
 | DOM-00922 | L3 | other / {动态} | button[name="region"] | role-personas, role-persona-detail / grid | public/personas.js:375:8 |
 | DOM-00924 | L3 | list-row / 使用自定义地区：「{动态}」 真实小城自动查天气；架空/虚拟地名按设定推演 | button.rp-city-row.rp-city-custom[name="region"] | role-personas, role-persona-detail / draw | public/personas.js:389:10 |
-| DOM-00929 | L3 | other / 设为主图 | button | role-personas, role-persona-detail / picture | public/personas.js:480:26 |
-| DOM-00931 | L3 | other / 更换 | button | role-personas, role-persona-detail / picture | public/personas.js:482:50 |
-| DOM-00932 | L3 | other / 移除 | button | role-personas, role-persona-detail / picture | public/personas.js:482:95 |
-| DOM-00934 | L3 | list-row / {动态}{动态} | button.rp-quick-row | role-personas, role-persona-detail / row | public/personas.js:561:27 |
-| DOM-00947 | L3 | other / 复制本机设备码 | button.skin-copy-btn | role-personas, role-persona-detail / openMarketActivation | public/personas.js:729:106 |
-| DOM-00956 | L3 | secondary / {动态}上传 TXT | #rp-upload | role-personas, role-persona-detail / edit | public/personas.js:832:291 |
-| DOM-00961 | L3 | other / 取消 | button | role-personas, role-persona-detail / file.onchange | public/personas.js:853:166 |
-| DOM-00962 | L3 | other / 替换 | button | role-personas, role-persona-detail / file.onchange | public/personas.js:853:211 |
+| DOM-00929 | L3 | other / 设为主图 | button | role-personas, role-persona-detail / picture | public/personas.js:476:26 |
+| DOM-00931 | L3 | other / 更换 | button | role-personas, role-persona-detail / picture | public/personas.js:478:50 |
+| DOM-00932 | L3 | other / 移除 | button | role-personas, role-persona-detail / picture | public/personas.js:478:95 |
+| DOM-00934 | L3 | list-row / {动态}{动态} | button.rp-quick-row | role-personas, role-persona-detail / row | public/personas.js:557:27 |
+| DOM-00947 | L3 | other / 复制本机设备码 | button.skin-copy-btn | role-personas, role-persona-detail / openMarketActivation | public/personas.js:725:106 |
+| DOM-00956 | L3 | secondary / {动态}上传 TXT | #rp-upload | role-personas, role-persona-detail / edit | public/personas.js:828:291 |
+| DOM-00961 | L3 | other / 取消 | button | role-personas, role-persona-detail / file.onchange | public/personas.js:849:166 |
+| DOM-00962 | L3 | other / 替换 | button | role-personas, role-persona-detail / file.onchange | public/personas.js:849:211 |
 | DOM-00976 | L1 | other / {动态}<span class="pipi-picker-value{动态}" id="{动态} | button.pipi-picker-trigger | global/shared / field | public/picker-sheet.js:21:479 |
 | DOM-00977 | L1 | other / {动态} | button.pipi-picker-option | global/shared / open | public/picker-sheet.js:49:155 |
 | DOM-00978 | L1 | other / EXPR | button | global/shared / paint | public/picker-sheet.js:71:55 |
@@ -1131,65 +1132,65 @@
 | DOM-01121 | L3 | secondary / 重新读取 | button.secondary-btn | storage / render | public/storage-ui.js:29:796 |
 | DOM-01131 | L3 | secondary / 重新读取 | button.secondary-btn | storage / render | public/storage-ui.js:31:439 |
 | DOM-01132 | L3 | secondary / {动态} | button.secondary-btn.storage-native-clear | storage / render | public/storage-ui.js:31:525 |
-| DOM-01142 | L3 | list-row / 网页程序更新 | summary.cell.plain-cell | about, settings / markup | public/updates.js:50:7 |
-| DOM-01145 | L3 | secondary / 检查更新 | button.secondary-btn | about, settings / markup | public/updates.js:60:9 |
-| DOM-01146 | L3 | primary / 立即更新 | button.primary-btn | about, settings / markup | public/updates.js:61:9 |
-| DOM-01147 | L3 | secondary / 刷新页面 | button.secondary-btn | about, settings / markup | public/updates.js:62:9 |
-| DOM-01151 | L4 | other / {动态}{动态} | button.usage-period | engine-usage / usageToolbar | public/usage-ui.js:76:40 |
-| DOM-01153 | L4 | other / 统计说明 | button | engine-usage / usageBody | public/usage-ui.js:140:118 |
-| DOM-01159 | L4 | other / 查看全部模型 | summary | engine-usage / usageBody | public/usage-ui.js:142:329 |
-| DOM-01163 | L4 | list-row / {动态}{动态}{动态} | button.usage-log-row | engine-usage / logRows | public/usage-ui.js:151:85 |
-| DOM-01168 | L4 | other / {动态}{动态} | button | engine-usage / logsBody | public/usage-ui.js:154:218 |
-| DOM-01169 | L4 | other / {动态}{动态} | button | engine-usage / logsBody | public/usage-ui.js:154:327 |
-| DOM-01171 | L4 | back / 返回 | button.back-btn[data-action="back"] | engine-usage / render | public/usage-ui.js:159:64 |
-| DOM-01172 | L4 | icon / 刷新用量与日志 | button.icon-btn.usage-refresh | engine-usage / render | public/usage-ui.js:159:221 |
-| DOM-01174 | L4 | other / 用量 | #usage-summary-tab | engine-usage / render | public/usage-ui.js:159:433 |
-| DOM-01175 | L4 | other / 日志 | #usage-log-tab | engine-usage / render | public/usage-ui.js:159:572 |
-| DOM-01176 | L4 | secondary / 复制体检单 | button.secondary-btn | engine-usage / render | public/usage-ui.js:159:865 |
+| DOM-01142 | L3 | list-row / 网页程序更新 | summary.cell.plain-cell | about, settings / markup | public/updates.js:51:7 |
+| DOM-01145 | L3 | secondary / 检查更新 | button.secondary-btn | about, settings / markup | public/updates.js:61:9 |
+| DOM-01146 | L3 | primary / 立即更新 | button.primary-btn | about, settings / markup | public/updates.js:62:9 |
+| DOM-01147 | L3 | secondary / 刷新页面 | button.secondary-btn | about, settings / markup | public/updates.js:63:9 |
+| DOM-01152 | L4 | other / {动态}{动态} | button.usage-period | engine-usage / usageToolbar | public/usage-ui.js:77:40 |
+| DOM-01154 | L4 | other / 统计说明 | button | engine-usage / usageBody | public/usage-ui.js:159:118 |
+| DOM-01160 | L4 | other / 查看全部模型 | summary | engine-usage / usageBody | public/usage-ui.js:161:329 |
+| DOM-01164 | L4 | list-row / {动态}{动态}{动态} | button.usage-log-row | engine-usage / logRows | public/usage-ui.js:174:85 |
+| DOM-01168 | L4 | other / {动态}{动态} | button | engine-usage / logsBody | public/usage-ui.js:177:218 |
+| DOM-01169 | L4 | other / {动态}{动态} | button | engine-usage / logsBody | public/usage-ui.js:177:327 |
+| DOM-01171 | L4 | back / 返回 | button.back-btn[data-action="back"] | engine-usage / render | public/usage-ui.js:182:64 |
+| DOM-01172 | L4 | icon / 刷新用量与日志 | button.icon-btn.usage-refresh | engine-usage / render | public/usage-ui.js:182:221 |
+| DOM-01174 | L4 | other / 用量 | #usage-summary-tab | engine-usage / render | public/usage-ui.js:182:433 |
+| DOM-01175 | L4 | other / 日志 | #usage-log-tab | engine-usage / render | public/usage-ui.js:182:572 |
+| DOM-01176 | L4 | secondary / 复制体检单 | button.secondary-btn | engine-usage / render | public/usage-ui.js:182:865 |
 | DOM-01185 | L3 | other / 选择图片 | button | role-config:wardrobe / open | public/wardrobe-import.js:58:7 |
 | DOM-01192 | L3 | other / 移除 EXPR | button | role-config:wardrobe / addRow | public/wardrobe-import.js:116:116 |
 | DOM-01197 | L3 | other / 重试 | button | role-config:wardrobe / addRow | public/wardrobe-import.js:120:99 |
-| DOM-01203 | L3 | back / 返回 | button.back-btn[data-action="back"] | worldbooks, worldbook-detail / heading | public/worldbooks.js:28:99 |
-| DOM-01206 | L3 | other / {动态}{动态}条 | summary | worldbooks, worldbook-detail / group | public/worldbooks.js:125:79 |
-| DOM-01209 | L3 | other / {动态}· {动态}· {动态}{动态} | summary | worldbooks, worldbook-detail / recentHtml | public/worldbooks.js:136:24 |
-| DOM-01211 | L3 | other / 最近聊天记录 · 世界书用量 | summary | worldbooks, worldbook-detail / recentHtml | public/worldbooks.js:138:41 |
-| DOM-01215 | L3 | other / 测触发 | button.wb-test-btn[data-wb-action="tester"] | worldbooks, worldbook-detail / <top-level> | public/worldbooks.js:160:23 |
-| DOM-01216 | L3 | icon / 世界书设置 | button.icon-btn[data-wb-action="settings"] | worldbooks / renderShelf | public/worldbooks.js:165:58 |
-| DOM-01218 | L3 | primary / {动态}{动态} | button.wb-quick-btn.wb-primary[data-wb-action="create-book"] | worldbooks / renderShelf | public/worldbooks.js:168:7 |
-| DOM-01219 | L3 | other / {动态}导入 JSON | button.wb-quick-btn[data-wb-action="import-json"] | worldbooks / renderShelf | public/worldbooks.js:169:7 |
-| DOM-01224 | L3 | other / {动态} | button.wb-card-main[data-wb-action="open-book"] | worldbooks / renderShelf | public/worldbooks.js:207:11 |
-| DOM-01227 | L3 | switch-button / 启停EXPR | button.wb-switch-btn[data-wb-action="toggle-book"] | worldbooks / renderShelf | public/worldbooks.js:211:11 |
-| DOM-01228 | L3 | other / {动态} | button.wb-card-tags[data-wb-action="open-book"] | worldbooks / renderShelf | public/worldbooks.js:213:9 |
-| DOM-01232 | L3 | other / 进入词条 › | button.wb-card-link[data-wb-action="open-book"] | worldbooks / renderShelf | public/worldbooks.js:217:13 |
-| DOM-01233 | L3 | other / EXPR             更多操作 | button.wb-card-more[data-wb-action="book-menu"] | worldbooks / renderShelf | public/worldbooks.js:218:13 |
-| DOM-01235 | L3 | other / 恢复开启 | button[data-wb-action="resume-global"] | worldbooks / renderShelf | public/worldbooks.js:225:71 |
-| DOM-01237 | L3 | other / 清除搜索 | button.search-clear[data-wb-action="clear-search"] | worldbooks / renderShelf | public/worldbooks.js:230:210 |
-| DOM-01241 | L3 | icon / 添加词条 | button.icon-btn[data-wb-action="create-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:240:38 |
-| DOM-01242 | L3 | icon / 世界书操作 | button.icon-btn[data-wb-action="book-menu"] | worldbook-detail / renderBookDetail | public/worldbooks.js:241:41 |
-| DOM-01244 | L3 | other / {动态}{动态} | button.wb-entry-open[data-wb-action="edit-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:261:11 |
-| DOM-01245 | L3 | switch-button / 启停EXPR | button.wb-switch-btn[data-wb-action="toggle-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:267:13 |
-| DOM-01246 | L3 | other / EXPR               操作 | button.wb-entry-more[data-wb-action="entry-menu"] | worldbook-detail / renderBookDetail | public/worldbooks.js:268:13 |
-| DOM-01249 | L3 | other / · 修改范围 | button.wb-scope-pill[data-wb-action="edit-scope"] | worldbook-detail / renderBookDetail | public/worldbooks.js:279:13 |
-| DOM-01250 | L3 | switch-button / 总开关 | button.wb-switch-btn[data-wb-action="toggle-book"] | worldbook-detail / renderBookDetail | public/worldbooks.js:281:11 |
-| DOM-01253 | L3 | other / 全部 {动态} | button.wb-filter-pill[data-wb-action="filter-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:288:11 |
-| DOM-01254 | L3 | other / {动态}常驻 {动态} | button.wb-filter-pill[data-wb-action="filter-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:289:11 |
-| DOM-01255 | L3 | other / {动态}关键词 {动态} | button.wb-filter-pill[data-wb-action="filter-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:290:11 |
-| DOM-01259 | L3 | primary / ＋ 添加词条 | button.primary-btn.wb-empty-cta[data-wb-action="create-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:301:13 |
-| DOM-01261 | L3 | other / 精简 800 | button.wb-preset-btn | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:384:11 |
-| DOM-01262 | L3 | other / 平衡 1500 | button.wb-preset-btn | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:385:11 |
-| DOM-01263 | L3 | other / 丰富 3000 | button.wb-preset-btn | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:386:11 |
-| DOM-01268 | L3 | other / 书脊颜色 | button.wb-swatch | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:456:48 |
-| DOM-01273 | L3 | other / 所有朋友通用 | button | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:478:11 |
-| DOM-01274 | L3 | other / 仅指定朋友生效 | button | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:479:11 |
-| DOM-01278 | L3 | other / {动态}蓝灯常驻 | button | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:583:11 |
-| DOM-01279 | L3 | other / {动态}绿灯关键词 | button | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:584:11 |
-| DOM-01283 | L3 | other / 全屏写 ↗ | button | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:597:11 |
-| DOM-01286 | L3 | other / 进阶规则（位置 · 权重 {动态} | summary | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:603:9 |
-| DOM-01293 | L3 | other / 移除关键词EXPR | button | worldbooks, worldbook-detail / paintChips | public/worldbooks.js:723:98 |
-| DOM-01295 | L3 | other / 所有朋友通用 | button.is-active | worldbooks, worldbook-detail / handleImportFile | public/worldbooks.js:922:11 |
-| DOM-01296 | L3 | other / 稍后指定朋友 | button | worldbooks, worldbook-detail / handleImportFile | public/worldbooks.js:923:11 |
-| DOM-01298 | L3 | primary / 前往世界书 | button.primary-btn.block-btn | worldbooks, worldbook-detail / openRoleBinder | public/worldbooks.js:967:101 |
-| DOM-01300 | L3 | secondary / 前往世界书管理 | button.secondary-btn.block-btn | worldbooks, worldbook-detail / openRoleBinder | public/worldbooks.js:982:16 |
+| DOM-01203 | L3 | back / 返回 | button.back-btn[data-action="back"] | worldbooks, worldbook-detail / heading | public/worldbooks.js:29:99 |
+| DOM-01206 | L3 | other / {动态}{动态}条 | summary | worldbooks, worldbook-detail / group | public/worldbooks.js:126:79 |
+| DOM-01209 | L3 | other / {动态}· {动态}· {动态}{动态} | summary | worldbooks, worldbook-detail / recentHtml | public/worldbooks.js:137:24 |
+| DOM-01211 | L3 | other / 最近聊天记录 · 世界书用量 | summary | worldbooks, worldbook-detail / recentHtml | public/worldbooks.js:139:41 |
+| DOM-01215 | L3 | other / 测触发 | button.wb-test-btn[data-wb-action="tester"] | worldbooks, worldbook-detail / <top-level> | public/worldbooks.js:161:23 |
+| DOM-01216 | L3 | icon / 世界书设置 | button.icon-btn[data-wb-action="settings"] | worldbooks / renderShelf | public/worldbooks.js:166:58 |
+| DOM-01218 | L3 | primary / {动态}{动态} | button.wb-quick-btn.wb-primary[data-wb-action="create-book"] | worldbooks / renderShelf | public/worldbooks.js:169:7 |
+| DOM-01219 | L3 | other / {动态}导入 JSON | button.wb-quick-btn[data-wb-action="import-json"] | worldbooks / renderShelf | public/worldbooks.js:170:7 |
+| DOM-01224 | L3 | other / {动态} | button.wb-card-main[data-wb-action="open-book"] | worldbooks / renderShelf | public/worldbooks.js:208:11 |
+| DOM-01227 | L3 | switch-button / 启停EXPR | button.wb-switch-btn[data-wb-action="toggle-book"] | worldbooks / renderShelf | public/worldbooks.js:212:11 |
+| DOM-01228 | L3 | other / {动态} | button.wb-card-tags[data-wb-action="open-book"] | worldbooks / renderShelf | public/worldbooks.js:214:9 |
+| DOM-01232 | L3 | other / 进入词条 › | button.wb-card-link[data-wb-action="open-book"] | worldbooks / renderShelf | public/worldbooks.js:218:13 |
+| DOM-01233 | L3 | other / EXPR             更多操作 | button.wb-card-more[data-wb-action="book-menu"] | worldbooks / renderShelf | public/worldbooks.js:219:13 |
+| DOM-01235 | L3 | other / 恢复开启 | button[data-wb-action="resume-global"] | worldbooks / renderShelf | public/worldbooks.js:226:71 |
+| DOM-01237 | L3 | other / 清除搜索 | button.search-clear[data-wb-action="clear-search"] | worldbooks / renderShelf | public/worldbooks.js:231:210 |
+| DOM-01241 | L3 | icon / 添加词条 | button.icon-btn[data-wb-action="create-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:241:38 |
+| DOM-01242 | L3 | icon / 世界书操作 | button.icon-btn[data-wb-action="book-menu"] | worldbook-detail / renderBookDetail | public/worldbooks.js:242:41 |
+| DOM-01244 | L3 | other / {动态}{动态} | button.wb-entry-open[data-wb-action="edit-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:262:11 |
+| DOM-01245 | L3 | switch-button / 启停EXPR | button.wb-switch-btn[data-wb-action="toggle-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:268:13 |
+| DOM-01246 | L3 | other / EXPR               操作 | button.wb-entry-more[data-wb-action="entry-menu"] | worldbook-detail / renderBookDetail | public/worldbooks.js:269:13 |
+| DOM-01249 | L3 | other / · 修改范围 | button.wb-scope-pill[data-wb-action="edit-scope"] | worldbook-detail / renderBookDetail | public/worldbooks.js:280:13 |
+| DOM-01250 | L3 | switch-button / 总开关 | button.wb-switch-btn[data-wb-action="toggle-book"] | worldbook-detail / renderBookDetail | public/worldbooks.js:282:11 |
+| DOM-01253 | L3 | other / 全部 {动态} | button.wb-filter-pill[data-wb-action="filter-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:289:11 |
+| DOM-01254 | L3 | other / {动态}常驻 {动态} | button.wb-filter-pill[data-wb-action="filter-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:290:11 |
+| DOM-01255 | L3 | other / {动态}关键词 {动态} | button.wb-filter-pill[data-wb-action="filter-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:291:11 |
+| DOM-01259 | L3 | primary / ＋ 添加词条 | button.primary-btn.wb-empty-cta[data-wb-action="create-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:302:13 |
+| DOM-01261 | L3 | other / 精简 800 | button.wb-preset-btn | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:385:11 |
+| DOM-01262 | L3 | other / 平衡 1500 | button.wb-preset-btn | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:386:11 |
+| DOM-01263 | L3 | other / 丰富 3000 | button.wb-preset-btn | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:387:11 |
+| DOM-01268 | L3 | other / 书脊颜色 | button.wb-swatch | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:458:48 |
+| DOM-01273 | L3 | other / 所有朋友通用 | button | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:480:11 |
+| DOM-01274 | L3 | other / 仅指定朋友生效 | button | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:481:11 |
+| DOM-01278 | L3 | other / {动态}蓝灯常驻 | button | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:585:11 |
+| DOM-01279 | L3 | other / {动态}绿灯关键词 | button | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:586:11 |
+| DOM-01283 | L3 | other / 全屏写 ↗ | button | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:599:11 |
+| DOM-01286 | L3 | other / 进阶规则（位置 · 权重 {动态} | summary | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:605:9 |
+| DOM-01293 | L3 | other / 移除关键词EXPR | button | worldbooks, worldbook-detail / paintChips | public/worldbooks.js:725:98 |
+| DOM-01295 | L3 | other / 所有朋友通用 | button.is-active | worldbooks, worldbook-detail / handleImportFile | public/worldbooks.js:929:11 |
+| DOM-01296 | L3 | other / 稍后指定朋友 | button | worldbooks, worldbook-detail / handleImportFile | public/worldbooks.js:930:11 |
+| DOM-01298 | L3 | primary / 前往世界书 | button.primary-btn.block-btn | worldbooks, worldbook-detail / openRoleBinder | public/worldbooks.js:974:101 |
+| DOM-01300 | L3 | secondary / 前往世界书管理 | button.secondary-btn.block-btn | worldbooks, worldbook-detail / openRoleBinder | public/worldbooks.js:989:16 |
 | DOM-01301 | L2 | other / {动态} | a.message-link | chat, chat-search, global-search / linkedMessageText | src/web/app/chat-actions.js:46:54 |
 | DOM-01303 | L2 | other / {动态}{动态} | button.search-result | chat, chat-search, global-search / render | src/web/app/chat-actions.js:101:21 |
 | DOM-01304 | L2 | other / 查看这条消息 | button.search-result | chat, chat-search, global-search / render | src/web/app/chat-actions.js:104:33 |
@@ -1206,10 +1207,10 @@
 | DOM-01332 | L2 | other / 转发 | button[data-action="forward-selected"] | chat, chat-search, global-search / renderMessageSelection | src/web/app/chat-actions.js:440:55 |
 | DOM-01333 | L2 | danger / 删除 | button.danger[data-action="delete-selected"] | chat, chat-search, global-search / renderMessageSelection | src/web/app/chat-actions.js:440:170 |
 | DOM-01343 | L2 | other / {动态} | button | chat, chat-search, global-search / messageMenu | src/web/app/chat-actions.js:664:144 |
-| DOM-01345 | L2 | other / {动态} | button.forward-entry-image | chat, chat-search, global-search / renderForwardEntries | src/web/app/chat-actions.js:703:44 |
-| DOM-01346 | L2 | other /  | button.forward-entry-image | chat, chat-search, global-search / renderForwardEntries | src/web/app/chat-actions.js:703:190 |
-| DOM-01348 | L2 | other / {动态}{动态}″ | button.forward-entry-voice | chat, chat-search, global-search / renderForwardEntries | src/web/app/chat-actions.js:704:40 |
-| DOM-01349 | L2 | other / 聊天记录 · {动态}条 {动态} | button.forward-entry-nested | chat, chat-search, global-search / renderForwardEntries | src/web/app/chat-actions.js:704:418 |
+| DOM-01345 | L2 | other / {动态} | button.forward-entry-image | chat, chat-search, global-search / renderForwardEntries | src/web/app/chat-actions.js:710:44 |
+| DOM-01346 | L2 | other /  | button.forward-entry-image | chat, chat-search, global-search / renderForwardEntries | src/web/app/chat-actions.js:710:190 |
+| DOM-01348 | L2 | other / {动态}{动态}″ | button.forward-entry-voice | chat, chat-search, global-search / renderForwardEntries | src/web/app/chat-actions.js:711:40 |
+| DOM-01349 | L2 | other / 聊天记录 · {动态}条 {动态} | button.forward-entry-nested | chat, chat-search, global-search / renderForwardEntries | src/web/app/chat-actions.js:711:418 |
 | DOM-01355 | L2 | close/cancel / 关闭图片 | button.lightbox-close | chat, profile, stickers / lightbox | src/web/app/media-upload.js:331:233 |
 | DOM-01357 | L2 | other / 转发 | button | chat, profile, stickers / lightbox | src/web/app/media-upload.js:331:429 |
 | DOM-01358 | L2 | other / 收藏 | button | chat, profile, stickers / lightbox | src/web/app/media-upload.js:331:481 |
@@ -1232,52 +1233,48 @@
 | DOM-01420 | L3 | other / 重试 | button.keepalive-action-btn | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:273:228 |
 | DOM-01421 | L3 | other / 发一条测试提醒 | button.keepalive-action-btn | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:280:58 |
 | DOM-01422 | L3 | other / {动态} | button.keepalive-action-btn | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:282:31 |
-| DOM-01425 | L3 | switch-button /  | input.switch | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:288:123 |
-| DOM-01429 | L3 | other / {动态} | button.keepalive-action-btn | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:292:7 |
-| DOM-01435 | L3 | other / {动态} | button.keepalive-action-btn | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:296:154 |
-| DOM-01437 | L3 | other / 收不到提醒？检查后台运行 | summary | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:297:99 |
-| DOM-01439 | L3 | switch-button /  | input.switch | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:299:111 |
-| DOM-01440 | L3 | switch-button /  | input.switch | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:301:160 |
-| DOM-01442 | L3 | switch-button /  | input.switch | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:302:184 |
-| DOM-01446 | L3 | switch-button /  | input.switch | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:303:379 |
-| DOM-01453 | L3 | other / {动态} | button.keepalive-action-btn.web-notify-test-btn | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:350:128 |
-| DOM-01455 | L3 | switch-button /  | input.switch | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:357:124 |
-| DOM-01456 | L3 | switch-button /  | input.switch | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:357:344 |
-| DOM-01458 | L3 | other / {动态} | button.keepalive-action-btn | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:357:649 |
-| DOM-01460 | L3 | switch-button /  | input.switch | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:358:197 |
-| DOM-01463 | L3 | switch-button /  | input.switch | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:360:146 |
-| DOM-01467 | L3 | list-row / 消息提醒 | button.cell.plain-cell[data-nav="web-notifications"] | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:432:371 |
-| DOM-01469 | L3 | list-row / 退出登录 | button.cell.centered-cell[data-action="logout"] | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:432:735 |
-| DOM-01476 | L3 | list-row / {动态} | button.cell.plain-cell | status, settings, web-notifications, role-config, contact-settings, profile, profile-more / plainCell | src/web/app/settings-pages.js:455:63 |
-| DOM-01477 | L3 | switch-button / {动态} | button.cell.plain-cell | contact-settings, contact-permissions / toggleCell | src/web/app/settings-pages.js:456:60 |
-| DOM-01482 | L3 | danger / 删除角色 | button.cell.centered-cell.danger[data-action="delete-role"] | role-config / renderRoleConfig | src/web/app/settings-pages.js:460:968 |
-| DOM-01486 | L3 | danger / 删除联系人 | button.cell.centered-cell.danger[data-action="delete-role"] | contact-settings / renderContactSettings | src/web/app/settings-pages.js:461:542 |
-| DOM-01496 | L3 | list-row / {动态}{动态} | button.cell[data-nav="contact-permissions"] | blacklist / renderBlacklist | src/web/app/settings-pages.js:469:120 |
-| DOM-01500 | L3 | list-row / 头像 | button.cell.plain-cell.profile-avatar-row[data-action="profile-avatar"] | profile / renderProfile | src/web/app/settings-pages.js:472:130 |
-| DOM-01504 | L3 | secondary / 选择头像 | button.secondary-btn.block-btn | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:477:194 |
-| DOM-01505 | L3 | secondary / 移除头像 | button.secondary-btn.block-btn | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:477:280 |
-| DOM-01509 | L3 | secondary / 复制完整体检单 | button.secondary-btn | settings, profile, skins, about, role-config, contact-settings, contact-permissions / openConnectionDiagnostics | src/web/app/settings-pages.js:531:64 |
-| DOM-01511 | L3 | list-row / 安卓 App 更新 | a.cell.plain-cell | about / renderAbout | src/web/app/settings-pages.js:605:59 |
-| DOM-01512 | L3 | other / Open-Meteo | a | about / renderAbout | src/web/app/settings-pages.js:611:8 |
-| DOM-01513 | L3 | other / CC BY 4.0 | a | about / renderAbout | src/web/app/settings-pages.js:612:8 |
-| DOM-01514 | L3 | list-row / 源代码 | a.cell.plain-cell | about / renderAbout | src/web/app/settings-pages.js:620:22 |
-| DOM-01516 | L3 | list-row / 连接诊断 | button.cell.plain-cell[data-action="connection-diagnostics"] | about / renderAbout | src/web/app/settings-pages.js:633:7 |
-| DOM-01520 | L3 | list-row / 开源与第三方声明 | summary.cell.plain-cell | about / renderAbout | src/web/app/settings-pages.js:645:11 |
-| DOM-01523 | L3 | other / 下载随包许可 | a | about / renderAbout | src/web/app/settings-pages.js:651:94 |
-| DOM-01528 | L3 | secondary / 从相册选择 | #pick-chat-background | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:685:68 |
-| DOM-01529 | L3 | secondary / 恢复默认背景 | #clear-chat-background | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:685:162 |
-| DOM-01533 | L3 | other / 上传头像 | #pick-avatar | settings, profile, skins, about, role-config, contact-settings, contact-permissions / avatarForm | src/web/app/settings-pages.js:727:40 |
-| DOM-01535 | L3 | other / 移除头像 | #remove-avatar | settings, profile, skins, about, role-config, contact-settings, contact-permissions / avatarForm | src/web/app/settings-pages.js:727:270 |
-| DOM-01543 | L3 | other / 上传朋友圈背景图 | #pick-role-cover | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:797:104 |
-| DOM-01549 | L3 | other / {动态} | button | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:804:8 |
-| DOM-01550 | L3 | other / 不使用人设卡 | button | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:805:8 |
-| DOM-01567 | L3 | secondary / 刷新音色 | #role-voice-refresh | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:894:457 |
-| DOM-01575 | L3 | other / 联系节奏微调（一般保持默认即可） | summary | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:927:635 |
-| DOM-01584 | L2 | other / {动态} | button.message-speech | chat / speechIndicator | src/web/app/voice-session.js:15:13 |
-| DOM-01588 | L2 | other / 重试 | button | chat / renderVoiceTranscript | src/web/app/voice-session.js:29:106 |
-| DOM-01595 | L2 | other / 取消 | button | chat / openVoiceConfirm | src/web/app/voice-session.js:273:597 |
-| DOM-01596 | L2 | other / 改发原语音 | button | chat / openVoiceConfirm | src/web/app/voice-session.js:273:648 |
-| DOM-01597 | L2 | other / 确认发送 | button | chat / openVoiceConfirm | src/web/app/voice-session.js:273:704 |
+| DOM-01426 | L3 | switch-button /  | input.switch | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:291:87 |
+| DOM-01433 | L3 | other / {动态} | button.keepalive-action-btn | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:296:154 |
+| DOM-01434 | L3 | switch-button /  | input.switch | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:297:206 |
+| DOM-01437 | L3 | other / 收不到提醒？排查与测试 | summary | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:298:101 |
+| DOM-01439 | L3 | switch-button /  | input.switch | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:309:9 |
+| DOM-01446 | L3 | other / {动态} | button.keepalive-action-btn.web-notify-test-btn | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:376:123 |
+| DOM-01447 | L3 | other / {动态} | button.web-notify-test-btn | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:377:69 |
+| DOM-01449 | L3 | switch-button /  | input.switch | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:378:125 |
+| DOM-01452 | L3 | switch-button /  | input.switch | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:379:126 |
+| DOM-01455 | L3 | other / 收不到提醒？排查与测试 | summary | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:380:78 |
+| DOM-01459 | L3 | list-row / 消息提醒 | button.cell.plain-cell[data-nav="web-notifications"] | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:449:371 |
+| DOM-01461 | L3 | list-row / 退出登录 | button.cell.centered-cell[data-action="logout"] | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:449:735 |
+| DOM-01468 | L3 | list-row / {动态} | button.cell.plain-cell | status, settings, web-notifications, role-config, contact-settings, profile, profile-more / plainCell | src/web/app/settings-pages.js:472:63 |
+| DOM-01469 | L3 | switch-button / {动态} | button.cell.plain-cell | contact-settings, contact-permissions / toggleCell | src/web/app/settings-pages.js:473:60 |
+| DOM-01474 | L3 | danger / 删除角色 | button.cell.centered-cell.danger[data-action="delete-role"] | role-config / renderRoleConfig | src/web/app/settings-pages.js:477:968 |
+| DOM-01478 | L3 | danger / 删除联系人 | button.cell.centered-cell.danger[data-action="delete-role"] | contact-settings / renderContactSettings | src/web/app/settings-pages.js:478:542 |
+| DOM-01488 | L3 | list-row / {动态}{动态} | button.cell[data-nav="contact-permissions"] | blacklist / renderBlacklist | src/web/app/settings-pages.js:486:120 |
+| DOM-01492 | L3 | list-row / 头像 | button.cell.plain-cell.profile-avatar-row[data-action="profile-avatar"] | profile / renderProfile | src/web/app/settings-pages.js:489:130 |
+| DOM-01496 | L3 | secondary / 选择头像 | button.secondary-btn.block-btn | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:494:194 |
+| DOM-01497 | L3 | secondary / 移除头像 | button.secondary-btn.block-btn | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:494:280 |
+| DOM-01501 | L3 | secondary / 复制完整体检单 | button.secondary-btn | settings, profile, skins, about, role-config, contact-settings, contact-permissions / openConnectionDiagnostics | src/web/app/settings-pages.js:548:64 |
+| DOM-01503 | L3 | list-row / 安卓 App 更新 | a.cell.plain-cell | about / renderAbout | src/web/app/settings-pages.js:622:59 |
+| DOM-01504 | L3 | other / Open-Meteo | a | about / renderAbout | src/web/app/settings-pages.js:628:8 |
+| DOM-01505 | L3 | other / CC BY 4.0 | a | about / renderAbout | src/web/app/settings-pages.js:629:8 |
+| DOM-01506 | L3 | list-row / 源代码 | a.cell.plain-cell | about / renderAbout | src/web/app/settings-pages.js:637:22 |
+| DOM-01508 | L3 | list-row / 连接诊断 | button.cell.plain-cell[data-action="connection-diagnostics"] | about / renderAbout | src/web/app/settings-pages.js:650:7 |
+| DOM-01512 | L3 | list-row / 开源与第三方声明 | summary.cell.plain-cell | about / renderAbout | src/web/app/settings-pages.js:662:11 |
+| DOM-01515 | L3 | other / 下载随包许可 | a | about / renderAbout | src/web/app/settings-pages.js:668:94 |
+| DOM-01520 | L3 | secondary / 从相册选择 | #pick-chat-background | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:703:68 |
+| DOM-01521 | L3 | secondary / 恢复默认背景 | #clear-chat-background | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:703:162 |
+| DOM-01525 | L3 | other / 上传头像 | #pick-avatar | settings, profile, skins, about, role-config, contact-settings, contact-permissions / avatarForm | src/web/app/settings-pages.js:745:40 |
+| DOM-01527 | L3 | other / 移除头像 | #remove-avatar | settings, profile, skins, about, role-config, contact-settings, contact-permissions / avatarForm | src/web/app/settings-pages.js:745:270 |
+| DOM-01535 | L3 | other / 上传朋友圈背景图 | #pick-role-cover | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:815:104 |
+| DOM-01541 | L3 | other / {动态} | button | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:822:8 |
+| DOM-01542 | L3 | other / 不使用人设卡 | button | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:823:8 |
+| DOM-01559 | L3 | secondary / 刷新音色 | #role-voice-refresh | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:912:457 |
+| DOM-01567 | L3 | other / 联系节奏微调（一般保持默认即可） | summary | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:945:635 |
+| DOM-01576 | L2 | other / {动态} | button.message-speech | chat / speechIndicator | src/web/app/voice-session.js:15:13 |
+| DOM-01580 | L2 | other / 重试 | button | chat / renderVoiceTranscript | src/web/app/voice-session.js:29:106 |
+| DOM-01587 | L2 | other / 取消 | button | chat / openVoiceConfirm | src/web/app/voice-session.js:274:597 |
+| DOM-01588 | L2 | other / 改发原语音 | button | chat / openVoiceConfirm | src/web/app/voice-session.js:274:648 |
+| DOM-01589 | L2 | other / 确认发送 | button | chat / openVoiceConfirm | src/web/app/voice-session.js:274:704 |
 
 ## 全部输入、文本框、原生选择、隐藏值、开关、上传
 
@@ -1285,7 +1282,7 @@
 
 | 控件类型 | 模板数 |
 | --- | --- |
-| input:checkbox | 60 |
+| input:checkbox | 56 |
 | input:dynamic | 5 |
 | input:file | 19 |
 | input:hidden | 16 |
@@ -1300,16 +1297,16 @@
 | ID | 级别 | 类型 / 名称 | 选择器 | 路由 / 函数 | 源码 |
 | --- | --- | --- | --- | --- | --- |
 | DOM-00012 | L3 | input:password / EXPR | input | account-security / password | public/account-ui.js:17:134 |
-| DOM-00072 | L1 | textarea / {动态} | textarea | auth / field | public/app.js:1067:162 |
-| DOM-00073 | L1 | input:dynamic /  | input | auth / field | public/app.js:1067:228 |
-| DOM-00120 | L1 | input:search / 搜索联系人 | #list-search | contacts / renderContacts | public/app.js:2098:151 |
-| DOM-00163 | L3 | input:search / 搜索已有朋友的名字、屁屁机号或手机号 | #list-search | add-friend / renderAddFriend | public/app.js:2138:152 |
-| DOM-00205 | L1 | input:search / 搜索表情 | #emoji-search | chat, auth / renderEmojiBoard | public/app.js:2361:81 |
-| DOM-00233 | L1 | input:file /  | #chat-image-file | chat, auth / renderComposer | public/app.js:2503:899 |
-| DOM-00234 | L1 | input:file /  | #sticker-file | chat, auth / renderComposer | public/app.js:2503:963 |
-| DOM-00244 | L1 | input:checkbox / removeImage | input[name="removeImage"] | global/shared / edit | public/app.js:3239:171 |
-| DOM-00247 | L1 | input:checkbox / removeQuote | input[name="removeQuote"] | global/shared / edit | public/app.js:3240:108 |
-| DOM-00250 | L1 | textarea / content | textarea[name="content"] | global/shared / edit | public/app.js:3242:95 |
+| DOM-00072 | L1 | textarea / {动态} | textarea | auth / field | public/app.js:1095:162 |
+| DOM-00073 | L1 | input:dynamic /  | input | auth / field | public/app.js:1095:228 |
+| DOM-00120 | L1 | input:search / 搜索联系人 | #list-search | contacts / renderContacts | public/app.js:2126:151 |
+| DOM-00163 | L3 | input:search / 搜索已有朋友的名字、屁屁机号或手机号 | #list-search | add-friend / renderAddFriend | public/app.js:2166:152 |
+| DOM-00205 | L1 | input:search / 搜索表情 | #emoji-search | chat, auth / renderEmojiBoard | public/app.js:2389:81 |
+| DOM-00233 | L1 | input:file /  | #chat-image-file | chat, auth / renderComposer | public/app.js:2531:899 |
+| DOM-00234 | L1 | input:file /  | #sticker-file | chat, auth / renderComposer | public/app.js:2531:963 |
+| DOM-00244 | L1 | input:checkbox / removeImage | input[name="removeImage"] | global/shared / edit | public/app.js:3267:171 |
+| DOM-00247 | L1 | input:checkbox / removeQuote | input[name="removeQuote"] | global/shared / edit | public/app.js:3268:108 |
+| DOM-00250 | L1 | textarea / content | textarea[name="content"] | global/shared / edit | public/app.js:3270:95 |
 | DOM-00277 | L3 | textarea / EXPR | textarea | memories, engine-module, providers / field | public/engine-ui.js:120:156 |
 | DOM-00278 | L3 | input:dynamic / EXPR | input | memories, engine-module, providers / field | public/engine-ui.js:120:231 |
 | DOM-00289 | L3 | input:checkbox / EXPR | input.switch | engine-module, providers / renderSetting | public/engine-ui.js:333:58 |
@@ -1338,33 +1335,33 @@
 | DOM-00438 | L3 | input:checkbox / capabilities | input[name="capabilities"] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:962:207 |
 | DOM-00442 | L3 | textarea / extraBody | textarea[name="extraBody"] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:964:120 |
 | DOM-00445 | L3 | input:hidden / model | input[name="model"] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:966:126 |
-| DOM-00450 | L3 | input:checkbox / stickerIds | input[name="stickerIds"] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / addRoleStickers | public/engine-ui.js:1474:75 |
+| DOM-00450 | L3 | input:checkbox / stickerIds | input[name="stickerIds"] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / addRoleStickers | public/engine-ui.js:1480:75 |
 | DOM-00475 | L3 | input:search / 搜索我的朋友圈 | #moment-own-query | moments, moment-album, ledger, wallet, favorites, services / searchOwnMoments | public/features.js:182:125 |
-| DOM-00498 | L3 | input:checkbox / EXPR | input | moments, moment-album, ledger, wallet, favorites, services / pickMomentTags | public/features.js:433:323 |
-| DOM-00500 | L3 | input:search / 搜索朋友 | #moment-picker-query | moments, moment-album, ledger, wallet, favorites, services / pickMomentFriends | public/features.js:452:114 |
-| DOM-00503 | L3 | input:checkbox / 选择EXPR | input | moments, moment-album, ledger, wallet, favorites, services / pickMomentFriends | public/features.js:452:529 |
-| DOM-00508 | L3 | textarea / content | textarea.moment-compose-text[name="content"] | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:514:80 |
-| DOM-00509 | L3 | input:file /  | #moment-image-input | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:514:454 |
-| DOM-00510 | L3 | input:text / location | #moment-location | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:514:642 |
-| DOM-00522 | L3 | input:file /  | #moment-cover-file | moments, ledger, favorites, moment-album / previewCover | public/features.js:606:161 |
-| DOM-00530 | L3 | textarea / content | textarea[name="content"] | moments, ledger, favorites, moment-album / commentMoment | public/features.js:811:32 |
-| DOM-00539 | L3 | input:text / amountEXPR | input | moments, moment-album, ledger, wallet, favorites, services / ledgerFields | public/features.js:1105:189 |
-| DOM-00540 | L3 | input:text / merchantEXPR | input | moments, moment-album, ledger, wallet, favorites, services / ledgerFields | public/features.js:1105:576 |
-| DOM-00541 | L3 | input:text / noteEXPR | input | moments, moment-album, ledger, wallet, favorites, services / ledgerFields | public/features.js:1105:793 |
-| DOM-00544 | L3 | input:file /  | #receipt-file | moments, moment-album, ledger, wallet, favorites, services / recognizeLedger | public/features.js:1120:280 |
-| DOM-00547 | L3 | input:checkbox / include-EXPR | input | moments, moment-album, ledger, wallet, favorites, services / recognizeLedger | public/features.js:1157:154 |
-| DOM-00573 | L3 | input:hidden / amount | input[name="amount"] | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1354:121 |
-| DOM-00578 | L3 | input:hidden / note | input[name="note"] | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1357:27 |
-| DOM-00581 | L3 | input:text / 转账说明 | #transfer-note-draft | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1357:262 |
-| DOM-00586 | L3 | input:text / note | input[name="note"] | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1362:321 |
-| DOM-00597 | L3 | input:file /  | input | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1362:1497 |
-| DOM-00602 | L3 | input:search / 搜索红包表情 | input | moments, moment-album, ledger, wallet, favorites, services / drawStickers | public/features.js:1486:71 |
-| DOM-00613 | L3 | input:checkbox /  | input.favorite-check | moments, moment-album, ledger, wallet, favorites, services / html | public/features.js:1562:236 |
-| DOM-00615 | L3 | input:search / 搜索收藏 | #favorite-search | favorites / renderFavorites | public/features.js:1575:169 |
-| DOM-00624 | L3 | input:checkbox / 已完成 | input | moments, ledger, favorites, moment-album / noteTodoFields | public/features.js:1645:44 |
-| DOM-00625 | L3 | input:text / 待办内容 | input | moments, ledger, favorites, moment-album / noteTodoFields | public/features.js:1645:122 |
-| DOM-00628 | L3 | textarea / content | textarea[name="content"] | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1653:67 |
-| DOM-00632 | L3 | input:file /  | #note-image-input | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1653:465 |
+| DOM-00498 | L3 | input:checkbox / EXPR | input | moments, moment-album, ledger, wallet, favorites, services / pickMomentTags | public/features.js:421:323 |
+| DOM-00500 | L3 | input:search / 搜索朋友 | #moment-picker-query | moments, moment-album, ledger, wallet, favorites, services / pickMomentFriends | public/features.js:440:114 |
+| DOM-00503 | L3 | input:checkbox / 选择EXPR | input | moments, moment-album, ledger, wallet, favorites, services / pickMomentFriends | public/features.js:440:529 |
+| DOM-00508 | L3 | textarea / content | textarea.moment-compose-text[name="content"] | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:502:80 |
+| DOM-00509 | L3 | input:file /  | #moment-image-input | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:502:454 |
+| DOM-00510 | L3 | input:text / location | #moment-location | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:502:642 |
+| DOM-00522 | L3 | input:file /  | #moment-cover-file | moments, moment-album, ledger, wallet, favorites, services / previewCover | public/features.js:600:161 |
+| DOM-00530 | L3 | textarea / content | textarea[name="content"] | moments, ledger, favorites, moment-album / commentMoment | public/features.js:808:32 |
+| DOM-00539 | L3 | input:text / amountEXPR | input | moments, moment-album, ledger, wallet, favorites, services / ledgerFields | public/features.js:1103:189 |
+| DOM-00540 | L3 | input:text / merchantEXPR | input | moments, moment-album, ledger, wallet, favorites, services / ledgerFields | public/features.js:1103:576 |
+| DOM-00541 | L3 | input:text / noteEXPR | input | moments, moment-album, ledger, wallet, favorites, services / ledgerFields | public/features.js:1103:793 |
+| DOM-00544 | L3 | input:file /  | #receipt-file | moments, moment-album, ledger, wallet, favorites, services / recognizeLedger | public/features.js:1118:280 |
+| DOM-00547 | L3 | input:checkbox / include-EXPR | input | moments, moment-album, ledger, wallet, favorites, services / recognizeLedger | public/features.js:1155:154 |
+| DOM-00573 | L3 | input:hidden / amount | input[name="amount"] | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1357:121 |
+| DOM-00578 | L3 | input:hidden / note | input[name="note"] | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1360:27 |
+| DOM-00581 | L3 | input:text / 转账说明 | #transfer-note-draft | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1360:262 |
+| DOM-00586 | L3 | input:text / note | input[name="note"] | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1365:321 |
+| DOM-00597 | L3 | input:file /  | input | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1365:1497 |
+| DOM-00602 | L3 | input:search / 搜索红包表情 | input | moments, moment-album, ledger, wallet, favorites, services / drawStickers | public/features.js:1489:71 |
+| DOM-00613 | L3 | input:checkbox /  | input.favorite-check | moments, moment-album, ledger, wallet, favorites, services / html | public/features.js:1565:236 |
+| DOM-00615 | L3 | input:search / 搜索收藏 | #favorite-search | favorites / renderFavorites | public/features.js:1578:169 |
+| DOM-00624 | L3 | input:checkbox / 已完成 | input | moments, ledger, favorites, moment-album / noteTodoFields | public/features.js:1667:44 |
+| DOM-00625 | L3 | input:text / 待办内容 | input | moments, ledger, favorites, moment-album / noteTodoFields | public/features.js:1667:122 |
+| DOM-00628 | L3 | textarea / content | textarea[name="content"] | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1675:67 |
+| DOM-00632 | L3 | input:file /  | #note-image-input | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1675:465 |
 | DOM-00671 | L3 | input:file /  | input | role-config:basic / image | public/life-basic.js:23:479 |
 | DOM-00672 | L3 | input:checkbox /  | input | role-config:basic / field | public/life-basic.js:31:85 |
 | DOM-00673 | L3 | input:text / 拍一拍后缀 | input | role-config:basic / field | public/life-basic.js:40:11 |
@@ -1399,16 +1396,16 @@
 | DOM-00918 | L3 | input:checkbox / book | input[name="book"] | role-personas, role-persona-detail / pickBooks | public/personas.js:271:7 |
 | DOM-00919 | L3 | input:text / city | input[name="city"] | role-personas, role-persona-detail / chooseCity | public/personas.js:361:7 |
 | DOM-00928 | L3 | input:radio / voice | input[name="voice"] | role-personas, role-persona-detail / draw | public/personas.js:425:82 |
-| DOM-00933 | L3 | textarea / prompt | textarea[name="prompt"] | role-personas, role-persona-detail / writePrompt | public/personas.js:507:26 |
-| DOM-00937 | L3 | input:text / 搜索设定 | #rp-search | role-personas, role-persona-detail / render | public/personas.js:645:186 |
-| DOM-00951 | L3 | input:text / code | input[name="code"] | role-personas, role-persona-detail / openMarketActivation | public/personas.js:731:69 |
-| DOM-00954 | L3 | input:text / name | input[name="name"] | role-personas, role-persona-detail / edit | public/personas.js:832:123 |
-| DOM-00957 | L3 | input:file /  | #rp-file | role-personas, role-persona-detail / edit | public/personas.js:832:385 |
-| DOM-00958 | L3 | textarea / prompt | textarea.rp-textarea[name="prompt"] | role-personas, role-persona-detail / edit | public/personas.js:832:455 |
-| DOM-00965 | L3 | input:text / name | input[name="name"] | role-personas, role-persona-detail / createFolder | public/personas.js:870:84 |
-| DOM-00967 | L3 | input:radio / folderId | input[name="folderId"] | role-personas, role-persona-detail / move | public/personas.js:878:172 |
-| DOM-00969 | L3 | input:checkbox / roleIds | input[name="roleIds"] | role-personas, role-persona-detail / bindFriends | public/personas.js:885:101 |
-| DOM-00972 | L3 | textarea / prompt | textarea[name="prompt"] | role-personas, role-persona-detail / editRolePrompt | public/personas.js:907:192 |
+| DOM-00933 | L3 | textarea / prompt | textarea[name="prompt"] | role-personas, role-persona-detail / writePrompt | public/personas.js:503:26 |
+| DOM-00937 | L3 | input:text / 搜索设定 | #rp-search | role-personas, role-persona-detail / render | public/personas.js:641:186 |
+| DOM-00951 | L3 | input:text / code | input[name="code"] | role-personas, role-persona-detail / openMarketActivation | public/personas.js:727:69 |
+| DOM-00954 | L3 | input:text / name | input[name="name"] | role-personas, role-persona-detail / edit | public/personas.js:828:123 |
+| DOM-00957 | L3 | input:file /  | #rp-file | role-personas, role-persona-detail / edit | public/personas.js:828:385 |
+| DOM-00958 | L3 | textarea / prompt | textarea.rp-textarea[name="prompt"] | role-personas, role-persona-detail / edit | public/personas.js:828:455 |
+| DOM-00965 | L3 | input:text / name | input[name="name"] | role-personas, role-persona-detail / createFolder | public/personas.js:866:84 |
+| DOM-00967 | L3 | input:radio / folderId | input[name="folderId"] | role-personas, role-persona-detail / move | public/personas.js:874:172 |
+| DOM-00969 | L3 | input:checkbox / roleIds | input[name="roleIds"] | role-personas, role-persona-detail / bindFriends | public/personas.js:881:101 |
+| DOM-00972 | L3 | textarea / prompt | textarea[name="prompt"] | role-personas, role-persona-detail / editRolePrompt | public/personas.js:903:192 |
 | DOM-00975 | L1 | input:hidden / {动态} | input.pipi-picker-input | global/shared / field | public/picker-sheet.js:21:72 |
 | DOM-01011 | L3 | textarea / note | textarea[name="note"] | role-reminders, engine-module:scheduler / openEditor | public/reminder-ui.js:188:70 |
 | DOM-01013 | L3 | input:radio / repeat | input[name="repeat"] | role-reminders, engine-module:scheduler / openEditor | public/reminder-ui.js:189:160 |
@@ -1425,37 +1422,37 @@
 | DOM-01104 | L3 | textarea / meaning | textarea[name="meaning"] | stickers, role-stickers / openDetail | public/stickers.js:13:242 |
 | DOM-01105 | L3 | input:text / tags | input[name="tags"] | stickers, role-stickers / openDetail | public/stickers.js:13:370 |
 | DOM-01106 | L3 | textarea / usage | textarea[name="usage"] | stickers, role-stickers / openDetail | public/stickers.js:13:492 |
-| DOM-01166 | L3 | input:search / 搜索日志 | #usage-search | engine-usage / logsBody | public/usage-ui.js:154:76 |
+| DOM-01166 | L3 | input:search / 搜索日志 | #usage-search | engine-usage / logsBody | public/usage-ui.js:177:76 |
 | DOM-01187 | L3 | input:file /  | input | role-config:wardrobe / open | public/wardrobe-import.js:60:7 |
 | DOM-01194 | L3 | textarea / 穿搭描述 | textarea | role-config:wardrobe / addRow | public/wardrobe-import.js:117:120 |
 | DOM-01195 | L3 | input:checkbox / {动态} | input | role-config:wardrobe / addRow | public/wardrobe-import.js:119:108 |
-| DOM-01214 | L3 | input:text / 输入模拟聊天内容 | input.wb-tester-input | worldbooks, worldbook-detail / renderTesterBox | public/worldbooks.js:154:7 |
-| DOM-01217 | L3 | input:file /  | #wb-import-file | worldbooks / renderShelf | public/worldbooks.js:166:24 |
-| DOM-01236 | L3 | input:search / 搜索世界书 | #wb-search | worldbooks / renderShelf | public/worldbooks.js:230:86 |
-| DOM-01260 | L3 | input:checkbox / enabled | input[name="enabled"] | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:379:40 |
-| DOM-01264 | L3 | input:number / tokenBudget | input[name="tokenBudget"] | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:388:9 |
-| DOM-01265 | L3 | input:number / scanDepth | input[name="scanDepth"] | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:392:9 |
-| DOM-01266 | L3 | input:checkbox / recursive | input[name="recursive"] | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:396:40 |
-| DOM-01267 | L3 | input:checkbox / affectMoments | input[name="affectMoments"] | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:400:40 |
-| DOM-01269 | L3 | input:checkbox / roleIds | input[name="roleIds"] | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:458:55 |
-| DOM-01270 | L3 | input:text / name | input[name="name"] | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:464:9 |
-| DOM-01271 | L3 | input:text / description | input[name="description"] | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:468:9 |
-| DOM-01272 | L3 | input:hidden / accent | input[name="accent"] | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:473:9 |
-| DOM-01275 | L3 | input:hidden / scope | input[name="scope"] | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:481:9 |
-| DOM-01276 | L3 | textarea / 设定内容 | textarea | worldbooks, worldbook-detail / openWriter | public/worldbooks.js:534:32 |
-| DOM-01277 | L3 | input:text / title | input[name="title"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:578:9 |
-| DOM-01280 | L3 | input:hidden / constant | input[name="constant"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:586:9 |
-| DOM-01281 | L3 | input:hidden / keywordChips | input[name="keywordChips"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:590:11 |
-| DOM-01282 | L3 | textarea / keys | textarea.wb-key-input[name="keys"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:591:11 |
-| DOM-01284 | L3 | textarea / content | textarea.wb-textarea[name="content"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:599:9 |
-| DOM-01287 | L3 | input:number / order | input[name="order"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:612:13 |
-| DOM-01288 | L3 | input:checkbox / caseSensitive | input[name="caseSensitive"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:624:44 |
-| DOM-01289 | L3 | textarea / secondaryKeys | textarea.wb-key-input[name="secondaryKeys"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:631:13 |
-| DOM-01290 | L3 | input:checkbox / allowInbound | input[name="allowInbound"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:635:44 |
-| DOM-01291 | L3 | input:checkbox / allowOutbound | input[name="allowOutbound"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:639:44 |
-| DOM-01294 | L3 | input:text / name | input[name="name"] | worldbooks, worldbook-detail / handleImportFile | public/worldbooks.js:917:9 |
-| DOM-01297 | L3 | input:hidden / scope | input[name="scope"] | worldbooks, worldbook-detail / handleImportFile | public/worldbooks.js:925:9 |
-| DOM-01299 | L3 | input:checkbox / bookIds | input[name="bookIds"] | worldbooks, worldbook-detail / openRoleBinder | public/worldbooks.js:977:60 |
+| DOM-01214 | L3 | input:text / 输入模拟聊天内容 | input.wb-tester-input | worldbooks, worldbook-detail / renderTesterBox | public/worldbooks.js:155:7 |
+| DOM-01217 | L3 | input:file /  | #wb-import-file | worldbooks / renderShelf | public/worldbooks.js:167:24 |
+| DOM-01236 | L3 | input:search / 搜索世界书 | #wb-search | worldbooks / renderShelf | public/worldbooks.js:231:86 |
+| DOM-01260 | L3 | input:checkbox / enabled | input[name="enabled"] | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:380:40 |
+| DOM-01264 | L3 | input:number / tokenBudget | input[name="tokenBudget"] | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:389:9 |
+| DOM-01265 | L3 | input:number / scanDepth | input[name="scanDepth"] | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:393:9 |
+| DOM-01266 | L3 | input:checkbox / recursive | input[name="recursive"] | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:397:40 |
+| DOM-01267 | L3 | input:checkbox / affectMoments | input[name="affectMoments"] | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:401:40 |
+| DOM-01269 | L3 | input:checkbox / roleIds | input[name="roleIds"] | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:460:55 |
+| DOM-01270 | L3 | input:text / name | input[name="name"] | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:466:9 |
+| DOM-01271 | L3 | input:text / description | input[name="description"] | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:470:9 |
+| DOM-01272 | L3 | input:hidden / accent | input[name="accent"] | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:475:9 |
+| DOM-01275 | L3 | input:hidden / scope | input[name="scope"] | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:483:9 |
+| DOM-01276 | L3 | textarea / 设定内容 | textarea | worldbooks, worldbook-detail / openWriter | public/worldbooks.js:536:32 |
+| DOM-01277 | L3 | input:text / title | input[name="title"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:580:9 |
+| DOM-01280 | L3 | input:hidden / constant | input[name="constant"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:588:9 |
+| DOM-01281 | L3 | input:hidden / keywordChips | input[name="keywordChips"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:592:11 |
+| DOM-01282 | L3 | textarea / keys | textarea.wb-key-input[name="keys"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:593:11 |
+| DOM-01284 | L3 | textarea / content | textarea.wb-textarea[name="content"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:601:9 |
+| DOM-01287 | L3 | input:number / order | input[name="order"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:614:13 |
+| DOM-01288 | L3 | input:checkbox / caseSensitive | input[name="caseSensitive"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:626:44 |
+| DOM-01289 | L3 | textarea / secondaryKeys | textarea.wb-key-input[name="secondaryKeys"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:633:13 |
+| DOM-01290 | L3 | input:checkbox / allowInbound | input[name="allowInbound"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:637:44 |
+| DOM-01291 | L3 | input:checkbox / allowOutbound | input[name="allowOutbound"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:641:44 |
+| DOM-01294 | L3 | input:text / name | input[name="name"] | worldbooks, worldbook-detail / handleImportFile | public/worldbooks.js:924:9 |
+| DOM-01297 | L3 | input:hidden / scope | input[name="scope"] | worldbooks, worldbook-detail / handleImportFile | public/worldbooks.js:932:9 |
+| DOM-01299 | L3 | input:checkbox / bookIds | input[name="bookIds"] | worldbooks, worldbook-detail / openRoleBinder | public/worldbooks.js:984:60 |
 | DOM-01307 | L3 | input:search / 搜索联系人、聊天记录、朋友圈、收藏和记忆 | #list-search | global-search / renderGlobalSearch | src/web/app/chat-actions.js:176:103 |
 | DOM-01316 | L2 | input:search / 搜索聊天内容 | #chat-search | chat-search / renderChatSearch | src/web/app/chat-actions.js:180:114 |
 | DOM-01334 | L2 | input:radio / targetRoleId | input[name="targetRoleId"] | chat, chat-search, global-search / forwardMessages | src/web/app/chat-actions.js:464:202 |
@@ -1465,34 +1462,30 @@
 | DOM-01367 | L3 | input:radio / appearance-skin | input[name="appearance-skin"] | skins / renderSkins | src/web/app/settings-pages.js:69:39 |
 | DOM-01401 | L3 | input:hidden / preset | input[name="preset"] | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:321 |
 | DOM-01404 | L3 | textarea / description | textarea[name="description"] | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:617 |
-| DOM-01425 | L3 | input:checkbox /  | input.switch | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:288:123 |
-| DOM-01439 | L3 | input:checkbox /  | input.switch | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:299:111 |
-| DOM-01440 | L3 | input:checkbox /  | input.switch | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:301:160 |
-| DOM-01442 | L3 | input:checkbox /  | input.switch | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:302:184 |
-| DOM-01446 | L3 | input:checkbox /  | input.switch | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:303:379 |
-| DOM-01455 | L3 | input:checkbox /  | input.switch | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:357:124 |
-| DOM-01456 | L3 | input:checkbox /  | input.switch | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:357:344 |
-| DOM-01460 | L3 | input:checkbox /  | input.switch | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:358:197 |
-| DOM-01463 | L3 | input:checkbox /  | input.switch | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:360:146 |
-| DOM-01506 | L3 | input:file /  | input | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:477:421 |
-| DOM-01507 | L3 | input:text / patText | input[name="patText"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileField | src/web/app/settings-pages.js:512:55 |
-| DOM-01522 | L3 | input:radio / credit-group | input[name="credit-group"] | about / renderAbout | src/web/app/settings-pages.js:648:50 |
-| DOM-01530 | L3 | input:file /  | #chat-background-file | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:685:258 |
-| DOM-01534 | L3 | input:file / {动态} | #avatar-file | settings, profile, skins, about, role-config, contact-settings, contact-permissions / avatarForm | src/web/app/settings-pages.js:727:176 |
-| DOM-01537 | L3 | input:radio / gender | input[name="gender"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileGender | src/web/app/settings-pages.js:784:217 |
-| DOM-01540 | L3 | input:text / patText | input[name="patText"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:796:7 |
-| DOM-01545 | L3 | input:hidden / cover | input[name="cover"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:797:255 |
-| DOM-01546 | L3 | input:file /  | #role-cover-file | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:797:311 |
-| DOM-01548 | L3 | input:hidden / rolePersonaId | input[name="rolePersonaId"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:803:35 |
-| DOM-01553 | L3 | input:checkbox / momentsAutoEnabled | input[name="momentsAutoEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:807:94 |
-| DOM-01556 | L3 | input:checkbox / outreachEnabled | input[name="outreachEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:808:93 |
-| DOM-01563 | L3 | input:checkbox / voiceEnabled | input[name="voiceEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:894:101 |
-| DOM-01570 | L3 | input:checkbox / outreachEnabled | input[name="outreachEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:927:110 |
-| DOM-01573 | L3 | input:checkbox / momentsAutoEnabled | input[name="momentsAutoEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:927:301 |
-| DOM-01577 | L3 | input:checkbox / includeModelKeys | input[name="includeModelKeys"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / downloadBackup | src/web/app/settings-pages.js:936:101 |
-| DOM-01580 | L3 | input:checkbox / includeMedia | input[name="includeMedia"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / downloadBackup | src/web/app/settings-pages.js:936:310 |
-| DOM-01583 | L3 | input:checkbox / confirmed | input[name="confirmed"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / input.onchange | src/web/app/settings-pages.js:978:187 |
-| DOM-01593 | L2 | textarea / 确认发送的文字 | textarea.voice-confirm-text | chat / openVoiceConfirm | src/web/app/voice-session.js:273:409 |
+| DOM-01426 | L3 | input:checkbox /  | input.switch | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:291:87 |
+| DOM-01434 | L3 | input:checkbox /  | input.switch | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:297:206 |
+| DOM-01439 | L3 | input:checkbox /  | input.switch | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:309:9 |
+| DOM-01449 | L3 | input:checkbox /  | input.switch | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:378:125 |
+| DOM-01452 | L3 | input:checkbox /  | input.switch | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:379:126 |
+| DOM-01498 | L3 | input:file /  | input | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:494:421 |
+| DOM-01499 | L3 | input:text / patText | input[name="patText"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileField | src/web/app/settings-pages.js:529:55 |
+| DOM-01514 | L3 | input:radio / credit-group | input[name="credit-group"] | about / renderAbout | src/web/app/settings-pages.js:665:50 |
+| DOM-01522 | L3 | input:file /  | #chat-background-file | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:703:258 |
+| DOM-01526 | L3 | input:file / {动态} | #avatar-file | settings, profile, skins, about, role-config, contact-settings, contact-permissions / avatarForm | src/web/app/settings-pages.js:745:176 |
+| DOM-01529 | L3 | input:radio / gender | input[name="gender"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileGender | src/web/app/settings-pages.js:802:217 |
+| DOM-01532 | L3 | input:text / patText | input[name="patText"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:814:7 |
+| DOM-01537 | L3 | input:hidden / cover | input[name="cover"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:815:255 |
+| DOM-01538 | L3 | input:file /  | #role-cover-file | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:815:311 |
+| DOM-01540 | L3 | input:hidden / rolePersonaId | input[name="rolePersonaId"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:821:35 |
+| DOM-01545 | L3 | input:checkbox / momentsAutoEnabled | input[name="momentsAutoEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:825:94 |
+| DOM-01548 | L3 | input:checkbox / outreachEnabled | input[name="outreachEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:826:93 |
+| DOM-01555 | L3 | input:checkbox / voiceEnabled | input[name="voiceEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:912:101 |
+| DOM-01562 | L3 | input:checkbox / outreachEnabled | input[name="outreachEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:945:110 |
+| DOM-01565 | L3 | input:checkbox / momentsAutoEnabled | input[name="momentsAutoEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:945:301 |
+| DOM-01569 | L3 | input:checkbox / includeModelKeys | input[name="includeModelKeys"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / downloadBackup | src/web/app/settings-pages.js:954:101 |
+| DOM-01572 | L3 | input:checkbox / includeMedia | input[name="includeMedia"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / downloadBackup | src/web/app/settings-pages.js:954:310 |
+| DOM-01575 | L3 | input:checkbox / confirmed | input[name="confirmed"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / pickBackup | src/web/app/settings-pages.js:997:187 |
+| DOM-01585 | L2 | textarea / 确认发送的文字 | textarea.voice-confirm-text | chat / openVoiceConfirm | src/web/app/voice-session.js:274:409 |
 
 ## 全部表单标签、帮助、错误与提示模板
 
@@ -1505,26 +1498,26 @@
 | DOM-00011 | L3 | {动态} | span.field-label | account-security / password | public/account-ui.js:17:93 |
 | DOM-00013 | L3 | 新密码至少 8 位。修改后，其他设备需要重新登录。 | p.page-note | account-security / password | public/account-ui.js:17:280 |
 | DOM-00062 | L1 |  | div.modal-error | auth / openModal | public/app.js:884:497 |
-| DOM-00067 | L1 |  | div.modal-error | auth / confirmDialog | public/app.js:1037:355 |
-| DOM-00070 | L1 | {动态} | label.form-field | auth / field | public/app.js:1067:13 |
-| DOM-00071 | L1 | {动态} | span.field-label | auth / field | public/app.js:1067:91 |
-| DOM-00074 | L1 | {动态} | span.field-help | auth / field | public/app.js:1067:333 |
-| DOM-00075 | L1 | {动态}{动态} | div.form-field | global/shared / selectField | public/app.js:1070:13 |
-| DOM-00076 | L1 | {动态} | span.field-help | global/shared / selectField | public/app.js:1070:146 |
-| DOM-00142 | L1 | 可在好友资料的「设置备注和标签」中添加或修改 | p.page-note.contact-tags-note | contact-tags, tag-contacts, auth / renderContactTags | public/app.js:2122:857 |
-| DOM-00172 | L4 | 与 的明确记忆。这些内容会随该角色的对话提供给模型。 | p.page-note | memories / renderMemories | public/app.js:2143:119 |
-| DOM-00185 | L1 | {动态} | span.payment-note | chat, auth / messageRow | public/app.js:2239:129 |
-| DOM-00195 | L1 | 语音已过期 | p.expired-voice-note | chat, auth / messageRow | public/app.js:2250:762 |
-| DOM-00241 | L1 | 移除图片 | label.form-field.check-row | global/shared / edit | public/app.js:3239:33 |
-| DOM-00243 | L1 | 移除图片 | span.field-label | global/shared / edit | public/app.js:3239:134 |
-| DOM-00245 | L1 | 取消引用 | label.form-field.check-row | global/shared / edit | public/app.js:3240:35 |
-| DOM-00246 | L1 | 取消引用 | span.field-label | global/shared / edit | public/app.js:3240:71 |
-| DOM-00248 | L1 | 消息内容 | label.form-field | global/shared / edit | public/app.js:3242:9 |
-| DOM-00249 | L1 | 消息内容 | #failed-send-label | global/shared / edit | public/app.js:3242:35 |
-| DOM-00251 | L1 | 修改后将作为新消息发送。 | #failed-send-note | global/shared / edit | public/app.js:3242:247 |
-| DOM-00252 | L1 | 保存后，下次聊天会将这条明确记忆提供给角色。 | p.page-note | auth / editMemory | public/app.js:3302:106 |
-| DOM-00255 | L1 | {动态} | div.inline-note | auth / renderAuth | public/app.js:3505:229 |
-| DOM-00258 | L1 |  | div.auth-error | auth / renderAuth | public/app.js:3505:590 |
+| DOM-00067 | L1 |  | div.modal-error | auth / confirmDialog | public/app.js:1065:355 |
+| DOM-00070 | L1 | {动态} | label.form-field | auth / field | public/app.js:1095:13 |
+| DOM-00071 | L1 | {动态} | span.field-label | auth / field | public/app.js:1095:91 |
+| DOM-00074 | L1 | {动态} | span.field-help | auth / field | public/app.js:1095:333 |
+| DOM-00075 | L1 | {动态}{动态} | div.form-field | global/shared / selectField | public/app.js:1098:13 |
+| DOM-00076 | L1 | {动态} | span.field-help | global/shared / selectField | public/app.js:1098:146 |
+| DOM-00142 | L1 | 可在好友资料的「设置备注和标签」中添加或修改 | p.page-note.contact-tags-note | contact-tags, tag-contacts, auth / renderContactTags | public/app.js:2150:857 |
+| DOM-00172 | L4 | 与 的明确记忆。这些内容会随该角色的对话提供给模型。 | p.page-note | memories / renderMemories | public/app.js:2171:119 |
+| DOM-00185 | L1 | {动态} | span.payment-note | chat, auth / messageRow | public/app.js:2267:129 |
+| DOM-00195 | L1 | 语音已过期 | p.expired-voice-note | chat, auth / messageRow | public/app.js:2278:762 |
+| DOM-00241 | L1 | 移除图片 | label.form-field.check-row | global/shared / edit | public/app.js:3267:33 |
+| DOM-00243 | L1 | 移除图片 | span.field-label | global/shared / edit | public/app.js:3267:134 |
+| DOM-00245 | L1 | 取消引用 | label.form-field.check-row | global/shared / edit | public/app.js:3268:35 |
+| DOM-00246 | L1 | 取消引用 | span.field-label | global/shared / edit | public/app.js:3268:71 |
+| DOM-00248 | L1 | 消息内容 | label.form-field | global/shared / edit | public/app.js:3270:9 |
+| DOM-00249 | L1 | 消息内容 | #failed-send-label | global/shared / edit | public/app.js:3270:35 |
+| DOM-00251 | L1 | 修改后将作为新消息发送。 | #failed-send-note | global/shared / edit | public/app.js:3270:247 |
+| DOM-00252 | L1 | 保存后，下次聊天会将这条明确记忆提供给角色。 | p.page-note | auth / editMemory | public/app.js:3330:106 |
+| DOM-00255 | L1 | {动态} | div.inline-note | auth / renderAuth | public/app.js:3561:229 |
+| DOM-00258 | L1 |  | div.auth-error | auth / renderAuth | public/app.js:3561:590 |
 | DOM-00261 | L1 | 可以复制资料，自行粘贴分享。 | p.classic-entry-note | global/shared / card | public/classic-entries.js:29:51 |
 | DOM-00264 | L1 | 选择一位已有朋友，查看并复制名片。 | p.classic-entry-note | global/shared / cards | public/classic-entries.js:44:32 |
 | DOM-00266 | L1 | 暂无朋友，可先在通讯录添加。 | p.classic-entry-note | global/shared / cards | public/classic-entries.js:44:438 |
@@ -1546,26 +1539,26 @@
 | DOM-00441 | L3 | {动态} | span.field-label | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:964:49 |
 | DOM-00443 | L3 | 模型 ID | div.form-field | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:966:32 |
 | DOM-00444 | L3 | 模型 ID | span.field-label | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:966:56 |
-| DOM-00519 | L4 | 使用该角色的人设和独立会话上下文，不读取现实账本。 | p.feature-note | moments, moment-album, ledger, wallet, favorites, services / generateMoment | public/features.js:584:251 |
-| DOM-00538 | L4 | 现实账本仅你可见 · 与虚拟钱包独立 | div.feature-bottom-note | ledger / renderLedger | public/features.js:1101:1653 |
-| DOM-00543 | L4 | 将把所选图片发送给当前视觉模型，可能产生模型用量。识别结果只生成草稿，确认后才会入账。 | p.feature-note | moments, moment-album, ledger, wallet, favorites, services / recognizeLedger | public/features.js:1120:169 |
-| DOM-00557 | L4 | 仅记录虚拟钱包收支 | div.feature-bottom-note | moments, moment-album, ledger, wallet, favorites, services / walletBills | public/features.js:1270:114 |
-| DOM-00560 | L4 | {动态} | p.wallet-detail-note | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1282:169 |
-| DOM-00564 | L4 | {动态} | p.wallet-detail-note | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1283:339 |
-| DOM-00566 | L4 | 虚拟互动记录，不涉及真实支付 | p.feature-bottom-note | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1284:337 |
-| DOM-00568 | L4 | {动态} | p.wallet-detail-note | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1288:441 |
-| DOM-00570 | L4 | 虚拟互动记录，不涉及真实支付 | p.feature-bottom-note | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1288:941 |
-| DOM-00579 | L4 | 添加转账说明 | #transfer-note-editor | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1357:60 |
-| DOM-00580 | L4 | 添加转账说明 | dialog.transfer-note-dialog | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1357:147 |
-| DOM-00582 | L4 | 取消 | div.transfer-note-actions | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1357:366 |
-| DOM-00609 | L4 | {动态} | div.favorite-note-images | moments, ledger, favorites, moment-album / favoriteBody | public/features.js:1526:320 |
-| DOM-00623 | L4 |  | label.note-todo-check | moments, ledger, favorites, moment-album / noteTodoFields | public/features.js:1645:13 |
-| DOM-00627 | L4 | {动态} | div.favorite-note-editor | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1653:33 |
-| DOM-00629 | L4 |  | #note-images | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1653:197 |
-| DOM-00630 | L4 | {动态} | #note-todos | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1653:251 |
-| DOM-00631 | L4 | 添加图片 | div.note-editor-tools | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1653:423 |
-| DOM-00634 | L4 |  | div.note-image-item | moments, ledger, favorites, moment-album / drawImages | public/features.js:1675:84 |
-| DOM-00642 | L4 | 钱包内为虚拟余额 · 记账本独立记录收支 | p.feature-bottom-note | services / renderServices | public/features.js:1823:386 |
+| DOM-00519 | L4 | 使用该角色的人设和独立会话上下文，不读取现实账本。 | p.feature-note | moments, moment-album, ledger, wallet, favorites, services / generateMoment | public/features.js:572:251 |
+| DOM-00538 | L4 | 现实账本仅你可见 · 与虚拟钱包独立 | div.feature-bottom-note | ledger / renderLedger | public/features.js:1099:1650 |
+| DOM-00543 | L4 | 将把所选图片发送给当前视觉模型，可能产生模型用量。识别结果只生成草稿，确认后才会入账。 | p.feature-note | moments, moment-album, ledger, wallet, favorites, services / recognizeLedger | public/features.js:1118:169 |
+| DOM-00557 | L4 | 仅记录虚拟钱包收支 | div.feature-bottom-note | moments, moment-album, ledger, wallet, favorites, services / walletBills | public/features.js:1273:114 |
+| DOM-00560 | L4 | {动态} | p.wallet-detail-note | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1285:169 |
+| DOM-00564 | L4 | {动态} | p.wallet-detail-note | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1286:339 |
+| DOM-00566 | L4 | 虚拟互动记录，不涉及真实支付 | p.feature-bottom-note | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1287:337 |
+| DOM-00568 | L4 | {动态} | p.wallet-detail-note | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1291:441 |
+| DOM-00570 | L4 | 虚拟互动记录，不涉及真实支付 | p.feature-bottom-note | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1291:941 |
+| DOM-00579 | L4 | 添加转账说明 | #transfer-note-editor | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1360:60 |
+| DOM-00580 | L4 | 添加转账说明 | dialog.transfer-note-dialog | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1360:147 |
+| DOM-00582 | L4 | 取消 | div.transfer-note-actions | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1360:366 |
+| DOM-00609 | L4 | {动态} | div.favorite-note-images | moments, ledger, favorites, moment-album / favoriteBody | public/features.js:1529:320 |
+| DOM-00623 | L4 |  | label.note-todo-check | moments, ledger, favorites, moment-album / noteTodoFields | public/features.js:1667:13 |
+| DOM-00627 | L4 | {动态} | div.favorite-note-editor | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1675:33 |
+| DOM-00629 | L4 |  | #note-images | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1675:197 |
+| DOM-00630 | L4 | {动态} | #note-todos | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1675:251 |
+| DOM-00631 | L4 | 添加图片 | div.note-editor-tools | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1675:423 |
+| DOM-00634 | L4 |  | div.note-image-item | moments, ledger, favorites, moment-album / drawImages | public/features.js:1697:84 |
+| DOM-00642 | L4 | 钱包内为虚拟余额 · 记账本独立记录收支 | p.feature-bottom-note | services / renderServices | public/features.js:1845:386 |
 | DOM-00690 | L3 | {动态}{动态} | p.life-crop-hint | profile, role-config / pick | public/life-crop.js:89:9 |
 | DOM-00729 | L3 | {动态} | p.life-outreach-note | role-config, life-workbench / interactionCard | public/life-ui.js:227:9 |
 | DOM-00731 | L3 | 参考消息填 0 不带入聊天原文。人设、摘要和长期记忆仍按设置使用。 | p.section-note | role-config, life-workbench / interactionCard | public/life-ui.js:234:74 |
@@ -1585,18 +1578,18 @@
 | DOM-00867 | L3 | {动态} | p.page-note | role-personas, role-persona-detail / note | public/personas.js:17:21 |
 | DOM-00914 | L3 |  | p.rp-ref-note | role-personas, role-persona-detail / renderDetail | public/personas.js:236:12 |
 | DOM-00927 | L3 |  | p.page-note | role-personas, role-persona-detail / chooseVoice | public/personas.js:420:63 |
-| DOM-00946 | L3 | 本机设备码 | div.skin-installation-label.field-label | role-personas, role-persona-detail / openMarketActivation | public/personas.js:728:39 |
-| DOM-00948 | L3 | 发给设定提供者获取激活码。一枚码仅能激活当前屁屁机的该设定，激活后可自由查看与编辑。 | p.skin-activation-note | role-personas, role-persona-detail / openMarketActivation | public/personas.js:730:7 |
-| DOM-00949 | L3 | 激活码 | label.form-field | role-personas, role-persona-detail / openMarketActivation | public/personas.js:731:7 |
-| DOM-00950 | L3 | 激活码 | span.field-label | role-personas, role-persona-detail / openMarketActivation | public/personas.js:731:33 |
-| DOM-00952 | L3 | 设定名称 | label.form-field | role-personas, role-persona-detail / edit | public/personas.js:832:60 |
-| DOM-00953 | L3 | 设定名称 | span.field-label | role-personas, role-persona-detail / edit | public/personas.js:832:86 |
-| DOM-00955 | L3 | 设定正文 | span.field-label | role-personas, role-persona-detail / edit | public/personas.js:832:254 |
-| DOM-00960 | L3 |  | #rp-file-error | role-personas, role-persona-detail / edit | public/personas.js:832:740 |
-| DOM-00963 | L3 | 文件夹名称 | label.form-field | role-personas, role-persona-detail / createFolder | public/personas.js:870:20 |
-| DOM-00964 | L3 | 文件夹名称 | span.field-label | role-personas, role-persona-detail / createFolder | public/personas.js:870:46 |
-| DOM-00970 | L3 | 手写人设 | label.form-field | role-personas, role-persona-detail / editRolePrompt | public/personas.js:907:75 |
-| DOM-00971 | L3 | 手写人设 | span.field-label | role-personas, role-persona-detail / editRolePrompt | public/personas.js:907:155 |
+| DOM-00946 | L3 | 本机设备码 | div.skin-installation-label.field-label | role-personas, role-persona-detail / openMarketActivation | public/personas.js:724:39 |
+| DOM-00948 | L3 | 发给设定提供者获取激活码。一枚码仅能激活当前屁屁机的该设定，激活后可自由查看与编辑。 | p.skin-activation-note | role-personas, role-persona-detail / openMarketActivation | public/personas.js:726:7 |
+| DOM-00949 | L3 | 激活码 | label.form-field | role-personas, role-persona-detail / openMarketActivation | public/personas.js:727:7 |
+| DOM-00950 | L3 | 激活码 | span.field-label | role-personas, role-persona-detail / openMarketActivation | public/personas.js:727:33 |
+| DOM-00952 | L3 | 设定名称 | label.form-field | role-personas, role-persona-detail / edit | public/personas.js:828:60 |
+| DOM-00953 | L3 | 设定名称 | span.field-label | role-personas, role-persona-detail / edit | public/personas.js:828:86 |
+| DOM-00955 | L3 | 设定正文 | span.field-label | role-personas, role-persona-detail / edit | public/personas.js:828:254 |
+| DOM-00960 | L3 |  | #rp-file-error | role-personas, role-persona-detail / edit | public/personas.js:828:740 |
+| DOM-00963 | L3 | 文件夹名称 | label.form-field | role-personas, role-persona-detail / createFolder | public/personas.js:866:20 |
+| DOM-00964 | L3 | 文件夹名称 | span.field-label | role-personas, role-persona-detail / createFolder | public/personas.js:866:46 |
+| DOM-00970 | L3 | 手写人设 | label.form-field | role-personas, role-persona-detail / editRolePrompt | public/personas.js:903:75 |
+| DOM-00971 | L3 | 手写人设 | span.field-label | role-personas, role-persona-detail / editRolePrompt | public/personas.js:903:155 |
 | DOM-00984 | L3 | 读取提醒总览失败。{动态} | div.reminder-load-error | role-reminders, engine-module:scheduler / overviewRows | public/reminder-ui.js:28:31 |
 | DOM-00996 | L3 | {动态} | p.reminder-meta.reminder-error | role-reminders, engine-module:scheduler / renderJob | public/reminder-ui.js:141:35 |
 | DOM-01005 | L3 | {动态} | div.reminder-load-error | role-reminders, engine-module:scheduler / render | public/reminder-ui.js:158:25 |
@@ -1632,77 +1625,74 @@
 | DOM-01138 | L3 | 文字资料大小：{动态}→ {动态} | p.storage-note | storage / render | public/storage-ui.js:33:231 |
 | DOM-01139 | L3 | 整理前备份：{动态} | p.storage-note.storage-backup-name | storage / render | public/storage-ui.js:33:369 |
 | DOM-01140 | L3 | “约涉及大小”包含这些消息引用的媒体，不代表立即释放的硬盘空间。 | p.storage-note | storage / confirm | public/storage-ui.js:47:95 |
-| DOM-01144 | L3 |  | pre.software-update-notes | about, settings / markup | public/updates.js:58:7 |
-| DOM-01161 | L4 | {动态}用量不代表实际扣费 | p.usage-note | engine-usage / usageBody | public/usage-ui.js:143:7 |
-| DOM-01164 | L4 | {动态} | span.usage-log-error | engine-usage / logRows | public/usage-ui.js:151:432 |
-| DOM-01181 | L4 | 失败原因 | div.usage-detail-error | engine-usage / showRecord | public/usage-ui.js:183:328 |
+| DOM-01144 | L3 |  | pre.software-update-notes | about, settings / markup | public/updates.js:59:7 |
+| DOM-01162 | L4 | {动态}用量不代表实际扣费 | p.usage-note | engine-usage / usageBody | public/usage-ui.js:162:7 |
+| DOM-01181 | L4 | 失败原因 | div.usage-detail-error | engine-usage / showRecord | public/usage-ui.js:207:326 |
 | DOM-01184 | L2 | 松开 发送 | span.vg-release-hint | chat / buildSurface | public/voice-hold.js:25:11 |
 | DOM-01188 | L3 | 选图后自动识别穿搭、类型和季节，可修改后统一入库。{动态} | p.wardrobe-import-note | role-config:wardrobe / open | public/wardrobe-import.js:62:5 |
 | DOM-01189 | L3 |  | p.wardrobe-import-selection-error | role-config:wardrobe / open | public/wardrobe-import.js:63:5 |
-| DOM-01212 | L3 | 暂未指定朋友，请先在「修改范围」选择朋友。 | p.page-note | worldbooks, worldbook-detail / renderTesterBox | public/worldbooks.js:145:42 |
-| DOM-01251 | L3 | 这本世界书还未绑定朋友，暂未生效。点「修改范围」选择朋友后才会使用。 | p.page-note | worldbook-detail / renderBookDetail | public/worldbooks.js:284:59 |
+| DOM-01212 | L3 | 暂未指定朋友，请先在「修改范围」选择朋友。 | p.page-note | worldbooks, worldbook-detail / renderTesterBox | public/worldbooks.js:146:42 |
+| DOM-01251 | L3 | 这本世界书还未绑定朋友，暂未生效。点「修改范围」选择朋友后才会使用。 | p.page-note | worldbook-detail / renderBookDetail | public/worldbooks.js:285:59 |
 | DOM-01306 | L2 | 部分记忆无法读取，已显示其他结果 | p.page-note | chat, chat-search, global-search / load | src/web/app/chat-actions.js:160:68 |
 | DOM-01323 | L2 | {动态} | small.quote-unavailable-note | chat, chat-search, global-search / renderMessageQuote | src/web/app/chat-actions.js:306:149 |
 | DOM-01335 | L2 | 已选择 {动态}条消息，请选择接收的朋友并确认发送。 | p.page-note | chat, chat-search, global-search / forwardMessages | src/web/app/chat-actions.js:466:19 |
 | DOM-01340 | L2 | 暂无可接收转发的朋友 | p.page-note | chat, chat-search, global-search / forwardMessages | src/web/app/chat-actions.js:466:419 |
-| DOM-01350 | L2 | 语音已过期 | p.expired-voice-note | chat, chat-search, global-search / renderForwardEntries | src/web/app/chat-actions.js:704:666 |
+| DOM-01350 | L2 | 语音已过期 | p.expired-voice-note | chat, chat-search, global-search / renderForwardEntries | src/web/app/chat-actions.js:711:666 |
 | DOM-01361 | L2 | 请选择接收图片的朋友并确认发送。 | p.page-note | chat, profile, stickers / forward.onclick | src/web/app/media-upload.js:384:31 |
 | DOM-01363 | L2 | 暂无可接收转发的朋友 | p.page-note | chat, profile, stickers / forward.onclick | src/web/app/media-upload.js:384:131 |
 | DOM-01381 | L3 | 本机设备码 | div.skin-installation-label.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / activateSkin | src/web/app/settings-pages.js:186:33 |
 | DOM-01383 | L3 | {动态} | p.skin-activation-note | settings, profile, skins, about, role-config, contact-settings, contact-permissions / activateSkin | src/web/app/settings-pages.js:188:7 |
 | DOM-01406 | L3 |  | div.status-error | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:887 |
 | DOM-01408 | L3 | 24小时内有效 仅在这部屁屁机中展示 | #status-note | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:969 |
-| DOM-01423 | L3 | {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:286:15 |
-| DOM-01426 | L3 | {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:289:7 |
-| DOM-01428 | L3 | {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:291:7 |
-| DOM-01430 | L3 | 系统通知 {动态}· 新消息提醒 {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:293:65 |
-| DOM-01431 | L3 | 上次检查成功 {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:293:155 |
-| DOM-01432 | L3 | {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:294:50 |
-| DOM-01433 | L3 | {动态}· 省电设置可能会延迟提醒，可按需检查下列选项。 | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:295:7 |
-| DOM-01434 | L3 | {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:296:103 |
-| DOM-01441 | L3 | {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:301:335 |
-| DOM-01443 | L3 | 允许后，可在其他应用中点开气泡聊天。 | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:302:307 |
-| DOM-01445 | L3 | 当前使用 Google 系统推送，只显示通用提醒。此模式下没有消息预览、快捷回复和悬浮气泡。 | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:303:187 |
-| DOM-01448 | L3 | 苹果系统要求将网页添加到手机桌面后，才允许推送锁屏通知、顶部横幅和桌面红点角标。 | p.small-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:342:167 |
-| DOM-01449 | L3 |  | p.small-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:342:298 |
-| DOM-01450 | L3 | 确认名称为「屁屁机」后点右上角「添加」。 | p.small-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:342:414 |
-| DOM-01451 | L3 | 首次打开需重新输入一次密码登录（苹果会将桌面图标与浏览器隔开，聊天记录都在服务器不会丢），然后回到「设置 → 消息提醒」，一键打开锁屏通知即可。 | p.small-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:342:539 |
-| DOM-01452 | L3 |  | p.page-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:342:659 |
-| DOM-01457 | L3 | {动态} | p.page-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:357:487 |
-| DOM-01461 | L3 | {动态} | #web-push-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:358:371 |
-| DOM-01464 | L3 | {动态} | #web-notify-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:360:298 |
-| DOM-01490 | L3 | 开启后，与这位朋友保留聊天，双方朋友圈互不可见。 | p.page-note | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:465:209 |
-| DOM-01494 | L3 | 加入黑名单后，停止与这位朋友收发消息及主动活动；解除后恢复。 | p.page-note | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:465:591 |
-| DOM-01498 | L3 | 点开联系人，关闭「加入黑名单」即可解除。 | p.page-note | blacklist / renderBlacklist | src/web/app/settings-pages.js:469:384 |
-| DOM-01508 | L3 | 最近 50 条记录仅保存在本机。 | p.page-note | settings, profile, skins, about, role-config, contact-settings, contact-permissions / openConnectionDiagnostics | src/web/app/settings-pages.js:531:23 |
-| DOM-01524 | L3 | {动态} | p.page-note | backup / backupStatus | src/web/app/settings-pages.js:663:13 |
-| DOM-01525 | L3 | 建议定期导出备份留底，防止{动态}丢失资料 | p.page-note | backup / backupStatus | src/web/app/settings-pages.js:663:111 |
-| DOM-01527 | L3 | 导出时可包含模型 API Key。恢复会覆盖当前业务资料，并保留当前登录密码。密钥只用于与备份匹配的服务商地址。 | p.page-note | backup / renderBackup | src/web/app/settings-pages.js:666:316 |
-| DOM-01538 | L3 | 拍一拍 | label.form-field.friend-pat | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:795:8 |
-| DOM-01539 | L3 | 拍一拍 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:795:45 |
-| DOM-01541 | L3 | 朋友圈背景图 | div.form-field.role-cover-picker | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:797:23 |
-| DOM-01542 | L3 | 朋友圈背景图 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:797:65 |
-| DOM-01551 | L3 | 自动发朋友圈 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:807:8 |
-| DOM-01552 | L3 | 自动发朋友圈 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:807:55 |
-| DOM-01554 | L3 | 主动发消息 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:808:8 |
-| DOM-01555 | L3 | 主动发消息 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:808:55 |
-| DOM-01557 | L3 | 开启后会按日程主动联系（产生模型用量） | #friend-usage | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:809:8 |
-| DOM-01561 | L3 | 启用语音 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:894:17 |
-| DOM-01562 | L3 | 启用语音 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:894:64 |
-| DOM-01564 | L3 | {动态} | p.page-note | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:894:222 |
-| DOM-01566 | L3 | 刷新音色 | div.form-field | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:894:335 |
-| DOM-01568 | L3 | 允许 TA 平时主动联系我 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:927:17 |
-| DOM-01569 | L3 | 允许 TA 平时主动联系我 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:927:64 |
-| DOM-01571 | L3 | 允许 TA 每天按作息发朋友圈 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:927:206 |
-| DOM-01572 | L3 | 允许 TA 每天按作息发朋友圈 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:927:253 |
-| DOM-01576 | L3 | 包含 API 密钥 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / downloadBackup | src/web/app/settings-pages.js:936:59 |
-| DOM-01578 | L3 | 包含密钥的备份不要发给别人或传到公开的地方 | p.page-note | settings, profile, skins, about, role-config, contact-settings, contact-permissions / downloadBackup | src/web/app/settings-pages.js:936:164 |
-| DOM-01579 | L3 | 包含图片和语音 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / downloadBackup | src/web/app/settings-pages.js:936:270 |
-| DOM-01581 | L3 | 不勾选时只备份文字，原有媒体引用仍会保留。 | p.page-note | settings, profile, skins, about, role-config, contact-settings, contact-permissions / downloadBackup | src/web/app/settings-pages.js:936:369 |
-| DOM-01582 | L3 | 文件：{动态}恢复会覆盖当前业务资料，保留登录密码。{动态}{动态}{动态} | div.inline-note | settings, profile, skins, about, role-config, contact-settings, contact-permissions / input.onchange | src/web/app/settings-pages.js:978:30 |
-| DOM-01585 | L2 | 语音已过期，无法转文字。 | span.transcript-error | chat / renderVoiceTranscript | src/web/app/voice-session.js:25:13 |
-| DOM-01587 | L2 | {动态} | span.transcript-error | chat / renderVoiceTranscript | src/web/app/voice-session.js:29:13 |
-| DOM-01594 | L2 |  | div.voice-confirm-error | chat / openVoiceConfirm | src/web/app/voice-session.js:273:503 |
+| DOM-01423 | L3 | {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:285:63 |
+| DOM-01424 | L3 | {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:287:15 |
+| DOM-01427 | L3 | {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:292:7 |
+| DOM-01428 | L3 | 系统通知 {动态}· 新消息提醒 {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:293:65 |
+| DOM-01429 | L3 | 上次检查成功 {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:293:155 |
+| DOM-01430 | L3 | {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:294:50 |
+| DOM-01431 | L3 | {动态}· 省电设置可能会延迟提醒，可按需检查下列选项。 | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:295:7 |
+| DOM-01432 | L3 | {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:296:103 |
+| DOM-01435 | L3 | 允许后，可在其他应用中点开气泡聊天。 | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:297:329 |
+| DOM-01440 | L3 | {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:310:7 |
+| DOM-01442 | L3 |  | p.small-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:355:34 |
+| DOM-01443 | L3 |  | p.small-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:356:74 |
+| DOM-01444 | L3 | 确认名称为「屁屁机」，再点右上角「添加」。 | p.small-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:357:75 |
+| DOM-01445 | L3 | 首次打开重新登录一次即可，聊天记录都在。进入「设置 → 消息提醒」开启通知。 | p.small-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:358:76 |
+| DOM-01450 | L3 | {动态} | #web-notify-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:378:323 |
+| DOM-01453 | L3 | {动态} | p.page-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:379:262 |
+| DOM-01456 | L3 | {动态} | p.page-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:381:7 |
+| DOM-01482 | L3 | 开启后，与这位朋友保留聊天，双方朋友圈互不可见。 | p.page-note | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:482:209 |
+| DOM-01486 | L3 | 加入黑名单后，停止与这位朋友收发消息及主动活动；解除后恢复。 | p.page-note | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:482:591 |
+| DOM-01490 | L3 | 点开联系人，关闭「加入黑名单」即可解除。 | p.page-note | blacklist / renderBlacklist | src/web/app/settings-pages.js:486:384 |
+| DOM-01500 | L3 | 最近 50 条记录仅保存在本机。 | p.page-note | settings, profile, skins, about, role-config, contact-settings, contact-permissions / openConnectionDiagnostics | src/web/app/settings-pages.js:548:23 |
+| DOM-01516 | L3 | {动态} | p.page-note | backup / backupStatus | src/web/app/settings-pages.js:680:13 |
+| DOM-01517 | L3 | 建议定期导出备份留底，防止{动态}丢失资料 | p.page-note | backup / backupStatus | src/web/app/settings-pages.js:680:111 |
+| DOM-01519 | L3 | 导出时可包含模型 API Key。恢复会覆盖当前业务资料，并保留当前登录密码。密钥只用于与备份匹配的服务商地址。 | p.page-note | backup / renderBackup | src/web/app/settings-pages.js:683:316 |
+| DOM-01530 | L3 | 拍一拍 | label.form-field.friend-pat | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:813:8 |
+| DOM-01531 | L3 | 拍一拍 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:813:45 |
+| DOM-01533 | L3 | 朋友圈背景图 | div.form-field.role-cover-picker | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:815:23 |
+| DOM-01534 | L3 | 朋友圈背景图 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:815:65 |
+| DOM-01543 | L3 | 自动发朋友圈 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:825:8 |
+| DOM-01544 | L3 | 自动发朋友圈 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:825:55 |
+| DOM-01546 | L3 | 主动发消息 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:826:8 |
+| DOM-01547 | L3 | 主动发消息 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:826:55 |
+| DOM-01549 | L3 | 开启后会按日程主动联系（产生模型用量） | #friend-usage | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:827:8 |
+| DOM-01553 | L3 | 启用语音 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:912:17 |
+| DOM-01554 | L3 | 启用语音 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:912:64 |
+| DOM-01556 | L3 | {动态} | p.page-note | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:912:222 |
+| DOM-01558 | L3 | 刷新音色 | div.form-field | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:912:335 |
+| DOM-01560 | L3 | 允许 TA 平时主动联系我 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:945:17 |
+| DOM-01561 | L3 | 允许 TA 平时主动联系我 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:945:64 |
+| DOM-01563 | L3 | 允许 TA 每天按作息发朋友圈 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:945:206 |
+| DOM-01564 | L3 | 允许 TA 每天按作息发朋友圈 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:945:253 |
+| DOM-01568 | L3 | 包含 API 密钥 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / downloadBackup | src/web/app/settings-pages.js:954:59 |
+| DOM-01570 | L3 | 包含密钥的备份不要发给别人或传到公开的地方 | p.page-note | settings, profile, skins, about, role-config, contact-settings, contact-permissions / downloadBackup | src/web/app/settings-pages.js:954:164 |
+| DOM-01571 | L3 | 包含图片和语音 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / downloadBackup | src/web/app/settings-pages.js:954:270 |
+| DOM-01573 | L3 | 不勾选时只备份文字，原有媒体引用仍会保留。 | p.page-note | settings, profile, skins, about, role-config, contact-settings, contact-permissions / downloadBackup | src/web/app/settings-pages.js:954:369 |
+| DOM-01574 | L3 | 文件：{动态}恢复会覆盖当前业务资料，保留登录密码。{动态}{动态}{动态} | div.inline-note | settings, profile, skins, about, role-config, contact-settings, contact-permissions / pickBackup | src/web/app/settings-pages.js:997:30 |
+| DOM-01577 | L2 | 语音已过期，无法转文字。 | span.transcript-error | chat / renderVoiceTranscript | src/web/app/voice-session.js:25:13 |
+| DOM-01579 | L2 | {动态} | span.transcript-error | chat / renderVoiceTranscript | src/web/app/voice-session.js:29:13 |
+| DOM-01586 | L2 |  | div.voice-confirm-error | chat / openVoiceConfirm | src/web/app/voice-session.js:274:503 |
 
 ## 全部具体辅助函数调用（覆盖参数化控件与弹页）
 
@@ -1711,8 +1701,8 @@
 | ID | 级别 | 类别 / helper | 参数 | 路由 / 函数 | 源码 |
 | --- | --- | --- | --- | --- | --- |
 | HLP-00001 | L4 | function toString() { [native code] } / toString | 16 | /__android/settings / randomId | public/android-page.js:24:39 |
-| HLP-00002 | L4 | avatar / avatar | role · 40 · true | /__android/settings / renderBanner | public/android-page.js:615:26 |
-| HLP-00003 | L4 | avatar / avatar | {...role,avatar:''} · 40 · true | /__android/settings / renderBanner | public/android-page.js:616:87 |
+| HLP-00002 | L4 | avatar / avatar | role · size · true | /__android/settings / paintFace | public/android-page.js:708:24 |
+| HLP-00003 | L4 | avatar / avatar | {...role,avatar:''} · size · true | /__android/settings / paintFace | public/android-page.js:711:67 |
 | HLP-00004 | L1 | icon-use / assetIcon | address-book-outlined | global/shared / <top-level> | public/app.js:44:29 |
 | HLP-00005 | L1 | icon-use / assetIcon | discover-outlined | global/shared / <top-level> | public/app.js:44:74 |
 | HLP-00006 | L1 | icon-use / assetIcon | people-outlined | global/shared / <top-level> | public/app.js:44:109 |
@@ -1777,62 +1767,62 @@
 | HLP-00065 | L1 | inline-svg-fragment / statusSvg | <path d="M12 4v11m0 0-4-4m4 4 4-4M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/> | global/shared / <top-level> | public/app.js:99:19 |
 | HLP-00066 | L1 | icon-use / assetIcon | people-filled | contacts, me, contact-tags, tag-contacts, role, chat-info, new-friends, add-friend, chat, chats, auth / avatar | public/app.js:276:424 |
 | HLP-00067 | L1 | switch / check | state | auth / setState | public/app.js:359:66 |
-| HLP-00068 | L1 | picker / select | options.map(option=>[option.value,option.label]) · selected · {name,label} | global/shared / selectField | public/app.js:1070:39 |
-| HLP-00069 | L1 | shell / header | titles[name] · {back:true,right:name==='moments'&&(!route.arg?.roleId\|\|route.arg?.roleId==='me')?iconButton('camera','compose-moment','发表朋友圈')+iconButton('more','moments-settings','朋友圈管理'):name==='moments'?iconButton('more','moments-settings','朋友圈管理'):name==='wallet'?'<button class="nav-text" data-action="wallet-bills">账单</button>':''} | auth / renderView | public/app.js:1676:24 |
-| HLP-00070 | L1 | button / iconButton | camera · compose-moment · 发表朋友圈 | auth / renderView | public/app.js:1676:126 |
-| HLP-00071 | L1 | button / iconButton | more · moments-settings · 朋友圈管理 | auth / renderView | public/app.js:1676:172 |
-| HLP-00072 | L1 | button / iconButton | more · moments-settings · 朋友圈管理 | auth / renderView | public/app.js:1676:235 |
-| HLP-00073 | L1 | avatar / avatar | r · 48 | chats, auth / renderConversation | public/app.js:1865:670 |
-| HLP-00074 | L1 | icon-use / assetIcon | muted · false · conversation-muted | chats, auth / renderConversation | public/app.js:1865:1104 |
-| HLP-00075 | L1 | shell / header | conversationTitle(unread) · {right:iconButton('plus','new-menu','添加')} | chats, auth / renderChats | public/app.js:1974:12 |
-| HLP-00076 | L1 | button / iconButton | plus · new-menu · 添加 | chats, auth / renderChats | public/app.js:1974:53 |
-| HLP-00077 | L1 | shell / header | previewTitle · {right:iconButton('plus','new-menu','添加')} | global/shared / renderChatsPreview | public/app.js:2000:172 |
-| HLP-00078 | L1 | button / iconButton | plus · new-menu · 添加 | global/shared / renderChatsPreview | public/app.js:2000:199 |
-| HLP-00079 | L1 | avatar / avatar | r · 40 | contacts / renderContacts | public/app.js:2089:77 |
-| HLP-00080 | L1 | shell / header | 通讯录 · {right:iconButton('addFriend','add-friend','添加朋友')} | contacts / renderContacts | public/app.js:2098:12 |
-| HLP-00081 | L1 | button / iconButton | addFriend · add-friend · 添加朋友 | contacts / renderContacts | public/app.js:2098:32 |
-| HLP-00082 | L1 | shell / header | 发现 | discover / renderDiscover | public/app.js:2114:12 |
-| HLP-00083 | L1 | avatar / avatar | profile · 64 | me / renderMe | public/app.js:2119:361 |
-| HLP-00084 | L1 | icon-use / uiIcon | plus | me / renderMe | public/app.js:2119:823 |
-| HLP-00085 | L1 | shell / header | 表情库 · {back:true} | stickers, auth / renderStickers | public/app.js:2121:36 |
-| HLP-00086 | L1 | shell / header | tag\|\|'标签' · {back:true} | contact-tags, tag-contacts, auth / renderContactTags | public/app.js:2122:164 |
-| HLP-00087 | L1 | avatar / avatar | r · 40 | contact-tags, tag-contacts, auth / renderContactTags | public/app.js:2122:387 |
-| HLP-00088 | L3 | shell / header | 详细资料 · {back:true} | role / renderRole | public/app.js:2124:47 |
-| HLP-00089 | L3 | shell / header |  · {back:true,right:iconButton('more','role-menu','资料设置')} | role / renderRole | public/app.js:2125:12 |
-| HLP-00090 | L3 | button / iconButton | more · role-menu · 资料设置 | role / renderRole | public/app.js:2125:39 |
-| HLP-00091 | L3 | avatar / avatar | r · 66 | role / renderRole | public/app.js:2125:139 |
-| HLP-00092 | L3 | button / plainCell | 朋友圈 · contact-moments | role / renderRole | public/app.js:2125:780 |
-| HLP-00093 | L3 | button / plainCell | 更多信息 · contact-more | role / renderRole | public/app.js:2125:817 |
-| HLP-00094 | L2 | shell / header | 聊天信息 · {back:true} | chat-info / renderChatInfo | public/app.js:2127:70 |
-| HLP-00095 | L2 | shell / header | 聊天信息 · {back:true} | chat-info / renderChatInfo | public/app.js:2127:104 |
-| HLP-00096 | L2 | avatar / avatar | r · 54 | chat-info / renderChatInfo | public/app.js:2127:252 |
-| HLP-00097 | L2 | icon-use / assetIcon | add-outlined | chat-info / renderChatInfo | public/app.js:2127:384 |
-| HLP-00098 | L2 | button / plainCell | 查找聊天内容 · chat-search | chat-info / renderChatInfo | public/app.js:2127:502 |
-| HLP-00099 | L2 | switch / toggleCell | 消息免打扰 · toggle-mute · !!r.muted | chat-info / renderChatInfo | public/app.js:2127:573 |
-| HLP-00100 | L2 | switch / toggleCell | 置顶聊天 · toggle-pin · !!r.pinned | chat-info / renderChatInfo | public/app.js:2127:619 |
-| HLP-00101 | L2 | switch / toggleCell | 强提醒 · coming-strong-alert · false | chat-info / renderChatInfo | public/app.js:2127:664 |
-| HLP-00102 | L2 | button / plainCell | 设置当前聊天背景 · chat-background · r.chatBackground?'自选图片':window.PipiSkins?.wallpaperName\|\|'经典浅灰' | chat-info / renderChatInfo | public/app.js:2127:747 |
-| HLP-00103 | L2 | button / plainCell | 清空聊天记录 · clear-conversation | chat-info / renderChatInfo | public/app.js:2127:888 |
-| HLP-00104 | L3 | avatar / avatar | r · 44 | new-friends / renderNewFriends | public/app.js:2130:157 |
-| HLP-00105 | L3 | shell / header | 新的朋友 · {back:true} | new-friends / renderNewFriends | public/app.js:2131:12 |
-| HLP-00106 | L3 | shell / header | 添加朋友 · {back:true} | add-friend / renderAddFriend | public/app.js:2138:12 |
-| HLP-00107 | L3 | avatar / avatar | r · 40 | add-friend / renderAddFriend | public/app.js:2138:626 |
-| HLP-00108 | L4 | shell / header | 共同记忆 · {back:true,right:iconButton('plus','add-memory','添加记忆')} | memories / renderMemories | public/app.js:2143:12 |
-| HLP-00109 | L4 | button / iconButton | plus · add-memory · 添加记忆 | memories / renderMemories | public/app.js:2143:43 |
-| HLP-00110 | L1 | shell / header | 聊天 · {back:true} | chat, auth / renderChat | public/app.js:2148:48 |
-| HLP-00111 | L1 | avatar / avatar | entity · 43 | chat, auth / messageRow | public/app.js:2250:532 |
-| HLP-00112 | L1 | shell / header | chatSelection?ˋ已选 ${chatSelection.ids.size} 条ˋ:window.PipiEngine?.isTyping(r.id)?'对方正在输入…':roleName(r) · {back:true,right:chatSelection?'':iconButton('more','chat-details','聊天信息')} | chat, auth / renderChat | public/app.js:2273:12 |
-| HLP-00113 | L1 | button / iconButton | more · chat-details · 聊天信息 | chat, auth / renderChat | public/app.js:2273:156 |
-| HLP-00114 | L1 | icon-use / assetIcon | backspace | chat, auth / renderEmojiBoard | public/app.js:2365:192 |
-| HLP-00115 | L1 | button / iconButton | panel==='voice'?'keyboard':'voice' · toggle-voice · panel==='voice'?'切换到键盘输入':'切换到按住说话' | chat, auth / renderComposer | public/app.js:2503:453 |
-| HLP-00116 | L1 | button / iconButton | panel==='emoji'?'keyboard':'smile' · toggle-emoji · panel==='emoji'?'切换到键盘输入':'选择表情' | chat, auth / renderComposer | public/app.js:2503:561 |
-| HLP-00117 | L1 | function toLocaleString() { [native code] } / toLocaleString | zh-CN · {hourCycle:'h23'} | global/shared / button.onclick | public/app.js:2698:352 |
-| HLP-00118 | L1 | avatar / avatar | state.profile · 43 | chat, auth / renderPendingSend | public/app.js:3085:142 |
-| HLP-00119 | L1 | input / field | 记忆内容 · content · m.content · 例如：我们第一次见面是在秋天，我最喜欢热拿铁。 · textarea | auth / editMemory | public/app.js:3302:34 |
-| HLP-00120 | L1 | input / field | 你的名字 · displayName ·  · 怎么称呼你 | auth / renderAuth | public/app.js:3505:398 |
-| HLP-00121 | L1 | input / field | setup?'设置访问密码':'访问密码' · password ·  · setup?'至少 8 个字符':'请输入访问密码' · password | auth / renderAuth | public/app.js:3505:442 |
-| HLP-00122 | L1 | input / field | 再次输入密码 · confirmPassword ·  · 再输入一次 · password | auth / renderAuth | public/app.js:3505:531 |
-| HLP-00123 | L1 | function toString() { [native code] } / toString |  | global/shared / <top-level> | public/app.js:4146:22 |
+| HLP-00068 | L1 | picker / select | options.map(option=>[option.value,option.label]) · selected · {name,label} | global/shared / selectField | public/app.js:1098:39 |
+| HLP-00069 | L1 | shell / header | titles[name] · {back:true,right:name==='moments'&&(!route.arg?.roleId\|\|route.arg?.roleId==='me')?iconButton('camera','compose-moment','发表朋友圈')+iconButton('more','moments-settings','朋友圈管理'):name==='moments'?iconButton('more','moments-settings','朋友圈管理'):name==='wallet'?'<button class="nav-text" data-action="wallet-bills">账单</button>':''} | auth / renderView | public/app.js:1704:24 |
+| HLP-00070 | L1 | button / iconButton | camera · compose-moment · 发表朋友圈 | auth / renderView | public/app.js:1704:126 |
+| HLP-00071 | L1 | button / iconButton | more · moments-settings · 朋友圈管理 | auth / renderView | public/app.js:1704:172 |
+| HLP-00072 | L1 | button / iconButton | more · moments-settings · 朋友圈管理 | auth / renderView | public/app.js:1704:235 |
+| HLP-00073 | L1 | avatar / avatar | r · 48 | chats, auth / renderConversation | public/app.js:1893:670 |
+| HLP-00074 | L1 | icon-use / assetIcon | muted · false · conversation-muted | chats, auth / renderConversation | public/app.js:1893:1104 |
+| HLP-00075 | L1 | shell / header | conversationTitle(unread) · {right:iconButton('plus','new-menu','添加')} | chats, auth / renderChats | public/app.js:2002:12 |
+| HLP-00076 | L1 | button / iconButton | plus · new-menu · 添加 | chats, auth / renderChats | public/app.js:2002:53 |
+| HLP-00077 | L1 | shell / header | previewTitle · {right:iconButton('plus','new-menu','添加')} | global/shared / renderChatsPreview | public/app.js:2028:172 |
+| HLP-00078 | L1 | button / iconButton | plus · new-menu · 添加 | global/shared / renderChatsPreview | public/app.js:2028:199 |
+| HLP-00079 | L1 | avatar / avatar | r · 40 | contacts / renderContacts | public/app.js:2117:77 |
+| HLP-00080 | L1 | shell / header | 通讯录 · {right:iconButton('addFriend','add-friend','添加朋友')} | contacts / renderContacts | public/app.js:2126:12 |
+| HLP-00081 | L1 | button / iconButton | addFriend · add-friend · 添加朋友 | contacts / renderContacts | public/app.js:2126:32 |
+| HLP-00082 | L1 | shell / header | 发现 | discover / renderDiscover | public/app.js:2142:12 |
+| HLP-00083 | L1 | avatar / avatar | profile · 64 | me / renderMe | public/app.js:2147:361 |
+| HLP-00084 | L1 | icon-use / uiIcon | plus | me / renderMe | public/app.js:2147:823 |
+| HLP-00085 | L1 | shell / header | 表情库 · {back:true} | stickers, auth / renderStickers | public/app.js:2149:36 |
+| HLP-00086 | L1 | shell / header | tag\|\|'标签' · {back:true} | contact-tags, tag-contacts, auth / renderContactTags | public/app.js:2150:164 |
+| HLP-00087 | L1 | avatar / avatar | r · 40 | contact-tags, tag-contacts, auth / renderContactTags | public/app.js:2150:387 |
+| HLP-00088 | L3 | shell / header | 详细资料 · {back:true} | role / renderRole | public/app.js:2152:47 |
+| HLP-00089 | L3 | shell / header |  · {back:true,right:iconButton('more','role-menu','资料设置')} | role / renderRole | public/app.js:2153:12 |
+| HLP-00090 | L3 | button / iconButton | more · role-menu · 资料设置 | role / renderRole | public/app.js:2153:39 |
+| HLP-00091 | L3 | avatar / avatar | r · 66 | role / renderRole | public/app.js:2153:139 |
+| HLP-00092 | L3 | button / plainCell | 朋友圈 · contact-moments | role / renderRole | public/app.js:2153:780 |
+| HLP-00093 | L3 | button / plainCell | 更多信息 · contact-more | role / renderRole | public/app.js:2153:817 |
+| HLP-00094 | L2 | shell / header | 聊天信息 · {back:true} | chat-info / renderChatInfo | public/app.js:2155:70 |
+| HLP-00095 | L2 | shell / header | 聊天信息 · {back:true} | chat-info / renderChatInfo | public/app.js:2155:104 |
+| HLP-00096 | L2 | avatar / avatar | r · 54 | chat-info / renderChatInfo | public/app.js:2155:252 |
+| HLP-00097 | L2 | icon-use / assetIcon | add-outlined | chat-info / renderChatInfo | public/app.js:2155:384 |
+| HLP-00098 | L2 | button / plainCell | 查找聊天内容 · chat-search | chat-info / renderChatInfo | public/app.js:2155:502 |
+| HLP-00099 | L2 | switch / toggleCell | 消息免打扰 · toggle-mute · !!r.muted | chat-info / renderChatInfo | public/app.js:2155:573 |
+| HLP-00100 | L2 | switch / toggleCell | 置顶聊天 · toggle-pin · !!r.pinned | chat-info / renderChatInfo | public/app.js:2155:619 |
+| HLP-00101 | L2 | switch / toggleCell | 强提醒 · coming-strong-alert · false | chat-info / renderChatInfo | public/app.js:2155:664 |
+| HLP-00102 | L2 | button / plainCell | 设置当前聊天背景 · chat-background · r.chatBackground?'自选图片':window.PipiSkins?.wallpaperName\|\|'经典浅灰' | chat-info / renderChatInfo | public/app.js:2155:747 |
+| HLP-00103 | L2 | button / plainCell | 清空聊天记录 · clear-conversation | chat-info / renderChatInfo | public/app.js:2155:888 |
+| HLP-00104 | L3 | avatar / avatar | r · 44 | new-friends / renderNewFriends | public/app.js:2158:157 |
+| HLP-00105 | L3 | shell / header | 新的朋友 · {back:true} | new-friends / renderNewFriends | public/app.js:2159:12 |
+| HLP-00106 | L3 | shell / header | 添加朋友 · {back:true} | add-friend / renderAddFriend | public/app.js:2166:12 |
+| HLP-00107 | L3 | avatar / avatar | r · 40 | add-friend / renderAddFriend | public/app.js:2166:626 |
+| HLP-00108 | L4 | shell / header | 共同记忆 · {back:true,right:iconButton('plus','add-memory','添加记忆')} | memories / renderMemories | public/app.js:2171:12 |
+| HLP-00109 | L4 | button / iconButton | plus · add-memory · 添加记忆 | memories / renderMemories | public/app.js:2171:43 |
+| HLP-00110 | L1 | shell / header | 聊天 · {back:true} | chat, auth / renderChat | public/app.js:2176:48 |
+| HLP-00111 | L1 | avatar / avatar | entity · 43 | chat, auth / messageRow | public/app.js:2278:532 |
+| HLP-00112 | L1 | shell / header | chatSelection?ˋ已选 ${chatSelection.ids.size} 条ˋ:window.PipiEngine?.isTyping(r.id)?'对方正在输入…':roleName(r) · {back:true,right:chatSelection?'':iconButton('more','chat-details','聊天信息')} | chat, auth / renderChat | public/app.js:2301:12 |
+| HLP-00113 | L1 | button / iconButton | more · chat-details · 聊天信息 | chat, auth / renderChat | public/app.js:2301:156 |
+| HLP-00114 | L1 | icon-use / assetIcon | backspace | chat, auth / renderEmojiBoard | public/app.js:2393:192 |
+| HLP-00115 | L1 | button / iconButton | panel==='voice'?'keyboard':'voice' · toggle-voice · panel==='voice'?'切换到键盘输入':'切换到按住说话' | chat, auth / renderComposer | public/app.js:2531:453 |
+| HLP-00116 | L1 | button / iconButton | panel==='emoji'?'keyboard':'smile' · toggle-emoji · panel==='emoji'?'切换到键盘输入':'选择表情' | chat, auth / renderComposer | public/app.js:2531:561 |
+| HLP-00117 | L1 | function toLocaleString() { [native code] } / toLocaleString | zh-CN · {hourCycle:'h23'} | global/shared / button.onclick | public/app.js:2726:352 |
+| HLP-00118 | L1 | avatar / avatar | state.profile · 43 | chat, auth / renderPendingSend | public/app.js:3113:142 |
+| HLP-00119 | L1 | input / field | 记忆内容 · content · m.content · 例如：我们第一次见面是在秋天，我最喜欢热拿铁。 · textarea | auth / editMemory | public/app.js:3330:34 |
+| HLP-00120 | L1 | input / field | 你的名字 · displayName ·  · 怎么称呼你 | auth / renderAuth | public/app.js:3561:398 |
+| HLP-00121 | L1 | input / field | setup?'设置访问密码':'访问密码' · password ·  · setup?'至少 8 个字符':'请输入访问密码' · password | auth / renderAuth | public/app.js:3561:442 |
+| HLP-00122 | L1 | input / field | 再次输入密码 · confirmPassword ·  · 再输入一次 · password | auth / renderAuth | public/app.js:3561:531 |
+| HLP-00123 | L1 | function toString() { [native code] } / toString |  | global/shared / <top-level> | public/app.js:4202:22 |
 | HLP-00124 | L1 | function toString() { [native code] } / toString | 16 | global/shared / crypto.randomUUID | public/browser-compat.js:63:44 |
 | HLP-00125 | L1 | avatar / avatar | friend · 56 | global/shared / identity | public/classic-entries.js:25:51 |
 | HLP-00126 | L1 | surface / sheet | title · identity(friend) + '<p class="classic-entry-note">可以复制资料，自行粘贴分享。</p><button type="button" class="classic-entry-primary" data-entry-copy>复制名片</button><p class="classic-entry-status" role="status" aria-live="polite"></p>' · nested · onClose | global/shared / card | public/classic-entries.js:29:18 |
@@ -1905,10 +1895,10 @@
 | HLP-00193 | L3 | input / field | 模型名称 · model · model.model | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:966:196 |
 | HLP-00194 | L3 | input / field | 记忆内容 · content · card.content · textarea | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / btn.onclick | public/engine-ui.js:1332:28 |
 | HLP-00195 | L3 | picker / select | 分类 · memoryType · card.memoryType\|\|'FACT' · types | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / btn.onclick | public/engine-ui.js:1332:76 |
-| HLP-00196 | L3 | function toString() { [native code] } / toString |  | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / impForm.onsubmit | public/engine-ui.js:1463:49 |
-| HLP-00197 | L3 | surface / singleChoiceSheet | control.querySelector('.cell-title').textContent · options · input.value · value=>{ input.value=value; display.textContent=options.find(option=>option.value===value).label; form.querySelectorAll(ˋ[data-setting-mode="${setting.key}"]ˋ).forEach(field=>{field.hidden=field.dataset.settingValue!==value;}); } · {selectImmediately:true} | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / action | public/engine-ui.js:1500:7 |
-| HLP-00198 | L3 | input / field | 记忆内容 · content ·  · textarea · 例如：我只喝热拿铁，而且对花生过敏。 | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / action | public/engine-ui.js:1521:28 |
-| HLP-00199 | L3 | picker / select | 分类 · memoryType · FACT · [{value:'FACT',label:'个人事实'},{value:'PREFERENCE',label:'喜好忌口'},{value:'EVENT',label:'重要经历'},{value:'RELATIONSHIP',label:'关系点滴'},{value:'PLAN',label:'约定计划'}] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / action | public/engine-ui.js:1521:87 |
+| HLP-00196 | L3 | function toString() { [native code] } / toString |  | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / impForm.onsubmit | public/engine-ui.js:1469:49 |
+| HLP-00197 | L3 | surface / singleChoiceSheet | control.querySelector('.cell-title').textContent · options · input.value · value=>{ input.value=value; display.textContent=options.find(option=>option.value===value).label; form.querySelectorAll(ˋ[data-setting-mode="${setting.key}"]ˋ).forEach(field=>{field.hidden=field.dataset.settingValue!==value;}); } · {selectImmediately:true} | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / action | public/engine-ui.js:1506:7 |
+| HLP-00198 | L3 | input / field | 记忆内容 · content ·  · textarea · 例如：我只喝热拿铁，而且对花生过敏。 | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / action | public/engine-ui.js:1527:28 |
+| HLP-00199 | L3 | picker / select | 分类 · memoryType · FACT · [{value:'FACT',label:'个人事实'},{value:'PREFERENCE',label:'喜好忌口'},{value:'EVENT',label:'重要经历'},{value:'RELATIONSHIP',label:'关系点滴'},{value:'PLAN',label:'约定计划'}] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / action | public/engine-ui.js:1527:87 |
 | HLP-00200 | L4 | function toLocaleString() { [native code] } / toLocaleString | zh-CN · { minimumFractionDigits: 2, maximumFractionDigits: 2 } | ledger, services, wallet / money | public/features.js:19:26 |
 | HLP-00201 | L4 | avatar / avatar | person(id) · size \|\| 40 | moments, ledger, favorites, moment-album / avatar | public/features.js:24:32 |
 | HLP-00202 | L4 | function toLocaleString() { [native code] } / toLocaleString | zh-CN · { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' } | moment-album, moments, ledger, favorites / dateText | public/features.js:25:100 |
@@ -1928,84 +1918,84 @@
 | HLP-00216 | L4 | icon-use / nativeIcon | more-filled | moments, ledger, favorites, moment-album / postControls | public/features.js:292:74 |
 | HLP-00217 | L4 | avatar / avatar | post.authorId · 44 | moments, ledger, favorites, moment-album / renderMomentCard | public/features.js:311:68 |
 | HLP-00218 | L4 | icon-use / nativeIcon | like-outlined | moments, ledger, favorites, moment-album / renderMomentReactions | public/features.js:322:48 |
-| HLP-00219 | L4 | icon-use / icon | tag | moments, moment-album, ledger, wallet, favorites, services / pickMomentTags | public/features.js:433:199 |
-| HLP-00220 | L4 | icon-use / nativeIcon | people-outlined | moments, moment-album, ledger, wallet, favorites, services / pickMomentTags | public/features.js:433:214 |
-| HLP-00221 | L4 | icon-use / nativeIcon | search-outlined | moments, moment-album, ledger, wallet, favorites, services / pickMomentFriends | public/features.js:452:84 |
-| HLP-00222 | L4 | icon-use / icon | chevron | moments, moment-album, ledger, wallet, favorites, services / pickMomentFriends | public/features.js:452:301 |
-| HLP-00223 | L4 | avatar / avatar | friend · 36 | moments, moment-album, ledger, wallet, favorites, services / pickMomentFriends | public/features.js:452:457 |
-| HLP-00224 | L4 | icon-use / uiIcon | check | moments, moment-album, ledger, wallet, favorites, services / pickMomentPrivacy | public/features.js:475:447 |
-| HLP-00225 | L4 | icon-use / icon | chevron | moments, moment-album, ledger, wallet, favorites, services / pickMomentPrivacy | public/features.js:475:650 |
-| HLP-00226 | L4 | icon-use / icon | chevron | moments, moment-album, ledger, wallet, favorites, services / pickMomentPrivacy | public/features.js:475:741 |
-| HLP-00227 | L4 | icon-use / uiIcon | plus | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:514:420 |
-| HLP-00228 | L4 | icon-use / icon | location | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:514:608 |
-| HLP-00229 | L4 | icon-use / icon | chevron | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:514:953 |
-| HLP-00230 | L4 | icon-use / icon | chevron | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:514:1169 |
-| HLP-00231 | L4 | icon-use / icon | close | moments, ledger, favorites, moment-album / drawImages | public/features.js:537:379 |
-| HLP-00232 | L4 | icon-use / icon | back | moments, ledger, favorites, moment-album / drawImages | public/features.js:537:560 |
-| HLP-00233 | L4 | icon-use / icon | chevron | moments, ledger, favorites, moment-album / drawImages | public/features.js:537:753 |
-| HLP-00234 | L4 | icon-use / icon | chevron | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:569:141 |
-| HLP-00235 | L4 | picker / select | roles().map(role=>[role.id,role.remark\|\|role.name]) · roles()[0].id · {name:'roleId',label:'选择角色'} | moments, moment-album, ledger, wallet, favorites, services / generateMoment | public/features.js:584:60 |
-| HLP-00236 | L4 | picker / select | [['all','我的朋友圈'],...roles().map(role=>[role.id,(role.remark\|\|role.name)+'的可见动态'])] · ui.momentRole · {id:'moment-role-filter',label:'查看动态'} | moments, moment-album, ledger, wallet, favorites, services / manageMoments | public/features.js:594:59 |
-| HLP-00237 | L4 | icon-use / icon | chevron | moments, moment-album, ledger, wallet, favorites, services / manageMoments | public/features.js:594:351 |
-| HLP-00238 | L4 | avatar / avatar | item.actorId · 40 | moments, moment-album, ledger, wallet, favorites, services / momentNotifications | public/features.js:694:159 |
-| HLP-00239 | L4 | icon-use / icon | search | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:977:155 |
-| HLP-00240 | L4 | icon-use / icon | more | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:977:257 |
-| HLP-00241 | L4 | surface / confirmDelete | 删除朋友圈 · 删除这条朋友圈？ · () => mutation('moment.delete', { id }) | moments, ledger, favorites, moment-album / bindMomentCards | public/features.js:1076:97 |
-| HLP-00242 | L4 | surface / confirmDelete | 删除评论 · 删除这条评论？ · async () => { await mutation('moment.comment.delete', { id: button.dataset.comment, commentId: button.dataset.replyTo });refreshMomentDetail(button.dataset.comment); } · {keepParent:true} | moments, ledger, favorites, moment-album / run | public/features.js:1084:49 |
-| HLP-00243 | L4 | picker / date | month · ui.month · {id:'ledger-month',label:'账本月份',variant:'filter'} | ledger / renderLedger | public/features.js:1101:107 |
-| HLP-00244 | L4 | icon-use / icon | camera | ledger / renderLedger | public/features.js:1101:555 |
-| HLP-00245 | L4 | picker / select | [['all','全部收支'],['expense','支出'],['income','收入']] · ui.flow · {id:'ledger-flow',label:'收支筛选',variant:'filter'} | ledger / renderLedger | public/features.js:1101:619 |
-| HLP-00246 | L4 | picker / select | [['all','全部分类'],...categoryOptions.map(category=>[category,category])] · ui.category · {id:'ledger-category',label:'分类筛选',variant:'filter'} | ledger / renderLedger | public/features.js:1101:754 |
-| HLP-00247 | L4 | icon-use / icon | book | ledger / renderLedger | public/features.js:1101:1248 |
-| HLP-00248 | L4 | picker / select | [['expense','支出'],['income','收入']] · item.type\|\|'expense' · {name:'type'+suffix,label:'收支'} | moments, moment-album, ledger, wallet, favorites, services / ledgerFields | public/features.js:1105:47 |
-| HLP-00249 | L4 | input / field | amount · 金额（元） · ˋ<input name="amount${suffix}" type="text" inputmode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" value="${item.amountCents ? esc((item.amountCents / 100).toFixed(2)) : ''}" placeholder="0.00" required maxlength="12">ˋ | moments, moment-album, ledger, wallet, favorites, services / ledgerFields | public/features.js:1105:163 |
-| HLP-00250 | L4 | picker / select | [...new Set([...categories,category])].map(value=>[value,value]) · category · {name:'category'+suffix,label:'分类'} | moments, moment-album, ledger, wallet, favorites, services / ledgerFields | public/features.js:1105:408 |
-| HLP-00251 | L4 | input / field | merchant · 商户 / 名称 · ˋ<input name="merchant${suffix}" value="${esc(item.merchant \|\| '')}" placeholder="例如：街角早餐店" maxlength="100">ˋ | moments, moment-album, ledger, wallet, favorites, services / ledgerFields | public/features.js:1105:546 |
-| HLP-00252 | L4 | picker / date | date · item.date\|\|today() · {name:'date'+suffix,label:'日期'} | moments, moment-album, ledger, wallet, favorites, services / ledgerFields | public/features.js:1105:688 |
-| HLP-00253 | L4 | input / field | note · 备注 · ˋ<input name="note${suffix}" value="${esc(item.note \|\| '')}" placeholder="可选" maxlength="500">ˋ | moments, moment-album, ledger, wallet, favorites, services / ledgerFields | public/features.js:1105:772 |
-| HLP-00254 | L4 | surface / confirmDelete | 删除账目 · 删除后，这笔记录将从月度汇总中移除。 · () => mutation('ledger.delete', { id }) | moments, moment-album, ledger, wallet, favorites, services / editLedger | public/features.js:1115:41 |
-| HLP-00255 | L4 | icon-use / icon | camera | moments, moment-album, ledger, wallet, favorites, services / recognizeLedger | public/features.js:1120:102 |
-| HLP-00256 | L4 | icon-use / nativeIcon | coin-outlined | wallet / renderWallet | public/features.js:1198:7 |
-| HLP-00257 | L4 | icon-use / icon | chevron | wallet / renderWallet | public/features.js:1198:84 |
-| HLP-00258 | L4 | icon-use / nativeIcon | coin-filled | moments, moment-album, ledger, wallet, favorites, services / walletBalance | public/features.js:1231:35 |
-| HLP-00259 | L4 | icon-use / icon | redpacket | moments, moment-album, ledger, wallet, favorites, services / walletBillRows | public/features.js:1265:303 |
-| HLP-00260 | L4 | icon-use / nativeIcon | transfer2-outlined | moments, moment-album, ledger, wallet, favorites, services / walletBillRows | public/features.js:1265:323 |
-| HLP-00261 | L4 | avatar / avatar | sender · 22 | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1282:107 |
-| HLP-00262 | L4 | icon-use / icon | transfer | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1283:68 |
-| HLP-00263 | L4 | function toLocaleString() { [native code] } / toLocaleString | zh-CN | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1284:166 |
-| HLP-00264 | L4 | icon-use / icon | chevron | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1284:312 |
-| HLP-00265 | L4 | avatar / avatar | item.roleId · 42 | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1288:84 |
-| HLP-00266 | L4 | button / row | incoming ? '付款方' : '收款方' · name | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1288:662 |
-| HLP-00267 | L4 | button / row | 交易时间 · new Date(item.createdAt).toLocaleString('zh-CN') | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1288:700 |
-| HLP-00268 | L4 | function toLocaleString() { [native code] } / toLocaleString | zh-CN | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1288:712 |
-| HLP-00269 | L4 | button / row | paymentStatus === 'returned' ? '退还时间' : '领取时间' · new Date(settledAt).toLocaleString('zh-CN') | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1288:788 |
-| HLP-00270 | L4 | function toLocaleString() { [native code] } / toLocaleString | zh-CN | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1288:840 |
-| HLP-00271 | L4 | button / row | 支付方式 · 虚拟零钱 | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1288:892 |
-| HLP-00272 | L4 | button / row | 交易单号 · item.id | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1288:914 |
-| HLP-00273 | L4 | avatar / avatar | role · 44 | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1341:167 |
-| HLP-00274 | L4 | icon-use / icon | chevron | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1341:235 |
-| HLP-00275 | L4 | icon-use / nativeIcon | sticker-outlined | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1362:464 |
-| HLP-00276 | L4 | icon-use / icon | close | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1362:611 |
-| HLP-00277 | L4 | icon-use / icon | chevron | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1362:736 |
-| HLP-00278 | L4 | icon-use / icon | search | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1362:1207 |
-| HLP-00279 | L4 | icon-use / icon | heart | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1362:1333 |
-| HLP-00280 | L4 | icon-use / icon | chevron | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1362:1421 |
-| HLP-00281 | L4 | avatar / avatar | recipient · 44 | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1363:212 |
-| HLP-00282 | L4 | icon-use / uiIcon | plus | moments, moment-album, ledger, wallet, favorites, services / drawStickers | public/features.js:1483:267 |
-| HLP-00283 | L4 | icon-use / icon | camera | moments, moment-album, ledger, wallet, favorites, services / drawStickers | public/features.js:1484:93 |
-| HLP-00284 | L4 | icon-use / nativeIcon | voice-outlined | moments, ledger, favorites, moment-album / favoriteBody | public/features.js:1525:165 |
-| HLP-00285 | L4 | avatar / avatar | sourceRoleId · 22 | moments, moment-album, ledger, wallet, favorites, services / html | public/features.js:1562:514 |
-| HLP-00286 | L4 | icon-use / nativeIcon | favorites | moments, moment-album, ledger, wallet, favorites, services / html | public/features.js:1562:572 |
-| HLP-00287 | L4 | icon-use / nativeIcon | search-outlined | favorites / renderFavorites | public/features.js:1575:139 |
-| HLP-00288 | L4 | icon-use / nativeIcon | more-filled | moments, ledger, favorites, moment-album / paintFavoriteDetail | public/features.js:1632:211 |
-| HLP-00289 | L4 | surface / confirmDelete | 删除收藏 · 只删除这条收藏，原始聊天消息会保留。 · () => mutation('favorite.delete', { id }) | moments, ledger, favorites, moment-album / run | public/features.js:1639:47 |
-| HLP-00290 | L4 | icon-use / icon | close | moments, ledger, favorites, moment-album / noteTodoFields | public/features.js:1645:285 |
-| HLP-00291 | L4 | icon-use / icon | close | moments, ledger, favorites, moment-album / drawImages | public/features.js:1675:337 |
-| HLP-00292 | L4 | icon-use / uiIcon | plus | moments, moment-album, ledger, wallet, favorites, services / bindFavorites | public/features.js:1728:122 |
-| HLP-00293 | L4 | surface / confirmDelete | 删除收藏 · ˋ删除选中的 ${ids.length} 条收藏？原始聊天消息会保留。ˋ · async () => { await P().act('favorite.deleteMany', { ids }); ui.favoriteSelection = null; ui.favoriteSelectionFinished = true; } | moments, moment-album, ledger, wallet, favorites, services / bindFavorites | public/features.js:1756:93 |
-| HLP-00294 | L4 | surface / confirmDelete | 删除收藏 · 只删除这条收藏，原始聊天消息会保留。 · () => mutation('favorite.delete', { id }) | moments, ledger, favorites, moment-album / run | public/features.js:1774:51 |
-| HLP-00295 | L4 | icon-use / nativeIcon | wallet-outlined | services / renderServices | public/features.js:1823:151 |
-| HLP-00296 | L4 | icon-use / icon | book | services / renderServices | public/features.js:1823:331 |
+| HLP-00219 | L4 | icon-use / icon | tag | moments, moment-album, ledger, wallet, favorites, services / pickMomentTags | public/features.js:421:199 |
+| HLP-00220 | L4 | icon-use / nativeIcon | people-outlined | moments, moment-album, ledger, wallet, favorites, services / pickMomentTags | public/features.js:421:214 |
+| HLP-00221 | L4 | icon-use / nativeIcon | search-outlined | moments, moment-album, ledger, wallet, favorites, services / pickMomentFriends | public/features.js:440:84 |
+| HLP-00222 | L4 | icon-use / icon | chevron | moments, moment-album, ledger, wallet, favorites, services / pickMomentFriends | public/features.js:440:301 |
+| HLP-00223 | L4 | avatar / avatar | friend · 36 | moments, moment-album, ledger, wallet, favorites, services / pickMomentFriends | public/features.js:440:457 |
+| HLP-00224 | L4 | icon-use / uiIcon | check | moments, moment-album, ledger, wallet, favorites, services / pickMomentPrivacy | public/features.js:463:447 |
+| HLP-00225 | L4 | icon-use / icon | chevron | moments, moment-album, ledger, wallet, favorites, services / pickMomentPrivacy | public/features.js:463:650 |
+| HLP-00226 | L4 | icon-use / icon | chevron | moments, moment-album, ledger, wallet, favorites, services / pickMomentPrivacy | public/features.js:463:741 |
+| HLP-00227 | L4 | icon-use / uiIcon | plus | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:502:420 |
+| HLP-00228 | L4 | icon-use / icon | location | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:502:608 |
+| HLP-00229 | L4 | icon-use / icon | chevron | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:502:953 |
+| HLP-00230 | L4 | icon-use / icon | chevron | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:502:1169 |
+| HLP-00231 | L4 | icon-use / icon | close | moments, ledger, favorites, moment-album / drawImages | public/features.js:525:379 |
+| HLP-00232 | L4 | icon-use / icon | back | moments, ledger, favorites, moment-album / drawImages | public/features.js:525:560 |
+| HLP-00233 | L4 | icon-use / icon | chevron | moments, ledger, favorites, moment-album / drawImages | public/features.js:525:753 |
+| HLP-00234 | L4 | icon-use / icon | chevron | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:557:141 |
+| HLP-00235 | L4 | picker / select | roles().map(role=>[role.id,role.remark\|\|role.name]) · roles()[0].id · {name:'roleId',label:'选择角色'} | moments, moment-album, ledger, wallet, favorites, services / generateMoment | public/features.js:572:60 |
+| HLP-00236 | L4 | picker / select | [['all','我的朋友圈'],...roles().map(role=>[role.id,(role.remark\|\|role.name)+'的可见动态'])] · ui.momentRole · {id:'moment-role-filter',label:'查看动态'} | moments, moment-album, ledger, wallet, favorites, services / manageMoments | public/features.js:582:59 |
+| HLP-00237 | L4 | icon-use / icon | chevron | moments, moment-album, ledger, wallet, favorites, services / manageMoments | public/features.js:582:351 |
+| HLP-00238 | L4 | avatar / avatar | item.actorId · 40 | moments, moment-album, ledger, wallet, favorites, services / momentNotifications | public/features.js:691:159 |
+| HLP-00239 | L4 | icon-use / icon | search | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:974:155 |
+| HLP-00240 | L4 | icon-use / icon | more | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:974:257 |
+| HLP-00241 | L4 | surface / confirmDelete | 删除朋友圈 · 删除这条朋友圈？ · () => mutation('moment.delete', { id }) | moments, ledger, favorites, moment-album / bindMomentCards | public/features.js:1073:97 |
+| HLP-00242 | L4 | surface / confirmDelete | 删除评论 · 删除这条评论？ · async () => { await mutation('moment.comment.delete', { id: button.dataset.comment, commentId: button.dataset.replyTo });refreshMomentDetail(button.dataset.comment); } · {keepParent:true} | moments, ledger, favorites, moment-album / run | public/features.js:1081:49 |
+| HLP-00243 | L4 | picker / date | month · month · {id:'ledger-month',label:'账本月份',variant:'filter'} | ledger / renderLedger | public/features.js:1099:107 |
+| HLP-00244 | L4 | icon-use / icon | camera | ledger / renderLedger | public/features.js:1099:552 |
+| HLP-00245 | L4 | picker / select | [['all','全部收支'],['expense','支出'],['income','收入']] · ui.flow · {id:'ledger-flow',label:'收支筛选',variant:'filter'} | ledger / renderLedger | public/features.js:1099:616 |
+| HLP-00246 | L4 | picker / select | [['all','全部分类'],...categoryOptions.map(category=>[category,category])] · ui.category · {id:'ledger-category',label:'分类筛选',variant:'filter'} | ledger / renderLedger | public/features.js:1099:751 |
+| HLP-00247 | L4 | icon-use / icon | book | ledger / renderLedger | public/features.js:1099:1245 |
+| HLP-00248 | L4 | picker / select | [['expense','支出'],['income','收入']] · item.type\|\|'expense' · {name:'type'+suffix,label:'收支'} | moments, moment-album, ledger, wallet, favorites, services / ledgerFields | public/features.js:1103:47 |
+| HLP-00249 | L4 | input / field | amount · 金额（元） · ˋ<input name="amount${suffix}" type="text" inputmode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" value="${item.amountCents ? esc((item.amountCents / 100).toFixed(2)) : ''}" placeholder="0.00" required maxlength="12">ˋ | moments, moment-album, ledger, wallet, favorites, services / ledgerFields | public/features.js:1103:163 |
+| HLP-00250 | L4 | picker / select | [...new Set([...categories,category])].map(value=>[value,value]) · category · {name:'category'+suffix,label:'分类'} | moments, moment-album, ledger, wallet, favorites, services / ledgerFields | public/features.js:1103:408 |
+| HLP-00251 | L4 | input / field | merchant · 商户 / 名称 · ˋ<input name="merchant${suffix}" value="${esc(item.merchant \|\| '')}" placeholder="例如：街角早餐店" maxlength="100">ˋ | moments, moment-album, ledger, wallet, favorites, services / ledgerFields | public/features.js:1103:546 |
+| HLP-00252 | L4 | picker / date | date · item.date\|\|today() · {name:'date'+suffix,label:'日期'} | moments, moment-album, ledger, wallet, favorites, services / ledgerFields | public/features.js:1103:688 |
+| HLP-00253 | L4 | input / field | note · 备注 · ˋ<input name="note${suffix}" value="${esc(item.note \|\| '')}" placeholder="可选" maxlength="500">ˋ | moments, moment-album, ledger, wallet, favorites, services / ledgerFields | public/features.js:1103:772 |
+| HLP-00254 | L4 | surface / confirmDelete | 删除账目 · 删除后，这笔记录将从月度汇总中移除。 · () => mutation('ledger.delete', { id }) | moments, moment-album, ledger, wallet, favorites, services / editLedger | public/features.js:1113:41 |
+| HLP-00255 | L4 | icon-use / icon | camera | moments, moment-album, ledger, wallet, favorites, services / recognizeLedger | public/features.js:1118:102 |
+| HLP-00256 | L4 | icon-use / nativeIcon | coin-outlined | wallet / renderWallet | public/features.js:1201:7 |
+| HLP-00257 | L4 | icon-use / icon | chevron | wallet / renderWallet | public/features.js:1201:84 |
+| HLP-00258 | L4 | icon-use / nativeIcon | coin-filled | moments, moment-album, ledger, wallet, favorites, services / walletBalance | public/features.js:1234:35 |
+| HLP-00259 | L4 | icon-use / icon | redpacket | moments, moment-album, ledger, wallet, favorites, services / walletBillRows | public/features.js:1268:303 |
+| HLP-00260 | L4 | icon-use / nativeIcon | transfer2-outlined | moments, moment-album, ledger, wallet, favorites, services / walletBillRows | public/features.js:1268:323 |
+| HLP-00261 | L4 | avatar / avatar | sender · 22 | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1285:107 |
+| HLP-00262 | L4 | icon-use / icon | transfer | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1286:68 |
+| HLP-00263 | L4 | function toLocaleString() { [native code] } / toLocaleString | zh-CN | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1287:166 |
+| HLP-00264 | L4 | icon-use / icon | chevron | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1287:312 |
+| HLP-00265 | L4 | avatar / avatar | item.roleId · 42 | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1291:84 |
+| HLP-00266 | L4 | button / row | incoming ? '付款方' : '收款方' · name | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1291:662 |
+| HLP-00267 | L4 | button / row | 交易时间 · new Date(item.createdAt).toLocaleString('zh-CN') | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1291:700 |
+| HLP-00268 | L4 | function toLocaleString() { [native code] } / toLocaleString | zh-CN | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1291:712 |
+| HLP-00269 | L4 | button / row | paymentStatus === 'returned' ? '退还时间' : '领取时间' · new Date(settledAt).toLocaleString('zh-CN') | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1291:788 |
+| HLP-00270 | L4 | function toLocaleString() { [native code] } / toLocaleString | zh-CN | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1291:840 |
+| HLP-00271 | L4 | button / row | 支付方式 · 虚拟零钱 | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1291:892 |
+| HLP-00272 | L4 | button / row | 交易单号 · item.id | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1291:914 |
+| HLP-00273 | L4 | avatar / avatar | role · 44 | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1344:167 |
+| HLP-00274 | L4 | icon-use / icon | chevron | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1344:235 |
+| HLP-00275 | L4 | icon-use / nativeIcon | sticker-outlined | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1365:464 |
+| HLP-00276 | L4 | icon-use / icon | close | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1365:611 |
+| HLP-00277 | L4 | icon-use / icon | chevron | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1365:736 |
+| HLP-00278 | L4 | icon-use / icon | search | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1365:1207 |
+| HLP-00279 | L4 | icon-use / icon | heart | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1365:1333 |
+| HLP-00280 | L4 | icon-use / icon | chevron | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1365:1421 |
+| HLP-00281 | L4 | avatar / avatar | recipient · 44 | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1366:212 |
+| HLP-00282 | L4 | icon-use / uiIcon | plus | moments, moment-album, ledger, wallet, favorites, services / drawStickers | public/features.js:1486:267 |
+| HLP-00283 | L4 | icon-use / icon | camera | moments, moment-album, ledger, wallet, favorites, services / drawStickers | public/features.js:1487:93 |
+| HLP-00284 | L4 | icon-use / nativeIcon | voice-outlined | moments, ledger, favorites, moment-album / favoriteBody | public/features.js:1528:165 |
+| HLP-00285 | L4 | avatar / avatar | sourceRoleId · 22 | moments, moment-album, ledger, wallet, favorites, services / html | public/features.js:1565:514 |
+| HLP-00286 | L4 | icon-use / nativeIcon | favorites | moments, moment-album, ledger, wallet, favorites, services / html | public/features.js:1565:572 |
+| HLP-00287 | L4 | icon-use / nativeIcon | search-outlined | favorites / renderFavorites | public/features.js:1578:139 |
+| HLP-00288 | L4 | icon-use / nativeIcon | more-filled | moments, ledger, favorites, moment-album / paintFavoriteDetail | public/features.js:1654:211 |
+| HLP-00289 | L4 | surface / confirmDelete | 删除收藏 · 只删除这条收藏，原始聊天消息会保留。 · () => mutation('favorite.delete', { id }) | moments, ledger, favorites, moment-album / run | public/features.js:1661:47 |
+| HLP-00290 | L4 | icon-use / icon | close | moments, ledger, favorites, moment-album / noteTodoFields | public/features.js:1667:285 |
+| HLP-00291 | L4 | icon-use / icon | close | moments, ledger, favorites, moment-album / drawImages | public/features.js:1697:337 |
+| HLP-00292 | L4 | icon-use / uiIcon | plus | moments, moment-album, ledger, wallet, favorites, services / bindFavorites | public/features.js:1750:122 |
+| HLP-00293 | L4 | surface / confirmDelete | 删除收藏 · ˋ删除选中的 ${ids.length} 条收藏？原始聊天消息会保留。ˋ · async () => { await P().act('favorite.deleteMany', { ids }); ui.favoriteSelection = null; ui.favoriteSelectionFinished = true; } | moments, moment-album, ledger, wallet, favorites, services / bindFavorites | public/features.js:1778:93 |
+| HLP-00294 | L4 | surface / confirmDelete | 删除收藏 · 只删除这条收藏，原始聊天消息会保留。 · () => mutation('favorite.delete', { id }) | moments, ledger, favorites, moment-album / run | public/features.js:1796:51 |
+| HLP-00295 | L4 | icon-use / nativeIcon | wallet-outlined | services / renderServices | public/features.js:1845:151 |
+| HLP-00296 | L4 | icon-use / icon | book | services / renderServices | public/features.js:1845:331 |
 | HLP-00297 | L3 | input / field | ui · role · f | role-config:basic / render | public/life-basic.js:62:59 |
 | HLP-00298 | L3 | avatar / avatar | role · 34 | role-config, life-workbench / momentsCard | public/life-ui.js:433:13 |
 | HLP-00299 | L3 | collapsible / fold | ui · 'moment-comment-'+esc(post.id) · comments.length?'评论 '+comments.length:'评论' · discussion+editor | role-config, life-workbench / momentsCard | public/life-ui.js:439:15 |
@@ -2042,7 +2032,7 @@
 | HLP-00330 | L3 | surface / singleChoiceSheet | 聊天连接方式 · [ {value:'server',label:'服务器连接（推荐）',detail:'发出消息后，锁屏或切到其他应用，服务器仍会等 AI 回复。'}, {value:'phone',label:'优先手机直连',detail:'手机直接连接模型。切到后台后会继续等回复，系统暂停应用时可能中断。'}, ] · relay.isEnabled()?'phone':'server' · async (value,form)=>{ if(!['server','phone'].includes(value))throw new Error('请选择聊天连接方式'); await relay.setEnabled(value==='phone'); if(form.isConnected)P().closePage(false); P().refresh(); } · {name:'chat-connection',note:'只影响这部手机当前登录后的新聊天请求。直连会把模型密钥发到本机。模型不支持直连时仍由服务器连接。'} | engine-home, providers / connection.onclick | public/model-settings.js:1000:7 |
 | HLP-00331 | L3 | icon-use / uiIcon | check | engine-home, providers / paintProbe | public/model-settings.js:1069:73 |
 | HLP-00332 | L3 | input / input | API Key · group.id ·  · source.keySet?'已保存，留空保留':'填写该分组 API Key' · password | engine-home, providers / editRelay | public/model-settings.js:1075:237 |
-| HLP-00333 | L3 | surface / sheet | 屁屁自己的站 · ˋ<p class="relay-intro">请填写 choupi.tech 对应分组的密钥。仅免费读取模型列表验证，不会产生模型调用费用。没有聊天主模型时会优先选用本站推荐型号，已有选择会保留。</p><div class="form-block relay-form-block">${fields}</div><button type="button" class="primary-btn modal-submit" data-relay-save-unverified hidden>仍要保存</button>ˋ · async form=>{ const keys=Object.fromEntries(groups.map(({id})=>[id,form.elements[id].value.trim()])); for(const {id} of groups)if(keys[id])checkKeySavingAvailable(sourceFor(id)); let result; try{result=await updateModels('station',{keys,expectedKeyRevisions,probe:true,allowUnverified});} catch(error){ allowUnverified=false; if(['STATION_PROBE_FAILED','STATION_PROBE_WARNING'].includes(error.code)&&form.isConnected){ paintProbe(error.probeResults); showWarning(error.code==='STATION_PROBE_WARNING'); const first=root.querySelector('[data-relay-probe][data-status="error"],[data-relay-probe][data-status="warning"]'); const body=root.querySelector('.modal-body'); if(first&&body)body.scrollTop+=first.getBoundingClientRect().top-body.getBoundingClientRect().top-12; return; } if(error.code!=='PROVIDER_KEY_CHANGED'\|\|!form.isConnected)throw error; const names=groups.filter(({id})=>Object.hasOwn(error.keyRevisions,id)).map(group=>group.label); confirmKeyChange(names,'确认使用本次密钥',()=>{ if(!form.isConnected)return; expectedKeyRevisions={...expectedKeyRevisions,...error.keyRevisions}; form.requestSubmit(); }); return; } const {unconfiguredGroups}=result; const missing=groups.filter(group=>unconfiguredGroups?.includes(group.id)).map(group=>group.label); const warnings=result.probeResults?.filter(item=>item.status==='warning').map(item=>item.label)\|\|[]; const extra=(missing.length?' '+missing.join('、')+'有模型需要手动配置。':'')+ (warnings.length?' '+warnings.join('、')+'尚未验证，请稍后重试。':''); if(!form.isConnected)return; P().closePage(false);updateGroup(); if(result.probeResults?.some(item=>item.id==='pipi'&&item.status==='warning')){ P().actionSheet('密钥已保存，对话尚未验证。请稍后重新填写对话密钥再试。'+extra,[{label:'重新验证密钥',run:editRelay}]);return; } if(result.autoChatId&&chatStatus().ready&&result.autoChatId===ai().assign.chat){ P().toast('已帮你选好 '+chatStatus().model.model+extra); P().finishChatModelGuide?.();return; } if(keys.pipi&&!ai().assign.chat){ P().continueChatModelGuide?.(); P().toast('密钥已保存。请到「发现 → 模型配置」选择聊天主模型。'+extra);return; } P().toast(extra?'密钥已保存。'+extra:'密钥已保存'); } · 一键配置 | engine-home, providers / editRelay | public/model-settings.js:1077:5 |
+| HLP-00333 | L3 | surface / sheet | 屁屁自己的站 · ˋ<p class="relay-intro">请填写 choupi.tech 对应分组的密钥。仅免费读取模型列表验证，不会产生模型调用费用。没有聊天主模型时会优先选用本站推荐型号，已有选择会保留。</p><div class="form-block relay-form-block">${fields}</div><button type="button" class="primary-btn modal-submit" data-relay-save-unverified hidden>仍要保存</button>ˋ · async form=>{ const keys=Object.fromEntries(groups.map(({id})=>[id,form.elements[id].value.trim()])); for(const {id} of groups)if(keys[id])checkKeySavingAvailable(sourceFor(id)); let result; try{result=await updateModels('station',{keys,expectedKeyRevisions,probe:true,allowUnverified});} catch(error){ allowUnverified=false; if(['STATION_PROBE_FAILED','STATION_PROBE_WARNING'].includes(error.code)&&form.isConnected){ paintProbe(error.probeResults); showWarning(error.code==='STATION_PROBE_WARNING'); const first=root.querySelector('[data-relay-probe][data-status="error"],[data-relay-probe][data-status="warning"]'); const body=root.querySelector('.modal-body'); if(first&&body)body.scrollTop+=first.getBoundingClientRect().top-body.getBoundingClientRect().top-12; return; } if(error.code!=='PROVIDER_KEY_CHANGED'\|\|!form.isConnected)throw error; const names=groups.filter(({id})=>Object.hasOwn(error.keyRevisions,id)).map(group=>group.label); confirmKeyChange(names,'确认使用本次密钥',()=>{ if(!form.isConnected)return; expectedKeyRevisions={...expectedKeyRevisions,...error.keyRevisions}; form.requestSubmit(); }); return; } const {unconfiguredGroups}=result; const missing=groups.filter(group=>unconfiguredGroups?.includes(group.id)).map(group=>group.label); const warnings=result.probeResults?.filter(item=>item.status==='warning').map(item=>item.message\|\|item.label+'尚未验证，请稍后重试。')\|\|[]; const extra=(missing.length?' '+missing.join('、')+'有模型需要手动配置。':'')+ (warnings.length?' '+warnings.join('。'):''); if(!form.isConnected)return; P().closePage(false);updateGroup(); if(result.probeResults?.some(item=>item.id==='pipi'&&item.status==='warning')){ P().actionSheet('密钥已保存，对话尚未验证。请稍后重新填写对话密钥再试。'+extra,[{label:'重新验证密钥',run:editRelay}]);return; } if(result.autoChatId&&chatStatus().ready&&result.autoChatId===ai().assign.chat){ P().toast('已帮你选好 '+chatStatus().model.model+extra); P().finishChatModelGuide?.();return; } if(keys.pipi&&!ai().assign.chat){ P().continueChatModelGuide?.(); P().toast('密钥已保存。请到「发现 → 模型配置」选择聊天主模型。'+extra);return; } P().toast(extra?'密钥已保存。'+extra:'密钥已保存'); } · 一键配置 | engine-home, providers / editRelay | public/model-settings.js:1077:5 |
 | HLP-00334 | L3 | button / button | ˋ我的设定${count?ˋ <span class="rp-tab-count">${count}</span>ˋ:''}ˋ · tab-mine · ˋrole="tab" aria-selected="${activeTab==='mine'}" class="rp-tab${activeTab==='mine'?' is-active':''}"ˋ | role-personas, role-persona-detail / renderTabs | public/personas.js:24:97 |
 | HLP-00335 | L3 | button / button | 设定市场 · tab-market · ˋrole="tab" aria-selected="${activeTab==='market'}" class="rp-tab${activeTab==='market'?' is-active':''}"ˋ | role-personas, role-persona-detail / renderTabs | public/personas.js:24:285 |
 | HLP-00336 | L3 | button / button | 重新加载 · market-refresh · class="primary-btn" | role-personas, role-persona-detail / renderMarketBody | public/personas.js:32:140 |
@@ -2075,24 +2065,24 @@
 | HLP-00363 | L3 | surface / sheet | 选择地区 · ˋ<div class="rp-city-search"> <input name="city" aria-label="搜索或输入地区" maxlength="30" autocomplete="off" enterkeyhint="done" placeholder="搜国内外城市，或输入虚拟地名（如临空市）"> <button type="button" aria-label="清空搜索" hidden>×</button></div><div class="rp-city-results"></div>ˋ | role-personas, role-persona-detail / chooseCity | public/personas.js:360:16 |
 | HLP-00364 | L3 | surface / singleChoiceSheet | 使用模型 · [{value:'',label:'跟随全局'},...choices] · p.modelId\|\|'' · value=>{ p.modelId=value;P().refresh(); } · {name:'persona-model',selectImmediately:true} | role-personas, role-persona-detail / chooseModel | public/personas.js:409:5 |
 | HLP-00365 | L3 | surface / sheet | 选择音色 · <div class="rp-voice-list"></div><p class="page-note" role="status"></p> | role-personas, role-persona-detail / chooseVoice | public/personas.js:420:16 |
-| HLP-00366 | L3 | surface / sheet | label · ˋ<div class="rp-lightbox-img"><img src="${esc(src)}" alt="${label}"></div> <div class="rp-lightbox-actions">${promote}<button type="button" data-change>更换</button><button type="button" data-remove>移除</button></div>ˋ | role-personas, role-persona-detail / picture | public/personas.js:481:16 |
-| HLP-00367 | L3 | button / row | p.id · ˋ<span class="rp-mini-avatar">${portrait(p)}</span><span><strong>${esc(p.name)}</strong><small>${esc(subtitle(p))}</small></span>ˋ | role-personas, role-persona-detail / pickForFriend | public/personas.js:562:34 |
-| HLP-00368 | L3 | button / row |  · 不使用人设卡 | role-personas, role-persona-detail / pickForFriend | public/personas.js:563:95 |
-| HLP-00369 | L3 | picker / select | item · item&&modelName(item) · item&&portrait(item) | role-personas, role-persona-detail / el.onclick | public/personas.js:571:9 |
-| HLP-00370 | L3 | button / button | refreshSvg · market-refresh · aria-label="刷新设定市场" class="nav-text rp-market-refresh" | role-personas, role-persona-detail / render | public/personas.js:641:43 |
-| HLP-00371 | L3 | shell / heading | 设定仓库 · rightAction | role-personas, role-persona-detail / render | public/personas.js:642:14 |
-| HLP-00372 | L3 | button / button | P().icons.add · create-menu · aria-label="新建人设或导入 TXT" class="nav-text" | role-personas, role-persona-detail / render | public/personas.js:644:23 |
-| HLP-00373 | L3 | shell / heading | folder?.name\|\|'设定仓库' · rightAction | role-personas, role-persona-detail / render | public/personas.js:645:12 |
-| HLP-00374 | L3 | button / button | ˋ<span class="rp-card-top"><span class="rp-mini-avatar">${portrait(item)}</span><span class="rp-card-intro"><h3>${esc(item.name)}</h3><span class="rp-meta">${esc(subtitle(item)+' · '+(modelName(item)\|\|'默认模型'))}</span></span></span>${term?ˋ<p class="rp-snippet rp-source">文件夹：${esc(folders().find(folder=>folder.id===item.folderId)?.name\|\|'未分类')}</p>ˋ:''}<p class="rp-snippet">${esc(compact(item.prompt))}</p>ˋ · detail · ˋ${attrs} class="rp-card-open"ˋ | role-personas, role-persona-detail / renderResults | public/personas.js:654:11 |
-| HLP-00375 | L3 | button / button | esc(label) · state().roles.length?'bind':'create-friend' · ˋ${attrs} class="rp-bound" aria-haspopup="dialog"ˋ | role-personas, role-persona-detail / renderResults | public/personas.js:655:39 |
-| HLP-00376 | L3 | button / button | P().icons.more · menu · ˋ${attrs} class="rp-card-menu" aria-label="${esc(item.name)}的操作"ˋ | role-personas, role-persona-detail / renderResults | public/personas.js:656:11 |
-| HLP-00377 | L3 | button / button | ˋ<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h7l2 3h9v12H3Z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>${esc(item.name)}</span><small>${personas().filter(p=>p.folderId===item.id).length}</small>ˋ · folder · ˋdata-id="${esc(item.id)}" class="rp-folder-open"ˋ | role-personas, role-persona-detail / renderResults | public/personas.js:659:123 |
-| HLP-00378 | L3 | button / button | P().icons.more · folder-menu · ˋdata-id="${esc(item.id)}" class="rp-folder-menu" aria-label="${esc(item.name)}的文件夹操作"ˋ | role-personas, role-persona-detail / renderResults | public/personas.js:659:426 |
-| HLP-00379 | L3 | button / button | 新建人设 · create · class="primary-btn" | role-personas, role-persona-detail / renderResults | public/personas.js:659:910 |
-| HLP-00380 | L3 | surface / sheet | 新建文件夹 · <label class="form-field"><span class="field-label">文件夹名称</span><input name="name" maxlength="40" required></label> · async form=>{await P().act('personaFolder.save',{name:form.querySelector('[name=name]').value});} | role-personas, role-persona-detail / createFolder | public/personas.js:870:5 |
-| HLP-00381 | L3 | surface / sheet | 移动设定 · ˋ<div class="rp-choice-list">${[{id:'',name:'全部设定'},...folders()].map(folder=>ˋ<label class="rp-choice assignment-option"><span>${esc(folder.name)}</span><input type="radio" name="folderId" value="${esc(folder.id)}" ${(item.folderId\|\|'')===folder.id?'checked':''}></label>ˋ).join('')}</div>ˋ · async form=>{await P().act('rolePersona.move',{id,folderId:form.querySelector('[name=folderId]:checked').value});} | role-personas, role-persona-detail / move | public/personas.js:878:5 |
-| HLP-00382 | L3 | avatar / avatar | role · 40 | role-personas, role-persona-detail / bindFriends | public/personas.js:885:208 |
-| HLP-00383 | L3 | picker / select | [['','使用手写人设'],...personas().map(item=>[item.id,item.name])] · role.rolePersonaId\|\|'' · {name:'rolePersonaId',label:'设定仓库'} | role-personas, role-persona-detail / editRolePrompt | public/personas.js:906:18 |
+| HLP-00366 | L3 | surface / sheet | label · ˋ<div class="rp-lightbox-img"><img src="${esc(src)}" alt="${label}"></div> <div class="rp-lightbox-actions">${promote}<button type="button" data-change>更换</button><button type="button" data-remove>移除</button></div>ˋ | role-personas, role-persona-detail / picture | public/personas.js:477:16 |
+| HLP-00367 | L3 | button / row | p.id · ˋ<span class="rp-mini-avatar">${portrait(p)}</span><span><strong>${esc(p.name)}</strong><small>${esc(subtitle(p))}</small></span>ˋ | role-personas, role-persona-detail / pickForFriend | public/personas.js:558:34 |
+| HLP-00368 | L3 | button / row |  · 不使用人设卡 | role-personas, role-persona-detail / pickForFriend | public/personas.js:559:95 |
+| HLP-00369 | L3 | picker / select | item · item&&modelName(item) · item&&portrait(item) | role-personas, role-persona-detail / el.onclick | public/personas.js:567:9 |
+| HLP-00370 | L3 | button / button | refreshSvg · market-refresh · aria-label="刷新设定市场" class="nav-text rp-market-refresh" | role-personas, role-persona-detail / render | public/personas.js:637:43 |
+| HLP-00371 | L3 | shell / heading | 设定仓库 · rightAction | role-personas, role-persona-detail / render | public/personas.js:638:14 |
+| HLP-00372 | L3 | button / button | P().icons.add · create-menu · aria-label="新建人设或导入 TXT" class="nav-text" | role-personas, role-persona-detail / render | public/personas.js:640:23 |
+| HLP-00373 | L3 | shell / heading | folder?.name\|\|'设定仓库' · rightAction | role-personas, role-persona-detail / render | public/personas.js:641:12 |
+| HLP-00374 | L3 | button / button | ˋ<span class="rp-card-top"><span class="rp-mini-avatar">${portrait(item)}</span><span class="rp-card-intro"><h3>${esc(item.name)}</h3><span class="rp-meta">${esc(subtitle(item)+' · '+(modelName(item)\|\|'默认模型'))}</span></span></span>${term?ˋ<p class="rp-snippet rp-source">文件夹：${esc(folders().find(folder=>folder.id===item.folderId)?.name\|\|'未分类')}</p>ˋ:''}<p class="rp-snippet">${esc(compact(item.prompt))}</p>ˋ · detail · ˋ${attrs} class="rp-card-open"ˋ | role-personas, role-persona-detail / renderResults | public/personas.js:650:11 |
+| HLP-00375 | L3 | button / button | esc(label) · state().roles.length?'bind':'create-friend' · ˋ${attrs} class="rp-bound" aria-haspopup="dialog"ˋ | role-personas, role-persona-detail / renderResults | public/personas.js:651:39 |
+| HLP-00376 | L3 | button / button | P().icons.more · menu · ˋ${attrs} class="rp-card-menu" aria-label="${esc(item.name)}的操作"ˋ | role-personas, role-persona-detail / renderResults | public/personas.js:652:11 |
+| HLP-00377 | L3 | button / button | ˋ<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h7l2 3h9v12H3Z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>${esc(item.name)}</span><small>${personas().filter(p=>p.folderId===item.id).length}</small>ˋ · folder · ˋdata-id="${esc(item.id)}" class="rp-folder-open"ˋ | role-personas, role-persona-detail / renderResults | public/personas.js:655:123 |
+| HLP-00378 | L3 | button / button | P().icons.more · folder-menu · ˋdata-id="${esc(item.id)}" class="rp-folder-menu" aria-label="${esc(item.name)}的文件夹操作"ˋ | role-personas, role-persona-detail / renderResults | public/personas.js:655:426 |
+| HLP-00379 | L3 | button / button | 新建人设 · create · class="primary-btn" | role-personas, role-persona-detail / renderResults | public/personas.js:655:910 |
+| HLP-00380 | L3 | surface / sheet | 新建文件夹 · <label class="form-field"><span class="field-label">文件夹名称</span><input name="name" maxlength="40" required></label> · async form=>{await P().act('personaFolder.save',{name:form.querySelector('[name=name]').value});} | role-personas, role-persona-detail / createFolder | public/personas.js:866:5 |
+| HLP-00381 | L3 | surface / sheet | 移动设定 · ˋ<div class="rp-choice-list">${[{id:'',name:'全部设定'},...folders()].map(folder=>ˋ<label class="rp-choice assignment-option"><span>${esc(folder.name)}</span><input type="radio" name="folderId" value="${esc(folder.id)}" ${(item.folderId\|\|'')===folder.id?'checked':''}></label>ˋ).join('')}</div>ˋ · async form=>{await P().act('rolePersona.move',{id,folderId:form.querySelector('[name=folderId]:checked').value});} | role-personas, role-persona-detail / move | public/personas.js:874:5 |
+| HLP-00382 | L3 | avatar / avatar | role · 40 | role-personas, role-persona-detail / bindFriends | public/personas.js:881:208 |
+| HLP-00383 | L3 | picker / select | [['','使用手写人设'],...personas().map(item=>[item.id,item.name])] · role.rolePersonaId\|\|'' · {name:'rolePersonaId',label:'设定仓库'} | role-personas, role-persona-detail / editRolePrompt | public/personas.js:902:18 |
 | HLP-00384 | L1 | icon-use / uiIcon | chevron-left | global/shared / paint | public/picker-sheet.js:71:174 |
 | HLP-00385 | L1 | icon-use / uiIcon | chevron-right | global/shared / paint | public/picker-sheet.js:71:360 |
 | HLP-00386 | L1 | input / field | select · value · settings · options | global/shared / select | public/picker-sheet.js:100:69 |
@@ -2168,19 +2158,19 @@
 | HLP-00456 | L3 | button / row | 自动清理上限 · bytes(nativeCache.limit) | storage / render | public/storage-ui.js:31:189 |
 | HLP-00457 | L3 | button / row | 整理状态 · status | storage / render | public/storage-ui.js:33:98 |
 | HLP-00458 | L3 | surface / singleChoiceSheet | 聊天图片和语音保存时长 · choices · String(draft) · (value,form)=>{ draft=value==='forever'?value:Number(value); if(form.isConnected){P().closeModal(false);redraw();requestAnimationFrame(()=>document.querySelector('[data-storage-choose]')?.focus({preventScroll:true}));} } · {name:'storage-retention'} | storage / choose | public/storage-ui.js:37:5 |
-| HLP-00459 | L3 | switch / check |  | about, settings / bindSettings | public/updates.js:35:5 |
-| HLP-00460 | L3 | function toLocaleString() { [native code] } / toLocaleString | zh-CN · {maximumFractionDigits: 1} | about, settings / mb | public/updates.js:122:31 |
-| HLP-00461 | L3 | switch / check | force | about, settings / refresh | public/updates.js:168:22 |
+| HLP-00459 | L3 | switch / check |  | about, settings / bindSettings | public/updates.js:36:5 |
+| HLP-00460 | L3 | function toLocaleString() { [native code] } / toLocaleString | zh-CN · {maximumFractionDigits: 1} | about, settings / mb | public/updates.js:123:31 |
+| HLP-00461 | L3 | switch / check | force | about, settings / refresh | public/updates.js:199:22 |
 | HLP-00462 | L4 | function toLocaleString() { [native code] } / toLocaleString | zh-CN | engine-usage / format | public/usage-ui.js:22:23 |
-| HLP-00463 | L4 | icon-use / icon | success?'success':'error' | engine-usage / statusMark | public/usage-ui.js:27:86 |
-| HLP-00464 | L4 | icon-use / icon | down | engine-usage / usageToolbar | public/usage-ui.js:76:168 |
-| HLP-00465 | L4 | icon-use / icon | info | engine-usage / usageBody | public/usage-ui.js:140:171 |
-| HLP-00466 | L4 | icon-use / icon | search | engine-usage / logsBody | public/usage-ui.js:154:61 |
-| HLP-00467 | L4 | icon-use / icon | down | engine-usage / logsBody | public/usage-ui.js:154:305 |
-| HLP-00468 | L4 | icon-use / icon | down | engine-usage / logsBody | public/usage-ui.js:154:423 |
-| HLP-00469 | L4 | icon-use / icon | refresh | engine-usage / render | public/usage-ui.js:159:335 |
-| HLP-00470 | L4 | surface / sheet | 统计说明 · ˋ<div class="usage-info"><p>Token 是模型处理输入、生成回复时使用的计量单位，这里的用量不代表账单金额。</p><p>总用量从已有记录累计，之后持续累加。旧版已经清理的历史记录无法补回。</p><p>今天、7天、15天和一个月分别统计对应范围；一个月按近30天计算。趋势固定显示最近7天，按设置中的时区划分。</p><p>成功请求缺少用量时会标注估算。失败请求只计已返回的用量。缓存读写单独列出，不重复累加。详细调用记录保留90天；较早的日志清理不会减少累计总用量。</p></div>ˋ | engine-usage / info | public/usage-ui.js:167:19 |
-| HLP-00471 | L4 | surface / sheet | 调用详情 · ˋ<div class="usage-detail-status">${statusMark(r.success)}${esc(purposeLabel(r.purpose))}${r.success?'完成':'失败'}</div><div class="usage-detail-card">${rows.map(([label,value])=>ˋ<div class="usage-detail-row"><span>${label}</span><span>${esc(value)}</span></div>ˋ).join('')}</div>${worldbook\|\|''}${r.success?'':ˋ<div class="usage-detail-error"><b>失败原因</b>${esc(r.error\|\|'这条历史记录未保存失败原因')}</div>ˋ}ˋ | engine-usage / showRecord | public/usage-ui.js:183:5 |
+| HLP-00463 | L4 | icon-use / icon | success?'success':'error' | engine-usage / statusMark | public/usage-ui.js:28:149 |
+| HLP-00464 | L4 | icon-use / icon | down | engine-usage / usageToolbar | public/usage-ui.js:77:168 |
+| HLP-00465 | L4 | icon-use / icon | info | engine-usage / usageBody | public/usage-ui.js:159:171 |
+| HLP-00466 | L4 | icon-use / icon | search | engine-usage / logsBody | public/usage-ui.js:177:61 |
+| HLP-00467 | L4 | icon-use / icon | down | engine-usage / logsBody | public/usage-ui.js:177:305 |
+| HLP-00468 | L4 | icon-use / icon | down | engine-usage / logsBody | public/usage-ui.js:177:423 |
+| HLP-00469 | L4 | icon-use / icon | refresh | engine-usage / render | public/usage-ui.js:182:335 |
+| HLP-00470 | L4 | surface / sheet | 统计说明 · ˋ<div class="usage-info"><p>Token 是模型处理输入、生成回复时使用的计量单位，这里的用量不代表账单金额。</p><p>总用量从已有记录累计，之后持续累加。旧版已经清理的历史记录无法补回。</p><p>今天、7天、15天和一个月分别统计对应范围；一个月按近30天计算。趋势固定显示最近7天，按设置中的时区划分。</p><p>成功请求缺少用量时会标注估算。失败请求只计已返回的用量。缓存读写单独列出，不重复累加。详细调用记录保留90天；较早的日志清理不会减少累计总用量。</p></div>ˋ | engine-usage / info | public/usage-ui.js:190:19 |
+| HLP-00471 | L4 | surface / sheet | 调用详情 · ˋ<div class="usage-detail-status">${statusMark(r)}${esc(purposeLabel(r.purpose))}${resultLabel(r)}</div><div class="usage-detail-card">${rows.map(([label,value])=>ˋ<div class="usage-detail-row"><span>${label}</span><span>${esc(value)}</span></div>ˋ).join('')}</div>${worldbook\|\|''}${r.success\|\|r.skipped?'':ˋ<div class="usage-detail-error"><b>失败原因</b>${esc(logReason(r))}</div>ˋ}ˋ | engine-usage / showRecord | public/usage-ui.js:207:5 |
 | HLP-00472 | L2 | picker / select | session · modeAt(session, event.clientX, event.clientY) | chat / start | public/voice-hold.js:114:13 |
 | HLP-00473 | L2 | picker / select | session · modeAt(session, event.clientX, event.clientY) | chat / start | public/voice-hold.js:119:13 |
 | HLP-00474 | L2 | picker / select | active · mode | chat / bind | public/voice-hold.js:206:45 |
@@ -2193,18 +2183,18 @@
 | HLP-00481 | L1 | picker / select | layer | global/shared / expand | public/worldbook-patterns.js:365:22 |
 | HLP-00482 | L1 | picker / select | [...tiers[0],...tiers[1],...tiers[2]] | global/shared / planEntries | public/worldbook-patterns.js:368:14 |
 | HLP-00483 | L1 | picker / select | tiers[3] | global/shared / planEntries | public/worldbook-patterns.js:371:33 |
-| HLP-00484 | L3 | function toLocaleString() { [native code] } / toLocaleString | zh-CN · {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'} | worldbooks, worldbook-detail / recentHtml | public/worldbooks.js:135:21 |
-| HLP-00485 | L3 | picker / select | [...choices,...friendList.map(r=>[r.id,'与 '+roleName(r)+' 聊天'])] · testRoleId · {label:'按朋友模拟',variant:'plain',attrs:{'data-wb-test-role':''}} | worldbooks, worldbook-detail / renderTesterBox | public/worldbooks.js:148:9 |
-| HLP-00486 | L3 | shell / heading | 世界书 · rightAction | worldbooks / renderShelf | public/worldbooks.js:172:14 |
-| HLP-00487 | L3 | shell / heading | 世界书 · rightAction | worldbooks / renderShelf | public/worldbooks.js:228:12 |
-| HLP-00488 | L3 | shell / heading | 世界书 | worldbook-detail / renderBookDetail | public/worldbooks.js:238:23 |
-| HLP-00489 | L3 | shell / heading | book.name · rightAction | worldbook-detail / renderBookDetail | public/worldbooks.js:274:12 |
-| HLP-00490 | L3 | function toLocaleString() { [native code] } / toLocaleString | zh-CN | worldbooks, worldbook-detail / paintTester | public/worldbooks.js:331:49 |
-| HLP-00491 | L3 | avatar / avatar | r · 36 | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:458:162 |
-| HLP-00492 | L3 | picker / select | [['before_recent','最近对话前'],['after_char','角色设定后'],['before_char','角色设定前']] · initialPos · {name:'position',label:'插入位置',variant:'plain'} | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:607:15 |
-| HLP-00493 | L3 | picker / select | [['','跟随全局（'+wbSettings().scanDepth+' 条）'],...Array.from({length:12},(_,i)=>[String(i+1),'最近 '+(i+1)+' 条'])] · initialDepth · {name:'scanDepth',label:'单独扫描消息数',variant:'plain'} | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:616:15 |
-| HLP-00494 | L3 | picker / select | [['contains','普通包含（推荐中文）'],['whole_word','全词匹配（英文缩写）'],['regex','正则匹配（进阶）']] · initialMatchMode · {name:'matchMode',label:'匹配精度',variant:'plain'} | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:620:15 |
-| HLP-00495 | L3 | picker / select | [['none','无'],['not_any','出现任意以下词时不触发（排除词）'],['not_all','同时出现全部以下词时不触发'],['and_any','需同时命中任意以下次级词'],['and_all','需同时命中全部以下次级词']] · initialSecMode · {name:'secondaryMode',label:'防误触条件',variant:'plain',attrs:{'data-wb-sec-mode':''}} | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:628:15 |
+| HLP-00484 | L3 | function toLocaleString() { [native code] } / toLocaleString | zh-CN · {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'} | worldbooks, worldbook-detail / recentHtml | public/worldbooks.js:136:21 |
+| HLP-00485 | L3 | picker / select | [...choices,...friendList.map(r=>[r.id,'与 '+roleName(r)+' 聊天'])] · testRoleId · {label:'按朋友模拟',variant:'plain',attrs:{'data-wb-test-role':''}} | worldbooks, worldbook-detail / renderTesterBox | public/worldbooks.js:149:9 |
+| HLP-00486 | L3 | shell / heading | 世界书 · rightAction | worldbooks / renderShelf | public/worldbooks.js:173:14 |
+| HLP-00487 | L3 | shell / heading | 世界书 · rightAction | worldbooks / renderShelf | public/worldbooks.js:229:12 |
+| HLP-00488 | L3 | shell / heading | 世界书 | worldbook-detail / renderBookDetail | public/worldbooks.js:239:23 |
+| HLP-00489 | L3 | shell / heading | book.name · rightAction | worldbook-detail / renderBookDetail | public/worldbooks.js:275:12 |
+| HLP-00490 | L3 | function toLocaleString() { [native code] } / toLocaleString | zh-CN | worldbooks, worldbook-detail / paintTester | public/worldbooks.js:332:49 |
+| HLP-00491 | L3 | avatar / avatar | r · 36 | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:460:162 |
+| HLP-00492 | L3 | picker / select | [['before_recent','最近对话前'],['after_char','角色设定后'],['before_char','角色设定前']] · initialPos · {name:'position',label:'插入位置',variant:'plain'} | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:609:15 |
+| HLP-00493 | L3 | picker / select | [['','跟随全局（'+wbSettings().scanDepth+' 条）'],...Array.from({length:12},(_,i)=>[String(i+1),'最近 '+(i+1)+' 条'])] · initialDepth · {name:'scanDepth',label:'单独扫描消息数',variant:'plain'} | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:618:15 |
+| HLP-00494 | L3 | picker / select | [['contains','普通包含（推荐中文）'],['whole_word','全词匹配（英文缩写）'],['regex','正则匹配（进阶）']] · initialMatchMode · {name:'matchMode',label:'匹配精度',variant:'plain'} | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:622:15 |
+| HLP-00495 | L3 | picker / select | [['none','无'],['not_any','出现任意以下词时不触发（排除词）'],['not_all','同时出现全部以下词时不触发'],['and_any','需同时命中任意以下次级词'],['and_all','需同时命中全部以下次级词']] · initialSecMode · {name:'secondaryMode',label:'防误触条件',variant:'plain',attrs:{'data-wb-sec-mode':''}} | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:630:15 |
 | HLP-00496 | L2 | avatar / avatar | r · 40 | chat, chat-search, global-search / render | src/web/app/chat-actions.js:101:154 |
 | HLP-00497 | L2 | avatar / avatar | m.sender==='system'?{}:m.sender==='user'?deps.state.profile:r · 40 | chat, chat-search, global-search / render | src/web/app/chat-actions.js:104:120 |
 | HLP-00498 | L4 | avatar / avatar | r · 40 | global-search / renderGlobalSearch | src/web/app/chat-actions.js:176:632 |
@@ -2223,91 +2213,91 @@
 | HLP-00511 | L3 | function toLocaleString() { [native code] } / toLocaleString | zh-CN · {hourCycle:'h23'} | status-history / renderStatusHistory | src/web/app/settings-pages.js:224:454 |
 | HLP-00512 | L3 | shell / header | 消息提醒 · {back:true} | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:273:85 |
 | HLP-00513 | L3 | function toLocaleString() { [native code] } / toLocaleString | zh-CN · {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'} | android-keepalive / checkedAt | src/web/app/settings-pages.js:274:60 |
-| HLP-00514 | L3 | shell / header | 消息提醒 · {back:true} | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:303:12 |
-| HLP-00515 | L3 | shell / header | 消息提醒 · {back:true} | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:342:14 |
-| HLP-00516 | L3 | shell / header | 消息提醒 · {back:true} | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:361:12 |
-| HLP-00517 | L3 | shell / header | 设置 · {back:true} | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:432:12 |
-| HLP-00518 | L3 | button / plainCell | 个人资料 · edit-profile | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:432:102 |
-| HLP-00519 | L3 | button / plainCell | 账号与安全 · account-security | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:432:157 |
-| HLP-00520 | L3 | button / plainCell | 消息提醒 · android-keepalive | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:432:259 |
-| HLP-00521 | L3 | button / plainCell | window.__pipiLocalMode?'连接服务器':'服务器连接' · android-settings | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:432:301 |
-| HLP-00522 | L3 | button / plainCell | 时区 · engine-timezone · tz | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:432:507 |
-| HLP-00523 | L3 | button / plainCell | 朋友权限 · friend-permissions | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:432:544 |
-| HLP-00524 | L3 | button / plainCell | 备份与恢复 · backup | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:432:583 |
-| HLP-00525 | L3 | button / plainCell | 存储空间 · storage | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:432:636 |
-| HLP-00526 | L3 | button / plainCell | 关于屁屁机 · about | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:432:682 |
-| HLP-00527 | L3 | shell / header | 存储空间 · {back:true} | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:435:28 |
-| HLP-00528 | L3 | shell / header | 账号与安全 · {back:true} | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:436:37 |
-| HLP-00529 | L3 | shell / header | 朋友权限 · {back:true} | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:437:39 |
-| HLP-00530 | L3 | button / plainCell | 通讯录黑名单 · blacklist | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:437:128 |
-| HLP-00531 | L3 | shell / header | 朋友资料 · {back:true} | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:438:82 |
-| HLP-00532 | L3 | shell / header | 朋友资料 · {back:true} | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:438:150 |
-| HLP-00533 | L3 | button / plainCell | 备注 · contact-remark · r.remark\|\|'未填写' | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:438:239 |
-| HLP-00534 | L3 | button / plainCell | 标签 · contact-remark · (r.tags\|\|[]).join('、')\|\|'未填写' | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:438:290 |
-| HLP-00535 | L3 | button / plainCell | 电话 · contact-remark · r.phone\|\|'未填写' | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:438:355 |
-| HLP-00536 | L3 | button / plainCell | 描述 · contact-remark · r.description\|\|'未填写' | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:438:405 |
-| HLP-00537 | L3 | button / plainCell | 朋友权限 · contact-permissions · r.permissions?.onlyChat?'仅聊天':'聊天、朋友圈等' | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:438:529 |
-| HLP-00538 | L3 | shell / header | 更多信息 · {back:true} | contact-more / renderContactMore | src/web/app/settings-pages.js:439:76 |
-| HLP-00539 | L3 | input / field | 备注名 · remark · r.remark\|\|'' · r.name\|\|'' | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editContactRemark | src/web/app/settings-pages.js:441:16 |
-| HLP-00540 | L3 | input / field | 标签 · tags · (r.tags\|\|[]).join('，') · 多个标签用逗号分隔 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editContactRemark | src/web/app/settings-pages.js:441:62 |
-| HLP-00541 | L3 | input / field | 电话号码 · phone · r.phone\|\|'' · 添加电话号码 · tel | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editContactRemark | src/web/app/settings-pages.js:441:116 |
-| HLP-00542 | L3 | input / field | 描述 · description · r.description\|\|'' · 添加描述 · textarea | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editContactRemark | src/web/app/settings-pages.js:441:165 |
-| HLP-00543 | L3 | button / plainCell | 好友配置 · open-role-config | contact-settings / friendConfigSection | src/web/app/settings-pages.js:458:40 |
-| HLP-00544 | L3 | button / plainCell | TA 的提醒 · role-reminders | contact-settings / friendConfigSection | src/web/app/settings-pages.js:458:79 |
-| HLP-00545 | L3 | shell / header | 好友配置 · {back:true} | role-config / renderRoleConfig | src/web/app/settings-pages.js:460:77 |
-| HLP-00546 | L3 | shell / header | 好友配置 · {back:true} | role-config / renderRoleConfig | src/web/app/settings-pages.js:460:269 |
-| HLP-00547 | L3 | button / plainCell | 角色资料 · edit-role | role-config / renderRoleConfig | src/web/app/settings-pages.js:460:358 |
-| HLP-00548 | L3 | button / plainCell | 共同记忆 · memories · String((deps.state.memories\|\|[]).filter(m=>m.roleId===r.id).length)+' 条' | role-config / renderRoleConfig | src/web/app/settings-pages.js:460:390 |
-| HLP-00549 | L3 | button / plainCell | TA 的表情库 · role-stickers · String((r.stickers\|\|[]).length)+' 张' | role-config / renderRoleConfig | src/web/app/settings-pages.js:460:494 |
-| HLP-00550 | L3 | button / plainCell | 日程与穿搭 · edit-role-schedule · deps.state.engine?.data?.schedule?.days?.[r.id]?.outfit?'已有日程':(r.schedulePrompt?'已设偏好':'未设置') | role-config / renderRoleConfig | src/web/app/settings-pages.js:460:605 |
-| HLP-00551 | L3 | button / plainCell | TA 的声音 · edit-role-voice · r.voiceId\|\|'跟随全局' | role-config / renderRoleConfig | src/web/app/settings-pages.js:460:742 |
-| HLP-00552 | L3 | button / plainCell | 人物参考图与生图 · edit-role-selfie · imageSummary | role-config / renderRoleConfig | src/web/app/settings-pages.js:460:800 |
-| HLP-00553 | L3 | button / plainCell | 日常联系 · edit-role-outreach · r.outreachEnabled!==false?'已开启':'未开启' | role-config / renderRoleConfig | src/web/app/settings-pages.js:460:856 |
-| HLP-00554 | L3 | shell / header | 资料设置 · {back:true} | contact-settings / renderContactSettings | src/web/app/settings-pages.js:461:76 |
-| HLP-00555 | L3 | button / plainCell | 设置备注和标签 · contact-remark · (r?.tags\|\|[]).join('、')\|\|r?.remark\|\|'未填写' | contact-settings / renderContactSettings | src/web/app/settings-pages.js:461:189 |
-| HLP-00556 | L3 | button / plainCell | 把 TA 推荐给朋友 · coming-contact-card | contact-settings / renderContactSettings | src/web/app/settings-pages.js:461:271 |
-| HLP-00557 | L3 | switch / toggleCell | 设为星标朋友 · toggle-star · !!r?.starred | contact-settings / renderContactSettings | src/web/app/settings-pages.js:461:319 |
-| HLP-00558 | L3 | button / plainCell | 朋友权限 · contact-permissions | contact-settings / renderContactSettings | src/web/app/settings-pages.js:461:369 |
-| HLP-00559 | L3 | switch / toggleCell | 加入黑名单 · toggle-block · !!r?.permissions?.blocked | contact-settings / renderContactSettings | src/web/app/settings-pages.js:461:446 |
-| HLP-00560 | L3 | shell / header | 朋友权限 · {back:true} | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:463:51 |
-| HLP-00561 | L3 | shell / header | 朋友权限 · {back:true} | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:465:12 |
-| HLP-00562 | L3 | switch / toggleCell | 仅聊天 · permission-onlyChat · !!permissions.onlyChat | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:465:136 |
-| HLP-00563 | L3 | switch / toggleCell | 不让 TA 看我的朋友圈 · permission-hideMyMoments · !!permissions.hideMyMoments | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:465:317 |
-| HLP-00564 | L3 | switch / toggleCell | 不看 TA 的朋友圈 · permission-hideTheirMoments · !!permissions.hideTheirMoments | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:465:401 |
-| HLP-00565 | L3 | switch / toggleCell | 加入黑名单 · toggle-block · !!permissions.blocked | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:465:524 |
-| HLP-00566 | L3 | shell / header | 通讯录黑名单 · {back:true} | blacklist / renderBlacklist | src/web/app/settings-pages.js:469:12 |
-| HLP-00567 | L3 | avatar / avatar | r · 44 | blacklist / renderBlacklist | src/web/app/settings-pages.js:469:198 |
-| HLP-00568 | L3 | shell / header | 个人信息 · {back:true} | profile / renderProfile | src/web/app/settings-pages.js:472:43 |
-| HLP-00569 | L3 | avatar / avatar | p · 60 | profile / renderProfile | src/web/app/settings-pages.js:472:256 |
-| HLP-00570 | L3 | button / plainCell | 名字 · profile-name · p.name | profile / renderProfile | src/web/app/settings-pages.js:472:296 |
-| HLP-00571 | L3 | button / plainCell | 拍一拍 · profile-pat · p.patText\|\|'' | profile / renderProfile | src/web/app/settings-pages.js:472:336 |
-| HLP-00572 | L3 | button / plainCell | 屁屁机号 · profile-wechatId · p.wechatId | profile / renderProfile | src/web/app/settings-pages.js:472:383 |
-| HLP-00573 | L3 | button / plainCell | 更多信息 · profile-more | profile / renderProfile | src/web/app/settings-pages.js:472:433 |
-| HLP-00574 | L3 | shell / header | 更多信息 · {back:true} | profile-more / renderProfileMore | src/web/app/settings-pages.js:474:70 |
-| HLP-00575 | L3 | button / plainCell | 性别 · profile-gender · ({male:'男',female:'女'})[p.gender]\|\|'未填写' | profile-more / renderProfileMore | src/web/app/settings-pages.js:474:159 |
-| HLP-00576 | L3 | button / plainCell | 地区 · profile-region · p.region\|\|'未填写' | profile-more / renderProfileMore | src/web/app/settings-pages.js:474:235 |
-| HLP-00577 | L3 | button / plainCell | 个性签名 · profile-bio · p.bio\|\|'未填写' | profile-more / renderProfileMore | src/web/app/settings-pages.js:474:286 |
-| HLP-00578 | L3 | avatar / avatar | deps.state.profile · 100 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:477:157 |
-| HLP-00579 | L3 | input / field | labels[key] · key · p[key]\|\|'' ·  · key==='bio'?'textarea':'text' | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileField | src/web/app/settings-pages.js:514:13 |
-| HLP-00580 | L3 | shell / header | 关于屁屁机 · {back:true} | about / renderAbout | src/web/app/settings-pages.js:621:12 |
-| HLP-00581 | L3 | shell / header | 备份与恢复 · {back:true} | backup / renderBackup | src/web/app/settings-pages.js:666:12 |
-| HLP-00582 | L3 | picker / select |  | settings, profile, skins, about, role-config, contact-settings, contact-permissions / copyText | src/web/app/settings-pages.js:723:165 |
-| HLP-00583 | L3 | avatar / avatar | {...entity,avatar:deps.avatarDraft} · 72 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / avatarForm | src/web/app/settings-pages.js:727:99 |
-| HLP-00584 | L3 | avatar / avatar | {...entity,avatar:value} · 72 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / renderDraft | src/web/app/settings-pages.js:759:45 |
-| HLP-00585 | L3 | input / field | 名字 · name · profile.name · 怎么称呼你 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfile | src/web/app/settings-pages.js:769:36 |
-| HLP-00586 | L3 | input / field | 屁屁机号 · wechatId · profile.wechatId · 设置一个个人标识 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfile | src/web/app/settings-pages.js:769:76 |
-| HLP-00587 | L3 | input / field | 个性签名 · bio · profile.bio · 写一点此刻的心情 · textarea | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfile | src/web/app/settings-pages.js:769:129 |
-| HLP-00588 | L3 | input / field | 地区 · region · profile.region · 例如 中国 · 杭州 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfile | src/web/app/settings-pages.js:769:183 |
-| HLP-00589 | L3 | input / field | 名字 · name · r.name · 给这位朋友起个名字 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:793:16 |
-| HLP-00590 | L3 | input / field | 备注 · remark · r.remark · 备注只显示在你的通讯录里 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:794:19 |
-| HLP-00591 | L3 | input / field | 屁屁机号 · wechatId · r.wechatId · 为角色设置一个标识 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:794:64 |
-| HLP-00592 | L3 | input / field | 个性签名 · bio · r.bio · TA 的一句话介绍 · textarea | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:794:112 |
-| HLP-00593 | L3 | avatar / avatar | {...r,avatar:deps.avatarDraft} · 72 · true | settings, profile, skins, about, role-config, contact-settings, contact-permissions / usePersona | src/web/app/settings-pages.js:857:94 |
-| HLP-00594 | L3 | picker / select | [['','点击刷新读取已配置账号的音色']] ·  · {id:'role-voice-picker',label:'从音色库选一个声音'} | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:894:361 |
-| HLP-00595 | L3 | input / field | 专属音色 ID（留空跟随全局） · voiceId · r.voiceId\|\|'' · 例如 voice_id | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:894:546 |
-| HLP-00596 | L3 | picker / date | time · r.quietStart\|\|'01:00' · {name:'quietStart',label:'免打扰开始时间'} | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:927:405 |
-| HLP-00597 | L3 | picker / date | time · r.quietEnd\|\|'07:00' · {name:'quietEnd',label:'免打扰结束时间'} | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:927:494 |
-| HLP-00598 | L3 | input / field | 聊天停下后至少等多久再找你（分钟） · proactiveMinutes · String(r.proactiveMinutes\|\|60) · 默认 60 分钟 · number | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:927:672 |
+| HLP-00514 | L3 | shell / header | 消息提醒 · {back:true} | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:311:12 |
+| HLP-00515 | L3 | shell / header | 消息提醒 · {back:true} | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:354:14 |
+| HLP-00516 | L3 | shell / header | 消息提醒 · {back:true} | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:382:12 |
+| HLP-00517 | L3 | shell / header | 设置 · {back:true} | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:449:12 |
+| HLP-00518 | L3 | button / plainCell | 个人资料 · edit-profile | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:449:102 |
+| HLP-00519 | L3 | button / plainCell | 账号与安全 · account-security | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:449:157 |
+| HLP-00520 | L3 | button / plainCell | 消息提醒 · android-keepalive | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:449:259 |
+| HLP-00521 | L3 | button / plainCell | window.__pipiLocalMode?'连接服务器':'服务器连接' · android-settings | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:449:301 |
+| HLP-00522 | L3 | button / plainCell | 时区 · engine-timezone · tz | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:449:507 |
+| HLP-00523 | L3 | button / plainCell | 朋友权限 · friend-permissions | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:449:544 |
+| HLP-00524 | L3 | button / plainCell | 备份与恢复 · backup | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:449:583 |
+| HLP-00525 | L3 | button / plainCell | 存储空间 · storage | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:449:636 |
+| HLP-00526 | L3 | button / plainCell | 关于屁屁机 · about | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:449:682 |
+| HLP-00527 | L3 | shell / header | 存储空间 · {back:true} | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:452:28 |
+| HLP-00528 | L3 | shell / header | 账号与安全 · {back:true} | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:453:37 |
+| HLP-00529 | L3 | shell / header | 朋友权限 · {back:true} | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:454:39 |
+| HLP-00530 | L3 | button / plainCell | 通讯录黑名单 · blacklist | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:454:128 |
+| HLP-00531 | L3 | shell / header | 朋友资料 · {back:true} | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:455:82 |
+| HLP-00532 | L3 | shell / header | 朋友资料 · {back:true} | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:455:150 |
+| HLP-00533 | L3 | button / plainCell | 备注 · contact-remark · r.remark\|\|'未填写' | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:455:239 |
+| HLP-00534 | L3 | button / plainCell | 标签 · contact-remark · (r.tags\|\|[]).join('、')\|\|'未填写' | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:455:290 |
+| HLP-00535 | L3 | button / plainCell | 电话 · contact-remark · r.phone\|\|'未填写' | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:455:355 |
+| HLP-00536 | L3 | button / plainCell | 描述 · contact-remark · r.description\|\|'未填写' | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:455:405 |
+| HLP-00537 | L3 | button / plainCell | 朋友权限 · contact-permissions · r.permissions?.onlyChat?'仅聊天':'聊天、朋友圈等' | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:455:529 |
+| HLP-00538 | L3 | shell / header | 更多信息 · {back:true} | contact-more / renderContactMore | src/web/app/settings-pages.js:456:76 |
+| HLP-00539 | L3 | input / field | 备注名 · remark · r.remark\|\|'' · r.name\|\|'' | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editContactRemark | src/web/app/settings-pages.js:458:16 |
+| HLP-00540 | L3 | input / field | 标签 · tags · (r.tags\|\|[]).join('，') · 多个标签用逗号分隔 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editContactRemark | src/web/app/settings-pages.js:458:62 |
+| HLP-00541 | L3 | input / field | 电话号码 · phone · r.phone\|\|'' · 添加电话号码 · tel | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editContactRemark | src/web/app/settings-pages.js:458:116 |
+| HLP-00542 | L3 | input / field | 描述 · description · r.description\|\|'' · 添加描述 · textarea | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editContactRemark | src/web/app/settings-pages.js:458:165 |
+| HLP-00543 | L3 | button / plainCell | 好友配置 · open-role-config | contact-settings / friendConfigSection | src/web/app/settings-pages.js:475:40 |
+| HLP-00544 | L3 | button / plainCell | TA 的提醒 · role-reminders | contact-settings / friendConfigSection | src/web/app/settings-pages.js:475:79 |
+| HLP-00545 | L3 | shell / header | 好友配置 · {back:true} | role-config / renderRoleConfig | src/web/app/settings-pages.js:477:77 |
+| HLP-00546 | L3 | shell / header | 好友配置 · {back:true} | role-config / renderRoleConfig | src/web/app/settings-pages.js:477:269 |
+| HLP-00547 | L3 | button / plainCell | 角色资料 · edit-role | role-config / renderRoleConfig | src/web/app/settings-pages.js:477:358 |
+| HLP-00548 | L3 | button / plainCell | 共同记忆 · memories · String((deps.state.memories\|\|[]).filter(m=>m.roleId===r.id).length)+' 条' | role-config / renderRoleConfig | src/web/app/settings-pages.js:477:390 |
+| HLP-00549 | L3 | button / plainCell | TA 的表情库 · role-stickers · String((r.stickers\|\|[]).length)+' 张' | role-config / renderRoleConfig | src/web/app/settings-pages.js:477:494 |
+| HLP-00550 | L3 | button / plainCell | 日程与穿搭 · edit-role-schedule · deps.state.engine?.data?.schedule?.days?.[r.id]?.outfit?'已有日程':(r.schedulePrompt?'已设偏好':'未设置') | role-config / renderRoleConfig | src/web/app/settings-pages.js:477:605 |
+| HLP-00551 | L3 | button / plainCell | TA 的声音 · edit-role-voice · r.voiceId\|\|'跟随全局' | role-config / renderRoleConfig | src/web/app/settings-pages.js:477:742 |
+| HLP-00552 | L3 | button / plainCell | 人物参考图与生图 · edit-role-selfie · imageSummary | role-config / renderRoleConfig | src/web/app/settings-pages.js:477:800 |
+| HLP-00553 | L3 | button / plainCell | 日常联系 · edit-role-outreach · r.outreachEnabled!==false?'已开启':'未开启' | role-config / renderRoleConfig | src/web/app/settings-pages.js:477:856 |
+| HLP-00554 | L3 | shell / header | 资料设置 · {back:true} | contact-settings / renderContactSettings | src/web/app/settings-pages.js:478:76 |
+| HLP-00555 | L3 | button / plainCell | 设置备注和标签 · contact-remark · (r?.tags\|\|[]).join('、')\|\|r?.remark\|\|'未填写' | contact-settings / renderContactSettings | src/web/app/settings-pages.js:478:189 |
+| HLP-00556 | L3 | button / plainCell | 把 TA 推荐给朋友 · coming-contact-card | contact-settings / renderContactSettings | src/web/app/settings-pages.js:478:271 |
+| HLP-00557 | L3 | switch / toggleCell | 设为星标朋友 · toggle-star · !!r?.starred | contact-settings / renderContactSettings | src/web/app/settings-pages.js:478:319 |
+| HLP-00558 | L3 | button / plainCell | 朋友权限 · contact-permissions | contact-settings / renderContactSettings | src/web/app/settings-pages.js:478:369 |
+| HLP-00559 | L3 | switch / toggleCell | 加入黑名单 · toggle-block · !!r?.permissions?.blocked | contact-settings / renderContactSettings | src/web/app/settings-pages.js:478:446 |
+| HLP-00560 | L3 | shell / header | 朋友权限 · {back:true} | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:480:51 |
+| HLP-00561 | L3 | shell / header | 朋友权限 · {back:true} | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:482:12 |
+| HLP-00562 | L3 | switch / toggleCell | 仅聊天 · permission-onlyChat · !!permissions.onlyChat | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:482:136 |
+| HLP-00563 | L3 | switch / toggleCell | 不让 TA 看我的朋友圈 · permission-hideMyMoments · !!permissions.hideMyMoments | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:482:317 |
+| HLP-00564 | L3 | switch / toggleCell | 不看 TA 的朋友圈 · permission-hideTheirMoments · !!permissions.hideTheirMoments | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:482:401 |
+| HLP-00565 | L3 | switch / toggleCell | 加入黑名单 · toggle-block · !!permissions.blocked | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:482:524 |
+| HLP-00566 | L3 | shell / header | 通讯录黑名单 · {back:true} | blacklist / renderBlacklist | src/web/app/settings-pages.js:486:12 |
+| HLP-00567 | L3 | avatar / avatar | r · 44 | blacklist / renderBlacklist | src/web/app/settings-pages.js:486:198 |
+| HLP-00568 | L3 | shell / header | 个人信息 · {back:true} | profile / renderProfile | src/web/app/settings-pages.js:489:43 |
+| HLP-00569 | L3 | avatar / avatar | p · 60 | profile / renderProfile | src/web/app/settings-pages.js:489:256 |
+| HLP-00570 | L3 | button / plainCell | 名字 · profile-name · p.name | profile / renderProfile | src/web/app/settings-pages.js:489:296 |
+| HLP-00571 | L3 | button / plainCell | 拍一拍 · profile-pat · p.patText\|\|'' | profile / renderProfile | src/web/app/settings-pages.js:489:336 |
+| HLP-00572 | L3 | button / plainCell | 屁屁机号 · profile-wechatId · p.wechatId | profile / renderProfile | src/web/app/settings-pages.js:489:383 |
+| HLP-00573 | L3 | button / plainCell | 更多信息 · profile-more | profile / renderProfile | src/web/app/settings-pages.js:489:433 |
+| HLP-00574 | L3 | shell / header | 更多信息 · {back:true} | profile-more / renderProfileMore | src/web/app/settings-pages.js:491:70 |
+| HLP-00575 | L3 | button / plainCell | 性别 · profile-gender · ({male:'男',female:'女'})[p.gender]\|\|'未填写' | profile-more / renderProfileMore | src/web/app/settings-pages.js:491:159 |
+| HLP-00576 | L3 | button / plainCell | 地区 · profile-region · p.region\|\|'未填写' | profile-more / renderProfileMore | src/web/app/settings-pages.js:491:235 |
+| HLP-00577 | L3 | button / plainCell | 个性签名 · profile-bio · p.bio\|\|'未填写' | profile-more / renderProfileMore | src/web/app/settings-pages.js:491:286 |
+| HLP-00578 | L3 | avatar / avatar | deps.state.profile · 100 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:494:157 |
+| HLP-00579 | L3 | input / field | labels[key] · key · p[key]\|\|'' ·  · key==='bio'?'textarea':'text' | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileField | src/web/app/settings-pages.js:531:13 |
+| HLP-00580 | L3 | shell / header | 关于屁屁机 · {back:true} | about / renderAbout | src/web/app/settings-pages.js:638:12 |
+| HLP-00581 | L3 | shell / header | 备份与恢复 · {back:true} | backup / renderBackup | src/web/app/settings-pages.js:683:12 |
+| HLP-00582 | L3 | picker / select |  | settings, profile, skins, about, role-config, contact-settings, contact-permissions / copyText | src/web/app/settings-pages.js:741:165 |
+| HLP-00583 | L3 | avatar / avatar | {...entity,avatar:deps.avatarDraft} · 72 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / avatarForm | src/web/app/settings-pages.js:745:99 |
+| HLP-00584 | L3 | avatar / avatar | {...entity,avatar:value} · 72 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / renderDraft | src/web/app/settings-pages.js:777:45 |
+| HLP-00585 | L3 | input / field | 名字 · name · profile.name · 怎么称呼你 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfile | src/web/app/settings-pages.js:787:36 |
+| HLP-00586 | L3 | input / field | 屁屁机号 · wechatId · profile.wechatId · 设置一个个人标识 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfile | src/web/app/settings-pages.js:787:76 |
+| HLP-00587 | L3 | input / field | 个性签名 · bio · profile.bio · 写一点此刻的心情 · textarea | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfile | src/web/app/settings-pages.js:787:129 |
+| HLP-00588 | L3 | input / field | 地区 · region · profile.region · 例如 中国 · 杭州 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfile | src/web/app/settings-pages.js:787:183 |
+| HLP-00589 | L3 | input / field | 名字 · name · r.name · 给这位朋友起个名字 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:811:16 |
+| HLP-00590 | L3 | input / field | 备注 · remark · r.remark · 备注只显示在你的通讯录里 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:812:19 |
+| HLP-00591 | L3 | input / field | 屁屁机号 · wechatId · r.wechatId · 为角色设置一个标识 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:812:64 |
+| HLP-00592 | L3 | input / field | 个性签名 · bio · r.bio · TA 的一句话介绍 · textarea | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:812:112 |
+| HLP-00593 | L3 | avatar / avatar | {...r,avatar:deps.avatarDraft} · 72 · true | settings, profile, skins, about, role-config, contact-settings, contact-permissions / usePersona | src/web/app/settings-pages.js:875:94 |
+| HLP-00594 | L3 | picker / select | [['','点击刷新读取已配置账号的音色']] ·  · {id:'role-voice-picker',label:'从音色库选一个声音'} | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:912:361 |
+| HLP-00595 | L3 | input / field | 专属音色 ID（留空跟随全局） · voiceId · r.voiceId\|\|'' · 例如 voice_id | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:912:546 |
+| HLP-00596 | L3 | picker / date | time · r.quietStart\|\|'01:00' · {name:'quietStart',label:'免打扰开始时间'} | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:945:405 |
+| HLP-00597 | L3 | picker / date | time · r.quietEnd\|\|'07:00' · {name:'quietEnd',label:'免打扰结束时间'} | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:945:494 |
+| HLP-00598 | L3 | input / field | 聊天停下后至少等多久再找你（分钟） · proactiveMinutes · String(r.proactiveMinutes\|\|60) · 默认 60 分钟 · number | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:945:672 |
 
 ## 引擎动态表单逐字段 schema
 
@@ -2355,14 +2345,14 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | SCH-0038 | outreach / customPrompt | textarea / 主动联系补充提示词 |  | lib/engine/modules/outreach.cjs:22:2 |
 | SCH-0039 | outreach / frequencyPreset | select / 旧联系频率 | ；advanced | lib/engine/modules/outreach.cjs:23:2 |
 | SCH-0040 | outreach / cooldownMinutes | number / 旧冷却时间 | ；advanced | lib/engine/modules/outreach.cjs:24:2 |
-| SCH-0041 | memory / enabled | boolean / 开启长期记忆 |  | lib/engine/modules/memory.cjs:828:5 |
-| SCH-0042 | memory / detailPreset | select / 记忆细致度 |  | lib/engine/modules/memory.cjs:829:5 |
-| SCH-0043 | memory / autoExtract | boolean / 聊完自动整理新记忆与对你的印象 |  | lib/engine/modules/memory.cjs:834:5 |
-| SCH-0044 | memory / extractEveryRounds | number / 每隔几轮对话自动提炼一次 | ；advanced | lib/engine/modules/memory.cjs:835:5 |
-| SCH-0045 | memory / idleReflectMinutes | number / 停聊多久后补提炼（分钟） | ；advanced | lib/engine/modules/memory.cjs:836:5 |
-| SCH-0046 | memory / maxInjectCount | number / 每次聊天最多注入回忆条数 | ；advanced | lib/engine/modules/memory.cjs:837:5 |
-| SCH-0047 | memory / useEmbedding | boolean / 配置嵌入模型时自动建向量索引 | ；advanced | lib/engine/modules/memory.cjs:838:5 |
-| SCH-0048 | memory / enableDecay | boolean / 温和淡忘久未提及的非重要小事 | ；advanced | lib/engine/modules/memory.cjs:839:5 |
+| SCH-0041 | memory / enabled | boolean / 开启长期记忆 |  | lib/engine/modules/memory.cjs:848:5 |
+| SCH-0042 | memory / detailPreset | select / 记忆细致度 |  | lib/engine/modules/memory.cjs:849:5 |
+| SCH-0043 | memory / autoExtract | boolean / 聊完自动整理新记忆与对你的印象 |  | lib/engine/modules/memory.cjs:854:5 |
+| SCH-0044 | memory / extractEveryRounds | number / 每隔几轮对话自动提炼一次 | ；advanced | lib/engine/modules/memory.cjs:855:5 |
+| SCH-0045 | memory / idleReflectMinutes | number / 停聊多久后补提炼（分钟） | ；advanced | lib/engine/modules/memory.cjs:856:5 |
+| SCH-0046 | memory / maxInjectCount | number / 每次聊天最多注入回忆条数 | ；advanced | lib/engine/modules/memory.cjs:857:5 |
+| SCH-0047 | memory / useEmbedding | boolean / 配置嵌入模型时自动建向量索引 | ；advanced | lib/engine/modules/memory.cjs:858:5 |
+| SCH-0048 | memory / enableDecay | boolean / 温和淡忘久未提及的非重要小事 | ；advanced | lib/engine/modules/memory.cjs:859:5 |
 | SCH-0049 | segments / enabled | boolean / 开启分段回复 |  | lib/engine/modules/segments.cjs:4:3 |
 | SCH-0050 | segments / intervalMode | select / 发送间隔 |  | lib/engine/modules/segments.cjs:5:3 |
 | SCH-0051 | segments / minSeconds | number / 随机间隔最短（秒） | ；showWhen={"key":"intervalMode","value":"random"} | lib/engine/modules/segments.cjs:6:3 |
@@ -2416,37 +2406,37 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | ICO-0007 | public/icons/emoji-fluent3d.webp | webp / 179818 | public/emoji.js:5:74; public/styles.css:644:65 |
 | ICO-0008 | public/icons/emoji-noto.webp | webp / 134720 | public/emoji.js:5:34; public/styles.css:643:95 |
 | ICO-0009 | public/icons/live.svg | svg / 282 | 0（可能由动态名称/映射引用） |
-| ICO-0010 | public/icons/pipi-192.png | png / 2868 | public/android-page.js:473:132; public/android-page.js:473:160; public/sw.js:148:152; public/sw.js:148:180; public/sw.js:218:58; public/sw.js:237:63; public/sw.js:237:91 |
+| ICO-0010 | public/icons/pipi-192.png | png / 2868 | public/android-page.js:368:63; public/android-page.js:525:171; public/android-page.js:525:199; public/sw.js:157:152; public/sw.js:157:180; public/sw.js:227:58; public/sw.js:239:22; public/sw.js:248:69 |
 | ICO-0011 | public/icons/pipi-512.png | png / 10763 | 0（可能由动态名称/映射引用） |
 | ICO-0012 | public/icons/pipi.svg | svg / 1715 | public/index.html:25:26 |
-| ICO-0013 | public/icons/ui/add-friend-outlined.svg | svg / 921 | public/app.js:56:85; public/app.js:2131:347; public/app.js:2136:31 |
-| ICO-0014 | public/icons/ui/add-outlined.svg | svg / 334 | public/global-ui.css:1779:27; public/global-ui.css:1779:73; public/waterdrop-shell.css:31:114; public/waterdrop-shell.css:31:159; public/app.js:2127:384 |
-| ICO-0015 | public/icons/ui/add2-outlined.svg | svg / 438 | public/app.js:45:40; public/app.js:2362:266; public/app.js:2368:196; public/engine-ui.js:900:165; public/personas.js:644:30; public/worldbooks.js:240:155 |
+| ICO-0013 | public/icons/ui/add-friend-outlined.svg | svg / 921 | public/app.js:56:85; public/app.js:2159:347; public/app.js:2164:31 |
+| ICO-0014 | public/icons/ui/add-outlined.svg | svg / 334 | public/global-ui.css:1778:27; public/global-ui.css:1778:73; public/waterdrop-shell.css:31:114; public/waterdrop-shell.css:31:159; public/app.js:2155:384 |
+| ICO-0015 | public/icons/ui/add2-outlined.svg | svg / 438 | public/app.js:45:40; public/app.js:2390:266; public/app.js:2396:196; public/engine-ui.js:900:165; public/personas.js:640:30; public/worldbooks.js:241:155 |
 | ICO-0016 | public/icons/ui/address-book-filled.svg | svg / 602 | 0（可能由动态名称/映射引用） |
 | ICO-0017 | public/icons/ui/address-book-outlined.svg | svg / 903 | public/app.js:44:29; src/web/app/chat-actions.js:346:28 |
 | ICO-0018 | public/icons/ui/album-filled.svg | svg / 533 | public/app.js:50:201 |
 | ICO-0019 | public/icons/ui/album-outlined.svg | svg / 622 | public/global-ui.css:258:21; public/global-ui.css:259:13; public/storage-ui.css:23:110; public/app.js:47:46; public/life-ui.js:128:143; public/wardrobe-import.js:114:79 |
 | ICO-0020 | public/icons/ui/alert.svg | svg / 240 | public/global-ui.css:521:156; public/global-ui.css:521:213 |
-| ICO-0021 | public/icons/ui/arrow-outlined.svg | svg / 484 | public/app.js:46:13; public/account-ui.js:14:220; public/account-ui.js:14:739; public/app.js:1077:408; public/app.js:2119:540; public/app.js:2119:900; public/app.js:2122:720; public/app.js:2125:720; public/app.js:2137:325; public/classic-entries.js:44:362; public/engine-ui.js:115:259; public/engine-ui.js:304:13; public/model-settings.js:364:142; public/model-settings.js:375:134; public/model-settings.js:864:271; public/model-settings.js:895:106; public/model-settings.js:924:13; public/model-settings.js:930:15; public/personas.js:67:60; public/personas.js:219:130; public/reminder-ui.js:39:100; public/storage-ui.js:29:316; public/updates.js:50:123; src/web/app/chat-actions.js:704:545; src/web/app/settings-pages.js:224:538; src/web/app/settings-pages.js:229:521; src/web/app/settings-pages.js:432:480; src/web/app/settings-pages.js:455:354; src/web/app/settings-pages.js:469:274; src/web/app/settings-pages.js:472:271; src/web/app/settings-pages.js:605:185; src/web/app/settings-pages.js:620:293; src/web/app/settings-pages.js:633:138; src/web/app/settings-pages.js:645:96 |
+| ICO-0021 | public/icons/ui/arrow-outlined.svg | svg / 484 | public/app.js:46:13; public/account-ui.js:14:220; public/account-ui.js:14:739; public/app.js:1105:408; public/app.js:2147:540; public/app.js:2147:900; public/app.js:2150:720; public/app.js:2153:720; public/app.js:2165:325; public/classic-entries.js:44:362; public/engine-ui.js:115:259; public/engine-ui.js:304:13; public/model-settings.js:364:142; public/model-settings.js:375:134; public/model-settings.js:864:271; public/model-settings.js:895:106; public/model-settings.js:924:13; public/model-settings.js:930:15; public/personas.js:67:60; public/personas.js:219:130; public/reminder-ui.js:39:100; public/storage-ui.js:29:316; public/updates.js:51:123; src/web/app/chat-actions.js:711:545; src/web/app/settings-pages.js:224:538; src/web/app/settings-pages.js:229:521; src/web/app/settings-pages.js:449:480; src/web/app/settings-pages.js:472:354; src/web/app/settings-pages.js:486:274; src/web/app/settings-pages.js:489:271; src/web/app/settings-pages.js:622:185; src/web/app/settings-pages.js:637:293; src/web/app/settings-pages.js:650:138; src/web/app/settings-pages.js:662:96 |
 | ICO-0022 | public/icons/ui/back-filled.svg | svg / 356 | public/app.js:55:90 |
-| ICO-0023 | public/icons/ui/backspace.svg | svg / 386 | public/app.js:2365:192 |
+| ICO-0023 | public/icons/ui/backspace.svg | svg / 386 | public/app.js:2393:192 |
 | ICO-0024 | public/icons/ui/camera-filled.svg | svg / 433 | public/app.js:50:239; public/features.js:178:511 |
-| ICO-0025 | public/icons/ui/camera-outlined.svg | svg / 521 | public/app.js:47:82; public/app.js:2363:70 |
-| ICO-0026 | public/icons/ui/check.svg | svg / 191 | public/classic-settings.css:377:196; public/classic-settings.css:377:253; public/global-ui.css:520:249; public/global-ui.css:520:306; public/features.js:475:447; public/model-settings.js:1069:73 |
+| ICO-0025 | public/icons/ui/camera-outlined.svg | svg / 521 | public/app.js:47:82; public/app.js:2391:70 |
+| ICO-0026 | public/icons/ui/check.svg | svg / 191 | public/classic-settings.css:377:196; public/classic-settings.css:377:253; public/global-ui.css:520:249; public/global-ui.css:520:306; public/features.js:463:447; public/model-settings.js:1069:73 |
 | ICO-0027 | public/icons/ui/chevron-left.svg | svg / 185 | public/picker-sheet.js:71:174 |
 | ICO-0028 | public/icons/ui/chevron-right.svg | svg / 183 | public/global-ui.css:484:610; public/global-ui.css:484:675; public/global-ui.css:862:164; public/global-ui.css:862:229; public/picker-sheet.js:71:360 |
-| ICO-0029 | public/icons/ui/close-outlined.svg | svg / 495 | public/app.js:47:11; public/app.js:2098:361; public/app.js:2138:381; public/life-ui.js:144:31; public/usage-ui.js:165:31; public/worldbooks.js:230:305; src/web/app/chat-actions.js:176:350; src/web/app/chat-actions.js:180:335; src/web/app/chat-actions.js:317:139; src/web/app/media-upload.js:331:298; src/web/app/settings-pages.js:229:233; src/web/app/settings-pages.js:232:166 |
+| ICO-0029 | public/icons/ui/close-outlined.svg | svg / 495 | public/app.js:47:11; public/app.js:2126:361; public/app.js:2166:381; public/life-ui.js:144:31; public/usage-ui.js:188:31; public/worldbooks.js:231:305; src/web/app/chat-actions.js:176:350; src/web/app/chat-actions.js:180:335; src/web/app/chat-actions.js:317:139; src/web/app/media-upload.js:331:298; src/web/app/settings-pages.js:229:233; src/web/app/settings-pages.js:232:166 |
 | ICO-0030 | public/icons/ui/close.svg | svg / 191 | public/stickers.js:8:711 |
-| ICO-0031 | public/icons/ui/coin-filled.svg | svg / 455 | public/features.js:1231:35 |
-| ICO-0032 | public/icons/ui/coin-outlined.svg | svg / 319 | public/features.js:1198:7 |
+| ICO-0031 | public/icons/ui/coin-filled.svg | svg / 455 | public/features.js:1234:35 |
+| ICO-0032 | public/icons/ui/coin-outlined.svg | svg / 319 | public/features.js:1201:7 |
 | ICO-0033 | public/icons/ui/comment-outlined.svg | svg / 508 | public/app.js:54:11; public/features.js:291:84; src/web/app/chat-actions.js:641:100 |
 | ICO-0034 | public/icons/ui/discover-filled.svg | svg / 398 | 0（可能由动态名称/映射引用） |
 | ICO-0035 | public/icons/ui/discover-outlined.svg | svg / 535 | public/app.js:44:74 |
 | ICO-0036 | public/icons/ui/display-mobile-outlined.svg | svg / 384 | public/app.js:55:45 |
-| ICO-0037 | public/icons/ui/done-filled.svg | svg / 359 | public/app.js:51:51; public/app.js:976:102; public/app.js:2328:181; public/engine-ui.js:1474:309; public/engine-ui.js:1542:92; public/life-ui.js:254:129; public/life-ui.js:572:181; public/usage-ui.js:198:163; src/web/app/settings-pages.js:72:75; src/web/app/settings-pages.js:784:347 |
+| ICO-0037 | public/icons/ui/done-filled.svg | svg / 359 | public/app.js:51:51; public/app.js:1001:102; public/app.js:2356:181; public/engine-ui.js:1480:309; public/engine-ui.js:1548:92; public/life-ui.js:254:129; public/life-ui.js:572:181; public/usage-ui.js:222:163; src/web/app/settings-pages.js:72:75; src/web/app/settings-pages.js:802:347 |
 | ICO-0038 | public/icons/ui/done2-outlined.svg | svg / 471 | public/app.js:55:10; src/web/app/chat-actions.js:657:96 |
 | ICO-0039 | public/icons/ui/dots.svg | svg / 223 | public/classic-controls.css:78:154; public/classic-controls.css:78:210 |
-| ICO-0040 | public/icons/ui/favorites.svg | svg / 417 | public/app.js:50:88; public/app.js:50:167; public/features.js:1562:572; src/web/app/chat-actions.js:644:90 |
+| ICO-0040 | public/icons/ui/favorites.svg | svg / 417 | public/app.js:50:88; public/app.js:50:167; public/features.js:1565:572; src/web/app/chat-actions.js:644:90 |
 | ICO-0041 | public/icons/ui/games.svg | svg / 409 | public/app.js:63:15; public/app.js:63:3 |
 | ICO-0042 | public/icons/ui/help-outlined.svg | svg / 746 | public/app.js:53:137 |
 | ICO-0043 | public/icons/ui/keyboard-outlined.svg | svg / 517 | public/app.js:48:112 |
@@ -2454,30 +2444,30 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | ICO-0045 | public/icons/ui/like-outlined.svg | svg / 617 | public/app.js:50:11; public/features.js:290:122; public/features.js:322:48 |
 | ICO-0046 | public/icons/ui/mini-program-2-outlined.svg | svg / 304 | public/app.js:64:21; public/app.js:64:3 |
 | ICO-0047 | public/icons/ui/moment.svg | svg / 1084 | public/life-ui.css:12:79; public/life-ui.css:12:137; public/app.js:53:13 |
-| ICO-0048 | public/icons/ui/more-2-outlined.svg | svg / 471 | public/app.js:52:43; public/app.js:3310:28 |
-| ICO-0049 | public/icons/ui/more-filled.svg | svg / 352 | public/features.js:292:74; public/features.js:1632:211 |
-| ICO-0050 | public/icons/ui/muted.svg | svg / 782 | public/app.js:1865:1104 |
-| ICO-0051 | public/icons/ui/news-outlined.svg | svg / 452 | public/app.js:52:10; public/app.js:2143:559 |
+| ICO-0048 | public/icons/ui/more-2-outlined.svg | svg / 471 | public/app.js:52:43; public/app.js:3338:28 |
+| ICO-0049 | public/icons/ui/more-filled.svg | svg / 352 | public/features.js:292:74; public/features.js:1654:211 |
+| ICO-0050 | public/icons/ui/muted.svg | svg / 782 | public/app.js:1893:1104 |
+| ICO-0051 | public/icons/ui/news-outlined.svg | svg / 452 | public/app.js:52:10; public/app.js:2171:559 |
 | ICO-0052 | public/icons/ui/pay-cards-outlined.svg | svg / 298 | 0（可能由动态名称/映射引用） |
 | ICO-0053 | public/icons/ui/pay-mini-fund-outlined.svg | svg / 400 | 0（可能由动态名称/映射引用） |
 | ICO-0054 | public/icons/ui/pay-relative-cards.svg | svg / 376 | 0（可能由动态名称/映射引用） |
 | ICO-0055 | public/icons/ui/pay-vendor.svg | svg / 698 | 0（可能由动态名称/映射引用） |
 | ICO-0056 | public/icons/ui/paylogo-outlined.svg | svg / 410 | public/app.js:52:82 |
 | ICO-0057 | public/icons/ui/people-filled.svg | svg / 544 | public/contact-icons.css:10:125; public/contact-icons.css:10:171; public/index.html:24:30; public/app.js:276:424 |
-| ICO-0058 | public/icons/ui/people-outlined.svg | svg / 842 | public/app.js:44:109; public/features.js:274:36; public/features.js:433:214; src/web/app/settings-pages.js:87:78; src/web/app/settings-pages.js:88:87; src/web/app/settings-pages.js:89:78 |
+| ICO-0058 | public/icons/ui/people-outlined.svg | svg / 842 | public/app.js:44:109; public/features.js:274:36; public/features.js:421:214; src/web/app/settings-pages.js:87:78; src/web/app/settings-pages.js:88:87; src/web/app/settings-pages.js:89:78 |
 | ICO-0059 | public/icons/ui/plus-circle.svg | svg / 438 | public/app.js:45:10 |
-| ICO-0060 | public/icons/ui/plus.svg | svg / 187 | public/app.js:2119:823; public/engine-ui.js:678:125; public/engine-ui.js:689:554; public/engine-ui.js:851:138; public/features.js:514:420; public/features.js:1483:267; public/features.js:1728:122; public/model-settings.js:245:494; public/stickers.js:8:371 |
-| ICO-0061 | public/icons/ui/qrcode-outlined.svg | svg / 698 | public/waterdrop-shell.css:41:110; public/waterdrop-shell.css:41:158; public/app.js:56:12; public/app.js:2119:518; public/app.js:2138:977 |
+| ICO-0060 | public/icons/ui/plus.svg | svg / 187 | public/app.js:2147:823; public/engine-ui.js:678:125; public/engine-ui.js:689:554; public/engine-ui.js:851:138; public/features.js:502:420; public/features.js:1486:267; public/features.js:1750:122; public/model-settings.js:245:494; public/stickers.js:8:371 |
+| ICO-0061 | public/icons/ui/qrcode-outlined.svg | svg / 698 | public/waterdrop-shell.css:41:110; public/waterdrop-shell.css:41:158; public/app.js:56:12; public/app.js:2147:518; public/app.js:2166:977 |
 | ICO-0062 | public/icons/ui/scan-outlined.svg | svg / 385 | public/app.js:56:47 |
 | ICO-0063 | public/icons/ui/scan.svg | svg / 291 | public/global-ui.css:890:296; public/global-ui.css:890:352 |
-| ICO-0064 | public/icons/ui/search-outlined.svg | svg / 375 | public/app.js:45:75; public/features.js:182:95; public/features.js:452:84; public/features.js:1575:139; public/app.js:1974:216; public/app.js:2000:360; public/app.js:2098:138; public/app.js:2131:169; public/app.js:2138:139; public/app.js:2361:67; public/worldbooks.js:230:69; src/web/app/chat-actions.js:176:90; src/web/app/chat-actions.js:180:101 |
+| ICO-0064 | public/icons/ui/search-outlined.svg | svg / 375 | public/app.js:45:75; public/features.js:182:95; public/features.js:440:84; public/features.js:1578:139; public/app.js:2002:216; public/app.js:2028:360; public/app.js:2126:138; public/app.js:2159:169; public/app.js:2166:139; public/app.js:2389:67; public/worldbooks.js:231:69; src/web/app/chat-actions.js:176:90; src/web/app/chat-actions.js:180:101 |
 | ICO-0065 | public/icons/ui/setting-outlined.svg | svg / 1680 | public/app.js:51:14 |
-| ICO-0066 | public/icons/ui/sticker-outlined.svg | svg / 547 | public/app.js:48:150; public/features.js:1362:464 |
-| ICO-0067 | public/icons/ui/transfer2-outlined.svg | svg / 558 | public/app.js:54:59; public/features.js:1265:323 |
+| ICO-0066 | public/icons/ui/sticker-outlined.svg | svg / 547 | public/app.js:48:150; public/features.js:1365:464 |
+| ICO-0067 | public/icons/ui/transfer2-outlined.svg | svg / 558 | public/app.js:54:59; public/features.js:1268:323 |
 | ICO-0068 | public/icons/ui/video-call-outlined.svg | svg / 467 | public/app.js:47:118 |
-| ICO-0069 | public/icons/ui/voice-outlined.svg | svg / 742 | public/app.js:48:11; public/app.js:48:74; public/features.js:1525:165; src/web/app/chat-actions.js:656:97 |
-| ICO-0070 | public/icons/ui/voice.svg | svg / 695 | public/app.js:48:50; src/web/app/chat-actions.js:704:138; src/web/app/voice-session.js:15:100 |
-| ICO-0071 | public/icons/ui/wallet-outlined.svg | svg / 382 | public/app.js:50:46; public/features.js:1823:151 |
+| ICO-0069 | public/icons/ui/voice-outlined.svg | svg / 742 | public/app.js:48:11; public/app.js:48:74; public/features.js:1528:165; src/web/app/chat-actions.js:656:97 |
+| ICO-0070 | public/icons/ui/voice.svg | svg / 695 | public/app.js:48:50; src/web/app/chat-actions.js:711:138; src/web/app/voice-session.js:15:100 |
+| ICO-0071 | public/icons/ui/wallet-outlined.svg | svg / 382 | public/app.js:50:46; public/features.js:1845:151 |
 | ICO-0072 | public/icons/ui/waterdrop-glass.svg | svg / 7081 | public/waterdrop-shell.css:431:21 |
 | ICO-0073 | public/icons/ui/wechat.svg | svg / 249 | public/life-preview.html:9:26 |
 | ICO-0074 | public/icons/waterdrop-sakura.webp | webp / 383938 | public/global-ui.css:52:250; public/global-ui.css:502:147; public/skins.css:68:41; src/web/styles/tokens.css:51:115 |
@@ -2508,204 +2498,204 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 
 | ID | 类别 / 名称 | 目标资源或表达式 | 上下文 | 源码 |
 | --- | --- | --- | --- | --- |
-| IUS-0001 | literal-resource-url /  | /icons/pipi-192.png | :value.preview?(count>1?'['+count+'条] ':'')+messagePreview(message,role):'收到新消息',lang:'zh-CN',icon:'/icons/pipi-192.png',badge:'/icons/pipi-192.png',tag:'pipi-role-'+role.id,renotify:true,data:{roleId:role.id,messageId:message.id,revision:state.revision,scope: | public/android-page.js:473:132 |
-| IUS-0002 | literal-resource-url /  | /icons/pipi-192.png | count+'条] ':'')+messagePreview(message,role):'收到新消息',lang:'zh-CN',icon:'/icons/pipi-192.png',badge:'/icons/pipi-192.png',tag:'pipi-role-'+role.id,renotify:true,data:{roleId:role.id,messageId:message.id,revision:state.revision,scope:adapter?.sessionScope?.()}}) | public/android-page.js:473:160 |
-| IUS-0003 | literal-resource-url /  | /icons/channels.svg | aylogo-outlined'), moments:assetIcon('moment',true),channels:'<img class="icon asset-icon" src="/icons/channels.svg" alt="" aria-hidden="true">', info:assetIcon('help-outlined'), copy:'', quote:assetIcon('comment-outlined'), pin:'', transfer:assetIcon( | public/app.js:53:82 |
-| IUS-0004 | literal-resource-url /  | /icons/ui/dots.svg | lock;width:max(14px,1.15em);height:max(14px,1.15em);background-color:currentColor;-webkit-mask:url("/icons/ui/dots.svg") center/contain no-repeat;mask:url("/icons/ui/dots.svg") center/contain no-repeat;position:absolute;top:50%;left:50%;transform:translate(-50 | public/classic-controls.css:78:154 |
-| IUS-0005 | literal-resource-url /  | /icons/ui/dots.svg | ground-color:currentColor;-webkit-mask:url("/icons/ui/dots.svg") center/contain no-repeat;mask:url("/icons/ui/dots.svg") center/contain no-repeat;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#747b80;font-size:13px;font-weight:700;let | public/classic-controls.css:78:210 |
-| IUS-0006 | literal-resource-url /  | /icons/ui/check.svg | lock;width:max(14px,1.15em);height:max(14px,1.15em);background-color:currentColor;-webkit-mask:url("/icons/ui/check.svg") center/contain no-repeat;mask:url("/icons/ui/check.svg") center/contain no-repeat;position:absolute;top:50%;right:11px;transform:translate | public/classic-settings.css:377:196 |
-| IUS-0007 | literal-resource-url /  | /icons/ui/check.svg | round-color:currentColor;-webkit-mask:url("/icons/ui/check.svg") center/contain no-repeat;mask:url("/icons/ui/check.svg") center/contain no-repeat;position:absolute;top:50%;right:11px;transform:translateY(-50%);color:var(--green);font-weight:700} body .pt-prof | public/classic-settings.css:377:253 |
-| IUS-0008 | literal-resource-url /  | /icons/ui/people-filled.svg | oute=contacts] .contacts [data-action=new-friends]>.contact-tool>.mask-icon{-webkit-mask-image:url('/icons/ui/people-filled.svg');mask-image:url('/icons/ui/people-filled.svg');transform:translateX(-3px)} #view[data-route=contacts] .contacts [data-action=new-fr | public/contact-icons.css:10:125 |
-| IUS-0009 | literal-resource-url /  | /icons/ui/people-filled.svg | nds]>.contact-tool>.mask-icon{-webkit-mask-image:url('/icons/ui/people-filled.svg');mask-image:url('/icons/ui/people-filled.svg');transform:translateX(-3px)} #view[data-route=contacts] .contacts [data-action=new-friends]>.contact-tool:after, .view-stack-layer[ | public/contact-icons.css:10:171 |
-| IUS-0010 | literal-resource-url /  | /icons/contacts/group-filled.svg | ute=contacts] .contacts [data-action=coming-group]>.contact-tool>.mask-icon{-webkit-mask-image:url('/icons/contacts/group-filled.svg');mask-image:url('/icons/contacts/group-filled.svg')} #view[data-route=contacts] .contacts [data-action=contact-tags]>.contact- | public/contact-icons.css:16:126 |
-| IUS-0011 | literal-resource-url /  | /icons/contacts/group-filled.svg | .contact-tool>.mask-icon{-webkit-mask-image:url('/icons/contacts/group-filled.svg');mask-image:url('/icons/contacts/group-filled.svg')} #view[data-route=contacts] .contacts [data-action=contact-tags]>.contact-tool, .view-stack-layer[data-route=contacts] .conta | public/contact-icons.css:16:177 |
-| IUS-0012 | literal-resource-url /  | /icons/contacts/tag-filled.svg | ute=contacts] .contacts [data-action=contact-tags]>.contact-tool>.mask-icon{-webkit-mask-image:url('/icons/contacts/tag-filled.svg');mask-image:url('/icons/contacts/tag-filled.svg')} #view[data-route=contacts] .contacts [data-action=coming-official]>.contact-t | public/contact-icons.css:20:126 |
-| IUS-0013 | literal-resource-url /  | /icons/contacts/tag-filled.svg | ]>.contact-tool>.mask-icon{-webkit-mask-image:url('/icons/contacts/tag-filled.svg');mask-image:url('/icons/contacts/tag-filled.svg')} #view[data-route=contacts] .contacts [data-action=coming-official]>.contact-tool, .view-stack-layer[data-route=contacts] .cont | public/contact-icons.css:20:175 |
-| IUS-0014 | literal-resource-url /  | /icons/contacts/public-account.svg | =contacts] .contacts [data-action=coming-official]>.contact-tool>.mask-icon{-webkit-mask-image:url('/icons/contacts/public-account.svg');mask-image:url('/icons/contacts/public-account.svg');-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-rep | public/contact-icons.css:24:129 |
-| IUS-0015 | literal-resource-url /  | /icons/contacts/public-account.svg | ontact-tool>.mask-icon{-webkit-mask-image:url('/icons/contacts/public-account.svg');mask-image:url('/icons/contacts/public-account.svg');-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:cente | public/contact-icons.css:24:182 |
-| IUS-0016 | literal-resource-url /  | /icons/contacts/service-account.svg | ts] .contacts [data-action=coming-service-account]>.contact-tool>.mask-icon{-webkit-mask-image:url('/icons/contacts/service-account.svg');mask-image:url('/icons/contacts/service-account.svg');-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-r | public/contact-icons.css:28:136 |
-| IUS-0017 | literal-resource-url /  | /icons/contacts/service-account.svg | ntact-tool>.mask-icon{-webkit-mask-image:url('/icons/contacts/service-account.svg');mask-image:url('/icons/contacts/service-account.svg');-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:cent | public/contact-icons.css:28:190 |
-| IUS-0018 | literal-resource-url /  | /icons/emoji-noto.webp | skin emoji sprite: Microsoft Fluent Emoji 3D (MIT). 'use strict'; window.PipiEmojiSprite = {"url":"/icons/emoji-noto.webp","waterdropUrl":"/icons/emoji-fluent3d.webp","size":240}; window.PipiEmoji = Object.freeze([ { "token": "[微笑]", "label": "微笑", | public/emoji.js:5:34 |
-| IUS-0019 | literal-resource-url /  | /icons/emoji-fluent3d.webp | ji 3D (MIT). 'use strict'; window.PipiEmojiSprite = {"url":"/icons/emoji-noto.webp","waterdropUrl":"/icons/emoji-fluent3d.webp","size":240}; window.PipiEmoji = Object.freeze([ { "token": "[微笑]", "label": "微笑", "row": 0, "col": 0, "x": 0, | public/emoji.js:5:74 |
-| IUS-0020 | literal-resource-url /  | /icons/waterdrop-sakura.webp | paper:rgba(255,255,255,.24); --wd-card-shadow:var(--shadow-card); --waterdrop-sakura-wallpaper:url("/icons/waterdrop-sakura.webp"); } html[data-skin="waterdrop"] { --glass-fixed-filter:blur(8px) saturate(205%); --glass-scroll-filter:blur(4.5px) saturate(205%); | public/global-ui.css:52:250 |
-| IUS-0021 | literal-resource-url /  | /icons/ui/album-outlined.svg | { content:"";width:22px;height:22px;background:var(--lb-picker-icon,#495a54); -webkit-mask:url("/icons/ui/album-outlined.svg") center/contain no-repeat; mask:url("/icons/ui/album-outlined.svg") center/contain no-repeat; } .view.pt-basic-view .lb-image-av | public/global-ui.css:258:21 |
-| IUS-0022 | literal-resource-url /  | /icons/ui/album-outlined.svg | ,#495a54); -webkit-mask:url("/icons/ui/album-outlined.svg") center/contain no-repeat; mask:url("/icons/ui/album-outlined.svg") center/contain no-repeat; } .view.pt-basic-view .lb-image-avatar .lb-image-picture {overflow:visible} .view.pt-basic-view .lb-ima | public/global-ui.css:259:13 |
-| IUS-0023 | literal-resource-url /  | /icons/ui/chevron-right.svg | lock;width:max(14px,1.15em);height:max(14px,1.15em);background-color:currentColor;-webkit-mask:url("/icons/ui/chevron-right.svg") center/contain no-repeat;mask:url("/icons/ui/chevron-right.svg") center/contain no-repeat;color:#b2b2b2;} #view .model-context-det | public/global-ui.css:484:610 |
-| IUS-0024 | literal-resource-url /  | /icons/ui/chevron-right.svg | lor:currentColor;-webkit-mask:url("/icons/ui/chevron-right.svg") center/contain no-repeat;mask:url("/icons/ui/chevron-right.svg") center/contain no-repeat;color:#b2b2b2;} #view .model-context-details[open] summary::after, .phone-shell > .view-stack-layer .mode | public/global-ui.css:484:675 |
-| IUS-0025 | literal-resource-url /  | /icons/waterdrop-sakura.webp | p"], .phone-shell > .view-stack-layer .skin-sample[data-preview-skin="waterdrop"] { background:url("/icons/waterdrop-sakura.webp") center / cover no-repeat #a8b8b6; } #view .skin-option-caption, .phone-shell > .view-stack-layer .skin-option-caption {align-item | public/global-ui.css:502:147 |
-| IUS-0026 | literal-resource-url /  | /icons/ui/check.svg | lock;width:max(14px,1.15em);height:max(14px,1.15em);background-color:currentColor;-webkit-mask:url("/icons/ui/check.svg") center/contain no-repeat;mask:url("/icons/ui/check.svg") center/contain no-repeat;} #toast.toast-error::before {content:"";display:inline- | public/global-ui.css:520:249 |
-| IUS-0027 | literal-resource-url /  | /icons/ui/check.svg | round-color:currentColor;-webkit-mask:url("/icons/ui/check.svg") center/contain no-repeat;mask:url("/icons/ui/check.svg") center/contain no-repeat;} #toast.toast-error::before {content:"";display:inline-block;width:max(14px,1.15em);height:max(14px,1.15em);back | public/global-ui.css:520:306 |
-| IUS-0028 | literal-resource-url /  | /icons/ui/alert.svg | lock;width:max(14px,1.15em);height:max(14px,1.15em);background-color:currentColor;-webkit-mask:url("/icons/ui/alert.svg") center/contain no-repeat;mask:url("/icons/ui/alert.svg") center/contain no-repeat;} #overlay .sheet-actions .sheet-action {justify-content | public/global-ui.css:521:156 |
-| IUS-0029 | literal-resource-url /  | /icons/ui/alert.svg | round-color:currentColor;-webkit-mask:url("/icons/ui/alert.svg") center/contain no-repeat;mask:url("/icons/ui/alert.svg") center/contain no-repeat;} #overlay .sheet-actions .sheet-action {justify-content:center;} #overlay .sheet-actions .sheet-action .icon {di | public/global-ui.css:521:213 |
-| IUS-0030 | literal-resource-url /  | /icons/ui/chevron-right.svg | lock;width:max(14px,1.15em);height:max(14px,1.15em);background-color:currentColor;-webkit-mask:url("/icons/ui/chevron-right.svg") center/contain no-repeat;mask:url("/icons/ui/chevron-right.svg") center/contain no-repeat;float:right;} .model-parameters[open] > | public/global-ui.css:862:164 |
-| IUS-0031 | literal-resource-url /  | /icons/ui/chevron-right.svg | lor:currentColor;-webkit-mask:url("/icons/ui/chevron-right.svg") center/contain no-repeat;mask:url("/icons/ui/chevron-right.svg") center/contain no-repeat;float:right;} .model-parameters[open] > summary::after {transform:rotate(90deg);} /* Status, conversatio | public/global-ui.css:862:229 |
-| IUS-0032 | literal-resource-url /  | /icons/ui/scan.svg | an"] .cell-icon::after {content:"";width:22px;height:22px;background:currentColor;-webkit-mask:url('/icons/ui/scan.svg') center/contain no-repeat;mask:url('/icons/ui/scan.svg') center/contain no-repeat;} #view .classic-chat-filters .filter-label, .phone-shell | public/global-ui.css:890:296 |
-| IUS-0033 | literal-resource-url /  | /icons/ui/scan.svg | x;background:currentColor;-webkit-mask:url('/icons/ui/scan.svg') center/contain no-repeat;mask:url('/icons/ui/scan.svg') center/contain no-repeat;} #view .classic-chat-filters .filter-label, .phone-shell > .view-stack-layer .classic-chat-filters .filter-label | public/global-ui.css:890:352 |
-| IUS-0034 | literal-resource-url /  | /icons/ui/add-outlined.svg | body .view-stack-layer > .topbar [data-rp-action="create-menu"] > .icon { -webkit-mask-image:url('/icons/ui/add-outlined.svg'); mask-image:url('/icons/ui/add-outlined.svg'); width:21px; height:21px; } html[data-skin="waterdrop"] body #view:not([data-route= | public/global-ui.css:1779:27 |
-| IUS-0035 | literal-resource-url /  | /icons/ui/add-outlined.svg | on="create-menu"] > .icon { -webkit-mask-image:url('/icons/ui/add-outlined.svg'); mask-image:url('/icons/ui/add-outlined.svg'); width:21px; height:21px; } html[data-skin="waterdrop"] body #view:not([data-route="chat"]) .cell-title, html[data-skin="waterdro | public/global-ui.css:1779:73 |
-| IUS-0036 | literal-resource-url /  | /icons/ui/people-filled.svg | pt> <script src="/local-cache.js?v=1"></script> <title>屁屁机</title> <link rel="prefetch" href="/icons/ui/people-filled.svg?v=0.16.2" as="image" type="image/svg+xml" crossorigin> <link rel="icon" href="/icons/pipi.svg" type="image/svg+xml"> <link rel=" | public/index.html:24:30 |
-| IUS-0037 | literal-resource-url /  | /icons/pipi.svg | i/people-filled.svg?v=0.16.2" as="image" type="image/svg+xml" crossorigin> <link rel="icon" href="/icons/pipi.svg" type="image/svg+xml"> <link rel="manifest" href="/manifest.webmanifest"> <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" si | public/index.html:25:26 |
-| IUS-0038 | literal-resource-url /  | /icons/apple-touch-icon.png | svg+xml"> <link rel="manifest" href="/manifest.webmanifest"> <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" sizes="180x180"> <link rel="stylesheet" href="/tokens.css"> <link rel="stylesheet" href="/vendor/weui.min.css?v=0.12.0"> <lin | public/index.html:27:38 |
-| IUS-0039 | literal-resource-url /  | /icons/ui/wechat.svg | <meta name="color-scheme" content="light"> <title>屁屁机 · 生活隔离验收</title> <link rel="icon" href="/icons/ui/wechat.svg?v=0.16.2" type="image/svg+xml"> <link rel="stylesheet" href="/vendor/weui.min.css?v=0.12.0"> <link rel="stylesheet" href="/styles.css?v | public/life-preview.html:9:26 |
-| IUS-0040 | literal-resource-url /  | /icons/ui/moment.svg | dth:17px;height:17px} .life-navigation .life-moments-mark{background:currentColor;-webkit-mask:url('/icons/ui/moment.svg') center/contain no-repeat;mask:url('/icons/ui/moment.svg') center/contain no-repeat} .life-navigation .life-wardrobe-mark{background:curre | public/life-ui.css:12:79 |
-| IUS-0041 | literal-resource-url /  | /icons/ui/moment.svg | background:currentColor;-webkit-mask:url('/icons/ui/moment.svg') center/contain no-repeat;mask:url('/icons/ui/moment.svg') center/contain no-repeat} .life-navigation .life-wardrobe-mark{background:currentColor;-webkit-mask:url('/vendor/native-icons/shopping.sv | public/life-ui.css:12:137 |
-| IUS-0042 | literal-resource-url /  | /vendor/native-icons/shopping.svg | r/contain no-repeat} .life-navigation .life-wardrobe-mark{background:currentColor;-webkit-mask:url('/vendor/native-icons/shopping.svg') center/contain no-repeat;mask:url('/vendor/native-icons/shopping.svg') center/contain no-repeat} .life-navigation .chat-mark | public/life-ui.css:13:80 |
-| IUS-0043 | literal-resource-url /  | /vendor/native-icons/shopping.svg | rrentColor;-webkit-mask:url('/vendor/native-icons/shopping.svg') center/contain no-repeat;mask:url('/vendor/native-icons/shopping.svg') center/contain no-repeat} .life-navigation .chat-mark{fill:none;stroke:currentColor;stroke-width:1.8} .life-card{margin:8px | public/life-ui.css:13:151 |
-| IUS-0044 | literal-resource-url /  | /icons/waterdrop-sakura.webp | in-option:not(.skin-option-locked):active{transform:none} } :root{--waterdrop-sakura-wallpaper:url("/icons/waterdrop-sakura.webp")} .skin-sample[data-preview-skin="waterdrop"]{background:#a8b8b6 var(--waterdrop-sakura-wallpaper) center / cover no-repeat;color: | public/skins.css:68:41 |
-| IUS-0045 | literal-resource-url /  | /icons/ui/album-outlined.svg | pired-preview.is-placeholder::after{content:"";display:block;width:100%;height:100%;background:url('/icons/ui/album-outlined.svg') center/65% no-repeat;opacity:.55} .expired-voice{color:#414b56;font-size:13px} .expired-voice>:not([hidden])~:not([hidden]){margi | public/storage-ui.css:23:110 |
-| IUS-0046 | literal-resource-url /  | /icons/emoji-noto.webp | rse)} .wechat-emoji{display:inline-block;width:24px;height:24px;flex-shrink:0;background-image:url('/icons/emoji-noto.webp');background-size:240px 264px;background-repeat:no-repeat;vertical-align:-5px;transform-origin:center} html[data-skin="waterdrop"] .wecha | public/styles.css:643:95 |
-| IUS-0047 | literal-resource-url /  | /icons/emoji-fluent3d.webp | align:-5px;transform-origin:center} html[data-skin="waterdrop"] .wechat-emoji{background-image:url('/icons/emoji-fluent3d.webp')} .wechat-emoji.inline-emoji{transform:scale(.9);margin:0 1px} .emoji-panel button .wechat-emoji{vertical-align:middle} .emoji-panel | public/styles.css:644:65 |
-| IUS-0048 | literal-resource-url /  | /icons/pipi-192.png | a?.revision,scope:item.data?.scope,messageId:item.data?.messageId},silent:true,renotify:false,icon:'/icons/pipi-192.png',badge:'/icons/pipi-192.png' }); }catch{item.close();} } } async function setNotificationPrivacy(id,data){ let record=await re | public/sw.js:148:152 |
-| IUS-0049 | literal-resource-url /  | /icons/pipi-192.png | .scope,messageId:item.data?.messageId},silent:true,renotify:false,icon:'/icons/pipi-192.png',badge:'/icons/pipi-192.png' }); }catch{item.close();} } } async function setNotificationPrivacy(id,data){ let record=await registry(); const scope=data | public/sw.js:148:180 |
-| IUS-0050 | literal-resource-url /  | /icons/pipi-192.png | .registration.showNotification('消息状态已更新',{ tag:'pipi-status',silent:true,renotify:false,icon:'/icons/pipi-192.png',data:{} }); return; } const showName=bound&&record.privacy?.showName===true&&payload.showName===true; const preview=bound&&re | public/sw.js:218:58 |
-| IUS-0051 | literal-resource-url /  | /icons/pipi-192.png | :(test?'pipi-push-test':'pipi-push'), renotify:!duplicate,...(duplicate?{silent:true}:{}),icon:'/icons/pipi-192.png',badge:'/icons/pipi-192.png', data:roleId?{roleId,revision:payload.revision,scope:payload.scope,messageId}:{} }),applyBadge(badge)]); | public/sw.js:237:63 |
-| IUS-0052 | literal-resource-url /  | /icons/pipi-192.png | i-push'), renotify:!duplicate,...(duplicate?{silent:true}:{}),icon:'/icons/pipi-192.png',badge:'/icons/pipi-192.png', data:roleId?{roleId,revision:payload.revision,scope:payload.scope,messageId}:{} }),applyBadge(badge)]); } self.addEventListener('pus | public/sw.js:237:91 |
-| IUS-0053 | literal-resource-url /  | /icons/ui/add-outlined.svg | n="waterdrop"] .view-stack-layer > .topbar [data-action="new-menu"] > .icon{-webkit-mask-image:url('/icons/ui/add-outlined.svg');mask-image:url('/icons/ui/add-outlined.svg');width:21px;height:21px} html[data-skin="waterdrop"] #overlay .top-menu{right:16px;widt | public/waterdrop-shell.css:31:114 |
-| IUS-0054 | literal-resource-url /  | /icons/ui/add-outlined.svg | ata-action="new-menu"] > .icon{-webkit-mask-image:url('/icons/ui/add-outlined.svg');mask-image:url('/icons/ui/add-outlined.svg');width:21px;height:21px} html[data-skin="waterdrop"] #overlay .top-menu{right:16px;width:164px;padding:6px;border:1px solid rgba(255 | public/waterdrop-shell.css:31:159 |
-| IUS-0055 | literal-resource-url /  | /icons/ui/qrcode-outlined.svg | -skin="waterdrop"] #overlay .top-menu [data-menu-action="coming-pay"] .icon{-webkit-mask-image:url('/icons/ui/qrcode-outlined.svg');mask-image:url('/icons/ui/qrcode-outlined.svg')} /* Fade only the wallpaper under Android navigation keys, never the controls. * | public/waterdrop-shell.css:41:110 |
-| IUS-0056 | literal-resource-url /  | /icons/ui/qrcode-outlined.svg | -action="coming-pay"] .icon{-webkit-mask-image:url('/icons/ui/qrcode-outlined.svg');mask-image:url('/icons/ui/qrcode-outlined.svg')} /* Fade only the wallpaper under Android navigation keys, never the controls. */ html[data-skin="waterdrop"]{--wd-navigation-ca | public/waterdrop-shell.css:41:158 |
-| IUS-0057 | literal-resource-url /  | /icons/ui/waterdrop-glass.svg | including in the outgoing view during a swipe. */ html[data-skin="waterdrop"] { --wd-symbols:url("/icons/ui/waterdrop-glass.svg"); } html[data-skin="waterdrop"] .bottom-tabs .tab::before, html[data-skin="waterdrop"] .me-content .cell-icon::before, html[data- | public/waterdrop-shell.css:431:21 |
-| IUS-0058 | literal-resource-url /  | /icons/waterdrop-sakura.webp | radial-gradient(circle at 80% 10%, rgba(236, 246, 244, 0.14) 0%, rgba(236, 246, 244, 0) 46%), url("/icons/waterdrop-sakura.webp") center / cover no-repeat #a8b8b6; --search-highlight-bg: rgba(44,91,102,.16); --search-highlight-ink: #204650; --bg-canvas: | src/web/styles/tokens.css:51:115 |
-| IUS-0059 | icon-helper-call / assetIcon | /icons/ui/address-book-outlined.svg | <top-level> | public/app.js:44:29 |
-| IUS-0060 | icon-helper-call / assetIcon | /icons/ui/discover-outlined.svg | <top-level> | public/app.js:44:74 |
-| IUS-0061 | icon-helper-call / assetIcon | /icons/ui/people-outlined.svg | <top-level> | public/app.js:44:109 |
-| IUS-0062 | icon-helper-call / assetIcon | /icons/ui/plus-circle.svg | <top-level> | public/app.js:45:10 |
-| IUS-0063 | icon-helper-call / assetIcon | /icons/ui/add2-outlined.svg | <top-level> | public/app.js:45:40 |
-| IUS-0064 | icon-helper-call / assetIcon | /icons/ui/search-outlined.svg | <top-level> | public/app.js:45:75 |
-| IUS-0065 | icon-helper-call / assetIcon | /icons/ui/arrow-outlined.svg | <top-level> | public/app.js:46:13 |
-| IUS-0066 | icon-helper-call / assetIcon | /icons/ui/close-outlined.svg | <top-level> | public/app.js:47:11 |
-| IUS-0067 | icon-helper-call / assetIcon | /icons/ui/album-outlined.svg | <top-level> | public/app.js:47:46 |
-| IUS-0068 | icon-helper-call / assetIcon | /icons/ui/camera-outlined.svg | <top-level> | public/app.js:47:82 |
-| IUS-0069 | icon-helper-call / assetIcon | /icons/ui/video-call-outlined.svg | <top-level> | public/app.js:47:118 |
-| IUS-0070 | icon-helper-call / assetIcon | /icons/ui/voice-outlined.svg | <top-level> | public/app.js:48:11 |
-| IUS-0071 | icon-helper-call / assetIcon | /icons/ui/voice.svg | <top-level> | public/app.js:48:50 |
-| IUS-0072 | icon-helper-call / assetIcon | /icons/ui/voice-outlined.svg | <top-level> | public/app.js:48:74 |
-| IUS-0073 | icon-helper-call / assetIcon | /icons/ui/keyboard-outlined.svg | <top-level> | public/app.js:48:112 |
-| IUS-0074 | icon-helper-call / assetIcon | /icons/ui/sticker-outlined.svg | <top-level> | public/app.js:48:150 |
-| IUS-0075 | icon-helper-call / assetIcon | /icons/ui/like-outlined.svg | <top-level> | public/app.js:50:11 |
-| IUS-0076 | icon-helper-call / assetIcon | /icons/ui/wallet-outlined.svg | <top-level> | public/app.js:50:46 |
-| IUS-0077 | icon-helper-call / assetIcon | /icons/ui/favorites.svg | <top-level> | public/app.js:50:88 |
-| IUS-0078 | icon-helper-call / assetIcon | /icons/ui/favorites.svg | <top-level> | public/app.js:50:167 |
-| IUS-0079 | icon-helper-call / assetIcon | /icons/ui/album-filled.svg | <top-level> | public/app.js:50:201 |
-| IUS-0080 | icon-helper-call / assetIcon | /icons/ui/camera-filled.svg | <top-level> | public/app.js:50:239 |
-| IUS-0081 | icon-helper-call / nativeIcon | /vendor/native-icons/tool-me-filled.svg | <top-level> | public/app.js:50:279 |
-| IUS-0082 | icon-helper-call / nativeIcon | /vendor/native-icons/tool-video-call-filled.svg | <top-level> | public/app.js:50:369 |
-| IUS-0083 | icon-helper-call / nativeIcon | /vendor/native-icons/tool-location-filled.svg | <top-level> | public/app.js:50:420 |
-| IUS-0084 | icon-helper-call / nativeIcon | /vendor/native-icons/tool-mike-filled.svg | <top-level> | public/app.js:50:466 |
-| IUS-0085 | icon-helper-call / nativeIcon | /vendor/native-icons/tool-folder-filled.svg | <top-level> | public/app.js:50:507 |
-| IUS-0086 | icon-helper-call / assetIcon | /icons/ui/setting-outlined.svg | <top-level> | public/app.js:51:14 |
-| IUS-0087 | icon-helper-call / assetIcon | /icons/ui/done-filled.svg | <top-level> | public/app.js:51:51 |
-| IUS-0088 | icon-helper-call / assetIcon | /icons/ui/news-outlined.svg | <top-level> | public/app.js:52:10 |
-| IUS-0089 | icon-helper-call / assetIcon | /icons/ui/more-2-outlined.svg | <top-level> | public/app.js:52:43 |
-| IUS-0090 | icon-helper-call / assetIcon | /icons/ui/paylogo-outlined.svg | <top-level> | public/app.js:52:82 |
-| IUS-0091 | icon-helper-call / assetIcon | /icons/ui/moment.svg | <top-level> | public/app.js:53:13 |
-| IUS-0092 | icon-helper-call / assetIcon | /icons/ui/help-outlined.svg | <top-level> | public/app.js:53:137 |
-| IUS-0093 | icon-helper-call / assetIcon | /icons/ui/comment-outlined.svg | <top-level> | public/app.js:54:11 |
-| IUS-0094 | icon-helper-call / assetIcon | /icons/ui/transfer2-outlined.svg | <top-level> | public/app.js:54:59 |
-| IUS-0095 | icon-helper-call / assetIcon | /icons/ui/done2-outlined.svg | <top-level> | public/app.js:55:10 |
-| IUS-0096 | icon-helper-call / assetIcon | /icons/ui/display-mobile-outlined.svg | <top-level> | public/app.js:55:45 |
-| IUS-0097 | icon-helper-call / assetIcon | /icons/ui/back-filled.svg | <top-level> | public/app.js:55:90 |
-| IUS-0098 | icon-helper-call / assetIcon | /icons/ui/qrcode-outlined.svg | <top-level> | public/app.js:56:12 |
-| IUS-0099 | icon-helper-call / assetIcon | /icons/ui/scan-outlined.svg | <top-level> | public/app.js:56:47 |
-| IUS-0100 | icon-helper-call / assetIcon | /icons/ui/add-friend-outlined.svg | <top-level> | public/app.js:56:85 |
-| IUS-0101 | icon-helper-call / assetIcon | /icons/ui/games.svg | <top-level> | public/app.js:63:15 |
-| IUS-0102 | icon-helper-call / assetIcon | /icons/ui/mini-program-2-outlined.svg | <top-level> | public/app.js:64:21 |
-| IUS-0103 | icon-helper-call / nativeIcon | name | <top-level> | public/app.js:81:154 |
-| IUS-0104 | icon-helper-call / nativeIcon | /vendor/native-icons/contact-card.svg | <top-level> | public/app.js:81:187 |
-| IUS-0105 | icon-helper-call / assetIcon | /icons/ui/people-filled.svg | avatar | public/app.js:276:424 |
-| IUS-0106 | icon-helper-call / assetIcon | /icons/ui/muted.svg | renderConversation | public/app.js:1865:1104 |
-| IUS-0107 | icon-helper-call / uiIcon | /icons/ui/plus.svg | renderMe | public/app.js:2119:823 |
-| IUS-0108 | icon-helper-call / assetIcon | /icons/ui/add-outlined.svg | renderChatInfo | public/app.js:2127:384 |
-| IUS-0109 | icon-helper-call / assetIcon | /icons/ui/backspace.svg | renderEmojiBoard | public/app.js:2365:192 |
-| IUS-0110 | icon-helper-call / uiIcon | /icons/ui/plus.svg | renderRefSlots | public/engine-ui.js:678:125 |
-| IUS-0111 | icon-helper-call / uiIcon | /icons/ui/plus.svg | renderRoleReferences | public/engine-ui.js:689:554 |
-| IUS-0112 | icon-helper-call / uiIcon | /icons/ui/plus.svg | renderLifeMemories | public/engine-ui.js:851:138 |
-| IUS-0113 | icon-helper-call / uiIcon | plus | renderStickers | public/engine-ui.js:907:148 |
-| IUS-0114 | icon-helper-call / uiIcon | close | renderStickers | public/engine-ui.js:910:250 |
-| IUS-0115 | icon-helper-call / icon | chevron | renderMomentAlbum | public/features.js:116:259 |
-| IUS-0116 | icon-helper-call / icon | chevron | renderMomentAlbum | public/features.js:116:459 |
-| IUS-0117 | icon-helper-call / icon | chevron | renderMomentAlbum | public/features.js:116:621 |
-| IUS-0118 | icon-helper-call / icon | chevron | renderMomentAlbum | public/features.js:119:106 |
-| IUS-0119 | icon-helper-call / nativeIcon | /icons/ui/camera-filled.svg | renderOwnTimeline | public/features.js:178:511 |
-| IUS-0120 | icon-helper-call / nativeIcon | /icons/ui/search-outlined.svg | searchOwnMoments | public/features.js:182:95 |
-| IUS-0121 | icon-helper-call / icon | chevron | unreadBanner | public/features.js:230:86 |
-| IUS-0122 | icon-helper-call / nativeIcon | /icons/ui/people-outlined.svg | postVisibilityBadge | public/features.js:274:36 |
-| IUS-0123 | icon-helper-call / nativeIcon | /icons/ui/like-outlined.svg | postControls | public/features.js:290:122 |
-| IUS-0124 | icon-helper-call / nativeIcon | /icons/ui/comment-outlined.svg | postControls | public/features.js:291:84 |
-| IUS-0125 | icon-helper-call / nativeIcon | /icons/ui/more-filled.svg | postControls | public/features.js:292:74 |
-| IUS-0126 | icon-helper-call / nativeIcon | /icons/ui/like-outlined.svg | renderMomentReactions | public/features.js:322:48 |
-| IUS-0127 | icon-helper-call / icon | tag | pickMomentTags | public/features.js:433:199 |
-| IUS-0128 | icon-helper-call / nativeIcon | /icons/ui/people-outlined.svg | pickMomentTags | public/features.js:433:214 |
-| IUS-0129 | icon-helper-call / nativeIcon | /icons/ui/search-outlined.svg | pickMomentFriends | public/features.js:452:84 |
-| IUS-0130 | icon-helper-call / icon | chevron | pickMomentFriends | public/features.js:452:301 |
-| IUS-0131 | icon-helper-call / uiIcon | /icons/ui/check.svg | pickMomentPrivacy | public/features.js:475:447 |
-| IUS-0132 | icon-helper-call / icon | chevron | pickMomentPrivacy | public/features.js:475:650 |
-| IUS-0133 | icon-helper-call / icon | chevron | pickMomentPrivacy | public/features.js:475:741 |
-| IUS-0134 | icon-helper-call / uiIcon | /icons/ui/plus.svg | composeMoment | public/features.js:514:420 |
-| IUS-0135 | icon-helper-call / icon | location | composeMoment | public/features.js:514:608 |
-| IUS-0136 | icon-helper-call / icon | chevron | composeMoment | public/features.js:514:953 |
-| IUS-0137 | icon-helper-call / icon | chevron | composeMoment | public/features.js:514:1169 |
-| IUS-0138 | icon-helper-call / icon | close | drawImages | public/features.js:537:379 |
-| IUS-0139 | icon-helper-call / icon | back | drawImages | public/features.js:537:560 |
-| IUS-0140 | icon-helper-call / icon | chevron | drawImages | public/features.js:537:753 |
-| IUS-0141 | icon-helper-call / icon | chevron | composeMoment | public/features.js:569:141 |
-| IUS-0142 | icon-helper-call / icon | chevron | manageMoments | public/features.js:594:351 |
-| IUS-0143 | icon-helper-call / icon | search | bindMoments | public/features.js:977:155 |
-| IUS-0144 | icon-helper-call / icon | more | bindMoments | public/features.js:977:257 |
-| IUS-0145 | icon-helper-call / icon | camera | renderLedger | public/features.js:1101:555 |
-| IUS-0146 | icon-helper-call / icon | book | renderLedger | public/features.js:1101:1248 |
-| IUS-0147 | icon-helper-call / icon | camera | recognizeLedger | public/features.js:1120:102 |
-| IUS-0148 | icon-helper-call / nativeIcon | /icons/ui/coin-outlined.svg | renderWallet | public/features.js:1198:7 |
-| IUS-0149 | icon-helper-call / icon | chevron | renderWallet | public/features.js:1198:84 |
-| IUS-0150 | icon-helper-call / nativeIcon | /icons/ui/coin-filled.svg | walletBalance | public/features.js:1231:35 |
-| IUS-0151 | icon-helper-call / icon | redpacket | walletBillRows | public/features.js:1265:303 |
-| IUS-0152 | icon-helper-call / nativeIcon | /icons/ui/transfer2-outlined.svg | walletBillRows | public/features.js:1265:323 |
-| IUS-0153 | icon-helper-call / icon | transfer | walletTransactionInnerHtml | public/features.js:1283:68 |
-| IUS-0154 | icon-helper-call / icon | chevron | walletTransactionInnerHtml | public/features.js:1284:312 |
-| IUS-0155 | icon-helper-call / icon | chevron | walletTransfer | public/features.js:1341:235 |
-| IUS-0156 | icon-helper-call / nativeIcon | /icons/ui/sticker-outlined.svg | walletTransfer | public/features.js:1362:464 |
-| IUS-0157 | icon-helper-call / icon | close | walletTransfer | public/features.js:1362:611 |
-| IUS-0158 | icon-helper-call / icon | chevron | walletTransfer | public/features.js:1362:736 |
-| IUS-0159 | icon-helper-call / icon | search | walletTransfer | public/features.js:1362:1207 |
-| IUS-0160 | icon-helper-call / icon | heart | walletTransfer | public/features.js:1362:1333 |
-| IUS-0161 | icon-helper-call / icon | chevron | walletTransfer | public/features.js:1362:1421 |
-| IUS-0162 | icon-helper-call / uiIcon | /icons/ui/plus.svg | drawStickers | public/features.js:1483:267 |
-| IUS-0163 | icon-helper-call / icon | camera | drawStickers | public/features.js:1484:93 |
-| IUS-0164 | icon-helper-call / nativeIcon | /icons/ui/voice-outlined.svg | favoriteBody | public/features.js:1525:165 |
-| IUS-0165 | icon-helper-call / nativeIcon | /icons/ui/favorites.svg | html | public/features.js:1562:572 |
-| IUS-0166 | icon-helper-call / nativeIcon | /icons/ui/search-outlined.svg | renderFavorites | public/features.js:1575:139 |
-| IUS-0167 | icon-helper-call / nativeIcon | /icons/ui/more-filled.svg | paintFavoriteDetail | public/features.js:1632:211 |
-| IUS-0168 | icon-helper-call / icon | close | noteTodoFields | public/features.js:1645:285 |
-| IUS-0169 | icon-helper-call / icon | close | drawImages | public/features.js:1675:337 |
-| IUS-0170 | icon-helper-call / uiIcon | /icons/ui/plus.svg | bindFavorites | public/features.js:1728:122 |
-| IUS-0171 | icon-helper-call / nativeIcon | /icons/ui/wallet-outlined.svg | renderServices | public/features.js:1823:151 |
-| IUS-0172 | icon-helper-call / icon | book | renderServices | public/features.js:1823:331 |
-| IUS-0173 | icon-helper-call / icon | template.icon\|\|'connection' | mark | public/model-settings.js:49:182 |
-| IUS-0174 | icon-helper-call / icon | plug | rows | public/model-settings.js:242:126 |
-| IUS-0175 | icon-helper-call / icon | settings | rows | public/model-settings.js:243:52 |
-| IUS-0176 | icon-helper-call / icon | remove | rows | public/model-settings.js:243:115 |
-| IUS-0177 | icon-helper-call / uiIcon | /icons/ui/plus.svg | rows | public/model-settings.js:245:494 |
-| IUS-0178 | icon-helper-call / icon | down | sourceCard | public/model-settings.js:252:332 |
-| IUS-0179 | icon-helper-call / icon | plug | overview | public/model-settings.js:357:78 |
-| IUS-0180 | icon-helper-call / uiIcon | plus | groupBody | public/model-settings.js:363:35 |
-| IUS-0181 | icon-helper-call / icon | site | render | public/model-settings.js:374:108 |
-| IUS-0182 | icon-helper-call / icon | up | paint | public/model-settings.js:976:582 |
-| IUS-0183 | icon-helper-call / icon | down | paint | public/model-settings.js:976:754 |
-| IUS-0184 | icon-helper-call / uiIcon | /icons/ui/check.svg | paintProbe | public/model-settings.js:1069:73 |
-| IUS-0185 | icon-helper-call / uiIcon | /icons/ui/chevron-left.svg | paint | public/picker-sheet.js:71:174 |
-| IUS-0186 | icon-helper-call / uiIcon | /icons/ui/chevron-right.svg | paint | public/picker-sheet.js:71:360 |
-| IUS-0187 | icon-helper-call / uiIcon | /icons/ui/plus.svg | render | public/stickers.js:8:371 |
-| IUS-0188 | icon-helper-call / uiIcon | /icons/ui/close.svg | render | public/stickers.js:8:711 |
-| IUS-0189 | icon-helper-call / icon | success?'success':'error' | statusMark | public/usage-ui.js:27:86 |
-| IUS-0190 | icon-helper-call / icon | down | usageToolbar | public/usage-ui.js:76:168 |
-| IUS-0191 | icon-helper-call / icon | info | usageBody | public/usage-ui.js:140:171 |
-| IUS-0192 | icon-helper-call / icon | search | logsBody | public/usage-ui.js:154:61 |
-| IUS-0193 | icon-helper-call / icon | down | logsBody | public/usage-ui.js:154:305 |
-| IUS-0194 | icon-helper-call / icon | down | logsBody | public/usage-ui.js:154:423 |
-| IUS-0195 | icon-helper-call / icon | refresh | render | public/usage-ui.js:159:335 |
-| IUS-0196 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | nt-password><span class="cell-body cell-title">修改密码</span>${P().icons.chevron}</button></section><p class="section-title">登录设备</p><section class="section"><div class="cell"><span c | public/account-ui.js:14:220 |
-| IUS-0197 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | value">${account?account.otherSessionCount+' 个':''}</span>${P().icons.chevron}</button></section><p class="page-note">每次登录会建立一个会话。修改密码或退出其他设备后，当前设备保持登录。</p>${account&&loading?'<p c | public/account-ui.js:14:739 |
-| IUS-0198 | icon-map-reference / chat | chat | (window.Pipi?.icons?.chat) portrait.innerHTML = window.Pipi.icons.chat; else portrait.textContent = String(displayed.size); } else if(window.Pipi?.avatar){ portrait | public/android-page.js:612:70 |
+| IUS-0001 | literal-resource-url /  | /icons/pipi-192.png | enabled)throw new Error('请先开启新消息通知'); const title='屁屁机 · 测试通知',options={body:'收到一条测试通知',icon:'/icons/pipi-192.png',tag:'pipi-push-test'}; if(navigator.serviceWorker?.controller){ const registration=await pushTimeout(navigator.serviceWorker. | public/android-page.js:368:63 |
+| IUS-0002 | literal-resource-url /  | /icons/pipi-192.png | :'')+messagePreview(message,role):'收到新消息',lang:'zh-CN',icon:value.showName&&value.preview&&avatar\|\|'/icons/pipi-192.png',badge:'/icons/pipi-192.png',tag:'pipi-role-'+role.id,renotify:true,data:{roleId:role.id,messageId:message.id,revision:state.revision,scope: | public/android-page.js:525:171 |
+| IUS-0003 | literal-resource-url /  | /icons/pipi-192.png | role):'收到新消息',lang:'zh-CN',icon:value.showName&&value.preview&&avatar\|\|'/icons/pipi-192.png',badge:'/icons/pipi-192.png',tag:'pipi-role-'+role.id,renotify:true,data:{roleId:role.id,messageId:message.id,revision:state.revision,scope:adapter?.sessionScope?.()}}) | public/android-page.js:525:199 |
+| IUS-0004 | literal-resource-url /  | /icons/channels.svg | aylogo-outlined'), moments:assetIcon('moment',true),channels:'<img class="icon asset-icon" src="/icons/channels.svg" alt="" aria-hidden="true">', info:assetIcon('help-outlined'), copy:'', quote:assetIcon('comment-outlined'), pin:'', transfer:assetIcon( | public/app.js:53:82 |
+| IUS-0005 | literal-resource-url /  | /icons/ui/dots.svg | lock;width:max(14px,1.15em);height:max(14px,1.15em);background-color:currentColor;-webkit-mask:url("/icons/ui/dots.svg") center/contain no-repeat;mask:url("/icons/ui/dots.svg") center/contain no-repeat;position:absolute;top:50%;left:50%;transform:translate(-50 | public/classic-controls.css:78:154 |
+| IUS-0006 | literal-resource-url /  | /icons/ui/dots.svg | ground-color:currentColor;-webkit-mask:url("/icons/ui/dots.svg") center/contain no-repeat;mask:url("/icons/ui/dots.svg") center/contain no-repeat;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#747b80;font-size:13px;font-weight:700;let | public/classic-controls.css:78:210 |
+| IUS-0007 | literal-resource-url /  | /icons/ui/check.svg | lock;width:max(14px,1.15em);height:max(14px,1.15em);background-color:currentColor;-webkit-mask:url("/icons/ui/check.svg") center/contain no-repeat;mask:url("/icons/ui/check.svg") center/contain no-repeat;position:absolute;top:50%;right:11px;transform:translate | public/classic-settings.css:377:196 |
+| IUS-0008 | literal-resource-url /  | /icons/ui/check.svg | round-color:currentColor;-webkit-mask:url("/icons/ui/check.svg") center/contain no-repeat;mask:url("/icons/ui/check.svg") center/contain no-repeat;position:absolute;top:50%;right:11px;transform:translateY(-50%);color:var(--green);font-weight:700} body .pt-prof | public/classic-settings.css:377:253 |
+| IUS-0009 | literal-resource-url /  | /icons/ui/people-filled.svg | oute=contacts] .contacts [data-action=new-friends]>.contact-tool>.mask-icon{-webkit-mask-image:url('/icons/ui/people-filled.svg');mask-image:url('/icons/ui/people-filled.svg');transform:translateX(-3px)} #view[data-route=contacts] .contacts [data-action=new-fr | public/contact-icons.css:10:125 |
+| IUS-0010 | literal-resource-url /  | /icons/ui/people-filled.svg | nds]>.contact-tool>.mask-icon{-webkit-mask-image:url('/icons/ui/people-filled.svg');mask-image:url('/icons/ui/people-filled.svg');transform:translateX(-3px)} #view[data-route=contacts] .contacts [data-action=new-friends]>.contact-tool:after, .view-stack-layer[ | public/contact-icons.css:10:171 |
+| IUS-0011 | literal-resource-url /  | /icons/contacts/group-filled.svg | ute=contacts] .contacts [data-action=coming-group]>.contact-tool>.mask-icon{-webkit-mask-image:url('/icons/contacts/group-filled.svg');mask-image:url('/icons/contacts/group-filled.svg')} #view[data-route=contacts] .contacts [data-action=contact-tags]>.contact- | public/contact-icons.css:16:126 |
+| IUS-0012 | literal-resource-url /  | /icons/contacts/group-filled.svg | .contact-tool>.mask-icon{-webkit-mask-image:url('/icons/contacts/group-filled.svg');mask-image:url('/icons/contacts/group-filled.svg')} #view[data-route=contacts] .contacts [data-action=contact-tags]>.contact-tool, .view-stack-layer[data-route=contacts] .conta | public/contact-icons.css:16:177 |
+| IUS-0013 | literal-resource-url /  | /icons/contacts/tag-filled.svg | ute=contacts] .contacts [data-action=contact-tags]>.contact-tool>.mask-icon{-webkit-mask-image:url('/icons/contacts/tag-filled.svg');mask-image:url('/icons/contacts/tag-filled.svg')} #view[data-route=contacts] .contacts [data-action=coming-official]>.contact-t | public/contact-icons.css:20:126 |
+| IUS-0014 | literal-resource-url /  | /icons/contacts/tag-filled.svg | ]>.contact-tool>.mask-icon{-webkit-mask-image:url('/icons/contacts/tag-filled.svg');mask-image:url('/icons/contacts/tag-filled.svg')} #view[data-route=contacts] .contacts [data-action=coming-official]>.contact-tool, .view-stack-layer[data-route=contacts] .cont | public/contact-icons.css:20:175 |
+| IUS-0015 | literal-resource-url /  | /icons/contacts/public-account.svg | =contacts] .contacts [data-action=coming-official]>.contact-tool>.mask-icon{-webkit-mask-image:url('/icons/contacts/public-account.svg');mask-image:url('/icons/contacts/public-account.svg');-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-rep | public/contact-icons.css:24:129 |
+| IUS-0016 | literal-resource-url /  | /icons/contacts/public-account.svg | ontact-tool>.mask-icon{-webkit-mask-image:url('/icons/contacts/public-account.svg');mask-image:url('/icons/contacts/public-account.svg');-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:cente | public/contact-icons.css:24:182 |
+| IUS-0017 | literal-resource-url /  | /icons/contacts/service-account.svg | ts] .contacts [data-action=coming-service-account]>.contact-tool>.mask-icon{-webkit-mask-image:url('/icons/contacts/service-account.svg');mask-image:url('/icons/contacts/service-account.svg');-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-r | public/contact-icons.css:28:136 |
+| IUS-0018 | literal-resource-url /  | /icons/contacts/service-account.svg | ntact-tool>.mask-icon{-webkit-mask-image:url('/icons/contacts/service-account.svg');mask-image:url('/icons/contacts/service-account.svg');-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:cent | public/contact-icons.css:28:190 |
+| IUS-0019 | literal-resource-url /  | /icons/emoji-noto.webp | skin emoji sprite: Microsoft Fluent Emoji 3D (MIT). 'use strict'; window.PipiEmojiSprite = {"url":"/icons/emoji-noto.webp","waterdropUrl":"/icons/emoji-fluent3d.webp","size":240}; window.PipiEmoji = Object.freeze([ { "token": "[微笑]", "label": "微笑", | public/emoji.js:5:34 |
+| IUS-0020 | literal-resource-url /  | /icons/emoji-fluent3d.webp | ji 3D (MIT). 'use strict'; window.PipiEmojiSprite = {"url":"/icons/emoji-noto.webp","waterdropUrl":"/icons/emoji-fluent3d.webp","size":240}; window.PipiEmoji = Object.freeze([ { "token": "[微笑]", "label": "微笑", "row": 0, "col": 0, "x": 0, | public/emoji.js:5:74 |
+| IUS-0021 | literal-resource-url /  | /icons/waterdrop-sakura.webp | paper:rgba(255,255,255,.24); --wd-card-shadow:var(--shadow-card); --waterdrop-sakura-wallpaper:url("/icons/waterdrop-sakura.webp"); } html[data-skin="waterdrop"] { --glass-fixed-filter:blur(8px) saturate(205%); --glass-scroll-filter:blur(4.5px) saturate(205%); | public/global-ui.css:52:250 |
+| IUS-0022 | literal-resource-url /  | /icons/ui/album-outlined.svg | { content:"";width:22px;height:22px;background:var(--lb-picker-icon,#495a54); -webkit-mask:url("/icons/ui/album-outlined.svg") center/contain no-repeat; mask:url("/icons/ui/album-outlined.svg") center/contain no-repeat; } .view.pt-basic-view .lb-image-av | public/global-ui.css:258:21 |
+| IUS-0023 | literal-resource-url /  | /icons/ui/album-outlined.svg | ,#495a54); -webkit-mask:url("/icons/ui/album-outlined.svg") center/contain no-repeat; mask:url("/icons/ui/album-outlined.svg") center/contain no-repeat; } .view.pt-basic-view .lb-image-avatar .lb-image-picture {overflow:visible} .view.pt-basic-view .lb-ima | public/global-ui.css:259:13 |
+| IUS-0024 | literal-resource-url /  | /icons/ui/chevron-right.svg | lock;width:max(14px,1.15em);height:max(14px,1.15em);background-color:currentColor;-webkit-mask:url("/icons/ui/chevron-right.svg") center/contain no-repeat;mask:url("/icons/ui/chevron-right.svg") center/contain no-repeat;color:#b2b2b2;} #view .model-context-det | public/global-ui.css:484:610 |
+| IUS-0025 | literal-resource-url /  | /icons/ui/chevron-right.svg | lor:currentColor;-webkit-mask:url("/icons/ui/chevron-right.svg") center/contain no-repeat;mask:url("/icons/ui/chevron-right.svg") center/contain no-repeat;color:#b2b2b2;} #view .model-context-details[open] summary::after, .phone-shell > .view-stack-layer .mode | public/global-ui.css:484:675 |
+| IUS-0026 | literal-resource-url /  | /icons/waterdrop-sakura.webp | p"], .phone-shell > .view-stack-layer .skin-sample[data-preview-skin="waterdrop"] { background:url("/icons/waterdrop-sakura.webp") center / cover no-repeat #a8b8b6; } #view .skin-option-caption, .phone-shell > .view-stack-layer .skin-option-caption {align-item | public/global-ui.css:502:147 |
+| IUS-0027 | literal-resource-url /  | /icons/ui/check.svg | lock;width:max(14px,1.15em);height:max(14px,1.15em);background-color:currentColor;-webkit-mask:url("/icons/ui/check.svg") center/contain no-repeat;mask:url("/icons/ui/check.svg") center/contain no-repeat;} #toast.toast-error::before {content:"";display:inline- | public/global-ui.css:520:249 |
+| IUS-0028 | literal-resource-url /  | /icons/ui/check.svg | round-color:currentColor;-webkit-mask:url("/icons/ui/check.svg") center/contain no-repeat;mask:url("/icons/ui/check.svg") center/contain no-repeat;} #toast.toast-error::before {content:"";display:inline-block;width:max(14px,1.15em);height:max(14px,1.15em);back | public/global-ui.css:520:306 |
+| IUS-0029 | literal-resource-url /  | /icons/ui/alert.svg | lock;width:max(14px,1.15em);height:max(14px,1.15em);background-color:currentColor;-webkit-mask:url("/icons/ui/alert.svg") center/contain no-repeat;mask:url("/icons/ui/alert.svg") center/contain no-repeat;} #overlay .sheet-actions .sheet-action {justify-content | public/global-ui.css:521:156 |
+| IUS-0030 | literal-resource-url /  | /icons/ui/alert.svg | round-color:currentColor;-webkit-mask:url("/icons/ui/alert.svg") center/contain no-repeat;mask:url("/icons/ui/alert.svg") center/contain no-repeat;} #overlay .sheet-actions .sheet-action {justify-content:center;} #overlay .sheet-actions .sheet-action .icon {di | public/global-ui.css:521:213 |
+| IUS-0031 | literal-resource-url /  | /icons/ui/chevron-right.svg | lock;width:max(14px,1.15em);height:max(14px,1.15em);background-color:currentColor;-webkit-mask:url("/icons/ui/chevron-right.svg") center/contain no-repeat;mask:url("/icons/ui/chevron-right.svg") center/contain no-repeat;float:right;} .model-parameters[open] > | public/global-ui.css:862:164 |
+| IUS-0032 | literal-resource-url /  | /icons/ui/chevron-right.svg | lor:currentColor;-webkit-mask:url("/icons/ui/chevron-right.svg") center/contain no-repeat;mask:url("/icons/ui/chevron-right.svg") center/contain no-repeat;float:right;} .model-parameters[open] > summary::after {transform:rotate(90deg);} /* Status, conversatio | public/global-ui.css:862:229 |
+| IUS-0033 | literal-resource-url /  | /icons/ui/scan.svg | an"] .cell-icon::after {content:"";width:22px;height:22px;background:currentColor;-webkit-mask:url('/icons/ui/scan.svg') center/contain no-repeat;mask:url('/icons/ui/scan.svg') center/contain no-repeat;} #view .classic-chat-filters .filter-label, .phone-shell | public/global-ui.css:890:296 |
+| IUS-0034 | literal-resource-url /  | /icons/ui/scan.svg | x;background:currentColor;-webkit-mask:url('/icons/ui/scan.svg') center/contain no-repeat;mask:url('/icons/ui/scan.svg') center/contain no-repeat;} #view .classic-chat-filters .filter-label, .phone-shell > .view-stack-layer .classic-chat-filters .filter-label | public/global-ui.css:890:352 |
+| IUS-0035 | literal-resource-url /  | /icons/ui/add-outlined.svg | body .view-stack-layer > .topbar [data-rp-action="create-menu"] > .icon { -webkit-mask-image:url('/icons/ui/add-outlined.svg'); mask-image:url('/icons/ui/add-outlined.svg'); width:21px; height:21px; } html[data-skin="waterdrop"] body #view:not([data-route= | public/global-ui.css:1778:27 |
+| IUS-0036 | literal-resource-url /  | /icons/ui/add-outlined.svg | on="create-menu"] > .icon { -webkit-mask-image:url('/icons/ui/add-outlined.svg'); mask-image:url('/icons/ui/add-outlined.svg'); width:21px; height:21px; } html[data-skin="waterdrop"] body #view:not([data-route="chat"]) .cell-title, html[data-skin="waterdro | public/global-ui.css:1778:73 |
+| IUS-0037 | literal-resource-url /  | /icons/ui/people-filled.svg | pt> <script src="/local-cache.js?v=1"></script> <title>屁屁机</title> <link rel="prefetch" href="/icons/ui/people-filled.svg?v=0.16.3" as="image" type="image/svg+xml" crossorigin> <link rel="icon" href="/icons/pipi.svg" type="image/svg+xml"> <link rel=" | public/index.html:24:30 |
+| IUS-0038 | literal-resource-url /  | /icons/pipi.svg | i/people-filled.svg?v=0.16.3" as="image" type="image/svg+xml" crossorigin> <link rel="icon" href="/icons/pipi.svg" type="image/svg+xml"> <link rel="manifest" href="/manifest.webmanifest"> <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" si | public/index.html:25:26 |
+| IUS-0039 | literal-resource-url /  | /icons/apple-touch-icon.png | svg+xml"> <link rel="manifest" href="/manifest.webmanifest"> <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" sizes="180x180"> <link rel="stylesheet" href="/tokens.css"> <link rel="stylesheet" href="/vendor/weui.min.css?v=0.12.0"> <lin | public/index.html:27:38 |
+| IUS-0040 | literal-resource-url /  | /icons/ui/wechat.svg | <meta name="color-scheme" content="light"> <title>屁屁机 · 生活隔离验收</title> <link rel="icon" href="/icons/ui/wechat.svg?v=0.16.3" type="image/svg+xml"> <link rel="stylesheet" href="/vendor/weui.min.css?v=0.12.0"> <link rel="stylesheet" href="/styles.css?v | public/life-preview.html:9:26 |
+| IUS-0041 | literal-resource-url /  | /icons/ui/moment.svg | dth:17px;height:17px} .life-navigation .life-moments-mark{background:currentColor;-webkit-mask:url('/icons/ui/moment.svg') center/contain no-repeat;mask:url('/icons/ui/moment.svg') center/contain no-repeat} .life-navigation .life-wardrobe-mark{background:curre | public/life-ui.css:12:79 |
+| IUS-0042 | literal-resource-url /  | /icons/ui/moment.svg | background:currentColor;-webkit-mask:url('/icons/ui/moment.svg') center/contain no-repeat;mask:url('/icons/ui/moment.svg') center/contain no-repeat} .life-navigation .life-wardrobe-mark{background:currentColor;-webkit-mask:url('/vendor/native-icons/shopping.sv | public/life-ui.css:12:137 |
+| IUS-0043 | literal-resource-url /  | /vendor/native-icons/shopping.svg | r/contain no-repeat} .life-navigation .life-wardrobe-mark{background:currentColor;-webkit-mask:url('/vendor/native-icons/shopping.svg') center/contain no-repeat;mask:url('/vendor/native-icons/shopping.svg') center/contain no-repeat} .life-navigation .chat-mark | public/life-ui.css:13:80 |
+| IUS-0044 | literal-resource-url /  | /vendor/native-icons/shopping.svg | rrentColor;-webkit-mask:url('/vendor/native-icons/shopping.svg') center/contain no-repeat;mask:url('/vendor/native-icons/shopping.svg') center/contain no-repeat} .life-navigation .chat-mark{fill:none;stroke:currentColor;stroke-width:1.8} .life-card{margin:8px | public/life-ui.css:13:151 |
+| IUS-0045 | literal-resource-url /  | /icons/waterdrop-sakura.webp | in-option:not(.skin-option-locked):active{transform:none} } :root{--waterdrop-sakura-wallpaper:url("/icons/waterdrop-sakura.webp")} .skin-sample[data-preview-skin="waterdrop"]{background:#a8b8b6 var(--waterdrop-sakura-wallpaper) center / cover no-repeat;color: | public/skins.css:68:41 |
+| IUS-0046 | literal-resource-url /  | /icons/ui/album-outlined.svg | pired-preview.is-placeholder::after{content:"";display:block;width:100%;height:100%;background:url('/icons/ui/album-outlined.svg') center/65% no-repeat;opacity:.55} .expired-voice{color:#414b56;font-size:13px} .expired-voice>:not([hidden])~:not([hidden]){margi | public/storage-ui.css:23:110 |
+| IUS-0047 | literal-resource-url /  | /icons/emoji-noto.webp | rse)} .wechat-emoji{display:inline-block;width:24px;height:24px;flex-shrink:0;background-image:url('/icons/emoji-noto.webp');background-size:240px 264px;background-repeat:no-repeat;vertical-align:-5px;transform-origin:center} html[data-skin="waterdrop"] .wecha | public/styles.css:643:95 |
+| IUS-0048 | literal-resource-url /  | /icons/emoji-fluent3d.webp | align:-5px;transform-origin:center} html[data-skin="waterdrop"] .wechat-emoji{background-image:url('/icons/emoji-fluent3d.webp')} .wechat-emoji.inline-emoji{transform:scale(.9);margin:0 1px} .emoji-panel button .wechat-emoji{vertical-align:middle} .emoji-panel | public/styles.css:644:65 |
+| IUS-0049 | literal-resource-url /  | /icons/pipi-192.png | a?.revision,scope:item.data?.scope,messageId:item.data?.messageId},silent:true,renotify:false,icon:'/icons/pipi-192.png',badge:'/icons/pipi-192.png' }); }catch{item.close();} } } async function setNotificationPrivacy(id,data){ let record=await re | public/sw.js:157:152 |
+| IUS-0050 | literal-resource-url /  | /icons/pipi-192.png | .scope,messageId:item.data?.messageId},silent:true,renotify:false,icon:'/icons/pipi-192.png',badge:'/icons/pipi-192.png' }); }catch{item.close();} } } async function setNotificationPrivacy(id,data){ let record=await registry(); const scope=data | public/sw.js:157:180 |
+| IUS-0051 | literal-resource-url /  | /icons/pipi-192.png | .registration.showNotification('消息状态已更新',{ tag:'pipi-status',silent:true,renotify:false,icon:'/icons/pipi-192.png',data:{} }); return; } const showName=bound&&record.privacy?.showName===true&&payload.showName===true; const preview=bound&&re | public/sw.js:227:58 |
+| IUS-0052 | literal-resource-url /  | /icons/pipi-192.png | /^\/api\/media\/[a-f0-9]{32,64}\.(?:png\|jpe?g\|webp\|gif)$/.test(payload.avatar) ?payload.avatar:'/icons/pipi-192.png'; const roleId=bound&&!test&&typeof payload.roleId==='string'&&payload.roleId.length<=200?payload.roleId:''; const badge=bound&&!older&& | public/sw.js:239:22 |
+| IUS-0053 | literal-resource-url /  | /icons/pipi-192.png | ?'pipi-push-test':'pipi-push'), renotify:!duplicate,...(duplicate?{silent:true}:{}),icon,badge:'/icons/pipi-192.png', data:roleId?{roleId,revision:payload.revision,scope:payload.scope,messageId}:{} }),applyBadge(badge)]); } self.addEventListener('pus | public/sw.js:248:69 |
+| IUS-0054 | literal-resource-url /  | /icons/ui/add-outlined.svg | n="waterdrop"] .view-stack-layer > .topbar [data-action="new-menu"] > .icon{-webkit-mask-image:url('/icons/ui/add-outlined.svg');mask-image:url('/icons/ui/add-outlined.svg');width:21px;height:21px} html[data-skin="waterdrop"] #overlay .top-menu{right:16px;widt | public/waterdrop-shell.css:31:114 |
+| IUS-0055 | literal-resource-url /  | /icons/ui/add-outlined.svg | ata-action="new-menu"] > .icon{-webkit-mask-image:url('/icons/ui/add-outlined.svg');mask-image:url('/icons/ui/add-outlined.svg');width:21px;height:21px} html[data-skin="waterdrop"] #overlay .top-menu{right:16px;width:164px;padding:6px;border:1px solid rgba(255 | public/waterdrop-shell.css:31:159 |
+| IUS-0056 | literal-resource-url /  | /icons/ui/qrcode-outlined.svg | -skin="waterdrop"] #overlay .top-menu [data-menu-action="coming-pay"] .icon{-webkit-mask-image:url('/icons/ui/qrcode-outlined.svg');mask-image:url('/icons/ui/qrcode-outlined.svg')} /* Fade only the wallpaper under Android navigation keys, never the controls. * | public/waterdrop-shell.css:41:110 |
+| IUS-0057 | literal-resource-url /  | /icons/ui/qrcode-outlined.svg | -action="coming-pay"] .icon{-webkit-mask-image:url('/icons/ui/qrcode-outlined.svg');mask-image:url('/icons/ui/qrcode-outlined.svg')} /* Fade only the wallpaper under Android navigation keys, never the controls. */ html[data-skin="waterdrop"]{--wd-navigation-ca | public/waterdrop-shell.css:41:158 |
+| IUS-0058 | literal-resource-url /  | /icons/ui/waterdrop-glass.svg | including in the outgoing view during a swipe. */ html[data-skin="waterdrop"] { --wd-symbols:url("/icons/ui/waterdrop-glass.svg"); } html[data-skin="waterdrop"] .bottom-tabs .tab::before, html[data-skin="waterdrop"] .me-content .cell-icon::before, html[data- | public/waterdrop-shell.css:431:21 |
+| IUS-0059 | literal-resource-url /  | /icons/waterdrop-sakura.webp | radial-gradient(circle at 80% 10%, rgba(236, 246, 244, 0.14) 0%, rgba(236, 246, 244, 0) 46%), url("/icons/waterdrop-sakura.webp") center / cover no-repeat #a8b8b6; --search-highlight-bg: rgba(44,91,102,.16); --search-highlight-ink: #204650; --bg-canvas: | src/web/styles/tokens.css:51:115 |
+| IUS-0060 | icon-helper-call / assetIcon | /icons/ui/address-book-outlined.svg | <top-level> | public/app.js:44:29 |
+| IUS-0061 | icon-helper-call / assetIcon | /icons/ui/discover-outlined.svg | <top-level> | public/app.js:44:74 |
+| IUS-0062 | icon-helper-call / assetIcon | /icons/ui/people-outlined.svg | <top-level> | public/app.js:44:109 |
+| IUS-0063 | icon-helper-call / assetIcon | /icons/ui/plus-circle.svg | <top-level> | public/app.js:45:10 |
+| IUS-0064 | icon-helper-call / assetIcon | /icons/ui/add2-outlined.svg | <top-level> | public/app.js:45:40 |
+| IUS-0065 | icon-helper-call / assetIcon | /icons/ui/search-outlined.svg | <top-level> | public/app.js:45:75 |
+| IUS-0066 | icon-helper-call / assetIcon | /icons/ui/arrow-outlined.svg | <top-level> | public/app.js:46:13 |
+| IUS-0067 | icon-helper-call / assetIcon | /icons/ui/close-outlined.svg | <top-level> | public/app.js:47:11 |
+| IUS-0068 | icon-helper-call / assetIcon | /icons/ui/album-outlined.svg | <top-level> | public/app.js:47:46 |
+| IUS-0069 | icon-helper-call / assetIcon | /icons/ui/camera-outlined.svg | <top-level> | public/app.js:47:82 |
+| IUS-0070 | icon-helper-call / assetIcon | /icons/ui/video-call-outlined.svg | <top-level> | public/app.js:47:118 |
+| IUS-0071 | icon-helper-call / assetIcon | /icons/ui/voice-outlined.svg | <top-level> | public/app.js:48:11 |
+| IUS-0072 | icon-helper-call / assetIcon | /icons/ui/voice.svg | <top-level> | public/app.js:48:50 |
+| IUS-0073 | icon-helper-call / assetIcon | /icons/ui/voice-outlined.svg | <top-level> | public/app.js:48:74 |
+| IUS-0074 | icon-helper-call / assetIcon | /icons/ui/keyboard-outlined.svg | <top-level> | public/app.js:48:112 |
+| IUS-0075 | icon-helper-call / assetIcon | /icons/ui/sticker-outlined.svg | <top-level> | public/app.js:48:150 |
+| IUS-0076 | icon-helper-call / assetIcon | /icons/ui/like-outlined.svg | <top-level> | public/app.js:50:11 |
+| IUS-0077 | icon-helper-call / assetIcon | /icons/ui/wallet-outlined.svg | <top-level> | public/app.js:50:46 |
+| IUS-0078 | icon-helper-call / assetIcon | /icons/ui/favorites.svg | <top-level> | public/app.js:50:88 |
+| IUS-0079 | icon-helper-call / assetIcon | /icons/ui/favorites.svg | <top-level> | public/app.js:50:167 |
+| IUS-0080 | icon-helper-call / assetIcon | /icons/ui/album-filled.svg | <top-level> | public/app.js:50:201 |
+| IUS-0081 | icon-helper-call / assetIcon | /icons/ui/camera-filled.svg | <top-level> | public/app.js:50:239 |
+| IUS-0082 | icon-helper-call / nativeIcon | /vendor/native-icons/tool-me-filled.svg | <top-level> | public/app.js:50:279 |
+| IUS-0083 | icon-helper-call / nativeIcon | /vendor/native-icons/tool-video-call-filled.svg | <top-level> | public/app.js:50:369 |
+| IUS-0084 | icon-helper-call / nativeIcon | /vendor/native-icons/tool-location-filled.svg | <top-level> | public/app.js:50:420 |
+| IUS-0085 | icon-helper-call / nativeIcon | /vendor/native-icons/tool-mike-filled.svg | <top-level> | public/app.js:50:466 |
+| IUS-0086 | icon-helper-call / nativeIcon | /vendor/native-icons/tool-folder-filled.svg | <top-level> | public/app.js:50:507 |
+| IUS-0087 | icon-helper-call / assetIcon | /icons/ui/setting-outlined.svg | <top-level> | public/app.js:51:14 |
+| IUS-0088 | icon-helper-call / assetIcon | /icons/ui/done-filled.svg | <top-level> | public/app.js:51:51 |
+| IUS-0089 | icon-helper-call / assetIcon | /icons/ui/news-outlined.svg | <top-level> | public/app.js:52:10 |
+| IUS-0090 | icon-helper-call / assetIcon | /icons/ui/more-2-outlined.svg | <top-level> | public/app.js:52:43 |
+| IUS-0091 | icon-helper-call / assetIcon | /icons/ui/paylogo-outlined.svg | <top-level> | public/app.js:52:82 |
+| IUS-0092 | icon-helper-call / assetIcon | /icons/ui/moment.svg | <top-level> | public/app.js:53:13 |
+| IUS-0093 | icon-helper-call / assetIcon | /icons/ui/help-outlined.svg | <top-level> | public/app.js:53:137 |
+| IUS-0094 | icon-helper-call / assetIcon | /icons/ui/comment-outlined.svg | <top-level> | public/app.js:54:11 |
+| IUS-0095 | icon-helper-call / assetIcon | /icons/ui/transfer2-outlined.svg | <top-level> | public/app.js:54:59 |
+| IUS-0096 | icon-helper-call / assetIcon | /icons/ui/done2-outlined.svg | <top-level> | public/app.js:55:10 |
+| IUS-0097 | icon-helper-call / assetIcon | /icons/ui/display-mobile-outlined.svg | <top-level> | public/app.js:55:45 |
+| IUS-0098 | icon-helper-call / assetIcon | /icons/ui/back-filled.svg | <top-level> | public/app.js:55:90 |
+| IUS-0099 | icon-helper-call / assetIcon | /icons/ui/qrcode-outlined.svg | <top-level> | public/app.js:56:12 |
+| IUS-0100 | icon-helper-call / assetIcon | /icons/ui/scan-outlined.svg | <top-level> | public/app.js:56:47 |
+| IUS-0101 | icon-helper-call / assetIcon | /icons/ui/add-friend-outlined.svg | <top-level> | public/app.js:56:85 |
+| IUS-0102 | icon-helper-call / assetIcon | /icons/ui/games.svg | <top-level> | public/app.js:63:15 |
+| IUS-0103 | icon-helper-call / assetIcon | /icons/ui/mini-program-2-outlined.svg | <top-level> | public/app.js:64:21 |
+| IUS-0104 | icon-helper-call / nativeIcon | name | <top-level> | public/app.js:81:154 |
+| IUS-0105 | icon-helper-call / nativeIcon | /vendor/native-icons/contact-card.svg | <top-level> | public/app.js:81:187 |
+| IUS-0106 | icon-helper-call / assetIcon | /icons/ui/people-filled.svg | avatar | public/app.js:276:424 |
+| IUS-0107 | icon-helper-call / assetIcon | /icons/ui/muted.svg | renderConversation | public/app.js:1893:1104 |
+| IUS-0108 | icon-helper-call / uiIcon | /icons/ui/plus.svg | renderMe | public/app.js:2147:823 |
+| IUS-0109 | icon-helper-call / assetIcon | /icons/ui/add-outlined.svg | renderChatInfo | public/app.js:2155:384 |
+| IUS-0110 | icon-helper-call / assetIcon | /icons/ui/backspace.svg | renderEmojiBoard | public/app.js:2393:192 |
+| IUS-0111 | icon-helper-call / uiIcon | /icons/ui/plus.svg | renderRefSlots | public/engine-ui.js:678:125 |
+| IUS-0112 | icon-helper-call / uiIcon | /icons/ui/plus.svg | renderRoleReferences | public/engine-ui.js:689:554 |
+| IUS-0113 | icon-helper-call / uiIcon | /icons/ui/plus.svg | renderLifeMemories | public/engine-ui.js:851:138 |
+| IUS-0114 | icon-helper-call / uiIcon | plus | renderStickers | public/engine-ui.js:907:148 |
+| IUS-0115 | icon-helper-call / uiIcon | close | renderStickers | public/engine-ui.js:910:250 |
+| IUS-0116 | icon-helper-call / icon | chevron | renderMomentAlbum | public/features.js:116:259 |
+| IUS-0117 | icon-helper-call / icon | chevron | renderMomentAlbum | public/features.js:116:459 |
+| IUS-0118 | icon-helper-call / icon | chevron | renderMomentAlbum | public/features.js:116:621 |
+| IUS-0119 | icon-helper-call / icon | chevron | renderMomentAlbum | public/features.js:119:106 |
+| IUS-0120 | icon-helper-call / nativeIcon | /icons/ui/camera-filled.svg | renderOwnTimeline | public/features.js:178:511 |
+| IUS-0121 | icon-helper-call / nativeIcon | /icons/ui/search-outlined.svg | searchOwnMoments | public/features.js:182:95 |
+| IUS-0122 | icon-helper-call / icon | chevron | unreadBanner | public/features.js:230:86 |
+| IUS-0123 | icon-helper-call / nativeIcon | /icons/ui/people-outlined.svg | postVisibilityBadge | public/features.js:274:36 |
+| IUS-0124 | icon-helper-call / nativeIcon | /icons/ui/like-outlined.svg | postControls | public/features.js:290:122 |
+| IUS-0125 | icon-helper-call / nativeIcon | /icons/ui/comment-outlined.svg | postControls | public/features.js:291:84 |
+| IUS-0126 | icon-helper-call / nativeIcon | /icons/ui/more-filled.svg | postControls | public/features.js:292:74 |
+| IUS-0127 | icon-helper-call / nativeIcon | /icons/ui/like-outlined.svg | renderMomentReactions | public/features.js:322:48 |
+| IUS-0128 | icon-helper-call / icon | tag | pickMomentTags | public/features.js:421:199 |
+| IUS-0129 | icon-helper-call / nativeIcon | /icons/ui/people-outlined.svg | pickMomentTags | public/features.js:421:214 |
+| IUS-0130 | icon-helper-call / nativeIcon | /icons/ui/search-outlined.svg | pickMomentFriends | public/features.js:440:84 |
+| IUS-0131 | icon-helper-call / icon | chevron | pickMomentFriends | public/features.js:440:301 |
+| IUS-0132 | icon-helper-call / uiIcon | /icons/ui/check.svg | pickMomentPrivacy | public/features.js:463:447 |
+| IUS-0133 | icon-helper-call / icon | chevron | pickMomentPrivacy | public/features.js:463:650 |
+| IUS-0134 | icon-helper-call / icon | chevron | pickMomentPrivacy | public/features.js:463:741 |
+| IUS-0135 | icon-helper-call / uiIcon | /icons/ui/plus.svg | composeMoment | public/features.js:502:420 |
+| IUS-0136 | icon-helper-call / icon | location | composeMoment | public/features.js:502:608 |
+| IUS-0137 | icon-helper-call / icon | chevron | composeMoment | public/features.js:502:953 |
+| IUS-0138 | icon-helper-call / icon | chevron | composeMoment | public/features.js:502:1169 |
+| IUS-0139 | icon-helper-call / icon | close | drawImages | public/features.js:525:379 |
+| IUS-0140 | icon-helper-call / icon | back | drawImages | public/features.js:525:560 |
+| IUS-0141 | icon-helper-call / icon | chevron | drawImages | public/features.js:525:753 |
+| IUS-0142 | icon-helper-call / icon | chevron | composeMoment | public/features.js:557:141 |
+| IUS-0143 | icon-helper-call / icon | chevron | manageMoments | public/features.js:582:351 |
+| IUS-0144 | icon-helper-call / icon | search | bindMoments | public/features.js:974:155 |
+| IUS-0145 | icon-helper-call / icon | more | bindMoments | public/features.js:974:257 |
+| IUS-0146 | icon-helper-call / icon | camera | renderLedger | public/features.js:1099:552 |
+| IUS-0147 | icon-helper-call / icon | book | renderLedger | public/features.js:1099:1245 |
+| IUS-0148 | icon-helper-call / icon | camera | recognizeLedger | public/features.js:1118:102 |
+| IUS-0149 | icon-helper-call / nativeIcon | /icons/ui/coin-outlined.svg | renderWallet | public/features.js:1201:7 |
+| IUS-0150 | icon-helper-call / icon | chevron | renderWallet | public/features.js:1201:84 |
+| IUS-0151 | icon-helper-call / nativeIcon | /icons/ui/coin-filled.svg | walletBalance | public/features.js:1234:35 |
+| IUS-0152 | icon-helper-call / icon | redpacket | walletBillRows | public/features.js:1268:303 |
+| IUS-0153 | icon-helper-call / nativeIcon | /icons/ui/transfer2-outlined.svg | walletBillRows | public/features.js:1268:323 |
+| IUS-0154 | icon-helper-call / icon | transfer | walletTransactionInnerHtml | public/features.js:1286:68 |
+| IUS-0155 | icon-helper-call / icon | chevron | walletTransactionInnerHtml | public/features.js:1287:312 |
+| IUS-0156 | icon-helper-call / icon | chevron | walletTransfer | public/features.js:1344:235 |
+| IUS-0157 | icon-helper-call / nativeIcon | /icons/ui/sticker-outlined.svg | walletTransfer | public/features.js:1365:464 |
+| IUS-0158 | icon-helper-call / icon | close | walletTransfer | public/features.js:1365:611 |
+| IUS-0159 | icon-helper-call / icon | chevron | walletTransfer | public/features.js:1365:736 |
+| IUS-0160 | icon-helper-call / icon | search | walletTransfer | public/features.js:1365:1207 |
+| IUS-0161 | icon-helper-call / icon | heart | walletTransfer | public/features.js:1365:1333 |
+| IUS-0162 | icon-helper-call / icon | chevron | walletTransfer | public/features.js:1365:1421 |
+| IUS-0163 | icon-helper-call / uiIcon | /icons/ui/plus.svg | drawStickers | public/features.js:1486:267 |
+| IUS-0164 | icon-helper-call / icon | camera | drawStickers | public/features.js:1487:93 |
+| IUS-0165 | icon-helper-call / nativeIcon | /icons/ui/voice-outlined.svg | favoriteBody | public/features.js:1528:165 |
+| IUS-0166 | icon-helper-call / nativeIcon | /icons/ui/favorites.svg | html | public/features.js:1565:572 |
+| IUS-0167 | icon-helper-call / nativeIcon | /icons/ui/search-outlined.svg | renderFavorites | public/features.js:1578:139 |
+| IUS-0168 | icon-helper-call / nativeIcon | /icons/ui/more-filled.svg | paintFavoriteDetail | public/features.js:1654:211 |
+| IUS-0169 | icon-helper-call / icon | close | noteTodoFields | public/features.js:1667:285 |
+| IUS-0170 | icon-helper-call / icon | close | drawImages | public/features.js:1697:337 |
+| IUS-0171 | icon-helper-call / uiIcon | /icons/ui/plus.svg | bindFavorites | public/features.js:1750:122 |
+| IUS-0172 | icon-helper-call / nativeIcon | /icons/ui/wallet-outlined.svg | renderServices | public/features.js:1845:151 |
+| IUS-0173 | icon-helper-call / icon | book | renderServices | public/features.js:1845:331 |
+| IUS-0174 | icon-helper-call / icon | template.icon\|\|'connection' | mark | public/model-settings.js:49:182 |
+| IUS-0175 | icon-helper-call / icon | plug | rows | public/model-settings.js:242:126 |
+| IUS-0176 | icon-helper-call / icon | settings | rows | public/model-settings.js:243:52 |
+| IUS-0177 | icon-helper-call / icon | remove | rows | public/model-settings.js:243:115 |
+| IUS-0178 | icon-helper-call / uiIcon | /icons/ui/plus.svg | rows | public/model-settings.js:245:494 |
+| IUS-0179 | icon-helper-call / icon | down | sourceCard | public/model-settings.js:252:332 |
+| IUS-0180 | icon-helper-call / icon | plug | overview | public/model-settings.js:357:78 |
+| IUS-0181 | icon-helper-call / uiIcon | plus | groupBody | public/model-settings.js:363:35 |
+| IUS-0182 | icon-helper-call / icon | site | render | public/model-settings.js:374:108 |
+| IUS-0183 | icon-helper-call / icon | up | paint | public/model-settings.js:976:582 |
+| IUS-0184 | icon-helper-call / icon | down | paint | public/model-settings.js:976:754 |
+| IUS-0185 | icon-helper-call / uiIcon | /icons/ui/check.svg | paintProbe | public/model-settings.js:1069:73 |
+| IUS-0186 | icon-helper-call / uiIcon | /icons/ui/chevron-left.svg | paint | public/picker-sheet.js:71:174 |
+| IUS-0187 | icon-helper-call / uiIcon | /icons/ui/chevron-right.svg | paint | public/picker-sheet.js:71:360 |
+| IUS-0188 | icon-helper-call / uiIcon | /icons/ui/plus.svg | render | public/stickers.js:8:371 |
+| IUS-0189 | icon-helper-call / uiIcon | /icons/ui/close.svg | render | public/stickers.js:8:711 |
+| IUS-0190 | icon-helper-call / icon | success?'success':'error' | statusMark | public/usage-ui.js:28:149 |
+| IUS-0191 | icon-helper-call / icon | down | usageToolbar | public/usage-ui.js:77:168 |
+| IUS-0192 | icon-helper-call / icon | info | usageBody | public/usage-ui.js:159:171 |
+| IUS-0193 | icon-helper-call / icon | search | logsBody | public/usage-ui.js:177:61 |
+| IUS-0194 | icon-helper-call / icon | down | logsBody | public/usage-ui.js:177:305 |
+| IUS-0195 | icon-helper-call / icon | down | logsBody | public/usage-ui.js:177:423 |
+| IUS-0196 | icon-helper-call / icon | refresh | render | public/usage-ui.js:182:335 |
+| IUS-0197 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | nt-password><span class="cell-body cell-title">修改密码</span>${P().icons.chevron}</button></section><p class="section-title">登录设备</p><section class="section"><div class="cell"><span c | public/account-ui.js:14:220 |
+| IUS-0198 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | value">${account?account.otherSessionCount+' 个':''}</span>${P().icons.chevron}</button></section><p class="page-note">每次登录会建立一个会话。修改密码或退出其他设备后，当前设备保持登录。</p>${account&&loading?'<p c | public/account-ui.js:14:739 |
 | IUS-0199 | icon-map-assignment / upload | upload | 2.8 1.5 2.7-4.8L16 3.7a4.1 4.1 0 0 1-8 0Z"/></svg>', }; icons.upload='<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap= | public/app.js:58:3 |
 | IUS-0200 | icon-map-assignment / scan | scan | e"><path d="M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>'; icons.scan='<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="r | public/app.js:59:3 |
 | IUS-0201 | icon-map-assignment / games | /icons/ui/games.svg | ('/icons/ui/${name}.svg?v=${iconVersion}')"></span>ˋ; } icons.games=assetIcon('games',true); icons.miniProgram=assetIcon('mini-program-2-outlined'); // Unified Version 4 Po | public/app.js:63:3 |
@@ -2726,56 +2716,56 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | IUS-0216 | icon-map-assignment / meEmoji | meEmoji | .3l2.5 1.4 2.4-4.4L15.8 4a3.8 3.8 0 0 1-7.6 0Z"/></svg>'; icons.meEmoji='<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap | public/app.js:79:3 |
 | IUS-0217 | icon-map-assignment / meSettings | meSettings | "10.2" r=".9" fill="currentColor" stroke="none"/></svg>'; icons.meSettings='<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-line | public/app.js:80:3 |
 | IUS-0218 | icon-map-reference / back | back | data-close aria-label="${isPage ? '返回' : '取消'}">${isPage ? icons.back : '取消'}</button><h3>${esc(title)}</h3>${headerAction}</div><div class="modal-body">${html}</div><div class="m | public/app.js:884:390 |
-| IUS-0219 | icon-map-reference / check | /icons/ui/done-filled.svg | ${a.danger?'danger':''}" ${control}${pressed}>${a.selected?icons.check:(a.icon\|\|'')}${esc(a.label)}</button>ˋ; }); overlay.innerHTML = ˋ<div class="overlay-mask" data-clos | public/app.js:976:102 |
-| IUS-0220 | icon-map-reference / icon | icon | ><span class="cell-icon" style="color:${color \|\| '#555'}">${icons[icon] \|\| icons.services}</span><span class="cell-main"><span class="cell-body"><span class="cell-title">${esc(titl | public/app.js:1077:132 |
-| IUS-0221 | icon-map-reference / services | services | ell-icon" style="color:${color \|\| '#555'}">${icons[icon] \|\| icons.services}</span><span class="cell-main"><span class="cell-body"><span class="cell-title">${esc(title)}</span>${des | public/app.js:1077:147 |
-| IUS-0222 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | ue ? ˋ<span class="cell-value">${esc(value)}</span>ˋ : ''}${icons.chevron}</span></button>ˋ; } function conversationTitle(unread){return unread?ˋ屁屁机 (${unread>99?'99+':unread}) | public/app.js:1077:408 |
-| IUS-0223 | icon-map-reference / back | back | utton class="back-btn" data-action="back" aria-label="返回">${icons.back}${otherUnread?ˋ<span class="chat-back-count">${otherUnread>99?'99+':otherUnread}</span>ˋ:ˋ<span>${back === tr | public/app.js:1090:259 |
-| IUS-0224 | icon-map-reference / icon | icon | " data-action="${esc(action)}" aria-label="${esc(label)}">${icons[icon] \|\| ''}</button>ˋ; function tabbar(active) { const unread = visibleUnreadCount(); return ˋ<nav clas | public/app.js:1092:131 |
-| IUS-0225 | icon-map-reference / chat | chat | ${active===name?'aria-current="page"':''}>${name==='chats'?icons.chat:(active===name?tabIcons[name].in:tabIcons[name].out)}${name==='chats'&&unread ? ˋ<span class="tab-dot">${unre | public/app.js:1095:465 |
-| IUS-0226 | icon-map-reference / search | /icons/ui/search-outlined.svg | -entry" data-action="global-search" aria-label="搜索联系人与消息">${icons.search}<span>搜索</span></button></div>${renderChatFilters(visible)}<div class="content"><div class="conversation-li | public/app.js:1974:216 |
-| IUS-0227 | icon-map-reference / search | /icons/ui/search-outlined.svg | -entry" data-action="global-search" aria-label="搜索联系人与消息">${icons.search}<span>搜索</span></button></div>ˋ+bar; const tabs=metrics?.tabs\|\|tabbar('chats'); const empty=visible | public/app.js:2000:360 |
-| IUS-0228 | icon-map-reference / search | /icons/ui/search-outlined.svg | ˋ<div class="search-bar"><label class="search-input-wrap">${icons.search}<input id="list-search" type="search" value="${esc(searchTerm)}" placeholder="搜索" aria-label="搜索联系人">${sear | public/app.js:2098:138 |
-| IUS-0229 | icon-map-reference / close | /icons/ui/close-outlined.svg | -clear" data-action="clear-list-search" aria-label="清除搜索">'+icons.close+'</button>':''}</label></div><div class="content contacts${rail?' contacts-has-index':''}">${!searchTerm?(wa | public/app.js:2098:361 |
-| IUS-0230 | icon-map-reference / icon | icon | }"><span class="contact-tool" style="background:${color}">${icons[icon]}</span><span class="cell-body"><span class="cell-title">${title}</span></span></button>ˋ).join('')+(waterdro | public/app.js:2098:679 |
-| IUS-0231 | icon-map-reference / qrcode | /icons/ui/qrcode-outlined.svg | file.wechatId\|\|'未设置')}</p></span><span class="profile-qr">${icons.qrcode}</span>${icons.chevron}${legacySkinLayout?'</span>':''}</button><div class="me-status-row"><button class="m | public/app.js:2119:518 |
-| IUS-0232 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | </p></span><span class="profile-qr">${icons.qrcode}</span>${icons.chevron}${legacySkinLayout?'</span>':''}</button><div class="me-status-row"><button class="me-status-button ${curr | public/app.js:2119:540 |
-| IUS-0233 | icon-map-reference / choice[2 | choice[2 | n-status" aria-label="${current?'查看我的状态':'设置状态'}">${current?icons[choice[2]]:ˋ<span class="status-plus" aria-hidden="true">${uiIcon('plus')}</span>ˋ}<span>${current?esc(choice[1]): | public/app.js:2119:758 |
-| IUS-0234 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | span>ˋ}<span>${current?esc(choice[1]):'状态'}</span>${current?icons.chevron:''}</button><button class="me-status-friends" data-unopened disabled aria-label="朋友的状态"></button>${current | public/app.js:2119:900 |
-| IUS-0235 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | es\|\|[]).filter(r=>(r.tags\|\|[]).includes(t)).length}</span>${icons.chevron}</button>ˋ).join('')}</section>${!tag&&!tags.length?'<div class="empty"><p>暂无标签</p><p>在朋友资料的「设置备注和标签」中添加。< | public/app.js:2122:720 |
-| IUS-0236 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | oin('、')].filter(Boolean).join(' ')\|\|'未填写')}</span></span>${icons.chevron}</button></section><section class="section">${plainCell('朋友圈','contact-moments')}${plainCell('更多信息','conta | public/app.js:2125:720 |
-| IUS-0237 | icon-map-reference / chat | chat | d-cell link-cell" data-nav="chat" data-arg="${esc(r.id)}">${icons.chat} 发消息</button><button class="cell centered-cell link-cell role-call" data-unopened disabled><svg class="icon" | public/app.js:2125:985 |
-| IUS-0238 | icon-map-reference / search | /icons/ui/search-outlined.svg | " aria-label="搜索屁屁机号或手机号"><span class="search-input-wrap">${icons.search}<span>屁屁机号/手机号</span></span></button><div class="content new-friends">${rows}<button class="cell centered-c | public/app.js:2131:169 |
-| IUS-0239 | icon-map-reference / addFriend | /icons/ui/add-friend-outlined.svg | -cell link-cell new-friend-create" data-action="add-role">${icons.addFriend} 创建新朋友</button></div>ˋ; } function renderAddFriend(){ const term=searchTerm.trim().toLowerCase() | public/app.js:2131:347 |
-| IUS-0240 | icon-map-reference / addFriend | /icons/ui/add-friend-outlined.svg | \D/g,'').includes(phone)):[]; const createTool=['创建新朋友',icons.addFriend,'add-role','创建一个新的朋友，开始聊天','var(--green)']; const toolRow=([title,icon,action,description,color])=>ˋ | public/app.js:2136:31 |
-| IUS-0241 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | /span><span class="cell-desc">${description}</span></span>${icons.chevron}</span></button>ˋ; return header('添加朋友',{back:true})+ˋ<div class="content add-friend-content"><div cla | public/app.js:2137:325 |
-| IUS-0242 | icon-map-reference / search | /icons/ui/search-outlined.svg | ><div class="search-bar"><label class="search-input-wrap">${icons.search}<input id="list-search" type="search" placeholder="屁屁机号/手机号" value="${esc(searchTerm)}" aria-label="搜索已有朋友的 | public/app.js:2138:139 |
-| IUS-0243 | icon-map-reference / close | /icons/ui/close-outlined.svg | -clear" data-action="clear-list-search" aria-label="清除搜索">'+icons.close+'</button>':''}</label></div>${term?ˋ<section class="section">${toolRow(createTool)}</section><p class="sect | public/app.js:2138:381 |
-| IUS-0244 | icon-map-reference / qrcode | /icons/ui/qrcode-outlined.svg | '未设置')} <button data-unopened disabled aria-label="我的二维码">${icons.qrcode}</button></div><section class="section">${toolRow(createTool)}</section>ˋ}</div>ˋ; } function renderMe | public/app.js:2138:977 |
-| IUS-0245 | icon-map-reference / book | /icons/ui/news-outlined.svg | ).join('') \|\| ˋ<div class="empty"><div class="empty-icon">${icons.book}</div><h3>记住那些小事</h3><p>一个纪念日、一种习惯，或你希望对方一直记得的约定。</p><button class="primary-btn" data-action="add-memory">添加一 | public/app.js:2143:559 |
-| IUS-0246 | icon-map-reference / voiceBubbleWave | voiceBubbleWave | an>ˋ:ˋ<span class="voice-message ${mine?'voice-mine':''}">${icons.voiceBubbleWave}<span>${voiceSeconds}″</span></span>ˋ; if(m.type==='forward'){transferClass='forward-card';b | public/app.js:2197:223 |
-| IUS-0247 | icon-map-reference / check | /icons/ui/done-filled.svg | es}><span class="payment-receipt-icon" aria-hidden="true">${icons.check}</span><span class="payment-receipt-copy"><strong>${title}</strong></span><strong class="payment-receipt-amo | public/app.js:2328:181 |
-| IUS-0248 | icon-map-reference / icon | icon | e':'')+'" data-emoji-tab="'+tab+'" aria-label="'+label+'">'+icons[icon]+'</button>').join('')+'</div>'; let content=''; if(emojiTab==='all')content=(recent.length?'<h3 clas | public/app.js:2358:273 |
-| IUS-0249 | icon-map-reference / search | /icons/ui/search-outlined.svg | (emojiTab==='search')content='<label class="emoji-search">'+icons.search+'<input id="emoji-search" type="search" value="'+esc(emojiSearch)+'" placeholder="搜索表情" aria-label="搜索表情">< | public/app.js:2361:67 |
-| IUS-0250 | icon-map-reference / add | /icons/ui/add2-outlined.svg | dd-sticker" data-action="add-sticker" aria-label="添加收藏表情">'+icons.add+'</button>'+(state.stickers\|\|[]).filter(s=>safeImage(s.image)).map(s=>'<button type="button" data-sticker="'+e | public/app.js:2362:266 |
-| IUS-0251 | icon-map-reference / camera | /icons/ui/camera-outlined.svg | ojiTab==='selfie')content='<div class="emoji-unavailable">'+icons.camera+'<p>自拍表情暂未开放</p></div>'; const board='<section class="emoji-board"'+(emojiExpandedHeight?' style="heigh | public/app.js:2363:70 |
-| IUS-0252 | icon-map-reference / add | /icons/ui/add2-outlined.svg | 能" aria-label="更多功能" aria-expanded="'+(panel==='more')+'">'+icons.add+'</button>';} function composeTrailingMode(){ return canSendComposerDraft()\|\|processingImage?.roleId===r | public/app.js:2368:196 |
-| IUS-0253 | icon-map-reference / icon | icon | class="panel-icon" data-tool-icon="'+icon+'">'+(mic?micMark:icons[icon])+'</span><span>'+caption+'</span></button>'; }).join(''); const dots=chatToolPages.map((_,i)=>'<butt | public/app.js:2493:76 |
-| IUS-0254 | icon-map-reference / choice[2 | choice[2 | );openPage('历史状态',ˋ<div class="status-history-detail"><h3>${icons[choice[2]]}${esc(choice[1])}</h3><p>${esc(item.description\|\|'未填写说明')}</p><time>${esc(new Date(item.startedAt).toLo | public/app.js:2698:261 |
-| IUS-0255 | icon-map-reference / voiceBubbleWave | voiceBubbleWave | s="message-bubble"><span class="voice-message voice-mine">${icons.voiceBubbleWave}<span>${Math.ceil(outgoing.durationMs/1000)}″</span></span></div>ˋ:''; // Match the saved row' | public/app.js:3072:107 |
-| IUS-0256 | icon-map-reference / edit | /icons/ui/more-2-outlined.svg | } actionSheet(roleName(r),[ {label:'编辑角色资料',icon:icons.edit,run:()=>editRole(r.id)}, {label:r.pinned?'取消置顶聊天':'置顶聊天',icon:icons.pin,run:async()=>{await act('conver | public/app.js:3310:28 |
-| IUS-0257 | icon-map-reference / pin | pin | editRole(r.id)}, {label:r.pinned?'取消置顶聊天':'置顶聊天',icon:icons.pin,run:async()=>{await act('conversation.pin',{roleId:r.id,pinned:!r.pinned});refresh();}}, {label:r.hidden | public/app.js:3311:44 |
-| IUS-0258 | icon-map-reference / trash | trash | hidden:!r.hidden});refresh();}}, {label:'清空聊天记录',icon:icons.trash,danger:true,run:()=>confirmClearConversation(r,'清空记录')}, {label:'删除联系人',danger:true,run:()=>confirmDia | public/app.js:3313:28 |
-| IUS-0259 | icon-map-reference / chat | chat | nerHTML='<div class="auth-content"><div class="auth-logo">'+icons.chat+'</div><h1>本机聊天已退出</h1><p class="auth-subtitle">请在连接设置里切回原服务器，重新登录后再开启「优先在本机聊天」。</p><button type="button" id= | public/app.js:3498:74 |
-| IUS-0260 | icon-map-reference / chat | chat | th-content${setup?' is-setup':''}"><div class="auth-logo">${icons.chat}</div><h1${setup?' tabindex="-1"':''}>屁屁机</h1>${setup?'':'<p class="auth-subtitle">熟悉的人和日常，都在这里等你。</p>'}${con | public/app.js:3505:95 |
+| IUS-0219 | icon-map-reference / check | /icons/ui/done-filled.svg | ${a.danger?'danger':''}" ${control}${pressed}>${a.selected?icons.check:(a.icon\|\|'')}${esc(a.label)}</button>ˋ; }); overlay.innerHTML = ˋ<div class="overlay-mask" data-clos | public/app.js:1001:102 |
+| IUS-0220 | icon-map-reference / icon | icon | ><span class="cell-icon" style="color:${color \|\| '#555'}">${icons[icon] \|\| icons.services}</span><span class="cell-main"><span class="cell-body"><span class="cell-title">${esc(titl | public/app.js:1105:132 |
+| IUS-0221 | icon-map-reference / services | services | ell-icon" style="color:${color \|\| '#555'}">${icons[icon] \|\| icons.services}</span><span class="cell-main"><span class="cell-body"><span class="cell-title">${esc(title)}</span>${des | public/app.js:1105:147 |
+| IUS-0222 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | ue ? ˋ<span class="cell-value">${esc(value)}</span>ˋ : ''}${icons.chevron}</span></button>ˋ; } function conversationTitle(unread){return unread?ˋ屁屁机 (${unread>99?'99+':unread}) | public/app.js:1105:408 |
+| IUS-0223 | icon-map-reference / back | back | utton class="back-btn" data-action="back" aria-label="返回">${icons.back}${otherUnread?ˋ<span class="chat-back-count">${otherUnread>99?'99+':otherUnread}</span>ˋ:ˋ<span>${back === tr | public/app.js:1118:259 |
+| IUS-0224 | icon-map-reference / icon | icon | " data-action="${esc(action)}" aria-label="${esc(label)}">${icons[icon] \|\| ''}</button>ˋ; function tabbar(active) { const unread = visibleUnreadCount(); return ˋ<nav clas | public/app.js:1120:131 |
+| IUS-0225 | icon-map-reference / chat | chat | ${active===name?'aria-current="page"':''}>${name==='chats'?icons.chat:(active===name?tabIcons[name].in:tabIcons[name].out)}${name==='chats'&&unread ? ˋ<span class="tab-dot">${unre | public/app.js:1123:465 |
+| IUS-0226 | icon-map-reference / search | /icons/ui/search-outlined.svg | -entry" data-action="global-search" aria-label="搜索联系人与消息">${icons.search}<span>搜索</span></button></div>${renderChatFilters(visible)}<div class="content"><div class="conversation-li | public/app.js:2002:216 |
+| IUS-0227 | icon-map-reference / search | /icons/ui/search-outlined.svg | -entry" data-action="global-search" aria-label="搜索联系人与消息">${icons.search}<span>搜索</span></button></div>ˋ+bar; const tabs=metrics?.tabs\|\|tabbar('chats'); const empty=visible | public/app.js:2028:360 |
+| IUS-0228 | icon-map-reference / search | /icons/ui/search-outlined.svg | ˋ<div class="search-bar"><label class="search-input-wrap">${icons.search}<input id="list-search" type="search" value="${esc(searchTerm)}" placeholder="搜索" aria-label="搜索联系人">${sear | public/app.js:2126:138 |
+| IUS-0229 | icon-map-reference / close | /icons/ui/close-outlined.svg | -clear" data-action="clear-list-search" aria-label="清除搜索">'+icons.close+'</button>':''}</label></div><div class="content contacts${rail?' contacts-has-index':''}">${!searchTerm?(wa | public/app.js:2126:361 |
+| IUS-0230 | icon-map-reference / icon | icon | }"><span class="contact-tool" style="background:${color}">${icons[icon]}</span><span class="cell-body"><span class="cell-title">${title}</span></span></button>ˋ).join('')+(waterdro | public/app.js:2126:679 |
+| IUS-0231 | icon-map-reference / qrcode | /icons/ui/qrcode-outlined.svg | file.wechatId\|\|'未设置')}</p></span><span class="profile-qr">${icons.qrcode}</span>${icons.chevron}${legacySkinLayout?'</span>':''}</button><div class="me-status-row"><button class="m | public/app.js:2147:518 |
+| IUS-0232 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | </p></span><span class="profile-qr">${icons.qrcode}</span>${icons.chevron}${legacySkinLayout?'</span>':''}</button><div class="me-status-row"><button class="me-status-button ${curr | public/app.js:2147:540 |
+| IUS-0233 | icon-map-reference / choice[2 | choice[2 | n-status" aria-label="${current?'查看我的状态':'设置状态'}">${current?icons[choice[2]]:ˋ<span class="status-plus" aria-hidden="true">${uiIcon('plus')}</span>ˋ}<span>${current?esc(choice[1]): | public/app.js:2147:758 |
+| IUS-0234 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | span>ˋ}<span>${current?esc(choice[1]):'状态'}</span>${current?icons.chevron:''}</button><button class="me-status-friends" data-unopened disabled aria-label="朋友的状态"></button>${current | public/app.js:2147:900 |
+| IUS-0235 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | es\|\|[]).filter(r=>(r.tags\|\|[]).includes(t)).length}</span>${icons.chevron}</button>ˋ).join('')}</section>${!tag&&!tags.length?'<div class="empty"><p>暂无标签</p><p>在朋友资料的「设置备注和标签」中添加。< | public/app.js:2150:720 |
+| IUS-0236 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | oin('、')].filter(Boolean).join(' ')\|\|'未填写')}</span></span>${icons.chevron}</button></section><section class="section">${plainCell('朋友圈','contact-moments')}${plainCell('更多信息','conta | public/app.js:2153:720 |
+| IUS-0237 | icon-map-reference / chat | chat | d-cell link-cell" data-nav="chat" data-arg="${esc(r.id)}">${icons.chat} 发消息</button><button class="cell centered-cell link-cell role-call" data-unopened disabled><svg class="icon" | public/app.js:2153:985 |
+| IUS-0238 | icon-map-reference / search | /icons/ui/search-outlined.svg | " aria-label="搜索屁屁机号或手机号"><span class="search-input-wrap">${icons.search}<span>屁屁机号/手机号</span></span></button><div class="content new-friends">${rows}<button class="cell centered-c | public/app.js:2159:169 |
+| IUS-0239 | icon-map-reference / addFriend | /icons/ui/add-friend-outlined.svg | -cell link-cell new-friend-create" data-action="add-role">${icons.addFriend} 创建新朋友</button></div>ˋ; } function renderAddFriend(){ const term=searchTerm.trim().toLowerCase() | public/app.js:2159:347 |
+| IUS-0240 | icon-map-reference / addFriend | /icons/ui/add-friend-outlined.svg | \D/g,'').includes(phone)):[]; const createTool=['创建新朋友',icons.addFriend,'add-role','创建一个新的朋友，开始聊天','var(--green)']; const toolRow=([title,icon,action,description,color])=>ˋ | public/app.js:2164:31 |
+| IUS-0241 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | /span><span class="cell-desc">${description}</span></span>${icons.chevron}</span></button>ˋ; return header('添加朋友',{back:true})+ˋ<div class="content add-friend-content"><div cla | public/app.js:2165:325 |
+| IUS-0242 | icon-map-reference / search | /icons/ui/search-outlined.svg | ><div class="search-bar"><label class="search-input-wrap">${icons.search}<input id="list-search" type="search" placeholder="屁屁机号/手机号" value="${esc(searchTerm)}" aria-label="搜索已有朋友的 | public/app.js:2166:139 |
+| IUS-0243 | icon-map-reference / close | /icons/ui/close-outlined.svg | -clear" data-action="clear-list-search" aria-label="清除搜索">'+icons.close+'</button>':''}</label></div>${term?ˋ<section class="section">${toolRow(createTool)}</section><p class="sect | public/app.js:2166:381 |
+| IUS-0244 | icon-map-reference / qrcode | /icons/ui/qrcode-outlined.svg | '未设置')} <button data-unopened disabled aria-label="我的二维码">${icons.qrcode}</button></div><section class="section">${toolRow(createTool)}</section>ˋ}</div>ˋ; } function renderMe | public/app.js:2166:977 |
+| IUS-0245 | icon-map-reference / book | /icons/ui/news-outlined.svg | ).join('') \|\| ˋ<div class="empty"><div class="empty-icon">${icons.book}</div><h3>记住那些小事</h3><p>一个纪念日、一种习惯，或你希望对方一直记得的约定。</p><button class="primary-btn" data-action="add-memory">添加一 | public/app.js:2171:559 |
+| IUS-0246 | icon-map-reference / voiceBubbleWave | voiceBubbleWave | an>ˋ:ˋ<span class="voice-message ${mine?'voice-mine':''}">${icons.voiceBubbleWave}<span>${voiceSeconds}″</span></span>ˋ; if(m.type==='forward'){transferClass='forward-card';b | public/app.js:2225:223 |
+| IUS-0247 | icon-map-reference / check | /icons/ui/done-filled.svg | es}><span class="payment-receipt-icon" aria-hidden="true">${icons.check}</span><span class="payment-receipt-copy"><strong>${title}</strong></span><strong class="payment-receipt-amo | public/app.js:2356:181 |
+| IUS-0248 | icon-map-reference / icon | icon | e':'')+'" data-emoji-tab="'+tab+'" aria-label="'+label+'">'+icons[icon]+'</button>').join('')+'</div>'; let content=''; if(emojiTab==='all')content=(recent.length?'<h3 clas | public/app.js:2386:273 |
+| IUS-0249 | icon-map-reference / search | /icons/ui/search-outlined.svg | (emojiTab==='search')content='<label class="emoji-search">'+icons.search+'<input id="emoji-search" type="search" value="'+esc(emojiSearch)+'" placeholder="搜索表情" aria-label="搜索表情">< | public/app.js:2389:67 |
+| IUS-0250 | icon-map-reference / add | /icons/ui/add2-outlined.svg | dd-sticker" data-action="add-sticker" aria-label="添加收藏表情">'+icons.add+'</button>'+(state.stickers\|\|[]).filter(s=>safeImage(s.image)).map(s=>'<button type="button" data-sticker="'+e | public/app.js:2390:266 |
+| IUS-0251 | icon-map-reference / camera | /icons/ui/camera-outlined.svg | ojiTab==='selfie')content='<div class="emoji-unavailable">'+icons.camera+'<p>自拍表情暂未开放</p></div>'; const board='<section class="emoji-board"'+(emojiExpandedHeight?' style="heigh | public/app.js:2391:70 |
+| IUS-0252 | icon-map-reference / add | /icons/ui/add2-outlined.svg | 能" aria-label="更多功能" aria-expanded="'+(panel==='more')+'">'+icons.add+'</button>';} function composeTrailingMode(){ return canSendComposerDraft()\|\|processingImage?.roleId===r | public/app.js:2396:196 |
+| IUS-0253 | icon-map-reference / icon | icon | class="panel-icon" data-tool-icon="'+icon+'">'+(mic?micMark:icons[icon])+'</span><span>'+caption+'</span></button>'; }).join(''); const dots=chatToolPages.map((_,i)=>'<butt | public/app.js:2521:76 |
+| IUS-0254 | icon-map-reference / choice[2 | choice[2 | );openPage('历史状态',ˋ<div class="status-history-detail"><h3>${icons[choice[2]]}${esc(choice[1])}</h3><p>${esc(item.description\|\|'未填写说明')}</p><time>${esc(new Date(item.startedAt).toLo | public/app.js:2726:261 |
+| IUS-0255 | icon-map-reference / voiceBubbleWave | voiceBubbleWave | s="message-bubble"><span class="voice-message voice-mine">${icons.voiceBubbleWave}<span>${Math.ceil(outgoing.durationMs/1000)}″</span></span></div>ˋ:''; // Match the saved row' | public/app.js:3100:107 |
+| IUS-0256 | icon-map-reference / edit | /icons/ui/more-2-outlined.svg | } actionSheet(roleName(r),[ {label:'编辑角色资料',icon:icons.edit,run:()=>editRole(r.id)}, {label:r.pinned?'取消置顶聊天':'置顶聊天',icon:icons.pin,run:async()=>{await act('conver | public/app.js:3338:28 |
+| IUS-0257 | icon-map-reference / pin | pin | editRole(r.id)}, {label:r.pinned?'取消置顶聊天':'置顶聊天',icon:icons.pin,run:async()=>{await act('conversation.pin',{roleId:r.id,pinned:!r.pinned});refresh();}}, {label:r.hidden | public/app.js:3339:44 |
+| IUS-0258 | icon-map-reference / trash | trash | hidden:!r.hidden});refresh();}}, {label:'清空聊天记录',icon:icons.trash,danger:true,run:()=>confirmClearConversation(r,'清空记录')}, {label:'删除联系人',danger:true,run:()=>confirmDia | public/app.js:3341:28 |
+| IUS-0259 | icon-map-reference / chat | chat | nerHTML='<div class="auth-content"><div class="auth-logo">'+icons.chat+'</div><h1>本机聊天已退出</h1><p class="auth-subtitle">请在连接设置里切回原服务器，重新登录后再开启「优先在本机聊天」。</p><button type="button" id= | public/app.js:3554:74 |
+| IUS-0260 | icon-map-reference / chat | chat | th-content${setup?' is-setup':''}"><div class="auth-logo">${icons.chat}</div><h1${setup?' tabindex="-1"':''}>屁屁机</h1>${setup?'':'<p class="auth-subtitle">熟悉的人和日常，都在这里等你。</p>'}${con | public/app.js:3561:95 |
 | IUS-0261 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | small>屁屁机号：${esc(friend.wechatId \|\| '未设置')}</small></span>${P().icons.chevron}</button>ˋ).join('') + '</div>' + (friends.length ? '' : '<p class="classic-entry-note">暂无朋友，可先在通讯录添加。 | public/classic-entries.js:44:362 |
 | IUS-0262 | icon-map-reference / back | back | utton class="back-btn" data-action="back" aria-label="返回">${P().icons.back}</button></div><h2 class="title-centered">${esc(title)}</h2><div class="header-actions">${right}</div></h | public/engine-ui.js:114:223 |
 | IUS-0263 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | {value?ˋ<span class="cell-value">${esc(value)}</span>ˋ:''}${P().icons.chevron}</button>ˋ; const section = rows => ˋ<section class="section">${rows}</section>ˋ; const page = (ti | public/engine-ui.js:115:259 |
 | IUS-0264 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | ${esc(status.cls)}">${esc(status.label)}</span> ${P().icons.chevron} </button>ˋ; }).join(''); return rows?ˋ<h3 class="section-title fn-group-title">${ | public/engine-ui.js:304:13 |
 | IUS-0265 | icon-map-reference / back | back | -tool-heading"><button type="button" data-mem-tab="cards">${P().icons.back} 共同记忆</button><h3>${ui.memTab==='recall'?'测试回忆':'导入与备份'}</h3></div> ${body} </section>ˋ; co | public/engine-ui.js:896:90 |
 | IUS-0266 | icon-map-reference / add | /icons/ui/add2-outlined.svg | d-memory" data-role-id="${esc(roleId)}" aria-label="添加记忆">${P().icons.add}</button>ˋ:''; return page(ˋ${r.remark\|\|r.name} · 共同记忆ˋ,tabs+body,rightBtn,true); } function rend | public/engine-ui.js:900:165 |
-| IUS-0267 | icon-map-reference / check | /icons/ui/done-filled.svg | )}"><span class="engine-sticker-check" aria-hidden="true">${P().icons.check}</span>${added?'<span class="engine-sticker-added">已添加</span>':''}</span><span class="engine-sticker-nam | public/engine-ui.js:1474:309 |
-| IUS-0268 | icon-map-reference / check | /icons/ui/done-filled.svg | ces.map(item=>({label:item.label,icon:item.value===timezone?P().icons.check:'',run:async()=>{if(item.value===timezone)return;const result=await P().api('/api/engine/timezone',{time | public/engine-ui.js:1542:92 |
+| IUS-0267 | icon-map-reference / check | /icons/ui/done-filled.svg | )}"><span class="engine-sticker-check" aria-hidden="true">${P().icons.check}</span>${added?'<span class="engine-sticker-added">已添加</span>':''}</span><span class="engine-sticker-nam | public/engine-ui.js:1480:309 |
+| IUS-0268 | icon-map-reference / check | /icons/ui/done-filled.svg | ces.map(item=>({label:item.label,icon:item.value===timezone?P().icons.check:'',run:async()=>{if(item.value===timezone)return;const result=await P().api('/api/engine/timezone',{time | public/engine-ui.js:1548:92 |
 | IUS-0269 | icon-map-reference / name | name | ? '' : String(value)); const icon = name => (P().icons && P().icons[name]) \|\| ''; // Original pencil mark for the custom ledger's writing action. const ledgerWriteIcon = '<sv | public/features.js:13:38 |
 | IUS-0270 | icon-map-reference / image | /icons/ui/album-outlined.svg | {esc(item.image)}" alt="" loading="lazy" decoding="async">ˋ:P().icons.image}</span> <span class="life-wardrobe-name">${esc(item.description)}</span> </button> | public/life-ui.js:128:143 |
 | IUS-0271 | icon-map-reference / more | more | eMenu" data-outfit-id="${esc(item.id)}" aria-label="穿搭操作">${P().icons.more}</button> </div> </article>ˋ).join('')}</div>ˋ:ˋ<p class="life-wardrobe-empty">${outfit | public/life-ui.js:133:120 |
@@ -2795,25 +2785,25 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | IUS-0285 | icon-map-reference / back | back | utton class="back-btn" data-action="back" aria-label="返回">${P().icons.back}</button></div><h2 class="title-centered">${esc(title)}</h2><div class="header-actions">${right}</div></h | public/personas.js:15:149 |
 | IUS-0286 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | <span class="rp-builtin-more">${saved?'打开设定':'看详情'}${P().icons.chevron\|\|''}</span></span>ˋ; return ˋ<article class="rp-market-card rp-builtin"> ${button(title+ˋ<p | public/personas.js:67:60 |
 | IUS-0287 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | alue?'':' is-empty'}">${esc(compact(value)\|\|empty)}</span>${P().icons.chevron\|\|''}ˋ, action,ˋclass="rp-row${stacked?' rp-stacked':''}"ˋ); let pane; if(tab==='setting' | public/personas.js:219:130 |
-| IUS-0288 | icon-map-reference / add | /icons/ui/add2-outlined.svg | derMarketBody()}</div>ˋ; } const rightAction=button(P().icons.add,'create-menu','aria-label="新建人设或导入 TXT" class="nav-text"'); return heading(folder?.name\|\|'设定仓库',rightA | public/personas.js:644:30 |
-| IUS-0289 | icon-map-reference / more | more | 象参考 ${referenceCount(item)}/6</span></div> ${button(P().icons.more,'menu',ˋ${attrs} class="rp-card-menu" aria-label="${esc(item.name)}的操作"ˋ)} </article>ˋ; }).join | public/personas.js:656:18 |
-| IUS-0290 | icon-map-reference / more | more | data-id="${esc(item.id)}" class="rp-folder-open"ˋ)}${button(P().icons.more,'folder-menu',ˋdata-id="${esc(item.id)}" class="rp-folder-menu" aria-label="${esc(item.name)}的文件夹操作"ˋ)}</ | public/personas.js:659:433 |
-| IUS-0291 | icon-map-reference / upload | upload | button type="button" id="rp-upload" class="secondary-btn">${P().icons.upload} 上传 TXT</button><input type="file" id="rp-file" accept=".txt,text/plain" hidden></div><textarea name="p | public/personas.js:832:352 |
+| IUS-0288 | icon-map-reference / add | /icons/ui/add2-outlined.svg | derMarketBody()}</div>ˋ; } const rightAction=button(P().icons.add,'create-menu','aria-label="新建人设或导入 TXT" class="nav-text"'); return heading(folder?.name\|\|'设定仓库',rightA | public/personas.js:640:30 |
+| IUS-0289 | icon-map-reference / more | more | 象参考 ${referenceCount(item)}/6</span></div> ${button(P().icons.more,'menu',ˋ${attrs} class="rp-card-menu" aria-label="${esc(item.name)}的操作"ˋ)} </article>ˋ; }).join | public/personas.js:652:18 |
+| IUS-0290 | icon-map-reference / more | more | data-id="${esc(item.id)}" class="rp-folder-open"ˋ)}${button(P().icons.more,'folder-menu',ˋdata-id="${esc(item.id)}" class="rp-folder-menu" aria-label="${esc(item.name)}的文件夹操作"ˋ)}</ | public/personas.js:655:433 |
+| IUS-0291 | icon-map-reference / upload | upload | button type="button" id="rp-upload" class="secondary-btn">${P().icons.upload} 上传 TXT</button><input type="file" id="rp-file" accept=".txt,text/plain" hidden></div><textarea name="p | public/personas.js:828:352 |
 | IUS-0292 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | ingCount?ˋ${pendingCount} 条待发ˋ:ˋ${totalCount} 条记录ˋ}</span>${P().icons.chevron} </button>ˋ).join(''); const nav=count>1?ˋ<nav class="model-pagination" aria-label="提醒总览分页"> | public/reminder-ui.js:39:100 |
 | IUS-0293 | icon-map-reference / back | back | utton class="back-btn" data-action="back" aria-label="返回">${P().icons.back}</button></div><h2 class="title-centered">${E(r?.remark\|\|r?.name\|\|'好友')} · 日程与穿搭</h2><div class="header-a | public/schedule-ui.js:67:126 |
 | IUS-0294 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | lass="cell-value">${esc(labels.get(String(draft)))}</span>${P().icons.chevron}</button><p class="storage-note">从消息发送时间起计算。升级前的旧消息从完成整理时起计算。</p><p class="storage-note">选择永久后，硬盘空间不足时 | public/storage-ui.js:29:316 |
-| IUS-0295 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | ><span class="cell-title">网页程序更新</span></span>${window.Pipi.icons.chevron}</summary> <div class="software-update" data-software-update> <p class="software-update-status | public/updates.js:50:123 |
-| IUS-0296 | icon-map-reference / back | back | utton class="back-btn" data-action="back" aria-label="返回">${P().icons.back}</button></div><h2 class="title-centered">用量与日志</h2><div class="header-actions"><button class="icon-btn u | public/usage-ui.js:159:126 |
-| IUS-0297 | icon-map-reference / close | /icons/ui/close-outlined.svg | uerySelector('.modal-close'); if(close){close.innerHTML=P().icons.close;close.setAttribute('aria-label','关闭');} } function info(){sheet('统计说明',ˋ<div class="usage-info"><p>T | public/usage-ui.js:165:31 |
-| IUS-0298 | icon-map-reference / check | /icons/ui/done-filled.svg | bel:value==='30'?label+'（近30天）':label,icon:value===ui.range?P().icons.check:'',run:()=>reload(value)}))); if(button.dataset.usageAction==='status')pickStatus(); if(butt | public/usage-ui.js:198:163 |
+| IUS-0295 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | ><span class="cell-title">网页程序更新</span></span>${window.Pipi.icons.chevron}</summary> <div class="software-update" data-software-update> <p class="software-update-status | public/updates.js:51:123 |
+| IUS-0296 | icon-map-reference / back | back | utton class="back-btn" data-action="back" aria-label="返回">${P().icons.back}</button></div><h2 class="title-centered">用量与日志</h2><div class="header-actions"><button class="icon-btn u | public/usage-ui.js:182:126 |
+| IUS-0297 | icon-map-reference / close | /icons/ui/close-outlined.svg | uerySelector('.modal-close'); if(close){close.innerHTML=P().icons.close;close.setAttribute('aria-label','关闭');} } function info(){sheet('统计说明',ˋ<div class="usage-info"><p>T | public/usage-ui.js:188:31 |
+| IUS-0298 | icon-map-reference / check | /icons/ui/done-filled.svg | bel:value==='30'?label+'（近30天）':label,icon:value===ui.range?P().icons.check:'',run:()=>reload(value)}))); if(button.dataset.usageAction==='status')pickStatus(); if(butt | public/usage-ui.js:222:163 |
 | IUS-0299 | icon-map-reference / image | /icons/ui/album-outlined.svg | ML=ˋ<div class="wardrobe-import-thumb" aria-hidden="true">${P().icons.image}</div> <div class="wardrobe-import-row-main"> <div class="wardrobe-import-row-heading" | public/wardrobe-import.js:114:79 |
-| IUS-0300 | icon-map-reference / back | back | utton class="back-btn" data-action="back" aria-label="返回">${P().icons.back}</button></div><h2 class="title-centered">${esc(title)}</h2><div class="header-actions">${right \|\| ''}</d | public/worldbooks.js:28:161 |
-| IUS-0301 | icon-map-reference / more | more | a-id="${esc(book.id)}" aria-label="${esc(book.name)}更多操作">${P().icons.more}</button> </div> </div> </article>ˋ; }).join(''); const pausedBanner = ! | public/worldbooks.js:218:146 |
-| IUS-0302 | icon-map-reference / search | /icons/ui/search-outlined.svg | iv class="wb-search-bar"><label class="search-input-wrap">${P().icons.search}<input type="search" id="wb-search" value="${esc(searchTerm)}" placeholder="搜索书名、词条或触发词" aria-label="搜索 | public/worldbooks.js:230:69 |
-| IUS-0303 | icon-map-reference / close | /icons/ui/close-outlined.svg | -clear" data-wb-action="clear-search" aria-label="清除搜索">' + P().icons.close + '</button>' : ''}</label></div> ${pausedBanner} ${visible.length ? ˋ<div class="wb-cards"> | public/worldbooks.js:230:305 |
-| IUS-0304 | icon-map-reference / add | /icons/ui/add2-outlined.svg | eate-entry" data-book="${esc(book.id)}" aria-label="添加词条">${P().icons.add}</button>ˋ : ''; const rightAction = testAction+add+ˋ<button type="button" class="icon-btn" data-wb-ac | public/worldbooks.js:240:155 |
-| IUS-0305 | icon-map-reference / more | more | ="book-menu" data-id="${esc(book.id)}" aria-label="世界书操作">${P().icons.more}</button>ˋ; const constCount = allEntries.filter(e => e.constant).length; const kwCount = allEntr | public/worldbooks.js:241:154 |
-| IUS-0306 | icon-map-reference / more | more | -id="${esc(entry.id)}" aria-label="${esc(entry.title)}操作">${P().icons.more}</button> </div> </div> </article>ˋ; }).join(''); return heading(book.na | public/worldbooks.js:268:177 |
+| IUS-0300 | icon-map-reference / back | back | utton class="back-btn" data-action="back" aria-label="返回">${P().icons.back}</button></div><h2 class="title-centered">${esc(title)}</h2><div class="header-actions">${right \|\| ''}</d | public/worldbooks.js:29:161 |
+| IUS-0301 | icon-map-reference / more | more | a-id="${esc(book.id)}" aria-label="${esc(book.name)}更多操作">${P().icons.more}</button> </div> </div> </article>ˋ; }).join(''); const pausedBanner = ! | public/worldbooks.js:219:146 |
+| IUS-0302 | icon-map-reference / search | /icons/ui/search-outlined.svg | iv class="wb-search-bar"><label class="search-input-wrap">${P().icons.search}<input type="search" id="wb-search" value="${esc(searchTerm)}" placeholder="搜索书名、词条或触发词" aria-label="搜索 | public/worldbooks.js:231:69 |
+| IUS-0303 | icon-map-reference / close | /icons/ui/close-outlined.svg | -clear" data-wb-action="clear-search" aria-label="清除搜索">' + P().icons.close + '</button>' : ''}</label></div> ${pausedBanner} ${visible.length ? ˋ<div class="wb-cards"> | public/worldbooks.js:231:305 |
+| IUS-0304 | icon-map-reference / add | /icons/ui/add2-outlined.svg | eate-entry" data-book="${esc(book.id)}" aria-label="添加词条">${P().icons.add}</button>ˋ : ''; const rightAction = testAction+add+ˋ<button type="button" class="icon-btn" data-wb-ac | public/worldbooks.js:241:155 |
+| IUS-0305 | icon-map-reference / more | more | ="book-menu" data-id="${esc(book.id)}" aria-label="世界书操作">${P().icons.more}</button>ˋ; const constCount = allEntries.filter(e => e.constant).length; const kwCount = allEntr | public/worldbooks.js:242:154 |
+| IUS-0306 | icon-map-reference / more | more | -id="${esc(entry.id)}" aria-label="${esc(entry.title)}操作">${P().icons.more}</button> </div> </div> </article>ˋ; }).join(''); return heading(book.na | public/worldbooks.js:269:177 |
 | IUS-0307 | icon-map-reference / search | /icons/ui/search-outlined.svg | h-bar global-search-bar"><label class="search-input-wrap">${icons.search}<input id="list-search" type="search" placeholder="搜索" value="${esc(deps.globalSearchTerm)}" aria-label="搜索 | src/web/app/chat-actions.js:176:90 |
 | IUS-0308 | icon-map-reference / close | /icons/ui/close-outlined.svg | -clear" data-action="clear-list-search" aria-label="清除搜索">'+icons.close+'</button>':''}</label><button class="nav-text" data-action="cancel-global-search">取消</button></div><div cla | src/web/app/chat-actions.js:176:350 |
 | IUS-0309 | icon-map-reference / search | /icons/ui/search-outlined.svg | ˋ<div class="search-bar"><label class="search-input-wrap">${icons.search}<input id="chat-search" type="search" value="${esc(deps.chatSearch)}" placeholder="搜索" aria-label="搜索聊天内容"> | src/web/app/chat-actions.js:180:101 |
@@ -2823,13 +2813,13 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | IUS-0313 | icon-map-reference / contacts | /icons/ui/address-book-outlined.svg | );toast('已从会话列表隐藏，通讯录中仍可找到');}}, {label:'查看详细资料',icon:icons.contacts,run:()=>showView('role',r.id)} ]);if(deps.pressActive)holdMenuUntilRelease(); } function topMenu( | src/web/app/chat-actions.js:346:28 |
 | IUS-0314 | icon-map-reference / icon | icon | ])=>ˋ<button role="menuitem" data-menu-action="${action}">${icons[icon]}<span>${label}</span></button>ˋ).join('')}</div>ˋ;if(deps.pressActive)holdMenuUntilRelease(); const shel | src/web/app/chat-actions.js:353:210 |
 | IUS-0315 | icon-map-reference / quote | /icons/ui/comment-outlined.svg | ','forward'].includes(m.type))actions.push({label:'引用',icon:icons.quote,run:()=>{const list=deps.view.querySelector('#chat-messages');if(list){if(!list._vp)resetChatViewportBaselin | src/web/app/chat-actions.js:641:100 |
-| IUS-0316 | icon-map-reference / copy | copy | if(ordinary&&m.type==='text')actions.push({label:'复制',icon:icons.copy,run:()=>copyText(m.content)}); if(ordinary&&m.status==='sent'&&['text','image','voice','forward'].include | src/web/app/chat-actions.js:642:64 |
+| IUS-0316 | icon-map-reference / copy | copy | if(ordinary&&m.type==='text')actions.push({label:'复制',icon:icons.copy,needsGesture:true,run:()=>copyText(m.content)}); if(ordinary&&m.status==='sent'&&['text','image','voice', | src/web/app/chat-actions.js:642:64 |
 | IUS-0317 | icon-map-reference / messageFavorites | /icons/ui/favorites.svg | ge','voice'].includes(m.type))actions.push({label:'收藏',icon:icons.messageFavorites,run:async()=>{if(deps.state.messages.find(item=>item.id===id)?.meta?.expired){toast('图片或语音已过期，无法收 | src/web/app/chat-actions.js:644:90 |
 | IUS-0318 | icon-map-reference / voice | /icons/ui/voice-outlined.svg | assistant'&&m.status!=='demo')actions.push({label:'朗读',icon:icons.voice,run:()=>speakMessage(id)}); if(m.status==='error'&&m.sender==='user'&&!m.meta?.expired)actions.push({lab | src/web/app/chat-actions.js:656:97 |
 | IUS-0319 | icon-map-reference / send | /icons/ui/done2-outlined.svg | ==='user'&&!m.meta?.expired)actions.push({label:'重新发送',icon:icons.send,run:()=>confirmRetry(id)}); if(Date.now()-Number(m.createdAt)<=120000&&((m.sender==='user'&&m.status==='s | src/web/app/chat-actions.js:657:96 |
 | IUS-0320 | icon-map-reference / trash | trash | ',{destructive:false})}); actions.push({label:'删除',icon:icons.trash,danger:true,run:()=>confirmDialog('删除这条消息？',['redpacket','transfer'].includes(m.type)?'记录删除后无法恢复。未领取的红包和转账仍可 | src/web/app/chat-actions.js:659:35 |
-| IUS-0321 | icon-map-reference / voiceWave | /icons/ui/voice.svg | ntry-voice" data-forward-voice="${index}">${expired?'语音已过期':icons.voiceWave} ${Math.max(1,Math.round((entry.meta?.durationMs\|\|1000)/1000))}″</button>${entry.meta?.transcript?ˋ<p>${ | src/web/app/chat-actions.js:704:138 |
-| IUS-0322 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | ted="${index}">聊天记录 · ${entry.meta?.entries?.length\|\|0} 条 ${icons.chevron}</button>ˋ:entry.type==='image'?image:ˋ<p>${richText(entry.content)}</p>${image}${expired?.kind==='voice'? | src/web/app/chat-actions.js:704:545 |
+| IUS-0321 | icon-map-reference / voiceWave | /icons/ui/voice.svg | ntry-voice" data-forward-voice="${index}">${expired?'语音已过期':icons.voiceWave} ${Math.max(1,Math.round((entry.meta?.durationMs\|\|1000)/1000))}″</button>${entry.meta?.transcript?ˋ<p>${ | src/web/app/chat-actions.js:711:138 |
+| IUS-0322 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | ted="${index}">聊天记录 · ${entry.meta?.entries?.length\|\|0} 条 ${icons.chevron}</button>ˋ:entry.type==='image'?image:ˋ<p>${richText(entry.content)}</p>${image}${expired?.kind==='voice'? | src/web/app/chat-actions.js:711:545 |
 | IUS-0323 | icon-map-reference / close | /icons/ui/close-outlined.svg | on type="button" class="lightbox-close" aria-label="关闭图片">${icons.close}</button><span class="image-counter" aria-live="polite"></span><div class="opt-lb-pill" role="group" aria-la | src/web/app/media-upload.js:331:298 |
 | IUS-0324 | icon-map-reference / check | /icons/ui/done-filled.svg | on type="button" class="skin-cta-btn is-current" disabled>${icons.check}<span>当前正在使用「${esc(preview.name)}」</span></button>ˋ : previewUnlocked ? ˋ<button type="button" | src/web/app/settings-pages.js:72:75 |
 | IUS-0325 | icon-map-reference / back | back | -hidden="true"> <span class="skin-stage-back">${icons.back}</span> <span class="skin-stage-title">试穿预览 · ${esc(preview.name)}</span> <span class | src/web/app/settings-pages.js:82:45 |
@@ -2844,16 +2834,16 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | IUS-0334 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | -status">${icons[choice[2]]}<span>${esc(choice[1])}</span>${icons.chevron}</button><label class="status-description-field"><span class="sr-only">说点什么</span><textarea name="descript | src/web/app/settings-pages.js:229:521 |
 | IUS-0335 | icon-map-reference / close | /icons/ui/close-outlined.svg | -dismiss" data-action="cancel-status" aria-label="取消设置状态">${icons.close}</button><h2>我的状态</h2><button class="status-history-entry" data-action="status-history">历史</button></header> | src/web/app/settings-pages.js:232:166 |
 | IUS-0336 | icon-map-reference / choice[2 | choice[2 | -status-preset="${preset}" aria-label="${esc(choice[1])}">${icons[choice[2]]}<span>${esc(choice[1])}</span></button>ˋ;}).join('')}</div></section>ˋ).join('')}</div></div>ˋ; } f | src/web/app/settings-pages.js:232:632 |
-| IUS-0337 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | ifications"><span class="cell-body cell-title">消息提醒</span>'+icons.chevron+'</button>')+plainCell('时区','engine-timezone',tz)+plainCell('朋友权限','friend-permissions')+plainCell('备份与恢复' | src/web/app/settings-pages.js:432:480 |
-| IUS-0338 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | terdrop-empty-value':''}">${esc(value)}</span>ˋ:''}${extra\|\|icons.chevron}</button>ˋ;} function toggleCell(title,action,checked=false) {return ˋ<button class="cell plain-cell" da | src/web/app/settings-pages.js:455:354 |
-| IUS-0339 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | an class="cell-body cell-title">${esc(roleName(r))}</span>${icons.chevron}</button>ˋ).join('')}</section>${!contacts.length?'<div class="empty ui-empty">暂无黑名单联系人</div>':'<p class=" | src/web/app/settings-pages.js:469:274 |
-| IUS-0340 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | span class="cell-body cell-title">头像</span>${avatar(p,60)}${icons.chevron}</button>${plainCell('名字','profile-name',p.name)}${plainCell('拍一拍','profile-pat',p.patText\|\|'')}${plainCel | src/web/app/settings-pages.js:472:271 |
-| IUS-0341 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | ell-body"><span class="cell-title">安卓 App 更新</span></span>${icons.chevron}</a></section>ˋ : ''; const components=[['Node.js / V8','各自许可'],['木有知 · life_scheduler','MIT'],['muyou | src/web/app/settings-pages.js:605:185 |
-| IUS-0342 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | an class="cell-value">${deps.sourceUrl?'查看':'项目仓库'}</span>${icons.chevron}</a>ˋ; return header('关于屁屁机',{back:true})+ˋ<div class="content page-content about-page"> <div cl | src/web/app/settings-pages.js:620:293 |
-| IUS-0343 | icon-map-reference / chat | chat | <div class="about-logo"> <div class="auth-logo">${icons.chat}</div> <h3>屁屁机</h3> <p>v${esc(globalThis.__pipiVersion\|\|'0.13.13')}</p> </div> <d | src/web/app/settings-pages.js:623:34 |
-| IUS-0344 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | iagnostics"><span class="cell-body cell-title">连接诊断</span>${icons.chevron}</button></section> <section class="section"> <div class="about-copy"> <h3>使用说明</h | src/web/app/settings-pages.js:633:138 |
-| IUS-0345 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | n-cell"><span class="cell-body cell-title">开源与第三方声明</span>${icons.chevron}</summary> <div class="about-credits"> <div class="credit-groups" role="radiogroup" | src/web/app/settings-pages.js:645:96 |
-| IUS-0346 | icon-map-reference / check | /icons/ui/done-filled.svg | hecked':''}><span class="gender-check" aria-hidden="true">${icons.check}</span></label>ˋ).join('')}</section>ˋ,async form=>{ const selected=formValues(form).gender;if(selecte | src/web/app/settings-pages.js:784:347 |
+| IUS-0337 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | ifications"><span class="cell-body cell-title">消息提醒</span>'+icons.chevron+'</button>')+plainCell('时区','engine-timezone',tz)+plainCell('朋友权限','friend-permissions')+plainCell('备份与恢复' | src/web/app/settings-pages.js:449:480 |
+| IUS-0338 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | terdrop-empty-value':''}">${esc(value)}</span>ˋ:''}${extra\|\|icons.chevron}</button>ˋ;} function toggleCell(title,action,checked=false) {return ˋ<button class="cell plain-cell" da | src/web/app/settings-pages.js:472:354 |
+| IUS-0339 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | an class="cell-body cell-title">${esc(roleName(r))}</span>${icons.chevron}</button>ˋ).join('')}</section>${!contacts.length?'<div class="empty ui-empty">暂无黑名单联系人</div>':'<p class=" | src/web/app/settings-pages.js:486:274 |
+| IUS-0340 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | span class="cell-body cell-title">头像</span>${avatar(p,60)}${icons.chevron}</button>${plainCell('名字','profile-name',p.name)}${plainCell('拍一拍','profile-pat',p.patText\|\|'')}${plainCel | src/web/app/settings-pages.js:489:271 |
+| IUS-0341 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | ell-body"><span class="cell-title">安卓 App 更新</span></span>${icons.chevron}</a></section>ˋ : ''; const components=[['Node.js / V8','各自许可'],['木有知 · life_scheduler','MIT'],['muyou | src/web/app/settings-pages.js:622:185 |
+| IUS-0342 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | an class="cell-value">${deps.sourceUrl?'查看':'项目仓库'}</span>${icons.chevron}</a>ˋ; return header('关于屁屁机',{back:true})+ˋ<div class="content page-content about-page"> <div cl | src/web/app/settings-pages.js:637:293 |
+| IUS-0343 | icon-map-reference / chat | chat | <div class="about-logo"> <div class="auth-logo">${icons.chat}</div> <h3>屁屁机</h3> <p>v${esc(globalThis.__pipiVersion\|\|'0.13.13')}</p> </div> <d | src/web/app/settings-pages.js:640:34 |
+| IUS-0344 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | iagnostics"><span class="cell-body cell-title">连接诊断</span>${icons.chevron}</button></section> <section class="section"> <div class="about-copy"> <h3>使用说明</h | src/web/app/settings-pages.js:650:138 |
+| IUS-0345 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | n-cell"><span class="cell-body cell-title">开源与第三方声明</span>${icons.chevron}</summary> <div class="about-credits"> <div class="credit-groups" role="radiogroup" | src/web/app/settings-pages.js:662:96 |
+| IUS-0346 | icon-map-reference / check | /icons/ui/done-filled.svg | hecked':''}><span class="gender-check" aria-hidden="true">${icons.check}</span></label>ˋ).join('')}</section>ˋ,async form=>{ const selected=formValues(form).gender;if(selecte | src/web/app/settings-pages.js:802:347 |
 | IUS-0347 | icon-map-reference / voiceWave | /icons/ui/voice.svg | ="message-speech" data-message-speech="${esc(id)}" hidden>${icons.voiceWave}<span class="speech-spinner" aria-hidden="true"></span></button>ˋ; } function renderVoiceTranscript( | src/web/app/voice-session.js:15:100 |
 
 ## 全部 JS/HTML 内联 SVG
@@ -2897,13 +2887,13 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | DOM-00053 | svg.icon | global/shared / <top-level> | public/app.js:79:18 |
 | DOM-00054 | svg.icon | global/shared / <top-level> | public/app.js:80:21 |
 | DOM-00055 | svg.icon.status-icon | global/shared / statusSvg | public/app.js:82:26 |
-| DOM-00150 | svg.icon | role / renderRole | public/app.js:2125:1087 |
-| DOM-00201 | svg.icon | global/shared / <top-level> | public/app.js:2333:18 |
+| DOM-00150 | svg.icon | role / renderRole | public/app.js:2153:1087 |
+| DOM-00201 | svg.icon | global/shared / <top-level> | public/app.js:2361:18 |
 | DOM-00283 | svg | engine-functions, providers / renderFunctionsHub | public/engine-ui.js:301:77 |
 | DOM-00452 | svg | moments, moment-album, ledger, wallet, favorites, services / <top-level> | public/features.js:15:28 |
 | DOM-00453 | svg | moments, moment-album, ledger, wallet, favorites, services / <top-level> | public/features.js:16:37 |
-| DOM-00496 | svg | moments, ledger, favorites, moment-album / momentPrivacyIcon | public/features.js:402:13 |
-| DOM-00575 | svg | moments, moment-album, ledger, wallet, favorites, services / key | public/features.js:1355:167 |
+| DOM-00496 | svg | moments, ledger, favorites, moment-album / momentPrivacyIcon | public/features.js:390:13 |
+| DOM-00575 | svg | moments, moment-album, ledger, wallet, favorites, services / key | public/features.js:1358:167 |
 | DOM-00664 | svg | boot/global / <top-level> | public/index.html:96:5 |
 | DOM-00665 | svg | role-config:basic / image | public/life-basic.js:20:42 |
 | DOM-00669 | svg | role-config:basic / image | public/life-basic.js:23:182 |
@@ -2914,15 +2904,15 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | DOM-00870 | svg.rp-market-empty-icon | role-personas, role-persona-detail / <top-level> | public/personas.js:20:25 |
 | DOM-00905 | svg | role-personas, role-persona-detail / <top-level> | public/personas.js:163:17 |
 | DOM-00906 | svg | role-personas, role-persona-detail / <top-level> | public/personas.js:164:17 |
-| DOM-00943 | svg | role-personas, role-persona-detail / renderResults | public/personas.js:659:137 |
+| DOM-00943 | svg | role-personas, role-persona-detail / renderResults | public/personas.js:655:137 |
 | DOM-00973 | svg | global/shared / <top-level> | public/picker-sheet.js:8:16 |
 | DOM-00974 | svg | global/shared / <top-level> | public/picker-sheet.js:9:16 |
 | DOM-01148 | svg | engine-usage / icon | public/usage-ui.js:8:21 |
-| DOM-01150 | svg.usage-chart | engine-usage / chart | public/usage-ui.js:66:13 |
-| DOM-01198 | svg.wb-emblem-svg | worldbooks, worldbook-detail / <top-level> | public/worldbooks.js:23:26 |
-| DOM-01199 | svg.icon | worldbooks, worldbook-detail / <top-level> | public/worldbooks.js:24:24 |
-| DOM-01200 | svg.wb-btn-ico | worldbooks, worldbook-detail / <top-level> | public/worldbooks.js:25:22 |
-| DOM-01201 | svg.wb-btn-ico | worldbooks, worldbook-detail / <top-level> | public/worldbooks.js:26:20 |
+| DOM-01151 | svg.usage-chart | engine-usage / chart | public/usage-ui.js:67:13 |
+| DOM-01198 | svg.wb-emblem-svg | worldbooks, worldbook-detail / <top-level> | public/worldbooks.js:24:26 |
+| DOM-01199 | svg.icon | worldbooks, worldbook-detail / <top-level> | public/worldbooks.js:25:24 |
+| DOM-01200 | svg.wb-btn-ico | worldbooks, worldbook-detail / <top-level> | public/worldbooks.js:26:22 |
+| DOM-01201 | svg.wb-btn-ico | worldbooks, worldbook-detail / <top-level> | public/worldbooks.js:27:20 |
 | DOM-01327 | svg.icon | chat, chat-search, global-search / conversationMenu | src/web/app/chat-actions.js:327:22 |
 | DOM-01328 | svg.icon | chat, chat-search, global-search / conversationMenu | src/web/app/chat-actions.js:328:23 |
 | DOM-01344 | svg | chat, chat-search, global-search / messageMenu | src/web/app/chat-actions.js:664:226 |
@@ -2957,10 +2947,10 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | ISF-0023 | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / <top-level> | <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/> | public/engine-ui.js:207:12 |
 | ISF-0024 | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / <top-level> | <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/> | public/engine-ui.js:212:12 |
 | ISF-0025 | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / <top-level> | <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/> | public/engine-ui.js:217:12 |
-| ISF-0026 | moments, ledger, favorites, moment-album / momentPrivacyIcon | <circle cx="12" cy="12" r="8.4"/><ellipse cx="12" cy="12" rx="3.7" ry="8.4"/><path d="M3.6 12h16.8M5.2 7.2h13.6M5.2 16.8h13.6"/> | public/features.js:397:12 |
-| ISF-0027 | moments, ledger, favorites, moment-album / momentPrivacyIcon | <rect x="5.5" y="10" width="13" height="10" rx="1.3"/><path d="M8.1 10V6.8a3.9 3.9 0 0 1 7.8 0V10M12 14v2.8"/> | public/features.js:398:13 |
-| ISF-0028 | moments, ledger, favorites, moment-album / momentPrivacyIcon | <circle cx="9" cy="7.2" r="3.1"/><path d="M2.9 19v-2.4a6.1 6.1 0 0 1 12.2 0V19M16 4.4a3 3 0 0 1 0 5.8M17.5 12.2a5.3 5.3 0 0 1 3.6 5V19"/> | public/features.js:399:13 |
-| ISF-0029 | moments, ledger, favorites, moment-album / momentPrivacyIcon | <circle cx="9" cy="7.2" r="3.1"/><path d="M2.9 19v-2.4a6.1 6.1 0 0 1 12.2 0V19M16 4.4a3 3 0 0 1 0 5.8M17 15h5"/> | public/features.js:400:16 |
+| ISF-0026 | moments, ledger, favorites, moment-album / momentPrivacyIcon | <circle cx="12" cy="12" r="8.4"/><ellipse cx="12" cy="12" rx="3.7" ry="8.4"/><path d="M3.6 12h16.8M5.2 7.2h13.6M5.2 16.8h13.6"/> | public/features.js:385:12 |
+| ISF-0027 | moments, ledger, favorites, moment-album / momentPrivacyIcon | <rect x="5.5" y="10" width="13" height="10" rx="1.3"/><path d="M8.1 10V6.8a3.9 3.9 0 0 1 7.8 0V10M12 14v2.8"/> | public/features.js:386:13 |
+| ISF-0028 | moments, ledger, favorites, moment-album / momentPrivacyIcon | <circle cx="9" cy="7.2" r="3.1"/><path d="M2.9 19v-2.4a6.1 6.1 0 0 1 12.2 0V19M16 4.4a3 3 0 0 1 0 5.8M17.5 12.2a5.3 5.3 0 0 1 3.6 5V19"/> | public/features.js:387:13 |
+| ISF-0029 | moments, ledger, favorites, moment-album / momentPrivacyIcon | <circle cx="9" cy="7.2" r="3.1"/><path d="M2.9 19v-2.4a6.1 6.1 0 0 1 12.2 0V19M16 4.4a3 3 0 0 1 0 5.8M17 15h5"/> | public/features.js:388:16 |
 | ISF-0030 | role-config, life-workbench / <top-level> | <circle cx="12" cy="7.5" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/> | public/life-ui.js:18:14 |
 | ISF-0031 | role-config, life-workbench / <top-level> | <rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M7.5 3v4m9-4v4m-13 3.5h17M8 15h4"/> | public/life-ui.js:19:17 |
 | ISF-0032 | role-config, life-workbench / <top-level> | <path d="M20.5 11.5a8.5 8.5 0 0 1-8.5 8.5 9.7 9.7 0 0 1-3.8-.8L3.5 21l1.4-4.4a8.5 8.5 0 1 1 15.6-5.1Z"/><path d="M8 11.5h.01m4 0h.01m4 0h.01"/> | public/life-ui.js:20:20 |
@@ -3155,44 +3145,44 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | DOM-00056 | L1 | span / {动态} | span.avatar | contacts, me, contact-tags, tag-contacts, role, chat-info, new-friends, add-friend, chat, chats, auth / avatar | public/app.js:276:13 |
 | DOM-00057 | L1 | img /  | img | contacts, me, contact-tags, tag-contacts, role, chat-info, new-friends, add-friend, chat, chats, auth / avatar | public/app.js:276:139 |
 | DOM-00062 | L1 | div /  | div.modal-error | auth / openModal | public/app.js:884:497 |
-| DOM-00067 | L1 | div /  | div.modal-error | auth / confirmDialog | public/app.js:1037:355 |
-| DOM-00078 | L1 | span / {动态} | span.cell-icon | discover, me / cell | public/app.js:1077:73 |
-| DOM-00079 | L1 | span / {动态} | span.chat-retry-status | chats, contacts, discover, stickers, contact-tags, tag-contacts, role, chat-info, new-friends, add-friend, memories, chat, auth / header | public/app.js:1088:75 |
-| DOM-00084 | L1 | button / {动态} | button.icon-btn | chats, contacts, role, memories, chat, auth / iconButton | public/app.js:1092:48 |
-| DOM-00087 | L1 | span / {动态} | span.tab-dot | chats, contacts, discover, me, auth / tabbar | public/app.js:1095:557 |
-| DOM-00090 | L1 | button / {动态} | button.unread-action | chats, auth / renderConversation | public/app.js:1865:140 |
-| DOM-00094 | L1 | span / {动态}{动态} | span.conversation-avatar | chats, auth / renderConversation | public/app.js:1865:634 |
-| DOM-00095 | L1 | span /  | span.unread-dot | chats, auth / renderConversation | public/app.js:1865:704 |
-| DOM-00096 | L1 | span / {动态} | span.unread-badge | chats, auth / renderConversation | public/app.js:1865:739 |
-| DOM-00099 | L1 | small / {动态} | small.filter-badge | chats, auth / renderChatFilters | public/app.js:1874:279 |
-| DOM-00101 | L1 | div / 请先配置 AI 聊天模型 | div.model-guide | chat, auth / modelGuide | public/app.js:1914:66 |
-| DOM-00107 | L1 | p /  | p.classic-filter-empty | chats, auth / renderChats | public/app.js:1974:369 |
-| DOM-00111 | L1 | small / {动态} | small.filter-badge | global/shared / renderChatsPreview | public/app.js:1998:235 |
-| DOM-00113 | L1 | p / {动态} | p.classic-filter-empty | global/shared / renderChatsPreview | public/app.js:2002:33 |
-| DOM-00130 | L1 | div / {动态}{动态} | div.me-status-row | me / renderMe | public/app.js:2119:595 |
-| DOM-00131 | L1 | button / {动态}{动态} | button.me-status-button[data-action="open-status"] | me / renderMe | public/app.js:2119:622 |
-| DOM-00132 | L1 | span / {动态} | span.status-plus | me / renderMe | public/app.js:2119:776 |
-| DOM-00133 | L1 | button /  | button.me-status-friends | me / renderMe | public/app.js:2119:926 |
-| DOM-00134 | L1 | span / {动态} | span.me-status-description | me / renderMe | public/app.js:2119:1035 |
-| DOM-00150 | L3 | svg /  | svg.icon | role / renderRole | public/app.js:2125:1087 |
-| DOM-00158 | L3 | span / 已添加 | span.new-friend-status | new-friends / renderNewFriends | public/app.js:2130:332 |
-| DOM-00162 | L3 | span / {动态} | span.cell-icon | add-friend / toolRow | public/app.js:2137:122 |
-| DOM-00177 | L4 | div / {动态} | div.empty-icon | memories / renderMemories | public/app.js:2143:533 |
-| DOM-00186 | L1 | img /  | img.redpacket-card-sticker | chat, auth / messageRow | public/app.js:2240:45 |
-| DOM-00194 | L1 | button / {动态} | button.message-avatar | chat, auth / messageRow | public/app.js:2250:407 |
-| DOM-00200 | L1 | span / {动态} | span.payment-receipt-icon | chat, auth / renderPaymentReceipt | public/app.js:2328:125 |
-| DOM-00201 | L1 | svg /  | svg.icon | global/shared / <top-level> | public/app.js:2333:18 |
-| DOM-00210 | L1 | img /  | img | chat, auth / renderEmojiBoard | public/app.js:2362:418 |
-| DOM-00215 | L1 | button / {动态} | button.icon-btn.classic-inline-more[data-action="toggle-panel"] | chat, auth / renderComposeMore | public/app.js:2368:40 |
-| DOM-00217 | L1 | div / 图片处理中… | div.compose-image-preview | chat, auth / composeImagePreview | public/app.js:2464:15 |
-| DOM-00218 | L1 | img / 图片处理中… | img | chat, auth / composeImagePreview | public/app.js:2464:64 |
-| DOM-00220 | L1 | img / {动态} | img | chat, auth / composeImagePreview | public/app.js:2466:62 |
-| DOM-00223 | L1 | span / {动态} | span.panel-icon | chat, auth / renderChatTools | public/app.js:2493:10 |
-| DOM-00229 | L1 | div /  | div.dictation-status | chat, auth / renderComposer | public/app.js:2503:133 |
-| DOM-00235 | L1 | div / {动态}{动态} | div.status-history-detail | global/shared / button.onclick | public/app.js:2698:220 |
-| DOM-00238 | L1 | img /  | img.message-image.delivery-image | chat, auth / renderPendingSend | public/app.js:3071:118 |
-| DOM-00242 | L1 | img / 移除图片 | img.failed-send-preview | global/shared / edit | public/app.js:3239:69 |
-| DOM-00258 | L1 | div /  | div.auth-error | auth / renderAuth | public/app.js:3505:590 |
+| DOM-00067 | L1 | div /  | div.modal-error | auth / confirmDialog | public/app.js:1065:355 |
+| DOM-00078 | L1 | span / {动态} | span.cell-icon | discover, me / cell | public/app.js:1105:73 |
+| DOM-00079 | L1 | span / {动态} | span.chat-retry-status | chats, contacts, discover, stickers, contact-tags, tag-contacts, role, chat-info, new-friends, add-friend, memories, chat, auth / header | public/app.js:1116:75 |
+| DOM-00084 | L1 | button / {动态} | button.icon-btn | chats, contacts, role, memories, chat, auth / iconButton | public/app.js:1120:48 |
+| DOM-00087 | L1 | span / {动态} | span.tab-dot | chats, contacts, discover, me, auth / tabbar | public/app.js:1123:557 |
+| DOM-00090 | L1 | button / {动态} | button.unread-action | chats, auth / renderConversation | public/app.js:1893:140 |
+| DOM-00094 | L1 | span / {动态}{动态} | span.conversation-avatar | chats, auth / renderConversation | public/app.js:1893:634 |
+| DOM-00095 | L1 | span /  | span.unread-dot | chats, auth / renderConversation | public/app.js:1893:704 |
+| DOM-00096 | L1 | span / {动态} | span.unread-badge | chats, auth / renderConversation | public/app.js:1893:739 |
+| DOM-00099 | L1 | small / {动态} | small.filter-badge | chats, auth / renderChatFilters | public/app.js:1902:279 |
+| DOM-00101 | L1 | div / 请先配置 AI 聊天模型 | div.model-guide | chat, auth / modelGuide | public/app.js:1942:66 |
+| DOM-00107 | L1 | p /  | p.classic-filter-empty | chats, auth / renderChats | public/app.js:2002:369 |
+| DOM-00111 | L1 | small / {动态} | small.filter-badge | global/shared / renderChatsPreview | public/app.js:2026:235 |
+| DOM-00113 | L1 | p / {动态} | p.classic-filter-empty | global/shared / renderChatsPreview | public/app.js:2030:33 |
+| DOM-00130 | L1 | div / {动态}{动态} | div.me-status-row | me / renderMe | public/app.js:2147:595 |
+| DOM-00131 | L1 | button / {动态}{动态} | button.me-status-button[data-action="open-status"] | me / renderMe | public/app.js:2147:622 |
+| DOM-00132 | L1 | span / {动态} | span.status-plus | me / renderMe | public/app.js:2147:776 |
+| DOM-00133 | L1 | button /  | button.me-status-friends | me / renderMe | public/app.js:2147:926 |
+| DOM-00134 | L1 | span / {动态} | span.me-status-description | me / renderMe | public/app.js:2147:1035 |
+| DOM-00150 | L3 | svg /  | svg.icon | role / renderRole | public/app.js:2153:1087 |
+| DOM-00158 | L3 | span / 已添加 | span.new-friend-status | new-friends / renderNewFriends | public/app.js:2158:332 |
+| DOM-00162 | L3 | span / {动态} | span.cell-icon | add-friend / toolRow | public/app.js:2165:122 |
+| DOM-00177 | L4 | div / {动态} | div.empty-icon | memories / renderMemories | public/app.js:2171:533 |
+| DOM-00186 | L1 | img /  | img.redpacket-card-sticker | chat, auth / messageRow | public/app.js:2268:45 |
+| DOM-00194 | L1 | button / {动态} | button.message-avatar | chat, auth / messageRow | public/app.js:2278:407 |
+| DOM-00200 | L1 | span / {动态} | span.payment-receipt-icon | chat, auth / renderPaymentReceipt | public/app.js:2356:125 |
+| DOM-00201 | L1 | svg /  | svg.icon | global/shared / <top-level> | public/app.js:2361:18 |
+| DOM-00210 | L1 | img /  | img | chat, auth / renderEmojiBoard | public/app.js:2390:418 |
+| DOM-00215 | L1 | button / {动态} | button.icon-btn.classic-inline-more[data-action="toggle-panel"] | chat, auth / renderComposeMore | public/app.js:2396:40 |
+| DOM-00217 | L1 | div / 图片处理中… | div.compose-image-preview | chat, auth / composeImagePreview | public/app.js:2492:15 |
+| DOM-00218 | L1 | img / 图片处理中… | img | chat, auth / composeImagePreview | public/app.js:2492:64 |
+| DOM-00220 | L1 | img / {动态} | img | chat, auth / composeImagePreview | public/app.js:2494:62 |
+| DOM-00223 | L1 | span / {动态} | span.panel-icon | chat, auth / renderChatTools | public/app.js:2521:10 |
+| DOM-00229 | L1 | div /  | div.dictation-status | chat, auth / renderComposer | public/app.js:2531:133 |
+| DOM-00235 | L1 | div / {动态}{动态} | div.status-history-detail | global/shared / button.onclick | public/app.js:2726:220 |
+| DOM-00238 | L1 | img /  | img.message-image.delivery-image | chat, auth / renderPendingSend | public/app.js:3099:118 |
+| DOM-00242 | L1 | img / 移除图片 | img.failed-send-preview | global/shared / edit | public/app.js:3267:69 |
+| DOM-00258 | L1 | div /  | div.auth-error | auth / renderAuth | public/app.js:3561:590 |
 | DOM-00263 | L1 | p /  | p.classic-entry-status | global/shared / card | public/classic-entries.js:29:180 |
 | DOM-00282 | L3 | span / {动态} | span.fn-hub-icon.ic- | engine-functions, providers / renderFunctionsHub | public/engine-ui.js:301:11 |
 | DOM-00284 | L3 | span / {动态} | span.fn-hub-status | engine-functions, providers / renderFunctionsHub | public/engine-ui.js:303:11 |
@@ -3205,7 +3195,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | DOM-00430 | L3 | button / {动态} | button.icon-btn[data-engine-action="lm-add-memory"] | memories, providers / renderRoleMemories | public/engine-ui.js:900:41 |
 | DOM-00433 | L3 | img / {动态} | img | providers / renderStickers | public/engine-ui.js:910:127 |
 | DOM-00439 | L3 | p / 正在读取容量… | #model-capacity-status | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:963:106 |
-| DOM-00451 | L3 | img / {动态} | img | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / addRoleStickers | public/engine-ui.js:1474:201 |
+| DOM-00451 | L3 | img / {动态} | img | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / addRoleStickers | public/engine-ui.js:1480:201 |
 | DOM-00454 | L4 | span /  | span.fw-feature-icon | wallet, favorites, services, moments, ledger, moment-album / nativeIcon | public/features.js:18:31 |
 | DOM-00457 | L4 | img /  | img | moment-album, moments, ledger, favorites / albumPhotoButtons | public/features.js:111:202 |
 | DOM-00458 | L4 | div / {动态}{动态} | div.feature-page.moment-media-album.moment-status-album | moment-album / renderMomentAlbum | public/features.js:116:15 |
@@ -3216,29 +3206,29 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | DOM-00480 | L4 | button / {动态} | #moment-unread-pill | moments / unreadBanner | public/features.js:231:103 |
 | DOM-00481 | L4 | img /  | img | moments / momentCover | public/features.js:238:26 |
 | DOM-00485 | L4 | img /  | img.moment-photo | moments, ledger, favorites, moment-album / postGallery | public/features.js:284:22 |
-| DOM-00514 | L4 | img /  | img | moments, ledger, favorites, moment-album / drawImages | public/features.js:537:207 |
-| DOM-00524 | L4 | img /  | img.feature-full-image | moments, ledger, favorites, moment-album / updatePreview | public/features.js:614:81 |
-| DOM-00529 | L4 | img /  | img | moments, moment-album, ledger, wallet, favorites, services / momentNotifications | public/features.js:694:379 |
-| DOM-00532 | L4 | button / {动态} | #moment-own-search | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:977:70 |
-| DOM-00533 | L4 | button / {动态} | #moment-own-more | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:977:179 |
-| DOM-00537 | L4 | span / {动态} | span.ledger-category-icon | ledger / renderLedger | public/features.js:1101:1211 |
-| DOM-00545 | L4 | div /  | #receipt-status | moments, moment-album, ledger, wallet, favorites, services / recognizeLedger | public/features.js:1120:342 |
-| DOM-00555 | L4 | span / {动态} | span.wallet-transaction-icon | moments, moment-album, ledger, wallet, favorites, services / walletBillRows | public/features.js:1265:169 |
-| DOM-00556 | L4 | span / {动态} | span.wallet-bill-status | moments, moment-album, ledger, wallet, favorites, services / walletBillRows | public/features.js:1265:462 |
-| DOM-00561 | L4 | img /  | img.redpacket-detail-sticker | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1282:258 |
-| DOM-00562 | L4 | p / {动态} | p.wallet-detail-status | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1282:525 |
-| DOM-00563 | L4 | p / {动态} | p.wallet-detail-status | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1283:91 |
-| DOM-00567 | L4 | p / {动态} | p.wallet-detail-status | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1288:376 |
-| DOM-00569 | L4 | img /  | img.redpacket-detail-sticker | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1288:522 |
-| DOM-00572 | L4 | p / {动态} | p.wallet-payment-notice | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1351:21 |
-| DOM-00588 | L4 | img / {动态} | img | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1362:551 |
-| DOM-00601 | L4 | img /  | img | moments, moment-album, ledger, wallet, favorites, services / drawStickers | public/features.js:1483:436 |
-| DOM-00605 | L4 | img /  | img.favorite-image | moments, ledger, favorites, moment-album / favoriteBody | public/features.js:1524:82 |
-| DOM-00608 | L4 | img /  | img.favorite-image | moments, ledger, favorites, moment-album / favoriteBody | public/features.js:1526:135 |
-| DOM-00611 | L4 | img /  | img.favorite-image | moments, ledger, favorites, moment-album / favoriteBody | public/features.js:1526:491 |
-| DOM-00636 | L4 | img /  | img | moments, ledger, favorites, moment-album / drawImages | public/features.js:1675:196 |
-| DOM-00639 | L4 | span / {动态} | span.services-pay-icon | services / renderServices | public/features.js:1823:117 |
-| DOM-00641 | L4 | span / {动态} | span.services-pay-icon | services / renderServices | public/features.js:1823:297 |
+| DOM-00514 | L4 | img /  | img | moments, ledger, favorites, moment-album / drawImages | public/features.js:525:207 |
+| DOM-00524 | L4 | img /  | img.feature-full-image | moments, moment-album, ledger, wallet, favorites, services / updatePreview | public/features.js:608:81 |
+| DOM-00529 | L4 | img /  | img | moments, moment-album, ledger, wallet, favorites, services / momentNotifications | public/features.js:691:379 |
+| DOM-00532 | L4 | button / {动态} | #moment-own-search | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:974:70 |
+| DOM-00533 | L4 | button / {动态} | #moment-own-more | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:974:179 |
+| DOM-00537 | L4 | span / {动态} | span.ledger-category-icon | ledger / renderLedger | public/features.js:1099:1208 |
+| DOM-00545 | L4 | div /  | #receipt-status | moments, moment-album, ledger, wallet, favorites, services / recognizeLedger | public/features.js:1118:342 |
+| DOM-00555 | L4 | span / {动态} | span.wallet-transaction-icon | moments, moment-album, ledger, wallet, favorites, services / walletBillRows | public/features.js:1268:169 |
+| DOM-00556 | L4 | span / {动态} | span.wallet-bill-status | moments, moment-album, ledger, wallet, favorites, services / walletBillRows | public/features.js:1268:462 |
+| DOM-00561 | L4 | img /  | img.redpacket-detail-sticker | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1285:258 |
+| DOM-00562 | L4 | p / {动态} | p.wallet-detail-status | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1285:525 |
+| DOM-00563 | L4 | p / {动态} | p.wallet-detail-status | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1286:91 |
+| DOM-00567 | L4 | p / {动态} | p.wallet-detail-status | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1291:376 |
+| DOM-00569 | L4 | img /  | img.redpacket-detail-sticker | moments, moment-album, ledger, wallet, favorites, services / walletTransactionInnerHtml | public/features.js:1291:522 |
+| DOM-00572 | L4 | p / {动态} | p.wallet-payment-notice | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1354:21 |
+| DOM-00588 | L4 | img / {动态} | img | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1365:551 |
+| DOM-00601 | L4 | img /  | img | moments, moment-album, ledger, wallet, favorites, services / drawStickers | public/features.js:1486:436 |
+| DOM-00605 | L4 | img /  | img.favorite-image | moments, ledger, favorites, moment-album / favoriteBody | public/features.js:1527:82 |
+| DOM-00608 | L4 | img /  | img.favorite-image | moments, ledger, favorites, moment-album / favoriteBody | public/features.js:1529:135 |
+| DOM-00611 | L4 | img /  | img.favorite-image | moments, ledger, favorites, moment-album / favoriteBody | public/features.js:1529:491 |
+| DOM-00636 | L4 | img /  | img | moments, ledger, favorites, moment-album / drawImages | public/features.js:1697:196 |
+| DOM-00639 | L4 | span / {动态} | span.services-pay-icon | services / renderServices | public/features.js:1845:117 |
+| DOM-00641 | L4 | span / {动态} | span.services-pay-icon | services / renderServices | public/features.js:1845:297 |
 | DOM-00654 | L1 | p / 正在查找… | p.search-empty | global/shared / current.paint | public/history-search.js:44:39 |
 | DOM-00656 | L1 | div /  | div.boot-screen | boot/global / <top-level> | public/index.html:84:7 |
 | DOM-00657 | L1 | div /  | div.pipi-skeleton.pipi-skeleton-conversation | boot/global / <top-level> | public/index.html:85:9 |
@@ -3285,11 +3275,11 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | DOM-00908 | L3 | div / 已绑定好友：{动态} | div.rp-badge | role-personas, role-persona-detail / renderDetail | public/personas.js:211:25 |
 | DOM-00912 | L3 | img / {动态} | img | role-personas, role-persona-detail / renderDetail | public/personas.js:231:30 |
 | DOM-00927 | L3 | p /  | p.page-note | role-personas, role-persona-detail / chooseVoice | public/personas.js:420:63 |
-| DOM-00930 | L3 | img /  | img | role-personas, role-persona-detail / picture | public/personas.js:481:58 |
-| DOM-00935 | L3 | span / {动态} | span.rp-mini-avatar | role-personas, role-persona-detail / pickForFriend | public/personas.js:562:44 |
-| DOM-00940 | L3 | span / {动态} | span.rp-mini-avatar | role-personas, role-persona-detail / renderResults | public/personas.js:654:45 |
-| DOM-00959 | L3 | span / 正文将保留原有空白和换行 | #rp-file-status | role-personas, role-persona-detail / edit | public/personas.js:832:618 |
-| DOM-00960 | L3 | p /  | #rp-file-error | role-personas, role-persona-detail / edit | public/personas.js:832:740 |
+| DOM-00930 | L3 | img /  | img | role-personas, role-persona-detail / picture | public/personas.js:477:58 |
+| DOM-00935 | L3 | span / {动态} | span.rp-mini-avatar | role-personas, role-persona-detail / pickForFriend | public/personas.js:558:44 |
+| DOM-00940 | L3 | span / {动态} | span.rp-mini-avatar | role-personas, role-persona-detail / renderResults | public/personas.js:650:45 |
+| DOM-00959 | L3 | span / 正文将保留原有空白和换行 | #rp-file-status | role-personas, role-persona-detail / edit | public/personas.js:828:618 |
+| DOM-00960 | L3 | p /  | #rp-file-error | role-personas, role-persona-detail / edit | public/personas.js:828:740 |
 | DOM-00984 | L3 | div / 读取提醒总览失败。{动态} | div.reminder-load-error | role-reminders, engine-module:scheduler / overviewRows | public/reminder-ui.js:28:31 |
 | DOM-00995 | L3 | span / {动态} | span.reminder-status | role-reminders, engine-module:scheduler / renderJob | public/reminder-ui.js:139:67 |
 | DOM-01005 | L3 | div / {动态} | div.reminder-load-error | role-reminders, engine-module:scheduler / render | public/reminder-ui.js:158:25 |
@@ -3306,31 +3296,32 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | DOM-01107 | L4 | p / {动态} | p.sticker-semantic-error | stickers, role-stickers / openDetail | public/stickers.js:13:606 |
 | DOM-01120 | L3 | p / {动态} | p.storage-error | storage / render | public/storage-ui.js:29:741 |
 | DOM-01130 | L3 | p / {动态} | p.storage-error | storage / render | public/storage-ui.js:31:378 |
-| DOM-01143 | L3 | p / 正在检查更新… | p.software-update-status | about, settings / markup | public/updates.js:52:7 |
-| DOM-01149 | L4 | span / {动态} | span.usage-status-mark | engine-usage / statusMark | public/usage-ui.js:27:30 |
-| DOM-01172 | L4 | button / {动态} | button.icon-btn.usage-refresh | engine-usage / render | public/usage-ui.js:159:221 |
-| DOM-01177 | L4 | p / 更新失败：{动态}，当前显示上次成功结果。 | p.usage-empty | engine-usage / render | public/usage-ui.js:159:980 |
-| DOM-01179 | L4 | div / {动态}{动态}{动态} | div.usage-detail-status | engine-usage / showRecord | public/usage-ui.js:183:19 |
+| DOM-01143 | L3 | p / 正在检查更新… | p.software-update-status | about, settings / markup | public/updates.js:53:7 |
+| DOM-01149 | L4 | span / – | span.usage-status-mark | engine-usage / statusMark | public/usage-ui.js:28:50 |
+| DOM-01150 | L4 | span / {动态} | span.usage-status-mark | engine-usage / statusMark | public/usage-ui.js:28:93 |
+| DOM-01172 | L4 | button / {动态} | button.icon-btn.usage-refresh | engine-usage / render | public/usage-ui.js:182:221 |
+| DOM-01177 | L4 | p / 更新失败：{动态}，当前显示上次成功结果。 | p.usage-empty | engine-usage / render | public/usage-ui.js:182:980 |
+| DOM-01179 | L4 | div / {动态}{动态}{动态} | div.usage-detail-status | engine-usage / showRecord | public/usage-ui.js:207:19 |
 | DOM-01183 | L2 | i /  | i.vg-cancel-icon | chat / buildSurface | public/voice-hold.js:21:53 |
 | DOM-01184 | L2 | span / 松开 发送 | span.vg-release-hint | chat / buildSurface | public/voice-hold.js:25:11 |
 | DOM-01186 | L3 | span / 每次最多 20 张 | span | role-config:wardrobe / open | public/wardrobe-import.js:59:7 |
 | DOM-01189 | L3 | p /  | p.wardrobe-import-selection-error | role-config:wardrobe / open | public/wardrobe-import.js:63:5 |
 | DOM-01196 | L3 | span /  | span | role-config:wardrobe / addRow | public/wardrobe-import.js:120:51 |
-| DOM-01199 | L3 | svg / <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83- | svg.icon | worldbooks, worldbook-detail / <top-level> | public/worldbooks.js:24:24 |
-| DOM-01216 | L3 | button /  | button.icon-btn[data-wb-action="settings"] | worldbooks / renderShelf | public/worldbooks.js:165:58 |
-| DOM-01234 | L3 | div / 世界书已全局暂停，聊天暂不会注入词条 | div.wb-paused-banner | worldbooks / renderShelf | public/worldbooks.js:225:10 |
-| DOM-01241 | L3 | button / {动态} | button.icon-btn[data-wb-action="create-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:240:38 |
-| DOM-01242 | L3 | button /  | button.icon-btn[data-wb-action="book-menu"] | worldbook-detail / renderBookDetail | public/worldbooks.js:241:41 |
-| DOM-01247 | L3 | section / <button type="button" class="wb-scope-pill" data-wb-action= | section.wb-detail-banner | worldbook-detail / renderBookDetail | public/worldbooks.js:275:7 |
-| DOM-01248 | L3 | div /  | div.wb-detail-banner-top | worldbook-detail / renderBookDetail | public/worldbooks.js:276:9 |
-| DOM-01249 | L3 | button / · 修改范围 | button.wb-scope-pill[data-wb-action="edit-scope"] | worldbook-detail / renderBookDetail | public/worldbooks.js:279:13 |
-| DOM-01251 | L3 | p / 这本世界书还未绑定朋友，暂未生效。点「修改范围」选择朋友后才会使用。 | p.page-note | worldbook-detail / renderBookDetail | public/worldbooks.js:284:59 |
-| DOM-01292 | L3 | span / {动态} | span.wb-kw-chip | worldbooks, worldbook-detail / paintChips | public/worldbooks.js:723:49 |
+| DOM-01199 | L3 | svg / <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83- | svg.icon | worldbooks, worldbook-detail / <top-level> | public/worldbooks.js:25:24 |
+| DOM-01216 | L3 | button /  | button.icon-btn[data-wb-action="settings"] | worldbooks / renderShelf | public/worldbooks.js:166:58 |
+| DOM-01234 | L3 | div / 世界书已全局暂停，聊天暂不会注入词条 | div.wb-paused-banner | worldbooks / renderShelf | public/worldbooks.js:226:10 |
+| DOM-01241 | L3 | button / {动态} | button.icon-btn[data-wb-action="create-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:241:38 |
+| DOM-01242 | L3 | button /  | button.icon-btn[data-wb-action="book-menu"] | worldbook-detail / renderBookDetail | public/worldbooks.js:242:41 |
+| DOM-01247 | L3 | section / <button type="button" class="wb-scope-pill" data-wb-action= | section.wb-detail-banner | worldbook-detail / renderBookDetail | public/worldbooks.js:276:7 |
+| DOM-01248 | L3 | div /  | div.wb-detail-banner-top | worldbook-detail / renderBookDetail | public/worldbooks.js:277:9 |
+| DOM-01249 | L3 | button / · 修改范围 | button.wb-scope-pill[data-wb-action="edit-scope"] | worldbook-detail / renderBookDetail | public/worldbooks.js:280:13 |
+| DOM-01251 | L3 | p / 这本世界书还未绑定朋友，暂未生效。点「修改范围」选择朋友后才会使用。 | p.page-note | worldbook-detail / renderBookDetail | public/worldbooks.js:285:59 |
+| DOM-01292 | L3 | span / {动态} | span.wb-kw-chip | worldbooks, worldbook-detail / paintChips | public/worldbooks.js:725:49 |
 | DOM-01321 | L2 | img /  | img.message-image.expired-media-thumb | chat, chat-search, global-search / renderExpiredImage | src/web/app/chat-actions.js:301:150 |
 | DOM-01324 | L2 | img /  | img.quote-image | chat, chat-search, global-search / renderMessageQuote | src/web/app/chat-actions.js:315:85 |
 | DOM-01327 | L2 | svg / {动态} | svg.icon | chat, chat-search, global-search / conversationMenu | src/web/app/chat-actions.js:327:22 |
 | DOM-01328 | L2 | svg /  | svg.icon | chat, chat-search, global-search / conversationMenu | src/web/app/chat-actions.js:328:23 |
-| DOM-01347 | L2 | img /  | img | chat, chat-search, global-search / renderForwardEntries | src/web/app/chat-actions.js:703:270 |
+| DOM-01347 | L2 | img /  | img | chat, chat-search, global-search / renderForwardEntries | src/web/app/chat-actions.js:710:270 |
 | DOM-01352 | L2 | img /  | img.message-image | chat, profile, stickers / chatImageMarkup | src/web/app/media-upload.js:159:13 |
 | DOM-01354 | L2 | img /  | img | chat, profile, stickers / lightbox | src/web/app/media-upload.js:331:186 |
 | DOM-01356 | L2 | div / 转发 | div.opt-lb-pill | chat, profile, stickers / lightbox | src/web/app/media-upload.js:331:373 |
@@ -3367,29 +3358,27 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | DOM-01416 | L3 | div / {动态} | div.status-grid | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:436 |
 | DOM-01417 | L3 | button / {动态}{动态} | button.status-tile | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:526 |
 | DOM-01419 | L3 | p /  | p | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:273:187 |
-| DOM-01423 | L3 | p / {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:286:15 |
-| DOM-01447 | L3 | section / 开启 iPhone 锁屏通知只需 3 步 | section.android-keepalive-card.web-notify-guide-card | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:342:76 |
-| DOM-01452 | L3 | p /  | p.page-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:342:659 |
-| DOM-01457 | L3 | p / {动态} | p.page-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:357:487 |
-| DOM-01461 | L3 | p / {动态} | #web-push-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:358:371 |
-| DOM-01464 | L3 | p / {动态} | #web-notify-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:360:298 |
-| DOM-01500 | L3 | button / 头像 | button.cell.plain-cell.profile-avatar-row[data-action="profile-avatar"] | profile / renderProfile | src/web/app/settings-pages.js:472:130 |
-| DOM-01502 | L3 | div / {动态} | div.profile-avatar-preview | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:477:22 |
-| DOM-01503 | L3 | img /  | img | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:477:99 |
-| DOM-01531 | L3 | img /  | img | settings, profile, skins, about, role-config, contact-settings, contact-permissions / paint | src/web/app/settings-pages.js:696:67 |
-| DOM-01532 | L3 | div / {动态} | div.avatar-picker | settings, profile, skins, about, role-config, contact-settings, contact-permissions / avatarForm | src/web/app/settings-pages.js:727:13 |
-| DOM-01544 | L3 | img /  | img | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:797:178 |
-| DOM-01547 | L3 | span / {动态} | span.friend-import-icon | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:799:24 |
-| DOM-01558 | L3 | img /  | img | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:837:83 |
-| DOM-01559 | L3 | span / {动态} | span.avatar.persona-avatar | settings, profile, skins, about, role-config, contact-settings, contact-permissions / usePersona | src/web/app/settings-pages.js:857:38 |
-| DOM-01560 | L3 | span / {动态} | span.rp-mini-avatar | settings, profile, skins, about, role-config, contact-settings, contact-permissions / usePersona | src/web/app/settings-pages.js:867:29 |
-| DOM-01585 | L2 | span / 语音已过期，无法转文字。 | span.transcript-error | chat / renderVoiceTranscript | src/web/app/voice-session.js:25:13 |
-| DOM-01586 | L2 | span / 正在识别… | span.transcript-progress | chat / renderVoiceTranscript | src/web/app/voice-session.js:27:13 |
-| DOM-01587 | L2 | span / {动态} | span.transcript-error | chat / renderVoiceTranscript | src/web/app/voice-session.js:29:13 |
-| DOM-01590 | L2 | div /  | div.voice-confirm-loading | chat / openVoiceConfirm | src/web/app/voice-session.js:273:281 |
-| DOM-01591 | L2 | div /  | div.pipi-skeleton | chat / openVoiceConfirm | src/web/app/voice-session.js:273:330 |
-| DOM-01592 | L2 | div /  | div.pipi-skeleton | chat / openVoiceConfirm | src/web/app/voice-session.js:273:363 |
-| DOM-01594 | L2 | div /  | div.voice-confirm-error | chat / openVoiceConfirm | src/web/app/voice-session.js:273:503 |
+| DOM-01424 | L3 | p / {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:287:15 |
+| DOM-01441 | L3 | section / 开启苹果手机锁屏提醒只需 3 步 | section.android-keepalive-card.web-notify-guide-card | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:354:76 |
+| DOM-01450 | L3 | p / {动态} | #web-notify-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:378:323 |
+| DOM-01453 | L3 | p / {动态} | p.page-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:379:262 |
+| DOM-01492 | L3 | button / 头像 | button.cell.plain-cell.profile-avatar-row[data-action="profile-avatar"] | profile / renderProfile | src/web/app/settings-pages.js:489:130 |
+| DOM-01494 | L3 | div / {动态} | div.profile-avatar-preview | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:494:22 |
+| DOM-01495 | L3 | img /  | img | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:494:99 |
+| DOM-01523 | L3 | img /  | img | settings, profile, skins, about, role-config, contact-settings, contact-permissions / paint | src/web/app/settings-pages.js:714:67 |
+| DOM-01524 | L3 | div / {动态} | div.avatar-picker | settings, profile, skins, about, role-config, contact-settings, contact-permissions / avatarForm | src/web/app/settings-pages.js:745:13 |
+| DOM-01536 | L3 | img /  | img | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:815:178 |
+| DOM-01539 | L3 | span / {动态} | span.friend-import-icon | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:817:24 |
+| DOM-01550 | L3 | img /  | img | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:855:83 |
+| DOM-01551 | L3 | span / {动态} | span.avatar.persona-avatar | settings, profile, skins, about, role-config, contact-settings, contact-permissions / usePersona | src/web/app/settings-pages.js:875:38 |
+| DOM-01552 | L3 | span / {动态} | span.rp-mini-avatar | settings, profile, skins, about, role-config, contact-settings, contact-permissions / usePersona | src/web/app/settings-pages.js:885:29 |
+| DOM-01577 | L2 | span / 语音已过期，无法转文字。 | span.transcript-error | chat / renderVoiceTranscript | src/web/app/voice-session.js:25:13 |
+| DOM-01578 | L2 | span / 正在识别… | span.transcript-progress | chat / renderVoiceTranscript | src/web/app/voice-session.js:27:13 |
+| DOM-01579 | L2 | span / {动态} | span.transcript-error | chat / renderVoiceTranscript | src/web/app/voice-session.js:29:13 |
+| DOM-01582 | L2 | div /  | div.voice-confirm-loading | chat / openVoiceConfirm | src/web/app/voice-session.js:274:281 |
+| DOM-01583 | L2 | div /  | div.pipi-skeleton | chat / openVoiceConfirm | src/web/app/voice-session.js:274:330 |
+| DOM-01584 | L2 | div /  | div.pipi-skeleton | chat / openVoiceConfirm | src/web/app/voice-session.js:274:363 |
+| DOM-01586 | L2 | div /  | div.voice-confirm-error | chat / openVoiceConfirm | src/web/app/voice-session.js:274:503 |
 
 ## 全部卡片、消息气泡、空态、图表与视觉容器
 
@@ -3400,71 +3389,71 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | DOM-00004 | L3 | section / 有效会话 | section.section | account-security / render | public/account-ui.js:14:290 |
 | DOM-00059 | L1 | section / {动态} | section.modal-sheet.page-editor | auth / openModal | public/app.js:884:26 |
 | DOM-00060 | L1 | form / {动态} | form.modal-form | auth / openModal | public/app.js:884:208 |
-| DOM-00065 | L1 | section / {动态} | section.modal-sheet.pipi-picker-sheet | global/shared / openPickerSheet | public/app.js:1025:86 |
-| DOM-00066 | L1 | section / {动态} | section.alert-dialog | auth / confirmDialog | public/app.js:1037:67 |
-| DOM-00077 | L1 | button / {动态} | button.cell.list-item | discover, me / cell | public/app.js:1077:13 |
-| DOM-00081 | L1 | header / {动态} | header.topbar | chats, contacts, discover, stickers, contact-tags, tag-contacts, role, chat-info, new-friends, add-friend, memories, chat, auth / header | public/app.js:1090:13 |
-| DOM-00085 | L1 | nav /  | nav.bottom-tabs | chats, contacts, discover, me, auth / tabbar | public/app.js:1095:13 |
-| DOM-00089 | L1 | div / 这个页面暂未开放 | div.empty | auth / renderView | public/app.js:1676:512 |
-| DOM-00097 | L1 | nav / {动态} | nav.classic-chat-filters | chats, auth / renderChatFilters | public/app.js:1870:13 |
-| DOM-00100 | L1 | section / {动态} | section.waterdrop-conversation-group | chats, auth / renderConversationGroup | public/app.js:1876:57 |
-| DOM-00103 | L1 | div / 暂无聊天 | div.empty | chats, auth / renderEmptyChats | public/app.js:1962:13 |
-| DOM-00106 | L1 | div /  | div.conversation-list | chats, auth / renderChats | public/app.js:1974:309 |
-| DOM-00107 | L1 | p /  | p.classic-filter-empty | chats, auth / renderChats | public/app.js:1974:369 |
-| DOM-00108 | L1 | section / {动态} | section.waterdrop-conversation-group | global/shared / renderChatsPreview | public/app.js:1995:34 |
-| DOM-00109 | L1 | nav / {动态} | nav.classic-chat-filters | global/shared / renderChatsPreview | public/app.js:1998:16 |
-| DOM-00113 | L1 | p / {动态} | p.classic-filter-empty | global/shared / renderChatsPreview | public/app.js:2002:33 |
-| DOM-00114 | L1 | div /  | div.conversation-list | global/shared / renderChatsPreview | public/app.js:2003:47 |
-| DOM-00115 | L1 | section /  | section.waterdrop-contact-group | contacts / renderContacts | public/app.js:2086:125 |
-| DOM-00117 | L1 | nav / ↑ | nav.contact-index-rail | contacts / renderContacts | public/app.js:2094:44 |
-| DOM-00122 | L1 | section /  | section.waterdrop-contact-group | contacts / renderContacts | public/app.js:2098:490 |
-| DOM-00124 | L1 | section /  | section.section | discover / renderDiscover | public/app.js:2114:56 |
-| DOM-00125 | L1 | section /  | section.section | discover / renderDiscover | public/app.js:2114:105 |
-| DOM-00126 | L1 | section /  | section.section | discover / renderDiscover | public/app.js:2114:172 |
-| DOM-00128 | L1 | span /  | span.profile-card | me / renderMe | public/app.js:2119:244 |
-| DOM-00129 | L1 | button /  | button.profile-card[data-nav="profile"] | me / renderMe | public/app.js:2119:274 |
-| DOM-00135 | L1 | section / {动态} | section.section | me / renderMe | public/app.js:2119:1122 |
-| DOM-00136 | L1 | section / {动态}{动态}{动态}{动态} | section.section | me / renderMe | public/app.js:2119:1205 |
-| DOM-00137 | L1 | section / {动态} | section.section | me / renderMe | public/app.js:2119:1413 |
-| DOM-00138 | L1 | section /  | section.section | contact-tags, tag-contacts, auth / renderContactTags | public/app.js:2122:229 |
-| DOM-00141 | L1 | div / 暂无标签 | div.empty | contact-tags, tag-contacts, auth / renderContactTags | public/app.js:2122:787 |
-| DOM-00143 | L3 | div / 联系人不存在 | div.empty | role / renderRole | public/app.js:2124:75 |
-| DOM-00144 | L3 | section / 朋友资料 | section.section | role / renderRole | public/app.js:2125:403 |
-| DOM-00146 | L3 | section /  | section.section | role / renderRole | public/app.js:2125:753 |
-| DOM-00147 | L3 | section / 发消息 | section.section.role-actions | role / renderRole | public/app.js:2125:860 |
-| DOM-00153 | L2 | section /  | section.section | chat-info / renderChatInfo | public/app.js:2127:475 |
-| DOM-00154 | L2 | section /  | section.section | chat-info / renderChatInfo | public/app.js:2127:546 |
-| DOM-00155 | L2 | section /  | section.section | chat-info / renderChatInfo | public/app.js:2127:720 |
-| DOM-00156 | L2 | section /  | section.section | chat-info / renderChatInfo | public/app.js:2127:861 |
-| DOM-00165 | L3 | section / {动态} | section.section | add-friend / renderAddFriend | public/app.js:2138:430 |
-| DOM-00166 | L3 | p / 已有朋友 | p.section-title | add-friend / renderAddFriend | public/app.js:2138:487 |
-| DOM-00167 | L3 | section / {动态} | section.section | add-friend / renderAddFriend | public/app.js:2138:520 |
-| DOM-00169 | L3 | div / 没有找到已有朋友 | div.empty | add-friend / renderAddFriend | public/app.js:2138:805 |
-| DOM-00171 | L3 | section / {动态} | section.section | add-friend / renderAddFriend | public/app.js:2138:1005 |
-| DOM-00173 | L4 | article / {动态} | article.memory-card | memories / renderMemories | public/app.js:2143:208 |
-| DOM-00176 | L4 | div / {动态} | div.empty | memories / renderMemories | public/app.js:2143:514 |
-| DOM-00177 | L4 | div / {动态} | div.empty-icon | memories / renderMemories | public/app.js:2143:533 |
-| DOM-00179 | L1 | div / 联系人不存在，请返回通讯录。 | div.empty | chat, auth / renderChat | public/app.js:2148:74 |
-| DOM-00183 | L1 | div / 这里保留了用于介绍界面的示例对话，非模型生成。 | div.system-message.demo-notice | chat, auth / renderChat | public/app.js:2178:55 |
-| DOM-00186 | L1 | img /  | img.redpacket-card-sticker | chat, auth / messageRow | public/app.js:2240:45 |
-| DOM-00187 | L1 | div / {动态} | div.message-bubble | chat, auth / messageRow | public/app.js:2244:64 |
-| DOM-00188 | L1 | div / {动态} | div.message-bubble | chat, auth / messageRow | public/app.js:2244:239 |
-| DOM-00189 | L1 | div / {动态} | div.message-bubble.image-bubble.expired-media-bubble | chat, auth / messageRow | public/app.js:2245:77 |
-| DOM-00190 | L1 | div / {动态} | div.message-bubble.image-bubble | chat, auth / messageRow | public/app.js:2245:279 |
-| DOM-00198 | L1 | div /  | div.chat-notice-slot | chat, auth / renderChat | public/app.js:2273:474 |
-| DOM-00206 | L1 | p / 没有找到相关表情 | p.emoji-empty | chat, auth / renderEmojiBoard | public/app.js:2361:302 |
-| DOM-00211 | L1 | p / 添加图片到表情，点按即可发送 | p.emoji-empty | chat, auth / renderEmojiBoard | public/app.js:2362:518 |
-| DOM-00212 | L1 | section /  | section.emoji-board | chat, auth / renderEmojiBoard | public/app.js:2364:18 |
-| DOM-00223 | L1 | span / {动态} | span.panel-icon | chat, auth / renderChatTools | public/app.js:2493:10 |
-| DOM-00225 | L1 | div / {动态} | div.compose-panel | chat, auth / renderChatTools | public/app.js:2496:37 |
-| DOM-00226 | L1 | div / {动态} | div.panel-dots | chat, auth / renderChatTools | public/app.js:2496:118 |
-| DOM-00228 | L1 | footer / {动态} | footer.chat-composer | chat, auth / renderComposer | public/app.js:2503:13 |
-| DOM-00232 | L1 | form / {动态}{动态}{动态}<span class="compose-trailing" data-mode=" | #compose-form | chat, auth / renderComposer | public/app.js:2503:387 |
-| DOM-00236 | L1 | div / {动态} | div.message-bubble | chat, auth / renderPendingSend | public/app.js:3070:31 |
-| DOM-00237 | L1 | div /  | div.message-bubble.image-bubble | chat, auth / renderPendingSend | public/app.js:3071:35 |
-| DOM-00239 | L1 | div / {动态}{动态}″ | div.message-bubble | chat, auth / renderPendingSend | public/app.js:3072:38 |
-| DOM-00257 | L1 | form / {动态}{动态}{动态} | #auth-form | auth / renderAuth | public/app.js:3505:369 |
-| DOM-00260 | L1 | footer / {动态} | footer.auth-bottom | auth / renderAuth | public/app.js:3505:745 |
+| DOM-00065 | L1 | section / {动态} | section.modal-sheet.pipi-picker-sheet | global/shared / openPickerSheet | public/app.js:1053:86 |
+| DOM-00066 | L1 | section / {动态} | section.alert-dialog | auth / confirmDialog | public/app.js:1065:67 |
+| DOM-00077 | L1 | button / {动态} | button.cell.list-item | discover, me / cell | public/app.js:1105:13 |
+| DOM-00081 | L1 | header / {动态} | header.topbar | chats, contacts, discover, stickers, contact-tags, tag-contacts, role, chat-info, new-friends, add-friend, memories, chat, auth / header | public/app.js:1118:13 |
+| DOM-00085 | L1 | nav /  | nav.bottom-tabs | chats, contacts, discover, me, auth / tabbar | public/app.js:1123:13 |
+| DOM-00089 | L1 | div / 这个页面暂未开放 | div.empty | auth / renderView | public/app.js:1704:512 |
+| DOM-00097 | L1 | nav / {动态} | nav.classic-chat-filters | chats, auth / renderChatFilters | public/app.js:1898:13 |
+| DOM-00100 | L1 | section / {动态} | section.waterdrop-conversation-group | chats, auth / renderConversationGroup | public/app.js:1904:57 |
+| DOM-00103 | L1 | div / 暂无聊天 | div.empty | chats, auth / renderEmptyChats | public/app.js:1990:13 |
+| DOM-00106 | L1 | div /  | div.conversation-list | chats, auth / renderChats | public/app.js:2002:309 |
+| DOM-00107 | L1 | p /  | p.classic-filter-empty | chats, auth / renderChats | public/app.js:2002:369 |
+| DOM-00108 | L1 | section / {动态} | section.waterdrop-conversation-group | global/shared / renderChatsPreview | public/app.js:2023:34 |
+| DOM-00109 | L1 | nav / {动态} | nav.classic-chat-filters | global/shared / renderChatsPreview | public/app.js:2026:16 |
+| DOM-00113 | L1 | p / {动态} | p.classic-filter-empty | global/shared / renderChatsPreview | public/app.js:2030:33 |
+| DOM-00114 | L1 | div /  | div.conversation-list | global/shared / renderChatsPreview | public/app.js:2031:47 |
+| DOM-00115 | L1 | section /  | section.waterdrop-contact-group | contacts / renderContacts | public/app.js:2114:125 |
+| DOM-00117 | L1 | nav / ↑ | nav.contact-index-rail | contacts / renderContacts | public/app.js:2122:44 |
+| DOM-00122 | L1 | section /  | section.waterdrop-contact-group | contacts / renderContacts | public/app.js:2126:490 |
+| DOM-00124 | L1 | section /  | section.section | discover / renderDiscover | public/app.js:2142:56 |
+| DOM-00125 | L1 | section /  | section.section | discover / renderDiscover | public/app.js:2142:105 |
+| DOM-00126 | L1 | section /  | section.section | discover / renderDiscover | public/app.js:2142:172 |
+| DOM-00128 | L1 | span /  | span.profile-card | me / renderMe | public/app.js:2147:244 |
+| DOM-00129 | L1 | button /  | button.profile-card[data-nav="profile"] | me / renderMe | public/app.js:2147:274 |
+| DOM-00135 | L1 | section / {动态} | section.section | me / renderMe | public/app.js:2147:1122 |
+| DOM-00136 | L1 | section / {动态}{动态}{动态}{动态} | section.section | me / renderMe | public/app.js:2147:1205 |
+| DOM-00137 | L1 | section / {动态} | section.section | me / renderMe | public/app.js:2147:1413 |
+| DOM-00138 | L1 | section /  | section.section | contact-tags, tag-contacts, auth / renderContactTags | public/app.js:2150:229 |
+| DOM-00141 | L1 | div / 暂无标签 | div.empty | contact-tags, tag-contacts, auth / renderContactTags | public/app.js:2150:787 |
+| DOM-00143 | L3 | div / 联系人不存在 | div.empty | role / renderRole | public/app.js:2152:75 |
+| DOM-00144 | L3 | section / 朋友资料 | section.section | role / renderRole | public/app.js:2153:403 |
+| DOM-00146 | L3 | section /  | section.section | role / renderRole | public/app.js:2153:753 |
+| DOM-00147 | L3 | section / 发消息 | section.section.role-actions | role / renderRole | public/app.js:2153:860 |
+| DOM-00153 | L2 | section /  | section.section | chat-info / renderChatInfo | public/app.js:2155:475 |
+| DOM-00154 | L2 | section /  | section.section | chat-info / renderChatInfo | public/app.js:2155:546 |
+| DOM-00155 | L2 | section /  | section.section | chat-info / renderChatInfo | public/app.js:2155:720 |
+| DOM-00156 | L2 | section /  | section.section | chat-info / renderChatInfo | public/app.js:2155:861 |
+| DOM-00165 | L3 | section / {动态} | section.section | add-friend / renderAddFriend | public/app.js:2166:430 |
+| DOM-00166 | L3 | p / 已有朋友 | p.section-title | add-friend / renderAddFriend | public/app.js:2166:487 |
+| DOM-00167 | L3 | section / {动态} | section.section | add-friend / renderAddFriend | public/app.js:2166:520 |
+| DOM-00169 | L3 | div / 没有找到已有朋友 | div.empty | add-friend / renderAddFriend | public/app.js:2166:805 |
+| DOM-00171 | L3 | section / {动态} | section.section | add-friend / renderAddFriend | public/app.js:2166:1005 |
+| DOM-00173 | L4 | article / {动态} | article.memory-card | memories / renderMemories | public/app.js:2171:208 |
+| DOM-00176 | L4 | div / {动态} | div.empty | memories / renderMemories | public/app.js:2171:514 |
+| DOM-00177 | L4 | div / {动态} | div.empty-icon | memories / renderMemories | public/app.js:2171:533 |
+| DOM-00179 | L1 | div / 联系人不存在，请返回通讯录。 | div.empty | chat, auth / renderChat | public/app.js:2176:74 |
+| DOM-00183 | L1 | div / 这里保留了用于介绍界面的示例对话，非模型生成。 | div.system-message.demo-notice | chat, auth / renderChat | public/app.js:2206:55 |
+| DOM-00186 | L1 | img /  | img.redpacket-card-sticker | chat, auth / messageRow | public/app.js:2268:45 |
+| DOM-00187 | L1 | div / {动态} | div.message-bubble | chat, auth / messageRow | public/app.js:2272:64 |
+| DOM-00188 | L1 | div / {动态} | div.message-bubble | chat, auth / messageRow | public/app.js:2272:239 |
+| DOM-00189 | L1 | div / {动态} | div.message-bubble.image-bubble.expired-media-bubble | chat, auth / messageRow | public/app.js:2273:77 |
+| DOM-00190 | L1 | div / {动态} | div.message-bubble.image-bubble | chat, auth / messageRow | public/app.js:2273:279 |
+| DOM-00198 | L1 | div /  | div.chat-notice-slot | chat, auth / renderChat | public/app.js:2301:474 |
+| DOM-00206 | L1 | p / 没有找到相关表情 | p.emoji-empty | chat, auth / renderEmojiBoard | public/app.js:2389:302 |
+| DOM-00211 | L1 | p / 添加图片到表情，点按即可发送 | p.emoji-empty | chat, auth / renderEmojiBoard | public/app.js:2390:518 |
+| DOM-00212 | L1 | section /  | section.emoji-board | chat, auth / renderEmojiBoard | public/app.js:2392:18 |
+| DOM-00223 | L1 | span / {动态} | span.panel-icon | chat, auth / renderChatTools | public/app.js:2521:10 |
+| DOM-00225 | L1 | div / {动态} | div.compose-panel | chat, auth / renderChatTools | public/app.js:2524:37 |
+| DOM-00226 | L1 | div / {动态} | div.panel-dots | chat, auth / renderChatTools | public/app.js:2524:118 |
+| DOM-00228 | L1 | footer / {动态} | footer.chat-composer | chat, auth / renderComposer | public/app.js:2531:13 |
+| DOM-00232 | L1 | form / {动态}{动态}{动态}<span class="compose-trailing" data-mode=" | #compose-form | chat, auth / renderComposer | public/app.js:2531:387 |
+| DOM-00236 | L1 | div / {动态} | div.message-bubble | chat, auth / renderPendingSend | public/app.js:3098:31 |
+| DOM-00237 | L1 | div /  | div.message-bubble.image-bubble | chat, auth / renderPendingSend | public/app.js:3099:35 |
+| DOM-00239 | L1 | div / {动态}{动态}″ | div.message-bubble | chat, auth / renderPendingSend | public/app.js:3100:38 |
+| DOM-00257 | L1 | form / {动态}{动态}{动态} | #auth-form | auth / renderAuth | public/app.js:3561:369 |
+| DOM-00260 | L1 | footer / {动态} | footer.auth-bottom | auth / renderAuth | public/app.js:3561:745 |
 | DOM-00270 | L3 | header / {动态} | header.topbar | engine-functions, engine-module, memories, providers / heading | public/engine-ui.js:114:57 |
 | DOM-00273 | L3 | section / {动态} | section.section | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / section | public/engine-ui.js:116:28 |
 | DOM-00285 | L3 | h3 / {动态} | h3.section-title.fn-group-title | engine-functions, providers / renderFunctionsHub | public/engine-ui.js:307:20 |
@@ -3541,25 +3530,25 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | DOM-00478 | L4 | p / 没有符合条件的朋友圈 | p.moment-selection-empty | moments, moment-album, ledger, wallet, favorites, services / draw | public/features.js:199:50 |
 | DOM-00483 | L4 | div /  | div.moment-list | moments / renderMoments | public/features.js:263:20 |
 | DOM-00494 | L4 | article / {动态}{动态} | article.moment-card | moments, ledger, favorites, moment-album / renderMomentCard | public/features.js:311:13 |
-| DOM-00497 | L4 | div / {动态} | div.moment-tag-list | moments, moment-album, ledger, wallet, favorites, services / pickMomentTags | public/features.js:433:47 |
-| DOM-00499 | L4 | p / 暂无标签，可在通讯录的朋友资料中添加标签 | p.moment-selection-empty | moments, moment-album, ledger, wallet, favorites, services / pickMomentTags | public/features.js:433:422 |
-| DOM-00502 | L4 | div / {动态} | div.moment-friend-list | moments, moment-album, ledger, wallet, favorites, services / pickMomentFriends | public/features.js:452:326 |
-| DOM-00504 | L4 | p / 暂无可选择的朋友 | p.moment-selection-empty | moments, moment-album, ledger, wallet, favorites, services / pickMomentFriends | public/features.js:452:667 |
-| DOM-00518 | L4 | div / 将真实调用当前配置的聊天模型，可能产生模型用量。未配置模型时无法生成。 | div.feature-callout | moments, moment-album, ledger, wallet, favorites, services / generateMoment | public/features.js:584:181 |
-| DOM-00525 | L4 | div / 尚未设置封面 | div.moment-cover-empty | moments, ledger, favorites, moment-album / updatePreview | public/features.js:614:159 |
-| DOM-00526 | L4 | p / 这条朋友圈已无法查看 | p.feature-empty | moments, ledger, favorites, moment-album / refreshMomentDetail | public/features.js:666:27 |
-| DOM-00527 | L4 | p / 这条朋友圈已删除 | p.feature-empty | moments, ledger, favorites, moment-album / refreshMomentDetail | public/features.js:671:57 |
-| DOM-00546 | L4 | section / 第 {动态}笔草稿 | section.receipt-draft | moments, moment-album, ledger, wallet, favorites, services / recognizeLedger | public/features.js:1157:60 |
-| DOM-00548 | L4 | fieldset / {动态} | fieldset | moments, moment-album, ledger, wallet, favorites, services / recognizeLedger | public/features.js:1157:236 |
-| DOM-00549 | L4 | div /  | div.wallet-index-group | wallet / renderWallet | public/features.js:1196:8 |
-| DOM-00552 | L4 | div /  | div.wallet-balance-card | moments, moment-album, ledger, wallet, favorites, services / walletBalance | public/features.js:1230:8 |
-| DOM-00572 | L4 | p / {动态} | p.wallet-payment-notice | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1351:21 |
-| DOM-00592 | L4 | section / {动态} | section.redpacket-sticker-panel | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1362:968 |
-| DOM-00598 | L4 | div /  | div.redpacket-panel-handle | moments, moment-album, ledger, wallet, favorites, services / drawStickers | public/features.js:1483:63 |
-| DOM-00612 | L4 | article / {动态}{动态} | article.favorite-card | moments, moment-album, ledger, wallet, favorites, services / html | public/features.js:1562:15 |
-| DOM-00614 | L4 | div / {动态}{动态}{动态} | div.favorite-card-body | moments, moment-album, ledger, wallet, favorites, services / html | public/features.js:1562:376 |
-| DOM-00619 | L4 | div / {动态} | div.favorite-list | favorites / renderFavorites | public/features.js:1575:732 |
-| DOM-00620 | L4 | div / 没有找到相关收藏 | #favorite-no-results | favorites / renderFavorites | public/features.js:1575:809 |
+| DOM-00497 | L4 | div / {动态} | div.moment-tag-list | moments, moment-album, ledger, wallet, favorites, services / pickMomentTags | public/features.js:421:47 |
+| DOM-00499 | L4 | p / 暂无标签，可在通讯录的朋友资料中添加标签 | p.moment-selection-empty | moments, moment-album, ledger, wallet, favorites, services / pickMomentTags | public/features.js:421:422 |
+| DOM-00502 | L4 | div / {动态} | div.moment-friend-list | moments, moment-album, ledger, wallet, favorites, services / pickMomentFriends | public/features.js:440:326 |
+| DOM-00504 | L4 | p / 暂无可选择的朋友 | p.moment-selection-empty | moments, moment-album, ledger, wallet, favorites, services / pickMomentFriends | public/features.js:440:667 |
+| DOM-00518 | L4 | div / 将真实调用当前配置的聊天模型，可能产生模型用量。未配置模型时无法生成。 | div.feature-callout | moments, moment-album, ledger, wallet, favorites, services / generateMoment | public/features.js:572:181 |
+| DOM-00525 | L4 | div / 尚未设置封面 | div.moment-cover-empty | moments, moment-album, ledger, wallet, favorites, services / updatePreview | public/features.js:608:159 |
+| DOM-00526 | L4 | p / 这条朋友圈已无法查看 | p.feature-empty | moments, ledger, favorites, moment-album / refreshMomentDetail | public/features.js:663:27 |
+| DOM-00527 | L4 | p / 这条朋友圈已删除 | p.feature-empty | moments, ledger, favorites, moment-album / refreshMomentDetail | public/features.js:668:57 |
+| DOM-00546 | L4 | section / 第 {动态}笔草稿 | section.receipt-draft | moments, moment-album, ledger, wallet, favorites, services / recognizeLedger | public/features.js:1155:60 |
+| DOM-00548 | L4 | fieldset / {动态} | fieldset | moments, moment-album, ledger, wallet, favorites, services / recognizeLedger | public/features.js:1155:236 |
+| DOM-00549 | L4 | div /  | div.wallet-index-group | wallet / renderWallet | public/features.js:1199:8 |
+| DOM-00552 | L4 | div /  | div.wallet-balance-card | moments, moment-album, ledger, wallet, favorites, services / walletBalance | public/features.js:1233:8 |
+| DOM-00572 | L4 | p / {动态} | p.wallet-payment-notice | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1354:21 |
+| DOM-00592 | L4 | section / {动态} | section.redpacket-sticker-panel | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1365:968 |
+| DOM-00598 | L4 | div /  | div.redpacket-panel-handle | moments, moment-album, ledger, wallet, favorites, services / drawStickers | public/features.js:1486:63 |
+| DOM-00612 | L4 | article / {动态}{动态} | article.favorite-card | moments, moment-album, ledger, wallet, favorites, services / html | public/features.js:1565:15 |
+| DOM-00614 | L4 | div / {动态}{动态}{动态} | div.favorite-card-body | moments, moment-album, ledger, wallet, favorites, services / html | public/features.js:1565:376 |
+| DOM-00619 | L4 | div / {动态} | div.favorite-list | favorites / renderFavorites | public/features.js:1578:732 |
+| DOM-00620 | L4 | div / 没有找到相关收藏 | #favorite-no-results | favorites / renderFavorites | public/features.js:1578:809 |
 | DOM-00643 | L4 | div /  | div.notice-shade | first-use-notice / show | public/first-use-notice.js:18:5 |
 | DOM-00644 | L4 | dialog / 使用须知 | dialog.first-notice | first-use-notice / show | public/first-use-notice.js:19:5 |
 | DOM-00645 | L4 | div / 使用须知 | div.notice-reading | first-use-notice / show | public/first-use-notice.js:20:7 |
@@ -3672,15 +3661,15 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | DOM-00923 | L3 | div /  | div.rp-city-card | role-personas, role-persona-detail / draw | public/personas.js:382:28 |
 | DOM-00925 | L3 | div / {动态} | div.rp-city-card | role-personas, role-persona-detail / draw | public/personas.js:391:76 |
 | DOM-00926 | L3 | div /  | div.rp-voice-list | role-personas, role-persona-detail / chooseVoice | public/personas.js:420:30 |
-| DOM-00936 | L3 | div / {动态}{动态} | div.rp-quick-list | role-personas, role-persona-detail / pickForFriend | public/personas.js:563:34 |
-| DOM-00938 | L3 | article / {动态} | article.rp-card | role-personas, role-persona-detail / renderResults | public/personas.js:653:15 |
-| DOM-00939 | L3 | span / {动态} | span.rp-card-top | role-personas, role-persona-detail / renderResults | public/personas.js:654:19 |
-| DOM-00941 | L3 | span / {动态} | span.rp-card-intro | role-personas, role-persona-detail / renderResults | public/personas.js:654:98 |
-| DOM-00942 | L3 | div / {动态}形象参考 {动态}/6 | div.rp-card-bottom | role-personas, role-persona-detail / renderResults | public/personas.js:655:9 |
-| DOM-00944 | L3 | div / {动态} | div.rp-cards | role-personas, role-persona-detail / renderResults | public/personas.js:659:710 |
-| DOM-00945 | L3 | div / {动态} | div.empty.ui-empty | role-personas, role-persona-detail / renderResults | public/personas.js:659:763 |
-| DOM-00966 | L3 | div / {动态} | div.rp-choice-list | role-personas, role-persona-detail / move | public/personas.js:878:19 |
-| DOM-00968 | L3 | div /  | div.rp-friend-list | role-personas, role-persona-detail / bindFriends | public/personas.js:885:11 |
+| DOM-00936 | L3 | div / {动态}{动态} | div.rp-quick-list | role-personas, role-persona-detail / pickForFriend | public/personas.js:559:34 |
+| DOM-00938 | L3 | article / {动态} | article.rp-card | role-personas, role-persona-detail / renderResults | public/personas.js:649:15 |
+| DOM-00939 | L3 | span / {动态} | span.rp-card-top | role-personas, role-persona-detail / renderResults | public/personas.js:650:19 |
+| DOM-00941 | L3 | span / {动态} | span.rp-card-intro | role-personas, role-persona-detail / renderResults | public/personas.js:650:98 |
+| DOM-00942 | L3 | div / {动态}形象参考 {动态}/6 | div.rp-card-bottom | role-personas, role-persona-detail / renderResults | public/personas.js:651:9 |
+| DOM-00944 | L3 | div / {动态} | div.rp-cards | role-personas, role-persona-detail / renderResults | public/personas.js:655:710 |
+| DOM-00945 | L3 | div / {动态} | div.empty.ui-empty | role-personas, role-persona-detail / renderResults | public/personas.js:655:763 |
+| DOM-00966 | L3 | div / {动态} | div.rp-choice-list | role-personas, role-persona-detail / move | public/personas.js:874:19 |
+| DOM-00968 | L3 | div /  | div.rp-friend-list | role-personas, role-persona-detail / bindFriends | public/personas.js:881:11 |
 | DOM-00986 | L3 | p / 正在读取提醒总览… | p.reminder-empty | role-reminders, engine-module:scheduler / overviewRows | public/reminder-ui.js:29:34 |
 | DOM-00987 | L3 | p / 暂无好友设置提醒 | p.reminder-empty | role-reminders, engine-module:scheduler / overviewRows | public/reminder-ui.js:30:41 |
 | DOM-00989 | L3 | nav / 上页 | nav.model-pagination | role-reminders, engine-module:scheduler / overviewRows | public/reminder-ui.js:41:24 |
@@ -3737,51 +3726,51 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | DOM-01134 | L3 | h3 / 清理记录 | h3.pt-group-title | storage / render | public/storage-ui.js:32:56 |
 | DOM-01135 | L3 | section / 旧图片和语音整理 | section.pt-settings-group.storage-group | storage / render | public/storage-ui.js:33:7 |
 | DOM-01136 | L3 | h3 / 旧图片和语音整理 | h3.pt-group-title | storage / render | public/storage-ui.js:33:56 |
-| DOM-01141 | L3 | details / 网页程序更新 | details.section | about, settings / markup | public/updates.js:49:13 |
-| DOM-01150 | L4 | svg / {动态} | svg.usage-chart | engine-usage / chart | public/usage-ui.js:66:13 |
-| DOM-01152 | L4 | section / {动态}{动态} | section.usage-card.usage-total-card | engine-usage / usageBody | public/usage-ui.js:140:7 |
-| DOM-01154 | L4 | section / 用量趋势 | section.usage-card | engine-usage / usageBody | public/usage-ui.js:141:7 |
-| DOM-01155 | L4 | div / 用量趋势 | div.usage-card-header | engine-usage / usageBody | public/usage-ui.js:141:35 |
-| DOM-01156 | L4 | section / 模型用量 | section.usage-card | engine-usage / usageBody | public/usage-ui.js:142:7 |
-| DOM-01157 | L4 | div / 模型用量 | div.usage-card-header | engine-usage / usageBody | public/usage-ui.js:142:35 |
-| DOM-01160 | L4 | p / 这个时间范围还没有调用记录 | p.usage-empty | engine-usage / usageBody | public/usage-ui.js:142:437 |
-| DOM-01162 | L4 | div / {动态} | div.usage-log-list | engine-usage / logRows | public/usage-ui.js:151:25 |
-| DOM-01165 | L4 | p / {动态} | p.usage-empty | engine-usage / logRows | public/usage-ui.js:151:543 |
-| DOM-01170 | L4 | header / {动态} | header.topbar | engine-usage / render | public/usage-ui.js:159:13 |
-| DOM-01173 | L4 | nav / 用量 | nav.usage-tabs | engine-usage / render | public/usage-ui.js:159:375 |
-| DOM-01177 | L4 | p / 更新失败：{动态}，当前显示上次成功结果。 | p.usage-empty | engine-usage / render | public/usage-ui.js:159:980 |
-| DOM-01178 | L4 | p / {动态} | p.usage-empty | engine-usage / render | public/usage-ui.js:159:1151 |
-| DOM-01180 | L4 | div / {动态} | div.usage-detail-card | engine-usage / showRecord | public/usage-ui.js:183:135 |
+| DOM-01141 | L3 | details / 网页程序更新 | details.section | about, settings / markup | public/updates.js:50:13 |
+| DOM-01151 | L4 | svg / {动态} | svg.usage-chart | engine-usage / chart | public/usage-ui.js:67:13 |
+| DOM-01153 | L4 | section / {动态}{动态} | section.usage-card.usage-total-card | engine-usage / usageBody | public/usage-ui.js:159:7 |
+| DOM-01155 | L4 | section / 用量趋势 | section.usage-card | engine-usage / usageBody | public/usage-ui.js:160:7 |
+| DOM-01156 | L4 | div / 用量趋势 | div.usage-card-header | engine-usage / usageBody | public/usage-ui.js:160:35 |
+| DOM-01157 | L4 | section / 模型用量 | section.usage-card | engine-usage / usageBody | public/usage-ui.js:161:7 |
+| DOM-01158 | L4 | div / 模型用量 | div.usage-card-header | engine-usage / usageBody | public/usage-ui.js:161:35 |
+| DOM-01161 | L4 | p / 这个时间范围还没有调用记录 | p.usage-empty | engine-usage / usageBody | public/usage-ui.js:161:437 |
+| DOM-01163 | L4 | div / {动态} | div.usage-log-list | engine-usage / logRows | public/usage-ui.js:174:25 |
+| DOM-01165 | L4 | p / {动态} | p.usage-empty | engine-usage / logRows | public/usage-ui.js:174:551 |
+| DOM-01170 | L4 | header / {动态} | header.topbar | engine-usage / render | public/usage-ui.js:182:13 |
+| DOM-01173 | L4 | nav / 用量 | nav.usage-tabs | engine-usage / render | public/usage-ui.js:182:375 |
+| DOM-01177 | L4 | p / 更新失败：{动态}，当前显示上次成功结果。 | p.usage-empty | engine-usage / render | public/usage-ui.js:182:980 |
+| DOM-01178 | L4 | p / {动态} | p.usage-empty | engine-usage / render | public/usage-ui.js:182:1151 |
+| DOM-01180 | L4 | div / {动态} | div.usage-detail-card | engine-usage / showRecord | public/usage-ui.js:207:122 |
 | DOM-01182 | L2 | div / 00:00 | div.vg-bubble | chat / buildSurface | public/voice-hold.js:19:9 |
 | DOM-01190 | L3 | div /  | div.wardrobe-import-list | role-config:wardrobe / open | public/wardrobe-import.js:64:5 |
 | DOM-01191 | L3 | p / 先选择想放进衣柜的穿搭图片 | p.wardrobe-import-empty | role-config:wardrobe / open | public/wardrobe-import.js:65:5 |
 | DOM-01193 | L3 | fieldset / 穿搭描述 | fieldset | role-config:wardrobe / addRow | public/wardrobe-import.js:117:11 |
-| DOM-01202 | L3 | header / {动态} | header.topbar.wb-header | worldbooks, worldbook-detail / heading | public/worldbooks.js:28:38 |
-| DOM-01204 | L3 | span / 世界书全局开关已关闭 | span.wb-tester-empty | worldbooks, worldbook-detail / diagnosticsHtml | public/worldbooks.js:110:29 |
-| DOM-01207 | L3 | div / {动态}{动态} | div.wb-report-list | worldbooks, worldbook-detail / group | public/worldbooks.js:125:130 |
-| DOM-01213 | L3 | section / {动态} | section.wb-tester | worldbooks, worldbook-detail / renderTesterBox | public/worldbooks.js:150:13 |
-| DOM-01220 | L3 | div /  | div.wb-empty | worldbooks / renderShelf | public/worldbooks.js:173:9 |
-| DOM-01221 | L3 | div /  | div.wb-empty-emblem | worldbooks / renderShelf | public/worldbooks.js:174:11 |
-| DOM-01222 | L3 | article / {动态} | article.wb-card | worldbooks / renderShelf | public/worldbooks.js:205:15 |
-| DOM-01223 | L3 | div / {动态} | div.wb-card-top | worldbooks / renderShelf | public/worldbooks.js:206:9 |
-| DOM-01224 | L3 | button / {动态} | button.wb-card-main[data-wb-action="open-book"] | worldbooks / renderShelf | public/worldbooks.js:207:11 |
-| DOM-01225 | L3 | h3 / {动态} | h3.wb-card-title | worldbooks / renderShelf | public/worldbooks.js:208:13 |
-| DOM-01226 | L3 | p / {动态} | p.wb-card-desc | worldbooks / renderShelf | public/worldbooks.js:209:35 |
-| DOM-01228 | L3 | button / {动态} | button.wb-card-tags[data-wb-action="open-book"] | worldbooks / renderShelf | public/worldbooks.js:213:9 |
-| DOM-01229 | L3 | div / {动态} | div.wb-card-foot | worldbooks / renderShelf | public/worldbooks.js:214:9 |
-| DOM-01230 | L3 | span / {动态} | span.wb-card-scope | worldbooks / renderShelf | public/worldbooks.js:215:11 |
-| DOM-01231 | L3 | div / 进入词条 › | div.wb-card-actions | worldbooks / renderShelf | public/worldbooks.js:216:11 |
-| DOM-01232 | L3 | button / 进入词条 › | button.wb-card-link[data-wb-action="open-book"] | worldbooks / renderShelf | public/worldbooks.js:217:13 |
-| DOM-01233 | L3 | button / {动态} | button.wb-card-more[data-wb-action="book-menu"] | worldbooks / renderShelf | public/worldbooks.js:218:13 |
-| DOM-01238 | L3 | div / {动态} | div.wb-cards | worldbooks / renderShelf | public/worldbooks.js:232:27 |
-| DOM-01239 | L3 | div / 没有找到匹配的世界书或词条 | div.wb-search-empty | worldbooks / renderShelf | public/worldbooks.js:232:72 |
-| DOM-01240 | L3 | div / 这本世界书已删除 | div.empty.ui-empty | worldbook-detail / renderBookDetail | public/worldbooks.js:238:75 |
-| DOM-01243 | L3 | article / {动态}<strong | article.wb-entry-card | worldbook-detail / renderBookDetail | public/worldbooks.js:259:15 |
-| DOM-01247 | L3 | section / <button type="button" class="wb-scope-pill" data-wb-action= | section.wb-detail-banner | worldbook-detail / renderBookDetail | public/worldbooks.js:275:7 |
-| DOM-01256 | L3 | div / 当前分类下还没有词条 | div.wb-search-empty | worldbook-detail / renderBookDetail | public/worldbooks.js:297:14 |
-| DOM-01257 | L3 | div / {动态} | div.wb-empty.wb-empty-compact | worldbook-detail / renderBookDetail | public/worldbooks.js:298:12 |
-| DOM-01258 | L3 | div / {动态} | div.wb-empty-emblem | worldbook-detail / renderBookDetail | public/worldbooks.js:299:13 |
-| DOM-01259 | L3 | button / ＋ 添加词条 | button.primary-btn.wb-empty-cta[data-wb-action="create-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:301:13 |
+| DOM-01202 | L3 | header / {动态} | header.topbar.wb-header | worldbooks, worldbook-detail / heading | public/worldbooks.js:29:38 |
+| DOM-01204 | L3 | span / 世界书全局开关已关闭 | span.wb-tester-empty | worldbooks, worldbook-detail / diagnosticsHtml | public/worldbooks.js:111:29 |
+| DOM-01207 | L3 | div / {动态}{动态} | div.wb-report-list | worldbooks, worldbook-detail / group | public/worldbooks.js:126:130 |
+| DOM-01213 | L3 | section / {动态} | section.wb-tester | worldbooks, worldbook-detail / renderTesterBox | public/worldbooks.js:151:13 |
+| DOM-01220 | L3 | div /  | div.wb-empty | worldbooks / renderShelf | public/worldbooks.js:174:9 |
+| DOM-01221 | L3 | div /  | div.wb-empty-emblem | worldbooks / renderShelf | public/worldbooks.js:175:11 |
+| DOM-01222 | L3 | article / {动态} | article.wb-card | worldbooks / renderShelf | public/worldbooks.js:206:15 |
+| DOM-01223 | L3 | div / {动态} | div.wb-card-top | worldbooks / renderShelf | public/worldbooks.js:207:9 |
+| DOM-01224 | L3 | button / {动态} | button.wb-card-main[data-wb-action="open-book"] | worldbooks / renderShelf | public/worldbooks.js:208:11 |
+| DOM-01225 | L3 | h3 / {动态} | h3.wb-card-title | worldbooks / renderShelf | public/worldbooks.js:209:13 |
+| DOM-01226 | L3 | p / {动态} | p.wb-card-desc | worldbooks / renderShelf | public/worldbooks.js:210:35 |
+| DOM-01228 | L3 | button / {动态} | button.wb-card-tags[data-wb-action="open-book"] | worldbooks / renderShelf | public/worldbooks.js:214:9 |
+| DOM-01229 | L3 | div / {动态} | div.wb-card-foot | worldbooks / renderShelf | public/worldbooks.js:215:9 |
+| DOM-01230 | L3 | span / {动态} | span.wb-card-scope | worldbooks / renderShelf | public/worldbooks.js:216:11 |
+| DOM-01231 | L3 | div / 进入词条 › | div.wb-card-actions | worldbooks / renderShelf | public/worldbooks.js:217:11 |
+| DOM-01232 | L3 | button / 进入词条 › | button.wb-card-link[data-wb-action="open-book"] | worldbooks / renderShelf | public/worldbooks.js:218:13 |
+| DOM-01233 | L3 | button / {动态} | button.wb-card-more[data-wb-action="book-menu"] | worldbooks / renderShelf | public/worldbooks.js:219:13 |
+| DOM-01238 | L3 | div / {动态} | div.wb-cards | worldbooks / renderShelf | public/worldbooks.js:233:27 |
+| DOM-01239 | L3 | div / 没有找到匹配的世界书或词条 | div.wb-search-empty | worldbooks / renderShelf | public/worldbooks.js:233:72 |
+| DOM-01240 | L3 | div / 这本世界书已删除 | div.empty.ui-empty | worldbook-detail / renderBookDetail | public/worldbooks.js:239:75 |
+| DOM-01243 | L3 | article / {动态}<strong | article.wb-entry-card | worldbook-detail / renderBookDetail | public/worldbooks.js:260:15 |
+| DOM-01247 | L3 | section / <button type="button" class="wb-scope-pill" data-wb-action= | section.wb-detail-banner | worldbook-detail / renderBookDetail | public/worldbooks.js:276:7 |
+| DOM-01256 | L3 | div / 当前分类下还没有词条 | div.wb-search-empty | worldbook-detail / renderBookDetail | public/worldbooks.js:298:14 |
+| DOM-01257 | L3 | div / {动态} | div.wb-empty.wb-empty-compact | worldbook-detail / renderBookDetail | public/worldbooks.js:299:12 |
+| DOM-01258 | L3 | div / {动态} | div.wb-empty-emblem | worldbook-detail / renderBookDetail | public/worldbooks.js:300:13 |
+| DOM-01259 | L3 | button / ＋ 添加词条 | button.primary-btn.wb-empty-cta[data-wb-action="create-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:302:13 |
 | DOM-01302 | L2 | div / 搜索与这位朋友的聊天记录 | div.empty | chat, chat-search, global-search / bindHistorySearch | src/web/app/chat-actions.js:79:34 |
 | DOM-01305 | L2 | div / 没有找到相关聊天记录 | div.empty | chat, chat-search, global-search / render | src/web/app/chat-actions.js:104:561 |
 | DOM-01310 | L4 | section / {动态} | section.section | global-search / renderGlobalSearch | src/web/app/chat-actions.js:176:525 |
@@ -3795,7 +3784,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | DOM-01339 | L2 | section / {动态} | section.section.forward-recipients | chat, chat-search, global-search / forwardMessages | src/web/app/chat-actions.js:466:360 |
 | DOM-01341 | L2 | article / {动态} | article.message-reader | chat, chat-search, global-search / readTextMessage | src/web/app/chat-actions.js:484:22 |
 | DOM-01342 | L2 | div / {动态} | div.bubble-menu | chat, chat-search, global-search / messageMenu | src/web/app/chat-actions.js:664:67 |
-| DOM-01351 | L2 | article / {动态} | article.forward-entry | chat, chat-search, global-search / renderForwardEntries | src/web/app/chat-actions.js:705:15 |
+| DOM-01351 | L2 | article / {动态} | article.forward-entry | chat, chat-search, global-search / renderForwardEntries | src/web/app/chat-actions.js:712:15 |
 | DOM-01362 | L2 | section / {动态} | section.section.forward-recipients | chat, profile, stickers / forward.onclick | src/web/app/media-upload.js:384:72 |
 | DOM-01372 | L3 | span / 早上好！这套皮肤的气泡质感怎么样？ | span.skin-sample-bubble | skins / renderSkins | src/web/app/settings-pages.js:87:94 |
 | DOM-01374 | L3 | span / 早呀，点下面就能切换或激活～ | span.skin-sample-bubble | skins / renderSkins | src/web/app/settings-pages.js:88:103 |
@@ -3813,52 +3802,50 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | DOM-01411 | L3 | header / {动态} | header.status-picker-header | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:48 |
 | DOM-01415 | L3 | section / {动态} | section.status-group | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:359 |
 | DOM-01418 | L3 | section /  | section.android-keepalive-card | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:273:147 |
-| DOM-01424 | L3 | section / {动态} | section.android-keepalive-card | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:287:53 |
-| DOM-01427 | L3 | section / 横幅与锁屏 | section.android-keepalive-card | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:290:41 |
-| DOM-01436 | L3 | details / 收不到提醒？检查后台运行 | details.android-keepalive-card.keepalive-help | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:297:44 |
-| DOM-01438 | L3 | section / 后台运行 | section.android-keepalive-card | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:297:151 |
-| DOM-01444 | L3 | section / 通知里显示什么 | section.android-keepalive-card | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:303:108 |
-| DOM-01447 | L3 | section / 开启 iPhone 锁屏通知只需 3 步 | section.android-keepalive-card.web-notify-guide-card | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:342:76 |
-| DOM-01454 | L3 | section / 显示好友名字 | section.section | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:357:20 |
-| DOM-01459 | L3 | section / {动态} | section.section | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:358:61 |
-| DOM-01462 | L3 | section / 桌面消息弹窗 | section.section | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:360:42 |
-| DOM-01465 | L3 | p / {动态} | p.settings-group-label | settings, web-notifications / group | src/web/app/settings-pages.js:430:32 |
-| DOM-01466 | L3 | section / {动态} | section.section.ui-group | settings, web-notifications / group | src/web/app/settings-pages.js:430:76 |
-| DOM-01468 | L3 | section / 退出登录 | section.section | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:432:710 |
-| DOM-01470 | L3 | section /  | section.section | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:437:101 |
-| DOM-01471 | L3 | div / 联系人不存在 | div.empty | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:438:110 |
-| DOM-01472 | L3 | section /  | section.section | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:438:212 |
-| DOM-01473 | L3 | p / 朋友权限 | p.section-title | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:438:469 |
-| DOM-01474 | L3 | section /  | section.section | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:438:502 |
-| DOM-01475 | L3 | section /  | section.section.contact-more-info | contact-more / renderContactMore | src/web/app/settings-pages.js:439:138 |
-| DOM-01478 | L3 | section / {动态}{动态} | section.section | contact-settings / friendConfigSection | src/web/app/settings-pages.js:458:13 |
-| DOM-01479 | L3 | section /  | section.section | role-config / renderRoleConfig | src/web/app/settings-pages.js:460:331 |
-| DOM-01480 | L3 | section /  | section.section | role-config / renderRoleConfig | src/web/app/settings-pages.js:460:578 |
-| DOM-01481 | L3 | section / 删除角色 | section.section | role-config / renderRoleConfig | src/web/app/settings-pages.js:460:943 |
-| DOM-01483 | L3 | section /  | section.section | contact-settings / renderContactSettings | src/web/app/settings-pages.js:461:162 |
-| DOM-01484 | L3 | section /  | section.section | contact-settings / renderContactSettings | src/web/app/settings-pages.js:461:419 |
-| DOM-01485 | L3 | section / 删除联系人 | section.section | contact-settings / renderContactSettings | src/web/app/settings-pages.js:461:517 |
-| DOM-01487 | L3 | div / 联系人不存在 | div.empty | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:463:79 |
-| DOM-01488 | L3 | p / 设置朋友权限 | p.section-title | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:465:74 |
-| DOM-01489 | L3 | section /  | section.section | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:465:109 |
-| DOM-01491 | L3 | p / 朋友圈 | p.section-title | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:465:258 |
-| DOM-01492 | L3 | section /  | section.section | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:465:290 |
-| DOM-01493 | L3 | section /  | section.section | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:465:497 |
-| DOM-01495 | L3 | section /  | section.section | blacklist / renderBlacklist | src/web/app/settings-pages.js:469:76 |
-| DOM-01497 | L3 | div / 暂无黑名单联系人 | div.empty.ui-empty | blacklist / renderBlacklist | src/web/app/settings-pages.js:469:339 |
-| DOM-01499 | L3 | section / 头像 | section.section | profile / renderProfile | src/web/app/settings-pages.js:472:105 |
-| DOM-01501 | L3 | section /  | section.section | profile-more / renderProfileMore | src/web/app/settings-pages.js:474:132 |
-| DOM-01510 | L3 | section / 安卓 App 更新 | section.section | about / renderAbout | src/web/app/settings-pages.js:605:10 |
-| DOM-01515 | L3 | section / 连接诊断 | section.section.about-updates | about / renderAbout | src/web/app/settings-pages.js:632:7 |
-| DOM-01517 | L3 | section / 使用说明 | section.section | about / renderAbout | src/web/app/settings-pages.js:634:7 |
-| DOM-01518 | L3 | section / 开源与第三方声明 | section.section.about-links | about / renderAbout | src/web/app/settings-pages.js:642:7 |
-| DOM-01521 | L3 | div /  | div.credit-groups | about / renderAbout | src/web/app/settings-pages.js:647:13 |
-| DOM-01526 | L3 | section /  | section.section | backup / renderBackup | src/web/app/settings-pages.js:666:122 |
-| DOM-01536 | L3 | section / {动态} | section.section.gender-picker | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileGender | src/web/app/settings-pages.js:784:20 |
-| DOM-01565 | L3 | fieldset / 刷新音色 | #role-voice-controls | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:894:264 |
-| DOM-01589 | L2 | section / 语音转文字 · 可修改错别字 | section.modal-sheet.voice-confirm-card | chat / openVoiceConfirm | src/web/app/voice-session.js:273:74 |
-| DOM-01591 | L2 | div /  | div.pipi-skeleton | chat / openVoiceConfirm | src/web/app/voice-session.js:273:330 |
-| DOM-01592 | L2 | div /  | div.pipi-skeleton | chat / openVoiceConfirm | src/web/app/voice-session.js:273:363 |
+| DOM-01425 | L3 | section / 接收新消息通知 | section.android-keepalive-card | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:290:37 |
+| DOM-01436 | L3 | details / 收不到提醒？排查与测试 | details.android-keepalive-card.keepalive-help | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:298:17 |
+| DOM-01438 | L3 | section / 通知显示消息详情 | section.android-keepalive-card | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:307:20 |
+| DOM-01441 | L3 | section / 开启苹果手机锁屏提醒只需 3 步 | section.android-keepalive-card.web-notify-guide-card | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:354:76 |
+| DOM-01448 | L3 | section / 接收新消息通知 | section.section | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:378:20 |
+| DOM-01451 | L3 | section / 通知显示消息详情 | section.section | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:379:20 |
+| DOM-01454 | L3 | details / 收不到提醒？排查与测试 | details.section.keepalive-help | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:380:17 |
+| DOM-01457 | L3 | p / {动态} | p.settings-group-label | settings, web-notifications / group | src/web/app/settings-pages.js:447:32 |
+| DOM-01458 | L3 | section / {动态} | section.section.ui-group | settings, web-notifications / group | src/web/app/settings-pages.js:447:76 |
+| DOM-01460 | L3 | section / 退出登录 | section.section | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:449:710 |
+| DOM-01462 | L3 | section /  | section.section | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:454:101 |
+| DOM-01463 | L3 | div / 联系人不存在 | div.empty | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:455:110 |
+| DOM-01464 | L3 | section /  | section.section | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:455:212 |
+| DOM-01465 | L3 | p / 朋友权限 | p.section-title | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:455:469 |
+| DOM-01466 | L3 | section /  | section.section | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:455:502 |
+| DOM-01467 | L3 | section /  | section.section.contact-more-info | contact-more / renderContactMore | src/web/app/settings-pages.js:456:138 |
+| DOM-01470 | L3 | section / {动态}{动态} | section.section | contact-settings / friendConfigSection | src/web/app/settings-pages.js:475:13 |
+| DOM-01471 | L3 | section /  | section.section | role-config / renderRoleConfig | src/web/app/settings-pages.js:477:331 |
+| DOM-01472 | L3 | section /  | section.section | role-config / renderRoleConfig | src/web/app/settings-pages.js:477:578 |
+| DOM-01473 | L3 | section / 删除角色 | section.section | role-config / renderRoleConfig | src/web/app/settings-pages.js:477:943 |
+| DOM-01475 | L3 | section /  | section.section | contact-settings / renderContactSettings | src/web/app/settings-pages.js:478:162 |
+| DOM-01476 | L3 | section /  | section.section | contact-settings / renderContactSettings | src/web/app/settings-pages.js:478:419 |
+| DOM-01477 | L3 | section / 删除联系人 | section.section | contact-settings / renderContactSettings | src/web/app/settings-pages.js:478:517 |
+| DOM-01479 | L3 | div / 联系人不存在 | div.empty | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:480:79 |
+| DOM-01480 | L3 | p / 设置朋友权限 | p.section-title | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:482:74 |
+| DOM-01481 | L3 | section /  | section.section | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:482:109 |
+| DOM-01483 | L3 | p / 朋友圈 | p.section-title | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:482:258 |
+| DOM-01484 | L3 | section /  | section.section | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:482:290 |
+| DOM-01485 | L3 | section /  | section.section | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:482:497 |
+| DOM-01487 | L3 | section /  | section.section | blacklist / renderBlacklist | src/web/app/settings-pages.js:486:76 |
+| DOM-01489 | L3 | div / 暂无黑名单联系人 | div.empty.ui-empty | blacklist / renderBlacklist | src/web/app/settings-pages.js:486:339 |
+| DOM-01491 | L3 | section / 头像 | section.section | profile / renderProfile | src/web/app/settings-pages.js:489:105 |
+| DOM-01493 | L3 | section /  | section.section | profile-more / renderProfileMore | src/web/app/settings-pages.js:491:132 |
+| DOM-01502 | L3 | section / 安卓 App 更新 | section.section | about / renderAbout | src/web/app/settings-pages.js:622:10 |
+| DOM-01507 | L3 | section / 连接诊断 | section.section.about-updates | about / renderAbout | src/web/app/settings-pages.js:649:7 |
+| DOM-01509 | L3 | section / 使用说明 | section.section | about / renderAbout | src/web/app/settings-pages.js:651:7 |
+| DOM-01510 | L3 | section / 开源与第三方声明 | section.section.about-links | about / renderAbout | src/web/app/settings-pages.js:659:7 |
+| DOM-01513 | L3 | div /  | div.credit-groups | about / renderAbout | src/web/app/settings-pages.js:664:13 |
+| DOM-01518 | L3 | section /  | section.section | backup / renderBackup | src/web/app/settings-pages.js:683:122 |
+| DOM-01528 | L3 | section / {动态} | section.section.gender-picker | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileGender | src/web/app/settings-pages.js:802:20 |
+| DOM-01557 | L3 | fieldset / 刷新音色 | #role-voice-controls | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:912:264 |
+| DOM-01581 | L2 | section / 语音转文字 · 可修改错别字 | section.modal-sheet.voice-confirm-card | chat / openVoiceConfirm | src/web/app/voice-session.js:274:74 |
+| DOM-01583 | L2 | div /  | div.pipi-skeleton | chat / openVoiceConfirm | src/web/app/voice-session.js:274:330 |
+| DOM-01584 | L2 | div /  | div.pipi-skeleton | chat / openVoiceConfirm | src/web/app/voice-session.js:274:363 |
 
 ## 代码创建 DOM 与运行期 class 赋值补充
 
@@ -3867,367 +3854,359 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | ID | 级别 | 类型 | 表达式 | 路由 / 函数 | 源码 |
 | --- | --- | --- | --- | --- | --- |
 | CLS-00001 | L3 | class-assignment | document.querySelector('#overlay > .page-editor').classList.add('model-sheet') | account-security / password | public/account-ui.js:20:55 |
-| CRT-00001 | L4 | dom-construction | document.createElement('button') | /__android/settings / renderBanner | public/android-page.js:604:20 |
-| CLS-00002 | L4 | class-assignment | button.className = 'android-chat-notice' | /__android/settings / renderBanner | public/android-page.js:604:78 |
-| CLS-00003 | L4 | class-assignment | button.dataset.friendCount = String(displayed.size) | /__android/settings / renderBanner | public/android-page.js:605:18 |
-| CLS-00004 | L4 | class-assignment | button.dataset.roleId = role.id | /__android/settings / renderBanner | public/android-page.js:606:10 |
-| CRT-00002 | L4 | dom-construction | document.createElement('strong') | /__android/settings / renderBanner | public/android-page.js:607:19 |
-| CRT-00003 | L4 | dom-construction | document.createElement('span') | /__android/settings / renderBanner | public/android-page.js:607:63 |
-| CRT-00004 | L4 | dom-construction | document.createElement('span') | /__android/settings / renderBanner | public/android-page.js:607:102 |
-| CRT-00005 | L4 | dom-construction | document.createElement('span') | /__android/settings / renderBanner | public/android-page.js:607:145 |
-| CRT-00006 | L4 | dom-construction | document.createElement('small') | /__android/settings / renderBanner | public/android-page.js:607:184 |
-| CLS-00005 | L4 | class-assignment | portrait.className='android-notice-avatar' | /__android/settings / renderBanner | public/android-page.js:610:5 |
-| CLS-00006 | L4 | class-assignment | body.className='android-notice-body' | /__android/settings / renderBanner | public/android-page.js:618:5 |
-| CLS-00007 | L4 | class-assignment | time.className='android-notice-time' | /__android/settings / renderBanner | public/android-page.js:619:5 |
-| CLS-00008 | L4 | class-assignment | button.classList.add('android-notice-dragging') | /__android/settings / button.onpointerdown | public/android-page.js:631:7 |
-| CRT-00007 | L4 | dom-construction | document.createElement('div') | /__android/settings / syncIosInstallBanner | public/android-page.js:744:14 |
-| CLS-00009 | L4 | class-assignment | banner.className='ios-a2hs-banner' | /__android/settings / syncIosInstallBanner | public/android-page.js:745:7 |
-| CRT-00008 | L4 | dom-construction | document.createElement('div') | /__android/settings / syncIosInstallBanner | public/android-page.js:751:16 |
-| CLS-00010 | L4 | class-assignment | body.className='ios-a2hs-copy' | /__android/settings / syncIosInstallBanner | public/android-page.js:751:46 |
-| CRT-00009 | L4 | dom-construction | document.createElement('strong') | /__android/settings / syncIosInstallBanner | public/android-page.js:752:17 |
-| CRT-00010 | L4 | dom-construction | document.createElement('span') | /__android/settings / syncIosInstallBanner | public/android-page.js:753:16 |
-| CRT-00011 | L4 | dom-construction | document.createElement('div') | /__android/settings / syncIosInstallBanner | public/android-page.js:755:19 |
-| CLS-00011 | L4 | class-assignment | actions.className='ios-a2hs-actions' | /__android/settings / syncIosInstallBanner | public/android-page.js:755:49 |
-| CRT-00012 | L4 | dom-construction | document.createElement('button') | /__android/settings / syncIosInstallBanner | public/android-page.js:757:22 |
-| CLS-00012 | L4 | class-assignment | guideBtn.className='ios-a2hs-guide' | /__android/settings / syncIosInstallBanner | public/android-page.js:757:78 |
-| CRT-00013 | L4 | dom-construction | document.createElement('button') | /__android/settings / syncIosInstallBanner | public/android-page.js:761:20 |
-| CLS-00013 | L4 | class-assignment | closeBtn.className='ios-a2hs-close' | /__android/settings / syncIosInstallBanner | public/android-page.js:761:76 |
-| CLS-00014 | L4 | class-assignment | document.documentElement.dataset.pipiAndroid = 'true' | /__android/settings / <top-level> | public/android-page.js:771:15 |
-| CLS-00015 | L1 | class-assignment | document.documentElement.dataset.legacySkinLayout='true' | global/shared / <top-level> | public/app.js:10:24 |
-| CLS-00016 | L1 | class-assignment | img.dataset.thumbnailBound='true' | auth / paintAvatars | public/app.js:266:54 |
-| CLS-00017 | L1 | class-assignment | toastEl.classList.toggle('toast-success', icon === 'success') | auth / toast | public/app.js:304:5 |
-| CLS-00018 | L1 | class-assignment | toastEl.classList.toggle('toast-error', icon === 'error') | auth / toast | public/app.js:305:5 |
-| CLS-00019 | L1 | class-assignment | toastEl.classList.toggle('toast-subtle', subtle) | auth / toast | public/app.js:306:5 |
-| CLS-00020 | L1 | class-assignment | toastEl.classList.add('visible') | auth / toast | public/app.js:312:5 |
-| CLS-00021 | L1 | class-assignment | view.querySelector(':scope > .topbar h2')?.classList.toggle('is-typing',typing) | global/shared / paintChatProgress | public/app.js:404:5 |
-| CLS-00022 | L1 | class-assignment | button.querySelector('.native-switch').classList.toggle('on',on) | auth / paint | public/app.js:608:7 |
-| CLS-00023 | L1 | class-assignment | sheet.classList.add('dialog-exiting') | auth / animateExit | public/app.js:710:32 |
-| CLS-00024 | L1 | class-assignment | row.classList.toggle('is-selected',Boolean(row.querySelector('input:checked'))) | auth / syncChoiceStates | public/app.js:831:114 |
-| CLS-00025 | L1 | class-assignment | node.classList.toggle('is-empty',!node.textContent.trim()\|\|emptySettingsValues.has(node.textContent.trim())) | auth / syncChoiceStates | public/app.js:832:130 |
-| CLS-00026 | L1 | class-assignment | value.classList.toggle('waterdrop-empty-value',['未填写','未设置','未配置'].includes(value.textContent.trim())) | auth / syncChoiceStates | public/app.js:833:61 |
-| CLS-00027 | L1 | class-assignment | overlay.classList.toggle('pt-settings-overlay',settings) | auth / syncOverlayState | public/app.js:837:5 |
-| CLS-00028 | L1 | class-assignment | sheet.classList.toggle('pt-settings-sheet',settings&&!sheet.classList.contains('rp-writer')&&!sheet.classList.contains('pat-page')) | auth / syncOverlayState | public/app.js:839:7 |
-| CLS-00029 | L1 | class-assignment | sheet.classList.add('repo-sheet') | auth / syncOverlayState | public/app.js:842:180 |
-| CLS-00030 | L1 | class-assignment | overlay.classList.toggle(flag,Boolean(overlay.querySelector(':scope > '+selector))) | auth / syncOverlayState | public/app.js:844:297 |
-| CLS-00031 | L1 | class-assignment | view.classList.toggle('pt-settings-view',Boolean(root\|\|settingsRoutes.has(route.name))) | auth / bindViewPresentation | public/app.js:856:5 |
-| CLS-00032 | L1 | class-assignment | view.classList.toggle('pt-basic-view',Boolean(root)) | auth / bindViewPresentation | public/app.js:857:5 |
-| CLS-00033 | L1 | class-assignment | view.classList.toggle('pt-voice-view',Boolean(voice)) | auth / bindViewPresentation | public/app.js:857:58 |
-| CLS-00034 | L1 | class-assignment | view.classList.toggle('has-own-album',ownAlbum) | auth / bindViewPresentation | public/app.js:859:5 |
-| CLS-00035 | L1 | class-assignment | view.querySelector('.feature-content')?.classList.toggle('has-own-album',ownAlbum) | auth / bindViewPresentation | public/app.js:859:53 |
-| CLS-00036 | L1 | class-assignment | view.querySelector('.content')?.classList.add('pt-config-content') | auth / bindViewPresentation | public/app.js:860:52 |
-| CLS-00037 | L1 | class-assignment | node.classList?.add('page-restored') | auth / mountModalParent | public/app.js:950:36 |
-| CRT-00014 | L1 | dom-construction | document.createElement('div') | auth / mountModalParent | public/app.js:951:20 |
-| CLS-00038 | L1 | class-assignment | underlay.className=parent.restoreEditor?'modal-parent-underlay has-draft-editor':'modal-parent-underlay' | auth / mountModalParent | public/app.js:952:5 |
-| CLS-00039 | L1 | class-assignment | node.classList?.add('page-restored') | auth / restoreModalParent | public/app.js:960:36 |
-| CRT-00015 | L1 | dom-construction | document.createElement('dialog') | global/shared / openPickerSheet | public/app.js:1002:39 |
-| CLS-00040 | L1 | class-assignment | dialog.className='modal-sheet pipi-picker-sheet pipi-picker-native' | global/shared / openPickerSheet | public/app.js:1003:7 |
-| CLS-00041 | L1 | class-assignment | view.dataset.keepAliveDirty='true' | auth / confirmPageLeave | public/app.js:1109:7 |
-| CLS-00042 | L1 | class-assignment | view.dataset.pageKey=JSON.stringify([route.name,id]) | global/shared / savedPersonaRoute | public/app.js:1339:5 |
-| CLS-00043 | L1 | class-assignment | view.dataset.pageKey=JSON.stringify([route.name,route.arg]) | auth / refresh | public/app.js:1366:5 |
-| CLS-00044 | L1 | class-assignment | el.dataset.shrinkKey=key | auth / shrinkWrapBubbles | public/app.js:1491:7 |
-| CLS-00045 | L1 | class-assignment | list.dataset.readingRole=route.arg | auth / observeChatReading | public/app.js:1519:7 |
-| CLS-00046 | L1 | class-assignment | list.dataset.pinned='false' | global/shared / restoreAndroidAnchor | public/app.js:1566:251 |
-| CLS-00047 | L1 | class-assignment | list.dataset.scrollReady='true' | global/shared / restoreAndroidAnchor | public/app.js:1566:279 |
-| CRT-00016 | L1 | dom-construction | document.createElement('span') | auth / renderView | public/app.js:1625:28 |
-| CLS-00048 | L1 | class-assignment | badge.className='tab-dot' | auth / renderView | public/app.js:1625:59 |
-| CLS-00049 | L1 | class-assignment | view.dataset.route = name | auth / renderView | public/app.js:1663:5 |
-| CLS-00050 | L1 | class-assignment | view.dataset.renderedSkin = globalThis.document?.documentElement?.dataset?.skin \|\| '' | auth / renderView | public/app.js:1664:5 |
-| CLS-00051 | L1 | class-assignment | view.dataset.contactsTerm=name==='contacts'?searchTerm:'' | auth / renderView | public/app.js:1665:5 |
-| CLS-00052 | L1 | class-assignment | view.dataset.chatRole=name==='chat'?route.arg:'' | auth / renderView | public/app.js:1666:5 |
-| CLS-00053 | L1 | class-assignment | view.dataset.statusActive=name==='me'&&typeof activeStatus==='function'?String(Boolean(activeStatus())):'' | auth / renderView | public/app.js:1667:5 |
-| CLS-00054 | L1 | class-assignment | view.dataset.route=route.name | auth / renderView | public/app.js:1683:61 |
-| CLS-00055 | L1 | class-assignment | button.querySelector('.native-switch').classList.toggle('on',on) | auth / paintMainView | public/app.js:1710:11 |
-| CLS-00056 | L1 | class-assignment | button.classList.toggle('active',next.classList.contains('active')) | auth / paintMainView | public/app.js:1724:9 |
-| CLS-00057 | L1 | class-assignment | list.dataset.retainVisited='true' | global/shared / measureRows | public/app.js:1795:77 |
-| CLS-00058 | L1 | class-assignment | row.querySelector('.conversation').classList.toggle('is-muted',Boolean(friend.muted)) | auth / bindChatFilters | public/app.js:1886:7 |
-| CRT-00017 | L1 | dom-construction | document.createElement('template') | auth / patchChats | public/app.js:2030:24 |
-| CLS-00059 | L1 | class-assignment | button.classList.toggle('pinned',Boolean(role.pinned)) | auth / patchChats | public/app.js:2033:107 |
-| CLS-00060 | L1 | class-assignment | action.dataset.conv=nextAction.dataset.conv | auth / patchChats | public/app.js:2042:109 |
-| CRT-00018 | L1 | dom-construction | document.createElement('template') | auth / patchChats | public/app.js:2049:74 |
-| CRT-00019 | L1 | dom-construction | list.insertAdjacentHTML('beforeend',renderConversationGroup(pinned,'')) | auth / patchChats | public/app.js:2057:22 |
-| CRT-00020 | L1 | dom-construction | document.createElement('template') | auth / patchChats | public/app.js:2065:26 |
-| CRT-00021 | L1 | dom-construction | document.createElement('template') | auth / patchChats | public/app.js:2066:60 |
-| CRT-00022 | L1 | dom-construction | document.createElement('template') | auth / patchChatRows | public/app.js:2286:22 |
-| CRT-00023 | L1 | dom-construction | document.createElement('template') | auth / patchChatRows | public/app.js:2295:24 |
-| CLS-00061 | L1 | class-assignment | fresh.classList.add('message-found') | auth / patchChatRows | public/app.js:2297:54 |
-| CLS-00062 | L1 | class-assignment | backCount.classList.toggle('chat-back-count',Boolean(unread)) | auth / patchChatRows | public/app.js:2311:133 |
-| CLS-00063 | L1 | class-assignment | list.dataset.pinned='true' | auth / patchChatRows | public/app.js:2314:37 |
-| CLS-00064 | L1 | class-assignment | list.dataset.pinned='false' | auth / syncChatViewportHeight | public/app.js:2388:7 |
-| CLS-00065 | L1 | class-assignment | input.parentElement.classList.toggle('compose-multiline',height>44) | auth / resizeComposeInput | public/app.js:2430:7 |
-| CLS-00066 | L1 | class-assignment | trailing.dataset.mode=mode | auth / syncComposerControls | public/app.js:2448:156 |
-| CLS-00067 | L1 | class-assignment | send.classList.toggle('has-draft',canSend) | auth / syncComposerControls | public/app.js:2450:39 |
-| CRT-00024 | L1 | dom-construction | footer.querySelector('.dictation-status').insertAdjacentHTML('beforebegin',html) | auth / paintImagePreview | public/app.js:2473:14 |
-| CRT-00025 | L1 | dom-construction | document.createElement('template') | auth / patchComposer | public/app.js:2527:20 |
-| CLS-00068 | L1 | class-assignment | footer.classList.toggle('emoji-open',panel==='emoji') | auth / patchComposer | public/app.js:2529:5 |
-| CLS-00069 | L1 | class-assignment | footer.classList.toggle('has-quote',next.classList.contains('has-quote')) | auth / patchComposer | public/app.js:2530:5 |
-| CLS-00070 | L1 | class-assignment | anchor.list.dataset.pinned='true' | auth / updateComposer | public/app.js:2566:26 |
-| CLS-00071 | L1 | class-assignment | target.classList.add('message-found') | auth / scrollChat | public/app.js:2644:11 |
-| CLS-00072 | L1 | class-assignment | list.dataset.scrollReady='true' | auth / scrollChat | public/app.js:2652:7 |
-| CLS-00073 | L1 | class-assignment | list.dataset.pinned=String(!messageId&&!chatScrolls.has(route.arg)) | auth / scrollChat | public/app.js:2652:39 |
-| CLS-00074 | L1 | class-assignment | rail.classList.toggle('index-scrollable',rail.scrollHeight>rail.clientHeight+1) | auth / syncContactIndex | public/app.js:2664:5 |
-| CLS-00075 | L1 | class-assignment | view.dataset.keepAliveDirty='true' | auth / handleAction | public/app.js:2745:28 |
-| CLS-00076 | L1 | class-assignment | view.querySelector('.model-guide')?.classList.toggle('chat-tools-open',panel==='more'\|\|panel==='emoji') | auth / bindComposer | public/app.js:2883:5 |
-| CLS-00077 | L1 | class-assignment | list.dataset.pinned='true' | auth / showPendingSend | public/app.js:3091:63 |
-| CRT-00026 | L1 | dom-construction | list.insertAdjacentHTML('beforeend',renderPendingSend(pending)) | auth / showPendingSend | public/app.js:3091:90 |
-| CLS-00078 | L1 | class-assignment | overlay.querySelector(':scope > .page-editor > .modal-form').dataset.confirmDiscard='这次修改还没有发送。放弃后，原消息仍会保留。' | global/shared / edit | public/app.js:3251:7 |
-| CRT-00027 | L1 | dom-construction | document.createElement('div') | auth / paintConnectionMode | public/app.js:3341:26 |
-| CLS-00079 | L1 | class-assignment | banner.className='offline-banner' | auth / paintConnectionMode | public/app.js:3341:56 |
-| CLS-00080 | L1 | class-assignment | view.dataset.route='auth' | auth / renderAuth | public/app.js:3496:5 |
-| CLS-00081 | L1 | class-assignment | form.classList.toggle('has-password',Boolean(form.elements.password.value)) | auth / syncPassword | public/app.js:3508:28 |
-| CLS-00082 | L1 | class-assignment | view.dataset.keepAliveDirty='true' | global/shared / openIncomingChat | public/app.js:3682:229 |
-| CLS-00083 | L1 | class-assignment | image.classList.add('unavailable-media') | global/shared / <top-level> | public/app.js:3929:158 |
-| CLS-00084 | L1 | class-assignment | image.dataset.availableAlt=image.alt | global/shared / <top-level> | public/app.js:3929:235 |
-| CLS-00085 | L1 | class-assignment | root.dataset.pipiImeFallback='true' | global/shared / sizeViewport | public/app.js:4021:17 |
-| CLS-00086 | L1 | class-assignment | root.dataset.pipiSoftKeyboard='true' | global/shared / sizeViewport | public/app.js:4031:21 |
-| CLS-00087 | L1 | class-assignment | root.dataset.pipiKeyboardCompact='true' | global/shared / sizeViewport | public/app.js:4032:33 |
-| CRT-00028 | L1 | dom-construction | document.createElement('label') | auth / confirmClearConversation | public/app.js:4150:18 |
-| CRT-00029 | L1 | dom-construction | document.createElement('input') | auth / confirmClearConversation | public/app.js:4150:59 |
-| CLS-00088 | L1 | class-assignment | option.className='clear-chat-memory' | auth / confirmClearConversation | public/app.js:4151:5 |
-| CRT-00030 | L1 | dom-construction | document.createElement('button') | global/shared / value | public/browser-compat.js:31:24 |
-| CRT-00031 | L1 | dom-construction | document.createElement('dialog') | global/shared / <top-level> | public/browser-compat.js:93:14 |
-| CLS-00089 | L1 | class-assignment | document.documentElement.dataset.pipiDialogFallback = 'true' | global/shared / <top-level> | public/browser-compat.js:94:5 |
-| CRT-00032 | L1 | dom-construction | document.createElement('div') | global/shared / dialog.showModal | public/browser-compat.js:139:19 |
-| CLS-00090 | L1 | class-assignment | shade.className = 'dialog-fallback-shade' | global/shared / dialog.showModal | public/browser-compat.js:140:11 |
-| CLS-00091 | L1 | class-assignment | rootEl.dataset.pipiInput = 'keyboard' | global/shared / <top-level> | public/browser-compat.js:180:7 |
-| CLS-00092 | L1 | class-assignment | root.classList.add('classic-entry-sheet') | global/shared / sheet | public/classic-entries.js:12:5 |
-| CRT-00033 | L1 | dom-construction | document.createElement('div') | global/shared / sheet | public/classic-entries.js:13:22 |
-| CLS-00093 | L1 | class-assignment | backdrop.className = 'classic-entry-backdrop' | global/shared / sheet | public/classic-entries.js:14:5 |
-| CLS-00094 | L3 | class-assignment | btn.classList.toggle('is-active',hit) | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / syncPresetButtons | public/engine-ui.js:567:9 |
-| CLS-00095 | L3 | class-assignment | owner.dataset.keepAliveDirty='true' | memories, providers / updateMemoryResults | public/engine-ui.js:701:30 |
-| CLS-00096 | L3 | class-assignment | root.classList.add('model-parameter-page') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:1000:5 |
-| CLS-00097 | L3 | class-assignment | root.classList.add('model-sheet','model-ui','provider-model-sheet','repo-sheet') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:1002:7 |
-| CLS-00098 | L3 | class-assignment | btn.classList.toggle('is-active',hit) | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / setActive | public/engine-ui.js:1130:13 |
-| CLS-00099 | L3 | class-assignment | document.querySelector('#overlay .sheet-actions').classList.add('life-memory-month-picker') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / moreMonths.onclick | public/engine-ui.js:1317:9 |
-| CRT-00034 | L3 | dom-construction | document.createElement('p') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / showError | public/engine-ui.js:1433:22 |
-| CLS-00100 | L3 | class-assignment | notice.className='lm-import-error' | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / showError | public/engine-ui.js:1434:9 |
-| CRT-00035 | L3 | dom-construction | document.createElement('button') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / addRoleStickers | public/engine-ui.js:1485:21 |
-| CLS-00101 | L3 | class-assignment | control.className='secondary-btn block-btn' | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / addRoleStickers | public/engine-ui.js:1485:76 |
-| CRT-00036 | L3 | dom-construction | document.createElement('a') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / action | public/engine-ui.js:1532:68 |
-| CLS-00102 | L3 | class-assignment | sheet.classList.add('engine-timezone-sheet') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / pickTimezone | public/engine-ui.js:1543:69 |
-| CRT-00037 | L3 | dom-construction | document.createElement('div') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / pickTimezone | public/engine-ui.js:1544:16 |
-| CLS-00103 | L3 | class-assignment | list.className='engine-timezone-options' | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / pickTimezone | public/engine-ui.js:1544:46 |
-| CLS-00104 | L4 | class-assignment | document.querySelector('#overlay > .page-editor').classList.add(...classes) | moments, ledger, favorites, moment-album / detailPage | public/features.js:39:25 |
-| CLS-00105 | L4 | class-assignment | button.classList.add('feature-header-action') | moments, moment-album, ledger, wallet, favorites, services / detailHeaderAction | public/features.js:46:5 |
-| CRT-00038 | L4 | dom-construction | document.createElement('template') | moments, ledger, favorites, moment-album / append | public/features.js:144:20 |
-| CLS-00106 | L4 | class-assignment | title.classList.add('moment-album-title') | moments, moment-album, ledger, wallet, favorites, services / bindMomentAlbum | public/features.js:163:5 |
-| CRT-00039 | L4 | dom-construction | results.insertAdjacentHTML('beforeend',rows+more) | moments, ledger, favorites, moment-album / append | public/features.js:193:7 |
-| CRT-00040 | L4 | dom-construction | document.createElement('template') | moments, ledger, favorites, moment-album / patchMomentReactions | public/features.js:343:27 |
-| CRT-00041 | L4 | dom-construction | document.createElement('template') | moments, moment-album, ledger, wallet, favorites, services / patchMoments | public/features.js:356:22 |
-| CRT-00042 | L4 | dom-construction | document.createElement('input') | moments, ledger, favorites, moment-album / chooseMomentPhoto | public/features.js:372:40 |
-| CLS-00107 | L4 | class-assignment | section.classList.add('moment-selection-page') | moments, moment-album, ledger, wallet, favorites, services / momentSelectionPage | public/features.js:415:5 |
-| CLS-00108 | L4 | class-assignment | section.dataset.navigation = 'cancel' | moments, moment-album, ledger, wallet, favorites, services / momentSelectionPage | public/features.js:417:7 |
-| CLS-00109 | L4 | class-assignment | form.parentElement.classList.add('moment-compose-page') | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:528:5 |
-| CLS-00110 | L4 | class-assignment | row.classList.add('is-notification-target') | moments, ledger, favorites, moment-album / momentDetail | public/features.js:657:7 |
-| CRT-00043 | L4 | dom-construction | document.createElement('form') | moments, ledger, favorites, moment-album / commentMoment | public/features.js:804:17 |
-| CLS-00111 | L4 | class-assignment | bar.className = 'moment-comment-bar' | moments, ledger, favorites, moment-album / commentMoment | public/features.js:805:5 |
-| CLS-00112 | L4 | class-assignment | bar.classList.add('in-phone-shell') | moments, ledger, favorites, moment-album / commentMoment | public/features.js:806:16 |
-| CLS-00113 | L4 | class-assignment | bar.classList.toggle('is-reply', Boolean(reply)) | moments, ledger, favorites, moment-album / commentMoment | public/features.js:809:5 |
-| CLS-00114 | L4 | class-assignment | area?.classList.add('has-comment-bar') | moments, ledger, favorites, moment-album / commentMoment | public/features.js:813:5 |
-| CLS-00115 | L4 | class-assignment | bar.classList.toggle('keyboard-open', keyboardOpen) | moments, ledger, favorites, moment-album / position | public/features.js:872:7 |
-| CLS-00116 | L4 | class-assignment | topbar.classList.toggle('is-scrolled',scrolled) | moments, moment-album, ledger, wallet, favorites, services / updateHeader | public/features.js:969:9 |
-| CLS-00117 | L4 | class-assignment | topbar.classList.add('moment-own-topbar') | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:976:7 |
-| CRT-00044 | L4 | dom-construction | document.createElement('template') | moments, ledger, favorites, moment-album / append | public/features.js:1011:117 |
-| CLS-00118 | L4 | class-assignment | root.dataset.momentLimit=String(end) | moments, ledger, favorites, moment-album / append | public/features.js:1025:7 |
-| CLS-00119 | L4 | class-assignment | button.previousElementSibling.classList.toggle('is-collapsed', !expanded) | moments, ledger, favorites, moment-album / setMomentExpanded | public/features.js:1032:5 |
-| CRT-00045 | L4 | dom-construction | card.insertAdjacentHTML('beforeend', '<p class="receipt-saved">已入账</p>') | moments, moment-album, ledger, wallet, favorites, services / recognizeLedger | public/features.js:1137:101 |
-| CLS-00120 | L4 | class-assignment | display.classList.toggle('wallet-large-amount', text.length > 10) | moments, moment-album, ledger, wallet, favorites, services / walletBalance | public/features.js:1247:7 |
-| CLS-00121 | L4 | class-assignment | existing.dataset.paymentStatus = paymentStatus | moments, moment-album, ledger, wallet, favorites, services / walletTransaction | public/features.js:1318:7 |
-| CLS-00122 | L4 | class-assignment | form.dataset.paymentForm = type | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1388:5 |
-| CLS-00123 | L4 | class-assignment | form.dataset.leavePolicy='discard' | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1388:37 |
-| CLS-00124 | L4 | class-assignment | editor.classList.toggle('has-note',!!form.elements.note.value) | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1398:61 |
-| CLS-00125 | L4 | class-assignment | editor.classList.toggle('has-note', !!form.elements.note.value) | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1408:9 |
-| CLS-00126 | L4 | class-assignment | shown.classList.toggle('pay-amount-long', value.length >= 7) | moments, moment-album, ledger, wallet, favorites, services / updateAmount | public/features.js:1427:9 |
-| CLS-00127 | L4 | class-assignment | shown.classList.toggle('pay-amount-xlong', value.length >= 9) | moments, moment-album, ledger, wallet, favorites, services / updateAmount | public/features.js:1428:9 |
-| CLS-00128 | L4 | class-assignment | amountRow?.classList.toggle('is-empty', !value) | moments, moment-album, ledger, wallet, favorites, services / updateAmount | public/features.js:1431:7 |
-| CLS-00129 | L4 | class-assignment | form.classList.toggle('keypad-open', mode === 'amount') | moments, moment-album, ledger, wallet, favorites, services / setInputMode | public/features.js:1440:7 |
-| CLS-00130 | L4 | class-assignment | form.dataset.payInput = mode | moments, moment-album, ledger, wallet, favorites, services / setInputMode | public/features.js:1442:7 |
-| CLS-00131 | L4 | class-assignment | form.querySelector('.is-redpacket').classList.toggle('has-selected-sticker',Boolean(value)) | moments, moment-album, ledger, wallet, favorites, services / selectSticker | public/features.js:1473:7 |
-| CLS-00132 | L4 | class-assignment | audio.dataset.blobTried = '1' | moments, ledger, favorites, moment-album / bindFavoriteMedia | public/features.js:1592:11 |
-| CLS-00133 | L4 | class-assignment | audio.dataset.blobUrl = url | moments, ledger, favorites, moment-album / bindFavoriteMedia | public/features.js:1596:13 |
-| CRT-00046 | L4 | dom-construction | document.createElement('button') | moments, ledger, favorites, moment-album / paintFavoriteDetail | public/features.js:1632:20 |
-| CLS-00134 | L4 | class-assignment | button.className = 'feature-header-action' | moments, ledger, favorites, moment-album / paintFavoriteDetail | public/features.js:1632:107 |
-| CRT-00047 | L4 | dom-construction | document.createElement('div') | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1696:55 |
-| CLS-00135 | L4 | class-assignment | row.dataset.noteTodo = requestId() | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1696:86 |
-| CRT-00048 | L4 | dom-construction | document.createElement('button') | moments, moment-album, ledger, wallet, favorites, services / bindFavorites | public/features.js:1728:19 |
-| CLS-00136 | L4 | class-assignment | add.className = 'nav-text' | moments, moment-album, ledger, wallet, favorites, services / bindFavorites | public/features.js:1728:78 |
-| CLS-00137 | L4 | class-assignment | card.classList.toggle('is-selected', checked) | moments, ledger, favorites, moment-album / updateSelected | public/features.js:1745:9 |
-| CRT-00049 | L4 | dom-construction | document.createElement('template') | moments, ledger, favorites, moment-album / appendBatch | public/features.js:1791:24 |
-| CRT-00050 | L4 | dom-construction | view.insertAdjacentHTML('beforeend', ˋ <div class="notice-shade" aria-hidden="true"></div> <dialog class="first-notice" aria-labelledby="notice-title"> <div class="notice-reading"  | first-use-notice / show | public/first-use-notice.js:17:5 |
-| CRT-00051 | L1 | dom-construction | document.createElement('p') | global/shared / current.paint | public/history-search.js:47:38 |
-| CLS-00138 | L1 | class-assignment | notice.className='search-empty' | global/shared / current.paint | public/history-search.js:47:66 |
-| CLS-00139 | L3 | class-assignment | target.parentElement.dataset.text=target.value | role-config:basic / root.oninput | public/life-basic.js:97:21 |
-| CLS-00140 | L3 | class-assignment | heading.classList.toggle('is-empty',!name) | role-config:basic / root.oninput | public/life-basic.js:105:45 |
-| CLS-00141 | L3 | class-assignment | subline.classList.toggle('is-empty',!id) | role-config:basic / root.oninput | public/life-basic.js:106:55 |
-| CRT-00052 | L3 | dom-construction | document.createElement('dialog') | profile, role-config / pick | public/life-crop.js:107:22 |
-| CLS-00142 | L3 | class-assignment | dialog.className = 'life-crop-dialog' | profile, role-config / pick | public/life-crop.js:108:7 |
-| CRT-00053 | L3 | dom-construction | document.createElement('canvas') | profile, role-config / exportCropped | public/life-crop.js:298:21 |
-| CLS-00143 | L3 | class-assignment | dialog.classList.add('life-view-dialog') | role-config, life-workbench / openLifeView | public/life-ui.js:142:5 |
-| CLS-00144 | L3 | class-assignment | dialog.classList.add('life-timeline-dialog') | role-config, life-workbench / openLifeView | public/life-ui.js:145:47 |
-| CRT-00054 | L3 | dom-construction | document.createElement('div') | role-config, life-workbench / openLifeView | public/life-ui.js:146:16 |
-| CLS-00145 | L3 | class-assignment | mask.className='overlay-mask' | role-config, life-workbench / openLifeView | public/life-ui.js:147:5 |
-| CLS-00146 | L3 | class-assignment | root.dataset.ptCategory=ui.category | role-config, life-workbench / button.onclick | public/life-ui.js:657:7 |
-| CLS-00147 | L3 | class-assignment | item.classList.toggle('active',selected) | role-config, life-workbench / button.onclick | public/life-ui.js:661:9 |
-| CLS-00148 | L3 | class-assignment | preview.classList.toggle('is-empty',!el.value.trim()) | role-config, life-workbench / el.oninput | public/life-ui.js:740:147 |
-| CLS-00149 | L3 | class-assignment | root.classList.add('model-sheet','model-ui') | engine-home, providers / sheet | public/model-settings.js:67:5 |
-| CLS-00150 | L3 | class-assignment | root.classList.add('repo-sheet') | engine-home, providers / sheet | public/model-settings.js:68:94 |
-| CLS-00151 | L3 | class-assignment | root.classList.add('model-instant') | engine-home, providers / singleChoiceSheet | public/model-settings.js:90:7 |
-| CLS-00152 | L3 | class-assignment | preview.classList.toggle('is-empty',!input.value) | engine-home, providers / input.oninput | public/model-settings.js:1035:7 |
-| CLS-00153 | L3 | class-assignment | status.dataset.status=result?.status\|\|'' | engine-home, providers / paintProbe | public/model-settings.js:1067:9 |
-| CRT-00055 | L3 | dom-construction | status.insertAdjacentHTML('afterbegin',window.Pipi.uiIcon('check')+' ') | engine-home, providers / paintProbe | public/model-settings.js:1069:34 |
-| CLS-00154 | L3 | class-assignment | root.classList.add('model-sheet','repo-sheet','rp-sheet') | role-personas, role-persona-detail / sheet | public/personas.js:264:5 |
-| CLS-00155 | L3 | class-assignment | root.classList.add('rp-city-sheet') | role-personas, role-persona-detail / chooseCity | public/personas.js:363:5 |
-| CRT-00056 | L3 | dom-construction | document.createElement('input') | role-personas, role-persona-detail / chooseFile | public/personas.js:444:17 |
-| CLS-00156 | L3 | class-assignment | root.classList.add('rp-lightbox') | role-personas, role-persona-detail / picture | public/personas.js:483:5 |
-| CLS-00157 | L3 | class-assignment | root.classList.add('rp-writer') | role-personas, role-persona-detail / writePrompt | public/personas.js:512:5 |
-| CRT-00057 | L3 | dom-construction | document.createElement('button') | role-personas, role-persona-detail / writePrompt | public/personas.js:519:18 |
-| CLS-00158 | L3 | class-assignment | sheet.classList.add('model-sheet','skin-activation-sheet') | role-personas, role-persona-detail / openMarketActivation | public/personas.js:749:7 |
-| CRT-00058 | L3 | dom-construction | document.createElement('dialog') | role-personas, role-persona-detail / file.onchange | public/personas.js:853:24 |
-| CLS-00159 | L3 | class-assignment | dialog.className='rp-replace-dialog' | role-personas, role-persona-detail / file.onchange | public/personas.js:853:57 |
-| CLS-00160 | L3 | class-assignment | document.querySelector('#overlay > .page-editor').classList.add('model-sheet','repo-sheet','rp-sheet') | role-personas, role-persona-detail / bindFriends | public/personas.js:901:5 |
-| CLS-00161 | L3 | class-assignment | form.classList.add('role-prompt-editor') | role-personas, role-persona-detail / editRolePrompt | public/personas.js:913:5 |
-| CLS-00162 | L3 | class-assignment | form.dataset.confirmDiscard='角色人设还没有保存。' | role-personas, role-persona-detail / editRolePrompt | public/personas.js:914:5 |
-| CRT-00059 | L1 | dom-construction | document.createElement('span') | global/shared / <top-level> | public/phone-frame.js:53:17 |
-| CLS-00163 | L1 | class-assignment | probe.className = 'phone-safe-probe' | global/shared / <top-level> | public/phone-frame.js:54:3 |
-| CLS-00164 | L1 | class-assignment | shell.classList.toggle('phone-desktop-preview', desktopPreview) | global/shared / update | public/phone-frame.js:126:9 |
-| CLS-00165 | L1 | class-assignment | view.classList.toggle('phone-frame-leaf', leaf) | global/shared / update | public/phone-frame.js:128:9 |
-| CLS-00166 | L1 | class-assignment | view.classList.toggle('phone-frame-leaf', leaf) | global/shared / pageChanged | public/phone-frame.js:202:7 |
-| CLS-00167 | L1 | class-assignment | input.dataset.pickerOptions=JSON.stringify(options) | global/shared / setOptions | public/picker-sheet.js:29:5 |
-| CLS-00168 | L1 | class-assignment | sheet.classList.add('pipi-picker-select') | global/shared / open | public/picker-sheet.js:50:9 |
-| CLS-00169 | L3 | class-assignment | sheet.classList.add('model-sheet','reminder-sheet') | role-reminders, engine-module:scheduler / openEditor | public/reminder-ui.js:209:5 |
-| CRT-00060 | L3 | dom-construction | document.createElement('dialog') | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:69:18 |
-| CLS-00170 | L3 | class-assignment | dialog.className='schedule-wardrobe-dialog' | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:70:5 |
-| CLS-00171 | L1 | class-assignment | root.dataset.glass = 'full' | global/shared / applyGlass | public/skins.js:29:5 |
-| CLS-00172 | L1 | class-assignment | root.dataset.skin = next.id | global/shared / apply | public/skins.js:44:5 |
-| CLS-00173 | L4 | class-assignment | form.dataset.semanticId=id | stickers, role-stickers / openDetail | public/stickers.js:17:5 |
-| CLS-00174 | L4 | class-assignment | form.dataset.semanticDirty='true' | stickers, role-stickers / openDetail | public/stickers.js:17:67 |
-| CRT-00061 | L4 | dom-construction | document.createElement('canvas') | stickers, role-stickers / animationFrames | public/stickers.js:48:185 |
-| CLS-00175 | L3 | class-assignment | document.querySelector('#overlay > .model-sheet')?.classList.add('storage-retention-sheet') | storage / choose | public/storage-ui.js:41:5 |
-| CLS-00176 | L3 | class-assignment | document.querySelector('#overlay > .page-editor').classList.add('model-sheet') | storage / confirm | public/storage-ui.js:52:5 |
-| CRT-00062 | L3 | dom-construction | document.createElement('span') | about, settings / bindSettings | public/updates.js:39:21 |
-| CLS-00177 | L3 | class-assignment | value.className = 'cell-value update-badge' | about, settings / bindSettings | public/updates.js:40:7 |
-| CLS-00178 | L4 | class-assignment | dialog.classList.add('usage-sheet') | engine-usage / sheet | public/usage-ui.js:163:47 |
-| CRT-00063 | L2 | dom-construction | document.createElement('div') | chat / buildSurface | public/voice-hold.js:14:21 |
-| CLS-00179 | L2 | class-assignment | surface.className = 'vg-surface' | chat / buildSurface | public/voice-hold.js:15:5 |
-| CLS-00180 | L2 | class-assignment | surface.dataset.mode = 'voice' | chat / buildSurface | public/voice-hold.js:16:5 |
-| CRT-00064 | L2 | dom-construction | document.createElement('i') | chat / buildSurface | public/voice-hold.js:30:19 |
-| CLS-00181 | L2 | class-assignment | button.classList.add('vg-hold') | chat / bind | public/voice-hold.js:42:5 |
-| CLS-00182 | L2 | class-assignment | session.surface.dataset.mode = mode | chat / select | public/voice-hold.js:53:7 |
-| CLS-00183 | L2 | class-assignment | target.classList.add('vg-unavailable') | chat / start | public/voice-hold.js:149:43 |
-| CLS-00184 | L2 | class-assignment | timer.classList.toggle('is-ending',seconds>=50) | chat / session.paintTime | public/voice-hold.js:150:269 |
-| CLS-00185 | L2 | class-assignment | wave.classList.add('vg-wave-live') | chat / start | public/voice-hold.js:155:11 |
-| CRT-00065 | L3 | dom-construction | document.createElement('canvas') | role-config:wardrobe / compress | public/wardrobe-import.js:25:20 |
-| CLS-00186 | L3 | class-assignment | root.classList.add('wardrobe-import-dialog') | role-config:wardrobe / open | public/wardrobe-import.js:82:5 |
-| CLS-00187 | L3 | class-assignment | node.querySelector('[data-wardrobe-status]').classList.toggle('has-error',row.status==='failed') | role-config:wardrobe / updateRow | public/wardrobe-import.js:101:7 |
-| CRT-00066 | L3 | dom-construction | document.createElement('img') | role-config:wardrobe / updateRow | public/wardrobe-import.js:104:21 |
-| CRT-00067 | L3 | dom-construction | document.createElement('article') | role-config:wardrobe / addRow | public/wardrobe-import.js:112:18 |
-| CLS-00188 | L3 | class-assignment | node.className='wardrobe-import-row' | role-config:wardrobe / addRow | public/wardrobe-import.js:113:7 |
-| CLS-00189 | L3 | class-assignment | node.dataset.wardrobeRow=row.id | role-config:wardrobe / addRow | public/wardrobe-import.js:113:44 |
-| CLS-00190 | L2 | class-assignment | view.dataset.wallpaperUrl = url | chat / adaptWallpaper | public/waterdrop-chat.js:18:46 |
-| CRT-00068 | L2 | dom-construction | document.createElement('canvas') | chat / image.onload | public/waterdrop-chat.js:27:26 |
-| CLS-00191 | L2 | class-assignment | view.dataset.wallpaperTone = tone | chat / adaptWallpaper | public/waterdrop-chat.js:64:80 |
-| CRT-00069 | L2 | dom-construction | document.createElement('span') | chat / paintWaiting | public/waterdrop-chat.js:93:19 |
-| CLS-00192 | L2 | class-assignment | label.className = 'waterdrop-waiting' | chat / paintWaiting | public/waterdrop-chat.js:94:5 |
-| CLS-00193 | L2 | class-assignment | title.classList.toggle('waterdrop-awaiting', typing) | chat / updateTyping | public/waterdrop-chat.js:105:16 |
-| CLS-00194 | L2 | class-assignment | view.classList.toggle('has-custom-wallpaper', Boolean(list?.style.backgroundImage)) | chat / decorate | public/waterdrop-chat.js:120:9 |
-| CLS-00195 | L2 | class-assignment | view.classList.toggle('has-custom-wallpaper', hasCustomWallpaper) | chat / decorate | public/waterdrop-chat.js:134:5 |
-| CLS-00196 | L3 | class-assignment | recentEl.dataset.loaded='1' | worldbooks, worldbook-detail / paintTester | public/worldbooks.js:336:7 |
-| CLS-00197 | L3 | class-assignment | root.classList?.add('model-sheet','wb-preview-sheet') | worldbooks, worldbook-detail / openTester | public/worldbooks.js:350:5 |
-| CLS-00198 | L3 | class-assignment | inp.nextElementSibling.classList.toggle('on', inp.checked) | worldbooks, worldbook-detail / inp.onchange | public/worldbooks.js:422:32 |
-| CLS-00199 | L3 | class-assignment | el.classList.toggle('is-active', el.dataset.wbBudget === cur) | worldbooks, worldbook-detail / syncPresetActive | public/worldbooks.js:427:65 |
-| CLS-00200 | L3 | class-assignment | el.classList.toggle('is-active', el === btn) | worldbooks, worldbook-detail / btn.onclick | public/worldbooks.js:516:67 |
-| CLS-00201 | L3 | class-assignment | el.classList.toggle('is-active', el === btn) | worldbooks, worldbook-detail / btn.onclick | public/worldbooks.js:523:77 |
-| CLS-00202 | L3 | class-assignment | root.classList.add('rp-writer','wb-writer') | worldbooks, worldbook-detail / openWriter | public/worldbooks.js:542:5 |
-| CLS-00203 | L3 | class-assignment | el.classList.toggle('is-active',el===btn) | worldbooks, worldbook-detail / btn.onclick | public/worldbooks.js:788:13 |
-| CLS-00204 | L3 | class-assignment | inp.nextElementSibling.classList.toggle('on', inp.checked) | worldbooks, worldbook-detail / inp.onchange | public/worldbooks.js:806:32 |
-| CRT-00070 | L3 | dom-construction | document.createElement('a') | worldbooks, worldbook-detail / exportBookJson | public/worldbooks.js:882:15 |
-| CLS-00205 | L3 | class-assignment | el.classList.toggle('is-active', el === btn) | worldbooks, worldbook-detail / btn.onclick | public/worldbooks.js:950:80 |
-| CLS-00206 | L2 | class-assignment | panel.dataset.bound=term | chat, chat-search, global-search / bindExtraSearch | src/web/app/chat-actions.js:124:5 |
-| CLS-00207 | L2 | class-assignment | panel.dataset.loading='true' | chat, chat-search, global-search / bindExtraSearch | src/web/app/chat-actions.js:124:31 |
-| CLS-00208 | L2 | class-assignment | panel.dataset.loading='false' | chat, chat-search, global-search / bindExtraSearch | src/web/app/chat-actions.js:135:71 |
-| CRT-00071 | L2 | dom-construction | document.createElement('button') | chat, chat-search, global-search / action | src/web/app/chat-actions.js:141:22 |
-| CLS-00209 | L2 | class-assignment | button.className='search-result' | chat, chat-search, global-search / action | src/web/app/chat-actions.js:142:30 |
-| CLS-00210 | L2 | class-assignment | panel.dataset.loading='true' | chat, chat-search, global-search / load | src/web/app/chat-actions.js:147:9 |
-| CRT-00072 | L2 | dom-construction | memory.insertAdjacentHTML('beforeend',rows.join('')) | chat, chat-search, global-search / load | src/web/app/chat-actions.js:159:11 |
-| CRT-00073 | L2 | dom-construction | memory.insertAdjacentHTML('beforeend','<p class="page-note">部分记忆无法读取，已显示其他结果</p>') | chat, chat-search, global-search / load | src/web/app/chat-actions.js:160:29 |
-| CLS-00211 | L2 | class-assignment | panel.dataset.loading='false' | chat, chat-search, global-search / load | src/web/app/chat-actions.js:164:31 |
-| CLS-00212 | L2 | class-assignment | el.classList.toggle('swiped',swiped) | chat, chat-search, global-search / setConversationSwiped | src/web/app/chat-actions.js:364:7 |
-| CLS-00213 | L2 | class-assignment | wrap.classList.toggle('conversation-swiped',swiped) | chat, chat-search, global-search / setConversationSwiped | src/web/app/chat-actions.js:365:7 |
-| CLS-00214 | L2 | class-assignment | el.parentElement.classList.add('conversation-dragging') | chat, chat-search, global-search / bindConversations | src/web/app/chat-actions.js:399:33 |
-| CLS-00215 | L2 | class-assignment | overlay.querySelector('.page-editor').classList.add('text-reader-page') | chat, chat-search, global-search / readTextMessage | src/web/app/chat-actions.js:485:5 |
-| CLS-00216 | L2 | class-assignment | chatList.dataset.pinned='false' | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:527:79 |
-| CLS-00217 | L2 | class-assignment | chatList.dataset.pinned='true' | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:528:46 |
-| CLS-00218 | L2 | class-assignment | chatList.dataset.pinned='true' | chat, chat-search, global-search / newMessageNotice.onclick | src/web/app/chat-actions.js:538:120 |
-| CRT-00074 | L2 | dom-construction | document.createElement('span') | chat, chat-search, global-search / measureSafeInsets | src/web/app/chat-actions.js:635:49 |
-| CLS-00219 | L2 | class-assignment | menu.dataset.count=String(actions.length) | chat, chat-search, global-search / messageMenu | src/web/app/chat-actions.js:666:5 |
-| CLS-00220 | L2 | class-assignment | menu.dataset.placement=below?'below':'above' | chat, chat-search, global-search / position | src/web/app/chat-actions.js:682:281 |
-| CLS-00221 | L2 | class-assignment | menu.dataset.tip=Math.abs(top-requested)>1?'hidden':'visible' | chat, chat-search, global-search / position | src/web/app/chat-actions.js:682:326 |
-| CRT-00075 | L2 | dom-construction | document.createElement('canvas') | chat, profile, stickers / imageVariant | src/web/app/media-upload.js:41:151 |
-| CLS-00222 | L2 | class-assignment | img.dataset.thumbnailBound='true' | chat, profile, stickers / bindImageThumbnails | src/web/app/media-upload.js:50:104 |
-| CRT-00076 | L2 | dom-construction | document.createElement('canvas') | chat, profile, stickers / thumbnailFormat | src/web/app/media-upload.js:68:21 |
-| CRT-00077 | L2 | dom-construction | document.createElement('canvas') | chat, profile, stickers / checkStoredThumbnail | src/web/app/media-upload.js:72:18 |
-| CLS-00223 | L2 | class-assignment | img.dataset.thumbnailQueued='true' | chat, profile, stickers / queueChatThumbnail | src/web/app/media-upload.js:145:5 |
-| CLS-00224 | L2 | class-assignment | img.dataset.mediaPreview='original' | chat, profile, stickers / useOriginal | src/web/app/media-upload.js:195:9 |
-| CRT-00078 | L2 | dom-construction | document.createElement('input') | chat, profile, stickers / chooseComposerFiles | src/web/app/media-upload.js:237:20 |
-| CLS-00225 | L2 | class-assignment | picker.dataset.androidChatPhoto = origin.arg | chat, profile, stickers / chooseComposerFiles | src/web/app/media-upload.js:256:66 |
-| CRT-00079 | L2 | dom-construction | document.createElement('span') | chat, profile, stickers / lightbox | src/web/app/media-upload.js:336:19 |
-| CLS-00226 | L2 | class-assignment | loading.className='image-loading-label' | chat, profile, stickers / lightbox | src/web/app/media-upload.js:337:5 |
-| CLS-00227 | L2 | class-assignment | stage.classList.toggle('media-expired',expired) | chat, profile, stickers / paint | src/web/app/media-upload.js:353:7 |
-| CRT-00080 | L2 | dom-construction | document.createElement('img') | chat, profile, stickers / paint | src/web/app/media-upload.js:355:23 |
-| CLS-00228 | L2 | class-assignment | stage.classList.add('media-unavailable') | chat, profile, stickers / nextImage.onerror | src/web/app/media-upload.js:368:29 |
-| CRT-00081 | L2 | dom-construction | document.createElement('span') | chat, profile, stickers / nextImage.onerror | src/web/app/media-upload.js:369:21 |
-| CLS-00229 | L2 | class-assignment | label.className='unavailable-viewer-label' | chat, profile, stickers / nextImage.onerror | src/web/app/media-upload.js:369:52 |
-| CRT-00082 | L2 | dom-construction | document.createElement('span') | chat, profile, stickers / paint | src/web/app/media-upload.js:372:45 |
-| CLS-00230 | L2 | class-assignment | expiryLabel.className='expired-viewer-label' | chat, profile, stickers / paint | src/web/app/media-upload.js:372:76 |
-| CRT-00083 | L2 | dom-construction | document.createElement('a') | chat, profile, stickers / save.onclick | src/web/app/media-upload.js:379:617 |
-| CLS-00231 | L2 | class-assignment | pill.classList.toggle('is-hidden',hidden) | chat, profile, stickers / stage.onclick | src/web/app/media-upload.js:403:139 |
-| CLS-00232 | L2 | class-assignment | box.classList.add('is-dragging') | chat, profile, stickers / stage.onpointermove | src/web/app/media-upload.js:431:150 |
-| CLS-00233 | L2 | class-assignment | box.classList.add('is-dismissing') | chat, profile, stickers / stage.onpointerup | src/web/app/media-upload.js:440:22 |
-| CRT-00084 | L2 | dom-construction | document.createElement('canvas') | chat, profile, stickers / readImage | src/web/app/media-upload.js:483:87 |
-| CRT-00085 | L2 | dom-construction | document.createElement('canvas') | chat, profile, stickers / supportsWebpEncode | src/web/app/media-upload.js:501:20 |
-| CRT-00086 | L2 | dom-construction | document.createElement('canvas') | chat, profile, stickers / repairJpegTrailer | src/web/app/media-upload.js:594:82 |
-| CLS-00234 | L3 | class-assignment | sheet.classList.add('model-sheet', 'skin-activation-sheet') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / activateSkin | src/web/app/settings-pages.js:203:5 |
-| CLS-00235 | L3 | class-assignment | error.dataset.kind='length' | settings, profile, skins, about, role-config, contact-settings, contact-permissions / form.onsubmit | src/web/app/settings-pages.js:250:62 |
-| CLS-00236 | L3 | class-assignment | overlay.querySelector('.modal-sheet')?.classList.add('contact-remark-editor') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editContactRemark | src/web/app/settings-pages.js:452:5 |
-| CLS-00237 | L3 | class-assignment | overlay.classList.add('has-contact-remark') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editContactRemark | src/web/app/settings-pages.js:453:5 |
-| CLS-00238 | L3 | class-assignment | pat.form.dataset.confirmDiscard='拍一拍的修改还没有完成。' | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileField | src/web/app/settings-pages.js:524:28 |
-| CRT-00087 | L3 | dom-construction | document.createElement('a') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / license.onclick | src/web/app/settings-pages.js:571:20 |
-| CLS-00239 | L3 | class-assignment | overlay.querySelector('.page-editor').classList.add('chat-background-editor') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:690:5 |
-| CLS-00240 | L3 | class-assignment | overlay.classList.add('has-chat-background') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:691:5 |
-| CRT-00088 | L3 | dom-construction | document.createElement('textarea') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / copyText | src/web/app/settings-pages.js:723:23 |
-| CRT-00089 | L3 | dom-construction | document.createElement('button') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / renderDraft | src/web/app/settings-pages.js:762:26 |
-| CLS-00241 | L3 | class-assignment | remove.className='text-btn' | settings, profile, skins, about, role-config, contact-settings, contact-permissions / renderDraft | src/web/app/settings-pages.js:762:106 |
-| CLS-00242 | L3 | class-assignment | overlay.querySelector('.page-editor').classList.add('gender-picker-modal') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileGender | src/web/app/settings-pages.js:788:5 |
-| CLS-00243 | L3 | class-assignment | picker.classList.toggle('uses-persona',!!item) | settings, profile, skins, about, role-config, contact-settings, contact-permissions / usePersona | src/web/app/settings-pages.js:854:9 |
-| CRT-00090 | L3 | dom-construction | document.createElement('a') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / downloadBackup | src/web/app/settings-pages.js:941:20 |
-| CRT-00091 | L3 | dom-construction | document.createElement('a') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / downloadBackup | src/web/app/settings-pages.js:949:114 |
-| CLS-00244 | L3 | class-assignment | overlay.querySelector(':scope > .page-editor').classList.add('model-sheet') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / downloadBackup | src/web/app/settings-pages.js:957:5 |
-| CRT-00092 | L3 | dom-construction | document.createElement('input') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / pickBackup | src/web/app/settings-pages.js:960:17 |
-| CLS-00245 | L3 | class-assignment | overlay.querySelector(':scope > .page-editor').classList.add('model-sheet') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / input.onchange | src/web/app/settings-pages.js:993:9 |
-| CRT-00093 | L2 | dom-construction | next.insertAdjacentHTML('beforebegin',html) | chat / paintTranscript | src/web/app/voice-session.js:42:15 |
-| CRT-00094 | L2 | dom-construction | body.insertAdjacentHTML('beforeend',html) | chat / paintTranscript | src/web/app/voice-session.js:42:64 |
-| CLS-00246 | L2 | class-assignment | voice.classList.toggle('voice-playing',playing) | chat / paintSpeech | src/web/app/voice-session.js:78:7 |
-| CLS-00247 | L2 | class-assignment | voice.dataset.voiceState=phase | chat / paintSpeech | src/web/app/voice-session.js:80:7 |
-| CLS-00248 | L2 | class-assignment | button.dataset.phase=phase | chat / paintSpeech | src/web/app/voice-session.js:84:5 |
-| CLS-00249 | L2 | class-assignment | hold.classList.toggle('recording',deps.recordingSession?.mode==='hold'&&deps.recordingSession.phase==='recording') | chat / syncDictationState | src/web/app/voice-session.js:218:7 |
-| CLS-00250 | L2 | class-assignment | button.classList.toggle('recording',phase==='recording') | chat / syncDictationState | src/web/app/voice-session.js:221:16 |
-| CLS-00251 | L2 | class-assignment | button.classList.toggle('transcribing',!!deps.dictationBusy) | chat / syncDictationState | src/web/app/voice-session.js:221:73 |
-| CLS-00252 | L2 | class-assignment | button.classList.toggle('requesting',phase==='requesting') | chat / syncDictationState | src/web/app/voice-session.js:221:134 |
-| CLS-00253 | L2 | class-assignment | original.classList.toggle('is-primary',failed) | chat / paintVoiceConfirm | src/web/app/voice-session.js:263:64 |
-| CLS-00254 | L1 | class-assignment | root.dataset.pipiKeyboardOpen = String(value.open === true) | global/shared / applyInsets | src/web/core/native-bridge.js:38:5 |
-| CLS-00255 | L1 | class-assignment | root.dataset.pipiImeHeight = String(Math.round(ime)) | global/shared / applyInsets | src/web/core/native-bridge.js:40:5 |
-| CLS-00256 | L1 | class-assignment | initial.classList.add('view-stack-layer') | global/shared / create | src/web/core/view-stack.js:20:5 |
-| CLS-00257 | L1 | class-assignment | node.classList.add('view-stack-layer') | global/shared / reveal | src/web/core/view-stack.js:58:7 |
-| CRT-00095 | L1 | dom-construction | document.createElement('div') | global/shared / activate | src/web/core/view-stack.js:88:33 |
-| CLS-00258 | L1 | class-assignment | current.className = 'view view-stack-layer' | global/shared / activate | src/web/core/view-stack.js:88:64 |
-| CLS-00259 | L1 | class-assignment | outgoing.classList.add('view-stack-underlay') | global/shared / activate | src/web/core/view-stack.js:93:26 |
-| CLS-00260 | L1 | class-assignment | under.classList.add('view-stack-underlay') | global/shared / play | src/web/core/view-stack.js:106:54 |
-| CLS-00261 | L1 | class-assignment | top.classList.add('view-stack-sliding') | global/shared / play | src/web/core/view-stack.js:107:9 |
-| CLS-00262 | L1 | class-assignment | under.classList.add('view-stack-sliding') | global/shared / play | src/web/core/view-stack.js:107:50 |
-| CLS-00263 | L1 | class-assignment | under.classList.add('view-stack-layer', 'view-stack-underlay', 'view-stack-sliding') | global/shared / back | src/web/core/view-stack.js:163:11 |
-| CLS-00264 | L1 | class-assignment | target.classList.add('view-stack-dragging') | global/shared / back | src/web/core/view-stack.js:168:9 |
-| CLS-00265 | L1 | class-assignment | node.dataset.keepAliveDirty = 'true' | global/shared / invalidate | src/web/core/view-stack.js:272:50 |
-| CLS-00266 | L1 | class-assignment | button.classList.add('avatar-patting') | global/shared / patAvatar | src/web/core/view-stack.js:338:5 |
-| CLS-00267 | L1 | class-assignment | view.classList.toggle('is-content-scrolled', scrolled) | global/shared / decorateView | src/web/core/view-stack.js:375:70 |
+| CRT-00001 | L4 | dom-construction | document.createElement(tag) | /__android/settings / element | public/android-page.js:678:20 |
+| CLS-00002 | L4 | class-assignment | node.className = className | /__android/settings / element | public/android-page.js:679:7 |
+| CLS-00003 | L4 | class-assignment | button.dataset.wallpaperTone = 'dark' | /__android/settings / syncTone | public/android-page.js:695:84 |
+| CLS-00004 | L4 | class-assignment | button.dataset.friendCount = String(items.length) | /__android/settings / update | public/android-page.js:733:9 |
+| CLS-00005 | L4 | class-assignment | button.dataset.roleId = role.id | /__android/settings / update | public/android-page.js:740:9 |
+| CLS-00006 | L4 | class-assignment | preview.dataset.count = count+'条' | /__android/settings / update | public/android-page.js:744:24 |
+| CLS-00007 | L4 | class-assignment | button.classList.add('android-notice-leaving') | /__android/settings / dismissButton | public/android-page.js:763:7 |
+| CLS-00008 | L4 | class-assignment | button.classList.add('android-notice-landed') | /__android/settings / button.onpointerdown | public/android-page.js:778:7 |
+| CLS-00009 | L4 | class-assignment | button.classList.add('android-notice-dragging') | /__android/settings / button.onpointerdown | public/android-page.js:780:7 |
+| CRT-00002 | L4 | dom-construction | document.createElement('div') | /__android/settings / syncIosInstallBanner | public/android-page.js:914:14 |
+| CLS-00010 | L4 | class-assignment | banner.className='ios-a2hs-banner' | /__android/settings / syncIosInstallBanner | public/android-page.js:915:7 |
+| CRT-00003 | L4 | dom-construction | document.createElement('div') | /__android/settings / syncIosInstallBanner | public/android-page.js:921:16 |
+| CLS-00011 | L4 | class-assignment | body.className='ios-a2hs-copy' | /__android/settings / syncIosInstallBanner | public/android-page.js:921:46 |
+| CRT-00004 | L4 | dom-construction | document.createElement('strong') | /__android/settings / syncIosInstallBanner | public/android-page.js:922:17 |
+| CRT-00005 | L4 | dom-construction | document.createElement('span') | /__android/settings / syncIosInstallBanner | public/android-page.js:923:16 |
+| CRT-00006 | L4 | dom-construction | document.createElement('div') | /__android/settings / syncIosInstallBanner | public/android-page.js:925:19 |
+| CLS-00012 | L4 | class-assignment | actions.className='ios-a2hs-actions' | /__android/settings / syncIosInstallBanner | public/android-page.js:925:49 |
+| CRT-00007 | L4 | dom-construction | document.createElement('button') | /__android/settings / syncIosInstallBanner | public/android-page.js:927:22 |
+| CLS-00013 | L4 | class-assignment | guideBtn.className='ios-a2hs-guide' | /__android/settings / syncIosInstallBanner | public/android-page.js:927:78 |
+| CRT-00008 | L4 | dom-construction | document.createElement('button') | /__android/settings / syncIosInstallBanner | public/android-page.js:931:20 |
+| CLS-00014 | L4 | class-assignment | closeBtn.className='ios-a2hs-close' | /__android/settings / syncIosInstallBanner | public/android-page.js:931:76 |
+| CLS-00015 | L4 | class-assignment | document.documentElement.dataset.pipiAndroid = 'true' | /__android/settings / <top-level> | public/android-page.js:941:15 |
+| CLS-00016 | L1 | class-assignment | document.documentElement.dataset.legacySkinLayout='true' | global/shared / <top-level> | public/app.js:10:24 |
+| CLS-00017 | L1 | class-assignment | img.dataset.thumbnailBound='true' | auth / paintAvatars | public/app.js:266:54 |
+| CLS-00018 | L1 | class-assignment | toastEl.classList.toggle('toast-success', icon === 'success') | auth / toast | public/app.js:304:5 |
+| CLS-00019 | L1 | class-assignment | toastEl.classList.toggle('toast-error', icon === 'error') | auth / toast | public/app.js:305:5 |
+| CLS-00020 | L1 | class-assignment | toastEl.classList.toggle('toast-subtle', subtle) | auth / toast | public/app.js:306:5 |
+| CLS-00021 | L1 | class-assignment | toastEl.classList.add('visible') | auth / toast | public/app.js:312:5 |
+| CLS-00022 | L1 | class-assignment | view.querySelector(':scope > .topbar h2')?.classList.toggle('is-typing',typing) | global/shared / paintChatProgress | public/app.js:404:5 |
+| CLS-00023 | L1 | class-assignment | button.querySelector('.native-switch').classList.toggle('on',on) | auth / paint | public/app.js:608:7 |
+| CLS-00024 | L1 | class-assignment | sheet.classList.add('dialog-exiting') | auth / animateExit | public/app.js:710:32 |
+| CLS-00025 | L1 | class-assignment | row.classList.toggle('is-selected',Boolean(row.querySelector('input:checked'))) | auth / syncChoiceStates | public/app.js:831:114 |
+| CLS-00026 | L1 | class-assignment | node.classList.toggle('is-empty',!node.textContent.trim()\|\|emptySettingsValues.has(node.textContent.trim())) | auth / syncChoiceStates | public/app.js:832:130 |
+| CLS-00027 | L1 | class-assignment | value.classList.toggle('waterdrop-empty-value',['未填写','未设置','未配置'].includes(value.textContent.trim())) | auth / syncChoiceStates | public/app.js:833:61 |
+| CLS-00028 | L1 | class-assignment | overlay.classList.toggle('pt-settings-overlay',settings) | auth / syncOverlayState | public/app.js:837:5 |
+| CLS-00029 | L1 | class-assignment | sheet.classList.toggle('pt-settings-sheet',settings&&!sheet.classList.contains('rp-writer')&&!sheet.classList.contains('pat-page')) | auth / syncOverlayState | public/app.js:839:7 |
+| CLS-00030 | L1 | class-assignment | sheet.classList.add('repo-sheet') | auth / syncOverlayState | public/app.js:842:180 |
+| CLS-00031 | L1 | class-assignment | overlay.classList.toggle(flag,Boolean(overlay.querySelector(':scope > '+selector))) | auth / syncOverlayState | public/app.js:844:297 |
+| CLS-00032 | L1 | class-assignment | view.classList.toggle('pt-settings-view',Boolean(root\|\|settingsRoutes.has(route.name))) | auth / bindViewPresentation | public/app.js:856:5 |
+| CLS-00033 | L1 | class-assignment | view.classList.toggle('pt-basic-view',Boolean(root)) | auth / bindViewPresentation | public/app.js:857:5 |
+| CLS-00034 | L1 | class-assignment | view.classList.toggle('pt-voice-view',Boolean(voice)) | auth / bindViewPresentation | public/app.js:857:58 |
+| CLS-00035 | L1 | class-assignment | view.classList.toggle('has-own-album',ownAlbum) | auth / bindViewPresentation | public/app.js:859:5 |
+| CLS-00036 | L1 | class-assignment | view.querySelector('.feature-content')?.classList.toggle('has-own-album',ownAlbum) | auth / bindViewPresentation | public/app.js:859:53 |
+| CLS-00037 | L1 | class-assignment | view.querySelector('.content')?.classList.add('pt-config-content') | auth / bindViewPresentation | public/app.js:860:52 |
+| CLS-00038 | L1 | class-assignment | node.classList?.add('page-restored') | auth / mountModalParent | public/app.js:950:36 |
+| CRT-00009 | L1 | dom-construction | document.createElement('div') | auth / mountModalParent | public/app.js:951:20 |
+| CLS-00039 | L1 | class-assignment | underlay.className=parent.restoreEditor?'modal-parent-underlay has-draft-editor':'modal-parent-underlay' | auth / mountModalParent | public/app.js:952:5 |
+| CLS-00040 | L1 | class-assignment | node.classList?.add('page-restored') | auth / restoreModalParent | public/app.js:960:36 |
+| CRT-00010 | L1 | dom-construction | document.createElement('input') | global/shared / pickFiles | public/app.js:973:31 |
+| CRT-00011 | L1 | dom-construction | document.createElement('dialog') | global/shared / openPickerSheet | public/app.js:1030:39 |
+| CLS-00041 | L1 | class-assignment | dialog.className='modal-sheet pipi-picker-sheet pipi-picker-native' | global/shared / openPickerSheet | public/app.js:1031:7 |
+| CLS-00042 | L1 | class-assignment | view.dataset.keepAliveDirty='true' | auth / confirmPageLeave | public/app.js:1137:7 |
+| CLS-00043 | L1 | class-assignment | view.dataset.pageKey=JSON.stringify([route.name,id]) | global/shared / savedPersonaRoute | public/app.js:1367:5 |
+| CLS-00044 | L1 | class-assignment | view.dataset.pageKey=JSON.stringify([route.name,route.arg]) | auth / refresh | public/app.js:1394:5 |
+| CLS-00045 | L1 | class-assignment | el.dataset.shrinkKey=key | auth / shrinkWrapBubbles | public/app.js:1519:7 |
+| CLS-00046 | L1 | class-assignment | list.dataset.readingRole=route.arg | auth / observeChatReading | public/app.js:1547:7 |
+| CLS-00047 | L1 | class-assignment | list.dataset.pinned='false' | global/shared / restoreAndroidAnchor | public/app.js:1594:251 |
+| CLS-00048 | L1 | class-assignment | list.dataset.scrollReady='true' | global/shared / restoreAndroidAnchor | public/app.js:1594:279 |
+| CRT-00012 | L1 | dom-construction | document.createElement('span') | auth / renderView | public/app.js:1653:28 |
+| CLS-00049 | L1 | class-assignment | badge.className='tab-dot' | auth / renderView | public/app.js:1653:59 |
+| CLS-00050 | L1 | class-assignment | view.dataset.route = name | auth / renderView | public/app.js:1691:5 |
+| CLS-00051 | L1 | class-assignment | view.dataset.renderedSkin = globalThis.document?.documentElement?.dataset?.skin \|\| '' | auth / renderView | public/app.js:1692:5 |
+| CLS-00052 | L1 | class-assignment | view.dataset.contactsTerm=name==='contacts'?searchTerm:'' | auth / renderView | public/app.js:1693:5 |
+| CLS-00053 | L1 | class-assignment | view.dataset.chatRole=name==='chat'?route.arg:'' | auth / renderView | public/app.js:1694:5 |
+| CLS-00054 | L1 | class-assignment | view.dataset.statusActive=name==='me'&&typeof activeStatus==='function'?String(Boolean(activeStatus())):'' | auth / renderView | public/app.js:1695:5 |
+| CLS-00055 | L1 | class-assignment | view.dataset.route=route.name | auth / renderView | public/app.js:1711:61 |
+| CLS-00056 | L1 | class-assignment | button.querySelector('.native-switch').classList.toggle('on',on) | auth / paintMainView | public/app.js:1738:11 |
+| CLS-00057 | L1 | class-assignment | button.classList.toggle('active',next.classList.contains('active')) | auth / paintMainView | public/app.js:1752:9 |
+| CLS-00058 | L1 | class-assignment | list.dataset.retainVisited='true' | global/shared / measureRows | public/app.js:1823:77 |
+| CLS-00059 | L1 | class-assignment | row.querySelector('.conversation').classList.toggle('is-muted',Boolean(friend.muted)) | auth / bindChatFilters | public/app.js:1914:7 |
+| CRT-00013 | L1 | dom-construction | document.createElement('template') | auth / patchChats | public/app.js:2058:24 |
+| CLS-00060 | L1 | class-assignment | button.classList.toggle('pinned',Boolean(role.pinned)) | auth / patchChats | public/app.js:2061:107 |
+| CLS-00061 | L1 | class-assignment | action.dataset.conv=nextAction.dataset.conv | auth / patchChats | public/app.js:2070:109 |
+| CRT-00014 | L1 | dom-construction | document.createElement('template') | auth / patchChats | public/app.js:2077:74 |
+| CRT-00015 | L1 | dom-construction | list.insertAdjacentHTML('beforeend',renderConversationGroup(pinned,'')) | auth / patchChats | public/app.js:2085:22 |
+| CRT-00016 | L1 | dom-construction | document.createElement('template') | auth / patchChats | public/app.js:2093:26 |
+| CRT-00017 | L1 | dom-construction | document.createElement('template') | auth / patchChats | public/app.js:2094:60 |
+| CRT-00018 | L1 | dom-construction | document.createElement('template') | auth / patchChatRows | public/app.js:2314:22 |
+| CRT-00019 | L1 | dom-construction | document.createElement('template') | auth / patchChatRows | public/app.js:2323:24 |
+| CLS-00062 | L1 | class-assignment | fresh.classList.add('message-found') | auth / patchChatRows | public/app.js:2325:54 |
+| CLS-00063 | L1 | class-assignment | backCount.classList.toggle('chat-back-count',Boolean(unread)) | auth / patchChatRows | public/app.js:2339:133 |
+| CLS-00064 | L1 | class-assignment | list.dataset.pinned='true' | auth / patchChatRows | public/app.js:2342:37 |
+| CLS-00065 | L1 | class-assignment | list.dataset.pinned='false' | auth / syncChatViewportHeight | public/app.js:2416:7 |
+| CLS-00066 | L1 | class-assignment | input.parentElement.classList.toggle('compose-multiline',height>44) | auth / resizeComposeInput | public/app.js:2458:7 |
+| CLS-00067 | L1 | class-assignment | trailing.dataset.mode=mode | auth / syncComposerControls | public/app.js:2476:156 |
+| CLS-00068 | L1 | class-assignment | send.classList.toggle('has-draft',canSend) | auth / syncComposerControls | public/app.js:2478:39 |
+| CRT-00020 | L1 | dom-construction | footer.querySelector('.dictation-status').insertAdjacentHTML('beforebegin',html) | auth / paintImagePreview | public/app.js:2501:14 |
+| CRT-00021 | L1 | dom-construction | document.createElement('template') | auth / patchComposer | public/app.js:2555:20 |
+| CLS-00069 | L1 | class-assignment | footer.classList.toggle('emoji-open',panel==='emoji') | auth / patchComposer | public/app.js:2557:5 |
+| CLS-00070 | L1 | class-assignment | footer.classList.toggle('has-quote',next.classList.contains('has-quote')) | auth / patchComposer | public/app.js:2558:5 |
+| CLS-00071 | L1 | class-assignment | anchor.list.dataset.pinned='true' | auth / updateComposer | public/app.js:2594:26 |
+| CLS-00072 | L1 | class-assignment | target.classList.add('message-found') | auth / scrollChat | public/app.js:2672:11 |
+| CLS-00073 | L1 | class-assignment | list.dataset.scrollReady='true' | auth / scrollChat | public/app.js:2680:7 |
+| CLS-00074 | L1 | class-assignment | list.dataset.pinned=String(!messageId&&!chatScrolls.has(route.arg)) | auth / scrollChat | public/app.js:2680:39 |
+| CLS-00075 | L1 | class-assignment | rail.classList.toggle('index-scrollable',rail.scrollHeight>rail.clientHeight+1) | auth / syncContactIndex | public/app.js:2692:5 |
+| CLS-00076 | L1 | class-assignment | view.dataset.keepAliveDirty='true' | auth / handleAction | public/app.js:2773:28 |
+| CLS-00077 | L1 | class-assignment | view.querySelector('.model-guide')?.classList.toggle('chat-tools-open',panel==='more'\|\|panel==='emoji') | auth / bindComposer | public/app.js:2911:5 |
+| CLS-00078 | L1 | class-assignment | list.dataset.pinned='true' | auth / showPendingSend | public/app.js:3119:63 |
+| CRT-00022 | L1 | dom-construction | list.insertAdjacentHTML('beforeend',renderPendingSend(pending)) | auth / showPendingSend | public/app.js:3119:90 |
+| CLS-00079 | L1 | class-assignment | overlay.querySelector(':scope > .page-editor > .modal-form').dataset.confirmDiscard='这次修改还没有发送。放弃后，原消息仍会保留。' | global/shared / edit | public/app.js:3279:7 |
+| CRT-00023 | L1 | dom-construction | document.createElement('div') | auth / paintConnectionMode | public/app.js:3369:26 |
+| CLS-00080 | L1 | class-assignment | banner.className='offline-banner' | auth / paintConnectionMode | public/app.js:3369:56 |
+| CLS-00081 | L1 | class-assignment | view.dataset.route='auth' | auth / renderAuth | public/app.js:3552:5 |
+| CLS-00082 | L1 | class-assignment | form.classList.toggle('has-password',Boolean(form.elements.password.value)) | auth / syncPassword | public/app.js:3564:28 |
+| CLS-00083 | L1 | class-assignment | view.dataset.keepAliveDirty='true' | global/shared / openIncomingChat | public/app.js:3737:229 |
+| CLS-00084 | L1 | class-assignment | image.classList.add('unavailable-media') | global/shared / <top-level> | public/app.js:3985:158 |
+| CLS-00085 | L1 | class-assignment | image.dataset.availableAlt=image.alt | global/shared / <top-level> | public/app.js:3985:235 |
+| CLS-00086 | L1 | class-assignment | root.dataset.pipiImeFallback='true' | global/shared / sizeViewport | public/app.js:4077:17 |
+| CLS-00087 | L1 | class-assignment | root.dataset.pipiSoftKeyboard='true' | global/shared / sizeViewport | public/app.js:4087:21 |
+| CLS-00088 | L1 | class-assignment | root.dataset.pipiKeyboardCompact='true' | global/shared / sizeViewport | public/app.js:4088:33 |
+| CRT-00024 | L1 | dom-construction | document.createElement('label') | auth / confirmClearConversation | public/app.js:4206:18 |
+| CRT-00025 | L1 | dom-construction | document.createElement('input') | auth / confirmClearConversation | public/app.js:4206:59 |
+| CLS-00089 | L1 | class-assignment | option.className='clear-chat-memory' | auth / confirmClearConversation | public/app.js:4207:5 |
+| CRT-00026 | L1 | dom-construction | document.createElement('button') | global/shared / value | public/browser-compat.js:31:24 |
+| CRT-00027 | L1 | dom-construction | document.createElement('dialog') | global/shared / <top-level> | public/browser-compat.js:93:14 |
+| CLS-00090 | L1 | class-assignment | document.documentElement.dataset.pipiDialogFallback = 'true' | global/shared / <top-level> | public/browser-compat.js:94:5 |
+| CRT-00028 | L1 | dom-construction | document.createElement('div') | global/shared / dialog.showModal | public/browser-compat.js:139:19 |
+| CLS-00091 | L1 | class-assignment | shade.className = 'dialog-fallback-shade' | global/shared / dialog.showModal | public/browser-compat.js:140:11 |
+| CLS-00092 | L1 | class-assignment | rootEl.dataset.pipiInput = 'keyboard' | global/shared / <top-level> | public/browser-compat.js:180:7 |
+| CLS-00093 | L1 | class-assignment | root.classList.add('classic-entry-sheet') | global/shared / sheet | public/classic-entries.js:12:5 |
+| CRT-00029 | L1 | dom-construction | document.createElement('div') | global/shared / sheet | public/classic-entries.js:13:22 |
+| CLS-00094 | L1 | class-assignment | backdrop.className = 'classic-entry-backdrop' | global/shared / sheet | public/classic-entries.js:14:5 |
+| CLS-00095 | L3 | class-assignment | btn.classList.toggle('is-active',hit) | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / syncPresetButtons | public/engine-ui.js:567:9 |
+| CLS-00096 | L3 | class-assignment | owner.dataset.keepAliveDirty='true' | memories, providers / updateMemoryResults | public/engine-ui.js:701:30 |
+| CLS-00097 | L3 | class-assignment | root.classList.add('model-parameter-page') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:1000:5 |
+| CLS-00098 | L3 | class-assignment | root.classList.add('model-sheet','model-ui','provider-model-sheet','repo-sheet') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:1002:7 |
+| CLS-00099 | L3 | class-assignment | btn.classList.toggle('is-active',hit) | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / setActive | public/engine-ui.js:1130:13 |
+| CLS-00100 | L3 | class-assignment | document.querySelector('#overlay .sheet-actions').classList.add('life-memory-month-picker') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / moreMonths.onclick | public/engine-ui.js:1317:9 |
+| CRT-00030 | L3 | dom-construction | document.createElement('p') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / showError | public/engine-ui.js:1433:22 |
+| CLS-00101 | L3 | class-assignment | notice.className='lm-import-error' | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / showError | public/engine-ui.js:1434:9 |
+| CRT-00031 | L3 | dom-construction | document.createElement('button') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / addRoleStickers | public/engine-ui.js:1491:21 |
+| CLS-00102 | L3 | class-assignment | control.className='secondary-btn block-btn' | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / addRoleStickers | public/engine-ui.js:1491:76 |
+| CRT-00032 | L3 | dom-construction | document.createElement('a') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / action | public/engine-ui.js:1538:68 |
+| CLS-00103 | L3 | class-assignment | sheet.classList.add('engine-timezone-sheet') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / pickTimezone | public/engine-ui.js:1549:69 |
+| CRT-00033 | L3 | dom-construction | document.createElement('div') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / pickTimezone | public/engine-ui.js:1550:16 |
+| CLS-00104 | L3 | class-assignment | list.className='engine-timezone-options' | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / pickTimezone | public/engine-ui.js:1550:46 |
+| CLS-00105 | L4 | class-assignment | document.querySelector('#overlay > .page-editor').classList.add(...classes) | moments, moment-album, ledger, wallet, favorites, services / detailPage | public/features.js:39:25 |
+| CLS-00106 | L4 | class-assignment | button.classList.add('feature-header-action') | moments, moment-album, ledger, wallet, favorites, services / detailHeaderAction | public/features.js:46:5 |
+| CRT-00034 | L4 | dom-construction | document.createElement('template') | moments, ledger, favorites, moment-album / append | public/features.js:144:20 |
+| CLS-00107 | L4 | class-assignment | title.classList.add('moment-album-title') | moments, moment-album, ledger, wallet, favorites, services / bindMomentAlbum | public/features.js:163:5 |
+| CRT-00035 | L4 | dom-construction | results.insertAdjacentHTML('beforeend',rows+more) | moments, ledger, favorites, moment-album / append | public/features.js:193:7 |
+| CRT-00036 | L4 | dom-construction | document.createElement('template') | moments, ledger, favorites, moment-album / patchMomentReactions | public/features.js:343:27 |
+| CRT-00037 | L4 | dom-construction | document.createElement('template') | moments, moment-album, ledger, wallet, favorites, services / patchMoments | public/features.js:356:22 |
+| CLS-00108 | L4 | class-assignment | section.classList.add('moment-selection-page') | moments, moment-album, ledger, wallet, favorites, services / momentSelectionPage | public/features.js:403:5 |
+| CLS-00109 | L4 | class-assignment | section.dataset.navigation = 'cancel' | moments, moment-album, ledger, wallet, favorites, services / momentSelectionPage | public/features.js:405:7 |
+| CLS-00110 | L4 | class-assignment | form.parentElement.classList.add('moment-compose-page') | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:516:5 |
+| CLS-00111 | L4 | class-assignment | row.classList.add('is-notification-target') | moments, ledger, favorites, moment-album / momentDetail | public/features.js:654:7 |
+| CRT-00038 | L4 | dom-construction | document.createElement('form') | moments, ledger, favorites, moment-album / commentMoment | public/features.js:801:17 |
+| CLS-00112 | L4 | class-assignment | bar.className = 'moment-comment-bar' | moments, ledger, favorites, moment-album / commentMoment | public/features.js:802:5 |
+| CLS-00113 | L4 | class-assignment | bar.classList.add('in-phone-shell') | moments, ledger, favorites, moment-album / commentMoment | public/features.js:803:16 |
+| CLS-00114 | L4 | class-assignment | bar.classList.toggle('is-reply', Boolean(reply)) | moments, ledger, favorites, moment-album / commentMoment | public/features.js:806:5 |
+| CLS-00115 | L4 | class-assignment | area?.classList.add('has-comment-bar') | moments, ledger, favorites, moment-album / commentMoment | public/features.js:810:5 |
+| CLS-00116 | L4 | class-assignment | bar.classList.toggle('keyboard-open', keyboardOpen) | moments, ledger, favorites, moment-album / position | public/features.js:869:7 |
+| CLS-00117 | L4 | class-assignment | topbar.classList.toggle('is-scrolled',scrolled) | moments, moment-album, ledger, wallet, favorites, services / updateHeader | public/features.js:966:9 |
+| CLS-00118 | L4 | class-assignment | topbar.classList.add('moment-own-topbar') | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:973:7 |
+| CRT-00039 | L4 | dom-construction | document.createElement('template') | moments, ledger, favorites, moment-album / append | public/features.js:1008:117 |
+| CLS-00119 | L4 | class-assignment | root.dataset.momentLimit=String(end) | moments, ledger, favorites, moment-album / append | public/features.js:1022:7 |
+| CLS-00120 | L4 | class-assignment | button.previousElementSibling.classList.toggle('is-collapsed', !expanded) | moments, ledger, favorites, moment-album / setMomentExpanded | public/features.js:1029:5 |
+| CRT-00040 | L4 | dom-construction | card.insertAdjacentHTML('beforeend', '<p class="receipt-saved">已入账</p>') | moments, moment-album, ledger, wallet, favorites, services / recognizeLedger | public/features.js:1135:101 |
+| CLS-00121 | L4 | class-assignment | display.classList.toggle('wallet-large-amount', text.length > 10) | moments, moment-album, ledger, wallet, favorites, services / walletBalance | public/features.js:1250:7 |
+| CLS-00122 | L4 | class-assignment | existing.dataset.paymentStatus = paymentStatus | moments, moment-album, ledger, wallet, favorites, services / walletTransaction | public/features.js:1321:7 |
+| CLS-00123 | L4 | class-assignment | form.dataset.paymentForm = type | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1391:5 |
+| CLS-00124 | L4 | class-assignment | form.dataset.leavePolicy='discard' | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1391:37 |
+| CLS-00125 | L4 | class-assignment | editor.classList.toggle('has-note',!!form.elements.note.value) | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1401:61 |
+| CLS-00126 | L4 | class-assignment | editor.classList.toggle('has-note', !!form.elements.note.value) | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1411:9 |
+| CLS-00127 | L4 | class-assignment | shown.classList.toggle('pay-amount-long', value.length >= 7) | moments, moment-album, ledger, wallet, favorites, services / updateAmount | public/features.js:1430:9 |
+| CLS-00128 | L4 | class-assignment | shown.classList.toggle('pay-amount-xlong', value.length >= 9) | moments, moment-album, ledger, wallet, favorites, services / updateAmount | public/features.js:1431:9 |
+| CLS-00129 | L4 | class-assignment | amountRow?.classList.toggle('is-empty', !value) | moments, moment-album, ledger, wallet, favorites, services / updateAmount | public/features.js:1434:7 |
+| CLS-00130 | L4 | class-assignment | form.classList.toggle('keypad-open', mode === 'amount') | moments, moment-album, ledger, wallet, favorites, services / setInputMode | public/features.js:1443:7 |
+| CLS-00131 | L4 | class-assignment | form.dataset.payInput = mode | moments, moment-album, ledger, wallet, favorites, services / setInputMode | public/features.js:1445:7 |
+| CLS-00132 | L4 | class-assignment | form.querySelector('.is-redpacket').classList.toggle('has-selected-sticker',Boolean(value)) | moments, moment-album, ledger, wallet, favorites, services / selectSticker | public/features.js:1476:7 |
+| CRT-00041 | L4 | dom-construction | document.createElement('button') | moments, ledger, favorites, moment-album / paintFavoriteDetail | public/features.js:1654:20 |
+| CLS-00133 | L4 | class-assignment | button.className = 'feature-header-action' | moments, ledger, favorites, moment-album / paintFavoriteDetail | public/features.js:1654:107 |
+| CRT-00042 | L4 | dom-construction | document.createElement('div') | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1718:55 |
+| CLS-00134 | L4 | class-assignment | row.dataset.noteTodo = requestId() | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1718:86 |
+| CRT-00043 | L4 | dom-construction | document.createElement('button') | moments, moment-album, ledger, wallet, favorites, services / bindFavorites | public/features.js:1750:19 |
+| CLS-00135 | L4 | class-assignment | add.className = 'nav-text' | moments, moment-album, ledger, wallet, favorites, services / bindFavorites | public/features.js:1750:78 |
+| CLS-00136 | L4 | class-assignment | card.classList.toggle('is-selected', checked) | moments, ledger, favorites, moment-album / updateSelected | public/features.js:1767:9 |
+| CRT-00044 | L4 | dom-construction | document.createElement('template') | moments, ledger, favorites, moment-album / appendBatch | public/features.js:1813:24 |
+| CRT-00045 | L4 | dom-construction | view.insertAdjacentHTML('beforeend', ˋ <div class="notice-shade" aria-hidden="true"></div> <dialog class="first-notice" aria-labelledby="notice-title"> <div class="notice-reading"  | first-use-notice / show | public/first-use-notice.js:17:5 |
+| CRT-00046 | L1 | dom-construction | document.createElement('p') | global/shared / current.paint | public/history-search.js:47:38 |
+| CLS-00137 | L1 | class-assignment | notice.className='search-empty' | global/shared / current.paint | public/history-search.js:47:66 |
+| CLS-00138 | L3 | class-assignment | target.parentElement.dataset.text=target.value | role-config:basic / root.oninput | public/life-basic.js:97:21 |
+| CLS-00139 | L3 | class-assignment | heading.classList.toggle('is-empty',!name) | role-config:basic / root.oninput | public/life-basic.js:105:45 |
+| CLS-00140 | L3 | class-assignment | subline.classList.toggle('is-empty',!id) | role-config:basic / root.oninput | public/life-basic.js:106:55 |
+| CRT-00047 | L3 | dom-construction | document.createElement('dialog') | profile, role-config / pick | public/life-crop.js:107:22 |
+| CLS-00141 | L3 | class-assignment | dialog.className = 'life-crop-dialog' | profile, role-config / pick | public/life-crop.js:108:7 |
+| CRT-00048 | L3 | dom-construction | document.createElement('canvas') | profile, role-config / exportCropped | public/life-crop.js:298:21 |
+| CLS-00142 | L3 | class-assignment | dialog.classList.add('life-view-dialog') | role-config, life-workbench / openLifeView | public/life-ui.js:142:5 |
+| CLS-00143 | L3 | class-assignment | dialog.classList.add('life-timeline-dialog') | role-config, life-workbench / openLifeView | public/life-ui.js:145:47 |
+| CRT-00049 | L3 | dom-construction | document.createElement('div') | role-config, life-workbench / openLifeView | public/life-ui.js:146:16 |
+| CLS-00144 | L3 | class-assignment | mask.className='overlay-mask' | role-config, life-workbench / openLifeView | public/life-ui.js:147:5 |
+| CLS-00145 | L3 | class-assignment | root.dataset.ptCategory=ui.category | role-config, life-workbench / button.onclick | public/life-ui.js:657:7 |
+| CLS-00146 | L3 | class-assignment | item.classList.toggle('active',selected) | role-config, life-workbench / button.onclick | public/life-ui.js:661:9 |
+| CLS-00147 | L3 | class-assignment | preview.classList.toggle('is-empty',!el.value.trim()) | role-config, life-workbench / el.oninput | public/life-ui.js:740:147 |
+| CLS-00148 | L3 | class-assignment | root.classList.add('model-sheet','model-ui') | engine-home, providers / sheet | public/model-settings.js:67:5 |
+| CLS-00149 | L3 | class-assignment | root.classList.add('repo-sheet') | engine-home, providers / sheet | public/model-settings.js:68:94 |
+| CLS-00150 | L3 | class-assignment | root.classList.add('model-instant') | engine-home, providers / singleChoiceSheet | public/model-settings.js:90:7 |
+| CLS-00151 | L3 | class-assignment | preview.classList.toggle('is-empty',!input.value) | engine-home, providers / input.oninput | public/model-settings.js:1035:7 |
+| CLS-00152 | L3 | class-assignment | status.dataset.status=result?.status\|\|'' | engine-home, providers / paintProbe | public/model-settings.js:1067:9 |
+| CRT-00050 | L3 | dom-construction | status.insertAdjacentHTML('afterbegin',window.Pipi.uiIcon('check')+' ') | engine-home, providers / paintProbe | public/model-settings.js:1069:34 |
+| CLS-00153 | L3 | class-assignment | root.classList.add('model-sheet','repo-sheet','rp-sheet') | role-personas, role-persona-detail / sheet | public/personas.js:264:5 |
+| CLS-00154 | L3 | class-assignment | root.classList.add('rp-city-sheet') | role-personas, role-persona-detail / chooseCity | public/personas.js:363:5 |
+| CLS-00155 | L3 | class-assignment | root.classList.add('rp-lightbox') | role-personas, role-persona-detail / picture | public/personas.js:479:5 |
+| CLS-00156 | L3 | class-assignment | root.classList.add('rp-writer') | role-personas, role-persona-detail / writePrompt | public/personas.js:508:5 |
+| CRT-00051 | L3 | dom-construction | document.createElement('button') | role-personas, role-persona-detail / writePrompt | public/personas.js:515:18 |
+| CLS-00157 | L3 | class-assignment | sheet.classList.add('model-sheet','skin-activation-sheet') | role-personas, role-persona-detail / openMarketActivation | public/personas.js:745:7 |
+| CRT-00052 | L3 | dom-construction | document.createElement('dialog') | role-personas, role-persona-detail / file.onchange | public/personas.js:849:24 |
+| CLS-00158 | L3 | class-assignment | dialog.className='rp-replace-dialog' | role-personas, role-persona-detail / file.onchange | public/personas.js:849:57 |
+| CLS-00159 | L3 | class-assignment | document.querySelector('#overlay > .page-editor').classList.add('model-sheet','repo-sheet','rp-sheet') | role-personas, role-persona-detail / bindFriends | public/personas.js:897:5 |
+| CLS-00160 | L3 | class-assignment | form.classList.add('role-prompt-editor') | role-personas, role-persona-detail / editRolePrompt | public/personas.js:909:5 |
+| CLS-00161 | L3 | class-assignment | form.dataset.confirmDiscard='角色人设还没有保存。' | role-personas, role-persona-detail / editRolePrompt | public/personas.js:910:5 |
+| CRT-00053 | L1 | dom-construction | document.createElement('span') | global/shared / <top-level> | public/phone-frame.js:53:17 |
+| CLS-00162 | L1 | class-assignment | probe.className = 'phone-safe-probe' | global/shared / <top-level> | public/phone-frame.js:54:3 |
+| CLS-00163 | L1 | class-assignment | shell.classList.toggle('phone-desktop-preview', desktopPreview) | global/shared / update | public/phone-frame.js:126:9 |
+| CLS-00164 | L1 | class-assignment | view.classList.toggle('phone-frame-leaf', leaf) | global/shared / update | public/phone-frame.js:128:9 |
+| CLS-00165 | L1 | class-assignment | view.classList.toggle('phone-frame-leaf', leaf) | global/shared / pageChanged | public/phone-frame.js:202:7 |
+| CLS-00166 | L1 | class-assignment | input.dataset.pickerOptions=JSON.stringify(options) | global/shared / setOptions | public/picker-sheet.js:29:5 |
+| CLS-00167 | L1 | class-assignment | sheet.classList.add('pipi-picker-select') | global/shared / open | public/picker-sheet.js:50:9 |
+| CLS-00168 | L3 | class-assignment | sheet.classList.add('model-sheet','reminder-sheet') | role-reminders, engine-module:scheduler / openEditor | public/reminder-ui.js:209:5 |
+| CRT-00054 | L3 | dom-construction | document.createElement('dialog') | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:69:18 |
+| CLS-00169 | L3 | class-assignment | dialog.className='schedule-wardrobe-dialog' | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:70:5 |
+| CLS-00170 | L1 | class-assignment | root.dataset.glass = 'full' | global/shared / applyGlass | public/skins.js:29:5 |
+| CLS-00171 | L1 | class-assignment | root.dataset.skin = next.id | global/shared / apply | public/skins.js:44:5 |
+| CLS-00172 | L4 | class-assignment | form.dataset.semanticId=id | stickers, role-stickers / openDetail | public/stickers.js:17:5 |
+| CLS-00173 | L4 | class-assignment | form.dataset.semanticDirty='true' | stickers, role-stickers / openDetail | public/stickers.js:17:67 |
+| CRT-00055 | L4 | dom-construction | document.createElement('canvas') | stickers, role-stickers / animationFrames | public/stickers.js:48:185 |
+| CLS-00174 | L3 | class-assignment | document.querySelector('#overlay > .model-sheet')?.classList.add('storage-retention-sheet') | storage / choose | public/storage-ui.js:41:5 |
+| CLS-00175 | L3 | class-assignment | document.querySelector('#overlay > .page-editor').classList.add('model-sheet') | storage / confirm | public/storage-ui.js:52:5 |
+| CRT-00056 | L3 | dom-construction | document.createElement('span') | about, settings / bindSettings | public/updates.js:40:21 |
+| CLS-00176 | L3 | class-assignment | value.className = 'cell-value update-badge' | about, settings / bindSettings | public/updates.js:41:7 |
+| CLS-00177 | L4 | class-assignment | dialog.classList.add('usage-sheet') | engine-usage / sheet | public/usage-ui.js:186:47 |
+| CRT-00057 | L2 | dom-construction | document.createElement('div') | chat / buildSurface | public/voice-hold.js:14:21 |
+| CLS-00178 | L2 | class-assignment | surface.className = 'vg-surface' | chat / buildSurface | public/voice-hold.js:15:5 |
+| CLS-00179 | L2 | class-assignment | surface.dataset.mode = 'voice' | chat / buildSurface | public/voice-hold.js:16:5 |
+| CRT-00058 | L2 | dom-construction | document.createElement('i') | chat / buildSurface | public/voice-hold.js:30:19 |
+| CLS-00180 | L2 | class-assignment | button.classList.add('vg-hold') | chat / bind | public/voice-hold.js:42:5 |
+| CLS-00181 | L2 | class-assignment | session.surface.dataset.mode = mode | chat / select | public/voice-hold.js:53:7 |
+| CLS-00182 | L2 | class-assignment | target.classList.add('vg-unavailable') | chat / start | public/voice-hold.js:149:43 |
+| CLS-00183 | L2 | class-assignment | timer.classList.toggle('is-ending',seconds>=50) | chat / session.paintTime | public/voice-hold.js:150:269 |
+| CLS-00184 | L2 | class-assignment | wave.classList.add('vg-wave-live') | chat / start | public/voice-hold.js:155:11 |
+| CRT-00059 | L3 | dom-construction | document.createElement('canvas') | role-config:wardrobe / compress | public/wardrobe-import.js:25:20 |
+| CLS-00185 | L3 | class-assignment | root.classList.add('wardrobe-import-dialog') | role-config:wardrobe / open | public/wardrobe-import.js:82:5 |
+| CLS-00186 | L3 | class-assignment | node.querySelector('[data-wardrobe-status]').classList.toggle('has-error',row.status==='failed') | role-config:wardrobe / updateRow | public/wardrobe-import.js:101:7 |
+| CRT-00060 | L3 | dom-construction | document.createElement('img') | role-config:wardrobe / updateRow | public/wardrobe-import.js:104:21 |
+| CRT-00061 | L3 | dom-construction | document.createElement('article') | role-config:wardrobe / addRow | public/wardrobe-import.js:112:18 |
+| CLS-00187 | L3 | class-assignment | node.className='wardrobe-import-row' | role-config:wardrobe / addRow | public/wardrobe-import.js:113:7 |
+| CLS-00188 | L3 | class-assignment | node.dataset.wardrobeRow=row.id | role-config:wardrobe / addRow | public/wardrobe-import.js:113:44 |
+| CLS-00189 | L2 | class-assignment | view.dataset.wallpaperUrl = url | chat / adaptWallpaper | public/waterdrop-chat.js:18:46 |
+| CRT-00062 | L2 | dom-construction | document.createElement('canvas') | chat / image.onload | public/waterdrop-chat.js:27:26 |
+| CLS-00190 | L2 | class-assignment | view.dataset.wallpaperTone = tone | chat / adaptWallpaper | public/waterdrop-chat.js:64:80 |
+| CRT-00063 | L2 | dom-construction | document.createElement('span') | chat / paintWaiting | public/waterdrop-chat.js:93:19 |
+| CLS-00191 | L2 | class-assignment | label.className = 'waterdrop-waiting' | chat / paintWaiting | public/waterdrop-chat.js:94:5 |
+| CLS-00192 | L2 | class-assignment | title.classList.toggle('waterdrop-awaiting', typing) | chat / updateTyping | public/waterdrop-chat.js:105:16 |
+| CLS-00193 | L2 | class-assignment | view.classList.toggle('has-custom-wallpaper', Boolean(list?.style.backgroundImage)) | chat / decorate | public/waterdrop-chat.js:120:9 |
+| CLS-00194 | L2 | class-assignment | view.classList.toggle('has-custom-wallpaper', hasCustomWallpaper) | chat / decorate | public/waterdrop-chat.js:134:5 |
+| CLS-00195 | L3 | class-assignment | recentEl.dataset.loaded='1' | worldbooks, worldbook-detail / paintTester | public/worldbooks.js:337:7 |
+| CLS-00196 | L3 | class-assignment | root.classList?.add('model-sheet','wb-preview-sheet') | worldbooks, worldbook-detail / openTester | public/worldbooks.js:351:5 |
+| CLS-00197 | L3 | class-assignment | inp.nextElementSibling.classList.toggle('on', inp.checked) | worldbooks, worldbook-detail / inp.onchange | public/worldbooks.js:423:32 |
+| CLS-00198 | L3 | class-assignment | el.classList.toggle('is-active', el.dataset.wbBudget === cur) | worldbooks, worldbook-detail / syncPresetActive | public/worldbooks.js:428:65 |
+| CLS-00199 | L3 | class-assignment | el.classList.toggle('is-active', el === btn) | worldbooks, worldbook-detail / btn.onclick | public/worldbooks.js:518:67 |
+| CLS-00200 | L3 | class-assignment | el.classList.toggle('is-active', el === btn) | worldbooks, worldbook-detail / btn.onclick | public/worldbooks.js:525:77 |
+| CLS-00201 | L3 | class-assignment | root.classList.add('rp-writer','wb-writer') | worldbooks, worldbook-detail / openWriter | public/worldbooks.js:544:5 |
+| CLS-00202 | L3 | class-assignment | el.classList.toggle('is-active',el===btn) | worldbooks, worldbook-detail / btn.onclick | public/worldbooks.js:790:13 |
+| CLS-00203 | L3 | class-assignment | inp.nextElementSibling.classList.toggle('on', inp.checked) | worldbooks, worldbook-detail / inp.onchange | public/worldbooks.js:808:32 |
+| CRT-00064 | L3 | dom-construction | document.createElement('a') | worldbooks, worldbook-detail / exportBookJson | public/worldbooks.js:884:15 |
+| CLS-00204 | L3 | class-assignment | el.classList.toggle('is-active', el === btn) | worldbooks, worldbook-detail / btn.onclick | public/worldbooks.js:957:80 |
+| CLS-00205 | L2 | class-assignment | panel.dataset.bound=term | chat, chat-search, global-search / bindExtraSearch | src/web/app/chat-actions.js:124:5 |
+| CLS-00206 | L2 | class-assignment | panel.dataset.loading='true' | chat, chat-search, global-search / bindExtraSearch | src/web/app/chat-actions.js:124:31 |
+| CLS-00207 | L2 | class-assignment | panel.dataset.loading='false' | chat, chat-search, global-search / bindExtraSearch | src/web/app/chat-actions.js:135:71 |
+| CRT-00065 | L2 | dom-construction | document.createElement('button') | chat, chat-search, global-search / action | src/web/app/chat-actions.js:141:22 |
+| CLS-00208 | L2 | class-assignment | button.className='search-result' | chat, chat-search, global-search / action | src/web/app/chat-actions.js:142:30 |
+| CLS-00209 | L2 | class-assignment | panel.dataset.loading='true' | chat, chat-search, global-search / load | src/web/app/chat-actions.js:147:9 |
+| CRT-00066 | L2 | dom-construction | memory.insertAdjacentHTML('beforeend',rows.join('')) | chat, chat-search, global-search / load | src/web/app/chat-actions.js:159:11 |
+| CRT-00067 | L2 | dom-construction | memory.insertAdjacentHTML('beforeend','<p class="page-note">部分记忆无法读取，已显示其他结果</p>') | chat, chat-search, global-search / load | src/web/app/chat-actions.js:160:29 |
+| CLS-00210 | L2 | class-assignment | panel.dataset.loading='false' | chat, chat-search, global-search / load | src/web/app/chat-actions.js:164:31 |
+| CLS-00211 | L2 | class-assignment | el.classList.toggle('swiped',swiped) | chat, chat-search, global-search / setConversationSwiped | src/web/app/chat-actions.js:364:7 |
+| CLS-00212 | L2 | class-assignment | wrap.classList.toggle('conversation-swiped',swiped) | chat, chat-search, global-search / setConversationSwiped | src/web/app/chat-actions.js:365:7 |
+| CLS-00213 | L2 | class-assignment | el.parentElement.classList.add('conversation-dragging') | chat, chat-search, global-search / bindConversations | src/web/app/chat-actions.js:399:33 |
+| CLS-00214 | L2 | class-assignment | overlay.querySelector('.page-editor').classList.add('text-reader-page') | chat, chat-search, global-search / readTextMessage | src/web/app/chat-actions.js:485:5 |
+| CLS-00215 | L2 | class-assignment | chatList.dataset.pinned='false' | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:527:79 |
+| CLS-00216 | L2 | class-assignment | chatList.dataset.pinned='true' | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:528:46 |
+| CLS-00217 | L2 | class-assignment | chatList.dataset.pinned='true' | chat, chat-search, global-search / newMessageNotice.onclick | src/web/app/chat-actions.js:538:120 |
+| CRT-00068 | L2 | dom-construction | document.createElement('span') | chat, chat-search, global-search / measureSafeInsets | src/web/app/chat-actions.js:635:49 |
+| CLS-00218 | L2 | class-assignment | menu.dataset.count=String(actions.length) | chat, chat-search, global-search / messageMenu | src/web/app/chat-actions.js:666:5 |
+| CLS-00219 | L2 | class-assignment | menu.dataset.placement=below?'below':'above' | chat, chat-search, global-search / position | src/web/app/chat-actions.js:682:281 |
+| CLS-00220 | L2 | class-assignment | menu.dataset.tip=Math.abs(top-requested)>1?'hidden':'visible' | chat, chat-search, global-search / position | src/web/app/chat-actions.js:682:326 |
+| CRT-00069 | L2 | dom-construction | document.createElement('canvas') | chat, profile, stickers / imageVariant | src/web/app/media-upload.js:41:151 |
+| CLS-00221 | L2 | class-assignment | img.dataset.thumbnailBound='true' | chat, profile, stickers / bindImageThumbnails | src/web/app/media-upload.js:50:104 |
+| CRT-00070 | L2 | dom-construction | document.createElement('canvas') | chat, profile, stickers / thumbnailFormat | src/web/app/media-upload.js:68:21 |
+| CRT-00071 | L2 | dom-construction | document.createElement('canvas') | chat, profile, stickers / checkStoredThumbnail | src/web/app/media-upload.js:72:18 |
+| CLS-00222 | L2 | class-assignment | img.dataset.thumbnailQueued='true' | chat, profile, stickers / queueChatThumbnail | src/web/app/media-upload.js:145:5 |
+| CLS-00223 | L2 | class-assignment | img.dataset.mediaPreview='original' | chat, profile, stickers / useOriginal | src/web/app/media-upload.js:195:9 |
+| CRT-00072 | L2 | dom-construction | document.createElement('input') | chat, profile, stickers / chooseComposerFiles | src/web/app/media-upload.js:237:20 |
+| CLS-00224 | L2 | class-assignment | picker.dataset.androidChatPhoto = origin.arg | chat, profile, stickers / chooseComposerFiles | src/web/app/media-upload.js:256:66 |
+| CRT-00073 | L2 | dom-construction | document.createElement('span') | chat, profile, stickers / lightbox | src/web/app/media-upload.js:336:19 |
+| CLS-00225 | L2 | class-assignment | loading.className='image-loading-label' | chat, profile, stickers / lightbox | src/web/app/media-upload.js:337:5 |
+| CLS-00226 | L2 | class-assignment | stage.classList.toggle('media-expired',expired) | chat, profile, stickers / paint | src/web/app/media-upload.js:353:7 |
+| CRT-00074 | L2 | dom-construction | document.createElement('img') | chat, profile, stickers / paint | src/web/app/media-upload.js:355:23 |
+| CLS-00227 | L2 | class-assignment | stage.classList.add('media-unavailable') | chat, profile, stickers / nextImage.onerror | src/web/app/media-upload.js:368:29 |
+| CRT-00075 | L2 | dom-construction | document.createElement('span') | chat, profile, stickers / nextImage.onerror | src/web/app/media-upload.js:369:21 |
+| CLS-00228 | L2 | class-assignment | label.className='unavailable-viewer-label' | chat, profile, stickers / nextImage.onerror | src/web/app/media-upload.js:369:52 |
+| CRT-00076 | L2 | dom-construction | document.createElement('span') | chat, profile, stickers / paint | src/web/app/media-upload.js:372:45 |
+| CLS-00229 | L2 | class-assignment | expiryLabel.className='expired-viewer-label' | chat, profile, stickers / paint | src/web/app/media-upload.js:372:76 |
+| CRT-00077 | L2 | dom-construction | document.createElement('a') | chat, profile, stickers / save.onclick | src/web/app/media-upload.js:379:617 |
+| CLS-00230 | L2 | class-assignment | pill.classList.toggle('is-hidden',hidden) | chat, profile, stickers / stage.onclick | src/web/app/media-upload.js:403:139 |
+| CLS-00231 | L2 | class-assignment | box.classList.add('is-dragging') | chat, profile, stickers / stage.onpointermove | src/web/app/media-upload.js:431:150 |
+| CLS-00232 | L2 | class-assignment | box.classList.add('is-dismissing') | chat, profile, stickers / stage.onpointerup | src/web/app/media-upload.js:440:22 |
+| CRT-00078 | L2 | dom-construction | document.createElement('canvas') | chat, profile, stickers / readImage | src/web/app/media-upload.js:483:87 |
+| CRT-00079 | L2 | dom-construction | document.createElement('canvas') | chat, profile, stickers / supportsWebpEncode | src/web/app/media-upload.js:501:20 |
+| CRT-00080 | L2 | dom-construction | document.createElement('canvas') | chat, profile, stickers / repairJpegTrailer | src/web/app/media-upload.js:594:82 |
+| CLS-00233 | L3 | class-assignment | sheet.classList.add('model-sheet', 'skin-activation-sheet') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / activateSkin | src/web/app/settings-pages.js:203:5 |
+| CLS-00234 | L3 | class-assignment | error.dataset.kind='length' | settings, profile, skins, about, role-config, contact-settings, contact-permissions / form.onsubmit | src/web/app/settings-pages.js:250:62 |
+| CLS-00235 | L3 | class-assignment | overlay.querySelector('.modal-sheet')?.classList.add('contact-remark-editor') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editContactRemark | src/web/app/settings-pages.js:469:5 |
+| CLS-00236 | L3 | class-assignment | overlay.classList.add('has-contact-remark') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editContactRemark | src/web/app/settings-pages.js:470:5 |
+| CLS-00237 | L3 | class-assignment | pat.form.dataset.confirmDiscard='拍一拍的修改还没有完成。' | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileField | src/web/app/settings-pages.js:541:28 |
+| CRT-00081 | L3 | dom-construction | document.createElement('a') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / license.onclick | src/web/app/settings-pages.js:588:20 |
+| CLS-00238 | L3 | class-assignment | overlay.querySelector('.page-editor').classList.add('chat-background-editor') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:708:5 |
+| CLS-00239 | L3 | class-assignment | overlay.classList.add('has-chat-background') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:709:5 |
+| CRT-00082 | L3 | dom-construction | document.createElement('textarea') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / copyText | src/web/app/settings-pages.js:741:23 |
+| CRT-00083 | L3 | dom-construction | document.createElement('button') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / renderDraft | src/web/app/settings-pages.js:780:26 |
+| CLS-00240 | L3 | class-assignment | remove.className='text-btn' | settings, profile, skins, about, role-config, contact-settings, contact-permissions / renderDraft | src/web/app/settings-pages.js:780:106 |
+| CLS-00241 | L3 | class-assignment | overlay.querySelector('.page-editor').classList.add('gender-picker-modal') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileGender | src/web/app/settings-pages.js:806:5 |
+| CLS-00242 | L3 | class-assignment | picker.classList.toggle('uses-persona',!!item) | settings, profile, skins, about, role-config, contact-settings, contact-permissions / usePersona | src/web/app/settings-pages.js:872:9 |
+| CRT-00084 | L3 | dom-construction | document.createElement('a') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / downloadBackup | src/web/app/settings-pages.js:959:20 |
+| CRT-00085 | L3 | dom-construction | document.createElement('a') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / downloadBackup | src/web/app/settings-pages.js:967:114 |
+| CLS-00243 | L3 | class-assignment | overlay.querySelector(':scope > .page-editor').classList.add('model-sheet') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / downloadBackup | src/web/app/settings-pages.js:975:5 |
+| CLS-00244 | L3 | class-assignment | overlay.querySelector(':scope > .page-editor').classList.add('model-sheet') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / pickBackup | src/web/app/settings-pages.js:1012:9 |
+| CRT-00086 | L2 | dom-construction | next.insertAdjacentHTML('beforebegin',html) | chat / paintTranscript | src/web/app/voice-session.js:42:15 |
+| CRT-00087 | L2 | dom-construction | body.insertAdjacentHTML('beforeend',html) | chat / paintTranscript | src/web/app/voice-session.js:42:64 |
+| CLS-00245 | L2 | class-assignment | voice.classList.toggle('voice-playing',playing) | chat / paintSpeech | src/web/app/voice-session.js:78:7 |
+| CLS-00246 | L2 | class-assignment | voice.dataset.voiceState=phase | chat / paintSpeech | src/web/app/voice-session.js:80:7 |
+| CLS-00247 | L2 | class-assignment | button.dataset.phase=phase | chat / paintSpeech | src/web/app/voice-session.js:84:5 |
+| CLS-00248 | L2 | class-assignment | hold.classList.toggle('recording',deps.recordingSession?.mode==='hold'&&deps.recordingSession.phase==='recording') | chat / syncDictationState | src/web/app/voice-session.js:218:7 |
+| CLS-00249 | L2 | class-assignment | button.classList.toggle('recording',phase==='recording') | chat / syncDictationState | src/web/app/voice-session.js:221:16 |
+| CLS-00250 | L2 | class-assignment | button.classList.toggle('transcribing',!!deps.dictationBusy) | chat / syncDictationState | src/web/app/voice-session.js:221:73 |
+| CLS-00251 | L2 | class-assignment | button.classList.toggle('requesting',phase==='requesting') | chat / syncDictationState | src/web/app/voice-session.js:221:134 |
+| CLS-00252 | L2 | class-assignment | original.classList.toggle('is-primary',failed) | chat / paintVoiceConfirm | src/web/app/voice-session.js:264:64 |
+| CLS-00253 | L1 | class-assignment | root.dataset.pipiKeyboardOpen = String(value.open === true) | global/shared / applyInsets | src/web/core/native-bridge.js:38:5 |
+| CLS-00254 | L1 | class-assignment | root.dataset.pipiImeHeight = String(Math.round(ime)) | global/shared / applyInsets | src/web/core/native-bridge.js:40:5 |
+| CLS-00255 | L1 | class-assignment | initial.classList.add('view-stack-layer') | global/shared / create | src/web/core/view-stack.js:20:5 |
+| CLS-00256 | L1 | class-assignment | node.classList.add('view-stack-layer') | global/shared / reveal | src/web/core/view-stack.js:58:7 |
+| CRT-00088 | L1 | dom-construction | document.createElement('div') | global/shared / activate | src/web/core/view-stack.js:88:33 |
+| CLS-00257 | L1 | class-assignment | current.className = 'view view-stack-layer' | global/shared / activate | src/web/core/view-stack.js:88:64 |
+| CLS-00258 | L1 | class-assignment | outgoing.classList.add('view-stack-underlay') | global/shared / activate | src/web/core/view-stack.js:93:26 |
+| CLS-00259 | L1 | class-assignment | under.classList.add('view-stack-underlay') | global/shared / play | src/web/core/view-stack.js:106:54 |
+| CLS-00260 | L1 | class-assignment | top.classList.add('view-stack-sliding') | global/shared / play | src/web/core/view-stack.js:107:9 |
+| CLS-00261 | L1 | class-assignment | under.classList.add('view-stack-sliding') | global/shared / play | src/web/core/view-stack.js:107:50 |
+| CLS-00262 | L1 | class-assignment | under.classList.add('view-stack-layer', 'view-stack-underlay', 'view-stack-sliding') | global/shared / back | src/web/core/view-stack.js:163:11 |
+| CLS-00263 | L1 | class-assignment | target.classList.add('view-stack-dragging') | global/shared / back | src/web/core/view-stack.js:168:9 |
+| CLS-00264 | L1 | class-assignment | node.dataset.keepAliveDirty = 'true' | global/shared / invalidate | src/web/core/view-stack.js:272:50 |
+| CLS-00265 | L1 | class-assignment | button.classList.add('avatar-patting') | global/shared / patAvatar | src/web/core/view-stack.js:338:5 |
+| CLS-00266 | L1 | class-assignment | view.classList.toggle('is-content-scrolled', scrolled) | global/shared / decorateView | src/web/core/view-stack.js:375:70 |
 
 ## 全部交互事件绑定位置
 
@@ -4238,558 +4217,555 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | EVT-0001 | L3 | click / event-listener | document.querySelector('[data-account-password]') | account-security / bind | public/account-ui.js:23:19 |
 | EVT-0002 | L3 | click / event-listener | document.querySelector('[data-account-revoke]') | account-security / bind | public/account-ui.js:23:105 |
 | EVT-0003 | L3 | click / event-listener | document.querySelector('[data-account-retry]') | account-security / bind | public/account-ui.js:23:187 |
-| EVT-0004 | L4 | click / event-property | desktop | /__android/settings / deliver | public/android-page.js:500:9 |
-| EVT-0005 | L4 | pointerdown / event-property | button | /__android/settings / renderBanner | public/android-page.js:628:5 |
-| EVT-0006 | L4 | pointermove / event-property | button | /__android/settings / renderBanner | public/android-page.js:633:5 |
-| EVT-0007 | L4 | pointerup / event-property | button | /__android/settings / renderBanner | public/android-page.js:659:5 |
-| EVT-0008 | L4 | click / event-property | button | /__android/settings / renderBanner | public/android-page.js:662:5 |
-| EVT-0009 | L4 | keydown / event-property | button | /__android/settings / renderBanner | public/android-page.js:667:5 |
-| EVT-0010 | L4 | click / event-property | guideBtn | /__android/settings / syncIosInstallBanner | public/android-page.js:758:7 |
-| EVT-0011 | L4 | click / event-property | closeBtn | /__android/settings / syncIosInstallBanner | public/android-page.js:762:5 |
-| EVT-0012 | L4 | input / event-listener | document | /__android/settings / <top-level> | public/android-page.js:1128:3 |
-| EVT-0013 | L1 | click / event-property | toastEl | auth / toast | public/app.js:314:5 |
-| EVT-0014 | L1 | pointerdown / event-listener | dialog | global/shared / openChildDialog | public/app.js:658:5 |
-| EVT-0015 | L1 | click / event-listener | dialog | global/shared / openChildDialog | public/app.js:660:5 |
-| EVT-0016 | L1 | pointerdown / event-listener | overlay | global/shared / bindSheetBackdrop | public/app.js:811:5 |
-| EVT-0017 | L1 | click / event-listener | overlay | global/shared / bindSheetBackdrop | public/app.js:817:5 |
-| EVT-0018 | L1 | change / event-listener | document | global/shared / <top-level> | public/app.js:863:3 |
-| EVT-0019 | L1 | click / event-listener | el | auth / openModal | public/app.js:885:60 |
-| EVT-0020 | L1 | submit / event-listener | form | auth / openModal | public/app.js:887:5 |
-| EVT-0021 | L1 | click / event-property | el | global/shared / actionSheet | public/app.js:980:107 |
-| EVT-0022 | L1 | click / event-property | el | global/shared / actionSheet | public/app.js:982:84 |
-| EVT-0023 | L1 | pointerdown / event-listener | dialog | global/shared / openPickerSheet | public/app.js:1014:25 |
-| EVT-0024 | L1 | click / event-listener | dialog | global/shared / openPickerSheet | public/app.js:1016:7 |
-| EVT-0025 | L1 | click / event-property | overlay.querySelector(':scope > .pipi-picker-mask') | global/shared / openPickerSheet | public/app.js:1027:7 |
-| EVT-0026 | L1 | click / event-property | button | global/shared / openPickerSheet | public/app.js:1029:60 |
-| EVT-0027 | L1 | click / event-property | el | auth / confirmDialog | public/app.js:1043:7 |
-| EVT-0028 | L1 | click / event-property | button | auth / confirmDialog | public/app.js:1045:5 |
-| EVT-0029 | L1 | touchstart / event-listener | document | global/shared / <top-level> | public/app.js:1258:5 |
-| EVT-0030 | L1 | pointerdown / event-listener | window | global/shared / <top-level> | public/app.js:1298:3 |
-| EVT-0031 | L1 | pointerup / event-listener | window | global/shared / holdMenuUntilRelease | public/app.js:1304:5 |
-| EVT-0032 | L1 | click / event-property | button | auth / bindChatFilters | public/app.js:1894:7 |
-| EVT-0033 | L1 | pointerdown / event-listener | document | global/shared / <top-level> | public/app.js:2520:3 |
-| EVT-0034 | L1 | click / event-listener | document | global/shared / <top-level> | public/app.js:2522:3 |
-| EVT-0035 | L1 | input / event-property | input | auth / bindFilterInput | public/app.js:2661:5 |
-| EVT-0036 | L1 | click / event-property | button | auth / bindContactIndex | public/app.js:2677:67 |
-| EVT-0037 | L1 | pointerdown / event-property | rail | auth / bindContactIndex | public/app.js:2679:5 |
-| EVT-0038 | L1 | pointermove / event-property | rail | auth / bindContactIndex | public/app.js:2679:220 |
-| EVT-0039 | L1 | change / event-property | view.querySelector('.skin-picker') | auth / bindMain | public/app.js:2692:7 |
-| EVT-0040 | L1 | click / event-property | button | auth / bindMain | public/app.js:2697:67 |
-| EVT-0041 | L1 | click / event-property | button | auth / bindMain | public/app.js:2698:68 |
-| EVT-0042 | L1 | click / event-property | el | auth / bindMain | public/app.js:2699:53 |
-| EVT-0043 | L1 | click / event-property | el | auth / bindMain | public/app.js:2700:61 |
-| EVT-0044 | L1 | click / event-property | el | auth / bindMain | public/app.js:2701:63 |
-| EVT-0045 | L1 | click / event-property | el | auth / bindMain | public/app.js:2705:68 |
-| EVT-0046 | L1 | change / event-property | chatDate | auth / bindMain | public/app.js:2706:72 |
-| EVT-0047 | L1 | click / event-property | clearChatDate | auth / bindMain | public/app.js:2707:89 |
-| EVT-0048 | L1 | click / event-property | el | auth / bindMain | public/app.js:2710:64 |
-| EVT-0049 | L1 | change / event-property | file | auth / bindMain | public/app.js:2713:119 |
-| EVT-0050 | L1 | click / event-listener | el | auth / bindActionButtons | public/app.js:2715:144 |
-| EVT-0051 | L1 | touchstart / event-listener | footer | auth / bindComposer | public/app.js:2905:7 |
-| EVT-0052 | L1 | touchend / event-listener | footer | auth / bindComposer | public/app.js:2916:7 |
-| EVT-0053 | L1 | submit / event-property | form | auth / bindComposer | public/app.js:2925:5 |
-| EVT-0054 | L1 | pointerdown / event-property | input | auth / bindComposer | public/app.js:2939:7 |
-| EVT-0055 | L1 | keyup / event-property | input | auth / bindComposer | public/app.js:2940:40 |
-| EVT-0056 | L1 | click / event-property | input | auth / bindComposer | public/app.js:2940:72 |
-| EVT-0057 | L1 | input / event-property | input | auth / bindComposer | public/app.js:2945:7 |
-| EVT-0058 | L1 | keydown / event-property | input | auth / bindComposer | public/app.js:2948:7 |
-| EVT-0059 | L1 | click / event-listener | removeEmoji | auth / bindComposer | public/app.js:2975:7 |
-| EVT-0060 | L1 | pointerdown / event-listener | removeEmoji | auth / bindComposer | public/app.js:2976:7 |
-| EVT-0061 | L1 | pointermove / event-listener | removeEmoji | auth / bindComposer | public/app.js:2987:9 |
-| EVT-0062 | L1 | contextmenu / event-listener | removeEmoji | auth / bindComposer | public/app.js:2988:9 |
-| EVT-0063 | L1 | click / event-property | el | auth / bindComposer | public/app.js:2992:60 |
-| EVT-0064 | L1 | click / event-property | el | auth / bindComposer | public/app.js:2993:55 |
-| EVT-0065 | L1 | click / event-property | el | auth / bindComposer | public/app.js:2994:59 |
-| EVT-0066 | L1 | click / event-property | el | auth / bindComposer | public/app.js:2996:57 |
-| EVT-0067 | L1 | change / event-property | stickerFile | auth / bindComposer | public/app.js:2997:74 |
-| EVT-0068 | L1 | pointerdown / event-property | drag | auth / bindComposer | public/app.js:2998:384 |
-| EVT-0069 | L1 | pointermove / event-property | drag | auth / bindComposer | public/app.js:2998:573 |
-| EVT-0070 | L1 | keydown / event-property | drag | auth / bindComposer | public/app.js:2998:662 |
-| EVT-0071 | L1 | change / event-property | file | auth / bindComposer | public/app.js:3000:13 |
-| EVT-0072 | L1 | pointerdown / event-listener | el | auth / bindComposer | public/app.js:3055:7 |
-| EVT-0073 | L1 | pointermove / event-listener | window | auth / bindComposer | public/app.js:3059:9 |
-| EVT-0074 | L1 | pointerup / event-listener | window | auth / bindComposer | public/app.js:3060:9 |
-| EVT-0075 | L1 | click / event-listener | el | auth / bindComposer | public/app.js:3063:7 |
-| EVT-0076 | L1 | click / event-property | banner.querySelector('button') | auth / paintConnectionMode | public/app.js:3343:7 |
-| EVT-0077 | L1 | click / event-property | view.querySelector('#phone-login-settings') | auth / renderAuth | public/app.js:3499:7 |
-| EVT-0078 | L1 | click / event-listener | view.querySelector('#retry-boot') | auth / renderAuth | public/app.js:3506:5 |
-| EVT-0079 | L1 | input / event-listener | form | auth / renderAuth | public/app.js:3509:5 |
-| EVT-0080 | L1 | submit / event-property | form | auth / renderAuth | public/app.js:3519:5 |
-| EVT-0081 | L1 | keydown / event-listener | document | global/shared / <top-level> | public/app.js:3931:3 |
-| EVT-0082 | L1 | keydown / event-listener | document | global/shared / <top-level> | public/browser-compat.js:106:5 |
-| EVT-0083 | L1 | pointerdown / event-property | shade | global/shared / dialog.showModal | public/browser-compat.js:144:11 |
-| EVT-0084 | L1 | click / event-property | shade | global/shared / dialog.showModal | public/browser-compat.js:146:11 |
-| EVT-0085 | L1 | keydown / event-listener | document | global/shared / <top-level> | public/browser-compat.js:176:3 |
-| EVT-0086 | L1 | pointerdown / event-property | backdrop | global/shared / sheet | public/classic-entries.js:17:5 |
-| EVT-0087 | L1 | click / event-property | backdrop | global/shared / sheet | public/classic-entries.js:19:5 |
-| EVT-0088 | L1 | click / event-property | copy | global/shared / card | public/classic-entries.js:31:5 |
-| EVT-0089 | L1 | click / event-property | button | global/shared / cards | public/classic-entries.js:46:7 |
-| EVT-0090 | L3 | click / event-property | retry | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / readPageConfig | public/engine-ui.js:157:7 |
-| EVT-0091 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindOutreachSettings | public/engine-ui.js:579:93 |
-| EVT-0092 | L3 | input / event-property | form | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindOutreachSettings | public/engine-ui.js:587:5 |
-| EVT-0093 | L3 | submit / event-property | form | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindOutreachSettings | public/engine-ui.js:593:5 |
-| EVT-0094 | L3 | input / event-property | form | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindScheduleSettings | public/engine-ui.js:640:5 |
-| EVT-0095 | L3 | submit / event-property | form | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindScheduleSettings | public/engine-ui.js:647:5 |
-| EVT-0096 | L3 | change / event-property | input | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:1068:67 |
-| EVT-0097 | L3 | change / event-property | nameInput | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:1074:5 |
-| EVT-0098 | L3 | input / event-property | capacityInput | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:1074:48 |
-| EVT-0099 | L3 | change / event-property | protocolInput | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:1074:94 |
-| EVT-0100 | L3 | change / event-property | form.elements.enabled | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindVoiceSettings | public/engine-ui.js:1079:5 |
-| EVT-0101 | L3 | submit / event-property | form | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindVoiceSettings | public/engine-ui.js:1082:5 |
-| EVT-0102 | L3 | click / event-listener | trigger | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bind | public/engine-ui.js:1122:9 |
-| EVT-0103 | L3 | input / event-listener | moduleForm.elements.maxInjectCount | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bind | public/engine-ui.js:1142:28 |
-| EVT-0104 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bind | public/engine-ui.js:1143:73 |
-| EVT-0105 | L3 | input / event-listener | moduleForm | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bind | public/engine-ui.js:1161:30 |
-| EVT-0106 | L3 | submit / event-property | moduleForm | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bind | public/engine-ui.js:1165:7 |
-| EVT-0107 | L3 | click / event-property | control | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindEngineActions | public/engine-ui.js:1197:68 |
-| EVT-0108 | L3 | click / event-property | edit | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindRoleStickers | public/engine-ui.js:1201:13 |
-| EVT-0109 | L3 | click / event-property | control | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindRoleStickers | public/engine-ui.js:1206:67 |
-| EVT-0110 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindReferences | public/engine-ui.js:1265:61 |
-| EVT-0111 | L3 | change / event-property | input | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindReferences | public/engine-ui.js:1269:14 |
-| EVT-0112 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindReferences | public/engine-ui.js:1281:21 |
-| EVT-0113 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindReferences | public/engine-ui.js:1282:25 |
-| EVT-0114 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindReferences | public/engine-ui.js:1283:12 |
-| EVT-0115 | L3 | click / event-property | retry | memories, providers / bindMemoryResults | public/engine-ui.js:1294:14 |
-| EVT-0116 | L3 | toggle / event-property | card | memories, providers / bindMemoryResults | public/engine-ui.js:1295:66 |
-| EVT-0117 | L3 | click / event-property | btn | memories, providers / bindMemoryResults | public/engine-ui.js:1306:61 |
-| EVT-0118 | L3 | click / event-property | btn | memories, providers / bindMemoryResults | public/engine-ui.js:1307:62 |
-| EVT-0119 | L3 | click / event-property | moreMonths | memories, providers / bindMemoryResults | public/engine-ui.js:1313:21 |
-| EVT-0120 | L3 | click / event-property | btn | memories, providers / bindMemoryResults | public/engine-ui.js:1320:61 |
-| EVT-0121 | L3 | click / event-property | btn | memories, providers / bindMemoryResults | public/engine-ui.js:1324:58 |
-| EVT-0122 | L3 | click / event-property | btn | memories, providers / bindMemoryResults | public/engine-ui.js:1328:58 |
-| EVT-0123 | L3 | click / event-property | btn | memories, providers / bindMemoryResults | public/engine-ui.js:1338:60 |
-| EVT-0124 | L3 | input / event-property | input | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindRecall | public/engine-ui.js:1353:5 |
-| EVT-0125 | L3 | submit / event-property | form | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindRecall | public/engine-ui.js:1354:5 |
-| EVT-0126 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindMemories | public/engine-ui.js:1380:58 |
-| EVT-0127 | L3 | click / event-property | manage | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindMemories | public/engine-ui.js:1382:15 |
-| EVT-0128 | L3 | submit / event-property | searchForm | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindMemories | public/engine-ui.js:1398:19 |
-| EVT-0129 | L3 | input / event-property | search | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindMemories | public/engine-ui.js:1400:21 |
-| EVT-0130 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindMemories | public/engine-ui.js:1401:61 |
-| EVT-0131 | L3 | change / event-property | fileInput | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindMemories | public/engine-ui.js:1430:18 |
-| EVT-0132 | L3 | submit / event-property | impForm | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindMemories | public/engine-ui.js:1455:16 |
-| EVT-0133 | L3 | change / event-listener | form | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / addRoleStickers | public/engine-ui.js:1483:7 |
-| EVT-0134 | L3 | click / event-property | control | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / addRoleStickers | public/engine-ui.js:1486:7 |
-| EVT-0135 | L4 | click / event-listener | grid | moments, moment-album, ledger, wallet, favorites, services / bindAlbumPhotos | public/features.js:127:5 |
-| EVT-0136 | L4 | click / event-listener | more | moments, moment-album, ledger, wallet, favorites, services / bindAlbumPhotos | public/features.js:157:5 |
-| EVT-0137 | L4 | click / selector-helper | [data-album-tab] | moments, moment-album, ledger, wallet, favorites, services / bindMomentAlbum | public/features.js:164:5 |
-| EVT-0138 | L4 | click / selector-helper | #moment-album-timeline | moments, moment-album, ledger, wallet, favorites, services / bindMomentAlbum | public/features.js:165:5 |
-| EVT-0139 | L4 | click / event-listener | results | moments, moment-album, ledger, wallet, favorites, services / searchOwnMoments | public/features.js:203:5 |
-| EVT-0140 | L4 | input / selector-helper | #moment-own-query | moments, moment-album, ledger, wallet, favorites, services / searchOwnMoments | public/features.js:211:5 |
-| EVT-0141 | L4 | click / event-property | fresh.querySelector('button') | moments, moment-album, ledger, wallet, favorites, services / patchMoments | public/features.js:358:138 |
-| EVT-0142 | L4 | change / event-property | input | moments, ledger, favorites, moment-album / chooseMomentPhoto | public/features.js:379:5 |
-| EVT-0143 | L4 | change / selector-helper | [data-moment-tag] | moments, moment-album, ledger, wallet, favorites, services / pickMomentTags | public/features.js:441:5 |
-| EVT-0144 | L4 | change / selector-helper | [data-moment-choice] | moments, moment-album, ledger, wallet, favorites, services / pickMomentFriends | public/features.js:457:5 |
-| EVT-0145 | L4 | input / selector-helper | #moment-picker-query | moments, moment-album, ledger, wallet, favorites, services / pickMomentFriends | public/features.js:463:5 |
-| EVT-0146 | L4 | click / selector-helper | #moment-picker-tags | moments, moment-album, ledger, wallet, favorites, services / pickMomentFriends | public/features.js:470:5 |
-| EVT-0147 | L4 | click / selector-helper | [data-moment-privacy] | moments, moment-album, ledger, wallet, favorites, services / pickMomentPrivacy | public/features.js:483:5 |
-| EVT-0148 | L4 | click / selector-helper | #moment-privacy-contacts | moments, moment-album, ledger, wallet, favorites, services / pickMomentPrivacy | public/features.js:484:5 |
-| EVT-0149 | L4 | click / selector-helper | #moment-privacy-tags | moments, moment-album, ledger, wallet, favorites, services / pickMomentPrivacy | public/features.js:485:5 |
-| EVT-0150 | L4 | input / event-listener | input | moments, ledger, favorites, moment-album / fitWritingArea | public/features.js:502:5 |
-| EVT-0151 | L4 | input / event-listener | postText | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:535:5 |
-| EVT-0152 | L4 | click / selector-helper | [data-preview-image] | moments, ledger, favorites, moment-album / drawImages | public/features.js:540:7 |
-| EVT-0153 | L4 | click / selector-helper | [data-remove-image] | moments, ledger, favorites, moment-album / drawImages | public/features.js:541:7 |
-| EVT-0154 | L4 | click / selector-helper | [data-move-image] | moments, ledger, favorites, moment-album / drawImages | public/features.js:542:7 |
-| EVT-0155 | L4 | change / selector-helper | #moment-image-input | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:545:5 |
-| EVT-0156 | L4 | click / selector-helper | #moment-visibility | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:564:5 |
-| EVT-0157 | L4 | click / selector-helper | #moment-mention | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:577:5 |
-| EVT-0158 | L4 | change / selector-helper | #moment-role-filter | moments, moment-album, ledger, wallet, favorites, services / manageMoments | public/features.js:595:5 |
-| EVT-0159 | L4 | click / selector-helper | #moment-generate | moments, moment-album, ledger, wallet, favorites, services / manageMoments | public/features.js:602:5 |
-| EVT-0160 | L4 | click / selector-helper | #moment-cover-full | moments, ledger, favorites, moment-album / updatePreview | public/features.js:615:7 |
-| EVT-0161 | L4 | change / event-property | input | moments, ledger, favorites, moment-album / previewCover | public/features.js:618:5 |
-| EVT-0162 | L4 | click / event-property | change | moments, ledger, favorites, moment-album / previewCover | public/features.js:639:5 |
-| EVT-0163 | L4 | click / selector-helper | [data-notification-moment] | moments, moment-album, ledger, wallet, favorites, services / momentNotifications | public/features.js:697:5 |
-| EVT-0164 | L4 | click / event-listener | document | moments, ledger, favorites, moment-album / commentMoment | public/features.js:901:5 |
-| EVT-0165 | L4 | input / event-listener | input | moments, ledger, favorites, moment-album / commentMoment | public/features.js:902:5 |
-| EVT-0166 | L4 | keydown / event-listener | bar | moments, ledger, favorites, moment-album / commentMoment | public/features.js:903:5 |
-| EVT-0167 | L4 | submit / event-listener | bar | moments, ledger, favorites, moment-album / commentMoment | public/features.js:916:5 |
-| EVT-0168 | L4 | pointerdown / event-listener | camera | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:949:7 |
-| EVT-0169 | L4 | pointermove / event-listener | camera | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:954:7 |
-| EVT-0170 | L4 | pointerup / event-listener | camera | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:957:7 |
-| EVT-0171 | L4 | touchend / event-listener | camera | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:960:7 |
-| EVT-0172 | L4 | contextmenu / event-listener | camera | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:961:7 |
-| EVT-0173 | L4 | click / event-listener | camera | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:962:7 |
-| EVT-0174 | L4 | click / selector-helper | #moment-own-search | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:978:7 |
-| EVT-0175 | L4 | click / selector-helper | #moment-own-more | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:979:7 |
-| EVT-0176 | L4 | click / selector-helper | #moment-publish-public | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:984:7 |
-| EVT-0177 | L4 | click / selector-helper | #moment-publish-private | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:985:7 |
-| EVT-0178 | L4 | pointerdown / event-listener | document | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:988:5 |
-| EVT-0179 | L4 | click / selector-helper | #moment-cover | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:991:5 |
-| EVT-0180 | L4 | click / selector-helper | #moment-unread-pill | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:992:5 |
-| EVT-0181 | L4 | click / event-listener | profile | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:999:7 |
-| EVT-0182 | L4 | keydown / event-listener | profile | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:1000:7 |
-| EVT-0183 | L4 | click / selector-helper | [data-album-moment] | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:1002:5 |
-| EVT-0184 | L4 | click / selector-helper | [data-album-moment] | moments, ledger, favorites, moment-album / append | public/features.js:1015:9 |
-| EVT-0185 | L4 | click / event-listener | button | moments, moment-album, ledger, wallet, favorites, services / bindMomentPaging | public/features.js:1028:5 |
-| EVT-0186 | L4 | pointerdown / event-listener | node | moments, ledger, favorites, moment-album / bindMomentCards | public/features.js:1056:9 |
-| EVT-0187 | L4 | pointermove / event-listener | node | moments, ledger, favorites, moment-album / bindMomentCards | public/features.js:1057:9 |
-| EVT-0188 | L4 | contextmenu / event-listener | node | moments, ledger, favorites, moment-album / bindMomentCards | public/features.js:1059:9 |
-| EVT-0189 | L4 | click / event-listener | node | moments, ledger, favorites, moment-album / bindMomentCards | public/features.js:1060:9 |
-| EVT-0190 | L4 | keydown / event-listener | node | moments, ledger, favorites, moment-album / bindMomentCards | public/features.js:1061:9 |
-| EVT-0191 | L4 | click / selector-helper | .moment-expand | moments, ledger, favorites, moment-album / bindMomentCards | public/features.js:1065:5 |
-| EVT-0192 | L4 | toggle / selector-helper | .moment-actions | moments, ledger, favorites, moment-album / bindMomentCards | public/features.js:1066:5 |
-| EVT-0193 | L4 | click / selector-helper | [data-like] | moments, ledger, favorites, moment-album / bindMomentCards | public/features.js:1067:5 |
-| EVT-0194 | L4 | click / selector-helper | [data-delete-moment] | moments, ledger, favorites, moment-album / bindMomentCards | public/features.js:1076:5 |
-| EVT-0195 | L4 | click / selector-helper | [data-photo] | moments, ledger, favorites, moment-album / bindMomentCards | public/features.js:1077:5 |
-| EVT-0196 | L4 | click / selector-helper | [data-comment] | moments, ledger, favorites, moment-album / bindMomentComments | public/features.js:1080:5 |
-| EVT-0197 | L4 | click / selector-helper | #ledger-delete | moments, moment-album, ledger, wallet, favorites, services / editLedger | public/features.js:1115:5 |
-| EVT-0198 | L4 | change / selector-helper | #receipt-file | moments, moment-album, ledger, wallet, favorites, services / recognizeLedger | public/features.js:1143:5 |
-| EVT-0199 | L4 | change / event-listener | checkbox | moments, moment-album, ledger, wallet, favorites, services / recognizeLedger | public/features.js:1158:78 |
-| EVT-0200 | L4 | click / selector-helper | #ledger-add | moments, moment-album, ledger, wallet, favorites, services / bindLedger | public/features.js:1182:5 |
-| EVT-0201 | L4 | click / selector-helper | #ledger-recognize | moments, moment-album, ledger, wallet, favorites, services / bindLedger | public/features.js:1182:53 |
-| EVT-0202 | L4 | click / selector-helper | [data-ledger] | moments, moment-album, ledger, wallet, favorites, services / bindLedger | public/features.js:1183:5 |
-| EVT-0203 | L4 | change / selector-helper | #ledger-month | moments, moment-album, ledger, wallet, favorites, services / bindLedger | public/features.js:1184:5 |
-| EVT-0204 | L4 | change / selector-helper | #ledger-category | moments, moment-album, ledger, wallet, favorites, services / bindLedger | public/features.js:1185:5 |
-| EVT-0205 | L4 | change / selector-helper | #ledger-flow | moments, moment-album, ledger, wallet, favorites, services / bindLedger | public/features.js:1186:5 |
-| EVT-0206 | L4 | click / selector-helper | #wallet-details | moments, moment-album, ledger, wallet, favorites, services / walletBalance | public/features.js:1240:5 |
-| EVT-0207 | L4 | click / selector-helper | [data-wallet-transaction] | moments, moment-album, ledger, wallet, favorites, services / bind | public/features.js:1271:103 |
-| EVT-0208 | L4 | click / selector-helper | #payment-detail-bill | moments, moment-album, ledger, wallet, favorites, services / bindWalletTransaction | public/features.js:1294:5 |
-| EVT-0209 | L4 | click / selector-helper | [data-payment-handle] | moments, moment-album, ledger, wallet, favorites, services / bindWalletTransaction | public/features.js:1305:5 |
-| EVT-0210 | L4 | click / selector-helper | [data-wallet-person] | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1342:7 |
-| EVT-0211 | L4 | click / selector-helper | #transfer-note-editor | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1399:7 |
-| EVT-0212 | L4 | click / selector-helper | [data-note-cancel] | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1404:7 |
-| EVT-0213 | L4 | click / selector-helper | #transfer-note-save | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1405:7 |
-| EVT-0214 | L4 | keydown / event-listener | noteDialog | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1413:7 |
-| EVT-0215 | L4 | input / event-listener | form?.elements.amount | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1434:5 |
-| EVT-0216 | L4 | click / event-listener | pad | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1444:5 |
-| EVT-0217 | L4 | click / selector-helper | [data-pay-focus] | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1457:5 |
-| EVT-0218 | L4 | click / selector-helper | #redpacket-cover | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1459:5 |
-| EVT-0219 | L4 | keydown / event-listener | form | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1460:5 |
-| EVT-0220 | L4 | click / event-listener | form.querySelector('.wallet-pay-page') | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1467:5 |
-| EVT-0221 | L4 | click / event-listener | preview.querySelector('button') | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1478:5 |
-| EVT-0222 | L4 | input / event-listener | contentBox.querySelector('input') | moments, moment-album, ledger, wallet, favorites, services / drawStickers | public/features.js:1491:9 |
-| EVT-0223 | L4 | click / selector-helper | #redpacket-emoji | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1494:5 |
-| EVT-0224 | L4 | click / event-listener | stickerPanel | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1495:5 |
-| EVT-0225 | L4 | change / selector-helper | [data-packet-upload] | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1507:5 |
-| EVT-0226 | L4 | click / selector-helper | #wallet-balance | moments, moment-album, ledger, wallet, favorites, services / bindWallet | public/features.js:1516:5 |
-| EVT-0227 | L4 | click / selector-helper | [data-favorite-audio] | moments, ledger, favorites, moment-album / bindFavoriteMedia | public/features.js:1584:5 |
-| EVT-0228 | L4 | click / selector-helper | .favorite-image-button | moments, ledger, favorites, moment-album / bindFavoriteMedia | public/features.js:1614:5 |
-| EVT-0229 | L4 | click / event-property | button | moments, ledger, favorites, moment-album / paintFavoriteDetail | public/features.js:1635:5 |
-| EVT-0230 | L4 | input / event-listener | form | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1673:5 |
-| EVT-0231 | L4 | click / selector-helper | [data-note-preview] | moments, ledger, favorites, moment-album / drawImages | public/features.js:1676:7 |
-| EVT-0232 | L4 | click / selector-helper | [data-note-remove] | moments, ledger, favorites, moment-album / drawImages | public/features.js:1677:7 |
-| EVT-0233 | L4 | change / selector-helper | #note-image-input | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1682:5 |
-| EVT-0234 | L4 | click / selector-helper | #note-add-todo | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1696:5 |
-| EVT-0235 | L4 | click / event-listener | form.querySelector('#note-todos') | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1697:5 |
-| EVT-0236 | L4 | click / event-property | add | moments, moment-album, ledger, wallet, favorites, services / bindFavorites | public/features.js:1728:243 |
-| EVT-0237 | L4 | click / selector-helper | #favorite-select | moments, moment-album, ledger, wallet, favorites, services / bindFavorites | public/features.js:1749:5 |
-| EVT-0238 | L4 | click / selector-helper | #favorite-select-all | moments, moment-album, ledger, wallet, favorites, services / bindFavorites | public/features.js:1750:5 |
-| EVT-0239 | L4 | click / selector-helper | #favorite-delete-selected | moments, moment-album, ledger, wallet, favorites, services / bindFavorites | public/features.js:1756:5 |
-| EVT-0240 | L4 | keydown / event-listener | card | moments, ledger, favorites, moment-album / bindCards | public/features.js:1763:9 |
-| EVT-0241 | L4 | click / event-listener | card | moments, ledger, favorites, moment-album / bindCards | public/features.js:1768:26 |
-| EVT-0242 | L4 | pointerdown / event-listener | card | moments, ledger, favorites, moment-album / bindCards | public/features.js:1776:9 |
-| EVT-0243 | L4 | pointermove / event-listener | card | moments, ledger, favorites, moment-album / bindCards | public/features.js:1777:9 |
-| EVT-0244 | L4 | pointerup / event-listener | card | moments, ledger, favorites, moment-album / bindCards | public/features.js:1778:9 |
-| EVT-0245 | L4 | touchend / event-listener | card | moments, ledger, favorites, moment-album / bindCards | public/features.js:1782:9 |
-| EVT-0246 | L4 | contextmenu / event-listener | card | moments, ledger, favorites, moment-album / bindCards | public/features.js:1783:9 |
-| EVT-0247 | L4 | click / event-listener | card | moments, ledger, favorites, moment-album / bindCards | public/features.js:1784:9 |
-| EVT-0248 | L4 | click / event-listener | card | moments, ledger, favorites, moment-album / bindCards | public/features.js:1785:9 |
-| EVT-0249 | L4 | input / selector-helper | #favorite-search | moments, moment-album, ledger, wallet, favorites, services / bindFavorites | public/features.js:1816:5 |
-| EVT-0250 | L4 | click / selector-helper | [data-favorite-kind] | moments, moment-album, ledger, wallet, favorites, services / bindFavorites | public/features.js:1817:5 |
-| EVT-0251 | L4 | click / selector-helper | [data-feature-view] | moments, moment-album, ledger, wallet, favorites, services / bindCommon | public/features.js:1827:5 |
-| EVT-0252 | L4 | click / selector-helper | [data-coming] | moments, moment-album, ledger, wallet, favorites, services / bindCommon | public/features.js:1828:5 |
-| EVT-0253 | L4 | click / event-listener | notice.querySelector('#dismiss-notice') | first-use-notice / show | public/first-use-notice.js:72:5 |
-| EVT-0254 | L4 | pointerdown / event-listener | notice | first-use-notice / show | public/first-use-notice.js:77:5 |
-| EVT-0255 | L4 | click / event-listener | notice | first-use-notice / show | public/first-use-notice.js:78:5 |
-| EVT-0256 | L4 | pointerdown / event-listener | shade | first-use-notice / present | public/first-use-notice.js:93:9 |
-| EVT-0257 | L4 | click / event-listener | shade | first-use-notice / present | public/first-use-notice.js:95:9 |
-| EVT-0258 | L1 | click / event-property | area | global/shared / bind | public/history-search.js:53:5 |
-| EVT-0259 | L3 | click / event-property | clear | role-config:basic / bind | public/life-basic.js:83:7 |
-| EVT-0260 | L3 | input / event-property | root | role-config:basic / bind | public/life-basic.js:95:5 |
-| EVT-0261 | L3 | change / event-property | root.querySelector('[data-basic-voice-toggle]') | role-config:basic / bind | public/life-basic.js:110:5 |
-| EVT-0262 | L3 | keydown / event-listener | dialog | profile, role-config / pick | public/life-crop.js:336:7 |
-| EVT-0263 | L3 | click / event-property | cancelBtn | profile, role-config / pick | public/life-crop.js:337:7 |
-| EVT-0264 | L3 | click / event-property | resetBtn | profile, role-config / pick | public/life-crop.js:338:7 |
-| EVT-0265 | L3 | click / event-property | confirmBtn | profile, role-config / pick | public/life-crop.js:346:7 |
-| EVT-0266 | L3 | click / event-property | originalBtn | profile, role-config / pick | public/life-crop.js:363:9 |
-| EVT-0267 | L3 | input / event-property | range | profile, role-config / pick | public/life-crop.js:378:7 |
-| EVT-0268 | L3 | pointerdown / event-property | canvas | profile, role-config / pick | public/life-crop.js:395:7 |
-| EVT-0269 | L3 | pointermove / event-property | canvas | profile, role-config / pick | public/life-crop.js:411:7 |
-| EVT-0270 | L3 | pointerup / event-property | canvas | profile, role-config / pick | public/life-crop.js:451:7 |
-| EVT-0271 | L3 | keydown / event-property | canvas | profile, role-config / pick | public/life-crop.js:461:7 |
-| EVT-0272 | L3 | click / event-property | mask | role-config, life-workbench / openLifeView | public/life-ui.js:149:5 |
-| EVT-0273 | L3 | click / event-property | dialog.querySelector('.life-album-month-options') | role-config, life-workbench / monthPicker | public/life-ui.js:256:5 |
-| EVT-0274 | L3 | click / event-property | body | role-config, life-workbench / openAlbumDay | public/life-ui.js:345:5 |
-| EVT-0275 | L3 | click / event-property | button | role-config, life-workbench / perform | public/life-ui.js:573:77 |
-| EVT-0276 | L3 | submit / event-listener | dialog.querySelector('form') | role-config, life-workbench / perform | public/life-ui.js:584:7 |
-| EVT-0277 | L3 | click / event-property | button | role-config, life-workbench / bind | public/life-ui.js:654:41 |
-| EVT-0278 | L3 | click / event-property | el | role-config, life-workbench / bind | public/life-ui.js:673:60 |
-| EVT-0279 | L3 | click / event-property | el | role-config, life-workbench / bind | public/life-ui.js:674:61 |
-| EVT-0280 | L3 | click / event-property | el | role-config, life-workbench / bind | public/life-ui.js:678:65 |
-| EVT-0281 | L3 | click / event-property | pick | role-config, life-workbench / bind | public/life-ui.js:683:7 |
-| EVT-0282 | L3 | change / event-property | input | role-config, life-workbench / bind | public/life-ui.js:684:7 |
-| EVT-0283 | L3 | change / event-property | el | role-config, life-workbench / bind | public/life-ui.js:710:71 |
-| EVT-0284 | L3 | change / event-property | el | role-config, life-workbench / bind | public/life-ui.js:714:79 |
-| EVT-0285 | L3 | input / event-property | el | role-config, life-workbench / bind | public/life-ui.js:729:60 |
-| EVT-0286 | L3 | input / event-property | el | role-config, life-workbench / bind | public/life-ui.js:743:57 |
-| EVT-0287 | L3 | click / event-property | button | role-config, life-workbench / bind | public/life-ui.js:753:9 |
-| EVT-0288 | L3 | toggle / event-property | el | role-config, life-workbench / bind | public/life-ui.js:759:61 |
-| EVT-0289 | L3 | click / event-property | input | engine-home, providers / bindImmediate | public/model-settings.js:73:78 |
-| EVT-0290 | L3 | click / event-property | input | engine-home, providers / singleChoiceSheet | public/model-settings.js:91:57 |
-| EVT-0291 | L3 | click / event-property | button | engine-home, providers / bind | public/model-settings.js:449:68 |
-| EVT-0292 | L3 | click / event-property | pool | engine-home, providers / bind | public/model-settings.js:453:13 |
-| EVT-0293 | L3 | click / event-property | addBtn | engine-home, providers / bind | public/model-settings.js:461:15 |
-| EVT-0294 | L3 | click / event-property | button | engine-home, providers / bind | public/model-settings.js:462:69 |
-| EVT-0295 | L3 | click / event-property | button | engine-home, providers / bind | public/model-settings.js:466:67 |
-| EVT-0296 | L3 | click / event-property | view.querySelector('#model-relay') | engine-home, providers / bind | public/model-settings.js:474:5 |
-| EVT-0297 | L3 | input / event-property | root.querySelector('#model-provider-search') | engine-home, providers / chooseProvider | public/model-settings.js:482:5 |
-| EVT-0298 | L3 | click / event-property | button | engine-home, providers / chooseProvider | public/model-settings.js:487:62 |
-| EVT-0299 | L3 | click / event-property | discard | engine-home, providers / bindCard | public/model-settings.js:594:5 |
-| EVT-0300 | L3 | toggle / event-listener | options | engine-home, providers / bindCard | public/model-settings.js:601:5 |
-| EVT-0301 | L3 | input / event-property | form | engine-home, providers / bindCard | public/model-settings.js:602:5 |
-| EVT-0302 | L3 | click / event-property | fetchButton | engine-home, providers / bindCard | public/model-settings.js:630:5 |
-| EVT-0303 | L3 | click / event-property | form.querySelector('[data-provider-manual]') | engine-home, providers / bindCard | public/model-settings.js:657:5 |
-| EVT-0304 | L3 | click / event-property | body | engine-home, providers / bindCard | public/model-settings.js:658:5 |
-| EVT-0305 | L3 | change / event-property | form | engine-home, providers / bindCard | public/model-settings.js:795:5 |
-| EVT-0306 | L3 | submit / event-property | form | engine-home, providers / bindCard | public/model-settings.js:797:5 |
-| EVT-0307 | L3 | change / event-property | input | engine-home, providers / paint | public/model-settings.js:978:70 |
-| EVT-0308 | L3 | click / event-property | control | engine-home, providers / paint | public/model-settings.js:979:70 |
-| EVT-0309 | L3 | click / event-property | connection | engine-home, providers / bindPreferences | public/model-settings.js:998:19 |
-| EVT-0310 | L3 | toggle / event-property | advFold | engine-home, providers / bindPreferences | public/model-settings.js:1010:78 |
-| EVT-0311 | L3 | toggle / event-property | details | engine-home, providers / bindPreferences | public/model-settings.js:1011:79 |
-| EVT-0312 | L3 | click / event-property | control | engine-home, providers / bindPreferences | public/model-settings.js:1012:69 |
-| EVT-0313 | L3 | click / event-property | btn | engine-home, providers / bindPreferences | public/model-settings.js:1013:65 |
-| EVT-0314 | L3 | click / event-property | form.querySelector('summary') | engine-home, providers / bindPreferences | public/model-settings.js:1025:5 |
-| EVT-0315 | L3 | input / event-property | input | engine-home, providers / bindPreferences | public/model-settings.js:1031:5 |
-| EVT-0316 | L3 | submit / event-property | form | engine-home, providers / bindPreferences | public/model-settings.js:1038:5 |
-| EVT-0317 | L3 | click / event-property | warningButton | engine-home, providers / editRelay | public/model-settings.js:1125:5 |
-| EVT-0318 | L3 | input / event-property | root | engine-home, providers / editRelay | public/model-settings.js:1129:5 |
-| EVT-0319 | L3 | click / event-property | results | role-personas, role-persona-detail / chooseCity | public/personas.js:393:5 |
-| EVT-0320 | L3 | input / event-property | field | role-personas, role-persona-detail / chooseCity | public/personas.js:397:5 |
-| EVT-0321 | L3 | keydown / event-property | field | role-personas, role-persona-detail / chooseCity | public/personas.js:398:5 |
-| EVT-0322 | L3 | click / event-property | clear | role-personas, role-persona-detail / chooseCity | public/personas.js:403:5 |
-| EVT-0323 | L3 | click / event-property | input | role-personas, role-persona-detail / draw | public/personas.js:426:57 |
-| EVT-0324 | L3 | change / event-property | input | role-personas, role-persona-detail / chooseFile | public/personas.js:446:5 |
-| EVT-0325 | L3 | click / event-property | root.querySelector('[data-primary]') | role-personas, role-persona-detail / picture | public/personas.js:484:14 |
-| EVT-0326 | L3 | click / event-property | root.querySelector('[data-change]') | role-personas, role-persona-detail / picture | public/personas.js:485:5 |
-| EVT-0327 | L3 | click / event-property | root.querySelector('[data-remove]') | role-personas, role-persona-detail / picture | public/personas.js:486:5 |
-| EVT-0328 | L3 | input / event-property | field | role-personas, role-persona-detail / writePrompt | public/personas.js:518:13 |
-| EVT-0329 | L3 | click / event-property | upload | role-personas, role-persona-detail / writePrompt | public/personas.js:522:5 |
-| EVT-0330 | L3 | click / event-property | el | role-personas, role-persona-detail / pickForFriend | public/personas.js:564:58 |
-| EVT-0331 | L3 | click / event-property | copyBtn | role-personas, role-persona-detail / openMarketActivation | public/personas.js:751:18 |
-| EVT-0332 | L3 | click / event-property | el | role-personas, role-persona-detail / wire | public/personas.js:767:76 |
-| EVT-0333 | L3 | input / event-property | input | role-personas, role-persona-detail / bind | public/personas.js:817:7 |
-| EVT-0334 | L3 | input / event-property | name | role-personas, role-persona-detail / edit | public/personas.js:840:5 |
-| EVT-0335 | L3 | input / event-property | prompt | role-personas, role-persona-detail / edit | public/personas.js:841:5 |
-| EVT-0336 | L3 | click / event-property | upload | role-personas, role-persona-detail / edit | public/personas.js:842:5 |
-| EVT-0337 | L3 | change / event-property | file | role-personas, role-persona-detail / edit | public/personas.js:843:5 |
-| EVT-0338 | L3 | click / event-property | dialog.querySelector('[data-cancel]') | role-personas, role-persona-detail / file.onchange | public/personas.js:854:11 |
-| EVT-0339 | L3 | click / event-property | dialog.querySelector('[data-replace]') | role-personas, role-persona-detail / file.onchange | public/personas.js:855:11 |
-| EVT-0340 | L3 | change / event-property | form.elements.rolePersonaId | role-personas, role-persona-detail / editRolePrompt | public/personas.js:915:5 |
-| EVT-0341 | L1 | keydown / event-listener | window | global/shared / <top-level> | public/phone-frame.js:45:5 |
-| EVT-0342 | L1 | change / event-listener | desktopPointer | global/shared / <top-level> | public/phone-frame.js:226:3 |
-| EVT-0343 | L1 | click / event-property | button | global/shared / open | public/picker-sheet.js:55:72 |
-| EVT-0344 | L1 | click / event-property | calendar.querySelector('[data-picker-prev]') | global/shared / paint | public/picker-sheet.js:79:9 |
-| EVT-0345 | L1 | click / event-property | calendar.querySelector('[data-picker-next]') | global/shared / paint | public/picker-sheet.js:80:9 |
-| EVT-0346 | L1 | click / event-property | button | global/shared / paint | public/picker-sheet.js:81:74 |
-| EVT-0347 | L1 | click / event-property | button | global/shared / openTime | public/picker-sheet.js:93:68 |
-| EVT-0348 | L1 | click / event-property | button | global/shared / openTime | public/picker-sheet.js:94:70 |
-| EVT-0349 | L1 | click / event-property | confirm | global/shared / openTime | public/picker-sheet.js:95:7 |
-| EVT-0350 | L1 | click / event-listener | document | global/shared / <top-level> | public/picker-sheet.js:99:3 |
-| EVT-0351 | L3 | click / event-property | region | role-reminders, engine-module:scheduler / bindOverview | public/reminder-ui.js:83:5 |
-| EVT-0352 | L3 | change / event-property | option | role-reminders, engine-module:scheduler / openEditor | public/reminder-ui.js:218:64 |
-| EVT-0353 | L3 | click / event-property | button | role-reminders, engine-module:scheduler / bind | public/reminder-ui.js:224:83 |
-| EVT-0354 | L3 | click / event-property | button | role-config:schedule, role-schedule / bindSleepProfile | public/schedule-ui.js:16:67 |
-| EVT-0355 | L3 | click / event-property | dialog.querySelector('[data-wardrobe-cancel]') | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:75:5 |
-| EVT-0356 | L3 | submit / event-property | dialog.querySelector('form') | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:76:5 |
-| EVT-0357 | L3 | click / event-property | pick | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:116:5 |
-| EVT-0358 | L3 | change / event-property | file | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:117:5 |
-| EVT-0359 | L3 | click / event-property | recognize | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:131:5 |
-| EVT-0360 | L3 | click / event-property | b | role-config:schedule, role-schedule / bind | public/schedule-ui.js:150:181 |
-| EVT-0361 | L3 | click / event-property | b | role-config:schedule, role-schedule / bind | public/schedule-ui.js:150:561 |
-| EVT-0362 | L3 | input / event-property | day | role-config:schedule, role-schedule / bind | public/schedule-ui.js:156:7 |
-| EVT-0363 | L3 | submit / event-property | history | role-config:schedule, role-schedule / bind | public/schedule-ui.js:157:7 |
-| EVT-0364 | L3 | submit / event-property | profile | role-config:schedule, role-schedule / bind | public/schedule-ui.js:159:70 |
-| EVT-0365 | L3 | submit / event-property | settings | role-config:schedule, role-schedule / bind | public/schedule-ui.js:159:335 |
-| EVT-0366 | L3 | input / event-property | form.elements.day | role-config:schedule, role-schedule / bindInline | public/schedule-ui.js:172:5 |
-| EVT-0367 | L3 | submit / event-property | form | role-config:schedule, role-schedule / bindInline | public/schedule-ui.js:173:5 |
-| EVT-0368 | L4 | input / event-listener | form | stickers, role-stickers / openDetail | public/stickers.js:17:32 |
-| EVT-0369 | L4 | click / event-property | button | stickers, role-stickers / openDetail | public/stickers.js:18:15 |
-| EVT-0370 | L4 | click / event-property | button | stickers, role-stickers / bind | public/stickers.js:67:68 |
-| EVT-0371 | L4 | click / event-property | complete | stickers, role-stickers / bind | public/stickers.js:69:17 |
-| EVT-0372 | L3 | click / event-listener | document.querySelector('[data-storage-choose]') | storage / bind | public/storage-ui.js:67:19 |
-| EVT-0373 | L3 | click / event-listener | document.querySelector('[data-storage-save]') | storage / bind | public/storage-ui.js:67:101 |
-| EVT-0374 | L3 | click / event-listener | document.querySelector('[data-storage-retry]') | storage / bind | public/storage-ui.js:67:179 |
-| EVT-0375 | L3 | click / event-listener | document.querySelector('[data-native-cache-clear]') | storage / bind | public/storage-ui.js:67:269 |
-| EVT-0376 | L3 | click / event-listener | document.querySelector('[data-native-cache-retry]') | storage / bind | public/storage-ui.js:67:365 |
-| EVT-0377 | L3 | click / event-listener | summary | about, settings / bindAbout | public/updates.js:73:7 |
-| EVT-0378 | L3 | click / event-property | checkButton | about, settings / bindAbout | public/updates.js:176:5 |
-| EVT-0379 | L3 | click / event-property | reloadButton | about, settings / bindAbout | public/updates.js:177:5 |
-| EVT-0380 | L3 | click / event-property | installButton | about, settings / bindAbout | public/updates.js:178:5 |
-| EVT-0381 | L3 | toggle / event-property | entry | about, settings / bindAbout | public/updates.js:191:5 |
-| EVT-0382 | L4 | click / event-property | button | engine-usage / bindRecords | public/usage-ui.js:185:91 |
-| EVT-0383 | L4 | click / event-property | button | engine-usage / bind | public/usage-ui.js:193:67 |
-| EVT-0384 | L4 | click / event-property | button | engine-usage / bind | public/usage-ui.js:194:70 |
-| EVT-0385 | L4 | toggle / event-property | details | engine-usage / bind | public/usage-ui.js:202:54 |
-| EVT-0386 | L4 | input / event-property | search | engine-usage / bind | public/usage-ui.js:203:48 |
-| EVT-0387 | L2 | keydown / event-listener | document | chat / start | public/voice-hold.js:107:7 |
-| EVT-0388 | L2 | pointermove / event-listener | window | chat / start | public/voice-hold.js:112:9 |
-| EVT-0389 | L2 | pointerup / event-listener | window | chat / start | public/voice-hold.js:117:9 |
-| EVT-0390 | L2 | pointerdown / event-listener | button | chat / bind | public/voice-hold.js:194:5 |
-| EVT-0391 | L2 | contextmenu / event-listener | button | chat / bind | public/voice-hold.js:199:5 |
-| EVT-0392 | L2 | keydown / event-listener | button | chat / bind | public/voice-hold.js:200:5 |
-| EVT-0393 | L2 | keyup / event-listener | button | chat / bind | public/voice-hold.js:209:5 |
-| EVT-0394 | L3 | click / event-property | node.querySelector('[data-wardrobe-remove]') | role-config:wardrobe / addRow | public/wardrobe-import.js:123:7 |
-| EVT-0395 | L3 | click / event-property | node.querySelector('[data-wardrobe-retry]') | role-config:wardrobe / addRow | public/wardrobe-import.js:126:7 |
-| EVT-0396 | L3 | input / event-property | node.querySelector('fieldset') | role-config:wardrobe / addRow | public/wardrobe-import.js:127:7 |
-| EVT-0397 | L3 | change / event-property | node.querySelector('fieldset') | role-config:wardrobe / addRow | public/wardrobe-import.js:127:46 |
-| EVT-0398 | L3 | click / event-property | root.querySelector('[data-wardrobe-pick]') | role-config:wardrobe / open | public/wardrobe-import.js:163:5 |
-| EVT-0399 | L3 | change / event-property | file | role-config:wardrobe / open | public/wardrobe-import.js:164:5 |
-| EVT-0400 | L3 | change / event-property | inp | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:422:9 |
-| EVT-0401 | L3 | click / event-property | btn | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:430:9 |
-| EVT-0402 | L3 | input / event-property | budgetInput | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:432:7 |
-| EVT-0403 | L3 | click / event-property | btn | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:515:9 |
-| EVT-0404 | L3 | click / event-property | btn | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:521:9 |
-| EVT-0405 | L3 | input / event-property | field | worldbooks, worldbook-detail / openWriter | public/worldbooks.js:545:5 |
-| EVT-0406 | L3 | input / event-property | keysInput | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:734:7 |
-| EVT-0407 | L3 | click / event-property | chipsWrap | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:736:7 |
-| EVT-0408 | L3 | input / event-property | matchSelect | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:764:7 |
-| EVT-0409 | L3 | change / event-property | matchSelect | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:764:27 |
-| EVT-0410 | L3 | input / event-property | order | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:766:7 |
-| EVT-0411 | L3 | change / event-property | posInput | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:767:7 |
-| EVT-0412 | L3 | click / event-property | form.querySelector('[data-wb-write]') | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:780:7 |
-| EVT-0413 | L3 | input / event-property | contentEl | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:781:7 |
-| EVT-0414 | L3 | click / event-property | btn | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:785:9 |
-| EVT-0415 | L3 | change / event-property | secSel | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:803:7 |
-| EVT-0416 | L3 | change / event-property | inp | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:806:9 |
-| EVT-0417 | L3 | click / event-property | btn | worldbooks, worldbook-detail / handleImportFile | public/worldbooks.js:949:9 |
-| EVT-0418 | L3 | click / event-property | goBtn | worldbooks, worldbook-detail / openRoleBinder | public/worldbooks.js:998:7 |
-| EVT-0419 | L3 | click / event-property | el | worldbooks, worldbook-detail / bind | public/worldbooks.js:1012:7 |
-| EVT-0420 | L3 | input / event-property | searchInput | worldbooks, worldbook-detail / bind | public/worldbooks.js:1094:7 |
-| EVT-0421 | L3 | change / event-property | importFile | worldbooks, worldbook-detail / bind | public/worldbooks.js:1100:7 |
-| EVT-0422 | L3 | input / event-property | testInp | worldbooks, worldbook-detail / bindTester | public/worldbooks.js:1113:7 |
-| EVT-0423 | L3 | input / event-property | roleSel | worldbooks, worldbook-detail / bindTester | public/worldbooks.js:1121:7 |
-| EVT-0424 | L3 | change / event-property | roleSel | worldbooks, worldbook-detail / bindTester | public/worldbooks.js:1121:25 |
-| EVT-0425 | L2 | click / event-property | button | chat, chat-search, global-search / action | src/web/app/chat-actions.js:143:9 |
-| EVT-0426 | L2 | click / event-property | overlay.querySelector('[data-close]') | chat, chat-search, global-search / topMenu | src/web/app/chat-actions.js:356:5 |
-| EVT-0427 | L2 | click / event-property | el | chat, chat-search, global-search / topMenu | src/web/app/chat-actions.js:357:64 |
-| EVT-0428 | L2 | click / event-listener | el | chat, chat-search, global-search / bindConversations | src/web/app/chat-actions.js:378:7 |
-| EVT-0429 | L2 | contextmenu / event-listener | el | chat, chat-search, global-search / bindConversations | src/web/app/chat-actions.js:379:7 |
-| EVT-0430 | L2 | keydown / event-listener | el | chat, chat-search, global-search / bindConversations | src/web/app/chat-actions.js:380:7 |
-| EVT-0431 | L2 | pointerdown / event-listener | el | chat, chat-search, global-search / bindConversations | src/web/app/chat-actions.js:385:7 |
-| EVT-0432 | L2 | pointermove / event-listener | el | chat, chat-search, global-search / bindConversations | src/web/app/chat-actions.js:392:7 |
-| EVT-0433 | L2 | pointerup / event-listener | el | chat, chat-search, global-search / bindConversations | src/web/app/chat-actions.js:420:7 |
-| EVT-0434 | L2 | keydown / event-listener | actions | chat, chat-search, global-search / bindConversations | src/web/app/chat-actions.js:426:7 |
-| EVT-0435 | L2 | click / event-property | el | chat, chat-search, global-search / bindConversations | src/web/app/chat-actions.js:434:54 |
-| EVT-0436 | L2 | click / event-property | overlay.querySelector('.message-reader') | chat, chat-search, global-search / readTextMessage | src/web/app/chat-actions.js:486:5 |
-| EVT-0437 | L2 | click / event-property | button | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:493:69 |
-| EVT-0438 | L2 | click / event-property | older | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:494:66 |
-| EVT-0439 | L2 | click / event-property | retry | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:495:71 |
-| EVT-0440 | L2 | click / event-property | newer | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:496:66 |
-| EVT-0441 | L2 | click / event-property | latest | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:497:69 |
-| EVT-0442 | L2 | click / event-property | cancelReply | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:498:79 |
-| EVT-0443 | L2 | click / event-property | button | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:500:7 |
-| EVT-0444 | L2 | click / event-property | newMessageNotice | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:538:7 |
-| EVT-0445 | L2 | click / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:540:62 |
-| EVT-0446 | L2 | click / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:541:56 |
-| EVT-0447 | L2 | click / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:542:60 |
-| EVT-0448 | L2 | pointerdown / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:549:7 |
-| EVT-0449 | L2 | pointermove / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:550:7 |
-| EVT-0450 | L2 | pointerup / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:551:7 |
-| EVT-0451 | L2 | contextmenu / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:553:7 |
-| EVT-0452 | L2 | click / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:554:7 |
-| EVT-0453 | L2 | dblclick / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:563:7 |
-| EVT-0454 | L2 | click / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:565:64 |
-| EVT-0455 | L2 | click / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:566:63 |
-| EVT-0456 | L2 | click / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:570:65 |
-| EVT-0457 | L2 | pointerdown / event-property | list | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:575:7 |
-| EVT-0458 | L2 | pointermove / event-property | list | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:576:7 |
-| EVT-0459 | L2 | click / event-property | list | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:578:7 |
-| EVT-0460 | L2 | contextmenu / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:590:7 |
-| EVT-0461 | L2 | pointerdown / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:591:7 |
-| EVT-0462 | L2 | pointermove / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:592:7 |
-| EVT-0463 | L2 | pointerup / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:593:7 |
-| EVT-0464 | L2 | click / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:594:7 |
-| EVT-0465 | L2 | dblclick / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:595:7 |
-| EVT-0466 | L2 | keydown / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:596:7 |
-| EVT-0467 | L2 | click / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:598:62 |
-| EVT-0468 | L2 | click / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:599:55 |
-| EVT-0469 | L2 | click / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:606:62 |
-| EVT-0470 | L2 | click / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:610:55 |
-| EVT-0471 | L2 | click / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:611:54 |
-| EVT-0472 | L2 | click / event-property | overlay.querySelector('[data-close]') | chat, chat-search, global-search / messageMenu | src/web/app/chat-actions.js:690:5 |
-| EVT-0473 | L2 | click / event-property | el | chat, chat-search, global-search / messageMenu | src/web/app/chat-actions.js:690:123 |
-| EVT-0474 | L2 | click / event-property | el | chat, chat-search, global-search / bindForwardDetails | src/web/app/chat-actions.js:709:63 |
-| EVT-0475 | L2 | click / event-property | el | chat, chat-search, global-search / bindForwardDetails | src/web/app/chat-actions.js:710:63 |
-| EVT-0476 | L2 | click / event-property | el | chat, chat-search, global-search / bindForwardDetails | src/web/app/chat-actions.js:711:64 |
-| EVT-0477 | L2 | change / event-listener | picker | chat, profile, stickers / chooseComposerFiles | src/web/app/media-upload.js:252:5 |
-| EVT-0478 | L2 | click / event-property | save | chat, profile, stickers / lightbox | src/web/app/media-upload.js:379:5 |
-| EVT-0479 | L2 | click / event-property | forward | chat, profile, stickers / lightbox | src/web/app/media-upload.js:380:5 |
-| EVT-0480 | L2 | click / event-property | favorite | chat, profile, stickers / lightbox | src/web/app/media-upload.js:388:5 |
-| EVT-0481 | L2 | click / event-property | box.querySelector('.lightbox-close') | chat, profile, stickers / lightbox | src/web/app/media-upload.js:395:5 |
-| EVT-0482 | L2 | click / event-property | stage | chat, profile, stickers / lightbox | src/web/app/media-upload.js:397:5 |
-| EVT-0483 | L2 | dblclick / event-property | stage | chat, profile, stickers / lightbox | src/web/app/media-upload.js:405:5 |
-| EVT-0484 | L2 | keydown / event-property | box | chat, profile, stickers / lightbox | src/web/app/media-upload.js:406:5 |
-| EVT-0485 | L2 | pointerdown / event-property | stage | chat, profile, stickers / lightbox | src/web/app/media-upload.js:417:5 |
-| EVT-0486 | L2 | pointermove / event-property | stage | chat, profile, stickers / lightbox | src/web/app/media-upload.js:424:5 |
-| EVT-0487 | L2 | pointerup / event-property | stage | chat, profile, stickers / lightbox | src/web/app/media-upload.js:434:5 |
-| EVT-0488 | L3 | click / event-property | sheet.querySelector('[data-copy-installation]') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / activateSkin | src/web/app/settings-pages.js:204:5 |
-| EVT-0489 | L3 | input / event-property | form | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindStatusEditor | src/web/app/settings-pages.js:246:5 |
-| EVT-0490 | L3 | change / event-property | form | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindStatusEditor | src/web/app/settings-pages.js:246:26 |
-| EVT-0491 | L3 | submit / event-property | form | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindStatusEditor | src/web/app/settings-pages.js:247:5 |
-| EVT-0492 | L3 | click / event-property | testNotice | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindAndroidKeepalive | src/web/app/settings-pages.js:307:19 |
-| EVT-0493 | L3 | click / event-listener | deps.view.querySelector('[data-keepalive-refresh]') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindAndroidKeepalive | src/web/app/settings-pages.js:314:5 |
-| EVT-0494 | L3 | click / event-property | button | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindAndroidKeepalive | src/web/app/settings-pages.js:315:77 |
-| EVT-0495 | L3 | change / event-property | runtimeSwitch | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindAndroidKeepalive | src/web/app/settings-pages.js:316:100 |
-| EVT-0496 | L3 | change / event-property | control | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindAndroidKeepalive | src/web/app/settings-pages.js:319:18 |
-| EVT-0497 | L3 | change / event-property | lockscreen | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindAndroidKeepalive | src/web/app/settings-pages.js:328:91 |
-| EVT-0498 | L3 | change / event-property | bubbles | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindAndroidKeepalive | src/web/app/settings-pages.js:329:82 |
-| EVT-0499 | L3 | change / event-property | pushToggle | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindWebNotifications | src/web/app/settings-pages.js:367:7 |
-| EVT-0500 | L3 | click / event-property | testBtn | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindWebNotifications | src/web/app/settings-pages.js:377:7 |
-| EVT-0501 | L3 | change / event-property | enabled | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindWebNotifications | src/web/app/settings-pages.js:393:7 |
-| EVT-0502 | L3 | change / event-property | name | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindWebNotifications | src/web/app/settings-pages.js:425:35 |
-| EVT-0503 | L3 | change / event-property | preview | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindWebNotifications | src/web/app/settings-pages.js:426:16 |
-| EVT-0504 | L3 | click / event-property | retry | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindWebNotifications | src/web/app/settings-pages.js:427:14 |
-| EVT-0505 | L3 | click / event-property | choose | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:480:5 |
-| EVT-0506 | L3 | change / event-property | file | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:481:5 |
-| EVT-0507 | L3 | click / event-property | form.querySelector('[data-avatar-remove]') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:500:5 |
-| EVT-0508 | L3 | input / event-property | pat | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileField | src/web/app/settings-pages.js:526:7 |
-| EVT-0509 | L3 | click / event-property | overlay.querySelector('[data-copy-checkup]') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / openConnectionDiagnostics | src/web/app/settings-pages.js:532:5 |
-| EVT-0510 | L3 | click / event-property | license | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindAboutCredits | src/web/app/settings-pages.js:551:5 |
-| EVT-0511 | L3 | toggle / event-property | details | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindAboutCredits | src/web/app/settings-pages.js:591:5 |
-| EVT-0512 | L3 | change / event-property | details | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindAboutCredits | src/web/app/settings-pages.js:592:5 |
-| EVT-0513 | L3 | click / event-property | pick | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:701:5 |
-| EVT-0514 | L3 | click / event-property | overlay.querySelector('#clear-chat-background') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:702:5 |
-| EVT-0515 | L3 | change / event-property | file | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:703:5 |
-| EVT-0516 | L3 | click / event-property | pick | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindProfileImage | src/web/app/settings-pages.js:731:5 |
-| EVT-0517 | L3 | change / event-property | file | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindProfileImage | src/web/app/settings-pages.js:732:5 |
-| EVT-0518 | L3 | click / event-property | remove | settings, profile, skins, about, role-config, contact-settings, contact-permissions / renderDraft | src/web/app/settings-pages.js:763:7 |
-| EVT-0519 | L3 | input / event-property | pat | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:834:5 |
-| EVT-0520 | L3 | input / event-property | roleNameInput | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:834:17 |
-| EVT-0521 | L3 | input / event-property | remark | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:834:39 |
-| EVT-0522 | L3 | input / event-property | roleNameInput | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:844:7 |
-| EVT-0523 | L3 | click / event-property | choose | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:876:7 |
-| EVT-0524 | L3 | click / event-property | clear | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:879:7 |
-| EVT-0525 | L3 | change / event-property | overlay.querySelector('[name=voiceEnabled]') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:901:5 |
-| EVT-0526 | L3 | change / event-property | picker | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:902:24 |
-| EVT-0527 | L3 | click / event-property | btn | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:918:12 |
-| EVT-0528 | L3 | change / event-property | input | settings, profile, skins, about, role-config, contact-settings, contact-permissions / pickBackup | src/web/app/settings-pages.js:961:5 |
-| EVT-0529 | L2 | click / event-property | retry | chat / paintTranscript | src/web/app/voice-session.js:43:68 |
-| EVT-0530 | L2 | click / event-property | button | chat / openVoiceConfirm | src/web/app/voice-session.js:275:69 |
-| EVT-0531 | L2 | click / event-property | card.querySelector('[data-voice-original]') | chat / openVoiceConfirm | src/web/app/voice-session.js:276:5 |
-| EVT-0532 | L2 | click / event-property | card.querySelector('[data-voice-confirm]') | chat / openVoiceConfirm | src/web/app/voice-session.js:277:5 |
-| EVT-0533 | L2 | input / event-property | card.querySelector('textarea') | chat / openVoiceConfirm | src/web/app/voice-session.js:278:5 |
-| EVT-0534 | L1 | touchstart / event-listener | shell | global/shared / create | src/web/core/view-stack.js:190:7 |
-| EVT-0535 | L1 | touchend / event-listener | shell | global/shared / create | src/web/core/view-stack.js:205:7 |
-| EVT-0536 | L1 | click / event-listener | shell | global/shared / create | src/web/core/view-stack.js:213:7 |
-| EVT-0537 | L1 | touchstart / event-listener | shell | global/shared / create | src/web/core/view-stack.js:243:7 |
-| EVT-0538 | L1 | touchend / event-listener | shell | global/shared / create | src/web/core/view-stack.js:253:7 |
+| EVT-0004 | L4 | click / event-property | desktop | /__android/settings / deliver | public/android-page.js:552:9 |
+| EVT-0005 | L4 | pointerdown / event-property | button | /__android/settings / createBanner | public/android-page.js:775:5 |
+| EVT-0006 | L4 | pointermove / event-property | button | /__android/settings / createBanner | public/android-page.js:782:5 |
+| EVT-0007 | L4 | pointerup / event-property | button | /__android/settings / createBanner | public/android-page.js:817:5 |
+| EVT-0008 | L4 | click / event-property | button | /__android/settings / createBanner | public/android-page.js:820:5 |
+| EVT-0009 | L4 | keydown / event-property | button | /__android/settings / createBanner | public/android-page.js:828:5 |
+| EVT-0010 | L4 | keydown / event-listener | document | /__android/settings / <top-level> | public/android-page.js:836:3 |
+| EVT-0011 | L4 | click / event-property | guideBtn | /__android/settings / syncIosInstallBanner | public/android-page.js:928:7 |
+| EVT-0012 | L4 | click / event-property | closeBtn | /__android/settings / syncIosInstallBanner | public/android-page.js:932:5 |
+| EVT-0013 | L4 | input / event-listener | document | /__android/settings / <top-level> | public/android-page.js:1301:3 |
+| EVT-0014 | L1 | click / event-property | toastEl | auth / toast | public/app.js:314:5 |
+| EVT-0015 | L1 | pointerdown / event-listener | dialog | global/shared / openChildDialog | public/app.js:658:5 |
+| EVT-0016 | L1 | click / event-listener | dialog | global/shared / openChildDialog | public/app.js:660:5 |
+| EVT-0017 | L1 | pointerdown / event-listener | overlay | global/shared / bindSheetBackdrop | public/app.js:811:5 |
+| EVT-0018 | L1 | click / event-listener | overlay | global/shared / bindSheetBackdrop | public/app.js:817:5 |
+| EVT-0019 | L1 | change / event-listener | document | global/shared / <top-level> | public/app.js:863:3 |
+| EVT-0020 | L1 | click / event-listener | el | auth / openModal | public/app.js:885:60 |
+| EVT-0021 | L1 | submit / event-listener | form | auth / openModal | public/app.js:887:5 |
+| EVT-0022 | L1 | change / event-property | input | auth / cleanup | public/app.js:979:7 |
+| EVT-0023 | L1 | change / event-property | input | global/shared / pickFiles | public/app.js:983:5 |
+| EVT-0024 | L1 | click / event-property | el | global/shared / actionSheet | public/app.js:1005:107 |
+| EVT-0025 | L1 | click / event-property | el | global/shared / actionSheet | public/app.js:1007:84 |
+| EVT-0026 | L1 | pointerdown / event-listener | dialog | global/shared / openPickerSheet | public/app.js:1042:25 |
+| EVT-0027 | L1 | click / event-listener | dialog | global/shared / openPickerSheet | public/app.js:1044:7 |
+| EVT-0028 | L1 | click / event-property | overlay.querySelector(':scope > .pipi-picker-mask') | global/shared / openPickerSheet | public/app.js:1055:7 |
+| EVT-0029 | L1 | click / event-property | button | global/shared / openPickerSheet | public/app.js:1057:60 |
+| EVT-0030 | L1 | click / event-property | el | auth / confirmDialog | public/app.js:1071:7 |
+| EVT-0031 | L1 | click / event-property | button | auth / confirmDialog | public/app.js:1073:5 |
+| EVT-0032 | L1 | touchstart / event-listener | document | global/shared / <top-level> | public/app.js:1286:5 |
+| EVT-0033 | L1 | pointerdown / event-listener | window | global/shared / <top-level> | public/app.js:1326:3 |
+| EVT-0034 | L1 | pointerup / event-listener | window | global/shared / holdMenuUntilRelease | public/app.js:1332:5 |
+| EVT-0035 | L1 | click / event-property | button | auth / bindChatFilters | public/app.js:1922:7 |
+| EVT-0036 | L1 | pointerdown / event-listener | document | global/shared / <top-level> | public/app.js:2548:3 |
+| EVT-0037 | L1 | click / event-listener | document | global/shared / <top-level> | public/app.js:2550:3 |
+| EVT-0038 | L1 | input / event-property | input | auth / bindFilterInput | public/app.js:2689:5 |
+| EVT-0039 | L1 | click / event-property | button | auth / bindContactIndex | public/app.js:2705:67 |
+| EVT-0040 | L1 | pointerdown / event-property | rail | auth / bindContactIndex | public/app.js:2707:5 |
+| EVT-0041 | L1 | pointermove / event-property | rail | auth / bindContactIndex | public/app.js:2707:220 |
+| EVT-0042 | L1 | change / event-property | view.querySelector('.skin-picker') | auth / bindMain | public/app.js:2720:7 |
+| EVT-0043 | L1 | click / event-property | button | auth / bindMain | public/app.js:2725:67 |
+| EVT-0044 | L1 | click / event-property | button | auth / bindMain | public/app.js:2726:68 |
+| EVT-0045 | L1 | click / event-property | el | auth / bindMain | public/app.js:2727:53 |
+| EVT-0046 | L1 | click / event-property | el | auth / bindMain | public/app.js:2728:61 |
+| EVT-0047 | L1 | click / event-property | el | auth / bindMain | public/app.js:2729:63 |
+| EVT-0048 | L1 | click / event-property | el | auth / bindMain | public/app.js:2733:68 |
+| EVT-0049 | L1 | change / event-property | chatDate | auth / bindMain | public/app.js:2734:72 |
+| EVT-0050 | L1 | click / event-property | clearChatDate | auth / bindMain | public/app.js:2735:89 |
+| EVT-0051 | L1 | click / event-property | el | auth / bindMain | public/app.js:2738:64 |
+| EVT-0052 | L1 | change / event-property | file | auth / bindMain | public/app.js:2741:119 |
+| EVT-0053 | L1 | click / event-listener | el | auth / bindActionButtons | public/app.js:2743:144 |
+| EVT-0054 | L1 | touchstart / event-listener | footer | auth / bindComposer | public/app.js:2933:7 |
+| EVT-0055 | L1 | touchend / event-listener | footer | auth / bindComposer | public/app.js:2944:7 |
+| EVT-0056 | L1 | submit / event-property | form | auth / bindComposer | public/app.js:2953:5 |
+| EVT-0057 | L1 | pointerdown / event-property | input | auth / bindComposer | public/app.js:2967:7 |
+| EVT-0058 | L1 | keyup / event-property | input | auth / bindComposer | public/app.js:2968:40 |
+| EVT-0059 | L1 | click / event-property | input | auth / bindComposer | public/app.js:2968:72 |
+| EVT-0060 | L1 | input / event-property | input | auth / bindComposer | public/app.js:2973:7 |
+| EVT-0061 | L1 | keydown / event-property | input | auth / bindComposer | public/app.js:2976:7 |
+| EVT-0062 | L1 | click / event-listener | removeEmoji | auth / bindComposer | public/app.js:3003:7 |
+| EVT-0063 | L1 | pointerdown / event-listener | removeEmoji | auth / bindComposer | public/app.js:3004:7 |
+| EVT-0064 | L1 | pointermove / event-listener | removeEmoji | auth / bindComposer | public/app.js:3015:9 |
+| EVT-0065 | L1 | contextmenu / event-listener | removeEmoji | auth / bindComposer | public/app.js:3016:9 |
+| EVT-0066 | L1 | click / event-property | el | auth / bindComposer | public/app.js:3020:60 |
+| EVT-0067 | L1 | click / event-property | el | auth / bindComposer | public/app.js:3021:55 |
+| EVT-0068 | L1 | click / event-property | el | auth / bindComposer | public/app.js:3022:59 |
+| EVT-0069 | L1 | click / event-property | el | auth / bindComposer | public/app.js:3024:57 |
+| EVT-0070 | L1 | change / event-property | stickerFile | auth / bindComposer | public/app.js:3025:74 |
+| EVT-0071 | L1 | pointerdown / event-property | drag | auth / bindComposer | public/app.js:3026:384 |
+| EVT-0072 | L1 | pointermove / event-property | drag | auth / bindComposer | public/app.js:3026:573 |
+| EVT-0073 | L1 | keydown / event-property | drag | auth / bindComposer | public/app.js:3026:662 |
+| EVT-0074 | L1 | change / event-property | file | auth / bindComposer | public/app.js:3028:13 |
+| EVT-0075 | L1 | pointerdown / event-listener | el | auth / bindComposer | public/app.js:3083:7 |
+| EVT-0076 | L1 | pointermove / event-listener | window | auth / bindComposer | public/app.js:3087:9 |
+| EVT-0077 | L1 | pointerup / event-listener | window | auth / bindComposer | public/app.js:3088:9 |
+| EVT-0078 | L1 | click / event-listener | el | auth / bindComposer | public/app.js:3091:7 |
+| EVT-0079 | L1 | click / event-property | banner.querySelector('button') | auth / paintConnectionMode | public/app.js:3371:7 |
+| EVT-0080 | L1 | click / event-property | view.querySelector('#phone-login-settings') | auth / renderAuth | public/app.js:3555:7 |
+| EVT-0081 | L1 | click / event-listener | view.querySelector('#retry-boot') | auth / renderAuth | public/app.js:3562:5 |
+| EVT-0082 | L1 | input / event-listener | form | auth / renderAuth | public/app.js:3565:5 |
+| EVT-0083 | L1 | submit / event-property | form | auth / renderAuth | public/app.js:3575:5 |
+| EVT-0084 | L1 | keydown / event-listener | document | global/shared / <top-level> | public/app.js:3987:3 |
+| EVT-0085 | L1 | keydown / event-listener | document | global/shared / <top-level> | public/browser-compat.js:106:5 |
+| EVT-0086 | L1 | pointerdown / event-property | shade | global/shared / dialog.showModal | public/browser-compat.js:144:11 |
+| EVT-0087 | L1 | click / event-property | shade | global/shared / dialog.showModal | public/browser-compat.js:146:11 |
+| EVT-0088 | L1 | keydown / event-listener | document | global/shared / <top-level> | public/browser-compat.js:176:3 |
+| EVT-0089 | L1 | pointerdown / event-property | backdrop | global/shared / sheet | public/classic-entries.js:17:5 |
+| EVT-0090 | L1 | click / event-property | backdrop | global/shared / sheet | public/classic-entries.js:19:5 |
+| EVT-0091 | L1 | click / event-property | copy | global/shared / card | public/classic-entries.js:31:5 |
+| EVT-0092 | L1 | click / event-property | button | global/shared / cards | public/classic-entries.js:46:7 |
+| EVT-0093 | L3 | click / event-property | retry | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / readPageConfig | public/engine-ui.js:157:7 |
+| EVT-0094 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindOutreachSettings | public/engine-ui.js:579:93 |
+| EVT-0095 | L3 | input / event-property | form | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindOutreachSettings | public/engine-ui.js:587:5 |
+| EVT-0096 | L3 | submit / event-property | form | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindOutreachSettings | public/engine-ui.js:593:5 |
+| EVT-0097 | L3 | input / event-property | form | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindScheduleSettings | public/engine-ui.js:640:5 |
+| EVT-0098 | L3 | submit / event-property | form | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindScheduleSettings | public/engine-ui.js:647:5 |
+| EVT-0099 | L3 | change / event-property | input | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:1068:67 |
+| EVT-0100 | L3 | change / event-property | nameInput | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:1074:5 |
+| EVT-0101 | L3 | input / event-property | capacityInput | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:1074:48 |
+| EVT-0102 | L3 | change / event-property | protocolInput | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:1074:94 |
+| EVT-0103 | L3 | change / event-property | form.elements.enabled | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindVoiceSettings | public/engine-ui.js:1079:5 |
+| EVT-0104 | L3 | submit / event-property | form | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindVoiceSettings | public/engine-ui.js:1082:5 |
+| EVT-0105 | L3 | click / event-listener | trigger | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bind | public/engine-ui.js:1122:9 |
+| EVT-0106 | L3 | input / event-listener | moduleForm.elements.maxInjectCount | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bind | public/engine-ui.js:1142:28 |
+| EVT-0107 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bind | public/engine-ui.js:1143:73 |
+| EVT-0108 | L3 | input / event-listener | moduleForm | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bind | public/engine-ui.js:1161:30 |
+| EVT-0109 | L3 | submit / event-property | moduleForm | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bind | public/engine-ui.js:1165:7 |
+| EVT-0110 | L3 | click / event-property | control | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindEngineActions | public/engine-ui.js:1197:68 |
+| EVT-0111 | L3 | click / event-property | edit | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindRoleStickers | public/engine-ui.js:1201:13 |
+| EVT-0112 | L3 | click / event-property | control | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindRoleStickers | public/engine-ui.js:1206:67 |
+| EVT-0113 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindReferences | public/engine-ui.js:1265:61 |
+| EVT-0114 | L3 | change / event-property | input | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindReferences | public/engine-ui.js:1269:14 |
+| EVT-0115 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindReferences | public/engine-ui.js:1281:21 |
+| EVT-0116 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindReferences | public/engine-ui.js:1282:25 |
+| EVT-0117 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindReferences | public/engine-ui.js:1283:12 |
+| EVT-0118 | L3 | click / event-property | retry | memories, providers / bindMemoryResults | public/engine-ui.js:1294:14 |
+| EVT-0119 | L3 | toggle / event-property | card | memories, providers / bindMemoryResults | public/engine-ui.js:1295:66 |
+| EVT-0120 | L3 | click / event-property | btn | memories, providers / bindMemoryResults | public/engine-ui.js:1306:61 |
+| EVT-0121 | L3 | click / event-property | btn | memories, providers / bindMemoryResults | public/engine-ui.js:1307:62 |
+| EVT-0122 | L3 | click / event-property | moreMonths | memories, providers / bindMemoryResults | public/engine-ui.js:1313:21 |
+| EVT-0123 | L3 | click / event-property | btn | memories, providers / bindMemoryResults | public/engine-ui.js:1320:61 |
+| EVT-0124 | L3 | click / event-property | btn | memories, providers / bindMemoryResults | public/engine-ui.js:1324:58 |
+| EVT-0125 | L3 | click / event-property | btn | memories, providers / bindMemoryResults | public/engine-ui.js:1328:58 |
+| EVT-0126 | L3 | click / event-property | btn | memories, providers / bindMemoryResults | public/engine-ui.js:1338:60 |
+| EVT-0127 | L3 | input / event-property | input | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindRecall | public/engine-ui.js:1353:5 |
+| EVT-0128 | L3 | submit / event-property | form | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindRecall | public/engine-ui.js:1354:5 |
+| EVT-0129 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindMemories | public/engine-ui.js:1380:58 |
+| EVT-0130 | L3 | click / event-property | manage | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindMemories | public/engine-ui.js:1382:15 |
+| EVT-0131 | L3 | submit / event-property | searchForm | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindMemories | public/engine-ui.js:1398:19 |
+| EVT-0132 | L3 | input / event-property | search | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindMemories | public/engine-ui.js:1400:21 |
+| EVT-0133 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindMemories | public/engine-ui.js:1401:61 |
+| EVT-0134 | L3 | change / event-property | fileInput | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindMemories | public/engine-ui.js:1430:18 |
+| EVT-0135 | L3 | submit / event-property | impForm | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindMemories | public/engine-ui.js:1455:16 |
+| EVT-0136 | L3 | change / event-listener | form | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / addRoleStickers | public/engine-ui.js:1489:7 |
+| EVT-0137 | L3 | click / event-property | control | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / addRoleStickers | public/engine-ui.js:1492:7 |
+| EVT-0138 | L4 | click / event-listener | grid | moments, moment-album, ledger, wallet, favorites, services / bindAlbumPhotos | public/features.js:127:5 |
+| EVT-0139 | L4 | click / event-listener | more | moments, moment-album, ledger, wallet, favorites, services / bindAlbumPhotos | public/features.js:157:5 |
+| EVT-0140 | L4 | click / selector-helper | [data-album-tab] | moments, moment-album, ledger, wallet, favorites, services / bindMomentAlbum | public/features.js:164:5 |
+| EVT-0141 | L4 | click / selector-helper | #moment-album-timeline | moments, moment-album, ledger, wallet, favorites, services / bindMomentAlbum | public/features.js:165:5 |
+| EVT-0142 | L4 | click / event-listener | results | moments, moment-album, ledger, wallet, favorites, services / searchOwnMoments | public/features.js:203:5 |
+| EVT-0143 | L4 | input / selector-helper | #moment-own-query | moments, moment-album, ledger, wallet, favorites, services / searchOwnMoments | public/features.js:211:5 |
+| EVT-0144 | L4 | click / event-property | fresh.querySelector('button') | moments, moment-album, ledger, wallet, favorites, services / patchMoments | public/features.js:358:138 |
+| EVT-0145 | L4 | change / selector-helper | [data-moment-tag] | moments, moment-album, ledger, wallet, favorites, services / pickMomentTags | public/features.js:429:5 |
+| EVT-0146 | L4 | change / selector-helper | [data-moment-choice] | moments, moment-album, ledger, wallet, favorites, services / pickMomentFriends | public/features.js:445:5 |
+| EVT-0147 | L4 | input / selector-helper | #moment-picker-query | moments, moment-album, ledger, wallet, favorites, services / pickMomentFriends | public/features.js:451:5 |
+| EVT-0148 | L4 | click / selector-helper | #moment-picker-tags | moments, moment-album, ledger, wallet, favorites, services / pickMomentFriends | public/features.js:458:5 |
+| EVT-0149 | L4 | click / selector-helper | [data-moment-privacy] | moments, moment-album, ledger, wallet, favorites, services / pickMomentPrivacy | public/features.js:471:5 |
+| EVT-0150 | L4 | click / selector-helper | #moment-privacy-contacts | moments, moment-album, ledger, wallet, favorites, services / pickMomentPrivacy | public/features.js:472:5 |
+| EVT-0151 | L4 | click / selector-helper | #moment-privacy-tags | moments, moment-album, ledger, wallet, favorites, services / pickMomentPrivacy | public/features.js:473:5 |
+| EVT-0152 | L4 | input / event-listener | input | moments, ledger, favorites, moment-album / fitWritingArea | public/features.js:490:5 |
+| EVT-0153 | L4 | input / event-listener | postText | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:523:5 |
+| EVT-0154 | L4 | click / selector-helper | [data-preview-image] | moments, ledger, favorites, moment-album / drawImages | public/features.js:528:7 |
+| EVT-0155 | L4 | click / selector-helper | [data-remove-image] | moments, ledger, favorites, moment-album / drawImages | public/features.js:529:7 |
+| EVT-0156 | L4 | click / selector-helper | [data-move-image] | moments, ledger, favorites, moment-album / drawImages | public/features.js:530:7 |
+| EVT-0157 | L4 | change / selector-helper | #moment-image-input | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:533:5 |
+| EVT-0158 | L4 | click / selector-helper | #moment-visibility | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:552:5 |
+| EVT-0159 | L4 | click / selector-helper | #moment-mention | moments, moment-album, ledger, wallet, favorites, services / composeMoment | public/features.js:565:5 |
+| EVT-0160 | L4 | change / selector-helper | #moment-role-filter | moments, moment-album, ledger, wallet, favorites, services / manageMoments | public/features.js:583:5 |
+| EVT-0161 | L4 | click / selector-helper | #moment-generate | moments, moment-album, ledger, wallet, favorites, services / manageMoments | public/features.js:590:5 |
+| EVT-0162 | L4 | click / selector-helper | #moment-cover-full | moments, moment-album, ledger, wallet, favorites, services / updatePreview | public/features.js:609:7 |
+| EVT-0163 | L4 | click / event-property | change | moments, moment-album, ledger, wallet, favorites, services / previewCover | public/features.js:631:5 |
+| EVT-0164 | L4 | change / event-property | input | moments, moment-album, ledger, wallet, favorites, services / previewCover | public/features.js:636:5 |
+| EVT-0165 | L4 | click / selector-helper | [data-notification-moment] | moments, moment-album, ledger, wallet, favorites, services / momentNotifications | public/features.js:694:5 |
+| EVT-0166 | L4 | click / event-listener | document | moments, ledger, favorites, moment-album / commentMoment | public/features.js:898:5 |
+| EVT-0167 | L4 | input / event-listener | input | moments, ledger, favorites, moment-album / commentMoment | public/features.js:899:5 |
+| EVT-0168 | L4 | keydown / event-listener | bar | moments, ledger, favorites, moment-album / commentMoment | public/features.js:900:5 |
+| EVT-0169 | L4 | submit / event-listener | bar | moments, ledger, favorites, moment-album / commentMoment | public/features.js:913:5 |
+| EVT-0170 | L4 | pointerdown / event-listener | camera | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:946:7 |
+| EVT-0171 | L4 | pointermove / event-listener | camera | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:951:7 |
+| EVT-0172 | L4 | pointerup / event-listener | camera | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:954:7 |
+| EVT-0173 | L4 | touchend / event-listener | camera | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:957:7 |
+| EVT-0174 | L4 | contextmenu / event-listener | camera | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:958:7 |
+| EVT-0175 | L4 | click / event-listener | camera | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:959:7 |
+| EVT-0176 | L4 | click / selector-helper | #moment-own-search | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:975:7 |
+| EVT-0177 | L4 | click / selector-helper | #moment-own-more | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:976:7 |
+| EVT-0178 | L4 | click / selector-helper | #moment-publish-public | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:981:7 |
+| EVT-0179 | L4 | click / selector-helper | #moment-publish-private | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:982:7 |
+| EVT-0180 | L4 | pointerdown / event-listener | document | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:985:5 |
+| EVT-0181 | L4 | click / selector-helper | #moment-cover | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:988:5 |
+| EVT-0182 | L4 | click / selector-helper | #moment-unread-pill | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:989:5 |
+| EVT-0183 | L4 | click / event-listener | profile | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:996:7 |
+| EVT-0184 | L4 | keydown / event-listener | profile | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:997:7 |
+| EVT-0185 | L4 | click / selector-helper | [data-album-moment] | moments, moment-album, ledger, wallet, favorites, services / bindMoments | public/features.js:999:5 |
+| EVT-0186 | L4 | click / selector-helper | [data-album-moment] | moments, ledger, favorites, moment-album / append | public/features.js:1012:9 |
+| EVT-0187 | L4 | click / event-listener | button | moments, moment-album, ledger, wallet, favorites, services / bindMomentPaging | public/features.js:1025:5 |
+| EVT-0188 | L4 | pointerdown / event-listener | node | moments, ledger, favorites, moment-album / bindMomentCards | public/features.js:1053:9 |
+| EVT-0189 | L4 | pointermove / event-listener | node | moments, ledger, favorites, moment-album / bindMomentCards | public/features.js:1054:9 |
+| EVT-0190 | L4 | contextmenu / event-listener | node | moments, ledger, favorites, moment-album / bindMomentCards | public/features.js:1056:9 |
+| EVT-0191 | L4 | click / event-listener | node | moments, ledger, favorites, moment-album / bindMomentCards | public/features.js:1057:9 |
+| EVT-0192 | L4 | keydown / event-listener | node | moments, ledger, favorites, moment-album / bindMomentCards | public/features.js:1058:9 |
+| EVT-0193 | L4 | click / selector-helper | .moment-expand | moments, ledger, favorites, moment-album / bindMomentCards | public/features.js:1062:5 |
+| EVT-0194 | L4 | toggle / selector-helper | .moment-actions | moments, ledger, favorites, moment-album / bindMomentCards | public/features.js:1063:5 |
+| EVT-0195 | L4 | click / selector-helper | [data-like] | moments, ledger, favorites, moment-album / bindMomentCards | public/features.js:1064:5 |
+| EVT-0196 | L4 | click / selector-helper | [data-delete-moment] | moments, ledger, favorites, moment-album / bindMomentCards | public/features.js:1073:5 |
+| EVT-0197 | L4 | click / selector-helper | [data-photo] | moments, ledger, favorites, moment-album / bindMomentCards | public/features.js:1074:5 |
+| EVT-0198 | L4 | click / selector-helper | [data-comment] | moments, ledger, favorites, moment-album / bindMomentComments | public/features.js:1077:5 |
+| EVT-0199 | L4 | click / selector-helper | #ledger-delete | moments, moment-album, ledger, wallet, favorites, services / editLedger | public/features.js:1113:5 |
+| EVT-0200 | L4 | change / selector-helper | #receipt-file | moments, moment-album, ledger, wallet, favorites, services / recognizeLedger | public/features.js:1141:5 |
+| EVT-0201 | L4 | change / event-listener | checkbox | moments, moment-album, ledger, wallet, favorites, services / recognizeLedger | public/features.js:1156:78 |
+| EVT-0202 | L4 | click / selector-helper | #ledger-add | moments, moment-album, ledger, wallet, favorites, services / bindLedger | public/features.js:1185:5 |
+| EVT-0203 | L4 | click / selector-helper | #ledger-recognize | moments, moment-album, ledger, wallet, favorites, services / bindLedger | public/features.js:1185:53 |
+| EVT-0204 | L4 | click / selector-helper | [data-ledger] | moments, moment-album, ledger, wallet, favorites, services / bindLedger | public/features.js:1186:5 |
+| EVT-0205 | L4 | change / selector-helper | #ledger-month | moments, moment-album, ledger, wallet, favorites, services / bindLedger | public/features.js:1187:5 |
+| EVT-0206 | L4 | change / selector-helper | #ledger-category | moments, moment-album, ledger, wallet, favorites, services / bindLedger | public/features.js:1188:5 |
+| EVT-0207 | L4 | change / selector-helper | #ledger-flow | moments, moment-album, ledger, wallet, favorites, services / bindLedger | public/features.js:1189:5 |
+| EVT-0208 | L4 | click / selector-helper | #wallet-details | moments, moment-album, ledger, wallet, favorites, services / walletBalance | public/features.js:1243:5 |
+| EVT-0209 | L4 | click / selector-helper | [data-wallet-transaction] | moments, moment-album, ledger, wallet, favorites, services / bind | public/features.js:1274:103 |
+| EVT-0210 | L4 | click / selector-helper | #payment-detail-bill | moments, moment-album, ledger, wallet, favorites, services / bindWalletTransaction | public/features.js:1297:5 |
+| EVT-0211 | L4 | click / selector-helper | [data-payment-handle] | moments, moment-album, ledger, wallet, favorites, services / bindWalletTransaction | public/features.js:1308:5 |
+| EVT-0212 | L4 | click / selector-helper | [data-wallet-person] | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1345:7 |
+| EVT-0213 | L4 | click / selector-helper | #transfer-note-editor | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1402:7 |
+| EVT-0214 | L4 | click / selector-helper | [data-note-cancel] | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1407:7 |
+| EVT-0215 | L4 | click / selector-helper | #transfer-note-save | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1408:7 |
+| EVT-0216 | L4 | keydown / event-listener | noteDialog | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1416:7 |
+| EVT-0217 | L4 | input / event-listener | form?.elements.amount | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1437:5 |
+| EVT-0218 | L4 | click / event-listener | pad | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1447:5 |
+| EVT-0219 | L4 | click / selector-helper | [data-pay-focus] | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1460:5 |
+| EVT-0220 | L4 | click / selector-helper | #redpacket-cover | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1462:5 |
+| EVT-0221 | L4 | keydown / event-listener | form | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1463:5 |
+| EVT-0222 | L4 | click / event-listener | form.querySelector('.wallet-pay-page') | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1470:5 |
+| EVT-0223 | L4 | click / event-listener | preview.querySelector('button') | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1481:5 |
+| EVT-0224 | L4 | input / event-listener | contentBox.querySelector('input') | moments, moment-album, ledger, wallet, favorites, services / drawStickers | public/features.js:1494:9 |
+| EVT-0225 | L4 | click / selector-helper | #redpacket-emoji | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1497:5 |
+| EVT-0226 | L4 | click / event-listener | stickerPanel | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1498:5 |
+| EVT-0227 | L4 | change / selector-helper | [data-packet-upload] | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1510:5 |
+| EVT-0228 | L4 | click / selector-helper | #wallet-balance | moments, moment-album, ledger, wallet, favorites, services / bindWallet | public/features.js:1519:5 |
+| EVT-0229 | L4 | click / selector-helper | [data-favorite-audio] | moments, ledger, favorites, moment-album / bindFavoriteMedia | public/features.js:1595:5 |
+| EVT-0230 | L4 | click / selector-helper | .favorite-image-button | moments, ledger, favorites, moment-album / bindFavoriteMedia | public/features.js:1636:5 |
+| EVT-0231 | L4 | click / event-property | button | moments, ledger, favorites, moment-album / paintFavoriteDetail | public/features.js:1657:5 |
+| EVT-0232 | L4 | input / event-listener | form | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1695:5 |
+| EVT-0233 | L4 | click / selector-helper | [data-note-preview] | moments, ledger, favorites, moment-album / drawImages | public/features.js:1698:7 |
+| EVT-0234 | L4 | click / selector-helper | [data-note-remove] | moments, ledger, favorites, moment-album / drawImages | public/features.js:1699:7 |
+| EVT-0235 | L4 | change / selector-helper | #note-image-input | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1704:5 |
+| EVT-0236 | L4 | click / selector-helper | #note-add-todo | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1718:5 |
+| EVT-0237 | L4 | click / event-listener | form.querySelector('#note-todos') | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1719:5 |
+| EVT-0238 | L4 | click / event-property | add | moments, moment-album, ledger, wallet, favorites, services / bindFavorites | public/features.js:1750:243 |
+| EVT-0239 | L4 | click / selector-helper | #favorite-select | moments, moment-album, ledger, wallet, favorites, services / bindFavorites | public/features.js:1771:5 |
+| EVT-0240 | L4 | click / selector-helper | #favorite-select-all | moments, moment-album, ledger, wallet, favorites, services / bindFavorites | public/features.js:1772:5 |
+| EVT-0241 | L4 | click / selector-helper | #favorite-delete-selected | moments, moment-album, ledger, wallet, favorites, services / bindFavorites | public/features.js:1778:5 |
+| EVT-0242 | L4 | keydown / event-listener | card | moments, ledger, favorites, moment-album / bindCards | public/features.js:1785:9 |
+| EVT-0243 | L4 | click / event-listener | card | moments, ledger, favorites, moment-album / bindCards | public/features.js:1790:26 |
+| EVT-0244 | L4 | pointerdown / event-listener | card | moments, ledger, favorites, moment-album / bindCards | public/features.js:1798:9 |
+| EVT-0245 | L4 | pointermove / event-listener | card | moments, ledger, favorites, moment-album / bindCards | public/features.js:1799:9 |
+| EVT-0246 | L4 | pointerup / event-listener | card | moments, ledger, favorites, moment-album / bindCards | public/features.js:1800:9 |
+| EVT-0247 | L4 | touchend / event-listener | card | moments, ledger, favorites, moment-album / bindCards | public/features.js:1804:9 |
+| EVT-0248 | L4 | contextmenu / event-listener | card | moments, ledger, favorites, moment-album / bindCards | public/features.js:1805:9 |
+| EVT-0249 | L4 | click / event-listener | card | moments, ledger, favorites, moment-album / bindCards | public/features.js:1806:9 |
+| EVT-0250 | L4 | click / event-listener | card | moments, ledger, favorites, moment-album / bindCards | public/features.js:1807:9 |
+| EVT-0251 | L4 | input / selector-helper | #favorite-search | moments, moment-album, ledger, wallet, favorites, services / bindFavorites | public/features.js:1838:5 |
+| EVT-0252 | L4 | click / selector-helper | [data-favorite-kind] | moments, moment-album, ledger, wallet, favorites, services / bindFavorites | public/features.js:1839:5 |
+| EVT-0253 | L4 | click / selector-helper | [data-feature-view] | moments, moment-album, ledger, wallet, favorites, services / bindCommon | public/features.js:1849:5 |
+| EVT-0254 | L4 | click / selector-helper | [data-coming] | moments, moment-album, ledger, wallet, favorites, services / bindCommon | public/features.js:1850:5 |
+| EVT-0255 | L4 | click / event-listener | notice.querySelector('#dismiss-notice') | first-use-notice / show | public/first-use-notice.js:72:5 |
+| EVT-0256 | L4 | pointerdown / event-listener | notice | first-use-notice / show | public/first-use-notice.js:77:5 |
+| EVT-0257 | L4 | click / event-listener | notice | first-use-notice / show | public/first-use-notice.js:78:5 |
+| EVT-0258 | L4 | pointerdown / event-listener | shade | first-use-notice / present | public/first-use-notice.js:93:9 |
+| EVT-0259 | L4 | click / event-listener | shade | first-use-notice / present | public/first-use-notice.js:95:9 |
+| EVT-0260 | L1 | click / event-property | area | global/shared / bind | public/history-search.js:53:5 |
+| EVT-0261 | L3 | click / event-property | clear | role-config:basic / bind | public/life-basic.js:83:7 |
+| EVT-0262 | L3 | input / event-property | root | role-config:basic / bind | public/life-basic.js:95:5 |
+| EVT-0263 | L3 | change / event-property | root.querySelector('[data-basic-voice-toggle]') | role-config:basic / bind | public/life-basic.js:110:5 |
+| EVT-0264 | L3 | keydown / event-listener | dialog | profile, role-config / pick | public/life-crop.js:336:7 |
+| EVT-0265 | L3 | click / event-property | cancelBtn | profile, role-config / pick | public/life-crop.js:337:7 |
+| EVT-0266 | L3 | click / event-property | resetBtn | profile, role-config / pick | public/life-crop.js:338:7 |
+| EVT-0267 | L3 | click / event-property | confirmBtn | profile, role-config / pick | public/life-crop.js:346:7 |
+| EVT-0268 | L3 | click / event-property | originalBtn | profile, role-config / pick | public/life-crop.js:363:9 |
+| EVT-0269 | L3 | input / event-property | range | profile, role-config / pick | public/life-crop.js:378:7 |
+| EVT-0270 | L3 | pointerdown / event-property | canvas | profile, role-config / pick | public/life-crop.js:395:7 |
+| EVT-0271 | L3 | pointermove / event-property | canvas | profile, role-config / pick | public/life-crop.js:411:7 |
+| EVT-0272 | L3 | pointerup / event-property | canvas | profile, role-config / pick | public/life-crop.js:451:7 |
+| EVT-0273 | L3 | keydown / event-property | canvas | profile, role-config / pick | public/life-crop.js:461:7 |
+| EVT-0274 | L3 | click / event-property | mask | role-config, life-workbench / openLifeView | public/life-ui.js:149:5 |
+| EVT-0275 | L3 | click / event-property | dialog.querySelector('.life-album-month-options') | role-config, life-workbench / monthPicker | public/life-ui.js:256:5 |
+| EVT-0276 | L3 | click / event-property | body | role-config, life-workbench / openAlbumDay | public/life-ui.js:345:5 |
+| EVT-0277 | L3 | click / event-property | button | role-config, life-workbench / perform | public/life-ui.js:573:77 |
+| EVT-0278 | L3 | submit / event-listener | dialog.querySelector('form') | role-config, life-workbench / perform | public/life-ui.js:584:7 |
+| EVT-0279 | L3 | click / event-property | button | role-config, life-workbench / bind | public/life-ui.js:654:41 |
+| EVT-0280 | L3 | click / event-property | el | role-config, life-workbench / bind | public/life-ui.js:673:60 |
+| EVT-0281 | L3 | click / event-property | el | role-config, life-workbench / bind | public/life-ui.js:674:61 |
+| EVT-0282 | L3 | click / event-property | el | role-config, life-workbench / bind | public/life-ui.js:678:65 |
+| EVT-0283 | L3 | click / event-property | pick | role-config, life-workbench / bind | public/life-ui.js:683:7 |
+| EVT-0284 | L3 | change / event-property | input | role-config, life-workbench / bind | public/life-ui.js:684:7 |
+| EVT-0285 | L3 | change / event-property | el | role-config, life-workbench / bind | public/life-ui.js:710:71 |
+| EVT-0286 | L3 | change / event-property | el | role-config, life-workbench / bind | public/life-ui.js:714:79 |
+| EVT-0287 | L3 | input / event-property | el | role-config, life-workbench / bind | public/life-ui.js:729:60 |
+| EVT-0288 | L3 | input / event-property | el | role-config, life-workbench / bind | public/life-ui.js:743:57 |
+| EVT-0289 | L3 | click / event-property | button | role-config, life-workbench / bind | public/life-ui.js:753:9 |
+| EVT-0290 | L3 | toggle / event-property | el | role-config, life-workbench / bind | public/life-ui.js:759:61 |
+| EVT-0291 | L3 | click / event-property | input | engine-home, providers / bindImmediate | public/model-settings.js:73:78 |
+| EVT-0292 | L3 | click / event-property | input | engine-home, providers / singleChoiceSheet | public/model-settings.js:91:57 |
+| EVT-0293 | L3 | click / event-property | button | engine-home, providers / bind | public/model-settings.js:449:68 |
+| EVT-0294 | L3 | click / event-property | pool | engine-home, providers / bind | public/model-settings.js:453:13 |
+| EVT-0295 | L3 | click / event-property | addBtn | engine-home, providers / bind | public/model-settings.js:461:15 |
+| EVT-0296 | L3 | click / event-property | button | engine-home, providers / bind | public/model-settings.js:462:69 |
+| EVT-0297 | L3 | click / event-property | button | engine-home, providers / bind | public/model-settings.js:466:67 |
+| EVT-0298 | L3 | click / event-property | view.querySelector('#model-relay') | engine-home, providers / bind | public/model-settings.js:474:5 |
+| EVT-0299 | L3 | input / event-property | root.querySelector('#model-provider-search') | engine-home, providers / chooseProvider | public/model-settings.js:482:5 |
+| EVT-0300 | L3 | click / event-property | button | engine-home, providers / chooseProvider | public/model-settings.js:487:62 |
+| EVT-0301 | L3 | click / event-property | discard | engine-home, providers / bindCard | public/model-settings.js:594:5 |
+| EVT-0302 | L3 | toggle / event-listener | options | engine-home, providers / bindCard | public/model-settings.js:601:5 |
+| EVT-0303 | L3 | input / event-property | form | engine-home, providers / bindCard | public/model-settings.js:602:5 |
+| EVT-0304 | L3 | click / event-property | fetchButton | engine-home, providers / bindCard | public/model-settings.js:630:5 |
+| EVT-0305 | L3 | click / event-property | form.querySelector('[data-provider-manual]') | engine-home, providers / bindCard | public/model-settings.js:657:5 |
+| EVT-0306 | L3 | click / event-property | body | engine-home, providers / bindCard | public/model-settings.js:658:5 |
+| EVT-0307 | L3 | change / event-property | form | engine-home, providers / bindCard | public/model-settings.js:795:5 |
+| EVT-0308 | L3 | submit / event-property | form | engine-home, providers / bindCard | public/model-settings.js:797:5 |
+| EVT-0309 | L3 | change / event-property | input | engine-home, providers / paint | public/model-settings.js:978:70 |
+| EVT-0310 | L3 | click / event-property | control | engine-home, providers / paint | public/model-settings.js:979:70 |
+| EVT-0311 | L3 | click / event-property | connection | engine-home, providers / bindPreferences | public/model-settings.js:998:19 |
+| EVT-0312 | L3 | toggle / event-property | advFold | engine-home, providers / bindPreferences | public/model-settings.js:1010:78 |
+| EVT-0313 | L3 | toggle / event-property | details | engine-home, providers / bindPreferences | public/model-settings.js:1011:79 |
+| EVT-0314 | L3 | click / event-property | control | engine-home, providers / bindPreferences | public/model-settings.js:1012:69 |
+| EVT-0315 | L3 | click / event-property | btn | engine-home, providers / bindPreferences | public/model-settings.js:1013:65 |
+| EVT-0316 | L3 | click / event-property | form.querySelector('summary') | engine-home, providers / bindPreferences | public/model-settings.js:1025:5 |
+| EVT-0317 | L3 | input / event-property | input | engine-home, providers / bindPreferences | public/model-settings.js:1031:5 |
+| EVT-0318 | L3 | submit / event-property | form | engine-home, providers / bindPreferences | public/model-settings.js:1038:5 |
+| EVT-0319 | L3 | click / event-property | warningButton | engine-home, providers / editRelay | public/model-settings.js:1125:5 |
+| EVT-0320 | L3 | input / event-property | root | engine-home, providers / editRelay | public/model-settings.js:1129:5 |
+| EVT-0321 | L3 | click / event-property | results | role-personas, role-persona-detail / chooseCity | public/personas.js:393:5 |
+| EVT-0322 | L3 | input / event-property | field | role-personas, role-persona-detail / chooseCity | public/personas.js:397:5 |
+| EVT-0323 | L3 | keydown / event-property | field | role-personas, role-persona-detail / chooseCity | public/personas.js:398:5 |
+| EVT-0324 | L3 | click / event-property | clear | role-personas, role-persona-detail / chooseCity | public/personas.js:403:5 |
+| EVT-0325 | L3 | click / event-property | input | role-personas, role-persona-detail / draw | public/personas.js:426:57 |
+| EVT-0326 | L3 | click / event-property | root.querySelector('[data-primary]') | role-personas, role-persona-detail / picture | public/personas.js:480:14 |
+| EVT-0327 | L3 | click / event-property | root.querySelector('[data-change]') | role-personas, role-persona-detail / picture | public/personas.js:481:5 |
+| EVT-0328 | L3 | click / event-property | root.querySelector('[data-remove]') | role-personas, role-persona-detail / picture | public/personas.js:482:5 |
+| EVT-0329 | L3 | input / event-property | field | role-personas, role-persona-detail / writePrompt | public/personas.js:514:13 |
+| EVT-0330 | L3 | click / event-property | upload | role-personas, role-persona-detail / writePrompt | public/personas.js:518:5 |
+| EVT-0331 | L3 | click / event-property | el | role-personas, role-persona-detail / pickForFriend | public/personas.js:560:58 |
+| EVT-0332 | L3 | click / event-property | copyBtn | role-personas, role-persona-detail / openMarketActivation | public/personas.js:747:18 |
+| EVT-0333 | L3 | click / event-property | el | role-personas, role-persona-detail / wire | public/personas.js:763:76 |
+| EVT-0334 | L3 | input / event-property | input | role-personas, role-persona-detail / bind | public/personas.js:813:7 |
+| EVT-0335 | L3 | input / event-property | name | role-personas, role-persona-detail / edit | public/personas.js:836:5 |
+| EVT-0336 | L3 | input / event-property | prompt | role-personas, role-persona-detail / edit | public/personas.js:837:5 |
+| EVT-0337 | L3 | click / event-property | upload | role-personas, role-persona-detail / edit | public/personas.js:838:5 |
+| EVT-0338 | L3 | change / event-property | file | role-personas, role-persona-detail / edit | public/personas.js:839:5 |
+| EVT-0339 | L3 | click / event-property | dialog.querySelector('[data-cancel]') | role-personas, role-persona-detail / file.onchange | public/personas.js:850:11 |
+| EVT-0340 | L3 | click / event-property | dialog.querySelector('[data-replace]') | role-personas, role-persona-detail / file.onchange | public/personas.js:851:11 |
+| EVT-0341 | L3 | change / event-property | form.elements.rolePersonaId | role-personas, role-persona-detail / editRolePrompt | public/personas.js:911:5 |
+| EVT-0342 | L1 | keydown / event-listener | window | global/shared / <top-level> | public/phone-frame.js:45:5 |
+| EVT-0343 | L1 | change / event-listener | desktopPointer | global/shared / <top-level> | public/phone-frame.js:226:3 |
+| EVT-0344 | L1 | click / event-property | button | global/shared / open | public/picker-sheet.js:55:72 |
+| EVT-0345 | L1 | click / event-property | calendar.querySelector('[data-picker-prev]') | global/shared / paint | public/picker-sheet.js:79:9 |
+| EVT-0346 | L1 | click / event-property | calendar.querySelector('[data-picker-next]') | global/shared / paint | public/picker-sheet.js:80:9 |
+| EVT-0347 | L1 | click / event-property | button | global/shared / paint | public/picker-sheet.js:81:74 |
+| EVT-0348 | L1 | click / event-property | button | global/shared / openTime | public/picker-sheet.js:93:68 |
+| EVT-0349 | L1 | click / event-property | button | global/shared / openTime | public/picker-sheet.js:94:70 |
+| EVT-0350 | L1 | click / event-property | confirm | global/shared / openTime | public/picker-sheet.js:95:7 |
+| EVT-0351 | L1 | click / event-listener | document | global/shared / <top-level> | public/picker-sheet.js:99:3 |
+| EVT-0352 | L3 | click / event-property | region | role-reminders, engine-module:scheduler / bindOverview | public/reminder-ui.js:83:5 |
+| EVT-0353 | L3 | change / event-property | option | role-reminders, engine-module:scheduler / openEditor | public/reminder-ui.js:218:64 |
+| EVT-0354 | L3 | click / event-property | button | role-reminders, engine-module:scheduler / bind | public/reminder-ui.js:224:83 |
+| EVT-0355 | L3 | click / event-property | button | role-config:schedule, role-schedule / bindSleepProfile | public/schedule-ui.js:16:67 |
+| EVT-0356 | L3 | click / event-property | dialog.querySelector('[data-wardrobe-cancel]') | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:75:5 |
+| EVT-0357 | L3 | submit / event-property | dialog.querySelector('form') | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:76:5 |
+| EVT-0358 | L3 | click / event-property | pick | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:116:5 |
+| EVT-0359 | L3 | change / event-property | file | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:117:5 |
+| EVT-0360 | L3 | click / event-property | recognize | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:131:5 |
+| EVT-0361 | L3 | click / event-property | b | role-config:schedule, role-schedule / bind | public/schedule-ui.js:150:181 |
+| EVT-0362 | L3 | click / event-property | b | role-config:schedule, role-schedule / bind | public/schedule-ui.js:150:561 |
+| EVT-0363 | L3 | input / event-property | day | role-config:schedule, role-schedule / bind | public/schedule-ui.js:156:7 |
+| EVT-0364 | L3 | submit / event-property | history | role-config:schedule, role-schedule / bind | public/schedule-ui.js:157:7 |
+| EVT-0365 | L3 | submit / event-property | profile | role-config:schedule, role-schedule / bind | public/schedule-ui.js:159:70 |
+| EVT-0366 | L3 | submit / event-property | settings | role-config:schedule, role-schedule / bind | public/schedule-ui.js:159:335 |
+| EVT-0367 | L3 | input / event-property | form.elements.day | role-config:schedule, role-schedule / bindInline | public/schedule-ui.js:172:5 |
+| EVT-0368 | L3 | submit / event-property | form | role-config:schedule, role-schedule / bindInline | public/schedule-ui.js:173:5 |
+| EVT-0369 | L4 | input / event-listener | form | stickers, role-stickers / openDetail | public/stickers.js:17:32 |
+| EVT-0370 | L4 | click / event-property | button | stickers, role-stickers / openDetail | public/stickers.js:18:15 |
+| EVT-0371 | L4 | click / event-property | button | stickers, role-stickers / bind | public/stickers.js:67:68 |
+| EVT-0372 | L4 | click / event-property | complete | stickers, role-stickers / bind | public/stickers.js:69:17 |
+| EVT-0373 | L3 | click / event-listener | document.querySelector('[data-storage-choose]') | storage / bind | public/storage-ui.js:67:19 |
+| EVT-0374 | L3 | click / event-listener | document.querySelector('[data-storage-save]') | storage / bind | public/storage-ui.js:67:101 |
+| EVT-0375 | L3 | click / event-listener | document.querySelector('[data-storage-retry]') | storage / bind | public/storage-ui.js:67:179 |
+| EVT-0376 | L3 | click / event-listener | document.querySelector('[data-native-cache-clear]') | storage / bind | public/storage-ui.js:67:269 |
+| EVT-0377 | L3 | click / event-listener | document.querySelector('[data-native-cache-retry]') | storage / bind | public/storage-ui.js:67:365 |
+| EVT-0378 | L3 | click / event-listener | summary | about, settings / bindAbout | public/updates.js:74:7 |
+| EVT-0379 | L3 | click / event-property | checkButton | about, settings / bindAbout | public/updates.js:207:5 |
+| EVT-0380 | L3 | click / event-property | reloadButton | about, settings / bindAbout | public/updates.js:208:5 |
+| EVT-0381 | L3 | click / event-property | installButton | about, settings / bindAbout | public/updates.js:209:5 |
+| EVT-0382 | L3 | toggle / event-property | entry | about, settings / bindAbout | public/updates.js:234:5 |
+| EVT-0383 | L4 | click / event-property | button | engine-usage / bindRecords | public/usage-ui.js:209:91 |
+| EVT-0384 | L4 | click / event-property | button | engine-usage / bind | public/usage-ui.js:217:67 |
+| EVT-0385 | L4 | click / event-property | button | engine-usage / bind | public/usage-ui.js:218:70 |
+| EVT-0386 | L4 | toggle / event-property | details | engine-usage / bind | public/usage-ui.js:226:54 |
+| EVT-0387 | L4 | input / event-property | search | engine-usage / bind | public/usage-ui.js:227:48 |
+| EVT-0388 | L2 | keydown / event-listener | document | chat / start | public/voice-hold.js:107:7 |
+| EVT-0389 | L2 | pointermove / event-listener | window | chat / start | public/voice-hold.js:112:9 |
+| EVT-0390 | L2 | pointerup / event-listener | window | chat / start | public/voice-hold.js:117:9 |
+| EVT-0391 | L2 | pointerdown / event-listener | button | chat / bind | public/voice-hold.js:194:5 |
+| EVT-0392 | L2 | contextmenu / event-listener | button | chat / bind | public/voice-hold.js:199:5 |
+| EVT-0393 | L2 | keydown / event-listener | button | chat / bind | public/voice-hold.js:200:5 |
+| EVT-0394 | L2 | keyup / event-listener | button | chat / bind | public/voice-hold.js:209:5 |
+| EVT-0395 | L3 | click / event-property | node.querySelector('[data-wardrobe-remove]') | role-config:wardrobe / addRow | public/wardrobe-import.js:123:7 |
+| EVT-0396 | L3 | click / event-property | node.querySelector('[data-wardrobe-retry]') | role-config:wardrobe / addRow | public/wardrobe-import.js:126:7 |
+| EVT-0397 | L3 | input / event-property | node.querySelector('fieldset') | role-config:wardrobe / addRow | public/wardrobe-import.js:127:7 |
+| EVT-0398 | L3 | change / event-property | node.querySelector('fieldset') | role-config:wardrobe / addRow | public/wardrobe-import.js:127:46 |
+| EVT-0399 | L3 | click / event-property | root.querySelector('[data-wardrobe-pick]') | role-config:wardrobe / open | public/wardrobe-import.js:163:5 |
+| EVT-0400 | L3 | change / event-property | file | role-config:wardrobe / open | public/wardrobe-import.js:164:5 |
+| EVT-0401 | L3 | change / event-property | inp | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:423:9 |
+| EVT-0402 | L3 | click / event-property | btn | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:431:9 |
+| EVT-0403 | L3 | input / event-property | budgetInput | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:433:7 |
+| EVT-0404 | L3 | click / event-property | btn | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:517:9 |
+| EVT-0405 | L3 | click / event-property | btn | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:523:9 |
+| EVT-0406 | L3 | input / event-property | field | worldbooks, worldbook-detail / openWriter | public/worldbooks.js:547:5 |
+| EVT-0407 | L3 | input / event-property | keysInput | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:736:7 |
+| EVT-0408 | L3 | click / event-property | chipsWrap | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:738:7 |
+| EVT-0409 | L3 | input / event-property | matchSelect | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:766:7 |
+| EVT-0410 | L3 | change / event-property | matchSelect | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:766:27 |
+| EVT-0411 | L3 | input / event-property | order | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:768:7 |
+| EVT-0412 | L3 | change / event-property | posInput | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:769:7 |
+| EVT-0413 | L3 | click / event-property | form.querySelector('[data-wb-write]') | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:782:7 |
+| EVT-0414 | L3 | input / event-property | contentEl | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:783:7 |
+| EVT-0415 | L3 | click / event-property | btn | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:787:9 |
+| EVT-0416 | L3 | change / event-property | secSel | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:805:7 |
+| EVT-0417 | L3 | change / event-property | inp | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:808:9 |
+| EVT-0418 | L3 | click / event-property | btn | worldbooks, worldbook-detail / handleImportFile | public/worldbooks.js:956:9 |
+| EVT-0419 | L3 | click / event-property | goBtn | worldbooks, worldbook-detail / openRoleBinder | public/worldbooks.js:1005:7 |
+| EVT-0420 | L3 | click / event-property | el | worldbooks, worldbook-detail / bind | public/worldbooks.js:1019:7 |
+| EVT-0421 | L3 | input / event-property | searchInput | worldbooks, worldbook-detail / bind | public/worldbooks.js:1102:7 |
+| EVT-0422 | L3 | change / event-property | importFile | worldbooks, worldbook-detail / bind | public/worldbooks.js:1108:7 |
+| EVT-0423 | L3 | input / event-property | testInp | worldbooks, worldbook-detail / bindTester | public/worldbooks.js:1121:7 |
+| EVT-0424 | L3 | input / event-property | roleSel | worldbooks, worldbook-detail / bindTester | public/worldbooks.js:1129:7 |
+| EVT-0425 | L3 | change / event-property | roleSel | worldbooks, worldbook-detail / bindTester | public/worldbooks.js:1129:25 |
+| EVT-0426 | L2 | click / event-property | button | chat, chat-search, global-search / action | src/web/app/chat-actions.js:143:9 |
+| EVT-0427 | L2 | click / event-property | overlay.querySelector('[data-close]') | chat, chat-search, global-search / topMenu | src/web/app/chat-actions.js:356:5 |
+| EVT-0428 | L2 | click / event-property | el | chat, chat-search, global-search / topMenu | src/web/app/chat-actions.js:357:64 |
+| EVT-0429 | L2 | click / event-listener | el | chat, chat-search, global-search / bindConversations | src/web/app/chat-actions.js:378:7 |
+| EVT-0430 | L2 | contextmenu / event-listener | el | chat, chat-search, global-search / bindConversations | src/web/app/chat-actions.js:379:7 |
+| EVT-0431 | L2 | keydown / event-listener | el | chat, chat-search, global-search / bindConversations | src/web/app/chat-actions.js:380:7 |
+| EVT-0432 | L2 | pointerdown / event-listener | el | chat, chat-search, global-search / bindConversations | src/web/app/chat-actions.js:385:7 |
+| EVT-0433 | L2 | pointermove / event-listener | el | chat, chat-search, global-search / bindConversations | src/web/app/chat-actions.js:392:7 |
+| EVT-0434 | L2 | pointerup / event-listener | el | chat, chat-search, global-search / bindConversations | src/web/app/chat-actions.js:420:7 |
+| EVT-0435 | L2 | keydown / event-listener | actions | chat, chat-search, global-search / bindConversations | src/web/app/chat-actions.js:426:7 |
+| EVT-0436 | L2 | click / event-property | el | chat, chat-search, global-search / bindConversations | src/web/app/chat-actions.js:434:54 |
+| EVT-0437 | L2 | click / event-property | overlay.querySelector('.message-reader') | chat, chat-search, global-search / readTextMessage | src/web/app/chat-actions.js:486:5 |
+| EVT-0438 | L2 | click / event-property | button | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:493:69 |
+| EVT-0439 | L2 | click / event-property | older | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:494:66 |
+| EVT-0440 | L2 | click / event-property | retry | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:495:71 |
+| EVT-0441 | L2 | click / event-property | newer | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:496:66 |
+| EVT-0442 | L2 | click / event-property | latest | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:497:69 |
+| EVT-0443 | L2 | click / event-property | cancelReply | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:498:79 |
+| EVT-0444 | L2 | click / event-property | button | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:500:7 |
+| EVT-0445 | L2 | click / event-property | newMessageNotice | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:538:7 |
+| EVT-0446 | L2 | click / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:540:62 |
+| EVT-0447 | L2 | click / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:541:56 |
+| EVT-0448 | L2 | click / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:542:60 |
+| EVT-0449 | L2 | pointerdown / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:549:7 |
+| EVT-0450 | L2 | pointermove / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:550:7 |
+| EVT-0451 | L2 | pointerup / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:551:7 |
+| EVT-0452 | L2 | contextmenu / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:553:7 |
+| EVT-0453 | L2 | click / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:554:7 |
+| EVT-0454 | L2 | dblclick / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:563:7 |
+| EVT-0455 | L2 | click / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:565:64 |
+| EVT-0456 | L2 | click / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:566:63 |
+| EVT-0457 | L2 | click / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:570:65 |
+| EVT-0458 | L2 | pointerdown / event-property | list | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:575:7 |
+| EVT-0459 | L2 | pointermove / event-property | list | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:576:7 |
+| EVT-0460 | L2 | click / event-property | list | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:578:7 |
+| EVT-0461 | L2 | contextmenu / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:590:7 |
+| EVT-0462 | L2 | pointerdown / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:591:7 |
+| EVT-0463 | L2 | pointermove / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:592:7 |
+| EVT-0464 | L2 | pointerup / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:593:7 |
+| EVT-0465 | L2 | click / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:594:7 |
+| EVT-0466 | L2 | dblclick / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:595:7 |
+| EVT-0467 | L2 | keydown / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:596:7 |
+| EVT-0468 | L2 | click / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:598:62 |
+| EVT-0469 | L2 | click / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:599:55 |
+| EVT-0470 | L2 | click / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:606:62 |
+| EVT-0471 | L2 | click / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:610:55 |
+| EVT-0472 | L2 | click / event-property | el | chat, chat-search, global-search / bindChat | src/web/app/chat-actions.js:611:54 |
+| EVT-0473 | L2 | click / event-property | overlay.querySelector('[data-close]') | chat, chat-search, global-search / messageMenu | src/web/app/chat-actions.js:690:5 |
+| EVT-0474 | L2 | click / event-property | el | chat, chat-search, global-search / messageMenu | src/web/app/chat-actions.js:691:66 |
+| EVT-0475 | L2 | click / event-property | el | chat, chat-search, global-search / bindForwardDetails | src/web/app/chat-actions.js:716:63 |
+| EVT-0476 | L2 | click / event-property | el | chat, chat-search, global-search / bindForwardDetails | src/web/app/chat-actions.js:717:63 |
+| EVT-0477 | L2 | click / event-property | el | chat, chat-search, global-search / bindForwardDetails | src/web/app/chat-actions.js:718:64 |
+| EVT-0478 | L2 | change / event-listener | picker | chat, profile, stickers / chooseComposerFiles | src/web/app/media-upload.js:252:5 |
+| EVT-0479 | L2 | click / event-property | save | chat, profile, stickers / lightbox | src/web/app/media-upload.js:379:5 |
+| EVT-0480 | L2 | click / event-property | forward | chat, profile, stickers / lightbox | src/web/app/media-upload.js:380:5 |
+| EVT-0481 | L2 | click / event-property | favorite | chat, profile, stickers / lightbox | src/web/app/media-upload.js:388:5 |
+| EVT-0482 | L2 | click / event-property | box.querySelector('.lightbox-close') | chat, profile, stickers / lightbox | src/web/app/media-upload.js:395:5 |
+| EVT-0483 | L2 | click / event-property | stage | chat, profile, stickers / lightbox | src/web/app/media-upload.js:397:5 |
+| EVT-0484 | L2 | dblclick / event-property | stage | chat, profile, stickers / lightbox | src/web/app/media-upload.js:405:5 |
+| EVT-0485 | L2 | keydown / event-property | box | chat, profile, stickers / lightbox | src/web/app/media-upload.js:406:5 |
+| EVT-0486 | L2 | pointerdown / event-property | stage | chat, profile, stickers / lightbox | src/web/app/media-upload.js:417:5 |
+| EVT-0487 | L2 | pointermove / event-property | stage | chat, profile, stickers / lightbox | src/web/app/media-upload.js:424:5 |
+| EVT-0488 | L2 | pointerup / event-property | stage | chat, profile, stickers / lightbox | src/web/app/media-upload.js:434:5 |
+| EVT-0489 | L3 | click / event-property | sheet.querySelector('[data-copy-installation]') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / activateSkin | src/web/app/settings-pages.js:204:5 |
+| EVT-0490 | L3 | input / event-property | form | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindStatusEditor | src/web/app/settings-pages.js:246:5 |
+| EVT-0491 | L3 | change / event-property | form | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindStatusEditor | src/web/app/settings-pages.js:246:26 |
+| EVT-0492 | L3 | submit / event-property | form | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindStatusEditor | src/web/app/settings-pages.js:247:5 |
+| EVT-0493 | L3 | click / event-property | testNotice | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindAndroidKeepalive | src/web/app/settings-pages.js:315:19 |
+| EVT-0494 | L3 | click / event-listener | deps.view.querySelector('[data-keepalive-refresh]') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindAndroidKeepalive | src/web/app/settings-pages.js:322:5 |
+| EVT-0495 | L3 | click / event-property | button | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindAndroidKeepalive | src/web/app/settings-pages.js:323:77 |
+| EVT-0496 | L3 | change / event-property | runtimeSwitch | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindAndroidKeepalive | src/web/app/settings-pages.js:324:100 |
+| EVT-0497 | L3 | change / event-property | details | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindAndroidKeepalive | src/web/app/settings-pages.js:326:16 |
+| EVT-0498 | L3 | change / event-property | bubbles | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindAndroidKeepalive | src/web/app/settings-pages.js:343:82 |
+| EVT-0499 | L3 | click / event-property | testBtn | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindWebNotifications | src/web/app/settings-pages.js:388:7 |
+| EVT-0500 | L3 | change / event-property | enabled | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindWebNotifications | src/web/app/settings-pages.js:404:7 |
+| EVT-0501 | L3 | change / event-property | preview | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindWebNotifications | src/web/app/settings-pages.js:443:16 |
+| EVT-0502 | L3 | click / event-property | retry | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindWebNotifications | src/web/app/settings-pages.js:444:14 |
+| EVT-0503 | L3 | click / event-property | choose | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:497:5 |
+| EVT-0504 | L3 | change / event-property | file | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:498:5 |
+| EVT-0505 | L3 | click / event-property | form.querySelector('[data-avatar-remove]') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:517:5 |
+| EVT-0506 | L3 | input / event-property | pat | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileField | src/web/app/settings-pages.js:543:7 |
+| EVT-0507 | L3 | click / event-property | overlay.querySelector('[data-copy-checkup]') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / openConnectionDiagnostics | src/web/app/settings-pages.js:549:5 |
+| EVT-0508 | L3 | click / event-property | license | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindAboutCredits | src/web/app/settings-pages.js:568:5 |
+| EVT-0509 | L3 | toggle / event-property | details | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindAboutCredits | src/web/app/settings-pages.js:608:5 |
+| EVT-0510 | L3 | change / event-property | details | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindAboutCredits | src/web/app/settings-pages.js:609:5 |
+| EVT-0511 | L3 | click / event-property | pick | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:719:5 |
+| EVT-0512 | L3 | click / event-property | overlay.querySelector('#clear-chat-background') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:720:5 |
+| EVT-0513 | L3 | change / event-property | file | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:721:5 |
+| EVT-0514 | L3 | click / event-property | pick | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindProfileImage | src/web/app/settings-pages.js:749:5 |
+| EVT-0515 | L3 | change / event-property | file | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindProfileImage | src/web/app/settings-pages.js:750:5 |
+| EVT-0516 | L3 | click / event-property | remove | settings, profile, skins, about, role-config, contact-settings, contact-permissions / renderDraft | src/web/app/settings-pages.js:781:7 |
+| EVT-0517 | L3 | input / event-property | pat | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:852:5 |
+| EVT-0518 | L3 | input / event-property | roleNameInput | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:852:17 |
+| EVT-0519 | L3 | input / event-property | remark | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:852:39 |
+| EVT-0520 | L3 | input / event-property | roleNameInput | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:862:7 |
+| EVT-0521 | L3 | click / event-property | choose | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:894:7 |
+| EVT-0522 | L3 | click / event-property | clear | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:897:7 |
+| EVT-0523 | L3 | change / event-property | overlay.querySelector('[name=voiceEnabled]') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:919:5 |
+| EVT-0524 | L3 | change / event-property | picker | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:920:24 |
+| EVT-0525 | L3 | click / event-property | btn | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:936:12 |
+| EVT-0526 | L2 | click / event-property | retry | chat / paintTranscript | src/web/app/voice-session.js:43:68 |
+| EVT-0527 | L2 | click / event-property | button | chat / openVoiceConfirm | src/web/app/voice-session.js:276:69 |
+| EVT-0528 | L2 | click / event-property | card.querySelector('[data-voice-original]') | chat / openVoiceConfirm | src/web/app/voice-session.js:277:5 |
+| EVT-0529 | L2 | click / event-property | card.querySelector('[data-voice-confirm]') | chat / openVoiceConfirm | src/web/app/voice-session.js:278:5 |
+| EVT-0530 | L2 | input / event-property | card.querySelector('textarea') | chat / openVoiceConfirm | src/web/app/voice-session.js:279:5 |
+| EVT-0531 | L1 | touchstart / event-listener | shell | global/shared / create | src/web/core/view-stack.js:190:7 |
+| EVT-0532 | L1 | touchend / event-listener | shell | global/shared / create | src/web/core/view-stack.js:205:7 |
+| EVT-0533 | L1 | click / event-listener | shell | global/shared / create | src/web/core/view-stack.js:213:7 |
+| EVT-0534 | L1 | touchstart / event-listener | shell | global/shared / create | src/web/core/view-stack.js:243:7 |
+| EVT-0535 | L1 | touchend / event-listener | shell | global/shared / create | src/web/core/view-stack.js:253:7 |
 
 ## 有限数据循环的逐项枚举
 
 | ID | 实例数 | 每项值 | 路由 / 函数 | 源码 |
 | --- | --- | --- | --- | --- |
 | ENU-0001 | 11 | ["location","file","music","shopping","group","tag","mute","gift","shake","nearby","redpacket"] | global/shared / <top-level> | public/app.js:81:42 |
-| ENU-0002 | 4 | [["chats","chat","消息"],["contacts","contacts","通讯录"],["discover","discover","发现"],["me","me","我"]] | chats, contacts, discover, me, auth / tabbar | public/app.js:1095:211 |
-| ENU-0003 | 1 | ["<expression>"] | auth / capturePagePosition | public/app.js:1379:75 |
-| ENU-0004 | 1 | ["<expression>"] | auth / rememberChatReading | public/app.js:1429:67 |
-| ENU-0005 | 1 | ["<expression>"] | global/shared / captureAndroidPage | public/app.js:1534:23 |
-| ENU-0006 | 3 | [["all","全部",0,"条未读消息"],["unread","未读","<expression>","个未读会话"],["pinned","置顶",0,"个置顶会话"]] | chats, auth / renderChatFilters | public/app.js:1870:67 |
-| ENU-0007 | 2 | [true,false] | chats, auth / renderConversationGroups | public/app.js:1879:12 |
-| ENU-0008 | 1 | ["<expression>"] | auth / seedConversationStates | public/app.js:2021:24 |
-| ENU-0009 | 1 | ["<expression>"] | auth / patchChats | public/app.js:2025:71 |
-| ENU-0010 | 1 | ["<expression>"] | auth / patchChatRows | public/app.js:2278:25 |
-| ENU-0011 | 1 | ["<expression>"] | chat, auth / renderEmojiBoard | public/app.js:2355:18 |
-| ENU-0012 | 1 | ["<expression>"] | auth / editableFormState | public/app.js:3647:18 |
+| ENU-0002 | 4 | [["chats","chat","消息"],["contacts","contacts","通讯录"],["discover","discover","发现"],["me","me","我"]] | chats, contacts, discover, me, auth / tabbar | public/app.js:1123:211 |
+| ENU-0003 | 1 | ["<expression>"] | auth / capturePagePosition | public/app.js:1407:75 |
+| ENU-0004 | 1 | ["<expression>"] | auth / rememberChatReading | public/app.js:1457:67 |
+| ENU-0005 | 1 | ["<expression>"] | global/shared / captureAndroidPage | public/app.js:1562:23 |
+| ENU-0006 | 3 | [["all","全部",0,"条未读消息"],["unread","未读","<expression>","个未读会话"],["pinned","置顶",0,"个置顶会话"]] | chats, auth / renderChatFilters | public/app.js:1898:67 |
+| ENU-0007 | 2 | [true,false] | chats, auth / renderConversationGroups | public/app.js:1907:12 |
+| ENU-0008 | 1 | ["<expression>"] | auth / seedConversationStates | public/app.js:2049:24 |
+| ENU-0009 | 1 | ["<expression>"] | auth / patchChats | public/app.js:2053:71 |
+| ENU-0010 | 1 | ["<expression>"] | auth / patchChatRows | public/app.js:2306:25 |
+| ENU-0011 | 1 | ["<expression>"] | chat, auth / renderEmojiBoard | public/app.js:2383:18 |
+| ENU-0012 | 1 | ["<expression>"] | auth / editableFormState | public/app.js:3702:18 |
 | ENU-0013 | 3 | [0,1,2] | providers / renderRefSlots | public/engine-ui.js:673:17 |
 | ENU-0014 | 2 | [["脸部参考图","<expression>","faceReferences"],["全身身材图","<expression>","bodyReferences"]] | providers / renderRoleReferences | public/engine-ui.js:688:49 |
 | ENU-0015 | 2 | [["active","当前记忆"],["archived","已归档"]] | memories, providers / renderLifeMemories | public/engine-ui.js:848:19 |
@@ -4797,44 +4773,44 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | ENU-0017 | 3 | [["cards","记忆卡片"],["recall","测试回忆"],["migrate","导入与备份"]] | memories, providers / renderRoleMemories | public/engine-ui.js:899:80 |
 | ENU-0018 | 4 | [["text","文本"],["image","识图"],["audio","音频"],["tool_use","工具使用"]] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:962:96 |
 | ENU-0019 | 1 | ["<expression>"] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:984:50 |
-| ENU-0020 | 1 | ["<expression>"] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / impForm.onsubmit | public/engine-ui.js:1457:20 |
+| ENU-0020 | 1 | ["<expression>"] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / impForm.onsubmit | public/engine-ui.js:1458:28 |
 | ENU-0021 | 1 | ["<expression>"] | moments, ledger, favorites, moment-album / renderOwnTimeline | public/features.js:178:48 |
-| ENU-0022 | 1 | ["<expression>"] | moments, moment-album, ledger, wallet, favorites, services / ledgerFields | public/features.js:1105:433 |
-| ENU-0023 | 1 | ["<expression>"] | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1656:21 |
+| ENU-0022 | 1 | ["<expression>"] | moments, moment-album, ledger, wallet, favorites, services / ledgerFields | public/features.js:1103:433 |
+| ENU-0023 | 1 | ["<expression>"] | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1678:21 |
 | ENU-0024 | 5 | ["全部","外出","居家","睡衣","运动"] | role-config, life-workbench / wardrobeCard | public/life-ui.js:115:93 |
 | ENU-0025 | 1 | ["<expression>"] | role-config, life-workbench / momentsCard | public/life-ui.js:416:9 |
 | ENU-0026 | 5 | ["","春","夏","秋","冬"] | role-config, life-workbench / perform | public/life-ui.js:571:110 |
-| ENU-0027 | 1 | ["<expression>"] | global/shared / revision.onsuccess | public/local-cache.js:276:26 |
+| ENU-0027 | 1 | ["<expression>"] | global/shared / revision.onsuccess | public/local-cache.js:290:26 |
 | ENU-0028 | 1 | ["<expression>"] | global/shared / checkpoint | public/message-pages.js:161:14 |
 | ENU-0029 | 1 | ["<expression>"] | engine-home, providers / captureDrafts | public/model-settings.js:1133:12 |
 | ENU-0030 | 3 | [["setting","设定"],["visual","形象参考"],["voice","声音与模型"]] | role-personas, role-persona-detail / renderDetail | public/personas.js:215:76 |
-| ENU-0031 | 2 | [{"id":"","name":"全部设定"},"<expression>"] | role-personas, role-persona-detail / move | public/personas.js:878:49 |
+| ENU-0031 | 2 | [{"id":"","name":"全部设定"},"<expression>"] | role-personas, role-persona-detail / move | public/personas.js:874:49 |
 | ENU-0032 | 3 | [1,3,5] | global/shared / rgb | public/phone-frame.js:71:41 |
 | ENU-0033 | 1 | ["<expression>"] | role-reminders, engine-module:scheduler / readSchedule | public/reminder-ui.js:171:79 |
 | ENU-0034 | 4 | ["春","夏","秋","冬"] | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:86:293 |
 | ENU-0035 | 1 | ["<expression>"] | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:88:21 |
-| ENU-0036 | 3 | [["all","全部状态"],["success","成功"],["error","失败"]] | engine-usage / pickStatus | public/usage-ui.js:190:48 |
-| ENU-0037 | 2 | [["all","全部用途"],"<expression>"] | engine-usage / pickPurpose | public/usage-ui.js:191:49 |
-| ENU-0038 | 1 | ["<expression>"] | engine-usage / pickPurpose | public/usage-ui.js:191:68 |
+| ENU-0036 | 3 | [["all","全部状态"],["success","成功"],["error","失败"]] | engine-usage / pickStatus | public/usage-ui.js:214:48 |
+| ENU-0037 | 2 | [["all","全部用途"],"<expression>"] | engine-usage / pickPurpose | public/usage-ui.js:215:49 |
+| ENU-0038 | 1 | ["<expression>"] | engine-usage / pickPurpose | public/usage-ui.js:215:68 |
 | ENU-0039 | 1 | ["<expression>"] | role-config:wardrobe / node.querySelector('fieldset').onchange | public/wardrobe-import.js:130:21 |
 | ENU-0040 | 3 | ["朋友圈","收藏","记忆"] | global-search / renderGlobalSearch | src/web/app/chat-actions.js:176:852 |
 | ENU-0041 | 7 | [["image","图片及视频"],["file","文件"],["link","链接"],["voice","音乐与音频"],["payment","交易"],["mini","小程序"],["forward","聊天记录"]] | chat-search / renderChatSearch | src/web/app/chat-actions.js:180:655 |
-| ENU-0042 | 3 | [["地区","<expression>"],["个性签名","<expression>"],["来源","由你添加"]] | contact-more / renderContactMore | src/web/app/settings-pages.js:439:183 |
-| ENU-0043 | 2 | [["male","男"],["female","女"]] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileGender | src/web/app/settings-pages.js:784:95 |
+| ENU-0042 | 3 | [["地区","<expression>"],["个性签名","<expression>"],["来源","由你添加"]] | contact-more / renderContactMore | src/web/app/settings-pages.js:456:183 |
+| ENU-0043 | 2 | [["male","男"],["female","女"]] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileGender | src/web/app/settings-pages.js:802:95 |
 | ENU-0044 | 1 | ["<expression>"] | global/shared / captureScroll | src/web/core/view-stack.js:43:31 |
 | ENU-0045 | 1 | ["<expression>"] | global/shared / deactivateIds | src/web/core/view-stack.js:50:27 |
 | ENU-0046 | 2 | ["<expression>","<expression>"] | global/shared / activate | src/web/core/view-stack.js:95:28 |
 | ENU-0047 | 3 | [["currentPassword","当前密码","current-password"],["newPassword","新密码","new-password"],["confirmPassword","再次输入新密码","new-password"]] | account-security / password | public/account-ui.js:16:11 |
-| ENU-0048 | 3 | [["all","全部",0],["unread","未读","<expression>"],["pinned","置顶",0]] | global/shared / renderChatsPreview | public/app.js:1997:11 |
-| ENU-0049 | 1 | ["<expression>"] | global/shared / renderContacts | public/app.js:2093:11 |
-| ENU-0050 | 3 | [["search","search","搜索表情"],["all","smile","所有表情"],["favorites","heart","收藏表情"]] | global/shared / renderEmojiBoard | public/app.js:2357:11 |
+| ENU-0048 | 3 | [["all","全部",0],["unread","未读","<expression>"],["pinned","置顶",0]] | global/shared / renderChatsPreview | public/app.js:2025:11 |
+| ENU-0049 | 1 | ["<expression>"] | global/shared / renderContacts | public/app.js:2121:11 |
+| ENU-0050 | 3 | [["search","search","搜索表情"],["all","smile","所有表情"],["favorites","heart","收藏表情"]] | global/shared / renderEmojiBoard | public/app.js:2385:11 |
 | ENU-0051 | 6 | [{"key":"boundary","label":"日程换日时间","type":"time","hint":"按屁屁机设置的时区。格式如 07:00。"},{"key":"routineJitterMinutes","label":"起床和入睡浮动","unit":"分钟","hint":"每天略有变化，填 0 则不浮动。"},{"key":"surpriseProbability","label":"生活小插曲概率","unit":"%","hint":"日程有合适空档时，角色有机会临时改变安排。"},{"key":"chatChangeEnabled","label":"聊天可调整日程","type":"checkbox","hint":"比如聊着说好早点睡，角色可以调整晚上的安排。"},{"key":"outfitNoRepeatDays","label":"穿搭避重复","unit":"天","hint":"衣柜有合适的备选时，优先选最近没穿过的。"},{"key":"referenceHistoryDays","label":"参考过去的日程","unit":"天","hint":"生成时参考最近的日程记录，延续之前的安排。"}] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / <top-level> | public/engine-ui.js:15:9 |
 | ENU-0052 | 3 | [{"title":"陪伴与互动","items":["outreach","scheduler","schedule","actions"]},{"title":"声音、拍照与记忆","items":["voice","selfie","memory"]},{"title":"聊天手感","items":["waiting","segments"]}] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / <top-level> | public/engine-ui.js:169:9 |
 | ENU-0053 | 3 | [{"id":"quiet","title":"安静少打扰","sub":"2~4小时\n每日最多2次","minIdleMinutes":120,"maxIdleMinutes":240,"dailyMaxPerRole":2},{"id":"normal","title":"适中推荐","sub":"1~1.5小时\n每日最多5次","minIdleMinutes":60,"maxIdleMinutes":90,"dailyMaxPerRole":5},{"id":"lively","title":"热情黏人","sub":"25~45分钟\n每日最多10次","minIdleMinutes":25,"maxIdleMinutes":45,"dailyMaxPerRole":10}] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / <top-level> | public/engine-ui.js:221:9 |
 | ENU-0054 | 3 | [{"id":"fast","title":"稍快","sub":"0.6~1.5 秒","minSeconds":0.6,"maxSeconds":1.5},{"id":"normal","title":"自然适中","sub":"1.5~3.5 秒","minSeconds":1.5,"maxSeconds":3.5},{"id":"slow","title":"慢一点","sub":"3.0~6.0 秒","minSeconds":3,"maxSeconds":6}] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / <top-level> | public/engine-ui.js:226:9 |
 | ENU-0055 | 3 | [{"value":"light","count":5,"title":"精简省流","sub":"最多 5 条"},{"value":"balanced","count":8,"title":"均衡推荐","sub":"最多 8 条"},{"value":"deep","count":12,"title":"细腻详尽","sub":"最多 12 条"}] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / <top-level> | public/engine-ui.js:231:9 |
 | ENU-0056 | 9 | ["餐饮","购物","交通","居家","娱乐","医疗","学习","工资","其他"] | moments, moment-album, ledger, wallet, favorites, services / <top-level> | public/features.js:7:9 |
-| ENU-0057 | 1 | ["<expression>"] | moments, moment-album, ledger, wallet, favorites, services / renderLedger | public/features.js:1097:11 |
+| ENU-0057 | 1 | ["<expression>"] | moments, moment-album, ledger, wallet, favorites, services / renderLedger | public/features.js:1095:11 |
 | ENU-0058 | 6 | [["name","名字","给这位朋友起个名字"],["wechatId","屁屁机号","填写屁屁机号"],["voiceMode","启用语音"],["region"],["bio","个性签名","TA 的一句话介绍"],["patText","拍一拍"]] | role-config:basic / <top-level> | public/life-basic.js:6:9 |
 | ENU-0059 | 8 | [{"key":"basic","label":"基础配置","icon":"me","render":"<expression>"},{"key":"schedule","label":"日程","icon":"calendar","render":"<expression>"},{"key":"interaction","label":"主动信息","icon":"chat","render":"<expression>"},{"key":"memory","label":"记忆","icon":"book"},{"key":"stickers","label":"表情包","icon":"smile"},{"key":"photo","label":"照片","icon":"image","render":"<expression>"},{"key":"wardrobe","label":"衣柜","icon":"wardrobe","render":"<expression>"},{"key":"moments","label":"朋友圈","icon":"moments","render":"<expression>"}] | role-config, life-workbench / <top-level> | public/life-ui.js:7:9 |
 | ENU-0060 | 6 | [{"id":"chat","label":"对话","use":"对话模型"},{"id":"tts","label":"发语音","use":"发语音模型"},{"id":"image","label":"生图","use":"生图模型"},{"id":"stt","label":"语音转文字","use":"语音转文字模型"},{"id":"embedding","label":"嵌入","use":"嵌入模型"},{"id":"rerank","label":"重排序","use":"重排序模型"}] | engine-home, providers / <top-level> | public/model-settings.js:17:9 |
@@ -4861,10 +4837,10 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 
 | 优先级 | 范围 | 唯一源码记录数 | 额外必测状态 |
 | --- | --- | --- | --- |
-| L1 | 全局壳层、认证、底栏、四个主 Tab | 550 | loading/离线/空态/未读99+/搜索/一级返回 |
+| L1 | 全局壳层、认证、底栏、四个主 Tab | 551 | loading/离线/空态/未读99+/搜索/一级返回 |
 | L2 | 聊天、信息、搜索、语音与消息菜单 | 244 | 文本/语音/图片/表情/引用/转发/转账/红包；录音三态；语音确认卡；长按/多选 |
-| L3 | 全站表单、模型、好友配置、世界书、设定、设置 | 1737 | 字段帮助/错误/禁用；select/picker；全部 details；嵌套编辑器；每个分页 |
-| L4 | 朋友圈、钱包、记账、用量、提醒、特殊页 | 449 | 空/已有数据/错误/加载；分页/筛选；上传/撤销/弹层层级 |
+| L3 | 全站表单、模型、好友配置、世界书、设定、设置 | 1725 | 字段帮助/错误/禁用；select/picker；全部 details；嵌套编辑器；每个分页 |
+| L4 | 朋友圈、钱包、记账、用量、提醒、特殊页 | 444 | 空/已有数据/错误/加载；分页/筛选；上传/撤销/弹层层级 |
 
 ### 每一项的验收记录字段
 
@@ -4884,8 +4860,8 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 
 | 文件与行号 | 目标选择器 Token | 经典底色声明 | 规则片段 |
 | --- | --- | --- | --- |
-| public/android-page.css:17 | .android-offline-chat | background:var(--card,#fff) | .android-offline-chat |
-| public/android-page.css:18 | .android-offline-message | background:var(--card,#fff) | .android-offline-message |
+| public/android-page.css:10 | .android-offline-chat | background:var(--card,#fff) | .android-offline-chat |
+| public/android-page.css:11 | .android-offline-message | background:var(--card,#fff) | .android-offline-message |
 | public/classic-chat.css:259 | .classic-inline-more | background:#f2f3f5 | body #view[data-route="chat"] .classic-inline-more:hover |
 | public/classic-chat.css:259 | .classic-inline-more | background:#f2f3f5 | body .view-stack-layer[data-route="chat"] .classic-inline-more:hover |
 | public/classic-entries.css:27 | .classic-entry-person | background:#f4f5f5 | body #overlay .classic-entry-person:active |
@@ -4893,7 +4869,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/engine.css:358 | .lm-import-error | background:#fff3ed | .engine-content .lm-import-error |
 | public/global-ui.css:329 | .empty-state | background:linear-gradient(#c8ccd3,#c8ccd3) 50% 38% / 24px 2px no-repeat,linear-gradient(#c8ccd3,#c8ccd3) 40% 60% / 14px 2px no-repeat | #view .empty-state::before |
 | public/global-ui.css:329 | .empty-state | background:linear-gradient(#c8ccd3,#c8ccd3) 50% 38% / 24px 2px no-repeat,linear-gradient(#c8ccd3,#c8ccd3) 40% 60% / 14px 2px no-repeat | .phone-shell > .view-stack-layer .empty-state::before |
-| public/global-ui.css:2462 | .receipt-file-label | background:var(--bg-pressed,#e0e8e6) | #overlay .receipt-file-label:active |
+| public/global-ui.css:2461 | .receipt-file-label | background:var(--bg-pressed,#e0e8e6) | #overlay .receipt-file-label:active |
 | public/life-ui.css:71 | .life-error | background:#fff0ef | .life-error |
 | public/life-ui.css:308 | .add-sticker | background:#fafafa | .life-stickers .sticker-grid .add-sticker |
 | public/moon-controls.css:127 | .life-crop-confirm | background:#d6dfc8 | html[data-skin="moon"] .life-crop-dialog .life-crop-confirm |
@@ -4943,7 +4919,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 
 | 文件与行号 | 代码片段 |
 | --- | --- |
-| public/android-page.css:68 | html[data-skin="waterdrop"] .android-keepalive-card |
+| public/android-page.css:48 | html[data-skin="waterdrop"] .android-keepalive-card |
 | public/skins.css:145 | html[data-skin="waterdrop"] .skin-dock |
 | public/waterdrop-settings.css:50 | html[data-skin="waterdrop"] body .pt-profile .lb-image-cover .lb-image-action |
 
@@ -4953,9 +4929,9 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | --- | --- | --- | --- |
 | public/acceptance.css | 9457 | 0 | 218440d14ca47cacf251bd561c12d38c7239cab7e4680166b060425d4a8726f2 |
 | public/account-ui.js | 3972 | 18 | f1f36b305e46176944d0d697f8c92d6bbea1170398598e76a45676148643002c |
-| public/android-page.css | 12478 | 0 | fcbf84c802930356b6bbb741de37667957feca323a710fb024459f259262a2fd |
-| public/android-page.js | 65775 | 29 | be0c66cdaecb8a46eb20cee5afd9385b1be839445b38c0955ec30b5ff3319f80 |
-| public/app.js | 352790 | 513 | 328d7575e77bdb299429eaa5dc44d973a9378fb42c1f991511675ced94361acb |
+| public/android-page.css | 16272 | 0 | b6b6ac3e3be5ca0794c80581a6e96a0228ff0d51fe888fda313a0c5ae3d89197 |
+| public/android-page.js | 73575 | 25 | 1c45edcfc8c989b4d960f0af57335f1c878563b80438cade08ffc39c2fd5b160 |
+| public/app.js | 354830 | 514 | 5091d49beeaf8d36e5f2e0ceaff221d5dea7604289b371100c439d3888439a5d |
 | public/audio-input.js | 8316 | 0 | f15e9dbcfcc247709c9134181435ff6e9c0a937b4bb280647550c7122b6435f7 |
 | public/browser-compat.js | 11068 | 7 | 76c542ad6c35c9e6bf323c7c566ee54282115bca19eecbe8b846b2948f22449c |
 | public/chat-details.css | 2338 | 0 | becc1c10f21586498cb784c60199bd9f02a2f2fbf41ef38ab31de4ef6e937d55 |
@@ -4974,29 +4950,29 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/device-cache.js | 3215 | 0 | 8dc3c2611c01980f16662f1f85a33b98c287a2c6ae28e93ade34f963d69fd536 |
 | public/direct-relay.js | 12180 | 0 | 4f7a53cbe373b967a041e115a06791c820e5bad10c465cb39c2642f8e3a60098 |
 | public/emoji.js | 12560 | 0 | 79e34843964ab4f12b6217d47ee3f6641e7773a0c4b72bbddb87c5aedc54a854 |
-| public/engine-ui.js | 117334 | 293 | 06b71a437076a2a96d007fdaf22a78714165fe51595d2b0fb63947d855dabb71 |
+| public/engine-ui.js | 117524 | 293 | 9af26e0cff3e492130992e1068ca4b710e0feaf010b938e0993f40893b22d7db |
 | public/engine.css | 28733 | 0 | 261c4e5e6cc38f768aa26b695674ff579d102f4b5f0e8a7ae7e25bad8f235ce6 |
 | public/features.css | 67715 | 0 | d7ecade928c21ba6a881a9148eb6fe4e187909e857eb46be0fcf4dc9826c9e13 |
-| public/features.js | 147405 | 387 | 3ed400a07903565f1152bc7a1401939930de50e5c28d05ace33046324a612caa |
+| public/features.js | 148394 | 385 | 2982a67a39d53906b05389011fa892078f050eee76cf6de6fb327882660bd58a |
 | public/first-use-notice.css | 2880 | 0 | 10dec046eae8f18b4b3a07d2886a78d3eaec492586f003653b1efea5b71855c3 |
 | public/first-use-notice.js | 4505 | 10 | 59e22affe7279eb9c9ed9108d0f5b51e1860d7ff274f2e33cf01df7f61e45c25 |
-| public/global-ui.css | 232884 | 0 | 1f6bff3b4c2a5de2054451e1a34ee5563cb15c0c46afd6ab56caee760f801426 |
+| public/global-ui.css | 232707 | 0 | dbd242fe53ea8db5f6b6359141117bab56a9540de6edc95a464b9ac704a0b5df |
 | public/history-search.js | 5363 | 6 | fc5c49f0fd24ed06a40bee9ddcbcc079d8c3de2e52d72f33b9e9c1759c92ae8f |
-| public/index.html | 8735 | 9 | ec995f81993394bec39d40da08f356065dd3015973fac986d60ba47f10ae3613 |
+| public/index.html | 8735 | 9 | d6681d1f470be65a9121100eb28ab5d0185362b45ed0e427fd0e558cd53b7644 |
 | public/interaction-compat.css | 1597 | 0 | 2d2cc4f3a9b247d49a916bcc8167d3e3b11845b8308cdef212acdc0d171ac4d5 |
 | public/life-basic.css | 6962 | 0 | 06d0a4d2e66fc79ed32843158126d6f239616bb054dcb8477fca2c6fca932ba3 |
 | public/life-basic.js | 7936 | 26 | 817b36624c7c1604f8908b12aacc646d024502d5e91060572df45ee5086bb588 |
 | public/life-crop.css | 2838 | 0 | ee01ee74652723d2cadbadb0e57484ddb0b7372ff5c780449e70216a67efe5c1 |
 | public/life-crop.js | 19770 | 15 | 1b29b824cc7953fdfdc95ef6a10ac0cd514b13086b5fe30473fe7e2acec1ebe0 |
-| public/life-preview.html | 3398 | 1 | f9771c048e3c51de29453a5a2073229a1a607b63d40f302068510de63e3c79f9 |
+| public/life-preview.html | 3398 | 1 | 04fb59bc10f8f04ad6e2bc4b02164dfb1087fd625414401b01431a7af67c4b96 |
 | public/life-timeline.css | 3030 | 0 | 95f6fa631f5c1183a388854021935475d31b509cda01cd0b5ad49b5dd14919c1 |
 | public/life-ui.css | 24756 | 0 | d211918fb3e0cc4a9f23930de0d917dfb8c2573ce3be3ac47fefb19281bf5dc2 |
-| public/life-ui.js | 49569 | 121 | ae0f62692859627e00cb7fa889c6e4f367d46b5fd12db3d54b7242988310fbbf |
-| public/local-cache.js | 43776 | 3 | 6d05c914e0ee3a9030a3c3abbc916d6346de27850a44f8bf29a4663cf8e48038 |
+| public/life-ui.js | 49582 | 121 | 1c2188fac68a93932b6b10cec96209cb14a335e98ffdbdd675d2d37d4642a138 |
+| public/local-cache.js | 44394 | 3 | a04624901c3ea98a5db320ae9b2171ed677cdebebda3ff6c467c466494be1655 |
 | public/message-limit.js | 914 | 1 | 76f3ea07c033cea218799af4032b661a25b9ab3e56cdcf99600aa9f17ef7d8dd |
 | public/message-pages.js | 9601 | 0 | 7aa45141e742dce143e8db3eec4431bac0b207d2c02cf5e8646169a33208e495 |
 | public/model-settings.css | 37503 | 0 | 889354c83f0d978bbf9713f666b0433fb479c6034cee7f5c937cd76de300fc20 |
-| public/model-settings.js | 80228 | 141 | 8479c21bff5fbcb11e70b7606b59cd3f6931284de93579a7cc11ab5d1965278c |
+| public/model-settings.js | 80244 | 141 | 1096be2904b81f4a2dce445443d18aa6d7af3fbb1c0062a94f5451ac30b88617 |
 | public/moment-visibility.js | 700 | 0 | b30a11f2977bb1ff45449788f45b67c65f11b225cafc8e7ebbf6a702d71c8f82 |
 | public/moon-chat.css | 55386 | 0 | 906d6e3b4ff6cea3856e66b3cbf3b5e6c15bcc2c42633626752dad33cb5f9d91 |
 | public/moon-controls.css | 15293 | 0 | 0e0314f7f9677c0d09bb3cb369e2575059ecd62f1f67f67af98f5a47c4b4803d |
@@ -5006,9 +4982,9 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/moon.css | 10233 | 0 | 734b92dcad5d520abe6537d62783b578a30cb46525436f71a99eed726ce916ea |
 | public/native.css | 41896 | 0 | c77932ff35826816ec3cd70ba5f100a95fc10652c147012ecab9ef2aac140dae |
 | public/navigation.css | 1314 | 0 | 871d782383677313215137fa6e1a0f9edef3f52476b66a8a34dc36ff806f0d57 |
-| public/network-request.js | 4479 | 0 | 6a9e5ba36c28b112bf7becb4ea428fdf7d98e7ca29969ded677ce626870b6315 |
+| public/network-request.js | 4577 | 0 | 5ee1e13e45c8fc1a4edb68d6974bfdcc891b7fb3c7012ffa164e25b0270f437d |
 | public/personas.css | 26441 | 0 | 0d09768146ac3a77bf33e8aaf43198b17440c3429b8cfb2da9d11e9258b228f0 |
-| public/personas.js | 63721 | 206 | 1ff047c960cc02209fde71db5bc8cca6415da4c166b21875045f1ab43c489c05 |
+| public/personas.js | 63713 | 205 | f3fd6e604eded3c9110b8e4760832e6a336983ebf31606e634f873cc22149929 |
 | public/phone-frame.css | 4673 | 0 | a42c97d7e5552f950c89af9a36d9c35d7eedad8a14a4fe2f3bd4e8bdc5f38cb4 |
 | public/phone-frame.js | 13324 | 5 | fdee753425c7abad82bc39ceaf132dc5fa4c17d2d87b0104ab8594027570455c |
 | public/picker-sheet.css | 8851 | 0 | e62621f905d0b39d5f84edd0f5a9c70d98424aaef7b23a71b5b3a70b8b5d6432 |
@@ -5026,10 +5002,10 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/storage-ui.css | 3817 | 0 | b9bd39d605a2407052960a5a2c16dd5f9fe48e7915e070fbaae8a6aaf999a9ac |
 | public/storage-ui.js | 10813 | 47 | f76b008ed866cb16681f46934ab9035e7015039af62ef1bbf579c2c1c083ccf1 |
 | public/styles.css | 78793 | 0 | 0063813f57d4d701032f5b3c26eac020137358e419ef8184aefc5d3c0cc2a021 |
-| public/sw.js | 22135 | 0 | b86a2c63499d966f8b53eba028176fb8a062f582ff586786fddda6ec4e246c19 |
+| public/sw.js | 22756 | 0 | adbdba6be7d6e316e20ad3977b0a80d70f61804f912116131dc21adc8ebd3ed4 |
 | public/updates.css | 1304 | 0 | d823c9700178b9ab3125f146bd67ca630d3a046dd7c9e077141e8c610f008fa2 |
-| public/updates.js | 9108 | 13 | cfff45ecfd39e0621994960198076cf8da15a6d176e5a4ee7b314cfbba517f72 |
-| public/usage-ui.js | 21266 | 50 | 4422d6a88e8dd4a858797ff34b6b551f141e6d03ba122594d0ac08412e03c078 |
+| public/updates.js | 10961 | 13 | f49ae5d7e2f0ec6933413fb6ffea83d2fcdd42ab68428f62fdab47fc1c08ed7c |
+| public/usage-ui.js | 22671 | 51 | 4e91234f1b05b5c20b482cd86a6cd463c4ff85903859043de8e49bcd641a484f |
 | public/usage.css | 10231 | 0 | 1ff9e50ad0a379007537c74af4681a3964238b593d9330ef7402a8036cc06562 |
 | public/voice-hold.css | 13145 | 0 | 002174a5a3a6d22a6cc6bfcc517e108716bee74f470ef3bb69be416c7cc20372 |
 | public/voice-hold.js | 9164 | 15 | 7f6527471fa89aed1e80e7de186dcd1a6120ee7fa34944e5b2e3f907e2824a91 |
@@ -5042,11 +5018,11 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/waterdrop-shell.css | 53893 | 0 | 8efcdaae32c8e3e59d751d71ba4f31034f6a66a720bff11ea9088d02c6843107 |
 | public/worldbook-patterns.js | 22507 | 8 | 09f28b9d2729f74b33388b54fc8d210e4f20591dfdc859764d2bd5883f84c4e8 |
 | public/worldbooks.css | 24946 | 0 | 436766e33f9b894fb9f331b4f740d1a31d7387e957b13deef90a50c97383783e |
-| public/worldbooks.js | 64756 | 154 | dff26bb3717348fac8613d01e01b33d9d10d6410efc5987b4892f40c9103eed8 |
-| src/web/app/chat-actions.js | 67870 | 108 | 474d8794674a06b09e83b2bb08a8f815c9b71d4f4da175712651689b20b2e454 |
+| public/worldbooks.js | 65139 | 154 | 45953abfef4dd5d5a46a0e1d7cd6608154d59a746b2810b511bf549291fc7e2f |
+| src/web/app/chat-actions.js | 67983 | 108 | 3530336ed065c6acba285134fc4999130f10610f00fc84007db4e88ef90327a1 |
 | src/web/app/media-upload.js | 47230 | 59 | 9113088b6d34af93cf8bf29f3b5904e4f761384374acb2155811e50e123f5513 |
-| src/web/app/settings-pages.js | 89617 | 385 | 1560c796ea494b1424fbe75a467fba4be24b88da80947ff4bfee0fdaea97a67e |
-| src/web/app/voice-session.js | 34128 | 48 | 19c6b4ec36e99f002f56cf2dc4108297bc0f097388f4d2c0a82ee37f971d95b2 |
+| src/web/app/settings-pages.js | 87412 | 374 | 286f533c229ef88d3029b5e5ca0161149ffb2f733169a33e6fc8edb21f938e27 |
+| src/web/app/voice-session.js | 34156 | 48 | 928208c3643ba3146e63651392d9141f26d6750d8ba4cf9ddff68031cbf04bf4 |
 | src/web/core/native-bridge.js | 6737 | 2 | 26d78031e4483d940fcba83296963b8026a13d30162ae5f2c5a5dfc20807594c |
 | src/web/core/overlay-stack.js | 650 | 0 | 52f1c7c78f6288c9d0042a6e7c75f6c36eb7324dafc901465205c84aa5ba58cb |
 | src/web/core/view-stack.js | 20581 | 13 | 034298f8d86fadae8b3c12443e4792df10d749d18ddf9c7b29a35eec49b9f9dc |

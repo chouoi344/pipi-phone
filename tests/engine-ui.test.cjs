@@ -861,11 +861,26 @@ test('station editor labels real groups and keeps a rejected key visible without
   assert.equal(editor.nodes.get('[data-relay-save-unverified]').hidden,true);assert.equal(editor.closed,0);assert.equal(form.elements['pipi-voice'].value,'KEY-pipi-voice');
 });
 
+test('对话模型卡片保存时保留分组探测原因，不显示笼统警告',async()=>{
+  const f=await fixture(),reason='对话模型分组 · 获取模型列表超时，请稍后重试';
+  Object.assign(f.config.ai.sources[0],{kinds:['chat'],baseUrl:'https://mock.invalid/v1',keySet:true,keyRevision:'first'});
+  await f.engine.refreshConfig();
+  const card=providerCardHarness(f,'chat','pipi'),api=f.P.api;
+  f.P.api=async(route,body)=>{
+    if(route!=='/api/engine/models/card')return api(route,body);
+    throw Object.assign(Error('有分组暂时无法验证'),{code:'STATION_PROBE_WARNING',status:409,
+      probeResults:[{id:'pipi',message:reason,status:'warning'}]});
+  };
+  card.input('key','MOCK_KEY');await card.change('key');
+  assert.equal(card.controls.get('[data-provider-error]').textContent,reason);
+  assert.equal(f.toasts.at(-1),reason);
+});
+
 test('station editor saves unverified groups only after an explicit click and clears acknowledgement on input',async()=>{
   const f=await fixture(),ids=['pipi','pipi-voice','pipi-image','pipi-auxiliary'];
   f.config.ai.sources=ids.map(id=>({id,name:id,builtin:true,keySet:false,keyRevision:'initial'}));await f.engine.refreshConfig();
   const editor=stationEditor(f);editor.open();const requests=[],api=f.P.api;
-  f.P.api=async(route,body)=>{requests.push(body);if(body.allowUnverified)return {...await api(route,body),probeResults:[{id:'pipi',label:'对话模型',status:'warning'}]};throw Object.assign(Error('有分组暂时无法验证'),{code:'STATION_PROBE_WARNING',probeResults:[{id:'pipi',status:'warning',message:'暂时无法验证，可以仍要保存'}]});};
+  f.P.api=async(route,body)=>{requests.push(body);if(body.allowUnverified)return {...await api(route,body),probeResults:[{id:'pipi',label:'对话模型',status:'warning',message:'对话模型分组 · 网络连接失败'}]};throw Object.assign(Error('有分组暂时无法验证'),{code:'STATION_PROBE_WARNING',probeResults:[{id:'pipi',status:'warning',message:'暂时无法验证，可以仍要保存'}]});};
   let saving;const form={isConnected:true,elements:Object.fromEntries(ids.map(id=>[id,{value:id==='pipi'?'FIXTURE_KEY':''}])),requestSubmit:()=>{saving=editor.current.save(form);}};
   editor.nodes.set('form',form);
   await editor.current.save(form);
@@ -874,6 +889,7 @@ test('station editor saves unverified groups only after an explicit click and cl
   await editor.current.save(form);assert.equal(requests.at(-1).allowUnverified,false);
   let nextStep;f.P.actionSheet=(title,entries)=>{nextStep={title,entries};};
   warning.onclick();await saving;assert.match(nextStep.title,/对话尚未验证/);assert.equal(nextStep.entries[0].label,'重新验证密钥');assert.equal(requests.at(-1).allowUnverified,true);assert.equal(requests.at(-1).probe,true);assert.equal(editor.closed,1);
+  assert.match(nextStep.title,/对话模型分组 · 网络连接失败/);
 });
 
 

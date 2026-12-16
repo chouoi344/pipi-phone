@@ -24,7 +24,10 @@ import org.json.*;import java.io.*;import java.util.*;import android.net.Uri;
 class PhotoActivityParent extends android.content.Context {protected void onActivityResult(int request,int result,MainActivity.Intent data){}}
 public final class MainActivity extends PhotoActivityParent {
  static final String LOCAL="local://pipi",OLD="http://127.0.0.1:28766",NEXT="http://127.0.0.1:38766",SERVER="https://phone.example.test",SCOPE="a".repeat(64),ROLE="friend-one";
- static final int PICK_FILE=101,SAVE_FILE=104,RESULT_OK=-1;static int cases;
+ static final int PICK_FILE=101,SAVE_FILE=104,CAPTURE_PHOTO=106,RESULT_OK=-1;static int cases;
+ Uri cameraOutput,discarded;int cameraDocument,documentGeneration;
+ Uri takeCameraOutput(){Uri output=cameraOutput;cameraOutput=null;return output;}
+ void discardCameraOutput(Uri output){discarded=output;}
  interface Checked{void run()throws Exception;}static void check(boolean ok,String message){if(!ok)throw new AssertionError(message);}
  static void run(String name,Checked action)throws Exception{LocalNodeServer.reset();CookieManager.current=new CookieManager();action.run();cases++;System.out.println("PASS "+name);}
  interface ValueCallback<T>{void onReceiveValue(T value);}
@@ -88,6 +91,9 @@ public final class MainActivity extends PhotoActivityParent {
   run("a switched mode cannot relabel old photo state when saved again",()->{var a=new MainActivity(true,OLD);a.saved(true);a.local=false;Bundle b=new Bundle();a.savePhotoState(b);check(b.values.isEmpty(),"obsolete photo was relabeled as current server state");});
   run("a mode change prevents the local ready callback from delivering a photo",()->{var a=new MainActivity(true,OLD);var r=a.rebuilt(a.saved(true),true,OLD);r.startLocalNode(true);r.local=false;LocalNodeServer.ready(NEXT);check(OLD.equals(r.pickerOrigin)&&r.pickerAwaitingLocalOrigin&&r.web.scripts.isEmpty(),"mode-switched startup delivered photo");});
   run("a page that rejects recovery deletes the rejected file and reports the failure",()->{var a=new MainActivity(false,SERVER);a.saved(true);a.web.result="false";a.offerRecoveredPhoto();check(!a.recoveredPhoto.file.exists()&&!a.messages.isEmpty(),"rejected recovery silently retained file");});
+  run("camera uses only its output even with no result Intent",()->{var a=new MainActivity(false,SERVER);a.pickerExpectsImage=true;Uri output=a.cameraOutput=Uri.parse("content://fixture/capture");List<Uri[]> values=new ArrayList<>();a.fileCallback=values::add;a.onActivityResult(CAPTURE_PHOTO,RESULT_OK,null);a.drain();check(values.size()==1&&values.get(0)[0]==output&&a.cameraOutput==null&&a.discarded==output,"camera output lost");});
+  run("camera cancellation ignores returned URIs and removes its file",()->{var a=new MainActivity(false,SERVER);a.pickerExpectsImage=true;Uri output=a.cameraOutput=Uri.parse("content://fixture/capture");List<Uri[]> values=new ArrayList<>();a.fileCallback=values::add;a.onActivityResult(CAPTURE_PHOTO,0,selected());check(values.size()==1&&values.get(0)==null&&a.work.isEmpty()&&a.discarded==output,"cancelled photo delivered");});
+  run("camera cannot deliver to a replacement document",()->{var a=new MainActivity(false,SERVER);a.pickerExpectsImage=true;Uri output=a.cameraOutput=Uri.parse("content://fixture/capture");List<Uri[]> values=new ArrayList<>();a.fileCallback=values::add;a.onActivityResult(CAPTURE_PHOTO,RESULT_OK,selected());a.documentGeneration++;a.drain();check(values.size()==1&&values.get(0)==null&&a.discarded==output,"stale photo delivered");});
   System.out.println("PASS Android photo recovery: "+cases+" controlled cases");
  }
 }`;
@@ -95,5 +101,5 @@ public final class MainActivity extends PhotoActivityParent {
   const file=path.join(output,'MainActivity.java');fs.writeFileSync(file,java);
   execFileSync(path.join(jdk,'bin','javac'),['-encoding','UTF-8','-cp',jar,'-d',classes,...Object.keys(stubs).map(name=>path.join(output,name)),path.join(root,'android/app/src/main/java/com/pipiphone/app/RecoveredChatPhoto.java'),file],{encoding:'utf8',windowsHide:true});
   const result=execFileSync(path.join(jdk,'bin','java'),['-cp',classes+path.delimiter+jar,'com.pipiphone.app.MainActivity'],{encoding:'utf8',windowsHide:true});
-  assert.match(result,/PASS Android photo recovery: 28 controlled cases/);console.log(result.trim());
+  assert.match(result,/PASS Android photo recovery: 31 controlled cases/);console.log(result.trim());
 });

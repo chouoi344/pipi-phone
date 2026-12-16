@@ -113,7 +113,14 @@ public final class NotificationPrivacyTest {
             Activity device = new Activity();
             device.getSharedPreferences("pipi_phone_android", Context.MODE_PRIVATE).edit().putString("server_origin", SERVER).apply();
             check(PhoneNotifications.setEnabled(device, true), "enable");
-            check(!PhoneNotifications.previewEnabled(device) && !PhoneNotifications.nameEnabled(device), "private defaults");
+            check(PhoneNotifications.previewEnabled(device) && PhoneNotifications.nameEnabled(device)
+                    && PhoneNotifications.lockscreenDetailEnabled(device), "new installation defaults");
+            expectFields(device, true, true, true);
+            long before = PhoneNotifications.currentGeneration(device);
+            PhoneNotifications.setDetailsEnabled(device, false);
+            check(PhoneNotifications.currentGeneration(device)==before+1, "one atomic revocation");
+            check(!PhoneNotifications.nameEnabled(device) && !PhoneNotifications.previewEnabled(device)
+                    && !PhoneNotifications.lockscreenDetailEnabled(device), "hide all details");
             expectFields(device, false, false, false);
             withNames = false;
             expectFields(device, false, true, false);
@@ -168,6 +175,11 @@ public final class NotificationPrivacyTest {
             PhoneNotifications.realtimeStarted(new Intent(device, PhoneNotificationsService.class)
                     .putExtra(PhoneNotifications.FOREGROUND_START, true));
         }
+        Activity optedOut = new Activity();
+        PhoneNotifications.prefs(optedOut).edit().putBoolean("preview_enabled", false).apply();
+        PhoneNotifications.setVisible(optedOut, true);
+        check(!PhoneNotifications.previewEnabled(optedOut) && !PhoneNotifications.nameEnabled(optedOut)
+                && !PhoneNotifications.lockscreenDetailEnabled(optedOut), "old explicit opt out");
         Activity old = new Activity();
         PhoneNotifications.prefs(old).edit().putBoolean("preview_enabled", true).putLong("generation", 42).apply();
         old.notifications.notify("chat:old", 1, new Notification.Builder(old).setContentText("旧正文").build());

@@ -53,22 +53,22 @@ test('HTTP 正常回复只调用主模型一次',async t=>{
   f.enqueue('在吗？');assert.deepEqual(await f.finish(),['收到。']);
   assert.deepEqual(f.requests.map(r=>r.model),['primary']);
 });
-test('HTTP 已发出后等待超时不重发或切换，保留用户原文',async t=>{
+test('HTTP 已发出后等待超时重试一次再切换，保留用户原文',async t=>{
   const f=await setup(t,({res,row})=>{if(row.model==='backup')send(res,'我在。');});
   f.mutate(s=>{s.settings.ai.models.find(m=>m.id==='primary').timeoutSeconds=.12;});
-  const user=f.enqueue('在吗？');assert.deepEqual(await f.finish(),[]);
-  assert.deepEqual(f.requests.map(r=>r.model),['primary']);
-  assert.equal(f.getState().messages.find(m=>m.id===user.id).status,'error');
+  const user=f.enqueue('在吗？');assert.deepEqual(await f.finish(),['我在。']);
+  assert.deepEqual(f.requests.map(r=>r.model),['primary','primary','backup']);
+  assert.equal(f.getState().messages.find(m=>m.id===user.id).status,'sent');
 });
-test('HTTP 红包后断流不重发，保留回执，只有一张卡和一条流水',async t=>{
+test('HTTP 红包后断流只重试续轮，保留回执，只有一张卡和一条流水',async t=>{
   const f=await setup(t,({res,n,row})=>{
     if(!n)return send(res,null,[packet()]);
     if(row.model==='primary')return interrupt(res);
     send(res,row.receipt?'收到回执。':'缺回执。');
   });
-  f.enqueue('发一次一元二角三分。');assert.deepEqual(await f.finish(),['redpacket']);
-  assert.equal(Boolean(f.requests.at(-1).receipt),true);
-  assert.deepEqual(f.requests.map(r=>r.model),['primary','primary']);
+  f.enqueue('发一次一元二角三分。');assert.deepEqual(await f.finish(),['redpacket','收到回执。']);
+  assert.ok(f.requests.slice(1).every(r=>r.receipt));
+  assert.deepEqual(f.requests.map(r=>r.model),['primary','primary','primary','backup']);
   assert.equal(f.getState().wallet.transactions.length,1);assert.equal(f.getState().wallet.roleBalances[f.roleId],9877);
 });
 test('用户在已有红包的后续请求中插话，服务重给相同动作也不再次扣款',async t=>{

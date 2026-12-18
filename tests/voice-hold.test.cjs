@@ -24,6 +24,22 @@ function fixture({enabled=['voiceUnderstanding','stt'], metadata=false, micropho
   class Reader {readAsDataURL(){this.result='data:audio/wav;base64,dGVzdA==';this.onload();}}
   const stream=()=>{const track={ended:false,stop(){this.ended=true;}};tracks.push(track);return {getTracks:()=>[track]};};
   const scope=vm.createContext({
+    mayQueueChat:()=>writable,withChatModel:(current,send)=>current()&&send(),
+    readBlobData:async wav=>wav,
+    async submitOutgoing(item,stored){
+      const {roleId,requestId,text,quote,durationMs}=item;
+      const body={roleId,requestId,quoteId:quote};
+      scope.pendingSends.set(requestId,item);
+      try{
+        if(item.audio){
+          const session=scope.testUI.session();
+          body.audio=session.uploadedAudio||=await scope.uploadMedia(item.audio);
+          body.durationMs=durationMs;
+        }else body.text=text;
+        await scope.api(item.audio?'/api/chat/send':'/api/chat',body);
+        stored();return true;
+      }finally{scope.pendingSends.delete(requestId);}
+    },
     sessionWritable:()=>writable,hintOfflineWrite:()=>notices.push('已探测连接'),
     window:{PipiStateSync:{needsMetadata:()=>metadata},MediaRecorder:Recorder,PipiEngine:{serviceReady:kind=>enabled.includes(kind),resetActivity(){}},PipiAudio:{recordingWav:async x=>x}},
     navigator:{mediaDevices:{getUserMedia:()=>microphone?microphone(stream):Promise.resolve(stream())}},

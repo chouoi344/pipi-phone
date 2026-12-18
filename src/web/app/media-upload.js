@@ -105,7 +105,7 @@
     const picked=deps.nativePickedImage;deps.nativePickedImage=null;
     const blob=await readImage(file,false,true);
     if(!stillCurrent())return;
-    const image=await uploadMedia(blob),result={image};
+    const image=await readBlobData(blob),result={image};
     if(!stillCurrent())return;
     if(!deps.imageVariants||await detectAnimatedImage(blob,blob.type))return result;
     const dimensions=picked&&picked.name===file.name&&picked.scope===deps.sessionScope?{width:picked.width,height:picked.height}:await encodedPhotoSize(blob);
@@ -118,9 +118,9 @@
     }
     if(!bitmap)try{bitmap=await createImageBitmap(blob);}catch{return result;}
     try{
-      try{const thumb=await imageVariant(bitmap,320,.78,true);if(!stillCurrent())return;if(thumb)result.thumb=await uploadMedia(thumb);}catch{}
+      try{const thumb=await imageVariant(bitmap,320,.78,true);if(!stillCurrent())return;if(thumb)result.thumb=await readBlobData(thumb);}catch{}
       if(!stillCurrent())return;
-      if(needsModel||Math.max(bitmap.width,bitmap.height)>2560)try{const model=await imageVariant(bitmap,2048,.88);if(!stillCurrent())return;result.modelImage=await uploadMedia(model);}catch{}
+      if(needsModel||Math.max(bitmap.width,bitmap.height)>2560)try{const model=await imageVariant(bitmap,2048,.88);if(!stillCurrent())return;result.modelImage=await readBlobData(model);}catch{}
       return result;
     }finally{bitmap.close();}
   }
@@ -282,7 +282,7 @@
   }
   async function sendDesktopImages(files,roleId,epoch){
     if(sendingDesktopImages){toast('正在发送图片，请稍候');return;}
-    if(!sessionWritable()){hintOfflineWrite();return;}
+    if(!deps.mayQueueChat()){hintOfflineWrite();return;}
     if(files.length===1)return useChatImage(files,deps.route,epoch);
     // Multiple files are separate messages. Ask once, and never consume an
     // unrelated caption, photo or quote already in the input field.
@@ -290,7 +290,7 @@
     const current=()=>deps.authEpoch===epoch&&deps.route===opened&&deps.route.name==='chat'&&deps.route.arg===roleId&&
       sequence===deps.chatImageSequence&&files.length===selected.length&&selected.every((file,i)=>file===files[i]);
     deps.confirmDialog(`发送这 ${files.length} 张图片？`,'每张图片单独发送，输入框里的草稿会保留。',async isCurrent=>{
-      const active=()=>isCurrent()&&current()&&sessionWritable()&&globalThis.navigator?.onLine!==false;
+      const active=()=>isCurrent()&&current()&&deps.mayQueueChat();
       if(sendingDesktopImages||!active())return;
       let sent=0,started=false;
       sendingDesktopImages=true;
@@ -300,8 +300,9 @@
           started=true;
           const data=await prepareChatImage(file,active);
           if(!data||!active())break;
-          const success=await deps.submitOutgoing({roleId,text:'',quote:'',stickerId:'',image:data.image,imageMeta:{thumb:data.thumb,modelImage:data.modelImage},requestId:crypto.randomUUID()});
-          if(!success)break;
+          let stored=false;
+          const success=await deps.submitOutgoing({roleId,text:'',quote:'',stickerId:'',image:data.image,imageMeta:{thumb:data.thumb,modelImage:data.modelImage},requestId:crypto.randomUUID()},()=>{stored=true;});
+          if(!success&&!stored)break;
           sent++;
         }
       }catch(error){

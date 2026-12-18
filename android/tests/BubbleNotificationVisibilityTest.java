@@ -15,7 +15,7 @@ import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Real notification policy, real bubble subclass and extracted production lifecycle dispatcher. */
+/** Real conversation notification policy and extracted production lifecycle dispatcher. */
 public final class BubbleNotificationVisibilityTest {
     private static final String COOKIE = "pipi_session=" + "a".repeat(64), ROLE = "synthetic-bubble";
     private static int passed;
@@ -45,10 +45,9 @@ public final class BubbleNotificationVisibilityTest {
         return activity;
     }
     static Notification notification(Activity activity) {
-        PendingIntent intent = PendingIntent.getActivity(activity, 0, new Intent(activity, ChatBubbleActivity.class), 0);
-        Icon icon = Icon.createWithResource(activity, R.drawable.ic_notification);
-        return new Notification.Builder(activity).setContentTitle("synthetic sender").setContentText("synthetic message")
-                .setBubbleMetadata(new Notification.BubbleMetadata.Builder(intent, icon).setDesiredHeight(600).build()).build();
+        Notification value=new Notification.Builder(activity).setContentTitle("synthetic sender").setContentText("synthetic message").build();
+        value.extras.putCharSequence(PhoneNotifications.THROUGH_MESSAGE,"through");
+        return value;
     }
     static void post(Activity activity) {
         activity.notifications.notify("chat:" + ROLE, 1, notification(activity));
@@ -60,14 +59,6 @@ public final class BubbleNotificationVisibilityTest {
         var method = MainActivity.class.getDeclaredMethod("setNotificationVisibility", boolean.class);
         method.setAccessible(true);
         method.invoke(activity, resumed);
-    }
-    static void bind(MainActivity activity) throws Exception {
-        var signed = PhoneNotifications.class.getDeclaredMethod("signedIntent", android.content.Context.class,
-                Class.class, String.class, String.class, String.class);
-        signed.setAccessible(true);
-        Intent intent = (Intent) signed.invoke(null, activity, ChatBubbleActivity.class, Intent.ACTION_VIEW, ROLE, "bubble");
-        var role = MainActivity.class.getDeclaredField("bubbleRoleId"); role.setAccessible(true); role.set(activity, ROLE);
-        var current = MainActivity.class.getDeclaredField("intent"); current.setAccessible(true); current.set(activity, intent);
     }
     public static void main(String[] args) throws Exception {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -90,39 +81,6 @@ public final class BubbleNotificationVisibilityTest {
         server.start();
         String origin = "http://127.0.0.1:" + server.getAddress().getPort();
         try {
-            test("API29 does not activate an unsupported bubble", () -> {
-                Build.VERSION.SDK_INT = 29;
-                Activity activity = enabled(new Activity(), origin); post(activity);
-                PhoneNotifications.setBubbleVisible(activity, ROLE, true);
-                check(!activity.notifications.active.get("chat:" + ROLE).bubble.isNotificationSuppressed(), "API29 metadata used");
-                PhoneNotifications.setVisible(activity, true);
-                retained(activity);
-            });
-            for (int sdk : new int[] {30, 35}) {
-                test("API" + sdk + " bubble keeps content and suppresses in place", () -> {
-                    Build.VERSION.SDK_INT = sdk;
-                    Activity activity = enabled(new Activity(), origin); post(activity);
-                    Notification original = activity.notifications.active.get("chat:" + ROLE);
-                    var previous = original.bubble;
-                    PhoneNotifications.setBubbleVisible(activity, ROLE, true);
-                    Notification updated = activity.notifications.active.get("chat:" + ROLE);
-                    check(updated.bubble.isNotificationSuppressed() && updated.onlyAlertOnce
-                            && updated.bubble.getIntent() == previous.getIntent() && updated.bubble.getIcon() == previous.getIcon()
-                            && updated.bubble.getDesiredHeight() == 600 && activity.notifications.chatCancelled == 0,
-                            "bubble metadata lost or notification cancelled");
-                    check(updated.extras.getCharSequence(Notification.EXTRA_TEXT).equals("synthetic message"), "message changed");
-                    PhoneNotifications.setBubbleVisible(activity, ROLE, false);
-                });
-            }
-            test("main foreground retains unread chats alongside an active bubble", () -> {
-                Activity activity = enabled(new Activity(), origin); post(activity);
-                activity.notifications.notify("chat:other", 1, new Notification());
-                PhoneNotifications.setBubbleVisible(activity, ROLE, true);
-                PhoneNotifications.setVisible(activity, true);
-                retained(activity);
-                check(activity.notifications.active.containsKey("chat:other"), "ordinary chat was prematurely cleared");
-                PhoneNotifications.setBubbleVisible(activity, ROLE, false);
-            });
             test("opening the app keeps another friend's notification during fallback sync", () -> {
                 Activity activity = enabled(new Activity(), origin); post(activity);
                 activity.notifications.notify("chat:other", 1, new Notification());
@@ -180,76 +138,32 @@ public final class BubbleNotificationVisibilityTest {
                 reconcile(activity,origin);
                 check(activity.notifications.active.keySet().equals(java.util.Set.of("chat:other")),"FCM tag cancellation");
             });
-            test("logout releases bubble protection and all previous conversation alerts", () -> {
-                Activity activity = enabled(new Activity(), origin);post(activity);
-                activity.notifications.notify("chat:other",1,new Notification());
-                PhoneNotifications.setBubbleVisible(activity, ROLE, true);
+            test("logout clears all previous conversation alerts", () -> {
+                Activity activity=enabled(new Activity(),origin);post(activity);
                 PhoneNotifications.revokeAlerts(activity);
-                check(activity.notifications.active.isEmpty(),"stale alerts after logout");
+                check(activity.notifications.active.isEmpty(),"logout retained a card");
             });
-            test("closing the last bubble releases its foreground protection", () -> {
-                Activity activity = enabled(new Activity(), origin); post(activity);
-                PhoneNotifications.setBubbleVisible(activity, ROLE, true);
-                PhoneNotifications.setBubbleVisible(activity, ROLE, false);
-                PhoneNotifications.clearMessages(activity);
-                check(activity.notifications.active.isEmpty(), "closed bubble remained protected");
+            test("mark read only cancels the matching through ID", () -> {
+                Activity activity=enabled(new Activity(),origin);post(activity);
+                PhoneNotifications.dismissRoleNotification(activity,ROLE,"previous");retained(activity);
+                PhoneNotifications.dismissRoleNotification(activity,ROLE,"through");
+                check(activity.notifications.active.isEmpty(),"matched card retained");
             });
-            test("one bubble activity cannot release another activity for the same role", () -> {
-                Activity first = enabled(new Activity(), origin); post(first);
-                Activity second = enabled(new Activity(), origin);
-                PhoneNotifications.setBubbleVisible(first, ROLE, true);
-                PhoneNotifications.setBubbleVisible(second, ROLE, true);
-                PhoneNotifications.setBubbleVisible(first, ROLE, false);
-                PhoneNotifications.clearMessages(first); retained(first);
-                PhoneNotifications.setBubbleVisible(second, ROLE, false);
-                PhoneNotifications.clearMessages(first);
-                check(first.notifications.active.isEmpty(), "last owner did not release protection");
+            test("main window owns FCM visibility", () -> {
+                MainActivity main=enabled(new MainActivity(),origin);dispatch(main,true);
+                check(FcmTransport.visible,"resume");
+                dispatch(main,false);check(!FcmTransport.visible,"pause");
             });
-            test("unread zero background sync keeps the expanded bubble", () -> {
-                Activity activity = enabled(new Activity(), origin); post(activity);
-                PhoneNotifications.setBubbleVisible(activity, ROLE, true);
-                check(PhoneNotifications.sync(activity, origin, PhoneNotifications.currentGeneration(activity), () -> true) == 1,
-                        "background sync did not run");
-                retained(activity);
-                PhoneNotifications.setBubbleVisible(activity, ROLE, false);
-            });
-            test("quick mark-read never cancels an expanded bubble", () -> {
-                Activity activity = enabled(new Activity(), origin); post(activity);
-                PhoneNotifications.setBubbleVisible(activity, ROLE, true);
-                activity.notifications.active.get("chat:" + ROLE).extras.putCharSequence(PhoneNotifications.THROUGH_MESSAGE, "shown");
-                PhoneNotifications.dismissRoleNotification(activity, ROLE, "shown"); retained(activity);
-                PhoneNotifications.setBubbleVisible(activity, ROLE, false);
-            });
-            for (String change : List.of("generation", "account", "server")) {
-                test("a " + change + " change revokes stale bubble protection", () -> {
-                    Activity activity = enabled(new Activity(), origin); post(activity);
-                    PhoneNotifications.setBubbleVisible(activity, ROLE, true);
-                    if (change.equals("generation")) PhoneNotifications.prefs(activity).edit()
-                            .putLong("generation", PhoneNotifications.currentGeneration(activity) + 1).apply();
-                    else if (change.equals("account")) CookieManager.getInstance().value = "pipi_session=" + "b".repeat(64);
-                    else activity.getSharedPreferences("pipi_phone_android", 0).edit().putString("server_origin", "http://127.0.0.1:1").apply();
-                    PhoneNotifications.clearMessages(activity);
-                    check(activity.notifications.active.isEmpty(), "revoked session retained a notification");
-                    PhoneNotifications.setBubbleVisible(activity, ROLE, false);
-                });
-            }
-            test("real lifecycle dispatcher leaves main and FCM visibility independent", () -> {
-                MainActivity main = enabled(new MainActivity(), origin);
-                ChatBubbleActivity bubble = enabled(new ChatBubbleActivity(), origin); post(bubble); bind(bubble);
-                dispatch(main, true);
-                PhoneNotifications.setForegroundFeed(main, origin, "c".repeat(64), true);
-                check(PhoneNotifications.foregroundFeedHealthy(origin), "main feed not active");
-                int calls = FcmTransport.visibilityCalls;
-                dispatch(bubble, true); retained(bubble);
-                PhoneNotifications.setForegroundFeed(bubble, origin, "", false);
-                dispatch(bubble, false);
-                check(FcmTransport.visibilityCalls == calls && FcmTransport.visible
-                        && PhoneNotifications.foregroundFeedHealthy(origin), "bubble overwrote main foreground state");
-                dispatch(main, false);
-                check(FcmTransport.visibilityCalls == calls + 1 && !FcmTransport.visible
-                        && !PhoneNotifications.foregroundFeedHealthy(origin), "main pause not applied");
+            test("monotonic four-second bursts, two-second global gap and system IDs", () -> {
+                check(AlertWindow.take("a","a0",0),"first");
+                check(!AlertWindow.take("a","a1",3000),"burst");
+                check(!AlertWindow.take("a","a2",6100),"continuous");
+                check(AlertWindow.take("a","a3",10100),"quiet");
+                check(!AlertWindow.take("b","b1",10500),"global");
+                check(AlertWindow.take("c","c1",12100),"global reset");
+                AlertWindow.system("d1");check(!AlertWindow.take("d","d1",20000),"system replay");
             });
         } finally { server.stop(0); }
-        System.out.println("PASS bubble notification visibility: " + passed + " controlled cases");
+        System.out.println("PASS conversation notification visibility: " + passed + " controlled cases");
     }
 }

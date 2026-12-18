@@ -52,10 +52,11 @@ test('legacy tell waits for quiet hours, keeps awake/outreach gates and quota ex
   assert.equal(J.due(s,wake).length,1);assert.equal(p.status,'pending');J.finish(s,job.id,{now:wake,deliveredText:true});assert.equal(p.status,'done');assert.equal(s.engine.data.outreach.records[r.id].count,999);
   const late=Schedule.addPromise(s,r.id,{type:'tell',content:'错过窗口',dueAt:NOW},NOW);assert.equal(J.due(s,wake+30*MIN).length,0);assert.equal(late.status,'expired');
 });
-test('empty/photo-only or failed tell retries once after five minutes, never extends the original window, and actual delivery alone fulfills it',()=>{
+test('empty/photo-only or failed tell is terminal for this occurrence even after recovery',()=>{
   const {s,r}=fixture(),p=Schedule.addPromise(s,r.id,{type:'tell',content:'等待真实结果',dueAt:NOW},NOW),job=s.engine.jobs[0];
-  J.due(s,NOW);J.finish(s,job.id,{now:NOW,deliveredText:false});assert.equal(job.nextAt,NOW+5*MIN);assert.equal(p.status,'pending');assert.equal(J.due(s,NOW+5*MIN-1).length,0);assert.equal(J.due(s,NOW+5*MIN).length,1);
-  J.finish(s,job.id,{now:NOW+5*MIN,error:'第二次未成功'});assert.equal(job.status,'failed');assert.equal(p.status,'missed');assert.equal(p.note,'第二次未成功');assert.equal(J.due(s,NOW+10*MIN).length,0);
+  J.due(s,NOW);J.finish(s,job.id,{now:NOW,deliveredText:false});
+  assert.equal(job.nextAt,NOW);assert.equal(job.status,'failed');assert.equal(p.status,'missed');
+  J.recover(s);assert.equal(J.due(s,NOW+5*MIN).length,0);
   const end=Schedule.addPromise(s,r.id,{type:'tell',content:'临近窗口',dueAt:NOW},NOW);J.due(s,NOW+26*MIN);J.finish(s,s.engine.jobs.find(row=>row.promiseIds?.includes(end.id)).id,{now:NOW+26*MIN,deliveredText:false});assert.equal(end.status,'missed');
 });
 test('outreach has no exact-tell trigger while its independent twelve-hour care visit remains unchanged',()=>{

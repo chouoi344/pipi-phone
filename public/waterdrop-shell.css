@@ -484,7 +484,8 @@ html[data-skin="waterdrop"] .bottom-tabs .active[data-nav=discover] {--wd-symbol
 html[data-skin="waterdrop"] .bottom-tabs .active[data-nav=me] {--wd-symbol-pos:100% 0%}
 
 html[data-skin="waterdrop"] .discover [data-action=moments] {--wd-symbol-pos:0% 25%}
-html[data-skin="waterdrop"] .discover [data-action=engine-home] {--wd-symbol-pos:14.285714% 25%}
+html[data-skin="waterdrop"] .discover [data-action=engine-home],
+html[data-skin="waterdrop"] .mh-hub [data-model-pref=compress] {--wd-symbol-pos:14.285714% 25%}
 html[data-skin="waterdrop"] .discover [data-action=engine-functions] {--wd-symbol-pos:28.571429% 25%}
 html[data-skin="waterdrop"] .discover [data-action=worldbooks] {--wd-symbol-pos:42.857143% 25%}
 html[data-skin="waterdrop"] .discover [data-action=engine-usage] {--wd-symbol-pos:57.142857% 25%}
@@ -517,6 +518,7 @@ html[data-skin="waterdrop"] .settings-content [data-action=about] {--wd-symbol-p
 
 html[data-skin="waterdrop"] .fn-hub-row[data-module=voice],
 html[data-skin="waterdrop"] .mh-hub [data-model-pref=stt],
+html[data-skin="waterdrop"] .mh-hub [data-model-pref=voiceUnderstanding],
 html[data-skin="waterdrop"] .mh-hub [data-model-pref=tts] {--wd-symbol-pos:0% 100%}
 html[data-skin="waterdrop"] .fn-hub-row[data-module=selfie],
 html[data-skin="waterdrop"] .mh-hub [data-model-pref=image] {--wd-symbol-pos:14.285714% 100%}
@@ -527,7 +529,6 @@ html[data-skin="waterdrop"] .fn-hub-row[data-module=segments] {--wd-symbol-pos:4
 html[data-skin="waterdrop"] .discover [data-action=providers] {--wd-symbol-pos:57.142857% 100%}
 html[data-skin="waterdrop"] .mh-hub .mh-fold-summary {--wd-symbol-pos:71.428571% 100%}
 html[data-skin="waterdrop"] .mh-hub [data-model-pref=fallbacks] {--wd-symbol-pos:85.714286% 100%}
-html[data-skin="waterdrop"] .mh-hub [data-model-connection],
 html[data-skin="waterdrop"] .settings-content [data-action=android-settings] {--wd-symbol-pos:100% 100%}
 
 /* Solid action surfaces behind a swiped conversation, even over a bright photo. */

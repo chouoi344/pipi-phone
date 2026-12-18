@@ -148,14 +148,12 @@ public class MainActivity extends Activity {
     private PermissionRequest recordingRequest;
     private VoiceCapture voiceCapture;
     private VoicePlayer voicePlayer;
-    private final DirectRelayClient directRelay = new DirectRelayClient();
     private long recordGestureDeadline;
     private boolean recordTouchDown, microphonePermissionOnRelease;
     private BlobDownloads blobDownloads;
     private AppUpdater appUpdater;
     private String updateEntryScript;
     private String pendingRoleId, pendingDownloadUrl, pendingDownloadCookie;
-    private String bubbleRoleId;
     private Intent pendingNotificationIntent;
     private String bundleStatus = "尚未连接服务器";
     private boolean pageReady, backInFlight, changingNotificationSwitch, initialConnect, paused, notificationsAfterLogin;
@@ -439,11 +437,10 @@ public class MainActivity extends Activity {
         AlertDialog confirm=new AlertDialog.Builder(this).setTitle("优先在这部手机聊天？")
                 .setView(options)
                 .setNegativeButton("取消",null).setPositiveButton("开启",(dialog,which)->{
-                    final boolean syncMedia=options.syncMedia();
                     button.setEnabled(false);button.setText("正在核对服务器…");
                     runWork(()->{
                         try {
-                            CompanionProfile profile=CompanionProfile.prepare(getApplicationContext(),server,cookie,syncMedia);
+                            CompanionProfile profile=CompanionProfile.prepare(getApplicationContext(),server,cookie);
                             handler.post(()->{
                                 button.setEnabled(true);button.setText("优先在本机聊天");
                                 if (isDestroyed()||isFinishing()||!source.isShowing()||source!=settingsDialog
@@ -468,18 +465,6 @@ public class MainActivity extends Activity {
                     },()->{button.setEnabled(true);button.setText("优先在本机聊天");toast("请稍后重试");});
                 }).create();
         confirm.setOnShowListener(dialog -> NativeDialogStyle.decorate(confirm));confirm.show();
-        // A slow or older server must not block the ordinary text-only path.
-        runWork(()->{
-            try {
-                boolean supported=CompanionProfile.supportsMedia(server,cookie);
-                handler.post(()->{
-                    if(!confirm.isShowing()||isDestroyed()||source!=settingsDialog||generation!=connectionGeneration)return;
-                    options.setSupported(supported);
-                });
-            } catch(Exception ignored) {
-                handler.post(()->{if(confirm.isShowing()&&!isDestroyed())options.unavailable();});
-            }
-        },options::unavailable);
     }
 
     private void confirmSwitchToLocal() {
@@ -509,7 +494,6 @@ public class MainActivity extends Activity {
         mediaNetworkReady = false;
         assets = null;
         nativeRecordingToken = null;
-        directRelay.cancelAll();
         voiceCapture.cancel();
         pendingRecordings.clear();
         blobDownloads.cancel();
@@ -792,7 +776,6 @@ public class MainActivity extends Activity {
     private void revokeMediaSession() {
         // A revoked page no longer owns any pending chat alerts.
         PhoneNotifications.revokeAlerts(this);
-        directRelay.cancelAll();
         if(voicePlayer!=null)voicePlayer.stop();
         mediaGeneration++;mediaScope="";mediaCookieDigest="";snapshotClaim="";pendingMediaScope="";pendingFeedScope="";pendingFeedConnected=false;warmBoot=false;mediaNetworkReady=false;
         handler.removeCallbacks(expireForegroundFeed);
@@ -951,6 +934,15 @@ public class MainActivity extends Activity {
                 return "queued";
             }
             if (!scope.matches("[a-f0-9]{64}")) return "denied";
+            if ("foreground-alert".equals(action)) {
+                String role=value.optString("roleId"),id=value.optString("id");
+                if (!trusted || paused || !pageReady || !mediaNetworkReady || !scope.equals(mediaScope)
+                        || !web.hasWindowFocus() || !origin.isAppPage(web.getUrl())
+                        || !mediaCookieDigest.equals(CompatNotificationBinding.cookieDigest(PhoneNotifications.cookie(origin.value)))
+                        || !role.matches("[a-zA-Z0-9_-]{1,100}") || !id.matches("[a-zA-Z0-9_-]{1,100}")) return "denied";
+                ForegroundAlerts.play(this,scope,role,id);
+                return "ok";
+            }
             if ("notification-cursor".equals(action) || "notification-reconcile".equals(action)) {
                 if(!trusted||!mediaNetworkReady||!scope.equals(mediaScope)
                         ||!mediaCookieDigest.equals(CompatNotificationBinding.cookieDigest(PhoneNotifications.cookie(origin.value))))return "denied";
@@ -1103,7 +1095,6 @@ public class MainActivity extends Activity {
             fileCallback = null;
             recordingRequest = null;
             blobDownloads.rendererGone();
-            directRelay.cancelAll();
             voiceCapture.cancel();
             pendingRecordings.clear();
             nativeRecordingToken = null;
@@ -1156,7 +1147,6 @@ public class MainActivity extends Activity {
         @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap favicon) {
             handler.removeCallbacks(pendingRevealFallback);
             closeSessionPort();documentGeneration++;
-            directRelay.cancelAll();
             mediaGeneration++;mediaNetworkReady=false;pendingFeedConnected=false;
             voiceCapture.cancel();
             pendingRecordings.clear();
@@ -1283,73 +1273,10 @@ public class MainActivity extends Activity {
             token = UUID.randomUUID().toString();
             nativeRecordingToken = token;
         }
-        boolean allowDirect = !AppMode.isLocal(this);
-        return "(function(){window.__pipiSessionResume=true;window.__pipiAndroidDirectRelay="
-                + (allowDirect ? "true" : "false")
-                + ";if(document.head&&!document.querySelector('meta[name=\"pipi-recording\"]')){"
+        return "(function(){window.__pipiSessionResume=true;if(document.head&&!document.querySelector('meta[name=\"pipi-recording\"]')){"
                 + "var m=document.createElement('meta');m.name='pipi-recording';m.content="
                 + JSONObject.quote(token) + ";document.head.appendChild(m);}"
-                + (allowDirect ? "if(window.PipiEngine&&window.PipiEngine.sseReadyState&&window.PipiEngine.sseReadyState()===1&&window.PipiDirectRelay&&window.PipiDirectRelay.onSseOpen)window.PipiDirectRelay.onSseOpen();" : "")
                 + "})()";
-    }
-
-    private String handleDirectRelayCommand(WebView view, String command) {
-        if (command == null || command.length() > 3 * 1024 * 1024) return "{\"ok\":false}";
-        try {
-            JSONObject request = new JSONObject(command);
-            String action = request.optString("action");
-            if ("cancel".equals(action)) {
-                directRelay.cancel(request.optString("id"));
-                return "{\"ok\":true}";
-            }
-            if ("start".equals(action)) {
-                String id = request.optString("id");
-                String url = request.optString("url");
-                JSONObject headers = request.optJSONObject("headers");
-                String body = request.optString("body", null);
-                int timeoutMs = request.optInt("timeoutMs", 45_000);
-                final int generation = connectionGeneration;
-                final int docGeneration = documentGeneration;
-                boolean started = directRelay.start(id, url, headers, body, timeoutMs, payload -> handler.post(() -> {
-                    if (isDestroyed() || generation != connectionGeneration || docGeneration != documentGeneration
-                            || view != web || AppMode.isLocal(MainActivity.this)) return;
-                    if (!origin.isAppPage(view.getUrl())) return;
-                    view.evaluateJavascript(
-                            "window.PipiDirectRelay&&window.PipiDirectRelay.onNativeResult(" + JSONObject.quote(payload) + ")",
-                            null
-                    );
-                }));
-                return started ? "{\"ok\":true}" : "{\"ok\":false}";
-            }
-        } catch (JSONException ignored) {}
-        return "{\"ok\":false}";
-    }
-
-    private void handoffDirectRelayNative(TrustedOrigin targetOrigin, String cookie, String[] ids) {
-        if (targetOrigin == null || cookie == null || cookie.isEmpty() || ids == null || ids.length == 0) return;
-        runWork(() -> {
-            for (String id : ids) {
-                HttpURLConnection conn = null;
-                try {
-                    conn = targetOrigin.open("/api/direct/result");
-                    conn.setConnectTimeout(4000);
-                    conn.setReadTimeout(4000);
-                    conn.setUseCaches(false);
-                    conn.setDoOutput(true);
-                    conn.setRequestMethod("POST");
-                    conn.setRequestProperty("Cookie", cookie);
-                    conn.setRequestProperty("Origin", targetOrigin.value);
-                    conn.setRequestProperty("Content-Type", "application/json");
-                    byte[] payload = new JSONObject().put("id", id).put("handoff", true).toString().getBytes(StandardCharsets.UTF_8);
-                    conn.setFixedLengthStreamingMode(payload.length);
-                    try (OutputStream out = conn.getOutputStream()) { out.write(payload); }
-                    conn.getResponseCode();
-                } catch (Exception ignored) {
-                } finally {
-                    if (conn != null) conn.disconnect();
-                }
-            }
-        }, () -> {});
     }
 
     private final class PhoneChromeClient extends WebChromeClient {
@@ -1366,13 +1293,6 @@ public class MainActivity extends Activity {
                 String token=message.substring("pipi-keepalive:".length());
                 boolean local=assets!=null && assets.ownsMicrophoneToken(token) && origin.isAppPage(url) && origin.isAppPage(view.getUrl());
                 result.confirm(local ? KeepaliveSettings.handle(MainActivity.this,command) : "{\"error\":\"当前页面无权打开设备设置\"}");
-                return true;
-            }
-            if (message.startsWith("pipi-direct-relay:")) {
-                String token = message.substring("pipi-direct-relay:".length());
-                boolean allowed = !AppMode.isLocal(MainActivity.this) && view == web && assets != null && assets.allowsBusiness()
-                        && origin.isAppPage(url) && origin.isAppPage(view.getUrl()) && ownsRecordingToken(token);
-                result.confirm(allowed ? handleDirectRelayCommand(view, command) : "{\"ok\":false}");
                 return true;
             }
             if (message.startsWith("pipi-session:")) {
@@ -2138,7 +2058,6 @@ public class MainActivity extends Activity {
             @Override public void offline(){
                 // Close the old document's IDB connections/sessionStorage and stop its late writers.
                 connectionGeneration++;documentGeneration++;pageReady=false;
-                directRelay.cancelAll();
                 closeSessionPort();revokeMediaSession();assets=null;nativeRecordingToken=null;
                 voiceCapture.cancel();pendingRecordings.clear();blobDownloads.cancel();
                 if(fileCallback!=null){fileCallback.onReceiveValue(null);fileCallback=null;}
@@ -2268,10 +2187,6 @@ public class MainActivity extends Activity {
         if(SETTINGS_ACTION.equals(intent.getAction())) handler.post(this::showSettings);
         if(notificationTargetsCurrentSession(intent)) {
             pendingRoleId=intent.getStringExtra("roleId"); pendingNotificationIntent=new Intent(intent);
-            if (isBubbleHost()) {
-                bubbleRoleId = pendingRoleId;
-                if (!paused) PhoneNotifications.setBubbleVisible(this, bubbleRoleId, true);
-            }
         }
     }
 
@@ -2318,16 +2233,9 @@ public class MainActivity extends Activity {
         super.onWindowFocusChanged(hasFocus);
         if(hasFocus&&surface!=null)surface.requestApplyInsets();
     }
-    protected boolean isBubbleHost() { return false; }
-
     private void setNotificationVisibility(boolean resumed) {
-        if (isBubbleHost()) {
-            PhoneNotifications.setBubbleVisible(this, bubbleRoleId,
-                    resumed && notificationTargetsCurrentSession(getIntent()));
-        } else {
-            PhoneNotifications.setVisible(this, resumed);
-            FcmTransport.setVisible(this, resumed);
-        }
+        PhoneNotifications.setVisible(this, resumed);
+        FcmTransport.setVisible(this, resumed);
     }
 
     @Override protected void onResume() {
@@ -2351,16 +2259,8 @@ public class MainActivity extends Activity {
         voiceCapture.cancel();
         if(voicePlayer!=null)voicePlayer.onBackground(screenLockedForVoice());
         paused=true;appUpdater.setVisible(false);
-        String[] activeDirectIds = !AppMode.isLocal(this) ? directRelay.activeIds() : new String[0];
         if(origin.isAppPage(web.getUrl())) {
-            if (activeDirectIds.length > 0) {
-                web.evaluateJavascript("window.PipiDirectRelay&&window.PipiDirectRelay.handoffAll()", null);
-            }
             web.evaluateJavascript("window.PipiAndroidPage&&window.PipiAndroidPage.checkpoint()",null);
-        }
-        directRelay.cancelAll();
-        if (activeDirectIds.length > 0) {
-            handoffDirectRelayNative(origin, PhoneNotifications.cookie(origin.value), activeDirectIds);
         }
         if (AppMode.isLocal(this)) {
             if (origin != null) ModeSessionCookies.saveLocalSession(this, origin.value);
@@ -2395,7 +2295,6 @@ public class MainActivity extends Activity {
     }
     @Override protected void onDestroy() {
         discardCameraOutput(takeCameraOutput());
-        if (isBubbleHost()) PhoneNotifications.setBubbleVisible(this, bubbleRoleId, false);
         if (imeLayoutListener != null) {
             View decor = getWindow() != null ? getWindow().getDecorView() : null;
             if (decor != null && decor.getViewTreeObserver().isAlive()) {
@@ -2406,7 +2305,6 @@ public class MainActivity extends Activity {
         clearRootBackHint();
         if(serverSwitchCleanup!=null)serverSwitchCleanup.cancel();
         closeSessionPort();
-        directRelay.close();
         voiceCapture.cancel();
         if(voicePlayer!=null)voicePlayer.close();
         pendingRecordings.clear();

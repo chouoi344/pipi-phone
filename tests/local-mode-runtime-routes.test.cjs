@@ -56,7 +56,7 @@ function runtimeFixture({at=Date.parse('2026-12-08T12:00:00Z'),localMode=true,in
   return {runtime,...f,runs,setNow(value){now=value;},revision(value){revision=value;},restore(){R.runJobs=original;}};
 }
 
-test('单机模式仅禁用云端专属路由（FCM/Web Push/Direct Relay/服务端自更新）并放开朋友圈/主动消息/提醒/本地通知',async t=>{
+test('单机模式仅禁用云端专属路由（FCM/Web Push/服务端自更新）并放开朋友圈/主动消息/提醒/本地通知',async t=>{
   const f=mutableState();
   const services={localMode:true,read:f.read,readMeta:f.read,mutate:f.mutate,options:{lifePreview:false},runtime:{checkChatPersonas(){},cancel(){}},metadataActions:new Set(),stateResponse:(_req,s)=>s,json:(_res,status,body)=>({status,body})};
   const engine=EngineRoutes.create(services);
@@ -64,6 +64,7 @@ test('单机模式仅禁用云端专属路由（FCM/Web Push/Direct Relay/服务
   const android=AndroidRoutes.create({localMode:true});
   const updates=UpdatesRoutes.create({localMode:true});
   const blockedCases=[
+    ['POST /api/push/visibility',()=>Policy.assertRoute(true,'POST','/api/push/visibility')],
     ['GET /api/android/fcm',()=>android.getAndroidFcm({}, {})],
     ['POST /api/android/fcm/register',()=>android.postAndroidFcmRegister({}, {},'/api/android/fcm/register',{})],
     ['POST /api/android/fcm/unregister',()=>android.postAndroidFcmRegister({}, {},'/api/android/fcm/unregister',{})],

@@ -96,7 +96,7 @@ test('already stored voice text expands immediately without a transcription requ
   const f=transcriptFixture({transcript:'已保存的转写'});assert.equal(f.ui.render(),'');await f.ui.run();assert.deepEqual(f.calls,[]);assert.match(f.ui.render(),/已保存的转写/);assert.doesNotMatch(f.ui.render(),/收起文字|展开文字/);await f.ui.run(false);assert.equal(f.ui.render(),'');
 });
 test('missing voice-understanding configuration is explicit and makes no model request',async()=>{
-  const f=transcriptFixture({keySet:false});await f.ui.run();assert.deepEqual(f.calls,[]);assert.match(f.ui.render(),/「发现 → 模型配置」里选择「语音转文字」模型/);assert.match(f.ui.render(),/重试/);
+  const f=transcriptFixture({keySet:false});await f.ui.run();assert.deepEqual(f.calls,[]);assert.match(f.ui.render(),/「发现 → 模型配置」里选择「语音条理解」或「语音转文字」模型/);assert.match(f.ui.render(),/重试/);
 });
 test('a display-only cached model list defers online transcription readiness to the real server',async()=>{
   const f=transcriptFixture({keySet:false});vm.runInContext('window.PipiStateSync={needsMetadata:()=>true};function sessionWritable(){return true;}',f.scope);const request=f.ui.run();await Promise.resolve();assert.equal(f.calls.length,1);f.pending[0].resolve({state:{messages:[{id:'voice',roleId:'alice',type:'voice',meta:{transcript:'服务端真实配置已完成识别'}}]}});await request;assert.match(f.ui.render(),/服务端真实配置已完成识别/);

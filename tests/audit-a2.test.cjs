@@ -53,7 +53,9 @@ test('F-01 empty, missing and mixed adjustments never truncate persisted reminde
 });
 function retry(){
   const f=fixture();add(f);
-  const [job]=J.due(f.s,at);J.finish(f.s,job.id,{now:at,error:'第一次失败'});
+  // Imported pending retries exist in pre-migration backups only.
+  const [job]=f.s.engine.jobs;
+  Object.assign(job,{promiseAttempts:1,lastRunAt:at,nextAt:at+5*MIN,lastStatus:'failed',lastFinishedAt:at,lastError:'第一次失败'});
   f.job=f.s.engine.jobs[0];return f;
 }
 test('F-07 a retry remains single across editing, restore, dispatch and cancellation',()=>{
@@ -268,9 +270,9 @@ test('F-33 overnight quiet hours defer automatic jobs and promises without delay
     J.finish(f.s,auto.id,{now:wake,deliveredText:true});
     if(enabled){
       J.finish(f.s,promise.id,{now:wake,error:'首轮失败'});
-      const s=restore(f.s);assert.equal(J.due(s,wake+5*MIN)[0].id,promise.id);
-      J.finish(s,promise.id,{now:wake+5*MIN,deliveredText:true});
-      assert.equal(s.engine.data.schedule.promises[f.id][0].status,'done');
+      const s=restore(f.s);J.recover(s);
+      assert.equal(J.due(s,wake+5*MIN).length,0);
+      assert.equal(s.engine.data.schedule.promises[f.id][0].status,'missed');
     }else{
       assert.equal(promise.status,'pending');scheduler.run({...ctx,now:wake+30*MIN});
       assert.equal(promise.status,'expired');

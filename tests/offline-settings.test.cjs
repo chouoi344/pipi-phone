@@ -45,3 +45,13 @@ test('cached drafts retain only editor content and the latest 50 reading positio
   assert.deepEqual(ui.drafts,[{roleId:'friend',text:'熟悉的草稿',quote:'reference',selection:{start:1,end:2}}]);
   assert.equal(ui.chats.length,50);assert.equal(ui.chats[0].roleId,'role-6');
 });
+
+test('1C opens native sound controls only for the complete capability',()=>{
+ for(const flags of [{},{foregroundAlerts:true},{foregroundSound:true,foregroundVibration:true}]){
+   assert.doesNotMatch(bridgeFixture(flags).scope.renderAndroidKeepalive(),/打开应用时|新消息提示音|data-foreground-alert/);
+ }
+ const f=bridgeFixture({foregroundAlerts:true,foregroundSound:true,foregroundVibration:false});
+ const html=f.scope.renderAndroidKeepalive();
+ assert.match(html,/打开应用时.*新消息提示音.*data-foreground-alert="foregroundSound" checked.*振动.*data-foreground-alert="foregroundVibration" >/s);
+ assert.doesNotMatch(html,/悬浮聊天气泡|data-keepalive-bubbles/);
+});

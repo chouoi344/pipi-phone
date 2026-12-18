@@ -254,7 +254,7 @@ final class AssetBundle {
                 String html = loadIndexTemplate(cache);
                 String scope=scopeForReading.current();
                 String optionalCapabilities = BuildConfig.CUSTOM_PUSH_BUILD ? "window.__pipiFcmNotices=true;" : "";
-                html = html.replace("<script ", "<script nonce=\"" + token + "\" ").replace("<head>", "<head><script nonce=\"" + token + "\">" + optionalCapabilities + "window.__pipiLocalMode=" + localMode + ";window.__pipiAndroidDirectRelay=" + !localMode + ";window.__pipiKeepalive=true;window.__pipiSessionResume=true;window.__pipiSessionEvents=true;</script><meta name=\"pipi-offline-scope\" content=\"" + scope + "\"><meta name=\"pipi-client-compat\" content=\"1\"><meta name=\"pipi-recording\" content=\"" + token + "\">");
+                html = html.replace("<script ", "<script nonce=\"" + token + "\" ").replace("<head>", "<head><script nonce=\"" + token + "\">" + optionalCapabilities + "window.__pipiLocalMode=" + localMode + ";window.__pipiKeepalive=true;window.__pipiSessionResume=true;window.__pipiSessionEvents=true;</script><meta name=\"pipi-offline-scope\" content=\"" + scope + "\"><meta name=\"pipi-client-compat\" content=\"1\"><meta name=\"pipi-recording\" content=\"" + token + "\">");
                 stream = new ByteArrayInputStream(html.getBytes(StandardCharsets.UTF_8));
                 microphoneToken = token;
                 scriptPolicy = "'nonce-" + token + "'";

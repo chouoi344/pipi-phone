@@ -80,7 +80,7 @@ test('complete backup restores images and the full memory history to an independ
   assert.equal(download.headers.get('content-type'),'image/png');
   assert.deepEqual(Buffer.from(await download.arrayBuffer()),Buffer.from(png,'base64'));
   assert.deepEqual((await target.json('/api/backup')).livingMemory,backup.livingMemory);
-  const {media,livingMemory,...legacy}=backup;
+  const {media,livingMemory,appVersion,dataVersion,...legacy}=backup;
   await target.json('/api/restore',{backup:legacy,confirm:true});
   assert.equal((await target.raw(url)).status,200);
 });

@@ -26,18 +26,19 @@ function availability(s,role){
   const r=view.roles.find(r=>r.id===role.id),a=view.paymentAvailability;
   return {...a,canReceive:r.personaModel&&r.rolePersonaId?a.byModel?.[r.modelId]??a.canReceive:a.canReceive};
 }
-test('F-30 收款能力与好友实际收到的工具一致，失效绑定退回主模型，支付关闭两边生效',async()=>{
+test('F-30 收款能力与好友实际收到的工具一致，失效绑定退回主模型，支付关闭两边生效',async t=>{
   const {s,ai,global,personal,friend,other}=fixture();
   async function check(role,want){
     const before=structuredClone(s.settings.ai);
     assert.equal(availability(s,role).canReceive,want);
     assert.deepEqual(s.settings.ai,before);
     let sent=0;
-    await M.call(s,{role,messages,tools:R.tools(s,role),transport:async(c,url,{body})=>{
+    t.mock.method(require('../lib/providers.cjs'),'request',async(c,url,{body})=>{
       sent++;
       assert.equal(!!body.tools?.some(t=>t.function.name==='handle_payment'),want);
       return answer();
-    }});
+    });
+    await M.call(s,{role,messages,tools:R.tools(s,role)});
     assert.equal(sent,1);
   }
   await check(friend,false);await check(other,true);
@@ -116,15 +117,16 @@ test('F-59 预算别名不授予模型能力，非聊天、关闭、相互冲突
   assert.equal(Object.hasOwn(info.discovery,'replyPolicy'),false);
   for(const extra of [{enable_thinking:true,reasoning_effort:'none'},{thinking:{type:'enabled'},reasoning:{enabled:false}},{reasoning:{effort:'high'},thinking_budget:0}])assert.equal(M.isThinkingModel('glm-5',extra),false);
 });
-test('F-59 每次只发一次，实际请求和日志同步记录上限、剩余空间、温度和只有用量里的思考',async()=>{
+test('F-59 每次只发一次，实际请求和日志同步记录上限、剩余空间、温度和只有用量里的思考',async t=>{
   const {s,global}=fixture(),logs=[],bodies=[];
   const transport=async(c,url,{body})=>{
     bodies.push(body);
     return answer({prompt_tokens:6,completion_tokens:42,billing_usage:{openai_usage:{completion_tokens_details:{reasoning_tokens:37}}}});
   };
+  t.mock.method(require('../lib/providers.cjs'),'request',transport);
   const send=async()=>{
     const before=structuredClone(global);
-    await M.call(s,{messages,transport,onUsage:r=>logs.push(r)});
+    await M.call(s,{messages,onUsage:r=>logs.push(r)});
     assert.deepEqual(global,before);
   };
   Object.assign(global,{model:'gpt-5-mini',maxTokens:256,temperature:.6,extraBody:{max_tokens:30}});
@@ -172,7 +174,7 @@ test('F-59 编辑页不再绑定上限说明，后台仍按显式参数和实际
     assert.equal(body.max_completion_tokens??body.max_tokens,expected);
   }
 });
-test('F-59 主模型故障切换到备用时，失败和成功明细各自按实际发送值记录',async()=>{
+test('F-59 主模型故障切换到备用时，失败和成功明细各自按实际发送值记录',async t=>{
   const {s,global,personal,ai}=fixture(),logs=[],limits=[];
   Object.assign(global,{model:'deepseek-v4-pro',maxTokens:256});
   Object.assign(personal,{model:'deepseek-chat',maxTokens:370});
@@ -182,12 +184,14 @@ test('F-59 主模型故障切换到备用时，失败和成功明细各自按实
     if(c.id===global.id)throw Object.assign(new Error('busy'),{upstreamStatus:503});
     return answer();
   };
-  await M.call(s,{messages,transport,onUsage:r=>logs.push(r),retry:false});
-  assert.deepEqual(limits,[4096,370]);
-  assert.deepEqual(logs.map(x=>[x.success,x.phase,x.replyLimit]),[[false,'initial',4096],[true,'fallback',370]]);
+  t.mock.method(require('../lib/providers.cjs'),'request',transport);
+  t.mock.method(require('node:timers/promises'),'setTimeout',async()=>{});
+  await M.call(s,{messages,onUsage:r=>logs.push(r)});
+  assert.deepEqual(limits,[4096,4096,370]);
+  assert.deepEqual(logs.map(x=>[x.success,x.phase,x.replyLimit]),[[false,'initial',4096],[false,'retry',4096],[true,'fallback',370]]);
 });
 
-test('F-59 仅用量表明已经思考时，聊天沿用停在草稿的逻辑，不重试或切备用',async()=>{
+test('F-59 仅用量表明已经思考时，聊天沿用停在草稿的逻辑，不重试或切备用',async t=>{
   const {s,ai,personal}=fixture(),logs=[];
   ai.assign.chatFallbacks=[personal.id];
   let attempts=0;
@@ -196,7 +200,8 @@ test('F-59 仅用量表明已经思考时，聊天沿用停在草稿的逻辑，
     return {choices:[{message:{content:''},finish_reason:'length'}],
       usage:{prompt_tokens:5,completion_tokens:120,billing_usage:{openai_usage:{completion_tokens_details:{reasoning_tokens:114}}}}};
   };
-  await assert.rejects(M.call(s,{messages,stopOnDraft:true,completeChatReply:true,transport,onUsage:r=>logs.push(r)}),/思考耗尽/);
+  t.mock.method(require('../lib/providers.cjs'),'request',transport);
+  await assert.rejects(M.call(s,{messages,stopOnDraft:true,completeChatReply:true,onUsage:r=>logs.push(r)}),/思考耗尽/);
   assert.equal(attempts,1);
   assert.equal(logs.length,1);
   assert.equal(logs[0].success,false);assert.equal(logs[0].reasoningTokens,114);assert.equal(logs[0].outputTokens,120);

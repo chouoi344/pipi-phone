@@ -26,10 +26,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".ChatBubbleActivity" android:exported="false"
-            android:screenOrientation="portrait"
-            android:allowEmbedded="true" android:resizeableActivity="true" android:documentLaunchMode="always"
-            android:windowSoftInputMode="adjustResize" android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize" />
         <receiver android:name=".PhoneNotificationActionReceiver" android:exported="false" />
         <service android:name=".PhoneNotificationActionJob" android:exported="true"
             android:permission="android.permission.BIND_JOB_SERVICE" />

@@ -32,7 +32,7 @@ test('old backups retain live friends and reminders while dropping deleted-frien
   assert.equal(restored.settings.modules.scheduler.minIntervalHours,2);
 });
 
-test('a scheduled promise gets a five-minute delay and at most two delivery attempts',async()=>{
+test('a scheduled promise is terminal after its model attempts are exhausted',async()=>{
   const state=sampleState(),roleId=state.roles[0].id;
   state.settings.timezone='UTC';
   Outreach.saveRoleSettings(state,roleId,{mode:'custom',enabled:true},now);
@@ -49,11 +49,9 @@ test('a scheduled promise gets a five-minute delay and at most two delivery atte
   assert.equal(first.kind,'reminder');
   Jobs.finish(state,first.jobId,{now,error:'模拟失败',deliveredText:false});
   const retry=now+5*60000;
-  assert.equal(state.engine.jobs.find(job=>job.id===first.jobId).nextAt,retry);
-  assert.equal(await attempt(retry-1),undefined);
-  const second=await attempt(retry);
-  assert.equal(second.jobId,first.jobId);
-  Jobs.finish(state,second.jobId,{now:retry,error:'模拟再次失败',deliveredText:false});
+  assert.equal(state.engine.jobs.find(job=>job.id===first.jobId).finishedOccurrence,now);
+  Jobs.recover(state);
+  assert.equal(await attempt(retry),undefined);
   assert.equal(await attempt(retry+5*60000),undefined);
   assert.equal(state.engine.data.schedule.promises[roleId][0].status,'missed');
 });

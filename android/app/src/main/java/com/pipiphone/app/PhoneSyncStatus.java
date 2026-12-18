@@ -3,13 +3,7 @@ package com.pipiphone.app;
 
 import org.json.JSONObject;
 
-/** Capability is explicit. Older paired profiles keep text-only semantics. */
 final class PhoneSyncStatus {
-    static final String UPGRADE = "请升级个人服务器后再同步图片和语音。";
-    static boolean supported(JSONObject status) {
-        return status.optBoolean("authenticated") && status.optInt("phoneSync")==1
-                && status.optInt("phoneMediaSync")==1;
-    }
     static String describe(JSONObject status) {
         boolean media=status.optBoolean("syncMedia");
         int pending=status.optInt("pending"), missing=status.optInt("unavailable"), skipped=status.optInt("skipped");
@@ -17,7 +11,6 @@ final class PhoneSyncStatus {
         if(missing>0)count+="有 "+missing+" 个附件无法补齐，请在原设备查看。";
         if(skipped>0)count+="有 "+skipped+" 条记录因好友已删除或拉黑，仅保留在原端。";
         if(status.optBoolean("paused"))return count+"请重新登录原服务器，再开启本机优先。";
-        if(status.optBoolean("mediaUnsupported"))return count+"同步暂停。"+UPGRADE;
         if(status.optBoolean("offline"))return count+"暂时连不上个人服务器，恢复后会自动重试。";
         if(pending>0)return count+"联网后会自动补齐。";
         if(missing>0||skipped>0)return count;

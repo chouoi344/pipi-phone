@@ -25,10 +25,6 @@ test('Android launcher and notification hosts request upright portrait at startu
   }
 });
 
-test('Android can still embed and resize the portrait chat bubble',()=>{
-  const bubble=activities.find(activity=>activity.name==='.ChatBubbleActivity');
-  assert.ok(bubble);
-  assert.equal(bubble.exported,'false');
-  assert.equal(bubble.allowEmbedded,'true');
-  assert.equal(bubble.resizeableActivity,'true');
+test('Android no longer declares a floating activity',()=>{
+  assert.ok(!activities.some(activity=>activity.name==='.ChatBubbleActivity'));
 });

@@ -108,9 +108,10 @@ test('late directory capabilities reach normal chat without changing stored sele
   waiting.resolve({ok:true,json:async()=>({owner:{models:{card:{id:name,limit:{context:16384,output:640},tool_call:false,modalities:{input:['text','image']}}}}})});
   await Catalog.warmPublicCatalog();
   const tools=[{type:'function',function:{name:'weather',parameters:{type:'object',properties:{}}}}],sent=[];
-  await Models.call(auto,{messages:[{role:'user',content:'天气'}],tools,transport:async(config,path,{body})=>{
+  t.mock.method(require('../lib/providers.cjs'),'request',async(config,path,{body})=>{
     sent.push(body);return {choices:[{message:{role:'assistant',content:'你好。'}}]};
-  }});
+  });
+  await Models.call(auto,{messages:[{role:'user',content:'天气'}],tools});
   const runtime=await Models.resolveChat(auto);
   assert.deepEqual(runtime.capabilities,['text','image']);assert.equal(runtime.maxContextTokens,16384);
   assert.equal(runtime.discovery.toolMode,undefined);
@@ -150,9 +151,10 @@ test('routing labels are preserved on the wire and saved automatic flags are iso
   const [item]=await list(t,[{id,supports_tools:false}]);
   const state=saved(item,{capabilities:['text','image'],discovery:{...item.discovery,capabilityOverrides:{image:true}}});
   const sent=[];
-  await Models.call(state,{messages:[{role:'user',content:'早'}],transport:async(_config,_route,{body})=>{
+  t.mock.method(require('../lib/providers.cjs'),'request',async(_config,_route,{body})=>{
     sent.push(body);return {choices:[{message:{role:'assistant',content:'早。'}}]};
-  }});
+  });
+  await Models.call(state,{messages:[{role:'user',content:'早'}]});
   assert.equal(sent[0].model,id);assert.equal(item.capacity.value,1048576);
   const ai=Models.sanitize(state.settings.ai);Object.assign(ai.sources.find(s=>s.id==='custom'),{baseUrl:baseUrl+'-new',key:'TEST_ONLY_NEW_KEY'});
   Models.save(state,ai);
@@ -215,7 +217,8 @@ test('list selection reaches normal chat with the original ID, tools and a bound
     sent.push(body);
     return {choices:[{message:{role:'assistant',content:'OK'}}]};
   };
-  await Models.call(state,{messages:[{role:'user',content:'天气'}],transport,tools});
+  t.mock.method(require('../lib/providers.cjs'),'request',transport);
+  await Models.call(state,{messages:[{role:'user',content:'天气'}],tools});
   assert.equal(sent.length,1);assert.equal(sent[0].model,'private-wire-alias');
   assert.deepEqual(sent[0].tools,tools);assert.equal(sent[0].max_tokens,512);
   assert.equal(sent[0].discovery,undefined);assert.equal(sent[0].capabilities,undefined);

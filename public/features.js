@@ -769,7 +769,7 @@
       for(const row of readDrafts(key)?.slice(-50)||[]){
         if(kind==='failed'){
           const item=safeFailedDraft(row);
-          if(item)failed.set(item.requestId,item);
+          if(item&&!window.PipiLocalCache?.outbox)failed.set(item.requestId,item);
         }else if(Array.isArray(row)&&typeof row[1]==='string'&&row[1].length<=1000){
           let pair;
           try{pair=JSON.parse(row[0]);}catch{continue;}
@@ -1851,7 +1851,9 @@
   }
   window.PipiFeatures = {
     restoreDrafts,
-    saveFailedDrafts:()=>saveDrafts('failed'),
+    saveFailedDrafts:()=>window.PipiLocalCache?.outbox?undefined:saveDrafts('failed'),
+    legacySends:scope=>scope===recoveryScope?(readDrafts(recoveryKeys.failed)||[]).map(safeFailedDraft).filter(Boolean):[],
+    migratedSends:scope=>{if(scope===recoveryScope)try{sessionStorage.removeItem(recoveryKeys.failed);}catch{}},
     visibleMoment,
     render(name, arg) {
       clearTimeout(ui.albumStatusTimer); ui.albumStatusTimer = null;

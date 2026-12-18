@@ -294,21 +294,23 @@
     const guide=`${settings.notificationsStatus?`<p class="small-note" data-keepalive-status>${esc(settings.notificationsStatus)}</p>`:''}${diagnostics}
       <p class="small-note">${esc(settings.brand)} · 省电设置可能会延迟提醒，可按需检查下列选项。</p>
       ${settings.steps.map(step=>`<div class="keepalive-step"><div><strong>${esc(step.title)}</strong><p class="small-note">${esc(step.detail)}</p></div><button type="button" class="keepalive-action-btn" data-keepalive-step="${esc(step.id)}">${step.id==='battery'&&settings.batteryExempt?'查看设置':'去设置'}</button></div>`).join('')}`;
-    const bubblesToggle=!settings.systemPush&&settings.bubblesSupported===true&&typeof settings.bubblesEnabled==='boolean'?`<label class="cell plain-cell"><span class="cell-body cell-title">系统悬浮聊天气泡</span><input type="checkbox" class="switch" role="switch" data-keepalive-bubbles ${settings.bubblesEnabled?'checked':''}></label><p class="small-note">允许后，可在其他应用中点开气泡聊天。</p>`:'';
+    const foreground=settings.foregroundAlerts===true&&typeof settings.foregroundSound==='boolean'&&typeof settings.foregroundVibration==='boolean'?
+      `<section class="android-keepalive-card"><h3>打开应用时</h3>${[['foregroundSound','新消息提示音'],['foregroundVibration','振动']].map(([key,title])=>
+        `<label class="cell plain-cell"><span class="cell-body cell-title">${title}</span><input type="checkbox" class="switch" role="switch" data-foreground-alert="${key}" ${settings[key]?'checked':''}></label>`).join('')}</section>`:'';
     const help=`<details class="android-keepalive-card keepalive-help"${permissionIssue?' open':''}><summary>收不到提醒？排查与测试</summary>
       ${actions}
-      ${guide}${bubblesToggle}</details>`;
+      ${guide}</details>`;
     const names=settings.nameEnabled??settings.previewEnabled;
     const details=names||settings.previewEnabled;
     const partial=details&&(!names||!settings.previewEnabled||settings.lockscreenDetailEnabled===false);
-    const note=settings.systemPush?'当前使用 Google 系统推送，只显示通用提醒。此模式下没有消息预览、快捷回复和悬浮气泡。'
+    const note=settings.systemPush?'当前使用 Google 系统推送，只显示通用提醒。此模式下没有消息预览和快捷回复。'
       :partial?'已保留原设置，'+(names&&settings.previewEnabled?'显示名字和正文':names?'只显示名字和头像':'只显示正文')+(settings.lockscreenDetailEnabled===false?'，锁屏隐藏详情':'')+'。关闭后只提示「收到新消息」。'
       :'开启后在通知和锁屏中直接显示好友名字和消息内容，关闭后只提示「收到新消息」。';
     const privacy=`<section class="android-keepalive-card">
       <label class="cell plain-cell"><span class="cell-body cell-title">通知显示消息详情</span>
         <input type="checkbox" class="switch" role="switch" data-keepalive-preview ${settings.systemPush?'disabled':details?'checked':''}></label>
       <p class="small-note">${note}</p></section>`;
-    return header('消息提醒',{back:true})+`<div class="content page-content keepalive-content">${runtimeToggle}${privacy}${help}</div>`;
+    return header('消息提醒',{back:true})+`<div class="content page-content keepalive-content">${runtimeToggle}${privacy}${foreground}${help}</div>`;
   }
   function bindAndroidKeepalive(){
     const testNotice=deps.view.querySelector('[data-keepalive-test]');
@@ -340,7 +342,11 @@
       }catch(error){details.checked=!enabled;toast(error.message);}
       refresh();
     };
-    const bubbles=deps.view.querySelector('[data-keepalive-bubbles]');if(bubbles)bubbles.onchange=()=>{const previous=!bubbles.checked;try{bubbles.checked=Boolean(keepaliveCommand({action:'bubbles',enabled:bubbles.checked}).bubblesEnabled);}catch(error){bubbles.checked=previous;toast(error.message);}};
+    for(const control of deps.view.querySelectorAll('[data-foreground-alert]'))control.onchange=()=>{
+      const previous=!control.checked,action=control.dataset.foregroundAlert;
+      try{control.checked=keepaliveCommand({action,enabled:control.checked})[action]===true;}
+      catch(error){control.checked=previous;toast(error.message);}
+    };
   }
   let webPushTestPending=false;
   function renderWebNotifications(){
@@ -680,7 +686,7 @@
     return `<p class="page-note">${status}</p>${!deps.lastBackupAt||Date.now()-deps.lastBackupAt>30*86400000?`<p class="page-note">建议定期导出备份留底，防止${window.Pipi.isLocalMode?.()?'重置本机设备':'重装服务器'}丢失资料</p>`:''}`;
   }
   function renderBackup() {
-    return header('备份与恢复',{back:true})+`<div class="content page-content"><div data-backup-status>${backupStatus()}</div><section class="section">${cell('导出完整备份','backupExport','download-backup','','#5382b3','包括聊天、角色、记忆、图片和日常记录')}${cell('从备份恢复','backupRestore','restore-backup','','#5382b3','恢复前会再次提示确认')}</section><p class="page-note">导出时可包含模型 API Key。恢复会覆盖当前业务资料，并保留当前登录密码。密钥只用于与备份匹配的服务商地址。</p></div>`;
+    return header('备份与恢复',{back:true})+`<div class="content page-content"><div data-backup-status>${backupStatus()}</div>${deps.phonePaired?'<p class="page-note">仅导出这台手机上的资料。完整换机建议在服务器端导出。</p>':''}<section class="section">${cell('导出完整备份','backupExport','download-backup','','#5382b3','包括聊天、角色、记忆、图片和日常记录')}${cell('从备份恢复','backupRestore','restore-backup','','#5382b3','恢复前会再次提示确认')}</section><p class="page-note">备份包含 API 密钥，请妥善保管。恢复会覆盖当前资料，保留登录密码。</p></div>`;
   }
   async function refreshBackupStatus(){
     if(!sessionWritable())return;
@@ -950,19 +956,27 @@
       if(form.isConnected){closeModal();refresh();}toast('日常联系设置已保存',false,'success');
     });
   }
-  function downloadBackup() {
-    openModal('导出备份',`<label class="check-row switch-row"><span class="field-label">包含 API 密钥</span><input type="checkbox" name="includeModelKeys" checked></label><p class="page-note">包含密钥的备份不要发给别人或传到公开的地方</p>${deps.streamingBackup?'<label class="check-row switch-row"><span class="field-label">包含图片和语音</span><input type="checkbox" name="includeMedia" checked></label><p class="page-note">不勾选时只备份文字，原有媒体引用仍会保留。</p>':''}`,async form=>{
-      const includeKeys=form.elements.includeModelKeys.checked;
+  async function downloadBackup() {
+    const route=deps.route,epoch=deps.authEpoch;
+    const current=()=>route===deps.route&&epoch===deps.authEpoch;
+    if(downloadBackup.busy?.())return;
+    downloadBackup.busy=current;
+    const button=deps.view?.querySelector?.('[data-action="download-backup"]');
+    const desc=button?.querySelector?.('.cell-desc'),originalDesc=desc?.textContent;
+    if(button){button.disabled=true;button.setAttribute?.('aria-busy','true');}
+    if(desc)desc.textContent='正在准备完整备份…';
+    try{
       if(deps.streamingBackup){
-        const result=await api('/api/backup/prepare',{includeKeys,includeMedia:form.elements.includeMedia.checked});if(!form.isConnected)return;
-        const partial=form.elements.includeMedia.checked&&result.missingMediaCount>0;
-        const link=document.createElement('a');link.href='/api/backup/download?token='+encodeURIComponent(result.token);link.download=result.filename;document.body.append(link);link.click();link.remove();closeModal(false);
+        const result=await api('/api/backup/prepare',{includeKeys:true,includeMedia:true});
+        if(!current())return;
+        const partial=result.missingMediaCount>0;
+        const link=document.createElement('a');link.href='/api/backup/download?token='+encodeURIComponent(result.token);link.download=result.filename;document.body.append(link);link.click();link.remove();
         toast(partial?'已开始下载可用资料，缺少 '+result.missingMediaCount+' 个媒体原件。请保留旧备份':'备份已开始下载，请在浏览器下载列表查看进度',partial);
         if(typeof refreshBackupStatus==='function'){setTimeout(()=>{void refreshBackupStatus();},1200);setTimeout(()=>{void refreshBackupStatus();},4500);}
         return;
       }
-      const result=await api('/api/backup',{includeModelKeys:includeKeys});
-      if(!form.isConnected)return;
+      const result=await api('/api/backup',{includeModelKeys:true});
+      if(!current())return;
       const hasKeys=result.modelKeys?.length>0;
       const blob=new Blob([JSON.stringify(result)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');
       link.href=url;
@@ -970,9 +984,13 @@
       link.download=`pipi-phone-backup-${new Date().toISOString().slice(0,10)}${missing?'-partial-'+missing:''}${hasKeys?'-with-model-keys':''}.json`;
       document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
       if(typeof recordLocalBackup==='function')recordLocalBackup();
-      closeModal(false);toast(missing?'备份中缺少 '+missing+' 个媒体原件，请保留旧备份':'备份已开始下载',Boolean(missing));
-    },'下载',undefined,'cancel',{lockWhileSaving:true});
-    overlay.querySelector(':scope > .page-editor').classList.add('model-sheet');
+      toast(missing?'备份中缺少 '+missing+' 个媒体原件，请保留旧备份':'备份已开始下载',Boolean(missing));
+    }catch(error){if(current())toast(error.message,true);}
+    finally{
+      if(downloadBackup.busy===current)downloadBackup.busy=null;
+      if(button){button.disabled=false;button.removeAttribute?.('aria-busy');}
+      if(desc&&originalDesc!==undefined)desc.textContent=originalDesc;
+    }
   }
   function pickBackup() {
     const accept=deps.streamingBackup?'.tar,.json,application/x-tar,application/json':'.json,application/json';
@@ -994,9 +1012,18 @@
         const hasKeys=Array.isArray(backup?.modelKeys)&&backup.modelKeys.length>0;
         const keyNote=tar?'备份中的模型密钥会按服务商地址恢复。未包含在备份中的聊天图片和语音会显示已过期，其他缺失媒体会显示不可用。':hasKeys?'这份备份包含模型 API Key，会按服务商地址恢复。':'这份备份未包含模型 API Key。相同服务商地址的现有密钥可继续使用。';
         deps.dismissToast();
-        openModal('恢复这份备份？',`<div class="inline-note" style="margin:12px 0">文件：${esc(file.name)}<br>恢复会覆盖当前业务资料，保留登录密码。${keyNote}${warning}${memoryWarning}</div><label class="check-row"><input type="checkbox" name="confirmed" required>我已导出需要保留的数据，确认恢复</label>`,async form=>{
-          if(!form.elements.confirmed.checked)throw new Error('请先勾选确认');
-          const result=tar?await apiRaw('/api/restore/tar',file):await api('/api/restore',{backup,confirm:true});
+        openModal('恢复这份备份？',`<div class="inline-note" style="margin:12px 0">文件：${esc(file.name)}<br>恢复会覆盖当前业务资料，保留登录密码。${keyNote}${warning}${memoryWarning}</div>`,async form=>{
+          const epoch=deps.authEpoch;
+          const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
+          const query='?operationId='+id;
+          let result;
+          try{result=tar?await apiRaw('/api/restore/tar'+query,file):await api('/api/restore'+query,{backup,confirm:true});}
+          catch(error){
+            if(error.stale||epoch!==deps.authEpoch||error.status>=400&&error.status<500)throw error;
+            try{result=await api('/api/restore/result'+query);}
+            catch{throw new Error(error.message+'。恢复结果尚未确认，请重新进入核对资料。操作号 '+id);}
+          }
+          if(epoch!==deps.authEpoch)return;
           window.PipiEngine?.clearListCache?.();
           window.PipiPersonas?.reset?.();
           window.PipiModels?.reset?.();
@@ -1008,7 +1035,7 @@
           const skipped=result.skippedModelKeys?`，${result.skippedModelKeys} 个密钥地址不匹配`:'';
           const checkKeys=Boolean(result.skippedModelKeys||result.clearedModelKeys);
           toast('数据已恢复'+restored+skipped+(checkKeys?'，请在「发现 → 模型仓库」检查密钥':''),checkKeys);
-        },'恢复备份',undefined,'cancel',{lockWhileSaving:true});
+        },'确认恢复',undefined,'cancel',{lockWhileSaving:true});
         overlay.querySelector(':scope > .page-editor').classList.add('model-sheet');
       }
       catch(err){toast(err instanceof SyntaxError?'这不是有效的 JSON 备份文件':err.message);}

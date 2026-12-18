@@ -64,7 +64,7 @@ async function fixture(t,seed=scenario()){
   };
   const restore=backup=>restoreWhenIdle(()=>api('/api/restore',{confirm:true,backup}));
   const raw=()=>require('./fixtures/stored-state.cjs').readState(app.db);
-  return {...seed,dir,base,cookie,api,read,finish,raw,restore,restart:async()=>{await stop();await start();}};
+  return {...seed,dir,base,cookie,api,read,finish,raw,restore,get app(){return app;},restart:async()=>{await stop();await start();}};
 }
 for(const retryContext of ['original','current'])test('D2 F-21 '+retryContext+' keeps the original row, execution target and stored order',async t=>{
   const calls=provider(t),f=await fixture(t),before=await f.read();
@@ -240,7 +240,7 @@ test('D2 F-23 restore rotates only the destination, never imports request creden
   assert.equal(calls.length,2);
 });
 
-for(const edit of [false,true])test('D2 F-21/F-23 Chrome 离线重连、恢复后直接'+(edit?'编辑发送':'重试')+'及 SQLite 重启',{
+for(const edit of [false,true])test('D2 F-21/F-23 Chrome 离线重连、恢复后隔离旧待发记录'+(edit?'及手动新发':'并确认不重发')+'及 SQLite 重启',{
   skip:!process.env.PIPI_PLAYWRIGHT_MODULE,timeout:90000
 },async t=>{
   const calls=provider(t),f=await fixture(t);
@@ -268,15 +268,14 @@ for(const edit of [false,true])test('D2 F-21/F-23 Chrome 离线重连、恢复�
     if(process.env.PIPI_D2_SHOTS)await page.screenshot({path:path.join(process.env.PIPI_D2_SHOTS,name+'.png'),animations:'disabled'});
   };
   const badge=loc('[data-retry="'+f.old.id+'"]');
-  await open();await badge.click();await ok.waitFor();
-  assert.equal(await loc('#alert-title').innerText(),'重新发送？');
-  assert.equal(await loc('#alert-description').innerText(),'上次未完成');
-  assert.equal(await page.locator('[name=retryContext], [role=radiogroup]').count(),0);
-  await cancel.click();await ok.waitFor({state:'detached'});assert.deepEqual(retries,[]);
-  await badge.click();await ok.waitFor();await shot('retry-old');
-  await ok.evaluate(el=>{el.click();el.click();});
+  await open();await badge.click();await loc('.sheet-caption').waitFor();
+  assert.equal(await loc('.sheet-caption').innerText(),'上次未完成');
+  assert.deepEqual(await page.locator('.sheet-action').allInnerTexts(),['重新发送','编辑','删除']);
+  await loc('.overlay-mask').click({position:{x:5,y:5}});assert.deepEqual(retries,[]);
+  await badge.click();await shot('retry-old');
+  await loc('[data-sheet="0"]').evaluate(el=>{el.click();el.click();});
   await page.waitForFunction(id=>Pipi.getState().messages.some(m=>m.id===id&&m.status==='sent'),f.old.id);
-  assert.deepEqual(retries,[{messageId:f.old.id}]);
+  assert.deepEqual(retries,[{messageId:f.old.id,retryContext:'original',expectedFailureId:f.old.id}]);
   assert.equal(calls.length,1);assert.equal(JSON.stringify(calls[0]).includes(changed),false);
   const failed=loc('[data-failed-send]'),unsure='断线时未确认的消息',draft='恢复前写的草稿';
   await page.route(f.base+'/api/chat',route=>route.abort('internetdisconnected'),{times:1});
@@ -296,32 +295,316 @@ for(const edit of [false,true])test('D2 F-21/F-23 Chrome 离线重连、恢复�
   await page.waitForFunction(()=>navigator.onLine&&!Pipi.isReadOnly()&&Pipi.getState().messages.some(m=>m.content==='断线时未确认的消息'));
   assert.equal(posts.length,1);assert.equal(await input.innerText(),draft);
   await page.evaluate(async()=>{PipiPageState.flush();await PipiStateSync.client.persist();});
-  await open();await failed.waitFor();
+  await open();await failed.waitFor({state:'detached'});
+  assert.equal(posts.length,1);assert.equal(await input.innerText(),draft);
   const text=edit?'编辑后的消息':unsure;
-  await failed.click();await page.getByRole('button',{name:edit?'编辑':'重试',exact:true}).click();
   if(edit){
-    const content=loc('.failed-send-editor textarea');
-    await content.waitFor();
-    assert.equal(await content.inputValue(),unsure);
-    assert.equal(await page.locator('.failed-send-editor input[type=checkbox]').count(),0);
-    await content.fill(text);await shot('edit-restored');
-    await loc('#overlay .modal-form [type=submit]').click();
+    await input.fill(text);await send.click();
+    await page.waitForFunction(text=>Pipi.getState().messages.some(m=>m.content===text&&m.status==='sent'),text);
+    assert.notEqual(posts[1].requestId,posts[0].requestId);
+    await input.fill(draft);
   }
-  await failed.waitFor({state:'detached'});
-  await page.waitForFunction(({text,count})=>Pipi.getState().messages.filter(m=>m.content===text&&m.status==='sent').length===count,{text,count:edit?1:2});
-  assert.equal(await ok.count(),0);
-  assert.notEqual(posts[1].requestId,posts[0].requestId);
-  assert.equal(posts.length,2);assert.match(posts[1].requestId,/^p2_r/);
-  assert.equal(await input.innerText(),draft);
   await page.setViewportSize({width:1280,height:900});
   await send.click();
   await page.waitForFunction(()=>Pipi.getState().messages.some(m=>m.content==='恢复前写的草稿'&&m.status==='sent'));
-  assert.equal(posts.length,3);assert.equal(calls.length,4);
-  assert.equal(await ok.count(),0);assert.match(posts[2].requestId,/^p2_r/);
+  assert.equal(posts.length,edit?3:2);assert.equal(calls.length,edit?4:3);
+  assert.equal(await ok.count(),0);assert.match(posts.at(-1).requestId,/^p2_r/);
   const before=await f.read();await context.close();await f.restart();
   const after=await f.read();assert.deepEqual(after.messages,before.messages);
-  assert.equal(after.messages.filter(m=>m.content===unsure).length,edit?1:2);
+  assert.equal(after.messages.filter(m=>m.content===unsure).length,1);
   if(edit)assert.equal(after.messages.filter(m=>m.content===text).length,1);
   assert.equal(after.messages.filter(m=>m.content===draft).length,1);
   assert.deepEqual(errors,[]);
+});
+
+test('1C old failed row is replaced atomically and replay uses the same receipt even after deletion and pruning',async t=>{
+  const calls=provider(t),f=await fixture(t),{roleId,old}=f;
+  const {epoch}=await f.api('/api/status'),headers={'X-Pipi-Chat-Epoch':epoch};
+  const requestId='p2_'+epoch+'_'+randomUUID(),body={roleId,messageId:old.id,expectedFailureId:old.id,text:'最新的内容',keepMedia:false,keepQuote:false,requestId};
+  const edit=(fields={})=>f.api('/api/chat/edit-retry',{...body,...fields},headers);
+  assert.equal((await edit({expectedFailureId:'stale'})).status,409);
+  assert.equal((await f.api('/api/action',{type:'message.delete',payload:{id:old.id,expectedFailureId:'stale'}},headers)).status,409);
+  assert.equal((await edit({text:'   '})).status,400);
+  assert.equal((await f.read()).messages[0].id,old.id);
+  const before=await f.read(),first=await edit(),next=first.value.messageId;
+  assert.equal(first.status,200,JSON.stringify(first.value.error));
+  assert.equal((await edit()).value.messageId,next);
+  assert.equal((await edit({text:'签名冲突'})).status,409);
+  assert.equal((await edit({requestId:randomUUID()})).status,409);
+  const state=await f.finish(next);
+  assert.deepEqual(state.messages.slice(0,2).map(m=>m.id),before.messages.slice(1).map(m=>m.id));
+  assert.equal(state.messages[2].id,next);assert.equal(calls.length,1);
+  assert.ok(JSON.stringify(calls[0]).includes(changed));
+  assert.ok(!JSON.stringify(calls[0]).includes(oldText));
+  assert.equal((await f.api('/api/action',{type:'message.delete',payload:{id:next}})).status,200);
+  const insert=f.app.db.prepare('INSERT INTO requests VALUES(?,?,?,?)');
+  f.app.db.exec('BEGIN');
+  for(let i=0;i<5002;i++)insert.run('other-'+i,roleId,'x','m'+i);
+  f.app.db.exec('COMMIT');f.app.runHousekeeping();
+  assert.equal(f.app.db.prepare('SELECT id FROM requests WHERE id=?').get(requestId),undefined);
+  await f.restart();
+  const check=()=>f.api('/api/chat/receipts',{roleId,requestIds:[requestId,'not-found-id']},headers);
+  assert.deepEqual((await check()).value.receipts,[{requestId,accepted:true,messageId:next},{requestId:'not-found-id',accepted:false}]);
+  assert.equal((await edit()).value.messageId,next);assert.equal(calls.length,1);
+  await f.api('/api/action',{type:'conversation.clear',payload:{roleId}});
+  assert.equal((await check()).value.receipts[0].expired,true);
+  assert.equal((await edit()).status,409);
+});
+
+test('1C retry failure changes version and editing never repeats a completed payment',async t=>{
+  const calls=provider(t,n=>{
+    if(n===1||n===4)return {role:'assistant',content:null,tool_calls:[{id:'pay-'+n,type:'function',
+      function:{name:'send_transfer',arguments:JSON.stringify({amountYuan:5,note:'车费'})}}]};
+    if(n===2||n===3)throw Object.assign(Error('交易后失败'),{status:400});
+    return {content:'已核对'};
+  });
+  const f=await fixture(t),{roleId}=f,{epoch}=await f.api('/api/status'),headers={'X-Pipi-Chat-Epoch':epoch};
+  const {messageId}= (await f.api('/api/chat/send',{roleId,text:'车费',requestId:randomUUID()},headers)).value;
+  const failed=async()=> (await f.finish(messageId,'error')).messages.find(m=>m.id===messageId).failureId;
+  const first=await failed();assert.ok(first);
+  await f.api('/api/chat/retry',{messageId,expectedFailureId:first},headers);
+  const second=await failed();assert.ok(second);assert.notEqual(first,second);
+  const body={roleId,messageId,requestId:randomUUID(),text:'交通费用',keepMedia:false,keepQuote:false};
+  assert.equal((await f.api('/api/chat/edit-retry',{...body,expectedFailureId:first},headers)).status,409);
+  const result=await f.api('/api/chat/edit-retry',{...body,expectedFailureId:second},headers);
+  assert.equal(result.status,200,result.value.error);await f.finish(result.value.messageId);
+  assert.equal(f.raw().wallet.transactions.length,1);assert.equal(calls.length,5);
+});
+
+for(const model of [true,false])test('1C Chrome '+(model?'edits in place then reconciles a persisted offline send without automatic delivery':'can edit and delete errors without a primary model'),{
+  skip:!process.env.PIPI_PLAYWRIGHT_MODULE,timeout:60000
+},async t=>{
+  const seed=scenario(),calls=provider(t);
+  if(!model){seed.s.settings.ai.assign.chat='';seed.s.settings.ai.models=[];}
+  const f=await fixture(t,seed);
+  const browser=await require(process.env.PIPI_PLAYWRIGHT_MODULE).chromium.launch({executablePath:process.env.PIPI_BROWSER_EXECUTABLE,headless:true});
+  t.after(()=>browser.close());
+  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'});
+  await context.addCookies([{url:f.base,name:'pipi_session',value:f.cookie.split('=')[1]}]);
+  await context.addInitScript(()=>localStorage.setItem('pipi.first-use-notice.seen','1'));
+  const posts=[],errors=[];
+  context.on('request',req=>{if(req.url()===f.base+'/api/chat')posts.push(req.postDataJSON());});
+  const open=async()=>{
+    const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));page.setDefaultTimeout(8000);
+    await page.goto(f.base);await page.waitForFunction(()=>window.Pipi?.getState()&&!Pipi.isReadOnly());
+    await page.evaluate(id=>Pipi.showView('chat',id),f.roleId);
+    await page.locator('#chat-messages[data-scroll-ready=true]').waitFor();
+    return page;
+  };
+  const page=await open();
+  const badge=page.locator('[data-retry="'+f.old.id+'"]');
+  await badge.click();await page.locator('[data-sheet="1"]').click();
+  const input=page.locator('.failed-send-editor textarea');
+  assert.equal(await input.inputValue(),oldText);
+  if(process.env.PIPI_D2_SHOTS)await page.screenshot({path:path.join(process.env.PIPI_D2_SHOTS,'model-edit-'+model+'.png')});
+  if(!model){
+    await page.keyboard.press('Escape');await badge.click();await page.locator('[data-sheet="2"]').click();
+    await page.locator('#alert-confirm').click();await badge.waitFor({state:'detached'});
+    await page.waitForFunction(id=>!Pipi.getState().messages.some(m=>m.id===id),f.old.id);
+    assert.equal((await f.read()).messages.some(m=>m.id===f.old.id),false);
+    assert.equal(calls.length,0);assert.deepEqual(errors,[]);return;
+  }
+  await input.fill('现在改发的内容');
+  await page.locator('.modal-form button[type=submit]').last().click();
+  await page.waitForFunction(()=>Pipi.getState().messages.some(m=>m.content==='现在改发的内容'&&m.status==='sent'));
+  assert.equal((await f.read()).messages.some(m=>m.id===f.old.id),false);
+  await context.setOffline(true);await page.waitForFunction(()=>!navigator.onLine);
+  const text='断网点击发送，重开先查收据';
+  await page.locator('#compose-text').fill(text);await page.locator('#compose-form button[type=submit]').click();
+  await page.locator('[data-failed-send]').waitFor();
+  assert.equal(await page.locator('#compose-text').innerText(),'');assert.equal(posts.length,0);
+  const id=await page.locator('[data-failed-send]').getAttribute('data-failed-send');assert.match(id,/^p2_i/);
+  await page.close();await context.setOffline(false);
+  const probe=context.waitForEvent('request',r=>r.url().endsWith('/api/chat/receipts'));
+  const reopened=await open();assert.deepEqual((await probe).postDataJSON(),{roleId:f.roleId,requestIds:[id]});
+  const failed=reopened.locator('[data-failed-send]');await failed.waitFor();
+  if(process.env.PIPI_D2_SHOTS)await reopened.screenshot({path:path.join(process.env.PIPI_D2_SHOTS,'offline-reopened.png')});
+  assert.equal(posts.length,0);await failed.click();await reopened.locator('[data-sheet="0"]').click();
+  await reopened.waitForFunction(text=>Pipi.getState().messages.some(m=>m.content===text&&m.status==='sent'),text);
+  assert.equal(posts.length,1);assert.equal(posts[0].requestId,id);assert.equal(calls.length,2);
+  assert.deepEqual(errors,[]);
+});
+
+test('1C Chrome offline multiple images persist bytes and partial uploads, two tabs never submit an ID twice',{
+  skip:!process.env.PIPI_PLAYWRIGHT_MODULE,timeout:60000
+},async t=>{
+  provider(t);
+  const f=await fixture(t);
+  const browser=await require(process.env.PIPI_PLAYWRIGHT_MODULE).chromium.launch({executablePath:process.env.PIPI_BROWSER_EXECUTABLE,headless:true});
+  t.after(()=>browser.close());
+  const context=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:'block',reducedMotion:'reduce'});
+  await context.addCookies([{url:f.base,name:'pipi_session',value:f.cookie.split('=')[1]}]);
+  await context.addInitScript(()=>localStorage.setItem('pipi.first-use-notice.seen','1'));
+  const open=async()=>{
+    const page=await context.newPage();page.setDefaultTimeout(9000);
+    await page.goto(f.base);await page.waitForFunction(()=>window.Pipi?.getState()&&!Pipi.isReadOnly());
+    await page.evaluate(id=>Pipi.showView('chat',id),f.roleId);
+    await page.locator('#chat-messages[data-scroll-ready=true]').waitFor();
+    return page;
+  };
+  const first=await open(),uploads=[],posts=[];
+  const held=Promise.withResolvers(),started=Promise.withResolvers();
+  await context.route('**/api/media/upload',async route=>{
+    uploads.push(route.request().postDataBuffer().length);
+    return route.continue();
+  });
+  await context.route('**/api/chat',async route=>{
+    posts.push(route.request().postDataJSON());started.resolve();
+    await held.promise;
+    await route.fulfill({status:503,json:{error:'演示连接中断'}});
+  });
+  const draft=first.locator('#compose-text');await draft.fill('未发送的草稿');
+  await context.setOffline(true);await first.waitForFunction(()=>!navigator.onLine);
+  await first.evaluate(async()=>{
+    const transfer=new DataTransfer();
+    for(const color of ['red','green']){
+      const canvas=document.createElement('canvas');canvas.width=400;canvas.height=360;
+      const ctx=canvas.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,400,360);
+      const blob=await new Promise(r=>canvas.toBlob(r,'image/png'));
+      transfer.items.add(new File([blob],color+'.png',{type:'image/png'}));
+    }
+    document.querySelector('#compose-text').dispatchEvent(new DragEvent('drop',{dataTransfer:transfer,bubbles:true,cancelable:true}));
+  });
+  await first.locator('#alert-confirm').click();
+  await first.locator('[data-failed-send]').nth(1).waitFor();
+  assert.equal(await draft.innerText(),'未发送的草稿');assert.deepEqual(uploads,[]);assert.deepEqual(posts,[]);
+  const records=page=>page.evaluate(async()=>{
+    const cache=PipiLocalCache,scope=cache.peekScope();
+    const {namespace}=await cache.outbox(scope,{op:'identity'});
+    const rows=await cache.outbox(scope,{op:'list',namespace});
+    return rows.map(r=>({id:r.requestId,image:r.image.slice(0,16),thumb:r.imageMeta.thumb.slice(0,16),uploaded:r.uploadedImage,phase:r.phase,order:r.order})).sort((a,b)=>a.order-b.order);
+  });
+  const saved=await records(first);assert.equal(saved.length,2);
+  assert.ok(saved.every(row=>row.image.startsWith('data:image/')&&row.thumb.startsWith('data:image/')));
+  assert.ok(saved[0].order<saved[1].order);
+  await first.close();await context.setOffline(false);
+  const a=await open(),b=await open();
+  const retry=async (page,id=saved[0].id)=>{
+    await page.locator('[data-failed-send="'+id+'"]').click();
+    await page.locator('[data-sheet="0"]').click();
+  };
+  try{
+    await retry(a);await started.promise;
+    assert.equal((await records(a))[0].phase,'sending');
+    assert.match((await records(a))[0].uploaded,/^\/api\/media\//);
+    const count=uploads.length;assert.ok(count>=2);
+    await retry(b);
+    await b.waitForFunction(()=>document.querySelector('#toast').textContent.includes('其他页面'));
+    assert.equal(posts.length,1);assert.equal(uploads.length,count);
+  }finally{held.resolve();}
+  await a.locator('[data-failed-send="'+saved[0].id+'"]').waitFor();
+  const count=uploads.length;
+  const response=a.waitForResponse(res=>res.url()===f.base+'/api/chat');
+  await retry(a);assert.equal((await response).status(),503);
+  assert.equal(uploads.length,count);assert.deepEqual(posts.map(p=>p.requestId),[saved[0].id,saved[0].id]);
+  await a.locator('[data-failed-send="'+saved[0].id+'"]').waitFor();
+  await context.unroute('**/api/chat');
+  await context.route('**/api/chat',route=>{
+    posts.push(route.request().postDataJSON());return route.fulfill({status:404,json:{error:'一般错误'}});
+  });
+  const notFound=a.waitForResponse(res=>res.url()===f.base+'/api/chat');
+  await retry(a);assert.equal((await notFound).status(),404);
+  await a.locator('[data-failed-send="'+saved[0].id+'"]').waitFor();
+  assert.equal(posts.length,3);assert.equal(uploads.length,count);
+  await context.unroute('**/api/chat');
+  await a.close();await b.close();
+  const retention=require('../lib/media-retention.cjs'),Media=require('../lib/media-store.cjs');
+  const wav=fs.readFileSync(path.join(__dirname,'../lib/engine/assets/model-test.wav'));
+  const audio=Media.saveAudio(f.dir,wav);
+  // Keep a valid derivative to verify selective repair of just the original.
+  const {image,thumb}=posts[0];assert.ok(thumb&&thumb!==image);
+  retention.cleanOrphans(f.dir,retention.mediaReferences(f.raw(),{thumb}),Date.now()+2*retention.day);
+  assert.ok(!Media.describeMediaFile(f.dir,path.basename(image)));
+  assert.ok(Media.describeMediaFile(f.dir,path.basename(thumb)));
+  assert.ok(!Media.describeMediaFile(f.dir,path.basename(audio)));
+  const orphan=await f.api('/api/chat',{...posts[0],modelImage:image});
+  assert.equal(orphan.status,404);assert.equal(orphan.value.code,'CHAT_MEDIA_MISSING');
+  assert.deepEqual(orphan.value.missingFields.sort(),['image','modelImage']);
+  const repair=await open(),other=await open(),events=[];
+  let checkingMissing=false;
+  await context.route('**/api/chat',route=>{checkingMissing=true;return route.continue();});
+  await context.route('**/api/chat/receipts',route=>checkingMissing?
+    route.fulfill({json:{receipts:[]}}):route.continue());
+  const unknown=repair.waitForResponse(res=>checkingMissing&&res.url()===f.base+'/api/chat/receipts');
+  await retry(repair);await unknown;
+  await repair.locator('[data-failed-send="'+saved[0].id+'"]').waitFor();
+  assert.equal(uploads.length,count);assert.equal((await records(repair))[0].uploaded,image);
+  await context.unroute('**/api/chat');await context.unroute('**/api/chat/receipts');
+  const release=Promise.withResolvers(),uploading=Promise.withResolvers();
+  await context.route('**/api/media/upload',async route=>{
+    events.push('upload');uploading.resolve();await release.promise;return route.fallback();
+  });
+  context.on('request',r=>{
+    if(r.url()===f.base+'/api/chat/receipts')events.push('receipt');
+    if([f.base+'/api/chat',f.base+'/api/chat/send'].includes(r.url()))events.push(r.postDataJSON().requestId);
+  });
+  const id=saved[0].id;
+  try{
+    await retry(repair);await uploading.promise;
+    await retry(other);await other.waitForFunction(()=>document.querySelector('#toast').textContent.includes('其他页面'));
+    assert.deepEqual(events.slice(-3),[id,'receipt','upload']);
+  }finally{release.resolve();}
+  await repair.waitForFunction(id=>Pipi.getState().messages.some(m=>m.clientRequestId===id),id);
+  assert.equal(uploads.length,count+1);assert.equal(events.filter(e=>e===id).length,2);
+  assert.equal(f.raw().messages.filter(m=>m.clientRequestId===id).length,1);
+  assert.equal((await records(repair)).length,1);
+  // An accepted write whose HTTP response was replaced by a stale media
+  // error must be settled from its receipt without uploading a second time.
+  await other.close();
+  const delivered=saved[1].id;
+  await context.route('**/api/chat',async route=>{
+    const accepted=await route.fetch();assert.equal(accepted.status(),200);
+    await route.fulfill({status:404,json:{code:'CHAT_MEDIA_MISSING',missingFields:['image']}});
+  });
+  const sent=repair.waitForResponse(res=>res.url()===f.base+'/api/chat');
+  await retry(repair,delivered);
+  assert.equal((await sent).status(),404);
+  const emptyBox=()=>repair.waitForFunction(async()=>{
+    const cache=PipiLocalCache,scope=cache.peekScope(),{namespace}=await cache.outbox(scope,{op:'identity'});
+    return !(await cache.outbox(scope,{op:'list',namespace})).length;
+  });
+  await emptyBox();
+  assert.equal(events.filter(e=>e===delivered).length,1);
+  assert.equal(events.slice(events.indexOf(delivered)).includes('upload'),false);
+  assert.equal(f.raw().messages.filter(m=>m.clientRequestId===delivered).length,1);
+  const voiceId=await repair.evaluate(async({roleId,audio,uploadedAudio})=>{
+    const cache=PipiLocalCache,scope=cache.peekScope(),{namespace,epoch}=await cache.outbox(scope,{op:'identity'});
+    const id='p2_'+epoch+'_'+crypto.randomUUID();
+    await cache.outbox(scope,{op:'put',namespace,roleId,id,row:{requestId:id,roleId,text:'',audio,uploadedAudio,
+      durationMs:1200,order:Date.now(),stamp:crypto.randomUUID(),phase:'unknown'}});
+    return id;
+  },{roleId:f.roleId,audio:'data:audio/wav;base64,'+wav.toString('base64'),uploadedAudio:audio});
+  await repair.close();
+  const voice=await open(),prior=uploads.length;
+  t.mock.method(require('../lib/providers.cjs'),'understandVoice',async()=>({text:'隔日语音'}));
+  await retry(voice,voiceId);
+  await voice.waitForFunction(id=>Pipi.getState().messages.some(m=>m.clientRequestId===id),voiceId);
+  assert.equal(uploads.length,prior+1);assert.equal(events.filter(e=>e===voiceId).length,2);
+  assert.deepEqual(events.slice(events.indexOf(voiceId),events.indexOf(voiceId)+4),[voiceId,'receipt','upload',voiceId]);
+  assert.equal(f.raw().messages.filter(m=>m.clientRequestId===voiceId).length,1);
+  assert.deepEqual(Media.readAudioFile(f.dir,path.basename(audio)).buffer,wav);
+});
+
+for(const kind of ['image','expired','voice'])test('1C server controls attachment and quote on edit '+kind,async t=>{
+  const seed=scenario(),{s,roleId}=seed,role=s.roles[0],quoted=s.messages.at(-1);
+  const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+  const media=kind==='voice'?{expired:{kind:'voice',at:Date.now()},transcript:'旧转写',durationMs:1300}:
+    kind==='expired'?{expired:{kind:'image',at:Date.now()}}:{image:png,thumb:png,modelImage:png,caption:'测试图片'};
+  const meta={...media,quote:S.quote(s,roleId,quoted.id)};
+  const failed=S.message(s,role,'user',kind==='voice'?'':'旧配文',kind==='voice'?'voice':'text',{status:'error',error:'问答中断',failureId:randomUUID(),meta});
+  provider(t);const f=await fixture(t,seed);
+  const {epoch}=await f.api('/api/status'),original=f.raw().messages.find(m=>m.id===failed.id);
+  const edit=(keepMedia,text)=>f.api('/api/chat/edit-retry',{roleId,messageId:failed.id,requestId:'p2_'+epoch+'_'+randomUUID(),
+    expectedFailureId:original.failureId||failed.id,keepMedia,keepQuote:true,text,image:'/api/media/'+'b'.repeat(64)+'.png',quoteId:randomUUID()},{'X-Pipi-Chat-Epoch':epoch});
+  if(kind==='expired'){
+    assert.equal((await edit(true,'新配文')).status,409);
+    assert.ok(f.raw().messages.some(m=>m.id===failed.id));
+  }
+  assert.equal((await edit(false,' ')).status,400);
+  const response=await edit(kind==='image','新文字');assert.equal(response.status,200,response.value.error);
+  const accepted=f.raw().messages.find(m=>m.id===response.value.messageId);
+  assert.equal(accepted.type,'text');assert.equal(accepted.content,'新文字');
+  assert.equal(accepted.meta.quote.messageId,quoted.id);assert.equal(accepted.meta.audio,undefined);
+  for(const key of ['image','modelImage','thumb'])assert.equal(accepted.meta[key],kind==='image'?original.meta[key]:undefined);
+  if(kind==='image')assert.ok(require('../lib/media-store.cjs').resolveImageBytes(f.dir,accepted.meta.image)?.buffer.length);
 });

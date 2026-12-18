@@ -39,7 +39,7 @@ test('visibility registers independent page ids; pagehide closes only its own ta
   a.windowEvents.get('focus')();
   b.windowEvents.get('focus')();
   b.windowEvents.get('pagehide')();
-  assert.equal(a.visibility[0].path,'/api/direct/visibility');
+  assert.equal(a.visibility[0].path,'/api/push/visibility');
   assert.equal(a.visibility[0].deviceId,b.visibility[0].deviceId);
   assert.notEqual(a.visibility[0].tabId,b.visibility[0].tabId);
   assert.match(b.visibility[0].tabId,/^tab_[a-f0-9]{24}$/);

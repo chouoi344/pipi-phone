@@ -552,6 +552,7 @@ test('voice failure retains playable source and explicit retry sends transcript 
   const f=await fixture(t),m=await mock(t),roleId=f.initial.roles[0].id,audio=wavFixture();
   ok(await f.request('/api/engine/modules',{id:'schedule',values:{autoGenerate:false}}));
   ok(await f.action('role.save',{id:roleId,outreachEnabled:false}));
+  await configure(f,m,'chat');
   const payload={roleId,audio,durationMs:1200,requestId:randomUUID()};
   const assistantBefore=(await f.state()).messages.filter(x=>x.sender==='assistant').length;
   const failed=await f.request('/api/chat',payload);ok(failed);assert.equal(failed.json.accepted,true);
@@ -599,7 +600,7 @@ test('favorited voice keeps source across conversation deletion, backup and repl
   const payload={roleId,audio:wavFixture(),durationMs:900,requestId:randomUUID()};ok(await chat(f,'/api/chat',payload));
   let s=await f.state();const voice=s.messages.find(x=>x.roleId===roleId&&x.type==='voice'),reference=voice.meta.audio;ok(await f.action('message.favorite',{id:voice.id}));
   ok(await f.action('conversation.delete',{roleId}));s=await f.state();const favorite=s.favorites.find(x=>x.meta?.audio===reference);assert.ok(favorite);assert.ok(!favorite.messageId);assert.equal(favorite.meta.transcript,'MOCK_VOICE_TRANSCRIPT');await checkMedia(f,reference,payload.audio,'wav');
-  ok(await f.request('/api/chat',payload));assert.equal((await f.state()).messages.some(x=>x.roleId===roleId),false,'replay cannot resurrect deleted conversation');
+  assert.equal((await f.request('/api/chat',payload)).status,409);assert.equal((await f.state()).messages.some(x=>x.roleId===roleId),false,'replay cannot resurrect deleted conversation');
   assert.equal((await f.request('/api/chat',{...payload,audio:wavFixture(42)})).status,409);
   const saved=await backup(f);ok(await f.request('/api/restore',{backup:saved,confirm:true}));assert.equal((await f.state()).favorites.find(x=>x.id===favorite.id).meta.audio,reference);await checkMedia(f,reference,payload.audio,'wav');
 });

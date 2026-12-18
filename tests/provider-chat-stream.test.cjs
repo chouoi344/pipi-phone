@@ -122,14 +122,14 @@ test('Abort and raw response limit remain enforced during SSE',async t=>{
   await assert.rejects(f.request({maxBytes:16}),{code:'PROVIDER_RESPONSE_LIMIT'});
 });
 
-for(const status of [400,422])test('nonstream JSON never sends the stream fields rejected by relay '+status,async t=>{
+for(const status of [400,422])test('explicit stream rejection permits exactly one same-model downgrade '+status,async t=>{
   const f=await upstream(t,async(req,res)=>{
-    if(req.body.stream!==false||req.body.stream_options!==undefined){res.writeHead(status);res.end('Unknown field stream_options');return;}
+    if(req.body.stream!==false||req.body.stream_options!==undefined){res.writeHead(status);res.end('Unknown field stream');return;}
     res.setHeader('Content-Type','application/json');res.end(JSON.stringify({choices:[{message:{content:'JSON 直达成功。'},finish_reason:'stop'}]}));
   });
   const s=state(f.c,{presence_penalty:.2,stream:true,stream_options:{include_usage:true}}),extra=structuredClone(s.settings.ai.models[0].extraBody);let attempts=0,events=0;
   const result=await Models.call(s,{messages:[{role:'user',content:'测试'}],beforeRequest:()=>attempts++,onStreamEvent:()=>events++,retry:false});
-  assert.equal(result.message.content,'JSON 直达成功。');assert.equal(f.requests.length,1);assert.equal(attempts,1);assert.equal(events,0);assert.equal(f.requests[0].body.stream,false);assert.equal(f.requests[0].body.stream_options,undefined);assert.notEqual(f.requests[0].headers.accept,'text/event-stream');assert.equal(f.requests[0].body.presence_penalty,.2);assert.deepEqual(s.settings.ai.models[0].extraBody,extra);
+  assert.equal(result.message.content,'JSON 直达成功。');assert.equal(f.requests.length,2);assert.equal(attempts,2);assert.equal(events,0);assert.deepEqual(f.requests.map(r=>r.body.stream),[true,false]);assert.equal(f.requests[0].body.stream_options,undefined);assert.equal(f.requests[0].headers.accept,'text/event-stream');assert.notEqual(f.requests[1].headers.accept,'text/event-stream');assert.equal(f.requests[0].body.presence_penalty,.2);assert.deepEqual(s.settings.ai.models[0].extraBody,extra);
 });
 test('unrelated and named JSON 400 errors are not replayed',async t=>{
   for(const named of [false,true])await t.test(named?'named':'unrelated',async t=>{
@@ -168,4 +168,53 @@ test('streaming normalizes relay thinking/reasoning_details and multipart though
   assert.equal(result.choices[0].message.reasoning_content,'中转思考1中转思考2分段草稿');
   assert.deepEqual(result.choices[0].message.content,[{type:'text',text:'真正回复。'}]);
   assert.deepEqual(events.map(e=>e.type),['reasoning','reasoning','reasoning','text']);
+});
+
+test('wrong content types work in both directions without a probe',async t=>{
+  for(const stream of [true,false]){
+    const f=await upstream(t,async(_req,res)=>{
+      res.setHeader('Content-Type',stream?'application/json':'text/event-stream');
+      if(stream){res.write('da');res.end('ta: '+JSON.stringify(frame({content:'拼好了。'},'stop'))+'\n\ndata: [DONE]\n\n');}
+      else res.end(JSON.stringify({choices:[{message:{content:'拼好了。'}}]}));
+    });
+    const result=await Models.call(state(f.c),{messages:[{role:'user',content:'测试'}]});
+    assert.equal(result.message.content,'拼好了。');assert.equal(f.requests.length,1);
+    assert.equal(f.requests[0].body.stream,true);
+  }
+});
+
+test('a relay mentioning stream after generated output cannot trigger a downgrade',async t=>{
+  for(const sse of [false,true])await t.test(sse?'SSE':'wrapped JSON',async t=>{
+    const f=await upstream(t,async(req,res)=>{
+      const error={code:400,message:'Unsupported parameter stream'};
+      if(sse)res.end(wire(frame({content:'不能投递'}))+wire({error}));
+      else res.end(JSON.stringify({error,choices:[{message:{content:'不能投递'}}]}));
+    });
+    await assert.rejects(Models.call(state(f.c),{messages:[]}));
+    assert.deepEqual(f.requests.map(x=>x.body.stream),[true]);
+  });
+});
+test('a 5xx after a single explicit downgrade cannot cause repeated non-stream calls',async t=>{
+  const f=await upstream(t,async(req,res)=>{
+    res.writeHead(req.body.stream?400:503);
+    res.end(req.body.stream?'Unknown field stream':'Service unavailable');
+  });
+  await assert.rejects(Models.call(state(f.c),{messages:[]}),{upstreamStatus:503});
+  assert.deepEqual(f.requests.map(x=>x.body.stream),[true,false]);
+});
+
+for(const delta of [null,{content:'partial'},{reasoning_content:'draft'},{tool_calls:[{index:0,id:'called'}]}])
+test('context refusal is classified only before any SSE output '+(delta?Object.keys(delta)[0]:'initial'),async t=>{
+  const f=await upstream(t,(_,res)=>{
+    res.writeHead(200,{'Content-Type':'text/event-stream'});
+    res.end((delta?wire(frame(delta)):'')+wire({error:{code:'context_length_exceeded',status:400}}));
+  });
+  await assert.rejects(f.request(),error=>{
+    assert.equal(error.partialStream,!!delta);
+    const result=require('../lib/engine/context-budget.cjs').providerError(error);
+    if(delta)assert.equal(result,error);
+    else assert.equal(result.refusal.type,'context');
+    return true;
+  });
+  assert.equal(f.requests.length,1);
 });

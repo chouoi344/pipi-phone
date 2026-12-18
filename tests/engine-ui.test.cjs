@@ -227,7 +227,7 @@ test('engine UI models: provider categories and home preferences expose one sett
   assert.doesNotMatch(html,/id="engine-model-extras"|id="model-advanced"|name="chat"|name="stt"|name="tts"/);
   const home=f.engine.render('engine-home');
   for(const key of ['chat','fallbacks','caption','strategy','triggerRatio','keepRecentRatio','maxTurns','dropTurns','prompt'])assert.equal((home.match(new RegExp('data-model-pref="'+key+'"','g'))||[]).length,1,key);
-  assert.doesNotMatch(home,/data-model-pref="(?:compress|background)"|后台辅助模型/);
+  assert.match(home,/data-model-pref="compress"/);assert.doesNotMatch(home,/data-model-pref="background"|后台辅助模型/);
   assert.doesNotMatch(home,/主动消息|朋友圈|更多设置|NaN/);assert.doesNotMatch(f.engine.render('engine-functions'),/长对话整理/);
 });
 test('图片转述要求在模型选择下方编辑，旧入口显示同一设置页',async()=>{
@@ -334,7 +334,7 @@ test('engine UI models: context strategy and parameters save only the selected f
   await editor.current.save({querySelector:selector=>selector==='[name="strategy"]:checked'?{value:'truncate'}:null});
   assert.deepEqual(structuredClone(f.calls.find(call=>call.route==='/api/engine/modules').body),{id:'compression',values:{strategy:'truncate'}});
   assert.deepEqual(f.config.settings,{...before,compression:{...before.compression,strategy:'truncate'}});
-  const cropped=f.engine.render('engine-home');assert.match(cropped,/按轮次裁剪/);assert.doesNotMatch(cropped,/data-model-pref="compress"|data-model-pref="keepRecentRatio"|data-model-pref="prompt"/);
+  const cropped=f.engine.render('engine-home');assert.match(cropped,/按轮次裁剪/);assert.match(cropped,/data-model-pref="compress"/);assert.doesNotMatch(cropped,/data-model-pref="keepRecentRatio"|data-model-pref="prompt"/);
   for(const [key,input,value]of [['triggerRatio','90',.9],['maxTurns','12',12],['dropTurns','2',2]]){
     control.dataset.modelPref=key;f.engine.bind('engine-home');control.onclick();await editor.current.save({elements:{value:{value:input}}});
     assert.deepEqual(structuredClone(f.calls.filter(call=>call.route==='/api/engine/modules').at(-1).body),{id:'compression',values:{[key]:value}});
@@ -470,15 +470,16 @@ test('engine UI: three sends can be accepted concurrently while the composer kee
   const pending=[],requests=[],activityResets=[];
   const context=vm.createContext({authEpoch:1,sessionWritable:()=>true,crypto:require('node:crypto').webcrypto,console,pending,requests,window:{PipiEngine:{resetActivity:id=>activityResets.push(id)}}});
   require('./fixtures/app-source.cjs').installChatFixture(context);
+  require('./fixtures/app-source.cjs').installOutboxFixture(context);
   vm.runInContext(`let imageVariants=false,composeImageMeta=null,composeComposing=false,recordingSession=null,composeText='第一条',composeImage='',composeStickerId='',quoteId='',route={name:'chat',arg:'alice'},panel='',forceBottomRole='',composerSelection={};const drafts=new Map(),composerHistories=new Map(),failedSends=new Map(),chatScrolls=new Map();function roleById(id){return {id};}function updateComposer(){}function receiveState(){}function toast(){}function refresh(){}function api(path,body){requests.push({path,body});return new Promise(resolve=>pending.push(()=>resolve({state:{revision:requests.length}})));}
     const sending=false,pendingSends=new Map(),view={querySelector:()=>null};function showPendingSend(){}function removePendingSend(){}
     ${productFunction('needsChatModel')}
     ${productFunction('canSendComposerDraft')}
     ${productFunction('quotedMessage')}
-    ${productFunction('submitOutgoing')}
+    ${app.slice(app.indexOf('  function outboxBinding('),app.indexOf('  function openFailedSend('))}
     ${productFunction('sendMessage')}
     globalThis.ui={sendMessage,text:value=>composeText=value,get:()=>composeText};`,context);
-  const first=context.ui.sendMessage();assert.equal(context.ui.get(),'');context.ui.text('第二条');const second=context.ui.sendMessage();context.ui.text('第三条');const third=context.ui.sendMessage();assert.equal(requests.length,3);assert.deepEqual(requests.map(item=>item.body.text),['第一条','第二条','第三条']);assert.deepEqual(activityResets,['alice','alice','alice']);context.ui.text('还没有发出的草稿');pending.forEach(resolve=>resolve());await Promise.all([first,second,third]);assert.equal(context.ui.get(),'还没有发出的草稿');
+  const flush=()=>new Promise(resolve=>setImmediate(resolve));const first=context.ui.sendMessage();assert.equal(context.ui.get(),'第一条');await flush();assert.equal(context.ui.get(),'');context.ui.text('第二条');const second=context.ui.sendMessage();await flush();context.ui.text('第三条');const third=context.ui.sendMessage();await flush();assert.equal(requests.length,3);assert.deepEqual(requests.map(item=>item.body.text),['第一条','第二条','第三条']);assert.deepEqual(activityResets,['alice','alice','alice']);context.ui.text('还没有发出的草稿');pending.forEach(resolve=>resolve());await Promise.all([first,second,third]);assert.equal(context.ui.get(),'还没有发出的草稿');
   assert.equal(vm.runInContext('failedSends.size',context),0);
 });
 test('engine UI: incoming pending payments show receive and return controls and update their status after handling',async()=>{

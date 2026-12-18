@@ -77,10 +77,13 @@ test('D1 · 仅提取确定的公开字段，保留用户要求的结构示例',
   assert.equal((await f.call({...policy,messages:[{role:'user',content:'请原样复述这个 JSON 示例 '+json}]})).message.content,json);
   assert.equal(R.dialogueText({content:'{"analysis":"电影赏析","year":2019}'}),'{"analysis":"电影赏析","year":2019}');
 });
-test('D1 · 纯草稿、空答和直连结果未知都不自动再付费，普通传输失败仍可恢复',async t=>{
+test('D1 · 纯空答和普通传输失败有界重试，草稿和直连结果未知均不重发',async t=>{
   let reply;
   const f=backup(fixture(t,()=>{if(reply instanceof Error)throw reply;return reply;}));
-  for(reply of [choice(''),choice(draft),choice('<think>草稿'),choice(null,'stop',{reasoning_content:'隐藏'}),choice('{"thinking":"隐藏"}'),choice('','length',{reasoning:'隐藏'})]){
+  reply=choice('');
+  await assert.rejects(f.call(policy),{code:'PROVIDER_EMPTY'});
+  assert.deepEqual(f.requests.map(r=>r.model),['fake','fake','backup']);
+  for(reply of [choice(draft),choice('<think>草稿'),choice(null,'stop',{reasoning_content:'隐藏'}),choice('{"thinking":"隐藏"}'),choice('','length',{reasoning:'隐藏'})]){
     const n=f.requests.length;
     await assert.rejects(f.call(policy),e=>e.manualRetry&&/手动重试/.test(e.message));
     assert.equal(f.requests.length,n+1);
@@ -174,7 +177,7 @@ test('D1 · 摘要和后续系统消息隔离模型指令，用户原话可支�
   assert.doesNotMatch(JSON.stringify(f.requests[1].messages),/可爱人设/);
 });
 const Life=require('../lib/engine/modules/life-moments.cjs');
-for(const kind of ['chat','reminder','outreach','moment','manual','auto','comment'])test('D1 · '+kind+' 空答或草稿只花一次调用，公开截断不发',async t=>{
+for(const kind of ['chat','reminder','outreach','moment','manual','auto','comment'])test('D1 · '+kind+' 纯草稿只花一次调用，公开截断不发',async t=>{
   let reply=choice('<think>草稿</think>');
   const f=backup(chat(t,()=>reply)),at=Date.UTC(2026,10,20,10),id=f.role.id;
   const ctx={...f.opts,settings:Registry.values(f.s,'actions'),now:at,clock:()=>at,signal:new AbortController().signal,
@@ -374,17 +377,18 @@ function automatic(t,answer){
   return {...f,...ctl,ctx,tick};
 }
 for(const [kind,answer] of [['空答',choice('')],['纯草稿',choice(draft)],['无完整句',choice('只说了半','length')],['有完整句',choice('喝水啦。还','length')]]){
-  test('D1 · 约定提醒的'+kind+'仅请求一次，失败不再预约补发',async t=>{
+  test('D1 · 约定提醒的'+kind+(kind==='空答'?'按主主备尝试':'仅请求一次')+'，失败不再预约补发',async t=>{
     const {s,role,rt,idle,requests}=automatic(t,answer);
     const job=Scheduler.add(s,role.id,{note:'喝水',userRequested:false,schedule:{type:'once',at:noon}},noon-minute);
     Object.assign(job,{promiseGenerated:true,status:'running'});
     assert.ok(rt.initiate(role.id,{instruction:'提醒对方喝水。',kind:'reminder',jobId:job.id}));
     await idle();
-    assert.equal(requests.length,1);
+    assert.deepEqual(requests.map(r=>r.model),kind==='空答'?['fake','fake','backup']:['fake']);
     assert.equal(job.status,kind==='有完整句'?'completed':'failed');
-    if(kind!=='有完整句')assert.match(job.lastError,/手动重试/);
+    if(kind!=='有完整句')assert.match(job.lastError,kind==='空答'?/没有返回文本内容/:/手动重试/);
     assert.deepEqual(s.messages.filter(m=>m.sender==='assistant').map(m=>m.content),kind==='有完整句'?['喝水啦。']:[]);
     assert.equal(Scheduler.due(s,noon+5*minute).length,0);
+    assert.equal(Scheduler.due(JSON.parse(JSON.stringify(s)),noon+30*minute).length,0);
   });
 }
 for(const kind of ['hold','care'])test('D1 · 主动联系 '+kind+' 只终止当前机会，下一周期如常、从不冒充已发送',async t=>{
@@ -409,13 +413,13 @@ for(const kind of ['hold','care'])test('D1 · 主动联系 '+kind+' 只终止当
   assert.equal(requests.length,1);
   assert.equal(s.messages.filter(m=>m.sender==='assistant').length,0);
 });
-test('D1 · 普通网络失败的约定和主动联系仍能重试，周期提醒保留下一轮',async t=>{
+test('D1 · 网络失败的约定和主动联系结束本次机会，周期提醒保留下一轮',async t=>{
   const {s,role,tick,ctx,pending}=automatic(t,choice('好。'));
   const job=Scheduler.add(s,role.id,{note:'约定',userRequested:false,schedule:{type:'once',at:noon}},noon-minute);
   Object.assign(job,{promiseGenerated:true,status:'running'});
   Scheduler.finish(s,job.id,{now:noon,error:'网络暂时不可用'});
-  assert.equal(job.status,'pending');
-  assert.equal(job.nextAt,noon+5*minute);
+  assert.equal(job.status,'failed');
+  assert.equal(job.finishedOccurrence,noon);
   const recurring={...job,id:'daily',schedule:{type:'daily',time:'12:00'},promiseGenerated:false,status:'running',nextAt:noon};
   s.engine.jobs.push(recurring);
   Scheduler.finish(s,recurring.id,{now:noon,error:'没有正文',manualRetry:true});
@@ -426,7 +430,7 @@ test('D1 · 普通网络失败的约定和主动联系仍能重试，周期提�
   const hold=await tick(noon+60*minute);
   assert.equal(hold.kind,'hold');
   Outreach.errorRelease(s,role.id,hold,{now:noon+60*minute,error:'网络暂时不可用'});
-  assert.equal((await tick(noon+90*minute)).key,hold.key);
+  assert.notEqual((await tick(noon+90*minute))?.key,hold.key);
 });
 
 test('D1 · 日程及结构化识图遇到纯草稿不重试，动态的未闭合标签也不切备',async t=>{

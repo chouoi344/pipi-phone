@@ -13,7 +13,7 @@ function sizedPng(size){
   return Buffer.concat([png.subarray(0,-12),chunk,png.subarray(-12)]);
 }
 async function fixture(t){
-  const dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-v0130-media-http-')),app=createApp({dataDir,host:'127.0.0.1',port:0,providerUrlAllowlist:[]});
+  const dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-v0130-media-http-')),app=createApp({dataDir,demoModel:true,host:'127.0.0.1',port:0,providerUrlAllowlist:[]});
   t.after(async()=>{await app.close();fs.rmSync(dataDir,{recursive:true,force:true});});await app.listen();
   const base='http://127.0.0.1:'+app.server.address().port;let cookie='',csrf='';
   async function request(route,{body,method=body===undefined?'GET':'POST',binary=false,anonymous=false,headers={}}={}){

@@ -40,7 +40,8 @@ test('F5: memory drafts survive a disconnected view and old session drafts migra
  f.state={};f.composeText='';f.quoteId='';f.restoreChatDrafts();assert.equal(f.composeText,'当前草稿');assert.equal(f.drafts.get('b').text,'另一个好友');
 });
 
-function sendFixture(api){const ready=section(app,'  function canSendComposerDraft(','  function syncComposerControls(');const f=context(ready+section(app,'  function showPendingSend(','  async function retryMessage('),{forChat:true,sending:false,imageVariants:false,composeImageMeta:null,composeComposing:false,recordingSession:null,composeText:'失败文字',composeImage:'',composeStickerId:'',quoteId:'',composerSelection:{start:0,end:0},panel:'',route:{name:'chat',arg:'a'},roleById:()=>({id:'a'}),quotedMessage:()=>null,pendingSends:new Map(),pendingStickers:new Set(),failedSends:new Map(),drafts:new Map(),composerHistories:new Map(),chatScrolls:new Map(),window:{PipiEngine:{resetActivity(){}}},updateComposer(){},api,receiveState(){},toastEl:{},toast(){},refresh(){},persistChatDrafts(){},rememberComposerEdit(){},syncComposerDraft(){},view:{querySelector:()=>null},document:{activeElement:null},uploadImageData:async image=>image});return f;}
+const afterStorage=()=>new Promise(resolve=>setImmediate(resolve));
+function sendFixture(api){const ready=section(app,'  function canSendComposerDraft(','  function syncComposerControls(');const f=context(ready+section(app,'  function showPendingSend(','  async function retryMessage('),{forChat:true,sending:false,imageVariants:false,composeImageMeta:null,composeComposing:false,recordingSession:null,composeText:'失败文字',composeImage:'',composeStickerId:'',quoteId:'',composerSelection:{start:0,end:0},panel:'',route:{name:'chat',arg:'a'},roleById:()=>({id:'a'}),quotedMessage:()=>null,pendingSends:new Map(),pendingStickers:new Set(),failedSends:new Map(),drafts:new Map(),composerHistories:new Map(),chatScrolls:new Map(),window:{PipiEngine:{resetActivity(){}}},updateComposer(){},api,receiveState(){},toastEl:{},toast(){},refresh(){},persistChatDrafts(){},rememberComposerEdit(){},syncComposerDraft(){},view:{querySelector:()=>null},document:{activeElement:null},uploadImageData:async image=>image});f.rows=require('./fixtures/app-source.cjs').installOutboxFixture(f);return f;}
 
 test('missing send dependencies and failed request ID creation never clear the draft or undo history',async()=>{
  for(const condition of ['metadata','submit','session','schedule','id']){
@@ -63,12 +64,12 @@ test('missing send dependencies and failed request ID creation never clear the d
 });
 test('F6: a lost response stays separate from newer input and retry reuses its request ID',async()=>{
  const calls=[];let reject;const f=sendFixture((route,body)=>{calls.push(body);return calls.length===1?new Promise((_,r)=>reject=r):Promise.resolve({state:{}});});
- const first=f.sendMessage();f.composeText='新输入';f.composerSelection={start:2,end:2};reject(new Error('断网'));await first;assert.equal(f.composeText,'新输入');assert.equal(f.composerSelection.start,2);
+ const first=f.sendMessage();f.composeText='新输入';f.composerSelection={start:2,end:2};await afterStorage();reject(new Error('断网'));await first;assert.equal(f.composeText,'新输入');assert.equal(f.composerSelection.start,2);
  let menu;f.actionSheet=(_,actions)=>menu=actions;f.openFailedSend(calls[0].requestId);await menu[0].run();assert.equal(f.composeText,'新输入');assert.equal(calls[0].requestId,calls[1].requestId);assert.equal(f.failedSends.size,0);
 });
 
 test('F6: failure while another chat is active keeps both drafts and a pending retry',async()=>{
- let reject;const f=sendFixture(()=>new Promise((_,r)=>reject=r));const pending=f.sendMessage();f.route={name:'chat',arg:'b'};f.composeText='小乙草稿';f.drafts.set('a',{text:'小甲新草稿'});reject(new Error('断网'));await pending;assert.equal(f.composeText,'小乙草稿');assert.equal(f.drafts.get('a').text,'小甲新草稿');const [item]=f.failedSends.values();assert.equal(item.roleId,'a');assert.equal(item.text,'失败文字');
+ let reject;const f=sendFixture(()=>new Promise((_,r)=>reject=r));const pending=f.sendMessage();await afterStorage();f.route={name:'chat',arg:'b'};f.composeText='小乙草稿';f.drafts.set('a',{text:'小甲新草稿'});reject(new Error('断网'));await pending;assert.equal(f.composeText,'小乙草稿');assert.equal(f.drafts.get('a').text,'小甲新草稿');const [item]=f.failedSends.values();assert.equal(item.roleId,'a');assert.equal(item.text,'失败文字');
 });
 
 test('F03: two lost responses keep independent retries during IME input; editing one changes only its ID',async()=>{
@@ -77,7 +78,7 @@ test('F03: two lost responses keep independent retries during IME input; editing
  f.quotedMessage=id=>id?{id}:null;f.quoteId='old-quote';const first=f.sendMessage();
  f.composeText='第二条';const second=f.sendMessage();
  f.composeComposing=true;f.composeText='第三条正在选字';f.composerSelection={start:3,end:3};
- for(const reject of rejects.reverse())reject(new Error('未收到回执'));
+ await afterStorage();for(const reject of rejects.reverse())reject(new Error('未收到回执'));
  await Promise.all([first,second]);assert.equal(f.failedSends.size,2);assert.equal(f.composeText,'第三条正在选字');assert.equal(f.composerSelection.end,3);assert.equal(f.composeComposing,true);
  let menu,submit;
  const editor={dataset:{}};let dismisses=0,closed;
@@ -94,7 +95,7 @@ test('F03: two lost responses keep independent retries during IME input; editing
  assert.throws(()=>submit({}),/状态已变化/);assert.equal(calls.length,3);
  assert.notEqual(calls[0].requestId,calls[2].requestId);assert.equal(calls[2].text,'改过的第一条');assert.equal(calls[2].quoteId,'old-quote');
  assert.equal(f.failedSends.size,1);assert.equal(f.failedSends.get(calls[1].requestId).text,'第二条');
- f.confirmDialog=(_,body,fn)=>fn();f.openFailedSend(calls[1].requestId);menu[2].run();
+ f.confirmDialog=(_,body,fn)=>fn();f.openFailedSend(calls[1].requestId);menu[2].run();await afterStorage();
  assert.equal(calls.length,3);assert.equal(f.failedSends.size,0);assert.equal(f.composeText,'第三条正在选字');
 });
 
@@ -165,7 +166,7 @@ test('F23: a new installation without saved scheduler overrides keeps the one-ho
 
 test('double submit while the first delivery is pending keeps just one request and the typed draft',async()=>{
  const calls=[];let finish;const f=sendFixture((path,body)=>{calls.push(body);return new Promise(resolve=>finish=resolve);});
- const first=f.sendMessage();for(let n=0;n<5;n++){f.composeText='失败文字';await f.sendMessage();}assert.equal(calls.length,1);assert.equal(f.composeText,'失败文字');assert.equal(f.pendingSends.size,1);
+ const first=f.sendMessage();await afterStorage();for(let n=0;n<5;n++){f.composeText='失败文字';await f.sendMessage();}assert.equal(calls.length,1);assert.equal(f.composeText,'失败文字');assert.equal(f.pendingSends.size,1);
  finish({state:{}});await first;assert.equal(f.pendingSends.size,0);
 });
 test('a rejected chat response carrying state keeps a retry entry and reuses its send ID',async()=>{
@@ -174,7 +175,7 @@ test('a rejected chat response carrying state keeps a retry entry and reuses its
  let menu;f.actionSheet=(_,actions)=>menu=actions;f.openFailedSend(calls[0].requestId);await menu[0].run();assert.equal(calls[0].requestId,calls[1].requestId);
 });
 test('a send failure from the previous login never restores its draft into the new session',async()=>{
- let reject;const f=sendFixture(()=>new Promise((resolve,fail)=>reject=fail)),pending=f.sendMessage();f.authEpoch++;f.composeText='新账号的文字';reject(new Error('旧会话已失效'));await pending;assert.equal(f.composeText,'新账号的文字');assert.equal(f.failedSends.size,0);assert.equal(f.drafts.size,0);
+ let reject;const f=sendFixture(()=>new Promise((resolve,fail)=>reject=fail)),pending=f.sendMessage();await afterStorage();f.authEpoch++;f.composeText='新账号的文字';reject(new Error('旧会话已失效'));await pending;assert.equal(f.composeText,'新账号的文字');assert.equal(f.failedSends.size,0);assert.equal(f.drafts.size,0);
 });
 
 test('retry only locks the failed message and leaves the composer and other retries available',async()=>{

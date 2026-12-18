@@ -24,15 +24,17 @@ function fixture(t){
   const onUsage=row=>{rows.push(row);Usage.record(s,row);};
   return {s,role,rows,onUsage,ctx:{getState:()=>s,mutate:fn=>({value:fn(s),state:s}),onUsage,roleId:role.id,signal:new AbortController().signal,clock:Date.now}};
 }
-test('11 direct relay preserves the reason on both phone transports and cancels once',async t=>{
+test('11 server cancellation retains its reason and does not switch models',async t=>{
   const {s,rows,onUsage}=fixture(t),expected=[];
-  for(const client of ['ios','android'])for(const [abortSource,reason] of [['replaced','被新消息打断'],['cancel','请求已主动取消'],['stopped','服务已停止']]){
-    const controller=new AbortController(),events=[];
-    const relay=require('../lib/direct-relay.cjs').create({hasActiveSse:()=>true,destinationImpl:async()=>({url:new URL('https://fixture.invalid')}),
-      publishToSession(_session,event){events.push(event);if(event==='direct-request')queueMicrotask(()=>controller.abort(Object.assign(new DOMException('private','AbortError'),{abortSource})));return true;}});
-    relay.register('s',{client,deviceId:'mock',enabled:true});
-    await assert.rejects(Models.call(s,{messages:[],transport:relay.createTransport('s'),signal:controller.signal,onUsage}),{abortSource});
-    assert.deepEqual(events,['direct-request','direct-cancel']);relay.close();expected.push(reason);
+  for(const [abortSource,reason] of [['replaced','被新消息打断'],['cancel','请求已主动取消'],['stopped','服务已停止']]){
+    const controller=new AbortController();
+    const request=t.mock.method(P,'request',async(c,path,{signal})=>{
+      assert.equal(signal,controller.signal);
+      controller.abort(Object.assign(new DOMException('private','AbortError'),{abortSource}));
+      signal.throwIfAborted();
+    });
+    await assert.rejects(Models.call(s,{messages:[],signal:controller.signal,onUsage}),{abortSource});
+    assert.equal(request.mock.callCount(),1);request.mock.restore();expected.push(reason);
   }
   assert.deepEqual(rows.map(row=>Usage.displayError(row.error)),expected);
 });
@@ -41,12 +43,14 @@ test('12 only explicit empty output stops retry and fallback, also after a tool 
   t.mock.method(require('node:timers/promises'),'setTimeout',async()=>{});
   for(const data of [{error:{code:'empty_response'}},{code:'EMPTY_RESPONSE'},{error:{details:[{reason:'empty_response'}]}}]){
     const calls=[],retries=[];
+    const req=t.mock.method(P,'request',async c=>{calls.push(c.id);throw upstream(502,data);});
     await assert.rejects(Models.call(s,{messages:[{role:'tool',content:'已完成'}],stopOnDraft:true,completeChatReply:true,onUsage,
-      onRetry:v=>retries.push(v),transport:async c=>{calls.push(c.id);throw upstream(502,data);}}),{manualRetry:true});
-    assert.deepEqual(calls,['chat']);assert.deepEqual(retries,[]);assert.match(rows.at(-1).error,/空.*502/);
+      onRetry:v=>retries.push(v)}),{manualRetry:true});
+    req.mock.restore();assert.deepEqual(calls,['chat']);assert.deepEqual(retries,[]);assert.match(rows.at(-1).error,/空.*502/);
   }
   let count=0;
-  await Models.call(s,{messages:[],stopOnDraft:true,onUsage,transport:async()=>{if(!count++)throw upstream(502,{message:'temporary bad gateway'});return answer('正常。');}});
+  t.mock.method(P,'request',async()=>{if(!count++)throw upstream(502,{message:'temporary bad gateway'});return answer('正常。');});
+  await Models.call(s,{messages:[],stopOnDraft:true,onUsage});
   assert.equal(count,2);
 });
 test('13 one status can mean different things, including nested relay fields',()=>{
@@ -83,17 +87,18 @@ test('13 one status can mean different things, including nested relay fields',()
   }
   assert.deepEqual(wrong,[]);
 });
-test('13 wrapped errors, chat, direct and station diagnostics redact credentials and user input',async t=>{
+test('13 wrapped errors, chat and station diagnostics redact credentials and user input',async t=>{
   const {s,onUsage,rows}=fixture(t);
   for(const [data,pattern] of [[{code:30001,msg:'Account balance is insufficient.'},/余额/],[{error:{code:'permission_denied',details:[{reason:'API_KEY_INVALID'}]}},/无效/],[{promptFeedback:{blockReason:'SAFETY'}},/内容.*拦截/],[{choices:[{finish_reason:'content_filter',message:{content:''}}]},/内容.*拦截/],[{error:{message:'此路由暂未开放'}},/此路由暂未开放/]]){
-    await assert.rejects(Models.call(s,{messages:[],stopOnDraft:true,onUsage,transport:async()=>data}),pattern);
-    assert.match(rows.at(-1).error,pattern);
+    const req=t.mock.method(P,'request',async()=>data);
+    await assert.rejects(Models.call(s,{messages:[],stopOnDraft:true,onUsage}),pattern);
+    req.mock.restore();assert.match(rows.at(-1).error,pattern);
   }
   const [result]=await probeStation([{id:'pipi',key:'mock-key'}],{request:async()=>{throw upstream(403,{message:'上游余额不足'});}});
   assert.match(result.message,/上游余额不足/);
   t.mock.method(P,'request',async()=>({code:'invalid_api_key'}));
   for(const purpose of ['embedding','rerank']){
-    await assert.rejects(testConnection(s,purpose,{onUsage}),/令牌无效/);
+    await assert.rejects(testConnection(s,purpose,{onUsage}),/API 密钥无效/);
     assert.match(rows.at(-1).error,/令牌无效/);
   }
   for(const message of ['渠道异常 mock-key','路由异常 sk-private-token','请求异常 Bearer private','渠道异常 https://example.invalid/?token=private','请求异常 198.18.0.1','路由异常 test@example.invalid','错误：用户输入是私密消息','渠道错误 prompt: private','路由异常 13800138000','<html>private</html>']){
@@ -113,20 +118,11 @@ test('14 a local address remains blocked with a useful reason in chat and logs',
   assert.match(P.friendlyUpstreamReason(error),/地址.*拦截/);
   assert.equal(Usage.displayError(rows[0].error),P.friendlyUpstreamReason(error));assert.doesNotMatch(rows[0].error,/127\.0/);
 });
-test('13 direct HTTP 403 uses the same nested classification as chat and logs',async t=>{
-  const {s,onUsage,rows}=fixture(t),relay=require('../lib/direct-relay.cjs').create({
-    hasActiveSse:()=>true,destinationImpl:async()=>({url:new URL('https://fixture.invalid')}),
-    publishToSession(session,event,{id}){
-      assert.equal(event,'direct-request');
-      queueMicrotask(()=>relay.handleResult(session,{id,status:403,text:JSON.stringify({error:{message:'mock-key',details:[{reason:'BILLING_DISABLED'}]}})}));
-      return true;
-    }
-  });
-  relay.register('s',{deviceId:'mock',client:'ios',enabled:true});
-  t.after(()=>relay.close());
-  const error=await Models.call(s,{messages:[],onUsage,transport:relay.createTransport('s')}).catch(e=>e);
-  assert.match(error.message,/未启用计费.*403/);
-  assert.equal(rows[0].error,error.message);assert.doesNotMatch(JSON.stringify(rows),/mock-key/);
+test('13 nested billing errors redact keys before display',async t=>{
+  const {s,onUsage,rows}=fixture(t);
+  t.mock.method(P,'request',async()=>{throw upstream(403,{error:{message:'mock-key',details:[{reason:'BILLING_DISABLED'}]}});});
+  await assert.rejects(Models.call(s,{messages:[],onUsage}),{upstreamStatus:403});
+  assert.match(rows[0].error,/未启用计费.*403/);assert.doesNotMatch(JSON.stringify(rows),/mock-key/);
 });
 test('15 memory, profile, schedule and moments using chat record the real task even on failure',async t=>{
   const {s,role,ctx,rows}=fixture(t);s.settings.ai.assign.chatFallbacks=[];
@@ -199,7 +195,7 @@ test('30 missing, placeholder or premature photo text stays silent, genuine role
   assert.equal(Delivery.photoWaitingText('我去窗边。'),'我去窗边。');
 });
 
-test('12 to 14 runtime writes the same reason to a failed message and usage, without replaying a paid action',async t=>{
+test('12 to 14 runtime reports the same upstream cause to a failed message and usage, without replaying a paid action',async t=>{
   const {s,role,ctx}=fixture(t),http=require('node:http'),delay=require('node:timers/promises').setTimeout;
   for(const mod of Registry.modules)if(mod.settings.some(f=>f.key==='enabled'))Registry.apply(s,mod.id,{enabled:false});
   Registry.apply(s,'actions',{allowPayments:true});s.wallet.roleBalances[role.id]=10000;
@@ -230,7 +226,7 @@ test('12 to 14 runtime writes the same reason to a failed message and usage, wit
     while((runtime.isBusy(role.id)||runtime.active)&&Date.now()<end)await delay(10);
     const row=Usage.report(s).logs.items.find(r=>!r.success);
     assert.match(row?.error||'',expected,JSON.stringify([msg.status,msg.error,requests,s.engine.usage]));
-    if(text!=='发一元二角三分红包。')assert.equal(s.messages.find(m=>m.id===msg.id).error,row.error);
+    if(text!=='发一元二角三分红包。')assert.match(s.messages.find(m=>m.id===msg.id).error,expected);
     if(text==='地址检查')assert.equal(requests.length,0);
   }
   assert.deepEqual(requests,['chat','chat','chat']);

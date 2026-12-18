@@ -113,9 +113,9 @@
     const payload=JSON.stringify({deviceId:ensureDeviceId(),tabId,hidden:Boolean(hidden),closed:Boolean(closed),...(focusOnly?{focusOnly:true}:{})});
     try{
       if(hidden&&typeof navigator.sendBeacon==='function'){
-        if(navigator.sendBeacon('/api/direct/visibility',new Blob([payload],{type:'text/plain;charset=UTF-8'})))return;
+        if(navigator.sendBeacon('/api/push/visibility',new Blob([payload],{type:'text/plain;charset=UTF-8'})))return;
       }
-      fetch('/api/direct/visibility',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:payload}).catch(()=>{});
+      fetch('/api/push/visibility',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:payload}).catch(()=>{});
     }catch{}
   }
   async function subscribeWebPushServer(subscription,{preview,showName}){
@@ -662,6 +662,9 @@
         bannerEntries.set(id, {role,message,burst,count:Math.max(burst,role.unread)});
       }
     }
+    if(!silent&&isNativeAndroid&&batch.size&&adapter?.isSessionConfirmed?.()===true){
+      window.PipiPageState?.foregroundAlert?.([...batch].map(([roleId,{message}])=>({roleId,id:message.id})));
+    }
     if (!silent && (batch.size || changed)) renderBanner();
   }
   function renderBanner() {
@@ -1026,11 +1029,15 @@
   let notificationCursor=null,lastCursorSent='',notificationCursorSupported=false;
   let reconcileSupported=false, unreadSignature='', lastReconciled='';
   const pendingSessionEvents=new Map();
+  function foregroundAlert(items){
+    if(!native||!scope||!sessionReady||!sessionPort||document.hidden||adapter?.isReadOnly?.()||adapter?.isSessionConfirmed?.()!==true)return;
+    for(const {roleId,id} of items)sessionPort.postMessage(JSON.stringify({action:'foreground-alert',scope,roleId,id,requestId:'s'+(++sessionSequence)}));
+  }
   function updateNotificationCursor(at,ids,roles){
     if(!native||adapter?.isSessionConfirmed?.()!==true||!scope||!window.__pipiSessionEvents)return;
     // The signature stays here. Native receives only a request to check the
     // server, not contact IDs, private content or optimistic unread counts.
-    unreadSignature=JSON.stringify((roles||[]).filter(r=>!r.muted&&!r.deleted&&!r.permissions?.blocked).map(r=>[r.id,r.unread||0]).sort());
+    unreadSignature=JSON.stringify([at,ids,(roles||[]).filter(r=>!r.muted&&!r.deleted&&!r.permissions?.blocked).map(r=>[r.id,r.unread||0]).sort()]);
     notificationCursor={scope,at,ids};flushNotificationCursor();
   }
   function reconcileNotifications(force){
@@ -1312,7 +1319,7 @@
   });
   window.addEventListener('pagehide', () => { setFeedHealthy(false); void flush(); });
   window.addEventListener('pipi-cache-saved', event => { if(scope&&event.detail?.scope===scope)nativeCommand({action:'snapshot',scope}); });
-  const pageState = Object.freeze({hasPendingChat:()=>Boolean(pendingChat),back, checkpoint, flush, updateNotificationCursor, verifyNativeProtocol:()=>nativeCommand({action:'verify'}), recoverLocalNode, clearPending:()=>Promise.all([clearing,window.PipiLocalCache?.whenCleared?.()]).then(()=>true), schedule:scheduleCheckpoint, uiSaved:()=>uiSaved, hydrate, setFeedHealthy, updateReadings, pickerTarget, receivePickedPhoto, openChat, forgetDeviceCache, clearSession, beginSession, restore, leaving, ready, navigated, observeState:window.PipiChatNotice.observeState, showOffline, connect(value) { adapter = value; window.PipiChatNotice.connect(value); }});
+  const pageState = Object.freeze({hasPendingChat:()=>Boolean(pendingChat),back, checkpoint, flush, foregroundAlert, updateNotificationCursor, verifyNativeProtocol:()=>nativeCommand({action:'verify'}), recoverLocalNode, clearPending:()=>Promise.all([clearing,window.PipiLocalCache?.whenCleared?.()]).then(()=>true), schedule:scheduleCheckpoint, uiSaved:()=>uiSaved, hydrate, setFeedHealthy, updateReadings, pickerTarget, receivePickedPhoto, openChat, forgetDeviceCache, clearSession, beginSession, restore, leaving, ready, navigated, observeState:window.PipiChatNotice.observeState, showOffline, connect(value) { adapter = value; window.PipiChatNotice.connect(value); }});
   window.PipiPageState = pageState;
   if(native)window.PipiAndroidPage = pageState;
 })();

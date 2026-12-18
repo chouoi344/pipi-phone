@@ -145,6 +145,10 @@ html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-row .voi
 html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .message-row .voice-body .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card) {
   width:calc(var(--voice-width,80px) + 105px);max-width:100%;min-width:0;
 }
+html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-row.message-expired .voice-body .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card),
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .message-row.message-expired .voice-body .message-bubble:not(.image-bubble):not(.payment-card):not(.forward-card) {
+  width:fit-content;min-width:132px;max-width:100%;
+}
 html[data-skin="moon"] #view[data-route="chat"] .chat-messages .voice-body .voice-message,
 html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .voice-body .voice-message {font:400 15px/1.5 var(--moon-serif);min-height:24px}
 html[data-skin="moon"] #view[data-route="chat"] .chat-messages .voice-body .voice-message:not(.expired-voice)::before,

@@ -3,7 +3,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..');
 test('Noto PNG sprite ships the complete Apache 2.0 license with its image-resource attribution',()=>{
-  const license=fs.readFileSync(path.join(root,'public/icons/EMOJI-NOTO-APACHE-2.0.txt'),'utf8');
+  const license=fs.readFileSync(path.join(root,'public/icons/EMOJI-NOTO-APACHE-2.0.txt'),'utf8').replace(/\r\n/g,'\n');
   const apache=fs.readFileSync(path.join(root,'public/vendor/native-icons/APACHE-2.0.txt'),'utf8').replace(/\r\n/g,'\n').trim();
   assert.match(license,/Copyright Google LLC/);assert.match(license,/googlefonts\/noto-emoji \(v2\.047\)/);
   assert.match(license,/README\.md#license/);assert.match(license,/PNG image resources/);

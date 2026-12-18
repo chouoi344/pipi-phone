@@ -78,8 +78,8 @@ final class KeepaliveSettings {
                 PhoneNotifications.setLockscreenDetailEnabled(activity,command.getBoolean("enabled"));
                 return info(activity).toString();
             }
-            if(action.equals("bubbles")&&command.length()==2&&command.opt("enabled") instanceof Boolean){
-                PhoneNotifications.setBubblesEnabled(activity,command.getBoolean("enabled"));
+            if((action.equals("foregroundSound")||action.equals("foregroundVibration"))&&command.length()==2&&command.opt("enabled") instanceof Boolean){
+                ForegroundAlerts.set(activity,action,command.getBoolean("enabled"));
                 return info(activity).toString();
             }
             if(action.equals("toggle")&&command.length()==2&&command.opt("enabled") instanceof Boolean){
@@ -116,8 +116,9 @@ final class KeepaliveSettings {
                 .put("nameEnabled",PhoneNotifications.nameEnabled(context))
                 .put("previewEnabled",PhoneNotifications.previewEnabled(context))
                 .put("lockscreenDetailEnabled",PhoneNotifications.lockscreenDetailEnabled(context))
-                .put("bubblesSupported",PhoneNotifications.bubblesSupported())
-                .put("bubblesEnabled",PhoneNotifications.bubblesEnabled(context))
+                .put("foregroundAlerts",true)
+                .put("foregroundSound",ForegroundAlerts.enabled(context,"foregroundSound"))
+                .put("foregroundVibration",ForegroundAlerts.enabled(context,"foregroundVibration"))
                 .put("steps",steps)
                 .put("channelReady",channelReady).put("notificationChannelSupported",channelSupported)
                 .put("notificationsEnabled",PhoneNotifications.isEnabled(context))

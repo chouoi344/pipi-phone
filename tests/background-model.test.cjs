@@ -38,7 +38,11 @@ test('retired background data stays private and never overrides legacy compressi
   assert.equal(s.settings.ai.assign.background,'helper');assert.equal(M.sanitize(s.settings.ai).assign.background,undefined);
   delete s.settings.ai.assign.background;M.migrate(s);assert.equal(s.settings.ai.assign.background,undefined);
   s.settings.ai.assign.compress='helper';M.migrate(s);assert.equal(s.settings.ai.assign.background,undefined);
-  s.settings.ai.assign.compress='';assert.equal(M.resolve(s,'compress').id,'main');assert.equal(s.settings.ai.assign.decision,'old-score');
+  s.settings.ai.assign.compress='';assert.equal(M.resolve(s,'compress').id,'old-memory');
+  M.saveAssignments(s,{compress:''});assert.equal(M.resolve(s,'compress').id,'main');
+  assert.equal(s.settings.modules.memory.summaryModelId,undefined);
+  assert.equal(s.settings.ai.assign.background,undefined);
+  M.migrate(s);assert.equal(M.resolve(s,'compress').id,'main');assert.equal(s.settings.ai.assign.decision,'old-score');
 });
 test('old assignment writes are silently ignored and cannot configure a missing main model',()=>{
   const {s,r}=fixture();r.modelId='old-memory';
@@ -63,7 +67,7 @@ test('real JSON calls keep compression and dedicated judgment separate; unassign
   assert.equal((await One.evaluateCompleteness(s,{modelId:'old-score',text:'显式指定'})).complete,true);assert.equal(p.seen.length,3);
   t.mock.method(require('../lib/providers.cjs'),'request',async()=>({choices:[{message:{content:'不符合评分格式'}}]}));await assert.rejects(One.evaluateCompleteness(s,{modelId:'old-score',text:'原文'}),{code:'PROVIDER_RESPONSE'});
 });
-test('profile, schedule and public moments use chat; memory keeps its legacy explicit model',async t=>{
+test('profile, schedule and public moments use chat; memory follows the same compression model',async t=>{
   const p=await provider(t),{s,r}=fixture(p.base),dataDir=directory(t),at=Date.now(),mutate=fn=>({state:s,value:fn(s)});
   Schedule.saveSettings(s,r.id,{enabled:true,autoGenerate:false,weatherEnabled:false,surpriseProbability:0});
   await Schedule.generateProfile(s,{roleId:r.id,mutate,now:()=>at});await Schedule.generateForRole(s,{roleId:r.id,mutate,now:()=>at,scope:'background-test'});
@@ -71,7 +75,7 @@ test('profile, schedule and public moments use chat; memory keeps its legacy exp
   assert.ok(Memory.listMergedCards(s,r.id,{dataDir}).some(card=>card.content==='用户喜欢柚子茶'));
   Moments.saveRoleSettings(s,r.id,{enabled:true,useChat:false,useMemory:false});
   const result=await Moments.runNow({getState:()=>s,mutate,roleId:r.id,dataDir,now:at,clock:()=>at,scheduleSnapshot:()=>({day:'fixed',version:'fixed',phone:'free',mood:'平静',currentSlot:{activity:'整理星图',restType:'none',startAt:at-1000,endAt:at+3600000}})});
-  assert.equal(result.status,'published');assert.ok(p.seen.length>=4);assert.ok(p.seen.every(request=>['main','old-memory'].includes(request.body.model)&&request.body.stream===false));assert.equal(p.seen.find(request=>request.body.messages[0].content.includes('长期记忆提炼器')).body.model,'old-memory');
+  assert.equal(result.status,'published');assert.ok(p.seen.length>=4);assert.ok(p.seen.every(request=>['main','old-compress'].includes(request.body.model)&&request.body.stream===true));assert.equal(p.seen.find(request=>request.body.messages[0].content.includes('长期记忆提炼器')).body.model,'old-compress');
   const publicRequest=p.seen.find(request=>request.body.messages[0].content.includes('本次公开分享任务'));assert.equal(publicRequest.body.model,'main');assert.ok(publicRequest.body.messages[0].content.startsWith('# 角色设定\n'+persona+'\n'));assert.equal(publicRequest.body.messages.filter(message=>message.role==='system').length,1);
 });
 test('real manual Moments endpoint uses primary text chat and persists one isolated public post',async t=>{
@@ -82,6 +86,6 @@ test('real manual Moments endpoint uses primary text chat and persists one isola
   async function request(route,body){const response=await fetch(origin+route,{method:body===undefined?'GET':'POST',headers:{Cookie:cookie,Connection:'close',...(body===undefined?{}:{Origin:origin,'Content-Type':'application/json','X-CSRF-Token':csrf})},body:body===undefined?undefined:JSON.stringify(body)});const value=await response.json();if(response.headers.get('set-cookie'))cookie=response.headers.get('set-cookie').split(';')[0];if(value.csrfToken)csrf=value.csrfToken;assert.equal(response.status,200,JSON.stringify(value));return value;}
   await request('/api/setup',{password:'Background-local-only-2026!'});assert.equal((await request('/api/moments/generate',{roleId:r.id})).accepted,true);
   let visible;for(let i=0;i<300;i++){visible=await request('/api/state');if(visible.moments.length)break;await new Promise(resolve=>setTimeout(resolve,10));}
-  assert.equal(visible.moments.length,1);assert.equal(visible.moments[0].content,'月色落在观测台边，今晚很安静。');assert.equal(visible.messages.length,0);assert.ok(p.seen.length);assert.ok(p.seen.every(request=>request.body.model==='main'&&request.body.stream===false&&request.body.tools===undefined));
+  assert.equal(visible.moments.length,1);assert.equal(visible.moments[0].content,'月色落在观测台边，今晚很安静。');assert.equal(visible.messages.length,0);assert.ok(p.seen.length);assert.ok(p.seen.every(request=>request.body.model==='main'&&request.body.stream===true&&request.body.tools===undefined));
   }finally{await app.close();}
 });

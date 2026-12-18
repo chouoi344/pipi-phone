@@ -99,7 +99,7 @@ public final class NotificationPrivacyTest {
         }
         if (!name) check("收到新消息".equals(device.notifications.summary.extras.getCharSequence(Notification.EXTRA_TEXT)), "summary");
         if (Build.VERSION.SDK_INT>=30) {
-            check(!device.shortcuts.data.isEmpty(), "missing bubble metadata");
+            check(!device.shortcuts.data.isEmpty(), "missing conversation shortcut");
             for (ShortcutInfo info : device.shortcuts.data.values())
                 check(name ? info.label.toString().startsWith("名字") : info.label.equals("屁屁机"), "stale shortcut name");
         }

@@ -2013,6 +2013,9 @@ html[data-skin="waterdrop"] body #overlay > .pt-settings-sheet.sheet-actions {
   padding:0 0 calc(14px + var(--safe-bottom, 0px));
   border:0; border-radius:0; background:transparent; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none; overflow:auto;
 }
+html[data-skin="waterdrop"] body #overlay .sheet-actions.model-menu::before {
+  display:none;
+}
 html[data-skin="waterdrop"] body #overlay .sheet-actions .sheet-caption {
   padding:16px 20px; border-radius:24px 24px 0 0;
   border-bottom:.5px solid rgba(16,32,32,.09);

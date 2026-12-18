@@ -35,7 +35,8 @@ test('process exit during migration retains the old database and complete snapsh
   });
   assert.equal(killed.status,78,killed.stderr);
   const reopened=new DatabaseSync(sqlite,{readOnly:true});
-  assert.equal(reopened.prepare('SELECT json FROM app WHERE id=1').get().json,raw);
+  assert.deepEqual(JSON.parse(reopened.prepare('SELECT json FROM app WHERE id=1').get().json),{...JSON.parse(raw),revision:old.revision+1});
+  assert.equal(reopened.prepare("SELECT value FROM meta WHERE key='retentionForeverV1'").get().value,'1');
   reopened.close();
   const backups=path.join(dataDir,'backups'),[originalBackup]=fs.readdirSync(backups);
   assert.match(originalBackup,/^before-0\.13\.0-.+\.json$/);

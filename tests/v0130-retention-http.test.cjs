@@ -76,7 +76,7 @@ test('shortening counts at the seven-day boundary; expiry retains captions, thum
   assert.equal((await f.request('/api/chat/retry',{messageId:photo.id},{status:409})).code,'MEDIA_EXPIRED');
 });
 
-test('disk pressure in permanent mode reclaims the oldest unpinned chat attachment and rejects an upload if all remaining files are pinned',async t=>{
+test('disk pressure cannot expire any permanent originals',async t=>{
   const f=await fixture(t);
   const pinned=Media.saveImage(f.dataDir,bytes(3)),oldest=Media.saveImage(f.dataDir,bytes(4)),later=Media.saveImage(f.dataDir,bytes(5));
   const files=[pinned,oldest,later].map(ref=>Media.describeMediaFile(f.dataDir,ref.split('/').at(-1)).path);
@@ -90,11 +90,11 @@ test('disk pressure in permanent mode reclaims the oldest unpinned chat attachme
   await f.request('/api/storage/retention',{retention:'forever'});
   const incoming=bytes(6);
   f.space(()=>1000+(fs.existsSync(files[1])?0:incoming.length));
-  const upload=await f.request('/api/media/upload',incoming,{binary:true});
-  assert.match(upload.url,/^\/api\/media\/.*\.png$/);
-  assert.deepEqual(files.map(file=>fs.existsSync(file)),[true,false,true]);
+  const upload=await f.request('/api/media/upload',incoming,{binary:true,status:507});
+  assert.match(upload.error,/存储空间/);
+  assert.deepEqual(files.map(file=>fs.existsSync(file)),[true,true,true]);
   const status=await f.request('/api/storage');
-  assert.equal(status.retention,'forever');assert.equal(status.lastEarlyCleanup.images,1);
+  assert.equal(status.retention,'forever');assert.equal(status.lastEarlyCleanup,undefined);
   f.seed(s=>{const stillKept=s.messages.find(message=>message.content===later);S.apply(s,'message.favorite',{id:stillKept.id});});
   f.space(850);
   const failed=await f.request('/api/media/upload',bytes(7),{binary:true,status:507});
@@ -116,7 +116,7 @@ test('orphan cleanup leaves bare filenames, memory links and freshly uploaded du
   assert.deepEqual(paths.map(filename=>fs.existsSync(filename)),[true,true,true,false]);
 });
 
-test('pressure clears an older generated chat picture while keeping a life-album photograph',async t=>{
+test('pressure preserves generated chat pictures and album photos',async t=>{
   const f=await fixture(t);
   const album=Media.saveImage(f.dataDir,bytes(12)),drawing=Media.saveImage(f.dataDir,bytes(13));
   const paths=[album,drawing].map(ref=>Media.describeMediaFile(f.dataDir,ref.split('/').at(-1)).path);
@@ -132,12 +132,12 @@ test('pressure clears an older generated chat picture while keeping a life-album
     }
   });
   f.space(()=>1000+(fs.existsSync(paths[1])?0:bytes(14).length));
-  await f.request('/api/media/upload',bytes(14),{binary:true});
-  assert.deepEqual(paths.map(filename=>fs.existsSync(filename)),[true,false]);
+  await f.request('/api/media/upload',bytes(14),{binary:true,status:507});
+  assert.deepEqual(paths.map(filename=>fs.existsSync(filename)),[true,true]);
   const state=f.read();
-  assert.deepEqual(state.engine.data.actions.roleMedia.map(row=>row.id),['album-id']);
+  assert.deepEqual(state.engine.data.actions.roleMedia.map(row=>row.id),['album-id','drawing-id']);
   assert.ok(state.messages.some(message=>message.content===album&&!message.meta?.expired));
-  assert.ok(state.messages.some(message=>message.meta?.expired?.kind==='image'));
+  assert.ok(state.messages.some(message=>message.content===drawing&&!message.meta?.expired));
 });
 
 test('expired merged chat snapshots remove nested originals and retain their captions and transcripts',async t=>{

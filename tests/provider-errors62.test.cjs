@@ -78,15 +78,15 @@ async function idle(runtime,id){
   const deadline=Date.now()+5000;
   while(runtime.isBusy(id)||runtime.active){assert.ok(Date.now()<deadline,'隔离请求未结束');await wait(5);}
 }
-test('62 真实 HTTP 到聊天重发原文、执行记录和日志逐字一致，地址拦截不发请求',async t=>{
+test('62 真实 HTTP 到聊天重发和执行记录使用直译，日志保留脱敏分类，地址拦截不发请求',async t=>{
   const f=await fixture(t),{s,role}=f;
   const runtime=Runtime.create({getState:()=>structuredClone(s),mutate:fn=>({value:fn(s),state:structuredClone(s)})});
   t.after(()=>runtime.close());
   for(const [body,expected] of [
-    [{error:{message:'上游余额不足'}},funds+'（HTTP 403）'],[denial,permission+'（HTTP 403）'],
-    [{error:{message:'模型未开通'}},'该模型未开通，请检查模型权限（HTTP 403）'],
-    [{error:{message:'内容被拦截'}},'内容被服务商的安全策略拦截，请调整内容（HTTP 403）'],
-    ['','服务商拒绝了请求，未说明原因（HTTP 403）'],
+    [{error:{message:'上游余额不足'}},'上游余额不足（403）'],[denial,'此令牌不允许访问该模型（403）'],
+    [{error:{message:'模型未开通'}},'模型未开通（403）'],
+    [{error:{message:'内容被拦截'}},'内容被拦截（403）'],
+    ['','无权访问（403）'],
     [null,'模型地址指向本机、私网或保留地址，已拦截，请检查服务地址或网络代理']
   ]){
     if(body===null)delete process.env.ALLOW_PRIVATE_PROVIDERS;
@@ -95,10 +95,10 @@ test('62 真实 HTTP 到聊天重发原文、执行记录和日志逐字一致�
     runtime.enqueue(role.id,m.id);await idle(runtime,role.id);
     const deps={state:S.publicState(s),route:{arg:role.id},withChatModel:(ok,run)=>ok()&&run()};
     let dialog;
-    vm.runInNewContext(appFunction('confirmRetry','chat-actions')+'confirmRetry(id);',{deps,id:m.id,retryMessage(){},confirmDialog:(title,copy)=>{dialog=[title,copy];}});
-    assert.deepEqual(dialog,['重新发送？',expected]);assert.equal(f.count-before,body===null?0:1);
+    vm.runInNewContext(appFunction('confirmRetry','chat-actions')+'confirmRetry(id);',{deps,id:m.id,retryMessage(){},actionSheet:(copy,actions)=>{dialog=[actions[0].label,copy];}});
+    assert.deepEqual(dialog,['重新发送',expected]);assert.equal(f.count-before,body===null?0:1);
     assert.equal(Object.values(s.engine.data.execution.runs).at(-1).error,expected);
-    assert.equal(U.report(s).logs.items[0].error,expected);logged(expected);
+    logged(U.report(s).logs.items[0].error);assert.doesNotMatch(expected,/mock-private/);
   }
 });
 test('62 重定向、意外 SSE 错误及伪装事件流不交付残包、不自动重发',async t=>{
@@ -126,7 +126,7 @@ test('62 语音、判断、聊天、向量和图片的 200 包装拒绝保留原
   const f=await fixture(t);f.status=200;
   for(const id of ['chat','stt','tts','decision','embedding','rerank','image']){
     const rows=[],before=f.count,options={onUsage:r=>rows.push(r)};
-    await assert.rejects(id==='image'?AI.generateImage(f.s,'测试',options):testConnection(f.s,id,options),/密钥无权使用该模型/);
+    await assert.rejects(id==='image'?AI.generateImage(f.s,'测试',options):testConnection(f.s,id,options),id==='image'?/密钥无权使用该模型/:/此令牌不允许访问该模型/);
     assert.equal(f.count-before,1);assert.equal(rows.length,1);assert.equal(rows[0].success,false);assert.equal(rows[0].error,permission+'（HTTP 200）',id);
   }
   const native=require('../lib/provider-native.cjs');
@@ -161,25 +161,25 @@ test('62 模型列表与一键配置保留拒绝原因，探测超时和网络�
   }});
   assert.equal(dns.message,'对话模型分组 · 无法解析模型服务地址，请检查域名或网络');
 });
-test('62 手机直连保留超时、跨域、网络、取消与重定向，未知的设备错误不直接展示',async t=>{
+test('聊天和型号测试仅输出安全诊断句和真实错误码',async t=>{
   const f=await fixture(t);
-  for(const client of ['ios','android'])for(const [payload,expected] of [
-    [{networkError:'timeout'},/直连超时/],[{networkError:'cors'},/跨域/],[{networkError:'network'},/网络不可达/],
-    [{networkError:'cancelled'},/已取消/],[{networkError:key},/直连中断/],[{status:302,text:''},/重定向.*302/],
-    [{status:200,text:'data: '+JSON.stringify(denial)+'\n\n'},/密钥无权/],[{status:403,text:JSON.stringify(denial)},/密钥无权/]
+  for(const [message,expected] of [
+    ['Invalid API key','API 密钥无效'],['insufficient_quota','当前额度已用完'],
+    ['Model moon-v1 does not exist','模型 moon-v1 不存在'],['content_filter','内容被安全策略拦截'],
+    ['Too many requests','请求频率达到上限'],['Bad Gateway','网关错误'],
+    ['Transient manifold mismatch','Transient manifold mismatch'],
+    ['服务暂时不可用，Bearer '+key,'服务暂时不可用'],
+    ['令牌已经失效。','令牌已经失效。']
   ]){
-    const rows=[],relay=require('../lib/direct-relay.cjs').create({
-      hasActiveSse:()=>true,destinationImpl:async()=>({url:new URL('https://fixture.invalid')}),
-      publishToSession(session,event,{id}){if(event==='direct-request')queueMicrotask(()=>relay.handleResult(session,{id,...payload}));return true;}
-    });
-    relay.register('s',{deviceId:'mock',client,enabled:true});
-    try{
-      await assert.rejects(M.call(f.s,{messages:[],onUsage:r=>rows.push(r),transport:relay.createTransport('s')}),e=>{
-        assert.match(e.message,expected);assert.equal(e.message,rows[0].error);logged(e.message);return true;
-      });
-      assert.equal(rows.length,1);assert.equal(f.count,0);
-    }finally{relay.close();}
+    f.body={error:{message}};f.status=429;
+    await assert.rejects(testConnection(f.s,'chat'),e=>e.message===expected+'（429）');
   }
+  for(const message of ['<html>'+key+'</html>','request body: secret-user','sk-credential89',key]){
+    assert.doesNotMatch(AI.formatDiagnostic({upstreamStatus:502,rawBody:JSON.stringify({error:{message}})},key),/secret-user|mock-private|credential|html/);
+  }
+  assert.equal(AI.formatDiagnostic({code:'PROVIDER_TIMEOUT',status:504}),'请求超时');
+  assert.equal(AI.formatDiagnostic(AI.wrappedError({error:{code:'invalid_api_key'}},key)),'API 密钥无效');
+  assert.equal(AI.formatDiagnostic(AI.wrappedError({error:{code:401,message:'Invalid API key'}},key)),'API 密钥无效（401）');
 });
 test('62 朋友圈后台失败保留日志和状态，不写假动态',async t=>{
   const f=await fixture(t),{s,role}=f;
@@ -220,9 +220,9 @@ test('62 手机宽度首次发送和重发失败沿用原菜单，聊天重发�
   await page.locator('#chat-messages[data-scroll-ready=true]').waitFor();
   const shot=async name=>{if(process.env.PIPI_ERRORS62_SHOTS)await page.screenshot({path:path.join(process.env.PIPI_ERRORS62_SHOTS,name+'.png')});};
   await page.locator('[data-retry="'+message.id+'"]').click();
-  assert.equal(await page.locator('#alert-title').innerText(),'重新发送？');
-  assert.equal(await page.locator('#alert-description').innerText(),message.error);
-  await shot('retry');await page.getByRole('button',{name:'取消',exact:true}).click();
+  assert.deepEqual(await page.locator('.sheet-action').allInnerTexts(),['重新发送','编辑','删除']);
+  assert.equal(await page.locator('.sheet-caption').innerText(),message.error);
+  await shot('retry');await page.locator('.overlay-mask').click({position:{x:5,y:5}});
   await page.locator('#compose-text').fill('新消息');await page.locator('#compose-form button[type=submit]').click();
   const failed=page.locator('[data-failed-send]'),caption=page.locator('.sheet-caption');
   await failed.click();assert.match(await caption.innerText(),/网络连接失败/);
@@ -232,4 +232,20 @@ test('62 手机宽度首次发送和重发失败沿用原菜单，聊天重发�
   assert.match(await caption.innerText(),/图片已过期，请重新选择图片/);assert.doesNotMatch(await caption.innerText(),/网络连接失败/);
   assert.equal(await caption.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
   assert.equal(requests.length,2);assert.deepEqual(requests[0],requests[1]);await shot('resend');
+});
+
+for(const [code,message,expected] of [
+  [401,'Invalid API key '+key,'API 密钥无效（401）'],
+  [403,'key has no permission for this model '+key,'当前密钥无权使用该模型（403）'],
+  [403,'<html>Cloudflare WAF Access Denied '+key+'</html>','请求被防火墙拦截（403）'],
+  [429,'Too many requests. Authorization: Bearer '+key,'请求频率达到上限（429）'],
+  [429,'请求频率过高 '+key+' 私密原文','请求频率过高（429）']
+])test('语音条识别失败沿用脱敏诊断 '+expected,async t=>{
+  const error=AI.wrappedError({error:{code,message}},key);
+  t.mock.method(AI,'understandVoice',async()=>{throw error;});
+  const row={id:'recording',roleId:'friend',sender:'user',status:'pending',type:'voice',createdAt:12,meta:{audio:'recording.wav'}};
+  const state={messages:[row]};
+  await assert.rejects(require('../lib/engine/modules/voice.cjs').transcribeRecording(state,row,{mutate:fn=>fn(state)}),e=>e===error);
+  assert.equal(row.status,'error');assert.equal(row.error,expected);assert.equal(row.error,AI.formatDiagnostic(error,key));
+  assert.ok(row.failureId);assert.doesNotMatch(JSON.stringify(row),/mock-private|私密原文|Bearer/);
 });

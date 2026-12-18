@@ -274,8 +274,8 @@ test('F-70/F-71 浏览器实发、等待、部分失败和重启后重试只补�
     assert.equal(target.status,'error');
     await page.locator('[data-retry="'+target.id+'"]').click();
     const retry=page.waitForRequest(req=>req.url().endsWith('/api/chat/retry'));
-    await page.locator('#alert-confirm').click();
-    assert.deepEqual((await retry).postDataJSON(),{messageId:target.id});
+    await page.locator('[data-sheet="0"]').click();
+    assert.deepEqual((await retry).postDataJSON(),{messageId:target.id,expectedFailureId:target.failureId||target.id,retryContext:'original'});
     await page.locator('#view [data-bubble]').filter({hasText:failed}).waitFor();
     await restart();
     await page.locator('#view [data-bubble]').filter({hasText:failed}).waitFor();

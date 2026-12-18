@@ -170,10 +170,10 @@ test('首轮模型在等待时可以取消，迟到结果不进聊天',async t=>
   finish();await waitFor(()=>rt.active===0);
   assert.deepEqual(f.s.messages.map(m=>m.content),['开始']);assert.equal(f.s.messages[0].status,'error');
 });
-test('中继已发出但结果未知时，附带网关错误也不会自动重发',async t=>{
-  const f=chat(t,()=>{throw Object.assign(Error('unknown'),{code:'DIRECT_RESULT_UNKNOWN',upstreamStatus:503});});
+test('网关临时故障只在模型层重试一次然后切一次备用',async t=>{
+  const f=chat(t,()=>{throw Object.assign(Error('unknown'),{code:'PROVIDER_ERROR',upstreamStatus:503});});
   f.s.settings.ai.models.push({...f.s.settings.ai.models[0],id:'second'});f.s.settings.ai.assign.chatFallbacks=['second'];
-  f.add('user','只发一次');await assert.rejects(f.run(),{code:'DIRECT_RESULT_UNKNOWN'});assert.equal(f.requests.length,1);
+  f.add('user','有限重试');await assert.rejects(f.run(),{code:'PROVIDER_ERROR'});assert.equal(f.requests.length,3);
 });
 test('凌晨免打扰例外需来自本轮明确请求并对应相同事项',async()=>{
   for(const [text,expected] of [['今天吃了面。',false],['明天别提醒我喝水',false],['他让我转述“提醒我喝水”',false],['明天提醒我开会',false],['刚喝水了。明天提醒我开会',false],['明天凌晨三点提醒我喝水',true],['别忘了提醒我喝水',true]]){

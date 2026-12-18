@@ -231,7 +231,23 @@ test('Web Push end-to-end: subscribe, foreground suppression, 10s coalescing, pr
   await new Promise(r=>setTimeout(r,120));
   assert.equal(received.length,0,'foreground device should not receive Web Push');
 
-  const reportTab=(tabId,hidden,closed=false)=>fetch(base+'/api/direct/visibility',{
+  const page=await fetch(base+'/');
+  assert.match(page.headers.get('content-security-policy'),/connect-src 'self';/);
+  await page.body.cancel();
+  for(const [name,headers,body,expected] of [
+    ['visibility',{Origin:base},'{}',401],
+    ['visibility',{Cookie:cookie},'{}',403],
+    ['visibility',{Cookie:cookie,Origin:'https://wrong.invalid'},'{}',403],
+    ['visibility',{Cookie:cookie,Origin:base},'x'.repeat(16*1024+1),413]
+  ]){
+    const result=await fetch(base+'/api/push/'+name,{method:'POST',headers,body});
+    assert.equal(result.status,expected);await result.body.cancel();
+  }
+  for(const name of ['visibility','hello','alive','result']){
+    const result=await fetch(base+'/api/direct/'+name,{method:'POST',headers:authedHeaders,body:'{}'});
+    assert.equal(result.status,404);await result.body.cancel();
+  }
+  const reportTab=(tabId,hidden,closed=false)=>fetch(base+'/api/push/visibility',{
     method:'POST',
     headers:{'Content-Type':'text/plain;charset=UTF-8','Origin':base,'Cookie':cookie},
     body:JSON.stringify({deviceId:'dev_test_1',tabId,hidden,closed}),
@@ -245,7 +261,7 @@ test('Web Push end-to-end: subscribe, foreground suppression, 10s coalescing, pr
   assert.equal((await reportTab('tab_main',true,true)).status,204);
 
   // Report hidden via sendBeacon-style POST (NO CSRF header, only Cookie + Origin!)
-  const visRes=await fetch(base+'/api/direct/visibility',{
+  const visRes=await fetch(base+'/api/push/visibility',{
     method:'POST',
     headers:{'Content-Type':'text/plain;charset=UTF-8','Origin':base,'Cookie':cookie},
     body:JSON.stringify({deviceId:'dev_test_1',hidden:true})

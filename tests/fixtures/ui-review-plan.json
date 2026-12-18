@@ -89,8 +89,8 @@
       "a4abc19a7761218e25fbf79d2d83d1af7219395947c8a44efa16cf6510e2f47c"
     ],
     "public/app.js": [
-      514,
-      "aca0fc2d70a6a56b9c2c6fcb54c9e56d6c3d348eeeb712350474e050d537e613"
+      520,
+      "5de0be2e5199a9cec464b0f5dd47bc186f17c019eb5e113e5b855081267cd40c"
     ],
     "public/browser-compat.js": [
       7,
@@ -145,8 +145,8 @@
       "13a795725163140ff75a0319baaf67ac3a3ebe39dd34511cb8f46df309a4811f"
     ],
     "public/model-settings.js": [
-      141,
-      "3fd266fd4550852941d13e87e173f4d73bb0a89f9ad53bb2c2591da443efa023"
+      140,
+      "af94d0618bb447b7fb402f15f895e884daa55aa6e77b03f30d63e8eeefeb0fc9"
     ],
     "public/personas.js": [
       205,
@@ -178,7 +178,7 @@
     ],
     "public/storage-ui.js": [
       47,
-      "0510c4238bc22efee8f3435049fb838ebe99ca3d6f47f685bb29302e9f668ee8"
+      "734955530edcf1454c8f49c506d8139590a24bae02779944f485fee0710da64b"
     ],
     "public/updates.js": [
       13,
@@ -209,20 +209,20 @@
       "7d26e1a82a50fa2f43cdc0d3ec8468d61410a93d25b308f28b45a61d57691740"
     ],
     "src/web/app/chat-actions.js": [
-      108,
-      "9cd75665c26c9e4c0db3e7f65b3da65f8e118ae180345083710abd96dbcd9c1b"
+      116,
+      "2d61f3ba6470c5a08480ecb64e1f14ac2002169773acd78e9f63b359363014e8"
     ],
     "src/web/app/media-upload.js": [
       59,
-      "caa1280f177c3dd6d1e57f188781757aded6d51afca993a4dcbb0fb9ce64964f"
+      "b490ce2a881deffb686bbd17a1972414ee6cbd8b2400ad06ece47b639feb1cee"
     ],
     "src/web/app/settings-pages.js": [
-      374,
-      "ba5ba53f56e2a531ff09a03d09e44404a1e56a7bb3952ff4a7893abdbc1d5ea9"
+      368,
+      "16ac825c0bf52f1ea49a4b8e8cdbb42eb92d0160052b8f51da53427e69f8fdb7"
     ],
     "src/web/app/voice-session.js": [
-      48,
-      "72793366d43784e7feace0c22c9ff6a2389b675306516b91c5af9442c717e0d6"
+      47,
+      "5d3c011cd3dcd62f22b2dcd996bcd252edbbd43b966882585c08b242c33c6444"
     ],
     "src/web/core/native-bridge.js": [
       2,

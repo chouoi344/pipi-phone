@@ -3,7 +3,7 @@
 (() => {
   const startedAt=typeof module==='object'?0:performance.now();
   if(typeof module!=='object')performance.mark('pipi:local-cache-start');
-  const version=1,dbVersion=2,maxAge=7*86400000,limit=300,budget=8000;
+  const version=1,dbVersion=3,maxAge=7*86400000,limit=300,budget=8000;
   const object=value=>value&&typeof value==='object'&&!Array.isArray(value);
   const scopeValid=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
   const text=value=>typeof value==='string'?value:'';
@@ -106,7 +106,7 @@
     function revoke(scope){invalidate();applied.clear();const cancelRead=nativeReading&&(!scope||nativeReading.scope===scope);if(cancelRead)nativeReading.cancelled=true;const current=!scope||scope===boundScope||scope===uiScope;if(current){generation++;boundScope='';boundTicket='';uiScope='';uiTicket='';uiView=null;uiDrafts.clear();uiReadings.clear();}if(current||cancelRead)for(const entry of transactions)if(!scope||entry.scope===scope){try{entry.tx.abort();}catch(error){if(error.name!=='InvalidStateError')throw error;}}if(scope)close(scope);else for(const id of connections.keys())close(id);emit('pipi-cache-cleared',scope);}
     const channel=available&&BroadcastChannel?new BroadcastChannel('pipi-local-cache-v1'):null;
     let lastSignal='';
-    function receive(value){if(value?.id===lastSignal)return;if(value?.type==='clear'){lastSignal=value.id;revoke(value.scope||'');}else if(value?.type==='write'&&value.scope===peekScope()){lastSignal=value.id;invalidate();emit('pipi-cache-updated',value.scope,{revision:value.revision});}}
+    function receive(value){if(value?.id===lastSignal)return;if(value?.type==='outbox'&&value.scope===peekScope()){lastSignal=value.id;emit('pipi-outbox-updated',value.scope);return;}if(value?.type==='clear'){lastSignal=value.id;revoke(value.scope||'');}else if(value?.type==='write'&&value.scope===peekScope()){lastSignal=value.id;invalidate();emit('pipi-cache-updated',value.scope,{revision:value.revision});}}
     if(channel)channel.onmessage=event=>receive(event.data);
     eventTarget?.addEventListener('storage',event=>{if(event.key===signalKey&&event.newValue){try{receive(JSON.parse(event.newValue));}catch(error){if(!(error instanceof SyntaxError))throw error;}}});
     let unavailable;
@@ -126,7 +126,8 @@
         }
         try{request=indexedDB.open('pipi-cache-'+scope,dbVersion);}catch(error){openError(error);return;}
         request.onblocked=failOpen;
-        request.onupgradeneeded=event=>{if(expired){request.transaction.abort();return;}const db=request.result;if(!db.objectStoreNames.contains('meta'))db.createObjectStore('meta');if(event.oldVersion===0)request.transaction.objectStore('meta').put([],'ui');const messages=db.objectStoreNames.contains('messages')?request.transaction.objectStore('messages'):db.createObjectStore('messages',{keyPath:'id'});for(const name of ['roleId','byRole'])if(!messages.indexNames.contains(name))messages.createIndex(name,'roleId');if(!db.objectStoreNames.contains('drafts'))db.createObjectStore('drafts');};
+        request.onupgradeneeded=event=>{if(expired){request.transaction.abort();return;}const db=request.result;if(!db.objectStoreNames.contains('meta'))db.createObjectStore('meta');if(event.oldVersion===0)request.transaction.objectStore('meta').put([],'ui');const messages=db.objectStoreNames.contains('messages')?request.transaction.objectStore('messages'):db.createObjectStore('messages',{keyPath:'id'});for(const name of ['roleId','byRole'])if(!messages.indexNames.contains(name))messages.createIndex(name,'roleId');if(!db.objectStoreNames.contains('drafts'))db.createObjectStore('drafts');
+          for(const key of ['outbox','attachments'])if(!db.objectStoreNames.contains(key))db.createObjectStore(key);};
         request.onerror=()=>openError(request.error);
         request.onsuccess=()=>{clearTimer(timer);const db=request.result;if(expired){db.close();return;}db.onversionchange=()=>{db.close();connections.delete(scope);};resolve(db);};
       }).catch(error=>{connections.delete(scope);throw error;}));
@@ -372,7 +373,55 @@
       uiTail=task;return task;
     }
     if(available)for(let index=0;index<storage.length;index++){const key=storage.key(index);if(key?.startsWith(pendingPrefix)&&scopeValid(key.slice(pendingPrefix.length)))clearPhysical(key.slice(pendingPrefix.length)).catch(error=>console.warn('本机缓存清理将于下次启动重试',error));}
-    return {get available(){return available&&!unavailable;},peekScope,ticket,preload,load,loadRole,bind,saveCheckpoint,saveUi,clear,whenCleared,get scope(){return boundScope;},get recoveringScope(){return nativeReading&&!nativeReading.cancelled?nativeReading.scope:'';},get generation(){return generation;},close(){channel?.close();for(const scope of connections.keys())close(scope);}};
+    // Separate stores, never included in checkpoint eviction or page-cache
+    // cleanup. The session pointer and generation still gate every transaction.
+    async function outbox(scope,command){
+      if(!available||!scopeValid(scope)||storage.getItem('pipi.logout-pending'))throw stale();
+      const {op,namespace,roleId,id,previous,stamp,row}=command;
+      const read=op==='list'||op==='identity';
+      const result=await transact(scope,['outbox','attachments'],read?'readonly':'readwrite',(tx,done,fail)=>{
+        const records=tx.objectStore('outbox'),media=tx.objectStore('attachments');
+        const key=value=>JSON.stringify([namespace,roleId,value]);
+        const get=(store,k,cb)=>{const req=store.get(k);req.onsuccess=()=>{try{cb(req.result);}catch(e){fail(e);}};};
+        if(op==='bind'){records.put(command.identity,'identity');return true;}
+        if(op==='identity'){get(records,'identity',done);return;}
+        if(op==='list'||op==='clear'){
+          const request=records.openCursor(),rows=[];
+          request.onsuccess=()=>{
+            try{
+              const cursor=request.result;
+              if(!cursor){done(op==='list'?rows:true);return;}
+              const data=cursor.value;
+              if(cursor.key!=='identity'&&data.namespace===namespace&&(!roleId||data.roleId===roleId)){
+                if(op==='clear'){media.delete(cursor.key);cursor.delete();}
+                else {get(media,cursor.key,bytes=>{rows.push({...data,...bytes});cursor.continue();});return;}
+              }
+              cursor.continue();
+            }catch(error){fail(error);}
+          };
+          return;
+        }
+        get(records,key(previous||id),current=>{
+          if(op==='remove'){
+            if(!current)return done(false);
+            records.delete(key(id));media.delete(key(id));return done(true);
+          }
+          if((current?.stamp||'')!==(stamp||'')||previous&&!current)return done(false);
+          if(previous&&previous!==id){records.delete(key(previous));media.delete(key(previous));}
+          const {image,imageMeta,audio,...details}=row;
+          const method=previous&&previous!==id||!current?'add':'put';
+          records[method]({...details,namespace},key(id));
+          media.put({image,imageMeta,audio},key(id));
+          done(true);
+        });
+      });
+      if(result&&!read&&op!=='bind'){
+        const value={type:'outbox',scope,id:nonce()};lastSignal=value.id;
+        try{channel?.postMessage(value);storage.setItem(signalKey,JSON.stringify(value));}catch{}
+      }
+      return result;
+    }
+    return {outbox,get available(){return available&&!unavailable;},peekScope,ticket,preload,load,loadRole,bind,saveCheckpoint,saveUi,clear,whenCleared,get scope(){return boundScope;},get recoveringScope(){return nativeReading&&!nativeReading.cancelled?nativeReading.scope:'';},get generation(){return generation;},close(){channel?.close();for(const scope of connections.keys())close(scope);}};
   }
   const api={create,checkpoint,displayState,message,ui,version,dbVersion,maxAge,limit,budget};
   if(typeof module==='object')module.exports=api;

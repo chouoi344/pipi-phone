@@ -19,6 +19,9 @@ html[data-pipi-android=true] .phone-shell{width:100%;max-width:none;height:var(-
 #view .android-keepalive-card label.cell.plain-cell,
 .view-stack-layer .android-keepalive-card label.cell.plain-cell,
 .android-keepalive-card label.cell.plain-cell{padding:10px 0;min-height:44px;margin:2px 0 0;background:transparent;border:0;border-bottom:.5px solid var(--line)}
+#view .android-keepalive-card label.cell.plain-cell:last-child,
+.view-stack-layer .android-keepalive-card label.cell.plain-cell:last-child,
+.android-keepalive-card label.cell.plain-cell:last-child{border-bottom:0;padding-bottom:0;margin-bottom:0}
 #view .android-keepalive-card label.cell.plain-cell::after,
 .view-stack-layer .android-keepalive-card label.cell.plain-cell::after,
 .android-keepalive-card label.cell.plain-cell::after{display:none}
@@ -52,6 +55,9 @@ html[data-skin="waterdrop"] .android-keepalive-card [data-keepalive-status]{back
 html[data-skin="waterdrop"] #view .android-keepalive-card label.cell.plain-cell,
 html[data-skin="waterdrop"] .view-stack-layer .android-keepalive-card label.cell.plain-cell,
 html[data-skin="waterdrop"] .android-keepalive-card label.cell.plain-cell{padding:2px 0 12px;margin:0 0 8px;background:transparent;border-radius:0;border-bottom:.5px solid rgba(0,0,0,.06)}
+html[data-skin="waterdrop"] #view .android-keepalive-card label.cell.plain-cell:last-child,
+html[data-skin="waterdrop"] .view-stack-layer .android-keepalive-card label.cell.plain-cell:last-child,
+html[data-skin="waterdrop"] .android-keepalive-card label.cell.plain-cell:last-child{border-bottom:0;padding-bottom:2px;margin-bottom:0}
 html[data-skin="waterdrop"] .android-keepalive-card .keepalive-action-btn{min-height:44px;border-radius:999px;border:1px solid rgba(44,91,102,.32);background:var(--wd-pill);color:var(--accent-dark);box-shadow:var(--wd-shadow)}
 .web-notify-content .section>.page-note{padding:4px 16px 13px;margin:0;line-height:1.55;font-size:13px;color:var(--ink-secondary)}
 html[data-skin="waterdrop"] #view .web-notify-content .section>.page-note,

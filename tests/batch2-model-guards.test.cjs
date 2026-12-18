@@ -145,9 +145,10 @@ test('model listing makes zero inference calls and a subsequent normal turn uses
   assert.equal(request.mock.calls.length,1);assert.equal(request.mock.calls[0].arguments[1],'/models');
   assert.equal(listed.model,name);assert.equal(listed.capacity.value,1048576);
   const sent=[];
-  await Models.call(state,{messages:[{role:'user',content:'模拟'}],transport:async(_config,_url,{body})=>{
+  t.mock.method(require('../lib/providers.cjs'),'request',async(_config,_url,{body})=>{
     sent.push(body.model);return {choices:[{message:{role:'assistant',content:'模拟完成。'}}]};
-  }});
+  });
+  await Models.call(state,{messages:[{role:'user',content:'模拟'}]});
   assert.deepEqual(sent,[name]);assert.deepEqual(ai,before);
   delete model.discovery;model.capabilities=['text'];model.maxContextTokens=4000;
   const older=structuredClone(ai),resolved=await Models.resolveChat(state);

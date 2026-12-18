@@ -35,14 +35,15 @@ test('cancellation during retry delay stops without backup and clears real delay
 test('usage storage failure never repeats a successful or failed model request',async t=>{
  for(const succeeds of [true,false]){let calls=0;setup(t,async()=>{calls++;if(!succeeds)throw failure('PROVIDER_NETWORK');return answer();});const storage=new Error('usage write failed');await assert.rejects(M.call(state(),{messages:[],onUsage:()=>{throw storage;}}),e=>e===storage);assert.equal(calls,1);t.mock.restoreAll();}
 });
-test('invalid or undersized candidates fall through once; unknown preparation errors remain visible',async t=>{
+test('invalid primaries are rejected before fallback; unknown preparation errors remain visible',async t=>{
  const calls=[];setup(t,async c=>{calls.push(c.id);return answer();});const s=state();s.settings.ai.models[0].sourceId='missing';const prepared=[];
- const result=await M.call(s,{messages:[],prepareMessages:c=>{prepared.push(c.id);if(c.id==='backup')throw failure('CONTEXT_LIMIT');return [];}});assert.equal(result.modelId,'third');assert.deepEqual(prepared,['backup','third']);assert.deepEqual(calls,['third']);
- await assert.rejects(M.call(state(),{messages:[],prepareMessages:()=>{throw new TypeError('bug');}}),{name:'TypeError',message:'bug'});assert.deepEqual(calls,['third']);
+ await assert.rejects(M.call(s,{messages:[],prepareMessages:c=>prepared.push(c.id)}),{code:'PROVIDER_UNCONFIGURED'});
+ assert.deepEqual(calls,[]);assert.deepEqual(prepared,[]);
+ await assert.rejects(M.call(state(),{messages:[],prepareMessages:()=>{throw new TypeError('bug');}}),{name:'TypeError',message:'bug'});assert.deepEqual(calls,[]);
 });
 test('cancellation before preparation never starts an upstream request',async t=>{let calls=0;setup(t,async()=>{calls++;return answer();});const controller=new AbortController();controller.abort();await assert.rejects(M.call(state(),{messages:[],signal:controller.signal}),{name:'AbortError'});assert.equal(calls,0);});
-test('initial chat configuration skips unavailable primary but explicit selection still reports it',async t=>{
- setup(t,async()=>answer());const s=state();s.settings.ai.models[0].sourceId='missing';assert.equal((await M.resolveChat(s)).id,'backup');await assert.rejects(M.resolveChat(s,'chat',{modelId:'main'}),{code:'PROVIDER_UNCONFIGURED'});
+test('initial chat configuration rejects unavailable primary but explicit selection still reports it',async t=>{
+ setup(t,async()=>answer());const s=state();s.settings.ai.models[0].sourceId='missing';await assert.rejects(M.resolveChat(s),{code:'PROVIDER_UNCONFIGURED'});await assert.rejects(M.resolveChat(s,'chat',{modelId:'main'}),{code:'PROVIDER_UNCONFIGURED'});
  s.settings.ai.models=s.settings.ai.models.slice(0,1);await assert.rejects(M.resolveChat(s),{code:'PROVIDER_UNCONFIGURED'});
 });
 
@@ -55,13 +56,13 @@ test('missing primary reports configuration without using configured fallback mo
  const calls=[];setup(t,async c=>{calls.push(c.id);throw failure('PROVIDER_NETWORK');});const s=state();s.settings.ai.assign.chat='';
  await assert.rejects(M.call(s,{messages:[]}),{code:'PROVIDER_UNCONFIGURED'});assert.deepEqual(calls,[]);
  s.settings.ai.assign.chat='main';s.settings.ai.models[0].sourceId='missing';
- await assert.rejects(M.call(s,{messages:[]}),{code:'PROVIDER_NETWORK'});assert.deepEqual(calls,['backup','backup','third']);
- s.settings.ai.assign.chatFallbacks=[];await assert.rejects(M.call(s,{messages:[]}),{code:'PROVIDER_UNCONFIGURED'});assert.equal(calls.length,3);
+ await assert.rejects(M.call(s,{messages:[]}),{code:'PROVIDER_UNCONFIGURED'});assert.deepEqual(calls,[]);
+ s.settings.ai.assign.chatFallbacks=[];await assert.rejects(M.call(s,{messages:[]}),{code:'PROVIDER_UNCONFIGURED'});assert.equal(calls.length,0);
 });
 
-test('summary failure makes one request without retry delay or chat fallbacks',async t=>{
+test('summary failure uses a single retry and ordered chat fallbacks',async t=>{
  const calls=[],waits=setup(t,async c=>{calls.push(c.id);throw failure('PROVIDER_NETWORK');}),s=state();s.settings.ai.assign.compress='main';
- await assert.rejects(M.call(s,{purpose:'compress',messages:[]}),{code:'PROVIDER_NETWORK'});assert.deepEqual(calls,['main']);assert.deepEqual(waits,[]);
+ await assert.rejects(M.call(s,{purpose:'compress',messages:[]}),{code:'PROVIDER_NETWORK'});assert.deepEqual(calls,['main','main','backup','third']);assert.equal(waits.length,1);
 });
 
 test('respect Retry-After, explicit quota and interrupted response across all candidates',async t=>{
@@ -74,7 +75,7 @@ test('respect Retry-After, explicit quota and interrupted response across all ca
  for(const fault of [Object.assign(failure('PROVIDER_ERROR',429),{rawBody:'{"error":{"code":"insufficient_quota"}}'}),
   Object.assign(failure('PROVIDER_ERROR',429),{resHeaders:{'retry-after':'600'}}),Object.assign(failure('PROVIDER_NETWORK'),{resultUnknown:true})]){
   let count=0;const delays=setup(t,async()=>{count++;throw fault;});
-  await assert.rejects(M.call(state(),{messages:[]}),e=>e===fault);assert.equal(count,1);assert.deepEqual(delays,[]);t.mock.restoreAll();
+  await assert.rejects(M.call(state(),{messages:[]}),e=>e===fault);assert.equal(count,fault.resultUnknown?4:1);assert.equal(delays.length,fault.resultUnknown?1:0);t.mock.restoreAll();
  }
 });
 
@@ -85,4 +86,72 @@ test('explicit billing and credentials failures never rotate candidates or retry
   await assert.rejects(M.call(state(),{messages:[]}),e=>e===error);assert.equal(count,1);assert.match(P.friendlyUpstreamReason(error),/令牌无效|余额或额度不足/);t.mock.restoreAll();
  }
  assert.equal(P.permanentFailure({upstreamStatus:429,rawBody:'TPM quota exceeded per minute'}),false);
+});
+
+const S=require('../lib/state.cjs'),Registry=require('../lib/engine/registry.cjs');
+const Schedule=require('../lib/engine/modules/schedule.cjs'),Memory=require('../lib/engine/modules/memory.cjs');
+const Life=require('../lib/engine/modules/life-moments.cjs'),Pipeline=require('../lib/engine/pipeline.cjs');
+const empty=()=>({choices:[{message:{role:'assistant',content:''},finish_reason:'stop'}]});
+function actualTurn(t,successful=false){
+ let s=S.initial();
+ S.apply(s,'role.save',{name:'隔离测试',prompt:'常去图书馆',momentsAutoEnabled:true});
+ Registry.ensure(s);s.settings.ai=state().settings.ai;s.settings.ai.assign={chat:'main',compress:'main',chatFallbacks:['backup']};
+ s.settings.ai.sources[0].baseUrl='https://retry.invalid';
+ const roleId=s.roles[0].id,at=Date.now(),calls=[];
+ const last=S.message(s,s.roles[0],'user','我喜欢蓝色');
+ setup(t,async c=>{calls.push(c.id);return successful&&c.id==='backup'?answer():empty();});
+ const ctx={roleId,getState:()=>s,mutate:fn=>({value:fn(s),state:s}),clock:()=>at,now:at,isBusy:()=>false,signal:new AbortController().signal};
+ async function reload(){
+  const fs=require('node:fs'),path=require('node:path'),stored=require('./fixtures/stored-state.cjs');
+  const dataDir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'pipi-retry-restart-'));
+  const start=()=>require('../server.cjs').createApp({dataDir,host:'127.0.0.1',port:0,mediaTimers:false});
+  try{
+   const first=start();
+   try{stored.writeState(first.db,s);}finally{await first.close();}
+   const reopened=start();
+   try{s=stored.readState(reopened.db);}finally{await reopened.close();}
+   return s;
+  }finally{fs.rmSync(dataDir,{recursive:true,force:true,maxRetries:3});}
+ }
+ return {s,roleId,ctx,last,calls,reload};
+}
+test('正式聊天纯空 stop 重试主模型一次后由备用交付',async t=>{
+ const {ctx,calls}=actualTurn(t,true);
+ assert.equal(await Pipeline.run({...ctx,now:ctx.clock}),'好');assert.deepEqual(calls,['main','main','backup']);
+});
+test('正式日程全空耗尽候选后当天终止，重载不复投',async t=>{
+ const {ctx,s,roleId,calls,reload}=actualTurn(t);
+ Schedule.saveSettings(s,roleId,{autoGenerate:true,weatherEnabled:false});
+ s.engine.data.schedule.profiles={[roleId]:{identity:'学生'}};
+ const tick=()=>Schedule.jobs[0].run({...ctx,backgroundRoleId:roleId,getActiveChatRoles:()=>[roleId]});
+ await tick();assert.deepEqual(calls,['main','main','backup']);
+ const row=(await reload()).engine.data.schedule.generation[roleId];
+ assert.equal(row.status,'failed');assert.equal(row.terminal,true);
+ await tick();assert.equal(calls.length,3);
+});
+test('正式记忆全空耗尽候选后跳过该批，重载不复投',async t=>{
+ const {ctx,s,roleId,last,calls,reload}=actualTurn(t);
+ Registry.apply(s,'memory',{enabled:true,autoExtract:true});
+ s.engine.data.memory={cursors:{[roleId]:{roundsSinceExtract:1,lastTurnAt:ctx.now-7200000}}};
+ await Memory.jobs[0].run(ctx);assert.deepEqual(calls,['main','main','backup']);
+ assert.equal((await reload()).engine.data.memory.cursors[roleId].failedThrough,last.id);
+ await Memory.jobs[0].run({...ctx,now:ctx.now+86400000});assert.equal(calls.length,3);
+});
+test('正式动态全空耗尽候选后该次机会终止，重载不复投',async t=>{
+ const {ctx,s,roleId,calls,reload}=actualTurn(t);
+ Life.saveRoleSettings(s,roleId,{enabled:true,dailyMax:1,useChat:false,useMemory:false});
+ ctx.scheduleSnapshot=()=>({day:'2026-12-17',version:'v',phone:'free',currentSlot:{startAt:ctx.now,endAt:ctx.now+600000,activity:'散步'}});
+ await assert.rejects(Life.runNow(ctx),{code:'PROVIDER_EMPTY'});assert.deepEqual(calls,['main','main','backup']);
+ await reload();assert.equal((await Life.runNow(ctx)).status,'failed');assert.equal(calls.length,3);
+});
+for(const kind of ['reasoning','length','receipt'])test('防重复保护保留 '+kind,async t=>{
+ const calls=[];setup(t,async c=>{
+  calls.push(c.id);const data=empty();
+  if(kind==='reasoning')data.choices[0].message.reasoning_content='草稿';
+  if(kind==='length')data.choices[0].finish_reason='length';
+  return data;
+ });
+ const messages=kind==='receipt'?[{role:'tool',tool_call_id:'done',content:'已兑现'}]:[];
+ await assert.rejects(M.call(state(),{messages,stopOnDraft:true,completeChatReply:true}),{manualRetry:true});
+ assert.deepEqual(calls,['main']);
 });

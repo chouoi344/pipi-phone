@@ -30,7 +30,7 @@ test('一次机会只发布一次，聊天和记忆默认参考且可以分别�
  }
 });
 test('模型可跳过，日程版本变更阻止发布',async()=>{const a=setup();a.ctx.modelApi.call=async()=>({message:'{"skip":true}'});assert.equal((await M.runNow(a.ctx)).status,'skipped');assert.equal(a.s.moments.length,0);const b=setup();b.ctx.modelApi.call=async()=>{b.cur.version='v2';return {message:'{"skip":false,"text":"散步"}'};};await assert.rejects(M.runNow(b.ctx),/失效/);assert.equal(b.s.moments.length,0);});
-test('生成图缓存，识图失败恢复不重复生图',async()=>{
+test('识图失败终止本次机会，不重复生图或转述',async()=>{
   const {s,ctx}=setup();
   const models=require('../lib/engine/models.cjs');
   const ai=models.sanitize(s.settings.ai);
@@ -68,32 +68,25 @@ test('生成图缓存，识图失败恢复不重复生图',async()=>{
   assert.equal(s.engine.data.selfie?.photos?.r?.length||0,0);
   const [draft]=Object.values(s.engine.data.lifeMoments.records.r);
   assert.equal(draft.image,image);
-  assert.ok(draft.retryAt>ctx.now);
-  ctx.now=draft.retryAt-1;
+  assert.equal(draft.retryAt,undefined);
+  ctx.now+=600000;
   assert.equal((await M.runNow(ctx)).status,'failed');
   assert.deepEqual(calls,['chat','image','caption']);
-  ctx.now=draft.retryAt;
-  assert.equal((await M.runNow(ctx)).status,'published');
-  assert.deepEqual(calls,['chat','image','caption','caption']);
-  assert.equal(s.moments.length,1);
-  assert.equal(s.moments[0].content,'树荫下走走。');
-  assert.equal(s.moments[0].image,image);
-  assert.deepEqual(s.moments[0].images,[image]);
-  const photos=s.engine.data.selfie.photos.r;
-  assert.equal(photos.length,1);
-  assert.equal(require('../lib/engine/modules/selfie.cjs').selectPhoto(s,'r',{sourcePhotoId:photos[0].id}).image,image);
+  assert.equal(s.moments.length,0);
   assert.equal(s.messages.length,0);
 });
-test('同一次分享机会失败最多三次',async()=>{
+test('同一次分享机会终止后重启不重复，下一机会独立',async()=>{
   const {s,ctx}=setup();
   ctx.clock=()=>ctx.now;
   ctx.modelApi.call=async()=>{throw Error('模拟聊天失败');};
-  for(let i=0;i<3;i++){
-    await assert.rejects(M.runNow(ctx),/模拟聊天失败/);
-    ctx.now+=300001;
-  }
+  await assert.rejects(M.runNow(ctx),/模拟聊天失败/);
+  ctx.now+=300001;
+  s.engine.data=JSON.parse(JSON.stringify(s.engine.data));
   assert.equal((await M.runNow(ctx)).status,'failed');
-  assert.equal(Object.values(s.engine.data.lifeMoments.records.r)[0].attempts,3);
+  assert.equal(Object.values(s.engine.data.lifeMoments.records.r)[0].attempts,1);
+  ctx.scheduleSnapshot().currentSlot.activity='画画';
+  ctx.modelApi.call=async()=>({message:'{"skip":false,"text":"画了棵树。"}'});
+  assert.equal((await M.runNow(ctx)).status,'published');
 });
 test('发布前好友权限变更阻止发出',async()=>{const {s,ctx}=setup();ctx.modelApi.call=async()=>{s.roles[0].permissions.onlyChat=true;return {message:'{"skip":false,"text":"散步"}'};};await assert.rejects(M.runNow(ctx),/仅聊天/);assert.equal(s.moments.length,0);});
 test('禁用生图时只发表文字，隐藏好友动态时不调用模型',async()=>{

@@ -10,6 +10,8 @@ function block(source,start,end){
   return source.slice(from,to);
 }
 const key='pipi.tab.failed',scope='a'.repeat(64);
+const turn=()=>new Promise(r=>setImmediate(r));
+const tagged=id=>'p2_i'+'a'.repeat(24)+'_'+id;
 const draft=requestId=>({roleId:'alice',text:'好',requestId});
 const receipt=(id,overrides={})=>({id:'m-'+id,roleId:'alice',sender:'user',clientRequestId:id,type:'text',content:'好',status:'sent',...overrides});
 function page(storage=new Map(),{omitGuard=false}={}){
@@ -26,26 +28,30 @@ function page(storage=new Map(),{omitGuard=false}={}){
     removePendingSend:id=>context.pendingSends.delete(id),
   });
   installChatFixture(context);
+  require('./fixtures/app-source.cjs').installOutboxFixture(context,storage);
+  context.roleById=id=>context.state.roles.find(r=>r.id===id);
+  context.recordConnectionIssue=(_key,error)=>{throw error;};
+  context.receiveState=()=>{};
   const {settings}=context.state;
   context.state=null;
   vm.runInContext([
     block(app,'  const sessionWritable=','  let bootRetryTimer'),
     omitGuard?'':appFunction('needsChatModel','app'),
     block(features,'  const recoveryKeys=','  function resetDrafts('),
-    "window.PipiFeatures={restoreDrafts,saveFailedDrafts:()=>saveDrafts('failed')};",
+    "window.PipiFeatures={restoreDrafts};",
     block(app,'  function setState(','  function onStateChange('),
-    block(app,'  async function submitOutgoing(','  function openFailedSend('),
+    block(app,'  let cachedBinding=','  function openFailedSend('),
   ].join('\n'),context);
   const deliver=(revision,...messages)=>context.setState({revision,messages,settings,roles:[{id:'alice'},{id:'bob'}]});
   const fail=async id=>{
-    const sending=context.submitOutgoing(draft(id));
+    const sending=context.submitOutgoing(draft(id));await turn();
     requests.at(-1).reject(new Error('未收到回执'));
     assert.equal(await sending,false);
   };
   return {context,storage,requests,removed,notices,deliver,fail};
 }
 test('late delivery removes only the corresponding unconfirmed row and persists the other failure',async()=>{
-  const f=page(),first='first-send',second='other-send';
+  const f=page(),first=tagged('first-send'),second=tagged('other-send');
   f.deliver(1);await f.fail(first);await f.fail(second);
   assert.equal(f.context.failedSends.size,2);
   f.deliver(2,receipt(first,{roleId:'bob'}),receipt(first,{sender:'assistant'}),receipt('unrelated'),receipt('legacy',{clientRequestId:undefined}));
@@ -55,36 +61,37 @@ test('late delivery removes only the corresponding unconfirmed row and persists 
   f.deliver(3,receipt(first,{status:'pending'}));
   f.deliver(4,receipt(first,{status:'sent'}));
   assert.deepEqual([...f.context.failedSends.keys()],[second]);
-  assert.deepEqual(JSON.parse(f.storage.get(key)).rows.map(row=>row.requestId),[second]);
-  assert.deepEqual(f.removed,['[data-chat-key="failed:first-send"]']);
+  assert.deepEqual([...f.storage.keys()],[second]);
+  assert.deepEqual(f.removed,['[data-chat-key="failed:'+first+'"]']);
   assert.equal(f.context.composeText,'下一条还在写');
   assert.deepEqual(f.context.composerSelection,{start:1,end:2});
   assert.equal(f.requests.length,2);
 });
 test('sync while sending never guesses from the text, and an exact receipt suppresses a later transport failure',async()=>{
-  const f=page(),id='this-send';
+  const f=page(),id=tagged('this-send');
   f.deliver(1);
-  const sending=f.context.submitOutgoing(draft(id));
+  const sending=f.context.submitOutgoing(draft(id));await turn();
   f.deliver(2,receipt('same-text'),receipt(id,{roleId:'bob'}),receipt('legacy',{clientRequestId:undefined}));
   assert.equal(f.context.pendingSends.get(id).observed,undefined);
   f.deliver(3,receipt(id));
   assert.equal(f.context.pendingSends.get(id).observed,true);
   f.requests[0].reject(new Error('未收到回执'));
   assert.equal(await sending,true);
-  assert.deepEqual(f.removed,['[data-pending-id="this-send"]']);
-  assert.deepEqual(f.notices,[]);assert.equal(f.context.failedSends.size,0);assert.equal(f.storage.has(key),false);
+  assert.deepEqual(f.removed,['[data-pending-id="'+id+'"]']);
+  assert.deepEqual(f.notices,[]);assert.equal(f.context.failedSends.size,0);assert.equal(f.storage.has(id),false);
 });
 test('reload first restores the signed-in tab, then removes acknowledged drafts even when the model reply failed',async()=>{
-  const f=page(),id='once-on-reload';
+  const f=page(),id=tagged('once-on-reload');
   f.deliver(1);await f.fail(id);
-  assert.equal(f.storage.has(key),true);
+  assert.equal(f.storage.has(id),true);
   const next=page(f.storage);
   next.context.sessionConfirmed=false;
   next.deliver(1,receipt(id));
-  assert.equal(next.context.failedSends.size,0);assert.equal(f.storage.has(key),true);
+  assert.equal(next.context.failedSends.size,0);assert.equal(f.storage.has(id),true);
   next.context.sessionConfirmed=true;
-  next.deliver(2,receipt(id,{status:'error'}));
-  assert.equal(next.context.failedSends.size,0);assert.equal(f.storage.has(key),false);
+  next.deliver(2,receipt(id,{status:'error'}));await turn();
+  next.deliver(3,receipt(id,{status:'error'}));await turn();
+  assert.equal(next.context.failedSends.size,0);assert.equal(f.storage.has(id),false);
   assert.equal(next.context.state.messages[0].status,'error');
   assert.equal(next.requests.length,0);
   assert.equal(next.context.composeText,'下一条还在写');
@@ -92,7 +99,7 @@ test('reload first restores the signed-in tab, then removes acknowledged drafts 
 test('a missing send guard, readiness script or status method cannot start a send or change the draft',async()=>{
   for(const missing of ['guard','script','status']){
     const f=page(new Map(),{omitGuard:missing==='guard'}),c=f.context;
-    f.deliver(1);
+    f.deliver(1);await turn();
     if(missing==='script')delete c.window.PipiChatReadiness;
     if(missing==='status')delete c.window.PipiChatReadiness.status;
     c.failedSends.set('earlier',draft('earlier'));
@@ -104,4 +111,27 @@ test('a missing send guard, readiness script or status method cannot start a sen
     assert.equal(c.composeText,'下一条还在写');
     assert.deepEqual(c.composerSelection,{start:1,end:2});
   }
+});
+
+test('1C durable voice and offline submission survive without writing credentials or contacting the model',async()=>{
+  const f=page(),c=f.context;
+  f.deliver(1);await turn();c.navigator={onLine:false};
+  const id=tagged('voice-offline'),audio='data:audio/wav;base64,UklGRg==';
+  let cleared=false;
+  const saved=await c.submitOutgoing({roleId:'alice',requestId:id,text:'',audio,durationMs:1400,quote:'voice-quote'},()=>{
+    assert.equal(f.storage.get(id).audio,audio);assert.equal(f.storage.get(id).phase,'queued');cleared=true;
+  });
+  assert.equal(saved,false);assert.equal(cleared,true);assert.equal(f.requests.length,0);
+  const after=page(f.storage);after.deliver(1);await turn();
+  assert.equal(after.requests.length,0);
+  const row=after.context.failedSends.get(id);
+  assert.deepEqual([row.phase,row.audio,row.durationMs,row.quote],['unknown',audio,1400,'voice-quote']);
+  assert.doesNotMatch(JSON.stringify(row),/cookie|apiKey|authorization/i);
+});
+test('1C storage failure never calls the draft clearing callback and never posts',async()=>{
+  const f=page(),c=f.context;f.deliver(1);await turn();
+  c.window.PipiLocalCache.outbox=async()=>{throw Object.assign(Error('quota'),{name:'QuotaExceededError'});};
+  let cleared=false;assert.equal(await c.submitOutgoing(draft('quota-test'),()=>{cleared=true;}),false);
+  assert.equal(cleared,false);assert.equal(f.requests.length,0);assert.equal(f.storage.size,0);
+  assert.match(f.notices.at(-1),/空间不足/);
 });

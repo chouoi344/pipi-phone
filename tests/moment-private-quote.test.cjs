@@ -24,13 +24,13 @@ for(const recalled of [false,true,'legacy'])test('公开动作拒绝私聊逐字
    await assert.rejects(A.execute(name,args,sparse),{code:'MOMENT_PRIVATE_QUOTE'});
  assert.equal(s.moments.length,1);assert.equal(s.moments[0].comments.length,0);
 });
-test('自动分享不保存抄原话的决定，下次允许换一种说法',async()=>{
+test('自动分享不保存抄原话的决定，同一机会不再投递',async()=>{
  const {s,ctx,roleId}=fixture();S.message(s,s.roles[0],'user',secret);
  let calls=0;ctx.modelApi={call:async()=>({message:{content:JSON.stringify({skip:false,text:++calls===1?secret:'今天在户外散步，心情很好。'})}})};
  await assert.rejects(Life.runNow(ctx),{code:'MOMENT_PRIVATE_QUOTE'});
  const record=Object.values(s.engine.data.lifeMoments.records[roleId])[0];
  assert.equal(record.status,'failed');assert.equal(record.decision,undefined);assert.equal(s.moments.length,0);
- record.retryAt=0;await Life.runNow(ctx);assert.equal(s.moments.length,1);
+ record.retryAt=0;await Life.runNow(ctx);assert.equal(s.moments.length,0);assert.equal(calls,1);
 });
 test('自动分享只保存净化后的发布字段，丢弃嵌套推理内容',async()=>{
  const {s,ctx}=fixture();

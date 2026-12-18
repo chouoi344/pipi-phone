@@ -90,6 +90,7 @@ function coldChat(){
     composerHistories:new Map(),crypto:require('node:crypto').webcrypto,uploadImageData:async value=>value
   });
   installChatFixture(c);
+  c.outbox=require('./fixtures/app-source.cjs').installOutboxFixture(c);
   const state={...c.state,roles:[{id:'alice'},{id:'bob'}],stickers:[{id:'sticker',image:'/api/media/'+'e'.repeat(32)+'.png'}]};
   c.state={...state,settings:{ai:{assign:{},cachedChatReady:true}}};
   c.window.PipiStateSync={needsMetadata:()=>!c.state?.settings?.ai?.assign?.chat,ensureMetadata:()=>{reads++;return load.promise;}};
@@ -99,7 +100,7 @@ function coldChat(){
 }
 test('A4 F-20 concurrent cold retries load once and preserve the original request ID and independent draft',async()=>{
   const f=coldChat(),{c}=f;
-  c.failedSends.set('one',draft('one'));c.openFailedSend('one');
+  c.failedSends.set('one',draft('one'));c.outbox.set('one',c.failedSends.get('one'));c.openFailedSend('one');
   const first=c.menu[0].run(),second=c.menu[0].run();
   assert.equal(c.failedSends.size,1);assert.equal(f.requests.length,0);
   f.load.resolve({state:f.state});await Promise.all([first,second]);
@@ -109,7 +110,7 @@ test('A4 F-20 concurrent cold retries load once and preserve the original reques
 test('A4 F-20 cold send rejects changed accounts, friends, draft, media selection and stale failed rows',async()=>{
   for(const mutation of ['account','scope','friend','text','image','sequence','receipt','sticker','offline','lookup']){
     const f=coldChat(),{c}=f;
-    c.failedSends.set('one',draft('one'));c.openFailedSend('one');
+    c.failedSends.set('one',draft('one'));c.outbox.set('one',c.failedSends.get('one'));c.openFailedSend('one');
     const task=mutation==='receipt'?c.menu[0].run():mutation==='sticker'?c.sendSticker(f.state.stickers[0]):c.sendMessage();
     assert.equal(f.reads(),1,mutation);
     if(mutation==='account')c.authEpoch++;
@@ -226,6 +227,11 @@ test('A4 F-05/F-20/F-22 browser recovery, cold retries, reselecting images and r
     if(location.protocol!=='http:')return;
     localStorage.setItem('pipi.first-use-notice.seen','1');
     localStorage.setItem('pipi.appearance.skin','classic');
+    const add=IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add=function(...args){
+      if(window.quota&&this.name==='outbox')throw new DOMException('test','QuotaExceededError');
+      return add.apply(this,args);
+    };
     const set=Storage.prototype.setItem;
     Storage.prototype.setItem=function(key,value){
       if(window.quota===key)throw new DOMException('test','QuotaExceededError');
@@ -234,7 +240,7 @@ test('A4 F-05/F-20/F-22 browser recovery, cold retries, reselecting images and r
   });
   await page.route('**/api/chat',route=>{
     calls.push(route.request().postDataJSON());
-    if(calls.length<=2)return route.fulfill({status:400,json:{error:'模拟发送失败'}});
+    if(calls.length===1)return route.fulfill({status:400,json:{error:'模拟发送失败'}});
     return route.continue();
   });
   page.on('request',r=>{
@@ -259,46 +265,44 @@ test('A4 F-05/F-20/F-22 browser recovery, cold retries, reselecting images and r
   await open();
   await input.fill('旧草稿');await send.click();await loc('[data-failed-send]').waitFor();
   await page.evaluate(key=>{window.quota=key;},failedKey);
-  await input.fill('新草稿');await send.click();await page.locator('[data-failed-send]').nth(1).waitFor();
-  await page.getByText(/浏览器存储空间不足/).waitFor();await shot('quota');
+  await input.fill('新草稿');await send.click();await page.getByText(/本机存储不可用或空间不足/).waitFor();
+  assert.equal(await input.innerText(),'新草稿');assert.equal(calls.length,1);await shot('quota');
   await reload();
   assert.equal(await page.locator('[data-failed-send]').count(),1);
   await loc('[data-failed-send="'+calls[0].requestId+'"]').click();
   await page.getByRole('button',{name:'重试',exact:true}).click();
   await waitMessage(calls[0].requestId);
-  assert.equal(calls.length,3);assert.deepEqual(calls[0],calls[2]);
+  assert.equal(calls.length,2);assert.deepEqual(calls[0],calls[1]);
   assert.equal(await page.evaluate(key=>sessionStorage.getItem(key),failedKey),null);
   await reload();
   for(const row of [mixed,picture]){
     assert.equal(await page.locator('[data-retry="'+row.id+'"]').count(),0);
     await loc('[data-expired-send="'+row.id+'"]').click();
-    await page.getByText(/图片已过期，请重新选图发送/).waitFor();
+    await loc('[data-sheet="0"]').click();await page.getByText(/图片已过期，请重新选图发送/).waitFor();
     await menu(row.id);
     assert.equal(await page.getByRole('menuitem',{name:'重新发送'}).count(),0);
     if(row===mixed){await page.getByRole('menuitem',{name:'复制'}).waitFor();await shot('expired');}
     await loc('.menu-dismiss').click({position:{x:5,y:5}});
   }
-  assert.equal(calls.length,3);assert.equal(retries.length,0);
+  assert.equal(calls.length,2);assert.equal(retries.length,0);
   const badge=loc('[data-retry="'+text.id+'"]');
+  await reload();
   const gate=Promise.withResolvers(),waiting=Promise.withResolvers();
   await page.route(base+'/api/sync',async route=>{waiting.resolve();await gate.promise;await route.continue();},{times:1});
-  await double(badge);await waiting.promise;
+  await badge.click();await loc('[data-sheet="0"]').click();
+  const watchdog=setTimeout(()=>waiting.reject(Error('metadata unavailable '+JSON.stringify({calls,retries,errors}))),6000);
+  try{await waiting.promise;}finally{clearTimeout(watchdog);}
   await page.evaluate(id=>Pipi.showView('chat',id),b.id);gate.resolve();
   await page.waitForFunction(id=>document.querySelector('#view').dataset.chatRole===id&&!PipiStateSync.needsMetadata(),b.id);
   assert.equal(await page.locator('#alert-confirm').count(),0);
   assert.equal(retries.length,0);
   await reload();await menu(text.id);await page.getByRole('menuitem',{name:'重新发送'}).click();
   await page.getByRole('button',{name:'重新发送',exact:true}).waitFor();
-  assert.equal(await loc('#alert-title').innerText(),'重新发送？');
-  assert.deepEqual(retries,[],'a menu click must only open confirmation');
-  await loc('.alert-actions [data-close]').click();
-  await loc('#alert-confirm').waitFor({state:'detached'});
-  assert.deepEqual(retries,[],'cancelling never retries');
-  await reload();await double(badge);await loc('#alert-confirm').waitFor();
-  assert.equal(await page.getByRole('alertdialog',{name:'重新发送？'}).count(),1);
-  assert.deepEqual(retries,[],'even double-clicking the badge must wait for confirmation');
-  assert.equal(await page.locator('[name=retryContext]').count(),0);
-  await shot('retry');await double(loc('#alert-confirm'));
+  assert.deepEqual(retries,[],'the menu does not submit');
+  await loc('.overlay-mask').click({position:{x:5,y:5}});
+  await reload();await badge.click();await loc('[data-sheet="0"]').waitFor();
+  assert.deepEqual(await page.locator('.sheet-action').allInnerTexts(),['重新发送','编辑','删除']);
+  assert.deepEqual(retries,[]);await shot('retry');await double(loc('[data-sheet="0"]'));
   await page.waitForFunction(id=>Pipi.getState().messages.some(m=>m.id===id&&m.status==='sent'),text.id);
   assert.deepEqual(retries,[text.id]);
   await reload();await page.setViewportSize({width:1280,height:900});
@@ -311,14 +315,14 @@ test('A4 F-05/F-20/F-22 browser recovery, cold retries, reselecting images and r
   },png.toString('base64'));
   await loc('#alert-confirm').waitFor();assert.equal(uploads.length,0);
   await double(loc('#alert-confirm'));await loc('#alert-confirm').waitFor({state:'detached'});
-  assert.equal(calls.length,5);assert.notEqual(calls[3].requestId,calls[4].requestId);
-  assert.ok(calls.slice(3).every(r=>r.roleId===a.id&&r.image&&r.thumb&&!r.text));
+  assert.equal(calls.length,4);assert.notEqual(calls[2].requestId,calls[3].requestId);
+  assert.ok(calls.slice(2).every(r=>r.roleId===a.id&&r.image&&r.thumb&&!r.text));
   assert.equal(await input.innerText(),'独立草稿');await shot('multi');
   await input.fill(mixed.content);
   await loc('#chat-image-file').setInputFiles({name:'new.png',mimeType:'image/png',buffer:png});
   await loc('.compose-image-preview:not([role])').waitFor();await send.click();
   await page.waitForFunction(()=>Pipi.getState().messages.some(m=>m.content==='过期图片的原文'&&m.meta?.image&&m.status==='sent'));
-  assert.equal(calls.length,6);assert.equal(calls[5].text,mixed.content);assert.ok(calls[5].image);
+  assert.equal(calls.length,5);assert.equal(calls[4].text,mixed.content);assert.ok(calls[4].image);
   assert.ok(provider.mock.callCount()>0);
   await page.goto('about:blank');await app.close();app=null;
   await start(port);await open();
@@ -327,7 +331,7 @@ test('A4 F-05/F-20/F-22 browser recovery, cold retries, reselecting images and r
   const response=await ctx.request.get(base+'/api/messages?roleId='+a.id);
   assert.equal(response.status(),200);
   const rows=(await response.json()).messages.filter(m=>m.sender==='user');
-  for(const r of calls.slice(2))assert.equal(rows.filter(m=>m.clientRequestId===r.requestId).length,1);
+  for(const r of calls.slice(1))assert.equal(rows.filter(m=>m.clientRequestId===r.requestId).length,1);
   await page.waitForFunction(ids=>ids.every(id=>Pipi.getState().messages.some(m=>m.id===id)),rows.map(m=>m.id));
   assert.equal(rows.find(m=>m.id===mixed.id).content,mixed.content);
   assert.ok(rows.find(m=>m.id===mixed.id).meta.expired);

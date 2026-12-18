@@ -347,6 +347,7 @@
           view.querySelector('[data-pending-id="'+pending.requestId+'"]')?.remove();
         }
         const failed=failedSends.get(id);
+        if(typeof settleSend==='function'&&(pending?.roleId===message.roleId||failed?.roleId===message.roleId))void settleSend(outboxBinding(),message.roleId,id);
         if(failed&&failed.roleId===message.roleId){
           failedSends.delete(id);
           view.querySelector('[data-chat-key="failed:'+failed.requestId+'"]')?.remove();
@@ -356,7 +357,7 @@
       }
       if(removed)globalThis.window?.PipiFeatures?.saveFailedDrafts?.();
     }
-    state = next;globalThis.window?.PipiStateSync?.observe(next);globalThis.window?.PipiMessageLimit?.check(state);if(sessionWritable()){globalThis.window?.PipiStickers?.syncDetail();globalThis.window?.PipiExpiry?.sync();syncVisibleChatRead();globalThis.window?.PipiEngine?.start();globalThis.window?.PipiChatNotice?.syncWebPush?.();}globalThis.window?.dispatchEvent?.(new CustomEvent('pipi:state-change',{detail:next}));if(foreign)scheduleRender(); }
+    state = next;if(typeof resumeOutbox==='function')resumeOutbox();globalThis.window?.PipiStateSync?.observe(next);globalThis.window?.PipiMessageLimit?.check(state);if(sessionWritable()){globalThis.window?.PipiStickers?.syncDetail();globalThis.window?.PipiExpiry?.sync();syncVisibleChatRead();globalThis.window?.PipiEngine?.start();globalThis.window?.PipiChatNotice?.syncWebPush?.();}globalThis.window?.dispatchEvent?.(new CustomEvent('pipi:state-change',{detail:next}));if(foreign)scheduleRender(); }
   function onStateChange(listener){const handler=event=>listener(event.detail);window.addEventListener('pipi:state-change',handler);return()=>window.removeEventListener('pipi:state-change',handler);}
   function receiveState(next) {
     if (!next || !Number.isSafeInteger(next.revision) || !Array.isArray(next.roles) || !Array.isArray(next.messages)) return;
@@ -465,7 +466,7 @@
     if(sync&&verb==='GET'&&/^\/api\/state(?:\?|$)/.test(path))return sync.refresh(state?.revision??null,suppressFailure?{suppressFailure:true}:null);
     const headers={...(body!==undefined?{'Content-Type':'application/json'}:{}),...(verb!=='GET'&&csrf?{'X-CSRF-Token':csrf}:{}),...(sync?sync.headers():{})};
     const previousChatEpoch=typeof chatEpoch==='string'?chatEpoch:'';
-    const chatWrite=verb==='POST'&&/^\/api\/chat(?:\/(?:send|retry))?$/.test(path);
+    const chatWrite=verb==='POST'&&(/^\/api\/chat(?:\/(?:send|retry|edit-retry|receipts|local-outbox))?$/.test(path)||path==='/api/action'&&body?.payload?.expectedFailureId!==undefined);
     if(chatWrite&&previousChatEpoch)headers['X-Pipi-Chat-Epoch']=previousChatEpoch;
     if(path==='/api/engine/models')headers['X-Pipi-Model-Page']='card-save';
     const offlineEpoch=connection.offlineEpoch;
@@ -499,6 +500,7 @@
       if (response.status === 401 && !['/api/login','/api/setup'].includes(path) && !(path==='/api/account/password'&&result.code==='INVALID_PASSWORD')) { globalThis.window?.PipiStateSync?.reset();csrf = ''; state = null; window.PipiEngine?.stop(); closeModal(false); renderAuth(false); }
       const error = new Error(result.error || `请求失败（${response.status}）`); error.status = response.status; error.state = result.state;
       error.code = result.code;
+      if(result.code==='CHAT_MEDIA_MISSING')error.missingFields=result.missingFields;
       if (Array.isArray(result.probeResults)) error.probeResults = result.probeResults;
       error.retryAfter = result.retryAfter||Number(response.headers?.get?.('Retry-After'))||undefined;
       if (result.code === 'PROVIDER_KEY_CHANGED') error.keyRevisions = result.keyRevisions;
@@ -588,6 +590,7 @@
       const result=await request;
       if(['conversation.clear','conversation.delete','role.delete'].includes(type)){
         const roleId=type==='role.delete'?payload.id:payload.roleId;
+        const binding=outboxBinding();if(binding)await outboxStore(binding,{op:'clear',roleId}).catch(()=>toast('本机待发记录清理失败，请检查存储空间。'));
         for(const [key,item] of failedSends)if(item.roleId===roleId)failedSends.delete(key);
         for(const item of pendingSends.values())if(item.roleId===roleId)item.cancelled=true;
         window.PipiFeatures?.saveFailedDrafts?.();
@@ -1872,6 +1875,7 @@
   function preview(message) {
     if (!message) return '点击开始聊天';
     if(message.sender==='system')return systemNoticeText(message);
+    if(message.meta?.expired?.reason&&message.type!=='text')return message.meta.expired.reason==='tooLarge'?'原文件超过 8 MB，仅保存在原设备':'原文件不可用';
     if(message.meta?.expired&&message.type!=='text')return message.meta.expired.kind==='voice'?'[语音已过期]':'[图片已过期]';
     if(message.type==='image'&&message.meta?.stickerId)return '[表情]';
     const text = ({image:'[图片]',voice:'[语音]',forward:'[聊天记录]',transfer:'[转账]',redpacket:'[红包]'})[message.type] || String(message.content || '');
@@ -1927,6 +1931,7 @@
   function needsChatModel(forSend=false){
     const ai=typeof state!=='undefined'?state?.settings?.ai:undefined;
     // Display checkpoints may suppress the guide, but cannot authorize a send.
+    if(forSend&&typeof mayQueueChat==='function'&&typeof sessionConfirmed==='boolean'&&!sessionConfirmed&&mayQueueChat())return false;
     if(forSend||typeof ai?.assign?.chat==='string'){
       const status=globalThis.window?.PipiChatReadiness?.status;
       const friend=typeof route!=='undefined'&&route?.name==='chat'&&typeof state!=='undefined'&&state?.roles?.find(r=>r.id===route.arg);
@@ -2220,9 +2225,9 @@
         const sticker=Boolean(m.meta?.stickerId);
         imageClass=sticker?'image-bubble sticker-bubble':'image-bubble';
         if(m.meta?.expired?.kind==='image')imageClass+=' expired-media-bubble';
-        bubble=m.meta?.expired?.kind==='image'?renderExpiredImage(m.meta.thumb):safeImage(m.content)?chatImageMarkup(m,m.content,sticker?'聊天表情':'聊天图片',sticker,prioritize):'[无法显示的图片]';
+        bubble=m.meta?.expired?.kind==='image'?renderExpiredImage(m.meta.thumb,false,m.meta.expired.reason):safeImage(m.content)?chatImageMarkup(m,m.content,sticker?'聊天表情':'聊天图片',sticker,prioritize):'[无法显示的图片]';
       }
-      if(m.type==='voice') bubble=m.meta?.expired?.kind==='voice'?`<span class="voice-message expired-voice"><span>${voiceSeconds}″</span><small>语音已过期</small></span>`:`<span class="voice-message ${mine?'voice-mine':''}">${icons.voiceBubbleWave}<span>${voiceSeconds}″</span></span>`;
+      if(m.type==='voice') bubble=m.meta?.expired?.kind==='voice'?`<span class="voice-message expired-voice"><span>${voiceSeconds}″</span><small>${m.meta.expired.reason?(m.meta.expired.reason==='tooLarge'?'原文件超过 8 MB，仅保存在原设备':'原文件不可用'):'语音已过期'}</small></span>`:`<span class="voice-message ${mine?'voice-mine':''}">${icons.voiceBubbleWave}<span>${voiceSeconds}″</span></span>`;
       if(m.type==='forward'){transferClass='forward-card';bubble=`<span class="forward-title">聊天记录</span><span class="forward-summary">${(m.meta?.entries||[]).slice(0,3).map(entry=>`<span>${esc(entry.senderName)}：${esc(preview(entry))}</span>`).join('')}</span><span class="forward-footer">聊天记录 · ${(m.meta?.entries||[]).length} 条</span>`;}
       if(m.type==='transfer'||m.type==='redpacket') {
         const transaction = transactionById(m.meta?.transactionId);
@@ -2270,7 +2275,7 @@
       }
       const chunks=null;
       const bubbles=chunks&&chunks.length>1?chunks.map(chunk=>`<div class="message-bubble" role="button" tabindex="0" data-bubble="${esc(m.id)}" aria-label="${esc(chunk.slice(0,80))}，长按或右键操作">${linkedMessageText(chunk)}</div>`).join(''):`<div class="message-bubble ${imageClass} ${transferClass}" role="button" tabindex="0" data-bubble="${esc(m.id)}" aria-label="${m.type==='image'?(m.meta?.stickerId?'表情':'图片'):m.type==='voice'?`语音消息，${voiceSeconds}秒`:m.type==='forward'?'聊天记录':paymentLabel?esc(paymentLabel):esc(String(m.content).slice(0,80))}，长按或右键操作">${bubble}</div>`;
-      const attachedImage=m.type==='text'&&m.meta?.expired?.kind==='image'?`<div class="message-bubble image-bubble expired-media-bubble" role="button" tabindex="0" data-bubble="${esc(m.id)}">${renderExpiredImage(m.meta.thumb)}</div>`:m.type==='text'&&safeImage(m.meta?.image)?`<div class="message-bubble image-bubble" role="button" tabindex="0" data-bubble="${esc(m.id)}">${chatImageMarkup(m,m.meta.image,'附带的聊天图片',false,prioritize)}</div>`:'';
+      const attachedImage=m.type==='text'&&m.meta?.expired?.kind==='image'?`<div class="message-bubble image-bubble expired-media-bubble" role="button" tabindex="0" data-bubble="${esc(m.id)}">${renderExpiredImage(m.meta.thumb,false,m.meta.expired.reason)}</div>`:m.type==='text'&&safeImage(m.meta?.image)?`<div class="message-bubble image-bubble" role="button" tabindex="0" data-bubble="${esc(m.id)}">${chatImageMarkup(m,m.meta.image,'附带的聊天图片',false,prioritize)}</div>`:'';
       const retry=m.status!=='error'?'':m.meta?.expired
         ?`<button class="message-failure" data-expired-send="${esc(m.id)}" aria-label="媒体已过期，点击查看说明">!</button>`
         :`<button class="message-failure" data-retry="${esc(m.id)}" ${retryingMessages.has(m.id)?'disabled aria-label="正在重新发送"':'aria-label="发送失败，点击重试"'}>${retryingMessages.has(m.id)?'…':'!'}</button>`;
@@ -3127,9 +3132,9 @@
   let sendMetadataTask;
   function withChatModel(current,send,editing=false){
     const opened=route,epoch=authEpoch,roleId=route.arg;
-    if(!sessionWritable()||globalThis.navigator?.onLine===false){hintOfflineWrite();return false;}
+    if(!mayQueueChat()){hintOfflineWrite();return false;}
     const active=()=>authEpoch===epoch&&route===opened&&route.name==='chat'&&route.arg===roleId&&
-      sessionWritable()&&globalThis.navigator?.onLine!==false&&roleById(roleId)&&current();
+      mayQueueChat()&&roleById(roleId)&&current();
     const proceed=()=>{
       if(!active())return false;
       if(typeof needsChatModel!=='function'||needsChatModel(true)!==false){
@@ -3140,7 +3145,7 @@
       return send();
     };
     const sync=window.PipiStateSync;
-    if(!sync?.needsMetadata?.()||typeof state?.settings?.ai?.assign?.chat==='string')return proceed();
+    if(!onlineForChat()||!sync?.needsMetadata?.()||typeof state?.settings?.ai?.assign?.chat==='string')return proceed();
     if(!active()||typeof sync.ensureMetadata!=='function')return false;
     const scope=sessionScope;
     if(!sendMetadataTask||sendMetadataTask.epoch!==epoch||sendMetadataTask.scope!==scope){
@@ -3158,7 +3163,7 @@
   }
   async function sendMessage(keepEmoji=false,explicit=false) {
     if(typeof sessionWritable!=='function')return;
-    if(!sessionWritable()||globalThis.navigator?.onLine===false){persistChatDrafts();hintOfflineWrite();toast('消息未发送，联网后请再点发送。');return;}
+    if(!mayQueueChat()){persistChatDrafts();hintOfflineWrite();toast('登录或模型尚未确认，已保留草稿。');return;}
     if(composeComposing){
       if(!explicit)return;
       const editor=view.querySelector('#compose-text');if(!editor)return;
@@ -3167,7 +3172,7 @@
       composeText=readComposerText(editor)||current;
     }
     if(typeof canSendComposerDraft!=='function'||!canSendComposerDraft())return;
-    if(window.PipiStateSync?.needsMetadata?.()&&typeof state?.settings?.ai?.assign?.chat!=='string'){
+    if(onlineForChat()&&window.PipiStateSync?.needsMetadata?.()&&typeof state?.settings?.ai?.assign?.chat!=='string'){
       if(typeof window.PipiStateSync.ensureMetadata!=='function')return;
       const opened=route,epoch=authEpoch;
       const text=composeText,image=composeImage,sticker=composeStickerId,quote=quoteId,sequence=chatImageSequence;
@@ -3180,65 +3185,254 @@
     if(typeof submitOutgoing!=='function'||window.PipiPageState&&typeof window.PipiPageState.schedule!=='function')return;
     const draft={text:composeText.trim(),image:composeImage,imageMeta:composeImageMeta,stickerId:composeStickerId,quote:quotedMessage(quoteId)?.id||''};
     const same=item=>item.roleId===r.id&&item.text===draft.text&&item.image===draft.image&&item.quote===draft.quote&&item.stickerId===draft.stickerId;
-    if([...pendingSends.values()].some(same)){toast('正在发送…',true);return;}
+    if([...pendingSends.values(),...preparingSends.values()].some(same)){toast('正在发送…',true);return;}
     // Prepare the ID before clearing the active draft and its undo history.
     let warning=draft.text.length>16000?'这条消息超出长度限制，可以分成几条发送':'',requestId;
     if(!warning){
       try{requestId=crypto.randomUUID();}catch{warning='消息未发送，请稍后重试。';}
     }
     if(warning){toast(warning);return;}
+    const original=composeText,opened=route,sequence=chatImageSequence,reference=quoteId;
+    return submitOutgoing({...draft,roleId:r.id,requestId},()=>{
+    if(route!==opened||composeText!==original||composeImage!==draft.image||composeStickerId!==draft.stickerId||quoteId!==reference||sequence!==chatImageSequence||composeComposing)return;
     const input=view.querySelector('#compose-text');
     if(input){input.textContent='';if(document.activeElement===input)setComposerSelection(input,0);}
     const restoreEmoji=keepEmoji&&panel==='emoji';
     window.PipiEngine?.resetActivity?.(r.id);
     composeText='';composeImage='';composeImageMeta=null;composeStickerId='';quoteId='';composerSelection={start:0,end:0};drafts.delete(r.id);composerHistories.delete(r.id);window.PipiPageState?.schedule();
     panel=restoreEmoji?'emoji':'';if(draft.image&&view.querySelector('.compose-image-preview'))paintImagePreview();forceBottomRole=r.id;chatScrolls.delete(r.id);updateComposer();
-    return submitOutgoing({...draft,roleId:r.id,requestId});
+    });
   }
-  // Keep retries separate from the active composer. An unchanged retry uses
-  // the same request ID even if the server accepted the first submission.
-  async function submitOutgoing(item){
-    // Sticker and media actions can reach this entry without the composer.
-    if(typeof needsChatModel!=='function'||needsChatModel(true)!==false){if(typeof explainMissingModel==='function')explainMissingModel();return false;}
-    // The tab serializer retains requestId. Binding new IDs here covers the
-    // composer, stickers and multi-image sends without changing old retries.
-    const version=typeof chatEpoch==='string'?chatEpoch:'';
-    if(version&&!failedSends.has(item.requestId))item={...item,requestId:'p2_'+version+'_'+item.requestId};
-    const epoch=authEpoch,{roleId,requestId,text,image,imageMeta,quote,stickerId}=item;
-    const pending={...item};
-    showPendingSend(pending);
-    try{
-      pending.uploadedImage=image?await uploadImageData(image):'';
-      if(epoch!==authEpoch||pending.cancelled)return false;
-      if(version&&version!==chatEpoch)throw new Error('消息未发送，请稍后重试。');
-      // Upload may outlive the selected model. Preserve the item for retry.
-      if(image&&(route.name!=='chat'||route.arg!==roleId))throw new Error('已离开聊天，图片未发送。');
-      if(image&&(typeof needsChatModel!=='function'||needsChatModel(true)!==false))throw new Error('请先配置聊天模型，再重试这条消息。');
-      const result=await api('/api/chat',{roleId,text,image:pending.uploadedImage||undefined,stickerId:stickerId||undefined,quoteId:quote||undefined,requestId,...(imageVariants?imageMeta:{})});
-      if(epoch!==authEpoch||pending.cancelled)return false;
-      if(failedSends.get(requestId)===item){
-        failedSends.delete(requestId);
-        window.PipiFeatures?.saveFailedDrafts?.();
+  let cachedBinding=null,loadedBox='',boxRead=0,uploadOrder=0,authoritySnapshot='';
+  const preparingSends=new Map();
+  function outboxBinding(){
+    if(!sessionScope||!chatEpoch)return;
+    if(!sessionConfirmed)return cachedBinding?.scope===sessionScope&&cachedBinding.epoch===chatEpoch?cachedBinding:null;
+    const id=lastStatus?.appearance?.installationId;
+    if(!id||lastStatus.appSessionScope!==sessionScope)return;
+    const mode=lastStatus.localMode?(lastStatus.phonePaired?'paired':'local'):'server';
+    if(mode==='paired'&&!lastStatus.phoneProfileId)return;
+    return {mode,scope:sessionScope,epoch:chatEpoch,namespace:JSON.stringify([mode,id,lastStatus.phoneProfileId||'',sessionScope,chatEpoch])};
+  }
+  function mayQueueChat(){
+    if(!outboxBinding())return false;
+    if(!sessionConfirmed)return localMode==='offline'&&cachedBinding?.ready?.includes(route.arg);
+    return sessionWritable()||localMode==='offline';
+  }
+  function onlineForChat(){return sessionWritable()&&(isLocalMode()||globalThis.navigator?.onLine!==false);}
+  async function outboxStore(binding,command){
+    if(!binding||binding.namespace!==outboxBinding()?.namespace)throw Object.assign(Error('登录或聊天资料已变化，请核对消息。'),{stale:true});
+    command.namespace=binding.namespace;
+    if(binding.mode!=='server')return (await api('/api/chat/local-outbox',command,'POST',true)).result;
+    if(!window.PipiLocalCache?.outbox)throw Error('无法打开本机存储，请检查浏览器设置。');
+    return window.PipiLocalCache.outbox(binding.scope,command);
+  }
+  async function storeSend(binding,item,previous){
+    const row={...item,stamp:crypto.randomUUID()};
+    delete row.namespace;
+    if(!await outboxStore(binding,{op:'put',row,id:row.requestId,roleId:row.roleId,previous:previous?.requestId,stamp:previous?.stamp}))
+      throw Object.assign(Error('消息已在其他页面处理，请核对聊天记录。'),{conflict:true});
+    return row;
+  }
+  function settleSend(binding,roleId,id){
+    if(binding?.namespace!==outboxBinding()?.namespace||!binding)return;
+    const pending=pendingSends.get(id);
+    if(pending?.roleId===roleId)pending.observed=true;
+    if(failedSends.get(id)?.roleId===roleId)failedSends.delete(id);
+    return outboxStore(binding,{op:'remove',roleId,id}).catch(()=>{loadedBox='';});
+  }
+  async function reconcileSends(binding,rows){
+    if(!onlineForChat())return;
+    for(const roleId of new Set(rows.map(row=>row.roleId))){
+      if(!roleById(roleId)||roleById(roleId).permissions?.blocked)continue;
+      const group=rows.filter(row=>row.roleId===roleId);
+      while(group.length){
+        const batch=group.splice(0,100),requestIds=batch.map(row=>row.requestId);
+        if(binding.namespace!==outboxBinding()?.namespace)return;
+        const {receipts}=await api('/api/chat/receipts',{roleId,requestIds},'POST',true,{suppressFailure:true});
+        if(binding.namespace!==outboxBinding()?.namespace)return;
+        for(const receipt of receipts||[]){
+          if(!requestIds.includes(receipt.requestId))continue;
+          if(receipt.accepted||receipt.expired)await settleSend(binding,roleId,receipt.requestId);
+        }
       }
+    }
+  }
+  async function reloadSends(binding,probe=true){
+    const read=++boxRead;
+    const current=()=>read===boxRead&&binding.namespace===outboxBinding()?.namespace;
+    let rows=await outboxStore(binding,{op:'list'});
+    if(!current())return;
+    const legacy=sessionConfirmed&&window.PipiFeatures?.legacySends?.(binding.scope);
+    if(legacy?.length){
+      let migrated=true;
+      for(const item of legacy){
+        if(predatesRestore(/^p2_([ir][a-f0-9]{24})_/.exec(item.requestId)?.[1])){migrated=false;continue;}
+        if(rows.some(row=>row.requestId===item.requestId))continue;
+        rows.push(await storeSend(binding,{...item,order:Date.now(),phase:'unknown'}));
+      }
+      if(!current())return;
+      if(migrated)window.PipiFeatures.migratedSends(binding.scope);
+    }
+    rows.sort((a,b)=>a.order-b.order);
+    const previously=failedSends.size;
+    failedSends.clear();
+    for(const item of rows){
+      if(!roleById(item.roleId))continue;
+      failedSends.set(item.requestId,item);
+    }
+    for(const pending of pendingSends.values()){
+      if(pending.durable&&!rows.some(row=>row.requestId===pending.requestId))pending.cancelled=true;
+    }
+    try{if(probe&&rows.length)await reconcileSends(binding,rows);}
+    finally{if(current()&&(previously||rows.length)&&route.name==='chat')refresh();}
+  }
+  function resumeOutbox(){
+    const binding=outboxBinding();
+    if(!binding)return;
+    const key=binding.namespace+onlineForChat();
+    if(binding.mode==='server'&&sessionConfirmed&&typeof state?.settings?.ai?.assign?.chat==='string'){
+      const ai=state.settings.ai,status=window.PipiChatReadiness?.status;
+      const ready=state.roles.filter(r=>!r.permissions?.blocked&&typeof status==='function'&&status(r.personaModel&&r.rolePersonaId&&r.modelId?{...ai,assign:{...ai.assign,chat:r.modelId}}:ai)?.ready).map(r=>r.id);
+      const identity={...binding,ready},snapshot=JSON.stringify(identity);
+      if(authoritySnapshot!==snapshot){
+        authoritySnapshot=snapshot;
+        void outboxStore(binding,{op:'bind',identity}).catch(()=>{authoritySnapshot='';});
+      }
+    }
+    if(loadedBox===key)return;
+    if(loadedBox&&!loadedBox.startsWith(binding.namespace)){failedSends.clear();for(const pending of pendingSends.values())pending.cancelled=true;}
+    loadedBox=key;
+    void reloadSends(binding).catch(error=>{if(!error.stale){loadedBox='';recordConnectionIssue('outbox',error);}});
+  }
+  window.addEventListener?.('pipi-outbox-updated',event=>{
+    const binding=outboxBinding();
+    if(binding&&binding.scope===event.detail.scope)void reloadSends(binding,false).catch(()=>{loadedBox='';});
+  });
+  async function submitOutgoing(item,onStored,previous,locked=false){
+    if(typeof needsChatModel!=='function'||needsChatModel(true)!==false){if(typeof explainMissingModel==='function')explainMissingModel();return false;}
+    const binding=outboxBinding();
+    if(!binding||!mayQueueChat()){toast('登录状态尚未确认，消息仍保留在输入框。');return false;}
+    const {roleId}=item,epoch=authEpoch;
+    if(item!==previous&&!item.requestId.startsWith('p2_'))item={...item,requestId:'p2_'+binding.epoch+'_'+item.requestId};
+    const {requestId}=item;
+    const active=()=>epoch===authEpoch&&binding.namespace===outboxBinding()?.namespace;
+    if(pendingSends.has(requestId)||preparingSends.has(requestId))return false;
+    preparingSends.set(requestId,item);
+    // The record stamp protects the durable transition. Keep the whole upload
+    // under one browser lock so a second tab cannot claim a live sending row.
+    const locks=globalThis.navigator?.locks;
+    if(!locked&&locks?.request){
+      const key=JSON.stringify([binding.namespace,roleId,previous?.requestId||requestId]);
+      try{
+        return await locks.request(key,{ifAvailable:true},lock=>{
+          preparingSends.delete(requestId);
+          if(!active())return false;
+          if(!lock){toast('其他页面正在发送这条消息。');return false;}
+          return submitOutgoing(item,onStored,previous,true);
+        });
+      }catch{toast('无法锁定本机记录，请稍后重试。');return false;}
+      finally{preparingSends.delete(requestId);}
+    }
+    let pending,record;
+    try{
+      if(previous){
+        await reconcileSends(binding,[previous]);
+        if(!active()||failedSends.get(previous.requestId)?.stamp!==previous.stamp){
+          if(active()&&route.name==='chat')refresh();
+          return false;
+        }
+      }
+      record=await storeSend(binding,{...item,phase:'queued',order:previous?.order||Math.max(Date.now(),uploadOrder+1),error:''},previous);
+      uploadOrder=record.order;
+      if(!active())return false;
+      if(previous)failedSends.delete(previous.requestId);
+      onStored?.();
+      if(route.name!=='chat'||route.arg!==roleId)throw Error('已离开聊天，消息仍保存在本机。');
+      if(!onlineForChat())throw Error('当前离线，消息已保存在本机。联网后请手动重新发送。');
+      pending={...record,durable:true};
+      showPendingSend(pending);
+      record=await storeSend(binding,{...record,phase:'sending'},record);
+      const {text,image,imageMeta,quote,stickerId,audio,durationMs}=record;
+      async function upload(key,source,voice=false){
+        if(!source||record[key])return;
+        if(!active()||pending.cancelled)throw Object.assign(Error(),{stale:true});
+        const url=voice?await uploadMedia(new Blob([Uint8Array.from(atob(source.slice(source.indexOf(',')+1)),c=>c.charCodeAt(0))],{type:'audio/wav'})):await uploadImageData(source);
+        record=await storeSend(binding,{...record,[key]:url},record);
+      }
+      const sources={image:['uploadedImage',image],thumb:['uploadedThumb',imageMeta?.thumb],
+        modelImage:['uploadedModel',imageMeta?.modelImage],audio:['uploadedAudio',audio]};
+      let result;
+      for(let attempt=0;attempt<2;attempt++){
+        for(const [key,source] of Object.values(sources))await upload(key,source,key==='uploadedAudio');
+        if(!active()||pending.cancelled||pending.observed)return !!pending.observed;
+        if(route.name!=='chat'||route.arg!==roleId)throw Error('已离开聊天，消息仍保存在本机。');
+        if(needsChatModel(true))throw Error('请先配置聊天模型，再重试这条消息。');
+        const body=record.editId?{roleId,requestId,text,messageId:record.editId,expectedFailureId:record.failureId,keepMedia:record.keepMedia,keepQuote:record.keepQuote}:
+          {roleId,requestId,text:text||'',image:record.uploadedImage||undefined,stickerId:stickerId||undefined,quoteId:quote||undefined,
+            ...(audio?{audio:record.uploadedAudio,durationMs}:{}),...(imageVariants?{thumb:record.uploadedThumb,modelImage:record.uploadedModel}:{})};
+        try{
+          result=await api(record.editId?'/api/chat/edit-retry':audio?'/api/chat/send':'/api/chat',body);
+          break;
+        }catch(error){
+          const fields=error.missingFields;
+          if(attempt||record.editId||error.status!==404||error.code!=='CHAT_MEDIA_MISSING'||
+            !Array.isArray(fields)||!fields.length||fields.length>4||!active()||pending.cancelled||pending.observed)throw error;
+          const {receipts}=await api('/api/chat/receipts',{roleId,requestIds:[requestId]},'POST',true,{suppressFailure:true});
+          if(!active()||pending.cancelled||pending.observed)return !!pending.observed;
+          const receipt=Array.isArray(receipts)&&receipts.length===1&&receipts[0];
+          if(receipt?.requestId!==requestId)throw error;
+          if(receipt.accepted===true||receipt.expired===true){
+            await settleSend(binding,roleId,requestId);
+            return receipt.accepted===true;
+          }
+          if(receipt.accepted!==false||receipt.expired!=null||receipt.messageId!=null)throw error;
+          const repaired={...record};
+          for(const field of fields){
+            if(typeof field!=='string'||!Object.hasOwn(sources,field))throw error;
+            const [key,source]=sources[field];
+            if(!body[field]||body[field]!==repaired[key]||!/^data:(?:image|audio)\/[^,]+;base64,./i.test(source))throw error;
+            delete repaired[key];
+          }
+          // Compare-and-swap the same version under the original request lock.
+          record=await storeSend(binding,repaired,record);
+        }
+      }
+      if(!active()||pending.cancelled)return false;
+      await settleSend(binding,roleId,requestId);
+      if(!active())return false;
       receiveState(result.state);if(result.notice)toast(result.notice);
       return true;
     }catch(err){
-      if(epoch!==authEpoch||err.stale||pending.cancelled)return false;
-      if(pending.observed)return true;
-      failedSends.set(requestId,{...item,error:err.message});
-      const warning=window.PipiFeatures?.saveFailedDrafts?.();
-      toast(warning?err.message+' '+warning:err.message);
+      if(!active()||err.stale||pending?.cancelled)return false;
+      if(pending?.observed)return true;
+      if(record&&!err.conflict){
+        const error=/\b(?:bearer|cookie|api[-_ ]?key|sk-[\w-]{8,})\b/i.test(err.message)?'发送未确认，请联网后重试。':String(err.message||'').slice(0,500);
+        const failed={...record,phase:'unknown',error};
+        try{
+          if(record.editId&&err.status>=400&&err.status<500){
+            await settleSend(binding,roleId,requestId);toast(err.message);return false;
+          }
+          const saved=await storeSend(binding,failed,record);
+          if(active()&&!pending?.observed&&!pending?.cancelled)failedSends.set(requestId,saved);
+        }catch(error){
+          if(!error.conflict&&active()&&!pending?.observed)failedSends.set(requestId,record);
+        }
+      }
+      if(!pending?.observed)toast(!record&&!previous&&!err.conflict?'本机存储不可用或空间不足，消息未发送。':err.message);
       return false;
     }finally{
-      removePendingSend(requestId);
-      if(epoch===authEpoch&&failedSends.has(requestId)&&route.name==='chat'&&route.arg===roleId)refresh();
+      preparingSends.delete(requestId);
+      if(pending)removePendingSend(requestId);
+      if(active()&&failedSends.has(requestId)&&route.name==='chat'&&route.arg===roleId)refresh();
     }
   }
   function openFailedSend(requestId){
     const item=failedSends.get(requestId);
     const current=()=>item&&failedSends.get(requestId)===item&&!pendingSends.has(requestId)&&route.name==='chat'&&route.arg===item.roleId;
     if(!current())return;
-    const remove=()=>{
+    const remove=async()=>{
+      try{await outboxStore(outboxBinding(),{op:'remove',roleId:item.roleId,id:requestId});}catch{toast('未能移除这条记录，请稍后重试。');return;}
       failedSends.delete(requestId);
       window.PipiFeatures?.saveFailedDrafts?.();
       view.querySelector('[data-chat-key="failed:'+requestId+'"]')?.remove();
@@ -3247,19 +3441,14 @@
     const retry=(next=item,form)=>{
       if(!current())return;
       if(typeof sessionWritable!=='function')return;
-      if(!sessionWritable()||globalThis.navigator?.onLine===false){hintOfflineWrite();return;}
+      if(!onlineForChat()){hintOfflineWrite();return;}
       if(typeof submitOutgoing!=='function')return;
       return withChatModel(()=>current()&&form?.isConnected!==false,()=>{
-        if(form)closeModal(false);
-        // A restored chat has a new request namespace. Persist the replacement
-        // before sending so a lost acknowledgement can reuse the same ID.
-        if(stale()){
-          next={...next,requestId:'p2_'+chatEpoch+'_'+(next===item?crypto.randomUUID():next.requestId)};
-          failedSends.set(next.requestId,next);
-          remove();
-        }else if(next!==item)remove();
-        else view.querySelector('[data-chat-key="failed:'+requestId+'"]')?.remove();
-        return submitOutgoing(next);
+        if(stale()){toast('聊天资料已恢复，请核对后重新填写。');return false;}
+        return submitOutgoing(next,()=>{
+          if(form)closeModal(false);
+          view.querySelector('[data-chat-key="failed:'+requestId+'"]')?.remove();
+        },item);
       },Boolean(form));
     };
     const edit=()=>{
@@ -3270,11 +3459,11 @@
         <label class="form-field"><span class="field-label" id="failed-send-label">消息内容</span><textarea name="content" aria-labelledby="failed-send-label" aria-describedby="failed-send-note" maxlength="16000" rows="5">${esc(item.text)}</textarea><small class="field-help" id="failed-send-note">修改后将作为新消息发送。</small></label>
         ${picture}${reference}</div>`,form=>{
         if(!current())throw new Error('消息状态已变化，请返回聊天查看。');
-        if(typeof sessionWritable!=='function'||!sessionWritable()||globalThis.navigator?.onLine===false)throw new Error('消息未发送，联网后请再点发送。');
+        if(typeof sessionWritable!=='function'||!onlineForChat())throw new Error('消息未发送，联网后请再点发送。');
         const data=new FormData(form),text=String(data.get('content')||'').trim(),image=data.has('removeImage')?'':item.image,quote=data.has('removeQuote')?'':item.quote;
         if(!text&&!image)throw new Error('请填写消息或保留图片');
         const changed=text!==item.text||image!==item.image||quote!==item.quote;
-        return retry(changed?{...item,text,image,quote,imageMeta:image?item.imageMeta:null,stickerId:image?item.stickerId:'',requestId:crypto.randomUUID()}:item,form);
+        return retry(changed?{...item,text,image,quote,imageMeta:image?item.imageMeta:null,stickerId:image?item.stickerId:'',requestId:crypto.randomUUID(),audio:undefined,uploadedAudio:undefined,durationMs:undefined,...(!image?{uploadedImage:undefined,uploadedThumb:undefined,uploadedModel:undefined}:{})}:item,form);
       },'发送');
       overlay.querySelector(':scope > .page-editor > .modal-form').dataset.confirmDiscard='这次修改还没有发送。放弃后，原消息仍会保留。';
     };
@@ -3289,7 +3478,7 @@
   // A sticker tapped beside a draft is sent on its own; the draft text and picture stay put.
   async function sendSticker(sticker){
     if(typeof sessionWritable!=='function'||typeof submitOutgoing!=='function')return false;
-    if(!sessionWritable()){hintOfflineWrite();toast('当前为离线只读模式，联网后请再次点击发送。');return;}
+    if(!mayQueueChat()){hintOfflineWrite();return;}
     if(composeComposing||recordingSession)return;
     const r=roleById(route.arg);if(!r)return;
     const key=r.id+':'+sticker.id;if(pendingStickers.has(key)){toast('正在发送…',true);return;}pendingStickers.add(key);
@@ -3311,7 +3500,7 @@
     retryingMessages.add(messageId);
     const button=view.querySelector('[data-retry="'+CSS.escape(messageId)+'"]');
     if(button){button.disabled=true;button.textContent='…';button.setAttribute('aria-label','正在重新发送');}
-    try{const result=await api('/api/chat/retry',{messageId});if(epoch===authEpoch)receiveState(result.state);}
+    try{const result=await api('/api/chat/retry',{messageId,retryContext:'original',expectedFailureId:message.failureId||message.id});if(epoch===authEpoch)receiveState(result.state);}
     catch(err){
       if(epoch!==authEpoch||err.stale)return;
       toast(err.message);
@@ -3394,6 +3583,7 @@
   }
   function setConnectionMode(mode,reason=''){
     localMode=mode;connectionReason=reason;
+    if(mode==='online'&&state&&typeof resumeOutbox==='function')resumeOutbox();
     if(mode==='offline'){
       window.PipiEngine?.pause?.();window.PipiPageState?.setFeedHealthy(false);
       if(typeof isLocalMode==='function'&&isLocalMode()&&!document.hidden)globalThis.window?.PipiAndroidPage?.recoverLocalNode?.();
@@ -3462,7 +3652,7 @@
     nativePickedImage=null;lastBackupAt=null;
     bootBlocked=false;bootProblem='';reconnectStep=0;connection.stop();clearTimeout(bootRetryTimer);
     sessionConfirmed=false;sessionScope='';localUiRestored=false;localMode='checking';
-    chatEpoch='';
+    chatEpoch='';cachedBinding=null;loadedBox='';authoritySnapshot='';boxRead++;preparingSends.clear();
     window.PipiStateSync?.reset();viewStack.reset();
     window.PipiPageState?.clearSession({preserveCache});if(!preserveCache)void clearMedia();
     if(recordingSession)stopRecording(true);resetComposerPointerState();
@@ -3581,7 +3771,7 @@
       try{
         const result=await api(setup?'/api/setup':'/api/login',{password:values.password,...(setup?{displayName:values.displayName}:{})});
         const status={...lastStatus,authenticated:true,appSessionScope:result.appSessionScope,appearance:result.appearance};
-        await window.PipiClientProtocol?.validate(status);configurePublicStatus(status);
+        await window.PipiClientProtocol?.validate(status);lastStatus=status;configurePublicStatus(status);
         await whenLocalCleared();
         await bindSessionCache(result.appSessionScope);
         sessionScope=result.appSessionScope||'';sessionConfirmed=true;connection.resume();connection.setOnline('login');
@@ -3625,6 +3815,11 @@
     if(scope!==stored.scope)await bindMedia(stored.scope);
     const restored=window.PipiStateSync?.restoreCached(stored.checkpoint,syncOptions());
     if(!restored)return false;
+    const identity=await cache.outbox?.(stored.scope,{op:'identity'}).catch(()=>null);
+    if(epoch!==authEpoch||gate.cancelled||state||gate.scope&&gate.scope!==stored.scope)return false;
+    if(identity?.mode==='server'&&identity.scope===stored.scope&&(!chatEpoch||identity.epoch===chatEpoch)){
+      cachedBinding=identity;chatEpoch=identity.epoch;
+    }
     sessionScope=stored.scope;sessionConfirmed=false;localMode='checking';
     window.PipiPageState?.hydrate(stored.scope,stored.ui);window.PipiPageState?.beginSession(stored.scope,{cached:true});
     await window.PipiSkins.restoreCached?.(stored.ui?.skin);
@@ -3782,7 +3977,7 @@
     closeModal, openNestedPage, captureModalParent, mountModalParent, restoreModalParent, syncOverlayState,
     formValues, reduceMotion, refresh, persistChatDrafts, paintImagePreview,
     updateComposer, forwardMessages: (...args) => forwardMessages(...args), chatNearBottom, syncChatViewportHeight, showPendingSend, removePendingSend,
-    sendMessage, submitOutgoing, withChatModel, confirmDialog, stopSpeech: (...args) => stopSpeech(...args), hintOfflineWrite, scheduleViewport,
+    sendMessage, submitOutgoing, mayQueueChat, withChatModel, confirmDialog, stopSpeech: (...args) => stopSpeech(...args), hintOfflineWrite, scheduleViewport,
     get view() { return view; },
     get state() { return state; },
     get authEpoch() { return authEpoch; },
@@ -3819,7 +4014,7 @@
     receiveState, api, displayMessages, trackModalHistory, closeModal,
     syncOverlayState, refresh, captureChatLayout, restoreChatLayout, syncComposerControls,
     quotedMessage, insertComposerText, showPendingSend, removePendingSend, hintOfflineWrite,
-    uploadMedia,
+    uploadMedia, readBlobData, mayQueueChat, submitOutgoing, withChatModel,
     get view() { return view; },
     get state() { return state; },
     get authEpoch() { return authEpoch; },
@@ -3849,6 +4044,7 @@
     editProfileGender, editRole, editRoleSchedule, editRoleVoice, editRoleSelfie,
     editRoleOutreach, downloadBackup, pickBackup
   } = window.PipiAppModules.settingsPages({
+    get phonePaired(){return lastStatus?.phonePaired===true;},
     dismissToast,
     overlay, icons, sessionWritable, connection, routes,
     navStack, pickFiles, afterOverlayBack, esc, safeImage, roleById,
@@ -3863,6 +4059,7 @@
     get modalOpen() { return modalOpen; },
     get sourceUrl() { return sourceUrl; },
     get storageMaintenance() { return storageMaintenance; },
+    get authEpoch() { return authEpoch; },
     get streamingBackup() { return streamingBackup; },
     get accountSecurity() { return accountSecurity; },
     get avatarDraft() { return avatarDraft; }, set avatarDraft(value) { avatarDraft = value; },
@@ -3893,7 +4090,7 @@
     observeChatReading, restoreAndroidAnchor, pressTimer, shortTime, preview,
     conversationStates, conversationSignature, syncComposerDraft, updateComposer, changeComposerMode,
     scrollChat, handleAction, chatNearBottom, syncChatViewportHeight, resetChatViewportBaseline, paintNewChatNotice, bindComposer,
-    withChatModel, retryMessage, openFailedSend, bindChatThumbnails, lightbox, transcribeMessage, paintSpeech,
+    withChatModel, submitOutgoing, retryMessage, openFailedSend, bindChatThumbnails, lightbox, transcribeMessage, paintSpeech,
     get chatEpoch(){return chatEpoch;},
     stopSpeech, startSpeechAudio, speakMessage, playAudio, copyText,
     get view() { return view; },

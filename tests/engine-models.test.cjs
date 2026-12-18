@@ -293,9 +293,9 @@ test('AbortSignal cancels an active request without fallback',async t=>{
   const pending=M.call(s,{messages:[],signal:controller.signal});await ready;controller.abort();await assert.rejects(pending,{name:'AbortError'});assert.equal(m.requests.length,1);
   const before=new AbortController();before.abort();await assert.rejects(()=>M.call(s,{messages:[],signal:before.signal}),{name:'AbortError'});assert.equal(m.requests.length,1);
 });
-test('timeout after submitting HTTP stops without replaying or using backup',async t=>{
+test('HTTP timeout retries primary once and then uses backup',async t=>{
   const m=await server(t,(req,res)=>{if(req.body.model==='backup')answer(res);}),s=configured(m.url);s.settings.ai.models[0].timeoutSeconds=.05;
-  await assert.rejects(M.call(s,{messages:[]}),{code:'PROVIDER_TIMEOUT',resultUnknown:true});assert.equal(m.requests.length,1);
+  assert.equal((await M.call(s,{messages:[]})).modelId,'backup');assert.deepEqual(m.requests.map(r=>r.body.model),['main','main','backup']);
 });
 test('request parameters and tool support follow selected model, including explicit connection selection',async t=>{
   const m=await server(t,(_,res)=>answer(res)),s=configured(m.url),tools=[{type:'function',function:{name:'tap',parameters:{type:'object'}}}];
@@ -324,9 +324,9 @@ test('disabled models keep their settings and references, and runtime skips them
   assert.throws(()=>M.resolve(s,'caption'),/已停用/);
   assert.throws(()=>M.resolve(s,'tts'),/已停用/);
   assert.throws(()=>M.resolve(s,'chat',{modelId:'main'}),/已停用/);
-  assert.equal((await M.resolveChat(s)).id,'backup');
-  assert.equal((await M.call(s,{messages:[{role:'user',content:'test'}]})).modelId,'backup');
-  assert.deepEqual(upstream.requests.map(entry=>entry.body.model),['backup']);
+  await assert.rejects(M.resolveChat(s),/已停用/);
+  await assert.rejects(M.call(s,{messages:[{role:'user',content:'test'}]}),/聊天主模型/);
+  assert.deepEqual(upstream.requests,[]);
 
   const oldClient=M.sanitize(s.settings.ai);
   delete oldClient.models.find(item=>item.id==='main').enabled;
@@ -644,7 +644,7 @@ test('v2.1 JSON中转兼容null工具字段，保留签名且不启用流式',as
     let events=0;const result=await M.call(s,{messages:[{role:'user',content:'拍一下'}],tools:[{type:'function',function:{name:'pat_user',description:'拍一拍'}}],retry:false,onStreamEvent:()=>events++});
     const received=result.message.tool_calls[0];assert.equal(received.type,'function');assert.equal(received.function.arguments,'{}');assert.deepEqual(received.extra_content,sig);assert.equal(events,0);
     if(label==='object')assert.equal(received.id,'stable-call');else{assert.match(received.id,/^call_[a-f0-9-]{36}$/);assert.ok(!ids.has(received.id));ids.add(received.id);}
-    assert.equal(upstream.requests.length,1);assert.equal(upstream.requests[0].body.stream,false);assert.equal(upstream.requests[0].body.stream_options,undefined);assert.notEqual(upstream.requests[0].headers.accept,'text/event-stream');
+    assert.equal(upstream.requests.length,1);assert.equal(upstream.requests[0].body.stream,true);assert.equal(upstream.requests[0].body.stream_options,undefined);assert.equal(upstream.requests[0].headers.accept,'text/event-stream');
   });
 });
 test('v2.1 空工具兼容仍拒绝错误类型，缺失函数名视为空回复',async t=>{

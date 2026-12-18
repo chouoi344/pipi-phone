@@ -195,7 +195,7 @@ test('朋友圈默认无转述模型直接发布；模型适配器注入不隐�
  }
 });
 
-test('朋友圈写文案失败重试，只生图一次；旧双记录用拍摄身份去重，相同图片可独立拍摄',async()=>{
+test('朋友圈配文失败不复投，旧草稿可继续；旧双记录用拍摄身份去重，相同图片可独立拍摄',async()=>{
  const M=require('../lib/engine/modules/life-moments.cjs'),ctx=setup(),id=ctx.roleId,at=Date.parse('2026-11-17T10:00:00Z'),image='data:image/png;base64,aW1hZ2U=';
  let clock=at,photos=0,captions=0;
  ctx.mutate(s=>{s.moments=[];s.settings.ai.assign.caption='test-caption';});
@@ -205,7 +205,10 @@ test('朋友圈写文案失败重试，只生图一次；旧双记录用拍摄�
  };
  await assert.rejects(M.runNow({...options,now:clock}),/识图暂时失败/);
  assert.equal(Panel.album(ctx.getState(),id).total,0);
- clock+=300000;await M.runNow({...options,now:clock});assert.equal(photos,1);assert.equal(captions,2);
+ clock+=300000;assert.equal((await M.runNow({...options,now:clock})).status,'failed');assert.equal(photos,1);assert.equal(captions,1);
+ // Simulate a legacy saved decision interrupted before caption generation.
+ ctx.mutate(s=>{Object.values(s.engine.data.lifeMoments.records[id])[0].status='running';});
+ await M.runNow({...options,now:clock});assert.equal(photos,1);assert.equal(captions,2);
  ctx.mutate(s=>{
   const media=s.engine.data.actions.roleMedia[0];delete media.photoId;media.createdAt=at;media.prompt='旧图关键词';
   s.engine.data.actions.roleMedia.push({id:'independent',roleId:id,image,prompt:'拍摄细节',createdAt:at+655});
@@ -259,6 +262,7 @@ test('旧未完成发圈草稿无法核实记忆时取消；禁用参考记忆�
   await assert.rejects(M.runNow({...options,now:clock}),/暂时失败/);
   ctx.mutate(s=>{
    const draft=Object.values(s.engine.data.lifeMoments.records[id])[0];
+   draft.status='running'; // Existing draft from before caption dispatch.
    if(mode.startsWith('legacy'))delete draft.memoryStamp;
    else MStore.setCardStatus(null,s,id,'private',{status:'archived'});
    if(mode==='legacy-memory'){

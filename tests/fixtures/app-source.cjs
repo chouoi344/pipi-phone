@@ -36,6 +36,25 @@ function linkAppDependencies(scope){
   });
   return scope;
 }
+function installOutboxFixture(scope,rows=new Map()){
+  scope.sessionScope||='a'.repeat(64);
+  scope.sessionConfirmed=true;scope.localMode='online';scope.chatEpoch='i'+'a'.repeat(24);
+  scope.lastStatus={appearance:{installationId:'test'},appSessionScope:scope.sessionScope};
+  scope.crypto||=require('node:crypto').webcrypto;
+  scope.chatImageSequence??=1;scope.isLocalMode=()=>false;
+  scope.window.PipiLocalCache={async outbox(_scope,{op,id,row,previous,stamp}){
+    if(op==='list')return [...rows.values()];
+    if(op==='remove')return rows.delete(id);
+    if(op==='put'){
+      if((rows.get(previous||id)?.stamp||'')!==(stamp||''))return false;
+      if(previous)rows.delete(previous);
+      rows.set(id,row);return true;
+    }
+  }};
+  const api=scope.api;
+  scope.api=(url,...args)=>url==='/api/chat/receipts'?Promise.resolve({receipts:[]}):api(url,...args);
+  return rows;
+}
 function installChatFixture(scope){
   scope.URL=URL;
   vm.runInContext(fs.readFileSync(require.resolve('../../public/chat-readiness.js'),'utf8'),scope);
@@ -44,4 +63,4 @@ function installChatFixture(scope){
     models:[{id:'sample-model',sourceId:'site',model:'fixture',kind:'chat',capabilities:['text']}]
   }}};
 }
-module.exports={appSource,appFunction,linkAppDependencies,installChatFixture};
+module.exports={installOutboxFixture,appSource,appFunction,linkAppDependencies,installChatFixture};

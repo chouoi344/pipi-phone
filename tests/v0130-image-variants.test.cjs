@@ -10,7 +10,7 @@ function png(color){
   return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',header),chunk('IDAT',zlib.deflateSync(Buffer.from([0,color,0,0,255]))),chunk('IEND',Buffer.alloc(0))]);
 }
 async function fixture(t){
-  const dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-image-variants-')),app=createApp({dataDir,host:'127.0.0.1',port:0,providerUrlAllowlist:[]});
+  const dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-image-variants-')),app=createApp({dataDir,demoModel:true,host:'127.0.0.1',port:0,providerUrlAllowlist:[]});
   t.after(async()=>{await app.close();fs.rmSync(dataDir,{recursive:true,force:true});});await app.listen();
   const base='http://127.0.0.1:'+app.server.address().port;let cookie='',csrf='';
   async function request(route,body,{anonymous=false,headers={}}={}){

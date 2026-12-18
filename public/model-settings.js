@@ -85,7 +85,7 @@
     }
     const submit=!selectImmediately&&choices.length?form=>onChoose(form.querySelector(selector+':checked')?.value,form):undefined;
     sheet(title,markup(choices,note),submit);
-    if(submit&&['preference-model','strategy','chat-connection'].includes(name)){
+    if(submit&&['preference-model','strategy'].includes(name)){
       const root=document.querySelector('#overlay > .page-editor');
       root.classList.add('model-instant');
       root.querySelectorAll?.(selector)?.forEach(input=>input.onclick=()=>{
@@ -534,6 +534,8 @@
       const started=performance.now(),result=await P().api('/api/engine/models/test',{modelId:id});
       P().toast(`模型 ${model.model} 测试通过，耗时 ${Math.round(performance.now()-started)} ms`,true);
       if(result.audio&&document.querySelector('#view').dataset.route==='providers'&&category===draft.kind&&!document.querySelector('#overlay').childElementCount)sheet('连接测试',`<p class="small-note">语音合成成功，可试听下面的测试音频。</p><audio class="model-test-audio" controls src="${esc(result.audio)}"></audio>`);
+    }catch(error){
+      if(!error.stale&&document.querySelector('#view')?.dataset.route==='providers')P().toast(error.message,true);
     }finally{
       testing.delete(id);
       document.querySelectorAll('[data-card-model-test],[data-image-list-test],[data-pool-test]').forEach(button=>{
@@ -841,6 +843,8 @@
     tts:{label:'发语音模型',kind:'tts'},
     image:{label:'拍照与生图',kind:'image'},
     stt:{label:'语音转文字',kind:'stt'},
+    voiceUnderstanding:{label:'语音条理解',kind:'stt',follow:'跟随语音转文字'},
+    compress:{label:'整理与记忆模型',kind:'chat',follow:'跟随聊天主模型'},
     embedding:{label:'嵌入模型',kind:'embedding'},
     rerank:{label:'重排序模型',kind:'rerank'}
   };
@@ -883,6 +887,13 @@
       </details>
     </form>`;
   }
+  function preferenceId(purpose){
+    const settings=ai(),id=settings.assign?.[purpose];
+    if(purpose!=='compress')return id;
+    const legacy=settings.explicitPurposes?.compress?'':config.settings?.memory?.summaryModelId;
+    const ready=new Set(availableModels(settings,'chat').map(model=>model.id));
+    return [id,legacy].find(candidate=>ready.has(candidate))||'';
+  }
   function renderPreferences(current,{timezoneLabel=''}={}){
     config=current;
     const settings=compressionSettings(),summarize=settings.strategy!=='truncate';
@@ -890,7 +901,7 @@
     const activeCtxTitle=CONTEXT_PRESETS.find(p=>p.id===activeCtx)?.title||(summarize?'自定义':'按轮次裁剪');
     const models=ai().models||[],assign=ai().assign||{};
     const label=id=>models.find(model=>model.id===id)?.model||'';
-    const coreRow=(purpose,title=modelPreferences[purpose].label,value=label(assign[purpose]))=>`<button type="button" class="mh-row" data-model-pref="${purpose}">
+    const coreRow=(purpose,title=modelPreferences[purpose].label,value=label(preferenceId(purpose))||modelPreferences[purpose].follow)=>`<button type="button" class="mh-row" data-model-pref="${purpose}">
       <span class="mh-row-copy"><strong>${esc(title)}</strong></span>
       <span class="mh-row-val${value?'':' is-empty'}" title="${esc(value)}">${esc(value||'未选择')}</span>${P().icons.chevron}
     </button>`;
@@ -909,20 +920,17 @@
         ${coreRow('tts',modelPreferences.tts.label,speechLabel)}
         ${coreRow('image')}
         ${coreRow('stt')}
+        ${coreRow('voiceUnderstanding')}
       </section>
       ${!status.ready&&(!empty||assign.chat||assign.chatFallbacks?.length)?`<p class="mh-footer-note">${esc(status.hint)}</p>`:''}
       <p class="mh-group-label" id="model-retrieval-heading">记忆与检索</p>
       <section class="mh-group" aria-labelledby="model-retrieval-heading">
+        ${coreRow('compress')}
         ${coreRow('embedding')}
         ${coreRow('rerank')}
       </section>
       <p class="mh-group-label" id="model-context-heading">对话策略</p>
       <section class="mh-group" aria-labelledby="model-context-heading">
-        ${window.PipiDirectRelay?.clientKind?.()?`<button type="button" class="mh-row" data-model-connection>
-          <span class="mh-row-copy"><strong>聊天连接方式</strong></span>
-          <span class="mh-row-val">${window.PipiDirectRelay.isEnabled()?'优先手机直连':'服务器连接'}</span>
-          ${P().icons.chevron}
-        </button>`:''}
         <details class="mh-fold" data-model-adv-fold ${advExpanded?'open':''}>
           <summary class="mh-row mh-fold-summary">
             <span class="mh-row-copy"><strong>长对话整理策略</strong></span>
@@ -951,11 +959,11 @@
     const result=await P().api('/api/engine/modules',{id:'compression',values});P().setState(result.state);config=await E().refreshConfig();P().closePage(false);P().refresh();P().toast('设置已保存');
   }
   function choosePreferenceModel(purpose){
-    const {label,kind}=modelPreferences[purpose];
+    const {label,kind,follow}=modelPreferences[purpose];
     const models=availableModels(ai(),kind).filter(model=>purpose!=='caption'||model.capabilities?.includes('image'));
-    const options=[{value:'',label:'未选择'},...models.map(model=>({value:model.id,label:model.model,detail:sourceFor(model.sourceId).name+' · '+modelDetail(model)}))];
+    const options=[{value:'',label:follow||'未选择'},...models.map(model=>({value:model.id,label:model.model,detail:sourceFor(model.sourceId).name+' · '+modelDetail(model)}))];
     const needed=purpose==='caption'?'支持识图的对话模型':kind==='chat'?'对话模型':label;
-    singleChoiceSheet(label,options,ai().assign[purpose]||'',async (value,form)=>{
+    singleChoiceSheet(label,options,preferenceId(purpose)||'',async (value,form)=>{
       if(value===undefined)throw new Error('请选择模型');
       await updateModels('assign',{assign:{[purpose]:value}});
       if(form.isConnected)P().closePage(false);
@@ -994,19 +1002,6 @@
   }
   function bindPreferences({chooseChat=false}={}){
     if(chooseChat)choosePreferenceModel('chat');
-    const connection=document.querySelector('[data-model-connection]');
-    if(connection)connection.onclick=()=>{
-      const relay=window.PipiDirectRelay;
-      singleChoiceSheet('聊天连接方式',[
-        {value:'server',label:'服务器连接（推荐）',detail:'发出消息后，锁屏或切到其他应用，服务器仍会等 AI 回复。'},
-        {value:'phone',label:'优先手机直连',detail:'手机直接连接模型。切到后台后会继续等回复，系统暂停应用时可能中断。'},
-      ],relay.isEnabled()?'phone':'server',async (value,form)=>{
-        if(!['server','phone'].includes(value))throw new Error('请选择聊天连接方式');
-        await relay.setEnabled(value==='phone');
-        if(form.isConnected)P().closePage(false);
-        P().refresh();
-      },{name:'chat-connection',note:'只影响这部手机当前登录后的新聊天请求。直连会把模型密钥发到本机。模型不支持直连时仍由服务器连接。'});
-    };
     const advFold=document.querySelector('[data-model-adv-fold]');if(advFold)advFold.ontoggle=()=>{advExpanded=advFold.open;};
     const details=document.querySelector('.model-context-details');if(details)details.ontoggle=()=>{preferencesExpanded=details.open;};
     document.querySelectorAll('[data-model-pref]').forEach(control=>control.onclick=()=>{const key=control.dataset.modelPref;if(Object.hasOwn(modelPreferences,key))choosePreferenceModel(key);else if(key==='fallbacks')chooseFallbacks();else editCompression(key);});

@@ -53,13 +53,13 @@
     const ui=transcriptViews.get(id)||{};
     transcriptViews.set(id,ui);ui.expanded=expanded;
     if(!expanded||message.meta?.transcript||ui.phase==='loading'){paintTranscript(message);return;}
-    if(message.meta?.expired){ui.phase='error';ui.error='语音已过期，无法转文字。';paintTranscript(message);return;}
+    if(message.meta?.expired){ui.phase='error';ui.error=message.meta.expired.reason==='tooLarge'?'原文件超过 8 MB，仅保存在原设备':message.meta.expired.reason?'原文件不可用':'语音已过期，无法转文字。';paintTranscript(message);return;}
     if(message.sender==='user'&&message.status==='pending'){
       // The reply engine is already responsible for understanding this recording.
       ui.phase='waiting';delete ui.error;paintTranscript(message);return;
     }
     const unknownModel=window.PipiStateSync?.needsMetadata?.()&&sessionWritable();
-    if(!unknownModel&&!window.PipiEngine?.serviceReady('voiceUnderstanding')){ui.phase='error';ui.error='请先在「发现 → 模型配置」里选择「语音转文字」模型。';paintTranscript(message);return;}
+    if(!unknownModel&&!window.PipiEngine?.serviceReady('voiceUnderstanding')){ui.phase='error';ui.error='请先在「发现 → 模型配置」里选择「语音条理解」或「语音转文字」模型。';paintTranscript(message);return;}
     ui.phase='loading';delete ui.error;paintTranscript(message);
     try{
       const result=await api('/api/voice/transcribe',{messageId:id});
@@ -185,7 +185,7 @@
   }
   function playAudio(data,id,getSource) {
     const message=id?deps.state.messages.find(item=>item.id===id):null;
-    if(message?.meta?.expired){toast('语音已过期');return;}
+    if(message?.meta?.expired){toast(message.meta.expired.reason==='tooLarge'?'原文件超过 8 MB，仅保存在原设备':message.meta.expired.reason?'原文件不可用':'语音已过期');return;}
     if(!safeAudio(data)){toast('这条语音没有可播放的音频');return;}
     const active=deps.speechSession;
     if(active?.voice&&active.id===id&&active.data===data){
@@ -285,7 +285,8 @@
         const wav=await window.PipiAudio.recordingWav(session.blob);
         if(wav.size>8*1024*1024)throw new Error('录音过大，请缩短后重试');
         if(session.cancelled||deps.recordingSession!==session)return;
-        return uploadMedia(wav);
+        session.wav=wav;
+        const url=await uploadMedia(wav);session.uploadedAudio=url;return url;
       })().catch(error=>{if(session.audioPromise===pending)session.audioPromise=null;throw error;});
       session.audioPromise=pending;
     }
@@ -299,16 +300,24 @@
       session.requestId=crypto.randomUUID();
       session.requestText=text;
     }
-    const body={roleId:session.roleId,requestId:session.requestId,quoteId:quotedMessage(session.quoteId,session.roleId)?.id};
-    showPendingSend({roleId:session.roleId,requestId:session.requestId,quote:body.quoteId,text:text||'',...(text===undefined?{durationMs:session.durationMs}:{})});syncComposerControls();
     let sent=false;
     try{
-      if(text===undefined){const audio=await recordingAudio(session);if(session.cancelled||deps.recordingSession!==session)return;Object.assign(body,{audio,durationMs:session.durationMs});}else body.text=text;
-      window.PipiEngine?.resetActivity(session.roleId);
-      const result=await api(text===undefined?'/api/chat/send':'/api/chat',body);
-      sent=true;
-      if(deps.recordingSession===session&&deps.route.name==='chat'&&deps.route.arg===session.roleId){if(!deps.composeText&&!deps.composeImage&&deps.quoteId===session.quoteId)deps.quoteId='';deps.forceBottomRole=session.roleId;}
-      receiveState(result.state);if(result.notice&&deps.recordingSession===session)toast(result.notice);
+      const item={roleId:session.roleId,requestId:session.requestId,quote:quotedMessage(session.quoteId,session.roleId)?.id||'',text:text||''};
+      if(text===undefined){
+        const wav=session.wav||await window.PipiAudio.recordingWav(session.blob);
+        if(wav.size>8*1024*1024)throw Error('录音过大，请缩短后重试');
+        item.audio=await deps.readBlobData(wav);item.durationMs=session.durationMs;item.uploadedAudio=session.uploadedAudio;
+      }
+      const current=()=>!session.cancelled&&deps.recordingSession===session&&deps.route.name==='chat'&&deps.route.arg===session.roleId;
+      if(!current())return;
+      await deps.withChatModel(current,()=>deps.submitOutgoing(item,()=>{
+        sent=true;
+        if(current()){
+          if(!deps.composeText&&!deps.composeImage&&deps.quoteId===session.quoteId)deps.quoteId='';
+          deps.forceBottomRole=session.roleId;releaseRecordingSession(session);
+        }
+      }));
+      if(!sent&&current())throw Error('语音未发送，已保留录音。');
     }catch(error){if(!session.cancelled&&deps.recordingSession===session){
       session.error=error.message||'语音发送失败，请重试';toast(session.error);if(error.state)receiveState(error.state);
       if(!session.card?.isConnected)openVoiceConfirm(session);
@@ -391,7 +400,7 @@
     if(deps.recordingSession){stopRecording(true);toast('录音中断，请重新按住说话');}
   });
   async function startRecording(mode,hold) {
-    if(!sessionWritable()){hintOfflineWrite();toast('录音需要联网后发送，当前可继续写文字草稿。');return;}
+    if(!sessionWritable()&&(mode==='dictation'||!deps.mayQueueChat())){hintOfflineWrite();toast('请先联网确认登录和模型，当前可继续写文字草稿。');return;}
     if(deps.recordingSession||deps.dictationBusy)return;
     const nativeToken=document.querySelector('meta[name="pipi-recording"]')?.content;
     const AudioCtx=window.AudioContext||window.webkitAudioContext;

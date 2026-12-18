@@ -72,14 +72,15 @@ test('B1 F-27 录音原声只在转写请求计固定成本，真正的主备选
   ai.assign.chatFallbacks=['backup'];
   t.mock.method(require('../lib/engine/model-catalog.cjs'),'resolveCapacity',async()=>({value:32000}));
   const ids=[];
-  const result=await f.run({modelApi:Models,transport:async(c,url,{body})=>{
+  t.mock.method(require('../lib/providers.cjs'),'request',async(c,url,{body})=>{
     ids.push(c.id);
     assert.ok(body.messages.at(-1).content.includes(transcript+'（语音）'));
     assert.doesNotMatch(JSON.stringify(body.messages),/input_audio|base64/);
     assert.ok(P.estimate(body.messages)<2048);
     if(c.id==='main')throw Object.assign(new Error('测试主模型返回格式无效'),{code:'PROVIDER_RESPONSE'});
     return {choices:[{message:{role:'assistant',content:'听见了。'},finish_reason:'stop'}]};
-  }});
+  });
+  const result=await f.run({modelApi:Models});
   assert.equal(result,'听见了。');assert.equal(audioCalls,1);assert.deepEqual(ids,['main','backup']);
 });
 test('B1 F-35 自定义规则保留匹配前后和间隙，空匹配不丢正文，清理只按用户规则执行',()=>{
@@ -243,7 +244,7 @@ test('B1 F-60 只有日程回显时不发布，不为本地清理再发请求',a
     const f=fixture([row(1,'在做什么')]);f.state.settings.ai.models[0].model='main';
     const transport=async()=>{attempts++;return {choices:[{message:{role:'assistant',content:life},finish_reason:'stop'}]};};
     const stub=t.mock.method(require('../lib/providers.cjs'),'request',transport);
-    try{await assert.rejects(f.run({kind,modelApi:Models,transport}),{code:'PROVIDER_EMPTY'});}
+    try{await assert.rejects(f.run({kind,modelApi:Models}),{code:'PROVIDER_EMPTY'});}
     finally{stub.mock.restore();}
     assert.equal(attempts,1,kind);
   }

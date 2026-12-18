@@ -457,3 +457,138 @@ test('长合照截断复核尾行后缺首脸，四图上游只保留重排后�
   assert.equal(prompt.includes('参考图5'),false);
   assert.deepEqual(prompt.match(/^身份复核：.*$/gm),['身份复核：角色对照参考图1，另一人对照参考图4，各自应能单独认出。']);
 });
+
+for(const tar of [false,true])test((tar?'TAR':'JSON')+' restore rolls back files, messages and epochs at the last SQL write, then replays its receipt once',async t=>{
+  const f=await fixture(t),source=await fixture(t),id=crypto.randomUUID(),query='?operationId='+id;
+  const route=(tar?'/api/restore/tar':'/api/restore')+query;
+  const orig=path.join(f.dataDir,'media',path.basename(f.image)),other=path.join(f.dataDir,'media',path.basename(f.sound));
+  fs.unlinkSync(orig);
+  const payload=tar?(await source.archive()).bytes:{confirm:true,backup:await source.json('/api/backup')};
+  const before=f.read(),epochs=()=>f.app.db.prepare("SELECT * FROM meta WHERE key IN ('chatEpoch','phoneDataVersion') ORDER BY key").all(),old=epochs();
+  const post=()=>restoreWhenIdle(()=>f.request(route,payload));
+  f.app.db.exec("CREATE TRIGGER refuse_receipt BEFORE INSERT ON restore_results BEGIN SELECT RAISE(ABORT,'test receipt failure'); END");
+  assert.equal((await post()).status,500);
+  assert.equal(f.read(),before);assert.deepEqual(epochs(),old);
+  assert.ok(!fs.existsSync(orig));assert.deepEqual(fs.readFileSync(other),wav());
+  assert.deepEqual(pendingFiles(f),[]);
+  assert.equal((await f.request('/api/restore/result'+query)).status,404);
+  f.app.db.exec('DROP TRIGGER refuse_receipt');
+  const success=await post();assert.equal(success.status,200,JSON.stringify(success.value));
+  assert.equal(success.value.operationId,id);assert.equal(success.value.committed,true);
+  assert.deepEqual(fs.readFileSync(orig),png);assert.notDeepEqual(epochs(),old);
+  const after=f.read(),next=epochs(),receipt=await f.json('/api/restore/result'+query);
+  assert.equal(receipt.revision,JSON.parse(before).revision+1);
+  assert.equal((await post()).value.revision,receipt.revision);assert.equal(f.read(),after);assert.deepEqual(epochs(),next);
+  await f.json('/api/login',{password});
+  assert.equal((await f.request('/api/restore/result'+query)).status,404);
+});
+
+test('crash cleanup only unlinks additions of uncommitted restores matching the marker digest',async t=>{
+  const f=await fixture(t),dir=f.dataDir;await f.close();
+  function marker(name,ref,bytes){
+    const dest=path.join(dir,'.streaming-backup','restore-'+name);fs.mkdirSync(dest);
+    fs.writeFileSync(path.join(dest,'promote.json'),JSON.stringify([{name:path.basename(ref),sha256:crypto.createHash('sha256').update(bytes).digest('hex')}]));
+  }
+  marker('committed',f.image,png);marker('rollback',f.sound,wav());marker('changed',f.image,wav());
+  const store=require('../lib/streaming-backup.cjs').create({dataDir:dir,committed:key=>key==='restore-committed'});
+  await store.close();
+  assert.deepEqual(fs.readFileSync(path.join(dir,'media',path.basename(f.image))),png);
+  assert.ok(!fs.existsSync(path.join(dir,'media',path.basename(f.sound))));
+  assert.deepEqual(pendingFiles(f),[]);
+});
+test('exports quarantine an image with a valid signature but a false content address',async t=>{
+  const f=await fixture(t),name=path.basename(f.image),bad=Buffer.concat([png,Buffer.from('tampered')]);
+  fs.writeFileSync(path.join(f.dataDir,'media',name),bad);
+  const {prepared,bytes}=await f.archive();
+  assert.equal(prepared.missingMediaCount,1);assert.match(prepared.filename,/-partial-1/);
+  assert.ok(!(await entries(bytes)).some(e=>e.name==='media/'+name));
+  const json=await f.json('/api/backup');assert.deepEqual(json.unavailableMedia,[name]);assert.ok(!json.media[name]);
+});
+test('new JSON backups cannot borrow local media or apply future migrations',async t=>{
+  const f=await fixture(t),backup=await f.json('/api/backup'),before=f.read();
+  assert.equal(backup.dataVersion,1);assert.ok(backup.appVersion);
+  for(const patch of [{dataVersion:2},{version:2},{media:undefined},{media:{}}]){
+    const r=await restoreWhenIdle(()=>f.request('/api/restore',{backup:{...backup,...patch},confirm:true}));
+    assert.equal(r.status,400);assert.equal(f.read(),before);assert.deepEqual(pendingFiles(f),[]);
+  }
+});
+
+test('v1 TAR 大清单按批读取，兼容老清单并可再次导出恢复',async t=>{
+  const source=await fixture(t),target=await fixture(t),legacy=await fixture(t);
+  const original=await source.archive(),list=await entries(original.bytes),manifest=JSON.parse(list[0].bytes);
+  // The old writer placed media last. Test both orders, without depending
+  // on a particular compression ratio or requiring 250,000 physical files.
+  const {media,unavailableMedia,...metadata}=manifest;
+  list[0].bytes=Buffer.from(JSON.stringify({...metadata,media}));
+  await legacy.restore(await pack(list));
+  const padded=media.map(row=>JSON.stringify(row));
+  const extra=Array.from({length:130},(_,i)=>({name:i.toString(16).padStart(32,'0')+'.png',size:png.length,
+    sha256:crypto.createHash('sha256').update(png).digest('hex')}));
+  for(const row of extra){
+    padded.push(' '.repeat(256*1024)+JSON.stringify(row));
+    list.push({name:'media/'+row.name,bytes:png});
+  }
+  list[0].bytes=Buffer.from('{"media":['+padded.join(',')+'],'+JSON.stringify({...metadata,unavailableMedia}).slice(1));
+  assert.ok(list[0].bytes.length>32*1024*1024);
+  await target.restore(await pack(list));
+  const again=await target.archive();await legacy.restore(again.bytes);
+  for(const restored of [target,legacy]){
+    assert.deepEqual(JSON.parse(restored.read()).messages,JSON.parse(source.read()).messages);
+    assert.deepEqual(Media.readImageFile(restored.dataDir,path.basename(source.image)).buffer,png);
+    assert.deepEqual(pendingFiles(restored),[]);
+  }
+});
+test('清单超限单独报 413，清单回读失败时 prepare 不发令牌',async t=>{
+  const source=await fixture(t),Streaming=require('../lib/streaming-backup.cjs');
+  const tooLarge=Tar.header({name:'manifest.json',size:Streaming.manifestLimit+1});
+  await assert.rejects(Streaming.receive(Readable.from([tooLarge]),{dataDir:source.dataDir}),e=>e.status===413&&/清单超过/.test(e.message));
+  const reader=require('../lib/backup-json-reader.cjs'),read=reader.readManifest;
+  let checked=0;
+  t.mock.method(reader,'readManifest',async(file,size,signal)=>{
+    // Keep the file length and JSON syntax intact, corrupt the last entry.
+    const bytes=fs.readFileSync(file),at=bytes.lastIndexOf('"sha256":"',bytes.indexOf('"state":'))+10;
+    bytes[at]=bytes[at]===97?98:97;fs.writeFileSync(file,bytes);checked++;
+    return read(file,size,signal);
+  });
+  const result=await source.request('/api/backup/prepare',{includeMedia:true,includeKeys:false});
+  assert.equal(checked,1);assert.equal(result.status,400);assert.equal(result.value.token,undefined);
+  assert.deepEqual(pendingFiles(source),[]);
+});
+test('48 MiB V8 old space prepares and re-reads over 32 MiB of real v1 media rows',async t=>{
+  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-manifest-'));
+  t.after(()=>fs.rmSync(directory,{recursive:true,force:true,maxRetries:3}));
+  async function exercise(){
+    const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+    const Streaming=require('./lib/streaming-backup.cjs'),store=Streaming.create({dataDir:process.env.DATA_DIR});
+    // Virtualize only the physical copies of the same small legacy PNG.
+    // Scan, serialize, hash, index, TAR sizing and import use production code.
+    const png=fs.readFileSync('./scripts/demo-assets/receipt.png');
+    const virtual=file=>/^[a-f0-9]{32}\.png$/.test(path.basename(file));
+    const {existsSync}=fs,{readFile,stat}=fs.promises;
+    fs.existsSync=file=>virtual(file)||existsSync(file);
+    fs.promises.stat=async(file,...args)=>virtual(file)?{size:png.length}:stat(file,...args);
+    fs.promises.readFile=async(file,...args)=>virtual(file)?png:readFile(file,...args);
+    const url=i=>'/api/media/'+i.toString(16).padStart(32,'0')+'.png';
+    function* messageRows(){
+      for(let i=0;i<130000;i++)yield JSON.stringify({type:'image',content:url(i*2),meta:{thumb:url(i*2+1)}});
+    }
+    const result=await store.prepare({format:'pipi-phone',version:1,state:{messages:[]}},
+      {session:'fixture',includeKeys:false,includeMedia:true,messageRows});
+    const item=store.take(result.token,'fixture');
+    try{
+      const first=item.entries[Symbol.iterator]().next().value;
+      assert.ok(first.size>32*1024*1024);
+      let total=0,largest=0;
+      for await(const chunk of first.open()){total+=chunk.length;largest=Math.max(largest,chunk.length);}
+      assert.equal(total,first.size);assert.ok(largest<=65536);
+      const partial=store.pack([first]);
+      await assert.rejects(Streaming.receive(partial,{dataDir:process.env.DATA_DIR}),/缺少清单中的文件/);
+      console.log(JSON.stringify({size:total,largest,peakKiB:process.resourceUsage().maxRSS}));
+    }finally{await item.dispose();await store.close();}
+  }
+  const {stdout}=await require('node:util').promisify(require('node:child_process').execFile)(process.execPath,
+    ['--max-old-space-size=48','-e','('+exercise.toString()+')()'],
+    {cwd:path.resolve(__dirname,'..'),env:{...process.env,DATA_DIR:directory},timeout:100000,windowsHide:true});
+  t.diagnostic(stdout.trim());
+  assert.deepEqual(fs.readdirSync(path.join(directory,'.streaming-backup')),[]);
+});

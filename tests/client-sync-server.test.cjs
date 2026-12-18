@@ -26,7 +26,7 @@ async function fixture(t,extra={}){
   return {app,close,origin,request,dataDir,seeded,raw,action:(type,payload,headers)=>request('/api/action',{type,payload},headers),sync:cursor=>request('/api/sync'+(cursor?'?cursor='+encodeURIComponent(cursor):''))};
 }
 test('chat accepted before a lost response can be matched by request in delta and paged history, but not via backups',async t=>{
-  const f=await fixture(t),start=(await f.sync()).value,roleId=f.raw().roles[0].id;
+  const f=await fixture(t,{demoModel:true}),start=(await f.sync()).value,roleId=f.raw().roles[0].id;
   const body={roleId,text:'这句话可以发送两次',requestId:randomUUID()};
   const first=await f.request('/api/chat',body);
   assert.equal(first.status,200);

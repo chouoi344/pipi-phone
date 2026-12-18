@@ -40,6 +40,10 @@ async function pairing(t){
   t.mock.method(globalThis,'fetch',async(url,options)=>{
     assert.equal(new URL(url).hostname,'127.0.0.1');
     const response=await http(url,options);
+    if(url.endsWith('/api/status')&&counts.legacy){
+      const status=await response.json();delete status.phoneMediaFallback;
+      return Response.json(status);
+    }
     if(url.endsWith('/api/phone/snapshot')){counts.snapshots++;if(!response.ok)console.error('snapshot failure code:',(await response.clone().json()).code);}
     if(url.endsWith('/api/phone/sync')&&response.ok&&JSON.parse(options.body).messages.length){
       counts.received++;
@@ -100,8 +104,16 @@ test('paired Android chat: provision once, offline restart, notify and sync comp
   assert.ok(!JSON.stringify(local).includes(key));assert.ok(!JSON.stringify(phone.read()).includes(key));
   assert.ok(Memory.listCards(phone.dataDir,local,roleId).some(c=>c.content===memory));
   await phone.api('/api/restore',{backup:{},confirm:true},409);
+  const epoch=phone.app.db.prepare("SELECT value FROM meta WHERE key='chatEpoch'").get().value;
+  const namespace=JSON.stringify(['paired',phone.status.appearance.installationId,phone.status.phoneProfileId,phone.status.appSessionScope,epoch]);
+  const id='p2_'+epoch+'_'+randomUUID(),row={roleId,requestId:id,phase:'sending',stamp:randomUUID(),text:'配对资料下待发'};
+  const box='/api/chat/local-outbox';
+  assert.equal((await phone.api(box,{op:'put',namespace,roleId,id,row:{...row,cookie:profile.cookie,apiKey:key}})).result,true);
   await server.stop();await phone.stop();
   const offline=await start('phone',{phoneProfile:profile});
+  assert.deepEqual((await offline.api(box,{op:'list',namespace})).result,[row]);
+  await offline.api(box,{op:'list',namespace:namespace.replace('paired','local')},409);
+  assert.equal((await offline.api(box,{op:'remove',namespace,roleId,id})).result,true);
   const notice='/api/android/notifications?name=0&preview=0';
   await offline.api('/api/engine/jobs/save',{roleId,note:'只保存在本机的提醒',schedule:{type:'once',at:new Date(Date.now()+3600000).toISOString()}});
   assert.equal(offline.read().engine.jobs.filter(j=>j.note==='只保存在本机的提醒').length,1);
@@ -312,15 +324,16 @@ test('paired media is opt-in, bidirectional, localizes bytes and never retries a
   assert.equal(server.read().roles[0].id,roleId);
 });
 
-test('text-only remains the default and enabling attachment sync cannot sweep prior private media into either side',async t=>{
-  const {phone,server,profile,pair}=await devices(t);
+test('default attachment sync downgrades silently and never sweeps either old attachment window',async t=>{
+  const {phone,server,profile,pair,counts}=await devices(t);
+  counts.legacy=true;
   const send=target=>append(target,(s,r)=>S.message(s,r,'user',Media.saveImage(target.dataDir,png),'image'));
   const p=send(phone),q=send(server);
   const normal=append(phone,(s,r)=>S.message(s,r,'user','你好'));
   await wake(phone);await until(()=>lookup(server,normal),'ordinary text');
   assert.ok(!lookup(phone,q)&&!lookup(server,p));
   const late=send(phone);await phone.stop();
-  const later=send(server);Object.assign(profile,{localToken:hex(),syncMedia:true});
+  const later=send(server);counts.legacy=false;Object.assign(profile,{localToken:hex(),syncMedia:true});
   const enabled=await pair();
   const fresh=send(enabled),freshRemote=send(server);
   await wake(enabled);await until(()=>lookup(server,fresh)&&lookup(enabled,freshRemote),'only new pictures');
@@ -329,7 +342,7 @@ test('text-only remains the default and enabling attachment sync cannot sweep pr
   await enabled.stop();Object.assign(profile,{localToken:hex(),syncMedia:false});
   const disabled=await pair(),privatePic=send(disabled),after=append(disabled,(s,r)=>S.message(s,r,'user','后续文字'));
   await wake(disabled);await until(()=>lookup(server,after),'text after opt-out');
-  assert.ok(!lookup(server,privatePic));
+  assert.ok(lookup(server,privatePic));
 });
 
 test('a recall during an outstanding sync queues its own exchange without an extra wake',async t=>{
@@ -369,4 +382,86 @@ test('initial phone copy keeps text despite missing and corrupt historical image
   for(const row of rows)assert.ok(lookup(phone,row)?.meta?.expired);
   assert.equal((await statusOf(phone)).unavailable,2);
   assert.equal(await fs.readFile(file.path,'utf8'),'damaged fixture');
+});
+
+test('1C reverse read in empty and nonempty sync keeps L and B and withdraws only A',async t=>{
+  const f=await pairing(t),server=await f.start('server');
+  const roleId=server.read().roles[0].id;
+  const {settings:{ai}}=await server.api('/api/state');
+  ai.sources.push({id:'qa-relay',name:'测试',baseUrl:relay,key,builtin:false});
+  ai.models.push({id:'qa-chat',sourceId:'qa-relay',model:'qa',kind:'chat',capabilities:['text'],maxContextTokens:32000});
+  ai.assign.chat='qa-chat';await server.api('/api/engine/models',{ai});
+  const profile={origin:server.origin,cookie:server.cookie,key:hex(),localToken:hex(),session:server.status.appSessionScope,dataVersion:server.status.phoneDataVersion,installationId:server.status.appearance.installationId};
+  const phone=await f.start('phone',{phoneProfile:profile});
+  const send=async(device,text)=>{
+    const before=device.read().messages.at(-1).id;
+    await device.api('/api/chat',{roleId,text,requestId:randomUUID()});
+    await until(()=>{const m=device.read().messages.at(-1);return m.id!==before&&m.sender==='assistant'&&m.content===answer;},text);
+    return device.read().messages.at(-1);
+  };
+  const L=await send(phone,'本机 L'),A=await send(server,'来信 A');
+  await wake(phone);await until(()=>lookup(phone,A),'A arrived');
+  assert.equal(phone.read().roles[0].unread,2);
+  const read=async m=>server.api('/api/action',{type:'conversation.read',payload:{roleId,throughMessageId:m.id}});
+  await read(A);
+  const B=await send(server,'来信 B');await wake(phone);await until(()=>lookup(phone,B),'B arrived');
+  const inbox=async()=> (await phone.api('/api/android/notifications?stack=1&name=0')).conversations.find(r=>r.id===roleId);
+  assert.equal(phone.read().roles[0].unread,2);
+  assert.deepEqual((await inbox()).unreadIds,[B.id,L.id]);
+  await phone.api('/api/action',{type:'message.delete',payload:{id:A.id}});
+  assert.equal(phone.read().roles[0].unread,2,'deleting acknowledged A cannot consume local L');
+  assert.deepEqual((await inbox()).unreadIds,[B.id,L.id]);
+  const revision=phone.read().revision;await read(B);await wake(phone);
+  await until(()=>phone.read().roles[0].unread===1,'empty round read');
+  assert.ok(phone.read().revision>revision);assert.deepEqual((await inbox()).unreadIds,[L.id]);
+  await wake(phone);await pause(350);assert.equal(phone.read().roles[0].unread,1);
+  await phone.api('/api/action',{type:'conversation.read',payload:{roleId,throughMessageId:L.id}});
+  assert.equal(phone.read().roles[0].unread,0);
+});
+test('1C oversized image and missing voice keep searchable descriptions, IDs and quotes, no original bytes',async t=>{
+  const {phone,server}=await devices(t);
+  const ref=Media.saveImage(server.dataDir,png);
+  await fs.truncate(path.join(server.dataDir,'media',ref.split('/').at(-1)),8*1024*1024+1);
+  const [pic,vo]=append(server,(s,r)=>{
+    const picture=S.message(s,r,'user',ref,'image',{meta:{caption:'窗外的晚霞'}});
+    return [picture,S.message(s,r,'user','','voice',{meta:{durationMs:880,audio:'/api/media/'+'a'.repeat(64)+'.wav',transcript:'天黑了',quote:S.quote(s,r.id,picture.id)}})];
+  });
+  await wake(phone);await until(()=>lookup(phone,vo),'media stub');
+  const image=lookup(phone,pic),voice=lookup(phone,vo);
+  assert.equal(image.type,'image');assert.equal(image.content,'');assert.equal(image.meta.caption,'窗外的晚霞');
+  assert.equal(image.meta.expired.reason,'tooLarge');assert.equal(voice.meta.expired.reason,'missing');
+  assert.equal(voice.meta.quote.messageId,pic.id);assert.equal(voice.meta.quote.expired.reason,'tooLarge');
+  assert.equal(voice.meta.transcript,'天黑了');assert.equal(voice.meta.durationMs,880);
+  assert.doesNotMatch(JSON.stringify([image,voice]),/\/api\/media|base64/);
+  const backup=await phone.api('/api/backup');
+  const restored=S.validateBackup(backup,phone.read(),{restore:true});
+  assert.equal(restored.messages.find(m=>m.id===pic.id).meta.expired.reason,'tooLarge');
+});
+
+for(const count of [192,193,385])test('idle read probes rotate at 60 seconds and reach final ID '+count,async t=>{
+  const delays=[],original=setTimeout;
+  t.mock.method(globalThis,'setTimeout',(fn,ms,...args)=>{
+    if(new Error().stack.includes('phone-sync.cjs:')&&[250,60000].includes(ms)){
+      delays.push(ms);return original(fn,60000,...args);
+    }
+    return original(fn,ms,...args);
+  });
+  const {server,phone,roleId}=await devices(t);
+  const last=server.read().messages.find(m=>m.sender==='assistant'&&m.content===history);
+  await server.api('/api/action',{type:'conversation.read',payload:{roleId,throughMessageId:last.id}});
+  const db=phone.app.db,insert=db.prepare('INSERT INTO phone_unread(id,role_id,remote) VALUES(?,?,1)');
+  db.exec('BEGIN');
+  for(let i=1;i<count;i++)insert.run(randomUUID(),roleId);
+  insert.run(last.id,roleId);db.exec('COMMIT');
+  const pending=()=>!!db.prepare('SELECT 1 FROM phone_unread WHERE id=?').get(last.id);
+  delays.length=0;
+  for(let i=0;i<Math.ceil(count/192);i++){
+    assert.ok(pending());await wake(phone);
+    await until(()=>delays.length>i,'next idle interval');
+    assert.equal(delays[i],60000);
+  }
+  assert.equal(pending(),false);
+  assert.equal(db.prepare('SELECT count(*) n FROM phone_unread WHERE remote=1').get().n,count-1);
+  await wake(phone);await until(()=>delays.length>Math.ceil(count/192),'idle after final receipt');
+  assert.ok(delays.every(ms=>ms===60000));
 });

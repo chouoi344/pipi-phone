@@ -19,9 +19,9 @@ function fixture(){
   const quote=reply.meta.quote;quote.content='';delete quote.image;delete quote.modelImage;quote.expired={kind:'image',at};
   return {state,role,target,image,text,voice,reply};
 }
-function restore(state){return S.validateBackup({format:'pipi-phone',version:1,state:S.backupState(state)},S.initial());}
+function restore(state){return S.validateBackup({format:'pipi-phone',version:1,dataVersion:1,state:S.backupState(state)},S.initial());}
 function rejected(state,change){
-  const backup={format:'pipi-phone',version:1,state:S.backupState(state)};change(backup.state);
+  const backup={format:'pipi-phone',version:1,dataVersion:1,state:S.backupState(state)};change(backup.state);
   assert.throws(()=>S.validateBackup(backup,S.initial()),error=>error.code==='VALIDATION'&&error.status===400);
 }
 
@@ -92,12 +92,12 @@ test('existing merged snapshots containing expired media restore but cannot be f
   assert.throws(()=>S.apply(restored,'message.forward',{targetRoleId:f.target.id,ids:[saved.id],mode:'merged'}),/已过期.*不能转发/);
 });
 
-test('new retention defaults to thirty days, preserves supported backup values and rejects unsupported choices',()=>{
-  assert.equal(S.initial().settings.mediaRetentionDays,30);
+test('new retention defaults to forever, preserves supported backup values and rejects unsupported choices',()=>{
+  assert.equal(S.initial().settings.mediaRetentionDays,'forever');
   const {state}=fixture();
   for(const days of [7,30,90,'forever']){state.settings.mediaRetentionDays=days;assert.equal(restore(state).settings.mediaRetentionDays,days);}
   const old=S.backupState(state);delete old.settings.mediaRetentionDays;const current=S.initial();current.settings.mediaRetentionDays=90;
-  assert.equal(S.validateBackup({format:'pipi-phone',version:1,state:old},current).settings.mediaRetentionDays,7);
+  assert.equal(S.validateBackup({format:'pipi-phone',version:1,state:old},current).settings.mediaRetentionDays,'forever');
   for(const days of [0,1,365,'7',null,true,{}])rejected(state,s=>{s.settings.mediaRetentionDays=days;});
 });
 

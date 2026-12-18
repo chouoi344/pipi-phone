@@ -62,7 +62,7 @@ test('reflection switched off and back on while awaiting the model cannot write 
   assert.equal(store.formatProfileText(store.getProfile(dataDir,state,roleId)),'');
 });
 
-test('idle reflection failure waits before retrying, leaving the next tick available for another friend',async t=>{
+test('idle reflection failure retires its batch, leaving the next tick available for another friend',async t=>{
   const f=fixture(t),{state}=f;
   const at=Date.now(),attempts=[];
   state.settings.ai={models:[{id:'chat',sourceId:'s',model:'fixture-chat'}],sources:[{id:'s',baseUrl:'https://provider.invalid',key:'fixture'}],assign:{chat:'chat'}};
@@ -80,6 +80,6 @@ test('idle reflection failure waits before retrying, leaving the next tick avail
   for(let i=0;i<4;i++)await tick(at+i*1000);
   assert.deepEqual(attempts,state.roles.map(r=>r.id));
   assert.equal(state.engine.data.memory.lastError.roleId,state.roles[0].id);
-  await tick(state.engine.data.memory.cursors[state.roles[0].id].retryAt);
-  assert.equal(attempts.length,3);
+  await tick(at+86400000);
+  assert.equal(attempts.length,2);
 });

@@ -26,6 +26,7 @@ async function scenario(browser,width,skin){
     if(mode==='normal'&&control.gate){control.release();control.gate=null;}
     if(mode==='reject'){res.writeHead(400,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'未送达服务器'}));return;}
    }
+   if(control.gate&&req.url==='/api/chat/receipts'){control.release();control.gate=null;}
    if(control.gate&&/^\/api\/(?:sync|state|messages)(?:\?|$)/.test(req.url))await control.gate;
    const next=http.request({hostname:'127.0.0.1',port:app.server.address().port,path:req.url,method:req.method,headers:req.headers},response=>{
     if(mode==='drop'||mode==='missing'){
@@ -43,7 +44,7 @@ async function scenario(browser,width,skin){
   const shot=async name=>{if(name==='keepalive-lite')await page.evaluate(()=>{for(let node=document.querySelector('#view .android-keepalive-card')?.parentElement;node&&node!==document.body;node=node.parentElement)node.scrollTop=0;});await settle(page);await page.screenshot({path:path.join(out,`${skin}-${width}-${name}.png`),scale:'css'});};
   const show=async(p,name,arg)=>{await p.evaluate(({name,arg})=>Pipi.showView(name,arg),{name,arg});await p.locator('#view[data-route="'+name+'"]').waitFor();if(name==='chat')await p.locator('#compose-text').waitFor();await settle(p);};
   const check=async(name,fn)=>{try{const detail=await fn();checks.push({name,passed:true,...detail});console.log('PASS',skin,width,name);}catch(error){console.error(error);fs.writeFileSync(path.join(out,`${skin}-${width}-check-failure.json`),JSON.stringify({name,error:error.stack,checks,requests,pages:await Promise.all(context.pages().map(async p=>({url:p.url(),body:await p.locator('body').innerText()})))},null,2));throw error;}};
-  const physicalCounts=(p,scope)=>p.evaluate(scope=>new Promise((resolve,reject)=>{const request=indexedDB.open('pipi-cache-'+scope,2);request.onerror=()=>reject(request.error);request.onsuccess=()=>{const db=request.result,tx=db.transaction(['meta','messages','drafts'],'readonly'),counts={};for(const name of ['meta','messages','drafts']){const count=tx.objectStore(name).count();count.onsuccess=()=>counts[name]=count.result;}tx.oncomplete=()=>{db.close();resolve(counts);};tx.onabort=()=>{db.close();reject(tx.error);};};}),scope);
+  const physicalCounts=(p,scope)=>p.evaluate(scope=>new Promise((resolve,reject)=>{const request=indexedDB.open('pipi-cache-'+scope);request.onerror=()=>reject(request.error);request.onsuccess=()=>{const db=request.result,tx=db.transaction(['meta','messages','drafts'],'readonly'),counts={};for(const name of ['meta','messages','drafts']){const count=tx.objectStore(name).count();count.onsuccess=()=>counts[name]=count.result;}tx.oncomplete=()=>{db.close();resolve(counts);};tx.onabort=()=>{db.close();reject(tx.error);};};}),scope);
   await page.goto(origin);await page.locator('#dismiss-notice').click();await page.locator('.first-notice').waitFor({state:'detached'});await page.locator('[name=displayName]').fill('本机离线草稿');for(const name of ['password','confirmPassword'])await page.locator('[name='+name+']').fill('OfflineOnly_2026!');await page.locator('#auth-form [type=submit]').click();await page.locator('[data-open-chat]').first().waitFor();
   await page.evaluate(async({code,skin})=>{PipiSkins.configure(await Pipi.api('/api/appearance/waterdrop',{code}));await PipiSkins.select(skin);PipiSkins.selectGlass('lite');await PipiStateSync.client.persist();await PipiPageState.flush();},{code:activation.code,skin});await page.waitForFunction(()=>navigator.serviceWorker.controller);
   assert.equal(await page.locator('html').getAttribute('data-skin'),skin,'requested skin must actually be active');
@@ -67,11 +68,12 @@ async function scenario(browser,width,skin){
       window.PipiAndroidPage=PipiPageState;
       window.__pipiKeepalive=true;
       const legacyPrompt=window.prompt;
-      window.__device={notificationsEnabled:false,permissionAllowed:false,channelReady:false,notificationChannelSupported:true,channelImportance:4,supportsNotificationTest:true,nameEnabled:false,lockscreenDetailEnabled:false,bubblesSupported:true,bubblesEnabled:false,localMode:true,notificationsStatus:'已关闭'};
+      window.__device={notificationsEnabled:false,permissionAllowed:false,channelReady:false,notificationChannelSupported:true,channelImportance:4,supportsNotificationTest:true,nameEnabled:false,lockscreenDetailEnabled:false,foregroundAlerts:true,foregroundSound:true,foregroundVibration:true,localMode:true,notificationsStatus:'已关闭'};
       window.prompt=(message,raw)=>{
         const res=JSON.parse(legacyPrompt(message,raw)),cmd=JSON.parse(raw);
         if(cmd.action==='open')return JSON.stringify(res);
-        if(cmd.action==='toggle')__device.notificationsEnabled=cmd.enabled&&__device.permissionAllowed;
+        if(['foregroundSound','foregroundVibration'].includes(cmd.action))__device[cmd.action]=cmd.enabled;
+        if(cmd.action==='toggle'){__device.notificationsEnabled=cmd.enabled&&__device.permissionAllowed;__device.notificationsStatus=__device.notificationsEnabled?'已开启':'已关闭';}
         return JSON.stringify({...res,...__device});
       };
     });
@@ -82,6 +84,12 @@ async function scenario(browser,width,skin){
     const toggle=page.locator('#view [data-keepalive-notifications]'),send=page.locator('#view [data-keepalive-test]'),guide=page.locator('#view .keepalive-help');
     await settle(page);
     await toggle.waitFor();
+    const sound=page.locator('[data-foreground-alert="foregroundSound"]'),vibrate=page.locator('[data-foreground-alert="foregroundVibration"]');
+    assert.ok(await sound.isChecked()&&await vibrate.isChecked());
+    await sound.uncheck();assert.ok(await vibrate.isChecked());await vibrate.uncheck();
+    assert.deepEqual(await page.evaluate(()=>[__device.foregroundSound,__device.foregroundVibration]),[false,false]);
+    await sound.check();assert.equal(await vibrate.isChecked(),false);
+    await vibrate.check();
     assert.ok(await send.isDisabled());
     assert.equal(await page.locator('#view [data-keepalive-step=notification_channel]').innerText(),'系统通知权限');
     assert.ok(await guide.evaluate(el=>el.open));assert.equal(await guide.locator('.keepalive-step').first().isVisible(),true);
@@ -126,23 +134,26 @@ async function scenario(browser,width,skin){
    const editor=page.locator('#view #compose-text');
    await editor.fill('甲离线保存');
    await page.locator('#view #compose-form [type=submit]').evaluate(button=>button.click());
-   assert.equal(await editor.innerText(),'甲离线保存');assert.equal(requests.length,0);
+   await page.locator('#view [data-failed-send]').waitFor();
+   assert.equal(await editor.innerText(),'');assert.equal(requests.length,0);
    await show(page,'chat',roleIds[1]);await editor.fill('乙离线保存');
    await page.evaluate(()=>PipiPageState.flush());
    await page.reload({waitUntil:'domcontentloaded'});
    await page.waitForFunction(()=>window.Pipi?.getState()?.roles.length===2&&Pipi.isReadOnly());
-   await show(page,'chat',roleIds[0]);assert.equal(await editor.innerText(),'甲离线保存');
+   await show(page,'chat',roleIds[0]);assert.equal(await editor.innerText(),'');
+   await page.locator('#view [data-failed-send]').waitFor();
+   assert.match(await page.locator('#view .delivery-error').innerText(),/甲离线保存/);
    await show(page,'chat',roleIds[1]);assert.equal(await editor.innerText(),'乙离线保存');
    await shot('offline-reloaded');await context.setOffline(false);
    await page.evaluate(()=>Pipi.reconnect());await page.waitForFunction(()=>!Pipi.isReadOnly());
    assert.equal(await editor.innerText(),'乙离线保存');assert.equal(requests.length,0);
    await page.locator('#view #compose-form [type=submit]').evaluate(button=>{button.click();button.click();});
-   await page.waitForFunction(()=>!document.querySelector('#view [data-pending-id]'));
+   await page.waitForFunction(()=>Pipi.getState().messages.some(m=>m.sender==='user'&&m.content==='乙离线保存'));
    assert.equal(requests.length,1);assert.equal(requests[0].text,'乙离线保存');
    return {retainedFriends:2,automaticPosts:0,manualPosts:1};
   });
   const countStored=text=>app.db.prepare("SELECT count(*) AS n FROM messages WHERE sender='user' AND json_extract(json,'$.content')=?").get(text).n;
-  for(const mode of ['reject','missing'])await check(mode==='reject'?'unsent message remains editable alongside a new draft':'retry without a receipt reuses the original ID after server commit',async()=>{
+  for(const mode of ['reject','missing'])await check(mode==='reject'?'unsent message remains editable alongside a new draft':'retry reconciles the original ID after server commit without another post',async()=>{
    const text='消息重试 '+mode,editor=page.locator('#view #compose-text'),next='下一条草稿 '+mode;
    control.mode=mode;
    // Delay read receipts until the user retries so that a fast sync cannot
@@ -165,7 +176,7 @@ async function scenario(browser,width,skin){
    }else await page.getByRole('button',{name:'重试',exact:true}).click();
    await failed.waitFor({state:'detached'});
    await page.waitForFunction(()=>!document.querySelector('#view [data-pending-id]'));
-   assert.equal(requests.length,start+2);assert.equal(requests.at(-1).requestId,original);
+   assert.equal(requests.length,start+(mode==='missing'?1:2));assert.equal(requests.at(-1).requestId,original);
    assert.equal(countStored(text),1);assert.equal(await editor.innerText(),next);
    return {stored:1,originalIdReused:true,nextDraftRetained:true};
   });
@@ -174,7 +185,8 @@ async function scenario(browser,width,skin){
    control.mode='drop';control.droppedStatus=null;
    await editor.fill(text);await page.locator('#view #compose-form [type=submit]').click();
    await editor.fill(next);
-   await page.waitForFunction(()=>!document.querySelector('#view [data-pending-id]'));
+   await page.waitForFunction(()=>!document.querySelector('#view [data-pending-id]')&&!!document.querySelector('#view [data-failed-send],#view [data-message].mine'));
+   await page.waitForFunction(text=>Pipi.getState().messages.some(m=>m.content===text)||!!document.querySelector('#view [data-failed-send]'),text);
    assert.equal(control.droppedStatus,200);control.mode='normal';
    await page.evaluate(()=>Pipi.reconnect());await page.waitForFunction(()=>!Pipi.isReadOnly());
    const ids=new Set(requests.filter(item=>item.text===text).map(item=>item.requestId));

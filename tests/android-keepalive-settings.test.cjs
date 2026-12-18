@@ -21,8 +21,88 @@ test('real KeepaliveSettings Java selects all OEM profiles, changes the actual p
   'com/pipiphone/app/AppMode.java':'package com.pipiphone.app;final class AppMode {static boolean local;static boolean isLocal(android.content.Context context){return local;}}',
   'com/pipiphone/app/MainActivity.java':'package com.pipiphone.app;public class MainActivity extends android.content.Context {public boolean denyBattery,denyBatteryList,denyChannel,denyAppNotifications,denyAll;public final java.util.List<android.content.Intent> intents=new java.util.ArrayList<>();public final java.util.List<String> actions=new java.util.ArrayList<>();public final java.util.Set<String> components=new java.util.HashSet<>();boolean toggleNotificationsFromPage(boolean enabled){PhoneNotifications.enabled=enabled;return enabled;}public void startActivity(android.content.Intent intent){actions.add(intent.action);intents.add(intent);if(denyChannel&&android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS.equals(intent.action))throw new android.content.ActivityNotFoundException();if(denyAppNotifications&&android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS.equals(intent.action))throw new android.content.ActivityNotFoundException();if(denyBatteryList&&android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS.equals(intent.action))throw new android.content.ActivityNotFoundException();if(denyAll)throw new android.content.ActivityNotFoundException();if(intent.component!=null&&!components.contains(intent.component.value))throw new android.content.ActivityNotFoundException();if(denyBattery&&android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS.equals(intent.action))throw new SecurityException();}}',
   'com/pipiphone/app/FcmTransport.java':'package com.pipiphone.app;final class FcmTransport {static boolean active(android.content.Context context){return false;}}',
+  'com/pipiphone/app/ForegroundAlerts.java':'package com.pipiphone.app;final class ForegroundAlerts { static final java.util.Map<String,Boolean> flags=new java.util.HashMap<>();static void set(android.content.Context c,String k,boolean v){flags.put(k,v);}static boolean enabled(android.content.Context c,String k){return flags.getOrDefault(k,true);} }',
   'com/pipiphone/app/PhoneNotifications.java':'package com.pipiphone.app;final class PhoneNotifications {static final String MESSAGE_CHANNEL="pipi_chat_messages_v2";static long lastCheck(android.content.Context context){return 123;}static long lastTest(android.content.Context context){return 456;}static String sendTest(android.content.Context context){return "";}static boolean canNotify(android.content.Context context){return context.notifications.enabled;}static boolean preview=true,name=true;static void setDetailsEnabled(android.content.Context context,boolean value){preview=name=lockscreenDetail=value;changes++;}static boolean nameEnabled(android.content.Context context){return name;}static void setNameEnabled(android.content.Context context,boolean value){name=value;changes++;}static boolean lockscreenDetail=true;static boolean bubbles=true;static boolean enabled=true;static int changes;static boolean previewEnabled(android.content.Context context){return preview;}static void setPreviewEnabled(android.content.Context context,boolean value){preview=value;changes++;}static boolean lockscreenDetailEnabled(android.content.Context context){return lockscreenDetail;}static void setLockscreenDetailEnabled(android.content.Context context,boolean value){lockscreenDetail=value;changes++;}static boolean bubblesSupported(){return android.os.Build.VERSION.SDK_INT>=30;}static boolean bubblesEnabled(android.content.Context context){return bubblesSupported()&&bubbles;}static void setBubblesEnabled(android.content.Context context,boolean value){bubbles=value;changes++;}static boolean isEnabled(android.content.Context context){return enabled;}static String status(android.content.Context context){return enabled?"本机后台运行中":"已关闭";}}'
  };
  try{fs.mkdirSync(classes);const files=[];for(const [name,body]of Object.entries(stubs)){const target=path.join(dir,name);fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,body);files.push(target);}files.push(path.join(root,'android/app/src/main/java/com/pipiphone/app/KeepaliveSettings.java'),path.join(root,'android/tests/KeepaliveSettingsTest.java'));execFileSync(binary('javac'),['-encoding','UTF-8','-cp',jar,'-d',classes,...files],{encoding:'utf8'});const output=execFileSync(binary('java'),['-cp',classes+path.delimiter+jar,'com.pipiphone.app.KeepaliveSettingsTest'],{encoding:'utf8'});assert.match(output,/PASS checks=\d+/);console.log(output.trim());}
  finally{assert.equal(path.dirname(dir),os.tmpdir());assert.match(path.basename(dir),/^pipi-keepalive-java-/);fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test('production ForegroundAlerts respects Android sound, device focus, interruption settings and system dedup',{skip:!fs.existsSync(binary('javac'))},()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-alert-java-'));
+ // Compile the native implementation against deterministic Android service doubles.
+ const stubs={
+  'android.content.Context':'public class Context {public Context getApplicationContext(){return this;}}',
+  'android.app.Activity':`public class Activity extends android.content.Context {
+    public boolean focused=true;public boolean hasWindowFocus(){return focused;}
+    public final java.util.Map<Class<?>,Object> services=new java.util.HashMap<>();
+    public <T> T getSystemService(Class<T> type){return type.cast(services.get(type));}
+  }`,
+  'android.app.KeyguardManager':'public class KeyguardManager { public boolean locked;public boolean isKeyguardLocked(){return locked;} }',
+  'android.app.NotificationManager':'public class NotificationManager {public static final int INTERRUPTION_FILTER_ALL=1;public int mode=1;public int getCurrentInterruptionFilter(){return mode;} }',
+  'android.os.SystemClock':'public class SystemClock {public static long now;public static long elapsedRealtime(){return now;}}',
+  'android.os.PowerManager':'public class PowerManager {public boolean interactive=true;public boolean isInteractive(){return interactive;}}',
+  'android.os.VibrationEffect':'public class VibrationEffect {public static VibrationEffect createOneShot(long ms,int strength){if(ms>60||strength>100)throw new AssertionError();return new VibrationEffect();}}',
+  'android.os.Vibrator':'public class Vibrator {public int hits;public boolean hasVibrator(){return true;}public void vibrate(VibrationEffect e,android.media.AudioAttributes a){hits++;}}',
+  'android.media.AudioManager':`public class AudioManager {
+    public static final int RINGER_MODE_SILENT=0,RINGER_MODE_NORMAL=2,STREAM_NOTIFICATION=5;
+    public int mode=2,volume=5;public int getRingerMode(){return mode;}
+    public int getStreamVolume(int stream){if(stream!=5)throw new AssertionError();return volume;}
+  }`,
+  'android.media.AudioAttributes':`public class AudioAttributes {
+    public static final int USAGE_NOTIFICATION=5;
+    public static class Builder {public Builder setUsage(int usage){if(usage!=5)throw new AssertionError();return this;}
+    public AudioAttributes build(){return new AudioAttributes();}}
+  }`,
+  'android.media.Ringtone':`public class Ringtone {
+    public static int hits;public void setAudioAttributes(AudioAttributes a){}public boolean isPlaying(){return false;}
+    public void stop(){}public void setLooping(boolean loop){if(loop)throw new AssertionError();}public void play(){hits++;}
+  }`,
+  'android.media.RingtoneManager':`public class RingtoneManager {
+    public static final int TYPE_NOTIFICATION=2;public static int getDefaultUri(int kind){if(kind!=2)throw new AssertionError();return kind;}
+    public static Ringtone getRingtone(android.content.Context c,int uri){if(uri!=2)throw new AssertionError();return new Ringtone();}
+  }`,
+  'com.pipiphone.app.PhoneNotifications':`final class PhoneNotifications {
+    static final PhoneNotifications shared=new PhoneNotifications();static PhoneNotifications prefs(android.content.Context c){return shared;}
+    final java.util.Map<String,Boolean> values=new java.util.HashMap<>();
+    boolean getBoolean(String key,boolean fallback){return values.getOrDefault(key,fallback);}
+    PhoneNotifications edit(){return this;}PhoneNotifications putBoolean(String key,boolean value){values.put(key,value);return this;}void apply(){}
+  }`,
+  'com.pipiphone.app.AlertDeviceTest':`import android.app.*;import android.media.*;import android.os.*;
+    public class AlertDeviceTest {
+      static Activity a=new Activity();static Vibrator v=new Vibrator();
+      static void run(String id,int sounds,int buzzes){
+        SystemClock.now+=5000;
+        ForegroundAlerts.play(a,"scope","friend",id);
+        if(Ringtone.hits!=sounds||v.hits!=buzzes)throw new AssertionError(id+" "+Ringtone.hits+" "+v.hits);
+      }
+      public static void main(String[] args){
+        AudioManager audio=new AudioManager();KeyguardManager lock=new KeyguardManager();
+        NotificationManager notifications=new NotificationManager();PowerManager power=new PowerManager();
+        for(Object obj:new Object[]{audio,lock,notifications,power,v})a.services.put(obj.getClass(),obj);
+        run("new",1,1);run("new",1,1);
+        AlertWindow.system("system");run("system",1,1);
+        lock.locked=true;run("locked",1,1);lock.locked=false;
+        a.focused=false;run("paused",1,1);a.focused=true;
+        power.interactive=false;run("screen-off",1,1);power.interactive=true;
+        notifications.mode=3;run("dnd",1,1);notifications.mode=1;
+        audio.mode=0;run("silent",1,1);audio.mode=1;run("vibrate",1,2);
+        audio.mode=2;audio.volume=0;run("zero",1,3);audio.volume=5;
+        ForegroundAlerts.set(a,"foregroundVibration",false);run("sound-only",2,3);
+        ForegroundAlerts.set(a,"foregroundSound",false);run("off",2,3);
+        ForegroundAlerts.set(a,"foregroundVibration",true);run("vibration-only",2,4);
+        System.out.println("ForegroundAlerts PASS 13 controlled cases");
+      }
+    }`
+ };
+ try{
+  const files=Object.entries(stubs).map(([id,code])=>{
+    const file=path.join(dir,...id.split('.'))+'.java';fs.mkdirSync(path.dirname(file),{recursive:true});
+    fs.writeFileSync(file,'package '+id.slice(0,id.lastIndexOf('.'))+';'+code);return file;
+  });
+  const main=path.join(root,'android/app/src/main/java/com/pipiphone/app');
+  execFileSync(binary('javac'),['-encoding','UTF-8','-d',dir,...files,path.join(main,'AlertWindow.java'),path.join(main,'ForegroundAlerts.java')],{windowsHide:true});
+  const output=execFileSync(binary('java'),['-cp',dir,'com.pipiphone.app.AlertDeviceTest'],{encoding:'utf8',windowsHide:true});
+  assert.match(output,/PASS 13 controlled cases/);console.log(output.trim());
+ }finally{fs.rmSync(dir,{recursive:true,force:true,maxRetries:3});}
 });

@@ -79,7 +79,7 @@ async function fixture(t){
     }
     assert.fail('未收到模拟渠道回复');
   }
-  return {id,roleId,read,requests,api,action,chat,schedule,failPlan:()=>{failPlan=true;}};
+  return {id,roleId,read,requests,api,action,chat,schedule,write:state=>require('./fixtures/stored-state.cjs').writeState(app.db,state),failPlan:()=>{failPlan=true;}};
 }
 
 test('P1 日程生成和调整只把我的事项交给全局渠道，私聊仍用专属渠道',async t=>{
@@ -144,4 +144,25 @@ test('P1 全量保存删专属模型后清理好友和人设，私聊和普通�
     assert.equal(S.role(saved,roleId).modelId,'');assert.equal(S.role(saved,roleId).personaModel,undefined);
     assert.equal(saved.rolePersonas.find(p=>p.id===id).modelId,'');
   }
+});
+
+test('无全局主模型时允许好友专属，停用后只认原 requestId，不借备用接收新消息',async t=>{
+  const {roleId,read,requests,api,chat,write}=await fixture(t);
+  await api('/api/engine/models/assign',{assign:{chat:'',chatFallbacks:['global']}});
+  await chat('accepted-with-personal');
+  const ai=(await api('/api/state')).settings.ai;
+  ai.models.find(m=>m.id==='personal').enabled=false;
+  await api('/api/engine/models',{ai});
+  const count=read().messages.length,calls=requests.length;
+  const body={roleId,text:'晚上好呀',requestId:'accepted-with-personal'};
+  await api('/api/chat',body);
+  const refusal=await api('/api/chat',{...body,requestId:'new-without-primary'},422);
+  assert.equal(refusal.code,'PROVIDER_UNCONFIGURED');
+  assert.equal(read().messages.length,count);
+  const snapshot=read(),failed=S.message(snapshot,S.role(snapshot,roleId),'user','待重试','text',{status:'error',error:'隔离测试'});
+  write(snapshot);
+  const retry=await api('/api/chat/retry',{messageId:failed.id},422);
+  assert.equal(retry.code,'PROVIDER_UNCONFIGURED');
+  assert.equal(read().messages.find(m=>m.id===failed.id).status,'error');
+  assert.equal(requests.length,calls);
 });

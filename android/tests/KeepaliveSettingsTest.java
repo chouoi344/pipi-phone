@@ -9,6 +9,12 @@ final class KeepaliveSettingsTest {
         for(String[] brand:brands){android.os.Build.MANUFACTURER=brand[0];JSONObject state=new JSONObject(KeepaliveSettings.handle(activity,"{\"action\":\"get\"}"));check(state.getString("brand").equals(brand[1]),"manufacturer "+brand[0]+": expected "+brand[1]+", got "+state.getString("brand"));check(state.getJSONArray("steps").length()==3,"exactly three steps");check(state.getBoolean("previewEnabled")&&state.getBoolean("nameEnabled")&&state.getBoolean("lockscreenDetailEnabled")&&state.getBoolean("supportsNotificationDetails"),"new native installation has details");}
         android.os.Build.MANUFACTURER="Google";
         JSONObject generic=new JSONObject(KeepaliveSettings.handle(activity,"{\"action\":\"get\"}"));
+        check(generic.getBoolean("foregroundAlerts")&&generic.getBoolean("foregroundSound")&&generic.getBoolean("foregroundVibration"),"sound and vibration default on");
+        JSONObject silent=new JSONObject(KeepaliveSettings.handle(activity,"{\"action\":\"foregroundSound\",\"enabled\":false}"));
+        check(!silent.getBoolean("foregroundSound")&&silent.getBoolean("foregroundVibration"),"sound is independent");
+        JSONObject quiet=new JSONObject(KeepaliveSettings.handle(activity,"{\"action\":\"foregroundVibration\",\"enabled\":false}"));
+        check(!quiet.getBoolean("foregroundSound")&&!quiet.getBoolean("foregroundVibration"),"vibration is independent");
+        check(!new JSONObject(KeepaliveSettings.handle(activity,"{\"action\":\"foregroundSound\",\"enabled\":\"true\"}")).getBoolean("ok"),"reject non-boolean values");
         check(generic.getJSONArray("steps").getJSONObject(1).getString("detail").contains("会打开应用信息")&&generic.getJSONArray("steps").getJSONObject(1).getString("detail").contains("直接跳过"),"generic autostart names the actual fallback and optional step");
         check(generic.getJSONArray("steps").getJSONObject(2).getString("title").contains("电池")&&generic.getJSONArray("steps").getJSONObject(2).getString("detail").contains("请点进「电池」"),"generic background guide names the actual battery action");
         check(generic.getBoolean("permissionAllowed")&&generic.getInt("channelImportance")==-1,"app permission and channel are distinct");

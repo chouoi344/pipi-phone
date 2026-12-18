@@ -151,6 +151,10 @@ test('失败用户行不重放、不占位，主动重发同 ID 使旧摘要失�
   const queue=[];
   const routes=require('../lib/routes/chat.cjs').create({readMeta:f.opts.getState,messageStore:{byId:id=>S.find(f.s.messages,id)},mutate:f.opts.mutate,
     rate:()=>{},stateResponse:(_req,_read,value)=>value,json:(_res,_status,value)=>value,runtime:{enqueue:(roleId,id)=>queue.push([roleId,id])}});
+  await assert.rejects(routes.postChatRetry({}, {},'isolated',{messageId:failed.id}),{code:'PROVIDER_UNCONFIGURED'});
+  assert.equal(queue.length,0);assert.equal(failed.status,'error');
+  f.s.settings.ai.sources.push({id:'isolated',baseUrl:'https://isolated.invalid/v1',key:'fixture'});
+  f.s.settings.ai.models.push({...f.model,kind:'chat'});f.s.settings.ai.assign.chat=f.model.id;
   const response=await routes.postChatRetry({}, {},'isolated',{messageId:failed.id});
   assert.equal(response.messageId,failed.id);assert.deepEqual(queue,[[f.roleId,failed.id]]);
   assert.equal(failed.status,'pending');assert.equal(failed.error,undefined);assert.equal(failed.content,'发送失败的原文');

@@ -55,3 +55,13 @@ test('storage refresh preserves an edited retention draft',async()=>{let reads=0
 
 test('P1-13: first storage entry explains the currently effective duration and its existing change entry',async()=>{for(const days of [30,7,90,'forever']){const f=fixture(async()=>report(days));await f.load();assert.match(f.ui.render(),new RegExp('cell-value">'+(days==='forever'?'永久':days+' 天')));assert.doesNotMatch(f.ui.render(),/当前生效：/);assert.match(f.ui.render(),/data-storage-choose/);}});
 test('P1-13: an unsaved chooser draft does not change the displayed effective retention',async()=>{const f=fixture(async()=>report(30));await f.load();f.choose(7);assert.doesNotMatch(f.ui.render(),/当前生效：/);assert.match(f.ui.render(),/cell-value">7 天/);assert.equal(f.calls.length,1);});
+
+test('migration card only appears while running and pressure deletion is gone',async()=>{
+  for(const status of ['running','complete','failed','skipped']){
+    const f=fixture(async()=>({...report(),migration:{status}}));await f.load();
+    assert.equal(f.ui.render().includes('旧图片和语音整理'),status==='running');
+    assert.match(f.ui.render(),/改短后，超过期限的原件会永久删除/);
+    assert.doesNotMatch(f.ui.render(),/提前清理|硬盘空间不足/);
+    f.ui.reset();
+  }
+});

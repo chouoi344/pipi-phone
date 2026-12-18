@@ -55,6 +55,7 @@ body .view-stack-layer[data-route="favorites"] > .topbar .header-leading > .back
 .section{background:#fff;margin-top:8px}
 .section-title{font-size:13px;color:#777;padding:15px 16px 8px;margin:0;font-weight:400}
 .cell{display:flex;align-items:center;min-height:52px;padding:0 16px;background:var(--bg-surface);position:relative;text-decoration:none;color:inherit;width:100%;text-align:left;min-width:0}
+.cell:disabled{opacity:.52;cursor:default}
 .cell>:not([hidden])~:not([hidden]){margin-left:16px}
 .cell:after{content:"";position:absolute;height:0.5px;bottom:0;left:56px;right:0;background:var(--line)}
 .cell:last-child:after{display:none}

@@ -242,7 +242,7 @@ test('real v0.14.5 backup imports all retained fields, explicit sleep profile an
   assert.ok(farm);
   assert.equal(Object.hasOwn(restored,'farm'),false);
   assert.equal(Object.hasOwn(exported,'farm'),false);
-  assertLegacyFields(exported,retained);
+  assertLegacyFields(exported,{...retained,settings:{...retained.settings,mediaRetentionDays:'forever'}});
   assert.ok(restored.roles.every(role=>!Object.hasOwn(role,'sampleDialogs')));assert.equal(restored.rolePersonas[0].prompt,'  人设原文第一行\n第二行保留末尾空格  ');
   const [first,second]=restored.roles;assert.equal(restored.engine.data.schedule.roleSettings[first.id].sleepProfile,'night_owl');assert.equal(restored.engine.data.schedule.roleSettings[second.id].sleepProfile,'free');
   assert.equal(M.resolve(restored,'chat',{role:first}).id,'legacy-chat');assert.equal(first.modelId,'retired-legacy-choice');

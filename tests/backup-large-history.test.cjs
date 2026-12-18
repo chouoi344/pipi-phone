@@ -42,7 +42,7 @@ function digestMessages(app){
   return {count,sha256:hash.digest('hex')};
 }
 async function launch(t,directory,name){
-  const dataDir=path.join(directory,name),app=createApp({dataDir,host:'127.0.0.1',port:0,mediaTimers:false,initialState:seed,providerUrlAllowlist:[]});
+  const dataDir=path.join(directory,name),app=createApp({dataDir,host:'127.0.0.1',port:0,mediaTimers:false,demoModel:true,initialState:seed,providerUrlAllowlist:[]});
   t.after(()=>app.close());
   await app.listen();const origin='http://127.0.0.1:'+app.server.address().port;let cookie='',csrf='';
   async function raw(route,body,type='application/json'){

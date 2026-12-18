@@ -575,3 +575,15 @@ test('the foreground notice adapter itself supplies confirmation before page-sta
   assert.equal(vars.adapter.isSessionConfirmed(),false);
   vars.sessionConfirmed=true;assert.equal(vars.adapter.isSessionConfirmed(),true);
 });
+
+test('1C foreground alerts use a confirmed session port and only the newest eligible message of a batch',()=>{
+  const f=fixture({sessionResume:true,sessionEvents:true,token:'cursor-document',confirmed:true});
+  f.api.beginSession(scope);const peer=cursorPort(f,true,true);
+  const alerts=()=>peer.sent.filter(x=>x.action==='foreground-alert');
+  const batch=noticeBatch(f);
+  f.route({name:'chat',arg:'甲'});
+  batch('甲乙乙丙丁',{'丙':{muted:true},'丁':{unread:0}});
+  assert.deepEqual(alerts().map(r=>[r.scope,r.roleId,r.id]),[[scope,'乙','m2']]);
+  batch('');f.document.hidden=true;batch('乙');f.document.hidden=false;
+  f.confirmed(false);batch('乙');assert.equal(alerts().length,1);
+});

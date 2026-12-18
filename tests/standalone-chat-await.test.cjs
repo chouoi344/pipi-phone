@@ -12,7 +12,7 @@ async function until(check){const end=Date.now()+5000;while(Date.now()<end){if(c
 async function fixture(t){
   const dataDir=fs.mkdtempSync(path.join(process.env.PIPI_TEST_OUTPUT_ROOT||require('node:os').tmpdir(),'pipi-chat-await-'));
   function initialState(){const state=S.initial();for(const module of Registry.modules)if(module.settings.some(field=>field.key==='enabled'))state.settings.modules[module.id]={...Registry.values(state,module.id),enabled:false};return state;}
-  const app=createApp({dataDir,host:'127.0.0.1',port:0,trustProxy:'',initialState,providerUrlAllowlist:[],mediaTimers:false,resetPassword:false,updates:{updateDir:''},fcm:{credentialFile:''}});
+  const app=createApp({dataDir,demoModel:true,host:'127.0.0.1',port:0,trustProxy:'',initialState,providerUrlAllowlist:[],mediaTimers:false,resetPassword:false,updates:{updateDir:''},fcm:{credentialFile:''}});
   const prepare=Images.prepare;let release;const held={entered:0,promise:new Promise(resolve=>{release=resolve;})};
   t.mock.method(Images,'prepare',async(...args)=>{held.entered++;await held.promise;return prepare(...args);});
   t.after(async()=>{release();await app.close();});

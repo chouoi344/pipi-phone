@@ -18,12 +18,6 @@ test('ordinary and FCM APKs share API 29 and NewApi lint remains an error',()=>{
   assert.match(main,/if \("recover-local"\.equals\(action\)\)[\s\S]*?startLocalNode\(false\)/);
 });
 
-test('DirectRelayClient compiles against Java 8 library APIs',{skip:!available},()=>{
-  const output=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-relay-java8-'));
-  try{execFileSync(path.join(jdk,'bin','javac'),['--release','8','-encoding','UTF-8','-cp',jar,'-d',output,path.join(root,'android/app/src/main/java/com/pipiphone/app/DirectRelayClient.java')],{stdio:'pipe',windowsHide:true});}
-  finally{fs.rmSync(output,{recursive:true,force:true});}
-});
-
 test('production local-node recovery survives HTTP shutdown timeout and stale owner completion',{skip:!available,timeout:60000},()=>{
   const output=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-local-node-recovery-')),production=path.join(root,'android/app/src/main/java/com/pipiphone/app');
   const stubs={

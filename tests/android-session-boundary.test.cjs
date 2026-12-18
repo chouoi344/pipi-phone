@@ -24,7 +24,7 @@ public final class NativeSessionBoundaryTest {
  static final class Uri {final String value;Uri(String v){value=v;}static Uri parse(String v){return new Uri(v);}}
  static final class WebMessage {final String data;final WebMessagePort[] ports;WebMessage(String d){this(d,new WebMessagePort[0]);}WebMessage(String d,WebMessagePort[] p){data=d;ports=p;}String getData(){return data;}}
  static final class WebMessagePort {WebMessageCallback callback;boolean closed;final List<WebMessage> replies=new ArrayList<>();void close(){closed=true;}void setWebMessageCallback(WebMessageCallback v){callback=v;}void postMessage(WebMessage value){check(!closed,"closed ports cannot reply");replies.add(value);}void deliver(String data){callback.onMessage(this,new WebMessage(data));}static abstract class WebMessageCallback{public abstract void onMessage(WebMessagePort source,WebMessage message);}}
- static final class WebView {String url="http://127.0.0.1:12345/";int offers,clears;Uri target;WebMessage offered;final List<String> scripts=new ArrayList<>();String getUrl(){return url;}WebMessagePort[] createWebMessageChannel(){return new WebMessagePort[]{new WebMessagePort(),new WebMessagePort()};}void postWebMessage(WebMessage v,Uri u){offers++;target=u;offered=v;}void clearCache(boolean disk){check(disk,"clear disk cache");clears++;}void evaluateJavascript(String js,Object callback){scripts.add(js);}}
+ static final class WebView {boolean focused=true;boolean hasWindowFocus(){return focused;}String url="http://127.0.0.1:12345/";int offers,clears;Uri target;WebMessage offered;final List<String> scripts=new ArrayList<>();String getUrl(){return url;}WebMessagePort[] createWebMessageChannel(){return new WebMessagePort[]{new WebMessagePort(),new WebMessagePort()};}void postWebMessage(WebMessage v,Uri u){offers++;target=u;offered=v;}void clearCache(boolean disk){check(disk,"clear disk cache");clears++;}void evaluateJavascript(String js,Object callback){scripts.add(js);}}
  static final class TrustedOrigin {final String value="http://127.0.0.1:12345";boolean isAppPage(String url){return (value+"/").equals(url);}}
  static final class AssetBundle {String token="document-one";boolean allowed=true,rechecking;boolean ownsMicrophoneToken(String v){return token!=null&&token.equals(v);}boolean allowsBusiness(){return allowed;}boolean beginReverification(){if(rechecking)return false;rechecking=true;return true;}String currentDocumentToken(){return token;}}
  static final class Handler {final List<Runnable> pending=new ArrayList<>();int delayed,removed;void post(Runnable v){pending.add(v);}void postDelayed(Runnable v,long ms){check(ms==45001,"health lease remains 45 seconds");delayed++;}void removeCallbacks(Runnable v){removed++;}void flush(){int count=0;while(!pending.isEmpty()){check(++count<30,"bounded queued work");pending.remove(0).run();}}}
@@ -35,8 +35,6 @@ public final class NativeSessionBoundaryTest {
  final WebView web=new WebView();AssetBundle assets=new AssetBundle();final TrustedOrigin origin=new TrustedOrigin();final Handler handler=new Handler();final Preferences prefs=new Preferences();final MediaCache mediaCache=new MediaCache();WebMessagePort sessionPort;
  static final class AppMode {static boolean isLocal(Object c){return false;}}
  static final class ModeSessionCookies {static void saveLocalSession(Object c,String o){}static void clearLocalSession(Object c){}}
- static final class DirectRelayClient {void cancelAll(){}}
- final DirectRelayClient directRelay=new DirectRelayClient();
  static final class VoicePlayer { int stops; void stop(){stops++;} }
  final VoicePlayer voicePlayer=new VoicePlayer();
  int voiceCommands;boolean backInFlight,lightStatusBarIcons,lightNavigationIcons,webCanBack;final Runnable backDeadline=()->{};
@@ -48,6 +46,8 @@ public final class NativeSessionBoundaryTest {
  String mediaScope=A,mediaCookieDigest=CompatNotificationBinding.cookieDigest(COOKIE),snapshotClaim="",pendingMediaScope="",pendingFeedScope="",verifiedScope="",nativeRecordingToken;
  boolean pendingFeedConnected,warmBoot=true,mediaNetworkReady=true,paused,destroyed;long pendingFeedAt;int mediaGeneration,connectionGeneration,verifyCalls,compatibilityChecks,errors,settingsUpdates;final Runnable expireForegroundFeed=()->{};
  boolean isDestroyed(){return destroyed;}void showError(String text){errors++;}void updateSettingsStatus(){settingsUpdates++;}
+  boolean pageReady=true;
+  static final class ForegroundAlerts {static int played;static void play(Object activity,String scope,String role,String id){played++;}}
   int reconciliations;
   boolean localStartPending;
   void startLocalNode(boolean recover){}
@@ -96,6 +96,12 @@ public final class NativeSessionBoundaryTest {
     check(a.handleSessionCommand(a.command("notification-reconcile",variant==2?B:A),variant!=3,variant!=4).equals("denied"),"accepted invalid reconcile "+variant);
    }
    check(a.reconciliations==0,"unverified trigger escaped");a.paused=false;
+   String alarm=new JSONObject(a.command("foreground-alert",A)).put("roleId","friend").put("id","event").toString();
+   a.web.focused=false;a.handleSessionCommand(alarm,true,true);a.web.focused=true;
+   a.handleSessionCommand(alarm,false,true);a.handleSessionCommand(alarm.replace(A,B),true,true);
+   a.paused=true;a.handleSessionCommand(alarm,true,true);a.paused=false;
+   check(ForegroundAlerts.played==0,"background or wrong scope rang");
+   a.handleSessionCommand(alarm,true,true);check(ForegroundAlerts.played==1,"missing trusted foreground alert");
    check(a.handleSessionCommand(a.command("notification-reconcile",A),true,true).equals("queued")&&a.reconciliations==1,"current identity ignored");
    a.handleSessionCommand(a.command("clear",B),true,true);check(PhoneNotifications.alertsRevoked==0,"foreign logout revoked current alerts");
    a.handleSessionCommand(a.command("clear",A),true,true);check(PhoneNotifications.alertsRevoked==1,"logout retained alerts");

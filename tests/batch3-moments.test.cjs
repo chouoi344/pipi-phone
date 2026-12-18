@@ -72,14 +72,15 @@ test('同一活动跳过只决策一次，换活动仍能发，到顶停止，�
  assert.equal((await run('夜读')).status,'published');assert.equal(prompts.length,3);
 });
 
-test('每日决策上限计入失败重试和跳过，挡住后台排队，跨日恢复',async t=>{
+test('每日决策上限计入单次失败和跳过，挡住后台排队，跨日恢复',async t=>{
  const {s,roleId,prompts,run,opportunity}=fixture(t);
  await assert.rejects(run('读书',{text:'坏结果'}),{code:'PROVIDER_RESPONSE'});
- // Keep a single opportunity through its five-minute retry delay.
+ // The same opportunity is terminal even five minutes later.
  const first=opportunity('读书',{skip:true});
  t.mock.timers.tick(5*minute);
  first.now=Date.now();
- assert.equal((await Life.runNow(first)).status,'skipped');
+ assert.equal((await Life.runNow(first)).status,'failed');assert.equal(prompts.length,1);
+  assert.equal((await run('拍照',{skip:true})).status,'skipped');
  assert.equal((await run('散步',{skip:true})).status,'skipped');
  assert.equal((await run('做饭')).status,'decision-limit');
  let queued=0;

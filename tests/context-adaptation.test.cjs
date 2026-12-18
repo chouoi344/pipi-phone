@@ -182,12 +182,11 @@ test('当前图片不能转述时不把图片当普通文本重发，也不会�
   await assert.rejects(call(),/图片输入/);assert.equal(f.requests.length,2);
   assert.ok(!(await Models.resolveChat(f.s)).capabilities.includes('image'));
 });
-test('用户手动指定的窗口不被上游更大的数字覆盖；无结果的直接请求不重试',async t=>{
+test('用户手动指定的窗口不被上游更大的数字覆盖',async t=>{
   const f=await fixture(t,(_,res)=>reject(res,'This model\'s maximum context length is 65536 tokens.'));
   f.model.maxContextTokens=1400;f.add('user','保持手动值');
   await assert.rejects(f.run(),{code:'CONTEXT_LIMIT'});assert.equal((await Models.resolveChat(f.s)).maxContextTokens,1400);
-  let calls=0;const transport=async()=>{calls++;throw Object.assign(new Error('unknown'),{code:'DIRECT_RESULT_UNKNOWN',upstreamStatus:400,rawBody:'context_length_exceeded'});};
-  await assert.rejects(f.run({transport}),{code:'DIRECT_RESULT_UNKNOWN'});assert.equal(calls,1);
+  assert.equal(f.requests.length,1);
 });
 test('用户取消请求后，容量拒绝不再重试或切换备用',async t=>{
   const f=await fixture(t,(_,res)=>reject(res));const controller=new AbortController();
@@ -198,9 +197,8 @@ test('用户取消请求后，容量拒绝不再重试或切换备用',async t=>
 test('混合语音与文字连发后，实际发出的合并消息仍计入文字与本轮背景',async t=>{
   const f=await fixture(t,(_,res)=>send(res,ok(),200));
   const voice=f.add('user','[语音]');voice.type='voice';voice.meta={transcript:'一起去吗'};
-  f.add('user','后续内容'.repeat(250));let sent;
-  const transport=async(c,path,{body})=>{sent=body;return ok();};
-  await f.run({transport});const last=sent.messages.at(-1);
+  f.add('user','后续内容'.repeat(250));
+  await f.run();const last=f.requests.at(-1).messages.at(-1);
   assert.match(last.content,/<turn_context>[\s\S]*<\/turn_context>\n一起去吗（语音）\n后续内容/);
   assert.equal(P.estimate(last),P.estimate(last.content));
 });
@@ -349,4 +347,30 @@ test('用户主动咨询外部日历或未提供日程工具时保留原答复',
   assert.equal(await f.run({tools:[{type:'function',function:{name:'query_life_schedule'}}]}),answer);
   f.add('user','帮我看看日程。');
   assert.equal(await f.run({tools:[tool]}),answer);assert.equal(f.requests.length,2);
+});
+
+function rejectStream(res,delta){
+  res.writeHead(200,{'Content-Type':'text/event-stream'});
+  if(delta)res.write('data: '+JSON.stringify({choices:[{delta}]})+'\n\n');
+  res.end('data: '+JSON.stringify({error:{code:'context_length_exceeded',status:400,message:'maximum context length is 2048 tokens'}})+'\n\n');
+}
+for(const receipt of [false,true])test('SSE 首帧拒绝超限仅裁旧轮一次，保留设定与本轮，工具回执='+receipt,async t=>{
+  let actions=0;
+  const f=await fixture(t,(_,res,n)=>receipt&&n===1?send(res,{choices:[{message:{content:null,tool_calls:[toolCall]}}]}):
+    n===(receipt?2:1)?rejectStream(res):send(res,ok()));
+  f.history();f.add('user','本轮完整输入');
+  assert.equal(await f.run(receipt?{tools:[tool],executeTool:async()=>{actions++;return {ok:true};}}:{}),'收到了。');
+  assert.equal(f.requests.length,receipt?3:2);assert.equal(f.retries.length,1);assert.equal(actions,Number(receipt));
+  const [a,b]=f.requests.slice(-2);assert.ok(a.stream&&b.stream&&P.estimate(a)>2048&&P.estimate(b)<2048);
+  assert.deepEqual(b.messages[0],a.messages[0]);assert.match(JSON.stringify(b),/本轮完整输入/);
+  if(receipt){assert.deepEqual(b.messages.slice(-2),a.messages.slice(-2));assert.equal(b.messages.at(-1).tool_call_id,'once');}
+});
+test('SSE 连续首帧超限最多缩减一次',async t=>{
+  const f=await fixture(t,(_,res)=>rejectStream(res));f.history();f.add('user','本轮');
+  await assert.rejects(f.run(),{code:'CONTEXT_LIMIT'});assert.equal(f.requests.length,2);
+});
+for(const delta of [{content:'半句'},{reasoning_content:'思考'},{tool_calls:[toolCall]}])test('SSE 已有输出不裁历史或重发 '+Object.keys(delta)[0],async t=>{
+  const f=await fixture(t,(_,res)=>rejectStream(res,delta));f.history();f.add('user','本轮');
+  await assert.rejects(f.run(),{code:'PROVIDER_RESPONSE',partialStream:true});
+  assert.equal(f.requests.length,1);assert.deepEqual(f.retries,[]);
 });

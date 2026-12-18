@@ -358,12 +358,16 @@ html[data-skin="moon"] .view .search-result,
 html[data-skin="moon"] .view .android-keepalive-card,
 html[data-skin="moon"] .view .storage-group,
 html[data-skin="moon"] .view .setting-result,
-html[data-skin="moon"] .view .inline-note {
+html[data-skin="moon"] .view .inline-note,
+html[data-skin="moon"] #overlay .inline-note {
   color: var(--moon-ink);
   background: var(--moon-card);
   border-color: var(--moon-line);
   border-radius: var(--moon-radius);
   box-shadow: none;
+}
+html[data-skin="moon"] #overlay .inline-note {
+  background: var(--moon-field);
 }
 html[data-skin="moon"] #overlay .role-cover-picker #pick-role-cover img {
   border-radius: inherit;

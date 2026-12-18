@@ -105,6 +105,16 @@ function createApp(options={}){
   });
   const db=new DatabaseSync(path.join(dataDir,'pipi.sqlite'));
   db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA temp_store=MEMORY; PRAGMA cache_size=-16384; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA journal_size_limit=67108864; CREATE TABLE IF NOT EXISTS app (id INTEGER PRIMARY KEY CHECK(id=1), json TEXT NOT NULL); CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY,csrf TEXT NOT NULL,expires INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, roleId TEXT NOT NULL, signature TEXT NOT NULL, messageId TEXT NOT NULL);');
+  // Keep the existing bounded hot request log for compatibility. A compact
+  // consumed-ID index survives housekeeping, edits and message deletion.
+  db.exec(`CREATE TABLE IF NOT EXISTS chat_receipts(
+    id TEXT PRIMARY KEY, roleId TEXT NOT NULL, signature TEXT, messageId TEXT NOT NULL,
+    replacesId TEXT, invalid INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID;
+    CREATE INDEX IF NOT EXISTS chat_receipts_role ON chat_receipts(roleId);
+    CREATE TRIGGER IF NOT EXISTS chat_request_receipt AFTER INSERT ON requests BEGIN
+      INSERT OR IGNORE INTO chat_receipts(id,roleId,signature,messageId) VALUES(new.id,new.roleId,new.signature,new.messageId);
+    END;
+    INSERT OR IGNORE INTO chat_receipts(id,roleId,signature,messageId) SELECT id,roleId,signature,messageId FROM requests;`);
   const requestsRetentionLimit=Math.max(100,Number.isInteger(options.requestsRetentionLimit)?options.requestsRetentionLimit:5000);
   const defaultDbPrepare=db.prepare;
   const sessionExpiryStmt=db.prepare('SELECT expires FROM sessions WHERE hash=? AND expires>?');
@@ -136,10 +146,17 @@ function createApp(options={}){
   const moonPublicKey=moonKeyInput instanceof crypto.KeyObject?moonKeyInput:moonKeyInput?crypto.createPublicKey(moonKeyInput):null;
   if(moonPublicKey&&(moonPublicKey.type!=='public'||moonPublicKey.asymmetricKeyType!=='ed25519'))throw new Error('月白激活公钥必须为 Ed25519');
   const appearance=()=>({installationId,moonAvailable:!!moonPublicKey,moonActivated:Moon.verifyCode(installationId,getMeta('moonCode'),moonPublicKey),waterdropActivated:Waterdrop.verifyCode(installationId,getMeta('waterdropCode'),waterdropPublicKey)});
-  if(!db.prepare('SELECT id FROM app WHERE id=1').get()){
-    const initialState=options.initialState||S.initial;
-    db.prepare('INSERT OR IGNORE INTO app(id,json) VALUES(1,?)').run(JSON.stringify(initialState()));
-  }
+  transaction(()=>{
+    if(getMeta('retentionForeverV1'))return;
+    if(db.prepare('SELECT id FROM app WHERE id=1').get()){
+      db.exec(`UPDATE app SET json=json_set(json,'$.settings.mediaRetentionDays','forever',
+        '$.revision',coalesce(json_extract(json,'$.revision'),0)+1) WHERE id=1`);
+    }else{
+      const initialState=options.initialState||S.initial;
+      db.prepare('INSERT INTO app(id,json) VALUES(1,?)').run(JSON.stringify(initialState()));
+    }
+    setMeta('retentionForeverV1','1');
+  });
   try{Password.migrate({dataDir,getMeta,setMeta,db,transaction});}
   catch(error){db.close();throw error;}
   // Older stored settings can predate timezone validation. Check once per changed value.
@@ -292,12 +309,14 @@ function createApp(options={}){
     return roleSnapshot(roleId,()=>db.prepare('SELECT json FROM messages WHERE role_id=? ORDER BY seq').iterate(roleId).map(row=>JSON.parse(row.json)).toArray());
   }
   db.function('pipi_memory_nonempty',{deterministic:true},(type,content,transcript)=>(type==='voice'?(transcript||content||''):(content||'')).trim()?1:0);
-  function readMemoryContext(roleId){
+  function readMemoryContext(roleId,{automatic=false}={}){
     return roleSnapshot(roleId,meta=>{
       const lastAt=meta.engine.data.memory?.lastExtractedAt?.[roleId],lastCount=meta.engine.data.memory?.lastExtracted?.[roleId]||0;
       const eligible="role_id=? AND status='sent' AND type IN ('text','voice') AND sender IN ('user','assistant') AND pipi_memory_nonempty(type,json_extract(json,'$.content'),json_extract(json,'$.meta.transcript'))";
       const cursor=meta.engine.data.memory?.cursors?.[roleId];
-      const seq=cursor?.messageId?(db.prepare('SELECT seq FROM messages WHERE role_id=? AND id=?').get(roleId,cursor.messageId)?.seq??cursor.seq):undefined;
+      const failed=automatic&&cursor?.failedThrough;
+      const anchor=failed||cursor?.messageId;
+      const seq=anchor?(db.prepare('SELECT seq FROM messages WHERE role_id=? AND id=?').get(roleId,anchor)?.seq??(failed?cursor.failedSeq:cursor.seq)):undefined;
       const condition=seq!=null?'seq>?':Number.isFinite(lastAt)?'created_at>?':'1';
       const args=seq!=null?[seq]:Number.isFinite(lastAt)?[lastAt]:[],offset=args.length?0:lastCount;
       const stats=db.prepare(`SELECT count(*) AS count,sum(${condition}) AS pending,max(created_at) AS maxAt FROM messages WHERE ${eligible}`).get(...args,roleId);
@@ -434,24 +453,6 @@ function createApp(options={}){
     }
     return true;
   }
-  function publishToSession(hash,event,data,{single=false}={}){
-    const frame=`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-    let delivered=false;
-    for(const client of clients){
-      if(client.hash!==hash||client.role==='notify'&&(event==='direct-request'||event==='direct-cancel'))continue;
-      if(!canSend(client))continue;
-      client.res.write(frame);
-      delivered=true;
-      if(single)break;
-    }
-    return delivered;
-  }
-  const directRelay=require('./lib/direct-relay.cjs').create({
-    localMode,
-    hasActiveSse:hash=>hasActiveSse(hash,true),
-    publishToSession,
-    ...options.directRelay,
-  });
   const webPush=require('./lib/web-push.cjs').create({
     db,getMeta,setMeta,getState:readMeta,
     sessionScope:androidSessionScope,incomingAfter:messageStore.incomingAfter,
@@ -533,7 +534,7 @@ function createApp(options={}){
       snapshot={state:persisted,...encodeFields(persisted,beforeFields)};
       start=tick();S.limit(state);note('limit',start);
       const json='{'+[...snapshot.fields.values()].map(field=>field.entry).join(',')+'}';
-      start=tick();messageStore.apply(change,json);committedStamp=storageStamp.get();note('write',start);
+      start=tick();messageStore.apply(change,json);phoneSync?.track?.(state,change);committedStamp=storageStamp.get();note('write',start);
       return {
         state,value
       };
@@ -585,6 +586,15 @@ function createApp(options={}){
     }
   });
   if(mediaMigration.status==='complete')messageStore.migrate(milliseconds=>probe?.('messages.migrate',milliseconds));
+  if(!getMeta('chatReceiptsV1'))transaction(()=>{
+    if(!messageStore.normalized()){
+      const put=db.prepare('INSERT OR IGNORE INTO chat_receipts(id,roleId,messageId) VALUES(?,?,?)');
+      for(const m of read().messages)if(m.sender==='user'&&typeof m.clientRequestId==='string')put.run(m.clientRequestId,m.roleId,m.id);
+    }else db.exec(`INSERT OR IGNORE INTO chat_receipts(id,roleId,messageId)
+      SELECT json_extract(json,'$.clientRequestId'),role_id,id FROM messages
+      WHERE sender='user' AND json_type(json,'$.clientRequestId')='text'`);
+    setMeta('chatReceiptsV1','1');
+  });
   clientSync=ClientSync.createReader({db,parse,state:S,journal:syncJournal});
   if(mediaMigration.status==='complete'){
     const migrated=messageStore.normalized()?readMeta():read();
@@ -599,7 +609,7 @@ function createApp(options={}){
   }
   const Retention=require('./lib/media-retention.cjs'),mediaClock=options.mediaClock||Date.now;
   const mediaSpace=options.mediaDiskSpace||diskSpace;
-  const cleanupKey='lastMediaCleanup',pressureKey='lastEarlyMediaCleanup';
+  const cleanupKey='lastMediaCleanup';
   const lastCleanup=key=>JSON.parse(getMeta(key)||'null');
   const retentionStartedAt=()=>getMeta(retentionStartKey)===undefined?Infinity:Number(getMeta(retentionStartKey));
   let mediaTimer,storageOperation=null,storageUsage=null,usageAt=0,measuring=null;
@@ -629,7 +639,7 @@ function createApp(options={}){
     const {status,detail,startedAt,completedAt,beforeBytes,afterBytes,migratedCount,backupName}=readMigration()||{};
     return {
       retention:state.settings.mediaRetentionDays,usage:storageUsage,calculating:Boolean(measuring),
-      lastCleanup:lastCleanup(cleanupKey),lastEarlyCleanup:lastCleanup(pressureKey),
+      lastCleanup:lastCleanup(cleanupKey),
       migration:{status,detail,startedAt,completedAt,beforeBytes,afterBytes,migratedCount,backupName}
     };
   }
@@ -638,10 +648,10 @@ function createApp(options={}){
     if(removed.count)usageAt=-Infinity;
     return removed;
   }
-  function expireMedia(state,items,days,at,pressure){
+  function expireMedia(state,items,days,at){
     const ids=Retention.expire(state,items,at);
-    const cutoff=pressure||days==='forever'?-Infinity:at-days*Retention.day;
-    if(pressure||retentionStartedAt()<=cutoff)Retention.pruneRoleMedia(state,cutoff,ids);
+    const cutoff=days==='forever'?-Infinity:at-days*Retention.day;
+    if(retentionStartedAt()<=cutoff)Retention.pruneRoleMedia(state,cutoff,ids);
   }
   function recordCleanup(key,items,state,at){
     const affected=Retention.affected(items,mediaBytes),removed=scanOrphans(state,at);
@@ -652,24 +662,16 @@ function createApp(options={}){
     const enough=()=>{const space=disk();return space.available>=space.reserve+bytes;};
     if(enough())return;
     if(!storageOperation&&!db.isTransaction&&!closed){
-      const at=mediaClock(),state=read(),extra=memoryMedia(state);
+      const at=mediaClock(),state=read();
       scanOrphans(state,at);
       if(enough())return;
-      const space=disk(),items=Retention.candidates(state,{days:7,startedAt:retentionStartedAt(),now:at,pressure:true});
-      const selected=Retention.pressuredCandidates(state,extra,items,ref=>{
-        const file=mediaFile(ref);
-        return file&&file.mtimeMs<=at-Retention.day?file.size:0;
-      },space.reserve+bytes-space.available);
-      if(selected.length){
-        const next=mutate(s=>expireMedia(s,selected,s.settings.mediaRetentionDays,at,true)).state;
-        recordCleanup(pressureKey,selected,next,at);
-      }
-      if(enough())return;
     }
-    S.fail('服务器硬盘空间不足，请清理服务器上的其他文件，或在设置里缩短图片保存时长',507,'DISK_SPACE');
+    S.fail('空间不足，请前往设置里的存储空间查看并清理',507,'DISK_SPACE');
   }
   const removeSpaceCheck=Media.installSpaceCheck(dataDir,requireMediaSpace);
-  const streamingBackup=require('./lib/streaming-backup.cjs').create({dataDir,version:VERSION,now:nowBackup,checkSpace:requireMediaSpace});
+  db.exec('CREATE TABLE IF NOT EXISTS restore_results (operation TEXT PRIMARY KEY, directory TEXT UNIQUE, result TEXT NOT NULL)');
+  const streamingBackup=require('./lib/streaming-backup.cjs').create({dataDir,version:VERSION,now:nowBackup,checkSpace:requireMediaSpace,
+    committed:directory=>Boolean(db.prepare('SELECT 1 FROM restore_results WHERE directory=?').get(directory))});
   const transfers=new Set();
   function storageLock(kind){
     if(storageOperation)S.fail('资料正在备份或恢复，请稍后重试',409,'BUSY');
@@ -718,7 +720,7 @@ function createApp(options={}){
       const state=read(),days=state.settings.mediaRetentionDays,at=mediaClock();
       const items=Retention.candidates(state,{days,startedAt:retentionStartedAt(),now:at});
       const oldRoleMedia=days!=='forever'&&retentionStartedAt()<=at-days*Retention.day&&state.engine.data.actions?.roleMedia?.some(item=>item.createdAt<=at-days*Retention.day);
-      const next=items.length||oldRoleMedia?mutate(s=>expireMedia(s,items,days,at,false)).state:state;
+      const next=items.length||oldRoleMedia?mutate(s=>expireMedia(s,items,days,at)).state:state;
       if(items.length||oldRoleMedia||at-(lastCleanup(cleanupKey)?.at||0)>=Retention.day){
         recordCleanup(cleanupKey,items,next,at);
         Media.cleanupAudioCache(dataDir);
@@ -799,32 +801,11 @@ function createApp(options={}){
     if(file!=='/index.html'&&file!=='/life-preview.html')return 'no-store';
     return 'public, max-age=0, must-revalidate';
   }
-  let cachedConnectSrc="connect-src 'self'",cachedConnectSrcStamp='';
-  function connectSrcDirective(req){
-    if(localMode||!session(req))return "connect-src 'self'";
-    const stamp=getRevision();
-    if(stamp===cachedConnectSrcStamp)return cachedConnectSrc;
-    const origins=new Set();
-    try{
-      const ai=Models.migrate(readMeta());
-      const chatSourceIds=new Set((ai.models||[]).filter(m=>m.kind==='chat'&&m.enabled!==false).map(m=>m.sourceId));
-      for(const source of Models.effectiveSources(ai)){
-        if(!source.baseUrl||!source.key||!chatSourceIds.has(source.id))continue;
-        try{
-          const u=new URL(source.baseUrl);
-          if(['http:','https:'].includes(u.protocol)&&u.origin&&!/[\s;,'"]/.test(u.origin))origins.add(u.origin);
-        }catch{}
-      }
-    }catch{}
-    cachedConnectSrc="connect-src 'self'"+(origins.size?' '+[...origins].join(' '):'');
-    cachedConnectSrcStamp=stamp;
-    return cachedConnectSrc;
-  }
   function security(req,res){
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','no-referrer');
     res.setHeader('X-Frame-Options','DENY');
-    res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'"+(publicRelease?.scriptHashes.length?' '+publicRelease.scriptHashes.join(' '):'')+"; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; "+connectSrcDirective(req)+"; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+    res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'"+(publicRelease?.scriptHashes.length?' '+publicRelease.scriptHashes.join(' '):'')+"; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
     res.setHeader('Cache-Control',cacheControl(String(req.url||'').split('?')[0],req.method));
     const raw=req.headers.host;
     if(typeof raw!=='string'||/[\s/@\\]/.test(raw))S.fail('无效 Host',400,'HOST');
@@ -872,7 +853,7 @@ function createApp(options={}){
   function backupPayload(current,includeModelKeys){
     const MemoryStore=require('./lib/engine/memory-store.cjs');
     const state=S.backupState(current);
-    const payload={format:'pipi-phone',version:1,exportedAt:new Date().toISOString(),state,livingMemory:MemoryStore.exportBackup(dataDir,current)};
+    const payload={format:'pipi-phone',version:1,appVersion:VERSION,dataVersion:1,exportedAt:new Date().toISOString(),state,livingMemory:MemoryStore.exportBackup(dataDir,current)};
     if(includeModelKeys)payload.modelKeys=Models.backupKeys(current.settings.ai);
     return payload;
   }
@@ -916,7 +897,7 @@ function createApp(options={}){
       const remaining=MAX_BACKUP_BYTES-Buffer.byteLength(JSON.stringify({backup:payload,confirm:true}))-10-messageBytes-Math.max(0,count-1);
       if(remaining<2)S.fail('备份资料超过大小限制',413);
       const unavailable=[];
-      payload.media=Media.backupImages(dataDir,payload.state,remaining-25,refs,unavailable);
+      payload.media=Media.backupImages(dataDir,payload.state,remaining-25,refs,unavailable,{skipCorrupt:true,stream:true});
       if(unavailable.length)payload.unavailableMedia=unavailable;
       const accepted=JsonResponse.negotiate(res.req.headers['accept-encoding']);
       res.setHeader('Vary',JsonResponse.vary(res.getHeader('Vary')));
@@ -1022,7 +1003,6 @@ function createApp(options={}){
   function revokeOthers(auth){
     db.prepare('DELETE FROM sessions WHERE hash<>?').run(auth.hash);
     pushDispatcher.prune();
-    directRelay.keepOnlySession(auth.hash);
     for(const client of clients)if(client.hash!==auth.hash){client.res.end();clients.delete(client);}
   }
   function publish(event,data){
@@ -1058,14 +1038,13 @@ function createApp(options={}){
         sseLastClosedAt.set(auth.hash,Date.now());
         if(sseLastClosedAt.size>500)sseLastClosedAt.delete(sseLastClosedAt.keys().next().value);
       }
-      if(client.role!=='notify')directRelay.onSseClosed(auth.hash);
     });
   }
   const routeContext={
     phoneRead:(roleId,id)=>phoneSync?.read?.(roleId,id),
     localMode,
     Readable,Retention,VERSION,account,androidFcm,androidSessionScope,androidUpdates,appearance,
-    assertWritable,authorized,body,checkProviderUrls,cleanupKey,clients,dataDir,db,digest,directRelay,
+    assertWritable,authorized,body,checkProviderUrls,cleanupKey,clients,dataDir,db,digest,
     downloadBackup,eventStream,expireMedia,getLastBackupAt,getMeta,getRoleMessage,getMessageRole,getMessageSource,inspectImage,
     installationId,json,limits,logger,makeSession,mediaBytes,mediaClock,messageStore,metadataActions,
     mutate,options,passwordHash,pipeline,providerUrls,proxy,publish,pushDispatcher,rate,rawBody,read,
@@ -1098,7 +1077,7 @@ function createApp(options={}){
   const chatRoutes=require('./lib/routes/chat.cjs').create(routeContext);
   const engineRoutes=require('./lib/routes/engine.cjs').create(routeContext);
   const pushRoutes=require('./lib/routes/push.cjs').create(routeContext);
-  const directRoutes=require('./lib/routes/direct.cjs').create(routeContext);
+  const localOutbox=localMode&&localGateSecret&&require('./lib/local-outbox.cjs').create(routeContext);
   async function route(req,res){
     if(localMode&&localGateSecret){
       const gateHeader=safeEqual(req.headers['x-pipi-local-gate'],localGateSecret);
@@ -1139,30 +1118,20 @@ function createApp(options={}){
     if(req.method==='GET'&&p==='/api/android-shell-manifest')return androidRoutes.getAndroidShellManifest(res);
     if(req.method==='GET'&&p==='/api/status')return accountRoutes.getStatus(req,res);
     if(req.method==='POST'&&(p==='/api/setup'||p==='/api/login'))return accountRoutes.postSetup(req,res,clientAddress,p);
-    if(req.method==='POST'&&p==='/api/direct/visibility'){
+    if(req.method==='POST'&&p==='/api/push/visibility'){
       const beaconAuth=authorizedBeacon(req,res);
       require('./lib/local-mode-policy.cjs').assertRoute(localMode,'POST',p);
       rate('api:'+clientAddress,180,60000);
       const payload=await beaconBody(req,16*1024);
       webPush.reportVisibility(beaconAuth.hash,payload.deviceId,payload.hidden,{tabId:payload.tabId,closed:payload.closed});
-      if(payload.focusOnly!==true)directRelay.reportVisibility(beaconAuth.hash,payload.deviceId,payload.hidden);
       res.writeHead(204);res.end();return;
     }
-    if(req.method==='POST'&&p==='/api/direct/alive'){
-      const beaconAuth=authorizedBeacon(req,res);
-      require('./lib/local-mode-policy.cjs').assertRoute(localMode,'POST',p);
-      rate('api:'+clientAddress,180,60000);
-      const payload=await beaconBody(req,16*1024);
-      return directRoutes.postDirectAlive(res,beaconAuth,payload);
-    }
-    if(req.method==='POST'&&p==='/api/direct/result'){
-      const beaconAuth=authorizedBeacon(req,res);
-      require('./lib/local-mode-policy.cjs').assertRoute(localMode,'POST',p);
-      rate('api:'+clientAddress,180,60000);
-      const payload=await beaconBody(req,6*1024*1024);
-      return directRoutes.postDirectResult(res,beaconAuth,payload);
-    }
     const mutating=!['GET','HEAD'].includes(req.method),auth=authorized(req,mutating,res);
+    if(localOutbox&&req.method==='POST'&&p==='/api/chat/local-outbox'){
+      const command=await body(req,64*1024*1024);
+      authorized(req,true);assertWritable();
+      return json(res,200,{result:localOutbox(auth,command)});
+    }
     if(req.method==='GET'&&p==='/api/account')return accountRoutes.getAccount(res,auth);
     if(mutating&&p!=='/api/logout')assertWritable();
     if(req.method==='POST'&&(p==='/api/phone/snapshot'||p==='/api/phone/sync'))return phoneSync.remote(req,res,p,auth);
@@ -1186,13 +1155,16 @@ function createApp(options={}){
     if(req.method==='POST'&&p==='/api/preset-market/builtin/import')return presetMarketRoutes.postBuiltinImport(req,res);
     if(req.method==='POST'&&p==='/api/preset-market/activate')return presetMarketRoutes.postPresetMarketActivate(req,res);
     if(req.method==='GET'&&p==='/api/backup/download')return backupRoutes.getBackupDownload(req,res,u,auth);
-    if(req.method==='POST'&&p==='/api/restore/tar')return backupRoutes.postRestoreTar(req,res);
+    if(req.method==='GET'&&p==='/api/restore/result')return backupRoutes.getRestoreResult(req,res,u,auth);
+    if(req.method==='POST'&&(p==='/api/restore/tar'||p==='/api/restore')){
+      rate('api:'+clientAddress,180,60000);
+      return backupRoutes.postRestore(req,res,u,auth,p.endsWith('/tar'),MAX_BACKUP_BYTES);
+    }
 
     if(req.method==='GET'&&p==='/api/storage')return mediaRoutes.getStorage(res);
     if(req.method==='GET'&&p==='/api/android/notifications')return androidRoutes.getAndroidNotifications(res,u);
         if(req.method==='GET'&&p==='/api/android/fcm')return androidRoutes.getAndroidFcm(res,auth,u);
     if(req.method==='GET'&&p==='/api/push/vapid')return pushRoutes.getPushVapid(res,auth,u.searchParams.get('deviceId'));
-    if(req.method==='GET'&&p==='/api/direct/target')return directRoutes.getDirectTarget(res,u.searchParams.get('enabled')==='1');
     if(req.method==='GET'&&p==='/api/state')return stateRoutes.getState(res,u);
     if(req.method==='GET'&&p==='/api/sync')return stateRoutes.getSync(req,res,u,auth);
     if(req.method==='GET'&&p==='/api/messages/global-search')return chatRoutes.getMessagesGlobalSearch(res,u);
@@ -1213,12 +1185,18 @@ function createApp(options={}){
     if(req.method==='POST'&&p==='/api/engine/memory/import')return engineRoutes.postEngineMemoryImport(req,res,clientAddress,u);
     if(req.method!=='POST')S.fail('接口不存在',404,'NOT_FOUND');
     if(p==='/api/media/upload'&&!String(req.headers['content-type']||'').toLowerCase().startsWith('application/json'))return mediaRoutes.uploadMediaUpload(req,res,clientAddress);
-    const b=await body(req,p==='/api/restore'?MAX_BACKUP_BYTES:(p==='/api/action'?64:32)*1024*1024);
+    if(p==='/api/chat/receipts'||p==='/api/chat/edit-retry'){
+      const payload=await body(req,p.endsWith('receipts')?16384:128*1024);
+      authorized(req,true);assertWritable();
+      rate('api:'+clientAddress,180,60000);
+      return p.endsWith('receipts')?chatRoutes.postReceipts(req,res,payload):chatRoutes.postEditRetry(req,res,clientAddress,payload);
+    }
+    const b=await body(req,(p==='/api/action'?64:32)*1024*1024);
     authorized(req,true);
     if(p!=='/api/logout')assertWritable();
     const chatRequest=p==='/api/chat'||p==='/api/chat/send';
     const originalChatMedia=chatRequest?{image:b.image,audio:b.audio}:null;
-    if(p!=='/api/restore'){
+    {
       const allowed=chatRequest?['thumb','modelImage']:p==='/api/chat/media/thumbnail'?['thumb']:[];
       const pending=[b];
       while(pending.length){
@@ -1229,7 +1207,7 @@ function createApp(options={}){
         }
       }
     }
-    if(p!=='/api/restore')Media.externalize(dataDir,b,{image:(value,field)=>S.image(value,false,field==='avatar'?'头像':field==='cover'?'朋友圈背景图':'')});
+    Media.externalize(dataDir,b,{chatRequest,image:(value,field)=>S.image(value,false,field==='avatar'?'头像':field==='cover'?'朋友圈背景图':'')});
     rate('api:'+clientAddress,180,60000);
     switch(p){
       case '/api/account/password':return accountRoutes.postAccountPassword(req,res,clientAddress,auth,b);
@@ -1238,7 +1216,6 @@ function createApp(options={}){
       case '/api/push/subscribe':return pushRoutes.postPushSubscribe(res,auth,b);
       case '/api/push/unsubscribe':return pushRoutes.postPushUnsubscribe(res,auth,b);
       case '/api/push/test':return pushRoutes.postPushTest(res,auth,b);
-      case '/api/direct/hello':return directRoutes.postDirectHello(res,auth,b);
       case '/api/storage/retention':return mediaRoutes.postStorageRetention(req,res,auth,b);
       case '/api/backup/prepare':return backupRoutes.postBackupPrepare(req,res,auth,b);
       case '/api/backup':return backupRoutes.postBackup(res,b);
@@ -1276,7 +1253,6 @@ function createApp(options={}){
       case '/api/ledger/recognize':return engineRoutes.postLedgerRecognize(res,clientAddress,b);
       case '/api/voice/transcribe':return chatRoutes.postVoiceTranscribe(req,res,clientAddress,b);
       case '/api/voice/speak':return chatRoutes.postVoiceSpeak(req,res,clientAddress,b);
-      case '/api/restore':return backupRoutes.postRestore(res,b);
       default:S.fail('接口不存在',404,'NOT_FOUND');
     }
   }
@@ -1365,6 +1341,7 @@ function createApp(options={}){
         return res.end('<!doctype html><meta charset=utf-8><title>访问被拒绝</title><h1>访问被拒绝</h1><p>请核对服务器允许的域名，并确认反向代理透传 Host 头。</p>');
       }
       return json(res,e?.status||500,{
+        ...(e?.code==='CHAT_MEDIA_MISSING'?{missingFields:e.missingFields}:{}),
         error:e?.status?e.message:'服务器处理失败',code:e?.code||'SERVER_ERROR',...(e?.retryAfter?{retryAfter:e.retryAfter}:{}),...(e?.keyRevisions?{keyRevisions:e.keyRevisions}:{}),...(e?.includeState&&!closed?{
           state:S.publicState(read())
         }:{})
@@ -1375,7 +1352,7 @@ function createApp(options={}){
   server.requestTimeout=0;
   server.headersTimeout=15000;
   server.keepAliveTimeout=12000;
-  runtime=ProviderAddressContext.run(localMode,()=>Runtime.create({localMode,companion:Boolean(phoneVault),directRelay,getState:read,getMetadata:readMeta,getRevision,readChatContext,readRoleState,readMemoryContext,getPendingMessages,getRoleMessage,getMessageRole,getMessageSource,getRecentRoleMessages,getLastMessage,getActiveChatRoles:at=>db.prepare("SELECT DISTINCT role_id FROM messages WHERE sender='user' AND status<>'demo' AND created_at>? AND created_at<=?").all(at-72*3600000,at).map(row=>row.role_id),getLastUserMessage:roleId=>db.prepare("SELECT id,created_at AS createdAt FROM messages WHERE role_id=? AND sender='user' ORDER BY seq DESC LIMIT 1").get(roleId)||null,mutate,publish,isInitialized:async()=>Boolean(getMeta('password'))&&(!phoneVault||phoneSync.active())&&storageOperation!=='restore'&&!await updateMaintenance()&&storageOperation!=='restore',externalBusy:()=>inFlight-backgroundInFlight,maxConcurrentChats:options.maxConcurrentChats,demoModel:options.demoModel,dataDir}));
+  runtime=ProviderAddressContext.run(localMode,()=>Runtime.create({localMode,companion:Boolean(phoneVault),getState:read,getMetadata:readMeta,getRevision,readChatContext,readRoleState,readMemoryContext,getPendingMessages,getRoleMessage,getMessageRole,getMessageSource,getRecentRoleMessages,getLastMessage,getActiveChatRoles:at=>db.prepare("SELECT DISTINCT role_id FROM messages WHERE sender='user' AND status<>'demo' AND created_at>? AND created_at<=?").all(at-72*3600000,at).map(row=>row.role_id),getLastUserMessage:roleId=>db.prepare("SELECT id,created_at AS createdAt FROM messages WHERE role_id=? AND sender='user' ORDER BY seq DESC LIMIT 1").get(roleId)||null,mutate,publish,isInitialized:async()=>Boolean(getMeta('password'))&&(!phoneVault||phoneSync.active())&&storageOperation!=='restore'&&!await updateMaintenance()&&storageOperation!=='restore',externalBusy:()=>inFlight-backgroundInFlight,maxConcurrentChats:options.maxConcurrentChats,demoModel:options.demoModel,dataDir}));
   stickerQueue=ProviderAddressContext.run(localMode,()=>Stickers.create({getState:readMeta,mutate:fn=>mutate(fn,{messages:false}),dataDir,onUsage:runtime.onUsage}));
   try{if(!phoneVault)ProviderAddressContext.run(localMode,()=>stickerQueue.recover());}catch(error){logger.error('Unable to resume sticker analysis during startup:',error?.stack||String(error));}
   // The local demo may append its fixed samples through the ordinary write path.
@@ -1395,7 +1372,7 @@ function createApp(options={}){
     },{messages:{ids,append:true}}).value;
   });
   const app={
-    server,db,dataDir,runHousekeeping,webPush,directRelay,async listen(listenPort=port,listenHost=host){
+    server,db,dataDir,runHousekeeping,webPush,async listen(listenPort=port,listenHost=host){
       if(phoneVault)await phoneSync.start();
       publicRelease??=localMode?await AndroidAssets.localRelease(options.publicDir||path.join(__dirname,'phone')):await AndroidAssets.release(options.publicDir,{buildDir:options.assetBuildDir});
       return new Promise((resolve,reject)=>{
@@ -1416,7 +1393,6 @@ function createApp(options={}){
       await streamingBackup.close();
       await stickerQueue.close();
       for(const client of clients)client.res.end();clients.clear();
-      directRelay.close();
       await runtime.close();
       await pushDispatcher.close();
       await androidUpdates.close();

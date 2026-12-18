@@ -87,7 +87,7 @@ test('C1 F-25 补发后的等待期识别失败，不自动重发录音，用户
     return {text:'重试成功'};
   });
   const m=f.send();await until(()=>calls===1);f.send('text','再补一句');gate.resolve();
-  await f.idle();assert.equal(calls,1);assert.equal(m.status,'error');assert.match(m.error,/未自动重发/);
+  await f.idle();assert.equal(calls,1);assert.equal(m.status,'error');assert.equal(m.error,'网络连接失败');
   assert.equal(f.requests.length,1);assert.equal((await f.manual(m)).text,'重试成功');assert.equal(calls,2);
 });
 test('C1 F-25 手动先发起，聊天和设置变更后再次转写仍复用同一段录音',async t=>{
@@ -202,18 +202,18 @@ test('C1 F-62 非流式保持完整包，强制事件流和伪装事件流沿用
   });
   assert.equal(calls,3);assert.deepEqual(events,[]);
 });
-test('C1 F-62 即使配了备用模型，强制流式只请求一次，通道不关闭也立即报错',async t=>{
+test('C1 F-62 后台流式只投递完整结果，正常完成不切备用',async t=>{
   const seen=[];
   const source=await upstream(t,(_req,res,body)=>{
     seen.push([body.model,body.stream]);res.setHeader('Content-Type','text/event-stream');
-    res.write(frame({content:'绝不能交付'}));
+    res.write(frame({content:'首段'}));res.end(frame({content:'末段'},'stop')+done);
   });
   const {s}=fixture(t,{origin:source.baseUrl}),ai=s.settings.ai;
   ai.models.push({...ai.models[0],id:'backup',model:'backup-chat'});
   ai.assign.chatFallbacks=['backup'];
-  await assert.rejects(require('../lib/engine/models.cjs').call(s,{messages:[{role:'user',content:'你好'}]}),
-    error=>error.resultUnknown&&error.message==='模型返回格式无效，请检查服务地址，勿填网页首页');
-  assert.deepEqual(seen,[['local-chat',false]]);
+  const result=await require('../lib/engine/models.cjs').call(s,{messages:[{role:'user',content:'你好'}]});
+  assert.equal(result.message.content,'首段末段');
+  assert.deepEqual(seen,[['local-chat',true]]);
 });
 test('C1 F-62 流式别名衔接不覆盖早先片段，重复字段不重复，普通正文及签名完整',()=>{
   const stream=Stream.create();

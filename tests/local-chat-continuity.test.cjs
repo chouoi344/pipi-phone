@@ -144,9 +144,20 @@ test('已预置的安卓本机引擎在原服务器关闭、重新启动后能�
   assert.equal(alerts.messages[0].preview,undefined);
   assert.equal(alerts.conversations.find(r=>r.id===roleId).name,undefined);
   assert.deepEqual((await local.api(notices+'&cursor='+alerts.cursor)).messages,[]);
+  const status=await local.api('/api/status');
+  const epoch=local.app.db.prepare("SELECT value FROM meta WHERE key='chatEpoch'").get().value;
+  const namespace=JSON.stringify(['local',status.appearance.installationId,'',status.appSessionScope,epoch]);
+  const id='p2_'+epoch+'_'+randomUUID(),stamp=randomUUID();
+  const outbox='/api/chat/local-outbox';
+  const row={roleId,requestId:id,stamp,text:'中断后保留',audio:'data:audio/wav;base64,UklG',durationMs:900,phase:'sending'};
+  assert.equal((await local.api(outbox,{op:'put',roleId,namespace,id,row:{...row,cookie:'secret',apiKey:'secret'}})).result,true);
+  assert.equal((await local.api(outbox,{op:'put',roleId,namespace,id,row})).result,false);
   await local.stop();
 
   const reopened=await start('phone',local.session());
+  assert.deepEqual((await reopened.api(outbox,{op:'list',namespace})).result,[row]);
+  assert.equal((await reopened.api(outbox,{op:'remove',namespace,roleId,id})).result,true);
+  assert.deepEqual((await reopened.api(outbox,{op:'list',namespace})).result,[]);
   // Replayed requests return current state without a new acceptance receipt.
   const replay=await reopened.api('/api/chat',send);
   assert.notEqual(replay.accepted,true);

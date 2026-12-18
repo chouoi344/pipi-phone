@@ -297,7 +297,8 @@
     deps.forceBottomRole=roleId;
     refresh();
   }
-  function renderExpiredImage(thumb,quote=false){
+  function renderExpiredImage(thumb,quote=false,reason){
+    if(reason&&!quote)return `<span class="expired-media-image is-placeholder"><span class="expired-media-label">${reason==='tooLarge'?'原文件超过 8 MB，仅保存在原设备':'原文件不可用'}</span></span>`;
     const image=safeImage(thumb);return `<span class="expired-media-image${quote?' quote-expired-preview':''}${image?'':' is-placeholder'}">${image?`<img class="message-image expired-media-thumb" src="${esc(thumb)}" alt="已过期图片的模糊缩略图">`:''}${quote?'':'<span class="expired-media-label">图片已过期</span>'}</span>`;
   }
   function renderMessageQuote(quote,r,composing=false){
@@ -310,7 +311,7 @@
     const full=[quote.image,quote.type==='image'&&quote.content,source].find(safeImage);
     const image=expired?'':sticker&&full?full:safeImage(thumbnail)?thumbnail:full;
     const name=quote.senderName||(quote.sender==='user'?deps.state.profile?.name:roleName(r));
-    const label=expired?.kind==='voice'?'[语音已过期]':'[图片已过期]';
+    const label=expired?.reason?(expired.reason==='tooLarge'?'原文件超过 8 MB，仅保存在原设备':'原文件不可用'):expired?.kind==='voice'?'[语音已过期]':'[图片已过期]';
     const text=expired?(quote.type==='text'&&quote.content?label+' '+quote.content:label):({image:image?'':sticker?'[表情]':'[图片]',voice:'[语音]',forward:'[聊天记录]',transfer:'[转账]',redpacket:'[红包]'})[quote.type]??quote.content;
     const picture=expired?.kind==='image'?renderExpiredImage(thumbnail,true):image?`<img src="${esc(image)}" alt="${sticker?'引用的表情':'引用的图片'}" class="quote-image">`:'';
     const copy=`<span class="${composing?'composer-quote-copy':'quote-copy'}"><b class="quote-author">${esc(name)}</b>：${!composing&&quote.type==='text'?richText(text):esc(text)}</span>`;
@@ -591,7 +592,7 @@
       el.onpointerdown=event=>{if(event.button!==0||event.isPrimary===false)return;clearTimeout(timer);pointerId=event.pointerId;startX=event.clientX;startY=event.clientY;suppress=false;if(!deps.chatSelection&&!event.target.closest('.message-link'))timer=pressTimer(()=>{if(pointerId===event.pointerId)openPressMenu();},500);};
       el.onpointermove=event=>{if(event.pointerId!==pointerId)return;if(Math.abs(event.clientX-startX)>12||Math.abs(event.clientY-startY)>12){suppress=true;clearTimeout(timer);}};
       el.onpointerup=event=>{if(event.pointerId!==pointerId)return;clearTimeout(timer);pointerId=null;};el.onpointercancel=event=>{if(event.pointerId!==pointerId)return;suppress=true;clearTimeout(timer);pointerId=null;};el.onpointerleave=event=>{if(event.pointerId===pointerId)clearTimeout(timer);};
-      el.onclick=()=>{if(suppress){suppress=false;return;}if(deps.chatSelection){if(deps.state.messages.find(x=>x.id===el.dataset.bubble)?.sender!=='system')toggleSelectedMessage(el.dataset.bubble);return;}const m=deps.state.messages.find(x=>x.id===el.dataset.bubble);if(!m)return;if(m.type==='voice'){if(m.meta?.expired){toast('语音已过期');return;}playAudio(m.meta?.audio,m.id);return;}if(['transfer','redpacket'].includes(m.type)){if(m.meta?.transactionId)window.PipiFeatures?.walletTransaction?.(m.meta.transactionId, undefined, { fromChat: true });else toast('未找到这笔交易的详情');return;}if(m.type==='forward'){openForwardDetails(m);return;}if(el.classList.contains('sticker-bubble'))return;if(el.classList.contains('image-bubble')){if(m.meta?.expired){toast('图片已过期');return;}const src=m.type==='image'?m.content:m.meta?.image;if(safeImage(src)){const images=deps.state.messages.filter(message=>message.roleId===m.roleId&&!(message.type==='image'&&message.meta?.stickerId)).map(message=>({id:message.id,src:message.type==='image'?message.content:message.meta?.image})).filter(item=>safeImage(item.src));lightbox(src,'聊天图片',{images:images.map(item=>item.src),messageIds:images.map(item=>item.id),index:images.findIndex(item=>item.id===m.id)});}}};
+      el.onclick=()=>{if(suppress){suppress=false;return;}if(deps.chatSelection){if(deps.state.messages.find(x=>x.id===el.dataset.bubble)?.sender!=='system')toggleSelectedMessage(el.dataset.bubble);return;}const m=deps.state.messages.find(x=>x.id===el.dataset.bubble);if(!m)return;const expiredLabel=kind=>m.meta?.expired?.reason==='tooLarge'?'原文件超过 8 MB，仅保存在原设备':m.meta?.expired?.reason?'原文件不可用':kind;if(m.type==='voice'){if(m.meta?.expired){toast(expiredLabel('语音已过期'));return;}playAudio(m.meta?.audio,m.id);return;}if(['transfer','redpacket'].includes(m.type)){if(m.meta?.transactionId)window.PipiFeatures?.walletTransaction?.(m.meta.transactionId, undefined, { fromChat: true });else toast('未找到这笔交易的详情');return;}if(m.type==='forward'){openForwardDetails(m);return;}if(el.classList.contains('sticker-bubble'))return;if(el.classList.contains('image-bubble')){if(m.meta?.expired){toast(expiredLabel('图片已过期'));return;}const src=m.type==='image'?m.content:m.meta?.image;if(safeImage(src)){const images=deps.state.messages.filter(message=>message.roleId===m.roleId&&!(message.type==='image'&&message.meta?.stickerId)).map(message=>({id:message.id,src:message.type==='image'?message.content:message.meta?.image})).filter(item=>safeImage(item.src));lightbox(src,'聊天图片',{images:images.map(item=>item.src),messageIds:images.map(item=>item.id),index:images.findIndex(item=>item.id===m.id)});}}};
       el.ondblclick=event=>{const m=deps.state.messages.find(x=>x.id===el.dataset.bubble);if(!m)return;if(suppress||deps.modalOpen||deps.chatSelection||event.target.closest('.message-link')||m.sender==='system'||m.type!=='text'||el.classList.contains('image-bubble'))return;event.preventDefault();readTextMessage(m.content);};
       el.onkeydown=event=>{if(event.target.closest('.message-link'))return;if(deps.chatSelection){if(['Enter',' '].includes(event.key)){event.preventDefault();toggleSelectedMessage(el.dataset.bubble);}else if(event.key==='ContextMenu'||(event.shiftKey&&event.key==='F10'))event.preventDefault();return;}if((event.key==='Enter'||event.key===' ')&&(el.classList.contains('payment-card')||deps.state.messages.find(m=>m.id===el.dataset.bubble)?.type==='voice')){event.preventDefault();el.click();return;}if(event.key==='Enter'||event.key===' '||event.key==='ContextMenu'||(event.shiftKey&&event.key==='F10')){event.preventDefault();messageMenu(el.dataset.bubble,el);}};
     });
@@ -605,7 +606,7 @@
     });
     root.querySelectorAll('[data-expired-send]').forEach(el=>el.onclick=()=>{
       const message=deps.state.messages?.find(m=>m.id===el.dataset.expiredSend);
-      if(message?.meta?.expired)explainExpiredSend(message);
+      if(message?.meta?.expired)confirmRetry(message.id);
     });
     root.querySelectorAll('[data-speak]').forEach(el=>el.onclick=()=>speakMessage(el.dataset.speak));
     root.querySelectorAll('[data-play]').forEach(el=>el.onclick=()=>playAudio(deps.state.messages.find(m=>m.id===el.dataset.play)?.meta?.audio,el.dataset.play));
@@ -614,23 +615,44 @@
     toast(message.meta.expired.kind==='image'?'图片已过期，请重新选图发送。'+(message.type==='text'?'原文可长按复制。':''):'语音已过期，请重新录制。');
   }
   function confirmRetry(id){
-    if(typeof deps.withChatModel!=='function'||typeof confirmDialog!=='function'||typeof retryMessage!=='function'){
-      console.error('重试确认功能未加载，已取消重试。');
-      return;
-    }
     const opened=deps.route,epoch=deps.authEpoch,version=deps.chatEpoch;
     const current=()=>deps.authEpoch===epoch&&deps.chatEpoch===version&&deps.route===opened&&
       deps.state?.messages?.find(m=>m.id===id&&m.roleId===opened.arg&&m.sender==='user'&&m.status==='error');
-    const original=current();if(!original)return;
-    if(original.meta?.expired)return explainExpiredSend(original);
-    return deps.withChatModel(()=>!deps.modalOpen&&current(),()=>{
-      const message=current();
-      if(message.meta?.expired)return explainExpiredSend(message);
-      confirmDialog('重新发送？',message.error||'消息发送失败，是否重新发送？',async isCurrent=>{
-        if(!isCurrent()||!current()||!sessionWritable())return;
-        return retryMessage(id);
-      },'重新发送',{destructive:false});
-    });
+    const original=current();if(!original||typeof actionSheet!=='function')return;
+    const failureId=original.failureId||id;
+    const unchanged=()=>{const m=current();return !!m&&(m.failureId||id)===failureId;};
+    const retry=()=>{
+      if(!unchanged())return;
+      if(original.meta?.expired)return explainExpiredSend(original);
+      return deps.withChatModel(unchanged,()=>retryMessage(id));
+    };
+    function edit(){
+      if(!unchanged())return;
+      const voice=original.type==='voice',image=original.type==='image'||original.meta?.image||original.meta?.expired?.kind==='image';
+      const value=voice?original.meta?.transcript||original.content:original.type==='text'?original.content:'';
+      const option=(field,label,checked)=>`<label class="form-field check-row"><span class="field-label">${label}</span><input type="checkbox" name="${field}" ${checked?'checked':''}></label>`;
+      openModal('编辑消息',`<div class="failed-send-editor"><label class="form-field"><span class="field-label">${voice?'编辑后将发送文字':'消息内容'}</span>
+        <textarea name="content" maxlength="16000" rows="5">${esc(value)}</textarea></label>
+        ${image&&!original.meta?.expired?option('keepMedia','保留原图',true):''}
+        ${original.meta?.quote?.messageId?option('keepQuote','保留引用',true):''}</div>`,async form=>{
+        if(!unchanged())throw Error('消息状态已变化，请返回聊天查看。');
+        const fields=new FormData(form),text=String(fields.get('content')||'').trim(),keepMedia=fields.has('keepMedia'),keepQuote=fields.has('keepQuote');
+        if(!text&&!keepMedia)throw Error('请填写消息或保留图片');
+        if(!sessionWritable()||!version)throw Error('请联网并核对聊天后再发送。');
+        if(!voice&&value===text&&!!image===keepMedia&&!!original.meta?.quote===keepQuote){closeModal(false);return retry();}
+        return deps.withChatModel(()=>unchanged()&&form.isConnected,async()=>{
+          const accepted=await deps.submitOutgoing({roleId:original.roleId,editId:id,failureId,keepMedia,keepQuote,text,requestId:crypto.randomUUID()});
+          if(accepted&&form.isConnected)closeModal(false);
+        },true);
+      },'发送');
+    }
+    actionSheet(original.error||'消息发送失败',[
+      {label:'重新发送',run:retry},
+      {label:'编辑',run:edit},
+      {label:'删除',danger:true,run:()=>confirmDialog('删除这条消息？','删除后将从聊天记录中移除。',async active=>{
+        if(active()&&unchanged())await act('message.delete',{id,roleId:original.roleId,expectedFailureId:failureId});
+      },'删除')}
+    ]);
   }
   function measureSafeInsets(shell){const probe=document.createElement('span');probe.style.cssText='position:absolute;visibility:hidden;pointer-events:none;box-sizing:content-box;width:0;height:0;padding:var(--safe-top,0px) var(--safe-right,0px) var(--safe-bottom,0px) var(--safe-left,0px)';shell.append(probe);const style=getComputedStyle(probe),insets={top:parseFloat(style.paddingTop)||0,right:parseFloat(style.paddingRight)||0,bottom:parseFloat(style.paddingBottom)||0,left:parseFloat(style.paddingLeft)||0};probe.remove();return insets;}
   // Original line drawings for the message menu .
@@ -656,7 +678,7 @@
     if(m.type==='text'&&m.sender==='assistant'&&m.status!=='demo')actions.push({label:'朗读',icon:icons.voice,run:()=>speakMessage(id)});
     if(m.status==='error'&&m.sender==='user'&&!m.meta?.expired)actions.push({label:'重新发送',icon:icons.send,run:()=>confirmRetry(id)});
     if(Date.now()-Number(m.createdAt)<=120000&&((m.sender==='user'&&m.status==='sent'&&['text','image','voice','forward'].includes(m.type))||(m.meta?.kind==='pat'&&m.meta.author==='me')))actions.push({label:'撤回',run:()=>confirmDialog('撤回这条消息？',['voice','image'].includes(m.type)?'语音与图片撤回后无法重新编辑。':'',()=>act('message.recall',{id}),'撤回',{destructive:false})});
-    actions.push({label:'删除',icon:icons.trash,danger:true,run:()=>confirmDialog('删除这条消息？',['redpacket','transfer'].includes(m.type)?'记录删除后无法恢复。未领取的红包和转账仍可在零钱明细中处理。':'删除后无法恢复。',()=>act('message.delete',{id}),'删除')});
+    actions.push({label:'删除',icon:icons.trash,danger:true,run:()=>confirmDialog('删除这条消息？',['redpacket','transfer'].includes(m.type)?'记录删除后无法恢复。未领取的红包和转账仍可在零钱明细中处理。':'删除后无法恢复。',()=>act('message.delete',m.sender==='user'&&m.status==='error'?{id,roleId:m.roleId,expectedFailureId:m.failureId||id}:{id}),'删除')});
     const menuOrder=['播放语音','停止播放','转文字','收起文字','复制','转发','收藏','添加到表情','多选','引用','撤回','朗读','重新发送','删除'];actions.sort((x,y)=>menuOrder.indexOf(x.label)-menuOrder.indexOf(y.label));
     const target=anchor||[...deps.view.querySelectorAll('[data-bubble]')].find(el=>el.dataset.bubble===id);if(!target||!actions.length)return;
     overlay.lastElementChild?.sheetExit?.finish();

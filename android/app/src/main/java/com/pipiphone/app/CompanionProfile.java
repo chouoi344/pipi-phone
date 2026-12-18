@@ -114,12 +114,8 @@ final class CompanionProfile {
         if(status.optInt("phoneSync")!=1)throw new Failure("当前服务器还不支持本机聊天，请先升级服务器。");
         return status;
     }
-    static boolean supportsMedia(TrustedOrigin origin,String cookie) throws Exception {
-        return PhoneSyncStatus.supported(serverStatus(origin,cookie));
-    }
-    static CompanionProfile prepare(Context context,TrustedOrigin origin,String cookie,boolean syncMedia) throws Exception {
+    static CompanionProfile prepare(Context context,TrustedOrigin origin,String cookie) throws Exception {
         JSONObject status=serverStatus(origin,cookie);
-        if(syncMedia&&!PhoneSyncStatus.supported(status))throw new Failure(PhoneSyncStatus.UPGRADE);
         String installation=status.getJSONObject("appearance").getString("installationId");
         String scope=status.getString("appSessionScope");
         String version=status.getString("phoneDataVersion");
@@ -131,8 +127,7 @@ final class CompanionProfile {
         if(key==null)key=wrap(master,"data:"+id,random());
         else unwrap(master,"data:"+id,key);
         JSONObject credentials=new JSONObject().put("origin",origin.value).put("cookie",cookie)
-                .put("installationId",installation).put("dataVersion",version).put("session",scope).put("localToken",random())
-                .put("syncMedia",syncMedia);
+                .put("installationId",installation).put("dataVersion",version).put("session",scope).put("localToken",random());
         return new CompanionProfile(id,wrap(master,"access:"+id,credentials.toString()),key);
     }
     boolean activate(Context context) {

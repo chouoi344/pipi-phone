@@ -13,7 +13,8 @@ test('no key relay remains in browser, SSE, server or runtime',()=>{
   assert.throws(()=>require('../lib/local-mode-policy.cjs').assertRoute(true,'POST','/api/push/visibility'),{status:403});
 });
 test('legacy preference cleanup is narrowly scoped and tolerates inaccessible storage',()=>{
-  const js=source('public/engine-ui.js'),cleanup=js.slice(js.indexOf('for(const key of [\'pipi.phone-direct'),js.indexOf('catch{}',js.indexOf('pipi.phone-direct'))+9);
+  const cleanup=source('public/engine-ui.js').match(/^for\(const key of \['pipi\.phone-direct[\s\S]*?^\}/m)?.[0];
+  assert.ok(cleanup,'Expected the legacy preference cleanup loop in engine-ui.js');
   const removed=[];vm.runInNewContext(cleanup,{localStorage:{removeItem:key=>removed.push(key)}});
   assert.deepEqual(removed,['pipi.phone-direct.v1','pipi.direct-probe.v1']);
   vm.runInNewContext(cleanup,{});

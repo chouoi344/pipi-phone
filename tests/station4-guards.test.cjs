@@ -1,0 +1,259 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
+const {DatabaseSync}=require('node:sqlite');
+const S=require('../lib/state.cjs'),U=require('../lib/engine/usage.cjs'),T=require('../lib/engine/time.cjs');
+const Runtime=require('../lib/engine/runtime.cjs'),R=require('../lib/engine/registry.cjs'),Memory=require('../lib/engine/memory-store.cjs');
+const {createApp}=require('../server.cjs'),Sync=require('../public/state-sync.js');
+const vault='不得公开的紫色山茶七号',term='隐藏哨兵紫苑',day=86400000;
+const row=(id,at)=>({eventId:'call-'+id,at,modelId:'one',model:'示例',purpose:'chat',success:true,inputTokens:1,outputTokens:2,estimated:false});
+const clean=value=>assert.doesNotMatch(JSON.stringify(value),/紫色山茶七号|隐藏哨兵紫苑|forgetMarkers|usageDaily|usageProcessed|"usage":\[/);
+function account(){
+  const s=S.initial();S.apply(s,'role.save',{name:'隔离好友',momentsAutoEnabled:false,outreachEnabled:false});
+  s.messages=[];return s;
+}
+function folder(t,stop){
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'station4-'));
+  t.after(async()=>{await stop?.();Memory.close(dir);assert.equal(path.dirname(dir),path.resolve(os.tmpdir()));fs.rmSync(dir,{recursive:true,force:true,maxRetries:3});});
+  return dir;
+}
+async function fixture(t,state=account()){
+  const dir=folder(t,()=>app?.close());
+  let app,runtime,origin,cookie='',csrf='';
+  const create=Runtime.create;
+  t.mock.method(Runtime,'create',options=>{runtime=options;return create(options);});
+  const call=async(route,body,headers={})=>{
+    const binary=Buffer.isBuffer(body);
+    const res=await fetch(origin+route,{method:body===undefined?'GET':'POST',headers:{Origin:origin,Cookie:cookie,'X-CSRF-Token':csrf,
+      'Content-Type':binary?'application/x-tar':'application/json',...headers},body:binary?body:JSON.stringify(body)});
+    if(res.headers.has('set-cookie'))cookie=res.headers.get('set-cookie').split(';')[0];
+    const value=route.includes('/download?')?Buffer.from(await res.arrayBuffer()):await res.json();
+    if(value.csrfToken)csrf=value.csrfToken;
+    assert.equal(res.status,200,route+' '+value.error);return value;
+  };
+  async function start(){
+    app=createApp({host:'127.0.0.1',port:0,dataDir:dir,initialState:()=>state,mediaTimers:false,providerUrlAllowlist:[]});
+    origin='http://127.0.0.1:'+(await app.listen()).port;
+    if(!cookie)await call('/api/setup',{password:crypto.randomUUID(),displayName:'隔离'});
+    await call('/api/status');
+  }
+  await start();
+  return {dir,call,restart:async()=>{await app.close();await start();},get db(){return app.db;},get live(){return runtime;}};
+}
+test('C12 20050 distinct events across midnight, rollback, retry, JSON/TAR restore, restart and replay',async t=>{
+  const s=account(),f=await fixture(t,s),today=T.dayKey(Date.now()),midnight=T.resolveLocal(today,'00:00','Asia/Shanghai');
+  const add=(a,b,crash=false)=>f.live.mutate(st=>{
+    for(let i=a;i<b;i++)U.record(st,row(i,midnight+i-10025),midnight+11000);
+    if(crash)throw Error('injected rollback');
+  },{messages:false});
+  const count=table=>f.db.prepare('SELECT count(*) n FROM '+table).get().n;
+  add(0,10000);
+  assert.throws(()=>add(10000,10500,true),/injected rollback/);
+  assert.equal(count('usage_seen'),10000);assert.equal(f.live.getMetadata().engine.usageTotals.summary.count,10000);
+  await f.restart();
+  add(0,20050);
+  const check=async()=>{
+    assert.equal(count('usage_seen'),20050);assert.equal(count('usage_log'),20000);
+    const engine=f.live.getMetadata().engine;
+    assert.deepEqual(engine.usage,[]);assert.equal(engine.usageProcessed,undefined);
+    assert.deepEqual(Object.values(engine.usageDaily).map(a=>a[0].count),[10025,10025]);
+    for(const range of ['all','1','7','15','30']){
+      const report=await f.call('/api/engine/usage?range='+range+'&limit=0');
+      assert.equal(report.summary.count,range==='1'?10025:20050);
+      assert.equal(report.summary.totalTokens,report.summary.count*3);
+      assert.equal(report.models[0].count,report.summary.count);
+      assert.deepEqual(report.trend.map(x=>x.count),[0,0,0,0,0,10025,10025]);
+      assert.deepEqual(report.logs,{items:[],limit:0});
+    }
+    const {logs}=await f.call('/api/engine/usage?limit=3&offset=2');
+    assert.equal(logs.total,20000);assert.equal(logs.nextOffset,5);
+    assert.deepEqual(logs.items.map(x=>x.at),[10022,10021,10020].map(n=>midnight+n));
+  };
+  await check();
+  const json=await f.call('/api/backup');
+  assert.equal(json.state.engine.usage.length,20000);assert.equal(json.state.engine.usageProcessed.length,20050);
+  const {token}=await f.call('/api/backup/prepare',{includeKeys:false,includeMedia:true});
+  const tar=await f.call('/api/backup/download?token='+token);
+  for(const snapshot of [json,tar]){
+    const restore=async()=>Buffer.isBuffer(snapshot)?f.call('/api/restore/tar',snapshot):f.call('/api/restore',{backup:snapshot,confirm:true});
+    clean(await restore());await f.restart();clean(await restore());
+    add(0,60);await check();
+  }
+});
+test('C12 legacy rows with identical timestamps are distinct, existing totals are never projected onto lost dates',async t=>{
+  const s=account(),now=Date.now(),one=row('same',now);
+  delete one.eventId;
+  s.engine.usage=[one,{...one},row(7,now),row(7,now)];
+  delete s.engine.usageTotals;
+  const legacy=S.backupState(s);delete legacy.engine.usageTotals;
+  const f=await fixture(t);
+  const upload=()=>f.call('/api/restore',{backup:{format:'pipi-phone',version:1,state:legacy},confirm:true});
+  await upload();await f.restart();await upload();
+  assert.equal((await f.call('/api/engine/usage')).summary.count,3);
+  const archive=await f.call('/api/backup');
+  delete archive.state.engine.usageDaily;delete archive.state.engine.usageProcessed;
+  archive.state.engine.usage=archive.state.engine.usage.slice(-1);
+  await f.call('/api/restore',{backup:archive,confirm:true});
+  const report=await f.call('/api/engine/usage');
+  assert.equal(report.summary.count,3);assert.equal(report.trend.at(-1).count,1);
+  assert.equal(report.logs.total,1);
+  f.db.prepare("DELETE FROM meta WHERE key='usageLedgerV1'").run();
+  await f.restart();
+  f.live.mutate(st=>U.record(st,row(7,now)),{messages:false});
+  const replay=await f.call('/api/engine/usage');
+  assert.equal(replay.summary.count,3);assert.equal(replay.logs.total,1);
+});
+test('C12 custom business zone keeps both repeated autumn hours and discards only expired details',async t=>{
+  const s=account();s.settings.timezone='America/Los_Angeles';
+  const f=await fixture(t,s),now=Date.parse('2026-11-01T10:30:00Z');
+  const events=[now-91*day,Date.parse('2026-11-01T06:59:59Z'),Date.parse('2026-11-01T08:30Z'),Date.parse('2026-11-01T09:30Z')];
+  for(let i=0;i<2;i++)f.live.mutate(st=>events.forEach((at,id)=>U.record(st,row(id,at),now)),{messages:false});
+  const state=f.live.getMetadata(),report=U.report(state,{now,range:'1'});
+  assert.equal(report.summary.count,2);assert.equal(report.logs.total,2);
+  assert.deepEqual(report.trend.slice(-2).map(d=>d.count),[1,2]);
+  const all=U.report(state,{now});
+  assert.equal(all.summary.count,4);assert.equal(all.logs.total,3);
+  assert.equal(f.db.prepare('SELECT count(*) n FROM usage_seen').get().n,4);
+});
+test('C13 private markers stay on management, full archive and pairing paths, omission preserves local policy',async t=>{
+  const s=account(),id=s.roles[0].id,f=await fixture(t,s);
+  const start=await f.call('/api/sync');
+  f.live.mutate(st=>{
+    Memory.upsertCard(f.dir,st,id,{id:'private-card',content:vault,origin:'auto'});
+    Memory.mergeMarker(f.dir,st,id,{active:true,content:vault,term,version:2});
+  },{messages:false});
+  const current=f.live.getMetadata(),marker=st=>st.engine.data.memory.forgetMarkers[id][Memory.factHash(vault)];
+  const publicState=S.publicState(current);clean(publicState);clean(await f.call('/api/state'));clean(await f.call('/api/sync'));
+  const delta=await f.call('/api/sync?cursor='+start.cursor,undefined,{'X-Pipi-Engine-Parts':'1'});
+  clean(delta);assert.equal(delta.mode,'delta');assert.equal(delta.changes.engine.memory.forgetRevisions[id],1);
+  assert.equal(delta.changes.replace.engine,undefined);
+  clean(await f.call('/api/action',{type:'role.save',payload:{id,remark:'普通保存'}},{'X-Pipi-State-Mode':'delta','X-Pipi-Sync-Cursor':delta.cursor}));
+  const archive=await f.call('/api/backup');
+  assert.equal(marker(archive.state).term,term);
+  assert.equal((await f.call('/api/engine/memory/state?status=archived&roleId='+id)).cards[0].content,vault);
+  const partial=structuredClone(archive);delete partial.state.engine.data.memory.forgetMarkers;
+  assert.deepEqual(marker(S.validateBackup(partial,current)),marker(current));
+  await f.call('/api/restore',{backup:archive,confirm:true});await f.restart();
+  f.live.mutate(st=>Memory.mergeMarker(f.dir,st,id,{content:vault,active:false,version:2}),{messages:false});
+  assert.deepEqual(marker(f.live.getMetadata()),marker(current));
+});
+test('C24 multi-revision domain journal, stale cursor recovery, cold reset and legacy reader agree',async t=>{
+  const s=account(),id=s.roles[0].id,f=await fixture(t,s);
+  let misalign=false;
+  const client=Sync.create({paged:true,request:async(route,options)=>{
+    const value=await f.call(route,undefined,options.headers);
+    clean(value);
+    if(misalign&&value.mode==='delta'){misalign=false;value.fromRevision++;}
+    return value;
+  }});
+  await client.refresh();
+  const cursor=client.headers()['X-Pipi-Sync-Cursor'];
+  f.live.mutate(st=>{st.engine.data.memory.forgetRevisions={[id]:9};st.engine.data.execution.private='x'.repeat(100000);},{messages:false});
+  f.live.mutate(st=>U.record(st,row(1,Date.now())),{messages:false});
+  f.live.mutate(st=>{st.engine.data.schedule.days={[id]:{outfit:'春装'}};},{messages:false});
+  const patch=await f.call('/api/sync?cursor='+cursor,undefined,client.headers());
+  assert.deepEqual(Object.keys(patch.changes.engine).sort(),['memory','schedule','usageSummary']);
+  assert.ok(JSON.stringify(patch).length<1500);
+  const legacy=await f.call('/api/sync?cursor='+cursor);
+  const expected=(await f.call('/api/state')).engine;
+  assert.deepEqual(legacy.changes.replace.engine,expected);assert.deepEqual((await client.refresh()).state.engine,expected);
+  f.live.mutate(st=>{delete st.engine.data.schedule.days;},{messages:false});
+  misalign=true;assert.deepEqual((await client.resume()).state.engine,(await f.call('/api/state')).engine);
+  await f.restart();assert.deepEqual((await client.resume()).state.engine,(await f.call('/api/state')).engine);
+});
+test('B18 B01 SQL permission checks, forgotten snippets, stable cursor, expired and cross-role images',async t=>{
+  const s=account(),r=s.roles[0],id=r.id;
+  S.apply(s,'role.save',{name:'不同会话'});
+  const other=s.roles[1],at=Date.now(),png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWVQAAAAASUVORK5CYII=';
+  const image=S.message(s,r,'user',png,'image',{meta:{caption:'旧图'}});
+  for(let i=0;i<12;i++)S.message(s,r,'user','测试'+i,'text',{createdAt:at});
+  for(let i=0;i<12;i++)S.message(s,r,'user',vault);
+  S.message(s,r,'user','','voice',{meta:{transcript:vault}});
+  S.message(s,r,'assistant','过期撤回','text',{createdAt:at-130000});
+  const recall=S.message(s,r,'assistant','正常撤回');
+  const secret=S.message(s,r,'user',png,'image',{meta:{caption:vault}});
+  const outside=S.message(s,other,'user',png,'image');
+  s.engine.data.memory.forgetMarkers={[id]:{key:{content:vault,active:true,term:vault,version:1}}};
+  const f=await fixture(t,s),ctx={roleId:id,dataDir:f.dir,targetRows:f.live.targetRows,getRoleMessage:f.live.getRoleMessage,getState:f.live.getMetadata,
+    mutate:fn=>f.live.mutate(fn,{messages:{append:true}})};
+  const execute=(name,args)=>R.executeTool(name,args,ctx);
+  const page=(args={})=>execute('select_message_targets',{action:'reply_quote',...args});
+  const first=await page();assert.equal(first.messages.length,8);clean(first);
+  const next=await page({before:first.nextBefore});assert.equal(next.messages.length,5);clean(next);
+  assert.equal(new Set([...first.messages,...next.messages].map(m=>m.messageId)).size,13);
+  assert.deepEqual((await page({query:vault})).messages,[]);
+  assert.deepEqual((await page({action:'recall_message'})).messages.map(m=>m.messageId),[recall.id]);
+  assert.deepEqual((await page({action:'send_photo'})).messages.map(m=>m.messageId),[image.id]);
+  await assert.rejects(page({before:outside.id}),/定位/);
+  const reuse=messageId=>execute('send_photo',{mode:'album_reuse',messageId});
+  await assert.rejects(reuse(secret.id));await assert.rejects(reuse(outside.id));
+  assert.equal((await reuse(image.id)).resent,true);
+});
+test('C23 startup replays both WALs, protects outbox, restore, receipt, partial upload, pairing and unknown files',async t=>{
+  const dir=folder(t),media=path.join(dir,'media');
+  const start=()=>createApp({dataDir:dir,mediaTimers:false,providerUrlAllowlist:[]});
+  const initial=start();await initial.close();fs.mkdirSync(media,{recursive:true});
+  const files={};
+  for(const [i,key] of ['orphan','memory','receipt','outbox','restore','recent','linked','message','spool'].entries()){
+    const name=String(i).repeat(64)+'.png',file=path.join(media,'.'+name+'.abcdef012345.tmp');
+    files[key]=name;fs.writeFileSync(file,key);
+    if(key!=='recent')fs.utimesSync(file,new Date(0),new Date(0));
+    if(key==='linked')fs.linkSync(file,path.join(dir,'other-link'));
+  }
+  for(const name of ['.upload-'+'a'.repeat(24)+'.tmp','unidentified.tmp','a'.repeat(64)+'.png']){
+    const file=path.join(media,name);fs.writeFileSync(file,'keep');fs.utimesSync(file,new Date(0),new Date(0));
+  }
+  fs.writeFileSync(path.join(dir,'.phone-media.resume'),'in flight');
+  fs.mkdirSync(path.join(dir,'.image-receipts'));
+  fs.writeFileSync(path.join(dir,'.image-receipts','f'.repeat(64)),'/api/media/'+files.spool);
+  const restore=path.join(dir,'.streaming-backup','restore-partial');
+  fs.mkdirSync(restore);fs.writeFileSync(path.join(restore,'promote.json'),JSON.stringify([{name:files.restore}]));
+  const before=fs.readdirSync(media);
+  const child=require('node:child_process').spawnSync(process.execPath,['-e',[
+    "const {DatabaseSync}=require('node:sqlite'),db=new DatabaseSync('pipi.sqlite'),mem=new DatabaseSync('memory.sqlite'),f=JSON.parse(process.argv[1]);",
+    "for(const d of [db,mem])d.exec('PRAGMA journal_mode=WAL;PRAGMA wal_autocheckpoint=0');",
+    "db.prepare(\"UPDATE app SET json=json_set(json,'$.engine.data.imageReceipt',?)\").run(f.receipt);",
+    "db.exec('CREATE TABLE IF NOT EXISTS local_outbox(scope TEXT,role TEXT,id TEXT,stamp TEXT,json TEXT,PRIMARY KEY(scope,role,id))');",
+    "db.prepare('INSERT INTO local_outbox VALUES(?,?,?,?,?)').run('s','r','p','a',JSON.stringify({image:f.outbox}));",
+    "db.prepare('INSERT INTO messages(id,role_id,sender,type,status,created_at,json) VALUES(?,?,?,?,?,?,?)').run('m','r','user','image','sent',1,JSON.stringify({content:f.message}));",
+    "mem.prepare('INSERT INTO lm_profiles(role_id,basic_json,updated_at) VALUES(?,?,1)').run('r',JSON.stringify({name:f.memory}));process.exit(0);"
+  ].join('\n'),JSON.stringify(files)],{cwd:dir,windowsHide:true});
+  assert.equal(child.status,0,String(child.stderr));
+  for(const db of ['pipi','memory'])assert.ok(fs.statSync(path.join(dir,db+'.sqlite-wal')).size>0);
+  const app=start();try{
+    assert.deepEqual(fs.readdirSync(media),before.filter(file=>!file.includes(files.orphan)));
+    assert.ok(fs.existsSync(path.join(restore,'promote.json')));
+    assert.ok(fs.existsSync(path.join(dir,'.phone-media.resume')));
+    assert.equal(app.db.prepare('PRAGMA quick_check').get().quick_check,'ok');
+    const memory=new DatabaseSync(path.join(dir,'memory.sqlite'));
+    try{assert.equal(JSON.parse(memory.prepare('SELECT basic_json FROM lm_profiles').get().basic_json).name,files.memory);}finally{memory.close();}
+  }finally{await app.close();}
+});
+test('C23 a pinned memory WAL leaves the stale candidate untouched until reconciliation succeeds',async t=>{
+  const f=await fixture(t),dir=path.join(f.dir,'media');
+  fs.mkdirSync(dir,{recursive:true});
+  const candidate=path.join(dir,'.'+'d'.repeat(64)+'.png.123456789abc.tmp');
+  fs.writeFileSync(candidate,'orphan');fs.utimesSync(candidate,new Date(0),new Date(0));
+  const reconcile=()=>require('../lib/media-retention.cjs').reconcileStartup(f.db,f.dir,Date.now());
+  const file=path.join(f.dir,'memory.sqlite'),pin=new DatabaseSync(file),writer=new DatabaseSync(file);
+  try{
+    pin.exec('BEGIN; SELECT * FROM lm_profiles');
+    writer.prepare('INSERT INTO lm_profiles(role_id,basic_json,updated_at) VALUES(?,?,1)').run('mock','{}');
+    assert.throws(reconcile,/检查点/);assert.ok(fs.existsSync(candidate));
+  }finally{pin.close();writer.close();}
+  reconcile();assert.equal(fs.existsSync(candidate),false);
+});
+test('C23 expired spool entries referenced by either chat or a Moments draft survive purge',t=>{
+  const dir=folder(t),root=path.join(dir,'.image-receipts');
+  fs.mkdirSync(root);
+  const [chat,moment,expired]=['a','b','c'].map(ch=>ch.repeat(64));
+  for(const id of [chat,moment,expired]){
+    const file=path.join(root,id);fs.writeFileSync(file,'synthetic');fs.utimesSync(file,new Date(0),new Date(0));
+  }
+  require('../lib/image-receipt.cjs').purge(dir,{
+    execution:{runs:{test:{photoJobs:[{shots:[{token:chat}]}]}}},
+    lifeMoments:{records:{role:{draft:{imageReceipt:{token:moment}}}}}
+  });
+  assert.deepEqual(fs.readdirSync(root).sort(),[chat,moment]);
+});

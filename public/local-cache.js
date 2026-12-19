@@ -44,12 +44,26 @@
     const roleIds=new Set(roles.map(role=>role.id));
     const transactions=(Array.isArray(input.wallet?.transactions)?input.wallet.transactions:[]).filter(row=>roleIds.has(row.roleId)||row.roleDeleted===true).map(row=>pick(row,transactionFields));
     const jobs=(Array.isArray(input.engine?.jobs)?input.engine.jobs:[]).map(row=>pick(row,'id roleId type kind status phase targetId createdAt updatedAt'.split(' ')));
+    // Cache only the compact display fields. A pre-split checkpoint can
+    // still contain an unsanitized engine, never copy it wholesale.
+    const days=[],revisions=[],totals=[];
+    for(const id of roleIds){
+      if(input.engine?.data?.schedule?.days?.[id]?.outfit)days.push([id,{outfit:true}]);
+      const version=input.engine?.data?.memory?.forgetRevisions?.[id];
+      if(Number.isSafeInteger(version)&&version>=0)revisions.push([id,version]);
+    }
+    for(const key of ['count','inputTokens','outputTokens','totalTokens','failures','estimatedCount']){
+      const n=input.engine?.usageSummary?.[key];
+      if(Number.isSafeInteger(n)&&n>=0)totals.push([key,n]);
+    }
+    const engine={jobs,data:{schedule:{days:Object.fromEntries(days)},memory:{forgetRevisions:Object.fromEntries(revisions)}},
+      usageSummary:totals.length?Object.fromEntries(totals):null};
     const identities=key=>(Array.isArray(input[key])?input[key]:[]).map(row=>pick(row,['id','name','avatar','folderId','order','nickname','wechatId','bio']));
     return {revision:input.revision,profile,roles,messages:rows,rolePersonas:identities('rolePersonas'),personaFolders:identities('personaFolders'),memories:[],moments:[],ledger:[],favorites:[],stickers:[],emojiRecents:strings(input.emojiRecents),statusHistory:[],momentNotifications:[],
       wallet:{balanceCents:Number(input.wallet?.balanceCents)||0,roleBalances:{},initializedRoles:{},credits:[],transactions},
       paymentAvailability:pick(input.paymentAvailability,['modelReady','canReceive','refundHours']),
       settings:{timezone:text(input.settings?.timezone),preset:{label:'',baseUrl:'',model:''},providers:{chat:{},vision:{},tts:{},stt:{}},ai:{sources:[],models:[],assign:{},...(typeof chatReady==='boolean'?{cachedChatReady:chatReady}:{})},modules:{outreach:pick(input.settings?.modules?.outreach,['quietHoursEnabled','quietStart','quietEnd']),voice:pick(input.settings?.modules?.voice,['defaultMode'])}},
-      engine:{jobs,data:{},usage:[],usageTotals:{}},voiceAvailability:pick(input.voiceAvailability,['modelReady','enabled']),imageAvailability:pick(input.imageAvailability,['modelReady','allowImages','selfieEnabled','autoMomentsPhoto','enabled','momentsPhotoEnabled'])};
+      engine,voiceAvailability:pick(input.voiceAvailability,['modelReady','enabled']),imageAvailability:pick(input.imageAvailability,['modelReady','allowImages','selfieEnabled','autoMomentsPhoto','enabled','momentsPhotoEnabled'])};
   }
   function checkpoint(input,now){
     if(!object(input)||input.schema!==1||input.paged!==true||!scopeValid(input.scope)||typeof input.epoch!=='string'||!input.epoch||typeof input.cursor!=='string'||!input.cursor||!Number.isSafeInteger(input.revision)||input.revision<0||input.state?.revision!==input.revision||!Array.isArray(input.pages))throw Error('本机同步检查点格式无效');

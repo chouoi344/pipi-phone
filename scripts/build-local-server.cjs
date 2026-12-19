@@ -19,6 +19,7 @@ async function build(output,phone){
     }
   }
   await walk('lib');names.sort();
+  if(!names.includes('lib/engine/usage-store.cjs'))throw Error('Missing usage ledger runtime');
   if(!names.includes('lib/phone-chunks.cjs'))throw Error('Missing paired transfer runtime');
   await fs.mkdir(output,{recursive:true});output=await fs.realpath(output);checkOutput();
   async function outputFile(name){

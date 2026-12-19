@@ -610,8 +610,8 @@ body{background:var(--bg)}
 .alert-dialog h3{font-size:18px;line-height:1.44;font-weight:600;margin:24px 22px 10px}
 #overlay .alert-dialog .alert-title-clamped{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .alert-dialog p{font-size:15px;color:#888;line-height:1.53;margin:0 24px 24px;overflow-wrap:anywhere}
-.alert-dialog .clear-chat-memory{display:flex;align-items:center;justify-content:center;min-height:44px;margin:-12px 16px 12px;font-size:14px;line-height:1.45;text-align:left;cursor:pointer}
-#overlay .clear-chat-memory input[type="checkbox"]{margin-right:8px}
+.alert-dialog .clear-chat-memory{display:flex;align-items:center;justify-content:center;min-height:44px;margin:-12px 16px 12px;color:var(--ink);font-size:14px;line-height:1.45;text-align:left;cursor:pointer}
+#overlay .clear-chat-memory input[type="checkbox"]{flex:none;width:17px;height:17px;margin-right:8px;accent-color:var(--green)}
 .alert-actions{display:grid;grid-template-columns:1fr 1fr;border-top:.5px solid #ddd}
 .alert-actions button{min-height:52px;font-size:17px;font-weight:500;padding:12px;color:#576b95}
 .alert-actions button+button{border-left:.5px solid #ddd}

@@ -208,6 +208,7 @@ html[data-pipi-soft-keyboard=true] .rp-footer{display:none}
 body #overlay .rp-field input,body #overlay .rp-field textarea{display:block;width:100%;min-height:48px;margin:8px 0;padding:12px;border-radius:14px;border:1px solid var(--pt-line);background:var(--pt-card);color:var(--pt-ink);font:inherit;font-size:16px;line-height:1.6;resize:vertical}
 body #overlay .rp-field textarea{min-height:116px}
 body #overlay .rp-field input::placeholder,body #overlay .rp-field textarea::placeholder{color:var(--pt-empty)}
+body #overlay .rp-field-note{margin:6px 2px 2px;color:var(--pt-secondary);font-size:12.5px;line-height:1.55}
 #overlay .rp-option{justify-content:space-between;min-height:54px;color:var(--pt-ink);font-size:15px;cursor:pointer}
 .rp-option>span,.rp-friend>span:not(.avatar){flex:1;min-width:0;overflow-wrap:anywhere}
 #overlay .rp-friend>.avatar{flex:0 0 auto}

@@ -16,6 +16,8 @@ html[data-skin="moon"] #overlay .sheet-actions::-webkit-scrollbar, html[data-ski
 html[data-skin="moon"] #overlay .alert-dialog {border-radius:var(--radius-dialog)}
 html[data-skin="moon"] #overlay .alert-dialog h3, html[data-skin="moon"] #overlay .modal-header h3, html[data-skin="moon"] #notice-title, html[data-skin="moon"] .auth-content h1 {font-family:var(--moon-serif);font-weight:550;color:var(--moon-ink)}
 html[data-skin="moon"] #overlay .alert-dialog p, html[data-skin="moon"] #overlay .sheet-caption, html[data-skin="moon"] #overlay .pipi-picker-title {color:var(--moon-muted)}
+html[data-skin="moon"] #overlay .alert-dialog .clear-chat-memory {color:var(--moon-ink)}
+html[data-skin="moon"] #overlay .alert-dialog .clear-chat-memory input[type="checkbox"] {accent-color:var(--moon-accent)}
 html[data-skin="moon"] #overlay .sheet-caption, html[data-skin="moon"] #overlay .sheet-actions .sheet-action,
 html[data-skin="moon"] #overlay .alert-dialog .alert-actions, html[data-skin="moon"] #overlay .alert-actions button, html[data-skin="moon"] .top-menu button {
   background:transparent;box-shadow:none;color:var(--moon-ink);border-color:var(--moon-line)

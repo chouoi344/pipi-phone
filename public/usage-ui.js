@@ -168,7 +168,7 @@
   }
   function filteredLogs(){
     const query=ui.query.trim().toLowerCase();
-    return (ui.logs?.items||[]).map((record,index)=>({record,index})).filter(({record:r})=>(ui.status==='all'||!r.skipped&&r.success===(ui.status==='success'))&&(ui.purpose==='all'||r.purpose===ui.purpose)&&(!query||`${r.model} ${r.sourceName} ${purposeLabel(r.purpose)} ${r.error||''}`.toLowerCase().includes(query)));
+    return (ui.logs?.items||[]).map((record,index)=>({record,index})).filter(({record:r})=>(ui.status==='all'||!r.skipped&&r.success===(ui.status==='success'))&&(ui.purpose==='all'||r.purpose===ui.purpose)&&(!query||`${r.model} ${r.sourceName} ${purposeLabel(r.purpose)} ${r.error||''} ${r.success?'':logReason(r)}`.toLowerCase().includes(query)));
   }
   function logRows(){
     const logs=filteredLogs();

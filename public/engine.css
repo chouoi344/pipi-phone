@@ -166,8 +166,9 @@ html[data-skin="classic"] [data-route="memories"] .lm-actions>.secondary-btn+.se
 .lm-card-top{display:flex;align-items:center;margin-bottom:8px;color:#888}
 .lm-card-top>:not([hidden])~:not([hidden]):not(.lm-lock-btn){margin-left:8px}
 .lm-tag{color:#777;font-size:13px}
+.lm-tag.is-forgotten{padding:1px 7px;border-radius:999px;background:#fff1ef;color:#a74b3c;font-size:11.5px;font-weight:500}
 .lm-lock-btn{margin-left:auto;min-height:32px;font-size:13px;color:#888;padding:4px 0 4px 12px}
-.lm-lock-btn.locked{color:#07a354}
+.lm-lock-btn.locked{color:#078a48;font-weight:500}
 .lm-card-body{font-size:16px;line-height:1.6;color:#191919;white-space:pre-wrap;overflow-wrap:anywhere}
 .lm-card-meta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:12px;border-top:.5px solid #eee;padding-top:4px;font-size:12px;color:#999}
 .lm-card-meta .tools{display:flex;flex-wrap:wrap;margin-left:auto}
@@ -232,10 +233,11 @@ html[data-skin="classic"] body .view-stack-layer[data-route="engine-module"] .pt
 .fn-hub-row .icon{flex:none;margin-left:6px;color:rgba(0,0,0,.28);width:14px;height:14px}
 .fn-card-head{padding:14px 16px 8px;font-size:14px;font-weight:400;color:rgba(0,0,0,.5)}
 .fn-set-row{display:flex;align-items:center;justify-content:space-between;min-height:56px;padding:14px 16px;position:relative;cursor:pointer}
+[data-setting-mode][hidden],.fn-conditional[hidden]{display:none}
 .fn-set-row+.fn-set-row::before,
-.fn-conditional+.fn-set-row::before,
-.fn-set-row+.fn-conditional::before,
-.fn-conditional+.fn-conditional::before,
+.fn-conditional:not([hidden])+.fn-set-row::before,
+.fn-set-row+.fn-conditional:not([hidden])::before,
+.fn-conditional:not([hidden])+.fn-conditional:not([hidden])::before,
 .fn-set-row+.fn-text-row::before,
 .fn-text-row+.fn-set-row::before,
 .fn-choice-wrap+.fn-set-row::before,

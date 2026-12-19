@@ -95,7 +95,8 @@ test('好友配置三皮肤分离绑卡资料与手写资料，照片和朋友�
         assert.equal(await basic.locator('[data-life-field=name],[data-basic-image=avatar],.lb-avatar-camera').count(),0);
         assert.ok(await basic.locator('.lb-bound-identity strong').isVisible());
         assert.equal(await basic.locator('.lb-bound-identity strong').innerText(),S.role(original,roleId).name);
-        assert.match(await basic.innerText(),/头像与名字跟随人设卡/);
+        assert.match(await basic.innerText(),/当前人设卡：海风 ›/);
+        assert.equal(await basic.locator('[data-edit-persona]').count(),1);
         assert.equal(await basic.locator('.lb-image-avatar img').getAttribute('src'),avatar);
         if(process.env.PIPI_FRIEND_SHOTS)await page.locator('.phone-shell').screenshot({path:path.join(process.env.PIPI_FRIEND_SHOTS,skin+'-bound.png')});
         edits.wechatId='id_'+skin;
@@ -486,8 +487,9 @@ test('人设档案轻巧宫格、形象参考和音色在三皮肤双视口中�
   await verify('临空市');
   for(const city of ['东京','大理','临空市']){
     await cmd('city');await field.fill(city);await pick(city);
-    await cmd('save');await tap('#overlay [data-sheet="0"]');await noSheet();
+    await cmd('save');
     await page.waitForFunction(()=>document.querySelector('#view .rp-save:disabled')&&!PipiPersonas.busy());
+    assert.equal(await loc('#overlay > *').count(),0);
     await verify(city);
   }
   await cmd('make-friend');await loc('#alert-confirm').waitFor();
@@ -513,7 +515,7 @@ test('两组形象参考在三皮肤双视口可管理主图、紧凑前移并�
     return id;
   });
   const save=async()=>{
-    await cmd('save');await click('#overlay [data-sheet="0"]');await noSheet();
+    await cmd('save');
     await page.waitForFunction(()=>document.querySelector('#view .rp-save')?.disabled&&!PipiPersonas.busy());
   };
   const groups=['faceReferences','bodyReferences'];
@@ -713,14 +715,14 @@ test('三套皮肤的档案、仓库、真实媒体上传与建好友入口',asy
     await tab('setting');
     await cmd('link-friend');await checkSheet('绑定好友');await click('#overlay [name=roleIds]');await saveSheet();
     assert.equal(await page.evaluate(()=>Pipi.getState().roles[0].voiceId),'demo1');
-    for(const choice of ['1','0']){
-      const nextCity=choice==='1'?'广州':'北京';
+    for(const nextCity of ['广州','北京']){
       await cmd('city');await click('#overlay [value="'+nextCity+'"]');await noSheet();
       const portrait=await loc('#view .rp-portrait img').elementHandle();
-      await cmd('save');await click('#overlay [data-sheet="'+choice+'"]');await noSheet();
+      await cmd('save');
       await page.waitForFunction(()=>document.querySelector('#view .rp-save')?.disabled&&!PipiPersonas.busy());
+      assert.equal(await loc('#overlay > *').count(),0);
       assert.ok(await portrait.evaluate(img=>img===document.querySelector('#view .rp-portrait img')));
-      assert.equal(await page.evaluate(()=>Pipi.getState().roles[0].city),choice==='1'?'杭州':'北京');
+      assert.equal(await page.evaluate(()=>Pipi.getState().roles[0].city),nextCity);
     }
     await click('#view .back-btn');await screen('role-personas');
     await show('new-friends');await click('#view [data-action=add-role]');

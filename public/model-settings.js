@@ -65,9 +65,8 @@
   const fallbackTemplates=[
     {id:'compatible',name:'OpenAI 兼容',base:'',kinds:['chat','image','tts','stt','embedding','rerank'],protocol:'openai-compatible'},
     {id:'deepseek',name:'DeepSeek',base:'https://api.deepseek.com/v1',kinds:['chat'],protocol:'openai-compatible'},
-    {id:'openai',name:'OpenAI',base:'https://api.openai.com/v1',kinds:['chat','image','tts','stt','embedding'],protocol:'openai-compatible',protocols:['openai-compatible','openai-responses']},
-    {id:'silicon',name:'硅基流动',base:'https://api.siliconflow.cn/v1',kinds:['chat','image','tts','stt','embedding','rerank'],protocol:'openai-compatible'},
-    {id:'rerank-api',name:'自定义重排序',base:'',kinds:['rerank'],protocol:'openai-compatible'}
+    {id:'openai',name:'OpenAI',base:'https://api.openai.com/v1',kinds:['chat','image'],protocol:'openai-compatible',protocols:['openai-compatible','openai-responses']},
+    {id:'silicon',name:'硅基流动',base:'https://api.siliconflow.cn/v1',kinds:['chat','stt','embedding','rerank'],protocol:'openai-compatible'}
   ];
   function getTemplates(){
     const raw=MP()?.templates||fallbackTemplates;
@@ -86,8 +85,7 @@
     if(!list.includes(current)&&all.includes(current))list=[current,...list];
     return list;
   }
-  const effectiveKinds=source=>Array.isArray(source.kinds)&&source.kinds.length?[...source.kinds]:['chat'];
-  const sameKinds=(a,b)=>{const left=effectiveKinds({kinds:a}),right=effectiveKinds({kinds:b});return left.length===right.length&&left.every(k=>right.includes(k));};
+  const Chat=()=>window.PipiChatReadiness;
 
   paths.down='<path d="m6 9 6 6 6-6"/>';
   paths.up='<path d="m6 15 6-6 6 6"/>';
@@ -95,6 +93,9 @@
   const groups=[{id:'pipi',label:'对话模型'},{id:'pipi-voice',label:'语音模型'},{id:'pipi-image',label:'GPT画图模型'},{id:'pipi-auxiliary',label:'辅助模型'}];
   const cat=()=>categories.find(item=>item.id===category);
   const sourceFor=id=>ai().sources.find(item=>item.id===id);
+  const chatCandidate=model=>Chat()?.isChatModel?.(model,sourceFor(model.sourceId));
+  const catalogFor=(kind,rows)=>rows.filter(item=>(!item.kind||item.kind===kind)&&
+    (kind!=='chat'||Chat()?.validName?.(item.model)&&!Chat().NON_CHAT_RE.test(item.model)));
   const brand=source=>{const list=getTemplates();return list.find(item=>item.id===source.template)||list.find(item=>item.base&&item.base===source.baseUrl)||list[0];};
   const mark=template=>`<span class="source-mark"${template.tint?` style="background:${template.tint};color:${template.ink||'#333'}"`:''}>${template.wordmark?esc(template.wordmark):icon(template.icon||'connection')}</span>`;
   const input=(label,name,value='',placeholder='',type='text',mode='')=>`<label class="edit-field"><span>${esc(label)}</span><input name="${name}" type="${type}" value="${esc(value)}" placeholder="${esc(placeholder)}" autocomplete="${type==='password'?'new-password':'off'}" spellcheck="false" ${mode}></label>`;
@@ -119,7 +120,7 @@
   }
   function singleChoiceSheet(title,choices,current,onChoose,{name='choice',note='',selectImmediately=false}={}){
     const selector=`[name="${name}"]`;
-    const markup=(options,message)=>options.map(({value,label,detail,warning})=>`<label class="choice-row assignment-option${current===value?' is-selected':''}"><span>${esc(label)}${detail?`<small data-choice-detail>${esc(detail)}</small>`:''}${warning?`<small class="choice-warning">${esc(warning)}</small>`:''}</span><input type="radio" name="${name}" value="${esc(value)}" ${current===value?'checked':''}></label>`).join('')+(message?`<p class="small-note" role="status">${esc(message)}</p>`:'');
+    const markup=(options,message)=>options.map(({value,label,detail})=>`<label class="choice-row assignment-option${current===value?' is-selected':''}"><span>${esc(label)}${detail?`<small data-choice-detail>${esc(detail)}</small>`:''}</span><input type="radio" name="${name}" value="${esc(value)}" ${current===value?'checked':''}></label>`).join('')+(message?`<p class="small-note" role="status">${esc(message)}</p>`:'');
     const bindImmediate=body=>body.querySelectorAll(selector).forEach(input=>input.onclick=()=>{
       onChoose(input.value);
       P().closePage();
@@ -330,11 +331,6 @@
     }
     return `<label class="edit-field edit-field-select"><span>接口协议</span><select name="protocol">${list.map(id=>`<option value="${esc(id)}" ${current===id?'selected':''}>${esc(protocolLabels[id]||id)}</option>`).join('')}</select></label>`;
   }
-  function kindsField(value){
-    if(value.builtin)return '';
-    const active=effectiveKinds(value);
-    return `<div class="edit-field edit-field-kinds" data-provider-kinds><span>用于哪些功能</span><div class="provider-kind-tags" role="group" aria-label="用于哪些功能">${categories.map(item=>`<button type="button" class="provider-kind-tag" data-provider-kind="${item.id}" aria-pressed="${active.includes(item.id)}">${esc(item.label)}</button>`).join('')}</div></div>`;
-  }
   function localAccessMarkup(value){
     if(!value.allowNoKey||value.keySet)return '';
     if(value.localAccessPending){
@@ -351,7 +347,7 @@
     return `<section class="source-card" data-provider-card="${id}">
       <div class="source-top"><button type="button" class="source-toggle" data-provider-toggle="${id}" aria-expanded="${open}" aria-controls="provider-body-${id}">${mark(source.builtin?{icon:'site'}:brand(source))}<span class="source-copy"><strong>${esc(name)}</strong><small ${address?'':'hidden'}>${esc(address)}</small></span>${icon('down')}</button><button type="button" class="more-btn" aria-label="${esc(name)}更多操作" data-provider-menu="${id}">${P().icons.more}</button></div>
       ${open?`<form id="provider-body-${id}" class="inline-provider-form" data-provider-form="${id}" autocomplete="off"><fieldset class="inline-provider-fields">
-        <div class="form-block"><div class="demo-heading"><span>配置</span></div>${input('名称','name',value.name,'','text',mode)}${protocolField(value)}${kindsField(value)}${input('接口地址','baseUrl',value.baseUrl,'填写服务商地址','url',mode)}<div class="provider-preview-box" data-provider-preview ${preview?'':'hidden'}>${preview}</div>${input('API Key','key','',keyPlaceholder,'password')}${localAccessMarkup(value)}
+        <div class="form-block"><div class="demo-heading"><span>配置</span></div>${input('名称','name',value.name,'','text',mode)}${protocolField(value)}${input('接口地址','baseUrl',value.baseUrl,'填写服务商地址','url',mode)}<div class="provider-preview-box" data-provider-preview ${preview?'':'hidden'}>${preview}</div>${input('API Key','key','',keyPlaceholder,'password')}${localAccessMarkup(value)}
         <p class="provider-key-note" data-provider-key-note ${draft.needsKey?'':'hidden'}>要继续保存刷新前输入的密钥，请重新填写 API Key。</p>
         <details class="inline-provider-options" ${value.keySet?'':'hidden'} ${draft.advanced?'open':''}><summary>高级配置</summary><label class="check-row"><input type="checkbox" name="clearKey" ${value.clearKey?'checked':''}>清除已保存的密钥</label></details></div>
         <div class="inline-provider-models"><div class="demo-heading"><span>模型</span></div>
@@ -366,15 +362,14 @@
     return (settings?.models||[]).filter(model=>{
       if(kind&&model.kind!==kind)return false;
       const source=sources.get(model.sourceId);
-      if(!source?.baseUrl||!source.keySet&&!source.noKeyReady||source.enabled===false||model.enabled===false||!model.model)return false;
+      if(!source?.baseUrl||!Chat()?.supportsKind?.(source,model.kind)||!source.keySet&&!source.noKeyReady||source.enabled===false||model.enabled===false||!model.model)return false;
       if(model.kind==='chat')return globalThis.window?.PipiChatReadiness?.status?.({sources:[source],models:[model],assign:{chat:model.id}})?.ready===true;
       return categories.some(item=>item.id===model.kind);
     });
   }
   function groupSources(){
-    const kinds=new Set(ai().models.filter(model=>model.kind===category).map(model=>model.sourceId));
-    const list=ai().sources.filter(source=>kinds.has(source.id)||
-      (!source.builtin||source.keySet)&&(source.kinds?.includes(category)||!source.kinds?.length&&category==='chat'));
+    const list=ai().sources.filter(source=>Chat()?.supportsKind?.(source,category)&&
+      (!source.builtin||source.keySet||ai().models.some(model=>model.sourceId===source.id&&model.kind===category)));
     const added=[...drafts.values()].filter(draft=>draft.kind===category&&draft.isNew&&!sourceFor(draft.source.id));
     return [...added.reverse().map(draft=>draft.source),...list];
   }
@@ -576,7 +571,9 @@
   }
   function chooseProvider(){
     const all=getTemplates();
-    const list=all.filter(item=>!item.builtin&&item.id!=='choupi'&&item.kinds.includes(category));
+    const ids=MP()?.newTemplates?.[category];
+    const list=ids?ids.map(id=>all.find(item=>item.id===id)):
+      all.filter(item=>!item.builtin&&item.id!=='choupi'&&item.kinds.includes(category));
     sheet('添加渠道',`<div class="search-wrap"><input type="search" id="model-provider-search" placeholder="搜索服务商" aria-label="搜索服务商"></div><div class="provider-grid">${list.map(item=>{
       const terms=[item.name,item.id,item.desc,item.alias||''].join(' ').toLowerCase();
       return `<button type="button" class="provider-choice" data-template="${esc(item.id)}" data-name="${esc(terms)}">${mark(item)}<span><strong>${esc(item.name)}</strong><small>${esc(item.desc)}</small></span></button>`;
@@ -591,13 +588,9 @@
     root.querySelectorAll('[data-template]').forEach(button=>button.onclick=()=>{
       const template=all.find(item=>item.id===button.dataset.template);
       const baseUrl=template.bases?.[category]||template.base||'';
-      const suggestedKinds=template.id==='compatible'
-        ?[category]
-        :(template.kinds||[category]).filter(k=>(template.bases?.[k]||template.base||'')===baseUrl);
-      const kinds=suggestedKinds.includes(category)?suggestedKinds:[category];
       const source={
         id:modelId(),name:template.name,baseUrl,builtin:false,template:template.id,
-        protocol:template.protocol||'openai-compatible',kinds,
+        protocol:template.protocol||'openai-compatible',kind:category,
         ...(template.allowNoKey?{allowNoKey:true}:{}),keySet:false
       };
       draftFor(source);P().closePage();showSource(source.id);
@@ -605,7 +598,7 @@
   }
   function removeSource(source){
     const saved=sourceFor(source.id);
-    const kinds=categories.filter(({id})=>source.kinds?.includes(id)||ai().models.some(model=>model.sourceId===source.id&&model.kind===id));
+    const kinds=categories.filter(({id})=>source.builtin&&source.kinds?.includes(id));
     const scope=kinds.length>1?`涉及${kinds.map(kind=>kind.label).join('、')}。`:'';
     const detail=saved?`将删除「${source.name}」的密钥、模型及相关用途选择。${scope}${source.builtin?'可从顶部的「一键配置」重新添加。':''}`:`将丢弃「${source.name}」尚未保存的配置。`;
     let expectedKeyRevision=saved?.keyRevision;
@@ -856,15 +849,7 @@
     },'放弃修改',{refreshAfter:false});
     const options=form.querySelector('.inline-provider-options');
     const previewBox=form.querySelector?.('[data-provider-preview]');
-    const kindsBox=form.querySelector?.('[data-provider-kinds]');
     options?.addEventListener('toggle',event=>{draft.advanced=event.target.open;});
-    function syncKindButtons(){
-      if(!kindsBox)return;
-      const active=effectiveKinds(cardSource(draft));
-      kindsBox.querySelectorAll?.('[data-provider-kind]')?.forEach(btn=>{
-        btn.setAttribute('aria-pressed',String(active.includes(btn.dataset.providerKind)));
-      });
-    }
     function refreshPreview(){
       if(!previewBox)return;
       const html=previewMarkup(draft,cardSource(draft));
@@ -892,22 +877,6 @@
       if(!fix)return;
       applyBaseUrl(fix.dataset.providerFixUrl);
       if(!connectionIssue(draft))void autoSave();
-    };
-    if(kindsBox)kindsBox.onclick=event=>{
-      const btn=event.target.closest?.('[data-provider-kind]');
-      if(!btn)return;
-      const targetKind=btn.dataset.providerKind;
-      const current=effectiveKinds(cardSource(draft));
-      const has=current.includes(targetKind);
-      if(has&&current.length<=1){P().toast('至少保留一个功能分组');return;}
-      const next=has?current.filter(k=>k!==targetKind):[...current,targetKind];
-      versions.kinds=++revision;
-      versions.replaceKinds=versions.kinds;
-      draft.fields.kinds=next;
-      draft.fields.replaceKinds=true;
-      syncKindButtons();
-      if(!draft.conflict){draft.error='';errorBox.hidden=true;}
-      void autoSave();
     };
     const bindLocalConfirm=()=>{
       const btn=form.querySelector?.('[data-provider-confirm-local]');
@@ -968,10 +937,11 @@
         const timeoutSeconds=MP().listTimeout(ai().models,id);
         const result=await P().api('/api/engine/models/list',{sourceId:id,kind:draft.kind,baseUrl,template,timeoutSeconds,...(protocol?{protocol}:{})},undefined,false,{timeoutSeconds});
         if(draft.pending!==request)return;
-        draft.catalog=result.models;draft.pages.available=0;draft.status=`获取到 ${result.models.length} 个模型`;
+        draft.catalog=catalogFor(draft.kind,result.models);
+        draft.pages.available=0;draft.status=`获取到 ${draft.catalog.length} 个模型`;
         if(draft.kind==='chat'){
           const saved=new Map(cardModels(draft).map(model=>[model.model,model]));
-          draft.catalog=result.models.map(item=>mergeDeclarations(saved.get(item.model),item));
+          draft.catalog=draft.catalog.map(item=>mergeDeclarations(saved.get(item.model),item));
           await syncDeclarations(request);
         }
       }catch(error){if(draft.pending===request){draft.catalog=null;draft.status=error.message;}}
@@ -1025,10 +995,9 @@
     }
     showNote();
     function report(error){
-      const kindInUse=error.code==='PROVIDER_KIND_IN_USE';
-      draft.error=kindInUse?'请先移除该分组下的模型后再取消勾选':error.probeResults?.find(item=>item.id==='pipi')?.message||
+      draft.error=error.probeResults?.find(item=>item.id==='pipi')?.message||
         (error.code==='STATION_PROBE_WARNING'?'暂时无法读取模型列表，请稍后重试，或在「一键配置」里核对密钥。':error.message);
-      draft.conflict=error.status===409&&!['STATION_PROBE_WARNING','PROVIDER_KIND_IN_USE'].includes(error.code);
+      draft.conflict=error.status===409&&error.code!=='STATION_PROBE_WARNING';
       errorBox.textContent=draft.error;errorBox.hidden=false;
       discard.parentElement.hidden=!draft.conflict;
       if(error.code==='PROVIDER_KEY_CHANGED'&&form.isConnected){
@@ -1084,9 +1053,6 @@
           if(source.clearKey&&!draft.conflict&&snapshot.clearKey===versions.clearKey){
             delete draft.fields.clearKey;form.elements.clearKey.checked=false;showNote();
           }
-          if(source.kinds&&snapshot.kinds===versions.kinds){
-            delete draft.fields.kinds;delete draft.fields.replaceKinds;syncKindButtons();
-          }
           if(source.protocol&&snapshot.protocol===versions.protocol&&saved){
             delete draft.fields.protocol;
             if(form.elements?.protocol){
@@ -1102,7 +1068,7 @@
         for(const other of drafts.values())if(other.source.id===id){
           // A name-only save must not acknowledge another window's key rotation.
           if(source.key?.trim()||source.clearKey||!saved||source.baseUrl!==undefined&&endpoint(source.baseUrl)!==endpoint(saved.baseUrl))other.source=current;
-          else other.source={...other.source,name:current.name,protocol:current.protocol,kinds:current.kinds,allowNoKey:current.allowNoKey,noKeyReady:current.noKeyReady,localAccessPending:current.localAccessPending};
+          else other.source={...other.source,name:current.name,protocol:current.protocol,kind:current.kind,allowNoKey:current.allowNoKey,noKeyReady:current.noKeyReady,localAccessPending:current.localAccessPending};
         }
         for(const name of Object.keys(fields)){
           acknowledged[name]=snapshot[name];
@@ -1119,7 +1085,6 @@
           if(draft.fields.key===undefined)form.elements.key.value='';
           if(draft.fields.clearKey===undefined)form.elements.clearKey.checked=false;
           options.hidden=!current.keySet;
-          syncKindButtons();
           refreshPreview();
           showNote();
           if(source.id==='pipi')paint();
@@ -1162,6 +1127,7 @@
         const updated=change(current);
         if(updated){
           if(cardModels(draft).some(item=>item.id!==id&&item.model===updated.model))throw new Error('这个型号已经添加');
+          if(updated.kind==='chat'&&updated.enabled!==false&&!Chat().isChatModel(updated,cardSource(draft)))throw new Error('该型号不能用于对话，请检查模型名称和渠道分类');
           if(updated.kind==='chat'&&!updated.capabilities.includes('text'))throw new Error('聊天模型需要文本能力');
         }
         const hadReadyChat=availableModels(ai(),'chat').length>0;
@@ -1265,7 +1231,7 @@
     const models=ai().models||[],assign=ai().assign||{};
     const status=chatStatus(),available=availableModels(ai()),empty=!available.length;
     const availableSet=new Set(available.map(model=>model.id));
-    const label=id=>models.find(model=>model.id===id)?.model||'';
+    const label=id=>models.find(model=>model.id===id&&chatCandidate(model))?.model||'';
     // 停用或缺密钥时保留原分配，所有默认槽位统一展示清晰状态。
     const slotValue=purpose=>{
       const rawId=purpose==='compress'
@@ -1274,7 +1240,7 @@
       const follow=modelPreferences[purpose].follow||'';
       if(!rawId)return {text:follow||'未选择',cls:follow?'':' is-empty'};
       const model=models.find(item=>item.id===rawId);
-      if(!model)return {text:follow||'未选择',cls:follow?'':' is-empty'};
+      if(!model||modelPreferences[purpose].kind==='chat'&&!chatCandidate(model))return {text:follow||'未选择',cls:follow?'':' is-empty'};
       const ready=availableSet.has(model.id)&&(purpose!=='caption'||model.capabilities?.includes('image'));
       if(ready)return {text:model.model,cls:''};
       const source=sourceFor(model.sourceId);
@@ -1350,8 +1316,7 @@
     const options=[{value:'',label:follow||'未选择'},...models.map(model=>({
       value:model.id,
       label:model.model,
-      detail:(sourceFor(model.sourceId)?.name||'')+' · '+modelDetail(model),
-      warning:kind==='chat'?(globalThis.window?.PipiChatReadiness?.chatModelNameWarning?.(model)||''):''
+      detail:(sourceFor(model.sourceId)?.name||'')+' · '+modelDetail(model)
     }))];
     const needed=purpose==='caption'?'支持识图的对话模型':kind==='chat'?'对话模型':label;
     singleChoiceSheet(label,options,preferenceId(purpose)||'',async (value,form)=>{
@@ -1364,9 +1329,11 @@
     if(kind==='chat')refreshSaved(document.querySelector('#overlay > .model-sheet'));
   }
   function chooseFallbacks(){
-    const initial=[...(ai().assign.chatFallbacks||[])];let selected=[...initial];
-    const available=new Set(availableModels(ai()).map(item=>item.id));
-    const models=ai().models.filter(model=>model.kind==='chat'&&(available.has(model.id)||selected.includes(model.id)));
+    const candidates=ai().models.filter(chatCandidate);
+    const initial=(ai().assign.chatFallbacks||[]).filter(id=>candidates.some(model=>model.id===id));
+    let selected=[...initial];
+    const available=new Set(availableModels(ai(),'chat').map(item=>item.id));
+    const models=candidates.filter(model=>available.has(model.id)||selected.includes(model.id));
     sheet('回退模型','<p class="small-note">网络波动、超时或限流时按已选顺序自动切换；密钥错、余额不足、内容被拒或半路断流后不会自动重发。</p><div id="model-fallback-choices"></div>',async form=>{await updateModels('assign',{assign:{chatFallbacks:selected}});if(form.isConnected)P().closePage(false);P().refresh();});
     const root=document.querySelector('#model-fallback-choices');
     root.closest('form').hasUnsavedDraft=()=>selected.length!==initial.length||selected.some((id,index)=>id!==initial[index]);
@@ -1374,8 +1341,7 @@
       const ordered=[...selected.map(id=>models.find(model=>model.id===id)).filter(Boolean),...models.filter(model=>model.enabled!==false&&!selected.includes(model.id))];
       root.innerHTML=ordered.map(model=>{
         const index=selected.indexOf(model.id);
-        const warning=globalThis.window?.PipiChatReadiness?.chatModelNameWarning?.(model)||'';
-        return `<div class="fallback-choice"><label class="choice-row assignment-option"><span>${index>=0?`${index+1}. `:''}${esc(model.model)}<small data-choice-detail>${esc((sourceFor(model.sourceId)?.name||'')+' · '+modelDetail(model))}</small>${warning?`<small class="choice-warning">${esc(warning)}</small>`:''}</span><input type="checkbox" data-fallback-choice="${esc(model.id)}" ${index>=0?'checked':''}></label>${index>=0?`<span class="fallback-order"><button type="button" data-fallback-move="${index}" data-direction="-1" aria-label="上移 ${esc(model.model)}" ${index===0?'disabled':''}>${icon('up')}</button><button type="button" data-fallback-move="${index}" data-direction="1" aria-label="下移 ${esc(model.model)}" ${index===selected.length-1?'disabled':''}>${icon('down')}</button></span>`:''}</div>`;
+        return `<div class="fallback-choice"><label class="choice-row assignment-option"><span>${index>=0?`${index+1}. `:''}${esc(model.model)}<small data-choice-detail>${esc((sourceFor(model.sourceId)?.name||'')+' · '+modelDetail(model))}</small></span><input type="checkbox" data-fallback-choice="${esc(model.id)}" ${index>=0?'checked':''}></label>${index>=0?`<span class="fallback-order"><button type="button" data-fallback-move="${index}" data-direction="-1" aria-label="上移 ${esc(model.model)}" ${index===0?'disabled':''}>${icon('up')}</button><button type="button" data-fallback-move="${index}" data-direction="1" aria-label="下移 ${esc(model.model)}" ${index===selected.length-1?'disabled':''}>${icon('down')}</button></span>`:''}</div>`;
       }).join('')||'<p class="small-note">请先添加对话模型。</p>';
       refreshSaved(root);
       root.querySelectorAll('[data-fallback-choice]').forEach(input=>input.onchange=()=>{if(input.checked){if(selected.length===20){input.checked=false;P().toast('最多选择 20 个回退模型');return;}selected.push(input.dataset.fallbackChoice);}else selected=selected.filter(id=>id!==input.dataset.fallbackChoice);paint();});
@@ -1584,12 +1550,12 @@
   }
   function captureDrafts(){
     return [...drafts.values()].map(draft=>{
-      const {id,name,baseUrl,builtin,template,kinds,keySet,keyRevision,protocol,allowNoKey,noKeyReady,localAccessPending}=draft.source;
-      const {name:editedName,baseUrl:editedUrl,clearKey,key,protocol:editedProtocol,kinds:editedKinds,replaceKinds}=draft.fields;
+      const {id,name,baseUrl,builtin,template,kind,kinds,keySet,keyRevision,protocol,allowNoKey,noKeyReady,localAccessPending}=draft.source;
+      const {name:editedName,baseUrl:editedUrl,clearKey,key,protocol:editedProtocol}=draft.fields;
       const needsKey=Boolean(key||draft.needsKey);
       const visible=draft.kind===category&&id===expanded;
-      return {source:{id,name,baseUrl,builtin,template,kinds,keySet,keyRevision,protocol,allowNoKey,noKeyReady,localAccessPending},kind:draft.kind,isNew:draft.isNew,
-        fields:{name:editedName,baseUrl:editedUrl,clearKey:needsKey?undefined:clearKey,...(editedProtocol!==undefined&&{protocol:editedProtocol}),...(editedKinds!==undefined&&{kinds:editedKinds,replaceKinds})},
+      return {source:{id,name,baseUrl,builtin,template,kind,kinds,keySet,keyRevision,protocol,allowNoKey,noKeyReady,localAccessPending},kind:draft.kind,isNew:draft.isNew,
+        fields:{name:editedName,baseUrl:editedUrl,clearKey:needsKey?undefined:clearKey,...(editedProtocol!==undefined&&{protocol:editedProtocol})},
         needsKey,
         catalog:visible?draft.catalog?.map(({model,kind,known,capabilities,capacity,discovery,catalogPending})=>({model,kind,known,capabilities,capacity,discovery,catalogPending}))??null:null,
         query:draft.query,status:visible&&draft.catalog?draft.status:'',advanced:draft.advanced,pages:draft.pages};
@@ -1600,7 +1566,10 @@
     for(const draft of saved){
       const pendingKeyEdit=draft.needsKey||draft.fields.clearKey||draft.fields.baseUrl!==undefined;
       const current=!draft.isNew&&!pendingKeyEdit&&sources.find(source=>source.id===draft.source.id);
-      drafts.set(draftKey(draft.source.id,draft.kind),{...draft,source:current||draft.source});
+      const source=current||draft.source;
+      if(!source.builtin&&source.kind&&source.kind!==draft.kind)continue;
+      const catalog=draft.catalog&&catalogFor(draft.kind,draft.catalog);
+      drafts.set(draftKey(source.id,draft.kind),{...draft,catalog,source:source.builtin?source:{...source,kind:draft.kind}});
     }
   }
   function restoreCategory(value,id){if(categories.some(item=>item.id===value))category=value;expanded=id||'';}
@@ -1627,10 +1596,8 @@
     if(draft.isNew&&(source.name.trim()||source.baseUrl.trim()))return true;
     if(draft.needsKey)return true;
     return Object.entries(draft.fields).some(([key,value])=>{
-      if(key==='replaceKinds')return false;
       if(key==='key')return Boolean(value.trim());
       if(key==='clearKey')return value===true;
-      if(key==='kinds')return !sameKinds(value,source.kinds);
       if(key==='protocol')return value!==(source.protocol||'openai-compatible');
       return value!==(source[key]??'');
     });

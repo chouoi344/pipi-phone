@@ -3,7 +3,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 function fresh(){const path=require.resolve('../lib/engine/model-catalog.cjs');delete require.cache[path];return require(path);}
 const response=data=>({ok:true,json:async()=>data});
-const directory={example:{models:{image:{id:'example-image',modalities:{input:['text','image']},tool_call:true,limit:{context:32000}},audio:{id:'example-audio',modalities:{input:['audio']},tool_call:false,limit:{context:0}}}}};
+const directory={example:{models:{image:{id:'example-vision',modalities:{input:['text','image']},tool_call:true,limit:{context:32000}},audio:{id:'example-audio',modalities:{input:['audio']},tool_call:false,limit:{context:0}}}}};
 
 test('local catalog and relay evidence work offline and keep legacy APIs unchanged',async()=>{
   const M=fresh();let fetches=0;const offline=()=>{fetches++;throw new Error('must stay offline');};
@@ -124,7 +124,7 @@ test('non-chat routes cannot inherit a chat base, and spark cannot fall back to 
     assert.equal(M.lookup(name).maxContextTokens,0,name);
     assert.deepEqual(M.initialDiscovery(name,'').capabilities,['text']);
     const info=await M.metadata(name,{entry:{id:name,base_model:'gpt-4o'},fetchImpl});
-    assert.deepEqual(info.capabilities,['text']);assert.equal(info.capacity.source,'fallback');
+    assert.equal(info.nonChat,true);assert.deepEqual(info.capabilities,[]);assert.equal(info.capacity.source,'fallback');
   }
   for(const name of ['gpt-5.3-codex-spark','AS-gpt-5.3-codex-spark-大杯']){
     assert.equal(M.lookup(name).maxContextTokens,0,name);
@@ -171,15 +171,15 @@ test('unknown models never block chat or metadata on hanging overseas catalogs a
     });
   };
   const started=Date.now();
-  const cap=await M.resolveCapacity({model:'example-image',maxContextTokens:0},{fetchImpl:hangingFetch});
-  const meta=await M.metadata('example-image',{fetchImpl:hangingFetch});
+  const cap=await M.resolveCapacity({model:'example-vision',maxContextTokens:0},{fetchImpl:hangingFetch});
+  const meta=await M.metadata('example-vision',{fetchImpl:hangingFetch});
   assert.ok(Date.now()-started<200,'must return immediately without waiting for remote fetch');
   assert.deepEqual(cap,{value:128000,source:'fallback',recognized:false});
   assert.equal(meta.known,false);assert.equal(meta.warning,undefined);
   assert.equal(fetches,1,'concurrent background warms deduplicate');
   release();
   await M.warmPublicCatalog(hangingFetch);
-  const warmed=await M.resolveCapacity({model:'example-image',maxContextTokens:0},{fetchImpl:hangingFetch});
+  const warmed=await M.resolveCapacity({model:'example-vision',maxContextTokens:0},{fetchImpl:hangingFetch});
   assert.deepEqual(warmed,{value:32000,source:'metadata',recognized:true});
   assert.equal(fetches,1,'warm cache serves subsequent lookups with zero network');
 });
@@ -187,20 +187,20 @@ test('unknown models never block chat or metadata on hanging overseas catalogs a
 test('public metadata matches full IDs, shares concurrent downloads and never sends user configuration',async()=>{
   const M=fresh(),requests=[];
   const fetchImpl=async(url,options)=>{requests.push({url,options});return response(directory);};
-  const [image,audio,unknown]=await Promise.all([M.metadata('example-image',{baseUrl:'https://private.example/v1',fetchImpl,waitForRemote:true}),M.metadata('example-audio',{fetchImpl,waitForRemote:true}),M.metadata('example-image-suffix',{fetchImpl,waitForRemote:true})]);
+  const [image,audio,unknown]=await Promise.all([M.metadata('example-vision',{baseUrl:'https://private.example/v1',fetchImpl,waitForRemote:true}),M.metadata('example-audio',{fetchImpl,waitForRemote:true}),M.metadata('example-vision-suffix',{fetchImpl,waitForRemote:true})]);
   assert.equal(requests.length,1);assert.equal(requests[0].url,'https://models.dev/api.json');
   assert.deepEqual(Object.keys(requests[0].options),['signal']);
-  assert.deepEqual(image,{known:true,capabilities:['text','image','tool_use'],maxContextTokens:32000,source:'public-catalog',matchedModel:'example-image',capacity:{value:32000,source:'metadata',recognized:true}});
+  assert.deepEqual(image,{known:true,capabilities:['text','image','tool_use'],maxContextTokens:32000,source:'public-catalog',matchedModel:'example-vision',capacity:{value:32000,source:'metadata',recognized:true}});
   assert.deepEqual(audio.capabilities,['text','audio']);assert.equal(audio.maxContextTokens,0);
   assert.deepEqual(unknown,{known:false,capabilities:['text'],maxContextTokens:0,source:'unknown',capacity:{value:128000,source:'fallback',recognized:false}});
-  image.capabilities.length=0;assert.equal((await M.metadata('example-image',{fetchImpl})).capabilities.length,3);
+  image.capabilities.length=0;assert.equal((await M.metadata('example-vision',{fetchImpl})).capabilities.length,3);
   assert.equal((await M.metadata('gemini-3.8-flash-按次',{baseUrl:'https://another.example/v1',fetchImpl})).known,false);
   assert.equal(requests.length,1);
 });
 
 test('public directory falls back to the second fixed endpoint',async()=>{
   const M=fresh(),urls=[];
-  const result=await M.metadata('example-image',{fetchImpl:async url=>{urls.push(url);return urls.length===1?{ok:false}:response(directory);},waitForRemote:true});
+  const result=await M.metadata('example-vision',{fetchImpl:async url=>{urls.push(url);return urls.length===1?{ok:false}:response(directory);},waitForRemote:true});
   assert.equal(result.known,true);assert.deepEqual(urls,['https://models.dev/api.json','https://models.opencode.ai/api.json']);
 });
 
@@ -216,24 +216,24 @@ test('successful metadata expires after 24 hours and failed requests cool down f
   Date.now=()=>now;
   try{
     const fetchImpl=async()=>{calls++;if(!available)throw new Error('offline');return response(directory);};
-    await M.metadata('example-image',{fetchImpl,waitForRemote:true});assert.equal(calls,2);
-    now+=60*1000;await M.metadata('example-image',{fetchImpl,waitForRemote:true});assert.equal(calls,2,'must not retry after 1 minute');
-    now+=6*60*60*1000-60*1000-1;await M.metadata('example-image',{fetchImpl,waitForRemote:true});assert.equal(calls,2);
-    now++;available=true;assert.equal((await M.metadata('example-image',{fetchImpl,waitForRemote:true})).known,true);assert.equal(calls,3);
-    now+=24*60*60*1000-1;await M.metadata('example-image',{fetchImpl,waitForRemote:true});assert.equal(calls,3);
-    now++;await M.metadata('example-image',{fetchImpl,waitForRemote:true});assert.equal(calls,4);
+    await M.metadata('example-vision',{fetchImpl,waitForRemote:true});assert.equal(calls,2);
+    now+=60*1000;await M.metadata('example-vision',{fetchImpl,waitForRemote:true});assert.equal(calls,2,'must not retry after 1 minute');
+    now+=6*60*60*1000-60*1000-1;await M.metadata('example-vision',{fetchImpl,waitForRemote:true});assert.equal(calls,2);
+    now++;available=true;assert.equal((await M.metadata('example-vision',{fetchImpl,waitForRemote:true})).known,true);assert.equal(calls,3);
+    now+=24*60*60*1000-1;await M.metadata('example-vision',{fetchImpl,waitForRemote:true});assert.equal(calls,3);
+    now++;await M.metadata('example-vision',{fetchImpl,waitForRemote:true});assert.equal(calls,4);
   }finally{Date.now=realNow;}
 });
 
 test('capacity zero resolves public metadata when warmed while a manual value takes precedence without a download',async()=>{
   const M=fresh(),requests=[],fetchImpl=async url=>{requests.push(url);return response(directory);};
-  assert.deepEqual(await M.resolveCapacity({model:'example-image',maxContextTokens:64000},{fetchImpl}),{value:64000,source:'manual',recognized:false});
+  assert.deepEqual(await M.resolveCapacity({model:'example-vision',maxContextTokens:64000},{fetchImpl}),{value:64000,source:'manual',recognized:false});
   assert.equal(requests.length,0);
-  assert.deepEqual(await M.resolveCapacity({model:'example-image',maxContextTokens:0},{fetchImpl,waitForRemote:true}),{value:32000,source:'metadata',recognized:true});
+  assert.deepEqual(await M.resolveCapacity({model:'example-vision',maxContextTokens:0},{fetchImpl,waitForRemote:true}),{value:32000,source:'metadata',recognized:true});
   assert.deepEqual(await M.resolveCapacity({model:'missing',maxContextTokens:0},{fetchImpl}),{value:128000,source:'fallback',recognized:false});
   assert.deepEqual(await M.resolveCapacity({model:'example-audio',maxContextTokens:0},{fetchImpl}),{value:128000,source:'fallback',recognized:false});
   assert.equal(requests.length,1);
-  assert.deepEqual((await M.metadata('example-image',{maxContextTokens:70000,fetchImpl})).capacity,{value:70000,source:'manual',recognized:false});
+  assert.deepEqual((await M.metadata('example-vision',{maxContextTokens:70000,fetchImpl})).capacity,{value:70000,source:'manual',recognized:false});
 });
 
 test('verified relay capabilities do not claim an unknown context limit or hide an exact public match',async()=>{

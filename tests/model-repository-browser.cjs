@@ -6,13 +6,20 @@ const {chromium}=require(process.env.PIPI_PLAYWRIGHT_MODULE||'playwright');
 const {createApp}=require('../server.cjs'),S=require('../lib/state.cjs'),Models=require('../lib/engine/models.cjs');
 const baseUrl='https://example.invalid/v1';
 const kinds=['chat','tts','image','stt','embedding','rerank'];
+const sourceId=kind=>kind==='chat'?'alpha':'alpha-'+kind;
+const expectedTemplates={
+  chat:['compatible','deepseek','openai','gemini','groq','gemini-native','qwen','silicon','anthropic','ark','glm','moonshot','minimax','openrouter','gitee','ollama'],
+  image:['compatible','openai','gemini-native','wanx'],tts:['compatible','minimax','breezeblue','elevenlabs'],
+  stt:['compatible','qwen','silicon','mimo'],embedding:['compatible','silicon'],rerank:['compatible','silicon']
+};
 function seed(){
   const state=S.initial();
   for(const m of require('../lib/engine/registry.cjs').modules)
     if(m.settings.some(item=>item.key==='enabled'))state.settings.modules[m.id]={enabled:false};
   const ai=Models.sanitize(state.settings.ai);
-  for(const id of ['alpha','beta'])ai.sources.push({id,name:id==='alpha'?'测试服务商':'另一个渠道',baseUrl,key:'mock-only',kinds});
-  for(const kind of kinds)ai.models.push({sourceId:'alpha',id:kind,kind,model:kind==='chat'?'demo-pro':'test-'+kind,capabilities:kind==='chat'?['text','image']:[]});
+  for(const kind of kinds)ai.sources.push({id:sourceId(kind),name:'测试服务商',baseUrl,key:'mock-only',kind});
+  ai.sources.push({id:'beta',name:'另一个渠道',baseUrl,key:'mock-only',kind:'chat'});
+  for(const kind of kinds)ai.models.push({sourceId:sourceId(kind),id:kind,kind,model:kind==='chat'?'demo-pro':'test-'+kind,capabilities:kind==='chat'?['text','image']:[]});
   Object.assign(ai.assign,{...Object.fromEntries(kinds.map(kind=>[kind,kind])),chatSelections:['chat'],caption:'chat'});
   Models.save(state,ai);return state;
 }
@@ -76,11 +83,12 @@ test('三种皮肤的发现、模型仓库、选择器和原地增删，模型�
     await page.goto(origin);await screen('chats');
     assert.deepEqual(await page.evaluate(()=>{
       const baseUrl='https://example.invalid/api/paas/v4';
-      const sources=[{id:'src',baseUrl,keySet:true,kinds:['chat']}];
-      const models=['acme/image-chat','team-image-chat'].map(model=>({id:model,sourceId:'src',model,kind:'chat',capabilities:['text']}));
+      const sources=[{id:'src',baseUrl,keySet:true,kind:'chat'},{id:'img',baseUrl,keySet:true,kind:'image'}];
+      const models=['acme/deepseek-chat-v3','vendor/claude-sonnet','gpt-image-1','whisper-1','flux-1','qwen-image'].map(model=>({id:model,sourceId:'src',model,kind:'chat',capabilities:['text']}));
+      models.push({...models[0],id:'wrong-source',sourceId:'img'},{...models[1],id:'wrong-kind',kind:'image'});
       return [PipiModelProtocols.preview({baseUrl}).url,Object.isFrozen(PipiModelProtocols.templates),
-        ...PipiModels.availableModels({sources,models},'chat').map(m=>[m.id,Boolean(PipiChatReadiness.chatModelNameWarning(m))])];
-    }),['https://example.invalid/api/paas/v4/chat/completions',true,['acme/image-chat',true],['team-image-chat',true]]);
+        ...PipiModels.availableModels({sources,models},'chat').map(m=>m.id)];
+    }),['https://example.invalid/api/paas/v4/chat/completions',true,'acme/deepseek-chat-v3','vendor/claude-sonnet']);
     for(const [skin,width,height] of [['classic',320,640],['moon',390,844],['waterdrop',1280,900]]){
       await page.setViewportSize({width,height});
       await page.evaluate(skin=>{PipiSkins.configure({waterdropActivated:true,moonActivated:true});PipiSkins.select(skin);},skin);
@@ -108,17 +116,19 @@ test('三种皮肤的发现、模型仓库、选择器和原地增删，模型�
         await click('#view [data-model-category="'+kind+'"]');
         assert.equal(await view('[data-model-category="'+kind+'"] .repo-badge').innerText(),'1');
         assert.equal(await view('[data-pool-test="'+kind+'"]').count(),1);
-        await click('#view [data-provider-toggle=alpha]');
-        const row=view('[data-provider-form=alpha] .configured-model-item');
+        await click('#view [data-provider-toggle='+sourceId(kind)+']');
+        assert.equal(await view('[data-provider-kind]').count(),0);
+        assert.equal(await view('[data-provider-toggle=alpha]').count(),Number(kind==='chat'));
+        const row=view('[data-provider-form='+sourceId(kind)+'] .configured-model-item');
         assert.equal(await row.count(),1);
         assert.equal(await row.locator('[data-card-model-enabled],[data-card-model-edit],[data-card-model-remove],[data-card-model-test],[data-image-list-test]').count(),4);
         assert.equal(await row.locator('[data-main-chat],[data-card-model-use]').count(),0);
         assert.doesNotMatch(await row.innerText(),/保存后设为聊天主模型|设为使用/);
-        await click('#view [data-provider-toggle=alpha]');
+        await click('#view [data-provider-toggle='+sourceId(kind)+']');
       }
       await click('#view [data-provider-add]');await checkSheet('添加渠道',false);
-      assert.deepEqual(await loc('#overlay [data-template]').evaluateAll(items=>items.map(el=>el.dataset.template)),['compatible','silicon','gitee','rerank-api']);
-      await loc('#model-provider-search').fill('重排序');assert.equal(await loc('#overlay [data-template]:visible').count(),1);
+      assert.deepEqual(await loc('#overlay [data-template]').evaluateAll(items=>items.map(el=>el.dataset.template)),expectedTemplates.rerank);
+      await loc('#model-provider-search').fill('硅基');assert.equal(await loc('#overlay [data-template]:visible').count(),1);
       await escape();await click('#view [data-model-category=chat]');
       await click('#view [data-provider-add]');await checkSheet('添加渠道',false);await shot(skin+'-templates');
       await loc('#overlay').click({position:{x:160,y:32}});await noSheet();
@@ -258,9 +268,13 @@ test('三种皮肤的发现、模型仓库、选择器和原地增删，模型�
     await warning.waitFor();assert.match(await warning.innerText(),/目录可访问，但列表中未找到该型号.*真画 1 张测试/s);
     assert.doesNotMatch(await warning.innerText(),/测试通过/);
     await escape();
-    await click('#view [data-provider-toggle=alpha]');await click('#view [data-provider-menu=alpha]');
-    await click('#overlay .model-menu [data-sheet="0"]');await click('#alert-confirm');
-    await view('[data-provider-toggle=alpha]').waitFor({state:'detached'});
+    for(const kind of ['image',...kinds.filter(k=>k!=='image')]){
+      await click('#view [data-model-category='+kind+']');
+      await click('#view [data-provider-toggle='+sourceId(kind)+']');await click('#view [data-provider-menu='+sourceId(kind)+']');
+      await click('#overlay .model-menu [data-sheet="0"]');await click('#alert-confirm');
+      await view('[data-provider-toggle='+sourceId(kind)+']').waitFor({state:'detached'});
+      if(kind==='image')assert.equal(await view('[data-model-category=chat] .repo-badge').innerText(),'1');
+    }
     assert.deepEqual(await view('.repo-badge').allTextContents(),kinds.map(()=>'0'));
     await back();await screen('discover');
     assert.match(await view('[data-action=providers]').innerText(),/0 个已入库/);
@@ -341,6 +355,7 @@ for(const skin of ['classic','moon','waterdrop'])for(const [width,height] of [[3
     await page.evaluate(s=>{PipiSkins.configure({waterdropActivated:true,moonActivated:true});PipiSkins.select(s);Pipi.refresh();},skin);
     assert.equal(await page.locator('html').getAttribute('data-skin'),skin);
     for(const kind of kinds){
+      const form=view('[data-provider-form='+sourceId(kind)+']'),toggle=view('[data-provider-toggle='+sourceId(kind)+']');
       await view('[data-model-category='+kind+']').tap();await toggle.tap();
       await form.waitFor();
       assert.ok(await form.evaluate(el=>{
@@ -559,7 +574,7 @@ test('本站验证警告不落盘，重新填写后自动选主并从仓库返�
 test('三套皮肤修改地址时显示新密钥提示，撤销地址恢复原提示',async t=>{
   const initialState=()=>{
     const state=seed(),source=state.settings.ai.sources.find(item=>item.id==='alpha');
-    Object.assign(source,{name:'主力聚合中转站',template:'compatible',kinds:kinds.slice(0,-1)});
+    Object.assign(source,{name:'主力聚合中转站',template:'compatible',kind:'chat'});
     state.settings.ai.models=state.settings.ai.models.filter(m=>m.kind!=='rerank');
     state.settings.ai.assign.rerank='';
     return state;
@@ -569,13 +584,18 @@ test('三套皮肤修改地址时显示新密钥提示，撤销地址恢复原�
     await page.evaluate(s=>{PipiSkins.configure({waterdropActivated:true,moonActivated:true});PipiSkins.select(s);Pipi.refresh();},skin);
     const card=page.locator('[data-provider-card=alpha]'),toggle=card.locator('[data-provider-toggle]');
     if(await toggle.getAttribute('aria-expanded')!=='true')await toggle.tap();
+    assert.equal(await card.locator('[data-provider-kind]').count(),0);
     const url=card.locator('[name=baseUrl]'),key=card.locator('[name=key]'),note=card.locator('.provider-key-note');
-    await url.fill('https://relay.example.invalid/v1/chat/completions');await url.blur();
+    await url.fill('https://a.test/v1/chat/completions');await url.blur();
+    assert.match(await card.innerText(),/接口协议/);
+    assert.match(await card.locator('[data-provider-preview]').innerText(),/chat\/completions\/chat\/completions/);
+    assert.equal(await card.locator('[data-provider-fix-url]').innerText(),'一键修正');
     assert.equal(await key.getAttribute('placeholder'),'请填入新地址的 API Key');
     await note.waitFor();assert.match(await note.innerText(),/接口地址已修改/);
     await card.evaluate(async el=>{
       await document.fonts.ready;
       el.scrollIntoView({block:'start',behavior:'instant'});
+      el.closest('.model-repo').scrollTop-=9;
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     });
     if(skin==='waterdrop'){
@@ -590,4 +610,99 @@ test('三套皮肤修改地址时显示新密钥提示，撤销地址恢复原�
     assert.equal(await note.isVisible(),false);
   }
   assert.deepEqual(writes,[]);assert.deepEqual(errors,[]);
+});
+
+test('六栏新增模板、独立渠道、语音调用方式、主聊与回退的真实选择器',async t=>{
+  const initialState=()=>{
+    const state=seed(),ai=state.settings.ai,main=ai.models.find(m=>m.id==='chat');
+    for(const source of ai.sources)if(!source.builtin)source.name='主力聚合中转站';
+    main.model='deepseek-chat';
+    ai.models.push({...main,id:'alias',model:'my-relay/claude-sonnet',capabilities:['text']},
+      {...main,id:'spare',model:'claude-sonnet-4'});
+    ai.assign.chatFallbacks=['spare'];ai.assign.image='';ai.assign.stt='';
+    Object.assign(ai.models.find(m=>m.kind==='tts'),{model:'speech-2.8-hd',voice:'male-qn-qingse',protocol:'minimax'});
+    Object.assign(ai.models.find(m=>m.kind==='image'),{model:'gpt-image-1'});
+    Object.assign(ai.models.find(m=>m.kind==='embedding'),{model:'text-embedding-3-small'});
+    return state;
+  };
+  const {page,errors,stored,calls,tests}=await isolated(t,{width:430,height:932,deviceScaleFactor:2,initialState});
+  const loc=s=>page.locator(s),tap=s=>loc(s).tap(),tab=kind=>tap('[data-model-category='+kind+']');
+  const close=async()=>{await page.keyboard.press('Escape');await loc('#overlay > .model-sheet').waitFor({state:'detached'});};
+  const shot=async name=>{
+    if(!name||!process.env.PIPI_W1_FIX_SHOTS)return;
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector('#toast')).opacity==='0'||document.querySelector('#toast').hidden);
+    await page.evaluate(async()=>{await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));});
+    await page.screenshot({path:path.join(process.env.PIPI_W1_FIX_SHOTS,'after-w1-'+name+'.png'),animations:'disabled'});
+  };
+  const names={image:'2-image-add-provider',tts:'3-tts-add-provider',stt:'3-stt-add-provider',embedding:'3-embed-add-provider'};
+  for(const kind of kinds){
+    await tab(kind);await tap('[data-provider-add]');
+    const choices=loc('#overlay [data-template]');await choices.first().waitFor();
+    assert.deepEqual(await choices.evaluateAll(list=>list.map(item=>item.dataset.template)),expectedTemplates[kind]);
+    await shot(names[kind]);await close();
+  }
+  for(const template of expectedTemplates.rerank){
+    await tap('[data-provider-add]');await tap('#overlay [data-template='+template+']');
+    const form=loc('[data-provider-form]'),url=form.locator('[name=baseUrl]');
+    assert.equal(await url.inputValue(),template==='compatible'?'':'https://api.siliconflow.cn/v1');
+    if(template==='compatible')await url.fill(baseUrl);
+    assert.ok((await form.locator('[data-provider-preview]').innerText()).includes((await url.inputValue())+'/rerank'));
+    if(template==='silicon')await url.fill(baseUrl); // Use the isolated origin allowed by the fixture.
+    const id=await form.getAttribute('data-provider-form'),key=form.locator('[name=key]');
+    await key.fill('mock-only');await key.blur();
+    await page.waitForFunction(id=>Pipi.getState().settings.ai.sources.some(item=>item.id===id&&item.keySet),id);
+    assert.equal(stored().sources.find(s=>s.id===id).kind,'rerank');
+    await tab('chat');assert.equal(await loc('[data-provider-toggle="'+id+'"]').count(),0);await tab('rerank');
+  }
+  await tab('image');await tap('[data-provider-toggle=alpha-image]');await tap('[data-card-model-edit=image]');
+  assert.deepEqual(await loc('#overlay [name=imageProtocol]').evaluate(el=>JSON.parse(el.dataset.pickerOptions).map(row=>row[0])),
+    ['auto','openai-images','chat-image','gemini-native-image','async-task']);
+  await close();
+  await tab('tts');await tap('[data-provider-toggle=alpha-tts]');await tap('[data-card-model-edit=tts]');
+  assert.equal(await loc('#overlay [name=voice]').inputValue(),'male-qn-qingse');
+  await tap('#overlay .model-parameters summary');await tap('#overlay [name=protocol] + .pipi-picker-trigger');
+  await loc('[data-picker-option]').first().waitFor();
+  assert.deepEqual(await loc('[data-picker-option] span').allTextContents(),['自动识别（推荐）','OpenAI 兼容语音','MiniMax','BreezeBlue','ElevenLabs']);
+  await shot('3-tts-model-params');
+  await tap('[data-picker-option][aria-selected=true]');await loc('[data-picker-option]').first().waitFor({state:'hidden'});
+  await close();
+  await page.evaluate(()=>PipiEngine.openSettings('engine-home'));
+  await loc('[data-model-pref=chat]').waitFor();
+  assert.equal(await loc('[data-model-pref=image]').count(),1);
+  assert.equal(await loc('[data-model-pref=image] strong').innerText(),'拍照与生图');
+  assert.equal(await loc('[data-model-pref=chat] .mh-row-val').innerText(),'deepseek-chat');
+  await tap('[data-model-pref=chat]');await loc('#overlay [name=preference-model]').first().waitFor();
+  assert.deepEqual(await loc('#overlay [name=preference-model]').evaluateAll(list=>list.map(x=>x.value)),['','chat','alias','spare']);
+  await shot('1-chat-picker-alias');await close();
+  await tap('[data-model-pref=fallbacks]');await loc('#model-fallback-choices').waitFor();
+  assert.deepEqual(await loc('[data-fallback-choice]').evaluateAll(list=>list.map(x=>x.dataset.fallbackChoice)),['spare','chat','alias']);
+  assert.equal(await loc('[data-fallback-choice=spare]').isChecked(),true);
+  assert.doesNotMatch(await loc('#overlay').innerText(),/image|embedding|tts|rerank|stt/i);
+  assert.match(await loc('#overlay').innerText(),/半路断流后不会自动重发/);
+  assert.doesNotMatch(await loc('#view').innerText(),/gpt-image/i);
+  await shot('4-test-and-fallback');
+  assert.deepEqual([errors,calls,tests],[[],[],[]]);
+});
+
+test('旧千问语音渠道仍可查看、编辑、保留当前协议和删除，其他同址渠道不受影响',async t=>{
+  const initialState=()=>{
+    const state=seed(),ai=state.settings.ai;
+    Object.assign(ai.sources.find(s=>s.id==='alpha-tts'),{name:'旧通义千问',template:'qwen',kind:undefined,kinds:['tts']});
+    Object.assign(ai.models.find(m=>m.kind==='tts'),{model:'qwen3-tts-flash',protocol:'qwen-tts',voice:'Cherry'});
+    return state;
+  };
+  const {page,stored,errors}=await isolated(t,{initialState});
+  const tap=selector=>page.locator(selector).tap();
+  await tap('[data-model-category=tts]');await tap('[data-provider-toggle=alpha-tts]');
+  assert.match(await page.locator('[data-provider-preview]').innerText(),/multimodal-generation/);
+  await tap('[data-card-model-edit=tts]');await tap('#overlay .model-parameters summary');
+  assert.deepEqual(await page.locator('#overlay [name=protocol]').evaluate(el=>JSON.parse(el.dataset.pickerOptions).map(row=>row[0])),
+    ['auto','openai-speech','minimax','breezeblue','elevenlabs','qwen-tts']);
+  await page.locator('#overlay [name=voice]').fill('Serena');await tap('#overlay .modal-submit');
+  await page.locator('#overlay .provider-model-sheet').waitFor({state:'detached'});
+  const model=stored().models.find(m=>m.kind==='tts');
+  assert.equal(model.voice,'Serena');assert.equal(model.protocol,'qwen-tts');
+  await tap('[data-provider-menu=alpha-tts]');await tap('#overlay [data-sheet="0"]');await tap('#alert-confirm');
+  await page.locator('[data-provider-toggle=alpha-tts]').waitFor({state:'detached'});
+  assert.equal(stored().assign.tts,'');assert.equal(stored().assign.chat,'chat');assert.deepEqual(errors,[]);
 });

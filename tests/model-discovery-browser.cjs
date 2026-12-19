@@ -18,11 +18,12 @@ async function run(){
     res.setHeader('Content-Type','application/json');
     res.end(JSON.stringify({data:[
       {id:vision,context_length:limit,top_provider:{max_completion_tokens:4000},architecture:{input_modalities:['text','image']},supported_parameters:['tools']},
+      {id:'gpt-image-1'},{id:'flux-dev'},{id:'music-only',kind:'tts'},{id:'text-embedding-3-small'},
       {id:opaque},{id:'gpt-4o-mini',supports_vision:false,supports_tools:false,context_length:16384}
     ]}));
   });
   await new Promise(resolve=>provider.listen(0,'127.0.0.1',resolve));
-  process.env.ALLOW_PRIVATE_PROVIDERS='1';
+  process.env.PIPI_PROVIDER_HOSTS='127.0.0.1:'+provider.address().port;
   const providerUrl='http://127.0.0.1:'+provider.address().port+'/v1';
   await Catalog.warmPublicCatalog(async()=>({ok:true,json:async()=>({isolated:{models:{offline:{id:'isolated-model'}}}})}));
   activation.seedInstallation(tmp);
@@ -69,6 +70,7 @@ async function run(){
     await form.locator('[name="baseUrl"]').fill(providerUrl+'/');await form.locator('[name="key"]').fill(key);
     await form.locator('[data-provider-fetch]').click();
     await form.locator('[data-provider-candidate]').first().waitFor();
+    assert.equal(await form.locator('[data-provider-candidate]').count(),3);
     assert.match(await form.innerText(),/24,000/);
     assert.match(await form.innerText(),/工具自动尝试/);
     await form.locator('[data-provider-candidate]').last().scrollIntoViewIfNeeded();await snap('01-list');

@@ -23,7 +23,9 @@ async function fixture(t,handle){
   require('../lib/engine/registry.cjs').ensure(s);
   const role=s.roles[0],source={id:'mock',name:'offline',baseUrl:'http://127.0.0.1:'+server.address().port+'/v1',key:'offline'};
   const models=['main','backup','image','embedding','rerank'].map(id=>({id,model:id,kind:['main','backup'].includes(id)?'chat':id,sourceId:'mock',capabilities:['text','tool_use'],extraBody:{},timeoutSeconds:5}));
-  s.settings.ai={sources:[source],models,assign:{chat:'main',chatFallbacks:['backup']}};
+  const sources=['chat','image','embedding','rerank','stt','tts'].map(kind=>({...source,kind,id:kind==='chat'?'mock':'mock-'+kind}));
+  for(const m of models)if(m.kind!=='chat')m.sourceId='mock-'+m.kind;
+  s.settings.ai={sources,models,assign:{chat:'main',chatFallbacks:['backup']}};
   M.migrate(s);
   let actions=0;
   const run=options=>P.run({getState:()=>s,mutate:fn=>({value:fn(s),state:s}),roleId:role.id,tools:[tool],executeTool:()=>{actions++;},onUsage:r=>usage.push(r),...options});
@@ -223,6 +225,18 @@ test('嵌入维度及有限数、重排索引与有限数必须真实有效',asy
   for(response of ['{"results":[]}','{"results":[{"index":2,"score":0.2}]}','{"results":[{"index":1,"score":1e999}]}'])await assert.rejects(testConnection(f.s,'rerank'),{code:'PROVIDER_RESPONSE'});
   response='{"results":[{"index":1,"score":0.2}]}';assert.equal((await testConnection(f.s,'rerank')).ok,true);
 });
+for(const template of ['compatible','silicon'])test(template+' 重排序基址、预览及本机 HTTP 实测路径一致',async t=>{
+  const tpl=M.templates.find(item=>item.id===template);
+  assert.equal(tpl.base,template==='compatible'?'':'https://api.siliconflow.cn/v1');
+  const f=await fixture(t,(_,res)=>res.end('{"results":[{"index":0,"score":0.95}]}'));
+  const source=f.s.settings.ai.sources.find(s=>s.id==='mock-rerank');
+  source.template=template;
+  const preview=M.preview({...source,kind:'rerank'});
+  assert.equal(preview.path,'/rerank');
+  assert.equal((await testConnection(f.s,'rerank')).ok,true);
+  assert.deepEqual(f.calls.map(x=>x.url),[new URL(preview.url).pathname]);
+  assert.equal(f.calls[0].body.model,'rerank');
+});
 test('600 秒模型在假时钟第 181 秒成功，主动取消立即 abort',async()=>{
   for(const path of ['/api/engine/models/test','/api/engine/models/list','/api/voice/transcribe']){
     const deferred=Promise.withResolvers();let upstream,deadline,fire;
@@ -244,12 +258,12 @@ for(const kind of ['list','station','transcribe','tts','chat','poll'])test('连�
   });
   const ai=f.s.settings.ai;
   ai.models.find(m=>m.kind==='image').imageProtocol='async-task';
-  ai.models.push({id:'stt',model:'whisper-1',kind:'stt',sourceId:'mock',capabilities:[]},{id:'tts',model:'alias',kind:'tts',protocol:'breezeblue',voice:'v',sourceId:'mock',capabilities:[]});ai.assign.stt='stt';
+  ai.models.push({id:'stt',model:'whisper-1',kind:'stt',sourceId:'mock-stt',capabilities:[]},{id:'tts',model:'alias',kind:'tts',protocol:'breezeblue',voice:'v',sourceId:'mock-tts',capabilities:[]});ai.assign.stt='stt';
   const req=new EventEmitter(),res=Object.assign(new EventEmitter(),{req});
   const svc=services(f.s,(c,path,options)=>AI.request({...c,baseUrl:ai.sources.find(x=>x.id==='mock').baseUrl},path,options));
   const routes=Routes.create(svc);
   let pending;
-  if(kind==='list')pending=routes.postEngineModelsList(res,'local',{sourceId:'mock',kind:'image'});
+  if(kind==='list')pending=routes.postEngineModelsList(res,'local',{sourceId:'mock-image',kind:'image'});
   else if(kind==='station')pending=routes.postEngineModelsStation(req,res,'local',{keys:{'pipi-voice':'offline'},probe:true,expectedKeyRevisions:{'pipi-voice':M.sanitize(ai).sources.find(x=>x.id==='pipi-voice').keyRevision}});
   else if(kind==='transcribe')pending=require('../lib/routes/chat.cjs').create(svc).postVoiceTranscribe(req,res,'local',{audio:'data:audio/wav;base64,AAAA'});
   else pending=routes.postEngineModelsTest(res,'local',kind==='poll'?{modelId:'image',testMode:'generate',confirmPaidTest:true}:{modelId:kind==='tts'?'tts':'main'});
@@ -340,13 +354,13 @@ test('后台记忆逐日暂停与每次用量 '+name+' '+mode,async t=>{
 
 test('目录查询旧客户端和新客户端都把渠道最长超时交给真实请求层',async t=>{
   const f=await fixture(t,()=>assert.fail('目录使用隔离替身'));
-  f.s.settings.ai.models.find(m=>m.id==='main').timeoutSeconds=600;
+  f.s.settings.ai.models.find(m=>m.id==='image').timeoutSeconds=600;
   const observed=[];
   t.mock.method(AI,'request',async(config,path,options)=>{
     observed.push([path,config.timeoutSeconds,options.timeoutSeconds]);
     return {data:[{id:'picture'}]};
   });
   const routes=Routes.create(services(f.s));
-  for(const timeoutSeconds of [undefined,600])await routes.postEngineModelsList(null,'local',{kind:'image',sourceId:'mock',timeoutSeconds});
+  for(const timeoutSeconds of [undefined,600])await routes.postEngineModelsList(null,'local',{kind:'image',sourceId:'mock-image',timeoutSeconds});
   assert.deepEqual(observed,[['/models',600,600],['/models',600,600]]);
 });

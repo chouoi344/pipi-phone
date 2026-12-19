@@ -171,29 +171,62 @@ test('语音预览与录音调用共用同一路径，显式模型协议不受�
   assert.equal(Routes.preview(tts).path,'/text-to-speech/name%2F2?output_format=mp3&delivery=sync');
   assert.equal(Routes.preview({...tts,voiceProtocol:'openai-speech'}).path,'/audio/speech');
 });
-test('多用途保留、语音协议分层、拒绝撤用途、旧端卡片保存、换址清密钥',()=>{
+test('普通渠道单用途，旧字段不能扩展分类，同址渠道分别保存，换址只清本渠道密钥',()=>{
   const s=state('https://example.invalid/v1','anthropic-native');
-  const source=s.settings.ai.sources[0];delete source.kinds;source.kind='chat';source.template='minimax';
   const ai=M.sanitize(M.migrate(s)),src=ai.sources.find(x=>x.id==='src');
-  assert.deepEqual(src.kinds,['chat']);src.kinds.push('image','tts');
-  ai.models.push({id:'voice',sourceId:'src',kind:'tts',protocol:'minimax',model:'speech-02',capabilities:[]},
-    {id:'photo',sourceId:'src',kind:'image',model:'alias',capabilities:[],imageProtocol:'chat-image'});
-  M.save(s,ai);
-  const card={kind:'chat',source:{id:'src',kinds:['chat']},expectedExisting:true,updates:[]};
+  assert.equal(src.kind,'chat');assert.equal(src.kinds,undefined);
+  const card={kind:'chat',source:{id:'src',kinds:['chat','image']},expectedExisting:true,updates:[]};
   M.saveCard(s,card);
-  assert.equal(M.resolve(s,'tts').protocol,'minimax');assert.equal(M.resolve(s,'image').imageProtocol,'chat-image');
+  assert.throws(()=>M.saveCard(s,{...card,kind:'image'}),/分类/);
+  const photo={id:'photo',sourceId:'picture',kind:'image',model:'gpt-image-1',capabilities:[],imageProtocol:'chat-image'};
+  assert.throws(()=>M.save(s,{...ai,models:[...ai.models,{...photo,sourceId:'src'}]}),/分类/);
+  M.saveCard(s,{source:{id:'picture',baseUrl:src.baseUrl,name:'图片',key:'fixture',kinds:['chat','image']},
+    kind:'image',expectedExisting:false,updates:[['photo',photo]]});
+  assert.equal(M.resolve(s,'image').imageProtocol,'chat-image');
   const saved=M.sanitize(s.settings.ai).sources.find(x=>x.id==='src');
-  assert.equal(saved.protocol,'anthropic-native');assert.deepEqual(saved.kinds,src.kinds);
-  assert.throws(()=>M.saveCard(s,{...card,source:{...card.source,replaceKinds:true}}),{code:'PROVIDER_KIND_IN_USE'});
+  assert.equal(saved.protocol,'anthropic-native');assert.equal(saved.kind,'chat');assert.equal(saved.kinds,undefined);
   M.saveCard(s,{...card,expectedKeyRevision:saved.keyRevision,expectedBaseUrl:src.baseUrl,source:{id:'src',baseUrl:'https://changed.invalid/v1'}});
   const changed=s.settings.ai.sources.find(x=>x.id==='src');assert.equal(changed.key,'');assert.notEqual(changed.keyRevision,saved.keyRevision);
+  assert.equal(M.resolve(s,'image').key,'fixture');
 });
-test('别名入库后主聊可选，警告不影响就绪',async()=>{
-  for(const name of ['acme/image-chat','team-image-chat','gemini-2.5-flash-image','speech','realtime','audio-preview','flux','embed','whisper-1']){
-    const s=state('https://example.invalid');s.settings.ai.models[0].model=name;
-    M.save(s,M.sanitize(M.migrate(s)));
-    assert.ok(Chat.chatModelNameWarning(name));assert.equal(M.readyChatModel(s).model,name);
-    assert.equal(Chat.status(M.sanitize(s.settings.ai)).ready,true);
+test('第三方对话别名保留，纯非对话型号与目录声明从列表、主聊、回退、好友和直接调用隔离',async()=>{
+  const allowed=['my-relay/deepseek-v3','openai/gpt-4o-mini','vendor/claude-sonnet','gemini-2.5-pro'];
+  const denied=['gpt-image-1','relay/dall-e-3','imagen-4','vendor/FLUX.1','fluxdev','midjourney6','sdxlTurbo','stable-diffusion-xl',
+    'wanx2','cogview-3','kolors-v2','doubao-seedream-3','qwen-image-edit','gemini-2.5-flash-image','tts-1','whisper-1',
+    'text-embedding-3-small','vendor/abc-embeddings','fooReranker123','speech','realtime','audio-preview','embed','mimo-v2.5-asr'];
+  const entries=[...allowed,...denied,{id:'alias',kind:'tts'},{id:'opaque',type:'image'},{id:'paint',base_model:'gpt-image-1'},
+    {id:'no-chat',supports_chat:false},{id:'pixels',output_modalities:['image']}];
+  assert.deepEqual((await M.describeList(entries,{kind:'chat',fetchImpl:null})).map(x=>x.model),allowed);
+  for(const name of [...allowed,...denied]){
+    const ok=allowed.includes(name),s=state('https://example.invalid'),ai=M.migrate(s);
+    const model={...ai.models[0],id:'second',model:name};
+    const raw={...ai,models:[...ai.models,model]};
+    assert.equal(Chat.status({...raw,assign:{chat:'second'}},{server:true}).ready,ok,name);
+    assert.equal(M.isPersonaChatModel(model,raw),ok,name);
+    for(const slot of [{chat:'second',chatSelections:['second']},{chatSelections:['main','second']},{chatFallbacks:['second']}]){
+      const save=()=>M.save(s,{...raw,assign:{...ai.assign,...slot}});
+      if(ok)save();else assert.throws(save,/对话/,name);
+    }
+    if(!ok){
+      assert.equal((await Catalog.metadata(name,{fetchImpl:null})).nonChat,true);
+      ai.models.push(model);ai.assign.chatFallbacks=['second'];
+      assert.throws(()=>M.resolve(s,'chat',{modelId:'second'}),{code:'PROVIDER_UNCONFIGURED'});
+      assert.deepEqual(M.sanitize(ai).assign.chatFallbacks,[]);
+    }
+  }
+});
+test('跨分类的主聊、快捷选择、回退和好友绑定均被拒绝',()=>{
+  for(const kind of ['image','tts','stt','embedding','rerank']){
+    const s=state('https://example.invalid/v1'),ai=M.migrate(s);
+    ai.sources.push({id:'other',name:'独立渠道',kind,baseUrl:'https://example.invalid/v1',key:'fixture'});
+    ai.models.push({id:'other',model:'opaque',sourceId:'other',kind,capabilities:[]});
+    for(const change of [{chat:'other',chatSelections:['other']},{chatSelections:['main','other']},{chatFallbacks:['other']}]){
+      assert.throws(()=>M.save(s,{...ai,assign:{...ai.assign,...change}}),/能力不符/);
+    }
+    assert.equal(M.isPersonaChatModel(ai.models[1],ai),false);
+    const mislabeled={...ai.models[1],kind:'chat',capabilities:['text']};
+    assert.equal(M.isPersonaChatModel(mislabeled,ai),false);
+    assert.equal(Chat.status({...ai,models:[mislabeled],assign:{chat:'other'}},{server:true}).ready,false);
   }
 });
 test('模型列表超过一千项，三种翻页、不同字段、去重、游标循环和部分失败',async t=>{
@@ -281,8 +314,8 @@ test('旧 JSON、流式 TAR、配对首次快照分别恢复、保存、重启�
   }
   const source=await start('source'),api=source.api;
   const {settings:{ai}}=await api('/api/state');
-  const add=(id,kind,fields={})=>ai.models.push({id,kind,model:id,sourceId:'custom',capabilities:kind==='chat'?['text']:[],...fields});
-  ai.sources.push({id:'custom',name:'隔离',baseUrl:'https://example.invalid/v1',key:'NOT-A-KEY',protocol:'gemini-native',kinds:['chat','image','tts']});
+  const add=(id,kind,fields={})=>ai.models.push({id,kind,model:id,sourceId:kind==='chat'?'custom':'custom-'+kind,capabilities:kind==='chat'?['text']:[],...fields});
+  for(const kind of ['chat','image','tts'])ai.sources.push({id:kind==='chat'?'custom':'custom-'+kind,kind,name:'隔离',baseUrl:'https://example.invalid/v1',key:'NOT-A-KEY',protocol:'gemini-native'});
   add('main','chat');add('fallback','chat');add('pic','image',{imageProtocol:'chat-image',editFormat:'single'});add('tts','tts',{protocol:'openai-speech'});
   Object.assign(ai.assign,{chat:'main',chatFallbacks:['fallback'],chatSelections:['main'],image:'pic',tts:'tts'});
   await api('/api/engine/models',{ai});
@@ -296,14 +329,23 @@ test('旧 JSON、流式 TAR、配对首次快照分别恢复、保存、重启�
   delete old.protocol;delete old.kinds;old.kind='chat';
   single.state.settings.ai.models=single.state.settings.ai.models.filter(m=>m.kind==='chat');
   Object.assign(single.state.settings.ai.assign,{image:'',tts:''});
-  for(const [name,data] of Object.entries({legacy,tar,backup,single})){
+  const mixed=structuredClone(legacy),mixedAI=mixed.state.settings.ai;
+  mixedAI.sources=mixedAI.sources.filter(x=>!x.id.startsWith('custom-'));
+  const previous=mixedAI.sources.find(x=>x.id==='custom');delete previous.kind;previous.kinds=['chat','tts','image'];
+  for(const model of mixedAI.models)model.sourceId='custom';
+  mixed.modelKeys=mixed.modelKeys.filter(x=>x.sourceId==='custom');
+  for(const [name,data] of Object.entries({legacy,tar,backup,single,mixed})){
     let target=await start(name);
     async function check(){
       const a=(await target.api('/api/state')).settings.ai;
       const source=a.sources.find(x=>x.id==='custom');
       assert.equal(source.keySet,true);assert.equal(a.assign.chat,'main');assert.deepEqual(a.assign.chatFallbacks,['fallback']);
       assert.equal(source.protocol,name==='single'?'openai-compatible':'gemini-native');
-      assert.deepEqual(source.kinds,name==='single'?['chat']:['chat','image','tts']);
+      assert.equal(source.kind,'chat');assert.equal(source.kinds,undefined);
+      for(const model of a.models){
+        const channel=a.sources.find(x=>x.id===model.sourceId);
+        assert.equal(channel.kind,model.kind);assert.equal(channel.keySet,true);
+      }
       if(name!=='single'){
         assert.equal(a.models.find(x=>x.id==='pic').imageProtocol,'chat-image');
         assert.equal(a.models.find(x=>x.id==='pic').editFormat,'single');

@@ -21,7 +21,7 @@ async function fixture(t,protocol,options={}){
   t.after(()=>{server.closeAllConnections();server.close();if(old==null)delete process.env.PIPI_PROVIDER_HOSTS;else process.env.PIPI_PROVIDER_HOSTS=old;});
   const s=S.initial();R.ensure(s);
   const ai=M.sanitize(M.migrate(s)),kind=options.kind||'tts';
-  ai.sources.push({id:'local',name:'测试',baseUrl:'http://'+host,key:'fixture',kinds:['tts','stt','chat']});
+  ai.sources.push({id:'local',name:'测试',baseUrl:'http://'+host,key:'fixture',kind});
   ai.models.push({id:'test',sourceId:'local',model:'my-voice-v2',kind,protocol,voice:'zh-CN-ExampleNeural',capabilities:[],timeoutSeconds:45,...options});
   ai.assign[kind]='test';M.save(s,ai);if(kind==='tts')R.apply(s,'voice',{enabled:true});
   const model=s.settings.ai.models[0],source=s.settings.ai.sources.find(x=>x.id==='local');

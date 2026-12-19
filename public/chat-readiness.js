@@ -2,11 +2,18 @@
 'use strict';
 (() => {
   // Shared with the server. A fallback is a retry target, never a primary.
-  const NON_CHAT_RE=/(?:^|[-_./\s\\:：|@【】\[\]（）()])(?:tts|asr|audio-preview|transcribe|whisper|embeddings?|embed|rerank|reranker|moderation|guard|dall-e|imagen|flux|sora|veo\d*|wanx|cosyvoice|paraformer|sensevoice|realtime)(?:$|[-_./\s\\:：|@【】\[\]（）()\d])/i;
-  const nonChat=name=>NON_CHAT_RE.test(name)||/(?:^|[-_./\s])(?:image|imagegen|imagine|speech|video|music|text-to-speech|text-to-image)(?:$|[-_./\s\d])/i.test(name);
+  // Match model families at token boundaries, including vendor-prefixed IDs.
+  // A vision-capable chat model is still chat. Input modalities alone never disqualify it.
+  const NON_CHAT_RE=/(?:^|[-_./\s\\:：|@【】\[\]（）()])(?:(?:flux|midjourney|sdxl|stable[-_]diffusion|wanx|cogview|kolors|seedream|imagen|qwen[-_]image|gpt[-_]image|embedding)|(?:tts|stt|asr|audio-preview|transcribe|whisper|embed|moderation|guard|dall-?e|sora|veo\d*|cosyvoice|paraformer|sensevoice|realtime|image|imagegen|imagine|speech|video|music)(?:$|[-_./\s\\:：|@【】\[\]（）()\d]))|rerank/i;
   const validName=name=>typeof name==='string'&&name.trim()!==''&&name.length<=200&&!/[\x00-\x1f\x7f]/.test(name);
-  function chatModelNameWarning(model){
-    return nonChat(typeof model==='string'?model:model?.model||'')?'名称可能对应其他用途，请确认服务商支持对话。':'';
+  function supportsKind(source,kind){
+    if(!source)return false;
+    if(source.builtin)return !source.kinds?.length||source.kinds.includes(kind);
+    return (source.kind??source.kinds?.[0]??'chat')===kind;
+  }
+  function isChatModel(model,source){
+    return model?.kind==='chat'&&(model.type===undefined||model.type==='chat')&&
+      validName(model.model)&&!NON_CHAT_RE.test(model.model)&&supportsKind(source,'chat')&&source.template!=='breezeblue';
   }
   // Only an omitted field carries the legacy default. An explicit empty
   // capability list or a non-chat type must survive normalization.
@@ -24,8 +31,8 @@
     if(model?.enabled!==undefined&&model.enabled!==true)return {ready:false,reason:'disabled',hint:'聊天主模型已停用，请在「发现 → 模型仓库」重新启用，或换一个主模型。'};
     const source=model&&ai.sources?.find(item=>item.id===model.sourceId);
     const invalid={ready:false,reason:'invalid',hint:'当前主模型不能用于聊天，请检查服务地址或换一个对话模型。'};
-    if(!source||model.kind!=='chat'||model.type!==undefined&&model.type!=='chat'||!validName(model.model)||!Array.isArray(model.capabilities)||!model.capabilities.includes('text')||
-       model.protocol&&model.protocol!=='auto'||source.template==='breezeblue'||source.kinds?.length&&!source.kinds.includes('chat'))return invalid;
+    if(!isChatModel(model,source)||!Array.isArray(model.capabilities)||!model.capabilities.includes('text')||
+       model.protocol&&model.protocol!=='auto')return invalid;
     try{
       const url=new URL(source.baseUrl);
       if(!['https:','http:'].includes(url.protocol)||url.username||url.password||url.search||url.hash||
@@ -49,7 +56,7 @@
     }
     return '';
   }
-  const api={chatModelNameWarning,status,validName,validKey,withDefaults,NON_CHAT_RE,voiceModelId};
+  const api={supportsKind,isChatModel,status,validName,validKey,withDefaults,NON_CHAT_RE,voiceModelId};
   if(typeof module==='object')module.exports=api;
   else window.PipiChatReadiness=api;
 })();

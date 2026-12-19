@@ -32,7 +32,7 @@ function saved(item,patch={}){
   return state;
 }
 test('provider overrides catalog field by field, without leaking metadata or mistaking output for input',async t=>{
-  const [model]=await list(t,[{id:'gpt-4o',context_length:65536,top_provider:{context_length:32768,max_completion_tokens:4096},supported_parameters:['max_tokens'],architecture:{input_modalities:['text','audio'],output_modalities:['image']},debug:'secret-debug',api_key:key}]);
+  const [model]=await list(t,[{id:'gpt-4o',context_length:65536,top_provider:{context_length:32768,max_completion_tokens:4096},supported_parameters:['max_tokens'],architecture:{input_modalities:['text','audio'],output_modalities:['text','image']},debug:'secret-debug',api_key:key}]);
   assert.deepEqual(model.capabilities,['text','audio']);
   assert.equal(model.capacity.value,32768);assert.equal(model.capacity.maxOutputTokens,4096);
   assert.equal(model.source,'provider');assert.notEqual(model.discovery.toolMode,'auto');

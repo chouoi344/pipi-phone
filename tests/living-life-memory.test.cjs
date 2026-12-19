@@ -235,10 +235,10 @@ test('selfie, send_photo and both moment paths send the same ordered portrait re
   role.momentsAutoEnabled=true;state.settings.timezone='UTC';
   R.apply(state,'actions',{allowImages:true,allowMoments:true});R.apply(state,'selfie',{enabled:true,defaultSize:'3:4 2K'});R.apply(state,'schedule',{enabled:true});
   Schedule.saveForRole(state,roleId,{outfit:'蓝色衬衫',outfits:{outdoor:{description:'蓝色衬衫',image:refs[2]}},slots:[{start:'09:00',end:'17:00',activity:'窗边休息',scene:'家里窗边',phone:'free',outfitType:'outdoor'}]},at);
-  const source={id:'photo-source',name:'Local synthetic image service',baseUrl:'http://127.0.0.1:'+mock.address().port+'/v1',key:'SYNTHETIC_KEY',template:'compatible',builtin:false,kinds:['chat','image']};
-  M.save(state,{sources:[...M.sanitize(state.settings.ai).sources,source],models:[
+  const source={id:'photo-source',name:'Local synthetic image service',baseUrl:'http://127.0.0.1:'+mock.address().port+'/v1',key:'SYNTHETIC_KEY',template:'compatible',builtin:false,kind:'image'};
+  M.save(state,{sources:[...M.sanitize(state.settings.ai).sources,source,{...source,id:'dialogue',kind:'chat'}],models:[
     {id:'imgm',sourceId:source.id,model:'gpt-image-edit',kind:'image',capabilities:[],maxContextTokens:0,temperature:null,maxTokens:null,timeoutSeconds:10,extraBody:{},voice:''},
-    {id:'chatm',sourceId:source.id,model:'fake-chat',kind:'chat',capabilities:['text','image'],maxContextTokens:128000,temperature:null,maxTokens:null,timeoutSeconds:10,extraBody:{},voice:''}
+    {id:'chatm',sourceId:'dialogue',model:'fake-chat',kind:'chat',capabilities:['text','image'],maxContextTokens:128000,temperature:null,maxTokens:null,timeoutSeconds:10,extraBody:{},voice:''}
   ],assign:{chat:'chatm',chatSelections:[],chatFallbacks:[],compress:'',caption:'chatm',stt:'',tts:'',image:'imgm',embedding:'',decision:'',rerank:''}});
   const mutate=fn=>{const value=fn(state);return {state,value};};
   const modelApi={resolve:()=>({id:'chatm',capabilities:['text','image'],maxContextTokens:128000}),call:async(_s,request)=>{

@@ -494,10 +494,6 @@ html[data-skin] body #view .model-repo .edit-field-picker .pipi-picker-trigger.c
 html[data-skin] body #view .model-repo .edit-field-picker .pipi-picker-trigger .cell-title{font-size:13px;font-weight:600;color:var(--pt-ink)}
 html[data-skin] body #view .model-repo .edit-field-picker .pipi-picker-trigger .cell-value{font-size:14px;color:var(--pt-secondary);max-width:58%}
 .model-ui .edit-field-select select{display:block;width:100%;min-height:40px;margin-top:6px;padding:6px 10px;border:1px solid var(--pt-line);border-radius:8px;background:var(--repo-field,#f5f6f8);color:var(--pt-ink);font-size:15px}
-.model-ui .edit-field-kinds>span{display:block;margin-bottom:8px}
-.model-ui .provider-kind-tags{display:flex;flex-wrap:wrap;margin:-4px 0 0 -6px}
-.model-ui .provider-kind-tag{margin:4px 0 0 6px;min-height:34px;padding:4px 11px;border:1px solid var(--pt-line);border-radius:999px;background:var(--repo-field,#f5f6f8);color:var(--pt-secondary);font-size:13px;line-height:1.4;font-weight:500;transition:background-color .14s ease,border-color .14s ease,color .14s ease}
-.model-ui .provider-kind-tag[aria-pressed="true"]{border-color:var(--pt-accent);background:var(--pt-selected);color:var(--accent-dark);font-weight:600}
 .model-ui .provider-preview-box{padding:8px 0 10px;border-bottom:var(--model-divider)}
 .model-ui .provider-preview-box[hidden]{display:none!important}
 .model-ui .provider-url-preview{margin:0;font-size:12px;line-height:1.5;color:var(--pt-secondary);overflow-wrap:anywhere}
@@ -512,8 +508,6 @@ html[data-skin] body #view .model-repo .edit-field-picker .pipi-picker-trigger .
 .model-ui .provider-local-confirm{margin:4px 0 10px;padding:10px 12px;border:1px solid #e7b86a;border-radius:10px;background:#fff8eb;color:#7a4b06;font-size:12.5px;line-height:1.5}
 .model-ui .provider-local-confirm p{margin:0 0 8px}
 .model-ui .provider-local-btn{min-height:36px;padding:6px 14px;border:0;border-radius:8px;background:#b96a00;color:#fff;font-size:13px;font-weight:600}
-html body #overlay .choice-row small.choice-warning,
-.model-ui .choice-warning{display:block;margin-top:3px;color:#9a5b00;font-size:11.5px;line-height:1.45;overflow-wrap:anywhere}
 .provider-model-sheet .engine-capabilities .capability-note,
 .model-parameter-page .engine-capabilities .capability-note{width:100%;margin:4px 6px 2px;color:var(--pt-secondary,#757575);font-size:12px;line-height:1.5}
 body #view .mh-hub .mh-row-val.is-paused{color:#a24a4a;font-weight:500}

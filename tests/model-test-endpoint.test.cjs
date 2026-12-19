@@ -48,9 +48,10 @@ async function fixture(t,options={}){
   });
   const setup=await request('/api/setup',{password:'Isolated-model-tests_2026!',displayName:'隔离模型测试'});
   assert.equal(setup.status,200);
-  const models=[...kinds,'image'].flatMap(kind=>['assigned','selected'].map(choice=>({id:kind+'-'+choice,sourceId:'isolated',model:'upstream-'+kind+'-'+choice,kind,capabilities:kind==='chat'?['text']:[],maxContextTokens:0,temperature:null,maxTokens:null,timeoutSeconds:2,extraBody:{},voice:'isolated-voice'})));
+  const sourceFor=kind=>kind==='chat'?'isolated':'isolated-'+kind;
+  const models=[...kinds,'image'].flatMap(kind=>['assigned','selected'].map(choice=>({id:kind+'-'+choice,sourceId:sourceFor(kind),model:'upstream-'+kind+'-'+choice,kind,capabilities:kind==='chat'?['text']:[],maxContextTokens:0,temperature:null,maxTokens:null,timeoutSeconds:2,extraBody:{},voice:'isolated-voice'})));
   const sources=setup.body.state.settings.ai.sources;
-  const ai={...setup.body.state.settings.ai,sources:[sources[0],{id:'isolated',name:'隔离服务',baseUrl:providerUrl,key:'ISOLATED_MODEL_ENDPOINT_KEY',builtin:false},...sources.slice(1)],models,assign:{...setup.body.state.settings.ai.assign,...Object.fromEntries([...kinds,'image'].map(kind=>[kind,kind+'-assigned'])),chatFallbacks:['chat-assigned'],chatSelections:['chat-assigned']}};
+  const ai={...setup.body.state.settings.ai,sources:[sources[0],...[...kinds,'image'].map(kind=>({id:sourceFor(kind),kind,name:'隔离服务',baseUrl:providerUrl,key:'ISOLATED_MODEL_ENDPOINT_KEY',builtin:false})),...sources.slice(1)],models,assign:{...setup.body.state.settings.ai.assign,...Object.fromEntries([...kinds,'image'].map(kind=>[kind,kind+'-assigned'])),chatFallbacks:['chat-assigned'],chatSelections:['chat-assigned']}};
   assert.equal((await request('/api/engine/models',{ai})).status,200);
   return {app,seen,request,providerUrl,set respond(handler){respond=handler;},state:()=>JSON.parse(app.db.prepare('SELECT json FROM app WHERE id=1').get().json)};
 }
@@ -58,11 +59,11 @@ async function fixture(t,options={}){
 test('真实客户端断开列表、测试、转写和生图轮询时，上游 HTTP 均随之关闭',{timeout:10000},async t=>{
   const f=await fixture(t);
   for(const [path,body] of [
-    ['engine/models/list',{sourceId:'isolated',kind:'image'}],
+    ['engine/models/list',{sourceId:'isolated-image',kind:'image'}],
     ['engine/models/test',{modelId:'chat-selected'}],
     ['voice/transcribe',{audio:'data:audio/wav;base64,'+sample.toString('base64')}],
     ['engine/models/test',{modelId:'image-selected',testMode:'generate',confirmPaidTest:true,
-      source:Models.sanitize(f.state().settings.ai).sources.find(x=>x.id==='isolated'),
+      source:Models.sanitize(f.state().settings.ai).sources.find(x=>x.id==='isolated-image'),
       model:{...f.state().settings.ai.models.find(x=>x.id==='image-selected'),imageProtocol:'async-task'}}]
   ]){
     const ready=Promise.withResolvers(),closed=Promise.withResolvers(),controller=new AbortController(),count=f.seen.length;
@@ -90,9 +91,10 @@ test('provider deletion endpoint drops only the named custom provider and clears
   assert.equal(deletion.status,200);
   assert.equal(f.seen.length,0);
   const ai=deletion.body.state.settings.ai;
-  assert.ok(ai.sources.every(source=>source.builtin&&source.keySet===false));
-  assert.equal(ai.models.length,0);
-  assert.deepEqual(ai.assign,Object.fromEntries(Object.entries(before.assign).map(([key,value])=>[key,Array.isArray(value)?[]:''])));
+  const byId=list=>Object.fromEntries(list.map(entry=>[entry.id,entry]));
+  assert.deepEqual(byId(ai.sources),byId(Models.sanitize(before).sources.filter(source=>source.id!=='isolated')));
+  assert.deepEqual(ai.models,before.models.filter(model=>model.kind!=='chat'));
+  assert.deepEqual(ai.assign,{...before.assign,chat:'',chatFallbacks:[],chatSelections:[]});
 });
 
 test('station setup endpoint saves keys without exposing them or requesting upstream models',async t=>{
@@ -346,6 +348,38 @@ test('model-test uses selected native protocols and reports failed empty vectors
   f.respond=(_,res)=>res.end(JSON.stringify({data:[]}));
   await assert.rejects(()=>Probe.testConnection(state,'embedding-selected',{onUsage:record=>usage.push(record)}),{code:'PROVIDER_RESPONSE'});
   assert.equal(usage.at(-1).success,false);assert.equal(usage.at(-1).modelId,'embedding-selected');
+});
+
+test('精简前的语音与转写模板可从旧配置载入、编辑、按原路径测试并单独删除',async t=>{
+  const f=await fixture(t);
+  f.respond=({url},res)=>{
+    if(url.endsWith('/audio/transcriptions'))return res.end(JSON.stringify({text:'转写成功'}));
+    if(url.endsWith('/audio/speech')){res.setHeader('Content-Type','audio/wav');return res.end(sample);}
+    res.end(JSON.stringify({output:{audio:{data:sample.toString('base64')}}}));
+  };
+  for(const [kind,template,protocol,expected] of [
+    ['stt','openai','auto','/v1/audio/transcriptions'],
+    ['tts','silicon','auto','/v1/audio/speech'],
+    ['tts','qwen','qwen','/v1/services/aigc/multimodal-generation/generation'],
+    ['tts','qwen','qwen-tts','/v1/services/aigc/multimodal-generation/generation']
+  ]){
+    const state=f.state(),ai=state.settings.ai,id='isolated-'+kind,modelId=kind+'-selected';
+    const source=ai.sources.find(item=>item.id===id);
+    delete source.kind;Object.assign(source,{kinds:[kind],template});
+    ai.models.find(item=>item.id===modelId).protocol=protocol;
+    Models.migrate(state);
+    const visible=Models.sanitize(ai).sources.find(item=>item.id===id);
+    assert.equal(visible.kind,kind);assert.equal(visible.template,template);assert.equal(visible.keySet,true);
+    Models.saveCard(state,{source:{id,name:'已编辑'},kind,expectedExisting:true,updates:[]});
+    const saved=state.settings.ai.sources.find(item=>item.id===id);
+    assert.equal(saved.name,'已编辑');assert.equal(saved.template,template);
+    const count=f.seen.length;
+    assert.equal((await Probe.testConnection(state,modelId)).ok,true);
+    assert.equal(f.seen.length,count+1);assert.equal(f.seen.at(-1).url,expected);
+    Models.removeSource(state,id);
+    assert.equal(state.settings.ai.assign[kind],'');assert.equal(state.settings.ai.assign.chat,'chat-assigned');
+    assert.ok(!state.settings.ai.sources.some(item=>item.id===id));
+  }
 });
 
 test('model-test preserves the chosen voice and model for all native TTS adapters',async t=>{

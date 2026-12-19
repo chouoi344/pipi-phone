@@ -8,8 +8,8 @@ const wrap=s=>({format:'pipi-phone',version:1,state:S.backupState(s)});
 const images='abcd'.split('').map(c=>'/api/media/'+c.repeat(64)+'.png');
 function fixture(){
   const s=sampleState(),ai=M.sanitize(s.settings.ai);
-  ai.sources.push({id:'isolated',name:'隔离渠道',baseUrl:'https://isolated.example/v1',key:'mock-only',kinds:['chat','tts']});
-  for(const id of ['main','private','speech'])ai.models.push({id,sourceId:'isolated',kind:id==='speech'?'tts':'chat',model:id+'-demo',capabilities:id==='speech'?[]:['text']});
+  for(const kind of ['chat','tts'])ai.sources.push({id:kind==='chat'?'isolated':'voice',kind,name:'隔离渠道',baseUrl:'https://isolated.example/v1',key:'mock-only'});
+  for(const id of ['main','private','speech'])ai.models.push({id,sourceId:id==='speech'?'voice':'isolated',kind:id==='speech'?'tts':'chat',model:id+'-demo',capabilities:id==='speech'?[]:['text']});
   Object.assign(ai.assign,{chat:'main',chatSelections:['main'],tts:'speech'});
   M.save(s,ai);
   S.apply(s,'worldbook.save',{name:'码头',scope:'roles',roleIds:[]});
@@ -206,4 +206,15 @@ test('好友配置按绑定 ID 打开对应人设，编辑我的身份直接同�
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(editPayload.userIdentity,'新身份');assert.equal('syncFriends' in editPayload,false);
   assert.equal(S.userIdentity(s,r),'新身份');assert.equal(r.remark,'私下备注');
+});
+
+test('好友专属聊天模型排除错误分类和非对话型号',()=>{
+  const s=fixture(),ai=s.settings.ai;
+  const model=ai.models.find(m=>m.id==='main');
+  for(const patch of [{model:'gpt-image-1'},{sourceId:'voice'},{model:'whisper-1'}]){
+    const old=structuredClone(model);Object.assign(model,patch);
+    assert.throws(()=>S.apply(s,'rolePersona.save',{name:'测试',prompt:'正文',modelId:model.id}),/对话分组/);
+    assert.equal(M.personaModelId(ai,'chat',{personaModel:true,rolePersonaId:'friend',modelId:model.id}),'');
+    Object.assign(model,old);
+  }
 });

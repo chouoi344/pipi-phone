@@ -155,9 +155,9 @@ test('实际运行、设置、发现页缓存和收款只接受对应密钥与�
   ai.sources[0].key='FAKE';check(true);
   ai.assign.chat='';check(false,'missing');ai.assign.chat='main';
   ai.models[0].enabled=false;check(false,'disabled');ai.models[0].enabled=true;
-  ai.models[0]={...model('main'),model:'whisper-1'};check(true);assert.ok(Chat.chatModelNameWarning(ai.models[0]));
+  ai.models[0]={...model('main'),model:'whisper-1'};check(false,'missing');assert.equal(Chat.status(ai,{server:true}).ready,false);
   for(const field of [{kind:'tts'},{model:''},{capabilities:['image']},{protocol:'openai-speech'}]){
-    ai.models[0]={...model('main'),...field};check(false,'invalid');
+    ai.models[0]={...model('main'),...field};check(false,field.kind==='tts'?'missing':'invalid');
   }
   ai.models[0]=model('main');ai.assign.chat='nonexistent';check(false,'invalid');
 });

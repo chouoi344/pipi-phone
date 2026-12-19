@@ -34,7 +34,8 @@ test('only a ready multimodal primary can substitute for an unassigned caption m
  const {s,ai,model}=configured();
  Models.migrate(s);
  model.model='qa-image';
- assert.match(Chat.chatModelNameWarning(model),/请确认/);
+ assert.equal(Chat.status(Models.sanitize(ai)).ready,false);
+ model.model='qa-vision';
  assert.equal(Chat.status(Models.sanitize(ai)).ready,true);
  assert.equal(Models.resolveCaptionOrImageChat(s).modelId,model.id);
  model.capabilities=['text'];

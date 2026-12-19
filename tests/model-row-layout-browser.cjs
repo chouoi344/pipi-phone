@@ -6,17 +6,18 @@ const os = require('node:os');
 const path = require('node:path');
 const {chromium, webkit} = require(process.env.PIPI_PLAYWRIGHT_MODULE || 'playwright');
 const {initial} = require('../lib/state.cjs');
-const activationFixture = require('./fixtures/waterdrop-activation.cjs');
+const activationFixture = require('./fixtures/skin-activation.cjs');
 const {createApp} = require('../server.cjs');
 
 const kinds = ['chat', 'tts', 'image', 'stt', 'embedding', 'rerank'];
 function modelState() {
   const state = initial();
   const ai = state.settings.ai;
-  ai.sources.push({id:'layout-source', name:'模型排版测试', baseUrl:'https://example.invalid/v1', key:'test-only', template:'openai', kinds});
   for (const kind of kinds) {
+    const sourceId='layout-source-'+kind;
+    ai.sources.push({id:sourceId, name:'模型排版测试', baseUrl:'https://example.invalid/v1', key:'test-only', template:'openai', kind});
     const id = 'layout-' + kind;
-    ai.models.push({id, sourceId:'layout-source', kind, model:'长名称测试模型-' + kind + '-0123456789'.repeat(8), enabled:true, capabilities:kind === 'chat' ? ['text','image','audio','tool_use'] : []});
+    ai.models.push({id, sourceId, kind, model:'长名称测试模型-' + kind + '-0123456789'.repeat(8), enabled:true, capabilities:kind === 'chat' ? ['text','image','audio','tool_use'] : []});
     ai.assign[kind] = id;
   }
   return state;
@@ -38,9 +39,9 @@ async function checkRows(page, skin, width) {
   assert.deepEqual(await page.locator('[data-model-category]').evaluateAll(tabs=>tabs.map(tab=>tab.dataset.modelCategory)), kinds);
   for (const kind of kinds) {
     await page.locator('[data-model-category="'+kind+'"]').click();
-    const toggle = page.locator('[data-provider-toggle="layout-source"]');
+    const toggle = page.locator('[data-provider-toggle="layout-source-'+kind+'"]');
     if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
-    const provider = page.locator('[data-provider-card="layout-source"]');
+    const provider = page.locator('[data-provider-card="layout-source-'+kind+'"]');
     const configured = provider.locator('.inline-model-item').filter({has:page.locator('[role="switch"]')});
     await configured.waitFor({state:'visible'});
     const m = await configured.evaluate(measure);
@@ -68,7 +69,7 @@ async function checkRows(page, skin, width) {
 async function run() {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(),'pipi-model-row-'));
   activationFixture.seedInstallation(directory);
-  const app = createApp({host:'127.0.0.1',port:0,dataDir:directory,initialState:modelState,waterdropPublicKey:activationFixture.publicKey});
+  const app = createApp({host:'127.0.0.1',port:0,dataDir:directory,initialState:modelState,waterdropPublicKey:activationFixture.publicKey,moonPublicKey:activationFixture.moonPublicKey});
   await app.listen();
   const base = 'http://127.0.0.1:'+app.server.address().port;
   try {
@@ -95,9 +96,10 @@ async function run() {
         await page.route('**/api/engine/models/list',route=>{modelRequests++;return route.fulfill({json:{models:[{model:'可添加的测试型号',capabilities:[]}]}});});
         await page.goto(base);
         await page.waitForFunction(()=>Boolean(window.Pipi?.getState()));
-        for (const skin of ['classic','waterdrop']) for (const width of [320,390,1280]) await checkRows(page,skin,width);
-        assert.equal(modelRequests,2*3*kinds.length,'each category uses the isolated model-list response');
-        console.log(engine.name()+' · 2 skins × 3 widths × '+kinds.length+' model categories passed');
+        const skins=['classic','moon','waterdrop'];
+        for (const skin of skins) for (const width of [320,390,1280]) await checkRows(page,skin,width);
+        assert.equal(modelRequests,skins.length*3*kinds.length,'each category uses the isolated model-list response');
+        console.log(engine.name()+' · '+skins.length+' skins × 3 widths × '+kinds.length+' model categories passed');
       } finally { await browser.close(); }
     }
   } finally { await app.close(); }

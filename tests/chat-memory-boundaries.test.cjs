@@ -94,9 +94,9 @@ for(const forgetMemories of [false,true])test('清空选择 '+forgetMemories+' �
   MS.applyProfileUpdates(null,s,roleId,[{section:'preferences',field:'颜色',value:'蓝色',messageIds:[b.id]}]);
   S.apply(s,'conversation.clear',{roleId,...(forgetMemories?{forgetMemories}:{})});
   assert.deepEqual(s.messages.map(m=>m.id),[c.id]);assert.ok(MS.getCard(null,s,other.id,'other'));
-  assert.deepEqual(Memory.selectForPrompt(s,roleId).map(c=>c.id).sort(),forgetMemories?['hand','shared']:['hand','only','shared']);
+  assert.deepEqual(Memory.selectForPrompt(s,roleId).map(c=>c.id).sort(),forgetMemories?['hand']:['hand','only','shared']);
   const shared=MS.getCard(null,s,roleId,'shared');
-  assert.deepEqual(shared.sourceMessageIds,forgetMemories?['external-entry']:[b.id,'external-entry']);
+  assert.deepEqual(shared?.sourceMessageIds,forgetMemories?undefined:[b.id,'external-entry']);
   assert.deepEqual(MS.getProfile(null,s,roleId).preferences['颜色'],forgetMemories?undefined:['蓝色']);
 });
 test('异步提取读取旧卡后发生撤回，不允许迟到的提取或画像写回',async()=>{
@@ -146,7 +146,7 @@ test('隔离 HTTP 真实撤回、清空、关停重启，SQLite 卡片、来源�
     assert.deepEqual(memory.revokedSources[roleId],{[a.id]:true});
     assert.deepEqual(memory.revokedCards[roleId],{only:true});
     assert.ok(!JSON.stringify(memory).includes(secret));
-    const db=new (require('node:sqlite').DatabaseSync)(path.join(dataDir,'livingmemory.sqlite'),{readOnly:true});
+    const db=new (require('node:sqlite').DatabaseSync)(path.join(dataDir,'memory.sqlite'),{readOnly:true});
     try{
       const rows=db.prepare('SELECT id,source_json,source_excerpt FROM lm_memories WHERE role_id=? ORDER BY id').all(roleId);
       assert.deepEqual(rows.map(r=>r.id),['hand','multi']);
@@ -264,4 +264,99 @@ test('复审2 只带来源 ID 的卡保存和重启后仍按聊天来源处理',
  const stored=MS.getCard(dataDir,s,roleId,'linked');
  S.apply(s,'message.recall',{id:a.id});S.apply(s,'conversation.clear',{roleId});
  assert.deepEqual([stored.origin,stored.sourceMessageIds,MS.getCard(dataDir,restart(),roleId,'linked')],['auto',[a.id],null]);
+});
+
+for(const later of [false,true])test('勾选清空含自动锁、画像、向量、镜像、游标与迟到任务，空聊补清='+later,async t=>{
+  const {s,dataDir:d,roleId:id,role,restart}=localMemory(t);
+  const a=S.message(s,role,'user','这条消息会被清空');
+  const insert=(key,origin,lockSource,locked=!!lockSource)=>MS.upsertCard(d,s,id,{id:key,content:'卡片'+key,origin,locked,lockSource,sourceExcerpt:a.content},{sourceMessages:[a],vector:[1,0]});
+  insert('hand','manual');insert('import','livingmemory_import');insert('legacy','auto',undefined,true);
+  insert('locked','tool','manual');insert('auto','auto','auto');
+  for(let i=0;i<55;i++)insert('derived'+i,'auto');
+  MS.saveProfile(d,s,id,{basic:{旧资料:'保留旧值'}});
+  MS.saveProfile(d,s,id,{basic:{旧资料:'保留旧值',手写:'保留填写'}},Date.now(),true);
+  MS.applyProfileUpdates(d,s,id,[{section:'status',field:'近况',value:'清掉',messageIds:[a.id]}]);
+  const pending=Promise.withResolvers();
+  const late=Memory.extractForRole({getState:()=>s,mutate:fn=>fn(s),roleId:id,dataDir:d,manual:true,modelApi:{call:()=>pending.promise}});
+  if(later)S.apply(s,'conversation.clear',{roleId:id});
+  s.engine.data.memory.cursors={[id]:{messageId:a.id,failedRanges:[{ids:[a.id]}]}};
+  S.apply(s,'conversation.clear',{roleId:id,forgetMemories:true});
+  pending.resolve({message:{content:JSON.stringify({memories:['迟到卡片'],profileUpdates:[{section:'basic',field:'迟到',value:'迟到画像'}]})}});
+  assert.deepEqual(await late,[]);
+  const saved=restart(),cards=MS.listCards(d,saved,id,{status:'all'});
+  assert.deepEqual(cards.map(c=>c.id).sort(),['hand','import','legacy','locked']);
+  for(const c of cards){assert.deepEqual(c.sourceMessageIds,[]);assert.equal(c.sourceExcerpt,'');}
+  assert.deepEqual(saved.memories.map(c=>c.id).sort(),['hand','import','legacy','locked']);
+  assert.deepEqual(MS.getVectors(d,saved,['derived0','auto']),{});
+  const p=MS.getProfile(d,saved,id);
+  assert.deepEqual(p.basic,{旧资料:'保留旧值',手写:'保留填写'});assert.deepEqual(p.status,{});
+  assert.equal(saved.engine.data.memory.cursors[id],undefined);
+  assert.ok(saved.engine.data.memory.historyRevisions[id]>0);
+});
+
+test('遗忘遮蔽旧摘要、嵌套摘录、提炼、朋友圈指令与最终发圈，恢复只撤销对应标记',async t=>{
+  const {s,dataDir:d,roleId:id,role}=localMemory(t),Life=require('../lib/engine/modules/life-moments.cjs');
+  const topic='琥珀哨兵Z17';
+  const safe=S.message(s,role,'user','今天读了一本散文');
+  for(let i=0;i<7;i++)S.message(s,role,'user',i%2?'不要再提'+topic:'请忘掉'+topic);
+  S.message(s,role,'user','我喜欢'+topic);
+  MS.upsertCard(d,s,id,{id:'secret',content:'用户喜欢'+topic,origin:'auto'});
+  MS.upsertCard(d,s,id,{id:'other',content:'普通归档',origin:'manual'},{sourceMessages:[{id:'nested',meta:{quote:{content:topic}}}]});
+  MS.setCardStatus(d,s,id,'other',{status:'archived'});
+  s.engine.summaries[id]={text:'经常聊起'+topic+'。还有一次去散步。'};
+  MS.setCardStatus(d,s,id,'secret',{status:'forgotten'});
+  assert.equal(s.engine.summaries[id].text,'还有一次去散步。');
+  const exported=MS.exportLivingMemoryJson(d,s,id);
+  assert.equal(exported.memory_count,1);assert.match(JSON.stringify(exported),/普通归档/);
+  assert.ok(!JSON.stringify(exported).includes(topic));
+  const now=Date.now(),ctx={roleId:id,dataDir:d,now,clock:()=>now,getState:()=>s,mutate:fn=>({value:fn(s),state:s})};
+  let input;
+  await Memory.extractForRole({...ctx,now:()=>now,manual:true,modelApi:{call:async(_,req)=>{
+    input=JSON.stringify(req.messages);return {message:{content:JSON.stringify({memories:['用户喜欢'+topic]})}};
+  }}});
+  assert.ok(input.includes(safe.content)&&!input.includes(topic));
+  Life.saveRoleSettings(s,id,{enabled:true,useChat:true,useMemory:true,dailyMax:1});
+  let modelInput;
+  const result=await Life.runNow({...ctx,scheduleSnapshot:()=>({day:'2026-12-19',version:'v',phone:'free',currentSlot:{startAt:now,endAt:now+600000,activity:'散步'}}),
+    modelApi:{call:async(_,req)=>{modelInput=JSON.stringify(req.messages);return {parsed:{skip:false,text:'散步时想到'+topic}};}}});
+  assert.ok(modelInput.includes(safe.content)&&!modelInput.includes(topic));
+  assert.equal(result.status,'cancelled');assert.equal(s.moments.length,0);
+  MS.setCardStatus(d,s,id,'secret',{status:'active'});
+  assert.equal(Memory.forgottenRedactor(s,id,d)(topic),topic);
+  assert.ok(MS.exportLivingMemoryJson(d,s,id).memories.some(c=>c.original_id==='secret'));
+});
+
+test('聊天与引用不泄露已遗忘的局部关键词，旧摘要整段命中时停用，原始聊天不改',async t=>{
+  const {s,dataDir,roleId,role}=localMemory(t),topic='夜航哨兵734';
+  const msg=S.message(s,role,'user','上周去过'+topic);
+  const target=S.message(s,role,'user','聊点别的','text',{status:'pending',meta:{quote:S.quote(s,roleId,msg.id)}});
+  s.engine.summaries[roleId]={text:'从前讨论过'+topic,coveredMessageId:msg.id};
+  MS.upsertCard(dataDir,s,roleId,{id:'hidden',content:'用户上周去过'+topic,origin:'auto'});
+  MS.setCardStatus(dataDir,s,roleId,'hidden',{status:'forgotten',term:topic});
+  assert.equal(s.engine.summaries[roleId],undefined);
+  let sent;
+  const model={id:'m',sourceId:'p',model:'chat',capabilities:['text'],maxContextTokens:32000};
+  await require('../lib/engine/pipeline.cjs').run({roleId,dataDir,targetId:target.id,getState:()=>s,mutate:fn=>({value:fn(s),state:s}),
+    modelApi:{resolve:()=>model,async call(_,r){
+      sent=JSON.stringify(await r.prepareMessages(model,r.messages));
+      return {model,message:{content:'去公园散步吧。'}};
+    }}});
+  assert.ok(sent.includes('聊点别的')&&!sent.includes(topic));
+  assert.ok(target.meta.quote.content.includes(topic));
+});
+
+test('发圈决定生成期间遗忘会撤销旧草稿，迟到结果不能发布',async t=>{
+  const {s,dataDir,roleId,role}=localMemory(t),Life=require('../lib/engine/modules/life-moments.cjs');
+  const now=Date.now();
+  S.message(s,role,'user','今天聊了玉兰花');
+  MS.upsertCard(dataDir,s,roleId,{id:'pending',content:'用户喜欢玉兰花'});
+  Life.saveRoleSettings(s,roleId,{enabled:true,useChat:true,useMemory:false,dailyMax:1});
+  const ctx={roleId,dataDir,now,clock:()=>now,getState:()=>s,mutate:fn=>({value:fn(s),state:s})};
+  const result=await Life.runNow({...ctx,scheduleSnapshot:()=>({day:'2026-12-19',version:'v',phone:'free',currentSlot:{startAt:now,endAt:now+600000,activity:'散步'}}),
+    modelApi:{call:async()=>{
+      MS.setCardStatus(dataDir,s,roleId,'pending',{status:'forgotten'});
+      return {parsed:{skip:false,text:'路边有一棵玉兰花。'}};
+    }}});
+  assert.equal(result.status,'cancelled');assert.equal(s.moments.length,0);
+  assert.ok(!JSON.stringify(s.engine.data.lifeMoments.records).includes('玉兰花'));
 });

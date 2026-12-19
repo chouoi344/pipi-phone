@@ -129,13 +129,21 @@ test('正式日程全空耗尽候选后当天终止，重载不复投',async t=>
  assert.equal(row.status,'failed');assert.equal(row.terminal,true);
  await tick();assert.equal(calls.length,3);
 });
-test('正式记忆全空耗尽候选后跳过该批，重载不复投',async t=>{
+test('正式记忆全空耗尽候选后持久化失败范围，冷却后只补扫两次',async t=>{
  const {ctx,s,roleId,last,calls,reload}=actualTurn(t);
  Registry.apply(s,'memory',{enabled:true,autoExtract:true});
  s.engine.data.memory={cursors:{[roleId]:{roundsSinceExtract:1,lastTurnAt:ctx.now-7200000}}};
  await Memory.jobs[0].run(ctx);assert.deepEqual(calls,['main','main','backup']);
- assert.equal((await reload()).engine.data.memory.cursors[roleId].failedThrough,last.id);
- await Memory.jobs[0].run({...ctx,now:ctx.now+86400000});assert.equal(calls.length,3);
+ assert.equal((await reload()).engine.data.memory.cursors[roleId].failedRanges[0].through,last.id);
+ await Memory.jobs[0].run(ctx);assert.equal(calls.length,3);
+ for(let i=1;i<=3;i++){
+   await Memory.jobs[0].run({...ctx,now:ctx.now+i*86400000});
+   const cursor=(await reload()).engine.data.memory.cursors[roleId];
+   assert.equal(cursor.failedRanges[0].retries,Math.min(i,2));
+   assert.equal(cursor.failedRanges[0].paused,i>=2);
+   assert.equal(cursor.messageId,undefined);
+   assert.equal(calls.length,3*(1+Math.min(i,2)));
+ }
 });
 test('正式动态全空耗尽候选后该次机会终止，重载不复投',async t=>{
  const {ctx,s,roleId,calls,reload}=actualTurn(t);

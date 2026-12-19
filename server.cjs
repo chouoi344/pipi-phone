@@ -238,8 +238,12 @@ function createApp(options={}){
     }});
     return state;
   }
+  const messageSeq=db.prepare('SELECT seq FROM messages WHERE role_id=? AND id=?');
   function isolated(state,messages=[]){
     const copy=structuredClone(MessageStore.metadata(state));copy.messages=messages;
+    const gap=state[Symbol.for('pipi.summaryGap')];
+    if(gap)Object.defineProperty(copy,Symbol.for('pipi.summaryGap'),{value:gap});
+    Object.defineProperty(copy,Symbol.for('pipi.messageSeq'),{value:(roleId,id)=>id?messageSeq.get(roleId,id)?.seq:undefined});
     Object.defineProperty(copy,Symbol.for('pipi.mediaDir'),{value:dataDir});
     if(options.lifePreview)Object.defineProperty(copy,Symbol.for('pipi.lifePreview'),{value:true});
     return copy;
@@ -309,14 +313,20 @@ function createApp(options={}){
     return roleSnapshot(roleId,()=>db.prepare('SELECT json FROM messages WHERE role_id=? ORDER BY seq').iterate(roleId).map(row=>JSON.parse(row.json)).toArray());
   }
   db.function('pipi_memory_nonempty',{deterministic:true},(type,content,transcript)=>(type==='voice'?(transcript||content||''):(content||'')).trim()?1:0);
-  function readMemoryContext(roleId,{automatic=false}={}){
+  function readMemoryContext(roleId,{automatic=false,at=Date.now()}={}){
     return roleSnapshot(roleId,meta=>{
       const lastAt=meta.engine.data.memory?.lastExtractedAt?.[roleId],lastCount=meta.engine.data.memory?.lastExtracted?.[roleId]||0;
       const eligible="role_id=? AND status='sent' AND type IN ('text','voice') AND sender IN ('user','assistant') AND pipi_memory_nonempty(type,json_extract(json,'$.content'),json_extract(json,'$.meta.transcript'))";
       const cursor=meta.engine.data.memory?.cursors?.[roleId];
-      const failed=automatic&&cursor?.failedThrough;
-      const anchor=failed||cursor?.messageId;
-      const seq=anchor?(db.prepare('SELECT seq FROM messages WHERE role_id=? AND id=?').get(roleId,anchor)?.seq??(failed?cursor.failedSeq:cursor.seq)):undefined;
+      const retry=require('./lib/engine/modules/memory.cjs').retryRange(cursor,!automatic,at);
+      Object.defineProperty(meta,Symbol.for('pipi.memoryRetry'),{value:retry||null});
+      if(retry){
+        const rows=db.prepare(`SELECT json FROM messages WHERE ${eligible} AND id IN (SELECT value FROM json_each(?)) ORDER BY seq LIMIT ?`).all(roleId,JSON.stringify(retry.ids),MEMORY_BATCH_SIZE);
+        Object.defineProperty(meta,Symbol.for('pipi.memoryStats'),{value:{fresh:rows.length}});
+        return rows.map(row=>JSON.parse(row.json));
+      }
+      const tail=cursor?.scan||cursor,anchor=tail?.messageId;
+      const seq=anchor?(messageSeq.get(roleId,anchor)?.seq??tail.seq):undefined;
       const condition=seq!=null?'seq>?':Number.isFinite(lastAt)?'created_at>?':'1';
       const args=seq!=null?[seq]:Number.isFinite(lastAt)?[lastAt]:[],offset=args.length?0:lastCount;
       const stats=db.prepare(`SELECT count(*) AS count,sum(${condition}) AS pending,max(created_at) AS maxAt FROM messages WHERE ${eligible}`).get(...args,roleId);
@@ -381,6 +391,30 @@ function createApp(options={}){
           if(row.sender==='user'&&answered){if(++replies>=batch){headEnd=row.seq;break;}answered=false;}
           if(row.sender==='assistant'||toolSet.has(row.id))answered=true;
         }
+      }
+      // Keep normal chat snapshots narrow. Only summary planning may
+      // traverse the missing middle, and only in complete turn batches.
+      if(headEnd&&headEnd<start){
+        const range=db.prepare(`SELECT seq,json FROM messages WHERE ${clauses.join(' AND ')} AND seq>=? AND seq<? ORDER BY seq LIMIT 128`);
+        Object.defineProperty(meta,Symbol.for('pipi.summaryGap'),{value:function*(){
+          let pos=headEnd,group=[],answered=false,turns=0;
+          for(;;){
+            const rows=range.all(...params,pos,start);
+            if(!rows.length)break;
+            for(const row of rows){
+              const m=JSON.parse(row.json);pos=row.seq+1;
+              if(m.sender==='user'&&answered){
+                if(++turns>=require('./lib/engine/summary-history.cjs').BATCH_TURNS){
+                  yield group;group=[];turns=0;
+                }
+                answered=false;
+              }
+              if(m.sender==='assistant'||toolSet.has(m.id))answered=true;
+              group.push(m);
+            }
+          }
+          if(group.length)yield group;
+        }});
       }
       const window=headEnd?'(seq>=? OR seq<?)':'seq>=?';
       const rows=db.prepare(`SELECT json FROM messages WHERE ${clauses.join(' AND ')} AND ${window} ORDER BY seq`).iterate(...params,start,...(headEnd?[headEnd]:[])).map(row=>JSON.parse(row.json)).toArray();

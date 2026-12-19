@@ -2163,7 +2163,46 @@
     const r=roleById(route.arg); if(!r)return header('详细资料',{back:true})+'<div class="empty">联系人不存在</div>';
     return header('',{back:true,right:iconButton('more','role-menu','资料设置')})+`<div class="content page-content"><div class="role-hero">${avatar(r,66)}<div><h3>${esc(roleName(r))}</h3>${r.remark?`<p>昵称：${esc(r.name)}</p>`:''}<p>屁屁机号：${esc(r.wechatId||'未设置')}</p>${r.region?`<p>地区：${esc(r.region)}</p>`:''}${r.bio?`<p class="classic-friend-bio">${esc(r.bio)}</p>`:''}</div></div>${friendConfigSection()}<section class="section"><button class="cell plain-cell friend-profile-cell" data-action="friend-profile"><span class="cell-body"><span class="cell-title">朋友资料</span><span class="cell-desc">${esc([r.remark&&'备注：'+r.remark,(r.tags||[]).length&&'标签：'+r.tags.join('、')].filter(Boolean).join('　')||'未填写')}</span></span>${icons.chevron}</button></section><section class="section">${plainCell('朋友圈','contact-moments')}${plainCell('更多信息','contact-more')}</section><section class="section role-actions"><button class="cell centered-cell link-cell" data-nav="chat" data-arg="${esc(r.id)}">${icons.chat} 发消息</button><button class="cell centered-cell link-cell role-call" data-unopened disabled><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4"/></svg> 音视频通话</button></section></div>`;
   }
-  function renderChatInfo(){const r=roleById(route.arg);if(!r)return header('聊天信息',{back:true});return header('聊天信息',{back:true})+`<div class="content page-content chat-info"><div class="chat-members"><button data-nav="role" data-arg="${esc(r.id)}">${avatar(r,54)}<span>${esc(roleName(r))}</span></button><button data-unopened disabled aria-label="添加聊天成员"><span class="member-add">${assetIcon('add-outlined')}</span><span>&nbsp;</span></button></div>${friendConfigSection()}<section class="section">${plainCell('查找聊天内容','chat-search')}</section><section class="section">${toggleCell('消息免打扰','toggle-mute',!!r.muted)}${toggleCell('置顶聊天','toggle-pin',!!r.pinned)}${toggleCell('强提醒','coming-strong-alert',false)}</section><section class="section">${plainCell('设置当前聊天背景','chat-background',r.chatBackground?'自选图片':window.PipiSkins?.wallpaperName||'经典浅灰')}</section><section class="section">${plainCell('清空聊天记录','clear-conversation')}</section></div>`;}
+  let oldDrafts=[];
+  function reviewDrafts(role){
+    const binding=outboxBinding();
+    if(binding?.mode!=='paired')return;
+    const drafts=oldDrafts.filter(row=>row.roleId===role.id);
+    openPage('核对待发草稿',drafts.map((row,i)=>`<section class="section"><p class="cell" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc((row.media?'['+row.media+'] ':'')+row.text)}</p>
+      <button type="button" class="cell plain-cell" data-recover="${i}">恢复到聊天，手动发送</button>
+      <button type="button" class="cell plain-cell danger" data-discard="${i}">放弃草稿</button></section>`).join(''));
+    for(const button of overlay.querySelectorAll('[data-recover],[data-discard]'))button.onclick=async()=>{
+      const op=button.hasAttribute('data-recover')?'recover':'discard';
+      const {id,stamp,roleId}=drafts[Number(button.dataset[op])];
+      button.disabled=true;
+      try{
+        if(!await outboxStore(binding,{op,id,stamp,roleId}))throw Error('草稿已变化，请重新查看');
+        await reloadSends(binding,false);
+        if(button.isConnected){closeModal(false);refresh();toast(op==='recover'?'已恢复，请回到聊天核对后手动发送':'已放弃草稿');}
+      }catch(error){button.disabled=false;if(!error.stale)toast(error.message);}
+    };
+  }
+  function exportChat(role){
+    openModal('导出聊天记录',['开始日期','结束日期'].map((label,i)=>
+      '<label class="form-field"><span class="field-label">'+label+'（可选）</span><input type="date" name="'+(i?'to':'from')+'"></label>').join(''),async form=>{
+      const params=new URLSearchParams({roleId:role.id});
+      for(const key of ['from','to']){
+        const value=form.elements[key].value;
+        if(!value)continue;
+        const date=new Date(value+'T00:00:00');
+        if(key==='to')date.setDate(date.getDate()+1);
+        params.set(key,String(date.getTime()));
+      }
+      if(params.has('from')&&params.has('to')&&Number(params.get('from'))>=Number(params.get('to')))throw Error('结束日期不能早于开始日期');
+      const {text}=await api('/api/messages/export?'+params);
+      if(!form.isConnected)return;
+      if(!text)throw Error('所选日期内没有聊天记录');
+      const url=URL.createObjectURL(new Blob(['\ufeff',text],{type:'text/plain'}));
+      const link=document.createElement('a');link.href=url;link.download='聊天记录-'+roleName(role).replace(/[\\/:*?"<>|]/g,'_')+'.txt';
+      document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);closeModal(false);
+    },'导出');
+  }
+  function renderChatInfo(){const r=roleById(route.arg);if(!r)return header('聊天信息',{back:true});return header('聊天信息',{back:true})+`<div class="content page-content chat-info"><div class="chat-members"><button data-nav="role" data-arg="${esc(r.id)}">${avatar(r,54)}<span>${esc(roleName(r))}</span></button><button data-unopened disabled aria-label="添加聊天成员"><span class="member-add">${assetIcon('add-outlined')}</span><span>&nbsp;</span></button></div>${friendConfigSection()}<section class="section">${plainCell('查找聊天内容','chat-search')}${plainCell('导出聊天记录','export-chat')}${oldDrafts.some(row=>row.roleId===r.id)?plainCell('核对待发草稿','review-drafts'):''}</section><section class="section">${toggleCell('消息免打扰','toggle-mute',!!r.muted)}${toggleCell('置顶聊天','toggle-pin',!!r.pinned)}<button type="button" class="cell plain-cell" disabled aria-disabled="true"><span class="cell-body cell-title">强提醒</span><span class="cell-value">暂未开放</span></button></section><section class="section">${plainCell('设置当前聊天背景','chat-background',r.chatBackground?'自选图片':window.PipiSkins?.wallpaperName||'经典浅灰')}</section><section class="section">${plainCell('清空聊天记录','clear-conversation')}</section></div>`;}
   function renderNewFriends(){
     const list=state.roles||[];
     const rows=list.map((r,i)=>`<button class="cell new-friend-row${i===list.length-1?' new-friend-row-last':''}" data-nav="role" data-arg="${esc(r.id)}">${avatar(r,44)}<span class="cell-body"><span class="cell-title">${esc(roleName(r))}</span><span class="cell-desc">${esc(r.bio||(r.wechatId?'屁屁机号：'+r.wechatId:''))}</span></span><span class="new-friend-status">已添加</span></button>`).join('');
@@ -2882,7 +2921,9 @@
       case 'chat-pat': if(r)await patChat(r.id,'contact');break;
       case 'logout': confirmDialog('退出登录？',isLocalMode()?'本机保存的聊天副本和草稿会清除，本机聊天记录保留。':'本机保存的聊天副本和草稿会清除，服务器上的数据保留。',logout,'退出登录'); break;
       case 'download-backup': downloadBackup(); break;
-      case 'restore-backup': pickBackup(); break;
+      case 'review-drafts':if(r)reviewDrafts(r);break;
+      case 'export-chat':if(r)exportChat(r);break;
+      case 'restore-backup': if(!lastStatus?.phonePaired)pickBackup(); break;
     }
   }
   function chatNearBottom(list){return list.scrollHeight-list.scrollTop-list.clientHeight<=80;}
@@ -3267,6 +3308,12 @@
     const read=++boxRead;
     const current=()=>read===boxRead&&binding.namespace===outboxBinding()?.namespace;
     let rows=await outboxStore(binding,{op:'list'});
+    if(binding.mode==='paired'){
+      const drafts=await outboxStore(binding,{op:'review'});
+      if(!current())return;
+      oldDrafts=drafts;
+      if(route.name==='chat-info')refresh();
+    }
     if(!current())return;
     const legacy=sessionConfirmed&&window.PipiFeatures?.legacySends?.(binding.scope);
     if(legacy?.length){
@@ -3665,7 +3712,7 @@
     composeComposing=false;searchComposing=false;dictationBusy=false;deferredComposerUpdate=false;processingImage=null;chatImageSequence++;stickerUploadEpoch=-1;pendingRender=false;
     window.PipiFeatures?.reset?.();window.PipiPersonas?.reset?.();window.PipiWorldbooks?.reset?.();window.PipiLife?.reset?.();
     guideOrigin=null;drafts.clear();chatScrolls.clear();androidReadings.clear();deferredReadings.clear();chatHistoryWindows.clear();chatRowHTML.clear();renderChat.entries=null;chatsPreviewMetrics=null;
-    composerHistories.clear();composerPointers.clear();failedSends.clear();pendingSends.clear();pendingStickers.clear();retryingMessages.clear();newChatMessageIds.clear();optimisticEdits.clear();
+    composerHistories.clear();composerPointers.clear();oldDrafts=[];failedSends.clear();pendingSends.clear();pendingStickers.clear();retryingMessages.clear();newChatMessageIds.clear();optimisticEdits.clear();
     avatarSources.clear();avatarKeys.clear();profileAvatarImages.clear();previewWarmups.clear();chatImageSizes.clear();chatPreviewStatus.clear();transcriptViews.clear();forwardDetails.clear();
     thumbnailAttempts.clear();thumbnailQueue.length=0;readRequests.clear();patRequests.clear();cancelAvatarTaps();
     composeText='';composeImage='';composeImageMeta=null;composeStickerId='';quoteId='';panel='';composerSelection={start:0,end:0};composerScroll={input:0,emoji:0};
@@ -4124,6 +4171,7 @@
   });
   window.PipiExpiry={sync:syncExpiredMedia};
   window.Pipi={savedPersonaRoute,scheduleRender,isLocalMode,blockServerOnly,localModeRouteFallback,finishChatModelGuide,continueChatModelGuide,takeChatModelGuide,uiIcon,mediaLimits,ensureMetadata:ensureInteractionMetadata,flushPendingRender:flushRender,getState:displayState,supportsMomentExclusions:()=>momentExclusions,api,apiRaw,act,receiveState,updateTyping,syncChatProgress,readImage,readProfileImage,sniffImageMime,detectAnimatedImage,decodeImageSource,encodeCanvas,supportsWebpEncode,readBlobData,uploadMedia,uploadImage,uploadImageData,uploadProfileImage,showView,goBack,afterOverlayBack,jumpToMessage,openChatMessage:jumpToMessage,preserveChatLayout:callback=>{const snapshot=captureChatLayout();callback();restoreChatLayout(snapshot);},scrollChatToBottom:(roleId,{closeTools=false}={})=>{forceBottomRole=roleId;chatScrolls.delete(roleId);if(route.name==='chat'&&route.arg===roleId){if(closeTools&&panel==='more')changeComposerMode('');scrollChat();}},replaceView:(name,arg)=>showView(name,arg,false,true),openModal,closeModal,openPage,openNestedPage,openChildDialog,closeChildDialog,closePage:closeModal,openPhoto:lightbox,actionSheet,pickFiles,openPickerSheet,confirmDialog,toast,esc,avatar,icons,refresh,setState,registerRoute:(name,renderer)=>routes.set(name,renderer)};
+  window.Pipi.isPaired=()=>lastStatus?.phonePaired===true;
   window.Pipi.isReadOnly=()=>!sessionWritable();
   window.Pipi.copyText=copyText;
   window.Pipi.checkupEnvironment=checkupEnvironment;

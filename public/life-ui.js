@@ -86,7 +86,7 @@
     const enabled=value(ui,'schedule','enabled',d.schedule.settings.enabled);
     return `<section class="life-card">
       <div class="life-field life-check life-card-heading" data-life-scope="schedule">
-        <h3>日程与穿搭</h3>
+        <h3>日程与穿搭${P().isPaired?.()?' · 服务器控制，未同步':''}</h3>
         <label class="pt-switch-target"><input type="checkbox" role="switch" aria-label="开启日程" data-life-field="enabled" ${enabled?'checked':''}></label>
       </div>
       ${d.schedule.settings.sleepProfile===undefined?'':window.PipiSchedule.renderSleepProfile(value(ui,'schedule','sleepProfile',d.schedule.settings.sleepProfile))}
@@ -218,7 +218,7 @@
     const {enabled,mode,note,showCustom}=outreachView(ui,d);
     return `<section class="life-card" data-life-scope="interaction">
       <div class="life-field life-check life-card-heading">
-        <h3>主动信息</h3>
+        <h3>主动信息${P().isPaired?.()?' · 服务器控制，未同步':''}</h3>
         <label class="pt-switch-target"><input type="checkbox" role="switch" aria-label="开启主动信息" data-life-field="enabled" ${enabled?'checked':''}></label>
       </div>
       <fieldset class="life-outreach-modes" data-outreach-modes aria-label="联系方式" ${enabled?'':'disabled'}>
@@ -394,7 +394,7 @@
     const imgPerm=imagePermissionsView(ui,d);
     return `<section class="life-card life-moment-settings" data-life-scope="moments">
       <div class="life-field life-check life-card-heading">
-        <h3>自动发圈</h3>
+        <h3>自动发圈${P().isPaired?.()?' · 服务器控制，未同步':''}</h3>
         <label class="pt-switch-target"><input type="checkbox" role="switch" aria-label="开启自动发圈" aria-describedby="life-moment-schedule-note" data-life-field="enabled" ${enabled?'checked':''}></label>
       </div>
       <p class="life-muted" id="life-moment-schedule-note">有了今天的日程，TA 才会自动发圈。</p>
@@ -510,6 +510,7 @@
     try{
       const sections={};
       for(const scope of ['basic','schedule','profile','interaction','moments']){
+        if(P().isPaired?.()&&['interaction','moments','schedule','profile'].includes(scope))continue;
         const changed=Object.entries(snapshot).filter(([key])=>key.startsWith(scope+'.'));
         if(changed.length)sections[scope]=Object.fromEntries(changed.map(([key,draft])=>[key.slice(scope.length+1),draft]));
       }
@@ -630,7 +631,10 @@
       else if(action==='comment'){
         const input=document.querySelector(`[data-comment="${CSS.escape(el.dataset.momentId)}"]`),draft=input.value,key='comment.'+el.dataset.momentId;
         if(!draft.trim())throw new Error('请填写评论内容');
-        await P().act('moment.comment',{id:el.dataset.momentId,content:draft.trim()});
+        if(ui.submission?.key!==key||ui.submission.text!==draft)
+          ui.submission={key,text:draft,id:globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2)};
+        await P().act('moment.comment',{id:el.dataset.momentId,content:draft.trim(),requestId:ui.submission.id});
+        ui.submission=null;
         if(ui.draft[key]===draft)delete ui.draft[key];
         ui.notice='评论已发送。';
         if(document.querySelector('[data-life-root]')?.dataset.lifeRoot===id)P().refresh();
@@ -640,6 +644,9 @@
   }
   function bind(){const root=document.querySelector('[data-life-root]');if(!root)return;const id=root.dataset.lifeRoot,ui=session(id);
     if(!ui.data&&!ui.loading&&!ui.loadError)load(id);
+    if(P().isPaired?.()){
+      for(const el of root.querySelectorAll('[data-life-panel="interaction"] input,[data-life-panel="interaction"] button,[data-life-scope="moments"] input,[data-life-panel="schedule"] input,[data-life-panel="schedule"] textarea,[data-life-panel="schedule"] select,[data-life-panel="schedule"] button:not([data-life-action="viewTimeline"])'))el.disabled=true;
+    }
     const categoryButtons=root.querySelectorAll('[data-life-category]');
     function showLibrary(){
       const key=ui.category;
@@ -704,7 +711,7 @@
       if(!ui.data)return;
       const perm=imagePermissionsView(ui,ui.data);
       for(const el of root.querySelectorAll('[data-role-image-toggle]')){el.checked=perm.imageEnabled;el.disabled=!perm.imageAllowed;}
-      for(const el of root.querySelectorAll('[data-role-moments-photo-toggle]')){el.checked=perm.momentsPhotoEnabled;el.disabled=perm.momentsPhotoDisabled;}
+      for(const el of root.querySelectorAll('[data-role-moments-photo-toggle]')){el.checked=perm.momentsPhotoEnabled;el.disabled=P().isPaired?.()||perm.momentsPhotoDisabled;}
       for(const el of root.querySelectorAll('[data-image-perm-note]'))el.textContent=perm.note;
     };
     for(const el of root.querySelectorAll('[data-role-image-toggle]'))el.onchange=({target})=>{

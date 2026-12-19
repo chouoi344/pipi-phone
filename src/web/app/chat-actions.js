@@ -50,7 +50,7 @@
   }
   function loadedSearchMessages(roleId,term,type,dateFilter) {
     return (deps.state.messages||[]).filter(m=>{
-      if((roleId&&m.roleId!==roleId)||!String(m.type==='image'?'[图片]':m.meta?.transcript||m.content).toLowerCase().includes(term))return false;
+      if((roleId&&m.roleId!==roleId)||!window.PipiChatText(m).toLowerCase().includes(term))return false;
       if(type==='image'&&m.type!=='image'&&!safeImage(m.meta?.image))return false;
       if(type==='payment'&&!['transfer','redpacket'].includes(m.type))return false;
       if(type==='voice'&&m.type!=='voice')return false;
@@ -59,6 +59,11 @@
       const date=new Date(m.createdAt),day=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
       return !dateFilter||day===dateFilter;
     });
+  }
+  function hitPreview(m,term){
+    const text=window.PipiChatText(m),index=term?text.toLowerCase().indexOf(term):-1;
+    if(index<0)return preview(m);
+    return (index>32?'…':'')+text.slice(Math.max(0,index-32),index+term.length+56);
   }
   function highlightSearchText(value,term){
     const text=String(value??''),needle=String(term||'').trim().toLowerCase();
@@ -98,10 +103,10 @@
           return visible.filter(m=>!shown.has(m.roleId)&&shown.add(m.roleId)).map(m=>{
             const r=roleById(m.roleId),count=roleCounts?.[r.id]||counts.get(r.id);
             const grouped=count>1||(!complete&&!Number.isSafeInteger(roleCounts?.[r.id]));
-            return `<button class="search-result" data-global-message="${esc(m.id)}" data-search-role="${esc(r.id)}"${grouped?' data-search-group':''}>${avatar(r,40)}<span><b class="search-result-heading"><span>${highlightSearchText(roleName(r),term)}</span><time>${esc(shortTime(m.createdAt))}</time></b><p>${count>1?count+' 条相关聊天记录':highlightSearchText(preview(m),term)}</p></span></button>`;
+            return `<button class="search-result" data-global-message="${esc(m.id)}" data-search-role="${esc(r.id)}"${grouped?' data-search-group':''}>${avatar(r,40)}<span><b class="search-result-heading"><span>${highlightSearchText(roleName(r),term)}</span><time>${esc(shortTime(m.createdAt))}</time></b><p>${count>1?count+' 条相关聊天记录':highlightSearchText(hitPreview(m,term),term)}</p></span></button>`;
           }).join('');
         }
-        return messages.map(m=>`<button class="search-result" data-search-message="${esc(m.id)}" aria-label="查看这条消息">${avatar(m.sender==='system'?{}:m.sender==='user'?deps.state.profile:r,40)}<span><b class="search-result-heading"><span>${highlightSearchText(m.sender==='system'?'系统消息':m.sender==='user'?deps.state.profile?.name:roleName(r),term)}</span>${badge(roleId)}</b><p>${highlightSearchText(m.type==='voice'&&m.meta?.transcript?m.meta.transcript:preview(m),term)}</p><time>${esc(shortTime(m.createdAt))}</time></span></button>`).join('')||(loading?'':'<div class="empty">没有找到相关聊天记录</div>');
+        return messages.map(m=>`<button class="search-result" data-search-message="${esc(m.id)}" aria-label="查看这条消息">${avatar(m.sender==='system'?{}:m.sender==='user'?deps.state.profile:r,40)}<span><b class="search-result-heading"><span>${highlightSearchText(m.sender==='system'?'系统消息':m.sender==='user'?deps.state.profile?.name:roleName(r),term)}</span>${badge(roleId)}</b><p>${highlightSearchText(hitPreview(m,term),term)}</p><time>${esc(shortTime(m.createdAt))}</time></span></button>`).join('')||(loading?'':'<div class="empty">没有找到相关聊天记录</div>');
       }
     });
   }
@@ -124,9 +129,35 @@
     panel.dataset.bound=term; panel.dataset.loading='true';
     panel.querySelectorAll('section').forEach(section=>section.replaceChildren());
     const active=()=>!controller.signal.aborted&&deps.view.contains(panel)&&deps.route.name==='global-search'&&deps.globalSearchTerm.trim().toLowerCase()===term;
-    const show=(section,rows)=>{
-      section.innerHTML=rows.length?rows.map(text=>'<p class="cell">'+highlightSearchText(text,term)+'</p>').join(''):'';
-      syncSearchGroups(panel);
+    const resultRow=(kind,item,text)=>'<p class="cell"><button type="button" class="search-result" data-source-kind="'+kind+'" data-source-id="'+esc(item.id)+'" data-source-role="'+esc(item.roleId||'')+'">'+highlightSearchText(text,term)+'</button></p>';
+    panel.onclick=async event=>{
+      const button=event.target.closest('[data-source-id]');
+      if(!button||!active())return;
+      const {sourceKind:kind,sourceId:id,sourceRole:roleId}=button.dataset;
+      try{
+        const {item}=await api('/api/messages/source?'+new URLSearchParams({kind,id,roleId}),undefined,'GET',false,{signal:controller.signal});
+        if(!active()||item.id!==id)return;
+        if(kind==='moment')window.PipiFeatures.momentDetail(id,null,item);
+        else if(kind==='favorite')window.PipiFeatures.favoriteDetail(id,item);
+        else window.Pipi.openPage('共同记忆',`<article class="page-content" data-memory-id="${esc(id)}"><h3>${esc(item.name)}</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(item.content)}</p></article>`);
+      }catch(error){
+        if(active()){button.closest('p')?.remove();syncSearchGroups(panel);window.Pipi.toast(error.message);}
+      }
+    };
+    const show=(section,rows,label)=>{
+      let start=0;
+      function more(){
+        section.insertAdjacentHTML('beforeend',rows.slice(start,start+40).join(''));
+        start+=40;
+        if(start<rows.length){
+          const button=document.createElement('button');
+          button.type='button';button.className='search-result';button.textContent='查看更多'+label;
+          button.onclick=()=>{button.remove();more();};
+          section.append(button);
+        }
+        syncSearchGroups(panel);
+      }
+      more();
     };
     const matches=text=>text&&text.toLowerCase().includes(term);
     const timer=setTimeout(async()=>{
@@ -134,8 +165,12 @@
       const [moments,favorites,memory]=panel.querySelectorAll('section');
       if(!await window.Pipi.ensureMetadata()||!active()){if(active()){panel.dataset.loading='false';syncSearchGroups(panel);}return;}
       const state=deps.state;
-      show(moments,(state.moments||[]).filter(item=>window.PipiFeatures.visibleMoment(item)).map(item=>item.content).filter(matches));
-      show(favorites,(state.favorites||[]).flatMap(item=>item.type==='voice'?[item.meta?.transcript]:item.type==='image'?[]:[item.content,...(item.meta?.todos||[]).map(todo=>todo.text)]).filter(matches));
+      show(moments,(state.moments||[]).filter(item=>window.PipiFeatures.visibleMoment(item)&&matches(item.content))
+        .map(item=>resultRow('moment',item,item.content)),'朋友圈');
+      show(favorites,(state.favorites||[]).flatMap(item=>{
+        const text=[window.PipiChatText(item),...(item.meta?.todos||[]).map(todo=>todo.text)].find(matches);
+        return text?[resultRow('favorite',item,text)]:[];
+      }),'收藏');
       const seen=new Set();
       const action=(title,offset)=>{
         const button=document.createElement('button');
@@ -154,7 +189,7 @@
             const role=friends.get(card.roleId);
             if(!role||seen.has(card.id))continue;
             seen.add(card.id);
-            rows.push('<p class="cell">'+highlightSearchText(roleName(role)+' · '+card.content,term)+'</p>');
+            rows.push(resultRow('memory',card,roleName(role)+' · '+card.content));
           }
           memory.insertAdjacentHTML('beforeend',rows.join(''));
           if(result.partial)memory.insertAdjacentHTML('beforeend','<p class="page-note">部分记忆无法读取，已显示其他结果</p>');
@@ -177,7 +212,7 @@
   }
   function renderChatSearch(){
     const r=roleById(deps.route.arg),term=deps.chatSearch.trim().toLowerCase(),searching=!!(term||deps.chatSearchDate||deps.chatSearchFilter!=='all');
-    return header('查找聊天内容',{back:true})+`<div class="search-bar"><label class="search-input-wrap">${icons.search}<input id="chat-search" type="search" value="${esc(deps.chatSearch)}" placeholder="搜索" aria-label="搜索聊天内容">${deps.chatSearch?'<button type="button" class="search-clear" data-action="clear-chat-search" aria-label="清除搜索">'+icons.close+'</button>':''}</label></div><div class="content"><section class="chat-search-filters" aria-label="筛选聊天记录"><p class="chat-search-caption">搜索指定内容</p><div class="chat-search-grid">${window.PipiPicker.date('date',deps.chatSearchDate,{id:'chat-search-date',label:'按日期筛选聊天记录',variant:'plain',placeholder:'日期'})}${[['image','图片及视频'],['file','文件'],['link','链接'],['voice','音乐与音频'],['payment','交易'],['mini','小程序'],['forward','聊天记录']].map(([key,label])=>`<button type="button" ${['file','mini'].includes(key)?'data-action="coming-search-'+key+'"':'data-chat-search-filter="'+key+'"'} aria-pressed="${deps.chatSearchFilter===key}">${label}</button>`).join('')}</div>${searching&&(deps.chatSearchDate||deps.chatSearchFilter!=='all')?`<button type="button" class="chat-search-reset" data-chat-search-reset>${esc([deps.chatSearchDate,deps.chatSearchFilter!=='all'?'已筛选':''].filter(Boolean).join(' · '))}　清除</button>`:''}</section><div data-history-results></div></div>`;
+    return header('查找聊天内容',{back:true})+`<div class="search-bar"><label class="search-input-wrap">${icons.search}<input id="chat-search" type="search" value="${esc(deps.chatSearch)}" placeholder="搜索" aria-label="搜索聊天内容">${deps.chatSearch?'<button type="button" class="search-clear" data-action="clear-chat-search" aria-label="清除搜索">'+icons.close+'</button>':''}</label></div><div class="content"><section class="chat-search-filters" aria-label="筛选聊天记录"><p class="chat-search-caption">搜索指定内容</p><div class="chat-search-grid">${window.PipiPicker.date('date',deps.chatSearchDate,{id:'chat-search-date',label:'按日期筛选聊天记录',variant:'plain',placeholder:'日期'})}${[['image','图片'],['link','链接'],['voice','语音'],['payment','交易'],['forward','合并转发']].map(([key,label])=>`<button type="button" data-chat-search-filter="${key}"  aria-pressed="${deps.chatSearchFilter===key}">${label}</button>`).join('')}</div>${searching&&(deps.chatSearchDate||deps.chatSearchFilter!=='all')?`<button type="button" class="chat-search-reset" data-chat-search-reset>${esc([deps.chatSearchDate,deps.chatSearchFilter!=='all'?'已筛选':''].filter(Boolean).join(' · '))}　清除</button>`:''}</section><div data-history-results></div></div>`;
   }
   function canReeditMessage(message){return message?.meta?.kind==='recalled'&&Boolean(message.meta.recalledText)&&Date.now()-message.meta.recalledAt<120000;}
   function syncReeditButtons(){

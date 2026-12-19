@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 (() => {
   'use strict';
-  let features=[], active=null, timer=0;
+  let loopback=false,features=[], active=null, timer=0;
   function reset() {
     clearTimeout(timer);
     active?.controller?.abort();
@@ -9,12 +9,13 @@
   }
   function configure(status) {
     reset();
+    loopback=status.localMode===true&&status.authenticated!==false;
     features=status.clientProtocol?.features||[];
   }
   function searchPath({roleId,term,type,date}) {
     const params=new URLSearchParams();
     params.set('limit','50');
-    if(!roleId){params.set('query',term);return '/api/messages/global-search?'+params;}
+    if(!roleId){params.set('query',term);params.set('group','role');return '/api/messages/global-search?'+params;}
     params.set('roleId',roleId);
     if(term)params.set('q',term);
     if(type!=='all')params.set('type',type);
@@ -28,7 +29,7 @@
   function bind(options) {
     const {roleId,area,local,render,jump}=options, path=searchPath(options);
     const supported=features.includes(roleId?'messages-v1':'messages-global-search-v1');
-    const remote=supported&&navigator.onLine!==false, key=path+'|'+remote;
+    const remote=supported&&(loopback||navigator.onLine!==false), key=path+'|'+remote;
     if(active?.key!==key){
       reset();
       active={key,path,items:[],cursor:null,loaded:false,loading:remote,error:'',controller:null};
@@ -69,24 +70,25 @@
     const controller=new AbortController();
     current.controller=controller;current.loading=true;current.error='';current.paint();
     try {
-      // A grouped page only needs the newest match from each friend. A second
-      // page can contain just more hits from the same friend, so skip duplicates.
-      const shown=new Set(current.items.map(message=>message.roleId));
-      const initialSize=shown.size;
-      do{
+      // Older servers paginate raw messages. Deduplicate and allow at most
+      // one extra probe, even for thousands of consecutive duplicate hits.
+      const seen=new Set(current.items.map(m=>m.roleId)),initial=seen.size;
+      for(let attempt=0;attempt<2;attempt++){
         const cursor=current.cursor;
         const result=await current.request(current.path+
           (cursor?'&beforeId='+encodeURIComponent(cursor):''),controller.signal);
         if(active!==current)return;
-        if(!current.loaded){current.total=result.total;current.roleCounts=result.roleCounts;}
-        current.cursor=result.hasMore&&result.nextBeforeId!==cursor?result.nextBeforeId:null;current.loaded=true;
+        if(!current.loaded)current.total=result.total;
+        if(result.roleCounts)current.roleCounts={...current.roleCounts,...result.roleCounts};
+        current.cursor=result.hasMore&&result.nextBeforeId!==cursor?result.nextBeforeId:null;
+        current.loaded=true;
         if(current.roleId){current.items.unshift(...result.messages);break;}
         if(!current.options.openGroup||!current.roleCounts){current.items.push(...result.messages);break;}
-        for(const message of result.messages)if(!shown.has(message.roleId)){
-          shown.add(message.roleId);current.items.push(message);
-        }
-        if(Object.keys(current.roleCounts).every(id=>shown.has(id)))current.cursor=null;
-      }while(current.cursor&&shown.size===initialSize);
+        for(const m of result.messages)if(!seen.has(m.roleId)){seen.add(m.roleId);current.items.push(m);}
+        if(result.grouped)break;
+        if(Object.keys(current.roleCounts).every(id=>seen.has(id)))current.cursor=null;
+        if(!current.cursor||seen.size!==initial)break;
+      }
     } catch(error) {
       if(active!==current||error.stale||controller.signal.aborted)return;
       current.error=error.message;

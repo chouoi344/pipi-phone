@@ -493,7 +493,15 @@
       observer.observe(input);
     }
   }
+  function submission(draft,payload){
+    const signature=JSON.stringify(payload);
+    if(draft.signature!==signature||!draft.requestId){
+      draft.signature=signature;draft.requestId=requestId();
+    }
+    return {...payload,requestId:draft.requestId};
+  }
   function composeMoment(options = {}) {
+    const submissionDraft={};
     const images = [...(options.images || (options.image ? [options.image] : []))];
     let imagesLoading = false;
     let privacy = { mode: options.visibility === 'self' ? 'self' : 'all', some: [], exclude: [] }, mentions = [];
@@ -509,7 +517,7 @@
       const {allows} = window.PipiMomentVisibility;
       if (mentions.some(id => !allows(visibility, id))) throw new Error('提醒的朋友需要在可见范围内');
       const storedScope = visibility.exclude && P().supportsMomentExclusions?.() === false ? momentFriends().filter(friend => allows(visibility, friend.id)).map(friend => friend.id) : visibility;
-      await mutation('moment.create', { content, images, visibility:storedScope, location: String(data.get('location') || '').trim(), mentions });
+      await mutation('moment.create', submission(submissionDraft,{ content, images, visibility:storedScope, location: String(data.get('location') || '').trim(), mentions }));
       if (form.isConnected) closePage();
     }, privatePost ? '私密发表' : '发表');
     const form = document.querySelector('#overlay > .page-editor .modal-form');
@@ -640,13 +648,17 @@
     };
     if (selectedFile) applyFile(selectedFile);
   }
-  function momentDetail(id, commentId) {
-    const item = state().moments.find(entry => entry.id === id);
+  function momentDetail(id, commentId, fresh) {
+    const item = fresh || state().moments.find(entry => entry.id === id);
     if (!item || !visibleMoment(item)) return P().toast('这条朋友圈已无法查看');
     const open = document.querySelector('.page-editor') ? P().openNestedPage : P().openPage;
     open('详情', `<div class="moment-detail" data-detail-moment="${esc(id)}">${renderMomentCard(item)}</div>`, null, undefined, () => closeComment());
     const detail = document.querySelector('.moment-detail');
     bindMomentCards(detail);
+    watchDetail(detail,()=>{
+      const current=state().moments.find(m=>m.id===id);
+      return JSON.stringify(current&&visibleMoment(current)?current:current?'hidden':null);
+    },()=>refreshMomentDetail(id));
     if (commentId) requestAnimationFrame(() => {
       const row = detail.querySelector(`[data-reply-to="${CSS.escape(commentId)}"]`);
       if (!row?.isConnected) return;
@@ -730,7 +742,7 @@
     const key=recoveryKeys[kind];
     const rows=kind==='failed'
       ?[...failedDrafts.values()].slice(-50).map(safeFailedDraft).filter(Boolean)
-      :[...commentDrafts].slice(-50).filter(([,d])=>d.text).map(([id,d])=>[id,d.text]);
+      :[...commentDrafts].slice(-50).filter(([,d])=>d.text).map(([id,d])=>d.requestId?[id,d.text,d.requestId,d.signature]:[id,d.text]);
     try{
       if(rows.length)sessionStorage.setItem(key,JSON.stringify({scope:recoveryScope,rows}));
       else sessionStorage.removeItem(key);
@@ -775,7 +787,7 @@
           try{pair=JSON.parse(row[0]);}catch{continue;}
           if(!Array.isArray(pair)||pair.length!==2)continue;
           const [id,reply]=pair;
-          if(draftId(id)&&(reply===''||draftId(reply)))commentDrafts.set(JSON.stringify([id,reply]),{text:row[1],sending:false});
+          if(draftId(id)&&(reply===''||draftId(reply)))commentDrafts.set(JSON.stringify([id,reply]),{text:row[1],sending:false,requestId:row[2],signature:row[3]});
         }
       }
     }
@@ -916,7 +928,9 @@
       draft.text=input.value;draft.sending=true;setPending(true);
       run(async () => {
         try {
-          await P().act('moment.comment', { id, content: draft.text.trim(), ...(reply ? { replyTo: reply.id } : {}) });
+          const payload=submission(draft,{id,content:draft.text.trim(),...(reply?{replyTo:reply.id}:{})});
+          saveDrafts('comments');
+          await P().act('moment.comment',payload);
           if(commentDrafts.get(draftKey)!==draft)return;
           commentDrafts.delete(draftKey);
           saveDrafts('comments');
@@ -1066,7 +1080,7 @@
       const item=state().moments.find(entry=>entry.id===id),card=button.closest('.moment-card');
       button.disabled=true;button.closest('details').open=false;
       momentLikeDrafts.set(id,!momentLikes(item).includes('me'));patchMomentReactions(card,item);
-      try{await mutation('moment.like',{id});}
+      try{await mutation('moment.like',{id,liked:momentLikeDrafts.get(id)});}
       finally{momentLikeDrafts.delete(id);const current=state().moments.find(entry=>entry.id===id);if(current&&card.isConnected)patchMomentReactions(card,current);refreshMomentDetail(id);button.disabled=false;}
     }), root);
     bindMomentComments(root);
@@ -1207,7 +1221,7 @@
   // Wallet pages live in the overlay, which a newer state does not repaint; follow their own data.
   const walletWatches = new Map();
   function clearWalletWatches() { for (const stop of [...walletWatches.values()]) stop(); walletWatches.clear(); }
-  function watchWallet(root, signature, repaint) {
+  function watchDetail(root, signature, repaint) {
     if (!root) return () => {};
     for (const [node, stop] of [...walletWatches.entries()]) if (!node.isConnected || node === root) stop();
     let last = signature();
@@ -1223,7 +1237,7 @@
     observer.observe(document.getElementById('overlay'),{childList:true,subtree:true,attributes:true,attributeFilter:['inert']});
     return stop;
   }
-  const watchPayment = (id, back, options) => watchWallet(document.querySelector('#overlay > .page-editor .wallet-transaction-detail'), () => JSON.stringify(transactionById(id)), () => walletTransaction(id, back, options));
+  const watchPayment = (id, back, options) => watchDetail(document.querySelector('#overlay > .page-editor .wallet-transaction-detail'), () => JSON.stringify(transactionById(id)), () => walletTransaction(id, back, options));
   function walletBalance(returning = false) {
     const amount = walletAmount();
     const operations = [['transfer', '转账'], ['redpacket', '发红包']];
@@ -1245,7 +1259,7 @@
       on('#wallet-' + kind, 'click', () => walletTransfer(kind, undefined, {returnTo:walletBalance}));
     }
     const display = document.querySelector('#overlay > .page-editor .wallet-balance');
-    watchWallet(display, walletAmount, () => {
+    watchDetail(display, walletAmount, () => {
       const text = walletAmount();
       display.classList.toggle('wallet-large-amount', text.length > 10);
       display.lastChild.textContent = text;
@@ -1264,7 +1278,7 @@
       const heading = month !== previous ? `<div class="wallet-bill-month">${esc(month)}</div>` : ''; previous = month;
       const status = item.status || 'received', statusText = status === 'returned' ? '已退还' : status === 'pending' ? (item.direction === 'in' ? '待领取' : '待对方领取') : item.type === 'redpacket' ? '已领取' : item.direction === 'in' ? '已收款' : '已被接收';
       const title = refund ? '退款 - 来自 ' : (item.type === 'redpacket' ? '红包' : '转账')+(item.direction === 'in' ? ' - 来自' : ' - 给');
-      const amount = (refund ? '+¥' : item.direction === 'in' ? '+' : '−')+money(item.amountCents);
+      const amount = (refund ? '+¥' : item.direction === 'in' ? (status==='received'?'+':'发起 ¥') : '−')+money(item.amountCents);
       return `${heading}<button type="button" class="wallet-transaction" data-wallet-transaction="${esc(item.id)}" data-payment-status="${refund?'refund':esc(status)}"><span class="wallet-transaction-icon ${!refund&&item.type === 'redpacket' ? 'redpacket' : ''}">${!refund&&item.type === 'redpacket' ? icon('redpacket') : nativeIcon('transfer2-outlined')}</span><div><strong>${title}${esc(walletRoleLabel(item))}</strong><small><span>${esc(dateText(at))}</span><span class="wallet-bill-status">${refund?'已退回零钱':statusText}</span></small></div><strong class="${refund||item.direction==='in'&&status==='received'?'income':''}"${!refund&&status!=='received'?' style="color:var(--muted)"':''}>${amount}</strong></button>`;
     }).join('') : empty('', '暂无零钱明细', '');
   }
@@ -1273,7 +1287,7 @@
     detailPage('零钱明细', `<div class="wallet-bills-page"><div class="wallet-transactions">${walletBillRows()}</div><div class="feature-bottom-note">仅记录虚拟钱包收支</div></div>`, back, 'wallet-overlay-page', 'wallet-flush-body', 'wallet-bills-modal', { nested: Boolean(options.nested) });
     const list = document.querySelector('#overlay > .page-editor .wallet-transactions'), bind = () => on('[data-wallet-transaction]', 'click', event => walletTransaction(event.currentTarget.dataset.walletTransaction, undefined, { nested: true }), list);
     bind();
-    watchWallet(list, () => JSON.stringify(state().wallet?.transactions||[]), () => { list.innerHTML = walletBillRows(); bind(); });
+    watchDetail(list, () => JSON.stringify(state().wallet?.transactions||[]), () => { list.innerHTML = walletBillRows(); bind(); });
   }
   function walletTransactionInnerHtml(item, options = {}) {
     const redpacket = item.type === 'redpacket', incoming = item.direction === 'in';
@@ -1288,7 +1302,7 @@
     }
     const row = (title, value) => `<div class="wallet-detail-row"><span>${title}</span><strong>${esc(value)}</strong></div>`;
     const name = walletRoleLabel(item), settledAt = paymentStatus === 'returned' ? walletReturnTime(item) : item.updatedAt;
-    return `<div class="wallet-detail-summary"><div class="wallet-detail-person">${avatar(item.roleId, 42)}<span>${esc(name)}</span></div><p class="wallet-detail-kind">${redpacket ? '红包' : '转账'}${incoming ? '收入' : '支出'}</p><p class="wallet-detail-amount${money(item.amountCents).length > 9 ? ' wallet-large-amount' : ''}">${incoming ? '+' : '−'}${money(item.amountCents)}</p><p class="wallet-detail-status">${statusLabel}</p>${item.note ? `<p class="wallet-detail-note">${esc(item.note)}</p>` : ''}${item.stickerImage ? `<img class="redpacket-detail-sticker" src="${esc(item.stickerImage)}" alt="红包表情">` : ''}</div>${actions}<div class="wallet-detail-fields">${row(incoming ? '付款方' : '收款方', name)}${row('交易时间', new Date(item.createdAt).toLocaleString('zh-CN'))}${settledAt!==undefined ? row(paymentStatus === 'returned' ? '退还时间' : '领取时间', new Date(settledAt).toLocaleString('zh-CN')) : ''}${row('支付方式', '虚拟零钱')}${row('交易单号', item.id)}</div><p class="feature-bottom-note">虚拟互动记录，不涉及真实支付</p>`;
+    return `<div class="wallet-detail-summary"><div class="wallet-detail-person">${avatar(item.roleId, 42)}<span>${esc(name)}</span></div><p class="wallet-detail-kind">${redpacket ? '红包' : '转账'}${incoming ? (paymentStatus==='received'?'收入':'发起金额') : '支出'}</p><p class="wallet-detail-amount${money(item.amountCents).length > 9 ? ' wallet-large-amount' : ''}">${incoming ? (paymentStatus==='received'?'+':'¥') : '−'}${money(item.amountCents)}</p><p class="wallet-detail-status">${statusLabel}</p>${item.note ? `<p class="wallet-detail-note">${esc(item.note)}</p>` : ''}${item.stickerImage ? `<img class="redpacket-detail-sticker" src="${esc(item.stickerImage)}" alt="红包表情">` : ''}</div>${actions}<div class="wallet-detail-fields">${row(incoming ? '付款方' : '收款方', name)}${row('交易时间', new Date(item.createdAt).toLocaleString('zh-CN'))}${settledAt!==undefined ? row(paymentStatus === 'returned' ? '退还时间' : '领取时间', new Date(settledAt).toLocaleString('zh-CN')) : ''}${incoming&&paymentStatus!=='received'?row('零钱变动','¥0.00'):row('支付方式', '虚拟零钱')}${row('交易单号', item.id)}</div><p class="feature-bottom-note">虚拟互动记录，不涉及真实支付</p>`;
   }
   function bindWalletTransaction(detail, id, back, options = {}) {
     if (!detail) return;
@@ -1389,7 +1403,7 @@
     }, null, onClose);
     const form = document.querySelector('#overlay > .page-editor .modal-form');
     form.dataset.paymentForm = type;form.dataset.leavePolicy='discard';
-    if (P().onStateChange) watchWallet(form, paymentNotice, () => {
+    if (P().onStateChange) watchDetail(form, paymentNotice, () => {
       form.querySelector('.wallet-payment-notice').textContent = paymentNotice();
     });
     form.elements.amount.value=draft?.amount||'';form.elements.note.value=draft?.note||'';
@@ -1635,17 +1649,17 @@
     P().bindImageThumbnails?.(root);
     on('.favorite-image-button', 'click', e => { const button = e.currentTarget, container = button.closest('.favorite-card, .favorite-detail'), buttons = [...container.querySelectorAll('.favorite-image-button')], images = buttons.map(item => {const image=item.querySelector('img');return image.dataset.imageOriginal||image.getAttribute('src');}), index = buttons.indexOf(button); P().openPhoto(images[index], '收藏的图片', { images, index }); }, root);
   }
-  function favoriteDetail(id) {
-    const item = state().favorites.find(entry => entry.id === id);
+  function favoriteDetail(id, fresh) {
+    const item = fresh || state().favorites.find(entry => entry.id === id);
     if (!item) return P().toast('这条收藏已删除');
     stopFavoriteAudio();
     const open = document.querySelector('.page-editor') ? P().openNestedPage : P().openPage;
     let detail;
     open('收藏详情', `<div class="favorite-detail" data-favorite-detail="${esc(id)}"></div>`, null, undefined, () => { if (detail) stopFavoriteAudio(detail); });
-    detail = paintFavoriteDetail(id);
+    detail = paintFavoriteDetail(id,fresh);
   }
-  function paintFavoriteDetail(id) {
-    const detail = document.querySelector(`[data-favorite-detail="${id}"]`), item = state().favorites.find(entry => entry.id === id);
+  function paintFavoriteDetail(id,fresh) {
+    const detail = document.querySelector(`[data-favorite-detail="${id}"]`), item = fresh || state().favorites.find(entry => entry.id === id);
     if (!detail || !item) return;
     stopFavoriteAudio(detail);
     const message = state().messages.find(entry => entry.id === item.messageId),sourceRoleId=item.roleId||message?.roleId;
@@ -1667,6 +1681,7 @@
     return `<label class="note-todo-check"><input type="checkbox" aria-label="已完成"${todo.done ? ' checked' : ''}></label><input type="text" placeholder="待办事项" value="${esc(todo.text || '')}" maxlength="500" aria-label="待办内容"><button type="button" data-remove-todo aria-label="移除待办">${icon('close')}</button>`;
   }
   function editFavorite(id) {
+    const submissionDraft={};
     const item = id ? state().favorites.find(entry => entry.id === id) : null;
     const images = [...(item?.meta?.images || [])];
     const emptyNote = '请添加文字、图片或待办', emptyTodo = '请填写待办内容，或移除空待办';
@@ -1678,7 +1693,7 @@
       const todos = [...form.querySelectorAll('[data-note-todo]')].map(row => ({ id: row.dataset.noteTodo, text: row.querySelector('input[type=text]').value.trim(), done: row.querySelector('input[type=checkbox]').checked }));
       if (todos.some(todo => !todo.text)) throw new Error(emptyTodo);
       if (!content && !images.length && !todos.length) throw new Error(emptyNote);
-      await mutation('favorite.save', { ...(id ? {id} : {}), content, images, todos });
+      await mutation('favorite.save', id?{id,content,images,todos}:submission(submissionDraft,{content,images,todos}));
       if (form.isConnected) { closePage(); if (id) paintFavoriteDetail(id); }
     }, '保存');
     const form = document.querySelector('#overlay > .page-editor .modal-form');
@@ -1854,7 +1869,7 @@
     saveFailedDrafts:()=>window.PipiLocalCache?.outbox?undefined:saveDrafts('failed'),
     legacySends:scope=>scope===recoveryScope?(readDrafts(recoveryKeys.failed)||[]).map(safeFailedDraft).filter(Boolean):[],
     migratedSends:scope=>{if(scope===recoveryScope)try{sessionStorage.removeItem(recoveryKeys.failed);}catch{}},
-    visibleMoment,
+    visibleMoment,momentDetail,favoriteDetail,
     render(name, arg) {
       clearTimeout(ui.albumStatusTimer); ui.albumStatusTimer = null;
       if (name !== 'favorites') { ui.favoriteSelection = null; ui.favoriteSelectionFinished = false; }

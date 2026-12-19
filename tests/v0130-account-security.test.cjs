@@ -72,7 +72,7 @@ test('trusted client address separates login and API rate windows from spoofed l
 
 test('password change keeps this device and its CSRF, invalidates others, and enforces current password',async t=>{
   const f=await fixture(t),a=f.device(),b=f.device();ok(await a.request('/api/setup',{password:PASSWORD}));ok(await b.request('/api/login',{password:PASSWORD}));
-  assert.deepEqual(ok(await a.request('/api/account')),{sessionCount:2,otherSessionCount:1});
+  assert.deepEqual(ok(await a.request('/api/account')),{sessionCount:2,otherSessionCount:1,canChangePassword:true,canRestore:true,sessionOwner:'server',jobOwner:'server',jobSettingsSynced:true});
   const cookie=a.cookie,csrf=a.csrf;
   assert.equal((await a.request('/api/account/password',pw(),{'X-CSRF-Token':''})).status,403);
   assert.equal((await a.request('/api/account/password',pw('wrong'))).status,401);

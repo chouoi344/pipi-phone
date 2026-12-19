@@ -105,7 +105,7 @@ if (providers.gradleProperty('pipiSkipSyncPhoneWeb').orElse('false').get().toBoo
 } else {
     localServerAssets = tasks.register('syncLocalServer', Exec) {
         dependsOn webAssets
-        inputs.files new File(phoneRoot,'server.cjs'), new File(phoneRoot,'package.json'), new File(phoneRoot,'scripts/migrate-messages.cjs'), new File(phoneRoot,'scripts/build-local-server.cjs'), new File(packagedWeb,'phone/bundle.json'), new File(phoneRoot,'public/emoji.js'), new File(phoneRoot,'public/moment-visibility.js'), new File(phoneRoot,'public/worldbook-patterns.js'), new File(phoneRoot,'public/chat-readiness.js')
+        inputs.files new File(phoneRoot,'server.cjs'), new File(phoneRoot,'package.json'), new File(phoneRoot,'scripts/migrate-messages.cjs'), new File(phoneRoot,'scripts/build-local-server.cjs'), new File(packagedWeb,'phone/bundle.json'), new File(phoneRoot,'public/emoji.js'), new File(phoneRoot,'public/chat-text.js'), new File(phoneRoot,'public/moment-visibility.js'), new File(phoneRoot,'public/worldbook-patterns.js'), new File(phoneRoot,'public/chat-readiness.js')
         inputs.files new File(phoneRoot,'public/model-protocols.js'), new File(phoneRoot,'public/network-request.js')
         inputs.dir new File(phoneRoot,'lib')
         outputs.dir localAssets

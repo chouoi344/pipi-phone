@@ -17,4 +17,4 @@ process.on('unhandledRejection',error=>console.error('Unhandled local rejection:
       catch(error){if(error.code!=='EADDRINUSE'||port===0)throw error;}
     }
   }catch(error){await app.close();throw error;}
-})(pipiNodeConfig).catch(error=>pipiNodeFailed(String(error.stack||error)));
+})(pipiNodeConfig).catch(error=>pipiNodeFailed(error?.code==='PHONE_LEGACY_LIMIT'?'PHONE_LEGACY_LIMIT':String(error.stack||error)));

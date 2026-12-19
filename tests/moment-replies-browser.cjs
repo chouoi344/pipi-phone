@@ -96,7 +96,8 @@ async function run(browser,kind,skin,width){
    assert.equal(await input.inputValue(),content);
    const request=p.waitForRequest(req=>req.url().endsWith('/api/action')&&req.postDataJSON().type==='moment.comment');
    await bar.locator('button').tap();const {payload}=(await request).postDataJSON();
-   assert.deepEqual(payload,{id:'garden',content,...(target?{replyTo:target}:{})});
+   assert.match(payload.requestId,/^[a-zA-Z0-9_-]{8,100}$/);
+   assert.deepEqual(payload,{id:'garden',requestId:payload.requestId,content,...(target?{replyTo:target}:{})});
    await bar.waitFor({state:'detached'});
    const saved=await p.evaluate(()=>Pipi.getState().moments[0].comments.at(-1));
    assert.equal(saved.replyTo,target);assert.equal(saved.content,content);

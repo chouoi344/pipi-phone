@@ -41,9 +41,10 @@ async function pairing(t){
     assert.equal(new URL(url).hostname,'127.0.0.1');
     const response=await http(url,options);
     if(url.endsWith('/api/status')&&counts.legacy){
-      const status=await response.json();delete status.phoneMediaFallback;
+      const status=await response.json();delete status.phoneMediaFallback;delete status.phoneChunks;
       return Response.json(status);
     }
+    if(url.endsWith('/api/phone/chunk')&&counts.frame)return counts.frame(JSON.parse(options.body),response);
     if(url.endsWith('/api/phone/snapshot')){counts.snapshots++;if(!response.ok)console.error('snapshot failure code:',(await response.clone().json()).code);}
     if(url.endsWith('/api/phone/sync')&&response.ok&&JSON.parse(options.body).messages.length){
       counts.received++;
@@ -52,17 +53,17 @@ async function pairing(t){
     }
     return response;
   });
-  async function start(name,{phoneProfile,port=0,session}={}){
-    const localMode=!!phoneProfile,gate=localMode?hex():null,dataDir=path.join(root,name);
+  async function start(name,{phoneProfile,port=0,session,standalone=false}={}){
+    const localMode=standalone||!!phoneProfile,gate=localMode?hex():null,dataDir=path.join(root,name);
     const app=createApp({host:'127.0.0.1',port,localMode,localGateSecret:gate,dataDir,phoneProfile,phoneLoopbackTest:true,
-      initialState:localMode?S.initial:initial,publicDir:localMode?assets:undefined,mediaTimers:false,providerUrlAllowlist:[relay]});
+      initialState:phoneProfile?S.initial:initial,publicDir:localMode?assets:undefined,mediaTimers:false,providerUrlAllowlist:[relay]});
     apps.add(app);
     try{await app.listen();}catch(e){await app.close();apps.delete(app);throw e;}
     const origin='http://127.0.0.1:'+app.server.address().port;
-    let cookie=session||(localMode?'pipi_session='+phoneProfile.localToken:''),csrf='';
+    let cookie=session||(phoneProfile?'pipi_session='+phoneProfile.localToken:''),csrf='';
     async function api(route,body,status=200,attempts=0){
       const response=await http(origin+route,{method:body===undefined?'GET':'POST',headers:{
-        Cookie:cookie,Connection:'close',...(gate?{'X-Pipi-Local-Gate':gate}:{}),
+        Cookie:cookie,Connection:'close',...(counts.delta?{'X-Pipi-State-Mode':'delta','X-Pipi-Message-Coverage':'pages'}:{}),...(gate?{'X-Pipi-Local-Gate':gate}:{}),
         ...(body===undefined?{}:{Origin:origin,'Content-Type':'application/json','X-CSRF-Token':csrf})
       },body:body===undefined?undefined:JSON.stringify(body)});
       if(response.headers.has('set-cookie'))cookie=response.headers.get('set-cookie').split(';')[0];
@@ -72,7 +73,7 @@ async function pairing(t){
       if(value.csrfToken)csrf=value.csrfToken;
       return value;
     }
-    if(!session&&!localMode)await api('/api/setup',{password:randomUUID(),displayName:name});
+    if(!session&&!phoneProfile)await api('/api/setup',{password:randomUUID(),displayName:name});
     const status=await api('/api/status');
     return {app,api,dataDir,origin,status,cookie,read:()=>stored.readState(app.db),stop:async()=>{await app.close();apps.delete(app);}};
   }
@@ -489,4 +490,218 @@ test('离线遗忘同步到另一端，旧内容不回流，反悔可同步，�
   await wake(local);assert.equal(card(local,'other'),null);
   assert.equal(card(server,'other').status,'active');assert.equal(card(server).status,'active');
   assert.ok(server.read().messages.some(m=>m.content===history));
+});
+
+test('Station 3 C03/C06 only a verified returning owner can review, discard or manually recover a locked draft',async t=>{
+  const {start,phone,profile,roleId,requests}=await devices(t);
+  const box='/api/chat/local-outbox',epoch=phone.app.db.prepare("SELECT value FROM meta WHERE key='chatEpoch'").get().value;
+  const namespace=p=>JSON.stringify(['paired',p.status.appearance.installationId,p.status.phoneProfileId,p.status.appSessionScope,epoch]);
+  for(const cap of [phone.status,await phone.api('/api/account')]){
+    assert.equal(cap.canRestore,false);assert.equal(cap.canChangePassword,false);assert.equal(cap.sessionOwner,'device');
+    assert.equal(cap.jobOwner,'server');assert.equal(cap.jobSettingsSynced,false);
+  }
+  for(const phase of ['unknown','sending']){
+    const row={roleId,requestId:'p2_'+epoch+'_'+randomUUID(),text:'不自动发出'+phase,stamp:hex(),phase};
+    await phone.api(box,{op:'put',namespace:namespace(phone),roleId,id:row.requestId,row});
+  }
+  await phone.stop();
+  const next={...profile,localToken:hex()};
+  for(const bad of [{key:hex()},{installationId:randomUUID()},{dataVersion:randomUUID()},{session:hex()}])
+    await assert.rejects(start('phone',{phoneProfile:{...next,...bad}}));
+  const again=await start('phone',{phoneProfile:next});
+  const command=async(op,row={})=>(await again.api(box,{...row,namespace:namespace(again),op})).result;
+  await again.api(box,{namespace:namespace(phone),op:'review'},409);
+  assert.deepEqual(await command('list'),[]);
+  const old=await command('review');assert.equal(old.length,2);
+  assert.ok(await command('recover',old[0]));assert.ok(await command('discard',old[1]));
+  assert.equal((await command('list'))[0].phase,'unknown');assert.deepEqual(await command('review'),[]);
+  await wake(again);await pause(350);assert.equal(requests.length,0);
+  assert.ok(!again.read().messages.some(m=>m.content.includes('不自动发出')));
+  await again.api('/api/logout',{});
+  assert.equal(again.app.db.prepare('SELECT count(*) AS n FROM local_outbox').get().n,0);
+});
+
+function largeImage(device,bytes,fill){
+  const data=Buffer.alloc(bytes,fill);
+  Buffer.from(png.split(',')[1],'base64').copy(data);
+  return Media.saveImage(device.dataDir,'data:image/png;base64,'+data.toString('base64'));
+}
+test('Station 3 C04/B17/B25 >88 MiB snapshot, rejected corruption, lost chunk, verified resume and both directions of >8 MiB',async t=>{
+  const {start,counts,requests}=await pairing(t),server=await start('server'),MiB=1024*1024;
+  const profile={origin:server.origin,cookie:server.cookie,key:hex(),localToken:hex(),session:server.status.appSessionScope,dataVersion:server.status.phoneDataVersion,installationId:server.status.appearance.installationId};
+  const files=[largeImage(server,46*MiB,5),largeImage(server,45*MiB,6)];
+  const semantic={meaning:'晚安',tags:['月亮'],usage:'告别',private:'不应传输'};
+  append(server,(s,r)=>{
+    for(const ref of files)S.message(s,r,'user',ref,'image');
+    s.stickers=[{id:'private-sticker',name:'私人名字',image:Media.saveImage(server.dataDir,png)}];
+    S.message(s,r,'user',s.stickers[0].image,'image',{meta:{stickerId:'private-sticker',stickerSemantic:semantic}});
+  });
+  counts.frame=async(q,r)=>{
+    if(q.file<0||q.index!==3)return r;
+    const data=await r.json();data.digest='0'.repeat(64);return Response.json(data);
+  };
+  await assert.rejects(start('phone',{phoneProfile:profile}),{code:'PHONE_CHUNK'});
+  const {DatabaseSync}=require('node:sqlite'),db=new DatabaseSync(path.join(server.dataDir,'../phone/pipi.sqlite'),{readOnly:true});
+  try{
+    assert.equal(db.prepare("SELECT count(*) n FROM meta WHERE key IN ('password','phoneRead','phoneSent','phoneProfile')").get().n,0);
+    assert.equal(db.prepare('SELECT count(*) n FROM messages').get().n,0);
+  }finally{db.close();}
+  const seen=[];
+  counts.frame=async(q,r)=>{
+    if(q.file>=0)seen.push(q.index);
+    if(q.file>=0&&q.index===4&&!seen.slice(0,-1).includes(4)){await r.body.cancel();throw Error('lost chunk');}
+    return r;
+  };
+  const phone=await start('phone',{phoneProfile:profile});
+  assert.deepEqual(seen.slice(seen.indexOf(4)-4,seen.indexOf(4)+3),[0,1,2,3,4,4,5]);
+  for(const ref of files){
+    const file=Media.readMediaFile(phone.dataDir,ref.split('/').at(-1));
+    assert.equal(Media.checkedImage(file.filename,file.buffer),file.filename.split('.')[0]);
+  }
+  const local=phone.read();assert.equal(local.stickers.length,0);assert.equal(local.messages.at(-1).meta.stickerSemantic.meaning,'晚安');
+  assert.notEqual(local.messages.at(-1).meta.stickerId,'private-sticker');
+  const outgoing=append(phone,(s,r)=>S.message(s,r,'user',largeImage(phone,9*MiB,9),'image',{meta:{caption:'大图'}}));
+  const [incoming,sticker]=append(server,(s,r)=>[
+    S.message(s,r,'assistant','生成图','text',{meta:{image:largeImage(server,10*MiB,7)}}),
+    S.message(s,r,'user',s.stickers[0].image,'image',{meta:{stickerId:'private-sticker',stickerSemantic:semantic}})]);
+  await wake(phone);await until(()=>lookup(phone,sticker)&&lookup(server,outgoing),'large media');
+  assert.equal(lookup(server,outgoing).content,outgoing.content);assert.equal(lookup(phone,incoming).meta.image,incoming.meta.image);
+  assert.equal(lookup(phone,sticker).meta.stickerId,local.messages.at(-1).meta.stickerId);
+  assert.deepEqual(lookup(phone,sticker).meta.stickerSemantic,{meaning:'晚安',tags:['月亮'],usage:'告别'});
+  assert.equal(requests.length,0);
+});
+
+test('Station 3 C04 session isolation, duplicate upload, out-of-order and corrupt frames cannot advance the cursor',async t=>{
+  const {server,phone,profile}=await devices(t,true);
+  const base={installationId:profile.installationId,session:profile.session,dataVersion:profile.dataVersion};
+  const chunk=(data,status)=>server.api('/api/phone/chunk',{...base,...data},status);
+  const sha=buf=>require('node:crypto').createHash('sha256').update(buf).digest('hex');
+  const bytes=Buffer.from(png.split(',')[1],'base64'),digest=sha(bytes);
+  const {id}=await chunk({op:'begin',part:{size:bytes.length,sha256:digest,name:digest+'.png'}});
+  const frame={op:'put',id,index:0,digest,body:bytes.toString('base64')};
+  for(const patch of [{index:1},{index:-1},{digest:hex()},{session:hex()},{id:hex()}])await chunk({...frame,...patch},409);
+  for(let i=0;i<2;i++)assert.equal((await chunk(frame)).index,0);
+  await chunk({...frame,body:Buffer.alloc(bytes.length).toString('base64'),digest:sha(Buffer.alloc(bytes.length))},409);
+  await chunk({op:'done',id});
+  const before=phone.read(),cursor=()=>phone.app.db.prepare("SELECT value FROM meta WHERE key='phoneRead'").get().value,at=cursor();
+  const client=require('../lib/phone-chunks.cjs').client(phone.dataDir,async frame=>({...frame,index:1}),new AbortController().signal);
+  await assert.rejects(client.snapshot({id,base:{size:1,sha256:hex()}},0),{code:'PHONE_CHUNK'});
+  assert.deepEqual(phone.read(),before);assert.equal(cursor(),at);
+});
+
+test('Station 3 C04 interrupted first pairing reuses only verified media in the same session after a restart',async t=>{
+  const {server,phone,profile}=await devices(t);
+  const chunks=require('../lib/phone-chunks.cjs'),MiB=1024*1024;
+  const name=largeImage(server,2*MiB+1,5).split('/').pop(),part=chunks.filePart(server.dataDir,name);
+  const pool=chunks.create(server.dataDir),owner=hex(),resumeFile=path.join(phone.dataDir,'.phone-media.resume');
+  t.after(()=>pool.close());
+  const ctrl=new AbortController();
+  const interrupt=async frame=>{
+    if(frame.index===1){ctrl.abort();throw Error('断线');}
+    return pool.handle(owner,frame);
+  };
+  const read=(cb,session,signal=new AbortController().signal)=>chunks.client(phone.dataDir,cb,signal,session).receive({ticket:pool.offer(owner,part),part});
+  await assert.rejects(read(interrupt,hex(),ctrl.signal),/断线/);
+  assert.equal((await fs.stat(resumeFile)).size,MiB+128);
+  const seen=[];
+  await assert.rejects(read(frame=>{seen.push(frame.index);return interrupt(frame);},profile.session,ctrl.signal),/断线/);
+  assert.deepEqual(seen,[0,1],'a different session starts at zero');
+  seen.length=0;
+  await read(frame=>{if(frame.op==='get')seen.push(frame.index);return pool.handle(owner,frame);},profile.session);
+  assert.deepEqual(seen,[1,2]);
+  assert.deepEqual(chunks.filePart(phone.dataDir,name),part);
+  await assert.rejects(fs.stat(resumeFile),{code:'ENOENT'});
+});
+
+test('Station 3 C04 legacy peer negotiates an inline initial snapshot without requiring chunk requests',async t=>{
+  const {start,counts}=await pairing(t),server=await start('server');
+  counts.legacy=true;counts.frame=()=>assert.fail('legacy must not use chunks');
+  const profile={origin:server.origin,cookie:server.cookie,key:hex(),localToken:hex(),session:server.status.appSessionScope,dataVersion:server.status.phoneDataVersion,installationId:server.status.appearance.installationId};
+  const phone=await start('phone',{phoneProfile:profile});
+  assert.ok(phone.read().messages.some(m=>m.content===history));
+  assert.equal(counts.snapshots,1);
+});
+
+for(const paired of [true,false])for(const capacity of ['50000','64MiB']){
+  test('Station 3 C01/C02 elapsed expiry, manual contention and restart '+capacity+(paired?' paired':' standalone'),async t=>{
+    const f=paired?await devices(t):await pairing(t),A=require('../lib/engine/actions.cjs');
+    const open=()=>paired?f.pair():f.start('solo',{standalone:true,session:cookie});
+    let device=paired?f.phone:await f.start('solo',{standalone:true}),cookie=device.cookie;
+    f.counts.delta=true;
+    const now=Date.now(),day=86400000,s=device.read(),r=s.roles[0],cfg=R.values(s,'actions');
+    const send=(actor,amount,age)=>A.transfer(s,r.id,{type:'transfer',amountCents:amount},actor,cfg,now-age);
+    const outgoing=send('user',175,day+1),incoming=send('assistant',115,day+1),manual=send('assistant',75,1000),returned=send('assistant',30,1000);
+    const balance=s.wallet.balanceCents,roleBalance=s.wallet.roleBalances[r.id],credits=s.wallet.credits.length;
+    if(capacity==='50000'){
+      while(s.messages.length<50000)S.message(s,r,'user','满库');
+    }else{
+      const text='测'.repeat(32000);
+      for(let i=0;i<700;i++)S.message(s,r,'user',text);
+      assert.ok(Buffer.byteLength(JSON.stringify(s))>=64*1024*1024);
+    }
+    const count=s.messages.length;
+    stored.writeState(device.app.db,s);
+    if(paired)device.app.db.exec("UPDATE phone_log SET received=1");
+    const handle=(tx,action,code)=>device.api('/api/action',{type:'wallet.handle',payload:{id:tx.id,action}},code);
+    await Promise.all([wake(device),wake(device),handle(incoming,'receive',400),handle(incoming,'return',400),handle(manual,'receive'),handle(manual,'receive'),handle(returned,'return')]);
+    const inspect=()=>{
+      const state=JSON.parse(device.app.db.prepare('SELECT json FROM app WHERE id=1').get().json),w=state.wallet;
+      assert.equal(w.balanceCents,balance+175+75);assert.equal(w.roleBalances[r.id],roleBalance+115+30);
+      assert.equal(w.credits.length,credits+2);
+      for(const tx of [incoming,outgoing,manual,returned])assert.equal(w.transactions.find(it=>it.id===tx.id).status,tx===manual?'received':'returned');
+      assert.equal(device.app.db.prepare('SELECT count(*) AS n FROM messages').get().n,count);
+    };
+    inspect();await device.stop();device=await open();await wake(device);inspect();
+  });
+}
+
+test('Station 3 C10/C17/C20 actual HTTP retry, owner checks and credential-free scoped export',async t=>{
+  const {start}=await pairing(t),server=await start('server');
+  const act=(type,payload,status)=>server.api('/api/action',{type,payload},status);
+  const retry=(type,payload)=>Promise.all([act(type,payload),act(type,payload)]);
+  const post={content:'同一草稿',requestId:hex()};
+  await retry('moment.create',post);
+  assert.equal(server.read().moments.length,1);
+  await act('moment.create',{...post,content:'错误复用'},409);
+  const id=server.read().moments[0].id;
+  await retry('moment.comment',{id,content:'重试评论',requestId:hex()});
+  await retry('moment.like',{id,liked:true});
+  await retry('favorite.save',{content:'重试笔记',requestId:hex()});
+  const saved=server.read();
+  assert.equal(saved.favorites.length,1);assert.equal(saved.moments[0].comments.length,1);
+  assert.deepEqual(saved.moments[0].likes,['me']);
+  await act('moment.create',{...post,requestId:hex()});assert.equal(server.read().moments.length,2);
+  const favorite=saved.favorites[0].id;
+  const source=(kind,id,status)=>server.api('/api/messages/source?kind='+kind+'&id='+id,undefined,status);
+  assert.equal((await source('favorite',favorite)).item.id,favorite);
+  assert.equal((await source('moment',id)).item.id,id);
+  await act('moment.delete',{id});await act('favorite.delete',{id:favorite});
+  await source('moment',id,404);await source('favorite',favorite,404);
+  await act('moment.create',post);assert.equal(server.read().moments.length,1);
+  const s=server.read(),r=s.roles[0],other=structuredClone(r);other.id=randomUUID();s.roles.push(other);
+  const friendPost={...s.moments[0],id:randomUUID(),authorId:r.id,visibility:'all'};
+  s.moments.push(friendPost);
+  Memory.upsertCard(server.dataDir,s,r.id,{id:'source-card',content:'可读记忆',locked:true});
+  const secret='API_KEY_SENTINEL_'+hex();
+  s.settings.ai.sources.push({id:'fixture',kind:'chat',name:'测试',baseUrl:relay,key:secret,builtin:false});
+  const at=Date.now()-500;
+  const before=S.message(s,r,'user','范围之前','text',{createdAt:at-1});
+  S.message(s,other,'assistant','另一位好友','text',{createdAt:at});
+  const line=S.message(s,r,'user','公开正文','text',{createdAt:at,meta:{password:secret,token:secret}});
+  S.message(s,r,'assistant','','voice',{createdAt:at,meta:{transcript:'语音转写',quote:S.quote(s,r.id,line.id),audio:secret}});
+  const hidden=S.message(s,r,'user','撤回私密文字','text',{createdAt:at});
+  S.message(s,r,'user','另一行','text',{createdAt:at,meta:{quote:S.quote(s,r.id,hidden.id)}});
+  S.message(s,r,'user','范围之后','text',{createdAt:at+1});
+  stored.writeState(server.app.db,s);
+  await act('message.recall',{id:hidden.id});
+  const {text}=await server.api('/api/messages/export?roleId='+r.id+'&from='+at+'&to='+(at+1));
+  for(const expected of ['公开正文','语音转写','引用｜公开正文','[消息已撤回]'])assert.ok(text.includes(expected));
+  for(const forbidden of [secret,'另一位好友','范围之前','范围之后','撤回私密文字',before.id])assert.ok(!text.includes(forbidden));
+  const memorySource=status=>server.api('/api/messages/source?kind=memory&id=source-card&roleId='+r.id,undefined,status);
+  assert.equal((await memorySource()).item.content,'可读记忆');
+  assert.equal((await source('moment',friendPost.id)).item.id,friendPost.id);
+  await act('role.save',{id:r.id,permissions:{hideTheirMoments:true}});
+  await source('moment',friendPost.id,403);
+  await act('conversation.hide',{roleId:r.id,hidden:true});
+  await memorySource(404);
 });

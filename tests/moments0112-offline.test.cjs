@@ -100,7 +100,19 @@ test('0112 publishing keeps text, location, images and tag audience across the c
   f.fire(`[data-moment-tag="${index}"]`,'change',true);await f.page().submit();await f.page().submit();
   assert.equal(f.page(),compose);f.fire('#moment-mention');assert.doesNotMatch(f.page().html,/data-moment-choice="c"/);
   f.fire('[data-moment-choice="a"]','change',true);await f.page().submit();await compose.submit(compose.form);
-  assert.deepEqual(plain(f.calls[0]),['moment.create',{content:'正文草稿',images:[image],visibility:['a','b'],location:'海边',mentions:['a']}]);
+  assert.match(f.calls[0][1].requestId,/^[-a-zA-Z0-9_]{8,100}$/);
+  assert.deepEqual(plain(f.calls[0]),['moment.create',{requestId:f.calls[0][1].requestId,content:'正文草稿',images:[image],visibility:['a','b'],location:'海边',mentions:['a']}]);
+});
+
+test('Station 3 C10 same compose draft keeps its request id after a lost response until edited',async()=>{
+  const f=fixture();f.api.composeMoment();const compose=f.page(),seen=[];
+  compose.form.values={content:'第一次提交'};
+  f.P.act=async(type,payload)=>{seen.push(payload.requestId);throw Error('丢失回执');};
+  const send=()=>assert.rejects(compose.submit(compose.form),/丢失回执/);
+  await send();await send();
+  assert.ok(seen[0]);assert.equal(seen[0],seen[1]);
+  compose.form.values.content='改过的草稿';await send();
+  assert.notEqual(seen[2],seen[0]);
 });
 
 test('0112 privacy changes remove hidden reminders only after Done',async()=>{
@@ -128,7 +140,8 @@ test('private drafts hide reminders; public reminders commit on Done and keep th
   assert.equal(f.page(),compose);assert.equal(compose.form.querySelector('#moment-mention small').textContent,'甲');
   f.fire('#moment-mention');assert.equal(f.page().form.querySelector('[data-moment-choice="b"]').checked,false);f.P.closePage();
   await compose.submit(compose.form);
-  assert.deepEqual(plain(f.calls[0][1]),{content:'保留正文',images:[image],visibility:'all',location:'保留地点',mentions:['a']});
+  assert.match(f.calls[0][1].requestId,/^[-a-zA-Z0-9_]{8,100}$/);
+  assert.deepEqual(plain(f.calls[0][1]),{requestId:f.calls[0][1].requestId,content:'保留正文',images:[image],visibility:'all',location:'保留地点',mentions:['a']});
 });
 
 test('ordinary Moments composition defaults to public with reminders available',async()=>{

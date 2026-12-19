@@ -171,3 +171,35 @@ test('50000-message indexed reader keeps page/search/head work below whole-histo
  assert.equal(f.reader.messageCount(7),50000);assert.equal(JSON.parse(f.db.prepare('SELECT json FROM app WHERE id=1').get().json).messages.length,0);
  t.diagnostic(JSON.stringify({messageCount:50000,transport:'in-process SQLite reader; not HTTP',...timings}));
 });
+
+test('Station 3 C11 SQL groups 50,000 skewed matches before pagination, with totals and newest anchors',t=>{
+  const state=seed(),[busy,other]=state.roles;
+  state.messages=Array.from({length:50000},(_,i)=>({id:'message-'+i,roleId:i?busy.id:other.id,sender:'user',type:'text',content:'needle',createdAt:1,status:'sent'}));
+  const {reader}=fixture(t,{state});
+  const options={query:'needle',limit:1,group:true};
+  const first=reader.globalSearch(options),last=reader.globalSearch({...options,beforeId:first.nextBeforeId});
+  assert.deepEqual(ids(first.messages),['message-49999']);assert.equal(first.roleCounts[busy.id],49999);
+  assert.deepEqual(ids(last.messages),['message-0']);assert.equal(last.roleCounts[other.id],1);assert.equal(last.hasMore,false);
+});
+
+for(const normalized of [true,false])test('Station 3 C16 searchable fields and recall redaction '+(normalized?'indexed':'legacy'),t=>{
+  const state=seed(),[a,b]=state.roles;
+  state.messages=[];
+  S.message(state,a,'user','/api/media/'+'a'.repeat(64)+'.png','image',{meta:{caption:'图注雪山'}});
+  for(const type of ['transfer','redpacket'])S.message(state,a,'user','转账',type,{meta:{note:'付款备注'}});
+  const original=S.message(state,a,'user','不应再出现的文字');
+  const reply=S.message(state,a,'user','继续聊天','text',{meta:{quote:S.quote(state,a.id,original.id)}});
+  S.apply(state,'message.forward',{ids:[original.id,reply.id],mode:'merged',targetRoleId:b.id});
+  S.apply(state,'message.forward',{ids:[original.id],mode:'individual',targetRoleId:b.id});
+  const copy=state.messages.at(-1);
+  S.message(state,b,'user','再引用','text',{meta:{quote:S.quote(state,b.id,copy.id)}});
+  S.apply(state,'message.favorite',{id:copy.id});
+  const {reader,save}=fixture(t,{state,normalized});
+  const search=query=>reader.globalSearch({query,limit:10,group:true});
+  assert.equal(search('图注雪山').messages.length,1);assert.equal(search('付款备注').roleCounts[a.id],2);
+  assert.equal(search('不应再出现').messages.length,2);
+  S.apply(state,'message.recall',{id:original.id});save(state);
+  assert.equal(search('不应再出现').messages.length,0);
+  assert.doesNotMatch(JSON.stringify(state.favorites),/不应再出现/);
+  assert.doesNotMatch(JSON.stringify(reader.page({roleId:b.id,limit:10})),/不应再出现/);
+});

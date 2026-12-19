@@ -91,7 +91,7 @@ final class LocalNodeServer {
     private static void launch(Context context){
         Instance instance=new Instance(context);current=instance;
         instance.thread=new Thread(()->run(instance),"PipiLocalNode");
-        watchdog.schedule(()->startupTimedOut(instance),START_TIMEOUT_MS,TimeUnit.MILLISECONDS);
+        watchdog.schedule(()->startupTimedOut(instance),CompanionProfile.enabled(context)?320000:START_TIMEOUT_MS,TimeUnit.MILLISECONDS);
         instance.thread.start();
     }
     private static synchronized void listening(Instance instance,int port){
@@ -136,7 +136,9 @@ final class LocalNodeServer {
         }catch(Throwable error){
             // Javet exceptions may contain the embedded JS source, including boot secrets.
             Log.e(TAG,"Local runtime failed: "+error.getClass().getSimpleName());
-            failure=CompanionProfile.enabled(instance.context)
+            failure="PHONE_LEGACY_LIMIT".equals(error.getMessage())
+                    ?"资料超过旧版配对限制，请升级服务器后重新配对。"
+                    :CompanionProfile.enabled(instance.context)
                     ?"请检查网络，等服务器回复结束后重试。也可从连接设置切回服务器。"
                     :"本机服务启动失败，请重新连接";
         }

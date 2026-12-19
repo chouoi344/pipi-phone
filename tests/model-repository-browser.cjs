@@ -12,6 +12,19 @@ const expectedTemplates={
   image:['compatible','openai','gemini-native','wanx'],tts:['compatible','minimax','breezeblue','elevenlabs'],
   stt:['compatible','qwen','silicon','mimo'],embedding:['compatible','silicon'],rerank:['compatible','silicon']
 };
+async function checkMiMo(page){
+  const mark=page.locator('#overlay [data-template=mimo] .source-mark');
+  assert.equal(await mark.innerText(),'MiMo');
+  const inset=await mark.evaluate(async el=>{
+    await document.fonts.ready;
+    const range=document.createRange();range.selectNodeContents(el);
+    const text=range.getBoundingClientRect(),box=el.getBoundingClientRect();
+    return [text.left-box.left,box.right-text.right];
+  });
+  const skin=await page.locator('html').getAttribute('data-skin');
+  console.log(skin,'MiMo horizontal insets',inset);
+  assert.ok(Math.min(...inset)>=2&&Math.abs(inset[0]-inset[1])<1,'MiMo horizontal insets '+inset);
+}
 function seed(){
   const state=S.initial();
   for(const m of require('../lib/engine/registry.cjs').modules)
@@ -125,6 +138,10 @@ test('三种皮肤的发现、模型仓库、选择器和原地增删，模型�
         assert.equal(await row.locator('[data-main-chat],[data-card-model-use]').count(),0);
         assert.doesNotMatch(await row.innerText(),/保存后设为聊天主模型|设为使用/);
         await click('#view [data-provider-toggle='+sourceId(kind)+']');
+        if(kind==='stt'){
+          await click('#view [data-provider-add]');await checkSheet('添加渠道',false);
+          await checkMiMo(page);await escape();
+        }
       }
       await click('#view [data-provider-add]');await checkSheet('添加渠道',false);
       assert.deepEqual(await loc('#overlay [data-template]').evaluateAll(items=>items.map(el=>el.dataset.template)),expectedTemplates.rerank);
@@ -288,7 +305,7 @@ test('三种皮肤的发现、模型仓库、选择器和原地增删，模型�
   }
 });
 // Keep all provider traffic inside the fixture. Inspect durable state separately from UI feedback.
-async function isolated(t,{width=390,height=844,deviceScaleFactor=1,initialState=seed,stationProbeRequest,writeDelay=55}={}){
+async function isolated(t,{width=390,height=844,deviceScaleFactor=1,initialState=seed,stationProbeRequest,writeDelay=55,directory}={}){
   const root=await fs.realpath(process.env.PIPI_VALIDATION_DIR||os.tmpdir());
   const dir=await fs.mkdtemp(path.join(root,'repo-immediate-')),errors=[],calls=[],writes=[],tests=[];
   let app,browser,active=0,maxActive=0;
@@ -305,7 +322,7 @@ async function isolated(t,{width=390,height=844,deviceScaleFactor=1,initialState
   t.mock.method(require('../lib/engine/model-catalog.cjs'),'publicDirectory',async()=>({ok:false}));
   t.mock.method(require('../lib/providers.cjs'),'request',async(config,route)=>{
     assert.equal(route,'/models');calls.push([config.baseUrl,config.key]);
-    return {data:Array.from({length:8},(_,i)=>({id:'new-'+i,supports_vision:true}))};
+    return {data:directory||Array.from({length:8},(_,i)=>({id:'new-'+i,supports_vision:true}))};
   });
   t.mock.method(require('../lib/engine/model-test.cjs'),'testConnection',async(state,id)=>{
     assert.ok(state.settings.ai.models.some(model=>model.id===id));tests.push(id);return {};
@@ -639,6 +656,7 @@ test('六栏新增模板、独立渠道、语音调用方式、主聊与回退�
     await tab(kind);await tap('[data-provider-add]');
     const choices=loc('#overlay [data-template]');await choices.first().waitFor();
     assert.deepEqual(await choices.evaluateAll(list=>list.map(item=>item.dataset.template)),expectedTemplates[kind]);
+    if(kind==='stt')await checkMiMo(page);
     await shot(names[kind]);await close();
   }
   for(const template of expectedTemplates.rerank){
@@ -705,4 +723,30 @@ test('旧千问语音渠道仍可查看、编辑、保留当前协议和删除�
   await tap('[data-provider-menu=alpha-tts]');await tap('#overlay [data-sheet="0"]');await tap('#alert-confirm');
   await page.locator('[data-provider-toggle=alpha-tts]').waitFor({state:'detached'});
   assert.equal(stored().assign.tts,'');assert.equal(stored().assign.chat,'chat');assert.deepEqual(errors,[]);
+});
+
+test('对话目录与手填均拦截专用型号，允许音频多模态和对话别名',async t=>{
+  const blocked=['FunAudioLLM/SenseVoiceSmall','BAAI/bge-m3','eleven_multilingual_v2'];
+  const allowed=['my-relay/claude-sonnet','gpt-4o-audio-preview','relay/realtime-preview'];
+  const directory=[...blocked,...allowed.slice(0,2),{id:allowed[2],supports_chat:true,output_modalities:['text','audio']}];
+  const {page,stored,writes,errors,calls}=await isolated(t,{directory});
+  await page.locator('[data-provider-toggle=alpha]').tap();
+  const form=page.locator('[data-provider-form=alpha]');
+  await form.locator('[data-provider-fetch]').tap();
+  const choices=form.locator('[data-provider-candidate]');await choices.first().waitFor();
+  assert.deepEqual(await choices.evaluateAll(rows=>rows.map(row=>row.dataset.providerCandidate)),allowed);
+  for(const name of blocked){
+    await form.locator('[data-provider-manual]').tap();
+    const sheet=page.locator('#overlay .provider-model-sheet');
+    await sheet.locator('[name=model]').fill(name);await sheet.locator('.modal-submit').tap();
+    await sheet.locator('.modal-error').filter({hasText:'不能用于对话'}).waitFor();
+    await page.keyboard.press('Escape');await sheet.waitFor({state:'hidden'});
+  }
+  assert.equal(writes.length,0);
+  for(const name of allowed){
+    await form.locator('[data-provider-candidate="'+name+'"]').tap();
+    await form.locator('.configured-model-item').filter({hasText:name}).waitFor();
+  }
+  assert.deepEqual(stored().models.filter(m=>m.kind==='chat').map(m=>m.model),['demo-pro',...allowed]);
+  assert.equal(calls.length,1);assert.deepEqual(errors,[]);
 });

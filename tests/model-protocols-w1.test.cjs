@@ -189,11 +189,15 @@ test('普通渠道单用途，旧字段不能扩展分类，同址渠道分别�
   const changed=s.settings.ai.sources.find(x=>x.id==='src');assert.equal(changed.key,'');assert.notEqual(changed.keyRevision,saved.keyRevision);
   assert.equal(M.resolve(s,'image').key,'fixture');
 });
-test('第三方对话别名保留，纯非对话型号与目录声明从列表、主聊、回退、好友和直接调用隔离',async()=>{
-  const allowed=['my-relay/deepseek-v3','openai/gpt-4o-mini','vendor/claude-sonnet','gemini-2.5-pro'];
-  const denied=['gpt-image-1','relay/dall-e-3','imagen-4','vendor/FLUX.1','fluxdev','midjourney6','sdxlTurbo','stable-diffusion-xl',
+const allowed=['my-relay/claude-sonnet','deepseek-chat','claude-sonnet-4','my-relay/deepseek-v3','openai/gpt-4o-mini','vendor/claude-sonnet','gemini-2.5-pro'];
+const denied=['gpt-image-1','relay/dall-e-3','imagen-4','vendor/FLUX.1','fluxdev','midjourney6','sdxlTurbo','stable-diffusion-xl',
     'wanx2','cogview-3','kolors-v2','doubao-seedream-3','qwen-image-edit','gemini-2.5-flash-image','tts-1','whisper-1',
-    'text-embedding-3-small','vendor/abc-embeddings','fooReranker123','speech','realtime','audio-preview','embed','mimo-v2.5-asr'];
+    'text-embedding-3-small','vendor/abc-embeddings','fooReranker123','speech','realtime','audio-preview','embed','mimo-v2.5-asr',
+    'FunAudioLLM/SenseVoiceSmall','BAAI/bge-m3','eleven_multilingual_v2','iic/paraformerLarge','FunAudioLLM/CosyVoice2-0.5B',
+    'jinaai/jina-embeddings-v3','maidalun1020/bce-embedding-base_v1','relay/bce-base','moka-ai/m3e-base','ElevenLabs/eleven_turbo_v2_5',
+    'fish-audio/s1','fishaudio/fish-speech-1.5','MiniMax/speech-2.8-hd','hexgrad/Kokoro-82M','2Noise/ChatTTS','SWivid/F5-TTS',
+    'OpenBMB/VoxCPM1.5','vendor/vox-1','openai/gpt-4o-transcribe','acme/asr-v2','FunAudioLLM/SenseVoiceSmall-zh','BAAI/bge-large-zh-v1.5'];
+test('第三方对话别名保留，纯非对话型号与目录声明从列表、主聊、回退、好友和直接调用隔离',async()=>{
   const entries=[...allowed,...denied,{id:'alias',kind:'tts'},{id:'opaque',type:'image'},{id:'paint',base_model:'gpt-image-1'},
     {id:'no-chat',supports_chat:false},{id:'pixels',output_modalities:['image']}];
   assert.deepEqual((await M.describeList(entries,{kind:'chat',fetchImpl:null})).map(x=>x.model),allowed);
@@ -285,7 +289,7 @@ test('混合 A/AAAA、IPv4 映射与元数据拒绝，3xx 不跳转',async t=>{
   assert.equal(f.requests.length,1);
 });
 
-test('旧 JSON、流式 TAR、配对首次快照分别恢复、保存、重启、再导入',async t=>{
+function snapshotFixture(t){
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'w1-snapshot-'));
   const apps=new Set(),password='Test-only!'+require('node:crypto').randomUUID();
   t.after(async()=>{for(const app of apps)await app.close();fs.rmSync(root,{recursive:true,force:true,maxRetries:3});});
@@ -312,6 +316,11 @@ test('旧 JSON、流式 TAR、配对首次快照分别恢复、保存、重启�
     await api('/api/status');
     return {api,get cookie(){return cookie;},async close(){await app.close();apps.delete(app);}};
   }
+  return start;
+}
+
+test('旧 JSON、流式 TAR、配对首次快照分别恢复、保存、重启、再导入',async t=>{
+  const start=snapshotFixture(t);
   const source=await start('source'),api=source.api;
   const {settings:{ai}}=await api('/api/state');
   const add=(id,kind,fields={})=>ai.models.push({id,kind,model:id,sourceId:kind==='chat'?'custom':'custom-'+kind,capabilities:kind==='chat'?['text']:[],...fields});
@@ -376,4 +385,159 @@ test('免密图片源按运行端授权同时放行聊天工具声明和执行',
   await Address.run({localMode:true,companion:true},async()=>{
     assert.equal(Photos.definitionFor(s,role).length,0);await assert.rejects(run(),/请先配置生图模型/);
   });
+});
+
+function oldChannels(backup,count,single=false){
+  const ai=backup.state.settings.ai;
+  for(let i=0;i<count+Number(single);i++){
+    const id='relay-'+i,baseUrl='https://example.invalid/v1',kinds=i===count?['chat']:['chat','image','tts'];
+    ai.sources.push({id,name:'旧渠道 '+i,kinds,baseUrl});
+    backup.modelKeys.push({sourceId:id,baseUrl,key:'TEST-ONLY-'+i});
+    for(const kind of kinds)ai.models.push({id:id+'-'+kind,sourceId:id,kind,model:kind==='chat'?'deepseek-chat':kind==='tts'?'tts-1':'gpt-image-1',
+      capabilities:kind==='chat'?['text']:[]});
+  }
+  Object.assign(ai.assign,{chat:'relay-0-chat',chatSelections:['relay-0-chat'],tts:'relay-0-tts',image:'relay-0-image'});
+  return ai;
+}
+for(const [count,single,size] of [[32,true,101],[33,false,103],[36,false,112]])test('旧多用途渠道拆分为 '+size+' 条后可保存、改名及带密钥 JSON/TAR 往返',async t=>{
+  const start=snapshotFixture(t),{api}=await start('legacy');
+  const backup=await api('/api/backup',{includeModelKeys:true});
+  const old=oldChannels(backup,count,single);
+  assert.equal(old.sources.length,4+count+Number(single));
+  const restore=backup=>api('/api/restore',{backup,confirm:true});
+  await restore(backup);
+  async function check(request,name){
+    const {settings:{ai}}=await request('/api/state');
+    assert.equal(ai.sources.length,size);
+    assert.equal(ai.sources.find(x=>x.id==='relay-0').name,name);
+    assert.equal(ai.assign.chat,'relay-0-chat');assert.equal(ai.assign.tts,'relay-0-tts');assert.equal(ai.assign.image,'relay-0-image');
+    for(const model of ai.models){
+      const source=ai.sources.find(x=>x.id===model.sourceId);
+      assert.equal(source.kind,model.kind);assert.equal(source.keySet,true);
+    }
+    const exported=await request('/api/backup',{includeModelKeys:true});
+    assert.equal(exported.modelKeys.length,size-4);
+    for(const {sourceId,key} of exported.modelKeys){
+      const id=ai.models.find(m=>m.sourceId===sourceId).id;
+      assert.equal(key,'TEST-ONLY-'+id.split('-')[1]);
+    }
+    return {ai,exported};
+  }
+  const {ai}=await check(api,'旧渠道 0');
+  await api('/api/engine/models',{ai});
+  await api('/api/engine/models/card',{kind:'chat',source:{id:'relay-0',name:'改名'},updates:[],expectedExisting:true});
+  const {exported}=await check(api,'改名');
+  const {token}=await api('/api/backup/prepare',{includeKeys:true,includeMedia:true});
+  const tar=await api('/api/backup/download?token='+token);
+  for(const type of ['json','tar']){
+    const {api:request}=await start(type);
+    if(type==='tar')await request('/api/restore/tar',tar);
+    else await request('/api/restore',{backup:exported,confirm:true});
+    await check(request,'改名');
+  }
+});
+
+test('旧单字段渠道挂有 TTS，改名、整表保存和 JSON 恢复不会向隔离渠道复制密钥',async t=>{
+  const start=snapshotFixture(t),{api}=await start('legacy');
+  const backup=await api('/api/backup',{includeModelKeys:true}),ai=oldChannels(backup,1);
+  const relay=ai.sources.find(x=>x.id==='relay-0');
+  delete relay.kinds;relay.kind='chat';
+  ai.models=ai.models.filter(m=>m.kind!=='image');ai.assign.image='';
+  const check=data=>{
+    const voice=data.models.find(x=>x.kind==='tts'),chat=data.models.find(x=>x.kind==='chat');
+    assert.equal(chat.sourceId,relay.id);assert.equal(data.assign.chat,chat.id);assert.equal(data.assign.tts,'');
+    assert.notEqual(voice.sourceId,relay.id);assert.equal(voice.enabled,false);
+    const copy=data.sources.find(x=>x.id===voice.sourceId);
+    assert.equal(copy.kind,'tts');assert.equal(copy.keySet,false);assert.ok(!copy.allowNoKey);
+    assert.equal(data.sources.find(x=>x.id===relay.id).keySet,true);
+  };
+  const local={settings:{ai:structuredClone(ai)}};
+  Object.assign(local.settings.ai.sources.find(x=>x.id===relay.id),{key:'TEST-ONLY-0',allowNoKey:true});
+  M.migrate(local);check(M.sanitize(local.settings.ai));
+  M.saveCard(local,{source:{id:relay.id,name:'本机改名'},kind:'chat',expectedExisting:true,updates:[]});
+  M.save(local,M.sanitize(local.settings.ai));check(M.sanitize(local.settings.ai));
+  await api('/api/restore',{backup,confirm:true});
+  check((await api('/api/state')).settings.ai);
+  await api('/api/engine/models/card',{kind:'chat',source:{id:relay.id,name:'改名'},updates:[],expectedExisting:true});
+  const saved=(await api('/api/state')).settings.ai;check(saved);
+  await api('/api/engine/models',{ai:saved});
+  const out=await api('/api/backup',{includeModelKeys:true});
+  assert.deepEqual(out.modelKeys,backup.modelKeys);
+  await api('/api/restore',{backup:out,confirm:true});
+  check((await api('/api/state')).settings.ai);
+});
+
+test('专用型号仅有 ID 或手填也不会发出任何聊天请求，旧主聊、快捷、回退和好友引用一并清理',async t=>{
+  const S=require('../lib/state.cjs'),f=await fixture(t,res=>res.end(JSON.stringify(response('openai-compatible',false))));
+  const messages=[{role:'user',content:'测试'}];
+  assert.deepEqual(await M.describeList(denied.map(id=>({id})),{kind:'chat',fetchImpl:null}),[]);
+  for(const name of denied){
+    const s=S.initial();
+    s.settings.ai=state(f.baseUrl,'openai-compatible',{stream:false}).settings.ai;
+    const ai=M.migrate(s),model={...ai.models[0],model:name};
+    assert.throws(()=>M.saveCard(s,{kind:'chat',source:{id:'src'},updates:[['main',model]],expectedExisting:true}),/不能用于对话/,name);
+    ai.models[0]=model;
+    Object.assign(ai.assign,{chatSelections:['main'],chatFallbacks:['main'],compress:'main'});
+    const role={modelId:'main',rolePersonaId:'preset',personaModel:true};
+    s.roles=[role];s.rolePersonas=[{id:'preset',modelId:'main'}];
+    assert.equal(M.personaModelId(ai,'chat',role),'',name);
+    assert.throws(()=>S.apply(s,'rolePersona.save',{name:'测试',prompt:'正文',modelId:'main'}),/对话分组/,name);
+    await assert.rejects(M.call(s,{messages,role}),{code:'PROVIDER_UNCONFIGURED'},name);
+    M.migrate(s);
+    assert.equal(model.enabled,false,name);assert.equal(ai.assign.chat,'');assert.equal(ai.assign.compress,'');
+    assert.deepEqual(ai.assign.chatSelections,[]);assert.deepEqual(ai.assign.chatFallbacks,[]);
+    assert.equal(role.modelId,'');assert.equal(role.personaModel,undefined);assert.equal(s.rolePersonas[0].modelId,'');
+    await assert.rejects(M.call(s,{messages,modelId:'main'}),{code:'PROVIDER_UNCONFIGURED'},name);
+  }
+  assert.deepEqual(f.requests,[]);
+  for(const name of allowed){
+    const s=state(f.baseUrl,'openai-compatible',{stream:false});
+    s.settings.ai.models[0].model=name;
+    await M.call(s,{messages,retry:false});
+  }
+  assert.deepEqual(f.requests.map(r=>r.body.model),allowed);
+});
+
+test('正常主聊故障时，旧回退中的专用型号不接收故障重试',async t=>{
+  const f=await fixture(t,res=>{res.writeHead(503);res.end('unavailable');}),s=state(f.baseUrl,'openai-compatible',{stream:false});
+  const ai=M.migrate(s);
+  for(const [index,model] of denied.entries()){
+    const id='spare-'+index;
+    ai.models.push({...ai.models[0],id,model});ai.assign.chatFallbacks.push(id);
+  }
+  await assert.rejects(M.call(s,{messages:[{role:'user',content:'测试'}]}));
+  assert.ok(f.requests.length>0);
+  assert.ok(f.requests.every(r=>r.body.model===ai.models[0].model));assert.deepEqual(ai.assign.chatFallbacks,[]);
+});
+
+test('渠道和密钥数量仍有上限，超大输入在拆分或读取密钥前被拒绝',()=>{
+  const s=state('https://example.invalid/v1'),ai=M.migrate(s);
+  const tooMany={...ai,sources:Array(701).fill(ai.sources[0])};
+  assert.throws(()=>M.save(s,tooMany),/模型配置格式无效/);
+  const keys=Array.from({length:705},(_,i)=>({sourceId:'missing-'+i,baseUrl:'https://example.invalid',key:'TEST-ONLY'}));
+  assert.throws(()=>M.restoreBackupKeys(ai,keys),/密钥备份格式无效/);
+  assert.equal(M.restoreBackupKeys(ai,keys.slice(0,704)).skippedModelKeys,704);
+  assert.throws(()=>M.save(s,{...ai,models:Array(1001).fill(ai.models[0])}),/模型配置格式无效/);
+});
+
+test('旧 JSON 恢复清掉误标对话的专用型号引用，仍可改名并整表保存',async t=>{
+  const {api}=await snapshotFixture(t)('invalid-chat');
+  const backup=await api('/api/backup',{includeModelKeys:true});
+  const ai=oldChannels(backup,0,true);
+  const ids=denied.map((model,i)=>{
+    const id='bad-'+i;
+    ai.models.push({...ai.models[0],model,id,enabled:true});
+    return id;
+  });
+  const special=['FunAudioLLM/SenseVoiceSmall','BAAI/bge-m3','eleven_multilingual_v2'].map(name=>ids[denied.indexOf(name)]);
+  Object.assign(ai.assign,{chat:special[0],chatSelections:[...special,'relay-0-chat'],chatFallbacks:[special[2],special[1]],image:'',tts:''});
+  await api('/api/restore',{backup,confirm:true});
+  const saved=(await api('/api/state')).settings.ai;
+  assert.equal(saved.assign.chat,'');assert.deepEqual(saved.assign.chatSelections,['relay-0-chat']);
+  assert.deepEqual(saved.assign.chatFallbacks,[]);
+  assert.deepEqual(saved.models.filter(model=>model.enabled===false).map(m=>m.id),ids);
+  await api('/api/engine/models',{ai:saved});
+  await api('/api/engine/models/card',{kind:'chat',source:{id:'relay-0',name:'兼容改名'},updates:[],expectedExisting:true});
+  await api('/api/engine/models/assign',{assign:{chat:'relay-0-chat'}});
+  assert.equal((await api('/api/state')).settings.ai.assign.chat,'relay-0-chat');
 });

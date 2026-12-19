@@ -52,6 +52,7 @@
 .model-ui .provider-choice small{display:block;margin-top:4px;font-size:13px;color:#757575;line-height:1.4;overflow-wrap:anywhere}
 .model-ui .source-copy small[hidden]{display:none}
 .model-ui .source-mark{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border-radius:6px;background:#f7f7f7;color:#666;font-weight:600;font-size:15px}
+.model-ui .source-mark-long{font-size:10.5px;line-height:1}
 .model-ui .source-mark img{width:26px;height:26px;object-fit:contain}
 .model-ui .source-mark svg{width:24px;height:24px}
 .model-ui .more-btn{align-self:stretch;padding:0 8px 0 14px;min-width:44px;min-height:44px;font-size:22px}

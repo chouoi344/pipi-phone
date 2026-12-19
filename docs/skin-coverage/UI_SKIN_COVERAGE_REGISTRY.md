@@ -1,6 +1,6 @@
 # 全站 UI 元素与新皮肤验收总清单
 
-源码版本：0.16.3。生成时间：2026-12-19T20:08:47.310Z。本文件与同名 JSON 由 docs/skin-coverage/build-ui-registry.cjs 只读提取生成。
+源码版本：0.16.3。生成时间：2026-12-19T20:27:47.639Z。本文件与同名 JSON 由 docs/skin-coverage/build-ui-registry.cjs 只读提取生成。
 
 这是一份静态源码实例清单。每个模板节点、弹层调用、控件辅助函数调用、图标资源与引用都有独立 ID 和精确行列；循环列表记录模板及数据展开规则，不能把会随好友/消息数量变化的页面写成固定 DOM 总数。这里的数量可复算，静态列入清单不代表手机画面已经通过验收。
 
@@ -2019,7 +2019,7 @@
 | HLP-00302 | L1 | surface / page | input?.route | global/shared / ui | public/local-cache.js:77:22 |
 | HLP-00303 | L1 | function toString() { [native code] } / toString | 36 | global/shared / nonce | public/local-cache.js:97:21 |
 | HLP-00304 | L1 | function toString() { [native code] } / toString | 36 | global/shared / nonce | public/local-cache.js:97:44 |
-| HLP-00305 | L3 | icon-use / icon | template.icon\|\|'connection' | engine-home, providers / mark | public/model-settings.js:100:182 |
+| HLP-00305 | L3 | icon-use / icon | template.icon\|\|'connection' | engine-home, providers / mark | public/model-settings.js:100:236 |
 | HLP-00306 | L3 | surface / sheet | title · markup([],note) | engine-home, providers / singleChoiceSheet | public/model-settings.js:129:7 |
 | HLP-00307 | L3 | surface / sheet | title · markup(choices,note) · submit | engine-home, providers / singleChoiceSheet | public/model-settings.js:138:5 |
 | HLP-00308 | L3 | function toLocaleString() { [native code] } / toLocaleString |  | engine-home, providers / modelSummary | public/model-settings.js:166:55 |
@@ -2691,7 +2691,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | IUS-0171 | icon-helper-call / uiIcon | /icons/ui/plus.svg | bindFavorites | public/features.js:1750:122 |
 | IUS-0172 | icon-helper-call / nativeIcon | /icons/ui/wallet-outlined.svg | renderServices | public/features.js:1845:151 |
 | IUS-0173 | icon-helper-call / icon | book | renderServices | public/features.js:1845:331 |
-| IUS-0174 | icon-helper-call / icon | template.icon\|\|'connection' | mark | public/model-settings.js:100:182 |
+| IUS-0174 | icon-helper-call / icon | template.icon\|\|'connection' | mark | public/model-settings.js:100:236 |
 | IUS-0175 | icon-helper-call / icon | plug | rows | public/model-settings.js:293:126 |
 | IUS-0176 | icon-helper-call / icon | settings | rows | public/model-settings.js:294:52 |
 | IUS-0177 | icon-helper-call / icon | remove | rows | public/model-settings.js:294:115 |
@@ -4922,8 +4922,8 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/global-ui.css:2464 | .receipt-file-label | background:var(--bg-pressed,#e0e8e6) | #overlay .receipt-file-label:active |
 | public/life-ui.css:71 | .life-error | background:#fff0ef | .life-error |
 | public/life-ui.css:310 | .add-sticker | background:#fafafa | .life-stickers .sticker-grid .add-sticker |
-| public/model-settings.css:496 | .edit-field-select | background:var(--repo-field,#f5f6f8) | .model-ui .edit-field-select select |
-| public/model-settings.css:549 | .model-test-thumb | background:#fff | .model-test-thumb |
+| public/model-settings.css:497 | .edit-field-select | background:var(--repo-field,#f5f6f8) | .model-ui .edit-field-select select |
+| public/model-settings.css:550 | .model-test-thumb | background:#fff | .model-test-thumb |
 | public/moon-controls.css:129 | .life-crop-confirm | background:#d6dfc8 | html[data-skin="moon"] .life-crop-dialog .life-crop-confirm |
 | public/native.css:172 | .voice-record | background:#fff | #view .voice-record |
 | public/native.css:172 | .voice-record | background:#fff | .view-stack-layer .voice-record |
@@ -4985,7 +4985,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/audio-input.js | 8316 | 0 | f15e9dbcfcc247709c9134181435ff6e9c0a937b4bb280647550c7122b6435f7 |
 | public/browser-compat.js | 11068 | 7 | 76c542ad6c35c9e6bf323c7c566ee54282115bca19eecbe8b846b2948f22449c |
 | public/chat-details.css | 2338 | 0 | becc1c10f21586498cb784c60199bd9f02a2f2fbf41ef38ab31de4ef6e937d55 |
-| public/chat-readiness.js | 4551 | 0 | 78ab30859a812989aa45c623e7658d6a4e1fa3f8469e6bcbe7b6c17acd2d1dc1 |
+| public/chat-readiness.js | 5306 | 0 | b3824ca9cef2bfd52038e07da9dd33fa95855326e7f9f70edb7978b959c46e79 |
 | public/classic-chat.css | 36972 | 0 | e4b6d9b72bddd2769779ff8f81dd32bcd6f31698a0adb794b7f36450b49e7966 |
 | public/classic-controls.css | 8076 | 0 | 773b1b5576a03d77af88967176bbcaaafd8f56585753b6d504a5ea417311d314 |
 | public/classic-entries.css | 3123 | 0 | 1b17763af7dd1cb15ae53ac3b6e10438c0bdae09c6af3c611e129c08d27dd6ff |
@@ -4999,7 +4999,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/contact-icons.css | 4047 | 0 | a714f34dd71f86f89ec81e5aff49640b88e3dd7acb7a72f988bfc6f2bdf54e1f |
 | public/device-cache.js | 3215 | 0 | 8dc3c2611c01980f16662f1f85a33b98c287a2c6ae28e93ade34f963d69fd536 |
 | public/emoji.js | 12560 | 0 | 79e34843964ab4f12b6217d47ee3f6641e7773a0c4b72bbddb87c5aedc54a854 |
-| public/engine-ui.js | 119987 | 297 | 76ea6a7b768a951d0d0de04f93472e2a450f7bb298a2f321946e4b700b4a54b7 |
+| public/engine-ui.js | 119989 | 297 | 512d29f0a46d6185c02bbb0b2c38b3d9bd5a3b05e80a1171cb93deaa24a55ebc |
 | public/engine.css | 28995 | 0 | ed00618c83dc98994f23bf08b0c5946c963a2615a194ea954b558434f71c15fd |
 | public/features.css | 67715 | 0 | d7ecade928c21ba6a881a9148eb6fe4e187909e857eb46be0fcf4dc9826c9e13 |
 | public/features.js | 148703 | 385 | b3c79cad98eeb547a93a63e1be0a7c2fbc51e53a63c62b3121cc7c9dba87387d |
@@ -5021,8 +5021,8 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/message-limit.js | 914 | 1 | 76f3ea07c033cea218799af4032b661a25b9ab3e56cdcf99600aa9f17ef7d8dd |
 | public/message-pages.js | 9601 | 0 | 7aa45141e742dce143e8db3eec4431bac0b207d2c02cf5e8646169a33208e495 |
 | public/model-protocols.js | 9945 | 0 | ee633639fb4032a6ba2a4d8cd36358f097a4585b3dc56a555077c962248bf6b6 |
-| public/model-settings.css | 44478 | 0 | 1b083e23b986931b2d23b1d4976b9a9435770c7f0f1e1b96f1e982debf048cf4 |
-| public/model-settings.js | 105623 | 171 | 017ccdd13771396e2a1333f869e2a164bff8eb28bdc75d50292b62f46af85ee9 |
+| public/model-settings.css | 44538 | 0 | 51abf2b504e91fb3954a63181abb446cd8398e5d981b9e3c5e86e1e0a39d6ed1 |
+| public/model-settings.js | 105683 | 171 | cb7da985d3ce46dc36c6d209af5939645c26e480f3a665c8633d2f6e32e7760f |
 | public/moment-visibility.js | 700 | 0 | b30a11f2977bb1ff45449788f45b67c65f11b225cafc8e7ebbf6a702d71c8f82 |
 | public/moon-chat.css | 55809 | 0 | 79ef793e2ae708fc4af0c6255322a4a5e1b5c365e00225b096e1c5217b1db4f9 |
 | public/moon-controls.css | 15504 | 0 | 9736d586dbb6c57a7b890268075d9e87abc369c6d8523008247a282a0a13071b |

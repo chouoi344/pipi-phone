@@ -991,7 +991,7 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
       if(!extraBody||Array.isArray(extraBody)||typeof extraBody!=='object')throw new Error('额外参数应为 JSON 对象');
       if(JSON.stringify(extraBody).length>32768)throw new Error('额外参数最多 32768 字符');
       const name=values.model.trim();if(!name)throw new Error('请填写模型名称');
-      if(chat&&window.PipiChatReadiness?.NON_CHAT_RE?.test(name))throw new Error('该型号不能用于对话，请检查模型名称和渠道分类');
+      if(chat&&window.PipiChatReadiness?.nonChat?.(name,discovery))throw new Error('该型号不能用于对话，请检查模型名称和渠道分类');
       const next={...model,model:name,extraBody};
       next.timeoutSeconds=values.timeoutSeconds===''?null:modelNumber(values.timeoutSeconds,1,600,'超时');
       if(modelProtocols[model.kind])next.protocol=values.protocol;

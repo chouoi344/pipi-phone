@@ -264,9 +264,9 @@ body,
 #view[data-route=role] .section .cell,
 .view-stack-layer[data-route=role] .section .cell{min-height:56px}
 #view .chat-messages .payment-card.message-transfer,
-.view-stack-layer .chat-messages .payment-card.message-transfer{width:233px;height:auto;min-height:86px;max-width:100%;padding:0!important;border-radius:4px;background:#fa9d3b!important;color:#fff;overflow:visible;display:block}
+.view-stack-layer .chat-messages .payment-card.message-transfer{width:233px;height:auto;min-height:86px;max-width:100%;padding:0;border-radius:4px;background:#fa9d3b;color:#fff;overflow:visible;display:block}
 #view .chat-messages .payment-card.message-transfer.payment-resolved,
-.view-stack-layer .chat-messages .payment-card.message-transfer.payment-resolved{background:#f9cfa0!important;opacity:1}
+.view-stack-layer .chat-messages .payment-card.message-transfer.payment-resolved{background:#f9cfa0;opacity:1}
 #view .payment-card.message-transfer::before,
 .view-stack-layer .payment-card.message-transfer::before{top:15px;width:9px;height:9px;border-radius:1.5px}
 #view .message-row:not(.mine) .payment-card.message-transfer::before,

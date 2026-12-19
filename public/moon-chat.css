@@ -221,7 +221,7 @@ html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-row .pay
 html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-messages .message-row .payment-card.message-transfer {
   --mc-pay:#d6ddc9;
   --mc-pay-ink:#263823;
-  border-radius:var(--mc-shape);background:var(--mc-pay)!important;
+  border-radius:var(--mc-shape);background:var(--mc-pay);
   box-shadow:none;color:var(--mc-pay-ink);overflow:hidden;
 }
 html[data-skin="moon"] #view[data-route="chat"] .chat-messages .message-row .payment-card.payment-redpacket,

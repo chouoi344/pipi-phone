@@ -89,7 +89,7 @@ html[data-skin="moon"] .view-stack-layer .moments-profile > .avatar,
 html[data-skin="moon"] #view .moment-card > .avatar,
 html[data-skin="moon"] .view-stack-layer .moment-card > .avatar,
 html[data-skin="moon"] #overlay .moment-card > .avatar {
-  border-radius: 50% !important;
+  border-radius: 50%;
 }
 html[data-skin="moon"] .view .moments-profile > strong {
   font-family: var(--moon-serif);
@@ -221,7 +221,7 @@ html[data-skin="moon"] #overlay .moment-notification > img,
 html[data-skin="moon"] #overlay .notification-content { border-radius: 9px; }
 html[data-skin="moon"] #overlay .moment-picker-row > .avatar,
 html[data-skin="moon"] #overlay .moment-notification > .avatar,
-html[data-skin="moon"] .view .moment-unread-pill > .avatar { border-radius: 50% !important; }
+html[data-skin="moon"] .view .moment-unread-pill > .avatar { border-radius: 50%; }
 html[data-skin="moon"] .view .moment-unread-pill { background: var(--moon-accent); border-radius: 22px; }
 html[data-skin="moon"] .view .moment-album-tabs > button { color: var(--moon-muted); }
 html[data-skin="moon"] .view .moment-album-tabs > button[aria-selected=true] { color: var(--moon-ink); border-color: currentColor; }
@@ -402,6 +402,16 @@ html[data-skin="moon"] .favorite-card .favorite-source small,
 html[data-skin="moon"] .favorite-card .favorite-transcript,
 html[data-skin="moon"] .favorite-card .favorite-actions button,
 html[data-skin="moon"] .favorite-card .favorite-voice-unavailable,
+html[data-skin="moon"] #overlay .favorite-detail {
+  min-height: auto;
+  padding: 16px;
+  border-radius: var(--moon-radius);
+  background: var(--moon-card);
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] #overlay .favorite-detail > .favorite-source {
+  border-top-color: var(--moon-line);
+}
 html[data-skin="moon"] #overlay .favorite-detail .favorite-source,
 html[data-skin="moon"] #overlay .favorite-detail .favorite-source small,
 html[data-skin="moon"] #overlay .favorite-selection-list small {
@@ -500,6 +510,39 @@ html[data-skin="moon"] body #overlay .page-editor.redpacket-detail-modal {
 html[data-skin="moon"] #overlay .wallet-transaction-detail .wallet-detail-status {
   background: var(--moon-selected);
   color: var(--moon-ink);
+}
+html[data-skin="moon"] #overlay [data-payment-status="pending"] .wallet-detail-status {
+  background: rgba(196,148,66,.20);
+  color: #6d440e;
+}
+html[data-skin="moon"] #overlay [data-payment-status="received"] .wallet-detail-status {
+  background: var(--moon-selected);
+  color: var(--moon-accent);
+}
+html[data-skin="moon"] #overlay [data-payment-status="returned"] .wallet-detail-status {
+  background: rgba(82,88,74,.12);
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] #overlay .wallet-transaction .wallet-bill-status {
+  background: rgba(82,88,74,.12);
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] #overlay .wallet-transaction[data-payment-status="pending"] .wallet-bill-status {
+  background: rgba(196,148,66,.20);
+  color: #6d440e;
+}
+html[data-skin="moon"] #overlay .wallet-transaction[data-payment-status="received"] .wallet-bill-status,
+html[data-skin="moon"] #overlay .wallet-transaction[data-payment-status="refund"] .wallet-bill-status {
+  background: var(--moon-selected);
+  color: var(--moon-accent);
+}
+html[data-skin="moon"] #overlay .wallet-transaction > strong.income {
+  color: var(--moon-accent);
+  font-weight: 600;
+}
+html[data-skin="moon"] #overlay .wallet-transaction > strong.is-unsettled {
+  color: var(--moon-muted);
+  font-size: 14.5px;
 }
 html[data-skin="moon"] #overlay .is-redpacket-detail .wallet-detail-status {
   color: #78422b;

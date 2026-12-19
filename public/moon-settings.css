@@ -1203,3 +1203,172 @@ html[data-skin="moon"] #overlay .model-test-result[data-tone="ok"] {background: 
 html[data-skin="moon"] #overlay .model-test-result[data-tone="warning"] {background: #f6ecd7;border-color: #d6a968}
 html[data-skin="moon"] #overlay .model-test-result[data-tone="error"] {background: #f5e6e6;border-color: rgba(178,58,58,.28)}
 html[data-skin="moon"] #overlay .model-test-result[data-tone="cancelled"] {background: var(--moon-field)}
+
+/* Station 4: Unified Moon polish for search, overlays, paired disabled rows, and usage sheets */
+html[data-skin="moon"] #view .global-search-results h3,
+html[data-skin="moon"] .view-stack-layer .global-search-results h3 {
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] #view .global-search-results .search-source-row,
+html[data-skin="moon"] .view-stack-layer .global-search-results .search-source-row {
+  background: transparent;
+}
+html[data-skin="moon"] #view .global-search-results .search-result.search-result--source,
+html[data-skin="moon"] .view-stack-layer .global-search-results .search-result.search-result--source {
+  background: transparent;
+  color: var(--moon-ink);
+  border-radius: 0;
+}
+html[data-skin="moon"] #view .global-search-results .search-result.search-result--source:active,
+html[data-skin="moon"] .view-stack-layer .global-search-results .search-result.search-result--source:active {
+  background: var(--moon-selected);
+}
+html[data-skin="moon"] #view .global-search-results .search-result.search-result--source .chevron,
+html[data-skin="moon"] .view-stack-layer .global-search-results .search-result.search-result--source .chevron {
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] #view .chat-search-grid button[aria-pressed=true],
+html[data-skin="moon"] .view-stack-layer .chat-search-grid button[aria-pressed=true] {
+  background: var(--moon-selected);
+  color: var(--moon-accent);
+  font-weight: 600;
+  border-radius: 10px;
+}
+html[data-skin="moon"] #view .chat-search-reset,
+html[data-skin="moon"] .view-stack-layer .chat-search-reset {
+  background: var(--moon-field);
+  color: var(--moon-accent);
+  border: 1px solid var(--moon-line);
+}
+html[data-skin="moon"] #overlay .memory-detail-card {
+  background: var(--moon-card);
+  color: var(--moon-ink);
+  border-radius: var(--moon-radius);
+}
+html[data-skin="moon"] #overlay .memory-detail-title {
+  color: var(--moon-ink);
+  font-family: var(--moon-serif);
+}
+html[data-skin="moon"] #overlay .draft-review-card {
+  background: var(--moon-card);
+  border-radius: var(--moon-radius);
+  overflow: hidden;
+}
+html[data-skin="moon"] #overlay .draft-review-card .cell {
+  background: transparent;
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] #overlay .draft-review-card .cell:after {
+  left: 16px;
+  background: var(--moon-line);
+}
+html[data-skin="moon"] #overlay .draft-review-card button.cell:active {
+  background: var(--moon-selected);
+}
+html[data-skin="moon"] #overlay .memory-detail-body,
+html[data-skin="moon"] #overlay .draft-review-text {
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] #overlay .draft-review-recover {
+  color: var(--moon-accent);
+}
+html[data-skin="moon"] #overlay .chat-export-sheet .form-field input[type="date"] {
+  background: var(--moon-field);
+  color: var(--moon-ink);
+  border: 1px solid var(--moon-line);
+  border-radius: 10px;
+}
+html[data-skin="moon"] .view .cell:disabled,
+html[data-skin="moon"] .view .cell[aria-disabled="true"] {
+  opacity: 1;
+  cursor: default;
+}
+html[data-skin="moon"] .view .cell:disabled:active,
+html[data-skin="moon"] .view .cell[aria-disabled="true"]:active {
+  background: transparent;
+}
+html[data-skin="moon"] .view .cell:disabled .cell-title,
+html[data-skin="moon"] .view .cell[aria-disabled="true"] .cell-title,
+html[data-skin="moon"] .view .cell:disabled .cell-desc,
+html[data-skin="moon"] .view .cell[aria-disabled="true"] .cell-desc,
+html[data-skin="moon"] .view .cell:disabled .cell-value,
+html[data-skin="moon"] .view .cell[aria-disabled="true"] .cell-value {
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] .view .cell:disabled .cell-value,
+html[data-skin="moon"] .view .cell[aria-disabled="true"] .cell-value {
+  background: rgba(82,88,74,.12);
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] .view .fn-hub-row:disabled {
+  opacity: 1;
+  cursor: default;
+}
+html[data-skin="moon"] .view .fn-hub-row:disabled:active {
+  background: transparent;
+}
+html[data-skin="moon"] .view .fn-hub-row:disabled .fn-hub-title,
+html[data-skin="moon"] .view .fn-hub-row:disabled .fn-hub-desc {
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] .view .fn-hub-row:disabled .fn-hub-status.st-off {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(82,88,74,.12);
+  color: var(--moon-muted);
+  font-size: 12px;
+}
+html[data-skin="moon"] .view div.fn-set-row .fn-set-copy strong,
+html[data-skin="moon"] .view div.fn-set-row .fn-set-copy small {
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] .view .usage-tabs {
+  border-bottom-color: var(--moon-line);
+}
+html[data-skin="moon"] .view .usage-tabs button {
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] .view .usage-tabs button[aria-selected=true] {
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] .view .usage-tabs button[aria-selected=true]:after {
+  background: var(--moon-accent);
+}
+html[data-skin="moon"] .view .usage-toolbar > span,
+html[data-skin="moon"] .view .usage-log-count,
+html[data-skin="moon"] .view .usage-filters > button {
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] .view .usage-chart .grid-line {
+  stroke: var(--moon-line);
+}
+html[data-skin="moon"] .view .usage-chart .usage-bar-primary {
+  fill: var(--moon-accent);
+}
+html[data-skin="moon"] .view .usage-chart .usage-bar-secondary {
+  fill: #8c987d;
+}
+html[data-skin="moon"] #overlay > .usage-sheet,
+html[data-skin="moon"] #overlay > .usage-sheet .modal-header,
+html[data-skin="moon"] #overlay > .usage-sheet .modal-body {
+  background: var(--moon-sheet);
+  color: var(--moon-ink);
+  border-color: var(--moon-line);
+}
+html[data-skin="moon"] #overlay > .usage-sheet .modal-header .modal-close {
+  background: var(--moon-field);
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] #overlay .usage-detail-status {
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] #overlay .usage-detail-row {
+  border-bottom-color: var(--moon-line);
+}
+html[data-skin="moon"] #overlay .usage-detail-row > span:first-child,
+html[data-skin="moon"] #overlay .usage-info {
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] #overlay .usage-detail-row > span:last-child {
+  color: var(--moon-ink);
+}

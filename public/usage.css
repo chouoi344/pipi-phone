@@ -1,15 +1,15 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-.usage-tabs{display:flex;justify-content:center;flex:none;height:auto;min-height:48px;padding:6px 0;border-bottom:.5px solid #dedede}
+.usage-tabs{display:flex;justify-content:center;flex:none;height:auto;min-height:48px;padding:6px 0;border-bottom:.5px solid var(--border-hairline)}
 .usage-tabs>:not([hidden])~:not([hidden]){margin-left:64px}
-.usage-tabs button{position:relative;min-width:44px;min-height:44px;padding:0 8px;font-size:16px;color:#62676f}
-.usage-tabs button[aria-selected=true]{color:#191919;font-weight:600}
+.usage-tabs button{position:relative;min-width:44px;min-height:44px;padding:0 10px;font-size:16px;color:var(--ink-secondary)}
+.usage-tabs button[aria-selected=true]{color:var(--ink-primary);font-weight:600}
 .usage-tabs button[aria-selected=true]:after{content:"";position:absolute;bottom:0;left:50%;width:24px;height:3px;border-radius:2px;background:var(--accent-btn);transform:translateX(-50%)}
 .usage-content{padding:0 12px 24px;scroll-behavior:auto}
 .usage-refresh svg{width:20px;height:20px;color:var(--icon-secondary)}
-.usage-toolbar{display:flex;align-items:center;justify-content:space-between;padding:14px 2px 12px;min-height:64px}
-.usage-toolbar>:not([hidden])~:not([hidden]){margin-left:8px}
-.usage-toolbar>span{color:#62676f;font-size:11px}
-.usage-period{display:flex;align-items:center;font-size:14px;padding:8px 10px;background:#fff;border-radius:7px;min-width:44px;min-height:44px}
+.usage-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:10px 2px 12px;margin:-4px 0 0 -8px;min-height:60px}
+.usage-toolbar>:not([hidden]){margin:4px 0 0 8px;max-width:calc(100% - 8px)}
+.usage-toolbar>span{color:var(--ink-secondary);font-size:11.5px;line-height:1.4;overflow-wrap:anywhere}
+.usage-period{display:flex;align-items:center;font-size:14px;padding:8px 12px;background:var(--bg-surface);border-radius:var(--radius-control);min-width:44px;min-height:44px;color:var(--ink-primary)}
 .usage-period>:not([hidden])~:not([hidden]){margin-left:8px}
 .usage-period svg{width:12px;height:12px;color:var(--icon-secondary)}
 .usage-card{background:#fff;border-radius:12px;margin:0 0 12px;overflow:hidden}
@@ -46,7 +46,7 @@
 /* The SVG has a 332-unit viewBox. Offset its internal gutters and compensate for scaling on phones. */
 .usage-chart{display:block;width:calc(100% + 16px);height:auto;margin:8px -8px 16px;overflow:visible}
 .usage-chart text{font-family:var(--ui-font);font-size:clamp(10.5px,calc(27px - 4vw),14.5px);font-variant-numeric:tabular-nums;fill:var(--ink-secondary)}
-.usage-chart .grid-line{fill:none;stroke:#eee;stroke-dasharray:3 4;stroke-width:1}
+.usage-chart .grid-line{fill:none;stroke:var(--border-hairline);stroke-dasharray:3 4;stroke-width:1}
 .usage-chart .usage-bar-primary{fill:var(--accent-btn)}
 .usage-chart .usage-bar-secondary{fill:#5c826d}
 .usage-model-rows{padding:3px 18px 4px}
@@ -73,13 +73,13 @@
 .usage-search svg{width:16px;height:16px;color:var(--icon-muted)}
 .usage-search input{min-width:0;min-height:44px;flex:1;border:0;background:none;font-size:13px;width:100%;padding:0 8px 0 0;color:#191919}
 .usage-search input::placeholder{color:#62676f}
-.usage-filters{display:flex;align-items:center;padding:8px 0 6px}
-.usage-filters>:not([hidden])~:not([hidden]){margin-left:6px}
-.usage-filters>button{display:flex;align-items:center;color:#62676f;font-size:12px;min-width:44px;min-height:44px;padding:8px 6px}
+.usage-filters{display:flex;flex-wrap:wrap;align-items:center;padding:6px 0 4px;margin:-4px 0 0 -6px}
+.usage-filters>:not([hidden]){margin:4px 0 0 6px;max-width:calc(100% - 6px)}
+.usage-filters>button{display:flex;align-items:center;color:var(--ink-secondary);font-size:12.5px;min-width:44px;min-height:44px;padding:8px 8px;white-space:nowrap}
 .usage-filters>button>:not([hidden])~:not([hidden]){margin-left:5px}
 .usage-filters>button svg{width:11px;height:11px}
-.usage-log-count{font-size:11px;color:#62676f;display:flex;align-items:center;justify-content:space-between;margin:2px 3px 10px}
-.usage-log-count>:not([hidden])~:not([hidden]){margin-left:8px}
+.usage-log-count{font-size:11.5px;line-height:1.45;color:var(--ink-secondary);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;margin:0 3px 10px -10px}
+.usage-log-count>:not([hidden]){margin:4px 0 0 10px;max-width:calc(100% - 10px);overflow-wrap:anywhere}
 .usage-log-list{background:#fff;border-radius:12px;overflow:hidden}
 .usage-log-row{display:flex;align-items:flex-start;padding:17px 14px;width:100%;text-align:left;position:relative}
 .usage-log-row>:not([hidden])~:not([hidden]){margin-left:11px}
@@ -97,11 +97,11 @@
 .usage-log-error{display:block;font-size:12px;line-height:1.45;color:#9a3b2e;margin-top:6px;overflow-wrap:anywhere}
 .usage-empty{background:#fff;border-radius:12px;text-align:center;padding:40px 16px;font-size:13px;color:#62676f;margin:12px 0}
 #overlay.has-usage-sheet{background:rgba(0,0,0,.4);pointer-events:auto}
-#overlay>.usage-sheet{height:auto;max-height:82%;align-self:flex-end;border-radius:14px 14px 0 0;padding-top:0;background:#f7f7f7;animation:slide-up .16s ease-out}
+#overlay>.usage-sheet{height:auto;max-height:82%;align-self:flex-end;border-radius:var(--radius-sheet);padding-top:0;background:var(--bg-canvas);animation:slide-up .16s ease-out}
 .usage-sheet .modal-form{min-height:0}
-.usage-sheet .modal-body{padding:0 0 16px;overflow-y:auto;scrollbar-width:none;background:#f7f7f7}
+.usage-sheet .modal-body{padding:0 0 16px;overflow-y:auto;scrollbar-width:none;background:var(--bg-canvas)}
 .usage-sheet .modal-body::-webkit-scrollbar{display:none}
-#overlay>.usage-sheet .modal-header{height:auto;min-height:62px;padding:8px 16px;background:#f7f7f7;grid-template-columns:minmax(0,1fr) 44px;border-bottom:.5px solid #e9e9e9}
+#overlay>.usage-sheet .modal-header{height:auto;min-height:58px;padding:8px 16px;background:var(--bg-canvas);grid-template-columns:minmax(0,1fr) 44px;border-bottom:.5px solid var(--border-hairline)}
 #overlay>.usage-sheet .modal-header h3{grid-column:1;grid-row:1;text-align:left;font-size:16px}
 #overlay>.usage-sheet .modal-header .modal-close{grid-column:2;grid-row:1;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;background:radial-gradient(circle,#ededed 0 17px,transparent 18px);color:#62676f;font-size:23px;line-height:1;text-align:center;font-family:Arial,sans-serif}
 .usage-sheet .modal-header>span{display:none}

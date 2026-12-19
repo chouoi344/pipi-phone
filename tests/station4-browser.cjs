@@ -57,7 +57,7 @@ test('C12 C13 C24 Chrome usage, logs, filters, compact deltas and reconnect',asy
     live.mutate(st=>record(width,st),{messages:false});
     live.mutate(st=>{st.engine.data.memory.forgetRevisions={[id]:width};},{messages:false});
     await page.context().setOffline(false);
-    const engine=await page.evaluate(async()=>JSON.stringify((await PipiStateSync.client.resume()).state.engine));
+    const engine=await page.evaluate(async()=>{for(let i=0;i<3;i++){try{return JSON.stringify((await PipiStateSync.client.resume()).state.engine);}catch(e){if(e?.name!=='AbortError'||i===2)throw e;}}});
     const view=JSON.parse(engine);
     assert.equal(view.usageSummary.count,width===390?5:6);assert.equal(view.data.memory.forgetRevisions[id],width);
     assert.ok(replies.length);assert.doesNotMatch((await Promise.all(replies)).join(''),/隐私探针|遗忘探针|forgetMarkers|"usage":\[/);

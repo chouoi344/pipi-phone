@@ -25,19 +25,69 @@
   const paths={site:'<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 5h4M11 18h2"/>',connection:'<path d="m10 13 4-4M8 15l-1 1a3.5 3.5 0 0 1-5-5l4-4a3.5 3.5 0 0 1 5 0M13 17a3.5 3.5 0 0 0 5 0l4-4a3.5 3.5 0 0 0-5-5l-1 1"/>'};
   Object.assign(paths,{plug:'<g transform="rotate(45 12 12)" fill="currentColor" stroke="none"><path d="M11 1h2v3h3v3a4 4 0 0 1-8 0V4h3V1ZM8 18a4 4 0 0 1 8 0v2h-3v3h-2v-3H8v-2Z"/><path d="M9 10h2v3H9zm4 0h2v3h-2z"/></g>',settings:'<path d="m10 3-.6 2.3-2 .9-2.1-.7-2 3.4L5 10.5v3l-1.7 1.6 2 3.4 2.1-.7 2 .9L10 21h4l.6-2.3 2-.9 2.1.7 2-3.4-1.7-1.6v-3l1.7-1.6-2-3.4-2.1.7-2-.9L14 3Z"/><circle cx="12" cy="12" r="3"/>'});
   const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]}</svg>`;
-  const templates=[
- {id:'compatible',name:'OpenAI 兼容',icon:'connection',desc:'自定义服务',kinds:['chat','stt','tts','image','embedding']},
- {id:'choupi',name:'屁屁云站 (choupi.tech)',icon:'site',desc:'一站式对话·生图·BreezeBlue 语音',base:'https://choupi.tech/v1',defaultModelsByKind:{tts:['breeze-tts-2']},kinds:['chat','stt','tts','image','embedding','rerank']},
- {id:'deepseek',name:'DeepSeek',wordmark:'DS',tint:'#e9f0ff',ink:'#2e66f6',desc:'对话模型',base:'https://api.deepseek.com/v1',kinds:['chat']},
- {id:'openai',name:'OpenAI',wordmark:'AI',tint:'#eef1f5',ink:'#242933',desc:'官方服务',base:'https://api.openai.com/v1',kinds:['chat','stt','tts','image','embedding']},
- {id:'gemini',name:'Gemini',wordmark:'Ge',tint:'#edf0ff',ink:'#4e63f6',desc:'Google',base:'https://generativelanguage.googleapis.com/v1beta/openai/',kinds:['chat']},
- {id:'qwen',name:'通义千问',wordmark:'千问',tint:'#f1ecff',ink:'#6847eb',desc:'阿里云百炼',base:'https://dashscope.aliyuncs.com/compatible-mode/v1',bases:{tts:'https://dashscope.aliyuncs.com/api/v1'},region:'中国内地（北京）',kinds:['chat','stt','tts','embedding']},
- {id:'mimo',name:'小米 MiMo',wordmark:'MiMo',tint:'#fff1e6',ink:'#e56b1f',desc:'官方语音识别',base:'https://api.xiaomimimo.com/v1',defaultModels:['mimo-v2.5-asr'],kinds:['stt']},
- {id:'silicon',name:'硅基流动',wordmark:'硅基',tint:'#eeebff',ink:'#5b44e0',desc:'模型服务平台',base:'https://api.siliconflow.cn/v1',region:'中国站',kinds:['chat','stt','tts','embedding','rerank']},
- {id:'minimax',name:'MiniMax',wordmark:'MM',tint:'#ffefe9',ink:'#e35634',desc:'原生语音合成',base:'https://api.minimax.cn/v1',region:'中国站',kinds:['tts']},
- {id:'breezeblue',name:'breezeblue',wordmark:'BB',tint:'#e8f5ff',ink:'#1b84e0',desc:'原生语音合成（默认 breeze-tts-2）',base:'https://api.breeze.blue/v1',defaultModels:['breeze-tts-2'],kinds:['tts']},
- {id:'rerank-api',name:'自定义重排序',icon:'connection',desc:'自定义服务',kinds:['rerank']}
-];
+  const MP=()=>globalThis.window?.PipiModelProtocols;
+  const protocolLabels={
+    'openai-compatible':'OpenAI 兼容',
+    'anthropic-native':'Anthropic 原生 (Claude)',
+    'gemini-native':'Google Gemini 原生',
+    'openai-responses':'OpenAI Responses'
+  };
+  const templateMeta={
+    compatible:{icon:'connection',desc:'自定义服务（支持多协议与中转站）',alias:'custom openai 兼容 中转'},
+    pipi:{icon:'site',desc:'官方内置站点',alias:'pipi 屁屁'},
+    choupi:{icon:'site',desc:'一站式对话·生图·BreezeBlue 语音',alias:'choupi 屁屁云站'},
+    deepseek:{wordmark:'DS',tint:'#e9f0ff',ink:'#2e66f6',desc:'官方对话模型',alias:'deepseek 深度求索'},
+    openai:{wordmark:'AI',tint:'#eef1f5',ink:'#242933',desc:'官方服务（支持兼容 / Responses）',alias:'openai gpt chatgpt'},
+    gemini:{wordmark:'Ge',tint:'#edf0ff',ink:'#4e63f6',desc:'Google OpenAI 兼容入口',alias:'google gemini 兼容'},
+    groq:{wordmark:'Gq',tint:'#fff0ea',ink:'#d9532f',desc:'高速对话与 Whisper 语音转写',alias:'groq whisper'},
+    'gemini-native':{wordmark:'Ge',tint:'#e6f0ff',ink:'#1a73e8',desc:'Google Gemini 原生协议（对话·生图）',alias:'google gemini 原生 native'},
+    qwen:{wordmark:'千问',tint:'#f1ecff',ink:'#6847eb',desc:'阿里云百炼',alias:'qwen dashscope 阿里云 通义千问'},
+    wanx:{wordmark:'万相',tint:'#f3ecff',ink:'#6b46e5',desc:'阿里云通义万相异步生图',alias:'wanx 万相 阿里云 生图'},
+    silicon:{wordmark:'硅基',tint:'#eeebff',ink:'#5b44e0',desc:'模型服务平台',alias:'siliconflow 硅基流动'},
+    anthropic:{wordmark:'Cl',tint:'#fdf0e6',ink:'#b85a26',desc:'Anthropic 原生协议 (Claude)',alias:'anthropic claude'},
+    ark:{wordmark:'火山',tint:'#eaf3ff',ink:'#2468f2',desc:'字节火山方舟（豆包）',alias:'volcengine ark 豆包 火山方舟'},
+    glm:{wordmark:'智谱',tint:'#ebf2ff',ink:'#3358e0',desc:'智谱开放平台 GLM',alias:'zhipu glm 智谱'},
+    moonshot:{wordmark:'Kimi',tint:'#eef0f6',ink:'#222938',desc:'月之暗面 Kimi',alias:'moonshot kimi 月之暗面'},
+    minimax:{wordmark:'MM',tint:'#ffefe9',ink:'#e35634',desc:'对话与原生语音合成',alias:'minimax 海螺'},
+    openrouter:{wordmark:'OR',tint:'#eff0ff',ink:'#5046e5',desc:'多厂商聚合（支持聊天出图）',alias:'openrouter'},
+    gitee:{wordmark:'模力',tint:'#ffecec',ink:'#c71d23',desc:'Gitee AI 模力方舟',alias:'gitee 模力方舟'},
+    ollama:{wordmark:'OL',tint:'#eef1f4',ink:'#263238',desc:'本机免密钥模型服务',alias:'ollama local 本地'},
+    mimo:{wordmark:'MiMo',tint:'#fff1e6',ink:'#e56b1f',desc:'小米官方语音识别',alias:'mimo 小米'},
+    breezeblue:{wordmark:'BB',tint:'#e8f5ff',ink:'#1b84e0',desc:'原生语音合成（默认 breeze-tts-2）',alias:'breezeblue'},
+    'fish-audio':{wordmark:'Fish',tint:'#e7f6fa',ink:'#0e7490',desc:'Fish Audio 语音合成',alias:'fish audio 语音'},
+    'volcengine-tts':{wordmark:'豆包',tint:'#eaf3ff',ink:'#1d64e8',desc:'火山引擎 TTS（需在额外参数填 app.appid）',alias:'volcengine 火山 豆包 tts 语音'},
+    'gpt-sovits':{wordmark:'GS',tint:'#edf7ee',ink:'#2b7a3d',desc:'本机或自建 GPT-SoVITS 语音（音色填参考音频路径）',alias:'gpt-sovits sovits 本地 语音'},
+    elevenlabs:{wordmark:'11',tint:'#f0eff5',ink:'#2c2838',desc:'ElevenLabs 语音合成',alias:'elevenlabs 语音'},
+    'azure-tts':{wordmark:'Az',tint:'#e8f3ff',ink:'#0067b8',desc:'Azure 官方语音（自建兼容 Edge 网关请选 OpenAI 兼容或自定义 HTTP）',alias:'azure microsoft edge 微软 语音'},
+    'custom-http':{icon:'connection',desc:'自定义 HTTP 语音接口（额外参数配 path 与 fields）',alias:'custom http 自定义 语音'},
+    'rerank-api':{icon:'connection',desc:'自定义重排序服务',alias:'rerank 重排序'}
+  };
+  const fallbackTemplates=[
+    {id:'compatible',name:'OpenAI 兼容',base:'',kinds:['chat','image','tts','stt','embedding','rerank'],protocol:'openai-compatible'},
+    {id:'deepseek',name:'DeepSeek',base:'https://api.deepseek.com/v1',kinds:['chat'],protocol:'openai-compatible'},
+    {id:'openai',name:'OpenAI',base:'https://api.openai.com/v1',kinds:['chat','image','tts','stt','embedding'],protocol:'openai-compatible',protocols:['openai-compatible','openai-responses']},
+    {id:'silicon',name:'硅基流动',base:'https://api.siliconflow.cn/v1',kinds:['chat','image','tts','stt','embedding','rerank'],protocol:'openai-compatible'},
+    {id:'rerank-api',name:'自定义重排序',base:'',kinds:['rerank'],protocol:'openai-compatible'}
+  ];
+  function getTemplates(){
+    const raw=MP()?.templates||fallbackTemplates;
+    return raw.map(item=>{
+      const meta=templateMeta[item.id]||{};
+      return {...item,...meta,desc:meta.desc||item.description||'模型服务商'};
+    });
+  }
+  const templateById=id=>getTemplates().find(item=>item.id===id);
+  function allowedProtocols(source){
+    const current=source.protocol||'openai-compatible';
+    if(source.builtin)return ['openai-compatible'];
+    const tpl=templateById(source.template);
+    const all=MP()?.protocols||Object.keys(protocolLabels);
+    let list=!tpl||tpl.id==='compatible'?[...all]:Array.isArray(tpl.protocols)&&tpl.protocols.length?[...tpl.protocols]:[tpl.protocol||'openai-compatible'];
+    if(!list.includes(current)&&all.includes(current))list=[current,...list];
+    return list;
+  }
+  const effectiveKinds=source=>Array.isArray(source.kinds)&&source.kinds.length?[...source.kinds]:['chat'];
+  const sameKinds=(a,b)=>{const left=effectiveKinds({kinds:a}),right=effectiveKinds({kinds:b});return left.length===right.length&&left.every(k=>right.includes(k));};
 
   paths.down='<path d="m6 9 6 6 6-6"/>';
   paths.up='<path d="m6 15 6-6 6 6"/>';
@@ -45,7 +95,7 @@
   const groups=[{id:'pipi',label:'对话模型'},{id:'pipi-voice',label:'语音模型'},{id:'pipi-image',label:'GPT画图模型'},{id:'pipi-auxiliary',label:'辅助模型'}];
   const cat=()=>categories.find(item=>item.id===category);
   const sourceFor=id=>ai().sources.find(item=>item.id===id);
-  const brand=source=>templates.find(item=>item.id===source.template)||templates.find(item=>item.base===source.baseUrl)||templates[0];
+  const brand=source=>{const list=getTemplates();return list.find(item=>item.id===source.template)||list.find(item=>item.base&&item.base===source.baseUrl)||list[0];};
   const mark=template=>`<span class="source-mark"${template.tint?` style="background:${template.tint};color:${template.ink||'#333'}"`:''}>${template.wordmark?esc(template.wordmark):icon(template.icon||'connection')}</span>`;
   const input=(label,name,value='',placeholder='',type='text',mode='')=>`<label class="edit-field"><span>${esc(label)}</span><input name="${name}" type="${type}" value="${esc(value)}" placeholder="${esc(placeholder)}" autocomplete="${type==='password'?'new-password':'off'}" spellcheck="false" ${mode}></label>`;
   const modelId=()=>crypto.randomUUID();
@@ -61,15 +111,15 @@
   function checkKeySavingAvailable(source){
     if(source&&source.keyRevision===undefined)throw new Error('后台仍在运行旧版本。请重启屁屁机后台并刷新页面后再修改密钥。');
   }
-  function sheet(title,html,submit,label='完成'){
-    P().openModal(title,html,submit,label,undefined,'cancel',{lockWhileSaving:Boolean(submit)});
+  function sheet(title,html,submit,label='完成',onClose){
+    P().openModal(title,html,submit,label,onClose,'cancel',{lockWhileSaving:Boolean(submit)});
     const root=document.querySelector('#overlay > .page-editor');
     root.classList.add('model-sheet','model-ui');
     if(['providers','engine-home'].includes(document.querySelector('#view')?.dataset?.route))root.classList.add('repo-sheet');
   }
   function singleChoiceSheet(title,choices,current,onChoose,{name='choice',note='',selectImmediately=false}={}){
     const selector=`[name="${name}"]`;
-    const markup=(options,message)=>options.map(({value,label,detail})=>`<label class="choice-row assignment-option${current===value?' is-selected':''}"><span>${esc(label)}${detail?`<small>${esc(detail)}</small>`:''}</span><input type="radio" name="${name}" value="${esc(value)}" ${current===value?'checked':''}></label>`).join('')+(message?`<p class="small-note" role="status">${esc(message)}</p>`:'');
+    const markup=(options,message)=>options.map(({value,label,detail,warning})=>`<label class="choice-row assignment-option${current===value?' is-selected':''}"><span>${esc(label)}${detail?`<small data-choice-detail>${esc(detail)}</small>`:''}${warning?`<small class="choice-warning">${esc(warning)}</small>`:''}</span><input type="radio" name="${name}" value="${esc(value)}" ${current===value?'checked':''}></label>`).join('')+(message?`<p class="small-note" role="status">${esc(message)}</p>`:'');
     const bindImmediate=body=>body.querySelectorAll(selector).forEach(input=>input.onclick=()=>{
       onChoose(input.value);
       P().closePage();
@@ -244,14 +294,60 @@
     }).join('')||`<div class="empty-state">${query?'没有匹配的已配置模型':'还没有配置模型'}</div>`}${configuredPage.nav}</div>
     <div class="demo-heading"><span>可用模型 · <span class="model-count">${count(availableHits.length,available.length)}</span></span></div><div class="model-list">${availablePage.items.map(item=>`<div class="model-item inline-model-item"><span class="model-copy"><strong title="${esc(item.model)}">${esc(item.model)}</strong>${candidateDetails(item)}</span><button type="button" class="model-action add-candidate" aria-label="添加 ${esc(item.model)}" data-provider-candidate="${esc(item.model)}">${window.Pipi.uiIcon('plus')}</button></div>`).join('')||`<div class="empty-state">${draft.catalog===null?'获取模型列表后在这里选择':query?'没有匹配的可用模型':'未找到可添加的模型'}</div>`}${availablePage.nav}</div>`;
   }
+  function previewMarkup(draft,value){
+    const raw=String(value.baseUrl||'').trim();
+    if(!raw||!MP()?.preview)return '';
+    const protocol=value.protocol||'openai-compatible';
+    const first=cardModels(draft)[0];
+    const model=first?.model||(draft.kind==='image'?'gemini-2.5-flash-image':'gemini-2.5-flash');
+    const voice=first?.voice||'voice_id';
+    try{
+      const info=MP().preview({baseUrl:raw,protocol,kind:draft.kind,template:value.template,model,voiceProtocol:first?.protocol||'auto',voice});
+      const urlLine=`<p class="provider-url-preview"><span>实际请求：</span><code>${esc(info.url)}</code></p>`;
+      if(info.suggestedBaseUrl){
+        return urlLine+`<div class="provider-url-fix" role="status"><span class="provider-url-fix-text">检测到地址含完整接口路径，建议改为基址 <code>${esc(info.suggestedBaseUrl)}</code></span><button type="button" class="provider-fix-btn" data-provider-fix-url="${esc(info.suggestedBaseUrl)}">一键修正</button></div>`;
+      }
+      const parsed=new URL(info.baseUrl);
+      const pathlessTip=protocol==='openai-compatible'&&parsed.pathname==='/'&&!['azure-tts','gpt-sovits','custom-http'].includes(value.template)
+        ?'<p class="provider-url-tip">多数中转站地址以 /v1 结尾，如测试报错可尝试补上</p>':'';
+      return urlLine+pathlessTip;
+    }catch{
+      return '';
+    }
+  }
+  function protocolField(value){
+    if(value.builtin)return '';
+    const list=allowedProtocols(value),current=value.protocol||'openai-compatible';
+    if(list.length<=1){
+      return `<div class="edit-field edit-field-readonly"><span>接口协议</span><span class="provider-protocol-static">${esc(protocolLabels[current]||current)}</span></div>`;
+    }
+    if(globalThis.window?.PipiPicker?.select){
+      return `<div class="edit-field edit-field-picker">${window.PipiPicker.select(list.map(id=>[id,protocolLabels[id]||id]),current,{name:'protocol',label:'接口协议'})}</div>`;
+    }
+    return `<label class="edit-field edit-field-select"><span>接口协议</span><select name="protocol">${list.map(id=>`<option value="${esc(id)}" ${current===id?'selected':''}>${esc(protocolLabels[id]||id)}</option>`).join('')}</select></label>`;
+  }
+  function kindsField(value){
+    if(value.builtin)return '';
+    const active=effectiveKinds(value);
+    return `<div class="edit-field edit-field-kinds" data-provider-kinds><span>用于哪些功能</span><div class="provider-kind-tags" role="group" aria-label="用于哪些功能">${categories.map(item=>`<button type="button" class="provider-kind-tag" data-provider-kind="${item.id}" aria-pressed="${active.includes(item.id)}">${esc(item.label)}</button>`).join('')}</div></div>`;
+  }
+  function localAccessMarkup(value){
+    if(!value.allowNoKey||value.keySet)return '';
+    if(value.localAccessPending){
+      return `<div class="provider-local-confirm" data-provider-local-box><p>此渠道为导入的本机免密钥服务，确认后才允许访问本机地址。</p><button type="button" class="provider-local-btn" data-provider-confirm-local>确认允许本机访问</button></div>`;
+    }
+    return `<p class="provider-nokey-note" data-provider-local-box>${value.noKeyReady?'本地免密钥（留空即可） · 已就绪':'本地免密钥（留空即可）；服务器部署需管理员配置允许地址'}</p>`;
+  }
   function sourceCard(source){
     const open=source.id===expanded,draft=open?draftFor(source):drafts.get(draftKey(source.id)),value=draft?cardSource(draft):source;
     const name=sourceTitle(source,value),address=value.baseUrl.trim();
     const id=esc(source.id),mode=source.builtin?'readonly':'required';
+    const preview=open?previewMarkup(draft,value):'';
+    const keyPlaceholder=value.keySet?'已保存，留空保留':value.allowNoKey?'本地免密钥（留空即可）':'填写 API Key';
     return `<section class="source-card" data-provider-card="${id}">
       <div class="source-top"><button type="button" class="source-toggle" data-provider-toggle="${id}" aria-expanded="${open}" aria-controls="provider-body-${id}">${mark(source.builtin?{icon:'site'}:brand(source))}<span class="source-copy"><strong>${esc(name)}</strong><small ${address?'':'hidden'}>${esc(address)}</small></span>${icon('down')}</button><button type="button" class="more-btn" aria-label="${esc(name)}更多操作" data-provider-menu="${id}">${P().icons.more}</button></div>
       ${open?`<form id="provider-body-${id}" class="inline-provider-form" data-provider-form="${id}" autocomplete="off"><fieldset class="inline-provider-fields">
-        <div class="form-block"><div class="demo-heading"><span>配置</span></div>${input('名称','name',value.name,'','text',mode)}${input('接口地址','baseUrl',value.baseUrl,'填写服务商地址','url',mode)}${input('API Key','key','',value.keySet?'已保存，留空保留':'填写 API Key','password')}
+        <div class="form-block"><div class="demo-heading"><span>配置</span></div>${input('名称','name',value.name,'','text',mode)}${protocolField(value)}${kindsField(value)}${input('接口地址','baseUrl',value.baseUrl,'填写服务商地址','url',mode)}<div class="provider-preview-box" data-provider-preview ${preview?'':'hidden'}>${preview}</div>${input('API Key','key','',keyPlaceholder,'password')}${localAccessMarkup(value)}
         <p class="provider-key-note" data-provider-key-note ${draft.needsKey?'':'hidden'}>要继续保存刷新前输入的密钥，请重新填写 API Key。</p>
         <details class="inline-provider-options" ${value.keySet?'':'hidden'} ${draft.advanced?'open':''}><summary>高级配置</summary><label class="check-row"><input type="checkbox" name="clearKey" ${value.clearKey?'checked':''}>清除已保存的密钥</label></details></div>
         <div class="inline-provider-models"><div class="demo-heading"><span>模型</span></div>
@@ -328,7 +424,7 @@
           if(!el.isConnected)continue;
           if(el.dataset.configuredInfo)el.innerHTML=detailsHtml(info);
           else if(el.dataset.modelDetail)el.textContent=detail;
-          else el.closest('label').querySelector('small').textContent=source.name+' · '+detail;
+          else el.closest('label').querySelector('[data-choice-detail],small').textContent=source.name+' · '+detail;
         }
         if(result.catalogPending&&!waitForCatalog)waiting.push(model);
       });
@@ -475,8 +571,12 @@
     if(pendingAddProvider){pendingAddProvider=false;chooseProvider();}
   }
   function chooseProvider(){
-    const list=templates.filter(item=>item.id!=='choupi'&&item.kinds.includes(category));
-    sheet('添加渠道',`<div class="search-wrap"><input type="search" id="model-provider-search" placeholder="搜索服务商" aria-label="搜索服务商"></div><div class="provider-grid">${list.map(item=>`<button type="button" class="provider-choice" data-template="${item.id}" data-name="${esc(item.name.toLowerCase())}">${mark(item)}<span><strong>${esc(item.name)}</strong><small>${esc(item.desc)}</small></span></button>`).join('')}</div><p class="provider-empty small-note" role="status" hidden>未找到匹配的服务商</p>`);
+    const all=getTemplates();
+    const list=all.filter(item=>!item.builtin&&item.id!=='choupi'&&item.kinds.includes(category));
+    sheet('添加渠道',`<div class="search-wrap"><input type="search" id="model-provider-search" placeholder="搜索服务商" aria-label="搜索服务商"></div><div class="provider-grid">${list.map(item=>{
+      const terms=[item.name,item.id,item.desc,item.alias||''].join(' ').toLowerCase();
+      return `<button type="button" class="provider-choice" data-template="${esc(item.id)}" data-name="${esc(terms)}">${mark(item)}<span><strong>${esc(item.name)}</strong><small>${esc(item.desc)}</small></span></button>`;
+    }).join('')}</div><p class="provider-empty small-note" role="status" hidden>未找到匹配的服务商</p>`);
     const root=document.querySelector('#overlay > .page-editor');
     const empty=root.querySelector('.provider-empty');
     root.querySelector('#model-provider-search').oninput=event=>{
@@ -485,8 +585,17 @@
       empty.hidden=Boolean(root.querySelector('[data-template]:not([hidden])'));
     };
     root.querySelectorAll('[data-template]').forEach(button=>button.onclick=()=>{
-      const template=templates.find(item=>item.id===button.dataset.template);
-      const source={id:modelId(),name:template.name,baseUrl:template.bases?.[category]||template.base||'',builtin:false,template:template.id,kinds:[category],keySet:false};
+      const template=all.find(item=>item.id===button.dataset.template);
+      const baseUrl=template.bases?.[category]||template.base||'';
+      const suggestedKinds=template.id==='compatible'
+        ?[category]
+        :(template.kinds||[category]).filter(k=>(template.bases?.[k]||template.base||'')===baseUrl);
+      const kinds=suggestedKinds.includes(category)?suggestedKinds:[category];
+      const source={
+        id:modelId(),name:template.name,baseUrl,builtin:false,template:template.id,
+        protocol:template.protocol||'openai-compatible',kinds,
+        ...(template.allowNoKey?{allowNoKey:true}:{}),keySet:false
+      };
       draftFor(source);P().closePage();showSource(source.id);
     });
   }
@@ -513,35 +622,175 @@
     },'删除',{refreshAfter:false});
   }
   function editCardModel(draft,saveModel,model){
-    const source=cardSource(draft),next=model||E().newModel(source.id,'',{kind:draft.kind});
+    const source=cardSource(draft),tpl=templateById(source.template);
+    const defaults={kind:draft.kind,...(draft.kind==='image'&&tpl?.imageProtocol?{imageProtocol:tpl.imageProtocol}:{})};
+    const next=model||E().newModel(source.id,'',defaults);
     E().editModel(model?.id,{draftModel:next,source,initialKnown:Boolean(model),
       onConfirm:updated=>saveModel(updated.id,()=>updated,()=>model||null)});
   }
+  const testModesByKind={
+    chat:[{id:'basic',label:'基础对话'},{id:'vision',label:'识图测试'},{id:'tools',label:'工具调用测试'}],
+    image:[{id:'list',label:'免费检查列表'},{id:'generate',label:'真画 1 张测试',paid:true}],
+    stt:[{id:'transcribe',label:'语音转文字'},{id:'voice-understanding',label:'语音条情绪理解'}],
+    tts:[{id:'synthesize',label:'语音合成试听'}],
+    embedding:[{id:'basic',label:'向量维度测试'}],
+    rerank:[{id:'basic',label:'重排序测试'}]
+  };
   async function testCardModel(draft,model,control){
     const {id}=model;
     if(testing.has(id))return;
-    testing.add(id);control.disabled=true;
-    try{
-      await ready(draft);
-      P().toast('正在测试连接…',true);
-      // Generating a picture would incur a charge. Check only the channel's model list.
-      if(model.kind==='image'){
-        const {id:sourceId,baseUrl,template}=sourceFor(draft.source.id);
-        const result=await P().api('/api/engine/models/list',{sourceId,kind:'image',baseUrl,template,timeoutSeconds:model.timeoutSeconds});
-        P().toast(result.models.some(item=>item.model===model.model)?'连接成功，列表中有此型号。未调用生图。':'连接成功，列表中未找到此型号。未调用生图。');
+    try{await ready(draft);}catch(error){if(!error.stale)P().toast(error.message,true);return;}
+    const modes=testModesByKind[model.kind]||[{id:'basic',label:'基础测试'}];
+    const source=sourceFor(draft.source.id)||cardSource(draft);
+    let selectedMode=modes[0].id,controller=null,inFlight=false;
+    const cancelRunning=()=>{
+      if(controller){const active=controller;controller=null;active.abort();}
+    };
+    const modeButtons=modes.length>1?`<div class="model-test-modes" role="group" aria-label="测试项目">${modes.map(m=>`<button type="button" class="model-test-mode" data-test-mode="${m.id}" aria-pressed="${m.id===selectedMode}">${esc(m.label)}${m.paid?'<small>可能收费</small>':''}</button>`).join('')}</div>`:'';
+    sheet('连接测试',`<div class="model-test-panel">
+      <div class="model-test-head"><strong>${esc(model.model)}</strong><small>${esc(source?.name||'')} · ${esc(categories.find(c=>c.id===model.kind)?.label||model.kind)}</small></div>
+      ${modeButtons}
+      <div class="model-test-actions">
+        <button type="button" class="primary model-test-run" data-test-run>${esc(modes.length>1?'开始测试':modes[0].label)}</button>
+        <button type="button" class="model-test-cancel" data-test-cancel hidden>取消</button>
+      </div>
+      <div class="model-test-result" data-test-result role="status" hidden></div>
+    </div>`,undefined,'完成',cancelRunning);
+    const root=document.querySelector('#overlay > .model-sheet');
+    if(!root)return;
+    root.classList.add('model-test-sheet');
+    const runBtn=root.querySelector('[data-test-run]');
+    const cancelBtn=root.querySelector('[data-test-cancel]');
+    const resultBox=root.querySelector('[data-test-result]');
+    const syncButtons=()=>{
+      const modeObj=modes.find(m=>m.id===selectedMode)||modes[0];
+      root.querySelectorAll?.('[data-test-mode]')?.forEach(btn=>{
+        btn.setAttribute('aria-pressed',String(btn.dataset.testMode===selectedMode));
+        btn.disabled=inFlight;
+      });
+      if(runBtn){
+        runBtn.disabled=inFlight;
+        runBtn.textContent=inFlight?(selectedMode==='generate'?'正在生图…':'正在测试…'):(modes.length>1?'开始'+modeObj.label:modeObj.label);
+      }
+      if(cancelBtn)cancelBtn.hidden=!inFlight;
+    };
+    const showPlainResult=(tone,title,detail='',extraBuilder=null)=>{
+      if(!resultBox)return;
+      resultBox.hidden=false;
+      resultBox.dataset.tone=tone;
+      resultBox.textContent='';
+      const heading=document.createElement('p');
+      heading.className='model-test-result-title';
+      heading.textContent=title;
+      resultBox.appendChild(heading);
+      if(detail){
+        const body=document.createElement('p');
+        body.className='model-test-result-detail';
+        body.textContent=detail;
+        resultBox.appendChild(body);
+      }
+      if(extraBuilder)extraBuilder(resultBox);
+    };
+    const execute=async(mode,confirmPaidTest=false)=>{
+      if(inFlight||testing.has(id))return;
+      inFlight=true;testing.add(id);if(control)control.disabled=true;
+      const active=new AbortController();controller=active;
+      syncButtons();
+      showPlainResult('pending',mode==='generate'?'正在向服务商发起真实生图测试，请稍候…':'正在测试连接…');
+      const started=performance.now();
+      try{
+        const payload={modelId:id,testMode:mode,...(confirmPaidTest?{confirmPaidTest:true}:{})};
+        const result=await P().api('/api/engine/models/test',payload,undefined,false,{timeoutSeconds:model.timeoutSeconds,signal:active.signal});
+        if(controller!==active)return;
+        const elapsed=Math.round(performance.now()-started);
+        if(model.kind==='tts'&&(result.usedTemporaryVoice||result.ready===false)){
+          const warning='仅用临时音色试听成功；正式发语音前请先填写默认音色 ID';
+          showPlainResult('warning',warning,'',box=>{
+            if(result.audio){
+              const audio=document.createElement('audio');
+              audio.className='model-test-audio';audio.controls=true;audio.src=result.audio;
+              box.appendChild(audio);
+            }
+          });
+        }else if(model.kind==='tts'){
+          showPlainResult('ok',`语音合成测试通过（${elapsed} ms）`,result.detail||'语音合成成功，可试听下方音频。',box=>{
+            if(result.audio){
+              const audio=document.createElement('audio');
+              audio.className='model-test-audio';audio.controls=true;audio.src=result.audio;
+              box.appendChild(audio);
+            }
+          });
+        }else if(model.kind==='image'&&mode==='generate'){
+          showPlainResult('ok',`生图测试通过（${elapsed} ms）`,result.width&&result.height?`实测尺寸：${result.width} × ${result.height} 像素`:(result.detail||''),box=>{
+            if(result.image){
+              const img=document.createElement('img');
+              img.className='model-test-thumb';img.alt='测试生成图片';img.src=result.image;
+              box.appendChild(img);
+            }
+          });
+        }else if(model.kind==='embedding'){
+          const expected=Number(model.dimensions??model.extraBody?.dimensions);
+          const hasExpected=Number.isFinite(expected)&&expected>0;
+          const dimText=result.dimensions
+            ?`实测维度：${result.dimensions} 维${hasExpected?(result.dimensions===expected?`（与设定 ${expected} 维一致）`:`（与设定 ${expected} 维不一致）`):''}`
+            :(result.detail||'');
+          showPlainResult('ok',`向量测试通过（${elapsed} ms）`,dimText);
+        }else if(model.kind==='stt'&&mode==='voice-understanding'&&result.understanding){
+          const u=result.understanding;
+          showPlainResult('ok',`语音条理解测试通过（${elapsed} ms）`,'',box=>{
+            for(const [k,v] of [['转写原文',u.text],['内容情绪',u.contentEmotion],['语气情绪',u.voiceEmotion]]){
+              const row=document.createElement('p');
+              row.className='model-test-kv';
+              const strong=document.createElement('strong');strong.textContent=k+'：';
+              row.appendChild(strong);row.appendChild(document.createTextNode(String(v||'')));
+              box.appendChild(row);
+            }
+          });
+        }else{
+          showPlainResult('ok',`测试通过（${elapsed} ms）`,result.detail||'连接正常');
+        }
+      }catch(error){
+        if(error?.name==='AbortError'||active.signal.aborted){
+          showPlainResult('cancelled','已取消测试','请求已中断。');
+        }else if(!error?.stale){
+          showPlainResult('error','测试失败',error?.message||'请检查配置后重试');
+        }
+      }finally{
+        if(controller===active)controller=null;
+        inFlight=false;testing.delete(id);
+        document.querySelectorAll?.('[data-card-model-test],[data-image-list-test],[data-pool-test]')?.forEach(button=>{
+          if([button.dataset.cardModelTest,button.dataset.imageListTest,button.dataset.poolTest].includes(id))button.disabled=false;
+        });
+        syncButtons();
+      }
+    };
+    root.querySelectorAll?.('[data-test-mode]')?.forEach(btn=>btn.onclick=()=>{
+      if(inFlight)return;
+      selectedMode=btn.dataset.testMode;
+      syncButtons();
+    });
+    if(cancelBtn)cancelBtn.onclick=()=>{cancelRunning();};
+    if(runBtn)runBtn.onclick=()=>{
+      if(inFlight)return;
+      if(model.kind==='image'&&selectedMode==='generate'){
+        let triggered=false;
+        const launch=()=>{if(!triggered){triggered=true;if(root.isConnected||!document.querySelector('#overlay'))void execute('generate',true);}};
+        P().confirmDialog('确认真实生图测试？','将向服务商发起真实生图并可能产生费用，确认继续吗？',()=>{
+          if(!document.querySelector('#overlay > .alert-dialog #alert-confirm'))queueMicrotask(launch);
+        },'确认生图',{keepParent:true,destructive:false,refreshAfter:false});
+        const confirmBtn=document.querySelector('#overlay > .alert-dialog #alert-confirm');
+        if(confirmBtn){
+          const orig=confirmBtn.onclick;
+          confirmBtn.onclick=async()=>{
+            await orig();
+            launch();
+          };
+        }
         return;
       }
-      const started=performance.now(),result=await P().api('/api/engine/models/test',{modelId:id},undefined,false,{timeoutSeconds:model.timeoutSeconds});
-      P().toast(result.usedTemporaryVoice?result.detail:`模型 ${model.model} 测试通过，耗时 ${Math.round(performance.now()-started)} ms`,true);
-      if(result.audio&&document.querySelector('#view').dataset.route==='providers'&&category===draft.kind&&!document.querySelector('#overlay').childElementCount)sheet('连接测试',`<p class="small-note">${result.usedTemporaryVoice?esc(result.detail):'语音合成成功，可试听下面的测试音频。'}</p><audio class="model-test-audio" controls src="${esc(result.audio)}"></audio>`);
-    }catch(error){
-      if(!error.stale&&document.querySelector('#view')?.dataset.route==='providers')P().toast(error.message,true);
-    }finally{
-      testing.delete(id);
-      document.querySelectorAll('[data-card-model-test],[data-image-list-test],[data-pool-test]').forEach(button=>{
-        if([button.dataset.cardModelTest,button.dataset.imageListTest,button.dataset.poolTest].includes(id))button.disabled=false;
-      });
-    }
+      void execute(selectedMode,false);
+    };
+    syncButtons();
   }
   function bindCard(form,draft){
     if(draft.fields.key&&form.elements?.key)form.elements.key.value=draft.fields.key;
@@ -600,7 +849,79 @@
       refresh();
     },'放弃修改',{refreshAfter:false});
     const options=form.querySelector('.inline-provider-options');
+    const previewBox=form.querySelector?.('[data-provider-preview]');
+    const kindsBox=form.querySelector?.('[data-provider-kinds]');
     options?.addEventListener('toggle',event=>{draft.advanced=event.target.open;});
+    function syncKindButtons(){
+      if(!kindsBox)return;
+      const active=effectiveKinds(cardSource(draft));
+      kindsBox.querySelectorAll?.('[data-provider-kind]')?.forEach(btn=>{
+        btn.setAttribute('aria-pressed',String(active.includes(btn.dataset.providerKind)));
+      });
+    }
+    function refreshPreview(){
+      if(!previewBox)return;
+      const html=previewMarkup(draft,cardSource(draft));
+      previewBox.innerHTML=html;
+      previewBox.hidden=!html;
+    }
+    function applyBaseUrl(nextUrl){
+      versions.baseUrl=++revision;
+      draft.fields.baseUrl=nextUrl;
+      if(form.elements?.baseUrl)form.elements.baseUrl.value=nextUrl;
+      if(draft.fields.key&&draft.keyAddress&&endpoint(nextUrl)!==draft.keyAddress){
+        delete draft.fields.key;if(form.elements?.key)form.elements.key.value='';
+      }
+      showNote();
+      const value=cardSource(draft),name=sourceTitle(draft.source,value),address=value.baseUrl.trim();
+      heading.textContent=name;subtitle.textContent=address;subtitle.hidden=!address;
+      header.querySelector('[data-provider-menu]').setAttribute('aria-label',name+'更多操作');
+      draft.catalog=null;results=new WeakMap();draft.pages.available=0;draft.status='';draft.pending=null;
+      fetchButton.disabled=false;fetchButton.textContent='获取模型列表';paint(false);showStatus();
+      if(!draft.conflict){draft.error='';errorBox.hidden=true;}
+      refreshPreview();
+    }
+    if(previewBox)previewBox.onclick=event=>{
+      const fix=event.target.closest?.('[data-provider-fix-url]');
+      if(!fix)return;
+      applyBaseUrl(fix.dataset.providerFixUrl);
+      if(!connectionIssue(draft))void autoSave();
+    };
+    if(kindsBox)kindsBox.onclick=event=>{
+      const btn=event.target.closest?.('[data-provider-kind]');
+      if(!btn)return;
+      const targetKind=btn.dataset.providerKind;
+      const current=effectiveKinds(cardSource(draft));
+      const has=current.includes(targetKind);
+      if(has&&current.length<=1){P().toast('至少保留一个功能分组');return;}
+      const next=has?current.filter(k=>k!==targetKind):[...current,targetKind];
+      versions.kinds=++revision;
+      versions.replaceKinds=versions.kinds;
+      draft.fields.kinds=next;
+      draft.fields.replaceKinds=true;
+      syncKindButtons();
+      if(!draft.conflict){draft.error='';errorBox.hidden=true;}
+      void autoSave();
+    };
+    const bindLocalConfirm=()=>{
+      const btn=form.querySelector?.('[data-provider-confirm-local]');
+      if(!btn)return;
+      btn.onclick=()=>run(async()=>{
+        btn.disabled=true;
+        try{
+          await flush();
+          await enqueue(draft,async()=>{
+            await persist({id:draft.source.id,confirmLocalAccess:true});
+            const current=sourceFor(draft.source.id);
+            if(current){
+              for(const other of drafts.values())if(other.source.id===current.id)other.source={...other.source,localAccessPending:current.localAccessPending,noKeyReady:current.noKeyReady};
+            }
+            updateGroup();
+          });
+        }finally{if(btn.isConnected)btn.disabled=false;}
+      });
+    };
+    bindLocalConfirm();
     form.oninput=event=>{
       const control=event.target;
       if(control===search){draft.query=control.value;draft.pages={configured:0,available:0};paint();return;}
@@ -625,7 +946,8 @@
         heading.textContent=name;subtitle.textContent=address;subtitle.hidden=!address;
         header.querySelector('[data-provider-menu]').setAttribute('aria-label',name+'更多操作');
       }
-      if(control.name==='baseUrl'||control.name==='clearKey'){draft.catalog=null;results=new WeakMap();draft.pages.available=0;draft.status='';draft.pending=null;fetchButton.disabled=false;fetchButton.textContent='获取模型列表';paint(false);showStatus();}
+      if(control.name==='baseUrl'||control.name==='protocol')refreshPreview();
+      if(control.name==='baseUrl'||control.name==='clearKey'||control.name==='protocol'){draft.catalog=null;results=new WeakMap();draft.pages.available=0;draft.status='';draft.pending=null;fetchButton.disabled=false;fetchButton.textContent='获取模型列表';paint(false);showStatus();}
       if(control.name==='key'&&draft.pending){draft.pending=null;draft.status='';fetchButton.disabled=false;fetchButton.textContent='获取模型列表';showStatus();}
       if(!draft.conflict){draft.error='';errorBox.hidden=true;}
     };
@@ -635,9 +957,9 @@
       try{
         await ready(draft);
         if(draft.pending!==request)return;
-        const {id,baseUrl,template}=sourceFor(draft.source.id);
+        const {id,baseUrl,template,protocol}=sourceFor(draft.source.id);
         E().clearMetadata(id);
-        const result=await P().api('/api/engine/models/list',{sourceId:id,kind:draft.kind,baseUrl,template});
+        const result=await P().api('/api/engine/models/list',{sourceId:id,kind:draft.kind,baseUrl,template,...(protocol?{protocol}:{})});
         if(draft.pending!==request)return;
         draft.catalog=result.models;draft.pages.available=0;draft.status=`获取到 ${result.models.length} 个模型`;
         if(draft.kind==='chat'){
@@ -669,7 +991,8 @@
       if(data.providerCandidate){
         const item=draft.catalog?.find(item=>item.model===data.providerCandidate);
         if(!item||cardModels(draft).some(model=>model.model===item.model))return;
-        const candidate={...item,...results.get(item)?.info,kind:draft.kind};
+        const tpl=templateById(cardSource(draft).template);
+        const candidate={...item,...results.get(item)?.info,kind:draft.kind,...(draft.kind==='image'&&tpl?.imageProtocol?{imageProtocol:tpl.imageProtocol}:{})};
         const next=E().newModel(draft.source.id,item.model,candidate);
         button.disabled=true;
         return run(()=>saveModel(next.id,()=>next)).finally(()=>{button.disabled=false;});
@@ -692,9 +1015,10 @@
     }
     showNote();
     function report(error){
-      draft.error=error.probeResults?.find(item=>item.id==='pipi')?.message||
+      const kindInUse=error.code==='PROVIDER_KIND_IN_USE';
+      draft.error=kindInUse?'请先移除该分组下的模型后再取消勾选':error.probeResults?.find(item=>item.id==='pipi')?.message||
         (error.code==='STATION_PROBE_WARNING'?'暂时无法读取模型列表，请稍后重试，或在「一键配置」里核对密钥。':error.message);
-      draft.conflict=error.status===409&&error.code!=='STATION_PROBE_WARNING';
+      draft.conflict=error.status===409&&!['STATION_PROBE_WARNING','PROVIDER_KIND_IN_USE'].includes(error.code);
       errorBox.textContent=draft.error;errorBox.hidden=false;
       discard.parentElement.hidden=!draft.conflict;
       if(error.code==='PROVIDER_KEY_CHANGED'&&form.isConnected){
@@ -750,6 +1074,17 @@
           if(source.clearKey&&!draft.conflict&&snapshot.clearKey===versions.clearKey){
             delete draft.fields.clearKey;form.elements.clearKey.checked=false;showNote();
           }
+          if(source.kinds&&snapshot.kinds===versions.kinds){
+            delete draft.fields.kinds;delete draft.fields.replaceKinds;syncKindButtons();
+          }
+          if(source.protocol&&snapshot.protocol===versions.protocol&&saved){
+            delete draft.fields.protocol;
+            if(form.elements?.protocol){
+              if(globalThis.window?.PipiPicker?.set&&form.elements.protocol.classList?.contains('pipi-picker-input'))window.PipiPicker.set(form.elements.protocol,saved.protocol||'openai-compatible');
+              else form.elements.protocol.value=saved.protocol||'openai-compatible';
+            }
+            refreshPreview();
+          }
           throw error;
         }
         const current=sourceFor(id);
@@ -757,7 +1092,7 @@
         for(const other of drafts.values())if(other.source.id===id){
           // A name-only save must not acknowledge another window's key rotation.
           if(source.key?.trim()||source.clearKey||!saved||source.baseUrl!==undefined&&endpoint(source.baseUrl)!==endpoint(saved.baseUrl))other.source=current;
-          else other.source={...other.source,name:current.name};
+          else other.source={...other.source,name:current.name,protocol:current.protocol,kinds:current.kinds,allowNoKey:current.allowNoKey,noKeyReady:current.noKeyReady,localAccessPending:current.localAccessPending};
         }
         for(const name of Object.keys(fields)){
           acknowledged[name]=snapshot[name];
@@ -772,9 +1107,11 @@
             subtitle.textContent=current.baseUrl;subtitle.hidden=false;form.elements.baseUrl.value=current.baseUrl;
           }
           if(draft.fields.key===undefined)form.elements.key.value='';
-          form.elements.key.placeholder=current.keySet?'已保存，留空保留':'填写 API Key';
+          form.elements.key.placeholder=current.keySet?'已保存，留空保留':current.allowNoKey?'本地免密钥（留空即可）':'填写 API Key';
           if(draft.fields.clearKey===undefined)form.elements.clearKey.checked=false;
           options.hidden=!current.keySet;
+          syncKindButtons();
+          refreshPreview();
           showNote();
           if(source.id==='pipi')paint();
           syncInventory(document.querySelector('#view'));
@@ -792,7 +1129,16 @@
       return run(()=>flush(expected));
     }
     const commitField=event=>{
-      if(['name','baseUrl','key','clearKey'].includes(event.target.name))return autoSave();
+      const name=event.target?.name;
+      if(name==='protocol'){
+        versions.protocol=++revision;
+        draft.fields.protocol=event.target.value;
+        draft.catalog=null;results=new WeakMap();draft.pages.available=0;draft.status='';draft.pending=null;
+        fetchButton.disabled=false;fetchButton.textContent='获取模型列表';paint(false);showStatus();
+        refreshPreview();
+        return autoSave();
+      }
+      if(['name','baseUrl','key','clearKey'].includes(name))return autoSave();
     };
     form.onchange=commitField;
     form.addEventListener?.('blur',commitField,true);
@@ -809,10 +1155,16 @@
           if(cardModels(draft).some(item=>item.id!==id&&item.model===updated.model))throw new Error('这个型号已经添加');
           if(updated.kind==='chat'&&!updated.capabilities.includes('text'))throw new Error('聊天模型需要文本能力');
         }
+        const hadReadyChat=availableModels(ai(),'chat').length>0;
         const result=await persist({id:draft.source.id},[[id,updated]],[[id,current]]);
         paint(true,true);
         if(result.autoChatId)finishChatSelection(result.autoChatId);
-        else if(updated?.kind==='chat')P().continueChatModelGuide?.();
+        else if(updated?.kind==='chat'){
+          P().continueChatModelGuide?.();
+          if(!hadReadyChat&&!ai().assign.chat&&availableModels(ai(),'chat').length>0&&document.querySelector('#view')?.dataset?.route==='providers'){
+            P().toast('已入库首个对话模型，可前往「发现 → 模型配置」设为聊天主模型');
+          }
+        }
       });
     }
     // Refresh provider declarations independently of edits, preserving manual overrides.
@@ -900,24 +1252,47 @@
     const activeCtx=contextPresetId(settings);
     const activeCtxTitle=CONTEXT_PRESETS.find(p=>p.id===activeCtx)?.title||(summarize?'自定义':'按轮次裁剪');
     const models=ai().models||[],assign=ai().assign||{};
-    const label=id=>models.find(model=>model.id===id)?.model||'';
-    const coreRow=(purpose,title=modelPreferences[purpose].label,value=label(preferenceId(purpose))||modelPreferences[purpose].follow)=>`<button type="button" class="mh-row" data-model-pref="${purpose}">
-      <span class="mh-row-copy"><strong>${esc(title)}</strong></span>
-      <span class="mh-row-val${value?'':' is-empty'}" title="${esc(value)}">${esc(value||'未选择')}</span>${P().icons.chevron}
-    </button>`;
     const status=chatStatus(),available=availableModels(ai()),empty=!available.length;
-    // 停用保留原分配，重新启用后可恢复；这里只展示当前可用状态。
-    const speech=models.find(model=>model.id===assign.tts);
-    const speechLabel=speech&&!available.includes(speech)?(speech.enabled===false?'已停用':'不可用'):speech?.model;
+    const availableSet=new Set(available.map(model=>model.id));
+    const label=id=>models.find(model=>model.id===id)?.model||'';
+    // 停用或缺密钥时保留原分配，所有默认槽位统一展示清晰状态。
+    const slotValue=purpose=>{
+      const rawId=purpose==='compress'
+        ?(assign.compress||(!ai().explicitPurposes?.compress?config.settings?.memory?.summaryModelId:''))
+        :assign[purpose];
+      const follow=modelPreferences[purpose].follow||'';
+      if(!rawId)return {text:follow||'未选择',cls:follow?'':' is-empty'};
+      const model=models.find(item=>item.id===rawId);
+      if(!model)return {text:follow||'未选择',cls:follow?'':' is-empty'};
+      const ready=availableSet.has(model.id)&&(purpose!=='caption'||model.capabilities?.includes('image'));
+      if(ready)return {text:model.model,cls:''};
+      const source=sourceFor(model.sourceId);
+      if(model.enabled===false||source?.enabled===false)return {text:`${model.model} · 已停用`,cls:' is-paused'};
+      if(!source||(!source.keySet&&!source.noKeyReady))return {text:`${model.model} · 未就绪（缺密钥）`,cls:' is-unready'};
+      return {text:`${model.model} · 未就绪`,cls:' is-unready'};
+    };
+    const coreRow=(purpose,title=modelPreferences[purpose].label,custom)=>{
+      const info=custom??slotValue(purpose);
+      return `<button type="button" class="mh-row" data-model-pref="${purpose}">
+      <span class="mh-row-copy"><strong>${esc(title)}</strong></span>
+      <span class="mh-row-val${info.cls}" title="${esc(info.text)}">${esc(info.text)}</span>${P().icons.chevron}
+    </button>`;
+    };
+    const fallbackIds=assign.chatFallbacks||[];
+    const fallbackNames=fallbackIds.map(label).filter(Boolean);
+    const fallbackUnready=fallbackIds.length>0&&fallbackIds.every(id=>!availableSet.has(id));
+    const fallbackInfo=fallbackNames.length
+      ?{text:fallbackNames.join('、')+(fallbackUnready?' · 未就绪':''),cls:fallbackUnready?' is-unready':''}
+      :{text:'未选择',cls:' is-empty'};
     return `<div class="model-ui model-preferences mh-hub">
       ${empty?'<p class="mh-footer-note">还没有可用模型，可以回到「发现 → 模型仓库」添加。</p>':''}
       <p class="mh-group-label" id="model-chat-heading">默认模型</p>
       <section class="mh-group model-preference-group" aria-labelledby="model-chat-heading">
         ${coreRow('chat')}
-        ${coreRow('fallbacks','备用回退模型',(assign.chatFallbacks||[]).map(label).filter(Boolean).join('、'))}
+        ${coreRow('fallbacks','备用回退模型',fallbackInfo)}
         ${coreRow('caption')}
         ${renderCaptionPrompt()}
-        ${coreRow('tts',modelPreferences.tts.label,speechLabel)}
+        ${coreRow('tts')}
         ${coreRow('image')}
         ${coreRow('stt')}
         ${coreRow('voiceUnderstanding')}
@@ -961,7 +1336,12 @@
   function choosePreferenceModel(purpose){
     const {label,kind,follow}=modelPreferences[purpose];
     const models=availableModels(ai(),kind).filter(model=>purpose!=='caption'||model.capabilities?.includes('image'));
-    const options=[{value:'',label:follow||'未选择'},...models.map(model=>({value:model.id,label:model.model,detail:sourceFor(model.sourceId).name+' · '+modelDetail(model)}))];
+    const options=[{value:'',label:follow||'未选择'},...models.map(model=>({
+      value:model.id,
+      label:model.model,
+      detail:(sourceFor(model.sourceId)?.name||'')+' · '+modelDetail(model),
+      warning:kind==='chat'?(globalThis.window?.PipiChatReadiness?.chatModelNameWarning?.(model)||''):''
+    }))];
     const needed=purpose==='caption'?'支持识图的对话模型':kind==='chat'?'对话模型':label;
     singleChoiceSheet(label,options,preferenceId(purpose)||'',async (value,form)=>{
       if(value===undefined)throw new Error('请选择模型');
@@ -976,12 +1356,16 @@
     const initial=[...(ai().assign.chatFallbacks||[])];let selected=[...initial];
     const available=new Set(availableModels(ai()).map(item=>item.id));
     const models=ai().models.filter(model=>model.kind==='chat'&&(available.has(model.id)||selected.includes(model.id)));
-    sheet('回退模型','<p class="small-note">主模型请求失败时，按已选顺序尝试。</p><div id="model-fallback-choices"></div>',async form=>{await updateModels('assign',{assign:{chatFallbacks:selected}});if(form.isConnected)P().closePage(false);P().refresh();});
+    sheet('回退模型','<p class="small-note">网络波动、超时或限流时按已选顺序自动切换；密钥错、余额不足、内容被拒或半路断流后不会自动重发。</p><div id="model-fallback-choices"></div>',async form=>{await updateModels('assign',{assign:{chatFallbacks:selected}});if(form.isConnected)P().closePage(false);P().refresh();});
     const root=document.querySelector('#model-fallback-choices');
     root.closest('form').hasUnsavedDraft=()=>selected.length!==initial.length||selected.some((id,index)=>id!==initial[index]);
     const paint=()=>{
       const ordered=[...selected.map(id=>models.find(model=>model.id===id)).filter(Boolean),...models.filter(model=>model.enabled!==false&&!selected.includes(model.id))];
-      root.innerHTML=ordered.map(model=>{const index=selected.indexOf(model.id);return `<div class="fallback-choice"><label class="choice-row assignment-option"><span>${index>=0?`${index+1}. `:''}${esc(model.model)}<small>${esc((sourceFor(model.sourceId)?.name||'')+' · '+modelDetail(model))}</small></span><input type="checkbox" data-fallback-choice="${esc(model.id)}" ${index>=0?'checked':''}></label>${index>=0?`<span class="fallback-order"><button type="button" data-fallback-move="${index}" data-direction="-1" aria-label="上移 ${esc(model.model)}" ${index===0?'disabled':''}>${icon('up')}</button><button type="button" data-fallback-move="${index}" data-direction="1" aria-label="下移 ${esc(model.model)}" ${index===selected.length-1?'disabled':''}>${icon('down')}</button></span>`:''}</div>`;}).join('')||'<p class="small-note">请先添加对话模型。</p>';
+      root.innerHTML=ordered.map(model=>{
+        const index=selected.indexOf(model.id);
+        const warning=globalThis.window?.PipiChatReadiness?.chatModelNameWarning?.(model)||'';
+        return `<div class="fallback-choice"><label class="choice-row assignment-option"><span>${index>=0?`${index+1}. `:''}${esc(model.model)}<small data-choice-detail>${esc((sourceFor(model.sourceId)?.name||'')+' · '+modelDetail(model))}</small>${warning?`<small class="choice-warning">${esc(warning)}</small>`:''}</span><input type="checkbox" data-fallback-choice="${esc(model.id)}" ${index>=0?'checked':''}></label>${index>=0?`<span class="fallback-order"><button type="button" data-fallback-move="${index}" data-direction="-1" aria-label="上移 ${esc(model.model)}" ${index===0?'disabled':''}>${icon('up')}</button><button type="button" data-fallback-move="${index}" data-direction="1" aria-label="下移 ${esc(model.model)}" ${index===selected.length-1?'disabled':''}>${icon('down')}</button></span>`:''}</div>`;
+      }).join('')||'<p class="small-note">请先添加对话模型。</p>';
       refreshSaved(root);
       root.querySelectorAll('[data-fallback-choice]').forEach(input=>input.onchange=()=>{if(input.checked){if(selected.length===20){input.checked=false;P().toast('最多选择 20 个回退模型');return;}selected.push(input.dataset.fallbackChoice);}else selected=selected.filter(id=>id!==input.dataset.fallbackChoice);paint();});
       root.querySelectorAll('[data-fallback-move]').forEach(control=>control.onclick=()=>{const from=Number(control.dataset.fallbackMove),to=from+Number(control.dataset.direction);[selected[from],selected[to]]=[selected[to],selected[from]];paint();});
@@ -1054,22 +1438,44 @@
     };
   }
   function editRelay(){
-    let expectedKeyRevisions=Object.fromEntries(groups.map(({id})=>[id,sourceFor(id)?.keyRevision])),allowUnverified=false;
+    let expectedKeyRevisions=Object.fromEntries(groups.map(({id})=>[id,sourceFor(id)?.keyRevision])),allowUnverified=false,completed=false;
+    const purposeNames={chat:'对话主模型',tts:'发语音模型',image:'拍照与生图',stt:'语音转文字',voiceUnderstanding:'语音条理解',embedding:'嵌入模型',rerank:'重排序模型'};
     const paintProbe=results=>{
       for(const {id} of groups){
         const result=results.find(item=>item.id===id),status=root.querySelector(`[data-relay-probe="${id}"]`);
+        if(!status)continue;
         status.hidden=!result;
         status.dataset.status=result?.status||'';
         status.textContent=result?result.message:'';
         if(result?.status==='ok')status.insertAdjacentHTML('afterbegin',window.Pipi.uiIcon('check')+' ');
       }
     };
+    const paintPurposes=(rows=[])=>{
+      for(const {id} of groups){
+        const box=root.querySelector?.(`[data-relay-purposes="${id}"]`);
+        if(!box)continue;
+        const list=rows.filter(item=>item.sourceId===id);
+        box.hidden=!list.length;
+        box.innerHTML=list.map(row=>{
+          const label=purposeNames[row.purpose]||row.purpose;
+          if(row.status==='verified'){
+            return `<div class="relay-purpose-row" data-purpose-status="verified"><span class="relay-purpose-name">${esc(label)}</span><span class="relay-purpose-state is-verified">已绑定 · ${esc(row.model||'')}</span></div>`;
+          }
+          if(row.status==='missing'){
+            return `<div class="relay-purpose-row" data-purpose-status="missing"><span class="relay-purpose-name">${esc(label)}</span><span class="relay-purpose-state is-missing">未在列表检测到，未盲绑</span></div>`;
+          }
+          const kept=row.model?`保留原选择（${row.model}）`:'保留原选择（未改动）';
+          return `<div class="relay-purpose-row" data-purpose-status="preserved"><span class="relay-purpose-name">${esc(label)}</span><span class="relay-purpose-state is-preserved">${esc(kept)}</span></div>`;
+        }).join('');
+      }
+    };
     const fields=groups.map(group=>{
       const source=sourceFor(group.id)||{};
-      const stateBadge=`<span class="relay-group-state${source.keySet?' is-set':''}">${source.keySet?'已配置':'未配置'}</span>`;
-      return `<div class="relay-key-group"><div class="relay-group-head"><span class="relay-group-badge">${esc(group.label)}</span>${stateBadge}</div>${group.id==='pipi-auxiliary'?'<small class="repo-aux">语音转文字 · 嵌入 · 重排序</small>':''}${input('API Key',group.id,'',source.keySet?'已保存，留空保留':'填写该分组 API Key','password')}<p class="relay-probe-status" data-relay-probe="${group.id}" role="status" hidden></p></div>`;
+      const stateBadge=`<span class="relay-group-state${source.keySet?' is-set':''}" data-relay-state="${group.id}">${source.keySet?'已配置':'未配置'}</span>`;
+      return `<div class="relay-key-group"><div class="relay-group-head"><span class="relay-group-badge">${esc(group.label)}</span>${stateBadge}</div>${group.id==='pipi-auxiliary'?'<small class="repo-aux">语音转文字 · 嵌入 · 重排序</small>':''}${input('API Key',group.id,'',source.keySet?'已保存，留空保留':'填写该分组 API Key','password')}<p class="relay-probe-status" data-relay-probe="${group.id}" role="status" hidden></p><div class="relay-purpose-list" data-relay-purposes="${group.id}" hidden></div></div>`;
     }).join('');
-    sheet('屁屁自己的站',`<p class="relay-intro">请填写 choupi.tech 对应分组的密钥。仅免费读取模型列表验证，不会产生模型调用费用。没有聊天主模型时会优先选用本站推荐型号，已有选择会保留。</p><div class="form-block relay-form-block">${fields}</div><button type="button" class="primary-btn modal-submit" data-relay-save-unverified hidden>仍要保存</button>`,async form=>{
+    sheet('屁屁自己的站',`<p class="relay-intro">请填写 choupi.tech 对应分组的密钥。仅免费读取模型列表验证，不会产生模型调用费用。仅自动绑定列表中检测到的型号，未检测到的用途不会盲绑，已有选择会原样保留。</p><p class="relay-result-banner" data-relay-summary role="status" hidden></p><div class="form-block relay-form-block">${fields}</div><button type="button" class="primary-btn modal-submit" data-relay-save-unverified hidden>仍要保存</button>`,async form=>{
+      if(completed){P().closePage(false);return;}
       const keys=Object.fromEntries(groups.map(({id})=>[id,form.elements[id].value.trim()]));
       for(const {id} of groups)if(keys[id])checkKeySavingAvailable(sourceFor(id));
       let result;
@@ -1078,6 +1484,7 @@
         allowUnverified=false;
         if(['STATION_PROBE_FAILED','STATION_PROBE_WARNING'].includes(error.code)&&form.isConnected){
           paintProbe(error.probeResults);
+          paintPurposes([]);
           showWarning(error.code==='STATION_PROBE_WARNING');
           const first=root.querySelector('[data-relay-probe][data-status="error"],[data-relay-probe][data-status="warning"]');
           const body=root.querySelector('.modal-body');
@@ -1093,16 +1500,53 @@
         });
         return;
       }
-      const {unconfiguredGroups}=result;
+      const {unconfiguredGroups,purposeResults=[]}=result;
       const missing=groups.filter(group=>unconfiguredGroups?.includes(group.id)).map(group=>group.label);
       const warnings=result.probeResults?.filter(item=>item.status==='warning').map(item=>item.message||item.label+'尚未验证，请稍后重试。')||[];
       const extra=(missing.length?' '+missing.join('、')+'有模型需要手动配置。':'')+
         (warnings.length?' '+warnings.join('。'):'');
       if(!form.isConnected)return;
-      P().closePage(false);updateGroup();
       if(result.probeResults?.some(item=>item.id==='pipi'&&item.status==='warning')){
+        P().closePage(false);updateGroup();
         P().actionSheet('密钥已保存，对话尚未验证。请稍后重新填写对话密钥再试。'+extra,[{label:'重新验证密钥',run:editRelay}]);return;
       }
+      if(Array.isArray(purposeResults)&&purposeResults.length&&root.querySelector?.('[data-relay-purposes="pipi"]')){
+        completed=true;
+        expectedKeyRevisions=Object.fromEntries(groups.map(({id})=>[id,sourceFor(id)?.keyRevision]));
+        for(const {id} of groups){
+          if(form.elements[id])form.elements[id].value='';
+          const src=sourceFor(id);
+          const badge=root.querySelector?.(`[data-relay-state="${id}"]`);
+          if(badge){badge.textContent=src?.keySet?'已配置':'未配置';badge.classList.toggle('is-set',Boolean(src?.keySet));}
+          if(form.elements[id])form.elements[id].placeholder=src?.keySet?'已保存，留空保留':'填写该分组 API Key';
+        }
+        paintProbe(result.probeResults||[]);
+        paintPurposes(purposeResults);
+        const summary=root.querySelector?.('[data-relay-summary]');
+        const verifiedCount=purposeResults.filter(r=>r.status==='verified').length;
+        const missingCount=purposeResults.filter(r=>r.status==='missing').length;
+        const preservedCount=purposeResults.filter(r=>r.status==='preserved').length;
+        if(summary){
+          summary.hidden=false;
+          summary.textContent=`核验完成：已绑定 ${verifiedCount} 项`+(missingCount?`，未检测到 ${missingCount} 项（未盲绑）`:'')+(preservedCount?`，保留原选择 ${preservedCount} 项`:'');
+        }
+        button.textContent='完成';
+        setTimeout(()=>{if(completed&&button.isConnected)button.textContent='完成';},0);
+        updateGroup();
+        if(result.autoChatId&&chatStatus().ready&&result.autoChatId===ai().assign.chat){
+          P().toast('已帮你选好 '+chatStatus().model.model+extra);
+          P().finishChatModelGuide?.();
+        }else if(keys.pipi&&!ai().assign.chat){
+          P().continueChatModelGuide?.();
+          P().toast('密钥已保存。请到「发现 → 模型配置」选择聊天主模型。'+extra);
+        }else{
+          P().toast(extra?'密钥已保存。'+extra:'密钥已保存并完成用途核验');
+        }
+        const body=root.querySelector('.modal-body');
+        if(body)body.scrollTop=0;
+        return;
+      }
+      P().closePage(false);updateGroup();
       if(result.autoChatId&&chatStatus().ready&&result.autoChatId===ai().assign.chat){
         P().toast('已帮你选好 '+chatStatus().model.model+extra);
         P().finishChatModelGuide?.();return;
@@ -1121,17 +1565,20 @@
       if(button.disabled)return;
       showWarning(false);allowUnverified=true;root.querySelector('form').requestSubmit();
     };
-    root.oninput=()=>{allowUnverified=false;showWarning(false);paintProbe([]);};
+    root.oninput=()=>{
+      allowUnverified=false;completed=false;button.textContent='一键配置';showWarning(false);paintProbe([]);paintPurposes([]);
+      const summary=root.querySelector?.('[data-relay-summary]');if(summary)summary.hidden=true;
+    };
     button.id='relay-auto';
   }
   function captureDrafts(){
     return [...drafts.values()].map(draft=>{
       const {id,name,baseUrl,builtin,template,kinds,keySet,keyRevision,protocol,allowNoKey,noKeyReady,localAccessPending}=draft.source;
-      const {name:editedName,baseUrl:editedUrl,clearKey,key}=draft.fields;
+      const {name:editedName,baseUrl:editedUrl,clearKey,key,protocol:editedProtocol,kinds:editedKinds,replaceKinds}=draft.fields;
       const needsKey=Boolean(key||draft.needsKey);
       const visible=draft.kind===category&&id===expanded;
       return {source:{id,name,baseUrl,builtin,template,kinds,keySet,keyRevision,protocol,allowNoKey,noKeyReady,localAccessPending},kind:draft.kind,isNew:draft.isNew,
-        fields:{name:editedName,baseUrl:editedUrl,clearKey:needsKey?undefined:clearKey},
+        fields:{name:editedName,baseUrl:editedUrl,clearKey:needsKey?undefined:clearKey,...(editedProtocol!==undefined&&{protocol:editedProtocol}),...(editedKinds!==undefined&&{kinds:editedKinds,replaceKinds})},
         needsKey,
         catalog:visible?draft.catalog?.map(({model,kind,known,capabilities,capacity,discovery,catalogPending})=>({model,kind,known,capabilities,capacity,discovery,catalogPending}))??null:null,
         query:draft.query,status:visible&&draft.catalog?draft.status:'',advanced:draft.advanced,pages:draft.pages};
@@ -1168,7 +1615,14 @@
     const source=sourceFor(draft.source.id)||draft.source;
     if(draft.isNew&&(source.name.trim()||source.baseUrl.trim()))return true;
     if(draft.needsKey)return true;
-    return Object.entries(draft.fields).some(([key,value])=>key==='key'?Boolean(value.trim()):key==='clearKey'?value===true:value!==(source[key]??''));
+    return Object.entries(draft.fields).some(([key,value])=>{
+      if(key==='replaceKinds')return false;
+      if(key==='key')return Boolean(value.trim());
+      if(key==='clearKey')return value===true;
+      if(key==='kinds')return !sameKinds(value,source.kinds);
+      if(key==='protocol')return value!==(source.protocol||'openai-compatible');
+      return value!==(source[key]??'');
+    });
   }
   function hasUnsavedDraft(){return [...drafts.values()].some(draftChanged);}
   function reset(){drafts.clear();testing.clear();expanded='';category='chat';advExpanded=false;preferencesExpanded=false;pendingAddProvider=false;try{sessionStorage.removeItem(captionDraftKey);}catch{}}

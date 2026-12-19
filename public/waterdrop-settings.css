@@ -673,3 +673,27 @@ html[data-skin="waterdrop"] body .phone-shell .view[data-route="memories"] #lm-i
 }
 html[data-skin="waterdrop"] .phone-shell #lm-import-exec-form .lm-scope-row {background:transparent;border-color:rgba(32,70,80,.15)}
 html[data-skin="waterdrop"] #lm-import-exec-form .lm-scope-row small {color:var(--wd-muted)}
+
+/* Stage 2: multi-protocol channel, URL preview, test sheet, station results, slot states */
+html[data-skin="waterdrop"] .model-ui .provider-kind-tag{border:1px solid rgba(255,255,255,.34);border-top-color:rgba(255,255,255,.86);background:rgba(255,255,255,.40);color:var(--wd-muted)}
+html[data-skin="waterdrop"] .model-ui .provider-kind-tag[aria-pressed="true"]{border-color:rgba(44,91,102,.48);background:linear-gradient(150deg,rgba(255,255,255,.80),rgba(214,238,236,.54));color:var(--accent-dark);box-shadow:inset 0 1px 1px #fff,0 2px 6px rgba(16,44,50,.08)}
+html[data-skin="waterdrop"] .model-ui .provider-url-preview code{background:rgba(255,255,255,.52);color:var(--wd-ink)}
+html[data-skin="waterdrop"] .model-ui .provider-url-tip{color:#86520e}
+html[data-skin="waterdrop"] .model-ui .provider-url-fix{border:1px solid rgba(217,119,16,.36);background:rgba(255,244,226,.86);color:#7c3e04}
+html[data-skin="waterdrop"] .model-ui .provider-fix-btn{background:#cc6206;color:#fff}
+html[data-skin="waterdrop"] .model-ui .provider-local-confirm{border:1px solid rgba(204,132,32,.34);background:rgba(255,248,234,.84);color:#724305}
+html[data-skin="waterdrop"] .model-ui .provider-local-btn{background:#b26200;color:#fff}
+html[data-skin="waterdrop"] body #overlay .choice-row small.choice-warning,
+html[data-skin="waterdrop"] .model-ui .choice-warning{color:#8c4f04}
+html[data-skin="waterdrop"] body #view .mh-hub .mh-row-val.is-paused{color:#9a3c42;font-weight:500}
+html[data-skin="waterdrop"] body #view .mh-hub .mh-row-val.is-unready{color:#a8242e;font-weight:600}
+html[data-skin="waterdrop"] body #overlay .relay-result-banner{border:1px solid rgba(44,91,102,.22);background:rgba(232,246,244,.82);color:var(--accent-dark)}
+html[data-skin="waterdrop"] body #overlay .model-test-mode{border:1px solid rgba(255,255,255,.32);border-top-color:rgba(255,255,255,.86);background:rgba(255,255,255,.46);color:var(--wd-ink)}
+html[data-skin="waterdrop"] body #overlay .model-test-mode[aria-pressed="true"]{border-color:rgba(44,91,102,.48);background:linear-gradient(150deg,rgba(255,255,255,.84),rgba(214,238,236,.58));color:var(--accent-dark)}
+html[data-skin="waterdrop"] body #overlay .model-test-run{border:1px solid rgba(255,255,255,.34);border-top-color:rgba(255,255,255,.94);background:var(--wd-btn-glass);color:var(--wd-btn-glass-ink);box-shadow:var(--wd-btn-glass-shadow)}
+html[data-skin="waterdrop"] body #overlay .model-test-cancel{border:1px solid rgba(182,64,66,.26);background:rgba(255,242,240,.84);color:#982d35}
+html[data-skin="waterdrop"] body #overlay .model-test-result{border:1px solid rgba(255,255,255,.36);background:rgba(255,255,255,.58);color:var(--wd-ink)}
+html[data-skin="waterdrop"] body #overlay .model-test-result[data-tone="ok"]{border-color:rgba(25,108,63,.26);background:rgba(232,247,239,.86)}
+html[data-skin="waterdrop"] body #overlay .model-test-result[data-tone="warning"]{border-color:rgba(217,140,36,.38);background:rgba(255,247,230,.88)}
+html[data-skin="waterdrop"] body #overlay .model-test-result[data-tone="error"]{border-color:rgba(182,64,66,.30);background:rgba(255,240,238,.88)}
+html[data-skin="waterdrop"] body #overlay .model-test-result[data-tone="cancelled"]{background:rgba(244,248,248,.76)}

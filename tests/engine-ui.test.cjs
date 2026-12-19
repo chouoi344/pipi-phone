@@ -34,7 +34,7 @@ async function fixture(overrides={},timers={}) {
       if(route==='/api/engine/modules')config.settings[body.id]={...config.settings[body.id],...structuredClone(body.values)};return {state};}};
   let clock=10000;class Clock extends Date {static now(){return clock;}}
   const session=new Map(),sessionStorage={getItem:key=>session.get(key)??null,setItem:(key,value)=>session.set(key,value),removeItem:key=>session.delete(key)};
-  const window={Pipi:P,PipiChatReadiness:require('../public/chat-readiness.js'),EventSource:Events},context=vm.createContext({window,document,URL,sessionStorage,EventSource:Events,console,Intl,Date:Clock,performance:{now:()=>clock},CSS:{escape:value=>value},crypto:require('node:crypto').webcrypto,setTimeout,clearTimeout,...timers,FormData:class{constructor(form){this.entries=Object.entries(form.values||{});}*[Symbol.iterator](){yield* this.entries;}getAll(key){return this.entries.filter(([name])=>name===key).flatMap(([,value])=>value);}}});
+  const window={Pipi:P,PipiChatReadiness:require('../public/chat-readiness.js'),PipiModelProtocols:require('../public/model-protocols.js'),EventSource:Events},context=vm.createContext({window,document,URL,AbortController,sessionStorage,EventSource:Events,console,Intl,Date:Clock,performance:{now:()=>clock},CSS:{escape:value=>value},crypto:require('node:crypto').webcrypto,setTimeout,clearTimeout,...timers,FormData:class{constructor(form){this.entries=Object.entries(form.values||{});}*[Symbol.iterator](){yield* this.entries;}getAll(key){return this.entries.filter(([name])=>name===key).flatMap(([,value])=>value);}}});
   require('./fixtures/picker-runtime.cjs').install(context);
   vm.runInContext(modelSettings,context);vm.runInContext(source,context);await window.PipiEngine.refreshConfig();
   return {engine:window.PipiEngine,models:window.PipiModels,P,config,calls,nodes,groups,events,toasts,document,window,advance:ms=>clock+=ms,get state(){return state;},get refreshes(){return refreshes;}};
@@ -352,15 +352,36 @@ test('engine UI models: context strategy and parameters save only the selected f
   assert.deepEqual(f.config.ai,aiBefore);assert.equal(f.calls.some(call=>call.route==='/api/engine/models'),false);
 });
 
-test('engine UI models: expanded rows offer test and parameter actions for five kinds while image only checks the directory',async()=>{
+test('engine UI models: expanded rows open multi-mode test sheet and parameter editor across all six kinds',async()=>{
+  const defaultMode={chat:'basic',stt:'transcribe',tts:'synthesize',image:'list',embedding:'basic',rerank:'basic'};
   for(const kind of ['chat','stt','tts','image','embedding','rerank']){
     const f=await fixture(),model=modelEntry('saved-'+kind,{kind});f.config.ai.models=[model];f.config.ai.assign[kind]=model.id;await f.engine.refreshConfig();
     const card=providerCardHarness(f,kind);assert.match(card.html,new RegExp('data-card-model-edit="'+model.id+'"'));
-    if(kind==='image'){assert.doesNotMatch(card.html,/data-card-model-test=/);assert.match(card.html,/data-image-list-test=/);continue;}
+    const runBtn={disabled:false},cancelBtn={hidden:true},resultBox={hidden:true,dataset:{},children:[],appendChild(c){this.children.push(c);}};
+    card.editor.nodes.set('[data-test-run]',runBtn);
+    card.editor.nodes.set('[data-test-cancel]',cancelBtn);
+    card.editor.nodes.set('[data-test-result]',resultBox);
+    f.nodes.set('#overlay > .model-sheet',card.editor.root);
+    f.document.createElement=tag=>({tag,className:'',textContent:'',children:[],appendChild(c){this.children.push(c);}});
+    if(kind==='image'){
+      assert.doesNotMatch(card.html,/data-card-model-test=/);assert.match(card.html,/data-image-list-test=/);
+      card.action({imageListTest:model.id});await turn();
+      assert.equal(card.editor.current.title,'连接测试');
+      assert.match(card.editor.current.html,/免费检查列表/);assert.match(card.editor.current.html,/真画 1 张测试/);
+      assert.equal(f.calls.some(c=>c.route==='/api/engine/models/test'),false);
+      runBtn.onclick();await turn();
+      assert.deepEqual(structuredClone(f.calls.find(c=>c.route==='/api/engine/models/test').body),{modelId:model.id,testMode:'list'});
+      continue;
+    }
     assert.match(card.html,new RegExp('data-card-model-test="'+model.id+'"'));assert.equal(f.calls.some(c=>c.route==='/api/engine/models/test'),false);
     card.action({cardModelTest:model.id});await turn();
+    assert.equal(card.editor.current.title,'连接测试');
+    if(kind==='chat'){assert.match(card.editor.current.html,/基础对话/);assert.match(card.editor.current.html,/识图测试/);assert.match(card.editor.current.html,/工具调用测试/);}
+    if(kind==='stt'){assert.match(card.editor.current.html,/语音转文字/);assert.match(card.editor.current.html,/语音条情绪理解/);}
+    runBtn.onclick();await turn();
     const request=f.calls.find(c=>c.route==='/api/engine/models/test').body;
-    assert.equal(request.modelId,model.id);assert.deepEqual(structuredClone(request),{modelId:model.id});assert.equal(f.toasts.at(-1),`模型 ${model.model} 测试通过，耗时 0 ms`);
+    assert.deepEqual(structuredClone(request),{modelId:model.id,testMode:defaultMode[kind]});
+    assert.equal(resultBox.dataset.tone,'ok');
     let edited;f.engine.editModel=(id,options)=>edited={id,model:options.draftModel};await card.action({cardModelEdit:model.id});assert.equal(edited.id,model.id);assert.deepEqual(edited.model,model);
   }
 });
@@ -780,15 +801,21 @@ test('engine UI models: ownstation keeps blank groups blank and accepts missing-
   assert.deepEqual(f.config.ai,before);assert.match(f.toasts.at(-1),/辅助模型有模型需要手动配置/);assert.equal(f.calls.filter(c=>c.route==='/api/engine/models/list').length,0);
 });
 
-test('engine UI models: hidden fields retain saved values for every non-chat category',async()=>{
+test('engine UI models: hidden fields retain saved values for every non-chat category while exposing tts default voice and image protocol',async()=>{
   for(const kind of ['stt','tts','image','embedding','rerank']){
-    const f=await fixture(),editor=editorHarness(f),old=modelEntry('saved',{kind,capabilities:[],voice:'keep-voice',protocol:kind==='stt'?'mimo-asr':'auto'});
+    const f=await fixture(),editor=editorHarness(f),old=modelEntry('saved',{kind,capabilities:[],voice:'keep-voice',protocol:kind==='stt'?'mimo-asr':'auto',...(kind==='image'&&{imageProtocol:'chat-image'})});
     f.config.ai.models=[old];await f.engine.refreshConfig();f.engine.editModel(old.id);
     assert.doesNotMatch(editor.current.html,/name="sourceId"|name="kind"|name="capabilities"|name="temperature"|name="maxTokens"|name="maxContextTokens"/);
-    assert.doesNotMatch(editor.current.html,/name="voice"/);assert.match(editor.current.html,/name="timeoutSeconds"/);
+    if(kind==='tts'){assert.match(editor.current.html,/默认音色 ID（选填）/);assert.match(editor.current.html,/name="voice"/);assert.match(editor.current.html,/fish-audio/);assert.match(editor.current.html,/azure-tts/);}
+    else assert.doesNotMatch(editor.current.html,/name="voice"/);
+    if(kind==='image'){assert.match(editor.current.html,/出图方式/);assert.match(editor.current.html,/name="imageProtocol"/);}
+    else assert.doesNotMatch(editor.current.html,/name="imageProtocol"/);
+    assert.match(editor.current.html,/name="timeoutSeconds"/);
     assert.match(editor.current.html,/<details class="engine-details model-parameters"><summary>更多参数<\/summary>/);
     const values={model:old.model,extraBody:JSON.stringify(old.extraBody),timeoutSeconds:String(old.timeoutSeconds)};
     if(['stt','tts','decision'].includes(kind))values.protocol=old.protocol;
+    if(kind==='tts')values.voice=old.voice;
+    if(kind==='image')values.imageProtocol=old.imageProtocol;
     await editor.current.save({isConnected:true,values});const saved=f.calls.find(c=>c.route==='/api/engine/models').body.ai;
     assert.deepEqual(structuredClone(saved.models[0]),old);assert.deepEqual(structuredClone(saved.sources),f.config.ai.sources);
   }

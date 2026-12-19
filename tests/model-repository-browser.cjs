@@ -44,7 +44,8 @@ test('三种皮肤的发现、模型仓库、选择器和原地增删，模型�
   page.on('pageerror',err=>errors.push(err.message));
   await page.route('**/*',route=>{
     const url=new URL(route.request().url());
-    if(url.origin!==origin||/^\/api\/(chat$|engine\/models\/test)/.test(url.pathname)){
+    const paidTest=url.pathname==='/api/engine/models/test'&&route.request().postDataJSON?.()?.testMode!=='list';
+    if(url.origin!==origin||url.pathname==='/api/chat'||paidTest){
       errors.push('unexpected '+url.pathname);return route.abort();
     }
     return route.continue();
@@ -116,7 +117,7 @@ test('三种皮肤的发现、模型仓库、选择器和原地增删，模型�
         await click('#view [data-provider-toggle=alpha]');
       }
       await click('#view [data-provider-add]');await checkSheet('添加渠道',false);
-      assert.deepEqual(await loc('#overlay [data-template]').evaluateAll(items=>items.map(el=>el.dataset.template)),['silicon','rerank-api']);
+      assert.deepEqual(await loc('#overlay [data-template]').evaluateAll(items=>items.map(el=>el.dataset.template)),['compatible','silicon','gitee','rerank-api']);
       await loc('#model-provider-search').fill('重排序');assert.equal(await loc('#overlay [data-template]:visible').count(),1);
       await escape();await click('#view [data-model-category=chat]');
       await click('#view [data-provider-add]');await checkSheet('添加渠道',false);await shot(skin+'-templates');
@@ -248,9 +249,12 @@ test('三种皮肤的发现、模型仓库、选择器和原地增删，模型�
     }
     await back();await screen('discover');await click('#view [data-action=providers]');
     await click('#view [data-model-category=image]');
-    const listCheck=page.waitForResponse(response=>response.url()===origin+'/api/engine/models/list');
     await click('#view [data-pool-test=image]');
+    await checkSheet('连接测试',false);
+    const listCheck=page.waitForResponse(response=>response.url()===origin+'/api/engine/models/test');
+    await click('#overlay [data-test-run]');
     assert.equal((await listCheck).status(),200);
+    await escape();
     await click('#view [data-provider-toggle=alpha]');await click('#view [data-provider-menu=alpha]');
     await click('#overlay .model-menu [data-sheet="0"]');await click('#alert-confirm');
     await view('[data-provider-toggle=alpha]').waitFor({state:'detached'});
@@ -359,7 +363,12 @@ for(const skin of ['classic','moon','waterdrop'])for(const [width,height] of [[3
     await pool.nth(1).waitFor();
     assert.equal(source().key,'next-key');
     assert.deepEqual(writes.slice(-2).map(w=>w.updates.length),[0,1]);
-    await pool.nth(1).tap();await page.waitForFunction(()=>!document.querySelector('.repo-pool button:disabled'));assert.equal(tests.length,1);
+    await pool.nth(1).tap();
+    await page.locator('#overlay [data-test-run]').tap();
+    await page.locator('#overlay [data-test-result][data-tone="ok"]').waitFor();
+    assert.equal(tests.length,1);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(()=>!document.querySelector('#overlay').childElementCount);
     await form.locator('[data-provider-candidate]').first().scrollIntoViewIfNeeded();
     const top=await view('.model-repo').evaluate(el=>{
       const top=el.scrollTop;

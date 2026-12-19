@@ -251,7 +251,8 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
     allowProfile:['更换自己的资料','偶尔更新自己的签名、拍一拍或封面']
   };
   const FN_FRIENDLY_HINTS={
-    'segments.maxSegments':'即使按句切出很多条，也会自动合并到不超过该条数，防止刷屏。'
+    'segments.maxSegments':'即使按句切出很多条，也会自动合并到不超过该条数，防止刷屏。',
+    'selfie.defaultSize':'实际出图尺寸受所选生图模型支持范围限制'
   };
   function outreachPresetId(vals){
     const hit=OUTREACH_PRESETS.find(p=>Number(vals.minIdleMinutes)===p.minIdleMinutes&&Number(vals.maxIdleMinutes)===p.maxIdleMinutes&&Number(vals.dailyMaxPerRole)===p.dailyMaxPerRole);
@@ -927,7 +928,7 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
   function newModel(sourceId,model,info={}) {
     const kind=info.kind||'chat',discovery=kind==='chat'&&info.discovery;
     const capabilities=kind!=='chat'?[]:info.known===false&&!discovery?['text']:info.capabilities||['text'];
-    return {id:crypto.randomUUID(),sourceId,model,kind,protocol:'auto',capabilities,...(discovery&&{discovery}),maxContextTokens:0,temperature:null,maxTokens:null,timeoutSeconds:null,extraBody:{},voice:''};
+    return {id:crypto.randomUUID(),sourceId,model,kind,protocol:'auto',...(kind==='image'&&{imageProtocol:info.imageProtocol||'auto'}),capabilities,...(discovery&&{discovery}),maxContextTokens:0,temperature:null,maxTokens:null,timeoutSeconds:null,extraBody:{},voice:''};
   }
   function editSource(id) {
     const source=ai().sources.find(item=>item.id===id)||{id:crypto.randomUUID(),name:'',baseUrl:'',keySet:false,builtin:false};
@@ -935,8 +936,15 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
   }
   const modelProtocols={
     stt:[['transcription','OpenAI 语音转写'],['mimo-asr','MiMo 语音识别'],['qwen-omni','千问 Omni'],['audio-chat','音频对话']],
-    tts:[['openai-speech','OpenAI 语音合成'],['breezeblue','BreezeBlue'],['minimax','MiniMax'],['qwen-tts','千问语音合成']]
+    tts:[['openai-speech','OpenAI 语音合成'],['breezeblue','BreezeBlue'],['minimax','MiniMax'],['qwen-tts','千问语音合成'],['fish-audio','Fish Audio'],['volcengine-tts','火山引擎 TTS'],['gpt-sovits','GPT-SoVITS'],['elevenlabs','ElevenLabs'],['azure-tts','Azure 官方语音'],['custom-http','自定义 HTTP']]
   };
+  const imageProtocolOptions=[
+    {value:'auto',label:'自动识别（推荐）'},
+    {value:'openai-images',label:'标准图片接口'},
+    {value:'chat-image',label:'聊天接口出图'},
+    {value:'gemini-native-image',label:'Gemini 原生出图'},
+    {value:'async-task',label:'异步任务轮询'}
+  ];
   const protocolOptions=kind=>[{value:'auto',label:'自动识别（按服务商与模型名）'},...(modelProtocols[kind]||[]).map(([value,label])=>({value,label}))];
   function modelNumber(value,min,max,label,integer=false) {
     const number=Number(value);
@@ -960,14 +968,16 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
       return {...original,...editedCapabilities.get(name)};
     }
     const kindNames={chat:'对话',stt:'语音转文字',tts:'文字转语音',image:'生成图片',embedding:'嵌入',decision:'判断',rerank:'重排序'};
-    const chat=model.kind==='chat';
+    const chat=model.kind==='chat',image=model.kind==='image',tts=model.kind==='tts';
     const identity=`<p class="model-identity">${esc(source.name)} · ${kindNames[model.kind]}</p>`;
-    const capabilities=chat?`<div class="engine-capabilities"><p class="field-label">模型能力</p>${[['text','文本'],['image','识图'],['audio','音频'],['tool_use','工具使用']].map(([key,label])=>`<label class="check-row"><input type="checkbox" name="capabilities" value="${key}" ${key==='text'?'checked disabled':model.capabilities.includes(key)?'checked':''}>${label}</label>`).join('')}</div>`:'';
+    const capabilities=chat?`<div class="engine-capabilities"><p class="field-label">模型能力</p>${[['text','文本'],['image','识图'],['audio','音频'],['tool_use','工具使用']].map(([key,label])=>`<label class="check-row"><input type="checkbox" name="capabilities" value="${key}" ${key==='text'?'checked disabled':model.capabilities.includes(key)?'checked':''}>${label}</label>`).join('')}<p class="capability-note">说明：语音条识别由「语音转文字 / 语音条理解」负责，此处「音频」仅表示对话模型原生支持音频输入。</p></div>`:'';
+    const imageMethod=image?select('出图方式','imageProtocol',model.imageProtocol||'auto',imageProtocolOptions):'';
+    const defaultVoice=tts?field('默认音色 ID（选填）','voice',model.voice||'','text','好友未单独设置音色时使用此默认音色'):'';
     const capacity=chat?field('上下文容量','maxContextTokens',model.maxContextTokens??0,'number','0 = 自动识别')+'<p class="model-capacity-status" id="model-capacity-status" role="status">正在读取容量…</p>':'';
     const parameters=`<label class="form-field"><span class="field-label">${onConfirm?'请求参数（JSON）':'额外参数（JSON）'}</span><textarea name="extraBody">${esc(JSON.stringify(model.extraBody||{},null,2))}</textarea></label>`;
     const advanced=(modelProtocols[model.kind]?select('调用方式','protocol',model.protocol||'auto',protocolOptions(model.kind)):'')+(chat?field('温度','temperature',model.temperature??'','number','留空使用服务商默认值')+field('最大回复长度','maxTokens',model.maxTokens??'','number','留空自动，单位为 Token'):'')+field('超时（秒）','timeoutSeconds',model.timeoutSeconds??'','number','留空使用默认超时')+parameters;
     const modelName=fixedName?`<div class="form-field"><span class="field-label">模型 ID</span><span>${esc(model.model)}</span><input type="hidden" name="model" value="${esc(model.model)}"></div>`:field('模型名称','model',model.model);
-    const body=identity+`<div class="model-edit-group">${modelName}${capabilities}${capacity}</div><details class="engine-details model-parameters"><summary>${onConfirm?'更多参数（一般无需修改）':'更多参数'}</summary><div class="model-edit-group">${advanced}</div></details>`;
+    const body=identity+`<div class="model-edit-group">${modelName}${imageMethod}${defaultVoice}${capabilities}${capacity}</div><details class="engine-details model-parameters"><summary>${onConfirm?'更多参数（一般无需修改）':'更多参数'}</summary><div class="model-edit-group">${advanced}</div></details>`;
     const open=onConfirm?P().openModal:nested?P().openNestedPage:P().openPage;
     open(onConfirm?(id?'模型参数':'自定义模型'):id?'编辑模型':fixedName?'添加模型':'手动添加模型',body,async form=>{
       const values=Object.fromEntries(new FormData(form));
@@ -978,6 +988,12 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
       const next={...model,model:name,extraBody};
       next.timeoutSeconds=values.timeoutSeconds===''?null:modelNumber(values.timeoutSeconds,1,600,'超时');
       if(modelProtocols[model.kind])next.protocol=values.protocol;
+      if(image)next.imageProtocol=values.imageProtocol||'auto';
+      if(tts){
+        const voice=String(values.voice??'').trim();
+        if(voice.length>200)throw new Error('默认音色 ID 最多 200 字符');
+        next.voice=voice;
+      }
       if(chat){
         next.maxContextTokens=modelNumber(values.maxContextTokens,0,100000000,'上下文容量',true);
         next.temperature=values.temperature===''?null:modelNumber(values.temperature,0,2,'温度');

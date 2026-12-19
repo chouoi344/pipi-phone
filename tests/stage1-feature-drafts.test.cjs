@@ -128,8 +128,10 @@ test('fallback model sheet: its own form tracks reordered/removed selections and
 test('stage1 icon sources preserve action attributes while using existing vector icons and semantic usage classes',()=>{
   for(const name of ['usage-ui.js','personas.js','model-settings.js','features.js','stickers.js','engine-ui.js']){
     const source=read(name);
-    // The region search has one labelled × text control. Other icons still use vectors.
-    assert.deepEqual(source.match(/[×‹›]|···/g)||[],name==='personas.js'?['×']:[],name);
+    // The multiplication sign between measured dimensions is text, not an icon.
+    const dimensions={'usage-ui.js':'${r.imageWidth} × ${r.imageHeight} 像素','model-settings.js':'${result.width} × ${result.height} 像素'};
+    const icons=dimensions[name]?source.replace(dimensions[name],''):source;
+    assert.deepEqual(icons.match(/[×‹›]|···/g)||[],name==='personas.js'?['×']:[],name);
     if(name==='personas.js')assert.match(source,/<div class="rp-city-search">\s*<input [^>]*>\s*<button type="button" aria-label="清空搜索" hidden>×<\/button>/);
   }
   assert.match(read('usage-ui.js'),/class="usage-bar-primary"/);assert.match(read('usage-ui.js'),/class="usage-bar-secondary"/);assert.doesNotMatch(read('usage-ui.js'),/fill="#(?:07c160|aadfc0)"/);

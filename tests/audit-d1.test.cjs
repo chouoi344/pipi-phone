@@ -93,7 +93,7 @@ test('D1 · 纯空答和普通传输失败有界重试，草稿和直连结果�
   }
   let n=f.requests.length;
   reply=Object.assign(new Error('未知'),{code:'DIRECT_RESULT_UNKNOWN',resultUnknown:true});
-  await assert.rejects(f.call(policy),/未知/);
+  await assert.rejects(f.call(policy),{code:'DIRECT_RESULT_UNKNOWN',resultUnknown:true,manualRetry:true,message:/未收到完整结果.*未自动重发/});
   assert.equal(f.requests.length,n+1);
   n=f.requests.length;
   reply=Object.assign(new Error('临时故障'),{status:503,upstreamStatus:503,code:'PROVIDER_HTTP'});
@@ -321,7 +321,7 @@ test('D1 · 截断保留原提示，纯思考不自动重试，两者都不在�
   const send=async text=>{const row=pending(text);rt.enqueue(f.role.id,row.id);await idle();return row;};
   await send('说点什么');
   const limit=f.requests[0].max_completion_tokens??f.requests[0].max_tokens;
-  assert.ok(limit>256);
+  assert.equal(limit,256);
   assert.equal(f.s.messages.at(-1).meta.kind,'truncated');
   assert.equal(f.s.messages.at(-1).content,'回复太长，后面的内容没有发出');
   reply=choice(null,'length',{reasoning_content:'草稿'});

@@ -100,6 +100,60 @@ function services(s,stationProbeRequest){
     authorized(){},assertWritable(){},checkProviderUrls(){},rate(){},read:()=>structuredClone(s),readMeta:()=>structuredClone(s),
     mutate:fn=>({value:fn(s),state:s}),json:(_,status,body)=>({status,body}),stateResponse:(_,state,extra)=>({ai:M.sanitize(state.settings.ai),...extra})};
 }
+for(const mode of ['stationPreset','full','station','probe','custom'])test('无 Key 恢复后补填密钥只绑定已核验或手选的内置用途 '+mode,async t=>{
+  const fs=require('node:fs'),path=require('node:path'),restoreWhenIdle=require('./fixtures/restore-when-idle.cjs');
+  const dataDir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'w1-station-')),calls=[];
+  const keys={'pipi-voice':'voice-fixture','pipi-image':'image-fixture'};
+  const app=require('../server.cjs').createApp({host:'127.0.0.1',port:0,dataDir,stationProbeRequest:async(c,path,opts)=>{
+    calls.push([c.id,opts.method,path,c.key===keys[c.id]]);
+    return {data:[{id:c.id==='pipi-voice'?'breeze-tts-2':'gpt-image-other'}]};
+  }});
+  t.after(async()=>{await app.close();fs.rmSync(dataDir,{recursive:true,force:true});});
+  await app.listen();
+  const origin='http://127.0.0.1:'+app.server.address().port;
+  let cookie='',csrf='';
+  async function request(route,body){
+    const res=await fetch(origin+'/api/'+route,{method:body?'POST':'GET',
+      headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify(body)});
+    const value=await res.json();
+    cookie=res.headers.get('set-cookie')?.split(';')[0]||cookie;csrf=value.csrfToken||csrf;
+    return {status:res.status,value};
+  }
+  const ok=({status,value})=>{assert.equal(status,200,value.error);return value;};
+  ok(await request('setup',{password:'Fixture-only-station_2026!',displayName:'隔离测试'}));
+  const backup=ok(await request('backup'));
+  assert.equal(backup.modelKeys,undefined);
+  backup.state.settings.ai.models=[
+    {id:'saved-tts',sourceId:'pipi-voice',kind:'tts',model:'breeze-tts-2',enabled:true,capabilities:[]},
+    {id:'saved-image',sourceId:'pipi-image',kind:'image',model:'gpt-image-2',enabled:true,capabilities:[]}
+  ];
+  const ai=ok(await restoreWhenIdle(()=>request('restore',{backup,confirm:true}))).state.settings.ai;
+  const assigned=ai=>[ai.assign.tts,ai.assign.image];
+  const keyFlags=ai=>Object.keys(keys).map(id=>ai.sources.find(s=>s.id===id).keySet);
+  assert.deepEqual(assigned(ai),['','']);assert.deepEqual(keyFlags(ai),[false,false]);
+  assert.deepEqual(ai.models.filter(m=>m.enabled).map(m=>m.id),['saved-tts','saved-image']);
+  const expectedKeyRevisions=Object.fromEntries(ai.sources.map(s=>[s.id,s.keyRevision]));
+  const station=mode==='station'||mode==='probe';
+  if(!station)for(const source of ai.sources)if(keys[source.id])source.key=keys[source.id];
+  if(mode==='custom'){
+    ai.sources.push({id:'custom',name:'兼容渠道',protocol:'openai-compatible',baseUrl:'https://custom.invalid/v1',key:'custom-fixture'});
+    ai.models.push({id:'custom-tts',sourceId:'custom',kind:'tts',model:'example',capabilities:[]});
+    ai.assign.image='saved-image';
+  }
+  const result=ok(station?await request('engine/models/station',{keys,expectedKeyRevisions,probe:mode==='probe'}):
+    await request('engine/models',{ai,...(mode==='stationPreset'&&{stationPreset:true})}));
+  const expected=mode==='probe'?['saved-tts','']:mode==='custom'?['custom-tts','saved-image']:['',''];
+  const saved=result.state.settings.ai;
+  assert.deepEqual(keyFlags(saved),[true,true]);
+  assert.deepEqual(calls.sort(),mode==='probe'?[['pipi-image','GET','/models',true],['pipi-voice','GET','/models',true]]:[]);
+  assert.deepEqual(assigned(saved),expected);
+  assert.deepEqual(assigned(ok(await request('state')).settings.ai),expected);
+  if(mode==='custom'){
+    saved.sources.find(s=>s.id==='pipi-image').key='replacement-fixture';
+    delete saved.assign.image;
+    assert.deepEqual(assigned(ok(await request('engine/models',{ai:saved})).state.settings.ai),expected);
+  }
+});
 test('内置站按 Key 目录逐项求交，保留原选择，不信请求体伪造列表',async()=>{
   const s=S.initial(),received=[];
   const routes=Routes.create(services(s,async(c,path,opts)=>{

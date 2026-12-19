@@ -11,6 +11,7 @@ const part=text=>({type:'text',text});
 function stream(deltas){
   const parser=require('../lib/provider-chat-stream.cjs').create();
   for(const delta of deltas)parser.feed(Buffer.from('data: '+JSON.stringify({choices:[{delta}]})+'\n\n'));
+  if(deltas.some(delta=>delta.tool_calls))parser.feed(Buffer.from('data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}\n\n'));
   parser.feed(Buffer.from('data: [DONE]\n\n'));
   return parser.finish().choices[0].message;
 }

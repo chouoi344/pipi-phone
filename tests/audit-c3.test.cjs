@@ -126,7 +126,9 @@ test('F-59 最大回复长度下无新增提示，原有型号信息仍忽略过
       if(route==='/api/engine/config')return Promise.resolve({ai:{sources:[source]}});
       const p=Promise.withResolvers();pending.push({route,name:body.model,...p});return p.promise;
     }}};
-  vm.runInNewContext(fs.readFileSync(require.resolve('../public/engine-ui.js'),'utf8'),{window,document});
+  const context=vm.createContext({window,document});
+  require('./fixtures/picker-runtime.cjs').install(context);
+  vm.runInContext(fs.readFileSync(require.resolve('../public/engine-ui.js'),'utf8'),context);
   await window.PipiEngine.refreshConfig();
   window.PipiEngine.editModel(undefined,{draftModel:model});
   assert.match(html,/name="maxTokens"[\s\S]*name="timeoutSeconds"/);
@@ -137,6 +139,7 @@ test('F-59 最大回复长度下无新增提示，原有型号信息仍忽略过
   pending[0].resolve({timeoutSeconds:12});await new Promise(resolve=>setImmediate(resolve));
   assert.equal(nodes.get('[name="timeoutSeconds"]').placeholder,'默认 55 秒');
   window.PipiEngine.editModel(undefined,{draftModel:{...model,kind:'image'}});
+  assert.match(html,/name="imageProtocol"/);
   assert.doesNotMatch(html,/data-reply-budget/);
   pending[2].resolve({});await new Promise(resolve=>setImmediate(resolve));
   assert.equal(pending.length,3);assert.deepEqual(errors,[]);

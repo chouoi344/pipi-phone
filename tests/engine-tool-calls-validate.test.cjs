@@ -13,7 +13,7 @@ function completion(message,streaming){
 for(const streaming of [false,true]){
   test('只执行格式正确的动作，同一动作的重复事件只执行一次，不同标识允许多次：'+streaming,async t=>{
     const f=chat(t,(_body,n)=>completion(n===1?{role:'assistant',content:null,tool_calls:[
-      call('call_1'),call('bad','pat_user','{坏的'),call('call_1','pat_user','{"onlyPat":true}'),call('call_2'),call('unnamed','')
+      call('call_1'),call('call_1','pat_user','{"onlyPat":true}'),call('call_2'),call('unnamed','')
     ]}:{role:'assistant',content:'完成了。'},streaming));
     const target=f.add('user','拍两次'),executed=[];
     const tools=[{type:'function',function:{name:'pat_user'}}];
@@ -24,12 +24,21 @@ for(const streaming of [false,true]){
     assert.deepEqual(f.s.engine.data.execution.history[target.id].blocks[0].assistant.tool_calls.map(tool=>tool.id),executed);
     assert.deepEqual(f.requests[1].messages.filter(m=>m.role==='tool').map(m=>m.tool_call_id),executed);
   });
-  test('九个动作照样失败，即便有坏参数：'+streaming,async t=>{
-    const f=chat(t,()=>completion({content:null,tool_calls:Array.from({length:9},(_,i)=>call('call_'+i,'pat_user',i===8?'{':'{}'))},streaming));
+  test('同批动作含未闭合参数时，合法动作也不执行或续调：'+streaming,async t=>{
+    const f=chat(t,()=>completion({content:null,tool_calls:[call('good'),call('bad','pat_user','{坏的')]},streaming));
+    f.add('user','拍两次');
+    const executeTool=t.mock.fn();
+    await assert.rejects(f.run({tools:[{type:'function',function:{name:'pat_user'}}],executeTool}),{incompleteStream:true,manualRetry:true});
+    assert.equal(executeTool.mock.callCount(),0);assert.equal(f.requests.length,1);
+  });
+  for(const broken of [false,true])test('九个动作不执行，流式 '+streaming+'，坏参数 '+broken,async t=>{
+    const f=chat(t,()=>completion({content:null,tool_calls:Array.from({length:9},(_,i)=>call('call_'+i,'pat_user',broken&&i===8?'{':'{}'))},streaming));
     f.add('user','拍九次');
     const executeTool=t.mock.fn();
-    await assert.rejects(f.run({tools:[{type:'function',function:{name:'pat_user'}}],executeTool}),{code:'TOOL_LIMIT'});
-    assert.equal(executeTool.mock.callCount(),0);
+    // SSE enforces the count while assembling the stream. JSON first rejects a broken turn.
+    const error=broken&&!streaming?{incompleteStream:true,manualRetry:true}:{code:'TOOL_LIMIT'};
+    await assert.rejects(f.run({tools:[{type:'function',function:{name:'pat_user'}}],executeTool}),error);
+    assert.equal(executeTool.mock.callCount(),0);assert.equal(f.requests.length,1);
   });
 }
 test('旧历史中参数解析失败的动作不再发给模型',t=>{

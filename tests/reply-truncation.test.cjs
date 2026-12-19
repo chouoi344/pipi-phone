@@ -3,7 +3,16 @@ const test=require('node:test'),assert=require('node:assert/strict'),{setTimeout
 const {fixture}=require('./reply-model-fixture.cjs'),{chat}=require('./reply-chat-fixture.cjs'),S=require('../lib/state.cjs'),R=require('../lib/engine/registry.cjs'),Runtime=require('../lib/engine/runtime.cjs');
 const notice='回复太长，后面的内容没有发出';
 const choice=(content,finish_reason='length',extra={})=>({finish_reason,message:{role:'assistant',content,...extra}});
-const actions={tool_calls:[{id:'p',type:'function',function:{name:'pat_user',arguments:'{}'}},{id:'cut',type:'function',function:{name:'send_voice',arguments:'{"text":"半'}}],function_call:{name:'pat_user',arguments:'{}'}};
+const actions={tool_calls:[{id:'p',type:'function',function:{name:'pat_user',arguments:'{}'}},{id:'voice',type:'function',function:{name:'send_voice',arguments:'{"text":"你好"}'}}],function_call:{name:'pat_user',arguments:'{}'}};
+test('长度截断同时携带未闭合动作参数时整轮作废，不交付、不切备',async t=>{
+  const broken=structuredClone(actions);
+  broken.tool_calls[1].function.arguments='{"text":"半';
+  const f=fixture(t,()=>choice('第一句说完了。后面半截','length',broken));
+  f.s.settings.ai.models.push({...f.s.settings.ai.models[0],id:'backup',model:'backup'});f.s.settings.ai.assign.chatFallbacks=['backup'];
+  await assert.rejects(f.call({completeChatReply:true}),{incompleteStream:true,manualRetry:true});
+  assert.deepEqual(f.requests.map(r=>r.model),['fake']);
+  assert.deepEqual(f.usage.map(row=>row.success),[false]);
+});
 test('长度截断直接修剪收尾，不再偷偷重发第二次请求，只记一次用量',async t=>{
   const f=fixture(t,()=>choice('第一句说完了。后面半截没写完','length',actions));let checked=0,retries=0;
   const r=await f.call({completeChatReply:true,messages:[{role:'system',content:'人设'},{role:'user',content:'你好'}],beforeRequest:()=>checked++,onRetry:()=>retries++});

@@ -57,7 +57,7 @@ test('recognition failures identify each purpose, model and upstream HTTP status
   const models=['voice-1','dictation-1'].map(model=>({id:model,model,kind:'stt',sourceId:'custom',protocol:'audio-chat',extraBody:{}}));
   const state={settings:{ai:{sources:[source],models,assign:{stt:'dictation-1',voiceUnderstanding:'voice-1'}}}},logs=[];
   for(const [run,id,step,purpose] of [[P.transcribe,'dictation-1','录音转文字','stt'],[P.understandVoice,'voice-1','语音条理解','voiceUnderstanding']]){
-    await assert.rejects(run(state,src,{onUsage:row=>logs.push(row)}),error=>{
+    await assert.rejects(run(state,src,{requireEmotion:run===P.understandVoice,onUsage:row=>logs.push(row)}),error=>{
       assert.equal(error.code,'PROVIDER_ERROR');assert.equal(error.status,502);assert.equal(error.upstreamStatus,503);
       assert.equal(error.message,step+'失败：模型服务暂时故障，请稍后重试（HTTP 503）');
       assert.match(error.rawBody,/private-transcript/);assert.equal(Object.keys(error).includes('rawBody'),false);return true;
@@ -95,4 +95,13 @@ test('unsupported format, streaming model, malformed SSE, HTTP errors and cancel
   const abort=new AbortController();abort.abort();await assert.rejects(A.transcribe(f.c,src,{signal:abort.signal}),{name:'AbortError'});
   const slow=await fixture(t,()=>{}),controller=new AbortController();const result=A.transcribe(slow.c,src,{signal:controller.signal});setTimeout(()=>controller.abort(),20);await assert.rejects(result,{name:'AbortError'});
   const bad=await fixture(t,(_,res)=>res.end('data: bad\n\n'));await assert.rejects(A.transcribe({...bad.c,model:'qwen3.8-omni-flash'},src),{code:'PROVIDER_RESPONSE'});
+});
+
+test('B13 malformed understanding JSON uses only the configured transcription fallback',async t=>{
+  const f=await fixture(t,({body},res)=>res.end(JSON.stringify({choices:[{message:{content:body.model==='voice-1'?'{broken}':'我很开心'}}]})));
+  const source={id:'custom',name:'隔离语音',baseUrl:f.c.baseUrl,key:f.c.key,template:'compatible'};
+  const models=['voice-1','dictation-1'].map(model=>({id:model,model,kind:'stt',sourceId:'custom',protocol:'audio-chat',extraBody:{}}));
+  const state={settings:{ai:{sources:[source],models,assign:{stt:'dictation-1',voiceUnderstanding:'voice-1'}}}};
+  assert.deepEqual(await P.understandVoice(state,src),{text:'我很开心',contentEmotion:'',voiceEmotion:''});
+  assert.deepEqual(f.seen.map(x=>x.body.model),['voice-1','dictation-1']);
 });

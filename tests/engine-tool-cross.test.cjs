@@ -161,13 +161,13 @@ test('正常混合动作保留原有顺序，无需二次模型请求',async t=>
   assert.equal(result.s.moments.length,1);assert.equal(result.s.moments[0].content,'晴天。');
   assert.equal(result.requests.length,1);assert.deepEqual(result.assistant,['稍等。','image']);
 });
-test('同角色刚完成的新图可用于动态，其他角色媒体号、纯聊天图片消息号不可用',async t=>{
+test('同角色私聊新图不可用于动态，其他角色媒体号、纯聊天图片消息号不可用',async t=>{
   const f=fixture(t),{roleId,getState,mutate}=f;
   const generated=await R.executeTool('send_photo',{mode:'scene',description:'隔离图'},{...f});
   const post=images=>R.executeTool('post_moment',{text:'春日记录',images},{...f});
   const ids=mutate(s=>{s.engine.data.actions.roleMedia.push({id:'cross',roleId:s.roles[1].id,image,prompt:'隔离图二'});return {user:S.message(s,S.role(s,roleId),'user',image,'image').id};}).value;
   await assert.rejects(()=>post(['cross']),/其他好友/);await assert.rejects(()=>post([ids.user]),/图片媒体/);
-  assert.equal(getState().moments.length,0);await post([generated.mediaId]);
-  assert.equal(getState().moments[0]?.image,image);
+  await assert.rejects(post([generated.mediaId]),{code:'MOMENT_PRIVATE_IMAGE'});
+  assert.equal(getState().moments.length,0);
 });
 

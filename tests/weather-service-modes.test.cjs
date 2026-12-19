@@ -139,7 +139,9 @@ test('实际日程路由从服务端取密钥，断网刷新和导出资料都�
     calls.push(url);
     assert.equal(options.anonymous,true);
     if(outage)throw Error(url);
-    return reply(url);
+    const businessDay=require('../lib/engine/modules/schedule.cjs').view(setupData.state,roleId).today;
+    const fixture=reply(url);
+    return JSON.parse(JSON.stringify(fixture).replaceAll(day,businessDay));
   });
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-weather-modes-'));
   const app=createApp({dataDir:dir,host:'127.0.0.1',port:0,demoModel:true,mediaTimers:false});

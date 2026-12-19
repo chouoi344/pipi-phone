@@ -56,7 +56,7 @@ async function secondPhoto(f,sameRole=false){
   return next.roleId;
 }
 
-test('两位好友使用相同工具调用编号，照片乱序返回时各自收图且只可用自己的图发朋友圈',async t=>{
+test('两位好友使用相同工具调用编号，照片乱序返回时各自收图且私聊图均不能公开',async t=>{
   const f=await fixture(t,{twoRounds:true}),other=await secondPhoto(f);
   const images=id=>f.getState().messages.filter(m=>m.roleId===id&&m.type==='image');
   f.pending[1](false);
@@ -67,10 +67,10 @@ test('两位好友使用相同工具调用编号，照片乱序返回时各自�
     roleId,getState:f.getState,mutate:f.mutate,settings:R.values(f.getState(),'actions')
   });
   await assert.rejects(post(f.roleId),/不能使用其他好友的图片媒体/);
-  await post(other);
+  await assert.rejects(post(other),{code:'MOMENT_PRIVATE_IMAGE'});
   f.pending[0](false);await until(()=>!f.photoBusy,'both images complete');
   const s=f.getState();assert.equal(images(other).length,1);assert.equal(images(f.roleId).length,1);
-  assert.equal(s.moments.length,1);assert.equal(s.moments[0].authorId,other);assert.deepEqual(s.moments[0].images,[media.image]);
+  assert.equal(s.moments.length,0);
   assert.equal(f.imageCalls,2);assert.equal(f.chatCalls,2);
 });
 

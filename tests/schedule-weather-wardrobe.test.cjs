@@ -28,7 +28,7 @@ test('天气缓存返回当前小时，不修改输入缓存；强制刷新使�
 });
 test('同城失败保留旧天气并冷却；换城市失败不借用旧城市',async()=>{
   const old=await W.resolveCityWeather('北京',day,{},'',{now,requestJson:request([])}),cache={北京:old.cacheEntry.entry};
-  const stale=await W.resolveCityWeather('北京',day,cache,'',{now:now+4*3600000,requestJson:async()=>{throw Error('网络失败');}});
+  const stale=await W.resolveCityWeather('北京',day,cache,'',{now:now+4*3600000,timezone:'UTC',requestJson:async()=>{throw Error('网络失败');}});
   assert.equal(stale.stale,true);assert.equal(stale.temp,20);assert.equal(stale.source,'cache');
   const other=await W.resolveCityWeather('广州',day,cache,'',{now,requestJson:async()=>{throw Error('网络失败');}});
   assert.equal(other.source,'unavailable');assert.equal(other.temp,null);assert.equal(other.city,'广州');

@@ -150,13 +150,13 @@ test('同好友同时到期的两条明确提醒均直接发送，聊天忙时�
     assert.deepEqual(f.state().messages.filter(m=>m.sender==='assistant').map(m=>m.content),['第一件事','第二件事']);
   }finally{await f.runtime.close();}
 });
-test('AI 自己安排的提醒到点走模型工具循环，可以发红包和聊天',async()=>{
+test('AI 自己安排的提醒到点走模型工具循环，只能聊天，不能发红包',async()=>{
   const f=fixture({capabilities:['text','tool_use']}),at=f.clock();
   f.state().roles[0].outreachEnabled=true;
   R.apply(f.state(),'outreach',{quietHoursEnabled:false});
   J.add(f.state(),f.roleId,{note:'提醒并发红包',userRequested:false,schedule:{type:'once',at:at+1}},at);let count=0;
   f.api.call=async(s,req)=>{f.requests.push(req);return {message:++count===1?{role:'assistant',content:null,tool_calls:[{id:'payment-tool',type:'function',function:{name:'send_redpacket',arguments:JSON.stringify({amountCents:100,note:'提醒你'})}}]}:{content:'记得喝水'},model:f.config,modelId:'isolated'};};
-  try{f.setClock(at+1);await f.runtime.tick();await until(()=>!f.runtime.isBusy(f.roleId));assert.equal(f.state().wallet.transactions.length,1);assert.equal(f.state().wallet.transactions[0].status,'pending');assert.equal(f.state().wallet.roleBalances[f.roleId],99900);assert.ok(f.state().messages.some(m=>m.type==='redpacket'));assert.ok(f.state().messages.some(m=>m.content==='记得喝水'));assert.equal(f.state().engine.jobs[0].status,'completed');}finally{await f.runtime.close();}
+  try{f.setClock(at+1);await f.runtime.tick();await until(()=>!f.runtime.isBusy(f.roleId));assert.equal(f.state().wallet.transactions.length,0);assert.ok(!f.requests[0].tools.some(t=>['send_transfer','send_redpacket','post_moment','future_task'].includes(t.function.name)));assert.ok(!f.state().messages.some(m=>m.type==='redpacket'));assert.ok(f.state().messages.some(m=>m.content==='记得喝水'));assert.equal(f.state().engine.jobs[0].status,'completed');}finally{await f.runtime.close();}
 });
 test('停用主动消息后，旧总开关与好友开关都不会触发聊天',async()=>{
   const at=Date.parse('2026-11-15T12:00:00Z'),f=fixture({clock:at});f.state().roles[0].proactive=true;f.state().roles[0].lastActiveAt=at-2*3600000;f.state().settings.modules.proactive={enabled:true};

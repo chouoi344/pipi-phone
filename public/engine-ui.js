@@ -792,7 +792,7 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
     const dateLabel=card.createdAt>0&&Number.isFinite(date.getTime())?dateFormat.format(date):'日期未记录';
     return `<details class="life-memory-card" data-life-memory-id="${id}" ${opened?'open':''}>
       <summary><span class="life-memory-text">
-        <span class="life-memory-meta"><span>${esc(dateLabel)}</span>${card.memoryType!=='GENERAL'?'<span>'+esc(MEM_TYPE_LABELS[card.memoryType]||'共同记忆')+'</span>':''}${card.locked?'<span>已锁定</span>':''}${card.status!=='active'&&card.lastMentionedAt>0?'<span>最近聊到过</span>':''}</span>
+        <span class="life-memory-meta"><span>${esc(dateLabel)}</span>${card.memoryType!=='GENERAL'?'<span>'+esc(MEM_TYPE_LABELS[card.memoryType]||'共同记忆')+'</span>':''}${card.locked?'<span class="life-memory-lock">已锁定</span>':''}${card.status==='forgotten'?'<span class="life-memory-badge is-forgotten">已遗忘</span>':''}${card.status!=='active'&&card.lastMentionedAt>0?'<span>最近聊到过</span>':''}</span>
         <span class="lm-card-body">${esc(card.content)}</span>
       </span></summary>
       <div class="life-memory-actions">
@@ -867,7 +867,7 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
     }
     const cards=cached?.cards||[];
     if(cached.error)return `<div class="lm-feedback" role="alert"><p>${esc(cached.error)}</p><button type="button" id="lm-retry">重新读取</button></div>`;
-    else return cards.length?cards.map(c=>`<article class="lm-card"><div class="lm-card-top"><span class="lm-tag">${esc(MEM_TYPE_LABELS[c.memoryType]||'共同记忆')}</span><button type="button" class="lm-lock-btn ${c.locked?'locked':''}" aria-pressed="${!!c.locked}" data-lm-lock="${esc(c.id)}">${c.locked?'已锁定':'锁定'}</button></div><div class="lm-card-body">${esc(c.content)}</div><div class="lm-card-meta"><span>${c.status!=='active'&&c.lastMentionedAt>0?'最近聊到过':c.accessCount?`唤起 ${c.accessCount} 次`:''}</span><span class="tools">${c.status==='active'?'':'<button type="button" data-lm-restore="'+esc(c.id)+'">恢复记忆</button>'}<button type="button" data-lm-edit="${esc(c.id)}">编辑</button><button type="button" class="danger" data-lm-delete="${esc(c.id)}">删除</button></span></div></article>`).join(''):`<div class="lm-empty"><p>${ui.memQuery?'没有找到相关记忆':ui.memStatus==='archived'?'暂无已归档的记忆':'还没有共同记忆'}</p><span>${ui.memQuery?'换个关键词试试':'可从右上角添加，或从“导入与备份”导入。'}</span></div>`;
+    else return cards.length?cards.map(c=>`<article class="lm-card"><div class="lm-card-top"><span class="lm-tag">${esc(MEM_TYPE_LABELS[c.memoryType]||'共同记忆')}</span>${c.status==='forgotten'?'<span class="lm-tag is-forgotten">已遗忘</span>':''}<button type="button" class="lm-lock-btn ${c.locked?'locked':''}" aria-pressed="${!!c.locked}" data-lm-lock="${esc(c.id)}">${c.locked?'已锁定':'锁定'}</button></div><div class="lm-card-body">${esc(c.content)}</div><div class="lm-card-meta"><span>${c.status!=='active'&&c.lastMentionedAt>0?'最近聊到过':c.accessCount?`唤起 ${c.accessCount} 次`:''}</span><span class="tools">${c.status==='active'?'':'<button type="button" data-lm-restore="'+esc(c.id)+'">恢复记忆</button>'}<button type="button" data-lm-edit="${esc(c.id)}">编辑</button><button type="button" class="danger" data-lm-delete="${esc(c.id)}">删除</button></span></div></article>`).join(''):`<div class="lm-empty"><p>${ui.memQuery?'没有找到相关记忆':ui.memStatus==='archived'?'暂无已归档的记忆':'还没有共同记忆'}</p><span>${ui.memQuery?'换个关键词试试':'可从右上角添加，或从“导入与备份”导入。'}</span></div>`;
   }
 
   function recallCards(cards){
@@ -893,7 +893,7 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
         const groupsHtml=(p.groups||[]).map((g,idx)=>`<label class="lm-scope-row"><input type="checkbox" name="importScope" value="${esc(g.scopeKey)}" checked><span><b>${esc(g.personaId)} · ${esc(g.sessionId)}</b> (${g.activeCount}/${g.count} 条)<small>示例：${esc(g.sample)}</small></span></label>`).join('');
         previewHtml=`<p class="section-title">已解析文件：${esc(imp.fileName)}（共 ${p.validCount} 条有效记忆）</p><form id="lm-import-exec-form"><div class="section">${groupsHtml||note('文件中没有发现可导入分组')}</div><div class="form-section"><label class="check-row"><input type="checkbox" name="includeArchived">同时导入已归档/旧记忆</label><button type="submit" class="primary-btn weui-btn weui-btn_primary">导入勾选分组到当前角色</button></div></form>`;
       }
-      body=`${note('导入 LivingMemory 的 JSON / CSV 记忆文件，最大 128 MB。')}<div class="form-section">${button('选择文件','lm-pick-import',true)}${button('导出这位好友的记忆','lm-export-json',false,`data-role-id="${esc(roleId)}"`)}<input type="file" id="lm-import-file" accept=".json,.csv,application/json,text/csv" hidden></div>${previewHtml}`;
+      body=`${note('导入 JSON / CSV 记忆文件，最大 128 MB。')}<div class="form-section">${button('选择文件','lm-pick-import',true)}${button('导出这位好友的记忆','lm-export-json',false,`data-role-id="${esc(roleId)}"`)}<input type="file" id="lm-import-file" accept=".json,.csv,application/json,text/csv" hidden></div>${previewHtml}`;
     }
     if(inline)return `<section class="engine-content life-library-panel life-memory-panel">
       <div class="life-memory-tool-heading"><button type="button" data-mem-tab="cards">${P().icons.back} 共同记忆</button><h3>${ui.memTab==='recall'?'测试回忆':'导入与备份'}</h3></div>
@@ -1123,6 +1123,10 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
     else if(moduleForm){
       moduleForm.querySelectorAll?.('[data-engine-action="module-choice"],.pipi-picker-trigger').forEach(trigger=>{
         trigger.addEventListener('click',()=>moduleChoiceParents.add(moduleForm));
+      });
+      moduleForm.addEventListener?.('change',({target})=>{
+        if(!target?.name)return;
+        moduleForm.querySelectorAll?.(`[data-setting-mode="${target.name}"]`).forEach(area=>{area.hidden=area.dataset.settingValue!==target.value;});
       });
       const presetBox=moduleForm.querySelector?.('[data-fn-presets]');
       if(presetBox){
@@ -1523,7 +1527,8 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
     if(action==='lm-consolidate'){
       const roleId=control.dataset.roleId||arg;if(!roleId)return;
       const res=await P().api('/api/engine/memory',{roleId,action:'consolidate'});P().setState(res.state);await refreshMemoryCards(roleId);
-      P().toast(res.archivedCount?`已合并整理 ${res.archivedCount} 条重复/过期小事`:'当前记忆库已经很整洁了');return;
+      const decayOn=state()?.settings?.modules?.memory?.enableDecay!==false;
+      P().toast(res.archivedCount?(decayOn?`已合并整理 ${res.archivedCount} 条重复或久未提及的小事`:`已合并去重 ${res.archivedCount} 条重复记忆`):'当前记忆库已经很整洁了');return;
     }
     if(action==='lm-add-memory'){
       const roleId=control.dataset.roleId||arg;if(!roleId)return;
@@ -1539,7 +1544,7 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
       const resp=await window.PipiNetwork.request('/api/engine/memory/export?roleId='+encodeURIComponent(roleId),{credentials:'same-origin',responseType:'blob'});
       if(!resp.ok)throw new Error('导出失败');
       const blob=await resp.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');
-      a.href=url;a.download=`livingmemory-export-${roleId.slice(0,8)}.json`;document.body.append(a);a.click();a.remove();
+      a.href=url;a.download=`memory-export-${roleId.slice(0,8)}.json`;document.body.append(a);a.click();a.remove();
       const count=resp.headers?.get?.('X-Pipi-Memory-Count');
       setTimeout(()=>URL.revokeObjectURL(url),1000);P().toast(count?'已开始下载 '+count+' 条记忆':'记忆备份已开始下载');return;
     }

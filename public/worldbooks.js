@@ -368,6 +368,8 @@
 
   function openGlobalSettings() {
     const s = wbSettings();
+    const isPresetVal = val => ['800', '1500', '3000'].includes(String(val));
+    const initialCustom = !isPresetVal(s.tokenBudget);
     const html = `<div class="wb-form">
       <div class="wb-form-switch-row">
         <div><strong>启用世界书</strong><small>关闭后暂停注入世界书，保留原有数据</small></div>
@@ -375,13 +377,17 @@
       </div>
       <div class="wb-form-block">
         <div class="wb-form-label is-stacked"><span>单轮上下文预算（Tokens）</span><small>范围 300 ~ 30000，防止挤爆历史聊天</small></div>
-        <div class="wb-preset-row">
-          <button type="button" class="wb-preset-btn${s.tokenBudget === 800 ? ' is-active' : ''}" data-wb-budget="800">精简 800</button>
-          <button type="button" class="wb-preset-btn${s.tokenBudget === 1500 ? ' is-active' : ''}" data-wb-budget="1500">平衡 1500</button>
-          <button type="button" class="wb-preset-btn${s.tokenBudget === 3000 ? ' is-active' : ''}" data-wb-budget="3000">丰富 3000</button>
+        <div class="wb-preset-row" role="group" aria-label="上下文预算档位">
+          <button type="button" class="wb-preset-btn${s.tokenBudget === 800 ? ' is-active' : ''}" data-wb-budget="800" aria-pressed="${s.tokenBudget === 800}">精简 800</button>
+          <button type="button" class="wb-preset-btn${s.tokenBudget === 1500 ? ' is-active' : ''}" data-wb-budget="1500" aria-pressed="${s.tokenBudget === 1500}">平衡 1500</button>
+          <button type="button" class="wb-preset-btn${s.tokenBudget === 3000 ? ' is-active' : ''}" data-wb-budget="3000" aria-pressed="${s.tokenBudget === 3000}">丰富 3000</button>
+          <button type="button" class="wb-preset-btn${initialCustom ? ' is-active' : ''}" data-wb-budget="custom" aria-pressed="${initialCustom}">自定义</button>
         </div>
-        <label>自定义 <input type="number" name="tokenBudget" min="300" max="30000" step="1" value="${s.tokenBudget}" required></label>
-        <small data-wb-han aria-live="polite"></small>
+        <div class="wb-budget-input-row">
+          <input type="number" name="tokenBudget" min="300" max="30000" step="1" inputmode="numeric" value="${s.tokenBudget}" aria-label="单轮上下文预算 Tokens" required>
+          <span class="wb-budget-unit" aria-hidden="true">Tokens</span>
+        </div>
+        <p class="wb-budget-han" data-wb-han aria-live="polite"></p>
       </div>
       <div class="wb-form-block">
         <div class="wb-form-label is-stacked"><span>默认扫描最近消息数</span><small>检查最近几条消息触发关键词（推荐 4 条）</small></div>
@@ -418,16 +424,39 @@
         inp.onchange = () => { inp.nextElementSibling.classList.toggle('on', inp.checked); };
       });
       const budgetInput = form.querySelector('[name=tokenBudget]');
+      const hanEl = form.querySelector('[data-wb-han]');
+      let customMode = initialCustom;
       const syncPresetActive = () => {
         const cur = String(budgetInput.value || '').trim();
-        form.querySelector('[data-wb-han]').textContent = Number(cur)>=300 && Number(cur)<=30000
-          ? '约 '+Math.round(Number(cur)/0.6)+' 汉字，实际以模型窗口为限' : '请输入 300 ~ 30000';
-        form.querySelectorAll('[data-wb-budget]').forEach(el => el.classList.toggle('is-active', el.dataset.wbBudget === cur));
+        const num = cur ? Number(cur) : NaN;
+        const valid = Number.isSafeInteger(num) && num >= 300 && num <= 30000;
+        hanEl.textContent = valid ? '约 ' + Math.round(num / 0.6) + ' 汉字，实际以模型窗口为限' : '请输入 300 ~ 30000 之间的整数';
+        hanEl.classList.toggle('is-error', !valid);
+        const activeCustom = customMode || !isPresetVal(cur);
+        form.querySelectorAll('[data-wb-budget]').forEach(el => {
+          const hit = el.dataset.wbBudget === 'custom' ? activeCustom : !activeCustom && el.dataset.wbBudget === cur;
+          el.classList.toggle('is-active', hit);
+          el.setAttribute('aria-pressed', String(hit));
+        });
       };
       form.querySelectorAll('[data-wb-budget]').forEach(btn => {
-        btn.onclick = () => { budgetInput.value = btn.dataset.wbBudget; syncPresetActive(); };
+        btn.onclick = () => {
+          if (btn.dataset.wbBudget === 'custom') {
+            customMode = true;
+            syncPresetActive();
+            budgetInput.focus();
+            budgetInput.select?.();
+          } else {
+            customMode = false;
+            budgetInput.value = btn.dataset.wbBudget;
+            syncPresetActive();
+          }
+        };
       });
-      budgetInput.oninput = syncPresetActive;
+      budgetInput.oninput = () => {
+        customMode = !isPresetVal(String(budgetInput.value || '').trim());
+        syncPresetActive();
+      };
       syncPresetActive();
     }
   }
@@ -549,7 +578,7 @@
 
   function contentStats(value) {
     const tokens=estimateTokens(patterns.expandMacros(value,previewMacroVars(),false).trim());
-    return {tokens,label:value.length+' 字 · 约 '+tokens+' T'};
+    return {tokens,label:value.length+' / 20000 字 · 约 '+tokens+' T'};
   }
 
   function openEntryModal(bookId, entryId) {
@@ -628,7 +657,7 @@
             ${window.PipiPicker.select([['none','无'],['not_any','出现任意以下词时不触发（排除词）'],['not_all','同时出现全部以下词时不触发'],['and_any','需同时命中任意以下次级词'],['and_all','需同时命中全部以下次级词']],initialSecMode,{name:'secondaryMode',label:'防误触条件',variant:'plain',attrs:{'data-wb-sec-mode':''}})}
           </div>
           <div class="wb-adv-sec-keys" data-wb-sec-wrap${initialConstant || initialSecMode === 'none' ? ' hidden' : ''}>
-            <textarea class="wb-key-input" rows="2" name="secondaryKeys" maxlength="1210" aria-label="辅助条件" placeholder="多个词用逗号隔开，如：速溶, 便利店">${esc(initialSecKeys)}</textarea>
+            <textarea class="wb-key-input" rows="2" name="secondaryKeys" maxlength="1210" aria-label="辅助条件" placeholder="多个词用逗号、顿号或换行隔开，如：速溶、便利店">${esc(initialSecKeys)}</textarea>
           </div>
           <div class="wb-adv-row" data-wb-kw-adv${initialConstant ? ' hidden' : ''}>
             <span>允许被联动唤醒</span>
@@ -937,7 +966,7 @@
       const scope = form.querySelector('[name=scope]').value;
       const payload = { raw: text, name, fallbackName, scope };
       if (new TextEncoder().encode(JSON.stringify({type:'worldbook.import',payload})).length > 16 * 1024 * 1024)
-        throw new Error('导入请求含 JSON 包装不能超过 16 MiB');
+        throw new Error('导入内容含包装超过 16 MiB，请精简后重试');
       const result = await P().act('worldbook.import', payload);
       if (form.isConnected) {
         P().closeModal(false);

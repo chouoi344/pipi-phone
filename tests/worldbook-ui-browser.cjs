@@ -97,6 +97,7 @@ test('世界书 · 空书架、酒馆导入、词条编辑与独立触发预览�
       const file=page.waitForEvent('filechooser');await cmd('import-json');
       await (await file).setFiles({name:'临空市.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(tavern))});
       await loc('#overlay .wb-form').waitFor();assert.match(await loc('#overlay').innerText(),/SillyTavern/);
+      assert.equal(await field('scope').inputValue(),'roles');
       await save();await route('worldbook-detail');
       assert.equal(await loc('#view .wb-tester').count(),0);
       assert.match(await loc('#view .wb-entries').innerText(),/权重 120/);
@@ -114,7 +115,7 @@ test('世界书 · 空书架、酒馆导入、词条编辑与独立触发预览�
       await cmd('create-entry');
       await field('title').fill('港口灯火');
       await field('keys').fill('灯塔');await field('keys').press('Enter');
-      await field('keys').fill('小路，码头,旧街\n港口');
+      await field('keys').fill('小路、码头,旧街\n港口');
       assert.equal(await loc('.wb-kw-chip').count(),4);
       await tap('[data-wb-remove="1"]');assert.equal(await field('keys').inputValue(),'港口');
       await tap('[data-wb-write]');
@@ -131,7 +132,7 @@ test('世界书 · 空书架、酒馆导入、词条编辑与独立触发预览�
       if(width===360)await tap('#overlay > .wb-writer .modal-back');else await page.goBack();
       await writer.waitFor({state:'detached'});await page.evaluate(()=>Pipi.afterOverlayBack());
       assert.equal(await field('content').inputValue(),'夜里，灯塔会亮起。');
-      assert.match(await loc('[data-wb-entry-count]').innerText(),/9 字 · 约 \d+ T/);
+      assert.match(await loc('[data-wb-entry-count]').innerText(),/9 \/ 20000 字 · 约 \d+ T/);
       await shot('edit');
       await tap('.wb-adv-details summary');await field('order').fill('0');await pick('position',2);
       await pick('scanDepth',7);await pick('matchMode',1);await pick('secondaryMode',1);

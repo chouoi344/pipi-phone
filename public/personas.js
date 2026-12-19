@@ -164,7 +164,7 @@
   const camera='<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>';
   function fields(item){
     const {id,createdAt,triViews,...value}=item;
-    return {...value,...references(item),worldbookIds:item.worldbookIds?.slice()};
+    return {...value,userIdentity:item.userIdentity||'',...references(item),worldbookIds:item.worldbookIds?.slice()};
   }
   function personaEdit(id,draft,initial){
     if(!id)return {...draft};
@@ -221,7 +221,7 @@
     let pane;
     if(tab==='setting'){
       pane=group('人设内容',row('核心人设','write',p.prompt,'点击编写性格、背景或导入 TXT',true)+
-        row('我的身份','identity',p.userIdentity,'选填，留空时不发送',true)+
+        row('我的身份','identity',p.userIdentity,'选填，留空则不发给对方',true)+
         row('关联世界书','books',p.worldbookIds?.length?'已选 '+p.worldbookIds.length+' 本':'','未关联'))+
         group('基础信息',row('地区','city',p.city,'未设置'));
     }else if(tab==='visual'){
@@ -245,14 +245,14 @@
       ${button('绑定到已有好友','link-friend',`class="rp-link" ${busy?'disabled':''}`)}</footer>`;
   }
 
-  function editField(key,title,max,placeholder=''){
+  function editField(key,title,max,placeholder='',hint=''){
     const session=editor,value=session.draft[key]||'';
     const input=key==='name'?`<input name="value" maxlength="${max}" value="${esc(value)}" placeholder="填写名字" required>`:
       `<textarea name="value" rows="5" maxlength="${max}" placeholder="${esc(placeholder)}">${esc(value)}</textarea>`;
-    const root=sheet(title,`<div class="rp-field">${input}</div>`,form=>{
+    const root=sheet(title,`<div class="rp-field">${input}${hint?`<p class="rp-field-note">${esc(hint)}</p>`:''}</div>`,form=>{
       const text=form.elements.value.value;
       if(key==='name'&&!text.trim())throw new Error('请填写名字');
-      if(editor===session)session.draft[key]=key==='name'?text.trim():text;
+      if(editor===session)session.draft[key]=key==='name'?text.trim():key==='userIdentity'?(text.trim()?text:''):text;
     });
     root.querySelector('[name=value]').value=value;
   }
@@ -765,7 +765,7 @@
         case 'avatar':avatarMenu();break;
         case 'name':editField('name','修改名字',80);break;
         case 'write':writePrompt();break;
-        case 'identity':editField('userIdentity','我的身份',100000,'选填，留空时不发送');break;
+        case 'identity':editField('userIdentity','我的身份',100000,'例如：你的称呼、职业、与 TA 的关系和背景（选填）','仅对使用此人设卡的好友生效；留空则不会向对方发送你的身份信息。');break;
         case 'books':pickBooks();break;
         case 'city':chooseCity();break;
         case 'picture':picture(el.dataset.group,Number(el.dataset.index));break;

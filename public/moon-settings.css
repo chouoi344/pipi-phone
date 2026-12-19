@@ -76,6 +76,15 @@ html[data-skin="moon"] .view .lm-lock-btn.locked {
   color: var(--moon-accent);
   font-weight: 600;
 }
+html[data-skin="moon"] .view .life-memory-lock {
+  background: var(--moon-selected);
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] .view .life-memory-badge.is-forgotten,
+html[data-skin="moon"] .view .lm-tag.is-forgotten {
+  background: rgba(251,224,214,.84);
+  color: var(--moon-danger);
+}
 html[data-skin="moon"] #view #lm-search-input,
 html[data-skin="moon"] .phone-shell > .view-stack-layer #lm-search-input,
 html[data-skin="moon"] #view .engine-content .lm-actions .secondary-btn,
@@ -653,6 +662,9 @@ html[data-skin="moon"] #overlay .usage-detail-error {
   color: var(--moon-danger);
   background: rgba(251,224,214,.84);
 }
+html[data-skin="moon"] .view .usage-log-error {
+  color: var(--moon-danger);
+}
 html[data-skin="moon"] .view .usage-io .output,
 html[data-skin="moon"] .view .usage-metric-label .output {
   color: var(--moon-muted);
@@ -985,8 +997,6 @@ html[data-skin="moon"] .view .wb-card,
 html[data-skin="moon"] .view .wb-tester,
 html[data-skin="moon"] .view .wb-detail-banner,
 html[data-skin="moon"] .view .wb-entry-card,
-html[data-skin="moon"] .view .wb-bind-global-row,
-html[data-skin="moon"] #overlay .wb-bind-global-row,
 html[data-skin="moon"] .view .ref-grid,
 html[data-skin="moon"] .view .sched-weather-banner,
 html[data-skin="moon"] .view .sched-outfit-card,
@@ -1013,12 +1023,15 @@ html[data-skin="moon"] .view .wb-tester-tok,
 html[data-skin="moon"] .view .wb-tag-muted,
 html[data-skin="moon"] .view .wb-search-empty,
 html[data-skin="moon"] #overlay .wb-form-tip,
-html[data-skin="moon"] #overlay .wb-bind-global-row small,
-html[data-skin="moon"] #overlay .wb-choice-sub,
+html[data-skin="moon"] #overlay .wb-budget-unit,
+html[data-skin="moon"] #overlay .wb-budget-han,
 html[data-skin="moon"] #overlay .wb-form-label small,
 html[data-skin="moon"] #overlay .wb-form-switch-row small,
 html[data-skin="moon"] .view .memory-meta {
   color: var(--moon-muted);
+}
+html[data-skin="moon"] #overlay .wb-budget-han.is-error {
+  color: var(--moon-danger);
 }
 html[data-skin="moon"] .view .wb-quick-btn,
 html[data-skin="moon"] .view .wb-scope-pill,

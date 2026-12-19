@@ -94,7 +94,7 @@
 .usage-log-title b{font-size:14px;font-weight:500;overflow-wrap:anywhere}
 .usage-log-title time{font-size:10px;color:#62676f;white-space:nowrap;font-variant-numeric:tabular-nums}
 .usage-log-model{display:block;color:#62676f;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:6px;line-height:1.4}
-.usage-log-error{display:block;font-size:11px;color:#a74b3c;margin-top:6px;overflow-wrap:anywhere}
+.usage-log-error{display:block;font-size:12px;line-height:1.45;color:#9a3b2e;margin-top:6px;overflow-wrap:anywhere}
 .usage-empty{background:#fff;border-radius:12px;text-align:center;padding:40px 16px;font-size:13px;color:#62676f;margin:12px 0}
 #overlay.has-usage-sheet{background:rgba(0,0,0,.4);pointer-events:auto}
 #overlay>.usage-sheet{height:auto;max-height:82%;align-self:flex-end;border-radius:14px 14px 0 0;padding-top:0;background:#f7f7f7;animation:slide-up .16s ease-out}
@@ -113,7 +113,7 @@
 .usage-detail-row:last-child{border:0}
 .usage-detail-row>span:first-child{color:#62676f;flex-shrink:0}
 .usage-detail-row>span:last-child{text-align:right;overflow-wrap:anywhere;min-width:0}
-.usage-detail-error{background:#fff2ef;color:#aa5a4c;border-radius:9px;margin:12px;padding:15px;font-size:13px;line-height:1.8;overflow-wrap:anywhere}
+.usage-detail-error{background:#fff2ef;color:#9a3b2e;border-radius:9px;margin:12px;padding:15px;font-size:13px;line-height:1.8;overflow-wrap:anywhere}
 .usage-detail-error b{display:block;font-weight:500;margin-bottom:3px}
 .usage-info{padding:12px 20px 20px;font-size:14px;line-height:1.9;color:#666}
 .usage-info p{margin:10px 0}

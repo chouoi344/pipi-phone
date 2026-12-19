@@ -2,11 +2,11 @@
   --wb-blue:#638ec4;--wb-green:#50a686;--wb-blue-ink:#345e93;--wb-green-ink:#25684e;
   --wb-blue-bg:#ebf3fc;--wb-green-bg:#e6f5ee;--wb-primary:#16865a
 }
-html[data-skin=moon] .wb-page,html[data-skin=moon] .wb-entry-form,html[data-skin=moon] .wb-header{
+html[data-skin=moon] .wb-page,html[data-skin=moon] .wb-entry-form,html[data-skin=moon] .wb-header,html[data-skin=moon] .wb-preview-sheet{
   --wb-blue:#7896af;--wb-green:#7b9e75;--wb-blue-ink:#405f7b;--wb-green-ink:#405f3e;
   --wb-blue-bg:#e9eff5;--wb-green-bg:#e8efdf;--wb-primary:#526f52
 }
-html[data-skin=waterdrop] .wb-page,html[data-skin=waterdrop] .wb-entry-form,html[data-skin=waterdrop] .wb-header{
+html[data-skin=waterdrop] .wb-page,html[data-skin=waterdrop] .wb-entry-form,html[data-skin=waterdrop] .wb-header,html[data-skin=waterdrop] .wb-preview-sheet{
   --wb-blue:#527fa8;--wb-green:#398874;--wb-blue-ink:#244e71;--wb-green-ink:#155c4e;
   --wb-blue-bg:rgba(226,242,255,.85);--wb-green-bg:rgba(222,248,237,.85);--wb-primary:#305b5b
 }
@@ -152,9 +152,14 @@ html[data-skin=waterdrop] #overlay>.wb-preview-sheet{background:var(--wd-sheet-f
 .wb-form-switch-row small{display:block;margin-top:2px;font-size:12px;line-height:1.45;color:var(--ui-secondary,#888)}
 .wb-check-toggle{min-width:44px;min-height:44px;justify-content:center;position:relative;display:inline-flex;align-items:center;flex:none}
 .wb-check-toggle input{position:absolute;opacity:0;width:1px;height:1px}
-.wb-preset-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-gap:8px;margin-bottom:8px}
-.wb-preset-btn{min-height:44px;padding:8px 6px;border:1px solid rgba(0,0,0,.09);border-radius:10px;background:#fff;color:var(--ink);font-size:13px;font-weight:500;transition:background-color .16s ease,border-color .16s ease,color .16s ease}
+.wb-preset-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-gap:8px;margin-bottom:10px}
+.wb-preset-btn{min-height:44px;padding:8px 10px;border:1px solid rgba(0,0,0,.09);border-radius:10px;background:#fff;color:var(--ink);font-size:13.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background-color .16s ease,border-color .16s ease,color .16s ease}
 .wb-preset-btn.is-active{border-color:var(--ui-primary,var(--accent));background:var(--accent-soft);color:var(--accent-dark);font-weight:600}
+.wb-budget-input-row{position:relative;display:flex;align-items:center}
+.wb-budget-input-row input[type="number"]{padding-right:64px;font-variant-numeric:tabular-nums}
+.wb-budget-unit{position:absolute;right:12px;font-size:12.5px;color:var(--ui-secondary,#777);pointer-events:none}
+.wb-budget-han{margin:6px 2px 0;font-size:12.5px;line-height:1.5;color:var(--ui-secondary,#666);font-variant-numeric:tabular-nums}
+.wb-budget-han.is-error{color:var(--danger,#c03939)}
 .wb-swatches{display:flex;flex-wrap:wrap;align-items:center;margin:-4px 0 0 -4px}
 .wb-swatches>:not([hidden]){margin:4px 0 0 4px}
 @media(max-width:360px){
@@ -205,10 +210,6 @@ html[data-skin=moon] body #overlay > .page-editor.wb-writer .modal-form .modal-h
 .wb-adv-row[data-wb-kw-adv]>.pipi-picker-field{width:100%;margin-top:6px}
 .wb-adv-row[data-wb-kw-adv] .pipi-picker-value{white-space:normal;overflow-wrap:anywhere;line-height:1.5}
 .wb-adv-sec-keys{margin-top:10px}
-.wb-bind-global-row{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;margin-top:6px;border-radius:10px;background:#f5f6f8;font-size:14px;color:var(--ink)}
-.wb-bind-global-row > span{min-width:0;overflow-wrap:anywhere}
-.wb-bind-global-row small{flex:none;margin-left:10px;font-size:12px;color:var(--ui-secondary,#777)}
-.wb-choice-sub{display:block;font-size:12px;color:var(--ui-secondary,#888);margin-top:2px}
 
 /* 纯净水滴皮肤专属适配 */
 html[data-skin="waterdrop"] #view .wb-search-bar .search-input-wrap,
@@ -241,9 +242,11 @@ html[data-skin="waterdrop"] #overlay .wb-key-input{border:1px solid rgba(255,255
 html[data-skin="waterdrop"] #overlay .wb-preset-btn{border:1px solid rgba(255,255,255,.32);border-top-color:rgba(255,255,255,.84);border-radius:999px;background:rgba(255,255,255,.42);color:var(--wd-ink)}
 html[data-skin="waterdrop"] #overlay .wb-preset-btn.is-active{border-color:rgba(44,91,102,.48);background:rgba(44,91,102,.14);color:var(--ui-link)}
 html[data-skin="waterdrop"] #overlay .wb-adv-details{border:1px solid rgba(255,255,255,.28);border-top-color:rgba(255,255,255,.82);border-radius:18px;background:rgba(255,255,255,.30)}
-html[data-skin="waterdrop"] #overlay .wb-bind-global-row{border:1px solid rgba(255,255,255,.28);border-top-color:rgba(255,255,255,.82);border-radius:14px;background:rgba(255,255,255,.34)}
 html[data-skin="waterdrop"] #overlay > .page-editor:not(.pt-settings-sheet):not(.model-sheet):not(.usage-sheet):not(.contact-remark-editor):not(.chat-background-editor):not(.classic-entry-sheet):not(.skin-activation-sheet):not(.life-view-dialog) .wb-form,
 html[data-skin="waterdrop"] #overlay .modal-parent-underlay > .page-editor:not(.pt-settings-sheet):not(.model-sheet):not(.usage-sheet):not(.contact-remark-editor):not(.chat-background-editor):not(.classic-entry-sheet):not(.skin-activation-sheet):not(.life-view-dialog) .wb-form{padding:14px 16px;border:1px solid rgba(255,255,255,.34);border-top-color:rgba(255,255,255,.92);border-bottom-color:rgba(255,255,255,.46);border-radius:22px;background:var(--wd-sheet-fill);-webkit-backdrop-filter:var(--wd-card-blur);backdrop-filter:var(--wd-card-blur);box-shadow:var(--wd-card-shadow)}
 html[data-skin="waterdrop"] #overlay .wb-form-switch-row small,
 html[data-skin="waterdrop"] #overlay .wb-form-label small,
-html[data-skin="waterdrop"] #overlay .wb-form-tip{color:#1c3030}
+html[data-skin="waterdrop"] #overlay .wb-form-tip,
+html[data-skin="waterdrop"] #overlay .wb-budget-unit,
+html[data-skin="waterdrop"] #overlay .wb-budget-han{color:#1c3030}
+html[data-skin="waterdrop"] #overlay .wb-budget-han.is-error{color:#982d35}

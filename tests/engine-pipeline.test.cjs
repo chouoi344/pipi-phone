@@ -38,10 +38,11 @@ test('自然分段保留内部换行，150和151个Unicode码点没有整段切�
   const splitLimit='😀'.repeat(147)+'。好。';assert.equal([...splitLimit].length,150);assert.equal(D.split(splitLimit).length,2);
   const overLimit='😀'+splitLimit;assert.deepEqual(D.split(overLimit),[overLimit]);
 });
-test('长短回复都遵守分段词与清理规则，关闭后保留原文',()=>{
+test('阈值内分段清理，超过阈值或关闭后保留原文',()=>{
   assert.deepEqual(D.split('你好。还好吗？！最后一句',{splitMode:'words',splitWords:'。\n？！'}),['你好','还好吗','最后一句']);
   assert.deepEqual(D.split('你好。再见。',{cleanupPattern:'[。]'}),['你好','再见']);
-  const long='一'.repeat(151)+'。';assert.deepEqual(D.split(long,{cleanupPattern:'[。]'}),['一'.repeat(151)]);
+  const long='一'.repeat(151)+'。';assert.deepEqual(D.split(long,{cleanupPattern:'[。]'}),[long]);
+  assert.deepEqual(D.split('一'.repeat(149)+'。',{cleanupPattern:'[。]'}),['一'.repeat(149)]);
   assert.deepEqual(D.split('你好。再见。',{enabled:false,cleanupPattern:'[。]'}),['你好。再见。']);
 });
 test('内容清理直接填写中文标点时逐个删除，按原文断句且丢弃清空的片段',()=>{
@@ -66,7 +67,7 @@ test('内容清理兼容自定义正则，长句有软停顿、无匹配或关�
   assert.deepEqual(D.split(text,{cleanupPattern:'.'}),[]);
   assert.deepEqual(D.split(text,{cleanupPattern:''}),['你好，来了。','还好吗？']);
   assert.deepEqual(D.split(text,{enabled:false,cleanupPattern:'，。'}),[text]);
-  assert.deepEqual(D.split(text,{noSplitAbove:5,cleanupPattern:'，。'}),['你好来了还好吗？']);
+  assert.deepEqual(D.split(text,{noSplitAbove:5,cleanupPattern:'，。'}),[text]);
   assert.deepEqual(D.split(text,{sentencePattern:'unmatched',cleanupPattern:'，。'}),[text]);
   assert.deepEqual(D.split('，。',{cleanupPattern:'，。'}),[]);
   assert.throws(()=>R.apply(f.state(),'segments',{cleanupPattern:'['}),/正则表达式无效/);
@@ -80,7 +81,8 @@ test('长回复合并短句，段落、Emoji、分段词和英文词保留完整
   const family='👨‍👩‍👧‍👦'.repeat(30);
   assert.deepEqual(D.split(family),[family]);
   const custom='甲'.repeat(180)+'<END>乙<END>丙';
-  assert.deepEqual(D.split(custom,{splitMode:'words',splitWords:'<END>'}),['甲'.repeat(180),'乙','丙']);
+  assert.deepEqual(D.split(custom,{splitMode:'words',splitWords:'<END>'}),[custom]);
+  assert.deepEqual(D.split(custom,{noSplitAbove:custom.length,splitMode:'words',splitWords:'<END>'}),['甲'.repeat(180),'乙','丙']);
   assert.deepEqual(D.split('a[+]b[+]c',{splitMode:'words',splitWords:'[+]'}),['a','b','c']);
   assert.deepEqual(D.split('good morning everyone again',{noSplitAbove:9}),['good morning everyone again']);
 });
@@ -96,6 +98,8 @@ test('分段间隔和等待上限按声明计算',()=>{
 });
 test('所有角色事件可见，现实账本和其他好友人设不可见',async()=>{
   const f=fixture({messages:[m('1','user','早上好'),m('2','assistant','早'),m('3','system','pat',{createdAt:8*3600000,meta:{kind:'pat',author:'me',target:'role'}}),m('4','user','红包',{type:'redpacket',createdAt:8*3600000+1000,meta:{amountCents:1234,note:'开心',transactionId:'t'}}),m('5','user','',{type:'voice',createdAt:8*3600000+2000,meta:{transcript:'语音正文'}}),m('6','system','secret recalled',{createdAt:8*3600000+3000,meta:{kind:'recalled',recalledText:'SECRET_RECALLED'}}),m('7','user','回复',{createdAt:8*3600000+4000,meta:{quote:{sender:'assistant',content:'引'.repeat(90)}}}),m('8','user','IMAGE_DATA',{type:'image',createdAt:8*3600000+5000}),m('8a','assistant','后来'),m('8b','user','现在呢'),m('9','user','SECRET_OTHER_MESSAGE',{roleId:'other',createdAt:8*3600000+6000})]});
+  f.state().roles[0].rolePersonaId='bound';
+  f.state().rolePersonas=[{id:'bound',prompt:'只知道甲',userIdentity:'本会话人设'},{id:'other-bound',prompt:'SECRET_OTHER_ROLE',userIdentity:'SECRET_OTHER_PERSONA'}];
   f.state().wallet.transactions.push({id:'t',status:'refunded'});
   await P.run(f.opts);const text=JSON.stringify(f.requests[0].messages);
   for(const value of ['[系统记录] 用户拍了拍角色','12.34元','已退还','（语音）','用户撤回了一条消息','当前时间：2026-11-15 星期日 17:00','用户发了一张图片，你看不到内容','本会话人设'])assert.ok(text.includes(value),value);
@@ -145,8 +149,8 @@ test('summary compression retains before_char and after_char worldbooks in the f
   assert.ok(system.content.indexOf('AFTER_CHAR_LAW_夜间禁航')>system.content.indexOf('# 角色设定'));
   assert.deepEqual(f.state().messages,before);
 });
-test('摘要失败按整轮丢弃，保留轮次仍超容量就不发送',async()=>{
-  const f=fixture({capacity:500,messages:[m('1','user','旧'.repeat(500)),m('2','assistant','旧答'.repeat(500)),...protectedRecent(),m('3','user','最新'.repeat(1500))]});
+test('摘要失败后原话仍超容量就不发送',async()=>{
+  const f=fixture({capacity:1100,messages:[m('1','user','旧'.repeat(500)),m('2','assistant','旧答'.repeat(500)),...protectedRecent(),m('3','user','最新'.repeat(200))]});
   const call=f.api.call;f.api.call=async(s,r)=>{if(r.purpose==='compress')throw new Error('isolated compression failure');return call(s,r);};
   const before=structuredClone(f.state().messages);
   await assert.rejects(P.run(f.opts),{code:'CONTEXT_LIMIT'});
@@ -216,9 +220,11 @@ test('每阶段钩子顺序固定，打断后不保存摘要或执行动作',asy
 test('压缩与压缩失败回退保留组装钩子注入的消息和最近原话修改',async()=>{
   const module={id:'compression-hooks-test',name:'隔离钩子',description:'',settings:[],hooks:{afterAssemble(ctx){ctx.messages.push({role:'system',content:'AFTER_ASSEMBLE_INJECTION'});const current=ctx.messages.find(m=>typeof m.content==='string'&&m.content.includes('当前问题'));current.content+='|HOOK_EDIT';},beforeCompress(ctx){ctx.messages.push({role:'system',content:'BEFORE_COMPRESS_INJECTION'});}},tools:[],jobs:[],data:'compression-hooks-test',page:null};R.modules.push(module);
   try{for(const failCompression of [false,true]){
-    const f=fixture({capacity:1700,messages:[m('1','user','旧'.repeat(1000)),m('2','assistant','旧答'.repeat(1000)),...protectedRecent(),m('3','user','当前问题')]}),call=f.api.call;
+    const f=fixture({capacity:2700,messages:[m('1','user','旧'.repeat(1000)),m('2','assistant','旧答'.repeat(1000)),...protectedRecent(),m('3','user','当前问题')]}),call=f.api.call;
     if(failCompression)f.api.call=async(s,r)=>{if(r.purpose==='compress')throw new Error('isolated failure');return call(s,r);};
     await P.run(f.opts);const sent=f.requests.at(-1).messages,body=JSON.stringify(sent);for(const text of ['AFTER_ASSEMBLE_INJECTION','BEFORE_COMPRESS_INJECTION','当前问题|HOOK_EDIT'])assert.ok(body.includes(text),text);assert.equal(sent.filter(message=>message.role==='system').length,1);
+    if(failCompression){assert.match(body,/旧答/);assert.equal(f.state().engine.data.compression.lastError.message,'isolated failure');}
+    else assert.match(body,/保留的旧事/);
   }}finally{R.modules.pop();}
 });
 test('声明新增模块可直接列出、保存，错误类型与范围被拒绝',()=>{
@@ -365,18 +371,18 @@ test('仅允许已执行动作的自主活动无正文结束，空推理不能�
 });
 
 
-test('整理模型自身容量不足时记录失败并截断历史，不发送超限摘要请求',async()=>{
+test('整理模型自身容量不足时记录失败，不截断历史或发送超限请求',async()=>{
   const f=fixture({capacity:650,messages:[m('1','user','旧'.repeat(1500)),m('2','assistant','旧答'.repeat(1500)),...protectedRecent(),m('3','user','当前问题')]});
   f.api.resolve=()=>f.config;
-  await P.run(f.opts);
+  await assert.rejects(P.run(f.opts),{code:'CONTEXT_LIMIT'});
   assert.equal(f.requests.some(r=>r.purpose==='compress'),false);
   assert.equal(f.state().engine.summaries.r,undefined);
   assert.match(f.state().engine.data.compression.lastError.message,/对话容量/);
-  assert.ok(JSON.stringify(f.requests[0].messages).includes('当前问题'));
+  assert.equal(f.requests.length,0);assert.equal(f.state().messages.at(-1).content,'当前问题');
 });
 
 test('自动识别容量在首轮压缩、整理预算和实际聊天请求中一致生效',async t=>{
-  // 留出新版固定规则的容量；旧历史仍超过预算，继续验证整轮裁剪。
+  // Too little room for even one summary round must block a gapped chat.
   const Models=require('../lib/engine/models.cjs'),Providers=require('../lib/providers.cjs'),Catalog=require('../lib/engine/model-catalog.cjs');
   Catalog.resetCache();t.after(()=>Catalog.resetCache());
   t.mock.method(globalThis,'fetch',async url=>{
@@ -392,12 +398,18 @@ test('自动识别容量在首轮压缩、整理预算和实际聊天请求中�
   state.settings.ai.models=['chat','summary'].map(id=>({id,sourceId:'source',kind:'chat',model:'auto-pipeline-'+id,capabilities:['text'],maxContextTokens:0,extraBody:{}}));
   state.settings.ai.assign.compress='summary';state.settings.ai.assign.chatFallbacks=[];
   const savedModels=structuredClone(state.settings.ai.models);
-  assert.equal(await P.run({...f.opts,modelApi:Models}),'已回复');
-  assert.equal(requests.length,1);assert.equal(requests[0].config.maxContextTokens,1500);assert.equal(requests[0].config.capacity.source,'metadata');
-  assert.ok(P.estimate(requests[0].body.messages)<=1500*R.values(state,'compression').triggerRatio);
-  assert.ok(JSON.stringify(requests[0].body.messages).includes('当前问题'));assert.ok(!JSON.stringify(requests[0].body.messages).includes('旧答'));
+  await assert.rejects(P.run({...f.opts,modelApi:Models}),{code:'CONTEXT_LIMIT'});
+  assert.equal(requests.length,0);
   assert.match(state.engine.data.compression.lastError.message,/对话容量/);assert.equal(state.engine.summaries.r,undefined);
   assert.deepEqual(state.settings.ai.models,savedModels);
+  state.settings.ai.models[1].maxContextTokens=16000;
+  assert.equal(await P.run({...f.opts,modelApi:Models}),'已回复');
+  assert.deepEqual(requests.map(r=>r.config.maxContextTokens),[16000,1500]);
+  const chat=requests[1];assert.equal(chat.config.capacity.source,'metadata');
+  assert.ok(P.estimate(chat.body.messages)<=1500*R.values(state,'compression').triggerRatio);
+  assert.match(JSON.stringify(requests[0].body.messages),/旧答/);
+  assert.match(JSON.stringify(chat.body.messages),/当前问题/);assert.doesNotMatch(JSON.stringify(chat.body.messages),/旧答/);
+  assert.equal(state.engine.summaries.r.coveredMessageId,'2');
 });
 
 test('工具结果超过真实容量时保留完整动作且不发第二次请求',async()=>{
@@ -744,14 +756,18 @@ test('默认第71轮先分批整理，下一轮不重复发送已整理的编号
   await P.run(f.opts);
   assert.deepEqual(f.requests.slice(1).map(r=>r.purpose),['compress','chat']);
   const saved=f.state().engine.summaries.r;
-  assert.equal(saved.coveredMessageId,'a12');
+  assert.equal(saved.coveredMessageId,'a1');
   const compact=JSON.stringify(f.requests[1].messages),recent=JSON.stringify(f.requests[2].messages);
   for(let i=1;i<=70;i++)for(const text of ['约定编号#'+i+'#','确认#'+i+'#']){
-    assert.equal(compact.includes(text),i<=12);assert.equal(recent.includes(text),i>12);
+    assert.equal(compact.includes(text),i<=1);assert.equal(recent.includes(text),i>1);
   }
   assert.match(recent,/保留的旧事/);
   f.state().messages.push(m('a71','assistant','好'),m('u72','user','第72轮'));
-  await P.run(f.opts);assert.equal(f.requests.length,4);assert.doesNotMatch(JSON.stringify(f.requests.at(-1).messages),/约定编号#1#/);
+  await P.run(f.opts);assert.deepEqual(f.requests.slice(3).map(r=>r.purpose),['compress','chat']);
+  assert.equal(f.state().engine.summaries.r.coveredMessageId,'a2');
+  assert.match(JSON.stringify(f.requests[3].messages),/约定编号#2#/);
+  assert.doesNotMatch(JSON.stringify(f.requests.slice(3).map(r=>r.messages)),/约定编号#1#/);
+  assert.doesNotMatch(JSON.stringify(f.requests.at(-1).messages),/约定编号#2#/);
 });
 test('指定轮数摘要失败不越过遗漏的旧消息，关闭上限不按轮数触发',async()=>{
   const f=fixture({messages:[m('1','user','约定星号'),m('2','assistant','是的'),m('3','user','下一轮')]});

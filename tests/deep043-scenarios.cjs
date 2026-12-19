@@ -2,6 +2,101 @@
 'use strict';
 // Independent cross-page checks. All HTTP/DOM fixture mutations target the
 // harness's disposable account; controlled provider responses are explicit mocks.
+async function personaDraft({assert,click,fill,wait,evaluate,key,snap}){
+  await click('[data-action=role-personas]');
+  const action=name=>'#view [data-rp-action="'+name+'"]';
+  await click(action('create-menu'));await click('#overlay [data-sheet="0"]');
+  const field=async(name,value)=>{
+    await click(action(name));await fill('.rp-sheet [name=value]',value);
+    await click('.rp-sheet .modal-submit');await wait('!document.querySelector(".rp-sheet")');
+  };
+  const closeWriter=async()=>{
+    await click('.rp-writer [data-close]');await wait('!document.querySelector(".rp-writer")');
+  };
+  await field('name','QA043 Persona');
+  await click(action('write'));await fill('.rp-writer [name=prompt]','QA043 original persona');await closeWriter();
+  await click(action('save'));
+  const find='Pipi.getState().rolePersonas.find(p=>p.name==="QA043 Persona")';
+  await wait('!!'+find);
+  const original=await evaluate(find),id=original.id;
+  assert.equal(original.prompt,'QA043 original persona');assert.equal(original.userIdentity,'');
+  await field('identity','QA043 UNSAVED_IDENTITY');
+  await click(action('write'));await fill('.rp-writer [name=prompt]','QA043 UNSAVED_PERSONA');
+  await evaluate('window.__qa043Persona=document.querySelector(".rp-writer [name=prompt]")');
+  for(const way of ['cancel','escape','history']){
+    // The nested confirmation now belongs to replacing an existing draft
+    // with TXT. Deletion moved to the library card menu.
+    // Supply a synthetic file in the same click, before a headless browser
+    // can dismiss the native chooser and remove the temporary file input.
+    await evaluate('document.addEventListener("click",function pick(event){const input=event.target;if(!input.matches("input[type=file]"))return;document.removeEventListener("click",pick,true);event.preventDefault();const data=new DataTransfer();data.items.add(new File(["replacement"],"sample.txt",{type:"text/plain"}));input.files=data.files;input.dispatchEvent(new Event("change"));},true)');
+    await click('#rp-upload');
+    await wait('!!document.querySelector("#alert-confirm")');
+    assert.equal(await evaluate('document.querySelector(".modal-parent-underlay[inert] [name=prompt]")===window.__qa043Persona'),true);
+    for(let tab=0;tab<4;tab++){
+      await key('Tab');assert.equal(await evaluate('!!document.activeElement.closest(".modal-parent-underlay")'),false);
+    }
+    if(way==='cancel')await click('.alert-actions [data-close]');
+    if(way==='escape')await key('Escape');
+    if(way==='history')await evaluate('history.back()');
+    await wait('!!document.querySelector("#overlay > .rp-writer")&&!document.querySelector("#alert-confirm")');
+    assert.equal(await evaluate('window.__qa043Persona===document.querySelector(".rp-writer [name=prompt]")'),true);
+    assert.equal(await evaluate('window.__qa043Persona.value'),'QA043 UNSAVED_PERSONA');
+    assert.deepEqual(await evaluate(find),original);
+  }
+  await snap('persona-restored-after-three-cancels');await closeWriter();
+  await click('#view .back-btn');await wait('!!document.querySelector("#alert-confirm")');
+  await click('.alert-actions [data-close]');await wait('!document.querySelector("#alert-confirm")');
+  assert.deepEqual(await evaluate(find),original);
+  await click(action('identity'));assert.equal(await evaluate('document.querySelector(".rp-sheet [name=value]").value'),'QA043 UNSAVED_IDENTITY');
+  await key('Escape');await wait('!document.querySelector(".rp-sheet")');
+  await click(action('save'));await wait(find+'.prompt==="QA043 UNSAVED_PERSONA"');
+  assert.equal((await evaluate(find)).userIdentity,'QA043 UNSAVED_IDENTITY');
+  await click('#view .back-btn');
+  const deletion=async()=>{
+    await click('[data-rp-action=menu][data-id="'+id+'"]');await click('#overlay [data-sheet="2"]');
+    await wait('!!document.querySelector("#alert-confirm")');
+  };
+  await deletion();await key('Escape');await wait('!document.querySelector("#alert-confirm")');
+  assert.equal((await evaluate(find)).id,id);
+  await deletion();await click('#alert-confirm');await wait('!'+find);
+  assert.equal(await evaluate('!!document.querySelector(".page-editor")'),false);
+}
+
+// Direct execution exercises the archive editor in isolation. The combined
+// headless suite supplies its own account and runs the same scenario below.
+if(require.main===module)require('node:test')('rolePersonas draft, nested focus, cancellation, save and delete',async t=>{
+  const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os');
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'pipi-persona-'));
+  let app,browser;
+  t.after(async()=>{
+    try{await browser?.close();}
+    finally{try{await app?.close();}finally{await fs.rm(dir,{recursive:true,force:true,maxRetries:3});}}
+  });
+  app=require('../scripts/sample-data.cjs').createApp({host:'127.0.0.1',port:0,dataDir:dir,mediaTimers:false,providerUrlAllowlist:[]});
+  const {port}=await app.listen(),origin='http://127.0.0.1:'+port;
+  browser=await require(process.env.PIPI_PLAYWRIGHT_MODULE||'playwright').chromium.launch({executablePath:process.env.PIPI_BROWSER_EXECUTABLE});
+  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce',serviceWorkers:'block'});
+  page.setDefaultTimeout(6000);
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  const setup=await page.request.post(origin+'/api/setup',{headers:{Origin:origin},data:{displayName:'隔离测试',password:'Persona-test-only-2026!'}});
+  assert.equal(setup.status(),200);
+  await page.goto(origin);
+  const click=selector=>page.locator(selector).click();
+  await click('[data-nav=discover]');
+  await personaDraft({assert,click,fill:(s,v)=>page.locator(s).fill(v),evaluate:s=>page.evaluate(s),
+    key:k=>page.keyboard.press(k),wait:async expression=>{
+      const end=Date.now()+6000;
+      while(!await page.evaluate(expression)){
+        assert.ok(Date.now()<end,'等待超时 '+expression);
+        await page.waitForTimeout(40);
+      }
+    },snap:async name=>{
+      if(process.env.PIPI_VALIDATION_DIR)await page.screenshot({path:path.join(process.env.PIPI_VALIDATION_DIR,name+'.png')});
+    }});
+  assert.deepEqual(errors,[]);
+});
+
 module.exports=async function deep043Scenarios(t){
   const {assert,command,evaluate,wait,click,fill,capture,check,delay,metrics,deviceScaleFactor,onCDP,out}=t;
   await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor,mobile:true});
@@ -102,10 +197,9 @@ module.exports=async function deep043Scenarios(t){
   await check('v043 comment browser back removes editor and never submits discarded text',async()=>guarded('moment-comment-back',async()=>{
     await root('discover');await click('[data-action=moments]');const id=await evaluate('Pipi.getState().moments[0].id');await click('[data-moment-id="'+id+'"] .moment-actions summary');await click('[data-comment="'+id+'"]');await fill('.moment-comment-bar [name=content]','QA043_DISCARDED_COMMENT');await evaluate('history.back()');await wait('document.querySelector("#view").dataset.route!=="moments"');assert.equal(await evaluate('!!document.querySelector(".moment-comment-bar")'),false);assert.equal(await evaluate('Pipi.getState().moments.some(m=>m.comments.some(c=>c.content==="QA043_DISCARDED_COMMENT"))'),false);await snap('moment-comment-back');
   }));
-  await check('v043 persona nested deletion cancel Escape and browser Back retain actual draft nodes',async()=>guarded('persona-stack',async()=>{
-    await settings();await click('[data-action=personas]');await click('[data-action=add-persona]');await fill('[name=name]','QA043 Persona');await fill('[name=prompt]','QA043 original persona');await click('.modal-submit');await wait('!document.querySelector(".page-editor")');const id=await evaluate('Pipi.getState().personas.find(p=>p.name==="QA043 Persona").id');await click('[data-edit-persona="'+id+'"]');await fill('[name=prompt]','QA043 UNSAVED_PERSONA');await evaluate('window.__qa043Persona=document.querySelector("[name=prompt]")');
-    for(const way of ['cancel','escape','history']){await click('#delete-persona');await wait('!!document.querySelector("#alert-confirm")');assert.equal(await evaluate('!!document.querySelector(".modal-parent-underlay[inert] [name=prompt]")'),true,'confirmation visibly retains inert parent editor');for(let tab=0;tab<4;tab++){await key('Tab');assert.equal(await evaluate('!!document.activeElement.closest(".modal-parent-underlay")'),false,'Tab may not enter underlying editor');}if(way==='cancel')await button('取消');if(way==='escape')await key('Escape');if(way==='history')await evaluate('history.back()');await wait('!!document.querySelector("#delete-persona")');assert.equal(await evaluate('window.__qa043Persona===document.querySelector("[name=prompt]")'),true);assert.equal(await evaluate('document.querySelector("[name=prompt]").value'),'QA043 UNSAVED_PERSONA');assert.equal(await evaluate('Pipi.getState().personas.find(p=>p.id==='+JSON.stringify(id)+').prompt'),'QA043 original persona');}
-    await snap('persona-restored-after-three-cancels');await click('.modal-submit');await wait('!document.querySelector(".page-editor")');assert.equal(await evaluate('Pipi.getState().personas.find(p=>p.id==='+JSON.stringify(id)+').prompt'),'QA043 UNSAVED_PERSONA');await click('[data-edit-persona="'+id+'"]');await click('#delete-persona');await click('#alert-confirm');await wait('!Pipi.getState().personas.some(p=>p.id==='+JSON.stringify(id)+')');assert.equal(await evaluate('!!document.querySelector(".page-editor")'),false);
+  await check('v043 rolePersona draft survives nested cancel Escape and Back with focus isolation',async()=>guarded('persona-stack',async()=>{
+    await root('discover');
+    await personaDraft({assert,click,fill,wait,evaluate,key,snap});
   }));
 
   await check('v043 receipt unchecked invalid draft does not block valid selected entry',async()=>guarded('receipt-excluded',async()=>{

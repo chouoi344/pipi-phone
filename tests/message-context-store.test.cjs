@@ -140,6 +140,71 @@ test('100 轮紧预算，显式读回头尾窗口间缺段，真实摘要终点�
   assert.ok(JSON.parse(row.json).content.startsWith('A'+(rawRows[0]-1)+'号'));
 });
 
+for(const scenario of ['400 缩窗','直接切备','缩窗补齐失败','首批提交后失败','固定成本过高'])test('已提交摘要与每一包原话连续：'+scenario,async t=>{
+  const P=require('../lib/engine/pipeline.cjs'),http=require('node:http');
+  const packets=[],partial=scenario==='首批提交后失败',failed=partial||scenario==='缩窗补齐失败',fixed=scenario==='固定成本过高',fallback=scenario==='直接切备';
+  const numbers=(body,letter)=>[...JSON.stringify(body.messages).matchAll(new RegExp(letter+'(\\d+)号','g'))].map(m=>Number(m[1]));
+  const server=http.createServer(async(req,res)=>{
+    const chunks=[];for await(const chunk of req)chunks.push(chunk);
+    const body=JSON.parse(Buffer.concat(chunks)),rows=numbers(body,'Q');
+    const saved=f.readers.getMetadata().engine.summaries[f.role.id];
+    packets.push({body,end:f.values.answers.indexOf(saved.coveredMessageId),summary:saved.text});
+    const send=(status,value)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(value));};
+    if(body.model==='summary'){
+      const content=failed&&(!partial||rows[0]>10)?'出游安排'.repeat(1100):'整理到第'+rows.at(-1)+'轮，已经确认了早期出游计划。';
+      return send(200,{choices:[{message:{role:'assistant',content}}]});
+    }
+    if(packets.length===1&&!fixed){
+      if(fallback)return send(200,{choices:[{message:{role:'assistant',content:123}}]});
+      return send(400,{error:{code:'context_length_exceeded',message:'Maximum context length is 4500 tokens.'}});
+    }
+    send(200,{choices:[{message:{role:'assistant',content:'出游计划收到了。'}}]});
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const previous=process.env.ALLOW_PRIVATE_PROVIDERS;process.env.ALLOW_PRIVATE_PROVIDERS='1';
+  t.after(async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));
+    if(previous===undefined)delete process.env.ALLOW_PRIVATE_PROVIDERS;else process.env.ALLOW_PRIVATE_PROVIDERS=previous;});
+  t.mock.method(require('../lib/engine/model-catalog.cjs'),'resolveCapacity',async m=>({value:m.maxContextTokens,source:'manual'}));
+  const f=fixture(t,(s,role,add)=>{
+    R.apply(s,'memory',{enabled:false});
+    const model=(id,maxContextTokens)=>({id,model:id,kind:'chat',sourceId:'test',maxContextTokens,maxTokens:900,capabilities:['text'],extraBody:{}});
+    s.settings.ai={sources:[{id:'test',name:'隔离',baseUrl:'http://127.0.0.1:'+server.address().port+'/v1',key:'fake'}],
+      models:[model('main',fixed?4500:16000),model('small',4500),model('summary',32000)],
+      assign:{chat:'main',compress:'summary',chatFallbacks:fallback?['small']:[]}};
+    role.prompt=fixed?'固定人设'.repeat(1450):'陪我聊天';
+    const answers=[];
+    for(let i=0;i<40;i++){
+      add('user','Q'+i+'号'+'原话'.repeat(85));
+      const a=add('assistant','A'+i+'号'+'回答'.repeat(85));answers.push(a.id);
+      if(i===9)s.engine.summaries[role.id]={text:'整理到第9轮，确认了出游计划。'+(fixed?'重要约定'.repeat(550):''),coveredMessageId:a.id,coveredUntil:a.createdAt,updatedAt:a.createdAt};
+    }
+    return {answers,target:add('user','本轮新消息')};
+  },{maxTurns:70,strategy:'summary'});
+  const roleId=f.role.id,targetId=f.values.target.id;
+  const run=P.run({...f.readers,getState:()=>f.readers.readChatContext(roleId,targetId),roleId,targetId});
+  if(failed)await assert.rejects(run,e=>e.code==='CONTEXT_LIMIT'&&/整理旧聊天失败/.test(e.message));
+  else if(fixed)await assert.rejects(run,{code:'CONTEXT_LIMIT'});
+  else assert.equal(await run,'出游计划收到了。');
+  const chat=packets.filter(p=>p.body.model!=='summary');
+  assert.deepEqual(chat.map(p=>p.body.model),fixed?[]:failed?['main']:['main',fallback?'small':'main']);
+  let cursor=9;
+  for(const {body,end,summary} of packets){
+    const rows=numbers(body,'Q'),compress=body.model==='summary';
+    assert.equal(end,cursor);assert.ok(JSON.stringify(body.messages).includes(summary));
+    const last=compress?rows.at(-1):39;
+    assert.ok(last>cursor);
+    assert.deepEqual(rows,Array.from({length:last-cursor},(_,i)=>cursor+i+1));
+    assert.deepEqual(numbers(body,'A'),rows);
+    if(compress){if(!failed||partial&&cursor===9)cursor=last;}
+    else assert.match(JSON.stringify(body),/本轮新消息/);
+  }
+  if(!fixed)assert.ok(packets.some(p=>p.body.model==='summary'));
+  if(partial){assert.equal(cursor,21);assert.equal(packets.length,3);}
+  if(fixed)assert.equal(packets.length,0);
+  if(!failed&&!fixed){assert.ok(cursor>9);assert.ok(P.estimate(chat[1].body)<=3600);}
+  assert.equal(f.readers.getMetadata().engine.summaries[roleId].coveredMessageId,f.values.answers[cursor]);
+});
+
 for(const action of ['message.delete','message.deleteMany','message.recall'])for(const covered of [false,true])
 test('稀疏写按同好友 seq 判定 '+action+' 覆盖区内='+covered,t=>{
   const f=fixture(t,(s,role,add)=>{

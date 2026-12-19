@@ -69,15 +69,18 @@ test('共享窗口同时预留回复和思考额度，不覆盖配置或越过�
   assert.ok(body.max_completion_tokens<=3000&&body.max_completion_tokens>0);assert.equal(body.max_tokens,undefined);
   assert.deepEqual(f.s.settings.ai,saved);
 });
-test('曾经的过大摘要只在请求中腾出位置，完整保留新一轮、两方设定及原始持久数据',async t=>{
+test('超大摘要装不下时拒发，换足够大的窗口后保留摘要、本轮和双方设定',async t=>{
   const f=await fixture(t,(_,res)=>send(res,ok()),{value:1400,source:'manual'});
   S.apply(f.s,'rolePersona.save',{name:'用户甲',prompt:f.role.prompt,userIdentity:'用户完整身份'});f.role.rolePersonaId=f.s.rolePersonas.at(-1).id;
   f.add('user','已整理');const old=f.add('assistant','上次回复');
   f.s.engine.summaries[f.role.id]={text:'旧摘要'.repeat(2000),coveredUntil:old.createdAt,coveredMessageId:old.id,updatedAt:old.createdAt};
   f.add('user','第一条');f.add('user','第二条');
-  const before=structuredClone([f.s.engine.summaries,f.s.messages,f.s.rolePersonas,f.s.roles]);await f.run();
-  for(const word of ['第一条','第二条','你是彻哥。保留原文。','用户完整身份'])assert.ok(JSON.stringify(f.requests[0]).includes(word));
-  assert.ok(P.estimate(f.requests[0])<1400);assert.deepEqual([f.s.engine.summaries,f.s.messages,f.s.rolePersonas,f.s.roles],before);
+  const before=structuredClone([f.s.engine.summaries,f.s.messages,f.s.rolePersonas,f.s.roles]);
+  await assert.rejects(f.run(),{code:'CONTEXT_LIMIT'});assert.equal(f.requests.length,0);
+  assert.deepEqual([f.s.engine.summaries,f.s.messages,f.s.rolePersonas,f.s.roles],before);
+  f.model.maxContextTokens=8192;await f.run();
+  for(const word of ['第一条','第二条','你是彻哥。保留原文。','用户完整身份',before[0][f.role.id].text])assert.ok(JSON.stringify(f.requests[0]).includes(word));
+  assert.ok(P.estimate(f.requests[0])<8192);assert.deepEqual([f.s.engine.summaries,f.s.messages,f.s.rolePersonas,f.s.roles],before);
 });
 for(const status of [400,422,200])test('服务商明确拒绝超限后，只裁旧轮重发一次，识别容量临时隔离 HTTP '+status,async t=>{
   const f=await fixture(t,(_,res,n)=>n===1?reject(res,undefined,status):send(res,ok()));
@@ -97,8 +100,12 @@ test('工具已经执行后超限只重送带原始回执的后续请求，动�
   const f=await fixture(t,(_,res,n)=>n===1?send(res,{choices:[{message:{content:'正在办。',tool_calls:[toolCall]}}]}):n===2?reject(res):send(res,ok()));
   f.history();f.add('user','处理一次');let executions=0,steps=0;
   assert.equal(await f.run({tools:[tool],executeTool:async()=>{executions++;return {ok:true};},onStepText:()=>{steps++;}}),'收到了。');
-  assert.equal(steps,1);assert.equal(executions,1);assert.equal(f.requests.length,3);
-  const retry=f.requests[2].messages;assert.deepEqual(retry.find(m=>m.tool_calls).tool_calls,[toolCall]);
+  assert.equal(steps,1);assert.equal(executions,1);
+  const summaries=f.requests.slice(2,-1);assert.ok(summaries.length>0);
+  assert.ok(summaries.every(b=>b.messages.every(m=>!m.tool_calls&&m.role!=='tool')));
+  assert.match(f.requests.at(-1).messages[0].content,/之前聊天的整理记录/);
+  assert.equal(f.requests.filter(b=>b.messages.some(m=>m.role==='tool')).length,2);
+  const retry=f.requests.at(-1).messages;assert.deepEqual(retry.find(m=>m.tool_calls).tool_calls,[toolCall]);
   assert.equal(retry.filter(m=>m.role==='tool'&&m.tool_call_id==='once').length,1);
 });
 test('不可再精简时不重复同一请求，明确上游超限且不泄露报文',async t=>{
@@ -110,6 +117,7 @@ test('不可再精简时不重复同一请求，明确上游超限且不泄露�
 test('无容量数字时至多重算一次，再被拒绝可使用独立预算的备用模型',async t=>{
   const f=await fixture(t,(body,res)=>body.model==='isolated-model'?reject(res,'prompt is too long'):send(res,ok()));
   f.s.settings.ai.models.push({...f.model,id:'other',model:'备用',maxContextTokens:32000});f.s.settings.ai.assign.chatFallbacks=['other'];
+  R.apply(f.s,'compression',{strategy:'truncate'});
   f.history();f.add('user','今天');await f.run();const [a,b,c]=f.requests;
   assert.equal(f.requests.length,3);assert.ok(P.estimate(a)>P.estimate(b));assert.equal(c.model,'备用');
   assert.match(JSON.stringify(c),/旧问0/);assert.equal(f.usage.length,3);
@@ -360,6 +368,7 @@ for(const receipt of [false,true])test('SSE 首帧拒绝超限仅裁旧轮一次
   let actions=0;
   const f=await fixture(t,(_,res,n)=>receipt&&n===1?send(res,{choices:[{message:{content:null,tool_calls:[toolCall]}}]}):
     n===(receipt?2:1)?rejectStream(res):send(res,ok()));
+  R.apply(f.s,'compression',{strategy:'truncate'});
   f.history();f.add('user','本轮完整输入');
   assert.equal(await f.run(receipt?{tools:[tool],executeTool:async()=>{actions++;return {ok:true};}}:{}),'收到了。');
   assert.equal(f.requests.length,receipt?3:2);assert.equal(f.retries.length,1);assert.equal(actions,Number(receipt));
@@ -368,7 +377,7 @@ for(const receipt of [false,true])test('SSE 首帧拒绝超限仅裁旧轮一次
   if(receipt){assert.deepEqual(b.messages.slice(-2),a.messages.slice(-2));assert.equal(b.messages.at(-1).tool_call_id,'once');}
 });
 test('SSE 连续首帧超限最多缩减一次',async t=>{
-  const f=await fixture(t,(_,res)=>rejectStream(res));f.history();f.add('user','本轮');
+  const f=await fixture(t,(_,res)=>rejectStream(res));R.apply(f.s,'compression',{strategy:'truncate'});f.history();f.add('user','本轮');
   await assert.rejects(f.run(),{code:'CONTEXT_LIMIT'});assert.equal(f.requests.length,2);
 });
 for(const delta of [{content:'半句'},{reasoning_content:'思考'},{tool_calls:[toolCall]}])test('SSE 已有输出不裁历史或重发 '+Object.keys(delta)[0],async t=>{

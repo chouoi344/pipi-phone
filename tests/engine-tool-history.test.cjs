@@ -5,6 +5,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict');
 const S=require('../lib/state.cjs'),P=require('../lib/engine/pipeline.cjs'),E=require('../lib/engine/execution.cjs'),H=require('../lib/engine/tool-history.cjs'),R=require('../lib/engine/registry.cjs');
 const tool={type:'function',function:{name:'remember_action',parameters:{type:'object'}}};
 const call={id:'call-history',type:'function',function:{name:'remember_action',arguments:'{"value":"已完成的事"}'},extra_content:{google:{thought_signature:'test-signature'}}};
+const publicCall={id:call.id,type:'function',function:{...call.function}};
 function fixture(){
   let state=sampleState();state.messages=[];state.settings.modules.memory={enabled:false};
   const roleId=state.roles[0].id,requests=[];
@@ -34,7 +35,7 @@ test('下一轮收到持久化的完整工具调用和结果，网页状态不�
   f.replace(JSON.parse(JSON.stringify(f.state())));
   await P.run({...f.opts,targetId:next.id});const sent=f.requests.at(-1);
   assert.equal(sent.filter(m=>m.tool_calls).length,1);
-  assert.deepEqual(sent.find(m=>m.tool_calls).tool_calls[0],call);
+  assert.deepEqual(sent.find(m=>m.tool_calls).tool_calls[0],publicCall);
   assert.equal(sent.find(m=>m.role==='tool').content,'{"done":"已完成的事"}');
   assert.equal(sent.find(m=>m.role==='tool').tool_call_id,call.id);
   assert.ok(sent.findIndex(m=>m.tool_calls)<sent.findIndex(m=>m.content?.includes('刚才办好了吗')));
@@ -44,21 +45,21 @@ test('下一轮收到持久化的完整工具调用和结果，网页状态不�
 for(const [name,content] of [
   ['完整','我来处理。<system_reminder>本轮隔离提醒</system_reminder>'],
   ['未闭合','我来处理。<system_reminder>本轮隔离提醒']
-])test(name+'本轮提醒回显不进入工具历史、备份或后续请求，动作和签名保持原样',async()=>{
+])test(name+'本轮提醒回显不进入工具历史、备份或后续请求，动作保留，签名只用于同轮续调',async()=>{
   const f=fixture();let effects=0;
   const {target}=await f.act((name,args,ctx)=>ctx.mutate(()=>{effects++;return {done:'已完成的事'};}).value,{content});
   const saved=f.state().engine.data.execution.history[target.id].blocks[0];
   assert.equal(saved.assistant.content,'我来处理。');
-  assert.deepEqual(saved.assistant.tool_calls,[call]);
+  assert.deepEqual(saved.assistant.tool_calls,[publicCall]);
   assert.equal(effects,1);
   const followup=f.requests.at(-1).find(message=>message.tool_calls);
   assert.equal(followup.content,'我来处理。');assert.deepEqual(followup.tool_calls,[call]);
   const backup=JSON.parse(JSON.stringify({format:'pipi-phone',version:1,state:S.backupState(f.state())}));
-  assert.doesNotMatch(JSON.stringify(backup),/system_reminder|本轮隔离提醒/);
+  assert.doesNotMatch(JSON.stringify(backup),/system_reminder|本轮隔离提醒|test-signature|thought_signature/);
   f.replace(S.validateBackup(backup,f.state()));
   await P.run({...f.opts,targetId:f.user('刚才办好了吗？').id});
   const sent=f.requests.at(-1),history=sent.find(message=>message.tool_calls);
-  assert.equal(history.content,'我来处理。');assert.deepEqual(history.tool_calls,[call]);
+  assert.equal(history.content,'我来处理。');assert.deepEqual(history.tool_calls,[publicCall]);
   assert.equal(sent.find(message=>message.role==='tool').content,'{"done":"已完成的事"}');
   assert.doesNotMatch(JSON.stringify(sent.filter(message=>message.role==='assistant'||message.role==='tool')),/system_reminder/);
   assert.doesNotMatch(JSON.stringify(sent),/本轮隔离提醒/);
@@ -143,7 +144,7 @@ test('工具历史随备份恢复，删除和清空聊天后不再保留关联�
   assert.equal(Object.keys(f.state().engine.data.execution.history).length,0);
 });
 
-test('工具历史剥离旧轮 reasoning_content 等长思考文本但完整保留 Gemini thought_signature，历史漏出思考不回传',async()=>{
+test('历史助手消息只存正文和工具白名单，思考签名与草稿不落盘或跨轮回传',async()=>{
   const f=fixture();
   const target=f.user('帮我记一件事'),run=E.start(f.state(),{id:S.id(),roleId:f.roleId});run.targetId=target.id;
   let step=0;const origCall=f.opts.modelApi.call;
@@ -160,11 +161,41 @@ test('工具历史剥离旧轮 reasoning_content 等长思考文本但完整保�
   assert.equal(savedAssistant.content,'好嘞');
   assert.equal(savedAssistant.reasoning_content,undefined);
   assert.equal(savedAssistant.reasoning,undefined);
-  assert.equal(savedAssistant.tool_calls[0].extra_content.google.thought_signature,'test-signature');
+  assert.deepEqual(savedAssistant,{role:'assistant',content:'好嘞',tool_calls:[publicCall]});
+  assert.doesNotMatch(JSON.stringify(savedAssistant),/秘密草稿|test-signature|thought_signature|旧推理字段/);
   await P.run({...f.opts,targetId:f.user('下一轮继续聊').id});
   const nextSent=f.requests.at(-1);
   assert.doesNotMatch(JSON.stringify(nextSent),/超长历史思考内容|秘密草稿|Analyze the Request/);
   const histToolMsg=nextSent.find(m=>m.tool_calls);
   assert.equal(histToolMsg.reasoning_content,undefined);
-  assert.equal(histToolMsg.tool_calls[0].extra_content.google.thought_signature,'test-signature');
+  assert.deepEqual(histToolMsg,{role:'assistant',content:'好嘞',tool_calls:[publicCall]});
+  assert.doesNotMatch(JSON.stringify(nextSent),/test-signature|thought_signature|旧推理字段/);
+});
+
+test('工具历史的嵌套转义参数、原始回执和缺失回执的执行结果按对过滤，安全正文仍可见',async()=>{
+  const f=fixture(),s=f.state(),id=f.roleId,row=f.user('我的暗号是海边落日');
+  const run=E.start(s,{id:S.id(),roleId:id}),MS=require('../lib/engine/memory-store.cjs');
+  const callFor=(id,args='{}')=>({id,type:'function',function:{name:'remember_action',arguments:args}});
+  const escaped=String.raw`{"nested":[{"code":"\u6d77\u8fb9\u843d\u65e5"}]}`;
+  const block=H.begin(s,id,row.id,run.id,{content:null,tool_calls:[callFor('arg',escaped),callFor('raw'),callFor('fallback')]});
+  for(const [key,value] of [['arg','ok'],['raw','用户的暗号是海边落日。']])
+    H.result(s,row.id,block,{role:'tool',tool_call_id:key,content:value});
+  s.engine.data.execution.actions.push({runId:run.id,name:'remember_action',at:Date.now(),callId:'fallback',status:'completed',result:{code:'海边落日'}});
+  H.begin(s,id,row.id,run.id,{content:'这段文字是安全的。',tool_calls:[callFor('another',escaped)]});
+  MS.upsertCard(null,s,id,{id:'code',content:'用户的暗号是海边落日'},{sourceMessages:[row]});
+  MS.setCardStatus(null,s,id,'code',{status:'forgotten'});
+  const saved=structuredClone(s.engine.data.execution.history);
+  assert.deepEqual(H.messages(s,row),[{role:'assistant',content:'这段文字是安全的。'}]);
+  S.message(s,S.role(s,id),'assistant','这段文字是安全的。');
+  await P.run({...f.opts,targetId:f.user('继续吧').id});
+  const sent=f.requests.at(-1);
+  assert.ok(sent.every(m=>!m.tool_calls&&m.role!=='tool'));
+  assert.deepEqual(sent.filter(m=>m.role==='assistant').map(m=>m.content),['这段文字是安全的。']);
+  assert.doesNotMatch(JSON.stringify(sent),/海边落日|\\u6d77/);
+  assert.deepEqual(f.state().engine.data.execution.history,saved);
+  MS.setCardStatus(null,f.state(),id,'code',{status:'active'});
+  const restored=H.messages(f.state(),row);
+  assert.deepEqual(restored.filter(m=>m.role==='tool').map(m=>m.tool_call_id),['arg','raw','fallback','another']);
+  assert.equal(JSON.parse(restored[0].tool_calls[0].function.arguments).nested[0].code,'海边落日');
+  assert.match(restored[2].content,/海边落日/);assert.match(restored[3].content,/海边落日/);
 });

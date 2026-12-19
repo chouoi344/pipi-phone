@@ -75,7 +75,9 @@ test('D1 · 仅提取确定的公开字段，保留用户要求的结构示例',
   const f=fixture(t,()=>choice(json));
   assert.equal((await f.call(policy)).message.content,'收到。');
   assert.equal((await f.call({...policy,messages:[{role:'user',content:'请原样复述这个 JSON 示例 '+json}]})).message.content,json);
-  assert.equal(R.dialogueText({content:'{"analysis":"电影赏析","year":2019}'}),'{"analysis":"电影赏析","year":2019}');
+  const example='{"analysis":"电影赏析","year":2019}';
+  assert.equal(R.dialogueText({content:example}),'{"year":2019}');
+  assert.equal(R.dialogueText({content:example},undefined,{request:'请原样复述这个 JSON 示例 '+example}),example);
 });
 test('D1 · 纯空答和普通传输失败有界重试，草稿和直连结果未知均不重发',async t=>{
   let reply;
@@ -85,7 +87,8 @@ test('D1 · 纯空答和普通传输失败有界重试，草稿和直连结果�
   assert.deepEqual(f.requests.map(r=>r.model),['fake','fake','backup']);
   for(reply of [choice(draft),choice('<think>草稿'),choice(null,'stop',{reasoning_content:'隐藏'}),choice('{"thinking":"隐藏"}'),choice('','length',{reasoning:'隐藏'})]){
     const n=f.requests.length;
-    await assert.rejects(f.call(policy),e=>e.manualRetry&&/手动重试/.test(e.message));
+    if(reply.finish_reason==='length')await assert.rejects(f.call(policy),{manualRetry:true,code:'PROVIDER_THINKING_LIMIT',message:'模型思考耗尽了最大回复长度'});
+    else await assert.rejects(f.call(policy),e=>e.manualRetry&&/手动重试/.test(e.message));
     assert.equal(f.requests.length,n+1);
   }
   let n=f.requests.length;
@@ -149,7 +152,7 @@ test('D1 · 可疑原话可见但不提供给提炼，草稿和无来源的画�
     {memories:[],profileUpdates:[{section:'preferences',field:'聊天风格',value:'用户希望用可爱语气回答。',sourceMessageIds:[user.id]}]},
     {memories:[],profileUpdates:[{section:'preferences',field:'说话方式',value:'可爱',sourceMessageIds:[user.id]}]}
   ]){
-    await assert.rejects(extract(),/疑似草稿/);
+    await assert.rejects(extract(),/疑似草稿/,JSON.stringify(result));
     assert.equal(f.s.engine.data.memory?.cursors?.[f.role.id]?.messageId,undefined);
     assert.ok(!JSON.stringify(f.requests.at(-1).messages).includes('明晚就要上台'));
   }
@@ -323,7 +326,7 @@ test('D1 · 截断保留原提示，纯思考不自动重试，两者都不在�
   assert.equal(f.s.messages.at(-1).content,'回复太长，后面的内容没有发出');
   reply=choice(null,'length',{reasoning_content:'草稿'});
   const row=await send('再说一句');
-  assert.equal(row.status,'error');assert.match(row.error,/手动重试/);
+  assert.equal(row.status,'error');assert.equal(row.error,'模型思考耗尽了最大回复长度');
   assert.doesNotMatch(row.error,/本次上限|\d/);
   assert.equal(f.requests.length,2);
 });
@@ -442,7 +445,7 @@ test('D1 · 日程及结构化识图遇到纯草稿不重试，动态的未闭�
   }
   assert.equal(f.requests.length,2);
   reply=choice('{"skip":false,"text":"<think>草稿"}');
-  await assert.rejects(Life.publishManualMoment({...f.opts,signal:new AbortController().signal,clock:Date.now}),/手动重试/);
+  await assert.rejects(Life.publishManualMoment({...f.opts,signal:new AbortController().signal,clock:Date.now}),e=>e.manualRetry&&/手动重试/.test(e.message));
   assert.equal(f.requests.length,3);
   assert.equal(f.s.moments.length,0);
 });

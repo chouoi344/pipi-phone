@@ -129,7 +129,7 @@ for(const status of [400,422])test('explicit stream rejection permits exactly on
   });
   const s=state(f.c,{presence_penalty:.2,stream:true,stream_options:{include_usage:true}}),extra=structuredClone(s.settings.ai.models[0].extraBody);let attempts=0,events=0;
   const result=await Models.call(s,{messages:[{role:'user',content:'测试'}],beforeRequest:()=>attempts++,onStreamEvent:()=>events++,retry:false});
-  assert.equal(result.message.content,'JSON 直达成功。');assert.equal(f.requests.length,2);assert.equal(attempts,2);assert.equal(events,0);assert.deepEqual(f.requests.map(r=>r.body.stream),[true,false]);assert.equal(f.requests[0].body.stream_options,undefined);assert.equal(f.requests[0].headers.accept,'text/event-stream');assert.notEqual(f.requests[1].headers.accept,'text/event-stream');assert.equal(f.requests[0].body.presence_penalty,.2);assert.deepEqual(s.settings.ai.models[0].extraBody,extra);
+  assert.equal(result.message.content,'JSON 直达成功。');assert.equal(f.requests.length,2);assert.equal(attempts,2);assert.equal(events,0);assert.deepEqual(f.requests.map(r=>r.body.stream),[true,false]);assert.deepEqual(f.requests[0].body.stream_options,{include_usage:true});assert.equal(f.requests[0].headers.accept,'text/event-stream');assert.notEqual(f.requests[1].headers.accept,'text/event-stream');assert.equal(f.requests[0].body.presence_penalty,.2);assert.deepEqual(s.settings.ai.models[0].extraBody,extra);
 });
 test('unrelated and named JSON 400 errors are not replayed',async t=>{
   for(const named of [false,true])await t.test(named?'named':'unrelated',async t=>{

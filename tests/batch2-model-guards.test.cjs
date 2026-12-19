@@ -38,7 +38,7 @@ function directory(){
 const response=data=>({ok:true,json:async()=>data});
 test.beforeEach(t=>{
   Catalog.resetCache();
-  t.mock.method(globalThis,'fetch',async()=>response(directory()));
+  t.mock.method(Catalog,'publicDirectory',async()=>response(directory()));
   t.after(()=>Catalog.resetCache());
 });
 test('nine displayed models prefer owners over conflicting relays, preserving casing and aliases in either directory order',async()=>{

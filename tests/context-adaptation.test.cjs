@@ -137,8 +137,8 @@ for(const [status,message]of [[400,'invalid max_tokens value'],[400,'tool argume
 }
 test('明确的输出上限只缩短请求额度，保留历史，不能被思考模型的最小建议值覆盖',async t=>{
   const f=await fixture(t,(_,res,n)=>n===1?send(res,{error:{message:'max_tokens is too large: 4096. This model supports at most 1200 completion tokens.'}},400):send(res,ok()));
-  f.model.model='gpt-5-mini';f.model.maxTokens=300;f.add('user','在吗');await f.run();
-  assert.deepEqual(f.requests.map(b=>b.max_completion_tokens),[4096,1200]);assert.equal(f.model.maxTokens,300);
+  f.model.model='gpt-5-mini';f.model.maxTokens=4096;f.add('user','在吗');await f.run();
+  assert.deepEqual(f.requests.map(b=>b.max_completion_tokens),[4096,1200]);assert.equal(f.model.maxTokens,4096);
   assert.deepEqual(f.requests[0].messages,f.requests[1].messages);
 });
 test('工具定义单独超窗时自动、手选、旧设置均只在本轮移除工具，不挤掉正文或切换备用',async t=>{

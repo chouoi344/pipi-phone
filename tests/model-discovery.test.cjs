@@ -7,7 +7,7 @@ const Providers=require('../lib/providers.cjs');
 const baseUrl='https://relay.invalid/compat/v1',key='TEST_ONLY_PRIVATE_KEY';
 test.beforeEach(t=>{
   Catalog.resetCache();
-  t.mock.method(globalThis,'fetch',async (url,options)=>{
+  t.mock.method(Catalog,'publicDirectory',async (url,options)=>{
     assert.ok(['https://models.dev/api.json','https://models.opencode.ai/api.json'].includes(url));
     assert.deepEqual(Object.keys(options),['signal']);
     return {ok:true,json:async()=>({test:{models:{only:{id:'catalog-only',tool_call:true,modalities:{input:['text','image']},limit:{context:65536,input:60000,output:16384}}}}})};
@@ -84,7 +84,7 @@ test('distinguishes input-only caps, explicit false, absent capabilities, invali
 });
 test('chat listing starts a shared directory load before the provider responds and does not wait for it',async t=>{
   const directory=Promise.withResolvers(),provider=Promise.withResolvers();
-  const requests=t.mock.method(globalThis,'fetch',()=>directory.promise);
+  const requests=t.mock.method(Catalog,'publicDirectory',()=>directory.promise);
   const relay=t.mock.method(Providers,'request',()=>provider.promise);
   const listing=Models.list({settings:{}},{baseUrl,key,kind:'chat'});
   assert.equal(requests.mock.calls.length,1);assert.equal(relay.mock.calls.length,1);
@@ -100,7 +100,7 @@ test('chat listing starts a shared directory load before the provider responds a
 });
 test('late directory capabilities reach normal chat without changing stored selections or manual overrides',async t=>{
   const waiting=Promise.withResolvers(),name='late-private-model';
-  t.mock.method(globalThis,'fetch',()=>waiting.promise);
+  t.mock.method(Catalog,'publicDirectory',()=>waiting.promise);
   const [item]=await list(t,[name]);
   const auto=saved(item),manual=saved(item,{capabilities:['text','audio'],discovery:{...item.discovery,manualCapabilities:true}}),manualLimit=saved(item,{maxContextTokens:7000});
   assert.deepEqual(item.capabilities,['text','tool_use']);
@@ -123,7 +123,7 @@ test('late directory capabilities reach normal chat without changing stored sele
 });
 test('a single pinned capability survives delayed metadata, reload and save without freezing other capabilities',async t=>{
   const pending=Promise.withResolvers();
-  t.mock.method(globalThis,'fetch',()=>pending.promise);
+  t.mock.method(Catalog,'publicDirectory',()=>pending.promise);
   const [item]=await list(t,[{id:'selective-chat',context_length:44000}]);
   const select=(capabilityOverrides,capabilities)=>saved(item,{capabilities,discovery:{...item.discovery,manualCapabilities:true,capabilityOverrides}});
   const states=[

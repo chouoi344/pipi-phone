@@ -55,7 +55,7 @@ test('仅一次 GET 复用推荐、识图和容量，真实保存，列表不透
   assert.equal((await f.request()).body.autoChatId,'');assert.deepEqual(f.s.settings.ai,before);
 });
 test('无推荐时保留列表次序，过滤停用、非对话、不可用、错误分组和无效 ID',async()=>{
-  const f=fixture(()=>({data:[{id:'gpt-image-2.5-sunburst'},'tts-1','breeze-tts-2','embedding-x','mimo-v2.5-asr','jev-latest',
+  const f=fixture(()=>({data:[{id:'gpt-image-2.5-sunburst'},'tts-1','breeze-tts-2',{id:'embedding-x',kind:'embedding'},'mimo-v2.5-asr','jev-latest',
     {id:'unknown',kind:'rerank'},{id:'gemini-wrong',output_modalities:['image']},{id:'gemini-old',enabled:false},{id:'gemini-hidden',available:false},
     {id:'a'.repeat(201)},'','  ','first-chat','first-chat','second-chat']}));
   const {body}=await f.request();
@@ -155,7 +155,8 @@ test('实际运行、设置、发现页缓存和收款只接受对应密钥与�
   ai.sources[0].key='FAKE';check(true);
   ai.assign.chat='';check(false,'missing');ai.assign.chat='main';
   ai.models[0].enabled=false;check(false,'disabled');ai.models[0].enabled=true;
-  for(const field of [{kind:'tts'},{model:''},{model:'whisper-1'},{capabilities:['image']},{protocol:'openai-speech'}]){
+  ai.models[0]={...model('main'),model:'whisper-1'};check(true);assert.ok(Chat.chatModelNameWarning(ai.models[0]));
+  for(const field of [{kind:'tts'},{model:''},{capabilities:['image']},{protocol:'openai-speech'}]){
     ai.models[0]={...model('main'),...field};check(false,'invalid');
   }
   ai.models[0]=model('main');ai.assign.chat='nonexistent';check(false,'invalid');

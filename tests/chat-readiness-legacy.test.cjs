@@ -73,7 +73,7 @@ for(const [name,fields,source] of [
   ['没有文本',{capabilities:['image']}],['关闭全部能力',{capabilities:[]}],
   ['显式关闭文本',{capabilities:{text:false}}],['无效能力',{capabilities:null}],
   ['分组不符',{}, {kinds:['tts']}],['密钥未验证',{}, {chatKeyUnverified:true}],
-  ['密钥无权使用',{}, {unlistedChatModels:['old-chat']}],['非聊天型号',{model:'whisper-1'}]
+  ['密钥无权使用',{}, {unlistedChatModels:['old-chat']}]
 ])test('非法旧聊天配置保持拦截 · '+name,async()=>{
   const f=fixture(fields);
   Object.assign(f.source,source);

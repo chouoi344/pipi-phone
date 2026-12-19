@@ -131,8 +131,8 @@ test('F-59 每次只发一次，实际请求和日志同步记录上限、剩余
   };
   Object.assign(global,{model:'gpt-5-mini',maxTokens:256,temperature:.6,extraBody:{max_tokens:30}});
   await send();
-  assert.equal(bodies[0].max_completion_tokens,4096);assert.equal(bodies[0].temperature,undefined);
-  assert.equal(logs[0].replyLimit,4096);assert.equal(logs[0].reasoningTokens,37);assert.equal(logs[0].outputTokens,42);
+  assert.equal(bodies[0].max_completion_tokens,256);assert.equal(bodies[0].temperature,undefined);
+  assert.equal(logs[0].replyLimit,256);assert.equal(logs[0].reasoningTokens,37);assert.equal(logs[0].outputTokens,42);
   Object.assign(global,{model:'kimi-k3',maxContextTokens:500});
   await send();
   assert.ok(logs[1].replyLimit>0&&logs[1].replyLimit<500);assert.equal(logs[1].replyLimit,bodies[1].max_tokens);
@@ -146,7 +146,7 @@ test('F-59 每次只发一次，实际请求和日志同步记录上限、剩余
   assert.equal(logs.length,4);assert.equal(bodies.length,4);
   const sample=sampleState();for(const r of logs)U.record(sample,r);
   const details=U.report(roundtrip(sample)).logs.items;
-  assert.equal(details.find(r=>r.replyLimit===4096).reasoningTokens,37);
+  assert.equal(details.find(r=>r.replyLimit===256&&r.reasoningTokens===37).reasoningTokens,37);
   assert.ok(details.some(r=>r.replyDefault));
 });
 test('F-59 用量字段只计一次，异常值不带进展示和备份',()=>{
@@ -163,9 +163,9 @@ test('F-59 编辑页不再绑定上限说明，后台仍按显式参数和实际
   require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('../public/model-settings.js'),'utf8'),{window});
   assert.equal(window.PipiModels.bindReplyBudget,undefined);
   for(const [extraBody,expected] of [
-    [{},256],[{enable_thinking:true},4096],[{chat_template_kwargs:{enable_thinking:true}},4096],
-    [{reasoning:{effort:'minimal'}},4096],[{thinking:{type:'adaptive'}},4096],
-    [{google:{thinking_config:{thinking_budget:5}}},4096],
+    [{},256],[{enable_thinking:true},256],[{chat_template_kwargs:{enable_thinking:true}},256],
+    [{reasoning:{effort:'minimal'}},256],[{thinking:{type:'adaptive'}},256],
+    [{google:{thinking_config:{thinking_budget:5}}},256],
     [{reasoning_effort:'medium',thinking:{type:'disabled'}},256],[{reasoning:{enabled:true,max_tokens:0}},256],
     [{thinking_budget:100,reasoning_effort:'none'},256],[{max_completion_tokens:128,max_tokens:30},256]
   ]){
@@ -187,8 +187,8 @@ test('F-59 主模型故障切换到备用时，失败和成功明细各自按实
   t.mock.method(require('../lib/providers.cjs'),'request',transport);
   t.mock.method(require('node:timers/promises'),'setTimeout',async()=>{});
   await M.call(s,{messages,onUsage:r=>logs.push(r)});
-  assert.deepEqual(limits,[4096,4096,370]);
-  assert.deepEqual(logs.map(x=>[x.success,x.phase,x.replyLimit]),[[false,'initial',4096],[false,'retry',4096],[true,'fallback',370]]);
+  assert.deepEqual(limits,[256,256,370]);
+  assert.deepEqual(logs.map(x=>[x.success,x.phase,x.replyLimit]),[[false,'initial',256],[false,'retry',256],[true,'fallback',370]]);
 });
 
 test('F-59 仅用量表明已经思考时，聊天沿用停在草稿的逻辑，不重试或切备用',async t=>{

@@ -6,7 +6,7 @@ const SECRET='ISOLATED_MODEL_TEST_KEY';
 const VALID_PNG='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADUlEQVQImWMwCsj7DwADmAHwphbYCgAAAABJRU5ErkJggg==';
 process.env.ALLOW_PRIVATE_PROVIDERS='1';
 test.beforeEach(t=>{t.mock.method(require('node:timers/promises'),'setTimeout',async()=>{});});
-test.beforeEach(t=>t.mock.method(globalThis,'fetch',async url=>{
+test.beforeEach(t=>t.mock.method(require('../lib/engine/model-catalog.cjs'),'publicDirectory',async url=>{
   assert.ok(['https://models.dev/api.json','https://models.opencode.ai/api.json'].includes(url));
   return {ok:true,json:async()=>({isolated:{models:{placeholder:{id:'isolated-placeholder'},main:{id:'auto-capacity-main',limit:{context:1500}},backup:{id:'auto-capacity-backup',limit:{context:700}}}}})};
 }));
@@ -636,7 +636,7 @@ test('中转把工具放进正文时不执行，并在真实请求日志里标�
   const toolOnly=await M.call(s,{...options,allowEmptyResponse:true});
   assert.equal(require('../lib/engine/response.cjs').dialogueText(toolOnly.message),'');
 });
-test('v2.1 JSON中转兼容null工具字段，保留签名且不启用流式',async t=>{
+test('v2.1 JSON中转兼容null工具字段，保留签名与用户指定的流式参数',async t=>{
   const cases=[['null',{id:null,type:null,function:{name:'pat_user',arguments:null}}],['empty',{id:'',type:'',function:{name:'pat_user',arguments:''}}],['missing',{function:{name:'pat_user'}}],['object',{id:'stable-call',type:'function',function:{name:'pat_user',arguments:{}}}]];
   const ids=new Set();
   for(const [label,call]of cases)await t.test(label,async t=>{
@@ -644,7 +644,7 @@ test('v2.1 JSON中转兼容null工具字段，保留签名且不启用流式',as
     let events=0;const result=await M.call(s,{messages:[{role:'user',content:'拍一下'}],tools:[{type:'function',function:{name:'pat_user',description:'拍一拍'}}],retry:false,onStreamEvent:()=>events++});
     const received=result.message.tool_calls[0];assert.equal(received.type,'function');assert.equal(received.function.arguments,'{}');assert.deepEqual(received.extra_content,sig);assert.equal(events,0);
     if(label==='object')assert.equal(received.id,'stable-call');else{assert.match(received.id,/^call_[a-f0-9-]{36}$/);assert.ok(!ids.has(received.id));ids.add(received.id);}
-    assert.equal(upstream.requests.length,1);assert.equal(upstream.requests[0].body.stream,true);assert.equal(upstream.requests[0].body.stream_options,undefined);assert.equal(upstream.requests[0].headers.accept,'text/event-stream');
+    assert.equal(upstream.requests.length,1);assert.equal(upstream.requests[0].body.stream,true);assert.deepEqual(upstream.requests[0].body.stream_options,{include_usage:true});assert.equal(upstream.requests[0].headers.accept,'text/event-stream');
   });
 });
 test('v2.1 空工具兼容仍拒绝错误类型，缺失函数名视为空回复',async t=>{

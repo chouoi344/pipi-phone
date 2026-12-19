@@ -33,12 +33,14 @@ test('dedicated caption stays separate from primary chat, even for stored image-
 test('only a ready multimodal primary can substitute for an unassigned caption model',()=>{
  const {s,ai,model}=configured();
  Models.migrate(s);
+ model.model='qa-image';
+ assert.match(Chat.chatModelNameWarning(model),/请确认/);
  assert.equal(Chat.status(Models.sanitize(ai)).ready,true);
  assert.equal(Models.resolveCaptionOrImageChat(s).modelId,model.id);
  model.capabilities=['text'];
  assert.equal(Models.readyChatModel(s).id,model.id);
  assert.equal(Models.resolveCaptionOrImageChat(s,{optional:true}),null);
- for(const fields of [{capabilities:['image']},{model:'qa-image'},{kind:'image'},{kind:'tts'},{model:''},{enabled:false},{key:''},{fallback:true}]){
+ for(const fields of [{capabilities:['image']},{kind:'image'},{kind:'tts'},{model:''},{enabled:false},{key:''},{fallback:true}]){
   const f=configured();
   if(fields.fallback)f.ai.assign={chat:'',chatFallbacks:['main']};
   else if('key' in fields)f.source.key=fields.key;

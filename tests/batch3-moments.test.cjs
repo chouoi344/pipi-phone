@@ -105,7 +105,7 @@ test('调高发圈条数后，每位好友每天仍只判断 60 次',async t=>{
  assert.equal(prompts.length,1);assert.equal(Life.view(s,roleId).todayCount,0);
 });
 
-for(const phase of ['submitting','download','poll','saved'])test('自动发圈重启仅续取，不重新生成 '+phase,async t=>{
+for(const [phase,exhausted] of [['submitting'],['download'],['poll'],['saved'],['download',true]])test('自动发圈重启仅续取，不重新生成 '+phase+(exhausted?' 连续 503 后清理回执':''),async t=>{
  const fs=require('node:fs'),path=require('node:path');
  const dataDir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'life-receipts-'));
  t.after(()=>{require('../lib/engine/memory-store.cjs').close(dataDir);fs.rmSync(dataDir,{recursive:true,force:true});});
@@ -119,6 +119,8 @@ for(const phase of ['submitting','download','poll','saved'])test('自动发圈�
  const requests=[],saved=()=>state.engine.data.lifeMoments?.records?.[roleId];
  const current=()=>Object.values(saved()||{})[0];
  Object.assign(ctx,{dataDir,getState:()=>state,generateRolePhoto:undefined,mutate:fn=>{
+  // Simulated process death prevents a later terminal write from committing.
+  if(snapshot&&!restored)throw Error('crash');
   const value=fn(state);
   if(!restored&&current()?.imageReceipt?.phase===phase&&!snapshot){
    snapshot=JSON.stringify(state);
@@ -133,6 +135,7 @@ for(const phase of ['submitting','download','poll','saved'])test('自动发圈�
    return phase==='poll'?{taskId:'private-task'}:{data:[{url}]};
   }
   if(!restored&&phase!=='saved')throw Error('crash');
+  if(exhausted)throw Object.assign(Error('unavailable'),{code:'PROVIDER_ERROR',upstreamStatus:503});
   return p?{status:'completed',images:[{url}]}:{contentType:'image/png',buffer};
  });
  await assert.rejects(Life.jobs[0].run(ctx));
@@ -151,6 +154,16 @@ for(const phase of ['submitting','download','poll','saved'])test('自动发圈�
  finally{await restarted.close();}
  state.messages??=[];restored=true;requests.length=0;
  if(phase==='submitting')assert.equal(current().status,'failed');
+ if(exhausted){
+  const spool=path.join(dataDir,'.image-receipts');
+  assert.equal(fs.readdirSync(spool).length,1);
+  await assert.rejects(Life.jobs[0].run(ctx),{upstreamStatus:503});
+  assert.equal(current().status,'failed');assert.equal(current().imageReceipt,undefined);
+  assert.deepEqual(fs.readdirSync(spool),[]);
+  await Life.jobs[0].run(ctx);
+  assert.deepEqual(requests,['GET ','GET ']);assert.equal(state.moments.length,0);
+  return;
+ }
  await Life.jobs[0].run(ctx);
  await Life.jobs[0].run(ctx);
  assert.deepEqual(requests,phase==='poll'?['GET /tasks/private-task','GET ']:phase==='download'?['GET ']:[]);

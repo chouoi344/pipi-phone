@@ -385,7 +385,7 @@ test('自动识别容量在首轮压缩、整理预算和实际聊天请求中�
   // Too little room for even one summary round must block a gapped chat.
   const Models=require('../lib/engine/models.cjs'),Providers=require('../lib/providers.cjs'),Catalog=require('../lib/engine/model-catalog.cjs');
   Catalog.resetCache();t.after(()=>Catalog.resetCache());
-  t.mock.method(globalThis,'fetch',async url=>{
+  t.mock.method(Catalog,'publicDirectory',async url=>{
     assert.equal(url,'https://models.dev/api.json');
     return {ok:true,json:async()=>({isolated:{models:{chat:{id:'auto-pipeline-chat',limit:{context:1500}},summary:{id:'auto-pipeline-summary',limit:{context:300}}}}})};
   });

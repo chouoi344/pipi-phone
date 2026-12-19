@@ -60,6 +60,8 @@ test('只能重发旧图或关闭自拍时，工具描述与实际可选模式�
   s.settings.ai.sources.push({id:'local',baseUrl:'https://isolated.invalid/v1',key:'synthetic'});
   s.settings.ai.models.push({id:'isolated-image',sourceId:'local',kind:'image',enabled:true});
   s.settings.ai.assign.image='isolated-image';
+  assert.deepEqual(spec().parameters.properties.mode.enum,['album_reuse']);
+  s.settings.ai.models.find(m=>m.id==='isolated-image').model='fixture-image';
   R.apply(s,'selfie',{enabled:false});
   assert.deepEqual(spec().parameters.properties.mode.enum,['scene','edit','album_reuse']);
   assert.doesNotMatch(spec().description,/selfie=|outfit=/);

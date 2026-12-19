@@ -11,7 +11,11 @@ function fixture(t,prepare){
     Runtime.create=options=>{readers=options;return originalRuntime(options);};Store.create=options=>{store=originalStore(options);return store;};
     app=require('../server.cjs').createApp({dataDir:directory,initialState:()=>state,mediaTimers:false});
   }finally{Runtime.create=originalRuntime;Store.create=originalStore;}
-  t.after(()=>app.close());
+  t.after(async()=>{
+    await app.close();
+    assert.equal(path.dirname(directory),os.tmpdir());assert.match(path.basename(directory),/^pipi-memory-context-[a-zA-Z0-9]{6}$/);
+    fs.rmSync(directory,{recursive:true,force:true,maxRetries:3});
+  });
   return {state,roleId,readers,store,app};
 }
 function expected(state,roleId){
@@ -77,3 +81,26 @@ for(const [total,batchSizes] of [[108,[24,24,24,24,12]],[300,[...Array(12).fill(
     assert.deepEqual(progress.slice(-2),[total,total]);
   });
 }
+
+test('SQL 前页失败不被后页成功跨过，补扫两次暂停，手动恢复连续水位',async t=>{
+  const f=fixture(t,(s,id)=>{for(let i=0;i<48;i++)S.message(s,S.role(s,id),'user','补扫'+i);});
+  const M=require('../lib/engine/modules/memory.cjs'),id=f.roleId;
+  let at=10000,fail=true;
+  const pages=[],options={...f.readers,roleId:id,now:()=>at,modelApi:{call:async(_,request)=>{
+    const text=request.messages[1].content.split('近期对话：').at(-1);
+    pages.push(text.includes('补扫0')?0:1);
+    if(fail&&pages.at(-1)===0)throw Error('模拟中断');
+    return {message:{content:'{"memories":[]}'}};
+  }}};
+  const read=()=>f.readers.getMetadata().engine.data.memory;
+  await M.autoExtract(options);await M.autoExtract(options);
+  assert.deepEqual(pages,[0,1]);assert.equal(read().cursors[id].messageId,undefined);
+  assert.equal(read().cursors[id].failedRanges[0].ids.length,24);
+  for(let i=0;i<3;i++){at+=7200000;await M.autoExtract(options);}
+  assert.deepEqual(pages,[0,1,0,0]);assert.equal(read().cursors[id].failedRanges[0].paused,true);
+  fail=false;
+  await M.extractForRole({...options,manual:true,initialState:f.readers.readMemoryContext(id)});
+  assert.deepEqual(pages,[0,1,0,0,0]);assert.equal(read().lastExtracted[id],48);
+  assert.equal(read().cursors[id].messageId,f.state.messages.at(-1).id);
+  assert.equal(read().cursors[id].failedRanges,undefined);
+});

@@ -945,9 +945,9 @@
             <details class="model-context-details mh-nested-fold" ${preferencesExpanded?'open':''}><summary>微调上下文细节参数</summary>
               ${preferenceRow('处理方式','strategy',summarize?'总结较早聊天':'按轮次裁剪')}
               ${preferenceRow('触发比例','triggerRatio',Math.round(settings.triggerRatio*100)+'%','达到上下文容量的这个比例时处理')}
-              ${summarize?preferenceRow('保留最近原话','keepRecentRatio',Math.round(settings.keepRecentRatio*100)+'%','整理旧聊天时，保留最近 16 轮对话'):''}
+              ${summarize?preferenceRow('保留最近原话','keepRecentRatio',Math.round(settings.keepRecentRatio*100)+'%','整理旧聊天时，尽量保留最近 16 轮'):''}
               ${preferenceRow('最多历史轮数','maxTurns',settings.maxTurns===-1?'不限':settings.maxTurns+' 轮')}
-              ${preferenceRow('每次裁剪轮数','dropTurns',settings.dropTurns+' 轮')}
+              ${summarize?'':preferenceRow('每次裁剪轮数','dropTurns',settings.dropTurns+' 轮')}
               ${summarize?preferenceRow('整理要求','prompt',settings.prompt?'已自定义':'默认'):''}
             </details>
           </div>

@@ -96,3 +96,55 @@ test('an edited card ignores delayed embedding results after another edit, archi
   await Mem.reindexEdit(services,save('第五版'),{embed:()=>assert.fail('embedding was disabled')});
   assert.equal(read(),undefined);
 });
+
+test('逻辑备份携带锁和画像来源，旧版缺省记录按 legacy 保护',t=>{
+  const {s,dir:d,roleId:id}=fixture(t);
+  MS.upsertCard(d,s,id,{id:'locked',content:'手锁卡',origin:'auto',locked:true,lockSource:'manual'});
+  MS.saveProfile(d,s,id,{basic:{手写:'用户填写'}},Date.now(),true);
+  MS.applyProfileUpdates(d,s,id,[{section:'basic',field:'自动',value:'提炼结果'}]);
+  const snapshot=MS.exportBackup(d,s),checked=MS.validateBackup(snapshot,s);
+  assert.equal(checked.cards[0].lock_source,'manual');
+  assert.deepEqual(JSON.parse(checked.profiles[0].sources_json).map(x=>x.origin).sort(),['auto','manual']);
+  delete snapshot.cards[0].lock_source;delete snapshot.cards[0].vector_key;
+  delete snapshot.profiles[0].sources_json;
+  assert.equal(MS.validateBackup(snapshot,s).cards[0].lock_source,'legacy');
+});
+
+test('隔离 HTTP 全量 TAR 重装后仍区分手锁、自动锁、画像及显式遗忘',async t=>{
+  const {s,dir,roleId:id}=fixture(t);
+  const store=require('./fixtures/stored-state.cjs');
+  const app=require('../server.cjs').createApp({dataDir:dir,initialState:()=>s,host:'127.0.0.1',port:0,mediaTimers:false});
+  try{
+    await app.listen();
+    const origin='http://127.0.0.1:'+app.server.address().port;
+    let cookie='',csrf='';
+    async function send(route,body){
+      const tar=Buffer.isBuffer(body);
+      const res=await fetch(origin+route,{method:body?'POST':'GET',headers:{Cookie:cookie,Origin:origin,'X-CSRF-Token':csrf,'Content-Type':tar?'application/x-tar':'application/json'},body:tar?body:JSON.stringify(body)});
+      if(res.headers.has('set-cookie'))cookie=res.headers.get('set-cookie').split(';')[0];
+      if(route.includes('/download?')){assert.equal(res.status,200);return Buffer.from(await res.arrayBuffer());}
+      const result=await res.json();
+      if(result.csrfToken)csrf=result.csrfToken;
+      return {status:res.status,value:result};
+    }
+    assert.equal((await send('/api/setup',{password:'QA-only-TAR-123456',displayName:'备份测试'})).status,200);
+    const state=store.readState(app.db);
+    for(const lockSource of ['manual','auto'])MS.upsertCard(dir,state,id,{id:lockSource,content:'锁卡'+lockSource,origin:'auto',locked:true,lockSource});
+    MS.upsertCard(dir,state,id,{id:'hidden',content:'用户喜欢琥珀灯',origin:'auto'});
+    MS.setCardStatus(dir,state,id,'hidden',{status:'forgotten'});
+    MS.saveProfile(dir,state,id,{basic:{职业:'用户填写'}},Date.now(),true);
+    MS.applyProfileUpdates(dir,state,id,[{section:'basic',field:'住址',value:'提炼住址'}]);
+    store.writeState(app.db,state);
+    const prepared=await send('/api/backup/prepare',{includeKeys:false,includeMedia:true});
+    assert.equal(prepared.status,200);
+    const archive=await send('/api/backup/download?token='+prepared.value.token);
+    MS.setCardStatus(dir,state,id,'hidden',{status:'active'});store.writeState(app.db,state);
+    const restored=await require('./fixtures/restore-when-idle.cjs')(()=>send('/api/restore/tar',archive));
+    assert.equal(restored.status,200,restored.value.error);
+    const latest=store.readState(app.db);
+    assert.equal(MS.getCard(dir,latest,id,'hidden').status,'forgotten');
+    assert.ok(latest.engine.data.memory.forgetMarkers[id][MS.factHash('用户喜欢琥珀灯')].active);
+    for(const lock of ['manual','auto'])assert.equal(MS.getCard(dir,latest,id,lock).lockSource,lock);
+    assert.deepEqual(MS.getProfile(dir,latest,id).sources.map(x=>x.origin).sort(),['auto','manual']);
+  }finally{await app.close();}
+});

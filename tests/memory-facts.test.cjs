@@ -272,3 +272,38 @@ test('用户谈论锁屏、引用或询问锁定时，模型传 locked 也不能
   const explicit=await f.save('我喜欢鲜花',f.user('我喜欢鲜花，请把这条记忆锁定。'),{locked:true});
   assert.equal(f.get(explicit.memoryId).locked,true);
 });
+
+test('同主体住所和职业以明确新证据替代，锁卡及可并存偏好不动',async t=>{
+  const f=fixture(t);
+  const home=await f.save('用户住在北京',f.user('我住在北京'));
+  const lock=await f.save('用户职业是画家',f.user('我的职业是画家'));
+  Store.setCardStatus(f.dir,f.s,f.id,lock.memoryId,{locked:true});
+  const other=await f.save('角色住在北京',f.user('角色住在北京'));
+  await f.save('用户喜欢猫',f.user('我喜欢猫'));
+  const changed=f.user('我现在住在上海'),job=f.user('我的职业是老师'),like=f.user('我喜欢狗');
+  await f.extract([linked('用户现居上海',changed),linked('用户职业是老师',job),linked('用户喜欢狗',like)]);
+  assert.equal(f.get(home.memoryId).status,'archived');
+  assert.equal(f.get(f.get(home.memoryId).supersededBy).content,'用户现居上海');
+  const back=f.user('我现在住在北京');
+  await f.extract([linked('用户住在北京',back)]);
+  assert.ok(f.cards().some(c=>c.content==='用户住在北京'));
+  assert.ok(f.cards('archived').some(c=>c.content==='用户现居上海'));
+  for(const id of [lock.memoryId,other.memoryId])assert.equal(f.get(id).status,'active');
+  for(const x of ['用户喜欢猫','用户喜欢狗','用户职业是老师'])assert.ok(f.cards().some(c=>c.content===x));
+  const role=S.message(f.s,f.role,'assistant','我现在住在杭州');
+  await f.extract([linked('角色住在杭州',role)]);
+  assert.equal(f.get(other.memoryId).status,'archived');
+  const moved=f.user('我不再喜欢猫，现在喜欢兔子');
+  await f.extract([linked('用户喜欢兔子',moved)]);
+  assert.ok(f.cards('archived').some(c=>c.content==='用户喜欢猫'));
+  assert.ok(f.cards().some(c=>c.content==='用户喜欢狗'));
+});
+
+test('失败旧批补扫不能覆盖同好友更晚的单值证据',async t=>{
+  const f=fixture(t);
+  const early=f.user('我住在南京'),late=f.user('我现在住在武汉');
+  const current=await f.save('用户现居武汉',late);
+  await f.extract([linked('用户住在南京',early)]);
+  assert.equal(f.get(current.memoryId).status,'active');
+  assert.deepEqual(f.cards().map(c=>c.content),['用户现居武汉']);
+});

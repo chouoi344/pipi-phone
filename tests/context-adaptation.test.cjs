@@ -71,16 +71,17 @@ test('共享窗口同时预留回复和思考额度，不覆盖配置或越过�
 });
 test('曾经的过大摘要只在请求中腾出位置，完整保留新一轮、两方设定及原始持久数据',async t=>{
   const f=await fixture(t,(_,res)=>send(res,ok()),{value:1400,source:'manual'});
-  S.apply(f.s,'persona.save',{name:'用户甲',prompt:'用户完整身份'});f.role.personaId=f.s.personas.at(-1).id;
+  S.apply(f.s,'rolePersona.save',{name:'用户甲',prompt:f.role.prompt,userIdentity:'用户完整身份'});f.role.rolePersonaId=f.s.rolePersonas.at(-1).id;
   f.add('user','已整理');const old=f.add('assistant','上次回复');
   f.s.engine.summaries[f.role.id]={text:'旧摘要'.repeat(2000),coveredUntil:old.createdAt,coveredMessageId:old.id,updatedAt:old.createdAt};
   f.add('user','第一条');f.add('user','第二条');
-  const before=structuredClone([f.s.engine.summaries,f.s.messages,f.s.personas,f.s.roles]);await f.run();
+  const before=structuredClone([f.s.engine.summaries,f.s.messages,f.s.rolePersonas,f.s.roles]);await f.run();
   for(const word of ['第一条','第二条','你是彻哥。保留原文。','用户完整身份'])assert.ok(JSON.stringify(f.requests[0]).includes(word));
-  assert.ok(P.estimate(f.requests[0])<1400);assert.deepEqual([f.s.engine.summaries,f.s.messages,f.s.personas,f.s.roles],before);
+  assert.ok(P.estimate(f.requests[0])<1400);assert.deepEqual([f.s.engine.summaries,f.s.messages,f.s.rolePersonas,f.s.roles],before);
 });
 for(const status of [400,422,200])test('服务商明确拒绝超限后，只裁旧轮重发一次，识别容量临时隔离 HTTP '+status,async t=>{
   const f=await fixture(t,(_,res,n)=>n===1?reject(res,undefined,status):send(res,ok()));
+  R.apply(f.s,'compression',{strategy:'truncate'});
   f.history();f.add('user','新甲');f.add('user','新乙');const before=structuredClone([f.s.messages,f.s.settings.ai]);
   assert.equal(await f.run(),'收到了。');assert.equal(f.requests.length,2);assert.equal(f.retries.length,1);
   const [a,b]=f.requests;assert.ok(P.estimate(a)>2048&&P.estimate(b)<2048);
@@ -204,6 +205,7 @@ test('混合语音与文字连发后，实际发出的合并消息仍计入文�
 });
 test('服务商输入上限首次拒绝后单独生效，之后的模型请求不再超限',async t=>{
   const f=await fixture(t,(_,res,n)=>n===1?send(res,{error:{message:'The input token count (5329) exceeds the maximum number of tokens allowed (1900).'}},400):send(res,ok()));
+  R.apply(f.s,'compression',{strategy:'truncate'});
   f.history();f.add('user','最后');await f.run();await f.run();
   assert.equal(f.requests.length,3);assert.ok(P.estimate(f.requests[0])>1900);
   for(const b of f.requests.slice(1)){assert.ok(P.estimate(b)<=1900);assert.match(JSON.stringify(b),/最后/);}
@@ -373,4 +375,18 @@ for(const delta of [{content:'半句'},{reasoning_content:'思考'},{tool_calls:
   const f=await fixture(t,(_,res)=>rejectStream(res,delta));f.history();f.add('user','本轮');
   await assert.rejects(f.run(),{code:'PROVIDER_RESPONSE',partialStream:true});
   assert.equal(f.requests.length,1);assert.deepEqual(f.retries,[]);
+});
+
+test('模型配置原页按策略切换裁剪参数，默认 70 轮，摘要提示尽量保留 16 轮',()=>{
+  const window={Pipi:{icons:{chevron:''},esc:value=>String(value)}};
+  require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('../public/model-settings.js'),'utf8'),{window});
+  const modules=R.list(),settings={compression:{},caption:{prompt:''}},ai={models:[],sources:[],assign:{}};
+  const field=modules.find(m=>m.id==='compression').settings.find(f=>f.key==='dropTurns');
+  assert.deepEqual(field.showWhen,{key:'strategy',value:'truncate'});
+  const render=()=>window.PipiModels.renderPreferences({ai,modules,settings});
+  const initial=render();
+  assert.match(initial,/整理旧聊天时，尽量保留最近 16 轮/);assert.match(initial,/70 轮/);
+  assert.doesNotMatch(initial,/每次裁剪轮数|data-model-pref="dropTurns"/);
+  settings.compression.strategy='truncate';
+  assert.match(render(),/每次裁剪轮数/);assert.doesNotMatch(render(),/整理旧聊天时，尽量保留最近 16 轮/);
 });

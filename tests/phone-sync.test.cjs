@@ -465,3 +465,28 @@ for(const count of [192,193,385])test('idle read probes rotate at 60 seconds and
   await wake(phone);await until(()=>delays.length>Math.ceil(count/192),'idle after final receipt');
   assert.ok(delays.every(ms=>ms===60000));
 });
+
+test('离线遗忘同步到另一端，旧内容不回流，反悔可同步，破坏性清空只在本端生效',async t=>{
+  const {phone,server,roleId:id,pair}=await devices(t);
+  const topic='琥珀哨兵Z17',content='用户喜欢'+topic;
+  for(const device of [server,phone])append(device,s=>{
+    Memory.upsertCard(device.dataDir,s,id,{id:'paired',content,origin:'auto'});
+    Memory.upsertCard(device.dataDir,s,id,{id:'other',content:'本地自动卡',origin:'auto'});
+  });
+  const card=(device,key='paired')=>Memory.getCard(device.dataDir,device.read(),id,key);
+  await phone.stop();
+  append(server,s=>Memory.setCardStatus(server.dataDir,s,id,'paired',{status:'forgotten'}));
+  const local=await pair();
+  append(local,(s,role)=>S.message(s,role,'user','我喜欢'+topic));
+  await wake(local);
+  await until(()=>card(local)?.status==='forgotten','收到离线期间的遗忘标记');
+  assert.equal(card(server).status,'forgotten');
+  assert.ok(!JSON.stringify(Memory.exportLivingMemoryJson(local.dataDir,local.read(),id)).includes(topic));
+  append(local,s=>Memory.setCardStatus(local.dataDir,s,id,'paired',{status:'active'}));
+  await wake(local);
+  await until(()=>card(server)?.status==='active','服务器收到反悔');
+  await local.api('/api/action',{type:'conversation.clear',payload:{roleId:id,forgetMemories:true}});
+  await wake(local);assert.equal(card(local,'other'),null);
+  assert.equal(card(server,'other').status,'active');assert.equal(card(server).status,'active');
+  assert.ok(server.read().messages.some(m=>m.content===history));
+});

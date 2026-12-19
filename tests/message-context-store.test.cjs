@@ -98,3 +98,60 @@ test('大积压仅读取最早未整理批次和最近整轮，不从中间推�
   assert.equal(rows.length,164);assert.equal(rows[0].content,'问0');assert.equal(rows[23].content,'答11');
   assert.equal(rows[24].content,'问130');assert.equal(rows.at(-1).content,'答199');
 });
+
+test('100 轮紧预算，显式读回头尾窗口间缺段，真实摘要终点与最终原话无断档',async t=>{
+  const P=require('../lib/engine/pipeline.cjs');
+  const f=fixture(t,(s,role,add)=>{
+    R.apply(s,'memory',{enabled:false});
+    role.prompt='大设定'.repeat(650);
+    S.apply(s,'worldbook.settings.save',{tokenBudget:1800});
+    S.apply(s,'worldbook.save',{name:'大世界书',scope:'roles',roleIds:[role.id],entries:[{title:'背景',constant:true,content:'冬天的远山'.repeat(380)}]});
+    for(let i=0;i<100;i++){
+      add('user','Q'+i+'号'+'原话'.repeat(85),{createdAt:10000-i});
+      add('assistant','A'+i+'号'+'回答'.repeat(85),{createdAt:10000-i});
+    }
+    return add('user','本轮新消息',{status:'pending'});
+  },{maxTurns:70,strategy:'summary'});
+  const id=f.role.id,target=f.values.id,read=()=>f.readers.readChatContext(id,target);
+  f.app.db.prepare("UPDATE messages SET status='pending',json=json_set(json,'$.status','pending') WHERE id=?").run(target);
+  assert.ok(read()[Symbol.for('pipi.summaryGap')]);
+  const summaryRows=[],rawRows=[];
+  const chat={id:'chat',model:'small',sourceId:'mock',capabilities:['text','tool_use'],maxContextTokens:4400,maxTokens:900};
+  const modelApi={resolve:(_,purpose)=>purpose==='compress'?{...chat,id:'large',maxContextTokens:32000}:chat,async call(s,r){
+    const config=this.resolve(s,r.purpose),messages=await r.prepareMessages(config,r.messages);
+    r.beforeRequest?.();
+    const text=JSON.stringify(messages);
+    const rows=[...text.matchAll(/Q(\d+)号/g)].map(m=>+m[1]);
+    if(r.purpose==='compress'){
+      summaryRows.push(...rows);
+      return {message:{content:'- 讨论了早期出游计划，确认了第'+rows.at(-1)+'次安排。'}};
+    }
+    assert.ok(P.estimate({messages,tools:r.tools})<=3500);
+    assert.match(text,/本轮新消息/);assert.match(text,/大设定/);assert.match(text,/确认了第/);
+    rawRows.push(...rows);
+    return {message:{content:'好的。'},model:config,modelId:config.id};
+  }};
+  await P.run({...f.readers,getState:read,roleId:id,targetId:target,modelApi,tools:[{type:'function',function:{name:'test_action',description:'工具'.repeat(100),parameters:{type:'object',properties:{}}}}]});
+  assert.ok(rawRows.length>0&&rawRows.length<16);
+  assert.deepEqual(summaryRows.concat(rawRows),Array.from({length:100},(_,i)=>i));
+  const summary=f.readers.getMetadata().engine.summaries[id];
+  const row=f.app.db.prepare('SELECT seq,json FROM messages WHERE id=? AND role_id=?').get(summary.coveredMessageId,id);
+  assert.equal(summary.coveredSeq,row.seq);
+  assert.ok(JSON.parse(row.json).content.startsWith('A'+(rawRows[0]-1)+'号'));
+});
+
+for(const action of ['message.delete','message.deleteMany','message.recall'])for(const covered of [false,true])
+test('稀疏写按同好友 seq 判定 '+action+' 覆盖区内='+covered,t=>{
+  const f=fixture(t,(s,role,add)=>{
+    const now=Date.now();
+    const first=add('user','之前',{createdAt:now}),end=add('user','终点',{createdAt:now-1000});
+    S.message(s,s.roles[1],'user','另一会话');
+    const late=add('user','之后',{createdAt:now-2000}),tail=add('user','最新',{createdAt:now-3000});
+    s.engine.summaries[role.id]={text:'之前的内容',coveredMessageId:end.id,coveredUntil:end.createdAt,updatedAt:now+3000};
+    return {first,end,late,tail};
+  });
+  const {first,end,late,tail}=f.values,roleId=f.role.id;
+  const ids=action==='message.deleteMany'?[covered?first.id:late.id,tail.id]:[covered?end.id:tail.id];
+  f.readers.mutate(s=>S.apply(s,action,{id:ids[0],ids,roleId}),{messages:{ids,references:true,sparse:true}});
+  assert.equal(f.readers.getMetadata().engine.summaries[roleId]?.text,covered?undefined:'之前的内容');
+});

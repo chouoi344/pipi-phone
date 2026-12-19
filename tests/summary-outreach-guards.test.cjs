@@ -37,7 +37,7 @@ function phone(){
   f.cooldown=()=>s.engine.data.compression.rejections?.[roleId];
   return f;
 }
-test('三次坏摘要按 2、4、12 轮退避，旧摘要和锚点不动，整轮裁剪，推进后恢复',async()=>{
+test('三次坏摘要按 2、4、12 轮退避，旧摘要和锚点不动，保留原话，推进后恢复',async()=>{
   const f=phone();
   f.answer=messages=>{
     assert.match(messages[0].content,/分点事实摘要.*禁止照抄.*台词/);
@@ -58,13 +58,13 @@ test('三次坏摘要按 2、4、12 轮退避，旧摘要和锚点不动，整�
     assert.deepEqual(f.s.engine.summaries[f.roleId],f.summary);
     const sent=f.chat.at(-1);assert.ok(sent[0].content.includes(f.summary.text));
     assert.doesNotMatch(sent[0].content,/保温杯|野餐垫|太长了/);
-    assert.deepEqual(sent.map(m=>m.role),['system',...Array.from({length:9},()=>['user','assistant']).flat(),'user']);
+    assert.deepEqual(sent.map(m=>m.role),['system',...Array.from({length:11+n},()=>['user','assistant']).flat(),'user']);
     assert.doesNotMatch(JSON.stringify(f.cooldown()),/郊游|茶叶|isolated/);
   }
   assert.equal(f.compact.length,3);
-  await f.send();assert.equal(f.compact.length,4);
+  await f.send();assert.equal(f.compact.length,5);
   assert.equal(f.s.engine.summaries[f.roleId].text,good);
-  assert.equal(f.s.engine.summaries[f.roleId].coveredMessageId,f.old[23].id);
+  assert.equal(f.s.engine.summaries[f.roleId].coveredMessageId,f.s.messages.at(-21).id);
   assert.ok(f.chat.at(-1)[0].content.includes(good));assert.equal(f.cooldown(),undefined);
 });
 for(const change of ['model','prompt','time','anchor'])test('坏摘要后恢复条件独立生效 '+change,async()=>{

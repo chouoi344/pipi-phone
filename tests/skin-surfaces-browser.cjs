@@ -294,7 +294,7 @@ async function run() {
         assert.equal(await results.count(),0);
         await snapshot('search-empty');
         await search.fill('  Gemini  ');
-        assert.equal(await results.count(),1);
+        assert.equal(await results.count(),2);
         await search.fill('');
         assert.equal(await results.count(),all);
         await results.first().click();

@@ -1129,3 +1129,89 @@ html[data-skin="moon"] #lm-import-exec-form .lm-scope-row {
   border-color: var(--moon-line);
 }
 html[data-skin="moon"] #lm-import-exec-form .lm-scope-row small {color: var(--moon-muted)}
+
+/* Stage 2: multi-protocol channel, URL preview, test sheet, station results, slot states */
+html[data-skin="moon"] .model-ui .provider-protocol-static,
+html[data-skin="moon"] .model-ui .edit-field-picker .pipi-picker-trigger .cell-value,
+html[data-skin="moon"] .model-ui .provider-url-preview,
+html[data-skin="moon"] .model-ui .provider-nokey-note,
+html[data-skin="moon"] .model-ui .relay-purpose-name,
+html[data-skin="moon"] .model-ui .relay-purpose-state.is-preserved,
+html[data-skin="moon"] .model-ui .model-test-head small,
+html[data-skin="moon"] #overlay .engine-capabilities .capability-note {color: var(--moon-muted)}
+html[data-skin="moon"] .model-ui .edit-field-picker .pipi-picker-trigger .cell-title,
+html[data-skin="moon"] .model-ui .model-test-head strong,
+html[data-skin="moon"] .model-ui .model-test-result-detail,
+html[data-skin="moon"] .model-ui .model-test-kv {color: var(--moon-ink)}
+html[data-skin="moon"] .model-ui .provider-kind-tag {
+  background: var(--moon-field);
+  border-color: var(--moon-line);
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] .model-ui .provider-kind-tag[aria-pressed="true"] {
+  background: var(--moon-selected);
+  border-color: var(--moon-accent);
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] .model-ui .provider-url-preview code {
+  background: var(--moon-field);
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] .model-ui .provider-url-tip {color: #8b5614}
+html[data-skin="moon"] .model-ui .provider-url-fix {
+  background: #f6ead6;
+  border-color: #d9a76a;
+  color: #703b07;
+}
+html[data-skin="moon"] .model-ui .provider-url-fix-text code {
+  background: rgba(112,59,7,.10);
+  color: #5a2e04;
+}
+html[data-skin="moon"] .model-ui .provider-fix-btn {
+  background: #b85d0a;
+  color: #fff;
+}
+html[data-skin="moon"] .model-ui .provider-local-confirm {
+  background: #f5ecdc;
+  border-color: #d4ad74;
+  color: #6b4208;
+}
+html[data-skin="moon"] .model-ui .provider-local-btn {
+  background: #9c5905;
+  color: #fff;
+}
+html[data-skin="moon"] body #overlay .choice-row small.choice-warning,
+html[data-skin="moon"] .model-ui .choice-warning {color: #8b5208}
+html[data-skin="moon"] .view .mh-row-val.is-paused {color: #9e4747;font-weight: 500}
+html[data-skin="moon"] .view .mh-row-val.is-unready {color: var(--moon-danger,#b23a3a);font-weight: 600}
+html[data-skin="moon"] #overlay .relay-result-banner {
+  background: var(--moon-selected);
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] #overlay .relay-purpose-list {border-top-color: var(--moon-line)}
+html[data-skin="moon"] #overlay .relay-purpose-state.is-verified {color: #246642}
+html[data-skin="moon"] #overlay .relay-purpose-state.is-missing {color: #8b5208}
+html[data-skin="moon"] #overlay .model-test-mode {
+  background: var(--moon-card);
+  border-color: var(--moon-line);
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] #overlay .model-test-mode[aria-pressed="true"] {
+  background: var(--moon-selected);
+  border-color: var(--moon-accent);
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] #overlay .model-test-cancel {
+  background: var(--moon-card);
+  border-color: var(--moon-line);
+  color: var(--moon-danger,#b23a3a);
+}
+html[data-skin="moon"] #overlay .model-test-result {
+  background: var(--moon-card);
+  border-color: var(--moon-line);
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] #overlay .model-test-result[data-tone="ok"] {background: #e9f2ea;border-color: rgba(36,102,66,.26)}
+html[data-skin="moon"] #overlay .model-test-result[data-tone="warning"] {background: #f6ecd7;border-color: #d6a968}
+html[data-skin="moon"] #overlay .model-test-result[data-tone="error"] {background: #f5e6e6;border-color: rgba(178,58,58,.28)}
+html[data-skin="moon"] #overlay .model-test-result[data-tone="cancelled"] {background: var(--moon-field)}

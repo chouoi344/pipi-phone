@@ -204,6 +204,7 @@
     if(r.reasoningTokens!=null)rows.push(['思考用量',format(r.reasoningTokens)+' Token']);
     if(r.cacheReadTokens!=null)rows.push(['缓存读取',format(r.cacheReadTokens)+' Token']);
     if(r.cacheWriteTokens!=null)rows.push(['缓存写入',format(r.cacheWriteTokens)+' Token']);
+    if(Number.isSafeInteger(r.imageWidth)&&r.imageWidth>0&&Number.isSafeInteger(r.imageHeight)&&r.imageHeight>0)rows.push(['实测图片尺寸',`${r.imageWidth} × ${r.imageHeight} 像素`]);
     const worldbook=r.worldbook&&window.PipiWorldbooks?.diagnosticsHtml?.(r.worldbook);
     sheet('调用详情',`<div class="usage-detail-status">${statusMark(r)}${esc(purposeLabel(r.purpose))}${resultLabel(r)}</div><div class="usage-detail-card">${rows.map(([label,value])=>`<div class="usage-detail-row"><span>${label}</span><span>${esc(value)}</span></div>`).join('')}</div>${worldbook||''}${r.success||r.skipped?'':`<div class="usage-detail-error"><b>失败原因</b>${esc(logReason(r))}</div>`}`);
   }

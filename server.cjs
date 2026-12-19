@@ -182,6 +182,7 @@ function createApp(options={}){
     probe?.('messages.migrate.total',performance.now()-started);
   }
   const messageStore=MessageStore.create({db});
+  const usageStore=require('./lib/engine/usage-store.cjs').create(db);
   const normalizeState=state=>{
     const defaultsAt=tick();
     state.profile.cover??='';
@@ -206,7 +207,7 @@ function createApp(options={}){
     Object.defineProperty(defaults,Symbol.for('pipi.mediaDir'),{value:dataDir});
     if(options.lifePreview)Object.defineProperty(defaults,Symbol.for('pipi.lifePreview'),{value:true});
     note('defaults',defaultsAt);
-    return defaults;
+    return usageStore.bind(defaults);
   };
   const parse=(json,beforeDefaults)=>{
     const started=tick(),state=JSON.parse(json);
@@ -231,6 +232,8 @@ function createApp(options={}){
       IN (SELECT value FROM json_each(?)) ORDER BY seq`);
   function withMessageIds(state){
     if(!messageStore.normalized())return state;
+    Object.defineProperty(state,Symbol.for('pipi.reusableImage'),{configurable:true,value:roleId=>
+      Boolean(db.prepare("SELECT 1 FROM messages INDEXED BY idx_messages_role_image_seq WHERE role_id=? AND has_image=1 AND sender IN ('user','assistant') AND (status='sent' OR (status='pending' AND sender='user')) AND coalesce(json_extract(json,'$.meta.stickerId'),'')='' AND json_extract(json,'$.meta.kind') IS NOT 'recalled' AND coalesce(json_extract(json,'$.meta.recalledBy'),'') NOT IN ('assistant','user') AND coalesce(json_extract(json,'$.meta.expired.kind'),json_extract(json,'$.expired.kind'),'')<>'image' LIMIT 1").get(roleId))});
     Object.defineProperty(state,Symbol.for('pipi.imageReferences'),{configurable:true,value:(roleId,images)=>
       imageReferences.iterate(roleId,JSON.stringify(images)).map(row=>JSON.parse(row.json)).toArray()});
     Object.defineProperty(state,Symbol.for('pipi.messageIds'),{configurable:true,value:roleId=>{
@@ -247,7 +250,7 @@ function createApp(options={}){
     Object.defineProperty(copy,Symbol.for('pipi.messageSeq'),{value:(roleId,id)=>id?messageSeq.get(roleId,id)?.seq:undefined});
     Object.defineProperty(copy,Symbol.for('pipi.mediaDir'),{value:dataDir});
     if(options.lifePreview)Object.defineProperty(copy,Symbol.for('pipi.lifePreview'),{value:true});
-    return copy;
+    return usageStore.bind(copy);
   }
   function encodeFields(state,previous){
     const fields=new Map();let bytes=2;
@@ -470,7 +473,7 @@ function createApp(options={}){
   const syncJournal=ClientSync.createJournal({revision:db.prepare("SELECT json_extract(json,'$.revision') AS revision FROM app WHERE id=1").get().revision,...options.clientSync});
   let clientSync;
   function syncResponse(req,cursor){
-    const sync=clientSync.view(cursor);
+    const sync=clientSync.view(cursor,{parts:req.headers['x-pipi-engine-parts']==='1'});
     if(req.headers['x-pipi-message-coverage']==='pages')sync.messageCount=clientSync.messageCount(sync.revision);
     return sync;
   }
@@ -549,6 +552,7 @@ function createApp(options={}){
       fromRevision=before.revision;
       const draftAt=tick();
       const draft=messageStore.draft(before,messages),state=withMessageIds(draft.state);
+      usageStore.bind(state,true);
       note('mutate.draft',draftAt);
       note('mutate.prepare',started);
       Object.defineProperty(state,Symbol.for('pipi.messageCount'),{value:draft.count});
@@ -582,6 +586,10 @@ function createApp(options={}){
     cache({state:current,fields:snapshot.fields,bytes:encodeFields(current,snapshot.fields).bytes},committedStamp);
     note('mutate.cache',cacheAt);
     const fields=[...snapshot.fields].filter(([key,field])=>key!=='messages'&&key!=='revision'&&beforeFields.get(key)?.json!==field.json).map(([key])=>key);
+    if(fields.includes('engine')){
+      const parts=ClientSync.engineFields(beforeFields.get('engine')?.value,snapshot.state.engine);
+      fields.splice(fields.indexOf('engine'),1,...parts);
+    }
     const journalAt=tick();syncJournal.commitChanges({fromRevision,revision:result.state.revision,upsert:change.upsert.map(row=>row.message.id),deleted:change.deleted,fields,reordered:change.reordered,removedFields:[...beforeFields.keys()].some(key=>!snapshot.fields.has(key))});note('journal.after',journalAt);
     publish('revision',{revision:result.state.revision});
     if(!historyImport){
@@ -621,6 +629,20 @@ function createApp(options={}){
     }
   });
   if(mediaMigration.status==='complete')messageStore.migrate(milliseconds=>probe?.('messages.migrate',milliseconds));
+  // One atomic cutover. A rollback leaves the original rows and no
+  // checkpoint. Retry imports a replacement, never increments a partial sum.
+  if(!getMeta('usageLedgerV1'))transaction(()=>{
+    const state=parse(storedJson());
+    // Older repair tools may remove the marker alone. The committed daily
+    // ledger and event index are already authoritative in that case.
+    const migrated=state.engine?.usageDaily&&!state.engine.usageProcessed&&!state.engine.usage?.length&&
+      db.prepare('SELECT 1 FROM usage_seen LIMIT 1').get();
+    if(!migrated){
+      usageStore.replace(state);
+      db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify(protectedState(state)));
+    }
+    setMeta('usageLedgerV1','1');
+  });
   if(!getMeta('chatReceiptsV1'))transaction(()=>{
     if(!messageStore.normalized()){
       const put=db.prepare('INSERT OR IGNORE INTO chat_receipts(id,roleId,messageId) VALUES(?,?,?)');
@@ -679,7 +701,13 @@ function createApp(options={}){
     };
   }
   function scanOrphans(state,at){
-    const removed=Retention.cleanOrphans(dataDir,Retention.mediaReferences(state,memoryMedia(state)),at);
+    if(!reconciled||activeUploads||phoneSync?.transferring?.()||storageOperation==='restore')return {count:0,bytes:0};
+    const staging=path.join(dataDir,'.streaming-backup');
+    if(fs.existsSync(path.join(dataDir,'.phone-media.resume'))||
+       fs.existsSync(staging)&&fs.readdirSync(staging).some(name=>name.startsWith('restore-')))return {count:0,bytes:0};
+    const outbox=db.prepare("SELECT 1 FROM sqlite_master WHERE name='local_outbox'").get()
+      ?db.prepare('SELECT json FROM local_outbox').all().map(row=>JSON.parse(row.json)):[];
+    const removed=Retention.cleanOrphans(dataDir,Retention.mediaReferences(state,memoryMedia(state),outbox),at);
     if(removed.count)usageAt=-Infinity;
     return removed;
   }
@@ -705,7 +733,14 @@ function createApp(options={}){
   }
   const removeSpaceCheck=Media.installSpaceCheck(dataDir,requireMediaSpace);
   db.exec('CREATE TABLE IF NOT EXISTS restore_results (operation TEXT PRIMARY KEY, directory TEXT UNIQUE, result TEXT NOT NULL)');
+  let reconciled=false;
+  if(mediaMigration.status==='complete'){
+    try{Retention.reconcileStartup(db,dataDir,mediaClock());reconciled=true;}
+    catch(error){logger.warn('两库对账未完成，保留媒体文件',error.message);}
+  }
   const streamingBackup=require('./lib/streaming-backup.cjs').create({dataDir,version:VERSION,now:nowBackup,checkSpace:requireMediaSpace,
+    // No restart can prove an uncommitted staging directory was abandoned.
+    recoverStaging:name=>reconciled&&Boolean(db.prepare('SELECT 1 FROM restore_results WHERE directory=?').get(name)),
     committed:directory=>Boolean(db.prepare('SELECT 1 FROM restore_results WHERE directory=?').get(directory))});
   const transfers=new Set();
   function storageLock(kind){
@@ -888,6 +923,7 @@ function createApp(options={}){
   function backupPayload(current,includeModelKeys,reader){
     const MemoryStore=require('./lib/engine/memory-store.cjs');
     const state=S.backupState(current);
+    if(getMeta('usageLedgerV1'))usageStore.exportInto(state,reader);
     const payload={format:'pipi-phone',version:1,appVersion:VERSION,dataVersion:1,exportedAt:new Date().toISOString(),state,memory:MemoryStore.exportBackup(dataDir,current,reader)};
     if(includeModelKeys)payload.modelKeys=Models.backupKeys(current.settings.ai);
     return payload;
@@ -1086,7 +1122,7 @@ function createApp(options={}){
     phoneRead:(roleId,id)=>phoneSync?.read?.(roleId,id),
     localMode,
     Readable,Retention,VERSION,account,androidFcm,androidSessionScope,androidUpdates,appearance,
-    assertWritable,authorized,body,checkProviderUrls,cleanupKey,clients,dataDir,db,digest,
+    assertWritable,authorized,body,checkProviderUrls,cleanupKey,clients,dataDir,db,digest,usageStore,
     downloadBackup,eventStream,expireMedia,getLastBackupAt,getMeta,getRoleMessage,getMessageRole,getMessageSource,inspectImage,
     installationId,json,limits,logger,makeSession,mediaBytes,mediaClock,messageStore,metadataActions,
     mutate,options,passwordHash,pipeline,providerUrls,proxy,publish,pushDispatcher,rate,rawBody,read,
@@ -1395,7 +1431,7 @@ function createApp(options={}){
   server.requestTimeout=0;
   server.headersTimeout=15000;
   server.keepAliveTimeout=12000;
-  runtime=ProviderAddressContext.run({localMode,companion:Boolean(phoneVault)},()=>Runtime.create({localMode,companion:Boolean(phoneVault),getState:read,getMetadata:readMeta,getRevision,readChatContext,readRoleState,readMemoryContext,getPendingMessages,getRoleMessage,getMessageRole,getMessageSource,getRecentRoleMessages,getLastMessage,getActiveChatRoles:at=>db.prepare("SELECT DISTINCT role_id FROM messages WHERE sender='user' AND status<>'demo' AND created_at>? AND created_at<=?").all(at-72*3600000,at).map(row=>row.role_id),getLastUserMessage:roleId=>db.prepare("SELECT id,created_at AS createdAt FROM messages WHERE role_id=? AND sender='user' ORDER BY seq DESC LIMIT 1").get(roleId)||null,mutate,publish,isInitialized:async()=>Boolean(getMeta('password'))&&(!phoneVault||phoneSync.active())&&storageOperation!=='restore'&&!await updateMaintenance()&&storageOperation!=='restore',externalBusy:()=>inFlight-backgroundInFlight,maxConcurrentChats:options.maxConcurrentChats,demoModel:options.demoModel,dataDir}));
+  runtime=ProviderAddressContext.run({localMode,companion:Boolean(phoneVault)},()=>Runtime.create({localMode,companion:Boolean(phoneVault),getState:read,getMetadata:readMeta,getRevision,readChatContext,readRoleState,targetRows:messageStore.normalized()?messageStore.targetRows:null,readMemoryContext,getPendingMessages,getRoleMessage,getMessageRole,getMessageSource,getRecentRoleMessages,getLastMessage,getActiveChatRoles:at=>db.prepare("SELECT DISTINCT role_id FROM messages WHERE sender='user' AND status<>'demo' AND created_at>? AND created_at<=?").all(at-72*3600000,at).map(row=>row.role_id),getLastUserMessage:roleId=>db.prepare("SELECT id,created_at AS createdAt FROM messages WHERE role_id=? AND sender='user' ORDER BY seq DESC LIMIT 1").get(roleId)||null,mutate,publish,isInitialized:async()=>Boolean(getMeta('password'))&&(!phoneVault||phoneSync.active())&&storageOperation!=='restore'&&!await updateMaintenance()&&storageOperation!=='restore',externalBusy:()=>inFlight-backgroundInFlight,maxConcurrentChats:options.maxConcurrentChats,demoModel:options.demoModel,dataDir}));
   stickerQueue=ProviderAddressContext.run({localMode,companion:Boolean(phoneVault)},()=>Stickers.create({getState:readMeta,mutate:fn=>mutate(fn,{messages:false}),dataDir,onUsage:runtime.onUsage}));
   try{if(!phoneVault)ProviderAddressContext.run({localMode,companion:Boolean(phoneVault)},()=>stickerQueue.recover());}catch(error){logger.error('Unable to resume sticker analysis during startup:',error?.stack||String(error));}
   // The local demo may append its fixed samples through the ordinary write path.

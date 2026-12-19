@@ -21,6 +21,7 @@
   }
   function create({request,getEpoch=()=>0,paged=false,pageSize=80,budget=8000,scope='',cache=globalThis.PipiLocalCache}) {
     const pages=paged?(typeof module==='object'?require('./message-pages.js'):globalThis.PipiMessagePages).create({pageSize,budget}):null;
+    const parts=()=>snapshot?.engine?{'X-Pipi-Engine-Parts':'1'}:{};
     const coverage={'X-Pipi-Message-Coverage':'pages'},pageUpdates=new WeakMap();
     let count=null;
     let snapshot=null,cursor='',cursorRevision=-1,serverEpoch='',generation=0,resetVersion=0,tail=Promise.resolve();
@@ -30,7 +31,7 @@
     function dirty(){cacheVersion++;cacheAt=Date.now();}
     function checkpoint(){return pages&&snapshot&&cursor&&scope?{schema:1,scope,at:cacheAt,paged:true,epoch:serverEpoch,cursor,revision:cursorRevision,count,active:pages.active,state:snapshot,pages:pages.checkpoint(),...(pendingChanges?{changes:{fromRevision:pendingChanges.fromRevision,revision:cursorRevision,upsertMessages:[...pendingChanges.upserts.values()],deleteMessageIds:[...pendingChanges.deleted]}}:{})}:null;}
     function recordChanges(delta){
-      if(!delta.changes.upsertMessages.length&&!delta.changes.deleteMessageIds.length&&!Object.keys(delta.changes.replace).length)return;
+      if(!delta.changes.engine&&!delta.changes.upsertMessages.length&&!delta.changes.deleteMessageIds.length&&!Object.keys(delta.changes.replace).length)return;
       if(!pendingChanges||pendingChanges.epoch!==delta.epoch)pendingChanges={epoch:delta.epoch,fromRevision:delta.fromRevision,upserts:new Map(),deleted:new Set()};
       for(const id of delta.changes.deleteMessageIds){pendingChanges.upserts.delete(id);pendingChanges.deleted.add(id);}
       for(const row of delta.changes.upsertMessages){pendingChanges.deleted.delete(row.id);pendingChanges.upserts.set(row.id,row);}
@@ -51,14 +52,14 @@
     function observe(next){if(!pages&&next&&Array.isArray(next.messages)&&(!snapshot||next.revision>=snapshot.revision))snapshot=next;}
     function replaces(next){return next===snapshot&&epochReplacements.has(next);}
     function headers(){
-      if(pages)return {...coverage,'X-Pipi-State-Mode':'delta',...(cursor&&snapshot?{'X-Pipi-Sync-Cursor':cursor}:{})};
-      return cursor&&snapshot?{'X-Pipi-State-Mode':'delta','X-Pipi-Sync-Cursor':cursor}:{};
+      if(pages)return {...coverage,'X-Pipi-State-Mode':'delta',...(cursor&&snapshot?{'X-Pipi-Sync-Cursor':cursor,...parts()}:{})};
+      return cursor&&snapshot?{'X-Pipi-State-Mode':'delta','X-Pipi-Sync-Cursor':cursor,...parts()}:{};
     }
     function enqueue(work,retryInterrupted=false,requestOptions=null){
       const ownGeneration=generation,ownEpoch=getEpoch(),ownReset=resetVersion;
       const active=()=>{if(ownGeneration!==generation||ownEpoch!==getEpoch())throw stale();};
       const controller=new AbortController();
-      const fetch=async path=>{active();const result=await request(path,{...(requestOptions||{}),signal:controller.signal,...(pages?{headers:coverage}:{})});active();return result;};
+      const fetch=async path=>{active();const result=await request(path,{...(requestOptions||{}),signal:controller.signal,...(pages||snapshot?.engine?{headers:{...(pages?coverage:{}),...parts()}}:{})});active();return result;};
       fetch.assertActive=active;
       const task=tail.then(async()=>{active();controllers.add(controller);try{const result=await work(fetch,active);active();saveLater();return result;}finally{controllers.delete(controller);}});
       // The returned task reports failures; this continuation lets the next refresh recover.
@@ -72,6 +73,15 @@
       }
       return value;
     }
+    function replacements(changes){
+      const fields=changes.engine;
+      if(!fields)return changes.replace;
+      const base=changes.replace.engine||snapshot.engine;
+      const engine={...base,data:{...base?.data}};
+      for(const key of ['jobs','usageSummary'])if(Object.hasOwn(fields,key))engine[key]=fields[key];
+      for(const key of ['schedule','memory'])if(Object.hasOwn(fields,key))engine.data[key]=fields[key];
+      return {...changes.replace,engine};
+    }
     function apply(delta){
       let messages=snapshot.messages;
       if(delta.changes.deleteMessageIds.length||delta.changes.upsertMessages.length){
@@ -83,7 +93,7 @@
         }
         messages.push(...upserts.values());
       }
-      snapshot={...snapshot,...delta.changes.replace,messages,revision:delta.revision};
+      snapshot={...snapshot,...replacements(delta.changes),messages,revision:delta.revision};
       cursor=delta.cursor;cursorRevision=delta.revision;serverEpoch=delta.epoch;
       dirty();
       return snapshot;
@@ -136,7 +146,7 @@
         fresh=pages.merge(changes,tails);messages=pages.flatten(pages.active);
         dirty();
       }
-      snapshot=mark({...snapshot,...changes.replace,messages,revision:delta.revision},false,fresh,changes.upsertMessages,changes.deleteMessageIds);
+      snapshot=mark({...snapshot,...replacements(changes),messages,revision:delta.revision},false,fresh,changes.upsertMessages,changes.deleteMessageIds);
       promote(delta);return snapshot;
     }
     async function bootstrap(fetch,initial){
@@ -156,7 +166,7 @@
       if(!cursor||!snapshot)return bootstrap(fetch);
       const delta=envelope(await fetch('/api/sync?cursor='+encodeURIComponent(cursor)));
       if(delta.mode==='reset')return bootstrap(fetch,delta);
-      if(delta.epoch!==serverEpoch||delta.fromRevision!==cursorRevision||delta.revision<snapshot.revision)throw new Error('服务器同步起点不一致，请刷新页面重试');
+      if(delta.epoch!==serverEpoch||delta.fromRevision!==cursorRevision||delta.revision<snapshot.revision)return bootstrap(fetch);
       return pages?applyPages(fetch,delta,attempt):apply(delta);
     }
     function refresh(visibleRevision=snapshot?.revision,requestOptions=null){if(!confirmed)return Promise.reject(Object.assign(Error('离线缓存仅供查看，请联网后重试'),{code:'OFFLINE_READONLY'}));return enqueue(async fetch=>{const state=await refreshNow(fetch);return {state,revision:state.revision,unchanged:visibleRevision===state.revision&&!replaces(state)};},false,requestOptions);}

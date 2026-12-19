@@ -15,7 +15,7 @@
     'jev-latest Qwen/Qwen3-VL-Embedding-8B Qwen/Qwen3-VL-Reranker-8B').split(' '));
   const fresh=()=>({tab:'usage',range:'all',data:null,logs:null,rounds:[],logTimezone:null,requests:new Map(),errors:new Map(),query:'',status:'all',purpose:'all',expanded:false,focus:null});
   let ui=fresh(),cache=new Map(),epoch=0;
-  const activeRange=(page=ui)=>page.tab==='logs'?'all':page.range;
+  const activeRange=(page=ui)=>page.tab==='logs'?'logs':page.range;
   const busy=()=>ui.requests.has(activeRange());
   const failure=()=>ui.errors.get(activeRange())||'';
   const hasData=()=>ui.tab==='logs'?Boolean(ui.logs):Boolean(ui.data);
@@ -30,11 +30,11 @@
     if(page.requests.has(range))return page.requests.get(range);
     const session=epoch;
     page.errors.delete(range);
-    const request=P().api(`/api/engine/usage?range=${range}`).then(data=>{
+    const request=P().api(range==='logs'?'/api/engine/usage?range=all&limit=500':`/api/engine/usage?range=${range}&limit=0`).then(data=>{
       if(session!==epoch||page!==ui)return;
       cache.set(range,data);
       if(page.range===range)page.data=data;
-      if(range==='all'){page.logs=data.logs;page.rounds=data.rounds||[];page.logTimezone=data.timezone;}
+      if(range==='logs'){page.logs=data.logs;page.rounds=data.rounds||[];page.logTimezone=data.timezone;}
     }).catch(error=>{
       if(session!==epoch||page!==ui)return;
       page.errors.set(range,error.message);
@@ -46,13 +46,13 @@
     page.requests.set(range,request);
     return request;
   }
-  function open(){ui={...fresh(),data:cache.get('all')||null,logs:cache.get('all')?.logs||null,rounds:cache.get('all')?.rounds||[],logTimezone:cache.get('all')?.timezone||null};P().showView('engine-usage');void reload();}
+  function open(){ui={...fresh(),data:cache.get('all')||null,logs:cache.get('logs')?.logs||null,rounds:cache.get('logs')?.rounds||[],logTimezone:cache.get('logs')?.timezone||null};P().showView('engine-usage');void reload();}
   function getView(){
     const {tab,range,query,status,purpose,expanded}=ui;
     return {tab,range,query,status,purpose,expanded};
   }
   async function restoreView(view){
-    const page=ui={...fresh(),...view,data:cache.get(view?.range||'all')||null,logs:cache.get('all')?.logs||null,rounds:cache.get('all')?.rounds||[],logTimezone:cache.get('all')?.timezone||null};
+    const page=ui={...fresh(),...view,data:cache.get(view?.range||'all')||null,logs:cache.get('logs')?.logs||null,rounds:cache.get('logs')?.rounds||[],logTimezone:cache.get('logs')?.timezone||null};
     await load(page,activeRange(page),false);
   }
   function reload(range=ui.range){
@@ -123,7 +123,7 @@
           const [usage,status]=await Promise.all([page.api('/api/engine/usage?range=all'),page.api('/api/status')]);
           data=usage;version=status.version;
         }else{
-          if(!ui.logs)await load(ui,'all',false);
+          if(!ui.logs)await load(ui,'logs',false);
           if(ui.logs)data={rounds:ui.rounds,logs:ui.logs};
         }
       }catch{/* Local connection counts are available without a server response. */}
@@ -175,7 +175,7 @@
     return logs.length?`<div class="usage-log-list">${logs.map(({record:r,index})=>`<button class="usage-log-row" data-usage-record="${index}">${statusMark(r)}<span class="usage-log-copy"><span class="usage-log-title"><b>${esc(purposeLabel(r.purpose))}${resultLabel(r)}</b><time>${esc(dateText(r.at))}</time></span><span class="usage-log-model">${esc(r.model||'模型未记录')} · ${duration(r.durationMs)}</span>${!r.success?`<span class="${r.skipped?'usage-log-model':'usage-log-error'}">${esc(logReason(r))}</span>`:''}</span></button>`).join('')}</div>`:`<p class="usage-empty">${ui.logs?.items.length?'没有符合条件的记录':'还没有模型调用记录'}</p>`;
   }
   function logCount(){const count=filteredLogs().length;return `${format(count)} 条记录${ui.logs?.truncated?` · 显示最近 ${ui.logs.limit} 条`:''}`;}
-  function logsBody(){return `<label class="usage-search">${icon('search')}<input id="usage-search" type="search" placeholder="搜索模型、用途或错误" aria-label="搜索日志" value="${esc(ui.query)}"></label><div class="usage-filters"><button data-usage-action="status">${{all:'全部状态',success:'成功',error:'失败'}[ui.status]}${icon('down')}</button><button data-usage-action="purpose">${ui.purpose==='all'?'全部用途':esc(purposeLabel(ui.purpose))}${icon('down')}</button></div><div class="usage-log-count"><span id="usage-log-count">${logCount()}</span><span>${busy()?'正在刷新…':'最近 90 天'}</span></div><div id="usage-log-results">${logRows()}</div>`;}
+  function logsBody(){return `<label class="usage-search">${icon('search')}<input id="usage-search" type="search" placeholder="搜索模型、用途或错误" aria-label="搜索日志" value="${esc(ui.query)}"></label><div class="usage-filters"><button data-usage-action="status">${{all:'全部状态',success:'成功',error:'失败'}[ui.status]}${icon('down')}</button><button data-usage-action="purpose">${ui.purpose==='all'?'全部用途':esc(purposeLabel(ui.purpose))}${icon('down')}</button></div><div class="usage-log-count"><span id="usage-log-count">${logCount()}</span><span>${busy()?'正在刷新…':'近 90 天 · 最多 2 万条'}</span></div><div id="usage-log-results">${logRows()}</div>`;}
   function render(){
     const search=$('#usage-search');ui.focus=search&&document.activeElement===search?{start:search.selectionStart,end:search.selectionEnd}:null;
     const page=ui;
@@ -188,7 +188,7 @@
     const close=dialog.querySelector('.modal-close');
     if(close){close.innerHTML=P().icons.close;close.setAttribute('aria-label','关闭');}
   }
-  function info(){sheet('统计说明',`<div class="usage-info"><p>Token 是模型处理输入、生成回复时使用的计量单位，这里的用量不代表账单金额。</p><p>总用量从已有记录累计，之后持续累加。旧版已经清理的历史记录无法补回。</p><p>今天、7天、15天和一个月分别统计对应范围；一个月按近30天计算。趋势固定显示最近7天，按设置中的时区划分。</p><p>成功请求缺少用量时会标注估算。失败请求只计已返回的用量。缓存读写单独列出，不重复累加。详细调用记录保留90天；较早的日志清理不会减少累计总用量。</p></div>`);}
+  function info(){sheet('统计说明',`<div class="usage-info"><p>Token 是模型处理输入、生成回复时使用的计量单位，这里的用量不代表账单金额。</p><p>总用量从已有记录累计，之后持续累加。旧版已经清理的历史记录无法补回。</p><p>今天、7天、15天和一个月分别统计对应范围；一个月按近30天计算。趋势固定显示最近7天，按记录时设置的时区划分。</p><p>成功请求缺少用量时会标注估算。失败请求只计已返回的用量。缓存读写单独列出，不重复累加。明细保留近90天内最新2万条，日志页最多显示最近500条。清理明细不影响累计用量。</p></div>`);}
   function showRecord(index){
     const r=ui.logs.items[index],rows=[['时间',dateText(r.at)],['用途',purposeLabel(r.purpose)],['服务商',r.sourceName||'未记录'],['模型',r.model||'未记录'],['耗时',duration(r.durationMs)],['输入 / 输出',`${format(r.inputTokens)} / ${format(r.outputTokens)} Token${r.estimated?'（含估算）':''}`]];
     if(r.skipped)rows.push(['跳过原因',logReason(r)]);
@@ -216,7 +216,7 @@
   function pickStatus(){P().actionSheet('记录状态',[['all','全部状态'],['success','成功'],['error','失败']].map(([value,label])=>({label,selected:value===ui.status,run:()=>{ui.status=value;P().refresh();}})));}
   function pickPurpose(){P().actionSheet('调用用途',[['all','全部用途'],...[...new Set(ui.logs.items.map(r=>r.purpose))].map(value=>[value,purposeLabel(value)])].map(([value,label])=>({label,selected:value===ui.purpose,run:()=>{ui.purpose=value;P().refresh();}})));}
   function bind(){
-    document.querySelectorAll('[data-usage-tab]').forEach(button=>button.onclick=()=>{if(ui.tab===button.dataset.usageTab)return;ui.tab=button.dataset.usageTab;if(!hasData()&&!failure())void load(ui,activeRange());P().refresh({resetScroll:true});});
+    document.querySelectorAll('[data-usage-tab]').forEach(button=>button.onclick=()=>{if(ui.tab===button.dataset.usageTab)return;ui.tab=button.dataset.usageTab;if(ui.tab==='logs'||(!hasData()&&!failure()))void load(ui,activeRange());P().refresh({resetScroll:true});});
     document.querySelectorAll('[data-usage-action]').forEach(button=>button.onclick=()=>{
       if(button.dataset.usageAction==='refresh')void reload();
       if(button.dataset.usageAction==='copy-checkup')void copyCheckup();

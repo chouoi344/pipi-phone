@@ -7,7 +7,11 @@ const scope='a'.repeat(64),dbName='pipi-cache-'+scope;
 function fixture(revision=7){
   const make=(roleId,length)=>Array.from({length},(_,n)=>({id:roleId+'-'+(n+1),roleId,sender:n%2?'user':'assistant',type:'text',content:roleId+' 消息 '+(n+1),createdAt:1700000000000,status:'sent'}));
   const a=make('a',470),b=make('b',350);
-  return {schema:1,scope,at:Date.now(),paged:true,epoch:'E',cursor:'C'+revision,revision,count:820,active:'a',state:{revision,profile:{name:'自己'},roles:['a','b'].map(id=>({id,name:'好友 '+id,prompt:'PRIVATE-PROMPT',permissions:{blocked:false,onlyChat:false,hideMyMoments:false,hideTheirMoments:false}})),personas:[{id:'p',name:'人格名字',avatar:'/api/media/avatar.png',prompt:'PRIVATE-PERSONA'}],settings:{preset:{key:'PRIVATE-KEY'},providers:{chat:{token:'PRIVATE-TOKEN'}}},csrfToken:'PRIVATE-CSRF'},pages:[a,b].map(rows=>({roleId:rows[0].roleId,rows,head:rows.at(-1),loaded:true,hasMore:false,visited:1}))};
+  return {schema:1,scope,at:Date.now(),paged:true,epoch:'E',cursor:'C'+revision,revision,count:820,active:'a',state:{revision,profile:{name:'自己'},roles:['a','b'].map(id=>({id,name:'好友 '+id,prompt:'PRIVATE-PROMPT',permissions:{blocked:false,onlyChat:false,hideMyMoments:false,hideTheirMoments:false}})),personas:[{id:'p',name:'PRIVATE-LEGACY'}],
+    rolePersonas:[{id:'rp',name:'人格名字',avatar:'/api/media/avatar.png',prompt:'PRIVATE-PERSONA'}],
+    engine:{usage:[{error:'PRIVATE-LOG'}],usageSummary:{count:3,totalTokens:6,note:'PRIVATE-NOTE'},
+      data:{memory:{forgetRevisions:{a:9},forgetMarkers:{a:{term:'PRIVATE-MARKER'}}},schedule:{days:{a:{outfit:'PRIVATE-OUTFIT'}}}}},
+    settings:{preset:{key:'PRIVATE-KEY'},providers:{chat:{token:'PRIVATE-TOKEN'}}},csrfToken:'PRIVATE-CSRF'},pages:[a,b].map(rows=>({roleId:rows[0].roleId,rows,head:rows.at(-1),loaded:true,hasMore:false,visited:1}))};
 }
 const ui=drafts=>({route:{name:'chats'},drafts,chats:[],stack:[],mediaThumbnails:true});
 async function rows(page){return page.evaluate(async name=>{const db=await new Promise((resolve,reject)=>{const req=indexedDB.open(name);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});try{return await new Promise((resolve,reject)=>{const tx=db.transaction(['meta','messages','drafts']),out={};for(const name of tx.objectStoreNames){const req=tx.objectStore(name).getAll();req.onsuccess=()=>out[name]=req.result;}tx.oncomplete=()=>resolve(out);tx.onabort=()=>reject(tx.error);});}finally{db.close();}},dbName);}
@@ -15,7 +19,8 @@ async function main(){
   const source=await fs.readFile(path.join(__dirname,'../public/local-cache.js'),'utf8'),output=process.env.PIPI_CACHE_BROWSER_OUTPUT||await fs.mkdtemp(path.join(os.tmpdir(),'pipi-idb-evidence-'));
   await fs.mkdir(output,{recursive:true});
   const factory='globalThis.module={exports:{}};\n'+source+'\nglobalThis.Factory=module.exports;delete globalThis.module;globalThis.cache=Factory.create({indexedDB,storage:localStorage,eventTarget:globalThis,BroadcastChannel});globalThis.cacheEvents=[];addEventListener("pipi-cache-saved",event=>cacheEvents.push(event.detail));globalThis.idbWrites=[];globalThis.idbReads=[];globalThis.idbTransactions=[];const originalTransaction=IDBDatabase.prototype.transaction;IDBDatabase.prototype.transaction=function(names,mode,...rest){idbTransactions.push({stores:typeof names==="string"?[names]:Array.from(names),mode:mode||"readonly"});return originalTransaction.call(this,names,mode,...rest);};for(const constructor of [IDBObjectStore,IDBIndex])for(const method of ["get","getAll","openCursor"]){const original=constructor.prototype[method];constructor.prototype[method]=function(...args){const result=Reflect.apply(original,this,args),entry={store:this.objectStore?.name||this.name,index:this.objectStore?this.name:null,method};idbReads.push(entry);result.addEventListener("success",()=>{entry.rows=Array.isArray(result.result)?result.result.length:result.result?1:0;});return result;};}for(const method of ["put","delete","clear"]){const original=IDBObjectStore.prototype[method];IDBObjectStore.prototype[method]=function(...args){idbWrites.push({store:this.name,method});return Reflect.apply(original,this,args);};}';
-  const hash="'sha256-"+createHash('sha256').update(source).digest('base64')+"'";let statusRequests=0;
+  // HTML normalizes CRLF before checking the inline script CSP digest.
+  const hash="'sha256-"+createHash('sha256').update(source.replace(/\r\n?/g,'\n')).digest('base64')+"'";let statusRequests=0;
   const server=http.createServer((req,res)=>{
     if(req.url==='/factory.js'){res.setHeader('Content-Type','application/javascript');res.end(factory);}
     else if(req.url==='/early'||req.url==='/early-native'){res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' "+hash+"; style-src 'self'; connect-src 'self'");res.setHeader('Content-Type','text/html');res.end('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+(req.url==='/early-native'?'<meta name="pipi-offline-scope" content="'+'b'.repeat(64)+'">':'')+'<script>'+source+'</script><link rel="stylesheet" href="/slow.css"></head><body>本地启动探针</body></html>');}
@@ -32,7 +37,13 @@ async function main(){
     await run('real three-store checkpoint keeps exact seq/latest 300 and no credentials',async()=>{
       await page.evaluate(async({scope,value})=>{await cache.bind(scope,cache.ticket());await cache.saveCheckpoint(scope,value);},{scope,value:fixture()});
       const result=await page.evaluate(async scope=>{const loaded=await cache.loadRole(scope,'a'),db=await new Promise(resolve=>{const req=indexedDB.open('pipi-cache-'+scope);req.onsuccess=()=>resolve(req.result);});const index=await new Promise(resolve=>{const req=db.transaction('messages').objectStore('messages').index('byRole').count('a');req.onsuccess=()=>resolve(req.result);});db.close();return {ids:loaded.rows.map(row=>row.id),index};},scope),raw=await rows(page);
-      assert.deepEqual(result.ids,Array.from({length:300},(_,i)=>'a-'+(i+171)));assert.equal(result.index,300);assert.equal(raw.messages.length,600);assert.ok(!JSON.stringify(raw).includes('PRIVATE-'));assert.equal(raw.meta[0].state.personas[0].avatar,'/api/media/avatar.png');assert.equal(await page.evaluate(()=>cacheEvents.length),1);
+      assert.deepEqual(result.ids,Array.from({length:300},(_,i)=>'a-'+(i+171)));assert.equal(result.index,300);assert.equal(raw.messages.length,600);assert.ok(!JSON.stringify(raw).includes('PRIVATE-'));
+      const stored=raw.meta[0].state;
+      assert.equal(Object.hasOwn(stored,'personas'),false);
+      assert.equal(stored.rolePersonas[0].avatar,'/api/media/avatar.png');
+      assert.deepEqual(stored.engine,{jobs:[],usageSummary:{count:3,totalTokens:6},
+        data:{memory:{forgetRevisions:{a:9}},schedule:{days:{a:{outfit:true}}}}});
+      assert.equal(await page.evaluate(()=>cacheEvents.length),1);
       return {messages:raw.messages.length,perRole:300};
     });
     await run('unchanged and UI-only saves do not rewrite the message store',async()=>{

@@ -171,17 +171,17 @@ test('朋友圈发布、点赞、评论保存，权限与可见范围约束有�
   f.state().roles[0].permissions.onlyChat=true;await assert.rejects(A.execute('post_moment',{text:'不应发布'},f.ctx(f.a)),/不可用/);
 });
 test('表情库按好友隔离，表情不占工具位，语音工具仅在配置后出现',async()=>{
-  const f=fixture(),s=f.state(),K=require('../lib/engine/stickers.cjs');s.roles[0].stickers=[{id:'a-sticker',name:'开心',image:'ISOLATED_IMAGE'}];s.roles[1].stickers=[{id:'b-sticker',name:'秘密',image:'OTHER_IMAGE'}];s.stickerSemantics={[K.key('ISOLATED_IMAGE')]:{status:'ready',meaning:'开心',tags:['快乐'],usage:'庆祝'}};
+  const f=fixture(),s=f.state(),K=require('../lib/engine/stickers.cjs');s.roles[0].stickers=[{id:'a-sticker',name:'开心',image:testImage}];s.roles[1].stickers=[{id:'b-sticker',name:'秘密',image:'OTHER_IMAGE'}];s.stickerSemantics={[K.key(testImage)]:{status:'ready',meaning:'开心',tags:['快乐'],usage:'庆祝'}};
   const names=A.definitions(s,s.roles[0]).map(t=>t.function.name);assert.ok(!names.includes('send_sticker'));assert.ok(!names.includes('send_voice'));
   assert.deepEqual(K.roleStickerThemes(s,s.roles[0]),['快乐']);
   s.settings.ai.assign.tts='missing-tts';assert.ok(!A.definitions(s,s.roles[0]).some(t=>t.function.name==='send_voice'));
   addVoiceModel(s);
   assert.ok(A.definitions(s,s.roles[0]).some(t=>t.function.name==='send_voice'));
-  assert.equal((await A.execute('send_sticker',{mood_or_query:'秘密'},f.ctx(f.a))).sent,false);const result=await A.execute('send_sticker',{mood_or_query:'庆祝'},f.ctx(f.a));assert.equal(S.find(f.state().messages,result.messageId).content,'ISOLATED_IMAGE');
+  assert.equal((await A.execute('send_sticker',{mood_or_query:'秘密'},f.ctx(f.a))).sent,false);const result=await A.execute('send_sticker',{mood_or_query:'庆祝'},f.ctx(f.a));assert.equal(S.find(f.state().messages,result.messageId).content,testImage);
 });
 test('未来事项只列出和修改自己的提醒，已取消动作不落盘',async()=>{
   const f=fixture(),job=await A.execute('future_task',{action:'create',note:'将来喝水',userRequested:true,schedule:{type:'once',at:Date.now()+60000}},f.ctx(f.a));
-  assert.equal((await A.execute('future_task',{action:'list'},f.ctx(f.b))).length,0);await assert.rejects(A.execute('future_task',{action:'delete',id:job.id},f.ctx(f.b)),/不存在/);
+  assert.equal((await A.execute('future_task',{action:'list'},f.ctx(f.b))).tasks.length,0);await assert.rejects(A.execute('future_task',{action:'delete',id:job.id},f.ctx(f.b)),/不存在/);
   const controller=new AbortController();controller.abort();await assert.rejects(A.execute('pat_user',{}, {...f.ctx(f.a),signal:controller.signal}),{name:'AbortError'});assert.equal(f.state().messages.length,0);
 });
 
@@ -223,6 +223,9 @@ test('好友仅更新展示资料，头像封面引用本角色媒体，敏感�
 });
 test('朋友圈仅接受本角色媒体且公开范围明确，关闭权限后不能执行',async()=>{
   const f=fixture(),id=addMedia(f),other=addMedia(f,f.b);
+  await assert.rejects(A.execute('post_moment',{text:'',images:[id],visibility:'all'},f.ctx(f.a)),{code:'MOMENT_PRIVATE_IMAGE'});
+  f.state().engine.data.actions.roleMedia.find(row=>row.id===id).publicEligible=true;
+  R.apply(f.state(),'selfie',{enabled:true,autoMomentsPhoto:true});
   const result=await A.execute('post_moment',{text:'',images:[id],visibility:'all'},f.ctx(f.a)),m=S.find(f.state().moments,result.momentId);
   assert.equal(m.visibility,'all');assert.deepEqual(m.images,[testImage]);
   await assert.rejects(A.execute('post_moment',{text:'串角色',images:[other]},f.ctx(f.a)),/其他好友/);
@@ -257,7 +260,7 @@ test('工具展示文字清除思考内容，正常提及 think 的文字保留'
 
 test('表情一步按语义发送，跳过未标注、其他好友和最近用过的同分表情',async()=>{
   const f=fixture(),s=f.state(),r=s.roles[0],K=require('../lib/engine/stickers.cjs');
-  r.stickers=Array.from({length:8},(_,i)=>({id:'s'+i,name:'文件名',image:'IMAGE'+i}));
+  r.stickers=Array.from({length:8},(_,i)=>({id:'s'+i,name:'文件名',image:'data:image/png;base64,'+Buffer.concat([Buffer.from(testImage.split(',')[1],'base64'),Buffer.from([i])]).toString('base64')}));
   s.stickerSemantics={};
   for(const [i,sticker] of r.stickers.entries())s.stickerSemantics[K.key(sticker.image)]={status:i===7?'pending':'ready',meaning:'开心庆祝',tags:['喜悦'],usage:'收到好消息',description:'猫举手',visibleText:'好耶'};
   s.roles[1].stickers=[{id:'secret',image:'SECRET'}];s.stickerSemantics[K.key('SECRET')]={status:'ready',meaning:'开心',tags:[],usage:''};
@@ -289,21 +292,21 @@ test('表情改为单轮行内标签，公开工具不含 send_sticker/search_st
   await assert.rejects(A.execute('send_sticker',{mood_or_query:'开心'},f.ctx(r.id)),/不可用/);
 });
 
-test('普通画图不带自拍素材，编辑只用可信本轮素材且保留用户原话',async()=>{
+test('普通画图不带自拍素材，编辑只用可信本轮素材与提炼的描述',async()=>{
   const f=fixture(),providers=require('../lib/providers.cjs'),original=providers.generateImage,calls=[];
   f.state().settings.ai.assign.image='isolated-image';
   const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
   providers.generateImage=async(s,prompt,options)=>{calls.push({prompt,options});return testImage;};
   try{
     await A.execute('generate_image',{prompt:'画一只猫'}, {...f.ctx(f.a),imageRequest:{userText:'给我画一只蓝猫，背景纯白',userImage:image}});
-    assert.deepEqual(calls[0].options.references,[]);assert.ok(calls[0].prompt.includes('给我画一只蓝猫，背景纯白'));assert.ok(calls[0].prompt.includes('普通画图'));
+    assert.deepEqual(calls[0].options.references,[]);assert.ok(!calls[0].prompt.includes('给我画一只蓝猫，背景纯白'));assert.match(calls[0].prompt,/画一只猫/);assert.ok(calls[0].prompt.includes('普通画图'));
     await A.execute('generate_image',{prompt:'改成蓝猫',mode:'edit'}, {...f.ctx(f.a),imageRequest:{userText:'只把猫改成蓝色，背景不要动',userImage:image}});
-    assert.deepEqual(calls[1].options.references,[image]);assert.equal(calls[1].options.requireReference,true);assert.ok(calls[1].prompt.includes('只把猫改成蓝色，背景不要动'));assert.ok(calls[1].prompt.includes('其余内容保持原样'));
+    assert.deepEqual(calls[1].options.references,[image]);assert.equal(calls[1].options.requireReference,true);assert.ok(!calls[1].prompt.includes('只把猫改成蓝色，背景不要动'));assert.match(calls[1].prompt,/改成蓝猫/);assert.ok(calls[1].prompt.includes('其余内容保持原样'));
     let waiting=0;const ctx={...f.ctx(f.a),beforeImageGeneration:()=>waiting++};
     await assert.rejects(A.execute('generate_image',{prompt:'修改',mode:'edit'},ctx),/发送或引用/);
     assert.equal(waiting,0);assert.equal(calls.length,2);
     const userText='画出左边的树。'.repeat(600);
     await A.execute('generate_image',{prompt:'加入右边的花草。'.repeat(600)},{...f.ctx(f.a),imageRequest:{userText}});
-    assert.ok(calls[2].prompt.includes(userText));assert.ok(calls[2].prompt.length<=8000);
+    assert.doesNotMatch(calls[2].prompt,/左边的树/);assert.match(calls[2].prompt,/右边的花草/);assert.ok(calls[2].prompt.length<=8000);
   }finally{providers.generateImage=original;}
 });

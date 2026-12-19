@@ -24,7 +24,7 @@ test('selfie/outfit preserve three-view identity, multi-shot continuity, explici
   for(const mode of ['selfie','outfit']){
     const f=fixture(),userText='拍两张3:4的照片，别微笑，第二张全身';
     const result=await run(f,{mode,description:'窗边生活照片',count:2,mood:'平静',aspectRatio:'3:4'},{imageRequest:{userText}});
-    assert.equal(result.count,2);assert.equal(result.sentToChat,true);const recent=calls.slice(-2);assert.deepEqual(recent[0].references.slice(0,3),faces);assert(recent[1].references.includes(image));assert.match(recent[0].prompt,/脸部参考图只用来认长相/);assert.match(recent[0].prompt,/用户原话：拍两张3:4/);assert.match(recent[0].prompt,/不微笑/);assert.equal(recent[0].size,'1536x2048');
+    assert.equal(result.count,2);assert.equal(result.sentToChat,true);const recent=calls.slice(-2);assert.deepEqual(recent[0].references.slice(0,3),faces);assert(recent[1].references.includes(image));assert.match(recent[0].prompt,/脸部参考图只用来认长相/);assert.ok(!recent[0].prompt.includes(userText));assert.match(recent[0].prompt,/窗边生活照片/);assert.equal(recent[0].size,'1536x2048');
     const state=f.getState();assert.equal(state.messages.filter(m=>m.type==='image').length,2);assert.equal(state.engine.data.selfie.photos[f.roleId].length,2);assert.equal(state.engine.data.actions.roleMedia.length,2);
   }
 });
@@ -75,7 +75,7 @@ test('startPhoto returns pending before generation and its child later delivers 
   const f=fixture();let perform,options,calls=0;
   t.mock.method(Providers,'generateImage',async(state,prompt,opts)=>{opts.beforeRequest();calls++;return image;});
   const result=await run(f,{mode:'selfie',description:'窗边自拍',waitText:'等我拍给你。'},{startPhoto:(worker,settings)=>{perform=worker;options=settings;return {pending:true,photoJobId:'job'};},beforeImageGeneration:()=>assert.fail('canonical must use runtime job waiting delivery')});
-  assert.deepEqual(result,{pending:true,photoJobId:'job'});assert.deepEqual(options,{waitText:'等我拍给你。',kind:'selfie'});assert.equal(calls,0);assert.equal(f.getState().messages.length,0);
+  assert.deepEqual(result,{pending:true,photoJobId:'job'});assert.deepEqual(options,{waitText:'等我拍给你。',kind:'selfie',protectedAsset:true,count:1});assert.equal(calls,0);assert.equal(f.getState().messages.length,0);
   const completed=await perform(f);assert.equal(completed.count,1);assert.equal(calls,1);assert.equal(f.getState().messages.at(-1).type,'image');
 });
 

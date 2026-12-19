@@ -60,20 +60,20 @@ async function fixture(t,respond){
 }
 function observations(state){return {transactions:state.wallet.transactions.map(row=>({id:row.id,amountCents:row.amountCents,roleId:row.roleId})),actions:state.engine.data.execution.actions.map(row=>({id:row.id,callId:row.callId,status:row.status,resultId:row.result?.id}))};}
 
-test('真实产品路径：同批不同callId、参数键序不同的两次明确转账都执行',async t=>{
+test('真实产品路径：同批不同callId、参数键序不同的相同转账只执行一次',async t=>{
   const f=await fixture(t,(_,round)=>round===1?tools(transfer('intent-one'),transfer('intent-two',reordered)):answer());
   const state=await f.finish(await f.send());t.diagnostic(JSON.stringify(observations(state)));
-  assert.equal(state.wallet.transactions.length,2,'不同键序不应让第二笔明确转账被当成第一笔重放');
-  assert.equal(new Set(state.wallet.transactions.map(row=>row.id)).size,2);
-  assert.deepEqual(state.engine.data.execution.actions.map(row=>row.callId),['intent-one','intent-two']);
-  assert.equal(state.wallet.roleBalances[f.roleId],99800);
+  assert.equal(state.wallet.transactions.length,1,'换键序不能重复扣钱');
+  assert.equal(new Set(state.wallet.transactions.map(row=>row.id)).size,1);
+  assert.deepEqual(state.engine.data.execution.actions.map(row=>row.callId),['intent-one']);
+  assert.equal(state.wallet.roleBalances[f.roleId],99900);
 });
 
-test('真实产品路径：同批不同callId、相同键序的两次明确转账仍各执行一次',async t=>{
+test('真实产品路径：同批不同callId、相同键序的相同转账只执行一次',async t=>{
   const f=await fixture(t,(_,round)=>round===1?tools(transfer('same-one'),transfer('same-two')):answer());
   const state=await f.finish(await f.send());
-  assert.equal(state.wallet.transactions.length,2);assert.equal(state.wallet.roleBalances[f.roleId],99800);
-  assert.deepEqual(state.engine.data.execution.actions.map(row=>row.callId),['same-one','same-two']);
+  assert.equal(state.wallet.transactions.length,1);assert.equal(state.wallet.roleBalances[f.roleId],99900);
+  assert.deepEqual(state.engine.data.execution.actions.map(row=>row.callId),['same-one']);
 });
 
 test('真实产品路径：下一轮以新callId和不同键序重复同一转账只复用原结果',async t=>{
@@ -103,10 +103,10 @@ test('同一请求下一步只换等价格式，转账、发帖、日程各执�
   assert.deepEqual(stats(await f.finish(await f.send())),{transactions:2,posts:2,jobs:2});
 });
 
-test('同批明确要求两次，即使格式相异，转账、发帖、日程均不漏执行',async t=>{
+test('同批等价参数只产生一笔交易和一条任务，保留原有发帖顺序',async t=>{
   const at=Date.now()+3600000;
   const f=await fixture(t,(_,round)=>round===1?tools(...batch(at).tool_calls,...batch(at,true).tool_calls):answer());
-  assert.deepEqual(stats(await f.finish(await f.send())),{transactions:2,posts:2,jobs:2});
+  assert.deepEqual(stats(await f.finish(await f.send())),{transactions:1,posts:2,jobs:1});
 });
 
 test('提交转账、发帖、日程后用户插话，重组回复不重复执行',async t=>{

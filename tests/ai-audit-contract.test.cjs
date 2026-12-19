@@ -48,7 +48,7 @@ test('本地查重范围按角色、语音、撤回和标点计算，收尾时�
   const f=fixture(),secret='甲乙丙丁戊己庚辛壬癸';
   const messages=[{roleId:f.roleId,type:'voice',sender:'user',meta:{transcript:secret}}];
   const verify=value=>life.assertNoPrivateQuote(f.s,f.roleId,value,()=>messages);
-  assert.doesNotThrow(()=>verify(secret.slice(1)));
+  assert.throws(()=>verify(secret.slice(1)),{code:'MOMENT_PRIVATE_QUOTE'});
   assert.throws(()=>verify('甲乙，丙丁戊己庚辛壬癸'),{code:'MOMENT_PRIVATE_QUOTE'});
   messages[0]={roleId:f.roleId,sender:'system',meta:{recalledBy:'user',recalledText:secret}};
   assert.throws(()=>verify(secret),{code:'MOMENT_PRIVATE_QUOTE'});

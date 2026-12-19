@@ -52,7 +52,7 @@ test('failed voice unlocks the original text positions instead of moving the fir
   const f=fixture(t);t.mock.method(Providers,'speak',async()=>{throw Error('isolated TTS unavailable');});
   f.responses([{content:'我在这里。\n另外一句。',tool_calls:[tool('send_voice',{text:'我在这儿啊。'})]},{content:'稍后再聊。'}]);
   f.send('说点话');await until(()=>!f.runtime.isBusy(f.roleId));
-  assert.deepEqual(shown(f).map(message=>message.content),['我在这里。','另外一句。','稍后再聊。']);assert.equal(shown(f).some(message=>message.type==='voice'),false);assert.equal(f.requests.length,2);
+  assert.deepEqual(shown(f).map(message=>message.content),['我在这里。','另外一句。']);assert.equal(shown(f).some(message=>message.type==='voice'),false);assert.equal(f.requests.length,1);
 });
 
 test('deduplication keeps paragraph/code/quotation bytes and never removes changed numbers, negation or different objects',()=>{
@@ -150,4 +150,45 @@ for(const cancelOnNewMessage of [true,false])test('分泡间顶栏持续输入�
   assert.equal(f.requests.length,2);
   if(cancelOnNewMessage)assert.doesNotMatch(JSON.stringify(f.requests[1].messages),/尚未发出的尾句/);
   assert.equal(f.runtime.chatProgress(f.roleId).typing,false);
+});
+
+test('B07 B12 missing receipts cannot claim delivery, failed speech emits only the cleaned script once',async t=>{
+  const f=fixture(t);t.mock.method(Providers,'speak',async()=>{throw Error('isolated voice unavailable');});
+  f.responses([{content:'照片已发。语音已发。改好了。'}]);
+  f.send('情况怎么样');await until(()=>!f.runtime.isBusy(f.roleId));
+  assert.doesNotMatch(JSON.stringify(shown(f)),/照片已发|语音已发|改好了/);
+  assert.equal(E.data(f.state()).actions.length,0);
+  const before=shown(f).length;
+  f.responses([{content:'',tool_calls:[tool('send_voice',{text:'[轻笑]（点头）明天见！'})]}]);
+  f.send('说晚安');await until(()=>!f.runtime.isBusy(f.roleId));
+  assert.deepEqual(shown(f).slice(before).map(m=>[m.type,m.content]),[['text','明天见！']]);
+  assert.equal(f.requests.length,2);
+});
+test('B24 a lone negative sticker tag does not select a happy sticker or produce an empty response',async t=>{
+  const f=fixture(t);sticker(f);
+  f.responses([{content:'[[表情:不开心]]'}]);
+  const user=f.send('今天心情低落');await until(()=>!f.runtime.isBusy(f.roleId));
+  assert.equal(shown(f).length,1);assert.equal(shown(f)[0].type,'text');assert.ok(shown(f)[0].content.trim());
+  assert.equal(f.state().messages.find(m=>m.id===user.id).error,undefined);
+});
+
+test('B07 revoking photos after album enqueue rejects delivery and never records success',async t=>{
+  const f=fixture(t);
+  f.mutate(s=>{
+    s.engine.data.actions.roleMedia=[{id:'pic',roleId:f.roleId,image}];
+    s.settings.modules.actions={...R.values(s,'actions'),allowImages:true};
+  });
+  const enqueue=E.enqueue;
+  t.mock.method(E,'enqueue',(s,id,message,opts)=>{
+    const result=enqueue(s,id,message,opts);
+    if(message.type==='image')s.settings.modules.actions.allowImages=false;
+    return result;
+  });
+  f.responses([{content:'照片已发。',tool_calls:[tool('send_photo',{mode:'album_reuse',sourceMediaId:'pic'})]},{content:'照片已发。'}]);
+  const target=f.send('再发一次相册照片');await until(()=>!f.runtime.isBusy(f.roleId));
+  const action=E.data(f.state()).actions.find(row=>row.name==='send_photo');
+  assert.equal(action.result.deliveryStatus,'rejected');
+  assert.ok(!shown(f).some(m=>m.type==='image'||m.content.includes('照片已发')));
+  const receipt=H.messages(f.state(),target).find(row=>row.role==='tool');
+  assert.equal(JSON.parse(receipt.content).ok,false);
 });

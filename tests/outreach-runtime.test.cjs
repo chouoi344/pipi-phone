@@ -64,3 +64,54 @@ test('the scheduled outreach job follows only the friend switch even with an old
 test('real runtime counts an intentional skip once without counting an unanswered contact',async()=>{for(const skip of [false,true]){const f=fixture();try{f.api.call=async()=>{assert.equal(O.view(f.getState(),f.roleId,at).count,0);return {message:{content:skip?'[NO_ACTION]':'刚读完这章。挺有意思'},model:f.config,modelId:'isolated'};};await f.start();await until(()=>!f.runtime.isBusy(f.roleId));const s=f.getState(),v=O.view(s,f.roleId,at);assert.equal(v.count,1);assert.equal(v.unanswered,skip?0:1);assert.equal(v.pending,null);assert.equal(s.messages.filter(m=>m.sender==='assistant').length,skip?0:2);}finally{await f.runtime.close();}}});
 test('runtime invalidation during generation cancels delivery and releases quietly',async()=>{const f=fixture();try{f.api.call=async()=>{f.mutate(s=>{S.role(s,f.roleId).prompt='改变后的身份';});return {message:{content:'不应发出的旧身份消息'},model:f.config,modelId:'isolated'};};await f.start();await until(()=>!f.runtime.isBusy(f.roleId));const s=f.getState(),v=O.view(s,f.roleId,at);assert.equal(v.count,0);assert.equal(v.pending,null);assert.equal(s.messages.length,0);assert(!s.settings.backgroundStatus?.lastError);assert.equal(Object.values(s.engine.data.execution.runs)[0].status,'interrupted');}finally{await f.runtime.close();}});
 test('manual cancellation releases reserved contact while model request is running',async()=>{const f=fixture();let started=false;try{f.api.call=async(s,req)=>{started=true;return new Promise((resolve,reject)=>req.signal.addEventListener('abort',()=>reject(new DOMException('cancelled','AbortError')),{once:true}));};await f.start();await until(()=>started);f.runtime.cancel(f.roleId,{keepPending:true});await until(()=>!f.runtime.active);const v=O.view(f.getState(),f.roleId,at);assert.equal(v.count,0);assert.equal(v.pending,null);}finally{await f.runtime.close();}});
+
+test('B11 while a slow group photo is pending an additional request cannot exceed daily one',async t=>{
+ const f=fixture(),Providers=require('../lib/providers.cjs');
+ const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWVQAAAAASUVORK5CYII=';
+ let release,posts=0,turns=0;
+ t.after(()=>{release?.();return f.runtime.close();});
+ f.config.capabilities.push('tool_use');
+ f.mutate(s=>{
+  s.settings.modules.outreach={dailyPhotoMax:1,photoEnabled:true};
+  s.settings.ai.sources.push({id:'isoimg',name:'隔离图源',kind:'image',baseUrl:'https://isolated.invalid/v1',key:'fixture',builtin:false});
+  s.settings.ai.models.push({id:'fixed-image',sourceId:'isoimg',kind:'image',model:'fixed-image'});
+  s.settings.ai.assign.image='fixed-image';
+ });
+ t.mock.method(Providers,'generateImage',async(_s,_prompt,opts)=>{
+  opts.beforeRequest();posts++;
+  if(posts===1)await new Promise(resolve=>{release=resolve;});
+  return png;
+ });
+ f.api.call=async()=>{
+  turns++;
+  const tool_calls=['窗外','山间'].map((description,i)=>({id:'call-'+i,type:'function',function:{name:'send_photo',arguments:JSON.stringify({mode:'scene',description,count:i?1:3})}}));
+  return {model:f.config,modelId:'isolated',message:turns===1?{role:'assistant',content:'看看。',tool_calls}:{content:'就这一张。'}};
+ };
+ await f.start();await until(()=>release);
+ await sleep(30);assert.equal(posts,1);release();
+ await until(()=>!f.runtime.isBusy(f.roleId));
+ assert.equal(posts,1);assert.equal(O.view(f.getState(),f.roleId,at).photos,1);
+ assert.equal(O.remainingPhotos(f.getState(),f.roleId,at),0);
+ assert.equal(f.getState().messages.filter(m=>m.sender==='assistant'&&m.type==='image').length,1);
+});
+
+test('B15 emotional outreach stays text when proactive voice is disabled',async t=>{
+ const f=fixture(),Providers=require('../lib/providers.cjs');
+ t.after(()=>f.runtime.close());
+ f.config.capabilities.push('tool_use');
+ f.mutate(s=>{
+  const role=S.role(s,f.roleId);role.voiceMode='emotional';role.voiceId='voice';
+  s.settings.modules.outreach={voiceEnabled:false};
+  s.settings.modules.voice={enabled:true};
+  s.settings.ai.sources.push({id:'iso-tts',kind:'tts',name:'隔离朗读',baseUrl:'https://isolated.invalid/v1',key:'fixture',builtin:false});
+  s.settings.ai.models.push({id:'tts',sourceId:'iso-tts',model:'tts',kind:'tts'});s.settings.ai.assign.tts='tts';
+ });
+ const speech=t.mock.method(Providers,'speak',async()=>{throw Error('unexpected TTS');});
+ f.api.call=async(_s,q)=>{
+  assert.ok(!q.tools?.some(t=>t.function.name==='send_voice'));
+  return {model:f.config,modelId:'isolated',message:{content:'哈哈，太开心了！'}};
+ };
+ await f.start();await until(()=>!f.runtime.isBusy(f.roleId));
+ assert.equal(speech.mock.callCount(),0);
+ assert.deepEqual(f.getState().messages.filter(m=>m.sender==='assistant').map(m=>m.type),['text']);
+});

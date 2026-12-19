@@ -71,13 +71,18 @@ test('普通生图误选自拍时附加脸部参考图和锁脸指令，画猫�
  assert.deepEqual(seen[1].references,[]);assert.deepEqual(seen[2].references,[]);
 });
 
-test('关闭日常自拍模块后明确的本人照片仍锁脸，称呼好友画静物始终不附私人参考',async t=>{
+test('关闭日常自拍模块后禁止本人照片，称呼好友画静物始终不附私人参考',async t=>{
  const seen=[];t.mock.method(Providers,'generateImage',async(_s,prompt,opts)=>{opts.beforeRequest?.();seen.push({prompt,references:opts.references});return image;});
  for(const enabled of [false,true])for(const kind of ['self','cat','food','no-person','favorite-cat','stranger']){
   const ctx=fixture(),s=ctx.getState(),r=s.roles[0];r.faceReferences=faces;
   s.roles[1].faceReferences=[image];s.settings.modules.selfie={enabled};
   const prompt=kind==='self'?`${r.name}坐在窗边的本人照片`:kind==='cat'?`${r.name}，画一只猫`:kind==='food'?'一碗牛肉面':kind==='no-person'?'不要人物，画窗边的花':kind==='favorite-cat'?'画你喜欢的一只猫':'画一位陌生人的肖像';
-  await R.executeTool('send_photo',{mode:'scene',description:prompt},{...ctx,imageRequest:{userText:prompt}});
+  const count=seen.length;
+  const request=R.executeTool('send_photo',{mode:'scene',description:prompt},{...ctx,imageRequest:{userText:prompt}});
+  if(!enabled&&kind==='self'){
+    await assert.rejects(request,/自拍已关闭/);assert.equal(seen.length,count);continue;
+  }
+  await request;
   const actual=seen.at(-1);
   assert.deepEqual(actual.references,kind==='self'?faces:[],`${enabled}/${kind}`);
   assert.equal(actual.references.includes(image),false,'不能混用另一位联系人的参考图');

@@ -129,7 +129,7 @@
     panel.dataset.bound=term; panel.dataset.loading='true';
     panel.querySelectorAll('section').forEach(section=>section.replaceChildren());
     const active=()=>!controller.signal.aborted&&deps.view.contains(panel)&&deps.route.name==='global-search'&&deps.globalSearchTerm.trim().toLowerCase()===term;
-    const resultRow=(kind,item,text)=>'<p class="cell"><button type="button" class="search-result" data-source-kind="'+kind+'" data-source-id="'+esc(item.id)+'" data-source-role="'+esc(item.roleId||'')+'">'+highlightSearchText(text,term)+'</button></p>';
+    const resultRow=(kind,item,text)=>'<p class="cell search-source-row"><button type="button" class="search-result search-result--source" data-source-kind="'+kind+'" data-source-id="'+esc(item.id)+'" data-source-role="'+esc(item.roleId||'')+'"><span class="search-result-copy">'+highlightSearchText(text,term)+'</span>'+icons.chevron+'</button></p>';
     panel.onclick=async event=>{
       const button=event.target.closest('[data-source-id]');
       if(!button||!active())return;
@@ -139,7 +139,7 @@
         if(!active()||item.id!==id)return;
         if(kind==='moment')window.PipiFeatures.momentDetail(id,null,item);
         else if(kind==='favorite')window.PipiFeatures.favoriteDetail(id,item);
-        else window.Pipi.openPage('共同记忆',`<article class="page-content" data-memory-id="${esc(id)}"><h3>${esc(item.name)}</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(item.content)}</p></article>`);
+        else window.Pipi.openPage('共同记忆',`<article class="page-content memory-source-detail" data-memory-id="${esc(id)}"><section class="memory-detail-card"><h3 class="memory-detail-title">${esc(item.name)}</h3><p class="memory-detail-body">${esc(item.content)}</p></section></article>`);
       }catch(error){
         if(active()){button.closest('p')?.remove();syncSearchGroups(panel);window.Pipi.toast(error.message);}
       }

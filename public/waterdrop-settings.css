@@ -363,8 +363,14 @@ html[data-skin="waterdrop"] body .wallet-detail-row > span,
 html[data-skin="waterdrop"] body .wallet-bill-month,
 html[data-skin="waterdrop"] body .wallet-transaction > div > small,
 html[data-skin="waterdrop"] body .wallet-detail-kind{color:var(--wd-muted)}
-html[data-skin="waterdrop"] body .wallet-transaction:not([data-payment-status="returned"]) .wallet-bill-status{font-size:11px;font-weight:400;color:#b7791f}
-html[data-skin="waterdrop"] body .wallet-transaction[data-payment-status="returned"] .wallet-bill-status{font-size:11px}
+html[data-skin="waterdrop"] body .wallet-transaction .wallet-bill-status{font-size:11px;font-weight:500;background:rgba(255,255,255,.46);color:#384d4d}
+html[data-skin="waterdrop"] body .wallet-transaction[data-payment-status="pending"] .wallet-bill-status{background:rgba(248,220,172,.54);color:#6d3e08}
+html[data-skin="waterdrop"] body .wallet-transaction[data-payment-status="received"] .wallet-bill-status,
+html[data-skin="waterdrop"] body .wallet-transaction[data-payment-status="refund"] .wallet-bill-status{background:rgba(44,91,102,.14);color:#19424b}
+html[data-skin="waterdrop"] body .wallet-transaction[data-payment-status="returned"] .wallet-bill-status{background:rgba(255,255,255,.46);color:#384d4d}
+html[data-skin="waterdrop"] body .wallet-transaction > strong.income{color:#154a4f;font-weight:600}
+html[data-skin="waterdrop"] body .wallet-transaction > strong.is-unsettled{color:#2f4748;font-size:14.5px;font-weight:500}
+html[data-skin="waterdrop"] body .wallet-transaction[data-payment-status="returned"] > strong.is-unsettled{color:#3d5353}
 html[data-skin="waterdrop"] body .wallet-detail-row > strong{color:var(--wd-ink)}
 html[data-skin="waterdrop"] body .wallet-detail-status{border:var(--wd-rim);background:#fbf4e9;color:#9a7954}
 html[data-skin="waterdrop"] body [data-payment-status="received"] .wallet-detail-status{color:var(--accent-dark);background:rgba(44,91,102,.12)}
@@ -504,7 +510,7 @@ html[data-skin="waterdrop"] body .pt-settings-view > .pt-settings-save{position:
 html[data-skin="waterdrop"] body .pt-settings-view > .pt-settings-save .life-save{pointer-events:auto;height:52px;border:1px solid rgba(255,255,255,.36);border-top-color:rgba(255,255,255,.94);border-bottom-color:rgba(255,255,255,.52);border-radius:999px;background:var(--wd-btn-glass);-webkit-backdrop-filter:var(--glass-fixed-filter);backdrop-filter:var(--glass-fixed-filter);color:var(--wd-btn-glass-ink);font-size:16px;font-weight:600;letter-spacing:.5px;box-shadow:var(--wd-btn-glass-shadow)}
 /* 内容底部留出按钮的位置，最后一张卡片能滑到按钮上方 */
 html[data-skin="waterdrop"] body #view.pt-settings-view.pt-basic-view > .life-content,
-html[data-skin="waterdrop"] body .view-stack-layer.pt-settings-view.pt-basic-view > .life-content{padding-bottom:14px!important}
+html[data-skin="waterdrop"] body .view-stack-layer.pt-settings-view.pt-basic-view > .life-content{padding-bottom:14px}
 
 /* 小手机页：「对话设置」「上下文管理」两组和顶部「模型/时区」卡片同一种清透雾感液态玻璃、同样宽度，组内各行不再各自成卡 */
 html[data-skin="waterdrop"] body #view .pt-config-content .model-preferences > .model-preference-group,
@@ -697,3 +703,43 @@ html[data-skin="waterdrop"] body #overlay .model-test-result[data-tone="cancelle
 html[data-skin="waterdrop"] body #view .model-ui .provider-key-note{color:#502600;font-weight:500;line-height:1.55}
 html[data-skin="waterdrop"] body #view .model-ui .inline-provider-options summary,
 html[data-skin="waterdrop"] body #view .model-ui .inline-provider-options .check-row{color:#0e343a;font-weight:500;line-height:1.5}
+
+/* Station 4: Unified Waterdrop polish for search chips, overlays, paired disabled rows, and usage */
+html[data-skin="waterdrop"] body #view .chat-search-grid button[aria-pressed="true"],
+html[data-skin="waterdrop"] body .view-stack-layer .chat-search-grid button[aria-pressed="true"]{background:rgba(44,91,102,.16);color:#102a2e;font-weight:600;border-radius:12px}
+html[data-skin="waterdrop"] body #view .chat-search-reset,
+html[data-skin="waterdrop"] body .view-stack-layer .chat-search-reset{border:1px solid rgba(255,255,255,.46);background:rgba(244,251,250,.72);color:#1a3c42}
+html[data-skin="waterdrop"] body #overlay .memory-detail-card,
+html[data-skin="waterdrop"] body #overlay .draft-review-card{border:1px solid rgba(255,255,255,.26);border-top-color:rgba(255,255,255,.88);border-bottom-color:rgba(255,255,255,.44);border-radius:20px;background:var(--wd-panel);box-shadow:var(--wd-card-shadow);color:var(--wd-ink);overflow:hidden}
+html[data-skin="waterdrop"] body #overlay .draft-review-card .cell{background:transparent;color:var(--wd-ink)}
+html[data-skin="waterdrop"] body #overlay .draft-review-card .cell:after{left:16px;background:var(--wd-line)}
+html[data-skin="waterdrop"] body #overlay .draft-review-card button.cell:active{background:var(--bg-pressed)}
+html[data-skin="waterdrop"] body #overlay .memory-detail-title,
+html[data-skin="waterdrop"] body #overlay .memory-detail-body,
+html[data-skin="waterdrop"] body #overlay .draft-review-text{color:var(--wd-ink)}
+html[data-skin="waterdrop"] body #overlay .draft-review-recover{color:var(--accent-dark)}
+html[data-skin="waterdrop"] body #overlay .chat-export-sheet .form-field input[type="date"]{border:1px solid rgba(255,255,255,.36);border-radius:14px;background:rgba(255,255,255,.52);color:var(--wd-ink)}
+html[data-skin="waterdrop"] body .view .cell:disabled,
+html[data-skin="waterdrop"] body .view .cell[aria-disabled="true"]{opacity:1;cursor:default}
+html[data-skin="waterdrop"] body .view .cell:disabled:active,
+html[data-skin="waterdrop"] body .view .cell[aria-disabled="true"]:active{background:transparent}
+html[data-skin="waterdrop"] body .view .cell:disabled .cell-title,
+html[data-skin="waterdrop"] body .view .cell[aria-disabled="true"] .cell-title{color:#344c4d}
+html[data-skin="waterdrop"] body .view .cell:disabled .cell-desc,
+html[data-skin="waterdrop"] body .view .cell[aria-disabled="true"] .cell-desc,
+html[data-skin="waterdrop"] body .view .cell:disabled .cell-value,
+html[data-skin="waterdrop"] body .view .cell[aria-disabled="true"] .cell-value{color:#3c5556}
+html[data-skin="waterdrop"] body .view .cell:disabled .cell-value,
+html[data-skin="waterdrop"] body .view .cell[aria-disabled="true"] .cell-value{border:1px solid rgba(255,255,255,.46);background:rgba(244,251,250,.56);color:#2d4546}
+html[data-skin="waterdrop"] body .view .fn-hub-row:disabled{opacity:1;cursor:default}
+html[data-skin="waterdrop"] body .view .fn-hub-row:disabled:active{background:transparent}
+html[data-skin="waterdrop"] body .view .fn-hub-row:disabled .fn-hub-title,
+html[data-skin="waterdrop"] body .view .fn-hub-row:disabled .fn-hub-desc{color:#344c4d}
+html[data-skin="waterdrop"] body .view .fn-hub-row:disabled .fn-hub-status.st-off{padding:2px 8px;border:1px solid rgba(255,255,255,.46);border-radius:999px;background:rgba(244,251,250,.56);color:#2d4546;font-size:12px}
+html[data-skin="waterdrop"] body .view div.fn-set-row .fn-set-copy strong,
+html[data-skin="waterdrop"] body .view div.fn-set-row .fn-set-copy small{color:#344c4d}
+html[data-skin="waterdrop"] body .view .usage-tabs{border-bottom-color:rgba(16,32,32,.10)}
+html[data-skin="waterdrop"] body .view .usage-tabs button{color:#314a4b}
+html[data-skin="waterdrop"] body .view .usage-tabs button[aria-selected=true]{color:#101b1b}
+html[data-skin="waterdrop"] body .view .usage-chart .grid-line{stroke:rgba(16,32,32,.10)}
+html[data-skin="waterdrop"] body .view .usage-chart .usage-bar-secondary{fill:#649398}

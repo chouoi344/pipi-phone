@@ -229,7 +229,7 @@ input[type="checkbox"].switch.weui-switch::before{display:none}
 .chat-search-filters{padding:14px 16px;background:#fff;border-bottom:.5px solid #ddd;color:#777;font-size:14px}
 .chat-search-filters>div{display:flex;margin-bottom:14px}
 .chat-search-filters button{padding:6px 12px;color:#576b95;border-radius:4px}
-.chat-search-filters button[aria-pressed=true]{background:#e6f3e8;color:#07a85a}
+.chat-search-filters button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-dark);font-weight:600}
 .chat-search-filters label{display:flex;align-items:center}
 .chat-search-filters label>:not([hidden])~:not([hidden]){margin-left:16px}
 .chat-search-filters input{min-width:0;max-width:100%;border:0;background:#f5f5f5;border-radius:4px;padding:6px 10px;color:#191919}
@@ -387,7 +387,7 @@ input[type="checkbox"].switch.weui-switch::before{display:none}
 .setting-result{font-size:13px;line-height:1.8;color:#777;white-space:pre-wrap;overflow-wrap:anywhere;background:#f7f7f7;border-radius:0;padding:10px;margin-bottom:14px}
 .setting-result.error{color:#bf5b51}
 .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
-.message-transfer{min-width:175px;background:#f8a449!important;color:white;border-color:#f8a449!important}
+.message-transfer{min-width:175px;background:#f8a449;color:white;border-color:#f8a449}
 .transfer-amount{font-size:22px}
 .transfer-caption{font-size:11px;opacity:.85;margin-top:7px}
 .tap-feedback:active,
@@ -632,7 +632,7 @@ body{background:var(--bg)}
 .profile-avatar-row{min-height:84px}
 .profile-avatar-row .avatar{border-radius:5px}
 .profile-avatar-row+.cell:after{left:16px}
-.message-transfer{min-width:190px;padding:13px 12px!important}
+.message-transfer{min-width:190px;padding:13px 12px}
 .message-transfer>.voice-message>:not([hidden])~:not([hidden]){margin-left:10px}
 .message-transfer>.voice-message.voice-mine>:not([hidden])~:not([hidden]){margin-left:0;margin-right:10px}
 .message-transfer>.voice-message>.icon{height:32px;width:32px}
@@ -766,7 +766,7 @@ html[data-skin="waterdrop"] .wechat-emoji{background-image:url('/icons/emoji-flu
 .emoji-floating>:not([hidden])~:not([hidden]){margin-left:8px}
 .emoji-floating button{width:54px}
 }
-.payment-card.message-transfer{width:224px;max-width:100%;min-width:0;padding:0!important;overflow:visible;background:#f5a245!important;border:0}
+.payment-card.message-transfer{width:224px;max-width:100%;min-width:0;padding:0;overflow:visible;background:#f5a245;border:0}
 .payment-main{display:flex;align-items:center;min-height:68px;padding:12px 12px 10px}
 .payment-main>:not([hidden])~:not([hidden]){margin-left:10px}
 .payment-main>.icon{width:34px;height:38px;color:var(--icon-inverse);flex:none}

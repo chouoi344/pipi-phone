@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-.life-content{overflow-y:auto;background:var(--bg,#ededed);padding:0 0 24px!important}
+.content.life-content,
+.life-content{overflow-y:auto;background:var(--bg,#ededed);padding:0 0 24px}
 .life-content .life-navigation .category-tabs{margin:0;padding:0;background:transparent}
 .life-content .life-navigation .category-tab{border-radius:0;min-height:44px}
 .life-content .life-navigation [aria-pressed=true]{background:#edf7f0}
@@ -15,7 +16,8 @@
 .life-card{margin:8px 0;background:#fff;padding:12px 16px;border-radius:0}
 .life-card h3{font-size:16px;font-weight:600;margin:0 0 4px}
 .life-card p{font-size:14px;line-height:1.65;overflow-wrap:anywhere;margin:8px 0}
-.life-muted{color:#888;font-size:12px!important}
+.life-card .life-muted,
+.life-muted{color:#888;font-size:12px}
 .life-field{display:flex;flex-direction:column;margin:0;padding:12px 0;font-size:15px}
 .life-field>:not([hidden])~:not([hidden]){margin-top:8px}
 .life-field input,

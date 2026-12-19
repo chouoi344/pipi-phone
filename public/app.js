@@ -2168,9 +2168,9 @@
     const binding=outboxBinding();
     if(binding?.mode!=='paired')return;
     const drafts=oldDrafts.filter(row=>row.roleId===role.id);
-    openPage('核对待发草稿',drafts.map((row,i)=>`<section class="section"><p class="cell" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc((row.media?'['+row.media+'] ':'')+row.text)}</p>
-      <button type="button" class="cell plain-cell" data-recover="${i}">恢复到聊天，手动发送</button>
-      <button type="button" class="cell plain-cell danger" data-discard="${i}">放弃草稿</button></section>`).join(''));
+    openPage('核对待发草稿',`<div class="content page-content draft-review-page">${drafts.map((row,i)=>`<section class="section draft-review-card"><p class="cell draft-review-text">${esc((row.media?'['+row.media+'] ':'')+row.text)}</p>
+      <button type="button" class="cell plain-cell draft-review-recover" data-recover="${i}">恢复到聊天，手动发送</button>
+      <button type="button" class="cell plain-cell danger draft-review-discard" data-discard="${i}">放弃草稿</button></section>`).join('')}</div>`);
     for(const button of overlay.querySelectorAll('[data-recover],[data-discard]'))button.onclick=async()=>{
       const op=button.hasAttribute('data-recover')?'recover':'discard';
       const {id,stamp,roleId}=drafts[Number(button.dataset[op])];
@@ -2201,6 +2201,8 @@
       const link=document.createElement('a');link.href=url;link.download='聊天记录-'+roleName(role).replace(/[\\/:*?"<>|]/g,'_')+'.txt';
       document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);closeModal(false);
     },'导出');
+    const sheet=overlay.querySelector(':scope > .page-editor');
+    if(sheet){sheet.classList.add('model-sheet','chat-export-sheet');syncOverlayState();}
   }
   function renderChatInfo(){const r=roleById(route.arg);if(!r)return header('聊天信息',{back:true});return header('聊天信息',{back:true})+`<div class="content page-content chat-info"><div class="chat-members"><button data-nav="role" data-arg="${esc(r.id)}">${avatar(r,54)}<span>${esc(roleName(r))}</span></button><button data-unopened disabled aria-label="添加聊天成员"><span class="member-add">${assetIcon('add-outlined')}</span><span>&nbsp;</span></button></div>${friendConfigSection()}<section class="section">${plainCell('查找聊天内容','chat-search')}${plainCell('导出聊天记录','export-chat')}${oldDrafts.some(row=>row.roleId===r.id)?plainCell('核对待发草稿','review-drafts'):''}</section><section class="section">${toggleCell('消息免打扰','toggle-mute',!!r.muted)}${toggleCell('置顶聊天','toggle-pin',!!r.pinned)}<button type="button" class="cell plain-cell" disabled aria-disabled="true"><span class="cell-body cell-title">强提醒</span><span class="cell-value">暂未开放</span></button></section><section class="section">${plainCell('设置当前聊天背景','chat-background',r.chatBackground?'自选图片':window.PipiSkins?.wallpaperName||'经典浅灰')}</section><section class="section">${plainCell('清空聊天记录','clear-conversation')}</section></div>`;}
   function renderNewFriends(){

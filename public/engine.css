@@ -98,7 +98,7 @@ html[data-skin="waterdrop"] .reminder-page .reminder-group>.reminder-empty{paddi
 #overlay .engine-timezone-options .sheet-action{position:relative;display:block;text-align:left;padding:16px 56px 16px 24px;margin:0;border-top:0;border-bottom:.5px solid rgba(0,0,0,.08)}
 #overlay .engine-timezone-options .sheet-action .icon{position:absolute;right:24px;top:50%;transform:translateY(-50%);color:var(--green)}
 #overlay .engine-timezone-sheet > .sheet-action[data-close]{flex:none}
-.payment-card.payment-resolved{background:#f9cfa0!important;opacity:1}
+.payment-card.payment-resolved{background:#f9cfa0;opacity:1}
 .payment-card.payment-resolved .payment-mark{opacity:.85}
 .payment-handle-actions{display:flex;margin:20px 16px}
 .payment-handle-actions>:not([hidden])~:not([hidden]){margin-left:12px}
@@ -214,7 +214,13 @@ html[data-skin="classic"] body .view-stack-layer[data-route="engine-module"] .pt
 .engine-content .fn-card{margin:0;border-radius:0;background:#fff;border:0;overflow:hidden}
 .fn-hub-row{width:100%;border:0;background:#fff;padding:15px 16px;min-height:56px;display:flex;align-items:center;text-align:left;cursor:pointer;position:relative;color:rgba(0,0,0,.88)}
 .fn-hub-row+.fn-hub-row::before{content:'';position:absolute;left:62px;right:0;top:0;height:.5px;background:rgba(0,0,0,.08)}
-.fn-hub-row:active{background:#ececec}
+.fn-hub-row:active:not(:disabled){background:#ececec}
+.fn-hub-row:disabled{opacity:1;cursor:default}
+.fn-hub-row:disabled .fn-hub-icon{opacity:.62}
+.fn-hub-row:disabled .fn-hub-title{color:rgba(0,0,0,.54)}
+.fn-hub-row:disabled .fn-hub-desc{color:rgba(0,0,0,.48)}
+.fn-hub-row:disabled .fn-hub-status.st-off{padding:2px 8px;border-radius:999px;background:#eef0f3;color:#525a64;font-size:12px;line-height:1.45}
+.fn-hub-row:disabled .icon{opacity:.28}
 .fn-hub-icon{display:none;width:22px;height:22px;border-radius:0;background:transparent;align-items:center;justify-content:center;flex:none;margin-right:14px}
 .fn-hub-icon svg{width:21px;height:21px;stroke-width:1.6}
 .fn-hub-icon.ic-green,
@@ -229,10 +235,13 @@ html[data-skin="classic"] body .view-stack-layer[data-route="engine-module"] .pt
 .fn-hub-status{flex:none;margin-left:10px;padding:0;border-radius:0;background:transparent;font-size:15px;font-weight:400;line-height:1.4;color:rgba(0,0,0,.48)}
 .fn-hub-status.st-on,
 .fn-hub-status.st-warn{background:transparent;color:rgba(0,0,0,.48)}
-.fn-hub-status.st-off{background:transparent;color:rgba(0,0,0,.35)}
+.fn-hub-status.st-off{background:transparent;color:rgba(0,0,0,.44)}
 .fn-hub-row .icon{flex:none;margin-left:6px;color:rgba(0,0,0,.28);width:14px;height:14px}
 .fn-card-head{padding:14px 16px 8px;font-size:14px;font-weight:400;color:rgba(0,0,0,.5)}
 .fn-set-row{display:flex;align-items:center;justify-content:space-between;min-height:56px;padding:14px 16px;position:relative;cursor:pointer}
+div.fn-set-row{cursor:default}
+div.fn-set-row .fn-set-copy strong{color:rgba(0,0,0,.56)}
+div.fn-set-row .fn-set-copy small{color:rgba(0,0,0,.52)}
 [data-setting-mode][hidden],.fn-conditional[hidden]{display:none}
 .fn-set-row+.fn-set-row::before,
 .fn-conditional:not([hidden])+.fn-set-row::before,

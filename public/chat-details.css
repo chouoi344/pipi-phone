@@ -5,6 +5,63 @@
 .search-result .search-result-heading{display:flex;align-items:center;justify-content:space-between;min-width:0}
 .search-result-heading>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .search-count{font-size:11.5px;font-weight:500;color:var(--accent-dark);background:var(--accent-soft);padding:2px 8px;border-radius:var(--radius-pill);white-space:nowrap;flex-shrink:0;margin-left:8px}
+/* Global search jumpable source rows (moments / favorites / memories) */
+.global-search-results [data-extra-search] h3{padding:16px 16px 8px;font-size:13px;font-weight:500;color:var(--ink-secondary)}
+.global-search-results .search-source-row{display:block;min-height:0;padding:0;margin:0;background:transparent}
+.global-search-results .search-source-row:after{left:16px}
+.global-search-results .search-result.search-result--source{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;padding:13px 16px;border:0;background:var(--bg-surface);color:var(--ink-primary);text-align:left;cursor:pointer}
+.global-search-results .search-result.search-result--source:active{background:var(--bg-pressed)}
+.global-search-results .search-result.search-result--source .search-result-copy{flex:1;min-width:0;font-size:15px;line-height:1.54;white-space:normal;overflow-wrap:anywhere}
+.global-search-results .search-result.search-result--source .chevron{flex:none;width:15px;height:15px;margin-left:12px;color:var(--ink-tertiary)}
+/* Memory source detail overlay */
+#overlay .memory-source-detail{padding:12px 16px 28px}
+#overlay .memory-detail-card{background:var(--bg-surface);border-radius:var(--radius-card);padding:18px 16px}
+#overlay .memory-detail-title{margin:0 0 10px;font-size:16px;font-weight:600;line-height:1.45;color:var(--ink-primary);overflow-wrap:anywhere}
+#overlay .memory-detail-body{margin:0;font-size:15px;line-height:1.72;color:var(--ink-primary);white-space:pre-wrap;overflow-wrap:anywhere}
+/* Paired draft recovery & chat export sheets */
+#overlay .draft-review-page{padding:8px 0 28px}
+#overlay .draft-review-card{margin-bottom:12px}
+#overlay .draft-review-text{display:block;min-height:48px;padding:14px 16px;margin:0;font-size:15px;line-height:1.6;color:var(--ink-primary);white-space:pre-wrap;overflow-wrap:anywhere;cursor:default}
+#overlay .draft-review-recover{min-height:48px;color:var(--accent-dark);font-weight:500}
+#overlay .draft-review-discard{min-height:48px}
+#overlay .chat-export-sheet .modal-body{padding:12px 16px 24px}
+#overlay .chat-export-sheet .form-field input[type="date"]{min-height:44px;width:100%}
+/* High-legibility disabled cells across classic/moon/waterdrop */
+#view .cell:disabled,
+.view-stack-layer .cell:disabled,
+#view .cell[aria-disabled="true"],
+.view-stack-layer .cell[aria-disabled="true"],
+.cell:disabled,
+.cell[aria-disabled="true"]{opacity:1;cursor:default}
+#view .cell:disabled:active,
+.view-stack-layer .cell:disabled:active,
+.cell:disabled:active,
+.cell[aria-disabled="true"]:active{background:var(--bg-surface)}
+#view .cell:disabled .cell-title,
+.view-stack-layer .cell:disabled .cell-title,
+#view .cell[aria-disabled="true"] .cell-title,
+.view-stack-layer .cell[aria-disabled="true"] .cell-title,
+.cell:disabled .cell-title,
+.cell[aria-disabled="true"] .cell-title{color:rgba(0,0,0,.52)}
+#view .cell:disabled .cell-desc,
+.view-stack-layer .cell:disabled .cell-desc,
+.cell:disabled .cell-desc,
+.cell[aria-disabled="true"] .cell-desc{color:rgba(0,0,0,.48)}
+#view .cell:disabled .cell-value,
+.view-stack-layer .cell:disabled .cell-value,
+#view .cell[aria-disabled="true"] .cell-value,
+.view-stack-layer .cell[aria-disabled="true"] .cell-value,
+.cell:disabled .cell-value,
+.cell[aria-disabled="true"] .cell-value{padding:2px 8px;border-radius:999px;background:#eef0f3;color:#525a64;font-size:12px;line-height:1.45}
+.cell:disabled .cell-icon,
+.cell[aria-disabled="true"] .cell-icon{opacity:.62}
+.cell:disabled .chevron,
+.cell[aria-disabled="true"] .chevron{opacity:.32}
+/* Chat search active chip & reset button */
+#view .chat-search-grid button[aria-pressed="true"],
+.phone-shell > .view-stack-layer .chat-search-grid button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent-dark);font-weight:600;border-radius:8px}
+#view .chat-search-reset,
+.phone-shell > .view-stack-layer .chat-search-reset{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:4px 14px;margin-top:8px;border-radius:999px;background:var(--bg-subtle);color:var(--ink-link);font-size:13px;font-weight:500}
 /* Keep the jump control in the avatar gutter, even for long text and links. */
 .phone-shell .chat-new-messages{background:var(--bg-surface);color:var(--accent-dark);border:1px solid var(--border-floating);box-shadow:var(--shadow-float)}
 .chat-new-messages::before{content:"";width:11px;height:11px;border-right:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:translateY(-2px) rotate(45deg)}

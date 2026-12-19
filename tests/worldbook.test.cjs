@@ -209,8 +209,9 @@ test('pipeline injects matched worldbook entries into chat prompts cleanly',()=>
 
 test('worldbook v2 architecture: cache-safe defaults, {{char}}/{{user}} macros, ST extensions, 4 secondary modes, bidirectional recursion, and depth/order placement',()=>{
   const s=S.initial();
-  s.profile.name='小鱼';
-  S.apply(s,'role.save',{name:'林晚',prompt:'海边书店老板',outreachEnabled:false});
+  s.profile.name='未绑定的资料名';
+  S.apply(s,'rolePersona.save',{name:'林晚',prompt:'海边书店老板',userIdentity:'小鱼'});
+  S.apply(s,'role.save',{name:'林晚',rolePersonaId:s.rolePersonas[0].id,outreachEnabled:false});
   const role=s.roles[0];
   S.apply(s,'worldbook.save',{name:'缓存与宏测试',scope:'global'});
   const bookId=s.worldbooks[0].id;
@@ -259,7 +260,7 @@ test('worldbook v2 architecture: cache-safe defaults, {{char}}/{{user}} macros, 
       },
     },
   };
-  S.apply(s,'worldbook.import',{raw:stV2});
+  S.apply(s,'worldbook.import',{raw:stV2,scope:'global'});
   const stBook=s.worldbooks[1];
   assert.equal(stBook.entries[0].matchMode,'contains','plain words with ST use_regex:true stay literal');
   assert.equal(stBook.entries[0].secondaryMode,'and_all');
@@ -287,7 +288,7 @@ test('worldbook v2 architecture: cache-safe defaults, {{char}}/{{user}} macros, 
       {comment:'带宏的正则',constant:false,use_regex:true,keys:['/{{char}}|甜品/iu'],content:'宏正则命中'},
     ],
   };
-  S.apply(s,'worldbook.import',{raw:stNullAndMany});
+  S.apply(s,'worldbook.import',{raw:stNullAndMany,scope:'global'});
   const edgeBook=s.worldbooks[2];
   assert.equal(edgeBook.entries[0].matchMode,'contains','{{char}} must not trigger regex classification');
   assert.equal(edgeBook.entries[0].keys.length,20,'ST >20 keys clamped cleanly');
@@ -344,7 +345,7 @@ test('bounded worldbook patterns match alternatives and flags and reject unsafe 
   const s=S.initial();
   S.apply(s,'role.save',{name:'林晚'});
   const {id:roleId}=s.roles[0];
-  S.apply(s,'worldbook.import',{raw:{name:'街角',entries:[
+  S.apply(s,'worldbook.import',{scope:'roles',manualRoleIds:[roleId],raw:{name:'街角',entries:[
     {comment:'店名',key:['/caf[eé]|拿铁/iu'],keysecondary:['/速溶/'],selectiveLogic:1,use_regex:true,content:'街角有咖啡馆'},
     {comment:'杯数',key:['[A-Z]{2,3} 杯'],use_regex:true,content:'记住杯数'},
   ]}});

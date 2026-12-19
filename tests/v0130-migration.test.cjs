@@ -35,7 +35,7 @@ async function seed(dataDir,{initialized=false,invalid=false,requestId}={}){
   S.message(state,role,'user','','voice',{createdAt:clock-1000,meta:{audio:inlineAudio,durationMs:20}});
   state.favorites.push({id:'old-favorite',messageId:image.id,type:'image',content:inlineImage,createdAt:clock});
   const protectedImage=Media.saveImage(dataDir,png);
-  state.personas.push({id:'old-persona',name:'原身份',prompt:'保留的文字',avatar:protectedImage});
+  S.apply(state,'rolePersona.save',{name:'原身份',prompt:'保留的文字',avatar:protectedImage});
   S.defaults(state);
   // Recreate the old on-disk layout, including its absence of a split-storage marker.
   f.app.db.prepare("DELETE FROM meta WHERE key='messagesStorageVersion'").run();
@@ -54,7 +54,7 @@ function checkMigrated(state,dataDir,old){
     assert.equal(Media.isMediaUrl(url),true,url);assert.deepEqual(Media.resolveImageBytes(dataDir,url).buffer,png);
   }
   assert.equal(Media.isAudioMediaUrl(voice.meta.audio),true);assert.deepEqual(Media.resolveAudioBytes(dataDir,voice.meta.audio).buffer,wav());assert.equal(voice.meta.durationMs,20);
-  assert.equal(state.personas[0].avatar,old.protectedImage);assert.deepEqual(Media.resolveImageBytes(dataDir,old.protectedImage).buffer,png);
+  assert.equal(state.rolePersonas[0].avatar,old.protectedImage);assert.deepEqual(Media.resolveImageBytes(dataDir,old.protectedImage).buffer,png);
   assert.equal(JSON.stringify(state).includes('data:image/'),false);assert.equal(JSON.stringify(state).includes('data:audio/'),false);
 }
 
@@ -67,7 +67,7 @@ for(const initialized of [false,true])test('startup migrates pre-generated legac
   assert.equal(archive.format,'pipi-phone');assert.equal(archive.version,1);
   assert.equal(archive.state.profile.name,'迁移前的姓名');assert.equal(archive.state.profile.avatar,inlineImage);
   assert.equal(archive.state.messages.find(row=>row.type==='image').content,inlineImage);assert.equal(archive.state.messages.find(row=>row.type==='voice').meta.audio,inlineAudio);
-  assert.equal(archive.state.personas[0].avatar,old.protectedImage);assert.ok(archive.media[old.protectedImage.split('/').at(-1)]);
+  assert.equal(archive.state.rolePersonas[0].avatar,old.protectedImage);assert.ok(archive.media[old.protectedImage.split('/').at(-1)]);
   const beforeLogin=JSON.parse(f.read());checkMigrated(beforeLogin,dataDir,old);
   assert.equal((await f.request('/api/storage')).status,401);
   const status=await f.json('/api/status');assert.equal(status.setupRequired,!initialized);

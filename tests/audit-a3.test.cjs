@@ -104,7 +104,8 @@ test('F-10 删除卡片保留摘要中的暗号及独立画像，去除直接引
   assert.equal(Store.deleteCard(null,s,id,card.id),true);
   const profile=M.profileForAI(null,s,id);
   assert.deepEqual(profile.basic,{暗号:'青鸟77',共同引用:'另有记录'});
-  assert.deepEqual(profile.sources[0].memoryIds,[kept.id]);
+  assert.deepEqual(profile.sources.find(x=>x.field==='共同引用').memoryIds,[kept.id]);
+  assert.ok(!profile.sources.some(x=>x.memoryIds.includes(card.id)));
   assert.equal(s.engine.summaries[id].text,summary);
   f.add('之前约定的暗号是什么？','user',{status:'pending'});
   assert.match((await chat(f)).sent[0][0].content,/暗号“青鸟77”/);
@@ -165,7 +166,9 @@ test('F-10 遗忘中止在途压缩与提炼，旧档重放、画像和引用均
   await reflect(f,prompt=>{assert.doesNotMatch(prompt,/紫桃冰沙/);return attempted;});
   assert.equal(Store.listCards(null,s,id).length,0);
   assert.doesNotMatch(Store.formatProfileText(Store.getProfile(null,s,id)),/紫桃冰沙/);
-  const {sent,summaries}=await chat(f,{answer:()=>fact+'，用户喜欢绿茶。'});
+  // A summary sentence containing a forgotten clause is discarded as a unit.
+  assert.equal(History.cleanSummary(fact+'，用户喜欢绿茶。',M.forgottenRedactor(s,id)), '');
+  const {sent,summaries}=await chat(f,{answer:()=>fact+'。用户喜欢绿茶。'});
   assert.doesNotMatch(JSON.stringify([sent,summaries]),/紫桃冰沙/);
   assert.match(s.engine.summaries[id].text,/绿茶/);
   s.engine.summaries[id].text='我最喜欢的饮料叫紫桃冰沙。妹妹最喜欢的饮料叫花茶。';
@@ -287,13 +290,17 @@ test('F-15 大窗口收至五轮，失败重启后按最早连续段追赶，与
   let covered=0;
   for(let i=0;i<4;i++){
     const {summaries,sent}=await run();
-    assert.ok(summaries.length<=1);assert.equal(sent.length,1);
-    const end=Math.min(covered+24,rows.length-10);
-    assert.deepEqual([...summaries[0][1].content.matchAll(/旧[问答]\d+号/g)].map(m=>m[0]),rows.slice(covered,end).map(m=>m.content));
+    assert.equal(sent.length,1);
+    const end=rows.length-10;
+    assert.equal(summaries.length,Math.ceil((end-covered)/24));
+    for(const [index,batch] of summaries.entries()){
+      const start=covered+24*index;
+      assert.deepEqual([...batch[1].content.matchAll(/旧[问答]\d+号/g)].map(m=>m[0]),rows.slice(start,Math.min(start+24,end)).map(m=>m.content));
+    }
     assert.equal(app.db.getMetadata().engine.summaries[id].coveredMessageId,rows[end-1].id);
     if(!i){
       await reflect(app.db,prompt=>assert.deepEqual(sourceIds(prompt),rows.slice(0,24).map(m=>m.id)));
-      assert.equal(app.db.getMetadata().engine.data.memory.cursors[id].messageId,rows[end-1].id);
+      assert.equal(app.db.getMetadata().engine.data.memory.cursors[id].messageId,rows[23].id);
     }
     covered=end;
     if(i<3)app.db.mutate(s=>{

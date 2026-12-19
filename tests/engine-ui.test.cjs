@@ -226,7 +226,11 @@ test('engine UI models: provider categories and home preferences expose one sett
   assert.match(html,/屁屁自己的站/);assert.match(html,/语音转文字/);assert.match(html,/重排序/);assert.equal((html.match(/data-model-category=/g)||[]).length,6);assert.doesNotMatch(html,/data-model-category="decision"|name="temperature"/);
   assert.doesNotMatch(html,/id="engine-model-extras"|id="model-advanced"|name="chat"|name="stt"|name="tts"/);
   const home=f.engine.render('engine-home');
-  for(const key of ['chat','fallbacks','caption','strategy','triggerRatio','keepRecentRatio','maxTurns','dropTurns','prompt'])assert.equal((home.match(new RegExp('data-model-pref="'+key+'"','g'))||[]).length,1,key);
+  for(const key of ['chat','fallbacks','caption','strategy','triggerRatio','keepRecentRatio','maxTurns','prompt'])assert.equal((home.match(new RegExp('data-model-pref="'+key+'"','g'))||[]).length,1,key);
+  assert.doesNotMatch(home,/data-model-pref="dropTurns"/);
+  f.config.settings.compression.strategy='truncate';await f.engine.refreshConfig();
+  const truncate=f.engine.render('engine-home');
+  assert.equal((truncate.match(/data-model-pref="dropTurns"/g)||[]).length,1);
   assert.match(home,/data-model-pref="compress"/);assert.doesNotMatch(home,/data-model-pref="background"|后台辅助模型/);
   assert.doesNotMatch(home,/主动消息|朋友圈|更多设置|NaN/);assert.doesNotMatch(f.engine.render('engine-functions'),/长对话整理/);
 });
@@ -430,7 +434,11 @@ test('engine UI: collapsed providers show only the overview and expanded cards s
 test('engine UI: input activity is throttled per role and never uploads the draft; typing events are independent of revisions',async()=>{
   const f=await fixture();f.engine.activity('alice');f.engine.activity('alice');f.engine.activity('bob');f.advance(2000);f.engine.activity('alice');
   f.engine.resetActivity('alice');f.engine.activity('alice');
-  const reports=f.calls.filter(item=>item.route==='/api/engine/typing');assert.equal(reports.length,4);for(const report of reports)assert.deepEqual(Object.keys(report.body),['roleId']);
+  const reports=f.calls.filter(item=>item.route==='/api/engine/typing');assert.equal(reports.length,4);for(const [index,report] of reports.entries()){
+    assert.deepEqual(Object.keys(report.body),['roleId','active','stamp','waitingId']);
+    assert.equal(report.body.active,true);assert.equal(report.body.waitingId,null);
+    assert.ok(Number.isSafeInteger(report.body.stamp)&&(!index||report.body.stamp>reports[index-1].body.stamp));
+  }
   f.engine.start();await turn();assert.equal(f.events.length,1);assert.equal(f.events[0].url,'/api/events?role=ui');f.events[0].emit('typing',{roleId:'alice',typing:true});assert.equal(f.engine.isTyping('alice'),true);f.events[0].emit('typing',{roleId:'alice',typing:false});assert.equal(f.engine.isTyping('alice'),false);f.engine.stop();assert.equal(f.events[0].closed,true);
 });
 test('好友标题区分慢重试与准备发送，断线和重连采用当前发送状态',async()=>{
@@ -468,7 +476,7 @@ test('engine UI: timezone opens directly, saves on selection and leaves the exis
 function productFunction(name){const match=new RegExp('^  (?:async )?function '+name+'\\(','m').exec(app);assert.ok(match,name);const end=/\n  (?:async )?function /.exec(app.slice(match.index+match[0].length));return app.slice(match.index,match.index+match[0].length+end.index);}
 test('engine UI: three sends can be accepted concurrently while the composer keeps the new unsent draft',async()=>{
   const pending=[],requests=[],activityResets=[];
-  const context=vm.createContext({authEpoch:1,sessionWritable:()=>true,crypto:require('node:crypto').webcrypto,console,pending,requests,window:{PipiEngine:{resetActivity:id=>activityResets.push(id)}}});
+  const context=vm.createContext({authEpoch:1,sessionWritable:()=>true,crypto:require('node:crypto').webcrypto,console,pending,requests,window:{PipiEngine:{stopActivity:id=>activityResets.push(id)}}});
   require('./fixtures/app-source.cjs').installChatFixture(context);
   require('./fixtures/app-source.cjs').installOutboxFixture(context);
   vm.runInContext(`let imageVariants=false,composeImageMeta=null,composeComposing=false,recordingSession=null,composeText='第一条',composeImage='',composeStickerId='',quoteId='',route={name:'chat',arg:'alice'},panel='',forceBottomRole='',composerSelection={};const drafts=new Map(),composerHistories=new Map(),failedSends=new Map(),chatScrolls=new Map();function roleById(id){return {id};}function updateComposer(){}function receiveState(){}function toast(){}function refresh(){}function api(path,body){requests.push({path,body});return new Promise(resolve=>pending.push(()=>resolve({state:{revision:requests.length}})));}

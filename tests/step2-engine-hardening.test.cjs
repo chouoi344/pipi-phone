@@ -10,19 +10,21 @@ function fixture(t){
   const state=S.initial();R.ensure(state);S.apply(state,'role.save',{name:'隔离加固好友',voiceMode:'off'});
   for(const module of R.list())if(module.settings.some(field=>field.key==='enabled'))R.apply(state,module.id,{enabled:false});
   const roleId=state.roles[0].id;let clock=100;
+  R.apply(state,'waiting',{enabled:true,idleSeconds:0,maxWaitSeconds:1,cancelOnNewMessage:true});
   const runtime=Runtime.create({getState:()=>structuredClone(state),mutate:fn=>({value:fn(state),state}),now:()=>clock++});
   t.after(()=>runtime.close());
   return {state,roleId,runtime,add:(type,content)=>S.message(state,S.role(state,roleId),'user',content,type,{status:'pending',meta:type==='voice'?{audio:'data:audio/wav;base64,UklGRg=='}:undefined})};
 }
 
 test('voice batch runs concurrently, preserves an individual 403, and retargets to the last valid message',async t=>{
-  const f=fixture(t),gate=deferred(),seen=[],requests=[];
-  t.after(()=>gate.resolve());
+  const gate=deferred(),seen=[],requests=[];
+  t.after(()=>gate.resolve()); // Release before fixture teardown waits for transcription.
+  const f=fixture(t);
   const text=f.add('text','文字仍然有效'),good=f.add('voice',''),bad=f.add('voice','');
   good.meta.audio+='GOOD';bad.meta.audio+='BAD';
   t.mock.method(AI,'understandVoice',async(_state,audio)=>{seen.push(audio);await gate.promise;if(audio.endsWith('BAD'))throw Object.assign(Error('denied'),{upstreamStatus:403,rawBody:'{"error":{"message":"key has no permission for this model"}}'});return {text:'识别成功',contentEmotion:'开心',voiceEmotion:'温柔'};});
   t.mock.method(Pipeline,'run',async request=>{requests.push(request);return '收到你的文字和语音。';});
-  f.runtime.enqueue(f.roleId,bad.id);await until(()=>seen.length===2);assert.equal(requests.length,0);
+  for(const m of [text,good,bad])f.runtime.enqueue(f.roleId,m.id);await until(()=>seen.length===2);assert.equal(requests.length,0);
   gate.resolve();await until(()=>!f.runtime.isBusy(f.roleId));
   assert.equal(text.status,'sent');assert.equal(good.status,'sent');assert.equal(good.meta.transcript,'识别成功');assert.equal(bad.status,'error');assert.match(bad.error,/权限|无权/);
   assert.equal(requests.length,1);assert.equal(requests[0].targetId,good.id);
@@ -35,7 +37,7 @@ test('all failed voices end the round without a chat model call or generic overw
   const f=fixture(t),a=f.add('voice',''),b=f.add('voice','');let calls=0;
   t.mock.method(AI,'understandVoice',async()=>{throw Object.assign(Error('denied'),{upstreamStatus:403,rawBody:'<html>Cloudflare WAF Access Denied</html>'});});
   t.mock.method(Pipeline,'run',async()=>{calls++;return 'must not run';});
-  f.runtime.enqueue(f.roleId,b.id);await until(()=>!f.runtime.isBusy(f.roleId));
+  f.runtime.enqueue(f.roleId,a.id);f.runtime.enqueue(f.roleId,b.id);await until(()=>!f.runtime.isBusy(f.roleId));
   assert.equal(calls,0);assert.equal(a.status,'error');assert.equal(b.status,'error');assert.match(a.error,/防火墙/);assert.equal(a.error,b.error);
   assert.equal(Object.keys(f.state.engine.data.execution.runs).length,0);assert.equal(f.runtime.active,0);
 });
@@ -44,7 +46,7 @@ test('a later chat model failure cannot overwrite the precise error of an exclud
   const f=fixture(t),text=f.add('text','仍需回复'),voice=f.add('voice','');
   t.mock.method(AI,'understandVoice',async()=>{throw Object.assign(Error('denied'),{upstreamStatus:403,rawBody:'{"error":{"message":"permission denied"}}'});});
   t.mock.method(Pipeline,'run',async()=>{throw Object.assign(Error('overloaded'),{upstreamStatus:503});});
-  f.runtime.enqueue(f.roleId,voice.id);await until(()=>!f.runtime.isBusy(f.roleId));
+  f.runtime.enqueue(f.roleId,text.id);f.runtime.enqueue(f.roleId,voice.id);await until(()=>!f.runtime.isBusy(f.roleId));
   assert.equal(text.status,'error');assert.equal(voice.status,'error');assert.match(voice.error,/权限|无权/);assert.match(text.error,/503/);assert.notEqual(text.error,voice.error);
 });
 
@@ -52,13 +54,15 @@ test('aborting concurrent voice understanding leaves pending messages available 
   const f=fixture(t),a=f.add('voice',''),b=f.add('voice','');let entered=0,calls=0;
   t.mock.method(AI,'understandVoice',async(_state,_audio,{signal})=>{entered++;await new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));});
   t.mock.method(Pipeline,'run',async()=>{calls++;return 'must not run';});
-  f.runtime.enqueue(f.roleId,b.id);await until(()=>entered===2);f.runtime.cancel(f.roleId,{keepPending:true});await until(()=>f.runtime.active===0);
+  f.runtime.enqueue(f.roleId,a.id);f.runtime.enqueue(f.roleId,b.id);await until(()=>entered===2);f.runtime.cancel(f.roleId,{keepPending:true});await until(()=>f.runtime.active===0);
   assert.equal(a.status,'pending');assert.equal(b.status,'pending');assert.equal(a.error,undefined);assert.equal(calls,0);
 });
 
 test('runtime queues new background work until foreground delivery releases its active slot',async t=>{
-  const f=fixture(t),gate=deferred();let entered=false,backgroundCalls=0;
-  t.after(()=>gate.resolve());t.mock.method(Pipeline,'run',async()=>{entered=true;await gate.promise;return '回复完成。';});
+  const gate=deferred();let entered=false,backgroundCalls=0;
+  t.after(()=>gate.resolve());
+  const f=fixture(t);
+  t.mock.method(Pipeline,'run',async()=>{entered=true;await gate.promise;return '回复完成。';});
   const message=f.add('text','先回复我');f.runtime.enqueue(f.roleId,message.id);await until(()=>entered);
   const background=f.runtime.runBackground(()=>{backgroundCalls++;});
   await turn();assert.equal(backgroundCalls,0);assert.equal(f.runtime.backgroundQueued,1);

@@ -196,13 +196,12 @@ test('models & providers: tool_calls null, reasoning params, length-exhausted th
   assert.equal(rReq.max_tokens,undefined);
   assert.equal(rReq.temperature,undefined);
 
-  // 4. finish_reason=length with reasoning fails immediately on primary (1 attempt, NOT 3) and tries fallback once
+  // 4. Reasoning exhausted the budget. Stop after one request across all models.
   mode='reasoning_length';
   const beforeLen=seen.length;
   await assert.rejects(Models.call(s,{modelId:'r1',messages:[{role:'user',content:'hi'}]}),/耗尽了最大回复长度/);
-  assert.equal(seen.length-beforeLen,2);
-  assert.equal(seen.at(-2).body.model,'gpt-5-mini');
-  assert.equal(seen.at(-1).body.model,'backup');
+  assert.equal(seen.length-beforeLen,1);
+  assert.equal(seen.at(-1).body.model,'gpt-5-mini');
 
   // 5. An explicit account balance error must not replay the request.
   mode='fallback_402';

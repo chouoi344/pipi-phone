@@ -345,13 +345,13 @@ test('聊天与引用不泄露已遗忘的局部关键词，旧摘要整段命�
   assert.ok(target.meta.quote.content.includes(topic));
 });
 
-for(const enabled of [true,false])test('遗忘和显式恢复：历史语音、正文、工具结果整包过滤，记忆开关='+enabled,async t=>{
-  const {s,dataDir,roleId,role}=localMemory(t),H=require('../lib/engine/tool-history.cjs'),E=require('../lib/engine/execution.cjs');
+async function chatEndpoint(t,s,first){
   const requests=[],server=require('node:http').createServer(async(req,res)=>{
     const chunks=[];for await(const chunk of req)chunks.push(chunk);
     requests.push(Buffer.concat(chunks).toString('utf8'));
     res.writeHead(200,{'Content-Type':'application/json'});
-    res.end(JSON.stringify({choices:[{message:{role:'assistant',content:'今天去散步吧。'}}]}));
+    const message=first&&requests.length===1?first:{role:'assistant',content:'今天去散步吧。'};
+    res.end(JSON.stringify({choices:[{message}]}));
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const previous=process.env.ALLOW_PRIVATE_PROVIDERS;process.env.ALLOW_PRIVATE_PROVIDERS='1';
@@ -363,6 +363,12 @@ for(const enabled of [true,false])test('遗忘和显式恢复：历史语音、�
   s.settings.ai={sources:[{id:'local',name:'隔离',baseUrl:'http://127.0.0.1:'+server.address().port+'/v1',key:'fake'}],
     models:[{id:'m',sourceId:'local',model:'chat',kind:'chat',capabilities:['text','tool_use'],maxContextTokens:32000,extraBody:{}}],
     assign:{chat:'m',chatFallbacks:[]}};
+  return requests;
+}
+
+for(const enabled of [true,false])test('遗忘和显式恢复：历史语音、正文、工具结果整包过滤，记忆开关='+enabled,async t=>{
+  const {s,dataDir,roleId,role}=localMemory(t),H=require('../lib/engine/tool-history.cjs'),E=require('../lib/engine/execution.cjs');
+  const requests=await chatEndpoint(t,s);
   require('../lib/engine/registry.cjs').apply(s,'memory',{enabled});
   const topic='海边落日',text='用户的暗号是'+topic+'。';
   const row=S.message(s,role,'user','我的暗号是'+topic),run=E.start(s,{id:S.id(),roleId});run.status='completed';
@@ -397,6 +403,107 @@ for(const enabled of [true,false])test('遗忘和显式恢复：历史语音、�
   assert.equal(JSON.parse(restored.results[1].content).nested[0].text,text);
   assert.ok(restored.body.messages.some(m=>m.role==='user'&&m.content.includes(row.content)));
   assert.ok(restored.body.messages.some(m=>m.role==='assistant'&&m.content===text));
+});
+
+test('助手第二人称复述：聊天遗忘当轮、开关两轮与归档恢复两轮逐包核对',async t=>{
+  const {s,dataDir,roleId,role}=localMemory(t),R=require('../lib/engine/registry.cjs');
+  const P=require('../lib/engine/pipeline.cjs'),E=require('../lib/engine/execution.cjs');
+  const topic='海边落日',text='你的暗号是'+topic+'。',third='小明的暗号是'+topic+'。';
+  const call=(id,name,args)=>({id,type:'function',function:{name,arguments:JSON.stringify(args)}});
+  const calls=[call('voice','send_voice',{text}),call('nested','test_action',{label:'回执'}),
+    call('safe','test_action',{label:'散步'})];
+  const requests=await chatEndpoint(t,s,{role:'assistant',content:text,tool_calls:calls});
+  const tools=['send_voice','test_action'].map(name=>({type:'function',function:{name,parameters:{type:'object'}}}));
+  t.mock.method(R.get('voice'),'canSend',()=>true);
+  t.mock.method(require('../lib/providers.cjs'),'speak',async()=> 'data:audio/wav;base64,'+
+    fs.readFileSync(require.resolve('../lib/engine/assets/model-test.wav')).toString('base64'));
+  const opts={dataDir,roleId,getState:()=>s,mutate:fn=>({value:fn(s),state:s}),tools};
+  R.apply(s,'memory',{enabled:true});
+  const row=S.message(s,role,'user','我的暗号是'+topic,'text',{status:'pending'});
+  const run=E.start(s,{id:S.id(),roleId});run.targetId=row.id;
+  const safe={ok:true,nested:[{text:'去公园散步'}]};
+  await P.run({...opts,targetId:row.id,executionId:run.id,
+    executeTool:(name,args,ctx)=>E.execute(name,args,{...ctx,executionId:run.id},(n,a,c)=>
+      n==='send_voice'?require('../lib/engine/actions.cjs').execute(n,a,{...c,settings:R.values(s,'actions')}):
+        a.label==='回执'?{nested:[{text}]}:safe)});
+  row.status='sent';run.status='completed';
+  const voice=s.messages.find(m=>m.type==='voice'&&m.sender==='assistant');
+  assert.equal(voice?.meta.transcript,text);
+  const stored=structuredClone(s.engine.data.execution.history);
+  const block=stored[row.id].blocks[0];
+  assert.deepEqual(block.assistant.tool_calls,calls);
+  assert.equal(JSON.parse(block.results[0].content).delivered,'voice');
+  assert.equal(JSON.parse(block.results[1].content).nested[0].text,text);
+  const content='用户的暗号是'+topic;
+  MS.upsertCard(dataDir,s,roleId,{id:'secret',content,origin:'auto'},{sourceMessages:[row]});
+  assert.deepEqual(MS.getCard(dataDir,s,roleId,'secret').sourceMessageIds,[row.id]);
+  S.message(s,role,'assistant',third);
+  async function send(command,enabled){
+    R.apply(s,'memory',{enabled});
+    const target=S.message(s,role,'user',command,'text',{status:'pending'}),before=requests.length;
+    const answer=await P.run({...opts,targetId:target.id});
+    target.status='sent';S.message(s,role,'assistant',answer);
+    assert.equal(requests.length,before+1);
+    const {messages}=JSON.parse(requests.at(-1));
+    const sent=messages.flatMap(m=>m.tool_calls||[]),results=messages.filter(m=>m.role==='tool');
+    assert.deepEqual(results.map(r=>r.tool_call_id),sent.map(c=>c.id));
+    for(const [i,m] of messages.entries()){
+      if(m.role==='assistant')assert.ok(m.content||m.tool_calls?.length);
+      for(const [j,c] of (m.tool_calls||[]).entries())assert.equal(messages[i+1+j]?.tool_call_id,c.id);
+    }
+    assert.deepEqual(sent.at(-1),calls.at(-1));
+    assert.deepEqual(JSON.parse(results.at(-1).content),safe);
+    assert.ok(messages.some(m=>m.role==='assistant'&&m.content===third));
+    assert.deepEqual(s.engine.data.execution.history,stored);
+    return {messages,sent,results};
+  }
+  const hidden=[await send('忘掉'+topic,true),await send('换个话题',true),await send('换个话题',false)];
+  const marker=()=>s.engine.data.memory.forgetMarkers[roleId][MS.factHash(content)];
+  assert.deepEqual(marker(),{active:true,content,term:topic,version:1});
+  assert.equal(MS.getCard(dataDir,s,roleId,'secret').status,'forgotten');
+  assert.deepEqual(hidden.map(({messages,sent,results})=>[
+    sent.filter(c=>c.function.arguments.includes(topic)).length,
+    results.filter(r=>r.content.includes(topic)).length,
+    messages.filter(m=>m.role==='assistant'&&m.content?.includes(text)).length
+  ]),[[0,0,0],[0,0,0],[0,0,0]]);
+  for(const {messages,sent} of hidden){
+    assert.deepEqual(sent,[calls.at(-1)]);
+    assert.ok(!JSON.stringify(messages).replaceAll(third,'').includes(topic));
+  }
+  const archived=MS.listCards(dataDir,s,roleId,{status:'archived'});
+  assert.deepEqual(archived.map(c=>c.id),['secret']);
+  MS.setCardStatus(dataDir,s,roleId,archived[0].id,{status:'active'});
+  assert.deepEqual(marker(),{active:false,content,version:2});
+  for(const enabled of [true,false]){
+    const {messages,sent,results}=await send('换个话题',enabled);
+    assert.deepEqual(sent,calls);
+    assert.equal(JSON.parse(results[0].content).ok,true);
+    assert.equal(JSON.parse(results[1].content).nested[0].text,text);
+    assert.ok(messages.some(m=>m.role==='assistant'&&m.content===text));
+    assert.ok(messages.some(m=>m.role==='assistant'&&m.content===text+'（语音）'));
+    assert.ok(messages.some(m=>m.role==='user'&&m.content.includes(row.content)));
+  }
+});
+
+test('记忆提炼与发圈背景按原说话者过滤助手复述，保留助手自己与第三人的同值事实',async t=>{
+  const {s,dataDir,roleId,role}=localMemory(t),Life=require('../lib/engine/modules/life-moments.cjs');
+  const own='我的暗号是海边落日。',other='小明的暗号是海边落日。',hidden='你的暗号是海边落日。';
+  const row=S.message(s,role,'user',own);
+  for(const text of [own,other,hidden])S.message(s,role,'assistant',text);
+  MS.upsertCard(dataDir,s,roleId,{id:'secret',content:'用户的暗号是海边落日',origin:'auto'},{sourceMessages:[row]});
+  MS.setCardStatus(dataDir,s,roleId,'secret',{status:'forgotten',term:'海边落日'});
+  const now=Date.now(),ctx={roleId,dataDir,clock:()=>now,getState:()=>s,mutate:fn=>({value:fn(s),state:s})};
+  let input;
+  await Memory.extractForRole({...ctx,now:()=>now,manual:true,modelApi:{call:async(_,req)=>{
+    input=req.messages.at(-1).content;return {parsed:{memories:[],profileUpdates:[]}};
+  }}});
+  assert.ok(input.includes(own)&&input.includes(other)&&!input.includes(hidden));
+  assert.equal(input.split(own).length,2);
+  Life.saveRoleSettings(s,roleId,{enabled:true,useChat:true,useMemory:false,dailyMax:1});
+  let chat;
+  await Life.runNow({...ctx,now,scheduleSnapshot:()=>({day:'2026-12-19',version:'v',phone:'free',currentSlot:{startAt:now,endAt:now+600000,activity:'散步'}}),
+    modelApi:{call:async(_,req)=>{chat=JSON.parse(req.messages.at(-1).content).optional.chat;return {parsed:{skip:true}};}}});
+  assert.deepEqual(chat,[own,other].map(text=>({speaker:'assistant',text})));
 });
 
 test('发圈决定生成期间遗忘会撤销旧草稿，迟到结果不能发布',async t=>{

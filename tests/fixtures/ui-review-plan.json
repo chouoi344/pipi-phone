@@ -90,7 +90,7 @@
     ],
     "public/app.js": [
       520,
-      "5de0be2e5199a9cec464b0f5dd47bc186f17c019eb5e113e5b855081267cd40c"
+      "0673662657d59f036675f8a2849c3e40d4711c19297e417812c87aa53b0f082f"
     ],
     "public/browser-compat.js": [
       7,
@@ -101,8 +101,8 @@
       "4ff333e87e68ed6d62b050426954b4e4720f9180475043dffbf920339ec03fa5"
     ],
     "public/engine-ui.js": [
-      293,
-      "246f4bc6cd26635583e60d208505ca230c453a478fdbe352c2de02468c4c3548"
+      294,
+      "be06fceaf196bd54fdb11660eea79db0c28cf57f07a8cd5a354f13183427325c"
     ],
     "public/features.js": [
       385,
@@ -121,8 +121,8 @@
       "eb6c0bebbedebdcbf2984d9936d875afb64ea97c09a6d49b12ef12350c7f7c79"
     ],
     "public/life-basic.js": [
-      26,
-      "d3d06a0f5f47938bbe38e15a2198d7f7609f987d663acfc0265f8cdada513788"
+      27,
+      "6dd25486b3b73cb0473b824f6e7d8112ac2ffe3b4e3d33fe348e664a0427a4cb"
     ],
     "public/life-crop.js": [
       15,
@@ -149,8 +149,8 @@
       "af94d0618bb447b7fb402f15f895e884daa55aa6e77b03f30d63e8eeefeb0fc9"
     ],
     "public/personas.js": [
-      205,
-      "207632f21e2533932a4e73e855cd25c0f9da737f63ad31f18809749c75a72fc6"
+      206,
+      "90cdb80083b70676f608ca02bc049d14337d662734581b053a8aaa92846998f8"
     ],
     "public/phone-frame.js": [
       5,
@@ -205,8 +205,8 @@
       "2755380f03611529736ef809deeaea144ce83b42232b2ea44dc5ccb4a74953b2"
     ],
     "public/worldbooks.js": [
-      154,
-      "7d26e1a82a50fa2f43cdc0d3ec8468d61410a93d25b308f28b45a61d57691740"
+      152,
+      "f2cfe3d0e46a2cac8a4b173e65aa57fd2728085d4edceefaa28bad2867d5653f"
     ],
     "src/web/app/chat-actions.js": [
       116,

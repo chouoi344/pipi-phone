@@ -31,7 +31,7 @@ test('数组思考块与其他思考标签耗尽长度时单次直接报错不�
     '[think]未闭合方括号思考'
   ]){
     const f=fixture(t,()=>choice(payload,'length'));let retries=0;
-    await assert.rejects(f.call({completeChatReply:true,onRetry:()=>retries++}),e=>e.code==='PROVIDER_RESPONSE'&&/思考耗尽/.test(e.message));
+    await assert.rejects(f.call({completeChatReply:true,onRetry:()=>retries++}),e=>e.code==='PROVIDER_THINKING_LIMIT'&&/思考耗尽/.test(e.message));
     assert.equal(f.requests.length,1);assert.equal(retries,0);
   }
   const badTools=fixture(t,()=>choice('完整。','length',{tool_calls:'bad'}));
@@ -54,4 +54,19 @@ for(const [cutText,bubbles] of [['开头这一段完整。\n\n第二段也说完
   assert.equal((await send('说说吧')).status,'sent');assert.equal(f.requests.length,1);assert.deepEqual(f.s.messages.slice(1).map(m=>[m.sender,m.content]),[...bubbles.map(x=>['assistant',x]),['system',notice]]);assert.equal(f.s.messages.at(-1).meta.kind,'truncated');assert.equal(f.s.wallet.transactions.length,0);
   const clean=S.initial();S.apply(clean,'role.save',{name:'甲'});S.message(clean,clean.roles[0],'system',notice,'text',{meta:{kind:'truncated'}});const restored=S.validateBackup({format:'pipi-phone',version:1,state:S.backupState(clean)},clean);assert.equal(restored.messages.at(-1).meta.kind,'truncated');
   await send('下一轮');assert.equal(f.requests.length,2);assert.ok(!JSON.stringify(f.requests[1].messages).includes(notice));assert.ok(!f.requests[1].messages.some(x=>x.tool_calls||x.role==='tool'));
+});
+
+test('没有思考证据、未截断或已有可交付句子和有效动作时不误报思考耗尽',async t=>{
+  let response;
+  const f=fixture(t,()=>response);
+  const call=()=>f.call({completeChatReply:true,stopOnDraft:true});
+  for(response of [choice(''),choice('','length',{reasoning_details:[]}),choice('','stop',{reasoning_content:'草稿'})])
+    await assert.rejects(call(),error=>error.code!=='PROVIDER_THINKING_LIMIT'&&!error.message.includes('思考耗尽'));
+  response=choice('只有半句','length',{reasoning:'草稿'});
+  await assert.rejects(call(),{code:'PROVIDER_THINKING_LIMIT'});
+  response=choice('交付的第一句。后续半句','length',{reasoning_content:'草稿'});
+  assert.equal((await call()).message.content,'交付的第一句。');
+  response=choice(null,'length',{reasoning:'草稿',tool_calls:[actions.tool_calls[0]]});
+  assert.equal((await call()).truncated,true);
+  assert.equal(f.usage.filter(row=>row.errorCode==='PROVIDER_THINKING_LIMIT').length,1);
 });

@@ -2489,7 +2489,7 @@
     if(changed)resizeComposeInput(view.querySelector('#compose-text'));restoreChatLayout(anchor);
   }
   function syncComposerDraft(){
-    persistChatDrafts();if(route.name==='chat')window.PipiEngine?.activity(route.arg);const input=view.querySelector('#compose-text');if(input&&!composeComposing){paintComposer(input,document.activeElement===input);resizeComposeInput(input);syncComposerControls();}else updateComposer();
+    persistChatDrafts();if(route.name==='chat'){if(composeText.trim())window.PipiEngine?.activity(route.arg);else window.PipiEngine?.stopActivity?.(route.arg);}const input=view.querySelector('#compose-text');if(input&&!composeComposing){paintComposer(input,document.activeElement===input);resizeComposeInput(input);syncComposerControls();}else updateComposer();
   }
   function quotedMessage(id,roleId=route.arg){const m=id?state?.messages?.find(item=>item.id===id):null;return m&&m.roleId===roleId&&m.meta?.kind!=='recalled'?m:null;}
   function composeImagePreview(){
@@ -2974,9 +2974,9 @@
         const tokens=compiledEmoji(),needsEmoji=tokens.expression&&[...input.childNodes].some(node=>node.nodeType===Node.TEXT_NODE&&node.data.split(tokens.expression).some(part=>tokens.map.has(part)));
         if(needsEmoji||[...input.children].some(node=>node.tagName!=='BR'&&!node.dataset.composeToken))paintComposer(input,document.activeElement===input);
       }resizeComposeInput(input);syncComposerControls();persistChatDrafts();};
-      input.oninput=event=>{if(!input.isConnected)return;if(event.isComposing)composeComposing=true;acceptInput();if(composeComposing||composeText.trim())window.PipiEngine?.activity(route.arg);else window.PipiEngine?.stopActivity?.(route.arg);useKeyboard();};
+      input.oninput=event=>{if(!input.isConnected)return;if(event.isComposing)composeComposing=true;acceptInput();if(composeText.trim())window.PipiEngine?.activity(route.arg);else window.PipiEngine?.stopActivity?.(route.arg);useKeyboard();};
       input.addEventListener('compositionstart',()=>{rememberSelection();rememberComposerEdit();composeComposing=true;window.PipiEngine?.activity(route.arg);syncComposerControls();});
-      input.addEventListener('compositionend',()=>{composeComposing=false;if(!input.isConnected)return;composeText=readComposerText(input);rememberSelection();resizeComposeInput(input);syncComposerControls();requestAnimationFrame(()=>{if(composeComposing||!input.isConnected)return;acceptInput();if(recordingSession?.transcript)applyDictationTranscript(recordingSession);if(deferredComposerUpdate){deferredComposerUpdate=false;updateComposer();}flushRender();});});
+      input.addEventListener('compositionend',()=>{composeComposing=false;if(!input.isConnected)return;composeText=readComposerText(input);if(!composeText.trim())window.PipiEngine?.stopActivity?.(route.arg);rememberSelection();resizeComposeInput(input);syncComposerControls();requestAnimationFrame(()=>{if(composeComposing||!input.isConnected)return;acceptInput();if(recordingSession?.transcript)applyDictationTranscript(recordingSession);if(deferredComposerUpdate){deferredComposerUpdate=false;updateComposer();}flushRender();});});
       input.onkeydown=event=>{
         if(event.isComposing||composeComposing||event.keyCode===229)return;
         const key=event.key?.toLowerCase();
@@ -3197,7 +3197,7 @@
     const input=view.querySelector('#compose-text');
     if(input){input.textContent='';if(document.activeElement===input)setComposerSelection(input,0);}
     const restoreEmoji=keepEmoji&&panel==='emoji';
-    window.PipiEngine?.resetActivity?.(r.id);
+    window.PipiEngine?.stopActivity?.(r.id);
     composeText='';composeImage='';composeImageMeta=null;composeStickerId='';quoteId='';composerSelection={start:0,end:0};drafts.delete(r.id);composerHistories.delete(r.id);window.PipiPageState?.schedule();
     panel=restoreEmoji?'emoji':'';if(draft.image&&view.querySelector('.compose-image-preview'))paintImagePreview();forceBottomRole=r.id;chatScrolls.delete(r.id);updateComposer();
     });

@@ -111,7 +111,7 @@
     }
     // Custom error excerpts stay in the local log.
     for(const row of pickedLogs){
-      lines.push([label(purposes,row.purpose),modelName(row.model),seconds(row.durationMs),row.error?.startsWith('中转站返回错误 · ')?'中转站返回错误':row.error].filter(Boolean).join(' · '));
+      lines.push([label(purposes,row.purpose),modelName(row.model),seconds(row.durationMs),row.error?.startsWith('中转站返回错误 · ')?'中转站返回错误':row.success?row.error:logReason(row)].filter(Boolean).join(' · '));
     }
     return lines.join('\n');
   }
@@ -162,6 +162,7 @@
       <p class="usage-note">${s.estimatedCount?`${format(s.estimatedCount)} 次用量含估算 · `:''}用量不代表实际扣费</p>`;
   }
   function logReason(record){
+    if(record.errorCode==='PROVIDER_THINKING_LIMIT')return '模型思考耗尽了最大回复长度';
     if(record.error==='记忆检索超时')return '记忆检索超时，已停止'+purposeLabel(record.purpose);
     return record.error||'这条历史记录未保存失败原因';
   }

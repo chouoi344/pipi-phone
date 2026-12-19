@@ -17,9 +17,11 @@ function fixture(waiting={},runtimeOptions={}){
   R.apply(state,'segments',{intervalMode:'random',minSeconds:0,maxSeconds:0});
   const roleId=state.roles[0].id,requests=[],config={id:'isolated',capabilities:['text'],maxContextTokens:128000};
   const getState=()=>structuredClone(state),mutate=fn=>{const next=structuredClone(state),value=fn(next);state=next;return {state:getState(),value};};
-  const runtime=Runtime.create({getState,mutate,publish:()=>{},now:()=>Date.now()+offset,...runtimeOptions,modelApi:{resolve:()=>config,call:async(s,req)=>{requests.push(req);return {message:{content:'模拟回复'},model:config,modelId:'isolated'};}}});
+  const runtime=Runtime.create({getState,mutate,publish:()=>{},now:()=>Date.now()+offset,modelApi:{resolve:()=>config,call:async(s,req)=>{requests.push(req);return {message:{content:'模拟回复'},model:config,modelId:'isolated'};}},...runtimeOptions});
   const send=text=>{const msg=mutate(s=>S.message(s,S.role(s,roleId),'user',text,'text',{status:'pending',createdAt:Date.now()+offset})).value;runtime.enqueue(roleId,msg.id);return msg;};
-  return {runtime,roleId,requests,send,state:()=>state,advance:ms=>{offset+=ms;}};
+  const routes=require('../lib/routes/state.cjs').create({read:getState,mutate,runtime,metadataActions:new Set(),messageStore:{byId:id=>state.messages.find(m=>m.id===id)},stateResponse:()=>null,json:()=>true});
+  const action=(type,payload)=>routes.postAction({headers:{}},null,{type,payload});
+  return {runtime,roleId,requests,send,action,state:()=>state,advance:ms=>{offset+=ms;}};
 }
 
 test('纯停顿防抖：连续发送合并为一次回复，绝不调用云端判断模型',async t=>{
@@ -133,4 +135,105 @@ test('防抖：主模型忙时排队期间补发不会丢失',async()=>{
     for(const text of ['排队的第一句','排队时的补充'])assert.ok(JSON.stringify(f.requests[0].messages).includes(text));
     assert.ok(f.state().messages.filter(message=>message.sender==='user').every(message=>message.status==='sent'));
   }finally{await f.runtime.close();}
+});
+
+for(const type of ['message.delete','message.recall','message.deleteMany']){
+  test('临界排队期间清空立即取消计时、广播结束，模型零调用 '+type,async t=>{
+    let blocked=true,checks=0;
+    const events=[],f=fixture({idleSeconds:.01},{externalBusy:()=>{checks++;return blocked?4:0;},publish:(_,p)=>events.push(p)});
+    t.after(()=>f.runtime.close());
+    const row=f.send('临界测试'),ids=[row.id];
+    if(type==='message.deleteMany')ids.push(f.send('另一条').id);
+    await until(()=>checks>0);
+    assert.ok(events.at(-1).waitingId);
+    await f.action(type,type==='message.deleteMany'?{roleId:f.roleId,ids}:{id:row.id});
+    assert.equal(f.runtime.isBusy(f.roleId),false);
+    assert.equal(events.at(-1).phase,null);
+    blocked=false;await sleep(280);
+    assert.equal(f.requests.length,0);
+    assert.equal(f.state().engine.usage.length,0);
+    assert.equal(f.state().messages.some(m=>m.status==='pending'),false);
+  });
+}
+
+test('等待期部分撤回改投上一条，冻结后拒绝删、撤与批删',async t=>{
+  const gate=Promise.withResolvers(),requests=[];
+  const config={id:'isolated',capabilities:['text'],maxContextTokens:128000};
+  const f=fixture({idleSeconds:.04},{modelApi:{resolve:()=>config,async call(_s,req){
+    requests.push(req);await gate.promise;return {model:config,message:{content:'收到。'}};
+  }}});
+  t.after(()=>{gate.resolve();return f.runtime.close();});
+  const a=f.send('只保留这个'),b=f.send('删掉的哨兵');
+  await f.action('message.recall',{id:b.id});
+  await until(()=>requests.length);
+  assert.equal(f.runtime.chatProgress(f.roleId).waitingId,undefined);
+  for(const type of ['message.delete','message.recall','message.deleteMany'])
+    await assert.rejects(f.action(type,{roleId:f.roleId,id:a.id,ids:[a.id]}),{code:'CHAT_BUSY',status:409});
+  assert.match(JSON.stringify(requests[0].messages),/只保留这个/);
+  assert.doesNotMatch(JSON.stringify(requests[0].messages),/删掉的哨兵/);
+  gate.resolve();await until(()=>!f.runtime.isBusy(f.roleId));
+  assert.equal(Object.values(f.state().engine.data.execution.runs)[0].targetId,a.id);
+});
+
+for(const enabled of [true,false])for(const cancelOnNewMessage of [true,false]){
+  test('在途新消息按两个开关处理，合并='+enabled+' 重组='+cancelOnNewMessage,async t=>{
+    const gate=Promise.withResolvers(),requests=[],config={id:'isolated',capabilities:['text'],maxContextTokens:128000};
+    const f=fixture({enabled,cancelOnNewMessage,idleSeconds:.01},{modelApi:{resolve:()=>config,async call(_s,req){
+      const n=requests.push(req);if(n===1)await gate.promise;
+      return {model:config,message:{content:['原答第一句。原答第二句。','新的回应。','再聊聊。'][n-1]}};
+    }}});
+    t.after(()=>{gate.resolve();return f.runtime.close();});
+    f.send('第一条问题');await until(()=>requests.length);
+    f.send('第二条问题');f.send('第三条问题');
+    assert.equal(requests[0].signal.aborted,cancelOnNewMessage);
+    gate.resolve();await until(()=>!f.runtime.isBusy(f.roleId));
+    const fifo=!enabled&&!cancelOnNewMessage;
+    assert.equal(requests.length,fifo?3:2);
+    const second=JSON.stringify(requests[1].messages);
+    assert.match(second,/第二条问题/);
+    assert.equal(second.includes('第三条问题'),!fifo);
+    if(fifo)assert.match(JSON.stringify(requests[2].messages),/第三条问题/);
+    const bubbles=f.state().messages.filter(m=>m.sender==='assistant').map(m=>m.content);
+    assert.deepEqual(bubbles,[...(cancelOnNewMessage?[]:['原答第一句。','原答第二句。']),'新的回应。',...(fifo?['再聊聊。']:[])]);
+    assert.ok(f.state().messages.every(m=>m.status==='sent'));
+  });
+}
+
+test('前端输入相隔 750ms 才再次上报，清空立即解锁，旧时间戳与旧等待代次都失效',async t=>{
+  const f=fixture({idleSeconds:.05,draftHoldSeconds:2,maxWaitSeconds:3});
+  t.after(()=>f.runtime.close());
+  const events=[],id=f.roleId,window={Pipi:{api:async(_,event)=>events.push(event),getState:f.state,updateTyping(){}}};
+  let clock=10000;
+  require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('../public/engine-ui.js'),'utf8'),{window,document:{querySelector:()=>null},Date:{now:()=>clock},clearTimeout});
+  const ui=window.PipiEngine;
+  ui.activity(id);const orphan=events.pop();ui.resetActivity(id);clock++;
+  f.send('原消息');ui.setChatProgress(f.runtime.chatProgress(id));
+  assert.equal(ui.isWaiting(id),true);
+  ui.activity(id);clock+=749;ui.activity(id);assert.equal(events.length,1);
+  clock++;ui.activity(id);ui.stopActivity(id);
+  assert.deepEqual(events.map(e=>e.active),[true,true,false]);
+  assert.equal(events[1].stamp-events[0].stamp,750);
+  f.runtime.userTyping(id,events[0]);await sleep(90);assert.equal(f.requests.length,0);
+  f.runtime.userStoppedTyping(id,events[2]);f.runtime.userTyping(id,events[1]);
+  await until(()=>!f.runtime.isBusy(id),500);
+  f.send('新消息');f.runtime.userTyping(id,events[1]);f.runtime.userTyping(id,orphan);
+  await until(()=>!f.runtime.isBusy(id),500);
+  assert.equal(f.requests.length,2);
+});
+
+test('本地发送在冻结前撤回不触发聊天模型和额外日程模型',async t=>{
+  const f=fixture({idleSeconds:.06},{localMode:true});
+  t.after(()=>f.runtime.close());
+  const schedule=t.mock.method(f.runtime,'ensureLocalSchedule',()=>assert.fail('等待期不应启动后台日程'));
+  const services={
+    runtime:f.runtime,localMode:true,options:{},getMeta:()=>'',rate(){},readMeta:f.state,read:f.state,
+    db:{prepare:()=>({get(){},run(){}})},digest:String,mutate:fn=>fn(f.state()),
+    json:(_res,_code,value)=>value,stateResponse:(_req,_read,value)=>value
+  };
+  const chat=require('../lib/routes/chat.cjs').create(services);
+  const {messageId}=await chat.postChat({headers:{}},null,'isolated',{roleId:f.roleId,requestId:'local-test',text:'暂时不发'});
+  await f.action('message.recall',{id:messageId});
+  await sleep(100);
+  assert.equal(schedule.mock.callCount(),0);assert.equal(f.requests.length,0);
+  assert.equal(f.runtime.backgroundQueued,0);
 });

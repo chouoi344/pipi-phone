@@ -1663,8 +1663,18 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
   }
   function pause(){feedWanted=false;feedGeneration++;stopPendingWatch();clearTimeout(reconnectTimer);reconnectTimer=null;reconnectAttempt=0;syncRun=null;ui.syncing=false;ui.resync=false;ui.events?.close();ui.events=null;ui.connected=false;ui.lastEventAt=0;ui.started=false;ui.typing.clear();roleProgress.clear();P()?.updateTyping(undefined,false,null);window.PipiPageState?.setFeedHealthy(false);window.WaterdropChat?.setConnected(false);}
   function stop() {pause();window.PipiEngine?.clearListCache?.();ui.syncFailed=false;ui.config=null;ui.configRevision=null;ui.readOnEntry=false;ui.loading=null;ui.typing.clear();P()?.updateTyping(undefined,false,null);window.PipiReminders?.reset();ui.memCache.clear();ui.memLoading.clear();ui.memExpanded.clear();ui.memRecallResults.clear();ui.lifeMemoryViews.clear();ui.lifeStickerEditing.clear();ui.memQuery='';ui.importState=null;ui.activity.clear();removeSessionKey(scheduleDraftKey);removeSessionKey(voiceDraftKey);removeSessionKey(outreachDraftKey);window.PipiUsage?.reset();window.PipiSchedule?.reset();window.PipiModels?.reset();}
-  function activity(roleId) {if(P().isReadOnly?.())return;const now=Date.now();if(now-(ui.activity.get(roleId)||0)<2000)return;ui.activity.set(roleId,now);P().api('/api/engine/typing',{roleId}).catch(error=>{if(error.status!==401)console.debug('输入状态上报失败');});}
-  function resetActivity(roleId) {ui.activity.delete(roleId);}
-  function stopActivity(roleId) {resetActivity(roleId);if(P().isReadOnly?.())return;P().api('/api/engine/typing',{roleId,active:false}).catch(error=>{if(error.status!==401)console.debug('输入状态解除失败');});}
-  window.PipiEngine={voiceList,modelMetadata,clearMetadata,clearListCache,render,bind,openSettings,pickTimezone,timezoneLabel:value=>timezoneLabel(value||defaultTimezone),renderRoleLibrary,bindRoleLibrary,renderRoleReferences,bindReferences,start,stop,pause,connectionHealthy,recoverStaleFeed,syncState:sync,watchPending,sseReadyState:()=>[0,1,2].includes(ui.events?.readyState)?ui.events.readyState:null,synced:()=>{ui.syncFailed=false;},activity,resetActivity,stopActivity,saveModels:saveAI,acceptConfig,newModel,editModel,setChatProgress,isTyping:roleId=>ui.typing.has(roleId),serviceReady,refreshConfig:load,invalidateJobs:roleId=>window.PipiReminders.invalidate(roleId)};
+  let activityStamp=0;
+  function reportActivity(roleId,active){
+    if(P().isReadOnly?.())return;
+    const now=Date.now(),last=ui.activity.get(roleId);
+    if(active&&last!==undefined&&now-last<750)return;
+    if(active)ui.activity.set(roleId,now);else resetActivity(roleId);
+    activityStamp=Math.max(now,activityStamp+1);
+    const waitingId=roleProgress.get(roleId)?.waitingId??null;
+    P().api('/api/engine/typing',{roleId,active,stamp:activityStamp,waitingId}).catch(error=>{if(error.status!==401)console.debug('输入状态上报失败');});
+  }
+  function activity(roleId){reportActivity(roleId,true);}
+  function resetActivity(roleId){ui.activity.delete(roleId);}
+  function stopActivity(roleId){reportActivity(roleId,false);}
+  window.PipiEngine={voiceList,modelMetadata,clearMetadata,clearListCache,render,bind,openSettings,pickTimezone,timezoneLabel:value=>timezoneLabel(value||defaultTimezone),renderRoleLibrary,bindRoleLibrary,renderRoleReferences,bindReferences,start,stop,pause,connectionHealthy,recoverStaleFeed,syncState:sync,watchPending,sseReadyState:()=>[0,1,2].includes(ui.events?.readyState)?ui.events.readyState:null,synced:()=>{ui.syncFailed=false;},activity,resetActivity,stopActivity,saveModels:saveAI,acceptConfig,newModel,editModel,setChatProgress,isWaiting:roleId=>Boolean(roleProgress.get(roleId)?.waitingId),isTyping:roleId=>ui.typing.has(roleId),serviceReady,refreshConfig:load,invalidateJobs:roleId=>window.PipiReminders.invalidate(roleId)};
 })();

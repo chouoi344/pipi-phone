@@ -22,3 +22,25 @@ test('超长列表项在可读边界切分，且网址不被切开',()=>{
   assert.equal(urlParts.filter(part=>part.includes('https://example.com/')).length,1);
   assert.ok(urlParts.some(part=>part.includes('a'.repeat(160))));
 });
+
+test('所有模式先按 Unicode 码点判断上限，超限时清理规则也不改原话',()=>{
+  const words={splitMode:'words',splitWords:'。',cleanupPattern:'，。'};
+  const first='🧡'.repeat(147),text=first+'。好。';
+  assert.deepEqual(split(text,words),[first,'好']);
+  for(const opts of [words,{cleanupPattern:'，。'},{cleanupPattern:'，。',sentencePattern:'.*?。'}]){
+    assert.deepEqual(split(text+'，',opts),[text+'，']);
+  }
+});
+test('完整代码块独立成泡，内部空行、中文注释和引号保持原样',()=>{
+  const block='\x60\x60\x60js\n// 不断句。下一句！\n\nconst text="你好。";\n\x60\x60\x60';
+  assert.deepEqual(split('看这里。很简单。\n'+block+'\n\n然后试试。好了！'),['看这里。','很简单。',block,'然后试试。','好了！']);
+});
+test('标点分段词跳过引号内部，句末分隔符移除后闭引号随前句',()=>{
+  const opts={splitMode:'words',splitWords:'。\n？\n!\n||'};
+  for(const [a,b] of ['“”','「」','『』','""','‘’',"''"]){
+    assert.deepEqual(split('她说'+a+'别急。等我？'+b+'来了。',opts),['她说'+a+'别急。等我'+b,'来了']);
+    assert.deepEqual(split(a+'别急。等我'+b+'。来了。',opts),[a+'别急。等我'+b,'来了']);
+  }
+  assert.deepEqual(split('“别急。\n\n等我。”来了。\n\n一起走。',opts),['“别急。\n\n等我”','来了','一起走']);
+  assert.deepEqual(split('「她说“等等。好吗？”」行!再见||好',opts),['「她说“等等。好吗”」','行','再见','好']);
+});

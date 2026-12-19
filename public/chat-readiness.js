@@ -45,7 +45,7 @@
       const model=ai.models?.find(item=>item.id===id);
       if(model?.kind!=='stt'||model.enabled===false||!model.model)continue;
       const source=ai.sources?.find(item=>item.id===model.sourceId);
-      if(source?.baseUrl&&source.enabled!==false&&(server?validKey(source.key):source.keySet===true))return id;
+      if(source?.baseUrl&&source.enabled!==false&&(source.noKeyReady===true||(server?validKey(source.key):source.keySet===true)))return id;
     }
     return '';
   }

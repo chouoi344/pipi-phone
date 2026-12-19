@@ -460,6 +460,12 @@
   }
   async function api(path, body, method, internal=false,requestOptions={}) {
     const {suppressFailure=false,...netOptions}=requestOptions||{};
+    if(/^\/api\/(?:engine\/models\/(?:test|list)|voice\/(?:speak|transcribe))$/.test(path)){
+      const ai=state?.settings?.ai,assign=ai?.assign;
+      const selected=path==='/api/voice/speak'?assign?.tts:path==='/api/voice/transcribe'?
+        (body?.messageId?window.PipiChatReadiness?.voiceModelId(ai)||assign?.stt:assign?.stt):body?.modelId;
+      netOptions.timeoutSeconds??=body?.timeoutSeconds??body?.model?.timeoutSeconds??ai?.models?.find(m=>m.id===selected)?.timeoutSeconds;
+    }
     const requestEpoch=authEpoch,verb = method || (body === undefined ? 'GET' : 'POST');
     if(verb!=='GET'&&!['/api/status','/api/login','/api/setup','/api/logout'].includes(path)&&!sessionWritable()){hintOfflineWrite();throw Object.assign(new Error('当前为离线只读模式，文字草稿会保存在本机；联网后请再点击发送或保存。'),{code:'OFFLINE_READ_ONLY'});}
     const sync=internal?null:globalThis.window?.PipiStateSync?.client;

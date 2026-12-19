@@ -33,8 +33,8 @@ async function fixture(t,options={}){
   const app=createApp({dataDir:directory,host:'127.0.0.1',port:0,providerUrlAllowlist:[providerUrl,providerUrl+'-alternate'],...options});await app.listen();
   const base='http://127.0.0.1:'+app.server.address().port;
   let cookie='',csrf='';
-  async function request(route,body,headers={}){
-    const response=await fetch(base+route,{method:body===undefined?'GET':'POST',headers:{Cookie:cookie,...(body===undefined?{}:{Origin:base,'Content-Type':'application/json','X-CSRF-Token':csrf}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});
+  async function request(route,body,headers={},signal){
+    const response=await fetch(base+route,{signal,method:body===undefined?'GET':'POST',headers:{Cookie:cookie,...(body===undefined?{}:{Origin:base,'Content-Type':'application/json','X-CSRF-Token':csrf}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});
     const value=await response.json();
     if(response.headers.get('set-cookie'))cookie=response.headers.get('set-cookie').split(';')[0];
     if(value.csrfToken)csrf=value.csrfToken;
@@ -54,6 +54,30 @@ async function fixture(t,options={}){
   assert.equal((await request('/api/engine/models',{ai})).status,200);
   return {app,seen,request,providerUrl,set respond(handler){respond=handler;},state:()=>JSON.parse(app.db.prepare('SELECT json FROM app WHERE id=1').get().json)};
 }
+
+test('真实客户端断开列表、测试、转写和生图轮询时，上游 HTTP 均随之关闭',{timeout:10000},async t=>{
+  const f=await fixture(t);
+  for(const [path,body] of [
+    ['engine/models/list',{sourceId:'isolated',kind:'image'}],
+    ['engine/models/test',{modelId:'chat-selected'}],
+    ['voice/transcribe',{audio:'data:audio/wav;base64,'+sample.toString('base64')}],
+    ['engine/models/test',{modelId:'image-selected',testMode:'generate',confirmPaidTest:true,
+      source:Models.sanitize(f.state().settings.ai).sources.find(x=>x.id==='isolated'),
+      model:{...f.state().settings.ai.models.find(x=>x.id==='image-selected'),imageProtocol:'async-task'}}]
+  ]){
+    const ready=Promise.withResolvers(),closed=Promise.withResolvers(),controller=new AbortController(),count=f.seen.length;
+    f.respond=(entry,res)=>{
+      if(entry.url.endsWith('/images/generations'))return res.end('{"task_id":"probe"}');
+      res.once('close',closed.resolve);ready.resolve(entry.url);
+    };
+    const pending=f.request('/api/'+path,body,{},controller.signal);
+    const upstream=await ready.promise;
+    if(body.testMode)assert.equal(upstream,'/v1/tasks/probe');
+    const rejected=assert.rejects(pending,{name:'AbortError'});controller.abort();
+    await rejected;await closed.promise;
+    assert.equal(f.seen.length-count,body.testMode?2:1);
+  }
+});
 
 test('provider deletion endpoint drops only the named custom provider and clears its assignments',async t=>{
   const f=await fixture(t),route='/api/engine/models/source/delete';
@@ -88,7 +112,8 @@ test('station setup endpoint saves keys without exposing them or requesting upst
   assert.deepEqual(f.state().settings.ai.models,before.models);
   const voice=await f.request(route,{keys:{'pipi-voice':'ISOLATED_STATION_VOICE_KEY'},expectedKeyRevisions});
   assert.equal(voice.status,200);
-  assert.equal(f.state().settings.ai.models.find(model=>model.sourceId==='pipi-voice').model,'breeze-tts-2');
+  assert.deepEqual(f.state().settings.ai.models,before.models);
+  assert.equal(voice.body.purposeResults[0].status,'preserved');
   assert.deepEqual(f.state().settings.ai.assign,before.assign);
   assert.equal(f.seen.length,0);
 });
@@ -294,7 +319,7 @@ test('model-test HTTP exposes provider failures, rejects empty outputs and never
   }
   const count=f.seen.length;
   assert.equal((await f.request('/api/engine/models/test',{modelId:'missing'})).status,404);
-  assert.equal((await f.request('/api/engine/models/test',{modelId:'image-selected'})).body.code,'UNSUPPORTED_TEST');
+  assert.equal((await f.request('/api/engine/models/test',{modelId:'image-selected',testMode:'generate'})).body.code,'PAID_TEST_CONFIRMATION_REQUIRED');
   assert.equal((await f.request('/api/engine/models/test',{})).status,404);
   assert.equal(f.seen.length,count);
   assert.ok(f.state().engine.usage.every(record=>record.success===false));assert.ok(f.state().engine.usage.every(record=>record.purpose==='test'));

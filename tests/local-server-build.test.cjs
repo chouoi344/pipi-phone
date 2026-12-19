@@ -19,7 +19,7 @@ test('local-server CLI writes the selected default/FCM asset directories and bin
     execFileSync(process.execPath,[path.join(root,'scripts/build-local-server.cjs'),'--out',output,'--phone',phone],{stdio:'pipe'});
     await fs.cp(phone,path.join(assets,'phone'),{recursive:true});
     results.push(verifyMergedAssets(assets));
-    for(const name of ['lib/provider-dialogue.cjs','lib/provider-image.cjs','lib/image-receipt.cjs','public/model-protocols.js']){
+    for(const name of ['lib/provider-speech.cjs','lib/routes/request-signal.cjs','public/network-request.js','public/chat-readiness.js','lib/provider-dialogue.cjs','lib/provider-image.cjs','lib/image-receipt.cjs','public/model-protocols.js']){
       assert.deepEqual(await fs.readFile(path.join(output,name)),await fs.readFile(path.join(root,name)));
     }
     const models=require(path.join(output,'lib/engine/models.cjs'));

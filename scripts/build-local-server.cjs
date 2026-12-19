@@ -2,7 +2,7 @@
 'use strict';
 const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto');
 const project=path.join(__dirname,'..');
-const runtimeFiles=['server.cjs','package.json','scripts/migrate-messages.cjs','public/emoji.js','public/moment-visibility.js','public/worldbook-patterns.js','public/chat-readiness.js','public/model-protocols.js'];
+const runtimeFiles=['server.cjs','package.json','scripts/migrate-messages.cjs','public/emoji.js','public/moment-visibility.js','public/worldbook-patterns.js','public/chat-readiness.js','public/model-protocols.js','public/network-request.js'];
 async function build(output,phone){
   output=path.resolve(output);phone=await fs.realpath(phone);
   const contains=(root,file)=>{const relative=path.relative(root,file);return !relative||(!path.isAbsolute(relative)&&relative!=='..'&&!relative.startsWith('..'+path.sep));};

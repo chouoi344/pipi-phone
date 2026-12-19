@@ -527,13 +527,13 @@
       // Generating a picture would incur a charge. Check only the channel's model list.
       if(model.kind==='image'){
         const {id:sourceId,baseUrl,template}=sourceFor(draft.source.id);
-        const result=await P().api('/api/engine/models/list',{sourceId,kind:'image',baseUrl,template});
+        const result=await P().api('/api/engine/models/list',{sourceId,kind:'image',baseUrl,template,timeoutSeconds:model.timeoutSeconds});
         P().toast(result.models.some(item=>item.model===model.model)?'连接成功，列表中有此型号。未调用生图。':'连接成功，列表中未找到此型号。未调用生图。');
         return;
       }
-      const started=performance.now(),result=await P().api('/api/engine/models/test',{modelId:id});
-      P().toast(`模型 ${model.model} 测试通过，耗时 ${Math.round(performance.now()-started)} ms`,true);
-      if(result.audio&&document.querySelector('#view').dataset.route==='providers'&&category===draft.kind&&!document.querySelector('#overlay').childElementCount)sheet('连接测试',`<p class="small-note">语音合成成功，可试听下面的测试音频。</p><audio class="model-test-audio" controls src="${esc(result.audio)}"></audio>`);
+      const started=performance.now(),result=await P().api('/api/engine/models/test',{modelId:id},undefined,false,{timeoutSeconds:model.timeoutSeconds});
+      P().toast(result.usedTemporaryVoice?result.detail:`模型 ${model.model} 测试通过，耗时 ${Math.round(performance.now()-started)} ms`,true);
+      if(result.audio&&document.querySelector('#view').dataset.route==='providers'&&category===draft.kind&&!document.querySelector('#overlay').childElementCount)sheet('连接测试',`<p class="small-note">${result.usedTemporaryVoice?esc(result.detail):'语音合成成功，可试听下面的测试音频。'}</p><audio class="model-test-audio" controls src="${esc(result.audio)}"></audio>`);
     }catch(error){
       if(!error.stale&&document.querySelector('#view')?.dataset.route==='providers')P().toast(error.message,true);
     }finally{

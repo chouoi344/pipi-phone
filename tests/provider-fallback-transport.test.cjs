@@ -53,22 +53,25 @@ test('HTTP 正常回复只调用主模型一次',async t=>{
   f.enqueue('在吗？');assert.deepEqual(await f.finish(),['收到。']);
   assert.deepEqual(f.requests.map(r=>r.model),['primary']);
 });
-test('HTTP 已发出后等待超时重试一次再切换，保留用户原文',async t=>{
+test('HTTP 已发出后等待超时只请求一次，保留用户原文',async t=>{
   const f=await setup(t,({res,row})=>{if(row.model==='backup')send(res,'我在。');});
   f.mutate(s=>{s.settings.ai.models.find(m=>m.id==='primary').timeoutSeconds=.12;});
-  const user=f.enqueue('在吗？');assert.deepEqual(await f.finish(),['我在。']);
-  assert.deepEqual(f.requests.map(r=>r.model),['primary','primary','backup']);
-  assert.equal(f.getState().messages.find(m=>m.id===user.id).status,'sent');
+  const user=f.enqueue('在吗？');assert.deepEqual(await f.finish(),[]);
+  assert.deepEqual(f.requests.map(r=>r.model),['primary']);
+  const original=f.getState().messages.find(m=>m.id===user.id);
+  assert.equal(original.status,'error');assert.equal(original.content,'在吗？');
+  assert.equal(f.getState().engine.usage.length,1);
 });
-test('HTTP 红包后断流只重试续轮，保留回执，只有一张卡和一条流水',async t=>{
+test('HTTP 红包后断流不重试续轮，保留回执，只有一张卡和一条流水',async t=>{
   const f=await setup(t,({res,n,row})=>{
     if(!n)return send(res,null,[packet()]);
     if(row.model==='primary')return interrupt(res);
     send(res,row.receipt?'收到回执。':'缺回执。');
   });
-  f.enqueue('发一次一元二角三分。');assert.deepEqual(await f.finish(),['redpacket','收到回执。']);
+  f.enqueue('发一次一元二角三分。');assert.deepEqual(await f.finish(),['redpacket']);
   assert.ok(f.requests.slice(1).every(r=>r.receipt));
-  assert.deepEqual(f.requests.map(r=>r.model),['primary','primary','primary','backup']);
+  assert.deepEqual(f.requests.map(r=>r.model),['primary','primary']);
+  assert.equal(f.getState().engine.usage.length,2);
   assert.equal(f.getState().wallet.transactions.length,1);assert.equal(f.getState().wallet.roleBalances[f.roleId],9877);
 });
 test('用户在已有红包的后续请求中插话，服务重给相同动作也不再次扣款',async t=>{
@@ -132,11 +135,11 @@ test('HTTP 损坏的工具参数与有效动作并存时，保留有效动作并
   assert.equal(f.getState().wallet.transactions.length,1);
   assert.deepEqual(f.requests.map(r=>r.model),['primary','primary']);
 });
-test('工具完成后主服务异常，纯文字备用读到结果且不暴露原工具参数，不重复扣款',async t=>{
+test('工具完成后主服务明确拒绝，纯文字备用读到结果且不暴露原工具参数，不重复扣款',async t=>{
   let projection;
   const f=await setup(t,({res,n,row,body})=>{
     if(!n)return send(res,null,[packet()]);
-    if(row.model==='primary'){res.end('{');return;}
+    if(row.model==='primary'){res.writeHead(503);res.end('{}');return;}
     projection={tools:body.tools,protocol:body.messages.some(m=>m.role==='tool'||m.tool_calls),success:JSON.stringify(body.messages).includes('已发出红包')};
     send(res,'祝你开心。');
   });
@@ -144,7 +147,7 @@ test('工具完成后主服务异常，纯文字备用读到结果且不暴露�
   f.enqueue('发一次红包。');assert.deepEqual(await f.finish(),['redpacket','祝你开心。']);
   assert.deepEqual(projection,{tools:undefined,protocol:false,success:true});
   assert.equal(f.getState().wallet.transactions.length,1);
-  assert.deepEqual(f.requests.map(r=>r.model),['primary','primary','backup']);
+  assert.deepEqual(f.requests.map(r=>r.model),['primary','primary','primary','backup']);
 });
 test('SSE 工具参数损坏时附带的成功声明同样不应显示',async t=>{
   const f=await setup(t,({res})=>{

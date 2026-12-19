@@ -163,7 +163,7 @@
   const pencil='<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3"/></svg>';
   const camera='<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>';
   function fields(item){
-    const {id,createdAt,promptVersions,triViews,...value}=item;
+    const {id,createdAt,triViews,...value}=item;
     return {...value,...references(item),worldbookIds:item.worldbookIds?.slice()};
   }
   function personaEdit(id,draft,initial){
@@ -177,7 +177,7 @@
     return payload;
   }
   function startEditor(item,folderId=''){
-    const draft=item?fields(item):{name:'',prompt:'',folderId};
+    const draft=item?fields(item):{name:'',prompt:'',userIdentity:'',folderId};
     editor={id:item?.id||'',saved:JSON.stringify(draft),draft,tab:'setting',busy:false};
     return editor;
   }
@@ -221,6 +221,7 @@
     let pane;
     if(tab==='setting'){
       pane=group('人设内容',row('核心人设','write',p.prompt,'点击编写性格、背景或导入 TXT',true)+
+        row('我的身份','identity',p.userIdentity,'选填，留空时不发送',true)+
         row('关联世界书','books',p.worldbookIds?.length?'已选 '+p.worldbookIds.length+' 本':'','未关联'))+
         group('基础信息',row('地区','city',p.city,'未设置'));
     }else if(tab==='visual'){
@@ -592,13 +593,13 @@
     if(session.busy||creating)return;
     if(!p.name.trim())return P().toast('请先填写名字');
     if(!p.prompt.trim())return P().toast('请先填写核心人设');
-    const save=async syncFriends=>{
+    const save=async ()=>{
       if(session!==editor||session.busy)return;
       const isNew=!session.id;
       paintSave(session,true);
       try{
         const edit=personaEdit(session.id,p,JSON.parse(session.saved));
-        const result=await P().act('rolePersona.save',{...edit,syncFriends});
+        const result=await P().act('rolePersona.save',edit);
         if(editor!==session)return;
         const id=session.id||result.createdId,item=personas().find(value=>value.id===id);
         if(!item)throw new Error('已提交，请刷新设定仓库确认');
@@ -607,7 +608,7 @@
         const merged=!isNew&&session.saved!==JSON.stringify(p);
         if(isNew)P().savedPersonaRoute?.(id);
         const badge=document.querySelector('#view .rp-badge');
-        if(syncFriends&&badge){
+        if(badge){
           session.boundLabel=friends(id).map(roleName).join('、');
           badge.textContent='已绑定好友：'+session.boundLabel;
         }
@@ -620,11 +621,7 @@
       finally{if(session.saving)paintSave(session,false);}
     };
     if(session.id&&!dirty())return after?.(session.id);
-    if(session.id&&friends(session.id).length){
-      P().actionSheet('保存人设',[
-        {label:'同步更新已绑定好友（保留原聊天记录与长期记忆）',run:()=>save(true)},
-        {label:'仅保存为模板，不动已有好友',run:()=>save(false)}]);
-    }else return save(false);
+    return save();
   }
   function render(name,arg) {
     if(name==='role-persona-detail'&&arg?.builtinPreset)return builtinDetail(arg.builtinPreset);
@@ -768,6 +765,7 @@
         case 'avatar':avatarMenu();break;
         case 'name':editField('name','修改名字',80);break;
         case 'write':writePrompt();break;
+        case 'identity':editField('userIdentity','我的身份',100000,'选填，留空时不发送');break;
         case 'books':pickBooks();break;
         case 'city':chooseCity();break;
         case 'picture':picture(el.dataset.group,Number(el.dataset.index));break;

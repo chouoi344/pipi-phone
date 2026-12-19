@@ -61,7 +61,7 @@
   function render(ui, role) {
     const rendered=Object.fromEntries(fields.map(f=>[f[0],field(ui,role,f)])),name=value(ui,role,'name'),wechatId=value(ui,role,'wechatId');
     const identity=role.rolePersonaId
-      ? `<div class="lb-bound-identity"><strong>${esc(name||'未填写名字')}</strong><small>头像与名字跟随人设卡</small></div>`
+      ? `<div class="lb-bound-identity"><strong>${esc(name||'未填写名字')}</strong><button type="button" data-edit-persona><small>当前人设卡：${esc(role.rolePersonaName)} ›</small></button></div>`
       : `<div class="pt-identity"><strong class="${name?'':'is-empty'}">${esc(name||'未填写名字')}</strong><span class="${wechatId?'':'is-empty'}">${esc(wechatId?'屁屁机号：'+wechatId:'屁屁机号未填写')}</span></div>`;
     return `<section data-life-scope="basic" class="lb-profile-card pt-profile"><div class="lb-card-fields">
       <section class="pt-settings-group pt-basics"><h3 class="pt-group-title">基础资料</h3><div class="lb-card-head">${image(ui,role,'cover','朋友圈背景图')}${image(ui,role,'avatar','头像')}${identity}</div><div class="pt-field-grid">${rendered.name}${rendered.wechatId}</div></section>
@@ -71,6 +71,8 @@
   }
 
   function bind(root,ui,role) {
+    const edit=root.querySelector('[data-edit-persona]');
+    if(edit)edit.onclick=()=>P().showView('role-persona-detail',role.rolePersonaId);
     const pat=root.querySelector('[data-life-field="patText"]'),clear=root.querySelector('[data-clear-pat]');
     function updatePat(){
       const name=patName(ui,role);

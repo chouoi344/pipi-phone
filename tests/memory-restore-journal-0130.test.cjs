@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {memoryPath}=require('../lib/engine/memory-database.cjs');
 const {DatabaseSync}=require('node:sqlite'),S=require('../lib/state.cjs'),Memory=require('../lib/engine/memory-store.cjs');
 function fixture(t){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-restore-journal-')),filename=path.join(dir,'app.sqlite');
@@ -42,7 +43,7 @@ test('恢复事务失败同时保留旧业务和旧记忆，清理后两库WAL�
 });
 
 test('额外读连接阻止记忆库切换时不执行恢复，已切换的主库也恢复WAL',t=>{
-  const f=fixture(t),reader=new DatabaseSync(path.join(f.dir,'livingmemory.sqlite'));let commits=0;
+  const f=fixture(t),reader=new DatabaseSync(path.join(f.dir,'memory.sqlite'));let commits=0;
   reader.exec('BEGIN');reader.prepare('SELECT * FROM lm_memories').all();
   try{
     assert.throws(()=>Memory.withRestoreJournal(f.db,f.dir,()=>{commits++;}),/检查点|locked|busy|原子事务/);
@@ -64,4 +65,78 @@ test('提交后两库WAL复位与detach分别报本机错误，均不改变成�
   try{reopened.exec('PRAGMA journal_mode=WAL');assert.equal(mode(reopened),'wal');assert.equal(reopened.prepare('SELECT json FROM app').get().json,'new-app');}
   finally{reopened.close();}
   assert.equal(Memory.getCard(f.dir,f.state,f.roleId,f.card.id).content,'新记忆');assert.deepEqual(Memory.getProfile(f.dir,f.state,f.roleId).preferences,{饮食:['新偏好']});
+});
+
+function migration(t){
+  const seed=fixture(t),dir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-memory-move-'));
+  t.after(()=>{Memory.close(dir);fs.rmSync(dir,{recursive:true,force:true});});
+  const old=path.join(dir,'livingmemory.sqlite'),target=path.join(dir,'memory.sqlite');
+  Memory.close(seed.dir);
+  fs.copyFileSync(memoryPath(seed.dir),old);
+  return {...seed,dir,old,target,read:()=>Memory.exportBackup(dir,seed.state)};
+}
+test('未检查点的 WAL 恢复全部卡和档案，逐表迁移并只写新库',t=>{
+  const f=migration(t),pathA=memoryPath(path.dirname(f.filename));
+  const active=new DatabaseSync(pathA);
+  try{
+    active.exec("PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0; UPDATE lm_memories SET content='来自 WAL'; UPDATE lm_profiles SET version=71");
+    fs.copyFileSync(pathA,f.old);
+    fs.copyFileSync(pathA+'-wal',f.old+'-wal');
+    fs.copyFileSync(pathA+'-shm',f.old+'-shm');
+    assert.ok(fs.statSync(f.old+'-wal').size>32);
+  }finally{active.close();}
+  const before=new DatabaseSync(pathA);
+  const expected=['lm_memories','lm_profiles'].map(table=>before.prepare('SELECT * FROM '+table).all());
+  before.close();
+  assert.equal(f.read().cards[0].content,'来自 WAL');
+  assert.equal(f.read().profiles[0].version,71);
+  Memory.close(f.dir);
+  const after=new DatabaseSync(f.target);
+  try{assert.deepEqual(['lm_memories','lm_profiles'].map(table=>after.prepare('SELECT * FROM '+table).all()),expected);}
+  finally{after.close();}
+  for(const ext of ['','-wal','-shm'])assert.equal(fs.existsSync(f.old+ext),false);
+  assert.equal(fs.existsSync(f.target+'.migrating'),false);
+  Memory.upsertCard(f.dir,f.state,f.roleId,{content:'新库写入'});
+  Memory.close(f.dir);
+  assert.equal(f.read().cards.length,2);
+});
+
+test('暂存切换中断重启续作，空间不足保留源库且不允许已完成库回退',t=>{
+  const f=migration(t);
+  for(const op of ['copyFileSync','linkSync']){
+    const mock=t.mock.method(fs,op,()=>{throw Error('ENOSPC');});
+    assert.throws(f.read,/ENOSPC/);mock.mock.restore();
+    assert.ok(fs.existsSync(f.old));assert.equal(fs.existsSync(f.target),false);
+  }
+  assert.ok(fs.existsSync(f.target+'.migrating'));
+  assert.equal(f.read().cards[0].content,'旧记忆');
+  assert.equal(fs.existsSync(f.target+'.migrating'),false);
+  Memory.close(f.dir);
+  fs.renameSync(f.target,f.old);
+  assert.throws(f.read,/禁止回退/);
+  assert.equal(fs.existsSync(f.target),false);
+});
+
+test('数据库占用、双库同数量不同内容、孤立 WAL 或 SHM 均拒绝创建或覆盖',t=>{
+  const f=migration(t),busy=new DatabaseSync(f.old);
+  busy.exec('BEGIN IMMEDIATE');
+  try{assert.throws(f.read,/占用|locked|busy/);assert.equal(fs.existsSync(f.target),false);}
+  finally{busy.exec('ROLLBACK');busy.close();}
+  fs.copyFileSync(f.old,f.target);
+  const db=new DatabaseSync(f.target);
+  db.exec("UPDATE lm_memories SET content='不可覆盖'");db.close();
+  assert.throws(f.read,/冲突/);
+  for(const [file,content] of [[f.old,'旧记忆'],[f.target,'不可覆盖']]){
+    const check=new DatabaseSync(file);
+    try{assert.equal(check.prepare('SELECT content FROM lm_memories').get().content,content);}
+    finally{check.close();}
+  }
+  for(const suffix of ['-wal','-shm']){
+    const folder=path.join(f.dir,suffix);fs.mkdirSync(folder);
+    const orphan=path.join(folder,'livingmemory.sqlite'+suffix);
+    fs.writeFileSync(orphan,'孤立');
+    assert.throws(()=>Memory.exportBackup(folder,f.state),/孤立/);
+    assert.equal(fs.existsSync(memoryPath(folder)),false);
+    assert.equal(fs.readFileSync(orphan,'utf8'),'孤立');
+  }
 });

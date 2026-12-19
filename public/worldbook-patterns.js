@@ -181,9 +181,10 @@
 
   function expandMacros(text, vars, escapeForRegex) {
     const raw = String(text == null ? '' : text);
-    if (!vars || (!vars.char && !vars.user) || raw.indexOf('{{') < 0) return raw;
+    if (!vars || raw.indexOf('{{') < 0) return raw;
     return raw.replace(/\{\{\s*(char|user)\s*\}\}/gi, function(match, kind) {
       const val = kind.toLowerCase() === 'char' ? vars.char : vars.user;
+      if (kind.toLowerCase()==='user' && val==='') return '';
       if (!val) return match;
       return escapeForRegex ? escapeRegExp(val) : String(val);
     });
@@ -386,7 +387,7 @@
     // Native regex lists are strict. Tavern also allows slash-delimited keys
     // without a flag, but punctuation in a mixed list stays literal.
     function keys(raw, limit, regex, caseSensitive) {
-      const list = typeof raw === 'string' ? raw.split(regex ? /\n/u : /[,，\n]/u) : raw ?? [];
+      const list = typeof raw === 'string' ? raw.split(regex ? /\n/u : /[,，、\n]/u) : raw ?? [];
       const strict = native && regex, label = limit === 20 ? '触发正则' : '辅助正则';
       if (!Array.isArray(list)) {
         if (strict) throw new Error(label + '格式无效');
@@ -452,7 +453,7 @@
       const content = value.replace(/\0/g, '');
       if (!content.trim()) { skipped.empty++; continue; }
       if (entries.length === 200) { skipped.overLimit++; continue; }
-      if (content.length > 4000) throw new Error('第 ' + (i + 1) + ' 条正文超过 4000 字，未导入。请拆分词条后重试。');
+      if (content.length > 20000) throw new Error('第 ' + (i + 1) + ' 条正文超过 20000 字，未导入。请拆分词条后重试。');
       try { entries.push({...item, content, ...triggers(item)}); }
       catch (error) { throw new Error('第 ' + (i + 1) + ' 条：' + error.message); }
     }

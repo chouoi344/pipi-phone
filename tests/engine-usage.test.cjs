@@ -178,3 +178,10 @@ test('service counters, cache and missing usage stay separate in logs and totals
  assert.equal(item.inputTokens,24);assert.equal(item.cacheReadTokens,8000);assert.equal(item.cacheWriteTokens,50);
  assert.equal(item.phase,'continuation');assert.equal(report.logs.items.find(x=>!x.success).usageMissing,true);
 });
+
+test('世界书预算与已用 Tokens 独立于条目数校验',()=>{
+  const worldbook={roleId:'friend',budget:30000,usedTokens:21000,counts:{selected:1,skipped:0,unmatched:0},selected:[],skipped:[],unmatched:[]};
+  const logged=()=>U.report(state([row('2026-11-17T12:00:00Z',{worldbook})]),{now:Date.parse('2026-11-17T13:00:00Z')}).logs.items[0].worldbook;
+  assert.deepEqual(logged(),worldbook);
+  worldbook.counts.selected=10001;assert.equal(logged(),undefined);
+});

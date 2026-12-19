@@ -853,6 +853,7 @@
     bindAvatar(r);
     const pat=overlay.querySelector('[name=patText]'),patPreview=overlay.querySelector('#role-pat-preview');
     const roleNameInput=overlay.querySelector('[name=name]'),remark=overlay.querySelector('[name=remark]');
+    roleNameInput.readOnly=Boolean(r.rolePersonaId);
     pat.maxLength=100;
     const previewPat=()=>{patPreview.textContent='我拍了拍“'+(remark.value.trim()||roleNameInput.value.trim()||'朋友')+'”'+formatPatSuffix(pat.value);};
     pat.oninput=roleNameInput.oninput=remark.oninput=previewPat;
@@ -865,15 +866,12 @@
       const clear=form.querySelector('[data-clear-persona]');
       const picker=form.querySelector('.avatar-picker'),avatarButton=picker.querySelector('#pick-avatar');
       let draftName='';
-      roleNameInput.oninput=()=>{
-        if(binding.value)draftName=roleNameInput.value;
-        previewPat();
-      };
       function usePersona(item,model,portrait){
         if(!form.isConnected)return;
         const top=body.scrollTop;
         if(!binding.value)draftName=roleNameInput.value;
         binding.value=item?.id||'';
+        roleNameInput.readOnly=Boolean(item);
         roleNameInput.value=item?item.name:draftName;
         picker.classList.toggle('uses-persona',!!item);
         avatarButton.disabled=!!item;
@@ -1008,7 +1006,7 @@
         }
         if(!current())return;
         const warning=Number.isSafeInteger(missing)&&missing>0?'<br>备份未包含 '+missing+' 个媒体原件。请保留原文件。':'';
-        const memoryWarning=!tar&&backup?.livingMemory===undefined?'<br>旧备份只有当时保存的记忆。恢复会覆盖现有记忆。':'';
+        const memoryWarning=!tar&&backup?.memory===undefined&&backup?.livingMemory===undefined?'<br>旧备份只有当时保存的记忆。恢复会覆盖现有记忆。':'';
         const hasKeys=Array.isArray(backup?.modelKeys)&&backup.modelKeys.length>0;
         const keyNote=tar?'备份中的模型密钥会按服务商地址恢复。未包含在备份中的聊天图片和语音会显示已过期，其他缺失媒体会显示不可用。':hasKeys?'这份备份包含模型 API Key，会按服务商地址恢复。':'这份备份未包含模型 API Key。相同服务商地址的现有密钥可继续使用。';
         deps.dismissToast();

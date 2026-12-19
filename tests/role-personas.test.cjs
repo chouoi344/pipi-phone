@@ -18,14 +18,14 @@ test('删除文件夹保留人设正文与好友绑定，其他目录不变',()=
  S.apply(s,'personaFolder.save',{name:'空文件夹'});const empty=s.personaFolders.at(-1);
  S.apply(s,'personaFolder.delete',{id:empty.id});assert.deepEqual(s.personaFolders,[kept]);
 });
-test('新库默认空，旧用户身份和好友原设定保留，绑定共享且彼此隔离',()=>{
+test('用户身份跟随卡片，手写正文保留，换卡后彼此隔离',()=>{
  const s=fixture(),r=s.roles[0],other=s.roles[1];r.relationship='老同学';const old=structuredClone(r);assert.deepEqual(s.rolePersonas,[]);assert.deepEqual(s.personaFolders,[]);
- S.apply(s,'persona.save',{name:'独立用户身份',prompt:'用户身份秘密'});S.apply(s,'role.save',{id:r.id,personaId:s.personas[0].id});
  const a=save(s),b=save(s,'其他','其他人设秘密');S.apply(s,'rolePersona.bind',{id:a.id,changes:[change(r.id),change(other.id)]});
+ S.apply(s,'rolePersona.save',{id:a.id,userIdentity:'独立用户身份\n用户身份秘密'});
  assert.equal(r.rolePersonaId,a.id);assert.equal(other.rolePersonaId,a.id);assert.equal(r.prompt,old.prompt);assert.equal(a.prompt,'  原文\n第二行  ');
  S.apply(s,'rolePersona.bind',{id:b.id,changes:[change(other.id,a.id)]});const context=P.system(s,r).content;assert.ok(context.includes(a.prompt));assert.ok(context.includes('用户身份秘密'));assert.ok(context.includes('独立用户身份'));assert.ok(!context.includes(old.prompt));assert.ok(context.includes('关系：'+old.relationship));assert.ok(!context.includes('其他人设秘密'));const legacy=Providers.context(s,r)[0].content;assert.ok(legacy.includes(a.prompt));assert.ok(legacy.includes('用户身份秘密'));assert.ok(legacy.includes('独立用户身份'));assert.ok(!legacy.includes(old.prompt));assert.ok(legacy.includes('关系：'+old.relationship));assert.ok(!legacy.includes('其他人设秘密'));
  S.apply(s,'role.save',{id:r.id,remark:'新备注'});assert.equal(r.rolePersonaId,a.id);
- S.apply(s,'rolePersona.delete',{id:a.id});assert.equal(r.rolePersonaId,'');assert.equal(r.prompt,old.prompt);assert.equal(s.personas[0].prompt,'用户身份秘密');assert.ok(P.system(s,r).content.includes(old.prompt));assert.ok(P.system(s,r).content.includes('用户身份秘密'));assert.ok(Providers.context(s,r)[0].content.includes('用户身份秘密'));assert.equal(r.relationship,old.relationship);
+ S.apply(s,'rolePersona.delete',{id:a.id});assert.equal(r.rolePersonaId,'');assert.equal(r.prompt,old.prompt);assert.ok(P.system(s,r).content.includes(old.prompt));assert.doesNotMatch(Providers.context(s,r)[0].content,/用户身份/);assert.equal(r.relationship,old.relationship);
 });
 test('文件夹移动及非法输入不部分更新绑定或人设',()=>{
  const s=fixture(),a=save(s);S.apply(s,'personaFolder.save',{name:'分类'});const f=s.personaFolders[0];S.apply(s,'rolePersona.move',{id:a.id,folderId:f.id});assert.equal(a.folderId,f.id);
@@ -40,11 +40,11 @@ test('绑定只改勾选有变动的好友，同目标重试保留其他好友�
  const original=structuredClone(s);
  S.apply(s,'rolePersona.bind',oldTabSelection);
  S.apply(s,'rolePersona.bind',oldTabSelection);
- assert.deepEqual(s.roles,[{...original.roles[0],rolePersonaId:a.id,personaRevision:1},original.roles[1]]);
+ assert.deepEqual(s.roles,[{...original.roles[0],name:a.name,rolePersonaId:a.id,personaRevision:1},original.roles[1]]);
  const unbind={id:a.id,changes:[change(first.id,a.id,false)]};
  S.apply(s,'rolePersona.bind',unbind);
  S.apply(s,'rolePersona.bind',unbind);
- assert.deepEqual(s,{...original,roles:[{...original.roles[0],personaRevision:2},original.roles[1]]});
+ assert.deepEqual(s,{...original,roles:[{...original.roles[0],name:a.name,personaRevision:2},original.roles[1]]});
 });
 test('双端同时修改同一好友时拒绝旧提交，整批和旧版全量请求均不改动',()=>{
  const s=fixture(),a=save(s),b=save(s,'新绑定','其他正文'),[first,second]=s.roles;
@@ -68,4 +68,57 @@ test('拍一拍显示好友内容，模型和备份保留事件发生时文字',
 });
 test('人设上限及正文长度在入口拒绝，正文允许10万字符',()=>{
  const s=fixture();save(s,'长正文','文'.repeat(100000));assert.throws(()=>save(s,'过长','文'.repeat(100001)));assert.throws(()=>save(s,'名'.repeat(81)));for(let i=s.rolePersonas.length;i<100;i++)save(s,'人设'+i);const before=structuredClone(s);assert.throws(()=>save(s,'第101份'));assert.deepEqual(s,before);
+});
+
+test('历史共享卡按实际正文和身份拆分，备份与日常读入一致，孤立身份不会注入',()=>{
+ const s=fixture(),card=save(s),[a,b]=s.roles;
+ for(const r of s.roles)r.rolePersonaId=card.id;
+ const backup={format:'pipi-phone',version:1,state:S.backupState(s)};
+ const old=backup.state;
+ old.personas=[{id:'one',name:'小梨',prompt:'仅甲知道'},{id:'orphan',name:'孤立内容',prompt:'不能使用'}];
+ old.roles[0].personaId='one';
+ old.rolePersonas[0].promptVersions=[{prompt:'历史正文',roleIds:[a.id]}];
+ for(let i=1;i<100;i++)old.rolePersonas.push({...card,id:'extra'+i});
+ const current=S.defaults(structuredClone(old));
+ const restored=S.validateBackup(backup,s,{restore:true});
+ assert.deepEqual(restored.rolePersonas,current.rolePersonas);
+ for(const state of [current,restored]){
+   const [first,second]=state.roles;
+   assert.notEqual(first.rolePersonaId,second.rolePersonaId);
+   assert.equal(second.id,b.id);
+   assert.equal(state.rolePersonas.length,101);
+   assert.equal(state.personaMigration.overflow,1);
+   assert.equal(S.rolePrompt(state,first),'历史正文');
+   assert.equal(S.userIdentity(state,first),'小梨\n仅甲知道');
+   assert.equal(S.userIdentity(state,second),'');
+   assert.doesNotMatch(P.system(state,second).content,/小梨|仅甲知道|历史正文/);
+   assert.doesNotMatch(JSON.stringify(state),/孤立内容|promptVersions|"personas"|"personaId"/);
+   assert.throws(()=>save(state),/数量上限/);
+   assert.equal(S.validateBackup({...backup,state:S.backupState(state)},s,{restore:true}).rolePersonas.length,101);
+ }
+ old.roles[1].rolePersonaId='';
+ const one=S.validateBackup(backup,s);
+ assert.equal(one.roles[0].rolePersonaId,card.id);
+ assert.equal(one.rolePersonas[0].prompt,'历史正文');
+ assert.equal(one.rolePersonas[0].userIdentity,'小梨\n仅甲知道');
+});
+
+test('旧手写好友的身份单独转卡，不同身份不能因正文相同而合并',()=>{
+  const s=fixture(),card=save(s),[a,b]=s.roles;
+  a.rolePersonaId=b.rolePersonaId=card.id;
+  const old=S.backupState(s);
+  old.personas=[{id:'id1',name:'小白',prompt:'白色'},{id:'id2',name:'小黑',prompt:'黑色'}];
+  old.roles[0].personaId='id1';old.roles[1].personaId='id2';
+  const converted=S.validateBackup({format:'pipi-phone',version:1,state:old},s);
+  const [x,y]=converted.roles;
+  assert.notEqual(x.rolePersonaId,y.rolePersonaId);
+  assert.equal(S.userIdentity(converted,x),'小白\n白色');
+  assert.equal(S.userIdentity(converted,y),'小黑\n黑色');
+  assert.equal(converted.rolePersonas.find(p=>p.id===card.id).userIdentity,'');
+  old.roles[0].rolePersonaId='';
+  const manual=S.validateBackup({format:'pipi-phone',version:1,state:old},s);
+  assert.equal(S.rolePrompt(manual,manual.roles[0]),a.prompt);
+  assert.equal(S.userIdentity(manual,manual.roles[0]),'小白\n白色');
+  assert.throws(()=>S.apply(manual,'persona.save',{name:'无效'}),{code:'UNKNOWN_ACTION'});
+  assert.throws(()=>S.apply(manual,'persona.delete',{id:'id1'}),{code:'UNKNOWN_ACTION'});
 });

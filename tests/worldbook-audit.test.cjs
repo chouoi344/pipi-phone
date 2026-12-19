@@ -39,7 +39,7 @@ test('离线单句估算使用自动窗口和输入上限的较小值',()=>{
 });
 test('空关键词的非常驻导入项保留为停用草稿，不污染私聊和公开朋友圈',()=>{
   const {s,a,lookup}=fixture([],{affectMoments:true});
-  S.apply(s,'worldbook.import',{raw:{entries:[
+  S.apply(s,'worldbook.import',{scope:'global',raw:{entries:[
     {comment:'漏填关键词',constant:false,key:[],content:'草稿不得公开'},
     {comment:'向量开关',vectorized:true,key:[],content:'向量未就绪'},
     {comment:'常驻词条',constant:true,key:[],content:'可以公开'}
@@ -50,7 +50,7 @@ test('空关键词的非常驻导入项保留为停用草稿，不污染私聊�
   assert.throws(()=>S.apply(s,'worldbook.entry.toggle',{bookId:book.id,entryId:draft.id,enabled:true}),/关键词/);
   assert.deepEqual(lookup('无关').matched.map(x=>x.entry.title),['常驻词条']);
   assert.doesNotMatch(WB.resolveForMoments(s,a),/草稿|向量/);
-  S.apply(s,'worldbook.import',{raw:WB.exportBook(book)});
+  S.apply(s,'worldbook.import',{scope:'global',raw:WB.exportBook(book)});
   assert.ok(s.worldbooks[1].entries.every(e=>e.constant===true||e.enabled===false));
   S.apply(s,'worldbook.entry.save',{bookId:book.id,id:draft.id,keys:['春风'],enabled:true});
   assert.match(lookup('春风').beforeRecent,/草稿不得公开/);
@@ -58,8 +58,8 @@ test('空关键词的非常驻导入项保留为停用草稿，不污染私聊�
 test('区分大小写的主辅词都不能因折叠丢失，编辑和两类导入同样处理',()=>{
   const entry={title:'笔名',keys:['Xia','xia'],caseSensitive:true,secondaryMode:'and_all',secondaryKeys:['Q','q'],content:'大小写专属'};
   const {s,lookup}=fixture([entry]);
-  S.apply(s,'worldbook.import',{raw:WB.exportBook(s.worldbooks[0])});
-  S.apply(s,'worldbook.import',{raw:{entries:[{...entry,keysecondary:entry.secondaryKeys,selectiveLogic:3}]}});
+  S.apply(s,'worldbook.import',{scope:'global',raw:WB.exportBook(s.worldbooks[0])});
+  S.apply(s,'worldbook.import',{scope:'global',raw:{entries:[{...entry,keysecondary:entry.secondaryKeys,selectiveLogic:3}]}});
   for(const e of s.worldbooks.map(book=>book.entries[0])){
     assert.deepEqual(e.keys,['Xia','xia']);assert.deepEqual(e.secondaryKeys,['Q','q']);
   }
@@ -67,7 +67,7 @@ test('区分大小写的主辅词都不能因折叠丢失，编辑和两类导�
 });
 test('酒馆独立世界书的 /表达式/标志 在没有 use_regex 时仍会匹配',()=>{
   const {s,lookup}=fixture([]);
-  S.apply(s,'worldbook.import',{raw:{entries:{0:{comment:'地名',key:['/东(门|桥)/gi'],content:'东郊有一家花店'}}}});
+  S.apply(s,'worldbook.import',{scope:'global',raw:{entries:{0:{comment:'地名',key:['/东(门|桥)/gi'],content:'东郊有一家花店'}}}});
   assert.equal(lookup('东桥').matched.length,1);
   assert.equal(lookup('其他').matched.length,0);
 });
@@ -161,4 +161,55 @@ test('自动提醒只由约定原文触发，不扫描系统包装，实际调�
   const timeout=Date.now()+6000;
   while(rt.isBusy(a)&&Date.now()<timeout)await new Promise(done=>setTimeout(done,5));
   assert.equal(seen.length,1);assert.match(seen[0],/REAL_NOTE_HIT/);assert.doesNotMatch(seen[0],/HIDDEN_TASK_HIT/);
+});
+
+test('卡片与手勾独立，重叠保留，解绑删卡和旧备份来源标记',()=>{
+  for(const remove of ['unbind','delete','edit']){
+    const {s,a,b}=fixture([]);
+    S.apply(s,'worldbook.save',{name:'限定',scope:'roles'});
+    const book=s.worldbooks[0];
+    S.apply(s,'rolePersona.save',{name:'卡',prompt:'正文',worldbookIds:[book.id]});
+    const id=s.rolePersonas[0].id;
+    S.apply(s,'rolePersona.bind',{id,changes:[a,b].map(roleId=>({roleId,expectedPersonaId:'',selected:true}))});
+    S.apply(s,'worldbook.bind',{id:book.id,scope:'roles',manualRoleIds:[a]});
+    assert.deepEqual(book.roleIds,[a,b]);
+    const backup={format:'pipi-phone',version:1,state:S.backupState(s)};
+    const next=S.validateBackup(backup,s);
+    assert.deepEqual(next.worldbooks[0].manualRoleIds,[a]);
+    if(remove==='unbind')for(const role of s.roles)S.apply(s,'role.save',{id:role.id,rolePersonaId:''});
+    if(remove==='delete')S.apply(s,'rolePersona.delete',{id});
+    if(remove==='edit')S.apply(s,'rolePersona.save',{id,worldbookIds:[]});
+    assert.deepEqual(book.roleIds,[a]);
+    delete backup.state.worldbooks[0].manualRoleIds;
+    const old=S.validateBackup(backup,s);
+    S.apply(old,'rolePersona.delete',{id});
+    assert.deepEqual(old.worldbooks[0].legacyRoleIds,[a,b]);
+    assert.deepEqual(old.worldbooks[0].roleIds,[a,b]);
+  }
+});
+
+test('20000 字、30000 T 与模型窗口保护，普通词顿号分隔而正则完整',()=>{
+  const content='海'.repeat(20000);
+  const {s,lookup}=fixture([{title:'甲',keys:'海、山，水',content},{title:'乙',matchMode:'regex',keys:'海、山',content:'正则'}],{tokenBudget:30000});
+  const book=s.worldbooks[0];
+  assert.deepEqual(book.entries.map(e=>e.keys),[['海','山','水'],['海、山']]);
+  assert.equal(lookup('海、山').budget,30000);
+  assert.equal(lookup('海、山',2000).budget,500);
+  assert.throws(()=>S.apply(s,'worldbook.entry.save',{bookId:book.id,id:book.entries[0].id,content:content+'一'}),/20000/);
+  assert.throws(()=>S.apply(s,'worldbook.settings.save',{tokenBudget:30001}),/30000/);
+  assert.throws(()=>WB.parseImport({entries:[{content:content+'一'}]}),/20000/);
+});
+
+test('中文整本导入按 UTF-8 含外包装限制为 16 MiB，默认稍后指定朋友',()=>{
+  const {s}=fixture([]);
+  const data={entries:Array.from({length:200},()=>({key:'风、雪',content:'冬'.repeat(20000)}))};
+  const raw=JSON.stringify(data);
+  assert.ok(Buffer.byteLength(raw)>4*1024*1024);
+  S.apply(s,'worldbook.import',{raw});
+  const book=s.worldbooks[0];
+  assert.equal(book.scope,'roles');assert.deepEqual(book.roleIds,[]);
+  assert.equal(book.entries.length,200);assert.deepEqual(book.entries[0].keys,['风','雪']);
+  const oversize=raw.padEnd(raw.length+16*1024*1024-Buffer.byteLength(raw),' ');
+  assert.throws(()=>S.apply(s,'worldbook.import',{raw:oversize}),{status:413});
+  assert.throws(()=>S.apply(s,'worldbook.import',{data:{...data,extra:'汉'.repeat(1800000)}}),{status:413});
 });

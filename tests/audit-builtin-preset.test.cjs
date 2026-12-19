@@ -71,7 +71,8 @@ function verifyPersona(p){
   assert.equal(sha(p.prompt),'e52e235af873d4be40e9c8320e388293f505c8b5acabb419028b497ca24a4b03');
   assert.equal(p.prompt,original.prompt);
   assert.deepEqual(p.bodyReferences,[]);
-  assert.deepEqual(Object.keys(p).sort(),['id','name','city','prompt','folderId','createdAt','avatar','faceReferences','bodyReferences'].sort());
+  assert.deepEqual(Object.keys(p).sort(),['id','name','city','prompt','folderId','createdAt','avatar','faceReferences','bodyReferences','userIdentity'].sort());
+  assert.equal(p.userIdentity,'');
   assert.deepEqual(refs(p),names.map(n=>'/api/media/'+sha(fs.readFileSync(path.join(source,n)))+path.extname(n)));
 }
 test('original preset is read-only before import, with authenticated images and no media writes',async t=>{

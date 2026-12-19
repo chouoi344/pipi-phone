@@ -72,7 +72,7 @@ test('display checkpoint keeps the latest 300 in server order, persona identity 
   assert.equal(saved.rows.length,300);assert.deepEqual(saved.rows.map(row=>row.id),input.state.messages.slice(-300).map(row=>row.id));
   assert.equal(saved.pages[0].hasMore,true);assert.equal(saved.pages[0].headId,'a-470');
   for(const secret of ['MODEL-SECRET','CSRF-SECRET','ENGINE-SECRET','LICENSE-SECRET','ROLE-PROMPT-PRIVATE','PERSONA-PROMPT-PRIVATE','ROLE-PERSONA-PROMPT-PRIVATE','TOOL-SECRET','PROVIDER-SECRET','QUOTE-SECRET','QUIET-SECRET'])assert.ok(!serialized.includes(secret),secret);
-  assert.equal(saved.state.personas[0].avatar,'/api/media/p.png');assert.equal(saved.state.rolePersonas[0].name,'好友人格');assert.deepEqual(saved.state.roles[0].permissions,input.state.roles[0].permissions);
+  assert.equal(Object.hasOwn(saved.state,'personas'),false);assert.equal(saved.state.rolePersonas[0].avatar,'/api/media/rp.png');assert.equal(saved.state.rolePersonas[0].name,'好友人格');assert.deepEqual(saved.state.roles[0].permissions,input.state.roles[0].permissions);
   assert.deepEqual(saved.state.profile.status,input.state.profile.status);assert.equal(saved.rows.at(-1).meta.quote.content,'引用文字');
   assert.deepEqual(saved.state.settings.modules,{outreach:{quietHoursEnabled:true,quietStart:'23:00',quietEnd:'07:00'},voice:{defaultMode:'off'}});
 });

@@ -30,8 +30,7 @@ function fixture({capabilities=['text'],capacity=128000}={}){
 
 test('both prompt entrances preserve exact bound persona, user identity and relation; only explicit summary changes the stable system',async()=>{
   const f=fixture(),s=f.state;
-  S.apply(s,'persona.save',{name:'用户身份甲',prompt:'独立用户资料'});f.role.personaId=s.personas.at(-1).id;
-  s.rolePersonas=[{id:'bound',name:'txt',prompt:'  完整TXT正文\n末行留白  '}];f.role.rolePersonaId='bound';
+  s.rolePersonas=[{id:'bound',name:'txt',userIdentity:'用户身份甲\n独立用户资料',prompt:'  完整TXT正文\n末行留白  '}];f.role.rolePersonaId='bound';
   s.rolePersonas.push({id:'other',name:'other',prompt:'PRIVATE_OTHER_PERSONA'});
   const initial=P.system(s,f.role).content;assert.equal(Providers.context(s,f.role)[0].content,initial);
   assert.ok(initial.startsWith('# 角色设定\n角色设定：'+s.rolePersonas[0].prompt));
@@ -146,7 +145,7 @@ test('real legacy HTTP completion sends the shared stable system, bound identity
   const old=process.env.ALLOW_PRIVATE_PROVIDERS;process.env.ALLOW_PRIVATE_PROVIDERS='1';t.after(()=>{if(old===undefined)delete process.env.ALLOW_PRIVATE_PROVIDERS;else process.env.ALLOW_PRIVATE_PROVIDERS=old;});
   for(const modern of [false,true]){
     const f=fixture(),s=f.state,baseUrl='http://127.0.0.1:'+upstream.address().port+'/v1';f.role.sampleDialogs=[{user:'例问',assistant:'例答'}];
-    s.personas.push({id:'own-persona',name:'用户身份',prompt:'保留用户资料'});f.role.personaId='own-persona';s.rolePersonas=[{id:'bound',prompt:'  TXT不丢空白  '}];f.role.rolePersonaId='bound';
+    s.rolePersonas=[{id:'bound',userIdentity:'用户身份\n保留用户资料',prompt:'  TXT不丢空白  '}];f.role.rolePersonaId='bound';
     const target=f.add('user','最新用户内容');s.engine.data.actions.roleMedia=[{id:'OWN_MEDIA',roleId:f.roleId,prompt:'当轮相册'}];
     if(modern)s.settings.ai.sources[0].baseUrl=baseUrl;else{delete s.settings.ai;s.settings.providers={chat:{baseUrl,key:'synthetic-test-key',model:'legacy-local',mode:'custom'}};}
     assert.equal(await Providers.completion(s,f.role,{targetId:target.id}),'本机正常回答。');

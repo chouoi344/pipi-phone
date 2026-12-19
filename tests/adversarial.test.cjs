@@ -41,7 +41,8 @@ test('历史人设开场白保留在备份里，直接建好友和手动改名�
   for(const fields of [{},{name:'自定义名字',remark:'我的备注'}]){
     ok(await f.action('role.save',{rolePersonaId:card.id,...fields}));
     const state=await f.state(),role=state.roles.at(-1);
-    assert.equal(role.name,fields.name||card.name);
+    assert.equal(role.name,card.name);
+    if(fields.remark)assert.equal(role.remark,fields.remark);
     const messages=state.messages.filter(message=>message.roleId===role.id);
     assert.deepEqual(messages.map(message=>message.sender),['system']);
     assert.ok(messages[0].content.includes(fields.remark||card.name));
@@ -268,8 +269,9 @@ test('secrets: public responses and backup redact keys; empty key keeps, clearKe
 test('model context: role history, explicit memory and personas isolate; ledger stays private',async t=>{
   const f=await fixture(t),m=await mock(t);await configure(f,m);
   let s=await f.state();const [a,b]=s.roles;
-  ok(await f.action('persona.save',{name:'Persona A',prompt:'PERSONA_A_PRIVATE'}));s=await f.state();const persona=s.personas.at(-1);
-  ok(await f.action('role.save',{id:a.id,prompt:'ROLE_A_ONLY',personaId:persona.id}));
+  ok(await f.action('rolePersona.save',{name:'Persona A',prompt:'ROLE_A_ONLY',userIdentity:'PERSONA_A_PRIVATE'}));
+  s=await f.state();const persona=s.rolePersonas.at(-1);
+  ok(await f.action('role.save',{id:a.id,rolePersonaId:persona.id}));
   ok(await f.action('role.save',{id:b.id,prompt:'ROLE_B_ONLY'}));
   ok(await f.action('memory.save',{roleId:a.id,content:'MEMORY_A_ONLY'}));
   ok(await f.action('memory.save',{roleId:b.id,content:'MEMORY_B_PRIVATE'}));
@@ -405,12 +407,12 @@ test('backup: invalid schema and dangling references leave state intact; restore
   const b=await fixture(t,{password:localPassword});const localSecret='SECOND_INSTANCE_TEST_KEY';ok(await b.action('settings.save',{providers:{chat:{mode:'custom',baseUrl:m.url,model:'mock-chat',key:localSecret}}}));
   const original=await b.state();
   const corruptions=[x=>x.version=999,x=>x.state.ledger.push({id:randomUUID(),amountCents:-1,type:'expense',date:'2026-11-14'}),x=>x.state.messages.push({...x.state.messages[0],id:randomUUID(),roleId:'orphan-role'}),x=>x.state.wallet.roleBalances['orphan-role']=1,x=>x.state.favorites.push({id:randomUUID(),messageId:'orphan-message',content:'bad',type:'text',createdAt:Date.now()})];
-  for(const key of ['personas','roles','messages','memories','moments','ledger','favorites'])corruptions.push(x=>x.state[key].push(null));
+  for(const key of ['rolePersonas','roles','messages','memories','moments','ledger','favorites'])corruptions.push(x=>x.state[key].push(null));
   corruptions.push(x=>x.state.wallet.transactions.push(null),x=>x.state.settings.providers=null,x=>x.state.settings.providers.chat=null,x=>x.state.settings.preset=null);
   for(const corrupt of corruptions){const bad=structuredClone(exported);corrupt(bad);rejected(await b.request('/api/restore',{backup:bad,confirm:true}));assert.deepEqual(await b.state(),original);}
   rejected(await b.request('/api/restore',{backup:exported,confirm:false}));assert.deepEqual(await b.state(),original);
   ok(await b.request('/api/restore',{backup:exported,confirm:true}));const restored=await b.state();assert.equal(restored.profile.name,'MIGRATION_MARKER');
-  for(const key of ['profile','personas','messages','memories','moments','ledger','wallet','favorites'])assert.deepEqual(restored[key],exported.state[key],key+' migration');
+  for(const key of ['profile','rolePersonas','messages','memories','moments','ledger','wallet','favorites'])assert.deepEqual(restored[key],exported.state[key],key+' migration');
   assert.deepEqual(restored.roles,withPersonaRevisions(exported.state.roles),'roles migration');
   assert.equal(restored.settings.providers.chat.keySet,true);
   const start=m.requests.length,marker='SOURCE_INSTANCE_DURING_DESTINATION_PROBE';

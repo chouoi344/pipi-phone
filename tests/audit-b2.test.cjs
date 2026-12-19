@@ -17,18 +17,20 @@ function seed(){
 const [red,green,blue,other]='abcd'.split('').map(c=>'/api/media/'+c.repeat(64)+'.png');
 const conflict=e=>e.status===409&&e.code==='EDIT_CONFLICT';
 
-test('B2 F-02 template-only edit, stale rename with explicit sync, conflict and legacy saves',()=>{
+test('B2 F-02 reject retired template-only edit, synchronize bound friends, conflict and legacy saves',()=>{
   const s=seed(),p=s.rolePersonas[0],r=s.roles[0],id=p.id;
   S.apply(s,'rolePersona.bind',{id,changes:[{roleId:r.id,expectedPersonaId:'',selected:true}]});
-  S.apply(s,'rolePersona.save',{id,prompt:'仅模板',expectedFields:{prompt:'人设原文'},syncFriends:false});
-  assert.equal(S.rolePrompt(s,r),'人设原文');
+  assert.throws(()=>S.apply(s,'rolePersona.save',{id,prompt:'仅模板',expectedFields:{prompt:'人设原文'},syncFriends:false}),{code:'PERSONA_SAVE_RELOAD'});
+  assert.equal(S.rolePrompt(s,r),'人设原文');assert.equal(p.prompt,'人设原文');
+  S.apply(s,'rolePersona.save',{id,prompt:'同步正文',expectedFields:{prompt:'人设原文'}});
+  assert.equal(S.rolePrompt(s,r),'同步正文');
   S.apply(s,'message.pat',{roleId:r.id});
   const before=structuredClone(s);
   assert.throws(()=>S.apply(s,'rolePersona.save',{id,prompt:'冲突',name:'不能只写一半',
     expectedFields:{prompt:'人设原文',name:'旧名'},syncFriends:true}),conflict);
   assert.deepEqual(s,before);
   S.apply(s,'rolePersona.save',{id,name:'新名',expectedFields:{name:'旧名'},syncFriends:true});
-  assert.deepEqual([r.name,S.rolePrompt(s,r),r.voiceId,s.messages.length],['新名','仅模板','保留音色',1]);
+  assert.deepEqual([r.name,S.rolePrompt(s,r),r.voiceId,s.messages.length],['新名','同步正文','保留音色',1]);
   assert.equal(p.promptVersions,undefined);
   S.apply(s,'rolePersona.save',{id,name:'旧客户端',prompt:'旧写法的正文'});
   assert.equal(S.rolePrompt(s,r),'旧写法的正文');assert.equal(p.voiceId,'保留音色');
@@ -38,7 +40,7 @@ test('B2 F-02 template-only edit, stale rename with explicit sync, conflict and 
 test('B2 F-02 immutable image preconditions include legacy three-view cards, optional fields and arrays',()=>{
   const s=seed(),p=s.rolePersonas[0],id=p.id;
   p.triViews=[red,green,blue];
-  const patch={id,expectedFields:{faceReferences:[red,green],city:null},faceReferences:[green,red],city:'上海',syncFriends:false};
+  const patch={id,expectedFields:{faceReferences:[red,green],city:null},faceReferences:[green,red],city:'上海'};
   S.apply(s,'rolePersona.save',patch);
   S.apply(s,'rolePersona.save',patch); // Retry after the response was lost.
   assert.deepEqual([p.faceReferences,p.bodyReferences,p.city],[[green,red],[blue],'上海']);

@@ -48,6 +48,7 @@ test('B1 F-27 紧预算保留连续短语音，超长转写仍拒绝，较小备
   await assert.rejects(long.run(),{code:'CONTEXT_LIMIT'});assert.equal(long.sent.length,0);
   const history=Array.from({length:12},(_,i)=>[row(i*2+1,'旧记录'+i+'旧'.repeat(400)),row(i*2+2,'第'+i+'次答复','assistant')]).flat();
   const g=fixture([...history,...short.map((t,i)=>voice(30+i,t))]);
+  R.apply(g.state,'compression',{strategy:'truncate'});
   const fallback={...g.config,id:'small',maxContextTokens:2048};
   g.api.call=async(s,req)=>{
     const main=await req.prepareMessages(g.config,req.messages),small=await req.prepareMessages(fallback,req.messages);

@@ -143,6 +143,8 @@ test('17 embedding index determines which card gets a vector, unindexed arrays r
     answer(JSON.stringify({memories:contents.map(content=>({content,memoryType:'PREFERENCE',importance:0.8})),profileUpdates:[]})));
   const added=await Memory.extractForRole({...ctx,manual:true});
   assert.equal(added.length,2);
+  assert.deepEqual(s.engine.usage.map(row=>row.purpose),['memory']);
+  await Memory.rebuildVectors(ctx);
   assert.deepEqual(s.engine.usage.map(row=>[row.purpose,row.success]),[['memory',true],['embedding',true]]);
   const vectors=Store.getVectors(null,s,added.map(card=>card.id));
   assert.deepEqual(added.map(card=>vectors[card.id]),[[1,0],[0,1]]);

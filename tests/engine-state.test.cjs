@@ -238,10 +238,19 @@ function assertLegacyFields(actual,expected,location='state'){
 test('real v0.14.5 backup imports all retained fields, explicit sleep profile and untouched TXT whitespace',()=>{
   const legacy=require('./fixtures/v0145-e1-backup.json'),restored=S.validateBackup(structuredClone(legacy),S.initial());
   assert.equal(M.restoreBackupKeys(restored.settings.ai,legacy.modelKeys).restoredModelKeys,1);
-  const {farm,...retained}=legacy.state,exported=S.backupState(restored);
+  const {farm,personas,...retained}=structuredClone(legacy.state),exported=S.backupState(restored);
   assert.ok(farm);
   assert.equal(Object.hasOwn(restored,'farm'),false);
   assert.equal(Object.hasOwn(exported,'farm'),false);
+  assert.equal('personas' in exported,false);
+  for(const [i,role] of retained.roles.entries()){
+    const identity=personas.find(p=>p.id===role.personaId);
+    assert.equal('personaId' in exported.roles[i],false);
+    if(identity)assert.equal(S.userIdentity(exported,exported.roles[i]),identity.name+'\n'+identity.prompt);
+    const card=retained.rolePersonas.find(c=>c.id===role.rolePersonaId);
+    if(card)role.name=card.name;
+    delete role.personaId;
+  }
   assertLegacyFields(exported,{...retained,settings:{...retained.settings,mediaRetentionDays:'forever'}});
   assert.ok(restored.roles.every(role=>!Object.hasOwn(role,'sampleDialogs')));assert.equal(restored.rolePersonas[0].prompt,'  人设原文第一行\n第二行保留末尾空格  ');
   const [first,second]=restored.roles;assert.equal(restored.engine.data.schedule.roleSettings[first.id].sleepProfile,'night_owl');assert.equal(restored.engine.data.schedule.roleSettings[second.id].sleepProfile,'free');

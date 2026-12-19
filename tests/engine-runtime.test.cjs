@@ -308,9 +308,25 @@ test('财务动作已领取后追加文字，中断重组会记得已领取且�
   };
   try{f.runtime.enqueue(f.roleId,f.state().messages.at(-1).id);await until(()=>waiting);f.send('再补一句');await until(()=>!f.runtime.isBusy(f.roleId));assert.equal(f.state().wallet.roleBalances[f.roleId],before+100);assert.equal(f.state().wallet.credits.filter(c=>c.source==='received_payment').length,1);const request=JSON.stringify(f.requests.at(-1).messages);assert.ok(request.includes('已领取'));assert.ok(request.includes('再补一句'));}finally{await f.runtime.close();}
 });
-test('重试旧失败消息时仍包含更晚的待回复消息，不会把未送模型的消息标成功',async()=>{
+test('原上下文重试旧失败消息后再送更晚的待回复消息，不会把未送模型的消息标成功',async()=>{
   const f=fixture(),old=f.mutate(s=>S.message(s,S.role(s,f.roleId),'user','旧失败消息','text',{status:'error'})).value;
-  try{const recent=f.send('新待回复消息');f.mutate(s=>{S.find(s.messages,old.id).status='pending';});f.runtime.enqueue(f.roleId,old.id);await until(()=>!f.runtime.isBusy(f.roleId));assert.equal(f.requests.length,1);const request=JSON.stringify(f.requests[0].messages);assert.ok(request.includes('旧失败消息'));assert.ok(request.includes('新待回复消息'));assert.equal(S.find(f.state().messages,old.id).status,'sent');assert.equal(S.find(f.state().messages,recent.id).status,'sent');}finally{await f.runtime.close();}
+  try{
+    const recent=f.send('新待回复消息');
+    f.mutate(s=>{S.find(s.messages,old.id).status='pending';});
+    const call=f.api.call;
+    f.api.call=async(...args)=>{
+      assert.equal(S.find(f.state().messages,recent.id).status,'pending');
+      return call(...args);
+    };
+    f.runtime.enqueue(f.roleId,old.id,{retryContext:'original'});
+    await until(()=>!f.runtime.isBusy(f.roleId));
+    assert.equal(f.requests.length,2);
+    const request=JSON.stringify(f.requests[0].messages);
+    assert.ok(request.includes('旧失败消息'));assert.ok(!request.includes('新待回复消息'));
+    assert.ok(JSON.stringify(f.requests[1].messages).includes('新待回复消息'));
+    assert.equal(S.find(f.state().messages,old.id).status,'sent');
+    assert.equal(S.find(f.state().messages,recent.id).status,'sent');
+  }finally{await f.runtime.close();}
 });
 
 test('追加消息重组回复时，本轮已完成的待发动作保留并只投递一次',async()=>{

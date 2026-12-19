@@ -57,7 +57,7 @@ test('first real chat stays within one role and preserves a complete 70-turn win
   const f=fixture(t);
   for(let i=0;i<100;i++){f.add('user','旧问题-'+i);f.add('assistant','旧回答-'+i);f.add('user','别的好友私事',{roleId:f.otherId});}
   const burst=[];for(let i=0;i<90;i++)burst.push(f.add('user','连续消息-'+i,{status:'pending'}));
-  f.runtime.enqueue(f.roleId,burst[0].id);await until(()=>!f.runtime.isBusy(f.roleId));
+  for(const item of burst)f.runtime.enqueue(f.roleId,item.id);await until(()=>!f.runtime.isBusy(f.roleId));
   const text=JSON.stringify(f.requests[0].messages);
   assert.ok(!text.includes('别的好友私事'));assert.ok(!text.includes('旧问题-30"'));assert.ok(text.includes('旧问题-31'));
   for(let i=0;i<90;i++)assert.ok(text.includes('连续消息-'+i+'"'));

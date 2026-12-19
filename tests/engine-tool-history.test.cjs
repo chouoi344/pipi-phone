@@ -199,3 +199,60 @@ test('工具历史的嵌套转义参数、原始回执和缺失回执的执行�
   assert.equal(JSON.parse(restored[0].tool_calls[0].function.arguments).nested[0].code,'海边落日');
   assert.match(restored[2].content,/海边落日/);assert.match(restored[3].content,/海边落日/);
 });
+
+test('按说话者区分同值事实：助手工具与回执、用户及助手正文、第三人和摘要',async()=>{
+  const f=fixture(),s=f.state(),id=f.roleId,role=S.role(s,id);
+  const MS=require('../lib/engine/memory-store.cjs'),History=require('../lib/engine/summary-history.cjs');
+  const row=f.user('我的暗号是海边落日'),run=E.start(s,{id:S.id(),roleId:id});
+  const mine='我的暗号是海边落日。',yours='你的暗号是海边落日。',other='小明的暗号是海边落日。';
+  const entries=[['arg',yours,'完成'],['result','查询',yours],['self',mine,mine],['other',other,other]];
+  const calls=entries.map(([id,text])=>({id,type:'function',function:{name:'remember_action',arguments:JSON.stringify({nested:[{text}]})}}));
+  const index=H.begin(s,id,row.id,run.id,{content:yours,tool_calls:calls});
+  for(const [key,,text] of entries)H.result(s,row.id,index,{role:'tool',tool_call_id:key,content:JSON.stringify({ok:true,data:[{text}]})});
+  S.message(s,role,'assistant',mine);
+  S.message(s,role,'assistant',yours);
+  f.user(yours);
+  MS.upsertCard(null,s,id,{id:'code',content:'用户的暗号是海边落日'},{sourceMessages:[row]});
+  MS.setCardStatus(null,s,id,'code',{status:'forgotten',term:'海边落日'});
+  const redact=R.get('memory').forgottenRedactor(s,id);
+  assert.deepEqual(H.messages(s,row).flatMap(m=>m.tool_calls||[]),calls.slice(2));
+  const duplicate={...calls[0],function:{name:'remember_action',arguments:'{"text":"'+yours+'","text":"安全"}'}};
+  assert.deepEqual(H.filterReplay([{role:'assistant',content:null,tool_calls:[duplicate]},
+    {role:'tool',tool_call_id:duplicate.id,content:'{}'}],redact),[]);
+  for(const speaker of ['user','assistant']){
+    const hidden=speaker==='user'?mine:yours,visible=speaker==='user'?yours:mine;
+    assert.equal(redact(visible,speaker),visible);
+    assert.doesNotMatch(redact(hidden,speaker),/海边落日/);
+    const voice=visible.slice(0,-1)+'（语音）';
+    assert.equal(redact(voice,speaker),voice);
+    for(const owner of ['小明','朋友','他','她']){
+      const safe=other.replace('小明',owner);
+      assert.equal(redact(safe,speaker),safe);
+      const prefix=safe.slice(0,-1)+'，',mixed=redact(prefix+hidden,speaker);
+      assert.ok(mixed.startsWith(prefix));
+      assert.doesNotMatch(mixed.slice(prefix.length),/海边落日/);
+    }
+  }
+  assert.equal(History.cleanSummary('你：'+yours+'用户：'+mine+other,redact),other);
+  await P.run({...f.opts,targetId:f.user('继续吧').id});
+  const sent=f.requests.at(-1);
+  assert.deepEqual(sent.filter(m=>m.role==='tool').map(m=>[m.tool_call_id,JSON.parse(m.content).data[0].text]),[['self',mine],['other',other]]);
+  assert.ok(sent.some(m=>m.role==='assistant'&&m.content?.split('\n').includes(mine)));
+  assert.ok(sent.some(m=>m.role==='user'&&m.content?.split('\n').includes(yours)));
+  assert.ok(!sent.some(m=>m.role==='assistant'&&m.content?.includes(yours)));
+});
+
+test('不同说话者的同值生日、偏好、住址及暗号分别匹配，角色事实也能单独遗忘',()=>{
+  const {factRedactor}=require('../lib/engine/summary-history.cjs');
+  for(const field of ['的生日是4月8日','喜欢绿茶','住在苏州','的暗号是海边落日']){
+    for(const owner of ['用户','角色']){
+      const redact=factRedactor([{content:owner+field}]);
+      for(const speaker of ['user','assistant']){
+        const self=(speaker==='user')===(owner==='用户');
+        const hidden=(self?'我':'你')+field,visible=(self?'你':'我')+field;
+        assert.notEqual(redact(hidden,speaker),hidden);
+        assert.equal(redact(visible,speaker),visible);
+      }
+    }
+  }
+});

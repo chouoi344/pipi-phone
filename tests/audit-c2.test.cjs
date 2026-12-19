@@ -7,7 +7,7 @@ const Patterns=require('../public/worldbook-patterns.js'),Pipeline=require('../l
 const native=entries=>({format:'pipi-worldbook',version:1,book:{name:'原生世界书',entries}});
 const tavern=entries=>({name:'酒馆世界书',entries:Object.fromEntries(entries.map((entry,i)=>[i,entry]))});
 const card=entries=>({data:{character_book:{name:'角色卡',entries}}});
-const limitText='风'.repeat(3999)+'尾';
+const limitText='风'.repeat(19999)+'尾';
 const many=()=>[{content:' \n '},...Array.from({length:200},(_,i)=>({title:'词条'+i,content:'正文'+i}))];
 for(const format of [native,tavern,card]){
   test('C2 F-04 '+format.name+' selects the first 200 usable rows, reports skips and preserves entry-only text',()=>{
@@ -24,13 +24,13 @@ for(const format of [native,tavern,card]){
     assert.equal(entries[1].content,limitText);assert.equal(entries[1].enabled,true);
     assert.equal('skipped' in s.worldbooks[0],false);
   });
-  test('C2 F-04 '+format.name+' rejects empty input and 4001 characters atomically, keeping earlier books',()=>{
+  test('C2 F-04 '+format.name+' rejects empty input and 20001 characters atomically, keeping earlier books',()=>{
     const s=S.initial();S.apply(s,'worldbook.save',{name:'先前的书'});const before=structuredClone(s.worldbooks);
     for(const [data,expected] of [
       [format([]),/没有可导入/],
       [format([null,[],{},false,{content:'  \0 '},{entry:{}}]),/没有可导入/],
-      [format([{content:'第一条'},{entry:limitText+'末'}]),/第 2 条.*4000/],
-      [format([{content:limitText+'末'}]),/4000/]
+      [format([{content:'第一条'},{entry:limitText+'末'}]),/第 2 条.*20000/],
+      [format([{content:limitText+'末'}]),/20000/]
     ]){
       assert.throws(()=>Patterns.preflightImport(data),expected);
       assert.throws(()=>S.apply(s,'worldbook.import',{raw:JSON.stringify(data)}),expected);
@@ -189,7 +189,7 @@ test('C2 F-04/F-24 browser file preflight, HTTP receipts, role preview and SQLit
     await (await file).setFiles({name:'测试.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
   };
   for(const [data,reason] of [[native([{},null]),'没有可导入'],[card([{entry:'错误',keys:['/([/gi']}]),'正则'],
-    [tavern([{entry:limitText+'末'}]),'超过 4000']]){
+    [tavern([{entry:limitText+'末'}]),'超过 20000']]){
     await choose(data);await page.locator('#toast').filter({hasText:reason}).waitFor();
     assert.equal(await page.locator('#overlay .wb-form').count(),0);assert.deepEqual(posts,[]);
     const res=await ctx.request.post(origin+'/api/action',{headers:{origin,'X-CSRF-Token':csrfToken},
@@ -210,6 +210,7 @@ test('C2 F-04/F-24 browser file preflight, HTTP receipts, role preview and SQLit
       await shot(page,'preview');
     }
     assert.equal(posts.length,books.length,'no preflight upload');
+    if(books.length===2)await page.locator('#overlay [data-wb-import-scope] [data-scope=global]').click();
     const saved=page.waitForResponse(r=>r.url()===origin+'/api/action'&&r.request().postDataJSON().type==='worldbook.import');
     await page.locator('#overlay .modal-submit').click();
     const response=await saved;assert.equal(response.status(),200);
@@ -219,6 +220,7 @@ test('C2 F-04/F-24 browser file preflight, HTTP receipts, role preview and SQLit
     await page.locator('#view[data-route=worldbook-detail]').waitFor();
     await page.locator('#toast').filter({hasText:'已导入 '+count+' 条词条'}).waitFor();
     const book=(await read(ctx)).worldbooks.find(item=>item.id===receipt.createdId);
+    assert.equal(book.scope,books.length===2?'global':'roles');
     assert.deepEqual(book.entries.map(row=>row.content),expected.entries.map(row=>row.content));
     assert.equal(await page.locator('#view .wb-entry-card').count(),book.entries.length);
     books.push(book);

@@ -138,7 +138,7 @@ test('multiple sequential and parallel signed tool calls are replayed verbatim',
   for(let n=1;n<=2;n++){
     const result=await M.call(state,{messages});messages.push(result.message,...result.message.tool_calls.map(call=>({role:'tool',tool_call_id:call.id,content:'{"ok":true}'})));
   }
-  const result=await M.call(state,{messages,allowEmptyResponse:true});assert.equal(result.message.content,null);assert.deepEqual(f.seen[2].body.messages,messages);assert.deepEqual(messages[1],round(1));assert.deepEqual(messages[4],round(2));
+  const result=await M.call(state,{messages,allowEmptyResponse:true});assert.equal(result.message.content,'');assert.deepEqual(f.seen[2].body.messages,messages);assert.deepEqual(messages[1],round(1));assert.deepEqual(messages[4],round(2));
 });
 test('GPT Image omits legacy response_format, compatible overrides survive, oversized image is explicit',async t=>{
   let large=false;const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWVQAAAAASUVORK5CYII=';

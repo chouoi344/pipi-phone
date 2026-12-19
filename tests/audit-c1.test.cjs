@@ -137,7 +137,7 @@ test('C1 F-25 保留待发状态的明确取消终止所有识别，替代轮可
   f.runtime.cancel(f.r.id,{keepPending:true});await f.idle();
   assert.ok(jobs.every(signal=>signal.aborted));assert.equal(first.status,'pending');assert.equal(second.status,'pending');
   assert.equal(f.requests.length,0);
-  f.runtime.enqueue(f.r.id,second.id);await f.idle();assert.equal(jobs.length,4);assert.equal(f.requests.length,1);
+  f.runtime.enqueue(f.r.id,first.id);f.runtime.enqueue(f.r.id,second.id);await f.idle();assert.equal(jobs.length,4);assert.equal(f.requests.length,1);
   assert.equal(first.content,'恢复后的转写');assert.equal(second.content,'恢复后的转写');
 });
 test('C1 F-26 手动朗读上限前后、完整尾字与并发请求，超长不请求也不缓存',async t=>{

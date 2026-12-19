@@ -19,7 +19,11 @@ async function run() {
   const errors = [];
   try {
     activation.seedInstallation(dir);
-    app = createApp({host:'127.0.0.1', port:0, dataDir:dir, initialState:fixture,
+    app = createApp({host:'127.0.0.1', port:0, dataDir:dir, initialState:()=>{
+      const state=fixture();
+      require('../lib/state.cjs').apply(state,'worldbook.save',{name:'人设关联测试',scope:'roles',roleIds:[state.roles[0].id]});
+      return state;
+    },
       lifePreview:true, mediaTimers:false, providerUrlAllowlist:[], waterdropPublicKey:activation.publicKey,moonPublicKey:activation.moonPublicKey});
     const {port} = await app.listen(), origin = 'http://127.0.0.1:' + port;
     browser = await driver.launch(engine === 'chromium' ? {
@@ -180,14 +184,29 @@ async function run() {
         await page.locator('#view [data-life-category=basic]').click();
         await page.locator('#view [data-life-field=wechatId]').waitFor();
         assert.equal(await page.locator('#view [data-life-action=worldbooks]').count(),0);
-        await page.evaluate(()=>PipiWorldbooks.openRoleBinder(Pipi.getState().roles[0].id));
-        const linked=page.locator('#overlay .wb-bind-global-row').first();
+        assert.equal(await page.evaluate(()=>typeof window.PipiWorldbooks?.openRoleBinder),'undefined');
+        await page.evaluate(()=>Pipi.showView('role-personas'));
+        await page.locator('#view [data-rp-action=tab-mine]').click();
+        await page.locator('#view [data-rp-action=detail]').first().click();
+        await page.locator('#view [data-rp-action=books]').click();
+        const linked=page.locator('#overlay .rp-sheet .rp-option').filter({hasText:'人设关联测试'});
         await linked.waitFor();
+        assert.equal(await page.locator('#overlay .rp-option').filter({hasText:'样例测试'}).count(),0);
+        await linked.click();assert.ok(await linked.locator('input').isChecked());
         await snapshot('linked-books');
         if(skin!=='classic')assert.notEqual((await paint(linked)).color,'rgb(245, 246, 248)');
         assert.equal(await page.locator('#overlay > .page-editor .modal-close:visible').count(),0);
         await page.keyboard.press('Escape');
         await page.evaluate(()=>Pipi.afterOverlayBack());
+        await page.locator('#overlay .rp-sheet').waitFor({state:'detached'});
+        assert.match(await page.locator('#view [data-rp-action=books]').innerText(),/未关联/);
+        await page.locator('#view .back-btn').click();
+        await page.locator('#view[data-route=role-personas] [data-rp-action=bind]').first().click();
+        await page.locator('#overlay .rp-friend').first().waitFor();
+        await snapshot('linked-friends');
+        await page.keyboard.press('Escape');await page.evaluate(()=>Pipi.afterOverlayBack());
+        await page.locator('#view[data-route=role-personas] .back-btn').click();
+        await page.locator('#view[data-route=role-config] [data-life-category=basic]').waitFor();
         if(width===320){
           const closeViewer=async (selector,label)=>{
             const close=page.locator('#overlay > '+selector+' .modal-header .modal-close[aria-label="关闭"]');

@@ -18,7 +18,7 @@ test('an extracted standalone local server serves bundled web assets behind its 
   response=await fetch(base+'/api/status',{headers:{'X-Pipi-Local-Gate':secret}});assert.equal(response.status,200);const status=await response.json();assert.equal(status.localMode,true);assert.equal(status.setupRequired,true);
   response=await fetch(base+'/',{headers:{'X-Pipi-Local-Gate':secret}});assert.equal(response.status,200);assert.match(response.headers.get('content-security-policy'),/sha256-/);assert.match(await response.text(),/<!doctype html/i);
   response=await fetch(base+'/__local/checkpoint',{method:'POST',headers:{'X-Pipi-Local-Gate':secret}});assert.equal(response.status,200);const checkpoint=await response.json();assert.equal(checkpoint.main.busy,0);assert.equal(checkpoint.memory.busy,0);
-  assert.ok((await fs.stat(path.join(data,'pipi.sqlite'))).size>0);assert.ok((await fs.stat(path.join(data,'livingmemory.sqlite'))).size>0);
+  assert.ok((await fs.stat(path.join(data,'pipi.sqlite'))).size>0);assert.ok((await fs.stat(path.join(data,'memory.sqlite'))).size>0);
   response=await fetch(base+'/__local/checkpoint',{method:'POST'});assert.equal(response.status,403);
  }finally{if(app)await app.close();}
 });

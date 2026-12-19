@@ -345,6 +345,60 @@ test('聊天与引用不泄露已遗忘的局部关键词，旧摘要整段命�
   assert.ok(target.meta.quote.content.includes(topic));
 });
 
+for(const enabled of [true,false])test('遗忘和显式恢复：历史语音、正文、工具结果整包过滤，记忆开关='+enabled,async t=>{
+  const {s,dataDir,roleId,role}=localMemory(t),H=require('../lib/engine/tool-history.cjs'),E=require('../lib/engine/execution.cjs');
+  const requests=[],server=require('node:http').createServer(async(req,res)=>{
+    const chunks=[];for await(const chunk of req)chunks.push(chunk);
+    requests.push(Buffer.concat(chunks).toString('utf8'));
+    res.writeHead(200,{'Content-Type':'application/json'});
+    res.end(JSON.stringify({choices:[{message:{role:'assistant',content:'今天去散步吧。'}}]}));
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const previous=process.env.ALLOW_PRIVATE_PROVIDERS;process.env.ALLOW_PRIVATE_PROVIDERS='1';
+  t.after(async()=>{
+    server.closeAllConnections();await new Promise(resolve=>server.close(resolve));
+    if(previous===undefined)delete process.env.ALLOW_PRIVATE_PROVIDERS;else process.env.ALLOW_PRIVATE_PROVIDERS=previous;
+  });
+  t.mock.method(require('../lib/engine/model-catalog.cjs'),'resolveCapacity',async()=>({value:32000,source:'manual'}));
+  s.settings.ai={sources:[{id:'local',name:'隔离',baseUrl:'http://127.0.0.1:'+server.address().port+'/v1',key:'fake'}],
+    models:[{id:'m',sourceId:'local',model:'chat',kind:'chat',capabilities:['text','tool_use'],maxContextTokens:32000,extraBody:{}}],
+    assign:{chat:'m',chatFallbacks:[]}};
+  require('../lib/engine/registry.cjs').apply(s,'memory',{enabled});
+  const topic='海边落日',text='用户的暗号是'+topic+'。';
+  const row=S.message(s,role,'user','我的暗号是'+topic),run=E.start(s,{id:S.id(),roleId});run.status='completed';
+  const call=(id,name,args)=>({id,type:'function',function:{name,arguments:JSON.stringify(args)}});
+  const index=H.begin(s,roleId,row.id,run.id,{role:'assistant',content:text,tool_calls:[
+    call('voice','send_voice',{text}),call('result','test_action',{}),call('safe','test_action',{label:'保留的参数'})
+  ]});
+  for(const id of ['voice','result','safe'])H.result(s,row.id,index,{role:'tool',tool_call_id:id,
+    content:JSON.stringify(id==='result'?{nested:[{text}]}:{ok:true})});
+  S.message(s,role,'assistant',text);
+  const target=S.message(s,role,'user','我们聊点别的吧');
+  MS.upsertCard(dataDir,s,roleId,{id:'secret',content:'用户的暗号是海边落日',origin:'auto'},{sourceMessages:[row]});
+  MS.setCardStatus(dataDir,s,roleId,'secret',{status:'forgotten'});
+  const stored=structuredClone(s.engine.data.execution.history);
+  const send=async()=>{
+    await require('../lib/engine/pipeline.cjs').run({dataDir,roleId,targetId:target.id,getState:()=>s,mutate:fn=>({value:fn(s),state:s})});
+    const body=JSON.parse(requests.at(-1)),calls=body.messages.flatMap(m=>m.tool_calls||[]),results=body.messages.filter(m=>m.role==='tool');
+    assert.deepEqual(results.map(r=>r.tool_call_id),calls.map(c=>c.id));
+    assert.ok(body.messages.every(m=>m.role!=='assistant'||m.content||m.tool_calls?.length));
+    assert.deepEqual(s.engine.data.execution.history,stored);
+    return {body,calls,results};
+  };
+  const hidden=await send();
+  assert.equal(requests.length,1);assert.doesNotMatch(requests[0],/海边落日/);
+  assert.doesNotMatch(JSON.stringify(hidden.body),/海边落日/);
+  assert.deepEqual(hidden.calls.map(c=>c.id),['safe']);assert.match(JSON.stringify(hidden.body),/保留的参数/);
+  MS.setCardStatus(dataDir,s,roleId,'secret',{status:'active'});
+  const restored=await send();
+  assert.equal(requests.length,2);
+  assert.deepEqual(restored.calls.map(c=>c.id),['voice','result','safe']);
+  assert.equal(JSON.parse(restored.calls[0].function.arguments).text,text);
+  assert.equal(JSON.parse(restored.results[1].content).nested[0].text,text);
+  assert.ok(restored.body.messages.some(m=>m.role==='user'&&m.content.includes(row.content)));
+  assert.ok(restored.body.messages.some(m=>m.role==='assistant'&&m.content===text));
+});
+
 test('发圈决定生成期间遗忘会撤销旧草稿，迟到结果不能发布',async t=>{
   const {s,dataDir,roleId,role}=localMemory(t),Life=require('../lib/engine/modules/life-moments.cjs');
   const now=Date.now();

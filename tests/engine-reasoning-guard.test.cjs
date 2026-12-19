@@ -16,7 +16,7 @@ test('没有协议标记时保留完整正文，不根据标题或语言推断�
     assert.equal(R.dialogueText({content:[text(prefix),text('（招手）进去吧。')]}),prefix+'\n（招手）进去吧。');
     for(const marker of ['**Final Answer:**\n','**Final Reply**: ','**Final Answer:** ','最终回复：']){
       const value=prefix+'\n\n'+marker+'Come on in!';
-      assert.equal(R.dialogueText(value),value);
+      assert.equal(R.dialogueText(value),prefix+'\n\n'+(marker.endsWith('\n')?'\n':'')+'Come on in!');
     }
   }
 });
@@ -107,14 +107,17 @@ test('历史读写不携带工具文字中的显式标记，同一轮原始协�
   H.begin(state,'r','m','run',assistant);
   const saved=state.engine.data.execution.history.m.blocks[0];
   assert.equal(JSON.stringify(saved).includes(canary),false);
+  assert.equal(saved.assistant.content,'嗨');assert.equal(saved.assistant.tool_calls[0].extra_content,undefined);
+  assert.doesNotMatch(JSON.stringify(saved),/synthetic-signature|thought_signature/);
   saved.assistant=structuredClone(assistant);
   const [replayed]=H.messages(state,state.messages[0]);
   assert.equal(JSON.stringify(replayed).includes(canary),false);
   assert.equal(replayed.extra_content,undefined);
-  assert.equal(replayed.tool_calls[0].extra_content.google.thought_signature,'synthetic-signature');
+  assert.deepEqual(replayed.tool_calls,[{id:'c',type:'function',function:{name:'send_voice',arguments:JSON.stringify({text:'晚上好'})}}]);
+  assert.equal(replayed.content,'嗨');assert.doesNotMatch(JSON.stringify(replayed),/synthetic-signature|thought_signature/);
   assert.equal(assistant.reasoning_content,canary);assert.equal(saved.assistant.content,assistant.content);
 });
-test('主模型仅输出显式分析块且耗尽长度时直接走备用模型，请求中没有上一家的草稿',async t=>{
+test('主模型仅输出显式分析块且耗尽长度时返回专码，不重发或切备用',async t=>{
   t.mock.method(require('../lib/engine/model-catalog.cjs'),'resolveCapacity',async()=>({value:10000}));
   const requests=[];
   t.mock.method(require('../lib/providers.cjs'),'request',async(_c,_p,opt)=>{
@@ -123,9 +126,9 @@ test('主模型仅输出显式分析块且耗尽长度时直接走备用模型�
     return {choices:[{message:{role:'assistant',content:primary?'<analysis>'+canary+'</analysis>':'（笑）嗯。'},finish_reason:primary?'length':'stop'}]};
   });
   const ai={sources:[{id:'local',name:'隔离',baseUrl:'https://isolated.invalid',key:'SYNTHETIC'}],models:['main','other'].map(id=>({id,model:id,sourceId:'local',kind:'chat',capabilities:['text'],maxContextTokens:10000,extraBody:{}})),assign:{chat:'main',chatFallbacks:['other']}};
-  const result=await M.call({settings:{ai}},{messages:[{role:'user',content:'在吗？'}],completeChatReply:true});
-  assert.equal(result.message.content,'（笑）嗯。');
-  assert.deepEqual(requests.map(x=>x.model),['main','other']);
+  await assert.rejects(M.call({settings:{ai}},{messages:[{role:'user',content:'在吗？'}],completeChatReply:true}),
+    {code:'PROVIDER_THINKING_LIMIT',manualRetry:true,message:'模型思考耗尽了最大回复长度'});
+  assert.deepEqual(requests.map(x=>x.model),['main']);
   assert.equal(JSON.stringify(requests).includes(canary),false);
 });
 test('同轮工具续调保留同模型协议，备用供应商看不到前一家的推理和签名',async()=>{

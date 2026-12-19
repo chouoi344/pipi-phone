@@ -2,6 +2,9 @@
 'use strict';
 (()=>{
   const protocols=['openai-compatible','anthropic-native','gemini-native','openai-responses'];
+  const httpVoices=['fish-audio','volcengine-tts','gpt-sovits','elevenlabs','azure-tts','custom-http'];
+  const ttsProtocols=['auto','openai-speech','breezeblue','minimax','qwen-tts',...httpVoices];
+  const sttProtocols=['auto','transcription','mimo-asr','qwen-omni','audio-chat'];
   const imageProtocols=['auto','openai-images','chat-image','gemini-native-image','async-task'];
   const kinds=['chat','image','tts','stt','embedding','rerank'];
   const templates=[
@@ -10,7 +13,8 @@
     ['choupi','屁屁云站','https://choupi.tech/v1',kinds],
     ['deepseek','DeepSeek','https://api.deepseek.com/v1'],
     ['openai','OpenAI','https://api.openai.com/v1',kinds.slice(0,5),{protocols:[protocols[0],protocols[3]]}],
-    ['gemini','Gemini','https://generativelanguage.googleapis.com/v1beta/openai',['chat','embedding']],
+    ['gemini','Gemini','https://generativelanguage.googleapis.com/v1beta/openai',['chat','embedding','stt'],{sttProtocol:'audio-chat'}],
+    ['groq','Groq','https://api.groq.com/openai/v1',['chat','stt'],{sttProtocol:'transcription'}],
     ['gemini-native','Google Gemini','https://generativelanguage.googleapis.com/v1beta',['chat','image'],{protocol:protocols[2]}],
     ['qwen','通义千问','https://dashscope.aliyuncs.com/compatible-mode/v1',['chat','tts','stt','embedding'],{bases:{tts:'https://dashscope.aliyuncs.com/api/v1'}}],
     ['wanx','通义万相','https://dashscope.aliyuncs.com/api/v1',['image'],{imageProtocol:'async-task'}],
@@ -25,8 +29,14 @@
     ['ollama','Ollama','http://127.0.0.1:11434/v1',['chat','embedding'],{allowNoKey:true}],
     ['mimo','小米 MiMo','https://api.xiaomimimo.com/v1',['stt']],
     ['breezeblue','BreezeBlue','https://api.breeze.blue/v1',['tts']],
+    ['fish-audio','Fish Audio','https://api.fish.audio/v1',['tts']],
+    ['volcengine-tts','火山引擎语音','https://openspeech.bytedance.com/api/v1',['tts'],{description:'在额外参数中填写 app.appid 和 app.cluster，API Key 填访问令牌。'}],
+    ['gpt-sovits','GPT-SoVITS','http://127.0.0.1:9880',['tts'],{allowNoKey:true,description:'音色 ID 填服务端参考音频路径。免密需运行端授权。'}],
+    ['elevenlabs','ElevenLabs','https://api.elevenlabs.io/v1',['tts']],
+    ['azure-tts','Azure 语音','https://eastasia.tts.speech.microsoft.com',['tts'],{description:'按资源所在区域修改地址。若使用自建兼容 Edge 语音网关请选 OpenAI 兼容或自定义 HTTP。'}],
+    ['custom-http','自定义 HTTP','',['tts'],{description:'通过额外参数 path 指定相对路径，fields 映射文字、音色和模型字段。'}],
     ['rerank-api','自定义重排序','',['rerank']]
-  ].map(([id,name,base,kinds=['chat'],extra])=>({id,name,base,kinds,protocol:protocols[0],...extra}));
+  ].map(([id,name,base,kinds=['chat'],extra])=>({id,name,base,kinds,protocol:protocols[0],...(httpVoices.includes(id)&&{ttsProtocol:id}),...extra}));
   function selectImage({imageProtocol='auto',template,protocol}){
     if(!imageProtocols.includes(imageProtocol))throw new Error('生图协议无效');
     if(imageProtocol!=='auto')return imageProtocol;
@@ -41,18 +51,33 @@
       const name=c.model.replace(/^(?:openai|google|models)\//i,'');
       const gptAudio=/^gpt-(?:audio(?:-\d+(?:\.\d+)?)?(?:-mini)?|4o(?:-mini)?-audio-preview)(?:-\d{4}-\d{2}-\d{2})?$/i;
       const geminiAudio=/^gemini-[234](?:\.\d+)?-(?:pro|flash(?:-lite)?)(?:-preview)?(?:-\d+(?:-\d+)*)?(?:-按次)?$/i;
-      if(gptAudio.test(name)||geminiAudio.test(name))return 'audio-chat';
+      if(c.sourceTemplate==='gemini'||gptAudio.test(name)||geminiAudio.test(name))return 'audio-chat';
     }
     return c.sourceTemplate==='qwen'?'qwen-asr':'transcription';
   }
   function ttsTemplate(model,source){
+    if(httpVoices.includes(model.protocol))return model.protocol;
+    if((!model.protocol||model.protocol==='auto')&&httpVoices.includes(source.template))return source.template;
     return ({'openai-speech':'compatible',breezeblue:'breezeblue',minimax:'minimax','qwen-tts':'qwen'})[model.protocol]
       || (/^breeze-tts/i.test(model.model)?'breezeblue':source.template);
   }
-  function audioPath({kind,model='',template,voice='',voiceProtocol}){
+  function audioPath({kind,model='',template,voice='',voiceProtocol,baseUrl='',extraBody={}}){
     const config={kind,model,protocol:voiceProtocol,sourceTemplate:template};
     if(kind==='stt')return speechProtocol(config)==='transcription'?'/audio/transcriptions':'/chat/completions';
     const method=ttsTemplate(config,{template});
+    const base=baseUrl.replace(/\/+$/,'');
+    const v1=/\/v1$/i.test(base)?'':'/v1';
+    if(method==='fish-audio')return v1+'/tts';
+    if(method==='gpt-sovits')return '/tts';
+    if(method==='volcengine-tts')return (/\/api\/v1$/i.test(base)?'':/\/api$/i.test(base)?'/v1':'/api/v1')+'/tts';
+    if(method==='azure-tts')return (/\/cognitiveservices$/i.test(base)?'':'/cognitiveservices')+'/v1';
+    if(method==='custom-http'){
+      const path=extraBody.path??'/tts';
+      if(typeof path!=='string'||path.length>512||!/^\/?[\w.~:-]+(?:\/[\w.~:-]+)*$/.test(path)||path.includes(':')||path.split('/').some(s=>s==='.'||s==='..'))throw new Error('自定义语音仅支持相对路径');
+      return '/'+path.replace(/^\//,'');
+    }
+    if((method==='elevenlabs'||method==='breezeblue')&&['.','..'].includes(voice))throw new Error('音色 ID 无效');
+    if(method==='elevenlabs')return v1+'/text-to-speech/'+encodeURIComponent(voice);
     if(method==='minimax')return '/t2a_v2';
     if(method==='qwen')return '/services/aigc/multimodal-generation/generation';
     if(method==='breezeblue')return '/text-to-speech/'+encodeURIComponent(voice)+'?output_format=mp3&delivery=sync';
@@ -90,7 +115,7 @@
     for(const item of Object.values(object))if(item&&typeof item==='object')freeze(item);
     return Object.freeze(object);
   }
-  const api=freeze({protocols,imageProtocols,kinds,templates,preview,selectImage,speechProtocol,ttsTemplate,audioPath});
+  const api=freeze({protocols,ttsProtocols,sttProtocols,httpVoices,imageProtocols,kinds,templates,preview,selectImage,speechProtocol,ttsTemplate,audioPath});
   if(typeof module==='object')module.exports=api;
   else window.PipiModelProtocols=api;
 })();

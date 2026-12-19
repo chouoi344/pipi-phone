@@ -309,8 +309,10 @@ for(const [message,size]of [['This model does not support tools.',50],['Maximum 
     f.history(4,120);f.add('user','查日程具体安排？');let count=0;
     const tools=[{...tool,function:{...tool.function,name,description:'简'.repeat(size)}}];
     const run=f.run({tools,executeTool:async()=>{count++;return {ok:true,appointments:['ORIGINAL_RESULT_5pm']};}});
-    if(backup)assert.equal(await run,'收到了。');else await assert.rejects(run,e=>/工具|回执/.test(e.message));
-    assert.equal(count,1);assert.deepEqual(f.requests.map(b=>b.model),backup?['isolated-model','isolated-model','other']:['isolated-model','isolated-model']);
+    const unknown=message==='malformed JSON';
+    if(unknown)await assert.rejects(run,{resultUnknown:true});
+    else if(backup)assert.equal(await run,'收到了。');else await assert.rejects(run,e=>/工具|回执/.test(e.message));
+    assert.equal(count,1);assert.deepEqual(f.requests.map(b=>b.model),backup&&!unknown?['isolated-model','isolated-model','other']:['isolated-model','isolated-model']);
     for(const body of f.requests.slice(1)){
       assert.deepEqual(body.tools,tools);assert.deepEqual(body.messages.find(m=>m.tool_calls).tool_calls,[call]);
       const receipt=body.messages.find(m=>m.role==='tool');assert.equal(receipt.tool_call_id,'once');assert.match(receipt.content,/ORIGINAL_RESULT_5pm/);

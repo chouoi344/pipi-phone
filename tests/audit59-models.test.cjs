@@ -94,7 +94,7 @@ test('13 wrapped errors, chat and station diagnostics redact credentials and use
     await assert.rejects(Models.call(s,{messages:[],stopOnDraft:true,onUsage}),pattern);
     req.mock.restore();assert.match(rows.at(-1).error,pattern);
   }
-  const [result]=await probeStation([{id:'pipi',key:'mock-key'}],{request:async()=>{throw upstream(403,{message:'上游余额不足'});}});
+  const [result]=await probeStation([{id:'pipi',key:'mock-key',baseUrl:'https://station.invalid/v1'}],{request:async()=>{throw upstream(403,{message:'上游余额不足'});}});
   assert.match(result.message,/上游余额不足/);
   t.mock.method(P,'request',async()=>({code:'invalid_api_key'}));
   for(const purpose of ['embedding','rerank']){

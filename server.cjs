@@ -1275,9 +1275,9 @@ function createApp(options={}){
       case '/api/engine/models/assign':return engineRoutes.postEngineModelsAssign(req,res,b);
       case '/api/engine/models/station':return engineRoutes.postEngineModelsStation(req,res,clientAddress,b);
       case '/api/engine/models/source/delete':return engineRoutes.postEngineModelsSourceDelete(req,res,b);
-      case '/api/engine/models/list':return engineRoutes.postEngineModelsList(res,clientAddress,b);
+      case '/api/engine/models/list':return engineRoutes.postEngineModelsList(res,clientAddress,b,req);
       case '/api/engine/models/metadata':return engineRoutes.postEngineModelsMetadata(res,b);
-      case '/api/engine/models/test':return engineRoutes.postEngineModelsTest(res,clientAddress,b);
+      case '/api/engine/models/test':return engineRoutes.postEngineModelsTest(res,clientAddress,b,req);
       case '/api/engine/modules':return engineRoutes.postEngineModules(req,res,b);
       case '/api/engine/voices':return engineRoutes.postEngineVoices(res,clientAddress,b);
       case '/api/engine/life':return engineRoutes.postEngineLife(res,clientAddress,b);
@@ -1370,6 +1370,7 @@ function createApp(options={}){
     req[requestDeadline]('anonymous');req.once('end',clearDeadline);req.once('close',clearDeadline);
     const requestId=crypto.randomUUID();res.setHeader('X-Request-Id',requestId);
     require('./lib/log.cjs').withRequest(requestId,()=>route(req,res).catch(e=>{
+      if(res.destroyed&&(e?.name==='AbortError'||e?.code==='ABORT_ERR'))return;
       if(e?.retryAfter)res.setHeader('Retry-After',String(e.retryAfter));
       // Expected failures carry a status; anything else is a server bug that must leave a trace in the log.
       if(isDiskFull(e)){

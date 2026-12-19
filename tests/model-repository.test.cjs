@@ -8,7 +8,7 @@ const revisions=s=>Object.fromEntries(Models.sanitize(s.settings.ai).sources.map
 function seed(){
   const s=S.initial();
   const keys=Object.fromEntries(groups.map(id=>[id,'mock-only-'+id]));
-  Models.configureStation(s,keys,{expectedKeyRevisions:revisions(s)});
+  Models.configureStation(s,keys,{expectedKeyRevisions:revisions(s),lists:{'pipi-voice':['breeze-tts-2'],'pipi-image':['gpt-image-2.5-sunburst'],'pipi-auxiliary':['mimo-v2.5-asr','qwen3.8-omni-flash','Qwen/Qwen3-VL-Embedding-8B','Qwen/Qwen3-VL-Reranker-8B']}});
   const ai=Models.sanitize(s.settings.ai);
   ai.models.push({id:'primary',sourceId:'pipi',kind:'chat',model:'demo-chat',capabilities:['text','image']});
   Object.assign(ai.assign,{chat:'primary',caption:'primary',compress:'primary',chatFallbacks:['primary'],chatSelections:['primary']});

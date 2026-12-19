@@ -42,13 +42,13 @@ test('saved compatible Breeze and Jev configurations use their native endpoints,
 test('explicit follow survives key updates, backup restore and a later STT change',()=>{
   const S=require('../lib/state.cjs'),s=S.initial();
   const keys={'pipi-auxiliary':'synthetic-1'};
-  M.configureStation(s,keys);
+  M.configureStation(s,keys,{lists:{'pipi-auxiliary':['mimo-v2.5-asr','qwen3.8-omni-flash']}});
   const {stt,voiceUnderstanding}=s.settings.ai.assign;
   assert.ok(stt&&voiceUnderstanding&&voiceUnderstanding!==stt);
   M.saveAssignments(s,{voiceUnderstanding:''});
   M.saveCard(s,{source:{id:'pipi-auxiliary'},kind:'stt',updates:[],expectedExisting:true});
   assert.equal(s.settings.ai.explicitPurposes.voiceUnderstanding,true);
-  M.configureStation(s,{'pipi-auxiliary':'synthetic-2'});
+  M.configureStation(s,{'pipi-auxiliary':'synthetic-2'},{lists:{'pipi-auxiliary':['mimo-v2.5-asr','qwen3.8-omni-flash']}});
   assert.equal(M.resolveVoiceModel(s).id,stt);
   const restored=S.validateBackup({format:'pipi-phone',version:1,dataVersion:1,state:S.backupState(s)},s);
   M.migrate(restored);M.saveAssignments(restored,{stt:voiceUnderstanding});

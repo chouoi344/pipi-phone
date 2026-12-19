@@ -43,7 +43,10 @@ test('真实错标 SSE 断开不落半句，重试完整回复才入库且重启
   assert.deepEqual(assistantRows(),[]);assert.ok(!app.db.prepare('SELECT json FROM app WHERE id=1').get().json.includes('未完成的纸飞机'));
   release();await until(()=>app.db.prepare('SELECT status FROM messages WHERE id=?').get(sent.messageId)?.status==='error','断流没有明确标错');
   assert.equal(assistantRows().length,0);assert.equal((await api('/api/state')).wallet.transactions.length,0);
-  assert.equal(attempts.length,2);
+  assert.equal(attempts.length,1);
+  const usage=await api('/api/engine/usage?range=all');
+  assert.equal(usage.summary.count,1);assert.equal(usage.logs.items.length,1);
+  assert.match(usage.logs.items[0].error,/未收到完整结果/);
   mode='success';await api('/api/chat/retry',{messageId:sent.messageId});
   await until(()=>assistantRows().length,'显式重试没有送达');
   assert.deepEqual(assistantRows().map(row=>row.content),['我们在图书馆见。']);assert.ok(attempts.every(attempt=>attempt.stream===true&&attempt.streamOptions===undefined));

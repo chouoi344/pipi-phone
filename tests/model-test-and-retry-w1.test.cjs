@@ -1,0 +1,206 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),http=require('node:http');
+const S=require('../lib/state.cjs'),M=require('../lib/engine/models.cjs'),P=require('../lib/engine/pipeline.cjs');
+const AI=require('../lib/providers.cjs'),{testConnection}=require('../lib/engine/model-test.cjs');
+const Network=require('../public/network-request.js');
+const wire=value=>'data: '+JSON.stringify(value)+'\n\n';
+const frame=(delta,finish_reason=null)=>wire({choices:[{index:0,delta,finish_reason}]});
+const tool={type:'function',function:{name:'test_action',parameters:{type:'object',properties:{}}}};
+const partialTool={index:0,id:'once',type:'function',function:{name:'test_action',arguments:'{"value":'}};
+const reply=content=>JSON.stringify({choices:[{message:{content},finish_reason:'stop'}]});
+async function fixture(t,handle){
+  const calls=[],usage=[],server=http.createServer(async(req,res)=>{
+    const chunks=[];for await(const chunk of req)chunks.push(chunk);
+    const call={url:req.url,method:req.method,body:req.headers['content-type']==='application/json'?JSON.parse(Buffer.concat(chunks)):{}};
+    calls.push(call);handle(call,res,calls.length);
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const old=process.env.ALLOW_PRIVATE_PROVIDERS;process.env.ALLOW_PRIVATE_PROVIDERS='1';
+  t.after(()=>{server.closeAllConnections();server.close();if(old===undefined)delete process.env.ALLOW_PRIVATE_PROVIDERS;else process.env.ALLOW_PRIVATE_PROVIDERS=old;});
+  t.mock.method(require('../lib/engine/model-catalog.cjs'),'resolveCapacity',async()=>({value:8192,source:'metadata'}));
+  const s=S.initial();S.apply(s,'role.save',{name:'测试',prompt:'测试角色。'});
+  require('../lib/engine/registry.cjs').ensure(s);
+  const role=s.roles[0],source={id:'mock',name:'offline',baseUrl:'http://127.0.0.1:'+server.address().port+'/v1',key:'offline'};
+  const models=['main','backup','image','embedding','rerank'].map(id=>({id,model:id,kind:['main','backup'].includes(id)?'chat':id,sourceId:'mock',capabilities:['text','tool_use'],extraBody:{},timeoutSeconds:5}));
+  s.settings.ai={sources:[source],models,assign:{chat:'main',chatFallbacks:['backup']}};
+  M.migrate(s);
+  let actions=0;
+  const run=options=>P.run({getState:()=>s,mutate:fn=>({value:fn(s),state:s}),roleId:role.id,tools:[tool],executeTool:()=>{actions++;},onUsage:r=>usage.push(r),...options});
+  const add=(sender,text)=>S.message(s,role,sender,text);
+  return {s,add,run,usage,calls,actions:()=>actions};
+}
+for(const [label,payload] of [
+  ['半截文字',frame({content:'半句'})],
+  ['半截工具',frame({tool_calls:[partialTool]})],
+  ['无终态',frame({role:'assistant'})],
+  ['有结束标记但参数仍残缺',frame({tool_calls:[partialTool]},'tool_calls')],
+  ['仅推理后 EOF',frame({reasoning_content:'片段'})],
+  ['200 输出后报错',frame({content:'半句'})+wire({error:{code:503,message:'暂时不可用'}})],
+  ['输出后拒绝流',frame({content:'半句'})+wire({error:{code:400,message:'stream unsupported'}})],
+  ['输出后报超窗',frame({tool_calls:[partialTool]})+wire({error:{code:400,message:'context length exceeded'}})],
+  ['损坏帧',frame({content:'半句'})+'data: {"choices":']
+])test('断流不重发、不切备、不执行工具、只记一次 — '+label,async t=>{
+  t.mock.method(require('node:timers/promises'),'setTimeout',async()=>{});
+  const f=await fixture(t,(_,res)=>{res.writeHead(200,{'Content-Type':'text/event-stream'});res.end(payload);});
+  f.add('user','测试');
+  await assert.rejects(f.run());
+  assert.deepEqual([f.calls.filter(x=>x.body.model==='main').length,f.calls.filter(x=>x.body.model==='backup').length,f.actions(),f.usage.length],[1,0,0,1]);
+  const Usage=require('../lib/engine/usage.cjs');Usage.record(f.s,f.usage[0]);
+  assert.equal(Usage.ensure(f.s).summary.count,1);assert.equal(f.s.engine.usage[0].error,f.usage[0].error);
+  assert.equal(f.usage[0].success,false);assert.match(f.usage[0].error,/未收到完整结果|中断/);
+});
+
+test('首帧明确 400 可缩窗一次，已生成的文字截断另计',async t=>{
+  const f=await fixture(t,(_,res,n)=>{
+    res.writeHead(200,{'Content-Type':'text/event-stream'});
+    res.end(n===1?wire({error:{code:'context_length_exceeded',status:400,message:'maximum context length is 2048 tokens'}}):frame({content:'保留正文。'},'length'));
+  });
+  require('../lib/engine/registry.cjs').apply(f.s,'compression',{strategy:'truncate'});
+  for(let i=0;i<7;i++){f.add('user','旧问'+i+'甲'.repeat(460));f.add('assistant','旧答'+i+'乙'.repeat(460));}
+  f.add('user','本轮完整输入');
+  let truncated=0;
+  assert.equal(await f.run({onTruncated:()=>truncated++}),'保留正文。');
+  assert.equal(truncated,1);assert.deepEqual(f.calls.map(x=>x.body.model),['main','main']);
+  assert.ok(P.estimate(f.calls[0].body)>2048&&P.estimate(f.calls[1].body)<2048);
+  assert.match(JSON.stringify(f.calls[1]),/本轮完整输入/);assert.equal(f.usage.length,2);
+});
+test('完整空 stop 仍可重试并切备，日志与请求一一对应',async t=>{
+  t.mock.method(require('node:timers/promises'),'setTimeout',async()=>{});
+  const f=await fixture(t,({body},res)=>res.end(frame({content:body.model==='main'?'':'备用回复。'},'stop')));
+  f.add('user','测试');assert.equal(await f.run(),'备用回复。');
+  assert.deepEqual(f.calls.map(x=>x.body.model),['main','main','backup']);assert.deepEqual(f.usage.map(r=>r.phase),['initial','retry','fallback']);
+});
+for(const partial of [true,false])test('后台记忆失败范围有界，断流不再次补扫 '+partial,async t=>{
+  t.mock.method(require('node:timers/promises'),'setTimeout',async()=>{});
+  const f=await fixture(t,(_,res)=>res.end(partial?frame({content:'半截'}):reply('')));
+  const Memory=require('../lib/engine/modules/memory.cjs'),s=f.s,roleId=s.roles[0].id,now=Date.now();
+  f.add('user','我喜欢蓝色');
+  require('../lib/engine/registry.cjs').apply(s,'memory',{enabled:true,autoExtract:true});
+  s.engine.data.memory={cursors:{[roleId]:{roundsSinceExtract:1,lastTurnAt:now-7200000}}};
+  for(let i=0;i<4;i++){
+    await Memory.jobs[0].run({roleId,getState:()=>s,mutate:fn=>({value:fn(s),state:s}),now:now+i*86400000,isBusy:()=>false,signal:new AbortController().signal});
+    assert.equal(f.calls.length,partial?1:3*Math.min(3,i+1));
+  }
+  assert.equal(s.engine.data.memory.cursors[roleId].failedRanges[0].paused,true);
+});
+test('显式关闭流式不发送流参数，开启保留用户设置及小上限',async t=>{
+  const f=await fixture(t,(_,res)=>res.end(reply('正确。')));
+  for(const stream of [false,true]){
+    const stream_options={include_usage:false,include_obfuscation:false};
+    f.s.settings.ai.models[0].extraBody={stream,stream_options,max_tokens:3};
+    await M.call(f.s,{messages:[{role:'user',content:'短答'}]});
+    const {body}=f.calls.at(-1);assert.equal(body.stream,stream);assert.equal(body.max_tokens,3);assert.deepEqual(body.stream_options,stream?stream_options:undefined);
+  }
+});
+const Routes=require('../lib/routes/engine.cjs');
+function services(s,stationProbeRequest){
+  return {options:{stationProbeRequest},runtime:{active:0},inFlight:0,backgroundInFlight:0,
+    authorized(){},assertWritable(){},checkProviderUrls(){},rate(){},read:()=>structuredClone(s),readMeta:()=>structuredClone(s),
+    mutate:fn=>({value:fn(s),state:s}),json:(_,status,body)=>({status,body}),stateResponse:(_,state,extra)=>({ai:M.sanitize(state.settings.ai),...extra})};
+}
+test('内置站按 Key 目录逐项求交，保留原选择，不信请求体伪造列表',async()=>{
+  const s=S.initial(),received=[];
+  const routes=Routes.create(services(s,async(c,path,opts)=>{
+    received.push(c.id);assert.equal(opts.method,'GET');assert.equal(path,'/models');
+    return {data:[{id:({'pipi-voice':'speech-2.8-hd','pipi-auxiliary':'mimo-v2.5-asr','pipi-image':'gpt-image-2'})[c.id]}]};
+  }));
+  const keys={'pipi-voice':'voice','pipi-auxiliary':'aux','pipi-image':'image'};
+  const request=()=>routes.postEngineModelsStation({},null,'local',{keys,probe:true,lists:{'pipi-voice':['breeze-tts-2']},
+    expectedKeyRevisions:Object.fromEntries(M.sanitize(s.settings.ai).sources.map(x=>[x.id,x.keyRevision]))});
+  const {body,status}=await request();assert.equal(status,200);assert.equal(received.length,3);
+  assert.deepEqual(body.ai.models.map(x=>x.model).sort(),['gpt-image-2','mimo-v2.5-asr','speech-2.8-hd']);
+  assert.equal(M.resolve(s,'tts').sourceTemplate,'minimax');
+  for(const purpose of ['voiceUnderstanding','embedding','rerank']){
+    assert.equal(body.ai.assign[purpose],'');assert.equal(body.purposeResults.find(x=>x.purpose===purpose).status,'missing');
+  }
+  assert.equal(body.purposeResults.filter(x=>x.status==='verified').length,3);
+  const before=structuredClone(body.ai.assign);keys['pipi-voice']='changed';
+  const next=(await request()).body;assert.deepEqual(next.ai.assign,before);assert.equal(next.purposeResults.find(x=>x.purpose==='tts').status,'preserved');
+});
+test('没有核验结果、被停用或近似型号时不自动创建模型',()=>{
+  const s=S.initial();M.configureStation(s,{'pipi-voice':'abc'});
+  M.configureStation(s,{'pipi-voice':'xyz'},{lists:{'pipi-voice':['speech-2.8-hd-other',{id:'breeze-tts-2',available:false},{id:'speech-2.8-hd',status:'offline'}]}});
+  assert.equal(s.settings.ai.models.length,0);assert.equal(s.settings.ai.assign.tts,'');
+});
+test('语音、图片和辅助型号不会被自动选为主对话',async()=>{
+  const names=['speech-2.8-hd','chatgpt-image-latest','Qwen/Qwen3-VL-Reranker-8B','Qwen/Qwen3-VL-Embedding-8B'];
+  assert.deepEqual(await M.describeList(names,{kind:'chat',builtin:{id:'pipi'},fetchImpl:null}),[]);
+});
+test('对话分项经路由，视觉有真图，工具只看协议，禁备用且不改变设置',async t=>{
+  const f=await fixture(t,({body},res,n)=>{
+    if(n===4){res.writeHead(503);return res.end('{}');}
+    if(body.tools&&n===3)return res.end(JSON.stringify({choices:[{finish_reason:'tool_calls',message:{tool_calls:[{id:'one',type:'function',function:{name:body.tools[0].function.name,arguments:'{}'}}]}}]}));
+    res.end(reply('OK'));
+  });
+  f.s.settings.ai.models[0].capabilities=['text'];
+  const before=structuredClone(f.s),routes=Routes.create(services(f.s));
+  const run=testMode=>routes.postEngineModelsTest(null,'local',{modelId:'main',testMode});
+  for(const mode of ['basic','vision','tools'])assert.equal((await run(mode)).body.testMode,mode);
+  assert.equal(typeof f.calls[0].body.messages[0].content,'string');
+  const part=f.calls[1].body.messages[0].content.find(x=>x.type==='image_url');
+  assert.equal(S.image(part.image_url.url),part.image_url.url);
+  assert.equal(f.calls[2].body.tools.length,1);assert.equal(f.calls[2].body.tools[0].function.name,'read_probe');
+  await assert.rejects(run('basic'),{upstreamStatus:503});await assert.rejects(run('tools'),/工具调用/);
+  await assert.rejects(run('generate'),{code:'UNSUPPORTED_TEST'});
+  assert.equal(f.calls.length,5);assert.ok(f.calls.every(x=>x.body.model==='main'));assert.deepEqual(f.s,before);
+});
+const png='iVBORw0KGgoAAAANSUhEUgAAAA0AAAAJCAIAAABmGDE9AAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAFUlEQVQYlWP40pRCDGIYVfeFknABAJ4I2KPt3eXoAAAAAElFTkSuQmCC';
+test('图片默认只 GET，生成必须确认且并发仅发一张，实测 13×9',async t=>{
+  const ready=Promise.withResolvers();
+  const f=await fixture(t,(call,res)=>call.method==='GET'?res.end(JSON.stringify({data:[{id:'image'}]})):ready.resolve(res));
+  const routes=Routes.create(services(f.s)),run=opts=>routes.postEngineModelsTest(null,'local',{modelId:'image',...opts});
+  const list=await run();assert.equal(list.body.listed,true);assert.equal(f.calls[0].method,'GET');
+  for(const confirmPaidTest of [undefined,false,1,'true'])await assert.rejects(run({testMode:'generate',confirmPaidTest}),{code:'PAID_TEST_CONFIRMATION_REQUIRED'});
+  const params={testMode:'generate',confirmPaidTest:true},pending=run(params);
+  const res=await ready.promise;await assert.rejects(run(params),{code:'MODEL_TEST_BUSY',status:409});
+  res.end(JSON.stringify({data:[{b64_json:png}]}));
+  const {body}=await pending;assert.deepEqual([body.width,body.height],[13,9]);assert.match(body.detail,/13.*9/);
+  assert.equal(f.calls.length,2);assert.equal(f.calls[1].body.n,1);assert.equal(f.calls[1].method,'POST');
+});
+test('嵌入维度及有限数、重排索引与有限数必须真实有效',async t=>{
+  let response;const f=await fixture(t,(_,res)=>res.end(response));
+  const model=f.s.settings.ai.models.find(x=>x.id==='embedding');model.extraBody={dimensions:2};
+  const run=()=>testConnection(f.s,'embedding');
+  response='{"data":[{"embedding":[1]}]}';await assert.rejects(run(),/期望 2 维.*返回 1 维/);
+  response='{"data":[{"embedding":[1e999,1]}]}';await assert.rejects(run(),/向量格式/);
+  response='{"data":[{"embedding":[1,2]}]}';assert.equal((await run()).dimensions,2);assert.equal(f.calls.at(-1).body.dimensions,2);
+  for(response of ['{"results":[]}','{"results":[{"index":2,"score":0.2}]}','{"results":[{"index":1,"score":1e999}]}'])await assert.rejects(testConnection(f.s,'rerank'),{code:'PROVIDER_RESPONSE'});
+  response='{"results":[{"index":1,"score":0.2}]}';assert.equal((await testConnection(f.s,'rerank')).ok,true);
+});
+test('600 秒模型在假时钟第 181 秒成功，主动取消立即 abort',async()=>{
+  for(const path of ['/api/engine/models/test','/api/engine/models/list','/api/voice/transcribe']){
+    const deferred=Promise.withResolvers();let upstream,deadline,fire;
+    const client=Network.create({setTimer(fn,ms){deadline=ms;fire=fn;return 1;},clearTimer(){},fetch(url,options){upstream=options.signal;return deferred.promise;}});
+    const pending=client.request(path,{timeoutSeconds:600});
+    if(deadline<=181000)fire();
+    assert.ok(deadline>=615000);assert.equal(upstream.aborted,false);
+    deferred.resolve({ok:true,json:async()=>({answer:'ok'})});assert.equal((await (await pending).json()).answer,'ok');
+    const controller=new AbortController(),second=client.request(path,{signal:controller.signal});
+    controller.abort();assert.equal(upstream.aborted,true);await assert.rejects(second,{name:'AbortError'});
+  }
+});
+const {EventEmitter}=require('node:events');
+for(const kind of ['list','station','transcribe','tts','chat','poll'])test('连接断开立即中止上游 '+kind,{timeout:5000},async t=>{
+  const ready=Promise.withResolvers(),closed=Promise.withResolvers();
+  const f=await fixture(t,(call,res)=>{
+    if(kind==='poll'&&call.method==='POST')return res.end('{"task_id":"isolated"}');
+    res.once('close',()=>closed.resolve());ready.resolve();
+  });
+  const ai=f.s.settings.ai;
+  ai.models.find(m=>m.kind==='image').imageProtocol='async-task';
+  ai.models.push({id:'stt',model:'whisper-1',kind:'stt',sourceId:'mock',capabilities:[]},{id:'tts',model:'alias',kind:'tts',protocol:'breezeblue',voice:'v',sourceId:'mock',capabilities:[]});ai.assign.stt='stt';
+  const req=new EventEmitter(),res=Object.assign(new EventEmitter(),{req});
+  const svc=services(f.s,(c,path,options)=>AI.request({...c,baseUrl:ai.sources.find(x=>x.id==='mock').baseUrl},path,options));
+  const routes=Routes.create(svc);
+  let pending;
+  if(kind==='list')pending=routes.postEngineModelsList(res,'local',{sourceId:'mock',kind:'image'});
+  else if(kind==='station')pending=routes.postEngineModelsStation(req,res,'local',{keys:{'pipi-voice':'offline'},probe:true,expectedKeyRevisions:{'pipi-voice':M.sanitize(ai).sources.find(x=>x.id==='pipi-voice').keyRevision}});
+  else if(kind==='transcribe')pending=require('../lib/routes/chat.cjs').create(svc).postVoiceTranscribe(req,res,'local',{audio:'data:audio/wav;base64,AAAA'});
+  else pending=routes.postEngineModelsTest(res,'local',kind==='poll'?{modelId:'image',testMode:'generate',confirmPaidTest:true}:{modelId:kind==='tts'?'tts':'main'});
+  const rejected=assert.rejects(pending,{name:'AbortError'});
+  await ready.promise;res.emit('close');await rejected;await closed.promise;
+  assert.equal(f.calls.length,kind==='poll'?2:1);
+  if(kind==='poll')assert.equal(f.calls[1].url,'/v1/tasks/isolated');
+  if(kind==='station')assert.equal(f.s.settings.ai.sources.find(x=>x.id==='pipi-voice').key,'');
+});

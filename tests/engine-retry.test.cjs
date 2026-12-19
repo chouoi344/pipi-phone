@@ -75,7 +75,7 @@ test('respect Retry-After, explicit quota and interrupted response across all ca
  for(const fault of [Object.assign(failure('PROVIDER_ERROR',429),{rawBody:'{"error":{"code":"insufficient_quota"}}'}),
   Object.assign(failure('PROVIDER_ERROR',429),{resHeaders:{'retry-after':'600'}}),Object.assign(failure('PROVIDER_NETWORK'),{resultUnknown:true})]){
   let count=0;const delays=setup(t,async()=>{count++;throw fault;});
-  await assert.rejects(M.call(state(),{messages:[]}),e=>e===fault);assert.equal(count,fault.resultUnknown?4:1);assert.equal(delays.length,fault.resultUnknown?1:0);t.mock.restoreAll();
+  await assert.rejects(M.call(state(),{messages:[]}),e=>e===fault);assert.equal(count,1);assert.equal(delays.length,0);t.mock.restoreAll();
  }
 });
 

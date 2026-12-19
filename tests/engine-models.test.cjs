@@ -293,9 +293,9 @@ test('AbortSignal cancels an active request without fallback',async t=>{
   const pending=M.call(s,{messages:[],signal:controller.signal});await ready;controller.abort();await assert.rejects(pending,{name:'AbortError'});assert.equal(m.requests.length,1);
   const before=new AbortController();before.abort();await assert.rejects(()=>M.call(s,{messages:[],signal:before.signal}),{name:'AbortError'});assert.equal(m.requests.length,1);
 });
-test('HTTP timeout retries primary once and then uses backup',async t=>{
+test('HTTP timeout after dispatch never repeats an unknown result',async t=>{
   const m=await server(t,(req,res)=>{if(req.body.model==='backup')answer(res);}),s=configured(m.url);s.settings.ai.models[0].timeoutSeconds=.05;
-  assert.equal((await M.call(s,{messages:[]})).modelId,'backup');assert.deepEqual(m.requests.map(r=>r.body.model),['main','main','backup']);
+  await assert.rejects(M.call(s,{messages:[]}),{code:'PROVIDER_TIMEOUT',resultUnknown:true});assert.deepEqual(m.requests.map(r=>r.body.model),['main']);
 });
 test('request parameters and tool support follow selected model, including explicit connection selection',async t=>{
   const m=await server(t,(_,res)=>answer(res)),s=configured(m.url),tools=[{type:'function',function:{name:'tap',parameters:{type:'object'}}}];
@@ -433,7 +433,7 @@ test('station setup saves chat credentials alone and fills only keyed non-chat g
   assert.deepEqual(chat.models,before.models);
   assert.deepEqual(chat.assign,before.assign);
 
-  const all=M.configureStation(s,{'pipi-voice':'ISOLATED_STATION_VOICE','pipi-image':'ISOLATED_STATION_IMAGE','pipi-auxiliary':'ISOLATED_STATION_AUX'});
+  const all=M.configureStation(s,{'pipi-voice':'ISOLATED_STATION_VOICE','pipi-image':'ISOLATED_STATION_IMAGE','pipi-auxiliary':'ISOLATED_STATION_AUX'},{lists:{'pipi-voice':['breeze-tts-2'],'pipi-image':['gpt-image-2.5-sunburst'],'pipi-auxiliary':['mimo-v2.5-asr','qwen3.8-omni-flash','Qwen/Qwen3-VL-Embedding-8B','Qwen/Qwen3-VL-Reranker-8B']}});
   const configuredPurposes={stt:['pipi-auxiliary','mimo-v2.5-asr',20],voiceUnderstanding:['pipi-auxiliary','qwen3.8-omni-flash',45],tts:['pipi-voice','breeze-tts-2',45],image:['pipi-image','gpt-image-2.5-sunburst',null],embedding:['pipi-auxiliary','Qwen/Qwen3-VL-Embedding-8B',20],rerank:['pipi-auxiliary','Qwen/Qwen3-VL-Reranker-8B',20]};
   for(const [purpose,expected] of Object.entries(configuredPurposes)){
     const actual=all.models.find(model=>model.id===all.assign[purpose]);
@@ -460,7 +460,7 @@ test('station setup binds a redirected key to that address and requires explicit
   assert.equal(saved.models.length,0);
   process.env.PIPI_TTS_MODEL='explicit-voice-model';
   assert.equal(M.configureStation(s,{}).models.length,0);
-  const configured=M.configureStation(s,{'pipi-voice':'ISOLATED_ALTERNATE_KEY'});
+  const configured=M.configureStation(s,{'pipi-voice':'ISOLATED_ALTERNATE_KEY'},{lists:{'pipi-voice':['explicit-voice-model']}});
   assert.equal(configured.models.find(model=>model.id===configured.assign.tts).model,'explicit-voice-model');
   assert.equal(M.resolve(s,'tts').baseUrl,'https://alternate.example/v1');
   assert.equal(M.resolve(s,'tts').key,'ISOLATED_ALTERNATE_KEY');
@@ -590,7 +590,7 @@ test('a station save keeps the groups left blank and reports a keyed group whose
   delete process.env.PIPI_VOICE_SOURCE_URL;
   delete process.env.PIPI_TTS_MODEL;
   const s=state();M.migrate(s);
-  M.configureStation(s,{'pipi-voice':'VOICE_KEY'});
+  M.configureStation(s,{'pipi-voice':'VOICE_KEY'},{lists:{'pipi-voice':['breeze-tts-2']}});
   const voice=s.settings.ai.assign.tts;
   M.saveCard(s,{source:{id:'pipi-voice'},kind:'tts',expectedExisting:true,assign:{},updates:[[voice,null]]});
   M.configureStation(s,{pipi:'CHAT_KEY','pipi-voice':' '});

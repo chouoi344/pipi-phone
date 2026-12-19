@@ -176,6 +176,7 @@ test('C1 F-26 上限只约束兼容接口，原生合成与清洗后合规的正
   const f=fixture(t),sent=[];
   t.mock.method(require('../lib/provider-native.cjs'),'speak',async(_model,input)=>{sent.push(input);return audio;});
   f.s.settings.ai.sources[0].template='minimax';
+  f.s.settings.ai.models.find(m=>m.kind==='tts').voice='fixture';
   const content='播'.repeat(8500)+'结尾',m=S.message(f.s,f.r,'assistant',content);
   assert.equal((await f.speak(m)).audio,audio);assert.deepEqual(sent,[content]);
   const clean='读'.repeat(8000),trimmed=S.message(f.s,f.r,'assistant','[轻笑]'+clean);

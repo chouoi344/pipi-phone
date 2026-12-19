@@ -153,7 +153,7 @@ function providerCardHarness(f,kind='chat',sourceId='custom'){
   const editor=chatModelEditor(f),controls=new Map(),body={innerHTML:'',querySelector:()=>null};
   const header={querySelector:selector=>controls.get(selector)},form={elements:{name:{},baseUrl:{},key:{},clearKey:{}},dataset:{providerForm:sourceId},isConnected:true,previousElementSibling:header,querySelector:selector=>controls.get(selector)||null};
   for(const selector of ['.source-copy strong','.source-copy small','[data-provider-menu]','[data-provider-status]','[data-provider-fetch]','[data-provider-error]','[data-provider-reset]','[data-provider-key-note]','[data-provider-manual]','.inline-provider-options','fieldset'])controls.set(selector,{parentElement:{},addEventListener(){},setAttribute(){}});
-  controls.set('[data-provider-query]',{value:''});controls.set('[data-provider-models-body]',body);
+  controls.set('[data-provider-preview]',{});controls.set('[data-provider-query]',{value:''});controls.set('[data-provider-models-body]',body);
   const categories=['chat','stt','tts','image','embedding','rerank'].map(modelCategory=>({dataset:{modelCategory}}));
   f.groups.set('[data-model-category]',categories);providerControls(f);
   let html='';
@@ -963,4 +963,57 @@ test('fresh foreground sync interrupts old network work and rejects its late res
  f.engine.start();f.events[0].emit('open');await turn();let aborts=0,resumes=0;
  f.window.PipiNetwork={abortSync:()=>aborts++};f.window.PipiStateSync={client:{resume:async revision=>{resumes++;assert.equal(revision,f.state.revision);return {state:{...f.state,revision:5}};}}};
  const fresh=f.engine.syncState({fresh:true});await fresh;assert.equal(aborts,1);assert.equal(resumes,1);assert.equal(f.state.revision,5);release({state:{...f.state,revision:999}});await turn();assert.equal(f.state.revision,5);f.engine.stop();
+});
+
+for(const [kind,source,options,expected] of [
+  ['image',{template:'openrouter'},{model:'provider/picture',imageProtocol:'chat-image'},'/chat/completions'],
+  ['tts',{template:'custom-http'},{model:'voice-model',protocol:'custom-http',voice:'demo',extraBody:{path:'voice/read'}},'/voice/read'],
+  ['chat',{protocol:'gemini-native'},{model:'gemini-test-real',extraBody:{stream:false}},'/models/gemini-test-real:generateContent']
+])test('实际请求预览逐字匹配本机 HTTP '+kind,async t=>{
+  const paths=[],server=require('node:http').createServer((req,res)=>{
+    paths.push(req.url);req.resume();
+    if(kind==='tts'){res.setHeader('Content-Type','audio/wav');return res.end(fs.readFileSync(path.join(__dirname,'../lib/engine/assets/model-test.wav')));}
+    res.end(JSON.stringify(kind==='image'?{choices:[{message:{images:[{url:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA0AAAAJCAIAAABmGDE9AAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAFUlEQVQYlWP40pRCDGIYVfeFknABAJ4I2KPt3eXoAAAAAElFTkSuQmCC'}]}}]}:
+      {candidates:[{content:{parts:[{text:'好。'}]},finishReason:'STOP'}]}));
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const old=process.env.PIPI_PROVIDER_HOSTS,host='127.0.0.1:'+server.address().port,baseUrl='http://'+host+'/v1';
+  process.env.PIPI_PROVIDER_HOSTS=host;
+  t.after(()=>{server.closeAllConnections();server.close();if(old==null)delete process.env.PIPI_PROVIDER_HOSTS;else process.env.PIPI_PROVIDER_HOSTS=old;});
+  const f=await fixture(),ai=f.config.ai;
+  Object.assign(ai.sources[1],source,{baseUrl,kinds:[kind]});
+  ai.models=[modelEntry('current',{kind,...options})];ai.assign[kind]='current';
+  await f.engine.refreshConfig();
+  const card=providerCardHarness(f,kind);
+  const state=require('../lib/state.cjs').initial(),M=require('../lib/engine/models.cjs'),providers=require('../lib/providers.cjs');
+  const draft=M.sanitize(M.migrate(state));draft.sources.push({...ai.sources[1],key:'fixture'});
+  draft.models=ai.models;draft.assign[kind]='current';if(kind==='chat')draft.assign.chatSelections=['current'];
+  M.save(state,draft);
+  if(kind==='image')await providers.generateImage(state,'测试');
+  else if(kind==='tts')await providers.speak(state,'测试');
+  else{
+    t.mock.method(require('../lib/engine/model-catalog.cjs'),'resolveCapacity',async()=>({value:8192,source:'metadata'}));
+    await M.call(state,{messages:[{role:'user',content:'测试'}]});
+  }
+  assert.deepEqual(paths,['/v1'+expected]);
+  assert.equal(card.html.match(/provider-url-preview.*?<code>(.*?)<\/code>/)?.[1],'http://'+host+paths[0]);
+});
+test('编辑、新增、停用时实时刷新已展开的实际请求，目录前后端同用最长超时',async()=>{
+  const f=await fixture(),ai=f.config.ai;
+  ai.sources[1].protocol='gemini-native';
+  ai.models=[modelEntry('first'),modelEntry('later'),modelEntry('voice',{kind:'tts',timeoutSeconds:600})];
+  await f.engine.refreshConfig();
+  let options;
+  const api=f.P.api;
+  f.P.api=(route,body,...rest)=>{if(route.endsWith('/list'))options=rest.at(-1);return api(route,body,...rest);};
+  const card=providerCardHarness(f),preview=()=>card.controls.get('[data-provider-preview]').innerHTML;
+  await card.action({cardModelEdit:'later'});
+  await card.editor.current.save(chatModelForm({model:'edited',extraBody:'{"stream":false}'}));
+  assert.match(preview(),/edited:generateContent/);
+  await card.action({cardModelEnabled:'later'});assert.match(preview(),/first:streamGenerateContent/);
+  await card.fetch();assert.equal(options.timeoutSeconds,600);
+  assert.equal(f.calls.find(c=>c.route.endsWith('/list')).body.timeoutSeconds,600);
+  await card.addCandidate('gpt-4.1');assert.match(preview(),/gpt-4\.1:streamGenerateContent/);
+  card.input('baseUrl','https://another.invalid/v1');assert.equal(card.form.elements.key.placeholder,'请填入新地址的 API Key');
+  card.input('baseUrl','https://saved.invalid/v1');assert.equal(card.form.elements.key.placeholder,'已保存，留空保留');
 });

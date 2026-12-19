@@ -254,6 +254,9 @@ test('三种皮肤的发现、模型仓库、选择器和原地增删，模型�
     const listCheck=page.waitForResponse(response=>response.url()===origin+'/api/engine/models/test');
     await click('#overlay [data-test-run]');
     assert.equal((await listCheck).status(),200);
+    const warning=loc('#overlay [data-test-result][data-tone="warning"]');
+    await warning.waitFor();assert.match(await warning.innerText(),/目录可访问，但列表中未找到该型号.*真画 1 张测试/s);
+    assert.doesNotMatch(await warning.innerText(),/测试通过/);
     await escape();
     await click('#view [data-provider-toggle=alpha]');await click('#view [data-provider-menu=alpha]');
     await click('#overlay .model-menu [data-sheet="0"]');await click('#alert-confirm');
@@ -271,7 +274,7 @@ test('三种皮肤的发现、模型仓库、选择器和原地增删，模型�
   }
 });
 // Keep all provider traffic inside the fixture. Inspect durable state separately from UI feedback.
-async function isolated(t,{width=390,height=844,initialState=seed,stationProbeRequest,writeDelay=55}={}){
+async function isolated(t,{width=390,height=844,deviceScaleFactor=1,initialState=seed,stationProbeRequest,writeDelay=55}={}){
   const root=await fs.realpath(process.env.PIPI_VALIDATION_DIR||os.tmpdir());
   const dir=await fs.mkdtemp(path.join(root,'repo-immediate-')),errors=[],calls=[],writes=[],tests=[];
   let app,browser,active=0,maxActive=0;
@@ -297,7 +300,7 @@ async function isolated(t,{width=390,height=844,initialState=seed,stationProbeRe
     stationProbeRequest,providerUrlAllowlist:[baseUrl,baseUrl+'/other',require('../lib/engine/builtin-source.cjs').BASE_URL]});
   const origin='http://127.0.0.1:'+(await app.listen()).port;
   browser=await chromium.launch({executablePath:process.env.PIPI_BROWSER_EXECUTABLE});
-  const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,serviceWorkers:'block',reducedMotion:'reduce'});
+  const context=await browser.newContext({viewport:{width,height},deviceScaleFactor,isMobile:true,hasTouch:true,serviceWorkers:'block',reducedMotion:'reduce'});
   await context.addInitScript(()=>{if(location.protocol==='http:')localStorage.setItem('pipi.first-use-notice.seen','1');});
   context.on('page',page=>{
     page.on('pageerror',error=>errors.push(error.message));
@@ -478,6 +481,7 @@ test('地址保护、清除密钥、两窗口冲突、未完成渠道、保存�
   const done=()=>page.waitForFunction(()=>!PipiModels.hasUnsavedDraft());
   await toggle.tap();
   await url.fill(baseUrl+'/other');await url.blur();
+  assert.equal(await key.getAttribute('placeholder'),'请填入新地址的 API Key');
   await form.locator('[data-provider-fetch]').tap();await form.locator('[data-card-model-test]').tap();
   await view('[data-pool-test=chat]').tap();
   assert.match(await form.locator('[data-provider-key-note]').innerText(),/接口地址已修改.*勾选清除原密钥/);
@@ -550,4 +554,40 @@ test('本站验证警告不落盘，重新填写后自动选主并从仓库返�
   await key.fill('station-ok');await key.blur();await page.locator('#view[data-route=chat]').waitFor();
   const ai=stored();assert.equal(ai.models.find(m=>m.id===ai.assign.chat).model,recommended);
   assert.deepEqual(errors.filter(e=>!/^Failed to load resource: .*409/.test(e)),[]);
+});
+
+test('三套皮肤修改地址时显示新密钥提示，撤销地址恢复原提示',async t=>{
+  const initialState=()=>{
+    const state=seed(),source=state.settings.ai.sources.find(item=>item.id==='alpha');
+    Object.assign(source,{name:'主力聚合中转站',template:'compatible',kinds:kinds.slice(0,-1)});
+    state.settings.ai.models=state.settings.ai.models.filter(m=>m.kind!=='rerank');
+    state.settings.ai.assign.rerank='';
+    return state;
+  };
+  const {page,writes,errors}=await isolated(t,{width:430,height:932,deviceScaleFactor:2,initialState});
+  for(const skin of ['classic','moon','waterdrop']){
+    await page.evaluate(s=>{PipiSkins.configure({waterdropActivated:true,moonActivated:true});PipiSkins.select(s);Pipi.refresh();},skin);
+    const card=page.locator('[data-provider-card=alpha]'),toggle=card.locator('[data-provider-toggle]');
+    if(await toggle.getAttribute('aria-expanded')!=='true')await toggle.tap();
+    const url=card.locator('[name=baseUrl]'),key=card.locator('[name=key]'),note=card.locator('.provider-key-note');
+    await url.fill('https://relay.example.invalid/v1/chat/completions');await url.blur();
+    assert.equal(await key.getAttribute('placeholder'),'请填入新地址的 API Key');
+    await note.waitFor();assert.match(await note.innerText(),/接口地址已修改/);
+    await card.evaluate(async el=>{
+      await document.fonts.ready;
+      el.scrollIntoView({block:'start',behavior:'instant'});
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    });
+    if(skin==='waterdrop'){
+      assert.equal(await note.evaluate(el=>getComputedStyle(el).color),'rgb(80, 38, 0)');
+      assert.equal(await card.locator('summary').evaluate(el=>getComputedStyle(el).color),'rgb(14, 52, 58)');
+    }
+    if(process.env.PIPI_W1_FIX_SHOTS){
+      const name=skin==='classic'?'1-provider-expanded':skin+'-warehouse';
+      await page.screenshot({path:path.join(process.env.PIPI_W1_FIX_SHOTS,'after-w1-'+name+'.png'),animations:'disabled'});
+    }
+    await url.fill(baseUrl);await url.blur();assert.equal(await key.getAttribute('placeholder'),'已保存，留空保留');
+    assert.equal(await note.isVisible(),false);
+  }
+  assert.deepEqual(writes,[]);assert.deepEqual(errors,[]);
 });

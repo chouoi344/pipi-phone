@@ -104,3 +104,61 @@ test('调高发圈条数后，每位好友每天仍只判断 60 次',async t=>{
  assert.equal((await run('浇花')).status,'decision-limit');
  assert.equal(prompts.length,1);assert.equal(Life.view(s,roleId).todayCount,0);
 });
+
+for(const phase of ['submitting','download','poll','saved'])test('自动发圈重启仅续取，不重新生成 '+phase,async t=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const dataDir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'life-receipts-'));
+ t.after(()=>{require('../lib/engine/memory-store.cjs').close(dataDir);fs.rmSync(dataDir,{recursive:true,force:true});});
+ const {s,roleId,opportunity}=fixture(t,{image:'ready'});
+ const ctx=opportunity('散步',{skip:false,text:'天空放晴啦。',imagePrompt:'雨后的天空',kind:'scene'});
+ const camera=s.settings.ai.models.find(m=>m.id==='camera');
+ camera.imageProtocol=phase==='poll'?'async-task':'openai-images';
+ const url='https://cdn.invalid/image?signature=HIDDEN-URL';
+ const buffer=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAA0AAAAJCAIAAABmGDE9AAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAFUlEQVQYlWP40pRCDGIYVfeFknABAJ4I2KPt3eXoAAAAAElFTkSuQmCC','base64');
+ let state=s,snapshot,restored=false;
+ const requests=[],saved=()=>state.engine.data.lifeMoments?.records?.[roleId];
+ const current=()=>Object.values(saved()||{})[0];
+ Object.assign(ctx,{dataDir,getState:()=>state,generateRolePhoto:undefined,mutate:fn=>{
+  const value=fn(state);
+  if(!restored&&current()?.imageReceipt?.phase===phase&&!snapshot){
+   snapshot=JSON.stringify(state);
+   if(phase==='saved')throw Error('crash');
+  }
+  return {value,state};
+ }});
+ t.mock.method(require('../lib/providers.cjs'),'request',async(_c,p,opts)=>{
+  const method=opts.method||'POST';requests.push(method+' '+p);
+  if(method==='POST'){
+   if(phase==='submitting')throw Error('crash');
+   return phase==='poll'?{taskId:'private-task'}:{data:[{url}]};
+  }
+  if(!restored&&phase!=='saved')throw Error('crash');
+  return p?{status:'completed',images:[{url}]}:{contentType:'image/png',buffer};
+ });
+ await assert.rejects(Life.jobs[0].run(ctx));
+ assert.equal(requests.filter(x=>x.startsWith('POST')).length,1);
+ assert.ok(snapshot,'先持久化对应阶段');
+ assert.doesNotMatch(snapshot,/HIDDEN-URL|private-task/);
+ const imported=JSON.parse(snapshot);
+ Life.recover(imported,{imported:true});
+ const draft=Object.values(imported.engine.data.lifeMoments.records[roleId])[0];
+ assert.equal(draft.imageReceipt,undefined);assert.equal(draft.status,'failed');
+ // Reload the last persisted state and private receipt through real SQLite startup.
+ const create=()=>require('../server.cjs').createApp({dataDir,host:'127.0.0.1',port:0,mediaTimers:false,initialState:()=>JSON.parse(snapshot)});
+ const first=create();await first.close();
+ const restarted=create();
+ try{state=JSON.parse(restarted.db.prepare('SELECT json FROM app WHERE id=1').get().json);}
+ finally{await restarted.close();}
+ state.messages??=[];restored=true;requests.length=0;
+ if(phase==='submitting')assert.equal(current().status,'failed');
+ await Life.jobs[0].run(ctx);
+ await Life.jobs[0].run(ctx);
+ assert.deepEqual(requests,phase==='poll'?['GET /tasks/private-task','GET ']:phase==='download'?['GET ']:[]);
+ if(phase==='submitting'){
+  assert.equal(current().status,'failed');assert.match(current().error,/结果未知/);assert.equal(state.moments.length,0);
+ }else{
+  assert.equal(current().status,'published');assert.equal(state.moments.length,1);
+  assert.equal(state.moments[0].images.length,1);assert.equal(current().imageReceipt,undefined);
+  assert.equal(state.engine.data.selfie.photos[roleId].length,1);
+ }
+});

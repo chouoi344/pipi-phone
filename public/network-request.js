@@ -1,12 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 (() => {
+  function checkAbort(signal){
+    if(!signal?.aborted)return;
+    // Preserve explicit server cancellation causes and background shutdown.
+    const reason=signal.reason;
+    if(reason?.abortSource||reason?.code==='BACKGROUND_STOPPED')throw reason;
+    throw Object.assign(new Error('已取消'),{name:'AbortError',code:'ABORT_ERR'});
+  }
   function policy(path,options={}){
     const route=String(path).split('?')[0];
     if(route==='/api/updates/check'||route==='/api/updates/install')return {ms:45000,idle:false};
     if(/^\/api\/(?:engine\/models\/(?:test|list|station)|engine\/voices|voice\/(?:speak|transcribe))$/.test(route)){
       const seconds=Number(options.timeoutSeconds??options.model?.timeoutSeconds);
-      const floor=route==='/api/engine/models/station'?30000:180000;
+      const floor=route==='/api/engine/models/station'?30000:route==='/api/engine/models/list'&&seconds>0?0:180000;
       return {ms:Number.isFinite(seconds)?Math.max(floor,Math.min(600,seconds)*1000+15000):floor,idle:false};
     }
     if(/^\/api\/(?:media(?:\/|$)|backup(?:\/|$)|restore(?:\/|$)|engine\/memory\/(?:import|export)(?:\/|$))/.test(route))return {ms:60000,idle:true};
@@ -17,6 +24,7 @@
   function create({fetch:send=globalThis.fetch,XHR=globalThis.XMLHttpRequest,Controller=globalThis.AbortController,setTimer=setTimeout,clearTimer=clearTimeout}={}){
     const syncing=new Set();
     async function request(path,options={}){
+      checkAbort(options.signal);
       const rule=policy(path,options),controller=new Controller();let timer,settled=false,rejectCancellation,abortReason;
       const cancelled=new Promise((_,reject)=>{rejectCancellation=reject;});
       const cancel=reason=>{abortReason=reason;controller.abort();};
@@ -26,7 +34,6 @@
       const abort=()=>rejectCancellation(reason());
       controller.signal.addEventListener('abort',abort,{once:true});
       const arm=()=>{clearTimer(timer);timer=setTimer(()=>cancel(Object.assign(new Error('网络超时，请重试'),{code:'NETWORK_TIMEOUT'})),rule.ms);};
-      options.signal?.throwIfAborted();
       options.signal?.addEventListener('abort',external,{once:true});
       const finish=()=>{if(settled)return;settled=true;dispose();controller.signal.removeEventListener('abort',abort);};
       const race=operation=>Promise.race([operation,cancelled]);
@@ -65,6 +72,6 @@
     const abortSync=()=>{for(const controller of syncing)controller.abort();};
     return {request,abortSync};
   }
-  const api={create,policy,...create()};
+  const api={create,policy,checkAbort,...create()};
   if(typeof module==='object')module.exports=api;else globalThis.PipiNetwork=api;
 })();

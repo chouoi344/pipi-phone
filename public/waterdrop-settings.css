@@ -697,3 +697,7 @@ html[data-skin="waterdrop"] body #overlay .model-test-result[data-tone="ok"]{bor
 html[data-skin="waterdrop"] body #overlay .model-test-result[data-tone="warning"]{border-color:rgba(217,140,36,.38);background:rgba(255,247,230,.88)}
 html[data-skin="waterdrop"] body #overlay .model-test-result[data-tone="error"]{border-color:rgba(182,64,66,.30);background:rgba(255,240,238,.88)}
 html[data-skin="waterdrop"] body #overlay .model-test-result[data-tone="cancelled"]{background:rgba(244,248,248,.76)}
+
+html[data-skin="waterdrop"] body #view .model-ui .provider-key-note{color:#502600;font-weight:500;line-height:1.55}
+html[data-skin="waterdrop"] body #view .model-ui .inline-provider-options summary,
+html[data-skin="waterdrop"] body #view .model-ui .inline-provider-options .check-row{color:#0e343a;font-weight:500;line-height:1.5}

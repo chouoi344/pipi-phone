@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 'use strict';
+const {checkAbort}=require('../public/network-request.js');
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {readFile}=require('node:fs/promises'),path=require('node:path'),{randomUUID}=require('node:crypto');
 const {createDemo,PASSWORD}=require('../scripts/demo.cjs'),{KEY}=require('../scripts/demo-provider.cjs');
@@ -11,7 +12,7 @@ test('local demo uses real app HTTP, isolated persistence and protocol failures'
   const timers=require('node:timers/promises'),wait=timers.setTimeout,retryDelays=[];
   t.mock.method(timers,'setTimeout',async(ms,value,options)=>{
     if(![1000,2000,4000,8000].some(base=>ms>=base&&ms<base+250))return wait(ms,value,options);
-    options?.signal?.throwIfAborted();
+    checkAbort(options?.signal);
     retryDelays.push(ms);
   });
   function assertSingleRetry(start){
@@ -94,9 +95,9 @@ test('local demo uses real app HTTP, isolated persistence and protocol failures'
     assert.ok(delayed.some(item=>item.status==='HTTP 200'&&item.elapsedMs>=2900));
   });
   await t.test('HTTP error, invalid JSON, empty result and disconnect never fabricate assistant success',async()=>{
-    for(const [scenario,error]of [['http',/503/],['json',/格式无效/],['empty',/模型返回为空/],['disconnect',/网络连接失败|连接中断/]]){await mode(scenario);const before=assistantCount(await state()),result=await completed({text:'异常场景 '+scenario}),failed=result.messages.at(-1);assert.equal(failed.status,'error');assert.match(failed.error,error);assert.equal(assistantCount(result),before);}
+    for(const [scenario,error]of [['http',/503/],['json',/未收到完整结果.*未自动重发/],['empty',/模型返回为空/],['disconnect',/未收到完整结果.*未自动重发/]]){await mode(scenario);const before=assistantCount(await state()),result=await completed({text:'异常场景 '+scenario}),failed=result.messages.at(-1);assert.equal(failed.status,'error');assert.match(failed.error,error);assert.equal(assistantCount(result),before);}
   });
-  await t.test('a submitted request timeout gets one retry before manual retry',async timeoutTest=>{
+  await t.test('a submitted request timeout waits for manual retry without replaying',async timeoutTest=>{
     const {ai}=ok(await demo.request('/api/engine/config'));
     const chatModel=ai.models.find(model=>model.id===ai.assign.chat);
     assert.equal(chatModel.timeoutSeconds,45);
@@ -114,10 +115,10 @@ test('local demo uses real app HTTP, isolated persistence and protocol failures'
     const before=retryDelays.length;
     const result=await completed({text:'真实超时演示'},10000),failed=result.messages.at(-1);
     await until(async()=>attempts,items=>items.length>=1&&items.every(item=>item.elapsedMs!==undefined));
-    assert.equal(attempts.length,2);
+    assert.equal(attempts.length,1);
     for(const {elapsedMs} of attempts)assert.ok(elapsedMs>=900,`Request closed after ${elapsedMs} ms`);
-    assertSingleRetry(before);
-    assert.equal(failed.status,'error');assert.match(failed.error,/请求超时/);
+    assert.equal(retryDelays.length,before);
+    assert.equal(failed.status,'error');assert.match(failed.error,/未收到完整结果.*未自动重发/);
     await mode('success');
     chatModel.timeoutSeconds=45;ok(await demo.request('/api/engine/models',{ai}));
     const recovered=await reply(state,ok(await demo.request('/api/chat/retry',{messageId:failed.id})));

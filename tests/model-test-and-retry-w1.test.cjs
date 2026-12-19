@@ -79,7 +79,8 @@ for(const partial of [true,false])test('后台记忆失败范围有界，断流�
   require('../lib/engine/registry.cjs').apply(s,'memory',{enabled:true,autoExtract:true});
   s.engine.data.memory={cursors:{[roleId]:{roundsSinceExtract:1,lastTurnAt:now-7200000}}};
   for(let i=0;i<4;i++){
-    await Memory.jobs[0].run({roleId,getState:()=>s,mutate:fn=>({value:fn(s),state:s}),now:now+i*86400000,isBusy:()=>false,signal:new AbortController().signal});
+    await Memory.jobs[0].run({roleId,getState:()=>s,mutate:fn=>({value:fn(s),state:s}),now:now+i*86400000,isBusy:()=>false,signal:new AbortController().signal,onUsage:r=>f.usage.push(r)});
+    assert.equal(f.usage.length,f.calls.length);
     assert.equal(f.calls.length,partial?1:3*Math.min(3,i+1));
   }
   assert.equal(s.engine.data.memory.cursors[roleId].failedRanges[0].paused,true);
@@ -203,4 +204,95 @@ for(const kind of ['list','station','transcribe','tts','chat','poll'])test('连�
   assert.equal(f.calls.length,kind==='poll'?2:1);
   if(kind==='poll')assert.equal(f.calls[1].url,'/v1/tasks/isolated');
   if(kind==='station')assert.equal(f.s.settings.ai.sources.find(x=>x.id==='pipi-voice').key,'');
+});
+
+const protocols=['openai-compatible','anthropic-native','gemini-native','openai-responses'];
+const goodTool={...partialTool,function:{name:'test_action',arguments:'{}'}};
+const toolsReply={choices:[{message:{content:'半句',tool_calls:[goodTool]},finish_reason:'tool_calls'}]};
+const refusal={status:'completed',output:[{type:'message',content:[{type:'refusal',refusal:'sensitive-reason'}]}]};
+const brokenGemini={candidates:[{content:{parts:[{functionCall:{name:'test_action',args:{},willContinue:true}}]},finishReason:'STOP'}]};
+const brokenResponses={status:'completed',output:[{type:'function_call',call_id:'a',name:'test_action',arguments:'{"n":'}]};
+const truncation='{"choices":[{"message":{"content":"半句';
+const emptyNative=[
+  {choices:[{message:{content:''},finish_reason:'stop'}]},
+  {content:[],stop_reason:'end_turn'},
+  {candidates:[{content:{parts:[]},finishReason:'STOP'}]},
+  {status:'completed',output:[]}
+];
+function setProtocol(f,index,stream){
+  f.s.settings.ai.sources.find(x=>x.id==='mock').protocol=protocols[index];
+  for(const model of f.s.settings.ai.models.filter(m=>m.kind==='chat'))model.extraBody={stream};
+}
+for(const [label,index,payload,stream=false,expected=1] of [
+  ['success=false 携工具',0,{...toolsReply,success:false}],
+  ['status=error 携工具',0,{...toolsReply,status:'error'}],
+  ['工具后仅 message 的 type:error',0,frame({tool_calls:[goodTool]})+wire({type:'error',message:'failed'})+frame({},'tool_calls'),true],
+  ['finish_reason=error JSON',0,{choices:[{message:{content:'半句'},finish_reason:'error'}]}],
+  ['finish_reason=error SSE',0,frame({content:'半句'})+frame({},'error'),true],
+  ['损坏参数与正文',0,{choices:[{message:{content:'半句',tool_calls:[partialTool]},finish_reason:'tool_calls'}]}],
+  ...protocols.map((name,i)=>[name+' 非流残包',i,truncation]),
+  ['明确拒流后非流残包',0,truncation,true,2],
+  ...[
+    [1,{type:'content_block_start',index:0,content_block:{type:'tool_use',id:'a',name:'test_action',input:{}}}],
+    [1,{type:'content_block_delta',index:0,delta:{type:'text_delta',text:'半句'}}],
+    [2,{candidates:[{content:{parts:[{text:'半句'}]}}]}],
+    [2,brokenGemini],
+    [3,{type:'response.output_text.delta',delta:'半句'}],
+    [3,{type:'response.function_call_arguments.delta',delta:'{"x":'}]
+  ].map(([i,e],n)=>[protocols[i]+' 同帧错误 '+n,i,wire({...e,error:{code:503}}),true]),
+  ['拒答 JSON',3,refusal],['拒答 SSE',3,wire({type:'response.completed',response:refusal}),true],
+  ['拒答增量',3,wire({type:'response.refusal.delta',delta:'sensitive-reason'})+wire({type:'response.completed',response:{status:'completed'}}),true]
+])test('错误优先且不重放 '+label,async t=>{
+  t.mock.method(require('node:timers/promises'),'setTimeout',async()=>{});
+  const f=await fixture(t,(_,res,n)=>{
+    if(expected===2&&n===1)return res.end(wire({error:{code:400,message:'stream unsupported'}}));
+    res.end(typeof payload==='string'?payload:JSON.stringify(payload));
+  });
+  setProtocol(f,index,stream);f.add('user','测试');
+  await assert.rejects(f.run(),e=>AI.noReplay(e));
+  assert.deepEqual(f.calls.map(c=>c.body.model||(/\/models\/main:/.test(c.url)?'main':'backup')),Array(expected).fill('main'));
+  assert.equal(f.actions(),0);assert.equal(f.usage.filter(r=>r.continuation).length,0);
+  assert.deepEqual(f.usage.map(r=>r.success),Array(expected).fill(false));
+  if(label.includes('拒答')){assert.match(require('../lib/engine/usage.cjs').displayError(f.usage[0].error),/内容政策/);assert.doesNotMatch(JSON.stringify(f.usage),/sensitive-reason/);}
+  if(expected===2)assert.deepEqual(f.calls.map(c=>c.body.stream),[true,false]);
+});
+const halfFrames=[
+  frame({content:'半句'}),
+  wire({type:'content_block_start',index:0,content_block:{type:'text',text:'半句'}}),
+  wire({candidates:[{content:{parts:[{text:'半句'}]}}]}),
+  wire({type:'response.output_text.delta',delta:'半句'})
+];
+for(const [i,name] of protocols.entries())for(const mode of ['EOF','SSE','empty',...(i>1?['broken']:[])])
+test('后台记忆逐日暂停与每次用量 '+name+' '+mode,async t=>{
+  t.mock.method(require('node:timers/promises'),'setTimeout',async()=>{});
+  const f=await fixture(t,(_,res)=>res.end(mode==='SSE'?halfFrames[i]:mode==='EOF'?truncation:JSON.stringify(mode==='empty'?emptyNative[i]:i===2?brokenGemini:brokenResponses)));
+  setProtocol(f,i,mode==='SSE');
+  const s=f.s,roleId=s.roles[0].id,now=Date.now(),Memory=require('../lib/engine/modules/memory.cjs');
+  f.add('user','我喜欢蓝色');
+  require('../lib/engine/registry.cjs').apply(s,'memory',{enabled:true,autoExtract:true});
+  s.engine.data.memory={cursors:{[roleId]:{roundsSinceExtract:1,lastTurnAt:now-7200000}}};
+  const ctx={getState:()=>s,mutate:fn=>({value:fn(s),state:s}),isBusy:()=>false};
+  const runtime=require('../lib/engine/runtime.cjs').create({...ctx,now:()=>now});
+  t.after(()=>runtime.close());
+  for(let d=0;d<4;d++){
+    let work;
+    await Memory.jobs[0].run({...ctx,now:now+d*86400000,runBackground:(job,opts)=>work=runtime.runBackground(job,opts)});
+    await work;
+    assert.equal(f.calls.length,mode==='empty'?3*Math.min(3,d+1):1);
+    assert.equal(s.engine.usage.filter(r=>r.purpose==='memory'&&!r.success).length,f.calls.length);
+  }
+  assert.equal(s.engine.data.memory.cursors[roleId].failedRanges[0].paused,true);
+});
+
+test('目录查询旧客户端和新客户端都把渠道最长超时交给真实请求层',async t=>{
+  const f=await fixture(t,()=>assert.fail('目录使用隔离替身'));
+  f.s.settings.ai.models.find(m=>m.id==='main').timeoutSeconds=600;
+  const observed=[];
+  t.mock.method(AI,'request',async(config,path,options)=>{
+    observed.push([path,config.timeoutSeconds,options.timeoutSeconds]);
+    return {data:[{id:'picture'}]};
+  });
+  const routes=Routes.create(services(f.s));
+  for(const timeoutSeconds of [undefined,600])await routes.postEngineModelsList(null,'local',{kind:'image',sourceId:'mock',timeoutSeconds});
+  assert.deepEqual(observed,[['/models',600,600],['/models',600,600]]);
 });

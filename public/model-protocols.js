@@ -84,8 +84,17 @@
     return '/audio/speech';
   }
   const endpoint=/\/(?:chat\/completions|messages|images\/(?:generations|edits)|embeddings|rerank|audio\/(?:speech|transcriptions)|responses|models(?:\/[^/]+:(?:streamGenerateContent|generateContent))?)$/i;
+  function listTimeout(models,sourceId){
+    let seconds=0;
+    for(const model of models||[]){
+      if(model.sourceId!==sourceId)continue;
+      const timeout=Number(model.timeoutSeconds??(model.kind==='image'?120:0));
+      if(Number.isFinite(timeout)&&timeout>seconds)seconds=Math.min(600,timeout);
+    }
+    return seconds||45;
+  }
   function preview(options){
-    const {protocol='openai-compatible',kind='chat',stream=true,template,model='',edit=false}=options;
+    const {protocol='openai-compatible',kind='chat',stream=options.extraBody?.stream!==false,template,model='',edit=false}=options;
     const baseUrl=String(options.baseUrl).trim().replace(/\/+$/,'');
     const url=new URL(baseUrl);
     if(!/^https?:$/.test(url.protocol)||url.username||url.password||/[?#\\\s]/.test(baseUrl)||!protocols.includes(protocol))throw new Error('服务地址或协议无效');
@@ -115,7 +124,7 @@
     for(const item of Object.values(object))if(item&&typeof item==='object')freeze(item);
     return Object.freeze(object);
   }
-  const api=freeze({protocols,ttsProtocols,sttProtocols,httpVoices,imageProtocols,kinds,templates,preview,selectImage,speechProtocol,ttsTemplate,audioPath});
+  const api=freeze({protocols,ttsProtocols,sttProtocols,httpVoices,imageProtocols,kinds,templates,preview,listTimeout,selectImage,speechProtocol,ttsTemplate,audioPath});
   if(typeof module==='object')module.exports=api;
   else window.PipiModelProtocols=api;
 })();

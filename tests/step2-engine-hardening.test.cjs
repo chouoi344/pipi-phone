@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const {checkAbort}=require('../public/network-request.js');
 const test=require('node:test'),assert=require('node:assert/strict');
 const {setTimeout:wait,setImmediate:turn}=require('node:timers/promises');
 const S=require('../lib/state.cjs'),R=require('../lib/engine/registry.cjs'),Runtime=require('../lib/engine/runtime.cjs');
@@ -89,7 +90,7 @@ function simulateTimeout(t,expected){
   const timeouts=[];t.mock.method(AbortSignal,'timeout',milliseconds=>{timeouts.push(milliseconds);const controller=new AbortController();setImmediate(()=>controller.abort(new DOMException('isolated timeout','TimeoutError')));return controller.signal;});
   t.after(()=>assert.deepEqual(timeouts,expected));
 }
-const aborting=signal=>new Promise((_,reject)=>{signal.throwIfAborted();signal.addEventListener('abort',()=>reject(signal.reason),{once:true});});
+const aborting=signal=>new Promise((_,reject)=>{checkAbort(signal);signal.addEventListener('abort',()=>reject(signal.reason),{once:true});});
 
 test('an embedding timeout uses the whole 3.5s recall budget and skips reranking',async t=>{
   const f=recallFixture();simulateTimeout(t,[3500]);

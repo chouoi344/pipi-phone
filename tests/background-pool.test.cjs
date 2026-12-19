@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const {checkAbort}=require('../public/network-request.js');
 const test=require('node:test'),assert=require('node:assert/strict');
 const {setImmediate:turn}=require('node:timers/promises');
 const Pool=require('../lib/engine/background-pool.cjs');
@@ -44,7 +45,7 @@ test('aborting queued work removes it and never invokes the job',async()=>{
 });
 test('shutdown rejects queued work deterministically and waits for running cleanup',async()=>{
   const pool=Pool.create(),hold=deferred();let signal,queuedCalls=0,closed=false;
-  const running=pool.run(async s=>{signal=s;await hold.promise;s.throwIfAborted();});
+  const running=pool.run(async s=>{signal=s;await hold.promise;checkAbort(s);});
   const cancelled=assert.rejects(running,{name:'AbortError',code:'BACKGROUND_STOPPED'});
   const second=pool.run(()=>hold.promise,{roleId:'other'});
   await turn();

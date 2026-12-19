@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const {checkAbort}=require('../public/network-request.js');
 const FixtureState=require('./fixtures/stored-state.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {randomUUID}=require('node:crypto'),{setTimeout:wait}=require('node:timers/promises');
@@ -670,7 +671,7 @@ test('engine error: upstream failure is reported on the accepted message and ret
   const timers=require('node:timers/promises'),waits=[];
   t.mock.method(timers,'setTimeout',async(ms,value,options)=>{
     if(ms<1000||ms>=1250)return wait(ms,value,options);
-    options?.signal?.throwIfAborted();
+    checkAbort(options?.signal);
     waits.push(ms);
   });
   let fail=true;const f=await fixture(t,(_,res)=>{if(fail){res.statusCode=503;res.end('{}');}else res.end(JSON.stringify({choices:[{message:{role:'assistant',content:'重试成功'}}]}));});

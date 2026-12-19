@@ -169,7 +169,7 @@ test('deleting a builtin source clears both keys and only its model references; 
   const reconfigured=M.sanitize(deleted);
   reconfigured.sources.find(source=>source.id==='pipi').key='ISOLATED_RECONFIGURED_KEY';
   const restored=M.save(s,reconfigured,{stationPreset:true});
-  assert.equal(restored.models.filter(item=>item.sourceId==='pipi').length,4);
+  assert.equal(restored.models.filter(item=>item.sourceId==='pipi').length,0);
   assert.equal(restored.sources.find(source=>source.id==='pipi').key,'ISOLATED_RECONFIGURED_KEY');
   assert.equal(restored.sources.find(source=>source.id==='pipi-voice').key,'ISOLATED_VOICE_KEY');
 });
@@ -405,16 +405,16 @@ test('four independent builtin groups retain saved addresses, credentials and mo
   assert.equal(s.settings.ai.sources.find(x=>x.id==='pipi-voice').key,'VOICE_SAVED');
   assert.equal(s.settings.ai.sources.find(x=>x.id==='pipi-voice').baseUrl,'https://saved-voice.example/v1');
 });
-test('one-click station setup fills the four chat presets without changing existing model settings or fallback order',()=>{
+test('legacy stationPreset never invents unverified candidates or changes the selection',()=>{
   const s=configured('https://custom.example/v1');
   const initial=M.sanitize(s.settings.ai);
   initial.sources.find(source=>source.id==='pipi').key='ISOLATED_PRESET_KEY';
   const first=M.save(s,initial,{stationPreset:true});
   const names=first.models.filter(model=>model.sourceId==='pipi'&&model.kind==='chat').map(model=>model.model);
-  assert.deepEqual(names,['gemini-3.8-flash-按次','gemini-4-hydrogen-按次','gemini-3.5-flash-按次','gemini-3.1-flash-按次']);
+  assert.deepEqual(names,[]);
   assert.equal(first.assign.chat,'main');
   assert.deepEqual(first.assign.chatFallbacks,['backup']);
-  assert.equal(first.assign.chatSelections.length,4);
+  assert.deepEqual(first.assign.chatSelections,initial.assign.chatSelections);
   const unchanged=structuredClone(first);
   assert.deepEqual(M.save(s,M.sanitize(first),{stationPreset:true}),unchanged);
   const blank=state();M.migrate(blank);

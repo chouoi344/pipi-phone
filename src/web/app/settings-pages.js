@@ -480,7 +480,7 @@
   function friendConfigSection(){
     return `<section class="section">${plainCell('好友配置','open-role-config')}${plainCell('TA 的提醒','role-reminders')}</section>`;
   }
-  function renderRoleConfig(){const r=roleById(deps.route.arg);if(!r)return header('好友配置',{back:true});const refCount=(r.faceReferences?.length||0)+(r.bodyReferences?.length||0);const imageSummary=r.imageMode==='off'?'已关闭生图':refCount?'已上传 '+refCount+' 张':'已开启';return header('好友配置',{back:true})+`<div class="content page-content"><section class="section">${plainCell('角色资料','edit-role')}${plainCell('共同记忆','memories',String((deps.state.memories||[]).filter(m=>m.roleId===r.id).length)+' 条')}${plainCell('TA 的表情库','role-stickers',String((r.stickers||[]).length)+' 张')}</section><section class="section">${plainCell('日程与穿搭','edit-role-schedule',deps.state.engine?.data?.schedule?.days?.[r.id]?.outfit?'已有日程':(r.schedulePrompt?'已设偏好':'未设置'))}${plainCell('TA 的声音','edit-role-voice',r.voiceId||'跟随全局')}${plainCell('人物参考图与生图','edit-role-selfie',imageSummary)}${plainCell('日常联系','edit-role-outreach',r.outreachEnabled!==false?'已开启':'未开启')}</section><section class="section"><button class="cell centered-cell danger" data-action="delete-role">删除角色</button></section></div>`;}
+  function renderRoleConfig(){const r=roleById(deps.route.arg);if(!r)return header('好友配置',{back:true});const refCount=(r.faceReferences?.length||0)+(r.bodyReferences?.length||0);const imageSummary=r.imageMode==='off'?'已关闭生图':refCount?'已上传 '+refCount+' 张':'已开启';return header('好友配置',{back:true})+`<div class="content page-content"><section class="section">${plainCell('角色资料','edit-role')}${plainCell('共同记忆','memories',String((deps.state.memories||[]).filter(m=>m.roleId===r.id).length)+' 条')}${plainCell('TA 的表情库','role-stickers',String((r.stickers||[]).length)+' 张')}</section><section class="section">${plainCell('日程与穿搭','edit-role-schedule',deps.state.engine?.data?.schedule?.days?.[r.id]?.outfit?'已有日程':(r.schedulePrompt?'已设偏好':'未设置'))}${plainCell('TA 的声音','edit-role-voice',r.voiceId||'跟随全局')}${plainCell('人物参考图与生图','edit-role-selfie',imageSummary)}${plainCell('日常联系','edit-role-outreach',deps.phonePaired?'服务器控制 · 未同步':r.outreachEnabled!==false?'已开启':'未开启').replace('<button ',deps.phonePaired?'<button disabled ':'<button ')}</section><section class="section"><button class="cell centered-cell danger" data-action="delete-role">删除角色</button></section></div>`;}
   function renderContactSettings(){const r=roleById(deps.route.arg);return header('资料设置',{back:true})+`<div class="content page-content">${friendConfigSection()}<section class="section">${plainCell('设置备注和标签','contact-remark',(r?.tags||[]).join('、')||r?.remark||'未填写')}${plainCell('把 TA 推荐给朋友','coming-contact-card')}${toggleCell('设为星标朋友','toggle-star',!!r?.starred)}${plainCell('朋友权限','contact-permissions')}</section><section class="section">${toggleCell('加入黑名单','toggle-block',!!r?.permissions?.blocked)}</section><section class="section"><button class="cell centered-cell danger" data-action="delete-role">删除联系人</button></section></div>`;}
   function renderContactPermissions(){
     const r=roleById(deps.route.arg);if(!r)return header('朋友权限',{back:true})+'<div class="empty">联系人不存在</div>';
@@ -686,7 +686,7 @@
     return `<p class="page-note">${status}</p>${!deps.lastBackupAt||Date.now()-deps.lastBackupAt>30*86400000?`<p class="page-note">建议定期导出备份留底，防止${window.Pipi.isLocalMode?.()?'重置本机设备':'重装服务器'}丢失资料</p>`:''}`;
   }
   function renderBackup() {
-    return header('备份与恢复',{back:true})+`<div class="content page-content"><div data-backup-status>${backupStatus()}</div>${deps.phonePaired?'<p class="page-note">仅导出这台手机上的资料。完整换机建议在服务器端导出。</p>':''}<section class="section">${cell('导出完整备份','backupExport','download-backup','','#5382b3','包括聊天、角色、记忆、图片和日常记录')}${cell('从备份恢复','backupRestore','restore-backup','','#5382b3','恢复前会再次提示确认')}</section><p class="page-note">备份包含 API 密钥，请妥善保管。恢复会覆盖当前资料，保留登录密码。</p></div>`;
+    return header('备份与恢复',{back:true})+`<div class="content page-content"><div data-backup-status>${backupStatus()}</div>${deps.phonePaired?'<p class="page-note">仅导出这台手机上的资料。完整换机建议在服务器端导出。</p>':''}<section class="section">${cell('导出完整备份','backupExport','download-backup','','#5382b3','包括聊天、角色、记忆、图片和日常记录')}${deps.phonePaired?cell('从备份恢复','backupRestore','restore-backup','','#5382b3','请切换到独立单机模式恢复').replace('<button ','<button disabled '):cell('从备份恢复','backupRestore','restore-backup','','#5382b3','恢复前会再次提示确认')}</section><p class="page-note">备份包含 API 密钥，请妥善保管。恢复会覆盖当前资料，保留登录密码。</p></div>`;
   }
   async function refreshBackupStatus(){
     if(!sessionWritable())return;
@@ -828,9 +828,9 @@
       '<button type="button" data-pick-persona aria-haspopup="dialog" aria-live="polite">'+importEntry+'</button>'+
       '<button type="button" data-clear-persona aria-label="不使用人设卡" hidden><span aria-hidden="true">×</span></button></div>'+
       avatarPicker+name+details+background+
-      '<label class="form-field check-row switch-row"><span class="field-label">自动发朋友圈</span><input type="checkbox" name="momentsAutoEnabled" aria-describedby="friend-usage" checked></label>'+
-      '<label class="form-field check-row switch-row"><span class="field-label">主动发消息</span><input type="checkbox" name="outreachEnabled" aria-describedby="friend-usage" checked></label>'+
-      '<p id="friend-usage" class="page-note">开启后会按日程主动联系（产生模型用量）</p>';
+      '<label class="form-field check-row switch-row"><span class="field-label">自动发朋友圈</span>'+(deps.phonePaired?'服务器控制 · 未同步':'<input type="checkbox" name="momentsAutoEnabled" aria-describedby="friend-usage" checked>')+'</label>'+
+      '<label class="form-field check-row switch-row"><span class="field-label">主动发消息</span>'+(deps.phonePaired?'服务器控制 · 未同步':'<input type="checkbox" name="outreachEnabled" aria-describedby="friend-usage" checked>')+'</label>'+
+      (deps.phonePaired?'':'<p id="friend-usage" class="page-note">开启后会按日程主动联系（产生模型用量）</p>');
     openModal(id?'编辑角色资料':'添加新的朋友',html,async form=>{
       const values=formValues(form);if(!values.name.trim())throw new Error('请填写角色名字');
       checkWechatId(values.wechatId,r.wechatId);
@@ -945,6 +945,7 @@
     showView('role-references',r.id);
   }
   function editRoleOutreach(r) {
+    if(deps.phonePaired)return;
     if(!r)return;
     const html=`<label class="form-field check-row switch-row"><span class="field-label">允许 TA 平时主动联系我</span><input type="checkbox" name="outreachEnabled" ${r.outreachEnabled!==false?'checked':''}></label><label class="form-field check-row switch-row"><span class="field-label">允许 TA 每天按作息发朋友圈</span><input type="checkbox" name="momentsAutoEnabled" ${r.momentsAutoEnabled!==false?'checked':''}></label>`+window.PipiPicker.date('time',r.quietStart||'01:00',{name:'quietStart',label:'免打扰开始时间'})+window.PipiPicker.date('time',r.quietEnd||'07:00',{name:'quietEnd',label:'免打扰结束时间'})+`<details class="engine-details" style="margin-top:8px"><summary>联系节奏微调（一般保持默认即可）</summary>`+field('聊天停下后至少等多久再找你（分钟）','proactiveMinutes',String(r.proactiveMinutes||60),'默认 60 分钟','number')+'</details>';
     openModal('日常联系',html,async form=>{

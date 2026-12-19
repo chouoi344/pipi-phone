@@ -300,8 +300,9 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
     const groups=FN_GROUPS.map(group=>{
       const rows=group.items.filter(id=>available.has(id)).map(id=>{
         const meta=FN_META[id];
-        const status=functionStatusBadge(id);
-        return `<button type="button" class="fn-hub-row" data-engine-action="module" data-module="${esc(id)}">
+        const remote=P().isPaired?.()&&['outreach','schedule'].includes(id);
+        const status=remote?{label:'服务器控制 · 未同步',cls:'st-off'}:functionStatusBadge(id);
+        return `<button type="button" class="fn-hub-row" ${remote?'disabled':''} data-engine-action="module" data-module="${esc(id)}">
           <span class="fn-hub-icon ic-${esc(meta.tone)}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${meta.icon}</svg></span>
           <span class="fn-hub-body"><span class="fn-hub-title">${esc(meta.title)}</span><span class="fn-hub-desc">${esc(meta.desc)}</span></span>
           <span class="fn-hub-status ${esc(status.cls)}">${esc(status.label)}</span>
@@ -354,10 +355,14 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
   }
   const currentVoiceModel=()=>window.PipiModels.ttsModels(ui.config).find(model=>model.id===state().settings.ai.assign.tts);
   function fnSwitchRow(label,hint,name,checked){
+    if(P().isPaired?.()&&name==='autoExtract')hint='本机聊天后整理，服务器后台整理设置未同步';
+    if(P().isPaired?.()&&name==='autoMomentsPhoto')return `<div class="fn-set-row"><span class="fn-set-copy"><strong>${esc(label)}</strong><small>服务器控制 · 未同步</small></span></div>`;
     return `<label class="fn-set-row"><span class="fn-set-copy"><strong>${esc(label)}</strong>${hint?`<small>${esc(hint)}</small>`:''}</span><input type="checkbox" class="switch weui-switch" role="switch" name="${esc(name)}" ${checked?'checked':''}></label>`;
   }
   function fnFieldRow(id,module,setting,values){
     const key=setting.key,value=values[key]??setting.default;
+    if(P().isPaired?.()&&id==='memory'&&['idleReflectMinutes','enableDecay'].includes(key))
+      return `<div class="fn-set-row"><span class="fn-set-copy"><strong>${esc(setting.label)}</strong><small>服务器控制 · 未同步</small></span></div>`;
     const hint=FN_FRIENDLY_HINTS[id+'.'+key]??setting.hint??'';
     const when=setting.showWhen;
     const wrap=inner=>{

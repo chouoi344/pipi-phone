@@ -11,7 +11,7 @@ function configured(){
 test('old state migrates model assignments and grants every existing friend initial money once',()=>{
   const s=sampleState(),roleId=s.roles[0].id;s.wallet.roleBalances[roleId]=500;delete s.wallet.initializedRoles;delete s.wallet.credits;delete s.settings.ai;delete s.engine;delete s.settings.modules;delete s.settings.timezone;
   s.settings.providers.chat={mode:'custom',baseUrl:'https://old.example/v1',key:'OLD_KEY',model:'old-model'};
-  S.defaults(s);assert.equal(s.settings.ai.assign.chat,'legacy-chat');assert.equal(s.wallet.roleBalances[roleId],100500);assert.equal(s.wallet.initializedRoles[roleId],true);assert.equal(s.settings.timezone,'');
+  S.defaults(s);assert.equal(s.settings.ai.assign.chat,'legacy-chat');assert.equal(s.wallet.roleBalances[roleId],100500);assert.equal(s.wallet.initializedRoles[roleId],true);assert.equal(s.settings.timezone,'Asia/Shanghai');
   const before=JSON.stringify(s.wallet);S.defaults(s);assert.equal(JSON.stringify(s.wallet),before);assert.ok(s.engine.data.compression);
 });
 test('friend model and private sticker library validate and survive partial saves',()=>{

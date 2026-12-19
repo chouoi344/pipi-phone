@@ -33,8 +33,8 @@ async function createDemo({host='127.0.0.1',browserHost=host,appPort=51022,provi
       if(setup.status!==200)throw new Error(setup.body.error);
       const configured=await request('/api/engine/config');if(configured.status!==200)throw new Error(configured.body.error);
       const ai=configured.body.ai;
-      ai.sources.push({id:'local-demo',name:'本地演示（固定响应，无外部调用）',baseUrl:providerBase,key:KEY,builtin:false});
-      ai.models=['chat','vision','tts','stt'].map(capability=>({id:'local-demo-'+capability,sourceId:'local-demo',model:'local-demo-'+capability,kind:capability==='vision'?'chat':capability,capabilities:capability==='chat'?['text','image','tool_use']:capability==='vision'?['text','image']:[],maxContextTokens:128000,temperature:null,maxTokens:null,timeoutSeconds:45,extraBody:{},voice:capability==='tts'?'alloy':''}));
+      for(const kind of ['chat','tts','stt'])ai.sources.push({kind,id:kind==='chat'?'local-demo':'local-demo-'+kind,name:'本地演示（固定响应，无外部调用）'+kind,baseUrl:providerBase,key:KEY,builtin:false});
+      ai.models=['chat','vision','tts','stt'].map(capability=>({id:'local-demo-'+capability,sourceId:['chat','vision'].includes(capability)?'local-demo':'local-demo-'+capability,model:'local-demo-'+capability,kind:capability==='vision'?'chat':capability,capabilities:capability==='chat'?['text','image','tool_use']:capability==='vision'?['text','image']:[],maxContextTokens:128000,temperature:null,maxTokens:null,timeoutSeconds:45,extraBody:{},voice:capability==='tts'?'alloy':''}));
       ai.assign={...ai.assign,chat:'local-demo-chat',caption:'local-demo-vision',tts:'local-demo-tts',stt:'local-demo-stt',voiceUnderstanding:'local-demo-stt'};
       const saved=await request('/api/engine/models',{ai});
       if(saved.status!==200)throw new Error(saved.body.error);

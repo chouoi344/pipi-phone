@@ -76,3 +76,20 @@ test('single chat filters include local date boundaries, type and the role; olde
   t.requests[0].resolve({messages:[{id:'new'}],hasMore:true,nextBeforeId:'new'});await flush();t.click('data-history-more');
   t.requests[1].resolve({messages:[{id:'old'}]});await flush();assert.equal(t.area.innerHTML,'old,new');
 });
+
+test('Station 3 C05/C11 offline loopback reaches old history and grouped pagination costs one request per click',async()=>{
+  const t=setup();t.scope.navigator.onLine=false;
+  t.search.configure({localMode:true,authenticated:true,clientProtocol:{features:['messages-v1','messages-global-search-v1']}});
+  t.search.bind({...t.options,roleId:'friend'});t.launch();
+  t.requests[0].resolve({messages:[{id:'older-than-81'}],hasMore:false});await flush();
+  assert.equal(t.area.innerHTML,'older-than-81');
+  t.search.bind({...t.options,openGroup(){}});t.launch();
+  assert.match(t.requests[1].url,/group=role/);
+  t.requests[1].resolve({grouped:true,messages:[{roleId:'a',id:'a49999'}],roleCounts:{a:49999},hasMore:true,nextBeforeId:'a49999'});await flush();
+  t.click('data-history-more');t.click('data-history-more');
+  assert.equal(t.requests.length,3);
+  t.requests[2].resolve({grouped:true,messages:[{roleId:'b',id:'b1'}],roleCounts:{b:1},hasMore:false});await flush();
+  assert.equal(t.area.innerHTML,'a49999,b1');assert.equal(t.requests.length,3);
+  t.search.bind({...t.options,roleId:'unreachable'});t.launch();t.requests[3].reject(Error('离线'));await flush();
+  assert.match(t.area.innerHTML,/仅搜索已加载/);
+});

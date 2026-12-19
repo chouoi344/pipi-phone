@@ -47,12 +47,12 @@ function assertLocalModeDenied(call){
 }
 function sleep(ms){return new Promise(resolve=>setTimeout(resolve,ms));}
 async function until(check){const end=Date.now()+1500;while(!check()){if(Date.now()>end)throw Error('local-mode test timed out');await sleep(2);}}
-function runtimeFixture({at=Date.parse('2026-12-08T12:00:00Z'),localMode=true,initial=makeState()}={}){
+function runtimeFixture({at=Date.parse('2026-12-08T12:00:00Z'),localMode=true,companion=false,initial=makeState()}={}){
   let now=at,revision=1;
   const f=mutableState(initial),runs=[];
   const original=R.runJobs;
   R.runJobs=async ctx=>runs.push({at:now,localMode:ctx.localMode});
-  const runtime=Runtime.create({getState:f.read,getMetadata:f.read,getRevision:()=>revision,mutate:f.mutate,localMode,now:()=>now});
+  const runtime=Runtime.create({getState:f.read,getMetadata:f.read,getRevision:()=>revision,mutate:f.mutate,localMode,companion,now:()=>now});
   return {runtime,...f,runs,setNow(value){now=value;},revision(value){revision=value;},restore(){R.runJobs=original;}};
 }
 
@@ -164,16 +164,41 @@ test('单机 tick 与 wake 正常触发提醒、主动消息和朋友圈调度�
   }finally{scheduler.jobs[0].run=originalJob;f.restore();await f.runtime.close();}
 });
 
+for(const companion of [false,true])test('Station 3 C01 within 1 ms of the default 24 h boundary and suspended restart companion='+companion,async()=>{
+  const at=Date.parse('2026-12-08T12:00:00Z'),initial=makeState(),r=initial.roles[0],A=require('../lib/engine/actions.cjs');
+  const cfg=R.values(initial,'actions'),balance=initial.wallet.balanceCents;
+  assert.equal(cfg.refundHours,24);
+  const create=when=>A.transfer(initial,r.id,{type:'transfer',amountCents:15},'user',cfg,when);
+  const first=create(at),second=create(at+1000),deadline=at+86400000;
+  let f=runtimeFixture({at,initial,companion});
+  try{
+    await f.runtime.tick();f.setNow(deadline-1);await f.runtime.tick();
+    assert.equal(f.read().wallet.balanceCents,balance-30);
+    f.setNow(deadline);await Promise.all([f.runtime.tick(),f.runtime.tick()]);
+    assert.equal(f.read().wallet.balanceCents,balance-15);
+    assert.equal(f.read().wallet.transactions.find(tx=>tx.id===first.id).status,'returned');
+    assert.equal(f.read().wallet.transactions.find(tx=>tx.id===second.id).status,'pending');
+    if(companion)assert.equal(f.runs.length,0);
+  }finally{f.restore();await f.runtime.close();}
+  f=runtimeFixture({at:deadline+3600000,initial:f.read(),companion});
+  try{
+    await f.runtime.tick();await f.runtime.tick();
+    assert.equal(f.read().wallet.balanceCents,balance);
+    assert.equal(f.read().wallet.transactions.find(tx=>tx.id===second.id).status,'returned');
+    if(companion)assert.equal(f.runs.length,0);
+  }finally{f.restore();await f.runtime.close();}
+});
+
 test('单机 tick 保留日程、记忆和红包过期的定时唤醒',async t=>{
   const at=Date.parse('2026-12-08T12:00:00Z');
   const scenarios=[
     ['schedule',state=>{state.engine.data.schedule.generation[state.roles[0].id]={retryAt:at+20000};}],
     ['memory',state=>{state.settings.modules.memory={...state.settings.modules.memory,idleReflectMinutes:5};state.engine.data.memory.cursors[state.roles[0].id]={roundsSinceExtract:1,lastTurnAt:at-6*60000,retryAt:at+20000};}],
-    ['payment-expiry',state=>{const refundMs=R.values(state,'actions').refundHours*3600000;state.wallet.transactions.push({id:'pending-local-payment',roleId:state.roles[0].id,status:'pending',createdAt:at+20000-refundMs});}]
+    ['payment-expiry',state=>{const refundMs=R.values(state,'actions').refundHours*3600000;require('../lib/engine/actions.cjs').transfer(state,state.roles[0].id,{type:'transfer',amountCents:1},'user',R.values(state,'actions'),at+20000-refundMs);}]
   ];
   for(const [name,prepare] of scenarios)await t.test(name,async()=>{
     const initial=makeState();prepare(initial);const f=runtimeFixture({at,initial});
-    try{await f.runtime.tick();f.setNow(at+25000);await f.runtime.tick();assert.equal(f.runs.length,2,`${name} deadline must keep its wake`);}
+    try{await f.runtime.tick();f.setNow(at+25000);await f.runtime.tick();assert.equal(f.runs.length,2,`${name} deadline must keep its wake`);if(name==='payment-expiry')assert.equal(f.read().wallet.transactions.at(-1).status,'returned');}
     finally{f.restore();await f.runtime.close();}
   });
 });

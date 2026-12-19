@@ -110,6 +110,7 @@ function createApp(options={}){
   db.exec(`CREATE TABLE IF NOT EXISTS chat_receipts(
     id TEXT PRIMARY KEY, roleId TEXT NOT NULL, signature TEXT, messageId TEXT NOT NULL,
     replacesId TEXT, invalid INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS draft_receipts(epoch TEXT,id TEXT,signature TEXT NOT NULL,PRIMARY KEY(epoch,id)) WITHOUT ROWID;
     CREATE INDEX IF NOT EXISTS chat_receipts_role ON chat_receipts(roleId);
     CREATE TRIGGER IF NOT EXISTS chat_request_receipt AFTER INSERT ON requests BEGIN
       INSERT OR IGNORE INTO chat_receipts(id,roleId,signature,messageId) VALUES(new.id,new.roleId,new.signature,new.messageId);
@@ -1107,7 +1108,7 @@ function createApp(options={}){
     get storageOperation(){return storageOperation;},
     set storageOperation(value){storageOperation=value;},
   };
-  phoneSync=require('./lib/phone-sync.cjs').create(routeContext,{buildLegacyBackup,vault:phoneVault});
+  phoneSync=require('./lib/phone-sync.cjs').create(routeContext,{buildLegacyBackup,backupPayload,vault:phoneVault});
   const accountRoutes=require('./lib/routes/account.cjs').create(routeContext);
   const presetMarketRoutes=require('./lib/routes/preset-market.cjs').create(routeContext);
   const updatesRoutes=require('./lib/routes/updates.cjs').create(routeContext);
@@ -1175,7 +1176,7 @@ function createApp(options={}){
     }
     if(req.method==='GET'&&p==='/api/account')return accountRoutes.getAccount(res,auth);
     if(mutating&&p!=='/api/logout')assertWritable();
-    if(req.method==='POST'&&(p==='/api/phone/snapshot'||p==='/api/phone/sync'))return phoneSync.remote(req,res,p,auth);
+    if(req.method==='POST'&&(p==='/api/phone/chunk'||p==='/api/phone/snapshot'||p==='/api/phone/sync'))return phoneSync.remote(req,res,p,auth);
     if(phoneVault&&req.method==='POST'){
       if(p==='/api/logout')phoneSync.logout();
       if(p==='/api/restore'||p==='/api/restore/tar'||p==='/api/account/password')S.fail('请在独立单机模式恢复备份，账号密码请到服务器修改',409,'PHONE_PAIRED');
@@ -1209,7 +1210,7 @@ function createApp(options={}){
     if(req.method==='GET'&&p==='/api/state')return stateRoutes.getState(res,u);
     if(req.method==='GET'&&p==='/api/sync')return stateRoutes.getSync(req,res,u,auth);
     if(req.method==='GET'&&p==='/api/messages/global-search')return chatRoutes.getMessagesGlobalSearch(res,u);
-    if(req.method==='GET'&&['/api/messages','/api/messages/search','/api/messages/by-id'].includes(p))return chatRoutes.getMessages(res,u,p);
+    if(req.method==='GET'&&['/api/messages','/api/messages/search','/api/messages/by-id','/api/messages/source','/api/messages/export'].includes(p))return chatRoutes.getMessages(res,u,p);
     if(req.method==='GET'&&p==='/api/engine/chat-progress')return engineRoutes.getEngineChatProgress(res,u);
     if(req.method==='GET'&&p==='/api/engine/life')return engineRoutes.getEngineLife(res,u);
     if(req.method==='GET'&&['/api/engine/life/album','/api/engine/life/moments'].includes(p))return engineRoutes.getEngineLifeAlbum(res,u,p);
@@ -1427,7 +1428,7 @@ function createApp(options={}){
     },async close(){
       closed=true;
       engineRoutes.closeCatalog();
-      if(phoneVault)await phoneSync.close();
+      await phoneSync.close?.();
       clearTimeout(mediaTimer);
       removeSpaceCheck();
       for(const item of transfers)item.controller.abort(Object.assign(new Error('服务器正在关闭'),{status:503}));

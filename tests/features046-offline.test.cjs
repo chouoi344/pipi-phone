@@ -22,7 +22,7 @@ function fixture(input={},runtime={}){
   const history={get state(){return entries[index];},pushState(value){entries.splice(++index);entries.push(value);},back(){index=Math.max(0,index-1);calls.push(['back']);}};
   const P={uiIcon:name=>`<span data-test-icon="${name}"></span>`,getState:()=>data,esc:x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),avatar:(p,size)=>`<span class="avatar">${p.name}</span>`,icons:{},refresh:()=>calls.push(['refresh']),toast:message=>calls.push(['toast',message]),act:async(type,payload)=>{calls.push([type,payload]);},closePage:()=>calls.push(['close']),openPhoto:(...args)=>calls.push(['photo',...args]),showView:(...args)=>calls.push(['view',...args])};
   P.openModal=P.openPage=P.openNestedPage=(title,html,submit)=>{modal={title,html,submit};};
-  const context=vm.createContext({window:{Pipi:P,PipiMomentVisibility:require('../public/moment-visibility.js')},document:doc,history,FormData:class{constructor(form){this.form=form;}get(key){return this.form.values?.[key]??null;}getAll(key){return this.form.arrays?.[key]||[];}},AbortController,Date,Map,Set,Math,Promise,crypto:{randomUUID:()=> 'todo-id'},setTimeout,clearTimeout,setInterval,clearInterval,...runtime});
+  const context=vm.createContext({window:{Pipi:P,PipiMomentVisibility:require('../public/moment-visibility.js')},document:doc,history,FormData:class{constructor(form){this.form=form;}get(key){return this.form.values?.[key]??null;}getAll(key){return this.form.arrays?.[key]||[];}},AbortController,Date,Map,Set,Math,Promise,crypto:{randomUUID:()=> '00000000-0000-4000-a000-000000000001'},setTimeout,clearTimeout,setInterval,clearInterval,...runtime});
   vm.runInContext(source.replace('  window.PipiFeatures = {','  window.TestFeatures={ui,visibleMoment,momentNotices,renderMomentCard,momentNotifications,selectFavorites,favoriteSelectionBack,editFavorite,walletBills};\n  window.PipiFeatures = {'),context);
   return {data,P,doc,form,calls,history,window:context.window,ui:context.window.TestFeatures.ui,api:context.window.PipiFeatures,internals:context.window.TestFeatures,modal:()=>modal};
 }
@@ -85,7 +85,8 @@ test('features046: opening actual notices marks only shown notices read',async()
 test('features046: compose saves ordered images and text labels with the public default',async()=>{
   const f=fixture();f.api.composeMoment({images:[imgB,imgA]});
   await f.modal().submit({values:{content:'今天',location:'海边'},isConnected:true});
-  assert.deepEqual(plain(f.calls[0]),['moment.create',{content:'今天',images:[imgB,imgA],visibility:'all',location:'海边',mentions:[]}]);
+  assert.match(f.calls[0][1].requestId,/^[-a-zA-Z0-9_]{8,100}$/);
+  assert.deepEqual(plain(f.calls[0]),['moment.create',{requestId:f.calls[0][1].requestId,content:'今天',images:[imgB,imgA],visibility:'all',location:'海边',mentions:[]}]);
 });
 test('features046: public compose entry publishes to all friends',async()=>{
   const f=fixture();f.api.composeMoment({visibility:'all'});await f.modal().submit({values:{content:'今天'}});assert.equal(f.calls[0][1].visibility,'all');
@@ -97,7 +98,8 @@ test('features046: new note saves text, images and real checklist rows',async()=
   const f=fixture();f.internals.editFavorite();
   const row={dataset:{noteTodo:'t'},querySelector:s=>s.includes('checkbox')?{checked:true}:{value:'购物'}};
   await f.modal().submit({values:{content:'周末安排'},querySelectorAll:()=>[row],isConnected:true});
-  assert.deepEqual(plain(f.calls[0]),['favorite.save',{content:'周末安排',images:[],todos:[{id:'t',text:'购物',done:true}]}]);
+  assert.match(f.calls[0][1].requestId,/^[-a-zA-Z0-9_]{8,100}$/);
+  assert.deepEqual(plain(f.calls[0]),['favorite.save',{requestId:f.calls[0][1].requestId,content:'周末安排',images:[],todos:[{id:'t',text:'购物',done:true}]}]);
 });
 test('features046: edit note retains its own images and checklist identity',async()=>{
   const f=fixture({favorites:[{id:'note1',type:'note',content:'旧内容',meta:{images:[imgA],todos:[]},createdAt:1}]});f.internals.editFavorite('note1');

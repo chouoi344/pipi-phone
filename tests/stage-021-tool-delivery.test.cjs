@@ -59,8 +59,8 @@ test('detached send_photo with memory enabled defers memory-extract until photo 
   MemoryStore.upsertCard(dataDir,state,roleId,{content:'用户平时喜欢喝美式',memoryType:'PREFERENCE',importance:0.8});
   MemoryStore.applyProfileUpdates(dataDir,state,roleId,[{section:'basic',field:'职业',op:'set',value:'设计师'}]);
   const baseUrl='http://127.0.0.1:'+server.address().port+'/v1',ai=M.sanitize(state.settings.ai);
-  const model=(id,modelName,kind)=>({id,sourceId:'fixture',model:modelName,kind,capabilities:kind==='chat'?['text','tool_use']:[],maxContextTokens:128000,temperature:null,maxTokens:null,timeoutSeconds:5,extraBody:{}});
-  M.save(state,{sources:[...ai.sources,{id:'fixture',name:'Loopback',baseUrl,key:'TEST_KEY',builtin:false}],models:[model('chat','chat','chat'),model('img_sunburst','gpt-image-2.5-sunburst','image')],assign:{...ai.assign,chat:'chat',image:'img_sunburst'}});
+  const model=(id,modelName,kind)=>({id,sourceId:kind,model:modelName,kind,capabilities:kind==='chat'?['text','tool_use']:[],maxContextTokens:128000,temperature:null,maxTokens:null,timeoutSeconds:5,extraBody:{}});
+  M.save(state,{sources:[...ai.sources,...['chat','image'].map(kind=>({id:kind,kind,name:'Loopback',baseUrl,key:'TEST_KEY',builtin:false}))],models:[model('chat','chat','chat'),model('img_sunburst','gpt-image-2.5-sunburst','image')],assign:{...ai.assign,chat:'chat',image:'img_sunburst'}});
   const getState=()=>structuredClone(state),mutate=fn=>{const next=structuredClone(state),value=fn(next);state=next;return {state:getState(),value};};
   runtime=Runtime.create({getState,mutate,dataDir});
 
@@ -109,8 +109,8 @@ test('detached send_photo does not leave photoJob stuck pending or silent if mem
   const roleId=state.roles[0].id;
   MemoryStore.upsertCard(dataDir,state,roleId,{content:'核心设定',memoryType:'FACT',importance:0.9});
   const baseUrl='http://127.0.0.1:'+server.address().port+'/v1',ai=M.sanitize(state.settings.ai);
-  const model=(id,kind)=>({id,sourceId:'fixture',model:id,kind,capabilities:kind==='chat'?['text','tool_use']:[],maxContextTokens:128000,temperature:null,maxTokens:null,timeoutSeconds:5,extraBody:{}});
-  M.save(state,{sources:[...ai.sources,{id:'fixture',name:'Loopback',baseUrl,key:'TEST_KEY',builtin:false}],models:[model('chat','chat'),model('image','image')],assign:{...ai.assign,chat:'chat',image:'image'}});
+  const model=(id,kind)=>({id,sourceId:kind,model:id,kind,capabilities:kind==='chat'?['text','tool_use']:[],maxContextTokens:128000,temperature:null,maxTokens:null,timeoutSeconds:5,extraBody:{}});
+  M.save(state,{sources:[...ai.sources,...['chat','image'].map(kind=>({id:kind,kind,name:'Loopback',baseUrl,key:'TEST_KEY',builtin:false}))],models:[model('chat','chat'),model('image','image')],assign:{...ai.assign,chat:'chat',image:'image'}});
   const getState=()=>structuredClone(state),mutate=fn=>{const next=structuredClone(state),value=fn(next);state=next;return {state:getState(),value};};
   const runtime=Runtime.create({getState,mutate,dataDir});
   t.after(async()=>{await runtime.close();for(const fn of pendingImages)fn();server.closeAllConnections();await new Promise(r=>server.close(r));MemoryStore.close(dataDir);fs.rmSync(dataDir,{recursive:true,force:true});if(old===undefined)delete process.env.ALLOW_PRIVATE_PROVIDERS;else process.env.ALLOW_PRIVATE_PROVIDERS=old;});
@@ -186,11 +186,11 @@ test('all 18 independent public tools expose valid schemas and localMode cleanly
   state.settings.modules.voice={...R.values(state,'voice'),enabled:true};
   const ai=M.sanitize(state.settings.ai);
   M.save(state,{
-    sources:[...ai.sources,{id:'s1',name:'S1',baseUrl:'https://example.invalid/v1',key:'KEY',builtin:false}],
+    sources:[...ai.sources,...['chat','tts','image'].map(kind=>({kind,id:kind,name:'S1',baseUrl:'https://example.invalid/v1',key:'KEY',builtin:false}))],
     models:[
-      {id:'m-chat',sourceId:'s1',model:'gpt-4o',kind:'chat',capabilities:['text','tool_use'],maxContextTokens:128000,temperature:null,maxTokens:null,timeoutSeconds:30,extraBody:{}},
-      {id:'m-img',sourceId:'s1',model:'gpt-image-2.5-sunburst',kind:'image',capabilities:[],maxContextTokens:128000,temperature:null,maxTokens:null,timeoutSeconds:120,extraBody:{}},
-      {id:'m-tts',sourceId:'s1',model:'tts-1',kind:'tts',capabilities:[],maxContextTokens:128000,temperature:null,maxTokens:null,timeoutSeconds:20,extraBody:{},voice:'alloy'}
+      {id:'m-chat',sourceId:'chat',model:'gpt-4o',kind:'chat',capabilities:['text','tool_use'],maxContextTokens:128000,temperature:null,maxTokens:null,timeoutSeconds:30,extraBody:{}},
+      {id:'m-img',sourceId:'image',model:'gpt-image-2.5-sunburst',kind:'image',capabilities:[],maxContextTokens:128000,temperature:null,maxTokens:null,timeoutSeconds:120,extraBody:{}},
+      {id:'m-tts',sourceId:'tts',model:'tts-1',kind:'tts',capabilities:[],maxContextTokens:128000,temperature:null,maxTokens:null,timeoutSeconds:20,extraBody:{},voice:'alloy'}
     ],
     assign:{...ai.assign,chat:'m-chat',image:'m-img',tts:'m-tts'}
   });

@@ -100,3 +100,34 @@ test('only a fallback never populates the primary, and a disabled primary stays 
   assert.equal(Models.selectStationChat(s,[{model:'next',capabilities:['text']}]),'');
   assert.equal(ai.assign.chat,'paused');assert.deepEqual(ai.assign.chatFallbacks,['first']);
 });
+
+test('旧快照隔离已选图片、误标为对话的生图型号，正常对话别名和独立生图分配保留',()=>{
+  const {s,ai,source}=fixture({model:'vendor/claude-sonnet'});
+  source.kinds=['chat','image','tts'];
+  ai.models.push({id:'picture',sourceId:source.id,model:'gpt-image-1',kind:'image'},
+    {id:'wrong',sourceId:source.id,model:'flux-pro',kind:'chat'});
+  Object.assign(ai.assign,{chat:'wrong',chatSelections:['picture','first','wrong'],chatFallbacks:['picture','wrong','first'],image:'picture'});
+  S.defaults(s);
+  const snapshot=structuredClone(ai);S.defaults(s);assert.deepEqual(ai,snapshot);
+  assert.equal(ai.assign.chat,'');assert.deepEqual(ai.assign.chatSelections,['first']);assert.deepEqual(ai.assign.chatFallbacks,['first']);
+  assert.equal(ai.models.find(m=>m.id==='wrong').enabled,false);
+  assert.equal(Models.resolve(s,'image').id,'picture');
+  assert.equal(Models.resolve(s,'chat',{modelId:'first'}).model,'vendor/claude-sonnet');
+  assert.throws(()=>Models.saveAssignments(s,{chatFallbacks:['wrong']}),/能力不符/);
+  assert.throws(()=>Models.saveAssignments(s,{chat:'picture'}),/能力不符/);
+  assert.equal(Models.saveAssignments(s,{chat:'first'}).assign.chat,'first');
+});
+
+test('明确标为生图的渠道不因残留多选字段放行对话或转交原密钥',()=>{
+  const {s,ai,source}=fixture({kind:'chat',model:'my-relay/deepseek-v3'});
+  Object.assign(source,{kind:'image',kinds:['chat','image']});
+  Object.assign(ai.assign,{chatSelections:['first'],chatFallbacks:['first']});
+  S.defaults(s);
+  assert.equal(source.kind,'image');assert.equal(source.kinds,undefined);
+  assert.equal(source.key,'FAKE');
+  const model=ai.models[0],isolated=ai.sources.find(candidate=>candidate.id===model.sourceId);
+  assert.equal(isolated.kind,'chat');assert.equal(isolated.key,'');assert.equal(model.enabled,false);
+  assert.equal(ai.assign.chat,'');assert.deepEqual(ai.assign.chatSelections,[]);assert.deepEqual(ai.assign.chatFallbacks,[]);
+  assert.equal(Models.isPersonaChatModel(model,ai),false);
+  assert.throws(()=>Models.resolve(s,'chat',{modelId:model.id}),{code:'PROVIDER_UNCONFIGURED'});
+});

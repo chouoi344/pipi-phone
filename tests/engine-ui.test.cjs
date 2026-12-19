@@ -21,7 +21,11 @@ async function fixture(overrides={},timers={}) {
   nodes.set('#view',{dataset:{route:'providers'},querySelector:document.querySelector,querySelectorAll:document.querySelectorAll});
   class Events {constructor(url){this.url=url;this.readyState=0;this.listeners=new Map();events.push(this);}addEventListener(name,callback){this.listeners.set(name,callback);}close(){this.closed=true;this.readyState=2;}emit(name,data){if(name==='open')this.readyState=1;this.listeners.get(name)?.({data:JSON.stringify(data)});}}
   const P={uiIcon:name=>`<span data-test-icon="${name}"></span>`,esc:escape,getState:()=>state,icons:{back:'←',chevron:'›',add:'+'},toast:text=>toasts.push(text),refresh:()=>refreshes++,setState:next=>{state=next;},receiveState:next=>{state=next;},updateTyping:id=>calls.push({typing:id}),showView:(name,arg)=>calls.push({view:name,arg}),
-    api:async(route,body)=>{calls.push({route,body});if(route==='/api/engine/config')return structuredClone(config);if(route==='/api/engine/models/metadata'){const info=config.catalog?.[body.model]||{known:false,capabilities:['text','image','audio','tool_use'],maxContextTokens:0};return {timeoutSeconds:120,...info,capacity:{value:body.maxContextTokens||info.maxContextTokens||128000,source:body.maxContextTokens?'manual':info.maxContextTokens?'metadata':'fallback',recognized:!body.maxContextTokens&&!!info.maxContextTokens}};}if(route==='/api/engine/models/list')return {models:[{id:'unknown-chat',model:'unknown-chat',capabilities:['text'],maxContextTokens:0},{id:'gpt-4.1',model:'gpt-4.1',capabilities:['text','image','tool_use'],maxContextTokens:1047576,recommended:true}]};if(route==='/api/engine/models')config.ai=structuredClone(body.ai);
+    api:async(route,body)=>{calls.push({route,body});if(route==='/api/engine/config'){
+        const custom=config.ai.sources.find(source=>source.id==='custom');
+        if(custom&&!custom.kinds)custom.kind=config.ai.models.find(m=>m.sourceId===custom.id)?.kind||'chat';
+        return structuredClone(config);
+      }if(route==='/api/engine/models/metadata'){const info=config.catalog?.[body.model]||{known:false,capabilities:['text','image','audio','tool_use'],maxContextTokens:0};return {timeoutSeconds:120,...info,capacity:{value:body.maxContextTokens||info.maxContextTokens||128000,source:body.maxContextTokens?'manual':info.maxContextTokens?'metadata':'fallback',recognized:!body.maxContextTokens&&!!info.maxContextTokens}};}if(route==='/api/engine/models/list')return {models:[{id:'unknown-chat',model:'unknown-chat',capabilities:['text'],maxContextTokens:0},{id:'gpt-4.1',model:'gpt-4.1',capabilities:['text','image','tool_use'],maxContextTokens:1047576,recommended:true}]};if(route==='/api/engine/models')config.ai=structuredClone(body.ai);
       if(route==='/api/engine/models/card'){
         const next=structuredClone(config.ai),index=next.sources.findIndex(source=>source.id===body.source.id);
         if(index<0)next.sources.push(structuredClone(body.source));else Object.assign(next.sources[index],structuredClone(body.source));
@@ -806,7 +810,7 @@ test('engine UI models: hidden fields retain saved values for every non-chat cat
     const f=await fixture(),editor=editorHarness(f),old=modelEntry('saved',{kind,capabilities:[],voice:'keep-voice',protocol:kind==='stt'?'mimo-asr':'auto',...(kind==='image'&&{imageProtocol:'chat-image'})});
     f.config.ai.models=[old];await f.engine.refreshConfig();f.engine.editModel(old.id);
     assert.doesNotMatch(editor.current.html,/name="sourceId"|name="kind"|name="capabilities"|name="temperature"|name="maxTokens"|name="maxContextTokens"/);
-    if(kind==='tts'){assert.match(editor.current.html,/默认音色 ID（选填）/);assert.match(editor.current.html,/name="voice"/);assert.match(editor.current.html,/fish-audio/);assert.match(editor.current.html,/azure-tts/);}
+    if(kind==='tts'){assert.match(editor.current.html,/默认音色 ID（选填）/);assert.match(editor.current.html,/name="voice"/);assert.doesNotMatch(editor.current.html,/fish-audio|azure-tts|custom-http|qwen-tts|gpt-sovits|volcengine-tts/);}
     else assert.doesNotMatch(editor.current.html,/name="voice"/);
     if(kind==='image'){assert.match(editor.current.html,/出图方式/);assert.match(editor.current.html,/name="imageProtocol"/);}
     else assert.doesNotMatch(editor.current.html,/name="imageProtocol"/);
@@ -818,6 +822,19 @@ test('engine UI models: hidden fields retain saved values for every non-chat cat
     if(kind==='image')values.imageProtocol=old.imageProtocol;
     await editor.current.save({isConnected:true,values});const saved=f.calls.find(c=>c.route==='/api/engine/models').body.ai;
     assert.deepEqual(structuredClone(saved.models[0]),old);assert.deepEqual(structuredClone(saved.sources),f.config.ai.sources);
+  }
+});
+
+test('TTS only retains the saved legacy protocol in addition to the current choices',async()=>{
+  const old=['qwen','qwen-tts','fish-audio','azure-tts','custom-http','gpt-sovits','volcengine-tts'];
+  for(const protocol of old){
+    const f=await fixture(),editor=editorHarness(f);
+    f.config.ai.models=[modelEntry('saved',{kind:'tts',protocol,voice:'keep'})];
+    await f.engine.refreshConfig();f.engine.editModel('saved');
+    const html=editor.current.html;
+    assert.match(html,new RegExp('value="'+protocol+'"'));
+    for(const other of old)if(other!==protocol)assert.ok(!html.includes('value="'+other+'"'));
+    assert.match(html,/自动识别（推荐）/);
   }
 });
 
@@ -981,7 +998,7 @@ for(const [kind,source,options,expected] of [
   process.env.PIPI_PROVIDER_HOSTS=host;
   t.after(()=>{server.closeAllConnections();server.close();if(old==null)delete process.env.PIPI_PROVIDER_HOSTS;else process.env.PIPI_PROVIDER_HOSTS=old;});
   const f=await fixture(),ai=f.config.ai;
-  Object.assign(ai.sources[1],source,{baseUrl,kinds:[kind]});
+  Object.assign(ai.sources[1],source,{baseUrl,kind});
   ai.models=[modelEntry('current',{kind,...options})];ai.assign[kind]='current';
   await f.engine.refreshConfig();
   const card=providerCardHarness(f,kind);

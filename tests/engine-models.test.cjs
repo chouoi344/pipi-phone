@@ -12,9 +12,19 @@ test.beforeEach(t=>t.mock.method(require('../lib/engine/model-catalog.cjs'),'pub
 }));
 function state(){return {settings:{preset:{label:'原服务',baseUrl:'https://old.example/v1',model:'old-chat'},providers:{}},roles:[]};}
 function model(id,sourceId='custom',overrides={}){return {id,sourceId,model:id,kind:'chat',capabilities:['text'],maxContextTokens:0,temperature:null,maxTokens:null,timeoutSeconds:2,extraBody:{},voice:'alloy',...overrides};}
+function splitChannels(sources,entries){
+  const custom=sources.find(source=>source.id==='custom');
+  custom.kind='chat';
+  for(const model of entries){
+    if(model.kind==='chat'||model.sourceId!=='custom')continue;
+    model.sourceId='custom-'+model.kind;
+    if(!sources.some(item=>item.id===model.sourceId))sources.push({...custom,id:model.sourceId,kind:model.kind});
+  }
+  return sources;
+}
 function configured(url,entries=[model('main'),model('backup')]){
   const s=state();M.migrate(s);
-  M.save(s,{sources:[...M.sanitize(s.settings.ai).sources,{id:'custom',name:'隔离测试',baseUrl:url,key:SECRET,builtin:false}],models:entries,assign:{chat:'main',chatFallbacks:entries.some(x=>x.id==='backup')?['backup']:[],compress:'',caption:'',stt:'',tts:'',image:'',embedding:''}});
+  M.save(s,{sources:splitChannels([...M.sanitize(s.settings.ai).sources,{id:'custom',name:'隔离测试',baseUrl:url,key:SECRET,builtin:false}],entries),models:entries,assign:{chat:'main',chatFallbacks:entries.some(x=>x.id==='backup')?['backup']:[],compress:'',caption:'',stt:'',tts:'',image:'',embedding:''}});
   return s;
 }
 async function server(t,handler){
@@ -48,6 +58,7 @@ test('model defaults follow the provider protocol and explicit saved timeouts ta
   const sources=[...M.sanitize(initial).sources,{id:'custom',name:'隔离测试',baseUrl:'https://model.example/v1',key:SECRET,builtin:false}];
   const entries=[['chat','gpt-4.1-mini','chat','auto',120],['mimo','mimo-v2.5-asr','stt','auto',20],['whisper','whisper-1','stt','transcription',600],['omni','qwen3.8-omni-flash','stt','auto',45],['speech','tts-1','tts','auto',20],['minimax','speech-2.8-hd','tts','minimax',60],['breeze','breeze-tts-2','tts','auto',45],['photo','image-test','image','auto',120],['judge','jev-latest','decision','auto',5],['embed','embedding-test','embedding','auto',20],['rerank','reranker-test','rerank','auto',20]];
   const models=entries.map(([id,name,kind,protocol])=>model(id,'custom',{model:name,kind,protocol,timeoutSeconds:null}));
+  splitChannels(sources,models);
   const first=M.save(s,{sources,models,assign:initial.assign});
   for(const [id,,kind,,seconds] of entries){
     const saved=first.models.find(entry=>entry.id===id);
@@ -481,15 +492,16 @@ test('chat selections enforce four without truncating library or changing fallba
 test('decision and rerank can be saved as dedicated assignments',()=>{
   const s=configured('https://custom.example/v1'),input=M.sanitize(s.settings.ai);
   for(const kind of ['decision','rerank']){input.models.push(model(kind,'custom',{kind,capabilities:[]}));input.assign[kind]=kind;}
+  splitChannels(input.sources,input.models);
   M.save(s,input);assert.equal(s.settings.ai.assign.decision,'decision');assert.equal(s.settings.ai.assign.rerank,'rerank');
 });
 test('BreezeBlue list uses native header and model_id; unsupported native protocols never issue OpenAI requests',async t=>{
   const upstream=await server(t,(_,res)=>res.end(JSON.stringify([{model_id:'breeze-test',name:'Test'}]))),s=configured(upstream.url);
-  const source=s.settings.ai.sources.find(x=>x.id==='custom');source.template='breezeblue';source.kinds=['tts'];
+  const source=s.settings.ai.sources.find(x=>x.id==='custom');source.template='breezeblue';source.kind='tts';
   const result=await M.list(s,{sourceId:'custom',kind:'tts'});
   assert.equal(upstream.requests[0].headers['xi-api-key'],SECRET);assert.equal(upstream.requests[0].headers.authorization,undefined);
   assert.equal(result[0].model,'breeze-test');assert.equal(result[0].kind,'tts');
-  assert.throws(()=>M.resolve(s,'chat'),e=>e.code==='PROVIDER_PROTOCOL_UNSUPPORTED');
+  assert.throws(()=>M.resolve(s,'chat'),e=>e.code==='PROVIDER_UNCONFIGURED');
   for(const template of ['minimax','qwen'])await assert.rejects(()=>M.list(s,{sourceId:'custom',template,kind:'tts'}),e=>e.code==='PROVIDER_MODELS_UNAVAILABLE');
   assert.equal(upstream.requests.length,1);
 });
@@ -516,7 +528,8 @@ test('builtin model defaults cover all four station groups and respect deployer 
 test('新增用途补全全局默认，语音输入和语音条理解分别选择并保留手动设置',()=>{
   const s=configured('https://custom.example/v1');
   let input=M.sanitize(s.settings.ai);
-  const entry=(id,kind,name)=>model(id,'custom',{model:name,kind,capabilities:[]});
+  for(const kind of ['tts','stt','image'])input.sources.push({id:'custom-'+kind,kind,name:kind,baseUrl:'https://custom.example/v1',key:SECRET});
+  const entry=(id,kind,name)=>model(id,'custom-'+kind,{model:name,kind,capabilities:[]});
   input.models.push(entry('unknown','stt','unclassified'),entry('first','tts','first-tts'),entry('second','tts','second-tts'),
     entry('mimo','stt','mimo-v2.5-asr'),entry('omni','stt','qwen3.8-omni-flash'),entry('image','image','test-image'));
   M.save(s,input);

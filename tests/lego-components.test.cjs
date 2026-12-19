@@ -213,11 +213,11 @@ test('schedule + voice + selfie + outreach + memory components collaborate clean
   s.settings.timezone='UTC';
   S.apply(s,'role.save',{id:r.id,appearancePrompt:'黑长直，杏眼',voiceId:'sweet-voice-01',voiceMode:'often',schedulePrompt:'画师',outreachEnabled:true});
   M.save(s,{
-    sources:[...M.sanitize(s.settings.ai).sources,{id:'c',name:'mock',baseUrl:base,key:'K',template:'compatible',builtin:false}],
+    sources:[...M.sanitize(s.settings.ai).sources,...['chat','tts','image'].map(kind=>({kind,id:kind,name:'mock',baseUrl:base,key:'K',template:'compatible',builtin:false}))],
     models:[
-      {id:'chat',sourceId:'c',model:'mock-chat',kind:'chat',capabilities:['text','tool_use'],maxContextTokens:128000,temperature:null,maxTokens:null,timeoutSeconds:5,extraBody:{},voice:''},
-      {id:'tts',sourceId:'c',model:'mock-tts',kind:'tts',capabilities:[],maxContextTokens:0,temperature:null,maxTokens:null,timeoutSeconds:5,extraBody:{},voice:'alloy'},
-      {id:'img',sourceId:'c',model:'mock-img',kind:'image',capabilities:[],maxContextTokens:0,temperature:null,maxTokens:null,timeoutSeconds:5,extraBody:{},voice:''}
+      {id:'chat',sourceId:'chat',model:'mock-chat',kind:'chat',capabilities:['text','tool_use'],maxContextTokens:128000,temperature:null,maxTokens:null,timeoutSeconds:5,extraBody:{},voice:''},
+      {id:'tts',sourceId:'tts',model:'mock-tts',kind:'tts',capabilities:[],maxContextTokens:0,temperature:null,maxTokens:null,timeoutSeconds:5,extraBody:{},voice:'alloy'},
+      {id:'img',sourceId:'image',model:'mock-img',kind:'image',capabilities:[],maxContextTokens:0,temperature:null,maxTokens:null,timeoutSeconds:5,extraBody:{},voice:''}
     ],
     assign:{chat:'chat',chatSelections:['chat'],chatFallbacks:[],compress:'',caption:'',stt:'',tts:'tts',image:'img',embedding:'',decision:'',rerank:''}
   });

@@ -1143,16 +1143,6 @@ html[data-skin="moon"] .model-ui .edit-field-picker .pipi-picker-trigger .cell-t
 html[data-skin="moon"] .model-ui .model-test-head strong,
 html[data-skin="moon"] .model-ui .model-test-result-detail,
 html[data-skin="moon"] .model-ui .model-test-kv {color: var(--moon-ink)}
-html[data-skin="moon"] .model-ui .provider-kind-tag {
-  background: var(--moon-field);
-  border-color: var(--moon-line);
-  color: var(--moon-muted);
-}
-html[data-skin="moon"] .model-ui .provider-kind-tag[aria-pressed="true"] {
-  background: var(--moon-selected);
-  border-color: var(--moon-accent);
-  color: var(--moon-ink);
-}
 html[data-skin="moon"] .model-ui .provider-url-preview code {
   background: var(--moon-field);
   color: var(--moon-ink);
@@ -1180,8 +1170,6 @@ html[data-skin="moon"] .model-ui .provider-local-btn {
   background: #9c5905;
   color: #fff;
 }
-html[data-skin="moon"] body #overlay .choice-row small.choice-warning,
-html[data-skin="moon"] .model-ui .choice-warning {color: #8b5208}
 html[data-skin="moon"] .view .mh-row-val.is-paused {color: #9e4747;font-weight: 500}
 html[data-skin="moon"] .view .mh-row-val.is-unready {color: var(--moon-danger,#b23a3a);font-weight: 600}
 html[data-skin="moon"] #overlay .relay-result-banner {

@@ -30,7 +30,8 @@ function syntheticWav(){
 }
 for(const purpose of ['stt','voiceUnderstanding'])test(purpose+' keeps actual upstream 413 request bytes through counted and usage, without retry',async t=>{
   const f=await peer(t,413),state=configured(f.config.baseUrl),ai=M.sanitize(state.settings.ai),usage=[];
-  ai.models.push({id:'speech-limit-model',sourceId:'limit-fixture',kind:'stt',model:purpose==='stt'?'whisper-1':'gpt-audio-mini',protocol:purpose==='stt'?'transcription':'audio-chat',capabilities:[],maxContextTokens:0,extraBody:{},timeoutSeconds:10});
+  ai.sources.push({id:'speech',kind:'stt',name:'测试转写',...f.config});
+  ai.models.push({id:'speech-limit-model',sourceId:'speech',kind:'stt',model:purpose==='stt'?'whisper-1':'gpt-audio-mini',protocol:purpose==='stt'?'transcription':'audio-chat',capabilities:[],maxContextTokens:0,extraBody:{},timeoutSeconds:10});
   ai.assign[purpose]='speech-limit-model';M.save(state,ai);
   const error=await (purpose==='stt'?P.transcribe(state,syntheticWav(),{onUsage:row=>usage.push(row)}):P.understandVoice(state,syntheticWav(),{onUsage:row=>usage.push(row)})).then(()=>assert.fail('loopback HTTP413 must reject'),error=>error);
   assert.equal(error.code,'PROVIDER_REQUEST_TOO_LARGE');assert.equal(error.upstreamStatus,413);assert.equal(f.requests.length,1,'upstream 413 must not be retried');

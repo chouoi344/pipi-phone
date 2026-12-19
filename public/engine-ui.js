@@ -122,7 +122,7 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
   const select = (label,name,value,items) => window.PipiPicker.select(items.map(item=>[item.value,item.label]),value,{name,label});
   const field = (label,name,value='',type='text',hint='') => `<label class="form-field"><span class="field-label">${esc(label)}</span>${type==='textarea'?`<textarea name="${esc(name)}" maxlength="20000">${esc(value)}</textarea>`:`<input name="${esc(name)}" type="${type}" value="${esc(value)}" ${type==='password'?'autocomplete="new-password"':'autocomplete="off"'} ${type==='number'?'step="any"':''}>`}${hint?`<span class="field-help">${esc(hint)}</span>`:''}</label>`;
   const button = (title,action,primary=false,attrs='') => `<button type="button" class="${primary?'primary-btn weui-btn weui-btn_primary':'secondary-btn'}" data-engine-action="${action}" ${attrs}>${title}</button>`;
-  const modelOptions = (kind='chat',empty='跟随聊天模型',capability='') => [{value:'',label:empty},...ai().models.filter(model=>model.kind===kind&&(!capability||model.capabilities.includes(capability))).map(model=>({value:model.id,label:modelName(model)}))];
+  const modelOptions = (kind='chat',empty='跟随聊天模型',capability='') => [{value:'',label:empty},...ai().models.filter(model=>model.kind===kind&&(kind!=='chat'||window.PipiChatReadiness.isChatModel(model,ai().sources.find(source=>source.id===model.sourceId)))&&(!capability||model.capabilities.includes(capability))).map(model=>({value:model.id,label:modelName(model)}))];
   async function task(work) { try { await work(); } catch(error) { P().toast(error.message); } }
   // A chat receipt changes the phone revision, but not these model page settings.
   const modelPageKey=settings=>JSON.stringify([settings?.ai?.sources,settings?.modules?.compression,settings?.modules?.caption]);
@@ -936,8 +936,9 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
   }
   const modelProtocols={
     stt:[['transcription','OpenAI 语音转写'],['mimo-asr','MiMo 语音识别'],['qwen-omni','千问 Omni'],['audio-chat','音频对话']],
-    tts:[['openai-speech','OpenAI 语音合成'],['breezeblue','BreezeBlue'],['minimax','MiniMax'],['qwen-tts','千问语音合成'],['fish-audio','Fish Audio'],['volcengine-tts','火山引擎 TTS'],['gpt-sovits','GPT-SoVITS'],['elevenlabs','ElevenLabs'],['azure-tts','Azure 官方语音'],['custom-http','自定义 HTTP']]
+    tts:[['openai-speech','OpenAI 兼容语音'],['minimax','MiniMax'],['breezeblue','BreezeBlue'],['elevenlabs','ElevenLabs']]
   };
+  const legacyTtsLabels={qwen:'千问语音合成','qwen-tts':'千问语音合成','fish-audio':'Fish Audio','volcengine-tts':'火山引擎 TTS','gpt-sovits':'GPT-SoVITS','azure-tts':'Azure 官方语音','custom-http':'自定义 HTTP'};
   const imageProtocolOptions=[
     {value:'auto',label:'自动识别（推荐）'},
     {value:'openai-images',label:'标准图片接口'},
@@ -945,7 +946,12 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
     {value:'gemini-native-image',label:'Gemini 原生出图'},
     {value:'async-task',label:'异步任务轮询'}
   ];
-  const protocolOptions=kind=>[{value:'auto',label:'自动识别（按服务商与模型名）'},...(modelProtocols[kind]||[]).map(([value,label])=>({value,label}))];
+  function protocolOptions({kind,protocol}){
+    const options=[{value:'auto',label:kind==='tts'?'自动识别（推荐）':'自动识别（按服务商与模型名）'},
+      ...modelProtocols[kind].map(([value,label])=>({value,label}))];
+    if(kind==='tts'&&Object.prototype.hasOwnProperty.call(legacyTtsLabels,protocol))options.push({value:protocol,label:legacyTtsLabels[protocol]});
+    return options;
+  }
   function modelNumber(value,min,max,label,integer=false) {
     const number=Number(value);
     if(!Number.isFinite(number)||number<min||number>max||integer&&!Number.isSafeInteger(number)){
@@ -975,7 +981,7 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
     const defaultVoice=tts?field('默认音色 ID（选填）','voice',model.voice||'','text','好友未单独设置音色时使用此默认音色'):'';
     const capacity=chat?field('上下文容量','maxContextTokens',model.maxContextTokens??0,'number','0 = 自动识别')+'<p class="model-capacity-status" id="model-capacity-status" role="status">正在读取容量…</p>':'';
     const parameters=`<label class="form-field"><span class="field-label">${onConfirm?'请求参数（JSON）':'额外参数（JSON）'}</span><textarea name="extraBody">${esc(JSON.stringify(model.extraBody||{},null,2))}</textarea></label>`;
-    const advanced=(modelProtocols[model.kind]?select('调用方式','protocol',model.protocol||'auto',protocolOptions(model.kind)):'')+(chat?field('温度','temperature',model.temperature??'','number','留空使用服务商默认值')+field('最大回复长度','maxTokens',model.maxTokens??'','number','留空自动，单位为 Token'):'')+field('超时（秒）','timeoutSeconds',model.timeoutSeconds??'','number','留空使用默认超时')+parameters;
+    const advanced=(modelProtocols[model.kind]?select('调用方式','protocol',model.protocol||'auto',protocolOptions(model)):'')+(chat?field('温度','temperature',model.temperature??'','number','留空使用服务商默认值')+field('最大回复长度','maxTokens',model.maxTokens??'','number','留空自动，单位为 Token'):'')+field('超时（秒）','timeoutSeconds',model.timeoutSeconds??'','number','留空使用默认超时')+parameters;
     const modelName=fixedName?`<div class="form-field"><span class="field-label">模型 ID</span><span>${esc(model.model)}</span><input type="hidden" name="model" value="${esc(model.model)}"></div>`:field('模型名称','model',model.model);
     const body=identity+`<div class="model-edit-group">${modelName}${imageMethod}${defaultVoice}${capabilities}${capacity}</div><details class="engine-details model-parameters"><summary>${onConfirm?'更多参数（一般无需修改）':'更多参数'}</summary><div class="model-edit-group">${advanced}</div></details>`;
     const open=onConfirm?P().openModal:nested?P().openNestedPage:P().openPage;
@@ -985,6 +991,7 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
       if(!extraBody||Array.isArray(extraBody)||typeof extraBody!=='object')throw new Error('额外参数应为 JSON 对象');
       if(JSON.stringify(extraBody).length>32768)throw new Error('额外参数最多 32768 字符');
       const name=values.model.trim();if(!name)throw new Error('请填写模型名称');
+      if(chat&&window.PipiChatReadiness?.NON_CHAT_RE?.test(name))throw new Error('该型号不能用于对话，请检查模型名称和渠道分类');
       const next={...model,model:name,extraBody};
       next.timeoutSeconds=values.timeoutSeconds===''?null:modelNumber(values.timeoutSeconds,1,600,'超时');
       if(modelProtocols[model.kind])next.protocol=values.protocol;

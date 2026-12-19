@@ -251,9 +251,9 @@ test('F-70/F-71 浏览器实发、等待、部分失败和重启后重试只补�
     process.env.ALLOW_PRIVATE_PROVIDERS='1';
     await new Promise(resolve=>provider.listen(0,'127.0.0.1',resolve));
     const ai=models.sanitize(state.settings.ai),baseUrl='http://127.0.0.1:'+provider.address().port+'/v1';
-    const model=kind=>({id:kind,kind,model:kind,sourceId:'local-fixture',capabilities:kind==='chat'?['text','tool_use']:[],
+    const model=kind=>({id:kind,kind,model:kind,sourceId:kind,capabilities:kind==='chat'?['text','tool_use']:[],
       maxContextTokens:128000,temperature:null,maxTokens:null,timeoutSeconds:30,extraBody:{}});
-    models.save(state,{sources:[...ai.sources,{id:'local-fixture',name:'本机模拟',baseUrl,key:randomUUID(),builtin:false}],
+    models.save(state,{sources:[...ai.sources,...['chat','image'].map(kind=>({id:kind,kind,name:'本机模拟',baseUrl,key:randomUUID(),builtin:false}))],
       models:[model('chat'),model('image')],assign:{...ai.assign,chat:'chat',image:'image'}});
     R.apply(state,'selfie',{stylePrompt:style});
     browser=await chromium.launch({headless:true,executablePath:process.env.PIPI_BROWSER_EXECUTABLE});

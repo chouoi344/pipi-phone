@@ -20,10 +20,10 @@ for(const scenario of [
     const ai=Models.sanitize(s.settings.ai);
     const models=[{id:'vision',sourceId:'fixture',kind:'chat',model:'vision',capabilities:['text','image']}];
     if(scenario.image!=='missing'){
-      models.push({id:'draw',sourceId:'fixture',kind:'image',model:'draw',enabled:scenario.image==='ready',capabilities:[]});
+      models.push({id:'draw',sourceId:'image',kind:'image',model:'draw',enabled:scenario.image==='ready',capabilities:[]});
     }
     Models.save(s,{
-      sources:[...ai.sources,{id:'fixture',name:'模拟渠道',baseUrl:'https://isolated.invalid/v1',key:'fixture-only'}],
+      sources:[...ai.sources,...models.map(({kind,sourceId})=>({id:sourceId,kind,name:'模拟渠道',baseUrl:'https://isolated.invalid/v1',key:'fixture-only'}))],
       models,assign:{...ai.assign,chat:'vision',caption:'vision',image:scenario.image==='missing'?'':'draw'}
     });
     assert.equal(Moments.canAttachPhoto(s,roleId),true);

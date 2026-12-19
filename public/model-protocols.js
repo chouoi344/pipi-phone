@@ -3,7 +3,7 @@
 (()=>{
   const protocols=['openai-compatible','anthropic-native','gemini-native','openai-responses'];
   const httpVoices=['fish-audio','volcengine-tts','gpt-sovits','elevenlabs','azure-tts','custom-http'];
-  const ttsProtocols=['auto','openai-speech','breezeblue','minimax','qwen-tts',...httpVoices];
+  const ttsProtocols=['auto','openai-speech','breezeblue','minimax','qwen-tts','qwen',...httpVoices];
   const sttProtocols=['auto','transcription','mimo-asr','qwen-omni','audio-chat'];
   const imageProtocols=['auto','openai-images','chat-image','gemini-native-image','async-task'];
   const kinds=['chat','image','tts','stt','embedding','rerank'];
@@ -37,6 +37,14 @@
     ['custom-http','自定义 HTTP','',['tts'],{description:'通过额外参数 path 指定相对路径，fields 映射文字、音色和模型字段。'}],
     ['rerank-api','自定义重排序','',['rerank']]
   ].map(([id,name,base,kinds=['chat'],extra])=>({id,name,base,kinds,protocol:protocols[0],...(httpVoices.includes(id)&&{ttsProtocol:id}),...extra}));
+  // The full registry remains available to existing channels and backups.
+  const newTemplates={
+    image:['compatible','openai','gemini-native','wanx'],
+    tts:['compatible','minimax','breezeblue','elevenlabs'],
+    stt:['compatible','qwen','silicon','mimo'],
+    embedding:['compatible','silicon'],
+    rerank:['compatible','silicon']
+  };
   function selectImage({imageProtocol='auto',template,protocol}){
     if(!imageProtocols.includes(imageProtocol))throw new Error('生图协议无效');
     if(imageProtocol!=='auto')return imageProtocol;
@@ -58,7 +66,7 @@
   function ttsTemplate(model,source){
     if(httpVoices.includes(model.protocol))return model.protocol;
     if((!model.protocol||model.protocol==='auto')&&httpVoices.includes(source.template))return source.template;
-    return ({'openai-speech':'compatible',breezeblue:'breezeblue',minimax:'minimax','qwen-tts':'qwen'})[model.protocol]
+    return ({'openai-speech':'compatible',breezeblue:'breezeblue',minimax:'minimax','qwen-tts':'qwen',qwen:'qwen'})[model.protocol]
       || (/^breeze-tts/i.test(model.model)?'breezeblue':source.template);
   }
   function audioPath({kind,model='',template,voice='',voiceProtocol,baseUrl='',extraBody={}}){
@@ -124,7 +132,7 @@
     for(const item of Object.values(object))if(item&&typeof item==='object')freeze(item);
     return Object.freeze(object);
   }
-  const api=freeze({protocols,ttsProtocols,sttProtocols,httpVoices,imageProtocols,kinds,templates,preview,listTimeout,selectImage,speechProtocol,ttsTemplate,audioPath});
+  const api=freeze({protocols,ttsProtocols,sttProtocols,httpVoices,imageProtocols,kinds,templates,newTemplates,preview,listTimeout,selectImage,speechProtocol,ttsTemplate,audioPath});
   if(typeof module==='object')module.exports=api;
   else window.PipiModelProtocols=api;
 })();

@@ -9,8 +9,8 @@ function fixture(base='https://configured.invalid/v1'){
   for(const module of R.modules)if(module.settings.some(field=>field.key==='enabled'))R.apply(s,module.id,{enabled:false});
   R.apply(s,'memory',{enabled:true,autoExtract:false});s.settings.modules.memory.summaryModelId='old-memory';
   const ai=M.sanitize(s.settings.ai),models=['main','helper','old-compress','old-memory'].map(id=>({id,sourceId:'local',model:id,kind:'chat',capabilities:['text'],maxContextTokens:128000,temperature:null,maxTokens:null,timeoutSeconds:2,extraBody:{},voice:''}));
-  models.push({id:'old-score',sourceId:'local',model:'jev-test',kind:'decision',protocol:'system-one',capabilities:[],maxContextTokens:0,temperature:null,maxTokens:null,timeoutSeconds:2,extraBody:{},voice:''});
-  M.save(s,{sources:[...ai.sources,{id:'local',name:'本机合成模型',baseUrl:base,key:'NO_REAL_KEY',template:'compatible',builtin:false}],models,assign:{...ai.assign,chat:'main',background:'helper',compress:'old-compress',decision:'old-score',chatSelections:['main'],chatFallbacks:[]}});
+  models.push({id:'old-score',sourceId:'score',model:'jev-test',kind:'decision',protocol:'system-one',capabilities:[],maxContextTokens:0,temperature:null,maxTokens:null,timeoutSeconds:2,extraBody:{},voice:''});
+  M.save(s,{sources:[...ai.sources,...['chat','decision'].map(kind=>({kind,id:kind==='chat'?'local':'score',name:'本机合成模型',baseUrl:base,key:'NO_REAL_KEY',template:'compatible',builtin:false}))],models,assign:{...ai.assign,chat:'main',background:'helper',compress:'old-compress',decision:'old-score',chatSelections:['main'],chatFallbacks:[]}});
   return {s,r:s.roles[0]};
 }
 async function provider(t){

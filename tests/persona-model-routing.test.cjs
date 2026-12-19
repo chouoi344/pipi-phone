@@ -120,7 +120,7 @@ test('P1 全量保存删专属模型后清理好友和人设，私聊和普通�
   await action('rolePersona.save',{id,modelId:'new-invalid'},400);
   for(const invalid of ['missing','disabled','wrong-kind']){
     const s=read(),friend=S.role(s,roleId),item=s.rolePersonas.find(p=>p.id===id);
-    if(invalid!=='missing')s.settings.ai.models.push({...ai.models[0],id:'old',sourceId:'personal',model:'old-chat',
+    if(invalid!=='missing')s.settings.ai.models.push({...ai.models[0],id:'old',sourceId:invalid==='wrong-kind'?'pipi-voice':'personal',model:'old-chat',
       enabled:invalid!=='disabled',kind:invalid==='wrong-kind'?'tts':'chat'});
     friend.personaModel=true;friend.modelId=item.modelId='old';
     const shown=S.role(S.publicState(s),roleId);
@@ -139,6 +139,12 @@ test('P1 全量保存删专属模型后清理好友和人设，私聊和普通�
     await action('rolePersona.save',{id,modelId:'personal',syncFriends:true});
     assert.equal(S.role(read(),roleId).personaModel,true);
     Object.assign(config.models.at(-1),change);
+    if(change.kind==='tts'){
+      // A direct category change on a chat source is rejected before editing any references.
+      await api('/api/engine/models',{ai:config},400);
+      assert.equal(S.role(read(),roleId).modelId,'personal');
+      config.models.at(-1).sourceId='pipi-voice';
+    }
     await api('/api/engine/models',{ai:config});
     const saved=read();
     assert.equal(S.role(saved,roleId).modelId,'');assert.equal(S.role(saved,roleId).personaModel,undefined);

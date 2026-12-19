@@ -2,9 +2,19 @@
 'use strict';
 (() => {
   // Shared with the server. A fallback is a retry target, never a primary.
-  // Match model families at token boundaries, including vendor-prefixed IDs.
-  // A vision-capable chat model is still chat. Input modalities alone never disqualify it.
-  const NON_CHAT_RE=/(?:^|[-_./\s\\:：|@【】\[\]（）()])(?:(?:flux|midjourney|sdxl|stable[-_]diffusion|wanx|cogview|kolors|seedream|imagen|qwen[-_]image|gpt[-_]image|embedding)|(?:tts|stt|asr|audio-preview|transcribe|whisper|embed|moderation|guard|dall-?e|sora|veo\d*|cosyvoice|paraformer|sensevoice|realtime|image|imagegen|imagine|speech|video|music)(?:$|[-_./\s\\:：|@【】\[\]（）()\d]))|rerank/i;
+  // Dedicated families override conflicting directory flags. Some identifiers
+  // append a variant directly, e.g. SenseVoiceSmall, VoxCPM and FluxDev.
+  const separator=/[-_./\s\\:：|@【】\[\]（）()]/.source;
+  const family=/flux|midjourney|sdxl|stable[-_]?diffusion|wanx|cogview|kolors|seedream|imagen|qwen[-_]?image|gpt[-_]?image|embedding|sense[-_]?voice|paraformer|cosy[-_]?voice|eleven[_-]|fishaudio|fish[-_]?speech|kokoro|chat[-_]?tts|f5[-_]?tts|vox(?:cpm|box|tts)|whisper|transcribe/;
+  const token=/tts|stt|asr|embed|bge|bce|m3e|fish|vox|moderation|guard|dall[-_]?e|sora|veo\d*|image|imagegen|imagine|speech|video|music/;
+  const NON_CHAT_RE=new RegExp('(?:^|'+separator+')(?:(?:'+family.source+')|(?:'+token.source+')(?:$|'+separator+'|\\d))|rerank','i');
+  const ambiguousAudio=new RegExp('(?:^|'+separator+')(?:realtime|audio[-_]preview)(?:$|'+separator+'|\\d)','i');
+  const audioChat=new RegExp('(?:^|'+separator+')gpt[-_](?:4o(?:[-_]mini)?[-_]audio[-_]preview|audio(?:[-_]mini)?)(?:$|'+separator+')','i');
+  function nonChat(name,discovery,declaredChat=false){
+    if(NON_CHAT_RE.test(name))return true;
+    if(!ambiguousAudio.test(name)||audioChat.test(name))return false;
+    return !(declaredChat||discovery?.source==='provider'&&discovery.model===name&&discovery.chatText===true);
+  }
   const validName=name=>typeof name==='string'&&name.trim()!==''&&name.length<=200&&!/[\x00-\x1f\x7f]/.test(name);
   function supportsKind(source,kind){
     if(!source)return false;
@@ -13,7 +23,7 @@
   }
   function isChatModel(model,source){
     return model?.kind==='chat'&&(model.type===undefined||model.type==='chat')&&
-      validName(model.model)&&!NON_CHAT_RE.test(model.model)&&supportsKind(source,'chat')&&source.template!=='breezeblue';
+      validName(model.model)&&!nonChat(model.model,model.discovery)&&supportsKind(source,'chat')&&source.template!=='breezeblue';
   }
   // Only an omitted field carries the legacy default. An explicit empty
   // capability list or a non-chat type must survive normalization.
@@ -56,7 +66,7 @@
     }
     return '';
   }
-  const api={supportsKind,isChatModel,status,validName,validKey,withDefaults,NON_CHAT_RE,voiceModelId};
+  const api={supportsKind,isChatModel,status,validName,validKey,withDefaults,nonChat,audioChat,NON_CHAT_RE,voiceModelId};
   if(typeof module==='object')module.exports=api;
   else window.PipiChatReadiness=api;
 })();

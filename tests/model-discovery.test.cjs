@@ -230,3 +230,23 @@ test('provider limits override built-in limits, unknown aliases can declare an u
   assert.equal(b.capacity.value,4096);assert.equal(b.capacity.inputOnly,true);assert.equal(b.capacity.maxOutputTokens,256);
   assert.equal(c.capacity.maxOutputTokens,16384);
 });
+
+test('音频对话名称和明确文本输出的对话声明贯穿发现、保存与重载，不能给专用模型越权',async t=>{
+  const declaration={supports_chat:true,output_modalities:['audio','text'],input_modalities:['text','audio']};
+  const valid=['gpt-4o-audio-preview','openai/gpt-4o-mini-audio-preview-2024-12-17','vendor/realtime-preview','relay/audio-preview'];
+  const entries=[valid[0],{id:valid[1],type:'audio'},...valid.slice(2).map(id=>({id,type:'audio',...declaration})),
+    {id:'deny-audio-preview',supports_chat:true,output_modalities:['audio']},{id:'x-realtime',supports_chat:false,output_modalities:['text']},
+    {id:'gpt-4o-mini-audio-preview',kind:'stt',...declaration},
+    ...['whisper-1','FunAudioLLM/SenseVoiceSmall','eleven_multilingual_v2','tts-1','BAAI/bge-m3','gpt-image-1'].map(id=>({id,...declaration}))];
+  const rows=await list(t,entries);
+  assert.deepEqual(rows.map(x=>x.model),valid);
+  for(const item of rows){
+    const state=saved(item),snapshot=structuredClone(state);
+    assert.equal(Models.resolve(snapshot).model,item.model);
+    assert.equal((await Models.resolveChat(snapshot)).model,item.model);
+    Models.save(snapshot,Models.sanitize(snapshot.settings.ai));
+    assert.equal(Models.isPersonaChatModel(snapshot.settings.ai.models[0],snapshot.settings.ai),true);
+  }
+  assert.throws(()=>saved(rows[2],{model:'alias/realtime'}),/不能用于对话/);
+  assert.throws(()=>saved(rows[2],{model:'eleven_multilingual_v2'}),/不能用于对话/);
+});

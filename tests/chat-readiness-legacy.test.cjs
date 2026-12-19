@@ -58,7 +58,13 @@ test('legacy defaults do not bypass the background job mock exclusion or backup 
     assert.equal(Models.hasReadyChatModel(s,{skipMock:true}),false);
   }
   S.defaults(s);
-  for(const fields of [{type:'image'},{model:''},{capabilities:[]}]){
+  const old=S.backupState(s);
+  old.settings.ai.models=[{id:'first',sourceId:'old-site',model:'old-chat',type:'image'}];
+  const {settings:{ai}}=S.validateBackup({format:'pipi-phone',version:1,state:old},s);
+  const isolated=ai.models[0];
+  assert.equal(isolated.enabled,false);assert.equal(ai.assign.chat,'');
+  assert.equal(ai.sources.find(x=>x.id===isolated.sourceId).key,'');
+  for(const fields of [{kind:'chat',type:'image'},{model:''},{capabilities:[]}]){
     const input=S.backupState(s);
     input.settings.ai.models=[{id:'first',sourceId:'old-site',model:'old-chat',...fields}];
     assert.throws(()=>S.validateBackup({format:'pipi-phone',version:1,state:input},s),/模型/);

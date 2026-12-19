@@ -95,9 +95,9 @@
   const sourceFor=id=>ai().sources.find(item=>item.id===id);
   const chatCandidate=model=>Chat()?.isChatModel?.(model,sourceFor(model.sourceId));
   const catalogFor=(kind,rows)=>rows.filter(item=>(!item.kind||item.kind===kind)&&
-    (kind!=='chat'||Chat()?.validName?.(item.model)&&!Chat().NON_CHAT_RE.test(item.model)));
+    (kind!=='chat'||Chat()?.validName?.(item.model)&&!Chat().nonChat(item.model,item.discovery)));
   const brand=source=>{const list=getTemplates();return list.find(item=>item.id===source.template)||list.find(item=>item.base&&item.base===source.baseUrl)||list[0];};
-  const mark=template=>`<span class="source-mark"${template.tint?` style="background:${template.tint};color:${template.ink||'#333'}"`:''}>${template.wordmark?esc(template.wordmark):icon(template.icon||'connection')}</span>`;
+  const mark=template=>`<span class="source-mark${template.wordmark?.length>=4?' source-mark-long':''}"${template.tint?` style="background:${template.tint};color:${template.ink||'#333'}"`:''}>${template.wordmark?esc(template.wordmark):icon(template.icon||'connection')}</span>`;
   const input=(label,name,value='',placeholder='',type='text',mode='')=>`<label class="edit-field"><span>${esc(label)}</span><input name="${name}" type="${type}" value="${esc(value)}" placeholder="${esc(placeholder)}" autocomplete="${type==='password'?'new-password':'off'}" spellcheck="false" ${mode}></label>`;
   const modelId=()=>crypto.randomUUID();
   async function run(work){try{await work();}catch(error){P().toast(error.message);}}

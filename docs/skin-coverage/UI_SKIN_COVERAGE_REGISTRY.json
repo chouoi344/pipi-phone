@@ -1,6 +1,6 @@
 {
   "formatVersion": 3,
-  "generatedAt": "2026-12-19T20:46:20.429Z",
+  "generatedAt": "2026-12-19T20:58:16.187Z",
   "projectVersion": "0.16.3",
   "sourceRoot": ".",
   "scope": "Current browser source (public + src/web); Android bundled copies excluded from source totals. Active engine schema metadata and CSS skin coverage audit included.",
@@ -129306,8 +129306,8 @@
     },
     {
       "file": "public/model-protocols.js",
-      "bytes": 9945,
-      "sha256": "ee633639fb4032a6ba2a4d8cd36358f097a4585b3dc56a555077c962248bf6b6",
+      "bytes": 10074,
+      "sha256": "cc6be9bc700cd32105300906114b6467a8b13e25073698f5fb14ec4c49eb0627",
       "records": 0
     },
     {

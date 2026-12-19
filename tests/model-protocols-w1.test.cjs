@@ -171,6 +171,24 @@ test('语音预览与录音调用共用同一路径，显式模型协议不受�
   assert.equal(Routes.preview(tts).path,'/text-to-speech/name%2F2?output_format=mp3&delivery=sync');
   assert.equal(Routes.preview({...tts,voiceProtocol:'openai-speech'}).path,'/audio/speech');
 });
+for(const template of ['groq','anthropic','openrouter','gitee'])test(template+' 退出新增列表后，旧对话渠道仍可加载、改名、调用和删除',async t=>{
+  const protocol=template==='anthropic'?'anthropic-native':'openai-compatible';
+  assert.equal(Routes.templates.find(item=>item.id===template).protocol,protocol);
+  const f=await fixture(t,res=>res.end(JSON.stringify(response(protocol,false))));
+  const s=state(f.baseUrl+'/v1',protocol,{stream:false});
+  s.settings.ai.sources[0].template=template;
+  assert.equal(M.sanitize(M.migrate(s)).sources.find(item=>item.id==='src').template,template);
+  M.saveCard(s,{kind:'chat',source:{id:'src',name:'改名'},expectedExisting:true,updates:[]});
+  const saved=s.settings.ai.sources.find(item=>item.id==='src');
+  assert.deepEqual([saved.name,saved.template,saved.protocol],['改名',template,protocol]);
+  const result=await M.call(s,{messages:[{role:'user',content:'测试'}],retry:false});
+  assert.equal(result.message.content,'已收到。');
+  assert.deepEqual(f.requests.map(req=>req.url),[template==='anthropic'?'/v1/messages':'/v1/chat/completions']);
+  M.removeSource(s,'src');
+  assert.ok(!s.settings.ai.sources.some(item=>item.id==='src'));
+  assert.ok(!s.settings.ai.models.some(item=>item.sourceId==='src'));
+  assert.equal(s.settings.ai.assign.chat,'');
+});
 test('普通渠道单用途，旧字段不能扩展分类，同址渠道分别保存，换址只清本渠道密钥',()=>{
   const s=state('https://example.invalid/v1','anthropic-native');
   const ai=M.sanitize(M.migrate(s)),src=ai.sources.find(x=>x.id==='src');

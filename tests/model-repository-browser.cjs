@@ -8,7 +8,7 @@ const baseUrl='https://example.invalid/v1';
 const kinds=['chat','tts','image','stt','embedding','rerank'];
 const sourceId=kind=>kind==='chat'?'alpha':'alpha-'+kind;
 const expectedTemplates={
-  chat:['compatible','deepseek','openai','gemini','groq','gemini-native','qwen','silicon','anthropic','ark','glm','moonshot','minimax','openrouter','gitee','ollama'],
+  chat:['compatible','deepseek','openai','gemini','gemini-native','qwen','silicon','ark','glm','moonshot','minimax','ollama'],
   image:['compatible','openai','gemini-native','wanx'],tts:['compatible','minimax','breezeblue','elevenlabs'],
   stt:['compatible','qwen','silicon','mimo'],embedding:['compatible','silicon'],rerank:['compatible','silicon']
 };
@@ -556,6 +556,9 @@ test('地址保护、清除密钥、两窗口冲突、未完成渠道、保存�
   }
   const before=writes.length;
   await view('[data-provider-add]').tap();await page.locator('#overlay [data-template=compatible]').tap();
+  await view('[data-provider-form] [name=protocol] + .pipi-picker-trigger').tap();
+  await page.locator('[data-picker-option]').filter({hasText:'Anthropic 原生 (Claude)'}).tap();
+  assert.equal(await view('[data-provider-form] [name=protocol]').inputValue(),'anthropic-native');
   await view('[data-provider-form] [name=name]').fill('半成品');
   await view('[data-provider-form] [name=name]').blur();
   assert.equal(await view('[data-provider-error]:visible').count(),0);
@@ -656,6 +659,16 @@ test('六栏新增模板、独立渠道、语音调用方式、主聊与回退�
     await tab(kind);await tap('[data-provider-add]');
     const choices=loc('#overlay [data-template]');await choices.first().waitFor();
     assert.deepEqual(await choices.evaluateAll(list=>list.map(item=>item.dataset.template)),expectedTemplates[kind]);
+    if(kind==='chat'){
+      assert.deepEqual(await choices.locator('strong').allTextContents(),['OpenAI 兼容','DeepSeek','OpenAI','Gemini','Google Gemini','通义千问',
+        '硅基流动','火山方舟（豆包）','智谱 GLM','Moonshot Kimi','MiniMax','Ollama']);
+      if(process.env.PIPI_W1_FIX_SHOTS)await choices.evaluateAll(rows=>{
+        const body=rows[0].closest('.modal-body'),box=body.getBoundingClientRect();
+        // Center the rows from OpenAI through Ollama between the sheet edges.
+        body.scrollTop+=(rows[2].getBoundingClientRect().top+rows[rows.length-1].getBoundingClientRect().bottom-box.top-box.bottom)/2;
+      });
+      await shot('1-add-provider');
+    }
     if(kind==='stt')await checkMiMo(page);
     await shot(names[kind]);await close();
   }

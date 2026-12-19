@@ -288,7 +288,7 @@ async function run() {
         }
         const results=page.locator('#overlay .provider-choice:visible');
         const all=await results.count();
-        assert.ok(all>1);
+        assert.equal(all,12);
         await search.fill('不存在的测试项');
         await page.locator('.provider-empty').waitFor();
         assert.equal(await results.count(),0);

@@ -251,9 +251,9 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
     allowProfile:['更换自己的资料','偶尔更新自己的签名、拍一拍或封面']
   };
   const FN_FRIENDLY_HINTS={
-    'segments.maxSegments':'即使按句切出很多条，也会自动合并到不超过该条数，防止刷屏。',
-    'selfie.defaultSize':'实际出图尺寸受所选生图模型支持范围限制'
+    'segments.maxSegments':'即使按句切出很多条，也会自动合并到不超过该条数，防止刷屏。'
   };
+
   function outreachPresetId(vals){
     const hit=OUTREACH_PRESETS.find(p=>Number(vals.minIdleMinutes)===p.minIdleMinutes&&Number(vals.maxIdleMinutes)===p.maxIdleMinutes&&Number(vals.dailyMaxPerRole)===p.dailyMaxPerRole);
     return hit?hit.id:'';

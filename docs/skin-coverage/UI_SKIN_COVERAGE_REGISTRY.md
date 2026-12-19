@@ -1,6 +1,6 @@
 # 全站 UI 元素与新皮肤验收总清单
 
-源码版本：0.16.3。生成时间：2026-12-19T20:46:20.429Z。本文件与同名 JSON 由 docs/skin-coverage/build-ui-registry.cjs 只读提取生成。
+源码版本：0.16.3。生成时间：2026-12-19T20:58:16.187Z。本文件与同名 JSON 由 docs/skin-coverage/build-ui-registry.cjs 只读提取生成。
 
 这是一份静态源码实例清单。每个模板节点、弹层调用、控件辅助函数调用、图标资源与引用都有独立 ID 和精确行列；循环列表记录模板及数据展开规则，不能把会随好友/消息数量变化的页面写成固定 DOM 总数。这里的数量可复算，静态列入清单不代表手机画面已经通过验收。
 
@@ -5020,7 +5020,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/local-cache.js | 47164 | 3 | 32d5a8f66d107d4e52507e4941b06f157e7e5af1d79260098ec3c2b635ab6c83 |
 | public/message-limit.js | 914 | 1 | 76f3ea07c033cea218799af4032b661a25b9ab3e56cdcf99600aa9f17ef7d8dd |
 | public/message-pages.js | 9601 | 0 | 7aa45141e742dce143e8db3eec4431bac0b207d2c02cf5e8646169a33208e495 |
-| public/model-protocols.js | 9945 | 0 | ee633639fb4032a6ba2a4d8cd36358f097a4585b3dc56a555077c962248bf6b6 |
+| public/model-protocols.js | 10074 | 0 | cc6be9bc700cd32105300906114b6467a8b13e25073698f5fb14ec4c49eb0627 |
 | public/model-settings.css | 44538 | 0 | 51abf2b504e91fb3954a63181abb446cd8398e5d981b9e3c5e86e1e0a39d6ed1 |
 | public/model-settings.js | 105683 | 171 | cb7da985d3ce46dc36c6d209af5939645c26e480f3a665c8633d2f6e32e7760f |
 | public/moment-visibility.js | 700 | 0 | b30a11f2977bb1ff45449788f45b67c65f11b225cafc8e7ebbf6a702d71c8f82 |

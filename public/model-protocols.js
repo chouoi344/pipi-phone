@@ -39,6 +39,7 @@
   ].map(([id,name,base,kinds=['chat'],extra])=>({id,name,base,kinds,protocol:protocols[0],...(httpVoices.includes(id)&&{ttsProtocol:id}),...extra}));
   // The full registry remains available to existing channels and backups.
   const newTemplates={
+    chat:['compatible','deepseek','openai','gemini','gemini-native','qwen','silicon','ark','glm','moonshot','minimax','ollama'],
     image:['compatible','openai','gemini-native','wanx'],
     tts:['compatible','minimax','breezeblue','elevenlabs'],
     stt:['compatible','qwen','silicon','mimo'],

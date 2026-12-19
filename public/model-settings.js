@@ -266,7 +266,7 @@
     return (settings?.models||[]).filter(model=>{
       if(kind&&model.kind!==kind)return false;
       const source=sources.get(model.sourceId);
-      if(!source?.baseUrl||!source.keySet||source.enabled===false||model.enabled===false||!model.model)return false;
+      if(!source?.baseUrl||!source.keySet&&!source.noKeyReady||source.enabled===false||model.enabled===false||!model.model)return false;
       if(model.kind==='chat')return globalThis.window?.PipiChatReadiness?.status?.({sources:[source],models:[model],assign:{chat:model.id}})?.ready===true;
       return categories.some(item=>item.id===model.kind);
     });
@@ -280,7 +280,7 @@
   }
   function inventory(){
     const byKind=new Map(categories.map(item=>[item.id,[]]));
-    for(const model of ai().models)if(model.enabled!==false)byKind.get(model.kind)?.push(model);
+    for(const model of availableModels(ai()))byKind.get(model.kind)?.push(model);
     return byKind;
   }
   // The same saved model may appear in both lists. Resolve it once, including
@@ -1126,11 +1126,11 @@
   }
   function captureDrafts(){
     return [...drafts.values()].map(draft=>{
-      const {id,name,baseUrl,builtin,template,kinds,keySet,keyRevision}=draft.source;
+      const {id,name,baseUrl,builtin,template,kinds,keySet,keyRevision,protocol,allowNoKey,noKeyReady,localAccessPending}=draft.source;
       const {name:editedName,baseUrl:editedUrl,clearKey,key}=draft.fields;
       const needsKey=Boolean(key||draft.needsKey);
       const visible=draft.kind===category&&id===expanded;
-      return {source:{id,name,baseUrl,builtin,template,kinds,keySet,keyRevision},kind:draft.kind,isNew:draft.isNew,
+      return {source:{id,name,baseUrl,builtin,template,kinds,keySet,keyRevision,protocol,allowNoKey,noKeyReady,localAccessPending},kind:draft.kind,isNew:draft.isNew,
         fields:{name:editedName,baseUrl:editedUrl,clearKey:needsKey?undefined:clearKey},
         needsKey,
         catalog:visible?draft.catalog?.map(({model,kind,known,capabilities,capacity,discovery,catalogPending})=>({model,kind,known,capabilities,capacity,discovery,catalogPending}))??null:null,

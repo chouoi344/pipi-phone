@@ -1363,7 +1363,7 @@ function createApp(options={}){
       return payload;
     }finally{compressionInFlight.delete(key);}
   }
-  const server=http.createServer((req,res)=>ProviderAddressContext.run(localMode,()=>{
+  const server=http.createServer((req,res)=>ProviderAddressContext.run({localMode,companion:Boolean(phoneVault)},()=>{
     let deadline;
     const clearDeadline=()=>clearTimeout(deadline);
     req[requestDeadline]=mode=>{clearDeadline();if(mode!=='streaming'&&!req.readableEnded){deadline=setTimeout(()=>req.destroy(Object.assign(new Error('请求上传超时'),{status:408})),mode==='authenticated'?15*60*1000:60000);deadline.unref();}};
@@ -1393,9 +1393,9 @@ function createApp(options={}){
   server.requestTimeout=0;
   server.headersTimeout=15000;
   server.keepAliveTimeout=12000;
-  runtime=ProviderAddressContext.run(localMode,()=>Runtime.create({localMode,companion:Boolean(phoneVault),getState:read,getMetadata:readMeta,getRevision,readChatContext,readRoleState,readMemoryContext,getPendingMessages,getRoleMessage,getMessageRole,getMessageSource,getRecentRoleMessages,getLastMessage,getActiveChatRoles:at=>db.prepare("SELECT DISTINCT role_id FROM messages WHERE sender='user' AND status<>'demo' AND created_at>? AND created_at<=?").all(at-72*3600000,at).map(row=>row.role_id),getLastUserMessage:roleId=>db.prepare("SELECT id,created_at AS createdAt FROM messages WHERE role_id=? AND sender='user' ORDER BY seq DESC LIMIT 1").get(roleId)||null,mutate,publish,isInitialized:async()=>Boolean(getMeta('password'))&&(!phoneVault||phoneSync.active())&&storageOperation!=='restore'&&!await updateMaintenance()&&storageOperation!=='restore',externalBusy:()=>inFlight-backgroundInFlight,maxConcurrentChats:options.maxConcurrentChats,demoModel:options.demoModel,dataDir}));
-  stickerQueue=ProviderAddressContext.run(localMode,()=>Stickers.create({getState:readMeta,mutate:fn=>mutate(fn,{messages:false}),dataDir,onUsage:runtime.onUsage}));
-  try{if(!phoneVault)ProviderAddressContext.run(localMode,()=>stickerQueue.recover());}catch(error){logger.error('Unable to resume sticker analysis during startup:',error?.stack||String(error));}
+  runtime=ProviderAddressContext.run({localMode,companion:Boolean(phoneVault)},()=>Runtime.create({localMode,companion:Boolean(phoneVault),getState:read,getMetadata:readMeta,getRevision,readChatContext,readRoleState,readMemoryContext,getPendingMessages,getRoleMessage,getMessageRole,getMessageSource,getRecentRoleMessages,getLastMessage,getActiveChatRoles:at=>db.prepare("SELECT DISTINCT role_id FROM messages WHERE sender='user' AND status<>'demo' AND created_at>? AND created_at<=?").all(at-72*3600000,at).map(row=>row.role_id),getLastUserMessage:roleId=>db.prepare("SELECT id,created_at AS createdAt FROM messages WHERE role_id=? AND sender='user' ORDER BY seq DESC LIMIT 1").get(roleId)||null,mutate,publish,isInitialized:async()=>Boolean(getMeta('password'))&&(!phoneVault||phoneSync.active())&&storageOperation!=='restore'&&!await updateMaintenance()&&storageOperation!=='restore',externalBusy:()=>inFlight-backgroundInFlight,maxConcurrentChats:options.maxConcurrentChats,demoModel:options.demoModel,dataDir}));
+  stickerQueue=ProviderAddressContext.run({localMode,companion:Boolean(phoneVault)},()=>Stickers.create({getState:readMeta,mutate:fn=>mutate(fn,{messages:false}),dataDir,onUsage:runtime.onUsage}));
+  try{if(!phoneVault)ProviderAddressContext.run({localMode,companion:Boolean(phoneVault)},()=>stickerQueue.recover());}catch(error){logger.error('Unable to resume sticker analysis during startup:',error?.stack||String(error));}
   // The local demo may append its fixed samples through the ordinary write path.
   // This constructor callback is never exposed by production instances or HTTP.
   if(options.demoModel===true&&options.onDemoSamplesReady)options.onDemoSamplesReady((ids,build)=>{

@@ -4,7 +4,10 @@
   // Shared with the server. A fallback is a retry target, never a primary.
   const NON_CHAT_RE=/(?:^|[-_./\s\\:：|@【】\[\]（）()])(?:tts|asr|audio-preview|transcribe|whisper|embeddings?|embed|rerank|reranker|moderation|guard|dall-e|imagen|flux|sora|veo\d*|wanx|cosyvoice|paraformer|sensevoice|realtime)(?:$|[-_./\s\\:：|@【】\[\]（）()\d])/i;
   const nonChat=name=>NON_CHAT_RE.test(name)||/(?:^|[-_./\s])(?:image|imagegen|imagine|speech|video|music|text-to-speech|text-to-image)(?:$|[-_./\s\d])/i.test(name);
-  const validName=name=>typeof name==='string'&&name.trim()!==''&&name.length<=200&&!/[\x00-\x1f\x7f]/.test(name)&&!nonChat(name);
+  const validName=name=>typeof name==='string'&&name.trim()!==''&&name.length<=200&&!/[\x00-\x1f\x7f]/.test(name);
+  function chatModelNameWarning(model){
+    return nonChat(typeof model==='string'?model:model?.model||'')?'名称可能对应其他用途，请确认服务商支持对话。':'';
+  }
   // Only an omitted field carries the legacy default. An explicit empty
   // capability list or a non-chat type must survive normalization.
   function withDefaults(model){
@@ -28,7 +31,7 @@
       if(!['https:','http:'].includes(url.protocol)||url.username||url.password||url.search||url.hash||
         skipMock&&/^(isolated|mock)\./i.test(url.hostname))return invalid;
     }catch{return invalid;}
-    if(server?!validKey(source.key):source.keySet!==true)
+    if(!source.noKeyReady&&(server?!validKey(source.key):source.keySet!==true))
       return {ready:false,reason:'key',hint:'聊天主模型还缺密钥，请在「发现 → 模型仓库」填写「'+(source.name||'对应服务商')+'」的 API Key。'};
     if(source.chatKeyUnverified)return {ready:false,reason:'unverified',hint:'对话密钥尚未验证，请重试「屁屁自己的站」一键配置。'};
     if(source.unlistedChatModels?.includes(model.model))
@@ -46,7 +49,7 @@
     }
     return '';
   }
-  const api={status,validName,validKey,withDefaults,NON_CHAT_RE,voiceModelId};
+  const api={chatModelNameWarning,status,validName,validKey,withDefaults,NON_CHAT_RE,voiceModelId};
   if(typeof module==='object')module.exports=api;
   else window.PipiChatReadiness=api;
 })();

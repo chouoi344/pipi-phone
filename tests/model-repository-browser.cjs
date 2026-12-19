@@ -30,7 +30,7 @@ test('三种皮肤的发现、模型仓库、选择器和原地增删，模型�
       }
     }
   });
-  t.mock.method(globalThis,'fetch',async()=>({ok:false}));
+  t.mock.method(require('../lib/engine/model-catalog.cjs'),'publicDirectory',async()=>({ok:false}));
   t.mock.method(require('../lib/providers.cjs'),'request',async(_,route,options)=>{
     calls.push([route,options.method]);assert.equal(route,'/models');assert.equal(options.method,'GET');
     return {data:Array.from({length:43},(_,i)=>({id:'demo-'+(i+1),supports_vision:true,context_length:32000}))};
@@ -73,6 +73,13 @@ test('三种皮肤的发现、模型仓库、选择器和原地增删，模型�
   };
   try{
     await page.goto(origin);await screen('chats');
+    assert.deepEqual(await page.evaluate(()=>{
+      const baseUrl='https://example.invalid/api/paas/v4';
+      const sources=[{id:'src',baseUrl,keySet:true,kinds:['chat']}];
+      const models=['acme/image-chat','team-image-chat'].map(model=>({id:model,sourceId:'src',model,kind:'chat',capabilities:['text']}));
+      return [PipiModelProtocols.preview({baseUrl}).url,Object.isFrozen(PipiModelProtocols.templates),
+        ...PipiModels.availableModels({sources,models},'chat').map(m=>[m.id,Boolean(PipiChatReadiness.chatModelNameWarning(m))])];
+    }),['https://example.invalid/api/paas/v4/chat/completions',true,['acme/image-chat',true],['team-image-chat',true]]);
     for(const [skin,width,height] of [['classic',320,640],['moon',390,844],['waterdrop',1280,900]]){
       await page.setViewportSize({width,height});
       await page.evaluate(skin=>{PipiSkins.configure({waterdropActivated:true,moonActivated:true});PipiSkins.select(skin);},skin);
@@ -274,7 +281,7 @@ async function isolated(t,{width=390,height=844,initialState=seed,stationProbeRe
       }
     }
   });
-  t.mock.method(globalThis,'fetch',async()=>({ok:false}));
+  t.mock.method(require('../lib/engine/model-catalog.cjs'),'publicDirectory',async()=>({ok:false}));
   t.mock.method(require('../lib/providers.cjs'),'request',async(config,route)=>{
     assert.equal(route,'/models');calls.push([config.baseUrl,config.key]);
     return {data:Array.from({length:8},(_,i)=>({id:'new-'+i,supports_vision:true}))};

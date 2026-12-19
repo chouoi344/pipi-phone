@@ -218,3 +218,37 @@ test('context refusal is classified only before any SSE output '+(delta?Object.k
   });
   assert.equal(f.requests.length,1);
 });
+
+for(const stream of [true,false])test('实际 HTTP 清洗无标签分析、行首前缀与辅助结果，同时只记录思考数量 '+(stream?'SSE':'JSON'),async t=>{
+  const secret='SENTINEL9832',logs=[];
+  let content,finish='stop',thought=true;
+  const f=await upstream(t,async(_req,res)=>{
+    const metadata=thought?{reasoning:secret,reasoning_content:secret,private_extension:{text:secret}}:{};
+    const usage={prompt_tokens:32,completion_tokens:21,completion_tokens_details:{reasoning_tokens:17}};
+    if(stream){
+      res.writeHead(200,{'Content-Type':'text/event-stream'});
+      res.end(wire(frame(metadata))+wire(frame({content:content.slice(0,3)}))+wire(frame({content:content.slice(3)},finish))+wire({choices:[],usage})+wire('[DONE]'));
+    }else{
+      res.writeHead(200,{'Content-Type':'application/json'});
+      res.end(JSON.stringify({choices:[{message:{...metadata,content},finish_reason:finish}],usage}));
+    }
+  });
+  const call=(options={})=>Models.call(state(f.c),{messages:[{role:'user',content:'聊两句'}],stopOnDraft:true,onUsage:r=>logs.push(r),...options});
+  for(const prefix of ['最终回复：','正式回复: ','**Final Response:** ','Final Reply：','正式回答：\n']){
+    content='先分析用户的意图：'+secret+'\n根据人设应该保持温柔口吻来回答。\n'+prefix+'今天很开心。';
+    const result=await call({completeChatReply:true});
+    assert.deepEqual(result.message,{role:'assistant',content:'今天很开心。'});
+  }
+  content='<THINK>'+secret+'</THINK>最终回复：'+JSON.stringify({memories:[{content:'正式回复：喜欢花',reasoning:secret}]});
+  const auxiliary=await call({purpose:'compress',validateResponse:m=>JSON.parse(m.content)});
+  assert.deepEqual(auxiliary.parsed,{memories:[{content:'喜欢花'}]});
+  assert.ok(!JSON.stringify(auxiliary).includes(secret));
+  content='';finish='length';thought=false;
+  await assert.rejects(call({completeChatReply:true}),{code:'PROVIDER_THINKING_LIMIT',message:'模型思考耗尽了最大回复长度'});
+  assert.equal(logs.at(-1).error,'模型思考耗尽了最大回复长度');
+  assert.equal(logs.at(-1).errorCode,'PROVIDER_THINKING_LIMIT');
+  assert.ok(logs.every(r=>r.reasoningTokens===17));
+  assert.ok(!JSON.stringify(logs).includes(secret));
+  assert.ok(f.requests.every(r=>!('thinking' in r.body)&&!('enable_thinking' in r.body)));
+  assert.equal(f.requests.length,7);
+});

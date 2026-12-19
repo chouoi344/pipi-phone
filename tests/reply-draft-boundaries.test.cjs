@@ -38,7 +38,7 @@ test('逐字符切开 Harmony、实体及 analysis 时流式和普通数组均�
   }
 });
 test('保留口语、教学、提到的标题以及用户自己的原话',()=>{
-  for(const value of ['（思考片刻）我在呀','你让我帮你分析一下吗？我觉得…','**Analyzing the Input**\n这节课来学这个标题。','最终回复：我在呀',
+  for(const value of ['（思考片刻）我在呀','你让我帮你分析一下吗？我觉得…','**Analyzing the Input**\n这节课来学这个标题。','我的最终回复：我在呀',
     'In English class we say “I think so.” What is your final reply?', '标题是 **Analyzing the Input**，最终回复：我在呀','“分析用户输入：试题 最终回复：示例”']){
     assert.equal(R.dialogueText({content:value}),value);
   }
@@ -110,7 +110,7 @@ test('思考加生图、语音、记忆和发圈续调走实际模型请求体�
   assert.equal(fixture.requests.length,3);
   for(const value of [s,fixture.requests[2]])for(const secret of [draft,signature])assert.ok(!JSON.stringify(value).includes(secret),secret);
 });
-for(const finish_reason of ['stop','length'])test('无工具全草稿仅请求一次，沿用空回复失败，TTS 零次 '+finish_reason,async t=>{
+for(const finish_reason of ['stop','length'])test('无工具全草稿仅请求一次，按结束原因区分，TTS 零次 '+finish_reason,async t=>{
   const {s,role,ctx}=phone();let spoken=0;
   const fixture=require('./reply-model-fixture.cjs').fixture(t,()=>({message:{content:'<think>'+draft+'</think>',reasoning_content:draft},finish_reason}));
   s.settings.ai=fixture.s.settings.ai;
@@ -125,6 +125,13 @@ for(const finish_reason of ['stop','length'])test('无工具全草稿仅请求�
     while(target.status==='pending'&&Date.now()<end)await new Promise(resolve=>setTimeout(resolve,20));
     assert.equal(target.status,'error');assert.equal(spoken,0);assert.equal(fixture.requests.length,1);
     assert.equal(s.messages.length,1);assert.ok(!JSON.stringify(s).includes(draft));
+    const log=require('../lib/engine/usage.cjs').report(s).logs.items[0];
+    if(finish_reason==='length'){
+      assert.equal(target.error,'模型思考耗尽了最大回复长度');
+      assert.equal(log.error,target.error);assert.equal(log.errorCode,'PROVIDER_THINKING_LIMIT');
+    }else{
+      assert.equal(log.error,'模型返回为空');assert.equal(log.errorCode,undefined);
+    }
   }finally{await rt.close();}
 });
 
@@ -179,4 +186,77 @@ test('复审6 草稿语音不妨碍同轮有效工具和正式正文',async t=>{
   const reply=await P.run({...ctx,targetId:target.id,tools:calls,executeTool:async(name,args)=>{received.push([name,args]);return {ok:true};}});
   assert.deepEqual(received,[['post_moment',{text:answer}]]);assert.equal(reply,'发好了');
   assert.equal(f.requests.length,2);
+});
+
+test('正式正文边界保护独白、引语、心理描写、普通围栏与单条弱线索',()=>{
+  for(const original of [
+    '我应该按自己的口吻回答你。', '（心想：我需要一点时间，才能回答你。）',
+    '对方想要我道歉，我应该怎么回答？','我的最终回复：下次吧。',
+    '他说：“用户想要问候，我应该按人设回答。\n正式回复：早。”',
+    '"The user asks for help. I should reply in character.\nFinal answer: OK."',
+    '我想到一段台词。\n\x60\x60\x60\n先分析用户，人设要求温柔口吻。\n最终回复：你好。\n\x60\x60\x60',
+    '\x60\x60\x60ts\n// 用户希望问好，我应该按人设回答。\nconst label="最终回复：";\n\x60\x60\x60'
+  ])for(const message of [{content:original},stream([{content:original}])]){
+    assert.equal(R.visibleText(message),original);assert.equal(R.dialogueText(message),original);
+  }
+  for(const prefix of ['最终回复：','正式回复:','Final answer：','**Final Reply**: ','Formal response: ']){
+    assert.equal(R.dialogueText({content:prefix+answer}),answer);
+    assert.equal(R.dialogueText({content:'上一行\n'+prefix+answer}),'上一行\n'+answer);
+  }
+  assert.equal(R.dialogueText({content:'先分析用户意图。根据人设用温柔的口吻回复。'+draft+'\n\n'+answer}),answer);
+  assert.equal(R.visibleText({content:'用户想要问候，我应该按人设回答。正式回复：'+answer}),answer);
+  assert.equal(R.visibleText({content:'{"reasoning_content":"'+draft}),'');
+  assert.equal(R.visibleText({content:[part('最终回'),part('复：'+answer)]}),answer);
+  assert.equal(R.visibleText({content:'最终回复：'+JSON.stringify({reasoning:draft,answer})}),answer);
+  assert.deepEqual(JSON.parse(R.visibleText({content:JSON.stringify({skip:false,text:answer,reasoning:draft})})),{skip:false,text:answer});
+});
+
+test('真实交付、恢复队列、下一轮对话、提炼输入和用量白名单均无哨兵',async t=>{
+  const {s,role,ctx}=phone(),usage=require('../lib/engine/usage.cjs');
+  const content='<thinking>'+draft+'</thinking>用户希望问好。'+draft+'\n我应该按人设用温柔口吻回复。\n正式回复：早呀。吃饭了吗？';
+  const f=require('./reply-model-fixture.cjs').fixture(t,(_body,n)=>({message:n===1?
+    {content,reasoning_content:draft,reasoning:draft,vendor:{debug:draft}}:{content:'没问题。'}}));
+  s.settings.ai=f.s.settings.ai;
+  Registry.apply(s,'waiting',{enabled:false});Registry.apply(s,'segments',{minSeconds:0,maxSeconds:0});
+  const snapshots=[];
+  const rt=require('../lib/engine/runtime.cjs').create({...ctx,mutate:fn=>{
+    const result=ctx.mutate(fn);
+    if(s.engine.data.execution)snapshots.push(structuredClone(s.engine.data.execution));
+    return result;
+  }});
+  t.after(()=>rt.close());
+  const send=async text=>{
+    const row=S.message(s,role,'user',text,'text',{status:'pending'});
+    rt.enqueue(role.id,row.id);const end=Date.now()+3000;
+    while(rt.isBusy(role.id)&&Date.now()<end)await new Promise(resolve=>setTimeout(resolve,5));
+    assert.equal(row.status,'sent',row.error);
+  };
+  await send('早上好');await send('吃过啦');
+  const bubbles=s.messages.filter(m=>m.sender==='assistant').map(m=>m.content);
+  assert.deepEqual(bubbles,['早呀。','吃饭了吗？','没问题。']);
+  assert.ok(snapshots.some(x=>Object.values(x.runs).some(r=>r.deliveryItems?.length>r.deliveryCursor)));
+  const pending=snapshots.find(x=>Object.values(x.runs).some(r=>r.deliveryItems?.length>r.deliveryCursor));
+  const recovered=structuredClone(s);recovered.engine.data.execution=pending;E.recover(recovered);
+  assert.ok(Object.values(pending.runs).some(r=>r.resumeDelivery));
+  let extraction;
+  await Memory.extractForRole({...ctx,manual:true,modelApi:{call:async(_s,{messages})=>{
+    extraction=messages;return {message:{content:'{"memories":[],"profileUpdates":[]}'}};
+  }}});
+  assert.match(JSON.stringify(extraction),/早呀/);
+  assert.match(JSON.stringify(f.requests[1].messages),/吃饭了吗/);
+  usage.record(s,{...s.engine.usage[0],at:Date.now(),reasoning_content:draft,message:{content:draft},reasoningTokens:18});
+  for(const source of [snapshots,recovered,extraction,f.requests[1],s.engine.usage,usage.report(s),S.publicState(s)])assert.ok(!JSON.stringify(source).includes(draft));
+  assert.equal(s.engine.usage.at(-1).reasoningTokens,18);
+});
+
+test('无服务商标记的工具记录也只保留白名单字段',()=>{
+  const {s,role}=phone(),target=S.message(s,role,'user','拍拍我'),H=require('../lib/engine/tool-history.cjs');
+  const run=E.start(s,{id:S.id(),roleId:role.id});
+  const fn={name:'pat_user',arguments:'{}',vendor:{payload:draft}};
+  const assistant={role:'assistant',content:'正式回复：好呀。',vendor:{payload:draft},tool_calls:[{id:'p',type:'function',function:fn,unknown:draft}]};
+  const index=H.begin(s,role.id,target.id,run.id,assistant);
+  H.result(s,target.id,index,{role:'tool',tool_call_id:'p',content:'{"ok":true}',unknown:draft});
+  const saved=s.engine.data.execution.history[target.id].blocks[0];
+  assert.equal(saved.assistant.content,'好呀。');
+  assert.ok(!JSON.stringify(saved).includes(draft));
 });

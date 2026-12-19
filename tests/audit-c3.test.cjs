@@ -41,15 +41,15 @@ test('F-36 新设置只收 1 到 4 的整数，旧小数保留原档并以原先
   }
 });
 
-test('F-34 按分段词拆句不受字数上限影响，断句规则仍受上限保护',()=>{
+test('F-34 分段词和断句规则共用严格超限保护',()=>{
   const s=fixture(),text='（挥手）等，等我。快到了。',n=[...text].length;
   s.settings.modules.segments={splitMode:'words',splitWords:'。',noSplitAbove:n-1,cleanupPattern:''};
   const old=restore(s);
-  assert.deepEqual(D.split(text,R.values(old,'segments')),['（挥手）等，等我','快到了']);
+  assert.deepEqual(D.split(text,R.values(old,'segments')),[text]);
   for(const splitMode of ['regex','words']){
     for(const noSplitAbove of [n-1,n,n+1]){
       const settings=R.apply(old,'segments',{splitMode,noSplitAbove});
-      const parts=D.split(text,settings),limited=splitMode==='regex'&&noSplitAbove<n;
+      const parts=D.split(text,settings),limited=noSplitAbove<n;
       assert.equal(parts.length,limited?1:2);
       assert.equal(parts.join(''),!limited&&splitMode==='words'?text.replaceAll('。',''):text);
       assert.deepEqual(D.split(text,{...settings,enabled:false,cleanupPattern:'，。'}),[text]);
@@ -58,7 +58,7 @@ test('F-34 按分段词拆句不受字数上限影响，断句规则仍受上限
   assert.deepEqual(D.split(text,{splitMode:'words',splitWords:'',cleanupPattern:'，。'}),[text]);
 });
 
-test('F-34 保留原全文清理和空规则行为，过渡设置不再显示、保存或影响旧档',()=>{
+test('F-34 保留阈值内清理和空规则行为，过渡设置不再显示、保存或影响旧档',()=>{
   const s=fixture(),text='（点头）好，明天见。到了，叫我。';
   s.settings.modules.segments={splitMode:'regex',noSplitAbove:5,cleanupPattern:'，。',wordsRespectLimit:true,cleanupScope:'end'};
   const old=restore(s),legacy=R.values(old,'segments');
@@ -69,12 +69,12 @@ test('F-34 保留原全文清理和空规则行为，过渡设置不再显示、
     assert.equal(Object.hasOwn(R.values(s,'segments'),key),false);
     assert.throws(()=>R.apply(s,'segments',{[key]:s.settings.modules.segments[key]}),{status:400});
   }
-  assert.deepEqual(D.split(text,legacy),['（点头）好明天见到了叫我']);
+  assert.deepEqual(D.split(text,legacy),[text]);
   assert.deepEqual(D.split(text,{...legacy,noSplitAbove:150}),['（点头）好明天见','到了叫我']);
-  assert.deepEqual(D.split(text,{...legacy,splitMode:'words',splitWords:'。'}),['（点头）好明天见','到了叫我']);
+  assert.deepEqual(D.split(text,{...legacy,splitMode:'words',splitWords:'。'}),[text]);
   assert.deepEqual(D.split(text,{...legacy,cleanupPattern:''}),[text]);
   assert.deepEqual(D.split(text,{...legacy,noSplitAbove:150,sentencePattern:'没匹配'}),[text]);
-  assert.deepEqual(D.split(text,R.values(restore(old),'segments')),['（点头）好明天见到了叫我']);
+  assert.deepEqual(D.split(text,R.values(restore(old),'segments')),[text]);
   assert.throws(()=>R.apply(s,'segments',{cleanupPattern:'['}),{status:400});
 });
 
@@ -266,7 +266,7 @@ test('C3 隔离浏览器实测回忆乱序、旧连拍提示、简洁分段设�
   await start(false);
   const persisted=readState(app.db);
   assert.equal(plan(persisted),3);
-  assert.deepEqual(D.split('（挥手）到啦，等我。马上来。',R.values(persisted,'segments')),['（挥手）到啦等我','马上来']);
+  assert.deepEqual(D.split('（挥手）到啦，等我。马上来。',R.values(persisted,'segments')),['（挥手）到啦，等我。马上来。']);
   await settings('segments');
   assert.equal(await at(removed).count(),0);
   assert.equal(await at('[name=cleanupPattern]').inputValue(),'[，。]');

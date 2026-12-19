@@ -134,3 +134,20 @@ test('multi-sentence reply_quote splits into sequential bubbles with quote attac
   assert.equal(replies[0].meta?.quote?.messageId,old.id);
   assert.equal(replies[1].meta?.quote,undefined);
 });
+
+for(const cancelOnNewMessage of [true,false])test('分泡间顶栏持续输入、无取消，插话按重组开关处理剩余正文 '+cancelOnNewMessage,async t=>{
+  const f=fixture(t);
+  f.mutate(s=>{
+    R.apply(s,'waiting',{enabled:false,cancelOnNewMessage});
+    R.apply(s,'segments',{enabled:true,minSeconds:.16,maxSeconds:.16});
+  });
+  f.responses([{content:'第一泡。尚未发出的尾句。'},{content:'听到了。'}]);
+  f.send('先说一段');await until(()=>shown(f).length===1);
+  const status=f.runtime.chatProgress(f.roleId);
+  assert.equal(status.typing,true);assert.equal(status.phase,'delivering');assert.equal(status.canCancel,false);
+  f.send('我来插话');await until(()=>!f.runtime.isBusy(f.roleId));
+  assert.deepEqual(shown(f).map(m=>m.content),cancelOnNewMessage?['第一泡。','听到了。']:['第一泡。','尚未发出的尾句。','听到了。']);
+  assert.equal(f.requests.length,2);
+  if(cancelOnNewMessage)assert.doesNotMatch(JSON.stringify(f.requests[1].messages),/尚未发出的尾句/);
+  assert.equal(f.runtime.chatProgress(f.roleId).typing,false);
+});

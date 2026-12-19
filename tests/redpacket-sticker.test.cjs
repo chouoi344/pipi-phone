@@ -79,3 +79,61 @@ test('isolated HTTP packet keeps its image after favorite deletion, restart, bac
   const legacy=structuredClone(backup);delete legacy.state.wallet.transactions.find(tx=>tx.id===txId).stickerImage;delete legacy.state.messages.find(m=>m.id===messageId).meta.stickerImage;
   ok(await restoreWhenIdle(()=>request('/api/restore',{confirm:true,backup:legacy})));assert.equal(Object.hasOwn((await read()).wallet.transactions.find(tx=>tx.id===txId),'stickerImage'),false);
 });
+
+test('隔离 HTTP 与 SQLite 按提交顺序合并文字、已发钱包气泡和拍一拍，重放请求不重复扣款',async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-merged-wallet-'));
+  const requests=[],s=state(),roleId=s.roles[0].id,before=s.wallet.balanceCents;
+  s.settings.ai.sources.push({id:'local-test',name:'模拟服务',baseUrl:'https://mock.invalid/v1',key:'synthetic',builtin:false});
+  s.settings.ai.models.push({id:'local-test',sourceId:'local-test',kind:'chat',model:'test-chat',capabilities:['text','tool_use'],maxContextTokens:128000});
+  s.settings.ai.assign.chat='local-test';
+  for(const id of ['memory','schedule','outreach','segments'])R.apply(s,id,{enabled:false});
+  R.apply(s,'waiting',{idleSeconds:.45,maxWaitSeconds:3});
+  t.mock.method(require('../lib/providers.cjs'),'request',async(_config,url,{body})=>{
+    requests.push(body.messages);
+    return {choices:[{message:{role:'assistant',content:'明白啦。'},finish_reason:'stop'}]};
+  });
+  const app=require('../server.cjs').createApp({dataDir:dir,initialState:()=>s,host:'127.0.0.1',port:0,mediaTimers:false});
+  t.after(async()=>{
+    await app.close();
+    assert.equal(path.dirname(dir),path.resolve(os.tmpdir()));assert.match(path.basename(dir),/^pipi-merged-wallet-\w{6}$/);
+    fs.rmSync(dir,{recursive:true,force:true,maxRetries:3});
+  });
+  await app.listen();
+  const base='http://127.0.0.1:'+app.server.address().port,headers={Origin:base,'Content-Type':'application/json'};
+  async function request(url,body){
+    const response=await fetch(base+url,{method:body?'POST':'GET',headers,body:JSON.stringify(body)});
+    if(response.headers.has('set-cookie'))headers.Cookie=response.headers.get('set-cookie').split(';')[0];
+    const value=await response.json();
+    assert.equal(response.status,200,value.error);
+    if(value.csrfToken)headers['X-CSRF-Token']=value.csrfToken;
+    return value;
+  }
+  const action=(type,payload)=>request('/api/action',{type,payload});
+  await request('/api/setup',{password:randomUUID()});
+  const send=text=>request('/api/chat',{roleId,text,requestId:randomUUID()});
+  const removed=await send('不该出现的旧消息');
+  await action('message.delete',{id:removed.messageId});
+  const target=await send('同轮文字哨兵');
+  for(const type of ['redpacket','transfer']){
+    const payload={requestId:randomUUID(),roleId,type,amountCents:108,note:'同轮'+type};
+    await action('wallet.transfer',payload);await action('wallet.transfer',payload);
+  }
+  await action('message.pat',{roleId,target:'contact'});
+  const until=Date.now()+4000;
+  let saved;
+  do{
+    await new Promise(resolve=>setTimeout(resolve,40));
+    saved=await request('/api/state');
+  }while(!saved.messages.some(m=>m.sender==='assistant')&&Date.now()<until);
+  assert.equal(requests.length,1,JSON.stringify(saved.messages.map(m=>m.error)));
+  const prompt=JSON.stringify(requests[0]);
+  assert.doesNotMatch(prompt,/不该出现的旧消息/);
+  for(const flag of ['同轮文字哨兵','同轮redpacket','同轮transfer','用户拍了拍角色'])assert.ok(prompt.includes(flag),flag);
+  assert.equal(saved.wallet.balanceCents,before-216);
+  assert.equal(saved.wallet.transactions.length,2);
+  assert.equal(saved.messages.filter(m=>m.meta?.transactionId).length,2);
+  assert.equal(saved.messages.find(m=>m.id===target.messageId).status,'sent');
+  assert.equal(saved.messages.at(-1).content,'明白啦。');
+  const execution=require('./fixtures/stored-state.cjs').readState(app.db).engine.data.execution;
+  assert.deepEqual(Object.values(execution.runs).map(r=>r.targetId),[target.messageId]);
+});

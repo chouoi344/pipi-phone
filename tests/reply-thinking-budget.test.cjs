@@ -7,3 +7,20 @@ test('只提高已填写的思考模型小额度，不改参数名、温度和�
   }
 });
 test('备用模型单独判断额度',async t=>{const f=fixture(t,b=>{if(b.model==='deepseek-reasoner')throw Object.assign(new Error('busy'),{upstreamStatus:503});return {message:{content:'好'}};});const m=f.s.settings.ai.models[0];Object.assign(m,{model:'deepseek-reasoner',maxTokens:300});f.s.settings.ai.models.push({...m,id:'backup',model:'deepseek-chat',maxTokens:333});f.s.settings.ai.assign.chatFallbacks=['backup'];await f.call();assert.deepEqual(f.requests.map(b=>b.max_tokens),[4096,4096,333]);});
+
+test('用量与日志的列表和详情按专码显示同一失败原因，保留上游思考 Token',async()=>{
+  const row={at:Date.now(),model:'local-test',purpose:'chat',success:false,errorCode:'PROVIDER_THINKING_LIMIT',
+    error:'模型返回格式无效',inputTokens:28,outputTokens:17,reasoningTokens:17,durationMs:300};
+  let detail;
+  const record={dataset:{usageRecord:'0'}},dialog={classList:{add(){}},querySelector:()=>null};
+  const document={querySelector:q=>q==='#overlay > .page-editor'?dialog:null,querySelectorAll:q=>q==='[data-usage-record]'?[record]:[]};
+  const window={Pipi:{icons:{},esc:String,api:async()=>({logs:{items:[row]},timezone:'UTC'}),openModal:(_,html)=>{detail=html;}}};
+  require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('../public/usage-ui.js'),'utf8'),{window,document});
+  await window.PipiUsage.restoreView({tab:'logs'});
+  const html=window.PipiUsage.render();window.PipiUsage.bind();record.onclick();
+  for(const view of [html,detail]){
+    assert.match(view,/模型思考耗尽了最大回复长度/);
+    assert.doesNotMatch(view,/模型返回格式无效/);
+  }
+  assert.match(detail,/思考用量.*17 Token/);
+});

@@ -104,9 +104,10 @@ test('HTTP 200 的明确认证错误不冒充空回复，不重试也不切换�
 });
 test('HTTP 动作参数损坏时，不能把未执行的红包声明当成功正文',async t=>{
   const f=await setup(t,({res,row})=>row.model==='primary'?send(res,'红包已经发好了。',[packet('{"amountYuan":1')]):send(res,'刚才没发成。'));
-  f.enqueue('只发一个红包。');assert.deepEqual(await f.finish(),['刚才没发成。']);
+  f.enqueue('只发一个红包。');assert.deepEqual(await f.finish(),[]);
   assert.equal(f.getState().wallet.transactions.length,0);
-  assert.deepEqual(f.requests.map(r=>r.model),['primary','backup']);
+  assert.deepEqual(f.requests.map(r=>r.model),['primary']);
+  assert.deepEqual(f.getState().engine.usage.map(row=>row.success),[false]);
 });
 test('DNS 延迟占用模型请求超时预算，超时后不能继续发出请求',async t=>{
   const f=await setup(t,({res})=>send(res,'迟到的回复。'));
@@ -128,12 +129,13 @@ test('HTTP 403 在错误正文卡住时保留拒绝状态，HTTP 413 断流仍�
   await assert.rejects(f.chat(),e=>e.upstreamStatus===413&&e.code==='PROVIDER_REQUEST_TOO_LARGE'&&e.requestBytes>0);
   assert.deepEqual(f.requests.map(r=>r.model),['primary','primary']);
 });
-test('HTTP 损坏的工具参数与有效动作并存时，保留有效动作并去掉未核实的旧文案',async t=>{
+test('HTTP 损坏的工具参数与有效动作并存时，整包不执行、不切备用、不交付旧文案',async t=>{
   const f=await setup(t,({res,n})=>n===0?send(res,'红包和转账都发好了。',[packet(),{id:'other',type:'function',function:{name:'send_transfer',arguments:'{'}}]):send(res,'只发了一笔。'));
   f.enqueue('请发一笔。');
-  assert.deepEqual(await f.finish(),['redpacket','只发了一笔。']);
-  assert.equal(f.getState().wallet.transactions.length,1);
-  assert.deepEqual(f.requests.map(r=>r.model),['primary','primary']);
+  assert.deepEqual(await f.finish(),[]);
+  assert.equal(f.getState().wallet.transactions.length,0);
+  assert.deepEqual(f.requests.map(r=>r.model),['primary']);
+  assert.deepEqual(f.getState().engine.usage.map(row=>row.success),[false]);
 });
 test('工具完成后主服务明确拒绝，纯文字备用读到结果且不暴露原工具参数，不重复扣款',async t=>{
   let projection;

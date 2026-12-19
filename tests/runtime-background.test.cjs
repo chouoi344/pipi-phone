@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const {checkAbort}=require('../public/network-request.js');
 const test=require('node:test'),assert=require('node:assert/strict');
 const {setImmediate:turn,setTimeout:wait}=require('node:timers/promises');
 const S=require('../lib/state.cjs'),R=require('../lib/engine/registry.cjs'),Runtime=require('../lib/engine/runtime.cjs');
@@ -37,7 +38,7 @@ test('runtime pools real schedule, memory and life jobs, rechecks queued work an
   f.api.call=async(_s,request)=>{
     calls.push({roleId:request.role.id,prompt:request.messages[0].content});
     if([a,b].includes(request.role.id)){
-      await hold.promise;request.signal?.throwIfAborted();
+      await hold.promise;checkAbort(request.signal);
       if(request.messages[0].content.includes('独立生活档案'))return {message:{content:JSON.stringify(Object.fromEntries(Data.PROFILE_FIELDS.map(key=>[key,'synthetic '+key])))}};
       const slots=Array.from({length:12},(_,i)=>({start:String(i*2).padStart(2,'0')+':00',end:i===11?'23:59':String(i*2+2).padStart(2,'0')+':00',activity:'阅读 '+i,phone:'free',restType:'none'}));
       return {message:{content:JSON.stringify({outfit:'日常便服',mood:'平静',daySummary:'普通一天',slots})}};

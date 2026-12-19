@@ -95,6 +95,22 @@ test('opt-in model key backup is private and restores only to matching sources',
     assert.equal(result.status,expect,result.value.error);
     return result;
   };
+  await t.test('旧单用途 JSON 恢复到非空目标只保留快照主聊',async()=>{
+    const ai=(await target.request('/api/state')).value.settings.ai;
+    ai.models.push({id:'old',model:'old',sourceId:'pipi',kind:'chat',capabilities:['text']});
+    Object.assign(ai.assign,{chat:'old',chatSelections:['old'],compress:'old'});
+    await target.request('/api/engine/models',{ai});
+    assert.equal((await target.request('/api/state')).value.settings.ai.assign.chat,'old');
+    const old=structuredClone(legacy),snapshot=old.state.settings.ai;
+    snapshot.models=[{id:'main',model:'main',sourceId:ids[0],kind:'chat',capabilities:['text']}];
+    snapshot.assign={chat:'main'};
+    snapshot.sources.find(x=>x.id===ids[0]).kind='chat';
+    assert.equal((await restore(old)).status,200);
+    const actual=(await target.request('/api/state')).value.settings.ai;
+    assert.equal(actual.assign.chat,'main');assert.deepEqual(actual.assign.chatSelections,['main']);
+    assert.doesNotMatch(JSON.stringify(actual),/"old"/);
+    await restore(emptyBackup);
+  });
   const {value:before}=await target.request('/api/state');
   noKeys((await target.request('/api/restore',{backup,confirm:false},{expect:400})).value);
   const malformed=structuredClone(backup);

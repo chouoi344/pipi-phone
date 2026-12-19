@@ -319,3 +319,19 @@ test('旧 JSON、流式 TAR、配对首次快照分别恢复、保存、重启�
     await check();await restore();await check();await target.close();
   }
 });
+
+test('免密图片源按运行端授权同时放行聊天工具声明和执行',async()=>{
+  const S=require('../lib/state.cjs'),Photos=require('../lib/engine/photo-actions.cjs'),s=S.initial();
+  require('../lib/engine/registry.cjs').ensure(s);S.apply(s,'role.save',{name:'测试'});
+  const ai=s.settings.ai,role=s.roles[0];
+  ai.sources.push({id:'local',name:'隔离',baseUrl:'http://127.0.0.1:11434/v1',allowNoKey:true,key:'',kinds:['image']});
+  ai.models.push({id:'pic',model:'image-test',kind:'image',sourceId:'local',enabled:true,capabilities:[]});ai.assign.image='pic';
+  const run=()=>Photos.execute({mode:'scene',description:'天空'},{getState:()=>s,roleId:role.id,startPhoto:()=>true});
+  await Address.run(true,async()=>{
+    assert.ok(M.hasReadyImageModel(s));assert.equal(Photos.definitionFor(s,role).length,1);
+    assert.equal(await run(),true);
+  });
+  await Address.run({localMode:true,companion:true},async()=>{
+    assert.equal(Photos.definitionFor(s,role).length,0);await assert.rejects(run(),/请先配置生图模型/);
+  });
+});

@@ -165,8 +165,8 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
     ui.config.ai=state().settings.ai;
     return ui.config;
   }
-  async function saveAI(next,{stationPreset=false}={}) {
-    return acceptConfig(await P().api('/api/engine/models',{ai:next,...(stationPreset?{stationPreset}:{})}));
+  async function saveAI(next) {
+    return acceptConfig(await P().api('/api/engine/models',{ai:next}));
   }
 
   const FN_GROUPS=[

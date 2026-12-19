@@ -36,3 +36,23 @@ test('offline resume checks status before reopening a cached sync stream, and cr
   for(const f of [first,second])f.events.get('pipi-cache-cleared')({detail:{scope:'alpha'}});
   assert.deepEqual(first.calls,['probe-online','clear']);assert.equal(first.context.state,null);assert.deepEqual(second.calls,[]);assert.equal(second.context.state.revision,2);
 });
+
+test('旧内核 signal 未取消 4 次发出，已取消 0 次且返回 AbortError',async()=>{
+  let sends=0;
+  const client=Network.create({fetch:async()=>{sends++;return response({ok:true});}});
+  for(const aborted of [false,true])for(const name of ['test','list','station','voices']){
+    const controller=new AbortController(),signal=controller.signal;
+    Object.defineProperty(signal,'throwIfAborted',{value:undefined});
+    if(aborted)controller.abort();
+    const request=client.request('/api/engine/models/'+name,{signal});
+    if(aborted)await assert.rejects(request,{name:'AbortError',code:'ABORT_ERR'});
+    else assert.ok((await (await request).json()).ok);
+  }
+  assert.equal(sends,4);
+});
+
+test('目录超时跟随渠道设置，预留 15 秒传输时间',()=>{
+  for(const timeoutSeconds of [12,200,600]){
+    assert.equal(Network.policy('/api/engine/models/list',{timeoutSeconds}).ms,timeoutSeconds*1000+15000);
+  }
+});

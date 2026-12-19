@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const {checkAbort}=require('../public/network-request.js');
 const test=require('node:test'),assert=require('node:assert/strict');
 const S=require('../lib/state.cjs'),P=require('../lib/providers.cjs'),Models=require('../lib/engine/models.cjs');
 const Usage=require('../lib/engine/usage.cjs'),Registry=require('../lib/engine/registry.cjs'),Memory=require('../lib/engine/modules/memory.cjs');
@@ -31,7 +32,7 @@ test('11 server cancellation retains its reason and does not switch models',asyn
     const request=t.mock.method(P,'request',async(c,path,{signal})=>{
       assert.equal(signal,controller.signal);
       controller.abort(Object.assign(new DOMException('private','AbortError'),{abortSource}));
-      signal.throwIfAborted();
+      checkAbort(signal);
     });
     await assert.rejects(Models.call(s,{messages:[],signal:controller.signal,onUsage}),{abortSource});
     assert.equal(request.mock.callCount(),1);request.mock.restore();expected.push(reason);

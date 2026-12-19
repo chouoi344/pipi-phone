@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const {checkAbort}=require('../public/network-request.js');
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const S=require('../lib/state.cjs'),R=require('../lib/engine/registry.cjs'),A=require('../lib/engine/actions.cjs');
 const {sampleState}=require('../scripts/sample-data.cjs');
@@ -113,7 +114,7 @@ test('隔离模块提交成功后才加入上下文；故障可查，后续模�
   assert.deepEqual(entered,[one.id,two.id]);assert.equal(slots.texts().includes('部分写入'),false);
   assert.ok(slots.entries().some(x=>x.owner===two.id&&x.text==='第二个模块的正文'));assert.equal(state.engine.data[one.data].lastError.message,'fixture isolated error');
   const cancel=new AbortController();cancel.abort();
-  t.mock.method(one.hooks,'afterAssemble',async()=>cancel.signal.throwIfAborted());
+  t.mock.method(one.hooks,'afterAssemble',async()=>checkAbort(cancel.signal));
   await assert.rejects(R.hooks('afterAssemble',{...ctx,slots,signal:cancel.signal}),{name:'AbortError'});
 });
 

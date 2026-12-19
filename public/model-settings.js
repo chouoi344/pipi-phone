@@ -298,11 +298,15 @@
     const raw=String(value.baseUrl||'').trim();
     if(!raw||!MP()?.preview)return '';
     const protocol=value.protocol||'openai-compatible';
-    const first=cardModels(draft)[0];
+    const models=cardModels(draft),enabled=models.filter(model=>model.enabled!==false);
+    const first=enabled.find(model=>model.id===draft.previewModelId)||
+      enabled.find(model=>model.id===ai().assign[draft.kind])||enabled[0]||models[0];
     const model=first?.model||(draft.kind==='image'?'gemini-2.5-flash-image':'gemini-2.5-flash');
     const voice=first?.voice||'voice_id';
     try{
-      const info=MP().preview({baseUrl:raw,protocol,kind:draft.kind,template:value.template,model,voiceProtocol:first?.protocol||'auto',voice});
+      const info=MP().preview({baseUrl:raw,protocol,kind:draft.kind,template:value.template,model,
+        imageProtocol:first?.imageProtocol||templateById(value.template)?.imageProtocol,
+        voiceProtocol:first?.protocol||'auto',voice,extraBody:first?.extraBody||{}});
       const urlLine=`<p class="provider-url-preview"><span>实际请求：</span><code>${esc(info.url)}</code></p>`;
       if(info.suggestedBaseUrl){
         return urlLine+`<div class="provider-url-fix" role="status"><span class="provider-url-fix-text">检测到地址含完整接口路径，建议改为基址 <code>${esc(info.suggestedBaseUrl)}</code></span><button type="button" class="provider-fix-btn" data-provider-fix-url="${esc(info.suggestedBaseUrl)}">一键修正</button></div>`;
@@ -720,6 +724,8 @@
               box.appendChild(audio);
             }
           });
+        }else if(model.kind==='image'&&mode==='list'&&result.listed===false){
+          showPlainResult('warning','目录可访问，但列表中未找到该型号','部分服务商可能不公开完整列表，如需确认可用性可点「真画 1 张测试」。');
         }else if(model.kind==='image'&&mode==='generate'){
           showPlainResult('ok',`生图测试通过（${elapsed} ms）`,result.width&&result.height?`实测尺寸：${result.width} × ${result.height} 像素`:(result.detail||''),box=>{
             if(result.image){
@@ -959,7 +965,8 @@
         if(draft.pending!==request)return;
         const {id,baseUrl,template,protocol}=sourceFor(draft.source.id);
         E().clearMetadata(id);
-        const result=await P().api('/api/engine/models/list',{sourceId:id,kind:draft.kind,baseUrl,template,...(protocol?{protocol}:{})});
+        const timeoutSeconds=MP().listTimeout(ai().models,id);
+        const result=await P().api('/api/engine/models/list',{sourceId:id,kind:draft.kind,baseUrl,template,timeoutSeconds,...(protocol?{protocol}:{})},undefined,false,{timeoutSeconds});
         if(draft.pending!==request)return;
         draft.catalog=result.models;draft.pages.available=0;draft.status=`获取到 ${result.models.length} 个模型`;
         if(draft.kind==='chat'){
@@ -1012,6 +1019,9 @@
       const issue=connectionIssue(draft);
       keyNote.hidden=!draft.needsKey&&issue!==addressWarning;
       keyNote.textContent=keyNote.hidden?'':issue;
+      const value=cardSource(draft);
+      form.elements.key.placeholder=issue===addressWarning?'请填入新地址的 API Key':
+        value.keySet?'已保存，留空保留':value.allowNoKey?'本地免密钥（留空即可）':'填写 API Key';
     }
     showNote();
     function report(error){
@@ -1107,7 +1117,6 @@
             subtitle.textContent=current.baseUrl;subtitle.hidden=false;form.elements.baseUrl.value=current.baseUrl;
           }
           if(draft.fields.key===undefined)form.elements.key.value='';
-          form.elements.key.placeholder=current.keySet?'已保存，留空保留':current.allowNoKey?'本地免密钥（留空即可）':'填写 API Key';
           if(draft.fields.clearKey===undefined)form.elements.clearKey.checked=false;
           options.hidden=!current.keySet;
           syncKindButtons();
@@ -1157,6 +1166,8 @@
         }
         const hadReadyChat=availableModels(ai(),'chat').length>0;
         const result=await persist({id:draft.source.id},[[id,updated]],[[id,current]]);
+        draft.previewModelId=updated?.id;
+        refreshPreview();
         paint(true,true);
         if(result.autoChatId)finishChatSelection(result.autoChatId);
         else if(updated?.kind==='chat'){

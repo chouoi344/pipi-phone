@@ -35,15 +35,15 @@
   function previewMacroVars() {
     const st = getState();
     const role = testRoleId ? (st?.roles || []).find(r => r.id === testRoleId) : null;
-    const persona = role && role.personaId ? (st?.personas || []).find(p => p.id === role.personaId) : null;
+    const card = role?.rolePersonaId && st.rolePersonas?.find(p => p.id === role.rolePersonaId);
     return {
       char: role ? role.name : '',
-      user: (persona && persona.name) || (st && st.profile && st.profile.name) || '',
+      user: (card?.userIdentity || '').trim().split('\n',1)[0].slice(0,80),
     };
   }
 
   function parseKeywordsInput(raw, maxCount, caseSensitive) {
-    const parts = Array.isArray(raw) ? raw : String(raw || '').split(/[,，\n]/);
+    const parts = Array.isArray(raw) ? raw : String(raw || '').split(/[,，、\n]/);
     const seen = new Set();
     const out = [];
     for (let i = 0; i < parts.length; i++) {
@@ -99,12 +99,6 @@
     if (pos === 'before_char') return '角色设定前';
     if (pos === 'before_recent') return '最近对话前';
     return '角色设定后';
-  }
-
-  function countActiveBooksForRole(roleId) {
-    const settings = wbSettings();
-    if (!settings.enabled) return 0;
-    return books().filter(b => b.enabled !== false && (b.scope === 'global' || (b.scope === 'roles' && (b.roleIds || []).indexOf(roleId) >= 0))).length;
   }
 
   function diagnosticsHtml(res, preview=false) {
@@ -380,13 +374,14 @@
         <label class="wb-check-toggle"><input type="checkbox" name="enabled" ${s.enabled ? 'checked' : ''}><span class="native-switch ${s.enabled ? 'on' : ''}"></span></label>
       </div>
       <div class="wb-form-block">
-        <div class="wb-form-label is-stacked"><span>单轮上下文预算（Tokens）</span><small>范围 300 ~ 6000，防止挤爆历史聊天</small></div>
+        <div class="wb-form-label is-stacked"><span>单轮上下文预算（Tokens）</span><small>范围 300 ~ 30000，防止挤爆历史聊天</small></div>
         <div class="wb-preset-row">
           <button type="button" class="wb-preset-btn${s.tokenBudget === 800 ? ' is-active' : ''}" data-wb-budget="800">精简 800</button>
           <button type="button" class="wb-preset-btn${s.tokenBudget === 1500 ? ' is-active' : ''}" data-wb-budget="1500">平衡 1500</button>
           <button type="button" class="wb-preset-btn${s.tokenBudget === 3000 ? ' is-active' : ''}" data-wb-budget="3000">丰富 3000</button>
         </div>
-        <input type="number" name="tokenBudget" min="300" max="6000" step="100" value="${s.tokenBudget}" required>
+        <label>自定义 <input type="number" name="tokenBudget" min="300" max="30000" step="1" value="${s.tokenBudget}" required></label>
+        <small data-wb-han aria-live="polite"></small>
       </div>
       <div class="wb-form-block">
         <div class="wb-form-label is-stacked"><span>默认扫描最近消息数</span><small>检查最近几条消息触发关键词（推荐 4 条）</small></div>
@@ -402,9 +397,9 @@
       </div>
     </div>`;
     P().openModal('世界书设置', html, async form => {
-      const tokenBudget = parseInt(form.querySelector('[name=tokenBudget]').value, 10);
+      const tokenBudget = Number(form.querySelector('[name=tokenBudget]').value);
       const scanDepth = parseInt(form.querySelector('[name=scanDepth]').value, 10);
-      if (!Number.isFinite(tokenBudget) || tokenBudget < 300 || tokenBudget > 6000) throw new Error('单轮预算须在 300 ~ 6000 之间');
+      if (!Number.isSafeInteger(tokenBudget) || tokenBudget < 300 || tokenBudget > 30000) throw new Error('单轮预算须在 300 ~ 30000 之间');
       if (!Number.isFinite(scanDepth) || scanDepth < 1 || scanDepth > 12) throw new Error('扫描条数须在 1 ~ 12 之间');
       await P().act('worldbook.settings.save', {
         enabled: form.querySelector('[name=enabled]').checked,
@@ -425,12 +420,15 @@
       const budgetInput = form.querySelector('[name=tokenBudget]');
       const syncPresetActive = () => {
         const cur = String(budgetInput.value || '').trim();
+        form.querySelector('[data-wb-han]').textContent = Number(cur)>=300 && Number(cur)<=30000
+          ? '约 '+Math.round(Number(cur)/0.6)+' 汉字，实际以模型窗口为限' : '请输入 300 ~ 30000';
         form.querySelectorAll('[data-wb-budget]').forEach(el => el.classList.toggle('is-active', el.dataset.wbBudget === cur));
       };
       form.querySelectorAll('[data-wb-budget]').forEach(btn => {
         btn.onclick = () => { budgetInput.value = btn.dataset.wbBudget; syncPresetActive(); };
       });
       budgetInput.oninput = syncPresetActive;
+      syncPresetActive();
     }
   }
 
@@ -453,7 +451,7 @@
     const friendList = roles();
     const initialAccent = existing ? (existing.accent || ACCENTS[0]) : ACCENTS[books().length % ACCENTS.length];
     const initialScope = existing ? (existing.scope || 'global') : 'global';
-    const selectedRoleSet = new Set(existing ? (existing.roleIds || []) : []);
+    const selectedRoleSet = new Set(existing ? (existing.manualRoleIds ?? existing.roleIds ?? []) : []);
 
     const swatchesHtml = ACCENTS.map(color => `<button type="button" class="wb-swatch${color === initialAccent ? ' is-active' : ''}" data-wb-accent="${color}" style="--wb-swatch:${color}" aria-label="书脊颜色"></button>`).join('');
     const friendsHtml = friendList.length
@@ -495,7 +493,7 @@
         description: form.querySelector('[name=description]').value.trim(),
         accent: form.querySelector('[name=accent]').value,
         scope,
-        roleIds,
+        manualRoleIds:roleIds,
       };
       if (existing) payload.id = existing.id;
       const result = await P().act('worldbook.save', payload);
@@ -533,7 +531,7 @@
   function openWriter(content, updateCount) {
     const body=content.closest('.modal-body'), top=body.scrollTop;
     let field;
-    P().openNestedPage('设定内容',`<textarea maxlength="4000" aria-label="设定内容" placeholder="写下词条设定…"></textarea>
+    P().openNestedPage('设定内容',`<textarea maxlength="20000" aria-label="设定内容" placeholder="写下词条设定…"></textarea>
       <div class="rp-word-count" data-wb-word-count></div>`,undefined,null,()=>{
       if (!content.isConnected) return;
       content.value=field.value;
@@ -598,7 +596,7 @@
         <div class="wb-form-label wb-content-label"><span>设定内容</span><small data-wb-entry-count></small>
           <button type="button" data-wb-write>全屏写 ↗</button>
         </div>
-        <textarea name="content" aria-label="设定内容" class="wb-textarea" maxlength="4000" placeholder="写下设定，支持 {{char}} 与 {{user}}…" required></textarea>
+        <textarea name="content" aria-label="设定内容" class="wb-textarea" maxlength="20000" placeholder="写下设定，支持 {{char}} 与 {{user}}…" required></textarea>
         <p class="wb-form-tip" data-wb-long-constant hidden>这条常驻设定会占用较多空间。可以写短些，或改成聊到关键词时生效。</p>
       </div>
       <details class="wb-adv-details">
@@ -653,7 +651,7 @@
       const parser = matchMode === 'regex' ? parseRegexInput : parseKeywordsInput;
       const parseKeys = (raw, max) => parser(raw, max, caseSensitive);
       const raw = form.querySelector('[name=keys]').value;
-      const keys = constant ? [] : parseKeys(matchMode==='regex'?raw:chips.concat(raw.split(/[,，\n]/)),20);
+      const keys = constant ? [] : parseKeys(matchMode==='regex'?raw:chips.concat(raw.split(/[,，、\n]/)),20);
       if (!title) throw new Error('请填写词条名称');
       if (!content.trim()) throw new Error('请填写设定内容');
       if (!constant && existing?.enabled!==false && !keys.length) throw new Error('关键词模式至少填写 1 个触发关键词');
@@ -726,7 +724,7 @@
       };
       const addKeys=()=>{
         if (isRegex()) return;
-        const parts=keysInput.value.split(/[,，\n]/);
+        const parts=keysInput.value.split(/[,，、\n]/);
         if (parts.length===1) return;
         keysInput.value=parts.pop();
         // Preserve distinct casing until the final match settings are known.
@@ -745,10 +743,10 @@
         if (isRegex()!==regex) {
           regex=isRegex();
           if (regex) {
-            keysInput.value=chips.concat(keysInput.value.split(/[,，\n]/)).map(s=>s.trim()).filter(Boolean).join('\n');
+            keysInput.value=chips.concat(keysInput.value.split(/[,，、\n]/)).map(s=>s.trim()).filter(Boolean).join('\n');
             chips=[];
             if (secondaryInput.value!==initialSecKeys && secondaryInput.value!==lastRegexSecondary)
-              secondaryInput.value=secondaryInput.value.split(/[,，\n]/).map(s=>s.trim()).filter(Boolean).join('\n');
+              secondaryInput.value=secondaryInput.value.split(/[,，、\n]/).map(s=>s.trim()).filter(Boolean).join('\n');
           } else {
             // A comma inside a pattern (e.g. {2,3}) is not a delimiter.
             lastRegexSecondary=secondaryInput.value;
@@ -758,8 +756,8 @@
         }
         regexTip.hidden=!regex;
         keysInput.rows=regex?3:1;
-        keysInput.placeholder=regex?'每行一条，如：咖啡|拿铁':'输入关键词，按回车或逗号添加';
-        secondaryInput.placeholder=regex?'每行一条辅助正则':'多个词用逗号或换行隔开';
+        keysInput.placeholder=regex?'每行一条，如：咖啡|拿铁':'输入关键词，按回车、逗号或顿号添加';
+        secondaryInput.placeholder=regex?'每行一条辅助正则':'多个词用逗号、顿号或换行隔开';
         paintChips();
       }
       syncMode();
@@ -905,7 +903,7 @@
       document.querySelector('#view[data-route="worldbooks"] #wb-import-file') === input &&
       !document.querySelector('#overlay > *');
     if (!file) return;
-    if (file.size > 4 * 1024 * 1024) { P().toast('JSON 文件不能超过 4 MB', true); return; }
+    if (file.size > 16 * 1024 * 1024) { P().toast('JSON 文件不能超过 16 MiB', true); return; }
     let text;
     try { text = await file.text(); } catch { if (current()) P().toast('无法读取所选文件', true); return; }
     if (!current()) return;
@@ -926,10 +924,10 @@
       <div class="wb-form-block">
         <div class="wb-form-label"><span>生效范围</span></div>
         <div class="wb-seg" data-wb-import-scope>
-          <button type="button" data-scope="global" class="is-active">所有朋友通用</button>
-          <button type="button" data-scope="roles">稍后指定朋友</button>
+          <button type="button" data-scope="global">所有朋友通用</button>
+          <button type="button" data-scope="roles" class="is-active">稍后指定朋友</button>
         </div>
-        <input type="hidden" name="scope" value="global">
+        <input type="hidden" name="scope" value="roles">
       </div>
     </div>`;
 
@@ -937,7 +935,10 @@
       const name = form.querySelector('[name=name]').value.trim();
       if (!name) throw new Error('请填写世界书名称');
       const scope = form.querySelector('[name=scope]').value;
-      const result = await P().act('worldbook.import', { raw: text, name, fallbackName, scope });
+      const payload = { raw: text, name, fallbackName, scope };
+      if (new TextEncoder().encode(JSON.stringify({type:'worldbook.import',payload})).length > 16 * 1024 * 1024)
+        throw new Error('导入请求含 JSON 包装不能超过 16 MiB');
+      const result = await P().act('worldbook.import', payload);
       if (form.isConnected) {
         P().closeModal(false);
         if (result?.createdId) showCreatedBook(result.createdId);
@@ -958,55 +959,6 @@
           form.querySelector('[name=scope]').value = btn.dataset.scope;
         };
       });
-    }
-  }
-
-  function openRoleBinder(roleId) {
-    const friend = roles().find(r => r.id === roleId);
-    if (!friend) return;
-    const all = books();
-    const globalBooks = all.filter(b => b.scope === 'global');
-    const customBooks = all.filter(b => b.scope === 'roles');
-    const initialIds = new Set(customBooks.filter(b => (b.roleIds || []).includes(roleId)).map(b => b.id));
-
-    let body = '';
-    if (!all.length) {
-      body = '<div class="wb-form"><p class="wb-form-tip">还没有创建世界书。前往「发现 → 世界书」创建或导入后，即可在这里快速绑定。</p><button type="button" class="primary-btn block-btn" data-wb-go-shelf>前往世界书</button></div>';
-    } else {
-      body = '<div class="wb-form">';
-      if (globalBooks.length) {
-        body += '<div class="wb-form-block"><div class="wb-form-label"><span>全局通用世界书</span><small>所有朋友自动生效</small></div>'
-          + globalBooks.map(b => `<div class="wb-bind-global-row"><span>${esc(b.name)}</span><small>${b.enabled !== false ? (b.entries || []).length + ' 条 · 已启用' : '已暂停'}</small></div>`).join('')
-          + '</div>';
-      }
-      if (customBooks.length) {
-        body += '<div class="wb-form-block"><div class="wb-form-label"><span>指定朋友世界书</span><small>勾选即为 ' + esc(roleName(friend)) + ' 启用</small></div>'
-          + customBooks.map(b => `<label class="rp-choice"><input type="checkbox" name="bookIds" value="${esc(b.id)}" ${initialIds.has(b.id) ? 'checked' : ''}><span>${esc(b.name)}<small class="wb-choice-sub">${(b.entries || []).length} 条${b.enabled === false ? ' · 总开关已关' : ''}</small></span></label>`).join('')
-          + '</div>';
-      } else {
-        body += '<p class="wb-form-tip">当前世界书均为「所有朋友通用」，如需只给某位朋友单独生效，可在世界书内切换范围。</p>';
-      }
-      body += '<button type="button" class="secondary-btn block-btn" data-wb-go-shelf style="margin-top:12px">前往世界书管理</button></div>';
-    }
-
-    const onSave = customBooks.length ? async form => {
-      const checked = new Set(Array.from(form.querySelectorAll('[name=bookIds]:checked'), el => el.value));
-      const addBookIds = [...checked].filter(id => !initialIds.has(id));
-      const removeBookIds = [...initialIds].filter(id => !checked.has(id));
-      const changed = addBookIds.length || removeBookIds.length;
-      if (changed) await P().act('worldbook.bindRole', { roleId, addBookIds, removeBookIds });
-      if (form.isConnected) { P().closeModal(false); P().refresh(); }
-      if (changed) P().toast('已更新关联世界书');
-    } : undefined;
-
-    P().openModal('关联世界书', body, onSave, '保存',undefined,'cancel',{lockWhileSaving:true});
-    const goBtn = document.querySelector('#overlay [data-wb-go-shelf]');
-    if (goBtn) {
-      goBtn.onclick = async () => {
-        P().closeModal(false);
-        if (P().afterOverlayBack) await P().afterOverlayBack();
-        P().showView('worldbooks');
-      };
     }
   }
 
@@ -1149,7 +1101,5 @@
     render,
     bind,
     reset,
-    openRoleBinder,
-    countActiveBooksForRole,
   };
 })();

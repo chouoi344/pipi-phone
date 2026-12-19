@@ -68,3 +68,19 @@ test('只能重发旧图或关闭自拍时，工具描述与实际可选模式�
   assert.match(spec().description,/selfie=/);
   assert.match(spec().description,/只填一项/);
 });
+
+test('身份留白时聊天、主动指令和世界书宏不借用全局资料',()=>{
+  const {s,r}=create(),outreach=require('../lib/engine/modules/outreach.cjs'),wb=require('../lib/engine/worldbook.cjs');
+  Object.assign(s.profile,{name:'全局名称',gender:'female',region:'私密地区',bio:'私密签名'});
+  S.apply(s,'rolePersona.save',{name:'小舟',prompt:'核心内容',userIdentity:'  \n '});
+  S.apply(s,'role.save',{id:r.id,rolePersonaId:s.rolePersonas[0].id});
+  S.apply(s,'worldbook.save',{name:'测试',entries:[{title:'常驻',constant:true,content:'称呼【{{user}}】'}]});
+  const lore=()=>wb.resolveForRole(s,r.id,{messages:[]}).afterChar;
+  const proactive=()=>outreach.instruction(s,r,{}, {reason:'测试'}, {});
+  for(const line of [P.system(s,r).content,proactive(),lore()])assert.doesNotMatch(line,/全局名称|female|私密地区|私密签名|用户身份|我的身份/);
+  assert.match(lore(),/称呼【】/);
+  S.apply(s,'rolePersona.save',{id:r.rolePersonaId,userIdentity:'小青\n共同经历'});
+  assert.match(P.system(s,r).content,/用户身份：小青\n共同经历/);
+  assert.match(proactive(),/用户身份/);
+  assert.match(lore(),/称呼【小青】/);
+});

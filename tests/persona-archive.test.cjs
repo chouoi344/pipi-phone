@@ -48,20 +48,19 @@ test('建好友、绑定、同步共用真实字段，保留手写正文、个�
   assert.equal((await M.call(s,{role:existing,messages:[{role:'user',content:'测试'}]})).modelId,'private');
   assert.deepEqual(seen,['private-demo']);
   const snapshot=structuredClone(s.roles);
-  S.apply(s,'rolePersona.save',{id:item.id,prompt:'第二版正文',avatar:'',triViews:['',images[2],''],city:'武汉',greeting:'早安',modelId:'',worldbookIds:[],syncFriends:false});
+  assert.throws(()=>S.apply(s,'rolePersona.save',{id:item.id,prompt:'禁止写入',syncFriends:false}),{status:409,message:/刷新页面/});
   assert.deepEqual(s.roles,snapshot);
-  assert.equal(item.promptVersions.length,1);
-  assert.equal(S.rolePrompt(s,existing),'第一版正文');
-  assert.match(P.system(s,existing).content,/第一版正文/);
+  assert.equal(item.prompt,'第一版正文');
   bind(s,s.roles[1],item);
-  assert.equal(S.rolePrompt(s,s.roles[1]),'第二版正文');
-  S.apply(s,'rolePersona.save',{id:item.id,prompt:'第三版正文',syncFriends:false});
+  existing.remark='自定义备注';
+  S.apply(s,'rolePersona.save',{id:item.id,prompt:'第三版正文',userIdentity:'私人设定',name:'阿宁改名',avatar:'',triViews:['',images[2],''],city:'武汉',greeting:'早安',modelId:'',worldbookIds:[]});
   const restored=S.validateBackup(wrap(s),s);
   assert.deepEqual(restored.rolePersonas,s.rolePersonas);
-  assert.equal(S.rolePrompt(restored,restored.roles[1]),'第二版正文');
-  assert.equal(S.rolePrompt(restored,restored.roles[0]),'第一版正文');
-  assert.equal(M.resolve(restored,'chat',{role:restored.roles[0]}).id,'private');
-  S.apply(s,'rolePersona.save',{id:item.id,name:'阿宁改名',syncFriends:true});
+  assert.equal(existing.remark,'自定义备注');
+  for(const r of restored.roles){
+    assert.equal(S.rolePrompt(restored,r),'第三版正文');
+    assert.match(P.system(restored,r).content,/私人设定/);
+  }
   assert.equal(item.promptVersions,undefined);
   assert.equal(existing.prompt,original);
   for(const r of s.roles){
@@ -92,10 +91,11 @@ test('两种换绑入口只替换人设添加的关联，保留手动关联的�
   for(const action of ['role.save','rolePersona.bind']){
     const s=fixture(),r=s.roles[0];
     bind(s,r,s.rolePersonas[0]);
-    S.apply(s,'rolePersona.save',{name:'另一位',prompt:'新的设定',worldbookIds:[]});
+    S.apply(s,'rolePersona.save',{name:'另一位',prompt:'新的设定'});
     const next=s.rolePersonas.at(-1);
     if(action==='role.save')S.apply(s,action,{id:r.id,rolePersonaId:next.id});
     else bind(s,r,next);
+    assert.equal(r.name,next.name);
     assert.deepEqual(s.worldbooks[0].roleIds,[]);
     assert.deepEqual(s.worldbooks[1].roleIds,[r.id]);
   }
@@ -121,9 +121,9 @@ test('备份、共享媒体、好友删除与无效字段校验，移除模型�
   M.saveCard(s,{source:{id:'isolated'},kind:'chat',expectedExisting:true,assign:{},updates:[['private',null]]});
   assert.equal(p.modelId,'');assert.equal(first.modelId,'');assert.equal(M.resolve(s,'chat',{role:first}).id,'main');
   S.apply(s,'worldbook.delete',{id:s.worldbooks[0].id});assert.deepEqual(p.worldbookIds,[]);
-  S.apply(s,'rolePersona.save',{id:p.id,prompt:'新模板',avatar:'',triViews:['','',''],syncFriends:false});
+  S.apply(s,'rolePersona.save',{id:p.id,prompt:'新模板'});
   assert.deepEqual(refs(),expected);
-  S.apply(s,'role.delete',{id:second.id});assert.deepEqual(p.promptVersions[0].roleIds,[first.id]);
+  S.apply(s,'role.delete',{id:second.id});
   S.apply(s,'rolePersona.delete',{id:p.id});assert.deepEqual(refs(),expected);
   assert.equal(first.rolePersonaId,'');assert.equal(S.rolePrompt(s,first),first.prompt);
   S.apply(s,'role.save',{id:first.id,avatar:'',faceReferences:[],bodyReferences:[]});assert.deepEqual(refs(),[]);
@@ -134,7 +134,7 @@ test('旧人设只改正文，保留老好友独立资料与已退役的 modelId
   S.apply(s,'rolePersona.save',{name:'纯文字',prompt:'旧版正文'});
   const p=s.rolePersonas.at(-1),old=structuredClone(r);
   bind(s,r,p);
-  assert.deepEqual(r,{...old,rolePersonaId:p.id,personaRevision:1});
+  assert.deepEqual(r,{...old,name:p.name,rolePersonaId:p.id,personaRevision:1});
   assert.equal(M.resolve(s,'chat',{role:r}).id,'main');
   assert.deepEqual(S.validateBackup(wrap(s),s).rolePersonas.at(-1),p);
 });
@@ -175,4 +175,35 @@ test('单组新卡同步后不会沿用好友先前的另一组图片',()=>{
   S.apply(s,'rolePersona.save',{name:'只有体态',prompt:'示例',bodyReferences:[' ',images[2]]});
   bind(s,r,s.rolePersonas.at(-1));
   assert.deepEqual(r.faceReferences,[]);assert.deepEqual(r.bodyReferences,[images[2]]);
+});
+
+test('好友配置按绑定 ID 打开对应人设，编辑我的身份直接同步且不弹模板选项',async()=>{
+  const fs=require('node:fs'),vm=require('node:vm');
+  const s=fixture(),item=s.rolePersonas[0],r=s.roles[0];
+  bind(s,r,item);r.name='曾用名';r.remark='私下备注';
+  const data=require('../lib/engine/life-panel.cjs').view(s,r.id),ui={data,draft:{}};
+  assert.equal(data.role.rolePersonaName,item.name);
+  const edit={},voice={},field={},buttons=['identity','save'].map(rpAction=>({dataset:{rpAction}}));
+  let route,submit,editPayload;
+  const root={querySelector:key=>key==='[data-edit-persona]'?edit:key==='[data-basic-voice-toggle]'?voice:null};
+  const sheet={classList:{add(){}},querySelector:()=>field};
+  const view={querySelector:()=>null,querySelectorAll:key=>key==='[data-rp-action]'?buttons:[]};
+  const document={querySelector:key=>key==='#view'?view:key==='#overlay > .page-editor'?sheet:null};
+  const window={Pipi:{icons:{},getState:()=>({...s,voiceAvailability:data.voiceAvailability}),esc:String,
+    showView:(...args)=>{route=args;},refresh(){},toast(){},
+    openModal:(title,html,done)=>{assert.equal(title,'我的身份');assert.match(html,/maxlength="100000"/);submit=done;},
+    act:async(type,payload)=>{editPayload=payload;S.apply(s,type,payload);return {state:s};}}};
+  for(const script of ['life-basic','personas'])vm.runInNewContext(fs.readFileSync(require.resolve('../public/'+script+'.js'),'utf8'),{window,document});
+  const basic=window.PipiLifeBasic;
+  assert.match(basic.render(ui,data.role),/当前人设卡：阿宁 ›/);
+  basic.bind(root,ui,data.role);edit.onclick();
+  assert.deepEqual(route,['role-persona-detail',item.id]);
+  const editor=window.PipiPersonas;
+  assert.match(editor.render(...route),/核心人设[\s\S]+我的身份[\s\S]+关联世界书/);
+  editor.bind(...route);buttons[0].onclick();
+  await submit({elements:{value:{value:'新身份'}}});
+  buttons[1].onclick();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(editPayload.userIdentity,'新身份');assert.equal('syncFriends' in editPayload,false);
+  assert.equal(S.userIdentity(s,r),'新身份');assert.equal(r.remark,'私下备注');
 });

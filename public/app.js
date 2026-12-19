@@ -2764,7 +2764,6 @@
     if(action==='engine-reminders'){window.PipiEngine.openSettings('engine-module','scheduler');return;}
     if(action==='engine-timezone'){await window.PipiEngine.pickTimezone();return;}
     if(action==='role-stickers'||action==='role-reminders'){if(r){if(action==='role-reminders')window.PipiEngine?.invalidateJobs(r.id);showView(action,r.id);}return;}
-    if(action==='role-worldbooks'){if(r)window.PipiWorldbooks?.openRoleBinder(r.id);return;}
     if(action==='connection-diagnostics'){openConnectionDiagnostics();return;}
     if(action==='activate-moon'||action==='activate-waterdrop')return activateSkin(trigger,action==='activate-moon'?'moon':'waterdrop');
     if(['skin-tab-mine','skin-tab-market','skin-preview','skin-apply'].includes(action))return handleSkinAction(action,trigger);

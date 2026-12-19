@@ -205,14 +205,14 @@ test('a text-only restore can be exported again with new photos, while old refer
 test('old JSON replaces newer memory cards and profile, preserving only the legacy snapshot',async t=>{
   const f=await fixture(t),s=JSON.parse(f.read()),roleId=s.roles[0].id;
   s.memories=[{id:'old-a',content:'旧记录',createdAt:123,roleId}];f.write(s);
-  const backup=await f.json('/api/backup');delete backup.livingMemory;
+  const backup=await f.json('/api/backup');delete backup.memory;
   await f.json('/api/engine/memory',{roleId,action:'add',content:'恢复时应移除'});
   await f.json('/api/engine/memory',{roleId,action:'saveProfile',profile:{basic:{城市:'另一座城市'}}});
   await f.json('/api/restore',{backup,confirm:true});
   const page=await f.json('/api/engine/memory/state?roleId='+roleId);
   assert.deepEqual(page.cards.map(c=>c.content),['旧记录']);assert.deepEqual(page.profile.basic,{});
   const next=await f.json('/api/backup');
-  assert.deepEqual(next.livingMemory.cards.map(c=>c.content),['旧记录']);
+  assert.deepEqual(next.memory.cards.map(c=>c.content),['旧记录']);
 });
 
 test('ordinary mutation, import and delete roll back both stores on a main write error',async t=>{
@@ -229,12 +229,12 @@ test('ordinary mutation, import and delete roll back both stores on a main write
   ]){
     assert.equal((await f.request(url,payload)).status,500);
     const after=await f.json('/api/backup');
-    assert.deepEqual(after.livingMemory,before.livingMemory);assert.deepEqual(after.state.memories,before.state.memories);
+    assert.deepEqual(after.memory,before.memory);assert.deepEqual(after.state.memories,before.state.memories);
     assert.equal(f.app.db.prepare('PRAGMA database_list').all().some(r=>r.name==='memory_live'),false);
   }
   f.app.db.exec('DROP TRIGGER reject_memory');
   await f.json('/api/engine/memory',{roleId,action:'add',content:'再次保存'});
-  assert.equal((await f.json('/api/backup')).livingMemory.cards.length,2);
+  assert.equal((await f.json('/api/backup')).memory.cards.length,2);
 });
 
 test('both backup formats preserve reply relationships across 2000 comments and return just heads to paged clients',async t=>{
@@ -269,7 +269,7 @@ test('memory storage failure rolls back earlier rows of the same import and leav
   const {DatabaseSync}=require('node:sqlite'),MS=require('../lib/engine/memory-store.cjs');
   const f=await fixture(t),s=JSON.parse(f.read()),roleId=s.roles[0].id;
   MS.listCards(f.dataDir,s,roleId);
-  const side=new DatabaseSync(path.join(f.dataDir,'livingmemory.sqlite'));
+  const side=new DatabaseSync(path.join(f.dataDir,'memory.sqlite'));
   try{
     side.exec("CREATE TRIGGER reject_second BEFORE INSERT ON lm_memories WHEN NEW.content='第二条' BEGIN SELECT RAISE(ABORT,'synthetic side write fault'); END");
     const before=f.read();
@@ -296,7 +296,7 @@ test('staged TAR memory records and profiles are checked before switching to the
   await target.restore(bytes);
   assert.deepEqual(MS.exportBackup(target.dataDir,state),expected);
   const zlib=require('node:zlib'),payload=JSON.parse(zlib.gunzipSync(list[1].bytes));
-  payload.livingMemory.cards.at(-1).id=payload.livingMemory.cards[0].id;
+  payload.memory.cards.at(-1).id=payload.memory.cards[0].id;
   const uncompressed=Buffer.from(JSON.stringify(payload));list[1].bytes=zlib.gzipSync(uncompressed);
   manifest.state={size:list[1].bytes.length,sha256:crypto.createHash('sha256').update(list[1].bytes).digest('hex'),uncompressedBytes:uncompressed.length};
   list[0].bytes=Buffer.from(JSON.stringify(manifest));
@@ -591,4 +591,37 @@ test('48 MiB V8 old space prepares and re-reads over 32 MiB of real v1 media row
     {cwd:path.resolve(__dirname,'..'),env:{...process.env,DATA_DIR:directory},timeout:100000,windowsHide:true});
   t.diagnostic(stdout.trim());
   assert.deepEqual(fs.readdirSync(path.join(directory,'.streaming-backup')),[]);
+});
+
+test('120 张卡旧键 TAR 不退回 50 张镜像，新键往返，冲突包拒绝且保留原库',async t=>{
+  const MS=require('../lib/engine/memory-store.cjs'),zlib=require('node:zlib');
+  const source=await fixture(t),target=await fixture(t);
+  const state=JSON.parse(source.read()),roleId=state.roles[0].id;
+  MS.executeImport(source.dataDir,state,{roleId,rawInput:JSON.stringify(Array.from({length:120},(_,i)=>({content:'长期记忆'+i})))});
+  MS.saveProfile(source.dataDir,state,roleId,{basic:{居住地:'杭州'}});
+  source.write(state);
+  const expected=MS.exportBackup(source.dataDir,state);
+  const list=await entries((await source.archive()).bytes),manifest=JSON.parse(list[0].bytes);
+  const data=JSON.parse(zlib.gunzipSync(list[1].bytes));
+  assert.equal(data.memory.cards.length,120);assert.equal(Object.hasOwn(data,'livingMemory'),false);
+  assert.equal(data.state.memories.length,50);
+  async function archive(){
+    const plain=Buffer.from(JSON.stringify(data)),compressed=zlib.gzipSync(plain);
+    list[1].bytes=compressed;
+    manifest.state={size:compressed.length,sha256:crypto.createHash('sha256').update(compressed).digest('hex'),uncompressedBytes:plain.length};
+    list[0].bytes=Buffer.from(JSON.stringify(manifest));
+    return pack(list);
+  }
+  data.livingMemory=data.memory;delete data.memory;
+  await target.restore(await archive());
+  assert.deepEqual(MS.exportBackup(target.dataDir,state),expected);
+  const next=await target.archive();
+  const exported=JSON.parse(zlib.gunzipSync((await entries(next.bytes))[1].bytes));
+  assert.equal(exported.memory.cards.length,120);assert.equal(Object.hasOwn(exported,'livingMemory'),false);
+  await source.restore(next.bytes);assert.deepEqual(MS.exportBackup(source.dataDir,state),expected);
+  data.memory={version:1,cards:[],profiles:[]};
+  const conflict=await archive(),before=target.read();
+  const response=await restoreWhenIdle(()=>target.request('/api/restore/tar',conflict));
+  assert.equal(response.status,400);assert.equal(target.read(),before);
+  assert.deepEqual(MS.exportBackup(target.dataDir,state),expected);
 });

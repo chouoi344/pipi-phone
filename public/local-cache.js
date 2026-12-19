@@ -10,7 +10,7 @@
   function pick(input,fields){const out={};if(!object(input))return out;for(const key of fields)if(['string','number','boolean'].includes(typeof input[key])&&!(typeof input[key]==='number'&&!Number.isFinite(input[key])))out[key]=input[key];return out;}
   const strings=input=>Array.isArray(input)?input.filter(value=>typeof value==='string'):[];
   function same(a,b){if(a===b)return true;if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;const keys=Object.keys(a);return keys.length===Object.keys(b).length&&keys.every(key=>Object.prototype.hasOwnProperty.call(b,key)&&same(a[key],b[key]));}
-  const roleFields='id name remark wechatId avatar cover bio description phone starred chatBackground pinned hidden muted unread lastActiveAt patText relationship modelId voiceId voiceMode imageMode momentsPhotoMode personaId rolePersonaId'.split(' ');
+  const roleFields='id name remark wechatId avatar cover bio description phone starred chatBackground pinned hidden muted unread lastActiveAt patText relationship modelId voiceId voiceMode imageMode momentsPhotoMode rolePersonaId'.split(' ');
   const permissionFields='blocked onlyChat hideMyMoments hideTheirMoments'.split(' ');
   const transactionFields='id roleId type direction status amountCents note stickerImage createdAt acceptedAt expiresAt returnedAt updatedAt roleDeleted roleName'.split(' ');
   function mediaMeta(input,depth=0){
@@ -45,7 +45,7 @@
     const transactions=(Array.isArray(input.wallet?.transactions)?input.wallet.transactions:[]).filter(row=>roleIds.has(row.roleId)||row.roleDeleted===true).map(row=>pick(row,transactionFields));
     const jobs=(Array.isArray(input.engine?.jobs)?input.engine.jobs:[]).map(row=>pick(row,'id roleId type kind status phase targetId createdAt updatedAt'.split(' ')));
     const identities=key=>(Array.isArray(input[key])?input[key]:[]).map(row=>pick(row,['id','name','avatar','folderId','order','nickname','wechatId','bio']));
-    return {revision:input.revision,profile,roles,messages:rows,personas:identities('personas'),rolePersonas:identities('rolePersonas'),personaFolders:identities('personaFolders'),memories:[],moments:[],ledger:[],favorites:[],stickers:[],emojiRecents:strings(input.emojiRecents),statusHistory:[],momentNotifications:[],
+    return {revision:input.revision,profile,roles,messages:rows,rolePersonas:identities('rolePersonas'),personaFolders:identities('personaFolders'),memories:[],moments:[],ledger:[],favorites:[],stickers:[],emojiRecents:strings(input.emojiRecents),statusHistory:[],momentNotifications:[],
       wallet:{balanceCents:Number(input.wallet?.balanceCents)||0,roleBalances:{},initializedRoles:{},credits:[],transactions},
       paymentAvailability:pick(input.paymentAvailability,['modelReady','canReceive','refundHours']),
       settings:{timezone:text(input.settings?.timezone),preset:{label:'',baseUrl:'',model:''},providers:{chat:{},vision:{},tts:{},stt:{}},ai:{sources:[],models:[],assign:{},...(typeof chatReady==='boolean'?{cachedChatReady:chatReady}:{})},modules:{outreach:pick(input.settings?.modules?.outreach,['quietHoursEnabled','quietStart','quietEnd']),voice:pick(input.settings?.modules?.voice,['defaultMode'])}},

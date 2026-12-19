@@ -36,7 +36,7 @@ const staticCompress=(bytes,encoding)=>encoding==='br'?brotliAsync(bytes,{params
 const metadataActions=new Set([
   'profile.save','settings.save','status.save','status.end','emoji.use',
   'conversation.read','conversation.unread','conversation.pin','conversation.mute','conversation.hide',
-  'persona.save','persona.delete','personaFolder.save','personaFolder.delete','role.save',
+  'personaFolder.save','personaFolder.delete','role.save',
   'rolePersona.save','rolePersona.delete','rolePersona.bind','rolePersona.move',
   'sticker.add','sticker.delete','sticker.semantic.save','role.stickers.add',
   'message.favorite','image.favorite','favorite.save','favorite.delete','favorite.deleteMany','memory.save','memory.delete',
@@ -850,10 +850,10 @@ function createApp(options={}){
     if(!accepted.identityAllowed){res.writeHead(406,{'Content-Length':0});res.end();return;}
     return send(bytes);
   }
-  function backupPayload(current,includeModelKeys){
+  function backupPayload(current,includeModelKeys,reader){
     const MemoryStore=require('./lib/engine/memory-store.cjs');
     const state=S.backupState(current);
-    const payload={format:'pipi-phone',version:1,appVersion:VERSION,dataVersion:1,exportedAt:new Date().toISOString(),state,livingMemory:MemoryStore.exportBackup(dataDir,current)};
+    const payload={format:'pipi-phone',version:1,appVersion:VERSION,dataVersion:1,exportedAt:new Date().toISOString(),state,memory:MemoryStore.exportBackup(dataDir,current,reader)};
     if(includeModelKeys)payload.modelKeys=Models.backupKeys(current.settings.ai);
     return payload;
   }
@@ -870,7 +870,9 @@ function createApp(options={}){
     // A separate WAL reader pins one revision across asynchronous compression and network writes.
     const reader=new DatabaseSync(path.join(dataDir,'pipi.sqlite'),{readOnly:true});
     try{
-      reader.exec('PRAGMA cache_size=-4096; BEGIN');
+      require('./lib/engine/memory-store.cjs').attachBackup(reader,dataDir);
+      reader.exec('PRAGMA cache_size=-4096; PRAGMA memory_backup.cache_size=-4096; BEGIN');
+      reader.prepare('SELECT 1 FROM memory_backup.lm_memories LIMIT 1').get();
       const current=parse(reader.prepare('SELECT json FROM app WHERE id=1').get().json);
       const legacy=current.messages;
       current.messages=[];
@@ -880,7 +882,7 @@ function createApp(options={}){
         if(rows){for(const row of rows.iterate())yield S.backupMessageJson(row.json);}
         else{for(const row of legacy)yield S.backupMessageJson(JSON.stringify(row));}
       }
-      return await send(backupPayload(current,includeKeys),messageRows);
+      return await send(backupPayload(current,includeKeys,reader),messageRows);
     }finally{reader.close();}
   }
   async function downloadBackup(res,includeModelKeys=false){
@@ -894,7 +896,11 @@ function createApp(options={}){
         // JSON escapes may encode a media URL in an older imported record.
         if(/\/api\/media\/|\\/i.test(json))for(const name of Media.backupReferences(JSON.parse(json)))refs.add(name);
       }
-      const remaining=MAX_BACKUP_BYTES-Buffer.byteLength(JSON.stringify({backup:payload,confirm:true}))-10-messageBytes-Math.max(0,count-1);
+      let remaining=MAX_BACKUP_BYTES-10-messageBytes-Math.max(0,count-1);
+      for await(const chunk of require('./lib/streaming-backup.cjs').jsonBytes({backup:payload,confirm:true})){
+        remaining-=chunk.length;
+        if(remaining<2)break;
+      }
       if(remaining<2)S.fail('备份资料超过大小限制',413);
       const unavailable=[];
       payload.media=Media.backupImages(dataDir,payload.state,remaining-25,refs,unavailable,{skipCorrupt:true,stream:true});
@@ -943,6 +949,7 @@ function createApp(options={}){
       S.fail('JSON 格式无效');
     }
     if(!S.obj(value))S.fail('请求须为 JSON 对象');
+    if(value.type==='worldbook.import'&&req.url.split('?')[0]==='/api/action')require('./lib/state/worldbooks.cjs').checkImportSize(count);
     return value;
   }
   async function beaconBody(req,max=64*1024){

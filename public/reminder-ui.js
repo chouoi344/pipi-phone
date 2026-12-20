@@ -198,7 +198,8 @@
       if(!note)throw new Error('请填写提醒内容');
       const schedule=readSchedule(form);
       if(schedule.type==='weekly'&&!schedule.weekdays.length)throw new Error('请选择至少一天');
-      const payload={roleId,note,...(job?{id:job.id}:{requestId:requestId??=crypto.randomUUID()}),...(!job||JSON.stringify(schedule)!==initialSchedule?{schedule}:{})};
+      if(!job&&!requestId)requestId=crypto.randomUUID();
+      const payload={roleId,note,...(job?{id:job.id}:{requestId}),...(!job||JSON.stringify(schedule)!==initialSchedule?{schedule}:{})};
       const result=await P().api('/api/engine/jobs/save',payload);
       P().setState(result.state);
       if(form.isConnected){P().closePage(false);P().refresh();P().toast(result.job===null?'这条提醒已删除':job?'提醒已更新':'提醒已创建');}

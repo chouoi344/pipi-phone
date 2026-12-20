@@ -85,12 +85,12 @@
       "34b994766f39c8f16971fd2dc2490b5fe7daacc80c65fb2f25fbe2cdbb2eaee8"
     ],
     "public/android-page.js": [
-      25,
-      "a4abc19a7761218e25fbf79d2d83d1af7219395947c8a44efa16cf6510e2f47c"
+      27,
+      "40e6c53de0850bb33f1e618d765185a15e3a495b283bd98eb4a7ff0d380e1414"
     ],
     "public/app.js": [
-      534,
-      "07ae4ba66cfe1bd8559be2e20a3c83d15d8fcdf61eaac5feec2fa67c6ff3f299"
+      546,
+      "717823e969726343a806bbf9d007c13692ec63d61a3d3974450bf73ac96a19f0"
     ],
     "public/browser-compat.js": [
       7,
@@ -102,11 +102,11 @@
     ],
     "public/engine-ui.js": [
       297,
-      "4dd8b6aab4e1577fc6e6a2fd7bee7ea068bfc45d5f299754228485146df678be"
+      "58c93970f89329e6f99445768492b44df5ae2f146c049a4fd4aa3c10211475cb"
     ],
     "public/features.js": [
       386,
-      "6ccc94376215228987d5ff75986eb343218303ce7047c5841c1ba1b46487fe2d"
+      "7f4e8b535e7cc2411d18d464564572610655c471b8cd91dc70f9027f34ad4a8b"
     ],
     "public/first-use-notice.js": [
       10,
@@ -117,8 +117,8 @@
       "6da0536dd3e740947f332af35015c03f11c011fbd4d5a26768938c4f597deef2"
     ],
     "public/index.html": [
-      9,
-      "eb6c0bebbedebdcbf2984d9936d875afb64ea97c09a6d49b12ef12350c7f7c79"
+      10,
+      "0b31daf2bd9dab654045af3a45c1cfff98808c723596605144d4c805395c8593"
     ],
     "public/life-basic.js": [
       27,
@@ -134,11 +134,11 @@
     ],
     "public/life-ui.js": [
       122,
-      "8fe8d0278338d5ce9c4d708b9363f99e12d5a2dab3ebc0e6d825b857e787fa77"
+      "ad8536cbdf5dbfdf4f33d58046774a6c95414f68b162ac90cff5afe2313da60e"
     ],
     "public/local-cache.js": [
-      3,
-      "f985cf23d98c27a803320a505ee9e5fda4f01cd3dd8442974df06babc024f710"
+      7,
+      "a4bc160b587a0800eff667697be670beb19bf3e6cfb7bbf3f8278e8dd74b32db"
     ],
     "public/message-limit.js": [
       1,
@@ -162,11 +162,11 @@
     ],
     "public/reminder-ui.js": [
       42,
-      "90191882464e88877cf0db92e5366678da242a8f103e3d578453380288964680"
+      "bc2a589e9673bf0cf18bc3a8fc9498353e608c304dbe187b706bdc6322478ffb"
     ],
     "public/schedule-ui.js": [
       151,
-      "490e56e1f7b207bfc76b68b258805b3a00342cb139f1a4353153c76e91d2c27f"
+      "6503174c3075dad43cfaa2e079f21b9a269a0f109c67621f8b1514bd63a6c430"
     ],
     "public/skins.js": [
       2,
@@ -205,20 +205,20 @@
       "2755380f03611529736ef809deeaea144ce83b42232b2ea44dc5ccb4a74953b2"
     ],
     "public/worldbooks.js": [
-      152,
-      "f2cfe3d0e46a2cac8a4b173e65aa57fd2728085d4edceefaa28bad2867d5653f"
+      153,
+      "7de65b46dbf8cd3617bef8b371aa9c88cb15a2b2a1cbfe318be95dbb948a7862"
     ],
     "src/web/app/chat-actions.js": [
       124,
-      "8c580c2c3c93005b0e301794349372f6955f23f764f92375f703ea455ce848d4"
+      "8f62908bc69b095557dfa102959cb543f47d4e58617c915aab73097b0359669b"
     ],
     "src/web/app/media-upload.js": [
       59,
-      "b490ce2a881deffb686bbd17a1972414ee6cbd8b2400ad06ece47b639feb1cee"
+      "56e87b26e1b97c36b2f240a4626701c23d661911cc9e8599d10fb5f38c8a9db3"
     ],
     "src/web/app/settings-pages.js": [
       368,
-      "8609155310583d4263f85d69e21b7a6488132990a6190d526dfd79d5dddee9ba"
+      "373dc1a0b34eb304642165f6880f6cdc4fad18871a6ab9f8d95e660f3fba8ea7"
     ],
     "src/web/app/voice-session.js": [
       47,

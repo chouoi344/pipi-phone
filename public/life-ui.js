@@ -631,11 +631,17 @@
       else if(action==='comment'){
         const input=document.querySelector(`[data-comment="${CSS.escape(el.dataset.momentId)}"]`),draft=input.value,key='comment.'+el.dataset.momentId;
         if(!draft.trim())throw new Error('请填写评论内容');
-        if(ui.submission?.key!==key||ui.submission.text!==draft)
-          ui.submission={key,text:draft,id:globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2)};
-        await P().act('moment.comment',{id:el.dataset.momentId,content:draft.trim(),requestId:ui.submission.id});
-        ui.submission=null;
-        if(ui.draft[key]===draft)delete ui.draft[key];
+        if(!ui.submissions)ui.submissions=new Map();
+        let submission=ui.submissions.get(key);
+        if(submission?.text!==draft){
+          submission={text:draft,id:globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2)};
+          ui.submissions.set(key,submission);
+        }
+        await P().act('moment.comment',{id:el.dataset.momentId,content:draft.trim(),requestId:submission.id});
+        if(ui.submissions.get(key)===submission){
+          ui.submissions.delete(key);
+          if(ui.draft[key]===draft)delete ui.draft[key];
+        }
         ui.notice='评论已发送。';
         if(document.querySelector('[data-life-root]')?.dataset.lifeRoot===id)P().refresh();
       }
@@ -747,7 +753,11 @@
       if(scope==='profile'){const preview=el.closest('details').querySelector('.life-archive-preview');preview.textContent=el.value.trim()||'待补充';preview.classList.toggle('is-empty',!el.value.trim());}
     });
     window.PipiSchedule.bindSleepProfile(root);
-    root.querySelectorAll('[data-comment]').forEach(el=>el.oninput=()=>{ui.draft['comment.'+el.dataset.comment]=el.value;});
+    root.querySelectorAll('[data-comment]').forEach(el=>el.oninput=()=>{
+      const key='comment.'+el.dataset.comment;
+      if(ui.draft[key]!==el.value)ui.submissions?.delete(key);
+      ui.draft[key]=el.value;
+    });
     const basic=root.querySelector('[data-life-scope="basic"]');
     if(basic){
       const captureDraft=()=>{ui.scroll=root.scrollTop;};

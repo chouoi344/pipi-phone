@@ -43,7 +43,8 @@ test('一次性提醒接受ISO和统一时区的本地时间，拒绝不存在�
 test('用户要求的提醒穿过免打扰，自主提醒推迟至结束',()=>{
   const s=state(),now=stamp('2026-11-15T13:59:59Z'),at=now+1000;
   R.apply(s,'outreach',{quietHoursEnabled:true,quietStart:'22:00',quietEnd:'08:00'});
-  const asked=J.add(s,'r',once(at,true),now),self=J.add(s,'r',once(at,false),now);assert.equal(J.due(s,at)[0].id,asked.id);assert.equal(self.deferredUntil,stamp('2026-11-16T00:00:00Z'));
+  const asked=J.add(s,'r',once(at,true),now),self=J.add(s,'r',{...once(at,false),note:'准备晚饭'},now);
+  assert.equal(J.due(s,at)[0].id,asked.id);assert.equal(self.deferredUntil,stamp('2026-11-16T00:00:00Z'));
   assert.equal(J.due(s,stamp('2026-11-16T00:00:00Z'))[0].id,self.id);
 });
 test('自动提醒忽略旧的好友延后记录，全局时段关闭后恢复',()=>{

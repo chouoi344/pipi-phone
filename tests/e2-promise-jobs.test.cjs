@@ -11,14 +11,20 @@ test('old precise tells migrate into one job; non-triggering promises and user e
   S.defaults(s);const id=s.engine.jobs[0].id;for(let i=0;i<3;i++)J.recover(s);
   assert.equal(s.engine.jobs.length,1);assert.equal(s.engine.jobs[0].id,id);assert.deepEqual(s.engine.jobs[0].promiseIds,['legacy-tell']);assert.equal(s.engine.jobs[0].promiseGenerated,true);assert.deepEqual(s.engine.data.schedule.promises[r.id],list);assert.deepEqual(s.engine.data.schedule.userEvents,events);
 });
-test('promise and future task representations deduplicate in either creation order and delete from either side without resurrection',()=>{
+test('merged jobs deduplicate in either order and removing a promise preserves the explicit timer',()=>{
   for(const promiseFirst of [true,false]){
     const {s,r}=fixture(),input={type:'tell',content:'提醒我喝水',dueAt:NOW+MIN};let promise,job;
     if(promiseFirst){promise=Schedule.addPromise(s,r.id,input,NOW);job=J.add(s,r.id,{note:'喝水',userRequested:true,schedule:{type:'once',at:NOW+MIN}},NOW);}
     else{job=J.add(s,r.id,{note:'喝水',userRequested:true,schedule:{type:'once',at:NOW+MIN}},NOW);promise=Schedule.addPromise(s,r.id,input,NOW);}
     assert.equal(s.engine.jobs.length,1);assert.deepEqual(job.promiseIds,[promise.id]);assert.equal(job.userRequested,true);
     if(promiseFirst)J.remove(s,r.id,job.id);else Schedule.removePromise(s,r.id,promise.id);
-    J.syncPromises(s);J.recover(s);assert.equal(s.engine.jobs.length,0);if(promiseFirst)assert.equal(promise.status,'cancelled');else assert.equal(s.engine.data.schedule.promises[r.id].length,0);
+    J.syncPromises(s);J.recover(s);
+    if(promiseFirst){assert.equal(s.engine.jobs.length,0);assert.equal(promise.status,'cancelled');}
+    else{
+      assert.equal(s.engine.data.schedule.promises[r.id].length,0);
+      assert.deepEqual(s.engine.jobs,[job]);assert.equal(job.promiseIds,undefined);
+      assert.equal(J.due(s,NOW+MIN)[0].id,job.id);
+    }
   }
 });
 test('both editors update the same exact reminder and completion/cancellation propagate to the original schedule view',()=>{

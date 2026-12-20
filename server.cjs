@@ -1340,6 +1340,15 @@ function createApp(options={}){
     if(req.method==='GET'&&p==='/api/engine/usage')return engineRoutes.getEngineUsage(res,u);
     if(req.method==='GET'&&p==='/api/engine/schedule')return engineRoutes.getEngineSchedule(res,u);
     if(req.method==='GET'&&p==='/api/engine/config')return engineRoutes.getEngineConfig(res);
+    const warehouse=p==='/api/engine/voice-warehouse';
+    if(warehouse&&req.method==='GET')return engineRoutes.getVoiceWarehouse(res);
+    const voiceRoute=/^\/api\/engine\/voice-warehouse\/([-\w]{1,100})$/.exec(p);
+    if((warehouse&&req.method==='POST')||(voiceRoute&&['PATCH','DELETE'].includes(req.method))){
+      const payload=req.method==='DELETE'?{}:await body(req,16*1024);
+      authorized(req,true);assertWritable();
+      rate('api:'+clientAddress,180,60000);
+      return engineRoutes.writeVoiceWarehouse(res,req.method,payload,voiceRoute?.[1]);
+    }
     if(req.method==='GET'&&p==='/api/engine/jobs')return engineRoutes.getEngineJobs(res,u);
     if(req.method==='GET'&&p==='/api/engine/jobs/overview')return engineRoutes.getEngineJobsOverview(res);
     if(['GET','HEAD'].includes(req.method)&&p.startsWith('/api/media/'))return mediaRoutes.getMedia(req,res,u,p,auth);

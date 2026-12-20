@@ -820,3 +820,67 @@ for(const deleted of [false,true])test((deleted?'R2 C16 C20 deleted original':'R
   await until(()=>deleted?server.read().messages.filter(m=>m.content===source.content).length===1:lookup(server,source)?.meta?.kind==='recalled','reverse recall');
   for(const device of [server,phone])assert.deepEqual(device.read().messages.filter(m=>m.content===source.content).map(m=>m.id),[unrelated.id]);
 });
+test('only the server executes its imported promise after a paired phone restarts',async t=>{
+  const {start,requests}=await pairing(t);
+ const server=await start('server'),roleId=server.read().roles[0].id;
+  const {settings:{ai}}=await server.api('/api/state');
+  ai.sources.push({id:'qa-relay',name:'虚构中转站',baseUrl:relay,key,builtin:false});
+  ai.models.push({id:'qa-chat',sourceId:'qa-relay',model:'qa',kind:'chat',capabilities:['text'],maxContextTokens:32000});
+  ai.assign.chat='qa-chat';await server.api('/api/engine/models',{ai});
+  await server.api('/api/engine/jobs/save',{requestId:randomUUID(),roleId,note:'由服务器负责的提醒',schedule:{type:'once',at:new Date(Date.now()+3600000).toISOString()}});
+  const profile={origin:server.origin,cookie:server.cookie,key:hex(),localToken:hex(),session:server.status.appSessionScope,dataVersion:server.status.phoneDataVersion,installationId:server.status.appearance.installationId};
+ const s=server.read();
+ R.apply(s,'outreach',{quietHoursEnabled:false});
+ R.get('outreach').saveRoleSettings(s,roleId,{enabled:true,mode:'custom'});
+ const at=Date.now()+6500;
+ require('../lib/engine/schedule-data.cjs').addRecord(s,roleId,{type:'tell',content:'到点告诉我书单',dueAt:at},'promises');
+ stored.writeState(server.app.db,s);
+ const phone=await start('phone',{phoneProfile:profile});
+ assert.equal(phone.read().engine.jobs.length,0);
+ await phone.stop();
+ const second=await start('phone',{phoneProfile:profile});
+ const results=device=>device.read().messages.filter(m=>m.sender==='assistant'&&m.content===answer).map(m=>m.id);
+ await until(()=>results(server).length>0,'server reminder');
+ await second.api('/__local/wake',{});
+ await until(()=>results(second).length>0,'synced reminder');
+ assert.equal(requests.length,1);
+ assert.deepEqual(results(second),results(server));
+ assert.equal(second.read().engine.jobs.length,0);
+});
+
+test('legacy pairing resolves old generated jobs by ID and preserves new phone reminders offline',async t=>{
+  const {start,counts}=await pairing(t);
+  const server=await start('server'),s=server.read(),id=s.roles[0].id;
+  const profile={origin:server.origin,cookie:server.cookie,key:hex(),localToken:hex(),session:server.status.appSessionScope,
+    dataVersion:server.status.phoneDataVersion,installationId:server.status.appearance.installationId};
+  const schedule=R.get('schedule'),at=Date.now()+3600000;
+  const remote=schedule.addPromise(s,id,{type:'tell',content:'服务端书单',dueAt:at});
+  stored.writeState(server.app.db,s);
+  const phone=await start('phone',{phoneProfile:profile});
+  const state=phone.read();
+  // Simulate a build that dropped the timer on import and regenerated it on restart.
+  delete state.engine.data.schedule.promises[id][0].executionOwner;
+  phone.app.db.prepare('DELETE FROM meta WHERE key=?').run('phonePromiseOwners');
+  Scheduler.syncPromises(state);
+  schedule.addPromise(state,id,{type:'tell',content:'手机自动约定',dueAt:at+60000});
+  schedule.savePromise(state,id,{type:'tell',content:'手机手填约定',dueAt:at+120000});
+  Scheduler.add(state,id,{note:'手机提醒',userRequested:true,schedule:{type:'once',at:at+180000}});
+  assert.equal(state.engine.jobs.length,4);
+  stored.writeState(phone.app.db,state);
+  await phone.stop();
+  counts.disconnected=true;
+  const migrated=await start('phone',{phoneProfile:profile});
+  assert.deepEqual(migrated.read().engine.jobs.map(j=>j.note).sort(),['手机手填约定','手机提醒'].sort());
+  counts.disconnected=false;
+  await migrated.api('/__local/wake',{});
+  await until(()=>migrated.read().engine.jobs.length===3,'legacy ownership confirmed');
+  const checked=migrated.read();
+  assert.equal(checked.engine.data.schedule.promises[id].find(p=>p.id===remote.id).executionOwner,'server');
+  assert.deepEqual(checked.engine.jobs.map(j=>j.note).sort(),['手机自动约定','手机手填约定','手机提醒'].sort());
+  await migrated.stop();
+  counts.disconnected=true;
+  const again=await start('phone',{phoneProfile:profile});
+  const copy=again.read();
+  Scheduler.syncPromises(copy);
+  assert.deepEqual(copy.engine.jobs.map(j=>j.note).sort(),['手机自动约定','手机手填约定','手机提醒'].sort());
+});

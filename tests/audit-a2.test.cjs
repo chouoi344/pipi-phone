@@ -44,9 +44,13 @@ test('F-01 empty, missing and mixed adjustments never truncate persisted reminde
   }
   await adjust(f,{promises:[{type:'tell',content:'新约定',date:'2032-03-15',dueHm:'14:00'}],userEvents:[{content:'新事项'}]});check(22);
   const first=promises(f)[0].id;
-  await adjust(f,{promiseUpdates:[{id:first,status:'cancelled',note:'取消'}]});
-  f.s=restore(f.s);check(22);assert.equal(promises(f)[0].status,'cancelled');
-  assert.equal(f.s.engine.jobs.find(x=>x.promiseIds.includes(first)).status,'cancelled');
+  const visible=promises(f).at(-1).id;
+  await adjust(f,{promiseUpdates:[first,visible].map(id=>({id,status:'cancelled',note:'取消'}))});
+  f.s=restore(f.s);check(22);
+  assert.equal(promises(f)[0].status,'pending');
+  assert.equal(f.s.engine.jobs.find(x=>x.promiseIds.includes(first)).status,'pending');
+  assert.equal(promises(f).at(-1).status,'cancelled');
+  assert.equal(f.s.engine.jobs.find(x=>x.promiseIds.includes(visible)).status,'cancelled');
   Schedule.removePromise(f.s,f.id,first);J.recover(f.s);
   assert.equal(f.s.engine.jobs.length,21);assert.equal(promises(f).length,21);
   assert.ok(f.s.engine.jobs.every(x=>!x.promiseIds.includes(first)));

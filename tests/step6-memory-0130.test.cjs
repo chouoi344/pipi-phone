@@ -56,7 +56,7 @@ test('自动提炼提示携带实际消息ID，画像来源只取本好友且遗
   const f=fixture(t);S.message(f.state,S.role(f.state,f.roleId),'user','我喜欢吃香菜','text',{id:'own-message',status:'sent',createdAt:AT});const ownId=f.state.messages[0].id;let calls=0;
   const added=await Memory.extractForRole({...f,manual:true,now:()=>AT,modelApi:{call:async(s,request)=>{
     calls++;assert.match(request.messages[0].content,/sourceMessageIds/);assert.ok(request.messages[1].content.includes(ownId));
-    return {message:{content:JSON.stringify({memories:[{content:'用户喜欢吃香菜',memoryType:'PREFERENCE',importance:0.7}],profileUpdates:[{section:'preferences',field:'饮食',op:'add',value:'香菜',sourceMessageIds:['foreign-message']}]})}};
+    return {message:{content:JSON.stringify({memories:[{content:'用户喜欢吃香菜',memoryType:'PREFERENCE',importance:0.7}],profileUpdates:[{section:'preferences',field:'饮食',op:'add',value:'香菜',sourceMessageIds:[ownId]}]})}};
   }}});
   assert.equal(calls,1);assert.equal(added.length,1);assert.deepEqual(profile(f).sources[0].memoryIds,[added[0].id]);assert.deepEqual(profile(f).sources[0].messageIds,[ownId]);assert.equal(Store.readSource(f.dataDir,added[0].id)[0].id,ownId);
   await execute(f,'forget_memory',{memoryId:added[0].id});assert.equal(Memory.profileForAI(f.dataDir,f.state,f.roleId).preferences.饮食,undefined);

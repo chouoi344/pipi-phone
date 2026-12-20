@@ -387,21 +387,28 @@ for(const broken of [false,true]){
     const f=await restoredPortrait(t);
     if(broken)f.corrupt();
     f.ctx.imageRequest={userImage:f.missing};
-    await assert.rejects(f.draw('edit'),{status:422,code:broken?'MODEL_IMAGE_INVALID':'IMAGE_REFERENCE_UNAVAILABLE'});
+    await assert.rejects(f.draw('edit'),{status:422,code:'IMAGE_REFERENCE_UNAVAILABLE'});
     assert.equal(f.calls.length,0);
   });
 }
-test('混合人像参考图跳过坏图后重新对齐主脸、补充角度、体态与同框用户',async t=>{
+test('补充脸或主脸损坏时拒绝提交，修复后主脸、体态和合影顺序准确',async t=>{
   const f=await restoredPortrait(t),dir=f.ctx.dataDir;
   const refs=await Promise.all([1,2,3,4,5].map(async i=>Media.saveImage(dir,await require('sharp')({
     create:{width:24,height:32,channels:3,background:{r:40*i,g:70,b:20}}
   }).png().toBuffer())));
+  assert.equal(Media.saveImage(dir,png),f.missing);
+  await require('../lib/engine/model-images.cjs').prepare(dir,f.missing);
   f.corrupt();
   const [a,b,c,d,guest]=refs;
   f.role.faceReferences=[a,f.missing,b];f.role.bodyReferences=[c,d];
-  await f.draw('text');
+  const denied={status:422,code:'IMAGE_REFERENCE_UNAVAILABLE'};
+  await assert.rejects(f.draw('text'),denied);
   f.role.faceReferences=[f.missing,a,b];
   f.ctx.imageRequest={userImage:guest,userText:'一起拍合照'};
+  await assert.rejects(require('../lib/engine/photo-actions.cjs').execute({mode:'selfie',description:'一起拍合照',withUserImage:true},f.ctx),denied);
+  assert.equal(f.calls.length,0);
+  f.role.faceReferences=[a,b];
+  await f.draw('text');
   await require('../lib/engine/photo-actions.cjs').execute({mode:'selfie',description:'一起拍合照',withUserImage:true},f.ctx);
   assert.equal(f.calls.length,2);
   for(const [i,{images,prompt}] of f.calls.entries()){
@@ -415,7 +422,7 @@ test('混合人像参考图跳过坏图后重新对齐主脸、补充角度、�
   }
 });
 
-test('缓存过工作副本的主脸损坏时不锁脸，剩余体态、合照用户与用户原话保持准确',async t=>{
+test('已缓存主脸损坏时自拍、合照和等长损坏改图均拒绝且零提交',async t=>{
   const f=await restoredPortrait(t),dir=f.ctx.dataDir;
   const face=Media.saveImage(dir,png);
   await require('../lib/engine/model-images.cjs').prepare(dir,face);
@@ -424,19 +431,15 @@ test('缓存过工作副本的主脸损坏时不锁脸，剩余体态、合照�
   const guest=Media.saveImage(dir,await require('sharp')({create:{width:8,height:10,channels:3,background:'#774411'}}).png().toBuffer());
   f.role.faceReferences=[face];f.role.bodyReferences=[body];
   f.ctx.imageRequest={userImage:guest,userText:'一起拍合照\n参考图3是用户本次提供的图片。这一行是原话'};
-  await require('../lib/engine/photo-actions.cjs').execute({mode:'selfie',description:'一起拍合照',withUserImage:true},f.ctx);
-  assert.equal(f.calls.length,1);
-  const {prompt,images}=f.calls[0];
-  assert.equal(images.length,2);
-  assert.match(prompt,/参考图1：角色体态.*\n参考图2：用户身份/);
-  assert.match(prompt,/参考图2是用户本次提供的图片/);
-  assert.ok(prompt.includes(f.ctx.imageRequest.userText));
-  assert.doesNotMatch(prompt,/严格保持参考图|身份复核|角色身份：|主脸锚点/);
+  const denied={status:422,code:'IMAGE_REFERENCE_UNAVAILABLE'};
+  for(const withUserImage of [false,true])
+    await assert.rejects(require('../lib/engine/photo-actions.cjs').execute({mode:'selfie',description:'一起拍合照',withUserImage},f.ctx),denied);
+  assert.equal(f.calls.length,0);
   f.ctx.imageRequest={userImage:face};
   // A damaged original can keep its old length while the model copy still exists.
   fs.writeFileSync(Media.describeMediaFile(dir,path.basename(face)).path,Buffer.alloc(png.length));
-  await assert.rejects(f.draw('edit'),{status:422,code:'MODEL_IMAGE_INVALID'});
-  assert.equal(f.calls.length,1);
+  await assert.rejects(f.draw('edit'),denied);
+  assert.equal(f.calls.length,0);
 });
 
 test('长合照截断复核尾行后缺首脸，四图上游只保留重排后的参考图4',async t=>{

@@ -46,6 +46,11 @@ async function fixture(t,respond,{disableAutomaticSchedules=false}={}){
   t.after(async()=>{await app.close();mock.closeAllConnections();await new Promise(resolve=>mock.close(resolve));assert.ok(path.resolve(dir).startsWith(path.resolve(os.tmpdir())+path.sep)&&path.basename(dir).startsWith('pipi-engine-integration-'));fs.rmSync(dir,{recursive:true,force:true});if(old===undefined)delete process.env.ALLOW_PRIVATE_PROVIDERS;else process.env.ALLOW_PRIVATE_PROVIDERS=old;});
   return f;
 }
+function dedicatedSource(ai,kind,baseUrl){
+  const id='fixture-'+kind;
+  ai.sources.push({id,name:'隔离'+kind,kind,baseUrl,key:KEY,builtin:false});
+  return id;
+}
 async function until(fn,label){const deadline=Date.now()+7000;while(Date.now()<deadline){const result=await fn();if(result)return result;await wait(20);}throw new Error('等待超时：'+label);}
 
 test('换绑后旧模型不能投递，原消息可以按新身份重试',async t=>{
@@ -212,11 +217,11 @@ test('image HTTP modes: plain drawing, exact quoted edits and wardrobe portraits
     if(body.messages.at(-1).role==='tool')toolReply=JSON.parse(body.messages.at(-1).content);
     const message=body.messages.at(-1).role==='tool'
       ?{role:'assistant',content:toolReply.error?'请引用一下那张原图。':'给你。'}
-      :{role:'assistant',content:null,tool_calls:[{id:randomUUID(),type:'function',function:{name:tool.name,arguments:JSON.stringify(tool.args)}}]};
+      :{role:'assistant',content:null,tool_calls:tool.variants.map(args=>({id:randomUUID(),type:'function',function:{name:tool.name,arguments:JSON.stringify(args)}}))};
     res.end(JSON.stringify({choices:[{message}]}));
   });
   const ai=(await f.read()).settings.ai;
-  ai.models.push({id:'test-image',sourceId:'test',model:'isolated-image',kind:'image',capabilities:[],extraBody:{image:'预设图片',reference_images:['预设参考图'],mask:'预设蒙版',quality:'standard'}});
+  ai.models.push({id:'test-image',sourceId:dedicatedSource(ai,'image',f.source),model:'isolated-image',kind:'image',capabilities:[],extraBody:{image:'预设图片',reference_images:['预设参考图'],mask:'预设蒙版',quality:'standard'}});
   ai.assign.image='test-image';
   assert.equal((await f.request('/api/engine/models',{ai})).status,200);
   const state=FixtureState.readState(f.app.db),role=S.role(state,f.roleId);
@@ -234,9 +239,9 @@ test('image HTTP modes: plain drawing, exact quoted edits and wardrobe portraits
   FixtureState.writeState(f.app.db,state);
   assert.equal((await f.request('/api/engine/config')).body.settings.selfie.stylePrompt,SELFIE_STYLE);
 
-  async function send(text,name,args,media={}){
+  async function send(text,name,args,media={},duplicates=[]){
     const initial=f.requests.length;
-    tool={name,args};toolReply=null;
+    tool={name,variants:[args,...duplicates.map(extra=>({...args,...extra}))]};toolReply=null;
     const result=await f.request('/api/chat',{roleId:role.id,requestId:randomUUID(),text,...media});
     assert.equal(result.status,200);
     await until(()=>{
@@ -267,9 +272,16 @@ test('image HTTP modes: plain drawing, exact quoted edits and wardrobe portraits
   }
   const drawText='给我画个排风井，不要人物。';
   function workImages(originals){const Media=require('../lib/media-store.cjs'),Images=require('../lib/engine/model-images.cjs');return originals.map(original=>{const ref=Media.saveImage(f.dataDir,original),prepared=Images.cached(f.dataDir,original)||Images.cached(f.dataDir,ref);assert(prepared,'Each actually used reference has a server model copy');assert.deepEqual(Media.resolveImageBytes(f.dataDir,ref).buffer,Buffer.from(original.split(',')[1],'base64'));return Media.toDataUrl(f.dataDir,prepared.url);});}
-  const [draw]=await send(drawText,'send_photo',{description:'通风设施的线稿',mode:'scene'},{quoteId:quoted.id});
+  const delivered=()=>FixtureState.readState(f.app.db).messages.filter(m=>m.roleId===role.id&&m.sender==='assistant'&&m.type==='image').length;
+  const beforeDraw=delivered();
+  const draws=await send(drawText,'send_photo',{description:'通风设施的线稿',mode:'scene'},{quoteId:quoted.id},
+    [{sourceMediaId:''},{messageId:''},{aspectRatio:''}]);
+  assert.equal(draws.length,1);
+  assert.equal(delivered()-beforeDraw,1);
+  const [draw]=draws;
   assert.equal(draw.url,'/v1/images/generations');
-  assert.ok(draw.body.prompt.includes(drawText));
+  assert.match(draw.body.prompt,/通风设施的线稿/);
+  assert.ok(!draw.body.prompt.includes(drawText));
   assert.doesNotMatch(draw.body.prompt,/验收窗边|验收灰外套/);
   assert.equal(draw.multipart,undefined);
   assert.ok(!Object.hasOwn(draw.body,'image')&&!Object.hasOwn(draw.body,'reference_images')&&!Object.hasOwn(draw.body,'mask'));
@@ -279,7 +291,8 @@ test('image HTTP modes: plain drawing, exact quoted edits and wardrobe portraits
   const [quotedEdit]=await send(editText,'send_photo',{description:'换蓝色背景',mode:'edit'},{quoteId:quoted.id,image:latestImage});
   const edited=await editParts(quotedEdit);
   assert.deepEqual(edited.images,workImages([quoteImage]));
-  assert.ok(edited.prompt.includes(editText));
+  assert.match(edited.prompt,/换蓝色背景/);
+  assert.ok(!edited.prompt.includes(editText));
   assert.doesNotMatch(edited.prompt,/验收窗边|验收灰外套/);
   const [uploadEdit]=await send('把这张刚发的图改成黑白。','send_photo',{description:'黑白',mode:'edit'},{image:latestImage});
   assert.deepEqual((await editParts(uploadEdit)).images,workImages([latestImage]));
@@ -291,19 +304,19 @@ test('image HTTP modes: plain drawing, exact quoted edits and wardrobe portraits
   assert.ok(!(await f.read()).messages.some(m=>m.content===missingWaiting));
 
   const selfieText='拍一张今天的穿搭，别露牙。';
-  const [portrait]=await send(selfieText,'send_photo',{description:'在窗边拍，露齿大笑',mode:'outfit',shotPlan:[{angle:'侧面',expression:'露齿大笑'}]});
+  const [portrait]=await send(selfieText,'send_photo',{description:'在窗边拍，侧面，别露牙',mode:'outfit'});
   const selfie=await editParts(portrait);
   assert.deepEqual(selfie.images,workImages([...identityImages,...bodyImages,outfitImage]));
-  assert.ok(selfie.prompt.includes(selfieText));
+  assert.ok(!selfie.prompt.includes(selfieText));assert.match(selfie.prompt,/别露牙/);
   assert.match(selfie.prompt,/只参考衣服|仅参考.*服装/);
   assert.match(selfie.prompt,/侧面/);
   assert.doesNotMatch(selfie.prompt,/露齿大笑/);
 
-  const singleText='拍一张你在窗边的自拍，随手拍就好。';
-  const [single]=await send(singleText,'send_photo',{mode:'selfie',description:'坐在窗边，棚拍柔光，磨皮拉满，电影感光效',shotPlan:[{angle:'眼平，固定45度机位',action:'整理袖口，每张都回眸'}]});
+  const singleText='私聊隔离标记，别用棚拍柔光，别磨皮拉满，不要电影感光效。拍一张你在窗边的自拍，随手拍就好。';
+  const [single]=await send(singleText,'send_photo',{mode:'selfie',description:'坐在窗边，眼平，整理袖口'});
   const singleParts=await editParts(single);
   assertSnapshotPrompt(singleParts.prompt);
-  assert.ok(singleParts.prompt.includes(singleText));
+  assert.doesNotMatch(singleParts.prompt,/私聊隔离标记/);assert.ok(!singleParts.prompt.includes(singleText));
   assert.match(singleParts.prompt,/眼平/);
   assert.match(singleParts.prompt,/整理袖口/);
   assert.deepEqual(singleParts.images,workImages([...identityImages,...bodyImages,outfitImage]));
@@ -315,7 +328,7 @@ test('image HTTP modes: plain drawing, exact quoted edits and wardrobe portraits
     const group=await Promise.all(sent.map(editParts));
     for(const {prompt} of group){
       assertSnapshotPrompt(prompt);
-      assert.ok(prompt.includes(groupText));
+      assert.ok(!prompt.includes(groupText));
       assert.match(prompt,/同一套衣服和同一个场景/);
     }
     assert.deepEqual(group[0].images,workImages([...identityImages,...bodyImages,outfitImage]));
@@ -323,14 +336,13 @@ test('image HTTP modes: plain drawing, exact quoted edits and wardrobe portraits
     return group;
   };
   await checkGroup({description:'坐在窗边随手拍'});
-  const planned=await checkGroup({description:'坐在窗边，电影感光效',shotPlan:[{angle:'眼平，固定机位',action:'合上书，固定45°回眸'},{action:'看向窗外，棚拍柔光，固定姿势',expression:'神情放松，磨皮拉满'}]});
-  assert.match(planned[0].prompt,/合上书/);
-  assert.match(planned[1].prompt,/看向窗外/);
+  const planned=await checkGroup({description:'坐在窗边，合上书，看向窗外'});
+  for(const shot of planned)assert.match(shot.prompt,/合上书.*看向窗外/);
 
   const scenery=await send('给我两张你窗外现在的风景。','send_photo',{description:'拍给我看，窗外实景',mode:'scene',count:2});
   assert.deepEqual(scenery.map(request=>request.url),['/v1/images/generations','/v1/images/generations']);
   assert.ok(scenery.every(request=>request.body.prompt.includes('验收窗边')));
-  const [vertical]=await send('拍一张 9:16 的窗外风景，不要人物。','send_photo',{description:'窗外实景',mode:'scene'});
+  const [vertical]=await send('拍一张 9:16 的窗外风景，不要人物。','send_photo',{description:'窗外实景',mode:'scene',aspectRatio:'9:16'});
   assert.equal(vertical.body.size,'1152x2048');
 });
 
@@ -357,7 +369,7 @@ test('engine API: unsaved model discovery does not persist credentials; config/b
   for(const route of ['/api/engine/config','/api/state','/api/backup']){const response=await f.request(route);assert.equal(response.status,200);assert.ok(!JSON.stringify(response.body).includes(KEY));}
   assert.equal((await f.request('/api/engine/modules',{id:'waiting',values:{idleSeconds:31,maxWaitSeconds:2}})).status,400);
   assert.equal(JSON.stringify(FixtureState.readState(f.app.db)),before);
-  const config=(await f.request('/api/engine/config')).body;assert.equal(config.timezone,'');assert.equal(config.settings.waiting.idleSeconds,0.05);assert.ok(config.catalog['gpt-4o']);
+  const config=(await f.request('/api/engine/config')).body;assert.equal(config.timezone,require('../lib/engine/time.cjs').DEFAULT_ZONE);assert.equal(config.settings.waiting.idleSeconds,0.05);assert.ok(config.catalog['gpt-4o']);
   assert.equal((await f.request('/api/engine/timezone',{timezone:'Asia/Shanghai'})).status,200);
   assert.equal((await f.request('/api/engine/config')).body.timezone,'Asia/Shanghai');
 });
@@ -381,7 +393,7 @@ test('engine HTTP: send returns before generation, burst combines, usage and bac
 });
 
 test('engine HTTP: moments generation isolates private chats and removes voice tags without chat reminders',async t=>{
-  const f=await fixture(t,(_body,res)=>res.end(JSON.stringify({choices:[{message:{role:'assistant',content:'[轻笑]【语音】花开了。[耳语]阳光正好。'}}]})),{disableAutomaticSchedules:true});
+  const f=await fixture(t,(body,res)=>res.end(JSON.stringify({choices:[{message:{role:'assistant',content:body.messages[0].content.includes('公开的生活动态')?'[轻笑]【语音】花开了。[耳语]阳光正好。':'收到了，我们晚点聊。'}}]})),{disableAutomaticSchedules:true});
   const sent=await f.request('/api/chat',{roleId:f.roleId,text:'PRIVATE_CHAT_TOPIC',requestId:randomUUID()});
   assert.equal(sent.status,200);
   await until(async()=>(await f.read()).messages.find(m=>m.id===sent.body.messageId)?.status==='sent','私聊结束');
@@ -458,7 +470,7 @@ test('engine tools HTTP: permission gates reach provider, yuan payment executes,
     const stickers=require('../lib/engine/stickers.cjs');
     stickers.ensure(state)[stickers.key(role.stickers[0].image)].status='ready';
     const template=state.settings.ai.models.find(m=>m.id==='main');
-    state.settings.ai.models.push({...template,id:'isolated-tts',kind:'tts',capabilities:[]},{...template,id:'isolated-image',kind:'image',capabilities:[]});
+    state.settings.ai.models.push({...template,id:'isolated-tts',sourceId:dedicatedSource(state.settings.ai,'tts',f.source),kind:'tts',capabilities:[]},{...template,id:'isolated-image',sourceId:dedicatedSource(state.settings.ai,'image',f.source),kind:'image',capabilities:[]});
     state.settings.ai.assign.tts='isolated-tts';state.settings.ai.assign.image='isolated-image';
     state.settings.modules.voice={...state.settings.modules.voice,enabled:true};state.settings.modules.selfie={...state.settings.modules.selfie,enabled:true};
   });
@@ -488,11 +500,10 @@ test('engine tools HTTP: permission gates reach provider, yuan payment executes,
   const unsupportedStart=f.requests.length;await send('没有工具能力也请回应','无工具能力完成。');assert.equal(f.requests[unsupportedStart].body.tools,undefined);
 });
 
-test('voice tool keeps distinct companion text before speech, honors tag model capabilities and requests natural text on failure',async t=>{
+test('voice tool keeps distinct companion text before speech, honors tag model capabilities and delivers the full cleaned line without a continuation on failure',async t=>{
   const say='今天下午三点（北京时间）再聊。';
   const middle='听我说。我今天想早点睡。';
   const long='这段约定要完整发出去。'.repeat(90)+'\n最后一句也保留。';
-  const recovery={long:'我先把约定的重点写给你。',failure:'刚想到你，就发条消息问问。',offDuringTts:'我打字告诉你。'};
   const queuedVoiceCases=['offSame','offOnly','offDifferent'];
   let mode='text',releaseReply;
   const f=await fixture(t,(body,res,requests)=>{
@@ -509,7 +520,7 @@ test('voice tool keeps distinct companion text before speech, honors tag model c
     const afterTool=body.messages.at(-1).role==='tool';
     const message=mode!=='text'&&tool&&!afterTool
       ?{role:'assistant',content:mode==='singleWithText'?'周日我在车站等你。':null,tool_calls:[{id:'voice',type:'function',function:{name:'send_voice',arguments:JSON.stringify({text:authored})}}]}
-      :{role:'assistant',content:mode==='text'?'普通的文字回复。':recovery[mode]||spoken};
+      :{role:'assistant',content:mode==='text'?'普通的文字回复。':spoken};
     // A second, read-only tool keeps these queued-voice tests in a live turn.
     if(message.tool_calls&&queuedVoiceCases.includes(mode)){
       message.tool_calls.push({id:'lookup',type:'function',function:{name:'select_message_targets',arguments:JSON.stringify({action:'reply_quote'})}});
@@ -520,6 +531,7 @@ test('voice tool keeps distinct companion text before speech, honors tag model c
       releaseReply=()=>res.end(JSON.stringify({choices:[{message}]}));
     }else res.end(JSON.stringify({choices:[{message}]}));
   },{disableAutomaticSchedules:true});
+  assert.equal((await f.request('/api/engine/modules',{id:'memory',values:{autoExtract:false}})).status,200);
   const panel=async()=>(await f.request('/api/engine/life?roleId='+f.roleId)).body;
   const available={modelReady:true,enabled:true,friendEnabled:true};
   assert.deepEqual((await panel()).voiceAvailability,{...available,modelReady:false,enabled:false});
@@ -554,14 +566,13 @@ test('voice tool keeps distinct companion text before speech, honors tag model c
     const data=FixtureState.readState(f.app.db);
     return Object.values(data.engine.data.execution.runs).some(run=>run.targetId===targetId&&run.status==='completed');
   },'语音测试回合完成');
-  const assertModelRecovery=(requestFrom,message)=>{
+  const assertTextFallback=(requestFrom,message)=>{
     assert.equal(message.type,'text');
-    assert.ok(!message.meta?.audio&&!message.meta?.degradedFromVoice);
-    const replies=f.requests.slice(requestFrom).map(r=>r.body.messages?.at(-1)).filter(m=>m?.role==='tool'&&m.tool_call_id==='voice');
-    assert.equal(replies.length,1);
-    const result=JSON.parse(replies[0].content);
-    assert.equal(result.ok,false);assert.equal(result.delivered,undefined);
-    assert.match(result.error,/普通文字/);
+    assert.ok(!message.meta?.audio);
+    const calls=f.requests.slice(requestFrom).filter(r=>r.url.endsWith('/chat/completions'));
+    assert.equal(calls.length,1);
+    assert.equal(calls[0].body.messages.at(-1).role,'user');
+    assert.doesNotMatch(message.content,/轻笑|停顿|耳语/);
   };
   const send=async(phase,expected)=>{
     mode=phase;
@@ -589,11 +600,11 @@ test('voice tool keeps distinct companion text before speech, honors tag model c
   assert.equal(syntheses()[2].body.model_id,'breeze-tts-2');
   assert.equal(syntheses()[2].body.text,'听我说。[耳语]我今天想早点睡。[轻笑]');
   let requestFrom=f.requests.length;
-  assertModelRecovery(requestFrom,await send('long',recovery.long));
+  assertTextFallback(requestFrom,await send('long',long));
   assert.equal(syntheses().length,3);
   requestFrom=f.requests.length;
-  assertModelRecovery(requestFrom,await send('failure',recovery.failure));
-  assert.ok(syntheses().length>3);
+  assertTextFallback(requestFrom,await send('failure','我想念你（今天尤其想）。'));
+  assert.equal(syntheses().length,4);
   requestFrom=f.requests.length;
   const distinct=await send('singleWithText',['周日我在车站等你。','周六我在书店等你。']);
   assert.deepEqual(distinct.map(message=>message.type),['text','voice']);
@@ -617,11 +628,11 @@ test('voice tool keeps distinct companion text before speech, honors tag model c
     releaseReply();
     await waitCompleted(sent.body.messageId);
     const received=(await f.read()).messages.slice(previous).filter(m=>m.sender==='assistant');
-    const texts=phase==='offDifferent'?['我想念你（今天尤其想）。','我明天再问你。']:phase==='offDuringTts'?[recovery.offDuringTts]:['我想念你（今天尤其想）。'];
+    const texts=phase==='offDifferent'?['我想念你（今天尤其想）。','我明天再问你。']:phase==='offDuringTts'?['合成时关闭语音也能收到这句。']:['我想念你（今天尤其想）。'];
     assert.deepEqual(received.map(m=>m.content),texts,phase);
     if(phase==='offDuringTts'){
       assert.ok(received.every(m=>m.type==='text'&&!m.meta?.audio));
-      assertModelRecovery(requestFrom,received[0]);
+      assertTextFallback(requestFrom,received[0]);
     }else{
       assert.deepEqual(received.find(m=>m.id===beforeToggle[0].id),beforeToggle[0],'delivered audio is never rewritten after switching off');
       assert.equal(received.filter(m=>m.type==='voice').length,1);
@@ -687,7 +698,7 @@ function addSameServiceFallback(f,{voice=false}={}){
   ai.models.push({...main,id:'fallback',model:'second-model'});
   ai.assign.chatFallbacks=['fallback'];
   if(voice){
-    ai.models.push({...main,id:'test-tts',model:'speech',kind:'tts',capabilities:[]});
+    ai.models.push({...main,id:'test-tts',sourceId:dedicatedSource(ai,'tts',f.source),model:'speech',kind:'tts',capabilities:[]});
     ai.assign.tts='test-tts';
     state.settings.modules.voice={...state.settings.modules.voice,enabled:true};
     state.roles.find(r=>r.id===f.roleId).voiceMode='emotional';

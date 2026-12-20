@@ -172,6 +172,73 @@ test('B20 binary payload and long parameters never survive history or replay',()
   for(const value of [history,replay]){assert.ok(value.length<3000);assert.doesNotMatch(value,/base64|AAAAA/);}
 });
 
+test('R1 B02 check converted attachment, its inline alias and protected originals before POST and retry',async t=>{
+  const fs=require('node:fs'),path=require('node:path'),dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'r1-image-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true,maxRetries:3}));
+  const {s,role,ctx}=fixture(),Media=app('media-store'),Images=app('engine/model-images');
+  const original=Media.saveImage(dir,await require('sharp')({create:{width:2400,height:1800,channels:3,background:'#1b9853'}}).png().toBuffer());
+  const copy=(await Images.prepare(dir,original)).url;
+  assert.notEqual(copy,original);
+  const source=S.message(s,role,'user',original,'image');
+  const send=()=>R.executeTool('send_photo',{mode:'edit',messageId:source.id,description:'裁剪山景'},{...ctx,dataDir:dir});
+  s.settings.modules.selfie.enabled=false;
+  let posts=0,change=false;
+  t.mock.method(Providers,'request',async()=>{
+    posts++;
+    if(change)role.faceReferences=[copy];
+    if(posts===1)throw Object.assign(Error('503'),{upstreamStatus:503});
+    return {data:[{b64_json:png.split(',')[1]}]};
+  });
+  for(const ref of [copy,Media.toDataUrl(dir,copy),original,Media.toDataUrl(dir,original)]){
+    role.faceReferences=[ref];
+    await assert.rejects(send(),{code:'SELFIE_DISABLED'});
+    assert.equal(posts,0);
+  }
+  role.faceReferences=[copy];
+  s.engine.data.actions.roleMedia=[{id:'album-original',roleId:role.id,image:original}];
+  await assert.rejects(R.executeTool('send_photo',{mode:'edit',sourceMediaId:'album-original',description:'裁剪山景'},
+    {...ctx,dataDir:dir}),{code:'SELFIE_DISABLED'});
+  role.faceReferences=[];role.bodyReferences=[copy];
+  await assert.rejects(send(),{code:'SELFIE_DISABLED'});
+  role.bodyReferences=[];s.engine.data.schedule.wardrobes={[role.id]:[{image:copy}]};
+  await assert.rejects(send(),{code:'SELFIE_DISABLED'});assert.equal(posts,0);
+  s.engine.data.schedule.wardrobes={};change=true;
+  await assert.rejects(send(),{code:'SELFIE_DISABLED'});assert.equal(posts,1);
+  change=false;role.faceReferences=[png];
+  assert.equal((await send()).sentToChat,true);assert.equal(posts,2);
+});
+
+test('R1 B05 optional blank fields and surrounding spaces do not change a write receipt',()=>{
+  const {s}=fixture();
+  for(const [name,args,extra] of [
+    ['send_transfer',{amountYuan:1},{note:' '}],['send_redpacket',{amountYuan:1,note:'祝福'},{note:' 祝福 ',stickerImage:''}],
+    ['send_voice',{text:'你好'},{emotion:'  '}],['comment_moment',{text:'你好',momentId:'1'},{text:' 你好 '}],
+    ['post_moment',{text:'你好'},{images:[],visibility:'all'}],
+    ['future_task',{action:'create',note:'放学',userRequested:false,schedule:{type:'daily',time:'16:00'}},{id:null,note:' 放学 '}],
+    ['send_photo',{mode:'scene',description:'园林 小桥'},{description:' 园林   小桥 ',count:1,waitText:'稍等',aspectRatio:undefined,sourceMediaId:null}]
+  ])assert.deepEqual(E.receiptArgs(name,args,s),E.receiptArgs(name,{...args,...extra},s),name);
+});
+
+test('R1 B05 equivalent photo requests through concurrent, fallback, restarted turns and explicit group counts',async t=>{
+  const {s,ctx,roleId}=fixture(),base={mode:'scene',description:'林间小屋'};
+  E.start(s,{id:'one',roleId}).targetId='same-turn';
+  let posts=0,release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  t.mock.method(Providers,'request',async()=>{posts++;if(posts===1)await gate;return {data:[{b64_json:png.split(',')[1]}]};});
+  const run=(state,executionId,args)=>E.execute('send_photo',{...base,...args},{...ctx,getState:()=>state,mutate:fn=>({value:fn(state)}),
+    executionId,callId:S.id(),dedupeSeq:posts},(name,input,opts)=>R.executeTool(name,input,opts));
+  const first=run(s,'one',{});
+  try{await assert.rejects(run(s,'one',{sourceMediaId:''}),{code:'ACTION_UNCERTAIN'});}finally{release();}
+  const made=await first;
+  for(const extra of [{messageId:''},{aspectRatio:''},{count:1,withUserImage:false,messageId:null,sourceMediaId:'   ',description:' 林间小屋 '}])
+    assert.equal((await run(s,'one',extra)).messageId,made.messageId);
+  const restored=JSON.parse(JSON.stringify(s));E.recover(restored);E.start(restored,{id:'two',roleId}).targetId='same-turn';
+  assert.equal((await run(restored,'two',{aspectRatio:' ',messageId:''})).messageId,made.messageId);
+  assert.equal(posts,1);assert.equal(restored.messages.filter(m=>m.type==='image').length,1);
+  assert.equal((await run(restored,'two',{count:3})).count,3);
+  assert.equal(posts,4);assert.equal(restored.messages.filter(m=>m.type==='image').length,4);
+});
+
 test('B01 the model never sees a forgotten search string in a continued tool call or a tool receipt',async()=>{
   const {s,role,ctx,roleId,config}=fixture(),secret='紫色山茶七号';
   s.engine.data.memory.forgetMarkers={[roleId]:{key:{content:secret,term:secret,active:true}}};

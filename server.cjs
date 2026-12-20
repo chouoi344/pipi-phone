@@ -1120,6 +1120,7 @@ function createApp(options={}){
   }
   const routeContext={
     phoneRead:(roleId,id)=>phoneSync?.read?.(roleId,id),
+    phonePayment:payload=>phoneSync.handlePayment(payload),
     localMode,
     Readable,Retention,VERSION,account,androidFcm,androidSessionScope,androidUpdates,appearance,
     assertWritable,authorized,body,checkProviderUrls,cleanupKey,clients,dataDir,db,digest,usageStore,

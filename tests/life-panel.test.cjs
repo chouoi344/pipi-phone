@@ -123,10 +123,12 @@ test('private references are omitted and a failed friend does not stop the Momen
   modelApi:{call:async(_s,request)=>{
    visited.push(request.role.id);if(request.role.id===first)throw new Error('第一位好友的模型请求失败');
    const {optional}=JSON.parse(request.messages[1].content);assert.deepEqual(optional.chat,[{speaker:'user',text:'楼下的花开了'}]);assert.deepEqual(optional.memory,['公开日常分享 公园散步']);
-   return {message:{content:JSON.stringify({skip:false,text:'花开了'})}};
+   return {message:{content:JSON.stringify({skip:false,text:'傍晚去河堤骑了一圈车。'})}};
   }},executeAction:async(_name,args,options)=>options.mutate(s=>{s.moments.push({id:'next',authorId:options.roleId,content:args.text,createdAt:at,visibility:'all',comments:[]});return {momentId:'next'};}).value}),/第一位好友的模型请求失败/);
  assert.deepEqual(visited,[first,second]);
  assert.equal(ctx.getState().moments[0].authorId,second);
+ assert.equal(ctx.getState().moments[0].content,'傍晚去河堤骑了一圈车。');
+ assert.throws(()=>M.assertNoPrivateQuote(ctx.getState(),second,'花开了'),{code:'MOMENT_PRIVATE_QUOTE'});
  assert.equal(Object.values(ctx.getState().engine.data.lifeMoments.records[first])[0].status,'failed');
 });
 

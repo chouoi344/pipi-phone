@@ -111,6 +111,25 @@ async function run(){
     assert.equal(put.status,200);await put.json();await local.close();profile.localToken=secret();
     const url=await start(),p=await open(url,['pipi_session='+profile.localToken,'pipi_local_gate='+gate],true);
     assert.ok(await p.evaluate(()=>Pipi.isPaired()&&!navigator.onLine));
+    await p.setViewportSize({width:320,height:720});
+    await show(p,'role-config',roleId);
+    await p.locator('#view [data-life-category=schedule]').click();
+    const heading=p.locator('#view .life-card-heading[data-life-scope=schedule] h3');
+    await heading.waitFor();
+    const lines=await heading.evaluate(node=>{
+      const rows=new Map(),range=document.createRange();
+      for(let i=0;i<node.textContent.length;i++){
+        range.setStart(node.firstChild,i);range.setEnd(node.firstChild,i+1);
+        const top=range.getBoundingClientRect().top;
+        rows.set(top,(rows.get(top)||'')+node.textContent[i]);
+      }
+      return [...rows.values()];
+    });
+    await shot('paired-schedule-320');
+    assert.equal(lines.join(''),'日程与穿搭 · 服务器控制，未同步');
+    assert.ok(lines.every(line=>line.trim().length>1)&&lines.some(line=>line.includes('服务器控制，未同步')));
+    console.log('PASS 320px paired schedule title',lines);
+    await p.setViewportSize({width:390,height:844});
     await show(p,'chat-search',roleId);
     assert.deepEqual(await p.locator('#view [data-chat-search-filter]').allTextContents(),['图片','链接','语音','交易','合并转发']);
     await p.locator('#chat-search').fill('云朵很白');await p.locator('[data-search-message="'+early.id+'"]').waitFor();

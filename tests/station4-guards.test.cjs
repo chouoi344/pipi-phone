@@ -18,7 +18,7 @@ function folder(t,stop){
   t.after(async()=>{await stop?.();Memory.close(dir);assert.equal(path.dirname(dir),path.resolve(os.tmpdir()));fs.rmSync(dir,{recursive:true,force:true,maxRetries:3});});
   return dir;
 }
-async function fixture(t,state=account()){
+async function fixture(t,state=account(),providerUrlAllowlist=[]){
   const dir=folder(t,()=>app?.close());
   let app,runtime,origin,cookie='',csrf='';
   const create=Runtime.create;
@@ -33,7 +33,7 @@ async function fixture(t,state=account()){
     assert.equal(res.status,200,route+' '+value.error);return value;
   };
   async function start(){
-    app=createApp({host:'127.0.0.1',port:0,dataDir:dir,initialState:()=>state,mediaTimers:false,providerUrlAllowlist:[]});
+    app=createApp({host:'127.0.0.1',port:0,dataDir:dir,initialState:()=>state,mediaTimers:false,providerUrlAllowlist});
     origin='http://127.0.0.1:'+(await app.listen()).port;
     if(!cookie)await call('/api/setup',{password:crypto.randomUUID(),displayName:'隔离'});
     await call('/api/status');
@@ -256,4 +256,111 @@ test('C23 expired spool entries referenced by either chat or a Moments draft sur
     lifeMoments:{records:{role:{draft:{imageReceipt:{token:moment}}}}}
   });
   assert.deepEqual(fs.readdirSync(root).sort(),[chat,moment]);
+});
+
+test('R1 B01 SQLite second page, quote by ID, exact reminder and final model request mask instruction prefixes',async t=>{
+  const s=account(),r=s.roles[0],roleId=r.id,secret='用户喜欢青岚泡芙',note='提醒我'+secret;
+  const config={id:'chat',kind:'chat',model:'test',capabilities:['text','tool_use'],maxContextTokens:128000};
+  const original=S.message(s,r,'user',secret),prefixed=S.message(s,r,'user',note);
+  for(let i=0;i<10;i++)S.message(s,r,'user','公开'+i);
+  const target=S.message(s,r,'user','查看提醒');
+  const scheduler=require('../lib/engine/scheduler.cjs');
+  scheduler.add(s,roleId,{note,userRequested:false,schedule:{type:'once',at:Date.now()+3600000}});
+  const f=await fixture(t,s);
+  f.live.mutate(st=>{
+    Memory.upsertCard(f.dir,st,roleId,{id:'pref-card',content:secret,origin:'manual'});
+    Memory.setCardStatus(f.dir,st,roleId,'pref-card',{status:'forgotten',term:'青岚泡芙'});
+  },{messages:false});
+  const ctx={roleId,kind:'chat',targetId:target.id,dataDir:f.dir,targetRows:f.live.targetRows,getRoleMessage:f.live.getRoleMessage,
+    getState:f.live.getState,scheduler,mutate:f.live.mutate};
+  const run=(name,args)=>R.executeTool(name,args,ctx);
+  const page=before=>run('select_message_targets',{action:'reply_quote',...(before?{before}:{})});
+  const first=await page(),second=await page(first.nextBefore);
+  const detail=await run('future_task',{action:'list',id:s.engine.jobs[0].id});
+  const requests=[];
+  await require('../lib/engine/pipeline.cjs').run({...ctx,tools:R.tools(f.live.getState(),r,config),executeTool:run,
+    modelApi:{resolve:()=>config,call:async(_s,req)=>{
+      requests.push(await req.prepareMessages(config,req.messages));
+      return {model:config,modelId:'chat',message:{content:'已查看。'}};
+    }}});
+  assert.ok(requests.length);assert.ok(first.nextBefore&&second.messages.length);
+  for(const item of [second,detail,...requests])assert.doesNotMatch(JSON.stringify(item),/青岚泡芙/);
+  for(const {id,content} of [original,prefixed]){
+    await assert.rejects(run('reply_quote',{messageId:id,text:'收到'}));
+    assert.equal(f.live.getRoleMessage(roleId,id).content,content);
+  }
+  const redact=R.get('memory').forgottenRedactor(f.live.getState(),roleId,f.dir);
+  for(const prefix of ['提醒我','请提醒我：','记得提醒我','麻烦你提醒我 ']){
+    assert.doesNotMatch(redact(prefix+secret,'user'),/青岚泡芙/);
+    assert.equal(redact(prefix+'小明喜欢青岚泡芙','user'),prefix+'小明喜欢青岚泡芙');
+  }
+});
+
+for(const format of ['json','tar'])test('R1 C13 markerless '+format+' restore, restart and actual background embedding exclude forgotten cards',async t=>{
+  const old=process.env.ALLOW_PRIVATE_PROVIDERS;process.env.ALLOW_PRIVATE_PROVIDERS='1';
+  t.after(()=>{if(old===undefined)delete process.env.ALLOW_PRIVATE_PROVIDERS;else process.env.ALLOW_PRIVATE_PROVIDERS=old;});
+  const requests=[],mock=require('node:http').createServer(async(req,res)=>{
+    const chunks=[];for await(const b of req)chunks.push(b);
+    const body=JSON.parse(Buffer.concat(chunks));requests.push({url:req.url,body});
+    res.setHeader('Content-Type','application/json');
+    res.end(JSON.stringify(body.documents?{results:body.documents.map((_,index)=>({index,relevance_score:1}))}:
+      {data:body.input.map((_,index)=>({index,embedding:[1,2]}))}));
+  });
+  await new Promise(resolve=>mock.listen(0,'127.0.0.1',resolve));t.after(()=>mock.close());
+  const baseUrl='http://127.0.0.1:'+mock.address().port+'/v1',s=account(),roleId=s.roles[0].id;
+  R.apply(s,'memory',{enabled:true,useEmbedding:true,maxInjectCount:2});
+  S.message(s,s.roles[0],'user',vault);S.message(s,s.roles[0],'assistant','好的');S.message(s,s.roles[0],'user','记住咖啡馆');
+  const f=await fixture(t,s,[baseUrl]);
+  f.live.mutate(st=>{
+    for(let i=0;i<8;i++)Memory.upsertCard(f.dir,st,roleId,{id:'hidden-'+i,content:vault,origin:'manual'},{vector:i===0?[2,1]:null});
+    for(let i=0;i<5;i++)Memory.upsertCard(f.dir,st,roleId,{id:'visible-'+i,content:'咖啡馆'+i,origin:'manual'});
+  },{messages:false});
+  // The older exporter emitted no forgetMarkers field in either container.
+  const backupState=S.backupState;
+  t.mock.method(S,'backupState',(...args)=>{
+    const backup=backupState(...args);delete backup.engine.data.memory.forgetMarkers;return backup;
+  });
+  const archive=await f.call('/api/backup');
+  assert.equal(Object.hasOwn(archive.state.engine.data.memory,'forgetMarkers'),false);
+  const tar=format==='tar'?await f.call('/api/backup/download?token='+(await f.call('/api/backup/prepare',{includeKeys:false,includeMedia:true})).token):null;
+  f.live.mutate(st=>Memory.mergeMarker(f.dir,st,roleId,{content:vault,active:true,term,version:1}),{messages:false});
+  if(tar)await f.call('/api/restore/tar',tar);else await f.call('/api/restore',{backup:archive,confirm:true});
+  await f.restart();
+  const ai=(await f.call('/api/state')).settings.ai;
+  for(const kind of ['embedding','rerank']){
+    ai.sources.push({id:kind,kind,name:kind,baseUrl,key:'test-only',builtin:false});
+    ai.models.push({id:kind,sourceId:kind,kind,model:'mock-'+kind,capabilities:[],extraBody:{}});
+    ai.assign[kind]=kind;
+  }
+  await f.call('/api/engine/models',{ai});
+  await new Promise(resolve=>setTimeout(resolve,3200));
+  const state=f.live.getState(),policy=R.get('memory');
+  assert.ok(state.engine.data.memory.forgetMarkers[roleId][Memory.factHash(vault)].active);
+  assert.ok(requests.some(q=>q.url.endsWith('/embeddings')),JSON.stringify(requests));
+  clean(requests);assert.match(JSON.stringify(requests),/咖啡馆/);
+  const vectors=Memory.getVectors(f.dir,state,['hidden-0','visible-0'],policy.embeddingIdentity(state),2);
+  assert.deepEqual(vectors,{'visible-0':[1,2]});
+  const cards=Memory.exportBackup(f.dir,state).cards;
+  assert.ok(cards.filter(row=>row.id.startsWith('hidden-')).every(row=>!row.vector_json&&!row.vector_key));
+  assert.equal(cards.filter(row=>row.id.startsWith('visible-')&&row.vector_json).length,5);
+  const recall=await policy.recallForPrompt(state,roleId,vault+'。咖啡馆',{dataDir:f.dir});
+  assert.ok(requests.some(q=>q.url.endsWith('/rerank')));assert.match(JSON.stringify(recall.cards),/咖啡馆/);
+  const ctx={...f.live,roleId,dataDir:f.dir};
+  const result=await R.executeTool('recall_memory',{query:'咖啡馆'},ctx);
+  assert.ok(result.count>0);
+  const config={id:'chat',kind:'chat',model:'test',capabilities:['text','tool_use'],maxContextTokens:128000};
+  const chats=[];
+  await require('../lib/engine/pipeline.cjs').run({...ctx,kind:'chat',targetId:state.messages.at(-1).id,
+    tools:R.tools(state,state.roles[0],config),executeTool:(name,args)=>R.executeTool(name,args,ctx),
+    modelApi:{resolve:()=>config,call:async(_s,req)=>{
+      chats.push(await req.prepareMessages(config,req.messages));
+      const message=chats.length===1?{tool_calls:[{type:'function',id:'lookup',function:{name:'recall_memory',arguments:JSON.stringify({query:'咖啡馆'})}}]}:{content:'已经查看。'};
+      return {model:config,modelId:'chat',message};
+    }}});
+  assert.equal(chats.length,2);
+  const extraction=[];
+  await policy.extractForRole({...ctx,manual:true,modelApi:{call:async(_s,req)=>{
+    extraction.push(req.messages);return {parsed:{memories:[],profileUpdates:[]}};
+  }}});
+  assert.ok(extraction.length);clean([requests,recall.cards,result,extraction,chats]);
 });

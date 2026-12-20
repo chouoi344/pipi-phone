@@ -39,7 +39,11 @@ async function pairing(t){
   const http=globalThis.fetch;
   t.mock.method(globalThis,'fetch',async(url,options)=>{
     assert.equal(new URL(url).hostname,'127.0.0.1');
+    if(counts.disconnected)throw Error('simulated phone offline');
     const response=await http(url,options);
+    if(counts.losePayment&&url.endsWith('/api/phone/sync')&&JSON.parse(options.body).payment){
+      counts.losePayment=false;await response.text();throw Error('lost settlement receipt');
+    }
     if(url.endsWith('/api/status')&&counts.legacy){
       const status=await response.json();delete status.phoneMediaFallback;delete status.phoneChunks;
       return Response.json(status);
@@ -69,6 +73,7 @@ async function pairing(t){
       if(response.headers.has('set-cookie'))cookie=response.headers.get('set-cookie').split(';')[0];
       const value=await response.json();
       if(route==='/api/restore'&&response.status===409&&value.code==='BUSY'&&attempts<25){await pause(100);return api(route,body,status,attempts+1);}
+      if(status==='race')return response.status;
       assert.equal(response.status,status,route+' '+(value.error||''));
       if(value.csrfToken)csrf=value.csrfToken;
       return value;
@@ -704,4 +709,98 @@ test('Station 3 C10/C17/C20 actual HTTP retry, owner checks and credential-free 
   await source('moment',friendPost.id,403);
   await act('conversation.hide',{roleId:r.id,hidden:true});
   await memorySource(404);
+});
+
+test('R1 C01 seeded payments have one server decision through offline expiry, contention and restart',async t=>{
+  const {start,counts}=await pairing(t),A=require('../lib/engine/actions.cjs');
+  let server=await start('server');
+  const port=server.app.server.address().port,session=server.cookie;
+  const profile={origin:server.origin,cookie:session,key:hex(),localToken:hex(),session:server.status.appSessionScope,
+    dataVersion:server.status.phoneDataVersion,installationId:server.status.appearance.installationId};
+  const pair=()=>start('phone',{phoneProfile:profile});
+  const [near,manual,race,refund,out,expired]=append(server,(s,r)=>[123,51,34,29,46,33].map(amountCents=>
+    A.transfer(s,r.id,{type:'transfer',amountCents},amountCents===46?'user':'assistant',R.values(s,'actions'),Date.now()-([123,33].includes(amountCents)?86400000-4000:0))));
+  const roleId=near.roleId,base=server.read().wallet;
+  let phone=await pair();
+  const handle=(app,tx,action,code)=>app.api('/api/action',{type:'wallet.handle',payload:{id:tx.id,action}},code);
+  const wallet=app=>app.read().wallet,tx=(app,row)=>wallet(app).transactions.find(t=>t.id===row.id);
+  counts.disconnected=true;
+  await handle(phone,manual,'return',409);
+  assert.equal((await phone.api('/api/action',{type:'role.delete',payload:{id:roleId}},409)).code,'PAYMENT_SERVER_ONLY');
+  assert.equal(tx(phone,manual).status,'pending');
+  // The server received this before expiry. The phone remains disconnected until after expiry.
+  await handle(server,near,'receive');
+  await pause(Math.max(0,near.createdAt+86400000-Date.now()+100));await wake(phone);
+  assert.equal(tx(phone,near).status,'pending');assert.equal(wallet(phone).balanceCents,base.balanceCents);
+  await phone.stop();phone=await pair();await wake(phone);assert.equal(tx(phone,near).status,'pending');
+  assert.equal(tx(phone,expired).status,'pending');
+  await until(()=>tx(server,expired).status==='returned','server expiry');
+  counts.disconnected=false;await wake(phone);
+  await until(()=>tx(phone,near).status==='received','authoritative receipt');
+  await handle(phone,manual,'receive');
+  counts.losePayment=true;await handle(phone,refund,'return',409);
+  assert.equal(counts.losePayment,false);assert.equal(tx(server,refund).status,'returned');
+  append(server,s=>A.settle(s,out.id,'receive','assistant',roleId));
+  const result=await Promise.all([handle(server,race,'receive','race'),handle(phone,race,'return','race')]);
+  assert.equal(result.filter(code=>code===200).length,1);
+  assert.ok(result.some(code=>[400,409].includes(code)));
+  await wake(phone);
+  await until(()=>wallet(phone).transactions.every(t=>t.status!=='pending'),'one terminal state');
+  const check=()=>{
+    const won=tx(server,race).status==='received';
+    for(const device of [server,phone]){
+      for(const row of [near,manual,race,refund,out,expired]){
+        assert.equal(tx(device,row).status,tx(server,row).status);
+        assert.equal(tx(device,row).updatedAt,tx(server,row).updatedAt);
+      }
+      assert.equal(wallet(device).balanceCents,base.balanceCents+123+51+(won?34:0));
+      assert.equal(wallet(device).roleBalances[roleId],base.roleBalances[roleId]+29+46+33+(won?0:34));
+      assert.equal(device.read().messages.filter(m=>m.meta?.transactionId===expired.id&&m.meta.action==='expire').length,1);
+    }
+  };
+  check();await phone.stop();await server.stop();server=await start('server',{port,session});phone=await pair();
+  await wake(phone);await wake(phone);check();assert.equal(counts.snapshots,1);
+});
+
+test('R1 C16 C20 copy lineage survives snapshot, both deltas, same/cross friend recall, search and TXT after restart',async t=>{
+  const {start}=await pairing(t);
+  let server=await start('server');
+  const session=server.cookie,port=server.app.server.address().port;
+  const profile={origin:server.origin,cookie:session,key:hex(),localToken:hex(),session:server.status.appSessionScope,
+    dataVersion:server.status.phoneDataVersion,installationId:server.status.appearance.installationId};
+  const first=append(server,(s,r)=>{S.apply(s,'role.save',{name:'第二位'});return S.message(s,r,'user','配对前哨兵');});
+  const [a,b]=server.read().roles.map(r=>r.id);
+  const act=(app,type,payload)=>app.api('/api/action',{type,payload});
+  const forward=async(app,m)=>{for(const targetRoleId of [a,b])await act(app,'message.forward',{ids:[m.id],targetRoleId,mode:'individual'});};
+  await forward(server,first);
+  const pair=()=>start('phone',{phoneProfile:profile});
+  let phone=await pair();
+  const texts=[];
+  for(const [sender,recipient,m] of [[server,phone,first],[server,phone],[phone,server]]){
+    const original=m||append(sender,(s,r)=>S.message(s,r,'user','转发哨兵'+texts.length));
+    texts.push(original.content);
+    if(!m)await forward(sender,original);
+    await wake(phone);
+    await until(()=>recipient.read().messages.filter(x=>x.content===original.content).length===3,'two copies');
+    assert.equal(recipient.read().messages.filter(x=>x.meta?.copySource===S.copyTag(original.id)).length,2);
+    await act(sender,'message.recall',{id:original.id});await wake(phone);
+    await until(()=>lookup(recipient,original)?.meta?.kind==='recalled','recall');
+  }
+  const check=async()=>{
+    for(const device of [server,phone])for(const roleId of [a,b]){
+      const {text}=await device.api('/api/messages/export?roleId='+roleId);
+      for(const q of texts){
+        assert.equal(text.includes(q),false);
+        assert.equal((await device.api('/api/messages/search?roleId='+roleId+'&q='+encodeURIComponent(q))).messages.length,0);
+      }
+    }
+  };
+  await check();await phone.stop();await server.stop();server=await start('server',{port,session});phone=await pair();
+  await check();
+  const [source,unrelated]=append(server,(s,r)=>[1,2].map(()=>S.message(s,r,'user','独立同文')));
+  await forward(server,source);
+  await wake(phone);await until(()=>phone.read().messages.filter(m=>m.content===source.content).length===4,'unrelated same text');
+  await act(phone,'message.recall',{id:source.id});await wake(phone);
+  await until(()=>lookup(server,source)?.meta?.kind==='recalled','reverse recall');
+  for(const device of [server,phone])assert.deepEqual(device.read().messages.filter(m=>m.content===source.content).map(m=>m.id),[unrelated.id]);
 });

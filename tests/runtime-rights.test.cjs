@@ -11,7 +11,7 @@ function source(){
     read('android/app/fcm.gradle'),JSON.parse(read('android/app/src/fcm/notices/components.json'))];
 }
 test('approved server and Android inputs keep their reviewed notice texts and counts',()=>{
-  assert.deepEqual(check(),{productionCandidates:32,optionalPushComponents:62,caddyModules:147,librarySourceEntries:34});
+  assert.deepEqual(check(),{productionCandidates:50,optionalPushComponents:62,caddyModules:147,librarySourceEntries:34});
 });
 test('new production packages and changed platform licenses require rechecking',()=>{
   const inputs=source(),[pkg,lock]=inputs;

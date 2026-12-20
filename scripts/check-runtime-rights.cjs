@@ -16,7 +16,13 @@ const guard=(ok,msg)=>{if(!ok)throw new Error(msg);};
 // These values cover the reviewed upstream artifacts, not every development tool.
 const caddy='caddy-2.11.9-MODULE-NOTICES.txt';
 const libvips='sharp-libvips-1.3.4-SOURCES-AND-LICENSES.txt';
+const common={
+  'dexie-4.4.7-LICENSE':'cb5e8e7e5f4a3988e1063c142c60dc2df75605f4c46515e776e3aca6df976e14',
+  'dexie-4.4.7-NOTICE':'6176d2e8a3fd8a881828a1a27bbcc5a9e03a75f437ce3c4ddbedd94fdac475c1'
+};
 const server={
+  'web-push-3.6.7-LICENSE':'1fe5dbc03ffe518da23f1297de78ab5612532eddca93cca287a8dfaf4ad7ddce',
+  'web-push-3.6.7-DEPENDENCY-NOTICES.txt':'266d1e8a540d9933d12e0cdcfcec63036a8ea6b4ebf33d837dc90267ea633523',
   [caddy]:'e2e266083a73fe7b8378e88fd552faeac49fe46a072778cf94c9de7841d5de8d',
   [libvips]:'2a1f41e3f799bd633275a523adb2b155d1d37babdc8b0f38125461a525635cc9',
   'Go-LICENSE':'911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad',
@@ -44,9 +50,9 @@ function checkInputs(pkg,lock,android,fcm,push){
   const rows=Object.entries(lock.packages).filter(([name,p])=>name&&!p.dev)
     .map(([name,p])=>[name,p.version,p.license,p.integrity]).sort();
   guard(isDeepStrictEqual(pkg.dependencies,lock.packages[''].dependencies)&&
-    isDeepStrictEqual(pkg.dependencies,{sharp:'0.35.5'})&&!Object.keys(pkg.optionalDependencies||{}).length,
+    isDeepStrictEqual(pkg.dependencies,{dexie:'4.4.7',sharp:'0.35.5','web-push':'3.6.7'})&&!Object.keys(pkg.optionalDependencies||{}).length,
     '项目的生产依赖已变化');
-  guard(sha(JSON.stringify(rows))==='1c5993897a20048eaaec5fafd2348dc8c18f65f61660f2d52cbb4d5eca6452a2',
+  guard(sha(JSON.stringify(rows))==='2ec0aa8edbce9467ca0a6eb127d7300d6dfb06a69d84b02c4f87abb2e201134c',
     '生产依赖锁定项已变化，请重新核对许可和平台包');
   const list=text=>[...text.matchAll(/\b(?:api|implementation|runtimeOnly)\s*\(?\s*['"]([^'"]+)['"]/g)].map(m=>m[1]);
   guard(isDeepStrictEqual(list(android),['com.caoccao.javet:javet-node-android-i18n:5.0.11']),'普通安卓依赖已变化');
@@ -57,6 +63,7 @@ function checkInputs(pkg,lock,android,fcm,push){
 }
 function checkLinux(base,go,vips){
   const app=path.join(base,'app');
+  verifyFiles(path.join(app,'legal/common'),common);
   verifyFiles(path.join(app,'legal/server'),server);
   const binary=sha(load(base,'usr/bin/caddy'));
   const builds=[...go.matchAll(/^Linux (amd64|arm64) [^\n]+\nArchive SHA-512: \w+\nBinary SHA-256: (\w+)$/gm)];
@@ -72,12 +79,13 @@ function checkLinux(base,go,vips){
 }
 function check({linuxRoot}={}){
   const legal=path.join(root,'legal/server');
+  verifyFiles(path.join(root,'legal/common'),common);
   verifyFiles(legal,server);
   verifyFiles(path.join(root,'legal/android/javet-5.0.11'),javet);
   const out=checkInputs(json(root,'package.json'),json(root,'package-lock.json'),string(root,'android/app/build.gradle'),
     string(root,'android/app/fcm.gradle'),json(root,'android/app/src/fcm/notices/components.json'));
   const docker=string(root,'Dockerfile');
-  guard(/^FROM caddy:2\.11\.9-alpine AS gateway\s*$/m.test(docker)&&docker.includes('legal/server/ ./legal/server/'),
+  guard(/^FROM caddy:2\.11\.9-alpine AS gateway\s*$/m.test(docker)&&docker.includes('legal/common/ ./legal/common/')&&docker.includes('legal/server/ ./legal/server/'),
     '服务器镜像入口或声明复制规则有变');
   const go=string(legal,caddy),vips=string(legal,libvips);
   out.caddyModules=go.match(/^Module\t/gm).length;

@@ -33,7 +33,8 @@
       const saved=localStorage.getItem(deviceIdKey);
       if(saved&&/^[-_A-Za-z0-9]{4,100}$/.test(saved))return saved;
     }catch{}
-    const id=transientDeviceId??=randomId('dev_',16);
+    transientDeviceId=transientDeviceId??randomId('dev_',16);
+    const id=transientDeviceId;
     try{localStorage.setItem(deviceIdKey,id);}catch{}
     return id;
   }

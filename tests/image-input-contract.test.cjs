@@ -45,6 +45,9 @@ async function fixture(t){
 }
 
 for(const mode of ['sharp','bridge','neither'])test('upload, JSON, sticker and chat image checks with '+mode,async t=>{
+  const limits=require('../lib/request-limits.cjs'),createLimits=limits.create;
+  let elapsed=0;
+  t.mock.method(limits,'create',()=>createLimits({now:()=>elapsed}));
   const impl=processor(t,mode),{post,dataDir,roleId}=await fixture(t);
   let expected,inspected=0;
   if(mode==='bridge')globalThis.__pipiNativeImage={
@@ -67,6 +70,7 @@ for(const mode of ['sharp','bridge','neither'])test('upload, JSON, sticker and c
     pixels.fill(230,0,40*40*3);
     expected=await sharp(pixels,{raw:{width:40,height:animated?80:40,channels:3,...(animated?{pageHeight:40}:{})}}).toFormat(kind).toBuffer();
     assert.equal((await sharp(expected).metadata()).pages||1,animated?2:1);
+    elapsed+=12000; // Two T4 uploads per format, binary and JSON.
     const binary=await post('/api/media/upload',expected,mime,status);
     const image=binary.url||Media.saveImage(dataDir,expected);
     const json=await post('/api/media/upload',{image:'data:'+mime+';base64,'+expected.toString('base64')},undefined,status);

@@ -660,7 +660,16 @@ for(const paired of [true,false])for(const capacity of ['50000','64MiB']){
   });
 }
 
+// Refill the five T2 reads between groups of source, export and search requests.
+function messageReadClock(t){
+  const limits=require('../lib/request-limits.cjs'),createLimits=limits.create;
+  let elapsed=0;
+  t.mock.method(limits,'create',()=>createLimits({now:()=>elapsed}));
+  return ()=>{elapsed+=15000;};
+}
+
 test('Station 3 C10/C17/C20 actual HTTP retry, owner checks and credential-free scoped export',async t=>{
+  const refill=messageReadClock(t);
   const {start}=await pairing(t),server=await start('server');
   const act=(type,payload,status)=>server.api('/api/action',{type,payload},status);
   const retry=(type,payload)=>Promise.all([act(type,payload),act(type,payload)]);
@@ -699,6 +708,7 @@ test('Station 3 C10/C17/C20 actual HTTP retry, owner checks and credential-free 
   S.message(s,r,'user','范围之后','text',{createdAt:at+1});
   stored.writeState(server.app.db,s);
   await act('message.recall',{id:hidden.id});
+  refill();
   const {text}=await server.api('/api/messages/export?roleId='+r.id+'&from='+at+'&to='+(at+1));
   for(const expected of ['公开正文','语音转写','引用｜公开正文','[消息已撤回]'])assert.ok(text.includes(expected));
   for(const forbidden of [secret,'另一位好友','范围之前','范围之后','撤回私密文字',before.id])assert.ok(!text.includes(forbidden));
@@ -763,6 +773,7 @@ test('R1 C01 seeded payments have one server decision through offline expiry, co
 });
 
 for(const deleted of [false,true])test((deleted?'R2 C16 C20 deleted original':'R1 C16 C20 copy lineage')+' survives snapshot, both deltas, same/cross friend recall, search and TXT after restart',async t=>{
+  const refill=messageReadClock(t);
   const {start}=await pairing(t);
   let server=await start('server');
   const session=server.cookie,port=server.app.server.address().port;
@@ -803,6 +814,7 @@ for(const deleted of [false,true])test((deleted?'R2 C16 C20 deleted original':'R
   }
   const check=async()=>{
     for(const device of [server,phone])for(const roleId of [a,b]){
+      refill();
       const {text}=await device.api('/api/messages/export?roleId='+roleId);
       for(const q of texts){
         assert.equal(text.includes(q),false);

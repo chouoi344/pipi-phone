@@ -236,7 +236,10 @@ COOKIE_SECURE=1
 
 Nginx 可在小手机站点的反代位置使用下面的设置。`client_max_body_size 0` 取消 Nginx 请求体上限，关闭代理缓冲让较大的备份逐步传输。应用本身会在连续两分钟没有传输时断开。[Nginx 请求体设置](https://nginx.org/en/docs/http/ngx_http_core_module.html#client_max_body_size) · [Nginx 代理模块](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_request_buffering)
 
+Nginx 1.25.1 及以上版本在开启 TLS 的 `server` 中使用 [http2 on](https://nginx.org/en/docs/http/ngx_http_v2_module.html#http2)。浏览器与 Nginx 之间可用 HTTP/2，Nginx 到本机应用保留 HTTP/1.1。可参考 `deploy/nginx-https.conf`。
+
 ```nginx
+http2 on;
 location / {
     proxy_pass http://127.0.0.1:18766;
     proxy_http_version 1.1;

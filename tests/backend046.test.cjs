@@ -12,7 +12,7 @@ const PNG='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAA
 const WAV=Buffer.from('524946462600000057415645666d74201000000001000100401f0000803e00000200100064617461020000000000','hex');
 const AUDIO='data:audio/wav;base64,'+WAV.toString('base64'),PASSWORD='Backend-046-local-test!';
 function imageBytes(dataUrl){return Buffer.from(dataUrl.split(',')[1],'base64');}
-const ok=r=>{assert.equal(r.status,200,JSON.stringify(r.body));return r.body;};
+const ok=r=>{assert.equal(r.status,r.body?.run_id?202:200,JSON.stringify(r.body));return r.body;};
 const reject=r=>assert.ok(r.status>=400&&r.status<500,JSON.stringify(r));
 const msg=(roleId,content,type='text',extra={})=>({id:randomUUID(),roleId,sender:'user',type,content,status:'sent',createdAt:Date.now(),...extra});
 async function fixture(t,{demoModel=false}={}){
@@ -76,7 +76,7 @@ test('standalone image actions reject unsafe sources and blocked recipients with
 async function configure(f,m,capabilities=['chat']){ok(await f.action('settings.save',{providers:Object.fromEntries(capabilities.map(key=>[key,{mode:'custom',baseUrl:m.url,model:'local-test',key:'NOT_A_REAL_KEY'}]))}));}
 async function unchanged(f,operation){const before=await f.state();reject(await operation());assert.deepEqual(await f.state(),before);}
 async function chat(f,route,payload){
-  const response=await f.request(route,payload),accepted=ok(response);assert.equal(accepted.accepted,true);
+  const response=await f.request(route,payload),accepted=ok(response);assert.equal(response.status,route==='/api/chat/send'?202:200);assert.equal(accepted.accepted,true);
   const deadline=Date.now()+5000;
   while(Date.now()<deadline){
     const state=await f.state(),message=state.messages.find(x=>x.id===accepted.messageId);

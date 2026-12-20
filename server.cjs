@@ -477,14 +477,40 @@ function createApp(options={}){
   }
   const getLastMessage=roleId=>{const row=db.prepare('SELECT json FROM messages WHERE role_id=? ORDER BY seq DESC LIMIT 1').get(roleId);return row?MessageStore.freeze(JSON.parse(row.json)):undefined;};
   const syncJournal=ClientSync.createJournal({revision:db.prepare("SELECT json_extract(json,'$.revision') AS revision FROM app WHERE id=1").get().revision,...options.clientSync});
-  let clientSync;
+  let clientSync,lastAppend;
+  function includeMessageTail(sync){
+    if(sync.mode!=='delta')return;
+    const changes=sync.changes;
+    if(!changes.upsertMessages.length||changes.upsertMessages.length>100)return;
+    // Reuse the same proof for the sender's HTTP receipt or an SSE event.
+    // Other deltas (edits, gap recovery) include a small tail only if safe.
+    if(lastAppend?.revision===sync.revision&&lastAppend.fromRevision===sync.fromRevision&&!changes.deleteMessageIds.length){
+      changes.appended=lastAppend.ids;
+      return;
+    }
+    const roleId=changes.upsertMessages[0].roleId;
+    if(changes.upsertMessages.some(row=>row.roleId!==roleId))return;
+    try{
+      const tail=clientSync.page({roleId,limit:8});
+      if(tail.revision===sync.revision&&tail.epoch===sync.epoch&&Buffer.byteLength(JSON.stringify(tail))<=48000)changes.tail=tail;
+    }catch{ /* Deleted conversations use the regular gap recovery path. */ }
+  }
   function syncResponse(req,cursor){
     const sync=clientSync.view(cursor,{parts:req.headers['x-pipi-engine-parts']==='1'});
-    if(req.headers['x-pipi-message-coverage']==='pages')sync.messageCount=clientSync.messageCount(sync.revision);
+    if(req.headers['x-pipi-message-coverage']==='pages'){
+      sync.messageCount=clientSync.messageCount(sync.revision);
+      if(req.headers['x-pipi-inline-tail']==='1')includeMessageTail(sync);
+      // Cached boots need the current, sanitized chat configuration before
+      // replaying the outbox. Include it in that same authenticated delta.
+      if(sync.mode==='delta'&&req.headers['x-pipi-chat-metadata']==='1'){
+        sync.changes.replace.settings=S.publicState(readMeta()).settings;
+      }
+    }
     return sync;
   }
   const stateResponse=(req,state,extra={})=>req.headers['x-pipi-state-mode']==='delta'?{...extra,sync:syncResponse(req,req.headers['x-pipi-sync-cursor'])}:{...extra,state:S.publicState(typeof state==='function'?state():state)};
   const clients=new Set(),sseLastClosedAt=new Map();let runtime,stickerQueue;
+  const devices=require('./lib/chat-devices.cjs').create(clients);
   const hasActiveSse=(hash,uiOnly=false)=>{for(const client of clients)if(client.hash===hash&&(!uiOnly||client.role!=='notify')&&!client.res.destroyed&&!client.res.writableEnded)return true;return false;};
   const lastSseClosedAt=hash=>sseLastClosedAt.get(hash)||0;
   // A console reset invalidates sessions outside this process, before the next heartbeat.
@@ -497,12 +523,16 @@ function createApp(options={}){
     }
     return true;
   }
+  const generations=require('./lib/chat-generations.cjs').create({
+    db,installationId,publish,getMessage:id=>messageStore.byId(id)
+  });
   const webPush=require('./lib/web-push.cjs').create({
     db,getMeta,setMeta,getState:readMeta,
     sessionScope:androidSessionScope,incomingAfter:messageStore.incomingAfter,
     getMessage:id=>messageStore.byId(id),
     sessionValid:hash=>Boolean(sessionExpiryStmt.get(hash,Date.now())),
     hasActiveSse,lastSseClosedAt,localMode,
+    activeDevices:()=>[...clients].filter(client=>client.role==='ui'&&client.userId===installationId&&canSend(client)),
     ...options.webPush,
   });
   const pushDispatcher=require('./lib/push-dispatcher.cjs').create({transports:{...options.pushTransports,fcm:require('./lib/android-fcm.cjs').create({
@@ -586,6 +616,7 @@ function createApp(options={}){
     }));
     const cacheAt=tick();
     messageStore.accept(change);
+    generations.reconcile(change);
     const current=normalizeState(structuredClone(snapshot.state));
     // The search index can flush on COMMIT. Keep the transaction's external version.
     committedStamp.local=storageStamp.get().local;
@@ -596,8 +627,26 @@ function createApp(options={}){
       const parts=ClientSync.engineFields(beforeFields.get('engine')?.value,snapshot.state.engine);
       fields.splice(fields.indexOf('engine'),1,...parts);
     }
+    lastAppend=!historyImport&&!change.reordered&&change.upsert.length<=100?
+      {fromRevision,revision:result.state.revision,ids:change.upsert.filter(row=>!row.existing).map(row=>row.message.id)}:null;
+    const live=[...clients].some(client=>client.updates);
+    const previousCursor=live?syncJournal.describe(undefined,fromRevision).cursor:null;
     const journalAt=tick();syncJournal.commitChanges({fromRevision,revision:result.state.revision,upsert:change.upsert.map(row=>row.message.id),deleted:change.deleted,fields,reordered:change.reordered,removedFields:[...beforeFields.keys()].some(key=>!snapshot.fields.has(key))});note('journal.after',journalAt);
-    publish('revision',{revision:result.state.revision});
+    let delta;
+    if(previousCursor&&!historyImport&&!change.reordered&&change.upsert.length<=100){
+      try{
+        const description=syncJournal.describe(previousCursor,result.state.revision);
+        if(description.mode==='delta'){
+          const payload=clientSync.view(previousCursor,{parts:true});
+          payload.messageCount=clientSync.messageCount(result.state.revision);
+          // Only provable appends can extend a paged tail without fetching it.
+          includeMessageTail(payload);
+          const encoded=JSON.stringify({revision:result.state.revision,sync:payload});
+          if(Buffer.byteLength(encoded)<=192*1024)delta='event: revision\ndata: '+encoded+'\n\n';
+        }
+      }catch(error){logger.warn('实时增量不可用，将按版本号补拉',error);}
+    }
+    publish('revision',{revision:result.state.revision},delta);
     if(!historyImport){
       pushDispatcher.publishChanges(result.state,change.upsert);
       if(change.upsert.length)phoneSync?.changed?.();
@@ -1089,23 +1138,32 @@ function createApp(options={}){
     pushDispatcher.prune();
     for(const client of clients)if(client.hash!==auth.hash){client.res.end();clients.delete(client);}
   }
-  function publish(event,data){
+  function publish(event,data,delta){
     const frame=`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
     for(const client of clients){
-      if(!canSend(client))continue;
-      client.res.write(frame);
+      if(!canSend(client)||client.userId!==installationId||client.role==='notify'&&event==='chat_snapshot')continue;
+      client.res.write(client.updates&&delta||frame);
     }
   }
-  function eventStream(req,res,auth,heartbeatValue=null,role=null){
+  function eventStream(req,res,auth,heartbeatValue=null,role=null,deviceId=null,updates=false){
+    if(deviceId!==null&&!/^[a-zA-Z0-9_-]{1,100}$/.test(deviceId))S.fail('设备编号无效');
     if(heartbeatValue!==null&&(!/^\d+$/.test(heartbeatValue)||Number(heartbeatValue)<15||Number(heartbeatValue)>60))S.fail('实时心跳间隔应为15到60秒');
-    const heartbeatMs=heartbeatValue===null?15000:Number(heartbeatValue)*1000;
-    if(clients.size>=32)S.fail('实时连接过多，请关闭多余页面',429,'RATE_LIMIT');
+    const heartbeatMs=heartbeatValue===null?20000:Number(heartbeatValue)*1000;
+    if(clients.size>=32)throw Object.assign(Error('实时连接过多，请关闭多余页面'),{status:429,code:'RATE_LIMIT',tier:'T3',retryAfter:30});
     req.socket?.setKeepAlive?.(true,30000);
     res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-cache','Connection':'keep-alive','X-Accel-Buffering':'no','X-Pipi-Heartbeat-Seconds':String(heartbeatMs/1000)});
-    const client={res,hash:auth.hash,expires:auth.expires,role:role==='notify'?'notify':'ui'};clients.add(client);
+    const client={res,id:crypto.randomUUID(),hash:auth.hash,expires:auth.expires,role:role==='notify'?'notify':'ui',
+      updates:updates&&role!=='notify',legacy:!deviceId,deviceId:deviceId||crypto.randomUUID(),userId:auth.user_id??installationId};
+    devices.add(client);
     sseLastClosedAt.delete(auth.hash);
-    res.write(`event: revision\ndata: ${JSON.stringify({revision:clientSync.currentRevision()})}\n\n`);
-    for(const value of runtime.typingState())res.write(`event: typing\ndata: ${JSON.stringify(value)}\n\n`);
+    const revision=clientSync.currentRevision(),{cursor}=syncJournal.describe(undefined,revision);
+    res.write(`event: revision\ndata: ${JSON.stringify({revision,conn_id:client.id,cursor})}\n\n`);
+    for(const value of runtime.typingState()){
+      // The initial frame can race the foreground progress GET. Both must
+      // carry the same baseline so a subsequent delta has a valid offset.
+      const snapshot=value.run_id&&client.role==='ui'&&generations.resume(value.run_id,client.userId);
+      res.write(`event: typing\ndata: ${JSON.stringify(snapshot?{...value,snapshot}:value)}\n\n`);
+    }
     const heartbeat=setInterval(()=>{
       try{
         if(res.destroyed||res.writableEnded){res.end();return;}
@@ -1113,11 +1171,11 @@ function createApp(options={}){
         const current=(db.prepare===defaultDbPrepare?sessionExpiryStmt:db.prepare('SELECT expires FROM sessions WHERE hash=? AND expires>?')).get(auth.hash,Date.now());
         if(!current){res.end();return;}
         client.expires=current.expires;
-        res.write(': heartbeat\n\nevent: heartbeat\ndata: '+JSON.stringify({at:Date.now()})+'\n\n');
+        res.write('event: ping\ndata: 1\n\n');
       }catch(error){logger.error('SSE heartbeat failed:',error?.stack||String(error));res.end();}
     },heartbeatMs);heartbeat.unref();
     res.on('close',()=>{
-      clearInterval(heartbeat);clients.delete(client);
+      clearInterval(heartbeat);devices.remove(client);
       if(!hasActiveSse(auth.hash)){
         sseLastClosedAt.set(auth.hash,Date.now());
         if(sseLastClosedAt.size>500)sseLastClosedAt.delete(sseLastClosedAt.keys().next().value);
@@ -1130,7 +1188,7 @@ function createApp(options={}){
     localMode,
     Readable,Retention,VERSION,account,androidFcm,androidSessionScope,androidUpdates,appearance,
     assertWritable,authorized,body,checkProviderUrls,cleanupKey,clients,dataDir,db,digest,usageStore,
-    downloadBackup,eventStream,expireMedia,getLastBackupAt,getMeta,getRoleMessage,getMessageRole,getMessageSource,inspectImage,
+    downloadBackup,eventStream,generations,expireMedia,getLastBackupAt,getMeta,getRoleMessage,getMessageRole,getMessageSource,inspectImage,
     installationId,json,limits,logger,makeSession,mediaBytes,mediaClock,messageStore,metadataActions,
     mutate,options,passwordHash,pipeline,providerUrls,proxy,publish,pushDispatcher,rate,rawBody,read,
     readChatContext,readMemoryContext,readMeta,recordBackup,recordCleanup,restoreBusy,retentionStartedAt,revokeOthers,
@@ -1208,10 +1266,18 @@ function createApp(options={}){
       require('./lib/local-mode-policy.cjs').assertRoute(localMode,'POST',p);
       rate('api:'+clientAddress,180,60000);
       const payload=await beaconBody(req,16*1024);
+      if(!payload.hidden&&!payload.closed)devices.touch(beaconAuth.user_id??installationId,payload.deviceId,beaconAuth.hash);
       webPush.reportVisibility(beaconAuth.hash,payload.deviceId,payload.hidden,{tabId:payload.tabId,closed:payload.closed});
       res.writeHead(204);res.end();return;
     }
     const mutating=!['GET','HEAD'].includes(req.method),auth=authorized(req,mutating,res);
+    // All sessions for the one account in this database share the same quotas.
+    const userId=auth.user_id??installationId;
+    if(mutating)devices.touch(userId,req.headers['x-pipi-device-id'],auth.hash);
+    const tier=RequestLimits.tierFor(req.method,p);
+    if(tier&&tier!=='T4')limits.consumeTier(userId,tier);
+    // Delivery receipts gate outbox retries. These are not chat read markers.
+    if(p==='/api/chat/receipts'&&mutating)rate('receipts:'+userId,180,60000);
     if(localOutbox&&req.method==='POST'&&p==='/api/chat/local-outbox'){
       const command=await body(req,64*1024*1024);
       authorized(req,true);assertWritable();
@@ -1254,10 +1320,23 @@ function createApp(options={}){
     if(req.method==='GET'&&p==='/api/sync')return stateRoutes.getSync(req,res,u,auth);
     if(req.method==='GET'&&p==='/api/messages/global-search')return chatRoutes.getMessagesGlobalSearch(res,u);
     if(req.method==='GET'&&['/api/messages','/api/messages/search','/api/messages/by-id','/api/messages/source','/api/messages/export'].includes(p))return chatRoutes.getMessages(res,u,p);
+    const runRoute=/^\/api\/chat\/runs\/([\w-]{8,100})(\/cancel)?$/.exec(p);
+    if(req.method==='GET'&&runRoute&&!runRoute[2])return json(res,200,generations.get(runRoute[1],userId));
     if(req.method==='GET'&&p==='/api/engine/chat-progress')return engineRoutes.getEngineChatProgress(res,u);
     if(req.method==='GET'&&p==='/api/engine/life')return engineRoutes.getEngineLife(res,u);
     if(req.method==='GET'&&['/api/engine/life/album','/api/engine/life/moments'].includes(p))return engineRoutes.getEngineLifeAlbum(res,u,p);
-    if(req.method==='GET'&&p==='/api/events')return stateRoutes.getEvents(req,res,u,auth);
+    if(req.method==='GET'&&(p==='/api/events'||p==='/api/sse'))return stateRoutes.getEvents(req,res,u,auth);
+    if(req.method==='GET'&&p==='/api/sse/ping'){
+      const id=u.searchParams.get('conn_id'),probe=u.searchParams.get('probe_id')||'';
+      if(!/^[a-zA-Z0-9_-]{0,64}$/.test(probe))S.fail('探测编号无效');
+      for(const client of clients){
+        if(client.hash!==auth.hash||client.id!==id||!canSend(client))continue;
+        devices.touch(userId,client.deviceId,auth.hash);
+        client.res.write('event: pong\ndata: '+JSON.stringify({conn_id:id,probe_id:probe})+'\n\n');
+        return json(res,200,{alive:true});
+      }
+      return json(res,200,{alive:false});
+    }
     if(req.method==='GET'&&p==='/api/engine/usage')return engineRoutes.getEngineUsage(res,u);
     if(req.method==='GET'&&p==='/api/engine/schedule')return engineRoutes.getEngineSchedule(res,u);
     if(req.method==='GET'&&p==='/api/engine/config')return engineRoutes.getEngineConfig(res);
@@ -1269,16 +1348,26 @@ function createApp(options={}){
     if(req.method==='GET'&&p==='/api/backup')return backupRoutes.getBackup(res);
     if(req.method==='POST'&&p==='/api/engine/memory/import')return engineRoutes.postEngineMemoryImport(req,res,clientAddress,u);
     if(req.method!=='POST')S.fail('接口不存在',404,'NOT_FOUND');
-    if(p==='/api/media/upload'&&!String(req.headers['content-type']||'').toLowerCase().startsWith('application/json'))return mediaRoutes.uploadMediaUpload(req,res,clientAddress);
+    if(p==='/api/media/upload'&&!String(req.headers['content-type']||'').toLowerCase().startsWith('application/json'))return mediaRoutes.uploadMediaUpload(req,res,()=>limits.consumeTier(userId,'T4'));
     if(p==='/api/chat/receipts'||p==='/api/chat/edit-retry'){
       const payload=await body(req,p.endsWith('receipts')?16384:128*1024);
       authorized(req,true);assertWritable();
-      rate('api:'+clientAddress,180,60000);
       return p.endsWith('receipts')?chatRoutes.postReceipts(req,res,payload):chatRoutes.postEditRetry(req,res,clientAddress,payload);
     }
     const b=await body(req,(p==='/api/action'?64:32)*1024*1024);
     authorized(req,true);
     if(p!=='/api/logout')assertWritable();
+    if(tier==='T4')limits.consumeTier(userId,tier);
+    if(!tier){
+      const actionTier=RequestLimits.tierFor(req.method,p,b.type);
+      if(actionTier)limits.consumeTier(userId,actionTier);
+      else rate('api:'+clientAddress,180,60000);
+    }
+    if(req.method==='POST'&&runRoute?.[2]){
+      const run=generations.get(runRoute[1],userId);
+      const cancelled=run.status==='generating'&&runtime.cancelGeneration(run.roleId,run.messageId);
+      return json(res,200,stateResponse(req,read,{cancelled,run:generations.get(runRoute[1],userId)}));
+    }
     const chatRequest=p==='/api/chat'||p==='/api/chat/send';
     const originalChatMedia=chatRequest?{image:b.image,audio:b.audio}:null;
     {
@@ -1293,7 +1382,6 @@ function createApp(options={}){
       }
     }
     Media.externalize(dataDir,b,{chatRequest,image:(value,field)=>S.image(value,false,field==='avatar'?'头像':field==='cover'?'朋友圈背景图':'')});
-    rate('api:'+clientAddress,180,60000);
     switch(p){
       case '/api/account/password':return accountRoutes.postAccountPassword(req,res,clientAddress,auth,b);
       case '/api/account/sessions/revoke':
@@ -1310,7 +1398,7 @@ function createApp(options={}){
       case '/api/action':return stateRoutes.postAction(req,res,b);
       case '/api/chat/media/thumbnail':return chatRoutes.postChatMediaThumbnail(req,res,b);
       case '/api/chat/send':
-      case '/api/chat':return chatRoutes.postChat(req,res,clientAddress,b,originalChatMedia,auth);
+      case '/api/chat':return chatRoutes.postChat(req,res,clientAddress,b,originalChatMedia,auth,p==='/api/chat/send');
       case '/api/chat/retry':return chatRoutes.postChatRetry(req,res,clientAddress,b,auth);
       case '/api/moments/generate':return chatRoutes.postMomentsGenerate(req,res,clientAddress,b);
       case '/api/engine/worldbook/preview':return engineRoutes.postEngineWorldbookPreview(res,b);
@@ -1415,6 +1503,7 @@ function createApp(options={}){
     const requestId=crypto.randomUUID();res.setHeader('X-Request-Id',requestId);
     require('./lib/log.cjs').withRequest(requestId,()=>route(req,res).catch(e=>{
       if(res.destroyed&&(e?.name==='AbortError'||e?.code==='ABORT_ERR'))return;
+      if(e?.tier)res.setHeader('X-Pipi-Rate-Tier',e.tier);
       if(e?.retryAfter)res.setHeader('Retry-After',String(e.retryAfter));
       // Expected failures carry a status; anything else is a server bug that must leave a trace in the log.
       if(isDiskFull(e)){
@@ -1438,7 +1527,7 @@ function createApp(options={}){
   server.requestTimeout=0;
   server.headersTimeout=15000;
   server.keepAliveTimeout=12000;
-  runtime=ProviderAddressContext.run({localMode,companion:Boolean(phoneVault)},()=>Runtime.create({localMode,companion:Boolean(phoneVault),getState:read,getMetadata:readMeta,getRevision,readChatContext,readRoleState,targetRows:messageStore.normalized()?messageStore.targetRows:null,readMemoryContext,getPendingMessages,getRoleMessage,getMessageRole,getMessageSource,getRecentRoleMessages,getLastMessage,getActiveChatRoles:at=>db.prepare("SELECT DISTINCT role_id FROM messages WHERE sender='user' AND status<>'demo' AND created_at>? AND created_at<=?").all(at-72*3600000,at).map(row=>row.role_id),getLastUserMessage:roleId=>db.prepare("SELECT id,created_at AS createdAt FROM messages WHERE role_id=? AND sender='user' ORDER BY seq DESC LIMIT 1").get(roleId)||null,mutate,publish,isInitialized:async()=>Boolean(getMeta('password'))&&(!phoneVault||phoneSync.active())&&storageOperation!=='restore'&&!await updateMaintenance()&&storageOperation!=='restore',externalBusy:()=>inFlight-backgroundInFlight,maxConcurrentChats:options.maxConcurrentChats,demoModel:options.demoModel,dataDir}));
+  runtime=ProviderAddressContext.run({localMode,companion:Boolean(phoneVault)},()=>Runtime.create({localMode,generations,companion:Boolean(phoneVault),getState:read,getMetadata:readMeta,getRevision,readChatContext,readRoleState,targetRows:messageStore.normalized()?messageStore.targetRows:null,readMemoryContext,getPendingMessages,getRoleMessage,getMessageRole,getMessageSource,getRecentRoleMessages,getLastMessage,getActiveChatRoles:at=>db.prepare("SELECT DISTINCT role_id FROM messages WHERE sender='user' AND status<>'demo' AND created_at>? AND created_at<=?").all(at-72*3600000,at).map(row=>row.role_id),getLastUserMessage:roleId=>db.prepare("SELECT id,created_at AS createdAt FROM messages WHERE role_id=? AND sender='user' ORDER BY seq DESC LIMIT 1").get(roleId)||null,mutate,publish,isInitialized:async()=>Boolean(getMeta('password'))&&(!phoneVault||phoneSync.active())&&storageOperation!=='restore'&&!await updateMaintenance()&&storageOperation!=='restore',externalBusy:()=>inFlight-backgroundInFlight,maxConcurrentChats:options.maxConcurrentChats,demoModel:options.demoModel,dataDir}));
   stickerQueue=ProviderAddressContext.run({localMode,companion:Boolean(phoneVault)},()=>Stickers.create({getState:readMeta,mutate:fn=>mutate(fn,{messages:false}),dataDir,onUsage:runtime.onUsage}));
   try{if(!phoneVault)ProviderAddressContext.run({localMode,companion:Boolean(phoneVault)},()=>stickerQueue.recover());}catch(error){logger.error('Unable to resume sticker analysis during startup:',error?.stack||String(error));}
   // The local demo may append its fixed samples through the ordinary write path.

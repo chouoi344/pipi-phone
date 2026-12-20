@@ -211,7 +211,7 @@ test('62 手机宽度首次发送和重发失败沿用原菜单，聊天重发�
   const page=await context.newPage(),requests=[];
   page.setDefaultTimeout(8000);
   await page.addInitScript(()=>{localStorage.setItem('pipi.first-use-notice.seen','1');localStorage.setItem('pipi.appearance.skin','classic');});
-  await page.route('**/api/chat',route=>{
+  await page.route('**/api/chat/send',route=>{
     requests.push(route.request().postDataJSON());
     return route.fulfill({status:400,json:{error:requests.length===1?'网络连接失败':'图片已过期，请重新选择图片'}});
   });

@@ -82,6 +82,18 @@ public final class PhoneNotifications {
 
     private PhoneNotifications() {}
 
+    static String deviceId(Context context) {
+        synchronized (STATE_LOCK) {
+            SharedPreferences settings = prefs(context);
+            String id = settings.getString("notification_device_id", "");
+            if (!id.matches("dev_[a-f0-9]{32}")) {
+                id = "dev_" + java.util.UUID.randomUUID().toString().replace("-", "");
+                settings.edit().putString("notification_device_id", id).apply();
+            }
+            return id;
+        }
+    }
+
     static SharedPreferences prefs(Context context) {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }

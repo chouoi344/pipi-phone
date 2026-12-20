@@ -102,6 +102,17 @@
       }
       return ids;
     }
+    function appendTail(id,changes){
+      const current=roles.get(id),head=current?.head,tail=changes.tail;
+      if(tail?.roleId===id&&(!tail.hasMore||!head||tail.messages.some(row=>row.id===head.id)||
+        current?.rows.some(row=>tail.messages.some(item=>item.id===row.id))))return tail;
+      if(!changes.appended?.length||changes.deleteMessageIds.length)return null;
+      const rows=changes.upsertMessages.filter(row=>row.roleId===id);
+      if(!rows.length||rows.some(row=>!changes.appended.includes(row.id)&&row.id!==head?.id))return null;
+      const messages=rows.filter(row=>row.id!==head?.id);
+      if(head)messages.unshift(rows.find(row=>row.id===head.id)||head);
+      return {messages,hasMore:Boolean(head&&(!current.loaded||current.hasMore||current.rows.length>1))};
+    }
     async function readTail(fetch,id,removed){
       const r=roles.get(id);
       if(!r?.loaded||r.detached&&r.rows.some(m=>!removed.has(m.id)))return read(fetch,id,'',1);
@@ -168,7 +179,7 @@
       for(const record of records)hydrate(record);
       active=roles.has(focus)?focus:null;return flatten(active);
     }
-    return {clear,heads,read,valid,latest,prepend,around,flatten,needed,readTail,merge,info,setActive,checkpoint,restore,hydrate,get active(){return active;},rows:id=>roles.get(id)?.rows||[]};
+    return {clear,heads,read,valid,latest,prepend,around,flatten,needed,appendTail,readTail,merge,info,setActive,checkpoint,restore,hydrate,get active(){return active;},rows:id=>roles.get(id)?.rows||[]};
   }
   const api={create};if(typeof module==='object')module.exports=api;else globalThis.PipiMessagePages=api;
 })();

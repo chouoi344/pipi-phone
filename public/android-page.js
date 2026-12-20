@@ -23,12 +23,17 @@
     else for(let i=0;i<bytes.length;i++)bytes[i]=Math.floor(Math.random()*256);
     return prefix+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
   }
+  let transientDeviceId;
   function ensureDeviceId(){
+    if(isNativeAndroid&&/^dev_[a-f0-9]{32}$/.test(window.__pipiDeviceId)){
+      try{localStorage.setItem(deviceIdKey,window.__pipiDeviceId);}catch{}
+      return window.__pipiDeviceId;
+    }
     try{
       const saved=localStorage.getItem(deviceIdKey);
       if(saved&&/^[-_A-Za-z0-9]{4,100}$/.test(saved))return saved;
     }catch{}
-    const id=randomId('dev_',16);
+    const id=transientDeviceId??=randomId('dev_',16);
     try{localStorage.setItem(deviceIdKey,id);}catch{}
     return id;
   }
@@ -903,10 +908,14 @@
     if(!root||typeof root.querySelector!=='function')return;
     const existing=root.querySelector('.ios-a2hs-banner');
     const push=webPushPreferences();
-    const shouldShow=!isNativeAndroid&&!isLocalMode&&sessionConfirmed&&!showOffline&&route?.name==='chats'&&push.iosSafari&&!iosInstallDismissed();
+    let offer=false;
+    if(push.iosStandalone&&push.supported&&push.permission==='default'){
+      try{offer=!localStorage.getItem('pipi.ios-notice-offered.v1')&&!localStorage.getItem(webPushKey);}catch{}
+    }
+    const shouldShow=!isNativeAndroid&&!isLocalMode&&sessionConfirmed&&!showOffline&&route?.name==='chats'&&(offer||push.iosSafari&&!iosInstallDismissed());
     if(!shouldShow){existing?.remove();return;}
     iosInstallGuideHandler=typeof openGuide==='function'?openGuide:null;
-    const hint=push.iosOtherBrowser
+    const hint=offer?'允许后，锁屏也能收到好友消息。可在「设置 → 消息提醒」中隐藏内容。':push.iosOtherBrowser
       ?'用系统自带 Safari 打开本页，点底部「分享」→「添加到主屏幕」，即可全屏使用并开启锁屏提醒（记录都在服务器不会丢）。'
       :'点底部「分享」→「添加到主屏幕」，像真 App 一样全屏用并开启锁屏提醒。首次从桌面打开需再登录一次，记录都在服务器不会丢。';
     const extra=push.secure?'':'（需使用 HTTPS 网址才支持锁屏提醒）';
@@ -922,17 +931,36 @@
       if(top)top.after(banner);else root.prepend(banner);
     }
     const body=document.createElement('div');body.className='ios-a2hs-copy';
-    const title=document.createElement('strong');title.textContent='添加到主屏幕，像 App 一样使用';
+    const title=document.createElement('strong');title.textContent=offer?'开启锁屏提醒':'添加到主屏幕，像 App 一样使用';
     const desc=document.createElement('span');desc.textContent=hint+extra;
     body.append(title,desc);
     const actions=document.createElement('div');actions.className='ios-a2hs-actions';
-    if(iosInstallGuideHandler){
+    const dismiss=()=>{
+      if(offer){try{localStorage.setItem('pipi.ios-notice-offered.v1','1');}catch{}}
+      else dismissIosInstallBanner();
+      banner.remove();
+    };
+    if(offer){
+      banner.setAttribute('aria-label','开启锁屏提醒');
+      const enable=document.createElement('button');enable.type='button';enable.className='ios-a2hs-guide';enable.textContent='开启';
+      enable.onclick=async()=>{
+        if(enable.disabled)return;
+        enable.disabled=true;
+        try{
+          // iOS requires a direct tap; request permission before any await.
+          const prefs=await setWebNotifications(true);
+          dismiss();if(!prefs.enabled)iosInstallGuideHandler?.();
+        }catch{dismiss();iosInstallGuideHandler?.();}
+      };
+      actions.append(enable);
+    }else if(iosInstallGuideHandler){
       const guideBtn=document.createElement('button');guideBtn.type='button';guideBtn.className='ios-a2hs-guide';guideBtn.textContent='查看步骤';
       guideBtn.onclick=()=>iosInstallGuideHandler?.();
       actions.append(guideBtn);
     }
     const closeBtn=document.createElement('button');closeBtn.type='button';closeBtn.className='ios-a2hs-close';closeBtn.setAttribute('aria-label','关闭添加到主屏幕提示');closeBtn.textContent='×';
-    closeBtn.onclick=()=>{dismissIosInstallBanner();banner.remove();};
+    if(offer)closeBtn.setAttribute('aria-label','暂不开启锁屏提醒');
+    closeBtn.onclick=dismiss;
     actions.append(closeBtn);
     banner.replaceChildren(body,actions);
     banner._pipiA2hsSig=sig;

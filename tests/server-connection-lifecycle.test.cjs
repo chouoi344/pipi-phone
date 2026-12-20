@@ -31,9 +31,9 @@ test('a heartbeat database exception closes only its SSE connection and HTTP rem
   const timers=[],logs=[],realInterval=globalThis.setInterval;t.mock.method(globalThis,'setInterval',(fn,ms,...args)=>{const timer=realInterval(fn,ms,...args);timers.push({fn,ms});return timer;});t.mock.method(console,'error',(...args)=>logs.push(args));
   const controllers=[new AbortController(),new AbortController()];t.after(()=>controllers.forEach(c=>c.abort()));const feeds=[];
   for(const c of controllers){const response=await fetch(base+'/api/events',{headers:{Cookie:cookie},signal:c.signal});assert.equal(response.status,200);const reader=response.body.getReader();await reader.read();feeds.push(reader);}
-  const beats=timers.filter(timer=>timer.ms===15000);assert.equal(beats.length,2);const prepare=app.db.prepare;
+  const beats=timers.filter(timer=>timer.ms===20000);assert.equal(beats.length,2);const prepare=app.db.prepare;
   app.db.prepare=function(sql,...args){if(sql==='SELECT expires FROM sessions WHERE hash=? AND expires>?')throw Error('synthetic heartbeat database fault');return prepare.call(this,sql,...args);};
   try{assert.doesNotThrow(()=>beats[0].fn());}finally{app.db.prepare=prepare;}
   assert.equal((await feeds[0].read()).done,true);assert.equal(logs.length,1);assert.equal(JSON.parse(logs[0][0]).message,'SSE heartbeat failed:');
-  beats[1].fn();const next=await feeds[1].read();assert.equal(next.done,false);assert.match(Buffer.from(next.value).toString(),/event: heartbeat/);assert.equal((await fetch(base+'/api/status',{headers:{Cookie:cookie}})).status,200);
+  beats[1].fn();const next=await feeds[1].read();assert.equal(next.done,false);assert.match(Buffer.from(next.value).toString(),/event: ping/);assert.equal((await fetch(base+'/api/status',{headers:{Cookie:cookie}})).status,200);
 });

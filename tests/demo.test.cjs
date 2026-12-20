@@ -4,7 +4,7 @@ const {checkAbort}=require('../public/network-request.js');
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {readFile}=require('node:fs/promises'),path=require('node:path'),{randomUUID}=require('node:crypto');
 const {createDemo,PASSWORD}=require('../scripts/demo.cjs'),{KEY}=require('../scripts/demo-provider.cjs');
-const ok=result=>{assert.equal(result.status,200,JSON.stringify(result.body));return result.body;};
+const ok=result=>{assert.equal(result.status,result.body?.run_id?202:200,JSON.stringify(result.body));return result.body;};
 async function until(get,predicate,{timeout=5000,interval=20}={}){const start=Date.now();while(Date.now()-start<timeout){const state=await get();if(predicate(state))return state;await new Promise(resolve=>setTimeout(resolve,interval));}assert.fail('后台操作未在 '+timeout+' 毫秒内完成');}
 const assistantCount=state=>state.messages.filter(message=>message.sender==='assistant').length;
 async function reply(get,accepted,timeout=5000){const before=assistantCount(accepted.state);return until(get,state=>{const user=state.messages.find(message=>message.id===accepted.messageId);return user?.status==='error'||user?.status==='sent'&&assistantCount(state)>before;},{timeout,interval:timeout>10000?100:20});}
@@ -93,8 +93,8 @@ test('local demo uses real app HTTP, isolated persistence and protocol failures'
     const accepted=ok(await demo.request('/api/chat/retry',{messageId:failed.id})),recovered=await reply(state,accepted);
     assert.equal(recovered.messages.find(item=>item.id===failed.id).status,'sent');assert.equal(recovered.messages.filter(item=>item.content==='只应有一份的失败消息').length,1);assert.equal(recovered.messages.at(-1).sender,'assistant');
   });
-  await t.test('delayed real HTTP returns promptly and accepts a new same-role message that interrupts the first generation',async()=>{
-    await mode('delay');const before=demo.provider.requests.at(-1)?.id||0,assistantBefore=assistantCount(await state()),start=Date.now(),first=ok(await chat({text:'延迟中的消息'}));assert.ok(Date.now()-start<1000);assert.equal(first.accepted,true);await until(async()=>demo.provider.requests,requests=>requests.some(item=>item.id>before));assert.equal((await state()).messages.find(message=>message.id===first.messageId).status,'pending');const second=ok(await chat({text:'延迟中的第二条'}));assert.equal(second.accepted,true);const result=await reply(state,second,7000);assert.equal(result.messages.find(message=>message.id===first.messageId).status,'sent');assert.equal(result.messages.find(message=>message.id===second.messageId).status,'sent');assert.equal(assistantCount(result),assistantBefore+1);
+  await t.test('delayed real HTTP returns promptly and accepts a new same-role message without cancelling the first generation',async()=>{
+    await mode('delay');const before=demo.provider.requests.at(-1)?.id||0,assistantBefore=assistantCount(await state()),start=Date.now(),first=ok(await chat({text:'延迟中的消息'}));assert.ok(Date.now()-start<1000);assert.equal(first.accepted,true);await until(async()=>demo.provider.requests,requests=>requests.some(item=>item.id>before));assert.equal((await state()).messages.find(message=>message.id===first.messageId).status,'pending');const second=ok(await chat({text:'延迟中的第二条'}));assert.equal(second.accepted,true);const result=await reply(state,second,10000);assert.equal(result.messages.find(message=>message.id===first.messageId).status,'sent');assert.equal(result.messages.find(message=>message.id===second.messageId).status,'sent');assert.equal(assistantCount(result),assistantBefore+2);
     const delayed=demo.provider.requests.filter(item=>item.id>before&&item.mode==='delay'&&item.path==='/v1/chat/completions');
     assert.ok(delayed.length>=2);
     assert.ok(delayed.some(item=>item.status==='HTTP 200'&&item.elapsedMs>=2900));

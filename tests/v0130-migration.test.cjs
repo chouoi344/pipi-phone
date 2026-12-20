@@ -20,7 +20,7 @@ async function launch(dataDir,{space=enough,now=clock}={}){
     const response=await fetch(base+route,{method:body===undefined?'GET':'POST',headers:{Connection:'close',Cookie:cookie,...(body===undefined?{}:{Origin:base,'Content-Type':'application/json','X-CSRF-Token':csrf})},...(body===undefined?{}:{body:JSON.stringify(body)})});
     const value=await response.json();if(response.headers.has('set-cookie'))cookie=response.headers.get('set-cookie').split(';')[0];if(value.csrfToken)csrf=value.csrfToken;return {status:response.status,value};
   }
-  async function json(route,body){const response=await request(route,body);assert.equal(response.status,200,JSON.stringify(response.value));return response.value;}
+  async function json(route,body){const response=await request(route,body);assert.equal(response.status,route==='/api/chat/send'?202:200,JSON.stringify(response.value));return response.value;}
   return {app,dataDir,request,json,read:()=>JSON.stringify(FixtureState.readState(app.db)),write:state=>FixtureState.writeState(app.db,state),close:()=>app.close()};
 }
 async function seed(dataDir,{initialized=false,invalid=false,requestId}={}){

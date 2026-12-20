@@ -10,7 +10,7 @@ function clock(){
 }
 function recovery({wake=false}={}){
   const c=clock(),requests=[],scope='a'.repeat(64);let available=false;
-  const env={authEpoch:7,bootAttemptId:0,lastWakeAt:wake?c.now():0,reconnectStep:0,reconnectWake:false,reconnectScheduling:false,bootProblem:'',bootBlocked:false,sessionConfirmed:true,sessionScope:scope,localMode:'online',connectionReason:'',state:{revision:1,roles:[],messages:[]},csrf:'',waking:null,
+  const env={authEpoch:7,bootAttemptId:0,lastWakeAt:wake?c.now():0,reconnectStep:0,reconnectWake:false,reconnectScheduling:false,bootProblem:'',bootBlocked:false,sessionConfirmed:true,sessionScope:scope,localMode:'online',connectionReason:'',state:{revision:1,roles:[],messages:[]},csrf:'',waking:null,wakingStartedAt:0,
     document:{hidden:false},navigator:{onLine:true},window:{PipiEngine:{start(){},pause(){},syncState:async()=>{}},PipiPageState:{setFeedHealthy(){},verifyNativeProtocol(){},ready(){},beginSession(){}},PipiStateSync:{configure(){}},PipiSkins:{configure(){}}},
     boot:Object.assign(()=>{},{running:null}),api:async()=>({state:env.state}),receiveState:value=>{env.state=value;},paintConnectionMode(){},flushRender(){},route:{name:'chats'},console,
     isLocalMode:()=>false,Date:{now:c.now},Math:Object.assign(Object.create(Math),{random:()=>.5}),setTimeout:c.set,clearTimeout:c.clear,
@@ -20,7 +20,7 @@ function recovery({wake=false}={}){
   env.connection=Connection.create({fetch:async()=>{requests.push(c.now());if(!available)throw new TypeError('Failed to fetch');return {status:200,json:async()=>({authenticated:true,appSessionScope:scope})};},storage:null,navigator:env.navigator,document:env.document,
     onChange:info=>env.setConnectionMode(info.state,info.reason),onReachable:info=>env.handleReachable(info),setTimer:c.set,clearTimer:c.clear,now:c.now});
   env.connection.setOnline();
-  return {env,c,requests,available:value=>available=value,async disconnect(){env.connection.failure('/api/status',new TypeError('Failed to fetch'));await turn();assert.equal(env.localMode,'offline');}};
+  return {env,c,requests,available:value=>available=value,async disconnect(){for(let i=0;i<4;i++)env.connection.failure('/api/status',new TypeError('Failed to fetch'));await turn();assert.equal(env.localMode,'offline');}};
 }
 function section(source,start,end){
   const from=source.indexOf(start),to=source.indexOf(end,from);
@@ -47,7 +47,7 @@ async function reconnectAfterOffline(){
   env.navigator.onLine=false;await env.connection.hint('offline');
   assert.equal(streams[0].closed,true);
   env.navigator.onLine=true;await env.wakeStateSync('online');await turn();
-  assert.equal(env.localMode,'suspect');assert.equal(env.sessionWritable(),true);
+  assert.equal(env.localMode,'offline');assert.equal(env.sessionWritable(),false);
   assert.equal(f.requests.length,1);assert.equal(syncs.length,0);
   return {...f,streams,syncs};
 }
@@ -62,6 +62,16 @@ test('A: a premature online signal recovers the list and event stream without a 
   for(let i=0;i<8;i++){await c.advance(15000);await env.tick();}
   assert.equal(requests.length,2);assert.equal(streams.length,2);
   assert.equal(env.connection.diagnostics().some(row=>row.type==='observer-error'),false);
+});
+test('online from offline confirms the session then starts wake sync without waiting for pong',async()=>{
+  const f=recovery(),{env}=f,events=[];
+  env.navigator.onLine=false;await env.connection.hint('offline');
+  env.window.PipiEngine.probeFeed=()=>{events.push('probe');return new Promise(()=>{});};
+  env.window.PipiEngine.syncState=async opts=>events.push([opts.fresh,opts.suppressFailure,env.sessionWritable()]);
+  f.available(true);env.navigator.onLine=true;
+  await env.wakeStateSync('online');await turn();
+  assert.deepEqual(events,['probe',[true,true,true]]);assert.equal(f.requests.length,1);
+  env.connection.stop();
 });
 test('B: unanswered recovery probes back off and stay capped while the feed is paused',async()=>{
   const {env,c,requests,streams,syncs}=await reconnectAfterOffline();
@@ -89,37 +99,90 @@ test('C: an authenticated status response overrides a stale offline flag for cha
   assert.equal(env.localMode,'online');assert.equal(env.navigator.onLine,false);
   assert.equal(await send(),true);assert.equal(rows.size,0);
   await env.reconcileSends(env.outboxBinding(),[{roleId:'alice',requestId:'older'}]);
-  assert.deepEqual(calls.map(call=>call.path),['/api/chat','/api/chat/receipts']);
+  assert.deepEqual(calls.map(call=>call.path),['/api/chat/send','/api/chat/receipts']);
 });
-test('D: offline chat stays local, a failed retry only probes and one later tap sends the original ID once',async()=>{
-  const {env,available,send,requests,calls,rows,notices}=chatRecovery();
+test('D: offline chat stays local, then sends the original ID once on recovery',async()=>{
+  const {env,c,available,send,requests,calls,rows,notices}=chatRecovery();
   env.navigator.onLine=false;await env.connection.hint('offline');
-  assert.equal(await send(),false);assert.equal(rows.size,1);assert.match(notices.at(-1),/手动重新发送/);
+  assert.equal(await send(),false);assert.equal(rows.size,1);assert.deepEqual(notices,[]);
   const [id]=rows.keys();assert.equal(rows.get(id).text,'到站了');
   assert.equal(requests.length,0);assert.equal(calls.length,0);
-  env.openFailedSend(id);await env.retry();await turn();
+  await env.connection.probe('retry');await c.advance(0);
   assert.equal(requests.length,1);assert.equal(calls.length,0);assert.equal(rows.has(id),true);
-  available(true);env.openFailedSend(id);await env.retry();await turn();
+  available(true);await env.connection.probe('retry');await c.advance(0);
   assert.equal(requests.length,2);assert.equal(rows.size,0);assert.equal(env.failedSends.size,0);
   assert.equal(calls[0].path,'/api/chat/receipts');assert.equal(calls[0].probes,2);
-  assert.deepEqual(calls.filter(call=>call.path==='/api/chat').map(call=>call.body.requestId),[id]);
+  assert.deepEqual(calls.filter(call=>call.path==='/api/chat/send').map(call=>call.body.requestId),[id]);
 });
-test('recovery checks an already loaded outbox without auto-sending, then manual retry probes even with a recent success',async()=>{
-  const {env,available,send,requests,calls,rows}=chatRecovery();
+test('simultaneous recovery signals drain the already loaded outbox once after a chat switch',async()=>{
+  const {env,c,available,send,requests,calls,rows}=chatRecovery();
   env.resumeOutbox();await turn();
   env.navigator.onLine=false;await env.connection.hint('offline');await send();
   const [id]=rows.keys();
   available(true);await env.connection.probe('retry');await turn();
   assert.deepEqual(calls.map(call=>call.path),['/api/chat/receipts']);
   assert.equal(rows.has(id),true);
-  env.openFailedSend(id);
-  await Promise.all([env.retry(),env.retry()]);await turn();
-  assert.equal(requests.length,2);
-  assert.deepEqual(calls.map(call=>[call.path,call.probes]),[['/api/chat/receipts',1],['/api/chat/receipts',2],['/api/chat',2]]);
+  env.route={name:'chat',arg:'bob'};
+  env.resumeOutbox();env.resumeOutbox();await c.advance(0);
+  assert.equal(requests.length,1);
+  assert.deepEqual(calls.map(call=>call.path),['/api/chat/receipts','/api/chat/send']);
+  assert.equal(calls.at(-1).body.roleId,'alice');assert.equal(rows.size,0);
   assert.equal(calls.at(-1).body.requestId,id);
 });
+for(const status of [400,403])test('permanent HTTP '+status+' preserves the reason and never retries by itself',async()=>{
+  const {env,c,send,rows}=chatRecovery();
+  let posts=0;
+  env.api=async path=>{
+    if(path==='/api/chat/receipts')return {receipts:[]};
+    posts++;throw Object.assign(Error('暂时不能给这位好友发消息'),{status});
+  };
+  await send();env.resumeOutbox();await c.advance(120000);
+  assert.equal(posts,1);
+  const [failed]=rows.values();
+  assert.equal(failed.automatic,false);assert.equal(failed.error,'暂时不能给这位好友发消息');
+});
+for(const successAt of [2,3,4,5,6,Infinity])test('send backoff, unique ID and stopping at attempt '+successAt,async()=>{
+  const {env,c,send,rows}=chatRecovery(),posts=[];
+  env.api=async(path,body)=>{
+    if(path==='/api/chat/receipts')return {receipts:[]};
+    posts.push({at:c.now(),id:body.requestId});
+    if(posts.length<successAt)throw Object.assign(Error('gateway'),{status:503});
+    return {state:env.state};
+  };
+  await send();
+  for(const [i,ms] of [1000,2000,5000,15000,30000].entries()){
+    if(posts.length===successAt)break;
+    assert.equal([...rows.values()][0].retryCount,i+1);
+    await c.advance(ms-1);assert.equal(posts.length,i+1);
+    await c.advance(1);assert.equal(posts.length,i+2);
+  }
+  await c.advance(120000);
+  assert.deepEqual(posts.map(p=>p.at),[100000,101000,103000,108000,123000,153000].slice(0,successAt));
+  assert.equal(new Set(posts.map(p=>p.id)).size,1);
+  if(successAt===Infinity){assert.equal([...rows.values()][0].automatic,false);assert.equal([...rows.values()][0].phase,'unknown');}
+  else assert.equal(rows.size,0);
+});
+test('gateway outages on both chat and receipts do not multiply or stall retries',async()=>{
+  const {env,c,send,rows}=chatRecovery(),posted=[];
+  env.api=async(path,body)=>{
+    if(path==='/api/chat/send')posted.push([c.now(),body.requestId]);
+    throw Object.assign(Error('gateway'),{status:503});
+  };
+  await send();await c.advance(120000);
+  assert.deepEqual(posted.map(([at])=>at),[100000,101000,103000,108000,123000,153000]);
+  assert.equal(new Set(posted.map(([,id])=>id)).size,1);
+  assert.equal([...rows.values()][0].phase,'unknown');
+});
+test('offline time consumes no attempts and a changed session cannot send the old row',async()=>{
+  const {env,c,send,rows,available}=chatRecovery();let posts=0;
+  env.api=async path=>{if(path==='/api/chat/receipts')return {receipts:[]};posts++;throw Object.assign(Error(),{status:503});};
+  await send();env.navigator.onLine=false;await env.connection.hint('offline');await c.advance(90000);
+  assert.equal(posts,1);assert.equal([...rows.values()][0].retryCount,1);
+  env.authEpoch++;env.sessionScope='b'.repeat(64);available(true);await env.connection.probe();await c.advance(90000);
+  assert.equal(posts,1);
+});
 test('a lost response followed by a positive receipt never posts the same chat again',async()=>{
-  const {env,available,send,rows,notices}=chatRecovery();
+  const {env,c,available,send,rows,notices}=chatRecovery();
   const posted=[];
   env.api=async(path,body)=>{
     if(path==='/api/chat/receipts')return {receipts:[{requestId:posted[0],accepted:true}]};
@@ -128,8 +191,8 @@ test('a lost response followed by a positive receipt never posts the same chat a
     throw Object.assign(Error('网络连接失败，请检查网络后重试'),{code:'NETWORK_ERROR'});
   };
   assert.equal(await send(),false);await turn();
-  const [id]=rows.keys();assert.deepEqual(posted,[id]);assert.match(notices.at(-1),/手动重新发送/);
-  env.navigator.onLine=false;available(true);env.openFailedSend(id);await env.retry();await turn();
+  const [id]=rows.keys();assert.deepEqual(posted,[id]);assert.deepEqual(notices,[]);
+  env.navigator.onLine=false;available(true);await env.connection.probe('retry');await c.advance(0);
   assert.equal(rows.size,0);assert.equal(env.failedSends.size,0);assert.deepEqual(posted,[id]);
 });
 test('the offline flag blocks chat without fresh evidence and a new offline event invalidates it immediately',async()=>{
@@ -145,7 +208,7 @@ test('the offline flag blocks chat without fresh evidence and a new offline even
   await env.connection.hint('offline');env.connection.response('/api/sync',200,epoch);
   assert.equal(env.onlineForChat(),false);assert.equal(await send(),false);assert.equal(calls.length,0);
 });
-test('two instant wake failures retry after 1.5s and recover the same cached session without a boot',async()=>{
+test('five consecutive wake failures retry after 1.5s and recover the same cached session without a boot',async()=>{
   const f=recovery({wake:true});await f.disconnect();assert.equal(f.requests.length,1);assert.equal(f.env.connection.getState().retryAt-f.c.now(),1500);
   f.available(true);await f.c.advance(1500);assert.equal(f.env.sessionWritable(),true);assert.equal(f.env.connection.getState().retryAt,null);assert.equal(f.env.authEpoch,7);assert.equal(f.env.reconnectStep,0);
 });
@@ -210,7 +273,7 @@ test('foreground sync restores a deferred deep anchor even when its recent-messa
   vm.createContext(env);vm.runInContext(appFunction('resumeStateSync','app'),env);await env.resumeStateSync();assert.deepEqual(calls,[['restore','friend','old-message',reading]]);assert.equal(env.bootProblem,'');
 });
 
-test('wake grace retry suppresses a single transient wake error and recovers after 400ms without dropping offline',async()=>{
+test('wake grace retry suppresses a single transient wake error and recovers after 500ms without dropping offline',async()=>{
   const f=recovery({wake:true});const syncCalls=[];
   f.env.wakingStartedAt=0;
   f.env.window.PipiEngine.syncState=async opts=>{
@@ -222,7 +285,7 @@ test('wake grace retry suppresses a single transient wake error and recovers aft
   assert.equal(syncCalls.length,1);
   assert.equal(syncCalls[0].suppressFailure,true);
   assert.equal(f.env.localMode,'online');
-  await f.c.advance(400);
+  await f.c.advance(499);assert.equal(syncCalls.length,1);await f.c.advance(1);
   await pending;
   assert.equal(syncCalls.length,2);
   assert.equal(syncCalls[1].fresh,true);
@@ -231,7 +294,7 @@ test('wake grace retry suppresses a single transient wake error and recovers aft
   f.env.connection.stop();
 });
 
-test('online event supersedes a stuck wake after 1500ms while simultaneous wake signals still coalesce',async()=>{
+test('online event supersedes a stuck wake after 2000ms while simultaneous wake signals still coalesce',async()=>{
   const f=recovery({wake:true});let aborted=0;const releases=[];
   f.env.wakingStartedAt=0;
   f.env.window.PipiNetwork={abortSync(){aborted++;}};
@@ -239,11 +302,11 @@ test('online event supersedes a stuck wake after 1500ms while simultaneous wake 
   const first=f.env.wakeStateSync('visible');
   await turn();
   assert.equal(releases.length,1);
-  // Simultaneous online signal (<1500ms) shares the existing wake promise.
+  // Simultaneous online signal (<2000ms) shares the existing wake promise.
   const same=f.env.wakeStateSync('online');
   assert.equal(same,first);assert.equal(aborted,0);assert.equal(releases.length,1);
-  // After 1500ms, online supersedes the stuck wake.
-  await f.c.advance(1500);
+  // A new signal after the two-second coalescing window may supersede a stuck read.
+  await f.c.advance(1999);assert.equal(f.env.wakeStateSync('focus'),first);await f.c.advance(1);
   const second=f.env.wakeStateSync('online');
   assert.notEqual(second,first);assert.equal(aborted,1);assert.equal(releases.length,2);
   releases.forEach(fn=>fn());await Promise.all([first,second]);f.env.connection.stop();

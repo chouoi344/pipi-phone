@@ -186,6 +186,11 @@ test('A4 F-20 multi-image confirmation checks the selection before upload and ne
 test('A4 F-05/F-20/F-22 browser recovery, cold retries, reselecting images and restart',{
   skip:!process.env.PIPI_PLAYWRIGHT_MODULE,timeout:90000
 },async t=>{
+  // Advance only the limiter clock between independent user sessions. This
+  // keeps the real burst limits within a session and avoids wall-clock sleeps.
+  const limits=require('../lib/request-limits.cjs'),createLimits=limits.create;
+  let elapsed=0;
+  t.mock.method(limits,'create',()=>createLimits({now:()=>Date.now()+elapsed}));
   const {chromium}=require(process.env.PIPI_PLAYWRIGHT_MODULE);
   const {createApp}=require('../server.cjs'),S=require('../lib/state.cjs');
   const R=require('../lib/engine/registry.cjs'),Models=require('../lib/engine/models.cjs');
@@ -238,7 +243,7 @@ test('A4 F-05/F-20/F-22 browser recovery, cold retries, reselecting images and r
       return set.call(this,key,value);
     };
   });
-  await page.route('**/api/chat',route=>{
+  await page.route('**/api/chat/send',route=>{
     calls.push(route.request().postDataJSON());
     if(calls.length===1)return route.fulfill({status:400,json:{error:'模拟发送失败'}});
     return route.continue();
@@ -256,6 +261,7 @@ test('A4 F-05/F-20/F-22 browser recovery, cold retries, reselecting images and r
     await loc('#chat-messages[data-scroll-ready=true]').waitFor();
   };
   const reload=async()=>{
+    elapsed+=61000;
     await page.evaluate(async()=>{PipiPageState.flush();await PipiStateSync.client.persist();});
     await open();assert.equal(await page.evaluate(()=>PipiStateSync.needsMetadata()),true);
   };
@@ -286,7 +292,12 @@ test('A4 F-05/F-20/F-22 browser recovery, cold retries, reselecting images and r
   }
   assert.equal(calls.length,2);assert.equal(retries.length,0);
   const badge=loc('[data-retry="'+text.id+'"]');
+  // Exercise a server that does not yet inline chat metadata on a cold resume.
+  const legacySync=route=>route.continue({headers:{...route.request().headers(),'x-pipi-chat-metadata':'0'}});
+  await page.route('**/api/sync*',legacySync);
   await reload();
+  await page.unroute('**/api/sync*',legacySync);
+  assert.equal(await page.evaluate(()=>typeof Pipi.getState().settings?.ai?.assign?.chat),'undefined');
   const gate=Promise.withResolvers(),waiting=Promise.withResolvers();
   await page.route(base+'/api/sync',async route=>{waiting.resolve();await gate.promise;await route.continue();},{times:1});
   await badge.click();await loc('[data-sheet="0"]').click();
@@ -314,18 +325,21 @@ test('A4 F-05/F-20/F-22 browser recovery, cold retries, reselecting images and r
     node.dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true}));
   },png.toString('base64'));
   await loc('#alert-confirm').waitFor();assert.equal(uploads.length,0);
-  await double(loc('#alert-confirm'));await loc('#alert-confirm').waitFor({state:'detached'});
+  // Several sequential media uploads can wait for the upload rate limit.
+  await double(loc('#alert-confirm'));await loc('#alert-confirm').waitFor({state:'detached',timeout:30000});
   assert.equal(calls.length,4);assert.notEqual(calls[2].requestId,calls[3].requestId);
   assert.ok(calls.slice(2).every(r=>r.roleId===a.id&&r.image&&r.thumb&&!r.text));
   assert.equal(await input.innerText(),'独立草稿');await shot('multi');
+  elapsed+=61000;
   await input.fill(mixed.content);
   await loc('#chat-image-file').setInputFiles({name:'new.png',mimeType:'image/png',buffer:png});
   await loc('.compose-image-preview:not([role])').waitFor();await send.click();
-  await page.waitForFunction(()=>Pipi.getState().messages.some(m=>m.content==='过期图片的原文'&&m.meta?.image&&m.status==='sent'));
+  await page.waitForFunction(()=>Pipi.getState().messages.some(m=>m.content==='过期图片的原文'&&m.meta?.image&&m.status==='sent'),null,{timeout:30000});
   assert.equal(calls.length,5);assert.equal(calls[4].text,mixed.content);assert.ok(calls[4].image);
   assert.ok(provider.mock.callCount()>0);
   await page.goto('about:blank');await app.close();app=null;
   await start(port);await open();
+  elapsed+=61000; // The independent audit request has its own time window.
   // Display checkpoints deliberately omit clientRequestId. Verify receipts
   // on the restarted server, then match each corresponding UI message ID.
   const response=await ctx.request.get(base+'/api/messages?roleId='+a.id);

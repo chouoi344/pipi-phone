@@ -18,7 +18,7 @@ async function fixture(t){
     const response=await fetch(base+route,{method:body===undefined?'GET':'POST',headers:{Connection:'close',...(anonymous?{}:{Cookie:cookie}),...(body===undefined?{}:{Origin:base,'Content-Type':binary?'image/png':'application/json','X-CSRF-Token':csrf}),...headers},...(body===undefined?{}:{body:binary?body:JSON.stringify(body)})});
     const value=await response.json();if(response.headers.has('set-cookie'))cookie=response.headers.get('set-cookie').split(';')[0];if(value.csrfToken)csrf=value.csrfToken;return {status:response.status,value};
   }
-  async function json(route,body){const r=await request(route,body);assert.equal(r.status,200,JSON.stringify(r.value));return r.value;}
+  async function json(route,body){const r=await request(route,body);assert.equal(r.status,route==='/api/chat/send'?202:200,JSON.stringify(r.value));return r.value;}
   await json('/api/setup',{password:'Image-Variants-Isolated!'});
   const role=(await json('/api/action',{type:'role.save',payload:{name:'甲'}})).state.roles[0];
   const images=[1,2,3,4].map(value=>Media.saveImage(dataDir,png(value)));

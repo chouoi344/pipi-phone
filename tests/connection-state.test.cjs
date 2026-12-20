@@ -22,12 +22,26 @@ test('UMD exports a side-effect-free factory and business HTTP cannot confirm fi
   assert.equal(typeof context.PipiConnection.create,'function');const f=fixture(()=>{throw Error('must not run');});
   assert.equal(f.controller.getState().state,'checking');assert.equal(f.controller.response('/api/status',200),false);assert.equal(f.controller.getState().state,'checking');assert.equal(f.calls.length,0);assert.equal(f.reachable.length,0);
 });
-test('two consecutive real network failures confirm offline without starting a polling loop',async()=>{
+test('five consecutive real network failures confirm offline without starting a polling loop',async()=>{
   const f=fixture(async()=>{throw networkError();});f.controller.setOnline();f.controller.failure('/api/engine/typing?draft=PRIVATE',networkError());
-  assert.equal(f.controller.getState().state,'suspect');await flush();assert.equal(f.calls.length,1);assert.equal(f.controller.getState().failures,2);assert.equal(f.controller.getState().state,'offline');
-  assert.equal(f.controller.getState().retryAt,null);await f.c.advance(120000);assert.equal(f.calls.length,1);assert.equal(f.c.size(),0);f.controller.stop();
+  assert.equal(f.controller.getState().state,'suspect');await flush();assert.equal(f.calls.length,1);assert.equal(f.controller.getState().failures,2);assert.equal(f.controller.getState().state,'suspect');
+  for(let n=3;n<=5;n++){await f.controller.probe();assert.equal(f.controller.getState().failures,n);assert.equal(f.controller.getState().state,n===5?'offline':'suspect');}
+  assert.equal(f.controller.getState().retryAt,null);await f.c.advance(120000);assert.equal(f.calls.length,4);assert.equal(f.c.size(),0);f.controller.stop();
 });
 
+test('one network error is counted once and a completed response resets the streak',async()=>{
+  const f=fixture(()=>new Promise(()=>{})),error=networkError();
+  f.controller.setOnline();
+  assert.equal(f.controller.failure('/api/state',error),true);
+  assert.equal(f.controller.failure('/api/state',error),false);
+  for(let i=0;i<3;i++)f.controller.failure('/api/sync',networkError());
+  assert.equal(f.controller.getState().failures,4);
+  f.controller.response('/api/state',200);
+  assert.equal(f.controller.getState().failures,0);
+  f.controller.failure('/api/sync',networkError());
+  assert.equal(f.controller.getState().state,'suspect');
+  assert.equal(f.controller.getState().failures,1);f.controller.stop();
+});
 test('default 20s timeout suspects the connection; 60s and 180s operation timeouts do not',async()=>{
   for(const path of ['/api/chat','/api/chat/send','/api/media','/api/backup','/api/engine/voices','/api/engine/schedule','/api/voice/synthesize']){
     const f=fixture(async()=>{throw networkError();});f.controller.setOnline();assert.equal(f.controller.failure(path,Object.assign(Error('操作超时'),{code:'NETWORK_TIMEOUT'})),false,path);assert.equal(f.controller.getState().state,'online');assert.equal(f.calls.length,0);f.controller.stop();
@@ -40,7 +54,7 @@ test('navigator.onLine=false shows offline immediately without repeatedly probin
 });
 
 test('the first successful explicit retry recovers and delivers the current session scope',async()=>{
-  let alive=false;const f=fixture(async()=>{if(!alive)throw networkError();return response();});f.controller.setOnline();await f.controller.probe();await f.controller.probe();assert.equal(f.controller.getState().state,'offline');
+  let alive=false;const f=fixture(async()=>{if(!alive)throw networkError();return response();});f.controller.setOnline();for(let n=0;n<5;n++)await f.controller.probe();assert.equal(f.controller.getState().state,'offline');
   alive=true;await f.controller.hint('online');assert.equal(f.controller.getState().state,'online');assert.equal(f.reachable.length,1);assert.equal(f.reachable[0].data.appSessionScope,'a'.repeat(64));assert.equal(f.reachable[0].passive,false);assert.equal(f.c.size(),0);f.controller.stop();
 });
 
@@ -102,10 +116,10 @@ test('observer failures are recorded without breaking the state machine',async()
   const f=fixture(async()=>response(),{onChange:()=>{throw new Error('PRIVATE observer');},onReachable:()=>Promise.reject(new Error('PRIVATE asynchronous observer'))});const result=await f.controller.probe();await flush();assert.equal(result.reachable,true);assert.equal(f.controller.getState().state,'online');assert.ok(f.controller.diagnostics().some(x=>x.type==='observer-error'));assert.doesNotMatch(JSON.stringify(f.controller.diagnostics()),/PRIVATE/);f.controller.stop();
 });
 test('an offline write hint probes immediately using only GET status and never sends queued content',async()=>{
- let alive=false;const f=fixture(async()=>{if(!alive)throw networkError();return response();});await f.controller.probe();await f.controller.probe();assert.equal(f.controller.getState().state,'offline');const at=f.c.now();alive=true;await f.controller.hint('write');assert.equal(f.c.now(),at);assert.equal(f.controller.getState().state,'online');assert.equal(f.calls.length,3);assert.ok(f.calls.every(call=>call.url==='/api/status'&&call.opts.method==='GET'&&call.opts.body===undefined));f.controller.stop();
+ let alive=false;const f=fixture(async()=>{if(!alive)throw networkError();return response();});for(let n=0;n<5;n++)await f.controller.probe();assert.equal(f.controller.getState().state,'offline');const at=f.c.now();alive=true;await f.controller.hint('write');assert.equal(f.c.now(),at);assert.equal(f.controller.getState().state,'online');assert.equal(f.calls.length,6);assert.ok(f.calls.every(call=>call.url==='/api/status'&&call.opts.method==='GET'&&call.opts.body===undefined));f.controller.stop();
 });
 test('stop prevents offline retries and cancels an explicitly scheduled boot retry',async()=>{
- const f=fixture(async()=>{throw networkError();});await f.controller.probe();await f.controller.probe();assert.equal(f.controller.getState().state,'offline');f.controller.stop();await f.c.advance(60000);assert.equal(f.calls.length,2);assert.equal(f.c.size(),0);f.controller.resume();f.controller.retryLater('boot-retry',2000);f.controller.stop();await f.c.advance(5000);assert.equal(f.calls.length,2);
+ const f=fixture(async()=>{throw networkError();});for(let n=0;n<5;n++)await f.controller.probe();assert.equal(f.controller.getState().state,'offline');f.controller.stop();await f.c.advance(60000);assert.equal(f.calls.length,5);assert.equal(f.c.size(),0);f.controller.resume();f.controller.retryLater('boot-retry',2000);f.controller.stop();await f.c.advance(5000);assert.equal(f.calls.length,5);
 });
 test('a supplied single stack frame keeps its code location and hides the rejected value',()=>{
  const f=fixture(async()=>response());f.controller.record('unhandledrejection',{message:'PRIVATE rejection',stack:'    at restore (https://server.invalid/app.js?cookie=PRIVATE:12:5)'});const row=f.controller.diagnostics()[0];assert.equal(row.errorName,'Error');assert.equal(row.stack,'app.js:12:5');assert.doesNotMatch(JSON.stringify(row),/PRIVATE|cookie|server.invalid/);f.controller.stop();

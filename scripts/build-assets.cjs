@@ -61,7 +61,11 @@ function bundle(input) {
   // WebView 74 parses these files before or independently of the main bundle.
   // Preserve their root URLs for existing service-worker scopes and cache keys.
   for (const name of ['/local-cache.js', '/sw.js']) {
-    if (input.has(name)) add(name, transformSync(read(name), {
+    if (!input.has(name)) continue;
+    const dexie = name === '/local-cache.js'
+      ? require('node:fs').readFileSync(require.resolve('dexie'), 'utf8') + '\n;'
+      : '';
+    add(name, transformSync(dexie + read(name), {
       loader:'js', target, charset:'utf8', minifyWhitespace:true, legalComments:'inline'
     }).code);
   }

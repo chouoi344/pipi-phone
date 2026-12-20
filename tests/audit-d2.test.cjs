@@ -277,7 +277,7 @@ for(const edit of [false,true])test('D2 F-21/F-23 Chrome 离线重连、恢复�
   await page.addInitScript(()=>localStorage.setItem('pipi.first-use-notice.seen','1'));
   page.on('pageerror',e=>errors.push(e.message));
   page.on('request',req=>{
-    if(req.url()===f.base+'/api/chat')posts.push(req.postDataJSON());
+    if(req.url()===f.base+'/api/chat/send')posts.push(req.postDataJSON());
     if(req.url()===f.base+'/api/chat/retry')retries.push(req.postDataJSON());
   });
   const loc=s=>page.locator(s).first(),send=loc('#compose-form button[type=submit]'),input=loc('#compose-text');
@@ -301,8 +301,9 @@ for(const edit of [false,true])test('D2 F-21/F-23 Chrome 离线重连、恢复�
   assert.deepEqual(retries,[{messageId:f.old.id,roleId:f.roleId,retryContext:'original',expectedFailureId:f.old.id}]);
   assert.equal(calls.length,1);assert.equal(JSON.stringify(calls[0]).includes(changed),false);
   const failed=loc('[data-failed-send]'),unsure='断线时未确认的消息',draft='恢复前写的草稿';
-  await page.route(f.base+'/api/chat',route=>route.abort('internetdisconnected'),{times:1});
-  await input.fill(unsure);await send.click();await failed.waitFor();
+  await page.route(f.base+'/api/chat/send',route=>route.abort('internetdisconnected'),{times:1});
+  await input.fill(unsure);await send.click();await page.getByText('正在重试（第1次）',{exact:true}).waitFor();
+  assert.equal(await failed.count(),0);
   assert.equal(posts.length,1);assert.match(posts[0].requestId,/^p2_i/);
   await context.setOffline(true);
   await page.waitForFunction(()=>!navigator.onLine);
@@ -394,7 +395,7 @@ test('1C retry failure changes version and editing never repeats a completed pay
   assert.equal(f.raw().wallet.transactions.length,1);assert.equal(calls.length,5);
 });
 
-for(const model of [true,false])test('1C Chrome '+(model?'edits in place then reconciles a persisted offline send without automatic delivery':'can edit and delete errors without a primary model'),{
+for(const model of [true,false])test('1C Chrome '+(model?'edits in place then automatically delivers a persisted offline send after checking its receipt':'can edit and delete errors without a primary model'),{
   skip:!process.env.PIPI_PLAYWRIGHT_MODULE,timeout:60000
 },async t=>{
   const seed=scenario(),calls=provider(t);
@@ -406,7 +407,7 @@ for(const model of [true,false])test('1C Chrome '+(model?'edits in place then re
   await context.addCookies([{url:f.base,name:'pipi_session',value:f.cookie.split('=')[1]}]);
   await context.addInitScript(()=>localStorage.setItem('pipi.first-use-notice.seen','1'));
   const posts=[],errors=[];
-  context.on('request',req=>{if(req.url()===f.base+'/api/chat')posts.push(req.postDataJSON());});
+  context.on('request',req=>{if(req.url()===f.base+'/api/chat/send')posts.push(req.postDataJSON());});
   const open=async()=>{
     const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));page.setDefaultTimeout(8000);
     await page.goto(f.base);await page.waitForFunction(()=>window.Pipi?.getState()&&!Pipi.isReadOnly());
@@ -434,15 +435,15 @@ for(const model of [true,false])test('1C Chrome '+(model?'edits in place then re
   await context.setOffline(true);await page.waitForFunction(()=>!navigator.onLine);
   const text='断网点击发送，重开先查收据';
   await page.locator('#compose-text').fill(text);await page.locator('#compose-form button[type=submit]').click();
-  await page.locator('[data-failed-send]').waitFor();
+  await page.getByText('发送中 · 等待联网',{exact:true}).waitFor();
+  assert.equal(await page.locator('[data-failed-send]').count(),0);
   assert.equal(await page.locator('#compose-text').innerText(),'');assert.equal(posts.length,0);
-  const id=await page.locator('[data-failed-send]').getAttribute('data-failed-send');assert.match(id,/^p2_i/);
+  const id=await page.locator('[data-pending-id]').getAttribute('data-pending-id');assert.match(id,/^p2_i/);
   await page.close();await context.setOffline(false);
   const probe=context.waitForEvent('request',r=>r.url().endsWith('/api/chat/receipts'));
   const reopened=await open();assert.deepEqual((await probe).postDataJSON(),{roleId:f.roleId,requestIds:[id]});
-  const failed=reopened.locator('[data-failed-send]');await failed.waitFor();
+  assert.equal(await reopened.locator('[data-failed-send]').count(),0);
   if(process.env.PIPI_D2_SHOTS)await reopened.screenshot({path:path.join(process.env.PIPI_D2_SHOTS,'offline-reopened.png')});
-  assert.equal(posts.length,0);await failed.click();await reopened.locator('[data-sheet="0"]').click();
   await reopened.waitForFunction(text=>Pipi.getState().messages.some(m=>m.content===text&&m.status==='sent'),text);
   assert.equal(posts.length,1);assert.equal(posts[0].requestId,id);assert.equal(calls.length,2);
   assert.deepEqual(errors,[]);
@@ -451,6 +452,11 @@ for(const model of [true,false])test('1C Chrome '+(model?'edits in place then re
 test('1C Chrome offline multiple images persist bytes and partial uploads, two tabs never submit an ID twice',{
   skip:!process.env.PIPI_PLAYWRIGHT_MODULE,timeout:60000
 },async t=>{
+  // Advance only the limiter clock between independent user sessions. This
+  // keeps the real burst limits within a session and avoids wall-clock sleeps.
+  const limits=require('../lib/request-limits.cjs'),createLimits=limits.create;
+  let elapsed=0;
+  t.mock.method(limits,'create',()=>createLimits({now:()=>Date.now()+elapsed}));
   provider(t);
   const f=await fixture(t);
   const browser=await require(process.env.PIPI_PLAYWRIGHT_MODULE).chromium.launch({executablePath:process.env.PIPI_BROWSER_EXECUTABLE,headless:true});
@@ -471,10 +477,10 @@ test('1C Chrome offline multiple images persist bytes and partial uploads, two t
     uploads.push(route.request().postDataBuffer().length);
     return route.continue();
   });
-  await context.route('**/api/chat',async route=>{
+  await context.route('**/api/chat/send',async route=>{
     posts.push(route.request().postDataJSON());started.resolve();
     await held.promise;
-    await route.fulfill({status:503,json:{error:'演示连接中断'}});
+    await route.fulfill({status:400,json:{error:'模拟需要手动修正的消息'}});
   });
   const draft=first.locator('#compose-text');await draft.fill('未发送的草稿');
   await context.setOffline(true);await first.waitForFunction(()=>!navigator.onLine);
@@ -489,7 +495,7 @@ test('1C Chrome offline multiple images persist bytes and partial uploads, two t
     document.querySelector('#compose-text').dispatchEvent(new DragEvent('drop',{dataTransfer:transfer,bubbles:true,cancelable:true}));
   });
   await first.locator('#alert-confirm').click();
-  await first.locator('[data-failed-send]').nth(1).waitFor();
+  await first.getByText('发送中 · 等待联网',{exact:true}).nth(1).waitFor();
   assert.equal(await draft.innerText(),'未发送的草稿');assert.deepEqual(uploads,[]);assert.deepEqual(posts,[]);
   const records=page=>page.evaluate(async()=>{
     const cache=PipiLocalCache,scope=cache.peekScope();
@@ -507,36 +513,37 @@ test('1C Chrome offline multiple images persist bytes and partial uploads, two t
     await page.locator('[data-sheet="0"]').click();
   };
   try{
-    await retry(a);await started.promise;
+    await started.promise;
     assert.equal((await records(a))[0].phase,'sending');
     assert.match((await records(a))[0].uploaded,/^\/api\/media\//);
     const count=uploads.length;assert.ok(count>=2);
-    await retry(b);
-    await b.waitForFunction(()=>document.querySelector('#toast').textContent.includes('其他页面'));
+    await b.locator('[data-pending-id="'+saved[0].id+'"]').waitFor();
+    assert.equal(await b.locator('[data-failed-send]').count(),0);
     assert.equal(posts.length,1);assert.equal(uploads.length,count);
   }finally{held.resolve();}
-  await a.locator('[data-failed-send="'+saved[0].id+'"]').waitFor();
+  await a.locator('[data-failed-send="'+saved[1].id+'"]').waitFor();
+  assert.deepEqual(posts.map(p=>p.requestId),saved.map(r=>r.id));
   const count=uploads.length;
-  const response=a.waitForResponse(res=>res.url()===f.base+'/api/chat');
-  await retry(a);assert.equal((await response).status(),503);
-  assert.equal(uploads.length,count);assert.deepEqual(posts.map(p=>p.requestId),[saved[0].id,saved[0].id]);
+  const response=a.waitForResponse(res=>res.url()===f.base+'/api/chat/send');
+  await retry(a);assert.equal((await response).status(),400);
+  assert.equal(uploads.length,count);assert.deepEqual(posts.map(p=>p.requestId),[saved[0].id,saved[1].id,saved[0].id]);
   await a.locator('[data-failed-send="'+saved[0].id+'"]').waitFor();
-  await context.unroute('**/api/chat');
-  await context.route('**/api/chat',route=>{
+  await context.unroute('**/api/chat/send');
+  await context.route('**/api/chat/send',route=>{
     posts.push(route.request().postDataJSON());return route.fulfill({status:404,json:{error:'一般错误'}});
   });
-  const notFound=a.waitForResponse(res=>res.url()===f.base+'/api/chat');
+  const notFound=a.waitForResponse(res=>res.url()===f.base+'/api/chat/send');
   await retry(a);assert.equal((await notFound).status(),404);
   await a.locator('[data-failed-send="'+saved[0].id+'"]').waitFor();
-  assert.equal(posts.length,3);assert.equal(uploads.length,count);
-  await context.unroute('**/api/chat');
+  assert.equal(posts.length,4);assert.equal(uploads.length,count);
+  await context.unroute('**/api/chat/send');
   await a.close();await b.close();
   const retention=require('../lib/media-retention.cjs'),Media=require('../lib/media-store.cjs');
   const wav=fs.readFileSync(path.join(__dirname,'../lib/engine/assets/model-test.wav'));
   const audio=Media.saveAudio(f.dir,wav);
   // Keep a valid derivative to verify selective repair of just the original.
   const {image,thumb}=posts[0];assert.ok(thumb&&thumb!==image);
-  retention.cleanOrphans(f.dir,retention.mediaReferences(f.raw(),{thumb}),Date.now()+2*retention.day);
+  retention.cleanOrphans(f.dir,retention.mediaReferences(f.raw(),{thumb,second:posts[1]}),Date.now()+2*retention.day);
   assert.ok(!Media.describeMediaFile(f.dir,path.basename(image)));
   assert.ok(Media.describeMediaFile(f.dir,path.basename(thumb)));
   assert.ok(!Media.describeMediaFile(f.dir,path.basename(audio)));
@@ -545,14 +552,14 @@ test('1C Chrome offline multiple images persist bytes and partial uploads, two t
   assert.deepEqual(orphan.value.missingFields.sort(),['image','modelImage']);
   const repair=await open(),other=await open(),events=[];
   let checkingMissing=false;
-  await context.route('**/api/chat',route=>{checkingMissing=true;return route.continue();});
+  await context.route('**/api/chat/send',route=>{checkingMissing=true;return route.continue();});
   await context.route('**/api/chat/receipts',route=>checkingMissing?
     route.fulfill({json:{receipts:[]}}):route.continue());
   const unknown=repair.waitForResponse(res=>checkingMissing&&res.url()===f.base+'/api/chat/receipts');
   await retry(repair);await unknown;
   await repair.locator('[data-failed-send="'+saved[0].id+'"]').waitFor();
   assert.equal(uploads.length,count);assert.equal((await records(repair))[0].uploaded,image);
-  await context.unroute('**/api/chat');await context.unroute('**/api/chat/receipts');
+  await context.unroute('**/api/chat/send');await context.unroute('**/api/chat/receipts');
   const release=Promise.withResolvers(),uploading=Promise.withResolvers();
   await context.route('**/api/media/upload',async route=>{
     events.push('upload');uploading.resolve();await release.promise;return route.fallback();
@@ -564,7 +571,8 @@ test('1C Chrome offline multiple images persist bytes and partial uploads, two t
   const id=saved[0].id;
   try{
     await retry(repair);await uploading.promise;
-    await retry(other);await other.waitForFunction(()=>document.querySelector('#toast').textContent.includes('其他页面'));
+    await other.locator('[data-pending-id="'+id+'"]').waitFor();
+    assert.equal(await other.locator('[data-failed-send="'+id+'"]').count(),0);
     assert.deepEqual(events.slice(-3),[id,'receipt','upload']);
   }finally{release.resolve();}
   await repair.waitForFunction(id=>Pipi.getState().messages.some(m=>m.clientRequestId===id),id);
@@ -575,11 +583,11 @@ test('1C Chrome offline multiple images persist bytes and partial uploads, two t
   // error must be settled from its receipt without uploading a second time.
   await other.close();
   const delivered=saved[1].id;
-  await context.route('**/api/chat',async route=>{
-    const accepted=await route.fetch();assert.equal(accepted.status(),200);
+  await context.route('**/api/chat/send',async route=>{
+    const accepted=await route.fetch();assert.equal(accepted.status(),202);
     await route.fulfill({status:404,json:{code:'CHAT_MEDIA_MISSING',missingFields:['image']}});
-  });
-  const sent=repair.waitForResponse(res=>res.url()===f.base+'/api/chat');
+  },{times:1}); // The following voice recovery uses this same endpoint.
+  const sent=repair.waitForResponse(res=>res.url()===f.base+'/api/chat/send');
   await retry(repair,delivered);
   assert.equal((await sent).status(),404);
   const emptyBox=()=>repair.waitForFunction(async()=>{
@@ -598,6 +606,7 @@ test('1C Chrome offline multiple images persist bytes and partial uploads, two t
     return id;
   },{roleId:f.roleId,audio:'data:audio/wav;base64,'+wav.toString('base64'),uploadedAudio:audio});
   await repair.close();
+  elapsed+=61000;
   const voice=await open(),prior=uploads.length;
   t.mock.method(require('../lib/providers.cjs'),'understandVoice',async()=>({text:'隔日语音'}));
   await retry(voice,voiceId);

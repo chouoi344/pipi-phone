@@ -20,7 +20,16 @@ async function fixture(t,extra={}){
     seeded=s;return s;}
   const app=createApp({dataDir,host:'127.0.0.1',port:0,trustProxy:'',initialState,providerUrlAllowlist:['http://127.0.0.1:1/v1'],mediaTimers:false,resetPassword:false,updates:{updateDir:''},fcm:{credentialFile:''},...extra});
   let closed=false;const close=async()=>{if(!closed){closed=true;await app.close();}};t.after(close);await app.listen();const origin='http://127.0.0.1:'+app.server.address().port;let cookie='',csrf='';
-  function request(route,body,headers={},anonymous=false){return new Promise((resolve,reject)=>{const payload=body===undefined?undefined:Buffer.isBuffer(body)?body:Buffer.from(JSON.stringify(body)),req=http.request(origin+route,{method:payload?'POST':'GET',headers:{Connection:'close',...(!anonymous?{Cookie:cookie}:{}),...(payload?{Origin:origin,'Content-Type':'application/json','Content-Length':payload.length,'X-CSRF-Token':csrf}:{}),...headers}},response=>{const chunks=[];response.on('data',chunk=>chunks.push(chunk));response.once('error',reject);response.once('end',()=>{try{const bytes=Buffer.concat(chunks),value=String(response.headers['content-type']).includes('application/json')?JSON.parse(bytes):bytes;if(response.headers['set-cookie'])cookie=response.headers['set-cookie'][0].split(';')[0];if(value.csrfToken)csrf=value.csrfToken;resolve({status:response.statusCode,value});}catch(error){reject(error);}});});req.once('error',reject);req.end(payload);});}
+  // Protocol cases make several successive reads. Respect the same T2 wait
+  // as the app, without retrying failures or writes outside this tier.
+  async function request(...args){
+    const result=await send(...args);
+    if(result.status!==429||result.tier!=='T2')return result;
+    assert.ok(result.retryAfter>0&&result.retryAfter<=3);
+    await delay(result.retryAfter*1000);
+    return send(...args);
+  }
+  function send(route,body,headers={},anonymous=false){return new Promise((resolve,reject)=>{const payload=body===undefined?undefined:Buffer.isBuffer(body)?body:Buffer.from(JSON.stringify(body)),req=http.request(origin+route,{method:payload?'POST':'GET',headers:{Connection:'close',...(!anonymous?{Cookie:cookie}:{}),...(payload?{Origin:origin,'Content-Type':'application/json','Content-Length':payload.length,'X-CSRF-Token':csrf}:{}),...headers}},response=>{const chunks=[];response.on('data',chunk=>chunks.push(chunk));response.once('error',reject);response.once('end',()=>{try{const bytes=Buffer.concat(chunks),value=String(response.headers['content-type']).includes('application/json')?JSON.parse(bytes):bytes;if(response.headers['set-cookie'])cookie=response.headers['set-cookie'][0].split(';')[0];if(value.csrfToken)csrf=value.csrfToken;resolve({status:response.statusCode,value,...(response.statusCode===429?{tier:response.headers['x-pipi-rate-tier'],retryAfter:Number(response.headers['retry-after'])}:{})});}catch(error){reject(error);}});});req.once('error',reject);req.end(payload);});}
   const password='Synthetic-sync-only-2026!';const status=await request('/api/status');assert.equal((await request(status.value.setupRequired?'/api/setup':'/api/login',{password})).status,200);
   const raw=()=>require('../lib/message-store.cjs').readState(app.db);
   return {app,close,origin,request,dataDir,seeded,raw,action:(type,payload,headers)=>request('/api/action',{type,payload},headers),sync:cursor=>request('/api/sync'+(cursor?'?cursor='+encodeURIComponent(cursor):''))};

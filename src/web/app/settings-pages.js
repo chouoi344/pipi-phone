@@ -292,12 +292,12 @@
       <p class="small-note">${settings.localMode?'保持后台运行，接收新消息和定时提醒。':'离开应用或锁屏后，也能及时收到好友发来的新消息。'}</p></section>`:'';
     const diagnostics=settings.supportsNotificationTest===true?`<p class="small-note" data-keepalive-access>系统通知 ${permission} · 新消息提醒 ${channelState}</p><p class="small-note">上次检查成功 ${esc(checkedAt(settings.lastNotificationCheck))}</p>`:'';
     const guide=`${settings.notificationsStatus?`<p class="small-note" data-keepalive-status>${esc(settings.notificationsStatus)}</p>`:''}${diagnostics}
-      <p class="small-note">${esc(settings.brand)} · 省电设置可能会延迟提醒，可按需检查下列选项。</p>
+      <p class="small-note">${esc(settings.brand)} · 请允许自启动，并将屁屁机加入电池优化白名单（不限制后台运行）。</p>
       ${settings.steps.map(step=>`<div class="keepalive-step"><div><strong>${esc(step.title)}</strong><p class="small-note">${esc(step.detail)}</p></div><button type="button" class="keepalive-action-btn" data-keepalive-step="${esc(step.id)}">${step.id==='battery'&&settings.batteryExempt?'查看设置':'去设置'}</button></div>`).join('')}`;
     const foreground=settings.foregroundAlerts===true&&typeof settings.foregroundSound==='boolean'&&typeof settings.foregroundVibration==='boolean'?
       `<section class="android-keepalive-card"><h3>打开应用时</h3>${[['foregroundSound','新消息提示音'],['foregroundVibration','振动']].map(([key,title])=>
         `<label class="cell plain-cell"><span class="cell-body cell-title">${title}</span><input type="checkbox" class="switch" role="switch" data-foreground-alert="${key}" ${settings[key]?'checked':''}></label>`).join('')}</section>`:'';
-    const help=`<details class="android-keepalive-card keepalive-help"${permissionIssue?' open':''}><summary>收不到提醒？排查与测试</summary>
+    const help=`<details class="android-keepalive-card keepalive-help"${permissionIssue||settings.batteryExempt===false?' open':''}><summary>后台运行设置与提醒测试</summary>
       ${actions}
       ${guide}</details>`;
     const names=settings.nameEnabled??settings.previewEnabled;
@@ -356,7 +356,7 @@
     if(push.iosSafari){
       const shareStep=push.iosOtherBrowser?'点浏览器菜单或地址栏的「分享」图标':'点底部「分享」图标';
       const shareHint=push.iosOtherBrowser?'如果没看到「添加到主屏幕」，请用系统自带的 Safari 打开本页。':'屏幕正下方带向上箭头的方框按钮。';
-      const intro=push.secure?'把屁屁机放到桌面后，就能收到锁屏提醒、顶部横幅和桌面红点。':'请先用 https:// 开头的网址打开屁屁机，再添加到主屏幕。';
+      const intro=push.secure?'iOS 浏览器里无法接收锁屏通知。请先添加到主屏幕，再从桌面打开并允许通知。':'请先用 https:// 开头的网址打开屁屁机，再添加到主屏幕。';
       return header('消息提醒',{back:true})+`<div class="content page-content"><section class="android-keepalive-card web-notify-guide-card">
         <h3>开启苹果手机锁屏提醒只需 3 步</h3><p class="small-note">${intro}</p>
         <div class="keepalive-step"><div><strong>1. ${shareStep}</strong><p class="small-note">${shareHint}</p></div></div>

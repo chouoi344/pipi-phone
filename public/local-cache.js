@@ -389,11 +389,36 @@
     if(available)for(let index=0;index<storage.length;index++){const key=storage.key(index);if(key?.startsWith(pendingPrefix)&&scopeValid(key.slice(pendingPrefix.length)))clearPhysical(key.slice(pendingPrefix.length)).catch(error=>console.warn('本机缓存清理将于下次启动重试',error));}
     // Separate stores, never included in checkpoint eviction or page-cache
     // cleanup. The session pointer and generation still gate every transaction.
+    // Adopt the already versioned cache database, including unsent records
+    // from earlier releases. Never open a second outbox or migrate attachments.
+    async function outboxTransaction(scope,names,mode,work){
+      const Dexie=globalThis.Dexie;
+      if(!Dexie)return transact(scope,names,mode,work);
+      const own=generation,stamp=ticket();
+      const check=()=>{if(own!==generation||stamp!==ticket()||peekScope()!==scope)throw stale();};
+      check();
+      const native=await open(scope);
+      const database=new Dexie(native.name,{indexedDB,IDBKeyRange:globalThis.IDBKeyRange,autoOpen:false});
+      let result,entry,failure;
+      try{
+        await database.open();
+        check();
+        await database.transaction(mode==='readonly'?'r':'rw',names,transaction=>{
+          check();
+          const tx=transaction.idbtrans;
+          transactions.add(entry={scope,tx});
+          result=work(tx,value=>{result=value;},error=>{failure=error;transaction.abort();});
+        });
+        check();
+        return result;
+      }catch(error){throw failure||error;}
+      finally{transactions.delete(entry);database.close();}
+    }
     async function outbox(scope,command){
       if(!available||!scopeValid(scope)||storage.getItem('pipi.logout-pending'))throw stale();
       const {op,namespace,roleId,id,previous,stamp,row}=command;
       const read=op==='list'||op==='identity';
-      const result=await transact(scope,['outbox','attachments'],read?'readonly':'readwrite',(tx,done,fail)=>{
+      const result=await outboxTransaction(scope,['outbox','attachments'],read?'readonly':'readwrite',(tx,done,fail)=>{
         const records=tx.objectStore('outbox'),media=tx.objectStore('attachments');
         const key=value=>JSON.stringify([namespace,roleId,value]);
         const get=(store,k,cb)=>{const req=store.get(k);req.onsuccess=()=>{try{cb(req.result);}catch(e){fail(e);}};};
@@ -424,7 +449,7 @@
           if(previous&&previous!==id){records.delete(key(previous));media.delete(key(previous));}
           const {image,imageMeta,audio,...details}=row;
           const method=previous&&previous!==id||!current?'add':'put';
-          records[method]({...details,namespace},key(id));
+          records[method]({...details,client_msg_id:id,namespace},key(id));
           media.put({image,imageMeta,audio},key(id));
           done(true);
         });

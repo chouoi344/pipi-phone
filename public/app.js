@@ -400,6 +400,11 @@
   function paintChatProgress(roleId){
     if(route.name!=='chat'||route.arg!==roleId)return;
     const slow=slowReplyRole===roleId,progress=activeChatProgress?.roleId===roleId?activeChatProgress:null;
+    const list=view.querySelector('#chat-messages');
+    if(list?.querySelector&&(progress?.snapshot?.content||list.querySelector('[data-generating]'))){
+      const node=list.querySelector('[data-generating]');
+      if(!node||node.dataset.generating!==progress?.run_id||progress?.phase!=='model'||node.querySelector('.message-bubble')?.textContent!==progress.snapshot?.content)patchChatRows(list);
+    }
     const title=view.querySelector('[data-chat-title]'),status=view.querySelector('.chat-retry-status'),typing=Boolean(window.PipiEngine?.isTyping(roleId));
     if(title)title.textContent=typing?'对方正在输入…':roleName(roleById(roleId));
     view.querySelector(':scope > .topbar h2')?.classList.toggle('is-typing',typing);
@@ -436,7 +441,9 @@
   async function cancelChatReply(button){
     const roleId=route.arg;button.disabled=true;
     try{
-      const result=await api('/api/engine/chat-cancel',{roleId,startedAt:activeChatProgress?.roleId===roleId?activeChatProgress.startedAt:undefined});
+      const progress=activeChatProgress?.roleId===roleId?activeChatProgress:null;
+      const result=progress?.run_id?await api('/api/chat/runs/'+encodeURIComponent(progress.run_id)+'/cancel',{}):
+        await api('/api/engine/chat-cancel',{roleId,startedAt:progress?.startedAt});
       if(result.state)receiveState(result.state);
       await syncChatProgress();
     }catch(error){if(button.isConnected)toast(error.message);}
@@ -473,10 +480,17 @@
     const headers={...(body!==undefined?{'Content-Type':'application/json'}:{}),...(verb!=='GET'&&csrf?{'X-CSRF-Token':csrf}:{}),...(sync?sync.headers():{})};
     const previousChatEpoch=typeof chatEpoch==='string'?chatEpoch:'';
     const chatWrite=verb==='POST'&&(/^\/api\/chat(?:\/(?:send|retry|edit-retry|receipts|local-outbox))?$/.test(path)||path==='/api/action'&&body?.payload?.expectedFailureId!==undefined);
+    const deviceId=verb!=='GET'&&window.PipiChatNotice?.deviceId?.();
+    if(deviceId){
+      headers['X-Pipi-Device-Id']=deviceId;
+      headers['X-Pipi-Inline-Tail']='1';
+    }
     if(chatWrite&&previousChatEpoch)headers['X-Pipi-Chat-Epoch']=previousChatEpoch;
     if(path==='/api/engine/models')headers['X-Pipi-Model-Page']='card-save';
     const offlineEpoch=connection.offlineEpoch;
-    const requestStamp=window.PipiLocalCache?.ticket?.(),networkRequest=()=>window.PipiNetwork.request(path,{method:verb,credentials:'same-origin',headers,...(body===undefined?{}:{body:JSON.stringify(body)}),...netOptions});
+    const requestStamp=window.PipiLocalCache?.ticket?.(),networkRequest=()=>window.PipiNetwork.request(path,{method:verb,credentials:'same-origin',headers,...(body===undefined?{}:{body:JSON.stringify(body)}),...netOptions,
+      onUnanswered:verb==='POST'&&/^\/api\/chat(?:\/(?:send|edit-retry|retry))?$/.test(path)?()=>{if(requestEpoch===authEpoch)void window.PipiEngine?.probeFeed?.();}:null,
+      isCurrent:()=>requestEpoch===authEpoch,readAction:path==='/api/action'&&body?.type==='conversation.read'});
     const earlyStatus=path==='/api/status'&&verb==='GET'?window.PipiLocalCache?.takeStatus?.():null;
     let response,statusRetried=false;
     const retryClearedStatus=error=>earlyStatus&&!statusRetried&&!netOptions.signal?.aborted&&requestEpoch===authEpoch&&(error.code==='NETWORK_TIMEOUT'||error.name==='AbortError'||requestStamp!==window.PipiLocalCache?.ticket?.()&&error.stale);
@@ -484,14 +498,24 @@
       try{response=await(earlyStatus||networkRequest());}
       catch(error){if(!retryClearedStatus(error))throw error;statusRetried=true;response=await networkRequest();}
     }catch(cause){if(requestEpoch===authEpoch&&!cause.stale&&cause.name!=='AbortError'&&!suppressFailure)connection.failure(path,cause);if(cause.stale||cause.code==='NETWORK_TIMEOUT'||cause.name==='AbortError')throw cause;throw Object.assign(new Error('网络连接失败，请检查网络后重试',{cause}),{code:'NETWORK_ERROR'});}
-    if(requestEpoch===authEpoch)connection.response(path,response,offlineEpoch);
     let result;
     try{result=await response.json();}
     catch(error){
       if(retryClearedStatus(error)){statusRetried=true;response=await networkRequest();result=await response.json();}
-      else{if(error.code==='NETWORK_TIMEOUT'&&requestEpoch===authEpoch&&!suppressFailure)connection.failure(path,error);if(error.stale||error.code==='NETWORK_TIMEOUT'||error.name==='AbortError')throw error;throw Object.assign(new Error('服务器返回了无法读取的响应，请稍后重试'),{status:response.status,retryAfter:Number(response.headers?.get?.('Retry-After'))||undefined});}
+      else{
+        if(requestEpoch===authEpoch&&!suppressFailure){
+          if(error.name==='SyntaxError')connection.response(path,response,offlineEpoch);
+          else connection.failure(path,error);
+        }
+        if(error.stale||error.code==='NETWORK_TIMEOUT'||error.code==='NETWORK_ERROR'||error.name==='AbortError')throw error;
+        throw Object.assign(new Error('服务器返回了无法读取的响应，请稍后重试'),{
+          ...(chatWrite&&response.ok?{code:'NETWORK_ERROR'}:{}),status:response.status,
+          retryAfter:Number(response.headers?.get?.('Retry-After'))||undefined
+        });
+      }
     }
     if(requestEpoch!==authEpoch){const error=new Error('登录状态已变化，请重新操作');error.stale=true;throw error;}
+    connection.response(path,response,offlineEpoch);
     if (result.csrfToken) csrf = result.csrfToken;
     if(response.ok&&result.appSessionScope)bindMedia(result.appSessionScope);
     if(typeof observeChatEpoch==='function'){
@@ -499,7 +523,16 @@
       if(chatWrite&&previousChatEpoch&&previousChatEpoch!==chatEpoch)
         throw Object.assign(new Error('消息未发送，请稍后重试。'),{code:'CHAT_RESTORED'});
     }
-    if(sync&&response.status!==401)result=await sync.accept(result);
+    if(sync&&response.status!==401){
+      try{result=await sync.accept(result);}
+      catch(error){
+        // An accepted write remains delivered even when the subsequent
+        // read is interrupted. Only refresh state, never repeat that write.
+        if(!response.ok||!chatWrite||!result.messageId||requestEpoch!==authEpoch)throw error;
+        void window.PipiEngine?.syncState?.();
+        result={messageId:result.messageId,accepted:true};
+      }
+    }
     if(requestEpoch!==authEpoch){const error=new Error('登录状态已变化，请重新操作');error.stale=true;throw error;}
     if (!response.ok) {
       if (result.state) setState(result.state);
@@ -520,17 +553,17 @@
     if(!sessionWritable()){hintOfflineWrite();throw Object.assign(new Error('当前为离线只读模式，联网后请再上传或发送。'),{code:'OFFLINE_READ_ONLY'});}
     const requestEpoch=authEpoch,offlineEpoch=connection.offlineEpoch;
     const sync=globalThis.window?.PipiStateSync?.client;
-    let response;try{response=await window.PipiNetwork.request(path, {method,credentials:'same-origin',headers:{'Content-Type':contentType,...(csrf?{'X-CSRF-Token':csrf}:{}),...(sync?sync.headers():{})},body});}catch(cause){if(requestEpoch===authEpoch&&!cause.stale&&cause.name!=='AbortError')connection.failure(path,cause);if(cause.code==='NETWORK_TIMEOUT'||cause.name==='AbortError')throw cause;throw Object.assign(new Error('网络连接失败，请检查网络后重试',{cause}),{code:'NETWORK_ERROR'});}
-    if(requestEpoch===authEpoch)connection.response(path,response,offlineEpoch);
+    let response;try{response=await window.PipiNetwork.request(path, {method,credentials:'same-origin',headers:{'Content-Type':contentType,...(csrf?{'X-CSRF-Token':csrf}:{}),...(sync?sync.headers():{})},body,isCurrent:()=>requestEpoch===authEpoch});}catch(cause){if(requestEpoch===authEpoch&&!cause.stale&&cause.name!=='AbortError')connection.failure(path,cause);if(cause.code==='NETWORK_TIMEOUT'||cause.name==='AbortError')throw cause;throw Object.assign(new Error('网络连接失败，请检查网络后重试',{cause}),{code:'NETWORK_ERROR'});}
     let result;
     try { result = await response.json(); }
     catch (error) {
-      if(error.code==='NETWORK_TIMEOUT'&&requestEpoch===authEpoch)connection.failure(path,error);
-      if(error.code==='NETWORK_TIMEOUT'||error.name==='AbortError')throw error;
+      if(requestEpoch===authEpoch){if(error.name==='SyntaxError')connection.response(path,response,offlineEpoch);else connection.failure(path,error);}
+      if(error.code==='NETWORK_TIMEOUT'||error.code==='NETWORK_ERROR'||error.name==='AbortError')throw error;
       if (response.status === 413) throw Object.assign(new Error('上传文件超过服务器或反向代理大小限制（HTTP 413），请缩小文件或调大代理体积上限'), {status: 413});
       throw new Error('服务器返回了无法读取的响应，请稍后重试');
     }
     if(requestEpoch!==authEpoch){const error=new Error('登录状态已变化，请重新操作');error.stale=true;throw error;}
+    connection.response(path,response,offlineEpoch);
     if (result.csrfToken) csrf = result.csrfToken;
     if(typeof observeChatEpoch==='function')observeChatEpoch(response,previousChatEpoch);
     if(sync&&response.status!==401)result=await sync.accept(result);
@@ -1137,7 +1170,7 @@
     const otherUnread=route.name==='chat'?visibleUnreadCount(route.arg):0;
     const chatProgress=route.name==='chat'&&!chatSelection;
     const progress=activeChatProgress?.roleId===route.arg?activeChatProgress:null,slow=slowReplyRole===route.arg;
-    const heading=chatProgress?`<span data-chat-title>${esc(title)}</span><span class="chat-retry-status" ${slow||progress?.phase&&progress.phase!=='writing'?'':'hidden'}><span data-chat-progress-text>${esc(slow&&progress?.canCancel===undefined?'对方回复较慢，正在重试…':chatProgressLabel(progress))}</span><button type="button" data-chat-cancel ${(progress?.canCancel??slow)?'':'hidden'}>取消</button></span>`:esc(title);
+    const heading=chatProgress?`<span data-chat-title>${esc(title)}</span><span class="chat-retry-status" ${slow||progress?.phase&&progress.phase!=='writing'?'':'hidden'}><span data-chat-progress-text>${esc(slow&&progress?.canCancel===undefined?'对方回复较慢，正在重试…':chatProgressLabel(progress))}</span><button type="button" data-chat-cancel ${(progress?.canCancel??slow)?'':'hidden'}>停止生成</button></span>`:esc(title);
     const barClass=route.name==='moments'?'moments-topbar':route.name==='chat'&&chatSelection?'chat-selection-head':back===true&&!right&&route.name!=='chat'?'back-only':'';
     return `<header class="topbar ${barClass}"><div class="header-leading">${route.name==='chat'&&chatSelection?'<button class="nav-text" data-action="back" aria-label="取消多选">取消</button>':back ? `<button class="back-btn" data-action="back" aria-label="返回">${icons.back}${otherUnread?`<span class="chat-back-count">${otherUnread>99?'99+':otherUnread}</span>`:`<span>${back === true ? '' : esc(back)}</span>`}</button>` : ''}</div><h2 class="${centered?'title-centered':''}">${heading}</h2><div class="header-actions">${right}</div></header>`;
   }
@@ -1949,13 +1982,19 @@
     if(view?.dataset?.route==='chats'&&view._chatsState===state)view._chatsStamp=chatsStamp();
   }
   let guideOrigin=null;
-  function needsChatModel(forSend=false){
+  function needsChatModel(forSend=false,roleId){
     const ai=typeof state!=='undefined'?state?.settings?.ai:undefined;
     // Display checkpoints may suppress the guide, but cannot authorize a send.
-    if(forSend&&typeof mayQueueChat==='function'&&typeof sessionConfirmed==='boolean'&&!sessionConfirmed&&mayQueueChat())return false;
+    if(forSend&&typeof mayQueueChat==='function'&&typeof sessionConfirmed==='boolean'&&mayQueueChat()){
+      if(!sessionConfirmed)return false;
+      // A cold checkpoint omits model metadata. Only a previously verified
+      // recipient in this exact installation and chat epoch may queue offline.
+      if(!onlineForChat()&&typeof ai?.assign?.chat!=='string'&&cachedBinding?.namespace===outboxBinding()?.namespace&&cachedBinding?.ready?.includes(roleId||route.arg))return false;
+    }
     if(forSend||typeof ai?.assign?.chat==='string'){
       const status=globalThis.window?.PipiChatReadiness?.status;
-      const friend=typeof route!=='undefined'&&route?.name==='chat'&&typeof state!=='undefined'&&state?.roles?.find(r=>r.id===route.arg);
+      const target=roleId||(typeof route!=='undefined'&&route?.name==='chat'&&route.arg);
+      const friend=target&&typeof state!=='undefined'&&state?.roles?.find(r=>r.id===target);
       const selected=friend?.personaModel&&friend.rolePersonaId&&friend.modelId;
       return typeof status!=='function'||status(selected?{...ai,assign:{...ai?.assign,chat:selected}}:ai)?.ready!==true;
     }
@@ -2365,8 +2404,17 @@
     for(const id of chatRowHTML.keys())if(!renderedIds.has(id))chatRowHTML.delete(id);
     if(paging&&end<history.length)add('newer','<button type="button" data-chat-newer class="chat-history-more">查看后续消息</button>');
     add('latest',latest);
-    for(const item of failedSends.values())if(item.roleId===r.id&&!pendingSends.has(item.requestId))add('failed:'+item.requestId,renderPendingSend(item,true));
-    for(const pending of pendingSends.values())if(pending.roleId===r.id&&!pending.observed&&!pending.cancelled)add('pending:'+pending.requestId,renderPendingSend(pending));
+    const outgoing=[...failedSends.values()].filter(item=>!pendingSends.has(item.requestId));
+    outgoing.push(...pendingSends.values());
+    for(const item of outgoing.sort((a,b)=>a.order-b.order)){
+      if(item.roleId!==r.id||item.observed||item.cancelled)continue;
+      const failed=!pendingSends.has(item.requestId)&&!item.automatic;
+      add((failed?'failed:':'pending:')+item.requestId,renderPendingSend(item,failed));
+    }
+    if(typeof activeChatProgress!=='undefined'&&activeChatProgress?.roleId===r.id&&activeChatProgress.snapshot?.content&&activeChatProgress.phase==='model'&&!chatSelection&&!info?.endId&&!historyWindow?.endId){
+      const snapshot=activeChatProgress.snapshot;
+      add('generating:'+snapshot.run_id,`<div class="message-row" data-generating="${esc(snapshot.run_id)}"><div class="message-avatar">${avatar(r,43)}</div><div class="message-body"><div class="message-bubble" dir="auto">${esc(snapshot.content)}</div></div></div>`);
+    }
     if(rowsOnly)return entries;
     renderChat.entries=new Map(entries);
     return header(chatSelection?`已选 ${chatSelection.ids.size} 条`:window.PipiEngine?.isTyping(r.id)?'对方正在输入…':roleName(r),{back:true,right:chatSelection?'':iconButton('more','chat-details','聊天信息')})+(chatSelection?'':modelGuide())+`<div class="chat-messages ${chatSelection?'chat-selecting':''}" id="chat-messages" ${safeImage(r.chatBackground)?`style="background-image:url('${esc(r.chatBackground)}')"`:''}>${entries.map(entry=>entry[1]).join('')}</div>${chatSelection?'':'<div class="chat-notice-slot"><button type="button" class="chat-new-messages" hidden title="回到最新消息"><span class="visually-hidden"></span></button></div>'}${chatSelection?renderMessageSelection():renderComposer()}`;
@@ -3180,7 +3228,8 @@
     const primary=text||picture||voice;
     const retry=failed?`<button type="button" class="message-failure" data-failed-send="${esc(outgoing.requestId)}" aria-label="消息未确认送达，点按重试、编辑或删除">!</button>`:'';
     const main=failed?`<div class="message-delivery">${primary}${retry}</div>`:primary;
-    const status=failed?'':'<div class="message-label" style="text-align:right;margin-top:5px">发送中…</div>';
+    const label=outgoing.automatic&&!onlineForChat()?'发送中 · 等待联网':outgoing.automatic&&outgoing.retryCount?'正在重试（第'+outgoing.retryCount+'次）':outgoing.phase==='queued'?'待发送':'发送中…';
+    const status=failed?(outgoing.error?'<div class="message-label">'+esc(outgoing.error)+'</div>':''):'<div class="message-label" style="text-align:right;margin-top:5px">'+esc(label)+'</div>';
     // Resolve the live source; never keep a second copy of a withdrawn quote.
     const source=outgoing.quote&&quotedMessage(outgoing.quote,outgoing.roleId);
     const quote=source?renderMessageQuote({
@@ -3192,6 +3241,7 @@
   }
   function showPendingSend(pending){
     pendingSends.set(pending.requestId,pending);
+    if(pending.resuming){if(route.name==='chat'&&route.arg===pending.roleId)refresh();return;}
     window.PipiNativeHost?.haptic?.('confirm');
     const list=view.querySelector('#chat-messages');
     if(route.name==='chat'&&route.arg===pending.roleId&&list){list.dataset.pinned='true';list.insertAdjacentHTML('beforeend',renderPendingSend(pending));if(pending.quote)bindChat(list.lastElementChild);list.scrollTop=list.scrollHeight;}
@@ -3223,7 +3273,7 @@
     const scope=sessionScope;
     if(!sendMetadataTask||sendMetadataTask.epoch!==epoch||sendMetadataTask.scope!==scope){
       const task=sendMetadataTask={epoch,scope};
-      task.ready=sync.ensureMetadata().then(result=>{
+      task.ready=sync.ensureMetadata({chatOnly:true}).then(result=>{
         if(epoch!==authEpoch||scope!==sessionScope||!sessionWritable())return false;
         if(result.state)receiveState(result.state);
         return true;
@@ -3278,6 +3328,8 @@
   }
   let cachedBinding=null,loadedBox='',boxRead=0,uploadOrder=0,authoritySnapshot='';
   const preparingSends=new Map();
+  const retryDelays=[1000,2000,5000,15000,30000];
+  let sendTimer,draining=false;
   function outboxBinding(){
     if(!sessionScope||!chatEpoch)return;
     if(!sessionConfirmed)return cachedBinding?.scope===sessionScope&&cachedBinding.epoch===chatEpoch?cachedBinding:null;
@@ -3286,6 +3338,39 @@
     const mode=lastStatus.localMode?(lastStatus.phonePaired?'paired':'local'):'server';
     if(mode==='paired'&&!lastStatus.phoneProfileId)return;
     return {mode,scope:sessionScope,epoch:chatEpoch,namespace:JSON.stringify([mode,id,lastStatus.phoneProfileId||'',sessionScope,chatEpoch])};
+  }
+  // Only rows explicitly queued by this client are eligible. Old uncertain
+  // drafts and restored data never opt in by implication.
+  function scheduleSends(delay=0){
+    if(sendTimer!=null){clearTimeout(sendTimer);sendTimer=null;}
+    if(draining||localMode!=='online'||!onlineForChat())return;
+    const binding=outboxBinding();
+    if(!binding)return;
+    const row=[...failedSends.values()].filter(item=>item.automatic&&roleById(item.roleId))
+      .sort((a,b)=>a.order-b.order)[0];
+    if(!row||pendingSends.size||preparingSends.size)return;
+    const wait=Math.min(2147483647,Math.max(delay,(row.retryAt||0)-Date.now()));
+    sendTimer=setTimeout(async()=>{
+      sendTimer=null;
+      if(binding.namespace!==outboxBinding()?.namespace||!onlineForChat()||localMode!=='online')return;
+      if(row.retryAt>Date.now()||failedSends.get(row.requestId)?.stamp!==row.stamp||pendingSends.size||preparingSends.size)return scheduleSends();
+      draining=true;
+      try{
+        if(window.PipiStateSync?.needsMetadata?.()&&typeof state?.settings?.ai?.assign?.chat!=='string'){
+          const result=await window.PipiStateSync.ensureMetadata({chatOnly:true});
+          if(binding.namespace!==outboxBinding()?.namespace)return;
+          if(result.state)receiveState(result.state);
+        }
+        if(binding.namespace!==outboxBinding()?.namespace||!onlineForChat()||localMode!=='online')return;
+        await submitOutgoing(row,null,row,false,true);
+      }catch(error){
+        if(!error.stale)recordConnectionIssue('outbox',error);
+      }finally{
+        draining=false;
+        // A live tab may still own the lock or a receipt check may have failed.
+        scheduleSends(failedSends.get(row.requestId)?.stamp===row.stamp?5000:0);
+      }
+    },wait);
   }
   function mayQueueChat(){
     if(!outboxBinding())return false;
@@ -3303,7 +3388,7 @@
     return window.PipiLocalCache.outbox(binding.scope,command);
   }
   async function storeSend(binding,item,previous){
-    const row={...item,stamp:crypto.randomUUID()};
+    const row={...item,client_msg_id:item.requestId,stamp:crypto.randomUUID()};
     delete row.namespace;
     if(!await outboxStore(binding,{op:'put',row,id:row.requestId,roleId:row.roleId,previous:previous?.requestId,stamp:previous?.stamp}))
       throw Object.assign(Error('消息已在其他页面处理，请核对聊天记录。'),{conflict:true});
@@ -3313,7 +3398,7 @@
     if(binding?.namespace!==outboxBinding()?.namespace||!binding)return;
     const pending=pendingSends.get(id);
     if(pending?.roleId===roleId)pending.observed=true;
-    if(failedSends.get(id)?.roleId===roleId)failedSends.delete(id);
+    if(failedSends.get(id)?.roleId===roleId){failedSends.delete(id);scheduleSends();}
     return outboxStore(binding,{op:'remove',roleId,id}).catch(()=>{loadedBox='';});
   }
   async function reconcileSends(binding,rows){
@@ -3359,30 +3444,35 @@
     const previously=failedSends.size;
     failedSends.clear();
     for(const item of rows){
+      uploadOrder=Math.max(uploadOrder,item.order||0);
       if(!roleById(item.roleId))continue;
+      item.automatic=item.automatic===true&&['queued','sending'].includes(item.phase)&&
+        item.requestId.startsWith('p2_'+binding.epoch+'_')&&Number.isInteger(item.retryCount)&&
+        item.retryCount>=0&&item.retryCount<=retryDelays.length&&Number.isFinite(item.retryAt);
       failedSends.set(item.requestId,item);
     }
     for(const pending of pendingSends.values()){
       if(pending.durable&&!rows.some(row=>row.requestId===pending.requestId))pending.cancelled=true;
     }
     try{if(probe&&rows.length)await reconcileSends(binding,rows);}
-    finally{if(current()&&(previously||rows.length)&&route.name==='chat')refresh();}
+    finally{if(current()){if((previously||rows.length)&&route.name==='chat')refresh();scheduleSends();}}
   }
   function resumeOutbox(){
     const binding=outboxBinding();
     if(!binding)return;
     // No state snapshot may arrive while offline. Check receipts again on recovery.
-    const key=binding.namespace+onlineForChat()+':'+connection.offlineEpoch;
+    const key=binding.namespace+(localMode==='online'&&onlineForChat())+':'+connection.offlineEpoch;
     if(binding.mode==='server'&&sessionConfirmed&&typeof state?.settings?.ai?.assign?.chat==='string'){
       const ai=state.settings.ai,status=window.PipiChatReadiness?.status;
       const ready=state.roles.filter(r=>!r.permissions?.blocked&&typeof status==='function'&&status(r.personaModel&&r.rolePersonaId&&r.modelId?{...ai,assign:{...ai.assign,chat:r.modelId}}:ai)?.ready).map(r=>r.id);
       const identity={...binding,ready},snapshot=JSON.stringify(identity);
+      cachedBinding=identity;
       if(authoritySnapshot!==snapshot){
         authoritySnapshot=snapshot;
         void outboxStore(binding,{op:'bind',identity}).catch(()=>{authoritySnapshot='';});
       }
     }
-    if(loadedBox===key)return;
+    if(loadedBox===key){scheduleSends();return;}
     if(loadedBox&&!loadedBox.startsWith(binding.namespace)){failedSends.clear();for(const pending of pendingSends.values())pending.cancelled=true;}
     loadedBox=key;
     void reloadSends(binding).catch(error=>{if(!error.stale){loadedBox='';recordConnectionIssue('outbox',error);}});
@@ -3391,8 +3481,8 @@
     const binding=outboxBinding();
     if(binding&&binding.scope===event.detail.scope)void reloadSends(binding,false).catch(()=>{loadedBox='';});
   });
-  async function submitOutgoing(item,onStored,previous,locked=false){
-    if(typeof needsChatModel!=='function'||needsChatModel(true)!==false){if(typeof explainMissingModel==='function')explainMissingModel();return false;}
+  async function submitOutgoing(item,onStored,previous,locked=false,automatic=false){
+    if(!automatic&&(typeof needsChatModel!=='function'||needsChatModel(true,item.roleId)!==false)){if(typeof explainMissingModel==='function')explainMissingModel();return false;}
     const binding=outboxBinding();
     if(!binding||!mayQueueChat()){toast('登录状态尚未确认，消息仍保留在输入框。');return false;}
     const {roleId}=item,epoch=authEpoch;
@@ -3410,29 +3500,41 @@
         return await locks.request(key,{ifAvailable:true},lock=>{
           preparingSends.delete(requestId);
           if(!active())return false;
-          if(!lock){toast('其他页面正在发送这条消息。');return false;}
-          return submitOutgoing(item,onStored,previous,true);
+          if(!lock){if(!automatic)toast('其他页面正在发送这条消息。');return false;}
+          return submitOutgoing(item,onStored,previous,true,automatic);
         });
       }catch{toast('无法锁定本机记录，请稍后重试。');return false;}
       finally{preparingSends.delete(requestId);}
     }
-    let pending,record;
+    let pending,record,posted=false;
     try{
       if(previous){
-        await reconcileSends(binding,[previous]);
+        if(!automatic||previous.retryCount||previous.phase==='sending'){
+          try{await reconcileSends(binding,[previous]);}
+          catch(error){
+            // A gateway may also fail the receipt lookup. An unchanged
+            // request ID is idempotent, but never bypass an auth rejection.
+            if(!automatic||!active()||error.stale||!(error.status>=500||error.code==='NETWORK_ERROR'||error.code==='NETWORK_TIMEOUT'))throw error;
+          }
+        }
         if(!active()||failedSends.get(previous.requestId)?.stamp!==previous.stamp){
           if(active()&&route.name==='chat')refresh();
           return false;
         }
       }
-      record=await storeSend(binding,{...item,phase:'queued',order:previous?.order||Math.max(Date.now(),uploadOrder+1),error:''},previous);
-      uploadOrder=record.order;
+      const order=previous?.order||(uploadOrder=Math.max(Date.now(),uploadOrder+1));
+      record=await storeSend(binding,{...item,phase:'queued',automatic:true,order,error:'',retryAt:0,retryCount:automatic?item.retryCount||0:0},previous);
       if(!active())return false;
       if(previous)failedSends.delete(previous.requestId);
       onStored?.();
-      if(route.name!=='chat'||route.arg!==roleId)throw Error('已离开聊天，消息仍保存在本机。');
-      if(!onlineForChat())throw Error('当前离线，消息已保存在本机。联网后请手动重新发送。');
-      pending={...record,durable:true};
+      const earlier=draining&&!automatic||[...failedSends.values()].some(row=>row.automatic&&row.order<order);
+      if(!onlineForChat()||localMode!=='online'||earlier){
+        failedSends.set(requestId,record);
+        return false;
+      }
+      if(!roleById(roleId)||roleById(roleId).permissions?.blocked)throw Error('当前联系人不可发送消息。');
+      if(needsChatModel(true,roleId))throw Error('请先配置聊天模型，再重试这条消息。');
+      pending={...record,phase:'sending',durable:true,resuming:automatic};
       showPendingSend(pending);
       record=await storeSend(binding,{...record,phase:'sending'},record);
       const {text,image,imageMeta,quote,stickerId,audio,durationMs}=record;
@@ -3448,13 +3550,14 @@
       for(let attempt=0;attempt<2;attempt++){
         for(const [key,source] of Object.values(sources))await upload(key,source,key==='uploadedAudio');
         if(!active()||pending.cancelled||pending.observed)return !!pending.observed;
-        if(route.name!=='chat'||route.arg!==roleId)throw Error('已离开聊天，消息仍保存在本机。');
-        if(needsChatModel(true))throw Error('请先配置聊天模型，再重试这条消息。');
+        if(!onlineForChat())throw Object.assign(Error(),{code:'OFFLINE_READ_ONLY'});
+        if(!roleById(roleId)||roleById(roleId).permissions?.blocked||needsChatModel(true,roleId))throw Error('请先配置聊天模型，再重试这条消息。');
         const body=record.editId?{roleId,requestId,text,messageId:record.editId,expectedFailureId:record.failureId,keepMedia:record.keepMedia,keepQuote:record.keepQuote}:
-          {roleId,requestId,text:text||'',image:record.uploadedImage||undefined,stickerId:stickerId||undefined,quoteId:quote||undefined,
+          {roleId,requestId,client_msg_id:requestId,text:text||'',image:record.uploadedImage||undefined,stickerId:stickerId||undefined,quoteId:quote||undefined,
             ...(audio?{audio:record.uploadedAudio,durationMs}:{}),...(imageVariants?{thumb:record.uploadedThumb,modelImage:record.uploadedModel}:{})};
         try{
-          result=await api(record.editId?'/api/chat/edit-retry':audio?'/api/chat/send':'/api/chat',body);
+          posted=true;
+          result=await api(record.editId?'/api/chat/edit-retry':'/api/chat/send',body);
           break;
         }catch(error){
           const fields=error.missingFields;
@@ -3490,18 +3593,28 @@
       if(pending?.observed)return true;
       if(record&&!err.conflict){
         const error=/\b(?:bearer|cookie|api[-_ ]?key|sk-[\w-]{8,})\b/i.test(err.message)?'发送未确认，请联网后重试。':String(err.message||'').slice(0,500);
-        const failed={...record,phase:'unknown',error};
+        const offline=err.code==='OFFLINE_READ_ONLY'||!posted&&!onlineForChat();
+        const transient=['NETWORK_ERROR','NETWORK_TIMEOUT','OFFLINE_READ_ONLY'].includes(err.code)||
+          err.status===408||err.status===429||err.status>=500||err.code==='CHAT_BUSY';
+        const retry=transient&&(offline||record.retryCount<retryDelays.length);
+        const failed=retry?{...record,phase:'queued',retryCount:record.retryCount+(offline?0:1),
+          retryAt:offline?0:Date.now()+Math.max(retryDelays[record.retryCount],(Number(err.retryAfter)||0)*1000)}:
+          {...record,phase:'unknown',automatic:false,error};
         try{
-          if(record.editId&&err.status>=400&&err.status<500){
+          if(record.editId&&!retry&&err.status>=400&&err.status<500){
             await settleSend(binding,roleId,requestId);toast(err.message);return false;
           }
           const saved=await storeSend(binding,failed,record);
-          if(active()&&!pending?.observed&&!pending?.cancelled)failedSends.set(requestId,saved);
+          if(active()&&!pending?.observed&&!pending?.cancelled){
+            failedSends.set(requestId,saved);
+            if(posted&&err.status===429&&!automatic&&retry)toast('发送太快了，消息已排队，会自动重试。');
+          }
         }catch(error){
-          if(!error.conflict&&active()&&!pending?.observed)failedSends.set(requestId,record);
+          if(!error.conflict&&active()&&!pending?.observed)failedSends.set(requestId,{...record,automatic:false,phase:'unknown',error:'未能保存重试进度，请核对消息。'});
         }
       }
-      if(!pending?.observed){
+      if(err.conflict){await reloadSends(binding,false);return false;}
+      if(!pending?.observed&&!failedSends.get(requestId)?.automatic&&!automatic){
         const network=err.code==='NETWORK_ERROR'||err.code==='NETWORK_TIMEOUT'||err.code==='OFFLINE_READ_ONLY';
         if(network&&failedSends.has(requestId))toast('发送未确认，消息仍保存在本机。联网后请手动重新发送。');
         else toast(!record&&!previous&&!err.conflict?'本机存储不可用或空间不足，消息未发送。':err.message);
@@ -3510,6 +3623,7 @@
     }finally{
       preparingSends.delete(requestId);
       if(pending)removePendingSend(requestId);
+      if(active())scheduleSends();
       if(active()&&failedSends.has(requestId)&&route.name==='chat'&&route.arg===roleId)refresh();
     }
   }
@@ -3518,7 +3632,7 @@
     // Reconnecting can reload the same durable row as a new object.
     const current=()=>{
       const row=failedSends.get(requestId);
-      return item&&(row===item||item.stamp&&row?.stamp===item.stamp)&&!pendingSends.has(requestId)&&route.name==='chat'&&route.arg===item.roleId;
+      return item&&!item.automatic&&(row===item||item.stamp&&row?.stamp===item.stamp)&&!pendingSends.has(requestId)&&route.name==='chat'&&route.arg===item.roleId;
     };
     if(!current())return;
     const remove=async()=>{
@@ -3647,6 +3761,11 @@
   }
   function paintConnectionMode(){
     const retrying=retryUntil>Date.now(),show=Boolean(state)&&!sessionWritable()&&!bootBlocked&&(localMode==='offline'||Boolean(bootProblem));
+    const hint=globalThis.document?.getElementById?.('connection-hint');
+    const connecting=!bootProblem&&(localMode==='checking'||localMode==='suspect'||
+      localMode==='offline'&&typeof connection!=='undefined'&&connection.getState().probing||
+      localMode==='online'&&globalThis.window?.PipiEngine?.reconnecting?.());
+    if(hint)hint.hidden=show||bootBlocked||!connecting;
     const local=typeof isLocalMode==='function'&&isLocalMode();
     const description=local
       ?(bootProblem?bootProblem+'，正在尝试恢复（已缓存的记录仍可查看）':'本机屁屁机服务正在恢复，请稍候或点击重试（已缓存的记录仍可查看）')
@@ -3660,9 +3779,19 @@
     let banner=view.querySelector('.offline-banner');
     if(show){
       if(!banner){banner=document.createElement('div');banner.className='offline-banner';banner.setAttribute('role','status');const top=view.querySelector(':scope > .topbar');if(top)top.after(banner);else view.prepend(banner);}
-      banner.innerHTML='<span data-local-status>'+esc(description)+'</span><button type="button" data-offline-retry>'+buttonText+'</button>';
+      banner.className=connecting?'offline-banner reconnecting':'offline-banner';
+      banner.innerHTML='<span data-local-status>'+esc(connecting?'连接中…':description)+'</span><button type="button" data-offline-retry>'+buttonText+'</button>';
       banner.querySelector('button').onclick=retryConnection;
     }else banner?.remove();
+    let limitBanner=view.querySelector('#device-limit');
+    if(!show&&sessionWritable()&&globalThis.window?.PipiEngine?.deviceLimit?.()){
+      if(!limitBanner){
+        limitBanner=document.createElement('div');limitBanner.id='device-limit';limitBanner.className='offline-banner';
+        limitBanner.innerHTML='<span role="status">设备过多，请手动重连</span><button type="button">重连</button>';
+        limitBanner.querySelector('button').onclick=()=>window.PipiEngine.rejoin();
+        const top=view.querySelector(':scope > .topbar');if(top)top.after(limitBanner);else view.prepend(limitBanner);
+      }
+    }else limitBanner?.remove();
     globalThis.window?.PipiChatNotice?.syncIosInstallBanner?.(view,{
       route:typeof route==='object'?route:null,
       showOffline:show,
@@ -3690,8 +3819,13 @@
     try{connection.resume();connection.retryLater('retry',delay);}finally{reconnectScheduling=false;}
   }
   function setConnectionMode(mode,reason=''){
+    const previous=localMode;
     localMode=mode;connectionReason=reason;
-    if(mode==='online'&&state&&typeof resumeOutbox==='function')resumeOutbox();
+    if(typeof resumeOutbox==='function'&&state){
+      if(mode==='online')resumeOutbox();
+      else if(sendTimer!=null){clearTimeout(sendTimer);sendTimer=null;}
+      if(previous!==mode&&mode==='offline'&&failedSends.size&&route.name==='chat')refresh();
+    }
     if(mode==='offline'){
       window.PipiEngine?.pause?.();window.PipiPageState?.setFeedHealthy(false);
       if(typeof isLocalMode==='function'&&isLocalMode()&&!document.hidden)globalThis.window?.PipiAndroidPage?.recoverLocalNode?.();
@@ -3739,7 +3873,12 @@
       if(reconnecting){const result=await api('/api/state');if(epoch!==authEpoch)return;receiveState(result.state||result);}
       bootProblem='';reconnectStep=0;connection.setOnline('session-confirmed');window.PipiEngine?.start();
       window.PipiPageState?.verifyNativeProtocol?.();paintConnectionMode();
-      await resumeStateSync();
+      // An offline tab must confirm its session first. Once it is confirmed,
+      // use the same short wake deadline while the new stream obtains its ID.
+      if(!passive&&!reconnecting){
+        void window.PipiEngine?.probeFeed?.();
+        await resumeStateSync({fresh:true,grace:true});
+      }else await resumeStateSync();
     }).catch(error=>{if(epoch===authEpoch&&!error.stale&&error.name!=='AbortError')showBootError(error);});
   }
   function showBootError(error){
@@ -3760,6 +3899,7 @@
     nativePickedImage=null;lastBackupAt=null;
     bootBlocked=false;bootProblem='';reconnectStep=0;connection.stop();clearTimeout(bootRetryTimer);
     sessionConfirmed=false;sessionScope='';localUiRestored=false;localMode='checking';
+    clearTimeout(sendTimer);sendTimer=null;
     chatEpoch='';cachedBinding=null;loadedBox='';authoritySnapshot='';boxRead++;preparingSends.clear();
     window.PipiStateSync?.reset();viewStack.reset();
     window.PipiPageState?.clearSession({preserveCache});if(!preserveCache)void clearMedia();
@@ -3834,10 +3974,12 @@
   }
   function renderAuth(setup, connectionError = '') {
     authEpoch++;
+    waking=null;wakingStartedAt=0;
     const preserveCache=Boolean(connectionError)&&!pendingLogout();
     authSetup=setup;csrf='';state=null;
     viewStack.reset();
     clearSessionMemory({preserveCache});
+    const hint=globalThis.document?.getElementById?.('connection-hint');if(hint)hint.hidden=true;
     window.PipiChatNotice?.clear({clearDelivered:!preserveCache});
     if(!preserveCache)window.PipiSkins.configure(null);
     window.PipiHistorySearch.reset();
@@ -3893,6 +4035,7 @@
   }
   function configurePublicStatus(status){
     lastStatus=status;window.__pipiLocalMode=status.localMode===true;
+    window.PipiEngine?.configureFeed?.(status.sseProbe===true);
     lastBackupAt=status.lastBackupAt??null;
     sourceUrl=status.sourceUrl;binaryMedia=status.binaryMedia===true;configureMediaLimits(status);imageVariants=binaryMedia&&status.imageVariants===true;mediaThumbnails=binaryMedia&&status.mediaThumbnails===true;storageMaintenance=status.storageMaintenance===true;streamingBackup=status.streamingBackup===true;accountSecurity=status.accountSecurity===true;momentExclusions=status.momentExclusions===true;
     window.PipiMessageLimit?.configure(status.messageLimit);rolePanelAvailable=status.rolePanel===true;globalThis.__pipiVersion=status.version;globalThis.__pipiUpdatesEnabled=status.softwareUpdates===true;window.PipiHistorySearch.configure(status);
@@ -3904,7 +4047,8 @@
       const first=await window.PipiLocalCache?.takeStartupSync?.(scope,options.signal);
       if(first&&epoch===authEpoch&&!options.signal.aborted)return first;
     }
-    try{return await api(path,undefined,'GET',true,{...options,headers:{...options.headers,'X-Pipi-For-Session':scope}});}
+    try{return await api(path,undefined,'GET',true,{...options,headers:{...options.headers,'X-Pipi-For-Session':scope,
+        'X-Pipi-Inline-Tail':'1',...(window.PipiStateSync?.needsMetadata?.()?{'X-Pipi-Chat-Metadata':'1'}:{})}});}
     catch(error){
       if(error.code==='SESSION_CHANGED'&&epoch===authEpoch){renderAuth(false);bootAfterReset();}
       throw error;
@@ -3941,6 +4085,7 @@
     if(boot.running)return boot.running;
     const epoch=authEpoch,attemptId=++bootAttemptId,gate={scope:'',controller:new AbortController(),cancelled:false};
     connection.resume();clearTimeout(bootRetryTimer);bootBlocked=false;
+    const hint=globalThis.document?.getElementById?.('connection-hint');if(hint)hint.hidden=false;
     let timer;
     const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{
       if(epoch!==authEpoch||attemptId!==bootAttemptId){reject(Object.assign(Error('会话已变化'),{stale:true}));return;}
@@ -4229,6 +4374,7 @@
   window.Pipi={savedPersonaRoute,scheduleRender,isLocalMode,blockServerOnly,localModeRouteFallback,finishChatModelGuide,continueChatModelGuide,takeChatModelGuide,uiIcon,mediaLimits,ensureMetadata:ensureInteractionMetadata,flushPendingRender:flushRender,getState:displayState,supportsMomentExclusions:()=>momentExclusions,api,apiRaw,act,receiveState,updateTyping,syncChatProgress,readImage,readProfileImage,sniffImageMime,detectAnimatedImage,decodeImageSource,encodeCanvas,supportsWebpEncode,readBlobData,uploadMedia,uploadImage,uploadImageData,uploadProfileImage,showView,goBack,afterOverlayBack,jumpToMessage,openChatMessage:jumpToMessage,preserveChatLayout:callback=>{const snapshot=captureChatLayout();callback();restoreChatLayout(snapshot);},scrollChatToBottom:(roleId,{closeTools=false}={})=>{forceBottomRole=roleId;chatScrolls.delete(roleId);if(route.name==='chat'&&route.arg===roleId){if(closeTools&&panel==='more')changeComposerMode('');scrollChat();}},replaceView:(name,arg)=>showView(name,arg,false,true),openModal,closeModal,openPage,openNestedPage,openChildDialog,closeChildDialog,closePage:closeModal,openPhoto:lightbox,actionSheet,pickFiles,openPickerSheet,confirmDialog,toast,esc,avatar,icons,refresh,setState,registerRoute:(name,renderer)=>routes.set(name,renderer)};
   window.Pipi.isPaired=()=>lastStatus?.phonePaired===true;
   window.Pipi.isReadOnly=()=>!sessionWritable();
+  window.Pipi.paintConnectionMode=paintConnectionMode;
   window.Pipi.copyText=copyText;
   window.Pipi.checkupEnvironment=checkupEnvironment;
   window.Pipi.onStateChange=onStateChange;
@@ -4440,9 +4586,9 @@
       if(grace&&fresh){
         try{await window.PipiEngine.syncState({fresh:true,suppressFailure:true});}
         catch(error){
-          const transient=error&&error.status!==401&&!error.stale&&error.name!=='AbortError'&&(error.code==='NETWORK_ERROR'||error.code==='NETWORK_TIMEOUT'||error.name==='TypeError');
+          const transient=error&&error.status!==401&&!error.stale&&error.name!=='AbortError'&&(error.code==='NETWORK_ERROR'||error.code==='NETWORK_TIMEOUT'||error.name==='TypeError'||error.status===408||error.status>=500);
           if(!transient)throw error;
-          await new Promise(resolve=>setTimeout(resolve,400));
+          await new Promise(resolve=>setTimeout(resolve,500));
           if(document.hidden||!state||!sessionWritable()||(typeof authEpoch==='number'&&authEpoch!==startEpoch))return;
           await window.PipiEngine.syncState({fresh:true});
         }
@@ -4458,30 +4604,44 @@
   }
   function wakeStateSync(reason){
     const now=Date.now();
-    lastWakeAt=now;reconnectStep=0;
     if(bootBlocked||document.hidden||!state&&!bootProblem)return Promise.resolve();
-    const started=typeof wakingStartedAt==='number'?wakingStartedAt:0;
-    if(waking){
-      if(reason==='online'&&started>0&&now-started>=1500){
-        window.PipiNetwork?.abortSync?.();
-        waking=null;
-      }else return waking;
+    window.PipiEngine?.feedVisibility?.();
+    if(wakingStartedAt&&now>=wakingStartedAt&&now-wakingStartedAt<2000){
+      // An offline transition can interrupt the first wake. Never drop the
+      // only online signal while the browser was disconnected.
+      if(!sessionWritable())scheduleConnectionRecovery();
+      return waking||Promise.resolve();
     }
-    if(typeof wakingStartedAt==='number')wakingStartedAt=now;
+    if(waking)window.PipiNetwork?.abortSync?.();
+    lastWakeAt=wakingStartedAt=now;reconnectStep=0;
+    if(typeof syncChatProgress==='function')void syncChatProgress();
+    if(typeof resumeOutbox==='function')resumeOutbox();
     reconnectScheduling=true;
     try{connection.resume();}finally{reconnectScheduling=false;}
-    const run=(async()=>{try{if(sessionWritable()){window.PipiEngine.start();await resumeStateSync({fresh:true,grace:true});}else await connection.hint(reason);}finally{scheduleConnectionRecovery();setTimeout(()=>{if(waking===run)waking=null;},0);}})();
+    const run=(async()=>{try{if(sessionWritable()){window.PipiEngine.start();void window.PipiEngine.probeFeed?.();await resumeStateSync({fresh:true,grace:true});}else await connection.hint(reason);}finally{scheduleConnectionRecovery();setTimeout(()=>{if(waking===run)waking=null;},0);}})();
     waking=run;
     return run;
   }
   window.addEventListener('online',()=>{void wakeStateSync('online');});
+  window.addEventListener('focus',()=>{void wakeStateSync('focus');});
+  navigator.connection?.addEventListener?.('change',()=>{
+    // Chrome reports the loss of the network before the offline event. Do
+    // not spend the 2s wake window on a request that cannot leave the phone.
+    if(navigator.onLine!==false||isLocalMode())void wakeStateSync('network-change');
+  });
+  let lastClockTick=Date.now();
+  setInterval(()=>{
+    const now=Date.now(),elapsed=now-lastClockTick;
+    lastClockTick=now;
+    if(elapsed>12000)void wakeStateSync('clock');
+  },5000);
   window.addEventListener('pipi:native-resume',()=>{void wakeStateSync('visible');});
   window.addEventListener('offline',()=>{if(!bootBlocked&&!(typeof isLocalMode==='function'&&isLocalMode()))void connection.hint('offline');});
   window.addEventListener('pipi-ui-saved',paintConnectionMode);
   window.addEventListener('pipi-ui-dirty',paintConnectionMode);
   window.addEventListener('pipi-cache-cleared',event=>{if(sessionScope&&(!event.detail?.scope||event.detail.scope===sessionScope))renderAuth(false);});
   window.addEventListener('pipi:route-change',()=>{window.PipiEngine?.watchPending();scheduleConnectionRecovery({reset:true});});
-  document.addEventListener('visibilitychange',()=>{window.PipiEngine?.watchPending();if(document.hidden)scheduleConnectionRecovery();else{void wakeStateSync('visible');showShellUpdateHint();}});
+  document.addEventListener('visibilitychange',()=>{window.PipiEngine?.feedVisibility?.();window.PipiEngine?.watchPending();if(document.hidden)scheduleConnectionRecovery();else{void wakeStateSync('visible');showShellUpdateHint();}});
   setInterval(async()=>{
     if(!state||document.hidden||!sessionWritable()||bootBlocked)return;
     window.PipiEngine?.recoverStaleFeed?.();

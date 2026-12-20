@@ -122,10 +122,10 @@ test('1C durable voice and offline submission survive without writing credential
     assert.equal(f.storage.get(id).audio,audio);assert.equal(f.storage.get(id).phase,'queued');cleared=true;
   });
   assert.equal(saved,false);assert.equal(cleared,true);assert.equal(f.requests.length,0);
-  const after=page(f.storage);after.deliver(1);await turn();
+  const after=page(f.storage);after.context.navigator={onLine:false};after.deliver(1);await turn();
   assert.equal(after.requests.length,0);
   const row=after.context.failedSends.get(id);
-  assert.deepEqual([row.phase,row.audio,row.durationMs,row.quote],['unknown',audio,1400,'voice-quote']);
+  assert.deepEqual([row.phase,row.audio,row.durationMs,row.quote],['queued',audio,1400,'voice-quote']);
   assert.doesNotMatch(JSON.stringify(row),/cookie|apiKey|authorization/i);
 });
 test('1C storage failure never calls the draft clearing callback and never posts',async()=>{

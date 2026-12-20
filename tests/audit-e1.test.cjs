@@ -226,7 +226,8 @@ test('E1 手动文字、带配图决策、自动发圈和评论共用人设和�
     S.message(s,role,'user',privateText);
     assert.equal(await P.run({...ctx,kind:'moment',modelApi:undefined,now:ctx.clock}),shownProse);
     requests.push(f.requests[0].messages);
-    await Life.publishManualMoment(ctx);assert.equal(s.moments.at(-1).content,shownProse);
+    // Use different days so both paths actually publish the long-form fixture.
+    await Life.publishManualMoment({...ctx,clock:()=>ctx.now-86400000});assert.equal(s.moments.at(-1).content,shownProse);
     assert.equal((await Life.runNow(ctx)).status,'published');assert.equal(s.moments.at(-1).content,shownProse);
     const m=s.moments.at(-1);m.comments.push({id:S.id(),authorId:'me',content:'你看到了吗',createdAt:ctx.now});
     await Life.respondComments(ctx);assert.equal(m.comments[1].content,shownProse);

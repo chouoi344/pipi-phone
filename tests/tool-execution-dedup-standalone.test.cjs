@@ -221,11 +221,11 @@ test('真实产品路径：下一轮以新callId和不同键序重复同一转�
   assert.equal(results.length,2);assert.equal(results[0].id,results[1].id);
 });
 
-function batch(at,alternate=false){
+function batch(at,alternate=false,text='看云'){
   const call=(name,args)=>({id:name+(alternate?'-next':'-first'),type:'function',function:{name,arguments:JSON.stringify(args)}});
   return tools(
     call('send_transfer',alternate?{amountCents:100,note:'饭钱'}:{amountYuan:1,note:'饭钱'}),
-    call('post_moment',alternate?{text:'看云',images:[],visibility:'all'}:{text:'看云'}),
+    call('post_moment',alternate?{text,images:[],visibility:'all'}:{text}),
     call('future_task',{action:'create',note:'浇花',userRequested:false,schedule:{type:'once',at:alternate?new Date(at).toISOString():at}})
   );
 }
@@ -251,8 +251,163 @@ test('等价重放只执行一次，独立消息能再转账和发帖，同一�
 
 test('同批等价参数只产生一笔交易和一条任务，保留原有发帖顺序',async t=>{
   const at=Date.now()+3600000;
-  const f=await fixture(t,(_,round)=>round===1?tools(...batch(at).tool_calls,...batch(at,true).tool_calls):answer());
+  const f=await fixture(t,(_,round)=>round===1?tools(...batch(at).tool_calls,...batch(at,true,'看海').tool_calls):answer());
   assert.deepEqual(stats(await f.finish(await f.send())),{transactions:1,posts:2,jobs:1});
+  assert.deepEqual(f.state().moments.map(m=>m.content),['看云','看海']);
+});
+
+test('同批等价参数只产生一笔交易、一条动态和一条任务',async t=>{
+  const at=Date.now()+3600000;
+  const f=await fixture(t,(_,round)=>round===1?tools(...batch(at).tool_calls,...batch(at,true).tool_calls):answer());
+  assert.deepEqual(stats(await f.finish(await f.send())),{transactions:1,posts:1,jobs:1});
+});
+
+const post=(id,text,images)=>call(id,'post_moment',{text,images});
+const scene='树影落在鞋尖。';
+test('照片仍在生成时插话，新队列复用同一轮的动态和付款，保留另一条不同的动态',async t=>{
+  const media=holdMedia(t);
+  const f=await fixture(t,(_,round)=>round===1?tools(dinner,post('post',scene),photo,voice):
+    round===2?tools(post('again','[轻笑]'+scene),{...dinner,id:'again-meal'},post('second','湖边起风了。')):answer(),withMedia);
+  try{
+    await f.send('转饭钱，发一条朋友圈，再拍一张花园。');
+    await until(()=>media.speak.mock.callCount()&&media.image.mock.callCount(),'等待语音和照片');
+    const id=await f.send('再发一条不同的朋友圈。');
+    await until(()=>f.requests.length>=2,'重组回复');
+    media.release();
+    const s=await f.finish(id),run=f.runFor(id);
+    assert.ok(run.actionTurnId&&run.actionTurnId!==id);
+    assert.deepEqual(s.moments.map(m=>m.content),[scene,'湖边起风了。']);
+    assert.deepEqual(s.wallet.transactions.map(row=>row.amountCents),[300]);
+    assert.equal(s.messages.filter(m=>m.type==='transfer').length,1);
+    assert.equal(media.image.mock.callCount(),1);
+  }finally{media.release();}
+});
+
+test('错误类型的语音情绪、图片描述和评论正文不妨碍同批转账和发帖',async t=>{
+  const f=await fixture(t,(_,n)=>n===1?tools(
+    dinner,call('v','send_voice',{text:'测试',emotion:5}),
+    call('p','send_photo',{mode:'scene',description:5}),
+    call('c','comment_moment',{momentId:'1',text:5}),post('ok',scene)
+  ):answer(),withMedia);
+  const s=await f.finish(await f.send('转账并发一条朋友圈。'));
+  assert.deepEqual(s.wallet.transactions.map(row=>row.amountCents),[300]);
+  assert.deepEqual(s.moments.map(m=>m.content),[scene]);
+  assert.deepEqual(receipts(f).map(r=>r.ok),[true,false,false,false,true]);
+});
+
+for(const [label,first,second,crossStep] of [
+  ['不同编号',post('a',scene),post('b',scene)],
+  ['缺少编号',post(undefined,scene),post(undefined,scene)],
+  ['清洗后同文',post('a',scene),post('b',' [轻笑]'+scene)],
+  ['跨步清洗后同文',post('a',scene),post('b','[轻笑]'+scene),true],
+])test('发帖只写一条并复用原收据 '+label,async t=>{
+  const f=await fixture(t,(_,n)=>n===1?(crossStep?tools(first):tools(first,second)):n===2&&crossStep?tools(second):answer());
+  const s=await f.finish(await f.send('发一条朋友圈吧。'));
+  assert.deepEqual(s.moments.map(m=>m.content),[scene]);
+  assert.equal(E.data(s).actions.length,1);
+  assert.deepEqual(receipts(f).map(r=>r.momentId),[s.moments[0].id,s.moments[0].id]);
+});
+
+test('发帖调用编号相同仍保留两条不同的动态',async t=>{
+  const f=await fixture(t,(_,n)=>n===1?tools(post('same',scene),post('same','遇到了一只猫。')):answer());
+  const s=await f.finish(await f.send('发两条朋友圈吧。'));
+  assert.deepEqual(s.moments.map(m=>m.content),[scene,'遇到了一只猫。']);
+});
+
+const imageA='/api/media/'+'a'.repeat(64)+'.png',imageB='/api/media/'+'b'.repeat(64)+'.png';
+function publicPhotos(s){
+  R.apply(s,'selfie',{enabled:true,autoMomentsPhoto:true});
+  s.engine.data.actions.roleMedia=['first','alias','next'].map(id=>({
+    id,roleId:s.roles[0].id,publicEligible:true,image:id==='next'?imageB:imageA,prompt:'树影',createdAt:Date.now()
+  }));
+}
+test('发帖同图不同媒体编号只发一条，同文不同图可分别发布',async t=>{
+  const f=await fixture(t,(_,n)=>n===1?tools(post('1',scene,['first']),post('2',scene,['alias']),post('3',scene,['next'])):answer(),publicPhotos);
+  const s=await f.finish(await f.send('发朋友圈，带上照片。'));
+  assert.deepEqual(s.moments.map(m=>m.images),[[imageA],[imageB]]);
+  assert.equal(E.data(s).actions.length,2);
+});
+test('发帖一条内同编号和同图别名只显示一次，保留首次顺序',async t=>{
+  const f=await fixture(t,(_,n)=>n===1?tools(post('1',scene,['next','first','first','alias'])):answer(),publicPhotos);
+  const s=await f.finish(await f.send('发朋友圈，带上照片。'));
+  assert.deepEqual(s.moments.map(m=>m.images),[[imageB,imageA]]);
+  assert.equal(s.moments[0].image,imageB);
+});
+
+test('邀请发圈回执丢失后同请求不再调用模型，下一次新邀请正常',async t=>{
+  const Runtime=require('../lib/engine/runtime.cjs'),create=Runtime.create;
+  let runtime;
+  t.mock.method(Runtime,'create',options=>runtime=create(options));
+  const f=await fixture(t,(_,n)=>({role:'assistant',content:'公园见闻第'+n+'篇。'}));
+  const invite=async requestId=>{
+    await f.request('/api/moments/generate',{roleId:f.roleId,requestId});
+    await until(()=>!runtime.isBusy(f.roleId),'邀请完成');
+  };
+  const id=randomUUID();
+  await invite(id);
+  await invite(id);
+  assert.equal(f.requests.length,1);
+  assert.equal(f.state().moments.length,1);
+  await invite(randomUUID());
+  assert.equal(f.requests.length,2);
+  assert.deepEqual(f.state().moments.map(m=>m.content),['公园见闻第1篇。','公园见闻第2篇。']);
+});
+
+test('邀请仍在生成时重试复用该请求，生成失败后可用原编号再试',async t=>{
+  const Runtime=require('../lib/engine/runtime.cjs'),create=Runtime.create;
+  let runtime,held;
+  t.mock.method(Runtime,'create',options=>runtime=create(options));
+  const f=await fixture(t,(_,n,res)=>{
+    if(n===1){held=res;return;}
+    return {role:'assistant',content:'云散了。'};
+  });
+  const requestId=randomUUID(),invite=()=>f.request('/api/moments/generate',{roleId:f.roleId,requestId});
+  await invite();await until(()=>held,'邀请进入生成');
+  try{await invite();assert.equal(f.requests.length,1);}
+  finally{held.writeHead(400);held.end('{}');}
+  await until(()=>!runtime.isBusy(f.roleId),'邀请失败');
+  assert.equal(f.state().moments.length,0);
+  await invite();await until(()=>!runtime.isBusy(f.roleId),'重试成功');
+  assert.deepEqual(f.state().moments.map(m=>m.content),['云散了。']);
+});
+
+const comment=(id,momentId,text='水面好平静。')=>call(id,'comment_moment',{momentId,text});
+const quote=(id,target,text='好呀，明天见。')=>call(id,'reply_quote',{...target,text});
+const pat=id=>call(id,'pat_user',{onlyPat:true});
+const posts=s=>{for(const content of ['湖边','江边'])S.apply(s,'moment.create',{content});};
+test('同批评论按真实动态和可见正文去重，保留不同目标和不同评论',async t=>{
+  const f=await fixture(t,(_,n)=>n===1?tools(comment('a',1),comment('b','#1'),comment('c','动态 #1','[轻笑]水面好平静。'),
+    comment('d','2'),comment('e','1','风也停了。')):answer(),posts);
+  const s=await f.finish(await f.send('评论一下我的朋友圈。'));
+  assert.deepEqual(s.moments.map(m=>m.comments.map(c=>c.content)),[['水面好平静。','风也停了。'],['水面好平静。']]);
+  assert.equal(E.data(s).actions.length,3);
+});
+test('同批引用按原消息和可见回复去重，保留同文不同目标',async t=>{
+  const f=await fixture(t,(_,n)=>n===1?tools(quote('a',{target:'latest'}),quote('b',{target:'latest'}),
+    quote('c',{targetSnippet:'今天约好了'}),quote('d',{targetSnippet:'上周约好了'})):answer(),
+  s=>S.message(s,s.roles[0],'user','上周约好了'));
+  const id=await f.send('今天约好了，请引用回复。'),s=await f.finish(id);
+  assert.deepEqual(s.messages.filter(m=>m.meta?.quote).map(m=>m.meta.quote.messageId),[id,s.messages[0].id]);
+});
+for(const [text,expected] of [['只拍一下',1],['请拍我两下',2],['别拍两下，只拍一下',1]])test('同批拍一拍按当前请求次数执行，下一轮可再拍 '+text,async t=>{
+  const f=await fixture(t,(_,n)=>n===1?tools(pat('a'),pat('b'),pat('c')):tools(pat('again')));
+  const count=s=>s.messages.filter(m=>m.meta?.kind==='pat').length;
+  assert.equal(count(await f.finish(await f.send(text))),expected);
+  assert.equal(count(await f.finish(await f.send('再拍一下'))),expected+1);
+});
+test('明确要求评论和引用各两次，等价目标仍按要求保留两份',async t=>{
+  const f=await fixture(t,(_,n)=>n===1?tools(comment('a',1),comment('b','#1'),comment('c',1),
+    quote('d',{target:'latest'}),quote('e',{target:'latest'}),quote('f',{target:'latest'})):answer(),posts);
+  const s=await f.finish(await f.send('请评论两次朋友圈，再引用回复两次。'));
+  assert.equal(s.moments[0].comments.length,2);
+  assert.equal(s.messages.filter(m=>m.meta?.quote).length,2);
+});
+
+test('明确要求两次评论，分两步执行并重放也只有两条',async t=>{
+  const f=await fixture(t,(_,n)=>n<=3?tools(comment('step'+n,n===1?1:'#1')):answer(),posts);
+  const s=await f.finish(await f.send('请在第一条朋友圈发两条评论。'));
+  assert.equal(s.moments[0].comments.length,2);
+  assert.equal(E.data(s).actions.length,2);
 });
 
 test('提交转账、发帖、日程后用户插话，重组回复不重复执行',async t=>{

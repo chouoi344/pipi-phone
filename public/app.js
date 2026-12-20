@@ -3267,7 +3267,9 @@
     if(!sessionConfirmed)return localMode==='offline'&&cachedBinding?.ready?.includes(route.arg);
     return sessionWritable()||localMode==='offline';
   }
-  function onlineForChat(){return sessionWritable()&&(isLocalMode()||globalThis.navigator?.onLine!==false);}
+  function onlineForChat(){
+    return sessionWritable()&&(isLocalMode()||globalThis.navigator?.onLine!==false||connection.getState().recentSuccess);
+  }
   async function outboxStore(binding,command){
     if(!binding||binding.namespace!==outboxBinding()?.namespace)throw Object.assign(Error('登录或聊天资料已变化，请核对消息。'),{stale:true});
     command.namespace=binding.namespace;
@@ -3344,7 +3346,8 @@
   function resumeOutbox(){
     const binding=outboxBinding();
     if(!binding)return;
-    const key=binding.namespace+onlineForChat();
+    // No state snapshot may arrive while offline. Check receipts again on recovery.
+    const key=binding.namespace+onlineForChat()+':'+connection.offlineEpoch;
     if(binding.mode==='server'&&sessionConfirmed&&typeof state?.settings?.ai?.assign?.chat==='string'){
       const ai=state.settings.ai,status=window.PipiChatReadiness?.status;
       const ready=state.roles.filter(r=>!r.permissions?.blocked&&typeof status==='function'&&status(r.personaModel&&r.rolePersonaId&&r.modelId?{...ai,assign:{...ai.assign,chat:r.modelId}}:ai)?.ready).map(r=>r.id);
@@ -3473,7 +3476,11 @@
           if(!error.conflict&&active()&&!pending?.observed)failedSends.set(requestId,record);
         }
       }
-      if(!pending?.observed)toast(!record&&!previous&&!err.conflict?'本机存储不可用或空间不足，消息未发送。':err.message);
+      if(!pending?.observed){
+        const network=err.code==='NETWORK_ERROR'||err.code==='NETWORK_TIMEOUT'||err.code==='OFFLINE_READ_ONLY';
+        if(network&&failedSends.has(requestId))toast('发送未确认，消息仍保存在本机。联网后请手动重新发送。');
+        else toast(!record&&!previous&&!err.conflict?'本机存储不可用或空间不足，消息未发送。':err.message);
+      }
       return false;
     }finally{
       preparingSends.delete(requestId);
@@ -3483,7 +3490,11 @@
   }
   function openFailedSend(requestId){
     const item=failedSends.get(requestId);
-    const current=()=>item&&failedSends.get(requestId)===item&&!pendingSends.has(requestId)&&route.name==='chat'&&route.arg===item.roleId;
+    // Reconnecting can reload the same durable row as a new object.
+    const current=()=>{
+      const row=failedSends.get(requestId);
+      return item&&(row===item||item.stamp&&row?.stamp===item.stamp)&&!pendingSends.has(requestId)&&route.name==='chat'&&route.arg===item.roleId;
+    };
     if(!current())return;
     const remove=async()=>{
       try{await outboxStore(outboxBinding(),{op:'remove',roleId:item.roleId,id:requestId});}catch{toast('未能移除这条记录，请稍后重试。');return;}
@@ -3495,15 +3506,24 @@
     const retry=(next=item,form)=>{
       if(!current())return;
       if(typeof sessionWritable!=='function')return;
-      if(!onlineForChat()){hintOfflineWrite();return;}
       if(typeof submitOutgoing!=='function')return;
-      return withChatModel(()=>current()&&form?.isConnected!==false,()=>{
+      const send=()=>withChatModel(()=>current()&&form?.isConnected!==false,()=>{
         if(stale()){toast('聊天资料已恢复，请核对后重新填写。');return false;}
         return submitOutgoing(next,()=>{
           if(form)closeModal(false);
           view.querySelector('[data-chat-key="failed:'+requestId+'"]')?.remove();
         },item);
       },Boolean(form));
+      if(sessionWritable()&&(isLocalMode()||localMode==='online'&&globalThis.navigator?.onLine!==false))return send();
+      if(bootBlocked)return false;
+      const epoch=authEpoch,opened=route;
+      return connection.probe('retry').then(result=>{
+        if(epoch!==authEpoch||route!==opened||!current())return false;
+        if(result.status!==200||result.data?.authenticated!==true||result.data.appSessionScope!==sessionScope||!onlineForChat()){
+          toast('发送未确认，消息仍保存在本机。联网后请手动重新发送。');return false;
+        }
+        return send();
+      });
     };
     const edit=()=>{
       if(!current())return;
@@ -3623,10 +3643,14 @@
   }
   function scheduleConnectionRecovery({reset=false}={}){
     if(reconnectScheduling)return;
-    if(sessionWritable()){reconnectStep=0;return;}
+    // A suspect session may still write, but its event stream can be paused.
+    if(sessionConfirmed&&localMode==='online'){reconnectStep=0;return;}
     if(!state&&!bootProblem)return;
     const info=connection.getState();
     if(bootBlocked||document.hidden){if(info.retryAt!==null)connection.pause();return;}
+    if(info.state==='offline'&&navigator.onLine===false&&!isLocalMode())return;
+    // Ordinary failures start their own immediate probe after notifying us.
+    if(info.state==='suspect'&&(info.reason==='network-error'||info.reason==='network-timeout'))return;
     if(boot.running||info.probing||info.retryAt!==null&&!reset)return;
     if(reset)reconnectStep=0;
     if(!reconnectStep)reconnectWake=lastWakeAt>0&&Date.now()-lastWakeAt<=3000;

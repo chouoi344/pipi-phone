@@ -298,7 +298,7 @@ for(const edit of [false,true])test('D2 F-21/F-23 Chrome 离线重连、恢复�
   await badge.click();await shot('retry-old');
   await loc('[data-sheet="0"]').evaluate(el=>{el.click();el.click();});
   await page.waitForFunction(id=>Pipi.getState().messages.some(m=>m.id===id&&m.status==='sent'),f.old.id);
-  assert.deepEqual(retries,[{messageId:f.old.id,retryContext:'original',expectedFailureId:f.old.id}]);
+  assert.deepEqual(retries,[{messageId:f.old.id,roleId:f.roleId,retryContext:'original',expectedFailureId:f.old.id}]);
   assert.equal(calls.length,1);assert.equal(JSON.stringify(calls[0]).includes(changed),false);
   const failed=loc('[data-failed-send]'),unsure='断线时未确认的消息',draft='恢复前写的草稿';
   await page.route(f.base+'/api/chat',route=>route.abort('internetdisconnected'),{times:1});

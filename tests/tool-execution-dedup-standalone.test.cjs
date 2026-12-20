@@ -17,7 +17,7 @@ async function until(check,label){
   while(Date.now()<deadline){const value=check();if(value)return value;await wait(10);}
   throw new Error('等待隔离产品路径超时：'+label);
 }
-async function fixture(t,respond){
+async function fixture(t,respond,configure){
   const old=process.env.ALLOW_PRIVATE_PROVIDERS;process.env.ALLOW_PRIVATE_PROVIDERS='1';
   const requests=[];
   const upstream=http.createServer(async(req,res)=>{
@@ -36,6 +36,7 @@ async function fixture(t,respond){
     state.settings.ai.sources=[{id:'fixture',name:'本机固定协议',baseUrl:'http://127.0.0.1:'+upstream.address().port+'/v1',key:'synthetic-loopback-key',builtin:false}];
     state.settings.ai.models=[{id:'fixture',sourceId:'fixture',model:'fixture',kind:'chat',capabilities:['text','tool_use'],maxContextTokens:128000,timeoutSeconds:2,temperature:null,maxTokens:null,extraBody:{}}];
     state.settings.ai.assign={chat:'fixture',chatFallbacks:[],compress:'',caption:'',stt:'',tts:'',image:'',embedding:''};
+    configure?.(state);
     return state;
   };
   const app=createApp({dataDir,initialState,host:'127.0.0.1',port:0});await app.listen();
@@ -54,11 +55,141 @@ async function fixture(t,respond){
   await request('/api/setup',{password:PASSWORD,displayName:'隔离工具测试'});
   const state=()=>FixtureState.readState(app.db),roleId=state().roles[0].id;
   const runFor=id=>Object.values(state().engine.data.execution?.runs||{}).find(run=>run.targetId===id);
-  async function send(){return (await request('/api/chat',{roleId,text:'请按固定协议执行虚拟转账',requestId:randomUUID()})).messageId;}
+  async function send(text='请按固定协议执行虚拟转账'){return (await request('/api/chat',{roleId,text,requestId:randomUUID()})).messageId;}
   async function finish(id,status='completed'){return until(()=>{const run=runFor(id);if(run?.status==='failed'&&status!=='failed')throw new Error(run.error);return run?.status===status&&state();},status);}
   return {request,state,requests,roleId,send,finish,runFor};
 }
 function observations(state){return {transactions:state.wallet.transactions.map(row=>({id:row.id,amountCents:row.amountCents,roleId:row.roleId})),actions:state.engine.data.execution.actions.map(row=>({id:row.id,callId:row.callId,status:row.status,resultId:row.result?.id}))};}
+
+const call=(id,name,args)=>({id,type:'function',function:{name,arguments:JSON.stringify(args)}});
+const dinner=call('meal','send_transfer',{amountYuan:3,note:'晚饭'});
+const breakfast=call('breakfast','send_transfer',{amountYuan:6,note:'早餐'});
+const receipts=f=>f.requests.at(-1).messages.filter(m=>m.role==='tool').map(m=>JSON.parse(m.content));
+function withMedia(state){
+  state.roles[0].voiceMode='only_tool';
+  const ai=state.settings.ai;
+  for(const kind of ['tts','image']){
+    ai.models.push({...ai.models[0],id:kind,kind,capabilities:[],voice:'test'});
+    ai.assign[kind]=kind;
+  }
+  for(const id of ['voice','selfie'])R.apply(state,id,{enabled:true});
+}
+const voice=call('voice','send_voice',{text:'你在听吗？'});
+const photo=call('photo','send_photo',{mode:'scene',description:'蓝天下的花园'});
+function holdMedia(t){
+  const P=require('../lib/providers.cjs'),gate=Promise.withResolvers();
+  const speak=t.mock.method(P,'speak',async()=>{await gate.promise;return 'data:audio/wav;base64,AQID';});
+  const image=t.mock.method(P,'generateImage',async(_s,_p,options)=>{
+    options.beforeRequest?.();await gate.promise;
+    return 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWVQAAAAASUVORK5CYII=';
+  });
+  return {speak,image,release:gate.resolve};
+}
+for(const newIds of [false,true])test('转账后拍照和语音尚未完成，插话后同一笔钱和同一张图都只发一次，换编号='+newIds,async t=>{
+  const media=holdMedia(t);
+  const again=[dinner,photo].map(tool=>newIds?{...tool,id:tool.id+'-again'}:tool);
+  const f=await fixture(t,(_,round)=>round===1?tools(dinner,photo,voice):round===2?tools(...again):answer(),withMedia);
+  try{
+    await f.send('给我发一笔饭钱，再拍一张花园吧。');
+    await until(()=>media.speak.mock.callCount()&&media.image.mock.callCount(),'等待语音和照片');
+    const id=await f.send('谢谢你啦。');
+    await until(()=>f.requests.length>=2,'重组回复');
+    media.release();
+    await f.finish(id);
+    await until(()=>!Object.values(E.data(f.state()).runs).some(r=>r.photoJobs?.some(j=>j.status==='pending')),'照片完成');
+    const s=f.state();
+    assert.deepEqual([s.wallet.roleBalances[f.roleId],s.wallet.transactions.length,s.messages.filter(m=>m.type==='transfer').length,
+      media.image.mock.callCount(),s.messages.filter(m=>m.type==='image').length],[99700,1,1,1,1]);
+    // Simulate a later continuation failure on an isolated SQLite snapshot.
+    // Both receipts must stay available as long as this target can retry.
+    s.messages.find(m=>m.id===id).status='error';
+    const run=Object.values(E.data(s).runs).find(r=>r.targetId===id);
+    run.status='failed';
+    E.pruneHistory(s,Date.now()+8*86400000);
+    const ctx={getState:()=>s,roleId:f.roleId,executionId:run.id,mutate:fn=>({value:fn(s)})};
+    for(const {function:fn} of again){
+      await E.execute(fn.name,JSON.parse(fn.arguments),ctx,()=>assert.fail('重试不应重新执行 '+fn.name));
+    }
+  }finally{media.release();}
+});
+
+for(const replay of [false,true])test('语音阻塞时插话，已扣款的卡片不会丢失或假报显示，重复转账='+replay,async t=>{
+  const media=holdMedia(t);
+  const f=await fixture(t,(_,round)=>round===1?{...tools(dinner,voice),content:'给你转过去啦。'}:round===2&&replay?tools(dinner):answer(),withMedia);
+  try{
+    const id=await f.send('给我发一笔饭钱。');
+    await until(()=>media.speak.mock.callCount(),'等待语音');
+    const mid=f.state(),tx=mid.wallet.transactions[0];
+    assert.equal(tx.amountCents,300);
+    assert.equal(mid.messages.filter(m=>m.type==='transfer').length,0);
+    const history=require('../lib/engine/tool-history.cjs').messages(mid,mid.messages.find(m=>m.id===id));
+    const next=await f.send('谢谢你啦。');
+    media.release();
+    const s=await f.finish(next);
+    assert.deepEqual(s.messages.filter(m=>m.type==='transfer').map(m=>m.meta.transactionId),[tx.id]);
+    assert.equal(s.wallet.roleBalances[f.roleId],99700);
+    assert.doesNotMatch(JSON.stringify(history),/卡片已显示/);
+    const note=E.recoveryNote(mid,Object.values(E.data(mid).runs)[0].id);
+    assert.match(note,/卡片显示情况未确认/);
+    assert.doesNotMatch(note,/卡片已显示/);
+  }finally{media.release();}
+});
+
+for(const retry of [false,true])test('支付跨步复用编号或失败重试时换金额，不能拿到旧成功回执，重试='+retry,async t=>{
+  const f=await fixture(t,(_,round,res)=>{
+    if(round===1)return tools(dinner);
+    if(round===2&&retry){res.writeHead(400);res.end('{}');return;}
+    if(round===(retry?3:2))return tools(retry?breakfast:{...breakfast,id:dinner.id});
+    return answer();
+  });
+  const messageId=await f.send('发一笔晚饭钱。');
+  if(retry){await f.finish(messageId,'failed');await f.request('/api/chat/retry',{messageId});}
+  const s=await f.finish(messageId),result=receipts(f).at(-1);
+  assert.deepEqual(s.wallet.transactions.map(row=>row.amountCents),[300]);
+  assert.equal(result.ok,false,JSON.stringify(result));
+  assert.equal(result.code,'TOOL_CONFLICT');
+  assert.match(result.error,/已完成.*未执行/);
+});
+
+for(const changed of ['id','action'])test('处理来款复用调用编号，变更交易或收退方向不能假报成功 '+changed,async t=>{
+  const ids=[];
+  const f=await fixture(t,(_,round)=>round<=2?tools(call('settle','handle_payment',{
+    id:ids[round===2&&changed==='id'?1:0],action:round===2&&changed==='action'?'return':'receive'
+  })):answer(),s=>{
+    s.wallet.balanceCents=1000;
+    for(const note of ['午饭','晚饭'])ids.push(require('../lib/engine/actions.cjs').transfer(s,s.roles[0].id,
+      {type:'transfer',amountCents:300,note},'user',R.values(s,'actions')).id);
+  });
+  const s=await f.finish(await f.send('请收午饭钱。'));
+  assert.deepEqual(s.wallet.transactions.map(row=>row.status),['received','pending']);
+  assert.deepEqual(receipts(f).map(row=>row.ok),[true,false]);
+});
+
+test('重放旧转账用过的新编号也不能再拿来换金额扣款',async t=>{
+  const f=await fixture(t,(_,round)=>round===1?tools(dinner,{...dinner,id:breakfast.id}):round===2?tools(breakfast):answer());
+  const s=await f.finish(await f.send('只发一笔晚饭钱。'));
+  assert.deepEqual(s.wallet.transactions.map(row=>row.amountCents),[300]);
+  assert.equal(receipts(f).at(-1).code,'TOOL_CONFLICT');
+});
+
+test('用户要求分两笔转账，两步各扣一次，各有自己的卡片和回执',async t=>{
+  const f=await fixture(t,(_,round)=>round===1?tools(dinner):round===2?tools(breakfast):answer());
+  const s=await f.finish(await f.send('请分两笔转，晚饭三元，早餐六元。'));
+  assert.deepEqual(s.wallet.transactions.map(row=>row.amountCents),[300,600]);
+  assert.equal(new Set(s.wallet.transactions.map(row=>row.requestId)).size,2);
+  assert.equal(s.wallet.roleBalances[f.roleId],99100);
+  assert.deepEqual(s.messages.filter(m=>m.type==='transfer').map(m=>m.meta.transactionId),s.wallet.transactions.map(row=>row.id));
+  assert.deepEqual(receipts(f).map(row=>[row.ok,row.amountYuan]),[[true,3],[true,6]]);
+});
+
+test('同批两笔等额转账，下一步换编号和备注重放时不追加扣款',async t=>{
+  const f=await fixture(t,(_,round)=>round<=2?tools(...['午饭','晚饭'].map(note=>
+    call(note+round,'send_transfer',{amountYuan:5,note:note+round}))):answer());
+  const s=await f.finish(await f.send('午饭和晚饭各转五元。'));
+  assert.deepEqual(s.wallet.transactions.map(t=>t.note),['午饭1','晚饭1']);
+  assert.equal(s.wallet.roleBalances[f.roleId],99000);
+  assert.equal(s.messages.filter(m=>m.type==='transfer').length,2);
+});
 
 test('真实产品路径：同批不同callId、参数键序不同的相同转账只执行一次',async t=>{
   const f=await fixture(t,(_,round)=>round===1?tools(transfer('intent-one'),transfer('intent-two',reordered)):answer());

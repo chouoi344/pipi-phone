@@ -54,17 +54,17 @@ test('历史人设开场白保留在备份里，直接建好友和手动改名�
 
 test('native profile: avatar pats distinguish self/contact; star and pat settings survive partial saves and restart',async t=>{
   const f=await fixture(t),initial=await f.state(),roleId=initial.roles[0].id,otherId=initial.roles[1].id;
-  ok(await f.action('message.pat',{roleId}));
+  ok(await f.action('message.pat',{requestId:randomUUID(),roleId}));
   assert.equal((await f.state()).messages.at(-1).content,`我拍了拍“${initial.roles[0].name}”`);
   ok(await f.action('profile.save',{patText:'肩膀'}));
   ok(await f.action('profile.save',{bio:'保留拍一拍设置'}));
   ok(await f.action('role.save',{id:roleId,starred:true}));
   ok(await f.action('role.save',{id:roleId,remark:'星标朋友'}));
-  ok(await f.action('message.pat',{roleId,target:'self'}));
+  ok(await f.action('message.pat',{requestId:randomUUID(),roleId,target:'self'}));
   let s=await f.state();assert.equal(s.messages.at(-1).content,'我拍了拍自己的肩膀');assert.equal(s.messages.at(-1).sender,'system');assert.equal(s.messages.at(-1).roleId,roleId);
   assert.equal(s.roles.find(r=>r.id===roleId).starred,true);assert.equal(s.roles.find(r=>r.id===otherId).starred,false);
-  ok(await f.action('message.pat',{roleId,target:'contact'}));assert.equal((await f.state()).messages.at(-1).content,'我拍了拍“星标朋友”');
-  const before=await f.state();for(const payload of [{roleId,target:'other'},{roleId:'missing',target:'self'}]){rejected(await f.action('message.pat',payload));assert.deepEqual(await f.state(),before);}
+  ok(await f.action('message.pat',{requestId:randomUUID(),roleId,target:'contact'}));assert.equal((await f.state()).messages.at(-1).content,'我拍了拍“星标朋友”');
+  const before=await f.state();for(const payload of [{roleId,target:'other'},{roleId:'missing',target:'self'}]){rejected(await f.action('message.pat',{...payload,requestId:randomUUID()}));assert.deepEqual(await f.state(),before);}
   rejected(await f.action('role.save',{id:roleId,starred:'true'}));rejected(await f.action('profile.save',{patText:'x'.repeat(101)}));assert.deepEqual(await f.state(),before);
   await f.restart();ok(await f.request('/api/login',{password:PASSWORD}));assert.deepEqual(await f.state(),before);
   const saved=await backup(f);ok(await f.action('profile.save',{patText:''}));ok(await f.action('role.save',{id:roleId,starred:false}));ok(await f.request('/api/restore',{backup:saved,confirm:true}));
@@ -518,7 +518,7 @@ test('native conversation deletion clears chat, returns open payments and keeps 
   ok(await f.action('wallet.transfer',{roleId,amountCents:100,type:'transfer',requestId:randomUUID()}));
   ok(await f.action('conversation.mute',{roleId,muted:true}));
   const before=await f.state();
-  ok(await f.action('conversation.delete',{roleId}));
+  ok(await f.action('conversation.delete',require('./fixtures/action-drafts.cjs').conversation(before,roleId)));
   let after=await f.state();
   assert.equal(after.messages.some(x=>x.roleId===roleId),false);
   const role=after.roles.find(x=>x.id===roleId);assert.ok(role);assert.equal(role.hidden,true);assert.equal(role.unread,0);assert.equal(role.muted,true);
@@ -601,7 +601,7 @@ test('favorited voice keeps source across conversation deletion, backup and repl
   const f=await fixture(t),m=await mock(t);await configure(f,m,'stt');await configure(f,m,'chat');const roleId=f.initial.roles[0].id;
   const payload={roleId,audio:wavFixture(),durationMs:900,requestId:randomUUID()};ok(await chat(f,'/api/chat',payload));
   let s=await f.state();const voice=s.messages.find(x=>x.roleId===roleId&&x.type==='voice'),reference=voice.meta.audio;ok(await f.action('message.favorite',{id:voice.id}));
-  ok(await f.action('conversation.delete',{roleId}));s=await f.state();const favorite=s.favorites.find(x=>x.meta?.audio===reference);assert.ok(favorite);assert.ok(!favorite.messageId);assert.equal(favorite.meta.transcript,'MOCK_VOICE_TRANSCRIPT');await checkMedia(f,reference,payload.audio,'wav');
+  ok(await f.action('conversation.delete',require('./fixtures/action-drafts.cjs').conversation(s,roleId)));s=await f.state();const favorite=s.favorites.find(x=>x.meta?.audio===reference);assert.ok(favorite);assert.ok(!favorite.messageId);assert.equal(favorite.meta.transcript,'MOCK_VOICE_TRANSCRIPT');await checkMedia(f,reference,payload.audio,'wav');
   assert.equal((await f.request('/api/chat',payload)).status,409);assert.equal((await f.state()).messages.some(x=>x.roleId===roleId),false,'replay cannot resurrect deleted conversation');
   assert.equal((await f.request('/api/chat',{...payload,audio:wavFixture(42)})).status,409);
   const saved=await backup(f);ok(await f.request('/api/restore',{backup:saved,confirm:true}));assert.equal((await f.state()).favorites.find(x=>x.id===favorite.id).meta.audio,reference);await checkMedia(f,reference,payload.audio,'wav');

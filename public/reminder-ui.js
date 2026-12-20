@@ -183,7 +183,7 @@
     const title=job?'编辑提醒':'新建提醒';
     const zone=timezone();
     const zoneLabel=window.PipiEngine?.timezoneLabel?.(zone)||zone;
-    let initialSchedule;
+    let initialSchedule,requestId;
     const fields=`<div class="reminder-editor">
       <label class="form-field"><span class="field-label">提醒内容</span><textarea name="note" rows="3" maxlength="4000" placeholder="例如：别忘了收衣服" required>${esc(job?.note||'')}</textarea></label>
       <fieldset class="reminder-repeat"><legend>重复方式</legend><div class="reminder-repeat-options">${Object.entries(scheduleTypes).map(([value,label])=>`<label><input type="radio" name="repeat" value="${value}" ${value===plan.type?'checked':''}><span>${label}</span></label>`).join('')}</div></fieldset>
@@ -198,10 +198,10 @@
       if(!note)throw new Error('请填写提醒内容');
       const schedule=readSchedule(form);
       if(schedule.type==='weekly'&&!schedule.weekdays.length)throw new Error('请选择至少一天');
-      const payload={roleId,note,...(job?{id:job.id}:{}),...(!job||JSON.stringify(schedule)!==initialSchedule?{schedule}:{})};
+      const payload={roleId,note,...(job?{id:job.id}:{requestId:requestId??=crypto.randomUUID()}),...(!job||JSON.stringify(schedule)!==initialSchedule?{schedule}:{})};
       const result=await P().api('/api/engine/jobs/save',payload);
       P().setState(result.state);
-      if(form.isConnected){P().closePage(false);P().refresh();P().toast(job?'提醒已更新':'提醒已创建');}
+      if(form.isConnected){P().closePage(false);P().refresh();P().toast(result.job===null?'这条提醒已删除':job?'提醒已更新':'提醒已创建');}
     },'保存',()=>{
       if(entry(roleId).revision!==P().getState().revision)P().refresh();
     },'cancel',{lockWhileSaving:true});

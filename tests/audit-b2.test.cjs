@@ -186,7 +186,7 @@ test('B2 F-02 two editors, actual media uploads and SQLite restart',{
     for(const p of pages)await visit(p,'role-persona-detail',personaId);
     await editPersona(a,'prompt','人设新正文');await editPersona(b,'name','新名');
     await save(a,'rolePersona.save');
-    await a.evaluate(roleId=>Pipi.act('message.pat',{roleId}),roleId);
+    await a.evaluate(roleId=>Pipi.act('message.pat',{requestId:crypto.randomUUID(),roleId}),roleId);
     const data=await save(b,'rolePersona.save'),s=await read();
     assert.deepEqual([s.rolePersonas[0].name,s.rolePersonas[0].prompt],['新名','人设新正文']);
     assert.equal(s.messages.length,1);assert.equal('prompt' in data,false);

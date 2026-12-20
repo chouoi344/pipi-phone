@@ -221,7 +221,7 @@ test('跨会话转发标志在网页增量、手机全量和手机双向增量�
   await api('/api/status');await api('/api/setup',{password:randomUUID(),displayName:'同步测试'});
   const status=await api('/api/status'),phone={session:status.appSessionScope,installationId:status.appearance.installationId,dataVersion:status.phoneDataVersion};
   const start=await api('/api/phone/snapshot',phone),web=await api('/api/sync');
-  await api('/api/action',{type:'message.forward',payload:{ids:[original.id],targetRoleId:f.b,mode:'individual'}});
+  await api('/api/action',{type:'message.forward',payload:{requestId:crypto.randomUUID(),ids:[original.id],targetRoleId:f.b,mode:'individual'}});
   const delta=await api('/api/sync?cursor='+encodeURIComponent(web.cursor));
   const copy=delta.changes.upsertMessages.find(row=>row.roleId===f.b);
   assert.deepEqual(copy.meta,{forwardedFromRole:true,copySource:S.copyTag(original.id)});

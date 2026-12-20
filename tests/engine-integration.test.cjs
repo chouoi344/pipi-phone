@@ -890,7 +890,7 @@ test('复审2 HTTP 连发合并后记忆工具不能只绑定最后一句',async
   assert.ok(JSON.stringify(calls[0]).includes(secret)&&JSON.stringify(calls[0]).includes(next));
   const card=MS.listCards(f.dataDir,read(),roleId).find(c=>c.content===secret);
   assert.ok(card);
-  for(const [type,payload]of [['message.recall',{id:a}],['conversation.clear',{roleId}]])assert.equal((await f.request('/api/action',{type,payload})).status,200);
+  for(const [type,payload]of [['message.recall',{id:a}],['conversation.clear',require('./fixtures/action-drafts.cjs').conversation(read(),roleId)]])assert.equal((await f.request('/api/action',{type,payload})).status,200);
   await f.restart();
   assert.deepEqual([card.sourceMessageIds,MS.getCard(f.dataDir,read(),roleId,card.id),read().memories.some(c=>c.content===secret)],[[a,b],null,false]);
 });

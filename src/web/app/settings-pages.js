@@ -217,7 +217,7 @@
   }
   function renderStatus(){
     const current=activeStatus(),choice=statusChoice(current?.preset);
-    return header('我的状态',{back:true})+`<div class="content page-content status-page"><section class="status-current">${avatar(deps.state.profile,64)}<p class="status-owner">${esc(deps.state.profile?.name||'我')}</p>${current?`<h3>${icons[choice[2]]}<span>${esc(choice[1])}</span></h3>${current.description?`<p class="status-description">${esc(current.description)}</p>`:''}<p class="status-validity">24小时内有效</p>`:'<p class="status-ended">当前没有状态</p>'}</section><section class="section">${plainCell(current?'修改状态':'设个状态','edit-status')}${plainCell('历史状态','status-history')}${current?'<button class="cell centered-cell danger" data-action="end-status">结束状态</button>':''}</section></div>`;
+    return header('我的状态',{back:true})+`<div class="content page-content status-page"><section class="status-current">${avatar(deps.state.profile,64)}<p class="status-owner">${esc(deps.state.profile?.name||'我')}</p>${current?`<h3>${icons[choice[2]]}<span>${esc(choice[1])}</span></h3>${current.description?`<p class="status-description">${esc(current.description)}</p>`:''}<p class="status-validity">24小时内有效</p>`:'<p class="status-ended">当前没有状态</p>'}</section><section class="section">${plainCell(current?'修改状态':'设个状态','edit-status')}${plainCell('历史状态','status-history')}${current?'<button class="cell centered-cell danger" data-action="end-status" data-started-at="'+esc(current.startedAt)+'">结束状态</button>':''}</section></div>`;
   }
   function renderStatusHistory(){
     const history=(deps.state.statusHistory||[]).slice().sort((a,b)=>b.startedAt-a.startedAt);

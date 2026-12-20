@@ -47,7 +47,7 @@
   function create({fetch:send=root.fetch,Controller=root.AbortController,storage,navigator=root.navigator,document=root.document,getSseReadyState=()=>null,isLocalMode=()=>false,onChange,onReachable,setTimer=root.setTimeout,clearTimer=root.clearTimeout,now=Date.now}={}){
     if(storage===undefined)try{storage=root.localStorage;}catch{}
     let state='checking',reason='boot',failures=0,active=true,generation=0,attempt=null,retryTimer=null,retryAt=null,persistent=Boolean(storage);
-    let logs=[],offlineEpoch=0;
+    let logs=[],offlineEpoch=0,lastSuccess=null;
     function clean(type,detail={},previous){
       const error=detail.error||{},name=tag(error.name||detail.errorName,names,detail.error||detail.message?'Error':undefined),code=tag(error.code||detail.errorCode,codes,undefined);
       let sse=null;try{sse=getSseReadyState();}catch{}
@@ -59,7 +59,10 @@
     if(storage)try{const saved=JSON.parse(storage.getItem(storageKey)||'[]');if(Array.isArray(saved))logs=saved.slice(-50).filter(value=>value&&typeof value==='object').map(value=>clean(value.type,value,true));}catch{logs=[];}
     function persist(){if(!persistent)return false;try{storage.setItem(storageKey,JSON.stringify(logs));return true;}catch{persistent=false;return false;}}
     function record(type,detail){const entry=clean(type,detail);logs.push(entry);if(logs.length>50)logs.shift();persist();return {...entry};}
-    const getState=()=>({state,reason,probing:Boolean(attempt),retryAt,failures});
+    const getState=()=>{
+      const age=lastSuccess===null?Infinity:now()-lastSuccess;
+      return {state,reason,probing:Boolean(attempt),retryAt,failures,recentSuccess:age>=0&&age<30000};
+    };
     function notify(callback,value,source){
       try{const pending=callback?.(value);if(pending?.then)pending.catch(error=>record('observer-error',{reason:'observer',error,source}));}
       catch(error){record('observer-error',{reason:'observer',error,source});}
@@ -68,6 +71,7 @@
     function transition(next,why,detail={}){
       // Responses already in flight when we went offline cannot confirm recovery.
       if(next==='offline')offlineEpoch++;
+      if(next==='offline'||next==='suspect')lastSuccess=null;
       const from=state;state=next;reason=tag(why,reasons,'request');if(from!==next)record('state',{...detail,from,reason});changed();
     }
     function clearRetry(){clearTimer(retryTimer);retryTimer=null;retryAt=null;}
@@ -116,6 +120,7 @@
         try{data=await race(response.json());}catch(error){if(!current())return {reachable:false,stale:true};if(error.name!=='SyntaxError')throw error;record('probe-body',{reason:'probe-body',path:'/api/status',status,error});}
         if(!current())return {reachable:false,stale:true};
         const result={reachable:true,status,data,retryAfter:retryAfterSeconds(response,data),passive:false};
+        lastSuccess=status===200&&data?.authenticated===true?now():null;
         record('probe',{reason:why,path:'/api/status',status});notify(onReachable,result,'connection-state.js');
         if(current()){clearRetry();transition('online',why,{path:'/api/status',status});}
         return result;
@@ -135,6 +140,7 @@
     function response(path,value,epoch=offlineEpoch){
       if(!active||epoch!==offlineEpoch)return false;const status=typeof value==='number'?value:value.status;
       if(!Number.isInteger(status)||status<100||status>599)return false;
+      if(status>=200&&status<300&&typeof path==='string'&&path.startsWith('/api/'))lastSuccess=now();
       failures=0;
       if(state!=='suspect'&&state!=='offline')return false;
       cancelPending();const version=generation;record('response',{path,status,reason:'request'});
@@ -160,7 +166,7 @@
       if(!active)return false;cancelPending();record('retry',{reason:why});
       return schedule(why,Number.isFinite(delay)?Math.max(0,delay):1000);
     }
-    function pause(why='pause'){active=false;cancelPending();record(why,{reason:why});changed();}
+    function pause(why='pause'){active=false;lastSuccess=null;cancelPending();record(why,{reason:why});changed();}
     function resume(){if(!active){active=true;record('resume',{reason:'resume'});changed();}}
     return {getState,get offlineEpoch(){return offlineEpoch;},setOnline,response,failure,hint,probe,retryLater,pause,stop:()=>pause('stop'),resume,record,diagnostics:()=>logs.map(entry=>({...entry})),clearDiagnostics:()=>{logs=[];return persist();},get persistent(){return persistent;}};
   }

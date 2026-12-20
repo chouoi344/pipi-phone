@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm');
-const {appFunction}=require('./fixtures/app-source.cjs'),Connection=require('../public/connection-state.js'),Sync=require('../public/state-sync.js');
+const {appFunction,appSource,installOutboxFixture}=require('./fixtures/app-source.cjs'),Connection=require('../public/connection-state.js'),Sync=require('../public/state-sync.js');
 const turn=async()=>{for(let i=0;i<40;i++)await Promise.resolve();};
 function clock(){
   let at=100000,id=0;const timers=new Map();
@@ -12,15 +12,139 @@ function recovery({wake=false}={}){
   const c=clock(),requests=[],scope='a'.repeat(64);let available=false;
   const env={authEpoch:7,bootAttemptId:0,lastWakeAt:wake?c.now():0,reconnectStep:0,reconnectWake:false,reconnectScheduling:false,bootProblem:'',bootBlocked:false,sessionConfirmed:true,sessionScope:scope,localMode:'online',connectionReason:'',state:{revision:1,roles:[],messages:[]},csrf:'',waking:null,
     document:{hidden:false},navigator:{onLine:true},window:{PipiEngine:{start(){},pause(){},syncState:async()=>{}},PipiPageState:{setFeedHealthy(){},verifyNativeProtocol(){},ready(){},beginSession(){}},PipiStateSync:{configure(){}},PipiSkins:{configure(){}}},
-    boot:Object.assign(()=>{},{running:null}),sessionWritable:()=>env.sessionConfirmed&&['online','suspect'].includes(env.localMode),api:async()=>({state:env.state}),receiveState:value=>{env.state=value;},paintConnectionMode(){},flushRender(){},route:{name:'chats'},console,
-    Date:{now:c.now},Math:Object.assign(Object.create(Math),{random:()=>.5}),setTimeout:c.set,clearTimeout:c.clear,
+    boot:Object.assign(()=>{},{running:null}),api:async()=>({state:env.state}),receiveState:value=>{env.state=value;},paintConnectionMode(){},flushRender(){},route:{name:'chats'},console,
+    isLocalMode:()=>false,Date:{now:c.now},Math:Object.assign(Object.create(Math),{random:()=>.5}),setTimeout:c.set,clearTimeout:c.clear,
     renderAuth(){env.state=null;},recordConnectionIssue(){},bootAfterReset(){},configurePublicStatus(){},syncOptions:()=>({}),bindSessionCache:async()=>{}};
   vm.createContext(env);vm.runInContext(['scheduleConnectionRecovery','setConnectionMode','handleReachable','showBootError','resumeStateSync','wakeStateSync','hintOfflineWrite'].map(name=>appFunction(name,'app')).join('\n'),env);
-  env.connection=Connection.create({fetch:async()=>{requests.push(c.now());if(!available)throw new TypeError('Failed to fetch');return {status:200,json:async()=>({authenticated:true,appSessionScope:scope})};},storage:null,navigator:{onLine:true},document:env.document,
+  env.sessionWritable=vm.runInContext(appSource().match(/^  const sessionWritable=.*$/m)[0]+'\nsessionWritable',env);
+  env.connection=Connection.create({fetch:async()=>{requests.push(c.now());if(!available)throw new TypeError('Failed to fetch');return {status:200,json:async()=>({authenticated:true,appSessionScope:scope})};},storage:null,navigator:env.navigator,document:env.document,
     onChange:info=>env.setConnectionMode(info.state,info.reason),onReachable:info=>env.handleReachable(info),setTimer:c.set,clearTimer:c.clear,now:c.now});
   env.connection.setOnline();
   return {env,c,requests,available:value=>available=value,async disconnect(){env.connection.failure('/api/status',new TypeError('Failed to fetch'));await turn();assert.equal(env.localMode,'offline');}};
 }
+function section(source,start,end){
+  const from=source.indexOf(start),to=source.indexOf(end,from);
+  assert.ok(from>=0&&to>from,start);
+  return source.slice(from,to);
+}
+async function reconnectAfterOffline(){
+  const f=recovery(),{env}=f,streams=[],syncs=[];
+  const engine=require('node:fs').readFileSync(require.resolve('../public/engine-ui.js'),'utf8');
+  env.document.querySelector=()=>null;
+  env.window.EventSource=class{
+    constructor(url){this.url=url;streams.push(this);}
+    addEventListener(){}
+    close(){this.closed=true;}
+  };
+  Object.assign(env,{ui:{typing:new Set()},EventSource:env.window.EventSource,task(){},
+    P:()=>({getState:()=>env.state,updateTyping(){},receiveState:env.receiveState,isReadOnly:()=>!env.sessionWritable(),
+      api:async path=>{syncs.push(path);return {state:{...env.state,revision:2,roles:[{id:'alice',unread:1}]}};}}),
+    recordingSession:false,composeComposing:false,searchComposing:false,setInterval:fn=>{env.tick=fn;}});
+  vm.runInContext(section(engine,'  let feedWanted=','  function stop()')+
+    'window.PipiEngine={start,pause,syncState:sync,connectionHealthy,recoverStaleFeed};'+
+    section(appSource(),'  setInterval(async()=>{','  window.Pipi.rolePanelAvailable='),env);
+  env.window.PipiEngine.start();
+  env.navigator.onLine=false;await env.connection.hint('offline');
+  assert.equal(streams[0].closed,true);
+  env.navigator.onLine=true;await env.wakeStateSync('online');await turn();
+  assert.equal(env.localMode,'suspect');assert.equal(env.sessionWritable(),true);
+  assert.equal(f.requests.length,1);assert.equal(syncs.length,0);
+  return {...f,streams,syncs};
+}
+test('A: a premature online signal recovers the list and event stream without a second wake',async()=>{
+  const {env,c,requests,available,streams,syncs}=await reconnectAfterOffline();
+  available(true);await c.advance(1499);assert.equal(requests.length,1);
+  await c.advance(1);
+  assert.equal(requests.length,2);assert.equal(env.localMode,'online');
+  assert.equal(env.connection.getState().retryAt,null);
+  assert.deepEqual(syncs,['/api/state?since=1']);assert.equal(env.state.roles[0].unread,1);
+  assert.equal(streams.length,2);assert.equal(streams[1].url,'/api/events?role=ui');
+  for(let i=0;i<8;i++){await c.advance(15000);await env.tick();}
+  assert.equal(requests.length,2);assert.equal(streams.length,2);
+  assert.equal(env.connection.diagnostics().some(row=>row.type==='observer-error'),false);
+});
+test('B: unanswered recovery probes back off and stay capped while the feed is paused',async()=>{
+  const {env,c,requests,streams,syncs}=await reconnectAfterOffline();
+  for(let i=0;i<8;i++){await c.advance(15000);await env.tick();}
+  assert.deepEqual(requests.map(at=>at-requests[0]),[0,1500,7000,18000,40000,73000,106000]);
+  assert.equal(env.connection.getState().retryAt-c.now(),19000);
+  assert.equal(env.localMode,'offline');assert.equal(streams.length,1);assert.equal(syncs.length,0);
+});
+function chatRecovery(){
+  const f=recovery(),{env}=f,rows=installOutboxFixture(env),calls=[],notices=[];
+  const store=env.window.PipiLocalCache.outbox;
+  env.window.PipiLocalCache.outbox=async(...args)=>structuredClone(await store(...args));
+  Object.assign(env,{route:{name:'chat',arg:'alice'},failedSends:new Map(),pendingSends:new Map(),deferredReadings:new Map(),
+    toastEl:{},view:{querySelector:()=>null},refresh(){},toast:text=>notices.push(text),actionSheet:(_,actions)=>{env.retry=actions[0].run;},
+    showPendingSend:item=>env.pendingSends.set(item.requestId,item),removePendingSend:id=>env.pendingSends.delete(id),
+    imageVariants:false,roleById:id=>({id}),needsChatModel:()=>false,
+    api:async(path,body)=>{calls.push({path,body,probes:f.requests.length});return {state:env.state,receipts:[]};}});
+  vm.runInContext(appFunction('withChatModel','app')+section(appSource(),'  let cachedBinding=','  // A sticker tapped'),env);
+  return {...f,rows,calls,notices,send:()=>env.submitOutgoing({roleId:'alice',text:'到站了',requestId:'once'})};
+}
+test('C: an authenticated status response overrides a stale offline flag for chat and receipts',async()=>{
+  const {env,available,send,calls,rows}=chatRecovery();
+  env.navigator.onLine=false;await env.connection.hint('offline');
+  available(true);await env.connection.probe('retry');await turn();
+  assert.equal(env.localMode,'online');assert.equal(env.navigator.onLine,false);
+  assert.equal(await send(),true);assert.equal(rows.size,0);
+  await env.reconcileSends(env.outboxBinding(),[{roleId:'alice',requestId:'older'}]);
+  assert.deepEqual(calls.map(call=>call.path),['/api/chat','/api/chat/receipts']);
+});
+test('D: offline chat stays local, a failed retry only probes and one later tap sends the original ID once',async()=>{
+  const {env,available,send,requests,calls,rows,notices}=chatRecovery();
+  env.navigator.onLine=false;await env.connection.hint('offline');
+  assert.equal(await send(),false);assert.equal(rows.size,1);assert.match(notices.at(-1),/手动重新发送/);
+  const [id]=rows.keys();assert.equal(rows.get(id).text,'到站了');
+  assert.equal(requests.length,0);assert.equal(calls.length,0);
+  env.openFailedSend(id);await env.retry();await turn();
+  assert.equal(requests.length,1);assert.equal(calls.length,0);assert.equal(rows.has(id),true);
+  available(true);env.openFailedSend(id);await env.retry();await turn();
+  assert.equal(requests.length,2);assert.equal(rows.size,0);assert.equal(env.failedSends.size,0);
+  assert.equal(calls[0].path,'/api/chat/receipts');assert.equal(calls[0].probes,2);
+  assert.deepEqual(calls.filter(call=>call.path==='/api/chat').map(call=>call.body.requestId),[id]);
+});
+test('recovery checks an already loaded outbox without auto-sending, then manual retry probes even with a recent success',async()=>{
+  const {env,available,send,requests,calls,rows}=chatRecovery();
+  env.resumeOutbox();await turn();
+  env.navigator.onLine=false;await env.connection.hint('offline');await send();
+  const [id]=rows.keys();
+  available(true);await env.connection.probe('retry');await turn();
+  assert.deepEqual(calls.map(call=>call.path),['/api/chat/receipts']);
+  assert.equal(rows.has(id),true);
+  env.openFailedSend(id);
+  await Promise.all([env.retry(),env.retry()]);await turn();
+  assert.equal(requests.length,2);
+  assert.deepEqual(calls.map(call=>[call.path,call.probes]),[['/api/chat/receipts',1],['/api/chat/receipts',2],['/api/chat',2]]);
+  assert.equal(calls.at(-1).body.requestId,id);
+});
+test('a lost response followed by a positive receipt never posts the same chat again',async()=>{
+  const {env,available,send,rows,notices}=chatRecovery();
+  const posted=[];
+  env.api=async(path,body)=>{
+    if(path==='/api/chat/receipts')return {receipts:[{requestId:posted[0],accepted:true}]};
+    posted.push(body.requestId);
+    env.connection.failure(path,new TypeError('Failed to fetch'));
+    throw Object.assign(Error('网络连接失败，请检查网络后重试'),{code:'NETWORK_ERROR'});
+  };
+  assert.equal(await send(),false);await turn();
+  const [id]=rows.keys();assert.deepEqual(posted,[id]);assert.match(notices.at(-1),/手动重新发送/);
+  env.navigator.onLine=false;available(true);env.openFailedSend(id);await env.retry();await turn();
+  assert.equal(rows.size,0);assert.equal(env.failedSends.size,0);assert.deepEqual(posted,[id]);
+});
+test('the offline flag blocks chat without fresh evidence and a new offline event invalidates it immediately',async()=>{
+  const {env,c,requests,available,send,calls}=chatRecovery();
+  env.navigator.onLine=false;await env.connection.hint('offline');await c.advance(120000);
+  assert.equal(requests.length,0);
+  available(true);await env.connection.probe('retry');await turn();
+  await c.advance(29999);assert.equal(env.onlineForChat(),true);
+  await c.advance(1);assert.equal(env.onlineForChat(),false);
+  env.connection.response('https://other.invalid/api/status',200);assert.equal(env.onlineForChat(),false);
+  env.connection.response('/api/sync',200);assert.equal(env.onlineForChat(),true);
+  const epoch=env.connection.offlineEpoch;
+  await env.connection.hint('offline');env.connection.response('/api/sync',200,epoch);
+  assert.equal(env.onlineForChat(),false);assert.equal(await send(),false);assert.equal(calls.length,0);
+});
 test('two instant wake failures retry after 1.5s and recover the same cached session without a boot',async()=>{
   const f=recovery({wake:true});await f.disconnect();assert.equal(f.requests.length,1);assert.equal(f.env.connection.getState().retryAt-f.c.now(),1500);
   f.available(true);await f.c.advance(1500);assert.equal(f.env.sessionWritable(),true);assert.equal(f.env.connection.getState().retryAt,null);assert.equal(f.env.authEpoch,7);assert.equal(f.env.reconnectStep,0);

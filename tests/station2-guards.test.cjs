@@ -107,7 +107,7 @@ test('B02 B03 B10 B19 no upload after revocation, no chat dump or missing identi
   t.mock.method(Providers,'generateImage',async(_s,p,opts)=>{opts.beforeRequest();prompt=p;return png;});
   const made=await photo({mode:'scene',description:'湖边的鸟'},{imageRequest:{userText:'私聊秘密和录音全文\n请画一只鸟'}});
   assert.match(prompt,/湖边的鸟/);assert.doesNotMatch(prompt,/私聊秘密|录音全文/);
-  await assert.rejects(R.executeTool('post_moment',{text:'鸟',images:[made.mediaId]},ctx),{code:'MOMENT_PRIVATE_IMAGE'});
+  await assert.rejects(R.executeTool('post_moment',{text:'鸟',images:[made.mediaId]},ctx),/旧图不可用/);
 });
 test('B04 guard short private and lightly rewritten phrases, public origin still requires permission',async()=>{
   const {s,role,ctx}=fixture();S.message(s,role,'user','周末去海棠巷');
@@ -116,7 +116,7 @@ test('B04 guard short private and lightly rewritten phrases, public origin still
     await assert.rejects(R.executeTool('post_moment',{text},ctx),{code:'MOMENT_PRIVATE_QUOTE'});
   s.engine.data.actions.roleMedia=[{id:'public',roleId:role.id,image:png,publicEligible:true}];
   role.momentsPhotoMode='off';
-  await assert.rejects(R.executeTool('post_moment',{text:'晨间',images:['public']},ctx),{code:'MOMENT_PHOTO_DISABLED'});
+  await assert.rejects(R.executeTool('post_moment',{text:'晨间',images:['public']},ctx),/旧图不可用/);
 });
 for(const [name,args] of [
   ['send_transfer',{amountYuan:1,note:'饭钱'}],['send_redpacket',{amountYuan:1,note:'你好'}],

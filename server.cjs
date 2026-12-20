@@ -435,7 +435,11 @@ function createApp(options={}){
     return withMessageIds(isolated(state,state.messages));
   }
   const getPendingMessages=roleId=>db.prepare("SELECT json FROM messages WHERE role_id=? AND sender='user' AND status='pending' ORDER BY seq").all(roleId).map(row=>MessageStore.freeze(JSON.parse(row.json)));
-  const getRoleMessage=(roleId,id)=>{const row=db.prepare('SELECT json FROM messages WHERE role_id=? AND id=?').get(roleId,id);return row?MessageStore.freeze(JSON.parse(row.json)):undefined;};
+  const getRoleMessage=(roleId,id)=>{
+    if(!messageStore.normalized())return readRoleState(roleId).messages.find(m=>m.id===id);
+    const row=db.prepare('SELECT json FROM messages WHERE role_id=? AND id=?').get(roleId,id);
+    return row?MessageStore.freeze(JSON.parse(row.json)):undefined;
+  };
   const getMessageRole=id=>db.prepare('SELECT role_id FROM messages WHERE id=?').get(id)?.role_id;
   const getMessageSourceStmt=db.prepare("SELECT role_id, CASE WHEN json_extract(json,'$.meta.recalledBy') IN ('user','assistant') THEN 'recalled' ELSE json_extract(json,'$.meta.kind') END kind, json_extract(json,'$.meta.forwardedFromRole') fwd FROM messages WHERE id=?");
   const getMessageSource=id=>getMessageSourceStmt.get(id);
@@ -809,7 +813,7 @@ function createApp(options={}){
         // A chat may already be complete while an independent photo is still
         // running. Load its target to resume only the undelivered reply.
         const targets=Object.values(state.engine.data.execution?.runs||{}).filter(run=>run.targetId&&
-          (run.status==='running'||run.photoJobs?.some(photo=>photo.status==='pending'))).map(run=>run.targetId);
+          (run.status==='running'||run.momentJobs?.length||run.photoJobs?.some(photo=>photo.status==='pending'))).map(run=>run.targetId);
         for(const row of db.prepare("SELECT id FROM messages WHERE status='pending'").iterate())targets.push(row.id);
         const draft=messageStore.draft(state,{ids:targets});
         Object.defineProperty(state,Symbol.for('pipi.messageCount'),{value:draft.count});
@@ -829,7 +833,7 @@ function createApp(options={}){
     }else{
       const state=readMeta(),execution=state.engine.data.execution,autonomy=state.engine.data.autonomy;
       const pending=db.prepare("SELECT 1 FROM json_each((SELECT json FROM app WHERE id=1),'$.messages') WHERE json_extract(value,'$.status')='pending' LIMIT 1").get();
-      const running=state.engine.jobs.some(job=>job.status==='running')||Object.values(execution?.runs||{}).some(run=>run.status==='running'||run.photoJobs?.some(photo=>photo.status==='pending'))||execution?.actions.some(action=>action.status==='running')||Object.values(autonomy?.attempts||{}).some(attempt=>attempt.status==='running')||Object.values(autonomy?.plans||{}).some(plan=>plan.entries.some(entry=>entry.status==='running'))||autonomy?.history.some(item=>item.status==='running');
+      const running=state.engine.jobs.some(job=>job.status==='running')||Object.values(execution?.runs||{}).some(run=>run.status==='running'||run.momentJobs?.length||run.photoJobs?.some(photo=>photo.status==='pending'))||execution?.actions.some(action=>action.status==='running')||Object.values(autonomy?.attempts||{}).some(attempt=>attempt.status==='running')||Object.values(autonomy?.plans||{}).some(plan=>plan.entries.some(entry=>entry.status==='running'))||autonomy?.history.some(item=>item.status==='running');
       const prunable=require('./lib/engine/execution.cjs').pruneHistory(structuredClone(state),Date.now(),getRoleMessage);
       if(pending||running||prunable||require('./lib/engine/modules/life-moments.cjs').hasInterruptedPhoto(state))mutate(current=>{Jobs.recover(current);for(const message of current.messages)if(message.status==='pending'){message.status='error';message.error='服务重启中断了请求，请重试';}require('./lib/engine/execution.cjs').pruneHistory(current);});
     }

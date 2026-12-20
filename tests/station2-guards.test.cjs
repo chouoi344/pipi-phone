@@ -125,6 +125,12 @@ for(const [name,args] of [
 ])test('B05 '+name+' concurrent IDs and serialized replay have one effect',async()=>{
   const {s,ctx,roleId}=fixture();
   const run=E.start(s,{id:'r',roleId});run.targetId='turn';
+  if(name==='comment_moment'){
+    // The journal resolves a readable target before it claims a comment.
+    await assert.rejects(E.execute(name,args,{...ctx,executionId:run.id},()=>assert.fail('missing target')),{code:'NOT_FOUND'});
+    S.apply(s,'moment.create',{content:'测试动态'});
+    s.moments.at(-1).id=args.momentId;
+  }
   let calls=0,unlock;
   const gate=new Promise(resolve=>{unlock=resolve;});
   const perform=async()=>{calls++;await gate;return {id:'done'};};

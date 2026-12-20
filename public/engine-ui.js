@@ -913,7 +913,7 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
   function renderStickers(roleId,inline=false) {
     const role=state().roles.find(item=>item.id===roleId);if(!role)return page('TA 的表情库',note('找不到这位朋友。'));
     const stickers=role.stickers||[],editing=ui.lifeStickerEditing.has(roleId),canRemove=!inline||editing;
-    const summary=window.PipiStickers.roleSummary(role);
+    const summary=window.PipiStickers?.roleSummary?.(role)??`共 ${stickers.length} 张`;
     const reason=role.stickerReadyCount<stickers.length?note('未标注含义的表情暂不可用。'):'';
     const addTile=`<button type="button" class="add-sticker" data-engine-action="add-role-sticker" aria-label="${inline?'从我的表情库添加':'从我的表情包库添加'}">${P().uiIcon('plus')}</button>`;
     const thumbs=stickers.map((sticker,index)=>{

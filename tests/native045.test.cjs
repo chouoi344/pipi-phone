@@ -153,7 +153,7 @@ test('native045 batch delete honors the active conversation generation lock thro
   try{
     for(let i=0;i<100&&f.providerRequests===calls;i++)await new Promise(resolve=>setTimeout(resolve,10));
     const before=await f.state(),result=await f.action('message.deleteMany',{roleId:x.source,ids:[x.base.id]});assert.equal(result.status,409);assert.equal(result.body.code,'CHAT_BUSY');assert.deepEqual(await f.state(),before);
-  }finally{assert.equal(ok(await pending).accepted,true);}
+  }finally{const accepted=await pending;assert.equal(accepted.status,202);assert.equal(accepted.body.accepted,true);}
   const deadline=Date.now()+5000;let deleted=false;
   while(Date.now()<deadline){
     const result=await f.action('message.deleteMany',{roleId:x.source,ids:[x.base.id]});

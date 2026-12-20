@@ -237,7 +237,7 @@ public final class PhoneNotificationsService extends Service {
                 }
                 long revision = PhoneNotifications.sync(this, run.origin, run.generation, run::active);
                 if (revision < 0 || !run.active()) break;
-                HttpURLConnection connection = PhoneNotifications.connect(run.origin, "/api/events?heartbeat=45&role=notify", run.cookie, "text/event-stream");
+                HttpURLConnection connection = PhoneNotifications.connect(run.origin, "/api/events?heartbeat=45&role=notify&device_id=" + PhoneNotifications.deviceId(this), run.cookie, "text/event-stream");
                 run.stream = connection;
                 if (!run.active()) break;
                 if (run.reconnectRequested) continue;
@@ -262,6 +262,13 @@ public final class PhoneNotificationsService extends Service {
                             data = data.isEmpty() ? part : (data + "\n" + part);
                         }
                         else if (line.isEmpty()) {
+                            if ("kicked".equals(event)) {
+                                synchronized (PhoneNotifications.STATE_LOCK) {
+                                    if (run.active()) PhoneNotifications.disable(this, "设备过多，请手动重连。请重新开启接收新消息通知。");
+                                }
+                                return;
+                            }
+                            if ("replaced".equals(event)) return;
                             if ("revision".equals(event) && !data.isEmpty() && new JSONObject(data).getLong("revision") != revision) {
                                 revision = PhoneNotifications.sync(this, run.origin, run.generation, run::active);
                                 if (revision < 0) break;

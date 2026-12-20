@@ -61,6 +61,7 @@
       const controller=new AbortController();
       const fetch=async path=>{active();const result=await request(path,{...(requestOptions||{}),signal:controller.signal,...(pages||snapshot?.engine?{headers:{...(pages?coverage:{}),...parts()}}:{})});active();return result;};
       fetch.assertActive=active;
+      fetch.wakeSync=requestOptions?.wakeSync;
       const task=tail.then(async()=>{active();controllers.add(controller);try{const result=await work(fetch,active);active();saveLater();return result;}finally{controllers.delete(controller);}});
       // The returned task reports failures; this continuation lets the next refresh recover.
       tail=task.catch(()=>{});return retryInterrupted?task.catch(error=>{if(ownReset===resetVersion&&ownEpoch===getEpoch()&&ownGeneration!==generation)return enqueue(work,true);throw error;}):task;
@@ -133,6 +134,8 @@
       if(attempt>3)throw tooBusy();
       const changes=delta.changes,tails=new Map(),removed=new Set(changes.deleteMessageIds);
       for(const id of pages.needed(changes)){
+        const inline=pages.appendTail?.(id,changes);
+        if(inline){tails.set(id,inline);continue;}
         let response;
         try{response=await pages.readTail(fetch,id,removed);}
         catch(error){if(error.code==='MESSAGE_ANCHOR_GONE'||error.status===404)return refreshNow(fetch,attempt+1);throw error;}
@@ -164,12 +167,39 @@
     }
     async function refreshNow(fetch,attempt=0){
       if(!cursor||!snapshot)return bootstrap(fetch);
-      const delta=envelope(await fetch('/api/sync?cursor='+encodeURIComponent(cursor)));
+      const delta=envelope(await fetch('/api/sync?'+(fetch.wakeSync?'since_seq':'cursor')+'='+encodeURIComponent(cursor)));
       if(delta.mode==='reset')return bootstrap(fetch,delta);
       if(delta.epoch!==serverEpoch||delta.fromRevision!==cursorRevision||delta.revision<snapshot.revision)return bootstrap(fetch);
       return pages?applyPages(fetch,delta,attempt):apply(delta);
     }
-    function refresh(visibleRevision=snapshot?.revision,requestOptions=null){if(!confirmed)return Promise.reject(Object.assign(Error('离线缓存仅供查看，请联网后重试'),{code:'OFFLINE_READONLY'}));return enqueue(async fetch=>{const state=await refreshNow(fetch);return {state,revision:state.revision,unchanged:visibleRevision===state.revision&&!replaces(state)};},false,requestOptions);}
+    let pendingRefresh=null;
+    function refresh(visibleRevision=snapshot?.revision,requestOptions=null){
+      if(!confirmed)return Promise.reject(Object.assign(Error('离线缓存仅供查看，请联网后重试'),{code:'OFFLINE_READONLY'}));
+      // Reopening a cached chat can overlap the bootstrap read. Share only
+      // that read, and never jump a queued write, page, or session change.
+      const canShare=!requestOptions&&!completeMetadata;
+      const pending=canShare&&pendingRefresh?.generation===generation&&pendingRefresh.epoch===getEpoch()&&pendingRefresh.revision===visibleRevision?pendingRefresh:null;
+      const task=enqueue(async fetch=>{
+        if(pending)await pending.task;
+        const state=pending?snapshot:await refreshNow(fetch);
+        return {state,revision:state.revision,unchanged:visibleRevision===state.revision&&!replaces(state)};
+      },false,requestOptions);
+      if(canShare&&!pending){
+        pendingRefresh={task,generation,epoch:getEpoch(),revision:visibleRevision};
+        const clear=()=>{if(pendingRefresh?.task===task)pendingRefresh=null;};
+        task.then(clear,clear);
+      }
+      return task;
+    }
+    function acceptStream(value){
+      return enqueue(async fetch=>{
+        const delta=envelope(value);
+        if(!confirmed||!snapshot||delta.mode!=='delta'||delta.epoch!==serverEpoch)return null;
+        if(delta.revision<=cursorRevision)return snapshot;
+        if(delta.fromRevision!==cursorRevision)return null;
+        return pages?applyPages(fetch,delta):apply(delta);
+      });
+    }
     function accept(result){
       // Legacy JSON exports contain the entire archive, including records outside the browser cache.
       if(result.format==='pipi-phone')return Promise.resolve(result);
@@ -182,6 +212,9 @@
         const delta=envelope(result.sync);
         if(delta.mode==='reset')await bootstrap(fetch,pages&&cursor&&delta.epoch!==serverEpoch?null:delta);
         else if(!cursor||!snapshot||delta.epoch!==serverEpoch)await refreshNow(fetch);
+        else if(delta.revision<=cursorRevision&&snapshot.revision===cursorRevision){
+          // The stream can deliver this write before its HTTP response.
+        }
         else if(delta.revision<cursorRevision||delta.revision<snapshot.revision)await refreshNow(fetch);
         else if(delta.fromRevision!==cursorRevision)await refreshNow(fetch);
         else if(pages)await applyPages(fetch,delta);
@@ -261,10 +294,14 @@
       confirmed=false;completeMetadata=false;cacheVersion=0;savedVersion=0;scheduledVersion=-1;return snapshot;
     }
     function confirm(nextScope,options={}){if(options.request)request=options.request;if(options.getEpoch)getEpoch=options.getEpoch;if(options.cache)cache=options.cache;scope=nextScope||scope;confirmed=true;}
-    function ensureMetadata(){
-      if(completeMetadata)return Promise.resolve({state:snapshot,revision:snapshot?.revision,unchanged:true});
+    function ensureMetadata({chatOnly=false}={}){
+      const ready=()=>completeMetadata||chatOnly&&confirmed&&typeof snapshot?.settings?.ai?.assign?.chat==='string';
+      if(ready())return Promise.resolve({state:snapshot,revision:snapshot?.revision,unchanged:true});
       if(!confirmed)return Promise.reject(Object.assign(Error('请联网后再编辑资料'),{code:'OFFLINE_READONLY'}));
       return enqueue(async fetch=>{
+        // The composer and outbox may both request metadata on reconnect.
+        // A previous read in this same session can satisfy both.
+        if(ready())return {state:snapshot,revision:snapshot?.revision,unchanged:true};
         const head=envelope(await fetch('/api/sync'));
         if(head.mode!=='reset'||head.messageCoverage!=='heads')throw Error('服务器没有返回完整资料');
         if(head.epoch!==serverEpoch||head.revision!==cursorRevision)await resetPages(fetch,head);
@@ -272,7 +309,7 @@
         return {state:snapshot,revision:snapshot.revision,unchanged:false};
       });
     }
-    return {reset,invalidate(){reset();confirmed=false;},observe,replaces,isCurrent:state=>state===snapshot,headers,refresh,accept,resume,paging,restore,confirm,checkpoint,persist,ensureMetadata,needsMetadata:()=>!completeMetadata,get confirmed(){return confirmed;}};
+    return {reset,invalidate(){reset();confirmed=false;},observe,replaces,isCurrent:state=>state===snapshot,headers,refresh,accept,acceptStream,resume,paging,restore,confirm,checkpoint,persist,ensureMetadata,needsMetadata:()=>!completeMetadata,get confirmed(){return confirmed;}};
   }
   let sessionScope='',fallbackReplacement=false;
   const runtimeIndex=createIndex();
@@ -288,7 +325,7 @@
   },isHistory(state){return !!api.client?.paging?.delta(state)?.history;},
   newMessages(state){return api.client?.paging?.delta(state)?.fresh||null;},observe(state){if(state)fallbackReplacement=false;api.client?.observe(state);},replaces(state){return fallbackReplacement&&!!state||api.client?.replaces(state)||false;},isCurrent:state=>api.client?.isCurrent(state)===true,
   restoreCached(value,options={}){const client=create({pageSize:80,...options,paged:true,scope:value?.scope||''}),state=client.restore(value);if(!state)return null;api.client?.invalidate();api.client=client;sessionScope=value.scope;fallbackReplacement=false;runtimeIndex.clear();return state;},
-  needsMetadata(){return !!api.client?.needsMetadata();},ensureMetadata(){return api.client?api.client.ensureMetadata():Promise.resolve({state:null,unchanged:true});},
+  needsMetadata(){return !!api.client?.needsMetadata();},ensureMetadata(options){return api.client?api.client.ensureMetadata(options):Promise.resolve({state:null,unchanged:true});},
   reset(){api.client?.invalidate();api.client=null;runtimeIndex.clear();sessionScope='';fallbackReplacement=false;}};
   if(typeof module==='object')module.exports=api;else globalThis.PipiStateSync=api;
 })();

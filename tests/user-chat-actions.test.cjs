@@ -7,7 +7,7 @@ const {createApp}=require('../server.cjs');
 const Runtime=require('../lib/engine/runtime.cjs'),Pipeline=require('../lib/engine/pipeline.cjs');
 const Models=require('../lib/engine/models.cjs'),Scheduler=require('../lib/engine/modules/scheduler.cjs');
 const {readState}=require('../lib/message-store.cjs');
-const ok=r=>{assert.equal(r.status,200,r.error);return r;};
+const ok=r=>{assert.equal(r.status,r.run_id?202:200,r.error);return r;};
 async function until(condition){
   for(let i=0;i<200;i++){if(condition())return;await delay(40);}
   assert.fail('等待后台操作超时');

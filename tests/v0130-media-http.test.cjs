@@ -19,7 +19,7 @@ async function fixture(t){
   async function request(route,{body,method=body===undefined?'GET':'POST',binary=false,anonymous=false,headers={}}={}){
     return fetch(base+route,{method,...(binary?{duplex:'half'}:{}),headers:{Connection:'close',...(anonymous?{}:{Cookie:cookie}),...(body===undefined?{}:{Origin:base,'X-CSRF-Token':csrf,'Content-Type':binary?'application/octet-stream':'application/json'}),...headers},...(body===undefined?{}:{body:binary?body:JSON.stringify(body)})});
   }
-  async function json(route,body){const r=await request(route,{body}),value=await r.json();assert.equal(r.status,200,JSON.stringify(value));return value;}
+  async function json(route,body){const r=await request(route,{body}),value=await r.json();assert.equal(r.status,route==='/api/chat/send'?202:200,JSON.stringify(value));return value;}
   const login=await request('/api/setup',{body:{password:'Isolated-media-Password!'}});cookie=login.headers.get('set-cookie').split(';')[0];csrf=(await login.json()).csrfToken;
   return {app,dataDir,base,request,json,async upload(bytes,mime='application/octet-stream'){const r=await request('/api/media/upload',{body:bytes,binary:true,headers:{'Content-Type':mime}}),value=await r.json();assert.equal(r.status,200,JSON.stringify(value));return value.url;}};
 }
@@ -64,7 +64,18 @@ test('20MiB legacy originals and 8MiB audio retain exact bytes under the new 64M
   for(const [bytes,mime] of [[Buffer.alloc(64*1024*1024+1),'image/png'],[Buffer.alloc(10*1024*1024+1),'image/gif'],[Buffer.alloc(8*1024*1024+1),'audio/wav']]){
     const r=await f.request('/api/media/upload',{body:bytes,binary:true,headers:{'Content-Type':mime}});assert.equal(r.status,413);
   }
-  for(const bytes of [Buffer.from('RIFF'),Buffer.from('not an audio file')])assert.equal((await f.request('/api/media/upload',{body:bytes,binary:true})).status,400);
+  for(const bytes of [Buffer.from('RIFF'),Buffer.from('not an audio file')]){
+    const send=()=>f.request('/api/media/upload',{body:bytes,binary:true});
+    let response=await send();
+    if(response.status===429){
+      assert.equal(response.headers.get('X-Pipi-Rate-Tier'),'T4');
+      const seconds=Number(response.headers.get('Retry-After'));assert.ok(seconds>0&&seconds<=6);
+      await response.json();
+      await require('node:timers/promises').setTimeout(seconds*1000);
+      response=await send();
+    }
+    assert.equal(response.status,400);
+  }
   assert.equal(fs.readdirSync(path.join(f.dataDir,'media')).some(name=>name.endsWith('.tmp')),false);
 });
 

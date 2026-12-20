@@ -36,12 +36,12 @@ test('real HTTP keeps default metadata, requires exact preview=1, and reads norm
   const plan=f.app.db.prepare("EXPLAIN QUERY PLAN SELECT json FROM messages WHERE role_id=? AND created_at>=? AND created_at<=? AND status='sent' AND sender IN ('assistant','system') ORDER BY seq").all(state.roles[0].id,at,at+10);assert.ok(plan.some(row=>/idx_messages_role_created/.test(row.detail)),JSON.stringify(plan));
 });
 
-test('SSE heartbeat remains 15 seconds by default, accepts 15..60, and rejects invalid values before opening a stream',async t=>{
+test('SSE heartbeat sends a ping every 20 seconds by default, accepts 15..60, and rejects invalid values before opening a stream',async t=>{
   const f=await fixture(t),timers=[],original=globalThis.setInterval;
   t.mock.method(globalThis,'setInterval',(fn,ms,...args)=>{const timer=original(fn,ms,...args);timers.push({fn,ms});return timer;});
   for(const value of [null,'15','45','60']){
     const start=timers.length,controller=new AbortController(),response=await fetch(f.base+'/api/events'+(value===null?'':'?heartbeat='+value),{headers:{Cookie:f.cookie},signal:controller.signal});
-    try{const ms=Number(value??15)*1000;assert.equal(response.status,200);assert.equal(response.headers.get('x-pipi-heartbeat-seconds'),String(ms/1000));const timer=timers.slice(start).find(timer=>timer.ms===ms);assert.ok(timer);timer.fn();const reader=response.body.getReader();let body='';while(!body.includes('event: heartbeat')){const {value,done}=await reader.read();assert.equal(done,false);body+=Buffer.from(value).toString();}assert.match(body,/event: revision/);assert.match(body,/event: heartbeat\ndata: \{"at":\d+\}/);}finally{controller.abort();}
+    try{const ms=Number(value??20)*1000;assert.equal(response.status,200);assert.equal(response.headers.get('x-pipi-heartbeat-seconds'),String(ms/1000));const timer=timers.slice(start).find(timer=>timer.ms===ms);assert.ok(timer);timer.fn();const reader=response.body.getReader();let body='';while(!body.includes('event: ping')){const {value,done}=await reader.read();assert.equal(done,false);body+=Buffer.from(value).toString();}assert.match(body,/event: revision/);assert.match(body,/event: ping\ndata: 1\n\n/);assert.doesNotMatch(body,/: heartbeat/);}finally{controller.abort();}
   }
   for(const value of ['14','61','1.5','abc'])assert.equal((await f.get('/api/events?heartbeat='+value)).status,400,value);
 });

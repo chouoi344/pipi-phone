@@ -1611,6 +1611,11 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
   }
   let feedWanted=false,feedGeneration=0,reconnectTimer=null,reconnectAttempt=0,syncRun=null,pendingWatch=null;
   const roleProgress=new Map();
+  function setReconnecting(value){
+    if(Boolean(ui.reconnecting)===value)return;
+    ui.reconnecting=value;
+    P()?.paintConnectionMode?.();
+  }
   function sync({fresh=false,suppressFailure=false}={}) {
     if(syncRun&&!fresh)return syncRun.promise;
     if(fresh)window.PipiNetwork?.abortSync();
@@ -1622,13 +1627,13 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
         do{
           ui.resync=false;const snapshot=P().getState();if(!current()||!snapshot)return;
           const client=window.PipiStateSync?.client;
-          const reqOpts=suppressFailure?{suppressFailure:true}:undefined;
+          const reqOpts={...(suppressFailure?{suppressFailure:true}:{}),...(fresh?{wakeSync:true}:{})};
           const result=await(fresh&&client?client.resume(snapshot.revision,reqOpts):P().api('/api/state?since='+snapshot.revision,undefined,'GET',false,reqOpts));fresh=false;
           if(!current())return;
           if(result.state||!result.unchanged)P().receiveState(result.state||result);
           watchPending();
         }while(ui.resync);
-        ui.syncFailed=false;
+        ui.syncFailed=false;setReconnecting(false);
       }catch(error){
         lastError=error;
         if(current()){ui.syncFailed=true;if(error.status!==401&&error.name!=='AbortError'&&!error.stale)console.debug('实时状态更新失败，将通过定时刷新重试');}
@@ -1662,15 +1667,98 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
     };
     watch.timer=setTimeout(tick,3000);
   }
+  let probeEnabled=false,watchdog=null,silenceTimer=null,probe=null,probeNumber=0,limitedUntil=0;
+  function configureFeed(enabled){probeEnabled=enabled&&!!window.PipiNetwork?.openStream;}
+  function stopWatchdog(){
+    clearTimeout(watchdog);clearTimeout(silenceTimer);
+    watchdog=silenceTimer=null;
+    if(probe){clearTimeout(probe.timer);probe.controller.abort();probe=null;}
+  }
+  function foreground(events){
+    return events&&events===ui.events&&feedWanted&&!document.hidden&&!P().isReadOnly?.()&&reconnectTimer===null;
+  }
+  function armWatchdog(events){
+    if(!probeEnabled||!foreground(events))return;
+    clearTimeout(watchdog);clearTimeout(silenceTimer);
+    silenceTimer=setTimeout(()=>{if(foreground(events))probeFeed();},25000);
+    watchdog=setTimeout(()=>{if(foreground(events))replaceDeadFeed(events);},45000);
+  }
+  function feedVisibility(){
+    if(!document.hidden&&following)followPeer();
+    if(document.hidden)stopWatchdog();
+    else if(watchdog===null)armWatchdog(ui.events);
+  }
+  function disconnected(){
+    ui.connected=false;setReconnecting(true);ui.typing.clear();roleProgress.clear();
+    window.PipiPageState?.setFeedHealthy(false);window.WaterdropChat?.setConnected(false);
+    P().updateTyping(undefined,false,null);
+  }
+  function replaceDeadFeed(events){
+    if(!foreground(events))return;
+    stopWatchdog();disconnected();
+    if(limitedUntil>Date.now()){reconnect(events);return;}
+    events.close();ui.events=null;ui.started=false;ui.lastEventAt=0;
+    // A concurrent wake sync belongs to the session, not to this socket.
+    connectFeed();
+  }
+  async function probeFeed(){
+    const events=ui.events;
+    if(!probeEnabled||!foreground(events)||probe)return;
+    if(limitedUntil>Date.now()){
+      clearTimeout(silenceTimer);
+      silenceTimer=setTimeout(()=>{if(foreground(events))probeFeed();},limitedUntil-Date.now());
+      return;
+    }
+    // No first revision yet. Give a new stream time to supply its ID.
+    const check=probe={id:String(++probeNumber),controller:new AbortController(),timer:null};
+    const current=()=>probe===check&&foreground(events);
+    const expired=()=>{if(current())replaceDeadFeed(events);};
+    if(!events.connId){check.timer=setTimeout(expired,4000);return;}
+    try{
+      const url='/api/sse/ping?conn_id='+encodeURIComponent(events.connId)+'&probe_id='+check.id;
+      const result=await P().api(url,undefined,'GET',true,{signal:check.controller.signal,suppressFailure:true});
+      // A pong can arrive on the SSE connection before the HTTP reply.
+      if(!current())return;
+      if(!result.alive){replaceDeadFeed(events);return;}
+      check.timer=setTimeout(expired,3000);
+    }catch(error){
+      if(!current())return;
+      probe=null;
+      if(error.status===429){
+        limitedUntil=Date.now()+(error.retryAfter||1)*1000;
+        void probeFeed();
+      }else if(error.status!==401&&!error.stale&&error.name!=='AbortError')replaceDeadFeed(events);
+    }
+  }
   function recoverStaleFeed(){
+    if(probeEnabled){
+      if(!foreground(ui.events)||Date.now()-ui.lastEventAt<=25000||probe)return false;
+      void probeFeed();return true;
+    }
     if(!feedWanted||document.hidden||!P()?.getState()||P().isReadOnly?.()||ui.events?.readyState!==1||Date.now()-ui.lastEventAt<=25000)return false;
     const events=ui.events;ui.events=null;feedGeneration++;syncRun=null;ui.syncing=false;ui.resync=false;
-    events.close();ui.started=false;ui.connected=false;ui.lastEventAt=0;ui.typing.clear();roleProgress.clear();P().updateTyping(undefined,false,null);
+    events.close();ui.started=false;ui.connected=false;setReconnecting(true);ui.lastEventAt=0;ui.typing.clear();roleProgress.clear();P().updateTyping(undefined,false,null);
     window.PipiPageState?.setFeedHealthy(false);window.WaterdropChat?.setConnected(false);connectFeed();return true;
+  }
+  function updateSnapshot(data){
+    const progress=roleProgress.get(data.roleId);
+    if(!progress||progress.run_id!==data.run_id)return;
+    const previous=progress.snapshot;
+    if(previous?.version>=data.version)return;
+    if(data.status!=='generating'){
+      setChatProgress({...progress,snapshot:null});
+      return;
+    }
+    if(data.from!==0&&data.from!==previous?.offset){P().syncChatProgress?.();return;}
+    const content=(data.from?previous.content:'')+data.delta;
+    if(content.length!==data.offset){P().syncChatProgress?.();return;}
+    setChatProgress({...progress,snapshot:{...data,content}});
   }
   function setChatProgress(progress){
     const {roleId,typing,slow}=progress;
     const prev=roleProgress.get(roleId);
+    if(prev?.run_id&&prev.run_id===progress.run_id&&prev.snapshot&&progress.snapshot!==null&&
+       (!progress.snapshot||prev.snapshot.version>progress.snapshot.version))progress={...progress,snapshot:prev.snapshot};
     if(progress?.phase)roleProgress.set(roleId,progress);else roleProgress.delete(roleId);
     if(typing)ui.typing.add(roleId);else ui.typing.delete(roleId);
     P().updateTyping(roleId,slow,progress);
@@ -1680,7 +1768,9 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
   function reconnect(events) {
     if(!feedWanted||ui.events!==events||reconnectTimer!==null)return;
     ui.started=false;const generation=feedGeneration;
-    const delay=[1000,2000,4000,8000,16000,30000][Math.min(reconnectAttempt++,5)];
+    stopWatchdog();
+    const base=[1000,2000,4000,8000,16000,30000][Math.min(reconnectAttempt++,5)];
+    const delay=Math.max(limitedUntil-Date.now(),Math.min(30000,Math.round(base*(.75+.5*Math.random()))));
     reconnectTimer=setTimeout(()=>{
       reconnectTimer=null;
       if(!feedWanted||generation!==feedGeneration||ui.events!==events)return;
@@ -1688,27 +1778,134 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
     },delay);
     events.close();
   }
+  // A second tab can replace the first. The old tab follows revisions until
+  // its peer disappears. Only the eight-device limit requires user action.
+  let kicked=false,peerChannel=null,peerTimer=null,following=false,peerRead=null,peerProgress=null;
+  function leavePeer(){
+    clearTimeout(peerTimer);clearTimeout(peerRead);clearTimeout(peerProgress);
+    peerRead=peerProgress=null;following=false;peerChannel?.close();peerChannel=null;
+  }
+  function followPeer(){
+    following=true;clearTimeout(peerTimer);
+    peerTimer=setTimeout(()=>{
+      if(!following||!feedWanted||kicked||document.hidden)return;
+      following=false;ui.started=false;connectFeed();
+    },48000);
+  }
+  function handleLimit(){
+    kicked=true;pause();P()?.paintConnectionMode?.();
+  }
+  function rejoin(){
+    kicked=false;P()?.paintConnectionMode?.();start();
+  }
+  function linkTabs(deviceId){
+    if(!deviceId||!window.BroadcastChannel||peerChannel)return;
+    peerChannel=new window.BroadcastChannel('pipi-feed-'+deviceId);
+    peerChannel.onmessage=({data})=>{
+      if(!following||!feedWanted)return;
+      if(data==='kicked'){handleLimit();return;}
+      if(data==='left'){following=false;ui.started=false;connectFeed();return;}
+      followPeer();
+      // Send only invalidations across tabs. Coalesce bursts on followers
+      // so each streamed token does not cause another authenticated read.
+      if(data==='revision'&&!peerRead)peerRead=setTimeout(()=>{
+        peerRead=null;
+        if(!following||!feedWanted)return;
+        if(syncRun)ui.resync=true;else sync();
+      },300);
+      if((data==='typing'||data==='chat_snapshot')&&!peerProgress&&!document.hidden)peerProgress=setTimeout(()=>{
+        peerProgress=null;
+        if(following&&feedWanted&&!document.hidden)P().syncChatProgress?.();
+      },750);
+    };
+  }
   function connectFeed() {
-    if(!feedWanted||ui.events||!P()?.getState()||P().isReadOnly?.())return;
+    if(kicked||following||!feedWanted||ui.events||!P()?.getState()||P().isReadOnly?.())return;
     ui.started=true;
-    if(!window.EventSource)return;
-    const events=ui.events=new EventSource('/api/events?role=ui');
+    if(!probeEnabled&&!window.EventSource)return;
+    const deviceId=window.PipiChatNotice?.deviceId?.();
+    linkTabs(deviceId);
+    const device=deviceId?'&device_id='+encodeURIComponent(deviceId)+'&updates=1':'';
+    const events=ui.events=probeEnabled?window.PipiNetwork.openStream('/api/sse?role=ui'+device):new EventSource('/api/events?role=ui'+device);
+    if(probeEnabled){
+      ui.lastEventAt=Date.now();
+      armWatchdog(events);
+    }
     const current=()=>ui.events===events&&feedWanted&&events.readyState!==2;
-    events.addEventListener('open',()=>{if(!current())return;reconnectAttempt=0;ui.connected=true;ui.lastEventAt=Date.now();ui.typing.clear();roleProgress.clear();window.PipiPageState?.setFeedHealthy(true);window.WaterdropChat?.setConnected(true);P().updateTyping();P().syncChatProgress?.();sync();});
-    events.addEventListener('error',()=>{if(ui.events!==events||!feedWanted)return;ui.connected=false;ui.typing.clear();roleProgress.clear();window.PipiPageState?.setFeedHealthy(false);window.WaterdropChat?.setConnected(false);P().updateTyping(undefined,false,null);if(events.readyState===2)reconnect(events);});
+    const packet=()=>{
+      if(!current())return;
+      ui.lastEventAt=Date.now();armWatchdog(events);
+      window.PipiPageState?.setFeedHealthy(connectionHealthy());
+    };
+    events.addEventListener('kicked',()=>{
+      if(!current())return;
+      peerChannel?.postMessage('kicked');handleLimit();
+    });
+    events.addEventListener('replaced',()=>{
+      if(!current())return;
+      stopWatchdog();events.close();ui.events=null;ui.connected=false;
+      setReconnecting(false);followPeer();
+    });
+    events.addEventListener('chat_snapshot',event=>{
+      if(!current())return;
+      packet();updateSnapshot(JSON.parse(event.data));
+    });
+    for(const type of ['ping','heartbeat','revision','typing','chat_snapshot'])events.addEventListener(type,()=>{
+      if(current())peerChannel?.postMessage(type);
+    });
+    events.addEventListener('packet',packet);
+    events.addEventListener('ping',packet);
+    events.addEventListener('pong',event=>{
+      if(!current()||!probe)return;
+      const data=JSON.parse(event.data);
+      if(data.conn_id!==events.connId||data.probe_id!==probe.id)return;
+      clearTimeout(probe.timer);probe=null;
+    });
+    events.addEventListener('open',()=>{if(!current())return;reconnectAttempt=0;ui.connected=true;setReconnecting(false);ui.lastEventAt=Date.now();ui.typing.clear();roleProgress.clear();window.PipiPageState?.setFeedHealthy(true);window.WaterdropChat?.setConnected(true);P().updateTyping();P().syncChatProgress?.();if(!probeEnabled)sync();});
+    events.addEventListener('error',()=>{
+      if(ui.events!==events||!feedWanted)return;
+      disconnected();
+      if(events.retryAfter)limitedUntil=Date.now()+events.retryAfter*1000;
+      if(events.readyState===2)reconnect(events);
+    });
     events.addEventListener('heartbeat',()=>{if(current()){ui.lastEventAt=Date.now();window.PipiPageState?.setFeedHealthy(connectionHealthy());}});
-    events.addEventListener('revision',event=>{if(!current())return;ui.lastEventAt=Date.now();const data=JSON.parse(event.data);if(data.revision>state().revision){if(syncRun)ui.resync=true;else sync();}});
+    events.addEventListener('revision',event=>{
+      if(!current())return;
+      ui.lastEventAt=Date.now();const data=JSON.parse(event.data);
+      if(data.conn_id){
+        events.connId=data.conn_id;
+        if(probe){clearTimeout(probe.timer);probe=null;void probeFeed();}
+      }
+      // A matching cursor proves boot already includes the first revision.
+      // Comparing revision alone would miss a restart with a different epoch.
+      const initialMismatch=data.conn_id&&probeEnabled&&(!data.cursor||data.cursor!==window.PipiStateSync?.client?.headers()?.['X-Pipi-Sync-Cursor']);
+      const client=window.PipiStateSync?.client;
+      if(data.sync&&client?.acceptStream){
+        const recover=()=>{if(current()){if(syncRun)ui.resync=true;else sync();}};
+        client.acceptStream(data.sync).then(next=>{
+          if(!current())return;
+          if(!next){recover();return;}
+          if(next.revision>state().revision)P().receiveState(next);
+          watchPending();
+        },recover);
+        return;
+      }
+      if(initialMismatch||data.revision>state().revision){if(syncRun)ui.resync=true;else sync();}
+    });
     events.addEventListener('typing',event=>{if(!current())return;ui.lastEventAt=Date.now();setChatProgress(JSON.parse(event.data));});
   }
   function start() {
+    if(kicked)return;
     if(ui.started){recoverStaleFeed();watchPending();return;}
     if(reconnectTimer!==null||!P()?.getState()||P().isReadOnly?.())return;
     feedWanted=true;const generation=++feedGeneration;
     task(async()=>{const config=await load();if(!feedWanted||generation!==feedGeneration)return;if(ui.config===config&&!config.timezone){const result=await P().api('/api/engine/timezone',{timezone:defaultTimezone});if(feedWanted&&generation===feedGeneration&&ui.config===config){P().setState(result.state);config.timezone=defaultTimezone;}}});
     connectFeed();watchPending();
   }
-  function pause(){feedWanted=false;feedGeneration++;stopPendingWatch();clearTimeout(reconnectTimer);reconnectTimer=null;reconnectAttempt=0;syncRun=null;ui.syncing=false;ui.resync=false;ui.events?.close();ui.events=null;ui.connected=false;ui.lastEventAt=0;ui.started=false;ui.typing.clear();roleProgress.clear();P()?.updateTyping(undefined,false,null);window.PipiPageState?.setFeedHealthy(false);window.WaterdropChat?.setConnected(false);}
-  function stop() {pause();window.PipiEngine?.clearListCache?.();ui.syncFailed=false;ui.config=null;ui.configRevision=null;ui.readOnEntry=false;ui.loading=null;ui.typing.clear();P()?.updateTyping(undefined,false,null);window.PipiReminders?.reset();ui.memCache.clear();ui.memLoading.clear();ui.memExpanded.clear();ui.memRecallResults.clear();ui.lifeMemoryViews.clear();ui.lifeStickerEditing.clear();ui.memQuery='';ui.importState=null;ui.activity.clear();removeSessionKey(scheduleDraftKey);removeSessionKey(voiceDraftKey);removeSessionKey(outreachDraftKey);window.PipiUsage?.reset();window.PipiSchedule?.reset();window.PipiModels?.reset();}
+  function pause(){
+    if(ui.events&&!kicked)peerChannel?.postMessage('left');
+    leavePeer();stopWatchdog();feedWanted=false;setReconnecting(false);feedGeneration++;stopPendingWatch();clearTimeout(reconnectTimer);reconnectTimer=null;reconnectAttempt=0;syncRun=null;ui.syncing=false;ui.resync=false;ui.events?.close();ui.events=null;ui.connected=false;ui.lastEventAt=0;ui.started=false;ui.typing.clear();roleProgress.clear();P()?.updateTyping(undefined,false,null);window.PipiPageState?.setFeedHealthy(false);window.WaterdropChat?.setConnected(false);}
+  function stop() {pause();kicked=false;limitedUntil=0;window.PipiEngine?.clearListCache?.();ui.syncFailed=false;ui.config=null;ui.configRevision=null;ui.readOnEntry=false;ui.loading=null;ui.typing.clear();P()?.updateTyping(undefined,false,null);window.PipiReminders?.reset();ui.memCache.clear();ui.memLoading.clear();ui.memExpanded.clear();ui.memRecallResults.clear();ui.lifeMemoryViews.clear();ui.lifeStickerEditing.clear();ui.memQuery='';ui.importState=null;ui.activity.clear();removeSessionKey(scheduleDraftKey);removeSessionKey(voiceDraftKey);removeSessionKey(outreachDraftKey);window.PipiUsage?.reset();window.PipiSchedule?.reset();window.PipiModels?.reset();}
   let activityStamp=0;
   function reportActivity(roleId,active){
     if(P().isReadOnly?.())return;
@@ -1722,5 +1919,5 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
   function activity(roleId){reportActivity(roleId,true);}
   function resetActivity(roleId){ui.activity.delete(roleId);}
   function stopActivity(roleId){reportActivity(roleId,false);}
-  window.PipiEngine={voiceList,modelMetadata,clearMetadata,clearListCache,render,bind,openSettings,pickTimezone,timezoneLabel:value=>timezoneLabel(value||defaultTimezone),renderRoleLibrary,bindRoleLibrary,renderRoleReferences,bindReferences,start,stop,pause,connectionHealthy,recoverStaleFeed,syncState:sync,watchPending,sseReadyState:()=>[0,1,2].includes(ui.events?.readyState)?ui.events.readyState:null,synced:()=>{ui.syncFailed=false;},activity,resetActivity,stopActivity,saveModels:saveAI,acceptConfig,newModel,editModel,setChatProgress,isWaiting:roleId=>Boolean(roleProgress.get(roleId)?.waitingId),isTyping:roleId=>ui.typing.has(roleId),serviceReady,refreshConfig:load,invalidateJobs:roleId=>window.PipiReminders.invalidate(roleId)};
+  window.PipiEngine={deviceLimit:()=>kicked,rejoin,voiceList,modelMetadata,clearMetadata,clearListCache,render,bind,openSettings,pickTimezone,timezoneLabel:value=>timezoneLabel(value||defaultTimezone),renderRoleLibrary,bindRoleLibrary,renderRoleReferences,bindReferences,start,stop,pause,configureFeed,probeFeed,feedVisibility,connectionHealthy,recoverStaleFeed,syncState:sync,watchPending,reconnecting:()=>Boolean(ui.reconnecting),sseReadyState:()=>[0,1,2].includes(ui.events?.readyState)?ui.events.readyState:null,synced:()=>{ui.syncFailed=false;},activity,resetActivity,stopActivity,saveModels:saveAI,acceptConfig,newModel,editModel,setChatProgress,isWaiting:roleId=>Boolean(roleProgress.get(roleId)?.waitingId),isTyping:roleId=>ui.typing.has(roleId),serviceReady,refreshConfig:load,invalidateJobs:roleId=>window.PipiReminders.invalidate(roleId)};
 })();

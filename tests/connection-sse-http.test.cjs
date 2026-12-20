@@ -14,7 +14,7 @@ async function run(){
     const context=vm.createContext({ui,document:{hidden:false,querySelector:()=>null},window:{EventSource:LocalEvents},EventSource:LocalEvents,P:()=>P,state:()=>state,Date,console,task:work=>work(),load:async()=>({timezone:'UTC'}),removeSessionKey(){},scheduleDraftKey:'',voiceDraftKey:'',outreachDraftKey:'',defaultTimezone:'UTC',setTimeout:(fn,delay)=>{const id=++timer;timers.set(id,{fn,delay});return id;},clearTimeout:id=>timers.delete(id)});
     vm.runInContext(source.slice(start,end)+';globalThis.feed={start,stop,connectionHealthy,ready:()=>ui.events?.readyState??null};',context);
     try{
-      context.feed.start();await until(()=>timers.size===1);assert.equal(context.feed.ready(),2);assert.equal(requests,1);const [id,queued]=timers.entries().next().value;assert.equal(queued.delay,1000);timers.delete(id);queued.fn();
+      context.feed.start();await until(()=>timers.size===1);assert.equal(context.feed.ready(),2);assert.equal(requests,1);const [id,queued]=timers.entries().next().value;assert.ok(queued.delay>=750&&queued.delay<=1250);timers.delete(id);queued.fn();
       await until(()=>context.feed.connectionHealthy()&&ui.typing.has('synthetic-friend'));assert.equal(context.feed.ready(),1);assert.equal(requests,2);context.feed.stop();assert.equal(context.feed.ready(),null);assert.equal(timers.size,0);queued.fn();assert.equal(peers.length,2);
       results.push({status,closed:2,reopened:1,requests,delayMs:queued.delay,typingReceived:true,stoppedReadyState:context.feed.ready()});
     }finally{context.feed.stop();for(const peer of peers)peer.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}

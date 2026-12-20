@@ -84,24 +84,30 @@ async function sseScenario(browser,out){
  S.apply(initial,'role.save',{name:'实时连接测试',outreachEnabled:false,momentsAutoEnabled:false});
  const app=createApp({host:'127.0.0.1',port:0,dataDir:directory,initialState:()=>initial,mediaTimers:false,providerUrlAllowlist:[]}),context=await browser.createBrowserContext(),page=await context.newPage(),reads=[],errors=[];
  page.on('request',request=>{const route=new URL(request.url()).pathname;if(request.method()==='GET'&&['/api/sync','/api/state'].includes(route))reads.push({at:Date.now(),route});});page.on('pageerror',error=>errors.push(error.message));
- await page.evaluateOnNewDocument(()=>{
-  const Native=EventSource;window.sseEvidence={sources:[],beats:[]};window.EventSource=class extends Native{constructor(...args){super(...args);sseEvidence.sources.push(this);this.addEventListener('heartbeat',event=>sseEvidence.beats.push({at:Date.now(),data:JSON.parse(event.data)}));}};
- });
  try{
   await app.listen();await page.goto('http://127.0.0.1:'+app.server.address().port,{waitUntil:'domcontentloaded'});await page.click('#dismiss-notice');await page.waitForSelector('#auth-form [name=displayName]');
+  await page.evaluate(()=>{
+    window.sseEvidence={sources:[],beats:[]};
+    const open=PipiNetwork.openStream;
+    PipiNetwork.openStream=path=>{
+      const stream=open(path);sseEvidence.sources.push(stream);
+      stream.addEventListener('ping',event=>sseEvidence.beats.push({at:Date.now(),data:JSON.parse(event.data)}));
+      return stream;
+    };
+  });
   await page.evaluate(()=>{const form=document.querySelector('#auth-form');form.elements.displayName.value='实时连接验收';form.elements.password.value=form.elements.confirmPassword.value='Isolated-sse-ui-2026!';form.requestSubmit();});
   await page.waitForFunction(()=>PipiEngine.connectionHealthy());await new Promise(resolve=>setTimeout(resolve,1000));
-  await page.evaluate(()=>{void(async()=>{const controller=new AbortController();try{const response=await fetch('/api/events',{signal:controller.signal}),reader=response.body.getReader(),decoder=new TextDecoder();let text='';while(!text.includes('event: heartbeat')){const {value,done}=await reader.read();if(done)break;text+=decoder.decode(value,{stream:true});}sseEvidence.rawHeartbeat=text;controller.abort();}catch(error){if(error.name!=='AbortError')sseEvidence.error=error.message;}})();});
-  const start=Date.now();await new Promise(resolve=>setTimeout(resolve,36000));
+  await page.evaluate(()=>{void(async()=>{const controller=new AbortController();try{const response=await fetch('/api/events',{signal:controller.signal}),reader=response.body.getReader(),decoder=new TextDecoder();let text='';while(!text.includes('event: ping')){const {value,done}=await reader.read();if(done)break;text+=decoder.decode(value,{stream:true});}sseEvidence.rawHeartbeat=text;controller.abort();}catch(error){if(error.name!=='AbortError')sseEvidence.error=error.message;}})();});
+  const start=Date.now();await new Promise(resolve=>setTimeout(resolve,42000));
   const online=reads.filter(read=>read.at>=start),wire=await page.evaluate(()=>({beats:sseEvidence.beats,raw:sseEvidence.rawHeartbeat,error:sseEvidence.error,healthy:PipiEngine.connectionHealthy()}));
-  assert.equal(online.length,0,JSON.stringify(online));assert.equal(wire.healthy,true);assert.ok(wire.beats.length>=2,JSON.stringify(wire));assert.match(wire.raw,/: heartbeat\n\nevent: heartbeat\ndata:/);assert.equal(wire.error,undefined);
-  console.log('PASS SSE healthy for 36s: zero polling; native heartbeat and legacy comment both observed');
+  assert.equal(online.length,0,JSON.stringify(online));assert.equal(wire.healthy,true);assert.ok(wire.beats.length>=2,JSON.stringify(wire));assert.match(wire.raw,/event: ping\ndata: 1\n\n/);assert.equal(wire.error,undefined);
+  console.log('PASS SSE healthy for 42s: zero polling and two explicit pings');
   const firstRequest=page.waitForRequest(request=>request.method()==='GET'&&['/api/sync','/api/state'].includes(new URL(request.url()).pathname),{timeout:17000});
   const disconnected=Date.now();await page.evaluate(()=>sseEvidence.sources[0].close());await firstRequest;
   const first=reads.at(-1).at;assert.ok(first-disconnected<=16000);
-  const nextRequest=page.waitForRequest(request=>request.method()==='GET'&&['/api/sync','/api/state'].includes(new URL(request.url()).pathname),{timeout:17000});await nextRequest;const second=reads.at(-1).at;
-  assert.ok(second-first>=14000&&second-first<=16500,String(second-first));assert.deepEqual(errors,[]);
-  const result={onlineWindowMs:Date.now()-start,zeroPollingWindowMs:36000,onlineReads:online.length,heartbeatCount:wire.beats.length,legacyCommentPresent:true,disconnectToFallbackMs:first-disconnected,fallbackIntervalMs:second-first,pageErrors:errors};
+  await page.waitForFunction(()=>sseEvidence.sources.length===2&&PipiEngine.connectionHealthy(),{timeout:31000});
+  const reconnected=Date.now();assert.ok(reconnected-disconnected<30000);assert.deepEqual(errors,[]);
+  const result={onlineWindowMs:disconnected-start,zeroPollingWindowMs:42000,onlineReads:online.length,heartbeatCount:wire.beats.length,disconnectToFallbackMs:first-disconnected,reconnectedAfterMs:reconnected-disconnected,pageErrors:errors};
   await fs.writeFile(path.join(out,'sse.json'),JSON.stringify(result,null,2));console.log('PASS SSE disconnect fallback',JSON.stringify(result));return result;
  }finally{await context.close();await app.close();}
 }

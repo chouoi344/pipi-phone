@@ -6,10 +6,10 @@
 })(globalThis,function(root,network){
   const storageKey='pipi.connection.diagnostics',states=new Set(['checking','online','suspect','offline']);
   const kinds=new Set(['state','request','response','failure','probe','probe-body','retry','hint','pause','stop','resume','error','window-error','unhandledrejection','observer-error','boot']);
-  const reasons=new Set(['confirmed','boot','request','network-error','network-timeout','probe','probe-network','probe-timeout','probe-http','probe-body','offline','online','visible','pageshow','write','retry','server-error','rate-limit','observer','window-error','unhandledrejection','pause','stop','resume','watchdog','boot-timeout','manual-retry','sync','skin-observer','motion-observer','notice-observer','message-observer','overlay-back-timeout','cache-open','boot-retry','boot-error','session-confirmed','login']);
+  const reasons=new Set(['confirmed','boot','request','network-error','network-timeout','probe','probe-network','probe-timeout','probe-http','probe-body','offline','online','visible','focus','clock','network-change','pageshow','write','retry','server-error','rate-limit','observer','window-error','unhandledrejection','pause','stop','resume','watchdog','boot-timeout','manual-retry','sync','skin-observer','motion-observer','notice-observer','message-observer','overlay-back-timeout','cache-open','boot-retry','boot-error','session-confirmed','login']);
   const names=new Set(['Error','TypeError','ReferenceError','SyntaxError','RangeError','AbortError','SecurityError','QuotaExceededError','TimeoutError','NetworkError']);
   const codes=new Set(['NETWORK_TIMEOUT','PROBE_TIMEOUT','NETWORK_ERROR','ABORT_ERR','OFFLINE_READ_ONLY','OFFLINE_READONLY','CACHE_STALE','SESSION_CHANGED','PROTOCOL_UNSUPPORTED','CLIENT_UPDATE_REQUIRED','PROVIDER_BUSY','CLIENT_PROTOCOL','BOOT_TIMEOUT','CACHE_UNAVAILABLE']);
-  const routeWords=new Set('api status state sync phone snapshot messages chat send retry edit-retry receipts local-outbox cancel media backup restore engine memory import export models test list metadata voices voice ledger recognize providers typing chat-progress config modules schedule life timezone timezones profile personas roles usage outreach waiting actions image audio android-shell-manifest login logout setup account password updates storage prepare download jobs reminders action album analyze android android-updates apk appearance assign by-id card chat-cancel check delete direct alive hello result target visibility events extract fcm generate global-search install latest moments notifications overview preset-market activate push subscribe unsubscribe vapid register retention revoke save search sessions source speak station stickers tar thumbnail transcribe unregister upload waterdrop moon'.split(' '));
+  const routeWords=new Set('api status state sync phone snapshot messages chat send retry edit-retry receipts local-outbox cancel media backup restore engine memory import export models test list metadata voices voice ledger recognize providers typing chat-progress config modules schedule life timezone timezones profile personas roles usage outreach waiting actions image audio android-shell-manifest login logout setup account password updates storage prepare download jobs reminders action album analyze android android-updates apk appearance assign by-id card chat-cancel check delete direct alive hello result target visibility events sse ping extract fcm generate global-search install latest moments notifications overview preset-market activate push subscribe unsubscribe vapid register retention revoke save search sessions source speak station stickers tar thumbnail transcribe unregister upload waterdrop moon'.split(' '));
   const tag=(value,allowed,fallback)=>allowed.has(value)?value:fallback;
   function pathOnly(value){
     if(typeof value!=='string')return undefined;
@@ -47,6 +47,7 @@
   function create({fetch:send=root.fetch,Controller=root.AbortController,storage,navigator=root.navigator,document=root.document,getSseReadyState=()=>null,isLocalMode=()=>false,onChange,onReachable,setTimer=root.setTimeout,clearTimer=root.clearTimeout,now=Date.now}={}){
     if(storage===undefined)try{storage=root.localStorage;}catch{}
     let state='checking',reason='boot',failures=0,active=true,generation=0,attempt=null,retryTimer=null,retryAt=null,persistent=Boolean(storage);
+    const counted=new WeakSet();
     let logs=[],offlineEpoch=0,lastSuccess=null;
     function clean(type,detail={},previous){
       const error=detail.error||{},name=tag(error.name||detail.errorName,names,detail.error||detail.message?'Error':undefined),code=tag(error.code||detail.errorCode,codes,undefined);
@@ -91,7 +92,7 @@
     function failed(why,detail){
       failures++;record('probe',{...detail,reason:why});
       const browserOffline=!isLocalMode()&&navigator?.onLine===false;
-      transition(browserOffline||failures>=2?'offline':'suspect',why,detail);
+      transition(state==='offline'||browserOffline||failures>=5?'offline':'suspect',why,detail);
     }
     function retryAfterSeconds(response,data){
       const value=data?.retryAfter;
@@ -115,10 +116,10 @@
         if(!current())return {reachable:false,stale:true};
         const status=response.status;
         // A real HTTP response proves the server is reachable, including business errors.
-        failures=0;
         let data;
         try{data=await race(response.json());}catch(error){if(!current())return {reachable:false,stale:true};if(error.name!=='SyntaxError')throw error;record('probe-body',{reason:'probe-body',path:'/api/status',status,error});}
         if(!current())return {reachable:false,stale:true};
+        failures=0;
         const result={reachable:true,status,data,retryAfter:retryAfterSeconds(response,data),passive:false};
         lastSuccess=status===200&&data?.authenticated===true?now():null;
         record('probe',{reason:why,path:'/api/status',status});notify(onReachable,result,'connection-state.js');
@@ -152,6 +153,8 @@
       const rule=(network||root.PipiNetwork)?.policy(path)||{ms:20000};
       if(error?.code==='NETWORK_TIMEOUT'&&rule.ms>=60000){record('failure',{path,error,reason:'network-timeout'});return false;}
       if(error?.code!=='NETWORK_TIMEOUT'&&!['TypeError','NetworkError'].includes(error?.name))return false;
+      if(counted.has(error))return false;
+      counted.add(error);
       const why=error.code==='NETWORK_TIMEOUT'?'network-timeout':'network-error';record('failure',{path,error,reason:why});
       failed(why,{path,error});
       if(!attempt&&retryTimer===null)void probe('probe');return true;

@@ -58,6 +58,21 @@ test('confirming a cold checkpoint uses its cursor; an online 80-row tail does n
   assert.equal(new URL(f.calls.at(-1),'http://test').searchParams.get('limit'),'80');
 });
 
+test('overlapping cold reads and a queued chat send reuse the authenticated delta without marking full metadata ready',async()=>{
+  const f=fixture(),client=f.client;
+  client.restore(f.checkpoint);
+  client.confirm(scope,{request:async path=>{
+    f.calls.push(path);
+    return {schema:1,mode:'delta',epoch:'E',cursor:'E-1',revision:1,fromRevision:1,
+      changes:{upsertMessages:[],deleteMessageIds:[],replace:{settings:{ai:{assign:{chat:'test-model'}}}}}};
+  }});
+  const [,second,send]=await Promise.all([client.refresh(),client.refresh(),client.ensureMetadata({chatOnly:true})]);
+  assert.deepEqual(f.calls,['/api/sync?cursor=E-1']);
+  assert.equal(second.state.settings.ai.assign.chat,'test-model');
+  assert.equal(send.state,second.state);assert.equal(client.needsMetadata(),true);
+  await client.refresh();assert.equal(f.calls.length,2);
+});
+
 test('checkpoint row references stay stable across visits, empty deltas and unrelated role entry',async()=>{
   const f=fixture();f.client.restore(f.checkpoint);await f.client.paging.enter('a');
   const before=f.client.checkpoint().pages.find(page=>page.roleId==='a').rows;

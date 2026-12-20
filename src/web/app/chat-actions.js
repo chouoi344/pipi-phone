@@ -524,6 +524,7 @@
   function cancelAvatarTaps(){for(const tap of avatarTaps.values())clearTimeout(tap.timer);avatarTaps.clear();}
   function bindChat(root=deps.view) {
     bindChatThumbnails(root);
+    window.PipiStickers?.bind(root);
     if(root===deps.view)syncReeditButtons();
     if(root===deps.view)bindComposer();
     for(const button of root.querySelectorAll('[data-failed-send]'))button.onclick=()=>deps.openFailedSend(button.dataset.failedSend);
@@ -681,8 +682,8 @@
         },true);
       },'发送');
     }
-    actionSheet(original.error||'消息发送失败',[
-      {label:'重新发送',run:retry},
+    actionSheet('消息已送达，回复失败'+(original.error?' · '+original.error:''),[
+      {label:'重试回复',run:retry},
       {label:'编辑',run:edit},
       {label:'删除',danger:true,run:()=>confirmDialog('删除这条消息？','删除后将从聊天记录中移除。',async active=>{
         if(active()&&unchanged())await act('message.delete',{id,roleId:original.roleId,expectedFailureId:failureId});
@@ -691,7 +692,7 @@
   }
   function measureSafeInsets(shell){const probe=document.createElement('span');probe.style.cssText='position:absolute;visibility:hidden;pointer-events:none;box-sizing:content-box;width:0;height:0;padding:var(--safe-top,0px) var(--safe-right,0px) var(--safe-bottom,0px) var(--safe-left,0px)';shell.append(probe);const style=getComputedStyle(probe),insets={top:parseFloat(style.paddingTop)||0,right:parseFloat(style.paddingRight)||0,bottom:parseFloat(style.paddingBottom)||0,left:parseFloat(style.paddingLeft)||0};probe.remove();return insets;}
   // Original line drawings for the message menu .
-  const bubbleMenuIcons={'添加到表情':'<circle cx="12" cy="12" r="8"/><path d="M8 14a4 4 0 0 0 8 0M9 9h.01M15 9h.01"/>','复制': '<path d="M8.500 8.500h10v11h-10z"/><path d="M15.500 8.500v-4h-10v11h3"/>', '转发': '<path d="M13.500 5.500 20 11l-6.500 5.500v-3.300c-4.500-.200-7.500 1.300-9.500 4.300.600-5.200 3.800-8.300 9.500-8.700Z"/>', '收藏': '<path d="m12 3.500 7.500 4.300v8.400L12 20.500l-7.500-4.300V7.800Z"/><path d="M4.500 7.800 12 12l7.500-4.200M12 12v8.500"/>', '删除': '<path d="M5 7.500h14M9.500 7.500V5h5v2.500M6.500 7.500l.800 12h9.400l.800-12M10 10.500v6M14 10.500v6"/>', '多选': '<path d="M9.500 7h10M9.500 12h10M9.500 17h10"/><path d="m4 6.800 1.200 1.200 2-2.300M4 11.800 5.200 13l2-2.300M4 16.800 5.200 18l2-2.300"/>', '引用': '<path d="M5 12.500c0-3.300 1.500-5.500 4.500-6.500M5 12.500h4.500V17H5ZM13.500 12.500c0-3.300 1.500-5.500 4.500-6.500M13.500 12.500H18V17h-4.500Z"/>', '撤回': '<path d="M9 5.500 4.500 10 9 14.500"/><path d="M4.500 10h9a5.500 5.500 0 0 1 0 11h-5"/>', '朗读': '<path d="M4.500 9.500h3.500l4.500-4v13l-4.500-4H4.500Z"/><path d="M15.500 9a4.500 4.500 0 0 1 0 6M17.800 6.500a8 8 0 0 1 0 11"/>', '播放语音': '<path d="M4.500 9.500h3.500l4.500-4v13l-4.500-4H4.500Z"/><path d="M15.500 9a4.500 4.500 0 0 1 0 6M17.800 6.500a8 8 0 0 1 0 11"/>', '停止播放':'<rect x="6" y="6" width="12" height="12" rx="2"/>', '转文字':'<path d="M3 5.5h12v10H9l-3.5 3v-3H3zM15 9h6v11h-8v-3m.5-4.5h6m-3-1v1m-1.8.5c.3 2 1.7 3.6 4 4.5m-1-4.5c0 1.8-1.6 3.6-3.6 4.5"/>', '重新发送': '<path d="M19 12a7 7 0 1 1-2.200-5.100"/><path d="M19.500 4.500v4h-4"/>'};
+  const bubbleMenuIcons={'添加到表情':'<circle cx="12" cy="12" r="8"/><path d="M8 14a4 4 0 0 0 8 0M9 9h.01M15 9h.01"/>','复制': '<path d="M8.500 8.500h10v11h-10z"/><path d="M15.500 8.500v-4h-10v11h3"/>', '转发': '<path d="M13.500 5.500 20 11l-6.500 5.500v-3.300c-4.500-.200-7.500 1.300-9.500 4.300.600-5.200 3.800-8.300 9.500-8.700Z"/>', '收藏': '<path d="m12 3.500 7.500 4.300v8.400L12 20.500l-7.500-4.300V7.800Z"/><path d="M4.500 7.800 12 12l7.500-4.200M12 12v8.500"/>', '删除': '<path d="M5 7.500h14M9.500 7.500V5h5v2.500M6.500 7.500l.800 12h9.400l.800-12M10 10.500v6M14 10.500v6"/>', '多选': '<path d="M9.500 7h10M9.500 12h10M9.500 17h10"/><path d="m4 6.800 1.200 1.200 2-2.300M4 11.800 5.200 13l2-2.300M4 16.800 5.200 18l2-2.300"/>', '引用': '<path d="M5 12.500c0-3.300 1.500-5.500 4.500-6.500M5 12.500h4.500V17H5ZM13.500 12.500c0-3.300 1.500-5.500 4.500-6.500M13.500 12.500H18V17h-4.500Z"/>', '撤回': '<path d="M9 5.500 4.500 10 9 14.500"/><path d="M4.500 10h9a5.500 5.500 0 0 1 0 11h-5"/>', '朗读': '<path d="M4.500 9.500h3.500l4.500-4v13l-4.500-4H4.500Z"/><path d="M15.500 9a4.500 4.500 0 0 1 0 6M17.800 6.500a8 8 0 0 1 0 11"/>', '播放语音': '<path d="M4.500 9.500h3.500l4.500-4v13l-4.500-4H4.500Z"/><path d="M15.500 9a4.500 4.500 0 0 1 0 6M17.800 6.500a8 8 0 0 1 0 11"/>', '停止播放':'<rect x="6" y="6" width="12" height="12" rx="2"/>', '转文字':'<path d="M3 5.5h12v10H9l-3.5 3v-3H3zM15 9h6v11h-8v-3m.5-4.5h6m-3-1v1m-1.8.5c.3 2 1.7 3.6 4 4.5m-1-4.5c0 1.8-1.6 3.6-3.6 4.5"/>', '重试回复': '<path d="M19 12a7 7 0 1 1-2.200-5.100"/><path d="M19.500 4.500v4h-4"/>'};
   function messageMenu(id,anchor) {
     const m=deps.state.messages?.find(x=>x.id===id);if(!m)return;
     const ordinary=m.sender!=='system',actions=[];
@@ -711,10 +712,10 @@
       actions.push({label:expanded?'收起文字':'转文字',iconName:'转文字',run:()=>transcribeMessage(id,!expanded)});
     }
     if(m.type==='text'&&m.sender==='assistant'&&m.status!=='demo')actions.push({label:'朗读',icon:icons.voice,run:()=>speakMessage(id)});
-    if(m.status==='error'&&m.sender==='user'&&!m.meta?.expired)actions.push({label:'重新发送',icon:icons.send,run:()=>confirmRetry(id)});
+    if(m.status==='error'&&m.sender==='user'&&!m.meta?.expired)actions.push({label:'重试回复',icon:icons.send,run:()=>confirmRetry(id)});
     if(Date.now()-Number(m.createdAt)<=120000&&((m.sender==='user'&&(m.status==='sent'||m.status==='pending'&&window.PipiEngine?.isWaiting?.(m.roleId))&&['text','image','voice','forward'].includes(m.type))||(m.meta?.kind==='pat'&&m.meta.author==='me')))actions.push({label:'撤回',run:()=>confirmDialog('撤回这条消息？',['voice','image'].includes(m.type)?'语音与图片撤回后无法重新编辑。':'',()=>act('message.recall',{id}),'撤回',{destructive:false})});
     actions.push({label:'删除',icon:icons.trash,danger:true,run:()=>confirmDialog('删除这条消息？',['redpacket','transfer'].includes(m.type)?'记录删除后无法恢复。未领取的红包和转账仍可在零钱明细中处理。':'删除后无法恢复。',()=>act('message.delete',m.sender==='user'&&m.status==='error'?{id,roleId:m.roleId,expectedFailureId:m.failureId||id}:{id}),'删除')});
-    const menuOrder=['播放语音','停止播放','转文字','收起文字','复制','转发','收藏','添加到表情','多选','引用','撤回','朗读','重新发送','删除'];actions.sort((x,y)=>menuOrder.indexOf(x.label)-menuOrder.indexOf(y.label));
+    const menuOrder=['播放语音','停止播放','转文字','收起文字','复制','转发','收藏','添加到表情','多选','引用','撤回','朗读','重试回复','删除'];actions.sort((x,y)=>menuOrder.indexOf(x.label)-menuOrder.indexOf(y.label));
     const target=anchor||[...deps.view.querySelectorAll('[data-bubble]')].find(el=>el.dataset.bubble===id);if(!target||!actions.length)return;
     overlay.lastElementChild?.sheetExit?.finish();
     deps.modalReturnFocus=target;deps.modalOpen=true;trackModalHistory();const shellElement=document.querySelector('.phone-shell'),list=target.closest('#chat-messages');

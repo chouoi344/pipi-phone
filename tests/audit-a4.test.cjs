@@ -280,7 +280,7 @@ test('A4 F-05/F-20/F-22 browser recovery, cold retries, reselecting images and r
     await loc('[data-expired-send="'+row.id+'"]').click();
     await loc('[data-sheet="0"]').click();await page.getByText(/图片已过期，请重新选图发送/).waitFor();
     await menu(row.id);
-    assert.equal(await page.getByRole('menuitem',{name:'重新发送'}).count(),0);
+    assert.equal(await page.getByRole('menuitem',{name:'重试回复'}).count(),0);
     if(row===mixed){await page.getByRole('menuitem',{name:'复制'}).waitFor();await shot('expired');}
     await loc('.menu-dismiss').click({position:{x:5,y:5}});
   }
@@ -296,12 +296,12 @@ test('A4 F-05/F-20/F-22 browser recovery, cold retries, reselecting images and r
   await page.waitForFunction(id=>document.querySelector('#view').dataset.chatRole===id&&!PipiStateSync.needsMetadata(),b.id);
   assert.equal(await page.locator('#alert-confirm').count(),0);
   assert.equal(retries.length,0);
-  await reload();await menu(text.id);await page.getByRole('menuitem',{name:'重新发送'}).click();
-  await page.getByRole('button',{name:'重新发送',exact:true}).waitFor();
+  await reload();await menu(text.id);await page.getByRole('menuitem',{name:'重试回复'}).click();
+  await page.getByRole('button',{name:'重试回复',exact:true}).waitFor();
   assert.deepEqual(retries,[],'the menu does not submit');
   await loc('.overlay-mask').click({position:{x:5,y:5}});
   await reload();await badge.click();await loc('[data-sheet="0"]').waitFor();
-  assert.deepEqual(await page.locator('.sheet-action').allInnerTexts(),['重新发送','编辑','删除']);
+  assert.deepEqual(await page.locator('.sheet-action').allInnerTexts(),['重试回复','编辑','删除']);
   assert.deepEqual(retries,[]);await shot('retry');await double(loc('[data-sheet="0"]'));
   await page.waitForFunction(id=>Pipi.getState().messages.some(m=>m.id===id&&m.status==='sent'),text.id);
   assert.deepEqual(retries,[text.id]);

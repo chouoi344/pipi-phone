@@ -42,7 +42,7 @@ test('both prompt entrances preserve exact bound persona, user identity and rela
   f.add('assistant','先前回复');f.add('user','看看新照片和红包余额');await P.run({...f.options,now:()=>AT+3600000});
   assert.equal(f.requests[0].messages[0].content,f.requests[1].messages[0].content);
   assert.notEqual(block(f.requests[0].messages),block(f.requests[1].messages));
-  assert.match(block(f.requests[1].messages),/MEDIA_NEW/);assert.match(block(f.requests[1].messages),/987.65元/);
+  assert.doesNotMatch(block(f.requests[1].messages),/MEDIA_NEW/);assert.match(block(f.requests[1].messages),/987.65元/);
   const summarized=P.system(s,f.role,{summary:'只在摘要刷新时更新'}).content;
   assert.equal(summarized,initial+'\n\n# 之前聊天的整理记录\n只在摘要刷新时更新');
 });
@@ -151,7 +151,7 @@ test('real legacy HTTP completion sends the shared stable system, bound identity
     assert.equal(await Providers.completion(s,f.role,{targetId:target.id}),'本机正常回答。');
     const body=bodies.at(-1);assert.equal(body.messages.filter(message=>message.role==='system').length,1);assert.equal(body.messages[0].content,Providers.context(s,f.role)[0].content);
     assert.match(body.messages[0].content,/用户身份\n保留用户资料\n关系：约定关系/);assert.doesNotMatch(body.messages[0].content,/<turn_context>|OWN_MEDIA|当前时间/);
-    assert.match(block(body.messages),/OWN_MEDIA/);assert.equal(plain(body.messages.at(-1).content),'最新用户内容');assert.doesNotMatch(JSON.stringify(body),/cache_control|system_reminder|例问|例答|示例对话/);
+    assert.doesNotMatch(block(body.messages),/OWN_MEDIA/);assert.equal(plain(body.messages.at(-1).content),'最新用户内容');assert.doesNotMatch(JSON.stringify(body),/cache_control|system_reminder|例问|例答|示例对话/);
   }
   assert.equal(bodies.length,2);
 });
@@ -175,7 +175,7 @@ test('time gap appears only after 30+ minutes, disabled payments/moments stay ou
   const ctx=block(f.requests[0].messages);
   assert.match(ctx,/距离上次聊天已过去约 5 小时（上次在今天 09:00）。/);
   assert.doesNotMatch(ctx,/隐藏动态|零钱余额|或朋友圈/);
-  assert.match(ctx,/你最近生成的图片媒体/);assert.doesNotMatch(ctx,/可用于发送/);
+  assert.doesNotMatch(ctx,/你最近生成的图片媒体|med1/);
 
   assert.match(ScheduleCore.buildOnlineRules('正常线上聊天',false,'follow_persona'),/通过手机线上交流.*按角色设定/);
 

@@ -321,17 +321,16 @@ function publicPhotos(s){
     id,roleId:s.roles[0].id,publicEligible:true,image:id==='next'?imageB:imageA,prompt:'树影',createdAt:Date.now()
   }));
 }
-test('发帖同图不同媒体编号只发一条，同文不同图可分别发布',async t=>{
+test('聊天发帖拒绝旧公开图及其别名，不改成纯文字',async t=>{
   const f=await fixture(t,(_,n)=>n===1?tools(post('1',scene,['first']),post('2',scene,['alias']),post('3',scene,['next'])):answer(),publicPhotos);
   const s=await f.finish(await f.send('发朋友圈，带上照片。'));
-  assert.deepEqual(s.moments.map(m=>m.images),[[imageA],[imageB]]);
-  assert.equal(E.data(s).actions.length,2);
+  assert.equal(s.moments.length,0);assert.equal(E.data(s).actions.length,0);
+  assert.deepEqual(receipts(f).map(r=>r.ok),[false,false,false]);
 });
-test('发帖一条内同编号和同图别名只显示一次，保留首次顺序',async t=>{
+test('聊天发帖拒绝多图和重复编号',async t=>{
   const f=await fixture(t,(_,n)=>n===1?tools(post('1',scene,['next','first','first','alias'])):answer(),publicPhotos);
   const s=await f.finish(await f.send('发朋友圈，带上照片。'));
-  assert.deepEqual(s.moments.map(m=>m.images),[[imageB,imageA]]);
-  assert.equal(s.moments[0].image,imageB);
+  assert.equal(s.moments.length,0);assert.match(receipts(f)[0].error,/旧图不可用/);
 });
 
 test('邀请发圈回执丢失后同请求不再调用模型，下一次新邀请正常',async t=>{

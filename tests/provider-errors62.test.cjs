@@ -96,7 +96,7 @@ test('62 真实 HTTP 到聊天重发和执行记录使用直译，日志保留�
     const deps={state:S.publicState(s),route:{arg:role.id},withChatModel:(ok,run)=>ok()&&run()};
     let dialog;
     vm.runInNewContext(appFunction('confirmRetry','chat-actions')+'confirmRetry(id);',{deps,id:m.id,retryMessage(){},actionSheet:(copy,actions)=>{dialog=[actions[0].label,copy];}});
-    assert.deepEqual(dialog,['重新发送',expected]);assert.equal(f.count-before,body===null?0:1);
+    assert.deepEqual(dialog,['重试回复','消息已送达，回复失败 · '+expected]);assert.equal(f.count-before,body===null?0:1);
     assert.equal(Object.values(s.engine.data.execution.runs).at(-1).error,expected);
     logged(U.report(s).logs.items[0].error);assert.doesNotMatch(expected,/mock-private/);
   }
@@ -220,8 +220,8 @@ test('62 手机宽度首次发送和重发失败沿用原菜单，聊天重发�
   await page.locator('#chat-messages[data-scroll-ready=true]').waitFor();
   const shot=async name=>{if(process.env.PIPI_ERRORS62_SHOTS)await page.screenshot({path:path.join(process.env.PIPI_ERRORS62_SHOTS,name+'.png')});};
   await page.locator('[data-retry="'+message.id+'"]').click();
-  assert.deepEqual(await page.locator('.sheet-action').allInnerTexts(),['重新发送','编辑','删除']);
-  assert.equal(await page.locator('.sheet-caption').innerText(),message.error);
+  assert.deepEqual(await page.locator('.sheet-action').allInnerTexts(),['重试回复','编辑','删除']);
+  assert.equal(await page.locator('.sheet-caption').innerText(),'消息已送达，回复失败 · '+message.error);
   await shot('retry');await page.locator('.overlay-mask').click({position:{x:5,y:5}});
   await page.locator('#compose-text').fill('新消息');await page.locator('#compose-form button[type=submit]').click();
   const failed=page.locator('[data-failed-send]'),caption=page.locator('.sheet-caption');

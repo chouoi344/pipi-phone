@@ -38,6 +38,8 @@ function linkAppDependencies(scope){
   return scope;
 }
 function installOutboxFixture(scope,rows=new Map()){
+  scope.connection??={};
+  scope.connection.getState??=()=>({recentSuccess:false});
   scope.sessionScope||='a'.repeat(64);
   scope.sessionConfirmed=true;scope.localMode='online';scope.chatEpoch='i'+'a'.repeat(24);
   scope.lastStatus={appearance:{installationId:'test'},appSessionScope:scope.sessionScope};

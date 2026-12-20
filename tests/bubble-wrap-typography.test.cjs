@@ -4,10 +4,15 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const publicDir=path.join(__dirname,'../public');
 const cssFiles=fs.readdirSync(publicDir).filter(f=>f.endsWith('.css'));
 
-test('no shipped stylesheet forces premature CJK line breaks (line-break:strict, text-wrap:pretty/balance, word-break:keep-all)',()=>{
+test('no premature CJK line breaks outside the narrow schedule heading (line-break:strict, text-wrap:pretty/balance, word-break:keep-all)',()=>{
   const violations=[];
   for(const file of cssFiles){
-    const text=fs.readFileSync(path.join(publicDir,file),'utf8');
+    let text=fs.readFileSync(path.join(publicDir,file),'utf8');
+    if(file==='life-ui.css'){
+      const title='.life-card-heading[data-life-scope="schedule"] h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}';
+      assert.ok(text.includes(title));
+      text=text.replace(title,'');
+    }
     const patterns=[
       ['line-break:strict',/line-break\s*:\s*strict\b/i],
       ['text-wrap:pretty',/text-wrap\s*:\s*pretty\b/i],

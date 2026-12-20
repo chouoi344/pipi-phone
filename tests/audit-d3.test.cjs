@@ -42,12 +42,19 @@ function fixture(t){
 }
 
 for(const [action,reason] of [['message.recall','recalled'],['message.delete','deleted']]){
-  test('F-19 '+action+' 同步隐藏，期限前可恢复原快照，到期才清掉无引用的原图和副本',t=>{
+  test('F-19 '+action+' 同步隐藏，撤回立即抹去引用，单删保留快照至到期',t=>{
     const {dir,s,original,reply,image,modelImage,thumb,other}=fixture(t);
     S.apply(s,action,{id:original.id});
     const shown=row(S.publicState(s),reply.id).meta.quote;
     assert.deepEqual(shown,{sender:'user',type:'text',content:'',unavailable:reason});
     const old=restore(s),stored=row(old,reply.id),q=stored.meta.quote;
+    if(action==='message.recall'){
+      assert.deepEqual(q,shown);
+      assert.deepEqual(plan(old,reply.createdAt+7*day),[]);
+      assert.deepEqual(GC.cleanOrphans(dir,GC.mediaReferences(old),reply.createdAt+7*day),{count:3,bytes:photoBytes()});
+      assert.equal(exists(dir,other),true);
+      return;
+    }
     assert.equal(q.image,image);assert.equal(q.modelImage,modelImage);assert.equal(q.thumb,thumb);
     const now=reply.createdAt+7*day;
     assert.deepEqual(plan(old,now-1),[]);
@@ -167,7 +174,7 @@ test('F-19 预览不构成删除许可，执行前再次确认引用仍不可用
 
 test('F-19 嵌套旧图文引用与气泡自身分别处理，过期的旧图文朗读和活引用不被连带清理',t=>{
   const {s,a,original,reply,image,other}=fixture(t);
-  S.apply(s,'message.recall',{id:original.id});
+  S.apply(s,'message.delete',{id:original.id});
   const q=reply.meta.quote,now=reply.createdAt+8*day;
   Object.assign(q,{type:'text',content:'保留被引用的文字'});
   Object.assign(reply.meta,{expired:{kind:'image',at:reply.createdAt},audio:'/api/media/'+'d'.repeat(64)+'.wav'});
@@ -189,7 +196,7 @@ test('F-19 嵌套旧图文引用与气泡自身分别处理，过期的旧图文
   const read=restore(old),stored=row(read,reply.id);
   assert.equal(stored.meta.quote.content,q.content);assert.equal(stored.meta.quote.image,undefined);
   assert.equal(stored.meta.audio,reply.meta.audio);assert.deepEqual(stored.meta.expired,reply.meta.expired);
-  assert.deepEqual(row(read,valid.id),valid);
+  assert.deepEqual(row(read,valid.id),{...valid,meta:{...valid.meta,quote:{...valid.meta.quote,quoteSource:S.copyTag(keep.id)}}});
   const entry=row(read,group.id).meta.entries[0].meta.entries[0];
   assert.equal(entry.content,nested.content);
   assert.equal(entry.meta.quote.content,'');assert.equal(entry.meta.quote.thumb,undefined);
@@ -267,6 +274,8 @@ test('F-19 浏览器撤回、缩短保存期并确认，预览后新增的收藏
 },async t=>{
   const {chromium}=require(process.env.PIPI_PLAYWRIGHT_MODULE);
   const {dir,s,original,reply,image,thumb,modelImage}=fixture(t);
+  // A separate live photo remains eligible for cleanup after the quote is erased.
+  const independent=S.message(s,s.roles[0],'user',image,'image',{createdAt:reply.createdAt,meta:{modelImage,thumb}});
   s.settings.mediaRetentionDays='forever';
   const now=reply.createdAt+8*day,password=randomUUID(),errors=[];
   const browser=await chromium.launch({headless:true,executablePath:process.env.PIPI_BROWSER_EXECUTABLE});
@@ -292,12 +301,13 @@ test('F-19 浏览器撤回、缩短保存期并确认，预览后新增的收藏
     await page.locator('#view [data-storage-save]').click();
     const preview=page.locator('#overlay .storage-confirm-copy');
     assert.match(await preview.innerText(),/1 张图片、0 条语音/);
-    assert.equal(row(phone.read(),reply.id).meta.quote.image,image);
+    assert.deepEqual(row(phone.read(),reply.id).meta.quote,{sender:'user',type:'text',content:'',unavailable:'recalled'});
+    assert.equal(row(phone.read(),independent.id).content,image);
     await page.evaluate(image=>Pipi.act('image.favorite',{image}),image);
     const result=page.waitForResponse(r=>r.url().endsWith('/api/storage/retention'));
     await page.locator('#overlay .modal-submit').click();
     const {storage}=await (await result).json();
-    assert.equal(storage.lastCleanup.files,2);
+    assert.equal(storage.lastCleanup.files,1); // The live message retains its thumbnail.
     await ctx.close();await phone.close();phone=null;
     await open(false);
     const db=phone.read(),saved=row(db,reply.id);
@@ -307,7 +317,9 @@ test('F-19 浏览器撤回、缩短保存期并确认，预览后新增的收藏
     assert.equal(saved.meta.quote.image,undefined);assert.equal(saved.meta.quote.unavailable,'recalled');
     assert.equal(db.favorites.length,2);
     assert.equal(db.favorites.find(m=>m.messageId===reply.id).meta.quote.image,undefined);
-    assert.deepEqual([image,modelImage,thumb].map(ref=>exists(dir,ref)),[true,false,false]);
+    assert.equal(row(db,independent.id).meta.expired.kind,'image');
+    assert.equal(row(db,independent.id).meta.thumb,thumb);
+    assert.deepEqual([image,modelImage,thumb].map(ref=>exists(dir,ref)),[true,false,true]);
     await page.evaluate(()=>Pipi.showView('favorites'));
     await page.locator('#view .favorite-image-button').click();
     assert.equal(await page.locator('.image-stage > img').getAttribute('src'),image);

@@ -81,9 +81,10 @@ for(const mode of ['仅 Whisper','独立理解','理解已停用','理解已移�
 }
 test('语音条两种用途均不可用时不调用服务，也不擅自选择其他库存模型',()=>{
   const {s,ai}=fixture();
-  ai.models.push({id:'spare',model:'whisper-1',kind:'stt',sourceId:'local',capabilities:[]});
+  ai.sources.push({id:'local-stt',kind:'stt',name:'备用转写',baseUrl:'https://isolated.invalid/v1',key:'local-only'});
+  ai.models.push({id:'spare',model:'whisper-1',kind:'stt',sourceId:'local-stt',capabilities:[]});
   for(const missing of [false,true]){
-    if(missing){ai.assign.stt='spare';ai.sources.find(x=>x.id==='local').key='';}
+    if(missing){ai.assign.stt='spare';ai.sources.find(x=>x.id==='local-stt').key='';}
     assert.equal(browser(s).window.PipiEngine.serviceReady('voiceUnderstanding'),false);
     assert.throws(()=>Models.resolveVoiceModel(s),{code:'PROVIDER_UNCONFIGURED'});
   }

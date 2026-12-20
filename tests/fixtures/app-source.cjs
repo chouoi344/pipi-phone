@@ -21,6 +21,7 @@ function appFunction(name,...modules){
 // Function slices keep the production dependency accesses. Link them to the
 // mutable variables supplied by each pre-existing isolated UI fixture.
 function linkAppDependencies(scope){
+  scope.phonePaired??=false;
   scope.deps=new Proxy({},{
     get(_target,key){
       // Optional hooks on the real dependencies object read as undefined when absent.

@@ -117,16 +117,16 @@ test('自动建索引期间关闭向量功能后，已返回的向量不能写�
   assert.equal(Store.getVectors(f.dir,f.s,[card.id])[card.id],undefined);
 });
 
-test('用户逐条转发给另一位朋友后，原文不变，只保留跨会话标记并在备份恢复后生效',async t=>{
+test('用户逐条转发给另一位朋友后，原文不变，保留跨会话标记和撤回来源摘要并在备份恢复后生效',async t=>{
   const f=fixture(t),original=f.user('青木埠火车站是我老家'),snapshot=structuredClone(original);
   S.apply(f.s,'message.forward',{ids:[original.id],targetRoleId:f.b,mode:'individual'});
   const copy=f.s.messages.at(-1);
   assert.deepEqual(original,snapshot);assert.equal(copy.content,original.content);
-  assert.deepEqual(copy.meta,{forwardedFromRole:true});
+  assert.deepEqual(copy.meta,{forwardedFromRole:true,copySource:S.copyTag(original.id)});
   S.apply(f.s,'message.forward',{ids:[copy.id],targetRoleId:f.b,mode:'individual'});
-  assert.deepEqual(f.s.messages.at(-1).meta,{forwardedFromRole:true});
+  assert.deepEqual(f.s.messages.at(-1).meta,{forwardedFromRole:true,copySource:S.copyTag(original.id)});
   const result=S.validateBackup({format:'pipi-phone',version:1,state:S.backupState(f.s)},f.s);
-  assert.deepEqual(result.messages.at(-1).meta,{forwardedFromRole:true});
+  assert.deepEqual(result.messages.at(-1).meta,{forwardedFromRole:true,copySource:S.copyTag(original.id)});
   const added=await Memory.extractForRole({getState:()=>result,mutate:fn=>fn(result),roleId:f.b,manual:true,
     modelApi:{call:async()=>assert.fail('只有转发消息，不应请求提炼')}});
   assert.deepEqual(added,[]);
@@ -224,17 +224,17 @@ test('跨会话转发标志在网页增量、手机全量和手机双向增量�
   await api('/api/action',{type:'message.forward',payload:{ids:[original.id],targetRoleId:f.b,mode:'individual'}});
   const delta=await api('/api/sync?cursor='+encodeURIComponent(web.cursor));
   const copy=delta.changes.upsertMessages.find(row=>row.roleId===f.b);
-  assert.deepEqual(copy.meta,{forwardedFromRole:true});
+  assert.deepEqual(copy.meta,{forwardedFromRole:true,copySource:S.copyTag(original.id)});
   const backup=await api('/api/phone/snapshot',phone);
-  assert.deepEqual(backup.backup.state.messages.find(m=>m.id===copy.id).meta,{forwardedFromRole:true});
+  assert.deepEqual(backup.backup.state.messages.find(m=>m.id===copy.id).meta,{forwardedFromRole:true,copySource:S.copyTag(original.id)});
   const pull=await api('/api/phone/sync',{...phone,after:start.next,messages:[]});
   const outgoing=pull.messages.find(m=>m.id===copy.id);
-  assert.equal(outgoing.forwardedFromRole,true);
+  assert.equal(outgoing.forwardedFromRole,true);assert.equal(outgoing.copySource,S.copyTag(original.id));
   assert.ok(!JSON.stringify(outgoing).includes(f.a));
-  const again={...outgoing,id:randomUUID()},legacy={...outgoing,id:randomUUID(),content:'普通消息'};delete legacy.forwardedFromRole;
+  const again={...outgoing,id:randomUUID()},legacy={...outgoing,id:randomUUID(),content:'普通消息'};delete legacy.forwardedFromRole;delete legacy.copySource;
   await api('/api/phone/sync',{...phone,after:pull.next,messages:[again,legacy]});
   const rows=(await api('/api/state')).messages;
-  assert.deepEqual(rows.find(row=>row.id===again.id).meta,{forwardedFromRole:true});
+  assert.deepEqual(rows.find(row=>row.id===again.id).meta,{forwardedFromRole:true,copySource:S.copyTag(original.id)});
   assert.equal(rows.find(row=>row.id===legacy.id).meta?.forwardedFromRole,undefined);
 });
 

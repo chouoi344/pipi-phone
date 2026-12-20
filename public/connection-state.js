@@ -15,7 +15,7 @@
     if(typeof value!=='string')return undefined;
     let path;try{path=new URL(value,'http://local.invalid').pathname;}catch{return undefined;}
     if(!path.startsWith('/api/'))return undefined;
-    if(path==='/api/engine/worldbook/preview')return path;
+    if(path==='/api/engine/worldbook/preview'||path==='/api/phone/chunk')return path;
     const builtin='/api/preset-market/builtin';
     if(path===builtin||path.startsWith(builtin+'/')){
       if(path===builtin+'/import')return path;

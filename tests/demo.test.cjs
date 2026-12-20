@@ -45,7 +45,12 @@ test('local demo uses real app HTTP, isolated persistence and protocol failures'
     const control=await(await fetch(demo.controlUrl+'/demo/state')).json();assert.equal(control.password,PASSWORD);assert.equal(control.appUrl,demo.appUrl);
     assert.equal((await fetch(demo.controlUrl+'/demo/mode',{method:'POST',headers:{Origin:'http://untrusted.invalid'},body:'{"mode":"http"}'})).status,403);assert.equal((await fetch(demo.controlUrl+'/demo/mode',{method:'POST',headers:{Origin:demo.controlUrl},body:'{"mode":"unknown"}'})).status,400);assert.equal(demo.provider.mode,'success');
     assert.equal((await fetch(demo.controlUrl+'/v1/models')).status,401);assert.equal((await fetch(demo.controlUrl+'/samples/%2e%2e%2fserver.cjs')).status,404);assert.equal((await fetch(demo.controlUrl+'/v1/images/generations',{method:'POST',headers:{Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:'{}'})).status,404);
-    const models=ok(await demo.request('/api/engine/models/list',{sourceId:'local-demo'}));assert.deepEqual(models.models.map(model=>model.id),['local-demo-chat','local-demo-vision','local-demo-tts','local-demo-stt']);assert.equal(ok(await demo.request('/api/engine/models/test',{modelId:ai.assign.chat})).ok,true);
+    for(const [sourceId,kind,ids] of [['local-demo','chat',['local-demo-chat','local-demo-vision']],['local-demo-tts','tts',['local-demo-chat','local-demo-vision','local-demo-tts','local-demo-stt']],['local-demo-stt','stt',['local-demo-chat','local-demo-vision','local-demo-tts','local-demo-stt']]]){
+      const {models}=ok(await demo.request('/api/engine/models/list',{sourceId,kind}));
+      assert.deepEqual(models.map(model=>model.id),ids);
+      assert.ok(models.every(model=>model.kind===kind&&model.sourceId===sourceId));
+    }
+    assert.equal(ok(await demo.request('/api/engine/models/test',{modelId:ai.assign.chat})).ok,true);
     const before=await state(),external='https://example.invalid/v1',changed=structuredClone(before.settings.ai);changed.sources.find(item=>item.id==='local-demo').baseUrl=external;
     for(const [route,body]of [['/api/engine/models',{ai:changed}],['/api/engine/models/list',{sourceId:'local-demo',baseUrl:external,key:KEY}]]){const result=await demo.request(route,body);assert.equal(result.status,422);assert.equal(result.body.code,'PROVIDER_LOCAL_ONLY');assert.deepEqual(await state(),before);}
     const badBackup=ok(await demo.request('/api/backup'));badBackup.state.settings.ai.sources.find(item=>item.id==='local-demo').baseUrl=external;const restored=await demo.request('/api/restore',{backup:badBackup,confirm:true});assert.equal(restored.status,422,restored.body.code);assert.equal(restored.body.code,'PROVIDER_LOCAL_ONLY');assert.deepEqual(await state(),before);
@@ -70,7 +75,7 @@ test('local demo uses real app HTTP, isolated persistence and protocol failures'
     }
   });
   await t.test('moment generation uses chat provider and survives subsequent state read',async()=>{
-    const before=(await state()).moments.length;assert.equal(ok(await demo.request('/api/moments/generate',{roleId})).accepted,true);const result=await until(state,next=>next.moments.length>before);assert.match(result.moments.at(-1).content,/本地演示响应/);assert.match((await state()).moments.at(-1).content,/固定演示文案/);
+    const before=(await state()).moments.length;assert.equal(ok(await demo.request('/api/moments/generate',{roleId})).accepted,true);const result=await until(state,next=>next.moments.length>before);assert.equal(result.moments.at(-1).content,'今天把一件小事慢慢做好了。（固定演示文案）');assert.match((await state()).moments.at(-1).content,/固定演示文案/);
   });
   await t.test('transient failure automatically recovers; exhausted attempts allow manual retry without duplication',async()=>{
     await mode('retry');

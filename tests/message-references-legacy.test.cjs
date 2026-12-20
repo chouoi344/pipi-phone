@@ -57,13 +57,13 @@ test('legacy scopes keep unrelated quotes frozen when references are disabled or
   assert.deepEqual(f.reload().messages,original.filter(m=>m.id!=='other'));
 });
 
-test('a legacy recall keeps the original quote text and uses the existing recalled status',t=>{
+test('a legacy recall erases the original quote text and uses the existing recalled status',t=>{
   const f=legacy(t),draft=f.draft(['a'],true);
   f.save(draft,'message.recall',{id:'a'});
   const rows=f.reload().messages;
   assert.equal(rows[0].meta.kind,'recalled');
   for(const reply of rows.filter(row=>['reply','second'].includes(row.id))){
-    assert.equal(reply.meta.quote.messageId,undefined);assert.equal(reply.meta.quote.unavailable,'recalled');assert.equal(reply.meta.quote.content,'原文');
+    assert.equal(reply.meta.quote.messageId,undefined);assert.equal(reply.meta.quote.unavailable,'recalled');assert.equal(reply.meta.quote.content,'');
   }
   assert.equal(rows.at(-1).meta.quote.messageId,'reply');
 });

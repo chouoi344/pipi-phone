@@ -90,7 +90,7 @@ function modelFixture(){
   let choices=[],moves=[];
   const query=root.querySelectorAll.bind(root);root.querySelectorAll=selector=>{const result=query(selector);if(selector==='[data-fallback-choice]')choices=result;else if(selector==='[data-fallback-move]')moves=result;return result;};
   const P={icons:{back:'',more:'',chevron:''},esc:String,openModal(){},getState:()=>({settings:config}),refresh(){},toast(){}};
-  const scope={window:{Pipi:P,PipiEngine:{}},document:{querySelector:selector=>selector==='#model-fallback-choices'?root:{classList:{add(){}}}},sessionStorage:{removeItem(){}},crypto:{randomUUID:()=> 'new'}};
+  const scope={window:{Pipi:P,PipiEngine:{},PipiChatReadiness:require('../public/chat-readiness.js')},document:{querySelector:selector=>selector==='#model-fallback-choices'?root:{classList:{add(){}}}},sessionStorage:{removeItem(){}},crypto:{randomUUID:()=> 'new'}};
   vm.runInNewContext(read('model-settings.js').replace('  window.PipiModels=','  window.__drafts={draftFor,chooseFallbacks,setConfig:value=>{config=value;}};window.PipiModels='),scope);
   scope.window.__drafts.setConfig(config);
   return {api:scope.window.PipiModels,helpers:scope.window.__drafts,config,form,get choices(){return choices;},get moves(){return moves;},dirty:()=>scope.window.PipiModels.hasUnsavedDraft()};

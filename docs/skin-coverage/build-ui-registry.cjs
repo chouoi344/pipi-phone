@@ -318,6 +318,11 @@ for(const file of files.filter(f=>/\.(?:js|html)$/.test(f))){const source=source
  const tag=match[1];rawTagReconciliation.rawCounts[tag]++;
  if(records.some(r=>r.file===file&&r.offset===match.index&&r.tag===tag))rawTagReconciliation.matchedCounts[tag]++;
  else if(file==='src/web/app/media-upload.js'&&tag==='svg'&&source.slice(match.index-20,match.index).includes('startsWith'))rawTagReconciliation.nonUITokens.push({...pos(file,match.index),tag,reason:'MIME sniffing prefix string, not SVG UI markup.'});
+ else if(tag==='button'&&file==='src/web/app/settings-pages.js'&&callSites.some(site=>{
+  if(site.file!==file||site.name!=='replace'||site.node.arguments[0]?.value!=='<button ')return false;
+  const [from,to]=site.node.arguments,parts=to?.type==='ConditionalExpression'?[from,to.consequent,to.alternate]:[from,to];
+  return parts.every(p=>p?.type==='Literal'&&['<button ','<button disabled '].includes(p.value))&&parts.some(p=>p.start+1===match.index);
+ }))rawTagReconciliation.nonUITokens.push({...pos(file,match.index),tag,reason:'Existing button prefix replacement for paired mode creates no new element.'});
  else rawTagReconciliation.unmatched.push({...pos(file,match.index),tag,source:source.slice(match.index,match.index+180)});
 }}
 if(rawTagReconciliation.unmatched.length)throw Error('Unmatched required raw HTML sites: '+JSON.stringify(rawTagReconciliation.unmatched));
@@ -605,7 +610,7 @@ md.push('### 路由渲染观察与静态条目分开','',
 `从本轮 [运行证据索引](RUNTIME_VERIFICATION_INDEX.md) 导入 ${metrics.runtimeObservedScenes} 个有截图场景，${metrics.routesWithObservedRender} 个路由/门禁条目有同名渲染观察。截图文件缺失 ${metrics.runtimeScreenshotsMissing} 个。这里仅说明页面出现过，单个按钮、输入框或所有状态是否合格仍需逐项证据。`,
 '首次使用须知与 auth 共屏，单独渲染观察须见 [路由运行对账](ROUTE_RUNTIME_CROSSWALK.md)；Android 路径由原生宿主处理，开发预览路径在发布模式为404。','');
 table(['类型','原始候选数','AST模板匹配数'],Object.entries(rawTagReconciliation.rawCounts).map(([tag,n])=>[tag,n,rawTagReconciliation.matchedCounts[tag]]));
-md.push(`必查标签漏配 ${rawTagReconciliation.unmatched.length} 个；SVG 原始候选额外 1 个是 src/web/app/media-upload.js:523 的 MIME 类型探测字符串，已明确排除。`,'');
+md.push(`必查标签漏配 ${rawTagReconciliation.unmatched.length} 个；另排除 SVG MIME 探测字符串 1 处及配对模式替换既有按钮前缀 ${rawTagReconciliation.nonUITokens.filter(item=>item.tag==='button').length} 处。`,'');
 md.push('## 隐藏表面与特殊状态（禁止按不可见跳过）','');
 table(['ID','表面 / 路由','状态','必须跑的变体','说明 / 源码'],hiddenAndSpecialSurfaces.map(r=>[r.id,r.selector+' / '+r.route,r.status,r.states.join(', '),r.note+' '+loc(r.source)+(r.style?'；'+loc(r.style):'')]));
 md.push('## 弹层调用按 API 对账','');table(['API','调用位置数'],Object.entries(metrics.surfaceCallsByAPI));

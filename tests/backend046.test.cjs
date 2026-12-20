@@ -120,7 +120,7 @@ test('备份恢复保留原消息编号、旧正文、有效引用和已撤回�
   const oldReply=msg(roleId,`[消息编号：${original.id}] 面试加油。`,'text',{sender:'assistant'});
   const withdrawn=msg(roleId,'这句要撤回');
   seed.state.messages=[original,oldReply,withdrawn];
-  const {quote}=require('../lib/state.cjs');
+  const {quote,copyTag}=require('../lib/state.cjs');
   oldReply.meta={quote:quote(seed.state,roleId,original.id)};
   const quoteOfOld=msg(roleId,'谢谢你','text',{meta:{quote:quote(seed.state,roleId,oldReply.id)}});
   const quoteOfWithdrawn=msg(roleId,'已读到','text',{sender:'assistant',meta:{quote:quote(seed.state,roleId,withdrawn.id)}});
@@ -135,7 +135,7 @@ test('备份恢复保留原消息编号、旧正文、有效引用和已撤回�
   const publicMessages=(await target.state()).messages;
   const lookup=id=>publicMessages.find(m=>m.id===id);
   assert.equal(lookup(oldReply.id).content,'面试加油。');
-  assert.deepEqual(lookup(oldReply.id).meta.quote,oldReply.meta.quote);
+  assert.deepEqual(lookup(oldReply.id).meta.quote,{...oldReply.meta.quote,quoteSource:copyTag(original.id)});
   assert.equal(lookup(quoteOfOld.id).meta.quote.messageId,oldReply.id);
   assert.equal(lookup(quoteOfOld.id).meta.quote.content,'面试加油。');
   assert.equal(lookup(withdrawn.id).meta.recalledText,withdrawn.content);
@@ -159,7 +159,7 @@ test('046 merged forwarding: immutable author/media snapshots, atomic selection 
   const bad=structuredClone(saved);bad.state.messages.find(x=>x.type==='forward').meta.entries[0].type='transfer';await unchanged(f,()=>f.request('/api/restore',{backup:bad,confirm:true}));
 });
 
-test('046 quote: retain the original only in the backup after recall, including after restore and forward',async t=>{
+test('046 quote: recall also clears backup, recovered and forwarded quote snapshots',async t=>{
   const f=await fixture(t),m=await mock(t);await configure(f,m);const b=await f.backup(),[a,z]=b.state.roles;
   const source=msg(a.id,PNG,'image');b.state.messages.push(source);await f.restore(b);
   ok(await chat(f,'/api/chat/send',{roleId:a.id,text:'引用图片',quoteId:source.id,requestId:randomUUID()}));
@@ -167,7 +167,10 @@ test('046 quote: retain the original only in the backup after recall, including 
   ok(await f.action('message.forward',{ids:[quoted.id],targetRoleId:z.id,mode:'merged'}));assert.equal((await f.state()).messages.at(-1).meta.entries[0].meta.quote.image,photo);
   ok(await f.action('profile.save',{name:'改名后'}));ok(await f.action('message.recall',{id:source.id}));
   quoted=(await f.state()).messages.find(x=>x.id===quoted.id);assert.equal(quoted.meta.quote.messageId,undefined);assert.equal(quoted.meta.quote.unavailable,'recalled');assert.equal(quoted.meta.quote.image,undefined);assert.equal(quoted.meta.quote.senderName,undefined);
-  const saved=await f.backup();assert.equal(saved.state.messages.find(x=>x.id===quoted.id).meta.quote.image,photo);await f.restore(saved);assert.deepEqual((await f.state()).messages.find(x=>x.id===quoted.id).meta.quote,quoted.meta.quote);
+  const saved=await f.backup();
+  assert.deepEqual(saved.state.messages.find(x=>x.id===quoted.id).meta.quote,quoted.meta.quote);
+  assert.deepEqual(saved.state.messages.at(-1).meta.entries[0].meta.quote,quoted.meta.quote);
+  await f.restore(saved);assert.deepEqual((await f.state()).messages.find(x=>x.id===quoted.id).meta.quote,quoted.meta.quote);
   for(const mode of ['individual','merged']){
     ok(await f.action('message.forward',{ids:[quoted.id],targetRoleId:z.id,mode}));
     const forwarded=(await f.state()).messages.at(-1),snapshot=mode==='merged'?forwarded.meta.entries[0].meta.quote:forwarded.meta.quote;

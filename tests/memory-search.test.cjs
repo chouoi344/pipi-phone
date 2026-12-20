@@ -109,7 +109,11 @@ test('memory pagination searches the whole store and locks late cards without lo
   assert.equal((await get('status=archived&limit=40')).total,1);assert.equal((await get('status=all&limit=40')).total,457);
   assert.deepEqual((await get('limit=40&offset=1000')).cards,[]);assert.equal((await get('limit=40&offset=1000')).nextOffset,null);
   for(const query of ['limit=0','limit=101','limit=1.5','limit=no','limit=40&offset=-1','limit=40&offset=0.5'])assert.equal((await fetch(origin+'/api/engine/memory/state?roleId='+roleId+'&'+query,{headers})).status,400,query);
-  const lock=async id=>{const r=await fetch(origin+'/api/engine/memory',{method:'POST',headers,body:JSON.stringify({roleId,action:'toggleLock',id})});assert.equal(r.status,200);return r.json();};
+  const lock=async id=>{
+    const card=MS.getCard(dataDir,state,roleId,id);
+    const r=await fetch(origin+'/api/engine/memory',{method:'POST',headers,body:JSON.stringify({roleId,action:'toggleLock',id,locked:!card.locked,expectedUpdatedAt:card.updatedAt})});
+    assert.equal(r.status,200);return r.json();
+  };
   assert.equal((await lock('card-454')).card.locked,true);assert.equal((await lock('card-454')).card.locked,false);
   assert.equal((await get('limit=40&q=legacy')).total,1);
   assert.equal((await lock('legacy')).card.locked,true);assert.equal((await lock('legacy')).card.locked,false);

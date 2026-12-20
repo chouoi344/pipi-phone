@@ -2782,7 +2782,13 @@
     view.querySelectorAll('[data-status-history]').forEach(button=>button.onclick=()=>{const item=state.statusHistory.find(item=>item.id===button.dataset.statusHistory),choice=statusChoice(item.preset);openPage('历史状态',`<div class="status-history-detail"><h3>${icons[choice[2]]}${esc(choice[1])}</h3><p>${esc(item.description||'未填写说明')}</p><time>${esc(new Date(item.startedAt).toLocaleString('zh-CN',{hourCycle:'h23'}))}</time><p>已结束</p></div>`,null);});
     view.querySelectorAll('[data-nav]').forEach(el=>el.onclick=()=>{if(el.closest('.bottom-tabs')&&route.name!==el.dataset.nav)window.PipiNativeHost?.haptic?.('tick');showView(el.dataset.nav,el.dataset.arg||undefined);});
     view.querySelectorAll('[data-edit-memory]').forEach(el=>el.onclick=()=>editMemory(el.dataset.editMemory));
-    view.querySelectorAll('[data-delete-memory]').forEach(el=>el.onclick=()=>confirmDialog('删除这条记忆？','删除后将不再向角色提供这条记忆。',()=>act('memory.delete',{id:el.dataset.deleteMemory}),'删除'));
+    view.querySelectorAll('[data-delete-memory]').forEach(el=>el.onclick=()=>{
+      const roleId=route.arg;
+      confirmDialog('删除这条记忆？','删除后将不再向角色提供这条记忆。',async()=>{
+        const result=await act('memory.delete',{roleId,id:el.dataset.deleteMemory});
+        if(result.deleted!==true)throw Error('记忆未删除，请刷新后核对');
+      },'删除');
+    });
     const search=view.querySelector('#list-search');
     if(search)bindFilterInput(search,value=>{if(route.name==='global-search')globalSearchTerm=value;else searchTerm=value;});
     const chatInput=view.querySelector('#chat-search');if(chatInput)bindFilterInput(chatInput,value=>{chatSearch=value;});
@@ -3594,7 +3600,12 @@
   }
   function editMemory(id) {
     const m=(state.memories||[]).find(x=>x.id===id)||{}, roleId=m.roleId||route.arg;
-    openModal(id?'编辑记忆':'添加一条记忆',field('记忆内容','content',m.content,'例如：我们第一次见面是在秋天，我最喜欢热拿铁。','textarea')+'<p class="page-note" style="padding-left:0">保存后，下次聊天会将这条明确记忆提供给角色。</p>',async form=>{const content=formValues(form).content.trim();if(!content)throw new Error('写下一点想记住的事吧');await act('memory.save',{...(id?{id}:{}),roleId,content});if(form.isConnected){closeModal();refresh();}toast('记忆已保存');});
+    const requestId=id?undefined:crypto.randomUUID();
+    openModal(id?'编辑记忆':'添加一条记忆',field('记忆内容','content',m.content,'例如：我们第一次见面是在秋天，我最喜欢热拿铁。','textarea')+'<p class="page-note" style="padding-left:0">保存后，下次聊天会将这条明确记忆提供给角色。</p>',async form=>{
+      const content=formValues(form).content.trim();if(!content)throw new Error('写下一点想记住的事吧');
+      await act('memory.save',{...(id?{id}:{requestId}),roleId,content});
+      if(form.isConnected){closeModal();refresh();}toast('记忆已保存');
+    });
   }
   function roleMenu(r) {
     if(window.PipiStateSync?.needsMetadata?.()){

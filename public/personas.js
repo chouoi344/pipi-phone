@@ -137,6 +137,7 @@
 
 
   let editor=null,creating=false;
+  const pendingFriends=new Map();
   const galleries={
     faceReferences:{title:'脸部参考图',slots:['主脸（正脸）','侧脸 / 角度 2','侧脸 / 角度 3'],
       hint:'第 1 张为主脸锚点（权重最高），发自拍与朋友圈人像照时自动锁脸。'},
@@ -536,7 +537,9 @@
     const session=editor;
     creating=true;
     try{
-      const result=await P().act('role.save',{name:item.name,rolePersonaId:id,proactive:false});
+      if(!pendingFriends.has(id))pendingFriends.set(id,crypto.randomUUID());
+      const result=await P().act('role.save',{name:item.name,rolePersonaId:id,proactive:false,requestId:pendingFriends.get(id)});
+      pendingFriends.delete(id);
       const roleId=result.createdId;
       if(!roleId||editor!==session)return;
       creating=false;
@@ -916,6 +919,7 @@
     hasUnsavedDraft:()=>Boolean(editor?.busy||creating||dirty()),
     reset(){
       discardDraft();
+      pendingFriends.clear();
       retainedDraft=null;
       search='';
       activeTab='mine';

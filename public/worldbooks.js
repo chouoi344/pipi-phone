@@ -476,7 +476,10 @@
 
   function openBookModal(bookId) {
     importTicket++;
-    const existing = bookId ? books().find(b => b.id === bookId) : null;
+    const current = bookId ? books().find(b => b.id === bookId) : null;
+    if (bookId && !current) return P().toast('这本世界书已删除');
+    const existing = current && {...current,manualRoleIds:[...(current.manualRoleIds ?? current.roleIds ?? [])]};
+    const requestId = existing ? undefined : crypto.randomUUID();
     const friendList = roles();
     const initialAccent = existing ? (existing.accent || ACCENTS[0]) : ACCENTS[books().length % ACCENTS.length];
     const initialScope = existing ? (existing.scope || 'global') : 'global';
@@ -524,8 +527,25 @@
         scope,
         manualRoleIds:roleIds,
       };
-      if (existing) payload.id = existing.id;
-      const result = await P().act('worldbook.save', payload);
+      if (existing) {
+        const expectedFields = {};
+        for (const key of ['name','description','accent']) {
+          if (payload[key] === (existing[key] ?? '')) delete payload[key];
+          else expectedFields[key] = existing[key] ?? null;
+        }
+        // Scope and manual readers are one choice. Checkbox order follows
+        // the contacts list and may differ from the original binding order.
+        if (scope === initialScope && roleIds.length === selectedRoleSet.size && roleIds.every(id => selectedRoleSet.has(id))) {
+          delete payload.scope;
+          delete payload.manualRoleIds;
+        } else {
+          expectedFields.scope = initialScope;
+          expectedFields.manualRoleIds = existing.manualRoleIds;
+        }
+        payload.id = existing.id;
+        payload.expectedFields = expectedFields;
+      } else payload.requestId = requestId;
+      const result = existing && !Object.keys(payload.expectedFields).length ? null : await P().act('worldbook.save', payload);
       if (form.isConnected) {
         P().closeModal(false);
         if (!existing && result?.createdId) {
@@ -587,6 +607,7 @@
     const entry = entryId ? (book.entries || []).find(e => e.id === entryId) : null;
     if (entryId && !entry) return P().toast('这条词条已删除');
     const existing = entry && {...entry,keys:entry.keys?.slice(),secondaryKeys:entry.secondaryKeys?.slice()};
+    const requestId = existing ? undefined : crypto.randomUUID();
     const initialConstant = existing ? Boolean(existing.constant) : false;
     let chips = existing?.keys?.slice() || [];
     const initialContent = existing ? (existing.content || '') : '';
@@ -722,7 +743,7 @@
         }
         payload.id = existing.id;
         payload.expectedFields = expectedFields;
-      }
+      } else payload.requestId = requestId;
       await P().act('worldbook.entry.save', payload);
       if (!existing) entryFilter='all';
       if (form.isConnected) { P().closeModal(false); P().refresh(); }
@@ -960,11 +981,12 @@
       </div>
     </div>`;
 
+    const requestId = crypto.randomUUID();
     P().openModal('确认导入世界书', html, async form => {
       const name = form.querySelector('[name=name]').value.trim();
       if (!name) throw new Error('请填写世界书名称');
       const scope = form.querySelector('[name=scope]').value;
-      const payload = { raw: text, name, fallbackName, scope };
+      const payload = { raw: text, name, fallbackName, scope, requestId };
       if (new TextEncoder().encode(JSON.stringify({type:'worldbook.import',payload})).length > 16 * 1024 * 1024)
         throw new Error('导入内容含包装超过 16 MiB，请精简后重试');
       const result = await P().act('worldbook.import', payload);

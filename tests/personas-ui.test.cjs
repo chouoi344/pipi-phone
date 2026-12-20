@@ -15,7 +15,7 @@ function fixture(){
   const view={querySelector:selector=>selector==='.rp-library'?{dataset:{folder:''}}:null,querySelectorAll:()=>[]};
   const makeDialog=()=>{const children=new Map(),events={};return {querySelector(selector){if(!children.has(selector))children.set(selector,{});return children.get(selector);},addEventListener(type,handler){events[type]=handler;},remove(){},close(){events.close?.();}};};
   const P={openChildDialog:value=>{dialog=value;return true;},closeChildDialog:()=>dialog.close(),getState:()=>state,esc,icons:{back:''},avatar:()=>'',toast:message=>toasts.push(message),act:async(type,payload)=>{calls.push({type,payload});},openPage:open,openModal:open,closeModal:()=>{form.isConnected=false;},refresh(){},actionSheet:(label,items)=>{actions=items;},confirmDialog:(title,text,handler)=>{confirm=handler;},showView:(...args)=>calls.push({view:args})};
-  const scope={window:{Pipi:P},document:{createElement:makeDialog,querySelector:selector=>selector==='#view'?view:selector==='#overlay .modal-form'?form:node(selector)},TextDecoder,Uint8Array};
+  const scope={window:{Pipi:P},document:{createElement:makeDialog,querySelector:selector=>selector==='#view'?view:selector==='#overlay .modal-form'?form:node(selector)},TextDecoder,Uint8Array,crypto:globalThis.crypto};
   vm.runInNewContext(source,scope);
   const ui=scope.window.PipiPersonas;
   function create(folderId=''){view.querySelector=selector=>selector==='.rp-library'?{dataset:{folder:folderId}}:null;view.querySelectorAll=()=>[{dataset:{rpAction:'create'},set onclick(handler){this.click=handler;nodes.set('create',this);}}];ui.bind('role-personas');nodes.get('create').click();}
@@ -38,6 +38,16 @@ test('zero friends creates directly, offers chat and keeps the existing binding 
   assert.deepEqual(structuredClone(f.calls.at(-1).view),['chat',{roleId:'new',fromCreation:true}]);
   f.state.roles[0].rolePersonaId='';
   assert.match(render(),/data-rp-action="bind"[^>]*>应用给好友/);
+});
+test('creating from a persona retains the submission until confirmed, then starts a new one',async()=>{
+  const f=fixture(),ids=[];
+  f.bridge.act=async(_type,payload)=>{
+    ids.push(payload.requestId);
+    if(ids.length===1)throw Error('连接中断');
+    return {createdId:'new'};
+  };
+  for(let i=0;i<3;i++){f.clickCard('create-friend');await new Promise(resolve=>setImmediate(resolve));}
+  assert.ok(ids[0]);assert.equal(ids[1],ids[0]);assert.notEqual(ids[2],ids[1]);
 });
 test('local market renders before remote fetch, preserves original excerpt and opens only the linked id',async()=>{
   const f=fixture(),render=()=>f.ui.render('role-personas');

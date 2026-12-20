@@ -106,7 +106,7 @@ test('late transcription success and failure cannot write or repaint after the a
 });
 test('voice conversion exposes progress, deduplicates clicks and labels demo results',async()=>{
   const f=transcriptFixture();const request=f.ui.run();await Promise.resolve();assert.match(f.ui.render(),/正在识别/);await f.ui.run();assert.equal(f.calls.length,1);
-  assert.deepEqual(JSON.parse(JSON.stringify(f.calls[0])),{url:'/api/voice/transcribe',body:{messageId:'voice'}});
+  assert.deepEqual(JSON.parse(JSON.stringify(f.calls[0])),{url:'/api/voice/transcribe',body:{messageId:'voice',roleId:'alice'}});
   f.pending[0].resolve({demo:true,state:{messages:[{id:'voice',roleId:'alice',type:'voice',meta:{transcript:'固定预设',transcriptSource:'demo'}}]}});await request;assert.match(f.ui.render(),/固定预设/);assert.match(f.ui.render(),/演示预设文字，非真实识别结果/);
 });
 test('conversion errors remain visible and the retry sends a new request',async()=>{

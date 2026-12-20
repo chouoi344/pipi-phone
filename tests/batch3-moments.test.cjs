@@ -58,6 +58,101 @@ for(const image of ['none','disabled','missing-source','ready'])test('自动发�
  assert.equal(Life.view(s,roleId).records[0].status,'published');
 });
 
+const photoUrl='/api/media/'+'a'.repeat(64)+'.png';
+function withPhoto(f,activity='散步'){
+ const ctx=f.opportunity(activity,{skip:false,text:'雨停了。',imagePrompt:'雨后的树影'});
+ ctx.generateRolePhoto=async()=>{f.photos.push('image');return [{image:photoUrl}];};
+ return ctx;
+}
+for(const source of ['自动','邀请'])test(source+'发圈的同图在聊天中改文案或换媒体编号不能重发',async t=>{
+ const f=fixture(t,{dailyMax:2,image:'ready'}),{s,roleId}=f,ctx=withPhoto(f);
+ if(source==='自动')await Life.runNow(ctx);
+ else{
+  t.mock.method(require('../lib/engine/modules/selfie.cjs'),'generateRolePhoto',ctx.generateRolePhoto);
+  await Life.publishManualMoment({...ctx,complete(){}});
+ }
+ const media=s.engine.data.actions.roleMedia;
+ assert.equal(media.length,1);
+ media.push({...media[0],id:'alias'});
+ for(const [id,text] of [[media[0].id,'雨停了。'],['alias','天晴了。']]){
+  await require('../lib/engine/actions.cjs').execute('post_moment',{text,images:[id]},ctx);
+ }
+ assert.deepEqual(s.moments.map(m=>m.images),[[photoUrl]]);
+ assert.equal(f.photos.length,1);
+});
+
+test('自动分享后邀请和聊天都不能再发刚发布的同一篇纯文字',async t=>{
+ const f=fixture(t,{dailyMax:2}),ctx=f.opportunity('散步');
+ await Life.runNow(ctx);
+ const post=f.s.moments[0];
+ await Life.publishManualMoment({...ctx,complete(){}});
+ await require('../lib/engine/actions.cjs').execute('post_moment',{text:post.content},ctx);
+ assert.deepEqual(f.s.moments,[post]);
+});
+
+test('自动分享后只调整午餐时间，截短或切分散步都不再询问模型，午餐仍可发',async t=>{
+ const f=fixture(t,{dailyMax:2}),{s,roleId,prompts}=f,Schedule=R.get('schedule');
+ const noon=midnight+12*60*minute;
+ t.mock.timers.setTime(noon);
+ const walk={start:'11:50',end:'13:00',startAt:noon-10*minute,endAt:noon+60*minute,activity:'公园散步',scene:'公园',phone:'free',restType:'none'};
+ s.engine.data.schedule.days={[roleId]:{day:'2026-12-12',timelineVersion:2,boundary:'07:00',mood:'平静',slots:[walk]}};
+ const tick=async(text,options={})=>{
+  const ctx=f.opportunity('',{skip:false,text});
+  delete ctx.scheduleSnapshot;
+  await Life.jobs[0].run({...ctx,...options});
+ };
+ await tick('树叶好绿。');
+ t.mock.timers.tick(minute);
+ await Schedule.applyScheduleChange({...f.ctx,now:Date.now,reason:'调整午餐',modelApi:{call:async()=>({message:JSON.stringify({
+  scheduleChanges:[{start:'12:30',end:'13:00',activity:'买午餐',scene:'餐厅',phone:'free'}]
+ })})}});
+ const current=()=>Schedule.currentState(s,roleId,Date.now()).currentSlot;
+ assert.equal(current().endAt,noon+30*minute);
+ await tick('还在散步。',{runBackground:()=>assert.fail('不应重复排队')});
+ await tick('还在散步。');
+ const slots=s.engine.data.schedule.days[roleId].slots;
+ slots.splice(0,1,{...slots[0],endAt:Date.now()},{...slots[0],startAt:Date.now()});
+ Life.recover(s);
+ await tick('散步真好。');
+ assert.equal(prompts.length,1);
+ t.mock.timers.tick(29*minute);
+ assert.equal(current().activity,'买午餐');
+ await tick('午餐吃面。');
+ assert.deepEqual(s.moments.map(m=>m.content),['树叶好绿。','午餐吃面。']);
+});
+
+for(const image of ['none','ready'])test('换活动后自动发圈重复内容不占第二条额度 '+image,async t=>{
+ const f=fixture(t,{dailyMax:2,image});
+ for(const activity of ['散步','购物']){
+  await Life.runNow(image==='ready'?withPhoto(f,activity):f.opportunity(activity));
+  t.mock.timers.tick(minute);
+ }
+ assert.equal(f.prompts.length,2);
+ assert.equal(f.s.moments.length,1);
+ if(image==='ready'){
+  assert.equal(f.s.engine.data.selfie.photos[f.roleId].length,1);
+  assert.equal(f.s.engine.data.actions.roleMedia.length,1);
+ }
+ await f.run('午餐',{skip:false,text:'新店真好吃。'});
+ assert.equal(f.s.moments.length,2);
+ assert.equal((await f.run('午休')).status,'daily-limit');
+});
+
+test('同一机会的慢任务晚于另一实例发布，不重复写帖、相册和媒体',async t=>{
+ const f=fixture(t,{dailyMax:2,image:'ready'}),{s,roleId}=f,ctx=withPhoto(f);
+ let done;
+ ctx.executeAction=async(name,args,atomic)=>{
+  const A=require('../lib/engine/actions.cjs');
+  done=await A.execute(name,args,atomic);
+  return A.execute(name,args,atomic);
+ };
+ const result=await Life.runNow(ctx);
+ assert.deepEqual(s.moments.map(m=>m.id),[done.momentId]);
+ assert.equal(result.momentId,done.momentId);
+ assert.equal(s.engine.data.selfie.photos[roleId].length,1);
+ assert.equal(s.engine.data.actions.roleMedia.length,1);
+});
+
 test('同一活动跳过只决策一次，换活动仍能发，到顶停止，按本地零点恢复',async t=>{
  const {s,roleId,prompts,run}=fixture(t);
  assert.equal((await run('读书',{skip:true})).status,'skipped');

@@ -2325,7 +2325,7 @@
       const attachedImage=m.type==='text'&&m.meta?.expired?.kind==='image'?`<div class="message-bubble image-bubble expired-media-bubble" role="button" tabindex="0" data-bubble="${esc(m.id)}">${renderExpiredImage(m.meta.thumb,false,m.meta.expired.reason)}</div>`:m.type==='text'&&safeImage(m.meta?.image)?`<div class="message-bubble image-bubble" role="button" tabindex="0" data-bubble="${esc(m.id)}">${chatImageMarkup(m,m.meta.image,'附带的聊天图片',false,prioritize)}</div>`:'';
       const retry=m.status!=='error'?'':m.meta?.expired
         ?`<button class="message-failure" data-expired-send="${esc(m.id)}" aria-label="媒体已过期，点击查看说明">!</button>`
-        :`<button class="message-failure" data-retry="${esc(m.id)}" ${retryingMessages.has(m.id)?'disabled aria-label="正在重新发送"':'aria-label="发送失败，点击重试"'}>${retryingMessages.has(m.id)?'…':'!'}</button>`;
+        :`<button class="message-failure" data-retry="${esc(m.id)}" ${retryingMessages.has(m.id)?'disabled aria-label="正在重试回复"':'aria-label="消息已送达，回复失败，点击重试"'}>${retryingMessages.has(m.id)?'…':'!'}</button>`;
       const primary=retry?`<div class="message-delivery">${bubbles}${retry}</div>`:bubbles;
       return `<div class="message-row ${mine?'mine':''} ${retry?'delivery-error ':''}${m.meta?.expired?'message-expired':''} ${chatSelection?.ids.has(m.id)?'message-selected':''}" data-message="${esc(m.id)}">${chatSelection?`<button class="message-select" data-select-message="${esc(m.id)}" aria-label="选择消息" aria-pressed="${chatSelection.ids.has(m.id)}">${chatSelection.ids.has(m.id)?'✓':''}</button>`:''}<button class="message-avatar" data-chat-avatar="${mine?'self':'contact'}" aria-label="${mine?'我的头像':'朋友头像'}：单击查看资料，双击拍一拍">${avatar(entity,43)}</button><div class="message-body ${m.type==='voice'?'voice-body':''}" ${m.type==='voice'?`style="--voice-width:${voiceWidth}px"`:''}>${primary}${attachedImage}${m.type==='text'&&m.meta?.expired?.kind==='voice'?'<p class="expired-voice-note">语音已过期</p>':''}${m.type==='text'&&m.sender==='assistant'&&m.status!=='demo'&&!chatSelection&&!m.meta?.expired?speechIndicator(m.id):''}${m.meta?.quote?renderMessageQuote(m.meta.quote,r):''}${m.type==='voice'?renderVoiceTranscript(m):''}${chatSelection?`<button class="message-range" data-select-range="${esc(m.id)}">选择到这里</button>`:''}</div></div>`;
     }
@@ -2342,6 +2342,10 @@
       let cached=chatRowHTML.get(m.id);
       if(!cached||!sig.every((value,position)=>value===cached.sig[position])){cached={sig,html:messageRow(m,index)};chatRowHTML.set(m.id,cached);}
       renderedIds.add(m.id);add(m.id,cached.html);
+      if(!chatSelection&&m.sender==='user'&&m.meta?.stickerId&&!m.meta.expired&&!m.meta.stickerSemantic&&!m.meta.caption){
+        const sticker=state.stickers?.find(s=>s.id===m.meta.stickerId&&s.image===m.content);
+        if(sticker&&sticker.semantic?.status!=='ready')add('meaning:'+m.id,`<div class="system-message">这张表情还没标注含义 <button type="button" class="recall-edit" data-sticker-detail="${esc(sticker.id)}">补标注</button></div>`);
+      }
     });
     for(const id of chatRowHTML.keys())if(!renderedIds.has(id))chatRowHTML.delete(id);
     if(paging&&end<history.length)add('newer','<button type="button" data-chat-newer class="chat-history-more">查看后续消息</button>');
@@ -3573,7 +3577,7 @@
     const epoch=authEpoch;
     retryingMessages.add(messageId);
     const button=view.querySelector('[data-retry="'+CSS.escape(messageId)+'"]');
-    if(button){button.disabled=true;button.textContent='…';button.setAttribute('aria-label','正在重新发送');}
+    if(button){button.disabled=true;button.textContent='…';button.setAttribute('aria-label','正在重试回复');}
     try{const result=await api('/api/chat/retry',{messageId,retryContext:'original',expectedFailureId:message.failureId||message.id});if(epoch===authEpoch)receiveState(result.state);}
     catch(err){
       if(epoch!==authEpoch||err.stale)return;
@@ -3584,7 +3588,7 @@
       if(epoch===authEpoch){
         retryingMessages.delete(messageId);
         const current=view.querySelector('[data-retry="'+CSS.escape(messageId)+'"]');
-        if(current){current.disabled=false;current.textContent='!';current.setAttribute('aria-label','发送失败，点击重试');}
+        if(current){current.disabled=false;current.textContent='!';current.setAttribute('aria-label','消息已送达，回复失败，点击重试');}
       }
     }
   }

@@ -170,6 +170,28 @@ test('D2 F-21 a normal send during a historical retry stays queued and gets its 
   assert.equal(calls.length,2);
   assert.deepEqual(state.messages.filter(m=>m.sender==='assistant').slice(-2).map(m=>m.content),['补上旧回复','回答新消息']);
 });
+test('重启后只自动交付整组已入队的剩余照片，再次重启不重复发送',async t=>{
+  const seed=scenario(),{s,old,roleId}=seed,E=require('../lib/engine/execution.cjs');
+  s.settings.ai.sources.push({...s.settings.ai.sources[0],id:'sim-image',kind:'image'});
+  s.settings.ai.models.push({id:'photo',sourceId:'sim-image',model:'isolated-photo',kind:'image',capabilities:[],extraBody:{}});
+  s.settings.ai.assign.image='photo';R.apply(s,'selfie',{enabled:true});
+  old.status='sent';delete old.error;
+  const picture='data:image/png;base64,'+fs.readFileSync(path.join(__dirname,'../public/icons/pipi-192.png')).toString('base64');
+  const first=S.message(s,s.roles[0],'assistant',picture,'image'),last={...first,id:S.id()};
+  const run=E.start(s,{id:'queue',roleId});
+  Object.assign(run,{targetId:old.id,status:'completed',memoryRead:null,deliveryVersion:1,finalQueued:true,
+    photoJobs:[{id:'photo-job',reserved:2,queued:2,status:'pending'}]});
+  E.enqueue(s,run.id,first);E.enqueue(s,run.id,last);run.deliveryCursor=1;
+  const calls=provider(t),f=await fixture(t,seed);
+  await f.restart();await f.finish(last.id);await f.restart();
+  const state=await f.read();
+  assert.deepEqual(state.messages.filter(m=>m.type==='image').map(m=>m.id),[first.id,last.id]);
+  assert.equal(state.messages.find(m=>m.id===old.id).status,'sent');
+  assert.equal(state.messages.some(m=>m.content.includes('没拍成')),false);
+  assert.equal(f.raw().engine.data.execution.runs.queue.deliveryCursor,2);
+  assert.equal(calls.length,0);
+});
+
 test('D2 F-21 a completed photo with a new tool call ID is never generated or sent again',async t=>{
   const seed=scenario(),{s,old,roleId}=seed,E=require('../lib/engine/execution.cjs');
   s.settings.ai.sources.push({...s.settings.ai.sources.find(x=>x.id==='sim'),id:'sim-image',kind:'image'});
@@ -270,8 +292,8 @@ for(const edit of [false,true])test('D2 F-21/F-23 Chrome 离线重连、恢复�
   };
   const badge=loc('[data-retry="'+f.old.id+'"]');
   await open();await badge.click();await loc('.sheet-caption').waitFor();
-  assert.equal(await loc('.sheet-caption').innerText(),'上次未完成');
-  assert.deepEqual(await page.locator('.sheet-action').allInnerTexts(),['重新发送','编辑','删除']);
+  assert.equal(await loc('.sheet-caption').innerText(),'消息已送达，回复失败 · 上次未完成');
+  assert.deepEqual(await page.locator('.sheet-action').allInnerTexts(),['重试回复','编辑','删除']);
   await loc('.overlay-mask').click({position:{x:5,y:5}});assert.deepEqual(retries,[]);
   await badge.click();await shot('retry-old');
   await loc('[data-sheet="0"]').evaluate(el=>{el.click();el.click();});

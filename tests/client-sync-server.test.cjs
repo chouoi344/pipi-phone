@@ -77,7 +77,7 @@ test('delta settings response preserves legacy replies and carries deletion, rec
   const opted=await f.action('profile.save',{name:'second'},{'X-Pipi-State-Mode':'delta','X-Pipi-Sync-Cursor':start.cursor});assert.equal(opted.status,200);assert.equal(opted.value.state,undefined);assert.equal(opted.value.sync.mode,'delta');assert.equal(opted.value.sync.changes.replace.profile.name,'second');assert.equal(opted.value.sync.fromRevision,start.revision);
   fs.writeFileSync(path.join(output,'delta-example.json'),JSON.stringify(opted.value,null,2));fs.writeFileSync(path.join(output,'examples.json'),JSON.stringify({reset:start,delta:opted.value},null,2));
   const messages=f.raw().messages,roleId=messages[1].roleId,source=messages[1],quoted=messages[2];
-  await f.action('message.forward',{targetRoleId:roleId,ids:[source.id],mode:'merged'});const beforeRecall=(await f.sync(opted.value.sync.cursor)).value;
+  await f.action('message.forward',{requestId:randomUUID(),targetRoleId:roleId,ids:[source.id],mode:'merged'});const beforeRecall=(await f.sync(opted.value.sync.cursor)).value;
   assert.equal(beforeRecall.mode,'delta');assert.equal(beforeRecall.changes.upsertMessages.length,1);
   await f.action('message.recall',{id:source.id});const recalled=(await f.sync(beforeRecall.cursor)).value;
   assert.equal(recalled.changes.upsertMessages.find(m=>m.id===source.id).meta.kind,'recalled');assert.deepEqual(recalled.changes.deleteMessageIds,[]);
@@ -128,7 +128,7 @@ test('read through the visible message only, preserving later arrivals and unrel
   await apply('message.deleteMany',{roleId,ids:[next.id,pat.id]},1);
   await read(latest.id,0);
   await apply('conversation.unread',{roleId},1);
-  await apply('conversation.clear',{roleId},0);
+  await apply('conversation.clear',require('./fixtures/action-drafts.cjs').conversation(f.raw(),roleId),0);
   await apply('conversation.unread',{roleId},1);
   await read(null,0);
   const empty=f.raw(),friend=empty.roles[0];
@@ -186,7 +186,7 @@ test('bounded history resets expired cursors, failed/CSRF writes do not advance 
 });
 test('successful JSON restore rotates epoch and exposes no old deleted records',async t=>{
   const f=await fixture(t),backup=await f.request('/api/backup');assert.equal(backup.status,200);
-  await f.action('message.pat',{roleId:f.raw().roles[0].id,target:'contact'});await f.action('profile.save',{name:'after backup'});const before=(await f.sync()).value,extra=f.raw().messages.at(-1).id;
+  await f.action('message.pat',{requestId:randomUUID(),roleId:f.raw().roles[0].id,target:'contact'});await f.action('profile.save',{name:'after backup'});const before=(await f.sync()).value,extra=f.raw().messages.at(-1).id;
   const restored=await restoreWhenIdle(()=>f.request('/api/restore',{confirm:true,backup:backup.value}));assert.equal(restored.status,200,JSON.stringify(restored.value));
   const reset=(await f.sync(before.cursor)).value;assert.equal(reset.mode,'reset');assert.equal(reset.reason,'epoch');assert.notEqual(reset.epoch,before.epoch);assert.ok(!reset.state.messages.some(m=>m.id===extra));assert.equal(reset.state.profile.name,backup.value.state.profile.name);
 });
@@ -194,7 +194,7 @@ test('delta applied to a complete state converges with the legacy state through 
   const f=await fixture(t),base=(await f.sync()).value;let replica=(await f.request('/api/state')).value,cursor=base.cursor;
   const apply=async()=>{const value=(await f.sync(cursor)).value;assert.equal(value.mode,'delta');assert.equal(value.fromRevision,JSON.parse(Buffer.from(cursor,'base64url'))[1]);const deleted=new Set(value.changes.deleteMessageIds),updates=new Map(value.changes.upsertMessages.map(m=>[m.id,m]));replica.messages=replica.messages.filter(m=>!deleted.has(m.id)).map(m=>{const replacement=updates.get(m.id);updates.delete(m.id);return replacement||m;});replica.messages.push(...updates.values());Object.assign(replica,value.changes.replace,{revision:value.revision});cursor=value.cursor;assert.deepEqual(replica,(await f.request('/api/state')).value);};
   const roleId=f.raw().roles[0].id;
-  for(const [type,payload] of [['message.pat',{roleId,target:'contact'}],['message.recall',{id:f.raw().messages[1].id}],['message.delete',{id:f.raw().messages[2].id}],['memory.save',{roleId,content:'A synthetic memory'}],['moment.create',{content:'A synthetic moment'}],['conversation.clear',{roleId}],['role.delete',{id:roleId}]]){assert.equal((await f.action(type,payload)).status,200);await apply();}
+  for(const [type,payload] of [['message.pat',{requestId:randomUUID(),roleId,target:'contact'}],['message.recall',{id:f.raw().messages[1].id}],['message.delete',{id:f.raw().messages[2].id}],['memory.save',{roleId,content:'A synthetic memory'}],['moment.create',{content:'A synthetic moment'}],['conversation.clear',{roleId}],['role.delete',{id:roleId}]]){if(type==='conversation.clear')Object.assign(payload,require('./fixtures/action-drafts.cjs').conversation(replica,roleId));assert.equal((await f.action(type,payload)).status,200);await apply();}
 });
 test('comment reply is saved in SQLite, appears in the immediate sync delta, and survives backup restore',async t=>{
   const requests=[],Models=require('../lib/engine/models.cjs'),originalCall=Models.call;

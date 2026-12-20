@@ -586,7 +586,17 @@
       }
     }
   }
+  function conversationDraft(roleId){
+    const outboxIds=new Set();
+    for(const sends of [pendingSends,failedSends])for(const [id,row] of sends)if(row.roleId===roleId)outboxIds.add(id);
+    return {roleId,requestId:crypto.randomUUID(),
+      outboxIds:[...outboxIds],
+      throughMessageId:messagesForRole(roleId).at(-1)?.id??null,
+      throughPaymentId:state.wallet?.transactions?.findLast(t=>t.roleId===roleId)?.id??null};
+  }
   async function act(type,payload={},paint=refresh){
+    if((type==='moment.create'||type==='moment.comment'||(type==='favorite.save'||type==='ledger.save')&&!payload.id)&&!payload.requestId)
+      throw Error('提交编号缺失，请重新打开编辑页面');
     const key=type+':'+(payload.id||payload.roleId||''),running=optimisticEdits.get(key);
     if(running)return running.request;
     const edit=sessionWritable()?optimisticEdit(type,payload):null;
@@ -596,9 +606,14 @@
       const result=await request;
       if(['conversation.clear','conversation.delete','role.delete'].includes(type)){
         const roleId=type==='role.delete'?payload.id:payload.roleId;
-        const binding=outboxBinding();if(binding)await outboxStore(binding,{op:'clear',roleId}).catch(()=>toast('本机待发记录清理失败，请检查存储空间。'));
-        for(const [key,item] of failedSends)if(item.roleId===roleId)failedSends.delete(key);
-        for(const item of pendingSends.values())if(item.roleId===roleId)item.cancelled=true;
+        // A late acknowledgement must not discard newer offline drafts.
+        const ids=type==='role.delete'?null:new Set(payload.outboxIds),binding=outboxBinding();
+        try{
+          if(binding&&!ids)await outboxStore(binding,{op:'clear',roleId});
+          else if(binding?.mode==='server')await Promise.all([...ids].map(id=>outboxStore(binding,{op:'remove',roleId,id})));
+        }catch{toast('本机待发记录清理失败，请检查存储空间。');}
+        for(const [key,item] of failedSends)if(item.roleId===roleId&&(!ids||ids.has(key)))failedSends.delete(key);
+        for(const [key,item] of pendingSends)if(item.roleId===roleId&&(!ids||ids.has(key)))item.cancelled=true;
         window.PipiFeatures?.saveFailedDrafts?.();
       }
       if(result.state)setState(result.state);
@@ -2220,7 +2235,7 @@
 
   function renderMemories() {
     const r=roleById(route.arg); const records=(state.memories||[]).filter(m=>m.roleId===route.arg);
-    return header('共同记忆',{back:true,right:iconButton('plus','add-memory','添加记忆')})+`<div class="content page-content"><p class="page-note">与 ${esc(roleName(r))} 的明确记忆。这些内容会随该角色的对话提供给模型。</p>${records.map(m=>`<article class="memory-card"><p>${esc(m.content)}</p><div class="memory-meta"><span>${esc(shortTime(m.createdAt))}</span><span class="memory-tools"><button data-edit-memory="${esc(m.id)}">编辑</button><button data-delete-memory="${esc(m.id)}" class="danger">删除</button></span></div></article>`).join('') || `<div class="empty"><div class="empty-icon">${icons.book}</div><h3>记住那些小事</h3><p>一个纪念日、一种习惯，或你希望对方一直记得的约定。</p><button class="primary-btn" data-action="add-memory">添加一条记忆</button></div>`}</div>`;
+    return header('共同记忆',{back:true,right:iconButton('plus','add-memory','添加记忆')})+`<div class="content page-content"><p class="page-note">与 ${esc(roleName(r))} 的明确记忆。这些内容会随该角色的对话提供给模型。</p>${records.map(m=>`<article class="memory-card"><p>${esc(m.content)}</p><div class="memory-meta"><span>${esc(shortTime(m.createdAt))}</span><span class="memory-tools"><button data-edit-memory="${esc(m.id)}">编辑</button><button data-delete-memory="${esc(m.id)}" data-role="${esc(m.roleId)}" class="danger">删除</button></span></div></article>`).join('') || `<div class="empty"><div class="empty-icon">${icons.book}</div><h3>记住那些小事</h3><p>一个纪念日、一种习惯，或你希望对方一直记得的约定。</p><button class="primary-btn" data-action="add-memory">添加一条记忆</button></div>`}</div>`;
   }
   let lastBackupAt=null;
   function renderChat(rowsOnly=false) {
@@ -2783,7 +2798,7 @@
     view.querySelectorAll('[data-nav]').forEach(el=>el.onclick=()=>{if(el.closest('.bottom-tabs')&&route.name!==el.dataset.nav)window.PipiNativeHost?.haptic?.('tick');showView(el.dataset.nav,el.dataset.arg||undefined);});
     view.querySelectorAll('[data-edit-memory]').forEach(el=>el.onclick=()=>editMemory(el.dataset.editMemory));
     view.querySelectorAll('[data-delete-memory]').forEach(el=>el.onclick=()=>{
-      const roleId=route.arg;
+      const roleId=el.dataset.role;
       confirmDialog('删除这条记忆？','删除后将不再向角色提供这条记忆。',async()=>{
         const result=await act('memory.delete',{roleId,id:el.dataset.deleteMemory});
         if(result.deleted!==true)throw Error('记忆未删除，请刷新后核对');
@@ -2844,7 +2859,7 @@
         break;
       }
       case 'cancel-status':statusDraft=null;leaveStatusFlow();break;
-      case 'end-status':confirmDialog('结束状态？','结束后将不再展示当前状态。',async isCurrent=>{await act('status.end');if(isCurrent()){closeModal(false);await afterOverlayBack();leaveStatusFlow(true);}},'结束状态');break;
+      case 'end-status':confirmDialog('结束状态？','结束后将不再展示当前状态。',async isCurrent=>{await act('status.end',{startedAt:Number(trigger.dataset.startedAt)});if(isCurrent()){closeModal(false);await afterOverlayBack();leaveStatusFlow(true);}},'结束状态');break;
       case 'storage': showView('storage');break;
       case 'account-security': showView('account-security');break;
       case 'android-settings': if(window.PipiAndroidPage)location.href='/__android/settings';break;
@@ -3584,7 +3599,7 @@
     retryingMessages.add(messageId);
     const button=view.querySelector('[data-retry="'+CSS.escape(messageId)+'"]');
     if(button){button.disabled=true;button.textContent='…';button.setAttribute('aria-label','正在重试回复');}
-    try{const result=await api('/api/chat/retry',{messageId,retryContext:'original',expectedFailureId:message.failureId||message.id});if(epoch===authEpoch)receiveState(result.state);}
+    try{const result=await api('/api/chat/retry',{messageId,roleId:message.roleId,retryContext:'original',expectedFailureId:message.failureId||message.id});if(epoch===authEpoch)receiveState(result.state);}
     catch(err){
       if(epoch!==authEpoch||err.stale)return;
       toast(err.message);
@@ -4175,7 +4190,7 @@
     chatHistoryWindows, androidReadings, deferredReadings, newChatMessageIds, forwardDetails,
     patRequests, avatarTaps, transcriptViews, chatRowHTML, afterOverlayBack,
     esc, safeImage, readComposerSelection, readComposerText, rememberComposerEdit,
-    roleById, messagesForRole, messageById, roleName, avatar,
+    roleById, messagesForRole, messageById, roleName, avatar, conversationDraft, ensureInteractionMetadata,
     toast, setState, receiveState, cancelChatReply, api,
     act, beginOverlayBack, trackModalHistory, closeModal, openModal,
     openPage, openNestedPage, actionSheet, confirmDialog, formValues,
@@ -4494,12 +4509,12 @@
     history.replaceState(history.state,'',location.pathname+(nextSearch?'?'+nextSearch:'')+location.hash);
   }
   function confirmClearConversation(r,label='清空'){
-    const option=document.createElement('label'),checkbox=document.createElement('input');
+    const draft=conversationDraft(r.id),option=document.createElement('label'),checkbox=document.createElement('input');
     option.className='clear-chat-memory';
     checkbox.type='checkbox';
     option.append(checkbox,'同时忘掉这段聊天学到的记忆');
     confirmDialog('清空聊天记录？',`将删除与 ${roleName(r)} 的全部消息，默认保留共同记忆。未领取的红包和转账会自动退回，零钱明细保留。`,
-      ()=>act('conversation.clear',{roleId:r.id,forgetMemories:checkbox.checked}),label);
+      ()=>act('conversation.clear',{...draft,forgetMemories:checkbox.checked}),label);
     overlay.querySelector(':scope > .alert-dialog #alert-description').after(option);
   }
   bindSheetBackdrop();

@@ -26,7 +26,7 @@ test('真实服务器与真实客户端：完整snapshot期间并发变更补齐
   const f=await fixture(t),seed=await f.request('/api/state');let inject=true;
   const client=Sync.create({request:async route=>{
     const value=await f.request(route);
-    if(route==='/api/state'&&inject){inject=false;await f.action('profile.save',{name:'snapshot期间更新'});await f.action('message.forward',{targetRoleId:seed.roles[0].id,ids:[seed.messages[0].id],mode:'merged'});}
+    if(route==='/api/state'&&inject){inject=false;await f.action('profile.save',{name:'snapshot期间更新'});await f.action('message.forward',{requestId:crypto.randomUUID(),targetRoleId:seed.roles[0].id,ids:[seed.messages[0].id],mode:'merged'});}
     return value;
   }});
   const initial=await client.refresh();assert.equal(initial.state.messages.length,16);assert.equal(initial.state.profile.name,'snapshot期间更新');assert.deepEqual(initial.state,await f.request('/api/state'));

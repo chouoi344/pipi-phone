@@ -191,8 +191,8 @@ test('对话分项经路由，视觉有真图，工具只看协议，禁备用�
     res.end(reply('OK'));
   });
   f.s.settings.ai.models[0].capabilities=['text'];
-  const before=structuredClone(f.s),routes=Routes.create(services(f.s));
-  const run=testMode=>routes.postEngineModelsTest(null,'local',{modelId:'main',testMode});
+  const before=structuredClone(f.s),routes=Routes.create({...services(f.s),...require('./fixtures/action-drafts.cjs').receiptStore(t)});
+  const run=testMode=>routes.postEngineModelsTest(null,'local',{requestId:crypto.randomUUID(),modelId:'main',testMode});
   for(const mode of ['basic','vision','tools'])assert.equal((await run(mode)).body.testMode,mode);
   assert.equal(typeof f.calls[0].body.messages[0].content,'string');
   const part=f.calls[1].body.messages[0].content.find(x=>x.type==='image_url');
@@ -206,7 +206,7 @@ const png='iVBORw0KGgoAAAANSUhEUgAAAA0AAAAJCAIAAABmGDE9AAAACXBIWXMAAAPoAAAD6AG1e
 test('图片默认只 GET，生成必须确认且并发仅发一张，实测 13×9',async t=>{
   const ready=Promise.withResolvers();
   const f=await fixture(t,(call,res)=>call.method==='GET'?res.end(JSON.stringify({data:[{id:'image'}]})):ready.resolve(res));
-  const routes=Routes.create(services(f.s)),run=opts=>routes.postEngineModelsTest(null,'local',{modelId:'image',...opts});
+  const routes=Routes.create({...services(f.s),...require('./fixtures/action-drafts.cjs').receiptStore(t)}),run=opts=>routes.postEngineModelsTest(null,'local',{requestId:crypto.randomUUID(),modelId:'image',...opts});
   const list=await run();assert.equal(list.body.listed,true);assert.equal(f.calls[0].method,'GET');
   for(const confirmPaidTest of [undefined,false,1,'true'])await assert.rejects(run({testMode:'generate',confirmPaidTest}),{code:'PAID_TEST_CONFIRMATION_REQUIRED'});
   const params={testMode:'generate',confirmPaidTest:true},pending=run(params);
@@ -261,12 +261,12 @@ for(const kind of ['list','station','transcribe','tts','chat','poll'])test('连�
   ai.models.push({id:'stt',model:'whisper-1',kind:'stt',sourceId:'mock-stt',capabilities:[]},{id:'tts',model:'alias',kind:'tts',protocol:'breezeblue',voice:'v',sourceId:'mock-tts',capabilities:[]});ai.assign.stt='stt';
   const req=new EventEmitter(),res=Object.assign(new EventEmitter(),{req});
   const svc=services(f.s,(c,path,options)=>AI.request({...c,baseUrl:ai.sources.find(x=>x.id==='mock').baseUrl},path,options));
-  const routes=Routes.create(svc);
+  const routes=Routes.create({...svc,...require('./fixtures/action-drafts.cjs').receiptStore(t)});
   let pending;
   if(kind==='list')pending=routes.postEngineModelsList(res,'local',{sourceId:'mock-image',kind:'image'});
   else if(kind==='station')pending=routes.postEngineModelsStation(req,res,'local',{keys:{'pipi-voice':'offline'},probe:true,expectedKeyRevisions:{'pipi-voice':M.sanitize(ai).sources.find(x=>x.id==='pipi-voice').keyRevision}});
   else if(kind==='transcribe')pending=require('../lib/routes/chat.cjs').create(svc).postVoiceTranscribe(req,res,'local',{audio:'data:audio/wav;base64,AAAA'});
-  else pending=routes.postEngineModelsTest(res,'local',kind==='poll'?{modelId:'image',testMode:'generate',confirmPaidTest:true}:{modelId:kind==='tts'?'tts':'main'});
+  else pending=routes.postEngineModelsTest(res,'local',kind==='poll'?{requestId:crypto.randomUUID(),modelId:'image',testMode:'generate',confirmPaidTest:true}:{requestId:crypto.randomUUID(),modelId:kind==='tts'?'tts':'main'});
   const rejected=assert.rejects(pending,{name:'AbortError'});
   await ready.promise;res.emit('close');await rejected;await closed.promise;
   assert.equal(f.calls.length,kind==='poll'?2:1);

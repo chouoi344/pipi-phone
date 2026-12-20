@@ -93,8 +93,9 @@ test('B cancelling the only manual tell prevents actual delivery, keeping a sepa
   require('../lib/engine/modules/scheduler.cjs').jobs[0].run({getState:()=>s,mutate:fn=>({value:fn(s)}),
     now:p.dueAt,onlineSince:Date.now(),initiate:assert.fail,isBusy:()=>false});
   assert.equal(s.messages.length,count);
-  const {job}=await post('engine/jobs/save',{roleId,note:'吃饭',schedule:{type:'once',at:p.dueAt}});
+  const {job}=await post('engine/jobs/save',{roleId,requestId:'before-tell',note:'吃饭',schedule:{type:'once',at:p.dueAt}});
   const {result:q}=await post(schedule,{roleId,action:'savePromise',promise:{...promise,content:'吃饭'},requestId:'with-timer'});
+  assert.deepEqual(state().engine.jobs.filter(j=>j.status==='pending').map(j=>j.id),[job.id]);
   await post(schedule,{roleId,action:'cancelPromise',id:q.id});
   assert.equal(state().engine.jobs.find(j=>j.id===job.id).status,'pending');
 });
@@ -221,9 +222,14 @@ test('B separate requests for the same tell may share a timer until the last can
   assert.equal(state().engine.jobs.filter(j=>j.status==='pending').length,0);
   const third=await create('promise-three');
   const p=state().engine.data.schedule.promises[roleId].find(item=>item.id===third);
-  const {job}=await post('engine/jobs/save',{roleId,note:p.content,schedule:{type:'once',at:p.dueAt}});
+  const input={roleId,requestId:'after-tell',note:p.content,schedule:{type:'once',at:p.dueAt}};
+  const {job}=await post('engine/jobs/save',input);
+  assert.deepEqual(state().engine.jobs.filter(j=>j.status==='pending').map(j=>j.id),[job.id]);
+  assert.equal((await post('engine/jobs/save',input)).job.id,job.id);
   await post(schedule,{roleId,action:'cancelPromise',id:third});
   assert.equal(state().engine.jobs.find(j=>j.id===job.id).status,'pending');
+  const second=await post('engine/jobs/save',{...input,requestId:'another-reminder'});
+  assert.notEqual(second.job.id,job.id);
 });
 test('existing draft receipt rows survive schema upgrade and new receipts survive restart',async t=>{
   const f=await fixture(t);

@@ -12,7 +12,7 @@ test('usage keeps newest 20000 details and all cumulative totals',()=>{
 test('status writes succeed with 10000 old history items and retain latest 2000',()=>{
  const s=S.initial();s.statusHistory=Array.from({length:10000},(_,i)=>({id:'old-'+i,preset:'happy',description:'',startedAt:now-20000+i,expiresAt:now+day,endedAt:now-10000+i}));
  s.profile.status={preset:'happy',description:'today',startedAt:now,expiresAt:now+day};
- S.apply(s,'status.end',{});assert.equal(s.statusHistory.length,2000);assert.equal(s.statusHistory.at(-1).description,'today');assert.equal(s.statusHistory[0].id,'old-8001');
+ S.apply(s,'status.end',{startedAt:now});assert.equal(s.statusHistory.length,2000);assert.equal(s.statusHistory.at(-1).description,'today');assert.equal(s.statusHistory[0].id,'old-8001');
 });
 test('moment notification recompute retains newest 2000 and existing read state',()=>{
  const s=S.initial();S.apply(s,'role.save',{name:'test'});const roleId=s.roles[0].id;

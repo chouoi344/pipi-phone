@@ -38,11 +38,11 @@ test('固定十八个独立公开工具按字典顺序排列，聊天、余额�
   for(const name of ['send_transfer','send_redpacket','handle_payment'])await assert.rejects(R.executeTool(name,{amountYuan:1,note:''},ctx),/不可用/);
   for(const name of ['life_action','wallet_action','memory_action','send_sticker','send_image','send_selfie','generate_image','search_stickers','constructor','toString'])await assert.rejects(R.executeTool(name,{},ctx),/不可用/);
 });
-test('引用先取精确原句；局部字符够六成才匹配，短句歧义和未命中各给至多五项',async()=>{
+test('引用先取精确原句，近似、歧义和未命中各给至多五项候选',async()=>{
   const {ctx,state,send}=fixture(),quote=args=>R.executeTool('reply_quote',{text:'收到',...args},ctx);
   const exact=send('user','甲乙丙丁戊'),near=send('user','甲乙丙子丑');
   let result=await quote({targetSnippet:'甲乙丙丁戊'});assert.equal(state.messages.find(m=>m.id===result.messageId).meta.quote.messageId,exact.id);
-  result=await quote({targetSnippet:'子丑丙寅卯'});assert.equal(state.messages.find(m=>m.id===result.messageId).meta.quote.messageId,near.id);
+  result=await quote({targetSnippet:'子丑丙寅卯'});assert.equal(result.candidates[0].messageId,near.id);assert.equal(result.messageId,undefined);
   send('user','甲'+'远'.repeat(180)+'乙'+'远'.repeat(180)+'癸');
   for(let i=0;i<7;i++)send('user','散步'+i);
   for(const query of ['散步','甲乙癸乾坤']){
@@ -69,10 +69,13 @@ test('兼容工具声明，按实际操作过滤空字段，保留必填校验�
   for(const value of [null,undefined,''])assert.equal(clampImportance(value,0.8),0.8);
   assert.equal(clampImportance(0,0.8),0.05);
 });
-test('引用匹配取最高相似度，文字中的字面动作保留',async()=>{
+test('近似匹配按相似度排序，按准确编号引用时保留文字中的字面动作',async()=>{
   const {ctx,state,send}=fixture(),best=send('user','甲乙丙丁子');
   send('user','甲乙丙寅卯');
-  const reply=await R.executeTool('reply_quote',{targetSnippet:'甲乙丙丁戊',text:'[轻笑]（点头）记住了'},ctx);
+  const text='[轻笑]（点头）记住了';
+  const {candidates}=await R.executeTool('reply_quote',{targetSnippet:'甲乙丙丁戊',text},ctx);
+  assert.equal(candidates[0].messageId,best.id);assert.equal(state.messages.length,2);
+  const reply=await R.executeTool('reply_quote',{messageId:candidates[0].messageId,text},ctx);
   const message=state.messages.find(m=>m.id===reply.messageId);
   assert.equal(message.meta.quote.messageId,best.id);assert.equal(message.content,'（点头）记住了');
 });

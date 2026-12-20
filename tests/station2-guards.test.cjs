@@ -440,7 +440,7 @@ test('B02 the retry callback rechecks selfie permission after an explicit reject
 });
 test('B10 a broken group subject or edit original blocks image submission even with a cached copy',async t=>{
   const {role,ctx}=fixture();role.faceReferences=[png];
-  const source='/api/media/'+'f'.repeat(64)+'.png',options={...ctx,imageRequest:{userImage:source,userModelImage:png}};
+  const source='/api/media/'+'f'.repeat(64)+'.png',options={...ctx,imageRequest:{userText:'一起拍合照',userImage:source,userModelImage:png}};
   let submissions=0;
   t.mock.method(Providers,'request',async()=>{submissions++;throw Error('unexpected submission');});
   for(const args of [{mode:'selfie',description:'一起合照',withUserImage:true},{mode:'edit',description:'改变背景'}]){

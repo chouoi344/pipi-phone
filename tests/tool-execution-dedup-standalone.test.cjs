@@ -227,11 +227,12 @@ function stats(s){
   return {transactions:s.wallet.transactions.length,posts:s.moments.length,jobs:s.engine.jobs.length};
 }
 
-test('同一请求下一步只换等价格式，转账、发帖、日程各执行一次，下条独立消息仍各可执行',async t=>{
+test('等价重放只执行一次，独立消息能再转账和发帖，同一提醒仅在时间不同时新增',async t=>{
   const at=Date.now()+3600000;
-  const f=await fixture(t,(_,round)=>round===1||round===4?batch(at):round===2?batch(at,true):answer());
+  const f=await fixture(t,(_,round)=>round===1||round===4?batch(at):round===2?batch(at,true):round===6?batch(at+60000):answer());
   assert.deepEqual(stats(await f.finish(await f.send())),{transactions:1,posts:1,jobs:1});
-  assert.deepEqual(stats(await f.finish(await f.send())),{transactions:2,posts:2,jobs:2});
+  assert.deepEqual(stats(await f.finish(await f.send())),{transactions:2,posts:2,jobs:1});
+  assert.deepEqual(stats(await f.finish(await f.send())),{transactions:3,posts:3,jobs:2});
 });
 
 test('同批等价参数只产生一笔交易和一条任务，保留原有发帖顺序',async t=>{

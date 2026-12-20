@@ -577,8 +577,9 @@
   }
   function generateMoment() {
     if (!roles().length) return P().toast('请先在“通讯录 → 新的朋友”添加朋友');
+    const draft = {};
     P().openModal('邀请角色发动态', `<div class="moment-invite">${window.PipiPicker.select(roles().map(role=>[role.id,role.remark||role.name]),roles()[0].id,{name:'roleId',label:'选择角色'})}<div class="feature-callout">将真实调用当前配置的聊天模型，可能产生模型用量。未配置模型时无法生成。</div><p class="feature-note">使用该角色的人设和独立会话上下文，不读取现实账本。</p></div>`, async form => {
-      const result = await P().api('/api/moments/generate', { roleId: new FormData(form).get('roleId') });
+      const result = await P().api('/api/moments/generate', submission(draft, { roleId: new FormData(form).get('roleId') }));
       if (result.state) P().setState(result.state);
       if (form.isConnected) P().closeModal(); P().refresh();
       P().toast('已邀请，生成后会出现在朋友圈');

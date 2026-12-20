@@ -813,6 +813,7 @@
   }
   function editRole(id) {
     const r=roleById(id)||{};
+    const requestId=id?undefined:crypto.randomUUID();
     const cover=safeImage(r.cover)?r.cover:'';
     const name=field('名字','name',r.name,'给这位朋友起个名字');
     const details=field('备注','remark',r.remark,'备注只显示在你的通讯录里')+field('屁屁机号','wechatId',r.wechatId,'为角色设置一个标识')+field('个性签名','bio',r.bio,'TA 的一句话介绍','textarea')+
@@ -836,17 +837,18 @@
       checkWechatId(values.wechatId,r.wechatId);
       const draft={...values,avatar:deps.avatarDraft};
       if(!id&&values.rolePersonaId)delete draft.avatar;
-      const beforeIds=id?null:new Set((deps.state.roles||[]).map(item=>item.id));
+      let createdId;
       if(id){
         const changes=changedFields(original,draft);
         if(Object.keys(changes).length)await act('role.save',{id,...changes});
-      }else await act('role.save',{...draft,momentsAutoEnabled:form.elements.momentsAutoEnabled?.checked??true,outreachEnabled:form.elements.outreachEnabled?.checked??true});
-      const roles=deps.state.roles||[];
-      const created=id?null:(roles.find(item=>!beforeIds.has(item.id))||roles[roles.length-1]);
+      }else{
+        const result=await act('role.save',{...draft,requestId,momentsAutoEnabled:form.elements.momentsAutoEnabled?.checked??true,outreachEnabled:form.elements.outreachEnabled?.checked??true});
+        createdId=result.createdId;
+        if(!createdId||!roleById(createdId))throw Error('未找到刚添加的好友，请刷新通讯录核对');
+      }
       if(!form.isConnected){toast('角色资料已保存',false,'success');return;}closeModal();
       if(!id&&deps.route.name!=='new-friends'){
-        if(created?.id)showView('chat',{roleId:created.id,fromCreation:true});
-        else showView('new-friends');
+        showView('chat',{roleId:createdId,fromCreation:true});
       }else refresh();toast('角色资料已保存',false,'success');
     },'保存');
     const original={...formValues(overlay.querySelector('.modal-form')),avatar:deps.avatarDraft};

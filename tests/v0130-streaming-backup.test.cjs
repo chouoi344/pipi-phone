@@ -222,7 +222,7 @@ test('ordinary mutation, import and delete roll back both stores on a main write
   f.app.db.exec("CREATE TEMP TRIGGER reject_memory BEFORE UPDATE ON app BEGIN SELECT RAISE(ABORT,'synthetic main write fault'); END");
   for(const [url,payload] of [
     ['/api/engine/memory',{roleId,action:'add',content:'不会出现'}],
-    ['/api/engine/memory',{roleId,action:'toggleLock',id:card.id}],
+    ['/api/engine/memory',{roleId,action:'toggleLock',id:card.id,locked:true,expectedUpdatedAt:card.updatedAt}],
     ['/api/engine/memory',{roleId,action:'update',id:card.id,content:'不能改变'}],
     ['/api/engine/memory/import?roleId='+roleId+'&mode=execute',[{content:'a'},{content:'b'}]],
     ['/api/engine/memory',{roleId,action:'delete',id:card.id}],

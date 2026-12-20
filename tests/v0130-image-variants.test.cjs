@@ -82,7 +82,7 @@ test('derived files survive quotes, forwards, favorites and backup/restore with 
   const quoted=await f.send({text:'引用',quoteId:m.id});const q=quoted.state.messages.find(row=>row.id===quoted.messageId).meta.quote;assert.equal(q.thumb,thumb);assert.equal(q.modelImage,modelImage);
   await f.json('/api/action',{type:'message.favorite',payload:{id:m.id}});
   const second=(await f.json('/api/action',{type:'role.save',payload:{name:'乙'}})).state.roles[1].id;
-  for(const mode of ['individual','merged'])await f.json('/api/action',{type:'message.forward',payload:{roleId:f.roleId,targetRoleId:second,ids:[m.id],mode}});
+  for(const mode of ['individual','merged'])await f.json('/api/action',{type:'message.forward',payload:{requestId:crypto.randomUUID(),roleId:f.roleId,targetRoleId:second,ids:[m.id],mode}});
   const backup=await f.json('/api/backup');
   for(const url of [image,thumb,modelImage])assert.ok(backup.media[url.split('/').at(-1)]);
   const restored=(await target.json('/api/restore',{backup,confirm:true})).state;

@@ -92,7 +92,7 @@ test('paired Android chat: provision once, offline restart, notify and sync comp
   ai.sources.push({id:'qa-relay',name:'虚构中转站',baseUrl:relay,key,builtin:false});
   ai.models.push({id:'qa-chat',sourceId:'qa-relay',model:'qa',kind:'chat',capabilities:['text'],maxContextTokens:32000});
   ai.assign.chat='qa-chat';await server.api('/api/engine/models',{ai});
-  await server.api('/api/engine/jobs/save',{roleId,note:'由服务器负责的提醒',schedule:{type:'once',at:new Date(Date.now()+3600000).toISOString()}});
+  await server.api('/api/engine/jobs/save',{requestId:randomUUID(),roleId,note:'由服务器负责的提醒',schedule:{type:'once',at:new Date(Date.now()+3600000).toISOString()}});
   const profile={origin:server.origin,cookie:server.cookie,key:hex(),localToken:hex(),session:server.status.appSessionScope,dataVersion:server.status.phoneDataVersion,installationId:server.status.appearance.installationId};
   assert.equal(server.status.phoneSync,1);
   const unauthorized=await http(server.origin+'/api/phone/snapshot',{method:'POST',headers:{Origin:server.origin,'Content-Type':'application/json'},body:'{}'});
@@ -121,7 +121,7 @@ test('paired Android chat: provision once, offline restart, notify and sync comp
   await offline.api(box,{op:'list',namespace:namespace.replace('paired','local')},409);
   assert.equal((await offline.api(box,{op:'remove',namespace,roleId,id})).result,true);
   const notice='/api/android/notifications?name=0&preview=0';
-  await offline.api('/api/engine/jobs/save',{roleId,note:'只保存在本机的提醒',schedule:{type:'once',at:new Date(Date.now()+3600000).toISOString()}});
+  await offline.api('/api/engine/jobs/save',{requestId:randomUUID(),roleId,note:'只保存在本机的提醒',schedule:{type:'once',at:new Date(Date.now()+3600000).toISOString()}});
   assert.equal(offline.read().engine.jobs.filter(j=>j.note==='只保存在本机的提醒').length,1);
   const {cursor}=await offline.api(notice);
   const send={roleId,text:first,requestId:randomUUID()};
@@ -491,7 +491,7 @@ test('离线遗忘同步到另一端，旧内容不回流，反悔可同步，�
   append(local,s=>Memory.setCardStatus(local.dataDir,s,id,'paired',{status:'active'}));
   await wake(local);
   await until(()=>card(server)?.status==='active','服务器收到反悔');
-  await local.api('/api/action',{type:'conversation.clear',payload:{roleId:id,forgetMemories:true}});
+  await local.api('/api/action',{type:'conversation.clear',payload:{...require('./fixtures/action-drafts.cjs').conversation(local.read(),id),forgetMemories:true}});
   await wake(local);assert.equal(card(local,'other'),null);
   assert.equal(card(server,'other').status,'active');assert.equal(card(server).status,'active');
   assert.ok(server.read().messages.some(m=>m.content===history));
@@ -771,7 +771,7 @@ for(const deleted of [false,true])test((deleted?'R2 C16 C20 deleted original':'R
   const first=append(server,(s,r)=>{S.apply(s,'role.save',{name:'第二位'});return S.message(s,r,'user','配对前哨兵');});
   const [a,b]=server.read().roles.map(r=>r.id);
   const act=(app,type,payload)=>app.api('/api/action',{type,payload});
-  const forward=async(app,m)=>{for(const targetRoleId of [a,b])await act(app,'message.forward',{ids:[m.id],targetRoleId,mode:'individual'});};
+  const forward=async(app,m)=>{for(const targetRoleId of [a,b])await act(app,'message.forward',{requestId:randomUUID(),ids:[m.id],targetRoleId,mode:'individual'});};
   await forward(server,first);
   const pair=()=>start('phone',{phoneProfile:profile});
   let phone=await pair();

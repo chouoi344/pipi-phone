@@ -74,7 +74,7 @@ test('isolated HTTP packet keeps its image after favorite deletion, restart, bac
   for(const change of [b=>delete b.state.wallet.transactions.find(tx=>tx.id===txId).stickerImage,b=>delete b.state.messages.find(m=>m.id===messageId).meta.stickerImage,b=>b.state.wallet.transactions.find(tx=>tx.id===txId).stickerImage=GIF,b=>b.state.messages.find(m=>m.id===messageId).meta.stickerImage='https://example.invalid/image',b=>b.state.wallet.transactions.find(tx=>tx.id===txId).type='transfer']){
     const invalid=structuredClone(backup);change(invalid);assert.equal((await restoreWhenIdle(()=>request('/api/restore',{confirm:true,backup:invalid}))).status,400);assert.deepEqual(await read(),saved);
   }
-  ok(await action('conversation.clear',{roleId}));assert.equal((await read()).messages.some(m=>m.id===messageId),false);
+  ok(await action('conversation.clear',require('./fixtures/action-drafts.cjs').conversation(saved,roleId)));assert.equal((await read()).messages.some(m=>m.id===messageId),false);
   ok(await restoreWhenIdle(()=>request('/api/restore',{confirm:true,backup:backup})));saved=await read();assert.equal(saved.wallet.transactions.find(tx=>tx.id===txId).stickerImage,mediaUrl);assert.equal(saved.messages.find(m=>m.id===messageId).meta.stickerImage,mediaUrl);
   const legacy=structuredClone(backup);delete legacy.state.wallet.transactions.find(tx=>tx.id===txId).stickerImage;delete legacy.state.messages.find(m=>m.id===messageId).meta.stickerImage;
   ok(await restoreWhenIdle(()=>request('/api/restore',{confirm:true,backup:legacy})));assert.equal(Object.hasOwn((await read()).wallet.transactions.find(tx=>tx.id===txId),'stickerImage'),false);
@@ -118,7 +118,7 @@ test('隔离 HTTP 与 SQLite 按提交顺序合并文字、已发钱包气泡和
     const payload={requestId:randomUUID(),roleId,type,amountCents:108,note:'同轮'+type};
     await action('wallet.transfer',payload);await action('wallet.transfer',payload);
   }
-  await action('message.pat',{roleId,target:'contact'});
+  await action('message.pat',{requestId:randomUUID(),roleId,target:'contact'});
   const until=Date.now()+4000;
   let saved;
   do{

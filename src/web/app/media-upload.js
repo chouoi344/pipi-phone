@@ -381,15 +381,15 @@
     forward.onclick=async()=>{
       if(currentMedia()?.meta?.expired){toast('图片已过期，无法转发。');return;}
       const id=options.messageIds?.[index];if(id){await forwardMessages([id],true);return;}
-      const image=images[index],recipients=(deps.state.roles||[]).filter(role=>!role.permissions?.blocked).map(role=>`<label class="cell forward-recipient">${avatar(role,40)}<span class="cell-body cell-title">${esc(roleName(role))}</span><input type="radio" name="targetRoleId" value="${esc(role.id)}" required></label>`).join('');
+      const image=images[index],requestId=crypto.randomUUID(),recipients=(deps.state.roles||[]).filter(role=>!role.permissions?.blocked).map(role=>`<label class="cell forward-recipient">${avatar(role,40)}<span class="cell-body cell-title">${esc(roleName(role))}</span><input type="radio" name="targetRoleId" value="${esc(role.id)}" required></label>`).join('');
       openNestedPage('转发给朋友',`<p class="page-note">请选择接收图片的朋友并确认发送。</p><section class="section forward-recipients">${recipients||'<p class="page-note">暂无可接收转发的朋友</p>'}</section>`,async form=>{
-        await act('image.forward',{image,targetRoleId:formValues(form).targetRoleId});if(form.isConnected){closeModal();refresh();toast('已转发');}
+        await act('image.forward',{image,requestId,targetRoleId:formValues(form).targetRoleId});if(form.isConnected){closeModal();refresh();toast('已转发');}
       },'发送');
     };
     favorite.onclick=async()=>{
       if(currentMedia()?.meta?.expired){toast('图片已过期，无法收藏。');return;}
       const id=options.messageIds?.[index],image=images[index];favorite.disabled=true;
-      try{await act(id?'message.favorite':'image.favorite',id?{id}:{image});toast('已加入收藏');}
+      try{await act(id?'message.favorite':'image.favorite',id?{id,roleId:currentMedia()?.roleId}:{image});toast('已加入收藏');}
       catch(err){toast(err.message);}finally{if(box.isConnected&&!currentMedia()?.meta?.expired)favorite.disabled=false;}
     };
     const move=step=>{const next=index+step;if(next<0||next>=images.length)return false;index=next;paint();if(!reduceMotion.matches)motion=img.animate([{transform:`translateX(${step>0?60:-60}px)`,opacity:.5},{transform:'translateX(0)',opacity:1}],{duration:200,easing:'cubic-bezier(.32,.72,0,1)'});return true;};

@@ -110,12 +110,14 @@ function createApp(options={}){
   db.exec(`CREATE TABLE IF NOT EXISTS chat_receipts(
     id TEXT PRIMARY KEY, roleId TEXT NOT NULL, signature TEXT, messageId TEXT NOT NULL,
     replacesId TEXT, invalid INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID;
-    CREATE TABLE IF NOT EXISTS draft_receipts(epoch TEXT,id TEXT,signature TEXT NOT NULL,PRIMARY KEY(epoch,id)) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS draft_receipts(epoch TEXT,id TEXT,signature TEXT NOT NULL,result TEXT,PRIMARY KEY(epoch,id)) WITHOUT ROWID;
     CREATE INDEX IF NOT EXISTS chat_receipts_role ON chat_receipts(roleId);
     CREATE TRIGGER IF NOT EXISTS chat_request_receipt AFTER INSERT ON requests BEGIN
       INSERT OR IGNORE INTO chat_receipts(id,roleId,signature,messageId) VALUES(new.id,new.roleId,new.signature,new.messageId);
     END;
     INSERT OR IGNORE INTO chat_receipts(id,roleId,signature,messageId) SELECT id,roleId,signature,messageId FROM requests;`);
+  if(!db.prepare('PRAGMA table_info(draft_receipts)').all().some(row=>row.name==='result'))
+    db.exec('ALTER TABLE draft_receipts ADD COLUMN result TEXT');
   const requestsRetentionLimit=Math.max(100,Number.isInteger(options.requestsRetentionLimit)?options.requestsRetentionLimit:5000);
   const defaultDbPrepare=db.prepare;
   const sessionExpiryStmt=db.prepare('SELECT expires FROM sessions WHERE hash=? AND expires>?');

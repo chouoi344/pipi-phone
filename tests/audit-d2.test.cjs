@@ -369,7 +369,7 @@ test('1C old failed row is replaced atomically and replay uses the same receipt 
   const check=()=>f.api('/api/chat/receipts',{roleId,requestIds:[requestId,'not-found-id']},headers);
   assert.deepEqual((await check()).value.receipts,[{requestId,accepted:true,messageId:next},{requestId:'not-found-id',accepted:false}]);
   assert.equal((await edit()).value.messageId,next);assert.equal(calls.length,1);
-  await f.api('/api/action',{type:'conversation.clear',payload:{roleId}});
+  await f.api('/api/action',{type:'conversation.clear',payload:require('./fixtures/action-drafts.cjs').conversation(f.raw(),roleId)});
   assert.equal((await check()).value.receipts[0].expired,true);
   assert.equal((await edit()).status,409);
 });

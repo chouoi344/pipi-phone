@@ -159,7 +159,7 @@ test('隔离 HTTP 真实撤回、清空、关停重启，SQLite 卡片、来源�
   checkStored();
   assert.deepEqual(MS.getCard(dataDir,state(),roleId,'multi').sourceMessageIds,[b.id]);
   assert.ok(!JSON.stringify(MS.readSource(dataDir,'multi')).includes(secret));
-  await request('/api/action',{type:'conversation.clear',payload:{roleId}});
+  await request('/api/action',{type:'conversation.clear',payload:require('./fixtures/action-drafts.cjs').conversation(await request('/api/state'),roleId)});
   checkStored();
   assert.equal(app.db.prepare('SELECT COUNT(*) n FROM messages WHERE role_id=?').get(roleId).n,0);
   await app.close();app=createApp(options);await app.listen();await request('/api/login',auth);
@@ -177,7 +177,7 @@ test('隔离 HTTP 真实撤回、清空、关停重启，SQLite 卡片、来源�
   await app.close();app=createApp(options);await app.listen();await request('/api/login',auth);
   const reread=await request('/api/engine/memory/state?roleId='+roleId);
   assert.deepEqual(reread.cards.map(card=>card.id).sort(),['hand','multi']);
-  await request('/api/action',{type:'conversation.clear',payload:{roleId}});
+  await request('/api/action',{type:'conversation.clear',payload:require('./fixtures/action-drafts.cjs').conversation(await request('/api/state'),roleId)});
   assert.deepEqual(state().memories.map(card=>card.id).sort(),['hand','multi']);
   assert.equal(MS.upsertCard(dataDir,state(),roleId,{id:'late',content:secret},{sourceMessages:[a]}),null);
   assert.equal(MS.upsertCard(dataDir,state(),roleId,{id:'only',content:secret}),null);

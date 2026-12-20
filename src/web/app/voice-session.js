@@ -62,7 +62,7 @@
     if(!unknownModel&&!window.PipiEngine?.serviceReady('voiceUnderstanding')){ui.phase='error';ui.error='请先在「发现 → 模型配置」里选择「语音条理解」或「语音转文字」模型。';paintTranscript(message);return;}
     ui.phase='loading';delete ui.error;paintTranscript(message);
     try{
-      const result=await api('/api/voice/transcribe',{messageId:id});
+      const result=await api('/api/voice/transcribe',{messageId:id,roleId:message.roleId});
       if(epoch!==deps.authEpoch)return;
       if(result.state)setState(result.state);
       ui.phase='success';ui.demo=!!result.demo;
@@ -168,7 +168,7 @@
     const session={id,phase:'synthesizing',data:repairAudio?'':m.meta?.audio};deps.speechSession=session;paintSpeech(id);
     try{
       if(!session.data){
-        const result=await api('/api/voice/speak',{messageId:id,...(repairAudio?{repairAudio}:{})});
+        const result=await api('/api/voice/speak',{messageId:id,roleId:m.roleId,...(repairAudio?{repairAudio}:{})});
         if(result.state)setState(result.state);
         if(deps.speechSession!==session)return;
         session.data=result.audio;

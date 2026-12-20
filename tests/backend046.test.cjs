@@ -61,7 +61,7 @@ test('standalone image actions retain original media, deduplicate favorites and 
   ok(await f.action('image.favorite',{image:PNG}));let state=await f.state(),favorite=state.favorites.at(-1);
   assert.equal(favorite.type,'image');await f.checkImage(favorite.content,PNG);
   ok(await f.action('image.favorite',{image:favorite.content}));assert.equal((await f.state()).favorites.length,state.favorites.length);
-  const before=state.messages.length;ok(await f.action('image.forward',{image:favorite.content,targetRoleId:target.id}));state=await f.state();
+  const before=state.messages.length;ok(await f.action('image.forward',{requestId:randomUUID(),image:favorite.content,targetRoleId:target.id}));state=await f.state();
   assert.equal(state.messages.length,before+1);const forwarded=state.messages.at(-1);assert.equal(forwarded.roleId,target.id);assert.equal(forwarded.sender,'user');assert.equal(forwarded.type,'image');assert.equal(forwarded.status,'sent');assert.equal(forwarded.content,favorite.content);
   await f.restart();await f.checkImage((await f.state()).favorites.at(-1).content,PNG);
 });
@@ -69,9 +69,9 @@ test('standalone image actions retain original media, deduplicate favorites and 
 test('standalone image actions reject unsafe sources and blocked recipients without changing saved state',async t=>{
   const f=await fixture(t);ok(await f.action('role.save',{name:'已屏蔽图片接收朋友',permissions:{blocked:true}}));const target=(await f.state()).roles.at(-1);
   for(const image of ['https://attacker.invalid/image.png','javascript:alert(1)','data:image/svg+xml;base64,PHN2Zy8+','']){
-    await unchanged(f,()=>f.action('image.favorite',{image}));await unchanged(f,()=>f.action('image.forward',{image,targetRoleId:target.id}));
+    await unchanged(f,()=>f.action('image.favorite',{image}));await unchanged(f,()=>f.action('image.forward',{requestId:randomUUID(),image,targetRoleId:target.id}));
   }
-  await unchanged(f,()=>f.action('image.forward',{image:PNG,targetRoleId:target.id}));
+  await unchanged(f,()=>f.action('image.forward',{requestId:randomUUID(),image:PNG,targetRoleId:target.id}));
 });
 async function configure(f,m,capabilities=['chat']){ok(await f.action('settings.save',{providers:Object.fromEntries(capabilities.map(key=>[key,{mode:'custom',baseUrl:m.url,model:'local-test',key:'NOT_A_REAL_KEY'}]))}));}
 async function unchanged(f,operation){const before=await f.state();reject(await operation());assert.deepEqual(await f.state(),before);}
@@ -98,7 +98,7 @@ test('046 recall: owned sent types and pats retain notices, detach favorites and
   assert.equal(notice.sender,'system');assert.equal(notice.meta.recalledText,'RECALLED_PRIVATE_TEXT');assert.equal(notice.content,'你撤回了一条消息');
   assert.equal(s.favorites.at(-1).content,'RECALLED_PRIVATE_TEXT');assert.equal(s.favorites.at(-1).messageId,undefined);assert.ok(s.messages.some(x=>x.id===assistant.id));
   for(const id of [image.id,voice.id,forward.id]){ok(await f.action('message.recall',{id}));assert.equal((await f.state()).messages.find(x=>x.id===id).meta.recalledText,undefined);}
-  for(const target of ['self','contact']){ok(await f.action('message.pat',{roleId:a.id,target}));ok(await f.action('message.recall',{id:(await f.state()).messages.at(-1).id}));}
+  for(const target of ['self','contact']){ok(await f.action('message.pat',{requestId:randomUUID(),roleId:a.id,target}));ok(await f.action('message.recall',{id:(await f.state()).messages.at(-1).id}));}
   const previousMessages=new Set((await f.state()).messages.map(message=>message.id)),requestId=randomUUID();
   const payment=ok(await f.action('wallet.transfer',{roleId:a.id,amountCents:1,type:'transfer',requestId})).state,transaction=payment.wallet.transactions.find(transaction=>transaction.requestId===requestId),moneyId=payment.messages.find(message=>message.meta?.transactionId===transaction.id).id;
   const deadline=Date.now()+15000;let paymentReplied=false;
@@ -148,13 +148,13 @@ test('046 merged forwarding: immutable author/media snapshots, atomic selection 
   const f=await fixture(t),b=await f.backup(),[a,z]=b.state.roles;
   const a1=msg(a.id,'first','text',{createdAt:Date.now()-1000}),a2=msg(a.id,PNG,'image'),a3=msg(z.id,'other'),payment=msg(a.id,'红包','redpacket',{meta:{amountCents:9}});
   b.state.messages.push(a1,a2,a3,payment);await f.restore(b);const coins=(await f.state()).wallet;
-  ok(await f.action('message.forward',{ids:[a2.id,a1.id],targetRoleId:z.id,mode:'merged'}));
+  ok(await f.action('message.forward',{requestId:randomUUID(),ids:[a2.id,a1.id],targetRoleId:z.id,mode:'merged'}));
   let s=await f.state(),card=s.messages.at(-1);assert.equal(card.type,'forward');assert.deepEqual(card.meta.entries.map(x=>x.type),['text','image']);assert.equal(card.meta.entries[0].senderName,s.profile.name);assert.deepEqual(s.wallet,coins);
   ok(await f.action('profile.save',{name:'新名'}));assert.equal((await f.state()).messages.find(x=>x.id===card.id).meta.entries[0].senderName,card.meta.entries[0].senderName);
-  for(const ids of [[a1.id,a1.id],[a1.id,a3.id],[a1.id,payment.id]])await unchanged(f,()=>f.action('message.forward',{ids,targetRoleId:z.id,mode:'merged'}));
+  for(const ids of [[a1.id,a1.id],[a1.id,a3.id],[a1.id,payment.id]])await unchanged(f,()=>f.action('message.forward',{requestId:randomUUID(),ids,targetRoleId:z.id,mode:'merged'}));
   ok(await f.action('message.favorite',{id:card.id}));
-  for(let depth=2;depth<=3;depth++){ok(await f.action('message.forward',{ids:[card.id],targetRoleId:z.id,mode:'merged'}));card=(await f.state()).messages.at(-1);}
-  await unchanged(f,()=>f.action('message.forward',{ids:[card.id],targetRoleId:z.id,mode:'merged'}));
+  for(let depth=2;depth<=3;depth++){ok(await f.action('message.forward',{requestId:randomUUID(),ids:[card.id],targetRoleId:z.id,mode:'merged'}));card=(await f.state()).messages.at(-1);}
+  await unchanged(f,()=>f.action('message.forward',{requestId:randomUUID(),ids:[card.id],targetRoleId:z.id,mode:'merged'}));
   const saved=await f.backup();await f.restore(saved);assert.deepEqual((await f.state()).favorites.at(-1).meta.entries,saved.state.favorites.at(-1).meta.entries);
   const bad=structuredClone(saved);bad.state.messages.find(x=>x.type==='forward').meta.entries[0].type='transfer';await unchanged(f,()=>f.request('/api/restore',{backup:bad,confirm:true}));
 });
@@ -164,7 +164,7 @@ test('046 quote: recall also clears backup, recovered and forwarded quote snapsh
   const source=msg(a.id,PNG,'image');b.state.messages.push(source);await f.restore(b);
   ok(await chat(f,'/api/chat/send',{roleId:a.id,text:'引用图片',quoteId:source.id,requestId:randomUUID()}));
   let s=await f.state(),quoted=s.messages.find(x=>x.content==='引用图片');const photo=quoted.meta.quote.image;await f.checkImage(photo,PNG);assert.equal(quoted.meta.quote.senderName,s.profile.name);
-  ok(await f.action('message.forward',{ids:[quoted.id],targetRoleId:z.id,mode:'merged'}));assert.equal((await f.state()).messages.at(-1).meta.entries[0].meta.quote.image,photo);
+  ok(await f.action('message.forward',{requestId:randomUUID(),ids:[quoted.id],targetRoleId:z.id,mode:'merged'}));assert.equal((await f.state()).messages.at(-1).meta.entries[0].meta.quote.image,photo);
   ok(await f.action('profile.save',{name:'改名后'}));ok(await f.action('message.recall',{id:source.id}));
   quoted=(await f.state()).messages.find(x=>x.id===quoted.id);assert.equal(quoted.meta.quote.messageId,undefined);assert.equal(quoted.meta.quote.unavailable,'recalled');assert.equal(quoted.meta.quote.image,undefined);assert.equal(quoted.meta.quote.senderName,undefined);
   const saved=await f.backup();
@@ -172,7 +172,7 @@ test('046 quote: recall also clears backup, recovered and forwarded quote snapsh
   assert.deepEqual(saved.state.messages.at(-1).meta.entries[0].meta.quote,quoted.meta.quote);
   await f.restore(saved);assert.deepEqual((await f.state()).messages.find(x=>x.id===quoted.id).meta.quote,quoted.meta.quote);
   for(const mode of ['individual','merged']){
-    ok(await f.action('message.forward',{ids:[quoted.id],targetRoleId:z.id,mode}));
+    ok(await f.action('message.forward',{requestId:randomUUID(),ids:[quoted.id],targetRoleId:z.id,mode}));
     const forwarded=(await f.state()).messages.at(-1),snapshot=mode==='merged'?forwarded.meta.entries[0].meta.quote:forwarded.meta.quote;
     assert.equal(snapshot.unavailable,'recalled');assert.equal(snapshot.image,undefined);assert.equal(snapshot.content,'');
   }
@@ -198,7 +198,7 @@ test('046 permissions: chat, retries, voice and moments block before provider; v
 
 test('046 profile: gender and status history preserve partial updates, end, expiration and old backups',async t=>{
   const f=await fixture(t);ok(await f.action('profile.save',{gender:'female'}));ok(await f.action('profile.save',{bio:'partial'}));assert.equal((await f.state()).profile.gender,'female');
-  ok(await f.action('status.save',{preset:'happy',description:'第一条'}));ok(await f.action('status.save',{preset:'busy',description:'第二条'}));ok(await f.action('status.end'));
+  ok(await f.action('status.save',{preset:'happy',description:'第一条'}));ok(await f.action('status.save',{preset:'busy',description:'第二条'}));ok(await f.action('status.end',{startedAt:(await f.state()).profile.status.startedAt}));
   let s=await f.state();assert.equal(s.profile.status,null);assert.deepEqual(s.statusHistory.map(x=>x.description),['第一条','第二条']);assert.ok(s.statusHistory.every(x=>x.endedAt>=x.startedAt));
   const b=await f.backup(),now=Date.now();b.state.profile.status={preset:'sleep',description:'已到期',startedAt:now-86400001,expiresAt:now-1};await f.restore(b);s=await f.state();assert.equal(s.profile.status,null);assert.equal(s.statusHistory.at(-1).description,'已到期');assert.equal((await f.state()).statusHistory.length,3);
   await f.restart();assert.deepEqual((await f.state()).statusHistory,s.statusHistory);await unchanged(f,()=>f.action('profile.save',{gender:'other'}));
@@ -209,7 +209,7 @@ test('046 moments: nine safe photos, literal location, targeted mentions and not
   const f=await fixture(t),[a,z]=(await f.state()).roles;
   ok(await f.action('moment.create',{content:'本地相册',images:Array(9).fill(PNG),location:'公园',mentions:[a.id],visibility:[a.id]}));let s=await f.state(),moment=s.moments.at(-1);assert.equal(moment.images.length,9);await f.checkImage(moment.image,PNG);assert.deepEqual(s.momentNotifications,[]);
   for(const payload of [{images:Array(10).fill(PNG)},{images:['https://bad.invalid/a']},{location:'line\nbreak',content:'x'},{mentions:[z.id],visibility:[a.id],content:'x'},{mentions:['missing'],content:'x'}])await unchanged(f,()=>f.action('moment.create',payload));
-  ok(await f.action('moment.like',{id:moment.id}));ok(await f.action('moment.comment',{id:moment.id,content:'自己的评论'}));assert.deepEqual((await f.state()).momentNotifications,[]);
+  ok(await f.action('moment.like',{id:moment.id,liked:true}));ok(await f.action('moment.comment',{id:moment.id,content:'自己的评论'}));assert.deepEqual((await f.state()).momentNotifications,[]);
   const b=await f.backup(),comment={id:randomUUID(),authorId:a.id,content:'真实存档的角色评论',createdAt:Date.now()};b.state.moments.at(-1).likes.push(a.id);b.state.moments.at(-1).comments.push(comment);await f.restore(b);s=await f.state();assert.deepEqual(s.momentNotifications.map(n=>n.type),['like','comment']);assert.equal(s.momentNotifications[1].content,comment.content);
   ok(await f.action('moment.notifications.read',{ids:[s.momentNotifications[1].id]}));await f.restart();s=await f.state();assert.equal(s.momentNotifications[1].read,true);assert.equal(s.momentNotifications[0].read,false);
   const saved=await f.backup();await f.restore(saved);assert.deepEqual((await f.state()).momentNotifications,s.momentNotifications);
@@ -230,7 +230,7 @@ test('046 message transcription: clear demo provenance, durable transcript, cach
   ok(await f.request('/api/voice/transcribe',{messageId:voice.id}));assert.equal(m.requests.length,calls);await f.restart();ok(await f.request('/api/voice/transcribe',{messageId:voice.id}));assert.equal(m.requests.length,calls);
   const saved=await f.backup();await f.restore(saved);assert.equal((await f.state()).messages.find(x=>x.id===voice.id).meta.transcript,'LOCAL_TRANSCRIPT_046');
   await unchanged(f,()=>f.request('/api/voice/transcribe',{messageId:voice.id,audio:AUDIO}));await unchanged(f,()=>f.request('/api/voice/transcribe',{messageId:saved.state.messages[0].id}));
-  ok(await f.action('message.forward',{ids:[voice.id],targetRoleId:a.id,mode:'merged'}));
+  ok(await f.action('message.forward',{requestId:randomUUID(),ids:[voice.id],targetRoleId:a.id,mode:'merged'}));
   const card=(await f.state()).messages.at(-1);assert.equal(card.meta.entries[0].meta.transcriptSource,'demo');
   const mergedBackup=await f.backup();await f.restore(mergedBackup);assert.equal((await f.state()).messages.at(-1).meta.entries[0].meta.transcriptSource,'demo');
 });

@@ -66,7 +66,8 @@ function setup(t,responses,mode='off'){
   });
   f.s.settings.ai=provider.s.settings.ai;
   f.role.voiceMode=mode;
-  f.s.settings.ai.models.push({id:'tts',sourceId:'src',model:'test-tts',kind:'tts'});
+  f.s.settings.ai.sources.push({...f.s.settings.ai.sources[0],id:'voice-src',kind:'tts'});
+  f.s.settings.ai.models.push({id:'tts',sourceId:'voice-src',model:'test-tts',kind:'tts'});
   f.s.settings.ai.assign.tts='tts';
   t.mock.method(Providers,'speak',async(_state,text)=>{spoken.push(text);return 'data:audio/wav;base64,UklGRg==';});
   const rt=Runtime.create({...f,publish:(event,row)=>{if(event==='typing')events.push(row);}});
@@ -345,9 +346,10 @@ test('纯复读语音参数不朗读、不入队、不追加聊天请求',async 
   const {run,delivered}=await f.send();
   assert.equal(f.requests.length,1);assert.deepEqual(f.spoken,[]);assert.match(run.error,/旧对白/);assert.deepEqual(delivered,[]);
 });
-test('语音发送失败的回执不算交付，随后纯复读仍拦截，不重复合成或续调',async t=>{
+test('语音合成失败只补发一次净台词，不续调索取旧对白',async t=>{
   const f=setup(t,[{content:null,tool_calls:[tool('send_voice',{text:'要试着发这条语音。'})]},{content:replay}],'on');
   let calls=0;t.mock.method(Providers,'speak',async()=>{calls++;throw Error('本地模拟失败');});
   const {run,delivered}=await f.send();
-  assert.equal(f.requests.length,2);assert.equal(calls,1);assert.match(run.error,/旧对白/);assert.deepEqual(delivered,[]);
+  assert.equal(f.requests.length,1);assert.equal(calls,1);assert.equal(run.status,'completed');
+  assert.deepEqual(delivered.map(m=>[m.type,m.content,m.meta?.degradedFromVoice]),[['text','要试着发这条语音。',true]]);
 });

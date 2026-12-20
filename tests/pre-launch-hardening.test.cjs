@@ -337,8 +337,9 @@ test('single reply_quote finishes in 1 call; idle query/unsent-sticker spin caps
 
   R.apply(state,'actions',{allowStickers:true});
   const Stickers=require('../lib/engine/stickers.cjs');
-  role.stickers=[{id:'st-1',image:'data:image/png;base64,AA'}];
-  state.stickerSemantics={[Stickers.key('data:image/png;base64,AA')]:{status:'ready',meaning:'开心大笑',tags:['笑','开心'],usage:'逗乐的时候'}};
+  const image='data:image/png;base64,'+require('node:fs').readFileSync(require.resolve('../public/icons/pipi-192.png')).toString('base64');
+  role.stickers=[{id:'st-1',image}];
+  state.stickerSemantics={[Stickers.key(image)]:{status:'ready',meaning:'开心大笑',tags:['笑','开心'],usage:'逗乐的时候'}};
   const stopRes=await Actions.execute('send_sticker',{mood_or_query:'的了啊'},{getState:()=>state,mutate:fn=>({value:fn(state),state}),roleId});
   assert.equal(stopRes.sent,false);
   const hitRes=await Actions.execute('send_sticker',{mood_or_query:'笑'},{getState:()=>state,mutate:fn=>({value:fn(state),state}),roleId});
@@ -618,15 +619,15 @@ test('Audit regression: pure unmatched/disabled sticker tags & [NO_ACTION] combi
     }finally{await runtime.close();}
   };
 
-  // 1. Normal chat + unmatched sticker tag -> user marked error (not silently sent)
+  // 1. An unmatched pure tag gets one visible fallback.
   const r1=await runCase({reply:'[[表情:不存在]]'});
-  assert.equal(r1.state.messages[0].status,'error');
-  assert.equal(r1.state.messages.filter(m=>m.sender==='assistant').length,0);
+  assert.equal(r1.state.messages[0].status,'sent');
+  assert.deepEqual(r1.state.messages.filter(m=>m.sender==='assistant').map(m=>[m.type,m.content]),[['text','我在呢。']]);
 
-  // 2. Normal chat + allowStickers:false + pure sticker tag -> user marked error
+  // 2. Disabled stickers use the same text fallback.
   const r2=await runCase({reply:'[[表情:开心]]',allowStickers:false});
-  assert.equal(r2.state.messages[0].status,'error');
-  assert.equal(r2.state.messages.filter(m=>m.sender==='assistant').length,0);
+  assert.equal(r2.state.messages[0].status,'sent');
+  assert.deepEqual(r2.state.messages.filter(m=>m.sender==='assistant').map(m=>[m.type,m.content]),[['text','我在呢。']]);
 
   // 3. Real outreach (allowNoAction:true) + unmatched sticker tag -> clean skip commit (count=1, unanswered=0)
   const r3=await runCase({reply:'[[表情:不存在]]',outreach:{mode:'schedule'}});

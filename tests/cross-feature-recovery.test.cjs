@@ -17,7 +17,7 @@ for(const action of ['message.recall','message.delete','message.deleteMany']){
     assert.equal(W.resolveForRole(s,a.id,{messages:[reply]}).matched.length,1);
     S.apply(s,action,{id:source.id,ids:[source.id],roleId:a.id});
     assert.equal(W.resolveForRole(s,a.id,{messages:[reply]}).matched.length,0);
-    assert.equal(S.backupState(s).messages.at(-1).meta.quote.content,secret);
+    assert.equal(S.backupState(s).messages.at(-1).meta.quote.content,action==='message.recall'?'':secret);
     assert.equal(s.favorites[0].content,secret);
     const recovered=restore(s),status=action==='message.recall'?'recalled':'deleted';
     const snapshot=S.publicState(recovered).messages.at(-1).meta.quote;

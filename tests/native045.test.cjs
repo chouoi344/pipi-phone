@@ -92,7 +92,7 @@ test('native045 forward preserves media and source quote authors in source order
   assert.deepEqual(forwarded.map(m=>m.content),[x.text.content,x.image.content]);for(const item of forwarded){assert.equal(item.sender,'user');assert.equal(item.roleId,x.target);assert.equal(item.status,'sent');assert.equal(before.messages.some(m=>m.id===item.id),false);}
   assert.deepEqual(result.messages.slice(0,before.messages.length),before.messages);assert.deepEqual(result.favorites,before.favorites);assert.deepEqual(result.wallet,before.wallet);assert.equal(f.providerRequests,calls);assert.equal(result.roles.find(r=>r.id===x.target).hidden,false);
   assert.equal(forwarded[0].meta.image,x.text.meta.image);assert.equal(forwarded[0].meta.audio,x.text.meta.audio);await f.checkMedia(forwarded[0].meta.image,PNG);await f.checkMedia(forwarded[0].meta.audio,AUDIO);assert.equal(forwarded[0].meta.durationMs,1000);assert.equal(forwarded[0].meta.transcript,'原文的媒体说明');
-  assert.deepEqual(forwarded[0].meta.quote,{sender:'assistant',type:'text',content:x.base.content,senderName:sourceName});assert.equal(forwarded[0].meta.amountCents,undefined);assert.equal(forwarded[0].meta.transactionId,undefined);
+  assert.deepEqual(forwarded[0].meta.quote,{sender:'assistant',type:'text',content:x.base.content,senderName:sourceName,quoteSource:S.copyTag(x.base.id)});assert.equal(forwarded[0].meta.amountCents,undefined);assert.equal(forwarded[0].meta.transactionId,undefined);
   ok(await f.action('role.save',{id:x.source,name:'来源角色已改名'}));
   const again=ok(await f.action('message.forward',{ids:[forwarded[0].id],targetRoleId:x.source})).state.messages.at(-1);assert.equal(again.meta.quote.senderName,sourceName);assert.equal(again.meta.quote.messageId,undefined);
   const backup=await f.backup();ok(await f.restore(backup));assert.equal((await f.state()).messages.at(-1).meta.quote.senderName,sourceName);
@@ -112,7 +112,7 @@ test('native046 individual voice forwarding copies playable media without a mode
   const f=await fixture(t),x=await seed(f),before=await f.state(),calls=f.providerRequests;
   const result=ok(await f.action('message.forward',{ids:[x.voice.id],targetRoleId:x.target})).state,forwarded=result.messages.at(-1);
   assert.equal(forwarded.type,'voice');assert.equal(forwarded.roleId,x.target);assert.notEqual(forwarded.id,x.voice.id);
-  assert.deepEqual(forwarded.meta,{...x.voice.meta,forwardedFromRole:true});await f.checkMedia(forwarded.meta.audio,AUDIO);assert.deepEqual(result.wallet,before.wallet);assert.equal(f.providerRequests,calls);
+  assert.deepEqual(forwarded.meta,{...x.voice.meta,forwardedFromRole:true,copySource:S.copyTag(x.voice.id)});await f.checkMedia(forwarded.meta.audio,AUDIO);assert.deepEqual(result.wallet,before.wallet);assert.equal(f.providerRequests,calls);
   const backup=await f.backup();ok(await f.restore(backup));assert.deepEqual((await f.state()).messages.at(-1),forwarded);
 });
 

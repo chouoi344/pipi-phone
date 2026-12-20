@@ -258,14 +258,18 @@ test('C23 expired spool entries referenced by either chat or a Moments draft sur
   assert.deepEqual(fs.readdirSync(root).sort(),[chat,moment]);
 });
 
-test('R1 B01 SQLite second page, quote by ID, exact reminder and final model request mask instruction prefixes',async t=>{
-  const s=account(),r=s.roles[0],roleId=r.id,secret='用户喜欢青岚泡芙',note='提醒我'+secret;
+for(const prefix of ['提醒我','明天提醒我','提醒我明天'])test('R2 B01 SQLite second page, search, quote, task, replay and both model calls mask '+prefix,async t=>{
+  const s=account(),r=s.roles[0],roleId=r.id,secret='用户喜欢青岚泡芙',note=prefix+secret;
   const config={id:'chat',kind:'chat',model:'test',capabilities:['text','tool_use'],maxContextTokens:128000};
   const original=S.message(s,r,'user',secret),prefixed=S.message(s,r,'user',note);
   for(let i=0;i<10;i++)S.message(s,r,'user','公开'+i);
   const target=S.message(s,r,'user','查看提醒');
   const scheduler=require('../lib/engine/scheduler.cjs');
   scheduler.add(s,roleId,{note,userRequested:false,schedule:{type:'once',at:Date.now()+3600000}});
+  const history=require('../lib/engine/tool-history.cjs');
+  const tool=(name,args,id)=>({id,type:'function',function:{name,arguments:JSON.stringify(args)}});
+  history.begin(s,roleId,prefixed.id,'earlier',{tool_calls:[tool('send_transfer',{amountYuan:1,note},'earlier')]});
+  assert.match(JSON.stringify(history.messages(s,prefixed)),/青岚泡芙/);
   const f=await fixture(t,s);
   f.live.mutate(st=>{
     Memory.upsertCard(f.dir,st,roleId,{id:'pref-card',content:secret,origin:'manual'});
@@ -276,27 +280,34 @@ test('R1 B01 SQLite second page, quote by ID, exact reminder and final model req
   const run=(name,args)=>R.executeTool(name,args,ctx);
   const page=before=>run('select_message_targets',{action:'reply_quote',...(before?{before}:{})});
   const first=await page(),second=await page(first.nextBefore);
+  const search=await run('select_message_targets',{action:'reply_quote',query:'青岚泡芙'});
+  const list=await run('future_task',{action:'list'});
   const detail=await run('future_task',{action:'list',id:s.engine.jobs[0].id});
+  const replay=history.messages(f.live.getState(),prefixed);
   const requests=[];
   await require('../lib/engine/pipeline.cjs').run({...ctx,tools:R.tools(f.live.getState(),r,config),executeTool:run,
     modelApi:{resolve:()=>config,call:async(_s,req)=>{
       requests.push(await req.prepareMessages(config,req.messages));
-      return {model:config,modelId:'chat',message:{content:'已查看。'}};
+      const message=requests.length===1?{tool_calls:[tool('future_task',{action:'list'},'list'),
+        tool('select_message_targets',{action:'reply_quote',query:note},'search')]}:{content:'已查看。'};
+      return {model:config,modelId:'chat',message};
     }}});
-  assert.ok(requests.length);assert.ok(first.nextBefore&&second.messages.length);
-  for(const item of [second,detail,...requests])assert.doesNotMatch(JSON.stringify(item),/青岚泡芙/);
+  assert.equal(requests.length,2);assert.ok(first.nextBefore&&second.messages.length);
+  for(const item of [second,search,list,detail,replay,...requests])assert.doesNotMatch(JSON.stringify(item),/青岚泡芙/);
   for(const {id,content} of [original,prefixed]){
     await assert.rejects(run('reply_quote',{messageId:id,text:'收到'}));
     assert.equal(f.live.getRoleMessage(roleId,id).content,content);
   }
   const redact=R.get('memory').forgottenRedactor(f.live.getState(),roleId,f.dir);
-  for(const prefix of ['提醒我','请提醒我：','记得提醒我','麻烦你提醒我 ']){
+  for(const prefix of ['提醒我','请提醒我：','记得提醒我','麻烦你提醒我 ','下周五早上八点提醒我',
+    '请提醒我今天下午3:30','一会儿帮我记一下','过会儿记得','到点提醒我','明早提醒我','提醒我2026年12月20日','今晚帮我记住']){
     assert.doesNotMatch(redact(prefix+secret,'user'),/青岚泡芙/);
     assert.equal(redact(prefix+'小明喜欢青岚泡芙','user'),prefix+'小明喜欢青岚泡芙');
   }
 });
 
-for(const format of ['json','tar'])test('R1 C13 markerless '+format+' restore, restart and actual background embedding exclude forgotten cards',async t=>{
+for(const whole of [false,true])for(const format of ['json','tar'])test((whole?'R2 C13 whole card ':'R1 C13 ')+format+' restore, restart and actual background embedding exclude forgotten cards',async t=>{
+  const content=whole?'紫色山茶七号收在阁楼。风铃下藏着白鸽八号。':vault;
   const old=process.env.ALLOW_PRIVATE_PROVIDERS;process.env.ALLOW_PRIVATE_PROVIDERS='1';
   t.after(()=>{if(old===undefined)delete process.env.ALLOW_PRIVATE_PROVIDERS;else process.env.ALLOW_PRIVATE_PROVIDERS=old;});
   const requests=[],mock=require('node:http').createServer(async(req,res)=>{
@@ -309,10 +320,10 @@ for(const format of ['json','tar'])test('R1 C13 markerless '+format+' restore, r
   await new Promise(resolve=>mock.listen(0,'127.0.0.1',resolve));t.after(()=>mock.close());
   const baseUrl='http://127.0.0.1:'+mock.address().port+'/v1',s=account(),roleId=s.roles[0].id;
   R.apply(s,'memory',{enabled:true,useEmbedding:true,maxInjectCount:2});
-  S.message(s,s.roles[0],'user',vault);S.message(s,s.roles[0],'assistant','好的');S.message(s,s.roles[0],'user','记住咖啡馆');
+  S.message(s,s.roles[0],'user',content);S.message(s,s.roles[0],'assistant','好的');S.message(s,s.roles[0],'user','记住咖啡馆');
   const f=await fixture(t,s,[baseUrl]);
   f.live.mutate(st=>{
-    for(let i=0;i<8;i++)Memory.upsertCard(f.dir,st,roleId,{id:'hidden-'+i,content:vault,origin:'manual'},{vector:i===0?[2,1]:null});
+    for(let i=0;i<(whole?1:8);i++)Memory.upsertCard(f.dir,st,roleId,{id:'hidden-'+i,content,origin:'manual'},{vector:i===0?[2,1]:null});
     for(let i=0;i<5;i++)Memory.upsertCard(f.dir,st,roleId,{id:'visible-'+i,content:'咖啡馆'+i,origin:'manual'});
   },{messages:false});
   // The older exporter emitted no forgetMarkers field in either container.
@@ -323,7 +334,14 @@ for(const format of ['json','tar'])test('R1 C13 markerless '+format+' restore, r
   const archive=await f.call('/api/backup');
   assert.equal(Object.hasOwn(archive.state.engine.data.memory,'forgetMarkers'),false);
   const tar=format==='tar'?await f.call('/api/backup/download?token='+(await f.call('/api/backup/prepare',{includeKeys:false,includeMedia:true})).token):null;
-  f.live.mutate(st=>Memory.mergeMarker(f.dir,st,roleId,{content:vault,active:true,term,version:1}),{messages:false});
+  if(whole){
+    const command='忘掉'+content.replaceAll('。','');
+    const target=f.live.mutate(st=>S.message(st,st.roles[0],'user',command,'text',{status:'pending'})).value;
+    const outcome=R.get('memory').forgetFromChat(f.live.getState(),{...f.live,roleId,dataDir:f.dir,kind:'chat',targetId:target.id});
+    assert.equal(outcome.forgotten,true);
+    const hidden=Memory.exportBackup(f.dir,f.live.getState()).cards.find(row=>row.id==='hidden-0');
+    assert.equal(hidden.vector_json,'');assert.equal(hidden.vector_key,'');
+  }else f.live.mutate(st=>Memory.mergeMarker(f.dir,st,roleId,{content,active:true,term,version:1}),{messages:false});
   if(tar)await f.call('/api/restore/tar',tar);else await f.call('/api/restore',{backup:archive,confirm:true});
   await f.restart();
   const ai=(await f.call('/api/state')).settings.ai;
@@ -335,7 +353,7 @@ for(const format of ['json','tar'])test('R1 C13 markerless '+format+' restore, r
   await f.call('/api/engine/models',{ai});
   await new Promise(resolve=>setTimeout(resolve,3200));
   const state=f.live.getState(),policy=R.get('memory');
-  assert.ok(state.engine.data.memory.forgetMarkers[roleId][Memory.factHash(vault)].active);
+  assert.ok(state.engine.data.memory.forgetMarkers[roleId][Memory.factHash(content)].active);
   assert.ok(requests.some(q=>q.url.endsWith('/embeddings')),JSON.stringify(requests));
   clean(requests);assert.match(JSON.stringify(requests),/咖啡馆/);
   const vectors=Memory.getVectors(f.dir,state,['hidden-0','visible-0'],policy.embeddingIdentity(state),2);
@@ -343,8 +361,12 @@ for(const format of ['json','tar'])test('R1 C13 markerless '+format+' restore, r
   const cards=Memory.exportBackup(f.dir,state).cards;
   assert.ok(cards.filter(row=>row.id.startsWith('hidden-')).every(row=>!row.vector_json&&!row.vector_key));
   assert.equal(cards.filter(row=>row.id.startsWith('visible-')&&row.vector_json).length,5);
-  const recall=await policy.recallForPrompt(state,roleId,vault+'。咖啡馆',{dataDir:f.dir});
+  const recall=await policy.recallForPrompt(state,roleId,whole?'咖啡馆':vault+'。咖啡馆',{dataDir:f.dir});
   assert.ok(requests.some(q=>q.url.endsWith('/rerank')));assert.match(JSON.stringify(recall.cards),/咖啡馆/);
+  if(whole){
+    const second=await policy.recallForPrompt(state,roleId,content,{dataDir:f.dir});
+    assert.match(JSON.stringify(second.cards),/咖啡馆/);clean(second.cards);
+  }
   const ctx={...f.live,roleId,dataDir:f.dir};
   const result=await R.executeTool('recall_memory',{query:'咖啡馆'},ctx);
   assert.ok(result.count>0);
@@ -363,4 +385,19 @@ for(const format of ['json','tar'])test('R1 C13 markerless '+format+' restore, r
     extraction.push(req.messages);return {parsed:{memories:[],profileUpdates:[]}};
   }}});
   assert.ok(extraction.length);clean([requests,recall.cards,result,extraction,chats]);
+  if(whole){
+    assert.doesNotMatch(JSON.stringify([requests,recall.cards,result,extraction,chats]),/白鸽八号/);
+    assert.ok(requests.filter(q=>q.url.endsWith('/rerank')).length>=2);
+    const redact=policy.forgottenRedactor(state,roleId,f.dir);
+    assert.equal(require('../lib/engine/summary-history.cjs').cleanSummary(content,redact),'');
+    for(const text of [content,content.replaceAll('。',''),content.replace('。','。 \n')]){
+      assert.equal(Memory.hiddenByMarker(state,roleId,text),true);
+      assert.equal(Memory.hiddenByMarker(state,'other',text),false);
+    }
+    f.live.mutate(st=>Memory.mergeMarker(f.dir,st,roleId,{content,active:false,version:2}),{messages:false});
+    const current=f.live.getState();
+    assert.equal(Memory.hiddenByMarker(current,roleId,content),false);
+    assert.equal(policy.forgottenRedactor(current,roleId,f.dir)(content,'user'),content);
+    assert.ok(Memory.vectorCandidates(f.dir,current,roleId,policy.embeddingIdentity(current),2).some(c=>c.id==='hidden-0'));
+  }
 });

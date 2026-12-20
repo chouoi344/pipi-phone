@@ -762,7 +762,7 @@ test('R1 C01 seeded payments have one server decision through offline expiry, co
   await wake(phone);await wake(phone);check();assert.equal(counts.snapshots,1);
 });
 
-test('R1 C16 C20 copy lineage survives snapshot, both deltas, same/cross friend recall, search and TXT after restart',async t=>{
+for(const deleted of [false,true])test((deleted?'R2 C16 C20 deleted original':'R1 C16 C20 copy lineage')+' survives snapshot, both deltas, same/cross friend recall, search and TXT after restart',async t=>{
   const {start}=await pairing(t);
   let server=await start('server');
   const session=server.cookie,port=server.app.server.address().port;
@@ -783,8 +783,23 @@ test('R1 C16 C20 copy lineage survives snapshot, both deltas, same/cross friend 
     await wake(phone);
     await until(()=>recipient.read().messages.filter(x=>x.content===original.content).length===3,'two copies');
     assert.equal(recipient.read().messages.filter(x=>x.meta?.copySource===S.copyTag(original.id)).length,2);
+    if(deleted){
+      await act(recipient,'message.delete',{id:original.id});
+      assert.equal(lookup(recipient,original),undefined);
+      if(recipient===server){
+        const {installationId,dataVersion,session}=profile;
+        for(const bad of [{roleId:b},{recalledAt:original.createdAt+120001},{recalledBy:'assistant'}]){
+          await server.api('/api/phone/sync',{installationId,dataVersion,session,after:0,mediaRecall:true,
+            messages:[{id:original.id,roleId:original.roleId,recalledAt:original.createdAt,...bad}]},409);
+        }
+      }
+      assert.equal(recipient.read().messages.filter(x=>x.content===original.content).length,2);
+    }
     await act(sender,'message.recall',{id:original.id});await wake(phone);
-    await until(()=>lookup(recipient,original)?.meta?.kind==='recalled','recall');
+    if(deleted){
+      await until(()=>!recipient.read().messages.some(x=>x.content===original.content),'deleted source recall');
+      assert.equal(lookup(recipient,original),undefined);
+    }else await until(()=>lookup(recipient,original)?.meta?.kind==='recalled','recall');
   }
   const check=async()=>{
     for(const device of [server,phone])for(const roleId of [a,b]){
@@ -800,7 +815,8 @@ test('R1 C16 C20 copy lineage survives snapshot, both deltas, same/cross friend 
   const [source,unrelated]=append(server,(s,r)=>[1,2].map(()=>S.message(s,r,'user','独立同文')));
   await forward(server,source);
   await wake(phone);await until(()=>phone.read().messages.filter(m=>m.content===source.content).length===4,'unrelated same text');
+  if(deleted)await act(server,'message.delete',{id:source.id});
   await act(phone,'message.recall',{id:source.id});await wake(phone);
-  await until(()=>lookup(server,source)?.meta?.kind==='recalled','reverse recall');
+  await until(()=>deleted?server.read().messages.filter(m=>m.content===source.content).length===1:lookup(server,source)?.meta?.kind==='recalled','reverse recall');
   for(const device of [server,phone])assert.deepEqual(device.read().messages.filter(m=>m.content===source.content).map(m=>m.id),[unrelated.id]);
 });

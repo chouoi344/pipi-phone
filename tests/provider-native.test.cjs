@@ -15,7 +15,7 @@ async function fixture(t,handler){
   });
   await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>{server.closeAllConnections();server.close(r);}));
   const base='http://127.0.0.1:'+server.address().port;
-  const state=(kind,template='custom')=>({roles:[],settings:{ai:{sources:[{id:'custom',baseUrl:base+(template==='qwen'?(kind==='tts'?'/api/v1':'/compatible-mode/v1'):'/v1'),key:'ISOLATED',template}],models:[{id:'m',sourceId:'custom',model:'native-model',kind,voice:'voice/id',extraBody:{},capabilities:['text','tool_use'],timeoutSeconds:2}],assign:{[kind]:'m',chatFallbacks:[]}}}});
+  const state=(kind,template='custom')=>({roles:[],settings:{ai:{sources:[{id:'custom',kind,baseUrl:base+(template==='qwen'?(kind==='tts'?'/api/v1':'/compatible-mode/v1'):'/v1'),key:'ISOLATED',template}],models:[{id:'m',sourceId:'custom',model:'native-model',kind,voice:'voice/id',extraBody:{},capabilities:['text','tool_use'],timeoutSeconds:2}],assign:{[kind]:'m',chatFallbacks:[]}}}});
   return {seen,base,state};
 }
 test('native speech protocols preserve voice and return actual audio fixture bytes',async t=>{

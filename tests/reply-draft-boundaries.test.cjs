@@ -62,8 +62,9 @@ test('语音只合成净化后的台词，纯草稿不合成，动态只存正�
   assert.deepEqual(spoken,[answer]);assert.equal(s.messages.at(-1).meta.transcript,answer);
   await assert.rejects(A.execute('send_voice',{text:'【思考】'+draft},ctx),/不能为空/);
   assert.deepEqual(spoken,[answer]);
-  await A.execute('post_moment',{text:block+answer},ctx);
-  assert.equal(s.moments.at(-1).content,answer);
+  await assert.rejects(A.execute('post_moment',{text:block+answer},ctx),{code:'MOMENT_PRIVATE_QUOTE'});
+  await A.execute('post_moment',{text:block+'外面下雪了'},ctx);
+  assert.equal(s.moments.at(-1).content,'外面下雪了');
 });
 test('旧语音和嵌套的引用、提取输入、提取结果都不含草稿',async()=>{
   const {s,role,ctx}=phone();
@@ -245,7 +246,7 @@ test('真实交付、恢复队列、下一轮对话、提炼输入和用量白�
   }}});
   assert.match(JSON.stringify(extraction),/早呀/);
   assert.match(JSON.stringify(f.requests[1].messages),/吃饭了吗/);
-  usage.record(s,{...s.engine.usage[0],at:Date.now(),reasoning_content:draft,message:{content:draft},reasoningTokens:18});
+  usage.record(s,{...s.engine.usage[0],eventId:'clean-reasoning-event',at:Date.now(),reasoning_content:draft,message:{content:draft},reasoningTokens:18});
   for(const source of [snapshots,recovered,extraction,f.requests[1],s.engine.usage,usage.report(s),S.publicState(s)])assert.ok(!JSON.stringify(source).includes(draft));
   assert.equal(s.engine.usage.at(-1).reasoningTokens,18);
 });

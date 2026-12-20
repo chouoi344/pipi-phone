@@ -216,7 +216,7 @@
   function pickStatus(){P().actionSheet('记录状态',[['all','全部状态'],['success','成功'],['error','失败']].map(([value,label])=>({label,selected:value===ui.status,run:()=>{ui.status=value;P().refresh();}})));}
   function pickPurpose(){P().actionSheet('调用用途',[['all','全部用途'],...[...new Set(ui.logs.items.map(r=>r.purpose))].map(value=>[value,purposeLabel(value)])].map(([value,label])=>({label,selected:value===ui.purpose,run:()=>{ui.purpose=value;P().refresh();}})));}
   function bind(){
-    document.querySelectorAll('[data-usage-tab]').forEach(button=>button.onclick=()=>{if(ui.tab===button.dataset.usageTab)return;ui.tab=button.dataset.usageTab;if(ui.tab==='logs'||(!hasData()&&!failure()))void load(ui,activeRange());P().refresh({resetScroll:true});});
+    document.querySelectorAll('[data-usage-tab]').forEach(button=>button.onclick=()=>{if(ui.tab===button.dataset.usageTab)return;ui.tab=button.dataset.usageTab;if(!failure()&&(ui.tab==='logs'||!hasData()))void load(ui,activeRange());P().refresh({resetScroll:true});});
     document.querySelectorAll('[data-usage-action]').forEach(button=>button.onclick=()=>{
       if(button.dataset.usageAction==='refresh')void reload();
       if(button.dataset.usageAction==='copy-checkup')void copyCheckup();

@@ -219,6 +219,65 @@ test('R1 B05 optional blank fields and surrounding spaces do not change a write 
   ])assert.deepEqual(E.receiptArgs(name,args,s),E.receiptArgs(name,{...args,...extra},s),name);
 });
 
+test('R2 F-71 B03 actual image requests keep defaults and configured axes unless the user overrides them',async t=>{
+  const {s,ctx}=fixture(),core=app('engine/photo-core'),requests=[];
+  t.mock.method(Providers,'request',async(_config,_path,{body})=>{
+    requests.push(body);return {data:[{b64_json:png.split(',')[1]}]};
+  });
+  const shoot=async(stylePrompt,instruction='给我看你今天的样子')=>{
+    R.apply(s,'selfie',{stylePrompt,useScheduleOutfit:false});
+    const userText='私聊门禁青石七号\n语音转写海棠九号，昨晚看彩色电影\n'+instruction;
+    await R.executeTool('send_photo',{mode:'selfie',description:'坐在窗边，棚拍柔光，电影感光效，美颜磨皮'},
+      {...ctx,imageRequest:{userText}});
+    const body=requests.at(-1);
+    assert.doesNotMatch(JSON.stringify(body),/私聊门禁|青石七号|语音转写|海棠九号/);
+    assert.match(body.prompt,/坐在窗边/);
+    return body;
+  };
+  const plain=await shoot('');
+  assert.equal(plain.prompt.split(core.SELFIE_STYLE).length,2);
+  assert.doesNotMatch(plain.prompt,/棚拍柔光|电影感光效/);
+  const saved='硬光、黑白、保留毛孔';
+  const custom=await shoot(saved);
+  assert.ok(custom.prompt.includes(saved));
+  assert.doesNotMatch(custom.prompt,/棚拍柔光|电影感光效|美颜磨皮/);
+  for(const [instruction,expected,removed] of [
+    ['拍张自然光自拍','黑白，保留毛孔','硬光'],['拍张彩色自拍','硬光，保留毛孔','黑白'],
+    ['拍照用磨皮','硬光，黑白','保留毛孔']
+  ]){
+    const {prompt}=await shoot(saved,instruction);
+    assert.ok(prompt.includes(expected));assert.ok(!prompt.includes(removed));
+    assert.match(prompt,new RegExp(instruction.match(/自然光|彩色|磨皮/)[0]));
+  }
+  const override=await shoot(saved,'给我一张16:9自然光彩色自拍，磨皮');
+  assert.equal(override.size,'2048x1152');
+  assert.doesNotMatch(override.prompt,/硬光|黑白|保留毛孔|棚拍柔光|电影感光效/);
+  assert.equal(R.values(s,'selfie').stylePrompt,saved);
+  assert.equal(requests.length,6);
+});
+
+for(const ratio of ['3:4','1:1'])test('R2 B05 implicit and explicit '+ratio+' share one receipt through restart',async t=>{
+  const {s,ctx,roleId}=fixture(),sizes=[];
+  R.apply(s,'selfie',{defaultSize:ratio+' 2K'});
+  E.start(s,{id:'one',roleId}).targetId='same-turn';
+  t.mock.method(Providers,'request',async(_config,_url,{body})=>{
+    sizes.push(body.size);return {data:[{b64_json:png.split(',')[1]}]};
+  });
+  const send=(state,executionId,args)=>E.execute('send_photo',{mode:'scene',description:'河畔的花',...args},
+    {...ctx,getState:()=>state,mutate:fn=>({value:fn(state)}),executionId,callId:S.id()},R.executeTool);
+  const first=await send(s,'one',{});
+  assert.equal((await send(s,'one',{aspectRatio:ratio})).messageId,first.messageId);
+  const restored=JSON.parse(JSON.stringify(s));E.recover(restored);E.start(restored,{id:'two',roleId}).targetId='same-turn';
+  assert.equal((await send(restored,'two',{aspectRatio:ratio})).messageId,first.messageId);
+  const counts=()=>[sizes.length,restored.messages.filter(m=>m.type==='image').length,
+    E.data(restored).actions.filter(a=>a.name==='send_photo'&&a.status==='completed').length];
+  assert.deepEqual(counts(),[1,1,1]);
+  await send(restored,'two',{aspectRatio:'16:9'});
+  assert.deepEqual(counts(),[2,2,2]);assert.deepEqual(sizes,[ratio==='3:4'?'1536x2048':'2048x2048','2048x1152']);
+  assert.equal((await send(restored,'two',{count:3})).count,3);
+  assert.deepEqual(counts(),[5,5,3]);
+});
+
 test('R1 B05 equivalent photo requests through concurrent, fallback, restarted turns and explicit group counts',async t=>{
   const {s,ctx,roleId}=fixture(),base={mode:'scene',description:'林间小屋'};
   E.start(s,{id:'one',roleId}).targetId='same-turn';

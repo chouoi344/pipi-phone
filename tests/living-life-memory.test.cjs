@@ -187,7 +187,8 @@ test('voice dual-track VOICE_TAGS, strip on text bubbles, 503 history recovery, 
   assert.match(a1,/^\/api\/media\/[a-f0-9]{64}\.mp3$/);
   assert.deepEqual(require('../lib/media-store.cjs').resolveAudioBytes(dir,a1).buffer,MP3);
   const duration=require('../lib/provider-native.cjs').estimateAudioDurationMs(a1,'早安',{dataDir:dir});
-  assert.ok(duration>=1000&&duration<=600000);
+  // tone.mp3 contains 20 MPEG-2 Layer III frames at 22050 Hz.
+  assert.equal(duration,Math.round(20*576*1000/22050));
   assert.equal(ttsHits,1);
 
   // Second identical call serves from 7-day disk cache without upstream request
@@ -195,16 +196,18 @@ test('voice dual-track VOICE_TAGS, strip on text bubbles, 503 history recovery, 
   assert.equal(a2,a1);
   assert.equal(ttsHits,1);
 
-  // A synthesis failure leaves the next reply to the chat model.
+  // A definite synthesis failure enqueues the cleaned text exactly once.
   failTts=true;
   const rid=s.roles[0].id;
   const messageCount=s.messages.length;
   s.engine.data.execution={runs:{'run-1':{id:'run-1',roleId:rid,pendingActionMessages:[]}},actions:[]};
   const failedVoice=await A.execute('send_voice',{text:'晚安好梦'},{getState:()=>s,mutate,roleId:rid,executionId:'run-1',deferChatActions:true,dataDir:dir,settings:R.values(s,'actions')});
-  assert.equal(failedVoice.delivered,'failed');
-  assert.match(failedVoice.error,/用普通文字自然回复/);
-  assert.match(failedVoice.error,/不要声称发出了语音/);
-  assert.deepEqual(s.engine.data.execution.runs['run-1'].pendingActionMessages,[]);
+  assert.equal(failedVoice.delivered,'text');
+  assert.equal(failedVoice.error,undefined);
+  const queued=s.engine.data.execution.runs['run-1'].deliveryItems;
+  assert.equal(queued.length,1);
+  assert.equal(queued[0].id,failedVoice.messageId);
+  assert.deepEqual(queued.map(({kind,message:m})=>[kind,m.type,m.content,m.meta]),[['text','text','晚安好梦',{degradedFromVoice:true}]]);
   assert.equal(s.messages.length,messageCount);
   assert.equal(ttsHits,2);
   assert.match(s.engine.data.voice.lastError.message,/HTTP 500/);

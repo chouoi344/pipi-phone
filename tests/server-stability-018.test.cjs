@@ -26,6 +26,7 @@ test('Dockerfile and compose.yaml configure lightweight healthcheck, memory trim
 test('SQLite WAL size limit, requests pruning, expired session cleanup and shutdown checkpoint work cleanly',async t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-stability-018-'));
   let prunedCount=0;
+  assert.equal(MemoryStore.checkpointIfOpen(dir,'PASSIVE'),null);
   const app=createApp({
     dataDir:dir,
     mediaTimers:false,
@@ -46,7 +47,7 @@ test('SQLite WAL size limit, requests pruning, expired session cleanup and shutd
 
   // Verify WAL journal_size_limit on main db and livingmemory db
   assert.equal(app.db.prepare('PRAGMA journal_size_limit').get().journal_size_limit,67108864);
-  assert.equal(MemoryStore.checkpointIfOpen(dir,'PASSIVE'),null);
+  assert.equal(MemoryStore.checkpointIfOpen(dir,'PASSIVE').busy,0);
   assert.ok(MemoryStore.checkpoint(dir));
   assert.ok(MemoryStore.checkpointIfOpen(dir,'PASSIVE'));
 

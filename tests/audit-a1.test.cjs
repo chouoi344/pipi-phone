@@ -98,7 +98,7 @@ for(const format of ['JSON','TAR']){
     await target.restore(await target.backup(format));
     const [restored,quoted,forward]=target.read().messages;
     assert.deepEqual(restored,message);
-    assert.deepEqual(quoted,reply);
+    assert.deepEqual(quoted,{...reply,meta:{...reply.meta,quote:{...reply.meta.quote,quoteSource:S.copyTag(message.id)}}});
     assert.deepEqual(forward.meta.entries[0].meta,message.meta);
   });
 

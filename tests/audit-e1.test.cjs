@@ -266,8 +266,9 @@ test('E1 旧语音外壳与纯文字动作在生成、存储、引用、转发�
   const copies=S.publicMessages([forwarded,quoted].map(m=>({...m,id:S.id(),roleId:role.id})),new Map());
   assert.deepEqual(copies[0].meta.entries.map(x=>x.content),['花开了','花开了','花开了']);
   assert.equal(copies[1].meta.quote.content,'花开了');
-  const msg=S.message(s,role,'user','今天天气');await A.execute('reply_quote',{messageId:msg.id,text:legacy},ctx);
-  assert.equal(s.messages.at(-1).content,'花开了');
+  const msg=S.message(s,role,'user','今天天气');await A.execute('reply_quote',{messageId:msg.id,text:'【语音】[轻笑]雨停了[耳语]'},ctx);
+  assert.equal(s.messages.at(-1).content,'雨停了');
+  await assert.rejects(A.execute('post_moment',{text:'[冷笑]雨停了'},ctx),{code:'MOMENT_PRIVATE_QUOTE'});
   const posted=await A.execute('post_moment',{text},ctx);await A.execute('comment_moment',{momentId:posted.momentId,text:legacy},ctx);
   const visible=S.publicState(s).moments[0];assert.equal(visible.content,'花开了');assert.equal(visible.comments[0].content,'花开了');
 });

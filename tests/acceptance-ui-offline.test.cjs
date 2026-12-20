@@ -51,6 +51,8 @@ test('search results have cancel and drill-down links without a main-tab frame',
   const scope=vm.createContext({area,view:{querySelector:selector=>selector==='[data-history-results]'?area:null},addEventListener(){},navigator:{onLine:false},URLSearchParams,clearTimeout});
   linkAppDependencies(scope);
   vm.runInContext('globalThis.window=globalThis',scope);
+  scope.PipiChatText=require('../public/chat-text.js');
+  vm.runInContext(appFunction('hitPreview','chat-actions'),scope);
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/history-search.js'),'utf8'),scope);
   vm.runInContext(`const route={name:'global-search'};let globalSearchTerm='Alice';const state={roles:[{id:'alice',name:'Alice',hidden:true}],messages:[{id:'old',roleId:'alice',content:'Alice hello',createdAt:1}]},icons={search:''};
     function roleById(id){return state.roles.find(r=>r.id===id);}function roleName(r){return r.name;}function esc(x){return x;}function avatar(){return '';}function richText(x){return x;}function preview(m){return m.content;}function shortTime(){return '';}

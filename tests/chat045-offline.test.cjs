@@ -162,6 +162,8 @@ function offlineSearchScope(inputs) {
   const scope=vm.createContext({...inputs,addEventListener(){},area,view:{querySelector:selector=>selector==='[data-history-results]'?area:null},navigator:{onLine:true},URLSearchParams,clearTimeout});
   linkAppDependencies(scope);
   vm.runInContext('globalThis.window=globalThis',scope);
+  scope.PipiChatText=require('../public/chat-text.js');
+  vm.runInContext(appFunction('hitPreview','chat-actions'),scope);
   vm.runInContext(require('node:fs').readFileSync(require('node:path').join(__dirname,'../public/history-search.js'),'utf8'),scope);
   return scope;
 }

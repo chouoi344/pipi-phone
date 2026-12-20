@@ -172,7 +172,8 @@ test('D2 F-21 a normal send during a historical retry stays queued and gets its 
 });
 test('D2 F-21 a completed photo with a new tool call ID is never generated or sent again',async t=>{
   const seed=scenario(),{s,old,roleId}=seed,E=require('../lib/engine/execution.cjs');
-  s.settings.ai.models.push({id:'photo',sourceId:'sim',model:'isolated-photo',kind:'image',capabilities:[],extraBody:{}});
+  s.settings.ai.sources.push({...s.settings.ai.sources.find(x=>x.id==='sim'),id:'sim-image',kind:'image'});
+  s.settings.ai.models.push({id:'photo',sourceId:'sim-image',model:'isolated-photo',kind:'image',capabilities:[],extraBody:{}});
   s.settings.ai.assign.image='photo';
   R.apply(s,'selfie',{enabled:true});
   const picture='data:image/png;base64,'+fs.readFileSync(path.join(__dirname,'../public/icons/pipi-192.png')).toString('base64');

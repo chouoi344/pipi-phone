@@ -82,15 +82,15 @@
   "signatures": {
     "public/account-ui.js": [
       18,
-      "df9a536849d56c9b6036df858535845bf66f31784d79a63f50eebfe0ec360213"
+      "34b994766f39c8f16971fd2dc2490b5fe7daacc80c65fb2f25fbe2cdbb2eaee8"
     ],
     "public/android-page.js": [
       25,
       "a4abc19a7761218e25fbf79d2d83d1af7219395947c8a44efa16cf6510e2f47c"
     ],
     "public/app.js": [
-      520,
-      "0673662657d59f036675f8a2849c3e40d4711c19297e417812c87aa53b0f082f"
+      534,
+      "07ae4ba66cfe1bd8559be2e20a3c83d15d8fcdf61eaac5feec2fa67c6ff3f299"
     ],
     "public/browser-compat.js": [
       7,
@@ -102,11 +102,11 @@
     ],
     "public/engine-ui.js": [
       297,
-      "952ec46b67d72506327d5d78614d98801299504be0c99a9b771aec988fca6a15"
+      "4dd8b6aab4e1577fc6e6a2fd7bee7ea068bfc45d5f299754228485146df678be"
     ],
     "public/features.js": [
-      385,
-      "b1f1adb955309c992acb9cf5bc8c0c1ec5358dbb270325c1d397d88064666dcc"
+      386,
+      "6ccc94376215228987d5ff75986eb343218303ce7047c5841c1ba1b46487fe2d"
     ],
     "public/first-use-notice.js": [
       10,
@@ -133,8 +133,8 @@
       "6ae7c967a0f5fe59b29735660dfc8bc998218bcfda9da11ab2b6bb46e4383f40"
     ],
     "public/life-ui.js": [
-      121,
-      "f8956995fc6f5067285422442ff27fb37ff96a22719419e1e676957865ebc3d9"
+      122,
+      "8fe8d0278338d5ce9c4d708b9363f99e12d5a2dab3ebc0e6d825b857e787fa77"
     ],
     "public/local-cache.js": [
       3,
@@ -186,7 +186,7 @@
     ],
     "public/usage-ui.js": [
       51,
-      "b4e9071f029876e6cac9173adfa219cf39610d44e226a95eae1cedbd90e4eba1"
+      "401a8378228094ea76f954c8900d65a6912b278199a7e84d31ad3dd5ae01be94"
     ],
     "public/voice-hold.js": [
       15,
@@ -209,8 +209,8 @@
       "f2cfe3d0e46a2cac8a4b173e65aa57fd2728085d4edceefaa28bad2867d5653f"
     ],
     "src/web/app/chat-actions.js": [
-      116,
-      "2d61f3ba6470c5a08480ecb64e1f14ac2002169773acd78e9f63b359363014e8"
+      124,
+      "8c580c2c3c93005b0e301794349372f6955f23f764f92375f703ea455ce848d4"
     ],
     "src/web/app/media-upload.js": [
       59,
@@ -218,7 +218,7 @@
     ],
     "src/web/app/settings-pages.js": [
       368,
-      "16ac825c0bf52f1ea49a4b8e8cdbb42eb92d0160052b8f51da53427e69f8fdb7"
+      "8609155310583d4263f85d69e21b7a6488132990a6190d526dfd79d5dddee9ba"
     ],
     "src/web/app/voice-session.js": [
       47,

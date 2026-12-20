@@ -74,7 +74,7 @@ test('scheduler is the sole initiation route; claiming and declined initiation r
 test('new backups retain exact jobs in a compatibility appendix; old-format import reconstructs once and rejects forged links',()=>{
   const {s,r}=fixture();Schedule.addPromise(s,r.id,{type:'tell',content:'备份约定',date:'2026-11-20',time:'10:05'},NOW);Schedule.addUserEvent(s,r.id,{content:'备份事项',dueAt:NOW,followUpHours:2},NOW);
   const backup=wrap(s),before=JSON.stringify(backup);assert.equal(backup.state.engine.jobs.length,0);assert.equal(backup.state.pipiCompatibility.promiseJobs.length,1);
-  const restored=S.validateBackup(backup,s);assert.deepEqual(S.backupState(restored),backup.state);assert.equal(JSON.stringify(backup),before);assert.deepEqual(restored.engine.data.schedule.userEvents,s.engine.data.schedule.userEvents);
+  const restored=S.validateBackup(backup,s);assert.deepEqual(S.backupState(restored),{...backup.state,engine:{...backup.state.engine,usageDaily:{},usageProcessed:[]}});assert.equal(JSON.stringify(backup),before);assert.deepEqual(restored.engine.data.schedule.userEvents,s.engine.data.schedule.userEvents);
   const old=structuredClone(backup);delete old.state.pipiCompatibility;const reimport=S.validateBackup(old,s);assert.equal(reimport.engine.jobs.length,1);J.recover(reimport);assert.equal(reimport.engine.jobs.length,1);
   const forged=structuredClone(backup);forged.state.pipiCompatibility.promiseJobs[0].promiseIds=['missing-promise'];assert.throws(()=>S.validateBackup(forged,s),/关联无效/);
   const duplicate=structuredClone(backup),another=structuredClone(duplicate.state.pipiCompatibility.promiseJobs[0]);another.id='second-forged-job';duplicate.state.pipiCompatibility.promiseJobs.push(another);assert.throws(()=>S.validateBackup(duplicate,s),/多个提醒/);

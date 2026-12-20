@@ -166,8 +166,7 @@ test('同角色私聊新图不可用于动态，其他角色媒体号、纯聊�
   const generated=await R.executeTool('send_photo',{mode:'scene',description:'隔离图'},{...f});
   const post=images=>R.executeTool('post_moment',{text:'春日记录',images},{...f});
   const ids=mutate(s=>{s.engine.data.actions.roleMedia.push({id:'cross',roleId:s.roles[1].id,image,prompt:'隔离图二'});return {user:S.message(s,S.role(s,roleId),'user',image,'image').id};}).value;
-  await assert.rejects(()=>post(['cross']),/其他好友/);await assert.rejects(()=>post([ids.user]),/图片媒体/);
-  await assert.rejects(post([generated.mediaId]),{code:'MOMENT_PRIVATE_IMAGE'});
+  for(const id of ['cross',ids.user,generated.mediaId])await assert.rejects(post([id]),/旧图不可用.*未发布/);
   assert.equal(getState().moments.length,0);
 });
 

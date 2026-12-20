@@ -70,12 +70,12 @@ for(const mode of ['sharp','bridge','neither'])test('upload, JSON, sticker and c
     const binary=await post('/api/media/upload',expected,mime,status);
     const image=binary.url||Media.saveImage(dataDir,expected);
     const json=await post('/api/media/upload',{image:'data:'+mime+';base64,'+expected.toString('base64')},undefined,status);
-    const added=await post('/api/action',{type:'sticker.add',payload:{image}});
-    const stickerId=added.state.stickers.find(s=>s.image===image).id;
+    const added=await post('/api/action',{type:'sticker.add',payload:{image}},undefined,status);
+    const stickerId=status===503?'unavailable':added.state.stickers.find(s=>s.image===image).id;
     const send=body=>post('/api/chat',{roleId,image,requestId:S.id(),...body},undefined,status);
     const sticker=await send({stickerId}),plain=await send({text:'图文'});
     if(status===503){
-      for(const value of [binary,json,sticker,plain])assert.equal(value.code,'IMAGE_PROCESSING_UNAVAILABLE');
+      for(const value of [binary,json,added,sticker,plain])assert.equal(value.code,'IMAGE_PROCESSING_UNAVAILABLE');
     }else{
       assert.equal(json.url,binary.url);
       const m=sticker.state.messages.find(m=>m.meta?.stickerId===stickerId);

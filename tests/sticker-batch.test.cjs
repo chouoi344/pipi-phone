@@ -2,7 +2,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {createApp}=require('../server.cjs');
-const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jBHoAAAAASUVORK5CYII=','base64');
+const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADElEQVQImWP4z8AAAAMBAQCc479ZAAAAAElFTkSuQmCC','base64');
 const image=n=>'data:image/png;base64,'+Buffer.concat([PNG,Buffer.from(String(n))]).toString('base64');
 test('sticker batch saves all unique files once; invalid or over-limit batches preserve state',async t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-sticker-batch-')),app=createApp({dataDir:dir,host:'127.0.0.1',port:0});await app.listen();

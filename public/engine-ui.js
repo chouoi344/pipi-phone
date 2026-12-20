@@ -913,6 +913,8 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
   function renderStickers(roleId,inline=false) {
     const role=state().roles.find(item=>item.id===roleId);if(!role)return page('TA 的表情库',note('找不到这位朋友。'));
     const stickers=role.stickers||[],editing=ui.lifeStickerEditing.has(roleId),canRemove=!inline||editing;
+    const summary=window.PipiStickers.roleSummary(role);
+    const reason=role.stickerReadyCount<stickers.length?note('未标注含义的表情暂不可用。'):'';
     const addTile=`<button type="button" class="add-sticker" data-engine-action="add-role-sticker" aria-label="${inline?'从我的表情库添加':'从我的表情包库添加'}">${P().uiIcon('plus')}</button>`;
     const thumbs=stickers.map((sticker,index)=>{
       const name=sticker.name||'表情 '+(index+1);
@@ -920,11 +922,12 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
     }).join('');
     if(inline){
       return `<section class="life-library-panel life-stickers sticker-manager">
-        <div class="life-sticker-heading"><h3>TA 的表情库 <small>${stickers.length} 张</small></h3>${stickers.length?`<button type="button" data-role-stickers-edit>${editing?'完成':'管理'}</button>`:''}</div>
+        <div class="life-sticker-heading"><h3>TA 的表情库 <small>${summary}</small></h3>${stickers.length?`<button type="button" data-role-stickers-edit>${editing?'完成':'管理'}</button>`:''}</div>
+        ${reason}
         <div class="sticker-grid">${addTile}${thumbs||'<p>从我的表情库选择，可一次添加多张</p>'}</div>
       </section>`;
     }
-    return page('TA 的表情库',`<div class="sticker-manager"><div class="sticker-grid">${addTile}${thumbs}</div></div>${note('点按可移除，不会删除我的表情包库中的原图。')}`);
+    return page('TA 的表情库',`<div class="sticker-manager"><div class="sticker-library-tools">${summary}</div>${reason}<div class="sticker-grid">${addTile}${thumbs}</div></div>${note('点按可移除，不会删除我的表情包库中的原图。')}`);
   }
   function renderReminders(roleId) {
     const {body,action}=window.PipiReminders.render(roleId);

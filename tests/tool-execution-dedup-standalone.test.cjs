@@ -100,6 +100,11 @@ for(const newIds of [false,true])test('转账后拍照和语音尚未完成，�
     const s=f.state();
     assert.deepEqual([s.wallet.roleBalances[f.roleId],s.wallet.transactions.length,s.messages.filter(m=>m.type==='transfer').length,
       media.image.mock.callCount(),s.messages.filter(m=>m.type==='image').length],[99700,1,1,1,1]);
+    const actions=E.data(s).actions;
+    const shot=actions.find(a=>a.name==='send_photo');
+    assert.equal(shot.result.deliveryStatus,'delivered');
+    assert.equal(E.data(s).runs[shot.runId].photoJobs[0].result.deliveryStatus,'delivered');
+    assert.equal(actions.find(a=>a.name==='send_transfer').result.deliveryStatus,'delivered');
     // Simulate a later continuation failure on an isolated SQLite snapshot.
     // Both receipts must stay available as long as this target can retry.
     s.messages.find(m=>m.id===id).status='error';
@@ -127,6 +132,7 @@ for(const replay of [false,true])test('语音阻塞时插话，已扣款的卡�
     media.release();
     const s=await f.finish(next);
     assert.deepEqual(s.messages.filter(m=>m.type==='transfer').map(m=>m.meta.transactionId),[tx.id]);
+    assert.equal(E.data(s).actions.find(a=>a.result?.id===tx.id).result.deliveryStatus,'delivered');
     assert.equal(s.wallet.roleBalances[f.roleId],99700);
     assert.doesNotMatch(JSON.stringify(history),/卡片已显示/);
     const note=E.recoveryNote(mid,Object.values(E.data(mid).runs)[0].id);

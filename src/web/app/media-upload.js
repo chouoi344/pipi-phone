@@ -627,7 +627,8 @@
       await act('sticker.add',{images,names:files.map(item=>item.name.replace(/\.[^.]+$/,'').slice(0,100))});
       const added=(deps.state.stickers||[]).filter(s=>!before.has(s.id)).length;
       if(deps.route===origin){if(deps.route.name==='stickers')refresh();else if(deps.route.name==='chat')updateComposer();}
-      toast(added?added<files.length?`已添加 ${added} 个表情，${files.length-added} 个重复未添加`:`已添加 ${added} 个表情`:'所选表情已在表情库中，未重复添加');
+      const next=deps.route===origin&&origin.name==='chat'?'，再点表情即可发送':'';
+      toast((added?added<files.length?`已添加 ${added} 个表情，${files.length-added} 个重复未添加`:`已添加 ${added} 个表情`:'所选表情已在表情库中，未重复添加')+next);
     }catch(err){if(deps.authEpoch===epoch)toast(err.message);}
     finally{if(deps.stickerUploadEpoch===epoch)deps.stickerUploadEpoch=-1;}
   }

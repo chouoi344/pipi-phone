@@ -3,7 +3,8 @@
 const {sampleState}=require('../scripts/sample-data.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const S=require('../lib/state.cjs'),{createApp}=require('../scripts/sample-data.cjs');
-const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jBHoAAAAASUVORK5CYII=','base64');
+const corrupt='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jBHoAAAAASUVORK5CYII=';
+const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADElEQVQImWP4z8AAAAMBAQCc479ZAAAAAElFTkSuQmCC','base64');
 const image=n=>'data:image/png;base64,'+Buffer.concat([PNG,Buffer.from(String(n))]).toString('base64');
 test('library selection preserves old records, names, independent copies and backup/forward metadata',()=>{
  const s=sampleState(),r=s.roles[0],old={id:'old-sticker',image:image(0),createdAt:1};s.stickers=[old];
@@ -56,12 +57,17 @@ test('sticker budgets count decoded image bytes and retain the 16 MB limit',()=>
 });
 
 test('chat distinguishes stickers, validates source and retries without auto-collection',async t=>{
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-sticker-library-')),app=createApp({dataDir:dir,host:'127.0.0.1',port:0});await app.listen();
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-sticker-library-')),app=createApp({dataDir:dir,demoModel:true,host:'127.0.0.1',port:0});await app.listen();
  t.after(async()=>{await app.close();assert.equal(path.dirname(path.resolve(dir)),path.resolve(os.tmpdir()));assert.ok(path.basename(dir).startsWith('pipi-sticker-library-'));fs.rmSync(dir,{recursive:true,force:true});});
  const base='http://127.0.0.1:'+app.server.address().port;let cookie='',csrf='';
  async function request(route,body){const res=await fetch(base+route,{method:body===undefined?'GET':'POST',headers:{Cookie:cookie,Origin:base,'Content-Type':'application/json','X-CSRF-Token':csrf},...(body===undefined?{}:{body:JSON.stringify(body)})});const value=await res.json();if(res.headers.get('set-cookie'))cookie=res.headers.get('set-cookie').split(';')[0];if(value.csrfToken)csrf=value.csrfToken;return {status:res.status,value};}
  const ok=x=>{assert.equal(x.status,200,JSON.stringify(x.value));return x.value;},action=(type,payload)=>request('/api/action',{type,payload});
  ok(await request('/api/setup',{password:'Sticker-library-test-2026!'}));let state=ok(await request('/api/state'));const roleId=state.roles[0].id;
+ for(const payload of [{image:corrupt},{images:[image(0),corrupt]}]){
+   const rejected=await action('sticker.add',payload);
+   assert.equal(rejected.status,422);assert.match(rejected.value.error,/解码/);
+   assert.deepEqual(ok(await request('/api/state')).stickers,[]);
+ }
  state=ok(await action('sticker.add',{images:[image(0),image(1)],names:['微笑.png','晚安.png']})).state;const [a,b]=state.stickers;
  state=ok(await request('/api/stickers/analyze',{ids:[a.id]})).state;assert.equal(state.stickers[0].semantic.status,'pending');assert.match(state.stickers[0].semantic.error,/配置/);
  state=ok(await action('sticker.semantic.save',{id:a.id,meaning:'开心打招呼',tags:['开心'],usage:'见面问好'})).state;assert.equal(state.stickers[0].semantic.manual,true);

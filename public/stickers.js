@@ -77,5 +77,8 @@
       finally{complete.disabled=false;}
     };
   }
-  window.PipiStickers={render,bind,analyze,animationFrames,syncDetail};
+  function roleSummary(role){
+    return `可用 ${role.stickerReadyCount||0} / 共 ${role.stickers?.length||0}`;
+  }
+  window.PipiStickers={render,bind,analyze,animationFrames,syncDetail,roleSummary};
 })();

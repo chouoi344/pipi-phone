@@ -167,7 +167,7 @@ test('Android combined setting is atomic on current apps, and only calls support
     f.deps.view.querySelectorAll=()=>[];
     f.deps.view.querySelector=q=>q==='[data-keepalive-preview]'?control:null;
     const html=()=>f.api.renderAndroidKeepalive();
-    assert.match(html(),/接收新消息通知.*通知显示消息详情.*<details.*排查与测试.*发一条测试提醒/s);
+    assert.match(html(),/接收新消息通知.*通知显示消息详情.*<details.*后台运行设置与提醒测试.*发一条测试提醒/s);
     assert.doesNotMatch(html(),/data-keepalive-(?:name|lockscreen)/);
     if(kind!=='legacy')assert.match(html(),/已保留原设置/);
     f.api.bindAndroidKeepalive();

@@ -139,6 +139,9 @@ test('C13 private markers stay on management, full archive and pairing paths, om
   assert.deepEqual(marker(f.live.getMetadata()),marker(current));
 });
 test('C24 multi-revision domain journal, stale cursor recovery, cold reset and legacy reader agree',async t=>{
+  const limits=require('../lib/request-limits.cjs'),createLimits=limits.create;
+  let elapsed=0;
+  t.mock.method(limits,'create',()=>createLimits({now:()=>elapsed}));
   const s=account(),id=s.roles[0].id,f=await fixture(t,s);
   let misalign=false;
   const client=Sync.create({paged:true,request:async(route,options)=>{
@@ -159,6 +162,7 @@ test('C24 multi-revision domain journal, stale cursor recovery, cold reset and l
   const expected=(await f.call('/api/state')).engine;
   assert.deepEqual(legacy.changes.replace.engine,expected);assert.deepEqual((await client.refresh()).state.engine,expected);
   f.live.mutate(st=>{delete st.engine.data.schedule.days;},{messages:false});
+  elapsed+=3000; // Allow the extra T2 read for recovery from a stale cursor.
   misalign=true;assert.deepEqual((await client.resume()).state.engine,(await f.call('/api/state')).engine);
   await f.restart();assert.deepEqual((await client.resume()).state.engine,(await f.call('/api/state')).engine);
 });

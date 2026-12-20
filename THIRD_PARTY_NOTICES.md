@@ -38,6 +38,8 @@
 
 网页的“关于屁屁机 → 开源与第三方声明”可选读本项目和各平台的许可。收录某个平台的声明不表示当前设备运行了该平台的组件。服务器镜像中的 Caddy 另附 [Go 运行时](legal/server/Go-LICENSE)、[Go 专利声明](legal/server/Go-PATENTS)与 [Caddy 2.11.9 编入的模块及其声明](legal/server/caddy-2.11.9-MODULE-NOTICES.txt)。
 
+- 网页离线缓存使用 [Dexie 4.4.7](https://www.npmjs.com/package/dexie/v/4.4.7)，随附 [Apache-2.0](legal/common/dexie-4.4.7-LICENSE) 和 [NOTICE](legal/common/dexie-4.4.7-NOTICE)。
+- 服务器的网页推送使用 [web-push 3.6.7 源码](https://registry.npmjs.org/web-push/-/web-push-3.6.7.tgz)，随附 [MPL-2.0 声明](legal/server/web-push-3.6.7-LICENSE) 和 [依赖许可](legal/server/web-push-3.6.7-DEPENDENCY-NOTICES.txt)。
 - 安卓本机模式使用 [Javet 5.0.11](https://github.com/caoccao/Javet) 的 javet-node-android-i18n。随附 [Apache-2.0](legal/android/javet-5.0.11/LICENSE)、[Node.js v24.19.0 和依赖](legal/android/javet-5.0.11/LICENSE.node)、[V8](legal/android/javet-5.0.11/LICENSE.v8) 的原始声明。可选 Firebase Cloud Messaging 构建在 assets/legal/android/fcm/notices.json 另附组件清单与开源声明，可在「关于屁屁机 → 开源与第三方声明 → 组件」中查看。使用可选版另需核对 [Google SDK 条款](https://developer.android.com/studio/terms) 和 [Firebase 条款](https://firebase.google.com/terms)。普通版不含该推送 SDK。
 - 服务器镜像使用 Node 24 系列与其 SQLite、系统组件及 [Caddy 2.11.9](https://github.com/caddyserver/caddy/tree/v2.11.9)。保留运行环境自带声明及 [Caddy Apache-2.0](legal/server/caddy-2.11.9-LICENSE)。服务器图片处理用 [sharp 0.35.5](https://github.com/lovell/sharp/tree/v0.35.5)，见[许可](legal/server/sharp-0.35.5-LICENSE)、[平台库及编解码器清单](legal/server/sharp-libvips-1.3.4-THIRD-PARTY-NOTICES.md)、[LGPLv3](legal/server/LGPL-3.0.txt)和[GPLv3](legal/server/GPL-3.0.txt)。实际二进制对应源码及替换库条件按交付版本核实。
 - 辅助依赖保留 [@img/colour](legal/server/@img-colour-1.1.0-LICENSE.md)、[detect-libc](legal/server/detect-libc-2.1.2-LICENSE)、[semver](legal/server/semver-7.8.6-LICENSE)。锁文件包含跨平台候选与开发工具，仅凭锁文件不能判定某个成品实际包含哪些组件。

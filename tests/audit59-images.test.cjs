@@ -37,10 +37,14 @@ function failRead(t,filename,method='readFileSync'){
 }
 
 test('D-10 truncated in-memory PNG gets a content error on both upload paths',async t=>{
+  const limits=require('../lib/request-limits.cjs'),createLimits=limits.create;
+  let elapsed=0;
+  t.mock.method(limits,'create',()=>createLimits({now:()=>elapsed}));
   const {png,upload}=await fixture(t),results=[];
   for(const ratio of [.3,.9]){
     const part=png.subarray(0,Math.floor(png.length*ratio));
     for(const body of [part,{image:'data:image/png;base64,'+part.toString('base64')}]){
+      elapsed+=6000; // Refill one T4 upload without sleeping.
       const r=await upload(body);results.push([r.status,r.code,r.error]);
     }
   }

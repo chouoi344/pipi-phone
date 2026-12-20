@@ -88,13 +88,13 @@ for(const mode of ['individual','merged'])test('forward '+mode+' preserves conve
 test('native045 forward preserves media and source quote authors in source order without money or model calls',async t=>{
   const f=await fixture(t),x=await seed(f);ok(await f.action('message.favorite',{id:x.text.id}));ok(await f.action('conversation.hide',{roleId:x.target,hidden:true}));
   const before=await f.state(),calls=f.providerRequests,sourceName=before.roles.find(r=>r.id===x.source).name;
-  const result=ok(await f.action('message.forward',{ids:[x.image.id,x.text.id],targetRoleId:x.target})).state,forwarded=result.messages.slice(-2);
+  const result=ok(await f.action('message.forward',{requestId:crypto.randomUUID(),ids:[x.image.id,x.text.id],targetRoleId:x.target})).state,forwarded=result.messages.slice(-2);
   assert.deepEqual(forwarded.map(m=>m.content),[x.text.content,x.image.content]);for(const item of forwarded){assert.equal(item.sender,'user');assert.equal(item.roleId,x.target);assert.equal(item.status,'sent');assert.equal(before.messages.some(m=>m.id===item.id),false);}
   assert.deepEqual(result.messages.slice(0,before.messages.length),before.messages);assert.deepEqual(result.favorites,before.favorites);assert.deepEqual(result.wallet,before.wallet);assert.equal(f.providerRequests,calls);assert.equal(result.roles.find(r=>r.id===x.target).hidden,false);
   assert.equal(forwarded[0].meta.image,x.text.meta.image);assert.equal(forwarded[0].meta.audio,x.text.meta.audio);await f.checkMedia(forwarded[0].meta.image,PNG);await f.checkMedia(forwarded[0].meta.audio,AUDIO);assert.equal(forwarded[0].meta.durationMs,1000);assert.equal(forwarded[0].meta.transcript,'原文的媒体说明');
   assert.deepEqual(forwarded[0].meta.quote,{sender:'assistant',type:'text',content:x.base.content,senderName:sourceName,quoteSource:S.copyTag(x.base.id)});assert.equal(forwarded[0].meta.amountCents,undefined);assert.equal(forwarded[0].meta.transactionId,undefined);
   ok(await f.action('role.save',{id:x.source,name:'来源角色已改名'}));
-  const again=ok(await f.action('message.forward',{ids:[forwarded[0].id],targetRoleId:x.source})).state.messages.at(-1);assert.equal(again.meta.quote.senderName,sourceName);assert.equal(again.meta.quote.messageId,undefined);
+  const again=ok(await f.action('message.forward',{requestId:crypto.randomUUID(),ids:[forwarded[0].id],targetRoleId:x.source})).state.messages.at(-1);assert.equal(again.meta.quote.senderName,sourceName);assert.equal(again.meta.quote.messageId,undefined);
   const backup=await f.backup();ok(await f.restore(backup));assert.equal((await f.state()).messages.at(-1).meta.quote.senderName,sourceName);
   await f.restart();assert.equal((await f.state()).messages.at(-1).meta.quote.senderName,sourceName);
 });
@@ -102,15 +102,15 @@ test('native045 forward preserves media and source quote authors in source order
 test('native045 forward rejects unsupported messages, cross-source, missing and duplicate IDs atomically',async t=>{
   const f=await fixture(t),x=await seed(f),before=await f.state(),financial=before.messages.filter(m=>['transfer','redpacket'].includes(m.type));
   const invalid=[[],null,[x.base.id,x.base.id],[x.base.id,'missing'],[x.base.id,x.other.id],...[x.system,x.error,x.demo,...financial].map(m=>[x.base.id,m.id]),Array.from({length:101},(_,i)=>String(i))];
-  for(const ids of invalid){rejected(await f.action('message.forward',{ids,targetRoleId:x.target}));assert.deepEqual(await f.state(),before);}
-  rejected(await f.action('message.forward',{ids:[x.base.id],targetRoleId:'missing'}));assert.deepEqual(await f.state(),before);
+  for(const ids of invalid){rejected(await f.action('message.forward',{requestId:crypto.randomUUID(),ids,targetRoleId:x.target}));assert.deepEqual(await f.state(),before);}
+  rejected(await f.action('message.forward',{requestId:crypto.randomUUID(),ids:[x.base.id],targetRoleId:'missing'}));assert.deepEqual(await f.state(),before);
   const local=sampleState(),r=local.roles[0],pending=S.message(local,r,'user','pending','text',{status:'pending'}),snapshot=structuredClone(local);
   assert.throws(()=>S.apply(local,'message.forward',{ids:[pending.id],targetRoleId:local.roles[1].id}));assert.deepEqual(local,snapshot);
 });
 
 test('native046 individual voice forwarding copies playable media without a model request or money transfer',async t=>{
   const f=await fixture(t),x=await seed(f),before=await f.state(),calls=f.providerRequests;
-  const result=ok(await f.action('message.forward',{ids:[x.voice.id],targetRoleId:x.target})).state,forwarded=result.messages.at(-1);
+  const result=ok(await f.action('message.forward',{requestId:crypto.randomUUID(),ids:[x.voice.id],targetRoleId:x.target})).state,forwarded=result.messages.at(-1);
   assert.equal(forwarded.type,'voice');assert.equal(forwarded.roleId,x.target);assert.notEqual(forwarded.id,x.voice.id);
   assert.deepEqual(forwarded.meta,{...x.voice.meta,forwardedFromRole:true,copySource:S.copyTag(x.voice.id)});await f.checkMedia(forwarded.meta.audio,AUDIO);assert.deepEqual(result.wallet,before.wallet);assert.equal(f.providerRequests,calls);
   const backup=await f.backup();ok(await f.restore(backup));assert.deepEqual((await f.state()).messages.at(-1),forwarded);
@@ -140,7 +140,7 @@ test('native045 accepts exactly 100 selected records and rejects the next count'
   const f=await fixture(t),backup=await f.backup(),[source,target]=backup.state.roles;
   backup.state.messages=Array.from({length:100},(_,i)=>({id:randomUUID(),roleId:source.id,sender:'user',type:'text',content:'第'+i+'条',createdAt:Date.now(),status:'sent'}));
   ok(await f.restore(backup));const ids=backup.state.messages.map(m=>m.id);
-  const forwarded=ok(await f.action('message.forward',{ids,targetRoleId:target.id})).state;assert.equal(forwarded.messages.length,200);assert.deepEqual(forwarded.messages.slice(100).map(m=>m.content),backup.state.messages.map(m=>m.content));
+  const forwarded=ok(await f.action('message.forward',{requestId:crypto.randomUUID(),ids,targetRoleId:target.id})).state;assert.equal(forwarded.messages.length,200);assert.deepEqual(forwarded.messages.slice(100).map(m=>m.content),backup.state.messages.map(m=>m.content));
   const deleted=ok(await f.action('message.deleteMany',{roleId:source.id,ids})).state;assert.equal(deleted.messages.length,100);assert.ok(deleted.messages.every(m=>m.roleId===target.id));
 });
 

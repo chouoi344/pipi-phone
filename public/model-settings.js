@@ -696,7 +696,7 @@
       showPlainResult('pending',mode==='generate'?'正在向服务商发起真实生图测试，请稍候…':'正在测试连接…');
       const started=performance.now();
       try{
-        const payload={modelId:id,testMode:mode,...(confirmPaidTest?{confirmPaidTest:true}:{})};
+        const payload={modelId:id,testMode:mode,requestId:crypto.randomUUID(),...(confirmPaidTest?{confirmPaidTest:true}:{})};
         const result=await P().api('/api/engine/models/test',payload,undefined,false,{timeoutSeconds:model.timeoutSeconds,signal:active.signal});
         if(controller!==active)return;
         const elapsed=Math.round(performance.now()-started);

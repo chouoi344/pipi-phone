@@ -50,7 +50,7 @@ test('local demo uses real app HTTP, isolated persistence and protocol failures'
       assert.deepEqual(models.map(model=>model.id),ids);
       assert.ok(models.every(model=>model.kind===kind&&model.sourceId===sourceId));
     }
-    assert.equal(ok(await demo.request('/api/engine/models/test',{modelId:ai.assign.chat})).ok,true);
+    assert.equal(ok(await demo.request('/api/engine/models/test',{modelId:ai.assign.chat,requestId:crypto.randomUUID()})).ok,true);
     const before=await state(),external='https://example.invalid/v1',changed=structuredClone(before.settings.ai);changed.sources.find(item=>item.id==='local-demo').baseUrl=external;
     for(const [route,body]of [['/api/engine/models',{ai:changed}],['/api/engine/models/list',{sourceId:'local-demo',baseUrl:external,key:KEY}]]){const result=await demo.request(route,body);assert.equal(result.status,422);assert.equal(result.body.code,'PROVIDER_LOCAL_ONLY');assert.deepEqual(await state(),before);}
     const badBackup=ok(await demo.request('/api/backup'));badBackup.state.settings.ai.sources.find(item=>item.id==='local-demo').baseUrl=external;const restored=await demo.request('/api/restore',{backup:badBackup,confirm:true});assert.equal(restored.status,422,restored.body.code);assert.equal(restored.body.code,'PROVIDER_LOCAL_ONLY');assert.deepEqual(await state(),before);

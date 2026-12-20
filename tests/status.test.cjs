@@ -37,9 +37,9 @@ test('status: server timestamps, partial profile edits, sessions, restart and ba
   ok(await f.action('profile.save',{name:'Changed name',status:null}));assert.deepEqual((await f.state()).profile.status,saved);
   ok(await f.request('/api/login',{password:PASSWORD}));assert.deepEqual((await f.state()).profile.status,saved,'new login shares server state');
   await f.restart();assert.deepEqual((await f.state()).profile.status,saved);
-  const backup=await f.backup();ok(await f.action('status.end',{}));assert.equal((await f.state()).profile.status,null);
+  const backup=await f.backup();ok(await f.action('status.end',{startedAt:saved.startedAt}));assert.equal((await f.state()).profile.status,null);
   ok(await f.request('/api/restore',{backup,confirm:true}));assert.deepEqual((await f.state()).profile.status,saved);
-  ok(await f.action('status.end',{}));ok(await f.action('status.end',{}));assert.equal((await f.state()).profile.status,null,'ending is idempotent');
+  ok(await f.action('status.end',{startedAt:saved.startedAt}));ok(await f.action('status.end',{startedAt:saved.startedAt}));assert.equal((await f.state()).profile.status,null,'ending is idempotent');
 });
 
 test('status: whitelist, Unicode length, plain strings and hostile payloads validate atomically',async t=>{

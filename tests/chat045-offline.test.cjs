@@ -25,7 +25,7 @@ function fixture(messages=[]){
   const bubbles=messages.map(m=>{const el=node({bubble:m.id});if(m.imageBubble)el.classList.add('image-bubble');return el;});
   const list={},reader=node({}),sheet=node({});
   const view={querySelector:selector=>selector==='#chat-messages'?list:null,querySelectorAll:selector=>({'[data-chat-avatar]':avatars,'[data-message]':avatars.map(el=>el.row),'[data-bubble]':bubbles}[selector]||[])};
-  const scope=vm.createContext({view,overlay:{querySelector:selector=>selector==='.page-editor'?sheet:reader},document:{activeElement:null},Date:{now:()=>now},
+  const scope=vm.createContext({crypto,view,overlay:{querySelector:selector=>selector==='.page-editor'?sheet:reader},document:{activeElement:null},Date:{now:()=>now},
     setTimeout(callback,delay){const id=++sequence;jobs.set(id,{at:now+delay,callback});return id;},clearTimeout:id=>jobs.delete(id),
     sendAction(type,payload){calls.push({type,payload:JSON.parse(JSON.stringify(payload))});return new Promise((resolve,reject)=>requests.push({resolve,reject}));},
     changeView(name,arg){navigation.push({name,arg});for(const el of avatars)el.isConnected=false;},countRefresh(){refreshes++;},countMenu(){menus++;},countPayment(){payments++;},
@@ -60,11 +60,13 @@ for(const [index,name,arg]of [[0,'profile',undefined],[1,'role','alice']])test('
 });
 for(const [index,target]of [[0,'self'],[1,'contact']])test('avatar double tap persists '+target+' once and never navigates',async()=>{
   const f=fixture(),el=f.avatars[index];f.tap(el);f.advance(100);f.tap(el,2);el.ondblclick(f.event({detail:2}));assert.ok(el.classList.contains('avatar-patting'));assert.equal(f.scope.vibration,20);f.advance(1000);
-  assert.deepEqual(f.calls,[{type:'message.pat',payload:{roleId:'alice',target}}]);assert.deepEqual(f.navigation,[]);await f.settle();assert.equal(f.refreshes,1);assert.ok(el.classList.contains('avatar-patting'));
+  const requestId=f.calls[0].payload.requestId;assert.match(requestId,/^[-\w]{8,100}$/);
+  assert.deepEqual(f.calls,[{type:'message.pat',payload:{roleId:'alice',target,requestId}}]);assert.deepEqual(f.navigation,[]);await f.settle();assert.equal(f.refreshes,1);assert.ok(el.classList.contains('avatar-patting'));
 });
 test('triple tap and repeated double taps while a request is in flight cannot repeat the action',async()=>{
   const f=fixture(),el=f.avatars[1];f.tap(el);f.tap(el,2);f.tap(el,3);f.advance(700);f.tap(el);f.tap(el,2);assert.equal(f.calls.length,1);assert.deepEqual(f.navigation,[]);
   await f.settle();f.tap(el);f.tap(el,2);assert.equal(f.calls.length,2);await f.settle(1);
+  assert.notEqual(f.calls[0].payload.requestId,f.calls[1].payload.requestId);
 });
 test('a failed pat exposes the error and releases the in-flight lock for retry',async()=>{
   const f=fixture(),el=f.avatars[1];f.tap(el);f.tap(el,2);await f.settle(0,'server rejected');assert.deepEqual(f.toasts,['server rejected']);assert.equal(f.refreshes,0);

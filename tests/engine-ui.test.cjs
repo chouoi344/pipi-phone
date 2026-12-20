@@ -374,7 +374,9 @@ test('engine UI models: expanded rows open multi-mode test sheet and parameter e
       assert.match(card.editor.current.html,/免费检查列表/);assert.match(card.editor.current.html,/真画 1 张测试/);
       assert.equal(f.calls.some(c=>c.route==='/api/engine/models/test'),false);
       runBtn.onclick();await turn();
-      assert.deepEqual(structuredClone(f.calls.find(c=>c.route==='/api/engine/models/test').body),{modelId:model.id,testMode:'list'});
+      const {requestId,...payload}=structuredClone(f.calls.find(c=>c.route==='/api/engine/models/test').body);
+      assert.match(requestId,/^[-\w]{8,100}$/);
+      assert.deepEqual(payload,{modelId:model.id,testMode:'list'});
       continue;
     }
     assert.match(card.html,new RegExp('data-card-model-test="'+model.id+'"'));assert.equal(f.calls.some(c=>c.route==='/api/engine/models/test'),false);
@@ -384,7 +386,9 @@ test('engine UI models: expanded rows open multi-mode test sheet and parameter e
     if(kind==='stt'){assert.match(card.editor.current.html,/语音转文字/);assert.match(card.editor.current.html,/语音条情绪理解/);}
     runBtn.onclick();await turn();
     const request=f.calls.find(c=>c.route==='/api/engine/models/test').body;
-    assert.deepEqual(structuredClone(request),{modelId:model.id,testMode:defaultMode[kind]});
+    const {requestId,...payload}=structuredClone(request);
+    assert.match(requestId,/^[-\w]{8,100}$/);
+    assert.deepEqual(payload,{modelId:model.id,testMode:defaultMode[kind]});
     assert.equal(resultBox.dataset.tone,'ok');
     let edited;f.engine.editModel=(id,options)=>edited={id,model:options.draftModel};await card.action({cardModelEdit:model.id});assert.equal(edited.id,model.id);assert.deepEqual(edited.model,model);
   }

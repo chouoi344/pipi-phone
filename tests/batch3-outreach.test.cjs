@@ -53,8 +53,8 @@ test('等待期间挡住到点的普通关心，TA 的提醒准点直发且只�
  const {s,id,ctx,tick,hold}=receive('等我一小时后再聊');
  const at=START+30*MIN,due=START+60*MIN;
  require('../lib/engine/modules/schedule.cjs').addUserEvent(s,id,{content:'考试',dueAt:START-45*MIN,followUpHours:1},START);
- const routes=Engine.create({mutate:ctx.mutate,stateResponse:(_req,_state,extra)=>extra,json:(_res,_code,body)=>body});
- const {job}=await routes.postEngineJobsSave(null,null,{roleId:id,note:'该出发了',schedule:{type:'once',at}});
+ const routes=Engine.create({...require('./fixtures/action-drafts.cjs').receiptStore(t),mutate:ctx.mutate,stateResponse:(_req,_state,extra)=>extra,json:(_res,_code,body)=>body});
+ const {job}=await routes.postEngineJobsSave(null,null,{requestId:crypto.randomUUID(),roleId:id,note:'该出发了',schedule:{type:'once',at}});
  assert.equal(job.userRequested,true);
  const alarm=now=>Scheduler.jobs[0].run({...ctx,now,initiate:()=>assert.fail('明确提醒不调用模型')});
  alarm(at-1);assert.equal(job.status,'pending');

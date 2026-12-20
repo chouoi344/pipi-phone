@@ -34,6 +34,7 @@ async function fixture(t,options={}){
   const base='http://127.0.0.1:'+app.server.address().port;
   let cookie='',csrf='';
   async function request(route,body,headers={},signal){
+    if(route==='/api/engine/models/test')body={requestId:crypto.randomUUID(),...body};
     const response=await fetch(base+route,{signal,method:body===undefined?'GET':'POST',headers:{Cookie:cookie,...(body===undefined?{}:{Origin:base,'Content-Type':'application/json','X-CSRF-Token':csrf}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});
     const value=await response.json();
     if(response.headers.get('set-cookie'))cookie=response.headers.get('set-cookie').split(';')[0];
@@ -55,6 +56,39 @@ async function fixture(t,options={}){
   assert.equal((await request('/api/engine/models',{ai})).status,200);
   return {app,seen,request,providerUrl,set respond(handler){respond=handler;},state:()=>JSON.parse(app.db.prepare('SELECT json FROM app WHERE id=1').get().json)};
 }
+
+for(const kind of ['chat','image'])test('C '+kind+' 同一次连接测试并发和重放只访问一次上游',async t=>{
+  const f=await fixture(t),route='/api/engine/models/test';
+  const image=(await require('sharp')({create:{width:64,height:64,channels:3,background:'#fedcba'}}).png().toBuffer()).toString('base64');
+  f.respond=(_,res)=>setTimeout(()=>res.end(JSON.stringify(kind==='image'?{data:[{b64_json:image}]}:{choices:[{message:{role:'assistant',content:'OK'}}]})),150);
+  const input={modelId:kind+'-selected',requestId:'one-model-test',...(kind==='image'?{testMode:'generate',confirmPaidTest:true}:{testMode:'basic'})};
+  const testOnce=()=>f.request(route,input);
+  if(kind==='image'){
+    assert.equal((await f.request(route,{...input,confirmPaidTest:false})).body.code,'PAID_TEST_CONFIRMATION_REQUIRED');
+    assert.equal(f.seen.length,0);
+  }
+  const concurrent=await Promise.all([testOnce(),testOnce()]);
+  const replay=await testOnce();
+  assert.equal(f.seen.length,1);
+  assert.deepEqual(concurrent.map(r=>r.status).sort(),[200,409]);
+  assert.equal(concurrent.find(r=>r.status===409).body.code,'MODEL_TEST_BUSY');
+  assert.equal(replay.status,200);assert.equal(replay.body.ok,true);
+  assert.equal(replay.body.replayed,true);
+  assert.equal((await f.request(route,{...input,modelId:kind+'-assigned'})).status,409);
+  assert.equal(f.seen.length,1);
+});
+
+test('C 上游失败或结果未知时重放不自动重新测试',async t=>{
+  const f=await fixture(t);
+  const run=()=>f.request('/api/engine/models/test',{modelId:'chat-selected',requestId:'failed-test'});
+  f.respond=(_,res)=>{res.statusCode=503;res.end('{}');};
+  assert.equal((await run()).status,502);
+  assert.equal((await run()).body.code,'MODEL_TEST_FAILED');
+  // Recreate the durable state left by a stop between claim and finish.
+  f.app.db.prepare('UPDATE draft_receipts SET result=NULL WHERE id=?').run('test:failed-test');
+  assert.equal((await run()).body.code,'MODEL_TEST_UNKNOWN');
+  assert.equal(f.seen.length,1);
+});
 
 test('真实客户端断开列表、测试、转写和生图轮询时，上游 HTTP 均随之关闭',{timeout:10000},async t=>{
   const f=await fixture(t);

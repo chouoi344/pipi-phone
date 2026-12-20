@@ -611,6 +611,7 @@
       const itemId=el.dataset.outfitId;
       P().actionSheet('',[{label:'移除穿搭',danger:true,run:()=>P().confirmDialog('移除这套穿搭？','',async()=>{
         const result=await P().api('/api/engine/schedule',{roleId:id,action:'removeWardrobe',itemId});
+        if(result.deleted!==true)throw Error('穿搭未移除，请刷新后核对');
         ui.data.schedule.wardrobe=result.view.wardrobe;
         P().setState(result.state);
         P().toast('已移除穿搭');

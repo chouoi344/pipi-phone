@@ -23,14 +23,14 @@ function forms(origin='chats'){
   controls['.modal-form']={values:{name:role.name,remark:'',cover:role.cover,patText:''}};
   const overlay={querySelector:selector=>controls[selector]};
   file.form={querySelector:selector=>selector==='input[type=file]:disabled'&&file.disabled?file:controls[selector]};
-  const scope=vm.createContext({role,calls,pages,navigations,notices,overlay,window:{}});
+  const scope=vm.createContext({role,calls,pages,navigations,notices,overlay,window:{},crypto:globalThis.crypto});
   require('./fixtures/picker-runtime.cjs').install(scope);
   linkAppDependencies(scope);
   vm.runInContext(`const state={roles:[role],personas:[]},route={name:'${origin}'};let avatarDraft='${PNG}';
     function roleById(id){return state.roles.find(r=>r.id===id);}function esc(v){return String(v??'');}function safeImage(v){return typeof v==='string'&&v.startsWith('data:image/');}
     function avatarForm(){return '<div>头像</div>';}function field(label,name,value){return '<label>'+label+'<input name="'+name+'" value="'+(value||'')+'"></label>';}
     function openModal(title,html,submit,label){pages.push({title,html,submit,label});}function bindAvatar(){}function closeModal(){}function refresh(){}
-    function formValues(form){return form.values;}async function act(type,payload){calls.push({type,payload});if(payload.id)Object.assign(role,payload);else state.roles.push({id:'new',...payload});}
+    function formValues(form){return form.values;}async function act(type,payload){calls.push({type,payload});if(payload.id)Object.assign(role,payload);else state.roles.push({id:'new',...payload});return {createdId:'new'};}
     function toast(message){notices.push(message);}function showView(name,arg,fromBack=false,replace=false){navigations.push({name,arg,fromBack,replace});}
     const profileImageAccept='image/png';let imageReader=async file=>file.image;async function uploadProfileImage(file){return imageReader(file);}
     ${productFunction('bindProfileImage')}${productFunction('formatPatSuffix')}${productFunction('editRole')}${productFunction('checkWechatId')}${productFunction('changedFields')}

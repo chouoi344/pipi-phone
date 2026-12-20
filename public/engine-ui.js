@@ -1359,10 +1359,17 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
       const res=await P().api('/api/engine/memory',{roleId,action:'restore',id:btn.dataset.lmRestore});
       P().setState(res.state);await refreshMemoryCards(roleId);P().toast('已恢复到当前记忆');
     }));
-    root.querySelectorAll('[data-lm-lock]').forEach(btn=>btn.onclick=()=>task(async()=>{
-      const res=await P().api('/api/engine/memory',{roleId,action:'toggleLock',id:btn.dataset.lmLock});
-      P().setState(res.state);await refreshMemoryCards(roleId);
-    }));
+    const cards=life?life.response?.cards:ui.memCache.get(roleId)?.cards;
+    root.querySelectorAll('[data-lm-lock]').forEach(btn=>{
+      const id=btn.dataset.lmLock,card=cards?.find(c=>c.id===id);
+      const locked=!card?.locked,expectedUpdatedAt=card?.updatedAt;
+      btn.onclick=()=>task(async()=>{
+        if(!card)throw Error('记忆不存在，请刷新后核对');
+        const res=await P().api('/api/engine/memory',{roleId,action:'toggleLock',id,locked,expectedUpdatedAt});
+        if(res.card?.id!==id||res.card.locked!==locked)throw Error('记忆锁定状态未更新，请刷新后核对');
+        P().setState(res.state);await refreshMemoryCards(roleId);
+      });
+    });
     root.querySelectorAll('[data-lm-edit]').forEach(btn=>btn.onclick=()=>{
       const cards=life?life.response?.cards:ui.memCache.get(roleId)?.cards;
       const card=cards?.find(c=>c.id===btn.dataset.lmEdit);if(!card)return;
@@ -1375,6 +1382,7 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
     });
     root.querySelectorAll('[data-lm-delete]').forEach(btn=>btn.onclick=()=>P().confirmDialog('删除这条记忆？','删除后 TA 将不再从共同记忆里读取这条记录。',async()=>{
       const res=await P().api('/api/engine/memory',{roleId,action:'delete',id:btn.dataset.lmDelete});
+      if(res.deleted!==true)throw Error('记忆未删除，请刷新后核对');
       P().setState(res.state);await refreshMemoryCards(roleId);
     },'删除'));
   }
@@ -1563,10 +1571,12 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
     }
     if(action==='lm-add-memory'){
       const roleId=control.dataset.roleId||arg;if(!roleId)return;
+      const requestId=crypto.randomUUID();
       P().openModal('添加记忆',field('记忆内容','content','','textarea','例如：我只喝热拿铁，而且对花生过敏。')+select('分类','memoryType','FACT',[{value:'FACT',label:'个人事实'},{value:'PREFERENCE',label:'喜好忌口'},{value:'EVENT',label:'重要经历'},{value:'RELATIONSHIP',label:'关系点滴'},{value:'PLAN',label:'约定计划'}]),async form=>{
         const content=form.elements.content.value.trim();if(!content)throw new Error('请填写要记住的内容');
-        const res=await P().api('/api/engine/memory',{roleId,action:'add',content,memoryType:form.elements.memoryType.value,importance:0.85,locked:true});
-        P().setState(res.state);P().closeModal();await refreshMemoryCards(roleId);P().toast('已保存并锁定记忆');
+        const res=await P().api('/api/engine/memory',{roleId,action:'add',requestId,content,memoryType:form.elements.memoryType.value,importance:0.85,locked:true});
+        if(!res.card)throw Error('这条记忆已删除，请刷新后核对');
+        P().setState(res.state);P().closeModal();await refreshMemoryCards(roleId);P().toast(res.card.locked?'已保存并锁定记忆':'记忆已保存');
       });return;
     }
     if(action==='lm-pick-import'){document.querySelector('#lm-import-file')?.click();return;}

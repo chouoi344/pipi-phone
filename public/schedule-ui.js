@@ -6,7 +6,7 @@
   function weatherCredit(w){
     if(!w||w.aiSimulated||!['metno','open-meteo','cache'].includes(w.source||w.kind))return '';
     const met=(w.source||w.kind)==='metno'||w.provider==='metno';
-    return '<small class="weather-source-credit" aria-label="天气数据来源"><a href="'+(met?'https://www.met.no/en/free-meteorological-data/Licensing-and-crediting':'https://open-meteo.com/')+'" target="_blank" rel="noopener noreferrer">'+(met?'MET Norway':'Open-Meteo')+'</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></small>';
+    return '<span class="weather-source-credit">'+(met?'MET Norway':'Open-Meteo')+' · CC BY 4.0</span>';
   }
   const tabs=[['today','今天'],['history','历史'],['profile','生活档案'],['wardrobe','衣柜'],['events','事项'],['settings','设置']];
   const sleepProfiles=[{value:'follow_persona',label:'跟随人设',detail:'顺应人设的作息与世界观，不强制固定睡眠时间'},{value:'day_normal',label:'正常',detail:'22:00–01:30入睡，06:30–10:00起床'},{value:'night_owl',label:'夜猫子',detail:'01:30–04:00入睡，09:30–12:30起床'},{value:'free',label:'自由',detail:'按人设安排，可夜班或白天睡觉'}];

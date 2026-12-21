@@ -47,10 +47,10 @@
 ## 本轮处理和验证
 
 - [第三方说明](../../THIRD_PARTY_NOTICES.md)已补回历史改编、分组件许可和数据来源。在 [legal](../../legal/) 保留 23 份原文，各自对照原始 Git 对象、上游文本、AAR 或本地同版本依赖。[原文与摘要](随附许可原文校验.csv)
-- “我 → 设置 → 关于屁屁机”保留独立源码入口。未配置时仅链接公开项目仓库。点击页脚的“随包许可”即可下载完整声明文本。天气旁以短链接注明 MET Norway 或 Open-Meteo 及 CC BY 4.0，AI 或季节模拟天气不显示该署名。以下为历史截图。[收起](../../artifacts/audit-local/licenses/web/credits/chromium/waterdrop-390-about.png) · [展开](../../artifacts/audit-local/licenses/web/credits/chromium/waterdrop-390-about-0.png) · [经典皮肤](../../artifacts/audit-local/licenses/web/credits/chromium/classic-320-about-1.png)
+- “我 → 设置 → 关于屁屁机”保留独立源码入口。未配置时仅链接公开项目仓库。点击页脚的“随包许可”即可下载完整声明文本。“此刻的生活”和“查看全天日程”以不可点击的纯文字注明 MET Norway 或 Open-Meteo 及 CC BY 4.0。完整网址保留在随包许可和第三方声明中。AI 或季节模拟天气不显示该署名。以下为历史截图。[收起](../../artifacts/audit-local/licenses/web/credits/chromium/waterdrop-390-about.png) · [展开](../../artifacts/audit-local/licenses/web/credits/chromium/waterdrop-390-about-0.png) · [经典皮肤](../../artifacts/audit-local/licenses/web/credits/chromium/classic-320-about-1.png)
 - 既有安卓隔离包 SHA-256 为 `547800b98e63829377ea2bce9687f64f55d7508d1ad4286238bbe407a6b72067`。两种架构的运行库匹配 Javet Node i18n 5.0.11 AAR。原包有其他组件使用的相同 Apache 文本，未发现独立的 Node 和 V8 许可原文。已补三份原文，在隔离目录离线运行 Gradle 的 syncPhoneLegal，18 份同步结果的 SHA-256 全部相符。[同步清单](../../artifacts/audit-local/licenses/gradle-check/synced.txt)。旧包没有被改写。
 - Dockerfile 已补公共和服务器声明。核对 npm 锁中 59 个非根条目，包含跨平台候选。sharp 0.35.5、Caddy 2.11.9 与其依赖要分开看。sharp-libvips 1.3.4 带有 LGPL 等不同条款。实际分发镜像仍需核对构建结果、对应源码、可替换共享库和调试条件，参见 [LGPLv3 第 4 条](https://opensource.org/license/lgpl-3-0)。可选 FCM 分支核了主组件及 21 个直接依赖 POM，其中 7 个声明 Android SDK 条款。未验证最终 FCM 包和实际镜像。
-- [26 项本地测试](../../artifacts/audit-local/licenses/tests.tap)全部通过。Chrome 两套皮肤在 [320、390 像素](../../artifacts/audit-local/licenses/web/credits/chromium/checks.json)与[桌面 1280 像素](../../artifacts/audit-local/licenses/web/desktop/chromium/checks.json)下共核对 48 个界面状态，含展开、切换、收起、今日及历史日程与好友配置。天气用本地样例，检查了链接目标与点击位置，没有联网调用天气、模型或推送服务。
+- [26 项本地测试](../../artifacts/audit-local/licenses/tests.tap)全部通过。Chrome 两套皮肤在 [320、390 像素](../../artifacts/audit-local/licenses/web/credits/chromium/checks.json)与[桌面 1280 像素](../../artifacts/audit-local/licenses/web/desktop/chromium/checks.json)下共核对 48 个界面状态，含展开、切换、收起、今日及历史日程与好友配置。当时的天气链接用本地样例检查了目标与点击位置，没有联网调用天气、模型或推送服务。
 - 本次未改发布设置，未推送或部署，未执行旧版升级、回滚、自动化收尾、正式打包和真机验收。只读查看了公开发行资料和已有测试包。下次正式交付应按当时实际版本重新核对声明、二进制和源码是否对应。
 
 ### 本地核查底稿

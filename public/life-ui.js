@@ -62,9 +62,10 @@
   }
   const outfitLabel=kind=>({home:'居家服',outdoor:'外出服',sleepwear:'睡衣',sports:'运动服'})[kind]||'待确认';
   const phoneLabel=state=>({free:'能及时看手机',glance:'偶尔看手机',offline:'暂时不看手机'})[state]||'待确认';
+  const scheduleWeather=schedule=>schedule.current?.weather||schedule.plan?.weather||{};
   function currentLife(schedule){
     if(!schedule.settings.enabled)return '<p class="life-muted">日程已关闭</p>';
-    const current=schedule.current,weather=current?.weather||schedule.plan?.weather||{};
+    const current=schedule.current,weather=scheduleWeather(schedule);
     const temperature=Number.isFinite(weather.temp)?`${weather.temp}℃`:
       Number.isFinite(weather.tempMin)&&Number.isFinite(weather.tempMax)?`${weather.tempMin}～${weather.tempMax}℃`:'';
     const weatherText=[weather.summary||weather.description,temperature].filter(Boolean).join(' · ')||'暂无天气';
@@ -156,8 +157,9 @@
   function openTimeline(ui){
     const schedule=ui.data.schedule;
     const slots=schedule.timeline;
+    const credit=schedule.settings.enabled?window.PipiSchedule.weatherCredit(scheduleWeather(schedule)):'';
     if(!slots.length){
-      openLifeView('全天日程','<p class="life-outfit-detail">今天还没有日程</p>');
+      openLifeView('全天日程','<p class="life-outfit-detail">今天还没有日程</p>'+credit);
       return;
     }
     const now=Date.now();
@@ -187,6 +189,7 @@
     }).join('');
     const dialog=openLifeView('全天日程',`<div class="life-timeline">
       <div class="life-timeline-scroll" role="region" aria-label="全天时间轴" tabindex="0"><ol class="life-timeline-rows">${rows}</ol></div>
+      ${credit}
     </div>`);
     const scroll=dialog.querySelector('.life-timeline-scroll');
     const active=scroll.querySelector('[aria-current="time"]');

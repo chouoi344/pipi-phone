@@ -13,28 +13,38 @@ test('schedule selector renders the persona default and preserves all three expl
   ui.bindSleepProfile({querySelectorAll:()=>[button]});button.onclick();assert.equal(input.value,'night_owl');assert.equal(label.textContent,'夜猫子');
 });
 
-test('friend weather uses the same inline credits as the daily schedule and never credits simulated forecasts',()=>{
-  const scope=vm.createContext({window:{Pipi:{esc:String},addEventListener(){}}});
+test('friend overview and full timeline show one plain weather credit and never credit simulations',()=>{
+  let timeline;
+  const scroll={focus(){},querySelector:()=>null};
+  const dialog={classList:new Set(),querySelector:q=>q==='.life-timeline-scroll'?scroll:null};
+  const document={querySelector:()=>({querySelector:()=>dialog,prepend(){}}),createElement:()=>({setAttribute(){}})};
+  const scope=vm.createContext({document,window:{Pipi:{esc:String,openModal(title,body){assert.equal(title,'全天日程');timeline=body;}},addEventListener(){}}});
   const read=file=>fs.readFileSync(path.join(__dirname,'../public',file),'utf8');
   vm.runInContext(read('schedule-ui.js'),scope);
-  vm.runInContext(read('life-ui.js').replace('window.PipiLife={','window.PipiLife={currentLife,'),scope);
-  const render=scope.window.PipiLife.currentLife;
+  vm.runInContext(read('life-ui.js').replace('window.PipiLife={','window.PipiLife={currentLife,openTimeline,'),scope);
+  function render(data){
+    const schedule={settings:{enabled:true},timeline:[{start:'08:00',end:'09:00',activity:'读书'}],...data};
+    timeline=null;
+    scope.window.PipiLife.openTimeline({data:{schedule}});
+    assert.match(timeline,/life-timeline-rows/);
+    return [scope.window.PipiLife.currentLife(schedule),timeline];
+  }
   const online={source:'metno',provider:'metno',summary:'多云',temp:14};
   for(const weather of [online,{...online,source:'cache',stale:true},{source:'open-meteo'},{kind:'cache'}]){
-    const credit=scope.window.PipiSchedule.weatherCredit(weather);
-    assert.match(credit,weather.provider==='metno'?/MET Norway/:/Open-Meteo/);
-    assert.match(credit,/CC BY 4\.0/);
+    const provider=weather.provider==='metno'?'MET Norway':'Open-Meteo';
     for(const data of [{current:{weather,currentSlot:{}}},{plan:{weather}}]){
-      const html=render({settings:{enabled:true},...data});
-      assert.ok(html.includes(credit+'</dd>'));
-      assert.equal(html.match(/weather-source-credit/g).length,1);
+      for(const html of render(data)){
+        assert.equal(html.match(/weather-source-credit/g)?.length,1);
+        assert.ok(html.includes('<span class="weather-source-credit">'+provider+' · CC BY 4.0</span>'));
+        assert.doesNotMatch(html,/<a\b|href=|onclick=/i);
+      }
     }
   }
   for(const weather of [{},{source:'seasonal'},{source:'simulated'},{source:'unavailable'},{...online,aiSimulated:true}]){
-    const html=render({settings:{enabled:true},current:{weather},plan:{weather:online}});
-    assert.doesNotMatch(html,/weather-source-credit|MET Norway|Open-Meteo|CC BY/);
+    for(const html of render({current:{weather},plan:{weather:online}}))
+      assert.doesNotMatch(html,/weather-source-credit|MET Norway|Open-Meteo|CC BY/);
   }
-  assert.doesNotMatch(render({settings:{enabled:false},plan:{weather:online}}),/weather-source-credit/);
+  for(const html of render({settings:{enabled:false},plan:{weather:online}}))assert.doesNotMatch(html,/weather-source-credit/);
 });
 
 test('standalone schedule profile generation is neutral while restore and wardrobe removal retain confirmation',async()=>{

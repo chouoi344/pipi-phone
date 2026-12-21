@@ -54,7 +54,8 @@
 .life-now-facts dd{margin:3px 0 0;color:#252525;line-height:1.5;font-size:15px;font-weight:400;overflow-wrap:anywhere}
 .life-now-weather small{display:block;margin-bottom:var(--ui-spacing);color:var(--ink-secondary);font-size:11px}
 .life-now-weather.has-credit{grid-column:1/-1}
-.life-now-weather .weather-source-credit{margin:2px 0 0;font-size:12px}
+.life-now-weather .weather-source-credit{margin-top:2px}
+.life-timeline>.weather-source-credit{flex:none;text-align:center}
 .life-now-phone,
 .life-now-outfit{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #ededed}
 .life-now-phone>:not([hidden])~:not([hidden]){margin-left:12px}

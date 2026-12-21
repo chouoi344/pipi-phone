@@ -1,6 +1,6 @@
 # 全站 UI 元素与新皮肤验收总清单
 
-源码版本：0.16.3。生成时间：2026-12-21T16:16:51.465Z。本文件与同名 JSON 由 docs/skin-coverage/build-ui-registry.cjs 只读提取生成。
+源码版本：0.16.3。生成时间：2026-12-21T16:37:51.796Z。本文件与同名 JSON 由 docs/skin-coverage/build-ui-registry.cjs 只读提取生成。
 
 这是一份静态源码实例清单。每个模板节点、弹层调用、控件辅助函数调用、图标资源与引用都有独立 ID 和精确行列；循环列表记录模板及数据展开规则，不能把会随好友/消息数量变化的页面写成固定 DOM 总数。这里的数量可复算，静态列入清单不代表手机画面已经通过验收。
 
@@ -17,7 +17,7 @@
 | details 模板 | 27 | <details> 源码位置 |
 | 折叠辅助函数调用 | 14 | fold / fnAdvDetails 调用位置 |
 | 分页/分段/筛选组模板 | 24 | 源码位置 |
-| 按钮/可点击模板 | 549 | 源码节点 |
+| 按钮/可点击模板 | 547 | 源码节点 |
 | 按钮类目 | 11 | 按职责分类 |
 | 按钮/开关辅助函数调用 | 167 | 调用位置 |
 | 输入/textarea/select模板 | 198 | 不含 option |
@@ -36,7 +36,7 @@
 | 卡片/容器 class 类目 | 272 | 唯一静态 class token |
 | 表单标签/帮助/错误模板 | 209 | 源码节点 |
 | 有限字面量循环展开 | 82 | ENU 分组 |
-| 唯一源码记录合计 | 3150 | records ID 去重 |
+| 唯一源码记录合计 | 3148 | records ID 去重 |
 | 本清单已运行验证记录 | 0 | 静态生成器不产生视觉 PASS |
 
 ## 方法、边界与复算
@@ -201,7 +201,7 @@
 | HID-004 | .life-crop-dialog / profile/role-config | DOM_CREATED_PROGRAMMATICALLY | open, drag, zoom, cancel, confirm | 裁剪原生dialog由脚本创建，走openChildDialog或openModal fallback。 public/life-crop.js:107:31 |
 | HID-005 | .bubble-menu / .message-selection-toolbar / chat | DOM_CREATED_PROGRAMMATICALLY | text-bubble, voice-bubble, image-bubble, dark-wallpaper, multi-select | 聊天长按气泡菜单与多选底栏；不得越出顶栏/输入栏，无错位菱形箭头，多指取消无残留。 src/web/app/chat-actions.js:734:79 |
 | HID-006 | .pipi-picker-sheet / global/shared | DOM_CREATED_PROGRAMMATICALLY | select, date, month, time, nested-under-page-editor | 四类底部选择器；二级弹出时必须保留父全屏页壁纸，底边贴齐视口，320px日历格≥44×44。 public/app.js:799:39 |
-| HID-007 | .life-view-dialog / .rp-replace-dialog / .schedule-wardrobe-dialog / role-config/role-personas | DIALOG_OR_MODAL | open, confirm, cancel | 居中浮窗与底部表单抽屉不冲突，遮罩清晰，按钮≥44×44。 public/life-ui.js:142:27 |
+| HID-007 | .life-view-dialog / .rp-replace-dialog / .schedule-wardrobe-dialog / role-config/role-personas | DIALOG_OR_MODAL | open, confirm, cancel | 居中浮窗与底部表单抽屉不冲突，遮罩清晰，按钮≥44×44。 public/life-ui.js:143:27 |
 | HID-008 | .classic-entry-sheet / .chat-background-editor / .contact-remark-editor / .offline-banner / #toast / global/shared | DYNAMIC_CLASS_SHEET | bottom-anchored, light-wallpaper, dark-wallpaper, offline | 全部底部抽屉（含暂未开放说明、聊天背景、备注标签）必须贴齐视口底边（top:auto;bottom:0），严禁贴顶悬空或底边露壁纸。 public/classic-entries.js:12:10 |
 | HID-009 | .rp-city-sheet / role-persona-detail | DYNAMIC_CLASS_SHEET | unset, domestic, overseas, search, custom, keyboard, dismiss | 地区抽屉用三列宫格，搜索支持城市、首字母、省份或国家。点选或按回车直接回填，遮罩和返回取消。 public/personas.js:364:3；public/personas.css:161:22 |
 | HID-010 | .wb-preview-sheet / worldbooks/worldbook-detail | DYNAMIC_CLASS_SHEET | global, role, book, paused, selected, skipped, unmatched, recent, dismiss | 从顶栏测触发进入。按朋友模拟，详情仅列本书，保留真实总预算。关闭时取消待发预览。 public/worldbooks.js:340:3；public/worldbooks.css:1:36 |
@@ -393,28 +393,28 @@
 | OVL-00159 | L3 | toast / error.message \|\| '图片读取失败' | originalBtn.onclick / profile, role-config | #toast | public/life-crop.js:373:13 |
 | OVL-00160 | L3 | openChildDialog / dialog | pick / profile, role-config | #overlay | public/life-crop.js:479:14 |
 | OVL-00161 | L3 | openModal / cfg.title | pick / profile, role-config | #overlay | public/life-crop.js:481:9 |
-| OVL-00162 | L3 | openModal / title | openLifeView / role-config, life-workbench | #overlay | public/life-ui.js:139:5 |
-| OVL-00163 | L3 | openLifeView / 全天日程 | openTimeline / role-config, life-workbench | #overlay | public/life-ui.js:160:7 |
-| OVL-00164 | L3 | openLifeView / 全天日程 | openTimeline / role-config, life-workbench | #overlay | public/life-ui.js:188:18 |
-| OVL-00165 | L3 | openLifeView / 选择月份 | monthPicker / role-config, life-workbench | #overlay | public/life-ui.js:252:18 |
-| OVL-00166 | L3 | openLifeView / albumDate(day)+' · '+count+' 张' | openAlbumDay / role-config, life-workbench | #overlay | public/life-ui.js:328:18 |
-| OVL-00167 | L3 | openPhoto / images[index] | body.onclick / role-config, life-workbench | .lightbox | public/life-ui.js:352:19 |
-| OVL-00168 | L3 | toast / 正在保存，请稍候 | perform / role-config, life-workbench | #toast | public/life-ui.js:536:39 |
-| OVL-00169 | L3 | toast / 正在保存，请稍候 | perform / role-config, life-workbench | #toast | public/life-ui.js:538:21 |
-| OVL-00170 | L3 | confirmDialog / restore?'恢复生活档案？':'生成生活档案？' | perform / role-config, life-workbench | #overlay | public/life-ui.js:542:7 |
-| OVL-00171 | L3 | toast / restore?'生活档案已恢复':'生活档案已生成' | perform / role-config, life-workbench | #toast | public/life-ui.js:548:11 |
-| OVL-00172 | L3 | openLifeView / outfitLabel(outfitType) | perform / role-config, life-workbench | #overlay | public/life-ui.js:556:7 |
-| OVL-00173 | L3 | openLifeView / 筛选季节 | perform / role-config, life-workbench | #overlay | public/life-ui.js:572:20 |
-| OVL-00174 | L3 | openLifeView / 跳转页码 | perform / role-config, life-workbench | #overlay | public/life-ui.js:584:20 |
-| OVL-00175 | L3 | toast / ˋ已导入 ${result.added} 套${result.duplicates?ˋ，跳过 ${result.duplicates} 张重复图片ˋ:''}ˋ | perform / role-config, life-workbench | #toast | public/life-ui.js:600:11 |
-| OVL-00176 | L3 | actionSheet /  | perform / role-config, life-workbench | #overlay | public/life-ui.js:612:7 |
-| OVL-00177 | L3 | confirmDialog / 移除这套穿搭？ | run / role-config, life-workbench | #overlay | public/life-ui.js:612:61 |
-| OVL-00178 | L3 | toast / 已移除穿搭 | run / role-config, life-workbench | #toast | public/life-ui.js:617:9 |
-| OVL-00179 | L3 | toast / ui.notice | perform / role-config, life-workbench | #toast | public/life-ui.js:649:20 |
-| OVL-00180 | L3 | toast / error.message | perform / role-config, life-workbench | #toast | public/life-ui.js:650:42 |
-| OVL-00181 | L3 | openLifeView / 表情预览 | showLibrary / role-config, life-workbench | #overlay | public/life-ui.js:666:61 |
-| OVL-00182 | L3 | toast / error.message | input.onchange / role-config, life-workbench | #toast | public/life-ui.js:709:22 |
-| OVL-00183 | L3 | openPhoto / images[index] | button.onclick / role-config, life-workbench | .lightbox | public/life-ui.js:773:11 |
+| OVL-00162 | L3 | openModal / title | openLifeView / role-config, life-workbench | #overlay | public/life-ui.js:140:5 |
+| OVL-00163 | L3 | openLifeView / 全天日程 | openTimeline / role-config, life-workbench | #overlay | public/life-ui.js:162:7 |
+| OVL-00164 | L3 | openLifeView / 全天日程 | openTimeline / role-config, life-workbench | #overlay | public/life-ui.js:190:18 |
+| OVL-00165 | L3 | openLifeView / 选择月份 | monthPicker / role-config, life-workbench | #overlay | public/life-ui.js:255:18 |
+| OVL-00166 | L3 | openLifeView / albumDate(day)+' · '+count+' 张' | openAlbumDay / role-config, life-workbench | #overlay | public/life-ui.js:331:18 |
+| OVL-00167 | L3 | openPhoto / images[index] | body.onclick / role-config, life-workbench | .lightbox | public/life-ui.js:355:19 |
+| OVL-00168 | L3 | toast / 正在保存，请稍候 | perform / role-config, life-workbench | #toast | public/life-ui.js:539:39 |
+| OVL-00169 | L3 | toast / 正在保存，请稍候 | perform / role-config, life-workbench | #toast | public/life-ui.js:541:21 |
+| OVL-00170 | L3 | confirmDialog / restore?'恢复生活档案？':'生成生活档案？' | perform / role-config, life-workbench | #overlay | public/life-ui.js:545:7 |
+| OVL-00171 | L3 | toast / restore?'生活档案已恢复':'生活档案已生成' | perform / role-config, life-workbench | #toast | public/life-ui.js:551:11 |
+| OVL-00172 | L3 | openLifeView / outfitLabel(outfitType) | perform / role-config, life-workbench | #overlay | public/life-ui.js:559:7 |
+| OVL-00173 | L3 | openLifeView / 筛选季节 | perform / role-config, life-workbench | #overlay | public/life-ui.js:575:20 |
+| OVL-00174 | L3 | openLifeView / 跳转页码 | perform / role-config, life-workbench | #overlay | public/life-ui.js:587:20 |
+| OVL-00175 | L3 | toast / ˋ已导入 ${result.added} 套${result.duplicates?ˋ，跳过 ${result.duplicates} 张重复图片ˋ:''}ˋ | perform / role-config, life-workbench | #toast | public/life-ui.js:603:11 |
+| OVL-00176 | L3 | actionSheet /  | perform / role-config, life-workbench | #overlay | public/life-ui.js:615:7 |
+| OVL-00177 | L3 | confirmDialog / 移除这套穿搭？ | run / role-config, life-workbench | #overlay | public/life-ui.js:615:61 |
+| OVL-00178 | L3 | toast / 已移除穿搭 | run / role-config, life-workbench | #toast | public/life-ui.js:620:9 |
+| OVL-00179 | L3 | toast / ui.notice | perform / role-config, life-workbench | #toast | public/life-ui.js:652:20 |
+| OVL-00180 | L3 | toast / error.message | perform / role-config, life-workbench | #toast | public/life-ui.js:653:42 |
+| OVL-00181 | L3 | openLifeView / 表情预览 | showLibrary / role-config, life-workbench | #overlay | public/life-ui.js:669:61 |
+| OVL-00182 | L3 | toast / error.message | input.onchange / role-config, life-workbench | #toast | public/life-ui.js:712:22 |
+| OVL-00183 | L3 | openPhoto / images[index] | button.onclick / role-config, life-workbench | .lightbox | public/life-ui.js:776:11 |
 | OVL-00184 | L1 | toast / ˋ消息快到上限了（${count}/50000），可以清空一些不需要的聊天记录ˋ | check / global/shared | #toast | public/message-limit.js:12:99 |
 | OVL-00185 | L3 | toast / status.hint | finishChatSelection / engine-home, providers | #toast | public/model-settings.js:12:23 |
 | OVL-00186 | L3 | toast / 主模型已在别处更改，请重新确认。 | finishChatSelection / engine-home, providers | #toast | public/model-settings.js:13:30 |
@@ -702,10 +702,10 @@
 | DOM-00678 | L1 | #toast | open, closed, back/close, nested/restore, normal, empty/loading/error-when-rendered | boot/global / <top-level> | public/index.html:95:5 |
 | DOM-00679 | L1 | #portrait-notice | open, closed, back/close, nested/restore | boot/global / <top-level> | public/index.html:97:3 |
 | DOM-00712 | L4 | #toast | open, closed, back/close, nested/restore, normal, empty/loading/error-when-rendered | /life-preview.html / <top-level> | public/life-preview.html:39:5 |
-| DOM-01438 | L2 | div.top-menu | open, closed, back/close, nested/restore | chat, chat-search, global-search / topMenu | src/web/app/chat-actions.js:389:67 |
-| DOM-01457 | L2 | div.bubble-menu | open, closed, back/close, nested/restore, normal, empty/loading/error-when-rendered | chat, chat-search, global-search / messageMenu | src/web/app/chat-actions.js:734:67 |
-| DOM-01468 | L2 | div.lightbox.image-viewer | open, closed, back/close, nested/restore | chat, profile, stickers / lightbox | src/web/app/media-upload.js:332:24 |
-| DOM-01685 | L2 | section.modal-sheet.voice-confirm-card | open, closed, back/close, nested/restore, normal, empty/loading/error-when-rendered | chat / openVoiceConfirm | src/web/app/voice-session.js:274:74 |
+| DOM-01436 | L2 | div.top-menu | open, closed, back/close, nested/restore | chat, chat-search, global-search / topMenu | src/web/app/chat-actions.js:389:67 |
+| DOM-01455 | L2 | div.bubble-menu | open, closed, back/close, nested/restore, normal, empty/loading/error-when-rendered | chat, chat-search, global-search / messageMenu | src/web/app/chat-actions.js:734:67 |
+| DOM-01466 | L2 | div.lightbox.image-viewer | open, closed, back/close, nested/restore | chat, profile, stickers / lightbox | src/web/app/media-upload.js:332:24 |
+| DOM-01683 | L2 | section.modal-sheet.voice-confirm-card | open, closed, back/close, nested/restore, normal, empty/loading/error-when-rendered | chat / openVoiceConfirm | src/web/app/voice-session.js:274:74 |
 
 ## 全部折叠区与分页、分段、筛选组
 
@@ -735,11 +735,11 @@
 | DOM-00608 | L4 | div | div.redpacket-sticker-tabs | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1381:1036 |
 | DOM-00631 | L4 | div | div.favorites-tabs | favorites / renderFavorites | public/features.js:1594:293 |
 | DOM-00713 | L3 | details | details | role-config, life-workbench / fold | public/life-ui.js:35:36 |
-| DOM-00725 | L3 | div | div.life-wardrobe-filters | role-config, life-workbench / wardrobeCard | public/life-ui.js:115:25 |
-| DOM-00737 | L3 | details | details[name="life-timeline-slot"] | role-config, life-workbench / openTimeline | public/life-ui.js:170:9 |
-| DOM-00776 | L3 | details | details.life-feed-copy | role-config, life-workbench / momentsCard | public/life-ui.js:423:12 |
-| HLP-00304 | L3 | fold | ui · 'moment-comment-'+esc(post.id) · comments.length?'评论 '+comments.length:'评论' · discussion+editor | role-config, life-workbench / momentsCard | public/life-ui.js:439:15 |
-| DOM-00791 | L3 | div | div.category-tabs | role-config, life-workbench / render | public/life-ui.js:467:101 |
+| DOM-00725 | L3 | div | div.life-wardrobe-filters | role-config, life-workbench / wardrobeCard | public/life-ui.js:116:25 |
+| DOM-00737 | L3 | details | details[name="life-timeline-slot"] | role-config, life-workbench / openTimeline | public/life-ui.js:172:9 |
+| DOM-00776 | L3 | details | details.life-feed-copy | role-config, life-workbench / momentsCard | public/life-ui.js:426:12 |
+| HLP-00304 | L3 | fold | ui · 'moment-comment-'+esc(post.id) · comments.length?'评论 '+comments.length:'评论' · discussion+editor | role-config, life-workbench / momentsCard | public/life-ui.js:442:15 |
+| DOM-00791 | L3 | div | div.category-tabs | role-config, life-workbench / render | public/life-ui.js:470:101 |
 | DOM-00828 | L3 | details | details.inline-provider-options | engine-home, providers / sourceCard | public/model-settings.js:352:9 |
 | DOM-00847 | L3 | nav | nav.repo-tabs | engine-home, providers / render | public/model-settings.js:471:9 |
 | DOM-00858 | L3 | details | details.caption-prompt-details | engine-home, providers / renderCaptionPrompt | public/model-settings.js:1212:7 |
@@ -750,32 +750,32 @@
 | DOM-00907 | L3 | div | div.rp-market-cats | role-personas, role-persona-detail / renderMarketBody | public/personas.js:41:41 |
 | DOM-00937 | L3 | div | div.rp-segment | role-personas, role-persona-detail / renderDetail | public/personas.js:223:17 |
 | DOM-00960 | L3 | details | #rp-voice-manual | role-personas, role-persona-detail / chooseVoice | public/personas.js:439:9 |
-| DOM-01093 | L3 | details | details.engine-details | role-config:schedule, role-schedule / profileBody | public/schedule-ui.js:64:284 |
-| DOM-01107 | L3 | details | details.engine-details | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:69:472 |
-| DOM-01117 | L3 | div | div.schedule-tabs | role-config:schedule, role-schedule / render | public/schedule-ui.js:71:333 |
-| DOM-01130 | L3 | details | details | role-config:schedule, role-schedule / fold | public/schedule-ui.js:180:35 |
+| DOM-01091 | L3 | details | details.engine-details | role-config:schedule, role-schedule / profileBody | public/schedule-ui.js:64:284 |
+| DOM-01105 | L3 | details | details.engine-details | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:69:472 |
+| DOM-01115 | L3 | div | div.schedule-tabs | role-config:schedule, role-schedule / render | public/schedule-ui.js:71:333 |
+| DOM-01128 | L3 | details | details | role-config:schedule, role-schedule / fold | public/schedule-ui.js:180:35 |
 | HLP-00452 | L3 | fold | today · 今天的安排与穿搭 · today | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:183:132 |
 | HLP-00453 | L3 | fold | profile · 生活档案 · profileBody({...view,profile:{...view.profile,...profileDraft}},true) | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:183:165 |
 | HLP-00454 | L3 | fold | wardrobe · 衣柜 · wardrobeBody(view) | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:183:260 |
 | HLP-00455 | L3 | fold | events · 约定与事项 · eventsBody(view) | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:183:303 |
 | HLP-00456 | L3 | fold | history · 历史日程 · history | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:183:345 |
-| DOM-01136 | L3 | details | details.life-archive-row | role-config:schedule, role-schedule / row | public/schedule-ui.js:198:15 |
-| DOM-01142 | L3 | details | details.life-archive-manage | profile / renderProfile | public/schedule-ui.js:211:7 |
-| DOM-01191 | L3 | details | details.section | about, settings / markup | public/updates.js:50:13 |
-| DOM-01209 | L4 | details | details.usage-models-more | engine-usage / usageBody | public/usage-ui.js:161:269 |
-| DOM-01217 | L4 | div | div.usage-filters | engine-usage / logsBody | public/usage-ui.js:178:191 |
-| DOM-01223 | L4 | nav | nav.usage-tabs | engine-usage / render | public/usage-ui.js:183:375 |
-| DOM-01267 | L3 | div | div.rp-segment.vw-segment | voice-warehouse / render | public/voice-warehouse.js:208:10 |
-| DOM-01313 | L3 | details | details | worldbooks, worldbook-detail / group | public/worldbooks.js:120:15 |
-| DOM-01316 | L3 | details | details | worldbooks, worldbook-detail / recentHtml | public/worldbooks.js:131:15 |
-| DOM-01318 | L3 | details | details.wb-history | worldbooks, worldbook-detail / recentHtml | public/worldbooks.js:133:13 |
-| DOM-01360 | L3 | div | div.wb-filter-pills | worldbook-detail / renderBookDetail | public/worldbooks.js:282:9 |
-| DOM-01394 | L3 | details | details.wb-adv-details | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:652:7 |
-| DOM-01427 | L2 | section | section.chat-search-filters | chat-search / renderChatSearch | src/web/app/chat-actions.js:215:397 |
-| DOM-01493 | L3 | div | div.skin-dock-tabs | skins / renderSkins | src/web/app/settings-pages.js:99:11 |
-| DOM-01551 | L3 | details | details.android-keepalive-card.keepalive-help | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:300:17 |
-| DOM-01569 | L3 | details | details.section.keepalive-help | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:386:17 |
-| DOM-01677 | L3 | details | details.engine-details | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:917:580 |
+| DOM-01134 | L3 | details | details.life-archive-row | role-config:schedule, role-schedule / row | public/schedule-ui.js:198:15 |
+| DOM-01140 | L3 | details | details.life-archive-manage | profile / renderProfile | public/schedule-ui.js:211:7 |
+| DOM-01189 | L3 | details | details.section | about, settings / markup | public/updates.js:50:13 |
+| DOM-01207 | L4 | details | details.usage-models-more | engine-usage / usageBody | public/usage-ui.js:161:269 |
+| DOM-01215 | L4 | div | div.usage-filters | engine-usage / logsBody | public/usage-ui.js:178:191 |
+| DOM-01221 | L4 | nav | nav.usage-tabs | engine-usage / render | public/usage-ui.js:183:375 |
+| DOM-01265 | L3 | div | div.rp-segment.vw-segment | voice-warehouse / render | public/voice-warehouse.js:208:10 |
+| DOM-01311 | L3 | details | details | worldbooks, worldbook-detail / group | public/worldbooks.js:120:15 |
+| DOM-01314 | L3 | details | details | worldbooks, worldbook-detail / recentHtml | public/worldbooks.js:131:15 |
+| DOM-01316 | L3 | details | details.wb-history | worldbooks, worldbook-detail / recentHtml | public/worldbooks.js:133:13 |
+| DOM-01358 | L3 | div | div.wb-filter-pills | worldbook-detail / renderBookDetail | public/worldbooks.js:282:9 |
+| DOM-01392 | L3 | details | details.wb-adv-details | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:652:7 |
+| DOM-01425 | L2 | section | section.chat-search-filters | chat-search / renderChatSearch | src/web/app/chat-actions.js:215:397 |
+| DOM-01491 | L3 | div | div.skin-dock-tabs | skins / renderSkins | src/web/app/settings-pages.js:99:11 |
+| DOM-01549 | L3 | details | details.android-keepalive-card.keepalive-help | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:300:17 |
+| DOM-01567 | L3 | details | details.section.keepalive-help | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:386:17 |
+| DOM-01675 | L3 | details | details.engine-details | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:917:580 |
 
 ## 全部按钮与可点击节点
 
@@ -789,7 +789,7 @@
 | header-text | 3 |
 | icon | 11 |
 | list-row | 48 |
-| other | 369 |
+| other | 367 |
 | primary | 35 |
 | secondary | 25 |
 | switch-button | 26 |
@@ -1046,46 +1046,46 @@
 | DOM-00711 | L3 | other / 完成 | button.life-crop-btn.life-crop-confirm | profile, role-config / pick | public/life-crop.js:98:11 |
 | DOM-00714 | L3 | other / {动态} | summary | role-config, life-workbench / fold | public/life-ui.js:35:101 |
 | DOM-00715 | L3 | other / 查看第 EXPR       张朋友圈图片 | button.life-feed-image | role-config, life-workbench / feedImages | public/life-ui.js:61:84 |
-| DOM-00717 | L3 | other / {动态} | button.life-now-outfit[data-life-action="outfitDetails"] | role-config, life-workbench / currentLife | public/life-ui.js:82:38 |
-| DOM-00720 | L3 | switch-button / 开启日程 | input | role-config, life-workbench / scheduleCard | public/life-ui.js:90:41 |
-| DOM-00721 | L3 | other / 查看全天日程 | button.life-now-outfit[data-life-action="viewTimeline"] | role-config, life-workbench / scheduleCard | public/life-ui.js:94:7 |
-| DOM-00723 | L3 | other / 手动添加 | button[data-life-action="wardrobeAdd"] | role-config, life-workbench / wardrobeCard | public/life-ui.js:111:11 |
-| DOM-00724 | L3 | other / 批量导入 | button[data-life-action="wardrobeImport"] | role-config, life-workbench / wardrobeCard | public/life-ui.js:112:11 |
-| DOM-00726 | L3 | other / {动态} | button[data-life-action="wardrobeFilter"] | role-config, life-workbench / wardrobeCard | public/life-ui.js:116:10 |
-| DOM-00727 | L3 | other / {动态} | button.life-album-month-toggle[data-life-action="wardrobeSeason"] | role-config, life-workbench / wardrobeCard | public/life-ui.js:118:9 |
-| DOM-00729 | L3 | other / 上页 | button[data-life-action="wardrobePage"] | role-config, life-workbench / wardrobeCard | public/life-ui.js:120:11 |
-| DOM-00730 | L3 | other / 跳转页码，当前第 EXPR    页，共 EXPR     页 | button[data-life-action="wardrobeJump"] | role-config, life-workbench / wardrobeCard | public/life-ui.js:121:11 |
-| DOM-00731 | L3 | other / 下页 | button[data-life-action="wardrobePage"] | role-config, life-workbench / wardrobeCard | public/life-ui.js:122:11 |
-| DOM-00733 | L3 | other / 编辑穿搭：EXPR | button.life-wardrobe-outfit[data-life-action="wardrobeEdit"] | role-config, life-workbench / wardrobeCard | public/life-ui.js:127:11 |
-| DOM-00735 | L3 | other / 穿搭操作 | button[data-life-action="wardrobeMenu"] | role-config, life-workbench / wardrobeCard | public/life-ui.js:133:13 |
-| DOM-00738 | L3 | other / {动态}–{动态} | summary | role-config, life-workbench / openTimeline | public/life-ui.js:171:11 |
-| DOM-00739 | L3 | switch-button /  | input | role-config, life-workbench / outreachSetting | public/life-ui.js:202:96 |
-| DOM-00744 | L3 | switch-button / 开启主动信息 | input | role-config, life-workbench / interactionCard | public/life-ui.js:222:41 |
-| DOM-00747 | L3 | switch-button /  | input | role-config, life-workbench / interactionCard | public/life-ui.js:230:11 |
-| DOM-00750 | L3 | other / 上页 | button | role-config, life-workbench / albumPager | public/life-ui.js:246:7 |
-| DOM-00751 | L3 | other / 下页 | button | role-config, life-workbench / albumPager | public/life-ui.js:248:7 |
-| DOM-00752 | L3 | other / {动态} | button | role-config, life-workbench / monthPicker | public/life-ui.js:253:7 |
-| DOM-00753 | L3 | other / {动态} | button.life-album-day[data-life-action="albumDay"] | role-config, life-workbench / photoCard | public/life-ui.js:277:7 |
-| DOM-00757 | L3 | switch-button /  | input | role-config, life-workbench / photoCard | public/life-ui.js:283:69 |
-| DOM-00759 | L3 | other / {动态} | button.life-album-month-toggle[data-life-action="albumMonths"] | role-config, life-workbench / photoCard | public/life-ui.js:288:28 |
-| DOM-00761 | L3 | other / 重试 | button[data-life-action="albumRetry"] | role-config, life-workbench / photoCard | public/life-ui.js:292:89 |
-| DOM-00763 | L3 | other / 查看第 EXPR                   张照片 | button | role-config, life-workbench / loadPage | public/life-ui.js:339:11 |
-| DOM-00766 | L3 | other / 重试 | button | role-config, life-workbench / loadPage | public/life-ui.js:342:104 |
-| DOM-00767 | L3 | switch-button /  | input | role-config, life-workbench / toggle | public/life-ui.js:380:7 |
-| DOM-00770 | L3 | switch-button / 开启自动发圈 | input | role-config, life-workbench / momentsCard | public/life-ui.js:398:41 |
-| DOM-00772 | L3 | switch-button /  | input | role-config, life-workbench / momentsCard | public/life-ui.js:407:68 |
-| DOM-00774 | L3 | other / {动态} | button.life-album-month-toggle[data-life-action="momentMonths"] | role-config, life-workbench / momentsCard | public/life-ui.js:413:24 |
-| DOM-00777 | L3 | other / {动态}… | summary | role-config, life-workbench / momentsCard | public/life-ui.js:424:13 |
-| DOM-00778 | L3 | other / 评论内容 | input | role-config, life-workbench / momentsCard | public/life-ui.js:429:11 |
-| DOM-00779 | L3 | secondary / 发送 | button.secondary-btn[data-life-action="comment"] | role-config, life-workbench / momentsCard | public/life-ui.js:430:11 |
-| DOM-00782 | L3 | other / 重试 | button[data-life-action="momentRetry"] | role-config, life-workbench / momentsCard | public/life-ui.js:444:90 |
-| DOM-00787 | L3 | back / 返回 | button.back-btn[data-action="back"] | role-config, life-workbench / render | public/life-ui.js:457:45 |
-| DOM-00789 | L3 | tab / {动态}{动态} | button.category-tab | role-config, life-workbench / categoryButton | public/life-ui.js:464:15 |
-| DOM-00793 | L3 | back / 返回 | button.back-btn[data-action="back"] | role-config, life-workbench / render | public/life-ui.js:473:64 |
-| DOM-00796 | L3 | other / 重试 | button.text-btn[data-life-action="retryLoad"] | role-config, life-workbench / render | public/life-ui.js:477:78 |
-| DOM-00798 | L3 | primary / {动态} | button.life-save.primary-btn[data-life-action="saveAll"] | role-config, life-workbench / render | public/life-ui.js:477:212 |
-| DOM-00799 | L3 | other / {动态} | button | role-config, life-workbench / perform | public/life-ui.js:573:10 |
-| DOM-00801 | L3 | other / 跳转 | button | role-config, life-workbench / perform | public/life-ui.js:584:212 |
+| DOM-00717 | L3 | other / {动态} | button.life-now-outfit[data-life-action="outfitDetails"] | role-config, life-workbench / currentLife | public/life-ui.js:83:38 |
+| DOM-00720 | L3 | switch-button / 开启日程 | input | role-config, life-workbench / scheduleCard | public/life-ui.js:91:41 |
+| DOM-00721 | L3 | other / 查看全天日程 | button.life-now-outfit[data-life-action="viewTimeline"] | role-config, life-workbench / scheduleCard | public/life-ui.js:95:7 |
+| DOM-00723 | L3 | other / 手动添加 | button[data-life-action="wardrobeAdd"] | role-config, life-workbench / wardrobeCard | public/life-ui.js:112:11 |
+| DOM-00724 | L3 | other / 批量导入 | button[data-life-action="wardrobeImport"] | role-config, life-workbench / wardrobeCard | public/life-ui.js:113:11 |
+| DOM-00726 | L3 | other / {动态} | button[data-life-action="wardrobeFilter"] | role-config, life-workbench / wardrobeCard | public/life-ui.js:117:10 |
+| DOM-00727 | L3 | other / {动态} | button.life-album-month-toggle[data-life-action="wardrobeSeason"] | role-config, life-workbench / wardrobeCard | public/life-ui.js:119:9 |
+| DOM-00729 | L3 | other / 上页 | button[data-life-action="wardrobePage"] | role-config, life-workbench / wardrobeCard | public/life-ui.js:121:11 |
+| DOM-00730 | L3 | other / 跳转页码，当前第 EXPR    页，共 EXPR     页 | button[data-life-action="wardrobeJump"] | role-config, life-workbench / wardrobeCard | public/life-ui.js:122:11 |
+| DOM-00731 | L3 | other / 下页 | button[data-life-action="wardrobePage"] | role-config, life-workbench / wardrobeCard | public/life-ui.js:123:11 |
+| DOM-00733 | L3 | other / 编辑穿搭：EXPR | button.life-wardrobe-outfit[data-life-action="wardrobeEdit"] | role-config, life-workbench / wardrobeCard | public/life-ui.js:128:11 |
+| DOM-00735 | L3 | other / 穿搭操作 | button[data-life-action="wardrobeMenu"] | role-config, life-workbench / wardrobeCard | public/life-ui.js:134:13 |
+| DOM-00738 | L3 | other / {动态}–{动态} | summary | role-config, life-workbench / openTimeline | public/life-ui.js:173:11 |
+| DOM-00739 | L3 | switch-button /  | input | role-config, life-workbench / outreachSetting | public/life-ui.js:205:96 |
+| DOM-00744 | L3 | switch-button / 开启主动信息 | input | role-config, life-workbench / interactionCard | public/life-ui.js:225:41 |
+| DOM-00747 | L3 | switch-button /  | input | role-config, life-workbench / interactionCard | public/life-ui.js:233:11 |
+| DOM-00750 | L3 | other / 上页 | button | role-config, life-workbench / albumPager | public/life-ui.js:249:7 |
+| DOM-00751 | L3 | other / 下页 | button | role-config, life-workbench / albumPager | public/life-ui.js:251:7 |
+| DOM-00752 | L3 | other / {动态} | button | role-config, life-workbench / monthPicker | public/life-ui.js:256:7 |
+| DOM-00753 | L3 | other / {动态} | button.life-album-day[data-life-action="albumDay"] | role-config, life-workbench / photoCard | public/life-ui.js:280:7 |
+| DOM-00757 | L3 | switch-button /  | input | role-config, life-workbench / photoCard | public/life-ui.js:286:69 |
+| DOM-00759 | L3 | other / {动态} | button.life-album-month-toggle[data-life-action="albumMonths"] | role-config, life-workbench / photoCard | public/life-ui.js:291:28 |
+| DOM-00761 | L3 | other / 重试 | button[data-life-action="albumRetry"] | role-config, life-workbench / photoCard | public/life-ui.js:295:89 |
+| DOM-00763 | L3 | other / 查看第 EXPR                   张照片 | button | role-config, life-workbench / loadPage | public/life-ui.js:342:11 |
+| DOM-00766 | L3 | other / 重试 | button | role-config, life-workbench / loadPage | public/life-ui.js:345:104 |
+| DOM-00767 | L3 | switch-button /  | input | role-config, life-workbench / toggle | public/life-ui.js:383:7 |
+| DOM-00770 | L3 | switch-button / 开启自动发圈 | input | role-config, life-workbench / momentsCard | public/life-ui.js:401:41 |
+| DOM-00772 | L3 | switch-button /  | input | role-config, life-workbench / momentsCard | public/life-ui.js:410:68 |
+| DOM-00774 | L3 | other / {动态} | button.life-album-month-toggle[data-life-action="momentMonths"] | role-config, life-workbench / momentsCard | public/life-ui.js:416:24 |
+| DOM-00777 | L3 | other / {动态}… | summary | role-config, life-workbench / momentsCard | public/life-ui.js:427:13 |
+| DOM-00778 | L3 | other / 评论内容 | input | role-config, life-workbench / momentsCard | public/life-ui.js:432:11 |
+| DOM-00779 | L3 | secondary / 发送 | button.secondary-btn[data-life-action="comment"] | role-config, life-workbench / momentsCard | public/life-ui.js:433:11 |
+| DOM-00782 | L3 | other / 重试 | button[data-life-action="momentRetry"] | role-config, life-workbench / momentsCard | public/life-ui.js:447:90 |
+| DOM-00787 | L3 | back / 返回 | button.back-btn[data-action="back"] | role-config, life-workbench / render | public/life-ui.js:460:45 |
+| DOM-00789 | L3 | tab / {动态}{动态} | button.category-tab | role-config, life-workbench / categoryButton | public/life-ui.js:467:15 |
+| DOM-00793 | L3 | back / 返回 | button.back-btn[data-action="back"] | role-config, life-workbench / render | public/life-ui.js:476:64 |
+| DOM-00796 | L3 | other / 重试 | button.text-btn[data-life-action="retryLoad"] | role-config, life-workbench / render | public/life-ui.js:480:78 |
+| DOM-00798 | L3 | primary / {动态} | button.life-save.primary-btn[data-life-action="saveAll"] | role-config, life-workbench / render | public/life-ui.js:480:212 |
+| DOM-00799 | L3 | other / {动态} | button | role-config, life-workbench / perform | public/life-ui.js:576:10 |
+| DOM-00801 | L3 | other / 跳转 | button | role-config, life-workbench / perform | public/life-ui.js:587:212 |
 | DOM-00807 | L3 | other / {动态} | button | engine-home, providers / button | public/model-settings.js:272:42 |
 | DOM-00809 | L3 | other / EXPR    ：EXPR | button.model-action | engine-home, providers / tool | public/model-settings.js:275:62 |
 | DOM-00811 | L3 | switch-button / 启用 EXPR | button.inline-model-switch | engine-home, providers / rows | public/model-settings.js:292:37 |
@@ -1158,194 +1158,192 @@
 | DOM-01051 | L3 | other / 下页 | button | role-reminders, engine-module:scheduler / renderGroup | public/reminder-ui.js:150:258 |
 | DOM-01056 | L3 | other / 重新读取 | button | role-reminders, engine-module:scheduler / render | public/reminder-ui.js:158:96 |
 | DOM-01058 | L3 | primary / 新建 | button.header-primary | role-reminders, engine-module:scheduler / render | public/reminder-ui.js:164:105 |
-| DOM-01070 | L3 | other / {动态} | a | role-config:schedule, role-schedule / weatherCredit | public/schedule-ui.js:9:70 |
-| DOM-01071 | L3 | other / CC BY 4.0 | a | role-config:schedule, role-schedule / weatherCredit | public/schedule-ui.js:9:273 |
-| DOM-01073 | L3 | other / 作息类型 | button.lb-voice | role-config:schedule, role-schedule / renderSleepProfile | public/schedule-ui.js:14:177 |
-| DOM-01075 | L3 | other / {动态} | button | role-config:schedule, role-schedule / button | public/schedule-ui.js:34:47 |
-| DOM-01080 | L3 | switch-button /  | input.switch | role-config:schedule, role-schedule / check | public/schedule-ui.js:37:85 |
-| DOM-01094 | L3 | other / 恢复以前的生活档案 | summary | role-config:schedule, role-schedule / profileBody | public/schedule-ui.js:64:355 |
-| DOM-01096 | L3 | primary / 保存生活档案 | button.primary-btn.weui-btn.weui-btn_primary | role-config:schedule, role-schedule / profileBody | public/schedule-ui.js:64:778 |
-| DOM-01108 | L3 | other / 作息与生活变化 | summary | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:69:535 |
-| DOM-01109 | L3 | primary / 保存此好友设置 | button.primary-btn.weui-btn.weui-btn_primary | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:69:697 |
-| DOM-01113 | L3 | secondary / 查看日程 | button.secondary-btn | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:923 |
-| DOM-01115 | L3 | back / 返回 | button.back-btn[data-action="back"] | role-config:schedule, role-schedule / render | public/schedule-ui.js:71:64 |
-| DOM-01118 | L3 | other / {动态} | button | role-config:schedule, role-schedule / render | public/schedule-ui.js:71:414 |
-| DOM-01123 | L3 | other / 取消 | button | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:75:68 |
-| DOM-01124 | L3 | other / 保存 | button | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:75:142 |
-| DOM-01131 | L3 | other / {动态} | summary | role-config:schedule, role-schedule / fold | public/schedule-ui.js:180:118 |
-| DOM-01133 | L3 | secondary / 查看 | button.secondary-btn | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:182:138 |
-| DOM-01137 | L3 | other / {动态} | summary | role-config:schedule, role-schedule / row | public/schedule-ui.js:199:9 |
-| DOM-01140 | L3 | secondary / 恢复 {动态} | button.secondary-btn[data-life-action="restoreProfileBackup"] | profile / renderProfile | public/schedule-ui.js:206:8 |
-| DOM-01143 | L3 | other / 档案管理 | summary | profile / renderProfile | public/schedule-ui.js:212:9 |
-| DOM-01144 | L3 | secondary / {动态} | button.secondary-btn[data-life-action="generateProfile"] | profile / renderProfile | public/schedule-ui.js:213:14 |
-| DOM-01145 | L4 | other / 补全含义 | button | stickers, role-stickers / render | public/stickers.js:8:200 |
-| DOM-01146 | L4 | other / 添加收藏表情 | button.add-sticker[data-action="add-sticker"] | stickers, role-stickers / render | public/stickers.js:8:295 |
-| DOM-01148 | L4 | other / 查看表情含义 | button.sticker-library-image | stickers, role-stickers / render | public/stickers.js:8:452 |
-| DOM-01150 | L4 | danger / 移除收藏表情 | button.sticker-delete-mark | stickers, role-stickers / render | public/stickers.js:8:604 |
-| DOM-01158 | L4 | secondary / {动态} | button.secondary-btn.sticker-analyze | stickers, role-stickers / openDetail | public/stickers.js:13:694 |
-| DOM-01162 | L3 | secondary / 重新读取 | button.secondary-btn | storage / render | public/storage-ui.js:26:140 |
-| DOM-01165 | L3 | list-row / 保存时长 | button.cell.plain-cell.storage-retention | storage / render | public/storage-ui.js:29:95 |
-| DOM-01168 | L3 | primary / {动态} | button.primary-btn.weui-btn.weui-btn_primary.storage-save | storage / render | public/storage-ui.js:29:462 |
-| DOM-01171 | L3 | secondary / 重新读取 | button.secondary-btn | storage / render | public/storage-ui.js:29:776 |
-| DOM-01181 | L3 | secondary / 重新读取 | button.secondary-btn | storage / render | public/storage-ui.js:31:397 |
-| DOM-01182 | L3 | secondary / {动态} | button.secondary-btn.storage-native-clear | storage / render | public/storage-ui.js:31:483 |
-| DOM-01192 | L3 | list-row / 网页程序更新 | summary.cell.plain-cell | about, settings / markup | public/updates.js:51:7 |
-| DOM-01195 | L3 | secondary / 检查更新 | button.secondary-btn | about, settings / markup | public/updates.js:61:9 |
-| DOM-01196 | L3 | primary / 立即更新 | button.primary-btn | about, settings / markup | public/updates.js:62:9 |
-| DOM-01197 | L3 | secondary / 刷新页面 | button.secondary-btn | about, settings / markup | public/updates.js:63:9 |
-| DOM-01202 | L4 | other / {动态}{动态} | button.usage-period | engine-usage / usageToolbar | public/usage-ui.js:77:40 |
-| DOM-01204 | L4 | other / 统计说明 | button | engine-usage / usageBody | public/usage-ui.js:159:118 |
-| DOM-01210 | L4 | other / 查看全部模型 | summary | engine-usage / usageBody | public/usage-ui.js:161:329 |
-| DOM-01214 | L4 | list-row / {动态}{动态}{动态} | button.usage-log-row | engine-usage / logRows | public/usage-ui.js:175:85 |
-| DOM-01218 | L4 | other / {动态}{动态} | button | engine-usage / logsBody | public/usage-ui.js:178:218 |
-| DOM-01219 | L4 | other / {动态}{动态} | button | engine-usage / logsBody | public/usage-ui.js:178:327 |
-| DOM-01221 | L4 | back / 返回 | button.back-btn[data-action="back"] | engine-usage / render | public/usage-ui.js:183:64 |
-| DOM-01222 | L4 | icon / 刷新用量与日志 | button.icon-btn.usage-refresh | engine-usage / render | public/usage-ui.js:183:221 |
-| DOM-01224 | L4 | other / 用量 | #usage-summary-tab | engine-usage / render | public/usage-ui.js:183:433 |
-| DOM-01225 | L4 | other / 日志 | #usage-log-tab | engine-usage / render | public/usage-ui.js:183:572 |
-| DOM-01226 | L4 | secondary / 复制体检单 | button.secondary-btn | engine-usage / render | public/usage-ui.js:183:865 |
-| DOM-01240 | L3 | other / 全部渠道 | button.vw-pill | voice-warehouse / renderPillsHtml | public/voice-warehouse.js:100:17 |
-| DOM-01241 | L3 | other / {动态} | button.vw-pill | voice-warehouse / renderPillsHtml | public/voice-warehouse.js:103:16 |
-| DOM-01248 | L3 | primary / 重新加载 | button.primary-btn | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:113:136 |
-| DOM-01252 | L3 | primary / 添加音色 | button.primary-btn | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:116:148 |
-| DOM-01258 | L3 | list-row /  | button.vw-row-main | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:178:17 |
-| DOM-01261 | L3 | other / EXPR | button | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:186:17 |
-| DOM-01262 | L3 | icon / EXPR | button.vw-icon-btn | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:187:17 |
-| DOM-01263 | L3 | icon / EXPR | button.vw-icon-btn.is-del | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:188:17 |
-| DOM-01265 | L3 | back / 返回 | button.back-btn[data-action="back"] | voice-warehouse / render | public/voice-warehouse.js:203:38 |
-| DOM-01266 | L3 | other / + 添加 | button.rp-save.vw-add-btn | voice-warehouse / render | public/voice-warehouse.js:205:38 |
-| DOM-01268 | L3 | other / 全部 ( {动态}) | button | voice-warehouse / render | public/voice-warehouse.js:209:10 |
-| DOM-01269 | L3 | other / 收藏 ( {动态}) | button | voice-warehouse / render | public/voice-warehouse.js:210:10 |
-| DOM-01273 | L3 | primary / 去模型仓库配置 | button.vw-btn-primary | voice-warehouse / openAddSheet | public/voice-warehouse.js:406:12 |
-| DOM-01274 | L3 | other / {动态} | button.vw-pill | voice-warehouse / openAddSheet | public/voice-warehouse.js:432:15 |
-| DOM-01283 | L3 | secondary / 试听确认 | button.vw-btn-secondary | voice-warehouse / openAddSheet | public/voice-warehouse.js:441:10 |
-| DOM-01284 | L3 | primary / 存入音色仓库 | button.vw-btn-primary | voice-warehouse / openAddSheet | public/voice-warehouse.js:442:10 |
-| DOM-01285 | L3 | other / {动态} | button.vw-pill | voice-warehouse / openEditSheet | public/voice-warehouse.js:590:15 |
-| DOM-01293 | L3 | other / 选择图片 | button | role-config:wardrobe / open | public/wardrobe-import.js:58:7 |
-| DOM-01300 | L3 | other / 移除 EXPR | button | role-config:wardrobe / addRow | public/wardrobe-import.js:116:116 |
-| DOM-01305 | L3 | other / 重试 | button | role-config:wardrobe / addRow | public/wardrobe-import.js:120:99 |
-| DOM-01311 | L3 | back / 返回 | button.back-btn[data-action="back"] | worldbooks, worldbook-detail / heading | public/worldbooks.js:29:99 |
-| DOM-01314 | L3 | other / {动态}{动态}条 | summary | worldbooks, worldbook-detail / group | public/worldbooks.js:120:79 |
-| DOM-01317 | L3 | other / {动态}· {动态}· {动态}{动态} | summary | worldbooks, worldbook-detail / recentHtml | public/worldbooks.js:131:24 |
-| DOM-01319 | L3 | other / 最近聊天记录 · 世界书用量 | summary | worldbooks, worldbook-detail / recentHtml | public/worldbooks.js:133:41 |
-| DOM-01323 | L3 | other / 测触发 | button.wb-test-btn[data-wb-action="tester"] | worldbooks, worldbook-detail / <top-level> | public/worldbooks.js:155:23 |
-| DOM-01324 | L3 | icon / 世界书设置 | button.icon-btn[data-wb-action="settings"] | worldbooks / renderShelf | public/worldbooks.js:160:58 |
-| DOM-01326 | L3 | primary / {动态}{动态} | button.wb-quick-btn.wb-primary[data-wb-action="create-book"] | worldbooks / renderShelf | public/worldbooks.js:163:7 |
-| DOM-01327 | L3 | other / {动态}导入 JSON | button.wb-quick-btn[data-wb-action="import-json"] | worldbooks / renderShelf | public/worldbooks.js:164:7 |
-| DOM-01332 | L3 | other / {动态} | button.wb-card-main[data-wb-action="open-book"] | worldbooks / renderShelf | public/worldbooks.js:202:11 |
-| DOM-01335 | L3 | switch-button / 启停EXPR | button.wb-switch-btn[data-wb-action="toggle-book"] | worldbooks / renderShelf | public/worldbooks.js:206:11 |
-| DOM-01336 | L3 | other / {动态} | button.wb-card-tags[data-wb-action="open-book"] | worldbooks / renderShelf | public/worldbooks.js:208:9 |
-| DOM-01340 | L3 | other / 进入词条 › | button.wb-card-link[data-wb-action="open-book"] | worldbooks / renderShelf | public/worldbooks.js:212:13 |
-| DOM-01341 | L3 | other / EXPR             更多操作 | button.wb-card-more[data-wb-action="book-menu"] | worldbooks / renderShelf | public/worldbooks.js:213:13 |
-| DOM-01343 | L3 | other / 恢复开启 | button[data-wb-action="resume-global"] | worldbooks / renderShelf | public/worldbooks.js:220:71 |
-| DOM-01345 | L3 | other / 清除搜索 | button.search-clear[data-wb-action="clear-search"] | worldbooks / renderShelf | public/worldbooks.js:225:210 |
-| DOM-01349 | L3 | icon / 添加词条 | button.icon-btn[data-wb-action="create-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:235:38 |
-| DOM-01350 | L3 | icon / 世界书操作 | button.icon-btn[data-wb-action="book-menu"] | worldbook-detail / renderBookDetail | public/worldbooks.js:236:41 |
-| DOM-01352 | L3 | other / {动态}{动态} | button.wb-entry-open[data-wb-action="edit-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:256:11 |
-| DOM-01353 | L3 | switch-button / 启停EXPR | button.wb-switch-btn[data-wb-action="toggle-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:262:13 |
-| DOM-01354 | L3 | other / EXPR               操作 | button.wb-entry-more[data-wb-action="entry-menu"] | worldbook-detail / renderBookDetail | public/worldbooks.js:263:13 |
-| DOM-01357 | L3 | other / · 修改范围 | button.wb-scope-pill[data-wb-action="edit-scope"] | worldbook-detail / renderBookDetail | public/worldbooks.js:274:13 |
-| DOM-01358 | L3 | switch-button / 总开关 | button.wb-switch-btn[data-wb-action="toggle-book"] | worldbook-detail / renderBookDetail | public/worldbooks.js:276:11 |
-| DOM-01361 | L3 | other / 全部 {动态} | button.wb-filter-pill[data-wb-action="filter-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:283:11 |
-| DOM-01362 | L3 | other / {动态}常驻 {动态} | button.wb-filter-pill[data-wb-action="filter-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:284:11 |
-| DOM-01363 | L3 | other / {动态}关键词 {动态} | button.wb-filter-pill[data-wb-action="filter-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:285:11 |
-| DOM-01367 | L3 | primary / ＋ 添加词条 | button.primary-btn.wb-empty-cta[data-wb-action="create-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:296:13 |
-| DOM-01369 | L3 | other / 精简 800 | button.wb-preset-btn | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:381:11 |
-| DOM-01370 | L3 | other / 平衡 1500 | button.wb-preset-btn | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:382:11 |
-| DOM-01371 | L3 | other / 丰富 3000 | button.wb-preset-btn | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:383:11 |
-| DOM-01372 | L3 | other / 自定义 | button.wb-preset-btn | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:384:11 |
-| DOM-01377 | L3 | other / 书脊颜色 | button.wb-swatch | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:488:48 |
-| DOM-01382 | L3 | other / 所有朋友通用 | button | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:510:11 |
-| DOM-01383 | L3 | other / 仅指定朋友生效 | button | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:511:11 |
-| DOM-01387 | L3 | other / {动态}蓝灯常驻 | button | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:633:11 |
-| DOM-01388 | L3 | other / {动态}绿灯关键词 | button | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:634:11 |
-| DOM-01392 | L3 | other / 全屏写 ↗ | button | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:647:11 |
-| DOM-01395 | L3 | other / 进阶规则（位置 · 权重 {动态} | summary | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:653:9 |
-| DOM-01402 | L3 | other / 移除关键词EXPR | button | worldbooks, worldbook-detail / paintChips | public/worldbooks.js:773:98 |
-| DOM-01404 | L3 | other / 所有朋友通用 | button | worldbooks, worldbook-detail / handleImportFile | public/worldbooks.js:977:11 |
-| DOM-01405 | L3 | other / 稍后指定朋友 | button.is-active | worldbooks, worldbook-detail / handleImportFile | public/worldbooks.js:978:11 |
-| DOM-01407 | L2 | other / {动态} | a.message-link | chat, chat-search, global-search / linkedMessageText | src/web/app/chat-actions.js:46:54 |
-| DOM-01409 | L2 | other / {动态}{动态} | button.search-result | chat, chat-search, global-search / render | src/web/app/chat-actions.js:106:21 |
-| DOM-01410 | L2 | other / 查看这条消息 | button.search-result | chat, chat-search, global-search / render | src/web/app/chat-actions.js:109:33 |
-| DOM-01412 | L2 | other / {动态} | button.search-result.search-result--source | chat, chat-search, global-search / resultRow | src/web/app/chat-actions.js:132:74 |
-| DOM-01417 | L4 | other / 清除搜索 | button.search-clear[data-action="clear-list-search"] | global-search / renderGlobalSearch | src/web/app/chat-actions.js:211:255 |
-| DOM-01418 | L4 | header-text / 取消 | button.nav-text[data-action="cancel-global-search"] | global-search / renderGlobalSearch | src/web/app/chat-actions.js:211:385 |
-| DOM-01420 | L4 | list-row / {动态}{动态} | button.cell[data-nav="role"] | global-search / renderGlobalSearch | src/web/app/chat-actions.js:211:569 |
-| DOM-01426 | L2 | other / 清除搜索 | button.search-clear[data-action="clear-chat-search"] | chat-search / renderChatSearch | src/web/app/chat-actions.js:215:240 |
-| DOM-01428 | L2 | other / {动态} | button | chat-search / renderChatSearch | src/web/app/chat-actions.js:215:757 |
-| DOM-01429 | L2 | other / {动态} 清除 | button.chat-search-reset | chat-search / renderChatSearch | src/web/app/chat-actions.js:215:961 |
-| DOM-01431 | L2 | other / EXPR | button.message-quote.quote-unavailable | chat, chat-search, global-search / renderMessageQuote | src/web/app/chat-actions.js:342:28 |
-| DOM-01434 | L2 | other / 取消引用 | button[data-action="clear-quote"] | chat, chat-search, global-search / renderMessageQuote | src/web/app/chat-actions.js:353:71 |
-| DOM-01435 | L2 | other / EXPR | button.message-quote | chat, chat-search, global-search / renderMessageQuote | src/web/app/chat-actions.js:354:13 |
-| DOM-01439 | L2 | other / {动态}{动态} | button | chat, chat-search, global-search / topMenu | src/web/app/chat-actions.js:389:155 |
-| DOM-01441 | L2 | other / 转发 | button[data-action="forward-selected"] | chat, chat-search, global-search / renderMessageSelection | src/web/app/chat-actions.js:488:55 |
-| DOM-01442 | L2 | danger / 删除 | button.danger[data-action="delete-selected"] | chat, chat-search, global-search / renderMessageSelection | src/web/app/chat-actions.js:488:170 |
-| DOM-01458 | L2 | other / {动态} | button | chat, chat-search, global-search / messageMenu | src/web/app/chat-actions.js:734:144 |
-| DOM-01460 | L2 | other / {动态} | button.forward-entry-image | chat, chat-search, global-search / renderForwardEntries | src/web/app/chat-actions.js:780:44 |
-| DOM-01461 | L2 | other /  | button.forward-entry-image | chat, chat-search, global-search / renderForwardEntries | src/web/app/chat-actions.js:780:190 |
-| DOM-01463 | L2 | other / {动态}{动态}″ | button.forward-entry-voice | chat, chat-search, global-search / renderForwardEntries | src/web/app/chat-actions.js:781:40 |
-| DOM-01464 | L2 | other / 聊天记录 · {动态}条 {动态} | button.forward-entry-nested | chat, chat-search, global-search / renderForwardEntries | src/web/app/chat-actions.js:781:418 |
-| DOM-01470 | L2 | close/cancel / 关闭图片 | button.lightbox-close | chat, profile, stickers / lightbox | src/web/app/media-upload.js:332:233 |
-| DOM-01472 | L2 | other / 转发 | button | chat, profile, stickers / lightbox | src/web/app/media-upload.js:332:429 |
-| DOM-01473 | L2 | other / 收藏 | button | chat, profile, stickers / lightbox | src/web/app/media-upload.js:332:481 |
-| DOM-01474 | L2 | other / 保存原图 | button.image-save | chat, profile, stickers / lightbox | src/web/app/media-upload.js:332:534 |
-| DOM-01480 | L3 | other / 试穿EXPR | button.skin-swatch[data-action="skin-preview"] | skins / renderSkins | src/web/app/settings-pages.js:58:15 |
-| DOM-01483 | L3 | other / {动态}当前正在使用「{动态}」 | button.skin-cta-btn.is-current | skins / renderSkins | src/web/app/settings-pages.js:72:10 |
-| DOM-01484 | L3 | other / 应用「{动态}」 | button.skin-cta-btn.is-apply[data-action="skin-apply"] | skins / renderSkins | src/web/app/settings-pages.js:74:12 |
-| DOM-01485 | L3 | other / 激活EXPR | button.skin-cta-btn.is-activate | skins / renderSkins | src/web/app/settings-pages.js:75:12 |
-| DOM-01494 | L3 | tab / 我的皮肤 ( ) | button.skin-dock-tab[data-action="skin-tab-mine"] | skins / renderSkins | src/web/app/settings-pages.js:100:13 |
-| DOM-01495 | L3 | tab / 皮肤市场 ( ) | button.skin-dock-tab[data-action="skin-tab-market"] | skins / renderSkins | src/web/app/settings-pages.js:101:13 |
-| DOM-01497 | L3 | other / 复制本机设备码 | button.skin-copy-btn | settings, profile, skins, about, role-config, contact-settings, contact-permissions / activateSkin | src/web/app/settings-pages.js:187:106 |
-| DOM-01506 | L3 | danger / 结束状态 | button.cell.centered-cell.danger[data-action="end-status"] | status / renderStatus | src/web/app/settings-pages.js:220:582 |
-| DOM-01508 | L3 | list-row / {动态} | button.cell.status-history-row | status-history / renderStatusHistory | src/web/app/settings-pages.js:224:167 |
-| DOM-01513 | L3 | other / 取消设置状态 | button.status-dismiss[data-action="cancel-status"] | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:117 |
-| DOM-01517 | L3 | other / {动态}{动态} | button.status-selected[data-action="choose-status"] | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:396 |
-| DOM-01524 | L3 | other / 就这样 | button.status-save | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:1034 |
-| DOM-01527 | L3 | other / 取消设置状态 | button.status-dismiss[data-action="cancel-status"] | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:85 |
-| DOM-01528 | L3 | other / 历史 | button.status-history-entry[data-action="status-history"] | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:200 |
-| DOM-01532 | L3 | other / EXPR | button.status-tile | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:526 |
-| DOM-01535 | L3 | other / 重试 | button.keepalive-action-btn | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:273:228 |
-| DOM-01536 | L3 | other / 发一条测试提醒 | button.keepalive-action-btn | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:280:58 |
-| DOM-01537 | L3 | other / {动态} | button.keepalive-action-btn | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:282:31 |
-| DOM-01541 | L3 | switch-button /  | input.switch | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:291:87 |
-| DOM-01548 | L3 | other / {动态} | button.keepalive-action-btn | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:296:154 |
-| DOM-01550 | L3 | switch-button /  | input.switch | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:299:91 |
-| DOM-01552 | L3 | other / 后台运行设置与提醒测试 | summary | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:300:133 |
-| DOM-01554 | L3 | switch-button /  | input.switch | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:311:9 |
-| DOM-01561 | L3 | other / {动态} | button.keepalive-action-btn.web-notify-test-btn | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:382:123 |
-| DOM-01562 | L3 | other / {动态} | button.web-notify-test-btn | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:383:69 |
-| DOM-01564 | L3 | switch-button /  | input.switch | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:384:125 |
-| DOM-01567 | L3 | switch-button /  | input.switch | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:385:126 |
-| DOM-01570 | L3 | other / 收不到提醒？排查与测试 | summary | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:386:78 |
-| DOM-01574 | L3 | list-row / 消息提醒 | button.cell.plain-cell[data-nav="web-notifications"] | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:455:371 |
-| DOM-01576 | L3 | list-row / 退出登录 | button.cell.centered-cell[data-action="logout"] | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:455:735 |
-| DOM-01583 | L3 | list-row / {动态} | button.cell.plain-cell | status, settings, web-notifications, role-config, contact-settings, profile, profile-more / plainCell | src/web/app/settings-pages.js:478:63 |
-| DOM-01584 | L3 | switch-button / {动态} | button.cell.plain-cell | contact-settings, contact-permissions / toggleCell | src/web/app/settings-pages.js:479:60 |
-| DOM-01589 | L3 | danger / 删除角色 | button.cell.centered-cell.danger[data-action="delete-role"] | role-config / renderRoleConfig | src/web/app/settings-pages.js:483:1065 |
-| DOM-01593 | L3 | danger / 删除联系人 | button.cell.centered-cell.danger[data-action="delete-role"] | contact-settings / renderContactSettings | src/web/app/settings-pages.js:484:542 |
-| DOM-01603 | L3 | list-row / {动态}{动态} | button.cell[data-nav="contact-permissions"] | blacklist / renderBlacklist | src/web/app/settings-pages.js:492:120 |
-| DOM-01607 | L3 | list-row / 头像 | button.cell.plain-cell.profile-avatar-row[data-action="profile-avatar"] | profile / renderProfile | src/web/app/settings-pages.js:495:130 |
-| DOM-01611 | L3 | secondary / 选择头像 | button.secondary-btn.block-btn | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:500:194 |
-| DOM-01612 | L3 | secondary / 移除头像 | button.secondary-btn.block-btn | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:500:280 |
-| DOM-01616 | L3 | secondary / 复制完整体检单 | button.secondary-btn | settings, profile, skins, about, role-config, contact-settings, contact-permissions / openConnectionDiagnostics | src/web/app/settings-pages.js:554:64 |
-| DOM-01618 | L3 | list-row / 安卓 App 更新 | a.cell.plain-cell | about / renderAbout | src/web/app/settings-pages.js:616:59 |
-| DOM-01619 | L3 | list-row / 源代码 | a.cell.plain-cell | about / renderAbout | src/web/app/settings-pages.js:617:22 |
-| DOM-01621 | L3 | list-row / 连接诊断 | button.cell.plain-cell[data-action="connection-diagnostics"] | about / renderAbout | src/web/app/settings-pages.js:630:7 |
-| DOM-01625 | L3 | other / 下载随包许可 | a | about / renderAbout | src/web/app/settings-pages.js:642:92 |
-| DOM-01631 | L3 | secondary / 从相册选择 | #pick-chat-background | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:674:68 |
-| DOM-01632 | L3 | secondary / 恢复默认背景 | #clear-chat-background | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:674:162 |
-| DOM-01636 | L3 | other / 上传头像 | #pick-avatar | settings, profile, skins, about, role-config, contact-settings, contact-permissions / avatarForm | src/web/app/settings-pages.js:716:40 |
-| DOM-01638 | L3 | other / 移除头像 | #remove-avatar | settings, profile, skins, about, role-config, contact-settings, contact-permissions / avatarForm | src/web/app/settings-pages.js:716:270 |
-| DOM-01646 | L3 | other / 上传朋友圈背景图 | #pick-role-cover | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:787:104 |
-| DOM-01652 | L3 | other / {动态} | button | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:794:8 |
-| DOM-01653 | L3 | other / 不使用人设卡 | button | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:795:8 |
-| DOM-01670 | L3 | secondary / 刷新音色 | #role-voice-refresh | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:883:457 |
-| DOM-01678 | L3 | other / 联系节奏微调（一般保持默认即可） | summary | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:917:635 |
-| DOM-01680 | L2 | other / {动态} | button.message-speech | chat / speechIndicator | src/web/app/voice-session.js:15:13 |
-| DOM-01684 | L2 | other / 重试 | button | chat / renderVoiceTranscript | src/web/app/voice-session.js:29:106 |
-| DOM-01691 | L2 | other / 取消 | button | chat / openVoiceConfirm | src/web/app/voice-session.js:274:597 |
-| DOM-01692 | L2 | other / 改发原语音 | button | chat / openVoiceConfirm | src/web/app/voice-session.js:274:648 |
-| DOM-01693 | L2 | other / 确认发送 | button | chat / openVoiceConfirm | src/web/app/voice-session.js:274:704 |
+| DOM-01071 | L3 | other / 作息类型 | button.lb-voice | role-config:schedule, role-schedule / renderSleepProfile | public/schedule-ui.js:14:177 |
+| DOM-01073 | L3 | other / {动态} | button | role-config:schedule, role-schedule / button | public/schedule-ui.js:34:47 |
+| DOM-01078 | L3 | switch-button /  | input.switch | role-config:schedule, role-schedule / check | public/schedule-ui.js:37:85 |
+| DOM-01092 | L3 | other / 恢复以前的生活档案 | summary | role-config:schedule, role-schedule / profileBody | public/schedule-ui.js:64:355 |
+| DOM-01094 | L3 | primary / 保存生活档案 | button.primary-btn.weui-btn.weui-btn_primary | role-config:schedule, role-schedule / profileBody | public/schedule-ui.js:64:778 |
+| DOM-01106 | L3 | other / 作息与生活变化 | summary | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:69:535 |
+| DOM-01107 | L3 | primary / 保存此好友设置 | button.primary-btn.weui-btn.weui-btn_primary | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:69:697 |
+| DOM-01111 | L3 | secondary / 查看日程 | button.secondary-btn | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:923 |
+| DOM-01113 | L3 | back / 返回 | button.back-btn[data-action="back"] | role-config:schedule, role-schedule / render | public/schedule-ui.js:71:64 |
+| DOM-01116 | L3 | other / {动态} | button | role-config:schedule, role-schedule / render | public/schedule-ui.js:71:414 |
+| DOM-01121 | L3 | other / 取消 | button | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:75:68 |
+| DOM-01122 | L3 | other / 保存 | button | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:75:142 |
+| DOM-01129 | L3 | other / {动态} | summary | role-config:schedule, role-schedule / fold | public/schedule-ui.js:180:118 |
+| DOM-01131 | L3 | secondary / 查看 | button.secondary-btn | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:182:138 |
+| DOM-01135 | L3 | other / {动态} | summary | role-config:schedule, role-schedule / row | public/schedule-ui.js:199:9 |
+| DOM-01138 | L3 | secondary / 恢复 {动态} | button.secondary-btn[data-life-action="restoreProfileBackup"] | profile / renderProfile | public/schedule-ui.js:206:8 |
+| DOM-01141 | L3 | other / 档案管理 | summary | profile / renderProfile | public/schedule-ui.js:212:9 |
+| DOM-01142 | L3 | secondary / {动态} | button.secondary-btn[data-life-action="generateProfile"] | profile / renderProfile | public/schedule-ui.js:213:14 |
+| DOM-01143 | L4 | other / 补全含义 | button | stickers, role-stickers / render | public/stickers.js:8:200 |
+| DOM-01144 | L4 | other / 添加收藏表情 | button.add-sticker[data-action="add-sticker"] | stickers, role-stickers / render | public/stickers.js:8:295 |
+| DOM-01146 | L4 | other / 查看表情含义 | button.sticker-library-image | stickers, role-stickers / render | public/stickers.js:8:452 |
+| DOM-01148 | L4 | danger / 移除收藏表情 | button.sticker-delete-mark | stickers, role-stickers / render | public/stickers.js:8:604 |
+| DOM-01156 | L4 | secondary / {动态} | button.secondary-btn.sticker-analyze | stickers, role-stickers / openDetail | public/stickers.js:13:694 |
+| DOM-01160 | L3 | secondary / 重新读取 | button.secondary-btn | storage / render | public/storage-ui.js:26:140 |
+| DOM-01163 | L3 | list-row / 保存时长 | button.cell.plain-cell.storage-retention | storage / render | public/storage-ui.js:29:95 |
+| DOM-01166 | L3 | primary / {动态} | button.primary-btn.weui-btn.weui-btn_primary.storage-save | storage / render | public/storage-ui.js:29:462 |
+| DOM-01169 | L3 | secondary / 重新读取 | button.secondary-btn | storage / render | public/storage-ui.js:29:776 |
+| DOM-01179 | L3 | secondary / 重新读取 | button.secondary-btn | storage / render | public/storage-ui.js:31:397 |
+| DOM-01180 | L3 | secondary / {动态} | button.secondary-btn.storage-native-clear | storage / render | public/storage-ui.js:31:483 |
+| DOM-01190 | L3 | list-row / 网页程序更新 | summary.cell.plain-cell | about, settings / markup | public/updates.js:51:7 |
+| DOM-01193 | L3 | secondary / 检查更新 | button.secondary-btn | about, settings / markup | public/updates.js:61:9 |
+| DOM-01194 | L3 | primary / 立即更新 | button.primary-btn | about, settings / markup | public/updates.js:62:9 |
+| DOM-01195 | L3 | secondary / 刷新页面 | button.secondary-btn | about, settings / markup | public/updates.js:63:9 |
+| DOM-01200 | L4 | other / {动态}{动态} | button.usage-period | engine-usage / usageToolbar | public/usage-ui.js:77:40 |
+| DOM-01202 | L4 | other / 统计说明 | button | engine-usage / usageBody | public/usage-ui.js:159:118 |
+| DOM-01208 | L4 | other / 查看全部模型 | summary | engine-usage / usageBody | public/usage-ui.js:161:329 |
+| DOM-01212 | L4 | list-row / {动态}{动态}{动态} | button.usage-log-row | engine-usage / logRows | public/usage-ui.js:175:85 |
+| DOM-01216 | L4 | other / {动态}{动态} | button | engine-usage / logsBody | public/usage-ui.js:178:218 |
+| DOM-01217 | L4 | other / {动态}{动态} | button | engine-usage / logsBody | public/usage-ui.js:178:327 |
+| DOM-01219 | L4 | back / 返回 | button.back-btn[data-action="back"] | engine-usage / render | public/usage-ui.js:183:64 |
+| DOM-01220 | L4 | icon / 刷新用量与日志 | button.icon-btn.usage-refresh | engine-usage / render | public/usage-ui.js:183:221 |
+| DOM-01222 | L4 | other / 用量 | #usage-summary-tab | engine-usage / render | public/usage-ui.js:183:433 |
+| DOM-01223 | L4 | other / 日志 | #usage-log-tab | engine-usage / render | public/usage-ui.js:183:572 |
+| DOM-01224 | L4 | secondary / 复制体检单 | button.secondary-btn | engine-usage / render | public/usage-ui.js:183:865 |
+| DOM-01238 | L3 | other / 全部渠道 | button.vw-pill | voice-warehouse / renderPillsHtml | public/voice-warehouse.js:100:17 |
+| DOM-01239 | L3 | other / {动态} | button.vw-pill | voice-warehouse / renderPillsHtml | public/voice-warehouse.js:103:16 |
+| DOM-01246 | L3 | primary / 重新加载 | button.primary-btn | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:113:136 |
+| DOM-01250 | L3 | primary / 添加音色 | button.primary-btn | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:116:148 |
+| DOM-01256 | L3 | list-row /  | button.vw-row-main | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:178:17 |
+| DOM-01259 | L3 | other / EXPR | button | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:186:17 |
+| DOM-01260 | L3 | icon / EXPR | button.vw-icon-btn | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:187:17 |
+| DOM-01261 | L3 | icon / EXPR | button.vw-icon-btn.is-del | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:188:17 |
+| DOM-01263 | L3 | back / 返回 | button.back-btn[data-action="back"] | voice-warehouse / render | public/voice-warehouse.js:203:38 |
+| DOM-01264 | L3 | other / + 添加 | button.rp-save.vw-add-btn | voice-warehouse / render | public/voice-warehouse.js:205:38 |
+| DOM-01266 | L3 | other / 全部 ( {动态}) | button | voice-warehouse / render | public/voice-warehouse.js:209:10 |
+| DOM-01267 | L3 | other / 收藏 ( {动态}) | button | voice-warehouse / render | public/voice-warehouse.js:210:10 |
+| DOM-01271 | L3 | primary / 去模型仓库配置 | button.vw-btn-primary | voice-warehouse / openAddSheet | public/voice-warehouse.js:406:12 |
+| DOM-01272 | L3 | other / {动态} | button.vw-pill | voice-warehouse / openAddSheet | public/voice-warehouse.js:432:15 |
+| DOM-01281 | L3 | secondary / 试听确认 | button.vw-btn-secondary | voice-warehouse / openAddSheet | public/voice-warehouse.js:441:10 |
+| DOM-01282 | L3 | primary / 存入音色仓库 | button.vw-btn-primary | voice-warehouse / openAddSheet | public/voice-warehouse.js:442:10 |
+| DOM-01283 | L3 | other / {动态} | button.vw-pill | voice-warehouse / openEditSheet | public/voice-warehouse.js:590:15 |
+| DOM-01291 | L3 | other / 选择图片 | button | role-config:wardrobe / open | public/wardrobe-import.js:58:7 |
+| DOM-01298 | L3 | other / 移除 EXPR | button | role-config:wardrobe / addRow | public/wardrobe-import.js:116:116 |
+| DOM-01303 | L3 | other / 重试 | button | role-config:wardrobe / addRow | public/wardrobe-import.js:120:99 |
+| DOM-01309 | L3 | back / 返回 | button.back-btn[data-action="back"] | worldbooks, worldbook-detail / heading | public/worldbooks.js:29:99 |
+| DOM-01312 | L3 | other / {动态}{动态}条 | summary | worldbooks, worldbook-detail / group | public/worldbooks.js:120:79 |
+| DOM-01315 | L3 | other / {动态}· {动态}· {动态}{动态} | summary | worldbooks, worldbook-detail / recentHtml | public/worldbooks.js:131:24 |
+| DOM-01317 | L3 | other / 最近聊天记录 · 世界书用量 | summary | worldbooks, worldbook-detail / recentHtml | public/worldbooks.js:133:41 |
+| DOM-01321 | L3 | other / 测触发 | button.wb-test-btn[data-wb-action="tester"] | worldbooks, worldbook-detail / <top-level> | public/worldbooks.js:155:23 |
+| DOM-01322 | L3 | icon / 世界书设置 | button.icon-btn[data-wb-action="settings"] | worldbooks / renderShelf | public/worldbooks.js:160:58 |
+| DOM-01324 | L3 | primary / {动态}{动态} | button.wb-quick-btn.wb-primary[data-wb-action="create-book"] | worldbooks / renderShelf | public/worldbooks.js:163:7 |
+| DOM-01325 | L3 | other / {动态}导入 JSON | button.wb-quick-btn[data-wb-action="import-json"] | worldbooks / renderShelf | public/worldbooks.js:164:7 |
+| DOM-01330 | L3 | other / {动态} | button.wb-card-main[data-wb-action="open-book"] | worldbooks / renderShelf | public/worldbooks.js:202:11 |
+| DOM-01333 | L3 | switch-button / 启停EXPR | button.wb-switch-btn[data-wb-action="toggle-book"] | worldbooks / renderShelf | public/worldbooks.js:206:11 |
+| DOM-01334 | L3 | other / {动态} | button.wb-card-tags[data-wb-action="open-book"] | worldbooks / renderShelf | public/worldbooks.js:208:9 |
+| DOM-01338 | L3 | other / 进入词条 › | button.wb-card-link[data-wb-action="open-book"] | worldbooks / renderShelf | public/worldbooks.js:212:13 |
+| DOM-01339 | L3 | other / EXPR             更多操作 | button.wb-card-more[data-wb-action="book-menu"] | worldbooks / renderShelf | public/worldbooks.js:213:13 |
+| DOM-01341 | L3 | other / 恢复开启 | button[data-wb-action="resume-global"] | worldbooks / renderShelf | public/worldbooks.js:220:71 |
+| DOM-01343 | L3 | other / 清除搜索 | button.search-clear[data-wb-action="clear-search"] | worldbooks / renderShelf | public/worldbooks.js:225:210 |
+| DOM-01347 | L3 | icon / 添加词条 | button.icon-btn[data-wb-action="create-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:235:38 |
+| DOM-01348 | L3 | icon / 世界书操作 | button.icon-btn[data-wb-action="book-menu"] | worldbook-detail / renderBookDetail | public/worldbooks.js:236:41 |
+| DOM-01350 | L3 | other / {动态}{动态} | button.wb-entry-open[data-wb-action="edit-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:256:11 |
+| DOM-01351 | L3 | switch-button / 启停EXPR | button.wb-switch-btn[data-wb-action="toggle-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:262:13 |
+| DOM-01352 | L3 | other / EXPR               操作 | button.wb-entry-more[data-wb-action="entry-menu"] | worldbook-detail / renderBookDetail | public/worldbooks.js:263:13 |
+| DOM-01355 | L3 | other / · 修改范围 | button.wb-scope-pill[data-wb-action="edit-scope"] | worldbook-detail / renderBookDetail | public/worldbooks.js:274:13 |
+| DOM-01356 | L3 | switch-button / 总开关 | button.wb-switch-btn[data-wb-action="toggle-book"] | worldbook-detail / renderBookDetail | public/worldbooks.js:276:11 |
+| DOM-01359 | L3 | other / 全部 {动态} | button.wb-filter-pill[data-wb-action="filter-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:283:11 |
+| DOM-01360 | L3 | other / {动态}常驻 {动态} | button.wb-filter-pill[data-wb-action="filter-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:284:11 |
+| DOM-01361 | L3 | other / {动态}关键词 {动态} | button.wb-filter-pill[data-wb-action="filter-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:285:11 |
+| DOM-01365 | L3 | primary / ＋ 添加词条 | button.primary-btn.wb-empty-cta[data-wb-action="create-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:296:13 |
+| DOM-01367 | L3 | other / 精简 800 | button.wb-preset-btn | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:381:11 |
+| DOM-01368 | L3 | other / 平衡 1500 | button.wb-preset-btn | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:382:11 |
+| DOM-01369 | L3 | other / 丰富 3000 | button.wb-preset-btn | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:383:11 |
+| DOM-01370 | L3 | other / 自定义 | button.wb-preset-btn | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:384:11 |
+| DOM-01375 | L3 | other / 书脊颜色 | button.wb-swatch | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:488:48 |
+| DOM-01380 | L3 | other / 所有朋友通用 | button | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:510:11 |
+| DOM-01381 | L3 | other / 仅指定朋友生效 | button | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:511:11 |
+| DOM-01385 | L3 | other / {动态}蓝灯常驻 | button | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:633:11 |
+| DOM-01386 | L3 | other / {动态}绿灯关键词 | button | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:634:11 |
+| DOM-01390 | L3 | other / 全屏写 ↗ | button | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:647:11 |
+| DOM-01393 | L3 | other / 进阶规则（位置 · 权重 {动态} | summary | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:653:9 |
+| DOM-01400 | L3 | other / 移除关键词EXPR | button | worldbooks, worldbook-detail / paintChips | public/worldbooks.js:773:98 |
+| DOM-01402 | L3 | other / 所有朋友通用 | button | worldbooks, worldbook-detail / handleImportFile | public/worldbooks.js:977:11 |
+| DOM-01403 | L3 | other / 稍后指定朋友 | button.is-active | worldbooks, worldbook-detail / handleImportFile | public/worldbooks.js:978:11 |
+| DOM-01405 | L2 | other / {动态} | a.message-link | chat, chat-search, global-search / linkedMessageText | src/web/app/chat-actions.js:46:54 |
+| DOM-01407 | L2 | other / {动态}{动态} | button.search-result | chat, chat-search, global-search / render | src/web/app/chat-actions.js:106:21 |
+| DOM-01408 | L2 | other / 查看这条消息 | button.search-result | chat, chat-search, global-search / render | src/web/app/chat-actions.js:109:33 |
+| DOM-01410 | L2 | other / {动态} | button.search-result.search-result--source | chat, chat-search, global-search / resultRow | src/web/app/chat-actions.js:132:74 |
+| DOM-01415 | L4 | other / 清除搜索 | button.search-clear[data-action="clear-list-search"] | global-search / renderGlobalSearch | src/web/app/chat-actions.js:211:255 |
+| DOM-01416 | L4 | header-text / 取消 | button.nav-text[data-action="cancel-global-search"] | global-search / renderGlobalSearch | src/web/app/chat-actions.js:211:385 |
+| DOM-01418 | L4 | list-row / {动态}{动态} | button.cell[data-nav="role"] | global-search / renderGlobalSearch | src/web/app/chat-actions.js:211:569 |
+| DOM-01424 | L2 | other / 清除搜索 | button.search-clear[data-action="clear-chat-search"] | chat-search / renderChatSearch | src/web/app/chat-actions.js:215:240 |
+| DOM-01426 | L2 | other / {动态} | button | chat-search / renderChatSearch | src/web/app/chat-actions.js:215:757 |
+| DOM-01427 | L2 | other / {动态} 清除 | button.chat-search-reset | chat-search / renderChatSearch | src/web/app/chat-actions.js:215:961 |
+| DOM-01429 | L2 | other / EXPR | button.message-quote.quote-unavailable | chat, chat-search, global-search / renderMessageQuote | src/web/app/chat-actions.js:342:28 |
+| DOM-01432 | L2 | other / 取消引用 | button[data-action="clear-quote"] | chat, chat-search, global-search / renderMessageQuote | src/web/app/chat-actions.js:353:71 |
+| DOM-01433 | L2 | other / EXPR | button.message-quote | chat, chat-search, global-search / renderMessageQuote | src/web/app/chat-actions.js:354:13 |
+| DOM-01437 | L2 | other / {动态}{动态} | button | chat, chat-search, global-search / topMenu | src/web/app/chat-actions.js:389:155 |
+| DOM-01439 | L2 | other / 转发 | button[data-action="forward-selected"] | chat, chat-search, global-search / renderMessageSelection | src/web/app/chat-actions.js:488:55 |
+| DOM-01440 | L2 | danger / 删除 | button.danger[data-action="delete-selected"] | chat, chat-search, global-search / renderMessageSelection | src/web/app/chat-actions.js:488:170 |
+| DOM-01456 | L2 | other / {动态} | button | chat, chat-search, global-search / messageMenu | src/web/app/chat-actions.js:734:144 |
+| DOM-01458 | L2 | other / {动态} | button.forward-entry-image | chat, chat-search, global-search / renderForwardEntries | src/web/app/chat-actions.js:780:44 |
+| DOM-01459 | L2 | other /  | button.forward-entry-image | chat, chat-search, global-search / renderForwardEntries | src/web/app/chat-actions.js:780:190 |
+| DOM-01461 | L2 | other / {动态}{动态}″ | button.forward-entry-voice | chat, chat-search, global-search / renderForwardEntries | src/web/app/chat-actions.js:781:40 |
+| DOM-01462 | L2 | other / 聊天记录 · {动态}条 {动态} | button.forward-entry-nested | chat, chat-search, global-search / renderForwardEntries | src/web/app/chat-actions.js:781:418 |
+| DOM-01468 | L2 | close/cancel / 关闭图片 | button.lightbox-close | chat, profile, stickers / lightbox | src/web/app/media-upload.js:332:233 |
+| DOM-01470 | L2 | other / 转发 | button | chat, profile, stickers / lightbox | src/web/app/media-upload.js:332:429 |
+| DOM-01471 | L2 | other / 收藏 | button | chat, profile, stickers / lightbox | src/web/app/media-upload.js:332:481 |
+| DOM-01472 | L2 | other / 保存原图 | button.image-save | chat, profile, stickers / lightbox | src/web/app/media-upload.js:332:534 |
+| DOM-01478 | L3 | other / 试穿EXPR | button.skin-swatch[data-action="skin-preview"] | skins / renderSkins | src/web/app/settings-pages.js:58:15 |
+| DOM-01481 | L3 | other / {动态}当前正在使用「{动态}」 | button.skin-cta-btn.is-current | skins / renderSkins | src/web/app/settings-pages.js:72:10 |
+| DOM-01482 | L3 | other / 应用「{动态}」 | button.skin-cta-btn.is-apply[data-action="skin-apply"] | skins / renderSkins | src/web/app/settings-pages.js:74:12 |
+| DOM-01483 | L3 | other / 激活EXPR | button.skin-cta-btn.is-activate | skins / renderSkins | src/web/app/settings-pages.js:75:12 |
+| DOM-01492 | L3 | tab / 我的皮肤 ( ) | button.skin-dock-tab[data-action="skin-tab-mine"] | skins / renderSkins | src/web/app/settings-pages.js:100:13 |
+| DOM-01493 | L3 | tab / 皮肤市场 ( ) | button.skin-dock-tab[data-action="skin-tab-market"] | skins / renderSkins | src/web/app/settings-pages.js:101:13 |
+| DOM-01495 | L3 | other / 复制本机设备码 | button.skin-copy-btn | settings, profile, skins, about, role-config, contact-settings, contact-permissions / activateSkin | src/web/app/settings-pages.js:187:106 |
+| DOM-01504 | L3 | danger / 结束状态 | button.cell.centered-cell.danger[data-action="end-status"] | status / renderStatus | src/web/app/settings-pages.js:220:582 |
+| DOM-01506 | L3 | list-row / {动态} | button.cell.status-history-row | status-history / renderStatusHistory | src/web/app/settings-pages.js:224:167 |
+| DOM-01511 | L3 | other / 取消设置状态 | button.status-dismiss[data-action="cancel-status"] | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:117 |
+| DOM-01515 | L3 | other / {动态}{动态} | button.status-selected[data-action="choose-status"] | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:396 |
+| DOM-01522 | L3 | other / 就这样 | button.status-save | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:1034 |
+| DOM-01525 | L3 | other / 取消设置状态 | button.status-dismiss[data-action="cancel-status"] | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:85 |
+| DOM-01526 | L3 | other / 历史 | button.status-history-entry[data-action="status-history"] | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:200 |
+| DOM-01530 | L3 | other / EXPR | button.status-tile | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:526 |
+| DOM-01533 | L3 | other / 重试 | button.keepalive-action-btn | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:273:228 |
+| DOM-01534 | L3 | other / 发一条测试提醒 | button.keepalive-action-btn | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:280:58 |
+| DOM-01535 | L3 | other / {动态} | button.keepalive-action-btn | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:282:31 |
+| DOM-01539 | L3 | switch-button /  | input.switch | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:291:87 |
+| DOM-01546 | L3 | other / {动态} | button.keepalive-action-btn | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:296:154 |
+| DOM-01548 | L3 | switch-button /  | input.switch | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:299:91 |
+| DOM-01550 | L3 | other / 后台运行设置与提醒测试 | summary | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:300:133 |
+| DOM-01552 | L3 | switch-button /  | input.switch | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:311:9 |
+| DOM-01559 | L3 | other / {动态} | button.keepalive-action-btn.web-notify-test-btn | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:382:123 |
+| DOM-01560 | L3 | other / {动态} | button.web-notify-test-btn | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:383:69 |
+| DOM-01562 | L3 | switch-button /  | input.switch | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:384:125 |
+| DOM-01565 | L3 | switch-button /  | input.switch | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:385:126 |
+| DOM-01568 | L3 | other / 收不到提醒？排查与测试 | summary | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:386:78 |
+| DOM-01572 | L3 | list-row / 消息提醒 | button.cell.plain-cell[data-nav="web-notifications"] | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:455:371 |
+| DOM-01574 | L3 | list-row / 退出登录 | button.cell.centered-cell[data-action="logout"] | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:455:735 |
+| DOM-01581 | L3 | list-row / {动态} | button.cell.plain-cell | status, settings, web-notifications, role-config, contact-settings, profile, profile-more / plainCell | src/web/app/settings-pages.js:478:63 |
+| DOM-01582 | L3 | switch-button / {动态} | button.cell.plain-cell | contact-settings, contact-permissions / toggleCell | src/web/app/settings-pages.js:479:60 |
+| DOM-01587 | L3 | danger / 删除角色 | button.cell.centered-cell.danger[data-action="delete-role"] | role-config / renderRoleConfig | src/web/app/settings-pages.js:483:1065 |
+| DOM-01591 | L3 | danger / 删除联系人 | button.cell.centered-cell.danger[data-action="delete-role"] | contact-settings / renderContactSettings | src/web/app/settings-pages.js:484:542 |
+| DOM-01601 | L3 | list-row / {动态}{动态} | button.cell[data-nav="contact-permissions"] | blacklist / renderBlacklist | src/web/app/settings-pages.js:492:120 |
+| DOM-01605 | L3 | list-row / 头像 | button.cell.plain-cell.profile-avatar-row[data-action="profile-avatar"] | profile / renderProfile | src/web/app/settings-pages.js:495:130 |
+| DOM-01609 | L3 | secondary / 选择头像 | button.secondary-btn.block-btn | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:500:194 |
+| DOM-01610 | L3 | secondary / 移除头像 | button.secondary-btn.block-btn | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:500:280 |
+| DOM-01614 | L3 | secondary / 复制完整体检单 | button.secondary-btn | settings, profile, skins, about, role-config, contact-settings, contact-permissions / openConnectionDiagnostics | src/web/app/settings-pages.js:554:64 |
+| DOM-01616 | L3 | list-row / 安卓 App 更新 | a.cell.plain-cell | about / renderAbout | src/web/app/settings-pages.js:616:59 |
+| DOM-01617 | L3 | list-row / 源代码 | a.cell.plain-cell | about / renderAbout | src/web/app/settings-pages.js:617:22 |
+| DOM-01619 | L3 | list-row / 连接诊断 | button.cell.plain-cell[data-action="connection-diagnostics"] | about / renderAbout | src/web/app/settings-pages.js:630:7 |
+| DOM-01623 | L3 | other / 下载随包许可 | a | about / renderAbout | src/web/app/settings-pages.js:642:92 |
+| DOM-01629 | L3 | secondary / 从相册选择 | #pick-chat-background | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:674:68 |
+| DOM-01630 | L3 | secondary / 恢复默认背景 | #clear-chat-background | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:674:162 |
+| DOM-01634 | L3 | other / 上传头像 | #pick-avatar | settings, profile, skins, about, role-config, contact-settings, contact-permissions / avatarForm | src/web/app/settings-pages.js:716:40 |
+| DOM-01636 | L3 | other / 移除头像 | #remove-avatar | settings, profile, skins, about, role-config, contact-settings, contact-permissions / avatarForm | src/web/app/settings-pages.js:716:270 |
+| DOM-01644 | L3 | other / 上传朋友圈背景图 | #pick-role-cover | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:787:104 |
+| DOM-01650 | L3 | other / {动态} | button | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:794:8 |
+| DOM-01651 | L3 | other / 不使用人设卡 | button | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:795:8 |
+| DOM-01668 | L3 | secondary / 刷新音色 | #role-voice-refresh | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:883:457 |
+| DOM-01676 | L3 | other / 联系节奏微调（一般保持默认即可） | summary | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:917:635 |
+| DOM-01678 | L2 | other / {动态} | button.message-speech | chat / speechIndicator | src/web/app/voice-session.js:15:13 |
+| DOM-01682 | L2 | other / 重试 | button | chat / renderVoiceTranscript | src/web/app/voice-session.js:29:106 |
+| DOM-01689 | L2 | other / 取消 | button | chat / openVoiceConfirm | src/web/app/voice-session.js:274:597 |
+| DOM-01690 | L2 | other / 改发原语音 | button | chat / openVoiceConfirm | src/web/app/voice-session.js:274:648 |
+| DOM-01691 | L2 | other / 确认发送 | button | chat / openVoiceConfirm | src/web/app/voice-session.js:274:704 |
 
 ## 全部输入、文本框、原生选择、隐藏值、开关、上传
 
@@ -1444,19 +1442,19 @@
 | DOM-00692 | L3 | textarea / {动态} | textarea | role-config:basic / field | public/life-basic.js:50:65 |
 | DOM-00693 | L3 | input:checkbox /  | input | role-config:basic / region | public/life-basic.js:58:77 |
 | DOM-00708 | L3 | input:range / 图片缩放 | input | profile, role-config / pick | public/life-crop.js:92:11 |
-| DOM-00720 | L3 | input:checkbox / 开启日程 | input | role-config, life-workbench / scheduleCard | public/life-ui.js:90:41 |
-| DOM-00739 | L3 | input:checkbox /  | input | role-config, life-workbench / outreachSetting | public/life-ui.js:202:96 |
-| DOM-00740 | L3 | textarea / {动态} | textarea | role-config, life-workbench / outreachSetting | public/life-ui.js:203:86 |
-| DOM-00741 | L3 | input:dynamic /  | input | role-config, life-workbench / outreachSetting | public/life-ui.js:206:87 |
-| DOM-00744 | L3 | input:checkbox / 开启主动信息 | input | role-config, life-workbench / interactionCard | public/life-ui.js:222:41 |
-| DOM-00747 | L3 | input:checkbox /  | input | role-config, life-workbench / interactionCard | public/life-ui.js:230:11 |
-| DOM-00757 | L3 | input:checkbox /  | input | role-config, life-workbench / photoCard | public/life-ui.js:283:69 |
-| DOM-00767 | L3 | input:checkbox /  | input | role-config, life-workbench / toggle | public/life-ui.js:380:7 |
-| DOM-00770 | L3 | input:checkbox / 开启自动发圈 | input | role-config, life-workbench / momentsCard | public/life-ui.js:398:41 |
-| DOM-00771 | L3 | input:number / 条 | input | role-config, life-workbench / momentsCard | public/life-ui.js:403:44 |
-| DOM-00772 | L3 | input:checkbox /  | input | role-config, life-workbench / momentsCard | public/life-ui.js:407:68 |
-| DOM-00778 | L3 | input:text / 评论内容 | input | role-config, life-workbench / momentsCard | public/life-ui.js:429:11 |
-| DOM-00800 | L3 | input:number / page | input[name="page"] | role-config, life-workbench / perform | public/life-ui.js:584:73 |
+| DOM-00720 | L3 | input:checkbox / 开启日程 | input | role-config, life-workbench / scheduleCard | public/life-ui.js:91:41 |
+| DOM-00739 | L3 | input:checkbox /  | input | role-config, life-workbench / outreachSetting | public/life-ui.js:205:96 |
+| DOM-00740 | L3 | textarea / {动态} | textarea | role-config, life-workbench / outreachSetting | public/life-ui.js:206:86 |
+| DOM-00741 | L3 | input:dynamic /  | input | role-config, life-workbench / outreachSetting | public/life-ui.js:209:87 |
+| DOM-00744 | L3 | input:checkbox / 开启主动信息 | input | role-config, life-workbench / interactionCard | public/life-ui.js:225:41 |
+| DOM-00747 | L3 | input:checkbox /  | input | role-config, life-workbench / interactionCard | public/life-ui.js:233:11 |
+| DOM-00757 | L3 | input:checkbox /  | input | role-config, life-workbench / photoCard | public/life-ui.js:286:69 |
+| DOM-00767 | L3 | input:checkbox /  | input | role-config, life-workbench / toggle | public/life-ui.js:383:7 |
+| DOM-00770 | L3 | input:checkbox / 开启自动发圈 | input | role-config, life-workbench / momentsCard | public/life-ui.js:401:41 |
+| DOM-00771 | L3 | input:number / 条 | input | role-config, life-workbench / momentsCard | public/life-ui.js:406:44 |
+| DOM-00772 | L3 | input:checkbox /  | input | role-config, life-workbench / momentsCard | public/life-ui.js:410:68 |
+| DOM-00778 | L3 | input:text / 评论内容 | input | role-config, life-workbench / momentsCard | public/life-ui.js:432:11 |
+| DOM-00800 | L3 | input:number / page | input[name="page"] | role-config, life-workbench / perform | public/life-ui.js:587:73 |
 | DOM-00804 | L3 | input:dynamic / EXPR | input | engine-home, providers / input | public/model-settings.js:101:126 |
 | DOM-00805 | L3 | input:radio / EXPR | input | engine-home, providers / markup | public/model-settings.js:123:243 |
 | DOM-00818 | L3 | select / protocol | select[name="protocol"] | engine-home, providers / protocolField | public/model-settings.js:332:74 |
@@ -1492,83 +1490,83 @@
 | DOM-01063 | L3 | input:radio / repeat | input[name="repeat"] | role-reminders, engine-module:scheduler / openEditor | public/reminder-ui.js:189:160 |
 | DOM-01065 | L3 | input:checkbox / weekday | input[name="weekday"] | role-reminders, engine-module:scheduler / openEditor | public/reminder-ui.js:192:178 |
 | DOM-01068 | L3 | input:number / hours | input[name="hours"] | role-reminders, engine-module:scheduler / openEditor | public/reminder-ui.js:193:101 |
-| DOM-01072 | L3 | input:hidden / sleepProfile | input[name="sleepProfile"] | role-config:schedule, role-schedule / renderSleepProfile | public/schedule-ui.js:14:83 |
-| DOM-01078 | L3 | textarea / EXPR | textarea | role-config:schedule, role-schedule / input | public/schedule-ui.js:35:266 |
-| DOM-01079 | L3 | input:dynamic / EXPR | input | role-config:schedule, role-schedule / input | public/schedule-ui.js:35:379 |
-| DOM-01080 | L3 | input:checkbox / EXPR | input.switch | role-config:schedule, role-schedule / check | public/schedule-ui.js:37:85 |
-| DOM-01127 | L3 | input:checkbox / seasons | input[name="seasons"] | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:90:326 |
-| DOM-01129 | L3 | input:file /  | #schedule-image-file | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:90:667 |
-| DOM-01138 | L3 | textarea / EXPR | textarea | role-config:schedule, role-schedule / row | public/schedule-ui.js:200:9 |
-| DOM-01152 | L3 | input:file /  | #sticker-file | stickers, role-stickers / render | public/stickers.js:8:997 |
-| DOM-01154 | L3 | textarea / meaning | textarea[name="meaning"] | stickers, role-stickers / openDetail | public/stickers.js:13:242 |
-| DOM-01155 | L3 | input:text / tags | input[name="tags"] | stickers, role-stickers / openDetail | public/stickers.js:13:370 |
-| DOM-01156 | L3 | textarea / usage | textarea[name="usage"] | stickers, role-stickers / openDetail | public/stickers.js:13:492 |
-| DOM-01216 | L3 | input:search / 搜索日志 | #usage-search | engine-usage / logsBody | public/usage-ui.js:178:76 |
-| DOM-01270 | L3 | input:search / 搜索音色 | #vw-search | voice-warehouse / render | public/voice-warehouse.js:212:37 |
-| DOM-01279 | L3 | input:text / voiceId | #vw-add-voice-id | voice-warehouse / openAddSheet | public/voice-warehouse.js:437:87 |
-| DOM-01281 | L3 | input:text / name | #vw-add-voice-name | voice-warehouse / openAddSheet | public/voice-warehouse.js:438:88 |
-| DOM-01290 | L3 | input:text / voiceId | #vw-edit-voice-id | voice-warehouse / openEditSheet | public/voice-warehouse.js:594:85 |
-| DOM-01292 | L3 | input:text / name | #vw-edit-voice-name | voice-warehouse / openEditSheet | public/voice-warehouse.js:595:86 |
-| DOM-01295 | L3 | input:file /  | input | role-config:wardrobe / open | public/wardrobe-import.js:60:7 |
-| DOM-01302 | L3 | textarea / 穿搭描述 | textarea | role-config:wardrobe / addRow | public/wardrobe-import.js:117:120 |
-| DOM-01303 | L3 | input:checkbox / {动态} | input | role-config:wardrobe / addRow | public/wardrobe-import.js:119:108 |
-| DOM-01322 | L3 | input:text / 输入模拟聊天内容 | input.wb-tester-input | worldbooks, worldbook-detail / renderTesterBox | public/worldbooks.js:149:7 |
-| DOM-01325 | L3 | input:file /  | #wb-import-file | worldbooks / renderShelf | public/worldbooks.js:161:24 |
-| DOM-01344 | L3 | input:search / 搜索世界书 | #wb-search | worldbooks / renderShelf | public/worldbooks.js:225:86 |
-| DOM-01368 | L3 | input:checkbox / enabled | input[name="enabled"] | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:376:40 |
-| DOM-01373 | L3 | input:number / tokenBudget | input[name="tokenBudget"] | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:387:11 |
-| DOM-01374 | L3 | input:number / scanDepth | input[name="scanDepth"] | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:394:9 |
-| DOM-01375 | L3 | input:checkbox / recursive | input[name="recursive"] | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:398:40 |
-| DOM-01376 | L3 | input:checkbox / affectMoments | input[name="affectMoments"] | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:402:40 |
-| DOM-01378 | L3 | input:checkbox / roleIds | input[name="roleIds"] | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:490:55 |
-| DOM-01379 | L3 | input:text / name | input[name="name"] | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:496:9 |
-| DOM-01380 | L3 | input:text / description | input[name="description"] | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:500:9 |
-| DOM-01381 | L3 | input:hidden / accent | input[name="accent"] | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:505:9 |
-| DOM-01384 | L3 | input:hidden / scope | input[name="scope"] | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:513:9 |
-| DOM-01385 | L3 | textarea / 设定内容 | textarea | worldbooks, worldbook-detail / openWriter | public/worldbooks.js:583:32 |
-| DOM-01386 | L3 | input:text / title | input[name="title"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:628:9 |
-| DOM-01389 | L3 | input:hidden / constant | input[name="constant"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:636:9 |
-| DOM-01390 | L3 | input:hidden / keywordChips | input[name="keywordChips"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:640:11 |
-| DOM-01391 | L3 | textarea / keys | textarea.wb-key-input[name="keys"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:641:11 |
-| DOM-01393 | L3 | textarea / content | textarea.wb-textarea[name="content"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:649:9 |
-| DOM-01396 | L3 | input:number / order | input[name="order"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:662:13 |
-| DOM-01397 | L3 | input:checkbox / caseSensitive | input[name="caseSensitive"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:674:44 |
-| DOM-01398 | L3 | textarea / secondaryKeys | textarea.wb-key-input[name="secondaryKeys"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:681:13 |
-| DOM-01399 | L3 | input:checkbox / allowInbound | input[name="allowInbound"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:685:44 |
-| DOM-01400 | L3 | input:checkbox / allowOutbound | input[name="allowOutbound"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:689:44 |
-| DOM-01403 | L3 | input:text / name | input[name="name"] | worldbooks, worldbook-detail / handleImportFile | public/worldbooks.js:972:9 |
-| DOM-01406 | L3 | input:hidden / scope | input[name="scope"] | worldbooks, worldbook-detail / handleImportFile | public/worldbooks.js:980:9 |
-| DOM-01416 | L3 | input:search / 搜索联系人、聊天记录、朋友圈、收藏和记忆 | #list-search | global-search / renderGlobalSearch | src/web/app/chat-actions.js:211:103 |
-| DOM-01425 | L2 | input:search / 搜索聊天内容 | #chat-search | chat-search / renderChatSearch | src/web/app/chat-actions.js:215:114 |
-| DOM-01443 | L2 | input:radio / targetRoleId | input[name="targetRoleId"] | chat, chat-search, global-search / forwardMessages | src/web/app/chat-actions.js:512:202 |
-| DOM-01446 | L2 | input:radio / mode | input[name="mode"] | chat, chat-search, global-search / forwardMessages | src/web/app/chat-actions.js:514:173 |
-| DOM-01447 | L2 | input:radio / mode | input[name="mode"] | chat, chat-search, global-search / forwardMessages | src/web/app/chat-actions.js:514:295 |
-| DOM-01453 | L2 | input:checkbox / EXPR | input | chat, chat-search, global-search / option | src/web/app/chat-actions.js:681:121 |
-| DOM-01456 | L2 | textarea / content | textarea[name="content"] | chat, chat-search, global-search / edit | src/web/app/chat-actions.js:683:9 |
-| DOM-01475 | L2 | input:radio / targetRoleId | input[name="targetRoleId"] | chat, profile, stickers / forward.onclick | src/web/app/media-upload.js:384:269 |
-| DOM-01482 | L3 | input:radio / appearance-skin | input[name="appearance-skin"] | skins / renderSkins | src/web/app/settings-pages.js:69:39 |
-| DOM-01516 | L3 | input:hidden / preset | input[name="preset"] | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:321 |
-| DOM-01519 | L3 | textarea / description | textarea[name="description"] | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:617 |
-| DOM-01541 | L3 | input:checkbox /  | input.switch | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:291:87 |
-| DOM-01550 | L3 | input:checkbox /  | input.switch | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:299:91 |
-| DOM-01554 | L3 | input:checkbox /  | input.switch | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:311:9 |
-| DOM-01564 | L3 | input:checkbox /  | input.switch | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:384:125 |
-| DOM-01567 | L3 | input:checkbox /  | input.switch | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:385:126 |
-| DOM-01613 | L3 | input:file /  | input | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:500:421 |
-| DOM-01614 | L3 | input:text / patText | input[name="patText"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileField | src/web/app/settings-pages.js:535:55 |
-| DOM-01633 | L3 | input:file /  | #chat-background-file | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:674:258 |
-| DOM-01637 | L3 | input:file / {动态} | #avatar-file | settings, profile, skins, about, role-config, contact-settings, contact-permissions / avatarForm | src/web/app/settings-pages.js:716:176 |
-| DOM-01640 | L3 | input:radio / gender | input[name="gender"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileGender | src/web/app/settings-pages.js:773:217 |
-| DOM-01643 | L3 | input:text / patText | input[name="patText"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:786:7 |
-| DOM-01648 | L3 | input:hidden / cover | input[name="cover"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:787:255 |
-| DOM-01649 | L3 | input:file /  | #role-cover-file | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:787:311 |
-| DOM-01651 | L3 | input:hidden / rolePersonaId | input[name="rolePersonaId"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:793:35 |
-| DOM-01656 | L3 | input:checkbox / momentsAutoEnabled | input[name="momentsAutoEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:797:129 |
-| DOM-01659 | L3 | input:checkbox / outreachEnabled | input[name="outreachEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:798:128 |
-| DOM-01666 | L3 | input:checkbox / voiceEnabled | input[name="voiceEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:883:101 |
-| DOM-01673 | L3 | input:checkbox / outreachEnabled | input[name="outreachEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:917:110 |
-| DOM-01676 | L3 | input:checkbox / momentsAutoEnabled | input[name="momentsAutoEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:917:301 |
-| DOM-01689 | L2 | textarea / 确认发送的文字 | textarea.voice-confirm-text | chat / openVoiceConfirm | src/web/app/voice-session.js:274:409 |
+| DOM-01070 | L3 | input:hidden / sleepProfile | input[name="sleepProfile"] | role-config:schedule, role-schedule / renderSleepProfile | public/schedule-ui.js:14:83 |
+| DOM-01076 | L3 | textarea / EXPR | textarea | role-config:schedule, role-schedule / input | public/schedule-ui.js:35:266 |
+| DOM-01077 | L3 | input:dynamic / EXPR | input | role-config:schedule, role-schedule / input | public/schedule-ui.js:35:379 |
+| DOM-01078 | L3 | input:checkbox / EXPR | input.switch | role-config:schedule, role-schedule / check | public/schedule-ui.js:37:85 |
+| DOM-01125 | L3 | input:checkbox / seasons | input[name="seasons"] | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:90:326 |
+| DOM-01127 | L3 | input:file /  | #schedule-image-file | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:90:667 |
+| DOM-01136 | L3 | textarea / EXPR | textarea | role-config:schedule, role-schedule / row | public/schedule-ui.js:200:9 |
+| DOM-01150 | L3 | input:file /  | #sticker-file | stickers, role-stickers / render | public/stickers.js:8:997 |
+| DOM-01152 | L3 | textarea / meaning | textarea[name="meaning"] | stickers, role-stickers / openDetail | public/stickers.js:13:242 |
+| DOM-01153 | L3 | input:text / tags | input[name="tags"] | stickers, role-stickers / openDetail | public/stickers.js:13:370 |
+| DOM-01154 | L3 | textarea / usage | textarea[name="usage"] | stickers, role-stickers / openDetail | public/stickers.js:13:492 |
+| DOM-01214 | L3 | input:search / 搜索日志 | #usage-search | engine-usage / logsBody | public/usage-ui.js:178:76 |
+| DOM-01268 | L3 | input:search / 搜索音色 | #vw-search | voice-warehouse / render | public/voice-warehouse.js:212:37 |
+| DOM-01277 | L3 | input:text / voiceId | #vw-add-voice-id | voice-warehouse / openAddSheet | public/voice-warehouse.js:437:87 |
+| DOM-01279 | L3 | input:text / name | #vw-add-voice-name | voice-warehouse / openAddSheet | public/voice-warehouse.js:438:88 |
+| DOM-01288 | L3 | input:text / voiceId | #vw-edit-voice-id | voice-warehouse / openEditSheet | public/voice-warehouse.js:594:85 |
+| DOM-01290 | L3 | input:text / name | #vw-edit-voice-name | voice-warehouse / openEditSheet | public/voice-warehouse.js:595:86 |
+| DOM-01293 | L3 | input:file /  | input | role-config:wardrobe / open | public/wardrobe-import.js:60:7 |
+| DOM-01300 | L3 | textarea / 穿搭描述 | textarea | role-config:wardrobe / addRow | public/wardrobe-import.js:117:120 |
+| DOM-01301 | L3 | input:checkbox / {动态} | input | role-config:wardrobe / addRow | public/wardrobe-import.js:119:108 |
+| DOM-01320 | L3 | input:text / 输入模拟聊天内容 | input.wb-tester-input | worldbooks, worldbook-detail / renderTesterBox | public/worldbooks.js:149:7 |
+| DOM-01323 | L3 | input:file /  | #wb-import-file | worldbooks / renderShelf | public/worldbooks.js:161:24 |
+| DOM-01342 | L3 | input:search / 搜索世界书 | #wb-search | worldbooks / renderShelf | public/worldbooks.js:225:86 |
+| DOM-01366 | L3 | input:checkbox / enabled | input[name="enabled"] | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:376:40 |
+| DOM-01371 | L3 | input:number / tokenBudget | input[name="tokenBudget"] | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:387:11 |
+| DOM-01372 | L3 | input:number / scanDepth | input[name="scanDepth"] | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:394:9 |
+| DOM-01373 | L3 | input:checkbox / recursive | input[name="recursive"] | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:398:40 |
+| DOM-01374 | L3 | input:checkbox / affectMoments | input[name="affectMoments"] | worldbooks, worldbook-detail / openGlobalSettings | public/worldbooks.js:402:40 |
+| DOM-01376 | L3 | input:checkbox / roleIds | input[name="roleIds"] | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:490:55 |
+| DOM-01377 | L3 | input:text / name | input[name="name"] | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:496:9 |
+| DOM-01378 | L3 | input:text / description | input[name="description"] | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:500:9 |
+| DOM-01379 | L3 | input:hidden / accent | input[name="accent"] | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:505:9 |
+| DOM-01382 | L3 | input:hidden / scope | input[name="scope"] | worldbooks, worldbook-detail / openBookModal | public/worldbooks.js:513:9 |
+| DOM-01383 | L3 | textarea / 设定内容 | textarea | worldbooks, worldbook-detail / openWriter | public/worldbooks.js:583:32 |
+| DOM-01384 | L3 | input:text / title | input[name="title"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:628:9 |
+| DOM-01387 | L3 | input:hidden / constant | input[name="constant"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:636:9 |
+| DOM-01388 | L3 | input:hidden / keywordChips | input[name="keywordChips"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:640:11 |
+| DOM-01389 | L3 | textarea / keys | textarea.wb-key-input[name="keys"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:641:11 |
+| DOM-01391 | L3 | textarea / content | textarea.wb-textarea[name="content"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:649:9 |
+| DOM-01394 | L3 | input:number / order | input[name="order"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:662:13 |
+| DOM-01395 | L3 | input:checkbox / caseSensitive | input[name="caseSensitive"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:674:44 |
+| DOM-01396 | L3 | textarea / secondaryKeys | textarea.wb-key-input[name="secondaryKeys"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:681:13 |
+| DOM-01397 | L3 | input:checkbox / allowInbound | input[name="allowInbound"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:685:44 |
+| DOM-01398 | L3 | input:checkbox / allowOutbound | input[name="allowOutbound"] | worldbooks, worldbook-detail / openEntryModal | public/worldbooks.js:689:44 |
+| DOM-01401 | L3 | input:text / name | input[name="name"] | worldbooks, worldbook-detail / handleImportFile | public/worldbooks.js:972:9 |
+| DOM-01404 | L3 | input:hidden / scope | input[name="scope"] | worldbooks, worldbook-detail / handleImportFile | public/worldbooks.js:980:9 |
+| DOM-01414 | L3 | input:search / 搜索联系人、聊天记录、朋友圈、收藏和记忆 | #list-search | global-search / renderGlobalSearch | src/web/app/chat-actions.js:211:103 |
+| DOM-01423 | L2 | input:search / 搜索聊天内容 | #chat-search | chat-search / renderChatSearch | src/web/app/chat-actions.js:215:114 |
+| DOM-01441 | L2 | input:radio / targetRoleId | input[name="targetRoleId"] | chat, chat-search, global-search / forwardMessages | src/web/app/chat-actions.js:512:202 |
+| DOM-01444 | L2 | input:radio / mode | input[name="mode"] | chat, chat-search, global-search / forwardMessages | src/web/app/chat-actions.js:514:173 |
+| DOM-01445 | L2 | input:radio / mode | input[name="mode"] | chat, chat-search, global-search / forwardMessages | src/web/app/chat-actions.js:514:295 |
+| DOM-01451 | L2 | input:checkbox / EXPR | input | chat, chat-search, global-search / option | src/web/app/chat-actions.js:681:121 |
+| DOM-01454 | L2 | textarea / content | textarea[name="content"] | chat, chat-search, global-search / edit | src/web/app/chat-actions.js:683:9 |
+| DOM-01473 | L2 | input:radio / targetRoleId | input[name="targetRoleId"] | chat, profile, stickers / forward.onclick | src/web/app/media-upload.js:384:269 |
+| DOM-01480 | L3 | input:radio / appearance-skin | input[name="appearance-skin"] | skins / renderSkins | src/web/app/settings-pages.js:69:39 |
+| DOM-01514 | L3 | input:hidden / preset | input[name="preset"] | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:321 |
+| DOM-01517 | L3 | textarea / description | textarea[name="description"] | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:617 |
+| DOM-01539 | L3 | input:checkbox /  | input.switch | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:291:87 |
+| DOM-01548 | L3 | input:checkbox /  | input.switch | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:299:91 |
+| DOM-01552 | L3 | input:checkbox /  | input.switch | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:311:9 |
+| DOM-01562 | L3 | input:checkbox /  | input.switch | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:384:125 |
+| DOM-01565 | L3 | input:checkbox /  | input.switch | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:385:126 |
+| DOM-01611 | L3 | input:file /  | input | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:500:421 |
+| DOM-01612 | L3 | input:text / patText | input[name="patText"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileField | src/web/app/settings-pages.js:535:55 |
+| DOM-01631 | L3 | input:file /  | #chat-background-file | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:674:258 |
+| DOM-01635 | L3 | input:file / {动态} | #avatar-file | settings, profile, skins, about, role-config, contact-settings, contact-permissions / avatarForm | src/web/app/settings-pages.js:716:176 |
+| DOM-01638 | L3 | input:radio / gender | input[name="gender"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileGender | src/web/app/settings-pages.js:773:217 |
+| DOM-01641 | L3 | input:text / patText | input[name="patText"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:786:7 |
+| DOM-01646 | L3 | input:hidden / cover | input[name="cover"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:787:255 |
+| DOM-01647 | L3 | input:file /  | #role-cover-file | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:787:311 |
+| DOM-01649 | L3 | input:hidden / rolePersonaId | input[name="rolePersonaId"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:793:35 |
+| DOM-01654 | L3 | input:checkbox / momentsAutoEnabled | input[name="momentsAutoEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:797:129 |
+| DOM-01657 | L3 | input:checkbox / outreachEnabled | input[name="outreachEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:798:128 |
+| DOM-01664 | L3 | input:checkbox / voiceEnabled | input[name="voiceEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:883:101 |
+| DOM-01671 | L3 | input:checkbox / outreachEnabled | input[name="outreachEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:917:110 |
+| DOM-01674 | L3 | input:checkbox / momentsAutoEnabled | input[name="momentsAutoEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:917:301 |
+| DOM-01687 | L2 | textarea / 确认发送的文字 | textarea.voice-confirm-text | chat / openVoiceConfirm | src/web/app/voice-session.js:274:409 |
 
 ## 全部表单标签、帮助、错误与提示模板
 
@@ -1646,10 +1644,10 @@
 | DOM-00649 | L4 |  | div.note-image-item | moments, ledger, favorites, moment-album / drawImages | public/features.js:1714:84 |
 | DOM-00657 | L4 | 钱包内为虚拟余额 · 记账本独立记录收支 | p.feature-bottom-note | services / renderServices | public/features.js:1862:386 |
 | DOM-00707 | L3 | {动态}{动态} | p.life-crop-hint | profile, role-config / pick | public/life-crop.js:89:9 |
-| DOM-00746 | L3 | {动态} | p.life-outreach-note | role-config, life-workbench / interactionCard | public/life-ui.js:227:9 |
-| DOM-00748 | L3 | 参考消息填 0 不带入聊天原文。人设、摘要和长期记忆仍按设置使用。 | p.section-note | role-config, life-workbench / interactionCard | public/life-ui.js:234:74 |
-| DOM-00794 | L3 | {动态} | p.life-error | role-config, life-workbench / render | public/life-ui.js:476:29 |
-| DOM-00795 | L3 | {动态}重试 | p.life-error | role-config, life-workbench / render | public/life-ui.js:477:22 |
+| DOM-00746 | L3 | {动态} | p.life-outreach-note | role-config, life-workbench / interactionCard | public/life-ui.js:230:9 |
+| DOM-00748 | L3 | 参考消息填 0 不带入聊天原文。人设、摘要和长期记忆仍按设置使用。 | p.section-note | role-config, life-workbench / interactionCard | public/life-ui.js:237:74 |
+| DOM-00794 | L3 | {动态} | p.life-error | role-config, life-workbench / render | public/life-ui.js:479:29 |
+| DOM-00795 | L3 | {动态}重试 | p.life-error | role-config, life-workbench / render | public/life-ui.js:480:22 |
 | DOM-00806 | L3 | {动态} | p.small-note | engine-home, providers / markup | public/model-settings.js:123:362 |
 | DOM-00821 | L3 | {动态} | p.provider-nokey-note | engine-home, providers / localAccessMarkup | public/model-settings.js:339:13 |
 | DOM-00827 | L3 | 要继续保存刷新前输入的密钥，请重新填写 API Key。 | p.provider-key-note | engine-home, providers / sourceCard | public/model-settings.js:351:9 |
@@ -1686,103 +1684,103 @@
 | DOM-01066 | L3 | 每隔多少小时 | label.form-field | role-reminders, engine-module:scheduler / openEditor | public/reminder-ui.js:193:7 |
 | DOM-01067 | L3 | 每隔多少小时 | span.field-label | role-reminders, engine-module:scheduler / openEditor | public/reminder-ui.js:193:62 |
 | DOM-01069 | L3 | 按屁屁机时区 {动态}执行。 {动态} | p.small-note | role-reminders, engine-module:scheduler / openEditor | public/reminder-ui.js:194:7 |
-| DOM-01074 | L3 | {动态} | p.page-note | profile / note | public/schedule-ui.js:33:18 |
-| DOM-01076 | L3 | {动态} | label.form-field | role-config:schedule, role-schedule / input | public/schedule-ui.js:35:175 |
-| DOM-01077 | L3 | {动态} | span.field-label | role-config:schedule, role-schedule / input | public/schedule-ui.js:35:201 |
-| DOM-01111 | L3 | 上次生成失败：{动态}{动态} | div.schedule-error | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:569 |
-| DOM-01119 | L3 | {动态}{动态} | div.schedule-error | role-config:schedule, role-schedule / render | public/schedule-ui.js:71:576 |
-| DOM-01120 | L3 | 正在处理，请稍候… | p.page-note | role-config:schedule, role-schedule / render | public/schedule-ui.js:71:676 |
-| DOM-01125 | L3 |  | p.schedule-wardrobe-error | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:75:235 |
-| DOM-01128 | L3 | 识别结果可继续编辑，保存后才加入衣柜。 | #schedule-image-status | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:90:582 |
-| DOM-01135 | L3 | {动态} | p.life-error | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:183:73 |
-| DOM-01157 | L4 | {动态} | p.sticker-semantic-error | stickers, role-stickers / openDetail | public/stickers.js:13:606 |
-| DOM-01159 | L3 | {动态} | p.storage-note | storage / cleanup | public/storage-ui.js:24:51 |
-| DOM-01160 | L3 | {动态}{动态}{动态} | p.storage-note | storage / cleanup | public/storage-ui.js:24:224 |
-| DOM-01161 | L3 | {动态} | p.page-note | storage / render | public/storage-ui.js:26:75 |
-| DOM-01166 | L3 | 从消息发送时间起计算。升级前的旧消息从完成整理时起计算。 | p.storage-note | storage / render | public/storage-ui.js:29:343 |
-| DOM-01167 | L3 | 这里设置聊天图片和语音原件保留多久。改短后，超过期限的原件会永久删除。 | p.storage-note | storage / render | public/storage-ui.js:29:399 |
-| DOM-01169 | L3 | 正在更新存储空间… | p.storage-note | storage / render | public/storage-ui.js:29:670 |
-| DOM-01170 | L3 | {动态} | p.storage-error | storage / render | public/storage-ui.js:29:721 |
-| DOM-01174 | L3 | {动态} | p.storage-note | storage / render | public/storage-ui.js:30:246 |
-| DOM-01175 | L3 | 正在更新空间大小… | p.storage-note | storage / render | public/storage-ui.js:30:353 |
-| DOM-01178 | L3 | 正在读取本机缓存… | p.storage-note | storage / render | public/storage-ui.js:31:229 |
-| DOM-01179 | L3 | 只清这台手机上的临时副本，聊天记录和原件都会保留。 | p.storage-note | storage / render | public/storage-ui.js:31:268 |
-| DOM-01180 | L3 | {动态} | p.storage-error | storage / render | public/storage-ui.js:31:336 |
-| DOM-01187 | L3 | {动态} | p.storage-note | storage / render | public/storage-ui.js:33:170 |
-| DOM-01188 | L3 | 文字资料大小：{动态}→ {动态} | p.storage-note | storage / render | public/storage-ui.js:33:264 |
-| DOM-01189 | L3 | 整理前备份：{动态} | p.storage-note.storage-backup-name | storage / render | public/storage-ui.js:33:402 |
-| DOM-01190 | L3 | “约涉及大小”包含这些消息引用的媒体，不代表立即释放的硬盘空间。 | p.storage-note | storage / confirm | public/storage-ui.js:47:95 |
-| DOM-01194 | L3 |  | pre.software-update-notes | about, settings / markup | public/updates.js:59:7 |
-| DOM-01212 | L4 | {动态}用量不代表实际扣费 | p.usage-note | engine-usage / usageBody | public/usage-ui.js:162:7 |
-| DOM-01231 | L4 | 失败原因 | div.usage-detail-error | engine-usage / showRecord | public/usage-ui.js:209:326 |
-| DOM-01234 | L2 | 松开 发送 | span.vg-release-hint | chat / buildSurface | public/voice-hold.js:25:11 |
-| DOM-01277 | L3 | 1. 所属发语音渠道 | span.vw-field-label | voice-warehouse / openAddSheet | public/voice-warehouse.js:436:38 |
-| DOM-01282 | L3 |  | #vw-add-error | voice-warehouse / openAddSheet | public/voice-warehouse.js:439:10 |
-| DOM-01288 | L3 | 所属发语音渠道 | span.vw-field-label | voice-warehouse / openEditSheet | public/voice-warehouse.js:593:38 |
-| DOM-01296 | L3 | 选图后自动识别穿搭、类型和季节，可修改后统一入库。{动态} | p.wardrobe-import-note | role-config:wardrobe / open | public/wardrobe-import.js:62:5 |
-| DOM-01297 | L3 |  | p.wardrobe-import-selection-error | role-config:wardrobe / open | public/wardrobe-import.js:63:5 |
-| DOM-01320 | L3 | 暂未指定朋友，请先在「修改范围」选择朋友。 | p.page-note | worldbooks, worldbook-detail / renderTesterBox | public/worldbooks.js:140:42 |
-| DOM-01359 | L3 | 这本世界书还未绑定朋友，暂未生效。点「修改范围」选择朋友后才会使用。 | p.page-note | worldbook-detail / renderBookDetail | public/worldbooks.js:279:59 |
-| DOM-01415 | L2 | 部分记忆无法读取，已显示其他结果 | p.page-note | chat, chat-search, global-search / load | src/web/app/chat-actions.js:195:68 |
-| DOM-01432 | L2 | {动态} | small.quote-unavailable-note | chat, chat-search, global-search / renderMessageQuote | src/web/app/chat-actions.js:342:149 |
-| DOM-01444 | L2 | 已选择 {动态}条消息，请选择接收的朋友并确认发送。 | p.page-note | chat, chat-search, global-search / forwardMessages | src/web/app/chat-actions.js:514:19 |
-| DOM-01449 | L2 | 暂无可接收转发的朋友 | p.page-note | chat, chat-search, global-search / forwardMessages | src/web/app/chat-actions.js:514:419 |
-| DOM-01451 | L2 | {动态} | label.form-field.check-row | chat, chat-search, global-search / option | src/web/app/chat-actions.js:681:44 |
-| DOM-01452 | L2 | {动态} | span.field-label | chat, chat-search, global-search / option | src/web/app/chat-actions.js:681:80 |
-| DOM-01454 | L2 | {动态} | label.form-field | chat, chat-search, global-search / edit | src/web/app/chat-actions.js:682:57 |
-| DOM-01455 | L2 | {动态} | span.field-label | chat, chat-search, global-search / edit | src/web/app/chat-actions.js:682:83 |
-| DOM-01465 | L2 | 语音已过期 | p.expired-voice-note | chat, chat-search, global-search / renderForwardEntries | src/web/app/chat-actions.js:781:666 |
-| DOM-01476 | L2 | 请选择接收图片的朋友并确认发送。 | p.page-note | chat, profile, stickers / forward.onclick | src/web/app/media-upload.js:385:31 |
-| DOM-01478 | L2 | 暂无可接收转发的朋友 | p.page-note | chat, profile, stickers / forward.onclick | src/web/app/media-upload.js:385:131 |
-| DOM-01496 | L3 | 本机设备码 | div.skin-installation-label.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / activateSkin | src/web/app/settings-pages.js:186:33 |
-| DOM-01498 | L3 | {动态} | p.skin-activation-note | settings, profile, skins, about, role-config, contact-settings, contact-permissions / activateSkin | src/web/app/settings-pages.js:188:7 |
-| DOM-01521 | L3 |  | div.status-error | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:887 |
-| DOM-01523 | L3 | 24小时内有效 仅在这部屁屁机中展示 | #status-note | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:969 |
-| DOM-01538 | L3 | {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:285:63 |
-| DOM-01539 | L3 | {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:287:15 |
-| DOM-01542 | L3 | {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:292:7 |
-| DOM-01543 | L3 | 系统通知 {动态}· 新消息提醒 {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:293:65 |
-| DOM-01544 | L3 | 上次检查成功 {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:293:155 |
-| DOM-01545 | L3 | {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:294:50 |
-| DOM-01546 | L3 | {动态}· 请允许自启动，并将屁屁机加入电池优化白名单（不限制后台运行）。 | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:295:7 |
-| DOM-01547 | L3 | {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:296:103 |
-| DOM-01555 | L3 | {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:312:7 |
-| DOM-01557 | L3 |  | p.small-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:361:34 |
-| DOM-01558 | L3 |  | p.small-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:362:74 |
-| DOM-01559 | L3 | 确认名称为「屁屁机」，再点右上角「添加」。 | p.small-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:363:75 |
-| DOM-01560 | L3 | 首次打开重新登录一次即可，聊天记录都在。进入「设置 → 消息提醒」开启通知。 | p.small-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:364:76 |
-| DOM-01565 | L3 | {动态} | #web-notify-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:384:323 |
-| DOM-01568 | L3 | {动态} | p.page-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:385:262 |
-| DOM-01571 | L3 | {动态} | p.page-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:387:7 |
-| DOM-01597 | L3 | 开启后，与这位朋友保留聊天，双方朋友圈互不可见。 | p.page-note | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:488:209 |
-| DOM-01601 | L3 | 加入黑名单后，停止与这位朋友收发消息及主动活动；解除后恢复。 | p.page-note | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:488:591 |
-| DOM-01605 | L3 | 点开联系人，关闭「加入黑名单」即可解除。 | p.page-note | blacklist / renderBlacklist | src/web/app/settings-pages.js:492:384 |
-| DOM-01615 | L3 | 最近 50 条记录仅保存在本机。 | p.page-note | settings, profile, skins, about, role-config, contact-settings, contact-permissions / openConnectionDiagnostics | src/web/app/settings-pages.js:554:23 |
-| DOM-01626 | L3 | {动态} | p.page-note | backup / backupStatus | src/web/app/settings-pages.js:651:13 |
-| DOM-01627 | L3 | 建议定期导出备份留底，防止{动态}丢失资料 | p.page-note | backup / backupStatus | src/web/app/settings-pages.js:651:111 |
-| DOM-01628 | L3 | 仅导出这台手机上的资料。完整换机建议在服务器端导出。 | p.page-note | backup / renderBackup | src/web/app/settings-pages.js:654:142 |
-| DOM-01630 | L3 | 备份包含 API 密钥，请妥善保管。恢复会覆盖当前资料，保留登录密码。 | p.page-note | backup / renderBackup | src/web/app/settings-pages.js:654:524 |
-| DOM-01641 | L3 | 拍一拍 | label.form-field.friend-pat | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:785:8 |
-| DOM-01642 | L3 | 拍一拍 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:785:45 |
-| DOM-01644 | L3 | 朋友圈背景图 | div.form-field.role-cover-picker | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:787:23 |
-| DOM-01645 | L3 | 朋友圈背景图 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:787:65 |
-| DOM-01654 | L3 | 自动发朋友圈 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:797:8 |
-| DOM-01655 | L3 | 自动发朋友圈 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:797:55 |
-| DOM-01657 | L3 | 主动发消息 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:798:8 |
-| DOM-01658 | L3 | 主动发消息 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:798:55 |
-| DOM-01660 | L3 | 开启后会按日程主动联系（产生模型用量） | #friend-usage | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:799:29 |
-| DOM-01664 | L3 | 启用语音 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:883:17 |
-| DOM-01665 | L3 | 启用语音 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:883:64 |
-| DOM-01667 | L3 | {动态} | p.page-note | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:883:222 |
-| DOM-01669 | L3 | 刷新音色 | div.form-field | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:883:335 |
-| DOM-01671 | L3 | 允许 TA 平时主动联系我 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:917:17 |
-| DOM-01672 | L3 | 允许 TA 平时主动联系我 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:917:64 |
-| DOM-01674 | L3 | 允许 TA 每天按作息发朋友圈 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:917:206 |
-| DOM-01675 | L3 | 允许 TA 每天按作息发朋友圈 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:917:253 |
-| DOM-01679 | L3 | 文件：{动态}恢复会覆盖当前业务资料，保留登录密码。{动态}{动态}{动态} | div.inline-note | settings, profile, skins, about, role-config, contact-settings, contact-permissions / pickBackup | src/web/app/settings-pages.js:981:30 |
-| DOM-01681 | L2 | 语音已过期，无法转文字。 | span.transcript-error | chat / renderVoiceTranscript | src/web/app/voice-session.js:25:13 |
-| DOM-01683 | L2 | {动态} | span.transcript-error | chat / renderVoiceTranscript | src/web/app/voice-session.js:29:13 |
-| DOM-01690 | L2 |  | div.voice-confirm-error | chat / openVoiceConfirm | src/web/app/voice-session.js:274:503 |
+| DOM-01072 | L3 | {动态} | p.page-note | profile / note | public/schedule-ui.js:33:18 |
+| DOM-01074 | L3 | {动态} | label.form-field | role-config:schedule, role-schedule / input | public/schedule-ui.js:35:175 |
+| DOM-01075 | L3 | {动态} | span.field-label | role-config:schedule, role-schedule / input | public/schedule-ui.js:35:201 |
+| DOM-01109 | L3 | 上次生成失败：{动态}{动态} | div.schedule-error | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:569 |
+| DOM-01117 | L3 | {动态}{动态} | div.schedule-error | role-config:schedule, role-schedule / render | public/schedule-ui.js:71:576 |
+| DOM-01118 | L3 | 正在处理，请稍候… | p.page-note | role-config:schedule, role-schedule / render | public/schedule-ui.js:71:676 |
+| DOM-01123 | L3 |  | p.schedule-wardrobe-error | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:75:235 |
+| DOM-01126 | L3 | 识别结果可继续编辑，保存后才加入衣柜。 | #schedule-image-status | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:90:582 |
+| DOM-01133 | L3 | {动态} | p.life-error | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:183:73 |
+| DOM-01155 | L4 | {动态} | p.sticker-semantic-error | stickers, role-stickers / openDetail | public/stickers.js:13:606 |
+| DOM-01157 | L3 | {动态} | p.storage-note | storage / cleanup | public/storage-ui.js:24:51 |
+| DOM-01158 | L3 | {动态}{动态}{动态} | p.storage-note | storage / cleanup | public/storage-ui.js:24:224 |
+| DOM-01159 | L3 | {动态} | p.page-note | storage / render | public/storage-ui.js:26:75 |
+| DOM-01164 | L3 | 从消息发送时间起计算。升级前的旧消息从完成整理时起计算。 | p.storage-note | storage / render | public/storage-ui.js:29:343 |
+| DOM-01165 | L3 | 这里设置聊天图片和语音原件保留多久。改短后，超过期限的原件会永久删除。 | p.storage-note | storage / render | public/storage-ui.js:29:399 |
+| DOM-01167 | L3 | 正在更新存储空间… | p.storage-note | storage / render | public/storage-ui.js:29:670 |
+| DOM-01168 | L3 | {动态} | p.storage-error | storage / render | public/storage-ui.js:29:721 |
+| DOM-01172 | L3 | {动态} | p.storage-note | storage / render | public/storage-ui.js:30:246 |
+| DOM-01173 | L3 | 正在更新空间大小… | p.storage-note | storage / render | public/storage-ui.js:30:353 |
+| DOM-01176 | L3 | 正在读取本机缓存… | p.storage-note | storage / render | public/storage-ui.js:31:229 |
+| DOM-01177 | L3 | 只清这台手机上的临时副本，聊天记录和原件都会保留。 | p.storage-note | storage / render | public/storage-ui.js:31:268 |
+| DOM-01178 | L3 | {动态} | p.storage-error | storage / render | public/storage-ui.js:31:336 |
+| DOM-01185 | L3 | {动态} | p.storage-note | storage / render | public/storage-ui.js:33:170 |
+| DOM-01186 | L3 | 文字资料大小：{动态}→ {动态} | p.storage-note | storage / render | public/storage-ui.js:33:264 |
+| DOM-01187 | L3 | 整理前备份：{动态} | p.storage-note.storage-backup-name | storage / render | public/storage-ui.js:33:402 |
+| DOM-01188 | L3 | “约涉及大小”包含这些消息引用的媒体，不代表立即释放的硬盘空间。 | p.storage-note | storage / confirm | public/storage-ui.js:47:95 |
+| DOM-01192 | L3 |  | pre.software-update-notes | about, settings / markup | public/updates.js:59:7 |
+| DOM-01210 | L4 | {动态}用量不代表实际扣费 | p.usage-note | engine-usage / usageBody | public/usage-ui.js:162:7 |
+| DOM-01229 | L4 | 失败原因 | div.usage-detail-error | engine-usage / showRecord | public/usage-ui.js:209:326 |
+| DOM-01232 | L2 | 松开 发送 | span.vg-release-hint | chat / buildSurface | public/voice-hold.js:25:11 |
+| DOM-01275 | L3 | 1. 所属发语音渠道 | span.vw-field-label | voice-warehouse / openAddSheet | public/voice-warehouse.js:436:38 |
+| DOM-01280 | L3 |  | #vw-add-error | voice-warehouse / openAddSheet | public/voice-warehouse.js:439:10 |
+| DOM-01286 | L3 | 所属发语音渠道 | span.vw-field-label | voice-warehouse / openEditSheet | public/voice-warehouse.js:593:38 |
+| DOM-01294 | L3 | 选图后自动识别穿搭、类型和季节，可修改后统一入库。{动态} | p.wardrobe-import-note | role-config:wardrobe / open | public/wardrobe-import.js:62:5 |
+| DOM-01295 | L3 |  | p.wardrobe-import-selection-error | role-config:wardrobe / open | public/wardrobe-import.js:63:5 |
+| DOM-01318 | L3 | 暂未指定朋友，请先在「修改范围」选择朋友。 | p.page-note | worldbooks, worldbook-detail / renderTesterBox | public/worldbooks.js:140:42 |
+| DOM-01357 | L3 | 这本世界书还未绑定朋友，暂未生效。点「修改范围」选择朋友后才会使用。 | p.page-note | worldbook-detail / renderBookDetail | public/worldbooks.js:279:59 |
+| DOM-01413 | L2 | 部分记忆无法读取，已显示其他结果 | p.page-note | chat, chat-search, global-search / load | src/web/app/chat-actions.js:195:68 |
+| DOM-01430 | L2 | {动态} | small.quote-unavailable-note | chat, chat-search, global-search / renderMessageQuote | src/web/app/chat-actions.js:342:149 |
+| DOM-01442 | L2 | 已选择 {动态}条消息，请选择接收的朋友并确认发送。 | p.page-note | chat, chat-search, global-search / forwardMessages | src/web/app/chat-actions.js:514:19 |
+| DOM-01447 | L2 | 暂无可接收转发的朋友 | p.page-note | chat, chat-search, global-search / forwardMessages | src/web/app/chat-actions.js:514:419 |
+| DOM-01449 | L2 | {动态} | label.form-field.check-row | chat, chat-search, global-search / option | src/web/app/chat-actions.js:681:44 |
+| DOM-01450 | L2 | {动态} | span.field-label | chat, chat-search, global-search / option | src/web/app/chat-actions.js:681:80 |
+| DOM-01452 | L2 | {动态} | label.form-field | chat, chat-search, global-search / edit | src/web/app/chat-actions.js:682:57 |
+| DOM-01453 | L2 | {动态} | span.field-label | chat, chat-search, global-search / edit | src/web/app/chat-actions.js:682:83 |
+| DOM-01463 | L2 | 语音已过期 | p.expired-voice-note | chat, chat-search, global-search / renderForwardEntries | src/web/app/chat-actions.js:781:666 |
+| DOM-01474 | L2 | 请选择接收图片的朋友并确认发送。 | p.page-note | chat, profile, stickers / forward.onclick | src/web/app/media-upload.js:385:31 |
+| DOM-01476 | L2 | 暂无可接收转发的朋友 | p.page-note | chat, profile, stickers / forward.onclick | src/web/app/media-upload.js:385:131 |
+| DOM-01494 | L3 | 本机设备码 | div.skin-installation-label.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / activateSkin | src/web/app/settings-pages.js:186:33 |
+| DOM-01496 | L3 | {动态} | p.skin-activation-note | settings, profile, skins, about, role-config, contact-settings, contact-permissions / activateSkin | src/web/app/settings-pages.js:188:7 |
+| DOM-01519 | L3 |  | div.status-error | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:887 |
+| DOM-01521 | L3 | 24小时内有效 仅在这部屁屁机中展示 | #status-note | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:969 |
+| DOM-01536 | L3 | {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:285:63 |
+| DOM-01537 | L3 | {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:287:15 |
+| DOM-01540 | L3 | {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:292:7 |
+| DOM-01541 | L3 | 系统通知 {动态}· 新消息提醒 {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:293:65 |
+| DOM-01542 | L3 | 上次检查成功 {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:293:155 |
+| DOM-01543 | L3 | {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:294:50 |
+| DOM-01544 | L3 | {动态}· 请允许自启动，并将屁屁机加入电池优化白名单（不限制后台运行）。 | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:295:7 |
+| DOM-01545 | L3 | {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:296:103 |
+| DOM-01553 | L3 | {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:312:7 |
+| DOM-01555 | L3 |  | p.small-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:361:34 |
+| DOM-01556 | L3 |  | p.small-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:362:74 |
+| DOM-01557 | L3 | 确认名称为「屁屁机」，再点右上角「添加」。 | p.small-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:363:75 |
+| DOM-01558 | L3 | 首次打开重新登录一次即可，聊天记录都在。进入「设置 → 消息提醒」开启通知。 | p.small-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:364:76 |
+| DOM-01563 | L3 | {动态} | #web-notify-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:384:323 |
+| DOM-01566 | L3 | {动态} | p.page-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:385:262 |
+| DOM-01569 | L3 | {动态} | p.page-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:387:7 |
+| DOM-01595 | L3 | 开启后，与这位朋友保留聊天，双方朋友圈互不可见。 | p.page-note | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:488:209 |
+| DOM-01599 | L3 | 加入黑名单后，停止与这位朋友收发消息及主动活动；解除后恢复。 | p.page-note | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:488:591 |
+| DOM-01603 | L3 | 点开联系人，关闭「加入黑名单」即可解除。 | p.page-note | blacklist / renderBlacklist | src/web/app/settings-pages.js:492:384 |
+| DOM-01613 | L3 | 最近 50 条记录仅保存在本机。 | p.page-note | settings, profile, skins, about, role-config, contact-settings, contact-permissions / openConnectionDiagnostics | src/web/app/settings-pages.js:554:23 |
+| DOM-01624 | L3 | {动态} | p.page-note | backup / backupStatus | src/web/app/settings-pages.js:651:13 |
+| DOM-01625 | L3 | 建议定期导出备份留底，防止{动态}丢失资料 | p.page-note | backup / backupStatus | src/web/app/settings-pages.js:651:111 |
+| DOM-01626 | L3 | 仅导出这台手机上的资料。完整换机建议在服务器端导出。 | p.page-note | backup / renderBackup | src/web/app/settings-pages.js:654:142 |
+| DOM-01628 | L3 | 备份包含 API 密钥，请妥善保管。恢复会覆盖当前资料，保留登录密码。 | p.page-note | backup / renderBackup | src/web/app/settings-pages.js:654:524 |
+| DOM-01639 | L3 | 拍一拍 | label.form-field.friend-pat | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:785:8 |
+| DOM-01640 | L3 | 拍一拍 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:785:45 |
+| DOM-01642 | L3 | 朋友圈背景图 | div.form-field.role-cover-picker | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:787:23 |
+| DOM-01643 | L3 | 朋友圈背景图 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:787:65 |
+| DOM-01652 | L3 | 自动发朋友圈 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:797:8 |
+| DOM-01653 | L3 | 自动发朋友圈 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:797:55 |
+| DOM-01655 | L3 | 主动发消息 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:798:8 |
+| DOM-01656 | L3 | 主动发消息 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:798:55 |
+| DOM-01658 | L3 | 开启后会按日程主动联系（产生模型用量） | #friend-usage | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:799:29 |
+| DOM-01662 | L3 | 启用语音 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:883:17 |
+| DOM-01663 | L3 | 启用语音 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:883:64 |
+| DOM-01665 | L3 | {动态} | p.page-note | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:883:222 |
+| DOM-01667 | L3 | 刷新音色 | div.form-field | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:883:335 |
+| DOM-01669 | L3 | 允许 TA 平时主动联系我 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:917:17 |
+| DOM-01670 | L3 | 允许 TA 平时主动联系我 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:917:64 |
+| DOM-01672 | L3 | 允许 TA 每天按作息发朋友圈 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:917:206 |
+| DOM-01673 | L3 | 允许 TA 每天按作息发朋友圈 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:917:253 |
+| DOM-01677 | L3 | 文件：{动态}恢复会覆盖当前业务资料，保留登录密码。{动态}{动态}{动态} | div.inline-note | settings, profile, skins, about, role-config, contact-settings, contact-permissions / pickBackup | src/web/app/settings-pages.js:981:30 |
+| DOM-01679 | L2 | 语音已过期，无法转文字。 | span.transcript-error | chat / renderVoiceTranscript | src/web/app/voice-session.js:25:13 |
+| DOM-01681 | L2 | {动态} | span.transcript-error | chat / renderVoiceTranscript | src/web/app/voice-session.js:29:13 |
+| DOM-01688 | L2 |  | div.voice-confirm-error | chat / openVoiceConfirm | src/web/app/voice-session.js:274:503 |
 
 ## 全部具体辅助函数调用（覆盖参数化控件与弹页）
 
@@ -2092,9 +2090,9 @@
 | HLP-00300 | L4 | icon-use / nativeIcon | wallet-outlined | services / renderServices | public/features.js:1862:151 |
 | HLP-00301 | L4 | icon-use / icon | book | services / renderServices | public/features.js:1862:331 |
 | HLP-00302 | L3 | input / field | ui · role · f | role-config:basic / render | public/life-basic.js:62:59 |
-| HLP-00303 | L3 | avatar / avatar | role · 34 | role-config, life-workbench / momentsCard | public/life-ui.js:433:13 |
-| HLP-00304 | L3 | collapsible / fold | ui · 'moment-comment-'+esc(post.id) · comments.length?'评论 '+comments.length:'评论' · discussion+editor | role-config, life-workbench / momentsCard | public/life-ui.js:439:15 |
-| HLP-00305 | L3 | function toString() { [native code] } / toString | 36 | role-config, life-workbench / perform | public/life-ui.js:638:87 |
+| HLP-00303 | L3 | avatar / avatar | role · 34 | role-config, life-workbench / momentsCard | public/life-ui.js:436:13 |
+| HLP-00304 | L3 | collapsible / fold | ui · 'moment-comment-'+esc(post.id) · comments.length?'评论 '+comments.length:'评论' · discussion+editor | role-config, life-workbench / momentsCard | public/life-ui.js:442:15 |
+| HLP-00305 | L3 | function toString() { [native code] } / toString | 36 | role-config, life-workbench / perform | public/life-ui.js:641:87 |
 | HLP-00306 | L1 | surface / page | input?.route | global/shared / ui | public/local-cache.js:94:22 |
 | HLP-00307 | L1 | function toString() { [native code] } / toString | 36 | global/shared / nonce | public/local-cache.js:114:21 |
 | HLP-00308 | L1 | function toString() { [native code] } / toString | 36 | global/shared / nonce | public/local-cache.js:114:44 |
@@ -2518,7 +2516,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | ICO-0016 | public/icons/ui/address-book-filled.svg | svg / 608 | 0（可能由动态名称/映射引用） |
 | ICO-0017 | public/icons/ui/address-book-outlined.svg | svg / 909 | public/app.js:44:29; src/web/app/chat-actions.js:382:28 |
 | ICO-0018 | public/icons/ui/album-filled.svg | svg / 539 | public/app.js:50:201 |
-| ICO-0019 | public/icons/ui/album-outlined.svg | svg / 628 | public/global-ui.css:258:21; public/global-ui.css:259:13; public/storage-ui.css:32:110; public/app.js:47:46; public/life-ui.js:128:143; public/wardrobe-import.js:114:79 |
+| ICO-0019 | public/icons/ui/album-outlined.svg | svg / 628 | public/global-ui.css:258:21; public/global-ui.css:259:13; public/storage-ui.css:32:110; public/app.js:47:46; public/life-ui.js:129:143; public/wardrobe-import.js:114:79 |
 | ICO-0020 | public/icons/ui/alert.svg | svg / 433 | public/global-ui.css:521:156; public/global-ui.css:521:213 |
 | ICO-0021 | public/icons/ui/arrow-outlined.svg | svg / 490 | public/app.js:46:13; public/account-ui.js:14:359; public/account-ui.js:14:899; public/app.js:1163:408; public/app.js:2230:540; public/app.js:2230:900; public/app.js:2233:720; public/app.js:2236:720; public/app.js:2289:325; public/classic-entries.js:44:362; public/engine-ui.js:118:259; public/engine-ui.js:309:13; public/model-settings.js:459:142; public/model-settings.js:470:134; public/model-settings.js:1197:271; public/model-settings.js:1255:95; public/model-settings.js:1290:15; public/personas.js:67:60; public/personas.js:227:130; public/reminder-ui.js:39:100; public/storage-ui.js:29:316; public/updates.js:51:123; src/web/app/chat-actions.js:132:322; src/web/app/chat-actions.js:781:545; src/web/app/settings-pages.js:224:538; src/web/app/settings-pages.js:229:521; src/web/app/settings-pages.js:455:480; src/web/app/settings-pages.js:478:354; src/web/app/settings-pages.js:492:274; src/web/app/settings-pages.js:495:271; src/web/app/settings-pages.js:616:185; src/web/app/settings-pages.js:617:293; src/web/app/settings-pages.js:630:138 |
 | ICO-0022 | public/icons/ui/back-filled.svg | svg / 362 | public/app.js:55:90 |
@@ -2528,7 +2526,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | ICO-0026 | public/icons/ui/check.svg | svg / 392 | public/classic-settings.css:377:196; public/classic-settings.css:377:253; public/global-ui.css:520:249; public/global-ui.css:520:306; public/features.js:463:447; public/model-settings.js:1427:73 |
 | ICO-0027 | public/icons/ui/chevron-left.svg | svg / 382 | public/picker-sheet.js:71:174 |
 | ICO-0028 | public/icons/ui/chevron-right.svg | svg / 379 | public/global-ui.css:484:610; public/global-ui.css:484:675; public/global-ui.css:862:164; public/global-ui.css:862:229; public/picker-sheet.js:71:360 |
-| ICO-0029 | public/icons/ui/close-outlined.svg | svg / 501 | public/app.js:47:11; public/app.js:2208:361; public/app.js:2290:381; public/life-ui.js:144:31; public/usage-ui.js:189:31; public/worldbooks.js:225:305; src/web/app/chat-actions.js:211:350; src/web/app/chat-actions.js:215:335; src/web/app/chat-actions.js:353:139; src/web/app/media-upload.js:332:298; src/web/app/settings-pages.js:229:233; src/web/app/settings-pages.js:232:166 |
+| ICO-0029 | public/icons/ui/close-outlined.svg | svg / 501 | public/app.js:47:11; public/app.js:2208:361; public/app.js:2290:381; public/life-ui.js:145:31; public/usage-ui.js:189:31; public/worldbooks.js:225:305; src/web/app/chat-actions.js:211:350; src/web/app/chat-actions.js:215:335; src/web/app/chat-actions.js:353:139; src/web/app/media-upload.js:332:298; src/web/app/settings-pages.js:229:233; src/web/app/settings-pages.js:232:166 |
 | ICO-0030 | public/icons/ui/close.svg | svg / 528 | public/stickers.js:8:711 |
 | ICO-0031 | public/icons/ui/coin-filled.svg | svg / 455 | public/features.js:1249:35 |
 | ICO-0032 | public/icons/ui/coin-outlined.svg | svg / 334 | public/features.js:1216:7 |
@@ -2536,7 +2534,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | ICO-0034 | public/icons/ui/discover-filled.svg | svg / 404 | 0（可能由动态名称/映射引用） |
 | ICO-0035 | public/icons/ui/discover-outlined.svg | svg / 541 | public/app.js:44:74 |
 | ICO-0036 | public/icons/ui/display-mobile-outlined.svg | svg / 390 | public/app.js:55:45 |
-| ICO-0037 | public/icons/ui/done-filled.svg | svg / 365 | public/app.js:51:51; public/app.js:1059:102; public/app.js:2493:181; public/engine-ui.js:1533:309; public/engine-ui.js:1604:92; public/life-ui.js:254:129; public/life-ui.js:573:181; public/usage-ui.js:224:163; src/web/app/settings-pages.js:72:75; src/web/app/settings-pages.js:773:347 |
+| ICO-0037 | public/icons/ui/done-filled.svg | svg / 365 | public/app.js:51:51; public/app.js:1059:102; public/app.js:2493:181; public/engine-ui.js:1533:309; public/engine-ui.js:1604:92; public/life-ui.js:257:129; public/life-ui.js:576:181; public/usage-ui.js:224:163; src/web/app/settings-pages.js:72:75; src/web/app/settings-pages.js:773:347 |
 | ICO-0038 | public/icons/ui/done2-outlined.svg | svg / 477 | public/app.js:55:10; src/web/app/chat-actions.js:727:96 |
 | ICO-0039 | public/icons/ui/dots.svg | svg / 385 | public/classic-controls.css:78:154; public/classic-controls.css:78:210 |
 | ICO-0040 | public/icons/ui/favorites.svg | svg / 421 | public/app.js:50:88; public/app.js:50:167; public/features.js:1581:572; src/web/app/chat-actions.js:714:90 |
@@ -2871,13 +2869,13 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | IUS-0268 | icon-map-reference / check | /icons/ui/done-filled.svg | )}"><span class="engine-sticker-check" aria-hidden="true">${P().icons.check}</span>${added?'<span class="engine-sticker-added">已添加</span>':''}</span><span class="engine-sticker-nam | public/engine-ui.js:1533:309 |
 | IUS-0269 | icon-map-reference / check | /icons/ui/done-filled.svg | ces.map(item=>({label:item.label,icon:item.value===timezone?P().icons.check:'',run:async()=>{if(item.value===timezone)return;const result=await P().api('/api/engine/timezone',{time | public/engine-ui.js:1604:92 |
 | IUS-0270 | icon-map-reference / name | name | ? '' : String(value)); const icon = name => (P().icons && P().icons[name]) \|\| ''; // Original pencil mark for the custom ledger's writing action. const ledgerWriteIcon = '<sv | public/features.js:13:38 |
-| IUS-0271 | icon-map-reference / image | /icons/ui/album-outlined.svg | {esc(item.image)}" alt="" loading="lazy" decoding="async">ˋ:P().icons.image}</span> <span class="life-wardrobe-name">${esc(item.description)}</span> </button> | public/life-ui.js:128:143 |
-| IUS-0272 | icon-map-reference / more | more | eMenu" data-outfit-id="${esc(item.id)}" aria-label="穿搭操作">${P().icons.more}</button> </div> </article>ˋ).join('')}</div>ˋ:ˋ<p class="life-wardrobe-empty">${outfit | public/life-ui.js:133:120 |
-| IUS-0273 | icon-map-reference / close | /icons/ui/close-outlined.svg | .modal-header .modal-close'); if(close){close.innerHTML=P().icons.close;close.setAttribute('aria-label','关闭');} if(dialog.querySelector('.life-timeline'))dialog.classList.a | public/life-ui.js:144:31 |
-| IUS-0274 | icon-map-reference / check | /icons/ui/done-filled.svg | ${unit}</small><i aria-hidden="true">${month===activeMonth?P().icons.check:''}</i> </button>ˋ).join('')}</div>ˋ); dialog.querySelector('.life-album-month-options').oncli | public/life-ui.js:254:129 |
-| IUS-0275 | icon-map-reference / back | back | utton class="back-btn" data-action="back" aria-label="返回">'+P().icons.back+'</button><h2>好友配置</h2></header><div class="content page-content">找不到好友。</div>'; const id=role.id,ui= | public/life-ui.js:457:107 |
-| IUS-0276 | icon-map-reference / back | back | utton class="back-btn" data-action="back" aria-label="返回">'+P().icons.back+'</button></div><h2 class="title-centered">好友配置</h2>'+ '<div class="header-actions"></div></header> | public/life-ui.js:473:126 |
-| IUS-0277 | icon-map-reference / check | /icons/ui/done-filled.svg | on}季ˋ:'全部季节'}</span><i aria-hidden="true">${option===season?P().icons.check:''}</i></button>ˋ).join('')}</div>ˋ); for(const button of dialog.querySelectorAll('[data-wardrobe- | public/life-ui.js:573:181 |
+| IUS-0271 | icon-map-reference / image | /icons/ui/album-outlined.svg | {esc(item.image)}" alt="" loading="lazy" decoding="async">ˋ:P().icons.image}</span> <span class="life-wardrobe-name">${esc(item.description)}</span> </button> | public/life-ui.js:129:143 |
+| IUS-0272 | icon-map-reference / more | more | eMenu" data-outfit-id="${esc(item.id)}" aria-label="穿搭操作">${P().icons.more}</button> </div> </article>ˋ).join('')}</div>ˋ:ˋ<p class="life-wardrobe-empty">${outfit | public/life-ui.js:134:120 |
+| IUS-0273 | icon-map-reference / close | /icons/ui/close-outlined.svg | .modal-header .modal-close'); if(close){close.innerHTML=P().icons.close;close.setAttribute('aria-label','关闭');} if(dialog.querySelector('.life-timeline'))dialog.classList.a | public/life-ui.js:145:31 |
+| IUS-0274 | icon-map-reference / check | /icons/ui/done-filled.svg | ${unit}</small><i aria-hidden="true">${month===activeMonth?P().icons.check:''}</i> </button>ˋ).join('')}</div>ˋ); dialog.querySelector('.life-album-month-options').oncli | public/life-ui.js:257:129 |
+| IUS-0275 | icon-map-reference / back | back | utton class="back-btn" data-action="back" aria-label="返回">'+P().icons.back+'</button><h2>好友配置</h2></header><div class="content page-content">找不到好友。</div>'; const id=role.id,ui= | public/life-ui.js:460:107 |
+| IUS-0276 | icon-map-reference / back | back | utton class="back-btn" data-action="back" aria-label="返回">'+P().icons.back+'</button></div><h2 class="title-centered">好友配置</h2>'+ '<div class="header-actions"></div></header> | public/life-ui.js:476:126 |
+| IUS-0277 | icon-map-reference / check | /icons/ui/done-filled.svg | on}季ˋ:'全部季节'}</span><i aria-hidden="true">${option===season?P().icons.check:''}</i></button>ˋ).join('')}</div>ˋ); for(const button of dialog.querySelectorAll('[data-wardrobe- | public/life-ui.js:576:181 |
 | IUS-0278 | icon-map-reference / more | more | aria-label="${esc(name)}更多操作" data-provider-menu="${id}">${P().icons.more}</button></div> ${open?ˋ<form id="provider-body-${id}" class="inline-provider-form" data-provider-f | public/model-settings.js:348:452 |
 | IUS-0279 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | label}</span><small>向「${item.label}」分组添加服务商</small></span>${P().icons.chevron}</button> <div class="repo-label">${item.use}渠道 · ${list.length}</div> <section class="mod | public/model-settings.js:459:142 |
 | IUS-0280 | icon-map-reference / back | back | utton class="back-btn" data-action="back" aria-label="返回">${P().icons.back}</button></div><h2 class="title-centered">模型仓库</h2><div class="header-actions"></div></header> <div | public/model-settings.js:467:126 |
@@ -3005,7 +3003,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | DOM-00680 | svg | boot/global / <top-level> | public/index.html:98:5 |
 | DOM-00681 | svg | role-config:basic / image | public/life-basic.js:20:42 |
 | DOM-00685 | svg | role-config:basic / image | public/life-basic.js:23:182 |
-| DOM-00788 | svg.icon | role-config, life-workbench / categoryButton | public/life-ui.js:463:19 |
+| DOM-00788 | svg.icon | role-config, life-workbench / categoryButton | public/life-ui.js:466:19 |
 | DOM-00803 | svg | engine-home, providers / icon | public/model-settings.js:27:21 |
 | DOM-00896 | svg.icon | role-personas, role-persona-detail / <top-level> | public/personas.js:18:21 |
 | DOM-00897 | svg.rp-check-icon | role-personas, role-persona-detail / <top-level> | public/personas.js:19:19 |
@@ -3018,21 +3016,21 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | DOM-00993 | svg | role-personas, role-persona-detail / renderResults | public/personas.js:919:137 |
 | DOM-01023 | svg | global/shared / <top-level> | public/picker-sheet.js:8:16 |
 | DOM-01024 | svg | global/shared / <top-level> | public/picker-sheet.js:9:16 |
-| DOM-01198 | svg | engine-usage / icon | public/usage-ui.js:8:21 |
-| DOM-01201 | svg.usage-chart | engine-usage / chart | public/usage-ui.js:67:13 |
-| DOM-01235 | svg | voice-warehouse / <top-level> | public/voice-warehouse.js:8:18 |
-| DOM-01236 | svg | voice-warehouse / <top-level> | public/voice-warehouse.js:9:18 |
-| DOM-01237 | svg | voice-warehouse / <top-level> | public/voice-warehouse.js:10:21 |
-| DOM-01238 | svg | voice-warehouse / starSvg | public/voice-warehouse.js:12:13 |
-| DOM-01239 | svg | voice-warehouse / <top-level> | public/voice-warehouse.js:14:19 |
-| DOM-01306 | svg.wb-emblem-svg | worldbooks, worldbook-detail / <top-level> | public/worldbooks.js:24:26 |
-| DOM-01307 | svg.icon | worldbooks, worldbook-detail / <top-level> | public/worldbooks.js:25:24 |
-| DOM-01308 | svg.wb-btn-ico | worldbooks, worldbook-detail / <top-level> | public/worldbooks.js:26:22 |
-| DOM-01309 | svg.wb-btn-ico | worldbooks, worldbook-detail / <top-level> | public/worldbooks.js:27:20 |
-| DOM-01436 | svg.icon | chat, chat-search, global-search / conversationMenu | src/web/app/chat-actions.js:363:22 |
-| DOM-01437 | svg.icon | chat, chat-search, global-search / conversationMenu | src/web/app/chat-actions.js:364:23 |
-| DOM-01459 | svg | chat, chat-search, global-search / messageMenu | src/web/app/chat-actions.js:734:226 |
-| DOM-01479 | svg.skin-lock-icon | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:32:25 |
+| DOM-01196 | svg | engine-usage / icon | public/usage-ui.js:8:21 |
+| DOM-01199 | svg.usage-chart | engine-usage / chart | public/usage-ui.js:67:13 |
+| DOM-01233 | svg | voice-warehouse / <top-level> | public/voice-warehouse.js:8:18 |
+| DOM-01234 | svg | voice-warehouse / <top-level> | public/voice-warehouse.js:9:18 |
+| DOM-01235 | svg | voice-warehouse / <top-level> | public/voice-warehouse.js:10:21 |
+| DOM-01236 | svg | voice-warehouse / starSvg | public/voice-warehouse.js:12:13 |
+| DOM-01237 | svg | voice-warehouse / <top-level> | public/voice-warehouse.js:14:19 |
+| DOM-01304 | svg.wb-emblem-svg | worldbooks, worldbook-detail / <top-level> | public/worldbooks.js:24:26 |
+| DOM-01305 | svg.icon | worldbooks, worldbook-detail / <top-level> | public/worldbooks.js:25:24 |
+| DOM-01306 | svg.wb-btn-ico | worldbooks, worldbook-detail / <top-level> | public/worldbooks.js:26:22 |
+| DOM-01307 | svg.wb-btn-ico | worldbooks, worldbook-detail / <top-level> | public/worldbooks.js:27:20 |
+| DOM-01434 | svg.icon | chat, chat-search, global-search / conversationMenu | src/web/app/chat-actions.js:363:22 |
+| DOM-01435 | svg.icon | chat, chat-search, global-search / conversationMenu | src/web/app/chat-actions.js:364:23 |
+| DOM-01457 | svg | chat, chat-search, global-search / messageMenu | src/web/app/chat-actions.js:734:226 |
+| DOM-01477 | svg.skin-lock-icon | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:32:25 |
 
 ### 内联 SVG 子图形字符串（每条定义）
 
@@ -3365,16 +3363,16 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | DOM-00684 | L3 | span /  | span.lb-avatar-camera | role-config:basic / image | public/life-basic.js:23:132 |
 | DOM-00712 | L4 | div /  | #toast | /life-preview.html / <top-level> | public/life-preview.html:39:5 |
 | DOM-00716 | L3 | img /  | img | role-config, life-workbench / feedImages | public/life-ui.js:61:195 |
-| DOM-00734 | L3 | img /  | img | role-config, life-workbench / wardrobeCard | public/life-ui.js:128:72 |
-| DOM-00754 | L3 | img /  | img | role-config, life-workbench / photoCard | public/life-ui.js:278:78 |
-| DOM-00760 | L3 | p / {动态}重试 | p.life-photo-empty | role-config, life-workbench / photoCard | public/life-ui.js:292:26 |
-| DOM-00764 | L3 | img /  | img | role-config, life-workbench / loadPage | public/life-ui.js:339:115 |
-| DOM-00765 | L3 | p / {动态}重试 | p | role-config, life-workbench / loadPage | public/life-ui.js:342:66 |
-| DOM-00781 | L3 | p / {动态}重试 | p.life-moment-empty | role-config, life-workbench / momentsCard | public/life-ui.js:444:25 |
-| DOM-00788 | L3 | svg / {动态} | svg.icon | role-config, life-workbench / categoryButton | public/life-ui.js:463:19 |
-| DOM-00794 | L3 | p / {动态} | p.life-error | role-config, life-workbench / render | public/life-ui.js:476:29 |
-| DOM-00795 | L3 | p / {动态}重试 | p.life-error | role-config, life-workbench / render | public/life-ui.js:477:22 |
-| DOM-00802 | L3 | img /  | img.life-sticker-preview | role-config, life-workbench / showLibrary | public/life-ui.js:666:82 |
+| DOM-00734 | L3 | img /  | img | role-config, life-workbench / wardrobeCard | public/life-ui.js:129:72 |
+| DOM-00754 | L3 | img /  | img | role-config, life-workbench / photoCard | public/life-ui.js:281:78 |
+| DOM-00760 | L3 | p / {动态}重试 | p.life-photo-empty | role-config, life-workbench / photoCard | public/life-ui.js:295:26 |
+| DOM-00764 | L3 | img /  | img | role-config, life-workbench / loadPage | public/life-ui.js:342:115 |
+| DOM-00765 | L3 | p / {动态}重试 | p | role-config, life-workbench / loadPage | public/life-ui.js:345:66 |
+| DOM-00781 | L3 | p / {动态}重试 | p.life-moment-empty | role-config, life-workbench / momentsCard | public/life-ui.js:447:25 |
+| DOM-00788 | L3 | svg / {动态} | svg.icon | role-config, life-workbench / categoryButton | public/life-ui.js:466:19 |
+| DOM-00794 | L3 | p / {动态} | p.life-error | role-config, life-workbench / render | public/life-ui.js:479:29 |
+| DOM-00795 | L3 | p / {动态}重试 | p.life-error | role-config, life-workbench / render | public/life-ui.js:480:22 |
+| DOM-00802 | L3 | img /  | img.life-sticker-preview | role-config, life-workbench / showLibrary | public/life-ui.js:669:82 |
 | DOM-00806 | L3 | p / {动态} | p.small-note | engine-home, providers / markup | public/model-settings.js:123:362 |
 | DOM-00816 | L3 | div / 检测到地址含完整接口路径，建议改为基址 | div.provider-url-fix | engine-home, providers / previewMarkup | public/model-settings.js:313:25 |
 | DOM-00834 | L3 | p / {动态} | p.small-note | engine-home, providers / sourceCard | public/model-settings.js:356:9 |
@@ -3415,112 +3413,112 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | DOM-01034 | L3 | div / 读取提醒总览失败。{动态} | div.reminder-load-error | role-reminders, engine-module:scheduler / overviewRows | public/reminder-ui.js:28:31 |
 | DOM-01045 | L3 | span / {动态} | span.reminder-status | role-reminders, engine-module:scheduler / renderJob | public/reminder-ui.js:139:67 |
 | DOM-01055 | L3 | div / {动态} | div.reminder-load-error | role-reminders, engine-module:scheduler / render | public/reminder-ui.js:158:25 |
-| DOM-01081 | L3 | img /  | img.schedule-outfit-image | role-config:schedule, role-schedule / image | public/schedule-ui.js:39:42 |
-| DOM-01083 | L3 | span / {动态} | span.schedule-badge | role-config:schedule, role-schedule / slots | public/schedule-ui.js:55:666 |
-| DOM-01111 | L3 | div / 上次生成失败：{动态}{动态} | div.schedule-error | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:569 |
-| DOM-01119 | L3 | div / {动态}{动态} | div.schedule-error | role-config:schedule, role-schedule / render | public/schedule-ui.js:71:576 |
-| DOM-01120 | L3 | p / 正在处理，请稍候… | p.page-note | role-config:schedule, role-schedule / render | public/schedule-ui.js:71:676 |
-| DOM-01125 | L3 | p /  | p.schedule-wardrobe-error | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:75:235 |
-| DOM-01128 | L3 | p / 识别结果可继续编辑，保存后才加入衣柜。 | #schedule-image-status | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:90:582 |
-| DOM-01135 | L3 | p / {动态} | p.life-error | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:183:73 |
-| DOM-01149 | L4 | img /  | img | stickers, role-stickers / render | public/stickers.js:8:559 |
-| DOM-01153 | L4 | img / {动态}{动态} | img | stickers, role-stickers / openDetail | public/stickers.js:13:62 |
-| DOM-01157 | L4 | p / {动态} | p.sticker-semantic-error | stickers, role-stickers / openDetail | public/stickers.js:13:606 |
-| DOM-01170 | L3 | p / {动态} | p.storage-error | storage / render | public/storage-ui.js:29:721 |
-| DOM-01180 | L3 | p / {动态} | p.storage-error | storage / render | public/storage-ui.js:31:336 |
-| DOM-01193 | L3 | p / 正在检查更新… | p.software-update-status | about, settings / markup | public/updates.js:53:7 |
-| DOM-01199 | L4 | span / – | span.usage-status-mark | engine-usage / statusMark | public/usage-ui.js:28:50 |
-| DOM-01200 | L4 | span / {动态} | span.usage-status-mark | engine-usage / statusMark | public/usage-ui.js:28:93 |
-| DOM-01222 | L4 | button / {动态} | button.icon-btn.usage-refresh | engine-usage / render | public/usage-ui.js:183:221 |
-| DOM-01227 | L4 | p / 更新失败：{动态}，当前显示上次成功结果。 | p.usage-empty | engine-usage / render | public/usage-ui.js:183:980 |
-| DOM-01229 | L4 | div / {动态}{动态}{动态} | div.usage-detail-status | engine-usage / showRecord | public/usage-ui.js:209:19 |
-| DOM-01233 | L2 | i /  | i.vg-cancel-icon | chat / buildSurface | public/voice-hold.js:21:53 |
-| DOM-01234 | L2 | span / 松开 发送 | span.vg-release-hint | chat / buildSurface | public/voice-hold.js:25:11 |
-| DOM-01240 | L3 | button / 全部渠道 | button.vw-pill | voice-warehouse / renderPillsHtml | public/voice-warehouse.js:100:17 |
-| DOM-01241 | L3 | button / {动态} | button.vw-pill | voice-warehouse / renderPillsHtml | public/voice-warehouse.js:103:16 |
-| DOM-01244 | L3 | p / 正在加载音色仓库… | p | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:110:63 |
-| DOM-01259 | L3 | span / 渠道已删 | span.vw-badge.is-muted | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:180:47 |
-| DOM-01260 | L3 | span / {动态} | span.vw-badge | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:181:31 |
-| DOM-01262 | L3 | button / {动态} | button.vw-icon-btn | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:187:17 |
-| DOM-01263 | L3 | button / {动态} | button.vw-icon-btn.is-del | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:188:17 |
-| DOM-01274 | L3 | button / {动态} | button.vw-pill | voice-warehouse / openAddSheet | public/voice-warehouse.js:432:15 |
-| DOM-01282 | L3 | div /  | #vw-add-error | voice-warehouse / openAddSheet | public/voice-warehouse.js:439:10 |
-| DOM-01285 | L3 | button / {动态} | button.vw-pill | voice-warehouse / openEditSheet | public/voice-warehouse.js:590:15 |
-| DOM-01294 | L3 | span / 每次最多 20 张 | span | role-config:wardrobe / open | public/wardrobe-import.js:59:7 |
-| DOM-01297 | L3 | p /  | p.wardrobe-import-selection-error | role-config:wardrobe / open | public/wardrobe-import.js:63:5 |
-| DOM-01304 | L3 | span /  | span | role-config:wardrobe / addRow | public/wardrobe-import.js:120:51 |
-| DOM-01307 | L3 | svg / <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83- | svg.icon | worldbooks, worldbook-detail / <top-level> | public/worldbooks.js:25:24 |
-| DOM-01324 | L3 | button /  | button.icon-btn[data-wb-action="settings"] | worldbooks / renderShelf | public/worldbooks.js:160:58 |
-| DOM-01342 | L3 | div / 世界书已全局暂停，聊天暂不会注入词条 | div.wb-paused-banner | worldbooks / renderShelf | public/worldbooks.js:220:10 |
-| DOM-01349 | L3 | button / {动态} | button.icon-btn[data-wb-action="create-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:235:38 |
-| DOM-01350 | L3 | button /  | button.icon-btn[data-wb-action="book-menu"] | worldbook-detail / renderBookDetail | public/worldbooks.js:236:41 |
-| DOM-01355 | L3 | section / <button type="button" class="wb-scope-pill" data-wb-action= | section.wb-detail-banner | worldbook-detail / renderBookDetail | public/worldbooks.js:270:7 |
-| DOM-01356 | L3 | div /  | div.wb-detail-banner-top | worldbook-detail / renderBookDetail | public/worldbooks.js:271:9 |
-| DOM-01357 | L3 | button / · 修改范围 | button.wb-scope-pill[data-wb-action="edit-scope"] | worldbook-detail / renderBookDetail | public/worldbooks.js:274:13 |
-| DOM-01359 | L3 | p / 这本世界书还未绑定朋友，暂未生效。点「修改范围」选择朋友后才会使用。 | p.page-note | worldbook-detail / renderBookDetail | public/worldbooks.js:279:59 |
-| DOM-01401 | L3 | span / {动态} | span.wb-kw-chip | worldbooks, worldbook-detail / paintChips | public/worldbooks.js:773:49 |
-| DOM-01430 | L2 | img /  | img.message-image.expired-media-thumb | chat, chat-search, global-search / renderExpiredImage | src/web/app/chat-actions.js:337:150 |
-| DOM-01433 | L2 | img /  | img.quote-image | chat, chat-search, global-search / renderMessageQuote | src/web/app/chat-actions.js:351:85 |
-| DOM-01436 | L2 | svg / {动态} | svg.icon | chat, chat-search, global-search / conversationMenu | src/web/app/chat-actions.js:363:22 |
-| DOM-01437 | L2 | svg /  | svg.icon | chat, chat-search, global-search / conversationMenu | src/web/app/chat-actions.js:364:23 |
-| DOM-01462 | L2 | img /  | img | chat, chat-search, global-search / renderForwardEntries | src/web/app/chat-actions.js:780:270 |
-| DOM-01467 | L2 | img /  | img.message-image | chat, profile, stickers / chatImageMarkup | src/web/app/media-upload.js:159:13 |
-| DOM-01469 | L2 | img /  | img | chat, profile, stickers / lightbox | src/web/app/media-upload.js:332:186 |
-| DOM-01471 | L2 | div / 转发 | div.opt-lb-pill | chat, profile, stickers / lightbox | src/web/app/media-upload.js:332:373 |
-| DOM-01479 | L3 | svg /  | svg.skin-lock-icon | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:32:25 |
-| DOM-01481 | L3 | span / 使用中 | span.skin-swatch-active-badge | skins / renderSkins | src/web/app/settings-pages.js:63:23 |
-| DOM-01486 | L3 | span /  | span.skin-sample-avatar | skins / renderSkins | src/web/app/settings-pages.js:87:43 |
-| DOM-01488 | L3 | span /  | span.skin-sample-avatar | skins / renderSkins | src/web/app/settings-pages.js:88:52 |
-| DOM-01490 | L3 | span /  | span.skin-sample-avatar | skins / renderSkins | src/web/app/settings-pages.js:89:43 |
-| DOM-01499 | L3 | div /  | div.content.page-content.status-page | status / renderStatus | src/web/app/settings-pages.js:220:40 |
-| DOM-01500 | L3 | section /  | section.status-current | status / renderStatus | src/web/app/settings-pages.js:220:86 |
-| DOM-01501 | L3 | p /  | p.status-owner | status / renderStatus | src/web/app/settings-pages.js:220:150 |
-| DOM-01502 | L3 | p / {动态} | p.status-description | status / renderStatus | src/web/app/settings-pages.js:220:307 |
-| DOM-01503 | L3 | p / 24小时内有效 | p.status-validity | status / renderStatus | src/web/app/settings-pages.js:220:373 |
-| DOM-01504 | L3 | p / 当前没有状态 | p.status-ended | status / renderStatus | src/web/app/settings-pages.js:220:414 |
-| DOM-01508 | L3 | button / {动态} | button.cell.status-history-row | status-history / renderStatusHistory | src/web/app/settings-pages.js:224:167 |
-| DOM-01509 | L3 | span / {动态} | span.status-history-icon | status-history / renderStatusHistory | src/web/app/settings-pages.js:224:245 |
-| DOM-01511 | L3 | div / {动态} | div.status-editor-surface | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:13 |
-| DOM-01512 | L3 | header / {动态} | header.status-editor-header | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:80 |
-| DOM-01513 | L3 | button / {动态} | button.status-dismiss[data-action="cancel-status"] | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:117 |
-| DOM-01514 | L3 | div / {动态}{动态} | div.content.status-editor | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:263 |
-| DOM-01517 | L3 | button / {动态}{动态} | button.status-selected[data-action="choose-status"] | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:396 |
-| DOM-01518 | L3 | label / 说点什么 | label.status-description-field | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:544 |
-| DOM-01520 | L3 | p / {动态}/60 | #status-length | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:793 |
-| DOM-01521 | L3 | div /  | div.status-error | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:887 |
-| DOM-01522 | L3 | footer / 24小时内有效 仅在这部屁屁机中展示 | footer.status-editor-footer | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:932 |
-| DOM-01523 | L3 | p / 24小时内有效 仅在这部屁屁机中展示 | #status-note | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:969 |
-| DOM-01524 | L3 | button / 就这样 | button.status-save | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:1034 |
-| DOM-01525 | L3 | div / {动态} | div.status-picker-surface | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:13 |
-| DOM-01526 | L3 | header / {动态} | header.status-picker-header | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:48 |
-| DOM-01527 | L3 | button / {动态} | button.status-dismiss[data-action="cancel-status"] | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:85 |
-| DOM-01528 | L3 | button / 历史 | button.status-history-entry[data-action="status-history"] | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:200 |
-| DOM-01529 | L3 | div / {动态} | div.content.status-picker | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:286 |
-| DOM-01530 | L3 | section / {动态} | section.status-group | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:359 |
-| DOM-01531 | L3 | div / {动态} | div.status-grid | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:436 |
-| DOM-01532 | L3 | button / {动态}{动态} | button.status-tile | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:526 |
-| DOM-01534 | L3 | p /  | p | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:273:187 |
-| DOM-01539 | L3 | p / {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:287:15 |
-| DOM-01556 | L3 | section / 开启苹果手机锁屏提醒只需 3 步 | section.android-keepalive-card.web-notify-guide-card | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:360:76 |
-| DOM-01565 | L3 | p / {动态} | #web-notify-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:384:323 |
-| DOM-01568 | L3 | p / {动态} | p.page-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:385:262 |
-| DOM-01607 | L3 | button / 头像 | button.cell.plain-cell.profile-avatar-row[data-action="profile-avatar"] | profile / renderProfile | src/web/app/settings-pages.js:495:130 |
-| DOM-01609 | L3 | div / {动态} | div.profile-avatar-preview | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:500:22 |
-| DOM-01610 | L3 | img /  | img | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:500:99 |
-| DOM-01634 | L3 | img /  | img | settings, profile, skins, about, role-config, contact-settings, contact-permissions / paint | src/web/app/settings-pages.js:685:67 |
-| DOM-01635 | L3 | div / {动态} | div.avatar-picker | settings, profile, skins, about, role-config, contact-settings, contact-permissions / avatarForm | src/web/app/settings-pages.js:716:13 |
-| DOM-01647 | L3 | img /  | img | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:787:178 |
-| DOM-01650 | L3 | span / {动态} | span.friend-import-icon | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:789:24 |
-| DOM-01661 | L3 | img /  | img | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:829:83 |
-| DOM-01662 | L3 | span / {动态} | span.avatar.persona-avatar | settings, profile, skins, about, role-config, contact-settings, contact-permissions / usePersona | src/web/app/settings-pages.js:846:38 |
-| DOM-01663 | L3 | span / {动态} | span.rp-mini-avatar | settings, profile, skins, about, role-config, contact-settings, contact-permissions / usePersona | src/web/app/settings-pages.js:856:29 |
-| DOM-01681 | L2 | span / 语音已过期，无法转文字。 | span.transcript-error | chat / renderVoiceTranscript | src/web/app/voice-session.js:25:13 |
-| DOM-01682 | L2 | span / 正在识别… | span.transcript-progress | chat / renderVoiceTranscript | src/web/app/voice-session.js:27:13 |
-| DOM-01683 | L2 | span / {动态} | span.transcript-error | chat / renderVoiceTranscript | src/web/app/voice-session.js:29:13 |
-| DOM-01686 | L2 | div /  | div.voice-confirm-loading | chat / openVoiceConfirm | src/web/app/voice-session.js:274:281 |
-| DOM-01687 | L2 | div /  | div.pipi-skeleton | chat / openVoiceConfirm | src/web/app/voice-session.js:274:330 |
-| DOM-01688 | L2 | div /  | div.pipi-skeleton | chat / openVoiceConfirm | src/web/app/voice-session.js:274:363 |
-| DOM-01690 | L2 | div /  | div.voice-confirm-error | chat / openVoiceConfirm | src/web/app/voice-session.js:274:503 |
+| DOM-01079 | L3 | img /  | img.schedule-outfit-image | role-config:schedule, role-schedule / image | public/schedule-ui.js:39:42 |
+| DOM-01081 | L3 | span / {动态} | span.schedule-badge | role-config:schedule, role-schedule / slots | public/schedule-ui.js:55:666 |
+| DOM-01109 | L3 | div / 上次生成失败：{动态}{动态} | div.schedule-error | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:569 |
+| DOM-01117 | L3 | div / {动态}{动态} | div.schedule-error | role-config:schedule, role-schedule / render | public/schedule-ui.js:71:576 |
+| DOM-01118 | L3 | p / 正在处理，请稍候… | p.page-note | role-config:schedule, role-schedule / render | public/schedule-ui.js:71:676 |
+| DOM-01123 | L3 | p /  | p.schedule-wardrobe-error | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:75:235 |
+| DOM-01126 | L3 | p / 识别结果可继续编辑，保存后才加入衣柜。 | #schedule-image-status | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:90:582 |
+| DOM-01133 | L3 | p / {动态} | p.life-error | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:183:73 |
+| DOM-01147 | L4 | img /  | img | stickers, role-stickers / render | public/stickers.js:8:559 |
+| DOM-01151 | L4 | img / {动态}{动态} | img | stickers, role-stickers / openDetail | public/stickers.js:13:62 |
+| DOM-01155 | L4 | p / {动态} | p.sticker-semantic-error | stickers, role-stickers / openDetail | public/stickers.js:13:606 |
+| DOM-01168 | L3 | p / {动态} | p.storage-error | storage / render | public/storage-ui.js:29:721 |
+| DOM-01178 | L3 | p / {动态} | p.storage-error | storage / render | public/storage-ui.js:31:336 |
+| DOM-01191 | L3 | p / 正在检查更新… | p.software-update-status | about, settings / markup | public/updates.js:53:7 |
+| DOM-01197 | L4 | span / – | span.usage-status-mark | engine-usage / statusMark | public/usage-ui.js:28:50 |
+| DOM-01198 | L4 | span / {动态} | span.usage-status-mark | engine-usage / statusMark | public/usage-ui.js:28:93 |
+| DOM-01220 | L4 | button / {动态} | button.icon-btn.usage-refresh | engine-usage / render | public/usage-ui.js:183:221 |
+| DOM-01225 | L4 | p / 更新失败：{动态}，当前显示上次成功结果。 | p.usage-empty | engine-usage / render | public/usage-ui.js:183:980 |
+| DOM-01227 | L4 | div / {动态}{动态}{动态} | div.usage-detail-status | engine-usage / showRecord | public/usage-ui.js:209:19 |
+| DOM-01231 | L2 | i /  | i.vg-cancel-icon | chat / buildSurface | public/voice-hold.js:21:53 |
+| DOM-01232 | L2 | span / 松开 发送 | span.vg-release-hint | chat / buildSurface | public/voice-hold.js:25:11 |
+| DOM-01238 | L3 | button / 全部渠道 | button.vw-pill | voice-warehouse / renderPillsHtml | public/voice-warehouse.js:100:17 |
+| DOM-01239 | L3 | button / {动态} | button.vw-pill | voice-warehouse / renderPillsHtml | public/voice-warehouse.js:103:16 |
+| DOM-01242 | L3 | p / 正在加载音色仓库… | p | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:110:63 |
+| DOM-01257 | L3 | span / 渠道已删 | span.vw-badge.is-muted | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:180:47 |
+| DOM-01258 | L3 | span / {动态} | span.vw-badge | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:181:31 |
+| DOM-01260 | L3 | button / {动态} | button.vw-icon-btn | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:187:17 |
+| DOM-01261 | L3 | button / {动态} | button.vw-icon-btn.is-del | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:188:17 |
+| DOM-01272 | L3 | button / {动态} | button.vw-pill | voice-warehouse / openAddSheet | public/voice-warehouse.js:432:15 |
+| DOM-01280 | L3 | div /  | #vw-add-error | voice-warehouse / openAddSheet | public/voice-warehouse.js:439:10 |
+| DOM-01283 | L3 | button / {动态} | button.vw-pill | voice-warehouse / openEditSheet | public/voice-warehouse.js:590:15 |
+| DOM-01292 | L3 | span / 每次最多 20 张 | span | role-config:wardrobe / open | public/wardrobe-import.js:59:7 |
+| DOM-01295 | L3 | p /  | p.wardrobe-import-selection-error | role-config:wardrobe / open | public/wardrobe-import.js:63:5 |
+| DOM-01302 | L3 | span /  | span | role-config:wardrobe / addRow | public/wardrobe-import.js:120:51 |
+| DOM-01305 | L3 | svg / <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83- | svg.icon | worldbooks, worldbook-detail / <top-level> | public/worldbooks.js:25:24 |
+| DOM-01322 | L3 | button /  | button.icon-btn[data-wb-action="settings"] | worldbooks / renderShelf | public/worldbooks.js:160:58 |
+| DOM-01340 | L3 | div / 世界书已全局暂停，聊天暂不会注入词条 | div.wb-paused-banner | worldbooks / renderShelf | public/worldbooks.js:220:10 |
+| DOM-01347 | L3 | button / {动态} | button.icon-btn[data-wb-action="create-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:235:38 |
+| DOM-01348 | L3 | button /  | button.icon-btn[data-wb-action="book-menu"] | worldbook-detail / renderBookDetail | public/worldbooks.js:236:41 |
+| DOM-01353 | L3 | section / <button type="button" class="wb-scope-pill" data-wb-action= | section.wb-detail-banner | worldbook-detail / renderBookDetail | public/worldbooks.js:270:7 |
+| DOM-01354 | L3 | div /  | div.wb-detail-banner-top | worldbook-detail / renderBookDetail | public/worldbooks.js:271:9 |
+| DOM-01355 | L3 | button / · 修改范围 | button.wb-scope-pill[data-wb-action="edit-scope"] | worldbook-detail / renderBookDetail | public/worldbooks.js:274:13 |
+| DOM-01357 | L3 | p / 这本世界书还未绑定朋友，暂未生效。点「修改范围」选择朋友后才会使用。 | p.page-note | worldbook-detail / renderBookDetail | public/worldbooks.js:279:59 |
+| DOM-01399 | L3 | span / {动态} | span.wb-kw-chip | worldbooks, worldbook-detail / paintChips | public/worldbooks.js:773:49 |
+| DOM-01428 | L2 | img /  | img.message-image.expired-media-thumb | chat, chat-search, global-search / renderExpiredImage | src/web/app/chat-actions.js:337:150 |
+| DOM-01431 | L2 | img /  | img.quote-image | chat, chat-search, global-search / renderMessageQuote | src/web/app/chat-actions.js:351:85 |
+| DOM-01434 | L2 | svg / {动态} | svg.icon | chat, chat-search, global-search / conversationMenu | src/web/app/chat-actions.js:363:22 |
+| DOM-01435 | L2 | svg /  | svg.icon | chat, chat-search, global-search / conversationMenu | src/web/app/chat-actions.js:364:23 |
+| DOM-01460 | L2 | img /  | img | chat, chat-search, global-search / renderForwardEntries | src/web/app/chat-actions.js:780:270 |
+| DOM-01465 | L2 | img /  | img.message-image | chat, profile, stickers / chatImageMarkup | src/web/app/media-upload.js:159:13 |
+| DOM-01467 | L2 | img /  | img | chat, profile, stickers / lightbox | src/web/app/media-upload.js:332:186 |
+| DOM-01469 | L2 | div / 转发 | div.opt-lb-pill | chat, profile, stickers / lightbox | src/web/app/media-upload.js:332:373 |
+| DOM-01477 | L3 | svg /  | svg.skin-lock-icon | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:32:25 |
+| DOM-01479 | L3 | span / 使用中 | span.skin-swatch-active-badge | skins / renderSkins | src/web/app/settings-pages.js:63:23 |
+| DOM-01484 | L3 | span /  | span.skin-sample-avatar | skins / renderSkins | src/web/app/settings-pages.js:87:43 |
+| DOM-01486 | L3 | span /  | span.skin-sample-avatar | skins / renderSkins | src/web/app/settings-pages.js:88:52 |
+| DOM-01488 | L3 | span /  | span.skin-sample-avatar | skins / renderSkins | src/web/app/settings-pages.js:89:43 |
+| DOM-01497 | L3 | div /  | div.content.page-content.status-page | status / renderStatus | src/web/app/settings-pages.js:220:40 |
+| DOM-01498 | L3 | section /  | section.status-current | status / renderStatus | src/web/app/settings-pages.js:220:86 |
+| DOM-01499 | L3 | p /  | p.status-owner | status / renderStatus | src/web/app/settings-pages.js:220:150 |
+| DOM-01500 | L3 | p / {动态} | p.status-description | status / renderStatus | src/web/app/settings-pages.js:220:307 |
+| DOM-01501 | L3 | p / 24小时内有效 | p.status-validity | status / renderStatus | src/web/app/settings-pages.js:220:373 |
+| DOM-01502 | L3 | p / 当前没有状态 | p.status-ended | status / renderStatus | src/web/app/settings-pages.js:220:414 |
+| DOM-01506 | L3 | button / {动态} | button.cell.status-history-row | status-history / renderStatusHistory | src/web/app/settings-pages.js:224:167 |
+| DOM-01507 | L3 | span / {动态} | span.status-history-icon | status-history / renderStatusHistory | src/web/app/settings-pages.js:224:245 |
+| DOM-01509 | L3 | div / {动态} | div.status-editor-surface | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:13 |
+| DOM-01510 | L3 | header / {动态} | header.status-editor-header | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:80 |
+| DOM-01511 | L3 | button / {动态} | button.status-dismiss[data-action="cancel-status"] | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:117 |
+| DOM-01512 | L3 | div / {动态}{动态} | div.content.status-editor | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:263 |
+| DOM-01515 | L3 | button / {动态}{动态} | button.status-selected[data-action="choose-status"] | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:396 |
+| DOM-01516 | L3 | label / 说点什么 | label.status-description-field | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:544 |
+| DOM-01518 | L3 | p / {动态}/60 | #status-length | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:793 |
+| DOM-01519 | L3 | div /  | div.status-error | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:887 |
+| DOM-01520 | L3 | footer / 24小时内有效 仅在这部屁屁机中展示 | footer.status-editor-footer | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:932 |
+| DOM-01521 | L3 | p / 24小时内有效 仅在这部屁屁机中展示 | #status-note | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:969 |
+| DOM-01522 | L3 | button / 就这样 | button.status-save | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:1034 |
+| DOM-01523 | L3 | div / {动态} | div.status-picker-surface | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:13 |
+| DOM-01524 | L3 | header / {动态} | header.status-picker-header | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:48 |
+| DOM-01525 | L3 | button / {动态} | button.status-dismiss[data-action="cancel-status"] | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:85 |
+| DOM-01526 | L3 | button / 历史 | button.status-history-entry[data-action="status-history"] | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:200 |
+| DOM-01527 | L3 | div / {动态} | div.content.status-picker | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:286 |
+| DOM-01528 | L3 | section / {动态} | section.status-group | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:359 |
+| DOM-01529 | L3 | div / {动态} | div.status-grid | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:436 |
+| DOM-01530 | L3 | button / {动态}{动态} | button.status-tile | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:526 |
+| DOM-01532 | L3 | p /  | p | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:273:187 |
+| DOM-01537 | L3 | p / {动态} | p.small-note | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:287:15 |
+| DOM-01554 | L3 | section / 开启苹果手机锁屏提醒只需 3 步 | section.android-keepalive-card.web-notify-guide-card | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:360:76 |
+| DOM-01563 | L3 | p / {动态} | #web-notify-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:384:323 |
+| DOM-01566 | L3 | p / {动态} | p.page-note | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:385:262 |
+| DOM-01605 | L3 | button / 头像 | button.cell.plain-cell.profile-avatar-row[data-action="profile-avatar"] | profile / renderProfile | src/web/app/settings-pages.js:495:130 |
+| DOM-01607 | L3 | div / {动态} | div.profile-avatar-preview | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:500:22 |
+| DOM-01608 | L3 | img /  | img | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:500:99 |
+| DOM-01632 | L3 | img /  | img | settings, profile, skins, about, role-config, contact-settings, contact-permissions / paint | src/web/app/settings-pages.js:685:67 |
+| DOM-01633 | L3 | div / {动态} | div.avatar-picker | settings, profile, skins, about, role-config, contact-settings, contact-permissions / avatarForm | src/web/app/settings-pages.js:716:13 |
+| DOM-01645 | L3 | img /  | img | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:787:178 |
+| DOM-01648 | L3 | span / {动态} | span.friend-import-icon | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:789:24 |
+| DOM-01659 | L3 | img /  | img | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:829:83 |
+| DOM-01660 | L3 | span / {动态} | span.avatar.persona-avatar | settings, profile, skins, about, role-config, contact-settings, contact-permissions / usePersona | src/web/app/settings-pages.js:846:38 |
+| DOM-01661 | L3 | span / {动态} | span.rp-mini-avatar | settings, profile, skins, about, role-config, contact-settings, contact-permissions / usePersona | src/web/app/settings-pages.js:856:29 |
+| DOM-01679 | L2 | span / 语音已过期，无法转文字。 | span.transcript-error | chat / renderVoiceTranscript | src/web/app/voice-session.js:25:13 |
+| DOM-01680 | L2 | span / 正在识别… | span.transcript-progress | chat / renderVoiceTranscript | src/web/app/voice-session.js:27:13 |
+| DOM-01681 | L2 | span / {动态} | span.transcript-error | chat / renderVoiceTranscript | src/web/app/voice-session.js:29:13 |
+| DOM-01684 | L2 | div /  | div.voice-confirm-loading | chat / openVoiceConfirm | src/web/app/voice-session.js:274:281 |
+| DOM-01685 | L2 | div /  | div.pipi-skeleton | chat / openVoiceConfirm | src/web/app/voice-session.js:274:330 |
+| DOM-01686 | L2 | div /  | div.pipi-skeleton | chat / openVoiceConfirm | src/web/app/voice-session.js:274:363 |
+| DOM-01688 | L2 | div /  | div.voice-confirm-error | chat / openVoiceConfirm | src/web/app/voice-session.js:274:503 |
 
 ## 全部卡片、消息气泡、空态、图表与视觉容器
 
@@ -3720,35 +3718,35 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | DOM-00703 | L3 | h3 / 签名与拍一拍 | h3.pt-group-title | role-config:basic / render | public/life-basic.js:70:42 |
 | DOM-00704 | L3 | header / {动态} | header.life-crop-header | profile, role-config / pick | public/life-crop.js:81:7 |
 | DOM-00706 | L3 | footer / {动态}{动态} | footer.life-crop-footer | profile, role-config / pick | public/life-crop.js:88:7 |
-| DOM-00718 | L3 | section / 日程与穿搭{动态} | section.life-card | role-config, life-workbench / scheduleCard | public/life-ui.js:87:13 |
-| DOM-00719 | L3 | div / 日程与穿搭{动态} | div.life-field.life-check.life-card-heading | role-config, life-workbench / scheduleCard | public/life-ui.js:88:7 |
-| DOM-00722 | L3 | section / 衣柜 {动态}套 | section.life-card.life-wardrobe | role-config, life-workbench / wardrobeCard | public/life-ui.js:108:13 |
-| DOM-00728 | L3 | nav / 上页 | nav.life-wardrobe-pager | role-config, life-workbench / wardrobeCard | public/life-ui.js:119:20 |
-| DOM-00732 | L3 | article / {动态} | article.life-wardrobe-item | role-config, life-workbench / wardrobeCard | public/life-ui.js:126:9 |
-| DOM-00736 | L3 | p / {动态} | p.life-wardrobe-empty | role-config, life-workbench / wardrobeCard | public/life-ui.js:135:40 |
-| DOM-00742 | L3 | section / 主动信息{动态} | section.life-card | role-config, life-workbench / interactionCard | public/life-ui.js:219:13 |
-| DOM-00743 | L3 | div / 主动信息{动态} | div.life-field.life-check.life-card-heading | role-config, life-workbench / interactionCard | public/life-ui.js:220:7 |
-| DOM-00745 | L3 | fieldset / 跟随日程 | fieldset.life-outreach-modes | role-config, life-workbench / interactionCard | public/life-ui.js:224:7 |
-| DOM-00748 | L3 | p / 参考消息填 0 不带入聊天原文。人设、摘要和长期记忆仍按设置使用。 | p.section-note | role-config, life-workbench / interactionCard | public/life-ui.js:234:74 |
-| DOM-00749 | L3 | nav / 上页 | nav.life-memory-pager.life-album-pager | role-config, life-workbench / albumPager | public/life-ui.js:245:21 |
-| DOM-00755 | L3 | p / 还没有照片 | p.life-photo-empty | role-config, life-workbench / photoCard | public/life-ui.js:280:43 |
-| DOM-00756 | L3 | section / 生图权限 | section.life-card.life-photo-permissions | role-config, life-workbench / photoCard | public/life-ui.js:281:13 |
-| DOM-00758 | L3 | section / 相册{动态} | section.life-card.life-album | role-config, life-workbench / photoCard | public/life-ui.js:286:7 |
-| DOM-00760 | L3 | p / {动态}重试 | p.life-photo-empty | role-config, life-workbench / photoCard | public/life-ui.js:292:26 |
-| DOM-00762 | L3 | p / 正在读取相册… | p.life-photo-empty | role-config, life-workbench / photoCard | public/life-ui.js:292:166 |
-| DOM-00768 | L3 | section / 自动发圈{动态} | section.life-card.life-moment-settings | role-config, life-workbench / momentsCard | public/life-ui.js:395:13 |
-| DOM-00769 | L3 | div / 自动发圈{动态} | div.life-field.life-check.life-card-heading | role-config, life-workbench / momentsCard | public/life-ui.js:396:7 |
-| DOM-00773 | L3 | section / 朋友圈日常{动态} | section.life-card.life-moment-feed | role-config, life-workbench / momentsCard | public/life-ui.js:410:5 |
-| DOM-00775 | L3 | section / {动态}{动态}条 | section.life-moment-day | role-config, life-workbench / momentsCard | public/life-ui.js:416:52 |
-| DOM-00780 | L3 | article / {动态} {动态} | article.life-feed | role-config, life-workbench / momentsCard | public/life-ui.js:432:17 |
-| DOM-00781 | L3 | p / {动态}重试 | p.life-moment-empty | role-config, life-workbench / momentsCard | public/life-ui.js:444:25 |
-| DOM-00783 | L3 | p / 正在读取朋友圈… | p.life-moment-empty | role-config, life-workbench / momentsCard | public/life-ui.js:445:16 |
-| DOM-00784 | L3 | p / 当前好友的朋友圈不可见 | p.life-moment-empty | role-config, life-workbench / momentsCard | public/life-ui.js:446:28 |
-| DOM-00785 | L3 | p / 还没有发布朋友圈 | p.life-moment-empty | role-config, life-workbench / momentsCard | public/life-ui.js:447:26 |
-| DOM-00786 | L3 | header / {动态} | header.topbar | role-config, life-workbench / render | public/life-ui.js:457:22 |
-| DOM-00790 | L3 | nav / {动态}{动态} | nav.model-ui.life-navigation.pt-category-group | role-config, life-workbench / render | public/life-ui.js:467:25 |
-| DOM-00792 | L3 | header / {动态} | header.topbar | role-config, life-workbench / render | public/life-ui.js:473:13 |
-| DOM-00797 | L3 | footer / {动态} | footer.pt-settings-save | role-config, life-workbench / render | public/life-ui.js:477:179 |
+| DOM-00718 | L3 | section / 日程与穿搭{动态} | section.life-card | role-config, life-workbench / scheduleCard | public/life-ui.js:88:13 |
+| DOM-00719 | L3 | div / 日程与穿搭{动态} | div.life-field.life-check.life-card-heading | role-config, life-workbench / scheduleCard | public/life-ui.js:89:7 |
+| DOM-00722 | L3 | section / 衣柜 {动态}套 | section.life-card.life-wardrobe | role-config, life-workbench / wardrobeCard | public/life-ui.js:109:13 |
+| DOM-00728 | L3 | nav / 上页 | nav.life-wardrobe-pager | role-config, life-workbench / wardrobeCard | public/life-ui.js:120:20 |
+| DOM-00732 | L3 | article / {动态} | article.life-wardrobe-item | role-config, life-workbench / wardrobeCard | public/life-ui.js:127:9 |
+| DOM-00736 | L3 | p / {动态} | p.life-wardrobe-empty | role-config, life-workbench / wardrobeCard | public/life-ui.js:136:40 |
+| DOM-00742 | L3 | section / 主动信息{动态} | section.life-card | role-config, life-workbench / interactionCard | public/life-ui.js:222:13 |
+| DOM-00743 | L3 | div / 主动信息{动态} | div.life-field.life-check.life-card-heading | role-config, life-workbench / interactionCard | public/life-ui.js:223:7 |
+| DOM-00745 | L3 | fieldset / 跟随日程 | fieldset.life-outreach-modes | role-config, life-workbench / interactionCard | public/life-ui.js:227:7 |
+| DOM-00748 | L3 | p / 参考消息填 0 不带入聊天原文。人设、摘要和长期记忆仍按设置使用。 | p.section-note | role-config, life-workbench / interactionCard | public/life-ui.js:237:74 |
+| DOM-00749 | L3 | nav / 上页 | nav.life-memory-pager.life-album-pager | role-config, life-workbench / albumPager | public/life-ui.js:248:21 |
+| DOM-00755 | L3 | p / 还没有照片 | p.life-photo-empty | role-config, life-workbench / photoCard | public/life-ui.js:283:43 |
+| DOM-00756 | L3 | section / 生图权限 | section.life-card.life-photo-permissions | role-config, life-workbench / photoCard | public/life-ui.js:284:13 |
+| DOM-00758 | L3 | section / 相册{动态} | section.life-card.life-album | role-config, life-workbench / photoCard | public/life-ui.js:289:7 |
+| DOM-00760 | L3 | p / {动态}重试 | p.life-photo-empty | role-config, life-workbench / photoCard | public/life-ui.js:295:26 |
+| DOM-00762 | L3 | p / 正在读取相册… | p.life-photo-empty | role-config, life-workbench / photoCard | public/life-ui.js:295:166 |
+| DOM-00768 | L3 | section / 自动发圈{动态} | section.life-card.life-moment-settings | role-config, life-workbench / momentsCard | public/life-ui.js:398:13 |
+| DOM-00769 | L3 | div / 自动发圈{动态} | div.life-field.life-check.life-card-heading | role-config, life-workbench / momentsCard | public/life-ui.js:399:7 |
+| DOM-00773 | L3 | section / 朋友圈日常{动态} | section.life-card.life-moment-feed | role-config, life-workbench / momentsCard | public/life-ui.js:413:5 |
+| DOM-00775 | L3 | section / {动态}{动态}条 | section.life-moment-day | role-config, life-workbench / momentsCard | public/life-ui.js:419:52 |
+| DOM-00780 | L3 | article / {动态} {动态} | article.life-feed | role-config, life-workbench / momentsCard | public/life-ui.js:435:17 |
+| DOM-00781 | L3 | p / {动态}重试 | p.life-moment-empty | role-config, life-workbench / momentsCard | public/life-ui.js:447:25 |
+| DOM-00783 | L3 | p / 正在读取朋友圈… | p.life-moment-empty | role-config, life-workbench / momentsCard | public/life-ui.js:448:16 |
+| DOM-00784 | L3 | p / 当前好友的朋友圈不可见 | p.life-moment-empty | role-config, life-workbench / momentsCard | public/life-ui.js:449:28 |
+| DOM-00785 | L3 | p / 还没有发布朋友圈 | p.life-moment-empty | role-config, life-workbench / momentsCard | public/life-ui.js:450:26 |
+| DOM-00786 | L3 | header / {动态} | header.topbar | role-config, life-workbench / render | public/life-ui.js:460:22 |
+| DOM-00790 | L3 | nav / {动态}{动态} | nav.model-ui.life-navigation.pt-category-group | role-config, life-workbench / render | public/life-ui.js:470:25 |
+| DOM-00792 | L3 | header / {动态} | header.topbar | role-config, life-workbench / render | public/life-ui.js:476:13 |
+| DOM-00797 | L3 | footer / {动态} | footer.pt-settings-save | role-config, life-workbench / render | public/life-ui.js:480:179 |
 | DOM-00808 | L3 | nav / {动态}{动态}/ {动态}页 | nav.model-pagination | engine-home, providers / pageOf | public/model-settings.js:273:76 |
 | DOM-00810 | L3 | div / {动态} | div.model-list | engine-home, providers / rows | public/model-settings.js:286:145 |
 | DOM-00812 | L3 | div / {动态} | div.empty-state | engine-home, providers / rows | public/model-settings.js:295:19 |
@@ -3829,197 +3827,197 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | DOM-01054 | L3 | p / {动态} | p.reminder-empty | role-reminders, engine-module:scheduler / renderGroup | public/reminder-ui.js:151:220 |
 | DOM-01062 | L3 | fieldset / 重复方式 | fieldset.reminder-repeat | role-reminders, engine-module:scheduler / openEditor | public/reminder-ui.js:189:7 |
 | DOM-01064 | L3 | fieldset / 星期 | fieldset.reminder-repeat | role-reminders, engine-module:scheduler / openEditor | public/reminder-ui.js:192:7 |
-| DOM-01082 | L3 | section / {动态} | section.section.schedule-slots | role-config:schedule, role-schedule / slots | public/schedule-ui.js:55:25 |
-| DOM-01084 | L3 | section / {动态}· {动态} | section.section | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:57:22 |
-| DOM-01085 | L3 | section / 昨日回顾 | section.section | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:58:62 |
-| DOM-01086 | L3 | section / 当天回顾 | section.section | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:59:31 |
-| DOM-01087 | L3 | section / {动态}{动态} | section.section | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:62:50 |
-| DOM-01088 | L3 | p / 当天穿搭 | p.section-title | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:62:312 |
-| DOM-01089 | L3 | section / {动态} | section.section | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:62:345 |
-| DOM-01090 | L3 | p / 调整记录与原因 | p.section-title | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:62:610 |
-| DOM-01091 | L3 | section / {动态} | section.section | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:62:657 |
-| DOM-01092 | L3 | div / {动态}{动态} | div.form-section | role-config:schedule, role-schedule / profileBody | public/schedule-ui.js:64:135 |
-| DOM-01095 | L3 | form / {动态}{动态} | #schedule-profile | role-config:schedule, role-schedule / profileBody | public/schedule-ui.js:64:625 |
-| DOM-01097 | L3 | div / {动态}{动态} | div.form-section | role-config:schedule, role-schedule / wardrobeBody | public/schedule-ui.js:65:36 |
-| DOM-01098 | L3 | section / {动态} | section.section | role-config:schedule, role-schedule / wardrobeBody | public/schedule-ui.js:65:165 |
-| DOM-01099 | L3 | section / {动态} | section.section | role-config:schedule, role-schedule / eventList | public/schedule-ui.js:67:53 |
-| DOM-01100 | L3 | p / TA 的约定 | p.section-title | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:68:34 |
-| DOM-01101 | L3 | div / {动态} | div.form-section | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:68:69 |
-| DOM-01102 | L3 | p / 我的事项 | p.section-title | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:68:169 |
-| DOM-01103 | L3 | div / {动态} | div.form-section | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:68:202 |
-| DOM-01104 | L3 | p / 长期事件 | p.section-title | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:68:305 |
-| DOM-01105 | L3 | div / {动态}{动态} | div.form-section | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:68:338 |
-| DOM-01106 | L3 | form / {动态}{动态}{动态}{动态}{动态}{动态} | #schedule-settings | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:69:59 |
-| DOM-01110 | L3 | div / {动态}{动态}{动态} | div.form-section | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:351 |
-| DOM-01112 | L3 | form / {动态}查看日程 | #schedule-history | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:815 |
-| DOM-01114 | L3 | header / {动态} | header.topbar | role-config:schedule, role-schedule / render | public/schedule-ui.js:71:13 |
-| DOM-01116 | L3 | div / {动态} | div.content.page-content.engine-content.schedule-panel | role-config:schedule, role-schedule / render | public/schedule-ui.js:71:269 |
-| DOM-01121 | L3 | form / 取消 | form.schedule-wardrobe-form | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:75:23 |
-| DOM-01122 | L3 | header / 取消 | header | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:75:60 |
-| DOM-01126 | L3 | fieldset / 适用季节 | fieldset.schedule-seasons | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:90:235 |
-| DOM-01132 | L3 | form / {动态}查看 | #life-schedule-history | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:182:20 |
-| DOM-01134 | L3 | div / {动态}{动态}{动态}{动态}{动态} | div.schedule-panel.life-schedule-inline | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:183:13 |
-| DOM-01139 | L3 | section / {动态} | section.life-archive-group | profile / renderProfile | public/schedule-ui.js:203:53 |
-| DOM-01141 | L3 | section / 生活档案 | section.life-archive | profile / renderProfile | public/schedule-ui.js:208:13 |
-| DOM-01147 | L4 | article /  | article.sticker-library-item | stickers, role-stickers / render | public/stickers.js:8:414 |
-| DOM-01151 | L4 | div / 还没有表情 | div.ui-empty | stickers, role-stickers / render | public/stickers.js:8:928 |
-| DOM-01163 | L3 | section / 聊天图片和语音 | section.pt-settings-group.storage-group | storage / render | public/storage-ui.js:29:7 |
-| DOM-01164 | L3 | h3 / 聊天图片和语音 | h3.pt-group-title | storage / render | public/storage-ui.js:29:56 |
-| DOM-01172 | L3 | section / 已用空间 | section.pt-settings-group.storage-group | storage / render | public/storage-ui.js:30:7 |
-| DOM-01173 | L3 | h3 / 已用空间 | h3.pt-group-title | storage / render | public/storage-ui.js:30:56 |
-| DOM-01176 | L3 | section / 这台手机的缓存 | section.pt-settings-group.storage-group.storage-native-cache | storage / render | public/storage-ui.js:31:28 |
-| DOM-01177 | L3 | h3 / 这台手机的缓存 | h3.pt-group-title | storage / render | public/storage-ui.js:31:98 |
-| DOM-01183 | L3 | section / 清理记录 | section.pt-settings-group.storage-group | storage / render | public/storage-ui.js:32:7 |
-| DOM-01184 | L3 | h3 / 清理记录 | h3.pt-group-title | storage / render | public/storage-ui.js:32:56 |
-| DOM-01185 | L3 | section / 旧图片和语音整理 | section.pt-settings-group.storage-group | storage / render | public/storage-ui.js:33:40 |
-| DOM-01186 | L3 | h3 / 旧图片和语音整理 | h3.pt-group-title | storage / render | public/storage-ui.js:33:89 |
-| DOM-01191 | L3 | details / 网页程序更新 | details.section | about, settings / markup | public/updates.js:50:13 |
-| DOM-01201 | L4 | svg / {动态} | svg.usage-chart | engine-usage / chart | public/usage-ui.js:67:13 |
-| DOM-01203 | L4 | section / {动态}{动态} | section.usage-card.usage-total-card | engine-usage / usageBody | public/usage-ui.js:159:7 |
-| DOM-01205 | L4 | section / 用量趋势 | section.usage-card | engine-usage / usageBody | public/usage-ui.js:160:7 |
-| DOM-01206 | L4 | div / 用量趋势 | div.usage-card-header | engine-usage / usageBody | public/usage-ui.js:160:35 |
-| DOM-01207 | L4 | section / 模型用量 | section.usage-card | engine-usage / usageBody | public/usage-ui.js:161:7 |
-| DOM-01208 | L4 | div / 模型用量 | div.usage-card-header | engine-usage / usageBody | public/usage-ui.js:161:35 |
-| DOM-01211 | L4 | p / 这个时间范围还没有调用记录 | p.usage-empty | engine-usage / usageBody | public/usage-ui.js:161:437 |
-| DOM-01213 | L4 | div / {动态} | div.usage-log-list | engine-usage / logRows | public/usage-ui.js:175:25 |
-| DOM-01215 | L4 | p / {动态} | p.usage-empty | engine-usage / logRows | public/usage-ui.js:175:551 |
-| DOM-01220 | L4 | header / {动态} | header.topbar | engine-usage / render | public/usage-ui.js:183:13 |
-| DOM-01223 | L4 | nav / 用量 | nav.usage-tabs | engine-usage / render | public/usage-ui.js:183:375 |
-| DOM-01227 | L4 | p / 更新失败：{动态}，当前显示上次成功结果。 | p.usage-empty | engine-usage / render | public/usage-ui.js:183:980 |
-| DOM-01228 | L4 | p / {动态} | p.usage-empty | engine-usage / render | public/usage-ui.js:183:1151 |
-| DOM-01230 | L4 | div / {动态} | div.usage-detail-card | engine-usage / showRecord | public/usage-ui.js:209:122 |
-| DOM-01232 | L2 | div / 00:00 | div.vg-bubble | chat / buildSurface | public/voice-hold.js:19:9 |
-| DOM-01242 | L3 | div / 正在加载音色仓库… | div.vw-card | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:110:15 |
-| DOM-01243 | L3 | div / 正在加载音色仓库… | div.vw-empty-card | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:110:36 |
-| DOM-01245 | L3 | div / 加载失败 | div.vw-card | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:113:15 |
-| DOM-01246 | L3 | div / 加载失败 | div.vw-empty-card | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:113:36 |
-| DOM-01247 | L3 | div / 重新加载 | div.vw-empty-actions | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:113:106 |
-| DOM-01249 | L3 | div / 还没有保存音色 | div.vw-card | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:116:15 |
-| DOM-01250 | L3 | div / 还没有保存音色 | div.vw-empty-card | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:116:36 |
-| DOM-01251 | L3 | div / 添加音色 | div.vw-empty-actions | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:116:118 |
-| DOM-01253 | L3 | div / 没有匹配的音色 | div.vw-card | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:129:15 |
-| DOM-01254 | L3 | div / 没有匹配的音色 | div.vw-empty-card | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:129:36 |
-| DOM-01255 | L3 | div /  | div.vw-group | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:164:15 |
-| DOM-01256 | L3 | div / {动态}· {动态} | div.vw-group-label | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:165:15 |
-| DOM-01257 | L3 | section /  | section.vw-card | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:166:15 |
-| DOM-01264 | L3 | header / {动态} | header.topbar | voice-warehouse / render | public/voice-warehouse.js:202:13 |
-| DOM-01271 | L3 | div / {动态} | #vw-groups | voice-warehouse / render | public/voice-warehouse.js:214:10 |
-| DOM-01272 | L3 | div / 还没有发语音渠道 | div.vw-sheet-card.vw-sheet-empty | voice-warehouse / openAddSheet | public/voice-warehouse.js:403:24 |
-| DOM-01275 | L3 | div / 1. 所属发语音渠道 | div.vw-sheet-card | voice-warehouse / openAddSheet | public/voice-warehouse.js:435:17 |
-| DOM-01276 | L3 | div / 1. 所属发语音渠道 | div.vw-field-group | voice-warehouse / openAddSheet | public/voice-warehouse.js:436:10 |
-| DOM-01278 | L3 | div / 2. 音色 ID（必填） | div.vw-field-group | voice-warehouse / openAddSheet | public/voice-warehouse.js:437:10 |
-| DOM-01280 | L3 | div / 3. 备注名称（选填） | div.vw-field-group | voice-warehouse / openAddSheet | public/voice-warehouse.js:438:10 |
-| DOM-01286 | L3 | div / 所属发语音渠道 | div.vw-sheet-card | voice-warehouse / openEditSheet | public/voice-warehouse.js:592:17 |
-| DOM-01287 | L3 | div / 所属发语音渠道 | div.vw-field-group | voice-warehouse / openEditSheet | public/voice-warehouse.js:593:10 |
-| DOM-01289 | L3 | div / 音色 ID（必填） | div.vw-field-group | voice-warehouse / openEditSheet | public/voice-warehouse.js:594:10 |
-| DOM-01291 | L3 | div / 备注名称（选填） | div.vw-field-group | voice-warehouse / openEditSheet | public/voice-warehouse.js:595:10 |
-| DOM-01298 | L3 | div /  | div.wardrobe-import-list | role-config:wardrobe / open | public/wardrobe-import.js:64:5 |
-| DOM-01299 | L3 | p / 先选择想放进衣柜的穿搭图片 | p.wardrobe-import-empty | role-config:wardrobe / open | public/wardrobe-import.js:65:5 |
-| DOM-01301 | L3 | fieldset / 穿搭描述 | fieldset | role-config:wardrobe / addRow | public/wardrobe-import.js:117:11 |
-| DOM-01310 | L3 | header / {动态} | header.topbar.wb-header | worldbooks, worldbook-detail / heading | public/worldbooks.js:29:38 |
-| DOM-01312 | L3 | span / 世界书全局开关已关闭 | span.wb-tester-empty | worldbooks, worldbook-detail / diagnosticsHtml | public/worldbooks.js:105:29 |
-| DOM-01315 | L3 | div / {动态}{动态} | div.wb-report-list | worldbooks, worldbook-detail / group | public/worldbooks.js:120:130 |
-| DOM-01321 | L3 | section / {动态} | section.wb-tester | worldbooks, worldbook-detail / renderTesterBox | public/worldbooks.js:145:13 |
-| DOM-01328 | L3 | div /  | div.wb-empty | worldbooks / renderShelf | public/worldbooks.js:168:9 |
-| DOM-01329 | L3 | div /  | div.wb-empty-emblem | worldbooks / renderShelf | public/worldbooks.js:169:11 |
-| DOM-01330 | L3 | article / {动态} | article.wb-card | worldbooks / renderShelf | public/worldbooks.js:200:15 |
-| DOM-01331 | L3 | div / {动态} | div.wb-card-top | worldbooks / renderShelf | public/worldbooks.js:201:9 |
-| DOM-01332 | L3 | button / {动态} | button.wb-card-main[data-wb-action="open-book"] | worldbooks / renderShelf | public/worldbooks.js:202:11 |
-| DOM-01333 | L3 | h3 / {动态} | h3.wb-card-title | worldbooks / renderShelf | public/worldbooks.js:203:13 |
-| DOM-01334 | L3 | p / {动态} | p.wb-card-desc | worldbooks / renderShelf | public/worldbooks.js:204:35 |
-| DOM-01336 | L3 | button / {动态} | button.wb-card-tags[data-wb-action="open-book"] | worldbooks / renderShelf | public/worldbooks.js:208:9 |
-| DOM-01337 | L3 | div / {动态} | div.wb-card-foot | worldbooks / renderShelf | public/worldbooks.js:209:9 |
-| DOM-01338 | L3 | span / {动态} | span.wb-card-scope | worldbooks / renderShelf | public/worldbooks.js:210:11 |
-| DOM-01339 | L3 | div / 进入词条 › | div.wb-card-actions | worldbooks / renderShelf | public/worldbooks.js:211:11 |
-| DOM-01340 | L3 | button / 进入词条 › | button.wb-card-link[data-wb-action="open-book"] | worldbooks / renderShelf | public/worldbooks.js:212:13 |
-| DOM-01341 | L3 | button / {动态} | button.wb-card-more[data-wb-action="book-menu"] | worldbooks / renderShelf | public/worldbooks.js:213:13 |
-| DOM-01346 | L3 | div / {动态} | div.wb-cards | worldbooks / renderShelf | public/worldbooks.js:227:27 |
-| DOM-01347 | L3 | div / 没有找到匹配的世界书或词条 | div.wb-search-empty | worldbooks / renderShelf | public/worldbooks.js:227:72 |
-| DOM-01348 | L3 | div / 这本世界书已删除 | div.empty.ui-empty | worldbook-detail / renderBookDetail | public/worldbooks.js:233:75 |
-| DOM-01351 | L3 | article / {动态}<strong | article.wb-entry-card | worldbook-detail / renderBookDetail | public/worldbooks.js:254:15 |
-| DOM-01355 | L3 | section / <button type="button" class="wb-scope-pill" data-wb-action= | section.wb-detail-banner | worldbook-detail / renderBookDetail | public/worldbooks.js:270:7 |
-| DOM-01364 | L3 | div / 当前分类下还没有词条 | div.wb-search-empty | worldbook-detail / renderBookDetail | public/worldbooks.js:292:14 |
-| DOM-01365 | L3 | div / {动态} | div.wb-empty.wb-empty-compact | worldbook-detail / renderBookDetail | public/worldbooks.js:293:12 |
-| DOM-01366 | L3 | div / {动态} | div.wb-empty-emblem | worldbook-detail / renderBookDetail | public/worldbooks.js:294:13 |
-| DOM-01367 | L3 | button / ＋ 添加词条 | button.primary-btn.wb-empty-cta[data-wb-action="create-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:296:13 |
-| DOM-01408 | L2 | div / 搜索与这位朋友的聊天记录 | div.empty | chat, chat-search, global-search / bindHistorySearch | src/web/app/chat-actions.js:84:34 |
-| DOM-01411 | L2 | div / 没有找到相关聊天记录 | div.empty | chat, chat-search, global-search / render | src/web/app/chat-actions.js:109:514 |
-| DOM-01413 | L2 | article / {动态} | article.page-content.memory-source-detail | chat, chat-search, global-search / panel.onclick | src/web/app/chat-actions.js:142:43 |
-| DOM-01414 | L2 | section / {动态} | section.memory-detail-card | chat, chat-search, global-search / panel.onclick | src/web/app/chat-actions.js:142:122 |
-| DOM-01419 | L4 | section / {动态} | section.section | global-search / renderGlobalSearch | src/web/app/chat-actions.js:211:525 |
-| DOM-01421 | L4 | section /  | section.section | global-search / renderGlobalSearch | src/web/app/chat-actions.js:211:771 |
-| DOM-01422 | L4 | section /  | section.section | global-search / renderGlobalSearch | src/web/app/chat-actions.js:211:900 |
-| DOM-01423 | L4 | p / 没有找到 | p.search-empty | global-search / renderGlobalSearch | src/web/app/chat-actions.js:211:976 |
-| DOM-01424 | L4 | p / 搜索联系人、聊天记录、朋友圈、收藏和记忆 | p.search-empty | global-search / renderGlobalSearch | src/web/app/chat-actions.js:211:1034 |
-| DOM-01427 | L2 | section / 搜索指定内容 | section.chat-search-filters | chat-search / renderChatSearch | src/web/app/chat-actions.js:215:397 |
-| DOM-01440 | L2 | footer / 转发 | footer.message-selection-toolbar | chat, chat-search, global-search / renderMessageSelection | src/web/app/chat-actions.js:488:13 |
-| DOM-01445 | L2 | section / 逐条转发 | section.section.forward-mode | chat, chat-search, global-search / forwardMessages | src/web/app/chat-actions.js:514:80 |
-| DOM-01448 | L2 | section / {动态} | section.section.forward-recipients | chat, chat-search, global-search / forwardMessages | src/web/app/chat-actions.js:514:360 |
-| DOM-01450 | L2 | article / {动态} | article.message-reader | chat, chat-search, global-search / readTextMessage | src/web/app/chat-actions.js:532:22 |
-| DOM-01457 | L2 | div / {动态} | div.bubble-menu | chat, chat-search, global-search / messageMenu | src/web/app/chat-actions.js:734:67 |
-| DOM-01466 | L2 | article / {动态} | article.forward-entry | chat, chat-search, global-search / renderForwardEntries | src/web/app/chat-actions.js:782:15 |
-| DOM-01477 | L2 | section / {动态} | section.section.forward-recipients | chat, profile, stickers / forward.onclick | src/web/app/media-upload.js:385:72 |
-| DOM-01487 | L3 | span / 早上好！这套皮肤的气泡质感怎么样？ | span.skin-sample-bubble | skins / renderSkins | src/web/app/settings-pages.js:87:94 |
-| DOM-01489 | L3 | span / 早呀，点下面就能切换或激活～ | span.skin-sample-bubble | skins / renderSkins | src/web/app/settings-pages.js:88:103 |
-| DOM-01491 | L3 | span / 随时可以试穿对比效果 | span.skin-sample-bubble | skins / renderSkins | src/web/app/settings-pages.js:89:94 |
-| DOM-01492 | L3 | section / <button type="button" role="tab" aria-selected=" " class="skin-dock-tab | section.skin-dock | skins / renderSkins | src/web/app/settings-pages.js:97:7 |
-| DOM-01500 | L3 | section /  | section.status-current | status / renderStatus | src/web/app/settings-pages.js:220:86 |
-| DOM-01505 | L3 | section /  | section.section | status / renderStatus | src/web/app/settings-pages.js:220:460 |
-| DOM-01507 | L3 | section /  | section.section | status-history / renderStatusHistory | src/web/app/settings-pages.js:224:74 |
-| DOM-01510 | L3 | div / 暂无历史状态 | div.empty | status-history / renderStatusHistory | src/web/app/settings-pages.js:224:604 |
-| DOM-01511 | L3 | div / {动态} | div.status-editor-surface | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:13 |
-| DOM-01512 | L3 | header / {动态} | header.status-editor-header | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:80 |
-| DOM-01515 | L3 | form / {动态}{动态} | #status-form | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:298 |
-| DOM-01522 | L3 | footer / 24小时内有效 仅在这部屁屁机中展示 | footer.status-editor-footer | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:932 |
-| DOM-01525 | L3 | div / {动态} | div.status-picker-surface | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:13 |
-| DOM-01526 | L3 | header / {动态} | header.status-picker-header | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:48 |
-| DOM-01530 | L3 | section / {动态} | section.status-group | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:359 |
-| DOM-01533 | L3 | section /  | section.android-keepalive-card | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:273:147 |
-| DOM-01540 | L3 | section / 接收新消息通知 | section.android-keepalive-card | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:290:37 |
-| DOM-01549 | L3 | section / 打开应用时 | section.android-keepalive-card | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:298:8 |
-| DOM-01551 | L3 | details / 后台运行设置与提醒测试 | details.android-keepalive-card.keepalive-help | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:300:17 |
-| DOM-01553 | L3 | section / 通知显示消息详情 | section.android-keepalive-card | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:309:20 |
-| DOM-01556 | L3 | section / 开启苹果手机锁屏提醒只需 3 步 | section.android-keepalive-card.web-notify-guide-card | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:360:76 |
-| DOM-01563 | L3 | section / 接收新消息通知 | section.section | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:384:20 |
-| DOM-01566 | L3 | section / 通知显示消息详情 | section.section | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:385:20 |
-| DOM-01569 | L3 | details / 收不到提醒？排查与测试 | details.section.keepalive-help | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:386:17 |
-| DOM-01572 | L3 | p / {动态} | p.settings-group-label | settings, web-notifications / group | src/web/app/settings-pages.js:453:32 |
-| DOM-01573 | L3 | section / {动态} | section.section.ui-group | settings, web-notifications / group | src/web/app/settings-pages.js:453:76 |
-| DOM-01575 | L3 | section / 退出登录 | section.section | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:455:710 |
-| DOM-01577 | L3 | section /  | section.section | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:460:101 |
-| DOM-01578 | L3 | div / 联系人不存在 | div.empty | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:461:110 |
-| DOM-01579 | L3 | section /  | section.section | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:461:212 |
-| DOM-01580 | L3 | p / 朋友权限 | p.section-title | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:461:469 |
-| DOM-01581 | L3 | section /  | section.section | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:461:502 |
-| DOM-01582 | L3 | section /  | section.section.contact-more-info | contact-more / renderContactMore | src/web/app/settings-pages.js:462:138 |
-| DOM-01585 | L3 | section / {动态}{动态} | section.section | contact-settings / friendConfigSection | src/web/app/settings-pages.js:481:13 |
-| DOM-01586 | L3 | section /  | section.section | role-config / renderRoleConfig | src/web/app/settings-pages.js:483:331 |
-| DOM-01587 | L3 | section /  | section.section | role-config / renderRoleConfig | src/web/app/settings-pages.js:483:576 |
-| DOM-01588 | L3 | section / 删除角色 | section.section | role-config / renderRoleConfig | src/web/app/settings-pages.js:483:1040 |
-| DOM-01590 | L3 | section /  | section.section | contact-settings / renderContactSettings | src/web/app/settings-pages.js:484:162 |
-| DOM-01591 | L3 | section /  | section.section | contact-settings / renderContactSettings | src/web/app/settings-pages.js:484:419 |
-| DOM-01592 | L3 | section / 删除联系人 | section.section | contact-settings / renderContactSettings | src/web/app/settings-pages.js:484:517 |
-| DOM-01594 | L3 | div / 联系人不存在 | div.empty | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:486:79 |
-| DOM-01595 | L3 | p / 设置朋友权限 | p.section-title | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:488:74 |
-| DOM-01596 | L3 | section /  | section.section | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:488:109 |
-| DOM-01598 | L3 | p / 朋友圈 | p.section-title | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:488:258 |
-| DOM-01599 | L3 | section /  | section.section | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:488:290 |
-| DOM-01600 | L3 | section /  | section.section | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:488:497 |
-| DOM-01602 | L3 | section /  | section.section | blacklist / renderBlacklist | src/web/app/settings-pages.js:492:76 |
-| DOM-01604 | L3 | div / 暂无黑名单联系人 | div.empty.ui-empty | blacklist / renderBlacklist | src/web/app/settings-pages.js:492:339 |
-| DOM-01606 | L3 | section / 头像 | section.section | profile / renderProfile | src/web/app/settings-pages.js:495:105 |
-| DOM-01608 | L3 | section /  | section.section | profile-more / renderProfileMore | src/web/app/settings-pages.js:497:132 |
-| DOM-01617 | L3 | section / 安卓 App 更新 | section.section | about / renderAbout | src/web/app/settings-pages.js:616:10 |
-| DOM-01620 | L3 | section / 连接诊断 | section.section.about-updates | about / renderAbout | src/web/app/settings-pages.js:629:7 |
-| DOM-01622 | L3 | section / 使用说明 | section.section | about / renderAbout | src/web/app/settings-pages.js:631:7 |
-| DOM-01623 | L3 | section /  | section.section.about-links | about / renderAbout | src/web/app/settings-pages.js:639:7 |
-| DOM-01624 | L3 | footer / © 2026 Pipi Phone contributors · AGPL-3.0-only · 不提供担保 · 随包许可 | footer.about-legal | about / renderAbout | src/web/app/settings-pages.js:642:7 |
-| DOM-01629 | L3 | section /  | section.section | backup / renderBackup | src/web/app/settings-pages.js:654:198 |
-| DOM-01639 | L3 | section / {动态} | section.section.gender-picker | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileGender | src/web/app/settings-pages.js:773:20 |
-| DOM-01668 | L3 | fieldset / 刷新音色 | #role-voice-controls | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:883:264 |
-| DOM-01685 | L2 | section / 语音转文字 · 可修改错别字 | section.modal-sheet.voice-confirm-card | chat / openVoiceConfirm | src/web/app/voice-session.js:274:74 |
-| DOM-01687 | L2 | div /  | div.pipi-skeleton | chat / openVoiceConfirm | src/web/app/voice-session.js:274:330 |
-| DOM-01688 | L2 | div /  | div.pipi-skeleton | chat / openVoiceConfirm | src/web/app/voice-session.js:274:363 |
+| DOM-01080 | L3 | section / {动态} | section.section.schedule-slots | role-config:schedule, role-schedule / slots | public/schedule-ui.js:55:25 |
+| DOM-01082 | L3 | section / {动态}· {动态} | section.section | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:57:22 |
+| DOM-01083 | L3 | section / 昨日回顾 | section.section | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:58:62 |
+| DOM-01084 | L3 | section / 当天回顾 | section.section | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:59:31 |
+| DOM-01085 | L3 | section / {动态}{动态} | section.section | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:62:50 |
+| DOM-01086 | L3 | p / 当天穿搭 | p.section-title | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:62:312 |
+| DOM-01087 | L3 | section / {动态} | section.section | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:62:345 |
+| DOM-01088 | L3 | p / 调整记录与原因 | p.section-title | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:62:610 |
+| DOM-01089 | L3 | section / {动态} | section.section | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:62:657 |
+| DOM-01090 | L3 | div / {动态}{动态} | div.form-section | role-config:schedule, role-schedule / profileBody | public/schedule-ui.js:64:135 |
+| DOM-01093 | L3 | form / {动态}{动态} | #schedule-profile | role-config:schedule, role-schedule / profileBody | public/schedule-ui.js:64:625 |
+| DOM-01095 | L3 | div / {动态}{动态} | div.form-section | role-config:schedule, role-schedule / wardrobeBody | public/schedule-ui.js:65:36 |
+| DOM-01096 | L3 | section / {动态} | section.section | role-config:schedule, role-schedule / wardrobeBody | public/schedule-ui.js:65:165 |
+| DOM-01097 | L3 | section / {动态} | section.section | role-config:schedule, role-schedule / eventList | public/schedule-ui.js:67:53 |
+| DOM-01098 | L3 | p / TA 的约定 | p.section-title | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:68:34 |
+| DOM-01099 | L3 | div / {动态} | div.form-section | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:68:69 |
+| DOM-01100 | L3 | p / 我的事项 | p.section-title | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:68:169 |
+| DOM-01101 | L3 | div / {动态} | div.form-section | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:68:202 |
+| DOM-01102 | L3 | p / 长期事件 | p.section-title | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:68:305 |
+| DOM-01103 | L3 | div / {动态}{动态} | div.form-section | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:68:338 |
+| DOM-01104 | L3 | form / {动态}{动态}{动态}{动态}{动态}{动态} | #schedule-settings | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:69:59 |
+| DOM-01108 | L3 | div / {动态}{动态}{动态} | div.form-section | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:351 |
+| DOM-01110 | L3 | form / {动态}查看日程 | #schedule-history | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:815 |
+| DOM-01112 | L3 | header / {动态} | header.topbar | role-config:schedule, role-schedule / render | public/schedule-ui.js:71:13 |
+| DOM-01114 | L3 | div / {动态} | div.content.page-content.engine-content.schedule-panel | role-config:schedule, role-schedule / render | public/schedule-ui.js:71:269 |
+| DOM-01119 | L3 | form / 取消 | form.schedule-wardrobe-form | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:75:23 |
+| DOM-01120 | L3 | header / 取消 | header | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:75:60 |
+| DOM-01124 | L3 | fieldset / 适用季节 | fieldset.schedule-seasons | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:90:235 |
+| DOM-01130 | L3 | form / {动态}查看 | #life-schedule-history | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:182:20 |
+| DOM-01132 | L3 | div / {动态}{动态}{动态}{动态}{动态} | div.schedule-panel.life-schedule-inline | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:183:13 |
+| DOM-01137 | L3 | section / {动态} | section.life-archive-group | profile / renderProfile | public/schedule-ui.js:203:53 |
+| DOM-01139 | L3 | section / 生活档案 | section.life-archive | profile / renderProfile | public/schedule-ui.js:208:13 |
+| DOM-01145 | L4 | article /  | article.sticker-library-item | stickers, role-stickers / render | public/stickers.js:8:414 |
+| DOM-01149 | L4 | div / 还没有表情 | div.ui-empty | stickers, role-stickers / render | public/stickers.js:8:928 |
+| DOM-01161 | L3 | section / 聊天图片和语音 | section.pt-settings-group.storage-group | storage / render | public/storage-ui.js:29:7 |
+| DOM-01162 | L3 | h3 / 聊天图片和语音 | h3.pt-group-title | storage / render | public/storage-ui.js:29:56 |
+| DOM-01170 | L3 | section / 已用空间 | section.pt-settings-group.storage-group | storage / render | public/storage-ui.js:30:7 |
+| DOM-01171 | L3 | h3 / 已用空间 | h3.pt-group-title | storage / render | public/storage-ui.js:30:56 |
+| DOM-01174 | L3 | section / 这台手机的缓存 | section.pt-settings-group.storage-group.storage-native-cache | storage / render | public/storage-ui.js:31:28 |
+| DOM-01175 | L3 | h3 / 这台手机的缓存 | h3.pt-group-title | storage / render | public/storage-ui.js:31:98 |
+| DOM-01181 | L3 | section / 清理记录 | section.pt-settings-group.storage-group | storage / render | public/storage-ui.js:32:7 |
+| DOM-01182 | L3 | h3 / 清理记录 | h3.pt-group-title | storage / render | public/storage-ui.js:32:56 |
+| DOM-01183 | L3 | section / 旧图片和语音整理 | section.pt-settings-group.storage-group | storage / render | public/storage-ui.js:33:40 |
+| DOM-01184 | L3 | h3 / 旧图片和语音整理 | h3.pt-group-title | storage / render | public/storage-ui.js:33:89 |
+| DOM-01189 | L3 | details / 网页程序更新 | details.section | about, settings / markup | public/updates.js:50:13 |
+| DOM-01199 | L4 | svg / {动态} | svg.usage-chart | engine-usage / chart | public/usage-ui.js:67:13 |
+| DOM-01201 | L4 | section / {动态}{动态} | section.usage-card.usage-total-card | engine-usage / usageBody | public/usage-ui.js:159:7 |
+| DOM-01203 | L4 | section / 用量趋势 | section.usage-card | engine-usage / usageBody | public/usage-ui.js:160:7 |
+| DOM-01204 | L4 | div / 用量趋势 | div.usage-card-header | engine-usage / usageBody | public/usage-ui.js:160:35 |
+| DOM-01205 | L4 | section / 模型用量 | section.usage-card | engine-usage / usageBody | public/usage-ui.js:161:7 |
+| DOM-01206 | L4 | div / 模型用量 | div.usage-card-header | engine-usage / usageBody | public/usage-ui.js:161:35 |
+| DOM-01209 | L4 | p / 这个时间范围还没有调用记录 | p.usage-empty | engine-usage / usageBody | public/usage-ui.js:161:437 |
+| DOM-01211 | L4 | div / {动态} | div.usage-log-list | engine-usage / logRows | public/usage-ui.js:175:25 |
+| DOM-01213 | L4 | p / {动态} | p.usage-empty | engine-usage / logRows | public/usage-ui.js:175:551 |
+| DOM-01218 | L4 | header / {动态} | header.topbar | engine-usage / render | public/usage-ui.js:183:13 |
+| DOM-01221 | L4 | nav / 用量 | nav.usage-tabs | engine-usage / render | public/usage-ui.js:183:375 |
+| DOM-01225 | L4 | p / 更新失败：{动态}，当前显示上次成功结果。 | p.usage-empty | engine-usage / render | public/usage-ui.js:183:980 |
+| DOM-01226 | L4 | p / {动态} | p.usage-empty | engine-usage / render | public/usage-ui.js:183:1151 |
+| DOM-01228 | L4 | div / {动态} | div.usage-detail-card | engine-usage / showRecord | public/usage-ui.js:209:122 |
+| DOM-01230 | L2 | div / 00:00 | div.vg-bubble | chat / buildSurface | public/voice-hold.js:19:9 |
+| DOM-01240 | L3 | div / 正在加载音色仓库… | div.vw-card | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:110:15 |
+| DOM-01241 | L3 | div / 正在加载音色仓库… | div.vw-empty-card | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:110:36 |
+| DOM-01243 | L3 | div / 加载失败 | div.vw-card | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:113:15 |
+| DOM-01244 | L3 | div / 加载失败 | div.vw-empty-card | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:113:36 |
+| DOM-01245 | L3 | div / 重新加载 | div.vw-empty-actions | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:113:106 |
+| DOM-01247 | L3 | div / 还没有保存音色 | div.vw-card | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:116:15 |
+| DOM-01248 | L3 | div / 还没有保存音色 | div.vw-empty-card | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:116:36 |
+| DOM-01249 | L3 | div / 添加音色 | div.vw-empty-actions | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:116:118 |
+| DOM-01251 | L3 | div / 没有匹配的音色 | div.vw-card | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:129:15 |
+| DOM-01252 | L3 | div / 没有匹配的音色 | div.vw-empty-card | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:129:36 |
+| DOM-01253 | L3 | div /  | div.vw-group | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:164:15 |
+| DOM-01254 | L3 | div / {动态}· {动态} | div.vw-group-label | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:165:15 |
+| DOM-01255 | L3 | section /  | section.vw-card | voice-warehouse / renderListBodyHtml | public/voice-warehouse.js:166:15 |
+| DOM-01262 | L3 | header / {动态} | header.topbar | voice-warehouse / render | public/voice-warehouse.js:202:13 |
+| DOM-01269 | L3 | div / {动态} | #vw-groups | voice-warehouse / render | public/voice-warehouse.js:214:10 |
+| DOM-01270 | L3 | div / 还没有发语音渠道 | div.vw-sheet-card.vw-sheet-empty | voice-warehouse / openAddSheet | public/voice-warehouse.js:403:24 |
+| DOM-01273 | L3 | div / 1. 所属发语音渠道 | div.vw-sheet-card | voice-warehouse / openAddSheet | public/voice-warehouse.js:435:17 |
+| DOM-01274 | L3 | div / 1. 所属发语音渠道 | div.vw-field-group | voice-warehouse / openAddSheet | public/voice-warehouse.js:436:10 |
+| DOM-01276 | L3 | div / 2. 音色 ID（必填） | div.vw-field-group | voice-warehouse / openAddSheet | public/voice-warehouse.js:437:10 |
+| DOM-01278 | L3 | div / 3. 备注名称（选填） | div.vw-field-group | voice-warehouse / openAddSheet | public/voice-warehouse.js:438:10 |
+| DOM-01284 | L3 | div / 所属发语音渠道 | div.vw-sheet-card | voice-warehouse / openEditSheet | public/voice-warehouse.js:592:17 |
+| DOM-01285 | L3 | div / 所属发语音渠道 | div.vw-field-group | voice-warehouse / openEditSheet | public/voice-warehouse.js:593:10 |
+| DOM-01287 | L3 | div / 音色 ID（必填） | div.vw-field-group | voice-warehouse / openEditSheet | public/voice-warehouse.js:594:10 |
+| DOM-01289 | L3 | div / 备注名称（选填） | div.vw-field-group | voice-warehouse / openEditSheet | public/voice-warehouse.js:595:10 |
+| DOM-01296 | L3 | div /  | div.wardrobe-import-list | role-config:wardrobe / open | public/wardrobe-import.js:64:5 |
+| DOM-01297 | L3 | p / 先选择想放进衣柜的穿搭图片 | p.wardrobe-import-empty | role-config:wardrobe / open | public/wardrobe-import.js:65:5 |
+| DOM-01299 | L3 | fieldset / 穿搭描述 | fieldset | role-config:wardrobe / addRow | public/wardrobe-import.js:117:11 |
+| DOM-01308 | L3 | header / {动态} | header.topbar.wb-header | worldbooks, worldbook-detail / heading | public/worldbooks.js:29:38 |
+| DOM-01310 | L3 | span / 世界书全局开关已关闭 | span.wb-tester-empty | worldbooks, worldbook-detail / diagnosticsHtml | public/worldbooks.js:105:29 |
+| DOM-01313 | L3 | div / {动态}{动态} | div.wb-report-list | worldbooks, worldbook-detail / group | public/worldbooks.js:120:130 |
+| DOM-01319 | L3 | section / {动态} | section.wb-tester | worldbooks, worldbook-detail / renderTesterBox | public/worldbooks.js:145:13 |
+| DOM-01326 | L3 | div /  | div.wb-empty | worldbooks / renderShelf | public/worldbooks.js:168:9 |
+| DOM-01327 | L3 | div /  | div.wb-empty-emblem | worldbooks / renderShelf | public/worldbooks.js:169:11 |
+| DOM-01328 | L3 | article / {动态} | article.wb-card | worldbooks / renderShelf | public/worldbooks.js:200:15 |
+| DOM-01329 | L3 | div / {动态} | div.wb-card-top | worldbooks / renderShelf | public/worldbooks.js:201:9 |
+| DOM-01330 | L3 | button / {动态} | button.wb-card-main[data-wb-action="open-book"] | worldbooks / renderShelf | public/worldbooks.js:202:11 |
+| DOM-01331 | L3 | h3 / {动态} | h3.wb-card-title | worldbooks / renderShelf | public/worldbooks.js:203:13 |
+| DOM-01332 | L3 | p / {动态} | p.wb-card-desc | worldbooks / renderShelf | public/worldbooks.js:204:35 |
+| DOM-01334 | L3 | button / {动态} | button.wb-card-tags[data-wb-action="open-book"] | worldbooks / renderShelf | public/worldbooks.js:208:9 |
+| DOM-01335 | L3 | div / {动态} | div.wb-card-foot | worldbooks / renderShelf | public/worldbooks.js:209:9 |
+| DOM-01336 | L3 | span / {动态} | span.wb-card-scope | worldbooks / renderShelf | public/worldbooks.js:210:11 |
+| DOM-01337 | L3 | div / 进入词条 › | div.wb-card-actions | worldbooks / renderShelf | public/worldbooks.js:211:11 |
+| DOM-01338 | L3 | button / 进入词条 › | button.wb-card-link[data-wb-action="open-book"] | worldbooks / renderShelf | public/worldbooks.js:212:13 |
+| DOM-01339 | L3 | button / {动态} | button.wb-card-more[data-wb-action="book-menu"] | worldbooks / renderShelf | public/worldbooks.js:213:13 |
+| DOM-01344 | L3 | div / {动态} | div.wb-cards | worldbooks / renderShelf | public/worldbooks.js:227:27 |
+| DOM-01345 | L3 | div / 没有找到匹配的世界书或词条 | div.wb-search-empty | worldbooks / renderShelf | public/worldbooks.js:227:72 |
+| DOM-01346 | L3 | div / 这本世界书已删除 | div.empty.ui-empty | worldbook-detail / renderBookDetail | public/worldbooks.js:233:75 |
+| DOM-01349 | L3 | article / {动态}<strong | article.wb-entry-card | worldbook-detail / renderBookDetail | public/worldbooks.js:254:15 |
+| DOM-01353 | L3 | section / <button type="button" class="wb-scope-pill" data-wb-action= | section.wb-detail-banner | worldbook-detail / renderBookDetail | public/worldbooks.js:270:7 |
+| DOM-01362 | L3 | div / 当前分类下还没有词条 | div.wb-search-empty | worldbook-detail / renderBookDetail | public/worldbooks.js:292:14 |
+| DOM-01363 | L3 | div / {动态} | div.wb-empty.wb-empty-compact | worldbook-detail / renderBookDetail | public/worldbooks.js:293:12 |
+| DOM-01364 | L3 | div / {动态} | div.wb-empty-emblem | worldbook-detail / renderBookDetail | public/worldbooks.js:294:13 |
+| DOM-01365 | L3 | button / ＋ 添加词条 | button.primary-btn.wb-empty-cta[data-wb-action="create-entry"] | worldbook-detail / renderBookDetail | public/worldbooks.js:296:13 |
+| DOM-01406 | L2 | div / 搜索与这位朋友的聊天记录 | div.empty | chat, chat-search, global-search / bindHistorySearch | src/web/app/chat-actions.js:84:34 |
+| DOM-01409 | L2 | div / 没有找到相关聊天记录 | div.empty | chat, chat-search, global-search / render | src/web/app/chat-actions.js:109:514 |
+| DOM-01411 | L2 | article / {动态} | article.page-content.memory-source-detail | chat, chat-search, global-search / panel.onclick | src/web/app/chat-actions.js:142:43 |
+| DOM-01412 | L2 | section / {动态} | section.memory-detail-card | chat, chat-search, global-search / panel.onclick | src/web/app/chat-actions.js:142:122 |
+| DOM-01417 | L4 | section / {动态} | section.section | global-search / renderGlobalSearch | src/web/app/chat-actions.js:211:525 |
+| DOM-01419 | L4 | section /  | section.section | global-search / renderGlobalSearch | src/web/app/chat-actions.js:211:771 |
+| DOM-01420 | L4 | section /  | section.section | global-search / renderGlobalSearch | src/web/app/chat-actions.js:211:900 |
+| DOM-01421 | L4 | p / 没有找到 | p.search-empty | global-search / renderGlobalSearch | src/web/app/chat-actions.js:211:976 |
+| DOM-01422 | L4 | p / 搜索联系人、聊天记录、朋友圈、收藏和记忆 | p.search-empty | global-search / renderGlobalSearch | src/web/app/chat-actions.js:211:1034 |
+| DOM-01425 | L2 | section / 搜索指定内容 | section.chat-search-filters | chat-search / renderChatSearch | src/web/app/chat-actions.js:215:397 |
+| DOM-01438 | L2 | footer / 转发 | footer.message-selection-toolbar | chat, chat-search, global-search / renderMessageSelection | src/web/app/chat-actions.js:488:13 |
+| DOM-01443 | L2 | section / 逐条转发 | section.section.forward-mode | chat, chat-search, global-search / forwardMessages | src/web/app/chat-actions.js:514:80 |
+| DOM-01446 | L2 | section / {动态} | section.section.forward-recipients | chat, chat-search, global-search / forwardMessages | src/web/app/chat-actions.js:514:360 |
+| DOM-01448 | L2 | article / {动态} | article.message-reader | chat, chat-search, global-search / readTextMessage | src/web/app/chat-actions.js:532:22 |
+| DOM-01455 | L2 | div / {动态} | div.bubble-menu | chat, chat-search, global-search / messageMenu | src/web/app/chat-actions.js:734:67 |
+| DOM-01464 | L2 | article / {动态} | article.forward-entry | chat, chat-search, global-search / renderForwardEntries | src/web/app/chat-actions.js:782:15 |
+| DOM-01475 | L2 | section / {动态} | section.section.forward-recipients | chat, profile, stickers / forward.onclick | src/web/app/media-upload.js:385:72 |
+| DOM-01485 | L3 | span / 早上好！这套皮肤的气泡质感怎么样？ | span.skin-sample-bubble | skins / renderSkins | src/web/app/settings-pages.js:87:94 |
+| DOM-01487 | L3 | span / 早呀，点下面就能切换或激活～ | span.skin-sample-bubble | skins / renderSkins | src/web/app/settings-pages.js:88:103 |
+| DOM-01489 | L3 | span / 随时可以试穿对比效果 | span.skin-sample-bubble | skins / renderSkins | src/web/app/settings-pages.js:89:94 |
+| DOM-01490 | L3 | section / <button type="button" role="tab" aria-selected=" " class="skin-dock-tab | section.skin-dock | skins / renderSkins | src/web/app/settings-pages.js:97:7 |
+| DOM-01498 | L3 | section /  | section.status-current | status / renderStatus | src/web/app/settings-pages.js:220:86 |
+| DOM-01503 | L3 | section /  | section.section | status / renderStatus | src/web/app/settings-pages.js:220:460 |
+| DOM-01505 | L3 | section /  | section.section | status-history / renderStatusHistory | src/web/app/settings-pages.js:224:74 |
+| DOM-01508 | L3 | div / 暂无历史状态 | div.empty | status-history / renderStatusHistory | src/web/app/settings-pages.js:224:604 |
+| DOM-01509 | L3 | div / {动态} | div.status-editor-surface | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:13 |
+| DOM-01510 | L3 | header / {动态} | header.status-editor-header | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:80 |
+| DOM-01513 | L3 | form / {动态}{动态} | #status-form | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:298 |
+| DOM-01520 | L3 | footer / 24小时内有效 仅在这部屁屁机中展示 | footer.status-editor-footer | status-editor / renderStatusEditor | src/web/app/settings-pages.js:229:932 |
+| DOM-01523 | L3 | div / {动态} | div.status-picker-surface | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:13 |
+| DOM-01524 | L3 | header / {动态} | header.status-picker-header | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:48 |
+| DOM-01528 | L3 | section / {动态} | section.status-group | status-picker / renderStatusPicker | src/web/app/settings-pages.js:232:359 |
+| DOM-01531 | L3 | section /  | section.android-keepalive-card | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:273:147 |
+| DOM-01538 | L3 | section / 接收新消息通知 | section.android-keepalive-card | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:290:37 |
+| DOM-01547 | L3 | section / 打开应用时 | section.android-keepalive-card | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:298:8 |
+| DOM-01549 | L3 | details / 后台运行设置与提醒测试 | details.android-keepalive-card.keepalive-help | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:300:17 |
+| DOM-01551 | L3 | section / 通知显示消息详情 | section.android-keepalive-card | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:309:20 |
+| DOM-01554 | L3 | section / 开启苹果手机锁屏提醒只需 3 步 | section.android-keepalive-card.web-notify-guide-card | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:360:76 |
+| DOM-01561 | L3 | section / 接收新消息通知 | section.section | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:384:20 |
+| DOM-01564 | L3 | section / 通知显示消息详情 | section.section | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:385:20 |
+| DOM-01567 | L3 | details / 收不到提醒？排查与测试 | details.section.keepalive-help | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:386:17 |
+| DOM-01570 | L3 | p / {动态} | p.settings-group-label | settings, web-notifications / group | src/web/app/settings-pages.js:453:32 |
+| DOM-01571 | L3 | section / {动态} | section.section.ui-group | settings, web-notifications / group | src/web/app/settings-pages.js:453:76 |
+| DOM-01573 | L3 | section / 退出登录 | section.section | settings, web-notifications / renderSettings | src/web/app/settings-pages.js:455:710 |
+| DOM-01575 | L3 | section /  | section.section | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:460:101 |
+| DOM-01576 | L3 | div / 联系人不存在 | div.empty | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:461:110 |
+| DOM-01577 | L3 | section /  | section.section | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:461:212 |
+| DOM-01578 | L3 | p / 朋友权限 | p.section-title | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:461:469 |
+| DOM-01579 | L3 | section /  | section.section | settings, profile, skins, about, role-config, contact-settings, contact-permissions / modules.settingsPages | src/web/app/settings-pages.js:461:502 |
+| DOM-01580 | L3 | section /  | section.section.contact-more-info | contact-more / renderContactMore | src/web/app/settings-pages.js:462:138 |
+| DOM-01583 | L3 | section / {动态}{动态} | section.section | contact-settings / friendConfigSection | src/web/app/settings-pages.js:481:13 |
+| DOM-01584 | L3 | section /  | section.section | role-config / renderRoleConfig | src/web/app/settings-pages.js:483:331 |
+| DOM-01585 | L3 | section /  | section.section | role-config / renderRoleConfig | src/web/app/settings-pages.js:483:576 |
+| DOM-01586 | L3 | section / 删除角色 | section.section | role-config / renderRoleConfig | src/web/app/settings-pages.js:483:1040 |
+| DOM-01588 | L3 | section /  | section.section | contact-settings / renderContactSettings | src/web/app/settings-pages.js:484:162 |
+| DOM-01589 | L3 | section /  | section.section | contact-settings / renderContactSettings | src/web/app/settings-pages.js:484:419 |
+| DOM-01590 | L3 | section / 删除联系人 | section.section | contact-settings / renderContactSettings | src/web/app/settings-pages.js:484:517 |
+| DOM-01592 | L3 | div / 联系人不存在 | div.empty | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:486:79 |
+| DOM-01593 | L3 | p / 设置朋友权限 | p.section-title | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:488:74 |
+| DOM-01594 | L3 | section /  | section.section | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:488:109 |
+| DOM-01596 | L3 | p / 朋友圈 | p.section-title | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:488:258 |
+| DOM-01597 | L3 | section /  | section.section | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:488:290 |
+| DOM-01598 | L3 | section /  | section.section | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:488:497 |
+| DOM-01600 | L3 | section /  | section.section | blacklist / renderBlacklist | src/web/app/settings-pages.js:492:76 |
+| DOM-01602 | L3 | div / 暂无黑名单联系人 | div.empty.ui-empty | blacklist / renderBlacklist | src/web/app/settings-pages.js:492:339 |
+| DOM-01604 | L3 | section / 头像 | section.section | profile / renderProfile | src/web/app/settings-pages.js:495:105 |
+| DOM-01606 | L3 | section /  | section.section | profile-more / renderProfileMore | src/web/app/settings-pages.js:497:132 |
+| DOM-01615 | L3 | section / 安卓 App 更新 | section.section | about / renderAbout | src/web/app/settings-pages.js:616:10 |
+| DOM-01618 | L3 | section / 连接诊断 | section.section.about-updates | about / renderAbout | src/web/app/settings-pages.js:629:7 |
+| DOM-01620 | L3 | section / 使用说明 | section.section | about / renderAbout | src/web/app/settings-pages.js:631:7 |
+| DOM-01621 | L3 | section /  | section.section.about-links | about / renderAbout | src/web/app/settings-pages.js:639:7 |
+| DOM-01622 | L3 | footer / © 2026 Pipi Phone contributors · AGPL-3.0-only · 不提供担保 · 随包许可 | footer.about-legal | about / renderAbout | src/web/app/settings-pages.js:642:7 |
+| DOM-01627 | L3 | section /  | section.section | backup / renderBackup | src/web/app/settings-pages.js:654:198 |
+| DOM-01637 | L3 | section / {动态} | section.section.gender-picker | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileGender | src/web/app/settings-pages.js:773:20 |
+| DOM-01666 | L3 | fieldset / 刷新音色 | #role-voice-controls | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:883:264 |
+| DOM-01683 | L2 | section / 语音转文字 · 可修改错别字 | section.modal-sheet.voice-confirm-card | chat / openVoiceConfirm | src/web/app/voice-session.js:274:74 |
+| DOM-01685 | L2 | div /  | div.pipi-skeleton | chat / openVoiceConfirm | src/web/app/voice-session.js:274:330 |
+| DOM-01686 | L2 | div /  | div.pipi-skeleton | chat / openVoiceConfirm | src/web/app/voice-session.js:274:363 |
 
 ## 代码创建 DOM 与运行期 class 赋值补充
 
@@ -4224,13 +4222,13 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | CRT-00050 | L3 | dom-construction | document.createElement('dialog') | profile, role-config / pick | public/life-crop.js:107:22 |
 | CLS-00146 | L3 | class-assignment | dialog.className = 'life-crop-dialog' | profile, role-config / pick | public/life-crop.js:108:7 |
 | CRT-00051 | L3 | dom-construction | document.createElement('canvas') | profile, role-config / exportCropped | public/life-crop.js:298:21 |
-| CLS-00147 | L3 | class-assignment | dialog.classList.add('life-view-dialog') | role-config, life-workbench / openLifeView | public/life-ui.js:142:5 |
-| CLS-00148 | L3 | class-assignment | dialog.classList.add('life-timeline-dialog') | role-config, life-workbench / openLifeView | public/life-ui.js:145:47 |
-| CRT-00052 | L3 | dom-construction | document.createElement('div') | role-config, life-workbench / openLifeView | public/life-ui.js:146:16 |
-| CLS-00149 | L3 | class-assignment | mask.className='overlay-mask' | role-config, life-workbench / openLifeView | public/life-ui.js:147:5 |
-| CLS-00150 | L3 | class-assignment | root.dataset.ptCategory=ui.category | role-config, life-workbench / button.onclick | public/life-ui.js:671:7 |
-| CLS-00151 | L3 | class-assignment | item.classList.toggle('active',selected) | role-config, life-workbench / button.onclick | public/life-ui.js:675:9 |
-| CLS-00152 | L3 | class-assignment | preview.classList.toggle('is-empty',!el.value.trim()) | role-config, life-workbench / el.oninput | public/life-ui.js:754:147 |
+| CLS-00147 | L3 | class-assignment | dialog.classList.add('life-view-dialog') | role-config, life-workbench / openLifeView | public/life-ui.js:143:5 |
+| CLS-00148 | L3 | class-assignment | dialog.classList.add('life-timeline-dialog') | role-config, life-workbench / openLifeView | public/life-ui.js:146:47 |
+| CRT-00052 | L3 | dom-construction | document.createElement('div') | role-config, life-workbench / openLifeView | public/life-ui.js:147:16 |
+| CLS-00149 | L3 | class-assignment | mask.className='overlay-mask' | role-config, life-workbench / openLifeView | public/life-ui.js:148:5 |
+| CLS-00150 | L3 | class-assignment | root.dataset.ptCategory=ui.category | role-config, life-workbench / button.onclick | public/life-ui.js:674:7 |
+| CLS-00151 | L3 | class-assignment | item.classList.toggle('active',selected) | role-config, life-workbench / button.onclick | public/life-ui.js:678:9 |
+| CLS-00152 | L3 | class-assignment | preview.classList.toggle('is-empty',!el.value.trim()) | role-config, life-workbench / el.oninput | public/life-ui.js:757:147 |
 | CLS-00153 | L3 | class-assignment | root.classList.add('model-sheet','model-ui') | engine-home, providers / sheet | public/model-settings.js:118:5 |
 | CLS-00154 | L3 | class-assignment | root.classList.add('repo-sheet') | engine-home, providers / sheet | public/model-settings.js:119:94 |
 | CLS-00155 | L3 | class-assignment | root.classList.add('model-instant') | engine-home, providers / singleChoiceSheet | public/model-settings.js:141:7 |
@@ -4702,23 +4700,23 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | EVT-0277 | L3 | pointermove / event-property | canvas | profile, role-config / pick | public/life-crop.js:411:7 |
 | EVT-0278 | L3 | pointerup / event-property | canvas | profile, role-config / pick | public/life-crop.js:451:7 |
 | EVT-0279 | L3 | keydown / event-property | canvas | profile, role-config / pick | public/life-crop.js:461:7 |
-| EVT-0280 | L3 | click / event-property | mask | role-config, life-workbench / openLifeView | public/life-ui.js:149:5 |
-| EVT-0281 | L3 | click / event-property | dialog.querySelector('.life-album-month-options') | role-config, life-workbench / monthPicker | public/life-ui.js:256:5 |
-| EVT-0282 | L3 | click / event-property | body | role-config, life-workbench / openAlbumDay | public/life-ui.js:345:5 |
-| EVT-0283 | L3 | click / event-property | button | role-config, life-workbench / perform | public/life-ui.js:574:77 |
-| EVT-0284 | L3 | submit / event-listener | dialog.querySelector('form') | role-config, life-workbench / perform | public/life-ui.js:585:7 |
-| EVT-0285 | L3 | click / event-property | button | role-config, life-workbench / bind | public/life-ui.js:668:41 |
-| EVT-0286 | L3 | click / event-property | el | role-config, life-workbench / bind | public/life-ui.js:687:60 |
-| EVT-0287 | L3 | click / event-property | el | role-config, life-workbench / bind | public/life-ui.js:688:61 |
-| EVT-0288 | L3 | click / event-property | el | role-config, life-workbench / bind | public/life-ui.js:692:65 |
-| EVT-0289 | L3 | click / event-property | pick | role-config, life-workbench / bind | public/life-ui.js:697:7 |
-| EVT-0290 | L3 | change / event-property | input | role-config, life-workbench / bind | public/life-ui.js:698:7 |
-| EVT-0291 | L3 | change / event-property | el | role-config, life-workbench / bind | public/life-ui.js:724:71 |
-| EVT-0292 | L3 | change / event-property | el | role-config, life-workbench / bind | public/life-ui.js:728:79 |
-| EVT-0293 | L3 | input / event-property | el | role-config, life-workbench / bind | public/life-ui.js:743:60 |
-| EVT-0294 | L3 | input / event-property | el | role-config, life-workbench / bind | public/life-ui.js:757:57 |
-| EVT-0295 | L3 | click / event-property | button | role-config, life-workbench / bind | public/life-ui.js:771:9 |
-| EVT-0296 | L3 | toggle / event-property | el | role-config, life-workbench / bind | public/life-ui.js:777:61 |
+| EVT-0280 | L3 | click / event-property | mask | role-config, life-workbench / openLifeView | public/life-ui.js:150:5 |
+| EVT-0281 | L3 | click / event-property | dialog.querySelector('.life-album-month-options') | role-config, life-workbench / monthPicker | public/life-ui.js:259:5 |
+| EVT-0282 | L3 | click / event-property | body | role-config, life-workbench / openAlbumDay | public/life-ui.js:348:5 |
+| EVT-0283 | L3 | click / event-property | button | role-config, life-workbench / perform | public/life-ui.js:577:77 |
+| EVT-0284 | L3 | submit / event-listener | dialog.querySelector('form') | role-config, life-workbench / perform | public/life-ui.js:588:7 |
+| EVT-0285 | L3 | click / event-property | button | role-config, life-workbench / bind | public/life-ui.js:671:41 |
+| EVT-0286 | L3 | click / event-property | el | role-config, life-workbench / bind | public/life-ui.js:690:60 |
+| EVT-0287 | L3 | click / event-property | el | role-config, life-workbench / bind | public/life-ui.js:691:61 |
+| EVT-0288 | L3 | click / event-property | el | role-config, life-workbench / bind | public/life-ui.js:695:65 |
+| EVT-0289 | L3 | click / event-property | pick | role-config, life-workbench / bind | public/life-ui.js:700:7 |
+| EVT-0290 | L3 | change / event-property | input | role-config, life-workbench / bind | public/life-ui.js:701:7 |
+| EVT-0291 | L3 | change / event-property | el | role-config, life-workbench / bind | public/life-ui.js:727:71 |
+| EVT-0292 | L3 | change / event-property | el | role-config, life-workbench / bind | public/life-ui.js:731:79 |
+| EVT-0293 | L3 | input / event-property | el | role-config, life-workbench / bind | public/life-ui.js:746:60 |
+| EVT-0294 | L3 | input / event-property | el | role-config, life-workbench / bind | public/life-ui.js:760:57 |
+| EVT-0295 | L3 | click / event-property | button | role-config, life-workbench / bind | public/life-ui.js:774:9 |
+| EVT-0296 | L3 | toggle / event-property | el | role-config, life-workbench / bind | public/life-ui.js:780:61 |
 | EVT-0297 | L3 | click / event-property | input | engine-home, providers / bindImmediate | public/model-settings.js:124:78 |
 | EVT-0298 | L3 | click / event-property | input | engine-home, providers / singleChoiceSheet | public/model-settings.js:142:57 |
 | EVT-0299 | L3 | click / event-property | button | engine-home, providers / bind | public/model-settings.js:544:68 |
@@ -5015,9 +5013,9 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | ENU-0024 | 1 | ["<expression>"] | moments, ledger, favorites, moment-album / renderOwnTimeline | public/features.js:178:48 |
 | ENU-0025 | 1 | ["<expression>"] | moments, moment-album, ledger, wallet, favorites, services / ledgerFields | public/features.js:1118:433 |
 | ENU-0026 | 1 | ["<expression>"] | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1695:21 |
-| ENU-0027 | 5 | ["全部","外出","居家","睡衣","运动"] | role-config, life-workbench / wardrobeCard | public/life-ui.js:115:93 |
-| ENU-0028 | 1 | ["<expression>"] | role-config, life-workbench / momentsCard | public/life-ui.js:416:9 |
-| ENU-0029 | 5 | ["","春","夏","秋","冬"] | role-config, life-workbench / perform | public/life-ui.js:572:110 |
+| ENU-0027 | 5 | ["全部","外出","居家","睡衣","运动"] | role-config, life-workbench / wardrobeCard | public/life-ui.js:116:93 |
+| ENU-0028 | 1 | ["<expression>"] | role-config, life-workbench / momentsCard | public/life-ui.js:419:9 |
+| ENU-0029 | 5 | ["","春","夏","秋","冬"] | role-config, life-workbench / perform | public/life-ui.js:575:110 |
 | ENU-0030 | 1 | ["<expression>"] | global/shared / revision.onsuccess | public/local-cache.js:308:26 |
 | ENU-0031 | 1 | ["<expression>"] | global/shared / checkpoint | public/message-pages.js:172:14 |
 | ENU-0032 | 28 | [["compatible","OpenAI 兼容","","<expression>"],["pipi","屁屁自己的站","https://choupi.tech/v1","<expression>",{"builtin":true}],["choupi","屁屁云站","https://choupi.tech/v1","<expression>"],["deepseek","DeepSeek","https://api.deepseek.com/v1"],["openai","OpenAI","https://api.openai.com/v1","<expression>",{"protocols":["<expression>","<expression>"]}],["gemini","Gemini","https://generativelanguage.googleapis.com/v1beta/openai",["chat","embedding","stt"],{"sttProtocol":"audio-chat"}],["groq","Groq","https://api.groq.com/openai/v1",["chat","stt"],{"sttProtocol":"transcription"}],["gemini-native","Google Gemini","https://generativelanguage.googleapis.com/v1beta",["chat","image"],{"protocol":"<expression>"}],["qwen","通义千问","https://dashscope.aliyuncs.com/compatible-mode/v1",["chat","tts","stt","embedding"],{"bases":{"tts":"https://dashscope.aliyuncs.com/api/v1"}}],["wanx","通义万相","https://dashscope.aliyuncs.com/api/v1",["image"],{"imageProtocol":"async-task"}],["silicon","硅基流动","https://api.siliconflow.cn/v1","<expression>"],["anthropic","Anthropic Claude","https://api.anthropic.com/v1",["chat"],{"protocol":"<expression>"}],["ark","火山方舟（豆包）","https://ark.cn-beijing.volces.com/api/v3",["chat","image","embedding"]],["glm","智谱 GLM","https://open.bigmodel.cn/api/paas/v4",["chat","image","embedding"]],["moonshot","Moonshot Kimi","https://api.moonshot.cn/v1"],["minimax","MiniMax","https://api.minimax.cn/v1",["chat","tts"]],["openrouter","OpenRouter","https://openrouter.ai/api/v1",["chat","image","embedding"],{"imageProtocol":"chat-image"}],["gitee","Gitee AI（模力方舟）","https://ai.gitee.com/v1",["chat","image","embedding","rerank"]],["ollama","Ollama","http://127.0.0.1:11434/v1",["chat","embedding"],{"allowNoKey":true}],["mimo","小米 MiMo","https://api.xiaomimimo.com/v1",["stt"]],["breezeblue","BreezeBlue","https://api.breeze.blue/v1",["tts"]],["fish-audio","Fish Audio","https://api.fish.audio/v1",["tts"]],["volcengine-tts","火山引擎语音","https://openspeech.bytedance.com/api/v1",["tts"],{"description":"在额外参数中填写 app.appid 和 app.cluster，API Key 填访问令牌。"}],["gpt-sovits","GPT-SoVITS","http://127.0.0.1:9880",["tts"],{"allowNoKey":true,"description":"音色 ID 填服务端参考音频路径。免密需运行端授权。"}],["elevenlabs","ElevenLabs","https://api.elevenlabs.io/v1",["tts"]],["azure-tts","Azure 语音","https://eastasia.tts.speech.microsoft.com",["tts"],{"description":"按资源所在区域修改地址。若使用自建兼容 Edge 语音网关请选 OpenAI 兼容或自定义 HTTP。"}],["custom-http","自定义 HTTP","",["tts"],{"description":"通过额外参数 path 指定相对路径，fields 映射文字、音色和模型字段。"}],["rerank-api","自定义重排序","",["rerank"]]] | global/shared / <top-level> | public/model-protocols.js:10:19 |
@@ -5080,7 +5078,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | --- | --- | --- | --- |
 | L1 | 全局壳层、认证、底栏、四个主 Tab | 589 | loading/离线/空态/未读99+/搜索/一级返回 |
 | L2 | 聊天、信息、搜索、语音与消息菜单 | 261 | 文本/语音/图片/表情/引用/转发/转账/红包；录音三态；语音确认卡；长按/多选 |
-| L3 | 全站表单、模型、好友配置、世界书、设定、设置 | 1853 | 字段帮助/错误/禁用；select/picker；全部 details；嵌套编辑器；每个分页 |
+| L3 | 全站表单、模型、好友配置、世界书、设定、设置 | 1851 | 字段帮助/错误/禁用；select/picker；全部 details；嵌套编辑器；每个分页 |
 | L4 | 朋友圈、钱包、记账、用量、提醒、特殊页 | 447 | 空/已有数据/错误/加载；分页/筛选；上传/撤销/弹层层级 |
 
 ### 每一项的验收记录字段
@@ -5090,7 +5088,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 ### 明确尚需运行绑定的覆盖缺口
 
 1. 所有 records 当前状态是 STATIC_ONLY；本清单没有把静态枚举写成视觉验收通过。
-2. 417 个模板位置包含动态属性；19 个图标引用含动态名称/索引，需要运行时绑定具体值。
+2. 416 个模板位置包含动态属性；19 个图标引用含动态名称/索引，需要运行时绑定具体值。
 3. 引擎模块真实 ID：waiting, schedule, voice, selfie, outreach, life-moments, memory, segments, actions, compression, caption, scheduler。其中 caption 进入 engine-module 时重定向 engine-home；life-moments/compression 等是否出现在功能入口取决于 registry 的 page 元数据，不能只凭模块存在断言访客能进入。
 4. 好友配置分页：basic、schedule、interaction、memory、stickers、photo、wardrobe、moments；关联世界书是独立选择弹层。实际 roleId 必须取运行夹具 state.roles[].id，禁止凭空填 1/2 后落回主屏误报通过。
 5. CSS 伪元素、系统原生媒体/文件选择界面、原生 Android 设置 UI 不能只靠模板列举证明显示效果；需平台运行。Android 已打包副本本轮不计入 Web 源码总数。
@@ -5112,8 +5110,8 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/global-ui.css:329 | .empty-state | background:linear-gradient(#c8ccd3,#c8ccd3) 50% 38% / 24px 2px no-repeat,linear-gradient(#c8ccd3,#c8ccd3) 40% 60% / 14px 2px no-repeat | #view .empty-state::before |
 | public/global-ui.css:329 | .empty-state | background:linear-gradient(#c8ccd3,#c8ccd3) 50% 38% / 24px 2px no-repeat,linear-gradient(#c8ccd3,#c8ccd3) 40% 60% / 14px 2px no-repeat | .phone-shell > .view-stack-layer .empty-state::before |
 | public/global-ui.css:2464 | .receipt-file-label | background:var(--bg-pressed,#e0e8e6) | #overlay .receipt-file-label:active |
-| public/life-ui.css:76 | .life-error | background:#fff0ef | .life-error |
-| public/life-ui.css:315 | .add-sticker | background:#fafafa | .life-stickers .sticker-grid .add-sticker |
+| public/life-ui.css:77 | .life-error | background:#fff0ef | .life-error |
+| public/life-ui.css:316 | .add-sticker | background:#fafafa | .life-stickers .sticker-grid .add-sticker |
 | public/model-settings.css:497 | .edit-field-select | background:var(--repo-field,#f5f6f8) | .model-ui .edit-field-select select |
 | public/model-settings.css:550 | .model-test-thumb | background:#fff | .model-test-thumb |
 | public/moon-controls.css:129 | .life-crop-confirm | background:#d6dfc8 | html[data-skin="moon"] .life-crop-dialog .life-crop-confirm |
@@ -5136,7 +5134,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/personas.css:161 | .rp-city-sheet | background:#f5f6f6 | html body #overlay > .page-editor.rp-city-sheet |
 | public/personas.css:165 | .rp-city-sheet | background:#f6f3e9 | html[data-skin=moon] body #overlay > .page-editor.rp-city-sheet |
 | public/personas.css:225 | .rp-writer | background:#fff | html body #overlay .page-editor.rp-writer |
-| public/schedule-ui.css:33 | .schedule-error | background:#fff3f2 | .schedule-panel .schedule-error |
+| public/schedule-ui.css:39 | .schedule-error | background:#fff3f2 | .schedule-panel .schedule-error |
 | public/storage-ui.css:46 | .media-expired | background:#d9dcde | .image-stage.media-expired |
 | public/styles.css:144 | .btn-danger | background:var(--bg-surface) | .btn-danger |
 | public/styles.css:144 | .danger-btn | background:var(--bg-surface) | .danger-btn |
@@ -5209,8 +5207,8 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/life-crop.js | 19770 | 15 | 1b29b824cc7953fdfdc95ef6a10ac0cd514b13086b5fe30473fe7e2acec1ebe0 |
 | public/life-preview.html | 3398 | 1 | 04fb59bc10f8f04ad6e2bc4b02164dfb1087fd625414401b01431a7af67c4b96 |
 | public/life-timeline.css | 3030 | 0 | 95f6fa631f5c1183a388854021935475d31b509cda01cd0b5ad49b5dd14919c1 |
-| public/life-ui.css | 25307 | 0 | ba242abe3275dd8fbf8d6c7249e2c4ebf3ef8b34b0837db1705111416851e2e5 |
-| public/life-ui.js | 50972 | 122 | eecc7c8ab5706ab760d2edde13f9ae1fed64367a7c3948a4ee6f506f5c00692f |
+| public/life-ui.css | 25359 | 0 | 18d87c452220b994f3309ff6d0fe9767a75f1388022ebc1e887b3e7c811ceb68 |
+| public/life-ui.js | 51173 | 122 | 223db6ff99ef6fc843c2e890e73ff56f41a01f3691287b0626e9be97b57e944d |
 | public/local-cache.js | 49508 | 7 | 6bce3b0ff84c89117e161b41df2e685a471720a59ddb83bed4e9f386dcb96df4 |
 | public/message-limit.js | 914 | 1 | 76f3ea07c033cea218799af4032b661a25b9ab3e56cdcf99600aa9f17ef7d8dd |
 | public/message-pages.js | 10405 | 0 | 0233170430d6ff06b0b47edb4819293f89796e358d82025aeb4f7e6f721876bd |
@@ -5235,8 +5233,8 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/picker-sheet.js | 10728 | 20 | 1e5e515fb12d128b87325f875636e0a1e734bde06bdeefc5e92787cea0395713 |
 | public/redpacket.css | 6816 | 0 | 3e8513d01a434a9618f791852e434c56363e503f00f7f8e043cbddc0b074bed7 |
 | public/reminder-ui.js | 15554 | 42 | 7e3a6ffd7aced0d8dd63177758188f14bfd4330c7a3ff01fff26249d187d5cf2 |
-| public/schedule-ui.css | 6467 | 0 | 34a4700bb57dd22b8a41a0c0d066b2b9c96c652b6c8727732bb16646c074fb33 |
-| public/schedule-ui.js | 34816 | 151 | adc0d04e66512597702514dbf87d52d0ccad26be71da9909acb52a384c74f5d7 |
+| public/schedule-ui.css | 6753 | 0 | 374458f070a9949fdd99dc26eb74b7cd003e1d9a0a77fca3b07f10912afd42f3 |
+| public/schedule-ui.js | 34516 | 149 | b4546c7d707902f0a7182cd253bfe4ec86d210bb76b4f08faa546b9d7b363c17 |
 | public/skins.css | 15372 | 0 | ea8c919296f811d51544c49b32771f742f14812d646a94f74058be547abbff57 |
 | public/skins.js | 5621 | 2 | fd469a079c3e9b24b40915f6bcb83150a1b9f9798359839358061dd31b3f3c87 |
 | public/state-sync.js | 24794 | 0 | b8c9ab9ad6a85429996f4f0c13f4f82ef9192bfa29d2deb75c4c5c0cd50b7e2d |

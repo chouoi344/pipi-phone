@@ -150,7 +150,8 @@ test('About: download includes every bundled notice, appends optional push only 
     assert.equal(f.downloads.length,1);
     assert.equal(f.downloads[0].name,'pipi-phone-licenses.txt');
     const text=await f.downloads[0].blob.text();
-    assert.equal(f.notices.length,38);
+    assert.equal(f.notices.length,39);
+    assert.ok(text.includes('Data from MET Norway (Norwegian Meteorological Institute) · CC BY 4.0 / NLOD 2.0'));
     const full=f.notices.map(({name,text})=>name+'\n'+text+'\n\n').join('');
     assert.equal(text,full+(push?'Firebase Cloud Messaging\nfixture:push · Apache-2.0\n\nPush library\nPush notice\n\n':''));
     assert.equal(text.includes('fixture:push · Apache-2.0'),push);

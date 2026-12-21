@@ -31,6 +31,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /** Only the owner thread uses V8, except Javet's thread-safe termination signal. */
 final class LocalNodeServer {
     interface Callback { void ready(TrustedOrigin origin); void failed(String message); }
+    private static volatile boolean foreground;
+    static void setForeground(boolean visible){foreground=visible;}
+    public static final class WeatherVisibility {
+        @com.caoccao.javet.annotations.V8Function(name="isForeground")
+        public boolean isForeground(){return foreground;}
+    }
     private static final String TAG="PipiLocalNode";
     private static final Handler main=new Handler(Looper.getMainLooper());
     private static final ExecutorService control=Executors.newSingleThreadExecutor();
@@ -118,11 +124,13 @@ final class LocalNodeServer {
                     .put("weatherMode",BuildConfig.LOCAL_WEATHER_MODE)
                     .put("data",new File(context.getFilesDir(),"local-node-data").getAbsolutePath()).put("secret",instance.secret);
             CompanionProfile.configure(context,config);
-            try(NodeRuntime node=V8Host.getNodeI18nInstance().createV8Runtime();V8ValueObject bridge=node.createV8ValueObject()){
+            try(NodeRuntime node=V8Host.getNodeI18nInstance().createV8Runtime();V8ValueObject bridge=node.createV8ValueObject();
+                V8ValueObject weather=node.createV8ValueObject()){
                 instance.runtime=node;
                 try{
                     if(instance.stopping)return;
                     String[] jsError={null};
+                    weather.bind(new WeatherVisibility());node.getGlobalObject().set("__pipiWeather",weather);
                     bridge.bind(new LocalImageProcessor());node.getGlobalObject().set("__pipiNativeImage",bridge);
                     IJavetDirectCallable.NoThisAndNoResult<Exception> ready=args->listening(instance,Integer.parseInt(args[0].toString()));
                     IJavetDirectCallable.NoThisAndNoResult<Exception> failed=args->jsError[0]=args[0].toString();

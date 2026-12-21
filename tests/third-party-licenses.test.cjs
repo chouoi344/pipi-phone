@@ -39,6 +39,9 @@ test('weather credit identifies live and cached forecasts and excludes simulated
     assert.match(credit(w),/href="https:\/\/open-meteo\.com\/"/);
     assert.match(credit(w),/href="https:\/\/creativecommons\.org\/licenses\/by\/4\.0\/"/);
   }
+  for(const w of [{source:'metno'},{source:'cache',provider:'metno',stale:true}]){
+    assert.match(credit(w),/MET Norway/);assert.match(credit(w),/CC BY 4.0/);assert.doesNotMatch(credit(w),/open-meteo/);
+  }
   for(const w of [null,{}, {source:'seasonal'},{source:'unavailable'},{source:'cache',aiSimulated:true}])assert.equal(credit(w),'');
 });
 test('the app, package and license copies carry the existing AGPL-3.0-only designation',()=>{

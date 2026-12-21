@@ -64,7 +64,7 @@ adb -s emulator-5556 reverse tcp:18766 tcp:18766
 
 ### 本地构建
 
-安卓单机和「优先在本机聊天」的联网天气供个人非商业使用。构建时设置 Gradle 属性 `-PpipiLocalWeatherMode=offline` 可为这两种模式关闭天气网络请求，保留季节与 AI 模拟天气。默认值为 `personal`。本机不接收商业密钥，禁止把服务凭据放进 APK。安卓直连服务器时使用[服务器天气配置](../INSTALL.zh-CN.md#日程天气与使用范围)。
+安卓单机和「优先在本机聊天」使用本地城市坐标和 MET Norway 预报，免密钥，按 CC BY 4.0 署名。构建时设置 Gradle 属性 `-PpipiLocalWeatherMode=offline` 可为这两种模式关闭天气网络请求，保留季节与 AI 模拟天气。默认值为 `metno`，旧的 `personal` 构建参数自动映射到 `metno`。本机不接收商业密钥，禁止把服务凭据放进 APK。安卓直连服务器时使用[服务器天气配置](../INSTALL.zh-CN.md#日程天气与使用范围)。
 
 准备 Node.js 24+、JDK 17、Android SDK Platform 35 和 Build Tools 35。进入本目录后，Windows 下执行：
 

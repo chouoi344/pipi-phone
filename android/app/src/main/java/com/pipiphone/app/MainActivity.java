@@ -2239,7 +2239,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onResume() {
-        super.onResume();paused=false;clearRootBackHint();appUpdater.setVisible(true);
+        super.onResume();LocalNodeServer.setForeground(true);paused=false;clearRootBackHint();appUpdater.setVisible(true);
         if (AppMode.isLocal(this) && !localStartPending) startLocalNode(false);
         web.onResume();
         if(surface!=null)surface.requestApplyInsets();
@@ -2251,6 +2251,7 @@ public class MainActivity extends Activity {
         if (pageReady && origin.isAppPage(web.getUrl()) && assets != null && assets.allowsBusiness()) { PhoneNotifications.resumeAfterLogin(this); updateSettingsStatus(); }
     }
     @Override protected void onPause() {
+        LocalNodeServer.setForeground(false);
         clearRootBackHint();
         pendingFeedConnected=false;
         handler.removeCallbacks(expireForegroundFeed);

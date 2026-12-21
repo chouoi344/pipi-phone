@@ -30,7 +30,8 @@
 
 - [Models.dev](https://github.com/anomalyco/models.dev/blob/dev/LICENSE)（Copyright (c) 2025 models.dev，[MIT](legal/common/models.dev-MIT.txt)）。在线查询模型能力，目录许可不包括各模型服务的使用授权。
 
-- 天气来自 [Open-Meteo](https://open-meteo.com/)，依据 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 归纳、翻译和缓存。其地名查找使用 [GeoNames](https://www.geonames.org/) 数据。[接口使用条款](https://open-meteo.com/en/terms)另行适用，免费托管接口仅供非商业使用。商业调用需使用有权限的[客户接口](https://open-meteo.com/en/pricing)，包括[地名搜索](https://open-meteo.com/en/docs/geocoding-api)。亦可关闭联网天气。季节或 AI 模拟天气单独标明。
+- 默认天气使用 [MET Norway（挪威气象研究所）](https://www.met.no/en/free-meteorological-data/Licensing-and-crediting)。Data from MET Norway (Norwegian Meteorological Institute) · CC BY 4.0 / NLOD 2.0。依据 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 翻译天气符号、换算当地时间、汇总温度并缓存，见[随包说明](legal/common/met-norway-CC-BY-4.0.txt)与[接口条款](https://developer.yr.no/doc/TermsOfService/)。
+- 仅在服务端显式启用 commercial 并提供有权使用的客户密钥时使用 [Open-Meteo 商业预报](https://open-meteo.com/en/pricing) 和[地名搜索](https://open-meteo.com/en/docs/geocoding-api)（含 [GeoNames](https://www.geonames.org/) 数据）。天气数据按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 归纳、翻译和缓存，[接口使用条款](https://open-meteo.com/en/terms)另行适用。季节和 AI 模拟天气均单独标明。
 - 城市坐标及行政区数据按本地逻辑整理。lib/engine/china-city-coordinates.json 保留两个来源及输入摘要。见 [pyecharts/geo-region-coords](https://github.com/pyecharts/geo-region-coords) 的 [MIT](legal/common/pyecharts-coordinates-MIT.txt) 和 [modood/Administrative-divisions-of-China](https://github.com/modood/Administrative-divisions-of-China) 的 [WTFPL 2.0](legal/common/modood-WTFPL-2.0.txt)。
 - 2025 至 2030 年节气采用 [Astronomy Engine 2.1.19](https://github.com/cosinekitty/astronomy)（Don Cross，MIT）在开发时计算太阳黄经交点，按 UTC+8 取日。运行时使用时刻数据和 ICU，未引入计算库。历史版本参考过[香港天文台历表](https://www.hko.gov.hk/tc/gts/time/calendar/text/files/T2026c.txt)，保留[出处声明](https://www.hko.gov.hk/sc/readme/readme.htm)。
 

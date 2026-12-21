@@ -4,20 +4,26 @@ const W=require('../lib/engine/schedule-weather.cjs'),D=require('../lib/engine/s
 const day='2026-11-17',now=Date.parse(day+'T09:00:00Z');
 function request(log,{rain=20,temp=18}={}){return async url=>{log.push(url);if(url.includes('geocoding'))return {results:[{name:'北京',latitude:39.9,longitude:116.4}]};return {current:{time:day+'T09:00',temperature_2m:temp,weather_code:0},daily:{time:[day,'2026-11-18'],temperature_2m_min:[8,7],temperature_2m_max:[20,18],precipitation_probability_max:[rain,20],weather_code:[0,1]},hourly:{time:[day+'T09:00',day+'T13:00','2026-11-18T09:00'],temperature_2m:[temp,20,18],weather_code:[0,1,1],precipitation_probability:[rain,10,20]}};};}
 
-test('中国城市坐标覆盖350多个城市并支持省市全名，命中后直接查询预报',async()=>{
+test('中国城市坐标覆盖350多个城市并支持省市全名',async()=>{
   const table=require('../lib/engine/china-city-coordinates.json');assert.ok(table.cities.length>=350);assert.equal(table.sources[0].license,'MIT');
   for(const city of table.cities){assert.equal(W.localCoordinates(city.name).latitude,city.latitude);assert.ok(Number.isFinite(city.longitude)&&Number.isFinite(city.latitude));}
   assert.equal(W.localCoordinates('广东省广州市').city,'广州');assert.equal(W.localCoordinates('浙江杭州').city,'杭州');assert.equal(W.localCoordinates('吉林省延边朝鲜族自治州').city,'延边');
-  const calls=[],weather=await W.resolveCityWeather('广东省广州市',day,{},'',{now,requestJson:request(calls)});
-  assert.equal(weather.city,'广州');assert.equal(calls.length,1);assert.ok(calls[0].startsWith('https://api.open-meteo.com/v1/forecast?'));
 });
 
-test('海外城市搜索只请求一次，搜索失败直接温和降级',async()=>{
+test('未收录的海外城市无地名请求，直接按季节模拟',async()=>{
   const calls=[];
-  const weather=await W.resolveCityWeather('Unknown City',day,{},'',{now,requestJson:async url=>{calls.push(url);throw Error('临时网络故障');}});
-  assert.equal(calls.length,1);assert.ok(calls[0].includes('geocoding-api.open-meteo.com'));assert.equal(weather.source,'unavailable');assert.equal(weather.temp,null);
+  const weather=await W.resolveCityWeather('Unknown City',day,{},'',{now,requestJson:async url=>calls.push(url)});
+  assert.equal(calls.length,0);assert.equal(weather.source,'seasonal');assert.ok(Number.isFinite(weather.temp));
 });
-test('天气缓存返回当前小时，不修改输入缓存；强制刷新使用坐标并报告显著变化',async()=>{
+function commercial(t){
+  const prior={PIPI_WEATHER_MODE:process.env.PIPI_WEATHER_MODE,PIPI_OPEN_METEO_API_KEY:process.env.PIPI_OPEN_METEO_API_KEY};
+  process.env.PIPI_WEATHER_MODE='commercial';process.env.PIPI_OPEN_METEO_API_KEY='test-only';
+  t.after(()=>{for(const k of ['PIPI_WEATHER_MODE','PIPI_OPEN_METEO_API_KEY']){
+    if(prior[k]===undefined)delete process.env[k];else process.env[k]=prior[k];
+  }});
+}
+test('客户模式缓存返回当前小时，不修改输入缓存，强制刷新使用坐标并报告显著变化',async t=>{
+  commercial(t);
   const log=[],cache={};let value=await W.resolveCityWeather('北京',day,cache,'',{now,requestJson:request(log)});
   assert.equal(value.hourly.length,3);assert.equal(value.source,'open-meteo');assert.deepEqual(cache,{});
   cache[value.cacheEntry.key]=value.cacheEntry.entry;
@@ -26,14 +32,16 @@ test('天气缓存返回当前小时，不修改输入缓存；强制刷新使�
   value=await W.resolveCityWeather('北京',day,cache,'',{now:now+2000,force:true,requestJson:request(log,{rain:80,temp:10})});
   assert.equal(value.significantChange,true);assert.equal(log.filter(x=>x.includes('geocoding')).length,0);
 });
-test('同城失败保留旧天气并冷却；换城市失败不借用旧城市',async()=>{
+test('客户模式同城失败保留旧天气并冷却，换城市失败不借用旧城市',async t=>{
+  commercial(t);
   const old=await W.resolveCityWeather('北京',day,{},'',{now,requestJson:request([])}),cache={北京:old.cacheEntry.entry};
   const stale=await W.resolveCityWeather('北京',day,cache,'',{now:now+4*3600000,timezone:'UTC',requestJson:async()=>{throw Error('网络失败');}});
   assert.equal(stale.stale,true);assert.equal(stale.temp,20);assert.equal(stale.source,'cache');
   const other=await W.resolveCityWeather('广州',day,cache,'',{now,requestJson:async()=>{throw Error('网络失败');}});
   assert.equal(other.source,'unavailable');assert.equal(other.temp,null);assert.equal(other.city,'广州');
 });
-test('城市中文变体与南方参考明确标记；关闭天气无请求',async()=>{
+test('客户模式城市中文变体与南方参考明确标记，关闭天气无请求',async t=>{
+  commercial(t);
   const log=[];const value=await W.resolveCityWeather('广东省虚构市',day,{},'',{now,requestJson:async url=>url.includes('geocoding')?{results:[]}:request(log)(url)});
   assert.equal(value.city,'广州');assert.equal(value.fallbackFrom,'广东省虚构市');assert.equal(value.requestedCity,'广东省虚构市');
   const off=await W.resolveCityWeather('北京',day,{},'',{enabled:false,now,requestJson:()=>assert.fail()});assert.equal(off.source,'seasonal');

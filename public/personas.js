@@ -396,7 +396,7 @@
       const hits=cities.filter(c=>c.name.includes(query)||c.region.includes(query)||c.initials.startsWith(key));
       const custom=hits.some(c=>c.name===query)?'':
         `<button type="button" name="region" value="${esc(query)}" class="rp-city-row rp-city-custom">
-          <span>使用自定义地区：「${esc(query)}」<small>真实小城自动查天气；架空/虚拟地名按设定推演</small></span><strong>设为地区</strong></button>`;
+          <span>使用自定义地区：「${esc(query)}」<small>已收录城市可查天气，其他地区按设定推演</small></span><strong>设为地区</strong></button>`;
       results.innerHTML=custom+(hits.length?`<h4>匹配城市 · ${hits.length}</h4><div class="rp-city-card">${hits.map(c=>option(c.name,c.name,c.region)).join('')}</div>`:'');
     }
     results.onclick=event=>{

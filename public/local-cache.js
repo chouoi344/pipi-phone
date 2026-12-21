@@ -59,7 +59,10 @@
     const engine={jobs,data:{schedule:{days:Object.fromEntries(days)},memory:{forgetRevisions:Object.fromEntries(revisions)}},
       usageSummary:totals.length?Object.fromEntries(totals):null};
     const identities=key=>(Array.isArray(input[key])?input[key]:[]).map(row=>pick(row,['id','name','avatar','folderId','order','nickname','wechatId','bio']));
+    // The Me tab needs only the count, even when re-sanitizing a cached checkpoint.
+    const voiceWarehouseCount=Array.isArray(input.voiceWarehouse)?input.voiceWarehouse.length:input.voiceWarehouseCount;
     return {revision:input.revision,profile,roles,messages:rows,rolePersonas:identities('rolePersonas'),personaFolders:identities('personaFolders'),memories:[],moments:[],ledger:[],favorites:[],stickers:[],emojiRecents:strings(input.emojiRecents),statusHistory:[],momentNotifications:[],
+      ...(Number.isSafeInteger(voiceWarehouseCount)&&voiceWarehouseCount>=0&&voiceWarehouseCount<=200?{voiceWarehouseCount}:{}),
       wallet:{balanceCents:Number(input.wallet?.balanceCents)||0,roleBalances:{},initializedRoles:{},credits:[],transactions},
       paymentAvailability:pick(input.paymentAvailability,['modelReady','canReceive','refundHours']),
       settings:{timezone:text(input.settings?.timezone),preset:{label:'',baseUrl:'',model:''},providers:{chat:{},vision:{},tts:{},stt:{}},ai:{sources:[],models:[],assign:{},...(typeof chatReady==='boolean'?{cachedChatReady:chatReady}:{})},modules:{outreach:pick(input.settings?.modules?.outreach,['quietHoursEnabled','quietStart','quietEnd']),voice:pick(input.settings?.modules?.voice,['defaultMode'])}},

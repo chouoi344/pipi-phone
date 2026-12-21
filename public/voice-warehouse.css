@@ -388,7 +388,7 @@ html[data-skin] body #overlay .page-editor.repo-sheet.rp-voice-sheet .modal-head
   padding: 10px 12px;
   border-radius: 10px;
   background: rgba(0, 0, 0, .035);
-  color: var(--pt-secondary, var(--ink-secondary));
+  color: rgba(0, 0, 0, .66);
   font-size: 12.5px;
   line-height: 1.55;
 }
@@ -671,15 +671,17 @@ html[data-skin="waterdrop"] .vw-pill.is-active {
   background: linear-gradient(150deg, rgba(255, 255, 255, .78), rgba(208, 236, 234, .54));
   color: var(--accent-dark);
 }
-html[data-skin="waterdrop"] .vw-group-label {
-  color: var(--wd-muted);
+html[data-skin="waterdrop"] .vw-group-label,
+html[data-skin="waterdrop"] .vw-row-sub {
+  color: #172c2b;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, .55);
 }
 html[data-skin="waterdrop"] .vw-card {
   border: 1px solid rgba(255, 255, 255, .24);
   border-top-color: rgba(255, 255, 255, .88);
   border-bottom-color: rgba(255, 255, 255, .44);
   border-radius: 22px;
-  background: var(--wd-panel, var(--bg-surface-panel));
+  background: linear-gradient(rgba(255, 255, 255, .12), rgba(255, 255, 255, .12)), var(--wd-panel, var(--bg-surface-panel));
   box-shadow: var(--pt-group-shadow);
 }
 html[data-skin="waterdrop"] #overlay .vw-sheet-card,

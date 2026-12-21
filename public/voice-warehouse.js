@@ -325,6 +325,20 @@
     }
   }
 
+  // Every write returns a full snapshot. If another request overtook it, the
+  // server may have committed either one last. Re-read instead of replaying it.
+  async function writeWarehouse(path, payload, method) {
+    var current = data;
+    var token = ++loadToken;
+    var res = await P().api(path, payload, method);
+    if (current !== data) return;
+    if (token !== loadToken) return loadWarehouse(true);
+    if (Array.isArray(res && res.voices)) {
+      data.voices = res.voices;
+      syncStateWarehouse(data.voices);
+    }
+  }
+
   async function toggleFavorite(id) {
     if (busyIds[id]) return;
     var item = data.voices.find(function (v) { return v.id === id; });
@@ -333,11 +347,7 @@
     updateViewParts();
     try {
       var nextFav = !item.favorite;
-      var res = await P().api('/api/engine/voice-warehouse/' + encodeURIComponent(id), { favorite: nextFav }, 'PATCH');
-      if (Array.isArray(res && res.voices)) {
-        data.voices = res.voices;
-        syncStateWarehouse(data.voices);
-      }
+      await writeWarehouse('/api/engine/voice-warehouse/' + encodeURIComponent(id), { favorite: nextFav }, 'PATCH');
       P().toast(nextFav ? '已收藏「' + item.name + '」' : '已取消收藏');
     } catch (err) {
       if (err && err.status === 404) await loadWarehouse(true);
@@ -358,11 +368,7 @@
         busyIds[id] = true;
         try {
           if (playing.id === id) stopAudio();
-          var res = await P().api('/api/engine/voice-warehouse/' + encodeURIComponent(id), undefined, 'DELETE');
-          if (Array.isArray(res && res.voices)) {
-            data.voices = res.voices;
-            syncStateWarehouse(data.voices);
-          }
+          await writeWarehouse('/api/engine/voice-warehouse/' + encodeURIComponent(id), undefined, 'DELETE');
           P().toast('已删除「' + item.name + '」');
         } catch (err) {
           if (err && err.status === 404) await loadWarehouse(true);
@@ -548,16 +554,12 @@
       saveBtn.disabled = true;
       saveBtn.textContent = '保存中…';
       try {
-        var res = await P().api('/api/engine/voice-warehouse', {
+        await writeWarehouse('/api/engine/voice-warehouse', {
           sourceId: selectedSourceId,
           voiceId: voiceId,
           name: name
         }, 'POST');
         stopSheetAudio();
-        if (Array.isArray(res && res.voices)) {
-          data.voices = res.voices;
-          syncStateWarehouse(data.voices);
-        }
         if (root.isConnected) P().closeModal(false);
         updateViewParts();
         P().toast('已存入音色仓库', false, 'success');
@@ -599,11 +601,7 @@
       var payload = { name: name };
       if (selectedSourceId !== item.sourceId) payload.sourceId = selectedSourceId;
       if (voiceId !== item.voiceId) payload.voiceId = voiceId;
-      var res = await P().api('/api/engine/voice-warehouse/' + encodeURIComponent(id), payload, 'PATCH');
-      if (Array.isArray(res && res.voices)) {
-        data.voices = res.voices;
-        syncStateWarehouse(data.voices);
-      }
+      await writeWarehouse('/api/engine/voice-warehouse/' + encodeURIComponent(id), payload, 'PATCH');
       if (form.isConnected) P().closeModal(false);
       updateViewParts();
       P().toast('已保存修改', false, 'success');

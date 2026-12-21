@@ -84,7 +84,8 @@ test('automatic schedule job generates the implicit persona profile from an acti
   s.settings.ai.sources.push({id:'job-fixture',name:'本机单测',baseUrl:'https://fixture.invalid/v1',key:'NOT_A_REAL_KEY',builtin:false});
   s.settings.ai.models.push({id:'job-model',sourceId:'job-fixture',model:'fixture',kind:'chat',capabilities:['text'],maxContextTokens:128000});s.settings.ai.assign.chat='job-model';
   let queries=0,reads=0,request;
-  await Schedule.jobs[0].run({getState:()=>s,getMetadata:()=>({...s,messages:[]}),getActiveChatRoles:()=>{queries++;return [id];},readChatContext:roleId=>{assert.equal(roleId,id);reads++;return s;},mutate:fn=>fn(s),isBusy:()=>false,now:at,clock:()=>at,demoModel:false,dataDir:'e1-persona-job',modelApi:{call:async(state,options)=>{request=options.messages;return {message:{content:JSON.stringify({daySummary:'和用户同住的夜班生活',slots:slots()})}};}}});
-  assert.equal(queries,1);assert.equal(reads,1);assert.match(request[0].content,/作息规则：跟随人设/);
+  await Schedule.jobs[0].run({getState:()=>s,getMetadata:()=>({...s,messages:[]}),getActiveChatRoles:()=>{queries++;return [id];},readChatContext:roleId=>{assert.equal(roleId,id);reads++;return s;},mutate:fn=>fn(s),isBusy:()=>false,now:at,clock:()=>at,demoModel:false,dataDir:'e1-persona-job',modelApi:{call:async(state,options)=>{if(options.usagePurpose==='profile')return {message:{content:JSON.stringify(Object.fromEntries(Data.PROFILE_FIELDS.map(k=>[k,'作息补充'])))}};
+    request=options.messages;return {message:{content:JSON.stringify({daySummary:'和用户同住的夜班生活',slots:slots()})}};}}});
+  assert.equal(queries,1);assert.equal(reads,4);assert.equal(Data.data(s).profiles[id].identity,'夜班角色');assert.equal(Data.data(s).profiles[id].weeklyFixed,'作息补充');assert.match(request[0].content,/作息规则：跟随人设/);
   assert.equal(Schedule.currentState(s,id,at).activity,'同居后一起看电影');assert.equal(Data.data(s).generation[id].status,'ready');assert.match(JSON.stringify(Data.data(s).history[id]),/去你家|同居/);
 });

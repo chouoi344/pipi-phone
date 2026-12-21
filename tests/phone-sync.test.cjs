@@ -246,6 +246,29 @@ test('paired Android chat: provision once, offline restart, notify and sync comp
   assert.ok(fresh.status.authenticated);assert.ok(!fresh.read().messages.find(m=>m.id===stale.id));
 });
 
+test('配对日程 HTTP 直调与交付钩均无写入，衣柜和独立本机可用',async t=>{
+  const {start,requests}=await pairing(t);
+  const server=await start('schedule-server'),roleId=server.read().roles[0].id;
+  const phoneProfile={origin:server.origin,cookie:server.cookie,key:hex(),localToken:hex(),session:server.status.appSessionScope,dataVersion:server.status.phoneDataVersion,installationId:server.status.appearance.installationId};
+  const phone=await start('schedule-phone',{phoneProfile});
+  const before=phone.read(),schedule=R.get('schedule');
+  for(const action of ['generate','generateProfile','save','saveSettings','saveProfile','restoreProfileBackup','refreshWeather','savePromise','saveEvent']){
+    const result=await phone.api('/api/engine/schedule',{roleId,action,fillMissing:true},403);
+    assert.equal(result.code,'PHONE_PAIRED');
+  }
+  for(const sections of [{schedule:{enabled:false}},{profile:{identity:'写入'}}])
+    await phone.api('/api/engine/life',{roleId,action:'saveConfiguration',sections},403);
+  await phone.api('/api/engine/modules',{id:'schedule',values:{autoGenerate:false}},403);
+  schedule.hooks.afterDeliver({companion:true,kind:'chat',text:'明天一起去看展吧',roleId,getState:()=>assert.fail('配对不进入调整流程')});
+  const after=phone.read();
+  assert.deepEqual(after.engine.data.schedule,before.engine.data.schedule);assert.equal(after.revision,before.revision);assert.equal(requests.length,0);
+  await phone.api('/api/engine/schedule',{roleId,action:'addWardrobe',item:{description:'白衬衫'}});
+  assert.equal(phone.read().engine.data.schedule.wardrobes[roleId].length,1);
+  const standalone=await start('schedule-standalone',{standalone:true}),own=standalone.read().roles[0].id;
+  await standalone.api('/api/engine/schedule',{roleId:own,action:'saveProfile',profile:{identity:'店员'}});
+  assert.equal(standalone.read().engine.data.schedule.profiles[own].identity,'店员');
+});
+
 test('server keeps autonomous tasks, companion runs only local reminders, independent standalone still runs jobs',async t=>{
   const jobs=t.mock.method(R,'runJobs',async()=>{});
   for(const [localMode,companion] of [[false,false],[true,true],[true,false]]){
@@ -895,4 +918,34 @@ test('legacy pairing resolves old generated jobs by ID and preserves new phone r
   const copy=again.read();
   Scheduler.syncPromises(copy);
   assert.deepEqual(copy.engine.jobs.map(j=>j.note).sort(),['手机自动约定','手机手填约定','手机提醒'].sort());
+});
+
+for(const modify of [false,true])for(const standalone of [false,true])test('10 点名白衫后'+(modify?'改另一段心情':'原样保存')+'仍按段取图 '+(standalone?'standalone':'server'),async t=>{
+ const {start}=await pairing(t),site=await start('white-shirt',{standalone}),s=site.read(),id=s.roles[0].id;
+ const D=R.get('schedule'),{dataDir}=site;
+ const at=Date.parse(new Date(Date.now()-7*3600000).toISOString().slice(0,10)+'T20:47:13Z');
+ const png=async background=>'data:image/png;base64,'+(await require('sharp')({create:{width:6,height:6,channels:3,background}}).png().toBuffer()).toString('base64');
+ s.settings.timezone='UTC';R.apply(s,'selfie',{enabled:true,useScheduleOutfit:true});R.apply(s,'schedule',{enabled:true});
+ D.saveSettings(s,id,{enabled:true,chatChangeEnabled:true,autoGenerate:false,weatherEnabled:false});
+ const ai=s.settings.ai;ai.sources.push({id:'test-photos',baseUrl:relay,key:'synthetic'});ai.models.push({id:'camera',sourceId:'test-photos',model:'camera',kind:'image'});ai.assign.image='camera';
+ const add=async(description,color)=>D.addWardrobeItem(s,id,{description,category:'外出',image:await png(color)},{dataDir});
+ const blue=await add('蓝衫','#1144ff'),white=await add('白衫','#ffffff');
+ D.saveForRole(s,id,{...(standalone?{}:{outfit:blue.description}),outfits:{outdoor:blue},slots:[{start:'07:00',end:'23:00',activity:'整理书架',outfitType:'outdoor'}]},at-100000);
+ await D.applyScheduleChange({roleId:id,fromChat:true,dataDir,now:()=>at,getState:()=>s,mutate:fn=>fn(s),userText:'换上白衫',modelApi:{async call(){return {message:{content:JSON.stringify({scheduleChanges:[{start:'20:00',end:'23:00',outfitId:white.id}]})}};}}});
+ const refs=[],photo=await png('#ffff33');
+ t.mock.method(Providers,'generateImage',async(_,prompt,opts)=>{refs.push(opts.references);return photo;});
+ const shoot=state=>R.get('selfie').generateRolePhoto(state,state.roles[0],{at,dataDir,source:'chat',kind:'selfie',prompt:'自拍',userText:'想看你'});
+ stored.writeState(site.app.db,s);
+ const plan=D.view(s,id,at).plan;await shoot(s);assert.deepEqual(refs,[[white.image]]);
+ if(modify)plan.slots.find(x=>x.start==='23:00').mood='放松';
+ await site.api('/api/engine/schedule',{roleId:id,action:'save',...plan});
+ const saved=site.read();await shoot(saved);
+ assert.deepEqual(refs,[[white.image],[white.image]]);
+ if(modify)assert.equal(saved.engine.data.schedule.days[id].slots.find(x=>x.start==='23:00').mood,'放松');
+ const parts=saved.engine.data.schedule.days[id].slots.filter(x=>x.activity==='整理书架');
+ assert.equal(parts.length,2);assert.equal(parts[1].startAt,at);assert.equal(parts[0].outfitSnapshot.image,blue.image);
+ const forged=D.view(saved,id,at).plan;
+ for(const slot of forged.slots){slot.outfitId='unowned';slot.outfitSnapshot={...blue,image:'https://invalid.invalid/forged'};}
+ await site.api('/api/engine/schedule',{roleId:id,action:'save',...forged});
+ assert.equal(D.currentState(site.read(),id,at).outfitImage,white.image);
 });

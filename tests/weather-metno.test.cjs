@@ -146,7 +146,7 @@ test('日程生成、穿搭预选、聊天与连续刷新共用同一坐标的�
   s.settings.timezone='Asia/Shanghai';S.apply(s,'role.save',{name:'书店店员',city:'杭州'});
   const roleId=s.roles[0].id;
   Schedule.saveSettings(s,roleId,{enabled:true,weatherEnabled:true,autoGenerate:false,surpriseProbability:0},start);
-  Schedule.saveProfile(s,roleId,{identity:'书店店员'});
+  Schedule.saveProfile(s,roleId,{...Object.fromEntries(require('../lib/engine/schedule-data.cjs').PROFILE_FIELDS.map(k=>[k,'常规'])),identity:'书店店员'});
   const raw={outfit:'灰色针织衫',mood:'轻松',daySummary:'在书店忙碌',slots:Array.from({length:12},(_,i)=>({
     start:String(i*2).padStart(2,'0')+':00',end:i===11?'23:59':String(i*2+2).padStart(2,'0')+':00',activity:'整理书架'
   }))};

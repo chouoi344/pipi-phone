@@ -259,14 +259,24 @@ test('配对日程 HTTP 直调与交付钩均无写入，衣柜和独立本机�
   for(const sections of [{schedule:{enabled:false}},{profile:{identity:'写入'}}])
     await phone.api('/api/engine/life',{roleId,action:'saveConfiguration',sections},403);
   await phone.api('/api/engine/modules',{id:'schedule',values:{autoGenerate:false}},403);
+  await phone.api('/api/engine/modules',{id:'outreach',values:{maxUnanswered:2}},403);
+  await phone.api('/api/engine/life',{roleId,action:'saveConfiguration',sections:{interaction:{enabled:false}}},403);
+  await phone.api('/api/engine/life',{roleId,action:'saveInteraction',values:{enabled:false}},403);
+  await phone.api('/api/action',{type:'role.save',payload:{id:roleId,outreachEnabled:!before.roles[0].outreachEnabled}},403);
   schedule.hooks.afterDeliver({companion:true,kind:'chat',text:'明天一起去看展吧',roleId,getState:()=>assert.fail('配对不进入调整流程')});
   const after=phone.read();
+  assert.deepEqual(after.engine.data.outreach,before.engine.data.outreach);
+  assert.deepEqual(after.settings.modules.outreach,before.settings.modules.outreach);
   assert.deepEqual(after.engine.data.schedule,before.engine.data.schedule);assert.equal(after.revision,before.revision);assert.equal(requests.length,0);
   await phone.api('/api/engine/schedule',{roleId,action:'addWardrobe',item:{description:'白衬衫'}});
   assert.equal(phone.read().engine.data.schedule.wardrobes[roleId].length,1);
   const standalone=await start('schedule-standalone',{standalone:true}),own=standalone.read().roles[0].id;
   await standalone.api('/api/engine/schedule',{roleId:own,action:'saveProfile',profile:{identity:'店员'}});
   assert.equal(standalone.read().engine.data.schedule.profiles[own].identity,'店员');
+  await standalone.api('/api/engine/modules',{id:'outreach',values:{maxUnanswered:2}});
+  await standalone.api('/api/engine/life',{roleId:own,action:'saveConfiguration',sections:{interaction:{enabled:false}}});
+  assert.equal(standalone.read().settings.modules.outreach.maxUnanswered,2);
+  assert.equal(R.get('outreach').enabled(standalone.read(),own),false);
 });
 
 test('server keeps autonomous tasks, companion runs only local reminders, independent standalone still runs jobs',async t=>{

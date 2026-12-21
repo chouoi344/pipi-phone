@@ -1,6 +1,12 @@
 /* Shared by the schedule and the contact's current activity. */
-.weather-source-credit{display:block;margin-top:5px;white-space:normal;font-size:12px;line-height:1.6;color:var(--ink-secondary)}
-.weather-source-credit a{display:inline-block;color:var(--ink-link);text-decoration:underline;text-underline-offset:2px;line-height:2.1}
+.weather-source-credit{display:block;margin-top:5px;white-space:normal;font-size:12px;line-height:1.6;color:#707070;text-decoration:none;cursor:default}
+html[data-skin="moon"] .weather-source-credit{color:#606060}
+html[data-skin="waterdrop"] .weather-source-credit{color:#424242}
+/* The moon sheet and narrow glass card sit over darker parts of the wallpaper. */
+html[data-skin="moon"] .life-view-dialog .weather-source-credit{color:#343434}
+@media(max-width:360px){
+html[data-skin="waterdrop"] .life-now-weather .weather-source-credit{color:#343434}
+}
 #view[data-route="role-schedule"]>.topbar,
 .phone-shell>.view-stack-layer[data-route="role-schedule"]>.topbar{grid-template-columns:48px minmax(0,1fr) 48px}
 .schedule-panel .schedule-tabs{display:flex;overflow-x:auto;background:#fff;border-bottom:1px solid #eee;position:sticky;top:0;z-index:2;scrollbar-width:none;flex-shrink:0}

@@ -36,13 +36,17 @@ test('weather credit identifies live and cached forecasts and excludes simulated
   require('node:vm').runInNewContext(fs.readFileSync(path.join(root,'public/schedule-ui.js'),'utf8'),scope);
   const credit=scope.window.PipiSchedule.weatherCredit;
   for(const w of [{source:'open-meteo'},{source:'cache',stale:true},{kind:'cache'}]){
-    assert.match(credit(w),/href="https:\/\/open-meteo\.com\/"/);
-    assert.match(credit(w),/href="https:\/\/creativecommons\.org\/licenses\/by\/4\.0\/"/);
+    assert.equal(credit(w),'<span class="weather-source-credit">Open-Meteo · CC BY 4.0</span>');
   }
   for(const w of [{source:'metno'},{source:'cache',provider:'metno',stale:true}]){
-    assert.match(credit(w),/MET Norway/);assert.match(credit(w),/CC BY 4.0/);assert.doesNotMatch(credit(w),/open-meteo/);
+    assert.equal(credit(w),'<span class="weather-source-credit">MET Norway · CC BY 4.0</span>');
   }
   for(const w of [null,{}, {source:'seasonal'},{source:'unavailable'},{source:'cache',aiSimulated:true}])assert.equal(credit(w),'');
+  for(const file of ['THIRD_PARTY_NOTICES.md','legal/common/met-norway-CC-BY-4.0.txt','public/license-notices.json']){
+    const text=fs.readFileSync(path.join(root,file),'utf8');
+    for(const url of ['https://www.met.no/en/free-meteorological-data/Licensing-and-crediting','https://creativecommons.org/licenses/by/4.0/'])
+      assert.ok(text.includes(url),file+' missing '+url);
+  }
 });
 test('the app, package and license copies carry the existing AGPL-3.0-only designation',()=>{
   const read=filename=>fs.readFileSync(path.join(root,filename),'utf8').replace(/\r\n/g,'\n');

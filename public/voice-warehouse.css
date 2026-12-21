@@ -1,0 +1,760 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* 音色仓库与人设音色选择弹层，适配经典、月白、纯净水滴三皮肤（WebView 83 兼容） */
+body #view .topbar .vw-add-btn,
+body .view-stack-layer .topbar .vw-add-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 6px;
+  color: var(--accent-dark, var(--green));
+  font-size: 15px;
+  font-weight: 600;
+  background: transparent;
+  white-space: nowrap;
+}
+body #view .topbar .vw-add-btn:active,
+body .view-stack-layer .topbar .vw-add-btn:active {
+  opacity: .6;
+}
+body #view.pt-settings-view .pt-config-content.vw-content,
+body .view-stack-layer.pt-settings-view .pt-config-content.vw-content {
+  padding: 12px 14px calc(28px + var(--safe-bottom, 0px));
+}
+.vw-content > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 12px;
+}
+.vw-segment {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+}
+.vw-search-row {
+  display: block;
+}
+.vw-search-input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--pt-line, rgba(0, 0, 0, .08));
+  background: var(--bg-surface, #fff);
+  color: var(--pt-ink, var(--ink-primary));
+  font: inherit;
+  font-size: 14.5px;
+  line-height: 1.4;
+}
+.vw-search-input::placeholder {
+  color: var(--pt-empty, var(--ink-tertiary));
+}
+.vw-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0 0 -6px 0;
+}
+.vw-filter-pills > :not([hidden]) {
+  margin: 0 8px 6px 0;
+}
+.vw-content > .vw-filter-pills {
+  margin-top: 12px;
+  margin-bottom: -6px;
+}
+.vw-pill {
+  flex: 0 0 auto;
+  max-width: calc(100% - 8px);
+  min-height: 34px;
+  padding: 5px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--pt-line, rgba(0, 0, 0, .09));
+  background: var(--bg-surface, #fff);
+  color: var(--pt-secondary, var(--ink-secondary));
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.vw-pill.is-active {
+  border-color: var(--accent, var(--green));
+  background: var(--accent-soft, #e8f8ef);
+  color: var(--accent-dark, var(--green-dark));
+  font-weight: 600;
+}
+.vw-groups > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 12px;
+}
+.vw-group-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 2px 4px 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--pt-secondary, var(--ink-secondary));
+}
+.vw-card {
+  background: var(--bg-surface, #fff);
+  border-radius: 14px;
+  border: 1px solid var(--pt-line, rgba(0, 0, 0, .07));
+  overflow: hidden;
+  box-shadow: var(--pt-group-shadow, none);
+}
+.vw-row {
+  display: flex;
+  flex-direction: column;
+  padding: 11px 12px 11px 14px;
+  border-bottom: 1px solid var(--pt-line, rgba(0, 0, 0, .06));
+}
+.vw-row:last-child {
+  border-bottom: 0;
+}
+.vw-row-top {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.vw-row-top > :not([hidden]) ~ :not([hidden]) {
+  margin-left: 8px;
+}
+.vw-row-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+.vw-row-title-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+  margin: 0 0 -2px 0;
+}
+.vw-row-title-line > * {
+  margin: 0 6px 2px 0;
+}
+.vw-row-name {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--pt-ink, var(--ink-primary));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.vw-badge {
+  display: inline-block;
+  flex: 0 0 auto;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--accent-soft, #e8f8ef);
+  color: var(--accent-dark, var(--green-dark));
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.vw-badge.is-muted {
+  background: rgba(0, 0, 0, .06);
+  color: var(--pt-secondary, var(--ink-secondary));
+}
+.vw-row-sub {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--pt-secondary, var(--ink-secondary));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vw-row-actions {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+.vw-row-actions > :not([hidden]) ~ :not([hidden]) {
+  margin-left: 6px;
+}
+.vw-icon-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 9px;
+  border: 1px solid var(--pt-line, rgba(0, 0, 0, .09));
+  background: transparent;
+  color: var(--pt-secondary, var(--ink-secondary));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+.vw-icon-btn svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+.vw-icon-btn.is-play {
+  color: var(--accent-dark, var(--green-dark));
+  border-color: var(--accent-soft-pressed, rgba(7, 133, 68, .28));
+  background: var(--accent-soft, #e8f8ef);
+}
+.vw-icon-btn.is-playing {
+  background: var(--accent, var(--green));
+  border-color: var(--accent, var(--green));
+  color: #fff;
+}
+.vw-icon-btn.is-loading {
+  opacity: .58;
+}
+.vw-icon-btn.is-faved {
+  color: #c88a12;
+  border-color: rgba(200, 138, 18, .32);
+  background: rgba(217, 155, 24, .10);
+}
+.vw-icon-btn.is-del {
+  color: var(--danger, #d94c4c);
+  border-color: transparent;
+}
+.vw-icon-btn:active:not(:disabled) {
+  transform: scale(.94);
+}
+.vw-progress-row {
+  display: none;
+  align-items: center;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--pt-line, rgba(0, 0, 0, .08));
+  font-size: 11.5px;
+  color: var(--pt-secondary, var(--ink-secondary));
+}
+.vw-progress-row > :not([hidden]) ~ :not([hidden]) {
+  margin-left: 8px;
+}
+.vw-row.is-playing .vw-progress-row {
+  display: flex;
+}
+.vw-progress-text {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vw-progress-track {
+  flex: 1 1 64px;
+  min-width: 48px;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, .09);
+  overflow: hidden;
+}
+.vw-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 99px;
+  background: var(--accent, var(--green));
+  transition: width .12s linear;
+}
+.vw-empty-card {
+  padding: 28px 18px;
+  text-align: center;
+}
+.vw-empty-card h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--pt-ink, var(--ink-primary));
+}
+.vw-empty-card p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--pt-secondary, var(--ink-secondary));
+}
+.vw-empty-actions {
+  margin-top: 16px;
+  display: flex;
+  justify-content: center;
+}
+.vw-empty-actions button {
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: 10px;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+/* 添加 / 编辑音色底部弹层，保留顶栏左侧「取消」按钮 */
+html[data-skin] body #overlay .page-editor.repo-sheet.vw-sheet .modal-header > .modal-close,
+html[data-skin] body #overlay .page-editor.repo-sheet.rp-voice-sheet .modal-header > .modal-close {
+  display: inline-flex !important;
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+}
+#overlay .vw-sheet .modal-body {
+  padding: 12px 14px calc(18px + var(--safe-bottom, 0px));
+}
+.vw-sheet-card {
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--pt-line, rgba(0, 0, 0, .07));
+  background: var(--bg-surface, #fff);
+}
+.vw-sheet-card > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 12px;
+}
+.vw-field-group label,
+.vw-field-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--pt-secondary, var(--ink-secondary));
+}
+.vw-inline-input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--pt-line, rgba(0, 0, 0, .14));
+  background: var(--bg-subtle, #f7f7f7);
+  color: var(--pt-ink, var(--ink-primary));
+  font: inherit;
+  font-size: 15px;
+}
+.vw-inline-input::placeholder {
+  color: var(--pt-empty, var(--ink-tertiary));
+  font-size: 13.5px;
+}
+.vw-sheet-error {
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--danger-soft, #fff0f0);
+  color: var(--danger, #c43642);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.vw-sheet-error:empty {
+  display: none;
+}
+.vw-sheet-actions {
+  display: flex;
+  align-items: center;
+}
+.vw-sheet-actions > :not([hidden]) ~ :not([hidden]) {
+  margin-left: 8px;
+}
+.vw-btn-secondary,
+.vw-btn-primary {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.vw-btn-secondary {
+  border: 1px solid var(--pt-line, rgba(0, 0, 0, .14));
+  background: var(--bg-surface, #fff);
+  color: var(--pt-ink, var(--ink-primary));
+}
+.vw-btn-primary {
+  border: 0;
+  background: var(--accent, var(--green));
+  color: #fff;
+}
+.vw-btn-secondary:disabled,
+.vw-btn-primary:disabled {
+  opacity: .5;
+  cursor: default;
+}
+.vw-sheet-tip {
+  margin: 10px 2px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, .035);
+  color: var(--pt-secondary, var(--ink-secondary));
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.vw-sheet-empty {
+  padding: 20px 14px;
+  text-align: center;
+}
+.vw-sheet-empty h4 {
+  margin: 0 0 8px;
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--pt-ink, var(--ink-primary));
+}
+.vw-sheet-empty p {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--pt-secondary, var(--ink-secondary));
+}
+
+/* 人设档案 → 选择音色弹层增强 */
+#overlay .rp-voice-sheet .modal-header > .rp-voice-manage {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--accent-dark, var(--green-dark));
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#overlay .rp-voice-sheet .modal-body {
+  padding: 10px 14px calc(18px + var(--safe-bottom, 0px));
+}
+#overlay .rp-voice-sheet .vw-filter-pills {
+  margin: 0 0 6px 0;
+}
+#overlay .rp-voice-list {
+  border-radius: 14px;
+  border: 1px solid var(--pt-line, rgba(0, 0, 0, .07));
+  background: var(--bg-surface, #fff);
+  overflow: hidden;
+}
+#overlay .rp-voice-row {
+  display: flex;
+  align-items: center;
+  min-height: 54px;
+  padding: 10px 12px 10px 14px;
+  color: var(--pt-ink, var(--ink-primary));
+  cursor: pointer;
+}
+#overlay .rp-voice-row + .rp-voice-row {
+  border-top: 1px solid var(--pt-line, rgba(0, 0, 0, .06));
+}
+#overlay .rp-voice-row > :not([hidden]) ~ :not([hidden]) {
+  margin-left: 8px;
+}
+#overlay .rp-voice-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#overlay .rp-voice-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0 0 -2px 0;
+}
+#overlay .rp-voice-title > * {
+  margin: 0 6px 2px 0;
+}
+#overlay .rp-voice-copy strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--pt-ink, var(--ink-primary));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+#overlay .rp-voice-copy small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--pt-secondary, var(--ink-secondary));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#overlay .rp-voice-play {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+#overlay .rp-voice-row input[type="radio"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  margin: 0;
+  border: 1.5px solid #cfd3d6;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+#overlay .rp-voice-row input[type="radio"]:checked {
+  background: var(--accent, var(--green));
+  border-color: var(--accent, var(--green));
+}
+#overlay .rp-voice-row input[type="radio"]:checked::after {
+  content: '';
+  display: block;
+  width: 10px;
+  height: 6px;
+  border-left: 2px solid #fff;
+  border-bottom: 2px solid #fff;
+  transform: translate(4px, 5px) rotate(-45deg);
+}
+#overlay .vw-manual-fold {
+  margin-top: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--pt-line, rgba(0, 0, 0, .08));
+  background: var(--bg-surface, #fff);
+  padding: 0 14px;
+}
+#overlay .vw-manual-fold > summary {
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--pt-ink, var(--ink-primary));
+  cursor: pointer;
+}
+#overlay .vw-manual-body {
+  padding: 2px 0 14px;
+}
+#overlay .vw-manual-body > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 8px;
+}
+#overlay .rp-voice-status {
+  margin: 10px 4px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--pt-secondary, var(--ink-secondary));
+}
+#overlay .rp-voice-status:empty {
+  display: none;
+}
+
+/* 320px 窄屏优化 */
+@media (max-width: 350px) {
+  .vw-row {
+    padding: 10px 10px 10px 12px;
+  }
+  .vw-row-actions > :not([hidden]) ~ :not([hidden]) {
+    margin-left: 4px;
+  }
+  .vw-icon-btn {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+/* ===== 月白皮肤适配 ===== */
+html[data-skin="moon"] .vw-search-input {
+  background: var(--moon-field);
+  border-color: var(--moon-line);
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] .vw-pill {
+  background: var(--moon-card);
+  border-color: var(--moon-line);
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] .vw-pill.is-active {
+  background: var(--moon-selected);
+  border-color: var(--moon-accent);
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] .vw-group-label {
+  font-family: var(--moon-serif);
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] .vw-card,
+html[data-skin="moon"] #overlay .vw-sheet-card,
+html[data-skin="moon"] #overlay .rp-voice-list,
+html[data-skin="moon"] #overlay .vw-manual-fold {
+  background: var(--moon-card);
+  border-color: var(--moon-line);
+  border-radius: var(--moon-radius);
+}
+html[data-skin="moon"] #overlay > .page-editor.vw-sheet,
+html[data-skin="moon"] #overlay > .page-editor.rp-voice-sheet {
+  background: var(--moon-sheet);
+}
+html[data-skin="moon"] .vw-badge {
+  background: var(--moon-selected);
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] .vw-badge.is-muted {
+  background: rgba(60, 71, 52, .10);
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] .vw-icon-btn {
+  border-color: var(--moon-line);
+  color: var(--moon-muted);
+}
+html[data-skin="moon"] .vw-icon-btn.is-play {
+  background: var(--moon-selected);
+  border-color: rgba(64, 86, 56, .28);
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] .vw-icon-btn.is-playing {
+  background: var(--moon-accent);
+  border-color: var(--moon-accent);
+  color: #fffdfa;
+}
+html[data-skin="moon"] .vw-icon-btn.is-faved {
+  color: #a46d10;
+  border-color: rgba(164, 109, 16, .32);
+  background: rgba(217, 155, 24, .14);
+}
+html[data-skin="moon"] .vw-icon-btn.is-del {
+  color: var(--moon-danger);
+  border-color: transparent;
+}
+html[data-skin="moon"] .vw-inline-input {
+  background: var(--moon-field);
+  border-color: var(--moon-line);
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] .vw-btn-secondary {
+  background: var(--moon-field);
+  border-color: var(--moon-line);
+  color: var(--moon-ink);
+}
+html[data-skin="moon"] .vw-btn-primary {
+  background: var(--moon-accent);
+  color: #fffdfa;
+}
+html[data-skin="moon"] .vw-sheet-tip {
+  background: rgba(60, 71, 52, .07);
+  color: var(--moon-muted);
+}
+
+/* ===== 纯净水滴皮肤适配 ===== */
+html[data-skin="waterdrop"] body #view .topbar .vw-add-btn,
+html[data-skin="waterdrop"] body .view-stack-layer .topbar .vw-add-btn {
+  color: var(--accent-dark);
+}
+html[data-skin="waterdrop"] .vw-search-input {
+  border: 1px solid rgba(255, 255, 255, .34);
+  border-top-color: rgba(255, 255, 255, .86);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, .44);
+  color: var(--wd-ink);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .86), 0 0 0 1px rgba(16, 32, 32, .07);
+}
+html[data-skin="waterdrop"] .vw-search-input:focus {
+  background: rgba(255, 255, 255, .80);
+  border-color: var(--accent);
+}
+html[data-skin="waterdrop"] .vw-pill {
+  border: 1px solid rgba(255, 255, 255, .30);
+  border-top-color: rgba(255, 255, 255, .84);
+  background: var(--wd-pill, rgba(255, 255, 255, .36));
+  color: var(--wd-ink);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .86), 0 0 0 1px rgba(16, 32, 32, .07);
+}
+html[data-skin="waterdrop"] .vw-pill.is-active {
+  border-color: rgba(44, 91, 102, .48);
+  background: linear-gradient(150deg, rgba(255, 255, 255, .78), rgba(208, 236, 234, .54));
+  color: var(--accent-dark);
+}
+html[data-skin="waterdrop"] .vw-group-label {
+  color: var(--wd-muted);
+}
+html[data-skin="waterdrop"] .vw-card {
+  border: 1px solid rgba(255, 255, 255, .24);
+  border-top-color: rgba(255, 255, 255, .88);
+  border-bottom-color: rgba(255, 255, 255, .44);
+  border-radius: 22px;
+  background: var(--wd-panel, var(--bg-surface-panel));
+  box-shadow: var(--pt-group-shadow);
+}
+html[data-skin="waterdrop"] #overlay .vw-sheet-card,
+html[data-skin="waterdrop"] #overlay .rp-voice-list,
+html[data-skin="waterdrop"] #overlay .vw-manual-fold {
+  border: 1px solid rgba(255, 255, 255, .30);
+  border-top-color: rgba(255, 255, 255, .86);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, .52);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .88), 0 0 0 1px rgba(16, 32, 32, .07);
+}
+html[data-skin="waterdrop"] .vw-badge {
+  background: rgba(44, 91, 102, .14);
+  color: var(--accent-dark);
+}
+html[data-skin="waterdrop"] .vw-badge.is-muted {
+  background: rgba(16, 32, 32, .08);
+  color: var(--wd-muted);
+}
+html[data-skin="waterdrop"] .vw-icon-btn {
+  border-radius: 50%;
+  border-color: rgba(255, 255, 255, .42);
+  background: rgba(255, 255, 255, .36);
+  color: var(--wd-ink);
+}
+html[data-skin="waterdrop"] .vw-icon-btn.is-play {
+  background: linear-gradient(150deg, rgba(232, 248, 246, .76), rgba(198, 230, 226, .52));
+  border-color: rgba(44, 91, 102, .26);
+  color: var(--accent-dark);
+}
+html[data-skin="waterdrop"] .vw-icon-btn.is-playing {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+html[data-skin="waterdrop"] .vw-icon-btn.is-faved {
+  color: #b4770c;
+  border-color: rgba(180, 119, 12, .34);
+  background: rgba(255, 246, 224, .72);
+}
+html[data-skin="waterdrop"] .vw-icon-btn.is-del {
+  background: transparent;
+  border-color: transparent;
+  color: var(--danger);
+}
+html[data-skin="waterdrop"] .vw-inline-input {
+  border: 1px solid rgba(255, 255, 255, .36);
+  border-top-color: rgba(255, 255, 255, .86);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .58);
+  color: var(--wd-ink);
+}
+html[data-skin="waterdrop"] .vw-btn-secondary {
+  border: 1px solid rgba(255, 255, 255, .42);
+  border-top-color: rgba(255, 255, 255, .90);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .52);
+  color: var(--wd-ink);
+}
+html[data-skin="waterdrop"] .vw-btn-primary {
+  border: 1px solid rgba(255, 255, 255, .34);
+  border-top-color: rgba(255, 255, 255, .94);
+  border-radius: 999px;
+  background: var(--wd-btn-glass);
+  color: var(--wd-btn-glass-ink);
+  box-shadow: var(--wd-btn-glass-shadow);
+}
+html[data-skin="waterdrop"] .vw-sheet-tip {
+  background: rgba(255, 255, 255, .36);
+  color: var(--wd-muted);
+}
+html[data-skin="waterdrop"] #overlay .rp-voice-row input[type="radio"] {
+  border-color: rgba(44, 91, 102, .36);
+}
+html[data-skin="waterdrop"] #overlay .rp-voice-row input[type="radio"]:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}

@@ -346,8 +346,11 @@
     if (previous.revision === next?.revision && previous.roles === next?.roles && previous.profile === next?.profile
       && previous.moments === next?.moments && previous.momentNotifications === next?.momentNotifications
       && previous.worldbooks === next?.worldbooks
+      && previous.voiceWarehouse === next?.voiceWarehouse
       && previous.settings === next?.settings && previous.messages === next?.messages) return;
-    const profileUnchanged = sameProfile(previous.profile, next.profile);
+    const prevVoiceCount = Array.isArray(previous.voiceWarehouse) ? previous.voiceWarehouse.length : 0;
+    const nextVoiceCount = next && Array.isArray(next.voiceWarehouse) ? next.voiceWarehouse.length : 0;
+    const profileUnchanged = sameProfile(previous.profile, next.profile) && prevVoiceCount === nextVoiceCount;
     const contactsUnchanged = sameContacts(previous.roles, next.roles);
     const discoverUnchanged = contactsUnchanged && sameDiscover(previous, next);
     activeStack?.invalidate(node => {

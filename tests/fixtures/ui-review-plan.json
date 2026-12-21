@@ -74,6 +74,7 @@
     "stickers",
     "storage",
     "tag-contacts",
+    "voice-warehouse",
     "wallet",
     "web-notifications",
     "worldbook-detail",
@@ -89,8 +90,8 @@
       "40e6c53de0850bb33f1e618d765185a15e3a495b283bd98eb4a7ff0d380e1414"
     ],
     "public/app.js": [
-      546,
-      "717823e969726343a806bbf9d007c13692ec63d61a3d3974450bf73ac96a19f0"
+      549,
+      "b351b8c2661cd534d7bb1b39cec49e2546c59a68a2fd06c25fdd38e3d0a724e5"
     ],
     "public/browser-compat.js": [
       7,
@@ -149,8 +150,8 @@
       "8c294f93c4c3ed4f5ef05d99d402b128a3bb9cd9c74f988eabc32f95251b9d16"
     ],
     "public/personas.js": [
-      206,
-      "90cdb80083b70676f608ca02bc049d14337d662734581b053a8aaa92846998f8"
+      231,
+      "2fb455df8c3aeec04d5c6eb8f613ea1e56affcf707d8b4a5ca69cc920d06caef"
     ],
     "public/phone-frame.js": [
       5,
@@ -191,6 +192,10 @@
     "public/voice-hold.js": [
       15,
       "85a653b59c64e06110bc501f2ff9d771a525c09f8c54b59b9b1fdafcf3d5ecac"
+    ],
+    "public/voice-warehouse.js": [
+      78,
+      "2ecda51ba2ec27406d7ef8c4d5650a7f138a780646373a43473597af5709b758"
     ],
     "public/wardrobe-import.js": [
       22,

@@ -527,6 +527,7 @@ html[data-skin="waterdrop"] .settings-content [data-action=storage] {--wd-symbol
 html[data-skin="waterdrop"] .settings-content [data-action=about] {--wd-symbol-pos:100% 75%}
 
 html[data-skin="waterdrop"] .fn-hub-row[data-module=voice],
+html[data-skin="waterdrop"] .me-content [data-action=voice-warehouse],
 html[data-skin="waterdrop"] .mh-hub [data-model-pref=stt],
 html[data-skin="waterdrop"] .mh-hub [data-model-pref=voiceUnderstanding],
 html[data-skin="waterdrop"] .mh-hub [data-model-pref=tts] {--wd-symbol-pos:0% 100%}

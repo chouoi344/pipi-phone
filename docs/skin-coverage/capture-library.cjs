@@ -26,6 +26,7 @@ function fixture() {
   S.message(s,a,'assistant','待领取','redpacket',{createdAt:at+180000,meta:{transactionId:'sample-redpacket',amountCents:123}});
   S.message(s,a,'assistant','给你买朵小花。','text',{createdAt:at+190000});
   S.apply(s,'worldbook.save',{name:'小城故事',scope:'global'});
+  S.apply(s,'rolePersona.save',{name:'书店店员',prompt:'雨天喜欢在窗边读书，闲暇时照顾书店里的花草。'});
   return s;
 }
 async function main() {
@@ -34,7 +35,7 @@ async function main() {
   try {
     const state=fixture(), friend=state.roles[0].id;
     activation.seedInstallation(dir);
-    app=createApp({host:'127.0.0.1',port:0,dataDir:dir,initialState:()=>state,mediaTimers:false,providerUrlAllowlist:[],waterdropPublicKey:activation.publicKey,moonPublicKey:activation.moonPublicKey});
+    app=createApp({host:'127.0.0.1',port:0,dataDir:dir,initialState:()=>state,presetMarketUrl:'',mediaTimers:false,providerUrlAllowlist:[],waterdropPublicKey:activation.publicKey,moonPublicKey:activation.moonPublicKey});
     const {port}=await app.listen(), origin='http://127.0.0.1:'+port;
     browser=await chromium.launch({ignoreDefaultArgs:['--hide-scrollbars'],executablePath:process.env.PIPI_BROWSER_EXECUTABLE});
     const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1.5,isMobile:true,hasTouch:true,serviceWorkers:'block',reducedMotion:'reduce'});
@@ -129,18 +130,11 @@ async function main() {
       await shot('relay','.relay-group-badge');
       await page.evaluate(()=>PipiPersonas.reset());
       await go('role-personas');
-      await page.locator('#view [data-rp-action=tab-market]').click();
-      await page.locator('#view .rp-builtin').waitFor();
-      await page.locator('#view .rp-builtin img').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode())));
-      await shot('market','.rp-builtin-import');
-      await page.locator('#view [data-rp-action=builtin-view]').click();
-      await page.locator('#view .rp-preview-prompt').waitFor();
-      await page.locator('#view .rp-preview img').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode())));
-      await shot('market-detail','.rp-preview-footer');
-      await page.locator('#view .back-btn').click();
       await page.locator('#view [data-rp-action=tab-mine]').click();
-      await page.evaluate(()=>PipiPersonas.reset());
-      await page.route(origin+'/api/preset-market?scope=builtin',r=>r.fulfill({json:{configured:false,builtins:[]}}),{times:1});
+      await shot('market','#view .rp-card');
+      await page.locator('#view [data-rp-action=detail]').first().click();
+      await shot('market-detail','#view .rp-footer');
+      await page.locator('#view .back-btn').click();
       await page.locator('#view [data-rp-action=tab-market]').click();
       await shot('market-empty','#view .rp-market-empty h3');
       await go('me'); await page.evaluate(()=>Pipi.actionSheet('更多操作',[{label:'编辑资料',run(){}},{label:'删除',danger:true,run(){}}]));await shot('sheet','.sheet-actions');

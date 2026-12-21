@@ -487,7 +487,11 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
     const latest=id==='compression'?state():null;
     const saved=(latest?.revision>ui.configRevision&&latest.settings?.modules?.compression)||ui.config.settings?.[id]||{};
     const form=document.querySelector('#view #engine-module-form');
-    if(form?.dataset.module!==id||!moduleChoiceParents.delete(form))return saved;
+    if(form?.dataset.module!==id||!moduleChoiceParents.delete(form)){
+      // HTML drops the first line break immediately after the opening textarea tag.
+      if(id==='selfie'&&/^[\r\n]/.test(saved.stylePrompt))return {...saved,stylePrompt:'\n'+saved.stylePrompt};
+      return saved;
+    }
     const values={...saved};
     for(const {key} of module.settings){
       const input=form.elements[key];
@@ -1208,7 +1212,10 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
           if(id==='actions'&&setting.key==='allowVoice')continue;
           const input=moduleForm.elements[setting.key];
           if(!input)continue;
-          if(setting.unit==='yuan'){
+          if(id==='selfie'&&setting.key==='stylePrompt'){
+            const saved=ui.config.settings.selfie.stylePrompt;
+            values.stylePrompt=input.value===saved.replace(/\r\n?/g,'\n')?saved:input.value;
+          }else if(setting.unit==='yuan'){
             const amount=input.valueAsNumber,cents=Math.round(amount*100);
             if(cents/100!==amount)throw new Error(`${setting.label}最多填写两位小数`);
             values[setting.key]=cents;

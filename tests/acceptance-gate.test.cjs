@@ -6,7 +6,7 @@ const plan=require('./fixtures/ui-review-plan.json');
 test('验收计划覆盖所有设备组合，新增或变更入口必须复核',()=>{
   const cells=expected(plan);
   assert.equal(new Set(cells.map(c=>[c.engine,c.dir,c.key].join('/'))).size,cells.length);
-  for(const label of ['market-builtin','market-detail','market-empty']){
+  for(const label of ['market-mine','market-detail','market-empty']){
     assert.equal(cells.filter(c=>c.label===label).length,plan.skins.length*3*2);
   }
   for(const engine of ['chromium','webkit'])for(const skin of plan.skins)for(const width of [320,390]){

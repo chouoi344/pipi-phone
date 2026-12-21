@@ -6,7 +6,7 @@
   // append a variant directly, e.g. SenseVoiceSmall, VoxCPM and FluxDev.
   const separator=/[-_./\s\\:：|@【】\[\]（）()]/.source;
   const family=/flux|midjourney|sdxl|stable[-_]?diffusion|wanx|cogview|kolors|seedream|imagen|qwen[-_]?image|gpt[-_]?image|embedding|sense[-_]?voice|paraformer|cosy[-_]?voice|eleven[_-]|fishaudio|fish[-_]?speech|kokoro|chat[-_]?tts|f5[-_]?tts|vox(?:cpm|box|tts)|whisper|transcribe/;
-  const token=/tts|stt|asr|embed|bge|bce|m3e|fish|vox|moderation|guard|dall[-_]?e|sora|veo\d*|image|imagegen|imagine|speech|video|music/;
+  const token=/tts|stt|asr|embed|bge|bce|m3e|fish|vox|moderation|guard|dall[-_]?e|sora|veo\d*|image(?:gen)?|imagine|speech|video|music/;
   const NON_CHAT_RE=new RegExp('(?:^|'+separator+')(?:(?:'+family.source+')|(?:'+token.source+')(?:$|'+separator+'|\\d))|rerank','i');
   const ambiguousAudio=new RegExp('(?:^|'+separator+')(?:realtime|audio[-_]preview)(?:$|'+separator+'|\\d)','i');
   const audioChat=new RegExp('(?:^|'+separator+')gpt[-_](?:4o(?:[-_]mini)?[-_]audio[-_]preview|audio(?:[-_]mini)?)(?:$|'+separator+')','i');

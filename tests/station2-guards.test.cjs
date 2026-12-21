@@ -248,8 +248,8 @@ test('R2 F-71 B03 actual image requests keep defaults and configured axes unless
   assert.ok(custom.prompt.includes(saved));
   assert.doesNotMatch(custom.prompt,/棚拍柔光|电影感光效|美颜磨皮/);
   for(const [instruction,expected,removed] of [
-    ['拍张自然光自拍','黑白，保留毛孔','硬光'],['拍张彩色自拍','硬光，保留毛孔','黑白'],
-    ['拍照用磨皮','硬光，黑白','保留毛孔']
+    ['拍张自然光自拍','黑白、保留毛孔','硬光'],['拍张彩色自拍','硬光、保留毛孔','黑白'],
+    ['拍照用磨皮','硬光、黑白','保留毛孔']
   ]){
     const {prompt}=await shoot(saved,instruction);
     assert.ok(prompt.includes(expected));assert.ok(!prompt.includes(removed));

@@ -149,14 +149,14 @@ test('F-71 用户逐张指定画风时只覆盖冲突维度，照片仍绑定角
   const role={faceReferences:['face','side'],bodyReferences:['body'],appearancePrompt:'左眉有痣'};
   const [first,second]=Core.buildShotPrompts({role,userImage:'guest',outfitImage:'coat',count:2,
     userText:'我们合影。第一张不要棚拍，用自然光。第二张黑白。',stylePrompt:'棚拍打光、电影感调色、美颜磨皮',rawPrompt:'棚拍柔光，电影级调色'});
-  assert.match(first.prompt,/拍摄质感与画风：电影感调色，美颜磨皮/);
+  assert.match(first.prompt,/拍摄质感与画风：电影感调色、美颜磨皮/);
   assert.doesNotMatch(first.prompt,/棚拍柔光|棚拍打光/);
-  assert.match(second.prompt,/拍摄质感与画风：棚拍打光，美颜磨皮/);
+  assert.match(second.prompt,/拍摄质感与画风：棚拍打光、美颜磨皮/);
   assert.doesNotMatch(second.prompt,/电影感调色|电影级调色/);
   for(const shot of [first,second]){
     assert.equal(shot.prompt.includes(Core.SELFIE_STYLE),false);
     assert.deepEqual(shot.references,['face','side','body','coat','guest']);
-    assert.match(shot.prompt,/同框的另一人按参考图5识别/);
+    assert.match(shot.prompt,/同伴取自参考图5/);
     assert.match(shot.prompt,/左眉有痣/);
   }
 });

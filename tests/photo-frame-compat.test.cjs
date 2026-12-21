@@ -36,11 +36,40 @@ test('重新编号时只更新本机生成的校验行，不误删同名前缀�
   assert.equal(applyFaceLock(old,[3,4],{multiPerson:true}),[head,raw,append,tail].join('\n'));
 });
 
-test('超长保存记录缺少末尾复核时也能重绑参考图',()=>{
-  const [first]=faceLockLines([7]);
-  const truncated=first+'\n'+'请保持室内光线。'.repeat(1000);
-  const revised=applyFaceLock(truncated,[1]);
-  assert.doesNotMatch(revised,/参考图7/);
-  assert.equal(revised,applyFaceLock(revised,[1]));
-  assert.equal((revised.match(/请保持室内光线/g)||[]).length,1000);
+const legacyHead='严格保持参考图7对应人物的长相。以脸部轮廓、下巴形状、双眼间距和口鼻位置识别角色。脸部参考图只用来认长相。身份参考图不决定打光、构图、画风和修饰效果。让眉眼、视线和嘴角跟随这次的动作和心情，无需模仿样片里的神情。';
+const legacyTail='身份复核：即使换了角度和表情，仍能从五官和下颌认出参考图7里的本人。';
+test('完整旧框和可验证的 8000 字截断可重排，近似框和边界换行保留原文',()=>{
+  const [head,tail]=faceLockLines([1]);
+  const note='\n最后一张参考图为本组首张成片，只延续可见衣服、主体与环境；原始身份图继续决定人物长相，本张角度动作表情以本张方案为准。';
+  for(const suffix of ['',note]){
+    const fragment=legacyTail.slice(0,13);
+    const body='窗台'.padEnd(8000-legacyHead.length-2-fragment.length-suffix.length,'花');
+    const cut=[legacyHead,body,fragment].join('\n')+suffix;
+    assert.equal(cut.length,8000);
+    assert.equal(applyFaceLock(cut),[head,body+suffix,tail].join('\n'));
+    assert.equal(applyFaceLock([legacyHead,body,legacyTail].join('\n')),[head,body,tail].join('\n'));
+    for(const raw of [cut+'!',cut.slice(1),legacyHead+'\n'+body,legacyHead+'\n'+legacyTail+'手记',
+      legacyHead+'附记\n正文\n'+legacyTail,head+'\n正文\n'+tail+'补充','引文\n'+tail+'\n结束','\n\n一行\r\n二行\n\n']){
+      const framed=[head,raw,tail].join('\n');
+      assert.equal(applyFaceLock(raw),framed);
+      assert.equal(applyFaceLock(framed),framed);
+    }
+  }
+});
+test('组合画风仅替换被指定的部分，保留多轴同句中的主体、其他要求和原换行',()=>{
+  const core=require('../lib/engine/photo-core.cjs');
+  const stylePrompt='窗边硬光黑白保留毛孔\n二楼小书店';
+  const [a,b]=core.buildShotPrompts({count:2,stylePrompt,userText:'第一张请用自然光。第二张不要磨皮。'});
+  assert.ok(a.prompt.includes('窗边黑白保留毛孔\n二楼小书店'));
+  assert.ok(b.prompt.includes('窗边硬光黑白\n二楼小书店'));
+  for(const shot of [a,b])assert.doesNotMatch(shot.prompt,/严格保持|再次强调|身份复核/);
+});
+test('空位去重和重复来源仍保护必需图，满额不以首张挤掉用户图',()=>{
+  const core=require('../lib/engine/photo-core.cjs');
+  const role={faceReferences:['a','a','b','c','d'],bodyReferences:['a','e','f','g','h']};
+  const plan=core.selectReferences(role,{outfitImage:'衣',userImage:'用户',sourceImage:'原片'});
+  assert.deepEqual(plan.references,['a','b','c','e','f','g','原片','用户']);
+  assert.deepEqual(plan.requiredReferences,['a','b','c','原片','用户']);
+  const duplicate=core.selectReferences(role,{sourceImage:'e',userImage:'g'});
+  assert.deepEqual(duplicate.requiredReferences,['a','b','c','e','g']);
 });

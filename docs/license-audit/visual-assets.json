@@ -8,13 +8,13 @@
     "pipi": "项目气泡母版与派生图 · scripts/render-phone-icons.cjs",
     "historical": "保留文件中项目历史 GPL-3.0-only 标记",
     "packet": "项目原有红包图标 · 保留文件中 MIT 声明",
-    "simple": "原有基础线条图标或安卓系统快捷方式图形 · 未查明外部原始图形",
     "author": "项目方说明背景与自绘图标为 AI 生成 · 未独立核对每次生成记录与当时条款",
     "layout": "安卓启动图层或背景配置 · 保留现有工程声明",
     "inline": "源码内嵌 SVG 或 CSS 图形 · 保留原文件及第三方说明，逐项创作记录未独立确认",
     "moonIris": "月白 · 由内置图像生成工具生成的第二轮 A 稿「雾中舒展」转换为 WebP。与三版设计交付的 WebP 同哈希。生成时条款未独立核对。",
     "moonActive": "月白 · 依照项目月白底栏原图，用 SVG 路径绘制的四枚选中状态图标，沿用项目许可。",
-    "moonGlyphs": "月白 · 项目「雾中舒展」素雅选稿 look.css、chat-variants.css 和轻雾版 iris-chat.css 中的 SVG，以及月白 rootfix.cjs 绘制的六枚图形。已按设计记录逐项核对，保留原有声明。"
+    "moonGlyphs": "月白 · 项目「雾中舒展」素雅选稿 look.css、chat-variants.css 和轻雾版 iris-chat.css 中的 SVG，以及月白 rootfix.cjs 绘制的六枚图形。已按设计记录逐项核对，保留原有声明。",
+    "voiceGeometry": "项目内绘制的音量柱、播放、停止、加载、星形及删除图形，沿用项目许可"
   },
   "emojiSourceSha256": "ad852c9910267cecd7265a97743189fb044c863a1ca5b5ca1105cd95137d14af",
   "notices": {
@@ -111,8 +111,10 @@
       "sha256": "5cce473825952bd4da1e98a5d4233ca2c32d85ce831a5af761feac5feb38c90c"
     },
     "public/icons/ui/alert.svg": {
-      "source": "simple",
-      "sha256": "7163f37772b9fab131e3c7a66d70eca9b96cdf7c7716cb02550b4ffd0ba3434c"
+      "source": "lucide",
+      "origin": "lucide-static@0.469.0 · circle-alert",
+      "review": "ISC · icons/circle-alert.svg 原件 · npm 压缩包 SHA-256 c4d7d11a4c5ebd5e6dcb21c50f7fb65aeda9a48e97827d1eb4d7638fd1ec694b",
+      "sha256": "5393f105f6de73f21d1200ef953736b9d5d44ac96e060c943381b8b84810f9b0"
     },
     "public/icons/ui/arrow-outlined.svg": {
       "source": "weui",
@@ -135,24 +137,32 @@
       "sha256": "a1de6a8cb365d312bad93a6b0d7cdb1852200274cb3618166b9b07de32f771d5"
     },
     "public/icons/ui/check.svg": {
-      "source": "simple",
-      "sha256": "8ef7ea6039a10c1e4bd7c0d64a709a512b4d116effa47f6e949f1cee73757750"
+      "source": "weui",
+      "origin": "weui-icon@1.0.2 · done-filled",
+      "review": "MIT · 同目录标准图路径不变，使用 currentColor 与 24×24 画布",
+      "sha256": "766c32ad4de6d210af065a923693fdc14636d44e687001fe97611432e0fd931c"
     },
     "public/icons/ui/chevron-left.svg": {
-      "source": "simple",
-      "sha256": "462048f8559377b96e3d59e73ee8b413e01e212fa735fd10d3af581ceb561b33"
+      "source": "weui",
+      "origin": "weui-icon@1.0.2 · arrow-outlined",
+      "review": "MIT · 展开原图旋转与引用，居中平移 6，坐标映射 x+7.96 / 19.01-y（镜像）",
+      "sha256": "4f117ec708cf5b1b20861b88901fb86bdf33ab8c686dcd9aeb6bdbf4f0f44206"
     },
     "public/icons/ui/chevron-right.svg": {
-      "source": "simple",
-      "sha256": "1621359073daef3a40ddcfffd53f8c456673c249f24a27dac016ee9e0a0f4650"
+      "source": "weui",
+      "origin": "weui-icon@1.0.2 · arrow-outlined",
+      "review": "MIT · 展开原图旋转与引用，居中平移 6，坐标映射 16.04-x / 19.01-y",
+      "sha256": "c52ebf48e8370b4c3b271c884136c69977696a28744e916c9802213ddfa98dc7"
     },
     "public/icons/ui/close-outlined.svg": {
       "source": "weui",
       "sha256": "4925a34c893daaf93e9f835e6fd399beb0203a1bbab237cfa1038b4f08221c4a"
     },
     "public/icons/ui/close.svg": {
-      "source": "simple",
-      "sha256": "ea3690a4cb556dfe16dca210a9652ff152a14b31f0a9e428327d314333479c8c"
+      "source": "weui",
+      "origin": "weui-icon@1.0.2 · close-outlined",
+      "review": "MIT · 同目录标准图路径不变，使用 currentColor 与 24×24 画布",
+      "sha256": "cb385ed01b19b469b636c1560739cb7edf214d4ca5d7034696457c27ea5329d2"
     },
     "public/icons/ui/coin-filled.svg": {
       "source": "author",
@@ -187,8 +197,10 @@
       "sha256": "ec17bd70cba4bb28caba7acd84a0b1f6be8167de87e0f9db67e400a8bf4c5297"
     },
     "public/icons/ui/dots.svg": {
-      "source": "simple",
-      "sha256": "d28f6643cf9fee0f97b1dd30a52584960bb8502f07d0a7fb4b9856415e975c56"
+      "source": "weui",
+      "origin": "weui-icon@1.0.2 · more-filled",
+      "review": "MIT · 同目录标准图路径不变，使用 currentColor 与 24×24 画布",
+      "sha256": "831721e6a08207e425f31b5356f32282df5669d13cdbc23232c555adf5f8f9c2"
     },
     "public/icons/ui/favorites.svg": {
       "source": "author",
@@ -271,8 +283,10 @@
       "sha256": "8fa800b74e3ca2f004a9a8c0b3249ba2443150fbd161d193b1335c294a074465"
     },
     "public/icons/ui/plus.svg": {
-      "source": "simple",
-      "sha256": "fb00e327cf5d9f7752e4fa2dedc729ae718908ddec8b82d3d3fd6a8217092947"
+      "source": "weui",
+      "origin": "weui-icon@1.0.2 · add-outlined",
+      "review": "MIT · 同目录标准图路径不变，使用 currentColor 与 24×24 画布",
+      "sha256": "ce245ac9d1759daf1bb087bc1f5b96b2c8f0dbd668b4acc89e96750fe3f91157"
     },
     "public/icons/ui/qrcode-outlined.svg": {
       "source": "weui",
@@ -283,8 +297,10 @@
       "sha256": "6b115635b4b78cd38b683d95c5cf3e5aaeacc3cbe3e07646784be6f4b1c0d457"
     },
     "public/icons/ui/scan.svg": {
-      "source": "simple",
-      "sha256": "3fd30709c8a1c69152047a0f84d9213a0b4640498e9d2275c78527ec3bfa7615"
+      "source": "lucide",
+      "origin": "Lucide 0.469.0 · scan-line",
+      "review": "ISC · 仓内 scan-outlined 的 1.3 线宽，核对 lucide-static@0.469.0 五条路径，改用 currentColor",
+      "sha256": "7859b940dbcbe37f12e5f436bf02a8d51fd53e37cb9f86f4998a16e29cf713d8"
     },
     "public/icons/ui/search-outlined.svg": {
       "source": "weui",
@@ -491,8 +507,10 @@
       "sha256": "6c590b035e11aeabb1ff9b6dff75f68cd82d3dcda5ea9337d72af7e4f76c9311"
     },
     "android/app/src/main/res/drawable/ic_settings.xml": {
-      "source": "simple",
-      "sha256": "95983133ac1adbf6903657c5217aa3ad8336c0b766105db66e530c94a35a5a60"
+      "source": "weui",
+      "origin": "weui-icon@1.0.2 · setting-outlined",
+      "review": "MIT · public/icons/ui/setting-outlined.svg 原路径，展开弧线标志，奇偶填充",
+      "sha256": "f90a5a6f4cef81d6200a7619815c4d8665a4b7931421ce8a0b68fa86fd50099d"
     },
     "public/skins/moon/album.svg": {
       "source": "moonGlyphs",
@@ -642,8 +660,10 @@
   "embedded": {
     "public/app.js": {
       "source": "inline",
-      "count": 39,
-      "sha256": "9c6a7e56b73ac4bb2baf6c4df5417d8c81f636bf7e9038957340a3474bd61983"
+      "origin": "项目音色仓库几何图形",
+      "review": "第 79 音量柱。全文件 40 处内嵌项按 LF 连接后核验，既有项沿用原声明",
+      "count": 40,
+      "sha256": "e3762b6f94af5a26b5bfcf0e76a19b2055f915c728572f456962633ada514d54"
     },
     "public/classic-social.css": {
       "source": "inline",
@@ -682,8 +702,10 @@
     },
     "public/personas.js": {
       "source": "inline",
-      "count": 6,
-      "sha256": "8e02559397e6571e0220e9f57f66dcad18484ff0d32c890d09823599564a0c12"
+      "origin": "项目音色仓库几何图形",
+      "review": "第 428–430 播放、停止、加载回退。全文件 9 处内嵌项按 LF 连接后核验，既有项沿用原声明",
+      "count": 9,
+      "sha256": "88344073834e327204725bd46c54f1595ab8932f74e9aeac6f969f685f971cca"
     },
     "public/picker-sheet.js": {
       "source": "inline",
@@ -719,6 +741,13 @@
       "source": "inline",
       "count": 1,
       "sha256": "67a5da63f8073b1885c916bf2b764ed9dfef4e24df29a804612d9c334f7a5a7a"
+    },
+    "public/voice-warehouse.js": {
+      "source": "voiceGeometry",
+      "origin": "项目音色仓库几何图形",
+      "review": "第 8、9、10、12、14 播放、停止、加载、星形、删除。全文件 5 处内嵌项按 LF 连接后核验，既有项沿用原声明",
+      "count": 5,
+      "sha256": "d5ea5c29545493a591924e36a776feaf8428cccbe054cd5db1a593cca868e732"
     }
   }
 }

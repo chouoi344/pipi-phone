@@ -1,5 +1,4 @@
 # 来源与署名
 
-- 生活照片编排、场景姿势池、整组固定条件及首图衔接：复用和适配本项目保全的 astrbot_plugin_life_scheduler_plus 生图实现。该实现按 GNU GPL v3 发布，本独立插件沿用 GPL-3.0-or-later。
-- 通用图片生成、改图、有序参考、结果解析、锁脸与自然拍摄提示词、尺寸表、图片发送及后台完成事件方案：参考 astrbot_plugin_gitee_aiimg v5.7.8，作者木有知、Zhalslar。来源：https://github.com/muyouzhi6/astrbot_plugin_gitee_aiimg 。用户已确认取得原作者授权用于联动。直接适配的文件亦保留源码注释。
-- 本插件不包含原插件的工作台、视频功能、运行配置、密钥、照片素材或用户数据。
+- 历史来源保留 astrbot_plugin_life v1.4.4（GPL-3.0-or-later）及其照片组件记录的 astrbot_plugin_life_scheduler_plus（GPLv3）。早期记录涉及生活照片编排、姿势、组照条件与首图衔接。相关许可和署名见同目录的 astrbot_plugin_life-GPL-3.0.txt 和 life-NOTICE.txt。
+- 屁屁机现行的生图提示词、参考图编排、尺寸选择与拍摄执行逻辑按本项目需求独立原创重写，随项目按 AGPL-3.0-only 分发。旧记录中的插件联动说明不作为授权凭据。

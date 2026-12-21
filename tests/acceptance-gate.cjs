@@ -13,7 +13,7 @@ const hash=data=>crypto.createHash('sha256').update(data).digest('hex');
 const engines=['chromium','webkit'];
 const special=['first-use-notice','auth','android-keepalive','/__android/settings','/life-preview.html'];
 const categories='basic schedule interaction memory stickers photo wardrobe moments'.split(' ');
-const overlays='me status moments scope invite linked-books memory-import market-builtin market-detail market-empty providers search-empty model-row'.split(' ');
+const overlays='me status moments scope invite linked-books memory-import market-mine market-detail market-empty providers search-empty model-row'.split(' ');
 const order='list edited header-prompt header-resume browserBack-prompt browserBack-resume native-prompt native-resume gesture-prompt gesture-resume header-parent browserBack-leave browserBack-discard browserBack-parent native-leave native-discard native-parent gesture-leave gesture-discard gesture-parent edgeSwipe-leave edgeSwipe-discard edgeSwipe-parent clean-back child-dialog child-closed cancel-gesture cancel-via-history cancel-via-escape cancel-via-mask double-back switch-card keep-category discard-category list-discard long-list new-provider-discard root chat-discard chat-return chat-guide-completed'.split(' ');
 const prompts=['unsaved','destructive','callback-error','retry'];
 function inventory(){
@@ -59,11 +59,9 @@ function validateCell(cell,d){
     const detail=label==='market-detail';
     assert.equal(d.route,detail?'role-persona-detail':'role-personas',key+' 设定页面错误');
     const actions=d.fields.map(f=>f.attrs?.['data-rp-action']);
-    if(label==='market-empty')assert.ok(actions.includes('market-refresh')&&!actions.includes('builtin-import'),key);
-    else{
-      assert.ok(actions.includes('builtin-import'),key+' 缺少导入按钮');
-      assert.ok(detail?d.fields.some(f=>f.id.includes('.rp-preview-prompt')):actions.includes('builtin-view'),key);
-    }
+    assert.ok(!actions.includes('builtin-import')&&!actions.includes('builtin-view'),key);
+    const required=detail?['write','make-friend']:label==='market-empty'?['market-refresh','tab-mine']:['detail','bind','tab-market'];
+    for(const action of required)assert.ok(actions.includes(action),key+' 缺少 '+action);
   }
   if(dir==='pages'){
     const route=label.replace(/^(role-config|engine-module)-.+$/,'$1');

@@ -60,6 +60,7 @@ for(const file of [...r.iconResources.map(x=>x.file),...r.vendorIconResources]){
 const pages=r.routes.map(({label,name,file,line,entryPath,renderer})=>({label,name,where:file+':'+line,entryPath,renderer}));
 const records=r.records.map(x=>({id:x.id,kind:x.kind,where:fileAt(x),title:trim([x.label,x.helper,x.selector||x.tag].filter(t=>t&&t!=='{动态}').join(' ')).slice(0,105)||x.function||x.kind,
  routes:x.routes||[],body:trim(x.source||x.classExpression||x.origin||'').slice(0,180),fn:x.function}));
+const personaRoutes={market:'role-personas','market-empty':'role-personas','market-detail':'role-persona-detail'};
 const components=parts.map(([name,group,scene,sel,note])=>{
  const keys=sel.split(' '),rects={};
  for(const skin of ['classic','waterdrop','moon']){
@@ -68,7 +69,7 @@ const components=parts.map(([name,group,scene,sel,note])=>{
   check(fs.existsSync(path.join(__dirname,'samples',scene+'-'+skin+'.jpg')),scene+' missing');
   rects[skin]=box;
  }
- const route=({'friend-pat':'role-config',receipt:'chat',bills:'wallet',management:'moments',invite:'moments',market:'role-personas','market-empty':'role-personas','market-detail':'role-persona-detail',provider:'providers',relay:'providers',note:'favorites',post:'moments',menu:'chats',sheet:'me',toast:'me',confirm:'me'})[scene]||scene;
+ const route=({'friend-pat':'role-config',receipt:'chat',bills:'wallet',management:'moments',invite:'moments',...personaRoutes,provider:'providers',relay:'providers',note:'favorites',post:'moments',menu:'chats',sheet:'me',toast:'me',confirm:'me'})[scene]||scene;
  const entry=pages.find(p=>p.name===route);
  const js=[...new Set(keys.flatMap(k=>r.records.filter(x=>(x.selector||'').split(/(?=[.#])/).includes(k)||x.attributes?.class?.split(/\s+/).includes(k.slice(1))||x.attributes?.id===k.slice(1)).sort((a,b)=>Number(b.routes?.includes(route))-Number(a.routes?.includes(route))).map(fileAt).slice(0,4)))];
  const css=[];

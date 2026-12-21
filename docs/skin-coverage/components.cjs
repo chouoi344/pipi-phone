@@ -40,9 +40,9 @@ const parts=[
  ['邀请发动态','浮层与提示','invite','.moment-invite .feature-callout .feature-note','检查前后两层抽屉及错误状态。验收用本地假模型。'],
  ['一键配置','浮层与提示','relay','.relay-key-group .relay-group-badge .relay-group-state #relay-auto','小屏滚到最后一组，确认没有系统滚动条占宽，仍可滑动和提交。'],
  ['搜索服务商','浮层与提示','provider','#model-provider-search .search-wrap .provider-grid .provider-choice','查看正常列表、无结果、清空、选中后模型搜索行和键盘焦点。'],
- ['设定市场内置卡','卡片与资料','market','.rp-builtin .rp-builtin-import .rp-builtin-faces .rp-snippet','核对原文开头、头像、三张参考图和导入入口。另测已导入、删除重导、远程超时。'],
- ['内置设定详情','卡片与资料','market-detail','.rp-preview .rp-preview-prompt .rp-gallery .rp-preview-footer','查看原文并滚动到底，核对图片顺序、只读状态、返回和一键导入。'],
- ['设定市场空状态','卡片与资料','market-empty','.rp-market-empty .rp-market-empty-actions .rp-market-empty-icon','隔离空清单检查未连接时的背景和刷新键。'],
+ ['我的设定卡片','卡片与资料','market','.rp-card .rp-card-open .rp-card-bottom .rp-card-menu','使用隔离自建人设，检查摘要、形象参考计数、建好友和卡片菜单。'],
+ ['自建人设档案','卡片与资料','market-detail','.rp-archive .rp-segment .rp-row .rp-footer','检查核心人设、形象参考、绑定和返回。'],
+ ['设定市场空状态','卡片与资料','market-empty','.rp-market-empty .rp-market-empty-actions .rp-market-empty-icon','使用真实未配置的空市场检查背景、刷新和切回我的设定。'],
  ['钱包入口','卡片与资料','wallet','.wallet-index-group .wallet-index-row .wallet-footer','金额、图标和底部提示都要有足够对比度。'],
  ['皮肤选择栏','表单与设置','skins','.skin-dock .skin-swatch .skin-cta-btn','使用中和正在预览是两种状态。新样式也要提供单独的预览。'],
  ['右上角加号菜单','浮层与提示','menu','.top-menu .menu-dismiss','浅深背景下都要读得清，遮罩不能穿透。'],
@@ -52,7 +52,7 @@ const parts=[
 ];
 const names={
  discoverRepository:'模型仓库',
- chat:'消息',contacts:'通讯录',discover:'发现',me:'我',plus:'加号菜单',add:'添加',search:'搜索',chevron:'进入',back:'返回',more:'更多 三点',close:'关闭',image:'照片',camera:'拍摄',video:'视频',voice:'语音',voiceWave:'语音波形',mic:'麦克风',keyboard:'键盘',smile:'表情 笑脸',voiceBubbleWave:'语音气泡',heart:'点赞',wallet:'钱包',meFavorites:'我的收藏',toolFavorites:'工具收藏',messageFavorites:'消息收藏',toolImage:'相册',toolCamera:'拍摄',toolContact:'个人名片',toolCards:'卡券',toolMusic:'音乐',toolVideo:'视频通话',toolLocation:'位置',toolVoice:'语音',toolFile:'文件',toolRedpacket:'红包',toolTransfer:'转账',toolGift:'礼物',settings:'设置',check:'勾选',book:'书本',edit:'编辑',services:'服务',moments:'朋友圈',channels:'视频号',info:'详情',quote:'引用',transfer:'转账',send:'发送',cloud:'云端',logout:'退出',qrcode:'二维码',scan:'扫一扫',addFriend:'添加朋友',skin:'皮肤',upload:'上传',games:'游戏',miniProgram:'小程序',discoverModels:'模型配置',discoverCompanion:'陪伴功能',discoverWorldbook:'世界书',discoverUsage:'用量与日志',discoverReminder:'提醒',discoverLedger:'记账本',meAlbum:'相册',mePersona:'设定仓库',meEmoji:'我的表情',meSettings:'我的设置',location:'位置',file:'文件',music:'音乐',shopping:'购物',group:'群组',tag:'标签',mute:'免打扰',gift:'礼物',shake:'摇一摇',nearby:'附近',redpacket:'红包',contactCard:'名片',backupExport:'导出',backupRestore:'恢复',
+ chat:'消息',contacts:'通讯录',discover:'发现',me:'我',plus:'加号菜单',add:'添加',search:'搜索',chevron:'进入',back:'返回',more:'更多 三点',close:'关闭',image:'照片',camera:'拍摄',video:'视频',voice:'语音',voiceWave:'语音波形',voiceWarehouse:'音色仓库',mic:'麦克风',keyboard:'键盘',smile:'表情 笑脸',voiceBubbleWave:'语音气泡',heart:'点赞',wallet:'钱包',meFavorites:'我的收藏',toolFavorites:'工具收藏',messageFavorites:'消息收藏',toolImage:'相册',toolCamera:'拍摄',toolContact:'个人名片',toolCards:'卡券',toolMusic:'音乐',toolVideo:'视频通话',toolLocation:'位置',toolVoice:'语音',toolFile:'文件',toolRedpacket:'红包',toolTransfer:'转账',toolGift:'礼物',settings:'设置',check:'勾选',book:'书本',edit:'编辑',services:'服务',moments:'朋友圈',channels:'视频号',info:'详情',quote:'引用',transfer:'转账',send:'发送',cloud:'云端',logout:'退出',qrcode:'二维码',scan:'扫一扫',addFriend:'添加朋友',skin:'皮肤',upload:'上传',games:'游戏',miniProgram:'小程序',discoverModels:'模型配置',discoverCompanion:'陪伴功能',discoverWorldbook:'世界书',discoverUsage:'用量与日志',discoverReminder:'提醒',discoverLedger:'记账本',meAlbum:'相册',mePersona:'设定仓库',meEmoji:'我的表情',meSettings:'我的设置',location:'位置',file:'文件',music:'音乐',shopping:'购物',group:'群组',tag:'标签',mute:'免打扰',gift:'礼物',shake:'摇一摇',nearby:'附近',redpacket:'红包',contactCard:'名片',backupExport:'导出',backupRestore:'恢复',
  statusHappy:'开心',statusDaze:'发呆',statusBusy:'忙碌',statusFocus:'专注',statusFish:'摸鱼',statusWork:'工作',statusTravel:'出行',statusExercise:'运动',statusCoffee:'咖啡',statusRest:'休息',statusMusic:'听歌',statusGame:'游戏',statusSleep:'睡觉',statusOther:'其他状态'
 };
 const tiles=[

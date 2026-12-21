@@ -645,7 +645,7 @@
       <div class="about-logo">
         <div class="auth-logo">${icons.chat}</div>
         <h3>屁屁机</h3>
-        <p>v${esc(globalThis.__pipiVersion||'0.13.13')}</p>
+        <p>v${esc(globalThis.__pipiVersion||'0.16.3')}</p>
       </div>
       <div class="about-intro">
         <p>一个独立账号，一部专属的屁屁机。</p>

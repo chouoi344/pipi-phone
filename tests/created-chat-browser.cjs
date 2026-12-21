@@ -12,6 +12,7 @@ test('创建好友后进入聊天，按钮、历史、安卓返回和跟手侧�
     for(const module of require('../lib/engine/registry.cjs').modules)
       if(module.settings.some(field=>field.key==='enabled'))state.settings.modules[module.id]={enabled:false};
     S.apply(state,'rolePersona.save',{name:'书店店员',prompt:'喜欢读书和养花。'});
+    S.apply(state,'rolePersona.save',{name:'园艺师',prompt:'照看温室。'});
     return state;
   };
   let app,browser;
@@ -21,7 +22,7 @@ test('创建好友后进入聊天，按钮、历史、安卓返回和跟手侧�
     }
   });
   t.mock.method(globalThis,'fetch',async()=>({ok:false}));
-  app=createApp({dataDir:dir,host:'127.0.0.1',port:0,mediaTimers:false,initialState,providerUrlAllowlist:[]});
+  app=createApp({dataDir:dir,host:'127.0.0.1',port:0,presetMarketUrl:'',mediaTimers:false,initialState,providerUrlAllowlist:[]});
   const origin='http://127.0.0.1:'+(await app.listen()).port;
   browser=await chromium.launch({executablePath:process.env.PIPI_BROWSER_EXECUTABLE});
   const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:'block'});
@@ -58,11 +59,11 @@ test('创建好友后进入聊天，按钮、历史、安卓返回和跟手侧�
       if(source==='card'){
         assert.equal(before.length,0);
         await cmd('tab-market');
-        const builtin=page.locator('#view [data-rp-action=builtin-import]').first();
-        await builtin.click();await page.locator('#view .rp-builtin-import.is-saved').first().waitFor();
+        await page.locator('#view .rp-market-empty h3').waitFor();
+        assert.equal(await page.locator('#view .rp-builtin').count(),0);
         await cmd('tab-mine');
-        const imported=page.locator('#view .rp-card').filter({hasNotText:'书店店员'}).first();
-        await imported.locator('[data-rp-action=create-friend]').click();
+        const card=page.locator('#view .rp-card').filter({hasText:'园艺师'});
+        await card.locator('[data-rp-action=create-friend]').click();
       }else{
         if(source==='import'){
           await cmd('create-menu');

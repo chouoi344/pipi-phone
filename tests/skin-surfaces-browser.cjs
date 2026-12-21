@@ -24,7 +24,7 @@ async function run() {
       require('../lib/state.cjs').apply(state,'worldbook.save',{name:'人设关联测试',scope:'roles',roleIds:[state.roles[0].id]});
       return state;
     },
-      lifePreview:true, mediaTimers:false, providerUrlAllowlist:[], waterdropPublicKey:activation.publicKey,moonPublicKey:activation.moonPublicKey});
+      lifePreview:true, presetMarketUrl:'', mediaTimers:false, providerUrlAllowlist:[], waterdropPublicKey:activation.publicKey,moonPublicKey:activation.moonPublicKey});
     const {port} = await app.listen(), origin = 'http://127.0.0.1:' + port;
     browser = await driver.launch(engine === 'chromium' ? {
       executablePath:process.env.PIPI_BROWSER_EXECUTABLE, ignoreDefaultArgs:['--hide-scrollbars']
@@ -254,27 +254,22 @@ async function run() {
         await page.locator('#view [data-mem-tab=cards]').click();
         await page.evaluate(()=>PipiPersonas.reset());
         await show('role-personas');
-        await page.locator('#view [data-rp-action=tab-market]').click();
-        const card=page.locator('#view .rp-market-card.rp-builtin');
+        await page.locator('#view [data-rp-action=tab-mine]').click();
+        const card=page.locator('#view .rp-card').filter({hasText:'样例设定'});
         await card.waitFor();
-        assert.equal(await card.locator('.rp-builtin-title').innerText().then(s=>s.includes('哥哥')),true);
-        assert.equal(await card.locator('.rp-builtin-faces img').count(),3);
-        await card.locator('img').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode())));
-        await snapshot('market-builtin');
+        await snapshot('market-mine');
         if(skin!=='classic')assert.notEqual((await paint(card)).color,'rgb(255, 255, 255)');
-        await card.locator('[data-rp-action=builtin-view]').click();
-        await page.locator('#view .rp-preview-prompt').waitFor();
-        assert.equal(await page.locator('#view .rp-preview-prompt').evaluate(el=>el.textContent.length),5915);
-        await page.locator('#view .rp-preview img').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode())));
+        await card.locator('[data-rp-action=detail]').click();
+        const edit=page.locator('#view [data-rp-action=write]');
+        await edit.waitFor();
+        assert.match(await edit.innerText(),/雨天喜欢读书/);
         await snapshot('market-detail');
         await page.locator('#view .back-btn').click();
-        await page.locator('#view [data-rp-action=tab-mine]').click();
-        // Keep the legacy empty-state check isolated from the real bundled catalog.
-        await page.evaluate(()=>PipiPersonas.reset());
-        const listing=origin+'/api/preset-market?scope=builtin';
-        await page.route(listing,route=>route.fulfill({json:{configured:false,builtins:[]}}),{times:1});
         await page.locator('#view [data-rp-action=tab-market]').click();
-        await page.locator('#view .rp-market-empty h3').waitFor();
+        const empty=page.locator('#view .rp-market-empty h3');
+        await empty.waitFor();
+        assert.equal(await empty.innerText(),'还没有连接设定市场');
+        assert.equal(await page.locator('#view .rp-market-card').count(),0);
         await snapshot('market-empty');
         if (skin!=='classic') assert.notEqual((await paint(page.locator('.rp-market-empty'))).color,'rgb(255, 255, 255)');
         await page.evaluate(()=>PipiEngine.openSettings('providers'));

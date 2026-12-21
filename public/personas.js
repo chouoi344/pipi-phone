@@ -413,34 +413,291 @@
     },{name:'persona-model',selectImmediately:true});
   }
 
-  function voiceModel(){
-    const s=state();
-    return s.voiceAvailability?.modelReady&&s.settings?.ai?.assign?.tts;
-  }
   function chooseVoice(){
-    const modelId=voiceModel(),session=editor;
-    const root=sheet('选择音色','<div class="rp-voice-list"></div><p class="page-note" role="status"></p>');
-    const list=root.querySelector('.rp-voice-list'),status=root.querySelector('[role=status]');
-    const draw=voices=>{
-      const options=[{voice_id:'',name:'默认音色'},...voices];
-      list.innerHTML=options.map(({voice_id:id,name})=>
-        `<label class="assignment-option rp-option"><span>${esc(name||id)}</span><input type="radio" name="voice" value="${esc(id)}" ${id===(session.draft.voiceId||'')?'checked':''}></label>`).join('');
-      list.querySelectorAll('input').forEach((input,i)=>input.onclick=()=>{
-        session.draft.voiceId=input.value;
-        session.draft.voiceName=input.value?(options[i].name||input.value).slice(0,200):'';
-        P().closeModal();P().refresh();
+    var session=editor;
+    var pickerAudio=null,pickerPlayToken=0,playingKey='',playingStatus='idle';
+    var activeFilter='all';
+    var warehouseVoices=[],activeTts={modelId:'',sourceId:'',sourceName:'',modelName:'',ready:false};
+    var playSvg=(window.PipiVoiceWarehouse&&window.PipiVoiceWarehouse.icons&&window.PipiVoiceWarehouse.icons.play)||'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg>';
+    var stopSvg=(window.PipiVoiceWarehouse&&window.PipiVoiceWarehouse.icons&&window.PipiVoiceWarehouse.icons.stop)||'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg>';
+    var loadingSvg=(window.PipiVoiceWarehouse&&window.PipiVoiceWarehouse.icons&&window.PipiVoiceWarehouse.icons.loading)||'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 0 1 9 9"/></svg>';
+    function stopPickerAudio(){
+      pickerPlayToken+=1;
+      if(pickerAudio){try{pickerAudio.pause();pickerAudio.src='';}catch(e){}pickerAudio=null;}
+      playingKey='';playingStatus='idle';
+    }
+    var bodyHtml='<div class="vw-filter-pills" id="rp-voice-filters" hidden></div>'
+      +'<div class="rp-voice-list" role="listbox" aria-label="可选音色"></div>'
+      +'<p class="rp-voice-status" role="status"></p>'
+      +'<details class="vw-manual-fold" id="rp-voice-manual">'
+      +'<summary>手动填写音色 ID</summary>'
+      +'<div class="vw-manual-body">'
+      +'<input type="text" id="rp-manual-voice-id" class="vw-inline-input" maxlength="200" autocomplete="off" aria-label="手动填写音色 ID" placeholder="输入服务商音色 ID">'
+      +'<input type="text" id="rp-manual-voice-name" class="vw-inline-input" maxlength="80" autocomplete="off" aria-label="手动音色备注名" placeholder="备注名（选填，留空显示 ID）">'
+      +'<div class="vw-sheet-error" id="rp-manual-error" role="alert"></div>'
+      +'<div class="vw-sheet-actions">'
+      +'<button type="button" class="vw-btn-secondary" data-rp-manual-preview>试听</button>'
+      +'<button type="button" class="vw-btn-primary" data-rp-manual-apply>应用此 ID</button>'
+      +'</div></div></details>';
+    P().openModal('选择音色',bodyHtml,undefined,null,stopPickerAudio,'cancel');
+    var root=document.querySelector('#overlay > .page-editor');
+    if(!root)return;
+    root.classList.add('model-sheet','repo-sheet','rp-sheet','rp-voice-sheet');
+    var headerRight=root.querySelector('.modal-header')&&root.querySelector('.modal-header').lastElementChild;
+    if(headerRight){
+      var manageBtn=document.createElement('button');
+      manageBtn.type='button';
+      manageBtn.className='rp-voice-manage';
+      manageBtn.textContent='管理仓库';
+      manageBtn.onclick=function(){
+        stopPickerAudio();
+        P().closeModal(false);
+        P().showView('voice-warehouse');
+      };
+      headerRight.replaceWith(manageBtn);
+    }
+    var filtersEl=root.querySelector('#rp-voice-filters');
+    var listEl=root.querySelector('.rp-voice-list');
+    var statusEl=root.querySelector('.rp-voice-status');
+    var manualIdInput=root.querySelector('#rp-manual-voice-id');
+    var manualNameInput=root.querySelector('#rp-manual-voice-name');
+    var manualErrorEl=root.querySelector('#rp-manual-error');
+    var manualPreviewBtn=root.querySelector('[data-rp-manual-preview]');
+    var manualApplyBtn=root.querySelector('[data-rp-manual-apply]');
+
+    function selectVoiceValue(voiceId,voiceNameVal,voiceSourceIdVal){
+      stopPickerAudio();
+      if(editor!==session)return;
+      session.draft.voiceId=voiceId;
+      session.draft.voiceName=voiceNameVal;
+      session.draft.voiceSourceId=voiceSourceIdVal;
+      P().closeModal();
+      P().refresh();
+    }
+
+    function updateManualPreviewBtn(){
+      if(!manualPreviewBtn)return;
+      if(playingKey==='__manual__'&&playingStatus==='loading')manualPreviewBtn.textContent='合成中…';
+      else if(playingKey==='__manual__'&&playingStatus==='playing')manualPreviewBtn.textContent='停止试听';
+      else manualPreviewBtn.textContent='试听';
+    }
+
+    function isItemSelected(v){
+      var curId=(session.draft.voiceId||'').trim();
+      if(!curId)return false;
+      var curSrc=(session.draft.voiceSourceId||'').trim();
+      return curId===v.voiceId&&(curSrc?curSrc===v.sourceId:false);
+    }
+
+    function hasMatchingWarehouse(){
+      var curId=(session.draft.voiceId||'').trim();
+      if(!curId)return true;
+      return warehouseVoices.some(isItemSelected);
+    }
+
+    async function previewAudio(key,payload,onError){
+      if(playingKey===key&&playingStatus!=='idle'){
+        stopPickerAudio();
+        draw();
+        updateManualPreviewBtn();
+        return;
+      }
+      stopPickerAudio();
+      var token=++pickerPlayToken;
+      playingKey=key;
+      playingStatus='loading';
+      draw();
+      updateManualPreviewBtn();
+      try{
+        var res=await P().api('/api/engine/voices',payload,'POST');
+        if(token!==pickerPlayToken||!root.isConnected)return;
+        var src=res&&res.audio;
+        if(!src)throw new Error('未返回试听音频');
+        var audio=new Audio(src);
+        pickerAudio=audio;
+        playingStatus='playing';
+        draw();
+        updateManualPreviewBtn();
+        audio.addEventListener('ended',function(){
+          if(token!==pickerPlayToken)return;
+          pickerAudio=null;playingKey='';playingStatus='idle';
+          draw();updateManualPreviewBtn();
+        });
+        audio.addEventListener('error',function(){
+          if(token!==pickerPlayToken)return;
+          pickerAudio=null;playingKey='';playingStatus='idle';
+          draw();updateManualPreviewBtn();
+          onError('试听音频播放失败');
+        });
+        var playPromise=audio.play();
+        if(playPromise&&typeof playPromise.catch==='function'){
+          playPromise.catch(function(){
+            if(token!==pickerPlayToken)return;
+            pickerAudio=null;playingKey='';playingStatus='idle';
+            draw();updateManualPreviewBtn();
+            onError('浏览器未能播放音频，请再点一次试听');
+          });
+        }
+      }catch(err){
+        if(token!==pickerPlayToken||!root.isConnected)return;
+        playingKey='';playingStatus='idle';
+        draw();updateManualPreviewBtn();
+        onError((err&&err.message)||'试听失败');
+      }
+    }
+
+    function renderFilters(){
+      if(!filtersEl)return;
+      if(!warehouseVoices.length){filtersEl.hidden=true;filtersEl.innerHTML='';return;}
+      var channels=[],seen=Object.create(null);
+      var activeId=activeTts&&activeTts.sourceId?activeTts.sourceId:'';
+      for(var i=0;i<warehouseVoices.length;i+=1){
+        var v=warehouseVoices[i];
+        if(!v.sourceId||seen[v.sourceId])continue;
+        seen[v.sourceId]=true;
+        channels.push({id:v.sourceId,name:v.sourceName||v.sourceId});
+      }
+      channels.sort(function(a,b){
+        if(a.id===activeId&&b.id!==activeId)return -1;
+        if(b.id===activeId&&a.id!==activeId)return 1;
+        return 0;
+      });
+      if(activeFilter!=='all'&&activeFilter!=='fav'&&!seen[activeFilter])activeFilter='all';
+      var html='<button type="button" class="vw-pill'+(activeFilter==='all'?' is-active':'')+'" data-rp-vf="all">全部</button>'
+        +'<button type="button" class="vw-pill'+(activeFilter==='fav'?' is-active':'')+'" data-rp-vf="fav">收藏</button>';
+      for(var j=0;j<channels.length;j+=1){
+        var c=channels[j];
+        html+='<button type="button" class="vw-pill'+(activeFilter===c.id?' is-active':'')+'" data-rp-vf="'+esc(c.id)+'">'+esc(c.name)+'</button>';
+      }
+      filtersEl.hidden=false;
+      filtersEl.innerHTML=html;
+      filtersEl.querySelectorAll('[data-rp-vf]').forEach(function(btn){
+        btn.onclick=function(){
+          activeFilter=btn.dataset.rpVf||'all';
+          draw();
+        };
+      });
+    }
+
+    function draw(){
+      renderFilters();
+      var curId=(session.draft.voiceId||'').trim();
+      var curName=(session.draft.voiceName||curId).trim();
+      var curSrc=(session.draft.voiceSourceId||'').trim();
+      var isDefault=!curId;
+      var html='<div class="assignment-option rp-option rp-voice-row" role="option" aria-selected="'+(isDefault?'true':'false')+'" data-rp-pick-default>'
+        +'<div class="rp-voice-copy"><strong>默认音色</strong><small>跟随当前发语音模型的默认设置</small></div>'
+        +'<input type="radio" name="voice" value="" aria-label="选择默认音色"'+(isDefault?' checked':'')+'>'
+        +'</div>';
+
+      if(curId&&!hasMatchingWarehouse()){
+        var sub=curSrc?'已不在仓库 · '+curId:'自定义 ID · '+curId;
+        html+='<div class="assignment-option rp-option rp-voice-row" role="option" aria-selected="true" data-rp-pick-legacy>'
+          +'<div class="rp-voice-copy"><div class="rp-voice-title"><strong>'+esc(curName)+'</strong><span class="vw-badge is-muted">当前已选</span></div><small>'+esc(sub)+'</small></div>'
+          +'<input type="radio" name="voice" value="'+esc(curId)+'" aria-label="保持当前音色 '+esc(curName)+'" checked>'
+          +'</div>';
+      }
+
+      var matching=[],others=[];
+      for(var i=0;i<warehouseVoices.length;i+=1){
+        var item=warehouseVoices[i];
+        if(activeFilter==='fav'&&!item.favorite)continue;
+        if(activeFilter!=='all'&&activeFilter!=='fav'&&item.sourceId!==activeFilter)continue;
+        if(item.matchesActiveTts)matching.push(item);
+        else others.push(item);
+      }
+      var ordered=matching.concat(others);
+      for(var j=0;j<ordered.length;j+=1){
+        var v=ordered[j];
+        var sel=isItemSelected(v);
+        var isCurPlay=playingKey===v.id;
+        var isLoad=isCurPlay&&playingStatus==='loading';
+        var isPlay=isCurPlay&&playingStatus==='playing';
+        var btnCls='vw-icon-btn rp-voice-play '+(isPlay?'is-playing':'is-play')+(isLoad?' is-loading':'');
+        var icon=isLoad?loadingSvg:(isPlay?stopSvg:playSvg);
+        var srcName=v.sourceName||v.sourceId;
+        var subLine=srcName+' · '+v.voiceId;
+        html+='<div class="assignment-option rp-option rp-voice-row" role="option" aria-selected="'+(sel?'true':'false')+'" data-rp-pick-id="'+esc(v.id)+'">'
+          +'<div class="rp-voice-copy"><div class="rp-voice-title"><strong>'+esc(v.name)+'</strong>'
+          +(v.matchesActiveTts?'':'<span class="vw-badge is-muted">非当前发语音渠道</span>')
+          +'</div><small>'+esc(subLine)+'</small></div>'
+          +'<button type="button" class="'+btnCls+'" data-rp-preview-id="'+esc(v.id)+'" aria-label="'+esc((isPlay||isLoad?'停止试听 ':'试听 ')+v.name)+'">'+icon+'</button>'
+          +'<input type="radio" name="voice" value="'+esc(v.voiceId)+'" aria-label="'+esc('选择 '+v.name)+'"'+(sel?' checked':'')+'>'
+          +'</div>';
+      }
+      listEl.innerHTML=html;
+
+      var defRow=listEl.querySelector('[data-rp-pick-default]');
+      if(defRow){
+        defRow.onclick=function(){selectVoiceValue('','','');};
+      }
+      var legacyRow=listEl.querySelector('[data-rp-pick-legacy]');
+      if(legacyRow){
+        legacyRow.onclick=function(){stopPickerAudio();P().closeModal();};
+      }
+      listEl.querySelectorAll('[data-rp-pick-id]').forEach(function(row){
+        var id=row.dataset.rpPickId;
+        var v=warehouseVoices.find(function(item){return item.id===id;});
+        if(!v)return;
+        row.onclick=function(event){
+          if(event&&event.target&&event.target.closest&&event.target.closest('[data-rp-preview-id]'))return;
+          selectVoiceValue(v.voiceId,(v.name||v.voiceId).slice(0,200),v.sourceId);
+        };
+      });
+      listEl.querySelectorAll('[data-rp-preview-id]').forEach(function(btn){
+        btn.onclick=function(event){
+          if(event){event.preventDefault();event.stopPropagation();}
+          var id=btn.dataset.rpPreviewId;
+          previewAudio(id,{preview:true,warehouseVoiceId:id},function(msg){P().toast(msg,true);});
+        };
+      });
+    }
+
+    manualPreviewBtn.onclick=function(){
+      if(manualErrorEl)manualErrorEl.textContent='';
+      var voiceId=manualIdInput.value.trim();
+      if(!voiceId){
+        if(manualErrorEl)manualErrorEl.textContent='请先输入音色 ID';
+        manualIdInput.focus();
+        return;
+      }
+      if(!activeTts.sourceId){
+        if(manualErrorEl)manualErrorEl.textContent='请先在「发现 → 模型配置」设置发语音模型后再试听';
+        return;
+      }
+      previewAudio('__manual__',{preview:true,sourceId:activeTts.sourceId,voiceId:voiceId},function(msg){
+        if(manualErrorEl)manualErrorEl.textContent=msg;
       });
     };
-    if(!modelId){draw([]);status.textContent=window.PipiModels.voiceSetupHint(state().settings?.ai);return;}
-    const show=voices=>{
-      if(!root.isConnected||editor!==session||modelId!==voiceModel())return;
-      status.textContent=voices.length?'':'音色库暂无音色';
-      draw(voices);
+
+    manualApplyBtn.onclick=function(){
+      if(manualErrorEl)manualErrorEl.textContent='';
+      var voiceId=manualIdInput.value.trim();
+      var manualName=manualNameInput.value.trim();
+      if(!voiceId){
+        if(manualErrorEl)manualErrorEl.textContent='请先输入音色 ID';
+        manualIdInput.focus();
+        return;
+      }
+      selectVoiceValue(voiceId,(manualName||voiceId).slice(0,200),'');
     };
-    const voices=window.PipiEngine.voiceList();
-    if(Array.isArray(voices)){show(voices);return;}
-    status.textContent='正在读取音色…';
-    voices.then(show).catch(error=>{if(root.isConnected&&editor===session){draw([]);status.textContent=error.message;}});
+
+    draw();
+    statusEl.textContent='正在读取音色仓库…';
+    P().api('/api/engine/voice-warehouse').then(function(res){
+      if(!root.isConnected||editor!==session)return;
+      warehouseVoices=Array.isArray(res&&res.voices)?res.voices:[];
+      activeTts=(res&&res.activeTts)||{modelId:'',sourceId:'',sourceName:'',modelName:'',ready:false};
+      if(window.PipiVoiceWarehouse&&window.PipiVoiceWarehouse.syncStateWarehouse){
+        window.PipiVoiceWarehouse.syncStateWarehouse(warehouseVoices);
+      }
+      statusEl.textContent=warehouseVoices.length?'':'音色仓库暂无已存音色，可点右上角「管理仓库」添加，或在下方手动填写音色 ID。';
+      draw();
+    }).catch(function(err){
+      if(!root.isConnected||editor!==session)return;
+      statusEl.textContent=(err&&err.message)||'读取音色仓库失败';
+      draw();
+    });
   }
   function chooseFile(accept,read){
     P().pickFiles({accept},async ([file],current)=>{

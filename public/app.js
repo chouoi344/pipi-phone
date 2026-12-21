@@ -76,6 +76,7 @@
   icons.meAlbum='<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#3A96E8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.4" y="4.8" width="17.2" height="14.4" rx="2.8"/><path d="m4 15.8 4.8-4.5 3.6 3.4 2.7-2.4 4.9 4.2"/></svg>';
   icons.mePersona='<svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.2 7V6a2.2 2.2 0 0 1 2.2-2.2h7.2A2.2 2.2 0 0 1 19.8 6v8.8a2.2 2.2 0 0 1-2.2 2.2h-1.8" stroke="#E5973B"/><rect x="4.2" y="7" width="11.6" height="13.2" rx="2.2" fill="none" stroke="#3A96E8"/></svg>';
   icons.skin='<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8.2 4-5.2 3.5 2.4 4.4 2.5-1.4v9.3h8.2v-9.3l2.5 1.4 2.4-4.4L15.8 4a3.8 3.8 0 0 1-7.6 0Z"/></svg>';
+  icons.voiceWarehouse='<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>';
   icons.meEmoji='<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M8.6 14.3c.85 1.45 2 2.1 3.4 2.1s2.55-.65 3.4-2.1"/><circle cx="9.2" cy="10.2" r=".9" fill="currentColor" stroke="none"/><circle cx="14.8" cy="10.2" r=".9" fill="currentColor" stroke="none"/></svg>';
   icons.meSettings='<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.2 14.8a1.6 1.6 0 0 0 .3 1.75l.06.06a1.9 1.9 0 1 1-2.7 2.7l-.06-.06a1.6 1.6 0 0 0-1.75-.3 1.6 1.6 0 0 0-.96 1.45V20.5a1.9 1.9 0 1 1-3.8 0v-.1a1.6 1.6 0 0 0-1-1.45 1.6 1.6 0 0 0-1.75.3l-.06.06a1.9 1.9 0 1 1-2.7-2.7l.06-.06a1.6 1.6 0 0 0 .3-1.75 1.6 1.6 0 0 0-1.45-.96H3.5a1.9 1.9 0 1 1 0-3.8h.1a1.6 1.6 0 0 0 1.45-1 1.6 1.6 0 0 0-.3-1.75l-.06-.06a1.9 1.9 0 1 1 2.7-2.7l.06.06a1.6 1.6 0 0 0 1.75.3h.05a1.6 1.6 0 0 0 .95-1.45V3.5a1.9 1.9 0 1 1 3.8 0v.1a1.6 1.6 0 0 0 .95 1.45 1.6 1.6 0 0 0 1.75-.3l.06-.06a1.9 1.9 0 1 1 2.7 2.7l-.06.06a1.6 1.6 0 0 0-.3 1.75v.05a1.6 1.6 0 0 0 1.45.95h.1a1.9 1.9 0 1 1 0 3.8h-.1a1.6 1.6 0 0 0-1.45.95Z"/></svg>';
   Object.assign(icons,Object.fromEntries(['location','file','music','shopping','group','tag','mute','gift','shake','nearby','redpacket'].map(name=>[name,nativeIcon(name)])),{contactCard:nativeIcon('contact-card')});
@@ -882,7 +883,7 @@
       if(event.target===overlay&&sheet?.parentElement===overlay)closeModal();
     },true);
   }
-  const settingsRoutes=new Set(['storage','account-security','engine-home','providers','engine-functions','engine-module','engine-usage','role-config','life-workbench','role-stickers','role-reminders','role-references','role-schedule','memories','role-personas','role-persona-detail','stickers']);
+  const settingsRoutes=new Set(['storage','account-security','engine-home','providers','engine-functions','engine-module','engine-usage','role-config','life-workbench','role-stickers','role-reminders','role-references','role-schedule','memories','role-personas','role-persona-detail','stickers','voice-warehouse']);
   const emptySettingsValues=new Set(['待补充','选择音色','未选择','未设置','未填写','点击填写转述要求']);
   function syncChoiceStates(root){
     for(const row of root.querySelectorAll('.skin-option,.pt-model-option,.choice-row,.rp-choice,.lm-scope-row'))row.classList.toggle('is-selected',Boolean(row.querySelector('input:checked')));
@@ -1233,6 +1234,7 @@
     if(!['providers','models','engine-home'].includes(name))guideOrigin=null;
     globalThis.window?.PipiPageState?.leaving(route);
     if(route.name==='role-persona-detail'&&name!==route.name)window.PipiPersonas?.discardDraft?.();
+    if(route.name==='voice-warehouse'&&name!==route.name&&window.PipiVoiceWarehouse&&window.PipiVoiceWarehouse.leave)window.PipiVoiceWarehouse.leave();
     resetComposerPointerState();
     composerPanelFrom=null;
     if(composeComposing){const input=view.querySelector('#compose-text');if(input)composeText=readComposerText(input);composeComposing=false;deferredComposerUpdate=false;}
@@ -1285,7 +1287,8 @@
       &&(fromBack||!['chat-search','global-search'].includes(name))
       &&(!view.dataset?.renderedSkin||!currentSkin||view.dataset.renderedSkin===currentSkin)
       &&(name!=='contacts'||(view.dataset?.contactsTerm||'')===searchTerm)
-      &&(name!=='me'||typeof activeStatus!=='function'||!view.dataset?.statusActive||view.dataset.statusActive===String(Boolean(activeStatus())));
+      &&(name!=='me'||typeof activeStatus!=='function'||!view.dataset?.statusActive||view.dataset.statusActive===String(Boolean(activeStatus())))
+      &&(name!=='me'||!view.dataset||!view.dataset.voiceCount||view.dataset.voiceCount===String(Array.isArray(state.voiceWarehouse)?state.voiceWarehouse.length:0));
     if(name==='chat'&&transition.reused){const list=view.querySelector('#chat-messages');if(list?.dataset.scrollReady==='true')resetChatViewportBaseline(list);}
     delete view.dataset.keepAliveDirty;
     if(!fromBack)history[replace||samePage||isRootTab?'replaceState':'pushState']({pipi:true,route:{...route},stack:[...navStack]},'');
@@ -1668,6 +1671,10 @@
     try{snapshot=saved?JSON.parse(saved):null;}catch{snapshot=null;}
     const position=restoredPage&&JSON.stringify(snapshot?.route)===JSON.stringify([route.name,route.arg])?snapshot.position:null;
     if(snapshot?.modelDrafts)window.PipiModels?.restoreDrafts(snapshot.modelDrafts);
+    if(sessionWritable()&&window.PipiStateSync&&window.PipiStateSync.needsMetadata&&window.PipiStateSync.needsMetadata()&&!['chat','chats','contacts','discover','me','global-search','chat-search','android-keepalive','web-notifications'].includes(route.name)){
+      const epoch=authEpoch;
+      try{const fullMeta=await window.PipiStateSync.ensureMetadata();if(epoch!==authEpoch)return;if(fullMeta&&fullMeta.state)setState(fullMeta.state);}catch(error){if(!error.stale)toast(error.message);}
+    }
     if(sessionWritable()&&['engine-home','providers','engine-functions','engine-module'].includes(route.name))await window.PipiEngine.refreshConfig();
     if(route.name==='providers'&&position?.modelCategory)window.PipiModels.restoreCategory(position.modelCategory,position.modelProvider);
     if(sessionWritable()&&route.name==='engine-usage')await window.PipiUsage.restoreView(position?.usage);
@@ -1699,7 +1706,7 @@
   function renderView() {
     if (!state) return;
     const retained=reuseViewLayer;reuseViewLayer=false;
-    if(retained&&!['chats','chat','web-notifications','worldbooks','role-personas','role-persona-detail'].includes(route.name)){
+    if(retained&&!['chats','chat','web-notifications','worldbooks','role-personas','role-persona-detail','voice-warehouse'].includes(route.name)){
       pendingRender=false;
       const chatsTab=view.querySelector(':scope > .bottom-tabs [data-nav="chats"]');
       if(chatsTab){
@@ -1750,6 +1757,9 @@
     view.dataset.contactsTerm=name==='contacts'?searchTerm:'';
     view.dataset.chatRole=name==='chat'?route.arg:'';
     view.dataset.statusActive=name==='me'&&typeof activeStatus==='function'?String(Boolean(activeStatus())):'';
+    view.dataset.voiceCount=name==='me'?String(Array.isArray(state.voiceWarehouse)?state.voiceWarehouse.length:0):'';
+    const voiceWarehousePage=window.PipiVoiceWarehouse&&window.PipiVoiceWarehouse.render(name,route.arg);
+    if(voiceWarehousePage!==null&&voiceWarehousePage!==undefined){view.innerHTML=voiceWarehousePage;bindMain();window.PipiVoiceWarehouse.bind(name,route.arg);return;}
     const personaPage=window.PipiPersonas?.render(name,route.arg);
     if(personaPage!==null&&personaPage!==undefined){view.innerHTML=personaPage;bindMain();window.PipiPersonas.bind(name,route.arg);return;}
     const worldbookPage=window.PipiWorldbooks?.render(name,route.arg);
@@ -2209,7 +2219,8 @@
   function renderMe() {
     const profile=state.profile||{};
     const current=activeStatus(),choice=statusChoice(current?.preset);
-    return `<div class="content me-content"><div class="me-topspace"></div><div class="me-profile-block">${legacySkinLayout?'<button data-nav="profile" style="display:block;width:100%;text-align:left;padding:0;border:0;background:transparent"><span class="profile-card">':'<button class="profile-card" data-nav="profile" style="width:100%;text-align:left">'}${avatar(profile,64)}<span class="profile-copy"><h3>${esc(profile.name||'我')}</h3><p>屁屁机号：${esc(profile.wechatId||'未设置')}</p></span><span class="profile-qr">${icons.qrcode}</span>${icons.chevron}${legacySkinLayout?'</span>':''}</button><div class="me-status-row"><button class="me-status-button ${current?'has-status':''}" data-action="open-status" aria-label="${current?'查看我的状态':'设置状态'}">${current?icons[choice[2]]:`<span class="status-plus" aria-hidden="true">${uiIcon('plus')}</span>`}<span>${current?esc(choice[1]):'状态'}</span>${current?icons.chevron:''}</button><button class="me-status-friends" data-unopened disabled aria-label="朋友的状态"></button>${current?.description?`<span class="me-status-description">${esc(current.description)}</span>`:''}</div></div><section class="section">${cell('服务','services','services','','#13B063')}</section><section class="section">${cell('收藏','meFavorites','favorites')}${cell('朋友圈','meAlbum','my-moments')}${cell('皮肤仓库','skin','skins','','#7670E0')}${cell('表情','meEmoji','manage-stickers','','#E5973B')}</section><section class="section">${cell('设置','meSettings','settings','','#3A96E8')}</section></div>${tabbar('me')}`;
+    const voiceCount=Array.isArray(state.voiceWarehouse)?state.voiceWarehouse.length:0;
+    return `<div class="content me-content"><div class="me-topspace"></div><div class="me-profile-block">${legacySkinLayout?'<button data-nav="profile" style="display:block;width:100%;text-align:left;padding:0;border:0;background:transparent"><span class="profile-card">':'<button class="profile-card" data-nav="profile" style="width:100%;text-align:left">'}${avatar(profile,64)}<span class="profile-copy"><h3>${esc(profile.name||'我')}</h3><p>屁屁机号：${esc(profile.wechatId||'未设置')}</p></span><span class="profile-qr">${icons.qrcode}</span>${icons.chevron}${legacySkinLayout?'</span>':''}</button><div class="me-status-row"><button class="me-status-button ${current?'has-status':''}" data-action="open-status" aria-label="${current?'查看我的状态':'设置状态'}">${current?icons[choice[2]]:`<span class="status-plus" aria-hidden="true">${uiIcon('plus')}</span>`}<span>${current?esc(choice[1]):'状态'}</span>${current?icons.chevron:''}</button><button class="me-status-friends" data-unopened disabled aria-label="朋友的状态"></button>${current?.description?`<span class="me-status-description">${esc(current.description)}</span>`:''}</div></div><section class="section">${cell('服务','services','services','','#13B063')}</section><section class="section">${cell('收藏','meFavorites','favorites')}${cell('朋友圈','meAlbum','my-moments')}${cell('皮肤仓库','skin','skins','','#7670E0')}${cell('音色仓库','voiceWarehouse','voice-warehouse',voiceCount?voiceCount+' 个':'','#16A38A')}${cell('表情','meEmoji','manage-stickers','','#E5973B')}</section><section class="section">${cell('设置','meSettings','settings','','#3A96E8')}</section></div>${tabbar('me')}`;
   }
   function renderStickers(){return header('表情库',{back:true})+window.PipiStickers.render(state.stickers||[]);}
   function renderContactTags(){const tag=route.name==='tag-contacts'?String(route.arg||''):null,tags=[...new Set((state.roles||[]).flatMap(r=>r.tags||[]))];return header(tag||'标签',{back:true})+`<div class="content page-content"><section class="section">${tag?(state.roles||[]).filter(r=>(r.tags||[]).includes(tag)).map(r=>`<button class="cell" data-nav="role" data-arg="${esc(r.id)}">${avatar(r,40)}<span class="cell-body cell-title">${esc(roleName(r))}</span></button>`).join(''):tags.map(t=>`<button class="cell plain-cell" data-nav="tag-contacts" data-arg="${esc(t)}"><span class="cell-body cell-title">${esc(t)}</span><span class="cell-value">${(state.roles||[]).filter(r=>(r.tags||[]).includes(t)).length}</span>${icons.chevron}</button>`).join('')}</section>${!tag&&!tags.length?'<div class="empty"><p>暂无标签</p><p>在朋友资料的「设置备注和标签」中添加。</p></div>':!tag?'<p class="page-note contact-tags-note">可在好友资料的「设置备注和标签」中添加或修改</p>':''}</div>`;}
@@ -2887,7 +2898,7 @@
     if(action==='connection-diagnostics'){openConnectionDiagnostics();return;}
     if(action==='activate-moon'||action==='activate-waterdrop')return activateSkin(trigger,action==='activate-moon'?'moon':'waterdrop');
     if(['skin-tab-mine','skin-tab-market','skin-preview','skin-apply'].includes(action))return handleSkinAction(action,trigger);
-    if (['skins','settings','role-personas','worldbooks','about','backup','moments','ledger','favorites','services','wallet'].includes(action)) { showView(action); return; }
+    if (['skins','voice-warehouse','settings','role-personas','worldbooks','about','backup','moments','ledger','favorites','services','wallet'].includes(action)) { showView(action); return; }
     if(action==='friend-permissions'){showView(action);return;}
     if(action==='friend-profile'&&r){showView(action,r.id);return;}
     if(action.startsWith('coming-')) { if(window.ClassicEntries?.open(action,{route,state,trigger}))return;toast(({ 'coming-channels':'视频号内容暂未开放','coming-scan':'扫一扫暂未开放','coming-group':'群聊暂未开放','coming-camera':'拍摄暂未开放，可使用「照片」上传图片','coming-call':'音视频通话暂未开放','coming-more':'更多扩展暂未开放','coming-strong-alert':'强提醒暂未开放','coming-pay':'收付款暂未开放','coming-video':'视频通话暂未开放','coming-location':'位置暂未开放','coming-contact-card':'个人名片发送暂未开放','coming-file':'文件发送暂未开放','coming-cards':'卡券暂未开放','coming-music':'音乐暂未开放','coming-gift':'礼物暂未开放','coming-radar':'雷达加朋友暂未开放','coming-phone-contacts':'手机联系人暂未开放' })[action] || '此功能暂未开放', true); return; }
@@ -3906,7 +3917,7 @@
     if(recordingSession)stopRecording(true);resetComposerPointerState();
     for(const timer of pressTimers)clearTimeout(timer);pressTimers.clear();clearTimeout(previewWarmupTimer);previewWarmupTimer=0;clearTimeout(renderTimer);clearTimeout(statusExpiryTimer);
     composeComposing=false;searchComposing=false;dictationBusy=false;deferredComposerUpdate=false;processingImage=null;chatImageSequence++;stickerUploadEpoch=-1;pendingRender=false;
-    window.PipiFeatures?.reset?.();window.PipiPersonas?.reset?.();window.PipiWorldbooks?.reset?.();window.PipiLife?.reset?.();
+    window.PipiFeatures?.reset?.();window.PipiPersonas?.reset?.();window.PipiWorldbooks?.reset?.();window.PipiLife?.reset?.();if(window.PipiVoiceWarehouse&&window.PipiVoiceWarehouse.reset)window.PipiVoiceWarehouse.reset();
     guideOrigin=null;drafts.clear();chatScrolls.clear();androidReadings.clear();deferredReadings.clear();chatHistoryWindows.clear();chatRowHTML.clear();renderChat.entries=null;chatsPreviewMetrics=null;
     composerHistories.clear();composerPointers.clear();oldDrafts=[];failedSends.clear();pendingSends.clear();pendingStickers.clear();retryingMessages.clear();newChatMessageIds.clear();optimisticEdits.clear();
     avatarSources.clear();avatarKeys.clear();profileAvatarImages.clear();previewWarmups.clear();chatImageSizes.clear();chatPreviewStatus.clear();transcriptViews.clear();forwardDetails.clear();
@@ -4135,6 +4146,11 @@
       try{result=await api('/api/state');}catch(error){if(epoch===authEpoch&&!gate.cancelled&&state)sessionConfirmed=false;throw error;}
       if(epoch!==authEpoch||gate.cancelled)return;setState(result.state||result);
       if(localUiRestored){
+        if(window.PipiStateSync&&window.PipiStateSync.needsMetadata&&window.PipiStateSync.needsMetadata()&&!['chat','chats','contacts','discover','me','global-search','chat-search','android-keepalive','web-notifications'].includes(route.name)){
+          const fullMeta=await window.PipiStateSync.ensureMetadata();
+          if(epoch!==authEpoch||gate.cancelled)return;
+          if(fullMeta&&fullMeta.state)setState(fullMeta.state);
+        }
         refresh();
         if(route.name==='chat'&&route.arg)window.PipiChatNotice?.navigated?.(route.arg);
         if(route.name==='chat'&&deferredReadings.has(route.arg)){const reading=deferredReadings.get(route.arg);await requestChatPage('restore',route.arg,reading.anchor,reading);}

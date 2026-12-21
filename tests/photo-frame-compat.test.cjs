@@ -73,3 +73,47 @@ test('空位去重和重复来源仍保护必需图，满额不以首张挤掉�
   const duplicate=core.selectReferences(role,{sourceImage:'e',userImage:'g'});
   assert.deepEqual(duplicate.requiredReferences,['a','b','c','e','g']);
 });
+
+test('F-71 混写的否定短语随同被覆盖的维度移除，保留其他画面和换行',()=>{
+  const {buildShotPrompts}=require('../lib/engine/photo-core.cjs');
+  const userText='拍两张自拍，第一张用硬光，第二张要彩色。';
+  for(const ban of ['不要','别','禁用','避免','不要再使用','禁止使用','不想要','别加','别开','请勿添加','不要套用']){
+    const [hard,color]=buildShotPrompts({
+      count:2,privateRequest:true,userText,stylePrompt:'窗边自然光'+ban+'黑白滤镜保留毛孔\n二楼小书店',
+      rawPrompt:'窗边，使用黑白滤镜',shotPlan:[{action:'拿起书，黑白滤镜'},{action:'翻页，黑白滤镜'}]
+    });
+    assert.ok(hard.prompt.includes('拍摄质感与画风：窗边'+ban+'黑白滤镜保留毛孔\n二楼小书店'),ban);
+    assert.ok(color.prompt.includes('拍摄质感与画风：窗边自然光保留毛孔\n二楼小书店'),ban);
+    assert.doesNotMatch(hard.prompt.replace(ban+'黑白滤镜',''),/黑白|滤镜/);
+    assert.doesNotMatch(color.prompt,/黑白|滤镜|不要|别|禁用/);
+    assert.deepEqual([hard.spec,color.spec],[{action:'拿起书'},{action:'翻页'}]);
+  }
+});
+
+test('F-71 模型补充与分镜区分画风的允许和禁止，否定不扩散到下一维度',()=>{
+  const {buildShotPrompts}=require('../lib/engine/photo-core.cjs');
+  const shot=(stylePrompt,userText='拍张自拍')=>buildShotPrompts({
+    privateRequest:true,stylePrompt,userText,rawPrompt:'窗边，使用黑白滤镜，自然光',
+    shotPlan:[{action:'读书，黑白滤镜',angle:'自然光'}]
+  })[0];
+  const allowed=shot('自然光黑白滤镜');
+  assert.match(allowed.prompt,/具体画面（模型补充）：窗边，使用黑白滤镜，自然光/);
+  assert.equal(allowed.spec.action,'读书，黑白滤镜');
+  for(const denied of [shot('不要黑白滤镜自然光'),shot('自然光','拍张自拍，禁用黑白滤镜')]){
+    assert.match(denied.prompt,/具体画面（模型补充）：窗边，自然光/);
+    assert.deepEqual(denied.spec,{action:'读书',angle:'自然光'});
+  }
+});
+
+test('F-71 共享否定词只随被覆盖的对象迁移，保留模型同句中的动作',()=>{
+  const {buildShotPrompts}=require('../lib/engine/photo-core.cjs');
+  const [color,skin]=buildShotPrompts({
+    privateRequest:true,count:2,stylePrompt:'自然光、不要黑白滤镜和磨皮',
+    userText:'拍两张自拍，第一张彩色，第二张保留毛孔。',
+    rawPrompt:'站在窗边使用黑白滤镜',shotPlan:[{action:'倚着书架使用黑白滤镜'},{action:'翻页使用黑白滤镜'}]
+  });
+  assert.match(color.prompt,/拍摄质感与画风：自然光、不要磨皮\n/);
+  assert.match(skin.prompt,/拍摄质感与画风：自然光、不要黑白滤镜\n/);
+  for(const shot of [color,skin])assert.match(shot.prompt,/具体画面（模型补充）：站在窗边\n/);
+  assert.deepEqual([color.spec,skin.spec],[{action:'倚着书架'},{action:'翻页'}]);
+});

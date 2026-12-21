@@ -900,12 +900,12 @@ test('F-71 real selfie form, restart, backup and send_photo reach an isolated HT
 },async t=>{
   const core=require('../lib/engine/photo-core.cjs');
   const png=fs.readFileSync(path.join(__dirname,'../scripts/demo-assets/receipt.png')).toString('base64');
-  let count=1;
+  let count=1,description='坐在窗边，棚拍柔光，美颜磨皮，电影感调色';
   const f=await fixture(t,(body,res,requests)=>{
     if(requests.at(-1).url.includes('/images/'))return res.end(JSON.stringify({data:[{b64_json:png}]}));
     const message=body.messages.at(-1).role==='tool'?{role:'assistant',content:'拍好了。'}:
       {role:'assistant',content:null,tool_calls:[{id:randomUUID(),type:'function',function:{name:'send_photo',
-        arguments:JSON.stringify({mode:'selfie',count,description:'坐在窗边，棚拍柔光，美颜磨皮，电影感调色'})}}]};
+        arguments:JSON.stringify({mode:'selfie',count,description})}}]};
     res.end(JSON.stringify({choices:[{message,finish_reason:'tool_calls'}]}));
   },{disableAutomaticSchedules:true});
   const ai=(await f.read()).settings.ai;
@@ -995,4 +995,44 @@ test('F-71 real selfie form, restart, backup and send_photo reach an isolated HT
   assert.match(second,/拍摄质感与画风：硬光、保留毛孔/);
   assert.doesNotMatch(second,/自然光|黑白/);
   assert.equal(await config(),saved);
+
+  const mixed='自然光不要黑白滤镜';
+  const instruction='拍两张自拍，第一张用硬光，第二张要彩色。';
+  // Without a face reference only the second shot carries an image. Then
+  // exercise each wire format for both shots.
+  description='窗边，使用黑白滤镜';
+  for(const format of ['mixed','json','multipart']){
+    if(format!=='mixed'){
+      const state=FixtureState.readState(f.app.db);
+      state.roles[0].faceReferences=[require('../lib/media-store.cjs').saveImage(f.dataDir,Buffer.from(png,'base64'))];
+      FixtureState.writeState(f.app.db,state);
+      const settings=(await f.read()).settings.ai;
+      settings.models.find(m=>m.id==='camera').editFormat=format;
+      assert.equal((await f.request('/api/engine/models',{ai:settings})).status,200);
+    }
+    for(const value of [mixed,(mixed+'\n').padEnd(2000,'云')]){
+      await t.test('F-71 同句否定与逐张覆盖 '+value.length+' 字 '+format,async()=>{
+        assert.equal(await form(value),value);
+        assert.equal((await update({useScheduleOutfit:false})).status,200);
+        await f.restart();
+        assert.equal(await config(),value);
+        const start=f.requests.length;
+        const [hard,color]=await shoot(instruction,2);
+        const types=f.requests.slice(start).filter(row=>row.url.includes('/images/')).map(row=>row.multipart?'multipart':'json');
+        assert.deepEqual(types,format==='mixed'?['json','multipart']:[format,format]);
+        assert.equal(await config(),value);
+        const tail=value.slice(mixed.length);
+        assert.ok(hard.includes('拍摄质感与画风：不要黑白滤镜'+tail+'\n'));
+        assert.match(hard,/本张指定画风：硬光\n/);
+        assert.match(color,/本张指定画风：彩色\n/);
+        assert.ok(color.includes('拍摄质感与画风：自然光'+tail+'\n'));
+        assert.doesNotMatch(hard,/自然光|彩色/);
+        assert.doesNotMatch(color,/不要|硬光|黑白|滤镜/);
+        for(const prompt of [hard,color]){
+          assert.match(prompt,/具体画面（模型补充）：窗边\n/);
+          assert.doesNotMatch(prompt.replace('不要黑白滤镜',''),/黑白|滤镜/);
+        }
+      });
+    }
+  }
 });

@@ -64,13 +64,13 @@
   const phoneLabel=state=>({free:'能及时看手机',glance:'偶尔看手机',offline:'暂时不看手机'})[state]||'待确认';
   function currentLife(schedule){
     if(!schedule.settings.enabled)return '<p class="life-muted">日程已关闭</p>';
-    const current=schedule.current;
-    const weather=current?.weather||schedule.plan?.weather||{};
+    const current=schedule.current,weather=current?.weather||schedule.plan?.weather||{};
     const temperature=Number.isFinite(weather.temp)?`${weather.temp}℃`:
       Number.isFinite(weather.tempMin)&&Number.isFinite(weather.tempMax)?`${weather.tempMin}～${weather.tempMax}℃`:'';
     const weatherText=[weather.summary||weather.description,temperature].filter(Boolean).join(' · ')||'暂无天气';
     const weatherSource=weather.fallbackFrom&&weather.city?`参考${weather.city}`:weather.aiSimulated&&!weatherText.includes('模拟')?'AI 模拟':'';
-    const weatherFact=`<div class="life-now-weather"><dt>天气</dt><dd>${esc(weatherText)}${weatherSource?`<small>${esc(weatherSource)}</small>`:''}</dd></div>`;
+    const credit=window.PipiSchedule.weatherCredit(weather);
+    const weatherFact=`<div class="life-now-weather${credit?' has-credit':''}"><dt>天气</dt><dd>${esc(weatherText)}${weatherSource?`<small>${esc(weatherSource)}</small>`:''}${credit}</dd></div>`;
     const activity=`<div class="life-now-activity"><dt>正在做</dt><dd>${esc(current?.activity||'暂无当前安排')}</dd></div>`;
     if(!current?.currentSlot)return `<dl class="life-now-facts">${activity}${weatherFact}</dl>`;
     const outfit=`<span>穿搭</span><span class="life-now-outfit-type">${outfitLabel(current.outfitType)}</span>`;

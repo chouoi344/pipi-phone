@@ -127,11 +127,17 @@ test('a supplied single stack frame keeps its code location and hides the reject
 test('registered static API paths remain diagnosable while query, fragment and dynamic identity are hidden',()=>{
  const source=fs.readFileSync(require.resolve('../server.cjs'),'utf8'),paths=[...source.matchAll(/['"](\/api\/[a-z0-9/_-]+)['"]/g)].map(match=>match[1]),f=fixture(async()=>response());assert.ok(paths.includes('/api/action'));
  for(const path of paths){const row=f.controller.record('request',{path:path+'?content=PRIVATE#TOKEN'});assert.equal(row.path,path.replace(/\/+$/,''));assert.doesNotMatch(JSON.stringify(row),/PRIVATE|TOKEN/);}
+ for(const id of ['private-voice-123','status']){
+  const row=f.controller.record('request',{path:'/api/engine/voice-warehouse/'+id+'?token=PRIVATE#TOKEN'});
+  assert.equal(row.path,'/api/engine/voice-warehouse/:id');
+  assert.doesNotMatch(JSON.stringify(row),/PRIVATE|TOKEN|private-voice-123/);
+ }
  const row=f.controller.record('request',{path:'/api/messages/'+'a'.repeat(64)+'?token=PRIVATE'});assert.equal(row.path,'/api/messages/:id');f.controller.stop();
 });
 test('preset diagnostics name the import endpoint but hide the preset id and image file',()=>{
  const f=fixture(async()=>response());
  for(const [path,expected] of [
+  ['/api/preset-market/builtin','/api/preset-market/builtin'],
   ['/api/preset-market/builtin/import','/api/preset-market/builtin/import'],
   ['/api/preset-market/builtin/profile','/api/preset-market/builtin/:id'],
   ['/api/preset-market/builtin/sample-card/avatar.jpg','/api/preset-market/builtin/:id/:id'],

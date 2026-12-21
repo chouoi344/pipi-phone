@@ -4,7 +4,7 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const source=file=>fs.readFileSync(require.resolve('../'+file),'utf8');
-const voices='/api/engine/voices',market='/api/preset-market',metadata='/api/engine/models/metadata';
+const voices='/api/engine/voices',warehouse='/api/engine/voice-warehouse',market='/api/preset-market',metadata='/api/engine/models/metadata';
 function fixture(){
   const ai={assign:{tts:'a'},models:['a','b'].map(id=>({id,sourceId:'provider',kind:'tts',model:'speech-'+id})),
     sources:[{id:'provider',baseUrl:'https://mock.invalid/v1',template:'minimax',keySet:true,keyRevision:'v1'}]};
@@ -14,14 +14,25 @@ function fixture(){
   const events={},calls=[],view={dataset:{route:'role-persona-detail'},querySelector:()=>null,querySelectorAll:()=>[control]};
   const document={querySelector:sel=>sel==='#view'?view:root};
   const P={getState:()=>state,esc:String,icons:{},refresh(){},showView(){},toast(){},updateTyping(){},
-    openModal(){
+    openModal(title,body){
       if(root)root.isConnected=false;
-      const list={innerHTML:'',querySelectorAll:()=>[]},status={textContent:''};
-      root={list,status,isConnected:true,classList:new Set(),querySelector:q=>q==='.rp-voice-list'?list:status};
+      assert.match(body,/class="rp-voice-list"/);
+      const list={innerHTML:'',querySelector:q=>q==='[data-rp-pick-default]'?{}:null,querySelectorAll:()=>[]};
+      const status={textContent:''},filters={querySelectorAll:()=>[]};
+      const nodes={'.rp-voice-list':list,'.rp-voice-status':status,'#rp-voice-filters':filters,
+        '#rp-manual-voice-id':{},'#rp-manual-voice-name':{},'#rp-manual-error':{},
+        '[data-rp-manual-preview]':{},'[data-rp-manual-apply]':{}};
+      root={list,status,filters,isConnected:true,classList:new Set(),querySelector:q=>nodes[q]||null};
     },
     api:async (url,query)=>{
       calls.push(url);
-      if(url===voices)return {modelId:ai.assign.tts,voices:[{voice_id:'v',name:'样本'+calls.length}]};
+      if(url===warehouse)return {activeTts:{modelId:ai.assign.tts,sourceId:'provider'},voices:[
+        {id:'other',sourceId:'other',sourceName:'备用',voiceId:'v',name:'备用音色',matchesActiveTts:false},
+        {id:'current',sourceId:'provider',sourceName:'当前',voiceId:'v',name:'仓库'+calls.length,matchesActiveTts:true}]};
+      if(url===voices){
+        assert.equal(query.voiceType,'all');
+        return {modelId:ai.assign.tts,voices:[{voice_id:'v',name:'样本'+calls.length}]};
+      }
       if(url==='/api/engine/config')return {ai,settings:{},modules:[]};
       if(url===metadata)return {models:query.models.map(()=>({capacity:{value:100000}}))};
       if(url.includes('scope=builtin'))return {configured:true,builtins:[{id:'one',name:'内置',faceReferences:[]}]};
@@ -40,33 +51,49 @@ function fixture(){
     ui.discardDraft();ui.render('role-persona-detail','p');click('switch','voice');click('voice');
     return root;
   }
-  return {window,context,engine,ai,state,P,ui,enter,click,view,calls,advance:ms=>time+=ms,
+  function openChannel(){
+    const picker={isConnected:true},btn={isConnected:true},input={value:''};
+    const fields={'#role-voice-picker':picker,'#role-voice-refresh':btn,'[name=voiceId]':input,'[name=voiceEnabled]':{}};
+    const overlay={querySelector:sel=>fields[sel]||null};
+    window.PipiAppModules.settingsPages({routes:new Map(),state,openModal(){},field:()=>'',overlay}).editRoleVoice({id:'r',voiceMode:'on'});
+    return {picker,btn,input};
+  }
+  return {window,context,engine,ai,state,P,ui,enter,openChannel,click,view,calls,advance:ms=>time+=ms,
     change:()=>events['pipi:state-change']({detail:state})};
 }
 
-test('退出档案后重进声音与模型，同步显示上次音色，好友弹窗共享且手动刷新替换列表',async()=>{
+test('人设每次打开重读音色仓库，好友弹窗独立缓存渠道列表并可手动刷新',async()=>{
   const f=fixture(),first=f.enter();
-  assert.match(first.status.textContent,/正在读取/);
-  await tick();assert.match(first.list.innerHTML,/样本1/);
+  assert.match(first.status.textContent,/正在读取音色仓库/);
+  await tick();assert.equal(first.status.textContent,'');
+  assert.match(first.list.innerHTML,/data-rp-pick-id="current".*仓库1.*data-rp-pick-id="other".*备用音色/);
+  assert.match(first.filters.innerHTML,/data-rp-vf="provider".*data-rp-vf="other"/);
+  const {picker,btn,input}=f.openChannel();
+  assert.equal(btn.disabled,true);await tick();assert.equal(btn.disabled,false);
+  assert.match(picker.rows[1][1],/样本2/);
+  picker.value=picker.rows[1][0];picker.onchange();assert.equal(input.value,'v');
   f.state.revision++;f.change();
   const again=f.enter();
-  assert.match(again.list.innerHTML,/样本1/);assert.equal(again.status.textContent,'');
-  const picker={isConnected:true},btn={isConnected:true};
-  const overlay={querySelector:sel=>sel==='#role-voice-picker'?picker:sel==='#role-voice-refresh'?btn:{}};
-  f.window.PipiAppModules.settingsPages({routes:new Map(),state:f.state,openModal(){},field:()=>'',overlay}).editRoleVoice({id:'r',voiceMode:'on'});
-  assert.match(picker.rows[1][1],/样本1/);assert.deepEqual(f.calls,[voices]);
-  await btn.onclick();assert.match(f.enter().list.innerHTML,/样本2/);assert.deepEqual(f.calls,[voices,voices]);
+  assert.doesNotMatch(again.list.innerHTML,/样本|仓库1/);
+  await tick();assert.match(again.list.innerHTML,/仓库3/);
+  const reopened=f.openChannel();
+  assert.match(reopened.picker.rows[1][1],/样本2/);
+  assert.deepEqual(f.calls,[warehouse,voices,warehouse]);
+  await reopened.btn.onclick();
+  assert.match(f.openChannel().picker.rows[1][1],/样本4/);
+  assert.deepEqual(f.calls,[warehouse,voices,warehouse,voices]);
 });
 
 test('语音模型、同 ID 型号、地址、协议、密钥、退出及过期逐次失效，换回旧模型也不复用',async()=>{
   const f=fixture(),source=f.ai.sources[0];
   for(const change of [()=>{},()=>f.ai.assign.tts='b',()=>f.ai.models[1].model='other',()=>source.baseUrl+='/proxy',
-    ()=>source.template='qwen',()=>source.keyRevision='v2',()=>f.engine.stop(),()=>f.advance(300001),
+    ()=>source.template='qwen',()=>f.ai.models[1].protocol='custom',()=>source.keyRevision='v2',()=>f.engine.stop(),()=>f.advance(300001),
     ()=>{f.ai.assign.tts='a';f.change();f.ai.assign.tts='b';}]){
-    const n=f.calls.length;change();f.change();const opened=f.enter();
-    assert.equal(opened.list.innerHTML,'');await tick();
-    assert.match(opened.list.innerHTML,new RegExp('样本'+(n+1)));
-    assert.equal(f.calls.length,n+1);assert.equal(f.enter().list.innerHTML,opened.list.innerHTML);
+    const n=f.calls.length;change();f.change();const {picker}=f.openChannel();
+    assert.match(picker.rows[0][1],/正在读取/);await tick();
+    assert.equal(picker.rows[1][1],'样本'+(n+1)+' (v)');
+    assert.deepEqual(f.openChannel().picker.rows,picker.rows);
+    assert.deepEqual(f.calls.slice(n),[voices]);
   }
 });
 
@@ -74,17 +101,22 @@ test('并发只发一次，改密钥前的慢响应不能回填，失败、空�
   const f=fixture(),old=Promise.withResolvers(),normal=f.P.api;
   let calls=0;
   f.P.api=()=>{calls++;return old.promise;};
-  const first=f.enter();f.enter();assert.equal(calls,1);
+  const first=f.openChannel(),second=f.openChannel();assert.equal(calls,1);
   f.ai.sources[0].keyRevision='next';f.change();f.P.api=normal;
-  const current=f.enter();await tick();
+  const current=f.openChannel();await tick();
   old.resolve({modelId:'a',voices:[{voice_id:'old',name:'旧数据'}]});await tick();
-  assert.equal(first.list.innerHTML,'');assert.match(current.list.innerHTML,/样本1/);assert.match(f.enter().list.innerHTML,/样本1/);
-  for(const broken of [async()=>{throw Error('网络失败');},async()=>({}),async()=>({modelId:'b',voices:[]})]){
-    f.engine.clearListCache();f.P.api=broken;const failed=f.enter();await tick();
-    assert.ok(failed.status.textContent);f.P.api=normal;const retry=f.enter();await tick();assert.match(retry.list.innerHTML,/样本/);
+  for(const stale of [first,second])assert.match(stale.picker.rows[0][1],/语音模型已变化/);
+  assert.match(current.picker.rows[1][1],/样本1/);
+  assert.deepEqual(f.openChannel().picker.rows,current.picker.rows);assert.deepEqual(f.calls,[voices]);
+  for(const [broken,message] of [[async()=>{throw Error('网络失败');},/网络失败/],
+    [async()=>({}),/暂未读取到音色列表/],[async()=>({modelId:'b',voices:[]}),/语音模型已变化/]]){
+    f.engine.clearListCache();f.P.api=broken;const failed=f.openChannel();await tick();
+    assert.match(failed.picker.rows[0][1],message);assert.equal(failed.btn.disabled,false);
+    f.P.api=normal;const n=f.calls.length,retry=f.openChannel();await tick();
+    assert.match(retry.picker.rows[1][1],/样本/);assert.equal(f.calls.length,n+1);
   }
   f.P.api=async()=>({modelId:'a',voices:[]});await f.engine.voiceList(true);
-  assert.equal(f.enter().status.textContent,'音色库暂无音色');
+  assert.match(f.openChannel().picker.rows[0][1],/账号里暂无音色/);
 });
 
 test('设定市场内置、远程、详情复用，刷新、错误重进、到期和新会话会重读',async()=>{

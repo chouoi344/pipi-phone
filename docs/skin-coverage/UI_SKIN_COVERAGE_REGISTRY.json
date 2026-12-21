@@ -1,6 +1,6 @@
 {
   "formatVersion": 3,
-  "generatedAt": "2026-12-21T04:18:06.898Z",
+  "generatedAt": "2026-12-21T16:16:51.465Z",
   "projectVersion": "0.16.3",
   "sourceRoot": ".",
   "scope": "Current browser source (public + src/web); Android bundled copies excluded from source totals. Active engine schema metadata and CSS skin coverage audit included.",
@@ -1875,7 +1875,7 @@
         "file": "public/life-ui.js",
         "line": 142,
         "column": 27,
-        "offset": 10857
+        "offset": 10942
       },
       "states": [
         "open",
@@ -2022,7 +2022,7 @@
     }
   ],
   "cssSkinCoverageAudit": {
-    "parsedCssRuleCount": 8381,
+    "parsedCssRuleCount": 8383,
     "unoverriddenClassicOpaqueCount": 56,
     "unblurredWaterdropCardBlockCount": 3,
     "bottomSheetGeometryRuleCount": 133,
@@ -2106,14 +2106,14 @@
       },
       {
         "file": "public/life-ui.css",
-        "line": 74,
+        "line": 76,
         "token": ".life-error",
         "declaration": "background:#fff0ef",
         "selector": ".life-error"
       },
       {
         "file": "public/life-ui.css",
-        "line": 313,
+        "line": 315,
         "token": ".add-sticker",
         "declaration": "background:#fafafa",
         "selector": ".life-stickers .sticker-grid .add-sticker"
@@ -49522,7 +49522,7 @@
       "file": "public/life-ui.js",
       "line": 82,
       "column": 38,
-      "offset": 6411,
+      "offset": 6496,
       "function": "currentLife",
       "functionKey": "public/life-ui.js::currentLife@4947",
       "routes": [
@@ -49562,9 +49562,9 @@
       "file": "public/life-ui.js",
       "line": 87,
       "column": 13,
-      "offset": 6740,
+      "offset": 6825,
       "function": "scheduleCard",
-      "functionKey": "public/life-ui.js::scheduleCard@6621",
+      "functionKey": "public/life-ui.js::scheduleCard@6706",
       "routes": [
         "role-config",
         "life-workbench"
@@ -49597,9 +49597,9 @@
       "file": "public/life-ui.js",
       "line": 88,
       "column": 7,
-      "offset": 6774,
+      "offset": 6859,
       "function": "scheduleCard",
-      "functionKey": "public/life-ui.js::scheduleCard@6621",
+      "functionKey": "public/life-ui.js::scheduleCard@6706",
       "routes": [
         "role-config",
         "life-workbench"
@@ -49633,9 +49633,9 @@
       "file": "public/life-ui.js",
       "line": 90,
       "column": 41,
-      "offset": 6955,
+      "offset": 7040,
       "function": "scheduleCard",
-      "functionKey": "public/life-ui.js::scheduleCard@6621",
+      "functionKey": "public/life-ui.js::scheduleCard@6706",
       "routes": [
         "role-config",
         "life-workbench"
@@ -49679,9 +49679,9 @@
       "file": "public/life-ui.js",
       "line": 94,
       "column": 7,
-      "offset": 7343,
+      "offset": 7428,
       "function": "scheduleCard",
-      "functionKey": "public/life-ui.js::scheduleCard@6621",
+      "functionKey": "public/life-ui.js::scheduleCard@6706",
       "routes": [
         "role-config",
         "life-workbench"
@@ -49719,9 +49719,9 @@
       "file": "public/life-ui.js",
       "line": 108,
       "column": 13,
-      "offset": 8184,
+      "offset": 8269,
       "function": "wardrobeCard",
-      "functionKey": "public/life-ui.js::wardrobeCard@7658",
+      "functionKey": "public/life-ui.js::wardrobeCard@7743",
       "routes": [
         "role-config",
         "life-workbench"
@@ -49754,9 +49754,9 @@
       "file": "public/life-ui.js",
       "line": 111,
       "column": 11,
-      "offset": 8368,
+      "offset": 8453,
       "function": "wardrobeCard",
-      "functionKey": "public/life-ui.js::wardrobeCard@7658",
+      "functionKey": "public/life-ui.js::wardrobeCard@7743",
       "routes": [
         "role-config",
         "life-workbench"
@@ -49792,9 +49792,9 @@
       "file": "public/life-ui.js",
       "line": 112,
       "column": 11,
-      "offset": 8445,
+      "offset": 8530,
       "function": "wardrobeCard",
-      "functionKey": "public/life-ui.js::wardrobeCard@7658",
+      "functionKey": "public/life-ui.js::wardrobeCard@7743",
       "routes": [
         "role-config",
         "life-workbench"
@@ -49830,9 +49830,9 @@
       "file": "public/life-ui.js",
       "line": 115,
       "column": 25,
-      "offset": 8567,
+      "offset": 8652,
       "function": "wardrobeCard",
-      "functionKey": "public/life-ui.js::wardrobeCard@7658",
+      "functionKey": "public/life-ui.js::wardrobeCard@7743",
       "routes": [
         "role-config",
         "life-workbench"
@@ -49864,9 +49864,9 @@
       "file": "public/life-ui.js",
       "line": 116,
       "column": 10,
-      "offset": 8683,
+      "offset": 8768,
       "function": "wardrobeCard",
-      "functionKey": "public/life-ui.js::wardrobeCard@7658",
+      "functionKey": "public/life-ui.js::wardrobeCard@7743",
       "routes": [
         "role-config",
         "life-workbench"
@@ -49906,9 +49906,9 @@
       "file": "public/life-ui.js",
       "line": 118,
       "column": 9,
-      "offset": 8894,
+      "offset": 8979,
       "function": "wardrobeCard",
-      "functionKey": "public/life-ui.js::wardrobeCard@7658",
+      "functionKey": "public/life-ui.js::wardrobeCard@7743",
       "routes": [
         "role-config",
         "life-workbench"
@@ -49946,9 +49946,9 @@
       "file": "public/life-ui.js",
       "line": 119,
       "column": 20,
-      "offset": 9089,
+      "offset": 9174,
       "function": "wardrobeCard",
-      "functionKey": "public/life-ui.js::wardrobeCard@7658",
+      "functionKey": "public/life-ui.js::wardrobeCard@7743",
       "routes": [
         "role-config",
         "life-workbench"
@@ -49982,9 +49982,9 @@
       "file": "public/life-ui.js",
       "line": 120,
       "column": 11,
-      "offset": 9151,
+      "offset": 9236,
       "function": "wardrobeCard",
-      "functionKey": "public/life-ui.js::wardrobeCard@7658",
+      "functionKey": "public/life-ui.js::wardrobeCard@7743",
       "routes": [
         "role-config",
         "life-workbench"
@@ -50021,9 +50021,9 @@
       "file": "public/life-ui.js",
       "line": 121,
       "column": 11,
-      "offset": 9284,
+      "offset": 9369,
       "function": "wardrobeCard",
-      "functionKey": "public/life-ui.js::wardrobeCard@7658",
+      "functionKey": "public/life-ui.js::wardrobeCard@7743",
       "routes": [
         "role-config",
         "life-workbench"
@@ -50061,9 +50061,9 @@
       "file": "public/life-ui.js",
       "line": 122,
       "column": 11,
-      "offset": 9446,
+      "offset": 9531,
       "function": "wardrobeCard",
-      "functionKey": "public/life-ui.js::wardrobeCard@7658",
+      "functionKey": "public/life-ui.js::wardrobeCard@7743",
       "routes": [
         "role-config",
         "life-workbench"
@@ -50100,9 +50100,9 @@
       "file": "public/life-ui.js",
       "line": 126,
       "column": 9,
-      "offset": 9697,
+      "offset": 9782,
       "function": "wardrobeCard",
-      "functionKey": "public/life-ui.js::wardrobeCard@7658",
+      "functionKey": "public/life-ui.js::wardrobeCard@7743",
       "routes": [
         "role-config",
         "life-workbench"
@@ -50135,9 +50135,9 @@
       "file": "public/life-ui.js",
       "line": 127,
       "column": 11,
-      "offset": 9744,
+      "offset": 9829,
       "function": "wardrobeCard",
-      "functionKey": "public/life-ui.js::wardrobeCard@7658",
+      "functionKey": "public/life-ui.js::wardrobeCard@7743",
       "routes": [
         "role-config",
         "life-workbench"
@@ -50176,9 +50176,9 @@
       "file": "public/life-ui.js",
       "line": 128,
       "column": 72,
-      "offset": 9975,
+      "offset": 10060,
       "function": "wardrobeCard",
-      "functionKey": "public/life-ui.js::wardrobeCard@7658",
+      "functionKey": "public/life-ui.js::wardrobeCard@7743",
       "routes": [
         "role-config",
         "life-workbench"
@@ -50214,9 +50214,9 @@
       "file": "public/life-ui.js",
       "line": 133,
       "column": 13,
-      "offset": 10354,
+      "offset": 10439,
       "function": "wardrobeCard",
-      "functionKey": "public/life-ui.js::wardrobeCard@7658",
+      "functionKey": "public/life-ui.js::wardrobeCard@7743",
       "routes": [
         "role-config",
         "life-workbench"
@@ -50254,9 +50254,9 @@
       "file": "public/life-ui.js",
       "line": 135,
       "column": 40,
-      "offset": 10542,
+      "offset": 10627,
       "function": "wardrobeCard",
-      "functionKey": "public/life-ui.js::wardrobeCard@7658",
+      "functionKey": "public/life-ui.js::wardrobeCard@7743",
       "routes": [
         "role-config",
         "life-workbench"
@@ -50289,9 +50289,9 @@
       "file": "public/life-ui.js",
       "line": 139,
       "column": 5,
-      "offset": 10683,
+      "offset": 10768,
       "function": "openLifeView",
-      "functionKey": "public/life-ui.js::openLifeView@10641",
+      "functionKey": "public/life-ui.js::openLifeView@10726",
       "routes": [
         "role-config",
         "life-workbench"
@@ -50318,9 +50318,9 @@
       "file": "public/life-ui.js",
       "line": 142,
       "column": 5,
-      "offset": 10835,
+      "offset": 10920,
       "function": "openLifeView",
-      "functionKey": "public/life-ui.js::openLifeView@10641",
+      "functionKey": "public/life-ui.js::openLifeView@10726",
       "routes": [
         "role-config",
         "life-workbench"
@@ -50340,9 +50340,9 @@
       "file": "public/life-ui.js",
       "line": 145,
       "column": 47,
-      "offset": 11077,
+      "offset": 11162,
       "function": "openLifeView",
-      "functionKey": "public/life-ui.js::openLifeView@10641",
+      "functionKey": "public/life-ui.js::openLifeView@10726",
       "routes": [
         "role-config",
         "life-workbench"
@@ -50362,9 +50362,9 @@
       "file": "public/life-ui.js",
       "line": 146,
       "column": 16,
-      "offset": 11138,
+      "offset": 11223,
       "function": "openLifeView",
-      "functionKey": "public/life-ui.js::openLifeView@10641",
+      "functionKey": "public/life-ui.js::openLifeView@10726",
       "routes": [
         "role-config",
         "life-workbench"
@@ -50383,9 +50383,9 @@
       "file": "public/life-ui.js",
       "line": 147,
       "column": 5,
-      "offset": 11173,
+      "offset": 11258,
       "function": "openLifeView",
-      "functionKey": "public/life-ui.js::openLifeView@10641",
+      "functionKey": "public/life-ui.js::openLifeView@10726",
       "routes": [
         "role-config",
         "life-workbench"
@@ -50404,9 +50404,9 @@
       "file": "public/life-ui.js",
       "line": 160,
       "column": 7,
-      "offset": 11629,
+      "offset": 11714,
       "function": "openTimeline",
-      "functionKey": "public/life-ui.js::openTimeline@11501",
+      "functionKey": "public/life-ui.js::openTimeline@11586",
       "routes": [
         "role-config",
         "life-workbench"
@@ -50433,9 +50433,9 @@
       "file": "public/life-ui.js",
       "line": 170,
       "column": 9,
-      "offset": 12204,
+      "offset": 12289,
       "function": "openTimeline",
-      "functionKey": "public/life-ui.js::openTimeline@11501",
+      "functionKey": "public/life-ui.js::openTimeline@11586",
       "routes": [
         "role-config",
         "life-workbench"
@@ -50468,9 +50468,9 @@
       "file": "public/life-ui.js",
       "line": 171,
       "column": 11,
-      "offset": 12250,
+      "offset": 12335,
       "function": "openTimeline",
-      "functionKey": "public/life-ui.js::openTimeline@11501",
+      "functionKey": "public/life-ui.js::openTimeline@11586",
       "routes": [
         "role-config",
         "life-workbench"
@@ -50503,9 +50503,9 @@
       "file": "public/life-ui.js",
       "line": 188,
       "column": 18,
-      "offset": 13355,
+      "offset": 13440,
       "function": "openTimeline",
-      "functionKey": "public/life-ui.js::openTimeline@11501",
+      "functionKey": "public/life-ui.js::openTimeline@11586",
       "routes": [
         "role-config",
         "life-workbench"
@@ -50532,9 +50532,9 @@
       "file": "public/life-ui.js",
       "line": 202,
       "column": 96,
-      "offset": 14145,
+      "offset": 14230,
       "function": "outreachSetting",
-      "functionKey": "public/life-ui.js::outreachSetting@13866",
+      "functionKey": "public/life-ui.js::outreachSetting@13951",
       "routes": [
         "role-config",
         "life-workbench"
@@ -50576,9 +50576,9 @@
       "file": "public/life-ui.js",
       "line": 203,
       "column": 86,
-      "offset": 14311,
+      "offset": 14396,
       "function": "outreachSetting",
-      "functionKey": "public/life-ui.js::outreachSetting@13866",
+      "functionKey": "public/life-ui.js::outreachSetting@13951",
       "routes": [
         "role-config",
         "life-workbench"
@@ -50615,9 +50615,9 @@
       "file": "public/life-ui.js",
       "line": 206,
       "column": 87,
-      "offset": 14604,
+      "offset": 14689,
       "function": "outreachSetting",
-      "functionKey": "public/life-ui.js::outreachSetting@13866",
+      "functionKey": "public/life-ui.js::outreachSetting@13951",
       "routes": [
         "role-config",
         "life-workbench"
@@ -50655,9 +50655,9 @@
       "file": "public/life-ui.js",
       "line": 219,
       "column": 13,
-      "offset": 15294,
+      "offset": 15379,
       "function": "interactionCard",
-      "functionKey": "public/life-ui.js::interactionCard@15153",
+      "functionKey": "public/life-ui.js::interactionCard@15238",
       "routes": [
         "role-config",
         "life-workbench"
@@ -50691,9 +50691,9 @@
       "file": "public/life-ui.js",
       "line": 220,
       "column": 7,
-      "offset": 15358,
+      "offset": 15443,
       "function": "interactionCard",
-      "functionKey": "public/life-ui.js::interactionCard@15153",
+      "functionKey": "public/life-ui.js::interactionCard@15238",
       "routes": [
         "role-config",
         "life-workbench"
@@ -50726,9 +50726,9 @@
       "file": "public/life-ui.js",
       "line": 222,
       "column": 41,
-      "offset": 15511,
+      "offset": 15596,
       "function": "interactionCard",
-      "functionKey": "public/life-ui.js::interactionCard@15153",
+      "functionKey": "public/life-ui.js::interactionCard@15238",
       "routes": [
         "role-config",
         "life-workbench"
@@ -50772,9 +50772,9 @@
       "file": "public/life-ui.js",
       "line": 224,
       "column": 7,
-      "offset": 15646,
+      "offset": 15731,
       "function": "interactionCard",
-      "functionKey": "public/life-ui.js::interactionCard@15153",
+      "functionKey": "public/life-ui.js::interactionCard@15238",
       "routes": [
         "role-config",
         "life-workbench"
@@ -50809,9 +50809,9 @@
       "file": "public/life-ui.js",
       "line": 227,
       "column": 9,
-      "offset": 15876,
+      "offset": 15961,
       "function": "interactionCard",
-      "functionKey": "public/life-ui.js::interactionCard@15153",
+      "functionKey": "public/life-ui.js::interactionCard@15238",
       "routes": [
         "role-config",
         "life-workbench"
@@ -50842,9 +50842,9 @@
       "file": "public/life-ui.js",
       "line": 230,
       "column": 11,
-      "offset": 16067,
+      "offset": 16152,
       "function": "interactionCard",
-      "functionKey": "public/life-ui.js::interactionCard@15153",
+      "functionKey": "public/life-ui.js::interactionCard@15238",
       "routes": [
         "role-config",
         "life-workbench"
@@ -50888,9 +50888,9 @@
       "file": "public/life-ui.js",
       "line": 234,
       "column": 74,
-      "offset": 16448,
+      "offset": 16533,
       "function": "interactionCard",
-      "functionKey": "public/life-ui.js::interactionCard@15153",
+      "functionKey": "public/life-ui.js::interactionCard@15238",
       "routes": [
         "role-config",
         "life-workbench"
@@ -50924,9 +50924,9 @@
       "file": "public/life-ui.js",
       "line": 245,
       "column": 21,
-      "offset": 16907,
+      "offset": 16992,
       "function": "albumPager",
-      "functionKey": "public/life-ui.js::albumPager@16832",
+      "functionKey": "public/life-ui.js::albumPager@16917",
       "routes": [
         "role-config",
         "life-workbench"
@@ -50960,9 +50960,9 @@
       "file": "public/life-ui.js",
       "line": 246,
       "column": 7,
-      "offset": 16984,
+      "offset": 17069,
       "function": "albumPager",
-      "functionKey": "public/life-ui.js::albumPager@16832",
+      "functionKey": "public/life-ui.js::albumPager@16917",
       "routes": [
         "role-config",
         "life-workbench"
@@ -50997,9 +50997,9 @@
       "file": "public/life-ui.js",
       "line": 248,
       "column": 7,
-      "offset": 17131,
+      "offset": 17216,
       "function": "albumPager",
-      "functionKey": "public/life-ui.js::albumPager@16832",
+      "functionKey": "public/life-ui.js::albumPager@16917",
       "routes": [
         "role-config",
         "life-workbench"
@@ -51034,9 +51034,9 @@
       "file": "public/life-ui.js",
       "line": 252,
       "column": 18,
-      "offset": 17320,
+      "offset": 17405,
       "function": "monthPicker",
-      "functionKey": "public/life-ui.js::monthPicker@17239",
+      "functionKey": "public/life-ui.js::monthPicker@17324",
       "routes": [
         "role-config",
         "life-workbench"
@@ -51063,9 +51063,9 @@
       "file": "public/life-ui.js",
       "line": 253,
       "column": 7,
-      "offset": 17417,
+      "offset": 17502,
       "function": "monthPicker",
-      "functionKey": "public/life-ui.js::monthPicker@17239",
+      "functionKey": "public/life-ui.js::monthPicker@17324",
       "routes": [
         "role-config",
         "life-workbench"
@@ -51104,9 +51104,9 @@
       "file": "public/life-ui.js",
       "line": 277,
       "column": 7,
-      "offset": 19147,
+      "offset": 19232,
       "function": "photoCard",
-      "functionKey": "public/life-ui.js::photoCard@18913",
+      "functionKey": "public/life-ui.js::photoCard@18998",
       "routes": [
         "role-config",
         "life-workbench"
@@ -51146,9 +51146,9 @@
       "file": "public/life-ui.js",
       "line": 278,
       "column": 78,
-      "offset": 19362,
+      "offset": 19447,
       "function": "photoCard",
-      "functionKey": "public/life-ui.js::photoCard@18913",
+      "functionKey": "public/life-ui.js::photoCard@18998",
       "routes": [
         "role-config",
         "life-workbench"
@@ -51185,9 +51185,9 @@
       "file": "public/life-ui.js",
       "line": 280,
       "column": 43,
-      "offset": 19642,
+      "offset": 19727,
       "function": "photoCard",
-      "functionKey": "public/life-ui.js::photoCard@18913",
+      "functionKey": "public/life-ui.js::photoCard@18998",
       "routes": [
         "role-config",
         "life-workbench"
@@ -51220,9 +51220,9 @@
       "file": "public/life-ui.js",
       "line": 281,
       "column": 13,
-      "offset": 19697,
+      "offset": 19782,
       "function": "photoCard",
-      "functionKey": "public/life-ui.js::photoCard@18913",
+      "functionKey": "public/life-ui.js::photoCard@18998",
       "routes": [
         "role-config",
         "life-workbench"
@@ -51256,9 +51256,9 @@
       "file": "public/life-ui.js",
       "line": 283,
       "column": 69,
-      "offset": 19862,
+      "offset": 19947,
       "function": "photoCard",
-      "functionKey": "public/life-ui.js::photoCard@18913",
+      "functionKey": "public/life-ui.js::photoCard@18998",
       "routes": [
         "role-config",
         "life-workbench"
@@ -51301,9 +51301,9 @@
       "file": "public/life-ui.js",
       "line": 286,
       "column": 7,
-      "offset": 20105,
+      "offset": 20190,
       "function": "photoCard",
-      "functionKey": "public/life-ui.js::photoCard@18913",
+      "functionKey": "public/life-ui.js::photoCard@18998",
       "routes": [
         "role-config",
         "life-workbench"
@@ -51336,9 +51336,9 @@
       "file": "public/life-ui.js",
       "line": 288,
       "column": 28,
-      "offset": 20269,
+      "offset": 20354,
       "function": "photoCard",
-      "functionKey": "public/life-ui.js::photoCard@18913",
+      "functionKey": "public/life-ui.js::photoCard@18998",
       "routes": [
         "role-config",
         "life-workbench"
@@ -51376,9 +51376,9 @@
       "file": "public/life-ui.js",
       "line": 292,
       "column": 26,
-      "offset": 20570,
+      "offset": 20655,
       "function": "photoCard",
-      "functionKey": "public/life-ui.js::photoCard@18913",
+      "functionKey": "public/life-ui.js::photoCard@18998",
       "routes": [
         "role-config",
         "life-workbench"
@@ -51413,9 +51413,9 @@
       "file": "public/life-ui.js",
       "line": 292,
       "column": 89,
-      "offset": 20633,
+      "offset": 20718,
       "function": "photoCard",
-      "functionKey": "public/life-ui.js::photoCard@18913",
+      "functionKey": "public/life-ui.js::photoCard@18998",
       "routes": [
         "role-config",
         "life-workbench"
@@ -51451,9 +51451,9 @@
       "file": "public/life-ui.js",
       "line": 292,
       "column": 166,
-      "offset": 20710,
+      "offset": 20795,
       "function": "photoCard",
-      "functionKey": "public/life-ui.js::photoCard@18913",
+      "functionKey": "public/life-ui.js::photoCard@18998",
       "routes": [
         "role-config",
         "life-workbench"
@@ -51486,9 +51486,9 @@
       "file": "public/life-ui.js",
       "line": 328,
       "column": 18,
-      "offset": 22074,
+      "offset": 22159,
       "function": "openAlbumDay",
-      "functionKey": "public/life-ui.js::openAlbumDay@22020",
+      "functionKey": "public/life-ui.js::openAlbumDay@22105",
       "routes": [
         "role-config",
         "life-workbench"
@@ -51515,9 +51515,9 @@
       "file": "public/life-ui.js",
       "line": 339,
       "column": 11,
-      "offset": 22675,
+      "offset": 22760,
       "function": "loadPage",
-      "functionKey": "public/life-ui.js::loadPage@22301",
+      "functionKey": "public/life-ui.js::loadPage@22386",
       "routes": [
         "role-config",
         "life-workbench"
@@ -51554,9 +51554,9 @@
       "file": "public/life-ui.js",
       "line": 339,
       "column": 115,
-      "offset": 22779,
+      "offset": 22864,
       "function": "loadPage",
-      "functionKey": "public/life-ui.js::loadPage@22301",
+      "functionKey": "public/life-ui.js::loadPage@22386",
       "routes": [
         "role-config",
         "life-workbench"
@@ -51593,9 +51593,9 @@
       "file": "public/life-ui.js",
       "line": 342,
       "column": 66,
-      "offset": 23097,
+      "offset": 23182,
       "function": "loadPage",
-      "functionKey": "public/life-ui.js::loadPage@22301",
+      "functionKey": "public/life-ui.js::loadPage@22386",
       "routes": [
         "role-config",
         "life-workbench"
@@ -51628,9 +51628,9 @@
       "file": "public/life-ui.js",
       "line": 342,
       "column": 104,
-      "offset": 23135,
+      "offset": 23220,
       "function": "loadPage",
-      "functionKey": "public/life-ui.js::loadPage@22301",
+      "functionKey": "public/life-ui.js::loadPage@22386",
       "routes": [
         "role-config",
         "life-workbench"
@@ -51666,9 +51666,9 @@
       "file": "public/life-ui.js",
       "line": 352,
       "column": 19,
-      "offset": 23621,
+      "offset": 23706,
       "function": "body.onclick",
-      "functionKey": "public/life-ui.js::body.onclick@23231",
+      "functionKey": "public/life-ui.js::body.onclick@23316",
       "routes": [
         "role-config",
         "life-workbench"
@@ -51695,9 +51695,9 @@
       "file": "public/life-ui.js",
       "line": 380,
       "column": 7,
-      "offset": 24714,
+      "offset": 24799,
       "function": "toggle",
-      "functionKey": "public/life-ui.js::toggle@24635",
+      "functionKey": "public/life-ui.js::toggle@24720",
       "routes": [
         "role-config",
         "life-workbench"
@@ -51740,9 +51740,9 @@
       "file": "public/life-ui.js",
       "line": 395,
       "column": 13,
-      "offset": 25552,
+      "offset": 25637,
       "function": "momentsCard",
-      "functionKey": "public/life-ui.js::momentsCard@24426",
+      "functionKey": "public/life-ui.js::momentsCard@24511",
       "routes": [
         "role-config",
         "life-workbench"
@@ -51776,9 +51776,9 @@
       "file": "public/life-ui.js",
       "line": 396,
       "column": 7,
-      "offset": 25633,
+      "offset": 25718,
       "function": "momentsCard",
-      "functionKey": "public/life-ui.js::momentsCard@24426",
+      "functionKey": "public/life-ui.js::momentsCard@24511",
       "routes": [
         "role-config",
         "life-workbench"
@@ -51811,9 +51811,9 @@
       "file": "public/life-ui.js",
       "line": 398,
       "column": 41,
-      "offset": 25786,
+      "offset": 25871,
       "function": "momentsCard",
-      "functionKey": "public/life-ui.js::momentsCard@24426",
+      "functionKey": "public/life-ui.js::momentsCard@24511",
       "routes": [
         "role-config",
         "life-workbench"
@@ -51858,9 +51858,9 @@
       "file": "public/life-ui.js",
       "line": 403,
       "column": 44,
-      "offset": 26185,
+      "offset": 26270,
       "function": "momentsCard",
-      "functionKey": "public/life-ui.js::momentsCard@24426",
+      "functionKey": "public/life-ui.js::momentsCard@24511",
       "routes": [
         "role-config",
         "life-workbench"
@@ -51901,9 +51901,9 @@
       "file": "public/life-ui.js",
       "line": 407,
       "column": 68,
-      "offset": 26490,
+      "offset": 26575,
       "function": "momentsCard",
-      "functionKey": "public/life-ui.js::momentsCard@24426",
+      "functionKey": "public/life-ui.js::momentsCard@24511",
       "routes": [
         "role-config",
         "life-workbench"
@@ -51946,9 +51946,9 @@
       "file": "public/life-ui.js",
       "line": 410,
       "column": 5,
-      "offset": 26689,
+      "offset": 26774,
       "function": "momentsCard",
-      "functionKey": "public/life-ui.js::momentsCard@24426",
+      "functionKey": "public/life-ui.js::momentsCard@24511",
       "routes": [
         "role-config",
         "life-workbench"
@@ -51981,9 +51981,9 @@
       "file": "public/life-ui.js",
       "line": 413,
       "column": 24,
-      "offset": 26863,
+      "offset": 26948,
       "function": "momentsCard",
-      "functionKey": "public/life-ui.js::momentsCard@24426",
+      "functionKey": "public/life-ui.js::momentsCard@24511",
       "routes": [
         "role-config",
         "life-workbench"
@@ -52021,9 +52021,9 @@
       "file": "public/life-ui.js",
       "line": 416,
       "column": 52,
-      "offset": 27180,
+      "offset": 27265,
       "function": "momentsCard",
-      "functionKey": "public/life-ui.js::momentsCard@24426",
+      "functionKey": "public/life-ui.js::momentsCard@24511",
       "routes": [
         "role-config",
         "life-workbench"
@@ -52056,9 +52056,9 @@
       "file": "public/life-ui.js",
       "line": 423,
       "column": 12,
-      "offset": 27578,
+      "offset": 27663,
       "function": "momentsCard",
-      "functionKey": "public/life-ui.js::momentsCard@24426",
+      "functionKey": "public/life-ui.js::momentsCard@24511",
       "routes": [
         "role-config",
         "life-workbench"
@@ -52092,9 +52092,9 @@
       "file": "public/life-ui.js",
       "line": 424,
       "column": 13,
-      "offset": 27692,
+      "offset": 27777,
       "function": "momentsCard",
-      "functionKey": "public/life-ui.js::momentsCard@24426",
+      "functionKey": "public/life-ui.js::momentsCard@24511",
       "routes": [
         "role-config",
         "life-workbench"
@@ -52127,9 +52127,9 @@
       "file": "public/life-ui.js",
       "line": 429,
       "column": 11,
-      "offset": 28185,
+      "offset": 28270,
       "function": "momentsCard",
-      "functionKey": "public/life-ui.js::momentsCard@24426",
+      "functionKey": "public/life-ui.js::momentsCard@24511",
       "routes": [
         "role-config",
         "life-workbench"
@@ -52171,9 +52171,9 @@
       "file": "public/life-ui.js",
       "line": 430,
       "column": 11,
-      "offset": 28319,
+      "offset": 28404,
       "function": "momentsCard",
-      "functionKey": "public/life-ui.js::momentsCard@24426",
+      "functionKey": "public/life-ui.js::momentsCard@24511",
       "routes": [
         "role-config",
         "life-workbench"
@@ -52211,9 +52211,9 @@
       "file": "public/life-ui.js",
       "line": 432,
       "column": 17,
-      "offset": 28468,
+      "offset": 28553,
       "function": "momentsCard",
-      "functionKey": "public/life-ui.js::momentsCard@24426",
+      "functionKey": "public/life-ui.js::momentsCard@24511",
       "routes": [
         "role-config",
         "life-workbench"
@@ -52246,9 +52246,9 @@
       "file": "public/life-ui.js",
       "line": 433,
       "column": 13,
-      "offset": 28508,
+      "offset": 28593,
       "function": "momentsCard",
-      "functionKey": "public/life-ui.js::momentsCard@24426",
+      "functionKey": "public/life-ui.js::momentsCard@24511",
       "routes": [
         "role-config",
         "life-workbench"
@@ -52277,9 +52277,9 @@
       "file": "public/life-ui.js",
       "line": 439,
       "column": 15,
-      "offset": 28782,
+      "offset": 28867,
       "function": "momentsCard",
-      "functionKey": "public/life-ui.js::momentsCard@24426",
+      "functionKey": "public/life-ui.js::momentsCard@24511",
       "routes": [
         "role-config",
         "life-workbench"
@@ -52309,9 +52309,9 @@
       "file": "public/life-ui.js",
       "line": 444,
       "column": 25,
-      "offset": 28996,
+      "offset": 29081,
       "function": "momentsCard",
-      "functionKey": "public/life-ui.js::momentsCard@24426",
+      "functionKey": "public/life-ui.js::momentsCard@24511",
       "routes": [
         "role-config",
         "life-workbench"
@@ -52346,9 +52346,9 @@
       "file": "public/life-ui.js",
       "line": 444,
       "column": 90,
-      "offset": 29061,
+      "offset": 29146,
       "function": "momentsCard",
-      "functionKey": "public/life-ui.js::momentsCard@24426",
+      "functionKey": "public/life-ui.js::momentsCard@24511",
       "routes": [
         "role-config",
         "life-workbench"
@@ -52384,9 +52384,9 @@
       "file": "public/life-ui.js",
       "line": 445,
       "column": 16,
-      "offset": 29147,
+      "offset": 29232,
       "function": "momentsCard",
-      "functionKey": "public/life-ui.js::momentsCard@24426",
+      "functionKey": "public/life-ui.js::momentsCard@24511",
       "routes": [
         "role-config",
         "life-workbench"
@@ -52419,9 +52419,9 @@
       "file": "public/life-ui.js",
       "line": 446,
       "column": 28,
-      "offset": 29218,
+      "offset": 29303,
       "function": "momentsCard",
-      "functionKey": "public/life-ui.js::momentsCard@24426",
+      "functionKey": "public/life-ui.js::momentsCard@24511",
       "routes": [
         "role-config",
         "life-workbench"
@@ -52454,9 +52454,9 @@
       "file": "public/life-ui.js",
       "line": 447,
       "column": 26,
-      "offset": 29290,
+      "offset": 29375,
       "function": "momentsCard",
-      "functionKey": "public/life-ui.js::momentsCard@24426",
+      "functionKey": "public/life-ui.js::momentsCard@24511",
       "routes": [
         "role-config",
         "life-workbench"
@@ -52489,9 +52489,9 @@
       "file": "public/life-ui.js",
       "line": 457,
       "column": 22,
-      "offset": 29637,
+      "offset": 29722,
       "function": "render",
-      "functionKey": "public/life-ui.js::render@29450",
+      "functionKey": "public/life-ui.js::render@29535",
       "routes": [
         "role-config",
         "life-workbench"
@@ -52524,9 +52524,9 @@
       "file": "public/life-ui.js",
       "line": 457,
       "column": 45,
-      "offset": 29660,
+      "offset": 29745,
       "function": "render",
-      "functionKey": "public/life-ui.js::render@29450",
+      "functionKey": "public/life-ui.js::render@29535",
       "routes": [
         "role-config",
         "life-workbench"
@@ -52563,9 +52563,9 @@
       "file": "public/life-ui.js",
       "line": 463,
       "column": 19,
-      "offset": 30072,
+      "offset": 30157,
       "function": "categoryButton",
-      "functionKey": "public/life-ui.js::categoryButton@29986",
+      "functionKey": "public/life-ui.js::categoryButton@30071",
       "routes": [
         "role-config",
         "life-workbench"
@@ -52606,9 +52606,9 @@
       "file": "public/life-ui.js",
       "line": 464,
       "column": 15,
-      "offset": 30274,
+      "offset": 30359,
       "function": "categoryButton",
-      "functionKey": "public/life-ui.js::categoryButton@29986",
+      "functionKey": "public/life-ui.js::categoryButton@30071",
       "routes": [
         "role-config",
         "life-workbench"
@@ -52649,9 +52649,9 @@
       "file": "public/life-ui.js",
       "line": 467,
       "column": 25,
-      "offset": 30641,
+      "offset": 30726,
       "function": "render",
-      "functionKey": "public/life-ui.js::render@29450",
+      "functionKey": "public/life-ui.js::render@29535",
       "routes": [
         "role-config",
         "life-workbench"
@@ -52685,9 +52685,9 @@
       "file": "public/life-ui.js",
       "line": 467,
       "column": 101,
-      "offset": 30717,
+      "offset": 30802,
       "function": "render",
-      "functionKey": "public/life-ui.js::render@29450",
+      "functionKey": "public/life-ui.js::render@29535",
       "routes": [
         "role-config",
         "life-workbench"
@@ -52717,9 +52717,9 @@
       "file": "public/life-ui.js",
       "line": 473,
       "column": 13,
-      "offset": 31172,
+      "offset": 31257,
       "function": "render",
-      "functionKey": "public/life-ui.js::render@29450",
+      "functionKey": "public/life-ui.js::render@29535",
       "routes": [
         "role-config",
         "life-workbench"
@@ -52752,9 +52752,9 @@
       "file": "public/life-ui.js",
       "line": 473,
       "column": 64,
-      "offset": 31223,
+      "offset": 31308,
       "function": "render",
-      "functionKey": "public/life-ui.js::render@29450",
+      "functionKey": "public/life-ui.js::render@29535",
       "routes": [
         "role-config",
         "life-workbench"
@@ -52791,9 +52791,9 @@
       "file": "public/life-ui.js",
       "line": 476,
       "column": 29,
-      "offset": 31571,
+      "offset": 31656,
       "function": "render",
-      "functionKey": "public/life-ui.js::render@29450",
+      "functionKey": "public/life-ui.js::render@29535",
       "routes": [
         "role-config",
         "life-workbench"
@@ -52828,9 +52828,9 @@
       "file": "public/life-ui.js",
       "line": 477,
       "column": 22,
-      "offset": 31655,
+      "offset": 31740,
       "function": "render",
-      "functionKey": "public/life-ui.js::render@29450",
+      "functionKey": "public/life-ui.js::render@29535",
       "routes": [
         "role-config",
         "life-workbench"
@@ -52865,9 +52865,9 @@
       "file": "public/life-ui.js",
       "line": 477,
       "column": 78,
-      "offset": 31711,
+      "offset": 31796,
       "function": "render",
-      "functionKey": "public/life-ui.js::render@29450",
+      "functionKey": "public/life-ui.js::render@29535",
       "routes": [
         "role-config",
         "life-workbench"
@@ -52904,9 +52904,9 @@
       "file": "public/life-ui.js",
       "line": 477,
       "column": 179,
-      "offset": 31812,
+      "offset": 31897,
       "function": "render",
-      "functionKey": "public/life-ui.js::render@29450",
+      "functionKey": "public/life-ui.js::render@29535",
       "routes": [
         "role-config",
         "life-workbench"
@@ -52939,9 +52939,9 @@
       "file": "public/life-ui.js",
       "line": 477,
       "column": 212,
-      "offset": 31845,
+      "offset": 31930,
       "function": "render",
-      "functionKey": "public/life-ui.js::render@29450",
+      "functionKey": "public/life-ui.js::render@29535",
       "routes": [
         "role-config",
         "life-workbench"
@@ -52978,9 +52978,9 @@
       "file": "public/life-ui.js",
       "line": 536,
       "column": 39,
-      "offset": 34653,
+      "offset": 34738,
       "function": "perform",
-      "functionKey": "public/life-ui.js::perform@34350",
+      "functionKey": "public/life-ui.js::perform@34435",
       "routes": [
         "role-config",
         "life-workbench"
@@ -53007,9 +53007,9 @@
       "file": "public/life-ui.js",
       "line": 538,
       "column": 21,
-      "offset": 34773,
+      "offset": 34858,
       "function": "perform",
-      "functionKey": "public/life-ui.js::perform@34350",
+      "functionKey": "public/life-ui.js::perform@34435",
       "routes": [
         "role-config",
         "life-workbench"
@@ -53036,9 +53036,9 @@
       "file": "public/life-ui.js",
       "line": 542,
       "column": 7,
-      "offset": 35045,
+      "offset": 35130,
       "function": "perform",
-      "functionKey": "public/life-ui.js::perform@34350",
+      "functionKey": "public/life-ui.js::perform@34435",
       "routes": [
         "role-config",
         "life-workbench"
@@ -53065,9 +53065,9 @@
       "file": "public/life-ui.js",
       "line": 548,
       "column": 11,
-      "offset": 35433,
+      "offset": 35518,
       "function": "perform",
-      "functionKey": "public/life-ui.js::perform@34350",
+      "functionKey": "public/life-ui.js::perform@34435",
       "routes": [
         "role-config",
         "life-workbench"
@@ -53094,9 +53094,9 @@
       "file": "public/life-ui.js",
       "line": 556,
       "column": 7,
-      "offset": 35782,
+      "offset": 35867,
       "function": "perform",
-      "functionKey": "public/life-ui.js::perform@34350",
+      "functionKey": "public/life-ui.js::perform@34435",
       "routes": [
         "role-config",
         "life-workbench"
@@ -53123,9 +53123,9 @@
       "file": "public/life-ui.js",
       "line": 572,
       "column": 20,
-      "offset": 36358,
+      "offset": 36443,
       "function": "perform",
-      "functionKey": "public/life-ui.js::perform@34350",
+      "functionKey": "public/life-ui.js::perform@34435",
       "routes": [
         "role-config",
         "life-workbench"
@@ -53152,9 +53152,9 @@
       "file": "public/life-ui.js",
       "line": 573,
       "column": 10,
-      "offset": 36491,
+      "offset": 36576,
       "function": "perform",
-      "functionKey": "public/life-ui.js::perform@34350",
+      "functionKey": "public/life-ui.js::perform@34435",
       "routes": [
         "role-config",
         "life-workbench"
@@ -53193,9 +53193,9 @@
       "file": "public/life-ui.js",
       "line": 584,
       "column": 20,
-      "offset": 37133,
+      "offset": 37218,
       "function": "perform",
-      "functionKey": "public/life-ui.js::perform@34350",
+      "functionKey": "public/life-ui.js::perform@34435",
       "routes": [
         "role-config",
         "life-workbench"
@@ -53222,9 +53222,9 @@
       "file": "public/life-ui.js",
       "line": 584,
       "column": 73,
-      "offset": 37186,
+      "offset": 37271,
       "function": "perform",
-      "functionKey": "public/life-ui.js::perform@34350",
+      "functionKey": "public/life-ui.js::perform@34435",
       "routes": [
         "role-config",
         "life-workbench"
@@ -53268,9 +53268,9 @@
       "file": "public/life-ui.js",
       "line": 584,
       "column": 212,
-      "offset": 37325,
+      "offset": 37410,
       "function": "perform",
-      "functionKey": "public/life-ui.js::perform@34350",
+      "functionKey": "public/life-ui.js::perform@34435",
       "routes": [
         "role-config",
         "life-workbench"
@@ -53305,9 +53305,9 @@
       "file": "public/life-ui.js",
       "line": 600,
       "column": 11,
-      "offset": 38080,
+      "offset": 38165,
       "function": "perform",
-      "functionKey": "public/life-ui.js::perform@34350",
+      "functionKey": "public/life-ui.js::perform@34435",
       "routes": [
         "role-config",
         "life-workbench"
@@ -53334,9 +53334,9 @@
       "file": "public/life-ui.js",
       "line": 612,
       "column": 7,
-      "offset": 38598,
+      "offset": 38683,
       "function": "perform",
-      "functionKey": "public/life-ui.js::perform@34350",
+      "functionKey": "public/life-ui.js::perform@34435",
       "routes": [
         "role-config",
         "life-workbench"
@@ -53363,9 +53363,9 @@
       "file": "public/life-ui.js",
       "line": 612,
       "column": 61,
-      "offset": 38652,
+      "offset": 38737,
       "function": "run",
-      "functionKey": "public/life-ui.js::run@38648",
+      "functionKey": "public/life-ui.js::run@38733",
       "routes": [
         "role-config",
         "life-workbench"
@@ -53392,9 +53392,9 @@
       "file": "public/life-ui.js",
       "line": 617,
       "column": 9,
-      "offset": 38959,
+      "offset": 39044,
       "function": "run",
-      "functionKey": "public/life-ui.js::run@38648",
+      "functionKey": "public/life-ui.js::run@38733",
       "routes": [
         "role-config",
         "life-workbench"
@@ -53421,9 +53421,9 @@
       "file": "public/life-ui.js",
       "line": 638,
       "column": 87,
-      "offset": 40149,
+      "offset": 40234,
       "function": "perform",
-      "functionKey": "public/life-ui.js::perform@34350",
+      "functionKey": "public/life-ui.js::perform@34435",
       "routes": [
         "role-config",
         "life-workbench"
@@ -53450,9 +53450,9 @@
       "file": "public/life-ui.js",
       "line": 649,
       "column": 20,
-      "offset": 40656,
+      "offset": 40741,
       "function": "perform",
-      "functionKey": "public/life-ui.js::perform@34350",
+      "functionKey": "public/life-ui.js::perform@34435",
       "routes": [
         "role-config",
         "life-workbench"
@@ -53479,9 +53479,9 @@
       "file": "public/life-ui.js",
       "line": 650,
       "column": 42,
-      "offset": 40719,
+      "offset": 40804,
       "function": "perform",
-      "functionKey": "public/life-ui.js::perform@34350",
+      "functionKey": "public/life-ui.js::perform@34435",
       "routes": [
         "role-config",
         "life-workbench"
@@ -53508,9 +53508,9 @@
       "file": "public/life-ui.js",
       "line": 666,
       "column": 61,
-      "offset": 42113,
+      "offset": 42198,
       "function": "showLibrary",
-      "functionKey": "public/life-ui.js::showLibrary@41449",
+      "functionKey": "public/life-ui.js::showLibrary@41534",
       "routes": [
         "role-config",
         "life-workbench"
@@ -53537,9 +53537,9 @@
       "file": "public/life-ui.js",
       "line": 666,
       "column": 82,
-      "offset": 42134,
+      "offset": 42219,
       "function": "showLibrary",
-      "functionKey": "public/life-ui.js::showLibrary@41449",
+      "functionKey": "public/life-ui.js::showLibrary@41534",
       "routes": [
         "role-config",
         "life-workbench"
@@ -53574,9 +53574,9 @@
       "file": "public/life-ui.js",
       "line": 671,
       "column": 7,
-      "offset": 42384,
+      "offset": 42469,
       "function": "button.onclick",
-      "functionKey": "public/life-ui.js::button.onclick@42263",
+      "functionKey": "public/life-ui.js::button.onclick@42348",
       "routes": [
         "role-config",
         "life-workbench"
@@ -53596,9 +53596,9 @@
       "file": "public/life-ui.js",
       "line": 675,
       "column": 9,
-      "offset": 42545,
+      "offset": 42630,
       "function": "button.onclick",
-      "functionKey": "public/life-ui.js::button.onclick@42263",
+      "functionKey": "public/life-ui.js::button.onclick@42348",
       "routes": [
         "role-config",
         "life-workbench"
@@ -53618,9 +53618,9 @@
       "file": "public/life-ui.js",
       "line": 709,
       "column": 22,
-      "offset": 44567,
+      "offset": 44652,
       "function": "input.onchange",
-      "functionKey": "public/life-ui.js::input.onchange@43985",
+      "functionKey": "public/life-ui.js::input.onchange@44070",
       "routes": [
         "role-config",
         "life-workbench"
@@ -53647,9 +53647,9 @@
       "file": "public/life-ui.js",
       "line": 754,
       "column": 147,
-      "offset": 47190,
+      "offset": 47275,
       "function": "el.oninput",
-      "functionKey": "public/life-ui.js::el.oninput@46492",
+      "functionKey": "public/life-ui.js::el.oninput@46577",
       "routes": [
         "role-config",
         "life-workbench"
@@ -53669,9 +53669,9 @@
       "file": "public/life-ui.js",
       "line": 773,
       "column": 11,
-      "offset": 48038,
+      "offset": 48123,
       "function": "button.onclick",
-      "functionKey": "public/life-ui.js::button.onclick@47999",
+      "functionKey": "public/life-ui.js::button.onclick@48084",
       "routes": [
         "role-config",
         "life-workbench"
@@ -114682,9 +114682,9 @@
       "file": "public/life-ui.js",
       "line": 149,
       "column": 5,
-      "offset": 11253,
+      "offset": 11338,
       "function": "openLifeView",
-      "functionKey": "public/life-ui.js::openLifeView@10641",
+      "functionKey": "public/life-ui.js::openLifeView@10726",
       "routes": [
         "role-config",
         "life-workbench"
@@ -114701,9 +114701,9 @@
       "file": "public/life-ui.js",
       "line": 256,
       "column": 5,
-      "offset": 17699,
+      "offset": 17784,
       "function": "monthPicker",
-      "functionKey": "public/life-ui.js::monthPicker@17239",
+      "functionKey": "public/life-ui.js::monthPicker@17324",
       "routes": [
         "role-config",
         "life-workbench"
@@ -114720,9 +114720,9 @@
       "file": "public/life-ui.js",
       "line": 345,
       "column": 5,
-      "offset": 23218,
+      "offset": 23303,
       "function": "openAlbumDay",
-      "functionKey": "public/life-ui.js::openAlbumDay@22020",
+      "functionKey": "public/life-ui.js::openAlbumDay@22105",
       "routes": [
         "role-config",
         "life-workbench"
@@ -114739,9 +114739,9 @@
       "file": "public/life-ui.js",
       "line": 574,
       "column": 77,
-      "offset": 36792,
+      "offset": 36877,
       "function": "perform",
-      "functionKey": "public/life-ui.js::perform@34350",
+      "functionKey": "public/life-ui.js::perform@34435",
       "routes": [
         "role-config",
         "life-workbench"
@@ -114758,9 +114758,9 @@
       "file": "public/life-ui.js",
       "line": 585,
       "column": 7,
-      "offset": 37374,
+      "offset": 37459,
       "function": "perform",
-      "functionKey": "public/life-ui.js::perform@34350",
+      "functionKey": "public/life-ui.js::perform@34435",
       "routes": [
         "role-config",
         "life-workbench"
@@ -114777,9 +114777,9 @@
       "file": "public/life-ui.js",
       "line": 668,
       "column": 41,
-      "offset": 42248,
+      "offset": 42333,
       "function": "bind",
-      "functionKey": "public/life-ui.js::bind@40793",
+      "functionKey": "public/life-ui.js::bind@40878",
       "routes": [
         "role-config",
         "life-workbench"
@@ -114796,9 +114796,9 @@
       "file": "public/life-ui.js",
       "line": 687,
       "column": 60,
-      "offset": 43315,
+      "offset": 43400,
       "function": "bind",
-      "functionKey": "public/life-ui.js::bind@40793",
+      "functionKey": "public/life-ui.js::bind@40878",
       "routes": [
         "role-config",
         "life-workbench"
@@ -114815,9 +114815,9 @@
       "file": "public/life-ui.js",
       "line": 688,
       "column": 61,
-      "offset": 43465,
+      "offset": 43550,
       "function": "bind",
-      "functionKey": "public/life-ui.js::bind@40793",
+      "functionKey": "public/life-ui.js::bind@40878",
       "routes": [
         "role-config",
         "life-workbench"
@@ -114834,9 +114834,9 @@
       "file": "public/life-ui.js",
       "line": 692,
       "column": 65,
-      "offset": 43646,
+      "offset": 43731,
       "function": "bind",
-      "functionKey": "public/life-ui.js::bind@40793",
+      "functionKey": "public/life-ui.js::bind@40878",
       "routes": [
         "role-config",
         "life-workbench"
@@ -114853,9 +114853,9 @@
       "file": "public/life-ui.js",
       "line": 697,
       "column": 7,
-      "offset": 43932,
+      "offset": 44017,
       "function": "bind",
-      "functionKey": "public/life-ui.js::bind@40793",
+      "functionKey": "public/life-ui.js::bind@40878",
       "routes": [
         "role-config",
         "life-workbench"
@@ -114872,9 +114872,9 @@
       "file": "public/life-ui.js",
       "line": 698,
       "column": 7,
-      "offset": 43970,
+      "offset": 44055,
       "function": "bind",
-      "functionKey": "public/life-ui.js::bind@40793",
+      "functionKey": "public/life-ui.js::bind@40878",
       "routes": [
         "role-config",
         "life-workbench"
@@ -114891,9 +114891,9 @@
       "file": "public/life-ui.js",
       "line": 724,
       "column": 71,
-      "offset": 45407,
+      "offset": 45492,
       "function": "bind",
-      "functionKey": "public/life-ui.js::bind@40793",
+      "functionKey": "public/life-ui.js::bind@40878",
       "routes": [
         "role-config",
         "life-workbench"
@@ -114910,9 +114910,9 @@
       "file": "public/life-ui.js",
       "line": 728,
       "column": 79,
-      "offset": 45609,
+      "offset": 45694,
       "function": "bind",
-      "functionKey": "public/life-ui.js::bind@40793",
+      "functionKey": "public/life-ui.js::bind@40878",
       "routes": [
         "role-config",
         "life-workbench"
@@ -114929,9 +114929,9 @@
       "file": "public/life-ui.js",
       "line": 743,
       "column": 60,
-      "offset": 46481,
+      "offset": 46566,
       "function": "bind",
-      "functionKey": "public/life-ui.js::bind@40793",
+      "functionKey": "public/life-ui.js::bind@40878",
       "routes": [
         "role-config",
         "life-workbench"
@@ -114948,9 +114948,9 @@
       "file": "public/life-ui.js",
       "line": 757,
       "column": 57,
-      "offset": 47358,
+      "offset": 47443,
       "function": "bind",
-      "functionKey": "public/life-ui.js::bind@40793",
+      "functionKey": "public/life-ui.js::bind@40878",
       "routes": [
         "role-config",
         "life-workbench"
@@ -114967,9 +114967,9 @@
       "file": "public/life-ui.js",
       "line": 771,
       "column": 9,
-      "offset": 47984,
+      "offset": 48069,
       "function": "bind",
-      "functionKey": "public/life-ui.js::bind@40793",
+      "functionKey": "public/life-ui.js::bind@40878",
       "routes": [
         "role-config",
         "life-workbench"
@@ -114986,9 +114986,9 @@
       "file": "public/life-ui.js",
       "line": 777,
       "column": 61,
-      "offset": 48180,
+      "offset": 48265,
       "function": "bind",
-      "functionKey": "public/life-ui.js::bind@40793",
+      "functionKey": "public/life-ui.js::bind@40878",
       "routes": [
         "role-config",
         "life-workbench"
@@ -127611,7 +127611,7 @@
       "file": "public/life-ui.js",
       "line": 128,
       "column": 143,
-      "offset": 10046,
+      "offset": 10131,
       "name": "image",
       "dynamic": false,
       "url": "/icons/ui/album-outlined.svg",
@@ -127628,7 +127628,7 @@
       "file": "public/life-ui.js",
       "line": 133,
       "column": 120,
-      "offset": 10461,
+      "offset": 10546,
       "name": "more",
       "dynamic": false,
       "url": null,
@@ -127645,7 +127645,7 @@
       "file": "public/life-ui.js",
       "line": 144,
       "column": 31,
-      "offset": 10975,
+      "offset": 11060,
       "name": "close",
       "dynamic": false,
       "url": "/icons/ui/close-outlined.svg",
@@ -127662,7 +127662,7 @@
       "file": "public/life-ui.js",
       "line": 254,
       "column": 129,
-      "offset": 17634,
+      "offset": 17719,
       "name": "check",
       "dynamic": false,
       "url": "/icons/ui/done-filled.svg",
@@ -127679,7 +127679,7 @@
       "file": "public/life-ui.js",
       "line": 457,
       "column": 107,
-      "offset": 29722,
+      "offset": 29807,
       "name": "back",
       "dynamic": false,
       "url": null,
@@ -127696,7 +127696,7 @@
       "file": "public/life-ui.js",
       "line": 473,
       "column": 126,
-      "offset": 31285,
+      "offset": 31370,
       "name": "back",
       "dynamic": false,
       "url": null,
@@ -127713,7 +127713,7 @@
       "file": "public/life-ui.js",
       "line": 573,
       "column": 181,
-      "offset": 36662,
+      "offset": 36747,
       "name": "check",
       "dynamic": false,
       "url": "/icons/ui/done-filled.svg",
@@ -132400,7 +132400,7 @@
       "file": "public/life-ui.js",
       "line": 115,
       "column": 93,
-      "offset": 8635,
+      "offset": 8720,
       "function": "wardrobeCard",
       "routes": [
         "role-config",
@@ -132422,7 +132422,7 @@
       "file": "public/life-ui.js",
       "line": 416,
       "column": 9,
-      "offset": 27137,
+      "offset": 27222,
       "function": "momentsCard",
       "routes": [
         "role-config",
@@ -132440,7 +132440,7 @@
       "file": "public/life-ui.js",
       "line": 572,
       "column": 110,
-      "offset": 36448,
+      "offset": 36533,
       "function": "perform",
       "routes": [
         "role-config",
@@ -134561,8 +134561,8 @@
     },
     {
       "file": "public/connection-state.js",
-      "bytes": 14770,
-      "sha256": "27b22737623fc1dd9da609c08efe969d7841bf5ddde3f1af22e8dffb7672d689",
+      "bytes": 14853,
+      "sha256": "3512c93ebbf4d54576af6810fdb676aedc58ef7b66ffad7cd63b50ce43aa7818",
       "records": 0
     },
     {
@@ -134681,14 +134681,14 @@
     },
     {
       "file": "public/life-ui.css",
-      "bytes": 25188,
-      "sha256": "845bcde9746bc0d75c234a96cb7d7dd282b1b1be71fd40395cc11871d09c5019",
+      "bytes": 25307,
+      "sha256": "ba242abe3275dd8fbf8d6c7249e2c4ebf3ef8b34b0837db1705111416851e2e5",
       "records": 0
     },
     {
       "file": "public/life-ui.js",
-      "bytes": 50887,
-      "sha256": "fd382d5b37c6824a30d031dcbfe05c2b291230b90209cdd2c94040a7c1f2a59a",
+      "bytes": 50972,
+      "sha256": "eecc7c8ab5706ab760d2edde13f9ae1fed64367a7c3948a4ee6f506f5c00692f",
       "records": 122
     },
     {

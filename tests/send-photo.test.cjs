@@ -9,6 +9,15 @@ function fixture(){
   return {roleId,getState:()=>state,mutate:fn=>{const next=structuredClone(state),value=fn(next);state=next;return {state,value};},getRoleMessage:(role,id)=>state.messages.find(m=>m.roleId===role&&m.id===id)};
 }
 const run=(f,args,extra={})=>Tools.execute(args,{...f,...extra});
+function assertIdentity(prompt){
+  const labels=[...prompt.matchAll(/^参考图(\d+)：角色身份：(.+)$/gm)];
+  assert.deepEqual(labels.map(m=>Number(m[1])),[1,2,3]);
+  assert.match(labels[0][2],/正面.*比例/);
+  for(const side of labels.slice(1))assert.match(side[2],/其他角度.*面部/);
+  assert.match(prompt,/参考图1.*脸型.*五官比例/);
+  assert.match(prompt,/参考图2、3.*侧面.*遮挡/);
+  assert.match(prompt,/人物固定外貌特征：黑短发/);
+}
 
 test('canonical photo definition has all five modes and the module advertises only send_photo',()=>{
   const f=fixture(),state=f.getState(),role=state.roles[0];
@@ -24,7 +33,24 @@ test('selfie/outfit preserve three-view identity, multi-shot continuity, explici
   for(const mode of ['selfie','outfit']){
     const f=fixture(),userText='拍两张3:4的照片，别微笑，第二张全身';
     const result=await run(f,{mode,description:'窗边生活照片',count:2,mood:'平静',aspectRatio:'3:4'},{imageRequest:{userText}});
-    assert.equal(result.count,2);assert.equal(result.sentToChat,true);const recent=calls.slice(-2);assert.deepEqual(recent[0].references.slice(0,3),faces);assert(recent[1].references.includes(image));assert.match(recent[0].prompt,/脸部参考图只用来认长相/);assert.ok(!recent[0].prompt.includes(userText));assert.match(recent[0].prompt,/窗边生活照片/);assert.equal(recent[0].size,'1536x2048');
+    assert.equal(result.count,2);assert.equal(result.sentToChat,true);
+    const recent=calls.splice(0);
+    assert.equal(recent.length,2);
+    assert.deepEqual(recent[0].references,faces);
+    assert.deepEqual(recent[1].references,[...faces,image]);
+    assert.match(recent[1].prompt,/最后一张.*首张成片.*衣着.*环境/);
+    for(const [index,{prompt,size}] of recent.entries()){
+      assertIdentity(prompt);
+      assert.ok(!prompt.includes(userText));
+      assert.match(prompt,/窗边生活照片/);
+      assert.equal(size,'1536x2048');
+      const plan=prompt.match(/^本张具体拍摄方案：(.+)$/m);
+      assert.ok(plan,'each photo must carry its own shot plan');
+      const shot=JSON.parse(plan[1]);
+      assert.match(shot.expression,/不微笑/);
+      if(index===1)assert.equal(shot.framing,'全身');
+      else assert.notEqual(shot.framing,'全身');
+    }
     const state=f.getState();assert.equal(state.messages.filter(m=>m.type==='image').length,2);assert.equal(state.engine.data.selfie.photos[f.roleId].length,2);assert.equal(state.engine.data.actions.roleMedia.length,2);
   }
 });
@@ -33,19 +59,33 @@ test('scene has no private identity references for objects, food, strangers or a
   const seen=[];t.mock.method(Providers,'generateImage',async(state,prompt,options)=>{options.beforeRequest();seen.push({prompt,references:options.references});return image;});
   for(const description of ['画一只猫','一碗牛肉面','画一位陌生人的肖像','不要人物，拍窗边的花','照片角色，画你喜欢的猫','照片角色坐在窗边的本人照片']){
     const f=fixture();await run(f,{mode:'scene',description});
-    assert.deepEqual(seen.at(-1).references,description.includes('本人照片')?faces:[]);
+    const own=description.includes('本人照片'),{references,prompt}=seen.at(-1);
+    assert.deepEqual(references,own?faces:[]);
+    if(own)assertIdentity(prompt);
+    else assert.doesNotMatch(prompt,/黑短发|本机测试|人物固定外貌|角色身份|参考图\d|【人物核对】/);
   }
-  assert.match(seen.at(-1).prompt,/脸部参考图只用来认长相/);
 });
 
 test('edit uses only its selected original, requires a real reference, supports uploaded images, album media and snippets',async t=>{
   const seen=[];t.mock.method(Providers,'generateImage',async(state,prompt,options)=>{options.beforeRequest();seen.push({prompt,...options});return image;});
-  for(const source of ['upload','media','snippet','group']){
-    const f=fixture(),s=f.getState(),message=S.message(s,s.roles[0],'user',image,'image',{status:'pending',meta:{caption:'蓝色背景里的小猫'}});s.engine.data.actions.roleMedia=[{id:'own-media',roleId:f.roleId,image,prompt:'旧画面'}];s.engine.data.selfie.photos[f.roleId]=[1,2].map(n=>({id:'old-photo-'+n,groupId:'old-group',photoIndex:n,image}));
+  const original=n=>'data:image/png;base64,'+Buffer.concat([base,Buffer.from([n])]).toString('base64');
+  const sources={upload:image,media:original(4),snippet:original(5),group:original(6)};
+  for(const [source,expected] of Object.entries(sources)){
+    const f=fixture(),s=f.getState();
+    S.message(s,s.roles[0],'user',sources.snippet,'image',{status:'sent',meta:{caption:'蓝色背景里的小猫'}});
+    const message=S.message(s,s.roles[0],'user',image,'image',{status:'pending',meta:{caption:'刚上传的照片'}});
+    s.engine.data.actions.roleMedia=[{id:'own-media',roleId:f.roleId,image:sources.media,prompt:'旧画面'}];
+    s.engine.data.selfie.photos[f.roleId]=[1,2].map(n=>({id:'old-photo-'+n,groupId:'old-group',photoIndex:n,image:n===1?original(7):sources.group}));
     const imageRequest={userText:'只把猫背后的蓝色改成红色',userImage:image,sourceMessageId:message.id};
     const args={mode:'edit',description:'背景改红色',...(source==='media'?{sourceMediaId:'own-media'}:source==='snippet'?{targetSnippet:'蓝色背景里的小猫'}:source==='group'?{groupId:'old-group',photoIndex:2}:{})};
     const result=await run(f,args,{imageRequest,targetId:message.id});assert.equal(result.count,1);
-    const call=seen.at(-1);assert.equal(call.requireReference,true);assert.deepEqual(call.references,[image]);assert.match(call.prompt,/仅按本次要求调整.*保留未要求改变/);assert.doesNotMatch(call.prompt,/脸部参考图只用来认长相/);
+    const call=seen.at(-1);
+    assert.equal(call.requireReference,true);
+    assert.deepEqual(call.references,[expected],source);
+    assert.match(call.prompt,/^参考图1：.*来源.*(?:仅|只).*要求.*(?:调整|改动)/m);
+    assert.match(call.prompt,/(?:其他区域|未指定处|未要求改变).*(?:保留|沿用).*(?:原样|原图|来源图)/);
+    assert.match(call.prompt,/背景改红色/);
+    assert.doesNotMatch(call.prompt,/参考图2|黑短发|角色身份|【人物核对】/);
   }
 });
 

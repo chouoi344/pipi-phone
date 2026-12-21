@@ -1,6 +1,6 @@
 # 全站 UI 元素与新皮肤验收总清单
 
-源码版本：0.16.3。生成时间：2026-12-21T04:18:06.898Z。本文件与同名 JSON 由 docs/skin-coverage/build-ui-registry.cjs 只读提取生成。
+源码版本：0.16.3。生成时间：2026-12-21T16:16:51.465Z。本文件与同名 JSON 由 docs/skin-coverage/build-ui-registry.cjs 只读提取生成。
 
 这是一份静态源码实例清单。每个模板节点、弹层调用、控件辅助函数调用、图标资源与引用都有独立 ID 和精确行列；循环列表记录模板及数据展开规则，不能把会随好友/消息数量变化的页面写成固定 DOM 总数。这里的数量可复算，静态列入清单不代表手机画面已经通过验收。
 
@@ -5112,8 +5112,8 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/global-ui.css:329 | .empty-state | background:linear-gradient(#c8ccd3,#c8ccd3) 50% 38% / 24px 2px no-repeat,linear-gradient(#c8ccd3,#c8ccd3) 40% 60% / 14px 2px no-repeat | #view .empty-state::before |
 | public/global-ui.css:329 | .empty-state | background:linear-gradient(#c8ccd3,#c8ccd3) 50% 38% / 24px 2px no-repeat,linear-gradient(#c8ccd3,#c8ccd3) 40% 60% / 14px 2px no-repeat | .phone-shell > .view-stack-layer .empty-state::before |
 | public/global-ui.css:2464 | .receipt-file-label | background:var(--bg-pressed,#e0e8e6) | #overlay .receipt-file-label:active |
-| public/life-ui.css:74 | .life-error | background:#fff0ef | .life-error |
-| public/life-ui.css:313 | .add-sticker | background:#fafafa | .life-stickers .sticker-grid .add-sticker |
+| public/life-ui.css:76 | .life-error | background:#fff0ef | .life-error |
+| public/life-ui.css:315 | .add-sticker | background:#fafafa | .life-stickers .sticker-grid .add-sticker |
 | public/model-settings.css:497 | .edit-field-select | background:var(--repo-field,#f5f6f8) | .model-ui .edit-field-select select |
 | public/model-settings.css:550 | .model-test-thumb | background:#fff | .model-test-thumb |
 | public/moon-controls.css:129 | .life-crop-confirm | background:#d6dfc8 | html[data-skin="moon"] .life-crop-dialog .life-crop-confirm |
@@ -5189,7 +5189,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/classic-social.css | 23307 | 0 | 8134539c85672ec92dbfb92678904a8d72e72f5d8caea3e5365fd71093c2f760 |
 | public/client-protocol.js | 2110 | 0 | aa4cb6a5810cb1efc49a9e3a5d72aafb7a0191d4baa26159ab8423211c53d9e6 |
 | public/composer.css | 4673 | 0 | 42f0e434b3a9b3ba6ee563eba7a824204358df84f9480da96458b2f649722d6c |
-| public/connection-state.js | 14770 | 0 | 27b22737623fc1dd9da609c08efe969d7841bf5ddde3f1af22e8dffb7672d689 |
+| public/connection-state.js | 14853 | 0 | 3512c93ebbf4d54576af6810fdb676aedc58ef7b66ffad7cd63b50ce43aa7818 |
 | public/contact-icons.css | 4047 | 0 | a714f34dd71f86f89ec81e5aff49640b88e3dd7acb7a72f988bfc6f2bdf54e1f |
 | public/device-cache.js | 3215 | 0 | 8dc3c2611c01980f16662f1f85a33b98c287a2c6ae28e93ade34f963d69fd536 |
 | public/emoji.js | 12560 | 0 | 79e34843964ab4f12b6217d47ee3f6641e7773a0c4b72bbddb87c5aedc54a854 |
@@ -5209,8 +5209,8 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/life-crop.js | 19770 | 15 | 1b29b824cc7953fdfdc95ef6a10ac0cd514b13086b5fe30473fe7e2acec1ebe0 |
 | public/life-preview.html | 3398 | 1 | 04fb59bc10f8f04ad6e2bc4b02164dfb1087fd625414401b01431a7af67c4b96 |
 | public/life-timeline.css | 3030 | 0 | 95f6fa631f5c1183a388854021935475d31b509cda01cd0b5ad49b5dd14919c1 |
-| public/life-ui.css | 25188 | 0 | 845bcde9746bc0d75c234a96cb7d7dd282b1b1be71fd40395cc11871d09c5019 |
-| public/life-ui.js | 50887 | 122 | fd382d5b37c6824a30d031dcbfe05c2b291230b90209cdd2c94040a7c1f2a59a |
+| public/life-ui.css | 25307 | 0 | ba242abe3275dd8fbf8d6c7249e2c4ebf3ef8b34b0837db1705111416851e2e5 |
+| public/life-ui.js | 50972 | 122 | eecc7c8ab5706ab760d2edde13f9ae1fed64367a7c3948a4ee6f506f5c00692f |
 | public/local-cache.js | 49508 | 7 | 6bce3b0ff84c89117e161b41df2e685a471720a59ddb83bed4e9f386dcb96df4 |
 | public/message-limit.js | 914 | 1 | 76f3ea07c033cea218799af4032b661a25b9ab3e56cdcf99600aa9f17ef7d8dd |
 | public/message-pages.js | 10405 | 0 | 0233170430d6ff06b0b47edb4819293f89796e358d82025aeb4f7e6f721876bd |

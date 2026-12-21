@@ -4,7 +4,8 @@ process.on('unhandledRejection',error=>console.error('Unhandled local rejection:
   process.env.TMPDIR=config.cache;
   process.env.TZ=config.zone;
   process.env.PIPI_LOCAL_MODE='1';
-  process.env.PIPI_WEATHER_MODE=config.weatherMode==='personal'?'personal':'offline';
+  process.env.PIPI_WEATHER_MODE=['metno','personal'].includes(config.weatherMode??'metno')?'metno':'offline';
+  delete process.env.PIPI_OPEN_METEO_API_KEY;
   process.env.DATA_DIR=config.data;
   const tmpdir=()=>config.cache;
   tmpdir[Symbol.toPrimitive]=tmpdir;

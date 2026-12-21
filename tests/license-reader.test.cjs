@@ -14,7 +14,7 @@ test('the public notice list matches the actual license files',()=>{
   const {notices}=JSON.parse(generate());
   assert.equal(new Set(notices.map(x=>x.name)).size,entries.length);
   assert.equal(notices.length,entries.length);
-  assert.equal(notices.length,38,'随包许可应完整包含 38 组声明');
+  assert.equal(notices.length,39,'随包许可应完整包含 39 组声明');
   for(const [i,[title,...sources]] of entries.entries()){
     assert.equal(notices[i].name,title);
     for(const src of sources)assert.ok(notices[i].text.includes(fs.readFileSync(path.join(base,src),'utf8').replace(/\r\n/g,'\n')),src);

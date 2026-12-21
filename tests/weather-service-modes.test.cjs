@@ -30,15 +30,13 @@ function assertCustomer(urls,hosts){
     assert.equal(url.searchParams.has('fake'),false);
   }
 }
-test('未配置的个人模式保留两条原始路径，商用模式仅切换主机并附带凭据',async()=>{
-  const personal=service(x=>x,{}),paid=service(x=>x,{PIPI_WEATHER_MODE:'commercial',PIPI_OPEN_METEO_API_KEY:key});
-  for(const [method,args,host] of [['geocode',['大连 & 北京#?'],'geocoding-api'],['forecast',[30.2,121.4],'api']]){
-    const url=personal[method](...args),customer=paid[method](...args);
-    assert.equal(new URL(url).host,host+'.open-meteo.com');
-    assert.equal(new URL(url).searchParams.has('apikey'),false);
-    assertCustomer([customer],[host]);
-    assert.equal(customer.split('&apikey=')[0].replace('customer-',''),url);
+test('未配置和旧 personal 仅使用 metno，客户模式只用客户主机',()=>{
+  for(const mode of [undefined,'','  ','personal',' METNO ']){
+    const value=service(()=>assert.fail(),{PIPI_WEATHER_MODE:mode});
+    assert.equal(value.mode,'metno');assert.equal(value.geocode,undefined);
   }
+  const paid=service(x=>x,{PIPI_WEATHER_MODE:'commercial',PIPI_OPEN_METEO_API_KEY:key});
+  assertCustomer([paid.geocode('大连 & 北京#?'),paid.forecast(30.2,121.4)],['geocoding-api','api']);
 });
 test('商用地名与逐时天气同源切换，不把密钥写入日程或缓存',async t=>{
   setup(t,'commercial',key);
@@ -54,14 +52,9 @@ test('商用地名与逐时天气同源切换，不把密钥写入日程或缓�
   assert.equal(result.source,'cache');assert.equal(urls.length,2);
 });
 test('切换模式后不借用旧缓存。商业端故障只沿用同模式旧值，无明文或编码后的请求地址',async t=>{
-  setup(t,'personal');
+  setup(t,'commercial',key);
   const urls=[],requestJson=async url=>{urls.push(url);return reply(url);};
-  const old=await weather.resolveCityWeather('北京',day,{},'',{now,requestJson});
-  delete old.cacheEntry.entry.mode;
-  const cache={北京:old.cacheEntry.entry};
-  assert.equal((await weather.resolveCityWeather('北京',day,cache,'',{now,requestJson})).source,'cache');
-  assert.equal(urls.length,1);urls.length=0;
-  process.env.PIPI_WEATHER_MODE='commercial';process.env.PIPI_OPEN_METEO_API_KEY=key;
+  const cache={北京:{day,fetchedAt:now,data:{source:'open-meteo',temp:99}}};
   const fail=async url=>{urls.push(url);throw Error(url+' '+key);};
   const error=await weather.resolveCityWeather('北京',day,cache,'',{now,requestJson:fail});
   assert.equal(error.source,'unavailable');
@@ -81,7 +74,7 @@ test('商业地名查询失败不会退回公共搜索、其他城市或免费�
   assert.doesNotMatch(JSON.stringify(value),/fixture|apikey/);
 });
 test('现行日程关闭天气时跳过有效缓存、强制刷新及联网，重新开启后仍能读取原缓存',async t=>{
-  setup(t,'personal');
+  setup(t,'commercial',key);
   const urls=[],requestJson=async url=>{urls.push(url);return reply(url);};
   const result=await weather.resolveCityWeather('北京',day,{},'',{now,requestJson});
   const cache={北京:result.cacheEntry.entry},before=structuredClone(cache);
@@ -117,7 +110,7 @@ test('离线、配置错拼、商业密钥缺失或错误组合均停止两条�
   let requests=0;
   const trap=()=>{requests++;throw Error('no network');};
   t.mock.method(https,'get',trap);
-  for(const [mode,token] of [['offline',key],['commercial',''],['commercial','bad key'],['commerical',''],['personal',key]]){
+  for(const [mode,token] of [['offline',key],['commercial',''],['commercial','bad key'],['commerical',''],['personal',key],['metno',key],['',key]]){
     process.env.PIPI_WEATHER_MODE=mode;process.env.PIPI_OPEN_METEO_API_KEY=token;
     const result=await weather.resolveCityWeather('北京',day,{},'',{now,requestJson:trap,force:true});
     assert.equal(result.source,'seasonal');assert.equal(result.cacheEntry,null);

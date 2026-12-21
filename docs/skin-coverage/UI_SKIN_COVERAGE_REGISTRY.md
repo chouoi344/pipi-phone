@@ -1,6 +1,6 @@
 # 全站 UI 元素与新皮肤验收总清单
 
-源码版本：0.16.3。生成时间：2026-12-21T03:31:19.689Z。本文件与同名 JSON 由 docs/skin-coverage/build-ui-registry.cjs 只读提取生成。
+源码版本：0.16.3。生成时间：2026-12-21T04:18:06.898Z。本文件与同名 JSON 由 docs/skin-coverage/build-ui-registry.cjs 只读提取生成。
 
 这是一份静态源码实例清单。每个模板节点、弹层调用、控件辅助函数调用、图标资源与引用都有独立 ID 和精确行列；循环列表记录模板及数据展开规则，不能把会随好友/消息数量变化的页面写成固定 DOM 总数。这里的数量可复算，静态列入清单不代表手机画面已经通过验收。
 
@@ -487,23 +487,23 @@
 | OVL-00253 | L3 | openModal / title | openEditor / role-reminders, engine-module:scheduler | #overlay | public/reminder-ui.js:196:5 |
 | OVL-00254 | L3 | toast / result.job===null?'这条提醒已删除':job?'提醒已更新':'提醒已创建' | openEditor / role-reminders, engine-module:scheduler | #toast | public/reminder-ui.js:205:63 |
 | OVL-00255 | L3 | confirmDialog / 删除这个提醒？ | button.onclick / role-reminders, engine-module:scheduler | #overlay | public/reminder-ui.js:234:11 |
-| OVL-00256 | L3 | openChildDialog / dialog | openWardrobeModal / role-config:schedule, role-schedule | #overlay | public/schedule-ui.js:76:9 |
-| OVL-00257 | L3 | toast / 穿搭已保存 | editWardrobe / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:102:7 |
-| OVL-00258 | L3 | openPage / (item.id?'编辑':'新增')+(isPromise?'约定':'我的事项') | editMatter / role-config:schedule, role-schedule | #overlay | public/schedule-ui.js:152:5 |
-| OVL-00259 | L3 | toast / 已保存 | editMatter / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:155:23 |
-| OVL-00260 | L3 | openPage / event.id?'编辑长期事件':'新增长期事件' | editEvent / role-config:schedule, role-schedule | #overlay | public/schedule-ui.js:160:5 |
-| OVL-00261 | L3 | toast / 长期事件已保存 | editEvent / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:162:23 |
-| OVL-00262 | L3 | openPage / u.view.plan?'重写未来安排':'生成今日日程' | generate / role-config:schedule, role-schedule | #overlay | public/schedule-ui.js:165:109 |
-| OVL-00263 | L3 | toast / u.view.plan?'日程已更新':'日程已生成' | generate / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:165:538 |
-| OVL-00264 | L3 | toast / e.message | run / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:166:466 |
-| OVL-00265 | L3 | confirmDialog / 恢复生活档案？ | b.onclick / role-config:schedule, role-schedule | #overlay | public/schedule-ui.js:166:1390 |
-| OVL-00266 | L3 | toast / 生活档案已恢复 | b.onclick / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:166:1498 |
-| OVL-00267 | L3 | confirmDialog / 生成生活档案？ | b.onclick / role-config:schedule, role-schedule | #overlay | public/schedule-ui.js:166:1561 |
-| OVL-00268 | L3 | toast / 生活档案已生成 | b.onclick / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:166:1665 |
-| OVL-00269 | L3 | confirmDialog / 删除这套穿搭？ | b.onclick / role-config:schedule, role-schedule | #overlay | public/schedule-ui.js:166:1747 |
-| OVL-00270 | L3 | toast / a==='collect'?'已收藏到衣柜':'已更新' | b.onclick / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:166:1972 |
-| OVL-00271 | L3 | toast / 生活档案已保存 | profile.onsubmit / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:175:241 |
-| OVL-00272 | L3 | toast / 此好友设置已保存 | settings.onsubmit / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:175:691 |
+| OVL-00256 | L3 | openChildDialog / dialog | openWardrobeModal / role-config:schedule, role-schedule | #overlay | public/schedule-ui.js:77:9 |
+| OVL-00257 | L3 | toast / 穿搭已保存 | editWardrobe / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:103:7 |
+| OVL-00258 | L3 | openPage / (item.id?'编辑':'新增')+(isPromise?'约定':'我的事项') | editMatter / role-config:schedule, role-schedule | #overlay | public/schedule-ui.js:153:5 |
+| OVL-00259 | L3 | toast / 已保存 | editMatter / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:156:23 |
+| OVL-00260 | L3 | openPage / event.id?'编辑长期事件':'新增长期事件' | editEvent / role-config:schedule, role-schedule | #overlay | public/schedule-ui.js:161:5 |
+| OVL-00261 | L3 | toast / 长期事件已保存 | editEvent / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:163:23 |
+| OVL-00262 | L3 | openPage / u.view.plan?'重写未来安排':'生成今日日程' | generate / role-config:schedule, role-schedule | #overlay | public/schedule-ui.js:166:109 |
+| OVL-00263 | L3 | toast / u.view.plan?'日程已更新':'日程已生成' | generate / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:166:538 |
+| OVL-00264 | L3 | toast / e.message | run / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:167:466 |
+| OVL-00265 | L3 | confirmDialog / 恢复生活档案？ | b.onclick / role-config:schedule, role-schedule | #overlay | public/schedule-ui.js:167:1390 |
+| OVL-00266 | L3 | toast / 生活档案已恢复 | b.onclick / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:167:1498 |
+| OVL-00267 | L3 | confirmDialog / 生成生活档案？ | b.onclick / role-config:schedule, role-schedule | #overlay | public/schedule-ui.js:167:1561 |
+| OVL-00268 | L3 | toast / 生活档案已生成 | b.onclick / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:167:1665 |
+| OVL-00269 | L3 | confirmDialog / 删除这套穿搭？ | b.onclick / role-config:schedule, role-schedule | #overlay | public/schedule-ui.js:167:1747 |
+| OVL-00270 | L3 | toast / a==='collect'?'已收藏到衣柜':'已更新' | b.onclick / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:167:1972 |
+| OVL-00271 | L3 | toast / 生活档案已保存 | profile.onsubmit / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:176:241 |
+| OVL-00272 | L3 | toast / 此好友设置已保存 | settings.onsubmit / role-config:schedule, role-schedule | #toast | public/schedule-ui.js:176:691 |
 | OVL-00273 | L3 | openPage / 表情含义 | openDetail / stickers, role-stickers | #overlay | public/stickers.js:13:5 |
 | OVL-00274 | L4 | toast / 动图读取失败，可手动填写含义 | analyze / stickers, role-stickers | #toast | public/stickers.js:58:63 |
 | OVL-00275 | L4 | toast / 请先配置图片转述模型，或手动标注表情含义 | complete.onclick / stickers, role-stickers | #toast | public/stickers.js:74:11 |
@@ -750,17 +750,17 @@
 | DOM-00907 | L3 | div | div.rp-market-cats | role-personas, role-persona-detail / renderMarketBody | public/personas.js:41:41 |
 | DOM-00937 | L3 | div | div.rp-segment | role-personas, role-persona-detail / renderDetail | public/personas.js:223:17 |
 | DOM-00960 | L3 | details | #rp-voice-manual | role-personas, role-persona-detail / chooseVoice | public/personas.js:439:9 |
-| DOM-01093 | L3 | details | details.engine-details | role-config:schedule, role-schedule / profileBody | public/schedule-ui.js:63:284 |
-| DOM-01107 | L3 | details | details.engine-details | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:68:472 |
-| DOM-01117 | L3 | div | div.schedule-tabs | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:333 |
-| DOM-01130 | L3 | details | details | role-config:schedule, role-schedule / fold | public/schedule-ui.js:179:35 |
-| HLP-00452 | L3 | fold | today · 今天的安排与穿搭 · today | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:182:132 |
-| HLP-00453 | L3 | fold | profile · 生活档案 · profileBody({...view,profile:{...view.profile,...profileDraft}},true) | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:182:165 |
-| HLP-00454 | L3 | fold | wardrobe · 衣柜 · wardrobeBody(view) | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:182:260 |
-| HLP-00455 | L3 | fold | events · 约定与事项 · eventsBody(view) | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:182:303 |
-| HLP-00456 | L3 | fold | history · 历史日程 · history | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:182:345 |
-| DOM-01136 | L3 | details | details.life-archive-row | role-config:schedule, role-schedule / row | public/schedule-ui.js:197:15 |
-| DOM-01142 | L3 | details | details.life-archive-manage | profile / renderProfile | public/schedule-ui.js:210:7 |
+| DOM-01093 | L3 | details | details.engine-details | role-config:schedule, role-schedule / profileBody | public/schedule-ui.js:64:284 |
+| DOM-01107 | L3 | details | details.engine-details | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:69:472 |
+| DOM-01117 | L3 | div | div.schedule-tabs | role-config:schedule, role-schedule / render | public/schedule-ui.js:71:333 |
+| DOM-01130 | L3 | details | details | role-config:schedule, role-schedule / fold | public/schedule-ui.js:180:35 |
+| HLP-00452 | L3 | fold | today · 今天的安排与穿搭 · today | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:183:132 |
+| HLP-00453 | L3 | fold | profile · 生活档案 · profileBody({...view,profile:{...view.profile,...profileDraft}},true) | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:183:165 |
+| HLP-00454 | L3 | fold | wardrobe · 衣柜 · wardrobeBody(view) | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:183:260 |
+| HLP-00455 | L3 | fold | events · 约定与事项 · eventsBody(view) | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:183:303 |
+| HLP-00456 | L3 | fold | history · 历史日程 · history | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:183:345 |
+| DOM-01136 | L3 | details | details.life-archive-row | role-config:schedule, role-schedule / row | public/schedule-ui.js:198:15 |
+| DOM-01142 | L3 | details | details.life-archive-manage | profile / renderProfile | public/schedule-ui.js:211:7 |
 | DOM-01191 | L3 | details | details.section | about, settings / markup | public/updates.js:50:13 |
 | DOM-01209 | L4 | details | details.usage-models-more | engine-usage / usageBody | public/usage-ui.js:161:269 |
 | DOM-01217 | L4 | div | div.usage-filters | engine-usage / logsBody | public/usage-ui.js:178:191 |
@@ -1121,7 +1121,7 @@
 | DOM-00949 | L3 | other / 清空搜索 | button | role-personas, role-persona-detail / chooseCity | public/personas.js:371:7 |
 | DOM-00950 | L3 | list-row / {动态}{动态} | button.rp-city-row[name="region"] | role-personas, role-persona-detail / option | public/personas.js:381:44 |
 | DOM-00951 | L3 | other / {动态} | button[name="region"] | role-personas, role-persona-detail / grid | public/personas.js:384:8 |
-| DOM-00953 | L3 | list-row / 使用自定义地区：「{动态}」 真实小城自动查天气；架空/虚拟地名按设定推演 | button.rp-city-row.rp-city-custom[name="region"] | role-personas, role-persona-detail / draw | public/personas.js:398:10 |
+| DOM-00953 | L3 | list-row / 使用自定义地区：「{动态}」 已收录城市可查天气，其他地区按设定推演 | button.rp-city-row.rp-city-custom[name="region"] | role-personas, role-persona-detail / draw | public/personas.js:398:10 |
 | DOM-00961 | L3 | other / 手动填写音色 ID | summary | role-personas, role-persona-detail / chooseVoice | public/personas.js:440:9 |
 | DOM-00965 | L3 | secondary / 试听 | button.vw-btn-secondary | role-personas, role-persona-detail / chooseVoice | public/personas.js:446:9 |
 | DOM-00966 | L3 | primary / 应用此 ID | button.vw-btn-primary | role-personas, role-persona-detail / chooseVoice | public/personas.js:447:9 |
@@ -1158,26 +1158,26 @@
 | DOM-01051 | L3 | other / 下页 | button | role-reminders, engine-module:scheduler / renderGroup | public/reminder-ui.js:150:258 |
 | DOM-01056 | L3 | other / 重新读取 | button | role-reminders, engine-module:scheduler / render | public/reminder-ui.js:158:96 |
 | DOM-01058 | L3 | primary / 新建 | button.header-primary | role-reminders, engine-module:scheduler / render | public/reminder-ui.js:164:105 |
-| DOM-01070 | L3 | other / Open-Meteo | a | role-config:schedule, role-schedule / weatherCredit | public/schedule-ui.js:8:70 |
-| DOM-01071 | L3 | other / CC BY 4.0 | a | role-config:schedule, role-schedule / weatherCredit | public/schedule-ui.js:8:163 |
-| DOM-01073 | L3 | other / 作息类型 | button.lb-voice | role-config:schedule, role-schedule / renderSleepProfile | public/schedule-ui.js:13:177 |
-| DOM-01075 | L3 | other / {动态} | button | role-config:schedule, role-schedule / button | public/schedule-ui.js:33:47 |
-| DOM-01080 | L3 | switch-button /  | input.switch | role-config:schedule, role-schedule / check | public/schedule-ui.js:36:85 |
-| DOM-01094 | L3 | other / 恢复以前的生活档案 | summary | role-config:schedule, role-schedule / profileBody | public/schedule-ui.js:63:355 |
-| DOM-01096 | L3 | primary / 保存生活档案 | button.primary-btn.weui-btn.weui-btn_primary | role-config:schedule, role-schedule / profileBody | public/schedule-ui.js:63:778 |
-| DOM-01108 | L3 | other / 作息与生活变化 | summary | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:68:535 |
-| DOM-01109 | L3 | primary / 保存此好友设置 | button.primary-btn.weui-btn.weui-btn_primary | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:68:697 |
-| DOM-01113 | L3 | secondary / 查看日程 | button.secondary-btn | role-config:schedule, role-schedule / render | public/schedule-ui.js:69:923 |
-| DOM-01115 | L3 | back / 返回 | button.back-btn[data-action="back"] | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:64 |
-| DOM-01118 | L3 | other / {动态} | button | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:414 |
-| DOM-01123 | L3 | other / 取消 | button | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:74:68 |
-| DOM-01124 | L3 | other / 保存 | button | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:74:142 |
-| DOM-01131 | L3 | other / {动态} | summary | role-config:schedule, role-schedule / fold | public/schedule-ui.js:179:118 |
-| DOM-01133 | L3 | secondary / 查看 | button.secondary-btn | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:181:138 |
-| DOM-01137 | L3 | other / {动态} | summary | role-config:schedule, role-schedule / row | public/schedule-ui.js:198:9 |
-| DOM-01140 | L3 | secondary / 恢复 {动态} | button.secondary-btn[data-life-action="restoreProfileBackup"] | profile / renderProfile | public/schedule-ui.js:205:8 |
-| DOM-01143 | L3 | other / 档案管理 | summary | profile / renderProfile | public/schedule-ui.js:211:9 |
-| DOM-01144 | L3 | secondary / {动态} | button.secondary-btn[data-life-action="generateProfile"] | profile / renderProfile | public/schedule-ui.js:212:14 |
+| DOM-01070 | L3 | other / {动态} | a | role-config:schedule, role-schedule / weatherCredit | public/schedule-ui.js:9:70 |
+| DOM-01071 | L3 | other / CC BY 4.0 | a | role-config:schedule, role-schedule / weatherCredit | public/schedule-ui.js:9:273 |
+| DOM-01073 | L3 | other / 作息类型 | button.lb-voice | role-config:schedule, role-schedule / renderSleepProfile | public/schedule-ui.js:14:177 |
+| DOM-01075 | L3 | other / {动态} | button | role-config:schedule, role-schedule / button | public/schedule-ui.js:34:47 |
+| DOM-01080 | L3 | switch-button /  | input.switch | role-config:schedule, role-schedule / check | public/schedule-ui.js:37:85 |
+| DOM-01094 | L3 | other / 恢复以前的生活档案 | summary | role-config:schedule, role-schedule / profileBody | public/schedule-ui.js:64:355 |
+| DOM-01096 | L3 | primary / 保存生活档案 | button.primary-btn.weui-btn.weui-btn_primary | role-config:schedule, role-schedule / profileBody | public/schedule-ui.js:64:778 |
+| DOM-01108 | L3 | other / 作息与生活变化 | summary | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:69:535 |
+| DOM-01109 | L3 | primary / 保存此好友设置 | button.primary-btn.weui-btn.weui-btn_primary | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:69:697 |
+| DOM-01113 | L3 | secondary / 查看日程 | button.secondary-btn | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:923 |
+| DOM-01115 | L3 | back / 返回 | button.back-btn[data-action="back"] | role-config:schedule, role-schedule / render | public/schedule-ui.js:71:64 |
+| DOM-01118 | L3 | other / {动态} | button | role-config:schedule, role-schedule / render | public/schedule-ui.js:71:414 |
+| DOM-01123 | L3 | other / 取消 | button | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:75:68 |
+| DOM-01124 | L3 | other / 保存 | button | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:75:142 |
+| DOM-01131 | L3 | other / {动态} | summary | role-config:schedule, role-schedule / fold | public/schedule-ui.js:180:118 |
+| DOM-01133 | L3 | secondary / 查看 | button.secondary-btn | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:182:138 |
+| DOM-01137 | L3 | other / {动态} | summary | role-config:schedule, role-schedule / row | public/schedule-ui.js:199:9 |
+| DOM-01140 | L3 | secondary / 恢复 {动态} | button.secondary-btn[data-life-action="restoreProfileBackup"] | profile / renderProfile | public/schedule-ui.js:206:8 |
+| DOM-01143 | L3 | other / 档案管理 | summary | profile / renderProfile | public/schedule-ui.js:212:9 |
+| DOM-01144 | L3 | secondary / {动态} | button.secondary-btn[data-life-action="generateProfile"] | profile / renderProfile | public/schedule-ui.js:213:14 |
 | DOM-01145 | L4 | other / 补全含义 | button | stickers, role-stickers / render | public/stickers.js:8:200 |
 | DOM-01146 | L4 | other / 添加收藏表情 | button.add-sticker[data-action="add-sticker"] | stickers, role-stickers / render | public/stickers.js:8:295 |
 | DOM-01148 | L4 | other / 查看表情含义 | button.sticker-library-image | stickers, role-stickers / render | public/stickers.js:8:452 |
@@ -1492,13 +1492,13 @@
 | DOM-01063 | L3 | input:radio / repeat | input[name="repeat"] | role-reminders, engine-module:scheduler / openEditor | public/reminder-ui.js:189:160 |
 | DOM-01065 | L3 | input:checkbox / weekday | input[name="weekday"] | role-reminders, engine-module:scheduler / openEditor | public/reminder-ui.js:192:178 |
 | DOM-01068 | L3 | input:number / hours | input[name="hours"] | role-reminders, engine-module:scheduler / openEditor | public/reminder-ui.js:193:101 |
-| DOM-01072 | L3 | input:hidden / sleepProfile | input[name="sleepProfile"] | role-config:schedule, role-schedule / renderSleepProfile | public/schedule-ui.js:13:83 |
-| DOM-01078 | L3 | textarea / EXPR | textarea | role-config:schedule, role-schedule / input | public/schedule-ui.js:34:266 |
-| DOM-01079 | L3 | input:dynamic / EXPR | input | role-config:schedule, role-schedule / input | public/schedule-ui.js:34:379 |
-| DOM-01080 | L3 | input:checkbox / EXPR | input.switch | role-config:schedule, role-schedule / check | public/schedule-ui.js:36:85 |
-| DOM-01127 | L3 | input:checkbox / seasons | input[name="seasons"] | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:89:326 |
-| DOM-01129 | L3 | input:file /  | #schedule-image-file | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:89:667 |
-| DOM-01138 | L3 | textarea / EXPR | textarea | role-config:schedule, role-schedule / row | public/schedule-ui.js:199:9 |
+| DOM-01072 | L3 | input:hidden / sleepProfile | input[name="sleepProfile"] | role-config:schedule, role-schedule / renderSleepProfile | public/schedule-ui.js:14:83 |
+| DOM-01078 | L3 | textarea / EXPR | textarea | role-config:schedule, role-schedule / input | public/schedule-ui.js:35:266 |
+| DOM-01079 | L3 | input:dynamic / EXPR | input | role-config:schedule, role-schedule / input | public/schedule-ui.js:35:379 |
+| DOM-01080 | L3 | input:checkbox / EXPR | input.switch | role-config:schedule, role-schedule / check | public/schedule-ui.js:37:85 |
+| DOM-01127 | L3 | input:checkbox / seasons | input[name="seasons"] | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:90:326 |
+| DOM-01129 | L3 | input:file /  | #schedule-image-file | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:90:667 |
+| DOM-01138 | L3 | textarea / EXPR | textarea | role-config:schedule, role-schedule / row | public/schedule-ui.js:200:9 |
 | DOM-01152 | L3 | input:file /  | #sticker-file | stickers, role-stickers / render | public/stickers.js:8:997 |
 | DOM-01154 | L3 | textarea / meaning | textarea[name="meaning"] | stickers, role-stickers / openDetail | public/stickers.js:13:242 |
 | DOM-01155 | L3 | input:text / tags | input[name="tags"] | stickers, role-stickers / openDetail | public/stickers.js:13:370 |
@@ -1686,15 +1686,15 @@
 | DOM-01066 | L3 | 每隔多少小时 | label.form-field | role-reminders, engine-module:scheduler / openEditor | public/reminder-ui.js:193:7 |
 | DOM-01067 | L3 | 每隔多少小时 | span.field-label | role-reminders, engine-module:scheduler / openEditor | public/reminder-ui.js:193:62 |
 | DOM-01069 | L3 | 按屁屁机时区 {动态}执行。 {动态} | p.small-note | role-reminders, engine-module:scheduler / openEditor | public/reminder-ui.js:194:7 |
-| DOM-01074 | L3 | {动态} | p.page-note | profile / note | public/schedule-ui.js:32:18 |
-| DOM-01076 | L3 | {动态} | label.form-field | role-config:schedule, role-schedule / input | public/schedule-ui.js:34:175 |
-| DOM-01077 | L3 | {动态} | span.field-label | role-config:schedule, role-schedule / input | public/schedule-ui.js:34:201 |
-| DOM-01111 | L3 | 上次生成失败：{动态}{动态} | div.schedule-error | role-config:schedule, role-schedule / render | public/schedule-ui.js:69:569 |
-| DOM-01119 | L3 | {动态}{动态} | div.schedule-error | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:576 |
-| DOM-01120 | L3 | 正在处理，请稍候… | p.page-note | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:676 |
-| DOM-01125 | L3 |  | p.schedule-wardrobe-error | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:74:235 |
-| DOM-01128 | L3 | 识别结果可继续编辑，保存后才加入衣柜。 | #schedule-image-status | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:89:582 |
-| DOM-01135 | L3 | {动态} | p.life-error | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:182:73 |
+| DOM-01074 | L3 | {动态} | p.page-note | profile / note | public/schedule-ui.js:33:18 |
+| DOM-01076 | L3 | {动态} | label.form-field | role-config:schedule, role-schedule / input | public/schedule-ui.js:35:175 |
+| DOM-01077 | L3 | {动态} | span.field-label | role-config:schedule, role-schedule / input | public/schedule-ui.js:35:201 |
+| DOM-01111 | L3 | 上次生成失败：{动态}{动态} | div.schedule-error | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:569 |
+| DOM-01119 | L3 | {动态}{动态} | div.schedule-error | role-config:schedule, role-schedule / render | public/schedule-ui.js:71:576 |
+| DOM-01120 | L3 | 正在处理，请稍候… | p.page-note | role-config:schedule, role-schedule / render | public/schedule-ui.js:71:676 |
+| DOM-01125 | L3 |  | p.schedule-wardrobe-error | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:75:235 |
+| DOM-01128 | L3 | 识别结果可继续编辑，保存后才加入衣柜。 | #schedule-image-status | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:90:582 |
+| DOM-01135 | L3 | {动态} | p.life-error | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:183:73 |
 | DOM-01157 | L4 | {动态} | p.sticker-semantic-error | stickers, role-stickers / openDetail | public/stickers.js:13:606 |
 | DOM-01159 | L3 | {动态} | p.storage-note | storage / cleanup | public/storage-ui.js:24:51 |
 | DOM-01160 | L3 | {动态}{动态}{动态} | p.storage-note | storage / cleanup | public/storage-ui.js:24:224 |
@@ -2189,63 +2189,63 @@
 | HLP-00397 | L1 | input / field | kind · value · settings | global/shared / date | public/picker-sheet.js:100:136 |
 | HLP-00398 | L3 | picker / date | date · date · {name:'date',label:'日期',required:true} | role-reminders, engine-module:scheduler / openEditor | public/reminder-ui.js:190:39 |
 | HLP-00399 | L3 | picker / date | time · time · {name:'time',label:'时间',required:true} | role-reminders, engine-module:scheduler / openEditor | public/reminder-ui.js:191:52 |
-| HLP-00400 | L3 | surface / singleChoiceSheet | 作息类型 · sleepProfiles · input.value · value=>{ input.value=value;row.querySelector('[data-sleep-profile-label]').textContent=sleepProfiles.find(option=>option.value===value).label; input.dispatchEvent(new Event('input',{bubbles:true})); } · {selectImmediately:true,name:'sleep-profile'} | role-config:schedule, role-schedule / button.onclick | public/schedule-ui.js:18:7 |
-| HLP-00401 | L3 | function toLocaleString() { [native code] } / toLocaleString | zh-CN · {timeZone:timezone\|\|'UTC'} | profile / dateTime | public/schedule-ui.js:31:33 |
-| HLP-00402 | L3 | picker / date | type · value · {name,label,required:attrs.includes('required')} | role-config:schedule, role-schedule / input | public/schedule-ui.js:34:90 |
-| HLP-00403 | L3 | picker / select | items · value · {name,label} | role-config:schedule, role-schedule / select | public/schedule-ui.js:35:42 |
-| HLP-00404 | L3 | button / button | 收藏 · collect · ˋdata-kind="${E(kind)}"ˋ | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:59:424 |
-| HLP-00405 | L3 | button / button | 实际安排 · actual · ˋaria-pressed="${!u.original}"ˋ | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:61:458 |
-| HLP-00406 | L3 | button / button | 原计划 · original · ˋaria-pressed="${u.original}"ˋ | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:61:516 |
-| HLP-00407 | L3 | button / button | Object.keys(v.profile\|\|{}).length?'重新生成生活档案':'自动生成生活档案' · generateProfile | role-config:schedule, role-schedule / profileBody | public/schedule-ui.js:63:163 |
-| HLP-00408 | L3 | button / button | '恢复 '+dateTime(b.at,v.timezone) · restoreProfileBackup · ˋdata-index="${i}"ˋ | role-config:schedule, role-schedule / profileBody | public/schedule-ui.js:63:418 |
-| HLP-00409 | L3 | input / input | t · k · v.profile?.[k]\|\|'' · textarea · rows="2" | role-config:schedule, role-schedule / profileBody | public/schedule-ui.js:63:703 |
-| HLP-00410 | L3 | button / button | 新增穿搭 · addWardrobe ·  · true | role-config:schedule, role-schedule / wardrobeBody | public/schedule-ui.js:64:64 |
-| HLP-00411 | L3 | button / button | 编辑 · editWardrobe · ˋdata-id="${E(i.id)}"ˋ | role-config:schedule, role-schedule / wardrobeBody | public/schedule-ui.js:64:463 |
-| HLP-00412 | L3 | button / button | 删除 · removeWardrobe · ˋdata-id="${E(i.id)}"ˋ | role-config:schedule, role-schedule / wardrobeBody | public/schedule-ui.js:64:516 |
-| HLP-00413 | L3 | button / button | 编辑 · kind==='promise'?'editPromise':'editUserEvent' · ˋdata-id="${E(i.id)}"ˋ | role-config:schedule, role-schedule / eventList | public/schedule-ui.js:66:703 |
-| HLP-00414 | L3 | button / button | 编辑 · editEvent · ˋdata-id="${E(i.id)}"ˋ | role-config:schedule, role-schedule / eventList | public/schedule-ui.js:66:806 |
-| HLP-00415 | L3 | button / button | 完成 · completeEvent · ˋdata-id="${E(i.id)}"ˋ | role-config:schedule, role-schedule / eventList | public/schedule-ui.js:66:854 |
-| HLP-00416 | L3 | button / button | 完成 · kind==='promise'?'completePromise':'completeUserEvent' · ˋdata-id="${E(i.id)}"ˋ | role-config:schedule, role-schedule / eventList | public/schedule-ui.js:66:906 |
-| HLP-00417 | L3 | button / button | 取消 · kind==='promise'?'cancelPromise':kind==='user'?'removeUserEvent':'cancelEvent' · ˋdata-id="${E(i.id)}"ˋ | role-config:schedule, role-schedule / eventList | public/schedule-ui.js:66:999 |
-| HLP-00418 | L3 | button / button | 新增约定 · addPromise | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:67:97 |
-| HLP-00419 | L3 | button / button | 新增我的事项 · addUserEvent | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:67:230 |
-| HLP-00420 | L3 | button / button | 新增长期事件 · addEvent | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:67:366 |
-| HLP-00421 | L3 | switch / check | 开启此好友日程与穿搭 · enabled · s.enabled??true | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:68:111 |
-| HLP-00422 | L3 | switch / check | 获取城市天气 · weatherEnabled · s.weatherEnabled??true | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:68:196 |
-| HLP-00423 | L3 | switch / check | 每天自动生成日程 · autoGenerate · s.autoGenerate??true | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:68:254 |
-| HLP-00424 | L3 | input / input | 所在城市 · city · v.city\|\|s.city\|\|'' | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:68:310 |
-| HLP-00425 | L3 | switch / check | 聊天时感知日程与穿搭 · injectIntoChat · s.injectIntoChat??true | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:68:352 |
-| HLP-00426 | L3 | switch / check | 生成后同步个性签名 · syncBioStatus · s.syncBioStatus??false | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:68:414 |
-| HLP-00427 | L3 | input / input | AI 自动新增长期事件概率（0～1） · longEventProbability · s.longEventProbability??0 · number · min="0" max="1" step="0.1" required | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:68:563 |
-| HLP-00428 | L3 | button / button | v.plan?'重写未来安排':'生成今日日程' · generate ·  · true | role-config:schedule, role-schedule / render | public/schedule-ui.js:69:379 |
-| HLP-00429 | L3 | button / button | 更新天气 · refreshWeather | role-config:schedule, role-schedule / render | public/schedule-ui.js:69:433 |
-| HLP-00430 | L3 | button / button | 重新生成 · generate | role-config:schedule, role-schedule / render | public/schedule-ui.js:69:652 |
-| HLP-00431 | L3 | button / button | 重新读取进度 · retry | role-config:schedule, role-schedule / render | public/schedule-ui.js:69:737 |
-| HLP-00432 | L3 | input / input | 查看日期 · day · u.day\|\|v.today\|\|'' · date · required | role-config:schedule, role-schedule / render | public/schedule-ui.js:69:866 |
-| HLP-00433 | L3 | button / button | typeof h==='string'?h:h.day · historyDay · ˋdata-day="${E(typeof h==='string'?h:h.day)}"ˋ | role-config:schedule, role-schedule / render | public/schedule-ui.js:69:1060 |
-| HLP-00434 | L3 | button / button | 重新读取 · retry | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:632 |
-| HLP-00435 | L3 | input / input | 搭配描述 · description · draft.description · textarea · required rows="3" maxlength="2000" | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:89:50 |
-| HLP-00436 | L3 | picker / select | 类别 · category · draft.category · [['外出','外出'],['居家','居家'],['睡衣','睡衣'],['运动','运动']] | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:89:146 |
-| HLP-00437 | L3 | button / button | 选择穿搭图片 · pickImage | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:89:516 |
-| HLP-00438 | L3 | button / button | 识别图片中的穿搭 · describeImage | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:89:547 |
-| HLP-00439 | L3 | input / input | 内容 · content · item.content\|\|'' · textarea · required maxlength="400" | role-config:schedule, role-schedule / editMatter | public/schedule-ui.js:152:94 |
-| HLP-00440 | L3 | input / input | 日期 · date · item.date\|\|item.day\|\|entry(id).view.today\|\|'' · date · required | role-config:schedule, role-schedule / editMatter | public/schedule-ui.js:152:173 |
-| HLP-00441 | L3 | input / input | 时间 · time · item.time\|\|item.dueHm\|\|item.eventHm\|\|'09:00' · time · required | role-config:schedule, role-schedule / editMatter | public/schedule-ui.js:152:258 |
-| HLP-00442 | L3 | picker / select | 约定类型 · type · item.type\|\|'tell' · [['tell','到时告诉我'],['do','到时做这件事'],['avoid','避免这件事']] | role-config:schedule, role-schedule / editMatter | public/schedule-ui.js:152:352 |
-| HLP-00443 | L3 | input / input | 完成后多久回访（小时） · followUpHours · item.followUpHours??(item.followUpAt&&item.dueAt?(item.followUpAt-item.dueAt)/3600000:2) · number · min="1" max="15" step="1" required | role-config:schedule, role-schedule / editMatter | public/schedule-ui.js:152:445 |
-| HLP-00444 | L3 | input / input | 事件内容 · content · event.content\|\|event.title\|\|'' · textarea · required maxlength="400" | role-config:schedule, role-schedule / editEvent | public/schedule-ui.js:160:77 |
-| HLP-00445 | L3 | input / input | 开始日期 · startDay · event.startDate\|\|entry(id).view.today\|\|'' · date · required | role-config:schedule, role-schedule / editEvent | public/schedule-ui.js:160:172 |
-| HLP-00446 | L3 | input / input | 持续天数 · durationDays · event.startDate&&event.endDate?Math.round((Date.parse(event.endDate)-Date.parse(event.startDate))/86400000)+1:1 · number · min="1" max="7" step="1" required | role-config:schedule, role-schedule / editEvent | public/schedule-ui.js:160:259 |
-| HLP-00447 | L3 | input / input | 额外安排与想法（选填） · extra ·  · textarea · rows="3" maxlength="2000" | role-config:schedule, role-schedule / generate | public/schedule-ui.js:165:242 |
-| HLP-00448 | L3 | picker / select | 指定外出穿搭（选填） · outfitId ·  · [['','由 TA 自己搭配'],...wardrobe.map(w=>[w.id,w.description])] | role-config:schedule, role-schedule / generate | public/schedule-ui.js:165:315 |
-| HLP-00449 | L3 | button / button | view.plan?'重写未来安排':'生成今日日程' · generate | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:180:46 |
-| HLP-00450 | L3 | button / button | 更新天气 · refreshWeather | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:180:95 |
-| HLP-00451 | L3 | input / input | 查看日期 · day · u.inlineDay\|\|view.today · date · required | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:181:76 |
-| HLP-00452 | L3 | collapsible / fold | today · 今天的安排与穿搭 · today | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:182:132 |
-| HLP-00453 | L3 | collapsible / fold | profile · 生活档案 · profileBody({...view,profile:{...view.profile,...profileDraft}},true) | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:182:165 |
-| HLP-00454 | L3 | collapsible / fold | wardrobe · 衣柜 · wardrobeBody(view) | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:182:260 |
-| HLP-00455 | L3 | collapsible / fold | events · 约定与事项 · eventsBody(view) | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:182:303 |
-| HLP-00456 | L3 | collapsible / fold | history · 历史日程 · history | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:182:345 |
+| HLP-00400 | L3 | surface / singleChoiceSheet | 作息类型 · sleepProfiles · input.value · value=>{ input.value=value;row.querySelector('[data-sleep-profile-label]').textContent=sleepProfiles.find(option=>option.value===value).label; input.dispatchEvent(new Event('input',{bubbles:true})); } · {selectImmediately:true,name:'sleep-profile'} | role-config:schedule, role-schedule / button.onclick | public/schedule-ui.js:19:7 |
+| HLP-00401 | L3 | function toLocaleString() { [native code] } / toLocaleString | zh-CN · {timeZone:timezone\|\|'UTC'} | profile / dateTime | public/schedule-ui.js:32:33 |
+| HLP-00402 | L3 | picker / date | type · value · {name,label,required:attrs.includes('required')} | role-config:schedule, role-schedule / input | public/schedule-ui.js:35:90 |
+| HLP-00403 | L3 | picker / select | items · value · {name,label} | role-config:schedule, role-schedule / select | public/schedule-ui.js:36:42 |
+| HLP-00404 | L3 | button / button | 收藏 · collect · ˋdata-kind="${E(kind)}"ˋ | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:60:424 |
+| HLP-00405 | L3 | button / button | 实际安排 · actual · ˋaria-pressed="${!u.original}"ˋ | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:62:458 |
+| HLP-00406 | L3 | button / button | 原计划 · original · ˋaria-pressed="${u.original}"ˋ | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:62:516 |
+| HLP-00407 | L3 | button / button | Object.keys(v.profile\|\|{}).length?'重新生成生活档案':'自动生成生活档案' · generateProfile | role-config:schedule, role-schedule / profileBody | public/schedule-ui.js:64:163 |
+| HLP-00408 | L3 | button / button | '恢复 '+dateTime(b.at,v.timezone) · restoreProfileBackup · ˋdata-index="${i}"ˋ | role-config:schedule, role-schedule / profileBody | public/schedule-ui.js:64:418 |
+| HLP-00409 | L3 | input / input | t · k · v.profile?.[k]\|\|'' · textarea · rows="2" | role-config:schedule, role-schedule / profileBody | public/schedule-ui.js:64:703 |
+| HLP-00410 | L3 | button / button | 新增穿搭 · addWardrobe ·  · true | role-config:schedule, role-schedule / wardrobeBody | public/schedule-ui.js:65:64 |
+| HLP-00411 | L3 | button / button | 编辑 · editWardrobe · ˋdata-id="${E(i.id)}"ˋ | role-config:schedule, role-schedule / wardrobeBody | public/schedule-ui.js:65:463 |
+| HLP-00412 | L3 | button / button | 删除 · removeWardrobe · ˋdata-id="${E(i.id)}"ˋ | role-config:schedule, role-schedule / wardrobeBody | public/schedule-ui.js:65:516 |
+| HLP-00413 | L3 | button / button | 编辑 · kind==='promise'?'editPromise':'editUserEvent' · ˋdata-id="${E(i.id)}"ˋ | role-config:schedule, role-schedule / eventList | public/schedule-ui.js:67:703 |
+| HLP-00414 | L3 | button / button | 编辑 · editEvent · ˋdata-id="${E(i.id)}"ˋ | role-config:schedule, role-schedule / eventList | public/schedule-ui.js:67:806 |
+| HLP-00415 | L3 | button / button | 完成 · completeEvent · ˋdata-id="${E(i.id)}"ˋ | role-config:schedule, role-schedule / eventList | public/schedule-ui.js:67:854 |
+| HLP-00416 | L3 | button / button | 完成 · kind==='promise'?'completePromise':'completeUserEvent' · ˋdata-id="${E(i.id)}"ˋ | role-config:schedule, role-schedule / eventList | public/schedule-ui.js:67:906 |
+| HLP-00417 | L3 | button / button | 取消 · kind==='promise'?'cancelPromise':kind==='user'?'removeUserEvent':'cancelEvent' · ˋdata-id="${E(i.id)}"ˋ | role-config:schedule, role-schedule / eventList | public/schedule-ui.js:67:999 |
+| HLP-00418 | L3 | button / button | 新增约定 · addPromise | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:68:97 |
+| HLP-00419 | L3 | button / button | 新增我的事项 · addUserEvent | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:68:230 |
+| HLP-00420 | L3 | button / button | 新增长期事件 · addEvent | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:68:366 |
+| HLP-00421 | L3 | switch / check | 开启此好友日程与穿搭 · enabled · s.enabled??true | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:69:111 |
+| HLP-00422 | L3 | switch / check | 获取城市天气 · weatherEnabled · s.weatherEnabled??true | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:69:196 |
+| HLP-00423 | L3 | switch / check | 每天自动生成日程 · autoGenerate · s.autoGenerate??true | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:69:254 |
+| HLP-00424 | L3 | input / input | 所在城市 · city · v.city\|\|s.city\|\|'' | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:69:310 |
+| HLP-00425 | L3 | switch / check | 聊天时感知日程与穿搭 · injectIntoChat · s.injectIntoChat??true | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:69:352 |
+| HLP-00426 | L3 | switch / check | 生成后同步个性签名 · syncBioStatus · s.syncBioStatus??false | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:69:414 |
+| HLP-00427 | L3 | input / input | AI 自动新增长期事件概率（0～1） · longEventProbability · s.longEventProbability??0 · number · min="0" max="1" step="0.1" required | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:69:563 |
+| HLP-00428 | L3 | button / button | v.plan?'重写未来安排':'生成今日日程' · generate ·  · true | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:379 |
+| HLP-00429 | L3 | button / button | 更新天气 · refreshWeather | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:433 |
+| HLP-00430 | L3 | button / button | 重新生成 · generate | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:652 |
+| HLP-00431 | L3 | button / button | 重新读取进度 · retry | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:737 |
+| HLP-00432 | L3 | input / input | 查看日期 · day · u.day\|\|v.today\|\|'' · date · required | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:866 |
+| HLP-00433 | L3 | button / button | typeof h==='string'?h:h.day · historyDay · ˋdata-day="${E(typeof h==='string'?h:h.day)}"ˋ | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:1060 |
+| HLP-00434 | L3 | button / button | 重新读取 · retry | role-config:schedule, role-schedule / render | public/schedule-ui.js:71:632 |
+| HLP-00435 | L3 | input / input | 搭配描述 · description · draft.description · textarea · required rows="3" maxlength="2000" | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:90:50 |
+| HLP-00436 | L3 | picker / select | 类别 · category · draft.category · [['外出','外出'],['居家','居家'],['睡衣','睡衣'],['运动','运动']] | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:90:146 |
+| HLP-00437 | L3 | button / button | 选择穿搭图片 · pickImage | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:90:516 |
+| HLP-00438 | L3 | button / button | 识别图片中的穿搭 · describeImage | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:90:547 |
+| HLP-00439 | L3 | input / input | 内容 · content · item.content\|\|'' · textarea · required maxlength="400" | role-config:schedule, role-schedule / editMatter | public/schedule-ui.js:153:94 |
+| HLP-00440 | L3 | input / input | 日期 · date · item.date\|\|item.day\|\|entry(id).view.today\|\|'' · date · required | role-config:schedule, role-schedule / editMatter | public/schedule-ui.js:153:173 |
+| HLP-00441 | L3 | input / input | 时间 · time · item.time\|\|item.dueHm\|\|item.eventHm\|\|'09:00' · time · required | role-config:schedule, role-schedule / editMatter | public/schedule-ui.js:153:258 |
+| HLP-00442 | L3 | picker / select | 约定类型 · type · item.type\|\|'tell' · [['tell','到时告诉我'],['do','到时做这件事'],['avoid','避免这件事']] | role-config:schedule, role-schedule / editMatter | public/schedule-ui.js:153:352 |
+| HLP-00443 | L3 | input / input | 完成后多久回访（小时） · followUpHours · item.followUpHours??(item.followUpAt&&item.dueAt?(item.followUpAt-item.dueAt)/3600000:2) · number · min="1" max="15" step="1" required | role-config:schedule, role-schedule / editMatter | public/schedule-ui.js:153:445 |
+| HLP-00444 | L3 | input / input | 事件内容 · content · event.content\|\|event.title\|\|'' · textarea · required maxlength="400" | role-config:schedule, role-schedule / editEvent | public/schedule-ui.js:161:77 |
+| HLP-00445 | L3 | input / input | 开始日期 · startDay · event.startDate\|\|entry(id).view.today\|\|'' · date · required | role-config:schedule, role-schedule / editEvent | public/schedule-ui.js:161:172 |
+| HLP-00446 | L3 | input / input | 持续天数 · durationDays · event.startDate&&event.endDate?Math.round((Date.parse(event.endDate)-Date.parse(event.startDate))/86400000)+1:1 · number · min="1" max="7" step="1" required | role-config:schedule, role-schedule / editEvent | public/schedule-ui.js:161:259 |
+| HLP-00447 | L3 | input / input | 额外安排与想法（选填） · extra ·  · textarea · rows="3" maxlength="2000" | role-config:schedule, role-schedule / generate | public/schedule-ui.js:166:242 |
+| HLP-00448 | L3 | picker / select | 指定外出穿搭（选填） · outfitId ·  · [['','由 TA 自己搭配'],...wardrobe.map(w=>[w.id,w.description])] | role-config:schedule, role-schedule / generate | public/schedule-ui.js:166:315 |
+| HLP-00449 | L3 | button / button | view.plan?'重写未来安排':'生成今日日程' · generate | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:181:46 |
+| HLP-00450 | L3 | button / button | 更新天气 · refreshWeather | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:181:95 |
+| HLP-00451 | L3 | input / input | 查看日期 · day · u.inlineDay\|\|view.today · date · required | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:182:76 |
+| HLP-00452 | L3 | collapsible / fold | today · 今天的安排与穿搭 · today | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:183:132 |
+| HLP-00453 | L3 | collapsible / fold | profile · 生活档案 · profileBody({...view,profile:{...view.profile,...profileDraft}},true) | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:183:165 |
+| HLP-00454 | L3 | collapsible / fold | wardrobe · 衣柜 · wardrobeBody(view) | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:183:260 |
+| HLP-00455 | L3 | collapsible / fold | events · 约定与事项 · eventsBody(view) | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:183:303 |
+| HLP-00456 | L3 | collapsible / fold | history · 历史日程 · history | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:183:345 |
 | HLP-00457 | L4 | icon-use / uiIcon | plus | stickers, role-stickers / render | public/stickers.js:8:371 |
 | HLP-00458 | L4 | icon-use / uiIcon | close | stickers, role-stickers / render | public/stickers.js:8:711 |
 | HLP-00459 | L3 | function toLocaleString() { [native code] } / toLocaleString | zh-CN · {maximumFractionDigits:2} | storage / bytes | public/storage-ui.js:11:168 |
@@ -2519,17 +2519,17 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | ICO-0017 | public/icons/ui/address-book-outlined.svg | svg / 909 | public/app.js:44:29; src/web/app/chat-actions.js:382:28 |
 | ICO-0018 | public/icons/ui/album-filled.svg | svg / 539 | public/app.js:50:201 |
 | ICO-0019 | public/icons/ui/album-outlined.svg | svg / 628 | public/global-ui.css:258:21; public/global-ui.css:259:13; public/storage-ui.css:32:110; public/app.js:47:46; public/life-ui.js:128:143; public/wardrobe-import.js:114:79 |
-| ICO-0020 | public/icons/ui/alert.svg | svg / 416 | public/global-ui.css:521:156; public/global-ui.css:521:213 |
+| ICO-0020 | public/icons/ui/alert.svg | svg / 433 | public/global-ui.css:521:156; public/global-ui.css:521:213 |
 | ICO-0021 | public/icons/ui/arrow-outlined.svg | svg / 490 | public/app.js:46:13; public/account-ui.js:14:359; public/account-ui.js:14:899; public/app.js:1163:408; public/app.js:2230:540; public/app.js:2230:900; public/app.js:2233:720; public/app.js:2236:720; public/app.js:2289:325; public/classic-entries.js:44:362; public/engine-ui.js:118:259; public/engine-ui.js:309:13; public/model-settings.js:459:142; public/model-settings.js:470:134; public/model-settings.js:1197:271; public/model-settings.js:1255:95; public/model-settings.js:1290:15; public/personas.js:67:60; public/personas.js:227:130; public/reminder-ui.js:39:100; public/storage-ui.js:29:316; public/updates.js:51:123; src/web/app/chat-actions.js:132:322; src/web/app/chat-actions.js:781:545; src/web/app/settings-pages.js:224:538; src/web/app/settings-pages.js:229:521; src/web/app/settings-pages.js:455:480; src/web/app/settings-pages.js:478:354; src/web/app/settings-pages.js:492:274; src/web/app/settings-pages.js:495:271; src/web/app/settings-pages.js:616:185; src/web/app/settings-pages.js:617:293; src/web/app/settings-pages.js:630:138 |
 | ICO-0022 | public/icons/ui/back-filled.svg | svg / 362 | public/app.js:55:90 |
 | ICO-0023 | public/icons/ui/backspace.svg | svg / 401 | public/app.js:2530:192 |
 | ICO-0024 | public/icons/ui/camera-filled.svg | svg / 439 | public/app.js:50:239; public/features.js:178:511 |
 | ICO-0025 | public/icons/ui/camera-outlined.svg | svg / 527 | public/app.js:47:82; public/app.js:2528:70 |
-| ICO-0026 | public/icons/ui/check.svg | svg / 386 | public/classic-settings.css:377:196; public/classic-settings.css:377:253; public/global-ui.css:520:249; public/global-ui.css:520:306; public/features.js:463:447; public/model-settings.js:1427:73 |
-| ICO-0027 | public/icons/ui/chevron-left.svg | svg / 375 | public/picker-sheet.js:71:174 |
-| ICO-0028 | public/icons/ui/chevron-right.svg | svg / 372 | public/global-ui.css:484:610; public/global-ui.css:484:675; public/global-ui.css:862:164; public/global-ui.css:862:229; public/picker-sheet.js:71:360 |
+| ICO-0026 | public/icons/ui/check.svg | svg / 392 | public/classic-settings.css:377:196; public/classic-settings.css:377:253; public/global-ui.css:520:249; public/global-ui.css:520:306; public/features.js:463:447; public/model-settings.js:1427:73 |
+| ICO-0027 | public/icons/ui/chevron-left.svg | svg / 382 | public/picker-sheet.js:71:174 |
+| ICO-0028 | public/icons/ui/chevron-right.svg | svg / 379 | public/global-ui.css:484:610; public/global-ui.css:484:675; public/global-ui.css:862:164; public/global-ui.css:862:229; public/picker-sheet.js:71:360 |
 | ICO-0029 | public/icons/ui/close-outlined.svg | svg / 501 | public/app.js:47:11; public/app.js:2208:361; public/app.js:2290:381; public/life-ui.js:144:31; public/usage-ui.js:189:31; public/worldbooks.js:225:305; src/web/app/chat-actions.js:211:350; src/web/app/chat-actions.js:215:335; src/web/app/chat-actions.js:353:139; src/web/app/media-upload.js:332:298; src/web/app/settings-pages.js:229:233; src/web/app/settings-pages.js:232:166 |
-| ICO-0030 | public/icons/ui/close.svg | svg / 522 | public/stickers.js:8:711 |
+| ICO-0030 | public/icons/ui/close.svg | svg / 528 | public/stickers.js:8:711 |
 | ICO-0031 | public/icons/ui/coin-filled.svg | svg / 455 | public/features.js:1249:35 |
 | ICO-0032 | public/icons/ui/coin-outlined.svg | svg / 334 | public/features.js:1216:7 |
 | ICO-0033 | public/icons/ui/comment-outlined.svg | svg / 514 | public/app.js:54:11; public/features.js:291:84; src/web/app/chat-actions.js:711:100 |
@@ -2538,7 +2538,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | ICO-0036 | public/icons/ui/display-mobile-outlined.svg | svg / 390 | public/app.js:55:45 |
 | ICO-0037 | public/icons/ui/done-filled.svg | svg / 365 | public/app.js:51:51; public/app.js:1059:102; public/app.js:2493:181; public/engine-ui.js:1533:309; public/engine-ui.js:1604:92; public/life-ui.js:254:129; public/life-ui.js:573:181; public/usage-ui.js:224:163; src/web/app/settings-pages.js:72:75; src/web/app/settings-pages.js:773:347 |
 | ICO-0038 | public/icons/ui/done2-outlined.svg | svg / 477 | public/app.js:55:10; src/web/app/chat-actions.js:727:96 |
-| ICO-0039 | public/icons/ui/dots.svg | svg / 379 | public/classic-controls.css:78:154; public/classic-controls.css:78:210 |
+| ICO-0039 | public/icons/ui/dots.svg | svg / 385 | public/classic-controls.css:78:154; public/classic-controls.css:78:210 |
 | ICO-0040 | public/icons/ui/favorites.svg | svg / 421 | public/app.js:50:88; public/app.js:50:167; public/features.js:1581:572; src/web/app/chat-actions.js:714:90 |
 | ICO-0041 | public/icons/ui/games.svg | svg / 414 | public/app.js:63:15; public/app.js:63:3 |
 | ICO-0042 | public/icons/ui/help-outlined.svg | svg / 752 | public/app.js:53:137 |
@@ -2559,10 +2559,10 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | ICO-0057 | public/icons/ui/people-filled.svg | svg / 550 | public/contact-icons.css:10:125; public/contact-icons.css:10:171; public/index.html:24:30; public/app.js:277:424 |
 | ICO-0058 | public/icons/ui/people-outlined.svg | svg / 848 | public/app.js:44:109; public/features.js:274:36; public/features.js:421:214; src/web/app/settings-pages.js:87:78; src/web/app/settings-pages.js:88:87; src/web/app/settings-pages.js:89:78 |
 | ICO-0059 | public/icons/ui/plus-circle.svg | svg / 444 | public/app.js:45:10 |
-| ICO-0060 | public/icons/ui/plus.svg | svg / 361 | public/app.js:2230:823; public/engine-ui.js:691:125; public/engine-ui.js:702:554; public/engine-ui.js:864:138; public/features.js:510:420; public/features.js:1502:267; public/features.js:1767:122; public/model-settings.js:296:494; public/stickers.js:8:371 |
+| ICO-0060 | public/icons/ui/plus.svg | svg / 367 | public/app.js:2230:823; public/engine-ui.js:691:125; public/engine-ui.js:702:554; public/engine-ui.js:864:138; public/features.js:510:420; public/features.js:1502:267; public/features.js:1767:122; public/model-settings.js:296:494; public/stickers.js:8:371 |
 | ICO-0061 | public/icons/ui/qrcode-outlined.svg | svg / 704 | public/waterdrop-shell.css:41:110; public/waterdrop-shell.css:41:158; public/app.js:56:12; public/app.js:2230:518; public/app.js:2290:977 |
 | ICO-0062 | public/icons/ui/scan-outlined.svg | svg / 402 | public/app.js:56:47 |
-| ICO-0063 | public/icons/ui/scan.svg | svg / 392 | public/global-ui.css:890:296; public/global-ui.css:890:352 |
+| ICO-0063 | public/icons/ui/scan.svg | svg / 409 | public/global-ui.css:890:296; public/global-ui.css:890:352 |
 | ICO-0064 | public/icons/ui/search-outlined.svg | svg / 381 | public/app.js:45:75; public/features.js:182:95; public/features.js:440:84; public/features.js:1594:139; public/app.js:2084:216; public/app.js:2110:360; public/app.js:2208:138; public/app.js:2283:169; public/app.js:2290:139; public/app.js:2526:67; public/worldbooks.js:225:69; src/web/app/chat-actions.js:211:90; src/web/app/chat-actions.js:215:101 |
 | ICO-0065 | public/icons/ui/setting-outlined.svg | svg / 1686 | public/app.js:51:14 |
 | ICO-0066 | public/icons/ui/sticker-outlined.svg | svg / 553 | public/app.js:48:150; public/features.js:1381:464 |
@@ -2896,7 +2896,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | IUS-0293 | icon-map-reference / more | more | data-id="${esc(item.id)}" class="rp-folder-open"ˋ)}${button(P().icons.more,'folder-menu',ˋdata-id="${esc(item.id)}" class="rp-folder-menu" aria-label="${esc(item.name)}的文件夹操作"ˋ)}</ | public/personas.js:919:433 |
 | IUS-0294 | icon-map-reference / upload | upload | button type="button" id="rp-upload" class="secondary-btn">${P().icons.upload} 上传 TXT</button><input type="file" id="rp-file" accept=".txt,text/plain" hidden></div><textarea name="p | public/personas.js:1093:352 |
 | IUS-0295 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | ingCount?ˋ${pendingCount} 条待发ˋ:ˋ${totalCount} 条记录ˋ}</span>${P().icons.chevron} </button>ˋ).join(''); const nav=count>1?ˋ<nav class="model-pagination" aria-label="提醒总览分页"> | public/reminder-ui.js:39:100 |
-| IUS-0296 | icon-map-reference / back | back | utton class="back-btn" data-action="back" aria-label="返回">${P().icons.back}</button></div><h2 class="title-centered">${E(r?.remark\|\|r?.name\|\|'好友')} · 日程与穿搭</h2><div class="header-a | public/schedule-ui.js:70:126 |
+| IUS-0296 | icon-map-reference / back | back | utton class="back-btn" data-action="back" aria-label="返回">${P().icons.back}</button></div><h2 class="title-centered">${E(r?.remark\|\|r?.name\|\|'好友')} · 日程与穿搭</h2><div class="header-a | public/schedule-ui.js:71:126 |
 | IUS-0297 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | lass="cell-value">${esc(labels.get(String(draft)))}</span>${P().icons.chevron}</button><p class="storage-note">从消息发送时间起计算。升级前的旧消息从完成整理时起计算。</p><p class="storage-note">这里设置聊天图片和语音原件 | public/storage-ui.js:29:316 |
 | IUS-0298 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | ><span class="cell-title">网页程序更新</span></span>${window.Pipi.icons.chevron}</summary> <div class="software-update" data-software-update> <p class="software-update-status | public/updates.js:51:123 |
 | IUS-0299 | icon-map-reference / back | back | utton class="back-btn" data-action="back" aria-label="返回">${P().icons.back}</button></div><h2 class="title-centered">用量与日志</h2><div class="header-actions"><button class="icon-btn u | public/usage-ui.js:183:126 |
@@ -3415,14 +3415,14 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | DOM-01034 | L3 | div / 读取提醒总览失败。{动态} | div.reminder-load-error | role-reminders, engine-module:scheduler / overviewRows | public/reminder-ui.js:28:31 |
 | DOM-01045 | L3 | span / {动态} | span.reminder-status | role-reminders, engine-module:scheduler / renderJob | public/reminder-ui.js:139:67 |
 | DOM-01055 | L3 | div / {动态} | div.reminder-load-error | role-reminders, engine-module:scheduler / render | public/reminder-ui.js:158:25 |
-| DOM-01081 | L3 | img /  | img.schedule-outfit-image | role-config:schedule, role-schedule / image | public/schedule-ui.js:38:42 |
-| DOM-01083 | L3 | span / {动态} | span.schedule-badge | role-config:schedule, role-schedule / slots | public/schedule-ui.js:54:666 |
-| DOM-01111 | L3 | div / 上次生成失败：{动态}{动态} | div.schedule-error | role-config:schedule, role-schedule / render | public/schedule-ui.js:69:569 |
-| DOM-01119 | L3 | div / {动态}{动态} | div.schedule-error | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:576 |
-| DOM-01120 | L3 | p / 正在处理，请稍候… | p.page-note | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:676 |
-| DOM-01125 | L3 | p /  | p.schedule-wardrobe-error | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:74:235 |
-| DOM-01128 | L3 | p / 识别结果可继续编辑，保存后才加入衣柜。 | #schedule-image-status | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:89:582 |
-| DOM-01135 | L3 | p / {动态} | p.life-error | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:182:73 |
+| DOM-01081 | L3 | img /  | img.schedule-outfit-image | role-config:schedule, role-schedule / image | public/schedule-ui.js:39:42 |
+| DOM-01083 | L3 | span / {动态} | span.schedule-badge | role-config:schedule, role-schedule / slots | public/schedule-ui.js:55:666 |
+| DOM-01111 | L3 | div / 上次生成失败：{动态}{动态} | div.schedule-error | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:569 |
+| DOM-01119 | L3 | div / {动态}{动态} | div.schedule-error | role-config:schedule, role-schedule / render | public/schedule-ui.js:71:576 |
+| DOM-01120 | L3 | p / 正在处理，请稍候… | p.page-note | role-config:schedule, role-schedule / render | public/schedule-ui.js:71:676 |
+| DOM-01125 | L3 | p /  | p.schedule-wardrobe-error | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:75:235 |
+| DOM-01128 | L3 | p / 识别结果可继续编辑，保存后才加入衣柜。 | #schedule-image-status | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:90:582 |
+| DOM-01135 | L3 | p / {动态} | p.life-error | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:183:73 |
 | DOM-01149 | L4 | img /  | img | stickers, role-stickers / render | public/stickers.js:8:559 |
 | DOM-01153 | L4 | img / {动态}{动态} | img | stickers, role-stickers / openDetail | public/stickers.js:13:62 |
 | DOM-01157 | L4 | p / {动态} | p.sticker-semantic-error | stickers, role-stickers / openDetail | public/stickers.js:13:606 |
@@ -3829,38 +3829,38 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | DOM-01054 | L3 | p / {动态} | p.reminder-empty | role-reminders, engine-module:scheduler / renderGroup | public/reminder-ui.js:151:220 |
 | DOM-01062 | L3 | fieldset / 重复方式 | fieldset.reminder-repeat | role-reminders, engine-module:scheduler / openEditor | public/reminder-ui.js:189:7 |
 | DOM-01064 | L3 | fieldset / 星期 | fieldset.reminder-repeat | role-reminders, engine-module:scheduler / openEditor | public/reminder-ui.js:192:7 |
-| DOM-01082 | L3 | section / {动态} | section.section.schedule-slots | role-config:schedule, role-schedule / slots | public/schedule-ui.js:54:25 |
-| DOM-01084 | L3 | section / {动态}· {动态} | section.section | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:56:22 |
-| DOM-01085 | L3 | section / 昨日回顾 | section.section | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:57:62 |
-| DOM-01086 | L3 | section / 当天回顾 | section.section | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:58:31 |
-| DOM-01087 | L3 | section / {动态}{动态} | section.section | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:61:50 |
-| DOM-01088 | L3 | p / 当天穿搭 | p.section-title | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:61:312 |
-| DOM-01089 | L3 | section / {动态} | section.section | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:61:345 |
-| DOM-01090 | L3 | p / 调整记录与原因 | p.section-title | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:61:610 |
-| DOM-01091 | L3 | section / {动态} | section.section | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:61:657 |
-| DOM-01092 | L3 | div / {动态}{动态} | div.form-section | role-config:schedule, role-schedule / profileBody | public/schedule-ui.js:63:135 |
-| DOM-01095 | L3 | form / {动态}{动态} | #schedule-profile | role-config:schedule, role-schedule / profileBody | public/schedule-ui.js:63:625 |
-| DOM-01097 | L3 | div / {动态}{动态} | div.form-section | role-config:schedule, role-schedule / wardrobeBody | public/schedule-ui.js:64:36 |
-| DOM-01098 | L3 | section / {动态} | section.section | role-config:schedule, role-schedule / wardrobeBody | public/schedule-ui.js:64:165 |
-| DOM-01099 | L3 | section / {动态} | section.section | role-config:schedule, role-schedule / eventList | public/schedule-ui.js:66:53 |
-| DOM-01100 | L3 | p / TA 的约定 | p.section-title | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:67:34 |
-| DOM-01101 | L3 | div / {动态} | div.form-section | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:67:69 |
-| DOM-01102 | L3 | p / 我的事项 | p.section-title | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:67:169 |
-| DOM-01103 | L3 | div / {动态} | div.form-section | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:67:202 |
-| DOM-01104 | L3 | p / 长期事件 | p.section-title | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:67:305 |
-| DOM-01105 | L3 | div / {动态}{动态} | div.form-section | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:67:338 |
-| DOM-01106 | L3 | form / {动态}{动态}{动态}{动态}{动态}{动态} | #schedule-settings | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:68:59 |
-| DOM-01110 | L3 | div / {动态}{动态}{动态} | div.form-section | role-config:schedule, role-schedule / render | public/schedule-ui.js:69:351 |
-| DOM-01112 | L3 | form / {动态}查看日程 | #schedule-history | role-config:schedule, role-schedule / render | public/schedule-ui.js:69:815 |
-| DOM-01114 | L3 | header / {动态} | header.topbar | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:13 |
-| DOM-01116 | L3 | div / {动态} | div.content.page-content.engine-content.schedule-panel | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:269 |
-| DOM-01121 | L3 | form / 取消 | form.schedule-wardrobe-form | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:74:23 |
-| DOM-01122 | L3 | header / 取消 | header | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:74:60 |
-| DOM-01126 | L3 | fieldset / 适用季节 | fieldset.schedule-seasons | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:89:235 |
-| DOM-01132 | L3 | form / {动态}查看 | #life-schedule-history | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:181:20 |
-| DOM-01134 | L3 | div / {动态}{动态}{动态}{动态}{动态} | div.schedule-panel.life-schedule-inline | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:182:13 |
-| DOM-01139 | L3 | section / {动态} | section.life-archive-group | profile / renderProfile | public/schedule-ui.js:202:53 |
-| DOM-01141 | L3 | section / 生活档案 | section.life-archive | profile / renderProfile | public/schedule-ui.js:207:13 |
+| DOM-01082 | L3 | section / {动态} | section.section.schedule-slots | role-config:schedule, role-schedule / slots | public/schedule-ui.js:55:25 |
+| DOM-01084 | L3 | section / {动态}· {动态} | section.section | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:57:22 |
+| DOM-01085 | L3 | section / 昨日回顾 | section.section | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:58:62 |
+| DOM-01086 | L3 | section / 当天回顾 | section.section | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:59:31 |
+| DOM-01087 | L3 | section / {动态}{动态} | section.section | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:62:50 |
+| DOM-01088 | L3 | p / 当天穿搭 | p.section-title | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:62:312 |
+| DOM-01089 | L3 | section / {动态} | section.section | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:62:345 |
+| DOM-01090 | L3 | p / 调整记录与原因 | p.section-title | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:62:610 |
+| DOM-01091 | L3 | section / {动态} | section.section | role-config:schedule, role-schedule / planBody | public/schedule-ui.js:62:657 |
+| DOM-01092 | L3 | div / {动态}{动态} | div.form-section | role-config:schedule, role-schedule / profileBody | public/schedule-ui.js:64:135 |
+| DOM-01095 | L3 | form / {动态}{动态} | #schedule-profile | role-config:schedule, role-schedule / profileBody | public/schedule-ui.js:64:625 |
+| DOM-01097 | L3 | div / {动态}{动态} | div.form-section | role-config:schedule, role-schedule / wardrobeBody | public/schedule-ui.js:65:36 |
+| DOM-01098 | L3 | section / {动态} | section.section | role-config:schedule, role-schedule / wardrobeBody | public/schedule-ui.js:65:165 |
+| DOM-01099 | L3 | section / {动态} | section.section | role-config:schedule, role-schedule / eventList | public/schedule-ui.js:67:53 |
+| DOM-01100 | L3 | p / TA 的约定 | p.section-title | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:68:34 |
+| DOM-01101 | L3 | div / {动态} | div.form-section | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:68:69 |
+| DOM-01102 | L3 | p / 我的事项 | p.section-title | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:68:169 |
+| DOM-01103 | L3 | div / {动态} | div.form-section | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:68:202 |
+| DOM-01104 | L3 | p / 长期事件 | p.section-title | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:68:305 |
+| DOM-01105 | L3 | div / {动态}{动态} | div.form-section | role-config:schedule, role-schedule / eventsBody | public/schedule-ui.js:68:338 |
+| DOM-01106 | L3 | form / {动态}{动态}{动态}{动态}{动态}{动态} | #schedule-settings | role-config:schedule, role-schedule / settingsBody | public/schedule-ui.js:69:59 |
+| DOM-01110 | L3 | div / {动态}{动态}{动态} | div.form-section | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:351 |
+| DOM-01112 | L3 | form / {动态}查看日程 | #schedule-history | role-config:schedule, role-schedule / render | public/schedule-ui.js:70:815 |
+| DOM-01114 | L3 | header / {动态} | header.topbar | role-config:schedule, role-schedule / render | public/schedule-ui.js:71:13 |
+| DOM-01116 | L3 | div / {动态} | div.content.page-content.engine-content.schedule-panel | role-config:schedule, role-schedule / render | public/schedule-ui.js:71:269 |
+| DOM-01121 | L3 | form / 取消 | form.schedule-wardrobe-form | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:75:23 |
+| DOM-01122 | L3 | header / 取消 | header | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:75:60 |
+| DOM-01126 | L3 | fieldset / 适用季节 | fieldset.schedule-seasons | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:90:235 |
+| DOM-01132 | L3 | form / {动态}查看 | #life-schedule-history | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:182:20 |
+| DOM-01134 | L3 | div / {动态}{动态}{动态}{动态}{动态} | div.schedule-panel.life-schedule-inline | role-config:schedule, role-schedule / renderInline | public/schedule-ui.js:183:13 |
+| DOM-01139 | L3 | section / {动态} | section.life-archive-group | profile / renderProfile | public/schedule-ui.js:203:53 |
+| DOM-01141 | L3 | section / 生活档案 | section.life-archive | profile / renderProfile | public/schedule-ui.js:208:13 |
 | DOM-01147 | L4 | article /  | article.sticker-library-item | stickers, role-stickers / render | public/stickers.js:8:414 |
 | DOM-01151 | L4 | div / 还没有表情 | div.ui-empty | stickers, role-stickers / render | public/stickers.js:8:928 |
 | DOM-01163 | L3 | section / 聊天图片和语音 | section.pt-settings-group.storage-group | storage / render | public/storage-ui.js:29:7 |
@@ -4275,8 +4275,8 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | CLS-00182 | L1 | class-assignment | input.dataset.pickerOptions=JSON.stringify(options) | global/shared / setOptions | public/picker-sheet.js:29:5 |
 | CLS-00183 | L1 | class-assignment | sheet.classList.add('pipi-picker-select') | global/shared / open | public/picker-sheet.js:50:9 |
 | CLS-00184 | L3 | class-assignment | sheet.classList.add('model-sheet','reminder-sheet') | role-reminders, engine-module:scheduler / openEditor | public/reminder-ui.js:210:5 |
-| CRT-00065 | L3 | dom-construction | document.createElement('dialog') | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:72:18 |
-| CLS-00185 | L3 | class-assignment | dialog.className='schedule-wardrobe-dialog' | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:73:5 |
+| CRT-00065 | L3 | dom-construction | document.createElement('dialog') | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:73:18 |
+| CLS-00185 | L3 | class-assignment | dialog.className='schedule-wardrobe-dialog' | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:74:5 |
 | CLS-00186 | L1 | class-assignment | root.dataset.glass = 'full' | global/shared / applyGlass | public/skins.js:29:5 |
 | CLS-00187 | L1 | class-assignment | root.dataset.skin = next.id | global/shared / apply | public/skins.js:44:5 |
 | CLS-00188 | L4 | class-assignment | form.dataset.semanticId=id | stickers, role-stickers / openDetail | public/stickers.js:17:5 |
@@ -4795,20 +4795,20 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | EVT-0370 | L3 | click / event-property | region | role-reminders, engine-module:scheduler / bindOverview | public/reminder-ui.js:83:5 |
 | EVT-0371 | L3 | change / event-property | option | role-reminders, engine-module:scheduler / openEditor | public/reminder-ui.js:219:64 |
 | EVT-0372 | L3 | click / event-property | button | role-reminders, engine-module:scheduler / bind | public/reminder-ui.js:225:83 |
-| EVT-0373 | L3 | click / event-property | button | role-config:schedule, role-schedule / bindSleepProfile | public/schedule-ui.js:16:67 |
-| EVT-0374 | L3 | click / event-property | dialog.querySelector('[data-wardrobe-cancel]') | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:78:5 |
-| EVT-0375 | L3 | submit / event-property | dialog.querySelector('form') | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:79:5 |
-| EVT-0376 | L3 | click / event-property | pick | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:119:5 |
-| EVT-0377 | L3 | change / event-property | file | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:120:5 |
-| EVT-0378 | L3 | click / event-property | recognize | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:134:5 |
-| EVT-0379 | L3 | click / event-property | b | role-config:schedule, role-schedule / bind | public/schedule-ui.js:166:181 |
-| EVT-0380 | L3 | click / event-property | b | role-config:schedule, role-schedule / bind | public/schedule-ui.js:166:561 |
-| EVT-0381 | L3 | input / event-property | day | role-config:schedule, role-schedule / bind | public/schedule-ui.js:172:7 |
-| EVT-0382 | L3 | submit / event-property | history | role-config:schedule, role-schedule / bind | public/schedule-ui.js:173:7 |
-| EVT-0383 | L3 | submit / event-property | profile | role-config:schedule, role-schedule / bind | public/schedule-ui.js:175:70 |
-| EVT-0384 | L3 | submit / event-property | settings | role-config:schedule, role-schedule / bind | public/schedule-ui.js:175:335 |
-| EVT-0385 | L3 | input / event-property | form.elements.day | role-config:schedule, role-schedule / bindInline | public/schedule-ui.js:188:5 |
-| EVT-0386 | L3 | submit / event-property | form | role-config:schedule, role-schedule / bindInline | public/schedule-ui.js:189:5 |
+| EVT-0373 | L3 | click / event-property | button | role-config:schedule, role-schedule / bindSleepProfile | public/schedule-ui.js:17:67 |
+| EVT-0374 | L3 | click / event-property | dialog.querySelector('[data-wardrobe-cancel]') | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:79:5 |
+| EVT-0375 | L3 | submit / event-property | dialog.querySelector('form') | role-config:schedule, role-schedule / openWardrobeModal | public/schedule-ui.js:80:5 |
+| EVT-0376 | L3 | click / event-property | pick | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:120:5 |
+| EVT-0377 | L3 | change / event-property | file | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:121:5 |
+| EVT-0378 | L3 | click / event-property | recognize | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:135:5 |
+| EVT-0379 | L3 | click / event-property | b | role-config:schedule, role-schedule / bind | public/schedule-ui.js:167:181 |
+| EVT-0380 | L3 | click / event-property | b | role-config:schedule, role-schedule / bind | public/schedule-ui.js:167:561 |
+| EVT-0381 | L3 | input / event-property | day | role-config:schedule, role-schedule / bind | public/schedule-ui.js:173:7 |
+| EVT-0382 | L3 | submit / event-property | history | role-config:schedule, role-schedule / bind | public/schedule-ui.js:174:7 |
+| EVT-0383 | L3 | submit / event-property | profile | role-config:schedule, role-schedule / bind | public/schedule-ui.js:176:70 |
+| EVT-0384 | L3 | submit / event-property | settings | role-config:schedule, role-schedule / bind | public/schedule-ui.js:176:335 |
+| EVT-0385 | L3 | input / event-property | form.elements.day | role-config:schedule, role-schedule / bindInline | public/schedule-ui.js:189:5 |
+| EVT-0386 | L3 | submit / event-property | form | role-config:schedule, role-schedule / bindInline | public/schedule-ui.js:190:5 |
 | EVT-0387 | L4 | input / event-listener | form | stickers, role-stickers / openDetail | public/stickers.js:17:32 |
 | EVT-0388 | L4 | click / event-property | button | stickers, role-stickers / openDetail | public/stickers.js:18:15 |
 | EVT-0389 | L4 | click / event-property | button | stickers, role-stickers / bind | public/stickers.js:67:68 |
@@ -5026,8 +5026,8 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | ENU-0035 | 2 | [{"id":"","name":"全部设定"},"<expression>"] | role-personas, role-persona-detail / move | public/personas.js:1139:49 |
 | ENU-0036 | 3 | [1,3,5] | global/shared / rgb | public/phone-frame.js:71:41 |
 | ENU-0037 | 1 | ["<expression>"] | role-reminders, engine-module:scheduler / readSchedule | public/reminder-ui.js:171:79 |
-| ENU-0038 | 4 | ["春","夏","秋","冬"] | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:89:293 |
-| ENU-0039 | 1 | ["<expression>"] | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:91:21 |
+| ENU-0038 | 4 | ["春","夏","秋","冬"] | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:90:293 |
+| ENU-0039 | 1 | ["<expression>"] | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:92:21 |
 | ENU-0040 | 3 | [["all","全部状态"],["success","成功"],["error","失败"]] | engine-usage / pickStatus | public/usage-ui.js:216:48 |
 | ENU-0041 | 2 | [["all","全部用途"],"<expression>"] | engine-usage / pickPurpose | public/usage-ui.js:217:49 |
 | ENU-0042 | 1 | ["<expression>"] | engine-usage / pickPurpose | public/usage-ui.js:217:68 |
@@ -5059,11 +5059,11 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | ENU-0068 | 4 | [{"id":"pipi","label":"对话模型"},{"id":"pipi-voice","label":"语音模型"},{"id":"pipi-image","label":"GPT画图模型"},{"id":"pipi-auxiliary","label":"辅助模型"}] | engine-home, providers / <top-level> | public/model-settings.js:93:9 |
 | ENU-0069 | 6 | ["image","audio","tools","maxContextTokens","maxInputTokens","maxOutputTokens"] | engine-home, providers / mergeDeclarations | public/model-settings.js:178:11 |
 | ENU-0070 | 3 | [{"id":"light","title":"省流模式","sub":"更省额度","strategy":"summary","triggerRatio":0.55,"keepRecentRatio":0.25},{"id":"balanced","title":"均衡推荐","sub":"默认推荐","strategy":"summary","triggerRatio":0.7,"keepRecentRatio":0.3},{"id":"long","title":"长记忆","sub":"留更多原话","strategy":"summary","triggerRatio":0.85,"keepRecentRatio":0.4}] | engine-home, providers / <top-level> | public/model-settings.js:1180:9 |
-| ENU-0071 | 6 | [["today","今天"],["history","历史"],["profile","生活档案"],["wardrobe","衣柜"],["events","事项"],["settings","设置"]] | role-config:schedule, role-schedule / <top-level> | public/schedule-ui.js:10:9 |
-| ENU-0072 | 4 | [{"value":"follow_persona","label":"跟随人设","detail":"顺应人设的作息与世界观，不强制固定睡眠时间"},{"value":"day_normal","label":"正常","detail":"22:00–01:30入睡，06:30–10:00起床"},{"value":"night_owl","label":"夜猫子","detail":"01:30–04:00入睡，09:30–12:30起床"},{"value":"free","label":"自由","detail":"按人设安排，可夜班或白天睡觉"}] | role-config:schedule, role-schedule / <top-level> | public/schedule-ui.js:11:9 |
-| ENU-0073 | 10 | [["identity","身份与生活背景"],["living","居住环境"],["routineWorkday","工作日习惯"],["routineRestday","休息日习惯"],["weeklyFixed","每周固定安排"],["periodic","周期性安排"],["vacations","假期与休假"],["socialCircle","社交圈"],["hobbiesPlaces","爱好与常去场所"],["phoneHabits","使用手机的习惯"]] | role-config:schedule, role-schedule / <top-level> | public/schedule-ui.js:24:9 |
-| ENU-0074 | 3 | [["生活背景",["identity","living"]],["作息与安排",["routineWorkday","routineRestday","phoneHabits","weeklyFixed","periodic","vacations"]],["社交与兴趣",["socialCircle","hobbiesPlaces"]]] | role-config:schedule, role-schedule / <top-level> | public/schedule-ui.js:25:9 |
-| ENU-0075 | 1 | ["<expression>"] | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:108:48 |
+| ENU-0071 | 6 | [["today","今天"],["history","历史"],["profile","生活档案"],["wardrobe","衣柜"],["events","事项"],["settings","设置"]] | role-config:schedule, role-schedule / <top-level> | public/schedule-ui.js:11:9 |
+| ENU-0072 | 4 | [{"value":"follow_persona","label":"跟随人设","detail":"顺应人设的作息与世界观，不强制固定睡眠时间"},{"value":"day_normal","label":"正常","detail":"22:00–01:30入睡，06:30–10:00起床"},{"value":"night_owl","label":"夜猫子","detail":"01:30–04:00入睡，09:30–12:30起床"},{"value":"free","label":"自由","detail":"按人设安排，可夜班或白天睡觉"}] | role-config:schedule, role-schedule / <top-level> | public/schedule-ui.js:12:9 |
+| ENU-0073 | 10 | [["identity","身份与生活背景"],["living","居住环境"],["routineWorkday","工作日习惯"],["routineRestday","休息日习惯"],["weeklyFixed","每周固定安排"],["periodic","周期性安排"],["vacations","假期与休假"],["socialCircle","社交圈"],["hobbiesPlaces","爱好与常去场所"],["phoneHabits","使用手机的习惯"]] | role-config:schedule, role-schedule / <top-level> | public/schedule-ui.js:25:9 |
+| ENU-0074 | 3 | [["生活背景",["identity","living"]],["作息与安排",["routineWorkday","routineRestday","phoneHabits","weeklyFixed","periodic","vacations"]],["社交与兴趣",["socialCircle","hobbiesPlaces"]]] | role-config:schedule, role-schedule / <top-level> | public/schedule-ui.js:26:9 |
+| ENU-0075 | 1 | ["<expression>"] | role-config:schedule, role-schedule / editWardrobe | public/schedule-ui.js:109:48 |
 | ENU-0076 | 1 | [{"value":"full","label":"完整"}] | global/shared / <top-level> | public/skins.js:24:9 |
 | ENU-0077 | 4 | [{"value":"7","label":"7 天"},{"value":"30","label":"30 天"},{"value":"90","label":"90 天"},{"value":"forever","label":"永久"}] | storage / <top-level> | public/storage-ui.js:5:9 |
 | ENU-0078 | 5 | [["all","总用量"],["1","今天"],["7","7天"],["15","15天"],["30","一个月"]] | engine-usage / <top-level> | public/usage-ui.js:5:9 |
@@ -5090,7 +5090,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 ### 明确尚需运行绑定的覆盖缺口
 
 1. 所有 records 当前状态是 STATIC_ONLY；本清单没有把静态枚举写成视觉验收通过。
-2. 416 个模板位置包含动态属性；19 个图标引用含动态名称/索引，需要运行时绑定具体值。
+2. 417 个模板位置包含动态属性；19 个图标引用含动态名称/索引，需要运行时绑定具体值。
 3. 引擎模块真实 ID：waiting, schedule, voice, selfie, outreach, life-moments, memory, segments, actions, compression, caption, scheduler。其中 caption 进入 engine-module 时重定向 engine-home；life-moments/compression 等是否出现在功能入口取决于 registry 的 page 元数据，不能只凭模块存在断言访客能进入。
 4. 好友配置分页：basic、schedule、interaction、memory、stickers、photo、wardrobe、moments；关联世界书是独立选择弹层。实际 roleId 必须取运行夹具 state.roles[].id，禁止凭空填 1/2 后落回主屏误报通过。
 5. CSS 伪元素、系统原生媒体/文件选择界面、原生 Android 设置 UI 不能只靠模板列举证明显示效果；需平台运行。Android 已打包副本本轮不计入 Web 源码总数。
@@ -5228,7 +5228,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/navigation.css | 1314 | 0 | 871d782383677313215137fa6e1a0f9edef3f52476b66a8a34dc36ff806f0d57 |
 | public/network-request.js | 9369 | 0 | 9a31243118937cd7d94615411aba5dd0cd492e2a6db2673b852d206cbfd8a1df |
 | public/personas.css | 26550 | 0 | a16c26c95754f264201f5db4e42586d171147cf12f94d4cda5b926520e0540df |
-| public/personas.js | 76844 | 231 | abf8e74da18d6dc8b229efb0948e65c6c3e3dcf5b6fe7999a553fc703bc6176d |
+| public/personas.js | 76837 | 231 | 061c1f545a396f5c931f3fcc9a5095c530e2b6b0a9f1dc4bdf7f79ffeb7f6c40 |
 | public/phone-frame.css | 4673 | 0 | a42c97d7e5552f950c89af9a36d9c35d7eedad8a14a4fe2f3bd4e8bdc5f38cb4 |
 | public/phone-frame.js | 13324 | 5 | fdee753425c7abad82bc39ceaf132dc5fa4c17d2d87b0104ab8594027570455c |
 | public/picker-sheet.css | 8851 | 0 | e62621f905d0b39d5f84edd0f5a9c70d98424aaef7b23a71b5b3a70b8b5d6432 |
@@ -5236,7 +5236,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/redpacket.css | 6816 | 0 | 3e8513d01a434a9618f791852e434c56363e503f00f7f8e043cbddc0b074bed7 |
 | public/reminder-ui.js | 15554 | 42 | 7e3a6ffd7aced0d8dd63177758188f14bfd4330c7a3ff01fff26249d187d5cf2 |
 | public/schedule-ui.css | 6467 | 0 | 34a4700bb57dd22b8a41a0c0d066b2b9c96c652b6c8727732bb16646c074fb33 |
-| public/schedule-ui.js | 34614 | 151 | 0592c04cec9d117cd140b173e8b751dfd59bb34b7841849b6f32977e1b54c0ab |
+| public/schedule-ui.js | 34816 | 151 | adc0d04e66512597702514dbf87d52d0ccad26be71da9909acb52a384c74f5d7 |
 | public/skins.css | 15372 | 0 | ea8c919296f811d51544c49b32771f742f14812d646a94f74058be547abbff57 |
 | public/skins.js | 5621 | 2 | fd469a079c3e9b24b40915f6bcb83150a1b9f9798359839358061dd31b3f3c87 |
 | public/state-sync.js | 24794 | 0 | b8c9ab9ad6a85429996f4f0c13f4f82ef9192bfa29d2deb75c4c5c0cd50b7e2d |

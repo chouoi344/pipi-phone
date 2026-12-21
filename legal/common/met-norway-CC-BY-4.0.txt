@@ -1,0 +1,13 @@
+Data from MET Norway (Norwegian Meteorological Institute) · CC BY 4.0 / NLOD 2.0
+MET Norway（挪威气象研究所）
+Locationforecast 2.0 compact
+https://developer.yr.no/doc/locationforecast/datamodel/
+https://www.met.no/en/free-meteorological-data/Licensing-and-crediting
+https://creativecommons.org/licenses/by/4.0/
+https://data.norge.no/nlod/en/2.0
+https://developer.yr.no/doc/TermsOfService/
+
+PipiPhone uses CC BY 4.0. Forecast symbols are translated into Chinese,
+times converted to the local time zone, and temperatures grouped by day
+and time of day. The forecasts are cached. MET Norway does not endorse
+this application. Seasonal and AI simulations are not MET Norway data.

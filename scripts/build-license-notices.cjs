@@ -21,6 +21,7 @@ const entries = [
   ['离线缓存 · Dexie', 'legal/common/dexie-4.4.7-NOTICE','legal/common/dexie-4.4.7-LICENSE'],
   ['数据 · Models.dev', 'legal/common/models.dev-MIT.txt'],
   ['数据 · Astronomy Engine', 'legal/common/astronomy-engine-MIT.txt'],
+  ['天气 · MET Norway', 'legal/common/met-norway-CC-BY-4.0.txt'],
   ['数据 · 城市坐标', 'legal/common/pyecharts-coordinates-MIT.txt'],
   ['数据 · 行政区划', 'legal/common/modood-WTFPL-2.0.txt'],
   ['生活引擎 · 拟人生活', 'legal/common/life-NOTICE.txt','legal/common/astrbot_plugin_life-GPL-3.0.txt'],

@@ -18,11 +18,11 @@ test('验收计划覆盖所有设备组合，新增或变更入口必须复核',
 });
 test('关于页保留源码和许可入口，拒绝旧列表、缺失声明或未核对的下载',()=>{
   const cell={key:'classic-320-about',skin:'classic',width:320,label:'about',dir:'pages',engine:'webkit'};
-  const about={source:true,footer:true,inlineCredits:false,download:'pipi-phone-licenses.txt',notices:38};
+  const about={source:true,footer:true,inlineCredits:false,download:'pipi-phone-licenses.txt',notices:39};
   const fields=['源代码 项目仓库','下载随包许可'].map(label=>({tag:'a',label,reasons:[],w:54,h:44,hit:true}));
   const data={...cell,about,fields,route:'about',issues:[],bars:[],images:[],seams:[]};
   validateCell(cell,data);
-  for(const bad of [{inlineCredits:true},{notices:37},{download:''},{source:false},{footer:false}]){
+  for(const bad of [{inlineCredits:true},{notices:38},{download:''},{source:false},{footer:false}]){
     assert.throws(()=>validateCell(cell,{...data,about:{...about,...bad}}));
   }
   assert.throws(()=>validateCell(cell,{...data,fields:[fields[0]]}),/随包许可不可见/);

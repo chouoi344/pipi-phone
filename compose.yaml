@@ -31,7 +31,10 @@ services:
       SOURCE_URL: "${SOURCE_URL:-}"
       PIPI_SOURCE_URL: "${PIPI_SOURCE_URL:-}"
       PIPI_PRESET_MARKET_URL: "${PIPI_PRESET_MARKET_URL:-}"
-      PIPI_WEATHER_MODE: "${PIPI_WEATHER_MODE:-personal}"
+      # metno 默认使用本地城市坐标与 MET Norway（CC BY 4.0，免 Key），至少缓存 3 小时，失败回退季节模拟。
+      # offline 禁止联网。只有 commercial 使用下方 Open-Meteo 客户密钥。
+      PIPI_WEATHER_MODE: "${PIPI_WEATHER_MODE:-metno}"
+      PIPI_WEATHER_USER_AGENT: "${PIPI_WEATHER_USER_AGENT:-}"
       PIPI_OPEN_METEO_API_KEY: "${PIPI_OPEN_METEO_API_KEY:-}"
       PIPI_VOICE_SOURCE_URL: "${PIPI_VOICE_SOURCE_URL:-}"
       PIPI_IMAGE_SOURCE_URL: "${PIPI_IMAGE_SOURCE_URL:-}"

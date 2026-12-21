@@ -462,11 +462,11 @@ test('B27 C19 local one-time schedules use the configured timezone across midnig
 });
 test('B28 a missing forecast day never borrows another date or its cached temperatures',async()=>{
   const Weather=app('engine/schedule-weather'),day='2026-12-23',next='2026-12-24',now=Date.parse(day+'T02:00:00Z');
-  const requestJson=async()=>({daily:{time:[day],temperature_2m_min:[3],temperature_2m_max:[9],weather_code:[0]},current:{time:day+'T10:00',temperature_2m:8},hourly:{time:[day+'T10:00'],temperature_2m:[8],weather_code:[0],precipitation_probability:[0]}});
+  const requestJson=async()=>Response.json({properties:{timeseries:[{time:new Date(now).toISOString(),data:{instant:{details:{air_temperature:8}},next_1_hours:{summary:{symbol_code:'clearsky_day'}}}}]}});
   const today=await Weather.resolveCityWeather('北京',day,{},'',{now,requestJson});
   assert.equal(today.temp,8);
-  const tomorrow=await Weather.resolveCityWeather('北京',next,{北京:today.cacheEntry.entry},'',{now,requestJson});
-  assert.equal(tomorrow.day,next);assert.equal(tomorrow.source,'unavailable');assert.equal(tomorrow.temp,null);assert.equal(tomorrow.stale,true);
+  const tomorrow=await Weather.resolveCityWeather('北京',next,{[today.cacheEntry.key]:today.cacheEntry.entry},'',{now,requestJson});
+  assert.equal(tomorrow.day,next);assert.equal(tomorrow.source,'seasonal');assert.notEqual(tomorrow.temp,today.temp);assert.equal(tomorrow.stale,false);
 });
 test('schedule current slot and query use live wardrobe, while the earlier slot retains its historical outfit',async()=>{
   const {s,roleId,ctx}=fixture(),at=Date.parse('2026-12-23T02:00:00Z'),d=s.engine.data.schedule;

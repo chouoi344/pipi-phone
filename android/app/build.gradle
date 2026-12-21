@@ -5,9 +5,10 @@ def packagedWeb = new File(projectDir, 'src/main/assets')
 def localAssets = layout.buildDirectory.dir('generated/localAssets')
 def packagedInfo = layout.buildDirectory.dir('generated/phoneInfo')
 def pipiFcm = providers.gradleProperty('pipiFcm').orElse('false').get().toBoolean()
-def localWeatherMode = providers.gradleProperty('pipiLocalWeatherMode').orElse('personal').get()
-if (!(localWeatherMode in ['personal', 'offline'])) {
-    throw new GradleException('Android local weather must be personal or offline. Keep customer credentials on the server.')
+def localWeatherMode = providers.gradleProperty('pipiLocalWeatherMode').orElse('metno').get()
+if (localWeatherMode == 'personal') localWeatherMode = 'metno'
+if (!(localWeatherMode in ['metno', 'offline'])) {
+    throw new GradleException('Android local weather must be metno or offline. Keep customer credentials on the server.')
 }
 def pipiAndroidVersionName = providers.gradleProperty('pipiAndroidVersionName').orElse('0.1.32').get()
 def pipiAndroidVersionCode = providers.gradleProperty('pipiAndroidVersionCode').orElse('34').get().toInteger()

@@ -1,6 +1,6 @@
 {
   "formatVersion": 3,
-  "generatedAt": "2026-12-21T03:31:19.689Z",
+  "generatedAt": "2026-12-21T04:18:06.898Z",
   "projectVersion": "0.16.3",
   "sourceRoot": ".",
   "scope": "Current browser source (public + src/web); Android bundled copies excluded from source totals. Active engine schema metadata and CSS skin coverage audit included.",
@@ -119,7 +119,7 @@
       "L4": 447
     },
     "finiteLiteralMapEnumerations": 82,
-    "templateDynamicAttributeSites": 416,
+    "templateDynamicAttributeSites": 417,
     "runtimeVerifiedRecords": 0,
     "interactionBindingSites": 561,
     "iconMapDefinitions": 105,
@@ -228,7 +228,7 @@
         "file": "public/personas.js",
         "line": 896,
         "column": 5,
-        "offset": 48964
+        "offset": 48961
       }
     },
     {
@@ -1010,7 +1010,7 @@
       "file": "public/personas.js",
       "line": 895,
       "column": 5,
-      "offset": 48898,
+      "offset": 48895,
       "renderer": "render",
       "definitionKind": "branch/set",
       "label": "设定详情",
@@ -1028,7 +1028,7 @@
       "file": "public/personas.js",
       "line": 896,
       "column": 5,
-      "offset": 48964,
+      "offset": 48961,
       "renderer": "render",
       "definitionKind": "branch/set",
       "label": "设定仓库",
@@ -1782,7 +1782,7 @@
         "file": "public/personas.js",
         "line": 423,
         "column": 3,
-        "offset": 25843
+        "offset": 25840
       },
       "style": {
         "file": "public/voice-warehouse.css",
@@ -62938,9 +62938,9 @@
         "button"
       ],
       "selector": "button.rp-city-row.rp-city-custom[name=\"region\"]",
-      "label": "使用自定义地区：「{动态}」 真实小城自动查天气；架空/虚拟地名按设定推演",
+      "label": "使用自定义地区：「{动态}」 已收录城市可查天气，其他地区按设定推演",
       "source": "<button type=\"button\" name=\"region\" value=\"${esc(query)}\" class=\"rp-city-row rp-city-custom\">",
-      "origin": "hits.some(c=>c.name===query)?'': `<button type=\"button\" name=\"region\" value=\"${esc(query)}\" class=\"rp-city-row rp-city-custom\"> <span>使用自定义地区：「${esc(query)}」<small>真实小城自动查天气；架空/虚拟地",
+      "origin": "hits.some(c=>c.name===query)?'': `<button type=\"button\" name=\"region\" value=\"${esc(query)}\" class=\"rp-city-row rp-city-custom\"> <span>使用自定义地区：「${esc(query)}」<small>已收录城市可查天气，其他地区按设",
       "templateMultiplicity": "one-per-render-branch",
       "states": [
         "normal",
@@ -62960,7 +62960,7 @@
       "file": "public/personas.js",
       "line": 400,
       "column": 76,
-      "offset": 24902,
+      "offset": 24899,
       "function": "draw",
       "functionKey": "public/personas.js::draw@23926",
       "routes": [
@@ -62995,9 +62995,9 @@
       "file": "public/personas.js",
       "line": 418,
       "column": 5,
-      "offset": 25642,
+      "offset": 25639,
       "function": "chooseModel",
-      "functionKey": "public/personas.js::chooseModel@25439",
+      "functionKey": "public/personas.js::chooseModel@25436",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -63029,9 +63029,9 @@
       "file": "public/personas.js",
       "line": 428,
       "column": 118,
-      "offset": 26217,
+      "offset": 26214,
       "function": "chooseVoice",
-      "functionKey": "public/personas.js::chooseVoice@25843",
+      "functionKey": "public/personas.js::chooseVoice@25840",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -63063,9 +63063,9 @@
       "file": "public/personas.js",
       "line": 429,
       "column": 118,
-      "offset": 26443,
+      "offset": 26440,
       "function": "chooseVoice",
-      "functionKey": "public/personas.js::chooseVoice@25843",
+      "functionKey": "public/personas.js::chooseVoice@25840",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -63097,9 +63097,9 @@
       "file": "public/personas.js",
       "line": 430,
       "column": 124,
-      "offset": 26692,
+      "offset": 26689,
       "function": "chooseVoice",
-      "functionKey": "public/personas.js::chooseVoice@25843",
+      "functionKey": "public/personas.js::chooseVoice@25840",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -63134,9 +63134,9 @@
       "file": "public/personas.js",
       "line": 437,
       "column": 9,
-      "offset": 27143,
+      "offset": 27140,
       "function": "chooseVoice",
-      "functionKey": "public/personas.js::chooseVoice@25843",
+      "functionKey": "public/personas.js::chooseVoice@25840",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -63171,9 +63171,9 @@
       "file": "public/personas.js",
       "line": 438,
       "column": 9,
-      "offset": 27219,
+      "offset": 27216,
       "function": "chooseVoice",
-      "functionKey": "public/personas.js::chooseVoice@25843",
+      "functionKey": "public/personas.js::chooseVoice@25840",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -63207,9 +63207,9 @@
       "file": "public/personas.js",
       "line": 439,
       "column": 9,
-      "offset": 27274,
+      "offset": 27271,
       "function": "chooseVoice",
-      "functionKey": "public/personas.js::chooseVoice@25843",
+      "functionKey": "public/personas.js::chooseVoice@25840",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -63243,9 +63243,9 @@
       "file": "public/personas.js",
       "line": 440,
       "column": 9,
-      "offset": 27337,
+      "offset": 27334,
       "function": "chooseVoice",
-      "functionKey": "public/personas.js::chooseVoice@25843",
+      "functionKey": "public/personas.js::chooseVoice@25840",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -63278,9 +63278,9 @@
       "file": "public/personas.js",
       "line": 442,
       "column": 9,
-      "offset": 27413,
+      "offset": 27410,
       "function": "chooseVoice",
-      "functionKey": "public/personas.js::chooseVoice@25843",
+      "functionKey": "public/personas.js::chooseVoice@25840",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -63322,9 +63322,9 @@
       "file": "public/personas.js",
       "line": 443,
       "column": 9,
-      "offset": 27573,
+      "offset": 27570,
       "function": "chooseVoice",
-      "functionKey": "public/personas.js::chooseVoice@25843",
+      "functionKey": "public/personas.js::chooseVoice@25840",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -63366,9 +63366,9 @@
       "file": "public/personas.js",
       "line": 444,
       "column": 9,
-      "offset": 27737,
+      "offset": 27734,
       "function": "chooseVoice",
-      "functionKey": "public/personas.js::chooseVoice@25843",
+      "functionKey": "public/personas.js::chooseVoice@25840",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -63404,9 +63404,9 @@
       "file": "public/personas.js",
       "line": 446,
       "column": 9,
-      "offset": 27855,
+      "offset": 27852,
       "function": "chooseVoice",
-      "functionKey": "public/personas.js::chooseVoice@25843",
+      "functionKey": "public/personas.js::chooseVoice@25840",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -63443,9 +63443,9 @@
       "file": "public/personas.js",
       "line": 447,
       "column": 9,
-      "offset": 27946,
+      "offset": 27943,
       "function": "chooseVoice",
-      "functionKey": "public/personas.js::chooseVoice@25843",
+      "functionKey": "public/personas.js::chooseVoice@25840",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -63482,9 +63482,9 @@
       "file": "public/personas.js",
       "line": 449,
       "column": 5,
-      "offset": 28066,
+      "offset": 28063,
       "function": "chooseVoice",
-      "functionKey": "public/personas.js::chooseVoice@25843",
+      "functionKey": "public/personas.js::chooseVoice@25840",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -63511,9 +63511,9 @@
       "file": "public/personas.js",
       "line": 452,
       "column": 5,
-      "offset": 28227,
+      "offset": 28224,
       "function": "chooseVoice",
-      "functionKey": "public/personas.js::chooseVoice@25843",
+      "functionKey": "public/personas.js::chooseVoice@25840",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -63533,9 +63533,9 @@
       "file": "public/personas.js",
       "line": 455,
       "column": 21,
-      "offset": 28455,
+      "offset": 28452,
       "function": "chooseVoice",
-      "functionKey": "public/personas.js::chooseVoice@25843",
+      "functionKey": "public/personas.js::chooseVoice@25840",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -63554,9 +63554,9 @@
       "file": "public/personas.js",
       "line": 457,
       "column": 7,
-      "offset": 28526,
+      "offset": 28523,
       "function": "chooseVoice",
-      "functionKey": "public/personas.js::chooseVoice@25843",
+      "functionKey": "public/personas.js::chooseVoice@25840",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -63575,9 +63575,9 @@
       "file": "public/personas.js",
       "line": 573,
       "column": 17,
-      "offset": 32937,
+      "offset": 32934,
       "function": "renderFilters",
-      "functionKey": "public/personas.js::renderFilters@32150",
+      "functionKey": "public/personas.js::renderFilters@32147",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -63616,9 +63616,9 @@
       "file": "public/personas.js",
       "line": 574,
       "column": 11,
-      "offset": 33057,
+      "offset": 33054,
       "function": "renderFilters",
-      "functionKey": "public/personas.js::renderFilters@32150",
+      "functionKey": "public/personas.js::renderFilters@32147",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -63657,9 +63657,9 @@
       "file": "public/personas.js",
       "line": 577,
       "column": 16,
-      "offset": 33253,
+      "offset": 33250,
       "function": "renderFilters",
-      "functionKey": "public/personas.js::renderFilters@32150",
+      "functionKey": "public/personas.js::renderFilters@32147",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -63698,9 +63698,9 @@
       "file": "public/personas.js",
       "line": 595,
       "column": 17,
-      "offset": 33912,
+      "offset": 33909,
       "function": "draw",
-      "functionKey": "public/personas.js::draw@33658",
+      "functionKey": "public/personas.js::draw@33655",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -63740,9 +63740,9 @@
       "file": "public/personas.js",
       "line": 597,
       "column": 11,
-      "offset": 34155,
+      "offset": 34152,
       "function": "draw",
-      "functionKey": "public/personas.js::draw@33658",
+      "functionKey": "public/personas.js::draw@33655",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -63783,9 +63783,9 @@
       "file": "public/personas.js",
       "line": 602,
       "column": 16,
-      "offset": 34384,
+      "offset": 34381,
       "function": "draw",
-      "functionKey": "public/personas.js::draw@33658",
+      "functionKey": "public/personas.js::draw@33655",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -63825,9 +63825,9 @@
       "file": "public/personas.js",
       "line": 603,
       "column": 101,
-      "offset": 34595,
+      "offset": 34592,
       "function": "draw",
-      "functionKey": "public/personas.js::draw@33658",
+      "functionKey": "public/personas.js::draw@33655",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -63860,9 +63860,9 @@
       "file": "public/personas.js",
       "line": 604,
       "column": 13,
-      "offset": 34691,
+      "offset": 34688,
       "function": "draw",
-      "functionKey": "public/personas.js::draw@33658",
+      "functionKey": "public/personas.js::draw@33655",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -63904,9 +63904,9 @@
       "file": "public/personas.js",
       "line": 627,
       "column": 16,
-      "offset": 35765,
+      "offset": 35762,
       "function": "draw",
-      "functionKey": "public/personas.js::draw@33658",
+      "functionKey": "public/personas.js::draw@33655",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -63946,9 +63946,9 @@
       "file": "public/personas.js",
       "line": 629,
       "column": 36,
-      "offset": 36044,
+      "offset": 36041,
       "function": "draw",
-      "functionKey": "public/personas.js::draw@33658",
+      "functionKey": "public/personas.js::draw@33655",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -63981,9 +63981,9 @@
       "file": "public/personas.js",
       "line": 631,
       "column": 13,
-      "offset": 36163,
+      "offset": 36160,
       "function": "draw",
-      "functionKey": "public/personas.js::draw@33658",
+      "functionKey": "public/personas.js::draw@33655",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64021,9 +64021,9 @@
       "file": "public/personas.js",
       "line": 632,
       "column": 13,
-      "offset": 36330,
+      "offset": 36327,
       "function": "draw",
-      "functionKey": "public/personas.js::draw@33658",
+      "functionKey": "public/personas.js::draw@33655",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64064,9 +64064,9 @@
       "file": "public/personas.js",
       "line": 658,
       "column": 76,
-      "offset": 37592,
+      "offset": 37589,
       "function": "btn.onclick",
-      "functionKey": "public/personas.js::btn.onclick@37389",
+      "functionKey": "public/personas.js::btn.onclick@37386",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64093,9 +64093,9 @@
       "file": "public/personas.js",
       "line": 711,
       "column": 71,
-      "offset": 39579,
+      "offset": 39576,
       "function": "chooseFile",
-      "functionKey": "public/personas.js::chooseFile@39422",
+      "functionKey": "public/personas.js::chooseFile@39419",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64122,9 +64122,9 @@
       "file": "public/personas.js",
       "line": 735,
       "column": 5,
-      "offset": 40470,
+      "offset": 40467,
       "function": "avatarMenu",
-      "functionKey": "public/personas.js::avatarMenu@40417",
+      "functionKey": "public/personas.js::avatarMenu@40414",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64151,9 +64151,9 @@
       "file": "public/personas.js",
       "line": 742,
       "column": 26,
-      "offset": 40837,
+      "offset": 40834,
       "function": "picture",
-      "functionKey": "public/personas.js::picture@40633",
+      "functionKey": "public/personas.js::picture@40630",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64189,9 +64189,9 @@
       "file": "public/personas.js",
       "line": 743,
       "column": 16,
-      "offset": 40906,
+      "offset": 40903,
       "function": "picture",
-      "functionKey": "public/personas.js::picture@40633",
+      "functionKey": "public/personas.js::picture@40630",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64220,9 +64220,9 @@
       "file": "public/personas.js",
       "line": 743,
       "column": 58,
-      "offset": 40948,
+      "offset": 40945,
       "function": "picture",
-      "functionKey": "public/personas.js::picture@40633",
+      "functionKey": "public/personas.js::picture@40630",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64256,9 +64256,9 @@
       "file": "public/personas.js",
       "line": 744,
       "column": 50,
-      "offset": 41042,
+      "offset": 41039,
       "function": "picture",
-      "functionKey": "public/personas.js::picture@40633",
+      "functionKey": "public/personas.js::picture@40630",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64294,9 +64294,9 @@
       "file": "public/personas.js",
       "line": 744,
       "column": 95,
-      "offset": 41087,
+      "offset": 41084,
       "function": "picture",
-      "functionKey": "public/personas.js::picture@40633",
+      "functionKey": "public/personas.js::picture@40630",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64332,9 +64332,9 @@
       "file": "public/personas.js",
       "line": 745,
       "column": 5,
-      "offset": 41146,
+      "offset": 41143,
       "function": "picture",
-      "functionKey": "public/personas.js::picture@40633",
+      "functionKey": "public/personas.js::picture@40630",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64354,9 +64354,9 @@
       "file": "public/personas.js",
       "line": 769,
       "column": 5,
-      "offset": 42466,
+      "offset": 42463,
       "function": "writePrompt",
-      "functionKey": "public/personas.js::writePrompt@42365",
+      "functionKey": "public/personas.js::writePrompt@42362",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64383,9 +64383,9 @@
       "file": "public/personas.js",
       "line": 769,
       "column": 26,
-      "offset": 42487,
+      "offset": 42484,
       "function": "writePrompt",
-      "functionKey": "public/personas.js::writePrompt@42365",
+      "functionKey": "public/personas.js::writePrompt@42362",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64424,9 +64424,9 @@
       "file": "public/personas.js",
       "line": 774,
       "column": 5,
-      "offset": 42857,
+      "offset": 42854,
       "function": "writePrompt",
-      "functionKey": "public/personas.js::writePrompt@42365",
+      "functionKey": "public/personas.js::writePrompt@42362",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64446,9 +64446,9 @@
       "file": "public/personas.js",
       "line": 781,
       "column": 18,
-      "offset": 43214,
+      "offset": 43211,
       "function": "writePrompt",
-      "functionKey": "public/personas.js::writePrompt@42365",
+      "functionKey": "public/personas.js::writePrompt@42362",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64467,9 +64467,9 @@
       "file": "public/personas.js",
       "line": 794,
       "column": 7,
-      "offset": 43885,
+      "offset": 43882,
       "function": "upload.onclick",
-      "functionKey": "public/personas.js::upload.onclick@43421",
+      "functionKey": "public/personas.js::upload.onclick@43418",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64496,9 +64496,9 @@
       "file": "public/personas.js",
       "line": 800,
       "column": 21,
-      "offset": 44138,
+      "offset": 44135,
       "function": "createFriend",
-      "functionKey": "public/personas.js::createFriend@44015",
+      "functionKey": "public/personas.js::createFriend@44012",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64525,9 +64525,9 @@
       "file": "public/personas.js",
       "line": 819,
       "column": 7,
-      "offset": 44970,
+      "offset": 44967,
       "function": "createFriend",
-      "functionKey": "public/personas.js::createFriend@44015",
+      "functionKey": "public/personas.js::createFriend@44012",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64554,9 +64554,9 @@
       "file": "public/personas.js",
       "line": 821,
       "column": 19,
-      "offset": 45191,
+      "offset": 45188,
       "function": "createFriend",
-      "functionKey": "public/personas.js::createFriend@44015",
+      "functionKey": "public/personas.js::createFriend@44012",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64583,9 +64583,9 @@
       "file": "public/personas.js",
       "line": 825,
       "column": 27,
-      "offset": 45324,
+      "offset": 45321,
       "function": "row",
-      "functionKey": "public/personas.js::row@45312",
+      "functionKey": "public/personas.js::row@45309",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64626,9 +64626,9 @@
       "file": "public/personas.js",
       "line": 826,
       "column": 34,
-      "offset": 45517,
+      "offset": 45514,
       "function": "pickForFriend",
-      "functionKey": "public/personas.js::pickForFriend@45258",
+      "functionKey": "public/personas.js::pickForFriend@45255",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64657,9 +64657,9 @@
       "file": "public/personas.js",
       "line": 826,
       "column": 44,
-      "offset": 45527,
+      "offset": 45524,
       "function": "pickForFriend",
-      "functionKey": "public/personas.js::pickForFriend@45258",
+      "functionKey": "public/personas.js::pickForFriend@45255",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64692,9 +64692,9 @@
       "file": "public/personas.js",
       "line": 827,
       "column": 5,
-      "offset": 45673,
+      "offset": 45670,
       "function": "pickForFriend",
-      "functionKey": "public/personas.js::pickForFriend@45258",
+      "functionKey": "public/personas.js::pickForFriend@45255",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64721,9 +64721,9 @@
       "file": "public/personas.js",
       "line": 827,
       "column": 34,
-      "offset": 45702,
+      "offset": 45699,
       "function": "pickForFriend",
-      "functionKey": "public/personas.js::pickForFriend@45258",
+      "functionKey": "public/personas.js::pickForFriend@45255",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64758,9 +64758,9 @@
       "file": "public/personas.js",
       "line": 827,
       "column": 95,
-      "offset": 45763,
+      "offset": 45760,
       "function": "pickForFriend",
-      "functionKey": "public/personas.js::pickForFriend@45258",
+      "functionKey": "public/personas.js::pickForFriend@45255",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64789,9 +64789,9 @@
       "file": "public/personas.js",
       "line": 834,
       "column": 29,
-      "offset": 46128,
+      "offset": 46125,
       "function": "el.onclick",
-      "functionKey": "public/personas.js::el.onclick@45901",
+      "functionKey": "public/personas.js::el.onclick@45898",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64818,9 +64818,9 @@
       "file": "public/personas.js",
       "line": 835,
       "column": 9,
-      "offset": 46158,
+      "offset": 46155,
       "function": "el.onclick",
-      "functionKey": "public/personas.js::el.onclick@45901",
+      "functionKey": "public/personas.js::el.onclick@45898",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64850,9 +64850,9 @@
       "file": "public/personas.js",
       "line": 861,
       "column": 30,
-      "offset": 47321,
+      "offset": 47318,
       "function": "saveEditor",
-      "functionKey": "public/personas.js::saveEditor@47184",
+      "functionKey": "public/personas.js::saveEditor@47181",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64879,9 +64879,9 @@
       "file": "public/personas.js",
       "line": 862,
       "column": 32,
-      "offset": 47373,
+      "offset": 47370,
       "function": "saveEditor",
-      "functionKey": "public/personas.js::saveEditor@47184",
+      "functionKey": "public/personas.js::saveEditor@47181",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64908,9 +64908,9 @@
       "file": "public/personas.js",
       "line": 886,
       "column": 14,
-      "offset": 48534,
+      "offset": 48531,
       "function": "save",
-      "functionKey": "public/personas.js::save@47411",
+      "functionKey": "public/personas.js::save@47408",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64937,9 +64937,9 @@
       "file": "public/personas.js",
       "line": 887,
       "column": 21,
-      "offset": 48590,
+      "offset": 48587,
       "function": "save",
-      "functionKey": "public/personas.js::save@47411",
+      "functionKey": "public/personas.js::save@47408",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64966,9 +64966,9 @@
       "file": "public/personas.js",
       "line": 901,
       "column": 43,
-      "offset": 49238,
+      "offset": 49235,
       "function": "render",
-      "functionKey": "public/personas.js::render@48769",
+      "functionKey": "public/personas.js::render@48766",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -64998,9 +64998,9 @@
       "file": "public/personas.js",
       "line": 902,
       "column": 14,
-      "offset": 49348,
+      "offset": 49345,
       "function": "render",
-      "functionKey": "public/personas.js::render@48769",
+      "functionKey": "public/personas.js::render@48766",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65029,9 +65029,9 @@
       "file": "public/personas.js",
       "line": 904,
       "column": 23,
-      "offset": 49542,
+      "offset": 49539,
       "function": "render",
-      "functionKey": "public/personas.js::render@48769",
+      "functionKey": "public/personas.js::render@48766",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65061,9 +65061,9 @@
       "file": "public/personas.js",
       "line": 905,
       "column": 12,
-      "offset": 49634,
+      "offset": 49631,
       "function": "render",
-      "functionKey": "public/personas.js::render@48769",
+      "functionKey": "public/personas.js::render@48766",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65092,9 +65092,9 @@
       "file": "public/personas.js",
       "line": 905,
       "column": 186,
-      "offset": 49808,
+      "offset": 49805,
       "function": "render",
-      "functionKey": "public/personas.js::render@48769",
+      "functionKey": "public/personas.js::render@48766",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65135,9 +65135,9 @@
       "file": "public/personas.js",
       "line": 913,
       "column": 15,
-      "offset": 50503,
+      "offset": 50500,
       "function": "renderResults",
-      "functionKey": "public/personas.js::renderResults@50007",
+      "functionKey": "public/personas.js::renderResults@50004",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65170,9 +65170,9 @@
       "file": "public/personas.js",
       "line": 914,
       "column": 11,
-      "offset": 50539,
+      "offset": 50536,
       "function": "renderResults",
-      "functionKey": "public/personas.js::renderResults@50007",
+      "functionKey": "public/personas.js::renderResults@50004",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65202,9 +65202,9 @@
       "file": "public/personas.js",
       "line": 914,
       "column": 19,
-      "offset": 50547,
+      "offset": 50544,
       "function": "renderResults",
-      "functionKey": "public/personas.js::renderResults@50007",
+      "functionKey": "public/personas.js::renderResults@50004",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65237,9 +65237,9 @@
       "file": "public/personas.js",
       "line": 914,
       "column": 45,
-      "offset": 50573,
+      "offset": 50570,
       "function": "renderResults",
-      "functionKey": "public/personas.js::renderResults@50007",
+      "functionKey": "public/personas.js::renderResults@50004",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65272,9 +65272,9 @@
       "file": "public/personas.js",
       "line": 914,
       "column": 98,
-      "offset": 50626,
+      "offset": 50623,
       "function": "renderResults",
-      "functionKey": "public/personas.js::renderResults@50007",
+      "functionKey": "public/personas.js::renderResults@50004",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65307,9 +65307,9 @@
       "file": "public/personas.js",
       "line": 915,
       "column": 9,
-      "offset": 51007,
+      "offset": 51004,
       "function": "renderResults",
-      "functionKey": "public/personas.js::renderResults@50007",
+      "functionKey": "public/personas.js::renderResults@50004",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65342,9 +65342,9 @@
       "file": "public/personas.js",
       "line": 915,
       "column": 39,
-      "offset": 51037,
+      "offset": 51034,
       "function": "renderResults",
-      "functionKey": "public/personas.js::renderResults@50007",
+      "functionKey": "public/personas.js::renderResults@50004",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65374,9 +65374,9 @@
       "file": "public/personas.js",
       "line": 916,
       "column": 11,
-      "offset": 51211,
+      "offset": 51208,
       "function": "renderResults",
-      "functionKey": "public/personas.js::renderResults@50007",
+      "functionKey": "public/personas.js::renderResults@50004",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65406,9 +65406,9 @@
       "file": "public/personas.js",
       "line": 919,
       "column": 123,
-      "offset": 51466,
+      "offset": 51463,
       "function": "renderResults",
-      "functionKey": "public/personas.js::renderResults@50007",
+      "functionKey": "public/personas.js::renderResults@50004",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65438,9 +65438,9 @@
       "file": "public/personas.js",
       "line": 919,
       "column": 137,
-      "offset": 51480,
+      "offset": 51477,
       "function": "renderResults",
-      "functionKey": "public/personas.js::renderResults@50007",
+      "functionKey": "public/personas.js::renderResults@50004",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65471,9 +65471,9 @@
       "file": "public/personas.js",
       "line": 919,
       "column": 426,
-      "offset": 51769,
+      "offset": 51766,
       "function": "renderResults",
-      "functionKey": "public/personas.js::renderResults@50007",
+      "functionKey": "public/personas.js::renderResults@50004",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65503,9 +65503,9 @@
       "file": "public/personas.js",
       "line": 919,
       "column": 710,
-      "offset": 52053,
+      "offset": 52050,
       "function": "renderResults",
-      "functionKey": "public/personas.js::renderResults@50007",
+      "functionKey": "public/personas.js::renderResults@50004",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65538,9 +65538,9 @@
       "file": "public/personas.js",
       "line": 919,
       "column": 763,
-      "offset": 52106,
+      "offset": 52103,
       "function": "renderResults",
-      "functionKey": "public/personas.js::renderResults@50007",
+      "functionKey": "public/personas.js::renderResults@50004",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65573,9 +65573,9 @@
       "file": "public/personas.js",
       "line": 919,
       "column": 910,
-      "offset": 52253,
+      "offset": 52250,
       "function": "renderResults",
-      "functionKey": "public/personas.js::renderResults@50007",
+      "functionKey": "public/personas.js::renderResults@50004",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65605,9 +65605,9 @@
       "file": "public/personas.js",
       "line": 986,
       "column": 25,
-      "offset": 55085,
+      "offset": 55082,
       "function": "openMarketActivation",
-      "functionKey": "public/personas.js::openMarketActivation@54862",
+      "functionKey": "public/personas.js::openMarketActivation@54859",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65634,9 +65634,9 @@
       "file": "public/personas.js",
       "line": 988,
       "column": 5,
-      "offset": 55191,
+      "offset": 55188,
       "function": "openMarketActivation",
-      "functionKey": "public/personas.js::openMarketActivation@54862",
+      "functionKey": "public/personas.js::openMarketActivation@54859",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65663,9 +65663,9 @@
       "file": "public/personas.js",
       "line": 988,
       "column": 39,
-      "offset": 55225,
+      "offset": 55222,
       "function": "openMarketActivation",
-      "functionKey": "public/personas.js::openMarketActivation@54862",
+      "functionKey": "public/personas.js::openMarketActivation@54859",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65695,9 +65695,9 @@
       "file": "public/personas.js",
       "line": 989,
       "column": 106,
-      "offset": 55391,
+      "offset": 55388,
       "function": "openMarketActivation",
-      "functionKey": "public/personas.js::openMarketActivation@54862",
+      "functionKey": "public/personas.js::openMarketActivation@54859",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65735,9 +65735,9 @@
       "file": "public/personas.js",
       "line": 990,
       "column": 7,
-      "offset": 55503,
+      "offset": 55500,
       "function": "openMarketActivation",
-      "functionKey": "public/personas.js::openMarketActivation@54862",
+      "functionKey": "public/personas.js::openMarketActivation@54859",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65767,9 +65767,9 @@
       "file": "public/personas.js",
       "line": 991,
       "column": 7,
-      "offset": 55588,
+      "offset": 55585,
       "function": "openMarketActivation",
-      "functionKey": "public/personas.js::openMarketActivation@54862",
+      "functionKey": "public/personas.js::openMarketActivation@54859",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65799,9 +65799,9 @@
       "file": "public/personas.js",
       "line": 991,
       "column": 33,
-      "offset": 55614,
+      "offset": 55611,
       "function": "openMarketActivation",
-      "functionKey": "public/personas.js::openMarketActivation@54862",
+      "functionKey": "public/personas.js::openMarketActivation@54859",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65831,9 +65831,9 @@
       "file": "public/personas.js",
       "line": 991,
       "column": 69,
-      "offset": 55650,
+      "offset": 55647,
       "function": "openMarketActivation",
-      "functionKey": "public/personas.js::openMarketActivation@54862",
+      "functionKey": "public/personas.js::openMarketActivation@54859",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65871,9 +65871,9 @@
       "file": "public/personas.js",
       "line": 1005,
       "column": 7,
-      "offset": 56517,
+      "offset": 56514,
       "function": "openMarketActivation",
-      "functionKey": "public/personas.js::openMarketActivation@54862",
+      "functionKey": "public/personas.js::openMarketActivation@54859",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65900,9 +65900,9 @@
       "file": "public/personas.js",
       "line": 1009,
       "column": 7,
-      "offset": 56699,
+      "offset": 56696,
       "function": "openMarketActivation",
-      "functionKey": "public/personas.js::openMarketActivation@54862",
+      "functionKey": "public/personas.js::openMarketActivation@54859",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65922,9 +65922,9 @@
       "file": "public/personas.js",
       "line": 1011,
       "column": 80,
-      "offset": 56907,
+      "offset": 56904,
       "function": "copyBtn.onclick",
-      "functionKey": "public/personas.js::copyBtn.onclick@56861",
+      "functionKey": "public/personas.js::copyBtn.onclick@56858",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65951,9 +65951,9 @@
       "file": "public/personas.js",
       "line": 1064,
       "column": 28,
-      "offset": 59827,
+      "offset": 59824,
       "function": "el.onclick",
-      "functionKey": "public/personas.js::el.onclick@57805",
+      "functionKey": "public/personas.js::el.onclick@57802",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -65980,9 +65980,9 @@
       "file": "public/personas.js",
       "line": 1084,
       "column": 5,
-      "offset": 60668,
+      "offset": 60665,
       "function": "menu",
-      "functionKey": "public/personas.js::menu@60592",
+      "functionKey": "public/personas.js::menu@60589",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66009,9 +66009,9 @@
       "file": "public/personas.js",
       "line": 1084,
       "column": 134,
-      "offset": 60797,
+      "offset": 60794,
       "function": "run",
-      "functionKey": "public/personas.js::run@60793",
+      "functionKey": "public/personas.js::run@60790",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66038,9 +66038,9 @@
       "file": "public/personas.js",
       "line": 1093,
       "column": 5,
-      "offset": 61561,
+      "offset": 61558,
       "function": "edit",
-      "functionKey": "public/personas.js::edit@61036",
+      "functionKey": "public/personas.js::edit@61033",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66067,9 +66067,9 @@
       "file": "public/personas.js",
       "line": 1093,
       "column": 60,
-      "offset": 61616,
+      "offset": 61613,
       "function": "edit",
-      "functionKey": "public/personas.js::edit@61036",
+      "functionKey": "public/personas.js::edit@61033",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66099,9 +66099,9 @@
       "file": "public/personas.js",
       "line": 1093,
       "column": 86,
-      "offset": 61642,
+      "offset": 61639,
       "function": "edit",
-      "functionKey": "public/personas.js::edit@61036",
+      "functionKey": "public/personas.js::edit@61033",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66131,9 +66131,9 @@
       "file": "public/personas.js",
       "line": 1093,
       "column": 123,
-      "offset": 61679,
+      "offset": 61676,
       "function": "edit",
-      "functionKey": "public/personas.js::edit@61036",
+      "functionKey": "public/personas.js::edit@61033",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66173,9 +66173,9 @@
       "file": "public/personas.js",
       "line": 1093,
       "column": 254,
-      "offset": 61810,
+      "offset": 61807,
       "function": "edit",
-      "functionKey": "public/personas.js::edit@61036",
+      "functionKey": "public/personas.js::edit@61033",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66205,9 +66205,9 @@
       "file": "public/personas.js",
       "line": 1093,
       "column": 291,
-      "offset": 61847,
+      "offset": 61844,
       "function": "edit",
-      "functionKey": "public/personas.js::edit@61036",
+      "functionKey": "public/personas.js::edit@61033",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66244,9 +66244,9 @@
       "file": "public/personas.js",
       "line": 1093,
       "column": 385,
-      "offset": 61941,
+      "offset": 61938,
       "function": "edit",
-      "functionKey": "public/personas.js::edit@61036",
+      "functionKey": "public/personas.js::edit@61033",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66285,9 +66285,9 @@
       "file": "public/personas.js",
       "line": 1093,
       "column": 455,
-      "offset": 62011,
+      "offset": 62008,
       "function": "edit",
-      "functionKey": "public/personas.js::edit@61036",
+      "functionKey": "public/personas.js::edit@61033",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66327,9 +66327,9 @@
       "file": "public/personas.js",
       "line": 1093,
       "column": 618,
-      "offset": 62174,
+      "offset": 62171,
       "function": "edit",
-      "functionKey": "public/personas.js::edit@61036",
+      "functionKey": "public/personas.js::edit@61033",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66363,9 +66363,9 @@
       "file": "public/personas.js",
       "line": 1093,
       "column": 740,
-      "offset": 62296,
+      "offset": 62293,
       "function": "edit",
-      "functionKey": "public/personas.js::edit@61036",
+      "functionKey": "public/personas.js::edit@61033",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66401,9 +66401,9 @@
       "file": "public/personas.js",
       "line": 1096,
       "column": 129,
-      "offset": 62638,
+      "offset": 62635,
       "function": "edit",
-      "functionKey": "public/personas.js::edit@61036",
+      "functionKey": "public/personas.js::edit@61033",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66430,9 +66430,9 @@
       "file": "public/personas.js",
       "line": 1097,
       "column": 133,
-      "offset": 62790,
+      "offset": 62787,
       "function": "edit",
-      "functionKey": "public/personas.js::edit@61036",
+      "functionKey": "public/personas.js::edit@61033",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66459,9 +66459,9 @@
       "file": "public/personas.js",
       "line": 1114,
       "column": 24,
-      "offset": 64357,
+      "offset": 64354,
       "function": "file.onchange",
-      "functionKey": "public/personas.js::file.onchange@63512",
+      "functionKey": "public/personas.js::file.onchange@63509",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66480,9 +66480,9 @@
       "file": "public/personas.js",
       "line": 1114,
       "column": 57,
-      "offset": 64390,
+      "offset": 64387,
       "function": "file.onchange",
-      "functionKey": "public/personas.js::file.onchange@63512",
+      "functionKey": "public/personas.js::file.onchange@63509",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66501,9 +66501,9 @@
       "file": "public/personas.js",
       "line": 1114,
       "column": 166,
-      "offset": 64499,
+      "offset": 64496,
       "function": "file.onchange",
-      "functionKey": "public/personas.js::file.onchange@63512",
+      "functionKey": "public/personas.js::file.onchange@63509",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66539,9 +66539,9 @@
       "file": "public/personas.js",
       "line": 1114,
       "column": 211,
-      "offset": 64544,
+      "offset": 64541,
       "function": "file.onchange",
-      "functionKey": "public/personas.js::file.onchange@63512",
+      "functionKey": "public/personas.js::file.onchange@63509",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66577,9 +66577,9 @@
       "file": "public/personas.js",
       "line": 1118,
       "column": 15,
-      "offset": 65052,
+      "offset": 65049,
       "function": "file.onchange",
-      "functionKey": "public/personas.js::file.onchange@63512",
+      "functionKey": "public/personas.js::file.onchange@63509",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66606,9 +66606,9 @@
       "file": "public/personas.js",
       "line": 1131,
       "column": 5,
-      "offset": 65900,
+      "offset": 65897,
       "function": "createFolder",
-      "functionKey": "public/personas.js::createFolder@65870",
+      "functionKey": "public/personas.js::createFolder@65867",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66638,9 +66638,9 @@
       "file": "public/personas.js",
       "line": 1131,
       "column": 20,
-      "offset": 65915,
+      "offset": 65912,
       "function": "createFolder",
-      "functionKey": "public/personas.js::createFolder@65870",
+      "functionKey": "public/personas.js::createFolder@65867",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66670,9 +66670,9 @@
       "file": "public/personas.js",
       "line": 1131,
       "column": 46,
-      "offset": 65941,
+      "offset": 65938,
       "function": "createFolder",
-      "functionKey": "public/personas.js::createFolder@65870",
+      "functionKey": "public/personas.js::createFolder@65867",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66702,9 +66702,9 @@
       "file": "public/personas.js",
       "line": 1131,
       "column": 84,
-      "offset": 65979,
+      "offset": 65976,
       "function": "createFolder",
-      "functionKey": "public/personas.js::createFolder@65870",
+      "functionKey": "public/personas.js::createFolder@65867",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66742,9 +66742,9 @@
       "file": "public/personas.js",
       "line": 1135,
       "column": 5,
-      "offset": 66221,
+      "offset": 66218,
       "function": "folderMenu",
-      "functionKey": "public/personas.js::folderMenu@66138",
+      "functionKey": "public/personas.js::folderMenu@66135",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66771,9 +66771,9 @@
       "file": "public/personas.js",
       "line": 1135,
       "column": 69,
-      "offset": 66285,
+      "offset": 66282,
       "function": "run",
-      "functionKey": "public/personas.js::run@66281",
+      "functionKey": "public/personas.js::run@66278",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66800,9 +66800,9 @@
       "file": "public/personas.js",
       "line": 1139,
       "column": 5,
-      "offset": 66500,
+      "offset": 66497,
       "function": "move",
-      "functionKey": "public/personas.js::move@66424",
+      "functionKey": "public/personas.js::move@66421",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66832,9 +66832,9 @@
       "file": "public/personas.js",
       "line": 1139,
       "column": 19,
-      "offset": 66514,
+      "offset": 66511,
       "function": "move",
-      "functionKey": "public/personas.js::move@66424",
+      "functionKey": "public/personas.js::move@66421",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66867,9 +66867,9 @@
       "file": "public/personas.js",
       "line": 1139,
       "column": 172,
-      "offset": 66667,
+      "offset": 66664,
       "function": "move",
-      "functionKey": "public/personas.js::move@66424",
+      "functionKey": "public/personas.js::move@66421",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66909,9 +66909,9 @@
       "file": "public/personas.js",
       "line": 1146,
       "column": 11,
-      "offset": 67169,
+      "offset": 67166,
       "function": "bindFriends",
-      "functionKey": "public/personas.js::bindFriends@66929",
+      "functionKey": "public/personas.js::bindFriends@66926",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66944,9 +66944,9 @@
       "file": "public/personas.js",
       "line": 1146,
       "column": 101,
-      "offset": 67259,
+      "offset": 67256,
       "function": "bindFriends",
-      "functionKey": "public/personas.js::bindFriends@66929",
+      "functionKey": "public/personas.js::bindFriends@66926",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -66986,9 +66986,9 @@
       "file": "public/personas.js",
       "line": 1146,
       "column": 208,
-      "offset": 67366,
+      "offset": 67363,
       "function": "bindFriends",
-      "functionKey": "public/personas.js::bindFriends@66929",
+      "functionKey": "public/personas.js::bindFriends@66926",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -67017,9 +67017,9 @@
       "file": "public/personas.js",
       "line": 1161,
       "column": 5,
-      "offset": 68212,
+      "offset": 68209,
       "function": "bindFriends",
-      "functionKey": "public/personas.js::bindFriends@66929",
+      "functionKey": "public/personas.js::bindFriends@66926",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -67046,9 +67046,9 @@
       "file": "public/personas.js",
       "line": 1162,
       "column": 5,
-      "offset": 68358,
+      "offset": 68355,
       "function": "bindFriends",
-      "functionKey": "public/personas.js::bindFriends@66929",
+      "functionKey": "public/personas.js::bindFriends@66926",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -67068,9 +67068,9 @@
       "file": "public/personas.js",
       "line": 1167,
       "column": 18,
-      "offset": 68599,
+      "offset": 68596,
       "function": "editRolePrompt",
-      "functionKey": "public/personas.js::editRolePrompt@68468",
+      "functionKey": "public/personas.js::editRolePrompt@68465",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -67100,9 +67100,9 @@
       "file": "public/personas.js",
       "line": 1168,
       "column": 5,
-      "offset": 68750,
+      "offset": 68747,
       "function": "editRolePrompt",
-      "functionKey": "public/personas.js::editRolePrompt@68468",
+      "functionKey": "public/personas.js::editRolePrompt@68465",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -67129,9 +67129,9 @@
       "file": "public/personas.js",
       "line": 1168,
       "column": 75,
-      "offset": 68820,
+      "offset": 68817,
       "function": "editRolePrompt",
-      "functionKey": "public/personas.js::editRolePrompt@68468",
+      "functionKey": "public/personas.js::editRolePrompt@68465",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -67162,9 +67162,9 @@
       "file": "public/personas.js",
       "line": 1168,
       "column": 155,
-      "offset": 68900,
+      "offset": 68897,
       "function": "editRolePrompt",
-      "functionKey": "public/personas.js::editRolePrompt@68468",
+      "functionKey": "public/personas.js::editRolePrompt@68465",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -67194,9 +67194,9 @@
       "file": "public/personas.js",
       "line": 1168,
       "column": 192,
-      "offset": 68937,
+      "offset": 68934,
       "function": "editRolePrompt",
-      "functionKey": "public/personas.js::editRolePrompt@68468",
+      "functionKey": "public/personas.js::editRolePrompt@68465",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -67235,9 +67235,9 @@
       "file": "public/personas.js",
       "line": 1171,
       "column": 7,
-      "offset": 69286,
+      "offset": 69283,
       "function": "editRolePrompt",
-      "functionKey": "public/personas.js::editRolePrompt@68468",
+      "functionKey": "public/personas.js::editRolePrompt@68465",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -67264,9 +67264,9 @@
       "file": "public/personas.js",
       "line": 1174,
       "column": 5,
-      "offset": 69430,
+      "offset": 69427,
       "function": "editRolePrompt",
-      "functionKey": "public/personas.js::editRolePrompt@68468",
+      "functionKey": "public/personas.js::editRolePrompt@68465",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -67286,9 +67286,9 @@
       "file": "public/personas.js",
       "line": 1175,
       "column": 5,
-      "offset": 69476,
+      "offset": 69473,
       "function": "editRolePrompt",
-      "functionKey": "public/personas.js::editRolePrompt@68468",
+      "functionKey": "public/personas.js::editRolePrompt@68465",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -69573,9 +69573,9 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 8,
+      "line": 9,
       "column": 70,
-      "offset": 346,
+      "offset": 420,
       "function": "weatherCredit",
       "functionKey": "public/schedule-ui.js::weatherCredit@162",
       "routes": [
@@ -69584,7 +69584,7 @@
       ],
       "tag": "a",
       "attributes": {
-        "href": "https://open-meteo.com/",
+        "href": "EXPR",
         "target": "_blank",
         "rel": "noopener noreferrer"
       },
@@ -69592,9 +69592,9 @@
         "button"
       ],
       "selector": "a",
-      "label": "Open-Meteo",
-      "source": "<a href=\"https://open-meteo.com/\" target=\"_blank\" rel=\"noopener noreferrer\">",
-      "origin": "return '<small class=\"weather-source-credit\" aria-label=\"天气数据来源\"><a href=\"https://open-meteo.com/\" target=\"_blank\" rel=\"noopener noreferrer\">Open-Meteo</a> · <a href=\"https://creat",
+      "label": "{动态}",
+      "source": "<a href=\"'+(met?'https://www.met.no/en/free-meteorological-data/Licensing-and-crediting':'https://open-meteo.com/')+'\" target=\"_blank\" rel=\"noopener noreferrer\">",
+      "origin": "concatenated-expression: '<small class=\"weather-source-credit\" aria-label=\"天气数据来源\"><a href=\"'+(met?'https://www.met.no/en/free-meteorological-data/Licensing-and-crediting':'https://open-meteo.com/')+'\" tar",
       "templateMultiplicity": "one-per-render-branch",
       "states": [
         "normal",
@@ -69606,15 +69606,15 @@
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
       "id": "DOM-01070",
-      "reviewKey": "e50a1bad6eb0a83b5602eef0",
+      "reviewKey": "a9a3da5d2224b7ae3833e174",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 8,
-      "column": 163,
-      "offset": 439,
+      "line": 9,
+      "column": 273,
+      "offset": 623,
       "function": "weatherCredit",
       "functionKey": "public/schedule-ui.js::weatherCredit@162",
       "routes": [
@@ -69633,7 +69633,7 @@
       "selector": "a",
       "label": "CC BY 4.0",
       "source": "<a href=\"https://creativecommons.org/licenses/by/4.0/\" target=\"_blank\" rel=\"noopener noreferrer\">",
-      "origin": "return '<small class=\"weather-source-credit\" aria-label=\"天气数据来源\"><a href=\"https://open-meteo.com/\" target=\"_blank\" rel=\"noopener noreferrer\">Open-Meteo</a> · <a href=\"https://creat",
+      "origin": "concatenated-expression: '<small class=\"weather-source-credit\" aria-label=\"天气数据来源\"><a href=\"'+(met?'https://www.met.no/en/free-meteorological-data/Licensing-and-crediting':'https://open-meteo.com/')+'\" tar",
       "templateMultiplicity": "one-per-render-branch",
       "states": [
         "normal",
@@ -69651,11 +69651,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 13,
+      "line": 14,
       "column": 83,
-      "offset": 1104,
+      "offset": 1288,
       "function": "renderSleepProfile",
-      "functionKey": "public/schedule-ui.js::renderSleepProfile@967",
+      "functionKey": "public/schedule-ui.js::renderSleepProfile@1151",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -69692,11 +69692,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 13,
+      "line": 14,
       "column": 177,
-      "offset": 1198,
+      "offset": 1382,
       "function": "renderSleepProfile",
-      "functionKey": "public/schedule-ui.js::renderSleepProfile@967",
+      "functionKey": "public/schedule-ui.js::renderSleepProfile@1151",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -69733,11 +69733,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 18,
+      "line": 19,
       "column": 7,
-      "offset": 1709,
+      "offset": 1893,
       "function": "button.onclick",
-      "functionKey": "public/schedule-ui.js::button.onclick@1597",
+      "functionKey": "public/schedule-ui.js::button.onclick@1781",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -69767,11 +69767,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 31,
+      "line": 32,
       "column": 33,
-      "offset": 2728,
+      "offset": 2912,
       "function": "dateTime",
-      "functionKey": "public/schedule-ui.js::dateTime@2713",
+      "functionKey": "public/schedule-ui.js::dateTime@2897",
       "routes": [
         "profile"
       ],
@@ -69796,11 +69796,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 32,
+      "line": 33,
       "column": 18,
-      "offset": 2810,
+      "offset": 2994,
       "function": "note",
-      "functionKey": "public/schedule-ui.js::note@2806",
+      "functionKey": "public/schedule-ui.js::note@2990",
       "routes": [
         "profile"
       ],
@@ -69827,11 +69827,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 33,
+      "line": 34,
       "column": 47,
-      "offset": 2891,
+      "offset": 3075,
       "function": "button",
-      "functionKey": "public/schedule-ui.js::button@2860",
+      "functionKey": "public/schedule-ui.js::button@3044",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -69866,11 +69866,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 34,
+      "line": 35,
       "column": 90,
-      "offset": 3126,
+      "offset": 3310,
       "function": "input",
-      "functionKey": "public/schedule-ui.js::input@3051",
+      "functionKey": "public/schedule-ui.js::input@3235",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -69898,11 +69898,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 34,
+      "line": 35,
       "column": 175,
-      "offset": 3211,
+      "offset": 3395,
       "function": "input",
-      "functionKey": "public/schedule-ui.js::input@3051",
+      "functionKey": "public/schedule-ui.js::input@3235",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -69930,11 +69930,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 34,
+      "line": 35,
       "column": 201,
-      "offset": 3237,
+      "offset": 3421,
       "function": "input",
-      "functionKey": "public/schedule-ui.js::input@3051",
+      "functionKey": "public/schedule-ui.js::input@3235",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -69962,11 +69962,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 34,
+      "line": 35,
       "column": 266,
-      "offset": 3302,
+      "offset": 3486,
       "function": "input",
-      "functionKey": "public/schedule-ui.js::input@3051",
+      "functionKey": "public/schedule-ui.js::input@3235",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -70000,11 +70000,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 34,
+      "line": 35,
       "column": 379,
-      "offset": 3415,
+      "offset": 3599,
       "function": "input",
-      "functionKey": "public/schedule-ui.js::input@3051",
+      "functionKey": "public/schedule-ui.js::input@3235",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -70040,11 +70040,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 35,
+      "line": 36,
       "column": 42,
-      "offset": 3535,
+      "offset": 3719,
       "function": "select",
-      "functionKey": "public/schedule-ui.js::select@3509",
+      "functionKey": "public/schedule-ui.js::select@3693",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -70072,11 +70072,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 36,
+      "line": 37,
       "column": 85,
-      "offset": 3671,
+      "offset": 3855,
       "function": "check",
-      "functionKey": "public/schedule-ui.js::check@3601",
+      "functionKey": "public/schedule-ui.js::check@3785",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -70118,11 +70118,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 38,
+      "line": 39,
       "column": 42,
-      "offset": 3964,
+      "offset": 4148,
       "function": "image",
-      "functionKey": "public/schedule-ui.js::image@3925",
+      "functionKey": "public/schedule-ui.js::image@4109",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -70155,11 +70155,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 54,
+      "line": 55,
       "column": 25,
-      "offset": 5916,
+      "offset": 6100,
       "function": "slots",
-      "functionKey": "public/schedule-ui.js::slots@5333",
+      "functionKey": "public/schedule-ui.js::slots@5517",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -70190,11 +70190,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 54,
+      "line": 55,
       "column": 666,
-      "offset": 6557,
+      "offset": 6741,
       "function": "slots",
-      "functionKey": "public/schedule-ui.js::slots@5333",
+      "functionKey": "public/schedule-ui.js::slots@5517",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -70225,11 +70225,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 56,
+      "line": 57,
       "column": 22,
-      "offset": 7189,
+      "offset": 7391,
       "function": "planBody",
-      "functionKey": "public/schedule-ui.js::planBody@6698",
+      "functionKey": "public/schedule-ui.js::planBody@6882",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -70260,11 +70260,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 57,
+      "line": 58,
       "column": 62,
-      "offset": 7714,
+      "offset": 7916,
       "function": "planBody",
-      "functionKey": "public/schedule-ui.js::planBody@6698",
+      "functionKey": "public/schedule-ui.js::planBody@6882",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -70295,11 +70295,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 58,
+      "line": 59,
       "column": 31,
-      "offset": 7944,
+      "offset": 8146,
       "function": "planBody",
-      "functionKey": "public/schedule-ui.js::planBody@6698",
+      "functionKey": "public/schedule-ui.js::planBody@6882",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -70330,11 +70330,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 59,
+      "line": 60,
       "column": 424,
-      "offset": 8633,
+      "offset": 8835,
       "function": "planBody",
-      "functionKey": "public/schedule-ui.js::planBody@6698",
+      "functionKey": "public/schedule-ui.js::planBody@6882",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -70362,11 +70362,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 61,
+      "line": 62,
       "column": 50,
-      "offset": 9094,
+      "offset": 9296,
       "function": "planBody",
-      "functionKey": "public/schedule-ui.js::planBody@6698",
+      "functionKey": "public/schedule-ui.js::planBody@6882",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -70397,11 +70397,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 61,
+      "line": 62,
       "column": 312,
-      "offset": 9356,
+      "offset": 9558,
       "function": "planBody",
-      "functionKey": "public/schedule-ui.js::planBody@6698",
+      "functionKey": "public/schedule-ui.js::planBody@6882",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -70432,11 +70432,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 61,
+      "line": 62,
       "column": 345,
-      "offset": 9389,
+      "offset": 9591,
       "function": "planBody",
-      "functionKey": "public/schedule-ui.js::planBody@6698",
+      "functionKey": "public/schedule-ui.js::planBody@6882",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -70467,11 +70467,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 61,
+      "line": 62,
       "column": 458,
-      "offset": 9502,
+      "offset": 9704,
       "function": "planBody",
-      "functionKey": "public/schedule-ui.js::planBody@6698",
+      "functionKey": "public/schedule-ui.js::planBody@6882",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -70499,11 +70499,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 61,
+      "line": 62,
       "column": 516,
-      "offset": 9560,
+      "offset": 9762,
       "function": "planBody",
-      "functionKey": "public/schedule-ui.js::planBody@6698",
+      "functionKey": "public/schedule-ui.js::planBody@6882",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -70531,11 +70531,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 61,
+      "line": 62,
       "column": 610,
-      "offset": 9654,
+      "offset": 9856,
       "function": "planBody",
-      "functionKey": "public/schedule-ui.js::planBody@6698",
+      "functionKey": "public/schedule-ui.js::planBody@6882",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -70566,11 +70566,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 61,
+      "line": 62,
       "column": 657,
-      "offset": 9701,
+      "offset": 9903,
       "function": "planBody",
-      "functionKey": "public/schedule-ui.js::planBody@6698",
+      "functionKey": "public/schedule-ui.js::planBody@6882",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -70601,11 +70601,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 63,
+      "line": 64,
       "column": 135,
-      "offset": 9910,
+      "offset": 10112,
       "function": "profileBody",
-      "functionKey": "public/schedule-ui.js::profileBody@9778",
+      "functionKey": "public/schedule-ui.js::profileBody@9980",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -70636,11 +70636,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 63,
+      "line": 64,
       "column": 163,
-      "offset": 9938,
+      "offset": 10140,
       "function": "profileBody",
-      "functionKey": "public/schedule-ui.js::profileBody@9778",
+      "functionKey": "public/schedule-ui.js::profileBody@9980",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -70667,11 +70667,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 63,
+      "line": 64,
       "column": 284,
-      "offset": 10059,
+      "offset": 10261,
       "function": "profileBody",
-      "functionKey": "public/schedule-ui.js::profileBody@9778",
+      "functionKey": "public/schedule-ui.js::profileBody@9980",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -70703,11 +70703,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 63,
+      "line": 64,
       "column": 355,
-      "offset": 10130,
+      "offset": 10332,
       "function": "profileBody",
-      "functionKey": "public/schedule-ui.js::profileBody@9778",
+      "functionKey": "public/schedule-ui.js::profileBody@9980",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -70738,11 +70738,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 63,
+      "line": 64,
       "column": 418,
-      "offset": 10193,
+      "offset": 10395,
       "function": "profileBody",
-      "functionKey": "public/schedule-ui.js::profileBody@9778",
+      "functionKey": "public/schedule-ui.js::profileBody@9980",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -70770,11 +70770,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 63,
+      "line": 64,
       "column": 625,
-      "offset": 10400,
+      "offset": 10602,
       "function": "profileBody",
-      "functionKey": "public/schedule-ui.js::profileBody@9778",
+      "functionKey": "public/schedule-ui.js::profileBody@9980",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -70806,11 +70806,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 63,
+      "line": 64,
       "column": 703,
-      "offset": 10478,
+      "offset": 10680,
       "function": "profileBody",
-      "functionKey": "public/schedule-ui.js::profileBody@9778",
+      "functionKey": "public/schedule-ui.js::profileBody@9980",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -70840,11 +70840,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 63,
+      "line": 64,
       "column": 778,
-      "offset": 10553,
+      "offset": 10755,
       "function": "profileBody",
-      "functionKey": "public/schedule-ui.js::profileBody@9778",
+      "functionKey": "public/schedule-ui.js::profileBody@9980",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -70878,11 +70878,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 64,
+      "line": 65,
       "column": 36,
-      "offset": 10684,
+      "offset": 10886,
       "function": "wardrobeBody",
-      "functionKey": "public/schedule-ui.js::wardrobeBody@10651",
+      "functionKey": "public/schedule-ui.js::wardrobeBody@10853",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -70913,11 +70913,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 64,
+      "line": 65,
       "column": 64,
-      "offset": 10712,
+      "offset": 10914,
       "function": "wardrobeBody",
-      "functionKey": "public/schedule-ui.js::wardrobeBody@10651",
+      "functionKey": "public/schedule-ui.js::wardrobeBody@10853",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -70946,11 +70946,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 64,
+      "line": 65,
       "column": 165,
-      "offset": 10813,
+      "offset": 11015,
       "function": "wardrobeBody",
-      "functionKey": "public/schedule-ui.js::wardrobeBody@10651",
+      "functionKey": "public/schedule-ui.js::wardrobeBody@10853",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -70981,11 +70981,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 64,
+      "line": 65,
       "column": 463,
-      "offset": 11111,
+      "offset": 11313,
       "function": "wardrobeBody",
-      "functionKey": "public/schedule-ui.js::wardrobeBody@10651",
+      "functionKey": "public/schedule-ui.js::wardrobeBody@10853",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71013,11 +71013,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 64,
+      "line": 65,
       "column": 516,
-      "offset": 11164,
+      "offset": 11366,
       "function": "wardrobeBody",
-      "functionKey": "public/schedule-ui.js::wardrobeBody@10651",
+      "functionKey": "public/schedule-ui.js::wardrobeBody@10853",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71045,11 +71045,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 66,
+      "line": 67,
       "column": 53,
-      "offset": 11554,
+      "offset": 11756,
       "function": "eventList",
-      "functionKey": "public/schedule-ui.js::eventList@11504",
+      "functionKey": "public/schedule-ui.js::eventList@11706",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71080,11 +71080,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 66,
+      "line": 67,
       "column": 703,
-      "offset": 12204,
+      "offset": 12406,
       "function": "eventList",
-      "functionKey": "public/schedule-ui.js::eventList@11504",
+      "functionKey": "public/schedule-ui.js::eventList@11706",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71112,11 +71112,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 66,
+      "line": 67,
       "column": 806,
-      "offset": 12307,
+      "offset": 12509,
       "function": "eventList",
-      "functionKey": "public/schedule-ui.js::eventList@11504",
+      "functionKey": "public/schedule-ui.js::eventList@11706",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71144,11 +71144,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 66,
+      "line": 67,
       "column": 854,
-      "offset": 12355,
+      "offset": 12557,
       "function": "eventList",
-      "functionKey": "public/schedule-ui.js::eventList@11504",
+      "functionKey": "public/schedule-ui.js::eventList@11706",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71176,11 +71176,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 66,
+      "line": 67,
       "column": 906,
-      "offset": 12407,
+      "offset": 12609,
       "function": "eventList",
-      "functionKey": "public/schedule-ui.js::eventList@11504",
+      "functionKey": "public/schedule-ui.js::eventList@11706",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71208,11 +71208,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 66,
+      "line": 67,
       "column": 999,
-      "offset": 12500,
+      "offset": 12702,
       "function": "eventList",
-      "functionKey": "public/schedule-ui.js::eventList@11504",
+      "functionKey": "public/schedule-ui.js::eventList@11706",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71240,11 +71240,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 67,
+      "line": 68,
       "column": 34,
-      "offset": 12715,
+      "offset": 12917,
       "function": "eventsBody",
-      "functionKey": "public/schedule-ui.js::eventsBody@12684",
+      "functionKey": "public/schedule-ui.js::eventsBody@12886",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71275,11 +71275,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 67,
+      "line": 68,
       "column": 69,
-      "offset": 12750,
+      "offset": 12952,
       "function": "eventsBody",
-      "functionKey": "public/schedule-ui.js::eventsBody@12684",
+      "functionKey": "public/schedule-ui.js::eventsBody@12886",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71310,11 +71310,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 67,
+      "line": 68,
       "column": 97,
-      "offset": 12778,
+      "offset": 12980,
       "function": "eventsBody",
-      "functionKey": "public/schedule-ui.js::eventsBody@12684",
+      "functionKey": "public/schedule-ui.js::eventsBody@12886",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71341,11 +71341,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 67,
+      "line": 68,
       "column": 169,
-      "offset": 12850,
+      "offset": 13052,
       "function": "eventsBody",
-      "functionKey": "public/schedule-ui.js::eventsBody@12684",
+      "functionKey": "public/schedule-ui.js::eventsBody@12886",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71376,11 +71376,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 67,
+      "line": 68,
       "column": 202,
-      "offset": 12883,
+      "offset": 13085,
       "function": "eventsBody",
-      "functionKey": "public/schedule-ui.js::eventsBody@12684",
+      "functionKey": "public/schedule-ui.js::eventsBody@12886",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71411,11 +71411,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 67,
+      "line": 68,
       "column": 230,
-      "offset": 12911,
+      "offset": 13113,
       "function": "eventsBody",
-      "functionKey": "public/schedule-ui.js::eventsBody@12684",
+      "functionKey": "public/schedule-ui.js::eventsBody@12886",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71442,11 +71442,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 67,
+      "line": 68,
       "column": 305,
-      "offset": 12986,
+      "offset": 13188,
       "function": "eventsBody",
-      "functionKey": "public/schedule-ui.js::eventsBody@12684",
+      "functionKey": "public/schedule-ui.js::eventsBody@12886",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71477,11 +71477,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 67,
+      "line": 68,
       "column": 338,
-      "offset": 13019,
+      "offset": 13221,
       "function": "eventsBody",
-      "functionKey": "public/schedule-ui.js::eventsBody@12684",
+      "functionKey": "public/schedule-ui.js::eventsBody@12886",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71512,11 +71512,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 67,
+      "line": 68,
       "column": 366,
-      "offset": 13047,
+      "offset": 13249,
       "function": "eventsBody",
-      "functionKey": "public/schedule-ui.js::eventsBody@12684",
+      "functionKey": "public/schedule-ui.js::eventsBody@12886",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71543,11 +71543,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 68,
+      "line": 69,
       "column": 59,
-      "offset": 13219,
+      "offset": 13421,
       "function": "settingsBody",
-      "functionKey": "public/schedule-ui.js::settingsBody@13163",
+      "functionKey": "public/schedule-ui.js::settingsBody@13365",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71579,11 +71579,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 68,
+      "line": 69,
       "column": 111,
-      "offset": 13271,
+      "offset": 13473,
       "function": "settingsBody",
-      "functionKey": "public/schedule-ui.js::settingsBody@13163",
+      "functionKey": "public/schedule-ui.js::settingsBody@13365",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71611,11 +71611,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 68,
+      "line": 69,
       "column": 196,
-      "offset": 13356,
+      "offset": 13558,
       "function": "settingsBody",
-      "functionKey": "public/schedule-ui.js::settingsBody@13163",
+      "functionKey": "public/schedule-ui.js::settingsBody@13365",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71643,11 +71643,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 68,
+      "line": 69,
       "column": 254,
-      "offset": 13414,
+      "offset": 13616,
       "function": "settingsBody",
-      "functionKey": "public/schedule-ui.js::settingsBody@13163",
+      "functionKey": "public/schedule-ui.js::settingsBody@13365",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71675,11 +71675,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 68,
+      "line": 69,
       "column": 310,
-      "offset": 13470,
+      "offset": 13672,
       "function": "settingsBody",
-      "functionKey": "public/schedule-ui.js::settingsBody@13163",
+      "functionKey": "public/schedule-ui.js::settingsBody@13365",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71707,11 +71707,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 68,
+      "line": 69,
       "column": 352,
-      "offset": 13512,
+      "offset": 13714,
       "function": "settingsBody",
-      "functionKey": "public/schedule-ui.js::settingsBody@13163",
+      "functionKey": "public/schedule-ui.js::settingsBody@13365",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71739,11 +71739,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 68,
+      "line": 69,
       "column": 414,
-      "offset": 13574,
+      "offset": 13776,
       "function": "settingsBody",
-      "functionKey": "public/schedule-ui.js::settingsBody@13163",
+      "functionKey": "public/schedule-ui.js::settingsBody@13365",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71771,11 +71771,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 68,
+      "line": 69,
       "column": 472,
-      "offset": 13632,
+      "offset": 13834,
       "function": "settingsBody",
-      "functionKey": "public/schedule-ui.js::settingsBody@13163",
+      "functionKey": "public/schedule-ui.js::settingsBody@13365",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71807,11 +71807,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 68,
+      "line": 69,
       "column": 535,
-      "offset": 13695,
+      "offset": 13897,
       "function": "settingsBody",
-      "functionKey": "public/schedule-ui.js::settingsBody@13163",
+      "functionKey": "public/schedule-ui.js::settingsBody@13365",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71842,11 +71842,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 68,
+      "line": 69,
       "column": 563,
-      "offset": 13723,
+      "offset": 13925,
       "function": "settingsBody",
-      "functionKey": "public/schedule-ui.js::settingsBody@13163",
+      "functionKey": "public/schedule-ui.js::settingsBody@13365",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71876,11 +71876,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 68,
+      "line": 69,
       "column": 697,
-      "offset": 13857,
+      "offset": 14059,
       "function": "settingsBody",
-      "functionKey": "public/schedule-ui.js::settingsBody@13163",
+      "functionKey": "public/schedule-ui.js::settingsBody@13365",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71914,11 +71914,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 69,
+      "line": 70,
       "column": 351,
-      "offset": 14302,
+      "offset": 14504,
       "function": "render",
-      "functionKey": "public/schedule-ui.js::render@13954",
+      "functionKey": "public/schedule-ui.js::render@14156",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71949,11 +71949,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 69,
+      "line": 70,
       "column": 379,
-      "offset": 14330,
+      "offset": 14532,
       "function": "render",
-      "functionKey": "public/schedule-ui.js::render@13954",
+      "functionKey": "public/schedule-ui.js::render@14156",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -71982,11 +71982,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 69,
+      "line": 70,
       "column": 433,
-      "offset": 14384,
+      "offset": 14586,
       "function": "render",
-      "functionKey": "public/schedule-ui.js::render@13954",
+      "functionKey": "public/schedule-ui.js::render@14156",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -72013,11 +72013,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 69,
+      "line": 70,
       "column": 569,
-      "offset": 14520,
+      "offset": 14722,
       "function": "render",
-      "functionKey": "public/schedule-ui.js::render@13954",
+      "functionKey": "public/schedule-ui.js::render@14156",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -72050,11 +72050,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 69,
+      "line": 70,
       "column": 652,
-      "offset": 14603,
+      "offset": 14805,
       "function": "render",
-      "functionKey": "public/schedule-ui.js::render@13954",
+      "functionKey": "public/schedule-ui.js::render@14156",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -72081,11 +72081,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 69,
+      "line": 70,
       "column": 737,
-      "offset": 14688,
+      "offset": 14890,
       "function": "render",
-      "functionKey": "public/schedule-ui.js::render@13954",
+      "functionKey": "public/schedule-ui.js::render@14156",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -72112,11 +72112,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 69,
+      "line": 70,
       "column": 815,
-      "offset": 14766,
+      "offset": 14968,
       "function": "render",
-      "functionKey": "public/schedule-ui.js::render@13954",
+      "functionKey": "public/schedule-ui.js::render@14156",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -72148,11 +72148,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 69,
+      "line": 70,
       "column": 866,
-      "offset": 14817,
+      "offset": 15019,
       "function": "render",
-      "functionKey": "public/schedule-ui.js::render@13954",
+      "functionKey": "public/schedule-ui.js::render@14156",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -72182,11 +72182,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 69,
+      "line": 70,
       "column": 923,
-      "offset": 14874,
+      "offset": 15076,
       "function": "render",
-      "functionKey": "public/schedule-ui.js::render@13954",
+      "functionKey": "public/schedule-ui.js::render@14156",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -72220,11 +72220,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 69,
+      "line": 70,
       "column": 1060,
-      "offset": 15011,
+      "offset": 15213,
       "function": "render",
-      "functionKey": "public/schedule-ui.js::render@13954",
+      "functionKey": "public/schedule-ui.js::render@14156",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -72252,11 +72252,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 70,
+      "line": 71,
       "column": 13,
-      "offset": 15336,
+      "offset": 15538,
       "function": "render",
-      "functionKey": "public/schedule-ui.js::render@13954",
+      "functionKey": "public/schedule-ui.js::render@14156",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -72287,11 +72287,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 70,
+      "line": 71,
       "column": 64,
-      "offset": 15387,
+      "offset": 15589,
       "function": "render",
-      "functionKey": "public/schedule-ui.js::render@13954",
+      "functionKey": "public/schedule-ui.js::render@14156",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -72326,11 +72326,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 70,
+      "line": 71,
       "column": 269,
-      "offset": 15592,
+      "offset": 15794,
       "function": "render",
-      "functionKey": "public/schedule-ui.js::render@13954",
+      "functionKey": "public/schedule-ui.js::render@14156",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -72361,11 +72361,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 70,
+      "line": 71,
       "column": 333,
-      "offset": 15656,
+      "offset": 15858,
       "function": "render",
-      "functionKey": "public/schedule-ui.js::render@13954",
+      "functionKey": "public/schedule-ui.js::render@14156",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -72395,11 +72395,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 70,
+      "line": 71,
       "column": 414,
-      "offset": 15737,
+      "offset": 15939,
       "function": "render",
-      "functionKey": "public/schedule-ui.js::render@13954",
+      "functionKey": "public/schedule-ui.js::render@14156",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -72438,11 +72438,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 70,
+      "line": 71,
       "column": 576,
-      "offset": 15899,
+      "offset": 16101,
       "function": "render",
-      "functionKey": "public/schedule-ui.js::render@13954",
+      "functionKey": "public/schedule-ui.js::render@14156",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -72475,11 +72475,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 70,
+      "line": 71,
       "column": 632,
-      "offset": 15955,
+      "offset": 16157,
       "function": "render",
-      "functionKey": "public/schedule-ui.js::render@13954",
+      "functionKey": "public/schedule-ui.js::render@14156",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -72506,11 +72506,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 70,
+      "line": 71,
       "column": 676,
-      "offset": 15999,
+      "offset": 16201,
       "function": "render",
-      "functionKey": "public/schedule-ui.js::render@13954",
+      "functionKey": "public/schedule-ui.js::render@14156",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -72543,11 +72543,11 @@
     {
       "kind": "dom-construction",
       "file": "public/schedule-ui.js",
-      "line": 72,
+      "line": 73,
       "column": 18,
-      "offset": 16137,
+      "offset": 16339,
       "function": "openWardrobeModal",
-      "functionKey": "public/schedule-ui.js::openWardrobeModal@16071",
+      "functionKey": "public/schedule-ui.js::openWardrobeModal@16273",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -72564,11 +72564,11 @@
     {
       "kind": "class-assignment",
       "file": "public/schedule-ui.js",
-      "line": 73,
+      "line": 74,
       "column": 5,
-      "offset": 16210,
+      "offset": 16412,
       "function": "openWardrobeModal",
-      "functionKey": "public/schedule-ui.js::openWardrobeModal@16071",
+      "functionKey": "public/schedule-ui.js::openWardrobeModal@16273",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -72585,11 +72585,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 74,
+      "line": 75,
       "column": 23,
-      "offset": 16317,
+      "offset": 16519,
       "function": "openWardrobeModal",
-      "functionKey": "public/schedule-ui.js::openWardrobeModal@16071",
+      "functionKey": "public/schedule-ui.js::openWardrobeModal@16273",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -72620,11 +72620,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 74,
+      "line": 75,
       "column": 60,
-      "offset": 16354,
+      "offset": 16556,
       "function": "openWardrobeModal",
-      "functionKey": "public/schedule-ui.js::openWardrobeModal@16071",
+      "functionKey": "public/schedule-ui.js::openWardrobeModal@16273",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -72653,11 +72653,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 74,
+      "line": 75,
       "column": 68,
-      "offset": 16362,
+      "offset": 16564,
       "function": "openWardrobeModal",
-      "functionKey": "public/schedule-ui.js::openWardrobeModal@16071",
+      "functionKey": "public/schedule-ui.js::openWardrobeModal@16273",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -72691,11 +72691,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 74,
+      "line": 75,
       "column": 142,
-      "offset": 16436,
+      "offset": 16638,
       "function": "openWardrobeModal",
-      "functionKey": "public/schedule-ui.js::openWardrobeModal@16071",
+      "functionKey": "public/schedule-ui.js::openWardrobeModal@16273",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -72728,11 +72728,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 74,
+      "line": 75,
       "column": 235,
-      "offset": 16529,
+      "offset": 16731,
       "function": "openWardrobeModal",
-      "functionKey": "public/schedule-ui.js::openWardrobeModal@16071",
+      "functionKey": "public/schedule-ui.js::openWardrobeModal@16273",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -72765,11 +72765,11 @@
     {
       "kind": "surface-call",
       "file": "public/schedule-ui.js",
-      "line": 76,
+      "line": 77,
       "column": 9,
-      "offset": 16654,
+      "offset": 16856,
       "function": "openWardrobeModal",
-      "functionKey": "public/schedule-ui.js::openWardrobeModal@16071",
+      "functionKey": "public/schedule-ui.js::openWardrobeModal@16273",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -72794,11 +72794,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 89,
+      "line": 90,
       "column": 50,
-      "offset": 17745,
+      "offset": 17947,
       "function": "editWardrobe",
-      "functionKey": "public/schedule-ui.js::editWardrobe@17511",
+      "functionKey": "public/schedule-ui.js::editWardrobe@17713",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -72828,11 +72828,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 89,
+      "line": 90,
       "column": 146,
-      "offset": 17841,
+      "offset": 18043,
       "function": "editWardrobe",
-      "functionKey": "public/schedule-ui.js::editWardrobe@17511",
+      "functionKey": "public/schedule-ui.js::editWardrobe@17713",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -72861,11 +72861,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 89,
+      "line": 90,
       "column": 235,
-      "offset": 17930,
+      "offset": 18132,
       "function": "editWardrobe",
-      "functionKey": "public/schedule-ui.js::editWardrobe@17511",
+      "functionKey": "public/schedule-ui.js::editWardrobe@17713",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -72896,11 +72896,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 89,
+      "line": 90,
       "column": 326,
-      "offset": 18021,
+      "offset": 18223,
       "function": "editWardrobe",
-      "functionKey": "public/schedule-ui.js::editWardrobe@17511",
+      "functionKey": "public/schedule-ui.js::editWardrobe@17713",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -72938,11 +72938,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 89,
+      "line": 90,
       "column": 516,
-      "offset": 18211,
+      "offset": 18413,
       "function": "editWardrobe",
-      "functionKey": "public/schedule-ui.js::editWardrobe@17511",
+      "functionKey": "public/schedule-ui.js::editWardrobe@17713",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -72969,11 +72969,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 89,
+      "line": 90,
       "column": 547,
-      "offset": 18242,
+      "offset": 18444,
       "function": "editWardrobe",
-      "functionKey": "public/schedule-ui.js::editWardrobe@17511",
+      "functionKey": "public/schedule-ui.js::editWardrobe@17713",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73000,11 +73000,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 89,
+      "line": 90,
       "column": 582,
-      "offset": 18277,
+      "offset": 18479,
       "function": "editWardrobe",
-      "functionKey": "public/schedule-ui.js::editWardrobe@17511",
+      "functionKey": "public/schedule-ui.js::editWardrobe@17713",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73038,11 +73038,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 89,
+      "line": 90,
       "column": 667,
-      "offset": 18362,
+      "offset": 18564,
       "function": "editWardrobe",
-      "functionKey": "public/schedule-ui.js::editWardrobe@17511",
+      "functionKey": "public/schedule-ui.js::editWardrobe@17713",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73079,11 +73079,11 @@
     {
       "kind": "surface-call",
       "file": "public/schedule-ui.js",
-      "line": 102,
+      "line": 103,
       "column": 7,
-      "offset": 19247,
+      "offset": 19449,
       "function": "editWardrobe",
-      "functionKey": "public/schedule-ui.js::editWardrobe@17511",
+      "functionKey": "public/schedule-ui.js::editWardrobe@17713",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73108,11 +73108,11 @@
     {
       "kind": "surface-call",
       "file": "public/schedule-ui.js",
-      "line": 152,
+      "line": 153,
       "column": 5,
-      "offset": 22244,
+      "offset": 22446,
       "function": "editMatter",
-      "functionKey": "public/schedule-ui.js::editMatter@22116",
+      "functionKey": "public/schedule-ui.js::editMatter@22318",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73137,11 +73137,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 152,
+      "line": 153,
       "column": 94,
-      "offset": 22333,
+      "offset": 22535,
       "function": "editMatter",
-      "functionKey": "public/schedule-ui.js::editMatter@22116",
+      "functionKey": "public/schedule-ui.js::editMatter@22318",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73171,11 +73171,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 152,
+      "line": 153,
       "column": 173,
-      "offset": 22412,
+      "offset": 22614,
       "function": "editMatter",
-      "functionKey": "public/schedule-ui.js::editMatter@22116",
+      "functionKey": "public/schedule-ui.js::editMatter@22318",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73205,11 +73205,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 152,
+      "line": 153,
       "column": 258,
-      "offset": 22497,
+      "offset": 22699,
       "function": "editMatter",
-      "functionKey": "public/schedule-ui.js::editMatter@22116",
+      "functionKey": "public/schedule-ui.js::editMatter@22318",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73239,11 +73239,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 152,
+      "line": 153,
       "column": 352,
-      "offset": 22591,
+      "offset": 22793,
       "function": "editMatter",
-      "functionKey": "public/schedule-ui.js::editMatter@22116",
+      "functionKey": "public/schedule-ui.js::editMatter@22318",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73272,11 +73272,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 152,
+      "line": 153,
       "column": 445,
-      "offset": 22684,
+      "offset": 22886,
       "function": "editMatter",
-      "functionKey": "public/schedule-ui.js::editMatter@22116",
+      "functionKey": "public/schedule-ui.js::editMatter@22318",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73306,11 +73306,11 @@
     {
       "kind": "surface-call",
       "file": "public/schedule-ui.js",
-      "line": 155,
+      "line": 156,
       "column": 23,
-      "offset": 23215,
+      "offset": 23417,
       "function": "editMatter",
-      "functionKey": "public/schedule-ui.js::editMatter@22116",
+      "functionKey": "public/schedule-ui.js::editMatter@22318",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73335,11 +73335,11 @@
     {
       "kind": "surface-call",
       "file": "public/schedule-ui.js",
-      "line": 160,
+      "line": 161,
       "column": 5,
-      "offset": 23367,
+      "offset": 23569,
       "function": "editEvent",
-      "functionKey": "public/schedule-ui.js::editEvent@23270",
+      "functionKey": "public/schedule-ui.js::editEvent@23472",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73364,11 +73364,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 160,
+      "line": 161,
       "column": 77,
-      "offset": 23439,
+      "offset": 23641,
       "function": "editEvent",
-      "functionKey": "public/schedule-ui.js::editEvent@23270",
+      "functionKey": "public/schedule-ui.js::editEvent@23472",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73398,11 +73398,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 160,
+      "line": 161,
       "column": 172,
-      "offset": 23534,
+      "offset": 23736,
       "function": "editEvent",
-      "functionKey": "public/schedule-ui.js::editEvent@23270",
+      "functionKey": "public/schedule-ui.js::editEvent@23472",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73432,11 +73432,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 160,
+      "line": 161,
       "column": 259,
-      "offset": 23621,
+      "offset": 23823,
       "function": "editEvent",
-      "functionKey": "public/schedule-ui.js::editEvent@23270",
+      "functionKey": "public/schedule-ui.js::editEvent@23472",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73466,11 +73466,11 @@
     {
       "kind": "surface-call",
       "file": "public/schedule-ui.js",
-      "line": 162,
+      "line": 163,
       "column": 23,
-      "offset": 24150,
+      "offset": 24352,
       "function": "editEvent",
-      "functionKey": "public/schedule-ui.js::editEvent@23270",
+      "functionKey": "public/schedule-ui.js::editEvent@23472",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73495,11 +73495,11 @@
     {
       "kind": "surface-call",
       "file": "public/schedule-ui.js",
-      "line": 165,
+      "line": 166,
       "column": 109,
-      "offset": 24315,
+      "offset": 24517,
       "function": "generate",
-      "functionKey": "public/schedule-ui.js::generate@24209",
+      "functionKey": "public/schedule-ui.js::generate@24411",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73524,11 +73524,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 165,
+      "line": 166,
       "column": 242,
-      "offset": 24448,
+      "offset": 24650,
       "function": "generate",
-      "functionKey": "public/schedule-ui.js::generate@24209",
+      "functionKey": "public/schedule-ui.js::generate@24411",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73558,11 +73558,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 165,
+      "line": 166,
       "column": 315,
-      "offset": 24521,
+      "offset": 24723,
       "function": "generate",
-      "functionKey": "public/schedule-ui.js::generate@24209",
+      "functionKey": "public/schedule-ui.js::generate@24411",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73591,11 +73591,11 @@
     {
       "kind": "surface-call",
       "file": "public/schedule-ui.js",
-      "line": 165,
+      "line": 166,
       "column": 538,
-      "offset": 24744,
+      "offset": 24946,
       "function": "generate",
-      "functionKey": "public/schedule-ui.js::generate@24209",
+      "functionKey": "public/schedule-ui.js::generate@24411",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73620,11 +73620,11 @@
     {
       "kind": "surface-call",
       "file": "public/schedule-ui.js",
-      "line": 166,
+      "line": 167,
       "column": 466,
-      "offset": 25295,
+      "offset": 25497,
       "function": "run",
-      "functionKey": "public/schedule-ui.js::run@25255",
+      "functionKey": "public/schedule-ui.js::run@25457",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73649,11 +73649,11 @@
     {
       "kind": "surface-call",
       "file": "public/schedule-ui.js",
-      "line": 166,
+      "line": 167,
       "column": 1390,
-      "offset": 26219,
+      "offset": 26421,
       "function": "b.onclick",
-      "functionKey": "public/schedule-ui.js::b.onclick@25400",
+      "functionKey": "public/schedule-ui.js::b.onclick@25602",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73678,11 +73678,11 @@
     {
       "kind": "surface-call",
       "file": "public/schedule-ui.js",
-      "line": 166,
+      "line": 167,
       "column": 1498,
-      "offset": 26327,
+      "offset": 26529,
       "function": "b.onclick",
-      "functionKey": "public/schedule-ui.js::b.onclick@25400",
+      "functionKey": "public/schedule-ui.js::b.onclick@25602",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73707,11 +73707,11 @@
     {
       "kind": "surface-call",
       "file": "public/schedule-ui.js",
-      "line": 166,
+      "line": 167,
       "column": 1561,
-      "offset": 26390,
+      "offset": 26592,
       "function": "b.onclick",
-      "functionKey": "public/schedule-ui.js::b.onclick@25400",
+      "functionKey": "public/schedule-ui.js::b.onclick@25602",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73736,11 +73736,11 @@
     {
       "kind": "surface-call",
       "file": "public/schedule-ui.js",
-      "line": 166,
+      "line": 167,
       "column": 1665,
-      "offset": 26494,
+      "offset": 26696,
       "function": "b.onclick",
-      "functionKey": "public/schedule-ui.js::b.onclick@25400",
+      "functionKey": "public/schedule-ui.js::b.onclick@25602",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73765,11 +73765,11 @@
     {
       "kind": "surface-call",
       "file": "public/schedule-ui.js",
-      "line": 166,
+      "line": 167,
       "column": 1747,
-      "offset": 26576,
+      "offset": 26778,
       "function": "b.onclick",
-      "functionKey": "public/schedule-ui.js::b.onclick@25400",
+      "functionKey": "public/schedule-ui.js::b.onclick@25602",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73794,11 +73794,11 @@
     {
       "kind": "surface-call",
       "file": "public/schedule-ui.js",
-      "line": 166,
+      "line": 167,
       "column": 1972,
-      "offset": 26801,
+      "offset": 27003,
       "function": "b.onclick",
-      "functionKey": "public/schedule-ui.js::b.onclick@25400",
+      "functionKey": "public/schedule-ui.js::b.onclick@25602",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73823,11 +73823,11 @@
     {
       "kind": "surface-call",
       "file": "public/schedule-ui.js",
-      "line": 175,
+      "line": 176,
       "column": 241,
-      "offset": 27584,
+      "offset": 27786,
       "function": "profile.onsubmit",
-      "functionKey": "public/schedule-ui.js::profile.onsubmit@27430",
+      "functionKey": "public/schedule-ui.js::profile.onsubmit@27632",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73852,11 +73852,11 @@
     {
       "kind": "surface-call",
       "file": "public/schedule-ui.js",
-      "line": 175,
+      "line": 176,
       "column": 691,
-      "offset": 28034,
+      "offset": 28236,
       "function": "settings.onsubmit",
-      "functionKey": "public/schedule-ui.js::settings.onsubmit@27696",
+      "functionKey": "public/schedule-ui.js::settings.onsubmit@27898",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73881,11 +73881,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 179,
+      "line": 180,
       "column": 35,
-      "offset": 28323,
+      "offset": 28525,
       "function": "fold",
-      "functionKey": "public/schedule-ui.js::fold@28304",
+      "functionKey": "public/schedule-ui.js::fold@28506",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73916,11 +73916,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 179,
+      "line": 180,
       "column": 118,
-      "offset": 28406,
+      "offset": 28608,
       "function": "fold",
-      "functionKey": "public/schedule-ui.js::fold@28304",
+      "functionKey": "public/schedule-ui.js::fold@28506",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73951,11 +73951,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 180,
+      "line": 181,
       "column": 46,
-      "offset": 28501,
+      "offset": 28703,
       "function": "renderInline",
-      "functionKey": "public/schedule-ui.js::renderInline@28159",
+      "functionKey": "public/schedule-ui.js::renderInline@28361",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -73982,11 +73982,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 180,
+      "line": 181,
       "column": 95,
-      "offset": 28550,
+      "offset": 28752,
       "function": "renderInline",
-      "functionKey": "public/schedule-ui.js::renderInline@28159",
+      "functionKey": "public/schedule-ui.js::renderInline@28361",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -74013,11 +74013,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 181,
+      "line": 182,
       "column": 20,
-      "offset": 28712,
+      "offset": 28914,
       "function": "renderInline",
-      "functionKey": "public/schedule-ui.js::renderInline@28159",
+      "functionKey": "public/schedule-ui.js::renderInline@28361",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -74049,11 +74049,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 181,
+      "line": 182,
       "column": 76,
-      "offset": 28768,
+      "offset": 28970,
       "function": "renderInline",
-      "functionKey": "public/schedule-ui.js::renderInline@28159",
+      "functionKey": "public/schedule-ui.js::renderInline@28361",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -74083,11 +74083,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 181,
+      "line": 182,
       "column": 138,
-      "offset": 28830,
+      "offset": 29032,
       "function": "renderInline",
-      "functionKey": "public/schedule-ui.js::renderInline@28159",
+      "functionKey": "public/schedule-ui.js::renderInline@28361",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -74121,11 +74121,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 182,
+      "line": 183,
       "column": 13,
-      "offset": 28992,
+      "offset": 29194,
       "function": "renderInline",
-      "functionKey": "public/schedule-ui.js::renderInline@28159",
+      "functionKey": "public/schedule-ui.js::renderInline@28361",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -74156,11 +74156,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 182,
+      "line": 183,
       "column": 73,
-      "offset": 29052,
+      "offset": 29254,
       "function": "renderInline",
-      "functionKey": "public/schedule-ui.js::renderInline@28159",
+      "functionKey": "public/schedule-ui.js::renderInline@28361",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -74193,11 +74193,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 182,
+      "line": 183,
       "column": 132,
-      "offset": 29111,
+      "offset": 29313,
       "function": "renderInline",
-      "functionKey": "public/schedule-ui.js::renderInline@28159",
+      "functionKey": "public/schedule-ui.js::renderInline@28361",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -74224,11 +74224,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 182,
+      "line": 183,
       "column": 165,
-      "offset": 29144,
+      "offset": 29346,
       "function": "renderInline",
-      "functionKey": "public/schedule-ui.js::renderInline@28159",
+      "functionKey": "public/schedule-ui.js::renderInline@28361",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -74255,11 +74255,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 182,
+      "line": 183,
       "column": 260,
-      "offset": 29239,
+      "offset": 29441,
       "function": "renderInline",
-      "functionKey": "public/schedule-ui.js::renderInline@28159",
+      "functionKey": "public/schedule-ui.js::renderInline@28361",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -74286,11 +74286,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 182,
+      "line": 183,
       "column": 303,
-      "offset": 29282,
+      "offset": 29484,
       "function": "renderInline",
-      "functionKey": "public/schedule-ui.js::renderInline@28159",
+      "functionKey": "public/schedule-ui.js::renderInline@28361",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -74317,11 +74317,11 @@
     {
       "kind": "helper-call",
       "file": "public/schedule-ui.js",
-      "line": 182,
+      "line": 183,
       "column": 345,
-      "offset": 29324,
+      "offset": 29526,
       "function": "renderInline",
-      "functionKey": "public/schedule-ui.js::renderInline@28159",
+      "functionKey": "public/schedule-ui.js::renderInline@28361",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -74348,11 +74348,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 197,
+      "line": 198,
       "column": 15,
-      "offset": 30319,
+      "offset": 30521,
       "function": "row",
-      "functionKey": "public/schedule-ui.js::row@30228",
+      "functionKey": "public/schedule-ui.js::row@30430",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -74383,11 +74383,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 198,
+      "line": 199,
       "column": 9,
-      "offset": 30388,
+      "offset": 30590,
       "function": "row",
-      "functionKey": "public/schedule-ui.js::row@30228",
+      "functionKey": "public/schedule-ui.js::row@30430",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -74418,11 +74418,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 199,
+      "line": 200,
       "column": 9,
-      "offset": 30507,
+      "offset": 30709,
       "function": "row",
-      "functionKey": "public/schedule-ui.js::row@30228",
+      "functionKey": "public/schedule-ui.js::row@30430",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -74460,11 +74460,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 202,
+      "line": 203,
       "column": 53,
-      "offset": 30712,
+      "offset": 30914,
       "function": "renderProfile",
-      "functionKey": "public/schedule-ui.js::renderProfile@30049",
+      "functionKey": "public/schedule-ui.js::renderProfile@30251",
       "routes": [
         "profile"
       ],
@@ -74494,11 +74494,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 205,
+      "line": 206,
       "column": 8,
-      "offset": 30913,
+      "offset": 31115,
       "function": "renderProfile",
-      "functionKey": "public/schedule-ui.js::renderProfile@30049",
+      "functionKey": "public/schedule-ui.js::renderProfile@30251",
       "routes": [
         "profile"
       ],
@@ -74533,11 +74533,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 207,
+      "line": 208,
       "column": 13,
-      "offset": 31175,
+      "offset": 31377,
       "function": "renderProfile",
-      "functionKey": "public/schedule-ui.js::renderProfile@30049",
+      "functionKey": "public/schedule-ui.js::renderProfile@30251",
       "routes": [
         "profile"
       ],
@@ -74568,11 +74568,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 210,
+      "line": 211,
       "column": 7,
-      "offset": 31332,
+      "offset": 31534,
       "function": "renderProfile",
-      "functionKey": "public/schedule-ui.js::renderProfile@30049",
+      "functionKey": "public/schedule-ui.js::renderProfile@30251",
       "routes": [
         "profile"
       ],
@@ -74602,11 +74602,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 211,
+      "line": 212,
       "column": 9,
-      "offset": 31406,
+      "offset": 31608,
       "function": "renderProfile",
-      "functionKey": "public/schedule-ui.js::renderProfile@30049",
+      "functionKey": "public/schedule-ui.js::renderProfile@30251",
       "routes": [
         "profile"
       ],
@@ -74636,11 +74636,11 @@
     {
       "kind": "dom-template",
       "file": "public/schedule-ui.js",
-      "line": 212,
+      "line": 213,
       "column": 14,
-      "offset": 31443,
+      "offset": 31645,
       "function": "renderProfile",
-      "functionKey": "public/schedule-ui.js::renderProfile@30049",
+      "functionKey": "public/schedule-ui.js::renderProfile@30251",
       "routes": [
         "profile"
       ],
@@ -115670,7 +115670,7 @@
       "file": "public/personas.js",
       "line": 402,
       "column": 5,
-      "offset": 25006,
+      "offset": 25003,
       "function": "chooseCity",
       "functionKey": "public/personas.js::chooseCity@22424",
       "routes": [
@@ -115689,7 +115689,7 @@
       "file": "public/personas.js",
       "line": 406,
       "column": 5,
-      "offset": 25142,
+      "offset": 25139,
       "function": "chooseCity",
       "functionKey": "public/personas.js::chooseCity@22424",
       "routes": [
@@ -115708,7 +115708,7 @@
       "file": "public/personas.js",
       "line": 407,
       "column": 5,
-      "offset": 25166,
+      "offset": 25163,
       "function": "chooseCity",
       "functionKey": "public/personas.js::chooseCity@22424",
       "routes": [
@@ -115727,7 +115727,7 @@
       "file": "public/personas.js",
       "line": 412,
       "column": 5,
-      "offset": 25363,
+      "offset": 25360,
       "function": "chooseCity",
       "functionKey": "public/personas.js::chooseCity@22424",
       "routes": [
@@ -115746,9 +115746,9 @@
       "file": "public/personas.js",
       "line": 459,
       "column": 7,
-      "offset": 28607,
+      "offset": 28604,
       "function": "chooseVoice",
-      "functionKey": "public/personas.js::chooseVoice@25843",
+      "functionKey": "public/personas.js::chooseVoice@25840",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -115765,9 +115765,9 @@
       "file": "public/personas.js",
       "line": 582,
       "column": 9,
-      "offset": 33536,
+      "offset": 33533,
       "function": "renderFilters",
-      "functionKey": "public/personas.js::renderFilters@32150",
+      "functionKey": "public/personas.js::renderFilters@32147",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -115784,9 +115784,9 @@
       "file": "public/personas.js",
       "line": 639,
       "column": 9,
-      "offset": 36600,
+      "offset": 36597,
       "function": "draw",
-      "functionKey": "public/personas.js::draw@33658",
+      "functionKey": "public/personas.js::draw@33655",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -115803,9 +115803,9 @@
       "file": "public/personas.js",
       "line": 643,
       "column": 9,
-      "offset": 36760,
+      "offset": 36757,
       "function": "draw",
-      "functionKey": "public/personas.js::draw@33658",
+      "functionKey": "public/personas.js::draw@33655",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -115822,9 +115822,9 @@
       "file": "public/personas.js",
       "line": 649,
       "column": 9,
-      "offset": 37050,
+      "offset": 37047,
       "function": "draw",
-      "functionKey": "public/personas.js::draw@33658",
+      "functionKey": "public/personas.js::draw@33655",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -115841,9 +115841,9 @@
       "file": "public/personas.js",
       "line": 655,
       "column": 9,
-      "offset": 37377,
+      "offset": 37374,
       "function": "draw",
-      "functionKey": "public/personas.js::draw@33658",
+      "functionKey": "public/personas.js::draw@33655",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -115860,9 +115860,9 @@
       "file": "public/personas.js",
       "line": 663,
       "column": 5,
-      "offset": 37648,
+      "offset": 37645,
       "function": "chooseVoice",
-      "functionKey": "public/personas.js::chooseVoice@25843",
+      "functionKey": "public/personas.js::chooseVoice@25840",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -115879,9 +115879,9 @@
       "file": "public/personas.js",
       "line": 680,
       "column": 5,
-      "offset": 38242,
+      "offset": 38239,
       "function": "chooseVoice",
-      "functionKey": "public/personas.js::chooseVoice@25843",
+      "functionKey": "public/personas.js::chooseVoice@25840",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -115898,9 +115898,9 @@
       "file": "public/personas.js",
       "line": 746,
       "column": 14,
-      "offset": 41194,
+      "offset": 41191,
       "function": "picture",
-      "functionKey": "public/personas.js::picture@40633",
+      "functionKey": "public/personas.js::picture@40630",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -115917,9 +115917,9 @@
       "file": "public/personas.js",
       "line": 747,
       "column": 5,
-      "offset": 41323,
+      "offset": 41320,
       "function": "picture",
-      "functionKey": "public/personas.js::picture@40633",
+      "functionKey": "public/personas.js::picture@40630",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -115936,9 +115936,9 @@
       "file": "public/personas.js",
       "line": 748,
       "column": 5,
-      "offset": 41417,
+      "offset": 41414,
       "function": "picture",
-      "functionKey": "public/personas.js::picture@40633",
+      "functionKey": "public/personas.js::picture@40630",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -115955,9 +115955,9 @@
       "file": "public/personas.js",
       "line": 780,
       "column": 13,
-      "offset": 43176,
+      "offset": 43173,
       "function": "writePrompt",
-      "functionKey": "public/personas.js::writePrompt@42365",
+      "functionKey": "public/personas.js::writePrompt@42362",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -115974,9 +115974,9 @@
       "file": "public/personas.js",
       "line": 784,
       "column": 5,
-      "offset": 43406,
+      "offset": 43403,
       "function": "writePrompt",
-      "functionKey": "public/personas.js::writePrompt@42365",
+      "functionKey": "public/personas.js::writePrompt@42362",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -115993,9 +115993,9 @@
       "file": "public/personas.js",
       "line": 828,
       "column": 58,
-      "offset": 45890,
+      "offset": 45887,
       "function": "pickForFriend",
-      "functionKey": "public/personas.js::pickForFriend@45258",
+      "functionKey": "public/personas.js::pickForFriend@45255",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -116012,9 +116012,9 @@
       "file": "public/personas.js",
       "line": 1011,
       "column": 18,
-      "offset": 56845,
+      "offset": 56842,
       "function": "openMarketActivation",
-      "functionKey": "public/personas.js::openMarketActivation@54862",
+      "functionKey": "public/personas.js::openMarketActivation@54859",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -116031,9 +116031,9 @@
       "file": "public/personas.js",
       "line": 1027,
       "column": 76,
-      "offset": 57794,
+      "offset": 57791,
       "function": "wire",
-      "functionKey": "public/personas.js::wire@57734",
+      "functionKey": "public/personas.js::wire@57731",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -116050,9 +116050,9 @@
       "file": "public/personas.js",
       "line": 1078,
       "column": 7,
-      "offset": 60487,
+      "offset": 60484,
       "function": "bind",
-      "functionKey": "public/personas.js::bind@57261",
+      "functionKey": "public/personas.js::bind@57258",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -116069,9 +116069,9 @@
       "file": "public/personas.js",
       "line": 1101,
       "column": 5,
-      "offset": 63271,
+      "offset": 63268,
       "function": "edit",
-      "functionKey": "public/personas.js::edit@61036",
+      "functionKey": "public/personas.js::edit@61033",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -116088,9 +116088,9 @@
       "file": "public/personas.js",
       "line": 1102,
       "column": 5,
-      "offset": 63318,
+      "offset": 63315,
       "function": "edit",
-      "functionKey": "public/personas.js::edit@61036",
+      "functionKey": "public/personas.js::edit@61033",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -116107,9 +116107,9 @@
       "file": "public/personas.js",
       "line": 1103,
       "column": 5,
-      "offset": 63461,
+      "offset": 63458,
       "function": "edit",
-      "functionKey": "public/personas.js::edit@61036",
+      "functionKey": "public/personas.js::edit@61033",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -116126,9 +116126,9 @@
       "file": "public/personas.js",
       "line": 1104,
       "column": 5,
-      "offset": 63498,
+      "offset": 63495,
       "function": "edit",
-      "functionKey": "public/personas.js::edit@61036",
+      "functionKey": "public/personas.js::edit@61033",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -116145,9 +116145,9 @@
       "file": "public/personas.js",
       "line": 1115,
       "column": 11,
-      "offset": 64629,
+      "offset": 64626,
       "function": "file.onchange",
-      "functionKey": "public/personas.js::file.onchange@63512",
+      "functionKey": "public/personas.js::file.onchange@63509",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -116164,9 +116164,9 @@
       "file": "public/personas.js",
       "line": 1116,
       "column": 11,
-      "offset": 64713,
+      "offset": 64710,
       "function": "file.onchange",
-      "functionKey": "public/personas.js::file.onchange@63512",
+      "functionKey": "public/personas.js::file.onchange@63509",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -116183,9 +116183,9 @@
       "file": "public/personas.js",
       "line": 1176,
       "column": 5,
-      "offset": 69522,
+      "offset": 69519,
       "function": "editRolePrompt",
-      "functionKey": "public/personas.js::editRolePrompt@68468",
+      "functionKey": "public/personas.js::editRolePrompt@68465",
       "routes": [
         "role-personas",
         "role-persona-detail"
@@ -116437,11 +116437,11 @@
       "event": "click",
       "target": "button",
       "file": "public/schedule-ui.js",
-      "line": 16,
+      "line": 17,
       "column": 67,
-      "offset": 1582,
+      "offset": 1766,
       "function": "bindSleepProfile",
-      "functionKey": "public/schedule-ui.js::bindSleepProfile@1483",
+      "functionKey": "public/schedule-ui.js::bindSleepProfile@1667",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -116456,11 +116456,11 @@
       "event": "click",
       "target": "dialog.querySelector('[data-wardrobe-cancel]')",
       "file": "public/schedule-ui.js",
-      "line": 78,
+      "line": 79,
       "column": 5,
-      "offset": 16858,
+      "offset": 17060,
       "function": "openWardrobeModal",
-      "functionKey": "public/schedule-ui.js::openWardrobeModal@16071",
+      "functionKey": "public/schedule-ui.js::openWardrobeModal@16273",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -116475,11 +116475,11 @@
       "event": "submit",
       "target": "dialog.querySelector('form')",
       "file": "public/schedule-ui.js",
-      "line": 79,
+      "line": 80,
       "column": 5,
-      "offset": 16945,
+      "offset": 17147,
       "function": "openWardrobeModal",
-      "functionKey": "public/schedule-ui.js::openWardrobeModal@16071",
+      "functionKey": "public/schedule-ui.js::openWardrobeModal@16273",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -116494,11 +116494,11 @@
       "event": "click",
       "target": "pick",
       "file": "public/schedule-ui.js",
-      "line": 119,
+      "line": 120,
       "column": 5,
-      "offset": 20460,
+      "offset": 20662,
       "function": "editWardrobe",
-      "functionKey": "public/schedule-ui.js::editWardrobe@17511",
+      "functionKey": "public/schedule-ui.js::editWardrobe@17713",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -116513,11 +116513,11 @@
       "event": "change",
       "target": "file",
       "file": "public/schedule-ui.js",
-      "line": 120,
+      "line": 121,
       "column": 5,
-      "offset": 20495,
+      "offset": 20697,
       "function": "editWardrobe",
-      "functionKey": "public/schedule-ui.js::editWardrobe@17511",
+      "functionKey": "public/schedule-ui.js::editWardrobe@17713",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -116532,11 +116532,11 @@
       "event": "click",
       "target": "recognize",
       "file": "public/schedule-ui.js",
-      "line": 134,
+      "line": 135,
       "column": 5,
-      "offset": 21247,
+      "offset": 21449,
       "function": "editWardrobe",
-      "functionKey": "public/schedule-ui.js::editWardrobe@17511",
+      "functionKey": "public/schedule-ui.js::editWardrobe@17713",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -116551,11 +116551,11 @@
       "event": "click",
       "target": "b",
       "file": "public/schedule-ui.js",
-      "line": 166,
+      "line": 167,
       "column": 181,
-      "offset": 25010,
+      "offset": 25212,
       "function": "bind",
-      "functionKey": "public/schedule-ui.js::bind@24832",
+      "functionKey": "public/schedule-ui.js::bind@25034",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -116570,11 +116570,11 @@
       "event": "click",
       "target": "b",
       "file": "public/schedule-ui.js",
-      "line": 166,
+      "line": 167,
       "column": 561,
-      "offset": 25390,
+      "offset": 25592,
       "function": "bind",
-      "functionKey": "public/schedule-ui.js::bind@24832",
+      "functionKey": "public/schedule-ui.js::bind@25034",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -116589,11 +116589,11 @@
       "event": "input",
       "target": "day",
       "file": "public/schedule-ui.js",
-      "line": 172,
+      "line": 173,
       "column": 7,
-      "offset": 27159,
+      "offset": 27361,
       "function": "bind",
-      "functionKey": "public/schedule-ui.js::bind@24832",
+      "functionKey": "public/schedule-ui.js::bind@25034",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -116608,11 +116608,11 @@
       "event": "submit",
       "target": "history",
       "file": "public/schedule-ui.js",
-      "line": 173,
+      "line": 174,
       "column": 7,
-      "offset": 27215,
+      "offset": 27417,
       "function": "bind",
-      "functionKey": "public/schedule-ui.js::bind@24832",
+      "functionKey": "public/schedule-ui.js::bind@25034",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -116627,11 +116627,11 @@
       "event": "submit",
       "target": "profile",
       "file": "public/schedule-ui.js",
-      "line": 175,
+      "line": 176,
       "column": 70,
-      "offset": 27413,
+      "offset": 27615,
       "function": "bind",
-      "functionKey": "public/schedule-ui.js::bind@24832",
+      "functionKey": "public/schedule-ui.js::bind@25034",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -116646,11 +116646,11 @@
       "event": "submit",
       "target": "settings",
       "file": "public/schedule-ui.js",
-      "line": 175,
+      "line": 176,
       "column": 335,
-      "offset": 27678,
+      "offset": 27880,
       "function": "bind",
-      "functionKey": "public/schedule-ui.js::bind@24832",
+      "functionKey": "public/schedule-ui.js::bind@25034",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -116665,11 +116665,11 @@
       "event": "input",
       "target": "form.elements.day",
       "file": "public/schedule-ui.js",
-      "line": 188,
+      "line": 189,
       "column": 5,
-      "offset": 29545,
+      "offset": 29747,
       "function": "bindInline",
-      "functionKey": "public/schedule-ui.js::bindInline@29370",
+      "functionKey": "public/schedule-ui.js::bindInline@29572",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -116684,11 +116684,11 @@
       "event": "submit",
       "target": "form",
       "file": "public/schedule-ui.js",
-      "line": 189,
+      "line": 190,
       "column": 5,
-      "offset": 29627,
+      "offset": 29829,
       "function": "bindInline",
-      "functionKey": "public/schedule-ui.js::bindInline@29370",
+      "functionKey": "public/schedule-ui.js::bindInline@29572",
       "routes": [
         "role-config:schedule",
         "role-schedule"
@@ -120684,8 +120684,8 @@
       "file": "public/icons/ui/alert.svg",
       "url": "/icons/ui/alert.svg",
       "type": "svg",
-      "bytes": 416,
-      "sha256": "5393f105f6de73f21d1200ef953736b9d5d44ac96e060c943381b8b84810f9b0",
+      "bytes": 433,
+      "sha256": "f59c2eab90b9c78ff1e990ab5b3dbb3c8fe48a4f7bdc0ac10e4a95972a9aac60",
       "usageSites": [
         {
           "file": "public/global-ui.css",
@@ -120990,8 +120990,8 @@
       "file": "public/icons/ui/check.svg",
       "url": "/icons/ui/check.svg",
       "type": "svg",
-      "bytes": 386,
-      "sha256": "766c32ad4de6d210af065a923693fdc14636d44e687001fe97611432e0fd931c",
+      "bytes": 392,
+      "sha256": "0fe4294eb6e28c2d9430630ebc89ab4ce5a99b852ec392f4bde3a2720265915b",
       "usageSites": [
         {
           "file": "public/classic-settings.css",
@@ -121036,8 +121036,8 @@
       "file": "public/icons/ui/chevron-left.svg",
       "url": "/icons/ui/chevron-left.svg",
       "type": "svg",
-      "bytes": 375,
-      "sha256": "4f117ec708cf5b1b20861b88901fb86bdf33ab8c686dcd9aeb6bdbf4f0f44206",
+      "bytes": 382,
+      "sha256": "b49fdcd8db133dc3ab507c68add0422c417b7464528959d0d894df65e0591460",
       "usageSites": [
         {
           "file": "public/picker-sheet.js",
@@ -121052,8 +121052,8 @@
       "file": "public/icons/ui/chevron-right.svg",
       "url": "/icons/ui/chevron-right.svg",
       "type": "svg",
-      "bytes": 372,
-      "sha256": "c52ebf48e8370b4c3b271c884136c69977696a28744e916c9802213ddfa98dc7",
+      "bytes": 379,
+      "sha256": "7957411c0f7b6bc92a556a475c6e7a72a0b21b1c77b7939758666fb17be5166c",
       "usageSites": [
         {
           "file": "public/global-ui.css",
@@ -121174,8 +121174,8 @@
       "file": "public/icons/ui/close.svg",
       "url": "/icons/ui/close.svg",
       "type": "svg",
-      "bytes": 522,
-      "sha256": "cb385ed01b19b469b636c1560739cb7edf214d4ca5d7034696457c27ea5329d2",
+      "bytes": 528,
+      "sha256": "4fa5b37b0ae117658c7ba8e0268c469e3a4cf775bc63334a822fe63c370ccd6d",
       "usageSites": [
         {
           "file": "public/stickers.js",
@@ -121383,8 +121383,8 @@
       "file": "public/icons/ui/dots.svg",
       "url": "/icons/ui/dots.svg",
       "type": "svg",
-      "bytes": 379,
-      "sha256": "831721e6a08207e425f31b5356f32282df5669d13cdbc23232c555adf5f8f9c2",
+      "bytes": 385,
+      "sha256": "c3c9691d4b8e2cf157510905f51c190909b651898e79d5206c135b21b4ff2429",
       "usageSites": [
         {
           "file": "public/classic-controls.css",
@@ -121810,8 +121810,8 @@
       "file": "public/icons/ui/plus.svg",
       "url": "/icons/ui/plus.svg",
       "type": "svg",
-      "bytes": 361,
-      "sha256": "ce245ac9d1759daf1bb087bc1f5b96b2c8f0dbd668b4acc89e96750fe3f91157",
+      "bytes": 367,
+      "sha256": "bd9702c6940fd50d68f2918105184bc9178249733df7e1e65bbed328e274c351",
       "usageSites": [
         {
           "file": "public/app.js",
@@ -121930,8 +121930,8 @@
       "file": "public/icons/ui/scan.svg",
       "url": "/icons/ui/scan.svg",
       "type": "svg",
-      "bytes": 392,
-      "sha256": "7859b940dbcbe37f12e5f436bf02a8d51fd53e37cb9f86f4998a16e29cf713d8",
+      "bytes": 409,
+      "sha256": "37902a237d37d484034d882364ee1c96d5dfc32510b07087c8218a49f22eef22",
       "usageSites": [
         {
           "file": "public/global-ui.css",
@@ -127900,7 +127900,7 @@
       "file": "public/personas.js",
       "line": 428,
       "column": 104,
-      "offset": 26203,
+      "offset": 26200,
       "name": "play",
       "dynamic": false,
       "url": null,
@@ -127913,7 +127913,7 @@
       "file": "public/personas.js",
       "line": 429,
       "column": 104,
-      "offset": 26429,
+      "offset": 26426,
       "name": "stop",
       "dynamic": false,
       "url": null,
@@ -127926,7 +127926,7 @@
       "file": "public/personas.js",
       "line": 430,
       "column": 107,
-      "offset": 26675,
+      "offset": 26672,
       "name": "loading",
       "dynamic": false,
       "url": null,
@@ -127939,7 +127939,7 @@
       "file": "public/personas.js",
       "line": 904,
       "column": 30,
-      "offset": 49549,
+      "offset": 49546,
       "name": "add",
       "dynamic": false,
       "url": "/icons/ui/add2-outlined.svg",
@@ -127956,7 +127956,7 @@
       "file": "public/personas.js",
       "line": 916,
       "column": 18,
-      "offset": 51218,
+      "offset": 51215,
       "name": "more",
       "dynamic": false,
       "url": null,
@@ -127973,7 +127973,7 @@
       "file": "public/personas.js",
       "line": 919,
       "column": 433,
-      "offset": 51776,
+      "offset": 51773,
       "name": "more",
       "dynamic": false,
       "url": null,
@@ -127990,7 +127990,7 @@
       "file": "public/personas.js",
       "line": 1093,
       "column": 352,
-      "offset": 61908,
+      "offset": 61905,
       "name": "upload",
       "dynamic": false,
       "url": null,
@@ -128022,9 +128022,9 @@
     {
       "kind": "icon-map-reference",
       "file": "public/schedule-ui.js",
-      "line": 70,
+      "line": 71,
       "column": 126,
-      "offset": 15449,
+      "offset": 15651,
       "name": "back",
       "dynamic": false,
       "url": null,
@@ -130101,7 +130101,7 @@
       "file": "lib/engine/modules/schedule.cjs",
       "line": 759,
       "column": 5,
-      "offset": 61032,
+      "offset": 61067,
       "key": "enabled",
       "label": "开启每日日程与穿搭",
       "type": "boolean",
@@ -130119,7 +130119,7 @@
       "file": "lib/engine/modules/schedule.cjs",
       "line": 760,
       "column": 5,
-      "offset": 61113,
+      "offset": 61148,
       "key": "sleepProfile",
       "label": "作息类型",
       "type": "select",
@@ -130138,7 +130138,7 @@
       "file": "lib/engine/modules/schedule.cjs",
       "line": 761,
       "column": 5,
-      "offset": 61313,
+      "offset": 61348,
       "key": "autoGenerate",
       "label": "为常聊角色每天自动生成日程",
       "type": "boolean",
@@ -130157,7 +130157,7 @@
       "file": "lib/engine/modules/schedule.cjs",
       "line": 762,
       "column": 5,
-      "offset": 61421,
+      "offset": 61456,
       "key": "injectIntoChat",
       "label": "聊天时同步感知此刻日程、天气与穿搭",
       "type": "boolean",
@@ -130175,7 +130175,7 @@
       "file": "lib/engine/modules/schedule.cjs",
       "line": 763,
       "column": 5,
-      "offset": 61503,
+      "offset": 61538,
       "key": "syncBioStatus",
       "label": "生成日程后自动同步好友个性签名",
       "type": "boolean",
@@ -130193,7 +130193,7 @@
       "file": "lib/engine/modules/schedule.cjs",
       "line": 764,
       "column": 5,
-      "offset": 61583,
+      "offset": 61618,
       "key": "boundary",
       "label": "每日换日时间",
       "type": "text",
@@ -130212,7 +130212,7 @@
       "file": "lib/engine/modules/schedule.cjs",
       "line": 765,
       "column": 5,
-      "offset": 61660,
+      "offset": 61695,
       "key": "outfitNoRepeatDays",
       "label": "穿搭避免重复天数",
       "type": "number",
@@ -130233,7 +130233,7 @@
       "file": "lib/engine/modules/schedule.cjs",
       "line": 766,
       "column": 5,
-      "offset": 61758,
+      "offset": 61793,
       "key": "referenceHistoryDays",
       "label": "参考过去几天日程",
       "type": "number",
@@ -130254,7 +130254,7 @@
       "file": "lib/engine/modules/schedule.cjs",
       "line": 767,
       "column": 5,
-      "offset": 61858,
+      "offset": 61893,
       "key": "surpriseProbability",
       "label": "日间生活小插曲发生概率（0~1）",
       "type": "number",
@@ -130276,7 +130276,7 @@
       "file": "lib/engine/modules/schedule.cjs",
       "line": 768,
       "column": 5,
-      "offset": 61977,
+      "offset": 62012,
       "key": "routineJitterMinutes",
       "label": "每天起床入睡自然浮动范围（分钟）",
       "type": "number",
@@ -130298,7 +130298,7 @@
       "file": "lib/engine/modules/schedule.cjs",
       "line": 769,
       "column": 5,
-      "offset": 62101,
+      "offset": 62136,
       "key": "chatChangeEnabled",
       "label": "允许聊天内容自动微调今日后续安排",
       "type": "boolean",
@@ -132833,7 +132833,7 @@
       "file": "public/personas.js",
       "line": 1139,
       "column": 49,
-      "offset": 66544,
+      "offset": 66541,
       "function": "move",
       "routes": [
         "role-personas",
@@ -132890,9 +132890,9 @@
     {
       "kind": "finite-literal-map",
       "file": "public/schedule-ui.js",
-      "line": 89,
+      "line": 90,
       "column": 293,
-      "offset": 17988,
+      "offset": 18190,
       "function": "editWardrobe",
       "routes": [
         "role-config:schedule",
@@ -132911,9 +132911,9 @@
     {
       "kind": "finite-literal-map",
       "file": "public/schedule-ui.js",
-      "line": 91,
+      "line": 92,
       "column": 21,
-      "offset": 18560,
+      "offset": 18762,
       "function": "editWardrobe",
       "routes": [
         "role-config:schedule",
@@ -133959,9 +133959,9 @@
       "kind": "named-array",
       "name": "tabs",
       "file": "public/schedule-ui.js",
-      "line": 10,
+      "line": 11,
       "column": 9,
-      "offset": 572,
+      "offset": 756,
       "function": "<top-level>",
       "values": [
         [
@@ -134001,9 +134001,9 @@
       "kind": "named-array",
       "name": "sleepProfiles",
       "file": "public/schedule-ui.js",
-      "line": 11,
+      "line": 12,
       "column": 9,
-      "offset": 691,
+      "offset": 875,
       "function": "<top-level>",
       "values": [
         {
@@ -134039,9 +134039,9 @@
       "kind": "named-array",
       "name": "profileFields",
       "file": "public/schedule-ui.js",
-      "line": 24,
+      "line": 25,
       "column": 9,
-      "offset": 2069,
+      "offset": 2253,
       "function": "<top-level>",
       "values": [
         [
@@ -134097,9 +134097,9 @@
       "kind": "named-array",
       "name": "profileGroups",
       "file": "public/schedule-ui.js",
-      "line": 25,
+      "line": 26,
       "column": 9,
-      "offset": 2334,
+      "offset": 2518,
       "function": "<top-level>",
       "values": [
         [
@@ -134140,9 +134140,9 @@
       "kind": "named-array",
       "name": "seasons",
       "file": "public/schedule-ui.js",
-      "line": 108,
+      "line": 109,
       "column": 48,
-      "offset": 19727,
+      "offset": 19929,
       "function": "editWardrobe",
       "values": [
         "<expression>"
@@ -134795,8 +134795,8 @@
     },
     {
       "file": "public/personas.js",
-      "bytes": 76844,
-      "sha256": "abf8e74da18d6dc8b229efb0948e65c6c3e3dcf5b6fe7999a553fc703bc6176d",
+      "bytes": 76837,
+      "sha256": "061c1f545a396f5c931f3fcc9a5095c530e2b6b0a9f1dc4bdf7f79ffeb7f6c40",
       "records": 231
     },
     {
@@ -134843,8 +134843,8 @@
     },
     {
       "file": "public/schedule-ui.js",
-      "bytes": 34614,
-      "sha256": "0592c04cec9d117cd140b173e8b751dfd59bb34b7841849b6f32977e1b54c0ab",
+      "bytes": 34816,
+      "sha256": "adc0d04e66512597702514dbf87d52d0ccad26be71da9909acb52a384c74f5d7",
       "records": 151
     },
     {

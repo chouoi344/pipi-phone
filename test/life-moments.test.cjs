@@ -35,10 +35,10 @@ test('识图失败终止本次机会，不重复生图或转述',async()=>{
   const models=require('../lib/engine/models.cjs');
   const ai=models.sanitize(s.settings.ai);
   models.save(s,{
-    sources:[...ai.sources,{id:'fixture-caption',name:'模拟图片转述',baseUrl:'https://isolated.invalid/v1',key:'ISOLATED_CAPTION_TEST_KEY'}],
+    sources:[...ai.sources,{id:'fixture-image',name:'模拟生图',kind:'image',baseUrl:'https://image.invalid/v1',key:'ISOLATED_IMAGE_TEST_KEY'},{id:'fixture-caption',name:'模拟图片转述',baseUrl:'https://isolated.invalid/v1',key:'ISOLATED_CAPTION_TEST_KEY'}],
     models:[
       {id:'fixture-caption',sourceId:'fixture-caption',kind:'chat',model:'fixture-caption',capabilities:['text','image']},
-      {id:'fixture-image',sourceId:'fixture-caption',kind:'image',model:'fixture-image',capabilities:[]}
+      {id:'fixture-image',sourceId:'fixture-image',kind:'image',model:'fixture-image',capabilities:[]}
     ],
     assign:{...ai.assign,chat:'fixture-caption',caption:'fixture-caption',image:'fixture-image'}
   });

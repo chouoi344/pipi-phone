@@ -53,7 +53,7 @@ test('disabled schedule discards stale task and mood changes',async t=>{
 });
 test('regenerating the day reuses only matching active model events',async t=>{
  const f=fixture(t),{roleId:id,mutate,getState}=f;
- mutate(s=>{D.saveSettings(s,id,{longEventProbability:1});D.saveProfile(s,id,{});});
+ mutate(s=>{D.saveSettings(s,id,{longEventProbability:1});D.saveProfile(s,id,Object.fromEntries(Data.PROFILE_FIELDS.map(k=>[k,'已填写'])));});
  const today=D.view(getState(),id).today,slots=Array.from({length:12},(_,i)=>({start:String(i*2).padStart(2,'0')+':00',end:i===11?'23:59':String(i*2+2).padStart(2,'0')+':00',activity:'整理书本'}));
  const reply={slots,longEvents:[{startDate:today,endDate:today,content:'筹备读书会'}]};
  for(let i=0;i<2;i++)await D.generateForRole(getState(),{...f,force:true,modelApi:fake(reply)});

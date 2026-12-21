@@ -36,7 +36,7 @@
   function configurationValues(data){
     return {
       basic:{...data.role,voiceMode:data.voiceAvailability?.friendEnabled??data.role.voiceMode!=='off',imageMode:data.imageAvailability?.friendEnabled??data.role.imageMode!=='off',momentsPhotoMode:data.role.momentsPhotoMode!=='off'},
-      schedule:{...data.schedule.settings},profile:{...data.schedule.profile},interaction:{...data.interaction.settings},moments:{...data.moments.settings}
+      schedule:{...data.schedule.settings},profileRevision:data.schedule.profileMeta?.revision||0,profile:{...data.schedule.profile},interaction:{...data.interaction.settings},moments:{...data.moments.settings}
     };
   }
   // Only controls editable here may enter the save request, even with a stale draft.
@@ -83,6 +83,17 @@
     </dl>`+(current.outfit?.trim()? `<button type="button" class="life-now-outfit" data-life-action="outfitDetails" aria-haspopup="dialog">${outfit}<i aria-hidden="true"></i></button>`:
       `<div class="life-now-outfit">${outfit}</div>`);
   }
+  function canGenerate(ui,schedule){
+    const g=schedule.generation;
+    return schedule.settings.enabled&&value(ui,'schedule','enabled',true)&&!P().isPaired?.()&&!P().isReadOnly?.()&&
+      (!schedule.plan?.slots?.length||g?.stage==='daily'&&g.day===schedule.today&&g.status==='failed');
+  }
+  function overview(ui,schedule){
+    const enabled=value(ui,'schedule','enabled',schedule.settings.enabled);
+    const button=canGenerate(ui,schedule)?'<button type="button" data-life-action="generateToday" class="life-generate-today" '+(ui.generating?'disabled':'')+'>生成今日日程</button>':'';
+    return '<div class="life-schedule-overview"><h4>此刻的生活</h4>'+currentLife({...schedule,settings:{...schedule.settings,enabled}})+button+'</div>'+
+      (enabled?'<button type="button" class="life-now-outfit" data-life-action="viewTimeline" aria-haspopup="dialog"><span>查看全天日程</span><i aria-hidden="true"></i></button>':'');
+  }
   function scheduleCard(ui,d){
     const enabled=value(ui,'schedule','enabled',d.schedule.settings.enabled);
     return `<section class="life-card">
@@ -91,10 +102,7 @@
         <label class="pt-switch-target"><input type="checkbox" role="switch" aria-label="开启日程" data-life-field="enabled" ${enabled?'checked':''}></label>
       </div>
       ${d.schedule.settings.sleepProfile===undefined?'':window.PipiSchedule.renderSleepProfile(value(ui,'schedule','sleepProfile',d.schedule.settings.sleepProfile))}
-      <div class="life-schedule-overview"><h4>此刻的生活</h4>${currentLife(d.schedule)}</div>
-      <button type="button" class="life-now-outfit" data-life-action="viewTimeline" aria-haspopup="dialog">
-        <span>查看全天日程</span><i aria-hidden="true"></i>
-      </button>
+      <div data-life-now>${overview(ui,d.schedule)}</div>
       ${window.PipiSchedule.renderProfile(d.schedule,ui.open,key=>value(ui,'profile',key,d.schedule.profile[key]??''))}
     </section>`;
   }
@@ -154,15 +162,21 @@
     focus.focus({preventScroll:true});
     return dialog;
   }
-  function openTimeline(ui){
+  function openTimeline(ui,existing){
     const schedule=ui.data.schedule;
     const slots=schedule.timeline;
     const credit=schedule.settings.enabled?window.PipiSchedule.weatherCredit(scheduleWeather(schedule)):'';
+    const show=html=>{
+      if(existing){existing.querySelector('.modal-body').innerHTML=html;return existing;}
+      const dialog=openLifeView('全天日程',html);
+      ui.timelineDialog=dialog;
+      return dialog;
+    };
     if(!slots.length){
-      openLifeView('全天日程','<p class="life-outfit-detail">今天还没有日程</p>'+credit);
+      show('<p class="life-outfit-detail">今天还没有日程</p>'+credit);
       return;
     }
-    const now=Date.now();
+    const now=schedule.serverNow??Date.now();
     const rows=slots.map(slot=>{
       const phase=Number.isFinite(slot.startAt)?
         (slot.endAt<=now?'past':slot.startAt>now?'future':'current'):
@@ -187,11 +201,12 @@
         </details>
       </li>`;
     }).join('');
-    const dialog=openLifeView('全天日程',`<div class="life-timeline">
+    const dialog=show(`<div class="life-timeline">
       <div class="life-timeline-scroll" role="region" aria-label="全天时间轴" tabindex="0"><ol class="life-timeline-rows">${rows}</ol></div>
       ${credit}
     </div>`);
     const scroll=dialog.querySelector('.life-timeline-scroll');
+    if(existing)return;
     const active=scroll.querySelector('[aria-current="time"]');
     if(active){
       const row=active.getBoundingClientRect(),frame=scroll.getBoundingClientRect();
@@ -484,12 +499,99 @@
     if(root?.dataset.lifeRoot!==id)return;
     session(id).scroll=root.scrollTop;
   }
+  let watching;
+  function stopWatching(){
+    if(!watching)return;
+    const {timer,observer,refresh,ui}=watching;
+    clearTimeout(timer);observer?.disconnect();
+    window.removeEventListener('pageshow',refresh);
+    document.removeEventListener('visibilitychange',refresh);
+    ui.timelineDialog=null;
+    watching=null;
+  }
+  function repaintSchedule(root,ui){
+    const host=root.querySelector('[data-life-now]'),schedule=ui.data.schedule;
+    if(!host)return;
+    const focus=host.contains(document.activeElement)?document.activeElement.dataset.lifeAction:null;
+    host.innerHTML=overview(ui,schedule);
+    host.querySelectorAll('[data-life-action]').forEach(el=>{
+      el.onclick=()=>perform(root.dataset.lifeRoot,el.dataset.lifeAction,el);
+      if(focus===el.dataset.lifeAction)el.focus({preventScroll:true});
+    });
+    const dialog=ui.timelineDialog;
+    if(!dialog?.isConnected)return;
+    if(!value(ui,'schedule','enabled',schedule.settings.enabled)){
+      P().closeModal();ui.timelineDialog=null;return;
+    }
+    const scroll=dialog.querySelector('.life-timeline-scroll'),top=scroll?.scrollTop;
+    const expanded=Array.from(dialog.querySelectorAll('details')).findIndex(row=>row.open);
+    const active=scroll?.contains(document.activeElement);
+    openTimeline(ui,dialog);
+    const rows=dialog.querySelectorAll('details');
+    if(rows[expanded])rows[expanded].open=true;
+    const next=dialog.querySelector('.life-timeline-scroll');
+    if(next&&Number.isFinite(top))next.scrollTop=top;
+    if(active)next?.focus({preventScroll:true});
+  }
+  function watchSchedule(root,id,ui){
+    stopWatching();
+    const live=()=>watching===watch&&root.isConnected&&ui.category==='schedule';
+    function scheduleNext(){
+      clearTimeout(watch.timer);
+      if(!live()||document.hidden||!ui.data)return;
+      const schedule=ui.data.schedule;
+      if(!value(ui,'schedule','enabled',schedule.settings.enabled))return;
+      const end=schedule.current?.currentSlot?.endAt||schedule.plan?.endAt;
+      const delay=Number.isFinite(end)?Math.min(60000,Math.max(250,end-schedule.serverNow+80)):30000;
+      watch.timer=setTimeout(refresh,delay);
+    }
+    async function refresh(){
+      if(!live()||document.hidden)return;
+      if(ui.saving||ui.loading){scheduleNext();return;}
+      const sequence=++watch.sequence;
+      try{
+        const result=await P().api('/api/engine/life?roleId='+encodeURIComponent(id));
+        if(!live()||sequence!==watch.sequence||ui.saving||ui.loading||result.revision<ui.data.revision||result.revision<ui.data.schedule.revision||result.schedule.serverNow<ui.data.schedule.serverNow)return;
+        ui.data.schedule=result.schedule;
+        if(ui.baseline&&!Object.keys(ui.draft).some(key=>key.startsWith('profile.')&&draftChanged(ui,key,ui.draft[key]))){
+          const {profile,profileMeta}=result.schedule;
+          if(profile&&ui.baseline.profileRevision!==(profileMeta?.revision||0)){
+            for(const key of Object.keys(ui.draft))if(key.startsWith('profile.'))delete ui.draft[key];
+            for(const field of root.querySelectorAll('.life-archive textarea[data-life-field]')){
+              const text=profile[field.dataset.lifeField]||'';
+              if(field.value!==text){
+                const focused=field===document.activeElement;
+                const start=field.selectionStart,end=field.selectionEnd,direction=field.selectionDirection;
+                const atEnd=start===end&&end===field.value.length;
+                field.value=text;
+                if(focused)field.setSelectionRange(atEnd?text.length:start,atEnd?text.length:end,direction);
+              }
+              const preview=field.closest('details')?.querySelector('.life-archive-preview');
+              if(preview)preview.textContent=text.trim()||'待补充';
+            }
+            // Advance the revision only after every clean control reflects the same snapshot.
+            ui.baseline.profile={...profile};ui.baseline.profileRevision=profileMeta?.revision||0;
+          }
+        }
+        repaintSchedule(root,ui);
+      }catch(error){if(live()&&ui.generating)P().toast(error.message);}
+      finally{if(live()&&sequence===watch.sequence)scheduleNext();}
+    }
+    const watch={ui,refresh,scheduleNext,sequence:0,observer:new MutationObserver(()=>{
+      if(watching===watch&&!root.isConnected){ui.loading=null;stopWatching();}
+    })};
+    watching=watch;
+    watch.observer.observe(document.body,{childList:true,subtree:true});
+    document.addEventListener('visibilitychange',refresh);
+    window.addEventListener('pageshow',refresh);
+    scheduleNext();
+  }
   async function load(id){
     const ui=session(id),request=P().api('/api/engine/life?roleId='+encodeURIComponent(id));
     ui.loading=request;
     try{
       const data=await request;
-      if(ui.loading===request){if(!ui.baseline||!hasUnsavedDraft(id)){ui.draft={};ui.baseline=configurationValues(data);}ui.data=data;ui.loadError='';}
+      if(ui.loading===request&&(!ui.data||!(data.revision<ui.data.revision))){if(!ui.baseline||!hasUnsavedDraft(id)){ui.draft={};ui.baseline=configurationValues(data);}ui.data=data;ui.loadError='';}
     }catch(error){
       if(ui.loading===request)ui.loadError=error.message;
     }finally{
@@ -503,7 +605,7 @@
     const result=await P().api('/api/engine/schedule',{roleId:id,action,...payload});
     const {profile,profileMeta}=result.view;
     Object.assign(session(id).data.schedule,{profile,profileMeta});
-    session(id).baseline.profile={...profile};
+    session(id).baseline.profile={...profile};session(id).baseline.profileRevision=profileMeta?.revision||0;
     P().setState(result.state);
   }
   async function saveAll(id){
@@ -518,7 +620,7 @@
         if(changed.length)sections[scope]=Object.fromEntries(changed.map(([key,draft])=>[key.slice(scope.length+1),draft]));
       }
       if(Object.keys(sections).length){
-        const {view,state}=await P().api('/api/engine/life',{roleId:id,action:'saveConfiguration',sections});
+        const {view,state}=await P().api('/api/engine/life',{roleId:id,action:'saveConfiguration',sections,...(sections.profile?{profileRevision:ui.baseline.profileRevision||0}:{})});
         ui.loading=null;ui.loadError='';ui.data=view;ui.baseline=configurationValues(view);
         P().setState(state);
         for(const [scope,fields] of Object.entries(sections))for(const [field,draft] of Object.entries(fields)){
@@ -535,7 +637,24 @@
       if(!ui.loading){el.disabled=true;await load(id);}
       return;
     }
-    if(action==='viewTimeline'){openTimeline(ui);return;}
+    if(action==='viewTimeline'){if(value(ui,'schedule','enabled',ui.data.schedule.settings.enabled))openTimeline(ui);return;}
+    if(action==='generateToday'){
+      if(ui.generating||!canGenerate(ui,ui.data.schedule))return;
+      const watch=watching;
+      ui.generating=true;el.disabled=true;
+      try{
+        await P().api('/api/engine/schedule',{roleId:id,action:'generate',fillMissing:true});
+      }catch(error){if(watching===watch)P().toast(error.message);}
+      finally{
+        if(watching?.ui===ui)await watching.refresh();
+        ui.generating=false;
+        if(watching?.ui===ui){
+          const button=document.querySelector('[data-life-action="generateToday"]');
+          if(button)button.disabled=false;
+        }
+      }
+      return;
+    }
     if(action==='saveAll'&&ui.saving){P().toast('正在保存，请稍候');return;}
     if(action==='generateProfile'||action==='restoreProfileBackup'){
       if(ui.saving){P().toast('正在保存，请稍候');return;}
@@ -654,6 +773,7 @@
   }
   function bind(){const root=document.querySelector('[data-life-root]');if(!root)return;const id=root.dataset.lifeRoot,ui=session(id);
     if(!ui.data&&!ui.loading&&!ui.loadError)load(id);
+    watchSchedule(root,id,ui);
     if(P().isPaired?.()){
       for(const el of root.querySelectorAll('[data-life-panel="interaction"] input,[data-life-panel="interaction"] button,[data-life-scope="moments"] input,[data-life-panel="schedule"] input,[data-life-panel="schedule"] textarea,[data-life-panel="schedule"] select,[data-life-panel="schedule"] button:not([data-life-action="viewTimeline"])'))el.disabled=true;
     }
@@ -679,7 +799,7 @@
         item.setAttribute('aria-pressed',String(selected));
       }
       for(const panel of root.querySelectorAll('[data-life-panel]'))panel.hidden=panel.dataset.lifePanel!==ui.category;
-      showLibrary();
+      showLibrary();watching?.scheduleNext();
       P().optimizeListRows?.(root);
       if((ui.category==='schedule'||ui.category==='interaction')&&ui.data&&!ui.loading&&!ui.loadError)load(id);
     };
@@ -754,6 +874,7 @@
       const draft=el.type==='checkbox'?el.checked:el.type==='number'?el.valueAsNumber:el.value;
       ui.draft[scope+'.'+field]=Number.isNaN(draft)?null:draft;
       if((scope==='interaction'||scope==='schedule')&&field==='enabled')syncOutreach();
+      if(scope==='schedule'&&field==='enabled'){repaintSchedule(root,ui);watching?.scheduleNext();}
       if(scope==='profile'){const preview=el.closest('details').querySelector('.life-archive-preview');preview.textContent=el.value.trim()||'待补充';preview.classList.toggle('is-empty',!el.value.trim());}
     });
     window.PipiSchedule.bindSleepProfile(root);
@@ -786,5 +907,5 @@
     const wardrobe={category:wardrobeBrowse.category,season:wardrobeBrowse.season,page:wardrobeBrowse.page};
     try{sessionStorage.setItem(layoutKey(id),JSON.stringify({category,scroll,open:[...open],moments:momentBrowse,album:albumBrowse,wardrobe}));}catch{}
   });
-  window.PipiLife={render,bind,discardDraft(roleId){sessions.delete(roleId);},reset(){sessions.clear();try{for(let index=sessionStorage.length-1;index>=0;index--){const key=sessionStorage.key(index);if(key?.startsWith('pipi.life.layout.'))sessionStorage.removeItem(key);}}catch{}},hasUnsavedDraft};
+  window.PipiLife={render,bind,discardDraft(roleId){sessions.delete(roleId);},reset(){stopWatching();sessions.clear();try{for(let index=sessionStorage.length-1;index>=0;index--){const key=sessionStorage.key(index);if(key?.startsWith('pipi.life.layout.'))sessionStorage.removeItem(key);}}catch{}},hasUnsavedDraft};
 })();

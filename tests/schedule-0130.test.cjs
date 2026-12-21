@@ -29,7 +29,7 @@ test('未配置好友默认跟随人设；四模式独立保存并校验备份�
   Data.data(s).roleSettings.r.sleepProfile='unknown';assert.throws(()=>Schedule.validateRestore(s));
 });
 for(const sleepProfile of ['follow_persona','day_normal','night_owl','free'])test('生成、保存和重新生成保留 '+sleepProfile+' 作息',async()=>{
-  const s=fixture(),mutate=fn=>fn(s);Schedule.saveProfile(s,'r',{routineWorkday:sleepProfile==='night_owl'?'凌晨4点睡，11点起':'10点睡，18点起'});
+  const s=fixture(),mutate=fn=>fn(s);Schedule.saveProfile(s,'r',{...Object.fromEntries(Data.PROFILE_FIELDS.map(k=>[k,'常规'])),routineWorkday:sleepProfile==='night_owl'?'凌晨4点睡，11点起':'10点睡，18点起'});
   Schedule.saveSettings(s,'r',{sleepProfile,weatherEnabled:false,routineJitterMinutes:0,surpriseProbability:0});
   let prompt='';const opts={roleId:'r',scope:'profile-'+sleepProfile,mutate,getState:()=>s,now:()=>at,modelApi:{call:async(state,options)=>{prompt=options.messages[0].content;return {message:{content:JSON.stringify(plan())}};}}};
   let result=await Schedule.generateForRole(s,opts);assert.match(prompt,new RegExp('作息规则：'+Core.SLEEP_PROFILES[sleepProfile].label));
@@ -54,7 +54,7 @@ test('生活档案按模式生成且每个模型字段最多保存1000字',async
   assert.match(prompt,/不强制昼夜时间/);for(const value of Object.values(Data.data(s).profiles.r))assert.equal(value.length,1000);
 });
 test('不存在的指定穿搭在模型调用前报错；后台生成不覆盖同时保存的日程',async()=>{
-  const s=fixture();Schedule.saveProfile(s,'r',{identity:'职员'});Schedule.saveSettings(s,'r',{weatherEnabled:false});
+  const s=fixture();Schedule.saveProfile(s,'r',{...Object.fromEntries(Data.PROFILE_FIELDS.map(k=>[k,'常规'])),identity:'职员'});Schedule.saveSettings(s,'r',{weatherEnabled:false});
   await assert.rejects(Schedule.generateForRole(s,{roleId:'r',scope:'missing-outfit',outfitId:'missing',mutate:fn=>fn(s),now:()=>at,modelApi:{call:()=>assert.fail('不应调用模型')}}),/衣柜穿搭不存在/);
   const opts={roleId:'r',scope:'background-preserve',mutate:fn=>fn(s),now:()=>at,modelApi:{call:async()=>{
     Schedule.saveForRole(s,'r',{daySummary:'手动安排',slots:[{start:'00:00',end:'23:59',activity:'手动写入'}]},at);
@@ -63,7 +63,7 @@ test('不存在的指定穿搭在模型调用前报错；后台生成不覆盖�
   const result=await Schedule.generateForRole(s,opts);assert.equal(result.daySummary,'手动安排');
 });
 test('手动重写等待后台结束，读取最新状态并保留额外要求',async()=>{
-  const s=fixture(),mutate=fn=>fn(s);Schedule.saveProfile(s,'r',{identity:'职员'});Schedule.saveSettings(s,'r',{weatherEnabled:false,surpriseProbability:0});
+  const s=fixture(),mutate=fn=>fn(s);Schedule.saveProfile(s,'r',{...Object.fromEntries(Data.PROFILE_FIELDS.map(k=>[k,'常规'])),identity:'职员'});Schedule.saveSettings(s,'r',{weatherEnabled:false,surpriseProbability:0});
   let release,calls=0;const gate=new Promise(resolve=>release=resolve),extra=[];
   const opts={roleId:'r',scope:'force-rerun',mutate,getState:()=>s,now:()=>at,modelApi:{call:async(state,options)=>{calls++;extra.push(options.messages[1].content);if(calls===1)await gate;return {message:{content:JSON.stringify(plan())}};}}};
   const background=Schedule.generateForRole(s,opts),manual=Schedule.generateForRole(s,{...opts,force:true,extra:'去图书馆'});release();await Promise.all([background,manual]);assert.equal(calls,2);assert.match(extra[1],/额外要求：去图书馆/);
@@ -83,7 +83,7 @@ test('日程恢复清理全部已删好友条目并保留有效资料',()=>{
   for(const key of keys)assert.equal(d[key].deleted,undefined);assert.equal(d.profiles.r.identity,'保留的资料');
 });
 test('生成请求精简昨日记录并排除过期事项，坏长期事件不使日程失败',async()=>{
-  const s=fixture(),d=Data.data(s);Schedule.saveProfile(s,'r',{identity:'职员'});
+  const s=fixture(),d=Data.data(s);Schedule.saveProfile(s,'r',{...Object.fromEntries(Data.PROFILE_FIELDS.map(k=>[k,'常规'])),identity:'职员'});
   Schedule.saveSettings(s,'r',{weatherEnabled:false,longEventProbability:1,surpriseProbability:0});
   d.promises.r=[{id:'old',content:'过期约定标识',status:'pending',createdAt:at-86400000,dueAt:at-3600000}];
   d.userEvents.r=[{id:'old-event',content:'过期事项标识',status:'pending',createdAt:at-86400000,dueAt:at-86400000,followUpAt:at-13*3600000}];

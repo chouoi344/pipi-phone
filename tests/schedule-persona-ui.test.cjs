@@ -13,6 +13,30 @@ test('schedule selector renders the persona default and preserves all three expl
   ui.bindSleepProfile({querySelectorAll:()=>[button]});button.onclick();assert.equal(input.value,'night_owl');assert.equal(label.textContent,'夜猫子');
 });
 
+test('friend weather uses the same inline credits as the daily schedule and never credits simulated forecasts',()=>{
+  const scope=vm.createContext({window:{Pipi:{esc:String},addEventListener(){}}});
+  const read=file=>fs.readFileSync(path.join(__dirname,'../public',file),'utf8');
+  vm.runInContext(read('schedule-ui.js'),scope);
+  vm.runInContext(read('life-ui.js').replace('window.PipiLife={','window.PipiLife={currentLife,'),scope);
+  const render=scope.window.PipiLife.currentLife;
+  const online={source:'metno',provider:'metno',summary:'多云',temp:14};
+  for(const weather of [online,{...online,source:'cache',stale:true},{source:'open-meteo'},{kind:'cache'}]){
+    const credit=scope.window.PipiSchedule.weatherCredit(weather);
+    assert.match(credit,weather.provider==='metno'?/MET Norway/:/Open-Meteo/);
+    assert.match(credit,/CC BY 4\.0/);
+    for(const data of [{current:{weather,currentSlot:{}}},{plan:{weather}}]){
+      const html=render({settings:{enabled:true},...data});
+      assert.ok(html.includes(credit+'</dd>'));
+      assert.equal(html.match(/weather-source-credit/g).length,1);
+    }
+  }
+  for(const weather of [{},{source:'seasonal'},{source:'simulated'},{source:'unavailable'},{...online,aiSimulated:true}]){
+    const html=render({settings:{enabled:true},current:{weather},plan:{weather:online}});
+    assert.doesNotMatch(html,/weather-source-credit|MET Norway|Open-Meteo|CC BY/);
+  }
+  assert.doesNotMatch(render({settings:{enabled:false},plan:{weather:online}}),/weather-source-credit/);
+});
+
 test('standalone schedule profile generation is neutral while restore and wardrobe removal retain confirmation',async()=>{
   const confirmations=[],buttons=['generateProfile','restoreProfileBackup','removeWardrobe'].map(schedule=>({dataset:{schedule,index:'0',id:'outfit'}}));
   const root={querySelectorAll:selector=>selector==='[data-schedule]'?buttons:[],querySelector:()=>null};

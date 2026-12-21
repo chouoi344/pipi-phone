@@ -16,16 +16,17 @@ test('验收计划覆盖所有设备组合，新增或变更入口必须复核',
   for(const script of ['page-draft-leave','dialog-states','model-discovery','ui-page-audit'])assert.equal(jobs(plan).filter(j=>j.script===script).length,2);
   assert.throws(()=>compare({...plan,signatures:{...plan.signatures,newUI:'button'}},plan));
 });
-test('关于页须能打开四种声明、收起重开并保留随包许可，旧的下拉框不能放行',()=>{
+test('关于页保留源码和许可入口，拒绝旧列表、缺失声明或未核对的下载',()=>{
   const cell={key:'classic-320-about',skin:'classic',width:320,label:'about',dir:'pages',engine:'webkit'};
-  const about={panels:['界面','图像','数据','组件'],reopened:true,source:true,footer:true};
-  const fields=[{tag:'a',label:'下载随包许可',reasons:[],w:54,h:26}];
+  const about={source:true,footer:true,inlineCredits:false,download:'pipi-phone-licenses.txt',notices:38};
+  const fields=['源代码 项目仓库','下载随包许可'].map(label=>({tag:'a',label,reasons:[],w:54,h:44,hit:true}));
   const data={...cell,about,fields,route:'about',issues:[],bars:[],images:[],seams:[]};
   validateCell(cell,data);
-  for(const bad of [{panels:about.panels.slice(0,-1)},{reopened:false},{source:false},{footer:false}]){
+  for(const bad of [{inlineCredits:true},{notices:37},{download:''},{source:false},{footer:false}]){
     assert.throws(()=>validateCell(cell,{...data,about:{...about,...bad}}));
   }
-  assert.throws(()=>validateCell(cell,{...data,fields:[{...fields[0],label:'源代码'}]}),/随包许可不可见/);
+  assert.throws(()=>validateCell(cell,{...data,fields:[fields[0]]}),/随包许可不可见/);
+  assert.throws(()=>validateCell(cell,{...data,fields:[fields[1]]}),/源代码不可见/);
   assert.throws(()=>validateCell(cell,{...data,fields:[...fields,{...fields[0],tag:'select'}]}),/旧许可下拉框/);
 });
 test('白带、错皮肤、空控件、错误层级不能靠通过标记放行',()=>{

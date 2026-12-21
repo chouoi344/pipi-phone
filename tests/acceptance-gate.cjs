@@ -69,8 +69,9 @@ function validateCell(cell,d){
     assert.deepEqual(d.issues,[],key);
     if(label==='chat')assert.equal(d.fields.filter(x=>x.id.includes('.message-bubble')).length,11,key+' 聊天记录尚未就绪');
     if(label==='about'){
-      assert.deepEqual(d.about,{panels:['界面','图像','数据','组件'],reopened:true,source:true,footer:true},key+' 声明分类或入口未验收');
-      assert.ok(d.fields.some(x=>x.tag==='a'&&x.label==='下载随包许可'),key+' 随包许可不可见');
+      assert.deepEqual(d.about,{source:true,footer:true,inlineCredits:false,download:'pipi-phone-licenses.txt',notices:38},key+' 许可下载或入口未验收');
+      assert.ok(d.fields.some(x=>x.tag==='a'&&x.label?.startsWith('源代码')&&x.hit),key+' 源代码不可见');
+      assert.ok(d.fields.some(x=>x.tag==='a'&&x.label==='下载随包许可'&&x.hit),key+' 随包许可不可见');
       assert.ok(!d.fields.some(x=>x.tag==='select'),key+' 仍有旧许可下拉框');
     }
     if(label.startsWith('role-config-')){

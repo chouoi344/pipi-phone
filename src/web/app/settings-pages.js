@@ -567,10 +567,9 @@
       disconnected,reconnected,timedOut};
   }
   function bindAboutCredits(view){
-    const details=view.querySelector('.about-disclosure');
-    if(!details)return;
     // Only a deliberate download reads the bundled documents, including optional Android notices.
-    const license=details.querySelector('.about-legal a');
+    const license=view.querySelector('.about-legal a');
+    if(!license)return;
     license.onclick=async event=>{
       event.preventDefault();
       if(license.hasAttribute('aria-busy'))return;
@@ -608,17 +607,6 @@
         license.removeAttribute('aria-busy');
       }
     };
-    const reveal=()=>{
-      if(details.open)details.scrollIntoView({block:'nearest'});
-    };
-    details.ontoggle=reveal;
-    details.onchange=event=>{
-      if(!event.target.matches('input[name="credit-group"]'))return;
-      for(const panel of details.querySelectorAll('[data-credit-panel]')){
-        panel.hidden=panel.dataset.creditPanel!==event.target.value;
-      }
-      reveal();
-    };
   }
   function renderAbout() {
     const local=window.Pipi.isLocalMode?.();
@@ -626,20 +614,6 @@
     // prevents a duplicate when the active view is replaced during navigation.
     const appUpdate=/\bPipiPhoneUpdater\/3\b/.test(globalThis.navigator?.userAgent||'')
       ? `<section class="section" data-android-app-update><a class="cell plain-cell" href="/__android/update"><span class="cell-body"><span class="cell-title">安卓 App 更新</span></span>${icons.chevron}</a></section>` : '';
-    const components=[['Node.js / V8','各自许可'],['木有知 · life_scheduler','MIT'],['muyouzhi6 · 语音标签','MIT']];
-    if(local||window.PipiAndroidPage)components.push(['Javet','Apache-2.0']);
-    if(!local)components.push(['sharp','Apache-2.0'],['libvips','LGPLv3+'],['Caddy（服务器镜像）','Apache-2.0']);
-    if(window.__pipiFcmNotices===true)components.push(['Firebase Cloud Messaging','可选推送']);
-    const weatherCredit=[
-      '<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>',
-      '<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>'
-    ];
-    const credits=[
-      ['界面',[['Tencent WeUI / weui-icon','MIT'],['LiangNiang/fake-world','GPLv3']]],
-      ['图像',[['Lucide Icons','ISC'],['Feather','MIT'],['Pictogrammers · MDI','Apache-2.0'],['Google Noto Emoji','Apache-2.0'],['Microsoft Fluent Emoji','MIT']]],
-      ['数据',[weatherCredit,['GeoNames','地名搜索'],['Models.dev','MIT'],['Astronomy Engine','MIT'],['pyecharts 坐标','MIT'],['modood 行政区划','WTFPL 2.0']]],
-      ['组件',components]
-    ];
     const sourceRow=`<a class="cell plain-cell" href="${esc(deps.sourceUrl||'https://github.com/chouoi344/pipi-phone')}" target="_blank" rel="noopener noreferrer"><span class="cell-body"><span class="cell-title">源代码</span></span><span class="cell-value">${deps.sourceUrl?'查看':'项目仓库'}</span>${icons.chevron}</a>`;
     return header('关于屁屁机',{back:true})+`<div class="content page-content about-page">
       <div class="about-logo">
@@ -664,17 +638,8 @@
       </section>
       <section class="section about-links">
         ${sourceRow}
-        <details class="about-disclosure">
-          <summary class="cell plain-cell"><span class="cell-body cell-title">开源与第三方声明</span>${icons.chevron}</summary>
-          <div class="about-credits">
-            <div class="credit-groups" role="radiogroup" aria-label="声明类别">
-              ${credits.map(([title],i)=>`<label><input type="radio" name="credit-group" value="${i}" ${i===0?'checked':''}><span>${title}</span></label>`).join('')}
-            </div>
-            ${credits.map(([title,entries],i)=>`<dl data-credit-panel="${i}" aria-label="${title}" ${i?'hidden':''}>${entries.map(([name,terms])=>`<div><dt>${name}</dt> <dd>${terms}</dd></div>`).join('')}</dl>`).join('')}
-            <p class="about-legal">© 2026 Pipi Phone contributors<br>AGPL-3.0-only · 不提供担保 · <a href="/license-notices.json" aria-label="下载随包许可">随包许可</a></p>
-          </div>
-        </details>
       </section>
+      <footer class="about-legal">© 2026 Pipi Phone contributors · AGPL-3.0-only · 不提供担保 · <a href="/license-notices.json" aria-label="下载随包许可">随包许可</a></footer>
     </div>`;
   }
   function backupStatus(){

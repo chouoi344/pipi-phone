@@ -127,34 +127,28 @@ async function run(){
         if(label==='chat')await p.waitForFunction(()=>document.querySelectorAll('#view #chat-messages .message-bubble').length===11);
         let about;
         if(label==='about'){
-          const disclosure=p.locator('#view .about-disclosure'),summary=disclosure.locator('summary');
-          const panel=disclosure.locator('[data-credit-panel]:visible');
-          assert.equal(await panel.count(),0);
-          await summary.tap();
-          await panel.waitFor();
-          assert.equal(await disclosure.locator('select,pre').count(),0);
-          const source=await p.locator('#view .about-links > a').getAttribute('href');
-          assert.match(source,/^https?:\/\//);
-          const panels=[];
-          for(const title of ['界面','图像','数据','组件']){
-            await disclosure.locator('label').filter({hasText:title}).tap();
-            await disclosure.locator('[data-credit-panel][aria-label="'+title+'"]').waitFor();
-            assert.equal(await panel.count(),1);
-            assert.ok(await panel.evaluate(el=>el.children.length>0&&[...el.children].every(row=>
-              row.querySelector('dt')?.innerText.trim()&&row.querySelector('dd')?.innerText.trim()&&
-              row.offsetHeight>0&&row.scrollWidth<=row.clientWidth+1)),title+' 声明缺失或溢出');
-            panels.push(await panel.getAttribute('aria-label'));
-          }
-          const footer=disclosure.locator('.about-legal');
-          assert.match(await footer.innerText(),/AGPL-3\.0-only/);
-          assert.equal(await footer.locator('a').getAttribute('href'),'/license-notices.json');
-          assert.ok(await footer.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-          await summary.tap();
-          await panel.waitFor({state:'hidden'});
-          await summary.tap();
-          await panel.waitFor();
-          assert.equal(await panel.getAttribute('aria-label'),'组件');
-          about={panels,reopened:true,source:true,footer:true};
+          const page=p.locator('#view .about-page'),footer=page.locator('.about-legal');
+          const source=page.locator('.about-links > a');
+          assert.match(await source.getAttribute('href'),/^https?:\/\//);
+          assert.match(await source.innerText(),/源代码/);
+          assert.equal(await page.locator('.about-disclosure,[data-credit-panel],.about-credits,[name=credit-group],dl,select,pre:not(.software-update-notes)').count(),0);
+          assert.doesNotMatch(await page.textContent(),/开源与第三方声明|木有知|life_scheduler|muyouzhi6|fake-world|WeUI|Lucide Icons|Javet|libvips/);
+          assert.match(await footer.innerText(),/© 2026 Pipi Phone contributors · AGPL-3\.0-only · 不提供担保/);
+          const link=footer.getByRole('link',{name:'下载随包许可'});
+          assert.equal(await link.getAttribute('href'),'/license-notices.json');
+          assert.ok(await footer.evaluate(el=>{
+            const line=document.createRange();line.selectNodeContents(el.firstChild);
+            const text=line.getBoundingClientRect(),link=el.querySelector('a').getBoundingClientRect();
+            return el.scrollWidth<=el.clientWidth+1&&text.height<=parseFloat(getComputedStyle(el).lineHeight)+1&&
+              Math.abs(text.top+text.height/2-link.top-link.height/2)<4;
+          }),'页脚文字与随包许可应在同一行且不溢出');
+          const [download]=await Promise.all([p.waitForEvent('download'),link.tap()]);
+          const {notices}=JSON.parse(require('../scripts/build-license-notices.cjs').generate());
+          const expected=Buffer.from('\uFEFF'+notices.map(n=>n.name+'\n'+n.text+'\n\n').join(''));
+          assert.equal(download.suggestedFilename(),'pipi-phone-licenses.txt');
+          assert.ok((await fs.readFile(await download.path())).equals(expected),'许可下载内容不完整');
+          about={source:true,footer:true,inlineCredits:false,download:download.suggestedFilename(),notices:notices.length};
+          await download.delete();
         }
         const issues=await p.evaluate(inspect);count++;
         if(output){

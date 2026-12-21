@@ -1,6 +1,6 @@
 {
   "formatVersion": 3,
-  "generatedAt": "2026-12-21T02:20:53.112Z",
+  "generatedAt": "2026-12-21T03:31:19.689Z",
   "projectVersion": "0.16.3",
   "sourceRoot": ".",
   "scope": "Current browser source (public + src/web); Android bundled copies excluded from source totals. Active engine schema metadata and CSS skin coverage audit included.",
@@ -31,15 +31,15 @@
     "parseErrors": [],
     "routes": 57,
     "allRouteAndGateEntries": 61,
-    "sourceRecords": 3155,
+    "sourceRecords": 3150,
     "recordsByKind": {
       "class-assignment": 288,
       "dom-construction": 101,
-      "dom-template": 1698,
+      "dom-template": 1693,
       "helper-call": 611,
       "surface-call": 457
     },
-    "domTemplateSites": 1698,
+    "domTemplateSites": 1693,
     "surfaceCalls": 457,
     "surfaceCallsByAPI": {
       "actionSheet": 26,
@@ -57,25 +57,25 @@
       "toast": 279
     },
     "surfaceTemplateSites": 14,
-    "detailsTemplateSites": 28,
+    "detailsTemplateSites": 27,
     "collapsibleHelperCalls": 14,
     "subtabTemplateSites": 24,
-    "buttonsTemplateSites": 552,
+    "buttonsTemplateSites": 549,
     "buttonClasses": {
       "back": 10,
       "close/cancel": 3,
       "danger": 14,
       "header-text": 3,
       "icon": 11,
-      "list-row": 49,
-      "other": 371,
+      "list-row": 48,
+      "other": 369,
       "primary": 35,
       "secondary": 25,
       "switch-button": 26,
       "tab": 5
     },
     "clickableHelperCalls": 167,
-    "controlsTemplateSites": 199,
+    "controlsTemplateSites": 198,
     "controlTypes": {
       "input:checkbox": 53,
       "input:date": 1,
@@ -84,7 +84,7 @@
       "input:hidden": 16,
       "input:number": 10,
       "input:password": 1,
-      "input:radio": 13,
+      "input:radio": 12,
       "input:range": 1,
       "input:search": 16,
       "input:text": 33,
@@ -100,11 +100,11 @@
     "iconResources": 74,
     "svgIconResources": 68,
     "vendorNativeSvgResources": 17,
-    "iconUseSites": 352,
+    "iconUseSites": 351,
     "iconUseTypes": {
       "icon-helper-call": 137,
       "icon-map-assignment": 20,
-      "icon-map-reference": 136,
+      "icon-map-reference": 135,
       "literal-resource-url": 59
     },
     "unresolvedDynamicIconUseSites": 19,
@@ -115,13 +115,13 @@
     "priorityRecordCounts": {
       "L1": 589,
       "L2": 261,
-      "L3": 1858,
+      "L3": 1853,
       "L4": 447
     },
     "finiteLiteralMapEnumerations": 82,
-    "templateDynamicAttributeSites": 417,
+    "templateDynamicAttributeSites": 416,
     "runtimeVerifiedRecords": 0,
-    "interactionBindingSites": 563,
+    "interactionBindingSites": 561,
     "iconMapDefinitions": 105,
     "runtimeObservedScenes": 0,
     "routesWithObservedRender": 0,
@@ -131,19 +131,19 @@
     "rawTagReconciliation": {
       "rawCounts": {
         "button": 491,
-        "input": 168,
+        "input": 167,
         "textarea": 30,
         "select": 1,
-        "details": 28,
+        "details": 27,
         "dialog": 3,
         "svg": 77
       },
       "matchedCounts": {
         "button": 486,
-        "input": 168,
+        "input": 167,
         "textarea": 30,
         "select": 1,
-        "details": 28,
+        "details": 27,
         "dialog": 3,
         "svg": 76
       },
@@ -182,17 +182,17 @@
         },
         {
           "file": "src/web/app/settings-pages.js",
-          "line": 689,
+          "line": 654,
           "column": 410,
-          "offset": 55213,
+          "offset": 52954,
           "tag": "button",
           "reason": "Existing button prefix replacement for paired mode creates no new element."
         },
         {
           "file": "src/web/app/settings-pages.js",
-          "line": 689,
+          "line": 654,
           "column": 421,
-          "offset": 55224,
+          "offset": 52965,
           "tag": "button",
           "reason": "Existing button prefix replacement for paired mode creates no new element."
         }
@@ -2022,7 +2022,7 @@
     }
   ],
   "cssSkinCoverageAudit": {
-    "parsedCssRuleCount": 8392,
+    "parsedCssRuleCount": 8381,
     "unoverriddenClassicOpaqueCount": 56,
     "unblurredWaterdropCardBlockCount": 3,
     "bottomSheetGeometryRuleCount": 133,
@@ -2337,35 +2337,35 @@
       },
       {
         "file": "public/styles.css",
-        "line": 393,
+        "line": 380,
         "token": ".tap-feedback",
         "declaration": "background-color:#ececec",
         "selector": ".tap-feedback:active"
       },
       {
         "file": "public/styles.css",
-        "line": 549,
+        "line": 536,
         "token": ".voice-record",
         "declaration": "background:#f7f7f7",
         "selector": ".voice-record"
       },
       {
         "file": "public/styles.css",
-        "line": 550,
+        "line": 537,
         "token": ".recording",
         "declaration": "background:#dedede",
         "selector": ".voice-record.recording"
       },
       {
         "file": "public/styles.css",
-        "line": 707,
+        "line": 694,
         "token": ".emoji-grid",
         "declaration": "background:#ddd",
         "selector": ".emoji-grid button:active"
       },
       {
         "file": "public/styles.css",
-        "line": 939,
+        "line": 926,
         "token": ".unavailable-media",
         "declaration": "background:#e1e3e5",
         "selector": ".unavailable-media"
@@ -3173,13 +3173,13 @@
       {
         "className": "contact-remark-editor",
         "file": "public/styles.css",
-        "line": 754,
+        "line": 741,
         "snippet": ".contact-remark-editor .form-field input { width:100% }"
       },
       {
         "className": "contact-remark-editor",
         "file": "public/styles.css",
-        "line": 754,
+        "line": 741,
         "snippet": ".contact-remark-editor .form-field textarea { width:100% }"
       },
       {
@@ -102770,11 +102770,11 @@
     {
       "kind": "dom-construction",
       "file": "src/web/app/settings-pages.js",
-      "line": 594,
+      "line": 593,
       "column": 20,
-      "offset": 49264,
+      "offset": 49202,
       "function": "license.onclick",
-      "functionKey": "src/web/app/settings-pages.js::license.onclick@48130",
+      "functionKey": "src/web/app/settings-pages.js::license.onclick@48068",
       "routes": [
         "settings",
         "profile",
@@ -102796,11 +102796,11 @@
     {
       "kind": "surface-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 606,
+      "line": 605,
       "column": 32,
-      "offset": 49695,
+      "offset": 49633,
       "function": "license.onclick",
-      "functionKey": "src/web/app/settings-pages.js::license.onclick@48130",
+      "functionKey": "src/web/app/settings-pages.js::license.onclick@48068",
       "routes": [
         "settings",
         "profile",
@@ -102830,11 +102830,11 @@
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 628,
+      "line": 616,
       "column": 10,
-      "offset": 50528,
+      "offset": 50068,
       "function": "renderAbout",
-      "functionKey": "src/web/app/settings-pages.js::renderAbout@50204",
+      "functionKey": "src/web/app/settings-pages.js::renderAbout@49744",
       "routes": [
         "about"
       ],
@@ -102865,11 +102865,11 @@
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 628,
+      "line": 616,
       "column": 59,
-      "offset": 50577,
+      "offset": 50117,
       "function": "renderAbout",
-      "functionKey": "src/web/app/settings-pages.js::renderAbout@50204",
+      "functionKey": "src/web/app/settings-pages.js::renderAbout@49744",
       "routes": [
         "about"
       ],
@@ -102902,87 +102902,11 @@
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 634,
-      "column": 8,
-      "offset": 51155,
-      "function": "renderAbout",
-      "functionKey": "src/web/app/settings-pages.js::renderAbout@50204",
-      "routes": [
-        "about"
-      ],
-      "tag": "a",
-      "attributes": {
-        "href": "https://open-meteo.com/",
-        "target": "_blank",
-        "rel": "noopener noreferrer"
-      },
-      "categories": [
-        "button"
-      ],
-      "selector": "a",
-      "label": "Open-Meteo",
-      "source": "<a href=\"https://open-meteo.com/\" target=\"_blank\" rel=\"noopener noreferrer\">",
-      "origin": "[ '<a href=\"https://open-meteo.com/\" target=\"_blank\" rel=\"noopener noreferrer\">Open-Meteo</a>', '<a href=\"https://creativecommons.org/licenses/by/4.0/\" target=\"_blank\" rel=\"noopene",
-      "templateMultiplicity": "one-per-render-branch",
-      "states": [
-        "normal",
-        "pressed",
-        "focused",
-        "disabled"
-      ],
-      "contextConfidence": "local-function-call-graph",
-      "priority": "L3",
-      "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01619",
-      "reviewKey": "dfed54b4ff123a3718ca7df9",
-      "reviewKeyCount": 1
-    },
-    {
-      "kind": "dom-template",
-      "file": "src/web/app/settings-pages.js",
-      "line": 635,
-      "column": 8,
-      "offset": 51255,
-      "function": "renderAbout",
-      "functionKey": "src/web/app/settings-pages.js::renderAbout@50204",
-      "routes": [
-        "about"
-      ],
-      "tag": "a",
-      "attributes": {
-        "href": "https://creativecommons.org/licenses/by/4.0/",
-        "target": "_blank",
-        "rel": "noopener noreferrer"
-      },
-      "categories": [
-        "button"
-      ],
-      "selector": "a",
-      "label": "CC BY 4.0",
-      "source": "<a href=\"https://creativecommons.org/licenses/by/4.0/\" target=\"_blank\" rel=\"noopener noreferrer\">",
-      "origin": "[ '<a href=\"https://open-meteo.com/\" target=\"_blank\" rel=\"noopener noreferrer\">Open-Meteo</a>', '<a href=\"https://creativecommons.org/licenses/by/4.0/\" target=\"_blank\" rel=\"noopene",
-      "templateMultiplicity": "one-per-render-branch",
-      "states": [
-        "normal",
-        "pressed",
-        "focused",
-        "disabled"
-      ],
-      "contextConfidence": "local-function-call-graph",
-      "priority": "L3",
-      "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01620",
-      "reviewKey": "b21602e194453454496f26bc",
-      "reviewKeyCount": 1
-    },
-    {
-      "kind": "dom-template",
-      "file": "src/web/app/settings-pages.js",
-      "line": 643,
+      "line": 617,
       "column": 22,
-      "offset": 51842,
+      "offset": 50300,
       "function": "renderAbout",
-      "functionKey": "src/web/app/settings-pages.js::renderAbout@50204",
+      "functionKey": "src/web/app/settings-pages.js::renderAbout@49744",
       "routes": [
         "about"
       ],
@@ -103010,18 +102934,18 @@
       "contextConfidence": "local-function-call-graph",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01621",
+      "id": "DOM-01619",
       "reviewKey": "d006b782ad98b6e516546f8a",
       "reviewKeyCount": 1
     },
     {
       "kind": "helper-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 644,
+      "line": 618,
       "column": 12,
-      "offset": 52145,
+      "offset": 50603,
       "function": "renderAbout",
-      "functionKey": "src/web/app/settings-pages.js::renderAbout@50204",
+      "functionKey": "src/web/app/settings-pages.js::renderAbout@49744",
       "routes": [
         "about"
       ],
@@ -103047,11 +102971,11 @@
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 655,
+      "line": 629,
       "column": 7,
-      "offset": 52581,
+      "offset": 51039,
       "function": "renderAbout",
-      "functionKey": "src/web/app/settings-pages.js::renderAbout@50204",
+      "functionKey": "src/web/app/settings-pages.js::renderAbout@49744",
       "routes": [
         "about"
       ],
@@ -103074,18 +102998,18 @@
       "contextConfidence": "local-function-call-graph",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01622",
+      "id": "DOM-01620",
       "reviewKey": "5417e64cf1bf5c6b7897d5dd",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 656,
+      "line": 630,
       "column": 7,
-      "offset": 52723,
+      "offset": 51181,
       "function": "renderAbout",
-      "functionKey": "src/web/app/settings-pages.js::renderAbout@50204",
+      "functionKey": "src/web/app/settings-pages.js::renderAbout@49744",
       "routes": [
         "about"
       ],
@@ -103112,18 +103036,18 @@
       "contextConfidence": "local-function-call-graph",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01623",
+      "id": "DOM-01621",
       "reviewKey": "90056badc272acaf513b867a",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 657,
+      "line": 631,
       "column": 7,
-      "offset": 52894,
+      "offset": 51352,
       "function": "renderAbout",
-      "functionKey": "src/web/app/settings-pages.js::renderAbout@50204",
+      "functionKey": "src/web/app/settings-pages.js::renderAbout@49744",
       "routes": [
         "about"
       ],
@@ -103146,18 +103070,18 @@
       "contextConfidence": "local-function-call-graph",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01624",
+      "id": "DOM-01622",
       "reviewKey": "4c2142b220c7260d64aef049",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 665,
+      "line": 639,
       "column": 7,
-      "offset": 53149,
+      "offset": 51607,
       "function": "renderAbout",
-      "functionKey": "src/web/app/settings-pages.js::renderAbout@50204",
+      "functionKey": "src/web/app/settings-pages.js::renderAbout@49744",
       "routes": [
         "about"
       ],
@@ -103169,7 +103093,7 @@
         "container"
       ],
       "selector": "section.section.about-links",
-      "label": "开源与第三方声明",
+      "label": "",
       "source": "<section class=\"section about-links\">",
       "origin": "concatenated-expression: header('关于屁屁机',{back:true})+`<div class=\"content page-content about-page\"> <div class=\"about-logo\"> <div class=\"auth-logo\">${icons.chat}</div> <h3>屁屁机</h3> <p>v${esc(globalThis.__p",
       "templateMultiplicity": "one-per-render-branch",
@@ -103180,103 +103104,31 @@
       "contextConfidence": "local-function-call-graph",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01625",
+      "id": "DOM-01623",
       "reviewKey": "23b0749d06faecb52308ce3a",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 667,
-      "column": 9,
-      "offset": 53216,
+      "line": 642,
+      "column": 7,
+      "offset": 51689,
       "function": "renderAbout",
-      "functionKey": "src/web/app/settings-pages.js::renderAbout@50204",
+      "functionKey": "src/web/app/settings-pages.js::renderAbout@49744",
       "routes": [
         "about"
       ],
-      "tag": "details",
+      "tag": "footer",
       "attributes": {
-        "class": "about-disclosure"
-      },
-      "categories": [
-        "collapsible"
-      ],
-      "selector": "details.about-disclosure",
-      "label": "开源与第三方声明",
-      "source": "<details class=\"about-disclosure\">",
-      "origin": "concatenated-expression: header('关于屁屁机',{back:true})+`<div class=\"content page-content about-page\"> <div class=\"about-logo\"> <div class=\"auth-logo\">${icons.chat}</div> <h3>屁屁机</h3> <p>v${esc(globalThis.__p",
-      "templateMultiplicity": "one-per-render-branch",
-      "states": [
-        "closed",
-        "open"
-      ],
-      "contextConfidence": "local-function-call-graph",
-      "priority": "L3",
-      "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01626",
-      "reviewKey": "ae7d93e6b028bf035080b108",
-      "reviewKeyCount": 1
-    },
-    {
-      "kind": "dom-template",
-      "file": "src/web/app/settings-pages.js",
-      "line": 668,
-      "column": 11,
-      "offset": 53261,
-      "function": "renderAbout",
-      "functionKey": "src/web/app/settings-pages.js::renderAbout@50204",
-      "routes": [
-        "about"
-      ],
-      "tag": "summary",
-      "attributes": {
-        "class": "cell plain-cell"
-      },
-      "categories": [
-        "button"
-      ],
-      "selector": "summary.cell.plain-cell",
-      "label": "开源与第三方声明",
-      "source": "<summary class=\"cell plain-cell\">",
-      "origin": "concatenated-expression: header('关于屁屁机',{back:true})+`<div class=\"content page-content about-page\"> <div class=\"about-logo\"> <div class=\"auth-logo\">${icons.chat}</div> <h3>屁屁机</h3> <p>v${esc(globalThis.__p",
-      "templateMultiplicity": "one-per-render-branch",
-      "states": [
-        "normal",
-        "pressed",
-        "focused",
-        "disabled"
-      ],
-      "contextConfidence": "local-function-call-graph",
-      "priority": "L3",
-      "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01627",
-      "reviewKey": "8b391a0c0c576a3403bad812",
-      "reviewKeyCount": 1
-    },
-    {
-      "kind": "dom-template",
-      "file": "src/web/app/settings-pages.js",
-      "line": 670,
-      "column": 13,
-      "offset": 53421,
-      "function": "renderAbout",
-      "functionKey": "src/web/app/settings-pages.js::renderAbout@50204",
-      "routes": [
-        "about"
-      ],
-      "tag": "div",
-      "attributes": {
-        "class": "credit-groups",
-        "role": "radiogroup",
-        "aria-label": "声明类别"
+        "class": "about-legal"
       },
       "categories": [
         "container"
       ],
-      "selector": "div.credit-groups",
-      "label": "",
-      "source": "<div class=\"credit-groups\" role=\"radiogroup\" aria-label=\"声明类别\">",
+      "selector": "footer.about-legal",
+      "label": "© 2026 Pipi Phone contributors · AGPL-3.0-only · 不提供担保 · 随包许可",
+      "source": "<footer class=\"about-legal\">",
       "origin": "concatenated-expression: header('关于屁屁机',{back:true})+`<div class=\"content page-content about-page\"> <div class=\"about-logo\"> <div class=\"auth-logo\">${icons.chat}</div> <h3>屁屁机</h3> <p>v${esc(globalThis.__p",
       "templateMultiplicity": "one-per-render-branch",
       "states": [
@@ -103286,59 +103138,18 @@
       "contextConfidence": "local-function-call-graph",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01628",
-      "reviewKey": "a3a7d467093a6d2e355d9e96",
+      "id": "DOM-01624",
+      "reviewKey": "d8d1cb084044ed17907ec4e9",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 671,
-      "column": 50,
-      "offset": 53534,
+      "line": 642,
+      "column": 92,
+      "offset": 51774,
       "function": "renderAbout",
-      "functionKey": "src/web/app/settings-pages.js::renderAbout@50204",
-      "routes": [
-        "about"
-      ],
-      "tag": "input",
-      "attributes": {
-        "type": "radio",
-        "name": "credit-group",
-        "value": "EXPR"
-      },
-      "categories": [
-        "control"
-      ],
-      "selector": "input[name=\"credit-group\"]",
-      "label": "{动态}",
-      "source": "<input type=\"radio\" name=\"credit-group\" value=\"${i}\" ${i===0?'checked':''}>",
-      "origin": "([title],i)=>`<label><input type=\"radio\" name=\"credit-group\" value=\"${i}\" ${i===0?'checked':''}><span>${title}</span></label>`",
-      "templateMultiplicity": "one-per-render-branch",
-      "states": [
-        "on/checked",
-        "off/unchecked",
-        "empty",
-        "filled",
-        "invalid",
-        "focused",
-        "disabled"
-      ],
-      "contextConfidence": "local-function-call-graph",
-      "priority": "L3",
-      "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01629",
-      "reviewKey": "82d915915b10ac288e1580c3",
-      "reviewKeyCount": 1
-    },
-    {
-      "kind": "dom-template",
-      "file": "src/web/app/settings-pages.js",
-      "line": 674,
-      "column": 94,
-      "offset": 53985,
-      "function": "renderAbout",
-      "functionKey": "src/web/app/settings-pages.js::renderAbout@50204",
+      "functionKey": "src/web/app/settings-pages.js::renderAbout@49744",
       "routes": [
         "about"
       ],
@@ -103364,18 +103175,18 @@
       "contextConfidence": "local-function-call-graph",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01630",
+      "id": "DOM-01625",
       "reviewKey": "b5337b3ad1c2418d00b545fe",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 686,
+      "line": 651,
       "column": 13,
-      "offset": 54577,
+      "offset": 52318,
       "function": "backupStatus",
-      "functionKey": "src/web/app/settings-pages.js::backupStatus@54122",
+      "functionKey": "src/web/app/settings-pages.js::backupStatus@51863",
       "routes": [
         "backup"
       ],
@@ -103395,18 +103206,18 @@
       "contextConfidence": "local-function-call-graph",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01631",
+      "id": "DOM-01626",
       "reviewKey": "78871bd56fddfa4daf47092c",
       "reviewKeyCount": 2
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 686,
+      "line": 651,
       "column": 111,
-      "offset": 54675,
+      "offset": 52416,
       "function": "backupStatus",
-      "functionKey": "src/web/app/settings-pages.js::backupStatus@54122",
+      "functionKey": "src/web/app/settings-pages.js::backupStatus@51863",
       "routes": [
         "backup"
       ],
@@ -103426,18 +103237,18 @@
       "contextConfidence": "local-function-call-graph",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01632",
+      "id": "DOM-01627",
       "reviewKey": "78871bd56fddfa4daf47092c",
       "reviewKeyCount": 2
     },
     {
       "kind": "helper-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 689,
+      "line": 654,
       "column": 12,
-      "offset": 54815,
+      "offset": 52556,
       "function": "renderBackup",
-      "functionKey": "src/web/app/settings-pages.js::renderBackup@54778",
+      "functionKey": "src/web/app/settings-pages.js::renderBackup@52519",
       "routes": [
         "backup"
       ],
@@ -103463,11 +103274,11 @@
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 689,
+      "line": 654,
       "column": 142,
-      "offset": 54945,
+      "offset": 52686,
       "function": "renderBackup",
-      "functionKey": "src/web/app/settings-pages.js::renderBackup@54778",
+      "functionKey": "src/web/app/settings-pages.js::renderBackup@52519",
       "routes": [
         "backup"
       ],
@@ -103487,18 +103298,18 @@
       "contextConfidence": "local-function-call-graph",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01633",
+      "id": "DOM-01628",
       "reviewKey": "16920c4b90e10cb9134a799a",
       "reviewKeyCount": 2
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 689,
+      "line": 654,
       "column": 198,
-      "offset": 55001,
+      "offset": 52742,
       "function": "renderBackup",
-      "functionKey": "src/web/app/settings-pages.js::renderBackup@54778",
+      "functionKey": "src/web/app/settings-pages.js::renderBackup@52519",
       "routes": [
         "backup"
       ],
@@ -103521,18 +103332,18 @@
       "contextConfidence": "local-function-call-graph",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01634",
+      "id": "DOM-01629",
       "reviewKey": "e36cbccc59ac5a08819c63fc",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 689,
+      "line": 654,
       "column": 524,
-      "offset": 55327,
+      "offset": 53068,
       "function": "renderBackup",
-      "functionKey": "src/web/app/settings-pages.js::renderBackup@54778",
+      "functionKey": "src/web/app/settings-pages.js::renderBackup@52519",
       "routes": [
         "backup"
       ],
@@ -103552,18 +103363,18 @@
       "contextConfidence": "local-function-call-graph",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01635",
+      "id": "DOM-01630",
       "reviewKey": "16920c4b90e10cb9134a799a",
       "reviewKeyCount": 2
     },
     {
       "kind": "surface-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 709,
+      "line": 674,
       "column": 5,
-      "offset": 56316,
+      "offset": 54057,
       "function": "editChatBackground",
-      "functionKey": "src/web/app/settings-pages.js::editChatBackground@56216",
+      "functionKey": "src/web/app/settings-pages.js::editChatBackground@53957",
       "routes": [
         "settings",
         "profile",
@@ -103593,11 +103404,11 @@
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 709,
+      "line": 674,
       "column": 68,
-      "offset": 56379,
+      "offset": 54120,
       "function": "editChatBackground",
-      "functionKey": "src/web/app/settings-pages.js::editChatBackground@56216",
+      "functionKey": "src/web/app/settings-pages.js::editChatBackground@53957",
       "routes": [
         "settings",
         "profile",
@@ -103630,18 +103441,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01636",
+      "id": "DOM-01631",
       "reviewKey": "63796be4a286ee9892841786",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 709,
+      "line": 674,
       "column": 162,
-      "offset": 56473,
+      "offset": 54214,
       "function": "editChatBackground",
-      "functionKey": "src/web/app/settings-pages.js::editChatBackground@56216",
+      "functionKey": "src/web/app/settings-pages.js::editChatBackground@53957",
       "routes": [
         "settings",
         "profile",
@@ -103674,18 +103485,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01637",
+      "id": "DOM-01632",
       "reviewKey": "3e89685ada13d41f5d5ac874",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 709,
+      "line": 674,
       "column": 258,
-      "offset": 56569,
+      "offset": 54310,
       "function": "editChatBackground",
-      "functionKey": "src/web/app/settings-pages.js::editChatBackground@56216",
+      "functionKey": "src/web/app/settings-pages.js::editChatBackground@53957",
       "routes": [
         "settings",
         "profile",
@@ -103720,18 +103531,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01638",
+      "id": "DOM-01633",
       "reviewKey": "ba358bf070b2e10a32878d1f",
       "reviewKeyCount": 1
     },
     {
       "kind": "class-assignment",
       "file": "src/web/app/settings-pages.js",
-      "line": 714,
+      "line": 679,
       "column": 5,
-      "offset": 56879,
+      "offset": 54620,
       "function": "editChatBackground",
-      "functionKey": "src/web/app/settings-pages.js::editChatBackground@56216",
+      "functionKey": "src/web/app/settings-pages.js::editChatBackground@53957",
       "routes": [
         "settings",
         "profile",
@@ -103754,11 +103565,11 @@
     {
       "kind": "class-assignment",
       "file": "src/web/app/settings-pages.js",
-      "line": 715,
+      "line": 680,
       "column": 5,
-      "offset": 56962,
+      "offset": 54703,
       "function": "editChatBackground",
-      "functionKey": "src/web/app/settings-pages.js::editChatBackground@56216",
+      "functionKey": "src/web/app/settings-pages.js::editChatBackground@53957",
       "routes": [
         "settings",
         "profile",
@@ -103781,11 +103592,11 @@
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 720,
+      "line": 685,
       "column": 67,
-      "offset": 57320,
+      "offset": 55061,
       "function": "paint",
-      "functionKey": "src/web/app/settings-pages.js::paint@57133",
+      "functionKey": "src/web/app/settings-pages.js::paint@54874",
       "routes": [
         "settings",
         "profile",
@@ -103815,18 +103626,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01639",
+      "id": "DOM-01634",
       "reviewKey": "c2e6fe941dfa041be2532bfa",
       "reviewKeyCount": 1
     },
     {
       "kind": "surface-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 741,
+      "line": 706,
       "column": 61,
-      "offset": 58583,
+      "offset": 56324,
       "function": "file.onchange",
-      "functionKey": "src/web/app/settings-pages.js::file.onchange@57881",
+      "functionKey": "src/web/app/settings-pages.js::file.onchange@55622",
       "routes": [
         "settings",
         "profile",
@@ -103856,11 +103667,11 @@
     {
       "kind": "surface-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 746,
+      "line": 711,
       "column": 60,
-      "offset": 58805,
+      "offset": 56546,
       "function": "copyText",
-      "functionKey": "src/web/app/settings-pages.js::copyText@58694",
+      "functionKey": "src/web/app/settings-pages.js::copyText@56435",
       "routes": [
         "settings",
         "profile",
@@ -103890,11 +103701,11 @@
     {
       "kind": "dom-construction",
       "file": "src/web/app/settings-pages.js",
-      "line": 747,
+      "line": 712,
       "column": 23,
-      "offset": 58849,
+      "offset": 56590,
       "function": "copyText",
-      "functionKey": "src/web/app/settings-pages.js::copyText@58694",
+      "functionKey": "src/web/app/settings-pages.js::copyText@56435",
       "routes": [
         "settings",
         "profile",
@@ -103916,11 +103727,11 @@
     {
       "kind": "helper-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 747,
+      "line": 712,
       "column": 165,
-      "offset": 58991,
+      "offset": 56732,
       "function": "copyText",
-      "functionKey": "src/web/app/settings-pages.js::copyText@58694",
+      "functionKey": "src/web/app/settings-pages.js::copyText@56435",
       "routes": [
         "settings",
         "profile",
@@ -103949,11 +103760,11 @@
     {
       "kind": "surface-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 747,
+      "line": 712,
       "column": 237,
-      "offset": 59063,
+      "offset": 56804,
       "function": "copyText",
-      "functionKey": "src/web/app/settings-pages.js::copyText@58694",
+      "functionKey": "src/web/app/settings-pages.js::copyText@56435",
       "routes": [
         "settings",
         "profile",
@@ -103983,11 +103794,11 @@
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 751,
+      "line": 716,
       "column": 13,
-      "offset": 59224,
+      "offset": 56965,
       "function": "avatarForm",
-      "functionKey": "src/web/app/settings-pages.js::avatarForm@59117",
+      "functionKey": "src/web/app/settings-pages.js::avatarForm@56858",
       "routes": [
         "settings",
         "profile",
@@ -104016,18 +103827,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01640",
+      "id": "DOM-01635",
       "reviewKey": "50d33c313987c6cdc06a85b6",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 751,
+      "line": 716,
       "column": 40,
-      "offset": 59251,
+      "offset": 56992,
       "function": "avatarForm",
-      "functionKey": "src/web/app/settings-pages.js::avatarForm@59117",
+      "functionKey": "src/web/app/settings-pages.js::avatarForm@56858",
       "routes": [
         "settings",
         "profile",
@@ -104060,18 +103871,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01641",
+      "id": "DOM-01636",
       "reviewKey": "e0224e7f6380dc3ddcf8a199",
       "reviewKeyCount": 1
     },
     {
       "kind": "helper-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 751,
+      "line": 716,
       "column": 99,
-      "offset": 59310,
+      "offset": 57051,
       "function": "avatarForm",
-      "functionKey": "src/web/app/settings-pages.js::avatarForm@59117",
+      "functionKey": "src/web/app/settings-pages.js::avatarForm@56858",
       "routes": [
         "settings",
         "profile",
@@ -104103,11 +103914,11 @@
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 751,
+      "line": 716,
       "column": 176,
-      "offset": 59387,
+      "offset": 57128,
       "function": "avatarForm",
-      "functionKey": "src/web/app/settings-pages.js::avatarForm@59117",
+      "functionKey": "src/web/app/settings-pages.js::avatarForm@56858",
       "routes": [
         "settings",
         "profile",
@@ -104142,18 +103953,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01642",
+      "id": "DOM-01637",
       "reviewKey": "892bc7b38d5f9fa67867ae26",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 751,
+      "line": 716,
       "column": 270,
-      "offset": 59481,
+      "offset": 57222,
       "function": "avatarForm",
-      "functionKey": "src/web/app/settings-pages.js::avatarForm@59117",
+      "functionKey": "src/web/app/settings-pages.js::avatarForm@56858",
       "routes": [
         "settings",
         "profile",
@@ -104186,18 +103997,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01643",
+      "id": "DOM-01638",
       "reviewKey": "a69bf3763f848b210ab4ba6a",
       "reviewKeyCount": 1
     },
     {
       "kind": "surface-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 772,
+      "line": 737,
       "column": 39,
-      "offset": 60649,
+      "offset": 58390,
       "function": "file.onchange",
-      "functionKey": "src/web/app/settings-pages.js::file.onchange@59757",
+      "functionKey": "src/web/app/settings-pages.js::file.onchange@57498",
       "routes": [
         "settings",
         "profile",
@@ -104227,11 +104038,11 @@
     {
       "kind": "helper-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 783,
+      "line": 748,
       "column": 45,
-      "offset": 61130,
+      "offset": 58871,
       "function": "renderDraft",
-      "functionKey": "src/web/app/settings-pages.js::renderDraft@61077",
+      "functionKey": "src/web/app/settings-pages.js::renderDraft@58818",
       "routes": [
         "settings",
         "profile",
@@ -104263,11 +104074,11 @@
     {
       "kind": "dom-construction",
       "file": "src/web/app/settings-pages.js",
-      "line": 786,
+      "line": 751,
       "column": 26,
-      "offset": 61316,
+      "offset": 59057,
       "function": "renderDraft",
-      "functionKey": "src/web/app/settings-pages.js::renderDraft@61077",
+      "functionKey": "src/web/app/settings-pages.js::renderDraft@58818",
       "routes": [
         "settings",
         "profile",
@@ -104289,11 +104100,11 @@
     {
       "kind": "class-assignment",
       "file": "src/web/app/settings-pages.js",
-      "line": 786,
+      "line": 751,
       "column": 106,
-      "offset": 61396,
+      "offset": 59137,
       "function": "renderDraft",
-      "functionKey": "src/web/app/settings-pages.js::renderDraft@61077",
+      "functionKey": "src/web/app/settings-pages.js::renderDraft@58818",
       "routes": [
         "settings",
         "profile",
@@ -104315,11 +104126,11 @@
     {
       "kind": "helper-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 793,
+      "line": 758,
       "column": 36,
-      "offset": 61744,
+      "offset": 59485,
       "function": "editProfile",
-      "functionKey": "src/web/app/settings-pages.js::editProfile@61642",
+      "functionKey": "src/web/app/settings-pages.js::editProfile@59383",
       "routes": [
         "settings",
         "profile",
@@ -104353,11 +104164,11 @@
     {
       "kind": "helper-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 793,
+      "line": 758,
       "column": 76,
-      "offset": 61784,
+      "offset": 59525,
       "function": "editProfile",
-      "functionKey": "src/web/app/settings-pages.js::editProfile@61642",
+      "functionKey": "src/web/app/settings-pages.js::editProfile@59383",
       "routes": [
         "settings",
         "profile",
@@ -104391,11 +104202,11 @@
     {
       "kind": "helper-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 793,
+      "line": 758,
       "column": 129,
-      "offset": 61837,
+      "offset": 59578,
       "function": "editProfile",
-      "functionKey": "src/web/app/settings-pages.js::editProfile@61642",
+      "functionKey": "src/web/app/settings-pages.js::editProfile@59383",
       "routes": [
         "settings",
         "profile",
@@ -104430,11 +104241,11 @@
     {
       "kind": "helper-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 793,
+      "line": 758,
       "column": 183,
-      "offset": 61891,
+      "offset": 59632,
       "function": "editProfile",
-      "functionKey": "src/web/app/settings-pages.js::editProfile@61642",
+      "functionKey": "src/web/app/settings-pages.js::editProfile@59383",
       "routes": [
         "settings",
         "profile",
@@ -104468,11 +104279,11 @@
     {
       "kind": "surface-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 794,
+      "line": 759,
       "column": 5,
-      "offset": 61945,
+      "offset": 59686,
       "function": "editProfile",
-      "functionKey": "src/web/app/settings-pages.js::editProfile@61642",
+      "functionKey": "src/web/app/settings-pages.js::editProfile@59383",
       "routes": [
         "settings",
         "profile",
@@ -104502,11 +104313,11 @@
     {
       "kind": "surface-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 801,
+      "line": 766,
       "column": 7,
-      "offset": 62339,
+      "offset": 60080,
       "function": "editProfile",
-      "functionKey": "src/web/app/settings-pages.js::editProfile@61642",
+      "functionKey": "src/web/app/settings-pages.js::editProfile@59383",
       "routes": [
         "settings",
         "profile",
@@ -104536,11 +104347,11 @@
     {
       "kind": "surface-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 808,
+      "line": 773,
       "column": 5,
-      "offset": 62589,
+      "offset": 60330,
       "function": "editProfileGender",
-      "functionKey": "src/web/app/settings-pages.js::editProfileGender@62510",
+      "functionKey": "src/web/app/settings-pages.js::editProfileGender@60251",
       "routes": [
         "settings",
         "profile",
@@ -104570,11 +104381,11 @@
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 808,
+      "line": 773,
       "column": 20,
-      "offset": 62604,
+      "offset": 60345,
       "function": "editProfileGender",
-      "functionKey": "src/web/app/settings-pages.js::editProfileGender@62510",
+      "functionKey": "src/web/app/settings-pages.js::editProfileGender@60251",
       "routes": [
         "settings",
         "profile",
@@ -104605,18 +104416,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01644",
+      "id": "DOM-01639",
       "reviewKey": "39caf285c2ef51d991ea500b",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 808,
+      "line": 773,
       "column": 217,
-      "offset": 62801,
+      "offset": 60542,
       "function": "editProfileGender",
-      "functionKey": "src/web/app/settings-pages.js::editProfileGender@62510",
+      "functionKey": "src/web/app/settings-pages.js::editProfileGender@60251",
       "routes": [
         "settings",
         "profile",
@@ -104652,18 +104463,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01645",
+      "id": "DOM-01640",
       "reviewKey": "5c681166536ac8604047a3d5",
       "reviewKeyCount": 1
     },
     {
       "kind": "class-assignment",
       "file": "src/web/app/settings-pages.js",
-      "line": 812,
+      "line": 777,
       "column": 5,
-      "offset": 63167,
+      "offset": 60908,
       "function": "editProfileGender",
-      "functionKey": "src/web/app/settings-pages.js::editProfileGender@62510",
+      "functionKey": "src/web/app/settings-pages.js::editProfileGender@60251",
       "routes": [
         "settings",
         "profile",
@@ -104686,11 +104497,11 @@
     {
       "kind": "helper-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 818,
+      "line": 783,
       "column": 16,
-      "offset": 63419,
+      "offset": 61160,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -104724,11 +104535,11 @@
     {
       "kind": "helper-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 819,
+      "line": 784,
       "column": 19,
-      "offset": 63476,
+      "offset": 61217,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -104762,11 +104573,11 @@
     {
       "kind": "helper-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 819,
+      "line": 784,
       "column": 64,
-      "offset": 63521,
+      "offset": 61262,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -104800,11 +104611,11 @@
     {
       "kind": "helper-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 819,
+      "line": 784,
       "column": 112,
-      "offset": 63569,
+      "offset": 61310,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -104839,11 +104650,11 @@
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 820,
+      "line": 785,
       "column": 8,
-      "offset": 63626,
+      "offset": 61367,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -104869,18 +104680,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01646",
+      "id": "DOM-01641",
       "reviewKey": "ff70e0178ad114a61f7574ff",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 820,
+      "line": 785,
       "column": 45,
-      "offset": 63663,
+      "offset": 61404,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -104906,18 +104717,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01647",
+      "id": "DOM-01642",
       "reviewKey": "57ecd1ddd73415c5b6a2146e",
       "reviewKeyCount": 4
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 821,
+      "line": 786,
       "column": 7,
-      "offset": 63775,
+      "offset": 61516,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -104953,18 +104764,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01648",
+      "id": "DOM-01643",
       "reviewKey": "f1043affc9d7da6b4782322c",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 822,
+      "line": 787,
       "column": 23,
-      "offset": 63920,
+      "offset": 61661,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -104990,18 +104801,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01649",
+      "id": "DOM-01644",
       "reviewKey": "077daefb24f5f9bd4c184ad4",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 822,
+      "line": 787,
       "column": 65,
-      "offset": 63962,
+      "offset": 61703,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -105027,18 +104838,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01650",
+      "id": "DOM-01645",
       "reviewKey": "57ecd1ddd73415c5b6a2146e",
       "reviewKeyCount": 4
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 822,
+      "line": 787,
       "column": 104,
-      "offset": 64001,
+      "offset": 61742,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -105071,18 +104882,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01651",
+      "id": "DOM-01646",
       "reviewKey": "d8b6faf73bb037510e2f8ea5",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 822,
+      "line": 787,
       "column": 178,
-      "offset": 64075,
+      "offset": 61816,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -105112,18 +104923,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01652",
+      "id": "DOM-01647",
       "reviewKey": "836900166c9cff991d78a63e",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 822,
+      "line": 787,
       "column": 255,
-      "offset": 64152,
+      "offset": 61893,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -105157,18 +104968,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01653",
+      "id": "DOM-01648",
       "reviewKey": "c17667ea97d0ad0bcb2bdfd6",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 822,
+      "line": 787,
       "column": 311,
-      "offset": 64208,
+      "offset": 61949,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -105203,18 +105014,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01654",
+      "id": "DOM-01649",
       "reviewKey": "7a8c2ea82b3805e863476eaf",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 824,
+      "line": 789,
       "column": 24,
-      "offset": 64356,
+      "offset": 62097,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -105243,18 +105054,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01655",
+      "id": "DOM-01650",
       "reviewKey": "b1b6db7d41d3e94817be6165",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 828,
+      "line": 793,
       "column": 35,
-      "offset": 64724,
+      "offset": 62465,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -105288,18 +105099,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01656",
+      "id": "DOM-01651",
       "reviewKey": "f5ef147750a06ec47ca45319",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 829,
+      "line": 794,
       "column": 8,
-      "offset": 64785,
+      "offset": 62526,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -105333,18 +105144,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01657",
+      "id": "DOM-01652",
       "reviewKey": "55608ac3587b0d8690232c4b",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 830,
+      "line": 795,
       "column": 8,
-      "offset": 64901,
+      "offset": 62642,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -105378,18 +105189,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01658",
+      "id": "DOM-01653",
       "reviewKey": "b9d2685972d9439b1c0f246f",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 832,
+      "line": 797,
       "column": 8,
-      "offset": 65071,
+      "offset": 62812,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -105415,18 +105226,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01659",
+      "id": "DOM-01654",
       "reviewKey": "4f52af01145a484ccc71e436",
       "reviewKeyCount": 2
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 832,
+      "line": 797,
       "column": 55,
-      "offset": 65118,
+      "offset": 62859,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -105452,18 +105263,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01660",
+      "id": "DOM-01655",
       "reviewKey": "57ecd1ddd73415c5b6a2146e",
       "reviewKeyCount": 4
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 832,
+      "line": 797,
       "column": 129,
-      "offset": 65192,
+      "offset": 62933,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -105500,18 +105311,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01661",
+      "id": "DOM-01656",
       "reviewKey": "66eef85758479457c5a4f5be",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 833,
+      "line": 798,
       "column": 8,
-      "offset": 65303,
+      "offset": 63044,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -105537,18 +105348,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01662",
+      "id": "DOM-01657",
       "reviewKey": "4f52af01145a484ccc71e436",
       "reviewKeyCount": 2
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 833,
+      "line": 798,
       "column": 55,
-      "offset": 65350,
+      "offset": 63091,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -105574,18 +105385,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01663",
+      "id": "DOM-01658",
       "reviewKey": "57ecd1ddd73415c5b6a2146e",
       "reviewKeyCount": 4
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 833,
+      "line": 798,
       "column": 128,
-      "offset": 65423,
+      "offset": 63164,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -105622,18 +105433,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01664",
+      "id": "DOM-01659",
       "reviewKey": "fa8b5db7e26751c4928c021e",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 834,
+      "line": 799,
       "column": 29,
-      "offset": 65552,
+      "offset": 63293,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -105660,18 +105471,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01665",
+      "id": "DOM-01660",
       "reviewKey": "ec8855d60ce3c59d741c630b",
       "reviewKeyCount": 1
     },
     {
       "kind": "surface-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 835,
+      "line": 800,
       "column": 5,
-      "offset": 65622,
+      "offset": 63363,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -105701,11 +105512,11 @@
     {
       "kind": "surface-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 849,
+      "line": 814,
       "column": 29,
-      "offset": 66444,
+      "offset": 64185,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -105735,11 +105546,11 @@
     {
       "kind": "surface-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 852,
+      "line": 817,
       "column": 23,
-      "offset": 66632,
+      "offset": 64373,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -105769,11 +105580,11 @@
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 864,
+      "line": 829,
       "column": 83,
-      "offset": 67550,
+      "offset": 65291,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -105803,18 +105614,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01666",
+      "id": "DOM-01661",
       "reviewKey": "9b15a7f5274995ccb986eb26",
       "reviewKeyCount": 1
     },
     {
       "kind": "class-assignment",
       "file": "src/web/app/settings-pages.js",
-      "line": 878,
+      "line": 843,
       "column": 9,
-      "offset": 68333,
+      "offset": 66074,
       "function": "usePersona",
-      "functionKey": "src/web/app/settings-pages.js::usePersona@68019",
+      "functionKey": "src/web/app/settings-pages.js::usePersona@65760",
       "routes": [
         "settings",
         "profile",
@@ -105837,11 +105648,11 @@
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 881,
+      "line": 846,
       "column": 38,
-      "offset": 68525,
+      "offset": 66266,
       "function": "usePersona",
-      "functionKey": "src/web/app/settings-pages.js::usePersona@68019",
+      "functionKey": "src/web/app/settings-pages.js::usePersona@65760",
       "routes": [
         "settings",
         "profile",
@@ -105870,18 +105681,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01667",
+      "id": "DOM-01662",
       "reviewKey": "4b93af61b312ea21bcb438d6",
       "reviewKeyCount": 1
     },
     {
       "kind": "helper-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 881,
+      "line": 846,
       "column": 94,
-      "offset": 68581,
+      "offset": 66322,
       "function": "usePersona",
-      "functionKey": "src/web/app/settings-pages.js::usePersona@68019",
+      "functionKey": "src/web/app/settings-pages.js::usePersona@65760",
       "routes": [
         "settings",
         "profile",
@@ -105914,11 +105725,11 @@
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 891,
+      "line": 856,
       "column": 29,
-      "offset": 69377,
+      "offset": 67118,
       "function": "usePersona",
-      "functionKey": "src/web/app/settings-pages.js::usePersona@68019",
+      "functionKey": "src/web/app/settings-pages.js::usePersona@65760",
       "routes": [
         "settings",
         "profile",
@@ -105948,18 +105759,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01668",
+      "id": "DOM-01663",
       "reviewKey": "a6fbe955976970ded19ff818",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 918,
+      "line": 883,
       "column": 17,
-      "offset": 70777,
+      "offset": 68518,
       "function": "editRoleVoice",
-      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70369",
+      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@68110",
       "routes": [
         "settings",
         "profile",
@@ -105985,18 +105796,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01669",
+      "id": "DOM-01664",
       "reviewKey": "ebd799e54f5737d95a4eb570",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 918,
+      "line": 883,
       "column": 64,
-      "offset": 70824,
+      "offset": 68565,
       "function": "editRoleVoice",
-      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70369",
+      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@68110",
       "routes": [
         "settings",
         "profile",
@@ -106022,18 +105833,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01670",
+      "id": "DOM-01665",
       "reviewKey": "3a11692c74e87d859b383832",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 918,
+      "line": 883,
       "column": 101,
-      "offset": 70861,
+      "offset": 68602,
       "function": "editRoleVoice",
-      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70369",
+      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@68110",
       "routes": [
         "settings",
         "profile",
@@ -106068,18 +105879,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01671",
+      "id": "DOM-01666",
       "reviewKey": "70feb24030babf0447488b1d",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 918,
+      "line": 883,
       "column": 222,
-      "offset": 70982,
+      "offset": 68723,
       "function": "editRoleVoice",
-      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70369",
+      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@68110",
       "routes": [
         "settings",
         "profile",
@@ -106105,18 +105916,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01672",
+      "id": "DOM-01667",
       "reviewKey": "8909bdc4c240a0906a0587f7",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 918,
+      "line": 883,
       "column": 264,
-      "offset": 71024,
+      "offset": 68765,
       "function": "editRoleVoice",
-      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70369",
+      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@68110",
       "routes": [
         "settings",
         "profile",
@@ -106145,18 +105956,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01673",
+      "id": "DOM-01668",
       "reviewKey": "1a3602abd73607ae0143a704",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 918,
+      "line": 883,
       "column": 335,
-      "offset": 71095,
+      "offset": 68836,
       "function": "editRoleVoice",
-      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70369",
+      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@68110",
       "routes": [
         "settings",
         "profile",
@@ -106182,18 +105993,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01674",
+      "id": "DOM-01669",
       "reviewKey": "39d265bc14650443a21be663",
       "reviewKeyCount": 1
     },
     {
       "kind": "helper-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 918,
+      "line": 883,
       "column": 361,
-      "offset": 71121,
+      "offset": 68862,
       "function": "editRoleVoice",
-      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70369",
+      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@68110",
       "routes": [
         "settings",
         "profile",
@@ -106226,11 +106037,11 @@
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 918,
+      "line": 883,
       "column": 457,
-      "offset": 71217,
+      "offset": 68958,
       "function": "editRoleVoice",
-      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70369",
+      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@68110",
       "routes": [
         "settings",
         "profile",
@@ -106263,18 +106074,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01675",
+      "id": "DOM-01670",
       "reviewKey": "d05a1433dfde00fd1d2f4f2c",
       "reviewKeyCount": 1
     },
     {
       "kind": "helper-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 918,
+      "line": 883,
       "column": 546,
-      "offset": 71306,
+      "offset": 69047,
       "function": "editRoleVoice",
-      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70369",
+      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@68110",
       "routes": [
         "settings",
         "profile",
@@ -106308,11 +106119,11 @@
     {
       "kind": "surface-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 919,
+      "line": 884,
       "column": 5,
-      "offset": 71388,
+      "offset": 69129,
       "function": "editRoleVoice",
-      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70369",
+      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@68110",
       "routes": [
         "settings",
         "profile",
@@ -106342,11 +106153,11 @@
     {
       "kind": "surface-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 922,
+      "line": 887,
       "column": 52,
-      "offset": 71652,
+      "offset": 69393,
       "function": "editRoleVoice",
-      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70369",
+      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@68110",
       "routes": [
         "settings",
         "profile",
@@ -106376,11 +106187,11 @@
     {
       "kind": "surface-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 939,
+      "line": 904,
       "column": 19,
-      "offset": 72857,
+      "offset": 70598,
       "function": "loadVoices",
-      "functionKey": "src/web/app/settings-pages.js::loadVoices@72109",
+      "functionKey": "src/web/app/settings-pages.js::loadVoices@69850",
       "routes": [
         "settings",
         "profile",
@@ -106410,11 +106221,11 @@
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 952,
+      "line": 917,
       "column": 17,
-      "offset": 73223,
+      "offset": 70964,
       "function": "editRoleOutreach",
-      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73126",
+      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@70867",
       "routes": [
         "settings",
         "profile",
@@ -106440,18 +106251,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01676",
+      "id": "DOM-01671",
       "reviewKey": "b2e2a2ffddab6ba3fbcd749e",
       "reviewKeyCount": 2
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 952,
+      "line": 917,
       "column": 64,
-      "offset": 73270,
+      "offset": 71011,
       "function": "editRoleOutreach",
-      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73126",
+      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@70867",
       "routes": [
         "settings",
         "profile",
@@ -106477,18 +106288,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01677",
+      "id": "DOM-01672",
       "reviewKey": "059abdffa1a5fcf25cbaa04b",
       "reviewKeyCount": 2
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 952,
+      "line": 917,
       "column": 110,
-      "offset": 73316,
+      "offset": 71057,
       "function": "editRoleOutreach",
-      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73126",
+      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@70867",
       "routes": [
         "settings",
         "profile",
@@ -106523,18 +106334,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01678",
+      "id": "DOM-01673",
       "reviewKey": "867b2a14497419c527d42431",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 952,
+      "line": 917,
       "column": 206,
-      "offset": 73412,
+      "offset": 71153,
       "function": "editRoleOutreach",
-      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73126",
+      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@70867",
       "routes": [
         "settings",
         "profile",
@@ -106560,18 +106371,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01679",
+      "id": "DOM-01674",
       "reviewKey": "b2e2a2ffddab6ba3fbcd749e",
       "reviewKeyCount": 2
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 952,
+      "line": 917,
       "column": 253,
-      "offset": 73459,
+      "offset": 71200,
       "function": "editRoleOutreach",
-      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73126",
+      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@70867",
       "routes": [
         "settings",
         "profile",
@@ -106597,18 +106408,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01680",
+      "id": "DOM-01675",
       "reviewKey": "059abdffa1a5fcf25cbaa04b",
       "reviewKeyCount": 2
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 952,
+      "line": 917,
       "column": 301,
-      "offset": 73507,
+      "offset": 71248,
       "function": "editRoleOutreach",
-      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73126",
+      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@70867",
       "routes": [
         "settings",
         "profile",
@@ -106643,18 +106454,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01681",
+      "id": "DOM-01676",
       "reviewKey": "8ab27974573406be4b966edf",
       "reviewKeyCount": 1
     },
     {
       "kind": "helper-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 952,
+      "line": 917,
       "column": 405,
-      "offset": 73611,
+      "offset": 71352,
       "function": "editRoleOutreach",
-      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73126",
+      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@70867",
       "routes": [
         "settings",
         "profile",
@@ -106687,11 +106498,11 @@
     {
       "kind": "helper-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 952,
+      "line": 917,
       "column": 494,
-      "offset": 73700,
+      "offset": 71441,
       "function": "editRoleOutreach",
-      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73126",
+      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@70867",
       "routes": [
         "settings",
         "profile",
@@ -106724,11 +106535,11 @@
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 952,
+      "line": 917,
       "column": 580,
-      "offset": 73786,
+      "offset": 71527,
       "function": "editRoleOutreach",
-      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73126",
+      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@70867",
       "routes": [
         "settings",
         "profile",
@@ -106758,18 +106569,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01682",
+      "id": "DOM-01677",
       "reviewKey": "e8585f60ac688698bb755ef2",
       "reviewKeyCount": 1
     },
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 952,
+      "line": 917,
       "column": 635,
-      "offset": 73841,
+      "offset": 71582,
       "function": "editRoleOutreach",
-      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73126",
+      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@70867",
       "routes": [
         "settings",
         "profile",
@@ -106798,18 +106609,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01683",
+      "id": "DOM-01678",
       "reviewKey": "c5a8969f86f196283c0d7496",
       "reviewKeyCount": 1
     },
     {
       "kind": "helper-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 952,
+      "line": 917,
       "column": 672,
-      "offset": 73878,
+      "offset": 71619,
       "function": "editRoleOutreach",
-      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73126",
+      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@70867",
       "routes": [
         "settings",
         "profile",
@@ -106844,11 +106655,11 @@
     {
       "kind": "surface-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 953,
+      "line": 918,
       "column": 5,
-      "offset": 73993,
+      "offset": 71734,
       "function": "editRoleOutreach",
-      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73126",
+      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@70867",
       "routes": [
         "settings",
         "profile",
@@ -106878,11 +106689,11 @@
     {
       "kind": "surface-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 957,
+      "line": 922,
       "column": 52,
-      "offset": 74468,
+      "offset": 72209,
       "function": "editRoleOutreach",
-      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73126",
+      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@70867",
       "routes": [
         "settings",
         "profile",
@@ -106912,11 +106723,11 @@
     {
       "kind": "dom-construction",
       "file": "src/web/app/settings-pages.js",
-      "line": 974,
+      "line": 939,
       "column": 20,
-      "offset": 75258,
+      "offset": 72999,
       "function": "downloadBackup",
-      "functionKey": "src/web/app/settings-pages.js::downloadBackup@74518",
+      "functionKey": "src/web/app/settings-pages.js::downloadBackup@72259",
       "routes": [
         "settings",
         "profile",
@@ -106938,11 +106749,11 @@
     {
       "kind": "surface-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 975,
+      "line": 940,
       "column": 9,
-      "offset": 75452,
+      "offset": 73193,
       "function": "downloadBackup",
-      "functionKey": "src/web/app/settings-pages.js::downloadBackup@74518",
+      "functionKey": "src/web/app/settings-pages.js::downloadBackup@72259",
       "routes": [
         "settings",
         "profile",
@@ -106972,11 +106783,11 @@
     {
       "kind": "dom-construction",
       "file": "src/web/app/settings-pages.js",
-      "line": 982,
+      "line": 947,
       "column": 114,
-      "offset": 75995,
+      "offset": 73736,
       "function": "downloadBackup",
-      "functionKey": "src/web/app/settings-pages.js::downloadBackup@74518",
+      "functionKey": "src/web/app/settings-pages.js::downloadBackup@72259",
       "routes": [
         "settings",
         "profile",
@@ -106998,11 +106809,11 @@
     {
       "kind": "surface-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 988,
+      "line": 953,
       "column": 7,
-      "offset": 76433,
+      "offset": 74174,
       "function": "downloadBackup",
-      "functionKey": "src/web/app/settings-pages.js::downloadBackup@74518",
+      "functionKey": "src/web/app/settings-pages.js::downloadBackup@72259",
       "routes": [
         "settings",
         "profile",
@@ -107032,11 +106843,11 @@
     {
       "kind": "surface-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 989,
+      "line": 954,
       "column": 32,
-      "offset": 76540,
+      "offset": 74281,
       "function": "downloadBackup",
-      "functionKey": "src/web/app/settings-pages.js::downloadBackup@74518",
+      "functionKey": "src/web/app/settings-pages.js::downloadBackup@72259",
       "routes": [
         "settings",
         "profile",
@@ -107066,11 +106877,11 @@
     {
       "kind": "surface-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 999,
+      "line": 964,
       "column": 105,
-      "offset": 77102,
+      "offset": 74843,
       "function": "pickBackup",
-      "functionKey": "src/web/app/settings-pages.js::pickBackup@76808",
+      "functionKey": "src/web/app/settings-pages.js::pickBackup@74549",
       "routes": [
         "settings",
         "profile",
@@ -107100,11 +106911,11 @@
     {
       "kind": "surface-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 999,
+      "line": 964,
       "column": 177,
-      "offset": 77174,
+      "offset": 74915,
       "function": "pickBackup",
-      "functionKey": "src/web/app/settings-pages.js::pickBackup@76808",
+      "functionKey": "src/web/app/settings-pages.js::pickBackup@74549",
       "routes": [
         "settings",
         "profile",
@@ -107134,11 +106945,11 @@
     {
       "kind": "surface-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 1016,
+      "line": 981,
       "column": 9,
-      "offset": 78261,
+      "offset": 76002,
       "function": "pickBackup",
-      "functionKey": "src/web/app/settings-pages.js::pickBackup@76808",
+      "functionKey": "src/web/app/settings-pages.js::pickBackup@74549",
       "routes": [
         "settings",
         "profile",
@@ -107168,11 +106979,11 @@
     {
       "kind": "dom-template",
       "file": "src/web/app/settings-pages.js",
-      "line": 1016,
+      "line": 981,
       "column": 30,
-      "offset": 78282,
+      "offset": 76023,
       "function": "pickBackup",
-      "functionKey": "src/web/app/settings-pages.js::pickBackup@76808",
+      "functionKey": "src/web/app/settings-pages.js::pickBackup@74549",
       "routes": [
         "settings",
         "profile",
@@ -107199,18 +107010,18 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01684",
+      "id": "DOM-01679",
       "reviewKey": "857c4c2660800e18a8a622b4",
       "reviewKeyCount": 1
     },
     {
       "kind": "helper-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 1018,
+      "line": 983,
       "column": 77,
-      "offset": 78544,
+      "offset": 76285,
       "function": "pickBackup",
-      "functionKey": "src/web/app/settings-pages.js::pickBackup@76808",
+      "functionKey": "src/web/app/settings-pages.js::pickBackup@74549",
       "routes": [
         "settings",
         "profile",
@@ -107240,11 +107051,11 @@
     {
       "kind": "surface-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 1038,
+      "line": 1003,
       "column": 11,
-      "offset": 79743,
+      "offset": 77484,
       "function": "pickBackup",
-      "functionKey": "src/web/app/settings-pages.js::pickBackup@76808",
+      "functionKey": "src/web/app/settings-pages.js::pickBackup@74549",
       "routes": [
         "settings",
         "profile",
@@ -107274,11 +107085,11 @@
     {
       "kind": "class-assignment",
       "file": "src/web/app/settings-pages.js",
-      "line": 1040,
+      "line": 1005,
       "column": 9,
-      "offset": 79891,
+      "offset": 77632,
       "function": "pickBackup",
-      "functionKey": "src/web/app/settings-pages.js::pickBackup@76808",
+      "functionKey": "src/web/app/settings-pages.js::pickBackup@74549",
       "routes": [
         "settings",
         "profile",
@@ -107301,11 +107112,11 @@
     {
       "kind": "surface-call",
       "file": "src/web/app/settings-pages.js",
-      "line": 1042,
+      "line": 1007,
       "column": 18,
-      "offset": 79993,
+      "offset": 77734,
       "function": "pickBackup",
-      "functionKey": "src/web/app/settings-pages.js::pickBackup@76808",
+      "functionKey": "src/web/app/settings-pages.js::pickBackup@74549",
       "routes": [
         "settings",
         "profile",
@@ -107367,7 +107178,7 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L2",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01685",
+      "id": "DOM-01680",
       "reviewKey": "5bd1616d2445ce36268f684f",
       "reviewKeyCount": 1
     },
@@ -107403,7 +107214,7 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L2",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01686",
+      "id": "DOM-01681",
       "reviewKey": "b05fa65d6e8e35281eced445",
       "reviewKeyCount": 2
     },
@@ -107438,7 +107249,7 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L2",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01687",
+      "id": "DOM-01682",
       "reviewKey": "b3b0ebd3c194ef513f4ca31d",
       "reviewKeyCount": 1
     },
@@ -107474,7 +107285,7 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L2",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01688",
+      "id": "DOM-01683",
       "reviewKey": "b05fa65d6e8e35281eced445",
       "reviewKeyCount": 2
     },
@@ -107510,7 +107321,7 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L2",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01689",
+      "id": "DOM-01684",
       "reviewKey": "ea44bfe155948435cbeb587f",
       "reviewKeyCount": 1
     },
@@ -107985,7 +107796,7 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L2",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01690",
+      "id": "DOM-01685",
       "reviewKey": "b7585bd696b2403b2a752ac0",
       "reviewKeyCount": 1
     },
@@ -108020,7 +107831,7 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L2",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01691",
+      "id": "DOM-01686",
       "reviewKey": "7f06f044f6831d031dde15ca",
       "reviewKeyCount": 1
     },
@@ -108055,7 +107866,7 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L2",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01692",
+      "id": "DOM-01687",
       "reviewKey": "bae2254a57ed744e478a139b",
       "reviewKeyCount": 2
     },
@@ -108090,7 +107901,7 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L2",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01693",
+      "id": "DOM-01688",
       "reviewKey": "bae2254a57ed744e478a139b",
       "reviewKeyCount": 2
     },
@@ -108130,7 +107941,7 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L2",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01694",
+      "id": "DOM-01689",
       "reviewKey": "631fab14d7558e941e219345",
       "reviewKeyCount": 1
     },
@@ -108167,7 +107978,7 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L2",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01695",
+      "id": "DOM-01690",
       "reviewKey": "10a3a821290148797e545168",
       "reviewKeyCount": 1
     },
@@ -108204,7 +108015,7 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L2",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01696",
+      "id": "DOM-01691",
       "reviewKey": "6dfac2f0b518335ce5809c3c",
       "reviewKeyCount": 1
     },
@@ -108241,7 +108052,7 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L2",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01697",
+      "id": "DOM-01692",
       "reviewKey": "0bd4677daf5b310428e6c9ac",
       "reviewKeyCount": 1
     },
@@ -108279,7 +108090,7 @@
       "contextConfidence": "file-scope-candidates",
       "priority": "L2",
       "coverageStatus": "STATIC_ONLY",
-      "id": "DOM-01698",
+      "id": "DOM-01693",
       "reviewKey": "e8c4a315aa4aaef6cc99453f",
       "reviewKeyCount": 1
     },
@@ -119869,9 +119680,9 @@
       "event": "click",
       "target": "license",
       "file": "src/web/app/settings-pages.js",
-      "line": 574,
+      "line": 573,
       "column": 5,
-      "offset": 48114,
+      "offset": 48052,
       "function": "bindAboutCredits",
       "functionKey": "src/web/app/settings-pages.js::bindAboutCredits@47836",
       "routes": [
@@ -119890,62 +119701,14 @@
     },
     {
       "bindingType": "event-property",
-      "event": "toggle",
-      "target": "details",
-      "file": "src/web/app/settings-pages.js",
-      "line": 614,
-      "column": 5,
-      "offset": 49899,
-      "function": "bindAboutCredits",
-      "functionKey": "src/web/app/settings-pages.js::bindAboutCredits@47836",
-      "routes": [
-        "settings",
-        "profile",
-        "skins",
-        "about",
-        "role-config",
-        "contact-settings",
-        "contact-permissions"
-      ],
-      "source": "details.ontoggle=reveal",
-      "contextConfidence": "file-scope-candidates",
-      "priority": "L3",
-      "id": "EVT-0538"
-    },
-    {
-      "bindingType": "event-property",
-      "event": "change",
-      "target": "details",
-      "file": "src/web/app/settings-pages.js",
-      "line": 615,
-      "column": 5,
-      "offset": 49928,
-      "function": "bindAboutCredits",
-      "functionKey": "src/web/app/settings-pages.js::bindAboutCredits@47836",
-      "routes": [
-        "settings",
-        "profile",
-        "skins",
-        "about",
-        "role-config",
-        "contact-settings",
-        "contact-permissions"
-      ],
-      "source": "details.onchange=event=>{ if(!event.target.matches('input[name=\"credit-group\"]'))return; for(const panel of details.querySelectorAll('[data-credit-panel]')){ panel.hidden=panel.dataset.creditPanel!==event.target.value; } reveal(); }",
-      "contextConfidence": "file-scope-candidates",
-      "priority": "L3",
-      "id": "EVT-0539"
-    },
-    {
-      "bindingType": "event-property",
       "event": "click",
       "target": "pick",
       "file": "src/web/app/settings-pages.js",
-      "line": 725,
+      "line": 690,
       "column": 5,
-      "offset": 57703,
+      "offset": 55444,
       "function": "editChatBackground",
-      "functionKey": "src/web/app/settings-pages.js::editChatBackground@56216",
+      "functionKey": "src/web/app/settings-pages.js::editChatBackground@53957",
       "routes": [
         "settings",
         "profile",
@@ -119958,18 +119721,18 @@
       "source": "pick.onclick=()=>file.click()",
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
-      "id": "EVT-0540"
+      "id": "EVT-0538"
     },
     {
       "bindingType": "event-property",
       "event": "click",
       "target": "overlay.querySelector('#clear-chat-background')",
       "file": "src/web/app/settings-pages.js",
-      "line": 726,
+      "line": 691,
       "column": 5,
-      "offset": 57738,
+      "offset": 55479,
       "function": "editChatBackground",
-      "functionKey": "src/web/app/settings-pages.js::editChatBackground@56216",
+      "functionKey": "src/web/app/settings-pages.js::editChatBackground@53957",
       "routes": [
         "settings",
         "profile",
@@ -119982,18 +119745,18 @@
       "source": "overlay.querySelector('#clear-chat-background').onclick=()=>{selection++;setLoading(false);draft='';file.value='';paint();}",
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
-      "id": "EVT-0541"
+      "id": "EVT-0539"
     },
     {
       "bindingType": "event-property",
       "event": "change",
       "target": "file",
       "file": "src/web/app/settings-pages.js",
-      "line": 727,
+      "line": 692,
       "column": 5,
-      "offset": 57867,
+      "offset": 55608,
       "function": "editChatBackground",
-      "functionKey": "src/web/app/settings-pages.js::editChatBackground@56216",
+      "functionKey": "src/web/app/settings-pages.js::editChatBackground@53957",
       "routes": [
         "settings",
         "profile",
@@ -120006,18 +119769,18 @@
       "source": "file.onchange=async()=>{ const chosen=file.files[0];if(!chosen)return; const current=++selection;file.value=''; const isCurrent=()=>file.isConnected&&!file.closest('[inert]')&&selection===current; try{ const cropped=window.PipiLifeCrop ?await window.PipiLifeCrop.pick(chosen,'chatBackground',{isCurrent,parent:overlay.querySelector('.page-editor')}) :null; if(window.PipiLifeCrop&&!cropped)return; if(!isCurrent())return; setLoading(true); const image=cropped?await uploadImageData(cropped):await uploadImage(chosen); if(isCurrent()){draft=image;paint();} } catch(error){if(file.isConnected&&selection===current)toast(error.message);} finally{if(file.isConnected&&selection===current)setLoading(false);} }",
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
-      "id": "EVT-0542"
+      "id": "EVT-0540"
     },
     {
       "bindingType": "event-property",
       "event": "click",
       "target": "pick",
       "file": "src/web/app/settings-pages.js",
-      "line": 755,
+      "line": 720,
       "column": 5,
-      "offset": 59708,
+      "offset": 57449,
       "function": "bindProfileImage",
-      "functionKey": "src/web/app/settings-pages.js::bindProfileImage@59572",
+      "functionKey": "src/web/app/settings-pages.js::bindProfileImage@57313",
       "routes": [
         "settings",
         "profile",
@@ -120030,18 +119793,18 @@
       "source": "pick.onclick=()=>file.click()",
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
-      "id": "EVT-0543"
+      "id": "EVT-0541"
     },
     {
       "bindingType": "event-property",
       "event": "change",
       "target": "file",
       "file": "src/web/app/settings-pages.js",
-      "line": 756,
+      "line": 721,
       "column": 5,
-      "offset": 59743,
+      "offset": 57484,
       "function": "bindProfileImage",
-      "functionKey": "src/web/app/settings-pages.js::bindProfileImage@59572",
+      "functionKey": "src/web/app/settings-pages.js::bindProfileImage@57313",
       "routes": [
         "settings",
         "profile",
@@ -120054,18 +119817,18 @@
       "source": "file.onchange=async()=>{ if(!file.files.length)return; const body=form.querySelector('.modal-body'),top=body?.scrollTop; const chosen=file.files[0]; file.disabled=pick.disabled=submit.disabled=true; try{ const cropper=cropOptions&&typeof window!=='undefined'&&window.PipiLifeCrop; let image; if(cropper){ const isCurrent=()=>file.isConnected&&!file.closest?.('[inert]'); const cropped=await cropper.pick(chosen,cropOptions.key,{isCurrent,parent:form.closest?.('.page-editor,.modal-sheet')||undefined,cardGuide:cropOptions.cardGuide!==false}); image=cropped&&isCurrent()?await uploadImageData(cropped):null; }else{ image=await uploadProfileImage(chosen); } if(image&&file.isConnected){render(image);form.querySelector('.modal-error').textContent='';} }catch(err){if(file.isConnected)toast(`${label}：${err.message}`);} finally{ file.value='';file.disabled=pick.disabled=false; submit.disabled=!!form.querySelector('input[type=file]:disabled'); if(top&&body.isConnected)body.scrollTop=top; } }",
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
-      "id": "EVT-0544"
+      "id": "EVT-0542"
     },
     {
       "bindingType": "event-property",
       "event": "click",
       "target": "remove",
       "file": "src/web/app/settings-pages.js",
-      "line": 787,
+      "line": 752,
       "column": 7,
-      "offset": 61477,
+      "offset": 59218,
       "function": "renderDraft",
-      "functionKey": "src/web/app/settings-pages.js::renderDraft@61077",
+      "functionKey": "src/web/app/settings-pages.js::renderDraft@58818",
       "routes": [
         "settings",
         "profile",
@@ -120078,18 +119841,18 @@
       "source": "remove.onclick=()=>{if(!file.disabled)renderDraft('');}",
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
-      "id": "EVT-0545"
+      "id": "EVT-0543"
     },
     {
       "bindingType": "event-property",
       "event": "input",
       "target": "pat",
       "file": "src/web/app/settings-pages.js",
-      "line": 861,
+      "line": 826,
       "column": 5,
-      "offset": 67240,
+      "offset": 64981,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -120102,18 +119865,18 @@
       "source": "pat.oninput=roleNameInput.oninput=remark.oninput=previewPat",
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
-      "id": "EVT-0546"
+      "id": "EVT-0544"
     },
     {
       "bindingType": "event-property",
       "event": "input",
       "target": "roleNameInput",
       "file": "src/web/app/settings-pages.js",
-      "line": 861,
+      "line": 826,
       "column": 17,
-      "offset": 67252,
+      "offset": 64993,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -120126,18 +119889,18 @@
       "source": "roleNameInput.oninput=remark.oninput=previewPat",
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
-      "id": "EVT-0547"
+      "id": "EVT-0545"
     },
     {
       "bindingType": "event-property",
       "event": "input",
       "target": "remark",
       "file": "src/web/app/settings-pages.js",
-      "line": 861,
+      "line": 826,
       "column": 39,
-      "offset": 67274,
+      "offset": 65015,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -120150,18 +119913,18 @@
       "source": "remark.oninput=previewPat",
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
-      "id": "EVT-0548"
+      "id": "EVT-0546"
     },
     {
       "bindingType": "event-property",
       "event": "click",
       "target": "choose",
       "file": "src/web/app/settings-pages.js",
-      "line": 900,
+      "line": 865,
       "column": 7,
-      "offset": 69942,
+      "offset": 67683,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -120174,18 +119937,18 @@
       "source": "choose.onclick=()=>{ if(!form.querySelector('#avatar-file').disabled)window.PipiPersonas?.pickForFriend?.(binding.value,usePersona); }",
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
-      "id": "EVT-0549"
+      "id": "EVT-0547"
     },
     {
       "bindingType": "event-property",
       "event": "click",
       "target": "clear",
       "file": "src/web/app/settings-pages.js",
-      "line": 903,
+      "line": 868,
       "column": 7,
-      "offset": 70098,
+      "offset": 67839,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
+      "functionKey": "src/web/app/settings-pages.js::editRole@60990",
       "routes": [
         "settings",
         "profile",
@@ -120198,18 +119961,18 @@
       "source": "clear.onclick=()=>usePersona(null)",
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
-      "id": "EVT-0550"
+      "id": "EVT-0548"
     },
     {
       "bindingType": "event-property",
       "event": "change",
       "target": "overlay.querySelector('[name=voiceEnabled]')",
       "file": "src/web/app/settings-pages.js",
-      "line": 925,
+      "line": 890,
       "column": 5,
-      "offset": 71857,
+      "offset": 69598,
       "function": "editRoleVoice",
-      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70369",
+      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@68110",
       "routes": [
         "settings",
         "profile",
@@ -120222,18 +119985,18 @@
       "source": "overlay.querySelector('[name=voiceEnabled]').onchange=({target})=>{overlay.querySelector('#role-voice-controls').disabled=!target.checked;}",
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
-      "id": "EVT-0551"
+      "id": "EVT-0549"
     },
     {
       "bindingType": "event-property",
       "event": "change",
       "target": "picker",
       "file": "src/web/app/settings-pages.js",
-      "line": 926,
+      "line": 891,
       "column": 24,
-      "offset": 72021,
+      "offset": 69762,
       "function": "editRoleVoice",
-      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70369",
+      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@68110",
       "routes": [
         "settings",
         "profile",
@@ -120246,18 +120009,18 @@
       "source": "picker.onchange=()=>{if(picker.value)idInput.value=picker.value;}",
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
-      "id": "EVT-0552"
+      "id": "EVT-0550"
     },
     {
       "bindingType": "event-property",
       "event": "click",
       "target": "btn",
       "file": "src/web/app/settings-pages.js",
-      "line": 942,
+      "line": 907,
       "column": 12,
-      "offset": 72950,
+      "offset": 70691,
       "function": "editRoleVoice",
-      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70369",
+      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@68110",
       "routes": [
         "settings",
         "profile",
@@ -120270,7 +120033,7 @@
       "source": "btn.onclick=()=>loadVoices(false)",
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
-      "id": "EVT-0553"
+      "id": "EVT-0551"
     },
     {
       "bindingType": "event-property",
@@ -120288,7 +120051,7 @@
       "source": "retry.onclick=()=>transcribeMessage(message.id)",
       "contextConfidence": "file-scope-candidates",
       "priority": "L2",
-      "id": "EVT-0554"
+      "id": "EVT-0552"
     },
     {
       "bindingType": "event-property",
@@ -120306,7 +120069,7 @@
       "source": "button.onclick=()=>closeModal()",
       "contextConfidence": "file-scope-candidates",
       "priority": "L2",
-      "id": "EVT-0555"
+      "id": "EVT-0553"
     },
     {
       "bindingType": "event-property",
@@ -120324,7 +120087,7 @@
       "source": "card.querySelector('[data-voice-original]').onclick=()=>sendRecordedMessage(session)",
       "contextConfidence": "file-scope-candidates",
       "priority": "L2",
-      "id": "EVT-0556"
+      "id": "EVT-0554"
     },
     {
       "bindingType": "event-property",
@@ -120342,7 +120105,7 @@
       "source": "card.querySelector('[data-voice-confirm]').onclick=()=>sendRecordedMessage(session,card.querySelector('textarea').value.trim())",
       "contextConfidence": "file-scope-candidates",
       "priority": "L2",
-      "id": "EVT-0557"
+      "id": "EVT-0555"
     },
     {
       "bindingType": "event-property",
@@ -120360,7 +120123,7 @@
       "source": "card.querySelector('textarea').oninput=()=>paintVoiceConfirm(session)",
       "contextConfidence": "file-scope-candidates",
       "priority": "L2",
-      "id": "EVT-0558"
+      "id": "EVT-0556"
     },
     {
       "bindingType": "event-listener",
@@ -120378,7 +120141,7 @@
       "source": "shell.addEventListener('touchstart', event => { if (event.touches.length !== 1) { iosEdgeTouch = null; return; } const point = event.touches[0], bounds = shell.getBoundingClientRect(); const fromLeft = point.clientX - bounds.left <= 36; const fromRight = bounds.right - point.clientX <= 36; iosEdgeTouch = fromLeft || fromRight ? {x:point.clientX, y:point.clientY, moved:false} : null; }, {passive:true})",
       "contextConfidence": "file-scope-candidates",
       "priority": "L1",
-      "id": "EVT-0559"
+      "id": "EVT-0557"
     },
     {
       "bindingType": "event-listener",
@@ -120396,7 +120159,7 @@
       "source": "shell.addEventListener('touchend', () => { if (iosEdgeTouch?.moved) iosEdgeGestureAt = performance.now(); iosEdgeTouch = null; }, {passive:true})",
       "contextConfidence": "file-scope-candidates",
       "priority": "L1",
-      "id": "EVT-0560"
+      "id": "EVT-0558"
     },
     {
       "bindingType": "event-listener",
@@ -120414,7 +120177,7 @@
       "source": "shell.addEventListener('click', () => { iosEdgeGestureAt = 0; }, true)",
       "contextConfidence": "file-scope-candidates",
       "priority": "L1",
-      "id": "EVT-0561"
+      "id": "EVT-0559"
     },
     {
       "bindingType": "event-listener",
@@ -120432,7 +120195,7 @@
       "source": "shell.addEventListener('touchstart', event => { if (window.PipiNativeHost?.capabilities.edgeSwipe || event.touches.length !== 1) return; const point = event.touches[0], bounds = shell.getBoundingClientRect(); if (point.clientX - bounds.left > 24 || !adapter?.canBack() || blockEdgeSwipe(event.target)) return; touch = {x:point.clientX, y:point.clientY, width:adapter.target().getBoundingClientRect().width, started:false, distance:0, at:performance.now()}; if (!edgeMoveBound) { shell.addEventListener('touchmove', onEdgeMove, {passive:false}); edgeMoveBound = true; } }, {passive:true})",
       "contextConfidence": "file-scope-candidates",
       "priority": "L1",
-      "id": "EVT-0562"
+      "id": "EVT-0560"
     },
     {
       "bindingType": "event-listener",
@@ -120450,7 +120213,7 @@
       "source": "shell.addEventListener('touchend', () => { detachEdgeMove(); if (!touch) return; const entry = touch; touch = null; if (entry.started) back(entry.distance > entry.width * .32 || entry.distance > 50 && entry.distance / (performance.now() - entry.at) > .4 ? 'commit' : 'cancel'); }, {passive:true})",
       "contextConfidence": "file-scope-candidates",
       "priority": "L1",
-      "id": "EVT-0563"
+      "id": "EVT-0561"
     }
   ],
   "iconResources": [
@@ -120589,7 +120352,7 @@
         },
         {
           "file": "public/styles.css",
-          "line": 645,
+          "line": 632,
           "column": 65,
           "kind": "literal-resource-url"
         }
@@ -120611,7 +120374,7 @@
         },
         {
           "file": "public/styles.css",
-          "line": 644,
+          "line": 631,
           "column": 95,
           "kind": "literal-resource-url"
         }
@@ -121128,26 +120891,20 @@
         },
         {
           "file": "src/web/app/settings-pages.js",
-          "line": 628,
+          "line": 616,
           "column": 185,
           "kind": "icon-map-reference"
         },
         {
           "file": "src/web/app/settings-pages.js",
-          "line": 643,
+          "line": 617,
           "column": 293,
           "kind": "icon-map-reference"
         },
         {
           "file": "src/web/app/settings-pages.js",
-          "line": 656,
+          "line": 630,
           "column": 138,
-          "kind": "icon-map-reference"
-        },
-        {
-          "file": "src/web/app/settings-pages.js",
-          "line": 668,
-          "column": 96,
           "kind": "icon-map-reference"
         }
       ],
@@ -121593,7 +121350,7 @@
         },
         {
           "file": "src/web/app/settings-pages.js",
-          "line": 808,
+          "line": 773,
           "column": 347,
           "kind": "icon-map-reference"
         }
@@ -123936,9 +123693,9 @@
     {
       "kind": "literal-resource-url",
       "file": "public/styles.css",
-      "line": 644,
+      "line": 631,
       "column": 95,
-      "offset": 51431,
+      "offset": 50443,
       "url": "/icons/emoji-noto.webp",
       "context": "rse)} .wechat-emoji{display:inline-block;width:24px;height:24px;flex-shrink:0;background-image:url('/icons/emoji-noto.webp');background-size:240px 264px;background-repeat:no-repeat;vertical-align:-5px;transform-origin:center} html[data-skin=\"waterdrop\"] .wecha",
       "id": "IUS-0047"
@@ -123946,9 +123703,9 @@
     {
       "kind": "literal-resource-url",
       "file": "public/styles.css",
-      "line": 645,
+      "line": 632,
       "column": 65,
-      "offset": 51621,
+      "offset": 50633,
       "url": "/icons/emoji-fluent3d.webp",
       "context": "align:-5px;transform-origin:center} html[data-skin=\"waterdrop\"] .wechat-emoji{background-image:url('/icons/emoji-fluent3d.webp')} .wechat-emoji.inline-emoji{transform:scale(.9);margin:0 1px} .emoji-panel button .wechat-emoji{vertical-align:middle} .emoji-panel",
       "id": "IUS-0048"
@@ -129095,9 +128852,9 @@
     {
       "kind": "icon-map-reference",
       "file": "src/web/app/settings-pages.js",
-      "line": 628,
+      "line": 616,
       "column": 185,
-      "offset": 50703,
+      "offset": 50243,
       "name": "chevron",
       "dynamic": false,
       "url": "/icons/ui/arrow-outlined.svg",
@@ -129106,15 +128863,15 @@
         "line": 46,
         "expression": "assetIcon('arrow-outlined',false,'chevron')"
       },
-      "context": "ell-body\"><span class=\"cell-title\">安卓 App 更新</span></span>${icons.chevron}</a></section>` : ''; const components=[['Node.js / V8','各自许可'],['木有知 · life_scheduler','MIT'],['muyou",
+      "context": "ell-body\"><span class=\"cell-title\">安卓 App 更新</span></span>${icons.chevron}</a></section>` : ''; const sourceRow=`<a class=\"cell plain-cell\" href=\"${esc(deps.sourceUrl||'https:/",
       "id": "IUS-0346"
     },
     {
       "kind": "icon-map-reference",
       "file": "src/web/app/settings-pages.js",
-      "line": 643,
+      "line": 617,
       "column": 293,
-      "offset": 52113,
+      "offset": 50571,
       "name": "chevron",
       "dynamic": false,
       "url": "/icons/ui/arrow-outlined.svg",
@@ -129129,9 +128886,9 @@
     {
       "kind": "icon-map-reference",
       "file": "src/web/app/settings-pages.js",
-      "line": 646,
+      "line": 620,
       "column": 34,
-      "offset": 52284,
+      "offset": 50742,
       "name": "chat",
       "dynamic": false,
       "url": null,
@@ -129146,9 +128903,9 @@
     {
       "kind": "icon-map-reference",
       "file": "src/web/app/settings-pages.js",
-      "line": 656,
+      "line": 630,
       "column": 138,
-      "offset": 52854,
+      "offset": 51312,
       "name": "chevron",
       "dynamic": false,
       "url": "/icons/ui/arrow-outlined.svg",
@@ -129163,26 +128920,9 @@
     {
       "kind": "icon-map-reference",
       "file": "src/web/app/settings-pages.js",
-      "line": 668,
-      "column": 96,
-      "offset": 53346,
-      "name": "chevron",
-      "dynamic": false,
-      "url": "/icons/ui/arrow-outlined.svg",
-      "definition": {
-        "file": "public/app.js",
-        "line": 46,
-        "expression": "assetIcon('arrow-outlined',false,'chevron')"
-      },
-      "context": "n-cell\"><span class=\"cell-body cell-title\">开源与第三方声明</span>${icons.chevron}</summary> <div class=\"about-credits\"> <div class=\"credit-groups\" role=\"radiogroup\"",
-      "id": "IUS-0350"
-    },
-    {
-      "kind": "icon-map-reference",
-      "file": "src/web/app/settings-pages.js",
-      "line": 808,
+      "line": 773,
       "column": 347,
-      "offset": 62931,
+      "offset": 60672,
       "name": "check",
       "dynamic": false,
       "url": "/icons/ui/done-filled.svg",
@@ -129192,7 +128932,7 @@
         "expression": "assetIcon('done-filled')"
       },
       "context": "hecked':''}><span class=\"gender-check\" aria-hidden=\"true\">${icons.check}</span></label>`).join('')}</section>`,async form=>{ const selected=formValues(form).gender;if(selecte",
-      "id": "IUS-0351"
+      "id": "IUS-0350"
     },
     {
       "kind": "icon-map-reference",
@@ -129209,7 +128949,7 @@
         "expression": "assetIcon('voice')"
       },
       "context": "=\"message-speech\" data-message-speech=\"${esc(id)}\" hidden>${icons.voiceWave}<span class=\"speech-spinner\" aria-hidden=\"true\"></span></button>`; } function renderVoiceTranscript(",
-      "id": "IUS-0352"
+      "id": "IUS-0351"
     }
   ],
   "inlineSvgFragments": [
@@ -133379,9 +133119,9 @@
     {
       "kind": "finite-literal-map",
       "file": "src/web/app/settings-pages.js",
-      "line": 808,
+      "line": 773,
       "column": 95,
-      "offset": 62679,
+      "offset": 60420,
       "function": "editProfileGender",
       "routes": [
         "settings",
@@ -135157,8 +134897,8 @@
     },
     {
       "file": "public/styles.css",
-      "bytes": 78900,
-      "sha256": "352c500fff8e408f348f280e71051393fb5501d46a3234077fc007ebf695f938",
+      "bytes": 77912,
+      "sha256": "ab75ce5a956707e78c0752912ffe82c55ea4536e0e7874b69674e9524b4ae8d5",
       "records": 0
     },
     {
@@ -135289,9 +135029,9 @@
     },
     {
       "file": "src/web/app/settings-pages.js",
-      "bytes": 88528,
-      "sha256": "f7984ef40c3e475645077db8ee493f71764c904af70866be82400160e7720888",
-      "records": 368
+      "bytes": 86163,
+      "sha256": "ab6e290fe5d3b2d2dfb7d9dab76af7c32b35def619b18152921a5bdb006b7d55",
+      "records": 363
     },
     {
       "file": "src/web/app/voice-session.js",

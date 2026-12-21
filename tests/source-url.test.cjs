@@ -79,20 +79,9 @@ test('source URL: deployment metadata reaches the About link across setup and au
   assert.ok(rendered.html.includes('href="'+expected.replaceAll('&','&amp;')+'"'));
   assert.match(rendered.html,/<a class="cell plain-cell"[^>]+target="_blank" rel="noopener noreferrer"/);
   assert.match(rendered.html,/源代码/);assert.doesNotMatch(rendered.html,/随安装包提供/);
-  const aboutText=rendered.html.replace(/<[^>]+>/g,'');
-  assert.match(rendered.html,/<details class="about-disclosure">\s*<summary[^>]*>.*开源与第三方声明.*<\/summary>/);
-  assert.equal((rendered.html.match(/data-credit-panel=/g)||[]).length,4);
-  assert.equal((rendered.html.match(/data-credit-panel="\d+"[^>]*hidden/g)||[]).length,3);
-  assert.match(aboutText,/Lucide Icons ISC/);
-  assert.match(aboutText,/LiangNiang\/fake-world GPLv3/);
-  assert.match(aboutText,/木有知 · life_scheduler MIT/);
-  assert.match(aboutText,/muyouzhi6 · 语音标签 MIT/);
-  assert.match(aboutText,/sharp Apache-2\.0/);
-  assert.doesNotMatch(aboutText,/Javet|Firebase Cloud Messaging|astrbot_plugin_life|语音子模块|WeChatSwift|CoderMikeHe/);
-  assert.doesNotMatch(rendered.html,/<(?:pre|select)\b|<dt>屁屁机<\/dt>|查看许可原文/);
-  assert.match(rendered.html,/<p class="about-legal">© 2026 Pipi Phone contributors<br>AGPL-3\.0-only · 不提供担保/);
-  assert.match(rendered.html,/href="\/license-notices.json" aria-label="下载随包许可"/);
-  assert.match(aboutText,/Astronomy Engine MIT/);
+  assert.doesNotMatch(rendered.html,/about-disclosure|credit-group|data-credit-panel|开源与第三方声明|<dl\b|<select\b/);
+  assert.doesNotMatch(rendered.html,/WeUI|LiangNiang|fake-world|木有知|life_scheduler|muyouzhi6|Lucide Icons|Astronomy Engine|Javet|sharp|libvips|Firebase Cloud Messaging|astrbot_plugin_life/);
+  assert.match(rendered.html,/class="about-legal"[^>]*>© 2026 Pipi Phone contributors · AGPL-3\.0-only · 不提供担保 · <a href="\/license-notices.json" aria-label="下载随包许可">随包许可<\/a>/);
   assert.ok(rendered.html.includes('v'+require('../package.json').version));
   const setup=await fetch(f.base+'/api/setup',{method:'POST',headers:{Origin:f.base,'Content-Type':'application/json'},body:JSON.stringify({password:'Source-url-isolated-test_2026!',displayName:'Source URL QA'})});
   assert.equal(setup.status,200);
@@ -119,25 +108,22 @@ test('source URL: fallback identifies the public project, without claiming a dep
   assert.doesNotMatch(html,/未配置链接|当前版本源码/);
 });
 
-test('About: bundled Android credits match local, connected and optional push builds',()=>{
-  const render=(local,push)=>vm.runInNewContext('('+productFunction('renderAbout')+')()',{
-    window:{Pipi:{isLocalMode:()=>local},PipiAndroidPage:{},__pipiFcmNotices:push},
-    deps:{sourceUrl:''},header:()=>'',esc:String,icons:{chevron:'',chat:''}
-  });
-  const local=render(true,false);
-  assert.match(local,/Javet/);
-  assert.doesNotMatch(local,/sharp|libvips|Caddy|Firebase Cloud Messaging/);
-  const push=render(true,true);
-  assert.match(push,/Firebase Cloud Messaging/);
-  assert.doesNotMatch(push,/<(?:pre|select)\b|sharp/);
-  const connected=render(false,true);
-  for(const name of ['Javet','Firebase Cloud Messaging','sharp','libvips'])assert.ok(connected.includes(name),name);
+test('About: Android local, connected and optional push builds show the same compact license link',()=>{
+  for(const local of [false,true])for(const push of [false,true]){
+    const html=vm.runInNewContext('('+productFunction('renderAbout')+')()',{
+      window:{Pipi:{isLocalMode:()=>local},PipiAndroidPage:{},__pipiFcmNotices:push},
+      deps:{sourceUrl:''},header:()=>'',esc:String,icons:{chevron:'',chat:''}
+    });
+    assert.doesNotMatch(html,/Javet|sharp|libvips|Caddy|Firebase Cloud Messaging|WeUI|life_scheduler|muyouzhi6|fake-world|开源与第三方声明|credit-group|<dl\b/);
+    assert.match(html,/源代码.*项目仓库/);
+    assert.equal((html.match(/aria-label="下载随包许可"/g)||[]).length,1);
+  }
 });
 
 function noticeFixture({push=false,missing='',invalid=''}={}){
   const paths=[],downloads=[],errors=[],revoked=[],attrs=new Set();
   const license={isConnected:true,hasAttribute:key=>attrs.has(key),setAttribute:key=>attrs.add(key),removeAttribute:key=>attrs.delete(key)};
-  const details={open:true,scrollIntoView(){},querySelector:()=>license};
+  const notices=JSON.parse(require('../scripts/build-license-notices.cjs').generate()).notices;
   let blob;
   const bind=vm.runInNewContext('('+appFunction('bindAboutCredits','settings-pages')+')',{
     window:{__pipiFcmNotices:push},Blob,setTimeout:fn=>fn(),toast:message=>errors.push(message),
@@ -148,14 +134,13 @@ function noticeFixture({push=false,missing='',invalid=''}={}){
       assert.equal(options.credentials,'omit');
       assert.equal(options.redirect,'error');
       const payload=url.startsWith('/__android/')?{components:[{id:'fixture:push',license:'Apache-2.0'}],notices:[{name:'Push library',text:'Push notice'}]}:
-        {notices:[{name:'Main',text:'A\nB'},{name:'Library',text:'C\nD'}]};
+        {notices};
       return {ok:url!==missing,json:async()=>url===invalid?{...payload,components:[]}:payload};
     }
   });
-  bind({querySelector:()=>details});
-  details.ontoggle();
-  assert.deepEqual(paths,[],'expanding the summary must not read full texts');
-  return {paths,downloads,errors,revoked,license,click:()=>license.onclick({preventDefault(){}})};
+  bind({querySelector:selector=>selector==='.about-legal a'?license:null});
+  assert.deepEqual(paths,[],'opening About must not read full texts');
+  return {paths,downloads,errors,revoked,license,notices,click:()=>license.onclick({preventDefault(){}})};
 }
 test('About: download includes every bundled notice, appends optional push only once and suppresses repeated taps',async()=>{
   for(const push of [false,true]){
@@ -165,7 +150,9 @@ test('About: download includes every bundled notice, appends optional push only 
     assert.equal(f.downloads.length,1);
     assert.equal(f.downloads[0].name,'pipi-phone-licenses.txt');
     const text=await f.downloads[0].blob.text();
-    assert.ok(text.startsWith('Main\nA\nB\n\nLibrary\nC\nD\n\n'));
+    assert.equal(f.notices.length,38);
+    const full=f.notices.map(({name,text})=>name+'\n'+text+'\n\n').join('');
+    assert.equal(text,full+(push?'Firebase Cloud Messaging\nfixture:push · Apache-2.0\n\nPush library\nPush notice\n\n':''));
     assert.equal(text.includes('fixture:push · Apache-2.0'),push);
     assert.equal(text.includes('Push library\nPush notice'),push);
     assert.deepEqual(f.revoked,['blob:test']);
@@ -177,7 +164,7 @@ test('About: failures allow retry, never export partial files or download after 
   for(const failure of [{missing:'/license-notices.json'},{missing:'/__android/fcm-notices.json'},{invalid:'/__android/fcm-notices.json'}]){
     const f=noticeFixture({push:true,...failure});
     await f.click();await f.click();
-    assert.equal(f.errors.length,2);
+    assert.deepEqual(f.errors,['许可文件读取失败，请重试','许可文件读取失败，请重试']);
     assert.deepEqual(f.downloads,[]);
     assert.equal(f.license.hasAttribute('aria-busy'),false);
   }

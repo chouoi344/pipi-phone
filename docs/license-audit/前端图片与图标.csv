@@ -18,17 +18,17 @@ public/icons/ui/address-book-filled.svg,WeUI,全部 path d 相同，非逐字节
 public/icons/ui/address-book-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/contacts.svg,相同,无同路径,6b5fabd89cf879ae53408a70e37b1578dc378eaaa5e7f4f2b8447e377a9e1d71
 public/icons/ui/album-filled.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/filled/album.svg,相同,无同路径,28b02f1127f625a4f7f46558b3dbb99a9d84c3e284ead8e8c15c4a5c05db5df6
 public/icons/ui/album-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/album.svg,相同,无同路径,5cce473825952bd4da1e98a5d4233ca2c32d85ce831a5af761feac5feb38c90c
-public/icons/ui/alert.svg,历史小图标,基线已包含，图形简单，未从已比对的图标库确认原作者,相同,未变,7163f37772b9fab131e3c7a66d70eca9b96cdf7c7716cb02550b4ffd0ba3434c
+public/icons/ui/alert.svg,lucide-static@0.469.0 · circle-alert,ISC · icons/circle-alert.svg 原件 · npm 压缩包 SHA-256 c4d7d11a4c5ebd5e6dcb21c50f7fb65aeda9a48e97827d1eb4d7638fd1ec694b,本轮核验,有改动,5393f105f6de73f21d1200ef953736b9d5d44ac96e060c943381b8b84810f9b0
 public/icons/ui/arrow-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/arrow.svg,相同,无同路径,7d41e733b06e8135a876d8bffda8f992fe45f55aa71a5d9232ac06c4907fda22
 public/icons/ui/back-filled.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/back.svg,相同,无同路径,f5253bc330ce6a582b1f263de710aab78a29784674e3e7c211a845676043997c
 public/icons/ui/backspace.svg,Lucide,全部 path d 相同，非逐字节结论。Lucide delete,相同,无同路径,16b40ef50ded38e3fed523d484eb6c3c70a05a3f41a5e48acc084a04cd80b5d0
 public/icons/ui/camera-filled.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/filled/camera.svg,相同,无同路径,9b6c66dec18f0acdb856cac4e986eee5eab938901667cbd8e86110351202fb7f
 public/icons/ui/camera-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/camera.svg,相同,无同路径,a1de6a8cb365d312bad93a6b0d7cdb1852200274cb3618166b9b07de32f771d5
-public/icons/ui/check.svg,历史小图标,基线已包含，图形简单，未从已比对的图标库确认原作者,相同,未变,8ef7ea6039a10c1e4bd7c0d64a709a512b4d116effa47f6e949f1cee73757750
-public/icons/ui/chevron-left.svg,历史小图标,基线已包含，图形简单，未从已比对的图标库确认原作者,相同,未变,462048f8559377b96e3d59e73ee8b413e01e212fa735fd10d3af581ceb561b33
-public/icons/ui/chevron-right.svg,历史小图标,基线已包含，图形简单，未从已比对的图标库确认原作者,相同,未变,1621359073daef3a40ddcfffd53f8c456673c249f24a27dac016ee9e0a0f4650
+public/icons/ui/check.svg,weui-icon@1.0.2 · done-filled,MIT · 同目录标准图路径不变，使用 currentColor 与 24×24 画布,本轮核验,有改动,766c32ad4de6d210af065a923693fdc14636d44e687001fe97611432e0fd931c
+public/icons/ui/chevron-left.svg,weui-icon@1.0.2 · arrow-outlined,MIT · 展开原图旋转与引用，居中平移 6，坐标映射 x+7.96 / 19.01-y（镜像）,本轮核验,有改动,4f117ec708cf5b1b20861b88901fb86bdf33ab8c686dcd9aeb6bdbf4f0f44206
+public/icons/ui/chevron-right.svg,weui-icon@1.0.2 · arrow-outlined,MIT · 展开原图旋转与引用，居中平移 6，坐标映射 16.04-x / 19.01-y,本轮核验,有改动,c52ebf48e8370b4c3b271c884136c69977696a28744e916c9802213ddfa98dc7
 public/icons/ui/close-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/close.svg,相同,无同路径,4925a34c893daaf93e9f835e6fd399beb0203a1bbab237cfa1038b4f08221c4a
-public/icons/ui/close.svg,历史小图标,基线已包含，图形简单，未从已比对的图标库确认原作者,相同,未变,ea3690a4cb556dfe16dca210a9652ff152a14b31f0a9e428327d314333479c8c
+public/icons/ui/close.svg,weui-icon@1.0.2 · close-outlined,MIT · 同目录标准图路径不变，使用 currentColor 与 24×24 画布,本轮核验,有改动,cb385ed01b19b469b636c1560739cb7edf214d4ca5d7034696457c27ea5329d2
 public/icons/ui/coin-filled.svg,新增图标待核,基线无同路径，需核绘制记录或第三方授权，留意旧版同用途素材,相同,无同路径,dc6437d59fb355cdd5efa4d19707622d63a4150f73fe6e44b176b0536e478344
 public/icons/ui/coin-outlined.svg,Lucide,全部 path d 相同，非逐字节结论。Lucide circle-dollar-sign,相同,无同路径,61d422b1700cf23b2e23070367f347694b960ff2c4ccd57af8969f178d4f458f
 public/icons/ui/comment-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/comment.svg,相同,无同路径,599713ae788ae3287b22db8f79143913e83f271f66252e03d9a2edd05a963c85
@@ -37,7 +37,7 @@ public/icons/ui/discover-outlined.svg,WeUI,全部 path d 相同，非逐字节�
 public/icons/ui/display-mobile-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/cellphone.svg,相同,无同路径,c8a823c80f43f5f4608d085e169d8ed4ff6ea0f846eaf5d3df94babb1d4e4ac0
 public/icons/ui/done-filled.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/filled/done.svg,相同,无同路径,211f7b98f309c0a2d604a113def519ea619fa1af0032abcfa46a213d0f24a51a
 public/icons/ui/done2-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/done2.svg,相同,无同路径,ec17bd70cba4bb28caba7acd84a0b1f6be8167de87e0f9db67e400a8bf4c5297
-public/icons/ui/dots.svg,历史小图标,基线已包含，图形简单，未从已比对的图标库确认原作者,相同,未变,d28f6643cf9fee0f97b1dd30a52584960bb8502f07d0a7fb4b9856415e975c56
+public/icons/ui/dots.svg,weui-icon@1.0.2 · more-filled,MIT · 同目录标准图路径不变，使用 currentColor 与 24×24 画布,本轮核验,有改动,831721e6a08207e425f31b5356f32282df5669d13cdbc23232c555adf5f8f9c2
 public/icons/ui/favorites.svg,新增图标待核,基线无同路径，需核绘制记录或第三方授权，留意旧版同用途素材,相同,无同路径,1c312080be96ed555a9bd450b2f594996ab0a999d64d2adaa7dedf7be433045d
 public/icons/ui/games.svg,新增图标待核,基线无同路径，需核绘制记录或第三方授权，留意旧版同用途素材,相同,无同路径,b352456dd01aaca22ba3485f3ddea23428ae80fbd5d63997ee5e76f0fa336f93
 public/icons/ui/help-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/help.svg,相同,无同路径,1d18a837983a9b4bf51884091970d0f96534fe40ec281126aae03a8096060a23
@@ -58,10 +58,10 @@ public/icons/ui/paylogo-outlined.svg,Lucide,全部 path d 相同，非逐字节�
 public/icons/ui/people-filled.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/filled/me.svg,相同,无同路径,3c19bdc26b134389359af38fb1cc70e5b5696b173c5a9cb3916f93866e51832d
 public/icons/ui/people-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/me.svg,相同,无同路径,029b14d71f117421a3fd5f2fca18aa0b7e80ec1eda3e5be774b72dab9c55f6fd
 public/icons/ui/plus-circle.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/add2.svg,相同,无同路径,8fa800b74e3ca2f004a9a8c0b3249ba2443150fbd161d193b1335c294a074465
-public/icons/ui/plus.svg,历史小图标,基线已包含，图形简单，未从已比对的图标库确认原作者,相同,未变,fb00e327cf5d9f7752e4fa2dedc729ae718908ddec8b82d3d3fd6a8217092947
+public/icons/ui/plus.svg,weui-icon@1.0.2 · add-outlined,MIT · 同目录标准图路径不变，使用 currentColor 与 24×24 画布,本轮核验,有改动,ce245ac9d1759daf1bb087bc1f5b96b2c8f0dbd668b4acc89e96750fe3f91157
 public/icons/ui/qrcode-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/qr-code.svg,相同,无同路径,d38954221f3b4764a6520741ba88cca8b0a7d3c9584e2e1dbfd0dfa75004a229
 public/icons/ui/scan-outlined.svg,Lucide,全部 path d 相同，非逐字节结论。Lucide scan-line,相同,无同路径,6b115635b4b78cd38b683d95c5cf3e5aaeacc3cbe3e07646784be6f4b1c0d457
-public/icons/ui/scan.svg,历史小图标,基线已包含，图形简单，未从已比对的图标库确认原作者,相同,未变,3fd30709c8a1c69152047a0f84d9213a0b4640498e9d2275c78527ec3bfa7615
+public/icons/ui/scan.svg,Lucide 0.469.0 · scan-line,ISC · 仓内 scan-outlined 的 1.3 线宽，核对 lucide-static@0.469.0 五条路径，改用 currentColor,本轮核验,有改动,7859b940dbcbe37f12e5f436bf02a8d51fd53e37cb9f86f4998a16e29cf713d8
 public/icons/ui/search-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/search.svg,相同,无同路径,c33d81b428dbaa22f865156d86dd3de275407ffa4d0b8fad7dcaede07e2e93fe
 public/icons/ui/setting-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/setting.svg,相同,无同路径,42c95ddd34376c100030eaabb831e0ae524eeb156ee0e42a86705060aa106f96
 public/icons/ui/sticker-outlined.svg,WeUI,全部 path d 相同，非逐字节结论。WeUI dist/outlined/sticker.svg,相同,无同路径,a75f680acd65d3796fe1e1256773dc027ec8c71d57a546f91247111dc7018981
@@ -106,3 +106,7 @@ public/vendor/native-icons/tool-location-filled.svg,WeUI,dist/filled/location.sv
 public/vendor/native-icons/tool-me-filled.svg,WeUI,dist/filled/me.svg 原件 SHA 相同，路径相同,相同,未变,a607fdc14f4882f3fdce92ef1ebbadc7be28461a3c8f119803a7e5de38f12abc
 public/vendor/native-icons/tool-mike-filled.svg,WeUI,dist/filled/mike.svg 原件 SHA 相同，路径相同,相同,未变,739f8f8c72b9a7e5dd705d6c9f17a29b0776915a5eca4746c5311ac216e4261b
 public/vendor/native-icons/tool-video-call-filled.svg,WeUI,dist/filled/video-call.svg 原件 SHA 相同，路径相同,相同,未变,ec901b0a2307650db8d0f01f41fa3f0d1757fe3d6aa5021f9b917fab94a02260
+android/app/src/main/res/drawable/ic_settings.xml,weui-icon@1.0.2 · setting-outlined,MIT · public/icons/ui/setting-outlined.svg 原路径，展开弧线标志，奇偶填充,本轮核验,有改动,f90a5a6f4cef81d6200a7619815c4d8665a4b7931421ce8a0b68fa86fd50099d
+public/app.js,项目音色仓库几何图形,第 79 音量柱。全文件 40 处内嵌项按 LF 连接后核验，既有项沿用原声明,本轮核验,有改动,e3762b6f94af5a26b5bfcf0e76a19b2055f915c728572f456962633ada514d54
+public/personas.js,项目音色仓库几何图形,第 428–430 播放、停止、加载回退。全文件 9 处内嵌项按 LF 连接后核验，既有项沿用原声明,本轮核验,有改动,88344073834e327204725bd46c54f1595ab8932f74e9aeac6f969f685f971cca
+public/voice-warehouse.js,项目音色仓库几何图形,第 8、9、10、12、14 播放、停止、加载、星形、删除。全文件 5 处内嵌项按 LF 连接后核验，既有项沿用原声明,本轮核验,有改动,d5ea5c29545493a591924e36a776feaf8428cccbe054cd5db1a593cca868e732

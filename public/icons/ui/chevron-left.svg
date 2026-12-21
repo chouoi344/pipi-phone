@@ -1,1 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+<!--
+ * weui-icon v1.0.2 (https://github.com/weui/weui-icon)
+ * Copyright 2021 Tencent, Inc.
+ * Licensed under the MIT license
+-->
+
+<svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><path d="M15.548 6.58L14.487 5.52 8.708 11.297a.996.996 0 0 0 0 1.413L14.487 18.49 15.547 17.43 10.123 12.005Z" fill-rule="evenodd"/></svg>

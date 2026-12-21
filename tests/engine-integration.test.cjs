@@ -264,8 +264,8 @@ test('image HTTP modes: plain drawing, exact quoted edits and wardrobe portraits
     assert.equal(prompt.split(SELFIE_STYLE).length,2);
     assert.equal(prompt.match(/^参考图[1-3]：角色身份/gm)?.length,3);
     assert.equal(prompt.match(/^参考图[4-6]：角色体态/gm)?.length,3);
-    assert.match(prompt,/脸部参考图只用来认长相/);
-    assert.match(prompt,/参考图2、3只补主参考图看不到的脸部角度和遮挡细节/);
+    assert.match(prompt,/提供角色的脸型、五官比例和相对位置/);
+    assert.match(prompt,/参考图2、3补足侧面或遮挡区域/);
     assert.doesNotMatch(prompt,/延续主参考图的画风和质感|画风沿用原图|手机前置随手拍质感|棚拍柔光|磨皮拉满|电影感光效|45\s*[度°]|回眸/);
     const aiDetails=prompt.split('\n').filter(line=>line.startsWith('具体画面（模型补充）')||line.startsWith('本张具体拍摄方案')).join('\n');
     assert.doesNotMatch(aiDetails,/固定机位|固定姿势/);
@@ -893,4 +893,106 @@ test('复审2 HTTP 连发合并后记忆工具不能只绑定最后一句',async
   for(const [type,payload]of [['message.recall',{id:a}],['conversation.clear',require('./fixtures/action-drafts.cjs').conversation(read(),roleId)]])assert.equal((await f.request('/api/action',{type,payload})).status,200);
   await f.restart();
   assert.deepEqual([card.sourceMessageIds,MS.getCard(f.dataDir,read(),roleId,card.id),read().memories.some(c=>c.content===secret)],[[a,b],null,false]);
+});
+
+test('F-71 real selfie form, restart, backup and send_photo reach an isolated HTTP image provider',{
+  skip:!process.env.PIPI_PLAYWRIGHT_MODULE,timeout:120000
+},async t=>{
+  const core=require('../lib/engine/photo-core.cjs');
+  const png=fs.readFileSync(path.join(__dirname,'../scripts/demo-assets/receipt.png')).toString('base64');
+  let count=1;
+  const f=await fixture(t,(body,res,requests)=>{
+    if(requests.at(-1).url.includes('/images/'))return res.end(JSON.stringify({data:[{b64_json:png}]}));
+    const message=body.messages.at(-1).role==='tool'?{role:'assistant',content:'拍好了。'}:
+      {role:'assistant',content:null,tool_calls:[{id:randomUUID(),type:'function',function:{name:'send_photo',
+        arguments:JSON.stringify({mode:'selfie',count,description:'坐在窗边，棚拍柔光，美颜磨皮，电影感调色'})}}]};
+    res.end(JSON.stringify({choices:[{message,finish_reason:'tool_calls'}]}));
+  },{disableAutomaticSchedules:true});
+  const ai=(await f.read()).settings.ai;
+  ai.models.push({id:'camera',sourceId:dedicatedSource(ai,'image',f.source),model:'isolated-image',kind:'image',capabilities:[],extraBody:{}});
+  ai.assign.image='camera';
+  assert.equal((await f.request('/api/engine/models',{ai})).status,200);
+  const state=FixtureState.readState(f.app.db);
+  Object.assign(state.roles[0],{faceReferences:[],bodyReferences:[],appearancePrompt:''});
+  FixtureState.writeState(f.app.db,state);
+  const browser=await require(process.env.PIPI_PLAYWRIGHT_MODULE).chromium.launch({executablePath:process.env.PIPI_BROWSER_EXECUTABLE});
+  t.after(()=>browser.close());
+  async function form(value){
+    const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'});
+    page.setDefaultTimeout(8000);
+    try{
+      await page.route('**/*',route=>new URL(route.request().url()).origin===f.base?route.continue():route.abort());
+      await page.context().addCookies([{name:f.cookie.split('=')[0],value:f.cookie.slice(f.cookie.indexOf('=')+1),url:f.base}]);
+      await page.addInitScript(()=>localStorage.setItem('pipi.first-use-notice.seen','1'));
+      await page.goto(f.base);
+      await page.locator('#view[data-route=chats]').waitFor();
+      await page.evaluate(()=>Pipi.showView('engine-module','selfie',false,true));
+      const module=page.locator('#view #engine-module-form[data-module=selfie]');
+      await module.locator('details summary').click();
+      const field=module.locator('[name=stylePrompt]');
+      assert.equal(await field.getAttribute('maxlength'),'2000');
+      if(value!==undefined)await field.fill(value);
+      const actual=await field.inputValue();
+      const [response]=await Promise.all([
+        page.waitForResponse(res=>res.url().endsWith('/api/engine/modules')),
+        module.locator('[type=submit]').click()
+      ]);
+      assert.equal(response.status(),200);
+      assert.equal(response.request().postDataJSON().values.stylePrompt,actual);
+      return actual;
+    }finally{await page.close();}
+  }
+  const config=async()=>(await f.request('/api/engine/config')).body.settings.selfie.stylePrompt;
+  const update=values=>f.request('/api/engine/modules',{id:'selfie',values});
+  async function shoot(instruction,n=1){
+    count=n;
+    const start=f.requests.length;
+    const sent=await f.request('/api/chat',{roleId:f.roleId,requestId:randomUUID(),text:'私聊门牌红竹九号。\n'+instruction});
+    assert.equal(sent.status,200);
+    await until(()=>{
+      const s=FixtureState.readState(f.app.db);
+      const run=Object.values(s.engine.data.execution.runs).find(row=>row.targetId===sent.body.messageId);
+      if(run?.status==='failed')throw Error(run.error);
+      return run?.status==='completed'&&!(run.photoJobs||[]).some(photo=>photo.status==='pending');
+    },instruction);
+    const requests=f.requests.slice(start).filter(row=>row.url.includes('/images/'));
+    assert.equal(requests.length,n);
+    return Promise.all(requests.map(async row=>{
+      const prompt=row.multipart?(await new Response(row.multipart,{headers:{'Content-Type':row.contentType}}).formData()).get('prompt'):row.body.prompt;
+      assert.doesNotMatch(prompt,/红竹九号|私聊门牌|严格保持|再次强调|棚拍柔光/);
+      return prompt;
+    }));
+  }
+  const near='\n'+core.PREVIOUS_SELFIE_STYLE+'\n留白  ';
+  const long='青色墨水\n'.padEnd(2000,'云');
+  for(const value of ['',core.LEGACY_SELFIE_STYLE,core.PREVIOUS_SELFIE_STYLE,near,long]){
+    assert.equal(await form(value),value);
+    assert.equal((await update({useScheduleOutfit:false})).status,200);
+    await f.restart();
+    const expected=core.isDefaultStyle(value)?core.SELFIE_STYLE:value;
+    assert.equal(await config(),expected);
+    assert.equal(await form(),expected);
+    const [prompt]=await shoot('给我拍张自拍。');
+    assert.equal(prompt.split(expected||core.SELFIE_STYLE).length,2);
+    if(value!==near)assert.doesNotMatch(prompt,/美颜磨皮/);
+    if(value===near||value===long)assert.ok(!prompt.includes(core.SELFIE_STYLE));
+  }
+  assert.equal((await update({stylePrompt:long+'超'})).status,400);
+  assert.equal(await config(),long);
+  const saved='硬光、黑白、保留毛孔';
+  assert.equal(await form(saved),saved);
+  const exported=await f.request('/api/backup',{includeModelKeys:true});
+  assert.equal(exported.status,200,exported.body.error);
+  const backup=exported.body;
+  assert.equal((await update({stylePrompt:'覆盖前的临时值'})).status,200);
+  const restored=await require('./fixtures/restore-when-idle.cjs')(()=>f.request('/api/restore',{backup,confirm:true}));
+  assert.equal(restored.status,200,restored.body.error);
+  await f.restart();
+  assert.equal(await config(),saved);
+  const [first,second]=await shoot('拍两张自拍。第一张不要硬光，用自然光。第二张要彩色。',2);
+  assert.match(first,/不要硬光/);
+  assert.match(first,/拍摄质感与画风：黑白、保留毛孔/);
+  assert.match(second,/拍摄质感与画风：硬光、保留毛孔/);
+  assert.doesNotMatch(second,/自然光|黑白/);
+  assert.equal(await config(),saved);
 });

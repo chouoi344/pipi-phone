@@ -1,6 +1,6 @@
 {
   "formatVersion": 3,
-  "generatedAt": "2026-12-21T00:19:08.539Z",
+  "generatedAt": "2026-12-21T02:20:53.112Z",
   "projectVersion": "0.16.3",
   "sourceRoot": ".",
   "scope": "Current browser source (public + src/web); Android bundled copies excluded from source totals. Active engine schema metadata and CSS skin coverage audit included.",
@@ -184,7 +184,7 @@
           "file": "src/web/app/settings-pages.js",
           "line": 689,
           "column": 410,
-          "offset": 55214,
+          "offset": 55213,
           "tag": "button",
           "reason": "Existing button prefix replacement for paired mode creates no new element."
         },
@@ -192,7 +192,7 @@
           "file": "src/web/app/settings-pages.js",
           "line": 689,
           "column": 421,
-          "offset": 55225,
+          "offset": 55224,
           "tag": "button",
           "reason": "Existing button prefix replacement for paired mode creates no new element."
         }
@@ -25734,11 +25734,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 504,
+      "line": 508,
       "column": 14,
-      "offset": 32209,
+      "offset": 32420,
       "function": "renderModule",
-      "functionKey": "public/engine-ui.js::renderModule@32028",
+      "functionKey": "public/engine-ui.js::renderModule@32239",
       "routes": [
         "engine-module",
         "providers"
@@ -25765,11 +25765,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 504,
+      "line": 508,
       "column": 52,
-      "offset": 32247,
+      "offset": 32458,
       "function": "renderModule",
-      "functionKey": "public/engine-ui.js::renderModule@32028",
+      "functionKey": "public/engine-ui.js::renderModule@32239",
       "routes": [
         "engine-module",
         "providers"
@@ -25802,11 +25802,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 505,
+      "line": 509,
       "column": 9,
-      "offset": 32357,
+      "offset": 32568,
       "function": "renderModule",
-      "functionKey": "public/engine-ui.js::renderModule@32028",
+      "functionKey": "public/engine-ui.js::renderModule@32239",
       "routes": [
         "engine-module",
         "providers"
@@ -25835,11 +25835,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 505,
+      "line": 509,
       "column": 51,
-      "offset": 32399,
+      "offset": 32610,
       "function": "renderModule",
-      "functionKey": "public/engine-ui.js::renderModule@32028",
+      "functionKey": "public/engine-ui.js::renderModule@32239",
       "routes": [
         "engine-module",
         "providers"
@@ -25870,11 +25870,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 506,
+      "line": 510,
       "column": 9,
-      "offset": 32676,
+      "offset": 32887,
       "function": "renderModule",
-      "functionKey": "public/engine-ui.js::renderModule@32028",
+      "functionKey": "public/engine-ui.js::renderModule@32239",
       "routes": [
         "engine-module",
         "providers"
@@ -25917,11 +25917,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 508,
+      "line": 512,
       "column": 34,
-      "offset": 32968,
+      "offset": 33179,
       "function": "renderModule",
-      "functionKey": "public/engine-ui.js::renderModule@32028",
+      "functionKey": "public/engine-ui.js::renderModule@32239",
       "routes": [
         "engine-module",
         "providers"
@@ -25955,11 +25955,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 511,
+      "line": 515,
       "column": 79,
-      "offset": 33216,
+      "offset": 33427,
       "function": "renderModule",
-      "functionKey": "public/engine-ui.js::renderModule@32028",
+      "functionKey": "public/engine-ui.js::renderModule@32239",
       "routes": [
         "engine-module",
         "providers"
@@ -25986,11 +25986,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 518,
+      "line": 522,
       "column": 60,
-      "offset": 33661,
+      "offset": 33872,
       "function": "renderModule",
-      "functionKey": "public/engine-ui.js::renderModule@32028",
+      "functionKey": "public/engine-ui.js::renderModule@32239",
       "routes": [
         "engine-module",
         "providers"
@@ -26017,11 +26017,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 523,
+      "line": 527,
       "column": 17,
-      "offset": 34100,
+      "offset": 34311,
       "function": "controls",
-      "functionKey": "public/engine-ui.js::controls@33734",
+      "functionKey": "public/engine-ui.js::controls@33945",
       "routes": [
         "engine-module",
         "providers"
@@ -26057,11 +26057,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 523,
+      "line": 527,
       "column": 89,
-      "offset": 34172,
+      "offset": 34383,
       "function": "controls",
-      "functionKey": "public/engine-ui.js::controls@33734",
+      "functionKey": "public/engine-ui.js::controls@33945",
       "routes": [
         "engine-module",
         "providers"
@@ -26090,11 +26090,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 532,
+      "line": 536,
       "column": 12,
-      "offset": 34802,
+      "offset": 35013,
       "function": "renderModule",
-      "functionKey": "public/engine-ui.js::renderModule@32028",
+      "functionKey": "public/engine-ui.js::renderModule@32239",
       "routes": [
         "engine-module",
         "providers"
@@ -26121,11 +26121,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 532,
+      "line": 536,
       "column": 65,
-      "offset": 34855,
+      "offset": 35066,
       "function": "renderModule",
-      "functionKey": "public/engine-ui.js::renderModule@32028",
+      "functionKey": "public/engine-ui.js::renderModule@32239",
       "routes": [
         "engine-module",
         "providers"
@@ -26158,11 +26158,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 532,
+      "line": 536,
       "column": 171,
-      "offset": 34961,
+      "offset": 35172,
       "function": "renderModule",
-      "functionKey": "public/engine-ui.js::renderModule@32028",
+      "functionKey": "public/engine-ui.js::renderModule@32239",
       "routes": [
         "engine-module",
         "providers"
@@ -26193,11 +26193,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 532,
+      "line": 536,
       "column": 203,
-      "offset": 34993,
+      "offset": 35204,
       "function": "renderModule",
-      "functionKey": "public/engine-ui.js::renderModule@32028",
+      "functionKey": "public/engine-ui.js::renderModule@32239",
       "routes": [
         "engine-module",
         "providers"
@@ -26228,11 +26228,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 532,
+      "line": 536,
       "column": 260,
-      "offset": 35050,
+      "offset": 35261,
       "function": "renderModule",
-      "functionKey": "public/engine-ui.js::renderModule@32028",
+      "functionKey": "public/engine-ui.js::renderModule@32239",
       "routes": [
         "engine-module",
         "providers"
@@ -26266,11 +26266,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 542,
+      "line": 546,
       "column": 57,
-      "offset": 35834,
+      "offset": 36045,
       "function": "toggle",
-      "functionKey": "public/engine-ui.js::toggle@35795",
+      "functionKey": "public/engine-ui.js::toggle@36006",
       "routes": [
         "engine-module",
         "providers"
@@ -26312,11 +26312,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 543,
+      "line": 547,
       "column": 73,
-      "offset": 36015,
+      "offset": 36226,
       "function": "time",
-      "functionKey": "public/engine-ui.js::time@35958",
+      "functionKey": "public/engine-ui.js::time@36169",
       "routes": [
         "engine-module",
         "providers"
@@ -26356,11 +26356,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 545,
+      "line": 549,
       "column": 120,
-      "offset": 36400,
+      "offset": 36611,
       "function": "renderOutreachSettings",
-      "functionKey": "public/engine-ui.js::renderOutreachSettings@35158",
+      "functionKey": "public/engine-ui.js::renderOutreachSettings@35369",
       "routes": [
         "engine-module",
         "providers"
@@ -26401,11 +26401,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 547,
+      "line": 551,
       "column": 143,
-      "offset": 36726,
+      "offset": 36937,
       "function": "renderOutreachSettings",
-      "functionKey": "public/engine-ui.js::renderOutreachSettings@35158",
+      "functionKey": "public/engine-ui.js::renderOutreachSettings@35369",
       "routes": [
         "engine-module",
         "providers"
@@ -26442,11 +26442,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 548,
+      "line": 552,
       "column": 12,
-      "offset": 36874,
+      "offset": 37085,
       "function": "renderOutreachSettings",
-      "functionKey": "public/engine-ui.js::renderOutreachSettings@35158",
+      "functionKey": "public/engine-ui.js::renderOutreachSettings@35369",
       "routes": [
         "engine-module",
         "providers"
@@ -26473,11 +26473,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 548,
+      "line": 552,
       "column": 80,
-      "offset": 36942,
+      "offset": 37153,
       "function": "renderOutreachSettings",
-      "functionKey": "public/engine-ui.js::renderOutreachSettings@35158",
+      "functionKey": "public/engine-ui.js::renderOutreachSettings@35369",
       "routes": [
         "engine-module",
         "providers"
@@ -26510,11 +26510,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 549,
+      "line": 553,
       "column": 7,
-      "offset": 37043,
+      "offset": 37254,
       "function": "renderOutreachSettings",
-      "functionKey": "public/engine-ui.js::renderOutreachSettings@35158",
+      "functionKey": "public/engine-ui.js::renderOutreachSettings@35369",
       "routes": [
         "engine-module",
         "providers"
@@ -26543,11 +26543,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 550,
+      "line": 554,
       "column": 9,
-      "offset": 37097,
+      "offset": 37308,
       "function": "renderOutreachSettings",
-      "functionKey": "public/engine-ui.js::renderOutreachSettings@35158",
+      "functionKey": "public/engine-ui.js::renderOutreachSettings@35369",
       "routes": [
         "engine-module",
         "providers"
@@ -26578,11 +26578,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 551,
+      "line": 555,
       "column": 9,
-      "offset": 37157,
+      "offset": 37368,
       "function": "renderOutreachSettings",
-      "functionKey": "public/engine-ui.js::renderOutreachSettings@35158",
+      "functionKey": "public/engine-ui.js::renderOutreachSettings@35369",
       "routes": [
         "engine-module",
         "providers"
@@ -26613,11 +26613,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 556,
+      "line": 560,
       "column": 9,
-      "offset": 37365,
+      "offset": 37576,
       "function": "renderOutreachSettings",
-      "functionKey": "public/engine-ui.js::renderOutreachSettings@35158",
+      "functionKey": "public/engine-ui.js::renderOutreachSettings@35369",
       "routes": [
         "engine-module",
         "providers"
@@ -26648,11 +26648,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 557,
+      "line": 561,
       "column": 9,
-      "offset": 37433,
+      "offset": 37644,
       "function": "renderOutreachSettings",
-      "functionKey": "public/engine-ui.js::renderOutreachSettings@35158",
+      "functionKey": "public/engine-ui.js::renderOutreachSettings@35369",
       "routes": [
         "engine-module",
         "providers"
@@ -26683,11 +26683,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 558,
+      "line": 562,
       "column": 11,
-      "offset": 37477,
+      "offset": 37688,
       "function": "renderOutreachSettings",
-      "functionKey": "public/engine-ui.js::renderOutreachSettings@35158",
+      "functionKey": "public/engine-ui.js::renderOutreachSettings@35369",
       "routes": [
         "engine-module",
         "providers"
@@ -26718,11 +26718,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 563,
+      "line": 567,
       "column": 11,
-      "offset": 37749,
+      "offset": 37960,
       "function": "renderOutreachSettings",
-      "functionKey": "public/engine-ui.js::renderOutreachSettings@35158",
+      "functionKey": "public/engine-ui.js::renderOutreachSettings@35369",
       "routes": [
         "engine-module",
         "providers"
@@ -26748,11 +26748,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 565,
+      "line": 569,
       "column": 33,
-      "offset": 37857,
+      "offset": 38068,
       "function": "renderOutreachSettings",
-      "functionKey": "public/engine-ui.js::renderOutreachSettings@35158",
+      "functionKey": "public/engine-ui.js::renderOutreachSettings@35369",
       "routes": [
         "engine-module",
         "providers"
@@ -26786,11 +26786,11 @@
     {
       "kind": "class-assignment",
       "file": "public/engine-ui.js",
-      "line": 576,
+      "line": 580,
       "column": 9,
-      "offset": 38558,
+      "offset": 38769,
       "function": "syncPresetButtons",
-      "functionKey": "public/engine-ui.js::syncPresetButtons@38151",
+      "functionKey": "public/engine-ui.js::syncPresetButtons@38362",
       "routes": [
         "engine-home",
         "providers",
@@ -26815,11 +26815,11 @@
     {
       "kind": "surface-call",
       "file": "public/engine-ui.js",
-      "line": 616,
+      "line": 620,
       "column": 11,
-      "offset": 40375,
+      "offset": 40586,
       "function": "form.onsubmit",
-      "functionKey": "public/engine-ui.js::form.onsubmit@39675",
+      "functionKey": "public/engine-ui.js::form.onsubmit@39886",
       "routes": [
         "engine-home",
         "providers",
@@ -26851,11 +26851,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 632,
+      "line": 636,
       "column": 11,
-      "offset": 41015,
+      "offset": 41226,
       "function": "renderRow",
-      "functionKey": "public/engine-ui.js::renderRow@40789",
+      "functionKey": "public/engine-ui.js::renderRow@41000",
       "routes": [
         "engine-home",
         "providers",
@@ -26904,11 +26904,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 633,
+      "line": 637,
       "column": 36,
-      "offset": 41152,
+      "offset": 41363,
       "function": "renderRow",
-      "functionKey": "public/engine-ui.js::renderRow@40789",
+      "functionKey": "public/engine-ui.js::renderRow@41000",
       "routes": [
         "engine-home",
         "providers",
@@ -26951,11 +26951,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 638,
+      "line": 642,
       "column": 12,
-      "offset": 41876,
+      "offset": 42087,
       "function": "renderScheduleSettings",
-      "functionKey": "public/engine-ui.js::renderScheduleSettings@40580",
+      "functionKey": "public/engine-ui.js::renderScheduleSettings@40791",
       "routes": [
         "engine-module",
         "providers"
@@ -26982,11 +26982,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 638,
+      "line": 642,
       "column": 70,
-      "offset": 41934,
+      "offset": 42145,
       "function": "renderScheduleSettings",
-      "functionKey": "public/engine-ui.js::renderScheduleSettings@40580",
+      "functionKey": "public/engine-ui.js::renderScheduleSettings@40791",
       "routes": [
         "engine-module",
         "providers"
@@ -27018,11 +27018,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 638,
+      "line": 642,
       "column": 149,
-      "offset": 42013,
+      "offset": 42224,
       "function": "renderScheduleSettings",
-      "functionKey": "public/engine-ui.js::renderScheduleSettings@40580",
+      "functionKey": "public/engine-ui.js::renderScheduleSettings@40791",
       "routes": [
         "engine-module",
         "providers"
@@ -27051,11 +27051,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 639,
+      "line": 643,
       "column": 7,
-      "offset": 42065,
+      "offset": 42276,
       "function": "renderScheduleSettings",
-      "functionKey": "public/engine-ui.js::renderScheduleSettings@40580",
+      "functionKey": "public/engine-ui.js::renderScheduleSettings@40791",
       "routes": [
         "engine-module",
         "providers"
@@ -27086,11 +27086,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 640,
+      "line": 644,
       "column": 7,
-      "offset": 42122,
+      "offset": 42333,
       "function": "renderScheduleSettings",
-      "functionKey": "public/engine-ui.js::renderScheduleSettings@40580",
+      "functionKey": "public/engine-ui.js::renderScheduleSettings@40791",
       "routes": [
         "engine-module",
         "providers"
@@ -27121,11 +27121,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 641,
+      "line": 645,
       "column": 9,
-      "offset": 42182,
+      "offset": 42393,
       "function": "renderScheduleSettings",
-      "functionKey": "public/engine-ui.js::renderScheduleSettings@40580",
+      "functionKey": "public/engine-ui.js::renderScheduleSettings@40791",
       "routes": [
         "engine-module",
         "providers"
@@ -27151,11 +27151,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 642,
+      "line": 646,
       "column": 42,
-      "offset": 42265,
+      "offset": 42476,
       "function": "renderScheduleSettings",
-      "functionKey": "public/engine-ui.js::renderScheduleSettings@40580",
+      "functionKey": "public/engine-ui.js::renderScheduleSettings@40791",
       "routes": [
         "engine-module",
         "providers"
@@ -27189,11 +27189,11 @@
     {
       "kind": "surface-call",
       "file": "public/engine-ui.js",
-      "line": 672,
+      "line": 676,
       "column": 11,
-      "offset": 43767,
+      "offset": 43978,
       "function": "form.onsubmit",
-      "functionKey": "public/engine-ui.js::form.onsubmit@43020",
+      "functionKey": "public/engine-ui.js::form.onsubmit@43231",
       "routes": [
         "engine-home",
         "providers",
@@ -27225,11 +27225,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 685,
+      "line": 689,
       "column": 47,
-      "offset": 44140,
+      "offset": 44351,
       "function": "renderRefSlots",
-      "functionKey": "public/engine-ui.js::renderRefSlots@43954",
+      "functionKey": "public/engine-ui.js::renderRefSlots@44165",
       "routes": [
         "providers"
       ],
@@ -27260,11 +27260,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 685,
+      "line": 689,
       "column": 142,
-      "offset": 44235,
+      "offset": 44446,
       "function": "renderRefSlots",
-      "functionKey": "public/engine-ui.js::renderRefSlots@43954",
+      "functionKey": "public/engine-ui.js::renderRefSlots@44165",
       "routes": [
         "providers"
       ],
@@ -27294,11 +27294,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 685,
+      "line": 689,
       "column": 216,
-      "offset": 44309,
+      "offset": 44520,
       "function": "renderRefSlots",
-      "functionKey": "public/engine-ui.js::renderRefSlots@43954",
+      "functionKey": "public/engine-ui.js::renderRefSlots@44165",
       "routes": [
         "providers"
       ],
@@ -27331,11 +27331,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 685,
+      "line": 689,
       "column": 294,
-      "offset": 44387,
+      "offset": 44598,
       "function": "renderRefSlots",
-      "functionKey": "public/engine-ui.js::renderRefSlots@43954",
+      "functionKey": "public/engine-ui.js::renderRefSlots@44165",
       "routes": [
         "providers"
       ],
@@ -27369,11 +27369,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 687,
+      "line": 691,
       "column": 37,
-      "offset": 44531,
+      "offset": 44742,
       "function": "renderRefSlots",
-      "functionKey": "public/engine-ui.js::renderRefSlots@43954",
+      "functionKey": "public/engine-ui.js::renderRefSlots@44165",
       "routes": [
         "providers"
       ],
@@ -27407,11 +27407,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 687,
+      "line": 691,
       "column": 125,
-      "offset": 44619,
+      "offset": 44830,
       "function": "renderRefSlots",
-      "functionKey": "public/engine-ui.js::renderRefSlots@43954",
+      "functionKey": "public/engine-ui.js::renderRefSlots@44165",
       "routes": [
         "providers"
       ],
@@ -27436,11 +27436,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 694,
+      "line": 698,
       "column": 18,
-      "offset": 44929,
+      "offset": 45140,
       "function": "renderRoleReferences",
-      "functionKey": "public/engine-ui.js::renderRoleReferences@44808",
+      "functionKey": "public/engine-ui.js::renderRoleReferences@45019",
       "routes": [
         "providers"
       ],
@@ -27466,11 +27466,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 696,
+      "line": 700,
       "column": 22,
-      "offset": 45096,
+      "offset": 45307,
       "function": "renderRoleReferences",
-      "functionKey": "public/engine-ui.js::renderRoleReferences@44808",
+      "functionKey": "public/engine-ui.js::renderRoleReferences@45019",
       "routes": [
         "providers"
       ],
@@ -27506,11 +27506,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 698,
+      "line": 702,
       "column": 199,
-      "offset": 45508,
+      "offset": 45719,
       "function": "renderRoleReferences",
-      "functionKey": "public/engine-ui.js::renderRoleReferences@44808",
+      "functionKey": "public/engine-ui.js::renderRoleReferences@45019",
       "routes": [
         "providers"
       ],
@@ -27545,11 +27545,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 698,
+      "line": 702,
       "column": 328,
-      "offset": 45637,
+      "offset": 45848,
       "function": "renderRoleReferences",
-      "functionKey": "public/engine-ui.js::renderRoleReferences@44808",
+      "functionKey": "public/engine-ui.js::renderRoleReferences@45019",
       "routes": [
         "providers"
       ],
@@ -27580,11 +27580,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 698,
+      "line": 702,
       "column": 443,
-      "offset": 45752,
+      "offset": 45963,
       "function": "renderRoleReferences",
-      "functionKey": "public/engine-ui.js::renderRoleReferences@44808",
+      "functionKey": "public/engine-ui.js::renderRoleReferences@45019",
       "routes": [
         "providers"
       ],
@@ -27619,11 +27619,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 698,
+      "line": 702,
       "column": 554,
-      "offset": 45863,
+      "offset": 46074,
       "function": "renderRoleReferences",
-      "functionKey": "public/engine-ui.js::renderRoleReferences@44808",
+      "functionKey": "public/engine-ui.js::renderRoleReferences@45019",
       "routes": [
         "providers"
       ],
@@ -27648,11 +27648,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 700,
+      "line": 704,
       "column": 22,
-      "offset": 45974,
+      "offset": 46185,
       "function": "renderRoleReferences",
-      "functionKey": "public/engine-ui.js::renderRoleReferences@44808",
+      "functionKey": "public/engine-ui.js::renderRoleReferences@45019",
       "routes": [
         "providers"
       ],
@@ -27682,11 +27682,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 701,
+      "line": 705,
       "column": 22,
-      "offset": 46106,
+      "offset": 46317,
       "function": "renderRoleReferences",
-      "functionKey": "public/engine-ui.js::renderRoleReferences@44808",
+      "functionKey": "public/engine-ui.js::renderRoleReferences@45019",
       "routes": [
         "providers"
       ],
@@ -27716,11 +27716,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 704,
+      "line": 708,
       "column": 12,
-      "offset": 46361,
+      "offset": 46572,
       "function": "renderRoleReferences",
-      "functionKey": "public/engine-ui.js::renderRoleReferences@44808",
+      "functionKey": "public/engine-ui.js::renderRoleReferences@45019",
       "routes": [
         "providers"
       ],
@@ -27746,11 +27746,11 @@
     {
       "kind": "class-assignment",
       "file": "public/engine-ui.js",
-      "line": 710,
+      "line": 714,
       "column": 30,
-      "offset": 46644,
+      "offset": 46855,
       "function": "updateMemoryResults",
-      "functionKey": "public/engine-ui.js::updateMemoryResults@46516",
+      "functionKey": "public/engine-ui.js::updateMemoryResults@46727",
       "routes": [
         "memories",
         "providers"
@@ -27768,11 +27768,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 799,
+      "line": 803,
       "column": 13,
-      "offset": 50850,
+      "offset": 51061,
       "function": "renderLifeMemoryCard",
-      "functionKey": "public/engine-ui.js::renderLifeMemoryCard@50555",
+      "functionKey": "public/engine-ui.js::renderLifeMemoryCard@50766",
       "routes": [
         "memories",
         "providers"
@@ -27807,11 +27807,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 800,
+      "line": 804,
       "column": 7,
-      "offset": 50939,
+      "offset": 51150,
       "function": "renderLifeMemoryCard",
-      "functionKey": "public/engine-ui.js::renderLifeMemoryCard@50555",
+      "functionKey": "public/engine-ui.js::renderLifeMemoryCard@50766",
       "routes": [
         "memories",
         "providers"
@@ -27842,11 +27842,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 801,
+      "line": 805,
       "column": 258,
-      "offset": 51237,
+      "offset": 51448,
       "function": "renderLifeMemoryCard",
-      "functionKey": "public/engine-ui.js::renderLifeMemoryCard@50555",
+      "functionKey": "public/engine-ui.js::renderLifeMemoryCard@50766",
       "routes": [
         "memories",
         "providers"
@@ -27877,11 +27877,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 802,
+      "line": 806,
       "column": 9,
-      "offset": 51386,
+      "offset": 51597,
       "function": "renderLifeMemoryCard",
-      "functionKey": "public/engine-ui.js::renderLifeMemoryCard@50555",
+      "functionKey": "public/engine-ui.js::renderLifeMemoryCard@50766",
       "routes": [
         "memories",
         "providers"
@@ -27912,11 +27912,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 805,
+      "line": 809,
       "column": 38,
-      "offset": 51542,
+      "offset": 51753,
       "function": "renderLifeMemoryCard",
-      "functionKey": "public/engine-ui.js::renderLifeMemoryCard@50555",
+      "functionKey": "public/engine-ui.js::renderLifeMemoryCard@50766",
       "routes": [
         "memories",
         "providers"
@@ -27950,11 +27950,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 806,
+      "line": 810,
       "column": 9,
-      "offset": 51613,
+      "offset": 51824,
       "function": "renderLifeMemoryCard",
-      "functionKey": "public/engine-ui.js::renderLifeMemoryCard@50555",
+      "functionKey": "public/engine-ui.js::renderLifeMemoryCard@50766",
       "routes": [
         "memories",
         "providers"
@@ -27988,11 +27988,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 807,
+      "line": 811,
       "column": 9,
-      "offset": 51676,
+      "offset": 51887,
       "function": "renderLifeMemoryCard",
-      "functionKey": "public/engine-ui.js::renderLifeMemoryCard@50555",
+      "functionKey": "public/engine-ui.js::renderLifeMemoryCard@50766",
       "routes": [
         "memories",
         "providers"
@@ -28029,11 +28029,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 808,
+      "line": 812,
       "column": 9,
-      "offset": 51793,
+      "offset": 52004,
       "function": "renderLifeMemoryCard",
-      "functionKey": "public/engine-ui.js::renderLifeMemoryCard@50555",
+      "functionKey": "public/engine-ui.js::renderLifeMemoryCard@50766",
       "routes": [
         "memories",
         "providers"
@@ -28068,11 +28068,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 821,
+      "line": 825,
       "column": 8,
-      "offset": 52519,
+      "offset": 52730,
       "function": "renderMemoryMonths",
-      "functionKey": "public/engine-ui.js::renderMemoryMonths@51902",
+      "functionKey": "public/engine-ui.js::renderMemoryMonths@52113",
       "routes": [
         "memories",
         "providers"
@@ -28109,11 +28109,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 828,
+      "line": 832,
       "column": 30,
-      "offset": 52911,
+      "offset": 53122,
       "function": "renderLifeMemoryResults",
-      "functionKey": "public/engine-ui.js::renderLifeMemoryResults@52801",
+      "functionKey": "public/engine-ui.js::renderLifeMemoryResults@53012",
       "routes": [
         "memories",
         "providers"
@@ -28145,11 +28145,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 828,
+      "line": 832,
       "column": 97,
-      "offset": 52978,
+      "offset": 53189,
       "function": "renderLifeMemoryResults",
-      "functionKey": "public/engine-ui.js::renderLifeMemoryResults@52801",
+      "functionKey": "public/engine-ui.js::renderLifeMemoryResults@53012",
       "routes": [
         "memories",
         "providers"
@@ -28183,11 +28183,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 834,
+      "line": 838,
       "column": 13,
-      "offset": 53416,
+      "offset": 53627,
       "function": "renderLifeMemoryResults",
-      "functionKey": "public/engine-ui.js::renderLifeMemoryResults@52801",
+      "functionKey": "public/engine-ui.js::renderLifeMemoryResults@53012",
       "routes": [
         "memories",
         "providers"
@@ -28219,11 +28219,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 838,
+      "line": 842,
       "column": 38,
-      "offset": 53688,
+      "offset": 53899,
       "function": "renderLifeMemoryResults",
-      "functionKey": "public/engine-ui.js::renderLifeMemoryResults@52801",
+      "functionKey": "public/engine-ui.js::renderLifeMemoryResults@53012",
       "routes": [
         "memories",
         "providers"
@@ -28257,11 +28257,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 840,
+      "line": 844,
       "column": 20,
-      "offset": 53889,
+      "offset": 54100,
       "function": "renderLifeMemoryResults",
-      "functionKey": "public/engine-ui.js::renderLifeMemoryResults@52801",
+      "functionKey": "public/engine-ui.js::renderLifeMemoryResults@53012",
       "routes": [
         "memories",
         "providers"
@@ -28293,11 +28293,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 841,
+      "line": 845,
       "column": 11,
-      "offset": 53949,
+      "offset": 54160,
       "function": "renderLifeMemoryResults",
-      "functionKey": "public/engine-ui.js::renderLifeMemoryResults@52801",
+      "functionKey": "public/engine-ui.js::renderLifeMemoryResults@53012",
       "routes": [
         "memories",
         "providers"
@@ -28331,11 +28331,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 843,
+      "line": 847,
       "column": 11,
-      "offset": 54109,
+      "offset": 54320,
       "function": "renderLifeMemoryResults",
-      "functionKey": "public/engine-ui.js::renderLifeMemoryResults@52801",
+      "functionKey": "public/engine-ui.js::renderLifeMemoryResults@53012",
       "routes": [
         "memories",
         "providers"
@@ -28369,11 +28369,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 845,
+      "line": 849,
       "column": 9,
-      "offset": 54237,
+      "offset": 54448,
       "function": "renderLifeMemoryResults",
-      "functionKey": "public/engine-ui.js::renderLifeMemoryResults@52801",
+      "functionKey": "public/engine-ui.js::renderLifeMemoryResults@53012",
       "routes": [
         "memories",
         "providers"
@@ -28404,11 +28404,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 847,
+      "line": 851,
       "column": 14,
-      "offset": 54378,
+      "offset": 54589,
       "function": "renderLifeMemoryResults",
-      "functionKey": "public/engine-ui.js::renderLifeMemoryResults@52801",
+      "functionKey": "public/engine-ui.js::renderLifeMemoryResults@53012",
       "routes": [
         "memories",
         "providers"
@@ -28439,11 +28439,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 857,
+      "line": 861,
       "column": 77,
-      "offset": 54784,
+      "offset": 54995,
       "function": "renderLifeMemories",
-      "functionKey": "public/engine-ui.js::renderLifeMemories@54551",
+      "functionKey": "public/engine-ui.js::renderLifeMemories@54762",
       "routes": [
         "memories",
         "providers"
@@ -28480,11 +28480,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 858,
+      "line": 862,
       "column": 13,
-      "offset": 54927,
+      "offset": 55138,
       "function": "renderLifeMemories",
-      "functionKey": "public/engine-ui.js::renderLifeMemories@54551",
+      "functionKey": "public/engine-ui.js::renderLifeMemories@54762",
       "routes": [
         "memories",
         "providers"
@@ -28515,11 +28515,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 860,
+      "line": 864,
       "column": 55,
-      "offset": 55091,
+      "offset": 55302,
       "function": "renderLifeMemories",
-      "functionKey": "public/engine-ui.js::renderLifeMemories@54551",
+      "functionKey": "public/engine-ui.js::renderLifeMemories@54762",
       "routes": [
         "memories",
         "providers"
@@ -28554,11 +28554,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 860,
+      "line": 864,
       "column": 138,
-      "offset": 55174,
+      "offset": 55385,
       "function": "renderLifeMemories",
-      "functionKey": "public/engine-ui.js::renderLifeMemories@54551",
+      "functionKey": "public/engine-ui.js::renderLifeMemories@54762",
       "routes": [
         "memories",
         "providers"
@@ -28584,11 +28584,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 861,
+      "line": 865,
       "column": 9,
-      "offset": 55230,
+      "offset": 55441,
       "function": "renderLifeMemories",
-      "functionKey": "public/engine-ui.js::renderLifeMemories@54551",
+      "functionKey": "public/engine-ui.js::renderLifeMemories@54762",
       "routes": [
         "memories",
         "providers"
@@ -28620,11 +28620,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 861,
+      "line": 865,
       "column": 54,
-      "offset": 55275,
+      "offset": 55486,
       "function": "renderLifeMemories",
-      "functionKey": "public/engine-ui.js::renderLifeMemories@54551",
+      "functionKey": "public/engine-ui.js::renderLifeMemories@54762",
       "routes": [
         "memories",
         "providers"
@@ -28664,11 +28664,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 861,
+      "line": 865,
       "column": 198,
-      "offset": 55419,
+      "offset": 55630,
       "function": "renderLifeMemories",
-      "functionKey": "public/engine-ui.js::renderLifeMemories@54551",
+      "functionKey": "public/engine-ui.js::renderLifeMemories@54762",
       "routes": [
         "memories",
         "providers"
@@ -28701,11 +28701,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 862,
+      "line": 866,
       "column": 40,
-      "offset": 55499,
+      "offset": 55710,
       "function": "renderLifeMemories",
-      "functionKey": "public/engine-ui.js::renderLifeMemories@54551",
+      "functionKey": "public/engine-ui.js::renderLifeMemories@54762",
       "routes": [
         "memories",
         "providers"
@@ -28734,11 +28734,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 862,
+      "line": 866,
       "column": 98,
-      "offset": 55557,
+      "offset": 55768,
       "function": "renderLifeMemories",
-      "functionKey": "public/engine-ui.js::renderLifeMemories@54551",
+      "functionKey": "public/engine-ui.js::renderLifeMemories@54762",
       "routes": [
         "memories",
         "providers"
@@ -28772,11 +28772,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 875,
+      "line": 879,
       "column": 29,
-      "offset": 56017,
+      "offset": 56228,
       "function": "renderMemoryCards",
-      "functionKey": "public/engine-ui.js::renderMemoryCards@55743",
+      "functionKey": "public/engine-ui.js::renderMemoryCards@55954",
       "routes": [
         "memories",
         "providers"
@@ -28808,11 +28808,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 875,
+      "line": 879,
       "column": 94,
-      "offset": 56082,
+      "offset": 56293,
       "function": "renderMemoryCards",
-      "functionKey": "public/engine-ui.js::renderMemoryCards@55743",
+      "functionKey": "public/engine-ui.js::renderMemoryCards@55954",
       "routes": [
         "memories",
         "providers"
@@ -28846,11 +28846,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 876,
+      "line": 880,
       "column": 44,
-      "offset": 56183,
+      "offset": 56394,
       "function": "renderMemoryCards",
-      "functionKey": "public/engine-ui.js::renderMemoryCards@55743",
+      "functionKey": "public/engine-ui.js::renderMemoryCards@55954",
       "routes": [
         "memories",
         "providers"
@@ -28881,11 +28881,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 876,
+      "line": 880,
       "column": 69,
-      "offset": 56208,
+      "offset": 56419,
       "function": "renderMemoryCards",
-      "functionKey": "public/engine-ui.js::renderMemoryCards@55743",
+      "functionKey": "public/engine-ui.js::renderMemoryCards@55954",
       "routes": [
         "memories",
         "providers"
@@ -28916,11 +28916,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 876,
+      "line": 880,
       "column": 242,
-      "offset": 56381,
+      "offset": 56592,
       "function": "renderMemoryCards",
-      "functionKey": "public/engine-ui.js::renderMemoryCards@55743",
+      "functionKey": "public/engine-ui.js::renderMemoryCards@55954",
       "routes": [
         "memories",
         "providers"
@@ -28958,11 +28958,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 876,
+      "line": 880,
       "column": 402,
-      "offset": 56541,
+      "offset": 56752,
       "function": "renderMemoryCards",
-      "functionKey": "public/engine-ui.js::renderMemoryCards@55743",
+      "functionKey": "public/engine-ui.js::renderMemoryCards@55954",
       "routes": [
         "memories",
         "providers"
@@ -28993,11 +28993,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 876,
+      "line": 880,
       "column": 451,
-      "offset": 56590,
+      "offset": 56801,
       "function": "renderMemoryCards",
-      "functionKey": "public/engine-ui.js::renderMemoryCards@55743",
+      "functionKey": "public/engine-ui.js::renderMemoryCards@55954",
       "routes": [
         "memories",
         "providers"
@@ -29028,11 +29028,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 876,
+      "line": 880,
       "column": 628,
-      "offset": 56767,
+      "offset": 56978,
       "function": "renderMemoryCards",
-      "functionKey": "public/engine-ui.js::renderMemoryCards@55743",
+      "functionKey": "public/engine-ui.js::renderMemoryCards@55954",
       "routes": [
         "memories",
         "providers"
@@ -29066,11 +29066,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 876,
+      "line": 880,
       "column": 697,
-      "offset": 56836,
+      "offset": 57047,
       "function": "renderMemoryCards",
-      "functionKey": "public/engine-ui.js::renderMemoryCards@55743",
+      "functionKey": "public/engine-ui.js::renderMemoryCards@55954",
       "routes": [
         "memories",
         "providers"
@@ -29104,11 +29104,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 876,
+      "line": 880,
       "column": 758,
-      "offset": 56897,
+      "offset": 57108,
       "function": "renderMemoryCards",
-      "functionKey": "public/engine-ui.js::renderMemoryCards@55743",
+      "functionKey": "public/engine-ui.js::renderMemoryCards@55954",
       "routes": [
         "memories",
         "providers"
@@ -29143,11 +29143,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 876,
+      "line": 880,
       "column": 872,
-      "offset": 57011,
+      "offset": 57222,
       "function": "renderMemoryCards",
-      "functionKey": "public/engine-ui.js::renderMemoryCards@55743",
+      "functionKey": "public/engine-ui.js::renderMemoryCards@55954",
       "routes": [
         "memories",
         "providers"
@@ -29178,11 +29178,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 882,
+      "line": 886,
       "column": 26,
-      "offset": 57320,
+      "offset": 57531,
       "function": "recallCards",
-      "functionKey": "public/engine-ui.js::recallCards@57188",
+      "functionKey": "public/engine-ui.js::recallCards@57399",
       "routes": [
         "memories",
         "providers"
@@ -29213,11 +29213,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 882,
+      "line": 886,
       "column": 51,
-      "offset": 57345,
+      "offset": 57556,
       "function": "recallCards",
-      "functionKey": "public/engine-ui.js::recallCards@57188",
+      "functionKey": "public/engine-ui.js::recallCards@57399",
       "routes": [
         "memories",
         "providers"
@@ -29248,11 +29248,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 882,
+      "line": 886,
       "column": 155,
-      "offset": 57449,
+      "offset": 57660,
       "function": "recallCards",
-      "functionKey": "public/engine-ui.js::recallCards@57188",
+      "functionKey": "public/engine-ui.js::recallCards@57399",
       "routes": [
         "memories",
         "providers"
@@ -29283,11 +29283,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 886,
+      "line": 890,
       "column": 18,
-      "offset": 57646,
+      "offset": 57857,
       "function": "renderRoleMemories",
-      "functionKey": "public/engine-ui.js::renderRoleMemories@57527",
+      "functionKey": "public/engine-ui.js::renderRoleMemories@57738",
       "routes": [
         "memories",
         "providers"
@@ -29314,11 +29314,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 890,
+      "line": 894,
       "column": 13,
-      "offset": 57808,
+      "offset": 58019,
       "function": "renderRoleMemories",
-      "functionKey": "public/engine-ui.js::renderRoleMemories@57527",
+      "functionKey": "public/engine-ui.js::renderRoleMemories@57738",
       "routes": [
         "memories",
         "providers"
@@ -29350,11 +29350,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 890,
+      "line": 894,
       "column": 58,
-      "offset": 57853,
+      "offset": 58064,
       "function": "renderRoleMemories",
-      "functionKey": "public/engine-ui.js::renderRoleMemories@57527",
+      "functionKey": "public/engine-ui.js::renderRoleMemories@57738",
       "routes": [
         "memories",
         "providers"
@@ -29393,11 +29393,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 890,
+      "line": 894,
       "column": 187,
-      "offset": 57982,
+      "offset": 58193,
       "function": "renderRoleMemories",
-      "functionKey": "public/engine-ui.js::renderRoleMemories@57527",
+      "functionKey": "public/engine-ui.js::renderRoleMemories@57738",
       "routes": [
         "memories",
         "providers"
@@ -29430,11 +29430,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 890,
+      "line": 894,
       "column": 252,
-      "offset": 58047,
+      "offset": 58258,
       "function": "renderRoleMemories",
-      "functionKey": "public/engine-ui.js::renderRoleMemories@57527",
+      "functionKey": "public/engine-ui.js::renderRoleMemories@57738",
       "routes": [
         "memories",
         "providers"
@@ -29463,11 +29463,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 890,
+      "line": 894,
       "column": 352,
-      "offset": 58147,
+      "offset": 58358,
       "function": "renderRoleMemories",
-      "functionKey": "public/engine-ui.js::renderRoleMemories@57527",
+      "functionKey": "public/engine-ui.js::renderRoleMemories@57738",
       "routes": [
         "memories",
         "providers"
@@ -29504,11 +29504,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 890,
+      "line": 894,
       "column": 495,
-      "offset": 58290,
+      "offset": 58501,
       "function": "renderRoleMemories",
-      "functionKey": "public/engine-ui.js::renderRoleMemories@57527",
+      "functionKey": "public/engine-ui.js::renderRoleMemories@57738",
       "routes": [
         "memories",
         "providers"
@@ -29537,11 +29537,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 890,
+      "line": 894,
       "column": 563,
-      "offset": 58358,
+      "offset": 58569,
       "function": "renderRoleMemories",
-      "functionKey": "public/engine-ui.js::renderRoleMemories@57527",
+      "functionKey": "public/engine-ui.js::renderRoleMemories@57738",
       "routes": [
         "memories",
         "providers"
@@ -29570,11 +29570,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 893,
+      "line": 897,
       "column": 46,
-      "offset": 58648,
+      "offset": 58859,
       "function": "renderRoleMemories",
-      "functionKey": "public/engine-ui.js::renderRoleMemories@57527",
+      "functionKey": "public/engine-ui.js::renderRoleMemories@57738",
       "routes": [
         "memories",
         "providers"
@@ -29606,11 +29606,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 893,
+      "line": 897,
       "column": 95,
-      "offset": 58697,
+      "offset": 58908,
       "function": "renderRoleMemories",
-      "functionKey": "public/engine-ui.js::renderRoleMemories@57527",
+      "functionKey": "public/engine-ui.js::renderRoleMemories@57738",
       "routes": [
         "memories",
         "providers"
@@ -29640,11 +29640,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 893,
+      "line": 897,
       "column": 159,
-      "offset": 58761,
+      "offset": 58972,
       "function": "renderRoleMemories",
-      "functionKey": "public/engine-ui.js::renderRoleMemories@57527",
+      "functionKey": "public/engine-ui.js::renderRoleMemories@57738",
       "routes": [
         "memories",
         "providers"
@@ -29678,11 +29678,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 899,
+      "line": 903,
       "column": 83,
-      "offset": 59172,
+      "offset": 59383,
       "function": "renderRoleMemories",
-      "functionKey": "public/engine-ui.js::renderRoleMemories@57527",
+      "functionKey": "public/engine-ui.js::renderRoleMemories@57738",
       "routes": [
         "memories",
         "providers"
@@ -29721,11 +29721,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 900,
+      "line": 904,
       "column": 22,
-      "offset": 59418,
+      "offset": 59629,
       "function": "renderRoleMemories",
-      "functionKey": "public/engine-ui.js::renderRoleMemories@57527",
+      "functionKey": "public/engine-ui.js::renderRoleMemories@57738",
       "routes": [
         "memories",
         "providers"
@@ -29756,11 +29756,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 900,
+      "line": 904,
       "column": 102,
-      "offset": 59498,
+      "offset": 59709,
       "function": "renderRoleMemories",
-      "functionKey": "public/engine-ui.js::renderRoleMemories@57527",
+      "functionKey": "public/engine-ui.js::renderRoleMemories@57738",
       "routes": [
         "memories",
         "providers"
@@ -29791,11 +29791,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 900,
+      "line": 904,
       "column": 133,
-      "offset": 59529,
+      "offset": 59740,
       "function": "renderRoleMemories",
-      "functionKey": "public/engine-ui.js::renderRoleMemories@57527",
+      "functionKey": "public/engine-ui.js::renderRoleMemories@57738",
       "routes": [
         "memories",
         "providers"
@@ -29826,11 +29826,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 900,
+      "line": 904,
       "column": 195,
-      "offset": 59591,
+      "offset": 59802,
       "function": "renderRoleMemories",
-      "functionKey": "public/engine-ui.js::renderRoleMemories@57527",
+      "functionKey": "public/engine-ui.js::renderRoleMemories@57738",
       "routes": [
         "memories",
         "providers"
@@ -29861,11 +29861,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 900,
+      "line": 904,
       "column": 246,
-      "offset": 59642,
+      "offset": 59853,
       "function": "renderRoleMemories",
-      "functionKey": "public/engine-ui.js::renderRoleMemories@57527",
+      "functionKey": "public/engine-ui.js::renderRoleMemories@57738",
       "routes": [
         "memories",
         "providers"
@@ -29902,11 +29902,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 900,
+      "line": 904,
       "column": 311,
-      "offset": 59707,
+      "offset": 59918,
       "function": "renderRoleMemories",
-      "functionKey": "public/engine-ui.js::renderRoleMemories@57527",
+      "functionKey": "public/engine-ui.js::renderRoleMemories@57738",
       "routes": [
         "memories",
         "providers"
@@ -29940,11 +29940,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 902,
+      "line": 906,
       "column": 53,
-      "offset": 59871,
+      "offset": 60082,
       "function": "renderRoleMemories",
-      "functionKey": "public/engine-ui.js::renderRoleMemories@57527",
+      "functionKey": "public/engine-ui.js::renderRoleMemories@57738",
       "routes": [
         "memories",
         "providers"
@@ -29975,11 +29975,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 902,
+      "line": 906,
       "column": 81,
-      "offset": 59899,
+      "offset": 60110,
       "function": "renderRoleMemories",
-      "functionKey": "public/engine-ui.js::renderRoleMemories@57527",
+      "functionKey": "public/engine-ui.js::renderRoleMemories@57738",
       "routes": [
         "memories",
         "providers"
@@ -30007,11 +30007,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 902,
+      "line": 906,
       "column": 120,
-      "offset": 59938,
+      "offset": 60149,
       "function": "renderRoleMemories",
-      "functionKey": "public/engine-ui.js::renderRoleMemories@57527",
+      "functionKey": "public/engine-ui.js::renderRoleMemories@57738",
       "routes": [
         "memories",
         "providers"
@@ -30040,11 +30040,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 902,
+      "line": 906,
       "column": 195,
-      "offset": 60013,
+      "offset": 60224,
       "function": "renderRoleMemories",
-      "functionKey": "public/engine-ui.js::renderRoleMemories@57527",
+      "functionKey": "public/engine-ui.js::renderRoleMemories@57738",
       "routes": [
         "memories",
         "providers"
@@ -30081,11 +30081,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 904,
+      "line": 908,
       "column": 23,
-      "offset": 60156,
+      "offset": 60367,
       "function": "renderRoleMemories",
-      "functionKey": "public/engine-ui.js::renderRoleMemories@57527",
+      "functionKey": "public/engine-ui.js::renderRoleMemories@57738",
       "routes": [
         "memories",
         "providers"
@@ -30116,11 +30116,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 905,
+      "line": 909,
       "column": 45,
-      "offset": 60270,
+      "offset": 60481,
       "function": "renderRoleMemories",
-      "functionKey": "public/engine-ui.js::renderRoleMemories@57527",
+      "functionKey": "public/engine-ui.js::renderRoleMemories@57738",
       "routes": [
         "memories",
         "providers"
@@ -30154,11 +30154,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 908,
+      "line": 912,
       "column": 17,
-      "offset": 60445,
+      "offset": 60656,
       "function": "renderRoleMemories",
-      "functionKey": "public/engine-ui.js::renderRoleMemories@57527",
+      "functionKey": "public/engine-ui.js::renderRoleMemories@57738",
       "routes": [
         "memories",
         "providers"
@@ -30188,11 +30188,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 908,
+      "line": 912,
       "column": 156,
-      "offset": 60584,
+      "offset": 60795,
       "function": "renderRoleMemories",
-      "functionKey": "public/engine-ui.js::renderRoleMemories@57527",
+      "functionKey": "public/engine-ui.js::renderRoleMemories@57738",
       "routes": [
         "memories",
         "providers"
@@ -30231,11 +30231,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 909,
+      "line": 913,
       "column": 41,
-      "offset": 60788,
+      "offset": 60999,
       "function": "renderRoleMemories",
-      "functionKey": "public/engine-ui.js::renderRoleMemories@57527",
+      "functionKey": "public/engine-ui.js::renderRoleMemories@57738",
       "routes": [
         "memories",
         "providers"
@@ -30274,11 +30274,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 910,
+      "line": 914,
       "column": 12,
-      "offset": 60952,
+      "offset": 61163,
       "function": "renderRoleMemories",
-      "functionKey": "public/engine-ui.js::renderRoleMemories@57527",
+      "functionKey": "public/engine-ui.js::renderRoleMemories@57738",
       "routes": [
         "memories",
         "providers"
@@ -30307,11 +30307,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 914,
+      "line": 918,
       "column": 75,
-      "offset": 61140,
+      "offset": 61351,
       "function": "renderStickers",
-      "functionKey": "public/engine-ui.js::renderStickers@61019",
+      "functionKey": "public/engine-ui.js::renderStickers@61230",
       "routes": [
         "providers"
       ],
@@ -30337,11 +30337,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 918,
+      "line": 922,
       "column": 20,
-      "offset": 61468,
+      "offset": 61679,
       "function": "renderStickers",
-      "functionKey": "public/engine-ui.js::renderStickers@61019",
+      "functionKey": "public/engine-ui.js::renderStickers@61230",
       "routes": [
         "providers"
       ],
@@ -30376,11 +30376,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 918,
+      "line": 922,
       "column": 148,
-      "offset": 61596,
+      "offset": 61807,
       "function": "renderStickers",
-      "functionKey": "public/engine-ui.js::renderStickers@61019",
+      "functionKey": "public/engine-ui.js::renderStickers@61230",
       "routes": [
         "providers"
       ],
@@ -30405,11 +30405,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 921,
+      "line": 925,
       "column": 15,
-      "offset": 61738,
+      "offset": 61949,
       "function": "renderStickers",
-      "functionKey": "public/engine-ui.js::renderStickers@61019",
+      "functionKey": "public/engine-ui.js::renderStickers@61230",
       "routes": [
         "providers"
       ],
@@ -30443,11 +30443,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 921,
+      "line": 925,
       "column": 127,
-      "offset": 61850,
+      "offset": 62061,
       "function": "renderStickers",
-      "functionKey": "public/engine-ui.js::renderStickers@61019",
+      "functionKey": "public/engine-ui.js::renderStickers@61230",
       "routes": [
         "providers"
       ],
@@ -30479,11 +30479,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 921,
+      "line": 925,
       "column": 250,
-      "offset": 61973,
+      "offset": 62184,
       "function": "renderStickers",
-      "functionKey": "public/engine-ui.js::renderStickers@61019",
+      "functionKey": "public/engine-ui.js::renderStickers@61230",
       "routes": [
         "providers"
       ],
@@ -30508,11 +30508,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 924,
+      "line": 928,
       "column": 15,
-      "offset": 62064,
+      "offset": 62275,
       "function": "renderStickers",
-      "functionKey": "public/engine-ui.js::renderStickers@61019",
+      "functionKey": "public/engine-ui.js::renderStickers@61230",
       "routes": [
         "providers"
       ],
@@ -30542,11 +30542,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 925,
+      "line": 929,
       "column": 104,
-      "offset": 62234,
+      "offset": 62445,
       "function": "renderStickers",
-      "functionKey": "public/engine-ui.js::renderStickers@61019",
+      "functionKey": "public/engine-ui.js::renderStickers@61230",
       "routes": [
         "providers"
       ],
@@ -30579,11 +30579,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 930,
+      "line": 934,
       "column": 12,
-      "offset": 62462,
+      "offset": 62673,
       "function": "renderStickers",
-      "functionKey": "public/engine-ui.js::renderStickers@61019",
+      "functionKey": "public/engine-ui.js::renderStickers@61230",
       "routes": [
         "providers"
       ],
@@ -30609,11 +30609,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 934,
+      "line": 938,
       "column": 12,
-      "offset": 62773,
+      "offset": 62984,
       "function": "renderReminders",
-      "functionKey": "public/engine-ui.js::renderReminders@62666",
+      "functionKey": "public/engine-ui.js::renderReminders@62877",
       "routes": [
         "providers"
       ],
@@ -30640,11 +30640,11 @@
     {
       "kind": "surface-call",
       "file": "public/engine-ui.js",
-      "line": 943,
+      "line": 947,
       "column": 5,
-      "offset": 63469,
+      "offset": 63680,
       "function": "editSource",
-      "functionKey": "public/engine-ui.js::editSource@63311",
+      "functionKey": "public/engine-ui.js::editSource@63522",
       "routes": [
         "engine-home",
         "providers",
@@ -30676,11 +30676,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 943,
+      "line": 947,
       "column": 183,
-      "offset": 63647,
+      "offset": 63858,
       "function": "editSource",
-      "functionKey": "public/engine-ui.js::editSource@63311",
+      "functionKey": "public/engine-ui.js::editSource@63522",
       "routes": [
         "engine-home",
         "providers",
@@ -30715,11 +30715,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 943,
+      "line": 947,
       "column": 217,
-      "offset": 63681,
+      "offset": 63892,
       "function": "editSource",
-      "functionKey": "public/engine-ui.js::editSource@63311",
+      "functionKey": "public/engine-ui.js::editSource@63522",
       "routes": [
         "engine-home",
         "providers",
@@ -30755,11 +30755,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 943,
+      "line": 947,
       "column": 264,
-      "offset": 63728,
+      "offset": 63939,
       "function": "editSource",
-      "functionKey": "public/engine-ui.js::editSource@63311",
+      "functionKey": "public/engine-ui.js::editSource@63522",
       "routes": [
         "engine-home",
         "providers",
@@ -30796,11 +30796,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 943,
+      "line": 947,
       "column": 375,
-      "offset": 63839,
+      "offset": 64050,
       "function": "editSource",
-      "functionKey": "public/engine-ui.js::editSource@63311",
+      "functionKey": "public/engine-ui.js::editSource@63522",
       "routes": [
         "engine-home",
         "providers",
@@ -30844,11 +30844,11 @@
     {
       "kind": "surface-call",
       "file": "public/engine-ui.js",
-      "line": 943,
+      "line": 947,
       "column": 864,
-      "offset": 64328,
+      "offset": 64539,
       "function": "editSource",
-      "functionKey": "public/engine-ui.js::editSource@63311",
+      "functionKey": "public/engine-ui.js::editSource@63522",
       "routes": [
         "engine-home",
         "providers",
@@ -30880,11 +30880,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 987,
+      "line": 991,
       "column": 63,
-      "offset": 67045,
+      "offset": 67256,
       "function": "editModel",
-      "functionKey": "public/engine-ui.js::editModel@65739",
+      "functionKey": "public/engine-ui.js::editModel@65950",
       "routes": [
         "engine-home",
         "providers",
@@ -30919,11 +30919,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 987,
+      "line": 991,
       "column": 207,
-      "offset": 67189,
+      "offset": 67400,
       "function": "editModel",
-      "functionKey": "public/engine-ui.js::editModel@65739",
+      "functionKey": "public/engine-ui.js::editModel@65950",
       "routes": [
         "engine-home",
         "providers",
@@ -30968,11 +30968,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 987,
+      "line": 991,
       "column": 374,
-      "offset": 67356,
+      "offset": 67567,
       "function": "editModel",
-      "functionKey": "public/engine-ui.js::editModel@65739",
+      "functionKey": "public/engine-ui.js::editModel@65950",
       "routes": [
         "engine-home",
         "providers",
@@ -31007,11 +31007,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 988,
+      "line": 992,
       "column": 29,
-      "offset": 67476,
+      "offset": 67687,
       "function": "editModel",
-      "functionKey": "public/engine-ui.js::editModel@65739",
+      "functionKey": "public/engine-ui.js::editModel@65950",
       "routes": [
         "engine-home",
         "providers",
@@ -31047,11 +31047,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 989,
+      "line": 993,
       "column": 28,
-      "offset": 67587,
+      "offset": 67798,
       "function": "editModel",
-      "functionKey": "public/engine-ui.js::editModel@65739",
+      "functionKey": "public/engine-ui.js::editModel@65950",
       "routes": [
         "engine-home",
         "providers",
@@ -31088,11 +31088,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 990,
+      "line": 994,
       "column": 25,
-      "offset": 67687,
+      "offset": 67898,
       "function": "editModel",
-      "functionKey": "public/engine-ui.js::editModel@65739",
+      "functionKey": "public/engine-ui.js::editModel@65950",
       "routes": [
         "engine-home",
         "providers",
@@ -31129,11 +31129,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 990,
+      "line": 994,
       "column": 106,
-      "offset": 67768,
+      "offset": 67979,
       "function": "editModel",
-      "functionKey": "public/engine-ui.js::editModel@65739",
+      "functionKey": "public/engine-ui.js::editModel@65950",
       "routes": [
         "engine-home",
         "providers",
@@ -31173,11 +31173,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 991,
+      "line": 995,
       "column": 23,
-      "offset": 67881,
+      "offset": 68092,
       "function": "editModel",
-      "functionKey": "public/engine-ui.js::editModel@65739",
+      "functionKey": "public/engine-ui.js::editModel@65950",
       "routes": [
         "engine-home",
         "providers",
@@ -31212,11 +31212,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 991,
+      "line": 995,
       "column": 49,
-      "offset": 67907,
+      "offset": 68118,
       "function": "editModel",
-      "functionKey": "public/engine-ui.js::editModel@65739",
+      "functionKey": "public/engine-ui.js::editModel@65950",
       "routes": [
         "engine-home",
         "providers",
@@ -31251,11 +31251,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 991,
+      "line": 995,
       "column": 120,
-      "offset": 67978,
+      "offset": 68189,
       "function": "editModel",
-      "functionKey": "public/engine-ui.js::editModel@65739",
+      "functionKey": "public/engine-ui.js::editModel@65950",
       "routes": [
         "engine-home",
         "providers",
@@ -31296,11 +31296,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 992,
+      "line": 996,
       "column": 48,
-      "offset": 68124,
+      "offset": 68335,
       "function": "editModel",
-      "functionKey": "public/engine-ui.js::editModel@65739",
+      "functionKey": "public/engine-ui.js::editModel@65950",
       "routes": [
         "engine-home",
         "providers",
@@ -31336,11 +31336,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 992,
+      "line": 996,
       "column": 130,
-      "offset": 68206,
+      "offset": 68417,
       "function": "editModel",
-      "functionKey": "public/engine-ui.js::editModel@65739",
+      "functionKey": "public/engine-ui.js::editModel@65950",
       "routes": [
         "engine-home",
         "providers",
@@ -31377,11 +31377,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 992,
+      "line": 996,
       "column": 200,
-      "offset": 68276,
+      "offset": 68487,
       "function": "editModel",
-      "functionKey": "public/engine-ui.js::editModel@65739",
+      "functionKey": "public/engine-ui.js::editModel@65950",
       "routes": [
         "engine-home",
         "providers",
@@ -31418,11 +31418,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 992,
+      "line": 996,
       "column": 278,
-      "offset": 68354,
+      "offset": 68565,
       "function": "editModel",
-      "functionKey": "public/engine-ui.js::editModel@65739",
+      "functionKey": "public/engine-ui.js::editModel@65950",
       "routes": [
         "engine-home",
         "providers",
@@ -31459,11 +31459,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 993,
+      "line": 997,
       "column": 32,
-      "offset": 68474,
+      "offset": 68685,
       "function": "editModel",
-      "functionKey": "public/engine-ui.js::editModel@65739",
+      "functionKey": "public/engine-ui.js::editModel@65950",
       "routes": [
         "engine-home",
         "providers",
@@ -31498,11 +31498,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 993,
+      "line": 997,
       "column": 56,
-      "offset": 68498,
+      "offset": 68709,
       "function": "editModel",
-      "functionKey": "public/engine-ui.js::editModel@65739",
+      "functionKey": "public/engine-ui.js::editModel@65950",
       "routes": [
         "engine-home",
         "providers",
@@ -31537,11 +31537,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 993,
+      "line": 997,
       "column": 126,
-      "offset": 68568,
+      "offset": 68779,
       "function": "editModel",
-      "functionKey": "public/engine-ui.js::editModel@65739",
+      "functionKey": "public/engine-ui.js::editModel@65950",
       "routes": [
         "engine-home",
         "providers",
@@ -31584,11 +31584,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 993,
+      "line": 997,
       "column": 196,
-      "offset": 68638,
+      "offset": 68849,
       "function": "editModel",
-      "functionKey": "public/engine-ui.js::editModel@65739",
+      "functionKey": "public/engine-ui.js::editModel@65950",
       "routes": [
         "engine-home",
         "providers",
@@ -31623,11 +31623,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 994,
+      "line": 998,
       "column": 26,
-      "offset": 68698,
+      "offset": 68909,
       "function": "editModel",
-      "functionKey": "public/engine-ui.js::editModel@65739",
+      "functionKey": "public/engine-ui.js::editModel@65950",
       "routes": [
         "engine-home",
         "providers",
@@ -31665,11 +31665,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 994,
+      "line": 998,
       "column": 129,
-      "offset": 68801,
+      "offset": 69012,
       "function": "editModel",
-      "functionKey": "public/engine-ui.js::editModel@65739",
+      "functionKey": "public/engine-ui.js::editModel@65950",
       "routes": [
         "engine-home",
         "providers",
@@ -31707,11 +31707,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 994,
+      "line": 998,
       "column": 178,
-      "offset": 68850,
+      "offset": 69061,
       "function": "editModel",
-      "functionKey": "public/engine-ui.js::editModel@65739",
+      "functionKey": "public/engine-ui.js::editModel@65950",
       "routes": [
         "engine-home",
         "providers",
@@ -31749,11 +31749,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 994,
+      "line": 998,
       "column": 231,
-      "offset": 68903,
+      "offset": 69114,
       "function": "editModel",
-      "functionKey": "public/engine-ui.js::editModel@65739",
+      "functionKey": "public/engine-ui.js::editModel@65950",
       "routes": [
         "engine-home",
         "providers",
@@ -31791,11 +31791,11 @@
     {
       "kind": "surface-call",
       "file": "public/engine-ui.js",
-      "line": 1030,
+      "line": 1034,
       "column": 37,
-      "offset": 71445,
+      "offset": 71656,
       "function": "editModel",
-      "functionKey": "public/engine-ui.js::editModel@65739",
+      "functionKey": "public/engine-ui.js::editModel@65950",
       "routes": [
         "engine-home",
         "providers",
@@ -31827,11 +31827,11 @@
     {
       "kind": "class-assignment",
       "file": "public/engine-ui.js",
-      "line": 1034,
+      "line": 1038,
       "column": 5,
-      "offset": 71739,
+      "offset": 71950,
       "function": "editModel",
-      "functionKey": "public/engine-ui.js::editModel@65739",
+      "functionKey": "public/engine-ui.js::editModel@65950",
       "routes": [
         "engine-home",
         "providers",
@@ -31856,11 +31856,11 @@
     {
       "kind": "class-assignment",
       "file": "public/engine-ui.js",
-      "line": 1036,
+      "line": 1040,
       "column": 7,
-      "offset": 71808,
+      "offset": 72019,
       "function": "editModel",
-      "functionKey": "public/engine-ui.js::editModel@65739",
+      "functionKey": "public/engine-ui.js::editModel@65950",
       "routes": [
         "engine-home",
         "providers",
@@ -31885,11 +31885,11 @@
     {
       "kind": "surface-call",
       "file": "public/engine-ui.js",
-      "line": 1079,
+      "line": 1083,
       "column": 25,
-      "offset": 74655,
+      "offset": 74866,
       "function": "refreshMetadata",
-      "functionKey": "public/engine-ui.js::refreshMetadata@72063",
+      "functionKey": "public/engine-ui.js::refreshMetadata@72274",
       "routes": [
         "engine-home",
         "providers",
@@ -31921,11 +31921,11 @@
     {
       "kind": "surface-call",
       "file": "public/engine-ui.js",
-      "line": 1128,
+      "line": 1132,
       "column": 11,
-      "offset": 77103,
+      "offset": 77314,
       "function": "form.onsubmit",
-      "functionKey": "public/engine-ui.js::form.onsubmit@76598",
+      "functionKey": "public/engine-ui.js::form.onsubmit@76809",
       "routes": [
         "engine-home",
         "providers",
@@ -31957,11 +31957,11 @@
     {
       "kind": "class-assignment",
       "file": "public/engine-ui.js",
-      "line": 1168,
+      "line": 1172,
       "column": 13,
-      "offset": 79143,
+      "offset": 79354,
       "function": "setActive",
-      "functionKey": "public/engine-ui.js::setActive@78998",
+      "functionKey": "public/engine-ui.js::setActive@79209",
       "routes": [
         "engine-home",
         "providers",
@@ -31986,11 +31986,11 @@
     {
       "kind": "surface-call",
       "file": "public/engine-ui.js",
-      "line": 1222,
+      "line": 1229,
       "column": 22,
-      "offset": 82522,
+      "offset": 82953,
       "function": "moduleForm.onsubmit",
-      "functionKey": "public/engine-ui.js::moduleForm.onsubmit@81370",
+      "functionKey": "public/engine-ui.js::moduleForm.onsubmit@81581",
       "routes": [
         "engine-home",
         "providers",
@@ -32022,11 +32022,11 @@
     {
       "kind": "surface-call",
       "file": "public/engine-ui.js",
-      "line": 1251,
+      "line": 1258,
       "column": 7,
-      "offset": 83701,
+      "offset": 84132,
       "function": "control.onclick",
-      "functionKey": "public/engine-ui.js::control.onclick@83436",
+      "functionKey": "public/engine-ui.js::control.onclick@83867",
       "routes": [
         "engine-home",
         "providers",
@@ -32058,11 +32058,11 @@
     {
       "kind": "surface-call",
       "file": "public/engine-ui.js",
-      "line": 1298,
+      "line": 1305,
       "column": 9,
-      "offset": 85749,
+      "offset": 86180,
       "function": "updateReference",
-      "functionKey": "public/engine-ui.js::updateReference@85194",
+      "functionKey": "public/engine-ui.js::updateReference@85625",
       "routes": [
         "engine-home",
         "providers",
@@ -32094,11 +32094,11 @@
     {
       "kind": "surface-call",
       "file": "public/engine-ui.js",
-      "line": 1318,
+      "line": 1325,
       "column": 24,
-      "offset": 86735,
+      "offset": 87166,
       "function": "remove",
-      "functionKey": "public/engine-ui.js::remove@86731",
+      "functionKey": "public/engine-ui.js::remove@87162",
       "routes": [
         "engine-home",
         "providers",
@@ -32130,11 +32130,11 @@
     {
       "kind": "surface-call",
       "file": "public/engine-ui.js",
-      "line": 1325,
+      "line": 1332,
       "column": 9,
-      "offset": 87134,
+      "offset": 87565,
       "function": "btn.onclick",
-      "functionKey": "public/engine-ui.js::btn.onclick@86966",
+      "functionKey": "public/engine-ui.js::btn.onclick@87397",
       "routes": [
         "engine-home",
         "providers",
@@ -32166,11 +32166,11 @@
     {
       "kind": "surface-call",
       "file": "public/engine-ui.js",
-      "line": 1352,
+      "line": 1359,
       "column": 9,
-      "offset": 88356,
+      "offset": 88787,
       "function": "moreMonths.onclick",
-      "functionKey": "public/engine-ui.js::moreMonths.onclick@88342",
+      "functionKey": "public/engine-ui.js::moreMonths.onclick@88773",
       "routes": [
         "engine-home",
         "providers",
@@ -32202,11 +32202,11 @@
     {
       "kind": "class-assignment",
       "file": "public/engine-ui.js",
-      "line": 1355,
+      "line": 1362,
       "column": 9,
-      "offset": 88566,
+      "offset": 88997,
       "function": "moreMonths.onclick",
-      "functionKey": "public/engine-ui.js::moreMonths.onclick@88342",
+      "functionKey": "public/engine-ui.js::moreMonths.onclick@88773",
       "routes": [
         "engine-home",
         "providers",
@@ -32231,11 +32231,11 @@
     {
       "kind": "surface-call",
       "file": "public/engine-ui.js",
-      "line": 1360,
+      "line": 1367,
       "column": 64,
-      "offset": 88933,
+      "offset": 89364,
       "function": "btn.onclick",
-      "functionKey": "public/engine-ui.js::btn.onclick@88746",
+      "functionKey": "public/engine-ui.js::btn.onclick@89177",
       "routes": [
         "engine-home",
         "providers",
@@ -32267,11 +32267,11 @@
     {
       "kind": "surface-call",
       "file": "public/engine-ui.js",
-      "line": 1377,
+      "line": 1384,
       "column": 7,
-      "offset": 89988,
+      "offset": 90419,
       "function": "btn.onclick",
-      "functionKey": "public/engine-ui.js::btn.onclick@89669",
+      "functionKey": "public/engine-ui.js::btn.onclick@90100",
       "routes": [
         "engine-home",
         "providers",
@@ -32303,11 +32303,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 1377,
+      "line": 1384,
       "column": 28,
-      "offset": 90009,
+      "offset": 90440,
       "function": "btn.onclick",
-      "functionKey": "public/engine-ui.js::btn.onclick@89669",
+      "functionKey": "public/engine-ui.js::btn.onclick@90100",
       "routes": [
         "engine-home",
         "providers",
@@ -32343,11 +32343,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 1377,
+      "line": 1384,
       "column": 76,
-      "offset": 90057,
+      "offset": 90488,
       "function": "btn.onclick",
-      "functionKey": "public/engine-ui.js::btn.onclick@89669",
+      "functionKey": "public/engine-ui.js::btn.onclick@90100",
       "routes": [
         "engine-home",
         "providers",
@@ -32383,11 +32383,11 @@
     {
       "kind": "surface-call",
       "file": "public/engine-ui.js",
-      "line": 1380,
+      "line": 1387,
       "column": 83,
-      "offset": 90494,
+      "offset": 90925,
       "function": "btn.onclick",
-      "functionKey": "public/engine-ui.js::btn.onclick@89669",
+      "functionKey": "public/engine-ui.js::btn.onclick@90100",
       "routes": [
         "engine-home",
         "providers",
@@ -32419,11 +32419,11 @@
     {
       "kind": "surface-call",
       "file": "public/engine-ui.js",
-      "line": 1383,
+      "line": 1390,
       "column": 76,
-      "offset": 90607,
+      "offset": 91038,
       "function": "btn.onclick",
-      "functionKey": "public/engine-ui.js::btn.onclick@90603",
+      "functionKey": "public/engine-ui.js::btn.onclick@91034",
       "routes": [
         "engine-home",
         "providers",
@@ -32455,11 +32455,11 @@
     {
       "kind": "surface-call",
       "file": "public/engine-ui.js",
-      "line": 1428,
+      "line": 1435,
       "column": 34,
-      "offset": 92812,
+      "offset": 93243,
       "function": "manage.onclick",
-      "functionKey": "public/engine-ui.js::manage.onclick@92808",
+      "functionKey": "public/engine-ui.js::manage.onclick@93239",
       "routes": [
         "engine-home",
         "providers",
@@ -32491,11 +32491,11 @@
     {
       "kind": "dom-construction",
       "file": "public/engine-ui.js",
-      "line": 1479,
+      "line": 1486,
       "column": 22,
-      "offset": 95243,
+      "offset": 95674,
       "function": "showError",
-      "functionKey": "public/engine-ui.js::showError@95169",
+      "functionKey": "public/engine-ui.js::showError@95600",
       "routes": [
         "engine-home",
         "providers",
@@ -32519,11 +32519,11 @@
     {
       "kind": "class-assignment",
       "file": "public/engine-ui.js",
-      "line": 1480,
+      "line": 1487,
       "column": 9,
-      "offset": 95280,
+      "offset": 95711,
       "function": "showError",
-      "functionKey": "public/engine-ui.js::showError@95169",
+      "functionKey": "public/engine-ui.js::showError@95600",
       "routes": [
         "engine-home",
         "providers",
@@ -32547,11 +32547,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 1515,
+      "line": 1522,
       "column": 49,
-      "offset": 97289,
+      "offset": 97720,
       "function": "impForm.onsubmit",
-      "functionKey": "public/engine-ui.js::impForm.onsubmit@96361",
+      "functionKey": "public/engine-ui.js::impForm.onsubmit@96792",
       "routes": [
         "engine-home",
         "providers",
@@ -32581,11 +32581,11 @@
     {
       "kind": "surface-call",
       "file": "public/engine-ui.js",
-      "line": 1518,
+      "line": 1525,
       "column": 7,
-      "offset": 97455,
+      "offset": 97886,
       "function": "impForm.onsubmit",
-      "functionKey": "public/engine-ui.js::impForm.onsubmit@96361",
+      "functionKey": "public/engine-ui.js::impForm.onsubmit@96792",
       "routes": [
         "engine-home",
         "providers",
@@ -32617,11 +32617,11 @@
     {
       "kind": "surface-call",
       "file": "public/engine-ui.js",
-      "line": 1524,
+      "line": 1531,
       "column": 5,
-      "offset": 97733,
+      "offset": 98164,
       "function": "addRoleStickers",
-      "functionKey": "public/engine-ui.js::addRoleStickers@97609",
+      "functionKey": "public/engine-ui.js::addRoleStickers@98040",
       "routes": [
         "engine-home",
         "providers",
@@ -32653,11 +32653,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 1526,
+      "line": 1533,
       "column": 75,
-      "offset": 98022,
+      "offset": 98453,
       "function": "addRoleStickers",
-      "functionKey": "public/engine-ui.js::addRoleStickers@97609",
+      "functionKey": "public/engine-ui.js::addRoleStickers@98040",
       "routes": [
         "engine-home",
         "providers",
@@ -32702,11 +32702,11 @@
     {
       "kind": "dom-template",
       "file": "public/engine-ui.js",
-      "line": 1526,
+      "line": 1533,
       "column": 201,
-      "offset": 98148,
+      "offset": 98579,
       "function": "addRoleStickers",
-      "functionKey": "public/engine-ui.js::addRoleStickers@97609",
+      "functionKey": "public/engine-ui.js::addRoleStickers@98040",
       "routes": [
         "engine-home",
         "providers",
@@ -32745,11 +32745,11 @@
     {
       "kind": "dom-construction",
       "file": "public/engine-ui.js",
-      "line": 1537,
+      "line": 1544,
       "column": 21,
-      "offset": 99066,
+      "offset": 99497,
       "function": "addRoleStickers",
-      "functionKey": "public/engine-ui.js::addRoleStickers@97609",
+      "functionKey": "public/engine-ui.js::addRoleStickers@98040",
       "routes": [
         "engine-home",
         "providers",
@@ -32773,11 +32773,11 @@
     {
       "kind": "class-assignment",
       "file": "public/engine-ui.js",
-      "line": 1537,
+      "line": 1544,
       "column": 76,
-      "offset": 99121,
+      "offset": 99552,
       "function": "addRoleStickers",
-      "functionKey": "public/engine-ui.js::addRoleStickers@97609",
+      "functionKey": "public/engine-ui.js::addRoleStickers@98040",
       "routes": [
         "engine-home",
         "providers",
@@ -32801,11 +32801,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 1552,
+      "line": 1559,
       "column": 7,
-      "offset": 100051,
+      "offset": 100482,
       "function": "action",
-      "functionKey": "public/engine-ui.js::action@99326",
+      "functionKey": "public/engine-ui.js::action@99757",
       "routes": [
         "engine-home",
         "providers",
@@ -32842,11 +32842,11 @@
     {
       "kind": "surface-call",
       "file": "public/engine-ui.js",
-      "line": 1564,
+      "line": 1571,
       "column": 166,
-      "offset": 101035,
+      "offset": 101466,
       "function": "action",
-      "functionKey": "public/engine-ui.js::action@99326",
+      "functionKey": "public/engine-ui.js::action@99757",
       "routes": [
         "engine-home",
         "providers",
@@ -32878,11 +32878,11 @@
     {
       "kind": "surface-call",
       "file": "public/engine-ui.js",
-      "line": 1570,
+      "line": 1577,
       "column": 7,
-      "offset": 101479,
+      "offset": 101910,
       "function": "action",
-      "functionKey": "public/engine-ui.js::action@99326",
+      "functionKey": "public/engine-ui.js::action@99757",
       "routes": [
         "engine-home",
         "providers",
@@ -32914,11 +32914,11 @@
     {
       "kind": "surface-call",
       "file": "public/engine-ui.js",
-      "line": 1575,
+      "line": 1582,
       "column": 7,
-      "offset": 101771,
+      "offset": 102202,
       "function": "action",
-      "functionKey": "public/engine-ui.js::action@99326",
+      "functionKey": "public/engine-ui.js::action@99757",
       "routes": [
         "engine-home",
         "providers",
@@ -32950,11 +32950,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 1575,
+      "line": 1582,
       "column": 28,
-      "offset": 101792,
+      "offset": 102223,
       "function": "action",
-      "functionKey": "public/engine-ui.js::action@99326",
+      "functionKey": "public/engine-ui.js::action@99757",
       "routes": [
         "engine-home",
         "providers",
@@ -32991,11 +32991,11 @@
     {
       "kind": "helper-call",
       "file": "public/engine-ui.js",
-      "line": 1575,
+      "line": 1582,
       "column": 87,
-      "offset": 101851,
+      "offset": 102282,
       "function": "action",
-      "functionKey": "public/engine-ui.js::action@99326",
+      "functionKey": "public/engine-ui.js::action@99757",
       "routes": [
         "engine-home",
         "providers",
@@ -33031,11 +33031,11 @@
     {
       "kind": "surface-call",
       "file": "public/engine-ui.js",
-      "line": 1579,
+      "line": 1586,
       "column": 83,
-      "offset": 102453,
+      "offset": 102884,
       "function": "action",
-      "functionKey": "public/engine-ui.js::action@99326",
+      "functionKey": "public/engine-ui.js::action@99757",
       "routes": [
         "engine-home",
         "providers",
@@ -33067,11 +33067,11 @@
     {
       "kind": "dom-construction",
       "file": "public/engine-ui.js",
-      "line": 1587,
+      "line": 1594,
       "column": 68,
-      "offset": 102986,
+      "offset": 103417,
       "function": "action",
-      "functionKey": "public/engine-ui.js::action@99326",
+      "functionKey": "public/engine-ui.js::action@99757",
       "routes": [
         "engine-home",
         "providers",
@@ -33095,11 +33095,11 @@
     {
       "kind": "surface-call",
       "file": "public/engine-ui.js",
-      "line": 1590,
+      "line": 1597,
       "column": 53,
-      "offset": 103245,
+      "offset": 103676,
       "function": "action",
-      "functionKey": "public/engine-ui.js::action@99326",
+      "functionKey": "public/engine-ui.js::action@99757",
       "routes": [
         "engine-home",
         "providers",
@@ -33131,11 +33131,11 @@
     {
       "kind": "surface-call",
       "file": "public/engine-ui.js",
-      "line": 1597,
+      "line": 1604,
       "column": 5,
-      "offset": 103630,
+      "offset": 104061,
       "function": "pickTimezone",
-      "functionKey": "public/engine-ui.js::pickTimezone@103373",
+      "functionKey": "public/engine-ui.js::pickTimezone@103804",
       "routes": [
         "engine-home",
         "providers",
@@ -33167,11 +33167,11 @@
     {
       "kind": "class-assignment",
       "file": "public/engine-ui.js",
-      "line": 1598,
+      "line": 1605,
       "column": 69,
-      "offset": 104014,
+      "offset": 104445,
       "function": "pickTimezone",
-      "functionKey": "public/engine-ui.js::pickTimezone@103373",
+      "functionKey": "public/engine-ui.js::pickTimezone@103804",
       "routes": [
         "engine-home",
         "providers",
@@ -33196,11 +33196,11 @@
     {
       "kind": "dom-construction",
       "file": "public/engine-ui.js",
-      "line": 1599,
+      "line": 1606,
       "column": 16,
-      "offset": 104115,
+      "offset": 104546,
       "function": "pickTimezone",
-      "functionKey": "public/engine-ui.js::pickTimezone@103373",
+      "functionKey": "public/engine-ui.js::pickTimezone@103804",
       "routes": [
         "engine-home",
         "providers",
@@ -33224,11 +33224,11 @@
     {
       "kind": "class-assignment",
       "file": "public/engine-ui.js",
-      "line": 1599,
+      "line": 1606,
       "column": 46,
-      "offset": 104145,
+      "offset": 104576,
       "function": "pickTimezone",
-      "functionKey": "public/engine-ui.js::pickTimezone@103373",
+      "functionKey": "public/engine-ui.js::pickTimezone@103804",
       "routes": [
         "engine-home",
         "providers",
@@ -103049,7 +103049,7 @@
       "file": "src/web/app/settings-pages.js",
       "line": 655,
       "column": 7,
-      "offset": 52582,
+      "offset": 52581,
       "function": "renderAbout",
       "functionKey": "src/web/app/settings-pages.js::renderAbout@50204",
       "routes": [
@@ -103083,7 +103083,7 @@
       "file": "src/web/app/settings-pages.js",
       "line": 656,
       "column": 7,
-      "offset": 52724,
+      "offset": 52723,
       "function": "renderAbout",
       "functionKey": "src/web/app/settings-pages.js::renderAbout@50204",
       "routes": [
@@ -103121,7 +103121,7 @@
       "file": "src/web/app/settings-pages.js",
       "line": 657,
       "column": 7,
-      "offset": 52895,
+      "offset": 52894,
       "function": "renderAbout",
       "functionKey": "src/web/app/settings-pages.js::renderAbout@50204",
       "routes": [
@@ -103155,7 +103155,7 @@
       "file": "src/web/app/settings-pages.js",
       "line": 665,
       "column": 7,
-      "offset": 53150,
+      "offset": 53149,
       "function": "renderAbout",
       "functionKey": "src/web/app/settings-pages.js::renderAbout@50204",
       "routes": [
@@ -103189,7 +103189,7 @@
       "file": "src/web/app/settings-pages.js",
       "line": 667,
       "column": 9,
-      "offset": 53217,
+      "offset": 53216,
       "function": "renderAbout",
       "functionKey": "src/web/app/settings-pages.js::renderAbout@50204",
       "routes": [
@@ -103223,7 +103223,7 @@
       "file": "src/web/app/settings-pages.js",
       "line": 668,
       "column": 11,
-      "offset": 53262,
+      "offset": 53261,
       "function": "renderAbout",
       "functionKey": "src/web/app/settings-pages.js::renderAbout@50204",
       "routes": [
@@ -103259,7 +103259,7 @@
       "file": "src/web/app/settings-pages.js",
       "line": 670,
       "column": 13,
-      "offset": 53422,
+      "offset": 53421,
       "function": "renderAbout",
       "functionKey": "src/web/app/settings-pages.js::renderAbout@50204",
       "routes": [
@@ -103295,7 +103295,7 @@
       "file": "src/web/app/settings-pages.js",
       "line": 671,
       "column": 50,
-      "offset": 53535,
+      "offset": 53534,
       "function": "renderAbout",
       "functionKey": "src/web/app/settings-pages.js::renderAbout@50204",
       "routes": [
@@ -103336,7 +103336,7 @@
       "file": "src/web/app/settings-pages.js",
       "line": 674,
       "column": 94,
-      "offset": 53986,
+      "offset": 53985,
       "function": "renderAbout",
       "functionKey": "src/web/app/settings-pages.js::renderAbout@50204",
       "routes": [
@@ -103373,9 +103373,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 686,
       "column": 13,
-      "offset": 54578,
+      "offset": 54577,
       "function": "backupStatus",
-      "functionKey": "src/web/app/settings-pages.js::backupStatus@54123",
+      "functionKey": "src/web/app/settings-pages.js::backupStatus@54122",
       "routes": [
         "backup"
       ],
@@ -103404,9 +103404,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 686,
       "column": 111,
-      "offset": 54676,
+      "offset": 54675,
       "function": "backupStatus",
-      "functionKey": "src/web/app/settings-pages.js::backupStatus@54123",
+      "functionKey": "src/web/app/settings-pages.js::backupStatus@54122",
       "routes": [
         "backup"
       ],
@@ -103435,9 +103435,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 689,
       "column": 12,
-      "offset": 54816,
+      "offset": 54815,
       "function": "renderBackup",
-      "functionKey": "src/web/app/settings-pages.js::renderBackup@54779",
+      "functionKey": "src/web/app/settings-pages.js::renderBackup@54778",
       "routes": [
         "backup"
       ],
@@ -103465,9 +103465,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 689,
       "column": 142,
-      "offset": 54946,
+      "offset": 54945,
       "function": "renderBackup",
-      "functionKey": "src/web/app/settings-pages.js::renderBackup@54779",
+      "functionKey": "src/web/app/settings-pages.js::renderBackup@54778",
       "routes": [
         "backup"
       ],
@@ -103496,9 +103496,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 689,
       "column": 198,
-      "offset": 55002,
+      "offset": 55001,
       "function": "renderBackup",
-      "functionKey": "src/web/app/settings-pages.js::renderBackup@54779",
+      "functionKey": "src/web/app/settings-pages.js::renderBackup@54778",
       "routes": [
         "backup"
       ],
@@ -103530,9 +103530,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 689,
       "column": 524,
-      "offset": 55328,
+      "offset": 55327,
       "function": "renderBackup",
-      "functionKey": "src/web/app/settings-pages.js::renderBackup@54779",
+      "functionKey": "src/web/app/settings-pages.js::renderBackup@54778",
       "routes": [
         "backup"
       ],
@@ -103561,9 +103561,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 709,
       "column": 5,
-      "offset": 56317,
+      "offset": 56316,
       "function": "editChatBackground",
-      "functionKey": "src/web/app/settings-pages.js::editChatBackground@56217",
+      "functionKey": "src/web/app/settings-pages.js::editChatBackground@56216",
       "routes": [
         "settings",
         "profile",
@@ -103595,9 +103595,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 709,
       "column": 68,
-      "offset": 56380,
+      "offset": 56379,
       "function": "editChatBackground",
-      "functionKey": "src/web/app/settings-pages.js::editChatBackground@56217",
+      "functionKey": "src/web/app/settings-pages.js::editChatBackground@56216",
       "routes": [
         "settings",
         "profile",
@@ -103639,9 +103639,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 709,
       "column": 162,
-      "offset": 56474,
+      "offset": 56473,
       "function": "editChatBackground",
-      "functionKey": "src/web/app/settings-pages.js::editChatBackground@56217",
+      "functionKey": "src/web/app/settings-pages.js::editChatBackground@56216",
       "routes": [
         "settings",
         "profile",
@@ -103683,9 +103683,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 709,
       "column": 258,
-      "offset": 56570,
+      "offset": 56569,
       "function": "editChatBackground",
-      "functionKey": "src/web/app/settings-pages.js::editChatBackground@56217",
+      "functionKey": "src/web/app/settings-pages.js::editChatBackground@56216",
       "routes": [
         "settings",
         "profile",
@@ -103729,9 +103729,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 714,
       "column": 5,
-      "offset": 56880,
+      "offset": 56879,
       "function": "editChatBackground",
-      "functionKey": "src/web/app/settings-pages.js::editChatBackground@56217",
+      "functionKey": "src/web/app/settings-pages.js::editChatBackground@56216",
       "routes": [
         "settings",
         "profile",
@@ -103756,9 +103756,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 715,
       "column": 5,
-      "offset": 56963,
+      "offset": 56962,
       "function": "editChatBackground",
-      "functionKey": "src/web/app/settings-pages.js::editChatBackground@56217",
+      "functionKey": "src/web/app/settings-pages.js::editChatBackground@56216",
       "routes": [
         "settings",
         "profile",
@@ -103783,9 +103783,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 720,
       "column": 67,
-      "offset": 57321,
+      "offset": 57320,
       "function": "paint",
-      "functionKey": "src/web/app/settings-pages.js::paint@57134",
+      "functionKey": "src/web/app/settings-pages.js::paint@57133",
       "routes": [
         "settings",
         "profile",
@@ -103824,9 +103824,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 741,
       "column": 61,
-      "offset": 58584,
+      "offset": 58583,
       "function": "file.onchange",
-      "functionKey": "src/web/app/settings-pages.js::file.onchange@57882",
+      "functionKey": "src/web/app/settings-pages.js::file.onchange@57881",
       "routes": [
         "settings",
         "profile",
@@ -103858,9 +103858,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 746,
       "column": 60,
-      "offset": 58806,
+      "offset": 58805,
       "function": "copyText",
-      "functionKey": "src/web/app/settings-pages.js::copyText@58695",
+      "functionKey": "src/web/app/settings-pages.js::copyText@58694",
       "routes": [
         "settings",
         "profile",
@@ -103892,9 +103892,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 747,
       "column": 23,
-      "offset": 58850,
+      "offset": 58849,
       "function": "copyText",
-      "functionKey": "src/web/app/settings-pages.js::copyText@58695",
+      "functionKey": "src/web/app/settings-pages.js::copyText@58694",
       "routes": [
         "settings",
         "profile",
@@ -103918,9 +103918,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 747,
       "column": 165,
-      "offset": 58992,
+      "offset": 58991,
       "function": "copyText",
-      "functionKey": "src/web/app/settings-pages.js::copyText@58695",
+      "functionKey": "src/web/app/settings-pages.js::copyText@58694",
       "routes": [
         "settings",
         "profile",
@@ -103951,9 +103951,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 747,
       "column": 237,
-      "offset": 59064,
+      "offset": 59063,
       "function": "copyText",
-      "functionKey": "src/web/app/settings-pages.js::copyText@58695",
+      "functionKey": "src/web/app/settings-pages.js::copyText@58694",
       "routes": [
         "settings",
         "profile",
@@ -103985,9 +103985,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 751,
       "column": 13,
-      "offset": 59225,
+      "offset": 59224,
       "function": "avatarForm",
-      "functionKey": "src/web/app/settings-pages.js::avatarForm@59118",
+      "functionKey": "src/web/app/settings-pages.js::avatarForm@59117",
       "routes": [
         "settings",
         "profile",
@@ -104025,9 +104025,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 751,
       "column": 40,
-      "offset": 59252,
+      "offset": 59251,
       "function": "avatarForm",
-      "functionKey": "src/web/app/settings-pages.js::avatarForm@59118",
+      "functionKey": "src/web/app/settings-pages.js::avatarForm@59117",
       "routes": [
         "settings",
         "profile",
@@ -104069,9 +104069,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 751,
       "column": 99,
-      "offset": 59311,
+      "offset": 59310,
       "function": "avatarForm",
-      "functionKey": "src/web/app/settings-pages.js::avatarForm@59118",
+      "functionKey": "src/web/app/settings-pages.js::avatarForm@59117",
       "routes": [
         "settings",
         "profile",
@@ -104105,9 +104105,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 751,
       "column": 176,
-      "offset": 59388,
+      "offset": 59387,
       "function": "avatarForm",
-      "functionKey": "src/web/app/settings-pages.js::avatarForm@59118",
+      "functionKey": "src/web/app/settings-pages.js::avatarForm@59117",
       "routes": [
         "settings",
         "profile",
@@ -104151,9 +104151,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 751,
       "column": 270,
-      "offset": 59482,
+      "offset": 59481,
       "function": "avatarForm",
-      "functionKey": "src/web/app/settings-pages.js::avatarForm@59118",
+      "functionKey": "src/web/app/settings-pages.js::avatarForm@59117",
       "routes": [
         "settings",
         "profile",
@@ -104195,9 +104195,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 772,
       "column": 39,
-      "offset": 60650,
+      "offset": 60649,
       "function": "file.onchange",
-      "functionKey": "src/web/app/settings-pages.js::file.onchange@59758",
+      "functionKey": "src/web/app/settings-pages.js::file.onchange@59757",
       "routes": [
         "settings",
         "profile",
@@ -104229,9 +104229,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 783,
       "column": 45,
-      "offset": 61131,
+      "offset": 61130,
       "function": "renderDraft",
-      "functionKey": "src/web/app/settings-pages.js::renderDraft@61078",
+      "functionKey": "src/web/app/settings-pages.js::renderDraft@61077",
       "routes": [
         "settings",
         "profile",
@@ -104265,9 +104265,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 786,
       "column": 26,
-      "offset": 61317,
+      "offset": 61316,
       "function": "renderDraft",
-      "functionKey": "src/web/app/settings-pages.js::renderDraft@61078",
+      "functionKey": "src/web/app/settings-pages.js::renderDraft@61077",
       "routes": [
         "settings",
         "profile",
@@ -104291,9 +104291,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 786,
       "column": 106,
-      "offset": 61397,
+      "offset": 61396,
       "function": "renderDraft",
-      "functionKey": "src/web/app/settings-pages.js::renderDraft@61078",
+      "functionKey": "src/web/app/settings-pages.js::renderDraft@61077",
       "routes": [
         "settings",
         "profile",
@@ -104317,9 +104317,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 793,
       "column": 36,
-      "offset": 61745,
+      "offset": 61744,
       "function": "editProfile",
-      "functionKey": "src/web/app/settings-pages.js::editProfile@61643",
+      "functionKey": "src/web/app/settings-pages.js::editProfile@61642",
       "routes": [
         "settings",
         "profile",
@@ -104355,9 +104355,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 793,
       "column": 76,
-      "offset": 61785,
+      "offset": 61784,
       "function": "editProfile",
-      "functionKey": "src/web/app/settings-pages.js::editProfile@61643",
+      "functionKey": "src/web/app/settings-pages.js::editProfile@61642",
       "routes": [
         "settings",
         "profile",
@@ -104393,9 +104393,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 793,
       "column": 129,
-      "offset": 61838,
+      "offset": 61837,
       "function": "editProfile",
-      "functionKey": "src/web/app/settings-pages.js::editProfile@61643",
+      "functionKey": "src/web/app/settings-pages.js::editProfile@61642",
       "routes": [
         "settings",
         "profile",
@@ -104432,9 +104432,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 793,
       "column": 183,
-      "offset": 61892,
+      "offset": 61891,
       "function": "editProfile",
-      "functionKey": "src/web/app/settings-pages.js::editProfile@61643",
+      "functionKey": "src/web/app/settings-pages.js::editProfile@61642",
       "routes": [
         "settings",
         "profile",
@@ -104470,9 +104470,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 794,
       "column": 5,
-      "offset": 61946,
+      "offset": 61945,
       "function": "editProfile",
-      "functionKey": "src/web/app/settings-pages.js::editProfile@61643",
+      "functionKey": "src/web/app/settings-pages.js::editProfile@61642",
       "routes": [
         "settings",
         "profile",
@@ -104504,9 +104504,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 801,
       "column": 7,
-      "offset": 62340,
+      "offset": 62339,
       "function": "editProfile",
-      "functionKey": "src/web/app/settings-pages.js::editProfile@61643",
+      "functionKey": "src/web/app/settings-pages.js::editProfile@61642",
       "routes": [
         "settings",
         "profile",
@@ -104538,9 +104538,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 808,
       "column": 5,
-      "offset": 62590,
+      "offset": 62589,
       "function": "editProfileGender",
-      "functionKey": "src/web/app/settings-pages.js::editProfileGender@62511",
+      "functionKey": "src/web/app/settings-pages.js::editProfileGender@62510",
       "routes": [
         "settings",
         "profile",
@@ -104572,9 +104572,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 808,
       "column": 20,
-      "offset": 62605,
+      "offset": 62604,
       "function": "editProfileGender",
-      "functionKey": "src/web/app/settings-pages.js::editProfileGender@62511",
+      "functionKey": "src/web/app/settings-pages.js::editProfileGender@62510",
       "routes": [
         "settings",
         "profile",
@@ -104614,9 +104614,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 808,
       "column": 217,
-      "offset": 62802,
+      "offset": 62801,
       "function": "editProfileGender",
-      "functionKey": "src/web/app/settings-pages.js::editProfileGender@62511",
+      "functionKey": "src/web/app/settings-pages.js::editProfileGender@62510",
       "routes": [
         "settings",
         "profile",
@@ -104661,9 +104661,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 812,
       "column": 5,
-      "offset": 63168,
+      "offset": 63167,
       "function": "editProfileGender",
-      "functionKey": "src/web/app/settings-pages.js::editProfileGender@62511",
+      "functionKey": "src/web/app/settings-pages.js::editProfileGender@62510",
       "routes": [
         "settings",
         "profile",
@@ -104688,9 +104688,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 818,
       "column": 16,
-      "offset": 63420,
+      "offset": 63419,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -104726,9 +104726,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 819,
       "column": 19,
-      "offset": 63477,
+      "offset": 63476,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -104764,9 +104764,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 819,
       "column": 64,
-      "offset": 63522,
+      "offset": 63521,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -104802,9 +104802,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 819,
       "column": 112,
-      "offset": 63570,
+      "offset": 63569,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -104841,9 +104841,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 820,
       "column": 8,
-      "offset": 63627,
+      "offset": 63626,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -104878,9 +104878,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 820,
       "column": 45,
-      "offset": 63664,
+      "offset": 63663,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -104915,9 +104915,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 821,
       "column": 7,
-      "offset": 63776,
+      "offset": 63775,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -104962,9 +104962,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 822,
       "column": 23,
-      "offset": 63921,
+      "offset": 63920,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -104999,9 +104999,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 822,
       "column": 65,
-      "offset": 63963,
+      "offset": 63962,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -105036,9 +105036,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 822,
       "column": 104,
-      "offset": 64002,
+      "offset": 64001,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -105080,9 +105080,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 822,
       "column": 178,
-      "offset": 64076,
+      "offset": 64075,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -105121,9 +105121,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 822,
       "column": 255,
-      "offset": 64153,
+      "offset": 64152,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -105166,9 +105166,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 822,
       "column": 311,
-      "offset": 64209,
+      "offset": 64208,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -105212,9 +105212,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 824,
       "column": 24,
-      "offset": 64357,
+      "offset": 64356,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -105252,9 +105252,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 828,
       "column": 35,
-      "offset": 64725,
+      "offset": 64724,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -105297,9 +105297,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 829,
       "column": 8,
-      "offset": 64786,
+      "offset": 64785,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -105342,9 +105342,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 830,
       "column": 8,
-      "offset": 64902,
+      "offset": 64901,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -105387,9 +105387,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 832,
       "column": 8,
-      "offset": 65072,
+      "offset": 65071,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -105424,9 +105424,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 832,
       "column": 55,
-      "offset": 65119,
+      "offset": 65118,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -105461,9 +105461,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 832,
       "column": 129,
-      "offset": 65193,
+      "offset": 65192,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -105509,9 +105509,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 833,
       "column": 8,
-      "offset": 65304,
+      "offset": 65303,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -105546,9 +105546,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 833,
       "column": 55,
-      "offset": 65351,
+      "offset": 65350,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -105583,9 +105583,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 833,
       "column": 128,
-      "offset": 65424,
+      "offset": 65423,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -105631,9 +105631,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 834,
       "column": 29,
-      "offset": 65553,
+      "offset": 65552,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -105669,9 +105669,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 835,
       "column": 5,
-      "offset": 65623,
+      "offset": 65622,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -105703,9 +105703,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 849,
       "column": 29,
-      "offset": 66445,
+      "offset": 66444,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -105737,9 +105737,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 852,
       "column": 23,
-      "offset": 66633,
+      "offset": 66632,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -105771,9 +105771,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 864,
       "column": 83,
-      "offset": 67551,
+      "offset": 67550,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -105812,9 +105812,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 878,
       "column": 9,
-      "offset": 68334,
+      "offset": 68333,
       "function": "usePersona",
-      "functionKey": "src/web/app/settings-pages.js::usePersona@68020",
+      "functionKey": "src/web/app/settings-pages.js::usePersona@68019",
       "routes": [
         "settings",
         "profile",
@@ -105839,9 +105839,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 881,
       "column": 38,
-      "offset": 68526,
+      "offset": 68525,
       "function": "usePersona",
-      "functionKey": "src/web/app/settings-pages.js::usePersona@68020",
+      "functionKey": "src/web/app/settings-pages.js::usePersona@68019",
       "routes": [
         "settings",
         "profile",
@@ -105879,9 +105879,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 881,
       "column": 94,
-      "offset": 68582,
+      "offset": 68581,
       "function": "usePersona",
-      "functionKey": "src/web/app/settings-pages.js::usePersona@68020",
+      "functionKey": "src/web/app/settings-pages.js::usePersona@68019",
       "routes": [
         "settings",
         "profile",
@@ -105916,9 +105916,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 891,
       "column": 29,
-      "offset": 69378,
+      "offset": 69377,
       "function": "usePersona",
-      "functionKey": "src/web/app/settings-pages.js::usePersona@68020",
+      "functionKey": "src/web/app/settings-pages.js::usePersona@68019",
       "routes": [
         "settings",
         "profile",
@@ -105957,9 +105957,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 918,
       "column": 17,
-      "offset": 70778,
+      "offset": 70777,
       "function": "editRoleVoice",
-      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70370",
+      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70369",
       "routes": [
         "settings",
         "profile",
@@ -105994,9 +105994,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 918,
       "column": 64,
-      "offset": 70825,
+      "offset": 70824,
       "function": "editRoleVoice",
-      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70370",
+      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70369",
       "routes": [
         "settings",
         "profile",
@@ -106031,9 +106031,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 918,
       "column": 101,
-      "offset": 70862,
+      "offset": 70861,
       "function": "editRoleVoice",
-      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70370",
+      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70369",
       "routes": [
         "settings",
         "profile",
@@ -106077,9 +106077,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 918,
       "column": 222,
-      "offset": 70983,
+      "offset": 70982,
       "function": "editRoleVoice",
-      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70370",
+      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70369",
       "routes": [
         "settings",
         "profile",
@@ -106114,9 +106114,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 918,
       "column": 264,
-      "offset": 71025,
+      "offset": 71024,
       "function": "editRoleVoice",
-      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70370",
+      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70369",
       "routes": [
         "settings",
         "profile",
@@ -106154,9 +106154,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 918,
       "column": 335,
-      "offset": 71096,
+      "offset": 71095,
       "function": "editRoleVoice",
-      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70370",
+      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70369",
       "routes": [
         "settings",
         "profile",
@@ -106191,9 +106191,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 918,
       "column": 361,
-      "offset": 71122,
+      "offset": 71121,
       "function": "editRoleVoice",
-      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70370",
+      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70369",
       "routes": [
         "settings",
         "profile",
@@ -106228,9 +106228,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 918,
       "column": 457,
-      "offset": 71218,
+      "offset": 71217,
       "function": "editRoleVoice",
-      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70370",
+      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70369",
       "routes": [
         "settings",
         "profile",
@@ -106272,9 +106272,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 918,
       "column": 546,
-      "offset": 71307,
+      "offset": 71306,
       "function": "editRoleVoice",
-      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70370",
+      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70369",
       "routes": [
         "settings",
         "profile",
@@ -106310,9 +106310,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 919,
       "column": 5,
-      "offset": 71389,
+      "offset": 71388,
       "function": "editRoleVoice",
-      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70370",
+      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70369",
       "routes": [
         "settings",
         "profile",
@@ -106344,9 +106344,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 922,
       "column": 52,
-      "offset": 71653,
+      "offset": 71652,
       "function": "editRoleVoice",
-      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70370",
+      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70369",
       "routes": [
         "settings",
         "profile",
@@ -106378,9 +106378,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 939,
       "column": 19,
-      "offset": 72858,
+      "offset": 72857,
       "function": "loadVoices",
-      "functionKey": "src/web/app/settings-pages.js::loadVoices@72110",
+      "functionKey": "src/web/app/settings-pages.js::loadVoices@72109",
       "routes": [
         "settings",
         "profile",
@@ -106412,9 +106412,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 952,
       "column": 17,
-      "offset": 73224,
+      "offset": 73223,
       "function": "editRoleOutreach",
-      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73127",
+      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73126",
       "routes": [
         "settings",
         "profile",
@@ -106449,9 +106449,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 952,
       "column": 64,
-      "offset": 73271,
+      "offset": 73270,
       "function": "editRoleOutreach",
-      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73127",
+      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73126",
       "routes": [
         "settings",
         "profile",
@@ -106486,9 +106486,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 952,
       "column": 110,
-      "offset": 73317,
+      "offset": 73316,
       "function": "editRoleOutreach",
-      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73127",
+      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73126",
       "routes": [
         "settings",
         "profile",
@@ -106532,9 +106532,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 952,
       "column": 206,
-      "offset": 73413,
+      "offset": 73412,
       "function": "editRoleOutreach",
-      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73127",
+      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73126",
       "routes": [
         "settings",
         "profile",
@@ -106569,9 +106569,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 952,
       "column": 253,
-      "offset": 73460,
+      "offset": 73459,
       "function": "editRoleOutreach",
-      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73127",
+      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73126",
       "routes": [
         "settings",
         "profile",
@@ -106606,9 +106606,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 952,
       "column": 301,
-      "offset": 73508,
+      "offset": 73507,
       "function": "editRoleOutreach",
-      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73127",
+      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73126",
       "routes": [
         "settings",
         "profile",
@@ -106652,9 +106652,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 952,
       "column": 405,
-      "offset": 73612,
+      "offset": 73611,
       "function": "editRoleOutreach",
-      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73127",
+      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73126",
       "routes": [
         "settings",
         "profile",
@@ -106689,9 +106689,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 952,
       "column": 494,
-      "offset": 73701,
+      "offset": 73700,
       "function": "editRoleOutreach",
-      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73127",
+      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73126",
       "routes": [
         "settings",
         "profile",
@@ -106726,9 +106726,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 952,
       "column": 580,
-      "offset": 73787,
+      "offset": 73786,
       "function": "editRoleOutreach",
-      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73127",
+      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73126",
       "routes": [
         "settings",
         "profile",
@@ -106767,9 +106767,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 952,
       "column": 635,
-      "offset": 73842,
+      "offset": 73841,
       "function": "editRoleOutreach",
-      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73127",
+      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73126",
       "routes": [
         "settings",
         "profile",
@@ -106807,9 +106807,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 952,
       "column": 672,
-      "offset": 73879,
+      "offset": 73878,
       "function": "editRoleOutreach",
-      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73127",
+      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73126",
       "routes": [
         "settings",
         "profile",
@@ -106846,9 +106846,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 953,
       "column": 5,
-      "offset": 73994,
+      "offset": 73993,
       "function": "editRoleOutreach",
-      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73127",
+      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73126",
       "routes": [
         "settings",
         "profile",
@@ -106880,9 +106880,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 957,
       "column": 52,
-      "offset": 74469,
+      "offset": 74468,
       "function": "editRoleOutreach",
-      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73127",
+      "functionKey": "src/web/app/settings-pages.js::editRoleOutreach@73126",
       "routes": [
         "settings",
         "profile",
@@ -106914,9 +106914,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 974,
       "column": 20,
-      "offset": 75259,
+      "offset": 75258,
       "function": "downloadBackup",
-      "functionKey": "src/web/app/settings-pages.js::downloadBackup@74519",
+      "functionKey": "src/web/app/settings-pages.js::downloadBackup@74518",
       "routes": [
         "settings",
         "profile",
@@ -106940,9 +106940,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 975,
       "column": 9,
-      "offset": 75453,
+      "offset": 75452,
       "function": "downloadBackup",
-      "functionKey": "src/web/app/settings-pages.js::downloadBackup@74519",
+      "functionKey": "src/web/app/settings-pages.js::downloadBackup@74518",
       "routes": [
         "settings",
         "profile",
@@ -106974,9 +106974,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 982,
       "column": 114,
-      "offset": 75996,
+      "offset": 75995,
       "function": "downloadBackup",
-      "functionKey": "src/web/app/settings-pages.js::downloadBackup@74519",
+      "functionKey": "src/web/app/settings-pages.js::downloadBackup@74518",
       "routes": [
         "settings",
         "profile",
@@ -107000,9 +107000,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 988,
       "column": 7,
-      "offset": 76434,
+      "offset": 76433,
       "function": "downloadBackup",
-      "functionKey": "src/web/app/settings-pages.js::downloadBackup@74519",
+      "functionKey": "src/web/app/settings-pages.js::downloadBackup@74518",
       "routes": [
         "settings",
         "profile",
@@ -107034,9 +107034,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 989,
       "column": 32,
-      "offset": 76541,
+      "offset": 76540,
       "function": "downloadBackup",
-      "functionKey": "src/web/app/settings-pages.js::downloadBackup@74519",
+      "functionKey": "src/web/app/settings-pages.js::downloadBackup@74518",
       "routes": [
         "settings",
         "profile",
@@ -107068,9 +107068,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 999,
       "column": 105,
-      "offset": 77103,
+      "offset": 77102,
       "function": "pickBackup",
-      "functionKey": "src/web/app/settings-pages.js::pickBackup@76809",
+      "functionKey": "src/web/app/settings-pages.js::pickBackup@76808",
       "routes": [
         "settings",
         "profile",
@@ -107102,9 +107102,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 999,
       "column": 177,
-      "offset": 77175,
+      "offset": 77174,
       "function": "pickBackup",
-      "functionKey": "src/web/app/settings-pages.js::pickBackup@76809",
+      "functionKey": "src/web/app/settings-pages.js::pickBackup@76808",
       "routes": [
         "settings",
         "profile",
@@ -107136,9 +107136,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 1016,
       "column": 9,
-      "offset": 78262,
+      "offset": 78261,
       "function": "pickBackup",
-      "functionKey": "src/web/app/settings-pages.js::pickBackup@76809",
+      "functionKey": "src/web/app/settings-pages.js::pickBackup@76808",
       "routes": [
         "settings",
         "profile",
@@ -107170,9 +107170,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 1016,
       "column": 30,
-      "offset": 78283,
+      "offset": 78282,
       "function": "pickBackup",
-      "functionKey": "src/web/app/settings-pages.js::pickBackup@76809",
+      "functionKey": "src/web/app/settings-pages.js::pickBackup@76808",
       "routes": [
         "settings",
         "profile",
@@ -107208,9 +107208,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 1018,
       "column": 77,
-      "offset": 78545,
+      "offset": 78544,
       "function": "pickBackup",
-      "functionKey": "src/web/app/settings-pages.js::pickBackup@76809",
+      "functionKey": "src/web/app/settings-pages.js::pickBackup@76808",
       "routes": [
         "settings",
         "profile",
@@ -107242,9 +107242,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 1038,
       "column": 11,
-      "offset": 79744,
+      "offset": 79743,
       "function": "pickBackup",
-      "functionKey": "src/web/app/settings-pages.js::pickBackup@76809",
+      "functionKey": "src/web/app/settings-pages.js::pickBackup@76808",
       "routes": [
         "settings",
         "profile",
@@ -107276,9 +107276,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 1040,
       "column": 9,
-      "offset": 79892,
+      "offset": 79891,
       "function": "pickBackup",
-      "functionKey": "src/web/app/settings-pages.js::pickBackup@76809",
+      "functionKey": "src/web/app/settings-pages.js::pickBackup@76808",
       "routes": [
         "settings",
         "profile",
@@ -107303,9 +107303,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 1042,
       "column": 18,
-      "offset": 79994,
+      "offset": 79993,
       "function": "pickBackup",
-      "functionKey": "src/web/app/settings-pages.js::pickBackup@76809",
+      "functionKey": "src/web/app/settings-pages.js::pickBackup@76808",
       "routes": [
         "settings",
         "profile",
@@ -110777,11 +110777,11 @@
       "event": "click",
       "target": "btn",
       "file": "public/engine-ui.js",
-      "line": 588,
+      "line": 592,
       "column": 93,
-      "offset": 39097,
+      "offset": 39308,
       "function": "bindOutreachSettings",
-      "functionKey": "public/engine-ui.js::bindOutreachSettings@38030",
+      "functionKey": "public/engine-ui.js::bindOutreachSettings@38241",
       "routes": [
         "engine-home",
         "providers",
@@ -110803,11 +110803,11 @@
       "event": "input",
       "target": "form",
       "file": "public/engine-ui.js",
-      "line": 596,
+      "line": 600,
       "column": 5,
-      "offset": 39454,
+      "offset": 39665,
       "function": "bindOutreachSettings",
-      "functionKey": "public/engine-ui.js::bindOutreachSettings@38030",
+      "functionKey": "public/engine-ui.js::bindOutreachSettings@38241",
       "routes": [
         "engine-home",
         "providers",
@@ -110829,11 +110829,11 @@
       "event": "submit",
       "target": "form",
       "file": "public/engine-ui.js",
-      "line": 602,
+      "line": 606,
       "column": 5,
-      "offset": 39661,
+      "offset": 39872,
       "function": "bindOutreachSettings",
-      "functionKey": "public/engine-ui.js::bindOutreachSettings@38030",
+      "functionKey": "public/engine-ui.js::bindOutreachSettings@38241",
       "routes": [
         "engine-home",
         "providers",
@@ -110855,11 +110855,11 @@
       "event": "input",
       "target": "form",
       "file": "public/engine-ui.js",
-      "line": 649,
+      "line": 653,
       "column": 5,
-      "offset": 42615,
+      "offset": 42826,
       "function": "bindScheduleSettings",
-      "functionKey": "public/engine-ui.js::bindScheduleSettings@42433",
+      "functionKey": "public/engine-ui.js::bindScheduleSettings@42644",
       "routes": [
         "engine-home",
         "providers",
@@ -110881,11 +110881,11 @@
       "event": "submit",
       "target": "form",
       "file": "public/engine-ui.js",
-      "line": 656,
+      "line": 660,
       "column": 5,
-      "offset": 43006,
+      "offset": 43217,
       "function": "bindScheduleSettings",
-      "functionKey": "public/engine-ui.js::bindScheduleSettings@42433",
+      "functionKey": "public/engine-ui.js::bindScheduleSettings@42644",
       "routes": [
         "engine-home",
         "providers",
@@ -110907,11 +110907,11 @@
       "event": "change",
       "target": "input",
       "file": "public/engine-ui.js",
-      "line": 1102,
+      "line": 1106,
       "column": 67,
-      "offset": 76025,
+      "offset": 76236,
       "function": "editModel",
-      "functionKey": "public/engine-ui.js::editModel@65739",
+      "functionKey": "public/engine-ui.js::editModel@65950",
       "routes": [
         "engine-home",
         "providers",
@@ -110933,11 +110933,11 @@
       "event": "change",
       "target": "nameInput",
       "file": "public/engine-ui.js",
-      "line": 1108,
+      "line": 1112,
       "column": 5,
-      "offset": 76278,
+      "offset": 76489,
       "function": "editModel",
-      "functionKey": "public/engine-ui.js::editModel@65739",
+      "functionKey": "public/engine-ui.js::editModel@65950",
       "routes": [
         "engine-home",
         "providers",
@@ -110959,11 +110959,11 @@
       "event": "input",
       "target": "capacityInput",
       "file": "public/engine-ui.js",
-      "line": 1108,
+      "line": 1112,
       "column": 48,
-      "offset": 76321,
+      "offset": 76532,
       "function": "editModel",
-      "functionKey": "public/engine-ui.js::editModel@65739",
+      "functionKey": "public/engine-ui.js::editModel@65950",
       "routes": [
         "engine-home",
         "providers",
@@ -110985,11 +110985,11 @@
       "event": "change",
       "target": "protocolInput",
       "file": "public/engine-ui.js",
-      "line": 1108,
+      "line": 1112,
       "column": 94,
-      "offset": 76367,
+      "offset": 76578,
       "function": "editModel",
-      "functionKey": "public/engine-ui.js::editModel@65739",
+      "functionKey": "public/engine-ui.js::editModel@65950",
       "routes": [
         "engine-home",
         "providers",
@@ -111011,11 +111011,11 @@
       "event": "change",
       "target": "form.elements.enabled",
       "file": "public/engine-ui.js",
-      "line": 1113,
+      "line": 1117,
       "column": 5,
-      "offset": 76457,
+      "offset": 76668,
       "function": "bindVoiceSettings",
-      "functionKey": "public/engine-ui.js::bindVoiceSettings@76419",
+      "functionKey": "public/engine-ui.js::bindVoiceSettings@76630",
       "routes": [
         "engine-home",
         "providers",
@@ -111037,11 +111037,11 @@
       "event": "submit",
       "target": "form",
       "file": "public/engine-ui.js",
-      "line": 1116,
+      "line": 1120,
       "column": 5,
-      "offset": 76584,
+      "offset": 76795,
       "function": "bindVoiceSettings",
-      "functionKey": "public/engine-ui.js::bindVoiceSettings@76419",
+      "functionKey": "public/engine-ui.js::bindVoiceSettings@76630",
       "routes": [
         "engine-home",
         "providers",
@@ -111063,11 +111063,11 @@
       "event": "click",
       "target": "trigger",
       "file": "public/engine-ui.js",
-      "line": 1156,
+      "line": 1160,
       "column": 9,
-      "offset": 78497,
+      "offset": 78708,
       "function": "bind",
-      "functionKey": "public/engine-ui.js::bind@77302",
+      "functionKey": "public/engine-ui.js::bind@77513",
       "routes": [
         "engine-home",
         "providers",
@@ -111089,11 +111089,11 @@
       "event": "change",
       "target": "moduleForm",
       "file": "public/engine-ui.js",
-      "line": 1158,
+      "line": 1162,
       "column": 7,
-      "offset": 78588,
+      "offset": 78799,
       "function": "bind",
-      "functionKey": "public/engine-ui.js::bind@77302",
+      "functionKey": "public/engine-ui.js::bind@77513",
       "routes": [
         "engine-home",
         "providers",
@@ -111115,11 +111115,11 @@
       "event": "input",
       "target": "moduleForm.elements.maxInjectCount",
       "file": "public/engine-ui.js",
-      "line": 1180,
+      "line": 1184,
       "column": 28,
-      "offset": 79775,
+      "offset": 79986,
       "function": "bind",
-      "functionKey": "public/engine-ui.js::bind@77302",
+      "functionKey": "public/engine-ui.js::bind@77513",
       "routes": [
         "engine-home",
         "providers",
@@ -111141,11 +111141,11 @@
       "event": "click",
       "target": "btn",
       "file": "public/engine-ui.js",
-      "line": 1181,
+      "line": 1185,
       "column": 73,
-      "offset": 79927,
+      "offset": 80138,
       "function": "bind",
-      "functionKey": "public/engine-ui.js::bind@77302",
+      "functionKey": "public/engine-ui.js::bind@77513",
       "routes": [
         "engine-home",
         "providers",
@@ -111167,11 +111167,11 @@
       "event": "input",
       "target": "moduleForm",
       "file": "public/engine-ui.js",
-      "line": 1199,
+      "line": 1203,
       "column": 30,
-      "offset": 81088,
+      "offset": 81299,
       "function": "bind",
-      "functionKey": "public/engine-ui.js::bind@77302",
+      "functionKey": "public/engine-ui.js::bind@77513",
       "routes": [
         "engine-home",
         "providers",
@@ -111193,11 +111193,11 @@
       "event": "submit",
       "target": "moduleForm",
       "file": "public/engine-ui.js",
-      "line": 1203,
+      "line": 1207,
       "column": 7,
-      "offset": 81350,
+      "offset": 81561,
       "function": "bind",
-      "functionKey": "public/engine-ui.js::bind@77302",
+      "functionKey": "public/engine-ui.js::bind@77513",
       "routes": [
         "engine-home",
         "providers",
@@ -111209,7 +111209,7 @@
         "role-schedule",
         "memories"
       ],
-      "source": "moduleForm.onsubmit=event=>{ event.preventDefault(); task(async()=>{ const id=moduleForm.dataset.module,module=ui.config.modules.find(item=>item.id===id),values={}; for(const setting of module.settings){ if(id==='actions'&&setting.key==='allowVoice')continue; const input=moduleForm.elements[setting.key]; if(!input)continue; if(setting.unit==='yuan'){ const amount=input.valueAsNumber,cents=Math.round(amount*100); if(cents/100!==amount)throw new Error(`${setting.label}最多填写两位小数`); values[setting.key]=cents; }else if(id==='selfie'&&setting.key==='maxGroupCount'){ values[setting.key]=modelNumber(input.value,setting.min,setting.max,setting.label,true); }else values[setting.key]=setting.type==='boolean'?input.checked:['number','integer'].includes(setting.type)?Number(input.value):input.value; } const result=await P().api('/api/engine/modules',{id,values}); if(result.state)P().setState(result.state); if(id==='selfie')moduleForm.querySelector('[data-old-photo-cap]')?.remove(); await load();P().toast('设置已保存'); }); }",
+      "source": "moduleForm.onsubmit=event=>{ event.preventDefault(); task(async()=>{ const id=moduleForm.dataset.module,module=ui.config.modules.find(item=>item.id===id),values={}; for(const setting of module.settings){ if(id==='actions'&&setting.key==='allowVoice')continue; const input=moduleForm.elements[setting.key]; if(!input)continue; if(id==='selfie'&&setting.key==='stylePrompt'){ const saved=ui.config.settings.selfie.stylePrompt; values.stylePrompt=input.value===saved.replace(/\\r\\n?/g,'\\n')?saved:input.value; }else if(setting.unit==='yuan'){ const amount=input.valueAsNumber,cents=Math.round(amount*100); if(cents/100!==amount)throw new Error(`${setting.label}最多填写两位小数`); values[setting.key]=cents; }else if(id==='selfie'&&setting.key==='maxGroupCount'){ values[setting.key]=modelNumber(input.value,setting.min,setting.max,setting.label,true); }else values[setting.key]=setting.type==='boolean'?input.checked:['number','integer'].includes(setting.type)?Number(input.value):input.value; } const result=await P().api('/api/engine/modules',{id,values}); if(result.state)P().setState(result.state); if(id==='selfie')moduleForm.querySelector('[data-old-photo-cap]')?.remove(); await load();P().toast('设置已保存'); }); }",
       "contextConfidence": "file-scope-candidates",
       "priority": "L3",
       "id": "EVT-0114"
@@ -111219,11 +111219,11 @@
       "event": "click",
       "target": "control",
       "file": "public/engine-ui.js",
-      "line": 1235,
+      "line": 1242,
       "column": 68,
-      "offset": 82966,
+      "offset": 83397,
       "function": "bindEngineActions",
-      "functionKey": "public/engine-ui.js::bindEngineActions@82858",
+      "functionKey": "public/engine-ui.js::bindEngineActions@83289",
       "routes": [
         "engine-home",
         "providers",
@@ -111245,11 +111245,11 @@
       "event": "click",
       "target": "edit",
       "file": "public/engine-ui.js",
-      "line": 1239,
+      "line": 1246,
       "column": 13,
-      "offset": 83180,
+      "offset": 83611,
       "function": "bindRoleStickers",
-      "functionKey": "public/engine-ui.js::bindRoleStickers@83056",
+      "functionKey": "public/engine-ui.js::bindRoleStickers@83487",
       "routes": [
         "engine-home",
         "providers",
@@ -111271,11 +111271,11 @@
       "event": "click",
       "target": "control",
       "file": "public/engine-ui.js",
-      "line": 1244,
+      "line": 1251,
       "column": 67,
-      "offset": 83420,
+      "offset": 83851,
       "function": "bindRoleStickers",
-      "functionKey": "public/engine-ui.js::bindRoleStickers@83056",
+      "functionKey": "public/engine-ui.js::bindRoleStickers@83487",
       "routes": [
         "engine-home",
         "providers",
@@ -111297,11 +111297,11 @@
       "event": "click",
       "target": "btn",
       "file": "public/engine-ui.js",
-      "line": 1303,
+      "line": 1310,
       "column": 61,
-      "offset": 85977,
+      "offset": 86408,
       "function": "bindReferences",
-      "functionKey": "public/engine-ui.js::bindReferences@84772",
+      "functionKey": "public/engine-ui.js::bindReferences@85203",
       "routes": [
         "engine-home",
         "providers",
@@ -111323,11 +111323,11 @@
       "event": "change",
       "target": "input",
       "file": "public/engine-ui.js",
-      "line": 1307,
+      "line": 1314,
       "column": 14,
-      "offset": 86091,
+      "offset": 86522,
       "function": "bindReferences",
-      "functionKey": "public/engine-ui.js::bindReferences@84772",
+      "functionKey": "public/engine-ui.js::bindReferences@85203",
       "routes": [
         "engine-home",
         "providers",
@@ -111349,11 +111349,11 @@
       "event": "click",
       "target": "btn",
       "file": "public/engine-ui.js",
-      "line": 1319,
+      "line": 1326,
       "column": 21,
-      "offset": 86868,
+      "offset": 87299,
       "function": "bindReferences",
-      "functionKey": "public/engine-ui.js::bindReferences@84772",
+      "functionKey": "public/engine-ui.js::bindReferences@85203",
       "routes": [
         "engine-home",
         "providers",
@@ -111375,11 +111375,11 @@
       "event": "click",
       "target": "btn",
       "file": "public/engine-ui.js",
-      "line": 1320,
+      "line": 1327,
       "column": 25,
-      "offset": 86923,
+      "offset": 87354,
       "function": "bindReferences",
-      "functionKey": "public/engine-ui.js::bindReferences@84772",
+      "functionKey": "public/engine-ui.js::bindReferences@85203",
       "routes": [
         "engine-home",
         "providers",
@@ -111401,11 +111401,11 @@
       "event": "click",
       "target": "btn",
       "file": "public/engine-ui.js",
-      "line": 1321,
+      "line": 1328,
       "column": 12,
-      "offset": 86954,
+      "offset": 87385,
       "function": "bindReferences",
-      "functionKey": "public/engine-ui.js::bindReferences@84772",
+      "functionKey": "public/engine-ui.js::bindReferences@85203",
       "routes": [
         "engine-home",
         "providers",
@@ -111427,11 +111427,11 @@
       "event": "click",
       "target": "retry",
       "file": "public/engine-ui.js",
-      "line": 1332,
+      "line": 1339,
       "column": 14,
-      "offset": 87362,
+      "offset": 87793,
       "function": "bindMemoryResults",
-      "functionKey": "public/engine-ui.js::bindMemoryResults@87254",
+      "functionKey": "public/engine-ui.js::bindMemoryResults@87685",
       "routes": [
         "memories",
         "providers"
@@ -111446,11 +111446,11 @@
       "event": "toggle",
       "target": "card",
       "file": "public/engine-ui.js",
-      "line": 1333,
+      "line": 1340,
       "column": 66,
-      "offset": 87473,
+      "offset": 87904,
       "function": "bindMemoryResults",
-      "functionKey": "public/engine-ui.js::bindMemoryResults@87254",
+      "functionKey": "public/engine-ui.js::bindMemoryResults@87685",
       "routes": [
         "memories",
         "providers"
@@ -111465,11 +111465,11 @@
       "event": "click",
       "target": "btn",
       "file": "public/engine-ui.js",
-      "line": 1344,
+      "line": 1351,
       "column": 61,
-      "offset": 87919,
+      "offset": 88350,
       "function": "bindMemoryResults",
-      "functionKey": "public/engine-ui.js::bindMemoryResults@87254",
+      "functionKey": "public/engine-ui.js::bindMemoryResults@87685",
       "routes": [
         "memories",
         "providers"
@@ -111484,11 +111484,11 @@
       "event": "click",
       "target": "btn",
       "file": "public/engine-ui.js",
-      "line": 1345,
+      "line": 1352,
       "column": 62,
-      "offset": 88031,
+      "offset": 88462,
       "function": "bindMemoryResults",
-      "functionKey": "public/engine-ui.js::bindMemoryResults@87254",
+      "functionKey": "public/engine-ui.js::bindMemoryResults@87685",
       "routes": [
         "memories",
         "providers"
@@ -111503,11 +111503,11 @@
       "event": "click",
       "target": "moreMonths",
       "file": "public/engine-ui.js",
-      "line": 1351,
+      "line": 1358,
       "column": 21,
-      "offset": 88323,
+      "offset": 88754,
       "function": "bindMemoryResults",
-      "functionKey": "public/engine-ui.js::bindMemoryResults@87254",
+      "functionKey": "public/engine-ui.js::bindMemoryResults@87685",
       "routes": [
         "memories",
         "providers"
@@ -111522,11 +111522,11 @@
       "event": "click",
       "target": "btn",
       "file": "public/engine-ui.js",
-      "line": 1358,
+      "line": 1365,
       "column": 61,
-      "offset": 88734,
+      "offset": 89165,
       "function": "bindMemoryResults",
-      "functionKey": "public/engine-ui.js::bindMemoryResults@87254",
+      "functionKey": "public/engine-ui.js::bindMemoryResults@87685",
       "routes": [
         "memories",
         "providers"
@@ -111541,11 +111541,11 @@
       "event": "click",
       "target": "btn",
       "file": "public/engine-ui.js",
-      "line": 1366,
+      "line": 1373,
       "column": 7,
-      "offset": 89238,
+      "offset": 89669,
       "function": "bindMemoryResults",
-      "functionKey": "public/engine-ui.js::bindMemoryResults@87254",
+      "functionKey": "public/engine-ui.js::bindMemoryResults@87685",
       "routes": [
         "memories",
         "providers"
@@ -111560,11 +111560,11 @@
       "event": "click",
       "target": "btn",
       "file": "public/engine-ui.js",
-      "line": 1373,
+      "line": 1380,
       "column": 58,
-      "offset": 89657,
+      "offset": 90088,
       "function": "bindMemoryResults",
-      "functionKey": "public/engine-ui.js::bindMemoryResults@87254",
+      "functionKey": "public/engine-ui.js::bindMemoryResults@87685",
       "routes": [
         "memories",
         "providers"
@@ -111579,11 +111579,11 @@
       "event": "click",
       "target": "btn",
       "file": "public/engine-ui.js",
-      "line": 1383,
+      "line": 1390,
       "column": 60,
-      "offset": 90591,
+      "offset": 91022,
       "function": "bindMemoryResults",
-      "functionKey": "public/engine-ui.js::bindMemoryResults@87254",
+      "functionKey": "public/engine-ui.js::bindMemoryResults@87685",
       "routes": [
         "memories",
         "providers"
@@ -111598,11 +111598,11 @@
       "event": "input",
       "target": "input",
       "file": "public/engine-ui.js",
-      "line": 1399,
+      "line": 1406,
       "column": 5,
-      "offset": 91304,
+      "offset": 91735,
       "function": "bindRecall",
-      "functionKey": "public/engine-ui.js::bindRecall@90916",
+      "functionKey": "public/engine-ui.js::bindRecall@91347",
       "routes": [
         "engine-home",
         "providers",
@@ -111624,11 +111624,11 @@
       "event": "submit",
       "target": "form",
       "file": "public/engine-ui.js",
-      "line": 1400,
+      "line": 1407,
       "column": 5,
-      "offset": 91329,
+      "offset": 91760,
       "function": "bindRecall",
-      "functionKey": "public/engine-ui.js::bindRecall@90916",
+      "functionKey": "public/engine-ui.js::bindRecall@91347",
       "routes": [
         "engine-home",
         "providers",
@@ -111650,11 +111650,11 @@
       "event": "click",
       "target": "btn",
       "file": "public/engine-ui.js",
-      "line": 1426,
+      "line": 1433,
       "column": 58,
-      "offset": 92674,
+      "offset": 93105,
       "function": "bindMemories",
-      "functionKey": "public/engine-ui.js::bindMemories@92412",
+      "functionKey": "public/engine-ui.js::bindMemories@92843",
       "routes": [
         "engine-home",
         "providers",
@@ -111676,11 +111676,11 @@
       "event": "click",
       "target": "manage",
       "file": "public/engine-ui.js",
-      "line": 1428,
+      "line": 1435,
       "column": 15,
-      "offset": 92793,
+      "offset": 93224,
       "function": "bindMemories",
-      "functionKey": "public/engine-ui.js::bindMemories@92412",
+      "functionKey": "public/engine-ui.js::bindMemories@92843",
       "routes": [
         "engine-home",
         "providers",
@@ -111702,11 +111702,11 @@
       "event": "submit",
       "target": "searchForm",
       "file": "public/engine-ui.js",
-      "line": 1444,
+      "line": 1451,
       "column": 19,
-      "offset": 93537,
+      "offset": 93968,
       "function": "bindMemories",
-      "functionKey": "public/engine-ui.js::bindMemories@92412",
+      "functionKey": "public/engine-ui.js::bindMemories@92843",
       "routes": [
         "engine-home",
         "providers",
@@ -111728,11 +111728,11 @@
       "event": "input",
       "target": "search",
       "file": "public/engine-ui.js",
-      "line": 1446,
+      "line": 1453,
       "column": 21,
-      "offset": 93668,
+      "offset": 94099,
       "function": "bindMemories",
-      "functionKey": "public/engine-ui.js::bindMemories@92412",
+      "functionKey": "public/engine-ui.js::bindMemories@92843",
       "routes": [
         "engine-home",
         "providers",
@@ -111754,11 +111754,11 @@
       "event": "click",
       "target": "btn",
       "file": "public/engine-ui.js",
-      "line": 1447,
+      "line": 1454,
       "column": 61,
-      "offset": 93794,
+      "offset": 94225,
       "function": "bindMemories",
-      "functionKey": "public/engine-ui.js::bindMemories@92412",
+      "functionKey": "public/engine-ui.js::bindMemories@92843",
       "routes": [
         "engine-home",
         "providers",
@@ -111780,11 +111780,11 @@
       "event": "change",
       "target": "fileInput",
       "file": "public/engine-ui.js",
-      "line": 1476,
+      "line": 1483,
       "column": 18,
-      "offset": 95117,
+      "offset": 95548,
       "function": "bindMemories",
-      "functionKey": "public/engine-ui.js::bindMemories@92412",
+      "functionKey": "public/engine-ui.js::bindMemories@92843",
       "routes": [
         "engine-home",
         "providers",
@@ -111806,11 +111806,11 @@
       "event": "submit",
       "target": "impForm",
       "file": "public/engine-ui.js",
-      "line": 1501,
+      "line": 1508,
       "column": 16,
-      "offset": 96344,
+      "offset": 96775,
       "function": "bindMemories",
-      "functionKey": "public/engine-ui.js::bindMemories@92412",
+      "functionKey": "public/engine-ui.js::bindMemories@92843",
       "routes": [
         "engine-home",
         "providers",
@@ -111832,11 +111832,11 @@
       "event": "change",
       "target": "form",
       "file": "public/engine-ui.js",
-      "line": 1535,
+      "line": 1542,
       "column": 7,
-      "offset": 98986,
+      "offset": 99417,
       "function": "addRoleStickers",
-      "functionKey": "public/engine-ui.js::addRoleStickers@97609",
+      "functionKey": "public/engine-ui.js::addRoleStickers@98040",
       "routes": [
         "engine-home",
         "providers",
@@ -111858,11 +111858,11 @@
       "event": "click",
       "target": "control",
       "file": "public/engine-ui.js",
-      "line": 1538,
+      "line": 1545,
       "column": 7,
-      "offset": 99199,
+      "offset": 99630,
       "function": "addRoleStickers",
-      "functionKey": "public/engine-ui.js::addRoleStickers@97609",
+      "functionKey": "public/engine-ui.js::addRoleStickers@98040",
       "routes": [
         "engine-home",
         "providers",
@@ -119943,9 +119943,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 725,
       "column": 5,
-      "offset": 57704,
+      "offset": 57703,
       "function": "editChatBackground",
-      "functionKey": "src/web/app/settings-pages.js::editChatBackground@56217",
+      "functionKey": "src/web/app/settings-pages.js::editChatBackground@56216",
       "routes": [
         "settings",
         "profile",
@@ -119967,9 +119967,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 726,
       "column": 5,
-      "offset": 57739,
+      "offset": 57738,
       "function": "editChatBackground",
-      "functionKey": "src/web/app/settings-pages.js::editChatBackground@56217",
+      "functionKey": "src/web/app/settings-pages.js::editChatBackground@56216",
       "routes": [
         "settings",
         "profile",
@@ -119991,9 +119991,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 727,
       "column": 5,
-      "offset": 57868,
+      "offset": 57867,
       "function": "editChatBackground",
-      "functionKey": "src/web/app/settings-pages.js::editChatBackground@56217",
+      "functionKey": "src/web/app/settings-pages.js::editChatBackground@56216",
       "routes": [
         "settings",
         "profile",
@@ -120015,9 +120015,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 755,
       "column": 5,
-      "offset": 59709,
+      "offset": 59708,
       "function": "bindProfileImage",
-      "functionKey": "src/web/app/settings-pages.js::bindProfileImage@59573",
+      "functionKey": "src/web/app/settings-pages.js::bindProfileImage@59572",
       "routes": [
         "settings",
         "profile",
@@ -120039,9 +120039,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 756,
       "column": 5,
-      "offset": 59744,
+      "offset": 59743,
       "function": "bindProfileImage",
-      "functionKey": "src/web/app/settings-pages.js::bindProfileImage@59573",
+      "functionKey": "src/web/app/settings-pages.js::bindProfileImage@59572",
       "routes": [
         "settings",
         "profile",
@@ -120063,9 +120063,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 787,
       "column": 7,
-      "offset": 61478,
+      "offset": 61477,
       "function": "renderDraft",
-      "functionKey": "src/web/app/settings-pages.js::renderDraft@61078",
+      "functionKey": "src/web/app/settings-pages.js::renderDraft@61077",
       "routes": [
         "settings",
         "profile",
@@ -120087,9 +120087,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 861,
       "column": 5,
-      "offset": 67241,
+      "offset": 67240,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -120111,9 +120111,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 861,
       "column": 17,
-      "offset": 67253,
+      "offset": 67252,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -120135,9 +120135,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 861,
       "column": 39,
-      "offset": 67275,
+      "offset": 67274,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -120159,9 +120159,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 900,
       "column": 7,
-      "offset": 69943,
+      "offset": 69942,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -120183,9 +120183,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 903,
       "column": 7,
-      "offset": 70099,
+      "offset": 70098,
       "function": "editRole",
-      "functionKey": "src/web/app/settings-pages.js::editRole@63250",
+      "functionKey": "src/web/app/settings-pages.js::editRole@63249",
       "routes": [
         "settings",
         "profile",
@@ -120207,9 +120207,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 925,
       "column": 5,
-      "offset": 71858,
+      "offset": 71857,
       "function": "editRoleVoice",
-      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70370",
+      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70369",
       "routes": [
         "settings",
         "profile",
@@ -120231,9 +120231,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 926,
       "column": 24,
-      "offset": 72022,
+      "offset": 72021,
       "function": "editRoleVoice",
-      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70370",
+      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70369",
       "routes": [
         "settings",
         "profile",
@@ -120255,9 +120255,9 @@
       "file": "src/web/app/settings-pages.js",
       "line": 942,
       "column": 12,
-      "offset": 72951,
+      "offset": 72950,
       "function": "editRoleVoice",
-      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70370",
+      "functionKey": "src/web/app/settings-pages.js::editRoleVoice@70369",
       "routes": [
         "settings",
         "profile",
@@ -120805,7 +120805,7 @@
         },
         {
           "file": "public/engine-ui.js",
-          "line": 909,
+          "line": 913,
           "column": 165,
           "kind": "icon-map-reference"
         },
@@ -120921,8 +120921,8 @@
       "file": "public/icons/ui/alert.svg",
       "url": "/icons/ui/alert.svg",
       "type": "svg",
-      "bytes": 241,
-      "sha256": "feecfafa810e1bb5709e402d3217865f1aa9deae976d44861b2579acb548c168",
+      "bytes": 416,
+      "sha256": "5393f105f6de73f21d1200ef953736b9d5d44ac96e060c943381b8b84810f9b0",
       "usageSites": [
         {
           "file": "public/global-ui.css",
@@ -121233,8 +121233,8 @@
       "file": "public/icons/ui/check.svg",
       "url": "/icons/ui/check.svg",
       "type": "svg",
-      "bytes": 192,
-      "sha256": "fbc9921c9c3786ba2ad8bd9340709d6d2d5e430325faae901199447f0e78867e",
+      "bytes": 386,
+      "sha256": "766c32ad4de6d210af065a923693fdc14636d44e687001fe97611432e0fd931c",
       "usageSites": [
         {
           "file": "public/classic-settings.css",
@@ -121279,8 +121279,8 @@
       "file": "public/icons/ui/chevron-left.svg",
       "url": "/icons/ui/chevron-left.svg",
       "type": "svg",
-      "bytes": 186,
-      "sha256": "e015286987b984909a61978cf763c97b8c5c00875f0efb7481b32ed9f4c03c78",
+      "bytes": 375,
+      "sha256": "4f117ec708cf5b1b20861b88901fb86bdf33ab8c686dcd9aeb6bdbf4f0f44206",
       "usageSites": [
         {
           "file": "public/picker-sheet.js",
@@ -121295,8 +121295,8 @@
       "file": "public/icons/ui/chevron-right.svg",
       "url": "/icons/ui/chevron-right.svg",
       "type": "svg",
-      "bytes": 184,
-      "sha256": "4f59357c9681ccaa2c385bdd62d8698496f103e087ffef82e49112cd9006e468",
+      "bytes": 372,
+      "sha256": "c52ebf48e8370b4c3b271c884136c69977696a28744e916c9802213ddfa98dc7",
       "usageSites": [
         {
           "file": "public/global-ui.css",
@@ -121417,8 +121417,8 @@
       "file": "public/icons/ui/close.svg",
       "url": "/icons/ui/close.svg",
       "type": "svg",
-      "bytes": 192,
-      "sha256": "e89d961d2e47d70dc061abc71117e0879fcfe9df200abf8cacb2b8507e373a5e",
+      "bytes": 522,
+      "sha256": "cb385ed01b19b469b636c1560739cb7edf214d4ca5d7034696457c27ea5329d2",
       "usageSites": [
         {
           "file": "public/stickers.js",
@@ -121557,13 +121557,13 @@
         },
         {
           "file": "public/engine-ui.js",
-          "line": 1526,
+          "line": 1533,
           "column": 309,
           "kind": "icon-map-reference"
         },
         {
           "file": "public/engine-ui.js",
-          "line": 1597,
+          "line": 1604,
           "column": 92,
           "kind": "icon-map-reference"
         },
@@ -121626,8 +121626,8 @@
       "file": "public/icons/ui/dots.svg",
       "url": "/icons/ui/dots.svg",
       "type": "svg",
-      "bytes": 224,
-      "sha256": "1d18ab26b6746b82d3da21d8b62163aef4a63c8f50aff6fb2b5f8a44cacbc184",
+      "bytes": 379,
+      "sha256": "831721e6a08207e425f31b5356f32282df5669d13cdbc23232c555adf5f8f9c2",
       "usageSites": [
         {
           "file": "public/classic-controls.css",
@@ -122053,8 +122053,8 @@
       "file": "public/icons/ui/plus.svg",
       "url": "/icons/ui/plus.svg",
       "type": "svg",
-      "bytes": 188,
-      "sha256": "181134637f81cc41cd92725bd3255077607bd55e93fefe1c0cf1faa99ac52540",
+      "bytes": 361,
+      "sha256": "ce245ac9d1759daf1bb087bc1f5b96b2c8f0dbd668b4acc89e96750fe3f91157",
       "usageSites": [
         {
           "file": "public/app.js",
@@ -122064,19 +122064,19 @@
         },
         {
           "file": "public/engine-ui.js",
-          "line": 687,
+          "line": 691,
           "column": 125,
           "kind": "icon-helper-call"
         },
         {
           "file": "public/engine-ui.js",
-          "line": 698,
+          "line": 702,
           "column": 554,
           "kind": "icon-helper-call"
         },
         {
           "file": "public/engine-ui.js",
-          "line": 860,
+          "line": 864,
           "column": 138,
           "kind": "icon-helper-call"
         },
@@ -122173,8 +122173,8 @@
       "file": "public/icons/ui/scan.svg",
       "url": "/icons/ui/scan.svg",
       "type": "svg",
-      "bytes": 292,
-      "sha256": "73949e54ca7afbb190494d0d29fefe85520ac8ce9164db0e1ae3d4ce10767c9f",
+      "bytes": 392,
+      "sha256": "7859b940dbcbe37f12e5f436bf02a8d51fd53e37cb9f86f4998a16e29cf713d8",
       "usageSites": [
         {
           "file": "public/global-ui.css",
@@ -124945,9 +124945,9 @@
     {
       "kind": "icon-helper-call",
       "file": "public/engine-ui.js",
-      "line": 687,
+      "line": 691,
       "column": 125,
-      "offset": 44619,
+      "offset": 44830,
       "helper": "uiIcon",
       "argument": "plus",
       "url": "/icons/ui/plus.svg",
@@ -124962,9 +124962,9 @@
     {
       "kind": "icon-helper-call",
       "file": "public/engine-ui.js",
-      "line": 698,
+      "line": 702,
       "column": 554,
-      "offset": 45863,
+      "offset": 46074,
       "helper": "uiIcon",
       "argument": "plus",
       "url": "/icons/ui/plus.svg",
@@ -124979,9 +124979,9 @@
     {
       "kind": "icon-helper-call",
       "file": "public/engine-ui.js",
-      "line": 860,
+      "line": 864,
       "column": 138,
-      "offset": 55174,
+      "offset": 55385,
       "helper": "uiIcon",
       "argument": "plus",
       "url": "/icons/ui/plus.svg",
@@ -124997,9 +124997,9 @@
     {
       "kind": "icon-helper-call",
       "file": "public/engine-ui.js",
-      "line": 918,
+      "line": 922,
       "column": 148,
-      "offset": 61596,
+      "offset": 61807,
       "helper": "uiIcon",
       "argument": "plus",
       "url": null,
@@ -125014,9 +125014,9 @@
     {
       "kind": "icon-helper-call",
       "file": "public/engine-ui.js",
-      "line": 921,
+      "line": 925,
       "column": 250,
-      "offset": 61973,
+      "offset": 62184,
       "helper": "uiIcon",
       "argument": "close",
       "url": null,
@@ -127771,9 +127771,9 @@
     {
       "kind": "icon-map-reference",
       "file": "public/engine-ui.js",
-      "line": 905,
+      "line": 909,
       "column": 90,
-      "offset": 60315,
+      "offset": 60526,
       "name": "back",
       "dynamic": false,
       "url": null,
@@ -127788,9 +127788,9 @@
     {
       "kind": "icon-map-reference",
       "file": "public/engine-ui.js",
-      "line": 909,
+      "line": 913,
       "column": 165,
-      "offset": 60912,
+      "offset": 61123,
       "name": "add",
       "dynamic": false,
       "url": "/icons/ui/add2-outlined.svg",
@@ -127805,9 +127805,9 @@
     {
       "kind": "icon-map-reference",
       "file": "public/engine-ui.js",
-      "line": 1526,
+      "line": 1533,
       "column": 309,
-      "offset": 98256,
+      "offset": 98687,
       "name": "check",
       "dynamic": false,
       "url": "/icons/ui/done-filled.svg",
@@ -127822,9 +127822,9 @@
     {
       "kind": "icon-map-reference",
       "file": "public/engine-ui.js",
-      "line": 1597,
+      "line": 1604,
       "column": 92,
-      "offset": 103717,
+      "offset": 104148,
       "name": "check",
       "dynamic": false,
       "url": "/icons/ui/done-filled.svg",
@@ -129140,7 +129140,7 @@
         "line": 44,
         "expression": "chatMark"
       },
-      "context": "<div class=\"about-logo\"> <div class=\"auth-logo\">${icons.chat}</div> <h3>屁屁机</h3> <p>v${esc(globalThis.__pipiVersion||'0.13.13')}</p> </div> <d",
+      "context": "<div class=\"about-logo\"> <div class=\"auth-logo\">${icons.chat}</div> <h3>屁屁机</h3> <p>v${esc(globalThis.__pipiVersion||'0.16.3')}</p> </div> <di",
       "id": "IUS-0348"
     },
     {
@@ -129148,7 +129148,7 @@
       "file": "src/web/app/settings-pages.js",
       "line": 656,
       "column": 138,
-      "offset": 52855,
+      "offset": 52854,
       "name": "chevron",
       "dynamic": false,
       "url": "/icons/ui/arrow-outlined.svg",
@@ -129165,7 +129165,7 @@
       "file": "src/web/app/settings-pages.js",
       "line": 668,
       "column": 96,
-      "offset": 53347,
+      "offset": 53346,
       "name": "chevron",
       "dynamic": false,
       "url": "/icons/ui/arrow-outlined.svg",
@@ -129182,7 +129182,7 @@
       "file": "src/web/app/settings-pages.js",
       "line": 808,
       "column": 347,
-      "offset": 62932,
+      "offset": 62931,
       "name": "check",
       "dynamic": false,
       "url": "/icons/ui/done-filled.svg",
@@ -130593,9 +130593,9 @@
     {
       "moduleId": "selfie",
       "file": "lib/engine/modules/selfie.cjs",
-      "line": 194,
+      "line": 193,
       "column": 5,
-      "offset": 9454,
+      "offset": 9346,
       "key": "enabled",
       "label": "开启日常拍照与自拍",
       "type": "boolean",
@@ -130611,9 +130611,9 @@
     {
       "moduleId": "selfie",
       "file": "lib/engine/modules/selfie.cjs",
-      "line": 195,
+      "line": 194,
       "column": 5,
-      "offset": 9521,
+      "offset": 9413,
       "key": "autoMomentsPhoto",
       "label": "发朋友圈时偶尔附上日常照片",
       "type": "boolean",
@@ -130629,9 +130629,9 @@
     {
       "moduleId": "selfie",
       "file": "lib/engine/modules/selfie.cjs",
-      "line": 196,
+      "line": 195,
       "column": 5,
-      "offset": 9601,
+      "offset": 9493,
       "key": "stylePrompt",
       "label": "默认画风与拍照质感",
       "type": "textarea",
@@ -130648,9 +130648,9 @@
     {
       "moduleId": "selfie",
       "file": "lib/engine/modules/selfie.cjs",
-      "line": 197,
+      "line": 196,
       "column": 5,
-      "offset": 9706,
+      "offset": 9598,
       "key": "defaultSize",
       "label": "默认比例与清晰度",
       "type": "select",
@@ -130689,9 +130689,9 @@
     {
       "moduleId": "selfie",
       "file": "lib/engine/modules/selfie.cjs",
-      "line": 204,
+      "line": 203,
       "column": 5,
-      "offset": 10027,
+      "offset": 9919,
       "key": "useScheduleOutfit",
       "label": "自动结合今日穿搭与当前场景",
       "type": "boolean",
@@ -130708,9 +130708,9 @@
     {
       "moduleId": "selfie",
       "file": "lib/engine/modules/selfie.cjs",
-      "line": 205,
+      "line": 204,
       "column": 5,
-      "offset": 10122,
+      "offset": 10014,
       "key": "maxGroupCount",
       "label": "单次最多连拍张数",
       "type": "number",
@@ -132382,9 +132382,9 @@
     {
       "kind": "finite-literal-map",
       "file": "public/engine-ui.js",
-      "line": 682,
+      "line": 686,
       "column": 17,
-      "offset": 44020,
+      "offset": 44231,
       "function": "renderRefSlots",
       "routes": [
         "providers"
@@ -132401,9 +132401,9 @@
     {
       "kind": "finite-literal-map",
       "file": "public/engine-ui.js",
-      "line": 697,
+      "line": 701,
       "column": 49,
-      "offset": 45211,
+      "offset": 45422,
       "function": "renderRoleReferences",
       "routes": [
         "providers"
@@ -132427,9 +132427,9 @@
     {
       "kind": "finite-literal-map",
       "file": "public/engine-ui.js",
-      "line": 857,
+      "line": 861,
       "column": 19,
-      "offset": 54726,
+      "offset": 54937,
       "function": "renderLifeMemories",
       "routes": [
         "memories",
@@ -132452,9 +132452,9 @@
     {
       "kind": "finite-literal-map",
       "file": "public/engine-ui.js",
-      "line": 890,
+      "line": 894,
       "column": 296,
-      "offset": 58091,
+      "offset": 58302,
       "function": "renderRoleMemories",
       "routes": [
         "memories",
@@ -132477,9 +132477,9 @@
     {
       "kind": "finite-literal-map",
       "file": "public/engine-ui.js",
-      "line": 908,
+      "line": 912,
       "column": 80,
-      "offset": 60508,
+      "offset": 60719,
       "function": "renderRoleMemories",
       "routes": [
         "memories",
@@ -132506,9 +132506,9 @@
     {
       "kind": "finite-literal-map",
       "file": "public/engine-ui.js",
-      "line": 987,
+      "line": 991,
       "column": 96,
-      "offset": 67078,
+      "offset": 67289,
       "function": "editModel",
       "routes": [
         "engine-home",
@@ -132546,9 +132546,9 @@
     {
       "kind": "finite-literal-map",
       "file": "public/engine-ui.js",
-      "line": 1018,
+      "line": 1022,
       "column": 50,
-      "offset": 70637,
+      "offset": 70848,
       "function": "editModel",
       "routes": [
         "engine-home",
@@ -132571,9 +132571,9 @@
     {
       "kind": "finite-literal-map",
       "file": "public/engine-ui.js",
-      "line": 1504,
+      "line": 1511,
       "column": 28,
-      "offset": 96560,
+      "offset": 96991,
       "function": "impForm.onsubmit",
       "routes": [
         "engine-home",
@@ -133381,7 +133381,7 @@
       "file": "src/web/app/settings-pages.js",
       "line": 808,
       "column": 95,
-      "offset": 62680,
+      "offset": 62679,
       "function": "editProfileGender",
       "routes": [
         "settings",
@@ -134755,8 +134755,8 @@
     },
     {
       "file": "public/chat-readiness.js",
-      "bytes": 5306,
-      "sha256": "b3824ca9cef2bfd52038e07da9dd33fa95855326e7f9f70edb7978b959c46e79",
+      "bytes": 5305,
+      "sha256": "2cfdcb3277e8c70a0f58bd7b883cac7865eb6f7ea14c1b42df9f5668583121fb",
       "records": 0
     },
     {
@@ -134845,8 +134845,8 @@
     },
     {
       "file": "public/engine-ui.js",
-      "bytes": 130382,
-      "sha256": "3efbd3e31421cd3e17421535c28d7ab018fe844e149eab436f319bc797032d76",
+      "bytes": 130813,
+      "sha256": "537e8439b4af3d730f3b21bdad579f90b47c4dc7e8b37c48dded6a0db34186dd",
       "records": 297
     },
     {
@@ -135229,8 +135229,8 @@
     },
     {
       "file": "public/waterdrop-chat.css",
-      "bytes": 50300,
-      "sha256": "87623af9d54556a4a49b8090cb9707a06d19d222dfbccbb64f4810d9b16175f9",
+      "bytes": 50261,
+      "sha256": "856d655f59d3d47b8d96ea597bfdf8584fe0c7be65baecc36ccca9575e09496b",
       "records": 0
     },
     {
@@ -135289,8 +135289,8 @@
     },
     {
       "file": "src/web/app/settings-pages.js",
-      "bytes": 88529,
-      "sha256": "ae06b35bfd8ded851ebd2fea4e4d15cad19ff56e82a2f7cd5b1e3e5bf2e3cfb1",
+      "bytes": 88528,
+      "sha256": "f7984ef40c3e475645077db8ee493f71764c904af70866be82400160e7720888",
       "records": 368
     },
     {

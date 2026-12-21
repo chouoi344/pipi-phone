@@ -37,12 +37,12 @@
 | 高 · 应用图形 | [fake-world 固定版气泡](https://github.com/LiangNiang/fake-world/blob/de336cfc469772bccdf00ef1f91bfbf8d3953d08/packages/web/src/assets/wechat.svg#L2) 与 `public/icons/pipi.svg:28`、安卓 `ic_launcher_foreground.xml:4`、`ic_first_connection_chat.xml:10` 的路径一致。旧目录已移除 | 获取覆盖该用途的授权，或从独立草图重做，同步核对 PWA、iOS、安卓自适应图标、首次连接、通知、气泡、固定快捷方式和内嵌 chatMark。三张 PNG 及通知轮廓高度相似，单列为线索。图形是否受保护另判 |
 | 高 · 旧前端改编 | 历史明确记录导航、列表、消息、表情面板、朋友圈、钱包改编。钱包行模板与旧本地实现相同，部分评论样式也延续 | 逐块区分功能要求、公用几何、独立实现与原表达。保留许可证或以独立规格和测试重写需替换部分。不凭单行相似要求整页重做 |
 | 高 · 生活引擎 | [上游固定版与分组件说明](https://github.com/chouoi344/astrbot_plugin_life/blob/43003a9796acbdefeade677ce169fc97a262da44/NOTICE)及 `lib/engine/schedule-weather.cjs:1` 的改编说明。日程提示词最长连续 109 字符相同，生图人物提示词 58 字符。主动聊天、分享与语音存在相同正则 | 日程、衣橱、主动聊天、生图、分享按具体来源分别复核。语音子模块单独保留 MIT。接口字段、常用正则和相同功能不能单独证明权属。无须据此认定整套 Python 插件已被引入 |
-| 高 · 生图二级来源 | [生图 NOTICE](https://github.com/chouoi344/astrbot_plugin_life/blob/43003a9796acbdefeade677ce169fc97a262da44/components/photo/NOTICE.md)提到对其他插件的联动授权。[参考版本](https://github.com/muyouzhi6/astrbot_plugin_gitee_aiimg/blob/be729e255e6e2df432a9727f7d269ab4cee34496/core/face_lock.py#L21-L26)与本地 `photo-core.cjs:135、142` 有 22 和 12 字符重合 | 核实对应授权是否覆盖本产品和再分发，或重新撰写有关提示词。重合片段有嵌套，尚不能确定直接来源或复制方向 |
+| 生图二级来源（历史） | 早期审计记录过提示词重合，插件间联动未提供对本项目的授权凭据 | 现行提示词、参考图编排、尺寸选择和拍摄执行已按本项目需求独立重写。旧数据仅作格式兼容，见[生图说明](../../legal/common/life-photo-NOTICE.md) |
 | 高 · 皮肤及图标 | 水滴背景 `public/icons/waterdrop-sakura.webp` 与基线不同，缺原始来源。新增 coin-filled、favorites、games、moment 未在本轮库中匹配。另有 8 枚历史小图标、两张表情合图及自绘图集 | 补原图、创作文件、来源或采购条款和适用范围。表情合图保存逐项输入版本与转换记录。4 枚自绘图形 channels、live、public-account、service-account 的原 GPL 文件头变为项目名，图形正文未变。核清后使用有效许可标识 |
 | 对外使用前 · 数据 | [Open-Meteo 数据许可](https://open-meteo.com/en/license)与[托管 API 条款](https://open-meteo.com/en/terms)各自适用。免费接口限非商业使用。当前代码直连免费天气和地名接口 | 付费代搭建与商业托管要按实际调用方和用途区分。商业调用需另获服务许可、改用合适的数据源或停用该接口。未购买服务或改动用户开关 |
 | 对外使用前 · 节气与品牌 | [香港天文台声明](https://www.hko.gov.hk/sc/readme/readme.htm)及[非商业使用条件](https://www.hko.gov.hk/sc/appweb/applink.htm)。2025 至 2030 年节气参考表格。旧版服务商品牌目录已移除 | 分清日期事实与表格表达。涉及商业转载时确认条件，或独立计算并交叉校验。单独核对品牌、背景及界面参照授权，避免暗示厂商背书 |
 
-[图片与图标逐件表](前端图片与图标.csv)覆盖 public 下 107 份图片。与现有隔离 APK 核对，SVG 统一换行后全部一致。其中 WeUI 66 份、MDI 6 份、Lucide 10 份，包含原件与显示版。路径相同只说明几何一致。现有 16 份原生图标清单的原始 Git blob 和显示路径均匹配。另做内嵌 SVG、安卓图形与文本对照，三个固定上游 439 个代码文件对本地 248 个文件，复核了 624 个片段位置。大量是公共样式，不能当成 624 个问题。详见[图形和代码来源证据](../../artifacts/audit-local/licenses/provenance/来源核查.md)。
+[图片与图标逐件表](前端图片与图标.csv)已补记 9 枚替换图标和音色仓库的 9 处内嵌图形。现行素材按 [SHA-256 台账](visual-assets.json) 核验。以下统计保留历史快照，当时覆盖 public 下 107 份图片。与现有隔离 APK 核对，SVG 统一换行后全部一致。其中 WeUI 66 份、MDI 6 份、Lucide 10 份，包含原件与显示版。路径相同只说明几何一致。现有 16 份原生图标清单的原始 Git blob 和显示路径均匹配。另做内嵌 SVG、安卓图形与文本对照，三个固定上游 439 个代码文件对本地 248 个文件，复核了 624 个片段位置。大量是公共样式，不能当成 624 个问题。详见[图形和代码来源证据](../../artifacts/audit-local/licenses/provenance/来源核查.md)。
 
 ## 本轮处理和验证
 

@@ -102,7 +102,7 @@ test('scene and food never infer a visible role, and generic edits only use supp
     const [shot]=Core.buildShotPrompts({...base,kind,rawPrompt:'我端着餐盘，镜子里的衣柜旁边有花。'});
     assert.deepEqual(shot.references,[]);
     assert.equal(shot.roleInFrame,false);
-    assert.doesNotMatch(shot.prompt,/固定外貌|日程衣服|日程心情|参考图用途/);
+    assert.doesNotMatch(shot.prompt,/固定外貌|日程衣服|日程心情|【随附图片】/);
     const [continued]=Core.buildShotPrompts({...base,kind,mode:'edit',sourceImage:'old',rawPrompt:'换个角度'});
     assert.deepEqual(continued.references,['old']);
     assert.doesNotMatch(continued.prompt,/人物身份|日程衣服|日程心情|日程地点/);
@@ -129,8 +129,8 @@ test('explicit empty frame prevents role references and overrides a conflicting 
       assert.deepEqual(shot.references,[]);
       assert.deepEqual(shot.spec,{angle:'俯拍'});
       assert.match(shot.prompt,/窗外雨景/);
-      assert.match(shot.prompt,/保持同一主体与环境/);
-      assert.doesNotMatch(shot.prompt,/固定外貌|日程衣服|表情|对镜自拍|参考图用途/);
+      assert.match(shot.prompt,/各张的主体和地点连续/);
+      assert.doesNotMatch(shot.prompt,/固定外貌|日程衣服|表情|对镜自拍|【随附图片】/);
     }
   }
 });
@@ -144,8 +144,8 @@ test('portrait uses one candid-photo baseline and filters AI studio style and te
   });
   assert.equal(shot.prompt.split(Core.SELFIE_STYLE).length,2);
   assert.ok(shot.prompt.includes('用户原话：'+userText));
-  assert.match(shot.prompt,/脸部参考图只用来认长相/);
-  assert.match(shot.prompt,/身份参考图不决定打光、构图、画风和修饰效果/);
+  assert.match(shot.prompt,/提供角色的脸型、五官比例和相对位置/);
+  assert.match(shot.prompt,/光线和风格由拍摄要求决定/);
   assert.match(shot.prompt,/站在窗边，背景是旧书柜/);
   assert.doesNotMatch(shot.prompt,/手机前置|影棚式布光|柔光箱|明显美颜|肤光滑无瑕|电影级调色|轻轻回眸|约45度|同一机位|固定的姿势/);
   assert.deepEqual(shot.spec,{capture:'把手机固定在桌上',framing:'半身',angle:'自然平视',action:'把书放下',expression:'眼神放松'});

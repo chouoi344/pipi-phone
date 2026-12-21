@@ -134,7 +134,7 @@ test('preset diagnostics name the import endpoint but hide the preset id and ima
  for(const [path,expected] of [
   ['/api/preset-market/builtin/import','/api/preset-market/builtin/import'],
   ['/api/preset-market/builtin/profile','/api/preset-market/builtin/:id'],
-  ['/api/preset-market/builtin/gege/avatar.jpg','/api/preset-market/builtin/:id/:id'],
+  ['/api/preset-market/builtin/sample-card/avatar.jpg','/api/preset-market/builtin/:id/:id'],
   ['/api/messages/builtin','/api/messages/:id']
  ])assert.equal(f.controller.record('request',{path:path+'?key=PRIVATE#TOKEN'}).path,expected);
  f.controller.stop();

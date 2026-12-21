@@ -8,7 +8,7 @@
 
 网页版本 **v0.16.3** · 安卓 App **0.1.32**（安装编号 34） · Node.js 24+ · [AGPL-3.0-only](LICENSE)
 
-[下载安卓 App 0.1.30](https://github.com/chouoi344/pipi-phone/releases/download/android-v0.1.30/pipi-phone-android-0.1.30-32.apk) · [快速开始](#快速开始) · [安装与升级](INSTALL.zh-CN.md) · [使用说明](docs/USAGE.zh-CN.md) · [更新记录](CHANGELOG.md) · [问题反馈](https://github.com/chouoi344/pipi-phone/issues)
+[查看最新正式发布及附件](https://github.com/chouoi344/pipi-phone/releases/latest) · [快速开始](#快速开始) · [安装与升级](INSTALL.zh-CN.md) · [使用说明](docs/USAGE.zh-CN.md) · [更新记录](CHANGELOG.md) · [问题反馈](https://github.com/chouoi344/pipi-phone/issues)
 
 </div>
 

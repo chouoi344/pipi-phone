@@ -51,8 +51,8 @@ test('creating from a persona retains the submission until confirmed, then start
 });
 test('local market renders before remote fetch, preserves original excerpt and opens only the linked id',async()=>{
   const f=fixture(),render=()=>f.ui.render('role-personas');
-  const image='/api/preset-market/builtin/gege/avatar.jpg?v=0123456789abcdef';
-  const item={id:'gege',name:'哥哥',city:'天行市',snippet:'# 身份与关系 <原文>',avatar:image,faceReferences:[image,image,image],bodyReferences:[],personaId:'p1',linked:true};
+  const image='/api/preset-market/builtin/sample-card/avatar.jpg?v=0123456789abcdef';
+  const item={id:'sample-card',name:'书店店员',city:'春城',snippet:'# 身份与关系 <原文>',avatar:image,faceReferences:[image,image,image],bodyReferences:[],personaId:'p1',linked:true};
   let finish;
   f.bridge.api=async url=>url.includes('scope=builtin')?{configured:true,builtins:[item]}:new Promise(r=>{finish=r;});
   f.clickCard('tab-market');await new Promise(resolve=>setImmediate(resolve));
@@ -61,17 +61,17 @@ test('local market renders before remote fetch, preserves original excerpt and o
   assert.match(render(),/已导入/);
   finish({configured:true,items:[],error:'远程超时'});await new Promise(resolve=>setImmediate(resolve));
   assert.doesNotMatch(render(),/加载失败|未连接|还没有连接|远程超时|本步说明/);
-  f.clickCard('builtin-import','gege');
+  f.clickCard('builtin-import','sample-card');
   assert.deepEqual(f.calls.at(-1).view,['role-persona-detail','p1']);
   f.state.rolePersonas=[];assert.doesNotMatch(render(),/已导入/);assert.match(render(),/>导入<\/button>/);
 });
 test('a delayed import cannot reopen a persona after leaving the market',async()=>{
-  const f=fixture(),item={id:'gege',name:'哥哥',city:'天行市',snippet:'原文',faceReferences:[],bodyReferences:[]};
+  const f=fixture(),item={id:'sample-card',name:'书店店员',city:'春城',snippet:'原文',faceReferences:[],bodyReferences:[]};
   f.view.dataset={route:'role-personas',pageKey:'market'};
   let done;
   f.bridge.api=async url=>url.includes('scope=builtin')?{configured:false,builtins:[item]}:new Promise(resolve=>{done=resolve;});
   f.clickCard('tab-market');await new Promise(resolve=>setImmediate(resolve));
-  f.clickCard('builtin-import','gege');
+  f.clickCard('builtin-import','sample-card');
   // A retained view in the navigation stack still has its original pageKey.
   f.document.querySelector=()=>({dataset:{route:'discover',pageKey:'discover'}});
   done({created:false,personaId:'p1'});await new Promise(resolve=>setImmediate(resolve));

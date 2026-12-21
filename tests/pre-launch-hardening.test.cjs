@@ -96,7 +96,7 @@ test('on-demand turn_context stays slim for ordinary chat, strips legacy face-lo
   const at=Date.parse('2026-12-09T10:00:00Z');
   state.wallet.roleBalances[roleId]=88800;
   state.moments.push({id:'old-moment',authorId:roleId,visibility:'all',content:'三天前的旧朋友圈',comments:[],images:[],createdAt:at-72*3600000});
-  state.engine.data.actions.roleMedia=[{id:'med-1',roleId,prompt:'严格保持参考图1中同一人物的身份识别特征，五官一致，自然光影。具体画面（模型补充）：阳台晒太阳喝咖啡'}];
+  state.engine.data.actions.roleMedia=[{id:'med-1',roleId,prompt:'严格保持参考图1中人物特征\n具体画面（模型补充）：阳台晒太阳喝咖啡\n再次强调：人物的脸必须与旧样图一致'}];
   state.engine.data.selfie={photos:{[roleId]:[{id:'ph-1',kind:'selfie',brief:'窗边自拍',groupId:'g1',photoIndex:1,groupCount:1}]}};
   R.apply(state,'selfie',{enabled:true});
   Schedule.saveSettings(state,roleId,{enabled:true,injectIntoChat:true});

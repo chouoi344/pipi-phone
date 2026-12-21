@@ -1,6 +1,6 @@
 # 全站 UI 元素与新皮肤验收总清单
 
-源码版本：0.16.3。生成时间：2026-12-21T00:19:08.539Z。本文件与同名 JSON 由 docs/skin-coverage/build-ui-registry.cjs 只读提取生成。
+源码版本：0.16.3。生成时间：2026-12-21T02:20:53.112Z。本文件与同名 JSON 由 docs/skin-coverage/build-ui-registry.cjs 只读提取生成。
 
 这是一份静态源码实例清单。每个模板节点、弹层调用、控件辅助函数调用、图标资源与引用都有独立 ID 和精确行列；循环列表记录模板及数据展开规则，不能把会随好友/消息数量变化的页面写成固定 DOM 总数。这里的数量可复算，静态列入清单不代表手机画面已经通过验收。
 
@@ -309,32 +309,32 @@
 | OVL-00075 | L1 | openNestedPage / title | sheet / global/shared | #overlay | public/classic-entries.js:9:17 |
 | OVL-00076 | L1 | openModal / title | sheet / global/shared | #overlay | public/classic-entries.js:10:10 |
 | OVL-00077 | L3 | toast / error.message | task / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:126:68 |
-| OVL-00078 | L3 | toast / 设置已保存 | form.onsubmit / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:616:11 |
-| OVL-00079 | L3 | toast / 设置已保存 | form.onsubmit / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:672:11 |
-| OVL-00080 | L3 | openPage / id?'服务商':'添加其他服务商' | editSource / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:943:5 |
-| OVL-00081 | L3 | toast / 服务商已保存，可获取模型 | editSource / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:943:864 |
-| OVL-00082 | L3 | toast / 模型已保存 | editModel / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1030:37 |
-| OVL-00083 | L3 | toast / info.warning | refreshMetadata / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1079:25 |
-| OVL-00084 | L3 | toast / 设置已保存 | form.onsubmit / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1128:11 |
-| OVL-00085 | L3 | toast / 设置已保存 | moduleForm.onsubmit / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1222:22 |
-| OVL-00086 | L3 | confirmDialog / 移除这张表情？ | control.onclick / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:1251:7 |
-| OVL-00087 | L3 | toast / action==='remove'?'已移除参考图':action==='primary'?'已设为主图':'参考图已上传' | updateReference / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1298:9 |
-| OVL-00088 | L3 | confirmDialog / 移除这张参考图？ | remove / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:1318:24 |
-| OVL-00089 | L3 | actionSheet / (key==='faceReferences'?'脸部参考图':'全身身材图')+' · 第'+(Number(index)+1)+'张' | btn.onclick / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:1325:9 |
-| OVL-00090 | L3 | actionSheet / 选择月份 | moreMonths.onclick / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:1352:9 |
-| OVL-00091 | L3 | toast / 已恢复到当前记忆 | btn.onclick / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1360:64 |
-| OVL-00092 | L3 | openModal / 编辑记忆 | btn.onclick / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:1377:7 |
-| OVL-00093 | L3 | toast / 记忆已更新 | btn.onclick / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1380:83 |
-| OVL-00094 | L3 | confirmDialog / 删除这条记忆？ | btn.onclick / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:1383:76 |
-| OVL-00095 | L3 | actionSheet / 记忆管理 | manage.onclick / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:1428:34 |
-| OVL-00096 | L3 | toast / ˋ已成功导入 ${res.result.importedCount} 条记忆ˋ+(res.result.skippedDuplicateCount?ˋ（跳过重复 ${res.result.skippedDuplicateCount} 条）ˋ:'') | impForm.onsubmit / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1518:7 |
-| OVL-00097 | L3 | openPage / 我的表情包库 | addRoleStickers / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:1524:5 |
-| OVL-00098 | L3 | toast / res.added?.length?ˋ已提炼 ${res.added.length} 条新记忆ˋ:'暂未发现新的重要记忆' | action / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1564:166 |
-| OVL-00099 | L3 | toast / res.archivedCount?(decayOn?ˋ已合并整理 ${res.archivedCount} 条重复或久未提及的小事ˋ:ˋ已合并去重 ${res.archivedCount} 条重复记忆ˋ):'当前记忆库已经很整洁了' | action / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1570:7 |
-| OVL-00100 | L3 | openModal / 添加记忆 | action / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:1575:7 |
-| OVL-00101 | L3 | toast / res.card.locked?'已保存并锁定记忆':'记忆已保存' | action / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1579:83 |
-| OVL-00102 | L3 | toast / count?'已开始下载 '+count+' 条记忆':'记忆备份已开始下载' | action / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1590:53 |
-| OVL-00103 | L3 | actionSheet / 选择时区 | pickTimezone / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:1597:5 |
+| OVL-00078 | L3 | toast / 设置已保存 | form.onsubmit / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:620:11 |
+| OVL-00079 | L3 | toast / 设置已保存 | form.onsubmit / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:676:11 |
+| OVL-00080 | L3 | openPage / id?'服务商':'添加其他服务商' | editSource / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:947:5 |
+| OVL-00081 | L3 | toast / 服务商已保存，可获取模型 | editSource / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:947:864 |
+| OVL-00082 | L3 | toast / 模型已保存 | editModel / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1034:37 |
+| OVL-00083 | L3 | toast / info.warning | refreshMetadata / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1083:25 |
+| OVL-00084 | L3 | toast / 设置已保存 | form.onsubmit / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1132:11 |
+| OVL-00085 | L3 | toast / 设置已保存 | moduleForm.onsubmit / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1229:22 |
+| OVL-00086 | L3 | confirmDialog / 移除这张表情？ | control.onclick / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:1258:7 |
+| OVL-00087 | L3 | toast / action==='remove'?'已移除参考图':action==='primary'?'已设为主图':'参考图已上传' | updateReference / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1305:9 |
+| OVL-00088 | L3 | confirmDialog / 移除这张参考图？ | remove / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:1325:24 |
+| OVL-00089 | L3 | actionSheet / (key==='faceReferences'?'脸部参考图':'全身身材图')+' · 第'+(Number(index)+1)+'张' | btn.onclick / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:1332:9 |
+| OVL-00090 | L3 | actionSheet / 选择月份 | moreMonths.onclick / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:1359:9 |
+| OVL-00091 | L3 | toast / 已恢复到当前记忆 | btn.onclick / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1367:64 |
+| OVL-00092 | L3 | openModal / 编辑记忆 | btn.onclick / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:1384:7 |
+| OVL-00093 | L3 | toast / 记忆已更新 | btn.onclick / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1387:83 |
+| OVL-00094 | L3 | confirmDialog / 删除这条记忆？ | btn.onclick / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:1390:76 |
+| OVL-00095 | L3 | actionSheet / 记忆管理 | manage.onclick / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:1435:34 |
+| OVL-00096 | L3 | toast / ˋ已成功导入 ${res.result.importedCount} 条记忆ˋ+(res.result.skippedDuplicateCount?ˋ（跳过重复 ${res.result.skippedDuplicateCount} 条）ˋ:'') | impForm.onsubmit / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1525:7 |
+| OVL-00097 | L3 | openPage / 我的表情包库 | addRoleStickers / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:1531:5 |
+| OVL-00098 | L3 | toast / res.added?.length?ˋ已提炼 ${res.added.length} 条新记忆ˋ:'暂未发现新的重要记忆' | action / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1571:166 |
+| OVL-00099 | L3 | toast / res.archivedCount?(decayOn?ˋ已合并整理 ${res.archivedCount} 条重复或久未提及的小事ˋ:ˋ已合并去重 ${res.archivedCount} 条重复记忆ˋ):'当前记忆库已经很整洁了' | action / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1577:7 |
+| OVL-00100 | L3 | openModal / 添加记忆 | action / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:1582:7 |
+| OVL-00101 | L3 | toast / res.card.locked?'已保存并锁定记忆':'记忆已保存' | action / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1586:83 |
+| OVL-00102 | L3 | toast / count?'已开始下载 '+count+' 条记忆':'记忆备份已开始下载' | action / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #toast | public/engine-ui.js:1597:53 |
+| OVL-00103 | L3 | actionSheet / 选择时区 | pickTimezone / engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories | #overlay | public/engine-ui.js:1604:5 |
 | OVL-00104 | L3 | openPage / title | page / moments, moment-album, ledger, wallet, favorites, services | #overlay | public/features.js:31:49 |
 | OVL-00105 | L4 | toast / text \|\| '此功能暂未开放' | unavailable / moments, moment-album, ledger, wallet, favorites, services | #toast | public/features.js:50:31 |
 | OVL-00106 | L4 | toast / error.message \|\| '操作失败，请稍后重试' | run / moments, ledger, favorites, moment-album | #toast | public/features.js:70:50 |
@@ -722,14 +722,14 @@
 | HLP-00154 | L3 | fnAdvDetails | 画风描述与进阶参数（比例、连拍张数） · renderKeys(advKeys) | engine-module, providers / renderFriendlyModule | public/engine-ui.js:458:21 |
 | HLP-00158 | L3 | fnAdvDetails | 进阶微调（停顿缓冲、最长等待秒数） · renderKeys(advKeys) | engine-module, providers / renderFriendlyModule | public/engine-ui.js:469:11 |
 | HLP-00160 | L3 | fnAdvDetails | 提醒规则与上限设置 · renderKeys(advKeys) | engine-module, providers / renderFriendlyModule | public/engine-ui.js:476:11 |
-| DOM-00351 | L3 | details | details.engine-details | engine-module, providers / renderModule | public/engine-ui.js:532:171 |
-| HLP-00167 | L3 | fnAdvDetails | 进阶微调（间隔分钟、上限、补充提示词） · advNumeric+advPrompt | engine-module, providers / renderOutreachSettings | public/engine-ui.js:563:11 |
-| HLP-00169 | L3 | fnAdvDetails | 进阶微调（作息浮动、小插曲、穿搭避重复） · adv | engine-module, providers / renderScheduleSettings | public/engine-ui.js:641:9 |
-| DOM-00384 | L3 | details | details.life-memory-card | memories, providers / renderLifeMemoryCard | public/engine-ui.js:799:13 |
-| DOM-00408 | L3 | div | div.lm-filters | memories, providers / renderLifeMemories | public/engine-ui.js:862:40 |
-| DOM-00427 | L3 | div | div.lm-filters | memories, providers / renderRoleMemories | public/engine-ui.js:890:252 |
-| DOM-00442 | L3 | div | div.engine-subtabs | memories, providers / renderRoleMemories | public/engine-ui.js:908:17 |
-| DOM-00462 | L3 | details | details.engine-details.model-parameters | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:994:129 |
+| DOM-00351 | L3 | details | details.engine-details | engine-module, providers / renderModule | public/engine-ui.js:536:171 |
+| HLP-00167 | L3 | fnAdvDetails | 进阶微调（间隔分钟、上限、补充提示词） · advNumeric+advPrompt | engine-module, providers / renderOutreachSettings | public/engine-ui.js:567:11 |
+| HLP-00169 | L3 | fnAdvDetails | 进阶微调（作息浮动、小插曲、穿搭避重复） · adv | engine-module, providers / renderScheduleSettings | public/engine-ui.js:645:9 |
+| DOM-00384 | L3 | details | details.life-memory-card | memories, providers / renderLifeMemoryCard | public/engine-ui.js:803:13 |
+| DOM-00408 | L3 | div | div.lm-filters | memories, providers / renderLifeMemories | public/engine-ui.js:866:40 |
+| DOM-00427 | L3 | div | div.lm-filters | memories, providers / renderRoleMemories | public/engine-ui.js:894:252 |
+| DOM-00442 | L3 | div | div.engine-subtabs | memories, providers / renderRoleMemories | public/engine-ui.js:912:17 |
+| DOM-00462 | L3 | details | details.engine-details.model-parameters | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:998:129 |
 | DOM-00481 | L4 | span | span.moment-album-tabs | moments, moment-album, ledger, wallet, favorites, services / bindMomentAlbum | public/features.js:162:24 |
 | DOM-00504 | L4 | details | details.moment-actions | moments, ledger, favorites, moment-album / postControls | public/features.js:292:13 |
 | DOM-00608 | L4 | div | div.redpacket-sticker-tabs | moments, moment-album, ledger, wallet, favorites, services / walletTransfer | public/features.js:1381:1036 |
@@ -907,49 +907,49 @@
 | DOM-00338 | L3 | primary / 保存设置 | button.primary-btn.weui-btn.weui-btn_primary | engine-module, providers / renderFriendlyModule | public/engine-ui.js:459:35 |
 | DOM-00341 | L3 | primary / 保存设置 | button.primary-btn.weui-btn.weui-btn_primary | engine-module, providers / renderFriendlyModule | public/engine-ui.js:470:35 |
 | DOM-00343 | L3 | primary / 保存设置 | button.primary-btn.weui-btn.weui-btn_primary | engine-module, providers / renderFriendlyModule | public/engine-ui.js:477:35 |
-| DOM-00347 | L3 | switch-button / 开启发语音功能 | input.switch.weui-switch[name="enabled"] | engine-module, providers / renderModule | public/engine-ui.js:506:9 |
-| DOM-00348 | L3 | primary / 保存设置 | button.primary | engine-module, providers / renderModule | public/engine-ui.js:508:34 |
-| DOM-00352 | L3 | other / 专业微调（不懂无需修改） | summary | engine-module, providers / renderModule | public/engine-ui.js:532:203 |
-| DOM-00353 | L3 | primary / 保存设置 | button.primary-btn.weui-btn.weui-btn_primary | engine-module, providers / renderModule | public/engine-ui.js:532:260 |
-| DOM-00354 | L3 | switch-button /  | input.switch.weui-switch | engine-module, providers / toggle | public/engine-ui.js:542:57 |
-| DOM-00365 | L3 | primary / 保存设置 | button.primary-btn.weui-btn.weui-btn_primary | engine-module, providers / renderOutreachSettings | public/engine-ui.js:565:33 |
-| DOM-00366 | L3 | switch-button /  | input.switch.weui-switch | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / renderRow | public/engine-ui.js:632:11 |
-| DOM-00372 | L3 | primary / 保存设置 | button.primary-btn.weui-btn.weui-btn_primary | engine-module, providers / renderScheduleSettings | public/engine-ui.js:642:42 |
-| DOM-00375 | L3 | other / 设为主图 | button | providers / renderRefSlots | public/engine-ui.js:685:216 |
-| DOM-00376 | L3 | danger / 删除 | button.danger | providers / renderRefSlots | public/engine-ui.js:685:294 |
-| DOM-00377 | L3 | other / {动态} | button.ref-slot-add | providers / renderRefSlots | public/engine-ui.js:687:37 |
-| DOM-00379 | L3 | other / EXPR    EXPR    EXPR               ，管理 | button.ref-inline-thumb | providers / renderRoleReferences | public/engine-ui.js:698:199 |
-| DOM-00381 | L3 | other / 上传EXPR | button.ref-inline-add | providers / renderRoleReferences | public/engine-ui.js:698:443 |
-| DOM-00385 | L3 | other / {动态} | summary | memories, providers / renderLifeMemoryCard | public/engine-ui.js:800:7 |
-| DOM-00388 | L3 | other / 恢复记忆 | button | memories, providers / renderLifeMemoryCard | public/engine-ui.js:805:38 |
-| DOM-00389 | L3 | other / 编辑 | button | memories, providers / renderLifeMemoryCard | public/engine-ui.js:806:9 |
-| DOM-00390 | L3 | other / {动态} | button | memories, providers / renderLifeMemoryCard | public/engine-ui.js:807:9 |
-| DOM-00391 | L3 | danger / 删除 | button.danger | memories, providers / renderLifeMemoryCard | public/engine-ui.js:808:9 |
-| DOM-00392 | L3 | other / {动态} | button | memories, providers / renderMemoryMonths | public/engine-ui.js:821:8 |
-| DOM-00394 | L3 | other / 重新读取 | #lm-retry | memories, providers / renderLifeMemoryResults | public/engine-ui.js:828:97 |
-| DOM-00396 | L3 | other / 更多月份 | button | memories, providers / renderLifeMemoryResults | public/engine-ui.js:838:38 |
-| DOM-00398 | L3 | other / 上页 | button | memories, providers / renderLifeMemoryResults | public/engine-ui.js:841:11 |
-| DOM-00399 | L3 | other / 下页 | button | memories, providers / renderLifeMemoryResults | public/engine-ui.js:843:11 |
-| DOM-00402 | L3 | other / {动态} | button | memories, providers / renderLifeMemories | public/engine-ui.js:857:77 |
-| DOM-00404 | L3 | other / {动态}添加记忆 | button.life-memory-add[data-engine-action="lm-add-memory"] | memories, providers / renderLifeMemories | public/engine-ui.js:860:55 |
-| DOM-00407 | L3 | other / 搜索 | button | memories, providers / renderLifeMemories | public/engine-ui.js:861:198 |
-| DOM-00409 | L3 | other / 管理 | button | memories, providers / renderLifeMemories | public/engine-ui.js:862:98 |
-| DOM-00411 | L3 | other / 重新读取 | #lm-retry | memories, providers / renderMemoryCards | public/engine-ui.js:875:94 |
-| DOM-00414 | L3 | other / {动态} | button.lm-lock-btn | memories, providers / renderMemoryCards | public/engine-ui.js:876:242 |
-| DOM-00417 | L3 | other / 恢复记忆 | button | memories, providers / renderMemoryCards | public/engine-ui.js:876:628 |
-| DOM-00418 | L3 | other / 编辑 | button | memories, providers / renderMemoryCards | public/engine-ui.js:876:697 |
-| DOM-00419 | L3 | danger / 删除 | button.danger | memories, providers / renderMemoryCards | public/engine-ui.js:876:758 |
-| DOM-00426 | L3 | other / 搜索 | button | memories, providers / renderRoleMemories | public/engine-ui.js:890:187 |
-| DOM-00428 | L3 | other / {动态} | button | memories, providers / renderRoleMemories | public/engine-ui.js:890:352 |
-| DOM-00430 | L3 | primary / 测试回忆 | button.primary-btn.weui-btn.weui-btn_primary | memories, providers / renderRoleMemories | public/engine-ui.js:893:159 |
-| DOM-00437 | L3 | primary / 导入勾选分组到当前角色 | button.primary-btn.weui-btn.weui-btn_primary | memories, providers / renderRoleMemories | public/engine-ui.js:900:311 |
-| DOM-00441 | L3 | other / {动态}共同记忆 | button | memories, providers / renderRoleMemories | public/engine-ui.js:905:45 |
-| DOM-00443 | L3 | other / {动态} | button | memories, providers / renderRoleMemories | public/engine-ui.js:908:156 |
-| DOM-00444 | L3 | icon / 添加记忆 | button.icon-btn[data-engine-action="lm-add-memory"] | memories, providers / renderRoleMemories | public/engine-ui.js:909:41 |
-| DOM-00445 | L3 | other / EXPR | button.add-sticker[data-engine-action="add-role-sticker"] | providers / renderStickers | public/engine-ui.js:918:20 |
-| DOM-00446 | L3 | other / EXPR                  表情：EXPR | button | providers / renderStickers | public/engine-ui.js:921:15 |
-| DOM-00449 | L3 | other / {动态} | button | providers / renderStickers | public/engine-ui.js:925:104 |
-| DOM-00463 | L3 | other /  | summary | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:994:178 |
+| DOM-00347 | L3 | switch-button / 开启发语音功能 | input.switch.weui-switch[name="enabled"] | engine-module, providers / renderModule | public/engine-ui.js:510:9 |
+| DOM-00348 | L3 | primary / 保存设置 | button.primary | engine-module, providers / renderModule | public/engine-ui.js:512:34 |
+| DOM-00352 | L3 | other / 专业微调（不懂无需修改） | summary | engine-module, providers / renderModule | public/engine-ui.js:536:203 |
+| DOM-00353 | L3 | primary / 保存设置 | button.primary-btn.weui-btn.weui-btn_primary | engine-module, providers / renderModule | public/engine-ui.js:536:260 |
+| DOM-00354 | L3 | switch-button /  | input.switch.weui-switch | engine-module, providers / toggle | public/engine-ui.js:546:57 |
+| DOM-00365 | L3 | primary / 保存设置 | button.primary-btn.weui-btn.weui-btn_primary | engine-module, providers / renderOutreachSettings | public/engine-ui.js:569:33 |
+| DOM-00366 | L3 | switch-button /  | input.switch.weui-switch | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / renderRow | public/engine-ui.js:636:11 |
+| DOM-00372 | L3 | primary / 保存设置 | button.primary-btn.weui-btn.weui-btn_primary | engine-module, providers / renderScheduleSettings | public/engine-ui.js:646:42 |
+| DOM-00375 | L3 | other / 设为主图 | button | providers / renderRefSlots | public/engine-ui.js:689:216 |
+| DOM-00376 | L3 | danger / 删除 | button.danger | providers / renderRefSlots | public/engine-ui.js:689:294 |
+| DOM-00377 | L3 | other / {动态} | button.ref-slot-add | providers / renderRefSlots | public/engine-ui.js:691:37 |
+| DOM-00379 | L3 | other / EXPR    EXPR    EXPR               ，管理 | button.ref-inline-thumb | providers / renderRoleReferences | public/engine-ui.js:702:199 |
+| DOM-00381 | L3 | other / 上传EXPR | button.ref-inline-add | providers / renderRoleReferences | public/engine-ui.js:702:443 |
+| DOM-00385 | L3 | other / {动态} | summary | memories, providers / renderLifeMemoryCard | public/engine-ui.js:804:7 |
+| DOM-00388 | L3 | other / 恢复记忆 | button | memories, providers / renderLifeMemoryCard | public/engine-ui.js:809:38 |
+| DOM-00389 | L3 | other / 编辑 | button | memories, providers / renderLifeMemoryCard | public/engine-ui.js:810:9 |
+| DOM-00390 | L3 | other / {动态} | button | memories, providers / renderLifeMemoryCard | public/engine-ui.js:811:9 |
+| DOM-00391 | L3 | danger / 删除 | button.danger | memories, providers / renderLifeMemoryCard | public/engine-ui.js:812:9 |
+| DOM-00392 | L3 | other / {动态} | button | memories, providers / renderMemoryMonths | public/engine-ui.js:825:8 |
+| DOM-00394 | L3 | other / 重新读取 | #lm-retry | memories, providers / renderLifeMemoryResults | public/engine-ui.js:832:97 |
+| DOM-00396 | L3 | other / 更多月份 | button | memories, providers / renderLifeMemoryResults | public/engine-ui.js:842:38 |
+| DOM-00398 | L3 | other / 上页 | button | memories, providers / renderLifeMemoryResults | public/engine-ui.js:845:11 |
+| DOM-00399 | L3 | other / 下页 | button | memories, providers / renderLifeMemoryResults | public/engine-ui.js:847:11 |
+| DOM-00402 | L3 | other / {动态} | button | memories, providers / renderLifeMemories | public/engine-ui.js:861:77 |
+| DOM-00404 | L3 | other / {动态}添加记忆 | button.life-memory-add[data-engine-action="lm-add-memory"] | memories, providers / renderLifeMemories | public/engine-ui.js:864:55 |
+| DOM-00407 | L3 | other / 搜索 | button | memories, providers / renderLifeMemories | public/engine-ui.js:865:198 |
+| DOM-00409 | L3 | other / 管理 | button | memories, providers / renderLifeMemories | public/engine-ui.js:866:98 |
+| DOM-00411 | L3 | other / 重新读取 | #lm-retry | memories, providers / renderMemoryCards | public/engine-ui.js:879:94 |
+| DOM-00414 | L3 | other / {动态} | button.lm-lock-btn | memories, providers / renderMemoryCards | public/engine-ui.js:880:242 |
+| DOM-00417 | L3 | other / 恢复记忆 | button | memories, providers / renderMemoryCards | public/engine-ui.js:880:628 |
+| DOM-00418 | L3 | other / 编辑 | button | memories, providers / renderMemoryCards | public/engine-ui.js:880:697 |
+| DOM-00419 | L3 | danger / 删除 | button.danger | memories, providers / renderMemoryCards | public/engine-ui.js:880:758 |
+| DOM-00426 | L3 | other / 搜索 | button | memories, providers / renderRoleMemories | public/engine-ui.js:894:187 |
+| DOM-00428 | L3 | other / {动态} | button | memories, providers / renderRoleMemories | public/engine-ui.js:894:352 |
+| DOM-00430 | L3 | primary / 测试回忆 | button.primary-btn.weui-btn.weui-btn_primary | memories, providers / renderRoleMemories | public/engine-ui.js:897:159 |
+| DOM-00437 | L3 | primary / 导入勾选分组到当前角色 | button.primary-btn.weui-btn.weui-btn_primary | memories, providers / renderRoleMemories | public/engine-ui.js:904:311 |
+| DOM-00441 | L3 | other / {动态}共同记忆 | button | memories, providers / renderRoleMemories | public/engine-ui.js:909:45 |
+| DOM-00443 | L3 | other / {动态} | button | memories, providers / renderRoleMemories | public/engine-ui.js:912:156 |
+| DOM-00444 | L3 | icon / 添加记忆 | button.icon-btn[data-engine-action="lm-add-memory"] | memories, providers / renderRoleMemories | public/engine-ui.js:913:41 |
+| DOM-00445 | L3 | other / EXPR | button.add-sticker[data-engine-action="add-role-sticker"] | providers / renderStickers | public/engine-ui.js:922:20 |
+| DOM-00446 | L3 | other / EXPR                  表情：EXPR | button | providers / renderStickers | public/engine-ui.js:925:15 |
+| DOM-00449 | L3 | other / {动态} | button | providers / renderStickers | public/engine-ui.js:929:104 |
+| DOM-00463 | L3 | other /  | summary | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:998:178 |
 | DOM-00471 | L4 | other / 查看EXPR                            的第EXPR        张照片 | button | moment-album, moments, ledger, favorites / albumPhotoButtons | public/features.js:111:52 |
 | DOM-00474 | L4 | other / 当前状态 | #moment-current-status | moment-album / renderMomentAlbum | public/features.js:116:93 |
 | DOM-00475 | L4 | other / 历史状态 | #moment-status-history | moment-album / renderMomentAlbum | public/features.js:116:311 |
@@ -1396,25 +1396,25 @@
 | DOM-00311 | L3 | textarea / EXPR | textarea | engine-module, providers / fnFieldRow | public/engine-ui.js:389:158 |
 | DOM-00312 | L3 | input:text / EXPR | input | engine-module, providers / fnFieldRow | public/engine-ui.js:391:156 |
 | DOM-00329 | L3 | input:hidden / detailPreset | input[name="detailPreset"] | engine-module, providers / renderFriendlyModule | public/engine-ui.js:437:9 |
-| DOM-00347 | L3 | input:checkbox / enabled | input.switch.weui-switch[name="enabled"] | engine-module, providers / renderModule | public/engine-ui.js:506:9 |
-| DOM-00349 | L3 | input:hidden / {动态}{动态} | input | engine-module, providers / controls | public/engine-ui.js:523:17 |
-| DOM-00354 | L3 | input:checkbox / EXPR | input.switch.weui-switch | engine-module, providers / toggle | public/engine-ui.js:542:57 |
-| DOM-00355 | L3 | input:text / EXPR | input | engine-module, providers / time | public/engine-ui.js:543:73 |
-| DOM-00356 | L3 | input:number / EXPR | input | engine-module, providers / renderOutreachSettings | public/engine-ui.js:545:120 |
-| DOM-00357 | L3 | textarea / EXPR | textarea | engine-module, providers / renderOutreachSettings | public/engine-ui.js:547:143 |
-| DOM-00366 | L3 | input:checkbox / EXPR | input.switch.weui-switch | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / renderRow | public/engine-ui.js:632:11 |
-| DOM-00367 | L3 | input:text / EXPR | input | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / renderRow | public/engine-ui.js:633:36 |
-| DOM-00378 | L3 | input:file /  | #ref-image-input | providers / renderRoleReferences | public/engine-ui.js:696:22 |
-| DOM-00406 | L3 | input:search / 搜索记忆 | #lm-search-input | memories, providers / renderLifeMemories | public/engine-ui.js:861:54 |
-| DOM-00425 | L3 | input:search / 搜索记忆 | #lm-search-input | memories, providers / renderRoleMemories | public/engine-ui.js:890:58 |
-| DOM-00431 | L3 | input:checkbox / importScope | input[name="importScope"] | memories, providers / renderRoleMemories | public/engine-ui.js:899:83 |
-| DOM-00436 | L3 | input:checkbox / includeArchived | input[name="includeArchived"] | memories, providers / renderRoleMemories | public/engine-ui.js:900:246 |
-| DOM-00439 | L3 | input:file /  | #lm-import-file | memories, providers / renderRoleMemories | public/engine-ui.js:902:195 |
-| DOM-00450 | L3 | input:checkbox / clearKey | input[name="clearKey"] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editSource | public/engine-ui.js:943:375 |
-| DOM-00452 | L3 | input:checkbox / capabilities | input[name="capabilities"] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:987:207 |
-| DOM-00457 | L3 | textarea / extraBody | textarea[name="extraBody"] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:991:120 |
-| DOM-00460 | L3 | input:hidden / model | input[name="model"] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:993:126 |
-| DOM-00465 | L3 | input:checkbox / stickerIds | input[name="stickerIds"] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / addRoleStickers | public/engine-ui.js:1526:75 |
+| DOM-00347 | L3 | input:checkbox / enabled | input.switch.weui-switch[name="enabled"] | engine-module, providers / renderModule | public/engine-ui.js:510:9 |
+| DOM-00349 | L3 | input:hidden / {动态}{动态} | input | engine-module, providers / controls | public/engine-ui.js:527:17 |
+| DOM-00354 | L3 | input:checkbox / EXPR | input.switch.weui-switch | engine-module, providers / toggle | public/engine-ui.js:546:57 |
+| DOM-00355 | L3 | input:text / EXPR | input | engine-module, providers / time | public/engine-ui.js:547:73 |
+| DOM-00356 | L3 | input:number / EXPR | input | engine-module, providers / renderOutreachSettings | public/engine-ui.js:549:120 |
+| DOM-00357 | L3 | textarea / EXPR | textarea | engine-module, providers / renderOutreachSettings | public/engine-ui.js:551:143 |
+| DOM-00366 | L3 | input:checkbox / EXPR | input.switch.weui-switch | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / renderRow | public/engine-ui.js:636:11 |
+| DOM-00367 | L3 | input:text / EXPR | input | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / renderRow | public/engine-ui.js:637:36 |
+| DOM-00378 | L3 | input:file /  | #ref-image-input | providers / renderRoleReferences | public/engine-ui.js:700:22 |
+| DOM-00406 | L3 | input:search / 搜索记忆 | #lm-search-input | memories, providers / renderLifeMemories | public/engine-ui.js:865:54 |
+| DOM-00425 | L3 | input:search / 搜索记忆 | #lm-search-input | memories, providers / renderRoleMemories | public/engine-ui.js:894:58 |
+| DOM-00431 | L3 | input:checkbox / importScope | input[name="importScope"] | memories, providers / renderRoleMemories | public/engine-ui.js:903:83 |
+| DOM-00436 | L3 | input:checkbox / includeArchived | input[name="includeArchived"] | memories, providers / renderRoleMemories | public/engine-ui.js:904:246 |
+| DOM-00439 | L3 | input:file /  | #lm-import-file | memories, providers / renderRoleMemories | public/engine-ui.js:906:195 |
+| DOM-00450 | L3 | input:checkbox / clearKey | input[name="clearKey"] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editSource | public/engine-ui.js:947:375 |
+| DOM-00452 | L3 | input:checkbox / capabilities | input[name="capabilities"] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:991:207 |
+| DOM-00457 | L3 | textarea / extraBody | textarea[name="extraBody"] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:995:120 |
+| DOM-00460 | L3 | input:hidden / model | input[name="model"] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:997:126 |
+| DOM-00465 | L3 | input:checkbox / stickerIds | input[name="stickerIds"] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / addRoleStickers | public/engine-ui.js:1533:75 |
 | DOM-00490 | L3 | input:search / 搜索我的朋友圈 | #moment-own-query | moments, moment-album, ledger, wallet, favorites, services / searchOwnMoments | public/features.js:182:125 |
 | DOM-00513 | L3 | input:checkbox / EXPR | input | moments, moment-album, ledger, wallet, favorites, services / pickMomentTags | public/features.js:421:323 |
 | DOM-00515 | L3 | input:search / 搜索朋友 | #moment-picker-query | moments, moment-album, ledger, wallet, favorites, services / pickMomentFriends | public/features.js:440:114 |
@@ -1624,12 +1624,12 @@
 | DOM-00306 | L3 | {动态} | span.field-help | engine-module, providers / renderSetting | public/engine-ui.js:343:373 |
 | DOM-00309 | L3 | {动态} | p.fn-row-hint | engine-module, providers / fnFieldRow | public/engine-ui.js:380:233 |
 | DOM-00335 | L3 | 旧设置为 {动态}张，实际最多拍 {动态}张。保存后会采用下方设置的整数。 | p.page-note | engine-module, providers / renderFriendlyModule | public/engine-ui.js:452:11 |
-| DOM-00451 | L3 | 模型能力 | p.field-label | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:987:63 |
-| DOM-00453 | L3 | 说明：语音条识别由「语音转文字 / 语音条理解」负责，此处「音频」仅表示对话模型原生支持音频输入。 | p.capability-note | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:987:374 |
-| DOM-00455 | L3 | {动态} | label.form-field | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:991:23 |
-| DOM-00456 | L3 | {动态} | span.field-label | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:991:49 |
-| DOM-00458 | L3 | 模型 ID | div.form-field | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:993:32 |
-| DOM-00459 | L3 | 模型 ID | span.field-label | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:993:56 |
+| DOM-00451 | L3 | 模型能力 | p.field-label | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:991:63 |
+| DOM-00453 | L3 | 说明：语音条识别由「语音转文字 / 语音条理解」负责，此处「音频」仅表示对话模型原生支持音频输入。 | p.capability-note | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:991:374 |
+| DOM-00455 | L3 | {动态} | label.form-field | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:995:23 |
+| DOM-00456 | L3 | {动态} | span.field-label | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:995:49 |
+| DOM-00458 | L3 | 模型 ID | div.form-field | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:997:32 |
+| DOM-00459 | L3 | 模型 ID | span.field-label | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:997:56 |
 | DOM-00534 | L4 | 使用该角色的人设和独立会话上下文，不读取现实账本。 | p.feature-note | moments, moment-album, ledger, wallet, favorites, services / generateMoment | public/features.js:581:251 |
 | DOM-00553 | L4 | 现实账本仅你可见 · 与虚拟钱包独立 | div.feature-bottom-note | ledger / renderLedger | public/features.js:1114:1650 |
 | DOM-00558 | L4 | 将把所选图片发送给当前视觉模型，可能产生模型用量。识别结果只生成草稿，确认后才会入账。 | p.feature-note | moments, moment-album, ledger, wallet, favorites, services / recognizeLedger | public/features.js:1133:169 |
@@ -1955,49 +1955,49 @@
 | HLP-00158 | L3 | collapsible / fnAdvDetails | 进阶微调（停顿缓冲、最长等待秒数） · renderKeys(advKeys) | engine-module, providers / renderFriendlyModule | public/engine-ui.js:469:11 |
 | HLP-00159 | L3 | surface / page | meta.title · intro+window.PipiReminders.renderOverview()+ˋ<form id="engine-module-form" data-module="scheduler" class="fn-module-form"> ${fnAdvDetails('提醒规则与上限设置',renderKeys(advKeys))} <div class="fn-save-wrap"><button type="submit" class="primary-btn weui-btn weui-btn_primary">保存设置</button></div> </form>ˋ | engine-module, providers / renderFriendlyModule | public/engine-ui.js:475:14 |
 | HLP-00160 | L3 | collapsible / fnAdvDetails | 提醒规则与上限设置 · renderKeys(advKeys) | engine-module, providers / renderFriendlyModule | public/engine-ui.js:476:11 |
-| HLP-00161 | L3 | surface / page | 发语音 · note(FN_META.voice.intro)+ˋ<form id="engine-module-form" data-module="voice" class="model-ui schedule-parameters pt-voice-form"> <fieldset ${ui.voiceSaving?'disabled':''}><section class="pt-settings-group"><label class="model-preference-row pt-voice-toggle"><span class="preference-copy"><strong>开启发语音功能</strong><small id="voice-model-hint">${ready?'当前发语音模型：'+esc(model.model):window.PipiModels.voiceSetupHint(ui.config.ai)}</small></span> <input type="checkbox" name="enabled" class="switch weui-switch" role="switch" aria-label="开启发语音功能" ${ready&&(draft.enabled??availability.enabled)?'checked':''} ${ready?'':'disabled aria-describedby="voice-model-hint"'}></label> </section></fieldset> <div class="button-area"><button type="submit" class="primary" ${ready&&!ui.voiceSaving?'':'disabled'}>保存设置</button></div></form>ˋ | engine-module, providers / renderModule | public/engine-ui.js:504:14 |
-| HLP-00162 | L3 | surface / page | 功能 · note('找不到这个功能。') | engine-module, providers / renderModule | public/engine-ui.js:511:79 |
-| HLP-00163 | L3 | surface / page | module.name · note(module.description)+faultNote | engine-module, providers / renderModule | public/engine-ui.js:518:60 |
-| HLP-00164 | L3 | button / row | setting.label · module-choice · label · ˋdata-setting="${esc(setting.key)}" aria-haspopup="dialog"ˋ | engine-module, providers / controls | public/engine-ui.js:523:89 |
-| HLP-00165 | L3 | surface / page | module.name · note(module.description)+faultNote+ˋ<form id="engine-module-form" data-module="${esc(id)}" class="form-section">${controls(false)}${advanced?ˋ<details class="engine-details"><summary>专业微调（不懂无需修改）</summary>${advanced}</details>ˋ:''}<button type="submit" class="primary-btn weui-btn weui-btn_primary">保存设置</button></form>ˋ+overview | engine-module, providers / renderModule | public/engine-ui.js:532:12 |
-| HLP-00166 | L3 | surface / page | FN_META.outreach.title · note(FN_META.outreach.intro)+faultNote+ˋ<form id="engine-module-form" data-module="outreach" class="fn-module-form outreach-settings"> <fieldset ${ui.outreachSaving?'disabled':''}> <h3 class="section-title fn-group-title">夜间免打扰</h3> <section class="section fn-card"> ${toggle('开启免打扰时段','睡觉时段暂停主动发消息，不打扰休息','quietHoursEnabled')} ${time('开始时间','quietStart')} ${time('结束时间','quietEnd')} </section> <h3 class="section-title fn-group-title">联系频率（点一下自动配好）</h3> <section class="section fn-card"> <div class="fn-card-head">选择 TA 主动找你的节奏</div> ${fnPresetGrid('outreach',OUTREACH_PRESETS,activePreset)} ${toggle('允许主动发语音','配置语音模型后，主动问候可发语音','voiceEnabled')} ${toggle('允许主动发照片','话题合适时偶尔附上一张日常照片','photoEnabled')} </section> ${fnAdvDetails('进阶微调（间隔分钟、上限、补充提示词）',advNumeric+advPrompt)} </fieldset> <div class="fn-save-wrap"><button type="submit" class="primary-btn weui-btn weui-btn_primary" ${ui.outreachSaving\|\|!Object.keys(draft).length?'disabled':''}>保存设置</button></div> </form>ˋ | engine-module, providers / renderOutreachSettings | public/engine-ui.js:548:12 |
-| HLP-00167 | L3 | collapsible / fnAdvDetails | 进阶微调（间隔分钟、上限、补充提示词） · advNumeric+advPrompt | engine-module, providers / renderOutreachSettings | public/engine-ui.js:563:11 |
-| HLP-00168 | L3 | surface / page | FN_META.schedule.title · note(FN_META.schedule.intro)+ˋ<form id="schedule-parameters-form" class="fn-module-form schedule-parameters"><fieldset ${ui.scheduleSaving?'disabled':''}> <h3 class="section-title fn-group-title">常用设置</h3> <section class="section fn-card">${basic}</section> ${fnAdvDetails('进阶微调（作息浮动、小插曲、穿搭避重复）',adv)} </fieldset><div class="fn-save-wrap"><button type="submit" class="primary-btn weui-btn weui-btn_primary" ${ui.scheduleSaving\|\|!Object.keys(draft).length?'disabled':''}>保存设置</button></div></form>ˋ | engine-module, providers / renderScheduleSettings | public/engine-ui.js:638:12 |
-| HLP-00169 | L3 | collapsible / fnAdvDetails | 进阶微调（作息浮动、小插曲、穿搭避重复） · adv | engine-module, providers / renderScheduleSettings | public/engine-ui.js:641:9 |
-| HLP-00170 | L3 | icon-use / uiIcon | plus | providers / renderRefSlots | public/engine-ui.js:687:125 |
-| HLP-00171 | L3 | surface / page | 人物参考图与自拍 · note('找不到这位好友。') | providers / renderRoleReferences | public/engine-ui.js:694:18 |
-| HLP-00172 | L3 | icon-use / uiIcon | plus | providers / renderRoleReferences | public/engine-ui.js:698:554 |
-| HLP-00173 | L3 | surface / page | ˋ${r.remark\|\|r.name} · 人物参考图与生图ˋ · intro+content | providers / renderRoleReferences | public/engine-ui.js:704:12 |
-| HLP-00174 | L3 | icon-use / uiIcon | plus | memories, providers / renderLifeMemories | public/engine-ui.js:860:138 |
-| HLP-00175 | L3 | surface / page | 共同记忆与迁移 · note('找不到这位好友。') | memories, providers / renderRoleMemories | public/engine-ui.js:886:18 |
-| HLP-00176 | L3 | button / button | 提炼记忆 · lm-extract · false · ˋdata-role-id="${esc(roleId)}"ˋ | memories, providers / renderRoleMemories | public/engine-ui.js:890:495 |
-| HLP-00177 | L3 | button / button | 整理去重 · lm-consolidate · false · ˋdata-role-id="${esc(roleId)}"ˋ | memories, providers / renderRoleMemories | public/engine-ui.js:890:563 |
-| HLP-00178 | L3 | input / field | 测试语句 · query · result?.query\|\|'' · text · 例如：还记得我喜欢喝什么吗？ | memories, providers / renderRoleMemories | public/engine-ui.js:893:95 |
-| HLP-00179 | L3 | button / button | 选择文件 · lm-pick-import · true | memories, providers / renderRoleMemories | public/engine-ui.js:902:81 |
-| HLP-00180 | L3 | button / button | 导出这位好友的记忆 · lm-export-json · false · ˋdata-role-id="${esc(roleId)}"ˋ | memories, providers / renderRoleMemories | public/engine-ui.js:902:120 |
-| HLP-00181 | L3 | surface / page | ˋ${r.remark\|\|r.name} · 共同记忆ˋ · tabs+body · rightBtn · true | memories, providers / renderRoleMemories | public/engine-ui.js:910:12 |
-| HLP-00182 | L3 | surface / page | TA 的表情库 · note('找不到这位朋友。') | providers / renderStickers | public/engine-ui.js:914:75 |
-| HLP-00183 | L3 | icon-use / uiIcon | plus | providers / renderStickers | public/engine-ui.js:918:148 |
-| HLP-00184 | L3 | icon-use / uiIcon | close | providers / renderStickers | public/engine-ui.js:921:250 |
-| HLP-00185 | L3 | surface / page | TA 的表情库 · ˋ<div class="sticker-manager"><div class="sticker-library-tools">${summary}</div>${reason}<div class="sticker-grid">${addTile}${thumbs}</div></div>${note('点按可移除，不会删除我的表情包库中的原图。')}ˋ | providers / renderStickers | public/engine-ui.js:930:12 |
-| HLP-00186 | L3 | surface / page | TA 的提醒 · body · action | providers / renderReminders | public/engine-ui.js:934:12 |
-| HLP-00187 | L3 | input / field | 服务商名称 · name · source.name | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editSource | public/engine-ui.js:943:183 |
-| HLP-00188 | L3 | input / field | 接口地址 · baseUrl · source.baseUrl · url | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editSource | public/engine-ui.js:943:217 |
-| HLP-00189 | L3 | input / field | API Key · key ·  · password · source.keySet?'已保存；留空保留':'也可先留空，回到模型页粘贴密钥并获取模型。' | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editSource | public/engine-ui.js:943:264 |
-| HLP-00190 | L3 | picker / select | 出图方式 · imageProtocol · model.imageProtocol\|\|'auto' · imageProtocolOptions | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:988:29 |
-| HLP-00191 | L3 | input / field | 默认音色 ID（选填） · voice · model.voice\|\|'' · text · 好友未单独设置音色时使用此默认音色 | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:989:28 |
-| HLP-00192 | L3 | input / field | 上下文容量 · maxContextTokens · model.maxContextTokens??0 · number · 0 = 自动识别 | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:990:25 |
-| HLP-00193 | L3 | picker / select | 调用方式 · protocol · model.protocol\|\|'auto' · protocolOptions(model) | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:992:48 |
-| HLP-00194 | L3 | input / field | 温度 · temperature · model.temperature??'' · number · 留空使用服务商默认值 | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:992:130 |
-| HLP-00195 | L3 | input / field | 最大回复长度 · maxTokens · model.maxTokens??'' · number · 留空自动，单位为 Token | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:992:200 |
-| HLP-00196 | L3 | input / field | 超时（秒） · timeoutSeconds · model.timeoutSeconds??'' · number · 留空使用默认超时 | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:992:278 |
-| HLP-00197 | L3 | input / field | 模型名称 · model · model.model | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:993:196 |
-| HLP-00198 | L3 | input / field | 记忆内容 · content · card.content · textarea | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / btn.onclick | public/engine-ui.js:1377:28 |
-| HLP-00199 | L3 | picker / select | 分类 · memoryType · card.memoryType\|\|'FACT' · types | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / btn.onclick | public/engine-ui.js:1377:76 |
-| HLP-00200 | L3 | function toString() { [native code] } / toString |  | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / impForm.onsubmit | public/engine-ui.js:1515:49 |
-| HLP-00201 | L3 | surface / singleChoiceSheet | control.querySelector('.cell-title').textContent · options · input.value · value=>{ input.value=value; display.textContent=options.find(option=>option.value===value).label; form.querySelectorAll(ˋ[data-setting-mode="${setting.key}"]ˋ).forEach(field=>{field.hidden=field.dataset.settingValue!==value;}); } · {selectImmediately:true} | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / action | public/engine-ui.js:1552:7 |
-| HLP-00202 | L3 | input / field | 记忆内容 · content ·  · textarea · 例如：我只喝热拿铁，而且对花生过敏。 | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / action | public/engine-ui.js:1575:28 |
-| HLP-00203 | L3 | picker / select | 分类 · memoryType · FACT · [{value:'FACT',label:'个人事实'},{value:'PREFERENCE',label:'喜好忌口'},{value:'EVENT',label:'重要经历'},{value:'RELATIONSHIP',label:'关系点滴'},{value:'PLAN',label:'约定计划'}] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / action | public/engine-ui.js:1575:87 |
+| HLP-00161 | L3 | surface / page | 发语音 · note(FN_META.voice.intro)+ˋ<form id="engine-module-form" data-module="voice" class="model-ui schedule-parameters pt-voice-form"> <fieldset ${ui.voiceSaving?'disabled':''}><section class="pt-settings-group"><label class="model-preference-row pt-voice-toggle"><span class="preference-copy"><strong>开启发语音功能</strong><small id="voice-model-hint">${ready?'当前发语音模型：'+esc(model.model):window.PipiModels.voiceSetupHint(ui.config.ai)}</small></span> <input type="checkbox" name="enabled" class="switch weui-switch" role="switch" aria-label="开启发语音功能" ${ready&&(draft.enabled??availability.enabled)?'checked':''} ${ready?'':'disabled aria-describedby="voice-model-hint"'}></label> </section></fieldset> <div class="button-area"><button type="submit" class="primary" ${ready&&!ui.voiceSaving?'':'disabled'}>保存设置</button></div></form>ˋ | engine-module, providers / renderModule | public/engine-ui.js:508:14 |
+| HLP-00162 | L3 | surface / page | 功能 · note('找不到这个功能。') | engine-module, providers / renderModule | public/engine-ui.js:515:79 |
+| HLP-00163 | L3 | surface / page | module.name · note(module.description)+faultNote | engine-module, providers / renderModule | public/engine-ui.js:522:60 |
+| HLP-00164 | L3 | button / row | setting.label · module-choice · label · ˋdata-setting="${esc(setting.key)}" aria-haspopup="dialog"ˋ | engine-module, providers / controls | public/engine-ui.js:527:89 |
+| HLP-00165 | L3 | surface / page | module.name · note(module.description)+faultNote+ˋ<form id="engine-module-form" data-module="${esc(id)}" class="form-section">${controls(false)}${advanced?ˋ<details class="engine-details"><summary>专业微调（不懂无需修改）</summary>${advanced}</details>ˋ:''}<button type="submit" class="primary-btn weui-btn weui-btn_primary">保存设置</button></form>ˋ+overview | engine-module, providers / renderModule | public/engine-ui.js:536:12 |
+| HLP-00166 | L3 | surface / page | FN_META.outreach.title · note(FN_META.outreach.intro)+faultNote+ˋ<form id="engine-module-form" data-module="outreach" class="fn-module-form outreach-settings"> <fieldset ${ui.outreachSaving?'disabled':''}> <h3 class="section-title fn-group-title">夜间免打扰</h3> <section class="section fn-card"> ${toggle('开启免打扰时段','睡觉时段暂停主动发消息，不打扰休息','quietHoursEnabled')} ${time('开始时间','quietStart')} ${time('结束时间','quietEnd')} </section> <h3 class="section-title fn-group-title">联系频率（点一下自动配好）</h3> <section class="section fn-card"> <div class="fn-card-head">选择 TA 主动找你的节奏</div> ${fnPresetGrid('outreach',OUTREACH_PRESETS,activePreset)} ${toggle('允许主动发语音','配置语音模型后，主动问候可发语音','voiceEnabled')} ${toggle('允许主动发照片','话题合适时偶尔附上一张日常照片','photoEnabled')} </section> ${fnAdvDetails('进阶微调（间隔分钟、上限、补充提示词）',advNumeric+advPrompt)} </fieldset> <div class="fn-save-wrap"><button type="submit" class="primary-btn weui-btn weui-btn_primary" ${ui.outreachSaving\|\|!Object.keys(draft).length?'disabled':''}>保存设置</button></div> </form>ˋ | engine-module, providers / renderOutreachSettings | public/engine-ui.js:552:12 |
+| HLP-00167 | L3 | collapsible / fnAdvDetails | 进阶微调（间隔分钟、上限、补充提示词） · advNumeric+advPrompt | engine-module, providers / renderOutreachSettings | public/engine-ui.js:567:11 |
+| HLP-00168 | L3 | surface / page | FN_META.schedule.title · note(FN_META.schedule.intro)+ˋ<form id="schedule-parameters-form" class="fn-module-form schedule-parameters"><fieldset ${ui.scheduleSaving?'disabled':''}> <h3 class="section-title fn-group-title">常用设置</h3> <section class="section fn-card">${basic}</section> ${fnAdvDetails('进阶微调（作息浮动、小插曲、穿搭避重复）',adv)} </fieldset><div class="fn-save-wrap"><button type="submit" class="primary-btn weui-btn weui-btn_primary" ${ui.scheduleSaving\|\|!Object.keys(draft).length?'disabled':''}>保存设置</button></div></form>ˋ | engine-module, providers / renderScheduleSettings | public/engine-ui.js:642:12 |
+| HLP-00169 | L3 | collapsible / fnAdvDetails | 进阶微调（作息浮动、小插曲、穿搭避重复） · adv | engine-module, providers / renderScheduleSettings | public/engine-ui.js:645:9 |
+| HLP-00170 | L3 | icon-use / uiIcon | plus | providers / renderRefSlots | public/engine-ui.js:691:125 |
+| HLP-00171 | L3 | surface / page | 人物参考图与自拍 · note('找不到这位好友。') | providers / renderRoleReferences | public/engine-ui.js:698:18 |
+| HLP-00172 | L3 | icon-use / uiIcon | plus | providers / renderRoleReferences | public/engine-ui.js:702:554 |
+| HLP-00173 | L3 | surface / page | ˋ${r.remark\|\|r.name} · 人物参考图与生图ˋ · intro+content | providers / renderRoleReferences | public/engine-ui.js:708:12 |
+| HLP-00174 | L3 | icon-use / uiIcon | plus | memories, providers / renderLifeMemories | public/engine-ui.js:864:138 |
+| HLP-00175 | L3 | surface / page | 共同记忆与迁移 · note('找不到这位好友。') | memories, providers / renderRoleMemories | public/engine-ui.js:890:18 |
+| HLP-00176 | L3 | button / button | 提炼记忆 · lm-extract · false · ˋdata-role-id="${esc(roleId)}"ˋ | memories, providers / renderRoleMemories | public/engine-ui.js:894:495 |
+| HLP-00177 | L3 | button / button | 整理去重 · lm-consolidate · false · ˋdata-role-id="${esc(roleId)}"ˋ | memories, providers / renderRoleMemories | public/engine-ui.js:894:563 |
+| HLP-00178 | L3 | input / field | 测试语句 · query · result?.query\|\|'' · text · 例如：还记得我喜欢喝什么吗？ | memories, providers / renderRoleMemories | public/engine-ui.js:897:95 |
+| HLP-00179 | L3 | button / button | 选择文件 · lm-pick-import · true | memories, providers / renderRoleMemories | public/engine-ui.js:906:81 |
+| HLP-00180 | L3 | button / button | 导出这位好友的记忆 · lm-export-json · false · ˋdata-role-id="${esc(roleId)}"ˋ | memories, providers / renderRoleMemories | public/engine-ui.js:906:120 |
+| HLP-00181 | L3 | surface / page | ˋ${r.remark\|\|r.name} · 共同记忆ˋ · tabs+body · rightBtn · true | memories, providers / renderRoleMemories | public/engine-ui.js:914:12 |
+| HLP-00182 | L3 | surface / page | TA 的表情库 · note('找不到这位朋友。') | providers / renderStickers | public/engine-ui.js:918:75 |
+| HLP-00183 | L3 | icon-use / uiIcon | plus | providers / renderStickers | public/engine-ui.js:922:148 |
+| HLP-00184 | L3 | icon-use / uiIcon | close | providers / renderStickers | public/engine-ui.js:925:250 |
+| HLP-00185 | L3 | surface / page | TA 的表情库 · ˋ<div class="sticker-manager"><div class="sticker-library-tools">${summary}</div>${reason}<div class="sticker-grid">${addTile}${thumbs}</div></div>${note('点按可移除，不会删除我的表情包库中的原图。')}ˋ | providers / renderStickers | public/engine-ui.js:934:12 |
+| HLP-00186 | L3 | surface / page | TA 的提醒 · body · action | providers / renderReminders | public/engine-ui.js:938:12 |
+| HLP-00187 | L3 | input / field | 服务商名称 · name · source.name | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editSource | public/engine-ui.js:947:183 |
+| HLP-00188 | L3 | input / field | 接口地址 · baseUrl · source.baseUrl · url | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editSource | public/engine-ui.js:947:217 |
+| HLP-00189 | L3 | input / field | API Key · key ·  · password · source.keySet?'已保存；留空保留':'也可先留空，回到模型页粘贴密钥并获取模型。' | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editSource | public/engine-ui.js:947:264 |
+| HLP-00190 | L3 | picker / select | 出图方式 · imageProtocol · model.imageProtocol\|\|'auto' · imageProtocolOptions | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:992:29 |
+| HLP-00191 | L3 | input / field | 默认音色 ID（选填） · voice · model.voice\|\|'' · text · 好友未单独设置音色时使用此默认音色 | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:993:28 |
+| HLP-00192 | L3 | input / field | 上下文容量 · maxContextTokens · model.maxContextTokens??0 · number · 0 = 自动识别 | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:994:25 |
+| HLP-00193 | L3 | picker / select | 调用方式 · protocol · model.protocol\|\|'auto' · protocolOptions(model) | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:996:48 |
+| HLP-00194 | L3 | input / field | 温度 · temperature · model.temperature??'' · number · 留空使用服务商默认值 | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:996:130 |
+| HLP-00195 | L3 | input / field | 最大回复长度 · maxTokens · model.maxTokens??'' · number · 留空自动，单位为 Token | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:996:200 |
+| HLP-00196 | L3 | input / field | 超时（秒） · timeoutSeconds · model.timeoutSeconds??'' · number · 留空使用默认超时 | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:996:278 |
+| HLP-00197 | L3 | input / field | 模型名称 · model · model.model | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:997:196 |
+| HLP-00198 | L3 | input / field | 记忆内容 · content · card.content · textarea | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / btn.onclick | public/engine-ui.js:1384:28 |
+| HLP-00199 | L3 | picker / select | 分类 · memoryType · card.memoryType\|\|'FACT' · types | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / btn.onclick | public/engine-ui.js:1384:76 |
+| HLP-00200 | L3 | function toString() { [native code] } / toString |  | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / impForm.onsubmit | public/engine-ui.js:1522:49 |
+| HLP-00201 | L3 | surface / singleChoiceSheet | control.querySelector('.cell-title').textContent · options · input.value · value=>{ input.value=value; display.textContent=options.find(option=>option.value===value).label; form.querySelectorAll(ˋ[data-setting-mode="${setting.key}"]ˋ).forEach(field=>{field.hidden=field.dataset.settingValue!==value;}); } · {selectImmediately:true} | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / action | public/engine-ui.js:1559:7 |
+| HLP-00202 | L3 | input / field | 记忆内容 · content ·  · textarea · 例如：我只喝热拿铁，而且对花生过敏。 | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / action | public/engine-ui.js:1582:28 |
+| HLP-00203 | L3 | picker / select | 分类 · memoryType · FACT · [{value:'FACT',label:'个人事实'},{value:'PREFERENCE',label:'喜好忌口'},{value:'EVENT',label:'重要经历'},{value:'RELATIONSHIP',label:'关系点滴'},{value:'PLAN',label:'约定计划'}] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / action | public/engine-ui.js:1582:87 |
 | HLP-00204 | L4 | function toLocaleString() { [native code] } / toLocaleString | zh-CN · { minimumFractionDigits: 2, maximumFractionDigits: 2 } | ledger, services, wallet / money | public/features.js:19:26 |
 | HLP-00205 | L4 | avatar / avatar | person(id) · size \|\| 40 | moments, ledger, favorites, moment-album / avatar | public/features.js:24:32 |
 | HLP-00206 | L4 | function toLocaleString() { [native code] } / toLocaleString | zh-CN · { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' } | moment-album, moments, ledger, favorites / dateText | public/features.js:25:100 |
@@ -2430,12 +2430,12 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | SCH-0015 | schedule / routineJitterMinutes | number / 每天起床入睡自然浮动范围（分钟） | ；advanced | lib/engine/modules/schedule.cjs:768:5 |
 | SCH-0016 | schedule / chatChangeEnabled | boolean / 允许聊天内容自动微调今日后续安排 | ；advanced | lib/engine/modules/schedule.cjs:769:5 |
 | SCH-0017 | voice / enabled | boolean / 开启发语音功能 |  | lib/engine/modules/voice.cjs:314:13 |
-| SCH-0018 | selfie / enabled | boolean / 开启日常拍照与自拍 |  | lib/engine/modules/selfie.cjs:194:5 |
-| SCH-0019 | selfie / autoMomentsPhoto | boolean / 发朋友圈时偶尔附上日常照片 |  | lib/engine/modules/selfie.cjs:195:5 |
-| SCH-0020 | selfie / stylePrompt | textarea / 默认画风与拍照质感 |  | lib/engine/modules/selfie.cjs:196:5 |
-| SCH-0021 | selfie / defaultSize | select / 默认比例与清晰度 | ；advanced | lib/engine/modules/selfie.cjs:197:5 |
-| SCH-0022 | selfie / useScheduleOutfit | boolean / 自动结合今日穿搭与当前场景 | ；advanced | lib/engine/modules/selfie.cjs:204:5 |
-| SCH-0023 | selfie / maxGroupCount | number / 单次最多连拍张数 | 填写 1 到 4 的整数。；advanced | lib/engine/modules/selfie.cjs:205:5 |
+| SCH-0018 | selfie / enabled | boolean / 开启日常拍照与自拍 |  | lib/engine/modules/selfie.cjs:193:5 |
+| SCH-0019 | selfie / autoMomentsPhoto | boolean / 发朋友圈时偶尔附上日常照片 |  | lib/engine/modules/selfie.cjs:194:5 |
+| SCH-0020 | selfie / stylePrompt | textarea / 默认画风与拍照质感 |  | lib/engine/modules/selfie.cjs:195:5 |
+| SCH-0021 | selfie / defaultSize | select / 默认比例与清晰度 | ；advanced | lib/engine/modules/selfie.cjs:196:5 |
+| SCH-0022 | selfie / useScheduleOutfit | boolean / 自动结合今日穿搭与当前场景 | ；advanced | lib/engine/modules/selfie.cjs:203:5 |
+| SCH-0023 | selfie / maxGroupCount | number / 单次最多连拍张数 | 填写 1 到 4 的整数。；advanced | lib/engine/modules/selfie.cjs:204:5 |
 | SCH-0024 | outreach / enabled | boolean / 主动消息 | ；advanced；roleOnly | lib/engine/modules/outreach.cjs:8:2 |
 | SCH-0025 | outreach / mode | select / 主动消息方式 | ；advanced | lib/engine/modules/outreach.cjs:9:2 |
 | SCH-0026 | outreach / quietHoursEnabled | boolean / 启用免打扰时段 |  | lib/engine/modules/outreach.cjs:10:2 |
@@ -2519,31 +2519,31 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | ICO-0012 | public/icons/pipi.svg | svg / 1745 | public/index.html:25:26 |
 | ICO-0013 | public/icons/ui/add-friend-outlined.svg | svg / 927 | public/app.js:56:85; public/app.js:2283:347; public/app.js:2288:31 |
 | ICO-0014 | public/icons/ui/add-outlined.svg | svg / 340 | public/global-ui.css:1778:27; public/global-ui.css:1778:73; public/waterdrop-shell.css:31:114; public/waterdrop-shell.css:31:159; public/app.js:2279:384 |
-| ICO-0015 | public/icons/ui/add2-outlined.svg | svg / 444 | public/app.js:45:40; public/app.js:2527:266; public/app.js:2533:196; public/engine-ui.js:909:165; public/personas.js:904:30; public/worldbooks.js:235:155 |
+| ICO-0015 | public/icons/ui/add2-outlined.svg | svg / 444 | public/app.js:45:40; public/app.js:2527:266; public/app.js:2533:196; public/engine-ui.js:913:165; public/personas.js:904:30; public/worldbooks.js:235:155 |
 | ICO-0016 | public/icons/ui/address-book-filled.svg | svg / 608 | 0（可能由动态名称/映射引用） |
 | ICO-0017 | public/icons/ui/address-book-outlined.svg | svg / 909 | public/app.js:44:29; src/web/app/chat-actions.js:382:28 |
 | ICO-0018 | public/icons/ui/album-filled.svg | svg / 539 | public/app.js:50:201 |
 | ICO-0019 | public/icons/ui/album-outlined.svg | svg / 628 | public/global-ui.css:258:21; public/global-ui.css:259:13; public/storage-ui.css:32:110; public/app.js:47:46; public/life-ui.js:128:143; public/wardrobe-import.js:114:79 |
-| ICO-0020 | public/icons/ui/alert.svg | svg / 241 | public/global-ui.css:521:156; public/global-ui.css:521:213 |
+| ICO-0020 | public/icons/ui/alert.svg | svg / 416 | public/global-ui.css:521:156; public/global-ui.css:521:213 |
 | ICO-0021 | public/icons/ui/arrow-outlined.svg | svg / 490 | public/app.js:46:13; public/account-ui.js:14:359; public/account-ui.js:14:899; public/app.js:1163:408; public/app.js:2230:540; public/app.js:2230:900; public/app.js:2233:720; public/app.js:2236:720; public/app.js:2289:325; public/classic-entries.js:44:362; public/engine-ui.js:118:259; public/engine-ui.js:309:13; public/model-settings.js:459:142; public/model-settings.js:470:134; public/model-settings.js:1197:271; public/model-settings.js:1255:95; public/model-settings.js:1290:15; public/personas.js:67:60; public/personas.js:227:130; public/reminder-ui.js:39:100; public/storage-ui.js:29:316; public/updates.js:51:123; src/web/app/chat-actions.js:132:322; src/web/app/chat-actions.js:781:545; src/web/app/settings-pages.js:224:538; src/web/app/settings-pages.js:229:521; src/web/app/settings-pages.js:455:480; src/web/app/settings-pages.js:478:354; src/web/app/settings-pages.js:492:274; src/web/app/settings-pages.js:495:271; src/web/app/settings-pages.js:628:185; src/web/app/settings-pages.js:643:293; src/web/app/settings-pages.js:656:138; src/web/app/settings-pages.js:668:96 |
 | ICO-0022 | public/icons/ui/back-filled.svg | svg / 362 | public/app.js:55:90 |
 | ICO-0023 | public/icons/ui/backspace.svg | svg / 401 | public/app.js:2530:192 |
 | ICO-0024 | public/icons/ui/camera-filled.svg | svg / 439 | public/app.js:50:239; public/features.js:178:511 |
 | ICO-0025 | public/icons/ui/camera-outlined.svg | svg / 527 | public/app.js:47:82; public/app.js:2528:70 |
-| ICO-0026 | public/icons/ui/check.svg | svg / 192 | public/classic-settings.css:377:196; public/classic-settings.css:377:253; public/global-ui.css:520:249; public/global-ui.css:520:306; public/features.js:463:447; public/model-settings.js:1427:73 |
-| ICO-0027 | public/icons/ui/chevron-left.svg | svg / 186 | public/picker-sheet.js:71:174 |
-| ICO-0028 | public/icons/ui/chevron-right.svg | svg / 184 | public/global-ui.css:484:610; public/global-ui.css:484:675; public/global-ui.css:862:164; public/global-ui.css:862:229; public/picker-sheet.js:71:360 |
+| ICO-0026 | public/icons/ui/check.svg | svg / 386 | public/classic-settings.css:377:196; public/classic-settings.css:377:253; public/global-ui.css:520:249; public/global-ui.css:520:306; public/features.js:463:447; public/model-settings.js:1427:73 |
+| ICO-0027 | public/icons/ui/chevron-left.svg | svg / 375 | public/picker-sheet.js:71:174 |
+| ICO-0028 | public/icons/ui/chevron-right.svg | svg / 372 | public/global-ui.css:484:610; public/global-ui.css:484:675; public/global-ui.css:862:164; public/global-ui.css:862:229; public/picker-sheet.js:71:360 |
 | ICO-0029 | public/icons/ui/close-outlined.svg | svg / 501 | public/app.js:47:11; public/app.js:2208:361; public/app.js:2290:381; public/life-ui.js:144:31; public/usage-ui.js:189:31; public/worldbooks.js:225:305; src/web/app/chat-actions.js:211:350; src/web/app/chat-actions.js:215:335; src/web/app/chat-actions.js:353:139; src/web/app/media-upload.js:332:298; src/web/app/settings-pages.js:229:233; src/web/app/settings-pages.js:232:166 |
-| ICO-0030 | public/icons/ui/close.svg | svg / 192 | public/stickers.js:8:711 |
+| ICO-0030 | public/icons/ui/close.svg | svg / 522 | public/stickers.js:8:711 |
 | ICO-0031 | public/icons/ui/coin-filled.svg | svg / 455 | public/features.js:1249:35 |
 | ICO-0032 | public/icons/ui/coin-outlined.svg | svg / 334 | public/features.js:1216:7 |
 | ICO-0033 | public/icons/ui/comment-outlined.svg | svg / 514 | public/app.js:54:11; public/features.js:291:84; src/web/app/chat-actions.js:711:100 |
 | ICO-0034 | public/icons/ui/discover-filled.svg | svg / 404 | 0（可能由动态名称/映射引用） |
 | ICO-0035 | public/icons/ui/discover-outlined.svg | svg / 541 | public/app.js:44:74 |
 | ICO-0036 | public/icons/ui/display-mobile-outlined.svg | svg / 390 | public/app.js:55:45 |
-| ICO-0037 | public/icons/ui/done-filled.svg | svg / 365 | public/app.js:51:51; public/app.js:1059:102; public/app.js:2493:181; public/engine-ui.js:1526:309; public/engine-ui.js:1597:92; public/life-ui.js:254:129; public/life-ui.js:573:181; public/usage-ui.js:224:163; src/web/app/settings-pages.js:72:75; src/web/app/settings-pages.js:808:347 |
+| ICO-0037 | public/icons/ui/done-filled.svg | svg / 365 | public/app.js:51:51; public/app.js:1059:102; public/app.js:2493:181; public/engine-ui.js:1533:309; public/engine-ui.js:1604:92; public/life-ui.js:254:129; public/life-ui.js:573:181; public/usage-ui.js:224:163; src/web/app/settings-pages.js:72:75; src/web/app/settings-pages.js:808:347 |
 | ICO-0038 | public/icons/ui/done2-outlined.svg | svg / 477 | public/app.js:55:10; src/web/app/chat-actions.js:727:96 |
-| ICO-0039 | public/icons/ui/dots.svg | svg / 224 | public/classic-controls.css:78:154; public/classic-controls.css:78:210 |
+| ICO-0039 | public/icons/ui/dots.svg | svg / 379 | public/classic-controls.css:78:154; public/classic-controls.css:78:210 |
 | ICO-0040 | public/icons/ui/favorites.svg | svg / 421 | public/app.js:50:88; public/app.js:50:167; public/features.js:1581:572; src/web/app/chat-actions.js:714:90 |
 | ICO-0041 | public/icons/ui/games.svg | svg / 414 | public/app.js:63:15; public/app.js:63:3 |
 | ICO-0042 | public/icons/ui/help-outlined.svg | svg / 752 | public/app.js:53:137 |
@@ -2564,10 +2564,10 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | ICO-0057 | public/icons/ui/people-filled.svg | svg / 550 | public/contact-icons.css:10:125; public/contact-icons.css:10:171; public/index.html:24:30; public/app.js:277:424 |
 | ICO-0058 | public/icons/ui/people-outlined.svg | svg / 848 | public/app.js:44:109; public/features.js:274:36; public/features.js:421:214; src/web/app/settings-pages.js:87:78; src/web/app/settings-pages.js:88:87; src/web/app/settings-pages.js:89:78 |
 | ICO-0059 | public/icons/ui/plus-circle.svg | svg / 444 | public/app.js:45:10 |
-| ICO-0060 | public/icons/ui/plus.svg | svg / 188 | public/app.js:2230:823; public/engine-ui.js:687:125; public/engine-ui.js:698:554; public/engine-ui.js:860:138; public/features.js:510:420; public/features.js:1502:267; public/features.js:1767:122; public/model-settings.js:296:494; public/stickers.js:8:371 |
+| ICO-0060 | public/icons/ui/plus.svg | svg / 361 | public/app.js:2230:823; public/engine-ui.js:691:125; public/engine-ui.js:702:554; public/engine-ui.js:864:138; public/features.js:510:420; public/features.js:1502:267; public/features.js:1767:122; public/model-settings.js:296:494; public/stickers.js:8:371 |
 | ICO-0061 | public/icons/ui/qrcode-outlined.svg | svg / 704 | public/waterdrop-shell.css:41:110; public/waterdrop-shell.css:41:158; public/app.js:56:12; public/app.js:2230:518; public/app.js:2290:977 |
 | ICO-0062 | public/icons/ui/scan-outlined.svg | svg / 402 | public/app.js:56:47 |
-| ICO-0063 | public/icons/ui/scan.svg | svg / 292 | public/global-ui.css:890:296; public/global-ui.css:890:352 |
+| ICO-0063 | public/icons/ui/scan.svg | svg / 392 | public/global-ui.css:890:296; public/global-ui.css:890:352 |
 | ICO-0064 | public/icons/ui/search-outlined.svg | svg / 381 | public/app.js:45:75; public/features.js:182:95; public/features.js:440:84; public/features.js:1594:139; public/app.js:2084:216; public/app.js:2110:360; public/app.js:2208:138; public/app.js:2283:169; public/app.js:2290:139; public/app.js:2526:67; public/worldbooks.js:225:69; src/web/app/chat-actions.js:211:90; src/web/app/chat-actions.js:215:101 |
 | ICO-0065 | public/icons/ui/setting-outlined.svg | svg / 1686 | public/app.js:51:14 |
 | ICO-0066 | public/icons/ui/sticker-outlined.svg | svg / 553 | public/app.js:48:150; public/features.js:1381:464 |
@@ -2716,11 +2716,11 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | IUS-0108 | icon-helper-call / uiIcon | /icons/ui/plus.svg | renderMe | public/app.js:2230:823 |
 | IUS-0109 | icon-helper-call / assetIcon | /icons/ui/add-outlined.svg | renderChatInfo | public/app.js:2279:384 |
 | IUS-0110 | icon-helper-call / assetIcon | /icons/ui/backspace.svg | renderEmojiBoard | public/app.js:2530:192 |
-| IUS-0111 | icon-helper-call / uiIcon | /icons/ui/plus.svg | renderRefSlots | public/engine-ui.js:687:125 |
-| IUS-0112 | icon-helper-call / uiIcon | /icons/ui/plus.svg | renderRoleReferences | public/engine-ui.js:698:554 |
-| IUS-0113 | icon-helper-call / uiIcon | /icons/ui/plus.svg | renderLifeMemories | public/engine-ui.js:860:138 |
-| IUS-0114 | icon-helper-call / uiIcon | plus | renderStickers | public/engine-ui.js:918:148 |
-| IUS-0115 | icon-helper-call / uiIcon | close | renderStickers | public/engine-ui.js:921:250 |
+| IUS-0111 | icon-helper-call / uiIcon | /icons/ui/plus.svg | renderRefSlots | public/engine-ui.js:691:125 |
+| IUS-0112 | icon-helper-call / uiIcon | /icons/ui/plus.svg | renderRoleReferences | public/engine-ui.js:702:554 |
+| IUS-0113 | icon-helper-call / uiIcon | /icons/ui/plus.svg | renderLifeMemories | public/engine-ui.js:864:138 |
+| IUS-0114 | icon-helper-call / uiIcon | plus | renderStickers | public/engine-ui.js:922:148 |
+| IUS-0115 | icon-helper-call / uiIcon | close | renderStickers | public/engine-ui.js:925:250 |
 | IUS-0116 | icon-helper-call / icon | chevron | renderMomentAlbum | public/features.js:116:259 |
 | IUS-0117 | icon-helper-call / icon | chevron | renderMomentAlbum | public/features.js:116:459 |
 | IUS-0118 | icon-helper-call / icon | chevron | renderMomentAlbum | public/features.js:116:621 |
@@ -2871,10 +2871,10 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | IUS-0263 | icon-map-reference / back | back | utton class="back-btn" data-action="back" aria-label="返回">${P().icons.back}</button></div><h2 class="title-centered">${esc(title)}</h2><div class="header-actions">${right}</div></h | public/engine-ui.js:117:223 |
 | IUS-0264 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | {value?ˋ<span class="cell-value">${esc(value)}</span>ˋ:''}${P().icons.chevron}</button>ˋ; const section = rows => ˋ<section class="section">${rows}</section>ˋ; const page = (ti | public/engine-ui.js:118:259 |
 | IUS-0265 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | ${esc(status.cls)}">${esc(status.label)}</span> ${P().icons.chevron} </button>ˋ; }).join(''); return rows?ˋ<h3 class="section-title fn-group-title">${ | public/engine-ui.js:309:13 |
-| IUS-0266 | icon-map-reference / back | back | -tool-heading"><button type="button" data-mem-tab="cards">${P().icons.back} 共同记忆</button><h3>${ui.memTab==='recall'?'测试回忆':'导入与备份'}</h3></div> ${body} </section>ˋ; co | public/engine-ui.js:905:90 |
-| IUS-0267 | icon-map-reference / add | /icons/ui/add2-outlined.svg | d-memory" data-role-id="${esc(roleId)}" aria-label="添加记忆">${P().icons.add}</button>ˋ:''; return page(ˋ${r.remark\|\|r.name} · 共同记忆ˋ,tabs+body,rightBtn,true); } function rend | public/engine-ui.js:909:165 |
-| IUS-0268 | icon-map-reference / check | /icons/ui/done-filled.svg | )}"><span class="engine-sticker-check" aria-hidden="true">${P().icons.check}</span>${added?'<span class="engine-sticker-added">已添加</span>':''}</span><span class="engine-sticker-nam | public/engine-ui.js:1526:309 |
-| IUS-0269 | icon-map-reference / check | /icons/ui/done-filled.svg | ces.map(item=>({label:item.label,icon:item.value===timezone?P().icons.check:'',run:async()=>{if(item.value===timezone)return;const result=await P().api('/api/engine/timezone',{time | public/engine-ui.js:1597:92 |
+| IUS-0266 | icon-map-reference / back | back | -tool-heading"><button type="button" data-mem-tab="cards">${P().icons.back} 共同记忆</button><h3>${ui.memTab==='recall'?'测试回忆':'导入与备份'}</h3></div> ${body} </section>ˋ; co | public/engine-ui.js:909:90 |
+| IUS-0267 | icon-map-reference / add | /icons/ui/add2-outlined.svg | d-memory" data-role-id="${esc(roleId)}" aria-label="添加记忆">${P().icons.add}</button>ˋ:''; return page(ˋ${r.remark\|\|r.name} · 共同记忆ˋ,tabs+body,rightBtn,true); } function rend | public/engine-ui.js:913:165 |
+| IUS-0268 | icon-map-reference / check | /icons/ui/done-filled.svg | )}"><span class="engine-sticker-check" aria-hidden="true">${P().icons.check}</span>${added?'<span class="engine-sticker-added">已添加</span>':''}</span><span class="engine-sticker-nam | public/engine-ui.js:1533:309 |
+| IUS-0269 | icon-map-reference / check | /icons/ui/done-filled.svg | ces.map(item=>({label:item.label,icon:item.value===timezone?P().icons.check:'',run:async()=>{if(item.value===timezone)return;const result=await P().api('/api/engine/timezone',{time | public/engine-ui.js:1604:92 |
 | IUS-0270 | icon-map-reference / name | name | ? '' : String(value)); const icon = name => (P().icons && P().icons[name]) \|\| ''; // Original pencil mark for the custom ledger's writing action. const ledgerWriteIcon = '<sv | public/features.js:13:38 |
 | IUS-0271 | icon-map-reference / image | /icons/ui/album-outlined.svg | {esc(item.image)}" alt="" loading="lazy" decoding="async">ˋ:P().icons.image}</span> <span class="life-wardrobe-name">${esc(item.description)}</span> </button> | public/life-ui.js:128:143 |
 | IUS-0272 | icon-map-reference / more | more | eMenu" data-outfit-id="${esc(item.id)}" aria-label="穿搭操作">${P().icons.more}</button> </div> </article>ˋ).join('')}</div>ˋ:ˋ<p class="life-wardrobe-empty">${outfit | public/life-ui.js:133:120 |
@@ -2953,7 +2953,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | IUS-0345 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | span class="cell-body cell-title">头像</span>${avatar(p,60)}${icons.chevron}</button>${plainCell('名字','profile-name',p.name)}${plainCell('拍一拍','profile-pat',p.patText\|\|'')}${plainCel | src/web/app/settings-pages.js:495:271 |
 | IUS-0346 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | ell-body"><span class="cell-title">安卓 App 更新</span></span>${icons.chevron}</a></section>ˋ : ''; const components=[['Node.js / V8','各自许可'],['木有知 · life_scheduler','MIT'],['muyou | src/web/app/settings-pages.js:628:185 |
 | IUS-0347 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | an class="cell-value">${deps.sourceUrl?'查看':'项目仓库'}</span>${icons.chevron}</a>ˋ; return header('关于屁屁机',{back:true})+ˋ<div class="content page-content about-page"> <div cl | src/web/app/settings-pages.js:643:293 |
-| IUS-0348 | icon-map-reference / chat | chat | <div class="about-logo"> <div class="auth-logo">${icons.chat}</div> <h3>屁屁机</h3> <p>v${esc(globalThis.__pipiVersion\|\|'0.13.13')}</p> </div> <d | src/web/app/settings-pages.js:646:34 |
+| IUS-0348 | icon-map-reference / chat | chat | <div class="about-logo"> <div class="auth-logo">${icons.chat}</div> <h3>屁屁机</h3> <p>v${esc(globalThis.__pipiVersion\|\|'0.16.3')}</p> </div> <di | src/web/app/settings-pages.js:646:34 |
 | IUS-0349 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | iagnostics"><span class="cell-body cell-title">连接诊断</span>${icons.chevron}</button></section> <section class="section"> <div class="about-copy"> <h3>使用说明</h | src/web/app/settings-pages.js:656:138 |
 | IUS-0350 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | n-cell"><span class="cell-body cell-title">开源与第三方声明</span>${icons.chevron}</summary> <div class="about-credits"> <div class="credit-groups" role="radiogroup" | src/web/app/settings-pages.js:668:96 |
 | IUS-0351 | icon-map-reference / check | /icons/ui/done-filled.svg | hecked':''}><span class="gender-check" aria-hidden="true">${icons.check}</span></label>ˋ).join('')}</section>ˋ,async form=>{ const selected=formValues(form).gender;if(selecte | src/web/app/settings-pages.js:808:347 |
@@ -3314,16 +3314,16 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | DOM-00295 | L3 | span / {动态} | span.fn-hub-icon.ic- | engine-functions, providers / renderFunctionsHub | public/engine-ui.js:306:11 |
 | DOM-00297 | L3 | span / {动态} | span.fn-hub-status | engine-functions, providers / renderFunctionsHub | public/engine-ui.js:308:11 |
 | DOM-00300 | L3 | p / 正在读取设置… | p.page-note | providers / render | public/engine-ui.js:328:58 |
-| DOM-00373 | L3 | img / {动态}{动态}<button type="button" class="danger" data-ref-remove="{动态} | img | providers / renderRefSlots | public/engine-ui.js:685:47 |
-| DOM-00374 | L3 | span / 主脸锚点 | span.ref-badge | providers / renderRefSlots | public/engine-ui.js:685:142 |
-| DOM-00380 | L3 | img / {动态} | img | providers / renderRoleReferences | public/engine-ui.js:698:328 |
-| DOM-00386 | L3 | span / 已遗忘 | span.life-memory-badge.is-forgotten | memories, providers / renderLifeMemoryCard | public/engine-ui.js:801:258 |
-| DOM-00393 | L3 | div / {动态} | div.lm-feedback | memories, providers / renderLifeMemoryResults | public/engine-ui.js:828:30 |
-| DOM-00410 | L3 | div / {动态} | div.lm-feedback | memories, providers / renderMemoryCards | public/engine-ui.js:875:29 |
-| DOM-00444 | L3 | button / {动态} | button.icon-btn[data-engine-action="lm-add-memory"] | memories, providers / renderRoleMemories | public/engine-ui.js:909:41 |
-| DOM-00447 | L3 | img / {动态} | img | providers / renderStickers | public/engine-ui.js:921:127 |
-| DOM-00454 | L3 | p / 正在读取容量… | #model-capacity-status | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:990:106 |
-| DOM-00466 | L3 | img / {动态} | img | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / addRoleStickers | public/engine-ui.js:1526:201 |
+| DOM-00373 | L3 | img / {动态}{动态}<button type="button" class="danger" data-ref-remove="{动态} | img | providers / renderRefSlots | public/engine-ui.js:689:47 |
+| DOM-00374 | L3 | span / 主脸锚点 | span.ref-badge | providers / renderRefSlots | public/engine-ui.js:689:142 |
+| DOM-00380 | L3 | img / {动态} | img | providers / renderRoleReferences | public/engine-ui.js:702:328 |
+| DOM-00386 | L3 | span / 已遗忘 | span.life-memory-badge.is-forgotten | memories, providers / renderLifeMemoryCard | public/engine-ui.js:805:258 |
+| DOM-00393 | L3 | div / {动态} | div.lm-feedback | memories, providers / renderLifeMemoryResults | public/engine-ui.js:832:30 |
+| DOM-00410 | L3 | div / {动态} | div.lm-feedback | memories, providers / renderMemoryCards | public/engine-ui.js:879:29 |
+| DOM-00444 | L3 | button / {动态} | button.icon-btn[data-engine-action="lm-add-memory"] | memories, providers / renderRoleMemories | public/engine-ui.js:913:41 |
+| DOM-00447 | L3 | img / {动态} | img | providers / renderStickers | public/engine-ui.js:925:127 |
+| DOM-00454 | L3 | p / 正在读取容量… | #model-capacity-status | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:994:106 |
+| DOM-00466 | L3 | img / {动态} | img | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / addRoleStickers | public/engine-ui.js:1533:201 |
 | DOM-00469 | L4 | span /  | span.fw-feature-icon | wallet, favorites, services, moments, ledger, moment-album / nativeIcon | public/features.js:18:31 |
 | DOM-00472 | L4 | img /  | img | moment-album, moments, ledger, favorites / albumPhotoButtons | public/features.js:111:202 |
 | DOM-00473 | L4 | div / {动态}{动态} | div.feature-page.moment-media-album.moment-status-album | moment-album / renderMomentAlbum | public/features.js:116:15 |
@@ -3629,50 +3629,50 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | DOM-00339 | L3 | form /  | #engine-module-form | engine-module, providers / renderFriendlyModule | public/engine-ui.js:464:37 |
 | DOM-00340 | L3 | section /  | section.section.fn-card | engine-module, providers / renderFriendlyModule | public/engine-ui.js:465:9 |
 | DOM-00342 | L3 | form / 保存设置 | #engine-module-form | engine-module, providers / renderFriendlyModule | public/engine-ui.js:475:75 |
-| DOM-00344 | L3 | form / 开启发语音功能 | #engine-module-form | engine-module, providers / renderModule | public/engine-ui.js:504:52 |
-| DOM-00345 | L3 | fieldset / 开启发语音功能 | fieldset | engine-module, providers / renderModule | public/engine-ui.js:505:9 |
-| DOM-00346 | L3 | section / 开启发语音功能 | section.pt-settings-group | engine-module, providers / renderModule | public/engine-ui.js:505:51 |
-| DOM-00350 | L3 | form / 保存设置 | #engine-module-form | engine-module, providers / renderModule | public/engine-ui.js:532:65 |
-| DOM-00358 | L3 | form / 夜间免打扰 | #engine-module-form | engine-module, providers / renderOutreachSettings | public/engine-ui.js:548:80 |
-| DOM-00359 | L3 | fieldset / 夜间免打扰 | fieldset | engine-module, providers / renderOutreachSettings | public/engine-ui.js:549:7 |
-| DOM-00360 | L3 | h3 / 夜间免打扰 | h3.section-title.fn-group-title | engine-module, providers / renderOutreachSettings | public/engine-ui.js:550:9 |
-| DOM-00361 | L3 | section /  | section.section.fn-card | engine-module, providers / renderOutreachSettings | public/engine-ui.js:551:9 |
-| DOM-00362 | L3 | h3 / 联系频率（点一下自动配好） | h3.section-title.fn-group-title | engine-module, providers / renderOutreachSettings | public/engine-ui.js:556:9 |
-| DOM-00363 | L3 | section / 选择 TA 主动找你的节奏 | section.section.fn-card | engine-module, providers / renderOutreachSettings | public/engine-ui.js:557:9 |
-| DOM-00364 | L3 | div / 选择 TA 主动找你的节奏 | div.fn-card-head | engine-module, providers / renderOutreachSettings | public/engine-ui.js:558:11 |
-| DOM-00368 | L3 | form / 常用设置 | #schedule-parameters-form | engine-module, providers / renderScheduleSettings | public/engine-ui.js:638:70 |
-| DOM-00369 | L3 | fieldset / 常用设置 | fieldset | engine-module, providers / renderScheduleSettings | public/engine-ui.js:638:149 |
-| DOM-00370 | L3 | h3 / 常用设置 | h3.section-title.fn-group-title | engine-module, providers / renderScheduleSettings | public/engine-ui.js:639:7 |
-| DOM-00371 | L3 | section /  | section.section.fn-card | engine-module, providers / renderScheduleSettings | public/engine-ui.js:640:7 |
-| DOM-00382 | L3 | p / 脸部参考图（{动态}/3） | p.section-title | providers / renderRoleReferences | public/engine-ui.js:700:22 |
-| DOM-00383 | L3 | p / 全身身材图（{动态}/3，选填） | p.section-title | providers / renderRoleReferences | public/engine-ui.js:701:22 |
-| DOM-00384 | L3 | details / {动态} | details.life-memory-card | memories, providers / renderLifeMemoryCard | public/engine-ui.js:799:13 |
-| DOM-00387 | L3 | span / {动态} | span.lm-card-body | memories, providers / renderLifeMemoryCard | public/engine-ui.js:802:9 |
-| DOM-00395 | L3 | section / {动态} {动态}{动态}条 | section.life-memory-browse | memories, providers / renderLifeMemoryResults | public/engine-ui.js:834:13 |
-| DOM-00397 | L3 | nav / 上页 | nav.life-memory-pager | memories, providers / renderLifeMemoryResults | public/engine-ui.js:840:20 |
-| DOM-00400 | L3 | div / {动态} | div.life-memory-list | memories, providers / renderLifeMemoryResults | public/engine-ui.js:845:9 |
-| DOM-00401 | L3 | div / {动态} | div.life-memory-empty | memories, providers / renderLifeMemoryResults | public/engine-ui.js:847:14 |
-| DOM-00403 | L3 | section / 共同记忆 | section.engine-content.life-library-panel.life-memory-panel | memories, providers / renderLifeMemories | public/engine-ui.js:858:13 |
-| DOM-00405 | L3 | form / 搜索 | #lm-search-form | memories, providers / renderLifeMemories | public/engine-ui.js:861:9 |
-| DOM-00412 | L3 | article / {动态} | article.lm-card | memories, providers / renderMemoryCards | public/engine-ui.js:876:44 |
-| DOM-00413 | L3 | div / {动态} | div.lm-card-top | memories, providers / renderMemoryCards | public/engine-ui.js:876:69 |
-| DOM-00415 | L3 | div / {动态} | div.lm-card-body | memories, providers / renderMemoryCards | public/engine-ui.js:876:402 |
-| DOM-00416 | L3 | div / {动态} | div.lm-card-meta | memories, providers / renderMemoryCards | public/engine-ui.js:876:451 |
-| DOM-00420 | L3 | div / {动态} | div.lm-empty | memories, providers / renderMemoryCards | public/engine-ui.js:876:872 |
-| DOM-00421 | L3 | article / {动态} | article.lm-card | memories, providers / recallCards | public/engine-ui.js:882:26 |
-| DOM-00422 | L3 | div / {动态} | div.lm-card-top | memories, providers / recallCards | public/engine-ui.js:882:51 |
-| DOM-00423 | L3 | div / {动态} | div.lm-card-body | memories, providers / recallCards | public/engine-ui.js:882:155 |
-| DOM-00424 | L3 | form / 搜索 | #lm-search-form | memories, providers / renderRoleMemories | public/engine-ui.js:890:13 |
-| DOM-00429 | L3 | form / {动态}测试回忆 | #lm-recall-form | memories, providers / renderRoleMemories | public/engine-ui.js:893:46 |
-| DOM-00432 | L3 | p / 已解析文件：{动态}（共 {动态}条有效记忆） | p.section-title | memories, providers / renderRoleMemories | public/engine-ui.js:900:22 |
-| DOM-00433 | L3 | form / {动态} | #lm-import-exec-form | memories, providers / renderRoleMemories | public/engine-ui.js:900:102 |
-| DOM-00434 | L3 | div / {动态} | div.section | memories, providers / renderRoleMemories | public/engine-ui.js:900:133 |
-| DOM-00435 | L3 | div / 同时导入已归档/旧记忆 | div.form-section | memories, providers / renderRoleMemories | public/engine-ui.js:900:195 |
-| DOM-00438 | L3 | div / {动态}{动态} | div.form-section | memories, providers / renderRoleMemories | public/engine-ui.js:902:53 |
-| DOM-00440 | L3 | section / {动态}共同记忆 | section.engine-content.life-library-panel.life-memory-panel | memories, providers / renderRoleMemories | public/engine-ui.js:904:23 |
-| DOM-00448 | L3 | section / TA 的表情库 {动态} | section.life-library-panel.life-stickers.sticker-manager | providers / renderStickers | public/engine-ui.js:924:15 |
-| DOM-00461 | L3 | div /  | div.model-edit-group | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:994:26 |
-| DOM-00464 | L3 | div /  | div.model-edit-group | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:994:231 |
+| DOM-00344 | L3 | form / 开启发语音功能 | #engine-module-form | engine-module, providers / renderModule | public/engine-ui.js:508:52 |
+| DOM-00345 | L3 | fieldset / 开启发语音功能 | fieldset | engine-module, providers / renderModule | public/engine-ui.js:509:9 |
+| DOM-00346 | L3 | section / 开启发语音功能 | section.pt-settings-group | engine-module, providers / renderModule | public/engine-ui.js:509:51 |
+| DOM-00350 | L3 | form / 保存设置 | #engine-module-form | engine-module, providers / renderModule | public/engine-ui.js:536:65 |
+| DOM-00358 | L3 | form / 夜间免打扰 | #engine-module-form | engine-module, providers / renderOutreachSettings | public/engine-ui.js:552:80 |
+| DOM-00359 | L3 | fieldset / 夜间免打扰 | fieldset | engine-module, providers / renderOutreachSettings | public/engine-ui.js:553:7 |
+| DOM-00360 | L3 | h3 / 夜间免打扰 | h3.section-title.fn-group-title | engine-module, providers / renderOutreachSettings | public/engine-ui.js:554:9 |
+| DOM-00361 | L3 | section /  | section.section.fn-card | engine-module, providers / renderOutreachSettings | public/engine-ui.js:555:9 |
+| DOM-00362 | L3 | h3 / 联系频率（点一下自动配好） | h3.section-title.fn-group-title | engine-module, providers / renderOutreachSettings | public/engine-ui.js:560:9 |
+| DOM-00363 | L3 | section / 选择 TA 主动找你的节奏 | section.section.fn-card | engine-module, providers / renderOutreachSettings | public/engine-ui.js:561:9 |
+| DOM-00364 | L3 | div / 选择 TA 主动找你的节奏 | div.fn-card-head | engine-module, providers / renderOutreachSettings | public/engine-ui.js:562:11 |
+| DOM-00368 | L3 | form / 常用设置 | #schedule-parameters-form | engine-module, providers / renderScheduleSettings | public/engine-ui.js:642:70 |
+| DOM-00369 | L3 | fieldset / 常用设置 | fieldset | engine-module, providers / renderScheduleSettings | public/engine-ui.js:642:149 |
+| DOM-00370 | L3 | h3 / 常用设置 | h3.section-title.fn-group-title | engine-module, providers / renderScheduleSettings | public/engine-ui.js:643:7 |
+| DOM-00371 | L3 | section /  | section.section.fn-card | engine-module, providers / renderScheduleSettings | public/engine-ui.js:644:7 |
+| DOM-00382 | L3 | p / 脸部参考图（{动态}/3） | p.section-title | providers / renderRoleReferences | public/engine-ui.js:704:22 |
+| DOM-00383 | L3 | p / 全身身材图（{动态}/3，选填） | p.section-title | providers / renderRoleReferences | public/engine-ui.js:705:22 |
+| DOM-00384 | L3 | details / {动态} | details.life-memory-card | memories, providers / renderLifeMemoryCard | public/engine-ui.js:803:13 |
+| DOM-00387 | L3 | span / {动态} | span.lm-card-body | memories, providers / renderLifeMemoryCard | public/engine-ui.js:806:9 |
+| DOM-00395 | L3 | section / {动态} {动态}{动态}条 | section.life-memory-browse | memories, providers / renderLifeMemoryResults | public/engine-ui.js:838:13 |
+| DOM-00397 | L3 | nav / 上页 | nav.life-memory-pager | memories, providers / renderLifeMemoryResults | public/engine-ui.js:844:20 |
+| DOM-00400 | L3 | div / {动态} | div.life-memory-list | memories, providers / renderLifeMemoryResults | public/engine-ui.js:849:9 |
+| DOM-00401 | L3 | div / {动态} | div.life-memory-empty | memories, providers / renderLifeMemoryResults | public/engine-ui.js:851:14 |
+| DOM-00403 | L3 | section / 共同记忆 | section.engine-content.life-library-panel.life-memory-panel | memories, providers / renderLifeMemories | public/engine-ui.js:862:13 |
+| DOM-00405 | L3 | form / 搜索 | #lm-search-form | memories, providers / renderLifeMemories | public/engine-ui.js:865:9 |
+| DOM-00412 | L3 | article / {动态} | article.lm-card | memories, providers / renderMemoryCards | public/engine-ui.js:880:44 |
+| DOM-00413 | L3 | div / {动态} | div.lm-card-top | memories, providers / renderMemoryCards | public/engine-ui.js:880:69 |
+| DOM-00415 | L3 | div / {动态} | div.lm-card-body | memories, providers / renderMemoryCards | public/engine-ui.js:880:402 |
+| DOM-00416 | L3 | div / {动态} | div.lm-card-meta | memories, providers / renderMemoryCards | public/engine-ui.js:880:451 |
+| DOM-00420 | L3 | div / {动态} | div.lm-empty | memories, providers / renderMemoryCards | public/engine-ui.js:880:872 |
+| DOM-00421 | L3 | article / {动态} | article.lm-card | memories, providers / recallCards | public/engine-ui.js:886:26 |
+| DOM-00422 | L3 | div / {动态} | div.lm-card-top | memories, providers / recallCards | public/engine-ui.js:886:51 |
+| DOM-00423 | L3 | div / {动态} | div.lm-card-body | memories, providers / recallCards | public/engine-ui.js:886:155 |
+| DOM-00424 | L3 | form / 搜索 | #lm-search-form | memories, providers / renderRoleMemories | public/engine-ui.js:894:13 |
+| DOM-00429 | L3 | form / {动态}测试回忆 | #lm-recall-form | memories, providers / renderRoleMemories | public/engine-ui.js:897:46 |
+| DOM-00432 | L3 | p / 已解析文件：{动态}（共 {动态}条有效记忆） | p.section-title | memories, providers / renderRoleMemories | public/engine-ui.js:904:22 |
+| DOM-00433 | L3 | form / {动态} | #lm-import-exec-form | memories, providers / renderRoleMemories | public/engine-ui.js:904:102 |
+| DOM-00434 | L3 | div / {动态} | div.section | memories, providers / renderRoleMemories | public/engine-ui.js:904:133 |
+| DOM-00435 | L3 | div / 同时导入已归档/旧记忆 | div.form-section | memories, providers / renderRoleMemories | public/engine-ui.js:904:195 |
+| DOM-00438 | L3 | div / {动态}{动态} | div.form-section | memories, providers / renderRoleMemories | public/engine-ui.js:906:53 |
+| DOM-00440 | L3 | section / {动态}共同记忆 | section.engine-content.life-library-panel.life-memory-panel | memories, providers / renderRoleMemories | public/engine-ui.js:908:23 |
+| DOM-00448 | L3 | section / TA 的表情库 {动态} | section.life-library-panel.life-stickers.sticker-manager | providers / renderStickers | public/engine-ui.js:928:15 |
+| DOM-00461 | L3 | div /  | div.model-edit-group | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:998:26 |
+| DOM-00464 | L3 | div /  | div.model-edit-group | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:998:231 |
 | DOM-00470 | L4 | div / {动态} | div.feature-empty.ui-empty | moments, ledger, favorites / empty | public/features.js:26:41 |
 | DOM-00476 | L4 | div / 暂无状态 | div.moment-album-empty | moment-album / renderMomentAlbum | public/features.js:116:500 |
 | DOM-00479 | L4 | div / 暂无视频和图片 | div.moment-album-empty | moment-album / renderMomentAlbum | public/features.js:120:78 |
@@ -4164,20 +4164,20 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | CLS-00098 | L1 | class-assignment | root.classList.add('classic-entry-sheet') | global/shared / sheet | public/classic-entries.js:12:5 |
 | CRT-00032 | L1 | dom-construction | document.createElement('div') | global/shared / sheet | public/classic-entries.js:13:22 |
 | CLS-00099 | L1 | class-assignment | backdrop.className = 'classic-entry-backdrop' | global/shared / sheet | public/classic-entries.js:14:5 |
-| CLS-00100 | L3 | class-assignment | btn.classList.toggle('is-active',hit) | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / syncPresetButtons | public/engine-ui.js:576:9 |
-| CLS-00101 | L3 | class-assignment | owner.dataset.keepAliveDirty='true' | memories, providers / updateMemoryResults | public/engine-ui.js:710:30 |
-| CLS-00102 | L3 | class-assignment | root.classList.add('model-parameter-page') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:1034:5 |
-| CLS-00103 | L3 | class-assignment | root.classList.add('model-sheet','model-ui','provider-model-sheet','repo-sheet') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:1036:7 |
-| CLS-00104 | L3 | class-assignment | btn.classList.toggle('is-active',hit) | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / setActive | public/engine-ui.js:1168:13 |
-| CLS-00105 | L3 | class-assignment | document.querySelector('#overlay .sheet-actions').classList.add('life-memory-month-picker') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / moreMonths.onclick | public/engine-ui.js:1355:9 |
-| CRT-00033 | L3 | dom-construction | document.createElement('p') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / showError | public/engine-ui.js:1479:22 |
-| CLS-00106 | L3 | class-assignment | notice.className='lm-import-error' | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / showError | public/engine-ui.js:1480:9 |
-| CRT-00034 | L3 | dom-construction | document.createElement('button') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / addRoleStickers | public/engine-ui.js:1537:21 |
-| CLS-00107 | L3 | class-assignment | control.className='secondary-btn block-btn' | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / addRoleStickers | public/engine-ui.js:1537:76 |
-| CRT-00035 | L3 | dom-construction | document.createElement('a') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / action | public/engine-ui.js:1587:68 |
-| CLS-00108 | L3 | class-assignment | sheet.classList.add('engine-timezone-sheet') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / pickTimezone | public/engine-ui.js:1598:69 |
-| CRT-00036 | L3 | dom-construction | document.createElement('div') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / pickTimezone | public/engine-ui.js:1599:16 |
-| CLS-00109 | L3 | class-assignment | list.className='engine-timezone-options' | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / pickTimezone | public/engine-ui.js:1599:46 |
+| CLS-00100 | L3 | class-assignment | btn.classList.toggle('is-active',hit) | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / syncPresetButtons | public/engine-ui.js:580:9 |
+| CLS-00101 | L3 | class-assignment | owner.dataset.keepAliveDirty='true' | memories, providers / updateMemoryResults | public/engine-ui.js:714:30 |
+| CLS-00102 | L3 | class-assignment | root.classList.add('model-parameter-page') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:1038:5 |
+| CLS-00103 | L3 | class-assignment | root.classList.add('model-sheet','model-ui','provider-model-sheet','repo-sheet') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:1040:7 |
+| CLS-00104 | L3 | class-assignment | btn.classList.toggle('is-active',hit) | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / setActive | public/engine-ui.js:1172:13 |
+| CLS-00105 | L3 | class-assignment | document.querySelector('#overlay .sheet-actions').classList.add('life-memory-month-picker') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / moreMonths.onclick | public/engine-ui.js:1362:9 |
+| CRT-00033 | L3 | dom-construction | document.createElement('p') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / showError | public/engine-ui.js:1486:22 |
+| CLS-00106 | L3 | class-assignment | notice.className='lm-import-error' | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / showError | public/engine-ui.js:1487:9 |
+| CRT-00034 | L3 | dom-construction | document.createElement('button') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / addRoleStickers | public/engine-ui.js:1544:21 |
+| CLS-00107 | L3 | class-assignment | control.className='secondary-btn block-btn' | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / addRoleStickers | public/engine-ui.js:1544:76 |
+| CRT-00035 | L3 | dom-construction | document.createElement('a') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / action | public/engine-ui.js:1594:68 |
+| CLS-00108 | L3 | class-assignment | sheet.classList.add('engine-timezone-sheet') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / pickTimezone | public/engine-ui.js:1605:69 |
+| CRT-00036 | L3 | dom-construction | document.createElement('div') | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / pickTimezone | public/engine-ui.js:1606:16 |
+| CLS-00109 | L3 | class-assignment | list.className='engine-timezone-options' | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / pickTimezone | public/engine-ui.js:1606:46 |
 | CLS-00110 | L4 | class-assignment | document.querySelector('#overlay > .page-editor').classList.add(...classes) | moments, moment-album, ledger, wallet, favorites, services / detailPage | public/features.js:39:25 |
 | CLS-00111 | L4 | class-assignment | button.classList.add('feature-header-action') | moments, moment-album, ledger, wallet, favorites, services / detailHeaderAction | public/features.js:46:5 |
 | CRT-00037 | L4 | dom-construction | document.createElement('template') | moments, ledger, favorites, moment-album / append | public/features.js:144:20 |
@@ -4526,51 +4526,51 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | EVT-0095 | L1 | click / event-property | copy | global/shared / card | public/classic-entries.js:31:5 |
 | EVT-0096 | L1 | click / event-property | button | global/shared / cards | public/classic-entries.js:46:7 |
 | EVT-0097 | L3 | click / event-property | retry | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / readPageConfig | public/engine-ui.js:160:7 |
-| EVT-0098 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindOutreachSettings | public/engine-ui.js:588:93 |
-| EVT-0099 | L3 | input / event-property | form | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindOutreachSettings | public/engine-ui.js:596:5 |
-| EVT-0100 | L3 | submit / event-property | form | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindOutreachSettings | public/engine-ui.js:602:5 |
-| EVT-0101 | L3 | input / event-property | form | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindScheduleSettings | public/engine-ui.js:649:5 |
-| EVT-0102 | L3 | submit / event-property | form | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindScheduleSettings | public/engine-ui.js:656:5 |
-| EVT-0103 | L3 | change / event-property | input | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:1102:67 |
-| EVT-0104 | L3 | change / event-property | nameInput | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:1108:5 |
-| EVT-0105 | L3 | input / event-property | capacityInput | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:1108:48 |
-| EVT-0106 | L3 | change / event-property | protocolInput | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:1108:94 |
-| EVT-0107 | L3 | change / event-property | form.elements.enabled | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindVoiceSettings | public/engine-ui.js:1113:5 |
-| EVT-0108 | L3 | submit / event-property | form | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindVoiceSettings | public/engine-ui.js:1116:5 |
-| EVT-0109 | L3 | click / event-listener | trigger | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bind | public/engine-ui.js:1156:9 |
-| EVT-0110 | L3 | change / event-listener | moduleForm | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bind | public/engine-ui.js:1158:7 |
-| EVT-0111 | L3 | input / event-listener | moduleForm.elements.maxInjectCount | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bind | public/engine-ui.js:1180:28 |
-| EVT-0112 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bind | public/engine-ui.js:1181:73 |
-| EVT-0113 | L3 | input / event-listener | moduleForm | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bind | public/engine-ui.js:1199:30 |
-| EVT-0114 | L3 | submit / event-property | moduleForm | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bind | public/engine-ui.js:1203:7 |
-| EVT-0115 | L3 | click / event-property | control | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindEngineActions | public/engine-ui.js:1235:68 |
-| EVT-0116 | L3 | click / event-property | edit | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindRoleStickers | public/engine-ui.js:1239:13 |
-| EVT-0117 | L3 | click / event-property | control | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindRoleStickers | public/engine-ui.js:1244:67 |
-| EVT-0118 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindReferences | public/engine-ui.js:1303:61 |
-| EVT-0119 | L3 | change / event-property | input | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindReferences | public/engine-ui.js:1307:14 |
-| EVT-0120 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindReferences | public/engine-ui.js:1319:21 |
-| EVT-0121 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindReferences | public/engine-ui.js:1320:25 |
-| EVT-0122 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindReferences | public/engine-ui.js:1321:12 |
-| EVT-0123 | L3 | click / event-property | retry | memories, providers / bindMemoryResults | public/engine-ui.js:1332:14 |
-| EVT-0124 | L3 | toggle / event-property | card | memories, providers / bindMemoryResults | public/engine-ui.js:1333:66 |
-| EVT-0125 | L3 | click / event-property | btn | memories, providers / bindMemoryResults | public/engine-ui.js:1344:61 |
-| EVT-0126 | L3 | click / event-property | btn | memories, providers / bindMemoryResults | public/engine-ui.js:1345:62 |
-| EVT-0127 | L3 | click / event-property | moreMonths | memories, providers / bindMemoryResults | public/engine-ui.js:1351:21 |
-| EVT-0128 | L3 | click / event-property | btn | memories, providers / bindMemoryResults | public/engine-ui.js:1358:61 |
-| EVT-0129 | L3 | click / event-property | btn | memories, providers / bindMemoryResults | public/engine-ui.js:1366:7 |
-| EVT-0130 | L3 | click / event-property | btn | memories, providers / bindMemoryResults | public/engine-ui.js:1373:58 |
-| EVT-0131 | L3 | click / event-property | btn | memories, providers / bindMemoryResults | public/engine-ui.js:1383:60 |
-| EVT-0132 | L3 | input / event-property | input | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindRecall | public/engine-ui.js:1399:5 |
-| EVT-0133 | L3 | submit / event-property | form | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindRecall | public/engine-ui.js:1400:5 |
-| EVT-0134 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindMemories | public/engine-ui.js:1426:58 |
-| EVT-0135 | L3 | click / event-property | manage | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindMemories | public/engine-ui.js:1428:15 |
-| EVT-0136 | L3 | submit / event-property | searchForm | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindMemories | public/engine-ui.js:1444:19 |
-| EVT-0137 | L3 | input / event-property | search | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindMemories | public/engine-ui.js:1446:21 |
-| EVT-0138 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindMemories | public/engine-ui.js:1447:61 |
-| EVT-0139 | L3 | change / event-property | fileInput | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindMemories | public/engine-ui.js:1476:18 |
-| EVT-0140 | L3 | submit / event-property | impForm | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindMemories | public/engine-ui.js:1501:16 |
-| EVT-0141 | L3 | change / event-listener | form | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / addRoleStickers | public/engine-ui.js:1535:7 |
-| EVT-0142 | L3 | click / event-property | control | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / addRoleStickers | public/engine-ui.js:1538:7 |
+| EVT-0098 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindOutreachSettings | public/engine-ui.js:592:93 |
+| EVT-0099 | L3 | input / event-property | form | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindOutreachSettings | public/engine-ui.js:600:5 |
+| EVT-0100 | L3 | submit / event-property | form | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindOutreachSettings | public/engine-ui.js:606:5 |
+| EVT-0101 | L3 | input / event-property | form | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindScheduleSettings | public/engine-ui.js:653:5 |
+| EVT-0102 | L3 | submit / event-property | form | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindScheduleSettings | public/engine-ui.js:660:5 |
+| EVT-0103 | L3 | change / event-property | input | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:1106:67 |
+| EVT-0104 | L3 | change / event-property | nameInput | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:1112:5 |
+| EVT-0105 | L3 | input / event-property | capacityInput | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:1112:48 |
+| EVT-0106 | L3 | change / event-property | protocolInput | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:1112:94 |
+| EVT-0107 | L3 | change / event-property | form.elements.enabled | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindVoiceSettings | public/engine-ui.js:1117:5 |
+| EVT-0108 | L3 | submit / event-property | form | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindVoiceSettings | public/engine-ui.js:1120:5 |
+| EVT-0109 | L3 | click / event-listener | trigger | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bind | public/engine-ui.js:1160:9 |
+| EVT-0110 | L3 | change / event-listener | moduleForm | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bind | public/engine-ui.js:1162:7 |
+| EVT-0111 | L3 | input / event-listener | moduleForm.elements.maxInjectCount | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bind | public/engine-ui.js:1184:28 |
+| EVT-0112 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bind | public/engine-ui.js:1185:73 |
+| EVT-0113 | L3 | input / event-listener | moduleForm | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bind | public/engine-ui.js:1203:30 |
+| EVT-0114 | L3 | submit / event-property | moduleForm | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bind | public/engine-ui.js:1207:7 |
+| EVT-0115 | L3 | click / event-property | control | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindEngineActions | public/engine-ui.js:1242:68 |
+| EVT-0116 | L3 | click / event-property | edit | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindRoleStickers | public/engine-ui.js:1246:13 |
+| EVT-0117 | L3 | click / event-property | control | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindRoleStickers | public/engine-ui.js:1251:67 |
+| EVT-0118 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindReferences | public/engine-ui.js:1310:61 |
+| EVT-0119 | L3 | change / event-property | input | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindReferences | public/engine-ui.js:1314:14 |
+| EVT-0120 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindReferences | public/engine-ui.js:1326:21 |
+| EVT-0121 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindReferences | public/engine-ui.js:1327:25 |
+| EVT-0122 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindReferences | public/engine-ui.js:1328:12 |
+| EVT-0123 | L3 | click / event-property | retry | memories, providers / bindMemoryResults | public/engine-ui.js:1339:14 |
+| EVT-0124 | L3 | toggle / event-property | card | memories, providers / bindMemoryResults | public/engine-ui.js:1340:66 |
+| EVT-0125 | L3 | click / event-property | btn | memories, providers / bindMemoryResults | public/engine-ui.js:1351:61 |
+| EVT-0126 | L3 | click / event-property | btn | memories, providers / bindMemoryResults | public/engine-ui.js:1352:62 |
+| EVT-0127 | L3 | click / event-property | moreMonths | memories, providers / bindMemoryResults | public/engine-ui.js:1358:21 |
+| EVT-0128 | L3 | click / event-property | btn | memories, providers / bindMemoryResults | public/engine-ui.js:1365:61 |
+| EVT-0129 | L3 | click / event-property | btn | memories, providers / bindMemoryResults | public/engine-ui.js:1373:7 |
+| EVT-0130 | L3 | click / event-property | btn | memories, providers / bindMemoryResults | public/engine-ui.js:1380:58 |
+| EVT-0131 | L3 | click / event-property | btn | memories, providers / bindMemoryResults | public/engine-ui.js:1390:60 |
+| EVT-0132 | L3 | input / event-property | input | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindRecall | public/engine-ui.js:1406:5 |
+| EVT-0133 | L3 | submit / event-property | form | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindRecall | public/engine-ui.js:1407:5 |
+| EVT-0134 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindMemories | public/engine-ui.js:1433:58 |
+| EVT-0135 | L3 | click / event-property | manage | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindMemories | public/engine-ui.js:1435:15 |
+| EVT-0136 | L3 | submit / event-property | searchForm | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindMemories | public/engine-ui.js:1451:19 |
+| EVT-0137 | L3 | input / event-property | search | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindMemories | public/engine-ui.js:1453:21 |
+| EVT-0138 | L3 | click / event-property | btn | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindMemories | public/engine-ui.js:1454:61 |
+| EVT-0139 | L3 | change / event-property | fileInput | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindMemories | public/engine-ui.js:1483:18 |
+| EVT-0140 | L3 | submit / event-property | impForm | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / bindMemories | public/engine-ui.js:1508:16 |
+| EVT-0141 | L3 | change / event-listener | form | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / addRoleStickers | public/engine-ui.js:1542:7 |
+| EVT-0142 | L3 | click / event-property | control | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / addRoleStickers | public/engine-ui.js:1545:7 |
 | EVT-0143 | L4 | click / event-listener | grid | moments, moment-album, ledger, wallet, favorites, services / bindAlbumPhotos | public/features.js:127:5 |
 | EVT-0144 | L4 | click / event-listener | more | moments, moment-album, ledger, wallet, favorites, services / bindAlbumPhotos | public/features.js:157:5 |
 | EVT-0145 | L4 | click / selector-helper | [data-album-tab] | moments, moment-album, ledger, wallet, favorites, services / bindMomentAlbum | public/features.js:164:5 |
@@ -5012,14 +5012,14 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | ENU-0013 | 1 | ["<expression>"] | auth / patchChatRows | public/app.js:2443:25 |
 | ENU-0014 | 1 | ["<expression>"] | chat, auth / renderEmojiBoard | public/app.js:2520:18 |
 | ENU-0015 | 1 | ["<expression>"] | auth / editableFormState | public/app.js:4173:18 |
-| ENU-0016 | 3 | [0,1,2] | providers / renderRefSlots | public/engine-ui.js:682:17 |
-| ENU-0017 | 2 | [["脸部参考图","<expression>","faceReferences"],["全身身材图","<expression>","bodyReferences"]] | providers / renderRoleReferences | public/engine-ui.js:697:49 |
-| ENU-0018 | 2 | [["active","当前记忆"],["archived","已归档"]] | memories, providers / renderLifeMemories | public/engine-ui.js:857:19 |
-| ENU-0019 | 2 | [["active","有效"],["archived","已归档"]] | memories, providers / renderRoleMemories | public/engine-ui.js:890:296 |
-| ENU-0020 | 3 | [["cards","记忆卡片"],["recall","测试回忆"],["migrate","导入与备份"]] | memories, providers / renderRoleMemories | public/engine-ui.js:908:80 |
-| ENU-0021 | 4 | [["text","文本"],["image","识图"],["audio","音频"],["tool_use","工具使用"]] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:987:96 |
-| ENU-0022 | 1 | ["<expression>"] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:1018:50 |
-| ENU-0023 | 1 | ["<expression>"] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / impForm.onsubmit | public/engine-ui.js:1504:28 |
+| ENU-0016 | 3 | [0,1,2] | providers / renderRefSlots | public/engine-ui.js:686:17 |
+| ENU-0017 | 2 | [["脸部参考图","<expression>","faceReferences"],["全身身材图","<expression>","bodyReferences"]] | providers / renderRoleReferences | public/engine-ui.js:701:49 |
+| ENU-0018 | 2 | [["active","当前记忆"],["archived","已归档"]] | memories, providers / renderLifeMemories | public/engine-ui.js:861:19 |
+| ENU-0019 | 2 | [["active","有效"],["archived","已归档"]] | memories, providers / renderRoleMemories | public/engine-ui.js:894:296 |
+| ENU-0020 | 3 | [["cards","记忆卡片"],["recall","测试回忆"],["migrate","导入与备份"]] | memories, providers / renderRoleMemories | public/engine-ui.js:912:80 |
+| ENU-0021 | 4 | [["text","文本"],["image","识图"],["audio","音频"],["tool_use","工具使用"]] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:991:96 |
+| ENU-0022 | 1 | ["<expression>"] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / editModel | public/engine-ui.js:1022:50 |
+| ENU-0023 | 1 | ["<expression>"] | engine-home, providers, engine-functions, engine-module, role-stickers, role-reminders, role-references, role-schedule, memories / impForm.onsubmit | public/engine-ui.js:1511:28 |
 | ENU-0024 | 1 | ["<expression>"] | moments, ledger, favorites, moment-album / renderOwnTimeline | public/features.js:178:48 |
 | ENU-0025 | 1 | ["<expression>"] | moments, moment-album, ledger, wallet, favorites, services / ledgerFields | public/features.js:1118:433 |
 | ENU-0026 | 1 | ["<expression>"] | moments, ledger, favorites, moment-album / editFavorite | public/features.js:1695:21 |
@@ -5186,7 +5186,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/audio-input.js | 8316 | 0 | f15e9dbcfcc247709c9134181435ff6e9c0a937b4bb280647550c7122b6435f7 |
 | public/browser-compat.js | 11068 | 7 | 76c542ad6c35c9e6bf323c7c566ee54282115bca19eecbe8b846b2948f22449c |
 | public/chat-details.css | 6450 | 0 | 00c3de8f981e66a945aa12360932b069e29e6a4b81aeedd908343ee19477ca30 |
-| public/chat-readiness.js | 5306 | 0 | b3824ca9cef2bfd52038e07da9dd33fa95855326e7f9f70edb7978b959c46e79 |
+| public/chat-readiness.js | 5305 | 0 | 2cfdcb3277e8c70a0f58bd7b883cac7865eb6f7ea14c1b42df9f5668583121fb |
 | public/chat-text.js | 670 | 0 | c37ec64be9781567222cb877c293931c5165e5eb6994410466f9e27ba104b117 |
 | public/classic-chat.css | 36972 | 0 | e4b6d9b72bddd2769779ff8f81dd32bcd6f31698a0adb794b7f36450b49e7966 |
 | public/classic-controls.css | 8076 | 0 | 773b1b5576a03d77af88967176bbcaaafd8f56585753b6d504a5ea417311d314 |
@@ -5201,7 +5201,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/contact-icons.css | 4047 | 0 | a714f34dd71f86f89ec81e5aff49640b88e3dd7acb7a72f988bfc6f2bdf54e1f |
 | public/device-cache.js | 3215 | 0 | 8dc3c2611c01980f16662f1f85a33b98c287a2c6ae28e93ade34f963d69fd536 |
 | public/emoji.js | 12560 | 0 | 79e34843964ab4f12b6217d47ee3f6641e7773a0c4b72bbddb87c5aedc54a854 |
-| public/engine-ui.js | 130382 | 297 | 3efbd3e31421cd3e17421535c28d7ab018fe844e149eab436f319bc797032d76 |
+| public/engine-ui.js | 130813 | 297 | 537e8439b4af3d730f3b21bdad579f90b47c4dc7e8b37c48dded6a0db34186dd |
 | public/engine.css | 29540 | 0 | d904b5205840542d469c52a62400a141fdc7bb1ba4c0676f4ccaef7d1801d889 |
 | public/features.css | 67327 | 0 | dcf1346ae07a9b794257a39b347fc74b315d734d9e7494e35ddeea7760150751 |
 | public/features.js | 149880 | 386 | 9f7a29a1714a9cfa149d1e50abed66f8ce9c28d05f98f4e845fb64561e1aee44 |
@@ -5265,7 +5265,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/voice-warehouse.js | 30369 | 78 | 8ac5b7b4cb29d33d30acba67a26cc3ff5540a8a677560092486f575ffc2c836f |
 | public/wardrobe-import.css | 4728 | 0 | 09b4a1aa5421744e3a56ffc99292c3dd2108c0f23068c9af63ad0e9c3d76d5f1 |
 | public/wardrobe-import.js | 11008 | 22 | 162685f338c74fb15382a27ebd5c3fa2a6c2932b8ef056ba7975262b19cfa180 |
-| public/waterdrop-chat.css | 50300 | 0 | 87623af9d54556a4a49b8090cb9707a06d19d222dfbccbb64f4810d9b16175f9 |
+| public/waterdrop-chat.css | 50261 | 0 | 856d655f59d3d47b8d96ea597bfdf8584fe0c7be65baecc36ccca9575e09496b |
 | public/waterdrop-chat.js | 7923 | 8 | ad982d3037c5f577a931e1334c426c7ce5223116699763fe872451e209296cab |
 | public/waterdrop-features.css | 33651 | 0 | c53b4f3b725351d5a65089c17774e4c1f5d7d816e9ccea6559e90b486e863a8d |
 | public/waterdrop-settings.css | 100351 | 0 | 28464c30825a1019ec714227fded22d0125363f09d860fc7c8f44ab0205fe02d |
@@ -5275,7 +5275,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/worldbooks.js | 65159 | 153 | f7e6e948e3cc28a076d67cb0e0553154cc447b2d0f33ed18d56b0f3b8e2c2994 |
 | src/web/app/chat-actions.js | 72792 | 124 | a1dcfbc98022e6d2add4d5ca90c80d32be5956ac7e96deb8c637d13763a8b36d |
 | src/web/app/media-upload.js | 47425 | 59 | c6eb1cebac5fb4dde9d48828b2d99c185520e3af339bbd9dce0c884f6d57ba22 |
-| src/web/app/settings-pages.js | 88529 | 368 | ae06b35bfd8ded851ebd2fea4e4d15cad19ff56e82a2f7cd5b1e3e5bf2e3cfb1 |
+| src/web/app/settings-pages.js | 88528 | 368 | f7984ef40c3e475645077db8ee493f71764c904af70866be82400160e7720888 |
 | src/web/app/voice-session.js | 34631 | 47 | e98d204b4e8eba7791003c8db48ffc48a8e4fd0a6119570aa2da81c07ff95d5f |
 | src/web/core/native-bridge.js | 6737 | 2 | 26d78031e4483d940fcba83296963b8026a13d30162ae5f2c5a5dfc20807594c |
 | src/web/core/overlay-stack.js | 650 | 0 | 52f1c7c78f6288c9d0042a6e7c75f6c36eb7324dafc901465205c84aa5ba58cb |

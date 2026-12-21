@@ -1,6 +1,6 @@
 # 全站 UI 元素与新皮肤验收总清单
 
-源码版本：0.16.3。生成时间：2026-12-21T02:20:53.112Z。本文件与同名 JSON 由 docs/skin-coverage/build-ui-registry.cjs 只读提取生成。
+源码版本：0.16.3。生成时间：2026-12-21T03:31:19.689Z。本文件与同名 JSON 由 docs/skin-coverage/build-ui-registry.cjs 只读提取生成。
 
 这是一份静态源码实例清单。每个模板节点、弹层调用、控件辅助函数调用、图标资源与引用都有独立 ID 和精确行列；循环列表记录模板及数据展开规则，不能把会随好友/消息数量变化的页面写成固定 DOM 总数。这里的数量可复算，静态列入清单不代表手机画面已经通过验收。
 
@@ -14,13 +14,13 @@
 | 路由/门禁/外部路径合计 | 61 | routes 条目 |
 | 弹层 API 调用位置 | 457 | surface-call；按 API 见后表 |
 | 浮层 HTML 模板 | 14 | 独立源码节点 |
-| details 模板 | 28 | <details> 源码位置 |
+| details 模板 | 27 | <details> 源码位置 |
 | 折叠辅助函数调用 | 14 | fold / fnAdvDetails 调用位置 |
 | 分页/分段/筛选组模板 | 24 | 源码位置 |
-| 按钮/可点击模板 | 552 | 源码节点 |
+| 按钮/可点击模板 | 549 | 源码节点 |
 | 按钮类目 | 11 | 按职责分类 |
 | 按钮/开关辅助函数调用 | 167 | 调用位置 |
-| 输入/textarea/select模板 | 199 | 不含 option |
+| 输入/textarea/select模板 | 198 | 不含 option |
 | 输入/选择辅助函数调用 | 103 | 调用位置 |
 | 引擎设置 schema | 85 | 逐字段定义（含 roleOnly） |
 | 传到前端的 schema 字段 | 82 | 排除 roleOnly |
@@ -29,14 +29,14 @@
 | 补充 vendor 原生 SVG | 17 | 排除 originals 副本 |
 | JS/HTML 内联 SVG 模板 | 76 | <svg> 源码位置 |
 | SVG 子图形字符串 | 65 | 由 statusSvg/categoryMark 等套壳 |
-| 图标引用位置 | 352 | URL、helper、icons 映射引用 |
+| 图标引用位置 | 351 | URL、helper、icons 映射引用 |
 | 动态图标引用待绑定 | 19 | 表达式位置 |
 | 视觉元素模板 | 303 | 头像/角标/图像/状态 |
 | 卡片/布局容器模板 | 494 | 源码节点 |
 | 卡片/容器 class 类目 | 272 | 唯一静态 class token |
 | 表单标签/帮助/错误模板 | 209 | 源码节点 |
 | 有限字面量循环展开 | 82 | ENU 分组 |
-| 唯一源码记录合计 | 3155 | records ID 去重 |
+| 唯一源码记录合计 | 3150 | records ID 去重 |
 | 本清单已运行验证记录 | 0 | 静态生成器不产生视觉 PASS |
 
 ## 方法、边界与复算
@@ -182,10 +182,10 @@
 | 类型 | 原始候选数 | AST模板匹配数 |
 | --- | --- | --- |
 | button | 491 | 486 |
-| input | 168 | 168 |
+| input | 167 | 167 |
 | textarea | 30 | 30 |
 | select | 1 | 1 |
-| details | 28 | 28 |
+| details | 27 | 27 |
 | dialog | 3 | 3 |
 | svg | 77 | 76 |
 
@@ -641,31 +641,31 @@
 | OVL-00407 | L3 | confirmDialog / 移除头像？ | form.querySelector('[data-avatar-remove]').onclick / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:523:60 |
 | OVL-00408 | L3 | openModal / isPat?'设置拍一拍':labels[key] | editProfileField / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:538:5 |
 | OVL-00409 | L3 | openModal / 连接诊断 | openConnectionDiagnostics / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:554:5 |
-| OVL-00410 | L3 | toast / 许可文件读取失败，请重试 | license.onclick / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:606:32 |
-| OVL-00411 | L3 | openModal / 设置聊天背景 | editChatBackground / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:709:5 |
-| OVL-00412 | L3 | toast / error.message | file.onchange / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:741:61 |
-| OVL-00413 | L3 | toast / toastMessage | copyText / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:746:60 |
-| OVL-00414 | L3 | toast / copied?toastMessage:'浏览器不支持复制，请手动选择文本' | copyText / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:747:237 |
-| OVL-00415 | L3 | toast / ˋ${label}：${err.message}ˋ | file.onchange / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:772:39 |
-| OVL-00416 | L3 | openModal / 个人资料 | editProfile / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:794:5 |
-| OVL-00417 | L3 | toast / 个人资料已保存 | editProfile / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:801:7 |
-| OVL-00418 | L3 | openPage / 性别 | editProfileGender / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:808:5 |
-| OVL-00419 | L3 | openModal / id?'编辑角色资料':'添加新的朋友' | editRole / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:835:5 |
-| OVL-00420 | L3 | toast / 角色资料已保存 | editRole / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:849:29 |
-| OVL-00421 | L3 | toast / 角色资料已保存 | editRole / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:852:23 |
-| OVL-00422 | L3 | openModal / TA 的声音 | editRoleVoice / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:919:5 |
-| OVL-00423 | L3 | toast / 语音设置已保存 | editRoleVoice / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:922:52 |
-| OVL-00424 | L3 | toast / err.message | loadVoices / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:939:19 |
-| OVL-00425 | L3 | openModal / 日常联系 | editRoleOutreach / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:953:5 |
-| OVL-00426 | L3 | toast / 日常联系设置已保存 | editRoleOutreach / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:957:52 |
-| OVL-00427 | L3 | toast / partial?'已开始下载可用资料，缺少 '+result.missingMediaCount+' 个媒体原件。请保留旧备份':'备份已开始下载，请在浏览器下载列表查看进度' | downloadBackup / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:975:9 |
-| OVL-00428 | L3 | toast / missing?'备份中缺少 '+missing+' 个媒体原件，请保留旧备份':'备份已开始下载' | downloadBackup / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:988:7 |
-| OVL-00429 | L3 | toast / error.message | downloadBackup / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:989:32 |
-| OVL-00430 | L3 | toast / 请先升级屁屁机服务，再恢复 .tar 备份 | pickBackup / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:999:105 |
-| OVL-00431 | L3 | toast / 旧格式 JSON 备份不能超过 88 MB | pickBackup / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:999:177 |
-| OVL-00432 | L3 | openModal / 恢复这份备份？ | pickBackup / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:1016:9 |
-| OVL-00433 | L3 | toast / '数据已恢复'+restored+skipped+(checkKeys?'，请在「发现 → 模型仓库」检查密钥':'') | pickBackup / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:1038:11 |
-| OVL-00434 | L3 | toast / err instanceof SyntaxError?'这不是有效的 JSON 备份文件':err.message | pickBackup / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:1042:18 |
+| OVL-00410 | L3 | toast / 许可文件读取失败，请重试 | license.onclick / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:605:32 |
+| OVL-00411 | L3 | openModal / 设置聊天背景 | editChatBackground / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:674:5 |
+| OVL-00412 | L3 | toast / error.message | file.onchange / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:706:61 |
+| OVL-00413 | L3 | toast / toastMessage | copyText / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:711:60 |
+| OVL-00414 | L3 | toast / copied?toastMessage:'浏览器不支持复制，请手动选择文本' | copyText / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:712:237 |
+| OVL-00415 | L3 | toast / ˋ${label}：${err.message}ˋ | file.onchange / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:737:39 |
+| OVL-00416 | L3 | openModal / 个人资料 | editProfile / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:759:5 |
+| OVL-00417 | L3 | toast / 个人资料已保存 | editProfile / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:766:7 |
+| OVL-00418 | L3 | openPage / 性别 | editProfileGender / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:773:5 |
+| OVL-00419 | L3 | openModal / id?'编辑角色资料':'添加新的朋友' | editRole / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:800:5 |
+| OVL-00420 | L3 | toast / 角色资料已保存 | editRole / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:814:29 |
+| OVL-00421 | L3 | toast / 角色资料已保存 | editRole / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:817:23 |
+| OVL-00422 | L3 | openModal / TA 的声音 | editRoleVoice / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:884:5 |
+| OVL-00423 | L3 | toast / 语音设置已保存 | editRoleVoice / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:887:52 |
+| OVL-00424 | L3 | toast / err.message | loadVoices / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:904:19 |
+| OVL-00425 | L3 | openModal / 日常联系 | editRoleOutreach / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:918:5 |
+| OVL-00426 | L3 | toast / 日常联系设置已保存 | editRoleOutreach / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:922:52 |
+| OVL-00427 | L3 | toast / partial?'已开始下载可用资料，缺少 '+result.missingMediaCount+' 个媒体原件。请保留旧备份':'备份已开始下载，请在浏览器下载列表查看进度' | downloadBackup / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:940:9 |
+| OVL-00428 | L3 | toast / missing?'备份中缺少 '+missing+' 个媒体原件，请保留旧备份':'备份已开始下载' | downloadBackup / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:953:7 |
+| OVL-00429 | L3 | toast / error.message | downloadBackup / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:954:32 |
+| OVL-00430 | L3 | toast / 请先升级屁屁机服务，再恢复 .tar 备份 | pickBackup / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:964:105 |
+| OVL-00431 | L3 | toast / 旧格式 JSON 备份不能超过 88 MB | pickBackup / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:964:177 |
+| OVL-00432 | L3 | openModal / 恢复这份备份？ | pickBackup / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #overlay | src/web/app/settings-pages.js:981:9 |
+| OVL-00433 | L3 | toast / '数据已恢复'+restored+skipped+(checkKeys?'，请在「发现 → 模型仓库」检查密钥':'') | pickBackup / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:1003:11 |
+| OVL-00434 | L3 | toast / err instanceof SyntaxError?'这不是有效的 JSON 备份文件':err.message | pickBackup / settings, profile, skins, about, role-config, contact-settings, contact-permissions | #toast | src/web/app/settings-pages.js:1007:18 |
 | OVL-00435 | L2 | toast / 没有可播放的安全音频 | startSpeechAudio / chat | #toast | src/web/app/voice-session.js:96:47 |
 | OVL-00436 | L2 | toast / 这条音频无法解码，可能已损坏或格式不受支持 | audio.onerror / chat | #toast | src/web/app/voice-session.js:136:79 |
 | OVL-00437 | L2 | toast / error.name==='NotAllowedError'?'浏览器阻止了播放，请允许此网页播放声音':'音频播放失败，请重试' | startSpeechAudio / chat | #toast | src/web/app/voice-session.js:144:79 |
@@ -705,7 +705,7 @@
 | DOM-01438 | L2 | div.top-menu | open, closed, back/close, nested/restore | chat, chat-search, global-search / topMenu | src/web/app/chat-actions.js:389:67 |
 | DOM-01457 | L2 | div.bubble-menu | open, closed, back/close, nested/restore, normal, empty/loading/error-when-rendered | chat, chat-search, global-search / messageMenu | src/web/app/chat-actions.js:734:67 |
 | DOM-01468 | L2 | div.lightbox.image-viewer | open, closed, back/close, nested/restore | chat, profile, stickers / lightbox | src/web/app/media-upload.js:332:24 |
-| DOM-01690 | L2 | section.modal-sheet.voice-confirm-card | open, closed, back/close, nested/restore, normal, empty/loading/error-when-rendered | chat / openVoiceConfirm | src/web/app/voice-session.js:274:74 |
+| DOM-01685 | L2 | section.modal-sheet.voice-confirm-card | open, closed, back/close, nested/restore, normal, empty/loading/error-when-rendered | chat / openVoiceConfirm | src/web/app/voice-session.js:274:74 |
 
 ## 全部折叠区与分页、分段、筛选组
 
@@ -775,8 +775,7 @@
 | DOM-01493 | L3 | div | div.skin-dock-tabs | skins / renderSkins | src/web/app/settings-pages.js:99:11 |
 | DOM-01551 | L3 | details | details.android-keepalive-card.keepalive-help | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:300:17 |
 | DOM-01569 | L3 | details | details.section.keepalive-help | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:386:17 |
-| DOM-01626 | L3 | details | details.about-disclosure | about / renderAbout | src/web/app/settings-pages.js:667:9 |
-| DOM-01682 | L3 | details | details.engine-details | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:952:580 |
+| DOM-01677 | L3 | details | details.engine-details | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:917:580 |
 
 ## 全部按钮与可点击节点
 
@@ -789,8 +788,8 @@
 | danger | 14 |
 | header-text | 3 |
 | icon | 11 |
-| list-row | 49 |
-| other | 371 |
+| list-row | 48 |
+| other | 369 |
 | primary | 35 |
 | secondary | 25 |
 | switch-button | 26 |
@@ -1329,27 +1328,24 @@
 | DOM-01611 | L3 | secondary / 选择头像 | button.secondary-btn.block-btn | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:500:194 |
 | DOM-01612 | L3 | secondary / 移除头像 | button.secondary-btn.block-btn | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:500:280 |
 | DOM-01616 | L3 | secondary / 复制完整体检单 | button.secondary-btn | settings, profile, skins, about, role-config, contact-settings, contact-permissions / openConnectionDiagnostics | src/web/app/settings-pages.js:554:64 |
-| DOM-01618 | L3 | list-row / 安卓 App 更新 | a.cell.plain-cell | about / renderAbout | src/web/app/settings-pages.js:628:59 |
-| DOM-01619 | L3 | other / Open-Meteo | a | about / renderAbout | src/web/app/settings-pages.js:634:8 |
-| DOM-01620 | L3 | other / CC BY 4.0 | a | about / renderAbout | src/web/app/settings-pages.js:635:8 |
-| DOM-01621 | L3 | list-row / 源代码 | a.cell.plain-cell | about / renderAbout | src/web/app/settings-pages.js:643:22 |
-| DOM-01623 | L3 | list-row / 连接诊断 | button.cell.plain-cell[data-action="connection-diagnostics"] | about / renderAbout | src/web/app/settings-pages.js:656:7 |
-| DOM-01627 | L3 | list-row / 开源与第三方声明 | summary.cell.plain-cell | about / renderAbout | src/web/app/settings-pages.js:668:11 |
-| DOM-01630 | L3 | other / 下载随包许可 | a | about / renderAbout | src/web/app/settings-pages.js:674:94 |
-| DOM-01636 | L3 | secondary / 从相册选择 | #pick-chat-background | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:709:68 |
-| DOM-01637 | L3 | secondary / 恢复默认背景 | #clear-chat-background | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:709:162 |
-| DOM-01641 | L3 | other / 上传头像 | #pick-avatar | settings, profile, skins, about, role-config, contact-settings, contact-permissions / avatarForm | src/web/app/settings-pages.js:751:40 |
-| DOM-01643 | L3 | other / 移除头像 | #remove-avatar | settings, profile, skins, about, role-config, contact-settings, contact-permissions / avatarForm | src/web/app/settings-pages.js:751:270 |
-| DOM-01651 | L3 | other / 上传朋友圈背景图 | #pick-role-cover | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:822:104 |
-| DOM-01657 | L3 | other / {动态} | button | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:829:8 |
-| DOM-01658 | L3 | other / 不使用人设卡 | button | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:830:8 |
-| DOM-01675 | L3 | secondary / 刷新音色 | #role-voice-refresh | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:918:457 |
-| DOM-01683 | L3 | other / 联系节奏微调（一般保持默认即可） | summary | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:952:635 |
-| DOM-01685 | L2 | other / {动态} | button.message-speech | chat / speechIndicator | src/web/app/voice-session.js:15:13 |
-| DOM-01689 | L2 | other / 重试 | button | chat / renderVoiceTranscript | src/web/app/voice-session.js:29:106 |
-| DOM-01696 | L2 | other / 取消 | button | chat / openVoiceConfirm | src/web/app/voice-session.js:274:597 |
-| DOM-01697 | L2 | other / 改发原语音 | button | chat / openVoiceConfirm | src/web/app/voice-session.js:274:648 |
-| DOM-01698 | L2 | other / 确认发送 | button | chat / openVoiceConfirm | src/web/app/voice-session.js:274:704 |
+| DOM-01618 | L3 | list-row / 安卓 App 更新 | a.cell.plain-cell | about / renderAbout | src/web/app/settings-pages.js:616:59 |
+| DOM-01619 | L3 | list-row / 源代码 | a.cell.plain-cell | about / renderAbout | src/web/app/settings-pages.js:617:22 |
+| DOM-01621 | L3 | list-row / 连接诊断 | button.cell.plain-cell[data-action="connection-diagnostics"] | about / renderAbout | src/web/app/settings-pages.js:630:7 |
+| DOM-01625 | L3 | other / 下载随包许可 | a | about / renderAbout | src/web/app/settings-pages.js:642:92 |
+| DOM-01631 | L3 | secondary / 从相册选择 | #pick-chat-background | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:674:68 |
+| DOM-01632 | L3 | secondary / 恢复默认背景 | #clear-chat-background | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:674:162 |
+| DOM-01636 | L3 | other / 上传头像 | #pick-avatar | settings, profile, skins, about, role-config, contact-settings, contact-permissions / avatarForm | src/web/app/settings-pages.js:716:40 |
+| DOM-01638 | L3 | other / 移除头像 | #remove-avatar | settings, profile, skins, about, role-config, contact-settings, contact-permissions / avatarForm | src/web/app/settings-pages.js:716:270 |
+| DOM-01646 | L3 | other / 上传朋友圈背景图 | #pick-role-cover | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:787:104 |
+| DOM-01652 | L3 | other / {动态} | button | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:794:8 |
+| DOM-01653 | L3 | other / 不使用人设卡 | button | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:795:8 |
+| DOM-01670 | L3 | secondary / 刷新音色 | #role-voice-refresh | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:883:457 |
+| DOM-01678 | L3 | other / 联系节奏微调（一般保持默认即可） | summary | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:917:635 |
+| DOM-01680 | L2 | other / {动态} | button.message-speech | chat / speechIndicator | src/web/app/voice-session.js:15:13 |
+| DOM-01684 | L2 | other / 重试 | button | chat / renderVoiceTranscript | src/web/app/voice-session.js:29:106 |
+| DOM-01691 | L2 | other / 取消 | button | chat / openVoiceConfirm | src/web/app/voice-session.js:274:597 |
+| DOM-01692 | L2 | other / 改发原语音 | button | chat / openVoiceConfirm | src/web/app/voice-session.js:274:648 |
+| DOM-01693 | L2 | other / 确认发送 | button | chat / openVoiceConfirm | src/web/app/voice-session.js:274:704 |
 
 ## 全部输入、文本框、原生选择、隐藏值、开关、上传
 
@@ -1364,7 +1360,7 @@
 | input:hidden | 16 |
 | input:number | 10 |
 | input:password | 1 |
-| input:radio | 13 |
+| input:radio | 12 |
 | input:range | 1 |
 | input:search | 16 |
 | input:text | 33 |
@@ -1560,20 +1556,19 @@
 | DOM-01567 | L3 | input:checkbox /  | input.switch | web-notifications / renderWebNotifications | src/web/app/settings-pages.js:385:126 |
 | DOM-01613 | L3 | input:file /  | input | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:500:421 |
 | DOM-01614 | L3 | input:text / patText | input[name="patText"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileField | src/web/app/settings-pages.js:535:55 |
-| DOM-01629 | L3 | input:radio / credit-group | input[name="credit-group"] | about / renderAbout | src/web/app/settings-pages.js:671:50 |
-| DOM-01638 | L3 | input:file /  | #chat-background-file | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:709:258 |
-| DOM-01642 | L3 | input:file / {动态} | #avatar-file | settings, profile, skins, about, role-config, contact-settings, contact-permissions / avatarForm | src/web/app/settings-pages.js:751:176 |
-| DOM-01645 | L3 | input:radio / gender | input[name="gender"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileGender | src/web/app/settings-pages.js:808:217 |
-| DOM-01648 | L3 | input:text / patText | input[name="patText"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:821:7 |
-| DOM-01653 | L3 | input:hidden / cover | input[name="cover"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:822:255 |
-| DOM-01654 | L3 | input:file /  | #role-cover-file | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:822:311 |
-| DOM-01656 | L3 | input:hidden / rolePersonaId | input[name="rolePersonaId"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:828:35 |
-| DOM-01661 | L3 | input:checkbox / momentsAutoEnabled | input[name="momentsAutoEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:832:129 |
-| DOM-01664 | L3 | input:checkbox / outreachEnabled | input[name="outreachEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:833:128 |
-| DOM-01671 | L3 | input:checkbox / voiceEnabled | input[name="voiceEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:918:101 |
-| DOM-01678 | L3 | input:checkbox / outreachEnabled | input[name="outreachEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:952:110 |
-| DOM-01681 | L3 | input:checkbox / momentsAutoEnabled | input[name="momentsAutoEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:952:301 |
-| DOM-01694 | L2 | textarea / 确认发送的文字 | textarea.voice-confirm-text | chat / openVoiceConfirm | src/web/app/voice-session.js:274:409 |
+| DOM-01633 | L3 | input:file /  | #chat-background-file | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:674:258 |
+| DOM-01637 | L3 | input:file / {动态} | #avatar-file | settings, profile, skins, about, role-config, contact-settings, contact-permissions / avatarForm | src/web/app/settings-pages.js:716:176 |
+| DOM-01640 | L3 | input:radio / gender | input[name="gender"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileGender | src/web/app/settings-pages.js:773:217 |
+| DOM-01643 | L3 | input:text / patText | input[name="patText"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:786:7 |
+| DOM-01648 | L3 | input:hidden / cover | input[name="cover"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:787:255 |
+| DOM-01649 | L3 | input:file /  | #role-cover-file | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:787:311 |
+| DOM-01651 | L3 | input:hidden / rolePersonaId | input[name="rolePersonaId"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:793:35 |
+| DOM-01656 | L3 | input:checkbox / momentsAutoEnabled | input[name="momentsAutoEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:797:129 |
+| DOM-01659 | L3 | input:checkbox / outreachEnabled | input[name="outreachEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:798:128 |
+| DOM-01666 | L3 | input:checkbox / voiceEnabled | input[name="voiceEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:883:101 |
+| DOM-01673 | L3 | input:checkbox / outreachEnabled | input[name="outreachEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:917:110 |
+| DOM-01676 | L3 | input:checkbox / momentsAutoEnabled | input[name="momentsAutoEnabled"] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:917:301 |
+| DOM-01689 | L2 | textarea / 确认发送的文字 | textarea.voice-confirm-text | chat / openVoiceConfirm | src/web/app/voice-session.js:274:409 |
 
 ## 全部表单标签、帮助、错误与提示模板
 
@@ -1763,31 +1758,31 @@
 | DOM-01601 | L3 | 加入黑名单后，停止与这位朋友收发消息及主动活动；解除后恢复。 | p.page-note | contact-permissions / renderContactPermissions | src/web/app/settings-pages.js:488:591 |
 | DOM-01605 | L3 | 点开联系人，关闭「加入黑名单」即可解除。 | p.page-note | blacklist / renderBlacklist | src/web/app/settings-pages.js:492:384 |
 | DOM-01615 | L3 | 最近 50 条记录仅保存在本机。 | p.page-note | settings, profile, skins, about, role-config, contact-settings, contact-permissions / openConnectionDiagnostics | src/web/app/settings-pages.js:554:23 |
-| DOM-01631 | L3 | {动态} | p.page-note | backup / backupStatus | src/web/app/settings-pages.js:686:13 |
-| DOM-01632 | L3 | 建议定期导出备份留底，防止{动态}丢失资料 | p.page-note | backup / backupStatus | src/web/app/settings-pages.js:686:111 |
-| DOM-01633 | L3 | 仅导出这台手机上的资料。完整换机建议在服务器端导出。 | p.page-note | backup / renderBackup | src/web/app/settings-pages.js:689:142 |
-| DOM-01635 | L3 | 备份包含 API 密钥，请妥善保管。恢复会覆盖当前资料，保留登录密码。 | p.page-note | backup / renderBackup | src/web/app/settings-pages.js:689:524 |
-| DOM-01646 | L3 | 拍一拍 | label.form-field.friend-pat | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:820:8 |
-| DOM-01647 | L3 | 拍一拍 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:820:45 |
-| DOM-01649 | L3 | 朋友圈背景图 | div.form-field.role-cover-picker | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:822:23 |
-| DOM-01650 | L3 | 朋友圈背景图 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:822:65 |
-| DOM-01659 | L3 | 自动发朋友圈 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:832:8 |
-| DOM-01660 | L3 | 自动发朋友圈 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:832:55 |
-| DOM-01662 | L3 | 主动发消息 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:833:8 |
-| DOM-01663 | L3 | 主动发消息 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:833:55 |
-| DOM-01665 | L3 | 开启后会按日程主动联系（产生模型用量） | #friend-usage | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:834:29 |
-| DOM-01669 | L3 | 启用语音 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:918:17 |
-| DOM-01670 | L3 | 启用语音 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:918:64 |
-| DOM-01672 | L3 | {动态} | p.page-note | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:918:222 |
-| DOM-01674 | L3 | 刷新音色 | div.form-field | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:918:335 |
-| DOM-01676 | L3 | 允许 TA 平时主动联系我 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:952:17 |
-| DOM-01677 | L3 | 允许 TA 平时主动联系我 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:952:64 |
-| DOM-01679 | L3 | 允许 TA 每天按作息发朋友圈 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:952:206 |
-| DOM-01680 | L3 | 允许 TA 每天按作息发朋友圈 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:952:253 |
-| DOM-01684 | L3 | 文件：{动态}恢复会覆盖当前业务资料，保留登录密码。{动态}{动态}{动态} | div.inline-note | settings, profile, skins, about, role-config, contact-settings, contact-permissions / pickBackup | src/web/app/settings-pages.js:1016:30 |
-| DOM-01686 | L2 | 语音已过期，无法转文字。 | span.transcript-error | chat / renderVoiceTranscript | src/web/app/voice-session.js:25:13 |
-| DOM-01688 | L2 | {动态} | span.transcript-error | chat / renderVoiceTranscript | src/web/app/voice-session.js:29:13 |
-| DOM-01695 | L2 |  | div.voice-confirm-error | chat / openVoiceConfirm | src/web/app/voice-session.js:274:503 |
+| DOM-01626 | L3 | {动态} | p.page-note | backup / backupStatus | src/web/app/settings-pages.js:651:13 |
+| DOM-01627 | L3 | 建议定期导出备份留底，防止{动态}丢失资料 | p.page-note | backup / backupStatus | src/web/app/settings-pages.js:651:111 |
+| DOM-01628 | L3 | 仅导出这台手机上的资料。完整换机建议在服务器端导出。 | p.page-note | backup / renderBackup | src/web/app/settings-pages.js:654:142 |
+| DOM-01630 | L3 | 备份包含 API 密钥，请妥善保管。恢复会覆盖当前资料，保留登录密码。 | p.page-note | backup / renderBackup | src/web/app/settings-pages.js:654:524 |
+| DOM-01641 | L3 | 拍一拍 | label.form-field.friend-pat | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:785:8 |
+| DOM-01642 | L3 | 拍一拍 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:785:45 |
+| DOM-01644 | L3 | 朋友圈背景图 | div.form-field.role-cover-picker | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:787:23 |
+| DOM-01645 | L3 | 朋友圈背景图 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:787:65 |
+| DOM-01654 | L3 | 自动发朋友圈 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:797:8 |
+| DOM-01655 | L3 | 自动发朋友圈 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:797:55 |
+| DOM-01657 | L3 | 主动发消息 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:798:8 |
+| DOM-01658 | L3 | 主动发消息 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:798:55 |
+| DOM-01660 | L3 | 开启后会按日程主动联系（产生模型用量） | #friend-usage | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:799:29 |
+| DOM-01664 | L3 | 启用语音 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:883:17 |
+| DOM-01665 | L3 | 启用语音 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:883:64 |
+| DOM-01667 | L3 | {动态} | p.page-note | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:883:222 |
+| DOM-01669 | L3 | 刷新音色 | div.form-field | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:883:335 |
+| DOM-01671 | L3 | 允许 TA 平时主动联系我 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:917:17 |
+| DOM-01672 | L3 | 允许 TA 平时主动联系我 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:917:64 |
+| DOM-01674 | L3 | 允许 TA 每天按作息发朋友圈 | label.form-field.check-row.switch-row | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:917:206 |
+| DOM-01675 | L3 | 允许 TA 每天按作息发朋友圈 | span.field-label | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:917:253 |
+| DOM-01679 | L3 | 文件：{动态}恢复会覆盖当前业务资料，保留登录密码。{动态}{动态}{动态} | div.inline-note | settings, profile, skins, about, role-config, contact-settings, contact-permissions / pickBackup | src/web/app/settings-pages.js:981:30 |
+| DOM-01681 | L2 | 语音已过期，无法转文字。 | span.transcript-error | chat / renderVoiceTranscript | src/web/app/voice-session.js:25:13 |
+| DOM-01683 | L2 | {动态} | span.transcript-error | chat / renderVoiceTranscript | src/web/app/voice-session.js:29:13 |
+| DOM-01690 | L2 |  | div.voice-confirm-error | chat / openVoiceConfirm | src/web/app/voice-session.js:274:503 |
 
 ## 全部具体辅助函数调用（覆盖参数化控件与弹页）
 
@@ -2386,26 +2381,26 @@
 | HLP-00589 | L3 | button / plainCell | 个性签名 · profile-bio · p.bio\|\|'未填写' | profile-more / renderProfileMore | src/web/app/settings-pages.js:497:286 |
 | HLP-00590 | L3 | avatar / avatar | deps.state.profile · 100 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:500:157 |
 | HLP-00591 | L3 | input / field | labels[key] · key · p[key]\|\|'' ·  · key==='bio'?'textarea':'text' | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileField | src/web/app/settings-pages.js:537:13 |
-| HLP-00592 | L3 | shell / header | 关于屁屁机 · {back:true} | about / renderAbout | src/web/app/settings-pages.js:644:12 |
-| HLP-00593 | L3 | shell / header | 备份与恢复 · {back:true} | backup / renderBackup | src/web/app/settings-pages.js:689:12 |
-| HLP-00594 | L3 | picker / select |  | settings, profile, skins, about, role-config, contact-settings, contact-permissions / copyText | src/web/app/settings-pages.js:747:165 |
-| HLP-00595 | L3 | avatar / avatar | {...entity,avatar:deps.avatarDraft} · 72 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / avatarForm | src/web/app/settings-pages.js:751:99 |
-| HLP-00596 | L3 | avatar / avatar | {...entity,avatar:value} · 72 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / renderDraft | src/web/app/settings-pages.js:783:45 |
-| HLP-00597 | L3 | input / field | 名字 · name · profile.name · 怎么称呼你 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfile | src/web/app/settings-pages.js:793:36 |
-| HLP-00598 | L3 | input / field | 屁屁机号 · wechatId · profile.wechatId · 设置一个个人标识 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfile | src/web/app/settings-pages.js:793:76 |
-| HLP-00599 | L3 | input / field | 个性签名 · bio · profile.bio · 写一点此刻的心情 · textarea | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfile | src/web/app/settings-pages.js:793:129 |
-| HLP-00600 | L3 | input / field | 地区 · region · profile.region · 例如 中国 · 杭州 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfile | src/web/app/settings-pages.js:793:183 |
-| HLP-00601 | L3 | input / field | 名字 · name · r.name · 给这位朋友起个名字 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:818:16 |
-| HLP-00602 | L3 | input / field | 备注 · remark · r.remark · 备注只显示在你的通讯录里 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:819:19 |
-| HLP-00603 | L3 | input / field | 屁屁机号 · wechatId · r.wechatId · 为角色设置一个标识 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:819:64 |
-| HLP-00604 | L3 | input / field | 个性签名 · bio · r.bio · TA 的一句话介绍 · textarea | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:819:112 |
-| HLP-00605 | L3 | avatar / avatar | {...r,avatar:deps.avatarDraft} · 72 · true | settings, profile, skins, about, role-config, contact-settings, contact-permissions / usePersona | src/web/app/settings-pages.js:881:94 |
-| HLP-00606 | L3 | picker / select | [['','点击刷新读取已配置账号的音色']] ·  · {id:'role-voice-picker',label:'从音色库选一个声音'} | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:918:361 |
-| HLP-00607 | L3 | input / field | 专属音色 ID（留空跟随全局） · voiceId · r.voiceId\|\|'' · 例如 voice_id | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:918:546 |
-| HLP-00608 | L3 | picker / date | time · r.quietStart\|\|'01:00' · {name:'quietStart',label:'免打扰开始时间'} | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:952:405 |
-| HLP-00609 | L3 | picker / date | time · r.quietEnd\|\|'07:00' · {name:'quietEnd',label:'免打扰结束时间'} | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:952:494 |
-| HLP-00610 | L3 | input / field | 聊天停下后至少等多久再找你（分钟） · proactiveMinutes · String(r.proactiveMinutes\|\|60) · 默认 60 分钟 · number | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:952:672 |
-| HLP-00611 | L3 | function toString() { [native code] } / toString | 16 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / pickBackup | src/web/app/settings-pages.js:1018:77 |
+| HLP-00592 | L3 | shell / header | 关于屁屁机 · {back:true} | about / renderAbout | src/web/app/settings-pages.js:618:12 |
+| HLP-00593 | L3 | shell / header | 备份与恢复 · {back:true} | backup / renderBackup | src/web/app/settings-pages.js:654:12 |
+| HLP-00594 | L3 | picker / select |  | settings, profile, skins, about, role-config, contact-settings, contact-permissions / copyText | src/web/app/settings-pages.js:712:165 |
+| HLP-00595 | L3 | avatar / avatar | {...entity,avatar:deps.avatarDraft} · 72 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / avatarForm | src/web/app/settings-pages.js:716:99 |
+| HLP-00596 | L3 | avatar / avatar | {...entity,avatar:value} · 72 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / renderDraft | src/web/app/settings-pages.js:748:45 |
+| HLP-00597 | L3 | input / field | 名字 · name · profile.name · 怎么称呼你 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfile | src/web/app/settings-pages.js:758:36 |
+| HLP-00598 | L3 | input / field | 屁屁机号 · wechatId · profile.wechatId · 设置一个个人标识 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfile | src/web/app/settings-pages.js:758:76 |
+| HLP-00599 | L3 | input / field | 个性签名 · bio · profile.bio · 写一点此刻的心情 · textarea | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfile | src/web/app/settings-pages.js:758:129 |
+| HLP-00600 | L3 | input / field | 地区 · region · profile.region · 例如 中国 · 杭州 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfile | src/web/app/settings-pages.js:758:183 |
+| HLP-00601 | L3 | input / field | 名字 · name · r.name · 给这位朋友起个名字 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:783:16 |
+| HLP-00602 | L3 | input / field | 备注 · remark · r.remark · 备注只显示在你的通讯录里 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:784:19 |
+| HLP-00603 | L3 | input / field | 屁屁机号 · wechatId · r.wechatId · 为角色设置一个标识 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:784:64 |
+| HLP-00604 | L3 | input / field | 个性签名 · bio · r.bio · TA 的一句话介绍 · textarea | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:784:112 |
+| HLP-00605 | L3 | avatar / avatar | {...r,avatar:deps.avatarDraft} · 72 · true | settings, profile, skins, about, role-config, contact-settings, contact-permissions / usePersona | src/web/app/settings-pages.js:846:94 |
+| HLP-00606 | L3 | picker / select | [['','点击刷新读取已配置账号的音色']] ·  · {id:'role-voice-picker',label:'从音色库选一个声音'} | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:883:361 |
+| HLP-00607 | L3 | input / field | 专属音色 ID（留空跟随全局） · voiceId · r.voiceId\|\|'' · 例如 voice_id | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:883:546 |
+| HLP-00608 | L3 | picker / date | time · r.quietStart\|\|'01:00' · {name:'quietStart',label:'免打扰开始时间'} | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:917:405 |
+| HLP-00609 | L3 | picker / date | time · r.quietEnd\|\|'07:00' · {name:'quietEnd',label:'免打扰结束时间'} | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:917:494 |
+| HLP-00610 | L3 | input / field | 聊天停下后至少等多久再找你（分钟） · proactiveMinutes · String(r.proactiveMinutes\|\|60) · 默认 60 分钟 · number | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleOutreach | src/web/app/settings-pages.js:917:672 |
+| HLP-00611 | L3 | function toString() { [native code] } / toString | 16 | settings, profile, skins, about, role-config, contact-settings, contact-permissions / pickBackup | src/web/app/settings-pages.js:983:77 |
 
 ## 引擎动态表单逐字段 schema
 
@@ -2511,8 +2506,8 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | ICO-0004 | public/icons/contacts/public-account.svg | svg / 405 | public/contact-icons.css:24:129; public/contact-icons.css:24:182 |
 | ICO-0005 | public/icons/contacts/service-account.svg | svg / 326 | public/contact-icons.css:28:136; public/contact-icons.css:28:190 |
 | ICO-0006 | public/icons/contacts/tag-filled.svg | svg / 495 | public/contact-icons.css:20:126; public/contact-icons.css:20:175 |
-| ICO-0007 | public/icons/emoji-fluent3d.webp | webp / 179818 | public/emoji.js:5:74; public/styles.css:645:65 |
-| ICO-0008 | public/icons/emoji-noto.webp | webp / 134720 | public/emoji.js:5:34; public/styles.css:644:95 |
+| ICO-0007 | public/icons/emoji-fluent3d.webp | webp / 179818 | public/emoji.js:5:74; public/styles.css:632:65 |
+| ICO-0008 | public/icons/emoji-noto.webp | webp / 134720 | public/emoji.js:5:34; public/styles.css:631:95 |
 | ICO-0009 | public/icons/live.svg | svg / 284 | 0（可能由动态名称/映射引用） |
 | ICO-0010 | public/icons/pipi-192.png | png / 2868 | public/android-page.js:374:63; public/android-page.js:531:171; public/android-page.js:531:199; public/sw.js:157:152; public/sw.js:157:180; public/sw.js:227:58; public/sw.js:239:22; public/sw.js:248:69 |
 | ICO-0011 | public/icons/pipi-512.png | png / 10763 | 0（可能由动态名称/映射引用） |
@@ -2525,7 +2520,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | ICO-0018 | public/icons/ui/album-filled.svg | svg / 539 | public/app.js:50:201 |
 | ICO-0019 | public/icons/ui/album-outlined.svg | svg / 628 | public/global-ui.css:258:21; public/global-ui.css:259:13; public/storage-ui.css:32:110; public/app.js:47:46; public/life-ui.js:128:143; public/wardrobe-import.js:114:79 |
 | ICO-0020 | public/icons/ui/alert.svg | svg / 416 | public/global-ui.css:521:156; public/global-ui.css:521:213 |
-| ICO-0021 | public/icons/ui/arrow-outlined.svg | svg / 490 | public/app.js:46:13; public/account-ui.js:14:359; public/account-ui.js:14:899; public/app.js:1163:408; public/app.js:2230:540; public/app.js:2230:900; public/app.js:2233:720; public/app.js:2236:720; public/app.js:2289:325; public/classic-entries.js:44:362; public/engine-ui.js:118:259; public/engine-ui.js:309:13; public/model-settings.js:459:142; public/model-settings.js:470:134; public/model-settings.js:1197:271; public/model-settings.js:1255:95; public/model-settings.js:1290:15; public/personas.js:67:60; public/personas.js:227:130; public/reminder-ui.js:39:100; public/storage-ui.js:29:316; public/updates.js:51:123; src/web/app/chat-actions.js:132:322; src/web/app/chat-actions.js:781:545; src/web/app/settings-pages.js:224:538; src/web/app/settings-pages.js:229:521; src/web/app/settings-pages.js:455:480; src/web/app/settings-pages.js:478:354; src/web/app/settings-pages.js:492:274; src/web/app/settings-pages.js:495:271; src/web/app/settings-pages.js:628:185; src/web/app/settings-pages.js:643:293; src/web/app/settings-pages.js:656:138; src/web/app/settings-pages.js:668:96 |
+| ICO-0021 | public/icons/ui/arrow-outlined.svg | svg / 490 | public/app.js:46:13; public/account-ui.js:14:359; public/account-ui.js:14:899; public/app.js:1163:408; public/app.js:2230:540; public/app.js:2230:900; public/app.js:2233:720; public/app.js:2236:720; public/app.js:2289:325; public/classic-entries.js:44:362; public/engine-ui.js:118:259; public/engine-ui.js:309:13; public/model-settings.js:459:142; public/model-settings.js:470:134; public/model-settings.js:1197:271; public/model-settings.js:1255:95; public/model-settings.js:1290:15; public/personas.js:67:60; public/personas.js:227:130; public/reminder-ui.js:39:100; public/storage-ui.js:29:316; public/updates.js:51:123; src/web/app/chat-actions.js:132:322; src/web/app/chat-actions.js:781:545; src/web/app/settings-pages.js:224:538; src/web/app/settings-pages.js:229:521; src/web/app/settings-pages.js:455:480; src/web/app/settings-pages.js:478:354; src/web/app/settings-pages.js:492:274; src/web/app/settings-pages.js:495:271; src/web/app/settings-pages.js:616:185; src/web/app/settings-pages.js:617:293; src/web/app/settings-pages.js:630:138 |
 | ICO-0022 | public/icons/ui/back-filled.svg | svg / 362 | public/app.js:55:90 |
 | ICO-0023 | public/icons/ui/backspace.svg | svg / 401 | public/app.js:2530:192 |
 | ICO-0024 | public/icons/ui/camera-filled.svg | svg / 439 | public/app.js:50:239; public/features.js:178:511 |
@@ -2541,7 +2536,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | ICO-0034 | public/icons/ui/discover-filled.svg | svg / 404 | 0（可能由动态名称/映射引用） |
 | ICO-0035 | public/icons/ui/discover-outlined.svg | svg / 541 | public/app.js:44:74 |
 | ICO-0036 | public/icons/ui/display-mobile-outlined.svg | svg / 390 | public/app.js:55:45 |
-| ICO-0037 | public/icons/ui/done-filled.svg | svg / 365 | public/app.js:51:51; public/app.js:1059:102; public/app.js:2493:181; public/engine-ui.js:1533:309; public/engine-ui.js:1604:92; public/life-ui.js:254:129; public/life-ui.js:573:181; public/usage-ui.js:224:163; src/web/app/settings-pages.js:72:75; src/web/app/settings-pages.js:808:347 |
+| ICO-0037 | public/icons/ui/done-filled.svg | svg / 365 | public/app.js:51:51; public/app.js:1059:102; public/app.js:2493:181; public/engine-ui.js:1533:309; public/engine-ui.js:1604:92; public/life-ui.js:254:129; public/life-ui.js:573:181; public/usage-ui.js:224:163; src/web/app/settings-pages.js:72:75; src/web/app/settings-pages.js:773:347 |
 | ICO-0038 | public/icons/ui/done2-outlined.svg | svg / 477 | public/app.js:55:10; src/web/app/chat-actions.js:727:96 |
 | ICO-0039 | public/icons/ui/dots.svg | svg / 379 | public/classic-controls.css:78:154; public/classic-controls.css:78:210 |
 | ICO-0040 | public/icons/ui/favorites.svg | svg / 421 | public/app.js:50:88; public/app.js:50:167; public/features.js:1581:572; src/web/app/chat-actions.js:714:90 |
@@ -2652,8 +2647,8 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | IUS-0044 | literal-resource-url /  | /vendor/native-icons/shopping.svg | rrentColor;-webkit-mask:url('/vendor/native-icons/shopping.svg') center/contain no-repeat;mask:url('/vendor/native-icons/shopping.svg') center/contain no-repeat} .life-navigation .chat-mark{fill:none;stroke:currentColor;stroke-width:1.8} .life-card{margin:8px | public/life-ui.css:14:151 |
 | IUS-0045 | literal-resource-url /  | /icons/waterdrop-sakura.webp | in-option:not(.skin-option-locked):active{transform:none} } :root{--waterdrop-sakura-wallpaper:url("/icons/waterdrop-sakura.webp")} .skin-sample[data-preview-skin="waterdrop"]{background:#a8b8b6 var(--waterdrop-sakura-wallpaper) center / cover no-repeat;color: | public/skins.css:68:41 |
 | IUS-0046 | literal-resource-url /  | /icons/ui/album-outlined.svg | pired-preview.is-placeholder::after{content:"";display:block;width:100%;height:100%;background:url('/icons/ui/album-outlined.svg') center/65% no-repeat;opacity:.55} html[data-skin] body #view[data-route="chat"] .chat-messages .message-row.message-expired .voic | public/storage-ui.css:32:110 |
-| IUS-0047 | literal-resource-url /  | /icons/emoji-noto.webp | rse)} .wechat-emoji{display:inline-block;width:24px;height:24px;flex-shrink:0;background-image:url('/icons/emoji-noto.webp');background-size:240px 264px;background-repeat:no-repeat;vertical-align:-5px;transform-origin:center} html[data-skin="waterdrop"] .wecha | public/styles.css:644:95 |
-| IUS-0048 | literal-resource-url /  | /icons/emoji-fluent3d.webp | align:-5px;transform-origin:center} html[data-skin="waterdrop"] .wechat-emoji{background-image:url('/icons/emoji-fluent3d.webp')} .wechat-emoji.inline-emoji{transform:scale(.9);margin:0 1px} .emoji-panel button .wechat-emoji{vertical-align:middle} .emoji-panel | public/styles.css:645:65 |
+| IUS-0047 | literal-resource-url /  | /icons/emoji-noto.webp | rse)} .wechat-emoji{display:inline-block;width:24px;height:24px;flex-shrink:0;background-image:url('/icons/emoji-noto.webp');background-size:240px 264px;background-repeat:no-repeat;vertical-align:-5px;transform-origin:center} html[data-skin="waterdrop"] .wecha | public/styles.css:631:95 |
+| IUS-0048 | literal-resource-url /  | /icons/emoji-fluent3d.webp | align:-5px;transform-origin:center} html[data-skin="waterdrop"] .wechat-emoji{background-image:url('/icons/emoji-fluent3d.webp')} .wechat-emoji.inline-emoji{transform:scale(.9);margin:0 1px} .emoji-panel button .wechat-emoji{vertical-align:middle} .emoji-panel | public/styles.css:632:65 |
 | IUS-0049 | literal-resource-url /  | /icons/pipi-192.png | a?.revision,scope:item.data?.scope,messageId:item.data?.messageId},silent:true,renotify:false,icon:'/icons/pipi-192.png',badge:'/icons/pipi-192.png' }); }catch{item.close();} } } async function setNotificationPrivacy(id,data){ let record=await re | public/sw.js:157:152 |
 | IUS-0050 | literal-resource-url /  | /icons/pipi-192.png | .scope,messageId:item.data?.messageId},silent:true,renotify:false,icon:'/icons/pipi-192.png',badge:'/icons/pipi-192.png' }); }catch{item.close();} } } async function setNotificationPrivacy(id,data){ let record=await registry(); const scope=data | public/sw.js:157:180 |
 | IUS-0051 | literal-resource-url /  | /icons/pipi-192.png | .registration.showNotification('消息状态已更新',{ tag:'pipi-status',silent:true,renotify:false,icon:'/icons/pipi-192.png',data:{} }); return; } const showName=bound&&record.privacy?.showName===true&&payload.showName===true; const preview=bound&&re | public/sw.js:227:58 |
@@ -2951,13 +2946,12 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | IUS-0343 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | terdrop-empty-value':''}">${esc(value)}</span>ˋ:''}${extra\|\|icons.chevron}</button>ˋ;} function toggleCell(title,action,checked=false) {return ˋ<button class="cell plain-cell" da | src/web/app/settings-pages.js:478:354 |
 | IUS-0344 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | an class="cell-body cell-title">${esc(roleName(r))}</span>${icons.chevron}</button>ˋ).join('')}</section>${!contacts.length?'<div class="empty ui-empty">暂无黑名单联系人</div>':'<p class=" | src/web/app/settings-pages.js:492:274 |
 | IUS-0345 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | span class="cell-body cell-title">头像</span>${avatar(p,60)}${icons.chevron}</button>${plainCell('名字','profile-name',p.name)}${plainCell('拍一拍','profile-pat',p.patText\|\|'')}${plainCel | src/web/app/settings-pages.js:495:271 |
-| IUS-0346 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | ell-body"><span class="cell-title">安卓 App 更新</span></span>${icons.chevron}</a></section>ˋ : ''; const components=[['Node.js / V8','各自许可'],['木有知 · life_scheduler','MIT'],['muyou | src/web/app/settings-pages.js:628:185 |
-| IUS-0347 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | an class="cell-value">${deps.sourceUrl?'查看':'项目仓库'}</span>${icons.chevron}</a>ˋ; return header('关于屁屁机',{back:true})+ˋ<div class="content page-content about-page"> <div cl | src/web/app/settings-pages.js:643:293 |
-| IUS-0348 | icon-map-reference / chat | chat | <div class="about-logo"> <div class="auth-logo">${icons.chat}</div> <h3>屁屁机</h3> <p>v${esc(globalThis.__pipiVersion\|\|'0.16.3')}</p> </div> <di | src/web/app/settings-pages.js:646:34 |
-| IUS-0349 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | iagnostics"><span class="cell-body cell-title">连接诊断</span>${icons.chevron}</button></section> <section class="section"> <div class="about-copy"> <h3>使用说明</h | src/web/app/settings-pages.js:656:138 |
-| IUS-0350 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | n-cell"><span class="cell-body cell-title">开源与第三方声明</span>${icons.chevron}</summary> <div class="about-credits"> <div class="credit-groups" role="radiogroup" | src/web/app/settings-pages.js:668:96 |
-| IUS-0351 | icon-map-reference / check | /icons/ui/done-filled.svg | hecked':''}><span class="gender-check" aria-hidden="true">${icons.check}</span></label>ˋ).join('')}</section>ˋ,async form=>{ const selected=formValues(form).gender;if(selecte | src/web/app/settings-pages.js:808:347 |
-| IUS-0352 | icon-map-reference / voiceWave | /icons/ui/voice.svg | ="message-speech" data-message-speech="${esc(id)}" hidden>${icons.voiceWave}<span class="speech-spinner" aria-hidden="true"></span></button>ˋ; } function renderVoiceTranscript( | src/web/app/voice-session.js:15:100 |
+| IUS-0346 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | ell-body"><span class="cell-title">安卓 App 更新</span></span>${icons.chevron}</a></section>ˋ : ''; const sourceRow=ˋ<a class="cell plain-cell" href="${esc(deps.sourceUrl\|\|'https:/ | src/web/app/settings-pages.js:616:185 |
+| IUS-0347 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | an class="cell-value">${deps.sourceUrl?'查看':'项目仓库'}</span>${icons.chevron}</a>ˋ; return header('关于屁屁机',{back:true})+ˋ<div class="content page-content about-page"> <div cl | src/web/app/settings-pages.js:617:293 |
+| IUS-0348 | icon-map-reference / chat | chat | <div class="about-logo"> <div class="auth-logo">${icons.chat}</div> <h3>屁屁机</h3> <p>v${esc(globalThis.__pipiVersion\|\|'0.16.3')}</p> </div> <di | src/web/app/settings-pages.js:620:34 |
+| IUS-0349 | icon-map-reference / chevron | /icons/ui/arrow-outlined.svg | iagnostics"><span class="cell-body cell-title">连接诊断</span>${icons.chevron}</button></section> <section class="section"> <div class="about-copy"> <h3>使用说明</h | src/web/app/settings-pages.js:630:138 |
+| IUS-0350 | icon-map-reference / check | /icons/ui/done-filled.svg | hecked':''}><span class="gender-check" aria-hidden="true">${icons.check}</span></label>ˋ).join('')}</section>ˋ,async form=>{ const selected=formValues(form).gender;if(selecte | src/web/app/settings-pages.js:773:347 |
+| IUS-0351 | icon-map-reference / voiceWave | /icons/ui/voice.svg | ="message-speech" data-message-speech="${esc(id)}" hidden>${icons.voiceWave}<span class="speech-spinner" aria-hidden="true"></span></button>ˋ; } function renderVoiceTranscript( | src/web/app/voice-session.js:15:100 |
 
 ## 全部 JS/HTML 内联 SVG
 
@@ -3513,20 +3507,20 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | DOM-01607 | L3 | button / 头像 | button.cell.plain-cell.profile-avatar-row[data-action="profile-avatar"] | profile / renderProfile | src/web/app/settings-pages.js:495:130 |
 | DOM-01609 | L3 | div / {动态} | div.profile-avatar-preview | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:500:22 |
 | DOM-01610 | L3 | img /  | img | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:500:99 |
-| DOM-01639 | L3 | img /  | img | settings, profile, skins, about, role-config, contact-settings, contact-permissions / paint | src/web/app/settings-pages.js:720:67 |
-| DOM-01640 | L3 | div / {动态} | div.avatar-picker | settings, profile, skins, about, role-config, contact-settings, contact-permissions / avatarForm | src/web/app/settings-pages.js:751:13 |
-| DOM-01652 | L3 | img /  | img | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:822:178 |
-| DOM-01655 | L3 | span / {动态} | span.friend-import-icon | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:824:24 |
-| DOM-01666 | L3 | img /  | img | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:864:83 |
-| DOM-01667 | L3 | span / {动态} | span.avatar.persona-avatar | settings, profile, skins, about, role-config, contact-settings, contact-permissions / usePersona | src/web/app/settings-pages.js:881:38 |
-| DOM-01668 | L3 | span / {动态} | span.rp-mini-avatar | settings, profile, skins, about, role-config, contact-settings, contact-permissions / usePersona | src/web/app/settings-pages.js:891:29 |
-| DOM-01686 | L2 | span / 语音已过期，无法转文字。 | span.transcript-error | chat / renderVoiceTranscript | src/web/app/voice-session.js:25:13 |
-| DOM-01687 | L2 | span / 正在识别… | span.transcript-progress | chat / renderVoiceTranscript | src/web/app/voice-session.js:27:13 |
-| DOM-01688 | L2 | span / {动态} | span.transcript-error | chat / renderVoiceTranscript | src/web/app/voice-session.js:29:13 |
-| DOM-01691 | L2 | div /  | div.voice-confirm-loading | chat / openVoiceConfirm | src/web/app/voice-session.js:274:281 |
-| DOM-01692 | L2 | div /  | div.pipi-skeleton | chat / openVoiceConfirm | src/web/app/voice-session.js:274:330 |
-| DOM-01693 | L2 | div /  | div.pipi-skeleton | chat / openVoiceConfirm | src/web/app/voice-session.js:274:363 |
-| DOM-01695 | L2 | div /  | div.voice-confirm-error | chat / openVoiceConfirm | src/web/app/voice-session.js:274:503 |
+| DOM-01634 | L3 | img /  | img | settings, profile, skins, about, role-config, contact-settings, contact-permissions / paint | src/web/app/settings-pages.js:685:67 |
+| DOM-01635 | L3 | div / {动态} | div.avatar-picker | settings, profile, skins, about, role-config, contact-settings, contact-permissions / avatarForm | src/web/app/settings-pages.js:716:13 |
+| DOM-01647 | L3 | img /  | img | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:787:178 |
+| DOM-01650 | L3 | span / {动态} | span.friend-import-icon | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:789:24 |
+| DOM-01661 | L3 | img /  | img | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:829:83 |
+| DOM-01662 | L3 | span / {动态} | span.avatar.persona-avatar | settings, profile, skins, about, role-config, contact-settings, contact-permissions / usePersona | src/web/app/settings-pages.js:846:38 |
+| DOM-01663 | L3 | span / {动态} | span.rp-mini-avatar | settings, profile, skins, about, role-config, contact-settings, contact-permissions / usePersona | src/web/app/settings-pages.js:856:29 |
+| DOM-01681 | L2 | span / 语音已过期，无法转文字。 | span.transcript-error | chat / renderVoiceTranscript | src/web/app/voice-session.js:25:13 |
+| DOM-01682 | L2 | span / 正在识别… | span.transcript-progress | chat / renderVoiceTranscript | src/web/app/voice-session.js:27:13 |
+| DOM-01683 | L2 | span / {动态} | span.transcript-error | chat / renderVoiceTranscript | src/web/app/voice-session.js:29:13 |
+| DOM-01686 | L2 | div /  | div.voice-confirm-loading | chat / openVoiceConfirm | src/web/app/voice-session.js:274:281 |
+| DOM-01687 | L2 | div /  | div.pipi-skeleton | chat / openVoiceConfirm | src/web/app/voice-session.js:274:330 |
+| DOM-01688 | L2 | div /  | div.pipi-skeleton | chat / openVoiceConfirm | src/web/app/voice-session.js:274:363 |
+| DOM-01690 | L2 | div /  | div.voice-confirm-error | chat / openVoiceConfirm | src/web/app/voice-session.js:274:503 |
 
 ## 全部卡片、消息气泡、空态、图表与视觉容器
 
@@ -4015,17 +4009,17 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | DOM-01604 | L3 | div / 暂无黑名单联系人 | div.empty.ui-empty | blacklist / renderBlacklist | src/web/app/settings-pages.js:492:339 |
 | DOM-01606 | L3 | section / 头像 | section.section | profile / renderProfile | src/web/app/settings-pages.js:495:105 |
 | DOM-01608 | L3 | section /  | section.section | profile-more / renderProfileMore | src/web/app/settings-pages.js:497:132 |
-| DOM-01617 | L3 | section / 安卓 App 更新 | section.section | about / renderAbout | src/web/app/settings-pages.js:628:10 |
-| DOM-01622 | L3 | section / 连接诊断 | section.section.about-updates | about / renderAbout | src/web/app/settings-pages.js:655:7 |
-| DOM-01624 | L3 | section / 使用说明 | section.section | about / renderAbout | src/web/app/settings-pages.js:657:7 |
-| DOM-01625 | L3 | section / 开源与第三方声明 | section.section.about-links | about / renderAbout | src/web/app/settings-pages.js:665:7 |
-| DOM-01628 | L3 | div /  | div.credit-groups | about / renderAbout | src/web/app/settings-pages.js:670:13 |
-| DOM-01634 | L3 | section /  | section.section | backup / renderBackup | src/web/app/settings-pages.js:689:198 |
-| DOM-01644 | L3 | section / {动态} | section.section.gender-picker | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileGender | src/web/app/settings-pages.js:808:20 |
-| DOM-01673 | L3 | fieldset / 刷新音色 | #role-voice-controls | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:918:264 |
-| DOM-01690 | L2 | section / 语音转文字 · 可修改错别字 | section.modal-sheet.voice-confirm-card | chat / openVoiceConfirm | src/web/app/voice-session.js:274:74 |
-| DOM-01692 | L2 | div /  | div.pipi-skeleton | chat / openVoiceConfirm | src/web/app/voice-session.js:274:330 |
-| DOM-01693 | L2 | div /  | div.pipi-skeleton | chat / openVoiceConfirm | src/web/app/voice-session.js:274:363 |
+| DOM-01617 | L3 | section / 安卓 App 更新 | section.section | about / renderAbout | src/web/app/settings-pages.js:616:10 |
+| DOM-01620 | L3 | section / 连接诊断 | section.section.about-updates | about / renderAbout | src/web/app/settings-pages.js:629:7 |
+| DOM-01622 | L3 | section / 使用说明 | section.section | about / renderAbout | src/web/app/settings-pages.js:631:7 |
+| DOM-01623 | L3 | section /  | section.section.about-links | about / renderAbout | src/web/app/settings-pages.js:639:7 |
+| DOM-01624 | L3 | footer / © 2026 Pipi Phone contributors · AGPL-3.0-only · 不提供担保 · 随包许可 | footer.about-legal | about / renderAbout | src/web/app/settings-pages.js:642:7 |
+| DOM-01629 | L3 | section /  | section.section | backup / renderBackup | src/web/app/settings-pages.js:654:198 |
+| DOM-01639 | L3 | section / {动态} | section.section.gender-picker | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileGender | src/web/app/settings-pages.js:773:20 |
+| DOM-01668 | L3 | fieldset / 刷新音色 | #role-voice-controls | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:883:264 |
+| DOM-01685 | L2 | section / 语音转文字 · 可修改错别字 | section.modal-sheet.voice-confirm-card | chat / openVoiceConfirm | src/web/app/voice-session.js:274:74 |
+| DOM-01687 | L2 | div /  | div.pipi-skeleton | chat / openVoiceConfirm | src/web/app/voice-session.js:274:330 |
+| DOM-01688 | L2 | div /  | div.pipi-skeleton | chat / openVoiceConfirm | src/web/app/voice-session.js:274:363 |
 
 ## 代码创建 DOM 与运行期 class 赋值补充
 
@@ -4386,17 +4380,17 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | CLS-00258 | L3 | class-assignment | overlay.querySelector('.modal-sheet')?.classList.add('contact-remark-editor') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editContactRemark | src/web/app/settings-pages.js:475:5 |
 | CLS-00259 | L3 | class-assignment | overlay.classList.add('has-contact-remark') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editContactRemark | src/web/app/settings-pages.js:476:5 |
 | CLS-00260 | L3 | class-assignment | pat.form.dataset.confirmDiscard='拍一拍的修改还没有完成。' | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileField | src/web/app/settings-pages.js:547:28 |
-| CRT-00094 | L3 | dom-construction | document.createElement('a') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / license.onclick | src/web/app/settings-pages.js:594:20 |
-| CLS-00261 | L3 | class-assignment | overlay.querySelector('.page-editor').classList.add('chat-background-editor') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:714:5 |
-| CLS-00262 | L3 | class-assignment | overlay.classList.add('has-chat-background') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:715:5 |
-| CRT-00095 | L3 | dom-construction | document.createElement('textarea') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / copyText | src/web/app/settings-pages.js:747:23 |
-| CRT-00096 | L3 | dom-construction | document.createElement('button') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / renderDraft | src/web/app/settings-pages.js:786:26 |
-| CLS-00263 | L3 | class-assignment | remove.className='text-btn' | settings, profile, skins, about, role-config, contact-settings, contact-permissions / renderDraft | src/web/app/settings-pages.js:786:106 |
-| CLS-00264 | L3 | class-assignment | overlay.querySelector('.page-editor').classList.add('gender-picker-modal') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileGender | src/web/app/settings-pages.js:812:5 |
-| CLS-00265 | L3 | class-assignment | picker.classList.toggle('uses-persona',!!item) | settings, profile, skins, about, role-config, contact-settings, contact-permissions / usePersona | src/web/app/settings-pages.js:878:9 |
-| CRT-00097 | L3 | dom-construction | document.createElement('a') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / downloadBackup | src/web/app/settings-pages.js:974:20 |
-| CRT-00098 | L3 | dom-construction | document.createElement('a') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / downloadBackup | src/web/app/settings-pages.js:982:114 |
-| CLS-00266 | L3 | class-assignment | overlay.querySelector(':scope > .page-editor').classList.add('model-sheet') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / pickBackup | src/web/app/settings-pages.js:1040:9 |
+| CRT-00094 | L3 | dom-construction | document.createElement('a') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / license.onclick | src/web/app/settings-pages.js:593:20 |
+| CLS-00261 | L3 | class-assignment | overlay.querySelector('.page-editor').classList.add('chat-background-editor') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:679:5 |
+| CLS-00262 | L3 | class-assignment | overlay.classList.add('has-chat-background') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:680:5 |
+| CRT-00095 | L3 | dom-construction | document.createElement('textarea') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / copyText | src/web/app/settings-pages.js:712:23 |
+| CRT-00096 | L3 | dom-construction | document.createElement('button') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / renderDraft | src/web/app/settings-pages.js:751:26 |
+| CLS-00263 | L3 | class-assignment | remove.className='text-btn' | settings, profile, skins, about, role-config, contact-settings, contact-permissions / renderDraft | src/web/app/settings-pages.js:751:106 |
+| CLS-00264 | L3 | class-assignment | overlay.querySelector('.page-editor').classList.add('gender-picker-modal') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileGender | src/web/app/settings-pages.js:777:5 |
+| CLS-00265 | L3 | class-assignment | picker.classList.toggle('uses-persona',!!item) | settings, profile, skins, about, role-config, contact-settings, contact-permissions / usePersona | src/web/app/settings-pages.js:843:9 |
+| CRT-00097 | L3 | dom-construction | document.createElement('a') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / downloadBackup | src/web/app/settings-pages.js:939:20 |
+| CRT-00098 | L3 | dom-construction | document.createElement('a') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / downloadBackup | src/web/app/settings-pages.js:947:114 |
+| CLS-00266 | L3 | class-assignment | overlay.querySelector(':scope > .page-editor').classList.add('model-sheet') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / pickBackup | src/web/app/settings-pages.js:1005:9 |
 | CRT-00099 | L2 | dom-construction | next.insertAdjacentHTML('beforebegin',html) | chat / paintTranscript | src/web/app/voice-session.js:42:15 |
 | CRT-00100 | L2 | dom-construction | body.insertAdjacentHTML('beforeend',html) | chat / paintTranscript | src/web/app/voice-session.js:42:64 |
 | CLS-00267 | L2 | class-assignment | voice.classList.toggle('voice-playing',playing) | chat / paintSpeech | src/web/app/voice-session.js:78:7 |
@@ -4965,33 +4959,31 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | EVT-0534 | L3 | click / event-property | form.querySelector('[data-avatar-remove]') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / previewProfileAvatar | src/web/app/settings-pages.js:523:5 |
 | EVT-0535 | L3 | input / event-property | pat | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileField | src/web/app/settings-pages.js:549:7 |
 | EVT-0536 | L3 | click / event-property | overlay.querySelector('[data-copy-checkup]') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / openConnectionDiagnostics | src/web/app/settings-pages.js:555:5 |
-| EVT-0537 | L3 | click / event-property | license | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindAboutCredits | src/web/app/settings-pages.js:574:5 |
-| EVT-0538 | L3 | toggle / event-property | details | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindAboutCredits | src/web/app/settings-pages.js:614:5 |
-| EVT-0539 | L3 | change / event-property | details | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindAboutCredits | src/web/app/settings-pages.js:615:5 |
-| EVT-0540 | L3 | click / event-property | pick | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:725:5 |
-| EVT-0541 | L3 | click / event-property | overlay.querySelector('#clear-chat-background') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:726:5 |
-| EVT-0542 | L3 | change / event-property | file | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:727:5 |
-| EVT-0543 | L3 | click / event-property | pick | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindProfileImage | src/web/app/settings-pages.js:755:5 |
-| EVT-0544 | L3 | change / event-property | file | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindProfileImage | src/web/app/settings-pages.js:756:5 |
-| EVT-0545 | L3 | click / event-property | remove | settings, profile, skins, about, role-config, contact-settings, contact-permissions / renderDraft | src/web/app/settings-pages.js:787:7 |
-| EVT-0546 | L3 | input / event-property | pat | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:861:5 |
-| EVT-0547 | L3 | input / event-property | roleNameInput | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:861:17 |
-| EVT-0548 | L3 | input / event-property | remark | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:861:39 |
-| EVT-0549 | L3 | click / event-property | choose | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:900:7 |
-| EVT-0550 | L3 | click / event-property | clear | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:903:7 |
-| EVT-0551 | L3 | change / event-property | overlay.querySelector('[name=voiceEnabled]') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:925:5 |
-| EVT-0552 | L3 | change / event-property | picker | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:926:24 |
-| EVT-0553 | L3 | click / event-property | btn | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:942:12 |
-| EVT-0554 | L2 | click / event-property | retry | chat / paintTranscript | src/web/app/voice-session.js:43:68 |
-| EVT-0555 | L2 | click / event-property | button | chat / openVoiceConfirm | src/web/app/voice-session.js:276:69 |
-| EVT-0556 | L2 | click / event-property | card.querySelector('[data-voice-original]') | chat / openVoiceConfirm | src/web/app/voice-session.js:277:5 |
-| EVT-0557 | L2 | click / event-property | card.querySelector('[data-voice-confirm]') | chat / openVoiceConfirm | src/web/app/voice-session.js:278:5 |
-| EVT-0558 | L2 | input / event-property | card.querySelector('textarea') | chat / openVoiceConfirm | src/web/app/voice-session.js:279:5 |
-| EVT-0559 | L1 | touchstart / event-listener | shell | global/shared / create | src/web/core/view-stack.js:190:7 |
-| EVT-0560 | L1 | touchend / event-listener | shell | global/shared / create | src/web/core/view-stack.js:205:7 |
-| EVT-0561 | L1 | click / event-listener | shell | global/shared / create | src/web/core/view-stack.js:213:7 |
-| EVT-0562 | L1 | touchstart / event-listener | shell | global/shared / create | src/web/core/view-stack.js:243:7 |
-| EVT-0563 | L1 | touchend / event-listener | shell | global/shared / create | src/web/core/view-stack.js:253:7 |
+| EVT-0537 | L3 | click / event-property | license | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindAboutCredits | src/web/app/settings-pages.js:573:5 |
+| EVT-0538 | L3 | click / event-property | pick | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:690:5 |
+| EVT-0539 | L3 | click / event-property | overlay.querySelector('#clear-chat-background') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:691:5 |
+| EVT-0540 | L3 | change / event-property | file | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editChatBackground | src/web/app/settings-pages.js:692:5 |
+| EVT-0541 | L3 | click / event-property | pick | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindProfileImage | src/web/app/settings-pages.js:720:5 |
+| EVT-0542 | L3 | change / event-property | file | settings, profile, skins, about, role-config, contact-settings, contact-permissions / bindProfileImage | src/web/app/settings-pages.js:721:5 |
+| EVT-0543 | L3 | click / event-property | remove | settings, profile, skins, about, role-config, contact-settings, contact-permissions / renderDraft | src/web/app/settings-pages.js:752:7 |
+| EVT-0544 | L3 | input / event-property | pat | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:826:5 |
+| EVT-0545 | L3 | input / event-property | roleNameInput | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:826:17 |
+| EVT-0546 | L3 | input / event-property | remark | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:826:39 |
+| EVT-0547 | L3 | click / event-property | choose | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:865:7 |
+| EVT-0548 | L3 | click / event-property | clear | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRole | src/web/app/settings-pages.js:868:7 |
+| EVT-0549 | L3 | change / event-property | overlay.querySelector('[name=voiceEnabled]') | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:890:5 |
+| EVT-0550 | L3 | change / event-property | picker | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:891:24 |
+| EVT-0551 | L3 | click / event-property | btn | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editRoleVoice | src/web/app/settings-pages.js:907:12 |
+| EVT-0552 | L2 | click / event-property | retry | chat / paintTranscript | src/web/app/voice-session.js:43:68 |
+| EVT-0553 | L2 | click / event-property | button | chat / openVoiceConfirm | src/web/app/voice-session.js:276:69 |
+| EVT-0554 | L2 | click / event-property | card.querySelector('[data-voice-original]') | chat / openVoiceConfirm | src/web/app/voice-session.js:277:5 |
+| EVT-0555 | L2 | click / event-property | card.querySelector('[data-voice-confirm]') | chat / openVoiceConfirm | src/web/app/voice-session.js:278:5 |
+| EVT-0556 | L2 | input / event-property | card.querySelector('textarea') | chat / openVoiceConfirm | src/web/app/voice-session.js:279:5 |
+| EVT-0557 | L1 | touchstart / event-listener | shell | global/shared / create | src/web/core/view-stack.js:190:7 |
+| EVT-0558 | L1 | touchend / event-listener | shell | global/shared / create | src/web/core/view-stack.js:205:7 |
+| EVT-0559 | L1 | click / event-listener | shell | global/shared / create | src/web/core/view-stack.js:213:7 |
+| EVT-0560 | L1 | touchstart / event-listener | shell | global/shared / create | src/web/core/view-stack.js:243:7 |
+| EVT-0561 | L1 | touchend / event-listener | shell | global/shared / create | src/web/core/view-stack.js:253:7 |
 
 ## 有限数据循环的逐项枚举
 
@@ -5044,7 +5036,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | ENU-0045 | 5 | [["image","图片"],["link","链接"],["voice","语音"],["payment","交易"],["forward","合并转发"]] | chat-search / renderChatSearch | src/web/app/chat-actions.js:215:655 |
 | ENU-0046 | 2 | [["foregroundSound","新消息提示音"],["foregroundVibration","振动"]] | android-keepalive / renderAndroidKeepalive | src/web/app/settings-pages.js:298:64 |
 | ENU-0047 | 3 | [["地区","<expression>"],["个性签名","<expression>"],["来源","由你添加"]] | contact-more / renderContactMore | src/web/app/settings-pages.js:462:183 |
-| ENU-0048 | 2 | [["male","男"],["female","女"]] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileGender | src/web/app/settings-pages.js:808:95 |
+| ENU-0048 | 2 | [["male","男"],["female","女"]] | settings, profile, skins, about, role-config, contact-settings, contact-permissions / editProfileGender | src/web/app/settings-pages.js:773:95 |
 | ENU-0049 | 1 | ["<expression>"] | global/shared / captureScroll | src/web/core/view-stack.js:43:31 |
 | ENU-0050 | 1 | ["<expression>"] | global/shared / deactivateIds | src/web/core/view-stack.js:50:27 |
 | ENU-0051 | 2 | ["<expression>","<expression>"] | global/shared / activate | src/web/core/view-stack.js:95:28 |
@@ -5088,7 +5080,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | --- | --- | --- | --- |
 | L1 | 全局壳层、认证、底栏、四个主 Tab | 589 | loading/离线/空态/未读99+/搜索/一级返回 |
 | L2 | 聊天、信息、搜索、语音与消息菜单 | 261 | 文本/语音/图片/表情/引用/转发/转账/红包；录音三态；语音确认卡；长按/多选 |
-| L3 | 全站表单、模型、好友配置、世界书、设定、设置 | 1858 | 字段帮助/错误/禁用；select/picker；全部 details；嵌套编辑器；每个分页 |
+| L3 | 全站表单、模型、好友配置、世界书、设定、设置 | 1853 | 字段帮助/错误/禁用；select/picker；全部 details；嵌套编辑器；每个分页 |
 | L4 | 朋友圈、钱包、记账、用量、提醒、特殊页 | 447 | 空/已有数据/错误/加载；分页/筛选；上传/撤销/弹层层级 |
 
 ### 每一项的验收记录字段
@@ -5098,7 +5090,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 ### 明确尚需运行绑定的覆盖缺口
 
 1. 所有 records 当前状态是 STATIC_ONLY；本清单没有把静态枚举写成视觉验收通过。
-2. 417 个模板位置包含动态属性；19 个图标引用含动态名称/索引，需要运行时绑定具体值。
+2. 416 个模板位置包含动态属性；19 个图标引用含动态名称/索引，需要运行时绑定具体值。
 3. 引擎模块真实 ID：waiting, schedule, voice, selfie, outreach, life-moments, memory, segments, actions, compression, caption, scheduler。其中 caption 进入 engine-module 时重定向 engine-home；life-moments/compression 等是否出现在功能入口取决于 registry 的 page 元数据，不能只凭模块存在断言访客能进入。
 4. 好友配置分页：basic、schedule、interaction、memory、stickers、photo、wardrobe、moments；关联世界书是独立选择弹层。实际 roleId 必须取运行夹具 state.roles[].id，禁止凭空填 1/2 后落回主屏误报通过。
 5. CSS 伪元素、系统原生媒体/文件选择界面、原生 Android 设置 UI 不能只靠模板列举证明显示效果；需平台运行。Android 已打包副本本轮不计入 Web 源码总数。
@@ -5153,11 +5145,11 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/styles.css:304 | .voice-record | background:#fff | .voice-record |
 | public/styles.css:305 | .recording | background:#fff0f0 | .voice-record.recording |
 | public/styles.css:325 | .pipi-skeleton | background:#eceef1 | .pipi-skeleton |
-| public/styles.css:393 | .tap-feedback | background-color:#ececec | .tap-feedback:active |
-| public/styles.css:549 | .voice-record | background:#f7f7f7 | .voice-record |
-| public/styles.css:550 | .recording | background:#dedede | .voice-record.recording |
-| public/styles.css:707 | .emoji-grid | background:#ddd | .emoji-grid button:active |
-| public/styles.css:939 | .unavailable-media | background:#e1e3e5 | .unavailable-media |
+| public/styles.css:380 | .tap-feedback | background-color:#ececec | .tap-feedback:active |
+| public/styles.css:536 | .voice-record | background:#f7f7f7 | .voice-record |
+| public/styles.css:537 | .recording | background:#dedede | .voice-record.recording |
+| public/styles.css:694 | .emoji-grid | background:#ddd | .emoji-grid button:active |
+| public/styles.css:926 | .unavailable-media | background:#e1e3e5 | .unavailable-media |
 | public/voice-hold.css:6 | .vg-hold | background:#dedede | .vg-hold[aria-pressed="true"] |
 | public/voice-warehouse.css:341 | .vw-sheet-error | background:var(--danger-soft, #fff0f0) | .vw-sheet-error |
 | public/worldbooks.css:78 | .wb-tester-input | background:var(--pt-card,#fff) | #overlay .wb-preview-sheet .wb-tester-input |
@@ -5253,7 +5245,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/stickers.js | 7850 | 23 | 2f7cefa23fa3b5af3e2829cca2d351732d5936bb444a7642377f1e2fa592216c |
 | public/storage-ui.css | 5718 | 0 | 2e477cc21cc720ad34ebd602d1fbd1355171b7eb9c3e465b77cb04a59625c728 |
 | public/storage-ui.js | 10650 | 47 | 775b86b4b087a75ebaf4c1d578ac4ceab961531f80f09c32b8357b83f2b354e2 |
-| public/styles.css | 78900 | 0 | 352c500fff8e408f348f280e71051393fb5501d46a3234077fc007ebf695f938 |
+| public/styles.css | 77912 | 0 | ab75ce5a956707e78c0752912ffe82c55ea4536e0e7874b69674e9524b4ae8d5 |
 | public/sw.js | 22756 | 0 | adbdba6be7d6e316e20ad3977b0a80d70f61804f912116131dc21adc8ebd3ed4 |
 | public/updates.css | 1304 | 0 | d823c9700178b9ab3125f146bd67ca630d3a046dd7c9e077141e8c610f008fa2 |
 | public/updates.js | 10961 | 13 | f49ae5d7e2f0ec6933413fb6ffea83d2fcdd42ab68428f62fdab47fc1c08ed7c |
@@ -5275,7 +5267,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/worldbooks.js | 65159 | 153 | f7e6e948e3cc28a076d67cb0e0553154cc447b2d0f33ed18d56b0f3b8e2c2994 |
 | src/web/app/chat-actions.js | 72792 | 124 | a1dcfbc98022e6d2add4d5ca90c80d32be5956ac7e96deb8c637d13763a8b36d |
 | src/web/app/media-upload.js | 47425 | 59 | c6eb1cebac5fb4dde9d48828b2d99c185520e3af339bbd9dce0c884f6d57ba22 |
-| src/web/app/settings-pages.js | 88528 | 368 | f7984ef40c3e475645077db8ee493f71764c904af70866be82400160e7720888 |
+| src/web/app/settings-pages.js | 86163 | 363 | ab6e290fe5d3b2d2dfb7d9dab76af7c32b35def619b18152921a5bdb006b7d55 |
 | src/web/app/voice-session.js | 34631 | 47 | e98d204b4e8eba7791003c8db48ffc48a8e4fd0a6119570aa2da81c07ff95d5f |
 | src/web/core/native-bridge.js | 6737 | 2 | 26d78031e4483d940fcba83296963b8026a13d30162ae5f2c5a5dfc20807594c |
 | src/web/core/overlay-stack.js | 650 | 0 | 52f1c7c78f6288c9d0042a6e7c75f6c36eb7324dafc901465205c84aa5ba58cb |

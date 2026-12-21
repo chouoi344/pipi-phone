@@ -1196,6 +1196,13 @@
       leave();
     },persona?'放弃离开':'放弃并离开',{destructive:false,cancelLabel:'继续编辑'});
   }
+  function voiceWarehouseCount(){
+    return Array.isArray(state.voiceWarehouse)?state.voiceWarehouse.length:state.voiceWarehouseCount;
+  }
+  function canUseCompactMetadata(name){
+    if(name==='me')return voiceWarehouseCount()!==undefined||!sessionWritable();
+    return ['chat','chats','contacts','discover','global-search','chat-search','android-keepalive','web-notifications'].includes(name);
+  }
   function showView(name, arg, fromBack=false, replace=false) {
     if(modalSaveInProgress)return;
     const leavingPage=name!==route.name||name==='role-persona-detail'&&arg!==route.arg||name==='role-config'&&(arg?.roleId||arg?.id||arg)!==route.arg;
@@ -1204,7 +1211,7 @@
     const blockedRoute=window.Pipi?.localModeRouteFallback?.(name,arg);
     if(blockedRoute){blockServerOnly();name=blockedRoute.name;arg=blockedRoute.arg;fromBack=false;replace=true;}
     nativePickedImage=null;
-    if(state&&window.PipiStateSync?.needsMetadata?.()&&!['chat','chats','contacts','discover','me','global-search','chat-search','android-keepalive','web-notifications'].includes(name)&&(sessionWritable()||!['settings','about'].includes(name))){
+    if(state&&window.PipiStateSync?.needsMetadata?.()&&!canUseCompactMetadata(name)&&(sessionWritable()||!['settings','about'].includes(name))){
       if(!sessionWritable()){toast('这项资料需要联网后查看；已保存的聊天和草稿仍可使用。');return;}
       const epoch=authEpoch;void window.PipiStateSync.ensureMetadata().then(result=>{if(epoch!==authEpoch||navSeq!==showView._seq)return;setState(result.state);showView(name,arg,fromBack,replace);}).catch(error=>{if(!error.stale)toast(error.message);});return;
     }
@@ -1288,7 +1295,7 @@
       &&(!view.dataset?.renderedSkin||!currentSkin||view.dataset.renderedSkin===currentSkin)
       &&(name!=='contacts'||(view.dataset?.contactsTerm||'')===searchTerm)
       &&(name!=='me'||typeof activeStatus!=='function'||!view.dataset?.statusActive||view.dataset.statusActive===String(Boolean(activeStatus())))
-      &&(name!=='me'||!view.dataset||!view.dataset.voiceCount||view.dataset.voiceCount===String(Array.isArray(state.voiceWarehouse)?state.voiceWarehouse.length:0));
+      &&(name!=='me'||!view.dataset||!view.dataset.voiceCount||view.dataset.voiceCount===String(voiceWarehouseCount()||0));
     if(name==='chat'&&transition.reused){const list=view.querySelector('#chat-messages');if(list?.dataset.scrollReady==='true')resetChatViewportBaseline(list);}
     delete view.dataset.keepAliveDirty;
     if(!fromBack)history[replace||samePage||isRootTab?'replaceState':'pushState']({pipi:true,route:{...route},stack:[...navStack]},'');
@@ -1671,7 +1678,7 @@
     try{snapshot=saved?JSON.parse(saved):null;}catch{snapshot=null;}
     const position=restoredPage&&JSON.stringify(snapshot?.route)===JSON.stringify([route.name,route.arg])?snapshot.position:null;
     if(snapshot?.modelDrafts)window.PipiModels?.restoreDrafts(snapshot.modelDrafts);
-    if(sessionWritable()&&window.PipiStateSync&&window.PipiStateSync.needsMetadata&&window.PipiStateSync.needsMetadata()&&!['chat','chats','contacts','discover','me','global-search','chat-search','android-keepalive','web-notifications'].includes(route.name)){
+    if(sessionWritable()&&window.PipiStateSync?.needsMetadata?.()&&!canUseCompactMetadata(route.name)){
       const epoch=authEpoch;
       try{const fullMeta=await window.PipiStateSync.ensureMetadata();if(epoch!==authEpoch)return;if(fullMeta&&fullMeta.state)setState(fullMeta.state);}catch(error){if(!error.stale)toast(error.message);}
     }
@@ -1757,7 +1764,7 @@
     view.dataset.contactsTerm=name==='contacts'?searchTerm:'';
     view.dataset.chatRole=name==='chat'?route.arg:'';
     view.dataset.statusActive=name==='me'&&typeof activeStatus==='function'?String(Boolean(activeStatus())):'';
-    view.dataset.voiceCount=name==='me'?String(Array.isArray(state.voiceWarehouse)?state.voiceWarehouse.length:0):'';
+    view.dataset.voiceCount=name==='me'?String(voiceWarehouseCount()||0):'';
     const voiceWarehousePage=window.PipiVoiceWarehouse&&window.PipiVoiceWarehouse.render(name,route.arg);
     if(voiceWarehousePage!==null&&voiceWarehousePage!==undefined){view.innerHTML=voiceWarehousePage;bindMain();window.PipiVoiceWarehouse.bind(name,route.arg);return;}
     const personaPage=window.PipiPersonas?.render(name,route.arg);
@@ -2219,7 +2226,7 @@
   function renderMe() {
     const profile=state.profile||{};
     const current=activeStatus(),choice=statusChoice(current?.preset);
-    const voiceCount=Array.isArray(state.voiceWarehouse)?state.voiceWarehouse.length:0;
+    const voiceCount=voiceWarehouseCount()||0;
     return `<div class="content me-content"><div class="me-topspace"></div><div class="me-profile-block">${legacySkinLayout?'<button data-nav="profile" style="display:block;width:100%;text-align:left;padding:0;border:0;background:transparent"><span class="profile-card">':'<button class="profile-card" data-nav="profile" style="width:100%;text-align:left">'}${avatar(profile,64)}<span class="profile-copy"><h3>${esc(profile.name||'我')}</h3><p>屁屁机号：${esc(profile.wechatId||'未设置')}</p></span><span class="profile-qr">${icons.qrcode}</span>${icons.chevron}${legacySkinLayout?'</span>':''}</button><div class="me-status-row"><button class="me-status-button ${current?'has-status':''}" data-action="open-status" aria-label="${current?'查看我的状态':'设置状态'}">${current?icons[choice[2]]:`<span class="status-plus" aria-hidden="true">${uiIcon('plus')}</span>`}<span>${current?esc(choice[1]):'状态'}</span>${current?icons.chevron:''}</button><button class="me-status-friends" data-unopened disabled aria-label="朋友的状态"></button>${current?.description?`<span class="me-status-description">${esc(current.description)}</span>`:''}</div></div><section class="section">${cell('服务','services','services','','#13B063')}</section><section class="section">${cell('收藏','meFavorites','favorites')}${cell('朋友圈','meAlbum','my-moments')}${cell('皮肤仓库','skin','skins','','#7670E0')}${cell('音色仓库','voiceWarehouse','voice-warehouse',voiceCount?voiceCount+' 个':'','#16A38A')}${cell('表情','meEmoji','manage-stickers','','#E5973B')}</section><section class="section">${cell('设置','meSettings','settings','','#3A96E8')}</section></div>${tabbar('me')}`;
   }
   function renderStickers(){return header('表情库',{back:true})+window.PipiStickers.render(state.stickers||[]);}
@@ -4146,7 +4153,7 @@
       try{result=await api('/api/state');}catch(error){if(epoch===authEpoch&&!gate.cancelled&&state)sessionConfirmed=false;throw error;}
       if(epoch!==authEpoch||gate.cancelled)return;setState(result.state||result);
       if(localUiRestored){
-        if(window.PipiStateSync&&window.PipiStateSync.needsMetadata&&window.PipiStateSync.needsMetadata()&&!['chat','chats','contacts','discover','me','global-search','chat-search','android-keepalive','web-notifications'].includes(route.name)){
+        if(window.PipiStateSync?.needsMetadata?.()&&!canUseCompactMetadata(route.name)){
           const fullMeta=await window.PipiStateSync.ensureMetadata();
           if(epoch!==authEpoch||gate.cancelled)return;
           if(fullMeta&&fullMeta.state)setState(fullMeta.state);

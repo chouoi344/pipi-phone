@@ -279,3 +279,77 @@ test('没有全局指定时仍能按渠道试听，部分保存不丢渠道，�
   await request('/api/action',{type:'rolePersona.save',payload:{id:rolePersonaId,voiceSourceId:'x'.repeat(121)}},400);
   assert.equal((await request('/api/state')).rolePersonas[0].voiceSourceId,'b');
 });
+
+test('人设音色整体校验，拒绝旧端的单字段、部分命中和混写，不影响无关正文及同值重试',async t=>{
+  const {request,action,stored}=await fixture(t);
+  const first={voiceId:'first',voiceName:'同名',voiceSourceId:'a'};
+  const second={...first,voiceId:'second'},other={...first,voiceSourceId:'b'};
+  const {createdId:id}=await action('rolePersona.save',{name:'云',prompt:'正文',...first});
+  await action('role.save',{name:'云',rolePersonaId:id,requestId:randomUUID()});
+  const save=(body,status=200)=>request('/api/action',{type:'rolePersona.save',payload:{id,...body}},status);
+  function verify(voice){
+    const s=stored(),p=s.rolePersonas[0],r=s.roles.at(-1);
+    for(const row of [p,r]){
+      assert.equal(row.voiceSourceId,voice.voiceSourceId);
+      assert.equal(row.voiceId,voice.voiceId);
+    }
+    assert.equal(p.voiceName,voice.voiceName);
+  }
+  await save({...second,expectedFields:first});
+  verify(second);
+  const changed=stored();
+  for(const body of [
+    {voiceSourceId:'b',expectedFields:{voiceSourceId:'a'}},
+    {voiceId:'third',expectedFields:{voiceId:'second'}},
+    {voiceName:'新名',expectedFields:{voiceName:'同名'}},
+    {voiceSourceId:'b'},
+    {...other,expectedFields:first},
+    // Current A/second matches the base's source and the target's ID, but neither complete tuple.
+    {...other,voiceId:'second',expectedFields:first},
+    {...other,expectedFields:{voiceSourceId:'a'}},
+    {prompt:'不能写入',expectedFields:{prompt:'正文',...first}}
+  ]){
+    assert.equal((await save(body,409)).code,'EDIT_CONFLICT');
+    verify(second);
+    assert.equal(stored().revision,changed.revision);
+  }
+  await save({...second,expectedFields:first});
+  await save({prompt:'仅正文',expectedFields:{prompt:'正文'}});
+  assert.equal(stored().rolePersonas[0].prompt,'仅正文');
+  verify(second);
+  const manual={...second,voiceSourceId:''};
+  await save({...manual,expectedFields:second});
+  verify(manual);
+  const empty={voiceId:'',voiceSourceId:'',voiceName:''};
+  await save({...empty,expectedFields:manual});
+  verify(empty);
+  // A legacy unguarded change with an explicit ID and source cannot inherit
+  // a previous label just because both channels happen to use the same ID.
+  await save(first);
+  await save({voiceId:first.voiceId,voiceSourceId:other.voiceSourceId});
+  verify({...other,voiceName:''});
+});
+test('旧人设缺来源仍能整组选择，同渠道仅换 ID 后主动语音按当前模型回退',async t=>{
+  const {action,stored,calls}=await fixture(t,{fill:s=>{
+    S.apply(s,'rolePersona.save',{name:'云',prompt:'旧设定',voiceId:'legacy'});
+    S.apply(s,'role.save',{id:s.roles[0].id,rolePersonaId:s.rolePersonas[0].id});
+    delete s.rolePersonas[0].voiceSourceId;
+    delete s.roles[0].voiceSourceId;
+  }});
+  const id=stored().rolePersonas[0].id;
+  const first={voiceId:'mm-first',voiceSourceId:'a',voiceName:'同名'};
+  const second={...first,voiceId:'mm-second'};
+  await action('rolePersona.save',{id,...first,expectedFields:{voiceId:'legacy',voiceName:'',voiceSourceId:''}});
+  await action('rolePersona.save',{id,...second,expectedFields:first});
+  const s=stored();
+  for(const row of [s.rolePersonas[0],s.roles[0]]){
+    assert.equal(row.voiceId,second.voiceId);
+    assert.equal(row.voiceSourceId,second.voiceSourceId);
+  }
+  Models.saveAssignments(s,{tts:'b1'});
+  const result=await require('../lib/engine/actions.cjs').execute('send_voice',{text:'你好。'},{
+    roleId:s.roles[0].id,getState:()=>s,mutate:fn=>({value:fn(s)})
+  });
+  assert.equal(result.delivered,'voice');
+  assert.deepEqual(calls.map(row=>[row.model,row.voice]),[['speech-b1','default-b1']]);
+});

@@ -43,7 +43,7 @@ function buildSeed(base) {
   return s;
 }
 
-async function startFixture(t) {
+async function startFixture(t, prepare) {
   const calls = [];
   const provider = http.createServer(async (req, res) => {
     let raw = '';
@@ -75,6 +75,7 @@ async function startFixture(t) {
   });
 
   const seed = buildSeed(base);
+  if (prepare) prepare(seed);
   const personaId = seed.rolePersonas[0].id;
   const allowlist = ['/minimax/v1', '/breeze/v1', '/unready/v1', '/chat/v1'].map(p => base + p);
   app = createApp({
@@ -249,8 +250,7 @@ test('音色仓库全链路与人设选择音色在真实 Chrome 下完整可用
   await page.locator('#overlay .rp-voice-row:has-text("青涩学长")').click();
   await page.locator('#overlay .rp-voice-sheet').waitFor({ state: 'detached' });
   assert.equal(await page.locator('#view .rp-save').isDisabled(), false);
-  await page.locator('#view .rp-save').click();
-  await page.waitForFunction(() => document.querySelector('#view .rp-save')?.disabled === true);
+  await saveDraft(page);
 
   let savedPersona = readState(app.db).rolePersonas.find(p => p.id === personaId);
   assert.equal(savedPersona.voiceId, 'male-qn-qingse');
@@ -270,8 +270,8 @@ test('音色仓库全链路与人设选择音色在真实 Chrome 下完整可用
   await page.locator('#rp-manual-voice-name').fill('自定义声线');
   await page.locator('[data-rp-manual-apply]').click();
   await page.locator('#overlay .rp-voice-sheet').waitFor({ state: 'detached' });
-  await page.locator('#view .rp-save').click();
-  await page.waitForFunction(() => document.querySelector('#view .rp-save')?.disabled === true);
+  const manual = { voiceId: 'custom_manual_99', voiceName: '自定义声线', voiceSourceId: '' };
+  assertGroup(await saveDraft(page), manual, savedPersona);
 
   savedPersona = readState(app.db).rolePersonas.find(p => p.id === personaId);
   assert.equal(savedPersona.voiceId, 'custom_manual_99');
@@ -284,8 +284,7 @@ test('音色仓库全链路与人设选择音色在真实 Chrome 下完整可用
   await page.locator('#overlay .rp-voice-row[data-rp-pick-legacy]:has-text("自定义声线")').waitFor();
   await page.locator('#overlay .rp-voice-row[data-rp-pick-default]').click();
   await page.locator('#overlay .rp-voice-sheet').waitFor({ state: 'detached' });
-  await page.locator('#view .rp-save').click();
-  await page.waitForFunction(() => document.querySelector('#view .rp-save')?.disabled === true);
+  assertGroup(await saveDraft(page), { voiceId: '', voiceName: '', voiceSourceId: '' }, manual);
 
   savedPersona = readState(app.db).rolePersonas.find(p => p.id === personaId);
   assert.equal(savedPersona.voiceId, '');
@@ -334,4 +333,190 @@ test('音色仓库全链路与人设选择音色在真实 Chrome 下完整可用
   }
 
   assert.deepEqual(errors, [], '页面出现未捕获错误: ' + errors.join('; '));
+});
+
+const Warehouse = require('../lib/engine/voice-warehouse.cjs');
+const first = { voiceId: 'mm-first', voiceName: '同名音色', voiceSourceId: 'tts-minimax' };
+const second = { ...first, voiceId: 'mm-second' };
+const other = { ...first, voiceSourceId: 'tts-breeze' };
+function addVoice(s, voice) {
+  return Warehouse.save(s, { sourceId: voice.voiceSourceId, voiceId: voice.voiceId, name: voice.voiceName });
+}
+async function openVoiceTab(page, personaId) {
+  await page.evaluate(id => window.Pipi.showView('role-persona-detail', id), personaId);
+  await page.locator('#view .rp-segment [data-tab="voice"]').click();
+}
+async function choose(page, id) {
+  await page.locator('#view [data-rp-action="voice"]').click();
+  await page.locator('#overlay [data-rp-pick-id="' + id + '"]').click();
+  await page.locator('#overlay .rp-voice-sheet').waitFor({ state: 'detached' });
+}
+async function saveDraft(page, status = 200) {
+  const response = page.waitForResponse(r => r.url().endsWith('/api/action') &&
+    r.request().postDataJSON().type === 'rolePersona.save');
+  await page.locator('#view .rp-save').click();
+  const result = await response;
+  const payload = result.request().postDataJSON().payload;
+  assert.equal(result.status(), status, JSON.stringify(payload));
+  await page.waitForFunction(() => !window.PipiPersonas.busy());
+  return payload;
+}
+function assertGroup(payload, target, expected) {
+  for (const key of Object.keys(first)) {
+    assert.equal(payload[key], target[key], key);
+    assert.equal(payload.expectedFields[key], expected[key], '基线 ' + key);
+  }
+}
+async function saveElsewhere(f, voice) {
+  const { page, origin, personaId } = f;
+  const status = await (await page.request.get(origin + '/api/status')).json();
+  const r = await page.request.post(origin + '/api/action', {
+    headers: { Origin: origin, 'X-CSRF-Token': status.csrfToken },
+    data: { type: 'rolePersona.save', payload: { id: personaId, ...voice, expectedFields: first } }
+  });
+  assert.equal(r.status(), 200);
+}
+test('Chrome 同渠道换同名音色后 SQLite 好友仍有来源，切换 BreezeBlue 只发默认音色', async t => {
+  let one, two;
+  const { page, app, personaId, calls, errors } = await startFixture(t, s => {
+    one = addVoice(s, first);
+    two = addVoice(s, second);
+  });
+  await openVoiceTab(page, personaId);
+  await choose(page, one);
+  const initial = await saveDraft(page);
+  await choose(page, two);
+  const changed = await saveDraft(page);
+  await page.evaluate(() => Pipi.api('/api/engine/models/assign', { assign: { tts: 'm-bb-2' } }));
+  const saved = readState(app.db);
+  const fallbackCount = () => require('../lib/log.cjs').recent().filter(r => r.message === 'voice_source_mismatch_fallback').length;
+  const before = fallbackCount();
+  const result = await require('../lib/engine/actions.cjs').execute('send_voice', { text: '晚安。' }, {
+    roleId: saved.roles[0].id, getState: () => saved, mutate: fn => ({ value: fn(saved) })
+  });
+  assert.equal(result.delivered, 'voice');
+  const sent = calls.filter(c => c.url.startsWith('/breeze/'));
+  assert.equal(sent.filter(c => c.url.includes('mm-second') || JSON.stringify(c.body).includes('mm-second')).length, 0, JSON.stringify(sent));
+  assert.equal(sent.length, 1);
+  assert.equal(new URL(sent[0].url, 'http://localhost').pathname, '/breeze/v1/text-to-speech/bb_warm_01');
+  assert.equal(fallbackCount(), before + 1);
+  assertGroup(initial, first, { voiceId: null, voiceName: null, voiceSourceId: '' });
+  assertGroup(changed, second, first);
+  for (const row of [saved.rolePersonas[0], saved.roles[0]]) {
+    assert.equal(row.voiceId, 'mm-second');
+    assert.equal(row.voiceSourceId, 'tts-minimax');
+  }
+  assert.deepEqual(errors, []);
+});
+test('Chrome 只改来源期间另一端换 ID，保存冲突且保留另一端人设、好友和本地草稿', async t => {
+  let target;
+  const f = await startFixture(t, s => {
+    addVoice(s, first);
+    addVoice(s, second);
+    target = addVoice(s, other);
+    S.apply(s, 'rolePersona.save', { id: s.rolePersonas[0].id, ...first });
+  });
+  const { page, app, personaId } = f;
+  await openVoiceTab(page, personaId);
+  await choose(page, target);
+  await saveElsewhere(f, second);
+  const payload = await saveDraft(page, 409);
+  assertGroup(payload, other, first);
+  const saved = readState(app.db);
+  for (const row of [saved.rolePersonas[0], saved.roles[0]]) {
+    assert.equal(row.voiceSourceId, 'tts-minimax');
+    assert.equal(row.voiceId, 'mm-second');
+  }
+  assert.ok(await page.locator('#view .rp-save').isEnabled());
+  assert.deepEqual(f.errors, []);
+});
+test('Chrome 只改核心人设不提交音色，不覆盖另一端刚保存的音色', async t => {
+  const f = await startFixture(t, s => S.apply(s, 'rolePersona.save', { id: s.rolePersonas[0].id, ...first }));
+  const { page, app, personaId } = f;
+  await page.evaluate(id => Pipi.showView('role-persona-detail', id), personaId);
+  await page.locator('#view [data-rp-action="write"]').click();
+  await page.locator('#overlay .rp-writer textarea').fill('更新后的正文');
+  await page.locator('#overlay .modal-back').click();
+  await saveElsewhere(f, second);
+  const payload = await saveDraft(page);
+  assert.deepEqual(Object.keys(payload.expectedFields), ['prompt']);
+  assert.deepEqual(Object.keys(payload).sort(), ['expectedFields', 'id', 'prompt']);
+  const saved = readState(app.db);
+  assert.equal(saved.rolePersonas[0].prompt, '更新后的正文');
+  assert.equal(saved.roles[0].voiceId, second.voiceId);
+  assert.equal(saved.roles[0].voiceSourceId, first.voiceSourceId);
+  assert.deepEqual(f.errors, []);
+});
+test('Chrome 慢收藏响应在删除之后返回，列表与 SQLite 仍然都只有甲', { timeout: 30000 }, async t => {
+  let a, b;
+  const { page, app, errors } = await startFixture(t, s => {
+    a = addVoice(s, first);
+    b = addVoice(s, second);
+  });
+  const pending = Promise.withResolvers(), release = Promise.withResolvers();
+  await page.route('**/api/engine/voice-warehouse/' + a, async route => {
+    const response = await route.fetch();
+    pending.resolve(await response.json());
+    await release.promise;
+    await route.fulfill({ response });
+  });
+  await page.evaluate(() => Pipi.showView('voice-warehouse'));
+  const row = id => page.locator('#view .vw-row[data-vid="' + id + '"]');
+  const favorite = row(a).locator('[data-vw-action="favorite"]');
+  try {
+    await favorite.click();
+    assert.equal((await pending.promise).voices.length, 2);
+    await row(b).locator('[data-vw-action="delete"]').click();
+    await page.locator('#overlay .alert-dialog button:has-text("删除")').click();
+    await row(b).waitFor({ state: 'detached' });
+    await page.evaluate(() => Pipi.afterOverlayBack());
+    // Even a subsequent SSE refresh must not mask a stale frame.
+    await page.evaluate(id => {
+      window.reappeared = false;
+      new MutationObserver(() => {
+        if (document.querySelector('#view .vw-row[data-vid="' + id + '"]')) window.reappeared = true;
+      }).observe(document.querySelector('#view'), { childList: true, subtree: true });
+    }, b);
+  } finally {
+    release.resolve();
+  }
+  await row(a).locator('[data-vw-action="favorite"]:enabled').waitFor();
+  const ids = await page.locator('#view .vw-row').evaluateAll(nodes => nodes.map(n => n.dataset.vid));
+  assert.deepEqual(readState(app.db).voiceWarehouse.map(v => v.id), [a]);
+  assert.deepEqual(ids, [a]);
+  assert.equal(await page.evaluate(() => window.reappeared), false);
+  assert.equal(await favorite.getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(await page.evaluate(() => Pipi.getState().voiceWarehouse.map(v => v.id)), [a]);
+  assert.deepEqual(errors, []);
+});
+test('Chrome 我页从本机缓存刷新后仍显示音色仓库 5 个', async t => {
+  const { page, app, errors } = await startFixture(t, s => {
+    for (let i = 1; i <= 5; i++) addVoice(s, { ...first, voiceId: 'mm-' + i });
+  });
+  await page.locator('.bottom-tabs [data-nav="me"]').click();
+  const entry = page.locator('#view[data-route="me"] [data-action="voice-warehouse"]');
+  assert.match(await entry.innerText(), /5 个/);
+  assert.equal(await page.evaluate(() => PipiStateSync.client.persist()), true);
+  assert.deepEqual(await page.evaluate(async () => {
+    const { state } = (await PipiLocalCache.load(PipiLocalCache.scope)).checkpoint;
+    return [state.voiceWarehouseCount, 'voiceWarehouse' in state];
+  }), [5, false]);
+  await page.reload();
+  await entry.waitFor();
+  await page.waitForFunction(() => PipiStateSync.client?.confirmed);
+  await entry.filter({ hasText: '5 个' }).waitFor({ timeout: 3500 });
+
+  // Simulate an existing installation whose compact checkpoint predates the count.
+  assert.equal(await page.evaluate(async () => {
+    const old = structuredClone(PipiStateSync.client.checkpoint());
+    delete old.state.voiceWarehouse;
+    delete old.state.voiceWarehouseCount;
+    return PipiLocalCache.saveCheckpoint(old.scope, old);
+  }), true);
+  await page.reload();
+  await entry.waitFor();
+  await page.waitForFunction(() => PipiStateSync.client?.confirmed && !PipiStateSync.needsMetadata());
+  await entry.filter({ hasText: '5 个' }).waitFor({ timeout: 3500 });
+  assert.equal(readState(app.db).voiceWarehouse.length, 5);
+  assert.deepEqual(errors, []);
 });

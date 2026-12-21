@@ -170,8 +170,15 @@
   function personaEdit(id,draft,initial){
     if(!id)return {...draft};
     const payload={id,expectedFields:{}};
+    const voiceKeys=['voiceId','voiceName','voiceSourceId'];
+    if(voiceKeys.some(key=>draft[key]!==initial[key])){
+      for(const key of voiceKeys){
+        payload[key]=draft[key]??'';
+        payload.expectedFields[key]=initial[key]??null;
+      }
+    }
     for(const [key,value] of Object.entries(draft)){
-      if(JSON.stringify(value)===JSON.stringify(initial[key]))continue;
+      if(voiceKeys.includes(key)||JSON.stringify(value)===JSON.stringify(initial[key]))continue;
       payload[key]=value;
       payload.expectedFields[key]=initial[key]??null;
     }

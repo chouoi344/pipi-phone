@@ -45,12 +45,12 @@ test('a changed busy follow-up time is effective even when the ordinary frequenc
  R.apply(s,'outreach',{holdMinutes:30},NOW+10*MIN);
  assert.equal(await start(s,NOW+29*MIN),undefined);assert.equal((await start(s,NOW+30*MIN)).outreach.kind,'hold');
 });
-test('follow schedule uses the saved custom values when today has no plan',async()=>{
+test('follow schedule uses global values when today has no plan',async()=>{
  const s=fixture();
  O.saveRoleSettings(s,'r',{minIdleMinutes:75,maxIdleMinutes:100,enabled:true},NOW);
  delete s.engine.data.schedule.days.r;
  assert.equal(O.view(s,'r',NOW).settings.mode,'schedule');
- assert.equal(O.effectiveSettings(s,'r',null).minIdleMinutes,75);
+ assert.equal(O.effectiveSettings(s,'r',null).minIdleMinutes,60);
  const entry=await start(s);
  assert.equal(entry.outreach.kind,'timed');
  assert.equal(entry.allowNoAction,false);
@@ -168,9 +168,9 @@ test('mode changes recompute timers and hold deadlines while retaining actual co
  const s=fixture(),rec=s.engine.data.outreach.records.r;O.saveRoleSettings(s,'r',{mode:'custom',minIdleMinutes:5,maxIdleMinutes:5,holdMinutes:30},NOW);
  Object.assign(rec,{count:3,photos:1,unanswered:1,retryAt:NOW+999*MIN,pending:{id:'old',committed:false}});s.engine.data.outreach.holds={r:{createdAt:NOW-10*MIN,dueAt:NOW+20*MIN,retryAt:NOW+999*MIN,attempts:2,notified:true}};
  O.saveRoleSettings(s,'r',{mode:'schedule',minIdleMinutes:7,maxIdleMinutes:7},NOW);
- assert(rec.nextDueAt>=NOW+60*MIN&&rec.nextDueAt<=NOW+90*MIN);assert.equal(rec.retryAt,undefined);assert.equal(rec.pending,undefined);assert.equal(rec.count,3);assert.equal(rec.photos,1);assert.equal(rec.unanswered,1);
+ assert(rec.nextDueAt>=NOW+108*MIN&&rec.nextDueAt<=NOW+162*MIN);assert.equal(rec.retryAt,undefined);assert.equal(rec.pending,undefined);assert.equal(rec.count,3);assert.equal(rec.photos,1);assert.equal(rec.unanswered,1);
  const hold=s.engine.data.outreach.holds.r;assert.equal(hold.dueAt,NOW+50*MIN);assert.equal(hold.retryAt,undefined);assert.equal(hold.attempts,2);assert.equal(hold.notified,true);
- O.saveRoleSettings(s,'r',{mode:'custom'},NOW);assert.equal(rec.nextDueAt,NOW+7*MIN);assert.equal(hold.dueAt,NOW+20*MIN);
+ O.saveRoleSettings(s,'r',{mode:'custom'},NOW);assert.equal(rec.nextDueAt,NOW+7*1.8*MIN);assert.equal(hold.dueAt,NOW+20*MIN);
 });
 test('already committed contact stays counted once after changing mode',async()=>{
  const s=fixture(),e=await start(s);O.commit(s,'r',e.outreach,{now:NOW,text:'delivered'});

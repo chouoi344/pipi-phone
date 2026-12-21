@@ -38,13 +38,53 @@
 .life-outreach-modes:disabled .life-outreach-custom{color:#737373;cursor:default}
 [data-life-scope=interaction] .life-check input:disabled{opacity:.55;cursor:default}
 .life-card .life-outreach-note{margin:0 0 8px;color:#737373;font-size:13px}
-.life-outreach-settings>.life-field{border-top:1px solid #ededed;font-size:14px}
-.life-outreach-settings>.life-check{min-height:44px;padding:7px 0}
-.life-outreach-settings>.life-outreach-setting{display:grid;grid-template-columns:minmax(0,1fr) clamp(116px,37%,132px);align-items:center;padding:7px 0}
-.life-outreach-settings>.life-outreach-setting{grid-gap:12px}
-.life-outreach-setting input{min-width:0;min-height:36px;border-color:#e7e7e7;background:#f6f6f6;text-align:right}
-.life-outreach-setting input[type=time]{padding-left:6px;padding-right:6px}
-.life-outreach-settings textarea{min-height:74px;border-color:#e7e7e7;background:#f6f6f6}
+/* The card supplies the horizontal inset. Keep labels, switches and notes on one edge. */
+#life-panel-interaction .life-card .life-field.life-check,
+#life-panel-moments .life-moment-settings .life-field.life-check{padding:6px 0;border-bottom:0}
+#life-panel-interaction .life-card .life-check.life-card-heading,
+#life-panel-moments .life-moment-settings .life-check.life-card-heading{margin:0;min-height:44px;padding-top:0}
+#life-panel-interaction .life-outreach-settings>label,
+#life-panel-moments .life-moment-fields>label{min-height:56px;border-top:1px solid var(--border-hairline);font-size:13px;line-height:20px;text-align:left}
+#life-panel-interaction .life-outreach-setting{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-gap:8px;align-items:center;padding:6px 0}
+.life-outreach-prompt{display:block;padding:13px 0 0}
+#life-panel-interaction .life-outreach-prompt textarea{display:block;width:100%;margin:8px 0 0;padding:10px 12px;line-height:1.5;resize:vertical}
+#life-panel-interaction .life-outreach-settings>.section-note{margin:8px 0 0;font-size:12px;line-height:1.6;text-wrap:balance;color:var(--ink-secondary)}
+html[data-skin=waterdrop] #life-panel-interaction .life-outreach-settings>.section-note{color:var(--wd-ink)}
+#life-panel-interaction .life-outreach-setting input,
+#life-panel-moments .life-moment-number input{width:78px;height:44px;padding:0 6px;text-align:center;font-variant-numeric:tabular-nums}
+#life-panel-interaction .life-outreach-setting input[type=time]{width:116px}
+#life-panel-interaction .life-outreach-setting input::-webkit-inner-spin-button,
+#life-panel-moments .life-moment-number input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+@media(max-width:340px){
+  #life-panel-interaction .life-outreach-settings>.life-outreach-setting{font-size:12px;grid-gap:6px}
+}
+.life-outreach-settings,.life-moment-number{
+  --life-fill:#f7f7f7;--life-edge:rgba(0,0,0,.15);--life-radius:8px;
+  --life-disabled-fill:#eceff1;--life-disabled-ink:#60676b
+}
+html[data-skin=moon] .life-outreach-settings,html[data-skin=moon] .life-moment-number{
+  --life-fill:var(--moon-field);--life-edge:var(--moon-line);--life-radius:11px;
+  --life-disabled-fill:rgba(224,225,209,.88);--life-disabled-ink:#575e50
+}
+html[data-skin=waterdrop] .life-outreach-settings,html[data-skin=waterdrop] .life-moment-number{
+  --life-fill:rgba(255,255,255,.44);--life-edge:rgba(255,255,255,.4);--life-radius:14px;
+  --life-disabled-fill:rgba(220,230,229,.78);--life-disabled-ink:#435557
+}
+#life-panel-interaction .life-outreach-setting input,
+#life-panel-interaction .life-outreach-prompt textarea,
+#life-panel-moments .life-moment-number input{
+  box-sizing:border-box;min-width:0;border:1px solid var(--life-edge);border-radius:var(--life-radius);
+  background:var(--life-fill);color:inherit;font-size:16px
+}
+html[data-skin=waterdrop] .life-outreach-settings .life-outreach-setting input,
+html[data-skin=waterdrop] .life-outreach-prompt textarea{
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.82),0 0 0 1px rgba(16,32,32,.1)
+}
+#life-panel-interaction .life-outreach-setting input:disabled,
+#life-panel-interaction .life-outreach-prompt textarea:disabled,
+#life-panel-moments .life-moment-number input:disabled{
+  background:var(--life-disabled-fill);color:var(--life-disabled-ink);-webkit-text-fill-color:currentColor;opacity:1;cursor:default
+}
 .life-generate-today{display:block;width:100%;min-height:40px;margin:8px 0 0;padding:8px 12px;border:1px solid #07a85b33;border-radius:12px;color:#087742;background:#07a85b10;font:inherit;font-size:14px;font-weight:500;cursor:pointer}
 .life-generate-today:disabled{opacity:.55;cursor:wait}
 html[data-skin="moon"] .life-generate-today{background:var(--pt-bg,transparent);border-color:currentColor;color:var(--pt-ink,inherit)}

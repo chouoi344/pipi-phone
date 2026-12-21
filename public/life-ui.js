@@ -218,10 +218,10 @@
     const current=value(ui,'interaction',key,settings[key]);
     const attrs=`data-life-field="${key}"`;
     if(type==='boolean')return `<label class="life-field life-check"><span>${esc(label)}</span><input ${attrs} type="checkbox" role="switch" ${current?'checked':''}></label>`;
-    if(type==='textarea')return `<label class="life-field"><span>${esc(label)}</span><textarea ${attrs} rows="3" maxlength="${field.maxLength}">${esc(current)}</textarea></label>`;
+    if(type==='textarea')return `<label class="life-outreach-prompt"><span>${esc(label)}</span><textarea ${attrs} rows="3" maxlength="${field.maxLength}">${esc(current)}</textarea></label>`;
     const number=type==='number';
-    const limits=number?`min="${field.min}" max="${field.max}" step="1"`:'';
-    return `<label class="life-field life-outreach-setting"><span>${esc(label)}</span><input ${attrs} type="${number?'number':'time'}" value="${esc(current)}" ${limits} required></label>`;
+    const limits=number?`min="${field.min}" max="${field.max}" step="1" inputmode="numeric"`:'';
+    return `<label class="life-outreach-setting"><span>${esc(label)}</span><input ${attrs} type="${number?'number':'time'}" value="${esc(current)}" ${limits} required></label>`;
   }
   function outreachView(ui,d){
     const {settings,hasCurrentSchedule}=d.interaction;
@@ -775,7 +775,7 @@
     if(!ui.data&&!ui.loading&&!ui.loadError)load(id);
     watchSchedule(root,id,ui);
     if(P().isPaired?.()){
-      for(const el of root.querySelectorAll('[data-life-panel="interaction"] input,[data-life-panel="interaction"] button,[data-life-scope="moments"] input,[data-life-panel="schedule"] input,[data-life-panel="schedule"] textarea,[data-life-panel="schedule"] select,[data-life-panel="schedule"] button:not([data-life-action="viewTimeline"])'))el.disabled=true;
+      for(const el of root.querySelectorAll('[data-life-panel="interaction"] input,[data-life-panel="interaction"] textarea,[data-life-panel="interaction"] button,[data-life-scope="moments"] input,[data-life-panel="schedule"] input,[data-life-panel="schedule"] textarea,[data-life-panel="schedule"] select,[data-life-panel="schedule"] button:not([data-life-action="viewTimeline"])'))el.disabled=true;
     }
     const categoryButtons=root.querySelectorAll('[data-life-category]');
     function showLibrary(){

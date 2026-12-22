@@ -469,7 +469,7 @@ public class MainActivity extends Activity {
 
     private void confirmSwitchToLocal() {
         AlertDialog confirm = new AlertDialog.Builder(this).setTitle("切换到本机单机模式？")
-                .setMessage("本机资料与服务器资料独立保存。切换不会删除本机资料；切回服务器后需要重新输入密码。")
+                .setMessage("本机资料与服务器资料独立保存。切换不会删除本机资料；切回服务器后需要重新输入密码。想把本机聊天搬到服务器：先在「我 → 设置 → 备份与恢复」下载完整备份，切回服务器并登录后，在同一页面恢复这份备份。")
                 .setNegativeButton("取消", null).setPositiveButton("切换", (dialog, which) -> {
                     settingsDialog.dismiss();
                     AppMode.setLocal(this);

@@ -134612,7 +134612,7 @@
     {
       "file": "public/classic-settings.css",
       "bytes": 65268,
-      "sha256": "f10e07608114993cfff5770900e0ffcccf6ba0337004ee129421e918ae0f2db3",
+      "sha256": "074b9ba6d3f5e15b535bf01c4cca316ad1d0f7927aaedcd80af2aed759478a09",
       "records": 0
     },
     {
@@ -134792,13 +134792,13 @@
     {
       "file": "public/model-settings.css",
       "bytes": 44538,
-      "sha256": "51abf2b504e91fb3954a63181abb446cd8398e5d981b9e3c5e86e1e0a39d6ed1",
+      "sha256": "ee56d107fbe814887f17e467bbf3d0333d8d3f7cd560f8475e19c6e39bf7092c",
       "records": 0
     },
     {
       "file": "public/model-settings.js",
       "bytes": 105713,
-      "sha256": "5071ff13fe450f3466e4363ae91082f19dd33f3fcf4638a77e319913a152b2ef",
+      "sha256": "bde7b2b4f5223627eb7db59014eaed5f81af51c0b653bf97fa853ea5d66de6a2",
       "records": 171
     },
     {
@@ -135020,13 +135020,13 @@
     {
       "file": "public/voice-warehouse.css",
       "bytes": 19360,
-      "sha256": "60f32bb6457fc10f80338b0f319bf5ee389240f3719c713bf6b1b390ac37d125",
+      "sha256": "6c54fd4384275df86827722a5865f050716d012f4edeb1066d8cacba2a302617",
       "records": 0
     },
     {
       "file": "public/voice-warehouse.js",
       "bytes": 30369,
-      "sha256": "8ac5b7b4cb29d33d30acba67a26cc3ff5540a8a677560092486f575ffc2c836f",
+      "sha256": "5ef84378eb2dec5684d353ef5f1cf75e0d2a0d823f53e4bdcf6a82f58dcfe37b",
       "records": 78
     },
     {

@@ -685,3 +685,61 @@ body .usage-content [data-usage-action="info"]{min-width:44px;min-height:44px}
 body .usage-content .usage-eyebrow > button{display:inline-grid;place-items:center}
 
 html[data-skin="classic"] #view .settings-content [data-action="logout"], html[data-skin="classic"] .phone-shell > .view-stack-layer .settings-content [data-action="logout"]{color:var(--danger)}
+
+
+/* 模型配置：分组卡片 + 弱化型号文字，让每一行先看到用途，再看当前模型 */
+html[data-skin="classic"] body #view[data-route="engine-home"] .mh-hub,
+html[data-skin="classic"] body .phone-shell > .view-stack-layer[data-route="engine-home"] .mh-hub{padding:0 12px calc(28px + var(--safe-bottom, 0px))}
+html[data-skin="classic"] body #view[data-route="engine-home"] .mh-hub .mh-group,
+html[data-skin="classic"] body .phone-shell > .view-stack-layer[data-route="engine-home"] .mh-hub .mh-group{margin:0;border:1px solid rgba(0,0,0,.035);border-radius:14px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.035)}
+html[data-skin="classic"] body #view[data-route="engine-home"] .mh-hub>.mh-group-label,
+html[data-skin="classic"] body .phone-shell > .view-stack-layer[data-route="engine-home"] .mh-hub>.mh-group-label{padding:18px 16px 8px;font-size:13px;font-weight:500;letter-spacing:.02em;color:rgba(0,0,0,.48)}
+html[data-skin="classic"] body #view[data-route="engine-home"] .mh-hub>.mh-group-label:first-child,
+html[data-skin="classic"] body .phone-shell > .view-stack-layer[data-route="engine-home"] .mh-hub>.mh-group-label:first-child{padding-top:14px}
+html[data-skin="classic"] body #view[data-route="engine-home"] .mh-hub .mh-row,
+html[data-skin="classic"] body .phone-shell > .view-stack-layer[data-route="engine-home"] .mh-hub .mh-row{min-height:54px;padding:13px 16px}
+html[data-skin="classic"] body #view[data-route="engine-home"] .mh-hub .mh-row:active,
+html[data-skin="classic"] body .phone-shell > .view-stack-layer[data-route="engine-home"] .mh-hub .mh-row:active{background:#f2f2f3}
+html[data-skin="classic"] body #view[data-route="engine-home"] .mh-hub .mh-row+:not([hidden])::before,
+html[data-skin="classic"] body .phone-shell > .view-stack-layer[data-route="engine-home"] .mh-hub .mh-row+:not([hidden])::before,
+html[data-skin="classic"] body #view[data-route="engine-home"] .mh-hub .caption-preferences-form+.mh-row::before,
+html[data-skin="classic"] body .phone-shell > .view-stack-layer[data-route="engine-home"] .mh-hub .caption-preferences-form+.mh-row::before{content:'';position:absolute;left:16px;right:16px;top:0;height:1px;background:rgba(0,0,0,.055)}
+html[data-skin="classic"] body #view[data-route="engine-home"] .mh-hub .mh-row>:not([hidden])~:not([hidden]),
+html[data-skin="classic"] body .phone-shell > .view-stack-layer[data-route="engine-home"] .mh-hub .mh-row>:not([hidden])~:not([hidden]){margin-left:12px}
+html[data-skin="classic"] body #view[data-route="engine-home"] .mh-hub .mh-row-copy strong,
+html[data-skin="classic"] body .phone-shell > .view-stack-layer[data-route="engine-home"] .mh-hub .mh-row-copy strong{font-size:17px;font-weight:400;line-height:1.41;color:rgba(0,0,0,.88)}
+html[data-skin="classic"] body #view[data-route="engine-home"] .mh-hub .mh-row-val,
+html[data-skin="classic"] body .phone-shell > .view-stack-layer[data-route="engine-home"] .mh-hub .mh-row-val{flex:0 1 auto;max-width:50%;font-size:13.5px;line-height:1.35;color:rgba(0,0,0,.42)}
+html[data-skin="classic"] body #view[data-route="engine-home"] .mh-hub .mh-row>.chevron,
+html[data-skin="classic"] body .phone-shell > .view-stack-layer[data-route="engine-home"] .mh-hub .mh-row>.chevron{width:15px;height:15px;color:rgba(0,0,0,.28);opacity:1}
+html[data-skin="classic"] body #view[data-route="engine-home"] .mh-hub .mh-row-val.is-paused,
+html[data-skin="classic"] body .phone-shell > .view-stack-layer[data-route="engine-home"] .mh-hub .mh-row-val.is-paused{color:#a24a4a;font-weight:500}
+html[data-skin="classic"] body #view[data-route="engine-home"] .mh-hub .mh-row-val.is-unready,
+html[data-skin="classic"] body .phone-shell > .view-stack-layer[data-route="engine-home"] .mh-hub .mh-row-val.is-unready{color:#c03939;font-weight:600}
+html[data-skin="classic"] body #view[data-route="engine-home"] .mh-hub .mh-footer-note,
+html[data-skin="classic"] body .phone-shell > .view-stack-layer[data-route="engine-home"] .mh-hub .mh-footer-note{padding:10px 16px 12px;font-size:12.5px;line-height:1.55;color:rgba(0,0,0,.42)}
+html[data-skin="classic"] body #view[data-route="engine-home"] .mh-hub .mh-fold[open]>summary,
+html[data-skin="classic"] body .phone-shell > .view-stack-layer[data-route="engine-home"] .mh-hub .mh-fold[open]>summary{border-bottom:1px solid rgba(0,0,0,.055)}
+html[data-skin="classic"] body #view[data-route="engine-home"] .mh-hub .mh-fold-body,
+html[data-skin="classic"] body .phone-shell > .view-stack-layer[data-route="engine-home"] .mh-hub .mh-fold-body{padding:4px 0 10px;background:#fff}
+/* 转述要求改成与其它行同高的一行：右边只露一行摘要，展开后再编辑 */
+html[data-skin="classic"] body #view[data-route="engine-home"] .mh-hub .caption-preferences-form,
+html[data-skin="classic"] body .phone-shell > .view-stack-layer[data-route="engine-home"] .mh-hub .caption-preferences-form{position:relative;padding:0 16px;border-bottom:0;background:#fff}
+html[data-skin="classic"] body #view[data-route="engine-home"] .mh-hub .caption-prompt-details>summary,
+html[data-skin="classic"] body .phone-shell > .view-stack-layer[data-route="engine-home"] .mh-hub .caption-prompt-details>summary{flex-direction:row;align-items:center;justify-content:space-between;min-height:54px;padding:13px 0;font-size:17px;line-height:1.41;color:rgba(0,0,0,.88);cursor:pointer}
+html[data-skin="classic"] body #view[data-route="engine-home"] .mh-hub .caption-prompt-details>summary>#caption-prompt-label,
+html[data-skin="classic"] body .phone-shell > .view-stack-layer[data-route="engine-home"] .mh-hub .caption-prompt-details>summary>#caption-prompt-label{flex:none;font-size:17px;line-height:1.41;font-weight:400;color:rgba(0,0,0,.88);white-space:nowrap}
+html[data-skin="classic"] body #view[data-route="engine-home"] .mh-hub .caption-prompt-details>summary>.caption-prompt-preview,
+html[data-skin="classic"] body .phone-shell > .view-stack-layer[data-route="engine-home"] .mh-hub .caption-prompt-details>summary>.caption-prompt-preview{flex:0 1 auto;min-width:0;max-width:52%;margin:0 0 0 12px;padding:0;border:0;border-radius:0;background:transparent;text-align:right;font-size:13.5px;line-height:1.35;color:rgba(0,0,0,.42)}
+html[data-skin="classic"] body #view[data-route="engine-home"] .mh-hub .caption-prompt-details>summary>.caption-prompt-preview>span,
+html[data-skin="classic"] body .phone-shell > .view-stack-layer[data-route="engine-home"] .mh-hub .caption-prompt-details>summary>.caption-prompt-preview>span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;-webkit-line-clamp:unset;-webkit-box-orient:initial}
+html[data-skin="classic"] body #view[data-route="engine-home"] .mh-hub .caption-prompt-details>summary>.chevron,
+html[data-skin="classic"] body .phone-shell > .view-stack-layer[data-route="engine-home"] .mh-hub .caption-prompt-details>summary>.chevron{display:block;flex:none;width:15px;height:15px;margin-left:4px;color:rgba(0,0,0,.28);opacity:1;transition:transform .16s ease}
+html[data-skin="classic"] body #view[data-route="engine-home"] .mh-hub .caption-prompt-details[open]>summary>.chevron,
+html[data-skin="classic"] body .phone-shell > .view-stack-layer[data-route="engine-home"] .mh-hub .caption-prompt-details[open]>summary>.chevron{transform:rotate(90deg)}
+html[data-skin="classic"] body #view[data-route="engine-home"] .mh-hub .caption-prompt-details[open]>summary,
+html[data-skin="classic"] body .phone-shell > .view-stack-layer[data-route="engine-home"] .mh-hub .caption-prompt-details[open]>summary{padding-bottom:8px}
+html[data-skin="classic"] body #view[data-route="engine-home"] .mh-hub .caption-preferences-form textarea,
+html[data-skin="classic"] body .phone-shell > .view-stack-layer[data-route="engine-home"] .mh-hub .caption-preferences-form textarea{margin:0 0 2px;padding:10px 12px;border:1px solid rgba(0,0,0,.07);border-radius:10px;background:#f7f7f8;color:rgba(0,0,0,.86);font-size:14.5px;line-height:1.5;min-height:64px;max-height:160px}
+html[data-skin="classic"] body #view[data-route="engine-home"] .mh-hub .caption-preferences-form .link-action,
+html[data-skin="classic"] body .phone-shell > .view-stack-layer[data-route="engine-home"] .mh-hub .caption-preferences-form .link-action{min-height:44px;font-size:15px;font-weight:500;color:#576b95}

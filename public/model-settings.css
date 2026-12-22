@@ -49,7 +49,7 @@
 .model-ui .model-copy strong{display:block;font-size:16px;font-weight:400;line-height:1.45;overflow-wrap:anywhere}
 .model-ui .source-copy small,
 .model-ui .model-copy small,
-.model-ui .provider-choice small{display:block;margin-top:4px;font-size:13px;color:#757575;line-height:1.4;overflow-wrap:anywhere}
+.model-ui .provider-choice small{display:block;margin-top:4px;font-size:13px;color:#757575;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere}
 .model-ui .source-copy small[hidden]{display:none}
 .model-ui .source-mark{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border-radius:6px;background:#f7f7f7;color:#666;font-weight:600;font-size:15px}
 .model-ui .source-mark-long{font-size:10.5px;line-height:1}
@@ -156,6 +156,7 @@ html[data-pipi-soft-keyboard="true"] #overlay>.model-sheet{max-height:calc(100% 
 .model-ui .caption-preferences-form{padding-top:10px;padding-bottom:12px;border-bottom:var(--model-divider)}
 .caption-prompt-details > summary{list-style:none;min-height:44px;display:flex;flex-direction:column;justify-content:center;color:#191919;font-size:15px;cursor:pointer}
 .caption-prompt-details > summary::-webkit-details-marker{display:none}
+.caption-prompt-details > summary > .chevron{display:none}
 .caption-prompt-preview,
 .caption-preferences-form textarea{display:block;width:100%;margin-top:6px;padding:8px 12px;border:0;border-radius:10px;background:#f5f5f5;font-size:14.5px;line-height:1.5}
 /* 皮肤的内边距留给外层，防止第三行露在两行省略框的底部。 */

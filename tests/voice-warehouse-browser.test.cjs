@@ -49,6 +49,10 @@ async function startFixture(t, prepare) {
     let raw = '';
     for await (const chunk of req) raw += chunk;
     calls.push({ url: req.url, body: raw ? JSON.parse(raw) : null });
+    if (req.url.startsWith('/relay/v1/voices')) {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ data: [{ id: 'Cherry', name: '樱桃' }, { voice_id: 'Serena', name: '小夜' }] }));
+    }
     res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': wav.length });
     res.end(wav);
   });
@@ -77,7 +81,7 @@ async function startFixture(t, prepare) {
   const seed = buildSeed(base);
   if (prepare) prepare(seed);
   const personaId = seed.rolePersonas[0].id;
-  const allowlist = ['/minimax/v1', '/breeze/v1', '/unready/v1', '/chat/v1'].map(p => base + p);
+  const allowlist = ['/minimax/v1', '/breeze/v1', '/relay/v1', '/unready/v1', '/chat/v1'].map(p => base + p);
   app = createApp({
     host: '127.0.0.1',
     port: 0,
@@ -518,5 +522,78 @@ test('Chrome 我页从本机缓存刷新后仍显示音色仓库 5 个', async t
   await page.waitForFunction(() => PipiStateSync.client?.confirmed && !PipiStateSync.needsMetadata());
   await entry.filter({ hasText: '5 个' }).waitFor({ timeout: 3500 });
   assert.equal(readState(app.db).voiceWarehouse.length, 5);
+  assert.deepEqual(errors, []);
+});
+
+test('Chrome 从渠道获取音色列表，点选试听后存入音色仓库', async t => {
+  const { page, calls, errors } = await startFixture(t, seed => {
+    const ai = seed.settings.ai;
+    const base = new URL(ai.sources.find(s => s.id === 'tts-breeze').baseUrl).origin;
+    ai.sources.push({ id: 'tts-relay', kind: 'tts', name: '中转站', baseUrl: base + '/relay/v1', key: 'synthetic-key-relay', template: 'pipi' });
+    ai.models.push({ id: 'm-relay', sourceId: 'tts-relay', kind: 'tts', model: 'breeze-tts-2', voice: '', enabled: true, capabilities: [] });
+    ai.assign.tts = 'm-relay';
+    Models.save(seed, ai);
+  });
+  await page.locator('.bottom-tabs [data-nav="me"]').click();
+  await page.locator('#view[data-route="me"]').waitFor();
+  await page.locator('#view [data-action="voice-warehouse"]').click();
+  await page.locator('#view[data-route="voice-warehouse"]').waitFor();
+  await page.locator('.topbar [data-vw-action="open-add"]').click();
+  await page.locator('#overlay .vw-sheet').waitFor();
+  const rows = page.locator('#vw-add-fetched [data-vw-fetched-voice]');
+  await rows.first().waitFor();
+  assert.equal(await page.locator('#vw-fetch-status').innerText(), '共 2 个音色，点一下自动填入，可先试听');
+  assert.match((await rows.allInnerTexts()).join('|'), /樱桃/);
+  await page.locator('#vw-add-fetched [data-vw-fetched-play="Cherry"]').click();
+  await page.waitForFunction(() => document.querySelectorAll('#vw-add-fetched .vw-icon-btn.is-playing').length === 1);
+  assert.match(calls.at(-1).url, /^\/relay\/v1\/text-to-speech\/Cherry\?/);
+  assert.match(calls.at(-1).url, /output_format=mp3/);
+  await page.locator('#vw-add-fetched [data-vw-fetched-voice="Cherry"]').click();
+  assert.equal(await page.locator('#vw-add-voice-id').inputValue(), 'Cherry');
+  assert.equal(await page.locator('#vw-add-voice-name').inputValue(), '樱桃');
+  await page.locator('[data-vw-add-save]').click();
+  await page.locator('#overlay .vw-sheet').waitFor({ state: 'detached' });
+  await page.locator('.vw-row:has-text("樱桃")').waitFor();
+  await page.locator('.topbar [data-vw-action="open-add"]').click();
+  await page.locator('#vw-add-fetched [data-vw-fetched-voice="Cherry"]').waitFor();
+  assert.match(await page.locator('#vw-add-fetched [data-vw-fetched-voice="Cherry"]').innerText(), /已入库/);
+  await page.locator('#vw-add-fetched [data-vw-fetched-voice="Cherry"]').click();
+  await page.locator('#vw-add-error:has-text("这个音色已经在仓库里了")').waitFor();
+  assert.deepEqual(errors, []);
+});
+
+test('Chrome 添加音色刷新有加载反馈，未启用模型的渠道给出跳转入口', async t => {
+  const { page, errors } = await startFixture(t, seed => {
+    const ai = seed.settings.ai;
+    const base = new URL(ai.sources.find(s => s.id === 'tts-breeze').baseUrl).origin;
+    ai.sources.push({ id: 'tts-relay', kind: 'tts', name: '中转站', baseUrl: base + '/relay/v1', key: 'synthetic-key-relay', template: 'pipi' });
+    ai.models.push({ id: 'm-relay', sourceId: 'tts-relay', kind: 'tts', model: 'breeze-tts-2', voice: '', enabled: true, capabilities: [] });
+    ai.assign.tts = 'm-relay';
+    Models.save(seed, ai);
+  });
+  await page.locator('.bottom-tabs [data-nav="me"]').click();
+  await page.locator('#view[data-route="me"]').waitFor();
+  await page.locator('#view [data-action="voice-warehouse"]').click();
+  await page.locator('#view[data-route="voice-warehouse"]').waitFor();
+  await page.locator('.topbar [data-vw-action="open-add"]').click();
+  await page.locator('#overlay .vw-sheet').waitFor();
+  await page.locator('#vw-add-fetched [data-vw-fetched-voice]').first().waitFor();
+  const refresh = page.locator('[data-vw-add-refresh]');
+  assert.equal((await refresh.innerText()).trim(), '刷新');
+  await refresh.click();
+  await page.waitForFunction(() => { const b = document.querySelector('[data-vw-add-refresh]'); return b && b.disabled && b.innerText.trim() === '获取中'; });
+  assert.equal(await page.locator('.vw-fetched-skeleton').count(), 3);
+  assert.equal(await page.locator('#vw-fetch-status').innerText(), '正在从渠道获取音色…');
+  await page.locator('#vw-add-fetched [data-vw-fetched-voice]').first().waitFor();
+  assert.equal(await refresh.isDisabled(), false);
+
+  await page.locator('#vw-add-sources [data-vw-add-source="tts-unready"]').click();
+  await page.waitForFunction(() => document.querySelector('#vw-fetch-box')?.classList.contains('is-error'));
+  assert.equal(await page.locator('#vw-fetch-status').innerText(), '这个渠道还没有启用的语音模型');
+  assert.match(await page.locator('#vw-fetch-hint').innerText(), /手动填写音色 ID/);
+  assert.equal(await refresh.isDisabled(), false);
+  await page.locator('#vw-fetch-action:has-text("去模型仓库启用")').click();
+  await page.locator('#overlay .vw-sheet').waitFor({ state: 'detached' });
+  await page.locator('#view[data-route="providers"]').waitFor();
   assert.deepEqual(errors, []);
 });

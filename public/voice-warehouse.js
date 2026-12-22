@@ -12,6 +12,9 @@
     return '<svg viewBox="0 0 24 24" fill="' + (filled ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="m12 3.4 2.65 5.37 5.93.86-4.29 4.18 1.01 5.91L12 16.93 6.7 19.72l1.01-5.91-4.29-4.18 5.93-.86L12 3.4Z"/></svg>';
   };
   var trashSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9.5 7V4.8a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V7M7 7l.8 12.2a1.5 1.5 0 0 0 1.5 1.4h5.4a1.5 1.5 0 0 0 1.5-1.4L17 7"/></svg>';
+  var refreshSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.6"/><path d="M20 4.5V11h-6.5"/></svg>';
+  var alertSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.2"/><path d="M12 16.4h.01"/></svg>';
+  var folderSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h3l1.8 2h6.2A2.5 2.5 0 0 1 20 9.5v7A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5v-9Z"/></svg>';
 
   function emptyData() {
     return {
@@ -390,6 +393,7 @@
     var sheetPlayToken = 0;
     function stopSheetAudio() {
       sheetPlayToken += 1;
+      playingFetchedId = '';
       if (sheetAudio) {
         try {
           sheetAudio.pause();
@@ -434,15 +438,27 @@
 
     var html = '<div class="vw-sheet-card">'
       + '<div class="vw-field-group"><span class="vw-field-label">1. 所属发语音渠道</span><div class="vw-filter-pills" id="vw-add-sources">' + pillsMarkup + '</div></div>'
-      + '<div class="vw-field-group"><label for="vw-add-voice-id">2. 音色 ID（必填）</label><input id="vw-add-voice-id" name="voiceId" class="vw-inline-input" type="text" maxlength="200" autocomplete="off" placeholder="粘贴你在语音平台复制的音色 ID" required></div>'
-      + '<div class="vw-field-group"><label for="vw-add-voice-name">3. 备注名称（选填）</label><input id="vw-add-voice-name" name="name" class="vw-inline-input" type="text" maxlength="80" autocomplete="off" placeholder="如：温柔少女（留空则显示音色 ID）"></div>'
+      + '<div class="vw-field-group"><div class="vw-fetch-head"><span class="vw-field-label">2. 从渠道获取音色</span><button type="button" class="vw-refresh-btn" data-vw-add-refresh aria-label="重新获取音色列表"><span class="vw-refresh-icon">' + refreshSvg + '</span><span class="vw-refresh-label">刷新</span></button></div>'
+      + '<div class="vw-fetch-box" id="vw-fetch-box">'
+      + '<div class="vw-fetch-state" id="vw-fetch-state">'
+      + '<span class="vw-fetch-mark" id="vw-fetch-mark" aria-hidden="true">' + loadingSvg + '</span>'
+      + '<div class="vw-fetch-copy">'
+      + '<p class="vw-fetch-status" id="vw-fetch-status" role="status">正在从渠道获取音色…</p>'
+      + '<p class="vw-fetch-hint" id="vw-fetch-hint" hidden></p>'
+      + '<button type="button" class="vw-fetch-action" id="vw-fetch-action" hidden></button>'
+      + '</div>'
+      + '</div>'
+      + '<div class="vw-fetched-list" id="vw-add-fetched" role="listbox" aria-label="渠道音色"></div>'
+      + '</div></div>'
+      + '<div class="vw-field-group"><label for="vw-add-voice-id">3. 音色 ID（必填）</label><input id="vw-add-voice-id" name="voiceId" class="vw-inline-input" type="text" maxlength="200" autocomplete="off" placeholder="点上面的音色自动填入，也可以手动粘贴音色 ID" required></div>'
+      + '<div class="vw-field-group"><label for="vw-add-voice-name">4. 备注名称（选填）</label><input id="vw-add-voice-name" name="name" class="vw-inline-input" type="text" maxlength="80" autocomplete="off" placeholder="如：温柔少女（留空则显示音色 ID）"></div>'
       + '<div class="vw-sheet-error" id="vw-add-error" role="alert"></div>'
       + '<div class="vw-sheet-actions">'
       + '<button type="button" class="vw-btn-secondary" data-vw-add-preview>试听确认</button>'
       + '<button type="button" class="vw-btn-primary" data-vw-add-save>存入音色仓库</button>'
       + '</div>'
       + '</div>'
-      + '<p class="vw-sheet-tip">去对应语音平台挑好喜欢的声音，复制音色 ID 粘贴到上面即可；可先点「试听确认」，再存进仓库。</p>';
+      + '<p class="vw-sheet-tip">选好渠道后会自动列出这个渠道的音色：点一下自动填入，可先试听再存入仓库；渠道不提供列表时，在下面手动粘贴音色 ID 也可以。</p>';
 
     P().openModal('添加音色', html, undefined, null, stopSheetAudio, 'cancel');
     var root = document.querySelector('#overlay > .page-editor');
@@ -456,6 +472,19 @@
     var saveBtn = root.querySelector('[data-vw-add-save]');
     var submitting = false;
     var previewState = 'idle';
+    var fetchedEl = root.querySelector('#vw-add-fetched');
+    var fetchStatusEl = root.querySelector('#vw-fetch-status');
+    var refreshBtn = root.querySelector('[data-vw-add-refresh]');
+    var fetchBoxEl = root.querySelector('#vw-fetch-box');
+    var fetchMarkEl = root.querySelector('#vw-fetch-mark');
+    var fetchHintEl = root.querySelector('#vw-fetch-hint');
+    var fetchActionEl = root.querySelector('#vw-fetch-action');
+    var fetchedVoices = [];
+    var fetchState = 'loading';
+    var fetchError = '';
+    var fetchErrorCode = '';
+    var fetchToken = 0;
+    var playingFetchedId = '';
 
     function setError(msg) {
       if (errorEl) errorEl.textContent = msg || '';
@@ -467,15 +496,196 @@
       previewBtn.textContent = next === 'loading' ? '合成中…' : (next === 'playing' ? '停止试听' : '试听确认');
     }
 
+    function isSavedVoice(voiceId) {
+      return (data.voices || []).some(function (row) { return row.sourceId === selectedSourceId && row.voiceId === voiceId; });
+    }
+
+    function openModelRepo() {
+      stopSheetAudio();
+      P().closeModal(false);
+      if (window.PipiModels && window.PipiModels.openProviders) window.PipiModels.openProviders('tts');
+      else P().showView('providers');
+    }
+
+    function renderFetched() {
+      if (!fetchedEl || !fetchStatusEl) return;
+      if (fetchBoxEl) {
+        fetchBoxEl.classList.toggle('is-loading', fetchState === 'loading');
+        fetchBoxEl.classList.toggle('is-error', fetchState === 'error');
+        fetchBoxEl.classList.toggle('is-empty', fetchState === 'empty');
+        fetchBoxEl.classList.toggle('is-ready', fetchState === 'ready');
+        fetchBoxEl.setAttribute('aria-busy', fetchState === 'loading' ? 'true' : 'false');
+      }
+      if (refreshBtn) {
+        var loading = fetchState === 'loading';
+        refreshBtn.disabled = loading;
+        refreshBtn.classList.toggle('is-loading', loading);
+        var refreshLabel = refreshBtn.querySelector('.vw-refresh-label');
+        if (refreshLabel) refreshLabel.textContent = loading ? '获取中' : '刷新';
+      }
+      if (fetchMarkEl) fetchMarkEl.innerHTML = fetchState === 'loading' ? loadingSvg : (fetchState === 'error' ? alertSvg : (fetchState === 'empty' ? folderSvg : ''));
+      if (fetchHintEl) { fetchHintEl.textContent = ''; fetchHintEl.hidden = true; }
+      if (fetchActionEl) { fetchActionEl.textContent = ''; fetchActionEl.hidden = true; fetchActionEl.onclick = null; }
+      if (fetchState === 'loading') {
+        fetchStatusEl.textContent = '正在从渠道获取音色…';
+        var skeleton = '';
+        for (var i = 0; i < 3; i++) skeleton += '<div class="vw-fetched-skeleton" aria-hidden="true"><span class="vw-skeleton-line is-main"></span><span class="vw-skeleton-line is-sub"></span><span class="vw-skeleton-dot"></span></div>';
+        fetchedEl.innerHTML = skeleton;
+        return;
+      }
+      if (fetchState === 'error') {
+        fetchedEl.innerHTML = '';
+        if (fetchErrorCode === 'PROVIDER_UNCONFIGURED') {
+          fetchStatusEl.textContent = '这个渠道还没有启用的语音模型';
+          if (fetchHintEl) { fetchHintEl.textContent = '先在模型仓库启用一个语音模型，再回来刷新；也可以在下面手动填写音色 ID。'; fetchHintEl.hidden = false; }
+          if (fetchActionEl) { fetchActionEl.textContent = '去模型仓库启用'; fetchActionEl.hidden = false; fetchActionEl.onclick = openModelRepo; }
+        } else {
+          fetchStatusEl.textContent = '获取音色失败';
+          if (fetchHintEl) { fetchHintEl.textContent = (fetchError || '请检查网络或渠道配置') + '。可以在下面手动填写音色 ID，或稍后再刷新。'; fetchHintEl.hidden = false; }
+        }
+        return;
+      }
+      if (fetchState === 'empty') {
+        fetchStatusEl.textContent = '这个渠道没有返回音色列表';
+        if (fetchHintEl) { fetchHintEl.textContent = '部分渠道不支持列出音色，可以在下面手动填写音色 ID。'; fetchHintEl.hidden = false; }
+        fetchedEl.innerHTML = '';
+        return;
+      }
+      fetchStatusEl.textContent = '共 ' + fetchedVoices.length + ' 个音色，点一下自动填入，可先试听';
+      var cur = idInput.value.trim();
+      fetchedEl.innerHTML = fetchedVoices.map(function (v) {
+        var vid = v.voice_id;
+        var label = v.name || vid;
+        var added = isSavedVoice(vid);
+        var active = cur === vid;
+        var playing = playingFetchedId === vid && Boolean(sheetAudio);
+        return '<div class="vw-fetched-row' + (active ? ' is-active' : '') + (added ? ' is-added' : '') + '" role="option" aria-selected="' + (active ? 'true' : 'false') + '" data-vw-fetched-voice="' + esc(vid) + '" data-vw-fetched-name="' + esc(label) + '">'
+          + '<span class="vw-fetched-copy"><strong>' + esc(label) + '</strong><small>' + esc(vid) + (added ? ' · 已入库' : '') + '</small></span>'
+          + '<button type="button" class="vw-icon-btn is-play' + (playing ? ' is-playing' : '') + '" data-vw-fetched-play="' + esc(vid) + '" aria-label="' + esc((playing ? '停止试听 ' : '试听 ') + label) + '">' + (playing ? stopSvg : playSvg) + '</button>'
+          + '</div>';
+      }).join('');
+      fetchedEl.querySelectorAll('[data-vw-fetched-play]').forEach(function (playBtn) {
+        playBtn.onclick = function (event) {
+          if (event) { event.preventDefault(); event.stopPropagation(); }
+          playFetched(playBtn.dataset.vwFetchedPlay);
+        };
+      });
+      fetchedEl.querySelectorAll('[data-vw-fetched-voice]').forEach(function (row) {
+        row.onclick = function () {
+          var vid = row.dataset.vwFetchedVoice;
+          if (isSavedVoice(vid)) { setError('这个音色已经在仓库里了'); return; }
+          stopSheetAudio();
+          setPreviewState('idle');
+          setError('');
+          idInput.value = vid;
+          var label = row.dataset.vwFetchedName || '';
+          nameInput.value = label && label !== vid ? label.slice(0, 80) : '';
+          renderFetched();
+        };
+      });
+    }
+
+    async function playFetched(voiceId) {
+      if (playingFetchedId === voiceId && sheetAudio) {
+        stopSheetAudio();
+        renderFetched();
+        return;
+      }
+      stopSheetAudio();
+      setPreviewState('idle');
+      playingFetchedId = voiceId;
+      renderFetched();
+      var token = ++sheetPlayToken;
+      try {
+        var res = await P().api('/api/engine/voices', { preview: true, sourceId: selectedSourceId, voiceId: voiceId }, 'POST');
+        if (token !== sheetPlayToken || !root.isConnected) return;
+        var src = res && res.audio;
+        if (!src) throw new Error('未返回试听音频');
+        var audio = new Audio(src);
+        sheetAudio = audio;
+        renderFetched();
+        audio.addEventListener('ended', function () {
+          if (token !== sheetPlayToken) return;
+          sheetAudio = null;
+          playingFetchedId = '';
+          if (root.isConnected) renderFetched();
+        });
+        audio.addEventListener('error', function () {
+          if (token !== sheetPlayToken) return;
+          sheetAudio = null;
+          playingFetchedId = '';
+          if (root.isConnected) { renderFetched(); setError('试听音频播放失败'); }
+        });
+        var playPromise = audio.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(function () {
+            if (token !== sheetPlayToken) return;
+            sheetAudio = null;
+            playingFetchedId = '';
+            if (root.isConnected) { renderFetched(); setError('浏览器未能播放音频，请再点一次试听'); }
+          });
+        }
+      } catch (err) {
+        if (token !== sheetPlayToken || !root.isConnected) return;
+        playingFetchedId = '';
+        renderFetched();
+        setError((err && err.message) || '试听失败');
+      }
+    }
+
+    async function loadFetched() {
+      var token = ++fetchToken;
+      var startedAt = Date.now();
+      fetchState = 'loading';
+      fetchError = '';
+      fetchErrorCode = '';
+      fetchedVoices = [];
+      renderFetched();
+      var settle = function (nextState, nextError, nextCode) {
+        var apply = function () {
+          if (token !== fetchToken || !root.isConnected) return;
+          fetchState = nextState;
+          fetchError = nextError || '';
+          fetchErrorCode = nextCode || '';
+          renderFetched();
+        };
+        var remain = 420 - (Date.now() - startedAt);
+        if (remain > 0) setTimeout(apply, remain);
+        else apply();
+      };
+      try {
+        var res = await P().api('/api/engine/voices', { voiceType: 'all', sourceId: selectedSourceId }, 'POST');
+        if (token !== fetchToken || !root.isConnected) return;
+        fetchedVoices = Array.isArray(res && res.voices) ? res.voices.filter(function (v) { return v && v.voice_id; }) : [];
+        settle(fetchedVoices.length ? 'ready' : 'empty');
+      } catch (err) {
+        if (token !== fetchToken || !root.isConnected) return;
+        fetchedVoices = [];
+        settle('error', (err && err.message) || '获取音色失败', err && err.code);
+      }
+    }
+
     root.querySelectorAll('[data-vw-add-source]').forEach(function (btn) {
       btn.onclick = function () {
+        if (selectedSourceId === btn.dataset.vwAddSource) return;
+        stopSheetAudio();
+        setPreviewState('idle');
         selectedSourceId = btn.dataset.vwAddSource;
         root.querySelectorAll('[data-vw-add-source]').forEach(function (other) {
           other.classList.toggle('is-active', other.dataset.vwAddSource === selectedSourceId);
         });
         setError('');
+        loadFetched();
       };
     });
+    if (refreshBtn) refreshBtn.onclick = function () {
+      if (fetchState === 'loading') return;
+      stopSheetAudio();
+      setPreviewState('idle');
+      loadFetched();
+    };
+    if (idInput) idInput.addEventListener('input', function () { if (fetchState === 'ready') renderFetched(); });
+    loadFetched();
 
     previewBtn.onclick = async function () {
       if (previewState !== 'idle') {

@@ -1210,7 +1210,7 @@
     const value=draftPrompt??saved;
     return `<form id="caption-preferences-form" class="form-block caption-preferences-form">
       <details class="caption-prompt-details">
-        <summary><span id="caption-prompt-label">${esc(setting.label)}</span><span class="caption-prompt-preview"><span>${esc(value||emptyCaptionPrompt)}</span></span></summary>
+        <summary><span id="caption-prompt-label">${esc(setting.label)}</span><span class="caption-prompt-preview"><span>${esc(value||emptyCaptionPrompt)}</span></span>${P().icons.chevron}</summary>
         <textarea id="caption-prompt" aria-labelledby="caption-prompt-label" name="prompt" rows="2" maxlength="${setting.maxLength}" ${captionSaving?'readonly':''}>\n${esc(value)}</textarea>
         <button type="submit" class="link-action" ${captionSaving||value===saved?'disabled':''}>保存</button>
       </details>
@@ -1233,6 +1233,7 @@
     const availableSet=new Set(available.map(model=>model.id));
     const label=id=>models.find(model=>model.id===id&&chatCandidate(model))?.model||'';
     // 停用或缺密钥时保留原分配，所有默认槽位统一展示清晰状态。
+    const shortName=name=>String(name||'').replace(/^[^/\s]+\//,'');
     const slotValue=purpose=>{
       const rawId=purpose==='compress'
         ?(assign.compress||(!ai().explicitPurposes?.compress?config.settings?.memory?.summaryModelId:''))
@@ -1242,24 +1243,24 @@
       const model=models.find(item=>item.id===rawId);
       if(!model||modelPreferences[purpose].kind==='chat'&&!chatCandidate(model))return {text:follow||'未选择',cls:follow?'':' is-empty'};
       const ready=availableSet.has(model.id)&&(purpose!=='caption'||model.capabilities?.includes('image'));
-      if(ready)return {text:model.model,cls:''};
+      if(ready)return {text:shortName(model.model),title:model.model,cls:''};
       const source=sourceFor(model.sourceId);
-      if(model.enabled===false||source?.enabled===false)return {text:`${model.model} · 已停用`,cls:' is-paused'};
-      if(!source||(!source.keySet&&!source.noKeyReady))return {text:`${model.model} · 未就绪（缺密钥）`,cls:' is-unready'};
-      return {text:`${model.model} · 未就绪`,cls:' is-unready'};
+      if(model.enabled===false||source?.enabled===false)return {text:`${shortName(model.model)} · 已停用`,title:model.model,cls:' is-paused'};
+      if(!source||(!source.keySet&&!source.noKeyReady))return {text:`${shortName(model.model)} · 未就绪（缺密钥）`,title:model.model,cls:' is-unready'};
+      return {text:`${shortName(model.model)} · 未就绪`,title:model.model,cls:' is-unready'};
     };
     const coreRow=(purpose,title=modelPreferences[purpose].label,custom)=>{
       const info=custom??slotValue(purpose);
       return `<button type="button" class="mh-row" data-model-pref="${purpose}">
       <span class="mh-row-copy"><strong>${esc(title)}</strong></span>
-      <span class="mh-row-val${info.cls}" title="${esc(info.text)}">${esc(info.text)}</span>${P().icons.chevron}
+      <span class="mh-row-val${info.cls}" title="${esc(info.title||info.text)}">${esc(info.text)}</span>${P().icons.chevron}
     </button>`;
     };
     const fallbackIds=assign.chatFallbacks||[];
     const fallbackNames=fallbackIds.map(label).filter(Boolean);
     const fallbackUnready=fallbackIds.length>0&&fallbackIds.every(id=>!availableSet.has(id));
     const fallbackInfo=fallbackNames.length
-      ?{text:fallbackNames.join('、')+(fallbackUnready?' · 未就绪':''),cls:fallbackUnready?' is-unready':''}
+      ?{text:fallbackNames.map(shortName).join('、')+(fallbackUnready?' · 未就绪':''),title:fallbackNames.join('、')+(fallbackUnready?' · 未就绪':''),cls:fallbackUnready?' is-unready':''}
       :{text:'未选择',cls:' is-empty'};
     return `<div class="model-ui model-preferences mh-hub">
       ${empty?'<p class="mh-footer-note">还没有可用模型，可以回到「发现 → 模型仓库」添加。</p>':''}

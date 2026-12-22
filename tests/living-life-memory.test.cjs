@@ -121,7 +121,7 @@ test('life rules keep persona speech and add character life guidance only with l
   const life=ScheduleCore.buildLifeInjection({nowHm:'12:00',nowLabel:'中午',dayKey:'2026-11-28',currentSlot:{activity:'读书',phone:'glance'},nextSlots:[],outfits:{}});
   assert.match(life,/<character_life>/);
   assert.match(life,/你自己的生活背景，非用户状态/);
-  assert.match(life,/不太方便一直看手机/);
+  assert.match(life,/不太方便一直看手机/);assert.doesNotMatch(life,/简短|即可/);
   const withLifeRules=ScheduleCore.buildOnlineRules('忙碌中偶尔看一眼手机',true,'day_normal');
   assert.match(withLifeRules,/character_life.*属于你.*不要安到用户身上/);
   assert.match(withLifeRules,/按角色设定决定如何提及/);
@@ -567,6 +567,7 @@ test('schedule keeps distinct scenes, jobs fulfill exact promises and outreach f
   s.engine.data.outreach.records[r.id].lastAt=0;
   s.engine.data.outreach.records[r.id].unanswered=0;
   s.roles[0].lastActiveAt=nowMs-45*60000;
+  delete s.engine.data.outreach.lastSentAt; // Friends normally wait ten minutes for each other.
   triggered=null;
   await Outreach.jobs[0].run({getState:()=>s,mutate,isBusy:()=>false,now:nowMs+60000,initiate:(id,opts)=>{triggered=opts;return true;}});
   assert.ok(triggered);

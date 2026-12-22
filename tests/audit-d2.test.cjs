@@ -187,7 +187,7 @@ test('重启后只自动交付整组已入队的剩余照片，再次重启不�
   const state=await f.read();
   assert.deepEqual(state.messages.filter(m=>m.type==='image').map(m=>m.id),[first.id,last.id]);
   assert.equal(state.messages.find(m=>m.id===old.id).status,'sent');
-  assert.equal(state.messages.some(m=>m.content.includes('没拍成')),false);
+  assert.equal(state.messages.some(m=>m.content.includes('图片生成失败')),false);
   assert.equal(f.raw().engine.data.execution.runs.queue.deliveryCursor,2);
   assert.equal(calls.length,0);
 });

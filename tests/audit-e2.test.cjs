@@ -4,8 +4,8 @@ const {test}=require('node:test'),assert=require('node:assert/strict');
 const S=require('../lib/state.cjs'),R=require('../lib/engine/registry.cjs'),E=require('../lib/engine/execution.cjs');
 const D=require('../lib/engine/delivery.cjs'),DeliveryText=require('../lib/engine/delivery-text.cjs');
 const Photo=require('../lib/engine/modules/selfie.cjs'),Core=require('../lib/engine/photo-core.cjs');
-const failed='刚才没拍成，改天我再补给你。',partial='还有照片没拍成，先把拍好的给你。';
-const downgradedText='刚才的照片没拍完，要不要我再拍一次？';
+const failed='图片生成失败',partial='部分图片生成失败';
+const downgradedText='图片生成中断，未自动重试';
 function fixture(){
   const state=S.initial();
   R.ensure(state);
@@ -77,19 +77,19 @@ test('F-70 下一轮不把拍照状态拼成用户要求，同文用户原话和
   assert.deepEqual(statuses(state),[...labels,other.content]);
 });
 
-test('F-70 两次恢复只排队一次原失败台词，不重发等待词，不重试已经开始的照片',async()=>{
+test('F-70 两次恢复只排队一次灰色失败提示，不重发等待词，不重试已经开始的照片',async()=>{
   const {state,run,role,user}=checkpoint();
   E.recover(state);E.recover(state);E.validateRestore(state);
   assert.deepEqual(statuses(state),[]);
   assert.deepEqual(state.messages.filter(m=>m.sender==='assistant').map(m=>m.content),['请稍等。']);
   assert.equal(user.status,'error');assert.equal(run.resumeDelivery,true);assert.ok(E.pendingDelivery(run));
-  assert.deepEqual(run.deliveryItems.slice(run.deliveryCursor).map(i=>[i.source,i.message.sender,i.message.content]),[['photo-error','assistant',failed]]);
+  assert.deepEqual(run.deliveryItems.slice(run.deliveryCursor).map(i=>[i.source,i.message.sender,i.message.content]),[['photo-error','system',failed]]);
   assert.equal(run.photoJobs[0].status,'interrupted');
   assert.equal(E.data(state).actions[0].status,'unknown');
   await assert.rejects(E.execute('send_photo',{mode:'selfie'},{executionId:run.id,roleId:role.id,getState:()=>state},
     ()=>assert.fail('不能再次拍照')),e=>e.code==='ACTION_UNCERTAIN');
 });
-test('F-70 首图已送达后重启，只补剩余照片的失败回复',()=>{
+test('F-70 首图已送达后重启，只补剩余照片的失败提示',()=>{
   const {state,run,role}=checkpoint();
   const photo=S.message(state,role,'assistant','data:image/png;base64,AA==','image');
   E.enqueue(state,run.id,photo);run.deliveryCursor++;
@@ -112,21 +112,21 @@ test('F-70 升级前排队的失败话术仍由角色发送，不能改写已发
   assert.equal(run.deliveryItems[0].message.content,'请稍等。');
   assert.equal(item.sender,'assistant');assert.equal(item.content,legacy);
 });
-test('F-70 降级备份和新版恢复保留原角色台词和已有内容，拒收越界进度',()=>{
+test('F-70 降级备份和新版恢复保留灰色提示和已有内容，拒收越界进度',()=>{
   const {state,run,role}=checkpoint();
   const stale={id:S.id(),roleId:role.id,sender:'assistant',content:'下一张稍等。',type:'text',createdAt:Date.now(),status:'sent'};
   E.enqueue(state,run.id,stale,{kind:'text'});run.deliveryItems[1].source='photo-wait';
   const backup=S.backupState(state),projected=backup.engine.data.execution.runs[run.id];
-  assert.deepEqual(projected.pendingActionMessages.map(m=>[m.sender,m.content]),[['assistant',downgradedText]]);
+  assert.deepEqual(projected.pendingActionMessages.map(m=>[m.sender,m.content]),[['system',downgradedText]]);
   const legacy=structuredClone(backup);delete legacy.pipiCompatibility;
   const downgraded=restore(legacy),oldRun=E.data(downgraded).runs[run.id];
   E.migrateDelivery(downgraded,oldRun);
-  assert.deepEqual(oldRun.deliveryItems.map(item=>[item.message.sender,item.message.content]),[['assistant',downgradedText]]);
+  assert.deepEqual(oldRun.deliveryItems.map(item=>[item.message.sender,item.message.content]),[['system',downgradedText]]);
   const restored=restore(backup);
   for(const saved of [restored,restore(S.backupState(restored))]){
     const current=E.data(saved).runs[run.id];
     assert.deepEqual(statuses(saved),[]);
-    assert.deepEqual(current.deliveryItems.slice(current.deliveryCursor).map(i=>[i.message.sender,i.message.content]),[['assistant',failed]]);
+    assert.deepEqual(current.deliveryItems.slice(current.deliveryCursor).map(i=>[i.message.sender,i.message.content]),[['system',failed]]);
   }
   assert.deepEqual(restored.messages.filter(m=>m.sender==='assistant').map(m=>m.content),['请稍等。']);
   const corrupt=structuredClone(backup);corrupt.pipiCompatibility.executionRuns[0].fields.deliveryCursor=9999;
@@ -136,6 +136,8 @@ test('F-70 降级备份和新版恢复保留原角色台词和已有内容，拒
 test('F-71 配置棚拍和电影感时不反向指示，清空和历史默认均只补一次自拍风格',()=>{
   const {state,role}=fixture(),custom='偏好棚拍打光、电影感调色';
   const plan=()=>Photo.buildPhotoPlan(state,role,{userText:'给我看你今天的样子',prompt:'坐在窗边，棚拍柔光，电影感光效'});
+  // The image model never sees the persona, so the default may only point at what the shot itself describes.
+  assert.doesNotMatch(Core.SELFIE_STYLE,/人设|手机/);
   R.apply(state,'selfie',{stylePrompt:custom});
   assert.ok(plan().prompt.includes(custom));
   assert.doesNotMatch(plan().prompt,/随手拍|用现场已有的光线|避免棚拍/);
@@ -264,9 +266,12 @@ test('F-70/F-71 浏览器实发、等待、部分失败和重启后重试只补�
     assert.equal(await photo.evaluate(async img=>{await img.decode();return img.naturalWidth;}),12);
     assert.ok(prompts.every(p=>p.includes(style)&&!p.includes('默认避免棚拍')));
     failImage();
-    await page.locator('#view [data-bubble]').filter({hasText:partial}).waitFor();
+    // Exact text: the partial notice contains the full one. Both are grey notices, never a bubble from the friend.
+    const notice=text=>page.locator('#view .system-message').filter({hasText:new RegExp('^'+text+'$')});
+    const shown=list=>list.filter(m=>m.sender!=='user').map(m=>m.type==='image'?'image':m.sender==='system'?'灰字：'+m.content:m.content);
+    await notice(partial).waitFor();
     const messages=readState(app.db).messages;
-    assert.deepEqual(messages.filter(m=>m.sender==='assistant').map(m=>m.type==='image'?'image':m.content),['在窗边。','image',partial]);
+    assert.deepEqual(shown(messages),['在窗边。','image','灰字：'+partial]);
     assert.equal(chatCalls,1);
     await send('再拍一张自拍',3);
     await restart();
@@ -276,17 +281,17 @@ test('F-70/F-71 浏览器实发、等待、部分失败和重启后重试只补�
     const retry=page.waitForRequest(req=>req.url().endsWith('/api/chat/retry'));
     await page.locator('[data-sheet="0"]').click();
     assert.deepEqual((await retry).postDataJSON(),{messageId:target.id,roleId:role.id,expectedFailureId:target.failureId||target.id,retryContext:'original'});
-    await page.locator('#view [data-bubble]').filter({hasText:failed}).waitFor();
+    await notice(failed).waitFor();
     await restart();
-    await page.locator('#view [data-bubble]').filter({hasText:failed}).waitFor();
+    await notice(failed).waitFor();
     const db=readState(app.db);
-    assert.deepEqual(statuses(db),[]);
-    assert.deepEqual(db.messages.filter(m=>m.sender==='assistant').map(m=>m.type==='image'?'image':m.content),['在窗边。','image',partial,failed]);
+    assert.deepEqual(statuses(db),[partial,failed]);
+    assert.deepEqual(shown(db.messages),['在窗边。','image','灰字：'+partial,'灰字：'+failed]);
     assert.deepEqual(db.messages.filter(m=>m.sender==='user').map(m=>m.status),['sent','sent']);
     await page.locator('#view img.message-image').waitFor();
     assert.equal(await page.locator('#view img.message-image').count(),1);
     assert.equal(await page.locator('#view img.message-image').evaluate(async img=>{await img.decode();return img.naturalWidth;}),12);
-    assert.equal(await page.locator('#view [data-bubble]').filter({hasText:failed}).count(),1);
+    assert.equal(await notice(failed).count(),1);assert.equal(await page.locator('#view [data-bubble]').filter({hasText:'图片生成失败'}).count(),0);
     if(process.env.PIPI_E2_SHOTS)await page.screenshot({path:path.join(process.env.PIPI_E2_SHOTS,'photo-recovery.png'),animations:'disabled'});
     assert.equal(chatCalls,2);assert.equal(prompts.length,3);assert.deepEqual(errors,[]);
   }finally{

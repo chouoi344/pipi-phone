@@ -32,7 +32,7 @@ async function fixture(t,{answer,waitingText='我拍一下给你看。',segments
   const message=mutate(s=>S.message(s,S.role(s,roleId),'user',photo?'请画一张小图发给我':'请解释页面上的文字','text',{status:'pending'})).value;
   runtime.enqueue(roleId,message.id);await until(()=>!runtime.isBusy(roleId)&&!runtime.backgroundBusy,'original runtime and photo finish');assert.equal(state.messages.find(m=>m.id===message.id).status,'sent',state.messages.find(m=>m.id===message.id).error);
   if(photo)assert.equal(requests.filter(request=>request.url.endsWith('/chat/completions')).length,1,'A photo turn must not request an additional LLM response');
-  return {get state(){return state;},requests,get replies(){return state.messages.filter(m=>m.sender==='assistant'&&m.roleId===roleId).map(m=>m.type==='image'?'image':m.content);},async nextTextTurn(nextAnswer){
+  return {get state(){return state;},requests,get replies(){return state.messages.filter(m=>(m.sender==='assistant'||m.sender==='system'&&/图片生成失败/.test(m.content))&&m.roleId===roleId).map(m=>m.type==='image'?'image':m.content);},async nextTextTurn(nextAnswer){
     photo=false;answer=nextAnswer;chatCalls=0;
     const next=mutate(s=>S.message(s,S.role(s,roleId),'user','这是下一轮普通聊天','text',{status:'pending'})).value;
     runtime.enqueue(roleId,next.id);await until(()=>!runtime.isBusy(roleId),'next ordinary turn finishes');assert.equal(state.messages.find(m=>m.id===next.id).status,'sent');
@@ -58,8 +58,8 @@ test('quoted waiting words and a similar new sentence are not fuzzy duplicates',
 test('plain text mentioning the image label is unchanged without an image action',async t=>{
   const f=await fixture(t,{photo:false,answer:'（图片）发你看看，是一句举例。\n这个标签叫（图片）。'});assert.deepEqual(f.replies,['（图片）发你看看，是一句举例。','这个标签叫（图片）。']);assert.equal(f.requests.length,1);
 });
-test('image generation failure keeps its visible failure reply and does not claim an image was delivered',async t=>{
-  const f=await fixture(t,{answer:'',failImage:true});assert.deepEqual(f.replies,['我拍一下给你看。','刚才没拍成，改天我再补给你。']);assert.equal(f.state.messages.filter(m=>m.type==='image').length,0);
+test('image generation failure shows a grey notice and does not claim an image was delivered',async t=>{
+  const f=await fixture(t,{answer:'',failImage:true});assert.deepEqual(f.replies,['我拍一下给你看。','图片生成失败']);assert.equal(f.state.messages.filter(m=>m.type==='image').length,0);
 });
 test('ordinary unsplit paragraphs keep their blank lines without any photo action',async t=>{
   const f=await fixture(t,{photo:false,segments:false,answer:'第一段。\n\n第二段。'});assert.deepEqual(f.replies,['第一段。\n\n第二段。']);
@@ -101,7 +101,7 @@ test('no image action preserves natural dialogue while stripping fake inline and
 });
 test('a real follow-up after failed generation preserves repeated waiting words while stripping fake inline photo labels',async t=>{
   const answer='等着。\n（图片）要求提得挺顺口。\n（图片）';
-  const f=await fixture(t,{waitingText:screenshotWaiting,answer:'',failImage:true,segments:false});await f.nextTextTurn(answer);assert.deepEqual(f.replies,[screenshotWaiting,'刚才没拍成，改天我再补给你。','等着。\n要求提得挺顺口。']);assert.equal(f.state.messages.filter(m=>m.type==='image').length,0);assert.equal(f.requests.filter(r=>r.url.endsWith('/chat/completions')).length,2);
+  const f=await fixture(t,{waitingText:screenshotWaiting,answer:'',failImage:true,segments:false});await f.nextTextTurn(answer);assert.deepEqual(f.replies,[screenshotWaiting,'图片生成失败','等着。\n要求提得挺顺口。']);assert.equal(f.state.messages.filter(m=>m.type==='image').length,0);assert.equal(f.requests.filter(r=>r.url.endsWith('/chat/completions')).length,2);
 });
 test('waiting text from an earlier turn is not a deduplication source for this new photo',async t=>{
   const f=await fixture(t,{previousWaiting:screenshotWaiting,waitingText:'这次我换个角度。',answer:screenshotWaiting,withPat:true,segments:false});assert.deepEqual(f.replies,[screenshotWaiting,screenshotWaiting,'这次我换个角度。','image']);

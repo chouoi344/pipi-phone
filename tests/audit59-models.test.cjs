@@ -128,7 +128,7 @@ test('13 nested billing errors redact keys before display',async t=>{
 test('15 memory, profile, schedule and moments using chat record the real task even on failure',async t=>{
   const {s,role,ctx,rows}=fixture(t);s.settings.ai.assign.chatFallbacks=[];
   Schedule.saveSettings(s,role.id,{enabled:true,autoGenerate:false,weatherEnabled:false,surpriseProbability:0});
-  Schedule.saveProfile(s,role.id,{identity:'夜班观测员'});
+  Schedule.saveProfile(s,role.id,Object.fromEntries(require('../lib/engine/schedule-data.cjs').PROFILE_FIELDS.map(key=>[key,key==='identity'?'夜班观测员':'合成资料'])));
   S.message(s,role,'user','我喜欢樱桃。');S.message(s,role,'assistant','记住了。');
   t.mock.method(P,'request',async()=>answer('格式错误'));
   for(const operation of [()=>Memory.extractForRole({...ctx,manual:true}),()=>Schedule.generateProfile(s,ctx),()=>Schedule.generateForRole(s,{...ctx,scope:'audit59'}),()=>Moments.publishManualMoment(ctx)]){

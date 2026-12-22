@@ -245,12 +245,12 @@ test('P1-5 配对拒绝全局、单人和旧写入口，独立本地可写，衣
  assert.equal(s.settings.modules.outreach.maxUnanswered,2);assert.equal(O.enabled(s,id),false);
 });
 
-test('P2-6 未回按 1.8、2.5 倍退避，最多一天，回复后恢复，提示不催促',async()=>{
+test('P2-6 未回按 1.8、2.5 倍退避，最多一天，回复后恢复，提示只说明未回复',async()=>{
  const {s,id,rec}=fixture();
  s.settings.modules.outreach={minIdleMinutes:60,maxIdleMinutes:60,quietHoursEnabled:false};
  send(s,await tick(s));assert.equal(rec.nextDueAt,at+108*MIN);
  assert.equal(await tick(s,at+108*MIN-1),undefined);
- const next=await tick(s,at+108*MIN);assert.match(next.instruction,/不要催促/);
+ const next=await tick(s,at+108*MIN);assert.match(next.instruction,/对方还没有回复/);assert.doesNotMatch(next.instruction,/催促|轻松|没有压力|没空/);
  send(s,next,at+108*MIN);assert.equal(rec.nextDueAt,at+258*MIN);
  O.saveGlobalSettings(s,{...s.settings.modules.outreach,minIdleMinutes:900,maxIdleMinutes:900},at+110*MIN);
  assert.equal(rec.nextDueAt,at+(108+1440)*MIN);
@@ -313,9 +313,24 @@ test('P2-8 主动跳过不扣日限、分享、未回或账号冷却，短冷却
  send(s,bedtime,at+11.5*60*MIN);assert.equal(rec.missYou,1);assert.equal(rec.count,1);
 });
 
-test('P2-8 定时返回 NO_ACTION 不报错，30 分钟后可重试',async t=>{
+test('P2-8 定时返回 NO_ACTION 不报错，按联系间隔逐次拉长，到时的回访不受影响，收到来信后恢复',async t=>{
  const {s,rec}=fixture();s.settings.modules.outreach={mode:'custom'};
  assert.equal((await runModel(t,s,at)).length,1);
  assert.equal(rec.lastError,undefined);assert.equal(rec.count,0);assert.equal(s.messages.length,0);
- assert.equal(await tick(s,at+29*MIN),undefined);assert.ok(await tick(s,at+30*MIN));
+ s.settings.modules.outreach.quietHoursEnabled=false;
+ const id=s.roles[0].id,base=O.settingsFor(s,id).minIdleMinutes;let from=at;
+ const skip=(entry,now)=>assert.equal(O.commit(s,id,entry.outreach,{now,skipped:true}),true);
+ for(const times of [1,2,4]){
+  const wait=base*times;
+  assert.equal(rec.silentUntil,from+wait*MIN);assert.equal(await tick(s,from+(wait-1)*MIN),undefined);
+  from+=wait*MIN;skip(await tick(s,from),from);
+ }
+ assert.equal(rec.silentUntil,from+8*60*MIN);
+ (s.engine.data.schedule.userEvents??={})[id]=[{id:'tooth',content:'拔智齿',followUpAt:from,status:'pending',createdAt:at}];
+ assert.equal(await tick(s,from+29*MIN),undefined);
+ const care=await tick(s,from+30*MIN);assert.equal(care.outreach.kind,'care');skip(care,from+30*MIN);
+ assert.equal(await tick(s,from+61*MIN),undefined);
+ S.message(s,s.roles[0],'user','在吗','text',{status:'pending',createdAt:from+62*MIN});
+ O.hooks.afterReceive({...context(s,from+62*MIN),roleId:id});
+ assert.deepEqual([rec.silences,rec.silentUntil,rec.declined],[undefined,undefined,undefined]);
 });

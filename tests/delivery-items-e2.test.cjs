@@ -154,22 +154,37 @@ for(const cancelOnNewMessage of [true,false])test('分泡间顶栏持续输入�
 
 test('B07 B12 missing receipts cannot claim delivery, failed speech emits only the cleaned script once',async t=>{
   const f=fixture(t);t.mock.method(Providers,'speak',async()=>{throw Error('isolated voice unavailable');});
-  f.responses([{content:'照片已发。语音已发。改好了。'}]);
+  f.responses([{content:'照片已发。语音已发。改好了。'},{content:'还没弄，你先说要哪张。'}]);
   f.send('情况怎么样');await until(()=>!f.runtime.isBusy(f.roleId));
-  assert.doesNotMatch(JSON.stringify(shown(f)),/照片已发|语音已发|改好了/);
+  assert.doesNotMatch(JSON.stringify(shown(f)),/照片已发|语音已发|改好了|还没发出去/);
+  assert.deepEqual(shown(f).map(m=>m.content),['还没弄，你先说要哪张。']);
+  assert.match(JSON.stringify(f.requests[1].messages.at(-1)),/这句话没有发给对方/);
   assert.equal(E.data(f.state()).actions.length,0);
   const before=shown(f).length;
   f.responses([{content:'',tool_calls:[tool('send_voice',{text:'[轻笑]（点头）明天见！'})]}]);
   f.send('说晚安');await until(()=>!f.runtime.isBusy(f.roleId));
   assert.deepEqual(shown(f).slice(before).map(m=>[m.type,m.content]),[['text','明天见！']]);
-  assert.equal(f.requests.length,2);
+  assert.equal(f.requests.length,3);
 });
 test('B24 a lone negative sticker tag does not select a happy sticker or produce an empty response',async t=>{
   const f=fixture(t);sticker(f);
-  f.responses([{content:'[[表情:不开心]]'}]);
+  f.responses([{content:'[[表情:不开心]]'},{content:'我也有点闷。'}]);
   const user=f.send('今天心情低落');await until(()=>!f.runtime.isBusy(f.roleId));
-  assert.equal(shown(f).length,1);assert.equal(shown(f)[0].type,'text');assert.ok(shown(f)[0].content.trim());
+  assert.deepEqual(shown(f).map(m=>[m.type,m.content]),[['text','我也有点闷。']]);
   assert.equal(f.state().messages.find(m=>m.id===user.id).error,undefined);
+});
+
+test('角色自己的话照原样发出，不被当成虚假的发图或发语音声明',async t=>{
+  for(const [ask,said] of [['车修好了吗','修好了。'],['报告改完了吗','改完了。\n你自己来取。'],['我刚发了条语音','你发了语音我知道，等会儿听。'],['案子怎么样','照片发给了苏格兰场。']]){
+    const f=fixture(t);f.responses([{content:said}]);f.send(ask);await until(()=>!f.runtime.isBusy(f.roleId));
+    assert.equal(shown(f).map(m=>m.content).join('\n').replace(/\s/g,''),said.replace(/\s/g,''),ask);assert.equal(f.requests.length,1);
+  }
+});
+test('连续两次只有无效表情时提示重试，不由程序代说',async t=>{
+  const f=fixture(t);f.responses([{content:'[[表情:不存在]]'},{content:'[[表情:不存在]]'}]);
+  const user=f.send('在吗');await until(()=>!f.runtime.isBusy(f.roleId));
+  assert.deepEqual(shown(f),[]);assert.equal(f.requests.length,2);
+  assert.equal(f.state().messages.find(m=>m.id===user.id).status,'error');
 });
 
 test('B07 revoking photos after album enqueue rejects delivery and never records success',async t=>{

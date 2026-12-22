@@ -291,6 +291,21 @@ test('E1 图片内部状态只在投影时排除，近似文本和用户同文�
   for(const m of keep)assert.ok(ids.has(m.id));
   assert.equal(P.renderHistory(f.s,keep,false,undefined,new Set()).length,keep.length);
 });
+test('E1 照片失败的灰字作为事实告诉模型，不算用户或角色说的话，存档往返后仍有效',async t=>{
+  const D=require('../lib/engine/delivery.cjs');
+  for(const [count,fact] of [[0,/\[系统记录\] 角色刚才要发的照片没有生成，用户没有收到。/],[1,/\[系统记录\] 角色刚才要发的照片只生成了一部分/]]){
+    const f=chat(t);
+    f.add('user','拍给我看');f.add('assistant','我去拍一张。');
+    f.s.messages.push(D.photoFailureMessage({roleId:f.role.id,count,at:Date.now()}));
+    const restored=S.validateBackup({format:'pipi-phone',version:1,state:S.backupState(f.s)},f.s);
+    assert.equal(restored.messages.at(-1).meta.photoFailed,count?'partial':'all');
+    f.s.messages=restored.messages;
+    const target=f.add('user','我没收到呀');target.status='pending';
+    await f.run({targetId:target.id});
+    const sent=JSON.stringify(f.requests[0].messages);
+    assert.match(sent,fact);assert.doesNotMatch(sent,/图片生成失败/);
+  }
+});
 test('E1 同一批可发两笔，后续换编号、改备注重试不会再扣虚拟余额',async t=>{
   for(const name of ['send_transfer','send_redpacket']){
     const call=(id,note)=>({id,type:'function',function:{name,arguments:JSON.stringify({...payment,note})}});

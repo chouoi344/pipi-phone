@@ -391,7 +391,7 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
     return wrap(`<label class="fn-text-row"><span class="fn-set-copy"><strong>${esc(setting.label)}</strong>${hint?`<small>${esc(hint)}</small>`:''}</span><input name="${esc(key)}" type="text" value="${esc(value)}" autocomplete="off"></label>`);
   }
   function fnAdvDetails(label,body){
-    return `<details class="engine-details fn-adv"><summary><span>${esc(label)}</span><span class="fn-adv-tag">默认已调好</span></summary><div class="fn-adv-body">${body}</div></details>`;
+    return `<details class="engine-details fn-adv"><summary><span>${esc(label)}</span><span class="fn-adv-tag">默认已调好</span>${P().icons.chevron}</summary><div class="fn-adv-body">${body}</div></details>`;
   }
   function fnPresetGrid(kind,items,activeValue){
     return `<div class="fn-preset-grid" data-fn-presets="${esc(kind)}">${items.map(item=>{

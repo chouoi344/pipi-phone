@@ -272,13 +272,13 @@ div.fn-set-row .fn-set-copy small{color:rgba(0,0,0,.52)}
   .fn-choice-wrap [data-setting=defaultSize]>.chevron{grid-column:2;grid-row:1/3;align-self:center}
 }
 .fn-row-hint{margin:0 16px 10px;font-size:12px;line-height:1.45;color:#8c9098}
-.fn-preset-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-gap:3px;margin:4px 16px 14px;padding:3px;border-radius:8px;background:#f2f2f2}
-.fn-preset-btn{border:0;background:transparent;border-radius:6px;padding:8px 4px;text-align:center;cursor:pointer;min-height:50px}
-.fn-preset-btn strong{display:block;font-size:13px;font-weight:500;color:#5c6068;line-height:1.3}
-.fn-preset-btn span{display:block;margin-top:3px;font-size:10.5px;color:#989ca4;line-height:1.35;white-space:pre-line}
+.fn-preset-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-gap:4px;margin:4px 16px 14px;padding:4px;border-radius:12px;background:#f0f0f2}
+.fn-preset-btn{border:0;background:transparent;border-radius:8px;padding:9px 4px;text-align:center;cursor:pointer;min-height:52px;-webkit-tap-highlight-color:transparent}
+.fn-preset-btn strong{display:block;font-size:13.5px;font-weight:500;color:#4d5157;line-height:1.3}
+.fn-preset-btn span{display:block;margin-top:3px;font-size:11px;color:#8a8f97;line-height:1.35;white-space:pre-line}
 [data-fn-presets=memory] .fn-preset-btn span,
 [data-fn-presets=outreach] .fn-preset-btn span{font-size:12px;color:#5c6068}
-.fn-preset-btn.is-active{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.fn-preset-btn.is-active{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.10),0 0 0 .5px rgba(0,0,0,.03)}
 .fn-preset-btn.is-active strong{color:#191919;font-weight:600}
 .fn-preset-btn.is-active span{color:var(--accent-dark)}
 body .pt-voice-form .button-area .primary{align-items:center;justify-content:center}
@@ -303,11 +303,13 @@ body .pt-voice-form .button-area .primary{align-items:center;justify-content:cen
 .fn-adv{margin:0 0 12px;border-radius:0;background:#fff;border:0;border-top:.5px solid rgba(0,0,0,.05);border-bottom:.5px solid rgba(0,0,0,.06);overflow:hidden}
 #view .fn-adv>summary,
 .view-stack-layer .fn-adv>summary,
-.fn-adv>summary{list-style:none;padding:13px 16px;font-size:14px;font-weight:400;color:#5c6068;display:flex;align-items:center;justify-content:space-between;cursor:pointer}
+.fn-adv>summary{list-style:none;min-height:50px;padding:13px 16px;font-size:15px;font-weight:400;color:#4d5157;display:flex;align-items:center;justify-content:space-between;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #view .fn-adv>summary:active,
 .view-stack-layer .fn-adv>summary:active{background:#ececec}
 .fn-adv>summary::-webkit-details-marker{display:none}
-.fn-adv-tag{flex:none;margin-left:8px;font-size:11.5px;color:#8c9098;background:transparent;padding:0}
+.fn-adv-tag{flex:none;margin-left:auto;font-size:11.5px;color:#8c9098;background:transparent;padding:0}
+.fn-adv>summary>.chevron{flex:none;width:15px;height:15px;margin-left:5px;color:rgba(0,0,0,.26);opacity:1;transition:transform .16s ease}
+.fn-adv[open]>summary>.chevron{transform:rotate(90deg)}
 #view .fn-adv[open]>summary,
 .view-stack-layer .fn-adv[open]>summary,
 .fn-adv[open]>summary{border-bottom:.5px solid rgba(0,0,0,.07);color:var(--ink);font-weight:500}
@@ -351,6 +353,7 @@ html[data-skin="waterdrop"] .fn-text-row input[type=text]{background:rgba(255,25
 html[data-skin="waterdrop"] #view .fn-adv>summary,
 html[data-skin="waterdrop"] .view-stack-layer .fn-adv>summary{padding:15px 16px;font-size:15px;color:var(--wd-ink)}
 html[data-skin="waterdrop"] .fn-adv-tag{flex:none;white-space:nowrap;background:rgba(44,91,102,.12);color:var(--accent-dark);padding:3px 10px;border-radius:999px;font-size:12px}
+html[data-skin="waterdrop"] .fn-adv>summary>.chevron{color:rgba(44,91,102,.5)}
 html[data-skin="waterdrop"] .fn-save-wrap{margin:16px 0 8px}
 html[data-skin="waterdrop"] .fn-save-wrap button{border-radius:999px;min-height:48px}
 html[data-skin="waterdrop"] .fn-save-wrap button:disabled{background:rgba(44,91,102,.14);color:rgba(32,70,80,.56);box-shadow:none;opacity:1}

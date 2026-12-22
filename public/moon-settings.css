@@ -590,6 +590,7 @@ html[data-skin="moon"] .view .pt-config-content .preference-value {
 html[data-skin="moon"] .view .fn-hub-row .fn-hub-status.st-off,
 html[data-skin="moon"] .view .mh-footer-note,
 html[data-skin="moon"] .view .mh-sub-label,
+html[data-skin="moon"] .view .fn-adv>summary>.chevron,
 html[data-skin="moon"] .view .fn-adv-tag,
 html[data-skin="moon"] .view .fn-set-copy small,
 html[data-skin="moon"] .view .fn-text-row .fn-set-copy small,

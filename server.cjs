@@ -1434,6 +1434,7 @@ function createApp(options={}){
       case '/api/providers/models':return engineRoutes.postProvidersModels(res,clientAddress,b);
       case '/api/ledger/recognize':return engineRoutes.postLedgerRecognize(res,clientAddress,b);
       case '/api/voice/transcribe':return chatRoutes.postVoiceTranscribe(req,res,clientAddress,b);
+      case '/api/voice/heard':return chatRoutes.postVoiceHeard(res,b);
       case '/api/voice/speak':return chatRoutes.postVoiceSpeak(req,res,clientAddress,b);
       default:S.fail('接口不存在',404,'NOT_FOUND');
     }

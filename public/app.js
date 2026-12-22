@@ -46,7 +46,7 @@
     chevron:assetIcon('arrow-outlined',false,'chevron'), back:'<svg class="icon nav-back-mark" viewBox="0 0 10 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.6 1 1 9l7.6 8"/></svg>', more:'<svg class="icon nav-more-mark" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><circle cx="2" cy="9" r="2"/><circle cx="9" cy="9" r="2"/><circle cx="16" cy="9" r="2"/></svg>',
     close:assetIcon('close-outlined'), image:assetIcon('album-outlined'), camera:assetIcon('camera-outlined'), video:assetIcon('video-call-outlined'),
     voice:assetIcon('voice-outlined'), voiceWave:assetIcon('voice'), mic:assetIcon('voice-outlined'), keyboard:assetIcon('keyboard-outlined'), smile:assetIcon('sticker-outlined'),
-    voiceBubbleWave:'<svg class="voice-signal" viewBox="0 0 18 22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 10q1 1 0 2"/><path class="wave-middle" d="M7 7.6q3 3.4 0 6.8"/><path class="wave-far" d="M10.5 4.6q5.5 6.4 0 12.8"/></svg>',
+    voiceBubbleWave:'<svg class="voice-signal" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="3.5" cy="9" r="1.65" fill="currentColor" stroke="none"/><path class="wave-middle" d="M7.9 5.3a5.75 5.75 0 0 1 0 7.4"/><path class="wave-far" d="M12.31 1.6a11.5 11.5 0 0 1 0 14.8"/></svg>',
     heart:assetIcon('like-outlined'), wallet:assetIcon('wallet-outlined'), meFavorites:assetIcon('favorites',true), toolFavorites:chatFavoritesMark, messageFavorites:assetIcon('favorites'), toolImage:assetIcon('album-filled'), toolCamera:assetIcon('camera-filled'), toolContact:nativeIcon('tool-me-filled'), toolCards:toolCardsMark, toolMusic:toolMusicMark, toolVideo:nativeIcon('tool-video-call-filled'), toolLocation:nativeIcon('tool-location-filled'), toolVoice:nativeIcon('tool-mike-filled'), toolFile:nativeIcon('tool-folder-filled'), toolRedpacket:toolRedpacketMark, toolTransfer:toolTransferMark, toolGift:toolGiftMark,
     settings:assetIcon('setting-outlined'), check:assetIcon('done-filled'), trash:'',
     book:assetIcon('news-outlined'), edit:assetIcon('more-2-outlined'), services:assetIcon('paylogo-outlined'),
@@ -2347,6 +2347,9 @@
         bubble=m.meta?.expired?.kind==='image'?renderExpiredImage(m.meta.thumb,false,m.meta.expired.reason):safeImage(m.content)?chatImageMarkup(m,m.content,sticker?'聊天表情':'聊天图片',sticker,prioritize):'[无法显示的图片]';
       }
       if(m.type==='voice') bubble=m.meta?.expired?.kind==='voice'?`<span class="voice-message expired-voice"><span>${voiceSeconds}″</span><small>${m.meta.expired.reason?(m.meta.expired.reason==='tooLarge'?'原文件超过 8 MB，仅保存在原设备':'原文件不可用'):'语音已过期'}</small></span>`:`<span class="voice-message ${mine?'voice-mine':''}">${icons.voiceBubbleWave}<span>${voiceSeconds}″</span></span>`;
+      if(m.sender==='assistant'&&m.type==='voice'&&m.meta?.voiceUnread===true&&!m.meta.expired&&safeAudio(m.meta.audio)){
+        bubble+='<span class="voice-unread" role="img" aria-label="未听"></span>';
+      }
       if(m.type==='forward'){transferClass='forward-card';bubble=`<span class="forward-title">聊天记录</span><span class="forward-summary">${(m.meta?.entries||[]).slice(0,3).map(entry=>`<span>${esc(entry.senderName)}：${esc(preview(entry))}</span>`).join('')}</span><span class="forward-footer">聊天记录 · ${(m.meta?.entries||[]).length} 条</span>`;}
       if(m.type==='transfer'||m.type==='redpacket') {
         const transaction = transactionById(m.meta?.transactionId);

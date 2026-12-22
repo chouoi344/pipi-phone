@@ -92,6 +92,24 @@
     if(session.objectUrl){try{URL.revokeObjectURL(session.objectUrl);}catch{}session.objectUrl='';}
     paintSpeech(session.id);
   }
+  function markHeard(session){
+    if(!session.voice||session.heard||deps.speechSession!==session)return;
+    const message=deps.state.messages.find(m=>m.id===session.id&&m.roleId===session.roleId);
+    if(message?.sender!=='assistant'||message.type!=='voice'||message.meta?.voiceUnread!==true)return;
+    const {id,roleId}=message,epoch=deps.authEpoch;
+    session.heard=true;
+    delete message.meta.voiceUnread;
+    deps.view.querySelector(`[data-message="${CSS.escape(id)}"] .voice-unread`)?.remove();
+    void api('/api/voice/heard',{messageId:id,roleId}).catch(()=>{
+      if(epoch!==deps.authEpoch)return;
+      const current=deps.state.messages.find(m=>m.id===id&&m.roleId===roleId);
+      if(current?.type!=='voice'||!current.meta?.audio||current.meta.expired)return;
+      session.heard=false;
+      current.meta.voiceUnread=true;
+      refresh();
+      toast('已听状态未保存，请联网后重试');
+    });
+  }
   async function startSpeechAudio(session){
     if(!safeAudio(session.data)){stopSpeech();toast('没有可播放的安全音频');return;}
     const host=window.PipiNativeHost;
@@ -105,6 +123,11 @@
     }
     const audio=session.audio??(session.audio=new Audio(session.data));
     if(!audio.isConnected){audio.hidden=true;document.body.append(audio);}
+    // Accept either browser confirmation. A rejected play or failed fallback never counts.
+    const play=async()=>{
+      const started=audio.play();
+      if(started){await started;markHeard(session);}
+    };
     const tryBlobFallback=()=>{
       if(deps.speechSession!==session||!session.data.startsWith('/api/media/'))return false;
       if(!session.blobFallback)session.blobFallback=(async()=>{
@@ -117,7 +140,7 @@
           session.objectUrl=URL.createObjectURL(blob);
           audio.src=session.objectUrl;
           if(session.phase!=='paused'){
-            try{await audio.play();}
+            try{await play();}
             catch(error){
               if(session.repair&&error.name==='NotSupportedError'&&deps.speechSession===session)return await session.repair();
               return false;
@@ -129,13 +152,13 @@
       return session.blobFallback;
     };
     audio.onended=()=>finishSpeechAudio(session);
-    audio.onplaying=()=>{if(deps.speechSession===session&&!audio.paused){session.phase='playing';paintSpeech(session.id);}};
+    audio.onplaying=()=>{if(deps.speechSession===session&&!audio.paused){markHeard(session);session.phase='playing';paintSpeech(session.id);}};
     audio.onerror=async()=>{
       if(deps.speechSession!==session)return;
       if(await tryBlobFallback())return;
       if(deps.speechSession===session&&session.phase!=='paused'){stopSpeech();toast('这条音频无法解码，可能已损坏或格式不受支持');}
     };
-    try{await audio.play();}
+    try{await play();}
     catch(error){
       if(deps.speechSession!==session)return;
       if(error.name==='NotAllowedError'&&!session.voice){session.phase='ready';paintSpeech(session.id);return;}
@@ -149,7 +172,7 @@
     if(!session.roleId||deps.route.name!=='chat'||deps.route.arg!==session.roleId){stopSpeech();return;}
     const messages=displayMessages(deps.state.messages).filter(message=>message.roleId===session.roleId);
     const current=messages.findIndex(message=>message.id===session.id);
-    const next=current<0?null:messages.slice(current+1).find(message=>message.type==='voice'&&!message.meta?.expired&&safeAudio(message.meta?.audio));
+    const next=current<0?null:messages.slice(current+1).find(message=>message.sender==='assistant'&&message.type==='voice'&&message.meta?.voiceUnread===true&&!message.meta.expired&&safeAudio(message.meta.audio));
     stopSpeech(Boolean(next));
     if(next){
       // Mobile browsers carry the user's playback permission on this element.
@@ -208,6 +231,7 @@
     if(event.phase==='ended'){finishSpeechAudio(session);return;}
     if(event.phase==='error'){session.nativeAudio=false;session.nativeFailed=true;void startSpeechAudio(session);return;}
     if(event.phase==='playing'&&session.phase==='paused'){void window.PipiNativeHost.pauseVoice(session.nativeId);return;}
+    if(event.phase==='playing')markHeard(session);
     session.phase=event.phase;paintSpeech(session.id);
   });
   function syncDictationState(){

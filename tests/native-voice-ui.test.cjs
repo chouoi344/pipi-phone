@@ -9,10 +9,10 @@ function fixture({native=true,accept=async()=>true}={}){
   const calls=[],listeners=new Map(),audios=[],notices=[];
   class Audio{constructor(data){this.src=data;this.paused=true;this.isConnected=false;audios.push(this);}async play(){this.paused=false;this.onplaying?.();}pause(){this.paused=true;}remove(){this.isConnected=false;}}
   const host={capabilities:{audioRoute:native},on:(name,listener)=>listeners.set(name,listener),playVoice:async(path,id)=>{calls.push(['play',path,id]);return accept();},pauseVoice:async id=>{calls.push(['pause',id]);return true;},resumeVoice:async id=>{calls.push(['resume',id]);return true;},stopVoice:async id=>{calls.push(['stop',id]);return true;}};
-  const env={window:{PipiNativeHost:host},Audio,crypto:require('node:crypto').webcrypto,URL,toast:value=>notices.push(value),paintSpeech(){},document:{body:{append:audio=>audio.isConnected=true}},displayMessages:rows=>rows,state:{messages:[{id:'first',roleId:'friend',type:'voice',meta:{audio:first}},{id:'next',roleId:'friend',type:'voice',meta:{audio:second}}]},route:{name:'chat',arg:'friend'},speechSession:null};
+  const env={authEpoch:1,api:async()=>({ok:true}),view:{querySelector:()=>null},CSS:{escape:id=>id},window:{PipiNativeHost:host},Audio,crypto:require('node:crypto').webcrypto,URL,toast:value=>notices.push(value),paintSpeech(){},document:{body:{append:audio=>audio.isConnected=true}},displayMessages:rows=>rows,state:{messages:[{id:'first',roleId:'friend',type:'voice',meta:{audio:first}},{id:'next',roleId:'friend',sender:'assistant',type:'voice',meta:{audio:second}}]},route:{name:'chat',arg:'friend'},speechSession:null};
   linkAppDependencies(vm.createContext(env));
   const listener=voice.slice(voice.indexOf("  window.PipiNativeHost?.on?.('voice-playback'"),voice.indexOf('  function syncDictationState('));
-  vm.runInContext(source.match(/^  const safeAudio.*$/m)[0]+['stopSpeech','startSpeechAudio','finishSpeechAudio','playAudio'].map(name=>appFunction(name,'voice-session')).join('\n')+listener,env);
+  vm.runInContext(source.match(/^  const safeAudio.*$/m)[0]+['stopSpeech','markHeard','startSpeechAudio','finishSpeechAudio','playAudio'].map(name=>appFunction(name,'voice-session')).join('\n')+listener,env);
   return {env,calls,audios,notices,event:value=>listeners.get('voice-playback')(value)};
 }
 function readAloud(){
@@ -61,7 +61,7 @@ test('authenticated native playback handles play, pause, resume and stop without
  const f=fixture();await f.env.playAudio(first,'first');assert.deepEqual(f.calls,[['play',first,'first']]);assert.equal(f.audios.length,0);f.event({id:'first',phase:'playing'});assert.equal(f.env.speechSession.phase,'playing');f.env.playAudio(first,'first');assert.equal(f.env.speechSession.phase,'paused');assert.equal(f.calls.at(-1)[0],'pause');await f.env.playAudio(first,'first');assert.equal(f.calls.at(-1)[0],'resume');f.env.stopSpeech();assert.deepEqual(f.calls.at(-1),['stop','first']);assert.equal(f.env.speechSession,null);
 });
 test('a native ended event advances exactly once and ignores stale peer messages',async()=>{
- const f=fixture();await f.env.playAudio(first,'first');f.event({id:'first',phase:'ended'});await turn();assert.deepEqual(f.calls.at(-1),['play',second,'next']);assert.equal(f.env.speechSession.id,'next');const count=f.calls.length;f.event({id:'first',phase:'ended'});f.event({id:'first',phase:'error'});assert.equal(f.calls.length,count);assert.equal(f.audios.length,0);
+ const f=fixture();f.env.state.messages[1].meta.voiceUnread=true;await f.env.playAudio(first,'first');f.event({id:'first',phase:'ended'});await turn();assert.deepEqual(f.calls.at(-1),['play',second,'next']);assert.equal(f.env.speechSession.id,'next');const count=f.calls.length;f.event({id:'first',phase:'ended'});f.event({id:'first',phase:'error'});assert.equal(f.calls.length,count);assert.equal(f.audios.length,0);
 });
 test('old hosts, data audio and a denied native receipt keep the existing Web Audio playback',async()=>{
  for(const [native,data,accept]of [[false,first,async()=>true],[true,'data:audio/wav;base64,UklGRg==',async()=>true],[true,first,async()=>false]]){const f=fixture({native,accept});await f.env.playAudio(data,'first');assert.equal(f.audios.length,1);assert.equal(f.audios[0].paused,false);assert.equal(f.env.speechSession.phase,'playing');f.env.stopSpeech();assert.equal(f.audios[0].paused,true);}
@@ -74,4 +74,42 @@ test('a late native receipt after stopping cannot revive the previous voice',asy
 });
 test('a lost native capability resumes through Web Audio and keeps subsequent pause local',async()=>{
  const f=fixture();await f.env.playAudio(first,'first');f.env.playAudio(first,'first');f.env.window.PipiNativeHost.capabilities.audioRoute=false;await f.env.playAudio(first,'first');assert.equal(f.env.speechSession.nativeAudio,false);assert.equal(f.audios.length,1);const count=f.calls.length;f.env.playAudio(first,'first');assert.equal(f.calls.length,count);assert.equal(f.audios[0].paused,true);f.env.stopSpeech();
+});
+
+test('连播跳过本人、旧消息、已听、过期、无效音频及其他好友，只标记下一条未听',async()=>{
+  const f=fixture(),e=f.env,received=e.state.messages[1],heard=[];
+  e.api=async(path,body)=>heard.push([path,body.messageId]);
+  const make=(id,extra={},meta={})=>({...received,id,...extra,meta:{audio:second,voiceUnread:true,...meta}});
+  e.state.messages.push(make('mine',{sender:'user'}),make('other',{roleId:'other'}),
+    make('text',{type:'text'}),make('bad',{}, {audio:'invalid'}),make('expired',{},{expired:{kind:'voice'}}),
+    make('heard',{},{voiceUnread:false}),make('fresh'));
+  await e.playAudio(first,'first');f.event({id:'first',phase:'ended'});await turn();
+  f.event({id:'fresh',phase:'playing'});
+  assert.equal(e.speechSession.id,'fresh');assert.deepEqual(heard,[['/api/voice/heard','fresh']]);
+  assert.equal(e.state.messages.at(-1).meta.voiceUnread,undefined);
+  await e.playAudio(first,'first');f.event({id:'first',phase:'ended'});await turn();
+  assert.equal(e.speechSession,null);assert.equal(heard.length,1);
+  const incoming=make('click');e.state.messages.push(incoming);
+  await e.playAudio(second,'click');f.event({id:'click',phase:'playing'});assert.equal(incoming.meta.voiceUnread,undefined);assert.equal(heard.length,2);
+});
+
+test('起播失败不写已听，原生桥接受命令后也要等 playing，重复事件只写一次',async()=>{
+  const f=fixture(),e=f.env,heard=[],m=e.state.messages[1];
+  e.api=async(path,body)=>heard.push([path,body.messageId]);
+  m.meta.voiceUnread=true;
+  await e.playAudio(second,m.id);
+  assert.equal(heard.length,0);assert.equal(m.meta.voiceUnread,true);
+  f.event({id:m.id,phase:'playing'});f.event({id:m.id,phase:'playing'});
+  assert.deepEqual(heard,[['/api/voice/heard',m.id]]);assert.equal(m.meta.voiceUnread,undefined);
+});
+for(const native of [true,false])test('解码失败且回退 404，保留未听 native='+native,async()=>{
+  const f=fixture({native}),e=f.env,m=e.state.messages[1],heard=[],loads=[];
+  m.meta.voiceUnread=true;
+  e.api=async path=>heard.push(path);
+  e.Audio.prototype.play=async()=>{throw Object.assign(Error(),{name:'NotSupportedError'});};
+  e.window.PipiNetwork={request:async data=>{loads.push(data);return {ok:false,status:404};}};
+  await e.playAudio(second,m.id);
+  if(native)f.event({id:m.id,phase:'error'});
+  await turn();assert.deepEqual(loads,[second]);assert.equal(e.speechSession,null);
+  assert.equal(m.meta.voiceUnread,true);assert.deepEqual(heard,[]);
 });

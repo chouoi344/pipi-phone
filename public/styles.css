@@ -398,8 +398,9 @@ html[data-skin="waterdrop"] .about-legal{padding-top:52px;color:#344445;backgrou
 .mask-icon{background-color:currentColor;-webkit-mask:var(--icon-url) center/contain no-repeat;mask:var(--icon-url) center/contain no-repeat}
 .cell-icon>svg.icon{stroke-width:var(--icon-stroke)}
 .topbar svg.icon,
-.chat-composer svg.icon,
-.voice-signal{stroke-width:var(--icon-stroke-nav)}
+.chat-composer svg.icon{stroke-width:var(--icon-stroke-nav)}
+body #view[data-route="chat"] .voice-body .voice-message > .voice-signal,
+body .view-stack-layer[data-route="chat"] .voice-body .voice-message > .voice-signal{width:18px;height:18px}
 .asset-icon{object-fit:contain}
 .chat-mark{fill:currentColor;stroke:none}
 .tab .chat-mark{fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
@@ -874,6 +875,18 @@ html[data-skin="waterdrop"] .wechat-emoji{background-image:url('/icons/emoji-flu
 .message-range{display:block;margin-top:6px;font-size:11px;color:#576b95;padding:3px 5px;background:#fff8;border-radius:3px}
 .mine .message-range{margin-left:auto}
 .message-body.voice-body{width:auto;flex:0 1 auto}
+/* Anchor the dot to the bubble, independently of the transcript below it. */
+.voice-body .message-bubble > .voice-unread{position:absolute;top:50%;transform:translateY(-50%);left:calc(100% + 8px);width:7px;height:7px;border-radius:50%;background:#fa5151;pointer-events:none}
+html[data-skin="moon"] .voice-body .voice-unread{background:#df5651;box-shadow:0 0 0 .5px rgba(255,251,245,.85),0 1px 2px rgba(130,51,42,.14)}
+/* The glass bubble has a 1px border outside its positioning box. */
+html[data-skin="waterdrop"] .voice-body .voice-unread{left:calc(100% + 9px);box-shadow:inset 0 .5px 1px rgba(255,255,255,.66),0 0 3px rgba(250,81,81,.28)}
+html[data-skin="moon"] #view .voice-body .voice-playing .voice-message > .voice-signal,
+html[data-skin="moon"] .view-stack-layer .voice-body .voice-playing .voice-message > .voice-signal{display:none}
+html[data-skin="moon"] body #view[data-route="chat"] .chat-messages .voice-body .message-bubble.voice-playing .voice-message:not(.expired-voice)::before,
+html[data-skin="moon"] body .view-stack-layer[data-route="chat"] .chat-messages .voice-body .message-bubble.voice-playing .voice-message:not(.expired-voice)::before{
+  --voice-pause:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath fill-rule='evenodd' d='M11 0a11 11 0 1 1 0 22a11 11 0 1 1 0-22M7.5 6.5v9h2.5v-9ZM12 6.5v9h2.5v-9Z'/%3E%3C/svg%3E");
+  display:block;-webkit-mask-image:var(--voice-pause);mask-image:var(--voice-pause)
+}
 .chat-messages .voice-body .message-bubble{width:var(--voice-width,72px)}
 .voice-transcript{width:max-content;max-width:100%;margin-top:5px;text-align:left}
 .mine .voice-transcript{margin-left:auto}

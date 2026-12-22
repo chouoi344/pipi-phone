@@ -959,3 +959,35 @@ for(const modify of [false,true])for(const standalone of [false,true])test('10 �
  await site.api('/api/engine/schedule',{roleId:id,action:'save',...forged});
  assert.equal(D.currentState(site.read(),id,at).outfitImage,white.image);
 });
+
+test('语音未听状态从快照和增量保留，双向单条已听，重连不复活',async t=>{
+  const {start}=await pairing(t),server=await start('server'),roleId=server.read().roles[0].id;
+  const profile={origin:server.origin,cookie:server.cookie,key:hex(),localToken:hex(),session:server.status.appSessionScope,
+    dataVersion:server.status.phoneDataVersion,installationId:server.status.appearance.installationId,syncMedia:true};
+  const audio=Media.saveAudio(server.dataDir,'data:audio/wav;base64,'+(await fs.readFile(path.join(__dirname,'../lib/engine/assets/model-test.wav'))).toString('base64'));
+  const add=(s,r,text,unread=true)=>S.message(s,r,'assistant',text,'voice',{meta:{audio,durationMs:1000,transcript:text,...(unread?{voiceUnread:true}:{})}});
+  const [old,seed]=append(server,(s,r)=>[add(s,r,'旧语音',false),add(s,r,'快照')]);
+  const pair=()=>start('phone',{phoneProfile:profile});
+  let phone=await pair();
+  const unread=(device,m)=>lookup(device,m)?.meta?.voiceUnread===true;
+  const heard=(device,m)=>device.api('/api/voice/heard',{messageId:m.id,roleId});
+  assert.equal(unread(phone,old),false);assert.equal(unread(phone,seed),true);
+  const messages=append(server,(s,r)=>['A','B','C'].map(text=>add(s,r,text)));
+  const flags=device=>messages.map(m=>unread(device,m));
+  await wake(phone);await until(()=>lookup(phone,messages[2]),'three received voices');
+  assert.deepEqual(flags(phone),[true,true,true]);
+  for(const m of messages)assert.ok(Media.resolveAudioBytes(phone.dataDir,lookup(phone,m).meta.audio));
+  const prior=phone.read().roles[0].unread;
+  await heard(server,messages[1]);await wake(phone);
+  await until(()=>!unread(phone,messages[1]),'server heard B');
+  for(const device of [phone,server])assert.deepEqual(flags(device),[true,false,true]);
+  assert.equal(phone.read().roles[0].unread,prior);
+  await phone.stop();phone=await pair();await wake(phone);
+  assert.deepEqual(flags(phone),[true,false,true]);assert.equal(unread(phone,old),false);
+  await heard(phone,messages[2]);await heard(phone,seed);await wake(phone);
+  await until(()=>!unread(server,messages[2])&&!unread(server,seed),'phone heard C and snapshot');
+  for(const device of [phone,server]){
+    assert.deepEqual(flags(device),[true,false,false]);
+    assert.equal(device.read().messages.filter(m=>m.type==='voice').length,5);
+  }
+});

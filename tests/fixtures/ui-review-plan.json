@@ -90,8 +90,8 @@
       "40e6c53de0850bb33f1e618d765185a15e3a495b283bd98eb4a7ff0d380e1414"
     ],
     "public/app.js": [
-      549,
-      "2ad1049c3685d23e367dcf7e39689e17eae213cd51ee35d60ce00c2b0b3f1a45"
+      550,
+      "8348cf07779f6be692fe744927136723e93f29c8b4fb9bc0931f11613f22f6d3"
     ],
     "public/browser-compat.js": [
       7,
@@ -134,8 +134,8 @@
       "6ae7c967a0f5fe59b29735660dfc8bc998218bcfda9da11ab2b6bb46e4383f40"
     ],
     "public/life-ui.js": [
-      122,
-      "8081ee96936eb56de3e8be6d8b15dbc3598dea750142b3ef25ea6a5ca52a8a11"
+      124,
+      "42887eda4f3061a1c93568cbdbce5bedcb070dd1e6a2e6d3da921b9bcb2f65ce"
     ],
     "public/local-cache.js": [
       7,
@@ -226,8 +226,8 @@
       "15df1a010d612f99c7e6f53d8748d0ce0cab4a07f122a956a9774a58fc81f0e6"
     ],
     "src/web/app/voice-session.js": [
-      47,
-      "5d3c011cd3dcd62f22b2dcd996bcd252edbbd43b966882585c08b242c33c6444"
+      48,
+      "86b06f57f2c5e91d149bc505002cb4a6cbceb3b6f8cdd97ef1b3021c5e66ba3b"
     ],
     "src/web/core/native-bridge.js": [
       2,

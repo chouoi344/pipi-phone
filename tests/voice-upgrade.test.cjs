@@ -53,14 +53,14 @@ test('千问 600 字边界在发请求前收口，其他模型仍为 1000',async
   }
   assert.equal(speak.mock.callCount(),2);
 });
-test('拒绝语音优先，日程忙碌仅在明确索要时放行，情绪模式遵守同一规则',async t=>{
+test('拒绝语音优先，忙碌时由角色决定，只有旧的情绪模式需明确索要',async t=>{
   const {s,r,ctx}=setup();
   t.mock.method(Providers,'speak',async()=>audio);
   const denied=['不要发语音','别发语音','先别发语音','别给我发语音','不方便听语音','开会别发语音','打字别发语音','只打字'];
   for(const userText of denied)assert.equal((await A.execute('send_voice',{text:'好的'}, {...ctx,userText})).delivered,'text',userText);
   assert.equal((await A.execute('send_voice',{text:'好'}, {...ctx,userText:'别不发语音'})).delivered,'voice');
   t.mock.method(R.get('schedule'),'currentState',()=>({phone:'glance',activity:'开会'}));
-  assert.equal((await A.execute('send_voice',{text:'好'},ctx)).delivered,'text');
+  assert.equal((await A.execute('send_voice',{text:'好'},ctx)).delivered,'voice');
   r.voiceMode='emotional';
   for(const userText of [...denied,'在吗'])assert.equal(await Voice.emotionalReply(s,r,{text:'抱抱',userText}),null);
   for(const userText of ['发条语音','发一条语音','念给我听','读给我听','说给我听','语音回复']){
@@ -95,7 +95,10 @@ function runtime(t,{pause=45,busy=false,tracked=false}={}){
   function send(text){const m=S.message(s,r,'user',text,text?'text':'voice',{status:'pending',meta:text?{}:{audio,durationMs:1000}});app.enqueue(r.id,m.id);return m.id;}
   return {app,send,offers,sent,pauses,done:()=>until(()=>!app.isBusy(r.id)),r};
 }
-for(const [text,busy] of [['开会别发语音',false],['',false],['在吗',true]])test('模型工具撤掉语音 '+(text||'本轮语音转写'),async t=>{
+test('忙碌时仍提供语音工具，由角色决定用不用',async t=>{
+  const f=runtime(t,{busy:true});f.send('在吗');await f.done();assert.ok(f.offers.length&&f.offers.every(Boolean));
+});
+for(const [text,busy] of [['开会别发语音',false],['',false],['别发语音',true]])test('模型工具撤掉语音 '+(text||'本轮语音转写'),async t=>{
   const f=runtime(t,{busy});f.send(text);await f.done();assert.deepEqual(f.offers,[false]);assert.equal(Providers.speak.mock.callCount(),0);
 });
 test('忙碌时明确索要语音，文字后及两条语音之间均有停顿',async t=>{
@@ -139,17 +142,20 @@ test('本地 HTTP 检查完整工具到 MiniMax 的语气、气口与停顿报�
     assert.doesNotMatch(s.messages.at(-1).meta.transcript,/breath|<#|摸摸头|小声/);
   }
 });
-test('真正日程开关、上课、忙碌、索要例外与空稿保护',async t=>{
+test('旧情绪模式按日程开关、上课、忙碌和索要例外判断，空稿不发',async t=>{
   const {s,r,ctx}=setup(),now=Date.parse('2026-12-21T12:00:00Z');
   s.settings.timezone='UTC';
   const slot={start:'00:00',end:'23:59',phone:'free',activity:'上课',restType:'none'};
   s.engine.data.schedule.days={[r.id]:{day:'2026-12-21',slots:[slot]}};
   s.engine.data.schedule.roleSettings={[r.id]:{enabled:false}};
-  assert.equal(Voice.allowReply(s,r,{now}),true);
+  t.mock.method(Providers,'speak',async()=>audio);r.voiceMode='emotional';
+  const spoken=async(userText='')=>Boolean(await Voice.emotionalReply(s,r,{text:'抱抱',userText,now}));
+  assert.equal(await spoken(),true);
   s.engine.data.schedule.roleSettings[r.id].enabled=true;
-  assert.equal(Voice.allowReply(s,r,{now}),false);
-  slot.activity='开会';assert.equal(Voice.allowReply(s,r,{now,userText:'读给我听'}),true);
-  slot.activity='工作';slot.phone='glance';assert.equal(Voice.allowReply(s,r,{now}),false);
+  assert.equal(await spoken(),false);
+  slot.activity='开会';assert.equal(await spoken('读给我听'),true);
+  slot.activity='工作';slot.phone='glance';assert.equal(await spoken(),false);
+  r.voiceMode='on';
   const speak=t.mock.method(Providers,'speak',async()=>audio);
   await assert.rejects(A.execute('send_voice',{text:'（小声）*摸摸头*【动作】'},ctx),/不能为空/);
   assert.equal(speak.mock.callCount(),0);

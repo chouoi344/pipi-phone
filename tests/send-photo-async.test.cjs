@@ -42,7 +42,7 @@ async function fixture(t,{count=1,partial=false,segmentsEnabled=false,content='�
   }
   await until(()=>pending.length,'held image request');
   if(!reminder)await until(()=>!runtime.isBusy(roleId),'text round finishes independently');
-  return {roleId,getState,mutate,pending,events,releaseFollowUp:()=>releaseFollowUp?.(),get chatCalls(){return chatCalls;},get runtime(){return runtime;},get imageCalls(){return imageCalls;},get photoBusy(){return Object.values(E.data(state).runs).some(run=>run.photoJobs?.some(job=>job.status==='pending'));},get replies(){return state.messages.filter(m=>m.roleId===roleId&&m.sender==='assistant');},async restart(snapshot){await runtime.close();state=snapshot;E.recover(state);E.validateRestore(state);start();}};
+  return {roleId,getState,mutate,pending,events,releaseFollowUp:()=>releaseFollowUp?.(),get chatCalls(){return chatCalls;},get runtime(){return runtime;},get imageCalls(){return imageCalls;},get photoBusy(){return Object.values(E.data(state).runs).some(run=>run.photoJobs?.some(job=>job.status==='pending'));},get replies(){return state.messages.filter(m=>m.roleId===roleId&&(m.sender==='assistant'||m.sender==='system'&&/图片生成失败/.test(m.content)));},async restart(snapshot){await runtime.close();state=snapshot;E.recover(state);E.validateRestore(state);start();}};
 }
 
 async function secondPhoto(f,sameRole=false){
@@ -79,7 +79,7 @@ test('同一好友连续两次拍照使用相同调用编号，第二张先到�
   f.pending[1](false);await until(()=>f.replies.some(m=>m.type==='image'),'second image arrives first');
   f.pending[0](true);await until(()=>!f.photoBusy,'first image fails');
   assert.equal(f.replies.filter(m=>m.type==='image').length,1);
-  assert.equal(f.replies.filter(m=>/没拍成/.test(m.content)).length,1);
+  assert.equal(f.replies.filter(m=>/图片生成失败/.test(m.content)).length,1);
   assert.equal(f.chatCalls,2);assert.equal(f.imageCalls,2);
 });
 
@@ -107,7 +107,7 @@ for(const type of ['message.recall','message.delete','message.deleteMany'])test(
   assert.equal(runs.find(run=>run.targetId!==first.id).photoJobs[0].status,'completed');
   assert.equal(f.replies.filter(m=>m.type==='image').length,1);
   assert.equal(s.engine.data.actions.roleMedia.length,1);
-  assert(!f.replies.some(m=>/没拍成/.test(m.content)));
+  assert(!f.replies.some(m=>/图片生成失败/.test(m.content)));
 });
 
 test('held real HTTP photo lets current text and wait arrive before the image, with only one LLM round',async t=>{
@@ -117,10 +117,10 @@ test('held real HTTP photo lets current text and wait arrive before the image, w
 });
 
 test('held photo failure produces one actual failure message and no extra model round or fake image',async t=>{
-  const f=await fixture(t);f.pending[0](true);await until(()=>!f.photoBusy&&!f.runtime.isBusy(f.roleId),'photo fails');assert.equal(f.chatCalls,1);assert.equal(f.imageCalls,1);assert.equal(f.replies.filter(m=>m.type==='image').length,0);assert.equal(f.replies.at(-1).content,'刚才没拍成，改天我再补给你。');
+  const f=await fixture(t);f.pending[0](true);await until(()=>!f.photoBusy&&!f.runtime.isBusy(f.roleId),'photo fails');assert.equal(f.chatCalls,1);assert.equal(f.imageCalls,1);assert.equal(f.replies.filter(m=>m.type==='image').length,0);assert.equal(f.replies.at(-1).content,'图片生成失败');
 });
 
-test('聊天拍照的包装错误只在日志和任务保留具体原因，角色仍只发一次原有的失败气泡',async t=>{
+test('聊天拍照的包装错误只在日志和任务保留具体原因，聊天只显示一次灰色失败提示',async t=>{
   const f=await fixture(t);f.pending[0]('wrapped');
   await until(()=>!f.photoBusy,'wrapped photo rejection');
   const state=f.getState(),execution=E.data(state),run=Object.values(execution.runs)[0];
@@ -128,30 +128,30 @@ test('聊天拍照的包装错误只在日志和任务保留具体原因，角�
   assert.equal(run.photoJobs[0].error,reason);
   assert.equal(execution.actions.find(a=>a.result?.photoJobId===run.photoJobs[0].id).error,reason);
   assert.equal(require('../lib/engine/usage.cjs').report(state).logs.items.find(row=>row.purpose==='image').error,reason);
-  assert.deepEqual(f.replies.map(m=>m.content),['这段话会先到。','我去拍一张。','刚才没拍成，改天我再补给你。']);
+  assert.deepEqual(f.replies.map(m=>m.content),['这段话会先到。','我去拍一张。','图片生成失败']);
   assert.equal(f.imageCalls,1);
 });
 
-test('定时提醒只发送拍照等待和失败气泡时，不记为实质交付',async t=>{
+test('定时提醒只有拍照等待和失败提示时，不记为实质交付',async t=>{
   const f=await fixture(t,{reminder:true,content:''});
   f.pending[0](true);
   await until(()=>!f.photoBusy&&!f.runtime.isBusy(f.roleId),'failed photo reminder settles');
   const state=f.getState(),run=Object.values(E.data(state).runs)[0];
-  assert.deepEqual(f.replies.map(m=>m.content),['我去拍一张。','刚才没拍成，改天我再补给你。']);
+  assert.deepEqual(f.replies.map(m=>m.content),['我去拍一张。','图片生成失败']);
   assert.equal(run.delivered,0);assert.equal(run.deliveryDelivered||0,0);
   assert.equal(run.status,'failed');assert.equal(state.engine.jobs[0].status,'failed');
   assert.match(run.error,/isolated image failure/);
   assert.equal(state.engine.jobs[0].lastError,run.photoJobs[0].error);
-  assert.equal(state.roles[0].unread,2);
+  assert.equal(state.roles[0].unread,1);
 });
 
 test('multi-photo partial failure keeps the first completed image and reports the remaining failure without retrying',async t=>{
   const f=await fixture(t,{count:2,partial:true});assert.equal(f.imageCalls,2);assert.equal(f.replies.filter(m=>m.type==='image').length,1);
-  f.pending[0](true);await until(()=>!f.photoBusy&&!f.runtime.isBusy(f.roleId),'partial photo fails');assert.equal(f.chatCalls,1);assert.equal(f.imageCalls,2);assert.equal(f.replies.filter(m=>m.type==='image').length,1);assert.equal(f.replies.at(-1).content,'还有照片没拍成，先把拍好的给你。');
+  f.pending[0](true);await until(()=>!f.photoBusy&&!f.runtime.isBusy(f.roleId),'partial photo fails');assert.equal(f.chatCalls,1);assert.equal(f.imageCalls,2);assert.equal(f.replies.filter(m=>m.type==='image').length,1);assert.equal(f.replies.at(-1).content,'部分图片生成失败');
 });
 
 test('cancellation of a held photo prevents any late image or failure-message delivery',async t=>{
-  const f=await fixture(t);f.runtime.cancel(f.roleId);f.pending[0](false);await until(()=>f.runtime.active===0,'cancelled photo settles');assert.equal(f.chatCalls,1);assert.equal(f.replies.filter(m=>m.type==='image').length,0);assert(!f.replies.some(m=>/没拍成/.test(m.content)));
+  const f=await fixture(t);f.runtime.cancel(f.roleId);f.pending[0](false);await until(()=>f.runtime.active===0,'cancelled photo settles');assert.equal(f.chatCalls,1);assert.equal(f.replies.filter(m=>m.type==='image').length,0);assert(!f.replies.some(m=>/图片生成失败/.test(m.content)));
 });
 
 test('crash checkpoint marks a pending photo interrupted and its action unknown; restart never generates or delivers it automatically',async t=>{
@@ -223,10 +223,10 @@ test('a detached photo remains visible through the progress API and typing feed 
  assert.equal(f.replies.filter(row=>row.type==='image').length,1);assert.equal(f.events.at(-1).payload.phase,null);
  assert.equal(f.events.at(-1).lastMessage,f.replies.at(-1).content);
 });
-test('photo failure publishes a clear progress event after the failure bubble',async t=>{
+test('photo failure publishes a clear progress event after the failure notice',async t=>{
  const f=await fixture(t);assert.equal(f.runtime.chatProgress(f.roleId).phase,'media');f.pending[0](true);
  await until(()=>!f.photoBusy&&f.runtime.chatProgress(f.roleId).phase===null,'failed photo clears progress');
- assert.equal(f.events.at(-1).payload.phase,null);assert.equal(f.events.at(-1).lastMessage,'刚才没拍成，改天我再补给你。');
+ assert.equal(f.events.at(-1).payload.phase,null);assert.equal(f.events.at(-1).lastMessage,'图片生成失败');
 });
 test('a new chat reply takes progress priority while a detached photo continues and resumes photo progress afterwards',async t=>{
  const f=await fixture(t,{followUp:true,holdFollowUp:true});const photoStartedAt=f.runtime.chatProgress(f.roleId).startedAt;

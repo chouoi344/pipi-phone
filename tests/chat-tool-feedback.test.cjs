@@ -52,13 +52,13 @@ for(const delivered of [false,true])test('照片整组入队后重启，已交�
   assert.equal(E.data(s).actions[0].result.count,1);
 });
 
-test('部分照片已入队，重启仅提示剩余照片没拍成',t=>{
+test('部分照片已入队，重启仅提示剩余照片失败',t=>{
   const f=fixture(t),s=f.state,target=f.user('两张');
   const run=E.start(s,{id:'group',roleId:f.roleId});
   Object.assign(run,{targetId:target.id,photoJobs:[{id:'job',reserved:2,queued:1,status:'pending'}]});
   E.enqueue(s,run.id,{id:'1',roleId:f.roleId,sender:'assistant',type:'image',content:image,status:'sent',createdAt:Date.now()});
   E.recover(s);
-  assert.match(run.deliveryItems.at(-1).message.content,/还有照片没拍成/);
+  assert.deepEqual([run.deliveryItems.at(-1).message.sender,run.deliveryItems.at(-1).message.content],['system','部分图片生成失败']);
 });
 
 test('后台照片已入队时服务启动自行交付，不要求用户重试或再次生成',async t=>{

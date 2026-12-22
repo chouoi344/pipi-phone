@@ -90,6 +90,6 @@ for(const mode of ['和取消','仅解释','先闲聊后解释'])test('07 闲聊
  f.send(reverse?'哈哈':existing?cancel:'昨天怎么没来');await until(f.idle);await wait(1000);
  f.send(reverse?'昨天怎么回事':'哈哈');await until(f.idle);await wait(5200);f.send('早安');await until(f.idle);
  assert.equal(f.checks.length,1);assert.equal(f.checks.filter(x=>x.split('实际回复：').at(-1).includes(line)).length,1);
- assert.doesNotMatch(f.chats.at(-1),/已失约需自然解释/);assert.deepEqual(f.stats(),[0,0]);
+ assert.doesNotMatch(f.chats.at(-1),/已失约/);assert.deepEqual(f.stats(),[0,0]);
  assert(f.records().some(p=>p.status==='missed'&&p.note==='已解释：'+line));
 });

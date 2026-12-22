@@ -25,13 +25,13 @@ test('首次联系以当前时间随机错峰，已有等待与当天次数保�
   first.count=2;Outreach.saveRoleSettings(state,state.roles[0].id,{enabled:false},AT);first.nextDueAt=AT-1;Outreach.saveRoleSettings(state,state.roles[0].id,{enabled:true},AT+MIN);
   assert.ok(first.nextDueAt>=AT+61*MIN&&first.nextDueAt<=AT+91*MIN);assert.equal(first.count,2);
 });
-test('主动保持安静只计一次当天次数，不算未回复，也不完成告知事项',()=>{
+test('主动保持安静不占当天次数，不算未回复，也不完成告知事项，稍后才再问',()=>{
   const state=sampleState(),roleId=state.roles[0].id,ticket={id:'skip',key:'care:event',kind:'care',counted:true,refId:'event'};
   state.settings.timezone='UTC';state.engine.data.outreach={records:{[roleId]:{day:'2026-11-20',count:0,unanswered:0,photos:0,firedKeys:[],pending:ticket}}};
   state.engine.data.schedule??={};state.engine.data.schedule.userEvents={[roleId]:[{id:'event',status:'pending'}]};
   assert.equal(Outreach.commit(state,roleId,ticket,{now:AT,skipped:true}),true);assert.equal(Outreach.commit(state,roleId,ticket,{now:AT,skipped:true}),false);
-  assert.equal(Outreach.view(state,roleId,AT).count,1);assert.equal(Outreach.view(state,roleId,AT).unanswered,0);assert.equal(state.engine.data.schedule.userEvents[roleId][0].status,'pending');
-  Outreach.errorRelease(state,roleId,ticket,{now:AT});assert.equal(Outreach.view(state,roleId,AT).pending,null);assert.equal(state.engine.data.outreach.records[roleId].retryAt,undefined);
+  assert.equal(Outreach.view(state,roleId,AT).count,0);assert.equal(Outreach.view(state,roleId,AT).unanswered,0);assert.equal(state.engine.data.schedule.userEvents[roleId][0].status,'pending');
+  Outreach.errorRelease(state,roleId,ticket,{now:AT});assert.equal(Outreach.view(state,roleId,AT).pending,null);assert.equal(state.engine.data.outreach.records[roleId].silentUntil,AT+60*MIN);
 });
 test('朋友圈保持安静不占发圈额度，同一生活机会不重复判断，次日重新计算',async t=>{
   t.mock.timers.enable({apis:['Date'],now:AT});const state=sampleState(),roleId=state.roles[0].id;state.settings.timezone='UTC';state.moments=[];

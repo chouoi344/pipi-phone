@@ -619,26 +619,23 @@ test('Audit regression: pure unmatched/disabled sticker tags & [NO_ACTION] combi
     }finally{await runtime.close();}
   };
 
-  // 1. An unmatched pure tag gets one visible fallback.
-  const r1=await runCase({reply:'[[表情:不存在]]'});
-  assert.equal(r1.state.messages[0].status,'sent');
-  assert.deepEqual(r1.state.messages.filter(m=>m.sender==='assistant').map(m=>[m.type,m.content]),[['text','我在呢。']]);
+  // 1. An unmatched or disabled pure tag asks again and never speaks for the character.
+  for(const options of [{reply:'[[表情:不存在]]'},{reply:'[[表情:开心]]',allowStickers:false}]){
+    const retried=await runCase(options);
+    assert.equal(retried.state.messages[0].status,'error');
+    assert.deepEqual(retried.state.messages.filter(m=>m.sender==='assistant'),[]);
+  }
 
-  // 2. Disabled stickers use the same text fallback.
-  const r2=await runCase({reply:'[[表情:开心]]',allowStickers:false});
-  assert.equal(r2.state.messages[0].status,'sent');
-  assert.deepEqual(r2.state.messages.filter(m=>m.sender==='assistant').map(m=>[m.type,m.content]),[['text','我在呢。']]);
-
-  // 3. Real outreach (allowNoAction:true) + unmatched sticker tag -> clean skip commit (count=1, unanswered=0)
+  // 3. Real outreach (allowNoAction:true) + unmatched sticker tag -> clean skip commit (count=0, unanswered=0)
   const r3=await runCase({reply:'[[表情:不存在]]',outreach:{mode:'schedule'}});
   assert.equal(r3.state.messages.length,0);
-  assert.equal(Outreach.view(r3.state,r3.roleId,r3.at).count,1);
+  assert.equal(Outreach.view(r3.state,r3.roleId,r3.at).count,0);
   assert.equal(Outreach.view(r3.state,r3.roleId,r3.at).unanswered,0);
 
   // 4. Real outreach (allowNoAction:true) + "[NO_ACTION] [[表情:开心]]" -> 0 messages, NEVER leaks [NO_ACTION]
   const r4=await runCase({reply:'[NO_ACTION] [[表情:开心]]',outreach:{mode:'schedule'}});
   assert.equal(r4.state.messages.length,0);
-  assert.equal(Outreach.view(r4.state,r4.roleId,r4.at).count,1);
+  assert.equal(Outreach.view(r4.state,r4.roleId,r4.at).count,0);
 
   // 5. Real outreach (custom timed, allowNoAction:false) + unmatched sticker tag -> fails cleanly instead of silent complete
   const r5=await runCase({reply:'[[表情:不存在]]',outreach:{mode:'custom'}});

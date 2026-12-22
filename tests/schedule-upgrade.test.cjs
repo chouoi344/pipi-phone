@@ -161,16 +161,17 @@ test('按好友和睡眠段只初醒一次，午睡与开会分开提示，自�
  const f=fixture(t),id=f.roleId;
  D.saveForRole(f.s,id,{slots:[{start:'07:00',end:'11:00',activity:'熟睡',restType:'night_sleep'},{start:'11:00',end:'13:00',activity:'午睡',restType:'nap'},{start:'13:00',end:'15:00',activity:'开会',phone:'offline'}]},at);
  const round=hour=>{const targetId=S.message(f.s,f.s.roles[0],'user','还好吗','text',{status:'pending'}).id;return inject(f,{targetId,turnNow:at+hour*3600000});};
- const first=round(0),second=round(0);assert.match(first,/迷糊醒来/);assert.doesNotMatch(second,/迷糊醒来/);assert.match(second,/正在轻声回消息/);assert.doesNotMatch(first+second,/刚好看到了/);
- assert.match(round(1),/午睡中醒来/);assert.match(round(3),/开会.*不展开长篇/);
- assert.doesNotMatch(inject(f,{outreach:true}),/迷糊醒来/);assert.equal(D.currentState(f.s,id,at).phone,'offline');
+ const first=round(0),second=round(0);assert.match(first,/刚才在熟睡，这条消息把你叫醒了/);assert.doesNotMatch(second,/把你叫醒了/);assert.match(second,/已经被消息叫醒过/);assert.doesNotMatch(first+second,/刚好看到了/);
+ const nap=round(1),meeting=round(3);assert.match(nap,/刚才在小睡/);assert.match(meeting,/开会[^]*抽空看到了这条消息/);
+ for(const text of [first,second,nap,meeting])assert.doesNotMatch(text,/关心|轻声|简短|短短|长聊|长篇|睡意/);
+ assert.doesNotMatch(inject(f,{outreach:true}),/把你叫醒了/);assert.equal(D.currentState(f.s,id,at).phone,'offline');
 });
 test('已解释的失约保持 missed，下一轮不再注入解释要求',async t=>{
  const f=fixture(t),id=f.roleId,item=D.addPromise(f.s,id,{content:'去公园',type:'do'},at);
  D.markPromiseStatus(f.s,id,item.id,'missed','临时开会',at);
- assert.match(inject(f),/已失约需自然解释/);
+ assert.match(inject(f),/已失约，还没向对方说明/);
  await adjust({...f,replyText:'昨天临时开会。'},{promiseUpdates:[{id:item.id,status:'explained',note:'昨天临时开会。'}]});
- assert.equal(item.status,'missed');assert.doesNotMatch(inject(f),/已失约需自然解释/);
+ assert.equal(item.status,'missed');assert.doesNotMatch(inject(f),/已失约/);
 });
 
 for(const voice of [false,true])test((voice?'语音':'文本')+'遗忘清十项和备份，恢复、重启、调整及只读查询不回流，隐去的 ID 不改写',async t=>{
@@ -260,12 +261,35 @@ test('模拟天气合法覆盖夹紧，旧档与持久化一致；非法区间�
   const sim={summary:'晴朗',tempMin:lo,tempMax:hi};
   const plan=await D.generateForRole(s,{...f,force:true,modelApi:fake({simulatedWeather:sim,slots:slots()})});
   assert.equal(plan.weather.temp,temp);assert.equal(Panel.view(s,id,{now:at}).schedule.current.weather.temp,temp);
-  assert(inject(f).includes(temp+'℃'));assert.equal(Data.data(s).history[id][0].weather.temp,temp);
+  const valid=Number.isFinite(lo)&&Number.isFinite(hi)&&lo<=hi&&lo>=-80&&hi<=65;
+  if(valid)assert(inject(f).includes(temp+'℃'));
+  else{assert.doesNotMatch(inject(f),/晴朗|℃/);assert.equal(plan.weather.aiSimulated,undefined);assert.equal(plan.weather.temp,6);}
+  assert.equal(Data.data(s).history[id][0].weather.temp,temp);
  }
  const old={source:'seasonal',temp:6,tempMin:30,tempMax:40};
  assert.equal(Weather.currentSlice(old,'').temp,30);assert.equal(old.temp,6);
  assert.equal(Weather.currentSlice({...old,source:'cache'},'').temp,6);
  assert.equal(Weather.currentSlice({...old,tempMin:-Infinity},'').temp,6);
+});
+test('角色世界的天气不带现实城市，真实预报刷新不覆盖也不触发调整，改城市后恢复真实预报',async t=>{
+ const f=fixture(t,{empty:true}),{s,roleId:id}=f;
+ D.saveSettings(s,id,{weatherEnabled:true,city:'杭州'});
+ const real={city:'杭州',requestedCity:'杭州',source:'metno',provider:'metno',summary:'小雨',temp:20,tempMin:18,tempMax:23,precipProb:80,day,periods:{},hourly:[{time:day+'T10:00',at:at-1000,summary:'小雨',temp:20,precipProb:80}],observedAt:day+'T10:00'};
+ let changed=true;
+ t.mock.method(Weather,'resolveCityWeather',async()=>({...structuredClone(real),cacheEntry:null,significantChange:changed}));
+ await D.generateForRole(s,{...f,force:true,modelApi:fake({simulatedWeather:{summary:'灵雾弥漫',tempMin:-5,tempMax:3},slots:slots()})});
+ const own=()=>{const text=inject(f);assert.match(text,/灵雾弥漫 3℃/);assert.doesNotMatch(text,/杭州|小雨|metno/);};
+ own();
+ const modelApi={call:async()=>assert.fail('角色世界的天气没变，不应请求模型')};
+ await D.refreshWeather(s,{...f,modelApi,force:false});own();
+ assert.equal(Panel.view(s,id,{now:at}).schedule.current.weather.summary,'灵雾弥漫');
+ changed=false;D.saveSettings(s,id,{city:'上海'},at);
+ await D.refreshWeather(s,{...f,modelApi});assert.equal(Data.data(s).days[id].weather.source,'metno');assert.match(inject(f),/小雨/);
+});
+test('模型没写心情时整天留空，不补成平静，也不进聊天背景',async t=>{
+ const f=fixture(t,{empty:true}),{s}=f;
+ const plan=await D.generateForRole(s,{...f,force:true,modelApi:fake({slots:slots()})});
+ assert.equal(plan.mood,'');assert.deepEqual([...new Set(plan.slots.map(x=>x.mood))],['']);assert.doesNotMatch(inject(f),/心情/);
 });
 test('私聊逐张补动作，明确场景、无人、改图、相册、停用联动均不带活动',t=>{
  const f=fixture(t),{s}=f,photo=R.get('selfie');
@@ -425,7 +449,7 @@ test('N1 同一睡眠被心情切片后首轮初醒、下轮继续',async t=>{
  D.saveForRole(s,id,{slots:[{start:'07:00',end:'13:00',activity:'熟睡',restType:'night_sleep'}]},at-1000);
  const turn=()=>inject(f,{targetId:S.message(s,s.roles[0],'user','在吗','text',{status:'pending'}).id});
  const a=turn();f.now=()=>at+1000;await adjust(f,{moodUpdate:'迷糊'});f.now=()=>at+2000;
- const b=turn();assert.deepEqual([(a+b).split('迷糊醒来').length-1,(a+b).split('正在轻声回消息').length-1],[1,1]);
+ const b=turn();assert.deepEqual([(a+b).split('把你叫醒了').length-1,(a+b).split('已经被消息叫醒过').length-1],[1,1]);
 });
 test('N2 手动清空的生活档案字段不再被后台补齐',async t=>{
  const f=fixture(t,{empty:true}),{s,roleId:id}=f;

@@ -126,7 +126,7 @@ test('detached send_photo does not leave photoJob stuck pending or silent if mem
   await until(()=>!runtime.backgroundBusy&&Object.values(E.data(state).runs).every(run=>(run.photoJobs||[]).every(job=>job.status!=='pending')),'photo settles');
   const photoJobs=Object.values(E.data(state).runs).flatMap(run=>run.photoJobs||[]);
   assert.equal(photoJobs[0].status,'failed');
-  assert.ok(state.messages.some(m=>m.roleId===roleId&&m.sender==='assistant'&&m.content.includes('刚才没拍成')));
+  assert.ok(state.messages.some(m=>m.roleId===roleId&&m.sender==='system'&&m.content==='图片生成失败'));
 });
 
 test('providers.generateImage handles OneAPI empty b64_json+url, unpadded/URL-safe base64, data URL, and image/jpg',async t=>{

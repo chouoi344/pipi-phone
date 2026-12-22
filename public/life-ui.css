@@ -48,7 +48,7 @@
 #life-panel-interaction .life-outreach-setting{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-gap:8px;align-items:center;padding:6px 0}
 .life-outreach-prompt{display:block;padding:13px 0 0}
 #life-panel-interaction .life-outreach-prompt textarea{display:block;width:100%;margin:8px 0 0;padding:10px 12px;line-height:1.5;resize:vertical}
-#life-panel-interaction .life-outreach-settings>.section-note{margin:8px 0 0;font-size:12px;line-height:1.6;text-wrap:balance;color:var(--ink-secondary)}
+#life-panel-interaction .life-outreach-settings>.section-note{margin:8px 0 0;font-size:12px;line-height:1.6;color:var(--ink-secondary)}
 html[data-skin=waterdrop] #life-panel-interaction .life-outreach-settings>.section-note{color:var(--wd-ink)}
 #life-panel-interaction .life-outreach-setting input,
 #life-panel-moments .life-moment-number input{width:78px;height:44px;padding:0 6px;text-align:center;font-variant-numeric:tabular-nums}

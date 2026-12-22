@@ -661,9 +661,9 @@
     "public/app.js": {
       "source": "inline",
       "origin": "项目音色仓库几何图形",
-      "review": "第 79 音量柱。全文件 40 处内嵌项按 LF 连接后核验，既有项沿用原声明",
+      "review": "第 79 音量柱。提交 6836b6c 改过语音气泡声波图形，项目方于 2026-12-22 确认为自行制作。其余既有项沿用原声明，全文件 40 处内嵌项按 LF 连接后核验",
       "count": 40,
-      "sha256": "e3762b6f94af5a26b5bfcf0e76a19b2055f915c728572f456962633ada514d54"
+      "sha256": "f9e3fe064fdac54cafb1782cf86504999b6e9f9415cb6b150ba167fc9ae4c88c"
     },
     "public/classic-social.css": {
       "source": "inline",
@@ -748,6 +748,13 @@
       "review": "第 8、9、10、12、14 播放、停止、加载、星形、删除。全文件 5 处内嵌项按 LF 连接后核验，既有项沿用原声明",
       "count": 5,
       "sha256": "d5ea5c29545493a591924e36a776feaf8428cccbe054cd5db1a593cca868e732"
+    },
+    "public/styles.css": {
+      "source": "inline",
+      "origin": "提交 6836b6c 新增的语音暂停图形，项目方于 2026-12-22 确认为自行制作",
+      "review": "语音播放中暂停图标，CSS 内嵌 1 段，按 LF 规范化后核验",
+      "count": 1,
+      "sha256": "df589bc99cba5d4c949c39c7b2b893b7be4d006676295c55a7df3f8c2aec9672"
     }
   }
 }

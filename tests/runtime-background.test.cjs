@@ -83,7 +83,7 @@ test('background writes reject changed or deleted friends and shutdown blocks de
 
 test('interrupted daily generation resumes once in a new runtime and does not repeat a saved day',{timeout:5000},async t=>{
   const f=fixture(t,1),id=f.ids[0],tasks=[];let calls=0;
-  f.mutate(s=>{R.apply(s,'schedule',{enabled:true,autoGenerate:true,surpriseProbability:0});Schedule.saveSettings(s,id,{weatherEnabled:false});Schedule.saveProfile(s,id,{identity:'Synthetic'});});
+  f.mutate(s=>{R.apply(s,'schedule',{enabled:true,autoGenerate:true,surpriseProbability:0});Schedule.saveSettings(s,id,{weatherEnabled:false});Schedule.saveProfile(s,id,Object.fromEntries(Data.PROFILE_FIELDS.map(key=>[key,'Synthetic'])));});
   f.api.call=async(_s,request)=>{calls++;await new Promise((resolve,reject)=>{request.signal.addEventListener('abort',()=>reject(request.signal.reason),{once:true});});};
   const ctx={getState:f.getState,getMetadata:f.getState,mutate:f.mutate,isBusy:()=>false,getActiveChatRoles:()=>f.ids,now:at,clock:()=>at,dataDir:f.scope,modelApi:f.api};
   await Schedule.jobs[0].run({...ctx,runBackground:(fn,opts)=>{const promise=f.runtime.runBackground(fn,opts);tasks.push(promise);return promise;}});

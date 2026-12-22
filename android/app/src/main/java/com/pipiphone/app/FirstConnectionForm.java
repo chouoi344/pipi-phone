@@ -120,7 +120,7 @@ public final class FirstConnectionForm extends Dialog {
         header.addView(title, titleParams);
 
         String hint = paired ? "登录后会暂停本机同步。请先等同步完成再换设备，未同步的消息会留在本机。"
-                : local ? "本机资料会保留，与服务器资料分开。切回本机时需要本机密码。"
+                : local ? "本机资料会保留，与服务器资料分开。想搬到服务器，请先在备份与恢复里导出完整备份，登录后再恢复。切回本机时需要本机密码。"
                 : "输入屁屁机网址和密码，即可同步好友与聊天记录";
         TextView subtitle = text(hint, 13.5f, local ? SECONDARY : HINT);
         subtitle.setGravity(Gravity.CENTER_HORIZONTAL);

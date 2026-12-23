@@ -36,7 +36,7 @@
   function selectGlass() { restoreGlass(); }
 
   function apply(id, cached = false) {
-    if (id === 'moon' && !cached && !isUnlocked(id)) id = 'classic';
+    if (id === 'moon' && !cached && configured && !isUnlocked(id)) id = 'classic';
     if (id === 'waterdrop' && !cached && configured && !appearance?.waterdropActivated) id = 'classic';
     const next = installed.find(skin => skin.id === id) || installed[0];
     const changed = root.dataset.skin !== next.id;

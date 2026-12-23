@@ -110,10 +110,11 @@ test('三种皮肤的发现、模型仓库、选择器和原地增删，模型�
         await tab(name);await screen(name);
         assert.equal(await view('.bottom-tabs .tab:visible').count(),4);
         assert.ok(await view('.bottom-tabs').evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight+1));
-        if(name==='me')assert.equal(await view('[data-action=role-personas]').count(),0);
+        if(name==='me')assert.equal(await view('[data-action=role-personas]').count(),1);
+        if(name==='discover')assert.equal(await view('[data-action=role-personas]').count(),0);
       }
       assert.deepEqual(await view('.discover .section').evaluateAll(groups=>groups.map(g=>[...g.querySelectorAll('.cell-title')].map(el=>el.textContent))),
-        [['朋友圈'],['设定仓库','世界书','陪伴功能'],['模型仓库','模型配置','用量与日志']]);
+        [['朋友圈'],['世界书','陪伴功能'],['模型仓库','模型配置','用量与日志']]);
       await shot(skin+'-discover');
       await click('#view [data-action=providers]');await screen('providers');
       const tabs=view('[data-model-category]');await tabs.first().waitFor();

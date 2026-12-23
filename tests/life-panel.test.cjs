@@ -93,7 +93,7 @@ test('moments preserves old mode fields, saved references and nonnegative limits
 test('moments always uses saved cap and references regardless of legacy mode',async()=>{
  const M=require('../lib/engine/modules/life-moments.cjs'),at=Date.parse('2026-11-17T10:00:00Z');
  for(const mode of ['schedule','custom'])for(const useReferences of [false,true])for(const alreadyPosted of [0,2,5]){
-  const ctx=setup(),id=ctx.roleId;ctx.mutate(s=>{s.settings.timezone='UTC';s.moments=Array.from({length:alreadyPosted},(_,i)=>({id:'existing-'+i,authorId:id,createdAt:at,visibility:'all',comments:[]}));s.messages=[{id:'chat',roleId:id,sender:'user',type:'text',content:'private context'}];s.memories=[{id:'fact',roleId:id,content:'公开日常分享 memory context',createdAt:at}];M.saveRoleSettings(s,id,{enabled:true,mode,dailyMax:5,useChat:useReferences,useMemory:useReferences});});
+  const ctx=setup(),id=ctx.roleId;ctx.mutate(s=>{s.settings.timezone='UTC';s.moments=Array.from({length:alreadyPosted},(_,i)=>({id:'existing-'+i,authorId:id,createdAt:at,visibility:'all',comments:[]}));s.messages=[{id:'chat',roleId:id,sender:'user',type:'text',content:'private context'}];s.memories=[{id:'fact',roleId:id,content:'公开日常分享 memory context',createdAt:at}];s.engine.data.memory.meta={fact:{origin:'auto',sourceMessageIds:['chat']}};M.saveRoleSettings(s,id,{enabled:true,mode,dailyMax:5,useChat:useReferences,useMemory:useReferences});});
   let calls=0;const result=await M.runNow({...ctx,now:at,clock:()=>at,scheduleSnapshot:()=>({day:'2026-11-17',version:'fixed',phone:'free',mood:'平静',currentSlot:{activity:'看花',scene:'公园',restType:'none',endAt:at+60000}}),modelApi:{call:async(_s,request)=>{calls++;const optional=JSON.parse(request.messages[1].content).optional;if(!useReferences)assert.deepEqual(optional,{});else{assert.equal(optional.chat[0].text,'private context');assert(optional.memory.some(x=>x.includes('memory context')));}return {message:{content:JSON.stringify({skip:false,text:'花开了'})}};}},executeAction:async(_name,args,options)=>options.mutate(s=>{s.moments.push({id:'new',authorId:id,content:args.text,createdAt:at,visibility:'all',comments:[]});return {momentId:'new'};}).value});
   assert.equal(result.status,alreadyPosted===5?'daily-limit':'published');assert.equal(calls,alreadyPosted===5?0:1);
  }
@@ -117,6 +117,7 @@ test('private references are omitted and a failed friend does not stop the Momen
    {id:'public-input',roleId:second,sender:'user',type:'text',content:'楼下的花开了'},
   ];
   s.memories=[{id:'secret',roleId:second,content:'公开日常分享 家庭住址',createdAt:at},{id:'ordinary',roleId:second,content:'公开日常分享 公园散步',createdAt:at}];
+  s.engine.data.memory.meta={ordinary:{origin:'auto',sourceMessageIds:['public-input']}};
  });
  const visited=[];
  await assert.rejects(M.jobs[0].run({...ctx,now:at,clock:()=>at,scheduleSnapshot:()=>({day:'2026-11-17',version:'fixed',phone:'free',currentSlot:{activity:'看花',restType:'none',endAt:at+60000}}),
@@ -225,17 +226,19 @@ test('发圈起草、生图、配文和发布期间撤销引用的记忆，后�
  const at=Date.parse('2026-11-17T10:00:00Z'),secret='微光绿豆花',image='data:image/png;base64,aW1hZ2U=';
  for(const change of ['archive','disable'])for(const stop of ['起草','生图','配文','发布','重试']){
   const ctx=setup(),id=ctx.roleId,called=[];let clock=at;
-  ctx.mutate(s=>{s.moments=[];s.settings.ai.assign.caption='test-caption';s.memories=[{id:'used',roleId:id,content:'公开日常分享 '+secret,createdAt:at}];});
+  ctx.mutate(s=>{s.moments=[];s.settings.ai.assign.caption='test-caption';
+   const source=S.message(s,S.role(s,id),'user','早起问好');
+   Mem.upsertCard(null,s,id,{id:'used',content:'公开日常分享 '+secret,createdAt:at,sourceMessageIds:[source.id]});});
   const revoke=()=>ctx.mutate(s=>change==='archive'?Mem.setCardStatus(null,s,id,'used',{status:'archived'}):R.apply(s,'memory',{enabled:false}));
   const options={...ctx,clock:()=>clock,scheduleSnapshot:()=>({day:'one',version:'one',phone:'free',currentSlot:{startAt:at,endAt:at+3600000,activity:'散步',restType:'none'}}),
    modelApi:{call:async(_s,q)=>{
     const point=q.messages[0].content.includes('自主判断是否在公开朋友圈')?'起草':'配文';called.push(point);
-    assert.ok(JSON.stringify(q.messages).includes(secret));q.beforeRequest();
+    assert.equal(JSON.stringify(q.messages).includes(secret),point==='起草');q.beforeRequest();
     if(stop===point){revoke();assert.throws(q.beforeRequest,{code:'MOMENT_MEMORY_CHANGED'});}
     if(stop==='重试'&&point==='配文')throw Error('模型暂不可用');
-    return {message:{content:JSON.stringify({skip:false,text:secret,imagePrompt:secret})}};
+    return {message:{content:JSON.stringify({skip:false,text:'今天公园的风很轻。',imagePrompt:'晴朗的天空'})}};
    }},
-   generateRolePhoto:async(_s,_r,q)=>{called.push('生图');q.beforeRequest();if(stop==='生图'){revoke();assert.throws(q.beforeRequest,{code:'MOMENT_MEMORY_CHANGED'});}return [{id:'generated',image,prompt:secret,createdAt:at+1}];},
+   generateRolePhoto:async(_s,_r,q)=>{called.push('生图');q.beforeRequest();if(stop==='生图'){revoke();assert.throws(q.beforeRequest,{code:'MOMENT_MEMORY_CHANGED'});}return [{id:'generated',image,prompt:'晴朗的天空',createdAt:at+1}];},
    executeAction:(name,args,c)=>{if(stop==='发布')revoke();return A.execute(name,args,c);}
   };
   if(stop==='重试'){

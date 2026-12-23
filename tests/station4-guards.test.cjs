@@ -6,6 +6,7 @@ const {DatabaseSync}=require('node:sqlite');
 const S=require('../lib/state.cjs'),U=require('../lib/engine/usage.cjs'),T=require('../lib/engine/time.cjs');
 const Runtime=require('../lib/engine/runtime.cjs'),R=require('../lib/engine/registry.cjs'),Memory=require('../lib/engine/memory-store.cjs');
 const {createApp}=require('../server.cjs'),Sync=require('../public/state-sync.js');
+const restoreWhenIdle=require('./fixtures/restore-when-idle.cjs');
 const vault='不得公开的紫色山茶七号',term='隐藏哨兵紫苑',day=86400000;
 const row=(id,at)=>({eventId:'call-'+id,at,modelId:'one',model:'示例',purpose:'chat',success:true,inputTokens:1,outputTokens:2,estimated:false});
 const clean=value=>assert.doesNotMatch(JSON.stringify(value),/紫色山茶七号|隐藏哨兵紫苑|forgetMarkers|usageDaily|usageProcessed|"usage":\[/);
@@ -25,12 +26,17 @@ async function fixture(t,state=account(),providerUrlAllowlist=[]){
   t.mock.method(Runtime,'create',options=>{runtime=options;return create(options);});
   const call=async(route,body,headers={})=>{
     const binary=Buffer.isBuffer(body);
-    const res=await fetch(origin+route,{method:body===undefined?'GET':'POST',headers:{Origin:origin,Cookie:cookie,'X-CSRF-Token':csrf,
-      'Content-Type':binary?'application/x-tar':'application/json',...headers},body:binary?body:JSON.stringify(body)});
-    if(res.headers.has('set-cookie'))cookie=res.headers.get('set-cookie').split(';')[0];
-    const value=route.includes('/download?')?Buffer.from(await res.arrayBuffer()):await res.json();
-    if(value.csrfToken)csrf=value.csrfToken;
-    assert.equal(res.status,200,route+' '+value.error);return value;
+    const payload=binary?body:JSON.stringify(body);
+    const request=async()=>{
+      const res=await fetch(origin+route,{method:body===undefined?'GET':'POST',headers:{Origin:origin,Cookie:cookie,'X-CSRF-Token':csrf,
+        'Content-Type':binary?'application/x-tar':'application/json',...headers},body:payload});
+      if(res.headers.has('set-cookie'))cookie=res.headers.get('set-cookie').split(';')[0];
+      const value=route.includes('/download?')?Buffer.from(await res.arrayBuffer()):await res.json();
+      if(value.csrfToken)csrf=value.csrfToken;
+      return {status:res.status,value};
+    };
+    const {status,value}=route==='/api/restore'||route==='/api/restore/tar'?await restoreWhenIdle(request):await request();
+    assert.equal(status,200,route+' '+value.error);return value;
   };
   async function start(){
     app=createApp({host:'127.0.0.1',port:0,dataDir:dir,initialState:()=>state,mediaTimers:false,providerUrlAllowlist});

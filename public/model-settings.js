@@ -1164,7 +1164,10 @@
     }
   }
   let preferencesExpanded=false,advExpanded=false,captionSaving=false;
-  const captionDraftKey='pipi.caption-prompt-draft';
+  let captionDraft=null;
+  try{sessionStorage.removeItem('pipi.caption-prompt-draft');}catch{}
+  const hasCaptionDraft=()=>captionDraft!==null;
+  const discardCaptionDraft=()=>{captionDraft=null;};
   const emptyCaptionPrompt='点击填写转述要求';
   const modelPreferences={
     chat:{label:'聊天主模型',kind:'chat'},
@@ -1206,8 +1209,7 @@
   function renderCaptionPrompt(){
     const setting=config.modules.find(module=>module.id==='caption').settings.find(setting=>setting.key==='prompt');
     const saved=config.settings.caption.prompt;
-    let draftPrompt=null;try{draftPrompt=sessionStorage.getItem(captionDraftKey);}catch{}
-    const value=draftPrompt??saved;
+    const value=captionDraft??saved;
     return `<form id="caption-preferences-form" class="form-block caption-preferences-form">
       <details class="caption-prompt-details">
         <summary><span id="caption-prompt-label">${esc(setting.label)}</span><span class="caption-prompt-preview"><span>${esc(value||emptyCaptionPrompt)}</span></span>${P().icons.chevron}</summary>
@@ -1387,7 +1389,7 @@
     };
     input.oninput=()=>{
       const changed=input.value!==config.settings.caption.prompt;
-      try{if(changed)sessionStorage.setItem(captionDraftKey,input.value);else sessionStorage.removeItem(captionDraftKey);}catch{}
+      captionDraft=changed?input.value:null;
       previewText.textContent=input.value||emptyCaptionPrompt;
       preview.classList.toggle('is-empty',!input.value);
       button.disabled=!changed;
@@ -1404,7 +1406,7 @@
           const result=await P().api('/api/engine/modules',{id:'caption',values:{prompt}});
           P().setState(result.state);
           config=await E().refreshConfig();
-          try{sessionStorage.removeItem(captionDraftKey);}catch{}
+          discardCaptionDraft();
           const openCaption=document.querySelector('#caption-preferences-form details[open]');
           if(openCaption)openCaption.open=false;
           P().toast('转述要求已保存');
@@ -1604,6 +1606,6 @@
     });
   }
   function hasUnsavedDraft(){return [...drafts.values()].some(draftChanged);}
-  function reset(){drafts.clear();testing.clear();expanded='';category='chat';advExpanded=false;preferencesExpanded=false;pendingAddProvider=false;try{sessionStorage.removeItem(captionDraftKey);}catch{}}
-  window.PipiModels={availableModels,modelSummary,savedPins,ttsModels,voiceSetupHint,openProviders,render,bind,renderPreferences,bindPreferences,singleChoiceSheet,getCategory:()=>category,getExpanded:()=>expanded,captureDrafts,restoreDrafts,restoreCategory,leaveSource,backFromSource,hasUnsavedDraft,reset};
+  function reset(){drafts.clear();testing.clear();expanded='';category='chat';advExpanded=false;preferencesExpanded=false;pendingAddProvider=false;discardCaptionDraft();}
+  window.PipiModels={availableModels,modelSummary,savedPins,ttsModels,voiceSetupHint,openProviders,render,bind,renderPreferences,bindPreferences,singleChoiceSheet,getCategory:()=>category,getExpanded:()=>expanded,captureDrafts,restoreDrafts,restoreCategory,leaveSource,backFromSource,hasUnsavedDraft,hasCaptionDraft,discardCaptionDraft,reset};
 })();

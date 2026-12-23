@@ -12,6 +12,14 @@ test('手机优先确认页复用一个对话框，自动同步图片和语音�
   assert.doesNotMatch(section+profile+read('PhoneChatOptions'),/syncMedia|supportsMedia|new Switch|同步新图片和语音/);
   assert.match(read('PhoneChatOptions'),/超过 8 MB/);
 });
+test('独立单机切换入口只响应已配对的主页面手势，并重启本机运行时',()=>{
+  const main=read('MainActivity'),transition=main.slice(main.indexOf('private void confirmSwitchToLocal'),main.indexOf('private void resetDocumentForModeSwitch'));
+  const route=main.match(/if \(mainFrame && "\/__android\/standalone"\.equals\(url\.getPath\(\)\)\) \{([^}]+)\}/)[1];
+  assert.match(route,/userGesture[\s\S]*origin\.isAppPage\(web\.getUrl\(\)\)[\s\S]*CompanionProfile\.enabled\(this\)\) confirmSwitchToLocal\(\)/);
+  assert.match(transition,/setPositiveButton[\s\S]*AppMode\.setLocal\(this\)[\s\S]*needsLocalSessionRestore = true[\s\S]*resetDocumentForModeSwitch\(\)[\s\S]*LocalNodeServer\.stop[\s\S]*startLocalNode\(true\)/);
+  assert.match(read('AppMode'),/CompanionProfile\.leave\(editor\)/);
+  assert.match(read('FirstConnectionForm'),/if \(paired\) \{\s+standalone = button[\s\S]*listener\.switchToStandalone\(\)/);
+});
 test('安卓状态明确区分纯文字、附件待发、无法补齐、暂停与旧版服务器，不误报“已同步”',t=>{
   if(!fs.existsSync(jar)){t.skip('Set PIPI_ANDROID_TEST_JSON_JAR to org.json');return;}
   const tmp=fs.mkdtempSync(p.join(os.tmpdir(),'phone-state-'));

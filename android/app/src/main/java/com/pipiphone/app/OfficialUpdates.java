@@ -45,7 +45,7 @@ final class OfficialUpdates {
 
     void assertCurrentSession() throws IOException {
         if (!origin.equals(reader.currentOrigin()) || !cookie.equals(sessionCookie(reader.currentCookie())))
-            throw new IOException("服务器或登录会话已改变，请重新检查安卓更新");
+            throw new IOException("更新来源或登录会话已改变，请重新检查安卓更新");
     }
 
     private static String sessionCookie(String cookie) throws IOException {
@@ -53,7 +53,7 @@ final class OfficialUpdates {
             String value = entry.trim();
             if (value.matches("pipi_session=[a-f0-9]{64}")) return value;
         }
-        throw new IOException("当前没有有效的服务器登录，请先登录屁屁机");
+        throw new IOException("请先登录屁屁机，再检查安卓更新");
     }
 
     static final class Transfer {
@@ -87,7 +87,7 @@ final class OfficialUpdates {
             }
             assertCurrentSession(); transfer.check();
             JSONObject response = new JSONObject(new String(body.toByteArray(),StandardCharsets.UTF_8));
-            if (!response.has("release")) throw new IOException("服务器没有返回安卓更新资料，请先更新网页程序");
+            if (!response.has("release")) throw new IOException("没有收到安卓更新资料，请先更新网页程序");
             return response.isNull("release") ? null : parseRelease(response.getJSONObject("release"));
         } finally { connection.disconnect(); transfer.connection = null; }
     }
@@ -123,9 +123,9 @@ final class OfficialUpdates {
             int status = connection.getResponseCode();
             assertCurrentSession(); transfer.check();
             if (status >= 300 && status < 400) throw new IOException("安卓更新接口发生重定向，已停止请求");
-            if (status == 401 || status == 403) throw new IOException("服务器登录已失效，请重新进入屁屁机后再试");
+            if (status == 401 || status == 403) throw new IOException("登录已失效，请重新进入屁屁机后再试");
             if (status == 409) throw new ReleaseChangedException();
-            if (status == 404 || status == 405 || status == 501) throw new IOException("当前服务器尚不支持安卓更新，请先更新网页程序");
+            if (status == 404 || status == 405 || status == 501) throw new IOException("当前版本的网页程序尚不支持安卓更新，请先更新网页程序");
             if (status != 200) throw new IOException("安卓更新接口返回 " + status + "，请稍后重试");
             return connection;
         } catch (Exception error) {

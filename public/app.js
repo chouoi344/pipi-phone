@@ -5,7 +5,7 @@
   const toastEl = document.getElementById('toast');
   // Native layout/interaction reference: alexiscn/WeChatSwift (MIT code).
   // UI icons use Lucide (ISC/MIT) in /icons/ui and WeUI Icon (MIT) / MDI (Apache-2.0) in /vendor/native-icons.
-  const iconVersion = '0.16.3';
+  const iconVersion = '0.16.4';
   const legacySkinLayout = /Android 10[; )].* Chrome\/74\./.test(globalThis.navigator?.userAgent||"");
   if(legacySkinLayout) document.documentElement.dataset.legacySkinLayout='true';
   const assetIcon = (name, color = false, cls = '') => color
@@ -1182,7 +1182,9 @@
   }
   const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
   function hasPageDraft(){
-    return route.name==='role-persona-detail'&&window.PipiPersonas?.hasUnsavedDraft?.()||route.name==='providers'&&window.PipiModels?.hasUnsavedDraft?.()||route.name==='role-config'&&window.PipiLife?.hasUnsavedDraft?.(route.arg);
+    return route.name==='role-persona-detail'&&window.PipiPersonas?.hasUnsavedDraft?.()||route.name==='providers'&&window.PipiModels?.hasUnsavedDraft?.()||route.name==='role-config'&&window.PipiLife?.hasUnsavedDraft?.(route.arg)||
+      route.name==='engine-module'&&route.arg!=='caption'&&window.PipiEngine?.hasModuleDraft?.(route.arg)||
+      (route.name==='engine-home'||route.name==='engine-module'&&route.arg==='caption')&&window.PipiModels?.hasCaptionDraft?.();
   }
   function confirmPageLeave(leave){
     const opened=route,persona=route.name==='role-persona-detail';
@@ -1191,7 +1193,11 @@
       if(!isCurrent()||route!==opened)return;
       closeModal(false);await afterOverlayBack();
       if(route!==opened)return;
-      if(persona)window.PipiPersonas.discardDraft();else if(opened.name==='providers')window.PipiModels.reset();else window.PipiLife.discardDraft(opened.arg);
+      if(persona)window.PipiPersonas.discardDraft();
+      else if(opened.name==='providers')window.PipiModels.reset();
+      else if(opened.name==='role-config')window.PipiLife.discardDraft(opened.arg);
+      else if(opened.name==='engine-module'&&opened.arg!=='caption')window.PipiEngine.discardModuleDraft(opened.arg);
+      else window.PipiModels.discardCaptionDraft();
       view.dataset.keepAliveDirty='true';
       leave();
     },persona?'放弃离开':'放弃并离开',{destructive:false,cancelLabel:'继续编辑'});
@@ -1205,8 +1211,9 @@
   }
   function showView(name, arg, fromBack=false, replace=false) {
     if(modalSaveInProgress)return;
-    const leavingPage=name!==route.name||name==='role-persona-detail'&&arg!==route.arg||name==='role-config'&&(arg?.roleId||arg?.id||arg)!==route.arg;
-    if(!fromBack&&!modalOpen&&leavingPage&&hasPageDraft()){confirmPageLeave(()=>showView(name,arg,fromBack,replace));return;}
+    const visitingVoiceWarehouse=route.name==='role-persona-detail'&&name==='voice-warehouse'&&!fromBack&&!replace;
+    const leavingPage=name!==route.name||['role-persona-detail','engine-module'].includes(name)&&arg!==route.arg||name==='role-config'&&(arg?.roleId||arg?.id||arg)!==route.arg;
+    if(!fromBack&&!modalOpen&&leavingPage&&!visitingVoiceWarehouse&&hasPageDraft()){confirmPageLeave(()=>showView(name,arg,fromBack,replace));return;}
     const navSeq=(showView._seq=(showView._seq||0)+1);
     const blockedRoute=window.Pipi?.localModeRouteFallback?.(name,arg);
     if(blockedRoute){blockServerOnly();name=blockedRoute.name;arg=blockedRoute.arg;fromBack=false;replace=true;}
@@ -1240,7 +1247,7 @@
     }
     if(!['providers','models','engine-home'].includes(name))guideOrigin=null;
     globalThis.window?.PipiPageState?.leaving(route);
-    if(route.name==='role-persona-detail'&&name!==route.name)window.PipiPersonas?.discardDraft?.();
+    if(route.name==='role-persona-detail'&&name!==route.name&&!visitingVoiceWarehouse)window.PipiPersonas?.discardDraft?.();
     if(route.name==='voice-warehouse'&&name!==route.name&&window.PipiVoiceWarehouse&&window.PipiVoiceWarehouse.leave)window.PipiVoiceWarehouse.leave();
     resetComposerPointerState();
     composerPanelFrom=null;
@@ -2212,7 +2219,6 @@
     const momentsCell=unreadMoments?cell('朋友圈','moments','moments').replace('</span><span class="cell-main">','<span class="discover-dot" aria-hidden="true"></span></span><span class="cell-main">'):cell('朋友圈','moments','moments');
     const aiState=state.settings?.ai,chatId=aiState?.assign?.chat,chatModel=chatId?(aiState?.models||[]).find(m=>m.id===chatId):null;
     const modelValue=typeof needsChatModel!=='function'||needsChatModel()?'待配置':chatModel?.model||(aiState?.cachedChatReady?'已配置':'');
-    const personaCell=cell('设定仓库','mePersona','role-personas');
     const readyCount=globalThis.window?.PipiModels?.availableModels?.(aiState)?.length||0;
     const repositoryCell=cell('模型仓库','discoverRepository','providers',readyCount+' 个已入库','#5B6BE1');
     const modelCell=cell('模型配置','discoverModels','engine-home',modelValue,'#7670E0');
@@ -2221,13 +2227,13 @@
     const wbCount=wbEnabled?(state.worldbooks||[]).filter(b=>b.enabled!==false).length:0;
     const wbCell=cell('世界书','discoverWorldbook','worldbooks',wbCount?'已启用 '+wbCount+' 本':'','#16A38A');
     const usageCell=cell('用量与日志','discoverUsage','engine-usage','','#3A96E8');
-    return header('发现')+`<div class="content discover"><section class="section">${momentsCell}</section><section class="section">${personaCell}${wbCell}${fnCell}</section><section class="section">${repositoryCell}${modelCell}${usageCell}</section></div>${tabbar('discover')}`;
+    return header('发现')+`<div class="content discover"><section class="section">${momentsCell}</section><section class="section">${wbCell}${fnCell}</section><section class="section">${repositoryCell}${modelCell}${usageCell}</section></div>${tabbar('discover')}`;
   }
   function renderMe() {
     const profile=state.profile||{};
     const current=activeStatus(),choice=statusChoice(current?.preset);
     const voiceCount=voiceWarehouseCount()||0;
-    return `<div class="content me-content"><div class="me-topspace"></div><div class="me-profile-block">${legacySkinLayout?'<button data-nav="profile" style="display:block;width:100%;text-align:left;padding:0;border:0;background:transparent"><span class="profile-card">':'<button class="profile-card" data-nav="profile" style="width:100%;text-align:left">'}${avatar(profile,64)}<span class="profile-copy"><h3>${esc(profile.name||'我')}</h3><p>屁屁机号：${esc(profile.wechatId||'未设置')}</p></span><span class="profile-qr">${icons.qrcode}</span>${icons.chevron}${legacySkinLayout?'</span>':''}</button><div class="me-status-row"><button class="me-status-button ${current?'has-status':''}" data-action="open-status" aria-label="${current?'查看我的状态':'设置状态'}">${current?icons[choice[2]]:`<span class="status-plus" aria-hidden="true">${uiIcon('plus')}</span>`}<span>${current?esc(choice[1]):'状态'}</span>${current?icons.chevron:''}</button><button class="me-status-friends" data-unopened disabled aria-label="朋友的状态"></button>${current?.description?`<span class="me-status-description">${esc(current.description)}</span>`:''}</div></div><section class="section">${cell('服务','services','services','','#13B063')}</section><section class="section">${cell('收藏','meFavorites','favorites')}${cell('朋友圈','meAlbum','my-moments')}${cell('皮肤仓库','skin','skins','','#7670E0')}${cell('音色仓库','voiceWarehouse','voice-warehouse',voiceCount?voiceCount+' 个':'','#16A38A')}${cell('表情','meEmoji','manage-stickers','','#E5973B')}</section><section class="section">${cell('设置','meSettings','settings','','#3A96E8')}</section></div>${tabbar('me')}`;
+    return `<div class="content me-content"><div class="me-topspace"></div><div class="me-profile-block">${legacySkinLayout?'<button data-nav="profile" style="display:block;width:100%;text-align:left;padding:0;border:0;background:transparent"><span class="profile-card">':'<button class="profile-card" data-nav="profile" style="width:100%;text-align:left">'}${avatar(profile,64)}<span class="profile-copy"><h3>${esc(profile.name||'我')}</h3><p>屁屁机号：${esc(profile.wechatId||'未设置')}</p></span><span class="profile-qr">${icons.qrcode}</span>${icons.chevron}${legacySkinLayout?'</span>':''}</button><div class="me-status-row"><button class="me-status-button ${current?'has-status':''}" data-action="open-status" aria-label="${current?'查看我的状态':'设置状态'}">${current?icons[choice[2]]:`<span class="status-plus" aria-hidden="true">${uiIcon('plus')}</span>`}<span>${current?esc(choice[1]):'状态'}</span>${current?icons.chevron:''}</button><button class="me-status-friends" data-unopened disabled aria-label="朋友的状态"></button>${current?.description?`<span class="me-status-description">${esc(current.description)}</span>`:''}</div></div><section class="section">${cell('服务','services','services','','#13B063')}</section><section class="section">${cell('收藏','meFavorites','favorites')}${cell('朋友圈','meAlbum','my-moments')}${cell('皮肤仓库','skin','skins','','#7670E0')}${cell('设定仓库','mePersona','role-personas','','#E5973B')}${cell('音色仓库','voiceWarehouse','voice-warehouse',voiceCount?voiceCount+' 个':'','#16A38A')}${cell('表情','meEmoji','manage-stickers','','#E5973B')}</section><section class="section">${cell('设置','meSettings','settings','','#3A96E8')}</section></div>${tabbar('me')}`;
   }
   function renderStickers(){return header('表情库',{back:true})+window.PipiStickers.render(state.stickers||[]);}
   function renderContactTags(){const tag=route.name==='tag-contacts'?String(route.arg||''):null,tags=[...new Set((state.roles||[]).flatMap(r=>r.tags||[]))];return header(tag||'标签',{back:true})+`<div class="content page-content"><section class="section">${tag?(state.roles||[]).filter(r=>(r.tags||[]).includes(tag)).map(r=>`<button class="cell" data-nav="role" data-arg="${esc(r.id)}">${avatar(r,40)}<span class="cell-body cell-title">${esc(roleName(r))}</span></button>`).join(''):tags.map(t=>`<button class="cell plain-cell" data-nav="tag-contacts" data-arg="${esc(t)}"><span class="cell-body cell-title">${esc(t)}</span><span class="cell-value">${(state.roles||[]).filter(r=>(r.tags||[]).includes(t)).length}</span>${icons.chevron}</button>`).join('')}</section>${!tag&&!tags.length?'<div class="empty"><p>暂无标签</p><p>在朋友资料的「设置备注和标签」中添加。</p></div>':!tag?'<p class="page-note contact-tags-note">可在好友资料的「设置备注和标签」中添加或修改</p>':''}</div>`;}
@@ -4168,6 +4174,18 @@
         window.PipiPageState?.ready();
       }else{await restoreBrowserPage();localUiRestored=true;}
       paintConnectionMode();
+      if(status.memoryUnavailable)toast('记忆库暂时无法打开，请勿清除数据。请检查存储空间后重试。',false,'error');
+      else if(status.memoryMigrationDeferred)toast('旧版记忆库被占用，请关闭旧版本，下次启动将自动继续迁移。',false,'error');
+      else if(status.memoryBackupPending)toast((status.memoryConflict?'检测到另一份记忆，当前记录已保留。':'')+'旧版记忆备份尚未完成，请关闭旧版本，下次启动将重试备份。',false,'error');
+      else if(status.memoryBackup){
+        const {id,another,conflict}=status.memoryBackup,key='pipi.memoryBackup';
+        let seen=false;
+        try{seen=localStorage.getItem(key)===id;}catch{}
+        if(!seen){
+          toast(conflict?'检测到两份不同的记忆，当前记录已保留，旧版记忆也已另存为备份。':another?'检测到另一份旧版记忆，已另存为备份。':'旧版记忆已另存为备份。');
+          try{localStorage.setItem(key,id);}catch{}
+        }
+      }
   }
   function bootAfterReset(){clearTimeout(bootRetryTimer);bootRetryTimer=setTimeout(boot,Math.max(0,retryUntil-Date.now()));}
   function editableFormState(form){
@@ -4187,6 +4205,8 @@
     const editedWorkbench=route.name==='role-config'&&window.PipiLife?.hasUnsavedDraft?.(route.arg);
     const editedPersona=route.name==='role-persona-detail'&&window.PipiPersonas?.hasUnsavedDraft?.();
     const editedModels=route.name==='providers'&&window.PipiModels?.hasUnsavedDraft?.();
+    const editedModule=route.name==='engine-module'&&route.arg!=='caption'&&window.PipiEngine?.hasModuleDraft?.(route.arg);
+    const editedCaption=(route.name==='engine-home'||route.name==='engine-module'&&route.arg==='caption')&&window.PipiModels?.hasCaptionDraft?.();
     const editedForm=forms.some(form=>{
       if((form.dataset.leavePolicy||(form.dataset.paymentForm?'discard':'confirm'))==='discard')return false;
       if(form.hasUnsavedDraft?.())return true;
@@ -4203,12 +4223,19 @@
         return typeof field.defaultValue==='string'&&field.value!==field.defaultValue;
       });
     });
-    if(editedWorkbench||editedModels||editedPersona||editedForm){
+    if(editedWorkbench||editedModels||editedPersona||editedModule||editedCaption||editedForm){
       const epoch=authEpoch,opened=route;
       confirmDialog('有未保存的修改',editedWorkbench?'只会放弃当前页未保存的修改。设定仓库和世界书里已保存的内容不受影响。':'放弃当前修改并查看消息？',async isCurrent=>{
         if(epoch!==authEpoch||!isCurrent())return;
         closeModal(false);await afterOverlayBack();
-        if(epoch===authEpoch&&route===opened&&targetAvailable()){if(editedWorkbench)window.PipiLife?.discardDraft?.(opened.arg);if(editedModels)window.PipiModels?.reset?.();if(editedPersona)window.PipiPersonas?.discardDraft?.();view.dataset.keepAliveDirty='true';enterIncomingChat(roleId,options);}
+        if(epoch===authEpoch&&route===opened&&targetAvailable()){
+          if(editedWorkbench)window.PipiLife?.discardDraft?.(opened.arg);
+          if(editedModels)window.PipiModels?.reset?.();
+          if(editedPersona)window.PipiPersonas?.discardDraft?.();
+          if(editedModule)window.PipiEngine?.discardModuleDraft?.(opened.arg);
+          if(editedCaption)window.PipiModels?.discardCaptionDraft?.();
+          view.dataset.keepAliveDirty='true';enterIncomingChat(roleId,options);
+        }
       },'放弃并查看消息',{destructive:false,cancelLabel:'继续编辑'});
       return true;
     }
@@ -4496,7 +4523,7 @@
     }
   });
   for(const type of ['input','compositionstart'])document.addEventListener(type,event=>{if(event.target.closest('.chat-composer'))cancelAvatarTaps();},true);
-  history.replaceState({pipi:true,route:{...route},stack:[...navStack]},'');window.addEventListener('popstate',event=>{if(overlayBackPending){viewStack?.cancelGesture?.(true);settleOverlayBack();return;}if(bootStale){if(event.state?.overlay||event.state?.chatSelection||event.state?.childDialog||event.state?.featureSelection){history.back();return;}bootStale=false;}if(childDialog){viewStack?.cancelGesture?.(true);closeChildDialog(true);return;}if(modalOpen){viewStack?.cancelGesture?.(true);closeModal(true,true);return;}if(window.PipiLifeBasic?.closeVoiceMenu?.()){viewStack?.cancelGesture?.(true);history.pushState({pipi:true,route:{...route},stack:[...navStack]},'');return;}if(window.PipiFeatures?.handleBack?.('history')){viewStack?.cancelGesture?.(true);return;}if(chatSelection&&!event.state?.chatSelection){viewStack?.cancelGesture?.(true);finishMessageSelection(true);return;}if(event.state?.overlay||event.state?.chatSelection||event.state?.childDialog||event.state?.featureSelection){history.back();return;}if(route.name==='providers'&&closeProviderCard(true))return;if(closeChatPanel()){viewStack?.cancelGesture?.(true);history.pushState({pipi:true,route:{...route},stack:[...navStack]},'');return;}const previous=event.state?.route||{name:'chats',arg:null};if((previous.name!==route.name||['role-config','role-persona-detail'].includes(previous.name)&&(previous.arg??null)!==(route.arg??null))&&hasPageDraft()){viewStack?.cancelGesture?.(true);history.pushState({pipi:true,route:{...route},stack:[...navStack]},'');confirmPageLeave(()=>history.back());return;}navStack.splice(0,navStack.length,...(event.state?.stack||[]));showView(previous.name,previous.arg,true);});
+  history.replaceState({pipi:true,route:{...route},stack:[...navStack]},'');window.addEventListener('popstate',event=>{if(overlayBackPending){viewStack?.cancelGesture?.(true);settleOverlayBack();return;}if(bootStale){if(event.state?.overlay||event.state?.chatSelection||event.state?.childDialog||event.state?.featureSelection){history.back();return;}bootStale=false;}if(childDialog){viewStack?.cancelGesture?.(true);closeChildDialog(true);return;}if(modalOpen){viewStack?.cancelGesture?.(true);closeModal(true,true);return;}if(window.PipiLifeBasic?.closeVoiceMenu?.()){viewStack?.cancelGesture?.(true);history.pushState({pipi:true,route:{...route},stack:[...navStack]},'');return;}if(window.PipiFeatures?.handleBack?.('history')){viewStack?.cancelGesture?.(true);return;}if(chatSelection&&!event.state?.chatSelection){viewStack?.cancelGesture?.(true);finishMessageSelection(true);return;}if(event.state?.overlay||event.state?.chatSelection||event.state?.childDialog||event.state?.featureSelection){history.back();return;}if(route.name==='providers'&&closeProviderCard(true))return;if(closeChatPanel()){viewStack?.cancelGesture?.(true);history.pushState({pipi:true,route:{...route},stack:[...navStack]},'');return;}const previous=event.state?.route||{name:'chats',arg:null};if((previous.name!==route.name||['role-config','role-persona-detail','engine-module'].includes(previous.name)&&(previous.arg??null)!==(route.arg??null))&&hasPageDraft()){viewStack?.cancelGesture?.(true);history.pushState({pipi:true,route:{...route},stack:[...navStack]},'');confirmPageLeave(()=>history.back());return;}navStack.splice(0,navStack.length,...(event.state?.stack||[]));showView(previous.name,previous.arg,true);});
   function isEditableField(el){
     if(!el||el.disabled||el.readOnly||el.getAttribute?.('aria-disabled')==='true')return false;
     if(el.isContentEditable||el.tagName==='TEXTAREA'||el.tagName==='SELECT')return true;

@@ -285,7 +285,7 @@
     const momentsGlobalAllowed=Boolean(imageAllowed&&avail.selfieEnabled!==false&&avail.autoMomentsPhoto!==false);
     const momentsPhotoDisabled=!imageEnabled||!momentsGlobalAllowed;
     const momentsPhotoEnabled=!momentsPhotoDisabled&&(ui.draft['basic.momentsPhotoMode']===undefined?d.role.momentsPhotoMode!=='off':ui.draft['basic.momentsPhotoMode']!=='off');
-    const note=imageAllowed?'开启后支持聊天生图/自拍，已上传脸部参考图时自动锁脸。':'全局已关闭「生成和发送图片」，可在「发现 → 陪伴功能 → 角色动作」开启。';
+    const note=imageAllowed?'开启后支持聊天生图/自拍，已上传脸部参考图时自动锁脸。':'可在「发现 → 陪伴功能 → TA 的互动能力」中开启「发照片与自拍」。';
     return {avail,imageAllowed,imageEnabled,momentsPhotoDisabled,momentsPhotoEnabled,note};
   }
   function photoCard(ui,d){
@@ -884,10 +884,7 @@
       ui.draft[key]=el.value;
     });
     const basic=root.querySelector('[data-life-scope="basic"]');
-    if(basic){
-      const captureDraft=()=>{ui.scroll=root.scrollTop;};
-      window.PipiLifeBasic.bind(basic,ui,ui.data.role,captureDraft);
-    }
+    if(basic)window.PipiLifeBasic.bind(basic,ui,ui.data.role,()=>{ui.scroll=root.scrollTop;return load(id);});
     root.querySelectorAll('.life-feed-images').forEach(group=>{
       const buttons=[...group.querySelectorAll('[data-life-image]')];
       const images=buttons.map(button=>button.dataset.lifeImage);

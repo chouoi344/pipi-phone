@@ -177,13 +177,14 @@ test('单组新卡同步后不会沿用好友先前的另一组图片',()=>{
   assert.deepEqual(r.faceReferences,[]);assert.deepEqual(r.bodyReferences,[images[2]]);
 });
 
-test('好友配置按绑定 ID 打开对应人设，编辑我的身份直接同步且不弹模板选项',async()=>{
+test('好友配置按绑定 ID 打开人设，档案隐藏旧身份且保存其他字段时保留它',async()=>{
   const fs=require('node:fs'),vm=require('node:vm');
   const s=fixture(),item=s.rolePersonas[0],r=s.roles[0];
+  S.apply(s,'rolePersona.save',{id:item.id,userIdentity:'旧版已保存的身份'});
   bind(s,r,item);r.name='曾用名';r.remark='私下备注';
   const data=require('../lib/engine/life-panel.cjs').view(s,r.id),ui={data,draft:{}};
   assert.equal(data.role.rolePersonaName,item.name);
-  const edit={},voice={},field={},buttons=['identity','save'].map(rpAction=>({dataset:{rpAction}}));
+  const edit={},voice={},field={},buttons=['name','save'].map(rpAction=>({dataset:{rpAction}}));
   let route,submit,editPayload;
   const root={querySelector:key=>key==='[data-edit-persona]'?edit:key==='[data-basic-voice-toggle]'?voice:null};
   const sheet={classList:{add(){}},querySelector:()=>field};
@@ -191,7 +192,7 @@ test('好友配置按绑定 ID 打开对应人设，编辑我的身份直接同�
   const document={querySelector:key=>key==='#view'?view:key==='#overlay > .page-editor'?sheet:null};
   const window={Pipi:{icons:{},getState:()=>({...s,voiceAvailability:data.voiceAvailability}),esc:String,
     showView:(...args)=>{route=args;},refresh(){},toast(){},
-    openModal:(title,html,done)=>{assert.equal(title,'我的身份');assert.match(html,/maxlength="100000"/);submit=done;},
+    openModal:(title,html,done)=>{assert.equal(title,'修改名字');assert.match(html,/maxlength="80"/);submit=done;},
     act:async(type,payload)=>{editPayload=payload;S.apply(s,type,payload);return {state:s};}}};
   for(const script of ['life-basic','personas'])vm.runInNewContext(fs.readFileSync(require.resolve('../public/'+script+'.js'),'utf8'),{window,document});
   const basic=window.PipiLifeBasic;
@@ -199,13 +200,16 @@ test('好友配置按绑定 ID 打开对应人设，编辑我的身份直接同�
   basic.bind(root,ui,data.role);edit.onclick();
   assert.deepEqual(route,['role-persona-detail',item.id]);
   const editor=window.PipiPersonas;
-  assert.match(editor.render(...route),/核心人设[\s\S]+我的身份[\s\S]+关联世界书/);
+  const archive=editor.render(...route);
+  assert.match(archive,/核心人设[\s\S]+关联世界书/);
+  assert.doesNotMatch(archive,/我的身份|旧版已保存的身份|data-rp-action="identity"/);
   editor.bind(...route);buttons[0].onclick();
-  await submit({elements:{value:{value:'新身份'}}});
+  await submit({elements:{value:{value:'改名后的阿宁'}}});
   buttons[1].onclick();
   await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(editPayload.userIdentity,'新身份');assert.equal('syncFriends' in editPayload,false);
-  assert.equal(S.userIdentity(s,r),'新身份');assert.equal(r.remark,'私下备注');
+  assert.equal(editPayload.name,'改名后的阿宁');
+  assert.equal('userIdentity' in editPayload,false);assert.equal('userIdentity' in editPayload.expectedFields,false);
+  assert.equal(S.userIdentity(s,r),'旧版已保存的身份');assert.equal(r.remark,'私下备注');
 });
 
 test('好友专属聊天模型排除错误分类和非对话型号',()=>{

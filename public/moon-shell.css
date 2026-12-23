@@ -163,14 +163,14 @@ html[data-skin="moon"] .contacts [data-action=contact-tags] {--moon-item:url("/s
 html[data-skin="moon"] .discover [data-action=moments] {--moon-item:url("/skins/moon/moments.svg")}
 html[data-skin="moon"] .me-content [data-action=favorites] {--moon-item:url("/skins/moon/favorites.svg")}
 html[data-skin="moon"] .me-content [data-action=my-moments] {--moon-item:url("/skins/moon/album.svg")}
-html[data-skin="moon"] .discover [data-action=role-personas] {--moon-item:url("/skins/moon/persona.svg")}
+html[data-skin="moon"] .me-content [data-action=role-personas] {--moon-item:url("/skins/moon/persona.svg")}
 html[data-skin="moon"] .view .cell-icon .icon.mask-icon, html[data-skin="moon"] .view .contact-tool .icon.mask-icon {background-color:currentColor!important;color:var(--moon-accent)!important}
 html[data-skin="moon"] .view .contacts [data-action=new-friends] .contact-tool .mask-icon,
 html[data-skin="moon"] .view .contacts [data-action=contact-tags] .contact-tool .mask-icon,
 html[data-skin="moon"] .view .discover [data-action=moments] .cell-icon .icon,
 html[data-skin="moon"] .view .me-content [data-action=favorites] .cell-icon .icon,
 html[data-skin="moon"] .view .me-content [data-action=my-moments] .cell-icon .icon,
-html[data-skin="moon"] .view .discover [data-action=role-personas] .cell-icon .icon {
+html[data-skin="moon"] .view .me-content [data-action=role-personas] .cell-icon .icon {
   background:var(--moon-accent)!important;transform:none!important;
   mask:var(--moon-item) center / contain no-repeat!important;
   -webkit-mask:var(--moon-item) center / contain no-repeat!important
@@ -190,7 +190,7 @@ html[data-skin="moon"] #view > .content:not(.chat-messages):not(.status-picker-s
 html[data-skin="moon"] .view .discover [data-action=moments] .cell-icon svg > *,
 html[data-skin="moon"] .view .me-content [data-action=favorites] .cell-icon svg > *,
 html[data-skin="moon"] .view .me-content [data-action=my-moments] .cell-icon svg > *,
-html[data-skin="moon"] .view .discover [data-action=role-personas] .cell-icon svg > *,
+html[data-skin="moon"] .view .me-content [data-action=role-personas] .cell-icon svg > *,
 html[data-skin="moon"] .view .topbar .back-btn svg.nav-back-mark > *,
 html[data-skin="moon"] .view .topbar [data-action=new-menu] svg.icon > *,
 html[data-skin="moon"] .view .topbar [data-action=chat-details] svg.icon > * {visibility:hidden}

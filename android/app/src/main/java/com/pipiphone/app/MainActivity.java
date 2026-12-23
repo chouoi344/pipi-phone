@@ -468,15 +468,26 @@ public class MainActivity extends Activity {
     }
 
     private void confirmSwitchToLocal() {
-        AlertDialog confirm = new AlertDialog.Builder(this).setTitle("切换到本机单机模式？")
-                .setMessage("本机资料与服务器资料独立保存。切换不会删除本机资料；切回服务器后需要重新输入密码。想把本机聊天搬到服务器：先在「我 → 设置 → 备份与恢复」下载完整备份，切回服务器并登录后，在同一页面恢复这份备份。")
+        final boolean paired = CompanionProfile.enabled(this);
+        final int generation = connectionGeneration;
+        AlertDialog confirm = new AlertDialog.Builder(this).setTitle("切换到独立单机模式？")
+                .setMessage(paired
+                        ? "切换会暂停与服务器的同步。已同步资料和未同步消息会保留在原本机聊天资料中。切换后将打开独立单机资料，可在「我 → 设置 → 备份与恢复」恢复备份。"
+                        : "本机资料与服务器资料独立保存。切换不会删除本机资料；切回服务器后需要重新输入密码。想把本机聊天搬到服务器：先在「我 → 设置 → 备份与恢复」下载完整备份，切回服务器并登录后，在同一页面恢复这份备份。")
                 .setNegativeButton("取消", null).setPositiveButton("切换", (dialog, which) -> {
-                    settingsDialog.dismiss();
-                    AppMode.setLocal(this);
+                    if (isDestroyed() || isFinishing() || generation != connectionGeneration
+                            || (paired ? !CompanionProfile.enabled(this) : AppMode.isLocal(this))) return;
+                    try { AppMode.setLocal(this); }
+                    catch (IllegalStateException error) { toast(error.getMessage()); return; }
+                    if (settingsDialog != null) settingsDialog.dismiss();
+                    if (connectionForm != null) { connectionForm.dismiss(); connectionForm = null; }
                     initialConnect = false;
                     needsLocalSessionRestore = true;
                     PhoneNotifications.onServerChanged(this);
+                    clearPendingNotification();
                     resetDocumentForModeSwitch();
+                    localStartGeneration++; localStartPending = false;
+                    LocalNodeServer.stop(getApplicationContext());
                     mediaScope="";mediaCookieDigest="";mediaNetworkReady=false;mediaGeneration++;
                     origin = TrustedOrigin.parse(TrustedOrigin.DEVELOPMENT);
                     startLocalNode(true);
@@ -1227,6 +1238,11 @@ public class MainActivity extends Activity {
         if (origin.owns(url)) {
             if (mainFrame && "/__android/update".equals(url.getPath())) {
                 if (userGesture && url.getQuery() == null && url.getFragment() == null && origin.isAppPage(web.getUrl())) appUpdater.show();
+                return true;
+            }
+            if (mainFrame && "/__android/standalone".equals(url.getPath())) {
+                if (userGesture && url.getQuery() == null && url.getFragment() == null
+                        && origin.isAppPage(web.getUrl()) && CompanionProfile.enabled(this)) confirmSwitchToLocal();
                 return true;
             }
             if(mainFrame&&"/__android/network-download".equals(url.getPath())) {
@@ -1990,6 +2006,7 @@ public class MainActivity extends Activity {
                 loginConnection(address,password,notifications);
             }
             @Override public void cancel() { cancelFirstConnection(); }
+            @Override public void switchToStandalone() { if (CompanionProfile.enabled(MainActivity.this)) confirmSwitchToLocal(); }
         });
         connectionForm.show();
         if (paired) {

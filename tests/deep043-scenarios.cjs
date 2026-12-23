@@ -3,6 +3,8 @@
 // Independent cross-page checks. All HTTP/DOM fixture mutations target the
 // harness's disposable account; controlled provider responses are explicit mocks.
 async function personaDraft({assert,click,fill,wait,evaluate,key,snap}){
+  await evaluate("Pipi.showView('me')");
+  await wait('document.querySelector("#view").dataset.route==="me"');
   await click('[data-action=role-personas]');
   const action=name=>'#view [data-rp-action="'+name+'"]';
   await click(action('create-menu'));await click('#overlay [data-sheet="0"]');
@@ -20,7 +22,9 @@ async function personaDraft({assert,click,fill,wait,evaluate,key,snap}){
   await wait('!!'+find);
   const original=await evaluate(find),id=original.id;
   assert.equal(original.prompt,'QA043 original persona');assert.equal(original.userIdentity,'');
-  await field('identity','QA043 UNSAVED_IDENTITY');
+  assert.equal(await evaluate('!!document.querySelector(\'[data-rp-action="identity"]\')'),false);
+  await click(action('city'));await click('#overlay [name=region][value=杭州]');
+  await wait('!document.querySelector(".rp-city-sheet")');
   await click(action('write'));await fill('.rp-writer [name=prompt]','QA043 UNSAVED_PERSONA');
   await evaluate('window.__qa043Persona=document.querySelector(".rp-writer [name=prompt]")');
   for(const way of ['cancel','escape','history']){
@@ -47,10 +51,10 @@ async function personaDraft({assert,click,fill,wait,evaluate,key,snap}){
   await click('#view .back-btn');await wait('!!document.querySelector("#alert-confirm")');
   await click('.alert-actions [data-close]');await wait('!document.querySelector("#alert-confirm")');
   assert.deepEqual(await evaluate(find),original);
-  await click(action('identity'));assert.equal(await evaluate('document.querySelector(".rp-sheet [name=value]").value'),'QA043 UNSAVED_IDENTITY');
-  await key('Escape');await wait('!document.querySelector(".rp-sheet")');
+  assert.equal(await evaluate('document.querySelector(\'[data-rp-action="city"] .rp-value\').textContent'),'杭州');
   await click(action('save'));await wait(find+'.prompt==="QA043 UNSAVED_PERSONA"');
-  assert.equal((await evaluate(find)).userIdentity,'QA043 UNSAVED_IDENTITY');
+  assert.equal((await evaluate(find)).city,'杭州');
+  assert.equal((await evaluate(find)).userIdentity,original.userIdentity);
   await click('#view .back-btn');
   const deletion=async()=>{
     await click('[data-rp-action=menu][data-id="'+id+'"]');await click('#overlay [data-sheet="2"]');

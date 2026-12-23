@@ -41,6 +41,7 @@ public final class FirstConnectionForm extends Dialog {
     public interface Listener {
         void submit(TrustedOrigin address, String password, boolean notifications);
         void cancel();
+        void switchToStandalone();
     }
 
     private static final int TEXT = Color.rgb(25, 25, 25);
@@ -58,7 +59,7 @@ public final class FirstConnectionForm extends Dialog {
     private final LinearLayout card;
     private final EditText address, password;
     private final TextView addressError, passwordError, formError;
-    private final Button reveal, enter, exit;
+    private final Button reveal, enter, exit, standalone;
     private final boolean notifications;
     private final TextView syncStatus;
     private final boolean offerNotifications;
@@ -209,6 +210,13 @@ public final class FirstConnectionForm extends Dialog {
         exitParams.leftMargin = dp(22);
         exitParams.rightMargin = dp(22);
         content.addView(exit, exitParams);
+        if (paired) {
+            standalone = button("切换到独立单机模式", SECONDARY, Color.rgb(238, 242, 247), 12);
+            standalone.setOnClickListener(view -> listener.switchToStandalone());
+            LinearLayout.LayoutParams standaloneParams = new LinearLayout.LayoutParams(-1, -2);
+            standaloneParams.setMargins(dp(22), dp(12), dp(22), 0);
+            content.addView(standalone, standaloneParams);
+        } else standalone = null;
 
         clearErrorWhenEdited(address, addressError);
         clearErrorWhenEdited(password, passwordError);
@@ -300,6 +308,7 @@ public final class FirstConnectionForm extends Dialog {
         reveal.setEnabled(!value);
         enter.setEnabled(!value);
         exit.setEnabled(!value);
+        if (standalone != null) standalone.setEnabled(!value);
         enter.setAlpha(value ? .65f : 1f);
         exit.setAlpha(value ? .55f : 1f);
         reveal.setAlpha(value ? .55f : 1f);

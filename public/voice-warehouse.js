@@ -35,6 +35,7 @@
   var playToken = 0;
   var playing = { id: '', status: 'idle', progress: 0, audio: null };
   var busyIds = Object.create(null);
+  var fetchedVoiceCache = Object.create(null);
 
   function stopAudio() {
     playToken += 1;
@@ -633,33 +634,58 @@
       }
     }
 
-    async function loadFetched() {
+    async function loadFetched(force) {
       var token = ++fetchToken;
       var startedAt = Date.now();
-      fetchState = 'loading';
+      var sourceId = selectedSourceId, cache = fetchedVoiceCache;
+      function keyRevision() {
+        var state = P().getState && P().getState();
+        var ai = state && state.settings && state.settings.ai;
+        var source = ai && (ai.sources || []).find(function (row) { return row.id === sourceId; });
+        return source && source.keyRevision;
+      }
+      var revision = keyRevision();
+      var entry = revision && cache[sourceId];
+      var cached = entry && entry.revision === revision && entry.voices;
+      var hasCache = !force && Array.isArray(cached);
+      function current() {
+        return cache === fetchedVoiceCache && token === fetchToken && root.isConnected;
+      }
       fetchError = '';
       fetchErrorCode = '';
-      fetchedVoices = [];
-      renderFetched();
+      if (hasCache) {
+        fetchedVoices = cached.slice();
+        fetchState = fetchedVoices.length ? 'ready' : 'empty';
+        renderFetched();
+      } else {
+        fetchState = 'loading';
+        fetchedVoices = [];
+        renderFetched();
+      }
       var settle = function (nextState, nextError, nextCode) {
         var apply = function () {
-          if (token !== fetchToken || !root.isConnected) return;
+          if (!current()) return;
+          if (revision !== keyRevision()) { loadFetched(true); return; }
           fetchState = nextState;
           fetchError = nextError || '';
           fetchErrorCode = nextCode || '';
           renderFetched();
         };
-        var remain = 420 - (Date.now() - startedAt);
+        var remain = hasCache ? 0 : 420 - (Date.now() - startedAt);
         if (remain > 0) setTimeout(apply, remain);
         else apply();
       };
       try {
-        var res = await P().api('/api/engine/voices', { voiceType: 'all', sourceId: selectedSourceId }, 'POST');
-        if (token !== fetchToken || !root.isConnected) return;
+        var res = await P().api('/api/engine/voices', { voiceType: 'all', sourceId: sourceId }, 'POST');
+        if (!current()) return;
+        if (revision !== keyRevision()) { loadFetched(true); return; }
         fetchedVoices = Array.isArray(res && res.voices) ? res.voices.filter(function (v) { return v && v.voice_id; }) : [];
+        if (revision) cache[sourceId] = {revision: revision, voices: fetchedVoices.slice()};
         settle(fetchedVoices.length ? 'ready' : 'empty');
       } catch (err) {
-        if (token !== fetchToken || !root.isConnected) return;
+        if (!current()) return;
+        if (revision !== keyRevision()) { loadFetched(true); return; }
+        delete cache[sourceId];
         fetchedVoices = [];
         settle('error', (err && err.message) || '获取音色失败', err && err.code);
       }
@@ -682,7 +708,7 @@
       if (fetchState === 'loading') return;
       stopSheetAudio();
       setPreviewState('idle');
-      loadFetched();
+      loadFetched(true);
     };
     if (idInput) idInput.addEventListener('input', function () { if (fetchState === 'ready') renderFetched(); });
     loadFetched();
@@ -899,6 +925,7 @@
     activeSourceId = '';
     search = '';
     busyIds = Object.create(null);
+    fetchedVoiceCache = Object.create(null);
   }
 
   window.PipiVoiceWarehouse = {

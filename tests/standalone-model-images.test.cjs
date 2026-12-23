@@ -47,6 +47,9 @@ test('unreadable historical images are explicit projection facts while current u
   const current=S.message(f.state,role,'user','Current valid text','text',{status:'pending'}),options={getState:()=>structuredClone(f.state),mutate:fn=>({value:fn(f.state),state:structuredClone(f.state)}),roleId:role.id,targetId:current.id,dataDir:dir};
   assert.equal(await Pipeline.run(options),'Fixed text response');assert.equal(f.requests.length,1);assert.match(JSON.stringify(f.requests[0].body),/历史图片当前无法读取/);assert.equal(imageParts(f.requests[0].body).length,0);assert.equal(f.state.messages.find(message=>message.id===prior.id).content,ref);assert.deepEqual(Media.resolveImageBytes(dir,ref).buffer,broken);
   const upload=S.message(f.state,role,'user',ref,'image',{status:'pending'});await assert.rejects(Pipeline.run({...options,targetId:upload.id}),{code:'MODEL_IMAGE_INVALID'});assert.equal(f.requests.length,1);
+  // The IDAT checksum is invalid even though the PNG has a complete header and end marker.
+  const inline={type:'image_url',image_url:{url:'data:image/png;base64,'+broken.toString('base64')}};
+  await assert.rejects(Images.prepareMessageParts([{role:'user',content:[inline]}]),{code:'MODEL_IMAGE_INVALID'});
 });
 test('shared Models.call preprocessing bounds receipt OCR, wardrobe and sticker analysis without changing media',async t=>{
   const dir=directory(t),original=await noise(),ref=Media.saveImage(dir,original),f=await peer(t,body=>{const prompt=body.messages[0].content;return prompt.includes('账单')?'[]':JSON.stringify({meaning:'固定协议表情含义',tags:['平静'],usage:'测试',description:'固定描述',visibleText:''});});

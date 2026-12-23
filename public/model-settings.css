@@ -49,7 +49,7 @@
 .model-ui .model-copy strong{display:block;font-size:16px;font-weight:400;line-height:1.45;overflow-wrap:anywhere}
 .model-ui .source-copy small,
 .model-ui .model-copy small,
-.model-ui .provider-choice small{display:block;margin-top:4px;font-size:13px;color:#757575;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere}
+.model-ui .provider-choice small{display:block;margin-top:4px;font-size:13px;color:#757575;line-height:1.4}
 .model-ui .source-copy small[hidden]{display:none}
 .model-ui .source-mark{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border-radius:6px;background:#f7f7f7;color:#666;font-weight:600;font-size:15px}
 .model-ui .source-mark-long{font-size:10.5px;line-height:1}
@@ -100,7 +100,9 @@
 .model-ui .provider-choice strong{display:block;font-weight:400;font-size:16px;overflow-wrap:anywhere}
 .model-ui .provider-choice[hidden]{display:none}
 .model-ui .choice-row{justify-content:space-between}
-.model-ui .choice-row small{display:block;margin-top:4px;color:#757575;font-size:12px;word-break:keep-all;overflow-wrap:normal}
+.model-ui .choice-row small{display:block;margin-top:4px;color:#757575;font-size:12px}
+/* Prefer breaks between capability labels, but let even a long provider ID wrap. */
+#overlay .model-sheet .choice-row small[data-choice-detail],#overlay .model-sheet .provider-choice small{word-break:keep-all;overflow-wrap:anywhere}
 .model-ui .choice-row>span{min-width:0;overflow-wrap:anywhere}
 .model-ui .assignment-option{cursor:pointer}
 .model-ui .relay-intro{margin:14px var(--model-inset) 12px;color:#666;font-size:13px;line-height:1.65}

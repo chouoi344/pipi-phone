@@ -1,6 +1,6 @@
 {
   "formatVersion": 3,
-  "generatedAt": "2026-12-23T06:36:25.913Z",
+  "generatedAt": "2026-12-23T06:59:52.466Z",
   "projectVersion": "0.16.4",
   "sourceRoot": ".",
   "scope": "Current browser source (public + src/web); Android bundled copies excluded from source totals. Active engine schema metadata and CSS skin coverage audit included.",
@@ -2006,7 +2006,7 @@
     }
   ],
   "cssSkinCoverageAudit": {
-    "parsedCssRuleCount": 8490,
+    "parsedCssRuleCount": 8491,
     "unoverriddenClassicOpaqueCount": 57,
     "unblurredWaterdropCardBlockCount": 3,
     "bottomSheetGeometryRuleCount": 133,
@@ -2104,14 +2104,14 @@
       },
       {
         "file": "public/model-settings.css",
-        "line": 498,
+        "line": 500,
         "token": ".edit-field-select",
         "declaration": "background:var(--repo-field,#f5f6f8)",
         "selector": ".model-ui .edit-field-select select"
       },
       {
         "file": "public/model-settings.css",
-        "line": 551,
+        "line": 553,
         "token": ".model-test-thumb",
         "declaration": "background:#fff",
         "selector": ".model-test-thumb"
@@ -3080,61 +3080,61 @@
       {
         "className": "model-sheet",
         "file": "public/model-settings.css",
-        "line": 128,
+        "line": 130,
         "snippet": "#overlay>.model-sheet { height:auto; max-height:82% }"
       },
       {
         "className": "model-sheet",
         "file": "public/model-settings.css",
-        "line": 129,
+        "line": 131,
         "snippet": "html[data-pipi-soft-keyboard=\"true\"] #overlay>.model-sheet { max-height:calc(100% - var(--safe-top, 0px) - 8px) }"
       },
       {
         "className": "sheet-actions",
         "file": "public/model-settings.css",
-        "line": 433,
+        "line": 435,
         "snippet": "body #overlay .sheet-actions.model-menu::before { width:34px; height:4px }"
       },
       {
         "className": "model-sheet",
         "file": "public/model-settings.css",
-        "line": 459,
+        "line": 461,
         "snippet": "html[data-skin] body #overlay .page-editor.model-sheet.repo-sheet .modal-header > .modal-s { left:0; right:0 }"
       },
       {
         "className": "model-sheet",
         "file": "public/model-settings.css",
-        "line": 463,
+        "line": 465,
         "snippet": "html body #overlay .pt-settings-sheet.model-sheet.repo-sheet .assignment-option input { position:relative; width:20px; height:20px }"
       },
       {
         "className": "pt-settings-sheet",
         "file": "public/model-settings.css",
-        "line": 463,
+        "line": 465,
         "snippet": "html body #overlay .pt-settings-sheet.model-sheet.repo-sheet .assignment-option input { position:relative; width:20px; height:20px }"
       },
       {
         "className": "model-sheet",
         "file": "public/model-settings.css",
-        "line": 463,
+        "line": 465,
         "snippet": "html body #overlay .model-sheet.repo-sheet .engine-capabilities input { position:relative; width:20px; height:20px }"
       },
       {
         "className": "model-sheet",
         "file": "public/model-settings.css",
-        "line": 477,
+        "line": 479,
         "snippet": "html body #overlay .pt-settings-sheet.model-sheet.repo-sheet .assignment-option input:chec { position:absolute; left:4px; top:4px; width:9px; height:5px }"
       },
       {
         "className": "pt-settings-sheet",
         "file": "public/model-settings.css",
-        "line": 477,
+        "line": 479,
         "snippet": "html body #overlay .pt-settings-sheet.model-sheet.repo-sheet .assignment-option input:chec { position:absolute; left:4px; top:4px; width:9px; height:5px }"
       },
       {
         "className": "model-sheet",
         "file": "public/model-settings.css",
-        "line": 477,
+        "line": 479,
         "snippet": "html body #overlay .model-sheet.repo-sheet .engine-capabilities input:checked::after { position:absolute; left:4px; top:4px; width:9px; height:5px }"
       },
       {
@@ -135683,8 +135683,8 @@
     },
     {
       "file": "public/classic-settings.css",
-      "bytes": 73599,
-      "sha256": "fd49d4f40f51240bb64d87445b3905533fa2f1481a3e1ab6f8dec18c6467f6bd",
+      "bytes": 73558,
+      "sha256": "074b9ba6d3f5e15b535bf01c4cca316ad1d0f7927aaedcd80af2aed759478a09",
       "records": 0
     },
     {
@@ -135863,8 +135863,8 @@
     },
     {
       "file": "public/model-settings.css",
-      "bytes": 44658,
-      "sha256": "2d62df0aa7cfaad6364eefedfcd4719861bd81ba4b1bf8154080ed0a0ae2ab67",
+      "bytes": 44808,
+      "sha256": "608f952f9f638a0e89fe940ca24d4dd7399c5b6424a7dcf2e09d48e1ed1681b4",
       "records": 0
     },
     {

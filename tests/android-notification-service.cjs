@@ -64,7 +64,7 @@ final class PhoneNotifications {
  interface RunningCheck { boolean isRunning(); } interface Sync { long run(long generation,RunningCheck check) throws IOException; }
  static volatile Sync synchronization=(generation,check)->42;
  static class Settings { long getLong(String key,long fallback){return generation;} } static Settings prefs(Object context){return new Settings();}
- static boolean isEnabled(Object context){return enabled;} static String origin(Object context){return origin;} static String cookie(String server){return cookie;} static String sessionCookie(Object context,String server){return cookie;}
+ static boolean isEnabled(Object context){return enabled;} static String origin(Object context){return origin;} static String cookie(String server){return cookie;} static String sessionCookie(Object context,String server){return cookie;} static String deviceId(Object context){return "dev_"+"a".repeat(32);}
  static boolean active(Object context,String server,long version){return enabled&&!fcm&&server.equals(origin)&&version==generation;}
  static void channels(Object context){} static android.app.PendingIntent openApp(Object context,String role){return new android.app.PendingIntent();}
  static android.app.Notification.Builder builder(Object context,String channel){return new android.app.Notification.Builder();}
@@ -77,7 +77,7 @@ final class PhoneNotifications {
  static void resumeFromJob(Object context,String server,long version,String sentCookie){if(active(context,server,version)&&cookie.equals(sentCookie))resumes.incrementAndGet();}
  static class AuthenticationExpired extends IOException {}
  static long sync(Object context,String server,long version,RunningCheck check) throws IOException,org.json.JSONException {syncs.incrementAndGet();synced.add(version);return synchronization.run(version,check);}
- static HttpURLConnection connect(String server,String path,String cookie,String type) throws IOException {if(!path.equals("/api/events?heartbeat=45&role=notify"))throw new AssertionError("background heartbeat must be 45 seconds");connections.incrementAndGet();return new StreamConnection();}
+ static HttpURLConnection connect(String server,String path,String cookie,String type) throws IOException {if(!path.startsWith("/api/events?heartbeat=45&role=notify&device_id=dev_"))throw new AssertionError("background heartbeat must be 45 seconds and carry a device id");connections.incrementAndGet();return new StreamConnection();}
  static void await(CountDownLatch gate){if(gate==null)return;boolean interrupted=false;for(;;){try{gate.await();break;}catch(InterruptedException e){interrupted=true;}}if(interrupted)Thread.currentThread().interrupt();}
  static final class StreamConnection extends HttpURLConnection {
   boolean started,closed; StreamConnection() throws MalformedURLException {super(new URL(origin+"/api/events"));}

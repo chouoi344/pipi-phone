@@ -1,6 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const M=require('../lib/engine/modules/life-moments.cjs'),S=require('../lib/state.cjs');
+const MemoryStore=require('../lib/engine/memory-store.cjs');
 function setup(){const s=S.initial();s.roles=[{id:'r',name:'测试',prompt:'独立生活',permissions:{},stickers:[]}];s.moments=[];s.messages=[];require('../lib/engine/registry.cjs').defaults(s);const at=Date.now();const cur={day:'2026-11-17',version:'v1',phone:'free',currentSlot:{startAt:at-60000,endAt:at+3600000,activity:'散步',scene:'公园',restType:'none'},mood:'平静'};const ctx={getState:()=>s,mutate:fn=>({value:fn(s)}),roleId:'r',now:at,clock:()=>at,scheduleSnapshot:()=>cur,modelApi:{call:async()=>({message:JSON.stringify({skip:false,text:'出来走走。'})})}};return {s,ctx,cur};}
 test('独立开关默认开启，保存关闭后不发布，并校验每日上限',async()=>{
  const {s,ctx}=setup();
@@ -14,19 +15,39 @@ test('独立开关默认开启，保存关闭后不发布，并校验每日上�
 test('一次机会只发布一次，聊天和记忆默认参考且可以分别关掉',async()=>{
  for(const [useChat,useMemory] of [[true,true],[true,false],[false,true],[false,false]]){
   const {s,ctx}=setup();
-  S.message(s,s.roles[0],'user','CHAT_MARKER','text');
-  s.memories=[{id:'sample',roleId:'r',content:'MEMORY_MARKER'}];
+  const source=S.message(s,s.roles[0],'user','CHAT_MARKER','text');
+  MemoryStore.upsertCard(null,s,'r',{id:'sample',content:'MEMORY_MARKER',origin:'auto',sourceMessageIds:[source.id]});
   if(!useChat||!useMemory)M.saveRoleSettings(s,'r',{useChat,useMemory});
   ctx.modelApi.call=async(_s,req)=>{
    const text=JSON.stringify(req.messages);
    assert.equal(text.includes('CHAT_MARKER'),useChat);
    assert.equal(text.includes('MEMORY_MARKER'),useMemory);
+   const {optional}=JSON.parse(req.messages[1].content);
+   assert.deepEqual(optional.chat,useChat?[{speaker:'user',text:'CHAT_MARKER'}]:undefined);
+   assert.deepEqual(optional.memory,useMemory?['MEMORY_MARKER']:undefined);
    return {message:'{"skip":false,"text":"出来走走。"}'};
   };
   assert.equal((await M.runNow(ctx)).status,'published');
   await M.runNow(ctx);
   assert.equal(s.moments.length,1);
   assert.equal(Object.values(s.engine.data.lifeMoments.records.r)[0].momentId,s.moments[0].id);
+ }
+});
+test('自动发圈开启记忆时只参考有聊天来源的自动记忆，排除手写、导入和无来源记忆',async()=>{
+ for(const origin of [undefined,'manual','livingmemory_import','auto']){
+  const {s,ctx}=setup();
+  M.saveRoleSettings(s,'r',{useChat:false,useMemory:true});
+  const source=S.message(s,s.roles[0],'user','公园的玉兰开了','text');
+  const privateCard={id:'private',roleId:'r',content:'PRIVATE_MARKER',createdAt:ctx.now};
+  if(!origin)s.memories.push(privateCard);
+  else MemoryStore.upsertCard(null,s,'r',{...privateCard,origin,sourceMessageIds:origin==='manual'?[source.id]:[]});
+  MemoryStore.upsertCard(null,s,'r',{id:'linked',content:'公园玉兰花开',origin:'auto',sourceMessageIds:[source.id]});
+  ctx.modelApi.call=async(_s,{messages})=>{
+   assert.deepEqual(JSON.parse(messages[1].content).optional,{memory:['公园玉兰花开']},origin||'legacy');
+   assert.doesNotMatch(JSON.stringify(messages),/PRIVATE_MARKER/);
+   return {message:'{"skip":false,"text":"出来走走。"}'};
+  };
+  assert.equal((await M.runNow(ctx)).status,'published');
  }
 });
 test('模型可跳过，日程版本变更阻止发布',async()=>{const a=setup();a.ctx.modelApi.call=async()=>({message:'{"skip":true}'});assert.equal((await M.runNow(a.ctx)).status,'skipped');assert.equal(a.s.moments.length,0);const b=setup();b.ctx.modelApi.call=async()=>{b.cur.version='v2';return {message:'{"skip":false,"text":"散步"}'};};await assert.rejects(M.runNow(b.ctx),/失效/);assert.equal(b.s.moments.length,0);});

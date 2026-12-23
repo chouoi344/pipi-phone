@@ -109,4 +109,4 @@ public/vendor/native-icons/tool-video-call-filled.svg,WeUI,dist/filled/video-cal
 android/app/src/main/res/drawable/ic_settings.xml,weui-icon@1.0.2 · setting-outlined,MIT · public/icons/ui/setting-outlined.svg 原路径，展开弧线标志，奇偶填充,本轮核验,有改动,f90a5a6f4cef81d6200a7619815c4d8665a4b7931421ce8a0b68fa86fd50099d
 public/app.js,项目音色仓库几何图形,第 79 音量柱。全文件 40 处内嵌项按 LF 连接后核验，既有项沿用原声明,本轮核验,有改动,e3762b6f94af5a26b5bfcf0e76a19b2055f915c728572f456962633ada514d54
 public/personas.js,项目音色仓库几何图形,第 428–430 播放、停止、加载回退。全文件 9 处内嵌项按 LF 连接后核验，既有项沿用原声明,本轮核验,有改动,88344073834e327204725bd46c54f1595ab8932f74e9aeac6f969f685f971cca
-public/voice-warehouse.js,项目音色仓库几何图形,第 8、9、10、12、14 播放、停止、加载、星形、删除。全文件 5 处内嵌项按 LF 连接后核验，既有项沿用原声明,本轮核验,有改动,d5ea5c29545493a591924e36a776feaf8428cccbe054cd5db1a593cca868e732
+public/voice-warehouse.js,项目音色仓库几何图形,第 8、9、10、12、14、15、16、17 行为播放、停止、加载、星形、删除、刷新、提示和文件夹。全文件 8 处内嵌项按 LF 连接后核验，既有项沿用原声明,本轮核验,有改动,5fa6393ed82bbb915f038c2a4b9d596d8ccd49d869bed419f872fedbb2ed5a4f

@@ -14,7 +14,7 @@
     "moonIris": "月白 · 由内置图像生成工具生成的第二轮 A 稿「雾中舒展」转换为 WebP。与三版设计交付的 WebP 同哈希。生成时条款未独立核对。",
     "moonActive": "月白 · 依照项目月白底栏原图，用 SVG 路径绘制的四枚选中状态图标，沿用项目许可。",
     "moonGlyphs": "月白 · 项目「雾中舒展」素雅选稿 look.css、chat-variants.css 和轻雾版 iris-chat.css 中的 SVG，以及月白 rootfix.cjs 绘制的六枚图形。已按设计记录逐项核对，保留原有声明。",
-    "voiceGeometry": "项目内绘制的音量柱、播放、停止、加载、星形及删除图形，沿用项目许可"
+    "voiceGeometry": "项目内绘制的音量柱、播放、停止、加载、星形、删除、刷新、提示及文件夹图形，沿用项目许可"
   },
   "emojiSourceSha256": "ad852c9910267cecd7265a97743189fb044c863a1ca5b5ca1105cd95137d14af",
   "notices": {
@@ -745,9 +745,9 @@
     "public/voice-warehouse.js": {
       "source": "voiceGeometry",
       "origin": "项目音色仓库几何图形",
-      "review": "第 8、9、10、12、14 播放、停止、加载、星形、删除。全文件 5 处内嵌项按 LF 连接后核验，既有项沿用原声明",
-      "count": 5,
-      "sha256": "d5ea5c29545493a591924e36a776feaf8428cccbe054cd5db1a593cca868e732"
+      "review": "第 8、9、10、12、14、15、16、17 行为播放、停止、加载、星形、删除、刷新、提示和文件夹。全文件 8 处内嵌项按 LF 连接后核验，既有项沿用原声明",
+      "count": 8,
+      "sha256": "5fa6393ed82bbb915f038c2a4b9d596d8ccd49d869bed419f872fedbb2ed5a4f"
     },
     "public/styles.css": {
       "source": "inline",

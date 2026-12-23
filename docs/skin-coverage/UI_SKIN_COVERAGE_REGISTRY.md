@@ -1,6 +1,6 @@
 # 全站 UI 元素与新皮肤验收总清单
 
-源码版本：0.16.4。生成时间：2026-12-23T06:36:25.913Z。本文件与同名 JSON 由 docs/skin-coverage/build-ui-registry.cjs 只读提取生成。
+源码版本：0.16.4。生成时间：2026-12-23T06:59:52.466Z。本文件与同名 JSON 由 docs/skin-coverage/build-ui-registry.cjs 只读提取生成。
 
 这是一份静态源码实例清单。每个模板节点、弹层调用、控件辅助函数调用、图标资源与引用都有独立 ID 和精确行列；循环列表记录模板及数据展开规则，不能把会随好友/消息数量变化的页面写成固定 DOM 总数。这里的数量可复算，静态列入清单不代表手机画面已经通过验收。
 
@@ -5160,8 +5160,8 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/global-ui.css:2464 | .receipt-file-label | background:var(--bg-pressed,#e0e8e6) | #overlay .receipt-file-label:active |
 | public/life-ui.css:121 | .life-error | background:#fff0ef | .life-error |
 | public/life-ui.css:360 | .add-sticker | background:#fafafa | .life-stickers .sticker-grid .add-sticker |
-| public/model-settings.css:498 | .edit-field-select | background:var(--repo-field,#f5f6f8) | .model-ui .edit-field-select select |
-| public/model-settings.css:551 | .model-test-thumb | background:#fff | .model-test-thumb |
+| public/model-settings.css:500 | .edit-field-select | background:var(--repo-field,#f5f6f8) | .model-ui .edit-field-select select |
+| public/model-settings.css:553 | .model-test-thumb | background:#fff | .model-test-thumb |
 | public/moon-controls.css:129 | .life-crop-confirm | background:#d6dfc8 | html[data-skin="moon"] .life-crop-dialog .life-crop-confirm |
 | public/native.css:172 | .voice-record | background:#fff | #view .voice-record |
 | public/native.css:172 | .voice-record | background:#fff | .view-stack-layer .voice-record |
@@ -5232,7 +5232,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/classic-entries.css | 3123 | 0 | 1b17763af7dd1cb15ae53ac3b6e10438c0bdae09c6af3c611e129c08d27dd6ff |
 | public/classic-entries.js | 4667 | 19 | 98e3c4c5c42e43b4619431ea418e9ea5f700cad7f2cd10a6fcebecca8cd13f86 |
 | public/classic-payments.css | 33950 | 0 | 2ddb530f98d0271b41eb0709378eecc5801700f8bd69e61305d0d56d2a6ab539 |
-| public/classic-settings.css | 73599 | 0 | fd49d4f40f51240bb64d87445b3905533fa2f1481a3e1ab6f8dec18c6467f6bd |
+| public/classic-settings.css | 73558 | 0 | 074b9ba6d3f5e15b535bf01c4cca316ad1d0f7927aaedcd80af2aed759478a09 |
 | public/classic-social.css | 23307 | 0 | 8134539c85672ec92dbfb92678904a8d72e72f5d8caea3e5365fd71093c2f760 |
 | public/client-protocol.js | 2110 | 0 | aa4cb6a5810cb1efc49a9e3a5d72aafb7a0191d4baa26159ab8423211c53d9e6 |
 | public/composer.css | 4673 | 0 | 42f0e434b3a9b3ba6ee563eba7a824204358df84f9480da96458b2f649722d6c |
@@ -5262,7 +5262,7 @@ schema（字段说明表）来自当前启用模块源码。roleOnly 表示仅�
 | public/message-limit.js | 914 | 1 | 76f3ea07c033cea218799af4032b661a25b9ab3e56cdcf99600aa9f17ef7d8dd |
 | public/message-pages.js | 10405 | 0 | 0233170430d6ff06b0b47edb4819293f89796e358d82025aeb4f7e6f721876bd |
 | public/model-protocols.js | 10074 | 0 | cc6be9bc700cd32105300906114b6467a8b13e25073698f5fb14ec4c49eb0627 |
-| public/model-settings.css | 44658 | 0 | 2d62df0aa7cfaad6364eefedfcd4719861bd81ba4b1bf8154080ed0a0ae2ab67 |
+| public/model-settings.css | 44808 | 0 | 608f952f9f638a0e89fe940ca24d4dd7399c5b6424a7dcf2e09d48e1ed1681b4 |
 | public/model-settings.js | 105955 | 171 | 33452b5e323053da8142f61886bf716779355da7ba273074149f0228cf6b3ef3 |
 | public/moment-visibility.js | 700 | 0 | b30a11f2977bb1ff45449788f45b67c65f11b225cafc8e7ebbf6a702d71c8f82 |
 | public/moon-chat.css | 55799 | 0 | a10fe4cde0fd867c0929ea5c1cc666054b4bf89516d17ec3e70b1a6082997e8a |

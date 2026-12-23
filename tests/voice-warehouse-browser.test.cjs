@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
 const { randomUUID } = require('node:crypto');
-const { chromium } = require(process.env.PIPI_PLAYWRIGHT_MODULE || 'playwright');
+const { chromium } = require(process.env.PIPI_PLAYWRIGHT_MODULE || 'playwright-core');
 const { createApp } = require('../server.cjs');
 const S = require('../lib/state.cjs');
 const Models = require('../lib/engine/models.cjs');
@@ -95,7 +95,8 @@ async function startFixture(t, prepare) {
   const { port } = await app.listen();
   const origin = 'http://127.0.0.1:' + port;
   browser = await chromium.launch({
-    executablePath: process.env.PIPI_BROWSER_EXECUTABLE,
+    // The hosted runner provides Chrome. playwright-core ships no browser binaries.
+    ...(process.env.PIPI_BROWSER_EXECUTABLE ? { executablePath: process.env.PIPI_BROWSER_EXECUTABLE } : { channel: 'chrome' }),
     args: ['--autoplay-policy=no-user-gesture-required']
   });
 

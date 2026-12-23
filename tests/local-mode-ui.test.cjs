@@ -134,3 +134,16 @@ test('local mode status is published before cached-route recovery',()=>{
   assert.ok(configure>=0&&statusRestore>configure);
   assert.match(source,/window\.Pipi=\{(?:\w+,)*isLocalMode,blockServerOnly,localModeRouteFallback,/);
 });
+
+test('paired backups link directly to native standalone mode; standalone still has the restore control',()=>{
+  const context=vm.createContext({window:{Pipi:{isLocalMode:()=>true},addEventListener(){}}});
+  vm.runInContext(read('src/web/app/settings-pages.js'),context);
+  const settings=context.window.PipiAppModules.settingsPages;
+  const render=phonePaired=>settings({routes:new Map(),phonePaired,header:()=>'',icons:{chevron:''},
+    cell:(title,icon,action)=>`<button data-action="${action}">${title}</button>`
+  }).renderBackup();
+  assert.match(render(true),/href="\/__android\/standalone"[\s\S]*切换到独立单机模式/);
+  assert.doesNotMatch(render(true),/data-action="restore-backup"/);
+  assert.match(render(false),/data-action="restore-backup"/);
+  assert.doesNotMatch(render(false),/\/__android\/standalone/);
+});

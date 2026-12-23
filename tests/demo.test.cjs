@@ -4,6 +4,7 @@ const {checkAbort}=require('../public/network-request.js');
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {readFile}=require('node:fs/promises'),path=require('node:path'),{randomUUID}=require('node:crypto');
 const {createDemo,PASSWORD}=require('../scripts/demo.cjs'),{KEY}=require('../scripts/demo-provider.cjs');
+const restoreWhenIdle=require('./fixtures/restore-when-idle.cjs');
 const ok=result=>{assert.equal(result.status,result.body?.run_id?202:200,JSON.stringify(result.body));return result.body;};
 async function until(get,predicate,{timeout=5000,interval=20}={}){const start=Date.now();while(Date.now()-start<timeout){const state=await get();if(predicate(state))return state;await new Promise(resolve=>setTimeout(resolve,interval));}assert.fail('后台操作未在 '+timeout+' 毫秒内完成');}
 const assistantCount=state=>state.messages.filter(message=>message.sender==='assistant').length;
@@ -53,7 +54,7 @@ test('local demo uses real app HTTP, isolated persistence and protocol failures'
     assert.equal(ok(await demo.request('/api/engine/models/test',{modelId:ai.assign.chat,requestId:crypto.randomUUID()})).ok,true);
     const before=await state(),external='https://example.invalid/v1',changed=structuredClone(before.settings.ai);changed.sources.find(item=>item.id==='local-demo').baseUrl=external;
     for(const [route,body]of [['/api/engine/models',{ai:changed}],['/api/engine/models/list',{sourceId:'local-demo',baseUrl:external,key:KEY}]]){const result=await demo.request(route,body);assert.equal(result.status,422);assert.equal(result.body.code,'PROVIDER_LOCAL_ONLY');assert.deepEqual(await state(),before);}
-    const badBackup=ok(await demo.request('/api/backup'));badBackup.state.settings.ai.sources.find(item=>item.id==='local-demo').baseUrl=external;const restored=await demo.request('/api/restore',{backup:badBackup,confirm:true});assert.equal(restored.status,422,restored.body.code);assert.equal(restored.body.code,'PROVIDER_LOCAL_ONLY');assert.deepEqual(await state(),before);
+    const badBackup=ok(await demo.request('/api/backup'));badBackup.state.settings.ai.sources.find(item=>item.id==='local-demo').baseUrl=external;const restored=await restoreWhenIdle(()=>demo.request('/api/restore',{backup:badBackup,confirm:true}));assert.equal(restored.status,422,restored.body.code);assert.equal(restored.body.code,'PROVIDER_LOCAL_ONLY');assert.deepEqual(await state(),before);
   });
   await t.test('chat success is saved and idempotent; mixed image reaches vision provider',async()=>{
     const payload={text:'可持久保存的演示消息',requestId:randomUUID()},before=demo.provider.requests.length;let result=await completed(payload);assert.match(result.messages.at(-1).content,/^\[本地演示响应\]/);assert.equal(result.messages.at(-2).status,'sent');assert.equal((await state()).messages.at(-1).id,result.messages.at(-1).id);assert.deepEqual(ok(await chat(payload)).state.messages,result.messages);assert.equal(demo.provider.requests.length,before+1);

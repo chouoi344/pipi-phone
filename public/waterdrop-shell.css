@@ -509,7 +509,7 @@ html[data-skin="waterdrop"] .me-content [data-action=favorites],
 html[data-skin="waterdrop"] .fn-hub-row[data-module=actions] {--wd-symbol-pos:14.285714% 50%}
 html[data-skin="waterdrop"] .me-content [data-action=my-moments],
 html[data-skin="waterdrop"] .mh-hub [data-model-pref=caption] {--wd-symbol-pos:28.571429% 50%}
-html[data-skin="waterdrop"] .discover [data-action=role-personas] {--wd-symbol-pos:42.857143% 50%}
+html[data-skin="waterdrop"] .me-content [data-action=role-personas] {--wd-symbol-pos:42.857143% 50%}
 html[data-skin="waterdrop"] .me-content [data-action=skins] {--wd-symbol-pos:57.142857% 50%}
 html[data-skin="waterdrop"] .me-content [data-action=settings] {--wd-symbol-pos:71.428571% 50%}
 html[data-skin="waterdrop"] .fn-hub-row[data-module=scheduler],

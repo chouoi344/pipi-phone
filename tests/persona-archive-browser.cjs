@@ -585,7 +585,7 @@ test('三套皮肤的档案、仓库、真实媒体上传与建好友入口',asy
       await page.setViewportSize({width,height});
       await page.evaluate(skin=>{PipiSkins.configure({waterdropActivated:true,moonActivated:true});PipiSkins.select(skin);},skin);
       assert.equal(await page.evaluate(()=>document.documentElement.dataset.skin),skin);
-      await show('discover');await click('#view [data-action=role-personas]');await screen('role-personas');
+      await show('me');await click('#view [data-action=role-personas]');await screen('role-personas');
       await shot(skin+'-list');
       await cmd('create-menu');assert.equal(await loc('#overlay .sheet-actions [data-close]').count(),0);await escape();
       await cmd('menu');await outside();

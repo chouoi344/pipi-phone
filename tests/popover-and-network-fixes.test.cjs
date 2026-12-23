@@ -14,7 +14,7 @@ const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwM
 
 test('life-basic keeps the voice switch without a picker, popover or voice list request', () => {
   const src = fs.readFileSync(path.join(__dirname, '../public/life-basic.js'), 'utf8');
-  const sandbox = {window:{Pipi:{esc:String,getState:()=>({voiceAvailability:{enabled:false,modelReady:false}})}}};
+  const sandbox = {window:{Pipi:{esc:String,getState:()=>({voiceAvailability:{enabled:false,modelReady:false}}),api:()=>assert.fail('基础配置不能请求音色列表')}}};
   vm.runInNewContext(src, sandbox);
   const ui={draft:{},data:{voiceAvailability:{friendEnabled:true},schedule:{settings:{weatherEnabled:true}}}};
   const basic=sandbox.window.PipiLifeBasic, role={voiceId:'old-voice',prompt:'老设定'};
@@ -22,7 +22,13 @@ test('life-basic keeps the voice switch without a picker, popover or voice list 
   assert.match(html,/data-basic-voice-toggle[^>]*disabled/);
   assert.match(html,/获取天气/);
   assert.doesNotMatch(html,/允许生图|data-role-image-toggle|关联世界书/);
-  assert.doesNotMatch(html,/音色|语音合成模型|popover|角色人设|所在城市|老设定|old-voice/);
+  assert.match(html,/data-role-prompt|data-persona-library/);
+  assert.match(html,/未填写城市。请先绑定人设卡/);
+  assert.doesNotMatch(html,/<select\b|pipi-picker-trigger|语音合成模型|popover|角色人设|所在城市|老设定|old-voice/);
+  const bound={...role,rolePersonaId:'persona'};
+  assert.match(basic.render(ui,bound),/请在当前人设卡中设置城市/);
+  ui.data.schedule.city='杭州';
+  assert.doesNotMatch(basic.render(ui,bound),/未填写城市/);
   const toggle={};
   basic.bind({querySelector:key=>key==='[data-basic-voice-toggle]'?toggle:null},ui,role);
   for(const checked of [false,true]){

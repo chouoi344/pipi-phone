@@ -32,6 +32,31 @@ async function entries(bytes){const result=[];await Tar.unpack(Readable.from([by
 async function pack(list){const chunks=[];for await(const chunk of Tar.pack(list.map(entry=>({name:entry.name,size:entry.bytes.length,open:()=>Readable.from([entry.bytes])}))))chunks.push(chunk);return Buffer.concat(chunks);}
 function pendingFiles(f){return fs.readdirSync(path.join(f.dataDir,'.streaming-backup'));}
 
+test('storage counts voice previews and successful restore removes them in JSON and TAR paths',async t=>{
+  const f=await fixture(t),directory=path.join(f.dataDir,'voice-previews'),file=path.join(directory,'a'.repeat(64)+'.json');
+  const clip=JSON.stringify({key:'fixture',audio:'data:audio/wav;base64,'+wav().toString('base64')});
+  fs.mkdirSync(directory);
+  fs.writeFileSync(file,clip);
+  const storage=await f.json('/api/storage');
+  const measured=storage.usage||await (async()=>{
+    for(let tries=0;tries<20;tries++){
+      const {usage}=await f.json('/api/storage');
+      if(usage)return usage;
+      await new Promise(resolve=>setTimeout(resolve,20));
+    }
+    assert.fail('storage did not finish measuring');
+  })();
+  assert.equal(measured.mediaBytes,png.length+wav().length+Buffer.byteLength(clip));
+  const backup=await f.json('/api/backup');
+  await f.json('/api/restore',{backup,confirm:true});
+  assert.equal(fs.existsSync(file),false);
+  const {bytes}=await f.archive();
+  fs.writeFileSync(file,clip);
+  await f.restore(bytes);
+  assert.equal(fs.existsSync(file),false);
+  assert.equal(Media.describeMediaFile(f.dataDir,f.image.split('/').at(-1)).size,png.length);
+});
+
 test('只有完整导出后更新备份时间，且不用修改业务状态',async t=>{
   const now=1_800_000_000_000,f=await fixture(t,{backupClock:()=>now}),before=f.read();
   assert.equal((await f.json('/api/status')).lastBackupAt,null);

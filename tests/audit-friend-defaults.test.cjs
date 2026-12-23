@@ -80,7 +80,7 @@ test('隔离 Chromium 从通讯录和人设创建好友，核对双开，保存�
   await page.locator('#overlay [name=name]').fill('通讯录好友');await page.locator('#overlay .modal-submit').click();
   await page.waitForFunction(()=>Pipi.getState().roles.length===1);
   await page.locator('#overlay .modal-submit').waitFor({state:'hidden'});
-  await page.evaluate(()=>Pipi.showView('discover'));await click('[data-action=role-personas]');
+  await page.evaluate(()=>Pipi.showView('me'));await click('[data-action=role-personas]');
   await click('[data-rp-action=detail]');await click('[data-rp-action=make-friend]');
   await page.locator('#alert-confirm').waitFor();await page.locator('#overlay .alert-actions [data-close]').click();
   await page.evaluate(()=>Pipi.afterOverlayBack());

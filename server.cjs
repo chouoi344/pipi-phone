@@ -26,7 +26,7 @@ const Waterdrop=require('./lib/waterdrop-activation.cjs');
 const Moon=require('./lib/moon-activation.cjs');
 const Password=require('./lib/password-reset.cjs'),VERSION=require('./package.json').version;
 // Server-only releases keep the cache key shipped in the current web and Android UI.
-const ICON_VERSION='0.16.3';
+const ICON_VERSION='0.16.4';
 const MAX_BACKUP_BYTES=88*1024*1024;
 const zlib=require('node:zlib');
 const compressibleStatic=new Set(['.html','.js','.css','.svg','.webmanifest']);
@@ -724,7 +724,8 @@ function createApp(options={}){
   const cleanupKey='lastMediaCleanup';
   const lastCleanup=key=>JSON.parse(getMeta(key)||'null');
   const retentionStartedAt=()=>getMeta(retentionStartKey)===undefined?Infinity:Number(getMeta(retentionStartKey));
-  let mediaTimer,storageOperation=null,storageUsage=null,usageAt=0,measuring=null;
+  let mediaTimer,storageOperation=null,storageUsage=null,usageAt=0,usageRevision=0,measuring=null;
+  const invalidateStorageUsage=()=>{usageAt=-Infinity;usageRevision++;};
   const disk=()=>mediaSpace(dataDir);
   const memoryMedia=state=>require('./lib/engine/memory-store.cjs').exportBackup(dataDir,state);
   const mediaFile=ref=>{const name=Retention.storedFilename(ref);return name?Media.describeMediaFile(dataDir,name):null;};
@@ -736,8 +737,9 @@ function createApp(options={}){
   }
   function measureStorage(){
     if(measuring||(storageUsage&&mediaClock()-usageAt<30000))return;
+    const revision=usageRevision;
     measuring=Retention.mediaUsage(dataDir).then(mediaBytes=>{
-      if(closed)return;
+      if(closed||revision!==usageRevision)return;
       const space=disk(),textBytes=db.prepare(`SELECT length(CAST(json AS BLOB)) + CASE
         WHEN json_array_length(json,'$.messages') > 0 THEN 0
         ELSE (SELECT coalesce(sum(length(CAST(json AS BLOB))),0) + max(count(*)-1,0) FROM messages)
@@ -763,18 +765,21 @@ function createApp(options={}){
     const outbox=db.prepare("SELECT 1 FROM sqlite_master WHERE name='local_outbox'").get()
       ?db.prepare('SELECT json FROM local_outbox').all().map(row=>JSON.parse(row.json)):[];
     const removed=Retention.cleanOrphans(dataDir,Retention.mediaReferences(state,memoryMedia(state),outbox),at);
-    if(removed.count)usageAt=-Infinity;
+    if(removed.count)invalidateStorageUsage();
     return removed;
   }
-  function expireMedia(state,items,days,at){
-    const ids=Retention.expire(state,items,at);
-    const cutoff=days==='forever'?-Infinity:at-days*Retention.day;
-    if(retentionStartedAt()<=cutoff)Retention.pruneRoleMedia(state,cutoff,ids);
+  function expireMedia(state,items,at){
+    // Chat retention expires the attachments shown in the preview. Friend
+    // albums and other references keep their own copies of the media.
+    Retention.expire(state,items,at);
   }
   function recordCleanup(key,items,state,at){
     const affected=Retention.affected(items,mediaBytes),removed=scanOrphans(state,at);
-    setMeta(key,JSON.stringify({at,...affected,files:removed.count,releasedBytes:removed.bytes}));
-    usageAt=-Infinity;
+    let previews={count:0,bytes:0};
+    try{previews=engineRoutes.clearVoicePreviews(at-30*Retention.day);}
+    catch(error){logger.warn('清理音色试听缓存失败',error.code);}
+    setMeta(key,JSON.stringify({at,...affected,files:removed.count+previews.count,releasedBytes:removed.bytes+previews.bytes}));
+    invalidateStorageUsage();
   }
   function requireMediaSpace(bytes){
     const enough=()=>{const space=disk();return space.available>=space.reserve+bytes;};
@@ -844,9 +849,8 @@ function createApp(options={}){
       if(closed||storageOperation||await updateMaintenance()||closed||storageOperation)return;
       const state=read(),days=state.settings.mediaRetentionDays,at=mediaClock();
       const items=Retention.candidates(state,{days,startedAt:retentionStartedAt(),now:at});
-      const oldRoleMedia=days!=='forever'&&retentionStartedAt()<=at-days*Retention.day&&state.engine.data.actions?.roleMedia?.some(item=>item.createdAt<=at-days*Retention.day);
-      const next=items.length||oldRoleMedia?mutate(s=>expireMedia(s,items,days,at)).state:state;
-      if(items.length||oldRoleMedia||at-(lastCleanup(cleanupKey)?.at||0)>=Retention.day){
+      const next=items.length?mutate(s=>expireMedia(s,items,at)).state:state;
+      if(items.length||at-(lastCleanup(cleanupKey)?.at||0)>=Retention.day){
         recordCleanup(cleanupKey,items,next,at);
         Media.cleanupAudioCache(dataDir);
       }
@@ -1188,6 +1192,7 @@ function createApp(options={}){
     localMode,
     Readable,Retention,VERSION,account,androidFcm,androidSessionScope,androidUpdates,appearance,
     assertWritable,authorized,body,checkProviderUrls,cleanupKey,clients,dataDir,db,digest,usageStore,
+    clearVoicePreviews:()=>engineRoutes.clearVoicePreviews(),invalidateStorageUsage,
     downloadBackup,eventStream,generations,expireMedia,getLastBackupAt,getMeta,getRoleMessage,getMessageRole,getMessageSource,inspectImage,
     installationId,json,limits,logger,makeSession,mediaBytes,mediaClock,messageStore,metadataActions,
     mutate,options,passwordHash,pipeline,providerUrls,proxy,publish,pushDispatcher,rate,rawBody,read,
@@ -1516,6 +1521,11 @@ function createApp(options={}){
       if(e?.tier)res.setHeader('X-Pipi-Rate-Tier',e.tier);
       if(e?.retryAfter)res.setHeader('Retry-After',String(e.retryAfter));
       // Expected failures carry a status; anything else is a server bug that must leave a trace in the log.
+      if(e?.code==='MEMORY_MIGRATION_DEFERRED')return json(res,503,{error:e.message,code:e.code});
+      if(e?.code==='MEMORY_DATABASE_UNSAFE'){
+        logger.error('记忆库不可用',e);
+        return json(res,503,{error:'记忆库暂时无法打开，请勿清除数据。请检查存储空间后重试。',code:e.code});
+      }
       if(isDiskFull(e)){
         logger.error('服务器磁盘空间不足，写入失败');
         return json(res,507,{error:'服务器硬盘已满，请清理服务器空间后重试',code:'STORAGE_FULL'});

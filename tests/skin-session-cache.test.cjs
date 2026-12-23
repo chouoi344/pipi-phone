@@ -50,6 +50,15 @@ test('the browser applies its newly saved waterdrop selection even if the page c
  f.skins.configure({waterdropActivated:false});
  assert.equal(f.root.dataset.skin,'classic','the saved choice cannot restore a revoked skin');
 });
+test('saved Moon applies before online configuration and follows the confirmed activation afterward',()=>{
+ const activated=open('moon',{native:false});
+ assert.equal(activated.root.dataset.skin,'moon');
+ activated.skins.configure({moonActivated:true});
+ assert.equal(activated.root.dataset.skin,'moon');
+ const locked=open('moon',{native:false});
+ locked.skins.configure({moonActivated:false});
+ assert.equal(locked.root.dataset.skin,'classic');
+});
 test('an unproven cached waterdrop value remains unavailable offline',async()=>{
  const f=open('classic');await f.skins.restoreCached({id:'waterdrop',waterdropActivated:false});assert.equal(f.root.dataset.skin,'classic');assert.equal(f.skins.checkpoint(),null);
 });

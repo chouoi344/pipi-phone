@@ -45,6 +45,36 @@ function chat(state,role,type,content,at,meta={}){
   return message;
 }
 
+test('shortening with a zero-photo preview preserves older friend album photos',async t=>{
+  const f=await fixture(t),album=Media.saveImage(f.dataDir,bytes(23));
+  const roleId=f.seed((state,role)=>{
+    state.engine.data.actions.roleMedia=[{id:'old-album-photo',roleId:role.id,image:album,createdAt:start}];
+    return role.id;
+  });
+  const albumRoute='/api/engine/life/album?roleId='+roleId;
+  assert.equal((await f.request(albumRoute)).total,1);
+  f.bump(start+8*day);
+  const preview=await f.request('/api/storage/retention',{retention:7,preview:true});
+  assert.equal(preview.affected.images,0);
+  await f.request('/api/storage/retention',{retention:7,confirmationToken:preview.confirmationToken});
+  assert.equal((await f.request(albumRoute)).total,1);
+  assert.ok(Media.describeMediaFile(f.dataDir,album.split('/').at(-1)));
+});
+
+test('storage cleanup expires old audition files and preserves recent and unrelated files',async t=>{
+  const f=await fixture(t),dir=path.join(f.dataDir,'voice-previews');
+  fs.mkdirSync(dir);
+  const paths=['a'.repeat(64)+'.json','b'.repeat(64)+'.json','keep.json'].map(name=>path.join(dir,name));
+  paths.forEach(file=>fs.writeFileSync(file,'test preview'));
+  for(const file of [paths[0],paths[2]])fs.utimesSync(file,new Date(start-31*day),new Date(start-31*day));
+  fs.utimesSync(paths[1],new Date(start),new Date(start));
+  const preview=await f.request('/api/storage/retention',{retention:7,preview:true});
+  const updated=await f.request('/api/storage/retention',{retention:7,confirmationToken:preview.confirmationToken});
+  assert.deepEqual(paths.map(file=>fs.existsSync(file)),[false,true,true]);
+  assert.equal(updated.storage.lastCleanup.releasedBytes,Buffer.byteLength('test preview'));
+  assert.equal(updated.storage.lastCleanup.images,0);
+});
+
 test('shortening counts at the seven-day boundary; expiry retains captions, thumbnails, transcripts and independent favorites',async t=>{
   const f=await fixture(t);
   const original=Media.saveImage(f.dataDir,bytes(1)),thumb=Media.saveImage(f.dataDir,bytes(2));

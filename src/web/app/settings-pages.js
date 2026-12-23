@@ -619,7 +619,7 @@
       <div class="about-logo">
         <div class="auth-logo">${icons.chat}</div>
         <h3>屁屁机</h3>
-        <p>v${esc(globalThis.__pipiVersion||'0.16.3')}</p>
+        <p>v${esc(globalThis.__pipiVersion||'0.16.4')}</p>
       </div>
       <div class="about-intro">
         <p>一个独立账号，一部专属的屁屁机。</p>
@@ -651,7 +651,7 @@
     return `<p class="page-note">${status}</p>${!deps.lastBackupAt||Date.now()-deps.lastBackupAt>30*86400000?`<p class="page-note">建议定期导出备份留底，防止${window.Pipi.isLocalMode?.()?'重置本机设备':'重装服务器'}丢失资料</p>`:''}`;
   }
   function renderBackup() {
-    return header('备份与恢复',{back:true})+`<div class="content page-content"><div data-backup-status>${backupStatus()}</div>${deps.phonePaired?'<p class="page-note">仅导出这台手机上的资料。完整换机建议在服务器端导出。</p>':''}<section class="section">${cell('导出完整备份','backupExport','download-backup','','#5382b3','包括聊天、角色、记忆、图片和日常记录')}${deps.phonePaired?cell('从备份恢复','backupRestore','restore-backup','','#5382b3','请切换到独立单机模式恢复').replace('<button ','<button disabled '):cell('从备份恢复','backupRestore','restore-backup','','#5382b3','恢复前会再次提示确认')}</section><p class="page-note">备份包含 API 密钥，请妥善保管。恢复会覆盖当前资料，保留登录密码。</p></div>`;
+    return header('备份与恢复',{back:true})+`<div class="content page-content"><div data-backup-status>${backupStatus()}</div>${deps.phonePaired?'<p class="page-note">仅导出这台手机上的资料。完整换机建议在服务器端导出。</p>':''}<section class="section">${cell('导出完整备份','backupExport','download-backup','','#5382b3','包括聊天、角色、记忆、图片和日常记录')}${deps.phonePaired?`<a class="cell plain-cell" href="/__android/standalone"><span class="cell-body"><span class="cell-title">切换到独立单机模式</span><small>切换后可从备份恢复</small></span>${icons.chevron}</a>`:cell('从备份恢复','backupRestore','restore-backup','','#5382b3','恢复前会再次提示确认')}</section><p class="page-note">备份包含 API 密钥，请妥善保管。恢复会覆盖当前资料，保留登录密码。</p></div>`;
   }
   async function refreshBackupStatus(){
     if(!sessionWritable())return;
@@ -708,8 +708,15 @@
     };
   }
   async function copyText(value,toastMessage='已复制') {
-    try{await navigator.clipboard.writeText(String(value));toast(toastMessage);}
-    catch{const input=document.createElement('textarea');input.value=String(value);input.style.position='fixed';input.style.opacity='0';document.body.append(input);input.select();const copied=document.execCommand('copy');input.remove();toast(copied?toastMessage:'浏览器不支持复制，请手动选择文本');}
+    let copied=false;
+    try{await navigator.clipboard.writeText(String(value));copied=true;}
+    catch{
+      const input=document.createElement('textarea');
+      input.value=String(value);input.style.position='fixed';input.style.opacity='0';document.body.append(input);
+      try{input.select();copied=document.execCommand('copy');}catch{}finally{input.remove();}
+    }
+    toast(copied?toastMessage:'浏览器不支持复制，请手动选择文本');
+    return copied;
   }
   function avatarForm(entity) {
     deps.avatarDraft=safeImage(entity?.avatar)?entity.avatar:'';
@@ -994,6 +1001,11 @@
           window.PipiPersonas?.reset?.();
           window.PipiModels?.reset?.();
           window.PipiLife?.reset?.();
+          window.PipiVoiceWarehouse?.reset?.();
+          window.PipiWorldbooks?.reset?.();
+          window.PipiFeatures?.reset?.();
+          window.PipiStorage?.reset?.();
+          window.PipiAccount?.reset?.();
           window.PipiChatNotice?.rebase(result.state);
           setState(result.state);
           if(form.isConnected){closeModal(false);void afterOverlayBack().then(()=>showView('chats'));}

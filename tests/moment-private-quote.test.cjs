@@ -9,6 +9,34 @@ function fixture(){
  return {s,ctx,roleId};
 }
 module.exports={fixture};
+test('automatic public posts omit manual and imported cards and refuse to echo their contents',async()=>{
+ const {s,ctx,roleId}=fixture(),store=require('../lib/engine/memory-store.cjs');
+ const imported='紫色笔记本放在壁橱底下';
+ store.upsertCard(null,s,roleId,{id:'handwritten',content:secret,origin:'manual'});
+ store.upsertCard(null,s,roleId,{id:'imported',content:imported,origin:'livingmemory_import'});
+ Life.saveRoleSettings(s,roleId,{useMemory:true});
+ ctx.modelApi={call:async(_s,{messages})=>{
+  const payload=JSON.parse(messages[1].content);
+  assert.deepEqual(payload.optional.memory,[]);
+  assert.ok(!JSON.stringify(messages).includes(secret));
+  assert.ok(!JSON.stringify(messages).includes(imported));
+  return {message:{content:JSON.stringify({skip:false,text:'公开朋友圈：'+secret})}};
+ }};
+ await assert.rejects(Life.runNow(ctx),{code:'MOMENT_PRIVATE_QUOTE'});
+ assert.equal(s.moments.length,0);
+ assert.ok(!JSON.stringify(s.engine.data.lifeMoments).includes(secret));
+});
+test('automatic publication rechecks private memory added after drafting',async()=>{
+ const {s,ctx,roleId}=fixture(),store=require('../lib/engine/memory-store.cjs');
+ ctx.modelApi={call:async()=>({message:{content:JSON.stringify({skip:false,text:secret})}})};
+ ctx.executeAction=(name,args,atomic)=>{
+  store.upsertCard(null,s,roleId,{id:'new-private-note',content:secret});
+  return A.execute(name,args,atomic);
+ };
+ assert.equal((await Life.runNow(ctx)).status,'cancelled');
+ assert.equal(s.moments.length,0);
+ assert.ok(!JSON.stringify(s.engine.data.lifeMoments).includes(secret));
+});
 for(const recalled of [false,true,'legacy'])test('公开动作拒绝私聊逐字引用，稀疏写入也拒绝：'+recalled,async()=>{
  const {s,ctx,roleId}=fixture();
  const source=S.message(s,s.roles[0],'user',secret);

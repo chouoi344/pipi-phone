@@ -112,6 +112,17 @@ public final class OfficialUpdatesTest {
     }
 
     public static void main(String[] args) throws Exception {
+        test("local update recovery uses mode-neutral prompts",() -> {
+            try (Fixture f = new Fixture()) {
+                f.cookie = "";
+                rejected("请先登录屁屁机，再检查安卓更新", f::client);
+                f.cookie = COOKIE;
+                f.metadataStatus = 401;
+                rejected("登录已失效", () -> f.client().latest(transfer()));
+                f.metadataStatus = 404;
+                rejected("当前版本的网页程序尚不支持安卓更新", () -> f.client().latest(transfer()));
+            }
+        });
         test("metadata only gets current server with scoped login",() -> {
             try (Fixture f = new Fixture()) {
                 OfficialUpdates.Release found = f.client().latest(transfer());

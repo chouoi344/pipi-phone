@@ -164,8 +164,8 @@
   const pencil='<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3"/></svg>';
   const camera='<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>';
   function fields(item){
-    const {id,createdAt,triViews,...value}=item;
-    return {...value,userIdentity:item.userIdentity||'',...references(item),worldbookIds:item.worldbookIds?.slice()};
+    const {id,createdAt,triViews,userIdentity,...value}=item;
+    return {...value,...references(item),worldbookIds:item.worldbookIds?.slice()};
   }
   function personaEdit(id,draft,initial){
     if(!id)return {...draft};
@@ -185,7 +185,7 @@
     return payload;
   }
   function startEditor(item,folderId=''){
-    const draft=item?fields(item):{name:'',prompt:'',userIdentity:'',folderId};
+    const draft=item?fields(item):{name:'',prompt:'',folderId};
     editor={id:item?.id||'',saved:JSON.stringify(draft),draft,tab:'setting',busy:false};
     return editor;
   }
@@ -229,7 +229,6 @@
     let pane;
     if(tab==='setting'){
       pane=group('人设内容',row('核心人设','write',p.prompt,'点击编写性格、背景或导入 TXT',true)+
-        row('我的身份','identity',p.userIdentity,'选填，留空则不发给对方',true)+
         row('关联世界书','books',p.worldbookIds?.length?'已选 '+p.worldbookIds.length+' 本':'','未关联'))+
         group('基础信息',row('地区','city',p.city,'未设置'));
     }else if(tab==='visual'){
@@ -253,14 +252,12 @@
       ${button('绑定到已有好友','link-friend',`class="rp-link" ${busy?'disabled':''}`)}</footer>`;
   }
 
-  function editField(key,title,max,placeholder='',hint=''){
-    const session=editor,value=session.draft[key]||'';
-    const input=key==='name'?`<input name="value" maxlength="${max}" value="${esc(value)}" placeholder="填写名字" required>`:
-      `<textarea name="value" rows="5" maxlength="${max}" placeholder="${esc(placeholder)}">${esc(value)}</textarea>`;
-    const root=sheet(title,`<div class="rp-field">${input}${hint?`<p class="rp-field-note">${esc(hint)}</p>`:''}</div>`,form=>{
-      const text=form.elements.value.value;
-      if(key==='name'&&!text.trim())throw new Error('请填写名字');
-      if(editor===session)session.draft[key]=key==='name'?text.trim():key==='userIdentity'?(text.trim()?text:''):text;
+  function editName(){
+    const session=editor,value=session.draft.name||'';
+    const root=sheet('修改名字',`<div class="rp-field"><input name="value" maxlength="80" value="${esc(value)}" placeholder="填写名字" required></div>`,form=>{
+      const name=form.elements.value.value.trim();
+      if(!name)throw new Error('请填写名字');
+      if(editor===session)session.draft.name=name;
     });
     root.querySelector('[name=value]').value=value;
   }
@@ -824,7 +821,7 @@
   function pickForFriend(current,select){
     const row=(id,body)=>`<button type="button" role="option" aria-selected="${current===id}" class="rp-quick-row" data-preset="${esc(id)}">${body}${current===id?checkSvg:''}</button>`;
     const body=personas().map(p=>row(p.id,`<span class="rp-mini-avatar">${portrait(p)}</span><span><strong>${esc(p.name)}</strong><small>${esc(subtitle(p))}</small></span>`)).join('');
-    P().openPickerSheet('导入人设卡',`<div class="rp-quick-list" role="listbox" aria-label="人设卡">${row('','不使用人设卡')}${body||note('还没有人设，可在发现页的设定仓库中新建。')}</div>`,root=>{
+    P().openPickerSheet('导入人设卡',`<div class="rp-quick-list" role="listbox" aria-label="人设卡">${row('','不使用人设卡')}${body||note('还没有人设，可在「我 → 设定仓库」中新建。')}</div>`,root=>{
       root.querySelectorAll('[data-preset]').forEach(el=>el.onclick=async()=>{
         const id=el.dataset.preset;
         root.closePicker();
@@ -1030,9 +1027,8 @@
       switch(el.dataset.rpAction){
         case 'switch':editor.tab=el.dataset.tab;P().refresh();break;
         case 'avatar':avatarMenu();break;
-        case 'name':editField('name','修改名字',80);break;
+        case 'name':editName();break;
         case 'write':writePrompt();break;
-        case 'identity':editField('userIdentity','我的身份',100000,'例如：你的称呼、职业、与 TA 的关系和背景（选填）','仅对使用此人设卡的好友生效；留空则不会向对方发送你的身份信息。');break;
         case 'books':pickBooks();break;
         case 'city':chooseCity();break;
         case 'picture':picture(el.dataset.group,Number(el.dataset.index));break;
@@ -1161,13 +1157,13 @@
     P().openModal('绑定好友',content,roles.length?save:undefined,'保存',()=>{if(state()!==openedState)P().refresh();},'cancel',{lockWhileSaving:true});
     document.querySelector('#overlay > .page-editor').classList.add('model-sheet','repo-sheet','rp-sheet');
   }
-  function editRolePrompt(roleId) {
+  function editRolePrompt(roleId,onSaved) {
     const role=state().roles.find(role=>role.id===roleId);
     if(!role)return;
     const picker=window.PipiPicker.select([['','使用手写人设'],...personas().map(item=>[item.id,item.name])],role.rolePersonaId||'',{name:'rolePersonaId',label:'设定仓库'});
     P().openModal('角色人设',picker+note('在这里写下 TA 的性格和背景。选用仓库设定后，手写内容会保留。')+`<label class="form-field" data-manual-persona${role.rolePersonaId?' hidden':''}><span class="field-label">手写人设</span><textarea name="prompt" rows="8" maxlength="16000" placeholder="例如：你是街角书店的店员，性格温柔，喜欢聊书和旅行。">${esc(role.prompt||'')}</textarea></label>`,async form=>{
       await P().act('role.save',{id:roleId,rolePersonaId:form.elements.rolePersonaId.value,prompt:form.elements.prompt.value});
-      if(form.isConnected){P().closeModal(false);P().refresh();}
+      if(form.isConnected){P().closeModal(false);if(onSaved)onSaved();else P().refresh();}
       P().toast('角色人设已保存');
     },'保存',undefined,'cancel',{lockWhileSaving:true});
     const form=document.querySelector('#overlay .modal-form');

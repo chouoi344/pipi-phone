@@ -32,8 +32,8 @@
       copy.disabled = true;
       const status = root.querySelector('.classic-entry-status');
       try {
-        await navigator.clipboard.writeText('姓名：' + name(friend) + '\n屁屁机号：' + (friend.wechatId || '未设置'));
-        status.textContent = '名片已复制';
+        const copied = await P().copyText('姓名：' + name(friend) + '\n屁屁机号：' + (friend.wechatId || '未设置'));
+        status.textContent = copied ? '名片已复制' : '复制失败，请选中上方资料手动复制。';
       } catch {
         status.textContent = '复制失败，请选中上方资料手动复制。';
       } finally { copy.disabled = false; }

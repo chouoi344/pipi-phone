@@ -137,7 +137,7 @@ final class AppUpdater {
             appState = AppState.UNAVAILABLE; appMessage = error.getMessage(); update(); return;
         }
         final OfficialUpdates client = source;
-        appState = AppState.CHECKING; appMessage = "正在通过当前服务器检查安卓更新…"; update();
+        appState = AppState.CHECKING; appMessage = "正在检查安卓更新…"; update();
         appWorker.execute(() -> {
             try {
                 OfficialUpdates.Release found = client.latest(transfer);
@@ -175,7 +175,7 @@ final class AppUpdater {
     }
 
     private void ensureBinding() throws Exception {
-        if (!appOrigin.equals(host.currentOrigin())) throw new IOException("服务器已切换，请重新检查安卓更新");
+        if (!appOrigin.equals(host.currentOrigin())) throw new IOException("使用模式或更新来源已改变，请重新检查安卓更新");
         if (source == null) source = new OfficialUpdates(TrustedOrigin.parse(appOrigin),host.currentCookie(),host);
         if (!appSession.equals(source.sessionId())) throw new IOException("登录会话已改变，请重新检查安卓更新");
         source.assertCurrentSession();
@@ -186,7 +186,7 @@ final class AppUpdater {
         final OfficialUpdates client = source;
         cancelApp(); appTransfer = new OfficialUpdates.Transfer(); final OfficialUpdates.Transfer transfer = appTransfer;
         final int token = appGeneration; downloadPercent = 0;
-        appState = AppState.DOWNLOADING; appMessage = "服务器正在准备 v" + candidate.versionName + " 安装包，准备好后开始下载…"; update();
+        appState = AppState.DOWNLOADING; appMessage = "正在准备 v" + candidate.versionName + " 安装包…"; update();
         appWorker.execute(() -> {
             try {
                 final long[] last = {0};

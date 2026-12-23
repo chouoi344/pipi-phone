@@ -90,8 +90,8 @@
       "40e6c53de0850bb33f1e618d765185a15e3a495b283bd98eb4a7ff0d380e1414"
     ],
     "public/app.js": [
-      550,
-      "8348cf07779f6be692fe744927136723e93f29c8b4fb9bc0931f11613f22f6d3"
+      554,
+      "ca5622f63ce7c527ce274b27a2a57c18a71ab9329464ca774d36a852166947f9"
     ],
     "public/browser-compat.js": [
       7,
@@ -107,7 +107,7 @@
     ],
     "public/features.js": [
       386,
-      "7f4e8b535e7cc2411d18d464564572610655c471b8cd91dc70f9027f34ad4a8b"
+      "2d74c12a4a3f9ed2f3a02457453eb4d935c022bd8389d80e3631a55ba0d44cfd"
     ],
     "public/first-use-notice.js": [
       10,
@@ -122,8 +122,8 @@
       "0b31daf2bd9dab654045af3a45c1cfff98808c723596605144d4c805395c8593"
     ],
     "public/life-basic.js": [
-      27,
-      "6dd25486b3b73cb0473b824f6e7d8112ac2ffe3b4e3d33fe348e664a0427a4cb"
+      31,
+      "6100e707ea8d9617ca82bdc9b54ffff319c9218bbc95baa927739a7eda56d40c"
     ],
     "public/life-crop.js": [
       15,
@@ -150,8 +150,8 @@
       "8c294f93c4c3ed4f5ef05d99d402b128a3bb9cd9c74f988eabc32f95251b9d16"
     ],
     "public/personas.js": [
-      231,
-      "2fb455df8c3aeec04d5c6eb8f613ea1e56affcf707d8b4a5ca69cc920d06caef"
+      228,
+      "e06fe6cbacea13c62341574eff74ce856fc791c6f28fba76ecb7d4caa7a7862e"
     ],
     "public/phone-frame.js": [
       5,
@@ -194,8 +194,8 @@
       "85a653b59c64e06110bc501f2ff9d771a525c09f8c54b59b9b1fdafcf3d5ecac"
     ],
     "public/voice-warehouse.js": [
-      78,
-      "7fb72f1bc6ee471689ac161db15e043de289dc9bbe66400a4b79bf02e56ecf5e"
+      100,
+      "026517d34d21f36379c2e184423e95ebc95ab56eb32e44748bb219f18a312fa0"
     ],
     "public/wardrobe-import.js": [
       22,
@@ -223,7 +223,7 @@
     ],
     "src/web/app/settings-pages.js": [
       363,
-      "15df1a010d612f99c7e6f53d8748d0ce0cab4a07f122a956a9774a58fc81f0e6"
+      "e2916e9bddb41deab424daef8c842b723f95d5752f470e6caf3efcf045e07e5a"
     ],
     "src/web/app/voice-session.js": [
       48,

@@ -96,7 +96,7 @@ test('音色仓库按渠道去重、脱敏、排序与原子编辑，鉴权和 C
   assert.deepEqual(start.voices,[]);
   assert.deepEqual(start.activeTts,{modelId:'a2',modelName:'speech-a2',sourceId:'a',sourceName:'渠道a',ready:true});
   assert.deepEqual(start.ttsSources.map(row=>[row.id,row.enabledModelCount,row.hasKey,row.previewReady]),
-    [['a',2,true,true],['b',2,true,true],['off',0,true,false],['empty',0,true,false],['no-key',1,false,false]]);
+    [['a',2,true,true],['b',2,true,true],['off',0,true,false],['empty',0,true,false],['no-key',1,false,false],['pipi-voice',0,false,false]]);
   assert.deepEqual(Object.keys(start.ttsSources[0]).sort(),['enabledModelCount','hasKey','id','name','previewReady','protocol','template']);
   await request(endpoint,undefined,401,'GET',{cookie:''});
   const row={sourceId:' a ',voiceId:' same ',key:secret,audio:'ignored'};

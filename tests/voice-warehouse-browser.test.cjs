@@ -129,15 +129,220 @@ async function startFixture(t, prepare) {
   return { page, origin, calls, app, personaId, errors };
 }
 
+test('上线回归：添加音色时，旧列表刷新失败可见，换密钥和重置后均不复用缓存', async t => {
+  const {page,errors}=await startFixture(t);
+  let reply,requests=0;
+  await page.route('**/api/engine/voices', async route=>{
+    requests++;
+    await new Promise(resolve=>{reply=resolve;});
+    const failure=route.request().postDataJSON().sourceId==='tts-minimax'&&requests===2;
+    await route.fulfill({status:failure?502:200,json:failure?{error:'隔离测试：渠道读取失败'}:{voices:[{voice_id:'test-'+requests,name:'试用音色'}]}});
+  });
+  const tap=(selector)=>page.locator(selector).click();
+  const open=async()=>{
+    await tap('#view .topbar [data-vw-action=open-add]');
+    await page.locator('#overlay .vw-sheet').waitFor();
+  };
+  const close=async()=>{
+    await page.evaluate(async()=>{Pipi.closeModal(false);await Pipi.afterOverlayBack();});
+    await page.locator('#overlay .vw-sheet').waitFor({state:'detached'});
+  };
+  const complete=async count=>{
+    await page.waitForFunction(()=>document.querySelector('#overlay .vw-sheet'));
+    for(let i=0;requests<count&&i<100;i++)await new Promise(resolve=>setTimeout(resolve,20));
+    assert.equal(requests,count);reply();
+  };
+  const fetched=page.locator('#vw-add-fetched [data-vw-fetched-voice]');
+  await tap('.bottom-tabs [data-nav=me]');
+  await tap('#view [data-action=voice-warehouse]');
+  await open();await complete(1);await fetched.first().waitFor();await close();
+  await open();await fetched.first().waitFor();await complete(2);
+  await page.locator('#vw-fetch-status').filter({hasText:'获取音色失败'}).waitFor();
+  assert.equal(await fetched.count(),0);
+  await close();
+  await open();await complete(3);await fetched.first().waitFor();await close();
+  await page.evaluate(()=>{
+    const getState=Pipi.getState;
+    Pipi.getState=()=>{const state=structuredClone(getState());const source=state.settings.ai.sources.find(row=>row.id==='tts-minimax');source.keyRevision='rotated-test-key';return state;};
+  });
+  await open();await page.locator('.vw-fetched-skeleton').first().waitFor();
+  assert.equal(await fetched.count(),0);
+  await complete(4);await fetched.first().waitFor();await close();
+  await page.evaluate(()=>{PipiVoiceWarehouse.reset();Pipi.refresh();});
+  await open();await page.locator('.vw-fetched-skeleton').first().waitFor();
+  await complete(5);await fetched.first().waitFor();await close();
+  assert.deepEqual(errors,[]);
+});
+
+test('上线回归：新建和编辑人设的草稿经管理音色仓库返回后仍可保存', async t => {
+  const {page,personaId,errors}=await startFixture(t);
+  for(const id of ['',personaId]){
+    await page.evaluate(id=>Pipi.showView('role-persona-detail',id),id);
+    const editor=page.locator('#view[data-route=role-persona-detail]');
+    await editor.locator('[data-rp-action=name]').click();
+    const name='音色仓库往返草稿'+(id?'编辑':'新建');
+    await page.locator('#overlay [name=value]').fill(name);
+    await page.locator('#overlay .modal-submit').click();
+    await editor.locator('.rp-name').filter({hasText:name}).waitFor();
+    if(!id){
+      await editor.locator('[data-rp-action=write]').click();
+      await page.locator('#overlay [name=prompt]').fill('用于验收的人设草稿。');
+      await page.evaluate(()=>Pipi.goBack());
+      await page.locator('#overlay .page-editor').waitFor({state:'detached'});
+    }
+    await editor.locator('[data-tab=voice]').click();
+    await editor.locator('[data-rp-action=voice]').click();
+    await page.getByRole('button',{name:'管理仓库',exact:true}).click();
+    await page.locator('#view[data-route=voice-warehouse]').waitFor();
+    assert.equal(await page.locator('#overlay [role=alertdialog]').count(),0);
+    await page.locator('#view [data-action=back]').click();
+    await editor.locator('.rp-name').filter({hasText:name}).waitFor();
+    assert.equal(await page.evaluate(()=>PipiPersonas.hasUnsavedDraft()),true);
+    await editor.locator('.rp-save').click();
+    await page.waitForFunction(name=>Pipi.getState().rolePersonas.some(item=>item.name===name),name);
+  }
+  assert.deepEqual(errors,[]);
+});
+
+test('上线回归：我页的水滴和月白设定仓库图标、裸建好友绑定及名片复制降级', async t => {
+  const {page,personaId,errors}=await startFixture(t,seed=>{
+    S.apply(seed,'role.save',{name:'未绑定测试好友',wechatId:'pipi_fixture',outreachEnabled:false,momentsAutoEnabled:false});
+    require('../lib/engine/registry.cjs').apply(seed,'actions',{allowImages:false});
+  });
+  await page.locator('.bottom-tabs [data-nav=me]').click();
+  const row=page.locator('#view .me-content [data-action=role-personas]');
+  for(const skin of ['waterdrop','moon']){
+    await page.evaluate(skin=>PipiSkins.select(skin),skin);
+    await row.waitFor();
+    const css=await row.evaluate(el=>{
+      const style=getComputedStyle(el),icon=getComputedStyle(el.querySelector('.cell-icon .icon'));
+      return [style.getPropertyValue('--wd-symbol-pos').trim(),style.getPropertyValue('--moon-item').trim(),icon.maskImage,icon.backgroundImage];
+    });
+    if(skin==='waterdrop')assert.equal(css[0],'42.857143% 50%');
+    else {
+      const icon=fs.readFileSync(path.join(__dirname,'../public/skins/moon/persona.svg')).toString('base64');
+      assert.ok(css[1].includes(icon)||css[1].includes('/skins/moon/persona.svg'));
+      assert.ok(css.slice(2).join(' ').includes(icon)||css.slice(2).join(' ').includes('/skins/moon/persona.svg'));
+    }
+    if(process.env.PIPI_VALIDATION_DIR){
+      const dir=path.join(process.env.PIPI_VALIDATION_DIR,'prelaunch');
+      fs.mkdirSync(dir,{recursive:true});
+      await page.screenshot({path:path.join(dir,skin+'-me.png')});
+    }
+  }
+  await page.evaluate(()=>PipiSkins.select('classic'));
+  const roleId=await page.evaluate(()=>Pipi.getState().roles.find(item=>item.name==='未绑定测试好友').id);
+  await page.evaluate(roleId=>Pipi.showView('role-config',roleId),roleId);
+  await page.locator('#view [data-life-category=photo]').click();
+  await page.locator('[data-image-perm-note]').filter({hasText:'「发现 → 陪伴功能 → TA 的互动能力」中开启「发照片与自拍」'}).waitFor();
+  await page.locator('#view [data-life-category=basic]').click();
+  await page.getByText(/未填写城市。请先绑定人设卡/).waitFor();
+  await page.locator('#view [data-role-prompt]').click();
+  await page.locator('#overlay [name=prompt]').fill('填写一段独立人设。');
+  await page.locator('#overlay .modal-submit').click();
+  await page.waitForFunction(id=>Pipi.getState().roles.find(item=>item.id===id)?.prompt==='填写一段独立人设。',roleId);
+  await page.locator('#view [data-role-prompt]').click();
+  await page.locator('#overlay .pipi-picker-trigger').click();
+  await page.getByRole('option',{name:'林夏',exact:true}).click();
+  await page.locator('#overlay .modal-submit').click();
+  await page.locator('#view [data-edit-persona]').waitFor();
+  assert.equal(await page.evaluate(id=>Pipi.getState().roles.find(item=>item.id===id).rolePersonaId,roleId),personaId);
+  assert.equal(await page.getByText(/未填写城市。/).count(),0);
+  await page.locator('#view [data-edit-persona]').click();
+  await page.locator('#view [data-rp-action=city]').filter({hasText:'杭州'}).waitFor();
+  await page.locator('#view [data-tab=visual]').click();
+  assert.ok(await page.locator('#view [data-rp-action=picture]').count()>0);
+  await page.locator('#view [data-tab=voice]').click();
+  await page.locator('#view [data-rp-action=voice]').waitFor();
+  await page.evaluate(roleId=>{
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:undefined});
+    document.execCommand=command=>{window.copiedCard=command==='copy'?document.activeElement.value:'';return true;};
+    ClassicEntries.open('coming-contact-card',{route:{name:'role',arg:roleId},state:Pipi.getState()});
+  },roleId);
+  await page.locator('#overlay [data-entry-copy]').click();
+  assert.match(await page.evaluate(()=>window.copiedCard),/姓名：林夏/);
+  await page.locator('.classic-entry-status').filter({hasText:'名片已复制'}).waitFor();
+  assert.deepEqual(errors,[]);
+});
+
+test('上线回归：三项陪伴功能和图片转述的草稿可继续编辑、放弃并恢复保存值', async t => {
+  const {page,errors}=await startFixture(t);
+  const back=()=>page.locator('#view [data-action=back]').click();
+  const prompt=page.locator('#overlay > .alert-dialog');
+  const open=async module=>{
+    await page.evaluate(module=>Pipi.showView('engine-module',module),module);
+    await page.locator('#view[data-route=engine-module]').waitFor();
+  };
+  await page.locator('.bottom-tabs [data-nav=discover]').click();
+  await page.locator('#view [data-action=engine-functions]').click();
+  for(const [module,selector] of [
+    ['voice','#engine-module-form [name=enabled]'],
+    ['outreach','#engine-module-form [name=quietHoursEnabled]'],
+    ['schedule','#schedule-parameters-form [name=chatChangeEnabled]']
+  ]){
+    await open(module);
+    const field=page.locator(selector);
+    await field.waitFor();
+    if(module==='voice')assert.match(await page.locator('#view .engine-content').innerText(),/好友配置 → 基础配置 → 启用语音/);
+    const saved=await field.isChecked();
+    await field.setChecked(!saved);
+    if(module==='outreach')await page.goBack();
+    else await back();
+    await prompt.waitFor();
+    await prompt.getByRole('button',{name:'继续编辑'}).click();
+    assert.equal(await field.isChecked(),!saved);
+    await back();
+    await prompt.locator('#alert-confirm').click();
+    await page.locator('#view[data-route=engine-functions]').waitFor();
+    await open(module);
+    assert.equal(await field.isChecked(),saved);
+    await back();
+    await page.locator('#view[data-route=engine-functions]').waitFor();
+  }
+  await back();
+  await page.locator('#view [data-action=engine-home]').click();
+  const caption=page.locator('#caption-preferences-form [name=prompt]');
+  await page.locator('#caption-preferences-form summary').click();
+  const saved=await caption.inputValue();
+  await caption.fill('这段转述草稿没有保存。');
+  await back();
+  await prompt.waitFor();
+  await prompt.locator('#alert-confirm').click();
+  await page.locator('#view [data-action=engine-home]').click();
+  await page.locator('#caption-preferences-form summary').click();
+  assert.equal(await caption.inputValue(),saved);
+  assert.deepEqual(errors,[]);
+});
+
+test('上线回归：从网页备份恢复成功会重置音色、世界书、功能、存储和账号界面',async t=>{
+  const {page,errors}=await startFixture(t);
+  const backup=await page.evaluate(async()=>JSON.stringify(await Pipi.api('/api/backup')));
+  await page.evaluate(()=>{
+    window.resetAfterRestore=[];
+    for(const key of ['PipiVoiceWarehouse','PipiWorldbooks','PipiFeatures','PipiStorage','PipiAccount']){
+      const module=window[key],reset=module.reset;
+      module.reset=function(){window.resetAfterRestore.push(key);return reset.call(module);};
+    }
+    Pipi.showView('backup');
+  });
+  const chooser=page.waitForEvent('filechooser');
+  await page.locator('#view [data-action=restore-backup]').click();
+  await (await chooser).setFiles({name:'isolated-backup.json',mimeType:'application/json',buffer:Buffer.from(backup)});
+  await page.locator('#overlay .modal-submit').filter({hasText:'确认恢复'}).click();
+  await page.locator('#view[data-route=chats]').waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.resetAfterRestore),['PipiVoiceWarehouse','PipiWorldbooks','PipiFeatures','PipiStorage','PipiAccount']);
+  assert.deepEqual(errors,[]);
+});
+
 test('音色仓库全链路与人设选择音色在真实 Chrome 下完整可用并持久化', async t => {
   const { page, calls, app, personaId, errors } = await startFixture(t);
 
-  // 1. 「我」页入口位置紧挨「皮肤仓库」正下方，点击进入「音色仓库」
+  // 1. 「我」页从「设定仓库」下方进入「音色仓库」
   await page.locator('.bottom-tabs [data-nav="me"]').click();
   await page.locator('#view[data-route="me"]').waitFor();
   const meActions = await page.locator('#view[data-route="me"] .me-content section.section:nth-of-type(2) .cell.list-item')
     .evaluateAll(nodes => nodes.map(n => n.dataset.action));
-  assert.deepEqual(meActions, ['favorites', 'my-moments', 'skins', 'voice-warehouse', 'manage-stickers']);
+  assert.deepEqual(meActions, ['favorites', 'my-moments', 'skins', 'role-personas', 'voice-warehouse', 'manage-stickers']);
   await page.locator('#view [data-action="voice-warehouse"]').click();
   await page.locator('#view[data-route="voice-warehouse"]').waitFor();
 
@@ -147,7 +352,7 @@ test('音色仓库全链路与人设选择音色在真实 Chrome 下完整可用
   await page.locator('#overlay .vw-sheet').waitFor();
 
   const sourceLabels = await page.locator('#vw-add-sources [data-vw-add-source]').allInnerTexts();
-  assert.deepEqual(sourceLabels, ['MiniMax', 'BreezeBlue', '未启用渠道']);
+  assert.deepEqual(sourceLabels, ['MiniMax', 'BreezeBlue', '未启用渠道', '屁屁自己的站 · 语音']);
 
   await page.locator('#vw-add-voice-id').fill('male-qn-qingse');
   await page.locator('#vw-add-voice-name').fill('青涩青年');
@@ -183,9 +388,10 @@ test('音色仓库全链路与人设选择音色在真实 Chrome 下完整可用
 
   // 4. 列表试听、收藏、筛选、搜索、编辑、删除
   const previewBeforeList = calls.length;
+  const listPreview = page.waitForResponse(r=>new URL(r.url()).pathname==='/api/engine/voices'&&r.request().postDataJSON()?.preview===true);
   await page.locator('.vw-row:has-text("青涩青年") [data-vw-action="preview"]').click();
-  await page.waitForFunction(() => document.querySelectorAll('#view .vw-row.is-playing .vw-progress-row').length === 1 || document.querySelectorAll('#view .vw-row [data-vw-action="preview"]').length === 2);
-  assert.equal(calls.length, previewBeforeList + 1);
+  assert.match((await (await listPreview).json()).audio,/^data:audio\//);
+  assert.equal(calls.length, previewBeforeList,'再次试听应复用已有音频');
 
   await page.locator('.vw-row:has-text("青涩青年") [data-vw-action="favorite"]').click();
   await page.locator('[data-vw-tab="fav"]:has-text("收藏 (1)")').waitFor();
@@ -244,9 +450,10 @@ test('音色仓库全链路与人设选择音色在真实 Chrome 下完整可用
 
   // 弹层内试听不关闭也不误选
   const beforePickerPlay = calls.length;
+  const pickerPreview = page.waitForResponse(r=>new URL(r.url()).pathname==='/api/engine/voices'&&r.request().postDataJSON()?.preview===true);
   await page.locator('#overlay .rp-voice-row:has-text("青涩学长") [data-rp-preview-id]').click();
-  await page.waitForTimeout(150);
-  assert.equal(calls.length, beforePickerPlay + 1);
+  assert.match((await (await pickerPreview).json()).audio,/^data:audio\//);
+  assert.equal(calls.length, beforePickerPlay,'人设选择器复用同一音色试听缓存');
   assert.equal(await page.locator('#overlay .rp-voice-sheet').count(), 1, '试听不能关闭选择音色弹层');
   assert.equal(await page.locator('#overlay .rp-voice-row[data-rp-pick-default] input').isChecked(), true, '试听不能误选音色');
 

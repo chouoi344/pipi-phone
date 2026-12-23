@@ -24,7 +24,7 @@
   }
 
   function field(ui, role, [key, label, placeholder]) {
-    if(key==='region')return region(ui,ui.data.schedule);
+    if(key==='region')return region(ui,role);
     if(key==='voiceMode'){
       const availability=P().getState().voiceAvailability,available=availability.enabled;
       const enabled=ui.draft['basic.voiceMode']===undefined?ui.data.voiceAvailability.friendEnabled:ui.draft['basic.voiceMode']!=='off';
@@ -52,10 +52,12 @@
     const hint=key==='wechatId'?'<small>（不支持中文）</small>':'';
     return `<label class="lb-field"><span class="lb-label">${label}${hint}</span>${editor}</label>`;
   }
-  function region(ui, schedule) {
+  function region(ui, role) {
+    const schedule=ui.data.schedule;
     const weatherEnabled=ui.draft['schedule.weatherEnabled']??schedule.settings.weatherEnabled;
     return `<div class="lb-region" data-life-scope="schedule">
       <label class="life-field life-check lb-voice-toggle"><span>获取天气</span><input type="checkbox" role="switch" data-life-field="weatherEnabled" ${weatherEnabled?'checked':''}></label>
+      ${schedule.city?.trim()?'':`<p class="page-note">${role.rolePersonaId?'未填写城市。请在当前人设卡中设置城市后获取当地天气。':'未填写城市。请先绑定人设卡，再在人设卡中设置城市。'}</p>`}
     </div>`;
   }
   function render(ui, role) {
@@ -65,15 +67,21 @@
       ? `<div class="lb-bound-identity"><strong>${esc(name||'未填写名字')}</strong><button type="button" class="lb-persona-link" data-edit-persona><span>当前人设卡：${esc(personaName)} ›</span></button></div>`
       : `<div class="pt-identity"><strong class="${name?'':'is-empty'}">${esc(name||'未填写名字')}</strong><span class="${wechatId?'':'is-empty'}">${esc(wechatId?'屁屁机号：'+wechatId:'屁屁机号未填写')}</span></div>`;
     return `<section data-life-scope="basic" class="lb-profile-card pt-profile"><div class="lb-card-fields">
-      <section class="pt-settings-group pt-basics"><h3 class="pt-group-title">基础资料</h3><div class="lb-card-head">${image(ui,role,'cover','朋友圈背景图')}${image(ui,role,'avatar','头像')}${identity}</div><div class="pt-field-grid">${rendered.name}${rendered.wechatId}</div></section>
+      <section class="pt-settings-group pt-basics"><h3 class="pt-group-title">基础资料</h3><div class="lb-card-head">${image(ui,role,'cover','朋友圈背景图')}${image(ui,role,'avatar','头像')}${identity}</div><div class="pt-field-grid">${rendered.name}${rendered.wechatId}</div>
+      ${role.rolePersonaId?'':`<button type="button" class="lb-persona-link" data-role-prompt>填写人设或绑定人设卡 ›</button>
+      <button type="button" class="lb-persona-link" data-persona-library>前往设定仓库 ›</button>
+      <p class="page-note">在人设卡中设置音色、城市和参考图，绑定后由好友使用。</p>`}</section>
       <section class="pt-settings-group pt-friend-voice"><h3 class="pt-group-title">语音与天气</h3>${rendered.voiceMode}${rendered.region}</section>
       <section class="pt-settings-group"><h3 class="pt-group-title">签名与拍一拍</h3><div class="pt-habits">${rendered.bio}${rendered.patText}</div></section>
       </div></section>`;
   }
 
-  function bind(root,ui,role) {
+  function bind(root,ui,role,reload) {
     const edit=root.querySelector('[data-edit-persona]');
     if(edit)edit.onclick=()=>P().showView('role-persona-detail',role.rolePersonaId);
+    const prompt=root.querySelector('[data-role-prompt]'),library=root.querySelector('[data-persona-library]');
+    if(prompt)prompt.onclick=()=>window.PipiPersonas.editRolePrompt(role.id,reload);
+    if(library)library.onclick=()=>P().showView('role-personas');
     const pat=root.querySelector('[data-life-field="patText"]'),clear=root.querySelector('[data-clear-pat]');
     function updatePat(){
       const name=patName(ui,role);

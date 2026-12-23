@@ -8,13 +8,18 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
   const esc = value => P().esc(value);
   const safeMedia = value => (/^\/api\/media\/[a-f\d]{32,64}\.(png|jpg|jpeg|webp|gif)$/i.test(String(value||'').trim()) || /^data:image\/(png|jpeg|webp|gif);base64,/i.test(String(value||'').trim())) ? String(value).trim() : '';
   const ui = {
-    config:null, configRevision:null, readOnEntry:false, loading:null, sourceId:'pipi',
+    config:null, configRevision:null, readOnEntry:false, loading:null, sourceId:'pipi', moduleDrafts:{},
     typing:new Set(), activity:new Map(), events:null, started:false, syncing:false, resync:false,connected:false,lastEventAt:0,syncFailed:false,
     memTab:'cards', memStatus:'active', memQuery:'', memCache:new Map(), memLoading:new Map(), memExpanded:new Set(),
     memRecallResults:new Map(), lifeMemoryViews:new Map(), lifeStickerEditing:new Set(), importState:null, scheduleSaving:false, voiceSaving:false, outreachSaving:false
   };
   const names = new Set(['engine-home','providers','engine-usage','engine-functions','engine-module','role-stickers','role-reminders','role-references','role-schedule','memories']);
-  const scheduleDraftKey='pipi.schedule-parameters-draft';
+  const moduleDraft=id=>({...ui.moduleDrafts[id]});
+  const hasModuleDraft=id=>Object.keys(moduleDraft(id)).length>0;
+  const discardModuleDraft=id=>{delete ui.moduleDrafts[id];};
+  try{
+    for(const key of ['pipi.voice-settings-draft','pipi.outreach-settings-draft','pipi.schedule-parameters-draft'])sessionStorage.removeItem(key);
+  }catch{}
   const scheduleFields=[
     {key:'boundary',label:'日程换日时间',type:'time',hint:'按屁屁机设置的时区。格式如 07:00。'},
     {key:'routineJitterMinutes',label:'起床和入睡浮动',unit:'分钟',hint:'每天略有变化，填 0 则不浮动。'},
@@ -26,8 +31,7 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
   const toScheduleInput=(key,value)=>key==='chatChangeEnabled'?value:String(key==='surpriseProbability'?Math.round(value*100):value);
   const readSessionJson=key=>{try{return JSON.parse(sessionStorage.getItem(key)||'{}')||{};}catch{return {};}};
   const writeSessionJson=(key,value)=>{try{sessionStorage.setItem(key,JSON.stringify(value));}catch{}};
-  const removeSessionKey=key=>{try{sessionStorage.removeItem(key);}catch{}};
-  const getScheduleDraft=()=>readSessionJson(scheduleDraftKey);
+  const getScheduleDraft=()=>moduleDraft('schedule');
   const moduleChoices = (_id,setting) => setting.options;
   const MEM_TYPE_LABELS = {FACT:'个人事实',PREFERENCE:'喜好忌口',EVENT:'重要经历',RELATIONSHIP:'关系点滴',PLAN:'约定计划',GENERAL:'共同记忆'};
   const MEMORY_PAGE_SIZE = 20;
@@ -198,7 +202,7 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
     voice:{
       title:'发语音',desc:'聊天时用声音回复你',tone:'teal',
       icon:'<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/>',
-      intro:'开启后，可在好友的「好友配置 → 发语音」中启用，语音音色自动使用人设卡里的配置。'
+      intro:'开启后，可在「好友配置 → 基础配置 → 启用语音」中为好友开启，语音音色自动使用人设卡里的配置。'
     },
     selfie:{
       title:'拍照与自拍',desc:'结合穿搭与场景拍生活照、发圈配图',tone:'rose',
@@ -344,15 +348,8 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
     }
     return field(setting.label,setting.key,value,type==='textarea'||type==='longtext'?'textarea':'text',setting.hint);
   }
-  const voiceDraftKey='pipi.voice-settings-draft';
-  const voiceDraft=()=>readSessionJson(voiceDraftKey);
-  const outreachDraftKey='pipi.outreach-settings-draft';
-  function outreachDraft(){
-    const draft=readSessionJson(outreachDraftKey);
-    delete draft.mode;
-    delete draft.enabled;
-    return draft;
-  }
+  const voiceDraft=()=>moduleDraft('voice');
+  const outreachDraft=()=>moduleDraft('outreach');
   const currentVoiceModel=()=>window.PipiModels.ttsModels(ui.config).find(model=>model.id===state().settings.ai.assign.tts);
   function fnSwitchRow(label,hint,name,checked){
     if(P().isPaired?.()&&name==='autoExtract')hint='本机聊天后整理，服务器后台整理设置未同步';
@@ -586,7 +583,7 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
       const draft=outreachDraft();
       if(val===(typeof saved==='boolean'?saved:String(saved)))delete draft[name];
       else draft[name]=val;
-      writeSessionJson(outreachDraftKey,draft);
+      ui.moduleDrafts.outreach=draft;
       button.disabled=!Object.keys(draft).length;
     };
     for(const btn of form.querySelectorAll('[data-fn-presets="outreach"] [data-fn-preset]'))btn.onclick=()=>{
@@ -614,7 +611,7 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
         button.disabled=true;
         try{
           const result=await P().api('/api/engine/modules',{id:'outreach',values});
-          removeSessionKey(outreachDraftKey);
+          discardModuleDraft('outreach');
           if(ui.config)Object.assign(ui.config.settings.outreach,result.state.settings.modules.outreach);
           P().setState(result.state);
           P().toast('设置已保存');
@@ -654,7 +651,7 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
       const input=event.target,value=input.type==='checkbox'?input.checked:input.value,draft=getScheduleDraft();
       if(value===toScheduleInput(input.name,ui.config.settings.schedule[input.name]))delete draft[input.name];
       else draft[input.name]=value;
-      writeSessionJson(scheduleDraftKey,draft);
+      ui.moduleDrafts.schedule=draft;
       button.disabled=!Object.keys(draft).length;
     };
     form.onsubmit=event=>{
@@ -672,7 +669,7 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
           const result=await P().api('/api/engine/modules',{id:'schedule',values});
           P().setState(result.state);
           Object.assign(ui.config.settings.schedule,values);
-          removeSessionKey(scheduleDraftKey);
+          discardModuleDraft('schedule');
           P().toast('设置已保存');
         }finally{
           ui.scheduleSaving=false;
@@ -1115,7 +1112,9 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
 
   function bindVoiceSettings(form){
     form.elements.enabled.onchange=()=>{
-      writeSessionJson(voiceDraftKey,{enabled:form.elements.enabled.checked});
+      const enabled=form.elements.enabled.checked;
+      if(enabled===state().voiceAvailability.enabled)discardModuleDraft('voice');
+      else ui.moduleDrafts.voice={enabled};
     };
     form.onsubmit=event=>{
       event.preventDefault();
@@ -1127,7 +1126,7 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
       task(async()=>{
         try{
           const result=await P().api('/api/engine/modules',{id:'voice',values});
-          removeSessionKey(voiceDraftKey);
+          discardModuleDraft('voice');
           if(ui.config)acceptConfig(result);
           P().toast('设置已保存');
         }finally{
@@ -1912,7 +1911,7 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
   function pause(){
     if(ui.events&&!kicked)peerChannel?.postMessage('left');
     leavePeer();stopWatchdog();feedWanted=false;setReconnecting(false);feedGeneration++;stopPendingWatch();clearTimeout(reconnectTimer);reconnectTimer=null;reconnectAttempt=0;syncRun=null;ui.syncing=false;ui.resync=false;ui.events?.close();ui.events=null;ui.connected=false;ui.lastEventAt=0;ui.started=false;ui.typing.clear();roleProgress.clear();P()?.updateTyping(undefined,false,null);window.PipiPageState?.setFeedHealthy(false);window.WaterdropChat?.setConnected(false);}
-  function stop() {pause();kicked=false;limitedUntil=0;window.PipiEngine?.clearListCache?.();ui.syncFailed=false;ui.config=null;ui.configRevision=null;ui.readOnEntry=false;ui.loading=null;ui.typing.clear();P()?.updateTyping(undefined,false,null);window.PipiReminders?.reset();ui.memCache.clear();ui.memLoading.clear();ui.memExpanded.clear();ui.memRecallResults.clear();ui.lifeMemoryViews.clear();ui.lifeStickerEditing.clear();ui.memQuery='';ui.importState=null;ui.activity.clear();removeSessionKey(scheduleDraftKey);removeSessionKey(voiceDraftKey);removeSessionKey(outreachDraftKey);window.PipiUsage?.reset();window.PipiSchedule?.reset();window.PipiModels?.reset();}
+  function stop() {pause();kicked=false;limitedUntil=0;window.PipiEngine?.clearListCache?.();ui.syncFailed=false;ui.config=null;ui.configRevision=null;ui.readOnEntry=false;ui.loading=null;ui.typing.clear();P()?.updateTyping(undefined,false,null);window.PipiReminders?.reset();ui.memCache.clear();ui.memLoading.clear();ui.memExpanded.clear();ui.memRecallResults.clear();ui.lifeMemoryViews.clear();ui.lifeStickerEditing.clear();ui.memQuery='';ui.importState=null;ui.activity.clear();ui.moduleDrafts={};window.PipiUsage?.reset();window.PipiSchedule?.reset();window.PipiModels?.reset();}
   let activityStamp=0;
   function reportActivity(roleId,active){
     if(P().isReadOnly?.())return;
@@ -1926,5 +1925,5 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
   function activity(roleId){reportActivity(roleId,true);}
   function resetActivity(roleId){ui.activity.delete(roleId);}
   function stopActivity(roleId){reportActivity(roleId,false);}
-  window.PipiEngine={deviceLimit:()=>kicked,rejoin,voiceList,modelMetadata,clearMetadata,clearListCache,render,bind,openSettings,pickTimezone,timezoneLabel:value=>timezoneLabel(value||defaultTimezone),renderRoleLibrary,bindRoleLibrary,renderRoleReferences,bindReferences,start,stop,pause,configureFeed,probeFeed,feedVisibility,connectionHealthy,recoverStaleFeed,syncState:sync,watchPending,reconnecting:()=>Boolean(ui.reconnecting),sseReadyState:()=>[0,1,2].includes(ui.events?.readyState)?ui.events.readyState:null,synced:()=>{ui.syncFailed=false;},activity,resetActivity,stopActivity,saveModels:saveAI,acceptConfig,newModel,editModel,setChatProgress,isWaiting:roleId=>Boolean(roleProgress.get(roleId)?.waitingId),isTyping:roleId=>ui.typing.has(roleId),serviceReady,refreshConfig:load,invalidateJobs:roleId=>window.PipiReminders.invalidate(roleId)};
+  window.PipiEngine={hasModuleDraft,discardModuleDraft,deviceLimit:()=>kicked,rejoin,voiceList,modelMetadata,clearMetadata,clearListCache,render,bind,openSettings,pickTimezone,timezoneLabel:value=>timezoneLabel(value||defaultTimezone),renderRoleLibrary,bindRoleLibrary,renderRoleReferences,bindReferences,start,stop,pause,configureFeed,probeFeed,feedVisibility,connectionHealthy,recoverStaleFeed,syncState:sync,watchPending,reconnecting:()=>Boolean(ui.reconnecting),sseReadyState:()=>[0,1,2].includes(ui.events?.readyState)?ui.events.readyState:null,synced:()=>{ui.syncFailed=false;},activity,resetActivity,stopActivity,saveModels:saveAI,acceptConfig,newModel,editModel,setChatProgress,isWaiting:roleId=>Boolean(roleProgress.get(roleId)?.waitingId),isTyping:roleId=>ui.typing.has(roleId),serviceReady,refreshConfig:load,invalidateJobs:roleId=>window.PipiReminders.invalidate(roleId)};
 })();

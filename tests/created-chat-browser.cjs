@@ -53,8 +53,8 @@ test('创建好友后进入聊天，按钮、历史、安卓返回和跟手侧�
       await page.fill('#overlay [name=name]','通讯录新朋友');
       await click('#overlay .modal-submit');
     }else{
-      // The current navigation places the library under Discover.
-      await tab('me');await tab('discover');await click('#view [data-action=role-personas]');
+      // The library lives under Me.
+      await tab('me');await click('#view [data-action=role-personas]');
       await route('role-personas');
       if(source==='card'){
         assert.equal(before.length,0);

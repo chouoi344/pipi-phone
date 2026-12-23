@@ -234,7 +234,8 @@ async function run() {
   await new Promise(resolve => provider.listen(0, '127.0.0.1', resolve));
   const modelOrigin = 'http://127.0.0.1:' + provider.address().port;
   process.env.ALLOWED_HOSTS = 'pipi-webview.test'; // Maps to loopback in this browser only.
-  process.env.ALLOW_PRIVATE_PROVIDERS = '1'; // Only the loopback test provider is allowlisted below.
+  // This browser check runs outside node --test. Allow only the fixture's bound host and port.
+  process.env.PIPI_PROVIDER_HOSTS = new URL(modelOrigin).host;
   state.settings.ai.sources.push({id: 'fixture', name: 'Local', baseUrl: modelOrigin + '/v1', key: 'local', builtin: false});
   state.settings.ai.models.push({id: 'fixture-chat', sourceId: 'fixture', model: 'fixture', kind: 'chat', capabilities: ['text']});
   state.settings.ai.assign.chat = 'fixture-chat';

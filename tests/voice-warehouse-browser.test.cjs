@@ -206,7 +206,12 @@ test('上线回归：新建和编辑人设的草稿经管理音色仓库返回�
 });
 
 test('上线回归：我页的水滴和月白设定仓库图标、裸建好友绑定及名片复制降级', async t => {
-  const {page,personaId,errors}=await startFixture(t,seed=>{
+  let personaId,occupiedId,ownerId;
+  const {page,errors}=await startFixture(t,seed=>{
+    const owner=seed.roles.find(r=>r.rolePersonaId);
+    ownerId=owner.id;occupiedId=owner.rolePersonaId;
+    S.apply(seed,'rolePersona.save',{name:'林秋',prompt:'在杭州画画。',city:'杭州'});
+    personaId=seed.rolePersonas.find(item=>item.name==='林秋').id;
     S.apply(seed,'role.save',{name:'未绑定测试好友',wechatId:'pipi_fixture',outreachEnabled:false,momentsAutoEnabled:false});
     require('../lib/engine/registry.cjs').apply(seed,'actions',{allowImages:false});
   });
@@ -240,12 +245,18 @@ test('上线回归：我页的水滴和月白设定仓库图标、裸建好友�
   await page.getByText(/未填写城市。请先绑定人设卡/).waitFor();
   assert.equal(await page.locator('#view [data-role-prompt],#view [data-persona-library]').count(),0);
   await page.evaluate(()=>Pipi.showView('role-personas'));
+  await page.locator('#view [data-rp-action=bind][data-id="'+occupiedId+'"]').click();
+  await page.locator('#overlay [name=roleIds][value="'+ownerId+'"]:checked').waitFor({state:'attached'});
+  assert.equal(await page.locator('#overlay [name=roleIds][value="'+roleId+'"]').count(),0);
+  await page.locator('#overlay .modal-submit').click();
+  await page.locator('#overlay [name=roleIds]').first().waitFor({state:'detached'});
   await page.locator('#view [data-rp-action=bind][data-id="'+personaId+'"]').click();
   await page.locator('#overlay [name=roleIds][value="'+roleId+'"]').check();
   await page.locator('#overlay .modal-submit').click();
   await page.waitForFunction(([roleId,id])=>Pipi.getState().roles.find(r=>r.id===roleId)?.rolePersonaId===id,[roleId,personaId]);
   await page.evaluate(roleId=>Pipi.showView('role-config',roleId),roleId);
   await page.locator('#view [data-edit-persona]').waitFor();
+  assert.equal(await page.evaluate(id=>Pipi.getState().roles.find(r=>r.id===id).rolePersonaId,ownerId),occupiedId);
   assert.equal(await page.evaluate(id=>Pipi.getState().roles.find(item=>item.id===id).rolePersonaId,roleId),personaId);
   assert.equal(await page.getByText(/未填写城市。/).count(),0);
   await page.locator('#view [data-edit-persona]').click();
@@ -260,7 +271,7 @@ test('上线回归：我页的水滴和月白设定仓库图标、裸建好友�
     ClassicEntries.open('coming-contact-card',{route:{name:'role',arg:roleId},state:Pipi.getState()});
   },roleId);
   await page.locator('#overlay [data-entry-copy]').click();
-  assert.match(await page.evaluate(()=>window.copiedCard),/姓名：林夏/);
+  assert.match(await page.evaluate(()=>window.copiedCard),/姓名：林秋/);
   await page.locator('.classic-entry-status').filter({hasText:'名片已复制'}).waitFor();
   assert.deepEqual(errors,[]);
 });

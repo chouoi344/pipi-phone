@@ -11,7 +11,8 @@ const vm=require('node:vm');
 const source=fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8');
 const engineSource=fs.readFileSync(path.join(__dirname,'../public/engine-ui.js'),'utf8');
 function productFunction(name){
-  if(['renderMessageQuote','selectMessageRange','messageMenu','forwardEntries','renderForwardEntries','bindForwardDetails','openForwardDetails'].includes(name))return appFunction(name,'chat-actions');
+  if(name==='messageMenu')return appFunction('retryableReply','chat-actions')+appFunction(name,'chat-actions');
+  if(['renderMessageQuote','selectMessageRange','forwardEntries','renderForwardEntries','bindForwardDetails','openForwardDetails'].includes(name))return appFunction(name,'chat-actions');
   if(['transcribeMessage','renderVoiceTranscript'].includes(name))return appFunction(name,'voice-session');
   if(['currentMediaMessage','lightbox'].includes(name))return appFunction(name,'media-upload');
   const match=new RegExp('^  (?:async )?function '+name+'\\(','m').exec(source);assert.ok(match,name);
@@ -138,6 +139,12 @@ function menuLabels(message,{expanded=false,playing=false}={}){
   const anchor={isConnected:true,closest:()=>null,getBoundingClientRect:()=>({left:0,top:200,bottom:250,width:100})},menu={isConnected:true,style:{setProperty(){}},dataset:{},scrollHeight:40,clientHeight:40,getBoundingClientRect:()=>({height:40}),querySelector:()=>({focus(){}})},button={};
   const scope=vm.createContext({message,anchor,menu,button,expanded,playing});linkAppDependencies(scope);vm.runInContext(`const transcriptViews=new Map([[message.id,{expanded}]]),speechSession=playing?{id:message.id,voice:true}:null;const window={addEventListener(){},removeEventListener(){}};const state={messages:[message]},icons={},route={name:'chat'},overlay={innerHTML:'',querySelector:selector=>selector==='.bubble-menu'?menu:button,querySelectorAll:()=>[]},document={querySelector:()=>({getBoundingClientRect:()=>({width:390,height:844,left:0,top:0})})};let modalReturnFocus=null,modalOpen=false,pressActive=false;const bubbleMenuIcons={};function esc(v){return String(v);}function trackModalHistory(){}function measureSafeInsets(){return {top:47,bottom:34,left:0,right:0};}function closeModal(){}${productFunction('messageMenu')}messageMenu(message.id,anchor);globalThis.html=overlay.innerHTML;`,scope);return [...scope.html.matchAll(/data-bubble-action="\d+"><svg[^>]*><\/svg><span>([^<]+)</g)].map(match=>match[1]);
 }
+test('retry remains available for failed or stopped replies but not for a delivered reply',()=>{
+  const sent={id:'sent',sender:'user',type:'text',status:'sent',createdAt:Date.now(),content:'在吗'};
+  assert.ok(!menuLabels(sent).includes('重试回复'));
+  assert.ok(menuLabels({...sent,status:'error'}).includes('重试回复'));
+  assert.ok(menuLabels({...sent,replyStopped:true}).includes('重试回复'));
+});
 test('voice and payment menus never copy internal audio or transaction values',()=>{
   const now=Date.now();for(const type of ['voice','transfer','redpacket']){const labels=menuLabels({id:type,type,sender:'user',status:'sent',createdAt:now,content:'internal-value',meta:{audio:'stored'}});assert.ok(!labels.includes('复制'));if(type==='voice'){assert.ok(labels.includes('转文字'));assert.ok(labels.includes('收藏'));}else{assert.ok(!labels.includes('收藏'));assert.ok(!labels.includes('转发'));}}
 });

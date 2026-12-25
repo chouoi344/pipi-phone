@@ -47,7 +47,7 @@
     if(storage===undefined)try{storage=root.localStorage;}catch{}
     let state='checking',reason='boot',failures=0,active=true,generation=0,attempt=null,retryTimer=null,retryAt=null,persistent=Boolean(storage);
     const counted=new WeakSet();
-    let logs=[],offlineEpoch=0,lastSuccess=null;
+    let logs=[],offlineEpoch=0,lastSuccess=null,rateUntil=0;
     function clean(type,detail={},previous){
       const error=detail.error||{},name=tag(error.name||detail.errorName,names,detail.error||detail.message?'Error':undefined),code=tag(error.code||detail.errorCode,codes,undefined);
       let sse=null;try{sse=getSseReadyState();}catch{}
@@ -82,7 +82,7 @@
     }
     function setOnline(why='confirmed'){
       if(!active)return false;
-      cancelPending();failures=0;transition('online',why);return true;
+      cancelPending();rateUntil=0;failures=0;transition('online',why);return true;
     }
     function schedule(why,delay){
       clearRetry();if(!active)return false;
@@ -108,7 +108,8 @@
       const current=()=>active&&attempt===job&&generation===job.generation;
       if(!current())return {reachable:false,stale:true};
       let deadline;
-      const timeout=new Promise((_,reject)=>{deadline=setTimer(()=>{job.timeoutError=Object.assign(new Error('探测超时'),{name:'TimeoutError',code:'PROBE_TIMEOUT'});reject(job.timeoutError);job.controller.abort();},20000);});
+      const wake=/^(?:visible|focus|pageshow|online|network-change|clock)$/.test(why);
+      const timeout=new Promise((_,reject)=>{deadline=setTimer(()=>{job.timeoutError=Object.assign(new Error('探测超时'),{name:'TimeoutError',code:'PROBE_TIMEOUT'});reject(job.timeoutError);job.controller.abort();},wake?4000:20000);});
       const race=promise=>Promise.race([promise,timeout,job.cancelled]);
       try{
         const response=await race(Promise.resolve().then(()=>send('/api/status',{method:'GET',credentials:'same-origin',cache:'no-store',signal:job.controller.signal})));
@@ -132,6 +133,13 @@
     }
     function probe(why='retry',{restart=false}={}){
       if(!active)return Promise.resolve({reachable:false,stale:true});
+      // A foreground signal may replace a stale connection, but hiding the
+      // page must not erase the server's Retry-After deadline.
+      const remaining=rateUntil-now();
+      if(remaining>0){
+        if(retryAt===null||retryAt>rateUntil)schedule('rate-limit',remaining);
+        return Promise.resolve({reachable:false,skipped:true});
+      }
       if(attempt&&!restart)return attempt.promise;
       if(restart)cancelPending();else clearRetry();
       const job={controller:new Controller(),generation};job.cancelled=new Promise((_,reject)=>{job.cancel=reject;});job.cancelled.catch(()=>{});
@@ -166,9 +174,11 @@
     }
     function retryLater(why,delay){
       if(!active)return false;cancelPending();record('retry',{reason:why});
-      return schedule(why,Number.isFinite(delay)?Math.max(0,delay):1000);
+      const wait=Number.isFinite(delay)?Math.max(0,delay):1000;
+      if(why==='rate-limit')rateUntil=now()+wait;
+      return schedule(why,Math.max(wait,rateUntil-now()));
     }
-    function pause(why='pause'){active=false;lastSuccess=null;cancelPending();record(why,{reason:why});changed();}
+    function pause(why='pause'){active=false;lastSuccess=null;if(why==='stop')rateUntil=0;cancelPending();record(why,{reason:why});changed();}
     function resume(){if(!active){active=true;record('resume',{reason:'resume'});changed();}}
     return {getState,get offlineEpoch(){return offlineEpoch;},setOnline,response,failure,hint,probe,retryLater,pause,stop:()=>pause('stop'),resume,record,diagnostics:()=>logs.map(entry=>({...entry})),clearDiagnostics:()=>{logs=[];return persist();},get persistent(){return persistent;}};
   }

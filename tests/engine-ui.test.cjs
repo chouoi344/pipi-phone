@@ -505,7 +505,7 @@ test('engine UI: timezone opens directly, saves on selection and leaves the exis
 function productFunction(name){const match=new RegExp('^  (?:async )?function '+name+'\\(','m').exec(app);assert.ok(match,name);const end=/\n  (?:async )?function /.exec(app.slice(match.index+match[0].length));return app.slice(match.index,match.index+match[0].length+end.index);}
 test('engine UI: three sends can be accepted concurrently while the composer keeps the new unsent draft',async()=>{
   const pending=[],requests=[],activityResets=[];
-  const context=vm.createContext({authEpoch:1,sessionWritable:()=>true,crypto:require('node:crypto').webcrypto,console,pending,requests,window:{PipiEngine:{stopActivity:id=>activityResets.push(id)}}});
+  const context=vm.createContext({authEpoch:1,sessionWritable:()=>true,crypto:require('node:crypto').webcrypto,console,pending,requests,window:{PipiEngine:{resetActivity:id=>activityResets.push(id),stopActivity:()=>assert.fail('发送正文不另报停止输入')}}});
   require('./fixtures/app-source.cjs').installChatFixture(context);
   require('./fixtures/app-source.cjs').installOutboxFixture(context);
   vm.runInContext(`let imageVariants=false,composeImageMeta=null,composeComposing=false,recordingSession=null,composeText='第一条',composeImage='',composeStickerId='',quoteId='',route={name:'chat',arg:'alice'},panel='',forceBottomRole='',composerSelection={};const drafts=new Map(),composerHistories=new Map(),failedSends=new Map(),chatScrolls=new Map();function roleById(id){return {id};}function updateComposer(){}function receiveState(){}function toast(){}function refresh(){}function api(path,body){requests.push({path,body});return new Promise(resolve=>pending.push(()=>resolve({state:{revision:requests.length}})));}
@@ -986,11 +986,21 @@ test('fresh foreground sync interrupts old network work and rejects its late res
  const fresh=f.engine.syncState({fresh:true});await fresh;assert.equal(aborts,1);assert.equal(resumes,1);assert.equal(f.state.revision,5);release({state:{...f.state,revision:999}});await turn();assert.equal(f.state.revision,5);f.engine.stop();
 });
 
+function trackProviderUrl(f){
+  const protocols=f.window.PipiModelProtocols;
+  let url;
+  f.window.PipiModelProtocols={...protocols,preview(options){
+    const result=protocols.preview(options);
+    url=result.url;
+    return result;
+  }};
+  return ()=>url;
+}
 for(const [kind,source,options,expected] of [
   ['image',{template:'openrouter'},{model:'provider/picture',imageProtocol:'chat-image'},'/chat/completions'],
   ['tts',{template:'custom-http'},{model:'voice-model',protocol:'custom-http',voice:'demo',extraBody:{path:'voice/read'}},'/voice/read'],
   ['chat',{protocol:'gemini-native'},{model:'gemini-test-real',extraBody:{stream:false}},'/models/gemini-test-real:generateContent']
-])test('实际请求预览逐字匹配本机 HTTP '+kind,async t=>{
+])test('地址计算匹配本机 HTTP，仓库不展示实际请求 '+kind,async t=>{
   const paths=[],server=require('node:http').createServer((req,res)=>{
     paths.push(req.url);req.resume();
     if(kind==='tts'){res.setHeader('Content-Type','audio/wav');return res.end(fs.readFileSync(path.join(__dirname,'../lib/engine/assets/model-test.wav')));}
@@ -1005,7 +1015,7 @@ for(const [kind,source,options,expected] of [
   Object.assign(ai.sources[1],source,{baseUrl,kind});
   ai.models=[modelEntry('current',{kind,...options})];ai.assign[kind]='current';
   await f.engine.refreshConfig();
-  const card=providerCardHarness(f,kind);
+  const preview=trackProviderUrl(f),card=providerCardHarness(f,kind);
   const state=require('../lib/state.cjs').initial(),M=require('../lib/engine/models.cjs'),providers=require('../lib/providers.cjs');
   const draft=M.sanitize(M.migrate(state));draft.sources.push({...ai.sources[1],key:'fixture'});
   draft.models=ai.models;draft.assign[kind]='current';if(kind==='chat')draft.assign.chatSelections=['current'];
@@ -1017,9 +1027,10 @@ for(const [kind,source,options,expected] of [
     await M.call(state,{messages:[{role:'user',content:'测试'}]});
   }
   assert.deepEqual(paths,['/v1'+expected]);
-  assert.equal(card.html.match(/provider-url-preview.*?<code>(.*?)<\/code>/)?.[1],'http://'+host+paths[0]);
+  assert.equal(preview(),'http://'+host+paths[0]);
+  assert.doesNotMatch(card.html,/实际请求|provider-url-preview/);
 });
-test('编辑、新增、停用时实时刷新已展开的实际请求，目录前后端同用最长超时',async()=>{
+test('编辑、新增、停用时地址检查仍按当前型号计算，目录前后端同用最长超时',async()=>{
   const f=await fixture(),ai=f.config.ai;
   ai.sources[1].protocol='gemini-native';
   ai.models=[modelEntry('first'),modelEntry('later'),modelEntry('voice',{kind:'tts',timeoutSeconds:600})];
@@ -1027,7 +1038,7 @@ test('编辑、新增、停用时实时刷新已展开的实际请求，目录�
   let options;
   const api=f.P.api;
   f.P.api=(route,body,...rest)=>{if(route.endsWith('/list'))options=rest.at(-1);return api(route,body,...rest);};
-  const card=providerCardHarness(f),preview=()=>card.controls.get('[data-provider-preview]').innerHTML;
+  const preview=trackProviderUrl(f),card=providerCardHarness(f);
   await card.action({cardModelEdit:'later'});
   await card.editor.current.save(chatModelForm({model:'edited',extraBody:'{"stream":false}'}));
   assert.match(preview(),/edited:generateContent/);
@@ -1035,6 +1046,7 @@ test('编辑、新增、停用时实时刷新已展开的实际请求，目录�
   await card.fetch();assert.equal(options.timeoutSeconds,600);
   assert.equal(f.calls.find(c=>c.route.endsWith('/list')).body.timeoutSeconds,600);
   await card.addCandidate('gpt-4.1');assert.match(preview(),/gpt-4\.1:streamGenerateContent/);
+  assert.ok(card.controls.get('[data-provider-preview]').hidden);
   card.input('baseUrl','https://another.invalid/v1');assert.equal(card.form.elements.key.placeholder,'请填入新地址的 API Key');
   card.input('baseUrl','https://saved.invalid/v1');assert.equal(card.form.elements.key.placeholder,'已保存，留空保留');
 });

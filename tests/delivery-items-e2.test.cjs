@@ -50,9 +50,10 @@ test('single successful voice preserves different text, removes an equivalent se
 
 test('failed voice unlocks the original text positions instead of moving the first sentence after the second',async t=>{
   const f=fixture(t);t.mock.method(Providers,'speak',async()=>{throw Error('isolated TTS unavailable');});
-  f.responses([{content:'我在这里。\n另外一句。',tool_calls:[tool('send_voice',{text:'我在这儿啊。'})]},{content:'稍后再聊。'}]);
+  f.responses([{content:'我在这里。\n另外一句。',tool_calls:[tool('send_voice',{text:'我在这儿啊。'})]},{content:'这次得打字了。'}]);
   f.send('说点话');await until(()=>!f.runtime.isBusy(f.roleId));
-  assert.deepEqual(shown(f).map(message=>message.content),['我在这里。','另外一句。']);assert.equal(shown(f).some(message=>message.type==='voice'),false);assert.equal(f.requests.length,1);
+  await until(()=>!f.runtime.backgroundBusy);
+  assert.deepEqual(shown(f).map(message=>message.content),['我在这里。','另外一句。','这次得打字了。']);assert.equal(shown(f).some(message=>message.type==='voice'),false);assert.equal(f.requests.length,2);
 });
 
 test('deduplication keeps paragraph/code/quotation bytes and never removes changed numbers, negation or different objects',()=>{
@@ -61,12 +62,26 @@ test('deduplication keeps paragraph/code/quotation bytes and never removes chang
   for(const [text,voice]of [['我不想你。','我想你。'],['给你100元。','给你10元。'],['我今天想喝热绿茶。','我今天想喝热红茶。']])assert.equal(Text.uniqueText(text,[voice]),text);
 });
 
-test('emotional mode never exposes send_voice and synthesizes only after the full main reply, without a duplicate text bubble',async t=>{
-  const f=fixture(t,{mode:'emotional'});let modelFinished=false,speeches=0;
-  t.mock.method(Providers,'speak',async()=>{assert.equal(modelFinished,true);assert.equal(shown(f).length,0);speeches++;return audio;});
-  f.api.call=async(_state,request)=>{assert.ok(!request.tools.some(item=>item.function.name==='send_voice'));await request.prepareMessages(f.config,request.messages);modelFinished=true;return {message:{content:'晚安，抱抱你。'},model:f.config,modelId:f.config.id};};
-  f.send('我想你了，睡不着');await until(()=>!f.runtime.isBusy(f.roleId));
-  assert.equal(speeches,1);assert.deepEqual(shown(f).map(message=>[message.type,message.content]),[['voice','晚安，抱抱你。']]);
+test('旧情绪模式也只由角色选语音，文字中的情绪词和用户索要都不触发合成',async t=>{
+  const f=fixture(t,{mode:'emotional'}),speak=t.mock.method(Providers,'speak',async()=>audio);
+  f.responses([{content:'晚安，抱抱你。'},{content:'今天想打字。'}]);
+  for(const text of ['我想你了，睡不着','发条语音吧']){f.send(text);await until(()=>!f.runtime.isBusy(f.roleId));}
+  assert.equal(speak.mock.callCount(),0);
+  assert.deepEqual(shown(f).map(m=>[m.type,m.content]),[['text','晚安，抱抱你。'],['text','今天想打字。']]);
+  assert.equal(f.requests.length,2);
+  for(const req of f.requests){
+    const def=req.tools.find(t=>t.function.name==='send_voice')?.function;
+    assert.ok(def);assert.doesNotMatch(def.description,/开心|撒娇|开会|晚安|安慰|忙碌|难过|温柔|做饭|亲密/);
+  }
+});
+
+test('老设置收到角色的语音选择直接发送原话，没有预告、追问或额外聊天请求',async t=>{
+  const f=fixture(t,{mode:'emotional'}),speak=t.mock.method(Providers,'speak',async()=>audio);
+  f.responses([{content:null,tool_calls:[tool('send_voice',{text:'十三号站台。',emotion:'平静'})]}]);
+  f.send('在哪儿？');await until(()=>!f.runtime.isBusy(f.roleId));
+  assert.deepEqual(shown(f).map(m=>[m.type,m.content]),[['voice','十三号站台。']]);
+  assert.equal(f.requests.length,1);assert.equal(speak.mock.callCount(),1);
+  assert.equal(speak.mock.calls[0].arguments[2].emotion,'平静');
 });
 
 test('ordinary technical content in emotional mode remains text without requesting TTS',async t=>{
@@ -161,10 +176,11 @@ test('B07 B12 missing receipts cannot claim delivery, failed speech emits only t
   assert.match(JSON.stringify(f.requests[1].messages.at(-1)),/这句话没有发给对方/);
   assert.equal(E.data(f.state()).actions.length,0);
   const before=shown(f).length;
-  f.responses([{content:'',tool_calls:[tool('send_voice',{text:'[轻笑]（点头）明天见！'})]}]);
+  f.responses([{content:'',tool_calls:[tool('send_voice',{text:'[轻笑]（点头）明天见！'})]},{content:'音频没发成。'}]);
   f.send('说晚安');await until(()=>!f.runtime.isBusy(f.roleId));
-  assert.deepEqual(shown(f).slice(before).map(m=>[m.type,m.content]),[['text','明天见！']]);
-  assert.equal(f.requests.length,3);
+  await until(()=>!f.runtime.backgroundBusy);
+  assert.deepEqual(shown(f).slice(before).map(m=>[m.type,m.content]),[['text','明天见！'],['text','音频没发成。']]);
+  assert.equal(f.requests.length,4);
 });
 test('B24 a lone negative sticker tag does not select a happy sticker or produce an empty response',async t=>{
   const f=fixture(t);sticker(f);
@@ -206,4 +222,54 @@ test('B07 revoking photos after album enqueue rejects delivery and never records
   assert.ok(!shown(f).some(m=>m.type==='image'||m.content.includes('照片已发')));
   const receipt=H.messages(f.state(),target).find(row=>row.role==='tool');
   assert.equal(JSON.parse(receipt.content).ok,false);
+});
+
+for(const claim of ['发了。','给你发过去了。','照片已发。','发了。你看看。'])test('A8 没有发照片时不能把确认当成真实动作 '+claim,async t=>{
+  const f=fixture(t);
+  f.responses([{content:claim},{content:'还没发呢。'}]);
+  f.send('给我发一张照片。');await until(()=>!f.runtime.backgroundBusy&&!f.runtime.isBusy(f.roleId));
+  assert.ok(!shown(f).some(m=>m.content.includes('发了')||m.content.includes('发过去了')||m.content.includes('已发')));
+  assert.equal(E.data(f.state()).actions.length,0);
+  if(claim!=='发了。你看看。'){
+    assert.equal(f.requests.length,2);assert.equal(shown(f)[0].content,'还没发呢。');
+    assert.deepEqual(f.requests[1].tools,[]);
+  }
+});
+test('A8 纠正一次仍然谎称已发或者要求重新拍照都不能重新操作',async t=>{
+  for(const second of [{content:'发了。'},{content:'已发。',tool_calls:[tool('send_photo',{mode:'scene',description:'不要拍'})]}]){
+    const f=fixture(t);f.responses([{content:'照片已发。'},second]);
+    f.send('给我发张照片。');await until(()=>!f.runtime.isBusy(f.roleId));
+    assert.deepEqual(shown(f),[]);assert.equal(f.requests.length,2);assert.deepEqual(E.data(f.state()).actions,[]);
+  }
+});
+test('A8 普通引用、文件、问句和否定不触发额外生成',async t=>{
+  for(const [ask,answer] of [['怎么汇报？','可以说“发了”。'],['给我发语音吧','没发呢。'],['照片呢？','你是说已经发了？'],['上次邮件怎么样','发了。'],['给我发张照片。','我先给同事发了文件。']]){
+    const f=fixture(t);f.responses([{content:answer}]);f.send(ask);await until(()=>!f.runtime.isBusy(f.roleId));
+    assert.equal(f.requests.length,1);assert.equal(shown(f).map(m=>m.content).join(''),answer);
+  }
+});
+test('A8 语音合成失败保留原文，另一次只让角色说结果，不允许工具或者重复合成',async t=>{
+  const f=fixture(t);const speak=t.mock.method(Providers,'speak',async()=>{throw Error('private detail');});
+  f.responses([{content:'',tool_calls:[tool('send_voice',{text:'晚安。'})]},{content:'<think>不要显示</think>这回只好打字啦。'}]);
+  f.send('给我发个语音。');await until(()=>!f.runtime.isBusy(f.roleId)&&!f.runtime.backgroundBusy);
+  assert.deepEqual(shown(f).map(m=>m.content),['晚安。','这回只好打字啦。']);assert.equal(speak.mock.callCount(),1);
+  assert.equal(f.requests.length,2);assert.deepEqual(f.requests[1].tools,[]);assert.equal(f.requests[1].toolChoice,'none');
+  assert.match(f.requests[1].messages.at(-1).content,/语音.*文字/);assert.doesNotMatch(JSON.stringify(f.requests[1]),/private detail/);
+});
+test('A8 语音台词也不能承诺已发一张不存在的照片',async t=>{
+  const f=fixture(t);
+  const voice=t.mock.method(Providers,'speak',async()=>audio);
+  f.responses([{content:'',tool_calls:[tool('send_voice',{text:'[轻笑]照片已发。'})]},{content:'照片还没发呢。'}]);
+  f.send('给我发张照片。');await until(()=>!f.runtime.isBusy(f.roleId)&&!f.runtime.backgroundBusy);
+  assert.equal(voice.mock.callCount(),0);assert.deepEqual(shown(f).map(m=>m.content),['照片还没发呢。']);
+  assert.equal(f.requests.length,2);assert.deepEqual(f.requests.at(-1).tools,[]);
+});
+test('A8 语音失败同轮还有查询，直接复用已有回复，不再追加第三次请求',async t=>{
+  const f=fixture(t);
+  t.mock.method(Providers,'speak',async()=>{throw Error('音频故障模拟');});
+  f.responses([{content:'',tool_calls:[tool('send_voice',{text:'早安。'}),tool('select_message_targets',{action:'reply_quote'})]},
+    {content:'刚才语音没能发出去，先打字啦。'}]);
+  f.send('给我发语音。');await until(()=>!f.runtime.isBusy(f.roleId)&&!f.runtime.backgroundBusy);
+  assert.equal(f.requests.length,2);assert.match(JSON.stringify(f.requests[1].messages),/已改成普通文字/);
+  assert.deepEqual(shown(f).map(m=>m.content),['早安。','刚才语音没能发出去，先打字啦。']);
 });

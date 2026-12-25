@@ -6,4 +6,6 @@ function fixture(t,respond){
   t.mock.method(P,'request',async(c,url,{body})=>{requests.push(structuredClone(body));return {choices:[await respond(body,requests.length,c)]};});
   const call=(options={})=>M.call(s,{messages:[{role:'user',content:'你好'}],onUsage:r=>usage.push(r),...options});return {s,requests,usage,call};
 }
-module.exports={fixture};
+// Exercise the SSE decoder explicitly now that ordinary private replies use JSON.
+const streamingModelApi={...M,call:(state,options)=>M.call(state,{...options,stream:true})};
+module.exports={fixture,streamingModelApi};

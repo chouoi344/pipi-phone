@@ -15,7 +15,13 @@ test('missed promise explanation not present verbatim in reply is ignored',async
  assert.equal(item.status,'missed');assert.equal(item.note,'当时临时有事');
 });
 
-test('afterDeliver judges an unexplained missed promise even without a change trigger',async t=>{
+test('未解释的失约不会让普通寒暄反复请求判断，角色实际解释后仍可核对',async t=>{
  const {s,roleId}=fixture();s.messages=[{roleId,sender:'user',status:'sent',createdAt:Date.now(),content:'你好'}];s.settings.ai.sources=[{id:'fixture',name:'fixture',baseUrl:'https://fixture.invalid/v1',key:'fixture-key',builtin:false}];s.settings.ai.models=[{id:'fixture-model',sourceId:'fixture',model:'fixture',kind:'chat',capabilities:['text'],maxContextTokens:128000}];s.settings.ai.assign.chat='fixture-model';let judged=0;t.mock.method(global,'setTimeout',(fn)=>{queueMicrotask(fn);return {unref(){}};});
- const getState=()=>s;Schedule.hooks.afterDeliver({kind:'chat',text:'我今天还不错。',roleId,getState,now:()=>at,mutate:fn=>fn(s),runBackground:async work=>work({}),modelApi:{call:async()=>{judged++;return {message:{content:'{}'}};}}});await new Promise(resolve=>setImmediate(resolve));await Schedule.close(getState);assert.equal(judged,1);
+ const getState=()=>s;
+ const deliver=async text=>{
+  Schedule.hooks.afterDeliver({kind:'chat',text,roleId,getState,now:()=>at,mutate:fn=>fn(s),runBackground:async work=>work({}),modelApi:{call:async()=>{judged++;return {message:{content:'{}'}};}}});
+  await new Promise(resolve=>setImmediate(resolve));
+ };
+ await deliver('我今天还不错。');await deliver('早呀。');assert.equal(judged,0);
+ await deliver('昨天临时有事，没能赴约。');await Schedule.close(getState);assert.equal(judged,1);
 });

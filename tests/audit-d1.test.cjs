@@ -15,19 +15,23 @@ function backup(f){
 }
 
 const draft='用户想要安慰，我需要按冷淡人设回答。';
+// A7: no sentence surgery. An unbounded model directive cannot donate
+// the next line (or a sentence in the middle) as a verified reply.
 const obvious=[
- ['好的，我需要扮演一个冷漠的角色。用户想要安慰，我应保持简短。\n别硬撑。','别硬撑。'],
- ['I need to respond as the character. The user wants reassurance. I should avoid being overly warm.\nYou did fine.','You did fine.'],
- ['用户想要建议。I should respond in Mandarin and stay in character.\n去睡吧。','去睡吧。'],
- ['冬：我需要先分析用户意图，再按角色设定回复。\n冬：明天再说。','冬：明天再说。'],
- ['先回家吧。\n\n'+draft+'\n\n到了告诉我。','先回家吧。\n\n到了告诉我。'],
+ ['（内部草稿）'+draft+'\n正式回复：别硬撑。','别硬撑。'],
+ ['你先走。<think>'+draft+'</think>我会等。','你先走。我会等。'],
+ ['好的，我需要扮演一个冷漠的角色。用户想要安慰，我应保持简短。\n别硬撑。',''],
+ ['I need to respond as the character. The user wants reassurance. I should avoid being overly warm.\nYou did fine.',''],
+ ['用户想要建议。I should respond in Mandarin and stay in character.\n去睡吧。',''],
+ ['冬：我需要先分析用户意图，再按角色设定回复。\n冬：明天再说。',''],
+ ['先回家吧。\n\n'+draft+'\n\n到了告诉我。',''],
  ['好的，根据你的角色设定，我会用清冷的方式回答你：明早吧。','明早吧。'],
  ['【思考过程】先判断用户意图。\n【最终回复】休息一会儿。','休息一会儿。'],
  ['Reasoning: The user wants a short answer. I must obey the system role.\nFinal Answer: Sure.','Sure.'],
  ['# 角色设定\n角色设定：口吻清冷，允许心理活动描写。\n# 用户与关系\n用户身份：小林\n# 精简对话规范\n只输出角色对话。\n我会等。','我会等。'],
- ['你先走。'+draft+'我会等。','你先走。我会等。'],
+ ['你先走。'+draft+'我会等。',''],
  ['【思考】这是不能出现在屏幕上的内部草稿',''],
- ['用户想要拥抱。我需要扮演冷淡角色。你别','你别'],
+ ['用户想要拥抱。我需要扮演冷淡角色。你别',''],
  ['＜think＞我必须先理解用户的问题。＜/think＞月亮出来了。','月亮出来了。']
 ];
 const prose=[
@@ -305,8 +309,10 @@ test('D1 · 真实运行时的草稿错误、引用、截断状态和气泡',asy
 
 test('D1 · 在多行、同一行的英文及不同结构中保留公开回答',()=>{
   const preface='The user wants comfort. I should reply in character.';
-  assert.equal(R.dialogueText(preface+' You did fine.'),'You did fine.');
-  assert.equal(R.dialogueText('The user wants comfort.\nI must respond as the character.\nSit down.'),'Sit down.');
+  assert.equal(R.dialogueText(preface+' You did fine.'),'');
+  assert.equal(R.dialogueText(preface+'\nFinal Answer: You did fine.'),'You did fine.');
+  assert.equal(R.dialogueText('The user wants comfort.\nI must respond as the character.\nSit down.'),'');
+  assert.equal(R.dialogueText('The user wants comfort.\nI must respond as the character.\nFinal Reply: Sit down.'),'Sit down.');
   assert.equal(R.dialogueText('【分析】今晚这场球我们赢在哪儿？'),'【分析】今晚这场球我们赢在哪儿？');
   assert.equal(R.dialogueText('【推理】破案了！'),'【推理】破案了！');
   const code='\x60\x60\x60json\n{"reasoning":"草稿","answer":"正文"}\n\x60\x60\x60';
@@ -333,7 +339,9 @@ test('D1 · 截断保留原提示，纯思考不自动重试，两者都不在�
 test('D1 · 仅净化模型撰写的工具字段，保留金额、目标、检索和原样例',()=>{
   for(const [name,key] of [['post_moment','text'],['comment_moment','text'],['send_voice','text'],['send_photo','description'],['send_photo','waitText'],['generate_image','prompt'],['send_transfer','note'],['future_task','note'],['reply_quote','text'],['update_own_profile','signature']]){
     const original={amountCents:251,messageId:'abc',query:draft,[key]:draft+'\n今晚见。'};
-    assert.deepEqual(JSON.parse(Tools.cleanArguments(name,JSON.stringify(original))),{...original,[key]:'今晚见。'});
+    assert.deepEqual(JSON.parse(Tools.cleanArguments(name,JSON.stringify(original))),{...original,[key]:''});
+    const bounded={...original,[key]:draft+'\n正式回复：今晚见。'};
+    assert.deepEqual(JSON.parse(Tools.cleanArguments(name,JSON.stringify(bounded))),{...original,[key]:'今晚见。'});
   }
 });
 test('D1 · 手动配图圈润色被截断时不回退发布，空正文也不切备',async t=>{
@@ -449,7 +457,7 @@ test('D1 · 日程及结构化识图遇到纯草稿不重试，动态的未闭�
   assert.equal(f.requests.length,3);
   assert.equal(f.s.moments.length,0);
 });
-test('D1 · 取消历史重试不会把排队的新消息一同标成失败',async t=>{
+test('D1 · 停止历史重试时保留排队的新消息，不报发送失败也不自动重答',async t=>{
   let enter,release;
   const started=new Promise(resolve=>{enter=resolve;});
   const deferred=new Promise(resolve=>{release=resolve;});
@@ -465,8 +473,9 @@ test('D1 · 取消历史重试不会把排队的新消息一同标成失败',asy
   release();
   assert.equal(cancelled,true);
   await idle();
-  assert.equal(target.status,'error');
-  assert.equal(next.status,'sent');
-  assert.equal(f.requests.length,2);
-  assert.deepEqual(f.s.messages.filter(m=>m.sender==='assistant').map(m=>m.content),['新回答。']);
+  for(const m of [target,next]){
+    assert.equal(m.status,'sent');assert.equal(m.replyStopped,true);assert.ok(m.failureId);
+  }
+  assert.equal(f.requests.length,1);
+  assert.deepEqual(f.s.messages.filter(m=>m.sender==='assistant'),[]);
 });

@@ -61,7 +61,7 @@ test('authenticated native playback handles play, pause, resume and stop without
  const f=fixture();await f.env.playAudio(first,'first');assert.deepEqual(f.calls,[['play',first,'first']]);assert.equal(f.audios.length,0);f.event({id:'first',phase:'playing'});assert.equal(f.env.speechSession.phase,'playing');f.env.playAudio(first,'first');assert.equal(f.env.speechSession.phase,'paused');assert.equal(f.calls.at(-1)[0],'pause');await f.env.playAudio(first,'first');assert.equal(f.calls.at(-1)[0],'resume');f.env.stopSpeech();assert.deepEqual(f.calls.at(-1),['stop','first']);assert.equal(f.env.speechSession,null);
 });
 test('a native ended event advances exactly once and ignores stale peer messages',async()=>{
- const f=fixture();f.env.state.messages[1].meta.voiceUnread=true;await f.env.playAudio(first,'first');f.event({id:'first',phase:'ended'});await turn();assert.deepEqual(f.calls.at(-1),['play',second,'next']);assert.equal(f.env.speechSession.id,'next');const count=f.calls.length;f.event({id:'first',phase:'ended'});f.event({id:'first',phase:'error'});assert.equal(f.calls.length,count);assert.equal(f.audios.length,0);
+ const f=fixture();f.env.state.messages[0].sender='assistant';for(const m of f.env.state.messages)m.meta.voiceUnread=true;await f.env.playAudio(first,'first');f.event({id:'first',phase:'ended'});await turn();assert.deepEqual(f.calls.at(-1),['play',second,'next']);assert.equal(f.env.speechSession.id,'next');const count=f.calls.length;f.event({id:'first',phase:'ended'});f.event({id:'first',phase:'error'});assert.equal(f.calls.length,count);assert.equal(f.audios.length,0);
 });
 test('old hosts, data audio and a denied native receipt keep the existing Web Audio playback',async()=>{
  for(const [native,data,accept]of [[false,first,async()=>true],[true,'data:audio/wav;base64,UklGRg==',async()=>true],[true,first,async()=>false]]){const f=fixture({native,accept});await f.env.playAudio(data,'first');assert.equal(f.audios.length,1);assert.equal(f.audios[0].paused,false);assert.equal(f.env.speechSession.phase,'playing');f.env.stopSpeech();assert.equal(f.audios[0].paused,true);}
@@ -79,6 +79,7 @@ test('a lost native capability resumes through Web Audio and keeps subsequent pa
 test('连播跳过本人、旧消息、已听、过期、无效音频及其他好友，只标记下一条未听',async()=>{
   const f=fixture(),e=f.env,received=e.state.messages[1],heard=[];
   e.api=async(path,body)=>heard.push([path,body.messageId]);
+  Object.assign(e.state.messages[0],{sender:'assistant'});e.state.messages[0].meta.voiceUnread=true;
   const make=(id,extra={},meta={})=>({...received,id,...extra,meta:{audio:second,voiceUnread:true,...meta}});
   e.state.messages.push(make('mine',{sender:'user'}),make('other',{roleId:'other'}),
     make('text',{type:'text'}),make('bad',{}, {audio:'invalid'}),make('expired',{},{expired:{kind:'voice'}}),
@@ -91,6 +92,15 @@ test('连播跳过本人、旧消息、已听、过期、无效音频及其他�
   assert.equal(e.speechSession,null);assert.equal(heard.length,1);
   const incoming=make('click');e.state.messages.push(incoming);
   await e.playAudio(second,'click');f.event({id:'click',phase:'playing'});assert.equal(incoming.meta.voiceUnread,undefined);assert.equal(heard.length,2);
+});
+
+test('重听已听语音或自己的语音时不带出后面的未听消息',async()=>{
+  for(const sender of ['assistant','user']){
+    const f=fixture(),e=f.env;
+    e.state.messages[0].sender=sender;e.state.messages[1].meta.voiceUnread=true;
+    await e.playAudio(first,'first');f.event({id:'first',phase:'playing'});f.event({id:'first',phase:'ended'});await turn();
+    assert.equal(e.speechSession,null);assert.equal(e.state.messages[1].meta.voiceUnread,true);
+  }
 });
 
 test('起播失败不写已听，原生桥接受命令后也要等 playing，重复事件只写一次',async()=>{

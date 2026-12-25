@@ -95,7 +95,7 @@ test('62 真实 HTTP 到聊天重发和执行记录使用直译，日志保留�
     runtime.enqueue(role.id,m.id);await idle(runtime,role.id);
     const deps={state:S.publicState(s),route:{arg:role.id},withChatModel:(ok,run)=>ok()&&run()};
     let dialog;
-    vm.runInNewContext(appFunction('confirmRetry','chat-actions')+'confirmRetry(id);',{deps,id:m.id,retryMessage(){},actionSheet:(copy,actions)=>{dialog=[actions[0].label,copy];}});
+    vm.runInNewContext(appFunction('retryableReply','chat-actions')+appFunction('confirmRetry','chat-actions')+'confirmRetry(id);',{deps,id:m.id,retryMessage(){},actionSheet:(copy,actions)=>{dialog=[actions[0].label,copy];}});
     assert.deepEqual(dialog,['重试回复','消息已送达，回复失败 · '+expected]);assert.equal(f.count-before,body===null?0:1);
     assert.equal(Object.values(s.engine.data.execution.runs).at(-1).error,expected);
     logged(U.report(s).logs.items[0].error);assert.doesNotMatch(expected,/mock-private/);

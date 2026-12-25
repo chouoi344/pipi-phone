@@ -27,7 +27,7 @@ async function run(t,{request,first,next,expectRejected=false,configure}){
   const requests=[];
   const modelApi={resolve:()=>config,call:async(_state,r)=>{
     const messages=await r.prepareMessages(config,r.messages);r.beforeRequest?.();
-    requests.push({tools:r.tools.map(d=>d.function.name),choice:r.toolChoice,allowEmpty:r.allowEmptyResponse,
+    requests.push({feedback:messages.at(-1)?.content?.startsWith?.('[发送结果]')?messages.at(-1).content:null,tools:r.tools.map(d=>d.function.name),choice:r.toolChoice,allowEmpty:r.allowEmptyResponse,
       receipts:messages.filter(m=>m.role==='tool').map(m=>JSON.parse(m.content)),
       toolText:messages.filter(m=>m.tool_calls).map(m=>m.content)});
     const message=requests.length===1?first:typeof next==='string'?{content:next}:next;
@@ -37,7 +37,7 @@ async function run(t,{request,first,next,expectRejected=false,configure}){
   const target=mutate(s=>S.message(s,S.role(s,roleId),'user',request,'text',{status:'pending'})).value;
   runtime.enqueue(roleId,target.id);
   const end=Date.now()+6000;
-  while(runtime.isBusy(roleId)||Object.values(E.data(getState()).runs).some(run=>run.photoJobs?.some(j=>j.status==='pending'))){
+  while(runtime.isBusy(roleId)||runtime.backgroundBusy||Object.values(E.data(getState()).runs).some(run=>run.photoJobs?.some(j=>j.status==='pending'))){
     if(Date.now()>end)throw Error('synthetic run timeout');await delay(5);
   }
   const s=getState(),assistant=s.messages.filter(m=>m.sender==='assistant').map(m=>m.type==='text'?m.content:m.type);
@@ -112,19 +112,20 @@ test('照片先启动，发动态后成功，原有正文和等待语按顺序�
   const result=await run(t,{request:'看看照片，顺便发条动态。',first:{content:'动态发好啦。',tool_calls:[
     call('send_photo',{mode:'scene',description:'本地图片',waitText:'稍等。'}),call('post_moment',{text:'晴天。'})
   ]}});
-  assert.equal(result.requests.length,1);assert.equal(result.s.moments.length,1);
+  assert.equal(result.requests.length,2);assert.equal(result.s.moments.length,1);
+  assert.match(result.requests[1].feedback,/实际发出1张/);assert.deepEqual(result.requests[1].tools,[]);
   assert.deepEqual(result.assistant,['动态发好啦。','稍等。','image']);
 });
 test('同一轮生成图片并发动态，发动态失败应能让模型知晓失败',async t=>{
   const result=await run(t,{request:'帮我画一张山水，私聊给我，也发一条带图的动态。',
-    first:{content:'图和动态都发好啦。',tool_calls:[call('send_photo',{mode:'scene',description:'本地图片',waitText:'稍等。'}),call('post_moment',{text:'山里春光明媚。',images:['not-yet-generated']})]},next:'照片在拍，动态没发出去。'});
+    first:{content:'图和动态都发好啦。',tool_calls:[call('send_photo',{mode:'scene',description:'本地图片',waitText:'稍等。'}),call('post_moment',{text:'山里春光明媚。',images:['not-yet-generated']})]},next:'这张给你，动态没发出去。'});
   assert.ok(result.requests[0].tools.includes('send_photo'));assert.ok(result.requests[0].tools.includes('post_moment'));
   assert.equal(result.s.moments.length,0);assert.equal(result.assistant.filter(v=>v==='image').length,1);
   assert.equal(result.requests.length,2);
   const follow=result.requests[1];assert.equal(follow.choice,'none');assert.equal(follow.allowEmpty,false);
   assert.deepEqual(follow.tools,[]);
-  assert.ok(follow.receipts.some(m=>m.ok===false));assert.ok(follow.receipts.some(m=>m.pending));
-  assert.ok(result.assistant.includes('照片在拍，动态没发出去。'));
+  assert.match(follow.feedback,/实际发出1张/);assert.match(follow.feedback,/发表朋友圈没有确认成功/);
+  assert.ok(result.assistant.includes('这张给你，动态没发出去。'));
   assert.ok(!result.assistant.includes('图和动态都发好啦。'));
 });
 test('红包已关闭，模型仍请求红包并提前写成功，用户不应看见互相矛盾的两句话',async t=>{
@@ -144,22 +145,24 @@ test('关闭的红包不影响同轮合法照片，错误回执在前也能正�
   assert.equal(result.s.wallet.transactions.length,0);
   assert.equal(result.assistant.filter(v=>v==='image').length,1);
   assert.equal(result.requests.length,2);assert.equal(result.requests[1].choice,'none');
+  assert.match(result.requests[1].feedback,/发红包没有确认成功/);
 });
 test('混合动作失败后模型仍要求重新生图，不会产生第二次生成',async t=>{
   const photo=call('send_photo',{mode:'scene',description:'本地图片',waitText:'稍等。'});
   const result=await run(t,{request:'给我红包和照片。',first:{content:'',tool_calls:[
     photo,call('send_redpacket',{amountYuan:1,note:'隔离'})
-  ]},next:{content:'',tool_calls:[{...photo,id:'second-attempt'}]},expectRejected:true});
+  ]},next:{content:'',tool_calls:[{...photo,id:'second-attempt'}]}});
   assert.equal(result.requests.length,2);assert.equal(result.requests[1].choice,'none');
   assert.equal(Providers.generateImage.mock.callCount(),1);
   assert.equal(result.s.wallet.transactions.length,0);
 });
-test('正常混合动作保留原有顺序，无需二次模型请求',async t=>{
+test('正常混合动作保留原有顺序，后台反馈不重复发动态',async t=>{
   const result=await run(t,{request:'想看照片，另发一条天气动态。',first:{content:'',tool_calls:[
     call('post_moment',{text:'晴天。'}),call('send_photo',{mode:'scene',description:'本地图片',waitText:'稍等。'})
   ]}});
   assert.equal(result.s.moments.length,1);assert.equal(result.s.moments[0].content,'晴天。');
-  assert.equal(result.requests.length,1);assert.deepEqual(result.assistant,['稍等。','image']);
+  assert.equal(result.requests.length,2);assert.deepEqual(result.assistant,['稍等。','image']);
+  assert.deepEqual(result.requests[1].tools,[]);assert.match(result.requests[1].feedback,/实际发出1张/);
 });
 test('同角色私聊新图不可用于动态，其他角色媒体号、纯聊天图片消息号不可用',async t=>{
   const f=fixture(t),{roleId,getState,mutate}=f;

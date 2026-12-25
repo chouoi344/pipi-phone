@@ -3,15 +3,27 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const source=fs.readFileSync(path.join(__dirname,'../public/storage-ui.js'),'utf8'),turn=()=>new Promise(resolve=>setImmediate(resolve));
 const report=(retention='forever',usage=null)=>({retention,usage,calculating:usage===null,lastCleanup:null,lastEarlyCleanup:null,migration:{status:'complete'}});
-function fixture(api,{nativeHost}={}){
+function fixture(api,{nativeHost,isLocalMode}={}){
  const events={},calls=[],toasts=[],received=[],modals=[],confirms=[];let route='storage',choice,closed=0;
  const buttons=new Map(['choose','save','retry'].map(name=>['[data-storage-'+name+']',{addEventListener:(event,fn)=>{events[name]=fn;},focus(){}}]));
  for(const name of ['clear','retry'])buttons.set('[data-native-cache-'+name+']',{addEventListener:(type,callback)=>{events['native-'+name]=callback;}});
  const P={api:async(url,body)=>{calls.push({url,body});return api(url,body);},refresh(){},esc:value=>String(value).replace(/[<&]/g,char=>char==='<'?'&lt;':'&amp;'),icons:{chevron:'>'},receiveState:state=>received.push(state),toast:value=>toasts.push(value),closeModal:()=>closed++,openModal:(...args)=>modals.push(args),confirmDialog:(...args)=>confirms.push(args)};
+ P.isLocalMode=isLocalMode;
  const document={querySelector:selector=>selector==='#view'?{dataset:{route}}:selector==='#overlay > .page-editor'?{classList:{add(){}}}:buttons.get(selector)};
  const scope=vm.createContext({window:{Pipi:P,PipiNativeHost:nativeHost,PipiModels:{singleChoiceSheet:(...args)=>{choice=args;}}},document,requestAnimationFrame:fn=>fn(),setTimeout:()=>1,clearTimeout(){},Map,Number,Math,Date});vm.runInContext(source,scope);
  return {ui:scope.window.PipiStorage,calls,toasts,received,modals,confirms,events,route:value=>route=value,closed:()=>closed,async load(){scope.window.PipiStorage.enter();await turn();scope.window.PipiStorage.bind();},choose(value){events.choose();choice[3](String(value),{isConnected:true});},save:()=>events.save()};
 }
+
+test('Android local mode keeps originals and hides remote cache controls even after a late host response',async()=>{
+ let local=true,reads=0;const listeners={};
+ const nativeHost={platform:'android',capabilities:{mediaCompress:true},on:(event,fn)=>{listeners[event]=fn;},requestMediaCache(){reads++;return true;},clearMediaCache(){assert.fail('must not clear local media');}};
+ const f=fixture(async()=>report(),{nativeHost,isLocalMode:()=>local});
+ await f.load();listeners.capabilities();listeners['media-cache']({bytes:500,limit:1000});
+ assert.equal(reads,0);assert.doesNotMatch(f.ui.render(),/本机缓存|这台手机的缓存/);
+ local=false;listeners.capabilities();assert.equal(reads,1);
+ listeners['media-cache']({bytes:1024,limit:2048});assert.match(f.ui.render(),/清理本机缓存/);
+ local=true;listeners.capabilities();assert.doesNotMatch(f.ui.render(),/本机缓存/);
+});
 
 test('native cache controls appear only after capability negotiation and actual usage arrives',async()=>{
  const listeners={};let requested=0,cleared=0;

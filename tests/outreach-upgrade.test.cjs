@@ -57,20 +57,68 @@ async function runModel(t,s,now,reply='[NO_ACTION]'){
  return calls;
 }
 
-test('P1-1 五人同时到点，慢请求防并发，实际发送后跨重载错峰十分钟，明确提醒仍准点',async()=>{
+test('P1-1 五人同时到点，十分钟内分开，慢请求防并发，跨重载不重排，明确提醒仍准点',async()=>{
  const {s,id}=fixture(5),first=await tick(s);
  assert.equal(await tick(s,at+1000),undefined);
  send(s,first);
  const copy=structuredClone(s);
- for(const delay of [1000,2000,3000,4000,10*MIN-1])assert.equal(await tick(copy,at+delay),undefined);
+ const waiting=copy.engine.data.outreach.records;
+ const times=Object.values(waiting).filter(r=>r.stagger).map(r=>r.stagger.at).sort((a,b)=>a-b);
+ assert.equal(new Set(times).size,4);
+ assert.ok(times[0]>=at+MIN&&times[3]<=at+10*MIN);
  assert.ok(await tick(fixture().s),'其他账号独立');
  const alarm=at+MIN;
  Jobs.add(copy,id,{note:'出门了',userRequested:true,schedule:{type:'once',at:alarm}},at);
  R.get('scheduler').jobs[0].run({...context(copy,alarm),initiate:()=>assert.fail('提醒不调用模型')});
  assert.deepEqual(copy.messages.map(m=>[m.content,m.createdAt]),[['出门了',alarm]]);
- const second=await tick(copy,at+10*MIN);
- assert.notEqual(second.outreach.roleId,id);send(copy,second,at+10*MIN);
+ const sent=new Set([id]);
+ for(const when of times){
+  assert.equal(await tick(copy,when-1),undefined);
+  const entry=await tick(copy,when);
+  assert.ok(entry.allowNoAction);
+  sent.add(entry.outreach.roleId);send(copy,entry,when);
+ }
+ assert.equal(sent.size,5);
  assert.equal(await tick(copy,at+11*MIN),undefined);
+});
+
+test('F5 单人无需错峰，多人等待期间的新来信和免打扰即时生效',async()=>{
+ const single=fixture();single.s.engine.data.outreach.lastSentAt=at-1;
+ assert.ok(await tick(single.s));
+ const {s}=fixture(3),first=await tick(s);send(s,first);
+ const [a,b]=s.roles.filter(r=>r.id!==first.outreach.roleId);
+ S.message(s,a,'user','我先来啦','text',{status:'pending',createdAt:at+1000});
+ O.hooks.afterReceive({...context(s,at+1000),roleId:a.id});
+ const records=s.engine.data.outreach.records;
+ assert.equal(records[a.id].stagger,undefined);
+ s.settings.modules.outreach={quietHoursEnabled:true,quietStart:'00:00',quietEnd:'23:59'};
+ assert.equal(await tick(s,at+10*MIN),undefined);
+ assert.equal(records[b.id].count,0);
+ s.settings.modules.outreach.quietHoursEnabled=false;
+ assert.equal((await tick(s,at+10*MIN)).outreach.roleId,b.id);
+});
+
+test('F5 自定义按原间隔，未回不放慢、同一时刻也不参加日常错峰，保留上限',async()=>{
+ for(const minutes of [5,30]){
+  const {s,id,rec}=fixture(3);
+  O.saveRoleSettings(s,id,{mode:'custom',minIdleMinutes:minutes,maxIdleMinutes:minutes,maxUnanswered:3},at-minutes*MIN);
+  for(let i=0;i<3;i++){
+   const now=at+i*minutes*MIN,entry=await tick(s,now);
+   assert.equal(entry.outreach.roleId,id);assert.equal(entry.allowNoAction,false);
+   send(s,entry,now);
+   S.message(s,s.roles[0],'assistant','一条主动消息','text',{status:'sent',createdAt:now});
+   assert.equal(rec.nextDueAt,now+minutes*MIN);
+  }
+  assert.notEqual((await tick(s,at+3*minutes*MIN))?.outreach.roleId,id);
+ }
+});
+test('F5 旧版已延长的自定义等待按原起点恢复',async()=>{
+ const {s,rec}=fixture();
+ s.settings.modules.outreach={mode:'custom',minIdleMinutes:30,maxIdleMinutes:30};
+ Object.assign(rec,{timingMode:'custom',waitStartedAt:at,nextDueAt:at+54*MIN,lastAt:at,unanswered:1});
+ assert.equal(await tick(s,at+30*MIN-1),undefined);
+ assert.equal(rec.nextDueAt,at+30*MIN);
+ assert.ok(await tick(s,at+30*MIN));
 });
 
 // Drive the real delivery queue with a virtual clock between successful bubbles.
@@ -124,8 +172,8 @@ test('P1-1 A 首段后暂停满十分钟仍保留占位，直到末段实际发�
 });
 
 for(const interrupt of [false,true])test(interrupt?
- 'P1-1 C 用户在第二段后打断，从末次成功发出起错峰，明确提醒仍准点':
- 'P1-1 B 两段相隔 2500ms，末段后 599999ms 零请求，600000ms 乙只发一轮',async t=>{
+ 'P1-1 C 用户在第二段后打断，仍沿用原错峰时间，明确提醒仍准点':
+ 'P1-1 B 两段相隔 2500ms，末段不推迟乙的联系时间，乙只发一轮',async t=>{
  const last=at+2500;
  const {s,id,other,calls,start}=await segmented(t,interrupt?'刚到家。窗外下雪了。给你看雪景。':'刚到家。窗外下雪了。',
   ({s,id,index,advance,runtime})=>{
@@ -145,8 +193,10 @@ for(const interrupt of [false,true])test(interrupt?
   assert.deepEqual([s.messages.at(-1).content,s.messages.at(-1).createdAt],['出门了',alarm]);
   assert.equal(s.engine.data.outreach.lastSentAt,last);
  }
- await start(last+599999);assert.deepEqual(calls,[id]);
- await start(last+600000);assert.deepEqual(calls,[id,other]);
+ const when=s.engine.data.outreach.records[other].stagger.at;
+ assert.ok(when>=last+MIN&&when<=at+10*MIN);
+ await start(when-1);assert.deepEqual(calls,[id]);
+ await start(when);assert.deepEqual(calls,[id,other]);
  assert.equal(s.messages.at(-1).roleId,other);
  assert.deepEqual([id,other].map(key=>O.view(s,key,last+600000).count),[1,1]);
 });
@@ -313,8 +363,18 @@ test('P2-8 主动跳过不扣日限、分享、未回或账号冷却，短冷却
  send(s,bedtime,at+11.5*60*MIN);assert.equal(rec.missYou,1);assert.equal(rec.count,1);
 });
 
-test('P2-8 定时返回 NO_ACTION 不报错，按联系间隔逐次拉长，到时的回访不受影响，收到来信后恢复',async t=>{
- const {s,rec}=fixture();s.settings.modules.outreach={mode:'custom'};
+test('F5 自定义间隔内模型决定不发，既不立即重试也不延长下次等待',async t=>{
+ const {s,rec}=fixture();s.settings.modules.outreach={mode:'custom',minIdleMinutes:30,maxIdleMinutes:30};
+ for(let i=0;i<3;i++){
+  const now=at+i*30*MIN;
+  assert.equal((await runModel(t,s,now)).length,1);
+  assert.equal(rec.nextDueAt,now+30*MIN);
+  assert.equal(await tick(s,now+30*MIN-1),undefined);
+ }
+ assert.deepEqual([rec.count,rec.unanswered,s.messages.length],[0,0,0]);
+});
+test('P2-8 跟随日程时返回 NO_ACTION 不报错，按联系间隔逐次拉长，到时的回访不受影响，收到来信后恢复',async t=>{
+ const {s,rec}=fixture();s.settings.modules.outreach={mode:'schedule'};
  assert.equal((await runModel(t,s,at)).length,1);
  assert.equal(rec.lastError,undefined);assert.equal(rec.count,0);assert.equal(s.messages.length,0);
  s.settings.modules.outreach.quietHoursEnabled=false;

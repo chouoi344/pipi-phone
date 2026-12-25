@@ -480,7 +480,7 @@
   function friendConfigSection(){
     return `<section class="section">${plainCell('好友配置','open-role-config')}${plainCell('TA 的提醒','role-reminders')}</section>`;
   }
-  function renderRoleConfig(){const r=roleById(deps.route.arg);if(!r)return header('好友配置',{back:true});const refCount=(r.faceReferences?.length||0)+(r.bodyReferences?.length||0);const imageSummary=r.imageMode==='off'?'已关闭生图':refCount?'已上传 '+refCount+' 张':'已开启';return header('好友配置',{back:true})+`<div class="content page-content"><section class="section">${plainCell('角色资料','edit-role')}${plainCell('共同记忆','memories',String((deps.state.memories||[]).filter(m=>m.roleId===r.id).length)+' 条')}${plainCell('TA 的表情库','role-stickers',window.PipiStickers.roleSummary(r))}</section><section class="section">${plainCell('日程与穿搭','edit-role-schedule',deps.state.engine?.data?.schedule?.days?.[r.id]?.outfit?'已有日程':(r.schedulePrompt?'已设偏好':'未设置'))}${plainCell('TA 的声音','edit-role-voice',r.voiceId||'跟随全局')}${plainCell('人物参考图与生图','edit-role-selfie',imageSummary)}${plainCell('日常联系','edit-role-outreach',deps.phonePaired?'服务器控制 · 未同步':r.outreachEnabled!==false?'已开启':'未开启').replace('<button ',deps.phonePaired?'<button disabled ':'<button ')}</section><section class="section"><button class="cell centered-cell danger" data-action="delete-role">删除角色</button></section></div>`;}
+  function renderRoleConfig(){const r=roleById(deps.route.arg);if(!r)return header('好友配置',{back:true});return header('好友配置',{back:true})+`<div class="content page-content"><section class="section">${plainCell('角色资料','edit-role')}${plainCell('共同记忆','memories',String((deps.state.memories||[]).filter(m=>m.roleId===r.id).length)+' 条')}${plainCell('TA 的表情库','role-stickers',window.PipiStickers.roleSummary(r))}</section><section class="section">${plainCell('日程与穿搭','edit-role-schedule',deps.state.engine?.data?.schedule?.days?.[r.id]?.outfit?'已有日程':(r.schedulePrompt?'已设偏好':'未设置'))}${r.rolePersonaId?plainCell('当前人设卡','edit-role-selfie',r.name):''}${plainCell('日常联系','edit-role-outreach',deps.phonePaired?'服务器控制 · 未同步':r.outreachEnabled!==false?'已开启':'未开启').replace('<button ',deps.phonePaired?'<button disabled ':'<button ')}</section><section class="section"><button class="cell centered-cell danger" data-action="delete-role">删除角色</button></section></div>`;}
   function renderContactSettings(){const r=roleById(deps.route.arg);return header('资料设置',{back:true})+`<div class="content page-content">${friendConfigSection()}<section class="section">${plainCell('设置备注和标签','contact-remark',(r?.tags||[]).join('、')||r?.remark||'未填写')}${plainCell('把 TA 推荐给朋友','coming-contact-card')}${toggleCell('设为星标朋友','toggle-star',!!r?.starred)}${plainCell('朋友权限','contact-permissions')}</section><section class="section">${toggleCell('加入黑名单','toggle-block',!!r?.permissions?.blocked)}</section><section class="section"><button class="cell centered-cell danger" data-action="delete-role">删除联系人</button></section></div>`;}
   function renderContactPermissions(){
     const r=roleById(deps.route.arg);if(!r)return header('朋友权限',{back:true})+'<div class="empty">联系人不存在</div>';
@@ -619,7 +619,7 @@
       <div class="about-logo">
         <div class="auth-logo">${icons.chat}</div>
         <h3>屁屁机</h3>
-        <p>v${esc(globalThis.__pipiVersion||'0.16.4')}</p>
+        <p>v${esc(globalThis.__pipiVersion||'0.16.5')}</p>
       </div>
       <div class="about-intro">
         <p>一个独立账号，一部专属的屁屁机。</p>
@@ -883,40 +883,10 @@
     showView('role-schedule',r.id);
   }
   function editRoleVoice(r) {
-    if(!r)return;
-    const availability=deps.state.voiceAvailability,available=availability.enabled;
-    const enabled=r.voiceMode!=='off'&&(r.voiceMode!=='global'||deps.state.settings.modules?.voice?.defaultMode!=='off');
-    const hint=!availability.modelReady?window.PipiModels.voiceSetupHint(deps.state.settings.ai):available?'':'请先在「发现 → 陪伴功能 → 发语音」开启总开关。';
-    const html=`<label class="form-field check-row switch-row"><span class="field-label">启用语音</span><input type="checkbox" name="voiceEnabled" ${available&&enabled?'checked':''} ${available?'':'disabled'}></label>${hint?`<p class="page-note">${esc(hint)}</p>`:''}<fieldset id="role-voice-controls" ${available&&enabled?'':'disabled'}><div class="form-field">${window.PipiPicker.select([['','点击刷新读取已配置账号的音色']],'',{id:'role-voice-picker',label:'从音色库选一个声音'})}<button type="button" class="secondary-btn" id="role-voice-refresh">刷新音色</button></div>`+field('专属音色 ID（留空跟随全局）','voiceId',r.voiceId||'','例如 voice_id')+'</fieldset>';
-    openModal('TA 的声音',html,async form=>{
-      if(!available){closeModal();return;}
-      await act('role.save',{id:r.id,voiceId:form.elements.voiceId.value,voiceMode:form.elements.voiceEnabled.checked?'on':'off'});
-      if(form.isConnected){closeModal();refresh();}toast('语音设置已保存',false,'success');
-    });
-    const picker=overlay.querySelector('#role-voice-picker'),idInput=overlay.querySelector('[name=voiceId]'),btn=overlay.querySelector('#role-voice-refresh');
-    overlay.querySelector('[name=voiceEnabled]').onchange=({target})=>{overlay.querySelector('#role-voice-controls').disabled=!target.checked;};
-    if(picker&&idInput)picker.onchange=()=>{if(picker.value)idInput.value=picker.value;};
-    const loadVoices=async(quiet=false)=>{
-      if(!btn||!picker)return;
-      try{
-        const pending=window.PipiEngine.voiceList(!quiet);
-        if(!Array.isArray(pending)){
-          btn.disabled=true;window.PipiPicker.setOptions(picker,[['','正在读取音色列表…']],'');
-        }
-        const voices=Array.isArray(pending)?pending:await pending;
-        if(!picker.isConnected)return;
-        window.PipiPicker.setOptions(picker,[['',voices.length?'请选择音色（也可在下方手动填）':'账号里暂无音色，请在下方手填'],...voices.map(voice=>[voice.voice_id,voice.name+' ('+voice.voice_id+')'])],voices.some(voice=>voice.voice_id===idInput.value)?idInput.value:'');
-      }catch(err){
-        if(picker.isConnected)window.PipiPicker.setOptions(picker,[['',err.message||'暂未读取到音色列表']],'');
-        if(!quiet)toast(err.message);
-      }finally{if(btn.isConnected)btn.disabled=false;}
-    };
-    if(btn)btn.onclick=()=>loadVoices(false);
-    if(available&&enabled)loadVoices(true);
+    if(r)window.PipiPersonas?.editRolePrompt(r.id);
   }
   function editRoleSelfie(r) {
-    if(!r)return;
-    showView('role-references',r.id);
+    if(r)window.PipiPersonas?.editRolePrompt(r.id);
   }
   function editRoleOutreach(r) {
     if(deps.phonePaired)return;
@@ -968,9 +938,12 @@
   function pickBackup() {
     const accept=deps.streamingBackup?'.tar,.json,application/x-tar,application/json':'.json,application/json';
     deps.pickFiles({accept},async ([file],current)=>{
-      if(!file)return;const tar=file.name.toLowerCase().endsWith('.tar');if(tar&&!deps.streamingBackup){toast('请先升级屁屁机服务，再恢复 .tar 备份');return;}if(!tar&&file.size>88*1024*1024){toast('旧格式 JSON 备份不能超过 88 MB');return;}
+      if(!file)return;
+      const tar=file.name.toLowerCase().endsWith('.tar');
+      if(tar&&!deps.streamingBackup){toast('请先升级屁屁机服务，再恢复 .tar 备份');return;}
+      const largeJson=!tar&&file.size>4*1024*1024;
       try{
-        const backup=tar?null:JSON.parse(await file.text());
+        const backup=tar||largeJson?null:JSON.parse(await file.text());
         let missing=backup?.unavailableMedia?.length||0;
         // Read just the first TAR header and the start of the manifest. The
         // server verifies the complete archive before changing any records.
@@ -981,16 +954,24 @@
         }
         if(!current())return;
         const warning=Number.isSafeInteger(missing)&&missing>0?'<br>备份未包含 '+missing+' 个媒体原件。请保留原文件。':'';
-        const memoryWarning=!tar&&backup?.memory===undefined&&backup?.livingMemory===undefined?'<br>旧备份只有当时保存的记忆。恢复会覆盖现有记忆。':'';
+        const memoryWarning=largeJson?'<br>恢复会覆盖现有记忆。':!tar&&backup?.memory===undefined&&backup?.livingMemory===undefined?'<br>旧备份只有当时保存的记忆。恢复会覆盖现有记忆。':'';
         const hasKeys=Array.isArray(backup?.modelKeys)&&backup.modelKeys.length>0;
-        const keyNote=tar?'备份中的模型密钥会按服务商地址恢复。未包含在备份中的聊天图片和语音会显示已过期，其他缺失媒体会显示不可用。':hasKeys?'这份备份包含模型 API Key，会按服务商地址恢复。':'这份备份未包含模型 API Key。相同服务商地址的现有密钥可继续使用。';
+        const keyNote=tar||largeJson?'备份中的模型密钥会按服务商地址恢复。未包含在备份中的聊天图片和语音会显示已过期，其他缺失媒体会显示不可用。':hasKeys?'这份备份包含模型 API Key，会按服务商地址恢复。':'这份备份未包含模型 API Key。相同服务商地址的现有密钥可继续使用。';
         deps.dismissToast();
         openModal('恢复这份备份？',`<div class="inline-note" style="margin:12px 0">文件：${esc(file.name)}<br>恢复会覆盖当前业务资料，保留登录密码。${keyNote}${warning}${memoryWarning}</div>`,async form=>{
           const epoch=deps.authEpoch;
           const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
           const query='?operationId='+id;
           let result;
-          try{result=tar?await apiRaw('/api/restore/tar'+query,file):await api('/api/restore'+query,{backup,confirm:true});}
+          try{
+            if(tar)result=await apiRaw('/api/restore/tar'+query,file);
+            else if(largeJson){
+              // Keep the file as a Blob part, without allocating two copies of
+              // the history in the browser just to wrap it in the v1 envelope.
+              const body=new Blob(['{"backup":',file,',"confirm":true}'],{type:'application/json'});
+              result=await apiRaw('/api/restore'+query,body,'application/json');
+            }else result=await api('/api/restore'+query,{backup,confirm:true});
+          }
           catch(error){
             if(error.stale||epoch!==deps.authEpoch||error.status>=400&&error.status<500)throw error;
             try{result=await api('/api/restore/result'+query);}

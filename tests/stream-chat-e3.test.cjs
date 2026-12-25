@@ -4,13 +4,13 @@ const test=require('node:test'),assert=require('node:assert/strict'),http=requir
 const S=require('../lib/state.cjs'),R=require('../lib/engine/registry.cjs'),{createApp}=require('../server.cjs');
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function until(check,label){const end=Date.now()+20000;while(Date.now()<end){const result=await check();if(result)return result;await sleep(10);}throw Error(label);}
-test('真实错标 SSE 断开不落半句，重试完整回复才入库且重启不重复工具',async t=>{
+test('私聊覆盖模型的流式参数，错标 SSE 断开不落半句，重试完整回复才入库且重启不重复工具',async t=>{
   const old=process.env.ALLOW_PRIVATE_PROVIDERS;process.env.ALLOW_PRIVATE_PROVIDERS='1';let app;
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-e3-stream-chat-')),sockets=new Set(),attempts=[];
   let mode='broken',release,roleId;
   const upstream=http.createServer(async(req,res)=>{
     const chunks=[];for await(const chunk of req)chunks.push(chunk);
-    const body=JSON.parse(Buffer.concat(chunks));attempts.push({mode,stream:body.stream,streamOptions:body.stream_options});assert.equal(body.stream,true);assert.equal(body.stream_options,undefined);res.writeHead(200,{'Content-Type':'application/json'});
+    const body=JSON.parse(Buffer.concat(chunks));attempts.push({mode,stream:body.stream,streamOptions:body.stream_options});assert.equal(body.stream,false);assert.equal(body.stream_options,undefined);assert.equal(req.headers.accept,undefined);res.writeHead(200,{'Content-Type':'application/json'});
     if(mode==='broken'){
       res.write('data: '+JSON.stringify({choices:[{delta:{content:'未完成的纸飞机',tool_calls:[{index:0,id:'incomplete-transfer',type:'function',function:{name:'send_transfer',arguments:'{"amountYuan":9'}}]}}]})+'\n\n');
       if(attempts.length===1){release=()=>res.destroy();return;}
@@ -27,7 +27,7 @@ test('真实错标 SSE 断开不落半句，重试完整回复才入库且重启
     for(const m of R.list())if(m.settings.some(f=>f.key==='enabled'))R.apply(s,m.id,{enabled:false});
     R.get('schedule').saveSettings(s,roleId,{enabled:false});
     const ai=s.settings.ai;ai.sources.push({id:'loop',name:'本机',baseUrl:'http://127.0.0.1:'+upstream.address().port+'/v1',key:'synthetic-only',builtin:false});
-    ai.models.push({id:'loop-chat',sourceId:'loop',model:'loop-chat',kind:'chat',capabilities:['text','tool_use'],maxContextTokens:32000,timeoutSeconds:3});ai.assign.chat='loop-chat';return s;
+    ai.models.push({id:'loop-chat',sourceId:'loop',model:'loop-chat',kind:'chat',extraBody:{stream:true,stream_options:{include_usage:true}},capabilities:['text','tool_use'],maxContextTokens:32000,timeoutSeconds:3});ai.assign.chat='loop-chat';return s;
   }};
   app=createApp(opts);await app.listen();let cookie='',csrf='';
   async function api(route,body){
@@ -49,7 +49,7 @@ test('真实错标 SSE 断开不落半句，重试完整回复才入库且重启
   assert.match(usage.logs.items[0].error,/未收到完整结果/);
   mode='success';await api('/api/chat/retry',{messageId:sent.messageId});
   await until(()=>assistantRows().length,'显式重试没有送达');
-  assert.deepEqual(assistantRows().map(row=>row.content),['我们在图书馆见。']);assert.ok(attempts.every(attempt=>attempt.stream===true&&attempt.streamOptions===undefined));
+  assert.deepEqual(assistantRows().map(row=>row.content),['我们在图书馆见。']);assert.ok(attempts.every(attempt=>attempt.stream===false&&attempt.streamOptions===undefined));
   mode='contaminated';await api('/api/chat',{roleId,text:'再告诉我在哪里等你',requestId:'stream-leak-test'});
   await until(()=>assistantRows().length>=2,'显式思考标签剥离后没有送达');
   assert.equal(attempts.filter(row=>row.mode==='contaminated').length,1);
@@ -60,7 +60,7 @@ test('真实错标 SSE 断开不落半句，重试完整回复才入库且重启
   assert.deepEqual(final.messages.filter(m=>m.sender==='assistant').map(m=>m.content),expected);assert.deepEqual(final.wallet.transactions,[]);
   assert.ok(!JSON.stringify(final.messages).includes('未完成的纸飞机'));assert.ok(!JSON.stringify(final.messages).includes('不会被保留的推理'));
 });
-test('v2.1 真实聊天HTTP使用流式请求收到 JSON null 工具响应发红包，签名和单次账务完整',async t=>{
+test('v2.1 私聊首轮与工具续答均使用非流式请求，收到 JSON null 工具响应发红包，签名和单次账务完整',async t=>{
  const previous=process.env.ALLOW_PRIVATE_PROVIDERS;process.env.ALLOW_PRIVATE_PROVIDERS='1';const requests=[],signature='SYNTHETIC_GOOGLE_THOUGHT_SIGNATURE';
  const upstream=http.createServer(async(req,res)=>{let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);requests.push({body,headers:req.headers});res.setHeader('Content-Type','application/json');
   if(requests.length===1)res.end(JSON.stringify({choices:[{message:{role:'assistant',content:null,tool_calls:[{id:null,type:null,function:{name:'send_redpacket',arguments:JSON.stringify({amountYuan:3.33,note:'本地合成红包'})},extra_content:{google:{thought_signature:signature}}}]},finish_reason:'tool_calls'}]}));
@@ -70,7 +70,7 @@ test('v2.1 真实聊天HTTP使用流式请求收到 JSON null 工具响应发红
  t.after(async()=>{await app.close();upstream.closeAllConnections();await new Promise(r=>upstream.close(r));if(previous===undefined)delete process.env.ALLOW_PRIVATE_PROVIDERS;else process.env.ALLOW_PRIVATE_PROVIDERS=previous;fs.rmSync(dir,{recursive:true,force:true});});await app.listen();const origin='http://127.0.0.1:'+app.server.address().port;let cookie='',csrf='';
  async function api(route,body){const response=await fetch(origin+route,{method:body===undefined?'GET':'POST',headers:{Origin:origin,Cookie:cookie,'X-CSRF-Token':csrf,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)}),value=await response.json();if(response.headers.get('set-cookie'))cookie=response.headers.get('set-cookie').split(';')[0];if(value.csrfToken)csrf=value.csrfToken;assert.equal(response.status,200,JSON.stringify(value));return value;}
  await api('/api/setup',{password:'Synthetic-null-wallet-only!'});await api('/api/chat',{roleId,text:'发一个小红包',requestId:'null-tool-wallet'});let state;await until(async()=>{state=await api('/api/state');return state.messages.some(m=>m.content==='小红包收好。');},'JSON空字段红包未完成');
- assert.equal(requests.length,2);for(const {body,headers}of requests){assert.equal(body.stream,true);assert.equal(body.stream_options,undefined);assert.equal(headers.accept,'text/event-stream');}
+ assert.equal(requests.length,2);for(const {body,headers}of requests){assert.equal(body.stream,false);assert.equal(body.stream_options,undefined);assert.equal(headers.accept,undefined);}
  const call=requests[1].body.messages.flatMap(m=>m.tool_calls||[])[0];assert.match(call.id,/^call_[a-f0-9-]{36}$/);assert.equal(call.type,'function');assert.equal(call.extra_content.google.thought_signature,signature);
  assert.equal(state.wallet.transactions.length,1);assert.equal(state.wallet.transactions[0].amountCents,333);assert.equal(state.wallet.transactions[0].type,'redpacket');assert.equal(state.wallet.roleBalances[roleId],9667);assert.equal(state.messages.filter(m=>m.type==='redpacket'&&m.sender==='assistant').length,1);
 });

@@ -59,6 +59,25 @@ for(const image of ['none','disabled','missing-source','ready'])test('自动发�
 });
 
 const photoUrl='/api/media/'+'a'.repeat(64)+'.png';
+test('主动朋友圈未填类型，仍用角色主脸和两张侧面图生成全身照，只请求一次',async t=>{
+ const f=fixture(t,{image:'ready'}),calls=[];
+ const refs=['b','c','d'].map(key=>'/api/media/'+key.repeat(64)+'.png');
+ f.s.roles[0].faceReferences=refs;
+ const ctx=f.opportunity('窗边休息',{skip:false,text:'早晨的咖啡。',imagePrompt:'我端着咖啡靠在窗边，正面全身照。'});
+ delete ctx.generateRolePhoto;
+ t.mock.method(require('../lib/providers.cjs'),'generateImage',async(_state,prompt,options)=>{
+  options.beforeRequest?.();
+  calls.push({prompt,refs:options.references});
+  return photoUrl;
+ });
+ assert.equal((await Life.runNow(ctx)).status,'published');
+ assert.equal(calls.length,1);
+ assert.deepEqual(calls[0].refs,refs);
+ assert.match(calls[0].prompt,/严格保持参考图1对应人物的长相/);
+ assert.match(calls[0].prompt,/参考图2、3只补.*不能把几张脸合成一个新长相/);
+ assert.deepEqual(f.s.moments.at(-1).images,[photoUrl]);
+});
+
 function withPhoto(f,activity='散步'){
  const ctx=f.opportunity(activity,{skip:false,text:'雨停了。',imagePrompt:'雨后的树影'});
  ctx.generateRolePhoto=async()=>{f.photos.push('image');return [{image:photoUrl}];};
@@ -138,6 +157,46 @@ for(const image of ['none','ready'])test('换活动后自动发圈重复内容�
  assert.equal((await f.run('午休')).status,'daily-limit');
 });
 
+for(const [mode,first,second] of [
+ ['换图','a','b'],['文字改带图','','b'],['带图改文字','a',''],['空格标点','',''],['跨午夜','','']
+])test('自动分享按角色在滚动时间内查正文，不多画图、不多占额度 '+mode,async t=>{
+ const f=fixture(t,{dailyMax:2,image:'ready'});
+ for(const [i,picture] of [first,second].entries()){
+  if(i)t.mock.timers.tick((mode==='跨午夜'?32:2)*minute);
+  const ctx=f.opportunity(i?'去买花':'散步',{skip:false,text:i&&mode==='空格标点'?' 雨 停了！':'雨停了。',...(picture&&{imagePrompt:'公园'})});
+  ctx.generateRolePhoto=async()=>{f.photos.push(picture);return [{image:'/api/media/'+picture.repeat(64)+'.png'}];};
+  const result=await Life.runNow(ctx);
+  assert.equal(result.status,i?'skipped':'published');
+ }
+ assert.equal(f.s.moments.length,1);
+ assert.deepEqual(f.photos,first?[first]:[]);
+ assert.equal(f.prompts.length,2);
+ assert.equal((await f.run('回家',{skip:false,text:'花瓶有点小了。'})).status,'published');
+ assert.equal(f.s.moments.length,2);
+});
+test('主动发圈只比较同一个角色的近24小时，保留图片查重和数字含义',t=>{
+ const {s,roleId}=fixture(t),now=Date.now();
+ const post=(id,text,images,at)=>Life.publishPost(s,id,text,images,at,'occasion');
+ post(roleId,'今天 3.14 公里。',[],now);
+ assert.equal(post(roleId,'今天314公里！',[],now).duplicate,undefined);
+ assert.equal(post(roleId,'今天3.14公里',[],now+86400000-1).duplicate,true);
+ assert.equal(post('另一个角色','今天3.14公里',[],now+1).duplicate,undefined);
+ assert.equal(post(roleId,'今天3.14公里',[],now+86400000).duplicate,undefined);
+ post(roleId,'太阳出来了。',[photoUrl],now);
+ assert.equal(post(roleId,'新文案。',[photoUrl],now+86400000).duplicate,true);
+});
+test('拍照期间另一条动态先发出同文，最终写入时仍查重并清退暂存图',async t=>{
+ const f=fixture(t,{dailyMax:3,image:'ready'}),ctx=withPhoto(f);
+ ctx.generateRolePhoto=async()=>{
+  Life.publishPost(f.s,f.roleId,'雨停了！',[],Date.now());
+  return [{image:photoUrl}];
+ };
+ assert.equal((await Life.runNow(ctx)).status,'skipped');
+ assert.equal(f.s.moments.length,1);
+ assert.equal(f.s.engine.data.actions.roleMedia?.length||0,0);
+ assert.equal(f.s.engine.data.selfie?.photos?.[f.roleId]?.length||0,0);
+});
+
 test('同一机会的慢任务晚于另一实例发布，不重复写帖、相册和媒体',async t=>{
  const f=fixture(t,{dailyMax:2,image:'ready'}),{s,roleId}=f,ctx=withPhoto(f);
  let done;
@@ -164,7 +223,7 @@ test('同一活动跳过只决策一次，换活动仍能发，到顶停止，�
  assert.equal((await run('晚餐')).status,'daily-limit');assert.equal(prompts.length,2);
  t.mock.timers.tick(30*minute);
  assert.equal(Life.view(s,roleId).todayCount,0);
- assert.equal((await run('夜读')).status,'published');assert.equal(prompts.length,3);
+ assert.equal((await run('夜读',{skip:false,text:'这一章读完了。'})).status,'published');assert.equal(prompts.length,3);
 });
 
 test('每日决策上限计入单次失败和跳过，挡住后台排队，跨日恢复',async t=>{

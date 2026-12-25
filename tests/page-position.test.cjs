@@ -14,9 +14,10 @@ function fixture(name='engine-home',arg=null){
   }
   build();const route={name,arg},view={dataset:{pageKey:JSON.stringify([name,arg])},querySelector:()=>content,contains:()=>false};
   const PipiFeatures={captureMomentExpansion:root=>[...root.expandedMoments],restoreMomentExpansion:(root,ids)=>{root.expandedMoments=[...ids];}};
-  const ctx=vm.createContext({route,view,viewStack:{rendered(){}},renderView:build,paintConnectionMode(){},window:{PipiFeatures},document:{activeElement:null}});
+  let readSyncs=0;
+  const ctx=vm.createContext({route,view,viewStack:{rendered(){}},renderView:build,paintConnectionMode(){},syncVisibleChatRead(){readSyncs++;},window:{PipiFeatures},document:{activeElement:null}});
   vm.runInContext(source.slice(start,end)+'\nglobalThis.run=refresh;',ctx);
-  return {route,refresh:ctx.run,get content(){return content;}};
+  return {route,refresh:ctx.run,get content(){return content;},get readSyncs(){return readSyncs;}};
 }
 test('same-page save/query refresh keeps scroll and restores expanded content before scrolling',()=>{
   for(const page of ['android-keepalive','engine-home','providers','role-personas','role-references','moments']){
@@ -45,5 +46,6 @@ test('explicit category change resets position and collapsed sections',()=>{
 test('pages that manage their own position are left to their renderer',()=>{
   for(const page of ['chat','contacts','settings','role-config','life-workbench']){
     const f=fixture(page);f.content.scrollTop=180;f.refresh();assert.equal(f.content.scrollTop,0,page);
+    assert.equal(f.readSyncs,page==='chat'?1:0,page);
   }
 });

@@ -13,6 +13,20 @@ function fixture({capabilities=['text'],clock=Date.now(),idleSeconds=.02}={}){
   const send=text=>{const message=mutate(s=>S.message(s,S.role(s,roleId),'user',text,'text',{status:'pending',createdAt:at})).value;runtime.enqueue(roleId,message.id);return message;};
   return {runtime,api,config,getState,mutate,roleId,requests,events,send,state:()=>state,setClock:value=>{at=value;},clock:()=>at};
 }
+test('A6 同一段长回复只生成一次，按分段词发三条，按普通断句发一条',async t=>{
+  const lines=['第一段很长'.repeat(32),'第二段稍短','最后一段'],text=lines.join('。')+'。';
+  for(const splitMode of ['words','regex']){
+    const f=fixture();t.after(()=>f.runtime.close());
+    R.apply(f.state(),'segments',{splitMode,splitWords:'。',noSplitAbove:150,minSeconds:0,maxSeconds:0});
+    f.api.call=async(s,req)=>{
+      f.requests.push(req);
+      return {message:{content:text},model:f.config,modelId:'isolated'};
+    };
+    f.send('说说看');await until(()=>!f.runtime.isBusy(f.roleId));
+    assert.equal(f.requests.length,1);
+    assert.deepEqual(f.state().messages.filter(m=>m.sender==='assistant').map(m=>m.content),splitMode==='words'?lines:[text]);
+  }
+});
 test('服务重启后换绑，重试会丢弃旧人设的待发分段和语音',async()=>{
   const f=fixture();
   try{
@@ -53,7 +67,8 @@ test('慢速重试提示在30秒后出现，用户可取消并再次发送',asyn
     assert.equal(f.runtime.cancelSlowChat(f.roleId),true);
     assert.equal(attempt.signal.aborted,true);
     assert.equal(f.runtime.chatProgress(f.roleId).slow,false);
-    assert.equal(S.find(f.state().messages,message.id).status,'error');
+    const stopped=S.find(f.state().messages,message.id);
+    assert.equal(stopped.status,'sent');assert.equal(stopped.replyStopped,true);assert.ok(stopped.failureId);
     f.api.call=async()=>({message:{content:'新的回复'},model:f.config,modelId:'isolated'});
     f.send('继续');
     await until(()=>!f.runtime.isBusy(f.roleId));

@@ -170,7 +170,7 @@ test('卡片与手勾独立，重叠保留，解绑删卡和旧备份来源标�
     const book=s.worldbooks[0];
     S.apply(s,'rolePersona.save',{name:'卡',prompt:'正文',worldbookIds:[book.id]});
     const id=s.rolePersonas[0].id;
-    S.apply(s,'rolePersona.bind',{id,changes:[a,b].map(roleId=>({roleId,expectedPersonaId:'',selected:true}))});
+    S.apply(s,'rolePersona.bind',{id,changes:[{roleId:b,expectedPersonaId:'',selected:true}]});
     S.apply(s,'worldbook.bind',{id:book.id,scope:'roles',manualRoleIds:[a]});
     assert.deepEqual(book.roleIds,[a,b]);
     const backup={format:'pipi-phone',version:1,state:S.backupState(s)};
@@ -186,6 +186,63 @@ test('卡片与手勾独立，重叠保留，解绑删卡和旧备份来源标�
     assert.deepEqual(old.worldbooks[0].legacyRoleIds,[a,b]);
     assert.deepEqual(old.worldbooks[0].roleIds,[a,b]);
   }
+});
+
+test('两张卡选同一本书，取消其中一位好友后，聊天、朋友圈和恢复都遵守最终名单',()=>{
+  const {s,a,b}=fixture([],{affectMoments:true});
+  S.apply(s,'worldbook.save',{name:'校庆',scope:'roles',roleIds:[a],entries:[{title:'时间',constant:true,content:'校庆在九月'}]});
+  const book=s.worldbooks[0];
+  S.apply(s,'rolePersona.save',{name:'同学',prompt:'同班',worldbookIds:[book.id]});
+  const id=s.rolePersonas[0].id;
+  S.apply(s,'rolePersona.save',{name:'同学乙',prompt:'同班',worldbookIds:[book.id]});
+  for(const [index,roleId] of [a,b].entries())S.apply(s,'rolePersona.bind',{id:s.rolePersonas[index].id,changes:[{roleId,expectedPersonaId:'',selected:true}]});
+  assert.deepEqual(book.roleIds,[a,b]);
+  assert.equal(WB.resolveForRole(s,a).matched.length,1);
+  const edit={id:book.id,scope:'roles',roleIds:[b],expectedFields:{scope:'roles',roleIds:[a,b]}};
+  S.apply(s,'worldbook.save',edit);
+  S.apply(s,'worldbook.save',edit);
+  assert.deepEqual(book.manualRoleIds,[]);
+  assert.deepEqual(book.roleIds,[b]);
+  S.apply(s,'rolePersona.save',{id,prompt:'改过的正文'});
+  S.apply(s,'worldbook.save',{id:book.id,name:'校历'});
+  const copy=S.validateBackup({format:'pipi-phone',version:1,state:S.backupState(s)},s);
+  for(const state of [s,copy]){
+    assert.deepEqual(state.worldbooks[0].roleIds,[b]);
+    assert.equal(WB.resolveForRole(state,a).matched.length,0);
+    assert.doesNotMatch(WB.resolveForMoments(state,a),/校庆在九月/);
+    assert.match(WB.resolveForMoments(state,b),/校庆在九月/);
+    S.apply(state,'worldbook.bindRole',{roleId:b,removeBookIds:[book.id]});
+    assert.deepEqual(state.worldbooks[0].roleIds,[]);
+    S.apply(state,'worldbook.bindRole',{roleId:b,addBookIds:[book.id]});
+    assert.deepEqual(state.worldbooks[0].roleIds,[b]);
+  }
+  S.apply(s,'worldbook.bind',{id:book.id,scope:'roles',roleIds:[a,b]});
+  assert.equal(WB.resolveForRole(s,a).matched.length,1);
+  S.apply(s,'rolePersona.delete',{id});
+  assert.deepEqual(new Set(book.roleIds),new Set([a,b]));
+});
+
+test('收窄全局范围尊重明确勾选，旧页面不能覆盖新绑定，未动的继承项仍随卡',()=>{
+  const {s,a,b}=fixture([]);
+  S.apply(s,'worldbook.save',{name:'校园',scope:'roles'});
+  const book=s.worldbooks[0];
+  S.apply(s,'rolePersona.save',{name:'同学',prompt:'同班',worldbookIds:[book.id]});
+  const id=s.rolePersonas[0].id;
+  const use=(roleId,rolePersonaId)=>S.apply(s,'role.save',{id:roleId,rolePersonaId});
+  use(a,id);
+  const stale={id:book.id,scope:'roles',roleIds:[],expectedFields:{scope:'roles',roleIds:[a]}};
+  S.apply(s,'rolePersona.save',{name:'同学乙',prompt:'同班',worldbookIds:[book.id]});
+  use(b,s.rolePersonas.at(-1).id);
+  assert.throws(()=>S.apply(s,'worldbook.save',stale),{code:'EDIT_CONFLICT'});
+  S.apply(s,'worldbook.save',{id:book.id,scope:'roles',roleIds:[a]});
+  use(a,'');assert.deepEqual(book.roleIds,[]);
+  use(a,id);assert.deepEqual(book.roleIds,[a]);
+  S.apply(s,'worldbook.save',{id:book.id,scope:'global',roleIds:[]});
+  S.apply(s,'worldbook.save',{id:book.id,scope:'roles',roleIds:[a]});
+  assert.deepEqual(book.roleIds,[a]);
+  use(a,'');assert.deepEqual(book.roleIds,[a]);
+  S.apply(s,'role.delete',{id:b});
+  assert.deepEqual(book.excludedRoleIds,[]);
 });
 
 test('20000 字、30000 T 与模型窗口保护，普通词顿号分隔而正则完整',()=>{

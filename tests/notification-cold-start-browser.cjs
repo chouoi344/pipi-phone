@@ -41,10 +41,13 @@ async function test(){
     s.revision++;Stored.writeState(app.db,s);
     const reads=[];
     // The page may paint the read optimistically before the action is committed.
-    const readResponse=page.waitForResponse(response=>{
+    const waitForRead=()=>page.waitForResponse(response=>{
       if(!response.url().endsWith('/api/action')||response.request().method()!=='POST')return false;
-      return response.request().postDataJSON()?.type==='conversation.read';
-    });
+      if(response.request().postDataJSON()?.type!=='conversation.read')return false;
+      console.log('Read receipt',response.status());
+      return response.status()!==429;
+    },{timeout:30000});
+    const readResponse=waitForRead();
     readResponse.catch(()=>{});
     page.on('request',req=>{
       if(!req.url().endsWith('/api/action')||req.method()!=='POST')return;
@@ -65,8 +68,9 @@ async function test(){
     const end=Stored.readState(app.db);
     assert.equal(end.roles.find(r=>r.id===a).unread,1);
     assert.equal(end.roles.find(r=>r.id===b).unread,0);
-    assert.deepEqual(reads.map(r=>r.roleId),[b]);
-    assert.equal(reads[0].throughMessageId,s.messages.find(m=>m.roleId===b).id);
+    const firstId=s.messages.find(m=>m.roleId===b).id;
+    const firstCount=reads.length;
+    assert.ok(firstCount&&reads.every(r=>r.roleId===b&&r.throughMessageId===firstId));
     await page.setViewportSize({width:844,height:390});
     await page.locator('#portrait-notice[open]').waitFor();
     const friend=end.roles.find(r=>r.id===b);
@@ -74,12 +78,11 @@ async function test(){
     friend.unread=1;end.revision++;Stored.writeState(app.db,end);
     await page.evaluate(next=>Pipi.receiveState(next),S.publicState(end));
     await page.waitForFunction(id=>Pipi.getState().roles.find(r=>r.id===id)?.unread===1,b);
-    assert.equal(reads.length,1,'a covered chat must stay unread');
-    const nextRead=page.waitForResponse(response=>response.url().endsWith('/api/action')&&
-      response.request().postDataJSON()?.type==='conversation.read');
+    assert.equal(reads.length,firstCount,'a covered chat must stay unread');
+    const nextRead=waitForRead();
     await page.setViewportSize({width:390,height:844});
     assert.equal((await nextRead).status(),200);
-    assert.equal(reads[1].throughMessageId,incoming.id);
+    assert.ok(reads.length>firstCount&&reads.slice(firstCount).every(r=>r.roleId===b&&r.throughMessageId===incoming.id));
     assert.equal(Stored.readState(app.db).roles.find(r=>r.id===b).unread,0);
     assert.deepEqual(errors,[]);
     console.log('Cold notification opened B after cached A; A still unread.');

@@ -112,11 +112,14 @@ async function run(browser,skin){
     if(skin==='moon')assert.ok(playing.hidden&&playing.pause,JSON.stringify(playing));
     else assert.deepEqual(playing.arcs,['bubble-wave-middle','bubble-wave-far']);
     await p.evaluate(()=>{const a=document.querySelector('audio');a.currentTime=a.duration-.05;});
+    await p.waitForFunction(()=>!document.querySelector('audio'));
+    assert.equal(await dots.count(),1,'重听旧语音不会启动连播');
+    await bubble(unread).click();
     assert.equal((await saved).status(),200);
     assert.equal(await dots.count(),0);
     await p.waitForFunction(id=>document.querySelector('[data-bubble="'+id+'"]').dataset.voiceState==='playing',unread.id);
     await open();assert.equal(await dots.count(),0);
-    assert.deepEqual(errors,[]);console.log('PASS',skin,'连播跳过本人，已听刷新后保持');
+    assert.deepEqual(errors,[]);console.log('PASS',skin,'只重听当前语音，已听刷新后保持');
   }finally{await ctx.close();await app.close();await fs.rm(dataDir,{recursive:true,force:true});}
 }
 async function playbackFailure(browser){
@@ -124,7 +127,11 @@ async function playbackFailure(browser){
   for(const module of R.list())if(module.settings.some(field=>field.key==='enabled'))R.apply(initial,module.id,{enabled:false});
   S.apply(initial,'role.save',{name:'连播验收'});
   const audio='data:audio/wav;base64,'+(await fs.readFile(require.resolve('../lib/engine/assets/model-test.wav'))).toString('base64');
-  const ids=['A','B','C'].map(text=>S.message(initial,initial.roles[0],'assistant',text,'voice',{meta:{audio,durationMs:3000,voiceUnread:true}}).id);
+  const incoming=text=>S.message(initial,initial.roles[0],'assistant',text,'voice',{meta:{audio,durationMs:3000,voiceUnread:true}}).id;
+  const ids=[incoming('A'),incoming('B')];
+  S.message(initial,initial.roles[0],'assistant','插入一条文字');
+  S.message(initial,initial.roles[0],'user','我的语音','voice',{meta:{audio,durationMs:3000}});
+  ids.push(incoming('C'));
   const dataDir=await fs.mkdtemp(path.join(os.tmpdir(),'voice-blocked-'));
   const start=port=>createApp({dataDir,host:'127.0.0.1',port,initialState:()=>initial,mediaTimers:false,providerUrlAllowlist:[]});
   let app=start(0);
@@ -149,7 +156,7 @@ async function playbackFailure(browser){
     };
     const flags=()=>ids.map(id=>JSON.parse(app.db.prepare('SELECT json FROM messages WHERE id=?').get(id).json).meta.voiceUnread===true);
     let page=await open();
-    assert.equal(await page.locator('.voice-unread').count(),3);
+    await bubble(page,ids[2]).waitFor();assert.equal(await page.locator('.voice-unread').count(),3);
     await page.evaluate(()=>{
       const play=HTMLMediaElement.prototype.play;window.attempts=0;
       HTMLMediaElement.prototype.play=function(){
@@ -163,18 +170,23 @@ async function playbackFailure(browser){
     assert.deepEqual(heard,[ids[0]]);assert.equal(await page.locator('.voice-unread').count(),2);
     await page.close();await app.close();app=start(port);await app.listen();
     assert.deepEqual(flags(),[false,true,true]);
-    page=await open();assert.equal(await page.locator('.voice-unread').count(),2);
+    page=await open();await bubble(page,ids[2]).waitFor();
+    assert.equal(await page.locator('.voice-unread').count(),2);
     await bubble(page,ids[0]).click();
-    for(const id of ids)await finish(page,id);
+    await finish(page,ids[0]);
+    await page.waitForFunction(()=>!document.querySelector('audio'));
+    assert.deepEqual(heard,[ids[0]]);assert.deepEqual(flags(),[false,true,true]);
+    await bubble(page,ids[1]).click();
+    for(const id of ids.slice(1))await finish(page,id);
     await page.waitForFunction(()=>!document.querySelector('audio'));
     assert.deepEqual(heard,ids);assert.deepEqual(flags(),[false,false,false]);
     assert.equal(await page.locator('.voice-unread').count(),0);
-    console.log('PASS blocked playback, SQLite restart, A → B → C and exactly one write each');
+    console.log('PASS blocked playback, SQLite restart, replay A only, B → C across text and own audio and exactly one write each');
   }finally{await ctx.close();await app.close();await fs.rm(dataDir,{recursive:true,force:true});}
 }
 (async()=>{
   await fs.mkdir(output,{recursive:true});
-  const browser=await chromium.launch({headless:true,channel:'chrome'});
+  const browser=await chromium.launch({headless:true,...(process.env.PIPI_BROWSER_EXECUTABLE?{executablePath:process.env.PIPI_BROWSER_EXECUTABLE}:{channel:'chrome'})});
   try{await playbackFailure(browser);for(const skin of ['classic','moon','waterdrop'])await run(browser,skin);}
   finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

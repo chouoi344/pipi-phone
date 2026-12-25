@@ -154,8 +154,16 @@
     return result;
   }
   const referenceCount=item=>Object.values(references(item)).reduce((sum,list)=>sum+list.length,0);
-  const chatModels=()=>state().settings?.ai?.models?.filter(m=>m.kind==='chat'&&m.enabled!==false)||[];
-  const modelName=item=>chatModels().find(m=>m.id===item.modelId)?.model;
+  function pausedModelStatus(ai){
+    const current=window.PipiChatReadiness?.status(ai);
+    return current?.ready?'暂用 '+current.model.model:'暂无可用主模型';
+  }
+  function modelName(item,forBinding=false){
+    const ai=state().settings?.ai;
+    const model=ai?.models?.find(m=>m.kind==='chat'&&m.id===item.modelId);
+    if(model?.enabled===false)return forBinding?model.model+' 已停用，'+pausedModelStatus(ai):pausedModelStatus(ai);
+    return model?.model;
+  }
   const voiceName=item=>item.voiceId?item.voiceName||item.voiceId:'默认音色';
   const subtitle=item=>[item.city||'未设地区',voiceName(item)].join(' · ');
   const compact=value=>String(value||'').trim().replace(/\s+/g,' ').slice(0,180);
@@ -248,8 +256,10 @@
         row('使用模型','model',modelName(p)||'跟随全局','跟随全局'));
     }
     return heading('人设档案',save)+`<div class="content page-content rp-archive" aria-busy="${busy}">${hero}${tabs}<div class="rp-pane" role="tabpanel">${pane}</div></div>
-      <footer class="rp-footer">${button('用此人设创建好友','make-friend',`class="primary-btn" ${busy?'disabled':''}`)}
-      ${button('绑定到已有好友','link-friend',`class="rp-link" ${busy?'disabled':''}`)}</footer>`;
+      <footer class="rp-footer">${bound.length
+        ?button('管理绑定','link-friend',`class="primary-btn" ${busy?'disabled':''}`)
+        :button('用此人设创建好友','make-friend',`class="primary-btn" ${busy?'disabled':''}`)+
+         button('绑定到已有好友','link-friend',`class="rp-link" ${busy?'disabled':''}`)}</footer>`;
   }
 
   function editName(){
@@ -411,7 +421,8 @@
   }
   function chooseModel(){
     const p=editor.draft,ai=state().settings?.ai;
-    const choices=chatModels().map(m=>({value:m.id,label:m.model,detail:ai.sources?.find(s=>s.id===m.sourceId)?.name||''}));
+    const choices=(ai?.models||[]).filter(m=>m.kind==='chat'&&(m.enabled!==false||m.id===p.modelId))
+      .map(m=>({value:m.id,label:m.model,detail:m.enabled===false?'已停用，'+pausedModelStatus(ai)+'，启用后自动恢复':ai.sources?.find(s=>s.id===m.sourceId)?.name||''}));
     window.PipiModels.singleChoiceSheet('使用模型',[{value:'',label:'跟随全局'},...choices],p.modelId||'',value=>{
       p.modelId=value;P().refresh();
     },{name:'persona-model',selectImmediately:true});
@@ -793,6 +804,7 @@
   }
   async function createFriend(id){
     if(creating)return;
+    if(friends(id).length)return P().toast('这份人设已绑定好友。');
     const item=personas().find(p=>p.id===id);
     if(!item)return P().toast('这份人设已删除');
     const session=editor;
@@ -820,8 +832,9 @@
   }
   function pickForFriend(current,select){
     const row=(id,body)=>`<button type="button" role="option" aria-selected="${current===id}" class="rp-quick-row" data-preset="${esc(id)}">${body}${current===id?checkSvg:''}</button>`;
-    const body=personas().map(p=>row(p.id,`<span class="rp-mini-avatar">${portrait(p)}</span><span><strong>${esc(p.name)}</strong><small>${esc(subtitle(p))}</small></span>`)).join('');
-    P().openPickerSheet('导入人设卡',`<div class="rp-quick-list" role="listbox" aria-label="人设卡">${row('','不使用人设卡')}${body||note('还没有人设，可在「我 → 设定仓库」中新建。')}</div>`,root=>{
+    const occupied=new Set(state().roles.map(r=>r.rolePersonaId));
+    const body=personas().filter(p=>!occupied.has(p.id)).map(p=>row(p.id,`<span class="rp-mini-avatar">${portrait(p)}</span><span><strong>${esc(p.name)}</strong><small>${esc(subtitle(p))}</small></span>`)).join('');
+    P().openPickerSheet('导入人设卡',`<div class="rp-quick-list" role="listbox" aria-label="人设卡">${row('','不使用人设卡')}${body||note('暂无未绑定的人设，可在「我 → 设定仓库」中新建。')}</div>`,root=>{
       root.querySelectorAll('[data-preset]').forEach(el=>el.onclick=async()=>{
         const id=el.dataset.preset;
         root.closePicker();
@@ -829,7 +842,8 @@
         if(id===current)return;
         const item=id&&personas().find(p=>p.id===id);
         if(id&&!item)return P().toast('这份人设已删除');
-        select?.(item,item&&modelName(item),item&&portrait(item));
+        if(id&&friends(id).length)return P().toast('这份人设已绑定其他好友，请重新选择。');
+        select?.(item,item&&modelName(item,true),item&&portrait(item));
       });
     });
   }
@@ -1077,7 +1091,9 @@
   }
   function menu(id) {
     const item=personas().find(item=>item.id===id);
-    P().actionSheet(item.name,[{label:'编辑人设档案',run:()=>edit(id)},{label:'移动到文件夹',run:()=>move(id)},{label:'删除设定',danger:true,run:()=>P().confirmDialog('删除这份设定？','已绑定朋友将解除绑定，沿用保留的原设定；原设定不会被删除。',async()=>{await P().act('rolePersona.delete',{id});if(document.querySelector('#view').dataset.route==='role-persona-detail'){P().closeModal(false);P().goBack();}},'删除')}]);
+    P().actionSheet(item.name,[{label:'编辑人设档案',run:()=>edit(id)},
+      {label:'复制人设',run:()=>openEditor('',item.folderId||'',fields(item))},
+      {label:'移动到文件夹',run:()=>move(id)},{label:'删除设定',danger:true,run:()=>P().confirmDialog('删除这份设定？','已绑定朋友将解除绑定，沿用保留的原设定；原设定不会被删除。',async()=>{await P().act('rolePersona.delete',{id});if(document.querySelector('#view').dataset.route==='role-persona-detail'){P().closeModal(false);P().goBack();}},'删除')}]);
   }
   function edit(id='',folderId='') {
     // Older hosts without page and picker support retain the text-only editor.
@@ -1136,40 +1152,32 @@
   }
 
   function bindFriends(id) {
-    const openedState=state(),roles=openedState.roles,bindings=new Map(roles.map(role=>[role.id,role.rolePersonaId||'']));
+    const openedState=state(),roles=openedState.roles;
+    const owner=roles.find(role=>role.rolePersonaId===id);
+    const candidates=owner?[owner]:roles;
+    const bindings=new Map(candidates.map(role=>[role.id,role.rolePersonaId||'']));
     const content=roles.length
-      ?note('换绑会保留原来的聊天、共同记忆和生活档案。取消勾选可恢复手写人设。')
-        +`<div class="rp-friend-list">${roles.map(role=>`<label class="rp-friend assignment-option"><input type="checkbox" name="roleIds" value="${esc(role.id)}" ${bindings.get(role.id)===id?'checked':''}>${P().avatar(role,40)}<span>${esc(roleName(role))}<small>${esc(personas().find(p=>p.id===role.rolePersonaId)?.name||'未绑定（沿用原设定）')}</small></span></label>`).join('')}</div>`
+      ?note('一份人设只能绑定一位好友。换绑会保留原来的聊天、共同记忆和生活档案。')
+        +`<div class="rp-friend-list">${candidates.map(role=>`<label class="rp-friend assignment-option"><input type="radio" name="roleIds" value="${esc(role.id)}" ${owner?'checked':''}>${P().avatar(role,40)}<span>${esc(roleName(role))}<small>${esc(personas().find(p=>p.id===role.rolePersonaId)?.name||'未绑定（沿用原设定）')}</small></span></label>`).join('')}
+        ${owner?'<label class="rp-friend assignment-option"><input type="radio" name="roleIds" value=""><span>解除绑定<small>恢复手写人设，保留聊天和记忆</small></span></label>':''}</div>`
       :note('还没有好友，请先在通讯录添加。');
     const save=async form=>{
-      const checked=new Set(Array.from(form.querySelectorAll('[name=roleIds]:checked'),input=>input.value));
-      const changes=[];
-      for(const [roleId,expectedPersonaId] of bindings){
-        const selected=checked.has(roleId);
-        if(selected!==(expectedPersonaId===id))changes.push({roleId,expectedPersonaId,selected});
-      }
-      if(changes.length){
+      const selected=form.querySelector('[name=roleIds]:checked')?.value;
+      if(selected===undefined)throw new Error('请选择一位好友');
+      if(selected!==(owner?.id||'')){
+        const roleId=selected||owner.id;
+        const changes=[{roleId,expectedPersonaId:bindings.get(roleId),selected:Boolean(selected)}];
         try{await P().act('rolePersona.bind',{id,changes});}
         catch(error){if(error.status===409)P().receiveState(await P().api('/api/state'));throw error;}
       }
       if(form.isConnected){P().closeModal(false);P().refresh();}
     };
-    P().openModal('绑定好友',content,roles.length?save:undefined,'保存',()=>{if(state()!==openedState)P().refresh();},'cancel',{lockWhileSaving:true});
+    P().openModal(owner?'管理绑定':'绑定好友',content,roles.length?save:undefined,'保存',()=>{if(state()!==openedState)P().refresh();},'cancel',{lockWhileSaving:true});
     document.querySelector('#overlay > .page-editor').classList.add('model-sheet','repo-sheet','rp-sheet');
   }
-  function editRolePrompt(roleId,onSaved) {
+  function editRolePrompt(roleId) {
     const role=state().roles.find(role=>role.id===roleId);
-    if(!role)return;
-    const picker=window.PipiPicker.select([['','使用手写人设'],...personas().map(item=>[item.id,item.name])],role.rolePersonaId||'',{name:'rolePersonaId',label:'设定仓库'});
-    P().openModal('角色人设',picker+note('在这里写下 TA 的性格和背景。选用仓库设定后，手写内容会保留。')+`<label class="form-field" data-manual-persona${role.rolePersonaId?' hidden':''}><span class="field-label">手写人设</span><textarea name="prompt" rows="8" maxlength="16000" placeholder="例如：你是街角书店的店员，性格温柔，喜欢聊书和旅行。">${esc(role.prompt||'')}</textarea></label>`,async form=>{
-      await P().act('role.save',{id:roleId,rolePersonaId:form.elements.rolePersonaId.value,prompt:form.elements.prompt.value});
-      if(form.isConnected){P().closeModal(false);if(onSaved)onSaved();else P().refresh();}
-      P().toast('角色人设已保存');
-    },'保存',undefined,'cancel',{lockWhileSaving:true});
-    const form=document.querySelector('#overlay .modal-form');
-    form.classList.add('role-prompt-editor');
-    form.dataset.confirmDiscard='角色人设还没有保存。';
-    form.elements.rolePersonaId.onchange=()=>{form.querySelector('[data-manual-persona]').hidden=Boolean(form.elements.rolePersonaId.value);};
+    if(role)P().showView(role.rolePersonaId?'role-persona-detail':'role-personas',role.rolePersonaId||'');
   }
   window.PipiPersonas={
     render,

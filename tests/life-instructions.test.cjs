@@ -12,11 +12,11 @@ test('同框续拍按实际图片顺序认人，来源、体态和重复参考�
     role,mode:'edit',sourceImage:'原片',userImage:'合照对象',userText:'我们一起拍',rawPrompt:'合照'
   });
   assert.deepEqual(shot.references,['正脸','侧脸','体态','原片','合照对象']);
-  assert.match(shot.prompt,/^【出镜人物】参考图1/);
-  assert.match(shot.prompt,/参考图2补足/);
-  assert.match(shot.prompt,/【人物核对】角色对应参考图1，同伴对应参考图5/);
+  assert.match(shot.prompt,/^严格保持参考图1/);
+  assert.match(shot.prompt,/参考图2只补/);
+  assert.match(shot.prompt,/身份复核：角色对照参考图1，另一人对照参考图5/);
   const [same]=photos.buildShotPrompts({role,userImage:'正脸',userText:'一起拍'});
-  assert.doesNotMatch(same.prompt,/同伴对应/);
+  assert.doesNotMatch(same.prompt,/另一人对照/);
 });
 
 test('重新应用人物要求时，历史格式、追加的用户要求和新提示都可重放',()=>{

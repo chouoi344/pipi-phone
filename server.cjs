@@ -26,7 +26,7 @@ const Waterdrop=require('./lib/waterdrop-activation.cjs');
 const Moon=require('./lib/moon-activation.cjs');
 const Password=require('./lib/password-reset.cjs'),VERSION=require('./package.json').version;
 // Server-only releases keep the cache key shipped in the current web and Android UI.
-const ICON_VERSION='0.16.4';
+const ICON_VERSION='0.16.5';
 const MAX_BACKUP_BYTES=88*1024*1024;
 const zlib=require('node:zlib');
 const compressibleStatic=new Set(['.html','.js','.css','.svg','.webmanifest']);
@@ -368,7 +368,7 @@ function createApp(options={}){
       // Keep its ID (including the execution receipts), leave the DB order
       // untouched, and let the runtime handle newly queued input separately.
       if(current){clauses.push("id<>? AND status<>'pending'");params.push(targetId);}
-      const summary=compression.strategy==='summary'&&meta.engine.summaries[roleId];
+      const summary=compression.strategy==='summary'&&require('./lib/engine/summary-history.cjs').readBoundary(meta.engine.summaries[roleId]);
       if(summary){
         const covered=summary.coveredMessageId&&db.prepare('SELECT seq,json,status,sender FROM messages WHERE id=? AND role_id=?').get(summary.coveredMessageId,roleId);
         if(covered&&covered.seq<=upper&&(covered.status==='sent'||covered.sender==='user'&&(covered.status==='pending'||covered.status==='error'&&toolSet.has(summary.coveredMessageId)))){
@@ -593,8 +593,8 @@ function createApp(options={}){
       note('mutate.prepare',started);
       Object.defineProperty(state,Symbol.for('pipi.messageCount'),{value:draft.count});
       let start=tick();
-      S.limitBaseline(state,messageStore.size(state,undefined,current.bytes));note('limit.baseline',start);
-      Object.defineProperty(state,Symbol.for('pipi.limitBytes'),{value:()=>snapshot?messageStore.size(state,change,snapshot.bytes):messageStore.size(state,messageStore.changes(draft))});
+      S.limitBaseline(state,current.bytes);note('limit.baseline',start);
+      Object.defineProperty(state,Symbol.for('pipi.limitBytes'),{value:()=>snapshot?.bytes??Buffer.byteLength(JSON.stringify(MessageStore.metadata(state)))});
       const scoped=messages===false?[]:draft.scoped;
       start=tick();const previous=Media.mediaSnapshot({...MessageStore.metadata(state),messages:scoped});note('media.snapshot',start);
       const count=probe&&messages!==false&&state.messages.length;
@@ -727,6 +727,19 @@ function createApp(options={}){
   let mediaTimer,storageOperation=null,storageUsage=null,usageAt=0,usageRevision=0,measuring=null;
   const invalidateStorageUsage=()=>{usageAt=-Infinity;usageRevision++;};
   const disk=()=>mediaSpace(dataDir);
+  // Use the same free-space reserve as media writes. The warning is
+  // advisory, while a new send always checks the current filesystem.
+  let spaceCheckedAt=-Infinity,lowStorage=false;
+  function chatStorageLow(writing=false){
+    const now=Date.now();
+    if(!writing&&now>=spaceCheckedAt&&now-spaceCheckedAt<30000)return lowStorage;
+    let space;
+    try{space=disk();}catch{return false;}
+    spaceCheckedAt=now;
+    lowStorage=space.available<space.reserve+256*1024*1024;
+    if(writing&&space.available<=space.reserve)S.fail('存储空间不足，暂时无法保存新消息。请腾出空间后重试。',507,'DISK_SPACE');
+    return lowStorage;
+  }
   const memoryMedia=state=>require('./lib/engine/memory-store.cjs').exportBackup(dataDir,state);
   const mediaFile=ref=>{const name=Retention.storedFilename(ref);return name?Media.describeMediaFile(dataDir,name):null;};
   const mediaBytes=ref=>mediaFile(ref)?.size||0;
@@ -748,7 +761,7 @@ function createApp(options={}){
       usageAt=mediaClock();
     }).catch(error=>logger.error('读取存储空间失败',error)).finally(()=>{measuring=null;});
   }
-  function storageView(state=read()){
+  function storageView(state=readMeta()){
     measureStorage();
     const {status,detail,startedAt,completedAt,beforeBytes,afterBytes,migratedCount,backupName}=readMigration()||{};
     return {
@@ -872,7 +885,7 @@ function createApp(options={}){
         for(const row of db.prepare("SELECT id FROM messages WHERE status='pending'").iterate())targets.push(row.id);
         const draft=messageStore.draft(state,{ids:targets});
         Object.defineProperty(state,Symbol.for('pipi.messageCount'),{value:draft.count});
-        S.limitBaseline(state,messageStore.size(state,undefined,Buffer.byteLength(raw)));
+        S.limitBaseline(state,Buffer.byteLength(raw));
         Jobs.recover(state);
         require('./lib/engine/execution.cjs').pruneHistory(state,Date.now(),getRoleMessage);
         for(const message of state.messages)if(message.status==='pending'){message.status='error';message.error='服务重启中断了请求，请重试';}
@@ -880,7 +893,7 @@ function createApp(options={}){
         if(change.upsert.length)state.revision++;
         const json=JSON.stringify(protectedState(MessageStore.metadata(state)));
         if(!change.upsert.length&&json===raw)return;
-        Object.defineProperty(state,Symbol.for('pipi.limitBytes'),{value:()=>messageStore.size(state,change,Buffer.byteLength(json))});
+        Object.defineProperty(state,Symbol.for('pipi.limitBytes'),{value:()=>Buffer.byteLength(json)});
         S.limit(state);
         messageStore.apply(change,json);messageStore.invalidate();
         syncJournal.reset(state.revision);
@@ -967,6 +980,7 @@ function createApp(options={}){
     if(/^\/api\/(?:status|setup|login|sync|state|restore|chat)(?:[/?]|$)/.test(res.req?.url||'')&&
        (value?.appSessionScope||!/^\/api\/(?:status|setup|login)(?:[/?]|$)/.test(res.req.url))&&status!==401){
       res.setHeader('X-Pipi-Chat-Epoch',getMeta('chatEpoch'));
+      if(status<400&&chatStorageLow())res.setHeader('X-Pipi-Storage-Low','1');
     }
     const bytes=Buffer.from(JSON.stringify(value)),accepted=JsonResponse.negotiate(res.req?.headers['accept-encoding']);
     res.setHeader('Vary',JsonResponse.vary(res.getHeader('Vary')));
@@ -1019,21 +1033,12 @@ function createApp(options={}){
     const unlock=storageLock('backup');
     try{return await withBackupSnapshot(includeModelKeys,async(payload,messageRows)=>{
       const refs=Media.backupReferences(payload.state);
-      let messageBytes=0,count=0;
       for(const json of messageRows()){
-        messageBytes+=Buffer.byteLength(json);
-        count++;
         // JSON escapes may encode a media URL in an older imported record.
         if(/\/api\/media\/|\\/i.test(json))for(const name of Media.backupReferences(JSON.parse(json)))refs.add(name);
       }
-      let remaining=MAX_BACKUP_BYTES-10-messageBytes-Math.max(0,count-1);
-      for await(const chunk of require('./lib/streaming-backup.cjs').jsonBytes({backup:payload,confirm:true})){
-        remaining-=chunk.length;
-        if(remaining<2)break;
-      }
-      if(remaining<2)S.fail('备份资料超过大小限制',413);
       const unavailable=[];
-      payload.media=Media.backupImages(dataDir,payload.state,remaining-25,refs,unavailable,{skipCorrupt:true,stream:true});
+      payload.media=Media.backupImages(dataDir,payload.state,Number.MAX_SAFE_INTEGER,refs,unavailable,{skipCorrupt:true,stream:true});
       if(unavailable.length)payload.unavailableMedia=unavailable;
       const accepted=JsonResponse.negotiate(res.req.headers['accept-encoding']);
       res.setHeader('Vary',JsonResponse.vary(res.getHeader('Vary')));
@@ -1192,7 +1197,7 @@ function createApp(options={}){
     localMode,
     Readable,Retention,VERSION,account,androidFcm,androidSessionScope,androidUpdates,appearance,
     assertWritable,authorized,body,checkProviderUrls,cleanupKey,clients,dataDir,db,digest,usageStore,
-    clearVoicePreviews:()=>engineRoutes.clearVoicePreviews(),invalidateStorageUsage,
+    clearVoicePreviews:()=>engineRoutes.clearVoicePreviews(),invalidateStorageUsage,chatStorageLow,
     downloadBackup,eventStream,generations,expireMedia,getLastBackupAt,getMeta,getRoleMessage,getMessageRole,getMessageSource,inspectImage,
     installationId,json,limits,logger,makeSession,mediaBytes,mediaClock,messageStore,metadataActions,
     mutate,options,passwordHash,pipeline,providerUrls,proxy,publish,pushDispatcher,rate,rawBody,read,
@@ -1279,8 +1284,13 @@ function createApp(options={}){
     // All sessions for the one account in this database share the same quotas.
     const userId=auth.user_id??installationId;
     if(mutating)devices.touch(userId,req.headers['x-pipi-device-id'],auth.hash);
-    const tier=RequestLimits.tierFor(req.method,p);
-    if(tier&&tier!=='T4')limits.consumeTier(userId,tier);
+    const tier=RequestLimits.tierFor(req.method,p,undefined,u.searchParams);
+    // 0.16.3 fetches a separate sync envelope and message page after each
+    // action. Do not count both against the newer inline-tail read budget.
+    const separateSync=p==='/api/sync'&&req.method==='GET'&&req.headers['x-pipi-for-session']&&
+      req.headers['x-pipi-message-coverage']==='pages'&&!req.headers['x-pipi-inline-tail'];
+    if(separateSync)rate('paged-sync:'+userId,180,60000);
+    else if(tier&&tier!=='T4')limits.consumeTier(userId,tier);
     // Delivery receipts gate outbox retries. These are not chat read markers.
     if(p==='/api/chat/receipts'&&mutating)rate('receipts:'+userId,180,60000);
     if(localOutbox&&req.method==='POST'&&p==='/api/chat/local-outbox'){
@@ -1314,7 +1324,7 @@ function createApp(options={}){
     if(req.method==='GET'&&p==='/api/restore/result')return backupRoutes.getRestoreResult(req,res,u,auth);
     if(req.method==='POST'&&(p==='/api/restore/tar'||p==='/api/restore')){
       rate('api:'+clientAddress,180,60000);
-      return backupRoutes.postRestore(req,res,u,auth,p.endsWith('/tar'),MAX_BACKUP_BYTES);
+      return backupRoutes.postRestore(req,res,u,auth,p.endsWith('/tar'),Number.MAX_SAFE_INTEGER);
     }
 
     if(req.method==='GET'&&p==='/api/storage')return mediaRoutes.getStorage(res);

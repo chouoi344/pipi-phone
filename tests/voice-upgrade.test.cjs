@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const sendVoice=require('./helpers/role-speech.cjs');
 const test=require('node:test'),assert=require('node:assert/strict');
 const {setTimeout:wait}=require('node:timers/promises');
 const Voice=require('../lib/engine/modules/voice.cjs'),A=require('../lib/engine/actions.cjs');
@@ -53,7 +54,7 @@ test('千问 600 字边界在发请求前收口，其他模型仍为 1000',async
   }
   assert.equal(speak.mock.callCount(),2);
 });
-test('拒绝语音优先，忙碌时由角色决定，只有旧的情绪模式需明确索要',async t=>{
+test('拒绝语音优先，忙碌时含旧情绪模式也由角色决定',async t=>{
   const {s,r,ctx}=setup();
   t.mock.method(Providers,'speak',async()=>audio);
   const denied=['不要发语音','别发语音','先别发语音','别给我发语音','不方便听语音','开会别发语音','打字别发语音','只打字'];
@@ -62,26 +63,29 @@ test('拒绝语音优先，忙碌时由角色决定，只有旧的情绪模式�
   t.mock.method(R.get('schedule'),'currentState',()=>({phone:'glance',activity:'开会'}));
   assert.equal((await A.execute('send_voice',{text:'好'},ctx)).delivered,'voice');
   r.voiceMode='emotional';
-  for(const userText of [...denied,'在吗'])assert.equal(await Voice.emotionalReply(s,r,{text:'抱抱',userText}),null);
+  for(const userText of denied)assert.equal((await sendVoice(s,r,{text:'抱抱',userText})).type,'text');
+  assert.equal((await sendVoice(s,r,{text:'抱抱',userText:'在吗'})).type,'voice');
   for(const userText of ['发条语音','发一条语音','念给我听','读给我听','说给我听','语音回复']){
-    assert.equal((await Voice.emotionalReply(s,r,{text:'（轻声）下雨了。',userText}))?.type,'voice');
+    assert.equal((await sendVoice(s,r,{text:'（轻声）下雨了。',userText}))?.type,'voice');
     assert.equal(Providers.speak.mock.calls.at(-1).arguments[2].emotion,'温柔');
   }
 });
 async function until(check){const start=Date.now();while(!check()){assert.ok(Date.now()-start<4000,'等待回复超时');await wait(5);}}
-function runtime(t,{pause=45,busy=false,tracked=false}={}){
+function runtime(t,{hold=0,busy=false,tracked=false,cancelOnNewMessage=false}={}){
   const {s,r}=setup(),config={id:'chat',capabilities:['text','tool_use'],maxContextTokens:128000};
   s.settings.ai.models.push({...config,kind:'chat',sourceId:'local',model:'fixture-chat'});s.settings.ai.assign.chat='chat';
   R.apply(s,'segments',{minSeconds:0,maxSeconds:0});
-  R.apply(s,'waiting',{idleSeconds:.001,maxWaitSeconds:1,cancelOnNewMessage:false});
+  R.apply(s,'waiting',{idleSeconds:.001,maxWaitSeconds:1,cancelOnNewMessage});
   if(busy)t.mock.method(R.get('schedule'),'currentState',()=>({phone:'glance',activity:'开会'}));
-  t.mock.method(Providers,'speak',async()=>audio);
+  let count=0;
+  const gate=Promise.withResolvers();
+  t.mock.method(Providers,'speak',async()=>++count===hold?gate.promise:audio);
   t.mock.method(Providers,'understandVoice',async()=>({text:'别给我发语音'}));
   const offers=[],sent=[],pauses=[];
   const modelApi={resolve:()=>config,async call(state,req){
     await req.prepareMessages(config,req.messages);req.beforeRequest?.();
     const offered=req.tools.some(t=>t.function.name==='send_voice');offers.push(offered);
-    const message=offered&&offers.length===1?{content:'先看看窗外。',tool_calls:['明天下雨。','记得带伞。'].map((text,i)=>({id:'v'+i,type:'function',function:{name:'send_voice',arguments:JSON.stringify({text})}}))}:{content:'知道啦。'};
+    const message=offered&&offers.length===1?{content:hold?null:'先看看窗外。',tool_calls:['明天下雨。','记得带伞。'].map((text,i)=>({id:'v'+i,type:'function',function:{name:'send_voice',arguments:JSON.stringify({text})}}))}:{content:'知道啦。'};
     return {message,model:config,modelId:'chat'};
   }};
   const app=require('../lib/engine/runtime.cjs').create({getState:()=>structuredClone(s),mutate:fn=>{
@@ -90,10 +94,10 @@ function runtime(t,{pause=45,busy=false,tracked=false}={}){
     return {value,state:structuredClone(s)};
   },modelApi,demoModel:true,
     generations:tracked?{active:id=>({run_id:'run-'+id}),begin:()=>({close(){}})}:undefined,
-    voiceDelay:()=>{pauses.push(Date.now());return pause;}});
+    voiceDelay:()=>{pauses.push(Date.now());return 1;}});
   t.after(()=>app.close());
   function send(text){const m=S.message(s,r,'user',text,text?'text':'voice',{status:'pending',meta:text?{}:{audio,durationMs:1000}});app.enqueue(r.id,m.id);return m.id;}
-  return {app,send,offers,sent,pauses,done:()=>until(()=>!app.isBusy(r.id)),r};
+  return {app,send,offers,sent,pauses,release:()=>gate.resolve(audio),done:()=>until(()=>!app.isBusy(r.id)),r};
 }
 test('忙碌时仍提供语音工具，由角色决定用不用',async t=>{
   const f=runtime(t,{busy:true});f.send('在吗');await f.done();assert.ok(f.offers.length&&f.offers.every(Boolean));
@@ -101,18 +105,33 @@ test('忙碌时仍提供语音工具，由角色决定用不用',async t=>{
 for(const [text,busy] of [['开会别发语音',false],['',false],['别发语音',true]])test('模型工具撤掉语音 '+(text||'本轮语音转写'),async t=>{
   const f=runtime(t,{busy});f.send(text);await f.done();assert.deepEqual(f.offers,[false]);assert.equal(Providers.speak.mock.callCount(),0);
 });
-test('忙碌时明确索要语音，文字后及两条语音之间均有停顿',async t=>{
+test('独立文字与两条语音直接送达，成功后不再向模型索要确认',async t=>{
   const f=runtime(t,{busy:true});f.send('发条语音');await f.done();
-  assert.deepEqual(f.sent.map(m=>m.type),['text','voice','voice','text']);
-  assert.equal(f.pauses.length,2);
-  for(let i=1;i<3;i++){assert.ok(f.sent[i].at-f.sent[i-1].at>=40);assert.equal(f.sent[i].meta.voiceUnread,true);}
+  assert.deepEqual(f.sent.map(m=>[m.type,m.content]),[['text','先看看窗外。'],['voice','明天下雨。'],['voice','记得带伞。']]);
+  assert.equal(f.pauses.length,0);assert.equal(f.offers.length,1);
+  for(const m of f.sent.slice(1))assert.equal(m.meta.voiceUnread,true);
 });
-for(const cancel of [false,true])test('等待第二条语音时'+(cancel?'取消':'插话')+'不会补发',async t=>{
-  const f=runtime(t,{pause:180,tracked:true}),id=f.send('发条语音');await until(()=>f.pauses.length===2||f.sent.length>=3);
-  if(cancel)assert.equal(f.app.cancelGeneration(f.r.id,id),true);else f.send('先别发语音');
-  await f.done();await wait(220);
-  assert.equal(f.sent.filter(m=>m.type==='voice').length,1);
+for(const hold of [1,2])for(const cancel of [false,true])test('合成第'+hold+'条语音期间'+(cancel?'取消':'插话')+'不补发',async t=>{
+  const f=runtime(t,{hold,tracked:true}),id=f.send('发条语音');
+  try{
+    await until(()=>Providers.speak.mock.callCount()===hold);
+    assert.equal(f.sent.length,hold-1);
+    if(cancel)assert.equal(f.app.cancelGeneration(f.r.id,id),true);else f.send('先别发语音');
+  }finally{f.release();}
+  await f.done();
+  assert.equal(f.sent.filter(m=>m.type==='voice').length,hold-1);
   if(!cancel)assert.equal(f.sent.at(-1).content,'知道啦。');
+});
+
+for(const interrupt of [true,false])test('合成时普通插话尊重用户的重新组织回复设置 '+interrupt,async t=>{
+  const f=runtime(t,{hold:1,cancelOnNewMessage:interrupt});f.send('到哪儿了');
+  try{
+    await until(()=>Providers.speak.mock.callCount()===1);
+    f.send('还在吗');
+  }finally{f.release();}
+  await f.done();
+  assert.equal(f.sent.filter(m=>m.type==='voice').length,interrupt?0:2);
+  assert.equal(f.sent.at(-1).content,'知道啦。');
 });
 
 test('本地 HTTP 检查完整工具到 MiniMax 的语气、气口与停顿报文',async t=>{
@@ -142,19 +161,19 @@ test('本地 HTTP 检查完整工具到 MiniMax 的语气、气口与停顿报�
     assert.doesNotMatch(s.messages.at(-1).meta.transcript,/breath|<#|摸摸头|小声/);
   }
 });
-test('旧情绪模式按日程开关、上课、忙碌和索要例外判断，空稿不发',async t=>{
+test('旧情绪模式不替角色按日程决定，空稿不发',async t=>{
   const {s,r,ctx}=setup(),now=Date.parse('2026-12-21T12:00:00Z');
   s.settings.timezone='UTC';
   const slot={start:'00:00',end:'23:59',phone:'free',activity:'上课',restType:'none'};
   s.engine.data.schedule.days={[r.id]:{day:'2026-12-21',slots:[slot]}};
   s.engine.data.schedule.roleSettings={[r.id]:{enabled:false}};
   t.mock.method(Providers,'speak',async()=>audio);r.voiceMode='emotional';
-  const spoken=async(userText='')=>Boolean(await Voice.emotionalReply(s,r,{text:'抱抱',userText,now}));
+  const spoken=async(userText='')=>(await sendVoice(s,r,{text:'抱抱',userText,now})).type==='voice';
   assert.equal(await spoken(),true);
   s.engine.data.schedule.roleSettings[r.id].enabled=true;
-  assert.equal(await spoken(),false);
+  assert.equal(await spoken(),true);
   slot.activity='开会';assert.equal(await spoken('读给我听'),true);
-  slot.activity='工作';slot.phone='glance';assert.equal(await spoken(),false);
+  slot.activity='工作';slot.phone='glance';assert.equal(await spoken(),true);
   r.voiceMode='on';
   const speak=t.mock.method(Providers,'speak',async()=>audio);
   await assert.rejects(A.execute('send_voice',{text:'（小声）*摸摸头*【动作】'},ctx),/不能为空/);
@@ -192,14 +211,14 @@ for(const busy of [false,true]){
       r.voiceMode='only_tool';
       assert.equal((await A.execute('send_voice',{text:'抱抱你'}, {...ctx,userText})).delivered,'text',userText);
       r.voiceMode='emotional';
-      assert.equal(await Voice.emotionalReply(s,r,{userText,text:'抱抱你'}),null,userText);
+      assert.equal((await sendVoice(s,r,{userText,text:'抱抱你'})).type,'text',userText);
     }
     assert.equal(speak.mock.callCount(),0);
     for(const userText of ['念给我听','读给我听','发条语音']){
       r.voiceMode='only_tool';
       assert.equal((await A.execute('send_voice',{text:'好'}, {...ctx,userText})).delivered,'voice');
       r.voiceMode='emotional';
-      assert.equal((await Voice.emotionalReply(s,r,{userText,text:'好'}))?.type,'voice');
+      assert.equal((await sendVoice(s,r,{userText,text:'好'}))?.type,'voice');
     }
   });
 }

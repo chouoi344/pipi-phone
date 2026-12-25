@@ -19,25 +19,26 @@ function clock(){
       at=end;await turn();
     }};
 }
-test('T1/T2/T4 refill exactly, T3/T4 respect a rolling minute, account quotas are independent',()=>{
+test('T1/T2 refill exactly, T3/T4 respect a rolling minute, account quotas are independent',()=>{
   let ms=100;
   const limits=Limits.create({now:()=>ms}),take=(tier,id='a')=>limits.consumeTier(id,tier);
-  for(const [tier,burst,seconds] of [['T2',5,3],['T3',15,60],['T4',3,6],['T1',20,1]]){
+  for(const [tier,burst,seconds] of [['T2',5,3],['T3',15,60],['T4',180,60],['T1',20,1],['latest',20,1],['read',20,1]]){
     for(let i=0;i<burst;i++)take(tier);
     assert.throws(()=>take(tier),{status:429,retryAfter:seconds,tier});
     take(tier,'b');
   }
   ms+=999;assert.throws(()=>take('T1'),{retryAfter:1});ms++;take('T1');
   ms+=2000;take('T2');assert.throws(()=>take('T2'),{retryAfter:3});
-  for(let i=1;i<=7;i++){ms=100+i*6000;take('T4');}
   ms=48100;assert.throws(()=>take('T4'),{retryAfter:12});
   ms=60099;assert.throws(()=>take('T3'),{retryAfter:1});
   ms++;take('T3');take('T4');
   for(const route of ['/api/chat','/api/chat/send','/api/chat/retry','/api/chat/edit-retry','/api/engine/chat-cancel','/api/chat/runs/12345678/cancel'])assert.equal(Limits.tierFor('POST',route),'T1');
-  for(const route of ['/api/sync','/api/messages','/api/messages/by-id'])assert.equal(Limits.tierFor('GET',route),'T2');
-  assert.equal(Limits.tierFor('POST','/api/action','conversation.read'),'T2');
+  for(const route of ['/api/sync','/api/messages'])assert.equal(Limits.tierFor('GET',route),'latest');
+  assert.equal(Limits.tierFor('GET','/api/messages',undefined,new URLSearchParams('beforeId=older')),'T2');
+  for(const route of ['/api/messages/by-id','/api/messages/search','/api/messages/export'])assert.equal(Limits.tierFor('GET',route),'T2');
+  assert.equal(Limits.tierFor('POST','/api/action','conversation.read'),'read');
 });
-test('real HTTP: since_seq delta, scoped pong and four separate 429 responses with Retry-After',async t=>{
+test('real HTTP: since_seq delta, scoped pong, independent history, read markers and current messages',async t=>{
   const dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-wake-'));
   const app=createApp({dataDir,host:'127.0.0.1',port:0,mediaTimers:false,providerUrlAllowlist:[],fcm:{credentialFile:''}});
   const base='http://127.0.0.1:'+(await app.listen()).port,controller=new AbortController();
@@ -77,11 +78,20 @@ test('real HTTP: since_seq delta, scoped pong and four separate 429 responses wi
   assert.equal((await post('/api/action',{type:'profile.save',payload:{name:'测试更新'}})).status,200);
   const delta=await (await get('/api/sync?since_seq='+encodeURIComponent(head.cursor))).json();
   assert.equal(delta.mode,'delta');assert.equal(delta.fromRevision,head.revision);assert.ok(delta.revision>head.revision);
-  for(let i=2;i<5;i++)assert.equal((await get('/api/sync')).status,200);
-  await denied(await get('/api/messages',two),'T2');
-  await denied(await post('/api/action',{type:'conversation.read',payload:{roleId:'unknown'}}),'T2');
+  const read=()=>post('/api/action',{type:'conversation.read',payload:{roleId:'unknown'}});
+  for(let i=0;i<5;i++)assert.notEqual((await get('/api/messages?beforeId=older')).status,429);
+  await denied(await get('/api/messages/search',two),'T2');
+  for(let i=0;i<20;i++)assert.notEqual((await read()).status,429);
+  await denied(await read(),'read');
+  assert.notEqual((await get('/api/messages',two)).status,429);
+  for(let i=3;i<20;i++)assert.equal((await get('/api/sync')).status,200);
+  await denied(await get('/api/sync',two),'latest');
   const bytes=fs.readFileSync(path.join(__dirname,'../scripts/demo-assets/receipt.png'));
-  for(let i=0;i<3;i++)assert.equal((await fetch(base+'/api/media/upload',{method:'POST',headers:{...one,'Content-Type':'image/png'},body:bytes})).status,200);
+  for(let i=0;i<180;i++){
+    const upload=await fetch(base+'/api/media/upload',{method:'POST',headers:{...one,'Content-Type':'image/png'},body:bytes});
+    assert.equal(upload.status,200);
+    await upload.arrayBuffer();
+  }
   await denied(await post('/api/media/upload'),'T4');
   // Invalid targets exercise dispatch and admission without sending anything.
   for(let i=0;i<20;i++)assert.notEqual((await post(i%2?'/api/engine/chat-cancel':'/api/chat')).status,429);

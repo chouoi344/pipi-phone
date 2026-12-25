@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const sendVoice=require('./helpers/role-speech.cjs');
 const {test}=require('node:test'),assert=require('node:assert/strict'),http=require('node:http');
 const S=require('../lib/state.cjs'),R=require('../lib/engine/registry.cjs'),P=require('../lib/engine/pipeline.cjs'),D=require('../lib/engine/delivery.cjs');
 const Response=require('../lib/engine/response.cjs'),Models=require('../lib/engine/models.cjs'),Providers=require('../lib/providers.cjs'),SystemOne=require('../lib/engine/system-one.cjs');
@@ -400,8 +401,8 @@ test('BreezeBlue voice supports breeze-tts-2 variants and longer emotional timeo
   R.apply(state,'voice',{enabled:true});
   const timeouts=[];
   t.mock.method(AbortSignal,'timeout',ms=>{timeouts.push(ms);return new AbortController().signal;});
-  t.mock.method(Providers,'speak',async()=>'data:audio/mpeg;base64,SUQz');
-  const voice=await Voice.emotionalReply(state,role,{text:'别怕，我在呢。',userText:'好难过',mutate:fn=>fn(state)});
+  t.mock.method(Providers,'speak',async()=>'data:audio/wav;base64,UklGRg==');
+  const voice=await sendVoice(state,role,{text:'别怕，我在呢。',userText:'好难过',mutate:fn=>fn(state)});
   assert.equal(voice?.type,'voice',state.engine.data.voice?.lastError?.message);
   assert.deepEqual(timeouts,[45000]);
 });

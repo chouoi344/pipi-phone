@@ -41,6 +41,7 @@ test('zero friends creates directly, offers chat and keeps the existing binding 
 });
 test('creating from a persona retains the submission until confirmed, then starts a new one',async()=>{
   const f=fixture(),ids=[];
+  f.state.roles[0].rolePersonaId='';
   f.bridge.act=async(_type,payload)=>{
     ids.push(payload.requestId);
     if(ids.length===1)throw Error('连接中断');
@@ -102,14 +103,20 @@ test('create in current folder preserves name and original whitespace through ca
   f.requestClose();assert.match(f.body,/新角色/);assert.equal(f.node('[name=prompt]').value,' \n正文\n ');await f.save();
   assert.equal(f.calls[0].type,'rolePersona.save');assert.deepEqual(JSON.parse(JSON.stringify(f.calls[0].payload)),{name:'新角色',prompt:' \n正文\n ',folderId:'f1'});
 });
-test('card binding saves only changed choices using the original bindings',async()=>{
+test('occupied cards only allow keeping or releasing their owner, available cards use one radio group',async()=>{
   const f=fixture();f.menu();assert.ok(!f.actions.some(action=>action.label.startsWith('绑定')));await f.actions[0].run();assert.equal(f.node('[name=prompt]').value,f.state.rolePersonas[0].prompt);
+  assert.ok(f.actions.some(action=>action.label==='复制人设'));
   assert.match(f.ui.render('role-personas'),/<button[^>]+data-rp-action="bind"[^>]*>已绑定：小甲<\/button>/);
-  f.state.roles.push({id:'r3',name:'小丙',rolePersonaId:'p1'});
-  f.clickCard('bind');assert.equal(f.title,'绑定好友');assert.ok(f.node('#overlay > .page-editor').classList.has('model-sheet'));assert.match(f.body,/name="roleIds" value="r1" checked/);assert.match(f.body,/保留原来的聊天、共同记忆和生活档案/);assert.equal(f.modalOptions.lockWhileSaving,true);assert.equal(f.calls.length,0);
+  f.clickCard('bind');assert.equal(f.title,'管理绑定');
+  assert.ok(f.node('#overlay > .page-editor').classList.has('model-sheet'));
+  assert.match(f.body,/type="radio" name="roleIds" value="r1" checked/);assert.doesNotMatch(f.body,/value="r2"/);
+  assert.match(f.body,/保留原来的聊天、共同记忆和生活档案/);assert.equal(f.modalOptions.lockWhileSaving,true);
+  f.form.querySelector=()=>({value:''});await f.save();
+  assert.deepEqual(JSON.parse(JSON.stringify(f.calls[0].payload)),{id:'p1',changes:[{roleId:'r1',expectedPersonaId:'p1',selected:false}]});
+  f.state.roles[0].rolePersonaId='';f.clickCard('bind');assert.equal(f.title,'绑定好友');assert.doesNotMatch(f.body,/type="checkbox"/);
   f.state.roles[1].rolePersonaId='concurrent';
-  f.form.querySelectorAll=()=>[{value:'r2'},{value:'r3'}];await f.save();
-  assert.equal(f.calls[0].type,'rolePersona.bind');assert.deepEqual(JSON.parse(JSON.stringify(f.calls[0].payload)),{id:'p1',changes:[{roleId:'r1',expectedPersonaId:'p1',selected:false},{roleId:'r2',expectedPersonaId:'',selected:true}]});
+  f.form.querySelector=()=>({value:'r2'});await f.save();
+  assert.equal(f.calls[1].type,'rolePersona.bind');assert.deepEqual(JSON.parse(JSON.stringify(f.calls[1].payload)),{id:'p1',changes:[{roleId:'r2',expectedPersonaId:'',selected:true}]});
 });
 test('TXT supports UTF8, UTF16 BOM and GB18030, previews without saving',async()=>{
   for(const bytes of [Buffer.from('  第一行\n第二行\n'),Buffer.concat([Buffer.from([255,254]),Buffer.from('  第一行\n第二行\n','utf16le')]),Buffer.from([0x20,0x20,0xd6,0xd0,0xce,0xc4,0x0a])]){

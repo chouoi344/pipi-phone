@@ -25,6 +25,12 @@
   function message(input){
     if(!object(input)||typeof input.id!=='string'||!input.id||typeof input.roleId!=='string'||!input.roleId||typeof input.content!=='string')throw Error('本机缓存消息格式无效');
     const out=pick(input,['id','roleId','sender','type','content','createdAt','status']);
+    // Retry and edit are bound to the exact attempt, even after a reload.
+    // Never cache the provider error, request body or transport identifiers.
+    if(out.sender==='user'&&(out.status==='error'||out.status==='sent'&&input.replyStopped===true)){
+      if(out.status==='sent')out.replyStopped=true;
+      if(input.failureId===out.id||typeof input.failureId==='string'&&/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(input.failureId))out.failureId=input.failureId;
+    }
     const meta=mediaMeta(input.meta);if(meta)out.meta=meta;
     return out;
   }
@@ -239,7 +245,10 @@
       const rows=ids.map(id=>message(byId.get(id))),head=record.heads.find(row=>row.id===page.headId)||null;
       if(cacheRevision!==record.storageRevision)fingerprints.clear();
       for(const row of rows)fingerprints.set(row.id,JSON.stringify(row));cacheRevision=record.storageRevision;
-      return {roleId,rows,head,loaded:page.loaded&&rows.length>0,hasMore:page.hasMore,detached:false,visited:page.visited,epoch:record.epoch,revision:record.revision};
+      // Earlier caches omitted the attempt ID. Keep them readable offline
+      // and refresh this conversation's page on entry once online.
+      const missingAttempt=rows.some(m=>m.sender==='user'&&m.status==='error'&&!m.failureId);
+      return {roleId,rows,head,loaded:page.loaded&&rows.length>0&&!missingAttempt,hasMore:page.hasMore,detached:false,visited:page.visited,epoch:record.epoch,revision:record.revision};
     }
     async function bind(scope,expected=ticket()){
       if(!scopeValid(scope))throw Error('本机缓存登录范围无效');if(!available)return null;
@@ -477,7 +486,9 @@
     const cancel=()=>{if(stamp!==cache.ticket())controller.abort();};
     const assertTicket=()=>{if(stamp!==cache.ticket())throw Object.assign(Error('登录状态已变化'),{stale:true});};
     let statusTimedOut=false;
-    const timer=setTimeout(()=>{statusTimedOut=true;controller.abort();},20000),statusStartedAt=performance.now();
+    // Leave time for a fresh status request and the first sync inside the
+    // 30-second boot budget when the preloaded connection never responds.
+    const timer=setTimeout(()=>{statusTimedOut=true;controller.abort();},6000),statusStartedAt=performance.now();
     const status=fetch('/api/status',{credentials:'same-origin',cache:'no-store',signal:controller.signal}).then(async response=>{
       const body=await response.text();
       return {ok:response.ok,status:response.status,headers:response.headers,json:async()=>{assertTicket();return JSON.parse(body);}};

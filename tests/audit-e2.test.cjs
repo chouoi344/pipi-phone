@@ -137,7 +137,8 @@ test('F-71 配置棚拍和电影感时不反向指示，清空和历史默认均
   const {state,role}=fixture(),custom='偏好棚拍打光、电影感调色';
   const plan=()=>Photo.buildPhotoPlan(state,role,{userText:'给我看你今天的样子',prompt:'坐在窗边，棚拍柔光，电影感光效'});
   // The image model never sees the persona, so the default may only point at what the shot itself describes.
-  assert.doesNotMatch(Core.SELFIE_STYLE,/人设|手机/);
+  assert.match(Core.SELFIE_STYLE,/^像聊天时临时拿起手机随手拍一张/);
+  assert.doesNotMatch(Core.SELFIE_STYLE,/人设/);
   R.apply(state,'selfie',{stylePrompt:custom});
   assert.ok(plan().prompt.includes(custom));
   assert.doesNotMatch(plan().prompt,/随手拍|用现场已有的光线|避免棚拍/);
@@ -158,7 +159,7 @@ test('F-71 用户逐张指定画风时只覆盖冲突维度，照片仍绑定角
   for(const shot of [first,second]){
     assert.equal(shot.prompt.includes(Core.SELFIE_STYLE),false);
     assert.deepEqual(shot.references,['face','side','body','coat','guest']);
-    assert.match(shot.prompt,/同伴取自参考图5/);
+    assert.match(shot.prompt,/同框的另一人按参考图5识别/);
     assert.match(shot.prompt,/左眉有痣/);
   }
 });
@@ -196,7 +197,7 @@ test('F-70 旧自拍入口组照失败保留首图，返回实际成功数且不
   assert.equal(calls.length,2);assert.deepEqual(state.messages.map(m=>m.type),['image']);
 });
 
-test('F-70/F-71 浏览器实发、等待、部分失败和重启后重试只补发原回复，无额外模型请求',{
+test('F-70/F-71 浏览器实发，部分成功由角色回应，重启后重试不额外请求模型',{
   skip:!process.env.PIPI_PLAYWRIGHT_MODULE,timeout:60000
 },async()=>{
   const {chromium}=require(process.env.PIPI_PLAYWRIGHT_MODULE);
@@ -206,6 +207,7 @@ test('F-70/F-71 浏览器实发、等待、部分失败和重启后重试只补�
   const png=(await require('sharp')({create:{width:12,height:12,channels:3,background:'#8373aa'}}).png().toBuffer()).toString('base64');
   const prompts=[],errors=[],password=randomUUID(),old=process.env.ALLOW_PRIVATE_PROVIDERS;
   const style='棚拍打光、电影感调色';
+  const feedback=[],reply='只发出来一张，另一张没发成。';
   let app,browser,context,page,chatCalls=0,failImage;
   const provider=require('node:http').createServer(async(req,res)=>{
     let body='';for await(const chunk of req)body+=chunk;
@@ -217,6 +219,11 @@ test('F-70/F-71 浏览器实发、等待、部分失败和重启后重试只补�
       return;
     }
     if(req.url!=='/v1/chat/completions'){errors.push(req.url);res.statusCode=400;res.end('{}');return;}
+    const request=JSON.parse(body);
+    if(request.messages.at(-1).content?.startsWith?.('[发送结果]')){
+      feedback.push(request);
+      res.end(JSON.stringify({choices:[{message:{role:'assistant',content:reply},finish_reason:'stop'}]}));return;
+    }
     const first=++chatCalls===1;
     const args={mode:'selfie',description:'窗边',count:first?2:1,waitText:first?'我拍完了。':''};
     const message={role:'assistant',content:first?'[轻笑]在窗边。照片已经发给你了。':'',
@@ -266,13 +273,15 @@ test('F-70/F-71 浏览器实发、等待、部分失败和重启后重试只补�
     assert.equal(await photo.evaluate(async img=>{await img.decode();return img.naturalWidth;}),12);
     assert.ok(prompts.every(p=>p.includes(style)&&!p.includes('默认避免棚拍')));
     failImage();
-    // Exact text: the partial notice contains the full one. Both are grey notices, never a bubble from the friend.
+    // A confirmed partial result is spoken by the character. An interrupted photo is not replayed.
     const notice=text=>page.locator('#view .system-message').filter({hasText:new RegExp('^'+text+'$')});
     const shown=list=>list.filter(m=>m.sender!=='user').map(m=>m.type==='image'?'image':m.sender==='system'?'灰字：'+m.content:m.content);
-    await notice(partial).waitFor();
+    await page.locator('#view [data-bubble]').filter({hasText:reply}).waitFor();
     const messages=readState(app.db).messages;
-    assert.deepEqual(shown(messages),['在窗边。','image','灰字：'+partial]);
-    assert.equal(chatCalls,1);
+    assert.deepEqual(shown(messages),['在窗边。','image',reply]);
+    assert.equal(chatCalls,1);assert.equal(feedback.length,1);assert.ok(!feedback[0].tools);
+    assert.match(feedback[0].messages.at(-1).content,/计划2张，实际发出1张/);
+    if(process.env.PIPI_E2_SHOTS)await page.screenshot({path:path.join(process.env.PIPI_E2_SHOTS,'photo-feedback.png'),animations:'disabled'});
     await send('再拍一张自拍',3);
     await restart();
     const target=readState(app.db).messages.findLast(m=>m.sender==='user');
@@ -285,8 +294,9 @@ test('F-70/F-71 浏览器实发、等待、部分失败和重启后重试只补�
     await restart();
     await notice(failed).waitFor();
     const db=readState(app.db);
-    assert.deepEqual(statuses(db),[partial,failed]);
-    assert.deepEqual(shown(db.messages),['在窗边。','image','灰字：'+partial,'灰字：'+failed]);
+    assert.deepEqual(statuses(db),[failed]);
+    assert.deepEqual(shown(db.messages),['在窗边。','image',reply,'灰字：'+failed]);
+    assert.equal(feedback.length,1);
     assert.deepEqual(db.messages.filter(m=>m.sender==='user').map(m=>m.status),['sent','sent']);
     await page.locator('#view img.message-image').waitFor();
     assert.equal(await page.locator('#view img.message-image').count(),1);

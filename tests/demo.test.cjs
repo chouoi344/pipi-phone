@@ -94,10 +94,21 @@ test('local demo uses real app HTTP, isolated persistence and protocol failures'
     const accepted=ok(await demo.request('/api/chat/retry',{messageId:failed.id})),recovered=await reply(state,accepted);
     assert.equal(recovered.messages.find(item=>item.id===failed.id).status,'sent');assert.equal(recovered.messages.filter(item=>item.content==='只应有一份的失败消息').length,1);assert.equal(recovered.messages.at(-1).sender,'assistant');
   });
-  await t.test('delayed real HTTP returns promptly and accepts a new same-role message without cancelling the first generation',async()=>{
-    await mode('delay');const before=demo.provider.requests.at(-1)?.id||0,assistantBefore=assistantCount(await state()),start=Date.now(),first=ok(await chat({text:'延迟中的消息'}));assert.ok(Date.now()-start<1000);assert.equal(first.accepted,true);await until(async()=>demo.provider.requests,requests=>requests.some(item=>item.id>before));assert.equal((await state()).messages.find(message=>message.id===first.messageId).status,'pending');const second=ok(await chat({text:'延迟中的第二条'}));assert.equal(second.accepted,true);const result=await reply(state,second,10000);assert.equal(result.messages.find(message=>message.id===first.messageId).status,'sent');assert.equal(result.messages.find(message=>message.id===second.messageId).status,'sent');assert.equal(assistantCount(result),assistantBefore+2);
+  await t.test('delayed HTTP accepts both messages promptly and delivers one reply with both inputs',async()=>{
+    await mode('delay');
+    const before=demo.provider.requests.at(-1)?.id||0,assistantBefore=assistantCount(await state()),start=Date.now();
+    const first=ok(await chat({text:'延迟中的消息'}));
+    assert.ok(Date.now()-start<1000);assert.equal(first.accepted,true);
+    await until(async()=>demo.provider.requests,requests=>requests.some(item=>item.id>before));
+    assert.equal((await state()).messages.find(message=>message.id===first.messageId).status,'pending');
+    const second=ok(await chat({text:'延迟中的第二条'}));assert.equal(second.accepted,true);
+    const result=await reply(state,second,10000);
+    assert.deepEqual(result.messages.filter(m=>[first.messageId,second.messageId].includes(m.id)).map(m=>[m.content,m.status]),
+      [['延迟中的消息','sent'],['延迟中的第二条','sent']]);
+    assert.equal(assistantCount(result),assistantBefore+1);
     const delayed=demo.provider.requests.filter(item=>item.id>before&&item.mode==='delay'&&item.path==='/v1/chat/completions');
     assert.ok(delayed.length>=2);
+    assert.match(JSON.stringify(delayed.at(-1).body.messages),/延迟中的消息.*延迟中的第二条/);
     assert.ok(delayed.some(item=>item.status==='HTTP 200'&&item.elapsedMs>=2900));
   });
   await t.test('HTTP error, invalid JSON, empty result and disconnect never fabricate assistant success',async()=>{

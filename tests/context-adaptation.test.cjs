@@ -71,7 +71,7 @@ test('共享窗口同时预留回复和思考额度，不覆盖配置或越过�
 });
 test('超大摘要装不下时拒发，换足够大的窗口后保留摘要、本轮和双方设定',async t=>{
   const f=await fixture(t,(_,res)=>send(res,ok()),{value:1400,source:'manual'});
-  S.apply(f.s,'rolePersona.save',{name:'用户甲',prompt:f.role.prompt,userIdentity:'用户完整身份'});f.role.rolePersonaId=f.s.rolePersonas.at(-1).id;
+  S.apply(f.s,'rolePersona.save',{name:'用户甲',prompt:f.role.prompt+'\n用户完整身份'});f.role.rolePersonaId=f.s.rolePersonas.at(-1).id;
   f.add('user','已整理');const old=f.add('assistant','上次回复');
   f.s.engine.summaries[f.role.id]={text:'旧摘要'.repeat(2000),coveredUntil:old.createdAt,coveredMessageId:old.id,updatedAt:old.createdAt};
   f.add('user','第一条');f.add('user','第二条');
@@ -361,6 +361,7 @@ test('用户主动咨询外部日历或未提供日程工具时保留原答复',
   assert.equal(await f.run({tools:[tool]}),answer);assert.equal(f.requests.length,2);
 });
 
+const {streamingModelApi}=require('./reply-model-fixture.cjs');
 function rejectStream(res,delta){
   res.writeHead(200,{'Content-Type':'text/event-stream'});
   if(delta)res.write('data: '+JSON.stringify({choices:[{delta}]})+'\n\n');
@@ -372,7 +373,7 @@ for(const receipt of [false,true])test('SSE 首帧拒绝超限仅裁旧轮一次
     n===(receipt?2:1)?rejectStream(res):send(res,ok()));
   R.apply(f.s,'compression',{strategy:'truncate'});
   f.history();f.add('user','本轮完整输入');
-  assert.equal(await f.run(receipt?{tools:[tool],executeTool:async()=>{actions++;return {ok:true};}}:{}),'收到了。');
+  assert.equal(await f.run({modelApi:streamingModelApi,...(receipt&&{tools:[tool],executeTool:async()=>{actions++;return {ok:true};}})}),'收到了。');
   assert.equal(f.requests.length,receipt?3:2);assert.equal(f.retries.length,1);assert.equal(actions,Number(receipt));
   const [a,b]=f.requests.slice(-2);assert.ok(a.stream&&b.stream&&P.estimate(a)>2048&&P.estimate(b)<2048);
   assert.deepEqual(b.messages[0],a.messages[0]);assert.match(JSON.stringify(b),/本轮完整输入/);
@@ -380,11 +381,11 @@ for(const receipt of [false,true])test('SSE 首帧拒绝超限仅裁旧轮一次
 });
 test('SSE 连续首帧超限最多缩减一次',async t=>{
   const f=await fixture(t,(_,res)=>rejectStream(res));R.apply(f.s,'compression',{strategy:'truncate'});f.history();f.add('user','本轮');
-  await assert.rejects(f.run(),{code:'CONTEXT_LIMIT'});assert.equal(f.requests.length,2);
+  await assert.rejects(f.run({modelApi:streamingModelApi}),{code:'CONTEXT_LIMIT'});assert.equal(f.requests.length,2);
 });
 for(const delta of [{content:'半句'},{reasoning_content:'思考'},{tool_calls:[toolCall]}])test('SSE 已有输出不裁历史或重发 '+Object.keys(delta)[0],async t=>{
   const f=await fixture(t,(_,res)=>rejectStream(res,delta));f.history();f.add('user','本轮');
-  await assert.rejects(f.run(),{code:'PROVIDER_RESPONSE',partialStream:true});
+  await assert.rejects(f.run({modelApi:streamingModelApi}),{code:'PROVIDER_RESPONSE',partialStream:true});
   assert.equal(f.requests.length,1);assert.deepEqual(f.retries,[]);
 });
 

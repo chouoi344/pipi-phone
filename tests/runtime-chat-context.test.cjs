@@ -6,7 +6,7 @@ const {sampleState}=require('../scripts/sample-data.cjs');
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function until(check){for(let i=0;i<500;i++){if(check())return;await wait(5);}throw Error('Role-scoped runtime did not finish');}
 
-function fixture(t,{memory=false}={}){
+function fixture(t,{memory=false,now=Date.now}={}){
   let state=sampleState(),revision=0;
   state.messages=[];state.roles=state.roles.slice(0,2);state.settings.timezone='UTC';
   for(const role of state.roles){role.outreachEnabled=false;role.momentsAutoEnabled=false;}
@@ -45,7 +45,7 @@ function fixture(t,{memory=false}={}){
     readChatContext,readRoleState,readMemoryContext,getPendingMessages:id=>structuredClone(state.messages.filter(m=>m.roleId===id&&m.sender==='user'&&m.status==='pending')),
     getRoleMessage:(id,messageId)=>{pointReads.push({roleId:id,messageId});return structuredClone(state.messages.find(m=>m.roleId===id&&m.id===messageId));},
     getLastMessage:id=>structuredClone(state.messages.findLast(m=>m.roleId===id)),getLastUserMessage:id=>state.messages.findLast(m=>m.roleId===id&&m.sender==='user')||null,
-    mutate,modelApi:api});
+    mutate,modelApi:api,now});
   t.after(()=>runtime.close());
   let serial=0;
   const add=(sender,content,extra={})=>{const message={id:'context-'+(++serial),roleId,sender,type:'text',content,status:'sent',createdAt:serial,...extra};state.messages.push(message);revision++;return message;};
@@ -82,17 +82,22 @@ test('a short memory view and precise fresh counts skip reflection before its or
   for(let i=0;i<100;i++){f.add('user','积存对话'+i);f.add('assistant','积存回复'+i);}
   f.state().engine.data.memory.lastExtractedAt={[f.roleId]:f.state().messages.at(-1).createdAt};
   f.send('今天继续聊');await until(()=>!f.runtime.isBusy(f.roleId)&&!f.runtime.backgroundBusy);
-  assert.equal(f.requests.length,1);assert.ok(f.reads.every(read=>read.kind!=='history'));assert.ok(f.reads.some(read=>read.kind==='memory'));assert.equal(f.state().engine.data.memory.cursors[f.roleId].roundsSinceExtract,1);
+  assert.equal(f.requests.length,1);assert.ok(f.reads.every(read=>read.kind!=='history'));assert.ok(!f.reads.some(read=>read.kind==='memory'));assert.equal(f.state().engine.data.memory.cursors[f.roleId].roundsSinceExtract,1);
 });
 
-test('the threshold reply reflects only the oldest 24 rows of a large backlog',async t=>{
-  const f=fixture(t,{memory:true});R.apply(f.state(),'memory',{extractEveryRounds:10,useEmbedding:false});
+test('after idle the threshold reply reflects only the oldest 24 rows of a large backlog',async t=>{
+  let at=Date.now();
+  const f=fixture(t,{memory:true,now:()=>at});R.apply(f.state(),'memory',{extractEveryRounds:10,useEmbedding:false});
   for(let i=0;i<100;i++){f.add('user',i?'积存对话'+i:'我每天给阳台的茉莉浇水');f.add('assistant','积存回复'+i);}
   f.state().engine.data.memory.cursors={[f.roleId]:{roundsSinceExtract:9}};
   f.api.call=async(s,req)=>{f.requests.push(req);const reflecting=req.messages[0].content.includes('长期记忆提炼器');if(reflecting)assert.equal(s.messages.length,24);return {message:{content:reflecting?JSON.stringify({memories:['每天给阳台的茉莉浇水'],profileUpdates:[]}):'已收到。'},model:f.config,modelId:f.config.id};};
   f.send('今天继续聊');await until(()=>!f.runtime.isBusy(f.roleId)&&!f.runtime.backgroundBusy);
-  assert.equal(f.requests.length,2);assert.ok(f.reads.every(read=>read.kind!=='history'));
-  assert.match(f.requests[1].messages[1].content,/我每天给阳台的茉莉浇水/);
+  assert.equal(f.requests.length,1);
+  at+=29999;await f.runtime.tick();assert.ok(!f.reads.some(read=>read.kind==='memory'));
+  at++;await f.runtime.tick();await until(()=>!f.runtime.backgroundBusy);
+  assert.deepEqual(f.requests.map(req=>req.usagePurpose||req.purpose),['chat','compress','memory']);
+  assert.ok(f.reads.every(read=>read.kind!=='history'));
+  assert.match(f.requests[2].messages[1].content,/我每天给阳台的茉莉浇水/);
   assert.equal(f.state().engine.data.memory.lastExtracted[f.roleId],24);assert.equal(f.state().engine.data.memory.cursors[f.roleId].backlog,true);
   assert.ok(f.state().memories.some(card=>card.content==='每天给阳台的茉莉浇水'));
 });

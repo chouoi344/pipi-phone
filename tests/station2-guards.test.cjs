@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const sendVoice=require('./helpers/role-speech.cjs');
 const test=require('node:test'),assert=require('node:assert/strict');
 const app=module=>require('../lib/'+module+'.cjs');
 const S=app('state'),R=app('engine/registry'),E=app('engine/execution'),J=app('engine/scheduler');
@@ -366,7 +367,7 @@ test('B15 B24 proactive emotional voice disabled, sticker negation, cooldown and
   s.settings.modules.outreach={voiceEnabled:false};
   const calls=t.mock.method(Providers,'speak',async()=>{throw Error('not expected');});
   assert.equal(Voice.canSend(s,role,{outreach:true}),false);
-  assert.equal(await Voice.emotionalReply(s,role,{text:'哈哈，太开心了！',outreach:true}),null);
+  await assert.rejects(sendVoice(s,role,{text:'哈哈，太开心了！',outreach:true}),/关闭|不可用|不允许/);
   assert.equal(calls.mock.callCount(),0);
   for(const [name,query] of [['开心','不开心'],['哭','别哭'],['生气','不是生气']]){
     role.stickers=[{id:'test',name,image:png}];

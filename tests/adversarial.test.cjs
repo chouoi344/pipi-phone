@@ -36,9 +36,9 @@ test('interface uses device fonts without font downloads; private state stays un
 
 test('历史人设开场白保留在备份里，直接建好友和手动改名导入都只添加系统提示',async t=>{
   const f=await fixture(t),before=await f.state();
-  ok(await f.action('rolePersona.save',{name:'旧档案',prompt:'旧正文',greeting:'以前的第一句话'}));
-  const card=(await f.state()).rolePersonas.at(-1);
   for(const fields of [{},{name:'自定义名字',remark:'我的备注'}]){
+    ok(await f.action('rolePersona.save',{name:'旧档案',prompt:'旧正文',greeting:'以前的第一句话'}));
+    const card=(await f.state()).rolePersonas.at(-1);
     ok(await f.action('role.save',{rolePersonaId:card.id,...fields}));
     const state=await f.state(),role=state.roles.at(-1);
     assert.equal(role.name,card.name);
@@ -283,8 +283,8 @@ test('model context: role history, explicit memory and personas isolate; ledger 
   const request=m.requests.slice(beforeCurrent).find(r=>r.url.endsWith('/chat/completions')&&r.body.messages?.some(message=>message.role==='user'&&JSON.stringify(message.content).includes('CURRENT_A_ONLY')));
   assert.ok(request,'the current chat reached the provider');
   const sent=JSON.stringify(request.body);
-  for(const value of ['ROLE_A_ONLY','PERSONA_A_PRIVATE','MEMORY_A_ONLY','HISTORY_A_ONLY','CURRENT_A_ONLY'])assert.ok(sent.includes(value),value);
-  for(const value of ['ROLE_B_ONLY','MEMORY_B_PRIVATE','HISTORY_B_PRIVATE','LEDGER_MERCHANT_SECRET','LEDGER_NOTE_SECRET'])assert.equal(sent.includes(value),false,value);
+  for(const value of ['ROLE_A_ONLY','MEMORY_A_ONLY','HISTORY_A_ONLY','CURRENT_A_ONLY'])assert.ok(sent.includes(value),value);
+  for(const value of ['PERSONA_A_PRIVATE','ROLE_B_ONLY','MEMORY_B_PRIVATE','HISTORY_B_PRIVATE','LEDGER_MERCHANT_SECRET','LEDGER_NOTE_SECRET'])assert.equal(sent.includes(value),false,value);
   for(const r of m.requests)assert.doesNotMatch(JSON.stringify(r.body),/LEDGER_MERCHANT_SECRET|LEDGER_NOTE_SECRET/);
   const mem=(await f.state()).memories.find(x=>x.roleId===a.id);
   rejected(await f.action('memory.save',{id:mem.id,roleId:b.id,content:'move across roles'}));

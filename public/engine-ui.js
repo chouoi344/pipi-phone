@@ -693,6 +693,7 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
   function renderRoleReferences(roleId,inline=false){
     const r=state()?.roles?.find(x=>x.id===roleId);
     if(!r)return page('人物参考图与自拍',note('找不到这位好友。'));
+    if(r.rolePersonaId)return page('形象参考',note('请在当前人设卡中编辑形象参考。')+'<button class="primary-btn" data-open-identity>当前人设卡</button>');
     const faceRefs=(r.faceReferences||[]).filter(safeMedia),bodyRefs=(r.bodyReferences||[]).filter(safeMedia);
     const fileInput='<input type="file" id="ref-image-input" accept="image/*" hidden>';
     if(inline)return '<div class="ref-inline">'+[['脸部参考图',faceRefs,'faceReferences'],['全身身材图',bodyRefs,'bodyReferences']].map(([label,list,key])=>
@@ -1281,6 +1282,11 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
   }
   function bindReferences(roleId,root=document){
     const role=state()?.roles?.find(r=>r.id===roleId);if(!role)return;
+    if(role.rolePersonaId){
+      const link=root.querySelector('[data-open-identity]');
+      if(link)link.onclick=()=>window.PipiPersonas.editRolePrompt(roleId);
+      return;
+    }
     const session=globalThis.PipiStateSync?.client;
     function currentRole(){
       if(globalThis.PipiStateSync?.client!==session)throw new Error('登录状态已变化，请重新操作');
@@ -1925,5 +1931,5 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
   function activity(roleId){reportActivity(roleId,true);}
   function resetActivity(roleId){ui.activity.delete(roleId);}
   function stopActivity(roleId){reportActivity(roleId,false);}
-  window.PipiEngine={hasModuleDraft,discardModuleDraft,deviceLimit:()=>kicked,rejoin,voiceList,modelMetadata,clearMetadata,clearListCache,render,bind,openSettings,pickTimezone,timezoneLabel:value=>timezoneLabel(value||defaultTimezone),renderRoleLibrary,bindRoleLibrary,renderRoleReferences,bindReferences,start,stop,pause,configureFeed,probeFeed,feedVisibility,connectionHealthy,recoverStaleFeed,syncState:sync,watchPending,reconnecting:()=>Boolean(ui.reconnecting),sseReadyState:()=>[0,1,2].includes(ui.events?.readyState)?ui.events.readyState:null,synced:()=>{ui.syncFailed=false;},activity,resetActivity,stopActivity,saveModels:saveAI,acceptConfig,newModel,editModel,setChatProgress,isWaiting:roleId=>Boolean(roleProgress.get(roleId)?.waitingId),isTyping:roleId=>ui.typing.has(roleId),serviceReady,refreshConfig:load,invalidateJobs:roleId=>window.PipiReminders.invalidate(roleId)};
+  window.PipiEngine={hasModuleDraft,discardModuleDraft,deviceLimit:()=>kicked,rejoin,voiceList,modelMetadata,clearMetadata,clearListCache,render,bind,openSettings,pickTimezone,timezoneLabel:value=>timezoneLabel(value||defaultTimezone),renderRoleLibrary,bindRoleLibrary,renderRoleReferences,bindReferences,start,stop,pause,configureFeed,probeFeed,feedVisibility,connectionHealthy,recoverStaleFeed,syncState:sync,watchPending,reconnecting:()=>Boolean(ui.reconnecting),sseReadyState:()=>[0,1,2].includes(ui.events?.readyState)?ui.events.readyState:null,synced:()=>{ui.syncFailed=false;},activity,resetActivity,stopActivity,saveModels:saveAI,acceptConfig,newModel,editModel,setChatProgress,isWaiting:(roleId,id)=>{const p=roleProgress.get(roleId);return Boolean(p?.waitingId||p?.queuedMessageIds?.includes(id));},isTyping:roleId=>ui.typing.has(roleId),serviceReady,refreshConfig:load,invalidateJobs:roleId=>window.PipiReminders.invalidate(roleId)};
 })();

@@ -207,7 +207,9 @@ function readFixture(hidden=false,name='chat'){
   vm.runInContext(`const sessionConfirmed=true,sessionWritable=()=>true;let state=null,route={name:${JSON.stringify(name)},arg:'alice'},modalOpen=false,childDialog=null,pendingRender=false,refreshes=0;const pendingSends=new Map(),failedSends=new Map(),readRequests=new Set();function trackNewChatMessages(){}function roleById(id){return state?.roles.find(r=>r.id===id);}function refresh(){refreshes++;}
     function toast(text){toasts.push(text);}function act(type,payload){calls.push({type,...payload});return new Promise((resolve,reject)=>pending.push({resolve:()=>{state.roles.find(r=>r.id===payload.roleId).unread=0;resolve();},reject}));}
     let composeComposing=false,searchComposing=false,recordingSession=null;
-    const view={querySelector:()=>null};function captureChatLayout(){}function restoreChatLayout(){}
+    const CSS={escape:id=>id},view={dataset:{chatRole:'alice'},querySelector:selector=>selector.startsWith('#chat-messages')?{}:null};
+    let chatSelection=null,focusMessageId='';
+    function captureChatLayout(){}function restoreChatLayout(){}
     ${source.match(/^  const roleRoutes=.*$/m)[0]}
     ${productFunction('setState')}${productFunction('syncVisibleChatRead')}${productFunction('flushRender')}
     globalThis.api={setState,syncVisibleChatRead,state:()=>state,refreshes:()=>refreshes,pending:()=>pendingRender};`,scope);
@@ -252,4 +254,18 @@ test('a pending notification or detached search must never mark the restored cha
   f.scope.window.PipiStateSync=null;
   f.api.state().messages=[{roleId:'alice',id:'first'},{roleId:'alice',id:'last'},{roleId:'bob',id:'other'}];
   f.api.syncVisibleChatRead();assert.equal(f.calls[0].throughMessageId,'last');
+});
+test('the selected chat and latest message must be rendered before a receipt',()=>{
+  const f=readFixture();
+  vm.runInContext("view.dataset.chatRole='bob'",f.scope);
+  f.deliver();assert.equal(f.calls.length,0);
+  vm.runInContext("view.dataset.chatRole='alice'",f.scope);
+  f.scope.window.PipiStateSync={client:{paging:{info:()=>({loaded:false})}}};
+  f.api.syncVisibleChatRead();assert.equal(f.calls.length,0);
+  f.scope.window.PipiStateSync.client.paging.info=()=>({loaded:true});
+  f.api.state().messages=[{roleId:'alice',id:'incoming'}];
+  vm.runInContext("view.querySelector=selector=>selector==='#chat-messages'?{}:null",f.scope);
+  f.api.syncVisibleChatRead();assert.equal(f.calls.length,0);
+  vm.runInContext("view.querySelector=selector=>selector.includes('incoming')?{}:null",f.scope);
+  f.api.syncVisibleChatRead();assert.equal(f.calls[0].throughMessageId,'incoming');
 });

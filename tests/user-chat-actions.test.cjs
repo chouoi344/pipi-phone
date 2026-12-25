@@ -32,8 +32,8 @@ async function fixture(t){
     assert.match(path.basename(dir),/^pipi-user-chat-/);
     fs.rmSync(dir,{recursive:true});
   });
-  async function post(route,body){
-    const res=await fetch(url+'/api/'+route,{method:'POST',headers,body:JSON.stringify(body)});
+  async function post(route,body,extra={}){
+    const res=await fetch(url+'/api/'+route,{method:'POST',headers:{...headers,...extra},body:JSON.stringify(body)});
     const result=await res.json();
     if(result.csrfToken){
       headers.cookie=res.headers.get('set-cookie').split(';')[0];
@@ -49,8 +49,39 @@ async function fixture(t){
     throughMessageId:state().messages.findLast(m=>m.roleId===roleId)?.id??null,
     throughPaymentId:state().wallet.transactions.findLast(m=>m.roleId===roleId)?.id??null});
   const restart=async()=>{await app.close();await start();ok(await post('login',{password}));};
-  return {post,act,state,roleId,boundary,restart,get db(){return app.db;},get service(){return service;}};
+  const cursor=async()=>(await (await fetch(url+'/api/sync',{headers})).json()).cursor;
+  const legacy=(type,payload,cursor)=>post('action',{type,payload},{
+    'X-Pipi-Message-Coverage':'pages','X-Pipi-State-Mode':'delta','X-Pipi-Sync-Cursor':cursor
+  });
+  return {post,act,state,roleId,boundary,restart,cursor,legacy,get db(){return app.db;},get service(){return service;}};
 }
+
+test('0.16.3 分页页签按同一次同步结果操作，延迟、缺号和重复请求不能误改新记录',async t=>{
+  const f=await fixture(t),{roleId,act,state,legacy}=f;
+  const start=await f.cursor();
+  const pat={roleId,target:'contact'};
+  ok(await legacy('message.pat',pat,start));
+  const count=state().messages.length;
+  assert.equal((await legacy('message.pat',pat,start)).status,409);
+  assert.equal(state().messages.length,count);
+  const cursor=await f.cursor();
+  assert.equal((await legacy('message.pat',{...pat,requestId:''},cursor)).status,400);
+  assert.equal((await act('conversation.clear',{roleId})).status,400);
+  ok(await legacy('conversation.clear',{roleId,forgetMemories:false},cursor));
+  assert.equal(state().messages.length,0);
+  const prior=await f.cursor();
+  ok(await act('message.pat',{...pat,requestId:crypto.randomUUID()}));
+  for(const op of ['conversation.clear','conversation.delete']){
+    assert.equal((await legacy(op,{roleId},cursor)).status,409);
+    assert.equal((await legacy(op,{roleId},prior)).status,409);
+  }
+  assert.equal(state().messages.length,1);
+  ok(await act('wallet.transfer',{roleId,type:'transfer',amountCents:20,requestId:'payment-legacy'}));
+  assert.equal((await legacy('conversation.delete',{roleId},await f.cursor())).status,409);
+  assert.equal(state().wallet.transactions.at(-1).status,'pending');
+  const beforeRestart=await f.cursor();await f.restart();
+  assert.equal((await legacy('message.pat',pat,beforeRestart)).status,409);
+});
 
 test('同号的旧动态、清空、图片或消息转发、拍一拍和资料回执在同一张表中独立重放',async t=>{
   const f=await fixture(t),{act,roleId,boundary,state}=f,requestId='shared-draft';

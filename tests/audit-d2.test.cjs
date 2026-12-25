@@ -341,6 +341,181 @@ for(const edit of [false,true])test('D2 F-21/F-23 Chrome 离线重连、恢复�
   assert.deepEqual(errors,[]);
 });
 
+test('A5 旧缓存缺少失败编号，重新打开聊天后仍能按原话重试一次', {
+  skip:!process.env.PIPI_PLAYWRIGHT_MODULE,timeout:45000
+},async t=>{
+  const seed=scenario(),calls=provider(t);
+  seed.old.failureId=randomUUID();
+  const f=await fixture(t,seed);
+  const browser=await require(process.env.PIPI_PLAYWRIGHT_MODULE).chromium.launch({executablePath:process.env.PIPI_BROWSER_EXECUTABLE,headless:true});
+  t.after(()=>browser.close());
+  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+  await context.addCookies([{url:f.base,name:'pipi_session',value:f.cookie.split('=')[1]}]);
+  const open=async()=>{
+    const page=await context.newPage();page.setDefaultTimeout(9000);
+    await page.addInitScript(()=>localStorage.setItem('pipi.first-use-notice.seen','1'));
+    await page.goto(f.base);await page.waitForFunction(()=>window.Pipi?.getState()&&!Pipi.isReadOnly());
+    await page.evaluate(id=>Pipi.showView('chat',id),f.roleId);
+    await page.locator('#chat-messages[data-scroll-ready=true]').waitFor();
+    return page;
+  };
+  const first=await open();
+  await first.waitForFunction(async id=>(await PipiLocalCache.loadRole(PipiLocalCache.peekScope(),id))?.loaded,f.roleId);
+  // Model the old cache projection in this disposable browser only.
+  await first.evaluate(async id=>{
+    const db=await new Promise((resolve,reject)=>{
+      const req=indexedDB.open('pipi-cache-'+PipiLocalCache.peekScope());
+      req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+    });
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction('messages','readwrite'),store=tx.objectStore('messages'),req=store.get(id);
+      req.onsuccess=()=>{const row=req.result;delete row.failureId;store.put(row);};
+      tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
+    });db.close();
+  },seed.old.id);
+  await first.close();
+  const page=await open();
+  const badge=page.locator('[data-retry="'+seed.old.id+'"]');await badge.waitFor();
+  const version=await page.evaluate(id=>Pipi.getState().messages.find(m=>m.id===id)?.failureId,seed.old.id);
+  assert.equal(version,seed.old.failureId);
+  await badge.click();await page.locator('[data-sheet="0"]').click();await f.finish(seed.old.id);
+  assert.equal(calls.length,1);assert.doesNotMatch(JSON.stringify(calls[0]),new RegExp(changed));
+});
+
+test('首次发送已落库但原回执未返回，连发按编号和点击顺序交付，重新输入相同文字仍是一条新消息',{
+  skip:!process.env.PIPI_PLAYWRIGHT_MODULE,timeout:30000
+},async t=>{
+  const seed=scenario();seed.s.messages=[];
+  R.apply(seed.s,'waiting',{enabled:true,idleSeconds:2.5,maxWaitSeconds:20,draftHoldSeconds:3.5});
+  const calls=provider(t),f=await fixture(t,seed);
+  const browser=await require(process.env.PIPI_PLAYWRIGHT_MODULE).chromium.launch({executablePath:process.env.PIPI_BROWSER_EXECUTABLE,headless:true});
+  const gate=Promise.withResolvers(),recorded=Promise.withResolvers(),finished=Promise.withResolvers();
+  t.after(async()=>{gate.resolve();await browser.close();});
+  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce',hasTouch:true,isMobile:true});
+  await context.addCookies([{url:f.base,name:'pipi_session',value:f.cookie.split('=')[1]}]);
+  await context.addInitScript(()=>localStorage.setItem('pipi.first-use-notice.seen','1'));
+  const page=await context.newPage(),sent=[],errors=[];
+  page.setDefaultTimeout(10000);
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route(f.base+'/api/chat/send',async route=>{
+    const body=route.request().postDataJSON();
+    sent.push(body.client_msg_id);
+    if(sent.length>1)return route.continue();
+    const response=await route.fetch();
+    recorded.resolve(response.status());
+    await gate.promise;
+    await route.fulfill({response});
+    finished.resolve();
+  });
+  await page.goto(f.base);
+  await page.waitForFunction(()=>window.Pipi?.getState()&&!Pipi.isReadOnly());
+  await page.evaluate(id=>Pipi.showView('chat',id),f.roleId);
+  await page.locator('#chat-messages[data-scroll-ready=true]').waitFor();
+  const texts=['在吗','在吗','一起去书店吧'],input=page.locator('#compose-text');
+  for(const [i,text] of texts.entries()){
+    await input.fill(text);
+    await page.locator('#compose-form button[type=submit]').click();
+    await page.waitForFunction(()=>!document.querySelector('#compose-text').textContent.trim());
+    if(!i)assert.equal(await recorded.promise,202);
+  }
+  // Hold the original HTTP reply until the entire turn is visible.
+  await page.waitForFunction(()=>Pipi.getState().messages.some(m=>m.sender==='assistant'));
+  const verify=async()=>{
+    const state=await f.read(),mine=state.messages.filter(m=>m.sender==='user');
+    assert.deepEqual(mine.map(m=>m.content),texts);
+    assert.deepEqual(mine.map(m=>m.clientRequestId),sent);
+    assert.equal(new Set(sent).size,texts.length);
+    assert.equal(calls.length,1);
+    assert.match(JSON.stringify(calls[0]),/一起去书店吧/);
+    assert.equal(state.messages.filter(m=>m.sender==='assistant').length,1);
+  };
+  await verify();
+  gate.resolve();await finished.promise;
+  await page.waitForFunction(()=>document.querySelectorAll('#chat-messages .message-row.mine').length===3&&!document.querySelector('#chat-messages [data-pending-id]'));
+  await verify();assert.deepEqual(errors,[]);
+});
+
+test('A4 A5 浏览器连发、停止、重试、撤回排队的消息和改字后发送', {
+  skip:!process.env.PIPI_PLAYWRIGHT_MODULE,timeout:60000
+},async t=>{
+  const seed=scenario();seed.s.messages=[];
+  R.apply(seed.s,'waiting',{enabled:true,idleSeconds:1,maxWaitSeconds:4,cancelOnNewMessage:false});
+  const gate=Promise.withResolvers(),calls=[],errors=[];
+  t.mock.method(require('../lib/providers.cjs'),'request',async(c,url,opts)=>{
+    const n=calls.push(opts);
+    if(n===1||n===3)await delay(20000,null,{signal:opts.signal});
+    if(n===2)await gate.promise;
+    return {choices:[{message:{content:n===2?'好呀，周四去书店。':'那我们周六再约。'}}]};
+  });
+  const f=await fixture(t,seed);
+  const browser=await require(process.env.PIPI_PLAYWRIGHT_MODULE).chromium.launch({executablePath:process.env.PIPI_BROWSER_EXECUTABLE,headless:true});
+  t.after(()=>{gate.resolve();return browser.close();});
+  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'});
+  await context.addCookies([{url:f.base,name:'pipi_session',value:f.cookie.split('=')[1]}]);
+  await context.addInitScript(()=>localStorage.setItem('pipi.first-use-notice.seen','1'));
+  const page=await context.newPage();page.setDefaultTimeout(10000);
+  page.on('pageerror',e=>errors.push(e.message));
+  const shot=async name=>{
+    if(process.env.PIPI_A45_SHOTS)await page.screenshot({path:path.join(process.env.PIPI_A45_SHOTS,name+'.png'),animations:'disabled'});
+  };
+  const send=async text=>{
+    await page.locator('#compose-text').fill(text);
+    await page.locator('#compose-form button[type=submit]').click();
+    await page.waitForFunction(text=>Pipi.getState().messages.some(m=>m.content===text),text);
+  };
+  const stop=page.locator('button[data-chat-cancel]'),badge=page.locator('.reply-stopped');
+  try{
+    await page.goto(f.base);await page.waitForFunction(()=>window.Pipi?.getState()&&!Pipi.isReadOnly());
+    await page.evaluate(id=>Pipi.showView('chat',id),f.roleId);
+    await page.locator('#chat-messages[data-scroll-ready=true]').waitFor();
+    const typing=[];
+    page.on('request',req=>{
+      if(req.url()===f.base+'/api/engine/typing')typing.push(req.postDataJSON().active);
+    });
+    await send('周四有空吗');await send('想去书店');
+    assert.deepEqual(typing,[true,true],'发送正文时不提前解除上一条的连发等待');
+    await stop.waitFor();await shot('01-generating');await stop.click();
+    await badge.waitFor();await stop.waitFor({state:'hidden'});await delay(1250);
+    assert.equal(calls.length,1);assert.equal(calls[0].signal.aborted,true);
+    assert.equal(await badge.count(),1);await shot('02-stopped');
+    await page.reload();await page.waitForFunction(()=>window.Pipi?.getState()&&!Pipi.isReadOnly());
+    await page.evaluate(id=>Pipi.showView('chat',id),f.roleId);
+    await page.locator('#chat-messages[data-scroll-ready=true]').waitFor();
+    await badge.click();await page.getByText('已停止回复，消息已保留',{exact:true}).waitFor();
+    await shot('03-retry');await page.locator('[data-sheet="0"]').click();
+    await stop.waitFor();await send('我还想看电影');
+    const row=(await f.read()).messages.find(m=>m.content==='我还想看电影');
+    await page.waitForFunction(m=>window.PipiEngine.isWaiting(m.roleId,m.id),row);
+    await page.locator('[data-bubble="'+row.id+'"]').click({button:'right'});
+    const recall=page.getByRole('menuitem',{name:'撤回'});await recall.waitFor();
+    await shot('04-recall');await recall.click();await page.locator('#alert-confirm').click();
+    // The saved notice also contains the re-edit button. A plain text
+    // match can only see the short-lived preview before the sync finishes.
+    const notice=page.locator('.system-message--recalled[data-message="'+row.id+'"]');
+    await notice.locator('[data-reedit="'+row.id+'"]').waitFor();
+    assert.match(await notice.innerText(),/^你撤回了一条消息/);
+    assert.equal((await f.read()).messages.find(m=>m.id===row.id)?.meta?.kind,'recalled');
+    assert.equal(calls[1].signal.aborted,false);gate.resolve();
+    await page.getByText('好呀，周四去书店。',{exact:true}).waitFor();
+    assert.equal(calls.length,2);assert.doesNotMatch(JSON.stringify(calls[1].body.messages),/看电影/);
+    await send('改到周六巴');await stop.click();await badge.click();
+    await page.locator('[data-sheet="1"]').click();
+    const input=page.locator('.failed-send-editor textarea');
+    assert.equal(await input.inputValue(),'改到周六巴');await input.fill('改到周六吧');
+    await shot('05-edit');await page.locator('.modal-form button[type=submit]').last().click();
+    await page.getByText('那我们周六再约。',{exact:true}).waitFor();
+    assert.equal(calls.length,4);assert.equal(calls[2].signal.aborted,true);
+    const prompt=JSON.stringify(calls[3].body.messages);
+    assert.doesNotMatch(prompt,/改到周六巴|看电影/);assert.match(prompt,/改到周六吧/);
+    const rows=(await f.read()).messages;
+    assert.deepEqual(rows.filter(m=>m.sender==='user').map(m=>m.content),['周四有空吗','想去书店','改到周六吧']);
+    assert.ok(!rows.some(m=>m.replyStopped||m.status!=='sent'));
+    await shot('06-finished');
+    await page.setViewportSize({width:1100,height:820});await shot('07-wide');
+    assert.deepEqual(errors,[]);
+  }finally{gate.resolve();}
+});
+
 test('1C old failed row is replaced atomically and replay uses the same receipt even after deletion and pruning',async t=>{
   const calls=provider(t),f=await fixture(t),{roleId,old}=f;
   const {epoch}=await f.api('/api/status'),headers={'X-Pipi-Chat-Epoch':epoch};

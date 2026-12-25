@@ -152,7 +152,9 @@ function traverse(node,parent,stack,file){
   if(name==='addEventListener'&&args[0]?.type==='Literal'&&/^(?:click|dblclick|contextmenu|pointerdown|pointerup|pointermove|keydown|keyup|submit|input|change|toggle|touchstart|touchend)$/.test(args[0].value))interactionBindings.push({bindingType:'event-listener',event:args[0].value,target:clean(sourceOf(file,node.callee.object)),...pos(file,node.start),...context,source:site.source});
   if(name==='on'&&args[0]?.type==='Literal'&&args[1]?.type==='Literal')interactionBindings.push({bindingType:'selector-helper',event:args[1].value,selector:args[0].value,...pos(file,node.start),...context,source:site.source});
   if(overlayAPIs.has(name))add('surface-call',file,node.start,{api:name,title:args[0]?textOf(file,args[0]):'',selector:name==='toast'?'#toast':name==='openPickerSheet'?'.picker-sheet':name==='lightbox'||name==='openPhoto'?'.lightbox':'#overlay',source:site.source,states:['open','closed','back/close','nested/restore'],coverageStatus:'STATIC_ONLY'},nextStack);
-  else if(helperTypes[name])add('helper-call',file,node.start,{helper:name,category:helperTypes[name],arguments:site.args,source:site.source,states:helperTypes[name]==='collapsible'?['open','closed']:['normal','pressed/selected','disabled-if-supported'],coverageStatus:'STATIC_ONLY'},nextStack);
+  // The switch helper takes a label and a field name. Background cache,
+  // receipt and update checks taking zero or one argument are not controls.
+  else if(helperTypes[name]&&(name!=='check'||args.length>=2))add('helper-call',file,node.start,{helper:name,category:helperTypes[name],arguments:site.args,source:site.source,states:helperTypes[name]==='collapsible'?['open','closed']:['normal','pressed/selected','disabled-if-supported'],coverageStatus:'STATIC_ONLY'},nextStack);
   if(name==='createElement')add('dom-construction',file,node.start,{tag:args[0]?textOf(file,args[0]):'<dynamic>',source:site.source,coverageStatus:'STATIC_ONLY'},nextStack);
   if(name==='set'&&node.callee.type==='MemberExpression'&&sourceOf(file,node.callee.object)==='routes'&&args[0]?.type==='Literal')routeDefinitions.push({name:args[0].value,renderer:args[1]?.type==='Identifier'?args[1].name:'<inline>',...pos(file,node.start),source:site.source,definitionKind:'routes.set'});
  }
@@ -284,7 +286,8 @@ for(const moduleId of activeModuleIds){
  const file='lib/engine/modules/'+moduleId+'.cjs',source=read(file);sources.set(file,source);
  const ast=acorn.parse(source,{ecmaVersion:'latest'});
  const variables=new Map();
- function index(n){if(!n||typeof n.type!=='string')return;if(n.type==='VariableDeclarator'&&n.id.type==='Identifier')variables.set(n.id.name,n.init);for(const v of Object.values(n))if(Array.isArray(v))v.forEach(index);else if(v&&typeof v.type==='string')index(v);}index(ast);
+ for(const node of ast.body)if(node.type==='VariableDeclaration')
+  for(const decl of node.declarations)if(decl.id.type==='Identifier')variables.set(decl.id.name,decl.init);
  function schemaArray(n){
   if(n.type==='Identifier')return schemaArray(variables.get(n.name));
   if(n.type!=='ArrayExpression')throw Error('Unsupported schema expression '+file+' '+n.type);
@@ -299,8 +302,17 @@ for(const moduleId of activeModuleIds){
   }
   return result;
  }
- function find(n){if(!n||typeof n.type!=='string')return;if(n.type==='Property'&&propName(n.key)==='settings'&&(n.value.type==='ArrayExpression'||n.value.type==='Identifier'&&variables.has(n.value.name)))for(const setting of schemaArray(n.value)){const data=setting.data;if(!data.key)continue;schemaSettings.push({moduleId,...pos(file,setting.node.start),...data,source:clean(source.slice(setting.node.start,setting.node.end)),selector:'#engine-module-form [name="'+data.key+'"]',route:'engine-module:'+moduleId,coverageStatus:'STATIC_ONLY',roleOnly:!!data.roleOnly,priority:'L3'});}for(const v of Object.values(n))if(Array.isArray(v))v.forEach(find);else if(v&&typeof v.type==='string')find(v);}
- find(ast);
+ // Only the exported module describes controls. A local {settings} in a
+ // scheduling ticket is runtime data, not another settings schema.
+ const exported=ast.body.map(node=>node.expression).find(expr=>expr?.type==='AssignmentExpression'&&
+  expr.left.object?.name==='module'&&expr.left.property?.name==='exports')?.right;
+ const settings=exported?.properties?.find(p=>p.type==='Property'&&propName(p.key)==='settings');
+ if(!settings)throw Error('Missing exported settings in '+file);
+ for(const setting of schemaArray(settings.value)){
+  const data=setting.data;
+  if(!data.key)throw Error('Missing setting key in '+file);
+  schemaSettings.push({moduleId,...pos(file,setting.node.start),...data,source:clean(source.slice(setting.node.start,setting.node.end)),selector:'#engine-module-form [name="'+data.key+'"]',route:'engine-module:'+moduleId,coverageStatus:'STATIC_ONLY',roleOnly:!!data.roleOnly,priority:'L3'});
+ }
 }
 
 // Additional source-driven finite enumerations are expanded separately, not merged into template-site counts.

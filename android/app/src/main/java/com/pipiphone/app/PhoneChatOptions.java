@@ -20,7 +20,7 @@ final class PhoneChatOptions extends ScrollView {
         intro.setTextColor(NativeDialogStyle.TEXT);
         intro.setLineSpacing(dp(3),1);
         intro.setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED);
-        intro.setText("首次会将角色、记忆、聊天（含已有图片和语音）和配置存到手机，密钥加密保存。个人服务器断开时仍能直连模型。\n\n联网后自动同步原有好友的新消息。超过 8 MB 的原文件仅保存在原设备。钱包和设置不同步，换机前请等同步完成。");
+        intro.setText("首次会将角色、记忆、聊天（含已有图片和语音）和配置存到手机，密钥加密保存。个人服务器断开时仍能直连模型。\n\n联网后自动同步原有好友的新消息。手机和服务器都支持时，大图可以分批同步。部分大文件可能只保留在原设备。钱包和设置不同步，换机前请等同步完成。");
         body.addView(intro);
     }
 

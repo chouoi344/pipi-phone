@@ -9,7 +9,14 @@ async function until(done){
   const end=Date.now()+8000;
   while(!done()){if(Date.now()>end)assert.fail('等待聊天任务超时');await wait(10);}
 }
-function fixture(t,...steps){
+function fixture(t,...steps){return chatFixture(t,undefined,...steps);}
+function mediaFixture(t,...steps){
+  const fs=require('node:fs'),dataDir=fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'sticker-chat-'));
+  const f=chatFixture(t,dataDir,...steps);
+  t.after(()=>{require('../lib/engine/memory-store.cjs').close(dataDir);fs.rmSync(dataDir,{recursive:true,force:true});});
+  return Object.assign(f,{dataDir});
+}
+function chatFixture(t,dataDir,...steps){
   let s=S.initial();R.ensure(s);S.apply(s,'role.save',{name:'林晴'});
   const roleId=s.roles[0].id,ai=s.settings.ai,requests=[];
   const config={id:'chat',kind:'chat',sourceId:'chat',model:'fixture',maxContextTokens:128000,capabilities:['text','tool_use']};
@@ -28,7 +35,7 @@ function fixture(t,...steps){
     if(step instanceof Error)throw step;
     return {model:config,modelId:config.id,message:{role:'assistant',...step}};
   }};
-  const rt=Runtime.create({getState,mutate,modelApi});
+  const rt=Runtime.create({getState,mutate,modelApi,dataDir});
   t.after(()=>rt.close());
   const user=(text,props={},type='text')=>S.message(s,S.role(s,roleId),'user',text,type,{status:'pending',...props});
   return {get state(){return s;},roleId,user,rt,requests,mutate,getState,
@@ -128,7 +135,7 @@ test('主动消息参考 0 条，延迟日程判定也不能看到旧聊天',asy
   for(const request of f.requests)assert.doesNotMatch(JSON.stringify(request.messages),/LARCH78/,request.purpose);
 });
 
-test('纯文字模型收到未标注表情与同轮文字，能确认收到，不能猜内容',async t=>{
+test('纯文字模型收到未标注表情与同轮文字，不强制特定回复',async t=>{
   const f=fixture(t);
   S.apply(f.state,'sticker.add',{image});
   const sticker=f.user(image,{meta:{stickerId:f.state.stickers[0].id}},'image');
@@ -136,7 +143,60 @@ test('纯文字模型收到未标注表情与同轮文字，能确认收到，�
   assert.deepEqual(f.state.messages.filter(m=>m.sender==='user').map(m=>m.status),['sent','sent']);
   assert.equal(f.state.messages.at(-1).content,'收到。');
   const prompt=JSON.stringify(f.requests.at(-1).messages);
-  assert.match(prompt,/表情.*未标注.*不能猜/);assert.match(prompt,/这句也要收到/);assert.doesNotMatch(prompt,/data:image/);
+  assert.match(prompt,/表情.*未标注.*内容不可见/);assert.doesNotMatch(prompt,/只能表示收到/);assert.match(prompt,/这句也要收到/);assert.doesNotMatch(prompt,/data:image/);
+});
+
+for(const vision of [true,false])test('表情包的手写注释优先，不传图也不额外调用识图，主模型识图='+vision,async t=>{
+  const f=fixture(t),ai=f.state.settings.ai;
+  if(vision)ai.models[0].capabilities.push('image');
+  ai.models.push({...ai.models[0],id:'caption',capabilities:['text','image']});
+  ai.assign.caption='caption';
+  S.apply(f.state,'sticker.add',{image});
+  const id=f.state.stickers[0].id;
+  S.apply(f.state,'sticker.semantic.save',{id,meaning:'小猫说晚安',tags:['困了'],usage:'准备睡觉'});
+  await f.run(f.user(image,{meta:{stickerId:id}},'image'));
+  assert.deepEqual(f.requests.map(r=>r.purpose),['chat']);
+  const prompt=JSON.stringify(f.requests[0].messages);
+  assert.match(prompt,/小猫说晚安.*困了.*准备睡觉/);
+  assert.doesNotMatch(prompt,/data:image|未标注/);
+});
+
+for(const direct of [true,false])test('从媒体库读取无注释表情，识图端收到的是原图，主模型识图='+direct,async t=>{
+  const f=mediaFixture(t,...(direct?[]:[{content:'小猫歪着头'}])),{dataDir}=f,ai=f.state.settings.ai;
+  if(direct)ai.models[0].capabilities.push('image');
+  else{ai.models.push({...ai.models[0],id:'caption',capabilities:['text','image']});ai.assign.caption='caption';}
+  const url=require('../lib/media-store.cjs').saveImage(dataDir,image);
+  S.apply(f.state,'sticker.add',{image:url});
+  const meta={stickerId:f.state.stickers[0].id};
+  await f.run(f.user(url,{meta},'image'));
+  assert.deepEqual(f.requests.map(r=>r.purpose),direct?['chat']:['caption','chat']);
+  assert.ok(JSON.stringify(f.requests[0].messages).includes(image));
+  if(!direct){
+    await f.run(f.user(url,{meta},'image'));
+    assert.deepEqual(f.requests.map(r=>r.purpose),['caption','chat','chat']);
+    assert.match(JSON.stringify(f.requests[2].messages),/小猫歪着头/);
+  }
+});
+
+test('未标注表情原文件不可用时不强迫角色说收到，也不阻断文字聊天',async t=>{
+  const f=mediaFixture(t);
+  f.state.settings.ai.models[0].capabilities.push('image');
+  const url='/api/media/'+'d'.repeat(64)+'.png';
+  S.apply(f.state,'sticker.add',{image:url});
+  await f.run(f.user(url,{meta:{stickerId:f.state.stickers[0].id}},'image'),f.user('继续聊吧'));
+  assert.deepEqual(f.requests.map(r=>r.purpose),['chat']);
+  const prompt=JSON.stringify(f.requests[0].messages);
+  assert.match(prompt,/未标注.*内容不可见/);assert.match(prompt,/继续聊吧/);
+  assert.doesNotMatch(prompt,/只能表示收到|data:image/);
+});
+
+test('主模型能看图时直接把未标注表情交给它',async t=>{
+  const f=fixture(t);
+  f.state.settings.ai.models[0].capabilities.push('image');
+  S.apply(f.state,'sticker.add',{image});
+  await f.run(f.user(image,{meta:{stickerId:f.state.stickers[0].id}},'image'));
+  assert.deepEqual(f.requests.map(r=>r.purpose),['chat']);
+  assert.ok(JSON.stringify(f.requests[0].messages).includes(image));
 });
 
 for(const caption of ['成功','失败','空白'])test('单独发送未标注的表情，图片转述'+caption,async t=>{
@@ -148,10 +208,11 @@ for(const caption of ['成功','失败','空白'])test('单独发送未标注的
   const sticker=f.user(image,{meta:{stickerId:f.state.stickers[0].id}},'image');
   await f.run(sticker);
   assert.deepEqual(f.requests.map(r=>r.purpose),['caption','chat']);
+  assert.ok(JSON.stringify(f.requests[0].messages).includes(image));
   assert.equal(f.state.messages.find(m=>m.id===sticker.id).status,'sent');
   const prompt=JSON.stringify(f.requests[1].messages);
   if(caption==='成功'){assert.match(prompt,/白猫在看书/);assert.doesNotMatch(prompt,/不能猜测内容/);}
-  else assert.match(prompt,/表情.*未标注.*不能猜/);
+  else assert.match(prompt,/表情.*未标注.*内容不可见/);assert.doesNotMatch(prompt,/只能表示收到/);
 });
 
 test('普通照片缺少识图能力仍给出原有的明确错误',async t=>{

@@ -280,8 +280,8 @@ test('photo-core reference selection, applyFaceLock, GPT native highest quality 
   // Any portrait with the role in frame uses face and body identity references.
   const closePlan=Selfie.buildPhotoPlan(s,role,{prompt:'近距离开心眨眼自拍',kind:'selfie'});
   assert.equal(closePlan.references.length,2);
-  assert.match(closePlan.prompt,/^【出镜人物】参考图1/);
-  assert.match(closePlan.prompt,/【人物核对】角色对应参考图1。$/);
+  assert.match(closePlan.prompt,/^严格保持参考图1/);
+  assert.match(closePlan.prompt,/身份复核：.*角度和表情.*五官和下颌.*参考图1.*本人。$/);
 
   const bodyPlan=Selfie.buildPhotoPlan(s,role,{prompt:'站在落地镜前拍一张全身照',kind:'outfit'});
   assert.equal(bodyPlan.references.length,2);
@@ -567,7 +567,6 @@ test('schedule keeps distinct scenes, jobs fulfill exact promises and outreach f
   s.engine.data.outreach.records[r.id].lastAt=0;
   s.engine.data.outreach.records[r.id].unanswered=0;
   s.roles[0].lastActiveAt=nowMs-45*60000;
-  delete s.engine.data.outreach.lastSentAt; // Friends normally wait ten minutes for each other.
   triggered=null;
   await Outreach.jobs[0].run({getState:()=>s,mutate,isBusy:()=>false,now:nowMs+60000,initiate:(id,opts)=>{triggered=opts;return true;}});
   assert.ok(triggered);

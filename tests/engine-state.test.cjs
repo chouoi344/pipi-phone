@@ -246,9 +246,14 @@ test('real v0.14.5 backup imports all retained fields, explicit sleep profile an
   for(const [i,role] of retained.roles.entries()){
     const identity=personas.find(p=>p.id===role.personaId);
     assert.equal('personaId' in exported.roles[i],false);
-    if(identity)assert.equal(S.userIdentity(exported,exported.roles[i]),identity.name+'\n'+identity.prompt);
+    if(identity)assert.equal(exported.rolePersonas.find(c=>c.id===exported.roles[i].rolePersonaId).userIdentity,identity.name+'\n'+identity.prompt);
     const card=retained.rolePersonas.find(c=>c.id===role.rolePersonaId);
     if(card)role.name=card.name;
+    if(card&&card.city===undefined&&role.city){
+      assert.equal(exported.roles[i].retiredPersonaFields.city,role.city);
+      assert.equal(S.publicState(restored).roles[i].retiredPersonaFields,undefined);
+      role.city='';
+    }
     delete role.personaId;
   }
   assertLegacyFields(exported,{...retained,settings:{...retained.settings,mediaRetentionDays:'forever'}});

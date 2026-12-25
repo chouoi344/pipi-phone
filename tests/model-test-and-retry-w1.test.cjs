@@ -4,6 +4,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),http=requ
 const S=require('../lib/state.cjs'),M=require('../lib/engine/models.cjs'),P=require('../lib/engine/pipeline.cjs');
 const AI=require('../lib/providers.cjs'),{testConnection}=require('../lib/engine/model-test.cjs');
 const Network=require('../public/network-request.js');
+const {streamingModelApi}=require('./reply-model-fixture.cjs');
 const wire=value=>'data: '+JSON.stringify(value)+'\n\n';
 const frame=(delta,finish_reason=null)=>wire({choices:[{index:0,delta,finish_reason}]});
 const tool={type:'function',function:{name:'test_action',parameters:{type:'object',properties:{}}}};
@@ -46,7 +47,7 @@ for(const [label,payload] of [
   t.mock.method(require('node:timers/promises'),'setTimeout',async()=>{});
   const f=await fixture(t,(_,res)=>{res.writeHead(200,{'Content-Type':'text/event-stream'});res.end(payload);});
   f.add('user','测试');
-  await assert.rejects(f.run());
+  await assert.rejects(f.run({modelApi:streamingModelApi}));
   assert.deepEqual([f.calls.filter(x=>x.body.model==='main').length,f.calls.filter(x=>x.body.model==='backup').length,f.actions(),f.usage.length],[1,0,0,1]);
   const Usage=require('../lib/engine/usage.cjs');Usage.record(f.s,f.usage[0]);
   assert.equal(Usage.ensure(f.s).summary.count,1);assert.equal(f.s.engine.usage[0].error,f.usage[0].error);
@@ -62,15 +63,19 @@ test('首帧明确 400 可缩窗一次，已生成的文字截断另计',async t
   for(let i=0;i<7;i++){f.add('user','旧问'+i+'甲'.repeat(460));f.add('assistant','旧答'+i+'乙'.repeat(460));}
   f.add('user','本轮完整输入');
   let truncated=0;
-  assert.equal(await f.run({onTruncated:()=>truncated++}),'保留正文。');
+  assert.equal(await f.run({modelApi:streamingModelApi,onTruncated:()=>truncated++}),'保留正文。');
   assert.equal(truncated,1);assert.deepEqual(f.calls.map(x=>x.body.model),['main','main']);
   assert.ok(P.estimate(f.calls[0].body)>2048&&P.estimate(f.calls[1].body)<2048);
   assert.match(JSON.stringify(f.calls[1]),/本轮完整输入/);assert.equal(f.usage.length,2);
 });
-test('完整空 stop 仍可重试并切备，日志与请求一一对应',async t=>{
+for(const stream of [false,true])test('完整空 stop 仍可重试并切备，日志与请求一一对应 '+(stream?'SSE':'JSON'),async t=>{
   t.mock.method(require('node:timers/promises'),'setTimeout',async()=>{});
-  const f=await fixture(t,({body},res)=>res.end(frame({content:body.model==='main'?'':'备用回复。'},'stop')));
-  f.add('user','测试');assert.equal(await f.run(),'备用回复。');
+  const f=await fixture(t,({body},res)=>{
+    const content=body.model==='main'?'':'备用回复。';
+    res.end(stream?frame({content},'stop'):reply(content));
+  });
+  f.add('user','测试');assert.equal(await f.run({modelApi:stream?streamingModelApi:undefined}),'备用回复。');
+  assert.deepEqual(f.calls.map(x=>x.body.stream),[stream,stream,stream]);
   assert.deepEqual(f.calls.map(x=>x.body.model),['main','main','backup']);assert.deepEqual(f.usage.map(r=>r.phase),['initial','retry','fallback']);
 });
 for(const partial of [true,false])test('后台记忆失败范围有界，断流不再次补扫 '+partial,async t=>{
@@ -83,7 +88,7 @@ for(const partial of [true,false])test('后台记忆失败范围有界，断流�
   for(let i=0;i<4;i++){
     await Memory.jobs[0].run({roleId,getState:()=>s,mutate:fn=>({value:fn(s),state:s}),now:now+i*86400000,isBusy:()=>false,signal:new AbortController().signal,onUsage:r=>f.usage.push(r)});
     assert.equal(f.usage.length,f.calls.length);
-    assert.equal(f.calls.length,partial?1:3*Math.min(3,i+1));
+    assert.equal(f.calls.length,partial?1:Math.min(3,i+1));
   }
   assert.equal(s.engine.data.memory.cursors[roleId].failedRanges[0].paused,true);
 });
@@ -291,6 +296,21 @@ function setProtocol(f,index,stream){
   f.s.settings.ai.sources.find(x=>x.id==='mock').protocol=protocols[index];
   for(const model of f.s.settings.ai.models.filter(m=>m.kind==='chat'))model.extraBody={stream};
 }
+for(const [index,result] of [
+  {choices:[{message:{content:'早安。'},finish_reason:'stop'}]},
+  {content:[{type:'text',text:'早安。'}],stop_reason:'end_turn'},
+  {candidates:[{content:{parts:[{text:'早安。'}]},finishReason:'STOP'}]},
+  {status:'completed',output:[{type:'message',content:[{type:'output_text',text:'早安。'}]}]}
+].entries())test('私聊即使模型配置启用流式也一次取回完整回复 '+protocols[index],async t=>{
+  const f=await fixture(t,(_,res)=>res.end(JSON.stringify(result)));
+  setProtocol(f,index,true);f.add('user','早上好');
+  assert.equal(await f.run(),'早安。');
+  assert.equal(f.calls.length,1);
+  const {url,body}=f.calls[0];
+  if(protocols[index]==='gemini-native')assert.match(url,/:generateContent$/);
+  else assert.equal(body.stream,false);
+  assert.equal(body.stream_options,undefined);
+});
 for(const [label,index,payload,stream=false,expected=1] of [
   ['success=false 携工具',0,{...toolsReply,success:false}],
   ['status=error 携工具',0,{...toolsReply,status:'error'}],
@@ -317,7 +337,7 @@ for(const [label,index,payload,stream=false,expected=1] of [
     res.end(typeof payload==='string'?payload:JSON.stringify(payload));
   });
   setProtocol(f,index,stream);f.add('user','测试');
-  await assert.rejects(f.run(),e=>AI.noReplay(e));
+  await assert.rejects(f.run({modelApi:stream?streamingModelApi:undefined}),e=>AI.noReplay(e));
   assert.deepEqual(f.calls.map(c=>c.body.model||(/\/models\/main:/.test(c.url)?'main':'backup')),Array(expected).fill('main'));
   assert.equal(f.actions(),0);assert.equal(f.usage.filter(r=>r.continuation).length,0);
   assert.deepEqual(f.usage.map(r=>r.success),Array(expected).fill(false));
@@ -346,7 +366,7 @@ test('后台记忆逐日暂停与每次用量 '+name+' '+mode,async t=>{
     let work;
     await Memory.jobs[0].run({...ctx,now:now+d*86400000,runBackground:(job,opts)=>work=runtime.runBackground(job,opts)});
     await work;
-    assert.equal(f.calls.length,mode==='empty'?3*Math.min(3,d+1):1);
+    assert.equal(f.calls.length,mode==='empty'?Math.min(3,d+1):1);
     assert.equal(s.engine.usage.filter(r=>r.purpose==='memory'&&!r.success).length,f.calls.length);
   }
   assert.equal(s.engine.data.memory.cursors[roleId].failedRanges[0].paused,true);

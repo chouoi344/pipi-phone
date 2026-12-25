@@ -868,15 +868,12 @@ button[data-unopened]:disabled {--unopened-icon:#b9bec5;opacity:1;pointer-events
 button[data-unopened]:disabled .icon {color:var(--unopened-icon);}
 html {--unopened-label:#8a8e94;}
 html[data-skin="waterdrop"] {--unopened-label:#646b73;}
-/* Both translucent panels can sit on the dark part of the wallpaper. */
-html[data-skin="waterdrop"] .chat-info [data-action="coming-strong-alert"],
+/* The translucent panel can sit on the dark part of the wallpaper. */
 html[data-skin="waterdrop"] .compose-panel {--unopened-label:#3b3e43;}
 html[data-skin] #view[data-route="chat"] .compose-panel button[data-unopened] > span:last-child,
 html[data-skin] .view-stack-layer[data-route="chat"] .compose-panel button[data-unopened] > span:last-child,
 html[data-skin] body #view[data-route="role"] .role-actions > button.cell.role-call[data-unopened],
 html[data-skin] body .view-stack-layer[data-route="role"] .role-actions > button.cell.role-call[data-unopened],
-html[data-skin] body #view[data-route="chat-info"] [data-action="coming-strong-alert"] > .cell-title,
-html[data-skin] body .view-stack-layer[data-route="chat-info"] [data-action="coming-strong-alert"] > .cell-title,
 #view .chat-search-grid > button[data-action="coming-search-file"],
 #view .chat-search-grid > button[data-action="coming-search-mini"],
 .phone-shell > .view-stack-layer .chat-search-grid > button[data-action="coming-search-file"],

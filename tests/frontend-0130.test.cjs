@@ -78,7 +78,13 @@ test('F03: two lost responses keep independent retries during IME input; editing
  f.quotedMessage=id=>id?{id}:null;f.quoteId='old-quote';const first=f.sendMessage();
  f.composeText='第二条';const second=f.sendMessage();
  f.composeComposing=true;f.composeText='第三条正在选字';f.composerSelection={start:3,end:3};
- await afterStorage();for(const reject of rejects.reverse())reject(new Error('未收到回执'));
+ // The second message is already durable, but may not overtake the first
+ // one. Simulate both lost responses in actual dispatch order.
+ await afterStorage();assert.equal(calls.length,1);assert.equal(f.rows.size,2);
+ rejects[0](new Error('未收到回执'));await first;
+ for(let i=0;i<50&&calls.length<2;i++)await new Promise(resolve=>setTimeout(resolve,5));
+ assert.equal(calls.length,2);rejects[1](new Error('未收到回执'));
+ await afterStorage();
  await Promise.all([first,second]);assert.equal(f.failedSends.size,2);assert.equal(f.composeText,'第三条正在选字');assert.equal(f.composerSelection.end,3);assert.equal(f.composeComposing,true);
  let menu,submit;
  const editor={dataset:{}};let dismisses=0,closed;
@@ -179,7 +185,7 @@ test('a send failure from the previous login never restores its draft into the n
 });
 
 test('retry only locks the failed message and leaves the composer and other retries available',async()=>{
- const pending=[],calls=[],buttons=new Map(['first','second'].map(id=>[id,{setAttribute(){}}]));
+ const pending=[],calls=[],buttons=new Map(['first','second'].map(id=>[id,{setAttribute(){},classList:{contains:name=>id==='second'&&name==='reply-stopped'}}]));
  const f=context(appFunction('retryMessage','app'),{
    forChat:true,CSS:{escape:id=>id},retryingMessages:new Set(),
    view:{querySelector:selector=>buttons.get(selector.split('"')[1])},api:async(_,body)=>{calls.push(body.messageId);return new Promise(r=>pending.push(()=>r({state:{}})));},receiveState(){}
@@ -189,6 +195,7 @@ test('retry only locks the failed message and leaves the composer and other retr
  assert.deepEqual(calls,['first','second']);assert.equal(buttons.get('first').disabled,true);assert.equal(buttons.get('second').disabled,true);
  pending[0]();await first;assert.equal(buttons.get('first').disabled,false);assert.equal(buttons.get('second').disabled,true);
  pending[1]();await second;assert.equal(f.retryingMessages.size,0);
+ assert.equal(buttons.get('first').textContent,'!');assert.equal(buttons.get('second').textContent,'↻');
  delete f.window.PipiChatReadiness;
  await f.retryMessage('first');assert.deepEqual(calls,['first','second']);assert.equal(f.retryingMessages.size,0);
 });

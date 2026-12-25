@@ -121,6 +121,7 @@ function menuFixture({bubbleHeight=50}={}){
   linkAppDependencies(scope);
   vm.runInContext(`const state={messages:[{id:'quoted',sender:'assistant',type:'text',content:'hi',createdAt:0}]},icons={},bubbleMenuIcons={},transcriptViews=new Map(),speechSession=null;let modalReturnFocus=null,modalOpen=false,pressActive=false;
     function esc(value){return value;}function trackModalHistory(){}function measureSafeInsets(){return {top:40,bottom:20,left:0,right:0};}function closeModal(){onClose();}
+    ${appFunction('retryableReply','chat-actions')}
     ${appFunction('messageMenu','chat-actions')}messageMenu('quoted',anchor);`,scope);
   const flush=()=>{for(const [id,fn]of [...frames]){frames.delete(id);fn();}};
   return {window,list,menu,observers,flush,move:top=>{bubbleTop=top;},height:h=>{shellHeight=h;},get closed(){return closed;}};

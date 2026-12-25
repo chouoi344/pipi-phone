@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const sendVoice=require('./helpers/role-speech.cjs');
 const {test}=require('node:test'),assert=require('node:assert/strict'),http=require('node:http');
 const fs=require('node:fs'),path=require('node:path');
 const AI=require('../lib/providers.cjs'),S=require('../lib/state.cjs'),M=require('../lib/engine/models.cjs');
@@ -111,7 +112,8 @@ test('Breeze 仅借音色试听，不写回，不标就绪，默认音色不查�
 });
 test('BreezeBlue 别名配置 45 秒，情绪语音真实等待 13 秒成功',async t=>{
   const f=await fixture(t,'breezeblue');f.respond=(_,res)=>setTimeout(()=>send(res),13000);
-  const started=Date.now(),answer=await V.emotionalReply(f.s,{voiceMode:'emotional'},{text:'哈哈，太好了！'});
+  S.apply(f.s,'role.save',{name:'隔离音色',voiceMode:'emotional'});
+  const started=Date.now(),answer=await sendVoice(f.s,f.s.roles[0],{text:'哈哈，太好了！'});
   assert.equal(answer?.type,'voice');assert.ok(Date.now()-started>=12900);assert.equal(f.calls.length,1);
 });
 test('WebM 大小写与空格 codecs 经统一校验和真实 multipart 转写',async t=>{

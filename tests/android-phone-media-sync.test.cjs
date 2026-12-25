@@ -10,7 +10,10 @@ test('手机优先确认页复用一个对话框，自动同步图片和语音�
   assert.match(section,/connectionGeneration!=generation/);
   assert.match(section,/CompanionProfile\.prepare\(getApplicationContext\(\),server,cookie\)/);
   assert.doesNotMatch(section+profile+read('PhoneChatOptions'),/syncMedia|supportsMedia|new Switch|同步新图片和语音/);
-  assert.match(read('PhoneChatOptions'),/超过 8 MB/);
+  const explanation=read('PhoneChatOptions');
+  assert.match(explanation,/手机和服务器都支持时，大图可以分批同步/);
+  assert.match(explanation,/部分大文件可能只保留在原设备/);
+  assert.doesNotMatch(explanation,/超过\s*8\s*MB/i);
 });
 test('独立单机切换入口只响应已配对的主页面手势，并重启本机运行时',()=>{
   const main=read('MainActivity'),transition=main.slice(main.indexOf('private void confirmSwitchToLocal'),main.indexOf('private void resetDocumentForModeSwitch'));

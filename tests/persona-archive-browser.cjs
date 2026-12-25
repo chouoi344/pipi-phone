@@ -11,11 +11,14 @@ function seed(){
   const s=sampleState(),ai=Models.sanitize(s.settings.ai);
   for(const m of require('../lib/engine/registry.cjs').modules)
     if(m.settings.some(item=>item.key==='enabled'))s.settings.modules[m.id]={enabled:false};
-  ai.sources.push({id:'fixture',name:'演示渠道',baseUrl,key:'mock-only',kinds:['chat','tts']});
-  for(const id of ['main','special','speech'])ai.models.push({id,sourceId:'fixture',kind:id==='speech'?'tts':'chat',model:id+'-demo',capabilities:id==='speech'?[]:['text']});
+  ai.sources.push({id:'fixture',name:'演示渠道',baseUrl,key:'mock-only',kind:'chat'},
+    {id:'voice',name:'演示语音',baseUrl,key:'mock-only',kind:'tts'});
+  for(const id of ['main','special','speech'])ai.models.push({id,sourceId:id==='speech'?'voice':'fixture',kind:id==='speech'?'tts':'chat',model:id+'-demo',capabilities:id==='speech'?[]:['text']});
   Object.assign(ai.assign,{chat:'main',chatSelections:['main'],tts:'speech'});
   Models.save(s,ai);
   S.apply(s,'worldbook.save',{name:'临江书店',scope:'roles',roleIds:[]});
+  const now=new Date().toISOString();
+  s.voiceWarehouse=[{id:'voice-fixture',sourceId:'voice',sourceName:'演示语音',voiceId:'demo1',name:'晴雪',favorite:false,createdAt:now,updatedAt:now}];
   S.apply(s,'rolePersona.save',{name:'小满',appearancePrompt:'旧卡外貌',prompt:'你住在书店楼上，周末会在门口摆一张小桌子，邀路过的人喝茶、聊聊最近读完的书。'});
   S.apply(s,'rolePersona.save',{name:'长名字测试林晓雪的角色设定档案与备用名字',prompt:'第二份纯文本设定'});
   return s;
@@ -241,7 +244,7 @@ async function archiveFixture(t){
     const sheet=loc('#overlay > .page-editor');
     await sheet.waitFor();
     assert.equal(await sheet.getAttribute('aria-label'),title);
-    assert.equal(await sheet.locator('.modal-close:visible').count(),0);
+    assert.equal(await sheet.locator('.modal-close:visible').count(),title==='选择音色'?1:0);
     assert.ok(await sheet.evaluate(el=>{
       const r=el.getBoundingClientRect(),frame=document.querySelector('.phone-shell').getBoundingClientRect();
       return r.left>=frame.left-1&&r.right<=frame.right+1&&r.bottom<=frame.bottom+1&&r.top>frame.top+5;
@@ -386,6 +389,45 @@ test('个人信息拍一拍返回保护、放弃和完成',async t=>{
   assert.deepEqual(errors,[]);
 });
 
+test('人设档案显示停用期间实际使用的模型，启用后恢复原选择',async t=>{
+  const {page,origin,errors,loc,click,screen,cmd,tab,noSheet,show,shot}=await archiveFixture(t);
+  await page.goto(origin);await screen('chats');
+  const id=await page.evaluate(async()=>{
+    const id=Pipi.getState().rolePersonas.find(p=>p.name==='小满').id;
+    await Pipi.act('rolePersona.save',{id,modelId:'special',syncFriends:true});
+    return id;
+  });
+  const toggle=async enabled=>{
+    await show('providers');
+    if(!await loc('#view [data-card-model-enabled=special]').isVisible())await click('#view [data-provider-toggle=fixture]');
+    await click('#view [data-card-model-enabled=special]');
+    await page.waitForFunction(enabled=>Pipi.getState().settings.ai.models.find(m=>m.id==='special').enabled===enabled,enabled);
+  };
+  const open=async()=>{
+    await page.evaluate(id=>Pipi.showView('role-persona-detail',id),id);
+    await screen('role-persona-detail');await tab('voice');
+    return loc('#view [data-rp-action=model] .rp-value').innerText();
+  };
+  await toggle(false);
+  assert.equal(await open(),'暂用 main-demo');
+  await loc('#toast.visible').waitFor({state:'detached'});
+  for(const skin of ['classic','moon','waterdrop']){
+    await page.evaluate(skin=>{PipiSkins.configure({waterdropActivated:true,moonActivated:true});PipiSkins.select(skin);},skin);
+    await cmd('model');
+    const selected=loc('#overlay [name=persona-model]:checked');
+    assert.equal(await selected.inputValue(),'special');
+    assert.match(await loc('#overlay .assignment-option.is-selected').innerText(),/暂用 main-demo，启用后自动恢复/);
+    await shot('paused-'+skin);
+    await selected.click();await noSheet();
+    assert.ok(await loc('#view .rp-save').isDisabled());
+  }
+  await toggle(true);
+  assert.equal(await open(),'special-demo');
+  await loc('#toast.visible').waitFor({state:'detached'});
+  await shot('resumed');
+  assert.deepEqual(errors,[]);
+});
+
 test('人设档案轻巧宫格、形象参考和音色在三皮肤双视口中即选即回填',async t=>{
   const {page,origin,errors,previewCalls,voiceCalls,loc,noSheet,escape,saveSheet,shot,outside}=await archiveFixture(t);
   page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text());});
@@ -427,17 +469,17 @@ test('人设档案轻巧宫格、形象参考和音色在三皮肤双视口中�
         s.settings.ai.models.find(m=>m.kind==='tts').enabled=enabled;
       },enabled);
       await cmd('voice');
-      const hint=await loc('#overlay [role=status]').innerText();
-      assert.equal(hint.includes('发现 → 模型仓库'),!enabled);
-      assert.match(hint,/发现 → 模型配置 → 发语音模型/);
+      await loc('#overlay [value=demo1]').waitFor();
+      assert.equal(await loc('#overlay .rp-voice-manage').innerText(),'管理仓库');
+      assert.equal(await loc('#overlay .rp-voice-row strong').last().innerText(),'晴雪');
       await escape();
     }
     assert.equal(voiceCalls.length,count);
     await page.evaluate(()=>{Pipi.getState().voiceAvailability.modelReady=true;});
     await cmd('voice');await loc('#overlay [value=demo1]').waitFor();
-    assert.doesNotMatch(await loc('#overlay').innerText(),/试听/);
+    assert.equal(previewCalls.length,0);
     await shot(key+'-voice');
-    await tap('#overlay .rp-option:nth-child(2) span');await noSheet();
+    await tap('#overlay [data-rp-pick-id] strong');await noSheet();
     assert.equal(await loc('#view [data-rp-action=voice] .rp-value').innerText(),'晴雪');
     await tab('setting');await cmd('city');
     assert.equal(await loc('#overlay .modal-submit').count(),0);
@@ -492,10 +534,10 @@ test('人设档案轻巧宫格、形象参考和音色在三皮肤双视口中�
     assert.equal(await loc('#overlay > *').count(),0);
     await verify(city);
   }
-  await cmd('make-friend');await loc('#alert-confirm').waitFor();
+  assert.equal(await loc('#view [data-rp-action=make-friend]').count(),0);
   const saved=await (await page.request.get(origin+'/api/state')).json();
   const bound=saved.roles.filter(r=>r.rolePersonaId===id);
-  assert.equal(bound.length,2);
+  assert.equal(bound.length,1);
   for(const r of bound){
     const {schedule}=await (await page.request.get(origin+'/api/engine/life?roleId='+r.id)).json();
     assert.deepEqual([r.city,r.region,schedule.city,r.appearancePrompt],['临空市','临空市','临空市','旧卡外貌']);
@@ -576,6 +618,35 @@ test('两组形象参考在三皮肤双视口可管理主图、紧凑前移并�
   assert.deepEqual(errors,[]);
 });
 
+test('已绑定卡片只可管理原绑定，复制后独立保存，通讯录只能选择空闲副本',async t=>{
+  const {page,origin,errors,loc,click,screen,cmd,saveSheet,show}=await archiveFixture(t);
+  await page.goto(origin);await screen('chats');
+  const before=await page.evaluate(()=>Pipi.getState());
+  const card=before.rolePersonas.find(p=>p.name==='小满');
+  const owner=before.roles[0];
+  await show('role-personas');
+  await click('[data-rp-action=bind][data-id="'+card.id+'"]');
+  await click('#overlay input[type=radio][name=roleIds][value="'+owner.id+'"]');await saveSheet();
+  await click('[data-rp-action=detail][data-id="'+card.id+'"]');await screen('role-persona-detail');
+  assert.equal(await loc('[data-rp-action=make-friend]').count(),0);
+  await cmd('link-friend');
+  await loc('.rp-friend').first().waitFor();
+  assert.deepEqual(await loc('#overlay [name=roleIds]').evaluateAll(nodes=>nodes.map(n=>n.value)),[owner.id,'']);
+  await saveSheet();
+  await click('#view .back-btn');await screen('role-personas');
+  await click('[data-rp-action=menu][data-id="'+card.id+'"]');
+  await page.getByText('复制人设',{exact:true}).click();await screen('role-persona-detail');
+  await cmd('save');
+  await page.waitForFunction(n=>Pipi.getState().rolePersonas.length===n+1&&!PipiPersonas.busy(),before.rolePersonas.length);
+  const saved=await page.evaluate(()=>Pipi.getState()),copy=saved.rolePersonas.at(-1);
+  assert.notEqual(copy.id,card.id);assert.equal(copy.prompt,card.prompt);
+  assert.equal(saved.roles.length,before.roles.length);assert.equal(saved.roles[0].rolePersonaId,card.id);
+  await show('new-friends');await click('#view [data-action=add-role]');await click('#overlay [data-pick-persona]');
+  await loc('[data-preset="'+copy.id+'"]').waitFor();
+  assert.equal(await loc('[data-preset="'+card.id+'"]').count(),0);
+  assert.deepEqual(errors,[]);
+});
+
 test('三套皮肤的档案、仓库、真实媒体上传与建好友入口',async t=>{
   const {browser,dir,page,origin,errors,previewCalls,voiceCalls,loc,click,screen,cmd,tab,noSheet,escape,saveSheet,show,shot,checkSheet,outside,choose,png}=await archiveFixture(t);
   try{
@@ -636,7 +707,8 @@ test('三套皮肤的档案、仓库、真实媒体上传与建好友入口',asy
       if(skin==='classic'){
         await page.evaluate(()=>{Pipi.getState().voiceAvailability.modelReady=false;});
         await cmd('voice');await checkSheet('选择音色');
-        assert.match(await loc('#overlay [role=status]').innerText(),/发语音模型/);
+        await loc('#overlay [value=demo1]').waitFor();
+        assert.equal(await loc('#overlay .rp-voice-manage').innerText(),'管理仓库');
         await escape();assert.equal(await loc('#view [data-rp-action=preview]').count(),0);
         assert.equal(voiceCalls.length,0);assert.equal(previewCalls.length,0);
         await page.evaluate(()=>{Pipi.getState().voiceAvailability.modelReady=true;});
@@ -650,7 +722,7 @@ test('三套皮肤的档案、仓库、真实媒体上传与建好友入口',asy
       await click('#overlay [value=special]');await noSheet();
       await cmd('voice');await checkSheet('选择音色');await loc('#overlay [value=demo1]').waitFor();await shot(skin+'-voices');
       assert.equal(previewCalls.length,0);
-      await click('#overlay [value=demo1]');await noSheet();
+      await click('#overlay [data-rp-pick-id] strong');await noSheet();
       await click('#view .back-btn');await loc('#alert-confirm').waitFor();await click('#overlay .alert-actions [data-close]');await noSheet();
       assert.ok(await loc('#view .rp-save').isEnabled());
       await page.goBack();await loc('#alert-confirm').waitFor();await click('#alert-confirm');await screen('role-personas');
@@ -690,7 +762,7 @@ test('三套皮肤的档案、仓库、真实媒体上传与建好友入口',asy
     }
     assert.doesNotMatch(await loc('#view .rp-pane').innerText(),/外貌/);
     await tab('voice');await cmd('model');await click('#overlay [value=special]');await noSheet();
-    await cmd('voice');await click('#overlay [value=demo1]');await noSheet();
+    await cmd('voice');await click('#overlay [data-rp-pick-id] strong');await noSheet();
     assert.equal(previewCalls.length,0);
     await cmd('make-friend');await loc('#alert-confirm').waitFor();
     assert.equal(await loc('#alert-confirm').innerText(),'立即去聊天');
@@ -713,6 +785,10 @@ test('三套皮肤的档案、仓库、真实媒体上传与建好友入口',asy
     await tab('voice');assert.doesNotMatch(await loc('#view .rp-pane').innerText(),/试听/);
     assert.equal(previewCalls.length,0);
     await tab('setting');
+    assert.equal(await loc('#view [data-rp-action=make-friend]').count(),0);
+    await cmd('link-friend');await checkSheet('管理绑定');
+    assert.equal(await loc('#overlay [name=roleIds]:checked').inputValue(),friend.id);
+    await click('#overlay [name=roleIds][value=""]');await saveSheet();
     await cmd('link-friend');await checkSheet('绑定好友');await click('#overlay [name=roleIds]');await saveSheet();
     assert.equal(await page.evaluate(()=>Pipi.getState().roles[0].voiceId),'demo1');
     for(const nextCity of ['广州','北京']){
@@ -733,7 +809,9 @@ test('三套皮肤的档案、仓库、真实媒体上传与建好友入口',asy
     const direct=await page.evaluate(()=>Pipi.getState().roles.at(-1));
     assert.equal(direct.name,'手动好友');assert.equal(direct.rolePersonaId,'');
     assert.equal(direct.outreachEnabled,true);assert.equal(direct.momentsAutoEnabled,true);
+    let ownerId=saved.roles[0].id;
     for(const skin of ['classic','moon','waterdrop']){
+      await page.evaluate(async ({id,ownerId})=>Pipi.act('rolePersona.bind',{id,changes:[{roleId:ownerId,expectedPersonaId:id,selected:false}]}),{id:persona.id,ownerId});
       await page.setViewportSize({width:360,height:580});
       await page.evaluate(s=>PipiSkins.select(s),skin);
       assert.equal(await page.evaluate(()=>document.documentElement.dataset.skin),skin);
@@ -837,6 +915,7 @@ test('三套皮肤的档案、仓库、真实媒体上传与建好友入口',asy
       await shot(skin+'-cover');
       await saveSheet();await screen('new-friends');
       const created=await page.evaluate(()=>Pipi.getState().roles.at(-1));
+      ownerId=created.id;
       assert.deepEqual([created.name,created.rolePersonaId,created.region,created.city,created.voiceId,created.modelId,created.remark,created.prompt,created.outreachEnabled,created.momentsAutoEnabled],
         [persona.name,persona.id,'北京','北京','demo1','special','朋友备注','',true,true]);
       assert.deepEqual([created.avatar,...created.faceReferences,...created.bodyReferences],refs);
@@ -871,7 +950,7 @@ test('三套皮肤的档案、仓库、真实媒体上传与建好友入口',asy
       await loc('#view [data-life-field=name]').waitFor();
       assert.equal(await loc('#view [data-basic-persona]').count(),0);
     }
-    assert.equal(previewCalls.length,0);assert.ok(voiceCalls.length);
+    assert.equal(previewCalls.length,0);assert.equal(voiceCalls.length,0);
     assert.deepEqual(errors,[]);
 
     // Restore the exported media into another empty data directory, without

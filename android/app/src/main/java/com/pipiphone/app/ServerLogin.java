@@ -19,7 +19,13 @@ import javax.net.ssl.SSLException;
 final class ServerLogin {
     static final class Failure extends Exception {
         final String field;
-        Failure(String field, String message) { super(message); this.field = field; }
+        final boolean retryBeforeWrite;
+        Failure(String field, String message) { this(field,message,false); }
+        Failure(String field, String message, boolean retryBeforeWrite) {
+            super(message);
+            this.field = field;
+            this.retryBeforeWrite = retryBeforeWrite;
+        }
     }
 
     static final class Session {
@@ -39,6 +45,7 @@ final class ServerLogin {
         if (password.isEmpty()) throw new Failure("password", "请先输入屁屁机密码。");
         if (password.length() > 256) throw new Failure("password", "密码太长了，请检查后再试。");
         HttpURLConnection connection = null;
+        boolean writeStarted = false;
         try {
             connection = origin.open("/api/login");
             connection.setConnectTimeout(15000); connection.setReadTimeout(15000);
@@ -48,7 +55,11 @@ final class ServerLogin {
             connection.setRequestProperty("Origin", origin.value);
             byte[] body = new JSONObject().put("password", password).toString().getBytes(StandardCharsets.UTF_8);
             connection.setFixedLengthStreamingMode(body.length);
-            try (OutputStream output = connection.getOutputStream()) { output.write(body); }
+            try (OutputStream output = connection.getOutputStream()) {
+                // A first write can fail after the server has already received it.
+                writeStarted = true;
+                output.write(body);
+            }
             finally { java.util.Arrays.fill(body, (byte)0); }
             int status = connection.getResponseCode();
             if (status >= 300 && status < 400)
@@ -76,11 +87,12 @@ final class ServerLogin {
         } catch (SSLException unsafe) {
             throw new Failure("address", "这个网址的安全证书有问题，请修好证书后再连接。");
         } catch (UnknownHostException missing) {
-            throw new Failure("address", "找不到这个网址，请检查网址和网络。");
+            throw new Failure("address", "找不到这个网址，请检查网址和网络。", !writeStarted);
         } catch (SocketTimeoutException timeout) {
-            throw new Failure("form", "连接花的时间太久了，请检查网络后再试。");
+            throw new Failure("form", "连接花的时间太久了，请检查网络后再试。", !writeStarted);
         } catch (IOException offline) {
-            throw new Failure("form", "暂时连不上这部屁屁机，请检查网址和网络后再试。");
+            throw new Failure("form", "暂时连不上这部屁屁机，请检查网址和网络后再试。",
+                    !writeStarted && offline instanceof java.net.SocketException);
         } catch (JSONException invalid) {
             throw new IllegalStateException("Unable to encode login request", invalid);
         } finally { if (connection != null) connection.disconnect(); }

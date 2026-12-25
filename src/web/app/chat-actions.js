@@ -662,10 +662,13 @@
   function explainExpiredSend(message){
     toast(message.meta.expired.kind==='image'?'图片已过期，请重新选图发送。'+(message.type==='text'?'原文可长按复制。':''):'语音已过期，请重新录制。');
   }
+  function retryableReply(m){
+    return m.sender==='user'&&(m.status==='error'||m.status==='sent'&&m.replyStopped===true);
+  }
   function confirmRetry(id){
     const opened=deps.route,epoch=deps.authEpoch,version=deps.chatEpoch;
     const current=()=>deps.authEpoch===epoch&&deps.chatEpoch===version&&deps.route===opened&&
-      deps.state?.messages?.find(m=>m.id===id&&m.roleId===opened.arg&&m.sender==='user'&&m.status==='error');
+      deps.state?.messages?.find(m=>m.id===id&&m.roleId===opened.arg&&retryableReply(m));
     const original=current();if(!original||typeof actionSheet!=='function')return;
     const failureId=original.failureId||id;
     const unchanged=()=>{const m=current();return !!m&&(m.failureId||id)===failureId;};
@@ -694,9 +697,9 @@
         },true);
       },'发送');
     }
-    actionSheet('消息已送达，回复失败'+(original.error?' · '+original.error:''),[
+    actionSheet(original.replyStopped?'已停止回复，消息已保留':'消息已送达，回复失败'+(original.error?' · '+original.error:''),[
       {label:'重试回复',run:retry},
-      {label:'编辑',run:edit},
+      ...(['text','image','voice'].includes(original.type)?[{label:'编辑',run:edit}]:[]),
       {label:'删除',danger:true,run:()=>confirmDialog('删除这条消息？','删除后将从聊天记录中移除。',async active=>{
         if(active()&&unchanged())await act('message.delete',{id,roleId:original.roleId,expectedFailureId:failureId});
       },'删除')}
@@ -724,9 +727,9 @@
       actions.push({label:expanded?'收起文字':'转文字',iconName:'转文字',run:()=>transcribeMessage(id,!expanded)});
     }
     if(m.type==='text'&&m.sender==='assistant'&&m.status!=='demo')actions.push({label:'朗读',icon:icons.voice,run:()=>speakMessage(id)});
-    if(m.status==='error'&&m.sender==='user'&&!m.meta?.expired)actions.push({label:'重试回复',icon:icons.send,run:()=>confirmRetry(id)});
-    if(Date.now()-Number(m.createdAt)<=120000&&((m.sender==='user'&&(m.status==='sent'||m.status==='pending'&&window.PipiEngine?.isWaiting?.(m.roleId))&&['text','image','voice','forward'].includes(m.type))||(m.meta?.kind==='pat'&&m.meta.author==='me')))actions.push({label:'撤回',run:()=>confirmDialog('撤回这条消息？',['voice','image'].includes(m.type)?'语音与图片撤回后无法重新编辑。':'',()=>act('message.recall',{id,roleId:m.roleId}),'撤回',{destructive:false})});
-    actions.push({label:'删除',icon:icons.trash,danger:true,run:()=>confirmDialog('删除这条消息？',['redpacket','transfer'].includes(m.type)?'记录删除后无法恢复。未领取的红包和转账仍可在零钱明细中处理。':'删除后无法恢复。',()=>act('message.delete',m.sender==='user'&&m.status==='error'?{id,roleId:m.roleId,expectedFailureId:m.failureId||id}:{id,roleId:m.roleId}),'删除')});
+    if(retryableReply(m)&&!m.meta?.expired)actions.push({label:'重试回复',icon:icons.send,run:()=>confirmRetry(id)});
+    if(Date.now()-Number(m.createdAt)<=120000&&((m.sender==='user'&&(m.status==='sent'||m.status==='pending'&&window.PipiEngine?.isWaiting?.(m.roleId,id))&&['text','image','voice','forward'].includes(m.type))||(m.meta?.kind==='pat'&&m.meta.author==='me')))actions.push({label:'撤回',run:()=>confirmDialog('撤回这条消息？',['voice','image'].includes(m.type)?'语音与图片撤回后无法重新编辑。':'',()=>act('message.recall',{id,roleId:m.roleId}),'撤回',{destructive:false})});
+    actions.push({label:'删除',icon:icons.trash,danger:true,run:()=>confirmDialog('删除这条消息？',['redpacket','transfer'].includes(m.type)?'记录删除后无法恢复。未领取的红包和转账仍可在零钱明细中处理。':'删除后无法恢复。',()=>act('message.delete',retryableReply(m)?{id,roleId:m.roleId,expectedFailureId:m.failureId||id}:{id,roleId:m.roleId}),'删除')});
     const menuOrder=['播放语音','停止播放','转文字','收起文字','复制','转发','收藏','添加到表情','多选','引用','撤回','朗读','重试回复','删除'];actions.sort((x,y)=>menuOrder.indexOf(x.label)-menuOrder.indexOf(y.label));
     const target=anchor||[...deps.view.querySelectorAll('[data-bubble]')].find(el=>el.dataset.bubble===id);if(!target||!actions.length)return;
     overlay.lastElementChild?.sheetExit?.finish();

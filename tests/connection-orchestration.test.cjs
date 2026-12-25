@@ -27,7 +27,7 @@ function section(source,start,end){
   assert.ok(from>=0&&to>from,start);
   return source.slice(from,to);
 }
-async function reconnectAfterOffline(){
+function recoveryWithFeed(){
   const f=recovery(),{env}=f,streams=[],syncs=[];
   const engine=require('node:fs').readFileSync(require.resolve('../public/engine-ui.js'),'utf8');
   env.document.querySelector=()=>null;
@@ -44,6 +44,10 @@ async function reconnectAfterOffline(){
     'window.PipiEngine={start,pause,syncState:sync,connectionHealthy,recoverStaleFeed};'+
     section(appSource(),'  setInterval(async()=>{','  window.Pipi.rolePanelAvailable='),env);
   env.window.PipiEngine.start();
+  return {...f,streams,syncs};
+}
+async function reconnectAfterOffline(){
+  const f=recoveryWithFeed(),{env,streams,syncs}=f;
   env.navigator.onLine=false;await env.connection.hint('offline');
   assert.equal(streams[0].closed,true);
   env.navigator.onLine=true;await env.wakeStateSync('online');await turn();
@@ -162,6 +166,166 @@ for(const successAt of [2,3,4,5,6,Infinity])test('send backoff, unique ID and st
   if(successAt===Infinity){assert.equal([...rows.values()][0].automatic,false);assert.equal([...rows.values()][0].phase,'unknown');}
   else assert.equal(rows.size,0);
 });
+test('an isolated slow send and a burst with fast confirmations need no extra receipt requests',async()=>{
+  const {env,c,send,rows}=chatRecovery(),held=Promise.withResolvers(),calls=[];
+  env.api=async(path,body)=>{
+    calls.push([path,body.text]);
+    if(calls.length===1)await held.promise;
+    return {state:env.state};
+  };
+  const first=send();await c.advance(5900);
+  assert.equal(calls.length,1);
+  held.resolve();await first;
+  await Promise.all(['二','三','四'].map((text,i)=>env.submitOutgoing({roleId:'alice',text,requestId:'line'+i})));
+  await c.advance(5900);
+  assert.deepEqual(calls.map(row=>row[1]),['到站了','二','三','四']);
+  assert.equal(rows.size,0);
+});
+
+test('a verified receipt releases both a direct send and a queued one before their late responses',async()=>{
+  const {env,c,send,rows,notices}=chatRecovery(),a=Promise.withResolvers(),b=Promise.withResolvers(),posts=[],checks=[];
+  env.api=async(path,body)=>{
+    if(path==='/api/chat/receipts'){
+      checks.push(body.requestIds[0]);
+      assert.equal(body.roleId,'alice');
+      return {receipts:[{requestId:body.requestIds[0],accepted:true,messageId:'on-server'}]};
+    }
+    posts.push(body);
+    if(body.text==='到站了')await a.promise;
+    if(body.text==='二')await b.promise;
+    return {state:env.state};
+  };
+  const first=send();await turn();
+  for(const text of ['二','三'])await env.submitOutgoing({roleId:'alice',text,requestId:text});
+  await env.submitOutgoing({roleId:'bob',text:'另一位',requestId:'other'});
+  await c.advance(249);
+  assert.deepEqual(posts.map(p=>p.text),['到站了','另一位']);
+  await c.advance(251);
+  assert.deepEqual(posts.map(p=>p.text),['到站了','另一位','二','三']);
+  assert.deepEqual(checks,[posts[0].requestId,posts[2].requestId]);
+  assert.equal(rows.size,0);
+  b.resolve();a.reject(Object.assign(Error('lost response'),{code:'NETWORK_ERROR'}));
+  assert.equal(await first,true);await c.advance(60000);
+  assert.equal(posts.length,4);assert.equal(rows.size,0);assert.deepEqual(notices,[]);
+  assert.equal(env.pendingSends.size,0);assert.equal(env.failedSends.size,0);
+});
+
+for(const reason of ['unknown','wrong id','wrong role','expired','unavailable','missing message id'])test('a blocked send cannot be overtaken on '+reason,async()=>{
+  const {env,c,send,rows}=chatRecovery(),held=Promise.withResolvers(),posts=[];let probes=0;
+  env.api=async(path,body)=>{
+    if(path==='/api/chat/receipts'){
+      probes++;
+      if(reason==='unavailable')throw Error('unavailable');
+      return {receipts:[{requestId:reason==='wrong id'?'wrong':body.requestIds[0],roleId:reason==='wrong role'?'bob':'alice',
+        expired:reason==='expired',accepted:reason!=='unknown',messageId:reason==='missing message id'?undefined:'on-server'}]};
+    }
+    posts.push(body.text);
+    if(posts.length===1)await held.promise;
+    return {state:env.state};
+  };
+  const first=send();await turn();
+  await env.submitOutgoing({roleId:'alice',text:'二',requestId:'second'});
+  await c.advance(5900);
+  assert.deepEqual(posts,['到站了']);assert.equal(rows.size,2);
+  assert.equal(probes,reason==='unknown'?3:1);
+  held.resolve();await first;await c.advance(0);
+  assert.deepEqual(posts,['到站了','二']);assert.equal(rows.size,0);
+});
+
+test('a receipt for a completed request cannot release another request or revive its old queue',async()=>{
+  const {env,c,send,rows}=chatRecovery(),response=Promise.withResolvers(),probe=Promise.withResolvers(),next=Promise.withResolvers(),posts=[];
+  env.api=async(path,body)=>{
+    if(path==='/api/chat/receipts')return probe.promise;
+    posts.push(body);
+    if(posts.length===1)await response.promise;
+    if(posts.length===2)await next.promise;
+    return {state:env.state};
+  };
+  const first=send();await turn();
+  for(const text of ['二','三'])await env.submitOutgoing({roleId:'alice',text,requestId:text});
+  await c.advance(250);
+  response.resolve();await first;await c.advance(0);
+  probe.resolve({receipts:[{requestId:posts[0].requestId,accepted:true,messageId:'old'}]});
+  await c.advance(500);
+  assert.deepEqual(posts.map(p=>p.text),['到站了','二']);assert.equal(rows.size,2);
+  next.resolve();await c.advance(0);
+  assert.deepEqual(posts.map(p=>p.text),['到站了','二','三']);assert.equal(rows.size,0);
+});
+
+test('a delayed send blocks only later messages to the same friend and keeps the original ID',async()=>{
+  const {env,c,send,rows}=chatRecovery(),posts=[];
+  env.api=async(path,body)=>{
+    if(path==='/api/chat/receipts')return {receipts:[]};
+    posts.push([c.now(),body.roleId,body.text,body.requestId]);
+    if(posts.length===1)throw Object.assign(Error('gateway'),{status:503,retryAfter:15});
+    return {state:env.state};
+  };
+  await send();await c.advance(1000);
+  await env.submitOutgoing({roleId:'alice',text:'稍等',requestId:'second'});
+  await env.submitOutgoing({roleId:'bob',text:'你好',requestId:'other'});
+  await c.advance(13999);
+  assert.deepEqual(posts.map(p=>p.slice(0,3)),[[100000,'alice','到站了'],[101000,'bob','你好']]);
+  assert.equal(rows.size,2);
+  await c.advance(1);
+  assert.deepEqual(posts.slice(2).map(p=>p.slice(0,3)),[[115000,'alice','到站了'],[115000,'alice','稍等']]);
+  assert.equal(posts[0][3],posts[2][3]);assert.equal(rows.size,0);
+});
+test('offline recovery lets another conversation drain while one send is in flight',async()=>{
+  const {env,c,send,rows,available}=chatRecovery(),posts=[];
+  let release;
+  const stalled=new Promise(resolve=>{release=resolve;});
+  env.api=async(path,body)=>{
+    if(path==='/api/chat/receipts')return {receipts:[]};
+    posts.push(body.text);
+    if(body.text==='到站了')await stalled;
+    return {state:env.state};
+  };
+  env.navigator.onLine=false;await env.connection.hint('offline');
+  await send();
+  await env.submitOutgoing({roleId:'alice',text:'第二句',requestId:'second'});
+  await env.submitOutgoing({roleId:'bob',text:'你好',requestId:'other'});
+  available(true);await env.connection.probe('retry');await c.advance(0);
+  assert.deepEqual(posts,['到站了','你好']);
+  await env.submitOutgoing({roleId:'alice',text:'第三句',requestId:'third'});
+  await env.submitOutgoing({roleId:'carol',text:'再见',requestId:'last'});
+  assert.deepEqual(posts,['到站了','你好','再见']);
+  release();await c.advance(0);
+  assert.deepEqual(posts,['到站了','你好','再见','第二句','第三句']);assert.equal(rows.size,0);
+});
+for(const accepted of [false,true])test('stalled receipt lookup waits only for its own friend, accepted='+accepted,async()=>{
+  const {env,c,send,rows,available}=chatRecovery(),posts=[];
+  let release;
+  const stalled=new Promise(resolve=>{release=resolve;});
+  env.api=async(path,body)=>{
+    if(path==='/api/chat/receipts'){
+      if(body.roleId==='alice'){
+        await stalled;
+        return {receipts:[{requestId:body.requestIds[0],accepted}]};
+      }
+      return {receipts:[]};
+    }
+    posts.push(body.roleId);
+    return {state:env.state};
+  };
+  env.navigator.onLine=false;await env.connection.hint('offline');
+  await send();await env.submitOutgoing({roleId:'bob',text:'你好',requestId:'other'});
+  available(true);await env.connection.probe('retry');await c.advance(0);
+  assert.deepEqual(posts,['bob']);
+  release();await c.advance(0);
+  assert.deepEqual(posts,accepted?['bob']:['bob','alice']);assert.equal(rows.size,0);
+});
+test('account-wide T1 pause applies to other friends until Retry-After expires',async()=>{
+  const {env,c,send,rows}=chatRecovery(),posts=[];
+  env.api=async(path,body)=>{
+    if(path==='/api/chat/receipts')return {receipts:[]};
+    posts.push(body.roleId);
+    if(posts.length===1)throw Object.assign(Error('rate'),{status:429,rateTier:'T1',retryAfter:3});
+    return {state:env.state};
+  };
+  await send();await env.submitOutgoing({roleId:'bob',text:'你好',requestId:'other'});
+  await c.advance(2999);assert.deepEqual(posts,['alice']);
+  await c.advance(1);assert.deepEqual(posts,['alice','alice','bob']);assert.equal(rows.size,0);
+});
 test('gateway outages on both chat and receipts do not multiply or stall retries',async()=>{
   const {env,c,send,rows}=chatRecovery(),posted=[];
   env.api=async(path,body)=>{
@@ -212,6 +376,72 @@ test('five consecutive wake failures retry after 1.5s and recover the same cache
   const f=recovery({wake:true});await f.disconnect();assert.equal(f.requests.length,1);assert.equal(f.env.connection.getState().retryAt-f.c.now(),1500);
   f.available(true);await f.c.advance(1500);assert.equal(f.env.sessionWritable(),true);assert.equal(f.env.connection.getState().retryAt,null);assert.equal(f.env.authEpoch,7);assert.equal(f.env.reconnectStep,0);
 });
+test('a visible wake that fails while the OS still reports offline recovers without another OS event',async()=>{
+  const f=recovery(),{env,c,requests}=f;
+  env.navigator.onLine=false;await env.connection.hint('offline');
+  await env.wakeStateSync('visible');await c.advance(0);
+  assert.equal(env.localMode,'offline');assert.equal(requests.length,1);
+  f.available(true);await c.advance(1500);
+  assert.equal(env.localMode,'online');assert.equal(requests.length,2);
+  assert.equal(env.connection.getState().retryAt,null);
+  await c.advance(60000);assert.equal(requests.length,2);
+});
+test('a short hide and return after a failed wake cannot leave the recovery timer paused',async()=>{
+  const f=recovery(),{env,c,requests}=f;
+  env.navigator.onLine=false;await env.connection.hint('offline');
+  env.navigator.onLine=true;await env.wakeStateSync('visible');await c.advance(0);
+  env.document.hidden=true;env.scheduleConnectionRecovery();
+  await c.advance(250);f.available(true);env.document.hidden=false;
+  await env.wakeStateSync('visible');await c.advance(1600);
+  assert.equal(env.localMode,'online');assert.equal(requests.length,2);
+  assert.equal(env.connection.getState().retryAt,null);
+});
+test('a quick second foreground resumes a paused suspect session exactly once before the periodic sync',async()=>{
+  const f=recoveryWithFeed(),{env,c,syncs}=f;
+  const api=env.P().api;
+  // Count actual reads. The connection observer can join an in-flight sync.
+  const client=env.P();
+  env.P=()=>client;
+  client.api=async path=>{
+    const data=await api(path);
+    env.connection.response(path,200);
+    return data;
+  };
+  await env.wakeStateSync('visible');await c.advance(100);
+  assert.equal(syncs.length,1);
+  env.connection.failure('/api/sync',new TypeError('Failed to fetch'));await turn();
+  assert.equal(env.localMode,'suspect');assert.equal(env.sessionWritable(),true);
+  assert.ok(env.connection.getState().retryAt>c.now());
+  await c.advance(820);
+  env.document.hidden=true;env.scheduleConnectionRecovery();
+  assert.equal(env.connection.getState().retryAt,null);
+  await c.advance(290);f.available(true);env.document.hidden=false;
+  const visible=env.wakeStateSync('visible'),focus=env.wakeStateSync('focus');
+  await Promise.all([visible,focus]);
+  assert.equal(syncs.length,2);assert.equal(env.localMode,'online');
+  await c.advance(3000);
+  assert.equal(syncs.length,2);assert.equal(f.requests.length,1);
+  env.connection.stop();
+});
+test('a failed cached launch can recover from a stale offline flag without waiting for an online event',async()=>{
+  const f=recovery(),{env,c}=f;
+  env.navigator.onLine=false;await env.connection.hint('offline');
+  env.showBootError({code:'NETWORK_ERROR'});assert.equal(env.sessionWritable(),false);
+  f.available(true);await c.advance(5500);assert.equal(env.sessionWritable(),true);
+  assert.equal(env.bootProblem,'');
+});
+test('backgrounding, network changes and a quick wake keep the original server cooldown',async()=>{
+  const f=recovery(),{env,c,requests}=f;
+  f.available(true);
+  env.showBootError({status:429,retryAfter:7});
+  env.document.hidden=true;env.scheduleConnectionRecovery();
+  await c.advance(250);
+  env.document.hidden=false;await env.wakeStateSync('visible');
+  await c.advance(100);await env.wakeStateSync('online');
+  await c.advance(6649);assert.equal(requests.length,0);
+  await c.advance(1);assert.equal(requests.length,1);
+  assert.equal(env.sessionWritable(),true);
+});
 test('ordinary offline retries back off with positive jitter; route changes reset the wait',async()=>{
   const f=recovery();await f.disconnect();
   for(const delay of [5500,11000,22000,33000]){assert.equal(f.env.connection.getState().retryAt-f.c.now(),delay);await f.c.advance(delay);}
@@ -253,6 +483,22 @@ test('manual reconnect retries local cache startup when no view state has been r
   let boots=0,probes=0;const env={bootRetryTimer:null,retryPaintTimer:null,bootBlocked:false,retryUntil:0,state:null,connection:{resume(){},probe(){probes++;}},window:{PipiLocalCache:{peekScope:()=> 'saved-scope'}},boot:async()=>boots++,paintConnectionMode(){},setTimeout:()=>1,clearTimeout(){}};
   vm.createContext(env);vm.runInContext(appFunction('retryConnection','app'),env);await env.retryConnection();assert.equal(boots,1);assert.equal(probes,0);env.state={};env.retryConnection();assert.equal(probes,1);
 });
+test('网页更新完成先保存草稿，未保存的图片或切换页面时不自动刷新',async()=>{
+  let saved=false,reloads=0;
+  const panel={isConnected:true},env={route:{name:'about'},state:{messages:[]},authEpoch:1,
+    document:{hidden:false},sessionWritable:()=>true,isLocalMode:()=>false,modalOpen:false,childDialog:null,
+    recordingSession:null,dictationBusy:false,composeComposing:false,processingImage:null,
+    pendingSends:new Map(),failedSends:new Map(),optimisticEdits:new Map(),drafts:new Map([['role',{text:'晚安'}]]),
+    saveBrowserPosition(){assert.ok(saved);},window:{location:{reload(){reloads++;}},PipiPageState:{flush:async()=>saved,uiSaved:()=>saved}}};
+  vm.createContext(env);vm.runInContext(appFunction('reloadAfterUpdate','app'),env);
+  await env.reloadAfterUpdate(panel);assert.equal(reloads,0);
+  saved=true;
+  env.drafts.set('other',{image:'draft.png'});await env.reloadAfterUpdate(panel);assert.equal(reloads,0);
+  env.drafts.delete('other');
+  const pending=env.reloadAfterUpdate(panel);env.route={name:'chat'};await pending;assert.equal(reloads,0);
+  env.route={name:'about'};await env.reloadAfterUpdate(panel);assert.equal(reloads,1);
+});
+
 test('shell update hint waits for drafts, modal, recording and pending replies, then appears once without reloading',()=>{
   const c=clock(),notices=[],env={shellUpdateReady:true,shellUpdateHinted:false,shellUpdateTimer:null,state:{roles:[],messages:[]},sessionWritable:()=>true,document:{hidden:false,activeElement:null},view:{querySelector:selector=>selector==='form'?{id:'compose-form'}:null},toastEl:{classList:{contains:()=>false}},modalOpen:false,childDialog:null,recordingSession:null,dictationBusy:false,composeComposing:false,searchComposing:false,composeText:'未发草稿',composeImage:'',composeStickerId:'',quoteId:'',processingImage:null,pendingSends:new Map(),window:{},toast:text=>notices.push(text),setTimeout:c.set,clearTimeout:c.clear};
   vm.createContext(env);vm.runInContext(appFunction('showShellUpdateHint','app'),env);env.showShellUpdateHint();assert.equal(notices.length,0);

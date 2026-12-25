@@ -99,6 +99,34 @@ test('大积压仅读取最早未整理批次和最近整轮，不从中间推�
   assert.equal(rows[24].content,'问130');assert.equal(rows.at(-1).content,'答199');
 });
 
+test('已有大量聊天时，前台只用头尾快照补约定，不展开中间历史，不改旧消息和摘要位置',async t=>{
+  const f=fixture(t,(s,role,add)=>{
+    R.apply(s,'memory',{enabled:false});
+    for(let i=0;i<200;i++){
+      add('user',i?'闲聊第'+i+'轮':'在松林路约好碰面，地点是西侧咖啡馆。');
+      add('assistant','好。');
+    }
+    S.message(s,s.roles[1],'user','松林路约好在另一位好友家见面。');
+    return add('user','松林路约好在哪里碰面？');
+  },{maxTurns:70,strategy:'summary'});
+  const id=f.role.id,target=f.values.id,raw=()=>f.app.db.prepare('SELECT json FROM messages ORDER BY seq').all();
+  const before=raw(),snapshot=f.readers.readChatContext(id,target),gap=Symbol.for('pipi.summaryGap');
+  assert.equal(typeof snapshot[gap],'function');assert.ok(snapshot.messages.length<=164);
+  const state={...snapshot,[gap]:()=>assert.fail('前台不应扫描积压历史')};
+  const config={id:'chat',model:'mock',capabilities:['text'],maxContextTokens:32000};
+  const requests=[],modelApi={resolve:()=>config,async call(s,r){
+    const body=await r.prepareMessages(config,r.messages);
+    requests.push(r.purpose);r.beforeRequest?.();
+    assert.match(JSON.stringify(body),/西侧咖啡馆/);
+    assert.doesNotMatch(JSON.stringify(body),/另一位好友|闲聊第50轮/);
+    return {message:{content:'收到了。'},model:config,modelId:config.id};
+  }};
+  const due=[];
+  await require('../lib/engine/pipeline.cjs').run({...f.readers,getState:()=>state,roleId:id,targetId:target,modelApi,onSummaryDue:n=>due.push(n)});
+  assert.deepEqual(requests,['chat']);assert.ok(due.length);
+  assert.equal(f.readers.getMetadata().engine.summaries[id],undefined);assert.deepEqual(raw(),before);
+});
+
 test('100 轮紧预算，显式读回头尾窗口间缺段，真实摘要终点与最终原话无断档',async t=>{
   const P=require('../lib/engine/pipeline.cjs');
   const f=fixture(t,(s,role,add)=>{
